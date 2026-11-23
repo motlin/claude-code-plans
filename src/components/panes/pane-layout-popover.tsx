@@ -45,7 +45,7 @@ const EDGE_ICONS: Readonly<Record<PaneEdge, IconName>> =
 
 /** Upstream `zt`'s popup, on the cds Popover surface (`padding:"xs"`). */
 const POPUP_CLASS =
-	"draggable-none max-w-[320px] max-h-[var(--available-height)] rounded-card bg-surface-3 shadow-panel text-body font-normal text-primary outline-none focus-visible:outline-hidden flex min-w-44 flex-col gap-xs p-xs";
+	"draggable-none max-w-[320px] max-h-[var(--available-height)] rounded-menu-comfortable bg-surface-popover shadow-panel text-body font-normal text-primary outline-none focus-visible:outline-hidden flex min-w-44 flex-col gap-xs p-xs";
 
 /** Upstream `wt`'s row label (the cds Menu section header). */
 const SECTION_LABEL_CLASS = "px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-ink-muted";
@@ -56,7 +56,7 @@ const LAYOUT_BUTTON_CLASS =
 
 /** Upstream's squish span, which carries the button's hover and pressed fills. */
 const LAYOUT_BUTTON_FILL_CLASS =
-	"absolute inset-0 -z-[1] rounded-[inherit] btn-squish group-hover/btn:bg-fill-ghost-hover group-aria-pressed/btn:bg-fill-ghost-selected";
+	"absolute inset-0 -z-[1] rounded-[inherit] btn-squish group-hover/btn:bg-fill-button-ghost-hover group-aria-pressed/btn:bg-fill-button-ghost-hover";
 
 /** Upstream's cds Menu separator between the Move to section and the Expand row (no `--cds-border-line-muted` locally). */
 const SEPARATOR_CLASS = "mx-2.5 my-1 h-px bg-border";

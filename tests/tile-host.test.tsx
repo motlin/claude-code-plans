@@ -1509,9 +1509,30 @@ describe("TileHost", () =>
 					.map((button) => button.getAttribute("aria-label")),
 				separators: within(dialog).getAllByRole("separator").length,
 				row: layoutRow(dialog),
+				// Upstream's popup: bg-surface-popover with calc(--cds-radius + --cds-pad-xs) = 14px corners.
+				popupSurface: ["bg-surface-popover", "rounded-menu-comfortable", "rounded-card", "bg-surface-3"].map(
+					(name) => dialog.classList.contains(name),
+				),
+				// The pressed edge's paint span fills with the ghost-button hover token, not the selected one.
+				pressedFill: [
+					"group-aria-pressed/btn:bg-fill-button-ghost-hover",
+					"group-aria-pressed/btn:bg-fill-ghost-selected",
+				].map((name) =>
+					within(dialog)
+						.getByRole(
+							"button",
+							{
+								name: "Move to right",
+							},
+						)
+						.querySelector("span[aria-hidden]")
+						?.classList.contains(name),
+				),
 			},
 		).toStrictEqual(
 			{
+				popupSurface: [true, true, false, false],
+				pressedFill: [true, false],
 				prevented: true,
 				popupOpenAttr: true,
 				groups: ["Move to"],
