@@ -387,7 +387,7 @@ describe("Files pane header", () =>
 			{
 				rowOne: ["Expand", "Close", "Move Files"],
 				title: "Files",
-				rowTwo: ["Go to file or search", "Hide file tree", "Files settings"],
+				rowTwo: ["Go to file or search", "Show file tree", "Files settings"],
 				rowTwoToolbar: "Files controls",
 				lead: "flex min-w-0 flex-1 items-center ms-pad-md",
 				breadcrumb:
@@ -435,7 +435,7 @@ describe("Files pane header", () =>
 			.getByRole(
 				"button",
 				{
-					name: "Hide file tree",
+					name: "Show file tree",
 				},
 			)
 			.className.split(" ");
@@ -462,7 +462,7 @@ describe("Files pane header", () =>
 		const toggle = within(pane).getByRole(
 			"button",
 			{
-				name: "Hide file tree",
+				name: "Show file tree",
 			},
 		);
 		const before =
@@ -1098,7 +1098,7 @@ describe("Files pane header", () =>
 			within(pane).getByRole(
 				"button",
 				{
-					name: "Hide file tree",
+					name: "Show file tree",
 				},
 			),
 		);

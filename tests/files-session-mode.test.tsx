@@ -1359,7 +1359,7 @@ describe("Files pane narrower than 400px", () =>
 				{
 					tree: FILL,
 					separators: 0,
-					toggle: ["Hide file tree", "true"],
+					toggle: ["Show file tree", "true"],
 					viewer: false,
 					preview: false,
 					empty: false,
@@ -1403,7 +1403,7 @@ describe("Files pane narrower than 400px", () =>
 			{
 				tree: true,
 				separators: 1,
-				toggle: ["Hide file tree", "true"],
+				toggle: ["Show file tree", "true"],
 				viewer: true,
 				preview: true,
 				empty: false,
@@ -1432,7 +1432,7 @@ describe("Files pane narrower than 400px", () =>
 				{
 					tree: FILL,
 					separators: 0,
-					toggle: ["Hide file tree", "true"],
+					toggle: ["Show file tree", "true"],
 					viewer: false,
 					preview: false,
 					empty: false,
@@ -1468,7 +1468,7 @@ describe("Files pane narrower than 400px", () =>
 			{
 				tree: true,
 				separators: 1,
-				toggle: ["Hide file tree", "true"],
+				toggle: ["Show file tree", "true"],
 				viewer: true,
 				preview: true,
 				empty: false,
@@ -1583,7 +1583,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 				peek:
 				{
 					tree: "beside",
-					toggle: ["Hide file tree", "true"],
+					toggle: ["Show file tree", "true"],
 					viewer: true,
 				},
 				hidden:
@@ -1595,7 +1595,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 				again:
 				{
 					tree: "beside",
-					toggle: ["Hide file tree", "true"],
+					toggle: ["Show file tree", "true"],
 					viewer: true,
 				},
 			},
@@ -1643,7 +1643,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 				after:
 				{
 					tree: "beside",
-					toggle: ["Hide file tree", "true"],
+					toggle: ["Show file tree", "true"],
 					viewer: true,
 				},
 				seen: "true",
@@ -1740,7 +1740,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 				state:
 				{
 					tree: "fill",
-					toggle: ["Hide file tree", "true"],
+					toggle: ["Show file tree", "true"],
 					viewer: false,
 				},
 				focused: "Filter files",
@@ -1778,7 +1778,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 				state:
 				{
 					tree: "beside",
-					toggle: ["Hide file tree", "true"],
+					toggle: ["Show file tree", "true"],
 					viewer: true,
 				},
 				focused: "Filter files",

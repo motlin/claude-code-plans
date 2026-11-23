@@ -70,7 +70,8 @@ const COACH_MARK_HIDDEN_PATH = /\.(pdf|docx?|pptx?|xlsx?)$/i;
 function TreeToggle({ref, shown, onToggle}: {ref?: Ref<HTMLButtonElement>; shown: boolean; onToggle: () => void})
 {
 	const keys = useShortcutKeys("toggle_changes_file_list");
-	const label = shown ? "Hide file tree" : "Show file tree";
+	// Upstream keeps the label constant and signals state through aria-pressed alone.
+	const label = "Show file tree";
 	return (
 		<Tooltip content={label} shortcut={keys.keys}>
 			<button
@@ -555,7 +556,7 @@ interface FilesPaneViewProps
 
 /**
  * The Files pane surface, header included: row 1 "Files" (or the tab strip) · Expand · Close · Move,
- * row 2 the breadcrumb lead · Go to file or search · Hide file tree · Files settings, over the
+ * row 2 the breadcrumb lead · Go to file or search · Show file tree · Files settings, over the
  * tree column (the workspace tree) and the viewer column.
  */
 export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRecordCount}: FilesPaneViewProps)
