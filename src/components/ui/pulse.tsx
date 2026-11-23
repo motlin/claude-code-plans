@@ -53,7 +53,7 @@ export function Pulse({
 	return <span {...rest} data-cds="Pulse" className={classes.filter(Boolean).join(" ")} style={style} />;
 }
 
-const SLOT_ICON_CLASS =
+export const SLOT_ICON_CLASS =
 	"col-start-1 row-start-1 [--btn-dot-r:calc(0.1875rem*var(--cds-rem-scale,1))] [--btn-dot-x:calc(100%_-_var(--btn-dot-r)_+_1px)] [&:dir(rtl)]:[--btn-dot-x:calc(var(--btn-dot-r)_-_1px)] not-forced-colors:has-[~[data-cds-part=indicator]>[data-cds=Pulse]]:[mask-image:radial-gradient(circle_at_var(--btn-dot-x)_calc(var(--btn-dot-r)_-_1px),transparent_calc(var(--btn-dot-r)_+_1px),black_calc(var(--btn-dot-r)_+_1.5px))]";
 
 const SLOT_INDICATOR_CLASS =

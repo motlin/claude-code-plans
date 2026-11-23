@@ -2,6 +2,8 @@ import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
 import {loadDesignSystem} from "./helpers/tailwind-design-system";
 import {ruleStart} from "./css-rule";
+import {PALETTE_SESSION_ICON_NOTCH_CLASS} from "../src/components/command-palette";
+import {SLOT_ICON_CLASS} from "../src/components/ui/pulse";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
@@ -41,6 +43,20 @@ async function compile(candidate: string): Promise<string>
 {
 	const [rule] = (await loadDesignSystem()).candidatesToCss([candidate]);
 	return (rule ?? "").replaceAll(/\s+/g, " ").trim();
+}
+
+/** Each candidate of a real class constant compiled to CSS, its escaped class selector shown as `&`. */
+async function compileClass(className: string): Promise<string[]>
+{
+	const designSystem = await loadDesignSystem();
+	return className.split(" ").map((candidate) =>
+	{
+		const [rule] = designSystem.candidatesToCss([candidate]);
+		return (rule ?? "")
+			.replaceAll(/\s+/g, " ")
+			.trim()
+			.replace(/\.(?:\\.|[\w-])+/, "&");
+	});
 }
 
 describe("Pulse / indicator slot CSS", () =>
@@ -139,32 +155,25 @@ describe("Pulse / indicator slot CSS", () =>
 		);
 	});
 
-	it("notches the icon only when the indicator holds a Pulse, outside forced colors", async () =>
+	it("notches the IndicatorSlot icon only when the indicator holds a Pulse, outside forced colors, mirrored in RTL", async () =>
 	{
-		const rule = await compile(
-			"not-forced-colors:has-[~[data-cds-part=indicator]>[data-cds=Pulse]]:[mask-image:radial-gradient(circle_at_var(--btn-dot-x)_calc(var(--btn-dot-r)_-_1px),transparent_calc(var(--btn-dot-r)_+_1px),black_calc(var(--btn-dot-r)_+_1.5px))]",
-		);
-		expect(
-			{
-				media: rule.includes("@media not (forced-colors: active)"),
-				has: rule.includes(":has( ~ [data-cds-part=indicator] > [data-cds=Pulse])"),
-				mask: rule.includes(
-					"mask-image: radial-gradient(circle at var(--btn-dot-x) calc(var(--btn-dot-r) - 1px),transparent calc(var(--btn-dot-r) + 1px),black calc(var(--btn-dot-r) + 1.5px))",
-				),
-			},
-		).toStrictEqual(
-			{
-				media: true,
-				has: true,
-				mask: true,
-			},
-		);
+		expect(await compileClass(SLOT_ICON_CLASS)).toStrictEqual([
+			"& { grid-column-start: 1; }",
+			"& { grid-row-start: 1; }",
+			"& { --btn-dot-r: calc(0.1875rem * var(--cds-rem-scale,1)); }",
+			"& { --btn-dot-x: calc(100% - var(--btn-dot-r) + 1px); }",
+			"&:dir(rtl) { --btn-dot-x: calc(var(--btn-dot-r) - 1px); }",
+			"@media not (forced-colors: active) { &:has( ~ [data-cds-part=indicator] > [data-cds=Pulse]) { mask-image: radial-gradient(circle at var(--btn-dot-x) calc(var(--btn-dot-r) - 1px),transparent calc(var(--btn-dot-r) + 1px),black calc(var(--btn-dot-r) + 1.5px)); } }",
+		]);
 	});
 
-	it("mirrors the notch centre in RTL", async () =>
+	it("notches the palette's marked session icon under its mark Pulse, mirrored in RTL", async () =>
 	{
-		expect(await compile("[&:dir(rtl)]:[--btn-dot-x:calc(var(--btn-dot-r)_-_1px)]")).toBe(
-			".\\[\\&\\:dir\\(rtl\\)\\]\\:\\[--btn-dot-x\\:calc\\(var\\(--btn-dot-r\\)_-_1px\\)\\]:dir(rtl) { --btn-dot-x: calc(var(--btn-dot-r) - 1px); }",
-		);
+		expect(await compileClass(PALETTE_SESSION_ICON_NOTCH_CLASS)).toStrictEqual([
+			"& { display: block; }",
+			"& { --dot-r: calc(0.1875rem * var(--cds-rem-scale,1)); }",
+			"& { mask-image: radial-gradient(circle at calc(100% - var(--dot-r) + 1px) calc(var(--dot-r) - 1px),transparent calc(var(--dot-r) + 1px),black calc(var(--dot-r) + 1.5px)); }",
+			"&:where(:root[dir=rtl] :dir(rtl)) { mask-image: radial-gradient(circle at calc(var(--dot-r) - 1px) calc(var(--dot-r) - 1px),transparent calc(var(--dot-r) + 1px),black calc(var(--dot-r) + 1.5px)); }",
+		]);
 	});
 });

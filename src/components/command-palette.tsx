@@ -4547,6 +4547,10 @@ const MARK_DOT_COLOR =
 	running: "var(--cds-fill-brand)",
 } as const satisfies Record<PaletteMark, string>;
 
+/** The marked session icon's notch: a rem-scaled `--dot-r` radial mask at the top-end corner, mirrored in RTL. */
+export const PALETTE_SESSION_ICON_NOTCH_CLASS =
+	"block [--dot-r:calc(0.1875rem*var(--cds-rem-scale,1))] [mask-image:radial-gradient(circle_at_calc(100%_-_var(--dot-r)_+_1px)_calc(var(--dot-r)_-_1px),transparent_calc(var(--dot-r)_+_1px),black_calc(var(--dot-r)_+_1.5px))] [&:where(:root[dir=rtl]_:dir(rtl))]:[mask-image:radial-gradient(circle_at_calc(var(--dot-r)_-_1px)_calc(var(--dot-r)_-_1px),transparent_calc(var(--dot-r)_+_1px),black_calc(var(--dot-r)_+_1.5px))]";
+
 /** Upstream's code-session icon (`mn`): bare when unmarked, else notched by a rem-scaled `--dot-r` mask (mirrored in RTL) under its mark Pulse. */
 function PaletteSessionIcon({mark}: {mark: PaletteMark | undefined})
 {
@@ -4560,7 +4564,7 @@ function PaletteSessionIcon({mark}: {mark: PaletteMark | undefined})
 	}
 	return (
 		<div className="relative shrink-0 [--cds-page-bg:transparent]">
-			<span className="block [--dot-r:calc(0.1875rem*var(--cds-rem-scale,1))] [mask-image:radial-gradient(circle_at_calc(100%_-_var(--dot-r)_+_1px)_calc(var(--dot-r)_-_1px),transparent_calc(var(--dot-r)_+_1px),black_calc(var(--dot-r)_+_1.5px))] [&:where(:root[dir=rtl]_:dir(rtl))]:[mask-image:radial-gradient(circle_at_calc(var(--dot-r)_-_1px)_calc(var(--dot-r)_-_1px),transparent_calc(var(--dot-r)_+_1px),black_calc(var(--dot-r)_+_1.5px))]">
+			<span className={PALETTE_SESSION_ICON_NOTCH_CLASS}>
 				<CodeXml />
 			</span>
 			<Pulse
