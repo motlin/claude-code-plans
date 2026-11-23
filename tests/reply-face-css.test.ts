@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {blockEnd} from "./css-rule";
 
 // Whitespace-collapsed, so the formatter is free to wrap the long selector.
 const css = readFileSync("src/components/markdown-article.module.css", "utf8").replace(/\s+/g, " ");
@@ -13,7 +14,7 @@ function ruleBody(selector: string): string | null
 	const start = css.indexOf(` ${selector} {`);
 	if (start === -1) return null;
 	const open = css.indexOf("{", start + selector.length);
-	return css.slice(open + 1, css.indexOf("}", open)).trim();
+	return css.slice(open + 1, blockEnd(css, open)).trim();
 }
 
 describe("serif reply heading weight reset (upstream html[data-reply-face] rule 1)", () =>

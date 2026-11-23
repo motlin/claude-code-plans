@@ -1,6 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
-import {ruleStart} from "./css-rule";
+import {blockEnd, ruleStart} from "./css-rule";
 
 import {appearanceCssVars, TYPE_COMFORTABLE_TEXT_SIZES} from "../src/lib/appearance";
 import {markdownCss, ruleDeclarations} from "./markdown-css";
@@ -32,7 +32,7 @@ function rule(selector: string): Record<string, string> | null
 	if (open === -1) return null;
 	const before = flatStyles[open - 2];
 	if (before !== undefined && ![";", "{", "}"].includes(before)) return null;
-	const body = flatStyles.slice(open + wanted.length, flatStyles.indexOf("}", open));
+	const body = flatStyles.slice(open + wanted.length, blockEnd(flatStyles, open));
 	return Object.fromEntries(
 		body
 			.split(";")

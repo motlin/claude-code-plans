@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {blockEnd} from "./css-rule";
 
 /*
  * Upstream's fizzy-lake `color` sidebar ink remaps (dumps/fizzy-sidebar-color-inks-2026-11-03.txt),
@@ -40,7 +41,7 @@ function rule(selector: string): Record<string, string> | null
 	const open = ruleIndex(selector);
 	if (open === -1) return null;
 	const start = open + `${normalize(selector).trim()} {`.length;
-	const body = flatStyles.slice(start, flatStyles.indexOf("}", start));
+	const body = flatStyles.slice(start, blockEnd(flatStyles, open));
 	return Object.fromEntries(
 		body
 			.split(";")

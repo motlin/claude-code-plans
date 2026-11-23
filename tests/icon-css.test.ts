@@ -1,6 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
-import {ruleStart} from "./css-rule";
+import {blockEnd, ruleStart} from "./css-rule";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
@@ -8,7 +8,7 @@ function block(selector: string): string
 {
 	const start = ruleStart(styles, `\n${selector}`);
 	if (start === -1) return "";
-	return styles.slice(start, styles.indexOf("}", start));
+	return styles.slice(start, blockEnd(styles, start));
 }
 
 function token(source: string, name: string): string | null

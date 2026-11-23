@@ -7,7 +7,7 @@ import
 	topLeftClearance,
 	topLeftClearanceStyle,
 } from "../src/lib/top-left-clearance";
-import {ruleStart} from "./css-rule";
+import {blockEnd, ruleStart} from "./css-rule";
 
 describe("top-left clearance", () =>
 {
@@ -72,7 +72,7 @@ describe("top-left clearance", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8");
 		const start = ruleStart(styles, "[data-route-tile-shell]");
-		const rule = styles.slice(start, styles.indexOf("}", start));
+		const rule = styles.slice(start, blockEnd(styles, start));
 
 		expect(
 			rule.split("\n").some((line) => line.trim() === "padding-top: var(--top-left-clearance-top, 0px);"),

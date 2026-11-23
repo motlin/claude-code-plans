@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {blockEnd} from "./css-rule";
 
 /* Whitespace-normalised, with no padding inside parentheses, so formatter line breaks don't matter. */
 const styles = readFileSync("src/styles/globals.css", "utf8")
@@ -13,7 +14,7 @@ function declarations(selector: string): string | null
 	const start = styles.indexOf(`${selector} {`);
 	if (start === -1) return null;
 	const open = start + selector.length + 2;
-	return styles.slice(open, styles.indexOf("}", open)).trim();
+	return styles.slice(open, blockEnd(styles, start)).trim();
 }
 
 const ROW = ".df-session-list [data-jump-hint-row]";

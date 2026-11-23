@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {blockEnd} from "./css-rule";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
@@ -10,7 +11,7 @@ function declarations(selector: string, indent = ""): string[] | null
 	if (start === -1) return null;
 	const open = styles.indexOf("{", start);
 	return styles
-		.slice(open + 1, styles.indexOf("}", open))
+		.slice(open + 1, blockEnd(styles, open))
 		.split(";")
 		.map((declaration) => declaration.trim())
 		.filter((declaration) => declaration !== "");

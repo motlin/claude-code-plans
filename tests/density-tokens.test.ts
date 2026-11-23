@@ -13,7 +13,7 @@ import
 } from "../src/components/composer-tokens";
 import {SESSION_DOCK_COLUMN_CLASS} from "../src/components/dock-tokens";
 import {FIZZY_LAKE_PANELS_FINE_POINTER_QUERY} from "../src/lib/fizzy-lake";
-import {ruleStart} from "./css-rule";
+import {blockEnd, ruleStart} from "./css-rule";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
@@ -21,7 +21,7 @@ function block(selector: string): string
 {
 	const start = ruleStart(styles, selector);
 	if (start === -1) return "";
-	return styles.slice(start, styles.indexOf("}", start));
+	return styles.slice(start, blockEnd(styles, start));
 }
 
 function token(source: string, name: string): string | null
@@ -138,7 +138,8 @@ describe("control height token", () =>
 		const mediaStart = styles.indexOf(
 			`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-cds-fizzy-lake~="panels"][data-density="comfortable"]`,
 		);
-		const panels = mediaStart === -1 ? "" : styles.slice(mediaStart, styles.indexOf("}", mediaStart));
+		const panels =
+			mediaStart === -1 ? "" : styles.slice(mediaStart, blockEnd(styles, styles.indexOf("{", mediaStart) + 1));
 
 		expect(
 			{
@@ -198,7 +199,7 @@ describe("xs control tokens", () =>
 			`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-cds-fizzy-lake~="panels"]\n`,
 		);
 		const panelsFine =
-			panelsFineStart === -1 ? "" : styles.slice(panelsFineStart, styles.indexOf("\n}\n", panelsFineStart));
+			panelsFineStart === -1 ? "" : styles.slice(panelsFineStart, blockEnd(styles, panelsFineStart));
 
 		expect(
 			{

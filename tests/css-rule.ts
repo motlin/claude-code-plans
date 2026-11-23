@@ -14,3 +14,32 @@ export function ruleStart(css: string, selector: string, from = 0): number
 	pattern.lastIndex = from;
 	return pattern.exec(css)?.index ?? -1;
 }
+
+/**
+ * Where the `}` closing the first block opened at or after `from` sits in `css`. Braces inside comments, quoted
+ * strings and nested blocks don't count, so a comment like `{primary,secondary}` can't cut a rule short. -1 when no
+ * block opens after `from` or it never closes.
+ */
+export function blockEnd(css: string, from: number): number
+{
+	let depth = 0;
+	for (let i = from; i < css.length; i++)
+	{
+		const char = css[i];
+		if (char === "/" && css[i + 1] === "*")
+		{
+			const close = css.indexOf("*/", i + 2);
+			if (close === -1) return -1;
+			i = close + 1;
+		}
+		else if (char === '"' || char === "'")
+		{
+			let j = i + 1;
+			while (j < css.length && css[j] !== char) j += css[j] === "\\" ? 2 : 1;
+			i = j;
+		}
+		else if (char === "{") depth++;
+		else if (char === "}" && depth > 0 && --depth === 0) return i;
+	}
+	return -1;
+}

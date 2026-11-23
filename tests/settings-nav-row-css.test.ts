@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {blockEnd} from "./css-rule";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 const flat = styles.replaceAll(/\s+/g, " ");
@@ -9,7 +10,7 @@ function rule(selector: string): string | null
 {
 	const start = flat.indexOf(`${selector} {`);
 	if (start === -1) return null;
-	return flat.slice(start + selector.length + 2, flat.indexOf("}", start)).trim();
+	return flat.slice(start + selector.length + 2, blockEnd(flat, start)).trim();
 }
 
 describe("settings nav row CSS (upstream S6 / Mc)", () =>
