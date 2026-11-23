@@ -1495,7 +1495,7 @@ function PaletteFileDropZone({
 				ref={zoneRef}
 				aria-hidden="true"
 				data-testid="palette-file-drop-zone"
-				data-drag-over={shown === "on-target" ? "" : undefined}
+				data-drag-over={state === "on-target" ? "true" : undefined}
 				className={shown === "idle" ? "fixed inset-0 pointer-events-none" : "fixed inset-0"}
 				style={
 				{

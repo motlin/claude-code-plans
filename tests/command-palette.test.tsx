@@ -5931,6 +5931,8 @@ describe("CommandPalette shell", () =>
 			await switchToCompose(dialog);
 			const compose = zoneShape();
 
+			const enterNotPrevented = fireEvent.dragEnter(document.body, filesDrag());
+			const entered = zoneShape();
 			const notPrevented = fireEvent.dragOver(document.body, filesDrag());
 			const overlay = zone()?.firstElementChild;
 			const frame = overlay?.children[2];
@@ -5964,6 +5966,8 @@ describe("CommandPalette shell", () =>
 			const onZone = zone();
 			fireEvent.dragOver(onZone ?? document.body, filesDrag());
 			const onTarget = zoneShape();
+			fireEvent.pointerMove(onZone ?? document.body);
+			const dismissedOnTarget = zoneShape();
 			fireEvent.dragEnd(document.body);
 			const ended = zoneShape();
 			fireEvent.dragOver(
@@ -5993,8 +5997,11 @@ describe("CommandPalette shell", () =>
 				{
 					search,
 					compose,
+					enterNotPrevented,
+					entered,
 					offTarget,
 					onTarget,
+					dismissedOnTarget,
 					ended,
 					textDrag,
 					closed: zone(),
@@ -6003,6 +6010,13 @@ describe("CommandPalette shell", () =>
 				{
 					search: IDLE,
 					compose: IDLE,
+					enterNotPrevented: false,
+					entered:
+					{
+						...IDLE,
+						className: "fixed inset-0",
+						children: 1,
+					},
 					offTarget:
 					{
 						zone:
@@ -6066,8 +6080,13 @@ describe("CommandPalette shell", () =>
 					{
 						...IDLE,
 						className: "fixed inset-0",
-						dragOver: "",
+						dragOver: "true",
 						children: 1,
+					},
+					dismissedOnTarget:
+					{
+						...IDLE,
+						dragOver: "true",
 					},
 					ended: IDLE,
 					textDrag: IDLE,

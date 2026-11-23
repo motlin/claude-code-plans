@@ -90,6 +90,7 @@ export function useFileDropTarget({
 		{
 			if (inside(targetRef, e.target)) claim(owner);
 		};
+		// Upstream's registry handles dragenter like dragover, so the overlay shows before the first dragover arrives.
 		const onDragOver = (e: DragEvent) =>
 		{
 			if (!hasFiles(e)) return;
@@ -114,6 +115,7 @@ export function useFileDropTarget({
 			e.preventDefault();
 			drop(e.dataTransfer);
 		};
+		body.addEventListener("dragenter", onDragOver, true);
 		body.addEventListener("dragover", onDragOver, true);
 		body.addEventListener("dragleave", onDragLeave, true);
 		body.addEventListener("dragend", reset, true);
@@ -124,6 +126,7 @@ export function useFileDropTarget({
 		{
 			owners.splice(owners.indexOf(owner), 1);
 			body.removeEventListener("focusin", onFocusIn, true);
+			body.removeEventListener("dragenter", onDragOver, true);
 			body.removeEventListener("dragover", onDragOver, true);
 			body.removeEventListener("dragleave", onDragLeave, true);
 			body.removeEventListener("dragend", reset, true);
