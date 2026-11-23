@@ -25,11 +25,8 @@ function bar(index: number, width: number, height: number)
  * Upstream's settling SkeletonGroup (data-motion=wave): 13 full-width h-9 rows that grow to fill the
  * list and wrap any overflow into a hidden column, so the block never scrolls. The data-cds/data-hold
  * attributes and the display:contents wrapper copy upstream's markup; the inline bar size beats h-[1em].
- * `lead="spacer"` is upstream's `Eh(true, h-3)` variant, picked when the last group is the untitled actions
- * group and no results group exists yet: a 12px spacer (the 4px list gap plus a results group's mt-2) with no
- * bar, so the wave indices stay the same.
  */
-export function PaletteSkeleton({lead}: {lead?: "spacer"})
+export function PaletteSkeleton()
 {
 	return (
 		<div
@@ -43,7 +40,6 @@ export function PaletteSkeleton({lead}: {lead?: "spacer"})
 			className="flex min-h-0 grow basis-0 flex-col flex-wrap content-start overflow-hidden"
 		>
 			<div aria-hidden="true" className="contents">
-				{lead === "spacer" && <div className="h-3 w-full shrink-0" />}
 				{Array.from(
 					{
 						length: ROWS,

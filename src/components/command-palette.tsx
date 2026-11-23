@@ -3245,10 +3245,6 @@ function PalettePopup({
 	const listCap = LIST_CAP_PX + (footerCollapsed && !coarsePointer ? COLLAPSED_FOOTER_PX : 0);
 	const listHeight = listCapped ? listCap : contentHeight === null ? null : contentHeight + LIST_PADDING_Y_PX;
 	const label = MODE_LABELS[mode];
-	// Upstream's picker gives an untitled actions group with no results group yet its own spacer-led skeleton.
-	const actionRowsOnly =
-		(listing?.length ?? 0) + instant.length + serverRows.length === 0 &&
-		matchedSessionCommands.length + matchedActions.length + matchedCommands.length > 0;
 
 	// Upstream's enter-ahead (`Di`/`onEnterWithNoRows`/`is()`): an Enter in the pending input is stamped, any other
 	// key or a pointer press cancels it, and when the rows land in time the first one opens.
@@ -3872,16 +3868,7 @@ function PalettePopup({
 									)}
 								</>
 							)}
-							{showResults && searching && (
-								<PaletteSkeleton
-									{...(actionRowsOnly
-										? (
-											{
-												lead: "spacer",
-											} as const)
-										: {})}
-								/>
-							)}
+							{showResults && searching && <PaletteSkeleton />}
 							{emptyViewPending && <PaletteEmptyViewSkeleton handoff={skeletonHandoff} />}
 						</Command.List>
 						{/* Upstream mounts the count region for the palette's life; it stays empty beside the long-prompt New session row. */}
