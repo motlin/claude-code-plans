@@ -106,18 +106,21 @@ const BAND_SHELL_CLASS =
 /**
  * Upstream's composer band shell (`ar` → `Kd`) drawn inline: an icon slot (none for a notice band with no icon), a
  * wrapping body whose words share one baseline, an optional actions group that wraps under the words on a narrow
- * dock, and an optional Dismiss slot.
+ * dock, and an optional Dismiss slot. `actionsInline` (upstream `ctaInline`) lets the words grow from a 32ch basis so
+ * the actions sit beside them until the dock is too narrow.
  */
 function BandShell({
 	icon,
 	children,
 	actions,
+	actionsInline = false,
 	onDismiss,
 	className,
 }: {
 	icon: ReactNode | null;
 	children: ReactNode;
 	actions?: ReactNode;
+	actionsInline?: boolean;
 	onDismiss?: () => void;
 	className?: string;
 })
@@ -130,7 +133,7 @@ function BandShell({
 		>
 			{icon !== null && <span className="flex h-[1lh] shrink-0 items-center">{icon}</span>}
 			<div className="flex min-w-0 flex-1 flex-wrap gap-x-[8px] gap-y-[8px] items-start">
-				<div className="min-w-0 max-w-full flex-auto">
+				<div className={actionsInline ? "min-w-0 flex-[1_1_32ch]" : "min-w-0 max-w-full flex-auto"}>
 					<div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.75">{children}</div>
 				</div>
 				{actions !== undefined && (
@@ -202,26 +205,29 @@ export function ParkedNoticeBand({
 					{
 						className,
 					})}
+			actionsInline
 			actions={
-				<button
-					type="button"
-					aria-label="Send anyway"
-					aria-busy={flushing ? true : undefined}
-					disabled={flushing || archived}
-					className={`${cdsButtonClass("secondary", "sm")} shrink-0`}
-					onMouseDown={keepComposerFocus}
-					onClick={() =>
-					{
-						onSendAnyway();
-					}}
-				>
-					<span className={flushing ? "opacity-0" : undefined}>Send anyway</span>
-					{flushing && (
-						<span className="absolute inset-0 grid place-items-center leading-[0]">
-							<Spinner size="sm" />
-						</span>
-					)}
-				</button>
+				<span className="flex h-[1lh] shrink-0 items-center">
+					<button
+						type="button"
+						aria-label="Send anyway"
+						aria-busy={flushing ? true : undefined}
+						disabled={flushing || archived}
+						className={`${cdsButtonClass("secondary", "sm")} shrink-0`}
+						onMouseDown={keepComposerFocus}
+						onClick={() =>
+						{
+							onSendAnyway();
+						}}
+					>
+						<span className={flushing ? "opacity-0" : undefined}>Send anyway</span>
+						{flushing && (
+							<span className="absolute inset-0 grid place-items-center leading-[0]">
+								<Spinner size="sm" />
+							</span>
+						)}
+					</button>
+				</span>
 			}
 		>
 			<span className="min-w-0 text-primary">

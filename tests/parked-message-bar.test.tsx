@@ -96,10 +96,12 @@ describe("ParkedMessageBar", () =>
 				band: band?.className.split(" ").includes("rounded-b-none"),
 				icon: band?.querySelector("svg") ?? null,
 				words: bandText(container),
+				wordsWrapper: band?.firstElementChild?.firstElementChild?.className,
 				button:
 				{
 					text: button.textContent,
 					disabled: button.hasAttribute("disabled"),
+					wrapper: button.parentElement?.className,
 				},
 				list: root?.lastElementChild?.firstElementChild?.className.includes("rounded-t-none border-t"),
 				sendNow: screen.queryByRole(
@@ -124,10 +126,12 @@ describe("ParkedMessageBar", () =>
 						className: "min-w-0 text-ink-muted",
 					},
 				],
+				wordsWrapper: "min-w-0 flex-[1_1_32ch]",
 				button:
 				{
 					text: "Send anyway",
 					disabled: false,
+					wrapper: "flex h-[1lh] shrink-0 items-center",
 				},
 				list: true,
 				sendNow: null,
