@@ -763,5 +763,18 @@ describe("an errored Workflow call", () =>
 				body: `${scriptError}InputScript path/fabricated/missing-script.js`,
 			},
 		);
+		// Upstream cb6930dae (2026-11-21) error branch: a ruled `Uy` Input section over `nb`'s grid rows.
+		const inputLabel = Array.from(toolRows[0]?.querySelectorAll("div") ?? []).find(
+			(el) => el.textContent === "Input",
+		);
+		const section = inputLabel?.parentElement;
+		expect([section?.previousElementSibling?.outerHTML, section?.outerHTML]).toStrictEqual([
+			'<div aria-hidden="true" class="border-t"></div>',
+			'<div class="flex flex-col gap-xs"><div data-find-omitted="" class="text-body-medium text-primary">Input</div>' +
+				'<div class="@container text-secondary"><div class="flex flex-col gap-0.75">' +
+				'<div class="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-baseline gap-x-md [@container_(max-width:420px)]:grid-cols-1">' +
+				'<div data-find-omitted="" class="min-w-0"><span class="min-w-0 text-footnote select-text break-words text-muted-as-secondary [unicode-bidi:plaintext]">Script path</span></div>' +
+				'<span class="min-w-0 break-words">/fabricated/missing-script.js</span></div></div></div></div>',
+		]);
 	});
 });

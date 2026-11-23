@@ -1,13 +1,13 @@
 import {inputString} from "../../lib/tool-utils";
 import {FallbackRenderer} from "./fallback-renderer";
 import {KeyValueCard} from "./shared";
-import {LabelledSection} from "./tool-output-section";
+import {InputSection, ToolInputRows} from "./tool-input-rows";
 import type {ToolRendererProps} from "./types";
 
-/** The Workflow inputs upstream's failed step lists under Input, by their display labels. */
+/** The Workflow inputs upstream's failed step lists under Input, by their display labels; `Qh` highlights the script. */
 const INPUT_LABELS = [
-	["scriptPath", "Script path"],
-	["script", "Script"],
+	["scriptPath", "Script path", undefined],
+	["script", "Script", "javascript"],
 ] as const;
 
 /**
@@ -18,7 +18,7 @@ const INPUT_LABELS = [
 export function WorkflowRenderer({toolCall}: ToolRendererProps)
 {
 	if (toolCall.isError !== true) return <FallbackRenderer toolCall={toolCall} />;
-	const rows = INPUT_LABELS.flatMap(([key, label]) =>
+	const rows = INPUT_LABELS.flatMap(([key, label, lang]) =>
 	{
 		const value = inputString(toolCall.input, key);
 		return value === undefined
@@ -27,6 +27,7 @@ export function WorkflowRenderer({toolCall}: ToolRendererProps)
 					{
 						label,
 						value,
+						lang,
 					},
 				];
 	});
@@ -37,16 +38,9 @@ export function WorkflowRenderer({toolCall}: ToolRendererProps)
 	return (
 		<KeyValueCard call={toolCall} isError params={[]} result={result} copyText={copyText}>
 			{rows.length > 0 && (
-				<LabelledSection label="Input">
-					<div className="text-secondary flex flex-col gap-g2">
-						{rows.map((row) => (
-							<div key={row.label} className="flex flex-col">
-								<span className="text-footnote text-muted-as-secondary">{row.label}</span>
-								<span className="font-mono text-code break-all">{row.value}</span>
-							</div>
-						))}
-					</div>
-				</LabelledSection>
+				<InputSection label="Input" rule={result !== undefined}>
+					<ToolInputRows rows={rows} />
+				</InputSection>
 			)}
 		</KeyValueCard>
 	);

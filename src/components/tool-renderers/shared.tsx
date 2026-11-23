@@ -673,7 +673,7 @@ function PathParamValue({path}: {path: string})
  * Upstream's `Zv` (cb6930dae, 2026-11-10): any other plain value through the transcript's plain renderer (`eo`),
  * each secret cloaked behind its own reveal button and its URLs linked (`Iv`).
  */
-function PlainParamValue({value}: {value: string})
+export function PlainParamValue({value}: {value: string})
 {
 	return (
 		<span className="min-w-0 break-words">
