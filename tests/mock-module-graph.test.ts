@@ -36,7 +36,7 @@ describe("forgetMockModules", () =>
 		);
 	});
 
-	it("drops every module that imports a newly mocked path, and the source modules its direct importers handed it to", () =>
+	it("drops every module that imports a newly mocked path, the source modules its direct importers handed it to, and the earlier file's modules still evaluating", () =>
 	{
 		const graph = new EvaluatedModules();
 		const engine = graph.ensureModule("/src/lib/shrinkwrap.ts", "/src/lib/shrinkwrap.ts");
@@ -45,6 +45,17 @@ describe("forgetMockModules", () =>
 		const tooltip = graph.ensureModule("/src/components/ui/tooltip.tsx", "/src/components/ui/tooltip.tsx");
 		const react = graph.ensureModule("/node_modules/react/index.js", "/node_modules/react/index.js");
 		const unrelated = graph.ensureModule("/src/lib/defined.ts", "/src/lib/defined.ts");
+		// An earlier file's late import is still evaluating client-markdown, awaiting the fetch of the newly mocked path:
+		// the runner records the import only once the fetch returns, so nothing yet links them.
+		const evaluating = graph.ensureModule("/src/lib/client-markdown.ts", "/src/lib/client-markdown.ts");
+		evaluating.promise = Promise.resolve();
+		evaluating.evaluated = false;
+		const evaluatingImporter = graph.ensureModule("/src/lib/markdown.ts", "/src/lib/markdown.ts");
+		evaluating.importers.add(evaluatingImporter.id);
+		// The current file is evaluating too, up to its vi.mock calls.
+		const currentFile = graph.ensureModule("/tests/client-markdown.test.ts", "/tests/client-markdown.test.ts");
+		currentFile.promise = Promise.resolve();
+		currentFile.evaluated = false;
 		// use-shrinkwrap provides the engine it imports to the loader it imports, which tooltip reads it from.
 		engine.importers.add(useShrinkwrap.id);
 		useShrinkwrap.imports.add(engine.id).add(loader.id).add(react.id);
@@ -53,7 +64,7 @@ describe("forgetMockModules", () =>
 		// A cycle back to the loader must not loop.
 		tooltip.importers.add(loader.id);
 
-		forgetImporters(graph, engine.id);
+		forgetImporters(graph, engine.id, currentFile.id);
 
 		expect(
 			{
@@ -65,6 +76,9 @@ describe("forgetMockModules", () =>
 				tooltip: graph.getModuleById(tooltip.id),
 				react: graph.getModuleById(react.id) === react,
 				unrelated: graph.getModuleById(unrelated.id) === unrelated,
+				evaluating: graph.getModuleById(evaluating.id),
+				evaluatingImporter: graph.getModuleById(evaluatingImporter.id),
+				currentFile: graph.getModuleById(currentFile.id) === currentFile,
 			},
 		).toStrictEqual(
 			{
@@ -76,6 +90,9 @@ describe("forgetMockModules", () =>
 				tooltip: undefined,
 				react: true,
 				unrelated: true,
+				evaluating: undefined,
+				evaluatingImporter: undefined,
+				currentFile: true,
 			},
 		);
 	});

@@ -1,6 +1,9 @@
 interface ModuleNode
 {
+	id: string;
 	file: string;
+	promise?: Promise<unknown> | undefined;
+	evaluated: boolean;
 	importers: Set<string>;
 	imports: Set<string>;
 }
@@ -48,8 +51,12 @@ function isSourceModule(id: string): boolean
  * A direct importer can also hand the real module to source modules it imports, which import nothing of `id`
  * themselves: use-shrinkwrap gives the engine to shrinkwrap-loader, which tooltips read it from. Those are dropped too,
  * with their importers, or the fresh importer would provide the mock to a stale module that keeps the real one.
+ *
+ * Source modules still evaluating, other than `currentFile`, go too: the runner records an import only once its fetch
+ * returns, so a module an earlier file's late import is evaluating may be awaiting the real `id` with nothing yet linking
+ * them (client-markdown's use-shiki mock flake).
  */
-export function forgetImporters(graph: ModuleGraph, id: string): void
+export function forgetImporters(graph: ModuleGraph, id: string, currentFile: string): void
 {
 	const direct = [...(graph.idToModuleMap.get(id)?.importers ?? [])];
 	const handedTo = direct.flatMap((importer) =>
@@ -57,7 +64,13 @@ export function forgetImporters(graph: ModuleGraph, id: string): void
 			(imported) => imported !== id && isSourceModule(imported),
 		),
 	);
-	const pending = [...direct, ...handedTo];
+	const evaluating = [...graph.idToModuleMap.values()]
+		.filter(
+			(node) =>
+				node.promise !== undefined && !node.evaluated && node.id !== currentFile && isSourceModule(node.id),
+		)
+		.map((node) => node.id);
+	const pending = [...direct, ...handedTo, ...evaluating];
 	for (let stale = pending.pop(); stale !== undefined; stale = pending.pop())
 	{
 		const node = graph.idToModuleMap.get(stale);

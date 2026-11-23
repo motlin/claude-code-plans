@@ -9,6 +9,8 @@ declare global
 	var __vitest_worker__:
 	{
 		evaluatedModules: ModuleGraph;
+		/** The test file the worker is running. */
+		filepath: string;
 	};
 	/** The worker's module mocker, which registers each vi.mock call against the resolved module id. */
 	var __vitest_mocker__:
@@ -31,7 +33,8 @@ forgetMockModules(graph);
 
 // An earlier file's late import can still evaluate source modules after the reset, before this file's vi.mock calls
 // register (while the worker fetches this file), binding them to the real module. So until the file is collected, each
-// mock it registers also forgets the modules that import the mocked one, and this file's imports evaluate them afresh.
+// mock it registers also forgets the modules that import the mocked one, and any an earlier file is still evaluating,
+// and this file's imports evaluate them afresh.
 // vi.doMock calls in tests come after and keep vitest's semantics: they only reach later imports.
 const mocker = globalThis.__vitest_mocker__;
 // The worker keeps one mocker across files: drop the previous file's wrapper to reach vitest's own method.
@@ -40,7 +43,7 @@ const registerMock = mocker.mockPath;
 let collecting = true;
 mocker.mockPath = function (this: typeof mocker, originalId, id, ...rest)
 {
-	if (collecting) forgetImporters(graph, id);
+	if (collecting) forgetImporters(graph, id, globalThis.__vitest_worker__.filepath);
 	registerMock.call(this, originalId, id, ...rest);
 };
 beforeAll(() =>
