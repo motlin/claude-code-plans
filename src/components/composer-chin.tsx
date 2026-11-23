@@ -102,10 +102,13 @@ const LazyUsagePopoverContextSection = lazy(async () =>
 	})),
 );
 
-/** The context section, synchronously once its chunk is in hand (a context-mode ring preloads it on mount). */
+/**
+ * The context section, synchronously once its chunk is in hand (a context-mode ring preloads it on mount).
+ * The module is read once per mount, so a cold-opened section isn't remounted when the chunk lands mid-life.
+ */
 function ContextSection(props: Parameters<typeof UsagePopoverContextSection>[0])
 {
-	const loaded = loadedUsagePopoverContext();
+	const [loaded] = useState(loadedUsagePopoverContext);
 	if (loaded !== null) return <loaded.UsagePopoverContextSection {...props} />;
 	return (
 		<Suspense fallback={null}>

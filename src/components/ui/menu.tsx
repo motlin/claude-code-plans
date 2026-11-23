@@ -66,9 +66,13 @@ const LazyNestedSheetContent = lazy(async () =>
 	})),
 );
 
+/**
+ * The module is read once per mount: swapping the lazy wrapper for the loaded component mid-life would
+ * remount the popup, and a popup remounted during its exit never unmounts, leaving its scrim over the page.
+ */
 function RootSheet(props: SheetContentProps)
 {
-	const menuSheetModule = loadedMenuSheet();
+	const [menuSheetModule] = useState(loadedMenuSheet);
 	if (menuSheetModule !== null) return <menuSheetModule.RootSheetContent {...props} />;
 	return (
 		<Suspense fallback={null}>
@@ -84,7 +88,8 @@ function NestedSheet(
 	},
 )
 {
-	const menuSheetModule = loadedMenuSheet();
+	/* Read once per mount, like RootSheet. */
+	const [menuSheetModule] = useState(loadedMenuSheet);
 	if (menuSheetModule !== null) return <menuSheetModule.NestedSheetContent {...props} />;
 	return (
 		<Suspense fallback={null}>
