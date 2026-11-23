@@ -1730,7 +1730,7 @@ describe("TileHost", () =>
 		}
 	});
 
-	it("opens the layout popover on hover and keeps the Expand tooltip away while it is open (c4db265df q)", () =>
+	it("opens the layout popover on hover after Base UI's default 300 ms rest delay and keeps the Expand tooltip away while it is open (c4db265df q)", () =>
 	{
 		vi.useFakeTimers();
 		try
@@ -1748,17 +1748,29 @@ describe("TileHost", () =>
 			fireEvent.mouseMove(expand);
 			act(() =>
 			{
-				vi.advanceTimersByTime(1000);
+				vi.advanceTimersByTime(299);
+			});
+			const dialogBeforeDelay = screen.queryByRole("dialog") !== null;
+			act(() =>
+			{
+				vi.advanceTimersByTime(1);
+			});
+			const dialogAtDelay = screen.queryByRole("dialog") !== null;
+			act(() =>
+			{
+				vi.advanceTimersByTime(700);
 			});
 
 			expect(
 				{
-					dialog: screen.queryByRole("dialog") !== null,
+					dialogBeforeDelay,
+					dialogAtDelay,
 					tooltip: screen.queryByRole("tooltip"),
 				},
 			).toStrictEqual(
 				{
-					dialog: true,
+					dialogBeforeDelay: false,
+					dialogAtDelay: true,
 					tooltip: null,
 				},
 			);

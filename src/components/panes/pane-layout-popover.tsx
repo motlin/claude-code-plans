@@ -329,7 +329,6 @@ export function PaneLayoutPopover({
 					ref={triggerRef}
 					type="button"
 					openOnHover
-					delay={0}
 					aria-label={label}
 					aria-keyshortcuts={ariaKeyShortcuts}
 					{...(open
