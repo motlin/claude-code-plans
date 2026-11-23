@@ -46,7 +46,10 @@ function foldValue(value: string | readonly string[]): string | string[]
 	return typeof value === "string" ? fold(value.slice(0, 2000)) : value.map((entry) => fold(entry.slice(0, 2000)));
 }
 
-/** The items whose label or keywords match `query`, in their original order. An empty query keeps them all. */
+/**
+ * The items whose label or keywords match `query`, best Fuse score first with ties in their original order, like
+ * upstream's `uf` taking `e(n).map(e=>e.item)` straight from the search. An empty query keeps them all, in order.
+ */
 export function matchPaletteActions<T extends PaletteActionText>(items: readonly T[], query: string): T[]
 {
 	const pattern = fold(query.trim());
@@ -67,6 +70,5 @@ export function matchPaletteActions<T extends PaletteActionText>(items: readonly
 			getFn: (haystack, path) => foldValue(Fuse.config.getFn(haystack, path)),
 		},
 	);
-	const found = new Set(fuse.search(pattern).map((result) => result.item.item));
-	return items.filter((item) => found.has(item));
+	return fuse.search(pattern).map((result) => result.item.item);
 }

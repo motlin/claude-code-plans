@@ -3090,27 +3090,51 @@ function PalettePopup({
 		},
 	);
 	const matchesCommands = searchable && !filtered && tokens.text !== "";
-	const matchedSessionCommands =
-		matchesCommands && currentDetail !== null
-			? matchPaletteActions(
-					currentSessionCommands(currentDetail, pins.isPinned(currentSessionId ?? ""), currentNested).map(
+	// Upstream scores every action row with one matcher and keeps its score order, so session commands, registry
+	// actions and nav commands are matched as one list.
+	const matchedTyped = matchPaletteActions(
+		[
+			...(matchesCommands && currentDetail !== null
+				? currentSessionCommands(currentDetail, pins.isPinned(currentSessionId ?? ""), currentNested).map(
 						(command) => (
 						{
-							...command,
+							label: command.label,
 							keywords: SESSION_COMMAND_KEYWORDS[command.id],
+							typed:
+							{
+								kind: "session-command" as const,
+								command,
+							},
 						}),
-					),
-					tokens.text,
-				)
-			: [];
-	const matchedActions = longPrompt
-		? []
-		: actionsOnly && tokens.text === ""
-			? actions
-			: matchesCommands || actionsOnly || bangQuery
-				? matchPaletteActions(actions, tokens.text)
-				: [];
-	const matchedCommands = matchesCommands ? matchPaletteActions(NAV_COMMANDS, tokens.text) : [];
+					)
+				: []),
+			...(!longPrompt && (matchesCommands || actionsOnly || bangQuery)
+				? actions.map((action) => (
+					{
+						label: action.label,
+						keywords: action.keywords,
+						typed:
+						{
+							kind: "action" as const,
+							action,
+						},
+					}))
+				: []),
+			...(matchesCommands
+				? NAV_COMMANDS.map((command) => (
+					{
+						label: command.label,
+						keywords: command.keywords,
+						typed:
+						{
+							kind: "nav" as const,
+							command,
+						},
+					}))
+				: []),
+		],
+		tokens.text,
+	);
 	// Upstream's `B`: actions and title rows interleave by rank bucket (0 prefix, 1 all tokens, 2 other).
 	// Upstream's untitled `{id:"actions"}` group only appears when actionsInResults or server search is off,
 	// which never happens in the local palette, so there is no split actions group here.
@@ -3119,26 +3143,11 @@ function PalettePopup({
 	const lowerQuery = tokens.text.toLowerCase();
 	const rankOf = (label: string, prNumber?: number) => paletteRank(label, tokens.text, queryTokens, prNumber);
 	const typedOrder = interleaveByRank<TypedPaletteItem, TypedPaletteItem>(
-		[
-			...matchedSessionCommands.map((command) => (
-			{
-				kind: "session-command" as const,
-				command,
-				rank: rankOf(command.label),
-			})),
-			...matchedActions.map((action) => (
-			{
-				kind: "action" as const,
-				action,
-				rank: rankOf(action.label),
-			})),
-			...matchedCommands.map((command) => (
-			{
-				kind: "nav" as const,
-				command,
-				rank: rankOf(command.label),
-			})),
-		],
+		matchedTyped.map(({label, typed}) => (
+		{
+			...typed,
+			rank: rankOf(label),
+		})),
 		instant.map((row) => (
 		{
 			kind: "row" as const,

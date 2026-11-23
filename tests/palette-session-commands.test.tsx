@@ -277,10 +277,11 @@ describe("palette contextual session commands", () =>
 		);
 
 		await within(dialog).findByRole("option", byLabel(`Copy link to ${QUOTED}`));
+		// Upstream's Fuse score order: the long quoted label scores below the short copy commands.
 		expect(optionLabels(dialog).slice(0, 3)).toStrictEqual([
-			`Copy link to ${QUOTED}`,
 			"Copy resume command",
 			"Copy fork command",
+			`Copy link to ${QUOTED}`,
 		]);
 		expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/identity"))).toStrictEqual([]);
 	});
@@ -487,8 +488,8 @@ describe("palette contextual session commands", () =>
 		expect(optionLabels(dialog)).toStrictEqual([
 			"Sessions",
 			"Search sessions",
-			"Mark all sessions seen",
 			"Settings → Sessions",
+			"Mark all sessions seen",
 			`Pin ${QUOTED}`,
 			`Rename ${QUOTED}`,
 			`Copy link to ${QUOTED}`,

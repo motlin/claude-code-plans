@@ -7988,12 +7988,14 @@ describe("CommandPalette filter values", () =>
 		expect(
 			{
 				prefix: labelHtml("sett", "Settings → Usage"),
-				everyOccurrence: labelHtml("e", "Search sessions"),
-				adjacentHits: labelHtml("e", "Mark all sessions seen"),
 				originalCase: labelHtml("Tog", "Toggle sidebar"),
 				trimmed: labelHtml("  tog  ", "Toggle sidebar"),
 				phrase: labelHtml("toggle side", "Toggle sidebar"),
 				keywordOnly: labelHtml("repo", "Projects"),
+				// actions:true lifts the cap of 7, which "e"'s best-scoring actions fill before these two; it stays
+				// applied as a filter, so these run last.
+				everyOccurrence: labelHtml("actions:true e", "Search sessions"),
+				adjacentHits: labelHtml("actions:true e", "Mark all sessions seen"),
 			},
 		).toStrictEqual(
 			{
@@ -8595,12 +8597,15 @@ describe("CommandPalette filter values", () =>
 				first: group.previousElementSibling?.hasAttribute("data-palette-scroll-shadow"),
 				// Upstream renders aria-busy only while loading (e.loading===!0||void 0), never "false".
 				busy: group.getAttribute("aria-busy"),
+				// Upstream's uf keeps the Fuse search's score order inside each rank bucket.
+				actions: resultLabels(dialog).slice(0, 3),
 			},
 		).toStrictEqual(
 			{
 				className: ["[&:not([data-palette-scroll-shadow]+*)]:mt-2"],
 				first: true,
 				busy: null,
+				actions: ["Jump to navigation", "Jump to input", "Jump to main content"],
 			},
 		);
 	});
@@ -8621,7 +8626,19 @@ describe("CommandPalette filter values", () =>
 			},
 		).toStrictEqual(
 			{
-				narrowed: SETTINGS_COMMAND_LABELS.filter((label) => label !== "Plugins"),
+				// Upstream's Fuse score order (shared Fuse 7.0.0 config), ties in catalog order.
+				narrowed: [
+					"Settings → Claude Config",
+					"Settings → Usage",
+					"Settings → Appearance",
+					"Settings → Notifications",
+					"Settings → Code",
+					"Settings → Transcript",
+					"Settings → Sessions",
+					"Settings → Application",
+					"Settings → Setup",
+					"Settings → AI features",
+				],
 				all: [
 					"Search sessions",
 					"Keyboard shortcuts",

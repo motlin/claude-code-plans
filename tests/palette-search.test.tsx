@@ -1060,13 +1060,13 @@ describe("⌘K palette live search", () =>
 		expect(shape).toEqual(
 			{
 				options: [
+					"Settings → Claude Config",
 					"Settings → Usage",
 					"Settings → Appearance",
 					"Settings → Notifications",
 					"Settings → Code",
 					"Settings → Transcript",
 					"Settings → Sessions",
-					"Settings → Application",
 				],
 				lead: "flex shrink-0 items-center gap-2 px-3 py-2 box-border h-9 w-full",
 				rows: 13,
@@ -1122,8 +1122,8 @@ describe("⌘K palette live search", () =>
 					// Upstream's `B`: rank-0 actions, then rank-0 title rows, then fetched rows up to the cap.
 					options: [
 						"Jump to navigation",
-						"Jump to main content",
 						"Jump to input",
+						"Jump to main content",
 						"Jump fix 1",
 						"Jump fix 2",
 						"Jump fix 3",
