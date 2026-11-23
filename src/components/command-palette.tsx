@@ -3338,8 +3338,9 @@ function PalettePopup({
 						{/* Upstream's header wrapper: Compose at rest has no list below, so the input row takes the bottom gap. */}
 						<div className={composeAtRest ? "flex-shrink-0 pb-1 pointer-coarse:pb-0" : "flex-shrink-0"}>
 							<div
-								className={`relative flex items-center gap-2 pr-2.5 pl-6 ${
-									compose ? "flex-wrap pt-[1.1rem] pb-3" : "pt-[1.1rem] pb-[0.9rem]"
+								// Upstream's 54px row: pt-3 + a 28px h-control + pb-3.5 (Compose wraps and closes with pb-3).
+								className={`relative flex items-center gap-2 ps-6 pe-3 pt-3 ${
+									compose ? "flex-wrap pb-3" : "pb-3.5"
 								}`}
 							>
 								{compose && (
@@ -3372,7 +3373,7 @@ function PalettePopup({
 										disabled={launching}
 										rows={compose ? 2 : 1}
 										wrap={compose ? undefined : "off"}
-										className={`relative max-h-24 min-w-[5rem] flex-1 resize-none border-none bg-transparent py-1.5 text-sm leading-5 text-primary outline-none placeholder:text-ink-muted ${
+										className={`relative max-h-24 min-w-[5rem] flex-1 resize-none border-none bg-transparent py-1 text-sm leading-5 text-primary outline-none placeholder:text-ink-muted ${
 											compose ? "overflow-y-auto" : "overflow-x-auto overflow-y-hidden"
 										}${launching ? " cursor-not-allowed opacity-50" : ""}`}
 									/>
@@ -3397,7 +3398,7 @@ function PalettePopup({
 									<Tooltip content="Close" side="bottom" className="shrink-0">
 										<Dialog.Close
 											aria-label="Close"
-											className={`${ICON_BUTTON_BASE_CLASS} size-8 rounded-r6 text-primary hover:bg-fill-ghost-hover`}
+											className={`${ICON_BUTTON_BASE_CLASS} size-7 rounded-r6 text-primary hover:bg-fill-ghost-hover`}
 										>
 											<Icon name="X" />
 										</Dialog.Close>

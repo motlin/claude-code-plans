@@ -67,7 +67,7 @@ function snapshot(popup: HTMLElement)
 		shell: popup.hasAttribute("data-palette-loading-shell") && popup.hasAttribute("data-command-palette"),
 		focused: document.activeElement === popup,
 		settled: popup.style.getPropertyValue("--cp-settled-h"),
-		field: document.querySelector(String.raw`.h-\[7\.375rem\]`) !== null,
+		field: document.querySelector(String.raw`.h-\[6\.75rem\]`) !== null,
 		bars: document.querySelectorAll("[data-palette-loading] [data-cds=Skeleton]").length,
 		shown: paletteLoadingShown(),
 	};

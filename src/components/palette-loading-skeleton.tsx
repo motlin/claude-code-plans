@@ -48,30 +48,32 @@ function Group({title, rows, offset}: {title: number; rows: number; offset: numb
 
 /**
  * Upstream `v8` (shared-19), the `command_palette` lazy entry's `loading` fallback: a view-shaped skeleton inside
- * the palette card while the palette module downloads. Compose is the 118px inset-field box and a 2-bar footer;
+ * the palette card while the palette module downloads. Compose is the 108px inset-field box and a 2-bar footer;
  * Search is the header, type-tabs strip, hairline, 440px empty-view body and a 3-bar footer (about the settled card).
+ * Upstream's `h-control` is 28px (`h-7` here: local `--cds-h-control` is 2rem); local has no `--cds-border-line-muted`,
+ * so its line colours stay on `border-border` / `bg-border`.
  */
 export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVariant})
 {
 	return (
 		<div
 			data-palette-loading=""
-			className="flex flex-col max-h-[calc(min(100vh,var(--cp-visible-h,100vh))-var(--cp-top)-2rem)]"
+			className="flex flex-col max-h-[calc(min(100vh,var(--cp-visible-h,100vh))-var(--cp-top)-var(--cp-gutter,2rem))] pointer-fine:max-sm:vh-max-420:[--cp-gutter:0.5rem]"
 		>
 			{variant === "compose" ? (
 				<>
 					<div className="flex-shrink-0 pb-1">
-						<div className="relative box-border flex h-[7.375rem] items-start ps-[1.5rem] pt-[1.1rem] pe-2.5">
+						<div className="relative box-border flex h-[6.75rem] items-start ps-6 pt-3 pe-3">
 							<div
 								aria-hidden="true"
 								className="pointer-events-none absolute inset-1.5 rounded-composer bg-fill-field shadow-panel-sm-cds"
 							/>
-							<span className="relative flex h-8 items-center">{bar(144, 14)}</span>
+							<span className="relative flex h-7 items-center">{bar(144, 14)}</span>
 						</div>
 					</div>
 					<div
 						aria-hidden="true"
-						className="box-content flex h-5 flex-shrink-0 items-center gap-5 bg-surface-3 pb-2.5 ps-5 pe-4"
+						className="box-content flex h-5 flex-shrink-0 items-center gap-5 bg-surface-popover pb-2.5 ps-6 pe-4"
 					>
 						{bar(56, 10)}
 						{bar(120, 10)}
@@ -80,7 +82,7 @@ export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVarian
 			) : (
 				<>
 					<div className="flex-shrink-0">
-						<div className="box-content flex h-8 items-center gap-2 ps-[1.5rem] pt-[1.1rem] pb-[0.9rem] pe-2.5">
+						<div className="box-content h-7 flex items-center gap-2 ps-6 pe-3 pt-3 pb-3.5">
 							{bar(176, 14)}
 						</div>
 						<div
@@ -97,7 +99,7 @@ export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVarian
 								</span>
 							))}
 						</div>
-						<div className="border-t-[length:var(--cds-toolbar-line,0px)] h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border bg-clip-padding" />
+						<div className="border-t-[length:var(--cds-toolbar-line,0px)] border-border h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border bg-clip-padding" />
 					</div>
 					<div
 						aria-hidden="true"
@@ -115,7 +117,7 @@ export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVarian
 					</div>
 					<div
 						aria-hidden="true"
-						className="box-content flex h-5 flex-shrink-0 items-center gap-5 bg-surface-3 py-2.5 ps-5 pe-4 border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border pointer-coarse:hidden"
+						className="box-content flex h-5 flex-shrink-0 items-center gap-5 bg-surface-popover py-2.5 ps-6 pe-4 max-sm:vh-max-420:py-1.5 border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border pointer-coarse:hidden"
 					>
 						{bar(64, 10)}
 						{bar(72, 10)}

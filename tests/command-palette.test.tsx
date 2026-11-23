@@ -4184,7 +4184,7 @@ describe("CommandPalette shell", () =>
 		);
 	});
 
-	it("sizes the header, list and group gaps as upstream: 64px input row, tabs overlapping it by 6px, a list held at its 440px cap with 4px between groups", async () =>
+	it("sizes the header, list and group gaps as upstream: 54px input row (28px controls), tabs overlapping it by 6px, a list held at its 440px cap with 4px between groups", async () =>
 	{
 		const dialog = await openPalette([recentSession("s-1", "Recent one")]);
 		const input = within(dialog).getByRole("combobox");
@@ -4203,14 +4203,25 @@ describe("CommandPalette shell", () =>
 
 		expect(
 			{
-				inputRow: inputRow.filter((name) => /^(pt|pb)-/.test(name)),
+				inputRow: inputRow.filter((name) => /^(pt|pb|ps|pe)-/.test(name)),
+				inputPadding: classes(input).filter((name) => name.startsWith("py-")),
+				close: classes(
+					within(dialog).getByRole(
+						"button",
+						{
+							name: "Close",
+						},
+					),
+				).filter((name) => name.startsWith("size-")),
 				tabs: tabs.filter((name) => /^(-?mt|pb)-/.test(name)).toSorted(),
 				list: list.filter((name) => /^(h|max-h)-|cmdk-group\]\+/.test(name)),
 				listHeight: listElement?.style.height,
 			},
 		).toStrictEqual(
 			{
-				inputRow: ["pt-[1.1rem]", "pb-[0.9rem]"],
+				inputRow: ["ps-6", "pe-3", "pt-3", "pb-3.5"],
+				inputPadding: ["py-1"],
+				close: ["size-7"],
 				tabs: ["-mt-1.5", "pb-[0.9rem]"],
 				list: ["[&_[cmdk-group]+[cmdk-group]]:mt-1"],
 				listHeight: "440px",
