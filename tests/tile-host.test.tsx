@@ -521,11 +521,13 @@ describe("TileHost", () =>
 				title: "Test pane",
 				// Upstream `LV`, a plain string title (plan, tasks, subagent and the rest).
 				titleClasses: [
+					"block",
+					"min-w-0",
 					"truncate",
-					"ps-[4px]",
+					"px-1",
 					"text-body",
 					"font-control-regular",
-					"text-secondary",
+					"text-primary",
 					"select-none",
 				],
 				buttons: [

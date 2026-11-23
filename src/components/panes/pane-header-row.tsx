@@ -14,7 +14,8 @@ const PANE_HEADER_TOOLBAR_CLASS =
 export const PANE_CLOSE_CONTROL_CLASS = "epitaxy-pane-close-control";
 
 /** Upstream `LV`: a plain string title (`plan`, `tasks`, `subagent` and the other kinds that take no name step). */
-export const PANE_PLAIN_TITLE_CLASS = "truncate ps-[4px] text-body font-control-regular text-secondary select-none";
+export const PANE_PLAIN_TITLE_CLASS =
+	"block min-w-0 truncate px-1 text-body font-control-regular text-primary select-none";
 
 /**
  * Upstream `sP`: the title row of a button-led pane (`diff`, `artifact`), stepped in 4px unless a ghost button leads it.

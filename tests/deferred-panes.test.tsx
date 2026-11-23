@@ -184,6 +184,7 @@ describe("deferred Files, Links, Terminal and Background tasks panes", () =>
 			return {
 				toolbar: row?.querySelector(":scope > [role=toolbar]")?.getAttribute("aria-label"),
 				actions: row?.querySelector("[role=toolbar] [data-pane-actions]") !== null,
+				titleClasses: row?.querySelector("[data-pane-title]")?.className.split(" "),
 			};
 		});
 		act(() =>
@@ -225,10 +226,30 @@ describe("deferred Files, Links, Terminal and Background tasks panes", () =>
 					{
 						toolbar: "Files controls",
 						actions: true,
+						titleClasses: [
+							"block",
+							"min-w-0",
+							"truncate",
+							"px-1",
+							"text-body",
+							"font-control-regular",
+							"text-primary",
+							"select-none",
+						],
 					},
 					{
 						toolbar: "Terminal controls",
 						actions: true,
+						titleClasses: [
+							"block",
+							"min-w-0",
+							"truncate",
+							"px-1",
+							"text-body",
+							"font-control-regular",
+							"text-primary",
+							"select-none",
+						],
 					},
 				],
 				loaded:
