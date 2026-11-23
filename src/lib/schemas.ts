@@ -642,6 +642,8 @@ export const UserRecordSchema = z
 			stackedOriginalInput: z.string().optional(),
 			stackedExpansion: z.boolean().optional(),
 			turnOrigin: TurnOriginSchema.optional(),
+			// The promptId of the prompt whose turn this record belongs to (observed alongside turnPosition).
+			turnPromptId: z.string().optional(),
 			// Producer details for a queued notification, e.g. an Artifact watch that ended.
 			queueOrigin: z
 				.object(
@@ -2858,6 +2860,8 @@ const DataFlowEntrySchema = z
 			listed: z.array(z.string()).optional(),
 			mark_sent_by: z.string().optional(),
 			event_id: z.string().optional(),
+			// Which plugin raised the event, e.g. "third_party" or "unknown" on PluginHookText/ModLoaded entries.
+			plugin_id: z.string().optional(),
 			tool_name: z.string().optional(),
 			tool_use_id: z.string().optional(),
 			mcp_tool_name: z.string().optional(),

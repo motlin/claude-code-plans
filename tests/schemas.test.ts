@@ -1891,6 +1891,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 			},
 			promptSource: "sdk",
 			turnOrigin: "sdk",
+			turnPromptId: "prompt-123",
 			turnPosition:
 			{
 				promptIndex: 20,
@@ -2839,6 +2840,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 					},
 					{
 						event_id: "event-123",
+						plugin_id: "third_party",
 						touched:
 						{
 							kind: "session",
