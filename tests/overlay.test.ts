@@ -2,7 +2,14 @@
 
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
-import {isAnotherOverlayOpen, OPEN_OVERLAY_SELECTOR, OVERLAY_ATTR, overlayAttrs} from "../src/lib/overlay";
+import
+{
+	isAnotherOverlayOpen,
+	isInHiddenView,
+	OPEN_OVERLAY_SELECTOR,
+	OVERLAY_ATTR,
+	overlayAttrs,
+} from "../src/lib/overlay";
 
 function overlay(open: boolean, parent: Element = document.body): HTMLDivElement
 {
@@ -102,5 +109,30 @@ describe("isAnotherOverlayOpen (upstream zI)", () =>
 		overlay(true);
 		const detached = document.createElement("div");
 		expect(isAnotherOverlayOpen(detached)).toBe(true);
+	});
+
+	it("ignores open overlays in an inline display:none view, but not ones hidden only by a stylesheet, as upstream qW", () =>
+	{
+		const hiddenView = document.createElement("div");
+		hiddenView.style.display = "none";
+		document.body.append(hiddenView);
+		const inHiddenView = overlay(true, hiddenView);
+		const hiddenItself = overlay(true);
+		hiddenItself.style.display = "none";
+		expect([
+			isAnotherOverlayOpen(document),
+			isInHiddenView(inHiddenView),
+			isInHiddenView(hiddenItself),
+		]).toStrictEqual([false, true, true]);
+
+		const style = document.createElement("style");
+		style.textContent = ".hidden-by-class { display: none; }";
+		document.head.append(style);
+		const classHidden = document.createElement("div");
+		classHidden.className = "hidden-by-class";
+		document.body.append(classHidden);
+		const inClassHidden = overlay(true, classHidden);
+		expect([isAnotherOverlayOpen(document), isInHiddenView(inClassHidden)]).toStrictEqual([true, false]);
+		style.remove();
 	});
 });

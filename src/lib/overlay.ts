@@ -28,9 +28,22 @@ function isDocument(node: Document | Element): node is Document
 }
 
 /**
+ * Upstream `qW`: whether `element` or an ancestor has inline `display: none`, as a kept-alive hidden view does.
+ * Stylesheet-only hiding does not count; upstream reads `style.display` only.
+ */
+export function isInHiddenView(element: Element): boolean
+{
+	for (let node: Element | null = element; node !== null; node = node.parentElement)
+	{
+		if ((node instanceof HTMLElement || node instanceof SVGElement) && node.style.display === "none") return true;
+	}
+	return false;
+}
+
+/**
  * Upstream `zI` (formerly `op`): whether an open overlay exists in `target`'s document that is neither
- * `target` nor an ancestor of it. With no target it checks `document` (false during SSR), so any open
- * overlay counts.
+ * `target` nor an ancestor of it, skipping overlays in a hidden view. With no target it checks `document`
+ * (false during SSR), so any visible open overlay counts.
  */
 export function isAnotherOverlayOpen(target?: Document | Element | null): boolean
 {
@@ -39,7 +52,7 @@ export function isAnotherOverlayOpen(target?: Document | Element | null): boolea
 	const doc = isDocument(node) ? node : node.ownerDocument;
 	for (const element of doc.querySelectorAll(OPEN_OVERLAY_SELECTOR))
 	{
-		if (element !== node && !element.contains(node)) return true;
+		if (element !== node && !element.contains(node) && !isInHiddenView(element)) return true;
 	}
 	return false;
 }

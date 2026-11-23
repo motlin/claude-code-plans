@@ -1,4 +1,4 @@
-import {OPEN_OVERLAY_SELECTOR, OVERLAY_ATTR} from "./overlay";
+import {isInHiddenView, OPEN_OVERLAY_SELECTOR, OVERLAY_ATTR} from "./overlay";
 
 /*
  * Upstream's stacked-overlay focus registries (shared-frame `Wt`, `gg`, `Ug`, `g$`) and helpers (`Wm`, `bD`,
@@ -84,7 +84,7 @@ export function overlayHoldingFocus(doc: Document, popup: Element | null): Eleme
 	return overlay?.matches(OPEN_OVERLAY_SELECTOR) === true ? overlay : null;
 }
 
-/** Upstream `uY`: the first open overlay after `element` in document order, outside inert/aria-hidden trees. */
+/** Upstream `uY`: the first open overlay after `element` in document order, outside inert/aria-hidden trees and hidden views. */
 export function nextOpenOverlayAfter(doc: Document, element: Element): Element | null
 {
 	for (const node of doc.querySelectorAll(OPEN_OVERLAY_SELECTOR))
@@ -92,6 +92,7 @@ export function nextOpenOverlayAfter(doc: Document, element: Element): Element |
 		if (
 			node !== element &&
 			node.closest(INERT_SELECTOR) === null &&
+			!isInHiddenView(node) &&
 			(element.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 		)
 		{

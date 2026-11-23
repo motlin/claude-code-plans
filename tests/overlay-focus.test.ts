@@ -195,7 +195,7 @@ describe("overlayHoldingFocus (upstream bD)", () =>
 
 describe("nextOpenOverlayAfter (upstream uY)", () =>
 {
-	it("returns the first open overlay after the element, skipping earlier, closed and inert/aria-hidden ones", () =>
+	it("returns the first open overlay after the element, skipping earlier, closed, inert/aria-hidden and display:none-hidden ones", () =>
 	{
 		const earlier = el(
 			"div",
@@ -241,6 +241,20 @@ describe("nextOpenOverlayAfter (upstream uY)", () =>
 				document.body,
 				{
 					"aria-hidden": "true",
+				},
+			),
+			{
+				"data-cds-overlay": "",
+				"data-open": "",
+			},
+		);
+		el(
+			"div",
+			el(
+				"div",
+				document.body,
+				{
+					style: "display: none",
 				},
 			),
 			{
