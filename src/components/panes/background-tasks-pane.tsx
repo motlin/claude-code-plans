@@ -41,7 +41,7 @@ const NO_WORKFLOW_RUNS: readonly SessionWorkflowRun[] = [];
 const GAP_XS = "gap-g5 comfortable:gap-g6";
 /** Upstream `KL`'s heading. */
 const SECTION_HEADING = "flex min-h-5 min-w-0 items-center text-footnote text-muted-as-secondary";
-/** Upstream `IC`: a task's rounded fill-card piece. */
+/** Upstream `IC`: a task's rounded fill-card piece, on the same --cds-fill-card as the workflow card (3.5% / 3% wash ink). */
 const PIECE = "relative flex min-w-0 flex-col rounded-t-[10px] rounded-b-[10px] bg-fill-card";
 /** Upstream `RC.first`: the 44px row around the 36px opener. */
 const ROW = "group/row relative flex h-11 min-w-0 items-center px-1.5 scroll-mb-24";

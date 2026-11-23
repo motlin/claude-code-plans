@@ -295,7 +295,7 @@ html[data-interface-font="dyslexic"]
 	--color-fill-ghost-hover: var(--upstream-fill-ghost-hover);
 	--color-neutral: var(--upstream-bg-neutral);
 	--color-neutral-hover: var(--upstream-bg-neutral-hover);
-	/* Upstream --cds-fill-card: the Background tasks pane's row pieces. */
+	/* Upstream --cds-fill-card: one root token shared by the Background tasks pane's row pieces and a CardLink Card's after-layer (live CSS 2026-11-21 has no per-context override). */
 	--color-fill-card: var(--upstream-fill-card);
 	/* Upstream --cds-fill-card-hover: a CardLink Card's hovered after-layer (the workflow transcript card). */
 	--color-fill-card-hover: var(--upstream-fill-card-hover);
