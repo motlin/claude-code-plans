@@ -1847,6 +1847,8 @@ const PromptSnapshotAttachmentPayload = z
 			toolChangeHeader: z.boolean().optional(),
 			inlineTools: z.boolean().optional(),
 			keptReminders: z.boolean().optional(),
+			/** Tool names the CLI pinned ahead of the rest of the tool list. */
+			leadingTools: z.array(z.string()).optional(),
 			hostPrompt: z.string().optional(),
 		},
 	)
