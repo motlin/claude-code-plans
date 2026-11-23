@@ -125,10 +125,36 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 		]);
 	});
 
-	it("paints a pressed secondary or ghost with upstream's accent, with the disabled fills winning", async () =>
+	it("drops the fizzy press-down paints from a pressed button, like upstream's Ct, so a held pressed button keeps its accent", async () =>
+	{
+		// Upstream adds Ct[variant] only when aria-pressed is not true; the gated press-down paints compile to :not([aria-pressed="true"]).
+		const pressDown = (["secondary", "ghost", "primary"] as const).map((variant) =>
+			cdsButtonClass(variant)
+				.split(" ")
+				.filter((name) => name.includes("active:")),
+		);
+		expect(pressDown).toStrictEqual([
+			["stacks:active:not-aria-pressed:layers-2-fill-button-layer"],
+			[
+				"stacks:active:not-aria-pressed:bg-fill-button-ghost-hover",
+				"stacks:active:not-aria-pressed:layers-1-fill-button-layer",
+			],
+			["stacks:active:bg-fill-primary-hover", "stacks:active:layers-1-fill-primary-layer"],
+		]);
+		expect(await compileAll(["stacks:active:not-aria-pressed:layers-2-fill-button-layer"])).toStrictEqual(
+			{
+				"stacks:active:not-aria-pressed:layers-2-fill-button-layer": String.raw`@media (forced-colors: none) { .stacks\:active\:not-aria-pressed\:layers-2-fill-button-layer${STACKS}:active:not([aria-pressed="true"]) { background-image: linear-gradient(var(--color-fill-button-layer) 0 0), linear-gradient(var(--color-fill-button-layer) 0 0); } }`,
+			},
+		);
+	});
+
+	it("paints a pressed secondary or ghost with upstream's accent, with the open-menu paints and disabled fills winning", async () =>
 	{
 		// Tailwind emits aria-pressed: before the stacks: paints, so the pressed hover wins on specificity instead
 		// (`:hover[aria-pressed]` outranks `stacks:hover`), and the disabled fills, which tie it, come later.
+		// Like upstream (its group-aria-pressed accent precedes and is outranked by d9's and sT's open paints), the
+		// open-menu paints tie or outrank the pressed paints and come later, so a pressed button with its menu open
+		// paints open in both colour modes.
 		const pressed = [
 			"aria-pressed:bg-upstream-accent-pressed",
 			"hover:aria-pressed:bg-upstream-accent-pressed",
@@ -156,8 +182,9 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 			"hover:aria-pressed:layers-1-upstream-accent-layer",
 			"stacks:hover:bg-fill-secondary",
 			"stacks:hover:layers-1-fill-button-layer",
-			"stacks:active:layers-2-fill-button-layer",
+			"stacks:active:not-aria-pressed:layers-2-fill-button-layer",
 			"stacks:[&:disabled:not([aria-busy])]:bg-fill-disabled",
+			"[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary-hover",
 			"stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary",
 			"stacks:[&[aria-haspopup][aria-expanded=true]]:layers-2-fill-button-layer",
 			"stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-3-fill-button-layer",
@@ -173,9 +200,10 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 			"hover:aria-pressed:bg-upstream-accent-pressed",
 			"hover:aria-pressed:layers-1-upstream-accent-layer",
 			"stacks:hover:bg-fill-button-ghost-hover",
-			"stacks:active:bg-fill-button-ghost-hover",
-			"stacks:active:layers-1-fill-button-layer",
+			"stacks:active:not-aria-pressed:bg-fill-button-ghost-hover",
+			"stacks:active:not-aria-pressed:layers-1-fill-button-layer",
 			"stacks:[&:disabled:not([aria-busy])]:bg-transparent",
+			"[&[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-hover",
 			"stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-button-ghost-hover",
 			"stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-1-fill-button-layer",
 			"stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-transparent",
