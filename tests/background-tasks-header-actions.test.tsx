@@ -192,9 +192,12 @@ describe("ClearFinishedTasksButton, as upstream's pane-header YL", () =>
 			{
 				ariaDisabled,
 				stored: stored(),
-				classes: ["h-6", "w-6", "aria-disabled:cursor-default", "aria-disabled:opacity-disabled"].filter(
-					(name) => classes.includes(name),
-				),
+				classes: [
+					"h-control",
+					"w-control",
+					"aria-disabled:cursor-default",
+					"aria-disabled:opacity-disabled",
+				].filter((name) => classes.includes(name)),
 				icon:
 				{
 					cds: button.querySelector("svg")?.getAttribute("data-cds"),
@@ -208,7 +211,7 @@ describe("ClearFinishedTasksButton, as upstream's pane-header YL", () =>
 				{
 					s1: ["f1", "f2"],
 				},
-				classes: ["h-6", "w-6", "aria-disabled:cursor-default", "aria-disabled:opacity-disabled"],
+				classes: ["h-control", "w-control", "aria-disabled:cursor-default", "aria-disabled:opacity-disabled"],
 				icon:
 				{
 					cds: "Icon",

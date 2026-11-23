@@ -275,11 +275,15 @@ describe("Changes scope menu", () =>
 			{
 				attribute: trigger.getAttribute("data-diff-scope-label"),
 				shrinks: trigger.classList.contains("min-w-0"),
+				controlHeight: trigger.classList.contains("h-control"),
+				radius8: trigger.classList.contains("rounded-[var(--upstream-radius)]"),
 			},
 		).toEqual(
 			{
 				attribute: "",
 				shrinks: true,
+				controlHeight: true,
+				radius8: true,
 			},
 		);
 	});

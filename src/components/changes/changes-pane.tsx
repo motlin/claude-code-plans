@@ -363,7 +363,7 @@ function ScopeButton({
 				aria-label={`Diff scope: ${scopeLabelText(label)}`}
 				data-cds-ghost=""
 				data-diff-scope-label=""
-				className={`flex h-6 ${fit} cursor-pointer items-center rounded-r5 px-2 text-body text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary`}
+				className={`flex h-control ${fit} cursor-pointer items-center rounded-[var(--upstream-radius)] px-2 text-body text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary`}
 			>
 				{/* Upstream `$C`: the full label, only while truncated, and never over the open menu. */}
 				<Tooltip content={scopeLabelText(label)} openWhen={scopeLabelCut} closed={menuOpen} className="min-w-0">

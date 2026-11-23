@@ -445,9 +445,9 @@ describe("TileHost", () =>
 				actions: [...(toolbar?.querySelectorAll("[data-pane-actions] button") ?? [])].map((button) =>
 					button.getAttribute("aria-label"),
 				),
-				closeControl: toolbar
+				closeClasses: toolbar
 					?.querySelector("[data-pane-actions] button[aria-label=Close]")
-					?.classList.contains("epitaxy-pane-close-control"),
+					?.className.split(" "),
 				moveInToolbar: toolbar?.querySelector("[aria-label=Move]") !== null,
 				tabStops: [...(toolbar?.querySelectorAll("button") ?? [])].map((button) => button.tabIndex),
 				body: root?.querySelector("[data-pane-body]")?.textContent,
@@ -471,7 +471,25 @@ describe("TileHost", () =>
 					],
 				},
 				actions: ["Pane action", "Expand", "Close"],
-				closeControl: true,
+				// Upstream cds Button[data-cds-icon-only][data-cds-ghost]: a 28px control square with the 8px cds radius.
+				closeClasses: [
+					"flex",
+					"h-control",
+					"w-control",
+					"aspect-square",
+					"shrink-0",
+					"cursor-pointer",
+					"items-center",
+					"justify-center",
+					"rounded-[var(--upstream-radius)]",
+					"px-0",
+					"text-primary",
+					"transition-colors",
+					"hover:bg-fill-ghost-hover",
+					"aria-pressed:bg-transparent",
+					"aria-pressed:text-upstream-accent",
+					"epitaxy-pane-close-control",
+				],
 				moveInToolbar: false,
 				tabStops: [0, -1, -1],
 				body: "Test pane body",
