@@ -635,9 +635,11 @@ describe("shell pty registry", () =>
 		type('echo RE""ADY\n');
 		await shell.printed("READY");
 		const idleAtPrompt = registry.busy([created.ptyKey]);
-		// The job prints its marker after the shell has handed it the terminal and exec'd it with default
-		// SIGINT, so it is the foreground group and a single ^C ends it.
-		type("sh -c 'echo RUN\"\"NING; exec sleep 30'\n");
+		// The job prints its marker after the shell has handed it the terminal and reset SIGINT to default, so
+		// it is the foreground group and a single ^C ends it. A subshell rather than `sh -c` forks without
+		// starting a second shell: under `vp run` every /bin/sh is vite-plus's file-tracing Oils osh, and each
+		// traced shell startup is more work a loaded machine can stall.
+		type('(echo RUN""NING; exec sleep 30)\n');
 		await shell.printed("RUNNING");
 		const busyInJob = registry.busy([created.ptyKey]);
 		type("\u0003");
