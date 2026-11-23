@@ -1160,6 +1160,8 @@ interface PaletteAction
 	keywords?: readonly string[];
 	/** The cmdk value, when not `action:<label>`. */
 	value?: string;
+	/** Upstream's `descriptionMuted`: secondary text after the label. */
+	descriptionMuted?: string;
 	/** Upstream's `onIntent`/`onDwell`: warms what the action opens, on hover or keyboard selection. */
 	warm?: () => void;
 }
@@ -1191,8 +1193,15 @@ type TypedPaletteItem =
 			rank: PaletteRank;
 	  };
 
-/** Upstream's `Ss()` commands: one per Settings nav member, built once. */
+/** Upstream's `Ss()` commands: one per Settings tab plus one Plugins command, built once. */
 const SETTINGS_COMMANDS = settingsPaletteCommands();
+
+const SETTINGS_COMMAND_ICONS =
+{
+	settings: <SettingsIcon />,
+	usage: <Gauge />,
+	plugins: <Puzzle />,
+} as const satisfies Record<SettingsPaletteCommand["icon"], ReactNode>;
 
 /** Prefetches a settings command's section: the Settings dialog, plus the Customize panel for its members. */
 function warmSettingsCommand(command: SettingsPaletteCommand): void
@@ -2852,8 +2861,14 @@ function PalettePopup({
 			...SETTINGS_COMMANDS.map((command): PaletteAction => (
 			{
 				label: command.description,
-				icon: command.icon === "usage" ? <Gauge /> : <SettingsIcon />,
+				icon: SETTINGS_COMMAND_ICONS[command.icon],
 				keywords: command.searchHints,
+				...(command.descriptionMuted === undefined
+					? {}
+					:
+						{
+							descriptionMuted: command.descriptionMuted,
+						}),
 				value: `settings:${command.key}`,
 				run: () =>
 				{
@@ -3712,6 +3727,12 @@ function PalettePopup({
 															value={action.value ?? `action:${action.label}`}
 															icon={action.icon}
 															lowerQuery={lowerQuery}
+															{...(action.descriptionMuted === undefined
+																? {}
+																:
+																	{
+																		descriptionMuted: action.descriptionMuted,
+																	})}
 															{...(action.warm === undefined
 																? {}
 																:
@@ -4796,6 +4817,7 @@ function CommandItem({
 	badge,
 	onPointerEnter,
 	lowerQuery,
+	descriptionMuted,
 }: {
 	children: ReactNode;
 	value: string;
@@ -4809,9 +4831,20 @@ function CommandItem({
 	rowActions?: boolean;
 	/** Upstream's trailing secondary text, e.g. "PR #N". */
 	secondary?: ReactNode;
+	/** Upstream's `descriptionMuted`: muted text right after the label, e.g. Plugins' "Connectors, skills, …". */
+	descriptionMuted?: string;
 	onPointerEnter?: () => void;
 })
 {
+	const label = (
+		<span data-palette-label="" className="truncate">
+			{typeof children === "string" ? (
+				<HighlightRuns text={children} matches={phraseMatches(children, lowerQuery) ?? []} />
+			) : (
+				children
+			)}
+		</span>
+	);
 	const keyShortcuts = rowActions ? "Alt+Enter" : shortcut?.ariaKeyShortcuts;
 	return (
 		<Command.Item
@@ -4835,13 +4868,17 @@ function CommandItem({
 				{icon !== undefined && (
 					<span className="flex size-5 shrink-0 items-center justify-center [&_svg]:size-[18px]">{icon}</span>
 				)}
-				<span data-palette-label="" className="truncate">
-					{typeof children === "string" ? (
-						<HighlightRuns text={children} matches={phraseMatches(children, lowerQuery) ?? []} />
-					) : (
-						children
-					)}
-				</span>
+				{descriptionMuted === undefined ? (
+					label
+				) : (
+					<span className="flex min-w-0 items-baseline gap-1 flex-1">
+						<span className="shrink-0">{label}</span>
+						<span className="min-w-0 shrink truncate text-muted-as-secondary" title={descriptionMuted}>
+							<span aria-hidden="true">· </span>
+							{descriptionMuted}
+						</span>
+					</span>
+				)}
 				{badge}
 			</span>
 			{shortcut !== undefined && (

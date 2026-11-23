@@ -38,6 +38,7 @@ import {ICON_SIZE_TABLE, iconFontSize} from "../src/lib/icon-sizes";
 import {installPaletteFocusOrigin} from "../src/lib/palette-focus-origin";
 import {appendPaletteKey, readPaletteKeys} from "../src/lib/palette-keystroke-buffer";
 import {paletteLoadingShown, setPaletteLoadingShown} from "../src/lib/palette-loading";
+import {customizeHash} from "../src/lib/settings-hash";
 import {byLabel} from "./helpers/palette-label";
 
 // Settings commands warm these chunks; the spies stand in for the downloads.
@@ -245,14 +246,11 @@ function pressK(target: Element, init: KeyboardEventInit)
 	);
 }
 
-/** The palette's Settings → section commands, in nav order (upstream `Ss()`). */
+/** The palette's Settings → section commands in nav order, then the one Plugins command (upstream `Ss()`). */
 const SETTINGS_COMMAND_LABELS = [
 	"Settings → Usage",
 	"Settings → Appearance",
 	"Settings → Notifications",
-	"Settings → Connectors",
-	"Settings → Skills",
-	"Settings → Plugins",
 	"Settings → Code",
 	"Settings → Transcript",
 	"Settings → Sessions",
@@ -260,6 +258,7 @@ const SETTINGS_COMMAND_LABELS = [
 	"Settings → AI features",
 	"Settings → Claude Config",
 	"Settings → Setup",
+	"Plugins",
 ];
 
 const PR_863 =
@@ -5693,9 +5692,14 @@ describe("CommandPalette shell", () =>
 		["appearance", "Settings → Appearance"],
 		["general", "Settings → Appearance"],
 		["claude code", "Settings → Code"],
-		["customize", "Settings → Connectors"],
-		["mcp", "Settings → Connectors"],
-		["skills", "Settings → Skills"],
+		["connectors", "Plugins"],
+		["skills", "Plugins"],
+		["plugins", "Plugins"],
+		["mcp", "Plugins"],
+		["hooks", "Plugins"],
+		["integrations", "Plugins"],
+		["extensions", "Plugins"],
+		["customize", "Plugins"],
 	])("finds %j through its settings command", async (query, label) =>
 	{
 		const dialog = await openPalette([], "/session/s-current");
@@ -5760,7 +5764,7 @@ describe("CommandPalette shell", () =>
 				},
 			},
 		);
-		const skills = await within(dialog).findByRole("option", byLabel("Settings → Skills"));
+		const skills = await within(dialog).findByRole("option", byLabel("Plugins"));
 		for (let step = 0; step < 20 && skills.getAttribute("aria-selected") !== "true"; step += 1)
 		{
 			fireEvent.keyDown(
@@ -5820,27 +5824,64 @@ describe("CommandPalette shell", () =>
 		);
 	});
 
-	it("opens a customize member's command at its Yours list over the current page", async () =>
+	it("draws the Plugins command with upstream's muted description and opens Plugins' Yours list", async () =>
 	{
 		const dialog = await openPalette([], "/session/s-current");
+		const combobox = within(dialog).getByRole("combobox");
 
 		fireEvent.change(
-			within(dialog).getByRole("combobox"),
+			combobox,
 			{
 				target:
 				{
-					value: "mcp",
+					value: "settings",
 				},
 			},
 		);
-		fireEvent.click(
-			await within(dialog).findByRole(
-				"option",
+		await within(dialog).findByRole("option", byLabel("Settings → Usage"));
+		const settingsListsPlugins = within(dialog).queryByRole("option", byLabel("Plugins")) !== null;
+		fireEvent.change(
+			combobox,
+			{
+				target:
 				{
-					name: "Settings → Connectors",
+					value: "hooks",
 				},
-			),
+			},
 		);
+		const plugins = await within(dialog).findByRole("option", byLabel("Plugins"));
+		const muted = plugins.querySelector("[title]");
+		const label = plugins.querySelector("[data-palette-label]");
+		expect(
+			{
+				settingsListsPlugins,
+				icon: plugins.querySelector("svg")?.getAttribute("class"),
+				labelChain: [
+					label?.parentElement?.parentElement?.className,
+					label?.parentElement?.className,
+					label?.className,
+				],
+				muted:
+				{
+					className: muted?.className,
+					title: muted?.getAttribute("title"),
+					html: muted?.innerHTML,
+				},
+			},
+		).toStrictEqual(
+			{
+				settingsListsPlugins: false,
+				icon: "lucide lucide-puzzle",
+				labelChain: ["flex min-w-0 items-baseline gap-1 flex-1", "shrink-0", "truncate"],
+				muted:
+				{
+					className: "min-w-0 shrink truncate text-muted-as-secondary",
+					title: "Connectors, skills, hooks and extensions",
+					html: '<span aria-hidden="true">· </span>Connectors, skills, hooks and extensions',
+				},
+			},
+		);
+		fireEvent.click(plugins);
 
 		await waitFor(() =>
 		{
@@ -5852,7 +5893,11 @@ describe("CommandPalette shell", () =>
 			).toStrictEqual(
 				{
 					pathname: "/session/s-current",
-					hash: "customize/connectors/yours",
+					hash: customizeHash(
+						{
+							section: "plugins",
+						},
+					),
 				},
 			);
 		});
@@ -8529,7 +8574,7 @@ describe("CommandPalette filter values", () =>
 		const narrowed = resultLabels(dialog);
 		typeQuery(dialog, "actions:true");
 
-		// cmdk's fuzzy score also reaches "sett" through Jump to input's "composer prompt" hints, at rank 2.
+		// cmdk's fuzzy score also reaches "sett" through Jump to input's and Plugins' hints, at rank 2.
 		expect(
 			{
 				narrowed,
@@ -8537,7 +8582,12 @@ describe("CommandPalette filter values", () =>
 			},
 		).toStrictEqual(
 			{
-				narrowed: [...SETTINGS_COMMAND_LABELS, "Jump to input"],
+				// Plugins has no "settings" hint, so its fuzzy hint match ranks it after Jump to input.
+				narrowed: [
+					...SETTINGS_COMMAND_LABELS.filter((label) => label !== "Plugins"),
+					"Jump to input",
+					"Plugins",
+				],
 				all: [
 					"Search sessions",
 					"Keyboard shortcuts",

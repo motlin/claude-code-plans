@@ -3,15 +3,12 @@ import {settingsCommandDescription, settingsPaletteCommands} from "../src/lib/pa
 
 describe("settingsPaletteCommands (upstream Ss)", () =>
 {
-	it("lists one Settings → section command per nav member in nav order, renamed rows by their row name", () =>
+	it("lists one Settings → section command per settings member in nav order, then one Plugins command", () =>
 	{
 		expect(settingsPaletteCommands().map((command) => [command.key, command.description])).toStrictEqual([
 			["usage", "Settings → Usage"],
 			["general", "Settings → Appearance"],
 			["notifications", "Settings → Notifications"],
-			["customize-connectors", "Settings → Connectors"],
-			["customize-skills", "Settings → Skills"],
-			["customize-plugins", "Settings → Plugins"],
 			["claude-code", "Settings → Code"],
 			["transcript", "Settings → Transcript"],
 			["sessions", "Settings → Sessions"],
@@ -19,10 +16,11 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 			["ai-features", "Settings → AI features"],
 			["claude-config", "Settings → Claude Config"],
 			["setup", "Settings → Setup"],
+			["customize-plugins", "Plugins"],
 		]);
 	});
 
-	it("builds de-duplicated search hints: settings, section keywords, the row name, then the old label", () =>
+	it("builds de-duplicated search hints: settings, section keywords, the row name, then the old label; Plugins has upstream's own", () =>
 	{
 		const byKey = Object.fromEntries(
 			settingsPaletteCommands().map((command) => [
@@ -30,6 +28,7 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 				{
 					hints: command.searchHints,
 					icon: command.icon,
+					descriptionMuted: command.descriptionMuted,
 				},
 			]),
 		);
@@ -37,8 +36,7 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 			{
 				general: byKey["general"],
 				code: byKey["claude-code"],
-				connectors: byKey["customize-connectors"],
-				skills: byKey["customize-skills"],
+				plugins: byKey["customize-plugins"],
 				usage: byKey["usage"],
 			},
 		).toStrictEqual(
@@ -47,26 +45,34 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 				{
 					hints: ["settings", "Appearance", "General"],
 					icon: "settings",
+					descriptionMuted: undefined,
 				},
 				code:
 				{
 					hints: ["settings", "Code", "Claude Code"],
 					icon: "settings",
+					descriptionMuted: undefined,
 				},
-				connectors:
+				plugins:
 				{
-					hints: ["settings", "integrations", "connections", "mcp", "extensions", "Customize"],
-					icon: "settings",
-				},
-				skills:
-				{
-					hints: ["settings"],
-					icon: "settings",
+					hints: [
+						"Skills",
+						"Customize",
+						"Connectors",
+						"integrations",
+						"connections",
+						"mcp",
+						"extensions",
+						"hooks",
+					],
+					icon: "plugins",
+					descriptionMuted: "Connectors, skills, hooks and extensions",
 				},
 				usage:
 				{
 					hints: ["settings", "overage", "extra usage", "spend limit", "usage credits"],
 					icon: "usage",
+					descriptionMuted: undefined,
 				},
 			},
 		);
@@ -76,7 +82,7 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 	{
 		expect(
 			settingsPaletteCommands()
-				.filter((command) => ["general", "customize-skills"].includes(command.key))
+				.filter((command) => ["general", "customize-plugins"].includes(command.key))
 				.map((command) => command.member),
 		).toStrictEqual([
 			{
@@ -85,7 +91,7 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 			},
 			{
 				kind: "customize",
-				section: "skills",
+				section: "plugins",
 			},
 		]);
 	});
