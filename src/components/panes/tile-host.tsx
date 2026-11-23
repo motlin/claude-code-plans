@@ -1029,8 +1029,9 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 	const closeKeys = useShortcutKeys("close_pane");
 	const isExpanded = host.expanded === kind;
 	const toggleRef = useRef<HTMLButtonElement>(null);
-	const topLeft = topCornerTile(host.layout.root, "start") === kind;
-	const topRight = topCornerTile(host.layout.root, "end") === kind;
+	// An expanded pane covers the main area, so it meets both top corners.
+	const topLeft = isExpanded || topCornerTile(host.layout.root, "start") === kind;
+	const topRight = isExpanded || topCornerTile(host.layout.root, "end") === kind;
 	const corners = useMemo(
 		() => (
 		{

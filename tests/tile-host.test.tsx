@@ -1731,12 +1731,26 @@ describe("TileHost", () =>
 				},
 			),
 		);
+		const atBottom = corners();
+		// An expanded pane covers the main area, so it touches both top corners.
+		fireEvent.click(expandButton());
+		const expanded = corners();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Collapse",
+				},
+			),
+		);
 
 		expect(
 			{
 				atEnd,
 				atStart,
-				atBottom: corners(),
+				atBottom,
+				expanded,
+				collapsed: corners(),
 			},
 		).toStrictEqual(
 			{
@@ -1751,6 +1765,16 @@ describe("TileHost", () =>
 					topRight: null,
 				},
 				atBottom:
+				{
+					topLeft: null,
+					topRight: null,
+				},
+				expanded:
+				{
+					topLeft: "true",
+					topRight: "true",
+				},
+				collapsed:
 				{
 					topLeft: null,
 					topRight: null,
