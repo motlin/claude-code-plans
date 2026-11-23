@@ -237,13 +237,14 @@ describe("useOpenTextRow", () =>
 		expect(results).toStrictEqual([1, 1, 1]);
 	});
 
-	it("stays open below the first line, after a drag, on modified or repeated clicks, and on nested links", () =>
+	it("stays open below the first line, after a drag, on modified or repeated clicks, and on nested controls, but not on read-only editors", () =>
 	{
 		const cases: Record<
 			string,
 			Gesture &
 			{
 				link?: boolean;
+				probe?: Record<string, string>;
 			}
 		> =
 		{
@@ -283,13 +284,50 @@ describe("useOpenTextRow", () =>
 			{
 				link: true,
 			},
+			rowAction:
+			{
+				probe:
+				{
+					"data-cds-row-action": "",
+				},
+			},
+			textEditor:
+			{
+				probe:
+				{
+					"data-text-editor": "",
+				},
+			},
+			readOnlyTextEditor:
+			{
+				probe:
+				{
+					"data-text-editor": "",
+					"data-read-only": "",
+				},
+			},
+			nonEditable:
+			{
+				probe:
+				{
+					contenteditable: "false",
+				},
+			},
 		};
 		const results = Object.fromEntries(
 			Object.entries(cases).map(([name, g]) =>
 			{
 				const {close, paragraph} = setup();
-				const target = g.link === true ? paragraph.querySelector("a") : paragraph;
+				let target: Element | null = g.link === true ? paragraph.querySelector("a") : paragraph;
 				if (target === null) throw new Error("no target");
+				if (g.probe !== undefined)
+				{
+					const probe = document.createElement("span");
+					for (const [name, value] of Object.entries(g.probe)) probe.setAttribute(name, value);
+					probe.textContent = "probe";
+					paragraph.append(probe);
+					target = probe;
+				}
 				gesture(target, g);
 				const calls = close.mock.calls.length;
 				cleanup();
@@ -308,6 +346,10 @@ describe("useOpenTextRow", () =>
 				alt: 0,
 				middle: 0,
 				link: 0,
+				rowAction: 0,
+				textEditor: 0,
+				readOnlyTextEditor: 1,
+				nonEditable: 1,
 			},
 		);
 	});

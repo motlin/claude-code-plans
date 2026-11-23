@@ -1,8 +1,8 @@
 import {type MouseEvent, type PointerEvent, useRef, useState} from "react";
 
-/** Upstream `_Z` (shared-9): a click on any of these inside open text belongs to that control, not the row. */
+/** Upstream's nested-interactive selector (shared-9, 2026-11-21 build): a click on any of these inside open text belongs to that control, not the row. */
 const OPEN_TEXT_INTERACTIVE =
-	"a, button, input, select, textarea, summary, label, iframe, video, audio, [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='checkbox'], [role='switch'], [contenteditable]:not([contenteditable='false']), [tabindex]:not([tabindex^='-'])";
+	"a, button, input, select, textarea, summary, label, iframe, video, audio, [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='checkbox'], [role='switch'], :is([contenteditable], [data-text-editor]):not([contenteditable='false'], [data-text-editor][data-read-only]), [tabindex]:not([tabindex^='-']), [data-cds-row-action]";
 
 /** Upstream `V7`: a mouse/pen pointer that moved this far (Euclidean px) between pointerdown and click dragged. */
 const OPEN_TEXT_DRAG_SLOP = 4;
