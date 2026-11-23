@@ -113,16 +113,42 @@ describe("composerQueueReducer", () =>
 		]);
 	});
 
-	it("clears the whole queue", () =>
+	it("clears the whole queue, or only its parked prompts", () =>
 	{
+		const parkedBob: QueuedPrompt =
+		{
+			...BOB,
+			parked:
+			{
+				parkedAtMs: 1,
+			},
+		};
+		const steeredCarol: QueuedPrompt =
+		{
+			...CAROL,
+			midTurn: true,
+		};
 		expect(
-			composerQueueReducer(
-				[ALICE, BOB, CAROL],
-				{
-					type: "clear",
-				},
-			),
-		).toStrictEqual([]);
+			{
+				all: composerQueueReducer(
+					[ALICE, BOB, CAROL],
+					{
+						type: "clear",
+					},
+				),
+				parked: composerQueueReducer(
+					[steeredCarol, parkedBob, ALICE],
+					{
+						type: "clear-parked",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				all: [],
+				parked: [steeredCarol, ALICE],
+			},
+		);
 	});
 
 	it("removes a queued prompt", () =>

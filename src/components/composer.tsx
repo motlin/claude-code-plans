@@ -286,6 +286,8 @@ export interface ComposerQueueView
 	sendNow: (id: string) => Promise<void>;
 	remove: (id: string) => void;
 	clear: () => void;
+	/** The parked list's Clear all; absent, that list has no Clear all footer. */
+	clearParked?: (() => void) | undefined;
 	/** Drag reorder of later prompts; absent, the expanded band has no handles. */
 	reorder?: ((id: string, overId: string) => void) | undefined;
 	/** The parked lane's state; its prompts are the queue's parked items. */
@@ -3824,6 +3826,7 @@ export function Composer({
 								onSendAnyway={queue.parked.sendAnyway}
 								onEdit={editQueuedPrompt}
 								onRemove={queue.remove}
+								onClearAll={queue.clearParked}
 								listInTranscript={queue.parked.listInTranscript}
 							/>
 						)}

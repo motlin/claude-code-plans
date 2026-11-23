@@ -139,12 +139,14 @@ describe("ParkedMessageBar", () =>
 		);
 	});
 
-	it("says Send anyway sends held messages when nothing will auto-send, with no Clear all", () =>
+	it("says Send anyway sends held messages when nothing will auto-send, with Clear all but no Send now", () =>
 	{
+		const onClearAll = vi.fn<() => void>();
 		const {container} = renderBar(
 			{
 				items: [ALICE, BOB],
 				willAutoSend: false,
+				onClearAll,
 			},
 		);
 		fireEvent.click(
@@ -155,15 +157,25 @@ describe("ParkedMessageBar", () =>
 				},
 			),
 		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Clear all",
+				},
+			),
+		);
 		expect(
 			{
 				words: bandText(container).map((word) => word.text),
-				clearAll: screen.queryByText("Clear all"),
+				sendNow: screen.queryByText("Send now"),
+				cleared: onClearAll.mock.calls,
 			},
 		).toStrictEqual(
 			{
 				words: ["You hit your usage limit. Send anyway sends held messages now.", "Resets at 4:00 AM"],
-				clearAll: null,
+				sendNow: null,
+				cleared: [[]],
 			},
 		);
 	});

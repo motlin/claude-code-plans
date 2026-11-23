@@ -59,6 +59,8 @@ export interface ComposerQueue
 	remove: (id: string) => void;
 	/** Upstream's "Clear all": drop every queued prompt at once. */
 	clear: () => void;
+	/** The parked list's Clear all: drop only the prompts held for the usage limit. */
+	clearParked: () => void;
 	/** Drag reorder: move a queued prompt into another's slot (upstream's `reorderQueuedMessage`). */
 	reorder: (id: string, overId: string) => void;
 	/** Move a queued prompt to the head and interrupt the response so it sends next; settles with the interrupt. */
@@ -216,6 +218,15 @@ export function useComposerQueue({
 		);
 		dropAccepted(null);
 	}, [dropAccepted, sessionId]);
+	const clearParked = useCallback(() =>
+	{
+		dispatchComposerQueue(
+			sessionId,
+			{
+				type: "clear-parked",
+			},
+		);
+	}, [sessionId]);
 	// Upstream `markAccepted`: the row shows ✓ Sent and the session announces "Sent".
 	const accept = useCallback(
 		(id: string) =>
@@ -289,6 +300,7 @@ export function useComposerQueue({
 		enqueue,
 		remove,
 		clear,
+		clearParked,
 		reorder,
 		sendNow,
 	};

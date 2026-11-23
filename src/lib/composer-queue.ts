@@ -50,6 +50,11 @@ export type ComposerQueueAction =
 	  }
 	|
 	  {
+			/** Upstream's parked-lane Clear all (`handleClearParked`): only the held prompts. */
+			type: "clear-parked";
+	  }
+	|
+	  {
 			type: "reorder";
 			id: string;
 			toIndex: number;
@@ -85,6 +90,10 @@ export function composerQueueReducer(
 			return queue.filter((item) => item.id !== action.id);
 		case "clear":
 			return [];
+		case "clear-parked":
+			return queue.some((item) => item.parked !== undefined)
+				? queue.filter((item) => item.parked === undefined)
+				: queue;
 		case "reorder":
 		{
 			const item = queue.find((candidate) => candidate.id === action.id);

@@ -17,6 +17,8 @@ export interface ParkedMessageBarProps
 	onSendAnyway: () => void;
 	onEdit: (item: QueuedPrompt) => void;
 	onRemove: (id: string) => void;
+	/** Upstream's `handleClearParked`: drops only the parked prompts; absent, the list has no Clear all. */
+	onClearAll?: (() => void) | undefined;
 	/**
 	 * Upstream's `listInTranscript`: the parked rows draw in the transcript and the held count joins the usage-limit
 	 * band, so the dock bar renders nothing.
@@ -29,7 +31,7 @@ export interface ParkedMessageBarProps
 /**
  * claude.ai/code's `EpitaxyParkedMessageBar` dock variant (`dj`): a notice band ("You hit your usage limit. …", the
  * reset, Send anyway) squared off at the bottom, over the parked messages as a QueuedMessageBar joined to it with no
- * Send now, Clear all or reorder.
+ * Send now or reorder.
  */
 export function ParkedMessageBar({
 	sessionId,
@@ -41,6 +43,7 @@ export function ParkedMessageBar({
 	onSendAnyway,
 	onEdit,
 	onRemove,
+	onClearAll,
 	listInTranscript = false,
 	timeZone,
 }: ParkedMessageBarProps)
@@ -68,6 +71,7 @@ export function ParkedMessageBar({
 				joinTop
 				onEdit={onEdit}
 				onRemove={onRemove}
+				onClearAll={onClearAll}
 			/>
 		</div>
 	);
