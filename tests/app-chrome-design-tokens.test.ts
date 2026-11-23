@@ -278,10 +278,32 @@ describe("app chrome design tokens", () =>
 			([, selector, body]) => [selector?.trim(), body?.trim()],
 		);
 
+		const escape = (selector: string) => selector.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+		const reducedMotionBlock = (selector: string) =>
+			styles
+				.match(
+					new RegExp(`@media \\(prefers-reduced-motion: reduce\\) \\{ ${escape(selector)} \\{([^}]*)\\} \\}`),
+				)?.[1]
+				?.trim();
+		const reducedMotionHtml = (selector: string) =>
+			styles.match(new RegExp(`(?:^|\\}) ${escape(selector)} \\{([^}]*)\\}`))?.[1]?.trim();
+		const bars =
+			"[data-palette-skeleton][data-motion] [data-skeleton], [data-skeleton-group][data-motion] [data-skeleton]";
+		const htmlBars =
+			'html[data-reduce-motion="true"] [data-palette-skeleton][data-motion] [data-skeleton], html[data-reduce-motion="true"] [data-skeleton-group][data-motion] [data-skeleton]';
+		const group = '[data-cds="SkeletonGroup"][data-hold][data-motion]';
+
 		expect(
 			{
 				keyframes: styles.match(/@keyframes placeholder-reveal \{ 0% \{[^}]*\} \}/)?.[0],
 				delayedRules,
+				reducedMotion:
+				{
+					bars: reducedMotionBlock(bars),
+					htmlBars: reducedMotionHtml(htmlBars),
+					group: reducedMotionBlock(group),
+					htmlGroup: reducedMotionHtml(`html[data-reduce-motion="true"] ${group}`),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -295,12 +317,14 @@ describe("app chrome design tokens", () =>
 						'[data-cds="SkeletonGroup"][data-hold="delayed"]',
 						"animation: placeholder-reveal 0.15s ease-out var(--placeholder-reveal-delay, 0.5s) backwards;",
 					],
-					['[data-cds="SkeletonGroup"][data-hold="delayed"]', "animation-duration: 0.01ms;"],
-					[
-						'html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold="delayed"]',
-						"animation-duration: 0.01ms;",
-					],
 				],
+				reducedMotion:
+				{
+					bars: "animation-name: none;",
+					htmlBars: "animation-name: none;",
+					group: "animation-duration: 0.01ms; animation-iteration-count: 1;",
+					htmlGroup: "animation-duration: 0.01ms; animation-iteration-count: 1;",
+				},
 			},
 		);
 	});

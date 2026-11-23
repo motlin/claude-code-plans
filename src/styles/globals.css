@@ -5359,21 +5359,20 @@ html[data-reduce-motion="true"] [data-cds="Skeleton"]::after
 	animation-delay: calc(var(--placeholder-reveal-delay, 0.5s) + 0.15s + var(--skel-i, 0) * 90ms);
 }
 
+/* Upstream drops the bars' breathe outright under reduced motion (animation-name: none). */
 @media (prefers-reduced-motion: reduce)
 {
-	[data-palette-skeleton][data-motion="wave"] [data-skeleton],
-	[data-skeleton-group][data-motion="wave"] [data-skeleton]
+	[data-palette-skeleton][data-motion] [data-skeleton],
+	[data-skeleton-group][data-motion] [data-skeleton]
 	{
-		animation-duration: 0.01ms;
-		animation-iteration-count: 1;
+		animation-name: none;
 	}
 }
 
-html[data-reduce-motion="true"] [data-palette-skeleton][data-motion="wave"] [data-skeleton],
-html[data-reduce-motion="true"] [data-skeleton-group][data-motion="wave"] [data-skeleton]
+html[data-reduce-motion="true"] [data-palette-skeleton][data-motion] [data-skeleton],
+html[data-reduce-motion="true"] [data-skeleton-group][data-motion] [data-skeleton]
 {
-	animation-duration: 0.01ms;
-	animation-iteration-count: 1;
+	animation-name: none;
 }
 
 /* Upstream cds-placeholder-reveal: a held SkeletonGroup fades in after 0.5s; `data-hold="none"` shows at once. */
@@ -5390,17 +5389,20 @@ html[data-reduce-motion="true"] [data-skeleton-group][data-motion="wave"] [data-
 	animation: placeholder-reveal 0.15s ease-out var(--placeholder-reveal-delay, 0.5s) backwards;
 }
 
+/* Under reduced motion the reveal keeps its 0.5s delay, then pops in. */
 @media (prefers-reduced-motion: reduce)
 {
-	[data-cds="SkeletonGroup"][data-hold="delayed"]
+	[data-cds="SkeletonGroup"][data-hold][data-motion]
 	{
 		animation-duration: 0.01ms;
+		animation-iteration-count: 1;
 	}
 }
 
-html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold="delayed"]
+html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motion]
 {
 	animation-duration: 0.01ms;
+	animation-iteration-count: 1;
 }
 
 /* Upstream .df-placeholder-rows: sidebar placeholder rows stay hidden 0.5s, then fade in, so a fast load never flashes them. */
