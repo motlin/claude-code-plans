@@ -38,7 +38,7 @@ export function ComposerDropScrim()
 					>
 						<DropIcons />
 					</div>
-					<span className="text-body font-medium text-accent-100">Drop files here</span>
+					<span className="text-body font-medium text-upstream-accent">Drop files here</span>
 				</div>
 			</div>
 		</div>,

@@ -6027,7 +6027,7 @@ describe("CommandPalette shell", () =>
 									style: "color: var(--color-fill-accent);",
 								},
 								{
-									className: "text-body font-medium text-accent-100",
+									className: "text-body font-medium text-upstream-accent",
 									style: null,
 								},
 							],
