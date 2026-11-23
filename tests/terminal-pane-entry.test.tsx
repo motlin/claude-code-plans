@@ -156,14 +156,14 @@ describe("Terminal pane chunk fallbacks", () =>
 		);
 	});
 
-	it("keeps the inline Couldn’t load this. Retry for a retryable failure", async () =>
+	it("shows the terminal lazy's inline Couldn’t load the terminal. Retry for a retryable failure", async () =>
 	{
 		await openTerminal();
 		expect(terminalBody()).toStrictEqual(
 			{
 				frame: null,
 				alert: [],
-				chunkError: "Couldn’t load this.",
+				chunkError: "Couldn’t load the terminal.",
 				buttons: ["Expand", "Close", "Move", "Retry"],
 			},
 		);

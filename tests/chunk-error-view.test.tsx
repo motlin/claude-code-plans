@@ -206,10 +206,30 @@ describe("ChunkErrorView", () =>
 			unmount();
 			return result;
 		});
+		// Upstream's lazy `options.failed`, like the terminal's 'Couldn’t load the terminal.', replaces the unnamed copy.
+		const failed = states.map((state) =>
+		{
+			const {unmount} = render(
+				<ChunkErrorView
+					state={state}
+					failed="Couldn’t load the terminal."
+					onRetry={onRetry}
+					onReload={onReload}
+				/>,
+			);
+			const result = chunkError();
+			unmount();
+			return {
+				state,
+				copy: result?.copy,
+				button: result?.button,
+			};
+		});
 		expect(
 			{
 				copy: CHUNK_ERROR_COPY,
 				rendered,
+				failed,
 				retries: onRetry.mock.calls.length,
 				reloads: onReload.mock.calls.length,
 			},
@@ -221,7 +241,7 @@ describe("ChunkErrorView", () =>
 					waiting: "You’re offline.",
 					"waiting-reload": "You’re offline.",
 					updated: "Claude was updated. Reload to continue.",
-					reload: "Couldn’t load this. Reload the page to continue.",
+					reload: "Couldn’t load this.",
 				},
 				rendered: [
 					{
@@ -254,10 +274,37 @@ describe("ChunkErrorView", () =>
 					},
 					{
 						state: "reload",
-						copy: "Couldn’t load this. Reload the page to continue.",
+						copy: "Couldn’t load this.",
 						role: "status",
 						button: "Reload",
 						busy: false,
+					},
+				],
+				failed: [
+					{
+						state: "retry",
+						copy: "Couldn’t load the terminal.",
+						button: "Retry",
+					},
+					{
+						state: "waiting",
+						copy: "You’re offline.",
+						button: "Retry",
+					},
+					{
+						state: "waiting-reload",
+						copy: "You’re offline.",
+						button: "Reload",
+					},
+					{
+						state: "updated",
+						copy: "Claude was updated. Reload to continue.",
+						button: "Reload",
+					},
+					{
+						state: "reload",
+						copy: "Couldn’t load the terminal.",
+						button: "Reload",
 					},
 				],
 				retries: 2,
@@ -502,7 +549,7 @@ describe("deferred pane chunk failures", () =>
 				reload:
 				{
 					state: "reload",
-					copy: "Couldn’t load this. Reload the page to continue.",
+					copy: "Couldn’t load this.",
 					role: "status",
 					button: "Reload",
 					busy: false,

@@ -10,8 +10,18 @@ export const CHUNK_ERROR_COPY: Readonly<Record<ChunkErrorState, string>> =
 	waiting: "You’re offline.",
 	"waiting-reload": "You’re offline.",
 	updated: "Claude was updated. Reload to continue.",
-	reload: "Couldn’t load this. Reload the page to continue.",
+	reload: "Couldn’t load this.",
 };
+
+/**
+ * Upstream `G5`'s copy pick: offline and updated keep their own copy; the other states read the surface's
+ * `failed` message (its lazy loader's `options.failed`) when it has one.
+ */
+export function chunkErrorCopy(state: ChunkErrorState, failed?: string): string
+{
+	if (failed !== undefined && (state === "retry" || state === "reload")) return failed;
+	return CHUNK_ERROR_COPY[state];
+}
 
 /** Upstream `NT`: the states whose button reloads the page instead of retrying the download. */
 export function reloadsPage(state: ChunkErrorState): boolean

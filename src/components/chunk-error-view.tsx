@@ -1,6 +1,6 @@
 import {type ReactNode, useId, useLayoutEffect, useRef, useState} from "react";
 
-import {CHUNK_ERROR_COPY, type ChunkErrorState, reloadsPage} from "../lib/chunk-error-state";
+import {type ChunkErrorState, chunkErrorCopy, reloadsPage} from "../lib/chunk-error-state";
 import {browserStaleChunkDeps} from "../lib/stale-chunk-reload";
 import {ApprovalActionButton} from "./approval-action-button";
 import {NoticeBanner} from "./notice-banner";
@@ -81,12 +81,15 @@ function overlayClass(form: ChunkErrorForm | undefined): string
  */
 export function ChunkErrorView({
 	state,
+	failed,
 	busy = false,
 	placeholder,
 	onRetry,
 	onReload,
 }: {
 	state: ChunkErrorState;
+	/** The surface's own failure copy (upstream's lazy `options.failed`), in place of `Couldn’t load this.` */
+	failed?: string | undefined;
 	busy?: boolean;
 	placeholder?: ReactNode;
 	onRetry: () => void;
@@ -130,7 +133,7 @@ export function ChunkErrorView({
 					}
 				>
 					<span id={id} className="min-w-0" role="status">
-						{CHUNK_ERROR_COPY[state]}
+						{chunkErrorCopy(state, failed)}
 					</span>
 				</NoticeBanner>
 			</div>
@@ -141,10 +144,12 @@ export function ChunkErrorView({
 /** A failed lazy download drawn as upstream's ErrorView, busy once its Reload was pressed. */
 export function InlineChunkError({
 	state,
+	failed,
 	placeholder,
 	onRetry,
 }: {
 	state: ChunkErrorState;
+	failed?: string | undefined;
 	placeholder: ReactNode;
 	onRetry: () => void;
 })
@@ -153,6 +158,7 @@ export function InlineChunkError({
 	return (
 		<ChunkErrorView
 			state={state}
+			failed={failed}
 			busy={busy}
 			placeholder={placeholder}
 			onRetry={onRetry}

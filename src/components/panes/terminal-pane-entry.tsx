@@ -10,6 +10,8 @@ const DeferredTerminalPane = deferredPane(
 	"Terminal",
 	async () => import("./terminal-pane").then((module) => module.TerminalPane),
 	{
+		// Upstream's terminal lazy `options.failed` (`An`).
+		failed: "Couldn’t load the terminal.",
 		// Upstream's ShellTerminalChunk fallback (`sw`).
 		unrecoverable: (reload) => (
 			<div className="absolute inset-0">

@@ -17,12 +17,14 @@ export function DeferredChunkFailure({
 	chrome,
 	retried,
 	unrecoverable,
+	failed,
 	onRetry,
 }: {
 	title: string;
 	chrome: PaneChrome | undefined;
 	retried: boolean;
 	unrecoverable: ((reload: () => void) => ReactNode) | undefined;
+	failed: string | undefined;
 	onRetry: () => void;
 })
 {
@@ -36,7 +38,12 @@ export function DeferredChunkFailure({
 		);
 	return (
 		<DeferredPaneStatus title={title} chrome={chrome}>
-			<InlineChunkError state={state} placeholder={<DeferredPaneLoading title={title} />} onRetry={onRetry} />
+			<InlineChunkError
+				state={state}
+				failed={failed}
+				placeholder={<DeferredPaneLoading title={title} />}
+				onRetry={onRetry}
+			/>
 		</DeferredPaneStatus>
 	);
 }

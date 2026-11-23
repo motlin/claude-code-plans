@@ -21,6 +21,8 @@ export interface DeferredPaneOptions
 	 * once a reload already failed to bring the chunk back. It fills a `relative` pane body.
 	 */
 	unrecoverable?: (reload: () => void) => ReactNode;
+	/** Upstream's lazy `options.failed`: the ErrorView copy for this pane in place of `Couldn’t load this.` */
+	failed?: string;
 }
 
 /** A deferred pane, plus the module download it shares with idle and intent warm-ups. */
@@ -43,7 +45,7 @@ function reportChunkError(error: unknown)
 export function deferredPane<P extends object>(
 	title: string,
 	load: () => Promise<ComponentType<P>>,
-	{unrecoverable}: DeferredPaneOptions = {},
+	{unrecoverable, failed}: DeferredPaneOptions = {},
 ): DeferredPaneComponent<P>
 {
 	let pending: Promise<ComponentType<P>> | undefined;
@@ -91,6 +93,7 @@ export function deferredPane<P extends object>(
 							chrome={chrome}
 							retried={retries > 0}
 							unrecoverable={unrecoverable}
+							failed={failed}
 							onRetry={() =>
 							{
 								Renderer = lazy(loadDefault);

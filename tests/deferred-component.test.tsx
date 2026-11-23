@@ -353,7 +353,7 @@ describe("deferredComponent with a loading placeholder", () =>
 					state: "reload",
 					placeholder: "Loading Ada",
 					hidden: "true",
-					copy: "Couldn’t load this. Reload the page to continue.",
+					copy: "Couldn’t load this.",
 					button: "Reload",
 					frame: undefined,
 				},
