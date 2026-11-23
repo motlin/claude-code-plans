@@ -7989,6 +7989,7 @@ describe("CommandPalette filter values", () =>
 			{
 				prefix: labelHtml("sett", "Settings → Usage"),
 				everyOccurrence: labelHtml("e", "Search sessions"),
+				adjacentHits: labelHtml("e", "Mark all sessions seen"),
 				originalCase: labelHtml("Tog", "Toggle sidebar"),
 				trimmed: labelHtml("  tog  ", "Toggle sidebar"),
 				phrase: labelHtml("toggle side", "Toggle sidebar"),
@@ -7998,6 +7999,7 @@ describe("CommandPalette filter values", () =>
 			{
 				prefix: `${hit("Sett")}<span>ings → Usage</span>`,
 				everyOccurrence: `<span>S</span>${hit("e")}<span>arch s</span>${hit("e")}<span>ssions</span>`,
+				adjacentHits: `<span>Mark all s</span>${hit("e")}<span>ssions s</span>${hit("e")}${hit("e")}<span>n</span>`,
 				originalCase: `${hit("Tog")}<span>gle sidebar</span>`,
 				trimmed: `${hit("Tog")}<span>gle sidebar</span>`,
 				phrase: `${hit("Toggle side")}<span>bar</span>`,

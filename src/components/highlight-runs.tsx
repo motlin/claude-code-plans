@@ -6,16 +6,16 @@ interface Run
 	highlighted: boolean;
 }
 
-function toRuns(text: string, matches: readonly TextMatch[]): Run[]
+function toRuns(text: string, matches: readonly TextMatch[], merge: boolean): Run[]
 {
 	const merged: TextMatch[] = [];
 	for (const match of matches.toSorted((a, b) => a.start - b.start))
 	{
-		const start = Math.max(0, match.start);
+		const last = merged.at(-1);
+		const start = merge ? Math.max(0, match.start) : Math.max(0, match.start, last?.end ?? 0);
 		const end = Math.min(text.length, match.end);
 		if (end <= start) continue;
-		const last = merged.at(-1);
-		if (last !== undefined && start <= last.end) last.end = Math.max(last.end, end);
+		if (merge && last !== undefined && start <= last.end) last.end = Math.max(last.end, end);
 		else
 			merged.push(
 				{
@@ -53,12 +53,23 @@ function toRuns(text: string, matches: readonly TextMatch[]): Run[]
 	return runs;
 }
 
-/** Renders search-match offsets as upstream's semibold primary runs. */
-export function HighlightRuns({text, matches}: {text: string; matches: readonly TextMatch[]})
+/**
+ * Renders search-match offsets as upstream's semibold primary runs. Snippets merge touching ranges like upstream's KR;
+ * labels pass merge={false} to keep each hit its own run like upstream's XL, clipping only true overlaps.
+ */
+export function HighlightRuns({
+	text,
+	matches,
+	merge = true,
+}: {
+	text: string;
+	matches: readonly TextMatch[];
+	merge?: boolean;
+})
 {
 	return (
 		<>
-			{toRuns(text, matches).map((run, i) =>
+			{toRuns(text, matches, merge).map((run, i) =>
 				run.highlighted ? (
 					<span key={i} className="font-semibold text-primary">
 						{run.text}

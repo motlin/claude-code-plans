@@ -4732,7 +4732,7 @@ function SearchResultItem({
 				</span>
 				<span className="flex min-w-0 flex-1 items-baseline gap-2">
 					<span data-palette-label="" className="truncate">
-						<HighlightRuns text={row.title} matches={row.titleMatches} />
+						<HighlightRuns text={row.title} matches={row.titleMatches} merge={false} />
 					</span>
 					{row.snippet !== undefined && row.snippet.text !== "" && (
 						<span
@@ -4840,7 +4840,7 @@ function CommandItem({
 	const label = (
 		<span data-palette-label="" className="truncate">
 			{typeof children === "string" ? (
-				<HighlightRuns text={children} matches={phraseMatches(children, lowerQuery) ?? []} />
+				<HighlightRuns text={children} matches={phraseMatches(children, lowerQuery) ?? []} merge={false} />
 			) : (
 				children
 			)}

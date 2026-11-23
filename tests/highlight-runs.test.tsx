@@ -11,9 +11,16 @@ function html(
 		start: number;
 		end: number;
 	}[],
+	merge?: boolean,
 )
 {
-	return render(<HighlightRuns text={text} matches={matches} />).container.innerHTML;
+	return render(
+		merge === undefined ? (
+			<HighlightRuns text={text} matches={matches} />
+		) : (
+			<HighlightRuns text={text} matches={matches} merge={merge} />
+		),
+	).container.innerHTML;
 }
 
 describe("HighlightRuns", () =>
@@ -53,6 +60,70 @@ describe("HighlightRuns", () =>
 			]),
 		).toBe(
 			'<span class="font-semibold text-primary">abcde</span><span>f</span><span class="font-semibold text-primary">gh</span>',
+		);
+	});
+
+	it("keeps touching matches as separate runs with merge off, clipping only overlaps", () =>
+	{
+		const hit = (text: string) => `<span class="font-semibold text-primary">${text}</span>`;
+		const render = (
+			matches:
+			{
+				start: number;
+				end: number;
+			}[],
+			merge?: boolean,
+		) => html("seen", matches, merge);
+
+		expect(
+			{
+				merged: render([
+					{
+						start: 1,
+						end: 2,
+					},
+					{
+						start: 2,
+						end: 3,
+					},
+				]),
+				adjacent: render(
+					[
+						{
+							start: 2,
+							end: 3,
+						},
+						{
+							start: 1,
+							end: 2,
+						},
+					],
+					false,
+				),
+				overlapping: render(
+					[
+						{
+							start: 0,
+							end: 3,
+						},
+						{
+							start: 1,
+							end: 4,
+						},
+						{
+							start: 1,
+							end: 2,
+						},
+					],
+					false,
+				),
+			},
+		).toStrictEqual(
+			{
+				merged: `<span>s</span>${hit("ee")}<span>n</span>`,
+				adjacent: `<span>s</span>${hit("e")}${hit("e")}<span>n</span>`,
+				overlapping: `${hit("see")}${hit("n")}`,
+			},
 		);
 	});
 
