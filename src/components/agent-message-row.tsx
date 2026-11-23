@@ -206,6 +206,7 @@ export function PeerMessageRow({message, sentAt}: {message: PeerMessage; sentAt?
 					<button
 						type="button"
 						data-cds="TextLink"
+						data-inherit-color=""
 						onClick={() =>
 						{
 							senders.openSession(sender.sessionId);

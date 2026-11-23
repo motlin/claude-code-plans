@@ -846,6 +846,7 @@ describe("Received message from rows", () =>
 		{
 			...senderState(other),
 			link: link?.className,
+			inheritColor: link?.getAttribute("data-inherit-color"),
 		};
 		cleanup();
 		const host = renderWith(
@@ -878,6 +879,7 @@ describe("Received message from rows", () =>
 					body: "Reminder fired: oxfmt-next-line 0.75.0 is 24h old.\nAll **47** projects pin 0.75.0.",
 					bubbles: 0,
 					link: "cds-reset text-link-inherit min-w-0 truncate text-primary",
+					inheritColor: "",
 				},
 				plain:
 				{
