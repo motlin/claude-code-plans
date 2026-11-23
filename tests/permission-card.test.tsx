@@ -3360,7 +3360,7 @@ describe("PermissionCard", () =>
 						"px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))]",
 						"text-body",
 						"bg-fill-primary",
-						"text-surface-1",
+						"text-on-primary",
 					],
 				),
 			},

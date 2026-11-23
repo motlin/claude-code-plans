@@ -396,7 +396,7 @@ describe("useRewindRequest + RewindConfirm", () =>
 			"text-body",
 			"bg-fill-primary",
 			"font-control",
-			"text-surface-1",
+			"text-on-primary",
 			"[--shortcut-cap-ink:currentColor]",
 			"hover:bg-fill-primary-hover",
 			"[&[aria-haspopup][aria-expanded=true]]:bg-fill-primary-hover",

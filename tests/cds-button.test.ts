@@ -96,9 +96,12 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 		]);
 	});
 
-	it("paints the primary like upstream d9 (fill-primary, fill-primary-hover on hover and open), with the disabled fills winning", async () =>
+	it("paints the primary like upstream d9 (fill-primary, fill-primary-hover on hover and open) in upstream kl's on-primary ink, with the disabled fills winning", async () =>
 	{
 		const classes = cdsButtonClass("primary").split(" ");
+		expect(classes.filter((name) => name.startsWith("text-") && name !== "text-body")).toStrictEqual([
+			"text-on-primary",
+		]);
 		const paints = classes.filter((name) => /bg-(fill-primary|primary|none|fill-disabled)/.test(name));
 		expect(paints).toStrictEqual([
 			"bg-fill-primary",
