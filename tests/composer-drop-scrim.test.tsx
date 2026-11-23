@@ -7,6 +7,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {type FileDropPriority, useFileDropTarget} from "../src/components/composer-drop-scrim";
 import {ComposerDropScrim} from "../src/components/composer-drop-scrim-overlay";
 import {DROP_SCRIM_Z_INDEX} from "../src/components/drop-overlay";
+import {ICON_SIZE_TABLE, iconFontSize} from "../src/lib/icon-sizes";
 
 const onFileDrop = vi.fn<(files: readonly File[]) => void>();
 
@@ -97,7 +98,7 @@ describe("page-wide drop scrim", () =>
 						?.split(" ")
 						.find((c) => c.startsWith("lucide-") && c !== "lucide-icon"),
 					wrapper: svg.parentElement?.className,
-					size: svg.getAttribute("width"),
+					fontSize: svg.style.fontSize,
 					delay: (svg as SVGElement).style.getPropertyValue("--rise-delay"),
 				})),
 				iconRow:
@@ -151,19 +152,19 @@ describe("page-wide drop scrim", () =>
 					{
 						lucide: "lucide-image",
 						wrapper: "-rotate-[14deg]",
-						size: "24",
+						fontSize: iconFontSize(ICON_SIZE_TABLE.xl.px),
 						delay: "60ms",
 					},
 					{
 						lucide: "lucide-files",
 						wrapper: "-translate-y-3",
-						size: "24",
+						fontSize: iconFontSize(ICON_SIZE_TABLE.xl.px),
 						delay: "",
 					},
 					{
 						lucide: "lucide-folder",
 						wrapper: "rotate-[14deg]",
-						size: "24",
+						fontSize: iconFontSize(ICON_SIZE_TABLE.xl.px),
 						delay: "120ms",
 					},
 				],

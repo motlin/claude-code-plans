@@ -34,6 +34,7 @@ import {saveRecents, type RecentEntry} from "../src/lib/recents-history";
 import {getContextChips, removeContextChip} from "../src/lib/context-attach";
 import {holdAnswered, releaseAnswered} from "../src/lib/answered-sessions";
 import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
+import {ICON_SIZE_TABLE, iconFontSize} from "../src/lib/icon-sizes";
 import {installPaletteFocusOrigin} from "../src/lib/palette-focus-origin";
 import {appendPaletteKey, readPaletteKeys} from "../src/lib/palette-keystroke-buffer";
 import {paletteLoadingShown, setPaletteLoadingShown} from "../src/lib/palette-loading";
@@ -5951,7 +5952,12 @@ describe("CommandPalette shell", () =>
 					icons: Array.from(frame?.querySelectorAll("svg") ?? []).map((svg) => (
 					{
 						wrapper: svg.parentElement?.className,
-						size: svg.getAttribute("width"),
+						cds: svg.getAttribute("data-cds"),
+						fontSize: svg.style.fontSize,
+						rises: svg.classList.contains(
+							"motion-safe:animate-[cds-drop-icon-rise_0.22s_cubic-bezier(0.215,0.61,0.355,1)_var(--rise-delay,0ms)_backwards]",
+						),
+						riseDelay: svg.style.getPropertyValue("--rise-delay"),
 					})),
 				},
 			};
@@ -6034,15 +6040,24 @@ describe("CommandPalette shell", () =>
 							icons: [
 								{
 									wrapper: "-rotate-[14deg]",
-									size: "24",
+									cds: "Icon",
+									fontSize: iconFontSize(ICON_SIZE_TABLE.xl.px),
+									rises: true,
+									riseDelay: "60ms",
 								},
 								{
 									wrapper: "-translate-y-3",
-									size: "24",
+									cds: "Icon",
+									fontSize: iconFontSize(ICON_SIZE_TABLE.xl.px),
+									rises: true,
+									riseDelay: "",
 								},
 								{
 									wrapper: "rotate-[14deg]",
-									size: "24",
+									cds: "Icon",
+									fontSize: iconFontSize(ICON_SIZE_TABLE.xl.px),
+									rises: true,
+									riseDelay: "120ms",
 								},
 							],
 						},

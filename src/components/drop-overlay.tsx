@@ -1,5 +1,6 @@
-import {Files, Folder, Image} from "lucide-react";
 import type {CSSProperties} from "react";
+
+import {Icon} from "./ui/icon";
 
 const RISE_CLASS =
 	"motion-safe:animate-[cds-drop-icon-rise_0.22s_cubic-bezier(0.215,0.61,0.355,1)_var(--rise-delay,0ms)_backwards]";
@@ -11,19 +12,19 @@ function riseDelay(ms: number): CSSProperties
 	};
 }
 
-/** Upstream's three rising drop icons (`Dc`), fanned out around the middle one. */
+/** Upstream's three rising drop icons (`Dc`): cds Icons at size xl, fanned out around the middle one. */
 export function DropIcons()
 {
 	return (
 		<>
 			<span className="-rotate-[14deg]">
-				<Image size={24} className={RISE_CLASS} style={riseDelay(60)} />
+				<Icon name="Image" size="xl" className={RISE_CLASS} style={riseDelay(60)} />
 			</span>
 			<span className="-translate-y-3">
-				<Files size={24} className={RISE_CLASS} />
+				<Icon name="Files" size="xl" className={RISE_CLASS} />
 			</span>
 			<span className="rotate-[14deg]">
-				<Folder size={24} className={RISE_CLASS} style={riseDelay(120)} />
+				<Icon name="Folder" size="xl" className={RISE_CLASS} style={riseDelay(120)} />
 			</span>
 		</>
 	);
