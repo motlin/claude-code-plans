@@ -1016,12 +1016,14 @@
 	border-top: 1px solid var(--color-border);
 }
 
-:global(:root:not(.dark)) :global([data-transcript-prose]) .markdown table > tbody > tr + tr > td
+/* Light transcript rule colors. The element tail sits under :where (0,4,0) so the flat reply's (0,4,1)
+   message-line border-color wins inside a reply; non-flat transcript prose keeps these. */
+:global(:root:not(.dark)) :global([data-transcript-prose]) .markdown :where(table > tbody > tr + tr > td)
 {
 	border-top-color: rgb(11 11 11 / 0.1);
 }
 
-:global(:root:not(.dark)) :global([data-transcript-prose]) .markdown th
+:global(:root:not(.dark)) :global([data-transcript-prose]) .markdown :where(th)
 {
 	border-bottom-color: rgb(11 11 11 / 0.1);
 }
