@@ -133,6 +133,8 @@ export interface PopoverContentProps
 	onKeyDown?: ComponentProps<typeof BasePopover.Popup>["onKeyDown"];
 	/** Receives the anchored Popup element. */
 	popupRef?: RefObject<HTMLDivElement | null>;
+	/** The anchored Popup's accessible name, as upstream's cds Popover `aria-label`. */
+	ariaLabel?: string;
 }
 
 const LazyPopoverSheetContent = lazy(async () =>
@@ -171,6 +173,7 @@ export function PopoverContent({
 	finalFocus,
 	onKeyDown,
 	popupRef,
+	ariaLabel,
 }: PopoverContentProps)
 {
 	const {sheet, treeId, dismiss} = useContext(PopoverSheetContext);
@@ -197,6 +200,12 @@ export function PopoverContent({
 					data-cds="Popover"
 					{...overlayAttrs}
 					ref={popupRefCallback}
+					{...(ariaLabel === undefined
+						? {}
+						:
+							{
+								"aria-label": ariaLabel,
+							})}
 					{...(initialFocus === undefined
 						? {}
 						:

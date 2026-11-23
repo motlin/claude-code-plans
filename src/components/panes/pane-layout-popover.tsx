@@ -14,6 +14,7 @@ import type {PaneEdge} from "../../lib/pane-layout";
 import {pageIsRtl} from "../../lib/page-direction";
 import {Icon, type IconName} from "../ui/icon";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../ui/popover";
+import {Shortcut} from "../ui/shortcut";
 import {Tooltip} from "../ui/tooltip";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 
@@ -22,7 +23,7 @@ const PANE_LAYOUT_LONG_PRESS_MS = 500;
 /** Upstream `K`: moving further than this on either axis cancels the long-press. */
 const PANE_LAYOUT_LONG_PRESS_SLOP_PX = 10;
 
-/** Upstream `J`: the Move section's edges, in order. */
+/** Upstream `J`: the Move to section's edges, in order. */
 const EDGES: readonly PaneEdge[] = ["left", "right", "top", "bottom"];
 
 /** Upstream `Nt`. */
@@ -42,30 +43,6 @@ const EDGE_ICONS: Readonly<Record<PaneEdge, IconName>> =
 	bottom: "PaneBottom",
 };
 
-/**
- * Upstream's Tile glyph is two custom svgs, PaneSplit and PaneSplitOtherPane at half opacity: a window frame with
- * the pane's half solid and the other half faded. Drawn here in the same 20px box rather than copied.
- */
-function TileGlyph()
-{
-	return (
-		<svg
-			aria-hidden
-			viewBox="0 0 20 20"
-			width="1em"
-			height="1em"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth={1.25}
-			className="shrink-0 text-[20px]"
-		>
-			<rect x={2.625} y={4.625} width={14.75} height={10.75} rx={2.5} />
-			<rect x={5} y={7} width={4.25} height={6} rx={0.75} fill="currentColor" stroke="none" />
-			<rect x={10.75} y={7} width={4.25} height={6} rx={0.75} fill="currentColor" stroke="none" opacity={0.5} />
-		</svg>
-	);
-}
-
 /** Upstream `zt`'s popup, on the cds Popover surface (`padding:"xs"`). */
 const POPUP_CLASS =
 	"draggable-none max-w-[320px] max-h-[var(--available-height)] rounded-card bg-surface-3 shadow-panel text-body font-normal text-primary outline-none focus-visible:outline-hidden flex min-w-44 flex-col gap-xs p-xs";
@@ -80,6 +57,16 @@ const LAYOUT_BUTTON_CLASS =
 /** Upstream's squish span, which carries the button's hover and pressed fills. */
 const LAYOUT_BUTTON_FILL_CLASS =
 	"absolute inset-0 -z-[1] rounded-[inherit] btn-squish group-hover/btn:bg-fill-ghost-hover group-aria-pressed/btn:bg-fill-ghost-selected";
+
+/** Upstream's cds Menu separator between the Move to section and the Expand row (no `--cds-border-line-muted` locally). */
+const SEPARATOR_CLASS = "mx-2.5 my-1 h-px bg-border";
+
+/**
+ * Upstream `Xn`, the Expand / Collapse menu row: 28px tall (local `--cds-h-control` is 2rem, so upstream's
+ * `(h-control - leading-body) / 2` padding is spelled as its 4px).
+ */
+const LAYOUT_ROW_CLASS =
+	"flex w-full items-center gap-xs px-2.5 py-1 rounded text-body font-normal font-control [--shortcut-cap-ink:var(--color-ink-muted)] select-none outline-none hover:bg-fill-ghost-selected focus-visible:bg-fill-ghost-selected focus-visible:shadow-focus";
 
 const INACTIVE_ICON_CLASS = "text-secondary-control group-hover/btn:text-primary group-focus-visible/btn:text-primary";
 
@@ -155,36 +142,19 @@ interface LayoutButtonProps
 	label: string;
 	icon: ReactNode;
 	active: boolean;
-	shortcut?: string;
-	ariaKeyShortcuts?: string;
 	onClick: () => void;
 }
 
 /** Upstream `Ct`. */
-function LayoutButton({label, icon, active, shortcut, ariaKeyShortcuts, onClick}: LayoutButtonProps)
+function LayoutButton({label, icon, active, onClick}: LayoutButtonProps)
 {
 	return (
-		<Tooltip
-			content={label}
-			side="top"
-			{...(active || shortcut === undefined
-				? {}
-				:
-					{
-						shortcut,
-					})}
-		>
+		<Tooltip content={label} side="top">
 			<button
 				type="button"
 				aria-label={label}
 				aria-pressed={active}
 				data-cds-pressed-variant="selected"
-				{...(active || ariaKeyShortcuts === undefined
-					? {}
-					:
-						{
-							"aria-keyshortcuts": ariaKeyShortcuts,
-						})}
 				onClick={onClick}
 				className={LAYOUT_BUTTON_CLASS}
 			>
@@ -234,7 +204,8 @@ export interface PaneLayoutPopoverProps
 /**
  * Upstream's pane layout popover (c4db265df `q` + `zt`, gate `__gb__414699090`): the pane header's Expand button
  * still toggles expand on a left click, while hover, right-click, ArrowDown or a 500ms touch long-press open a
- * popover to move the pane to a window edge or switch between Fill (expanded) and Tile.
+ * popover to move the pane to a window edge or, from its Expand / Collapse row (`Xn`), toggle expand. Upstream's
+ * Fill and arrange group only renders for a channel-thread host, never for a tiled side pane.
  */
 export function PaneLayoutPopover({
 	isExpanded,
@@ -414,6 +385,7 @@ export function PaneLayoutPopover({
 				align="end"
 				sideOffset={6}
 				popupRef={popupRef}
+				ariaLabel="Layout"
 				initialFocus={() => (keyboardOpen.current ? popupRef.current : true)}
 				finalFocus={() =>
 				{
@@ -427,7 +399,7 @@ export function PaneLayoutPopover({
 				}}
 				className={POPUP_CLASS}
 			>
-				<LayoutSection label="Move">
+				<LayoutSection label="Move to">
 					{EDGES.map((edge) =>
 					{
 						const target = rtl ? swapLeftRight(edge) : edge;
@@ -451,36 +423,27 @@ export function PaneLayoutPopover({
 						);
 					})}
 				</LayoutSection>
-				<LayoutSection label="Fill and arrange">
-					<LayoutButton
-						label="Fill"
-						icon={<Icon name="PaneFill" size="md" />}
-						active={isExpanded}
-						shortcut={shortcut}
-						ariaKeyShortcuts={ariaKeyShortcuts}
+				<div className="flex flex-col">
+					<div role="separator" data-slot="menu-separator" className={SEPARATOR_CLASS} />
+					<button
+						type="button"
+						aria-keyshortcuts={ariaKeyShortcuts}
 						onClick={() =>
 						{
-							pick(() =>
-							{
-								if (!isExpanded) onToggleExpand();
-							});
+							pick(onToggleExpand);
 						}}
-					/>
-					<LayoutButton
-						label="Tile"
-						icon={<TileGlyph />}
-						active={tiled}
-						shortcut={shortcut}
-						ariaKeyShortcuts={ariaKeyShortcuts}
-						onClick={() =>
-						{
-							pick(() =>
-							{
-								if (isExpanded) onToggleExpand();
-							});
-						}}
-					/>
-				</LayoutSection>
+						className={LAYOUT_ROW_CLASS}
+					>
+						<Icon name={isExpanded ? "Collapse" : "Expand"} size="md" />
+						<span className="min-w-0 flex-1 truncate text-start">{label}</span>
+						<Shortcut
+							keys={shortcut}
+							variant="text"
+							hidden
+							className="ms-md shrink-0 text-footnote touch:hidden"
+						/>
+					</button>
+				</div>
 			</PopoverContent>
 		</PopoverRoot>
 	);

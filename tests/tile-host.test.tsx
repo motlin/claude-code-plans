@@ -1467,13 +1467,30 @@ describe("TileHost", () =>
 		return [...document.querySelectorAll("[data-tile-slot]")].map((slot) => slot.getAttribute("data-tile-slot"));
 	}
 
-	it("opens upstream's Move / Fill and arrange popover from the Expand button on right-click (c4db265df q/zt)", () =>
+	/** The popover's Expand / Collapse row: its text and its ⇧⌘\\ `aria-keyshortcuts`. */
+	function layoutRow(dialog: HTMLElement)
+	{
+		const row = within(dialog)
+			.getAllByRole("button")
+			.find((button) => button.getAttribute("aria-label") === null);
+		return {
+			text: row?.querySelector("span.truncate")?.textContent,
+			ariaKeyShortcuts: row?.getAttribute("aria-keyshortcuts"),
+		};
+	}
+
+	it("opens upstream's Layout popover, Move to edges plus an Expand row, from the Expand button on right-click (c4db265df q/zt/Xn)", () =>
 	{
 		renderHost("session-a");
 		openTestPane();
 		const expand = expandButton();
 		const prevented = !fireEvent.contextMenu(expand);
-		const dialog = screen.getByRole("dialog");
+		const dialog = screen.getByRole(
+			"dialog",
+			{
+				name: "Layout",
+			},
+		);
 
 		expect(
 			{
@@ -1487,16 +1504,25 @@ describe("TileHost", () =>
 					.filter((button) => button.getAttribute("aria-pressed") === "true")
 					.map((button) => button.getAttribute("aria-label")),
 				labels: within(dialog)
-					.getAllByRole("button")
+					.getAllByRole("group")
+					.flatMap((group) => within(group).getAllByRole("button"))
 					.map((button) => button.getAttribute("aria-label")),
+				separators: within(dialog).getAllByRole("separator").length,
+				row: layoutRow(dialog),
 			},
 		).toStrictEqual(
 			{
 				prevented: true,
 				popupOpenAttr: true,
-				groups: ["Move", "Fill and arrange"],
-				pressed: ["Move to right", "Tile"],
-				labels: ["Move to left", "Move to right", "Move to top", "Move to bottom", "Fill", "Tile"],
+				groups: ["Move to"],
+				pressed: ["Move to right"],
+				labels: ["Move to left", "Move to right", "Move to top", "Move to bottom"],
+				separators: 1,
+				row:
+				{
+					text: "Expand",
+					ariaKeyShortcuts: "Shift+Meta+\\",
+				},
 			},
 		);
 	});
@@ -1528,7 +1554,7 @@ describe("TileHost", () =>
 		);
 	});
 
-	it("keeps a left click on Expand as the expand toggle, and Fill / Tile toggle it from the popover", () =>
+	it("keeps a left click on Expand as the expand toggle, and the popover's Collapse row toggles it back", () =>
 	{
 		renderHost("session-a");
 		openTestPane();
@@ -1551,11 +1577,12 @@ describe("TileHost", () =>
 			.getAllByRole("button")
 			.filter((button) => button.getAttribute("aria-pressed") === "true")
 			.map((button) => button.getAttribute("aria-label"));
+		const expandedRow = layoutRow(dialog);
 		fireEvent.click(
 			within(dialog).getByRole(
 				"button",
 				{
-					name: "Tile",
+					name: "Collapse",
 				},
 			),
 		);
@@ -1564,6 +1591,7 @@ describe("TileHost", () =>
 			{
 				clicked,
 				expandedPressed,
+				expandedRow,
 				tiled:
 				{
 					expanded: document.querySelector("[data-pane-expanded]") !== null,
@@ -1577,7 +1605,12 @@ describe("TileHost", () =>
 					expanded: true,
 					dialog: null,
 				},
-				expandedPressed: ["Fill"],
+				expandedPressed: [],
+				expandedRow:
+				{
+					text: "Collapse",
+					ariaKeyShortcuts: "Shift+Meta+\\",
+				},
 				tiled:
 				{
 					expanded: false,
@@ -1873,7 +1906,7 @@ describe("TileHost", () =>
 				.focus();
 		});
 		const move = await pickFromLayoutPopover("Move to left");
-		const fill = await pickFromLayoutPopover("Fill");
+		const fill = await pickFromLayoutPopover("Expand");
 
 		expect(
 			{
