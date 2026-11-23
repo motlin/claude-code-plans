@@ -312,6 +312,203 @@ describe("SessionDock needs-input pill", () =>
 	});
 });
 
+describe("SessionDock column overflow", () =>
+{
+	it("marks the column while the dock overflows it and pins the scroll when the prompt moves down, like upstream's S7 and h7e", () =>
+	{
+		const observers:
+		{
+			callback: ResizeObserverCallback;
+			observed: Element[];
+			disconnected: boolean;
+		}[] = [];
+		class CapturingResizeObserver
+		{
+			private readonly entry:
+			{
+				callback: ResizeObserverCallback;
+				observed: Element[];
+				disconnected: boolean;
+			};
+
+			constructor(callback: ResizeObserverCallback)
+			{
+				this.entry =
+				{
+					callback,
+					observed: [],
+					disconnected: false,
+				};
+				observers.push(this.entry);
+			}
+
+			observe(target: Element)
+			{
+				this.entry.observed.push(target);
+			}
+
+			unobserve()
+			{
+			}
+
+			disconnect()
+			{
+				this.entry.disconnected = true;
+			}
+		}
+		vi.stubGlobal("ResizeObserver", CapturingResizeObserver);
+		const {unmount} = render(
+			<div data-testid="scroller">
+				<SessionDock
+					anchorRef={
+					{
+						current: null,
+					}}
+				>
+					<div data-testid="strip" />
+					<div data-cds="ChatComposer" data-testid="prompt" />
+				</SessionDock>
+			</div>,
+		);
+		const dock = document.querySelector<HTMLElement>("[data-epitaxy-chat-column]")!;
+		const column = dock.parentElement!;
+		const prompt = screen.getByTestId("prompt");
+		const define = (element: HTMLElement, values: Record<string, unknown>) =>
+		{
+			for (const [key, value] of Object.entries(values))
+				Object.defineProperty(
+					element,
+					key,
+					{
+						configurable: true,
+						value,
+						writable: true,
+					},
+				);
+		};
+		define(
+			column,
+			{
+				clientHeight: 300,
+				scrollHeight: 500,
+				scrollTop: 0,
+			},
+		);
+		define(
+			dock,
+			{
+				offsetTop: 0,
+				offsetHeight: 280,
+				offsetParent: column,
+			},
+		);
+		define(
+			prompt,
+			{
+				offsetTop: 100,
+				offsetHeight: 60,
+				offsetParent: dock,
+			},
+		);
+		const fire = () =>
+		{
+			act(() =>
+			{
+				observers[0]!.callback([], observers[0] as unknown as ResizeObserver);
+			});
+		};
+		const snapshot = () => (
+		{
+			overflows: column.hasAttribute("data-column-overflows"),
+			scrollTop: column.scrollTop,
+		});
+
+		fire();
+		const fits = snapshot();
+		define(
+			dock,
+			{
+				offsetHeight: 400,
+			},
+		);
+		fire();
+		const overflowing = snapshot();
+		column.scrollTop = -120;
+		define(
+			prompt,
+			{
+				offsetTop: 101,
+			},
+		);
+		fire();
+		const nudged = snapshot();
+		define(
+			prompt,
+			{
+				offsetTop: 180,
+			},
+		);
+		fire();
+		const promptMovedDown = snapshot();
+		define(
+			dock,
+			{
+				offsetHeight: 200,
+			},
+		);
+		fire();
+		const fitsAgain = snapshot();
+		unmount();
+
+		expect(
+			{
+				columnClassName: column.className,
+				observed: observers[0]!.observed,
+				fits,
+				overflowing,
+				nudged,
+				promptMovedDown,
+				fitsAgain,
+				disconnected: observers[0]!.disconnected,
+			},
+		).toStrictEqual(
+			{
+				columnClassName:
+					"relative flex min-h-0 flex-col u-hidden-scrollbar scroll-pt-2 scroll-pb-14 data-[column-overflows]:pointer-events-auto data-[column-overflows]:-mb-2 data-[column-overflows]:flex-col-reverse data-[column-overflows]:overflow-x-hidden data-[column-overflows]:overflow-y-auto data-[column-overflows]:pb-2",
+				observed: [column, dock, dock],
+				fits:
+				{
+					overflows: false,
+					scrollTop: 0,
+				},
+				// The prompt sits 100px down the dock: the first overflow pins the column to its start.
+				overflowing:
+				{
+					overflows: true,
+					scrollTop: -500,
+				},
+				// The reader scrolled away and the prompt moved under 2px: the scroll is left alone.
+				nudged:
+				{
+					overflows: true,
+					scrollTop: -120,
+				},
+				promptMovedDown:
+				{
+					overflows: true,
+					scrollTop: -500,
+				},
+				fitsAgain:
+				{
+					overflows: false,
+					scrollTop: -500,
+				},
+				disconnected: true,
+			},
+		);
+	});
+});
+
 describe("SessionDock scroll-to-bottom pill style", () =>
 {
 	it("draws upstream's 36px translucent blurred pill with a 20px luminosity-blended arrow", () =>

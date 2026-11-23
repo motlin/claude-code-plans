@@ -23,5 +23,12 @@ export const SESSION_FOOTER_CLASS =
 export const SESSION_DOCK_COLUMN_CLASS =
 	"chat-dock-column relative flex flex-col gap-1.5 comfortable:gap-2 [&>*]:shrink-0 [&_.epitaxy-approval-card]:shrink supports-[flex-basis:content]:[&_.epitaxy-approval-card]:basis-[content] supports-[flex-basis:content]:[&_.epitaxy-approval-card]:h-[var(--approval-dock-floor,144px)] [.epitaxy-chat-panel_&]:[@container_tile-slot_(max-width:500px)]:[--approval-dock-floor:208px]";
 
+/**
+ * Upstream's chat column (`jW`) around the dock: while the dock overflows it (`data-column-overflows`, set by
+ * `pinPromptInView`), it becomes a reversed scroller that starts at the dock's end.
+ */
+export const SESSION_DOCK_OVERFLOW_CLASS =
+	"relative flex min-h-0 flex-col u-hidden-scrollbar scroll-pt-2 scroll-pb-14 data-[column-overflows]:pointer-events-auto data-[column-overflows]:-mb-2 data-[column-overflows]:flex-col-reverse data-[column-overflows]:overflow-x-hidden data-[column-overflows]:overflow-y-auto data-[column-overflows]:pb-2";
+
 /** The home composer's wrapper, inset from the tile's bottom like upstream's dock. */
 export const HOME_DOCK_CLASS = "pb-[var(--home-dock-bottom,24px)]";

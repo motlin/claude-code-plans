@@ -350,13 +350,15 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 				selector: "button",
 			},
 		).parentElement;
+		// The dock column sits in upstream's overflow column, which the dock's wrapper holds.
+		const overflowColumn = dockColumn?.parentElement;
 
 		expect(
 			{
 				topFade: document.querySelector('[data-testid="transcript-top-fade"],[data-transcript-fade-strip]'),
 				transcriptBleed: screen.getByTestId("follow-end").parentElement?.className,
-				dockWrapper: dockColumn?.parentElement?.className,
-				footerBleed: [...(dockColumn?.parentElement?.parentElement?.classList ?? [])].filter((token) =>
+				dockWrapper: overflowColumn?.parentElement?.className,
+				footerBleed: [...(overflowColumn?.parentElement?.parentElement?.classList ?? [])].filter((token) =>
 					/^(sm:)?-mx-/.test(token),
 				),
 			},
