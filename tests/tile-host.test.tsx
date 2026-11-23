@@ -1479,12 +1479,41 @@ describe("TileHost", () =>
 		};
 	}
 
-	it("opens upstream's Layout popover, Move to edges plus an Expand row, from the Expand button on right-click (c4db265df q/zt/Xn)", () =>
+	it("opens upstream's Layout popover, Move to edges plus an Expand row, from the Expand button on right-click (c4db265df q/zt/Xn)", async () =>
 	{
 		renderHost("session-a");
 		openTestPane();
 		const expand = expandButton();
-		const prevented = !fireEvent.contextMenu(expand);
+		// A real right-click: the mouse press precedes the contextmenu event.
+		fireEvent.pointerDown(
+			expand,
+			{
+				pointerId: 1,
+				pointerType: "mouse",
+				button: 2,
+			},
+		);
+		// Chrome's contextmenu is a PointerEvent with detail 0 even for a mouse right-click.
+		const prevented = !fireEvent(
+			expand,
+			new PointerEvent(
+				"contextmenu",
+				{
+					bubbles: true,
+					cancelable: true,
+					pointerType: "mouse",
+					button: 2,
+				},
+			),
+		);
+		// Base UI moves the initial focus a frame after the open.
+		await act(async () =>
+		{
+			await new Promise((resolve) =>
+			{
+				requestAnimationFrame(resolve);
+			});
+		});
 		const dialog = screen.getByRole(
 			"dialog",
 			{
@@ -1495,6 +1524,8 @@ describe("TileHost", () =>
 		expect(
 			{
 				prevented,
+				// Upstream Kn: a mouse right-click focuses the first edge button.
+				focused: document.activeElement?.getAttribute("aria-label"),
 				popupOpenAttr: expand.hasAttribute("data-pane-layout-popup-open"),
 				groups: within(dialog)
 					.getAllByRole("group")
@@ -1534,6 +1565,7 @@ describe("TileHost", () =>
 				popupSurface: [true, true, false, false],
 				pressedFill: [true, false],
 				prevented: true,
+				focused: "Move to left",
 				popupOpenAttr: true,
 				groups: ["Move to"],
 				pressed: ["Move to right"],
@@ -1641,7 +1673,7 @@ describe("TileHost", () =>
 		);
 	});
 
-	it("opens the layout popover after a 500 ms touch long-press on Expand, unless the finger strays over 10 px (c4db265df Ot/K)", () =>
+	it("opens the layout popover after a 500 ms touch long-press on Expand, unless the finger strays over 10 px (c4db265df Ot/K)", async () =>
 	{
 		vi.useFakeTimers();
 		try
@@ -1676,6 +1708,13 @@ describe("TileHost", () =>
 			const held499 = dialogOpen();
 			advance(1);
 			const held500 = dialogOpen();
+			// Upstream Kn: a touch open focuses the popup itself, not its first button.
+			// Base UI picks the initial focus in a microtask and moves it a frame later.
+			await act(async () =>
+			{
+				await vi.advanceTimersByTimeAsync(16);
+			});
+			const touchFocusOnPopup = document.activeElement === screen.queryByRole("dialog");
 			const clickAfterRelease = (() =>
 			{
 				touch("pointerUp", 20, 20);
@@ -1708,6 +1747,7 @@ describe("TileHost", () =>
 				{
 					held499,
 					held500,
+					touchFocusOnPopup,
 					clickAfterRelease,
 					strayed,
 				},
@@ -1715,6 +1755,7 @@ describe("TileHost", () =>
 				{
 					held499: false,
 					held500: true,
+					touchFocusOnPopup: true,
 					clickAfterRelease:
 					{
 						dialog: true,

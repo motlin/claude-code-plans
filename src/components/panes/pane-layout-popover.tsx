@@ -1,3 +1,4 @@
+import {Popover as BasePopover} from "@base-ui/react/popover";
 import
 {
 	type KeyboardEvent as ReactKeyboardEvent,
@@ -6,6 +7,7 @@ import
 	type ReactNode,
 	type RefObject,
 	useEffect,
+	useId,
 	useRef,
 	useState,
 } from "react";
@@ -72,10 +74,24 @@ const INACTIVE_ICON_CLASS = "text-secondary-control group-hover/btn:text-primary
 
 type OpenReason = "click" | "keyboard";
 
+/** How the open was triggered, for upstream `Kn`'s initial focus. */
+type OpenInput = "keyboard" | "touch" | "mouse";
+
 /** Upstream `_e`: a click or contextmenu the keyboard produced (Enter, Space, the ContextMenu key) carries no detail. */
 function fromKeyboard(event: ReactMouseEvent): boolean
 {
 	return event.detail === 0;
+}
+
+/**
+ * A contextmenu from the ContextMenu key or ⇧F10. Chrome fires contextmenu as a PointerEvent whose `detail` is 0 even
+ * for a mouse right-click, so its `pointerType` (empty for the keyboard) decides; other engines fall back to `detail`.
+ */
+function contextMenuFromKeyboard(event: ReactMouseEvent): boolean
+{
+	const native = event.nativeEvent;
+	if (typeof PointerEvent !== "undefined" && native instanceof PointerEvent) return native.pointerType === "";
+	return fromKeyboard(event);
 }
 
 /** Upstream `ge`: under RTL the left and right arrows swap. */
@@ -218,13 +234,21 @@ export function PaneLayoutPopover({
 }: PaneLayoutPopoverProps)
 {
 	const [open, setOpen] = useState(false);
+	/**
+	 * Opens go through the handle so Base UI records their reason: a bare `open` flip keeps the last one, and a stale
+	 * `trigger-hover` disables the popup's initial focus.
+	 */
+	const [handle] = useState(() => BasePopover.createHandle());
+	const triggerId = useId();
 	const popupRef = useRef<HTMLDivElement>(null);
 	/** `N`: a mouse press on the trigger blocks a hover-open until the pointer leaves. */
 	const pressBlocksHover = useRef(false);
 	/** `ce`: opened by click or keyboard, so a pointer leave doesn't close it. */
 	const sticky = useRef(false);
-	/** `P`: the open came from the keyboard, so the popup itself takes focus. */
-	const keyboardOpen = useRef(false);
+	/** `P` plus the pointer type: a keyboard or touch open focuses the popup itself, a mouse open its first button. */
+	const openInput = useRef<OpenInput>("mouse");
+	/** The pointer type of the last press on the trigger. */
+	const pressPointerType = useRef<string>("mouse");
 	/** `bodyFocusRef`: what held focus in the pane body when the trigger was pressed or the popup opened. */
 	const bodyFocus = useRef<HTMLElement | null>(null);
 	/** Set by a pick: where focus lands once the popup closes, instead of the trigger. */
@@ -257,9 +281,10 @@ export function PaneLayoutPopover({
 	function openFrom(reason: OpenReason)
 	{
 		recordBodyFocus();
-		keyboardOpen.current = reason === "keyboard";
+		openInput.current =
+			reason === "keyboard" ? "keyboard" : pressPointerType.current === "touch" ? "touch" : "mouse";
 		sticky.current = true;
-		setOpen(true);
+		handle.open(triggerId);
 	}
 
 	function close()
@@ -278,6 +303,7 @@ export function PaneLayoutPopover({
 
 	function onPointerDown(event: ReactPointerEvent<HTMLButtonElement>)
 	{
+		pressPointerType.current = event.pointerType;
 		if (event.pointerType === "mouse" && event.button === 0) pressBlocksHover.current = true;
 		recordBodyFocus();
 		cancelLongPress();
@@ -313,12 +339,17 @@ export function PaneLayoutPopover({
 
 	return (
 		<PopoverRoot
+			handle={handle}
 			open={open}
 			onOpenChange={(nextOpen, details) =>
 			{
 				const hover = details.reason === "trigger-hover";
-				if (hover && (nextOpen ? pressBlocksHover.current : sticky.current)) return;
-				if (nextOpen && hover) keyboardOpen.current = false;
+				if (hover && (nextOpen ? pressBlocksHover.current || sticky.current : sticky.current))
+				{
+					details.cancel();
+					return;
+				}
+				if (nextOpen && hover) openInput.current = "mouse";
 				if (nextOpen) recordBodyFocus();
 				if (!nextOpen) sticky.current = false;
 				setOpen(nextOpen);
@@ -327,6 +358,8 @@ export function PaneLayoutPopover({
 			<Tooltip content={label} shortcut={shortcut} delay={700}>
 				<PopoverTrigger
 					ref={triggerRef}
+					handle={handle}
+					id={triggerId}
 					type="button"
 					openOnHover
 					aria-label={label}
@@ -372,7 +405,7 @@ export function PaneLayoutPopover({
 					{
 						event.preventDefault();
 						cancelLongPress();
-						openFrom(fromKeyboard(event) ? "keyboard" : "click");
+						openFrom(contextMenuFromKeyboard(event) ? "keyboard" : "click");
 					}}
 					className={PANE_HEADER_ICON_BUTTON_CLASS}
 				>
@@ -385,7 +418,12 @@ export function PaneLayoutPopover({
 				sideOffset={6}
 				popupRef={popupRef}
 				ariaLabel="Layout"
-				initialFocus={() => (keyboardOpen.current ? popupRef.current : true)}
+				initialFocus={() =>
+				{
+					const popup = popupRef.current;
+					if (openInput.current !== "mouse") return popup;
+					return popup?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? true;
+				}}
 				finalFocus={() =>
 				{
 					const target = pickedFocus.current ?? true;
