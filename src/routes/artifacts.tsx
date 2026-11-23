@@ -623,10 +623,12 @@ function ArtifactsPage()
 
 			{/* Upstream c193cfc9b Page `contentGap: lg`: pt-1, or pt-5 once the title travels away and only the tabs row pins.
 			    Upstream cd75b47e6 wraps the children in `[data-scrolls-under-page-header]` mapping the Page's measured
-			    --cds-page-header-scroll-offset to the --list-header-scroll-offset its focusables' scroll margins read. */}
+			    --cds-page-header-scroll-offset to the --list-header-scroll-offset its focusables' scroll margins read.
+			    Upstream's gallery root also gives every descendant focusable (Make something new tiles included) the
+			    page-header scroll margin, so a focused tile lands below the pinned band. */}
 			<div
 				data-scrolls-under-page-header=""
-				className={`${ARTIFACTS_BOX_CLASS} flex flex-col pb-12 ${titleTravel > 0 ? "pt-5" : "pt-1"}`}
+				className={`${ARTIFACTS_BOX_CLASS} flex flex-col pb-12 [&_:is(a[href],button,input,select,textarea,[contenteditable],[tabindex])]:scroll-mt-(--cds-page-header-scroll-offset) ${titleTravel > 0 ? "pt-5" : "pt-1"}`}
 				style={LIST_HEADER_SCROLL_OFFSET_STYLE}
 			>
 				{/* Upstream cabf52553's zero-height anchor, the sort scroll's target only while the hero is hidden;
