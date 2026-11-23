@@ -4824,7 +4824,8 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 
 /* Upstream --cds-h-control under fizzy-lake panels: comfortable controls are 28px on a fine (or no) pointer;
    compact stays 24px and a coarse pointer keeps 32px. The query equals FIZZY_LAKE_PANELS_FINE_POINTER_QUERY.
-   --cds-button-pad-max caps a cds Button's inline pad (pad-md 12px) at 9px there; it is unset elsewhere. */
+   --cds-button-pad-max caps a cds Button's inline pad (pad-md 12px) at 9px there and an xs one's at 8px (below);
+   it is unset elsewhere. */
 @media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
 {
 	[data-cds-fizzy-lake~="panels"][data-density="comfortable"],
@@ -4952,18 +4953,14 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--cds-switch-h: var(--cds-switch-h--xs);
 }
 
-/* Upstream's fine-pointer [data-size=xs]: an xs control keeps the xs height and caps its pad at 8px (the composer
-   chin narrows its own pad-md to 6px on the trailing wrapper). */
+/* Upstream's fine-pointer [data-size=xs], with no fizzy-lake panels qualifier: an xs control keeps the xs height and
+   caps its pad at 8px (the composer chin narrows its own pad-md to 6px on the trailing wrapper). */
 @media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
 {
-	[data-cds-fizzy-lake~="panels"]
-	{
-		--cds-button-pad-max--xs: calc(0.5rem * var(--cds-rem-scale, 1));
-	}
-	[data-cds-fizzy-lake~="panels"] [data-size="xs"]
+	[data-size="xs"]
 	{
 		--cds-h-control: var(--cds-h-control--xs);
-		--cds-button-pad-max: var(--cds-button-pad-max--xs);
+		--cds-button-pad-max: calc(0.5rem * var(--cds-rem-scale, 1));
 	}
 }
 

@@ -195,11 +195,9 @@ describe("xs control tokens", () =>
 		};
 		const declarations = (source: string) =>
 			[...source.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]);
-		const panelsFineStart = styles.indexOf(
-			`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-cds-fizzy-lake~="panels"]\n`,
-		);
-		const panelsFine =
-			panelsFineStart === -1 ? "" : styles.slice(panelsFineStart, blockEnd(styles, panelsFineStart));
+		// Upstream's fine-pointer .cds-root [data-size=xs] has no fizzy-lake panels qualifier.
+		const fineXsStart = styles.indexOf(`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-size="xs"]\n`);
+		const fineXs = fineXsStart === -1 ? "" : styles.slice(fineXsStart, blockEnd(styles, fineXsStart));
 
 		expect(
 			{
@@ -209,7 +207,7 @@ describe("xs control tokens", () =>
 				comfortablePads: pads(block('[data-density="comfortable"]')),
 				compactPads: pads(block('[data-density="compact"]')),
 				xs: declarations(block('[data-size="xs"]')),
-				panelsFine: declarations(panelsFine),
+				fineXs: declarations(fineXs),
 				scopedRules: [
 					'[data-cds="MessageActions"][data-size="xs"]',
 					'[data-view-tab-bar] [data-size="xs"]',
@@ -271,10 +269,9 @@ describe("xs control tokens", () =>
 					["--cds-checkbox-radius", "0.25rem"],
 					["--cds-switch-h", "var(--cds-switch-h--xs)"],
 				],
-				panelsFine: [
-					["--cds-button-pad-max--xs", "calc(0.5rem * var(--cds-rem-scale, 1))"],
+				fineXs: [
 					["--cds-h-control", "var(--cds-h-control--xs)"],
-					["--cds-button-pad-max", "var(--cds-button-pad-max--xs)"],
+					["--cds-button-pad-max", "calc(0.5rem * var(--cds-rem-scale, 1))"],
 				],
 				scopedRules: [],
 			},
