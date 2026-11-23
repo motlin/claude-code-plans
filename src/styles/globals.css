@@ -109,6 +109,9 @@
    Code font / Interface font can override them on <html>. */
 @theme
 {
+	/* Upstream's .font-semibold weight is `var(--cds-font-weight-header, var(--cds-font-weight-semibold))`:
+	   520 under the fizzy-lake `type` flag (resolved at :root, so it inherits as a number), 600 without it. */
+	--font-weight-semibold: var(--font-weight-header, 600);
 	/* Upstream cds density spacing (.cds-root, the compact base): gap-* and m*-* use the gap scale,
 	   p*-* and m*-pad-* the pad scale. The [data-density] blocks below restate or widen it. */
 	--cds-gap-xs: 0.375rem;

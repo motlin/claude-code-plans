@@ -547,3 +547,27 @@ describe("transcript typography tokens (upstream .epitaxy-root .epitaxy-transcri
 		);
 	});
 });
+
+describe("font-semibold weight (upstream .font-semibold → --cds-font-weight-header)", () =>
+{
+	it("resolves the semibold theme weight through the fizzy type header weight, 600 without the flag", () =>
+	{
+		expect(
+			{
+				theme: tokens(block("@theme"), ["--font-weight-semibold"]),
+				type: tokens(block(':root[data-cds-fizzy-lake~="type"]'), ["--font-weight-header"]),
+			},
+		).toStrictEqual(
+			{
+				theme:
+				{
+					"--font-weight-semibold": "var(--font-weight-header, 600)",
+				},
+				type:
+				{
+					"--font-weight-header": "520",
+				},
+			},
+		);
+	});
+});
