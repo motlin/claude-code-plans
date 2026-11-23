@@ -24,8 +24,8 @@ import
 /** Upstream cds-reveal-in at --cds-dur-base (.2s) with --cds-ease-out, motion-safe only. */
 export const NOTICE_ENTER_CLASS = "motion-safe:animate-[reveal-in_200ms_cubic-bezier(.165,.84,.44,1)_both]";
 
-/** Upstream's exit (`PY` = cds-reveal-out); keyframes in globals.css, none under reduced motion. */
-export const NOTICE_EXIT_CLASS = "notice-reveal-out";
+/** Upstream's exit (`PY` = cds-reveal-out) at --cds-dur-base with --cds-ease-out, motion-safe only. */
+export const NOTICE_EXIT_CLASS = "motion-safe:animate-[reveal-out_200ms_cubic-bezier(.165,.84,.44,1)_both]";
 
 /** Upstream `QU` drops every exiting notice 300ms after the exiting set last changed, if animationend never fired. */
 const EXIT_HOLD_MS = 300;

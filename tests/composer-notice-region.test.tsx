@@ -205,6 +205,7 @@ describe("ComposerNoticeRegion", () =>
 
 		const list = container.querySelector('[data-cds="ChatComposerNotices"]');
 		const leaving = container.querySelector("[inert]");
+		expect(NOTICE_EXIT_CLASS).toBe("motion-safe:animate-[reveal-out_200ms_cubic-bezier(.165,.84,.44,1)_both]");
 		expect(leaving?.outerHTML).toBe(
 			`<div data-cds-dock-card="" class="pb-[var(--cds-gap-xs)] ${NOTICE_EXIT_CLASS} pointer-events-none" data-cds-dock-leaving="" aria-hidden="true" inert=""><button type="button">Dismiss</button></div>`,
 		);
