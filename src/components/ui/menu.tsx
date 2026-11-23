@@ -50,7 +50,7 @@ import {useSheetPresentation} from "./sheet-presentation";
 import {FORCED_COLORS_BORDER_CLASS} from "./popover-surface";
 import {Kbd, Shortcut} from "./shortcut";
 import {Tooltip} from "./tooltip";
-import {overlayAttrs} from "../../lib/overlay";
+import {menuOverlayAttrs} from "../../lib/overlay";
 import {registerPopupOpener} from "../../lib/overlay-focus";
 
 const LazyRootSheetContent = lazy(async () =>
@@ -470,10 +470,11 @@ export function MenuContent({
 								})}
 					>
 						<BaseMenu.Popup
-							{...overlayAttrs}
+							{...(kind === "ContextMenu" ? {} : menuOverlayAttrs)}
 							{...popupProps}
 							ref={registerPopupOpener}
 							data-cds={cds ?? kind}
+							{...(kind === "ContextMenu" ? menuOverlayAttrs : {})}
 							{...(sheet
 								?
 									{

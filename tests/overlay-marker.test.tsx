@@ -7,7 +7,7 @@ import {ConfirmDialog} from "../src/components/confirm-dialog";
 import {KeyboardShortcutsDialog} from "../src/components/keyboard-shortcuts-dialog";
 import {setKeyboardShortcutsOpen} from "../src/components/keyboard-shortcuts-open";
 import {NewGroupDialog} from "../src/components/new-group-dialog";
-import {Menu, MenuContent, MenuItem, MenuTrigger} from "../src/components/ui/menu";
+import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuTrigger} from "../src/components/ui/menu";
 import {preloadMenuSheet} from "../src/components/ui/menu-sheet-loader";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
 import {preloadPopoverSheet} from "../src/components/ui/popover-sheet-loader";
@@ -111,7 +111,7 @@ describe("data-cds-overlay on cds overlay popups", () =>
 			{
 				cds: "Menu",
 				presentation: null,
-				overlay: "",
+				overlay: "menu",
 				open: true,
 			},
 		);
@@ -125,8 +125,46 @@ describe("data-cds-overlay on cds overlay popups", () =>
 			{
 				cds: "Menu",
 				presentation: "sheet",
-				overlay: "",
+				overlay: "menu",
 				open: true,
+			},
+		);
+	});
+
+	it('marks an open ContextMenu popup with "menu", stamping data-cds-overlay right after data-cds', async () =>
+	{
+		stubPointer(false);
+		render(
+			<ContextMenu>
+				<ContextMenuTrigger>
+					<div>Row title</div>
+				</ContextMenuTrigger>
+				<MenuContent>
+					<MenuItem>Copy link</MenuItem>
+				</MenuContent>
+			</ContextMenu>,
+		);
+		fireEvent.contextMenu(
+			screen.getByText("Row title"),
+			{
+				clientX: 40,
+				clientY: 50,
+			},
+		);
+		const popup = await screen.findByRole("menu");
+		const names = popup.getAttributeNames();
+		expect(
+			{
+				...marker(popup),
+				afterCds: names[names.indexOf("data-cds") + 1],
+			},
+		).toStrictEqual(
+			{
+				cds: "ContextMenu",
+				presentation: null,
+				overlay: "menu",
+				open: true,
+				afterCds: "data-cds-overlay",
 			},
 		);
 	});

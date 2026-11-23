@@ -1,6 +1,7 @@
 /**
- * Upstream's cds overlay marker (shared-frame `gT`/`T8`/`fc`): every open Menu, ContextMenu, Popover and
- * Dialog/AlertDialog popup carries `data-cds-overlay=""`, and Base UI toggles `data-open` on it. Tooltips,
+ * Upstream's cds overlay marker (shared-frame `gT`/`T8`/`fc`): every open Popover and Dialog/AlertDialog popup
+ * carries `data-cds-overlay=""`, every open Menu and ContextMenu popup `data-cds-overlay="menu"`, and Base UI
+ * toggles `data-open` on it. Readers test presence only. Tooltips,
  * InfoTips, Combobox/Select popups, PreviewCards, Toasts and CoachMarks stay unmarked.
  */
 export const OVERLAY_ATTR = "data-cds-overlay";
@@ -11,6 +12,12 @@ export const OPEN_OVERLAY_SELECTOR = `[${OVERLAY_ATTR}][data-open]`;
 export const overlayAttrs =
 {
 	[OVERLAY_ATTR]: "",
+} as const;
+
+/** Spread on a Menu or ContextMenu popup, as upstream's menu-stack `overlayAttrs` (`fc`, `{[gT]:"menu"}`). */
+export const menuOverlayAttrs =
+{
+	[OVERLAY_ATTR]: "menu",
 } as const;
 
 const DOCUMENT_NODE = 9;

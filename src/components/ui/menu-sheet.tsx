@@ -40,7 +40,7 @@ import
 	useItemClass,
 } from "./menu-internals";
 import {SHEET_TALL_HEIGHT, SheetDragContext, useSheetDrag} from "./menu-sheet-drag";
-import {overlayAttrs} from "../../lib/overlay";
+import {menuOverlayAttrs} from "../../lib/overlay";
 import {registerPopupOpener} from "../../lib/overlay-focus";
 
 /*
@@ -498,7 +498,7 @@ export function RootSheetContent({children, className, finalFocus, popupProps, c
 									disableAnchorTracking
 								>
 									<BaseMenu.Popup
-										{...overlayAttrs}
+										{...menuOverlayAttrs}
 										{...popupProps}
 										ref={setPopup}
 										data-cds={cds ?? kind}
@@ -580,7 +580,7 @@ export function NestedSheetContent({
 						disableAnchorTracking
 					>
 						<BaseMenu.Popup
-							{...overlayAttrs}
+							{...menuOverlayAttrs}
 							{...popupProps}
 							ref={setPopup}
 							data-cds={cds ?? kind}

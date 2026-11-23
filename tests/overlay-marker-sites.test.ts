@@ -31,7 +31,7 @@ function popupSites(): Record<string, boolean>
 		{
 			const tag = openingTag(text, match.index);
 			const key = `${path.replace(/^src\/components\//u, "")}:${match[1]}`;
-			sites[key] = (sites[key] ?? true) && /overlayAttrs|data-cds-overlay/u.test(tag);
+			sites[key] = (sites[key] ?? true) && /\b(?:menuO|o)verlayAttrs\b|data-cds-overlay/u.test(tag);
 		}
 	}
 	return sites;
