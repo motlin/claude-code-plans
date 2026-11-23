@@ -161,8 +161,11 @@ describe("control height token", () =>
 
 describe("xs control tokens", () =>
 {
-	it("copies upstream's --xs control and type tokens at every density and maps the whole scale in every [data-size=xs] subtree", () =>
+	it("copies upstream's --xs control, type and pad tokens at every density and maps the whole scale in every [data-size=xs] subtree", () =>
 	{
+		const PAD_SIZES = ["xs", "sm", "md", "lg", "xl"] as const;
+		const pads = (source: string) =>
+			Object.fromEntries(PAD_SIZES.map((size) => [size, token(source, `--cds-pad-${size}--xs`)]));
 		const scale = (source: string) => (
 		{
 			height: token(source, "--cds-h-control--xs"),
@@ -202,6 +205,8 @@ describe("xs control tokens", () =>
 				root: scale(block(":root")),
 				comfortable: scale(block('[data-density="comfortable"]')),
 				compact: scale(block('[data-density="compact"]')),
+				comfortablePads: pads(block('[data-density="comfortable"]')),
+				compactPads: pads(block('[data-density="compact"]')),
 				xs: declarations(block('[data-size="xs"]')),
 				panelsFine: declarations(panelsFine),
 				scopedRules: [
@@ -226,6 +231,24 @@ describe("xs control tokens", () =>
 					prose: "0.8125rem",
 					bodyLeading: "calc(1.0625rem * var(--cds-rem-scale, 1))",
 					proseLeading: "1.1875rem",
+				},
+				// Upstream .cds-root[data-density=comfortable] / .cds-root --cds-pad-*--xs: an xs Card's p-lg is 12px
+				// comfortable and 10px compact, its pt-sm 6px and 4px.
+				comfortablePads:
+				{
+					xs: "0.25rem",
+					sm: "0.375rem",
+					md: "0.5rem",
+					lg: "0.75rem",
+					xl: "1.25rem",
+				},
+				compactPads:
+				{
+					xs: "0.125rem",
+					sm: "0.25rem",
+					md: "0.375rem",
+					lg: "0.625rem",
+					xl: "0.875rem",
 				},
 				xs: [
 					["--upstream-radius", "var(--cds-radius--xs)"],

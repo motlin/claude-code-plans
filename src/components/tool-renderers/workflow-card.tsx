@@ -35,8 +35,8 @@ const CARD_CLASS =
 
 const CARD_FILL_CLASS = "cds-card-fill pointer-events-none absolute inset-0 -z-[1] m-0 rounded-[inherit]";
 
-/** Upstream `p-lg`: 12px under upstream's xs scale, which the local compact xs scale shrinks to 10px. */
-const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-stretch rounded-[inherit] p-p8";
+/** Upstream `p-lg`: the xs pad-lg, 12px in the comfortable transcript (10px compact). */
+const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-stretch rounded-[inherit] p-lg";
 
 const CARD_LINK_CLASS =
 	"outline-none after:absolute after:inset-0 after:rounded-card after:contain-paint after:content-[''] cursor-pointer";
@@ -121,8 +121,7 @@ export function WorkflowCard({
 					</span>
 				)}
 			</span>
-			{/* Upstream `pt-sm`: 6px under upstream's xs scale (the local compact xs scale makes it 4px). */}
-			<span className="relative z-1 block pt-p5 pb-0.5">
+			<span className="relative z-1 block pt-sm pb-0.5">
 				<WorkflowAgentCells counts={counts} wrap maxRows={CARD_MAX_ROWS} anticipate agents={agents} />
 			</span>
 		</span>

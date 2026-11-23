@@ -73,7 +73,7 @@ const STARTED_AT = Date.parse("2026-10-19T12:00:00.000Z");
 const CARD_CLASS =
 	"group/card relative isolate flex flex-col rounded-card after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] has-[[data-cds=CardLink]:focus-visible]:after:shadow-focus has-[[data-cds=CardLink]:active]:after:bg-neutral-hover has-[[data-cds=CardLink]]:after:bg-fill-card has-[[data-cds=CardLink]]:not-has-[[data-cds=CardLink]:active]:hover:after:bg-fill-card-hover my-[var(--chat-card-bump,6px)] self-start min-w-[318px] max-w-[318px] text-start text-pretty";
 const CARD_FILL_CLASS = "cds-card-fill pointer-events-none absolute inset-0 -z-[1] m-0 rounded-[inherit]";
-const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-stretch rounded-[inherit] p-p8";
+const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-stretch rounded-[inherit] p-lg";
 const CARD_LINK_CLASS =
 	"outline-none after:absolute after:inset-0 after:rounded-card after:contain-paint after:content-[''] cursor-pointer";
 
@@ -282,6 +282,7 @@ describe("WorkflowCard", () =>
 				text: link.textContent,
 				cells: cells(container),
 				summary: container.querySelector('[role="img"]')?.getAttribute("aria-label"),
+				cellsWrap: container.querySelector('[role="img"]')?.closest(".block")?.className,
 				opens: onOpen.mock.calls.length,
 			},
 		).toStrictEqual(
@@ -305,6 +306,7 @@ describe("WorkflowCard", () =>
 				text: `${NAME}Starting workflow`,
 				cells: ["epitaxy-agent-cell shrink-0 rounded-xs epitaxy-agent-cell--ghost"],
 				summary: "Waiting for agents to start",
+				cellsWrap: "relative z-1 block pt-sm pb-0.5",
 				opens: 3,
 			},
 		);
