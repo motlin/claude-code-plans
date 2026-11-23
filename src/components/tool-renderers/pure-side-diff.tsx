@@ -3,7 +3,7 @@ import {File} from "@pierre/diffs/react";
 import {type CSSProperties, useMemo} from "react";
 import {useCodeThemes} from "../../hooks/use-code-themes";
 import {pureSideRailsCss} from "../changes/diff-rails";
-import {DIFFS_HOST_CLASS, INLINE_DIFFS_STYLE_OVERRIDES} from "../changes/diffs-config";
+import {INLINE_DIFFS_STYLE_OVERRIDES} from "../changes/diffs-config";
 import {TOKEN_FONT_CSS} from "../../lib/code-tile";
 import {useResolvedTheme} from "../theme-context";
 
@@ -102,9 +102,6 @@ export function PureSideFile({
 		}),
 		[hostStyle],
 	);
-	return (
-		<div data-cds="FileDiff" dir="ltr" className={DIFFS_HOST_CLASS} style={style}>
-			<File file={file} options={options} disableWorkerPool />
-		</div>
-	);
+	// Upstream's pure view has no cds FileDiff div: the diffs-container sits directly in the code card.
+	return <File file={file} options={options} style={style} disableWorkerPool />;
 }

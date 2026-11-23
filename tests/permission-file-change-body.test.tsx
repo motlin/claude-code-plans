@@ -888,7 +888,7 @@ describe("PermissionFileChangePreview, read from disk", () =>
 		);
 		await waitFor(() =>
 		{
-			expect(container.querySelector("[data-cds=FileDiff]")).not.toBeNull();
+			expect(container.querySelector("diffs-container")).not.toBeNull();
 		});
 		expect(screen.getByTestId("approval-detail-note").textContent).toBe("Replaces the existing file.");
 	});

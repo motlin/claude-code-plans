@@ -107,6 +107,7 @@ interface PureSideMarkup
 	tint: string | undefined;
 	base: string;
 	gapStyle: string | undefined;
+	wrapper: boolean;
 	rails: string;
 }
 
@@ -146,9 +147,9 @@ function pureSideMarkup(container: HTMLElement): PureSideMarkup
 		excerpt: css.includes("[data-line-number-content]{visibility:hidden;}"),
 		tint: container.querySelector<HTMLElement>("[data-pure-side]")?.style.background,
 		base: unsafe.slice(0, unsafe.indexOf("[data-line]{background:")),
-		gapStyle: container
-			.querySelector<HTMLElement>("[data-cds=FileDiff]")
-			?.style.getPropertyValue("--diffs-gap-style"),
+		gapStyle: container.querySelector<HTMLElement>("diffs-container")?.style.getPropertyValue("--diffs-gap-style"),
+		// Upstream's live 2026-11-21 DOM: the diffs-container sits directly in the code card.
+		wrapper: container.querySelector("[data-cds=FileDiff]") !== null,
 		rails: unsafe.slice(unsafe.indexOf(":host{--diff-rail-added")).replace(/\s*\}\s*$/, ""),
 	};
 }
@@ -559,6 +560,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 					tint: undefined,
 					base: PURE_SIDE_BASE_CSS,
 					gapStyle: "",
+					wrapper: false,
 					// Upstream cb6930dae Vd("additions"), appended after the sign rule.
 					rails: [
 						RAIL_VARS,
@@ -602,6 +604,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 					tint: undefined,
 					base: PURE_SIDE_BASE_CSS,
 					gapStyle: "",
+					wrapper: false,
 					// Upstream cb6930dae Vd("deletions"): U+2212, the 90%/82% mix and the striped rail.
 					rails: [
 						RAIL_VARS,
