@@ -4672,7 +4672,7 @@ describe("Make something new strip", () =>
 		);
 	});
 
-	it("draws upstream's solid hue tiles with a 12% grain, a 56px glyph and a 103% hover grow, and stays while searching", async () =>
+	it("draws upstream's solid hue tiles with each kind's 12% crayon doodle, a 56px glyph and a 103% hover grow, and stays while searching", async () =>
 	{
 		await renderArtifactsPage("/artifacts?search=zzz-no-match", true);
 		const strip = screen.getByRole(
@@ -4681,18 +4681,22 @@ describe("Make something new strip", () =>
 				name: "Make something new",
 			},
 		);
-		const tiles = [...strip.querySelectorAll<HTMLElement>("[data-template-tile]")];
+		const tiles = [...strip.querySelectorAll<HTMLElement>("[data-artifact-tile]")];
 		const docs = tiles[0];
+		const DOODLE = "pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] opacity-[0.12]";
 
 		expect(
 			{
 				tile: docs?.className,
 				hues: tiles.map((tile) => [...tile.classList].filter((name) => name.includes("cds-")).join(" ")),
-				grain: docs?.querySelector("svg feTurbulence")?.closest("span")?.className,
-				turbulence: ["type", "baseFrequency", "numOctaves", "seed"].map((name) =>
-					docs?.querySelector("feTurbulence")?.getAttribute(name),
-				),
-				displacement: docs?.querySelector("feDisplacementMap")?.getAttribute("scale"),
+				kinds: tiles.map((tile) => tile.dataset["artifactTile"]),
+				doodles: tiles.map((tile) => [
+					tile.querySelector(":scope > span[style]")?.className,
+					tile.querySelector("g")?.getAttribute("transform"),
+					tile.querySelector("feTurbulence")?.getAttribute("seed"),
+					tile.querySelector("feDisplacementMap")?.getAttribute("scale"),
+					tile.querySelectorAll("g > path").length,
+				]),
 				glyph: docs?.querySelector(":scope > span.relative > svg")?.getAttribute("class")?.includes("size-14"),
 				link: strip.querySelector("a")?.classList.contains("duration-150"),
 			},
@@ -4705,9 +4709,13 @@ describe("Make something new strip", () =>
 					"bg-cds-violet-100 text-cds-violet-600 dark:bg-cds-violet-700 dark:text-cds-violet-200",
 					"bg-cds-red-100 text-cds-red-600 dark:bg-cds-red-700 dark:text-cds-red-200",
 				],
-				grain: "pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] opacity-[0.12]",
-				turbulence: ["fractalNoise", "0.9", "2", "3"],
-				displacement: "1.6",
+				kinds: ["document", "slides", "design", "chart"],
+				doodles: [
+					[DOODLE, "translate(94.3 64.0) scale(1.15) translate(-57.5 -40)", "3", "1.6", 4],
+					[DOODLE, "translate(23.0 62.4) scale(1.15) translate(-57.5 -40)", "10", "2.2", 8],
+					[DOODLE, "translate(92.0 19.2) scale(1.15) translate(-57.5 -40)", "17", "2.2", 13],
+					[DOODLE, "translate(57.5 68.8) scale(1.15) translate(-57.5 -40)", "31", "2.2", 10],
+				],
 				glyph: true,
 				link: true,
 			},

@@ -1,4 +1,5 @@
 import type {ArtifactMarkKind} from "./artifact-mark";
+import type {CrayonKind} from "./crayon-art";
 
 /** Upstream's `?create=` slugs for the Artifacts "Make something new" templates (Docs is `pages`). */
 export type ArtifactTemplateSlug = "pages" | "slides" | "design" | "dashboard";
@@ -11,8 +12,8 @@ export interface ArtifactTemplate
 	tileClass: string;
 	/** Upstream dropped the "New" badges (2026-11-10); only Data keeps "Beta". */
 	badge?: "Beta";
-	/** Upstream's `ArtifactMark` kind for the template menu row. */
-	markKind: ArtifactMarkKind;
+	/** Upstream's `ArtifactMark` kind for the template menu row, which also picks the strip tile's crayon doodle. */
+	markKind: ArtifactMarkKind & CrayonKind;
 	/** Upstream's sr-only catalog description (served by the catalog, not the bundle). */
 	description: string;
 }

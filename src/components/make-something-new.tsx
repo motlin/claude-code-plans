@@ -1,6 +1,7 @@
 import {Link} from "@tanstack/react-router";
 import {useId} from "react";
 import {TEMPLATE_ICONS} from "./artifact-template-icons";
+import {CrayonDoodle} from "./crayon-doodle";
 import {ARTIFACT_TEMPLATES, type ArtifactTemplate} from "../lib/artifact-templates";
 
 type TemplateBadgeName = NonNullable<ArtifactTemplate["badge"]>;
@@ -14,7 +15,7 @@ const BADGE_CLASS: Record<TemplateBadgeName, string> =
 /**
  * Upstream's Artifacts "Make something new" strip. Each tile opens home with `?create=<slug>`, which
  * prefills the composer with a starter prompt; sending it starts a herdr session that makes the
- * artifact. Each tile is a solid hue with a grain texture and grows to 103% on hover.
+ * artifact. Each tile is a solid hue with its kind's crayon doodle and grows to 103% on hover.
  */
 export function MakeSomethingNew()
 {
@@ -60,10 +61,10 @@ function TemplateTile({
 		>
 			<span
 				aria-hidden="true"
-				data-template-tile
+				data-artifact-tile={template.markKind}
 				className={`relative flex h-24 w-34 items-center justify-center overflow-hidden rounded-composer transition-transform duration-200 ease-out motion-safe:group-hover:scale-[1.03] ${template.tileClass}`}
 			>
-				<TileGrain />
+				<CrayonDoodle kind={template.markKind} />
 				<span className="relative flex">
 					<Icon className="size-14" />
 				</span>
@@ -76,23 +77,6 @@ function TemplateTile({
 				{template.description}
 			</span>
 		</Link>
-	);
-}
-
-/** Upstream's 12% grain over the tile hue: fractal noise displaced by 1.6. */
-function TileGrain()
-{
-	const filterId = useId();
-	return (
-		<span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] opacity-[0.12]">
-			<svg aria-hidden="true" viewBox="0 0 115 80" preserveAspectRatio="xMidYMid slice" className="size-full">
-				<filter id={filterId}>
-					<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="noise" />
-					<feDisplacementMap in="noise" in2="noise" scale="1.6" />
-				</filter>
-				<rect width="115" height="80" filter={`url(#${filterId})`} />
-			</svg>
-		</span>
 	);
 }
 

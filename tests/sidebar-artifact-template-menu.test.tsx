@@ -437,7 +437,7 @@ describe("sidebar Artifacts template launcher", () =>
 		expect(
 			{
 				marks: readMarks(menu),
-				legacyTiles: menu.querySelectorAll("[data-template-tile]").length,
+				legacyTiles: menu.querySelectorAll("[data-artifact-tile]").length,
 			},
 		).toStrictEqual(
 			{
