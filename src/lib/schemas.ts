@@ -2136,6 +2136,8 @@ export const CompactMetadataSchema = z
 			preCompactDiscoveredTools: z.array(z.string()).optional(),
 			// Organization UUIDs the session used before compaction.
 			preCompactOrganizations: z.array(z.string()).optional(),
+			// Whether preCompactOrganizations covers the session from its start.
+			preCompactOrganizationsCoverStart: z.boolean().optional(),
 			preCompactArtifactReadVersions: z
 				.array(
 					z
