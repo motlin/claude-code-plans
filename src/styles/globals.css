@@ -2976,30 +2976,34 @@ input.cds-input::-webkit-search-cancel-button
 	box-shadow: var(--focus-shadow);
 }
 
-/* Upstream cds TextLink `inheritColor` (the group note's "Don’t add"): the surrounding ink, underlined 3px below
-   at 35% transparent, the line going solid on hover and keyboard focus. */
-.text-link-inherit
+@layer components
 {
-	--_text-link-line: color-mix(in srgb, currentColor, transparent 35%);
-	color: inherit;
-	cursor: pointer;
-	border-radius: 2px;
-	text-decoration-line: underline;
-	text-decoration-color: var(--_text-link-line);
-	text-underline-offset: 3px;
-	transition-property: text-decoration-color, box-shadow;
-	transition-duration: 60ms;
-	transition-timing-function: cubic-bezier(0.165, 0.84, 0.44, 1);
-}
-.text-link-inherit:is(:hover, :focus-visible)
-{
-	--_text-link-line: currentColor;
-}
-.text-link-inherit:focus-visible
-{
-	outline: 2px solid transparent;
-	outline-offset: 2px;
-	box-shadow: var(--focus-shadow);
+	/* Upstream cds TextLink `inheritColor` (the group note's "Don’t add"): the surrounding ink, underlined 3px below
+	   at 35% transparent, the line going solid on hover and keyboard focus. Layered below utilities so a caller's
+	   text-* colour wins, as upstream's tailwind-merged className does. */
+	.text-link-inherit
+	{
+		--_text-link-line: color-mix(in srgb, currentColor, transparent 35%);
+		color: inherit;
+		cursor: pointer;
+		border-radius: 2px;
+		text-decoration-line: underline;
+		text-decoration-color: var(--_text-link-line);
+		text-underline-offset: 3px;
+		transition-property: text-decoration-color, box-shadow;
+		transition-duration: 60ms;
+		transition-timing-function: cubic-bezier(0.165, 0.84, 0.44, 1);
+	}
+	.text-link-inherit:is(:hover, :focus-visible)
+	{
+		--_text-link-line: currentColor;
+	}
+	.text-link-inherit:focus-visible
+	{
+		outline: 2px solid transparent;
+		outline-offset: 2px;
+		box-shadow: var(--focus-shadow);
+	}
 }
 
 /* Upstream's focus-region landing ring: an F6 or jump landing marks the ring
