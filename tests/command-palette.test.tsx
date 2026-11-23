@@ -8377,6 +8377,19 @@ describe("CommandPalette filter values", () =>
 		main.setAttribute("data-focus-region", "main");
 		main.tabIndex = -1;
 		document.body.append(main);
+		// A connected opener for the palette's final focus, and browser ordering: the region focuses while the
+		// popup is still mounted for its exit animation.
+		const opener = document.createElement("button");
+		document.body.append(opener);
+		opener.focus();
+		const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) =>
+		{
+			queueMicrotask(() =>
+			{
+				cb(0);
+			});
+			return 0;
+		});
 		const dialog = await openPalette();
 
 		typeQuery(dialog, "actions:true jump to main");
@@ -8397,8 +8410,11 @@ describe("CommandPalette filter values", () =>
 			setTimeout(resolve, 50);
 		});
 
+		raf.mockRestore();
+
 		expect(document.activeElement).toBe(main);
 		main.remove();
+		opener.remove();
 	});
 
 	it("interleaves actions and title rows by upstream's rank buckets", async () =>
@@ -9993,7 +10009,11 @@ describe("CommandPalette pinned Jump to question row", () =>
 		const main = document.createElement("main");
 		main.setAttribute("data-focus-region", "main");
 		main.setAttribute("data-test-waiting-card", "");
+		main.tabIndex = -1;
 		document.body.append(main);
+		const opener = document.createElement("button");
+		document.body.append(opener);
+		opener.focus();
 		const dialog = await openPalette([recentSession("sess-1", "Settings refactor")]);
 		await within(dialog).findByRole(
 			"option",
@@ -10003,6 +10023,14 @@ describe("CommandPalette pinned Jump to question row", () =>
 		);
 		typeQuery(dialog, "!jm");
 		await within(dialog).findByRole("option", byLabel("Jump to main content"));
+		const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) =>
+		{
+			queueMicrotask(() =>
+			{
+				cb(0);
+			});
+			return 0;
+		});
 		fireEvent.keyDown(
 			within(dialog).getByRole("combobox"),
 			{
@@ -10022,10 +10050,14 @@ describe("CommandPalette pinned Jump to question row", () =>
 				),
 			).toBeNull();
 		});
-		await waitFor(() =>
+		await new Promise((resolve) =>
 		{
-			expect(document.activeElement).toBe(main);
+			setTimeout(resolve, 50);
 		});
+		raf.mockRestore();
+
+		expect(document.activeElement).toBe(main);
+		opener.remove();
 	});
 
 	it("choosing the typed jump action closes the palette and lands on the waiting card", async () =>

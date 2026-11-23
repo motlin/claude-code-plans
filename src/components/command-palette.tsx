@@ -2733,9 +2733,11 @@ function PalettePopup({
 		return {
 			label: PALETTE_JUMP_ACTIONS[id].label,
 			icon,
-			// Runs after the palette closes; the next frame lands after the palette's final focus.
+			// Runs after the palette closes. The region takes focus while the popup may still be mounted for its
+			// exit animation, so closing must not hand focus back to the opener.
 			run: () =>
 			{
+				restoreFocusRef.current = false;
 				requestAnimationFrame(() =>
 				{
 					focusRegionByName(document, region);
