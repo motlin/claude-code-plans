@@ -47,6 +47,11 @@ export function queuedDragEnd(
 
 const MASK_WIDE = "[mask-image:linear-gradient(to_right,black_calc(100%_-_120px),transparent_calc(100%_-_48px))]";
 const MASK_NARROW = "[mask-image:linear-gradient(to_right,black_calc(100%_-_76px),transparent_calc(100%_-_28px))]";
+/** The masks again behind their variants, spelled out so Tailwind's source scanner compiles them. */
+const HOVER_MASK_WIDE =
+	"group-hover/row:[mask-image:linear-gradient(to_right,black_calc(100%_-_120px),transparent_calc(100%_-_48px))] pointer-coarse:[mask-image:linear-gradient(to_right,black_calc(100%_-_120px),transparent_calc(100%_-_48px))]";
+const HOVER_MASK_NARROW =
+	"group-hover/row:[mask-image:linear-gradient(to_right,black_calc(100%_-_76px),transparent_calc(100%_-_28px))] pointer-coarse:[mask-image:linear-gradient(to_right,black_calc(100%_-_76px),transparent_calc(100%_-_28px))]";
 
 /**
  * Upstream's row text mask, making room for the actions: 120/48 with a reorder handle, 76/28 with only the
@@ -63,8 +68,7 @@ export function queuedRowMask({
 	otherDragging: boolean;
 }): string
 {
-	const mask = sortable ? MASK_WIDE : MASK_NARROW;
-	if (held) return mask;
+	if (held) return sortable ? MASK_WIDE : MASK_NARROW;
 	if (otherDragging) return "";
-	return `group-hover/row:${mask} pointer-coarse:${mask}`;
+	return sortable ? HOVER_MASK_WIDE : HOVER_MASK_NARROW;
 }

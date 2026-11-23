@@ -1,5 +1,9 @@
 import {globSync, readFileSync} from "node:fs";
+
+import {Scanner} from "@tailwindcss/oxide";
+import {parseSync} from "oxc-parser";
 import {describe, expect, it} from "vite-plus/test";
+
 import {loadDesignSystem} from "./helpers/tailwind-design-system";
 
 const stripComments = (code: string) =>
@@ -54,6 +58,115 @@ function stylesheetClasses(): Set<string>
 			),
 		),
 	);
+}
+
+/** Names that mark a class context: `className` props, `*Class`/`*_CLASS` bindings and keys, and class-joining calls. */
+const CLASS_NAME = /class/i;
+const CLASS_CALLS = new Set(["clsx", "cn", "cx", "twMerge"]);
+
+type Node =
+{
+	type: string;
+	start: number;
+	end: number;
+	[key: string]: unknown;
+};
+
+function nodeName(node: unknown): string | undefined
+{
+	const name = (
+		node as
+			|
+			  {
+					name?: unknown;
+			  }
+			| undefined
+	)?.name;
+	return typeof name === "string" ? name : undefined;
+}
+
+type DesignSystem = Awaited<ReturnType<typeof loadDesignSystem>>;
+
+/**
+ * Template literal pieces glued to an interpolation that only form a class with it, so Tailwind's scanner, which reads
+ * source text, never compiles the class. Anywhere in src: a variant chain beside an interpolation (`stacks:${OPEN}`,
+ * `${PRE_FIZZY}:shadow-x`), judged by whether the static side compiles. In a class context (`className` props,
+ * `*Class`/`*_CLASS` bindings and keys, class-joining calls) also a class family completed from one (`bg-${tone}`,
+ * `w-[${n}px]`). Plain stylesheet classes (`.epitaxy-agent-cell--done`) are exempt: globals.css spells them out.
+ */
+function gluedClassFragments(designSystem: DesignSystem, styled: Set<string>): string[]
+{
+	const compiles = (candidate: string) => designSystem.candidatesToCss([candidate])[0] !== null;
+	const found: string[] = [];
+	for (const path of globSync("src/**/*.{ts,tsx}").filter((file) => !file.includes(".test.")))
+	{
+		const code = readFileSync(path, "utf8");
+		const visit = (node: unknown, inClass: boolean): void =>
+		{
+			if (Array.isArray(node))
+			{
+				for (const child of node) visit(child, inClass);
+				return;
+			}
+			if (node === null || typeof node !== "object" || typeof (node as Node).type !== "string") return;
+			const current = node as Node;
+			let context = inClass;
+			if (current.type === "JSXAttribute")
+			{
+				// Other props (`key`, `id`, `aria-*`) hold no classes, though `key={\`file:${path}\`}` reads like a variant.
+				if (!CLASS_NAME.test(nodeName(current["name"]) ?? "")) return;
+				context = true;
+			}
+			if (current.type === "VariableDeclarator" && CLASS_NAME.test(nodeName(current["id"]) ?? "")) context = true;
+			if (current.type === "Property" && CLASS_NAME.test(nodeName(current["key"]) ?? "")) context = true;
+			if (current.type === "FunctionDeclaration" && CLASS_NAME.test(nodeName(current["id"]) ?? ""))
+				context = true;
+			if (current.type === "CallExpression" && CLASS_CALLS.has(nodeName(current["callee"]) ?? "")) context = true;
+			if (current.type === "TemplateLiteral")
+			{
+				const quasis = current["quasis"] as
+				{
+					value:
+					{
+						raw: string;
+					};
+				}[];
+				quasis.forEach((quasi, index) =>
+				{
+					const before = index === quasis.length - 1 ? "" : (/\S*$/.exec(quasi.value.raw)?.[0] ?? "");
+					const after = index === 0 ? "" : (/^\S*/.exec(quasi.value.raw)?.[0] ?? "");
+					const glued = [
+						before.endsWith(":") && compiles(`${before}flex`) ? before : "",
+						after.startsWith(":") && compiles(after.slice(1)) ? after : "",
+						context && /[-[/_!]$/.test(before) && !styled.has(before) ? before : "",
+						context && /^[-\]/[]/.test(after) ? after : "",
+					];
+					for (const fragment of new Set(glued.filter((piece) => piece !== "")))
+					{
+						const line = code.slice(0, current.start).split("\n").length;
+						found.push(`${path}:${line} ${fragment}`);
+					}
+				});
+			}
+			for (const [key, value] of Object.entries(current))
+			{
+				if (key !== "parent") visit(value, context);
+			}
+		};
+		visit(parseSync(path, code).program, false);
+	}
+	return found;
+}
+
+/** Every string an import exports, including those inside exported objects and arrays. */
+function exportedStrings(value: unknown, seen = new Set<unknown>()): string[]
+{
+	if (typeof value === "string") return [value];
+	if (value === null || typeof value !== "object" || seen.has(value)) return [];
+	seen.add(value);
+	if (Array.isArray(value)) return value.flatMap((item) => exportedStrings(item, seen));
+	if (Object.getPrototypeOf(value) !== Object.prototype) return [];
+	return Object.values(value).flatMap((item) => exportedStrings(item, seen));
 }
 
 const HOOK = "test or JS hook mirroring upstream's class name";
@@ -155,6 +268,55 @@ describe("no dead utility classes", () =>
 				staleAllowlist: [],
 			},
 		);
+	});
+
+	it("spells every class out in full, never gluing a variant or class family onto an interpolation", async () =>
+	{
+		const styled = new Set([...stylesheetClasses()].map((name) => name.replace(/[^-]*$/, "")));
+		expect(gluedClassFragments(await loadDesignSystem(), styled)).toStrictEqual([]);
+	});
+
+	it("finds every class the shared class-constant modules export in source text, as Tailwind's scanner does", () =>
+	{
+		const modules = import.meta.glob<Record<string, unknown>>(
+			[
+				"../src/components/ui/*.ts",
+				"../src/**/*-classes.ts",
+				"../src/**/*-class.ts",
+				"../src/components/**/*-tokens.ts",
+				"../src/lib/palette-tokens.ts",
+			],
+			{
+				eager: true,
+			},
+		);
+		const scanner = new Scanner({});
+		const scanned = new Set(
+			scanner.scanFiles(
+				globSync("src/**/*.{ts,tsx}").map((path) => (
+				{
+					content: readFileSync(path, "utf8"),
+					extension: "tsx",
+				})),
+			),
+		);
+		const missing = Object.entries(modules).flatMap(([path, exports]) =>
+			exportedStrings(Object.values(exports))
+				.flatMap((value) => value.split(/\s+/))
+				.filter((name) => name !== "" && !scanned.has(name))
+				.filter((name) =>
+					scanner
+						.scanFiles([
+							{
+								content: name,
+								extension: "html",
+							},
+						])
+						.includes(name),
+				)
+				.map((name) => `${path} ${name}`),
+		);
+		expect([...new Set(missing)]).toStrictEqual([]);
 	});
 
 	it("loads tw-animate and the custom variants, so the harness itself can tell live from dead", async () =>
