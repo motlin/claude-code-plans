@@ -242,18 +242,12 @@ export function KeyboardShortcutsDialog()
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [find, setFind] = useState<ShortcutFind>(TEXT_FIND);
 
-	useShortcut(
-		"shortcuts_modal",
-		(event) =>
-		{
-			event.stopImmediatePropagation();
-			event.stopPropagation();
-			setKeyboardShortcutsOpen(true);
-		},
-		{
-			allowInModal: true,
-		},
-	);
+	useShortcut("shortcuts_modal", (event) =>
+	{
+		event.stopImmediatePropagation();
+		event.stopPropagation();
+		setKeyboardShortcutsOpen(true);
+	});
 
 	const onOpenChange = useCallback((open: boolean) =>
 	{

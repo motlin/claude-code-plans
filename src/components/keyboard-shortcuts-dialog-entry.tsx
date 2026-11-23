@@ -44,7 +44,6 @@ export function DeferredKeyboardShortcutsDialog()
 			setKeyboardShortcutsOpen(true);
 		},
 		{
-			allowInModal: true,
 			disabled: mounted,
 		},
 	);

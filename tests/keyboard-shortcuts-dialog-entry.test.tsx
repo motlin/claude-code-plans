@@ -3,7 +3,7 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {DeferredKeyboardShortcutsDialog} from "../src/components/keyboard-shortcuts-dialog-entry";
-import {setKeyboardShortcutsOpen} from "../src/components/keyboard-shortcuts-open";
+import {getKeyboardShortcutsOpen, setKeyboardShortcutsOpen} from "../src/components/keyboard-shortcuts-open";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
@@ -81,6 +81,60 @@ describe("deferred Keyboard shortcuts dialog", () =>
 					dialog: null,
 				},
 				opened: "keyboard_shortcuts_dialog",
+			},
+		);
+	});
+	// Upstream (2026-11-21): ⌘/ does nothing while the ⌘K palette, Settings or any other modal holds focus.
+	it("ignores ⌘/ while focus is inside another modal", async () =>
+	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
+		await act(async () =>
+		{
+			render(
+				<>
+					<div role="dialog">
+						<input aria-label="Inside" />
+					</div>
+					<DeferredKeyboardShortcutsDialog />
+				</>,
+			);
+			await Promise.resolve();
+		});
+		const inside = screen.getByRole(
+			"textbox",
+			{
+				name: "Inside",
+			},
+		);
+		inside.focus();
+
+		await act(async () =>
+		{
+			fireEvent.keyDown(
+				inside,
+				{
+					key: "/",
+					code: "Slash",
+					metaKey: true,
+				},
+			);
+			await Promise.resolve();
+		});
+
+		expect(
+			{
+				open: getKeyboardShortcutsOpen(),
+				dialog: screen.queryByRole(
+					"dialog",
+					{
+						name: "Keyboard shortcuts",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				open: false,
+				dialog: null,
 			},
 		);
 	});

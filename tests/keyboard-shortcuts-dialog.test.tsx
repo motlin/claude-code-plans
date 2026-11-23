@@ -252,6 +252,36 @@ describe("KeyboardShortcutsDialog", () =>
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	it("ignores ⌘/ while focus is inside another modal", () =>
+	{
+		render(
+			<>
+				<div role="dialog">
+					<input aria-label="Inside" />
+				</div>
+				<KeyboardShortcutsDialog />
+			</>,
+		);
+		const inside = screen.getByRole(
+			"textbox",
+			{
+				name: "Inside",
+			},
+		);
+		inside.focus();
+
+		pressShortcutsKey(inside);
+
+		expect(
+			screen.queryByRole(
+				"dialog",
+				{
+					name: "Keyboard shortcuts",
+				},
+			),
+		).toBeNull();
+	});
+
 	it("opens on Ctrl+/ off mac", async () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64)");
