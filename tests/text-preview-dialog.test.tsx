@@ -47,7 +47,7 @@ describe("TextPreviewDialog", () =>
 		expect(
 			{
 				popup: classes(dialog).filter((name) =>
-					["max-w-[520px]", "rounded-card", "bg-surface-3", "shadow-panel-lg"].includes(name),
+					["max-w-[520px]", "rounded-dialog", "bg-surface-popover", "shadow-panel-lg"].includes(name),
 				),
 				scroll: classes(scroll ?? null),
 				header: classes(header),
@@ -67,7 +67,7 @@ describe("TextPreviewDialog", () =>
 			},
 		).toStrictEqual(
 			{
-				popup: ["bg-surface-3", "max-w-[520px]", "rounded-card", "shadow-panel-lg"],
+				popup: ["bg-surface-popover", "max-w-[520px]", "rounded-dialog", "shadow-panel-lg"],
 				scroll: [
 					"break-words",
 					"flex",

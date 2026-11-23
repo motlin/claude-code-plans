@@ -14,3 +14,9 @@ export const DIALOG_NESTED_SCRIM_CLASS =
 
 /** Upstream's confirm and sized dialogs (`bE` + `k_`): the nested scrim plus a 2px blur of the parent. */
 export const DIALOG_NESTED_SCRIM_BLUR_CLASS = `${DIALOG_NESTED_SCRIM_CLASS} data-[nested-dialog-open]:blur-[2px]`;
+
+/**
+ * Upstream's cds Dialog surface (`pT`, part of the shared popup class `aq`): the popover surface, the
+ * `rounded-dialog` radius (`calc(var(--cds-radius) + .5rem)`, 16px comfortable) and the panel-lg shadow.
+ */
+export const DIALOG_SURFACE_CLASS = "rounded-dialog bg-surface-popover shadow-panel-lg";

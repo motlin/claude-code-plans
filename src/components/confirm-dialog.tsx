@@ -5,7 +5,7 @@ import {useFizzyLake} from "../lib/fizzy-lake";
 import {DensityScope} from "./ui/density";
 import {DIALOG_FOOTER_CLASS} from "./ui/dialog-pad";
 import {type CdsButtonVariant, cdsButtonClass} from "./ui/cds-button";
-import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS} from "./ui/dialog-classes";
+import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 
 /** Upstream shared-frame `kV`: the dialog's width per size. */
 const SIZE_CLASS =
@@ -14,7 +14,7 @@ const SIZE_CLASS =
 	md: "max-w-[520px]",
 } as const;
 
-const POPUP_BASE_CLASS = `${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-surface-popover text-body text-primary shadow-panel-lg outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`;
+const POPUP_BASE_CLASS = `${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`;
 
 /*
  * Upstream shared-frame ConfirmationDialog under fizzy-lake panels. Comfortable tokens:

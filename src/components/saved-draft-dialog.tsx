@@ -6,7 +6,7 @@ import {RemoveSavedDraftConfirm} from "./remove-saved-draft-confirm";
 import {cdsButtonClass} from "./ui/cds-button";
 import {DensityScope} from "./ui/density";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
-import {DIALOG_BODY_CLASS} from "./ui/dialog-classes";
+import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
 import {useDialogPad} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
@@ -100,7 +100,7 @@ export function SavedDraftDialog({
 						<DialogPopup
 							initialFocus={textareaRef}
 							finalFocus={finalFocus}
-							className="fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[1152px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-surface-3 text-body font-normal text-primary shadow-panel-lg outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100"
+							className={`fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[1152px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body font-normal text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100`}
 						>
 							<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${bandBody}`}>
 								<DialogHeader title="Saved draft" />

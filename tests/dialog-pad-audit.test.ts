@@ -66,4 +66,14 @@ describe("styled dialog popups", () =>
 				.map(({file}) => file),
 		).toStrictEqual([]);
 	});
+
+	it("draw upstream's rounded-dialog bg-surface-popover surface, not the old rounded-card bg-surface-3", () =>
+	{
+		expect(
+			sources()
+				.filter(({source}) => source.includes("<DialogPopup") || source.includes("<AlertDialogPopup"))
+				.filter(({source}) => source.includes("rounded-card bg-surface-3"))
+				.map(({file}) => file),
+		).toStrictEqual([]);
+	});
 });
