@@ -231,7 +231,7 @@ describe("PaneCrashBoundary", () =>
 			{
 				crashed:
 				{
-					headerButtons: ["Expand", "Close", "Move"],
+					headerButtons: ["Expand", "Close", "Move Plan"],
 					alert: "Something went wrongTry again",
 					crashButtons: ["Try again"],
 				},

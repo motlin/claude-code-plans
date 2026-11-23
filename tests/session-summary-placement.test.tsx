@@ -690,7 +690,7 @@ describe("plan pane", () =>
 				before:
 				{
 					title: "Plan",
-					buttons: ["Expand", "Close", "Move"],
+					buttons: ["Expand", "Close", "Move Plan"],
 					empty: ["No plan yet", "Claude writes the plan here as it explores. Keep chatting."],
 				},
 				expanded: ["Collapse", "Close"],

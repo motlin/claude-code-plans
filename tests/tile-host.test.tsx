@@ -448,13 +448,16 @@ describe("TileHost", () =>
 				closeClasses: toolbar
 					?.querySelector("[data-pane-actions] button[aria-label=Close]")
 					?.className.split(" "),
-				moveInToolbar: toolbar?.querySelector("[aria-label=Move]") !== null,
+				moveInToolbar: toolbar?.querySelector("[aria-label^=Move]") !== null,
+				moveClasses: root
+					?.querySelector(":scope > [data-pane-corner-row] [aria-describedby^=pane-move-hint]")
+					?.className.split(" "),
 				tabStops: [...(toolbar?.querySelectorAll("button") ?? [])].map((button) => button.tabIndex),
 				body: root?.querySelector("[data-pane-body]")?.textContent,
 			},
 		).toStrictEqual(
 			{
-				cornerRow: ["Pane action", "Expand", "Close", "Move"],
+				cornerRow: ["Pane action", "Expand", "Close", "Move Test pane"],
 				toolbar:
 				{
 					label: "Test pane controls",
@@ -491,6 +494,19 @@ describe("TileHost", () =>
 					"epitaxy-pane-close-control",
 				],
 				moveInToolbar: false,
+				// Upstream's tiles-drag-handle: 44x9 with a 6px top pad, the grip pinned to the top.
+				moveClasses: [
+					"group/move",
+					"flex",
+					"h-[9px]",
+					"w-11",
+					"cursor-move",
+					"touch-none",
+					"items-start",
+					"justify-center",
+					"pt-1.5",
+					"outline-none",
+				],
 				tabStops: [0, -1, -1],
 				body: "Test pane body",
 			},
@@ -532,7 +548,7 @@ describe("TileHost", () =>
 				],
 				buttons: [
 					{
-						name: "Move",
+						name: "Move Chat",
 						keys: null,
 					},
 					{
@@ -548,7 +564,7 @@ describe("TileHost", () =>
 						keys: "Meta+\\",
 					},
 					{
-						name: "Move",
+						name: "Move Test pane",
 						keys: null,
 					},
 				],
@@ -1903,7 +1919,7 @@ describe("TileHost", () =>
 		return within(pane).getByRole(
 			"button",
 			{
-				name: "Move",
+				name: "Move Test pane",
 			},
 		);
 	}
@@ -2016,7 +2032,7 @@ describe("TileHost", () =>
 			within(document.querySelector<HTMLElement>("[data-tile-slot=chat]") ?? document.body).queryAllByRole(
 				"button",
 				{
-					name: "Move",
+					name: "Move Chat",
 				},
 			).length;
 		const before = chatMoves();
@@ -2172,7 +2188,7 @@ describe("TileHost", () =>
 					tiles: ["chat", "plan"],
 					indicators: [],
 				},
-				label: "Move",
+				label: "Move Test pane",
 			},
 		);
 	});
@@ -2417,7 +2433,7 @@ describe("TileHost", () =>
 		const grip = within(slotOf("files")).getByRole(
 			"button",
 			{
-				name: "Move",
+				name: "Move Files",
 			},
 		);
 		const rootDivider = () =>
@@ -4826,7 +4842,7 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 		const move = within(document.querySelector<HTMLElement>("[data-tile-host=plan]")!).getByRole(
 			"button",
 			{
-				name: "Move",
+				name: "Move Test pane",
 			},
 		);
 		const willMove = vi.spyOn(TileContentHosts.prototype, "slotWillMove");
@@ -4867,7 +4883,7 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 		const move = within(document.querySelector<HTMLElement>("[data-tile-host=plan]")!).getByRole(
 			"button",
 			{
-				name: "Move",
+				name: "Move Test pane",
 			},
 		);
 		fireEvent.keyDown(
@@ -4976,7 +4992,7 @@ describe("TileHost row-end context (upstream cc43287c9 ZFe `wT` provider over cf
 			within(document.querySelector<HTMLElement>("[data-tile-host=files]")!).getByRole(
 				"button",
 				{
-					name: "Move",
+					name: "Move Files",
 				},
 			),
 			{

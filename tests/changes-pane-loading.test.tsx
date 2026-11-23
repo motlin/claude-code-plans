@@ -49,7 +49,7 @@ vi.mock("../src/components/changes/changes-pane", async (importOriginal) =>
 
 const LOADED_STATE =
 {
-	buttons: ["Diff scope: Session edits", "Changes settings", "Expand", "Close", "Move"],
+	buttons: ["Diff scope: Session edits", "Changes settings", "Expand", "Close", "Move Changes"],
 	error: null,
 	loading: null,
 	chunkError: null,
@@ -336,14 +336,14 @@ describe("deferred Changes renderer", () =>
 				},
 				loading:
 				{
-					buttons: ["Expand", "Close", "Move"],
+					buttons: ["Expand", "Close", "Move Changes"],
 					error: null,
 					loading: "Loading changes…",
 					chunkError: null,
 				},
 				failed:
 				{
-					buttons: ["Expand", "Close", "Move", "Retry"],
+					buttons: ["Expand", "Close", "Move Changes", "Retry"],
 					error: null,
 					loading: "Couldn’t load this.",
 					chunkError:

@@ -880,7 +880,7 @@ const PREVIEW_LABELS: Readonly<Record<KeyboardPreviewSide, string>> =
  * Upstream's Move grip `Tt`. A press starts a tile drag at once. Arrows, Home and End along the tile's stack move it
  * straight away; perpendicular arrows preview a split of the parent stack, Enter or Space commits and Escape cancels.
  */
-function MoveHandle({tileId, host}: {tileId: TileId; host: InternalHost})
+function MoveHandle({tileId, title, host}: {tileId: TileId; title: string; host: InternalHost})
 {
 	const hintId = `pane-move-hint-${tileId}`;
 	const preview = host.keyboardPreview?.tileId === tileId ? host.keyboardPreview : null;
@@ -918,11 +918,12 @@ function MoveHandle({tileId, host}: {tileId: TileId; host: InternalHost})
 		host.announceMove(move.position, move.total);
 	}
 
-	const label = preview === null ? "Move" : PREVIEW_LABELS[preview.side];
+	// Upstream names the handle for its tile ("Move Files") while the tooltip keeps the bare verb.
+	const label = preview === null ? `Move ${title}` : PREVIEW_LABELS[preview.side];
 	return (
 		<div className="absolute top-0 left-1/2 z-10 flex -translate-x-1/2">
 			<Tooltip
-				content={label}
+				content={preview === null ? "Move" : label}
 				side="bottom"
 				{...(preview === null
 					? {}
@@ -958,7 +959,7 @@ function MoveHandle({tileId, host}: {tileId: TileId; host: InternalHost})
 					{
 						if (preview !== null) host.setKeyboardPreview(null);
 					}}
-					className="group/move flex h-4 w-11 cursor-move touch-none items-center justify-center outline-none"
+					className="group/move flex h-[9px] w-11 cursor-move touch-none items-start justify-center pt-1.5 outline-none"
 				>
 					{/* Upstream's tiles-drag-handle-affordance: --tile-drag-color, focus in accent, and --tile-drag-color-active
 					    (fill-primary) on the grip of the tile being dragged. */}
@@ -1051,7 +1052,8 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 	}, [isExpanded, kind, host.collapsedRef]);
 
 	// Upstream renders no drag-line affordance on a hidden tile.
-	const moveHandle = isExpanded || host.hidden.has(kind) ? null : <MoveHandle tileId={kind} host={host} />;
+	const moveHandle =
+		isExpanded || host.hidden.has(kind) ? null : <MoveHandle tileId={kind} title={definition.title} host={host} />;
 	// Upstream joins the pane's target ids into `resetOn`, so pointing the pane elsewhere clears a crash.
 	const crashResetKey = `${kind}:${definition.resetKey ?? ""}`;
 
@@ -1777,7 +1779,7 @@ function ChatTileContent({host, chat}: {host: InternalHost; chat: ReactNode})
 			{!host.hidden.has("chat") && tiles > 1 && (
 				// Keep the chat's Move grip above its titlebar while the transcript scrolls.
 				<div className="sticky top-0 z-20 h-0" style={belowRow ? BELOW_WIDE_ROW_STYLE : undefined}>
-					<MoveHandle tileId="chat" host={host} />
+					<MoveHandle tileId="chat" title="Chat" host={host} />
 				</div>
 			)}
 			<WideTitleRowContext.Provider value={host.wideRow}>

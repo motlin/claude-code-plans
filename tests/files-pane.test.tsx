@@ -385,7 +385,7 @@ describe("Files pane header", () =>
 			},
 		).toStrictEqual(
 			{
-				rowOne: ["Expand", "Close", "Move"],
+				rowOne: ["Expand", "Close", "Move Files"],
 				title: "Files",
 				rowTwo: ["Go to file or search", "Hide file tree", "Files settings"],
 				rowTwoToolbar: "Files controls",

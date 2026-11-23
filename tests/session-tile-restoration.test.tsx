@@ -471,7 +471,7 @@ function paneMove()
 	return within(document.querySelector<HTMLElement>('[data-tile-slot="plan"]')!).getByRole(
 		"button",
 		{
-			name: /^Move( (left|right|up|down))?$/,
+			name: /^Move (Fabricated pane|left|right|up|down)$/,
 		},
 	);
 }

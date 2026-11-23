@@ -265,7 +265,7 @@ describe("Subagent pane", () =>
 			},
 		).toEqual(
 			{
-				controls: ["Back", "Expand", "Close", "Move"],
+				controls: ["Back", "Expand", "Close", "Move Subagents"],
 				title: "Audit pane registrations",
 				titleClasses: [
 					"block",

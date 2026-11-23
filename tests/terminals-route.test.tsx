@@ -1224,7 +1224,7 @@ describe("Herdr terminal pop-out", () =>
 						)
 						.getAttribute("data-interactive"),
 				},
-				hostChrome: ["Move", "Expand", "Close", "More options"].filter(
+				hostChrome: [/^Move/, "Expand", "Close", "More options"].filter(
 					(name) =>
 						screen.queryByRole(
 							"button",
