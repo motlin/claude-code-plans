@@ -143,6 +143,9 @@ export function useOpenTextRow({active, close}: {active: boolean; close: () => v
 			onClick: (event) =>
 			{
 				const row = event.currentTarget;
+				// Upstream consumes the pointerdown start on every click, so a later bare click never reuses it.
+				const start = downAt.current;
+				downAt.current = null;
 				if (
 					event.defaultPrevented ||
 					event.button !== 0 ||
@@ -154,7 +157,6 @@ export function useOpenTextRow({active, close}: {active: boolean; close: () => v
 					!onFirstLine(row, event.clientY, event.target)
 				)
 					return;
-				const start = downAt.current;
 				if (
 					start !== null &&
 					Math.hypot(event.clientX - start.x, event.clientY - start.y) >= OPEN_TEXT_DRAG_SLOP
@@ -163,6 +165,8 @@ export function useOpenTextRow({active, close}: {active: boolean; close: () => v
 				const selection = row.ownerDocument.getSelection();
 				if (selection !== null && !selection.isCollapsed) return;
 				if (focusInside.current)
+				{
+					focusInside.current = false;
 					Array.from(row.children)
 						.find(
 							(child): child is HTMLElement =>
@@ -173,6 +177,7 @@ export function useOpenTextRow({active, close}: {active: boolean; close: () => v
 								preventScroll: true,
 							},
 						);
+				}
 				close();
 			},
 		},

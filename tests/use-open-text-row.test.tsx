@@ -214,7 +214,7 @@ describe("useOpenTextRow", () =>
 		);
 	});
 
-	it("closes on a plain first-line click, and on small or touch drags", () =>
+	it("closes on a plain first-line click, on small or touch drags, and on a bare click after a drag consumed its start", () =>
 	{
 		const results = [
 			{},
@@ -234,7 +234,36 @@ describe("useOpenTextRow", () =>
 			return calls;
 		});
 
-		expect(results).toStrictEqual([1, 1, 1]);
+		const {close, paragraph} = setup();
+		gesture(
+			paragraph,
+			{
+				dx: 6,
+			},
+		);
+		const afterDrag = close.mock.calls.length;
+		fireEvent.click(
+			paragraph,
+			{
+				clientX: 26,
+				clientY: 110,
+				detail: 1,
+			},
+		);
+
+		expect(
+			{
+				results,
+				afterDrag,
+				afterBareClick: close.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				results: [1, 1, 1],
+				afterDrag: 0,
+				afterBareClick: 1,
+			},
+		);
 	});
 
 	it("stays open below the first line, after a drag, on modified or repeated clicks, and on nested controls, but not on read-only editors", () =>
