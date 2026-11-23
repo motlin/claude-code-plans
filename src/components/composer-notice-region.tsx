@@ -166,8 +166,19 @@ export function ComposerNoticeRegion()
 
 	return (
 		<div data-cds-dock-group="" data-code-column-notices="" className="-mb-1.5 compact:-mb-1.5 comfortable:-mb-2">
-			<div ref={listRef} data-cds="ChatComposerNotices" data-cds-dock-group="" tabIndex={-1} className="w-full">
-				<div role="status" aria-live="polite" aria-atomic="false">
+			<div
+				ref={listRef}
+				data-cds="ChatComposerNotices"
+				data-cds-dock-group=""
+				data-cds-landing-label="Notices"
+				className="group/notices w-full outline-none"
+			>
+				<div
+					role="status"
+					aria-live="polite"
+					aria-atomic="false"
+					className="relative after:pointer-events-none after:absolute after:inset-x-0 after:top-0 after:bottom-[var(--cds-gap-xs)] after:rounded-composer after:content-[''] group-focus-visible/notices:after:z-[1] group-focus-visible/notices:after:shadow-focus group-focus-visible/notices:after:outline-hidden"
+				>
 					<InRegionContext.Provider value>
 						{mergeLeaving(live, currentLeaving).map((item) => (
 							<NoticeItem key={item.key} item={item} listRef={listRef} onExited={onExited} />
@@ -177,6 +188,35 @@ export function ComposerNoticeRegion()
 			</div>
 		</div>
 	);
+}
+
+/**
+ * Upstream `QdV`: makes the list root a transient focus landing (tabindex -1, role group, labelled
+ * by data-cds-landing-label) and strips all three once focus leaves it.
+ */
+function landOnNotices(root: HTMLElement)
+{
+	const doc = root.ownerDocument;
+	const release = () =>
+	{
+		if (doc.activeElement === root) return;
+		root.removeEventListener("blur", release);
+		doc.removeEventListener("focusin", release);
+		root.removeAttribute("role");
+		root.removeAttribute("aria-label");
+		root.removeAttribute("tabindex");
+	};
+	root.setAttribute("tabindex", "-1");
+	root.setAttribute("role", "group");
+	root.setAttribute("aria-label", root.getAttribute("data-cds-landing-label") ?? "");
+	root.addEventListener("blur", release);
+	doc.addEventListener("focusin", release);
+	root.focus(
+		{
+			preventScroll: true,
+		},
+	);
+	release();
 }
 
 function NoticeItem({
@@ -196,7 +236,8 @@ function NoticeItem({
 		const element = ref.current;
 		if (element === null) return;
 		// Upstream `Vq`/`WY`: focus inside a leaving notice moves to the list root before it goes inert.
-		if (exiting && element.contains(document.activeElement)) listRef.current?.focus();
+		if (exiting && element.contains(document.activeElement) && listRef.current !== null)
+			landOnNotices(listRef.current);
 		element.toggleAttribute("inert", exiting);
 	}, [exiting, listRef]);
 	// Upstream `Br`: each item pads by gap-xs (6px compact / 8px comfortable).

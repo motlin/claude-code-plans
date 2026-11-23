@@ -79,8 +79,12 @@ describe("ComposerNoticeRegion", () =>
 		expect(region?.className).toBe("-mb-1.5 compact:-mb-1.5 comfortable:-mb-2");
 		const list = region?.firstElementChild;
 		expect(list?.getAttribute("data-cds")).toBe("ChatComposerNotices");
-		expect(list?.getAttribute("tabindex")).toBe("-1");
-		expect(list?.className).toBe("w-full");
+		expect(list?.getAttribute("tabindex")).toBeNull();
+		expect(list?.getAttribute("data-cds-landing-label")).toBe("Notices");
+		expect(list?.className).toBe("group/notices w-full outline-none");
+		expect(list?.firstElementChild?.className).toBe(
+			"relative after:pointer-events-none after:absolute after:inset-x-0 after:top-0 after:bottom-[var(--cds-gap-xs)] after:rounded-composer after:content-[''] group-focus-visible/notices:after:z-[1] group-focus-visible/notices:after:shadow-focus group-focus-visible/notices:after:outline-hidden",
+		);
 		expect(list?.firstElementChild?.getAttribute("aria-atomic")).toBe("false");
 		expect(itemsOf(container)).toStrictEqual([
 			{
@@ -205,6 +209,12 @@ describe("ComposerNoticeRegion", () =>
 			`<div data-cds-dock-card="" class="pb-[var(--cds-gap-xs)] ${NOTICE_EXIT_CLASS} pointer-events-none" data-cds-dock-leaving="" aria-hidden="true" inert=""><button type="button">Dismiss</button></div>`,
 		);
 		expect(document.activeElement).toBe(list);
+		const landing = () => [
+			list?.getAttribute("tabindex"),
+			list?.getAttribute("role"),
+			list?.getAttribute("aria-label"),
+		];
+		expect(landing()).toStrictEqual(["-1", "group", "Notices"]);
 
 		act(() =>
 		{
@@ -217,6 +227,12 @@ describe("ComposerNoticeRegion", () =>
 		});
 		expect(container.querySelector("[inert]")).toBeNull();
 		expect(document.activeElement).toBe(list);
+
+		const outside = document.createElement("button");
+		document.body.append(outside);
+		outside.focus();
+		expect(landing()).toStrictEqual([null, null, null]);
+		outside.remove();
 	});
 
 	it("drops a leaving notice as soon as its exit animation ends", () =>
