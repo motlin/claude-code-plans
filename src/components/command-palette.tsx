@@ -3644,7 +3644,8 @@ function PalettePopup({
 									<div
 										role="group"
 										aria-label="Search results"
-										aria-busy={searching}
+										// Upstream's e.loading===!0||void 0: busy only while loading, no aria-busy="false" once settled.
+										aria-busy={searching || undefined}
 										// Upstream's headingless results group: 12px below any sibling (gap-1 + mt-2). Upstream's
 										// :first-child is the listbox's own first child; locally the scroll shadow leads the sizer.
 										className="[&:not([data-palette-scroll-shadow]+*)]:mt-2"

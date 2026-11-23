@@ -8565,6 +8565,15 @@ describe("CommandPalette filter values", () =>
 
 	it("gives the headingless results group upstream's mt-2 class", async () =>
 	{
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+			String(input).startsWith("/api/search?")
+				? Response.json(
+						{
+							items: [],
+						},
+					)
+				: new Promise(() => {}),
+		);
 		const dialog = await openPalette();
 
 		typeQuery(dialog, "jump to");
@@ -8575,16 +8584,23 @@ describe("CommandPalette filter values", () =>
 				name: "Search results",
 			},
 		);
+		await waitFor(() =>
+		{
+			expect(dialog.querySelector("[data-palette-skeleton]")).toBeNull();
+		});
 		expect(
 			{
 				className: group.className.split(" "),
 				// First after the scroll shadow and its mask, so upstream's listbox-first rule leaves it at mt-0.
 				first: group.previousElementSibling?.hasAttribute("data-palette-scroll-shadow"),
+				// Upstream renders aria-busy only while loading (e.loading===!0||void 0), never "false".
+				busy: group.getAttribute("aria-busy"),
 			},
 		).toStrictEqual(
 			{
 				className: ["[&:not([data-palette-scroll-shadow]+*)]:mt-2"],
 				first: true,
+				busy: null,
 			},
 		);
 	});

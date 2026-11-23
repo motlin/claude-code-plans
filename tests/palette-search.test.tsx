@@ -903,7 +903,7 @@ describe("⌘K palette live search", () =>
 		).toStrictEqual(
 			{
 				skeletons: 0,
-				busy: "false",
+				busy: null,
 			},
 		);
 	});
