@@ -1,20 +1,46 @@
 // @vitest-environment jsdom
 
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {PopoverRoot, PopoverTrigger, PopoverContent} from "../src/components/ui/popover";
+
+/** Controlled like the composer's Usage ring, so closing re-renders the content. */
+function ControlledPopover()
+{
+	const [open, setOpen] = useState(false);
+	return (
+		<PopoverRoot open={open} onOpenChange={setOpen}>
+			<PopoverTrigger>Usage</PopoverTrigger>
+			<PopoverContent>
+				<p>Body</p>
+			</PopoverContent>
+		</PopoverRoot>
+	);
+}
 
 afterEach(() =>
 {
 	cleanup();
 	vi.unstubAllGlobals();
+	Reflect.deleteProperty(Element.prototype, "getAnimations");
 });
 
 describe("Popover sheet chunk", () =>
 {
-	it("loads the lazy sheet presentation on a cold open and renders the sheet once it arrives", async () =>
+	it("loads the lazy sheet presentation on a cold open, then closes and unmounts that same sheet", async () =>
 	{
+		/* With getAnimations, Base UI holds the closed popup for its exit instead of unmounting at once. */
+		Object.defineProperty(
+			Element.prototype,
+			"getAnimations",
+			{
+				configurable: true,
+				writable: true,
+				value: () => [],
+			},
+		);
 		vi.stubGlobal(
 			"matchMedia",
 			vi.fn((query: string) => (
@@ -29,14 +55,7 @@ describe("Popover sheet chunk", () =>
 				dispatchEvent: () => false,
 			})),
 		);
-		render(
-			<PopoverRoot>
-				<PopoverTrigger>Usage</PopoverTrigger>
-				<PopoverContent>
-					<p>Body</p>
-				</PopoverContent>
-			</PopoverRoot>,
-		);
+		render(<ControlledPopover />);
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -46,17 +65,45 @@ describe("Popover sheet chunk", () =>
 			),
 		);
 		const popup = await screen.findByRole("dialog");
+		const opened =
+		{
+			presentation: popup.getAttribute("data-presentation"),
+			scrim: document.querySelector("[data-sheet-scrim]") !== null,
+			body: popup.querySelector("[data-cds-popover-body]")?.textContent,
+		};
+		/* A popup remounted mid-exit (lazy wrapper swapped for the loaded module) never unmounts, scrim and all. */
+		fireEvent.keyDown(
+			popup,
+			{
+				key: "Escape",
+			},
+		);
+		const closing = document.querySelector('[data-cds="Popover"]');
+		await act(async () =>
+		{
+			await new Promise((resolve) =>
+			{
+				setTimeout(resolve, 50);
+			});
+		});
 		expect(
 			{
-				presentation: popup.getAttribute("data-presentation"),
-				scrim: document.querySelector("[data-sheet-scrim]") !== null,
-				body: popup.querySelector("[data-cds-popover-body]")?.textContent,
+				opened,
+				sameNodeWhileClosing: closing === popup,
+				popup: document.querySelector('[data-cds="Popover"]'),
+				scrim: document.querySelector("[data-sheet-scrim]"),
 			},
 		).toStrictEqual(
 			{
-				presentation: "sheet",
-				scrim: true,
-				body: "Body",
+				opened:
+				{
+					presentation: "sheet",
+					scrim: true,
+					body: "Body",
+				},
+				sameNodeWhileClosing: true,
+				popup: null,
+				scrim: null,
 			},
 		);
 	});

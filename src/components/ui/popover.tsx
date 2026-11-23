@@ -142,9 +142,13 @@ const LazyPopoverSheetContent = lazy(async () =>
 	})),
 );
 
+/**
+ * The module is read once per mount: swapping the lazy wrapper for the loaded component mid-life would
+ * remount the popup, and a popup remounted during its exit never unmounts, leaving its scrim over the page.
+ */
 function PopoverSheet(props: ComponentProps<typeof LazyPopoverSheetContent>)
 {
-	const popoverSheetModule = loadedPopoverSheet();
+	const [popoverSheetModule] = useState(loadedPopoverSheet);
 	if (popoverSheetModule !== null) return <popoverSheetModule.PopoverSheetContent {...props} />;
 	return (
 		<Suspense fallback={null}>
