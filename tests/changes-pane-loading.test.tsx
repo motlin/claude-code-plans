@@ -130,7 +130,7 @@ function renderApp(requested?: PaneKind)
 function chunkErrorOf(pane: HTMLElement)
 {
 	const root = pane.querySelector<HTMLElement>("[data-chunk-error]");
-	const copy = root?.querySelector(":scope > div:last-child > span.text-muted-as-secondary");
+	const copy = root?.querySelector("[data-cds=Banner] [role=status]");
 	return root === null
 		? null
 		:

@@ -89,7 +89,7 @@ function terminalBody()
 	return {
 		frame: placeholder?.parentElement?.parentElement?.className ?? null,
 		alert: [...(placeholder?.querySelectorAll("[role=alert] p") ?? [])].map((p) => p.textContent),
-		chunkError: section?.querySelector("[data-chunk-error] span")?.textContent ?? null,
+		chunkError: section?.querySelector("[data-chunk-error] [data-cds=Banner] [role=status]")?.textContent ?? null,
 		buttons: [...(section?.querySelectorAll("button") ?? [])].map(
 			(button) => button.getAttribute("aria-label") ?? button.textContent,
 		),

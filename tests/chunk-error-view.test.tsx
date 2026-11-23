@@ -100,13 +100,13 @@ function chunkError()
 {
 	const root = document.querySelector<HTMLElement>("[data-chunk-error]");
 	if (root === null) return null;
-	const copy = root.querySelector("span");
+	const copy = root.querySelector("[data-cds=Banner] [role=status]");
 	return {
 		state: root.dataset["chunkError"],
 		copy: copy?.textContent,
 		role: copy?.getAttribute("role"),
 		button: root.querySelector("button")?.textContent,
-		disabled: root.querySelector("button")?.disabled,
+		busy: root.querySelector("button")?.getAttribute("aria-busy") === "true",
 	};
 }
 
@@ -229,35 +229,35 @@ describe("ChunkErrorView", () =>
 						copy: "Couldn’t load this.",
 						role: "status",
 						button: "Retry",
-						disabled: false,
+						busy: false,
 					},
 					{
 						state: "waiting",
 						copy: "You’re offline.",
 						role: "status",
 						button: "Retry",
-						disabled: false,
+						busy: false,
 					},
 					{
 						state: "waiting-reload",
 						copy: "You’re offline.",
 						role: "status",
 						button: "Reload",
-						disabled: false,
+						busy: false,
 					},
 					{
 						state: "updated",
 						copy: "Claude was updated. Reload to continue.",
 						role: "status",
 						button: "Reload",
-						disabled: false,
+						busy: false,
 					},
 					{
 						state: "reload",
 						copy: "Couldn’t load this. Reload the page to continue.",
 						role: "status",
 						button: "Reload",
-						disabled: false,
+						busy: false,
 					},
 				],
 				retries: 2,
@@ -266,75 +266,150 @@ describe("ChunkErrorView", () =>
 		);
 	});
 
-	it("uses upstream's inline row markup, or its placeholder grid, and disables the button while busy", () =>
+	it("draws upstream's neutral Banner in the area form over a sized placeholder, compact without a size, and busy as the cds busy button", () =>
 	{
-		const {unmount} = render(
-			<ChunkErrorView
-				state="retry"
-				busy
-				onRetry={() =>
-				{
-				}}
-				onReload={() =>
-				{
-				}}
-			/>,
-		);
-		const row = document.querySelector("[data-chunk-error]");
-		const inline =
+		const noop = () =>
 		{
-			row: row?.className,
-			copy: row?.querySelector("span")?.className,
-			describedById: row?.querySelector("span")?.id !== "",
-			disabled: row?.querySelector("button")?.disabled,
 		};
-		unmount();
-		render(
-			<ChunkErrorView
-				state="retry"
-				placeholder={<p role="status">Loading links…</p>}
-				onRetry={() =>
+		const size =
+		{
+			width: 420,
+			height: 500,
+		};
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => size.width);
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => size.height);
+		function snapshot()
+		{
+			const root = document.querySelector<HTMLElement>("[data-chunk-error]");
+			const banner = root?.querySelector<HTMLElement>("[data-cds=Banner]");
+			const copy = banner?.querySelector("[role=status]");
+			const buttons = [...(banner?.querySelectorAll("button") ?? [])];
+			return {
+				root: root?.className,
+				state: root?.dataset["chunkError"],
+				form: root?.dataset["chunkErrorForm"],
+				children: [...(root?.children ?? [])].map((child) => (
 				{
-				}}
-				onReload={() =>
+					className: child.className,
+					ariaHidden: child.getAttribute("aria-hidden"),
+					inert: child.hasAttribute("inert"),
+					text: child.textContent,
+				})),
+				variant: banner?.dataset["bannerVariant"],
+				copy: copy?.textContent,
+				buttons: buttons.map((button) => (
 				{
-				}}
-			/>,
+					text: button.textContent,
+					describedByCopy: button.getAttribute("aria-describedby") === copy?.id && copy.id !== "",
+					ariaBusy: button.getAttribute("aria-busy"),
+					ariaDisabled: button.getAttribute("aria-disabled"),
+					disabled: button.disabled,
+				})),
+			};
+		}
+		const view = (busy: boolean, placeholder?: React.ReactNode) => (
+			<ChunkErrorView state="retry" busy={busy} placeholder={placeholder} onRetry={noop} onReload={noop} />
 		);
-		const grid = document.querySelector("[data-chunk-error]");
+		const {rerender, unmount} = render(view(false, <p>Loading links…</p>));
+		const area = snapshot();
+		rerender(view(true, <p>Loading links…</p>));
+		const busy = snapshot().buttons;
+		unmount();
+		size.width = 0;
+		size.height = 0;
+		render(view(false, <p>Loading links…</p>));
+		const compact = snapshot();
+		cleanup();
+		render(view(false));
+		const bare = snapshot();
+		const banner =
+		{
+			variant: "neutral",
+			copy: "Couldn’t load this.",
+			buttons: [
+				{
+					text: "Retry",
+					describedByCopy: true,
+					ariaBusy: null,
+					ariaDisabled: null,
+					disabled: false,
+				},
+			],
+		};
 		expect(
 			{
-				inline,
-				grid:
-				{
-					root: grid?.className,
-					state: grid?.getAttribute("data-chunk-error"),
-					hidden: grid?.children[0]?.className,
-					ariaHidden: grid?.children[0]?.getAttribute("aria-hidden"),
-					hiddenText: grid?.children[0]?.textContent,
-					overlay: grid?.children[1]?.className,
-					status: screen.getByRole("status").textContent,
-				},
+				area,
+				busy,
+				compact,
+				bare,
 			},
 		).toStrictEqual(
 			{
-				inline:
+				area:
 				{
-					row: "flex min-w-0 flex-wrap items-center justify-center gap-xs px-md py-xs text-center",
-					copy: "min-w-0 text-body text-muted-as-secondary",
-					describedById: true,
-					disabled: true,
-				},
-				grid:
-				{
-					root: "grid min-w-0",
+					root: "relative grid min-w-0",
 					state: "retry",
-					hidden: "invisible col-start-1 row-start-1",
-					ariaHidden: "true",
-					hiddenText: "Loading links…",
-					overlay:
-						"col-start-1 row-start-1 flex w-0 min-w-full flex-col items-center justify-center gap-xs px-md py-xs text-center",
-					status: "Couldn’t load this.",
+					form: "area",
+					children: [
+						{
+							className: "col-start-1 row-start-1 min-w-0 invisible",
+							ariaHidden: "true",
+							inert: true,
+							text: "Loading links…",
+						},
+						{
+							className: "absolute inset-x-0 top-0 min-w-0 p-md",
+							ariaHidden: null,
+							inert: false,
+							text: "Couldn’t load this.Retry",
+						},
+					],
+					...banner,
+				},
+				busy: [
+					{
+						text: "Retry",
+						describedByCopy: true,
+						ariaBusy: "true",
+						ariaDisabled: "true",
+						disabled: false,
+					},
+				],
+				compact:
+				{
+					root: "min-w-0",
+					state: "retry",
+					form: "compact",
+					children: [
+						{
+							className: "col-start-1 row-start-1 min-w-0 invisible h-0 overflow-hidden",
+							ariaHidden: "true",
+							inert: true,
+							text: "Loading links…",
+						},
+						{
+							className: "min-w-0",
+							ariaHidden: null,
+							inert: false,
+							text: "Couldn’t load this.Retry",
+						},
+					],
+					...banner,
+				},
+				bare:
+				{
+					root: "min-w-0",
+					state: "retry",
+					form: "compact",
+					children: [
+						{
+							className: "min-w-0",
+							ariaHidden: null,
+							inert: false,
+							text: "Couldn’t load this.Retry",
+						},
+					],
+					...banner,
 				},
 			},
 		);
@@ -370,7 +445,7 @@ describe("deferred pane chunk failures", () =>
 			{
 				first,
 				second,
-				busy: chunkError()?.disabled,
+				busy: chunkError()?.busy,
 				reloads: reload.mock.calls.length,
 				loads: loader.loads,
 			},
@@ -382,7 +457,7 @@ describe("deferred pane chunk failures", () =>
 					copy: "Couldn’t load this.",
 					role: "status",
 					button: "Retry",
-					disabled: false,
+					busy: false,
 				},
 				second:
 				{
@@ -390,7 +465,7 @@ describe("deferred pane chunk failures", () =>
 					copy: "Claude was updated. Reload to continue.",
 					role: "status",
 					button: "Reload",
-					disabled: false,
+					busy: false,
 				},
 				busy: true,
 				reloads: 1,
@@ -422,7 +497,7 @@ describe("deferred pane chunk failures", () =>
 					copy: "You’re offline.",
 					role: "status",
 					button: "Retry",
-					disabled: false,
+					busy: false,
 				},
 				reload:
 				{
@@ -430,7 +505,7 @@ describe("deferred pane chunk failures", () =>
 					copy: "Couldn’t load this. Reload the page to continue.",
 					role: "status",
 					button: "Reload",
-					disabled: false,
+					busy: false,
 				},
 			},
 		);
