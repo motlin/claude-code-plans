@@ -5647,7 +5647,8 @@ describe("CommandPalette shell", () =>
 				},
 			},
 		);
-		await within(dialog).findByRole("option", byLabel("Settings → Setup"));
+		const setup = await within(dialog).findByRole("option", byLabel("Settings → Setup"));
+		expect(setup.querySelector("svg")?.getAttribute("class")).toBe("lucide lucide-settings");
 		fireEvent.change(
 			combobox,
 			{
@@ -5669,6 +5670,7 @@ describe("CommandPalette shell", () =>
 		);
 		const usage = await within(dialog).findByRole("option", byLabel("Settings → Usage"));
 		expect(within(dialog).queryByRole("option", byLabel("Settings"))).toBeNull();
+		expect(usage.querySelector("svg")?.getAttribute("class")).toBe("lucide lucide-gauge");
 		fireEvent.click(usage);
 
 		await waitFor(() =>

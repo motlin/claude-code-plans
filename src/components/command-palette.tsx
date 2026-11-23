@@ -32,7 +32,7 @@ import
 	FolderOpen,
 	Search,
 	Home,
-	SlidersHorizontal,
+	Settings as SettingsIcon,
 	Gauge,
 	CircleCheckBig,
 	CirclePlus,
@@ -2852,7 +2852,7 @@ function PalettePopup({
 			...SETTINGS_COMMANDS.map((command): PaletteAction => (
 			{
 				label: command.description,
-				icon: command.icon === "usage" ? <Gauge /> : <SlidersHorizontal />,
+				icon: command.icon === "usage" ? <Gauge /> : <SettingsIcon />,
 				keywords: command.searchHints,
 				value: `settings:${command.key}`,
 				run: () =>
