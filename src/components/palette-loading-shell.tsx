@@ -88,7 +88,7 @@ export function PaletteLoadingShell({
 				>
 					<Dialog.Title className="sr-only">Search</Dialog.Title>
 					<div
-						className={`relative overflow-hidden border-[0.5px] border-strong bg-surface-3 shadow-2xl ${PALETTE_RADIUS}`}
+						className={`relative overflow-hidden border-[0.5px] border-strong bg-surface-popover shadow-2xl ${PALETTE_RADIUS}`}
 					>
 						<PaletteLoadingSkeleton variant={paletteLoadingVariant(mode, phone)} />
 					</div>

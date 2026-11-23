@@ -643,7 +643,7 @@ describe("CommandPalette shell", () =>
 		).toStrictEqual(
 			{
 				className:
-					"border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border bg-surface-3 py-2.5 pr-4 pl-5 pointer-coarse:hidden",
+					"border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border bg-surface-popover py-2.5 pr-4 pl-5 pointer-coarse:hidden",
 				token: true,
 			},
 		);
@@ -2120,7 +2120,7 @@ describe("CommandPalette shell", () =>
 			innerClass:
 				"absolute inset-x-0 bottom-full h-2.5 shadow-[0_2px_8px_color-mix(in_srgb,var(--cds-black)_6%,transparent)]",
 			innerCount: 1,
-			maskClass: "pointer-events-none relative z-2 -mx-2.5 h-2.5 shrink-0 bg-surface-3",
+			maskClass: "pointer-events-none relative z-2 -mx-2.5 h-2.5 shrink-0 bg-surface-popover",
 			maskChildren: 0,
 			ariaHidden: ["true", "true"],
 		};
@@ -2817,7 +2817,7 @@ describe("CommandPalette shell", () =>
 				divider: false,
 				listHidden: true,
 				header: "flex-shrink-0 pb-1 pointer-coarse:pb-0",
-				footer: "bg-surface-3 pr-4 pb-2.5 pl-5 pointer-coarse:hidden",
+				footer: "bg-surface-popover pr-4 pb-2.5 pl-5 pointer-coarse:hidden",
 				paperclip: true,
 			},
 		);
@@ -2892,7 +2892,7 @@ describe("CommandPalette shell", () =>
 			{
 				divider: true,
 				listHidden: false,
-				footer: "border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border bg-surface-3 py-2.5 pr-4 pl-5 pointer-coarse:hidden",
+				footer: "border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border bg-surface-popover py-2.5 pr-4 pl-5 pointer-coarse:hidden",
 			},
 		);
 	});
@@ -7060,7 +7060,7 @@ describe("CommandPalette Artifacts and Scheduled tabs", () =>
 		expect(await within(dialog).findByText("Send")).toBeTruthy();
 	});
 
-	it("centres the card on upstream's fixed 583.9px settled height, capped at 15vh on medium and 25vh on wide screens", async () =>
+	it("centres the card on upstream's fixed 573.9px settled height on a bg-surface-popover card, capped at 15vh on medium and 25vh on wide screens", async () =>
 	{
 		const dialog = await openPalette();
 		const classes = dialog.className.split(" ");
@@ -7069,6 +7069,10 @@ describe("CommandPalette Artifacts and Scheduled tabs", () =>
 				tops: classes.filter((name) => /^(sm:|lg:)?(top-|\[--cp-)/.test(name)),
 				inline: dialog.style.top,
 				settled: dialog.style.getPropertyValue("--cp-settled-h"),
+				surface: dialog
+					.querySelector("[cmdk-root]")
+					?.parentElement?.className.split(" ")
+					.filter((name) => name.startsWith("bg-surface")),
 			},
 		).toStrictEqual(
 			{
@@ -7082,7 +7086,8 @@ describe("CommandPalette Artifacts and Scheduled tabs", () =>
 					"sm:[--cp-top:max(var(--cp-clearance),min(var(--cp-cap),max(calc(var(--cp-inset)+2rem),calc((100vh-var(--cp-settled-h)+var(--cp-inset))/2))))]",
 				],
 				inline: "",
-				settled: "583.9px",
+				settled: "573.9px",
+				surface: ["bg-surface-popover"],
 			},
 		);
 	});

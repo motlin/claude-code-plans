@@ -3285,7 +3285,7 @@ function PalettePopup({
 					ref={cardRef}
 					data-palette-recede-card=""
 					// Upstream's recede: origin-top, duration-base with --cds-ease-out, none under reduced motion.
-					className={`relative origin-top overflow-hidden border-[0.5px] border-strong bg-surface-3 shadow-2xl transition-[scale] duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none motion-reduce:scale-100 ${
+					className={`relative origin-top overflow-hidden border-[0.5px] border-strong bg-surface-popover shadow-2xl transition-[scale] duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none motion-reduce:scale-100 ${
 						rowActions === null ? "" : "scale-[.97]"
 					} ${footerCollapsed ? FOOTER_COLLAPSED_CARD_CLASS : ""} ${PALETTE_RADIUS}`}
 					// Upstream drops onHoverIndex while the card is open, so hovering rows can't move the selection
@@ -4116,7 +4116,7 @@ const LIST_SCROLL_SHADOW = (
 		<div
 			aria-hidden="true"
 			data-palette-scroll-shadow=""
-			className="pointer-events-none relative z-2 -mx-2.5 h-2.5 shrink-0 bg-surface-3"
+			className="pointer-events-none relative z-2 -mx-2.5 h-2.5 shrink-0 bg-surface-popover"
 		/>
 	</>
 );
@@ -4180,8 +4180,8 @@ function PaletteFooter({
 			data-palette-footer=""
 			className={
 				compose
-					? "bg-surface-3 pr-4 pb-2.5 pl-5 pointer-coarse:hidden"
-					: "border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border bg-surface-3 py-2.5 pr-4 pl-5 pointer-coarse:hidden"
+					? "bg-surface-popover pr-4 pb-2.5 pl-5 pointer-coarse:hidden"
+					: "border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border bg-surface-popover py-2.5 pr-4 pl-5 pointer-coarse:hidden"
 			}
 		>
 			<div className="flex min-h-5 items-center justify-between text-caption text-ink-muted">

@@ -1735,7 +1735,7 @@ describe("⌘K palette filters", () =>
 				sizerLead: [...(empty.parentElement?.parentElement?.children ?? [])]
 					.slice(0, 2)
 					.map((child) =>
-						child.className.split(" ").find((name) => ["sticky", "bg-surface-3"].includes(name)),
+						child.className.split(" ").find((name) => ["sticky", "bg-surface-popover"].includes(name)),
 					),
 				clear: within(dialog).queryByRole(
 					"button",
@@ -1753,7 +1753,7 @@ describe("⌘K palette filters", () =>
 				block: ["flex-1", "items-center", "justify-center", "text-center"],
 				blockParent: true,
 				afterResults: true,
-				sizerLead: ["sticky", "bg-surface-3"],
+				sizerLead: ["sticky", "bg-surface-popover"],
 				clear: null,
 				live: "No results for “zzqxvq”",
 				options: [],

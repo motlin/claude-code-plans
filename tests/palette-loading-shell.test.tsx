@@ -67,6 +67,10 @@ function snapshot(popup: HTMLElement)
 		shell: popup.hasAttribute("data-palette-loading-shell") && popup.hasAttribute("data-command-palette"),
 		focused: document.activeElement === popup,
 		settled: popup.style.getPropertyValue("--cp-settled-h"),
+		surface: popup
+			.querySelector(".shadow-2xl")
+			?.className.split(" ")
+			.find((name) => name.startsWith("bg-surface")),
 		field: document.querySelector(String.raw`.h-\[6\.75rem\]`) !== null,
 		bars: document.querySelectorAll("[data-palette-loading] [data-cds=Skeleton]").length,
 		shown: paletteLoadingShown(),
@@ -88,7 +92,8 @@ describe("palette loading shell (upstream eager shell + v8)", () =>
 			{
 				shell: true,
 				focused: true,
-				settled: "583.9px",
+				settled: "573.9px",
+				surface: "bg-surface-popover",
 				field: true,
 				bars: 3,
 				shown: true,
@@ -155,7 +160,8 @@ describe("palette loading shell (upstream eager shell + v8)", () =>
 			{
 				shell: true,
 				focused: true,
-				settled: "583.9px",
+				settled: "573.9px",
+				surface: "bg-surface-popover",
 				field: false,
 				bars: 27,
 				shown: true,
