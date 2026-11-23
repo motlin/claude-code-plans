@@ -3242,7 +3242,7 @@ describe("Context card", () =>
 				pct: summary?.hasAttribute("data-rail-context-pct"),
 				used: body.querySelector("[data-rail-context-used]"),
 				rollup: rollup?.textContent,
-				meter: rollup?.querySelector('[data-testid="rail-meter"]') ?? null,
+				meterHidden: rollup?.querySelector('[data-testid="rail-meter"]')?.hasAttribute("hidden"),
 				valueNow: bar.getAttribute("aria-valuenow"),
 				valueText: bar.getAttribute("aria-valuetext"),
 				bar: bar.className,
@@ -3256,7 +3256,7 @@ describe("Context card", () =>
 				pct: false,
 				used: null,
 				rollup: "250k",
-				meter: null,
+				meterHidden: true,
 				valueNow: null,
 				valueText: "250k",
 				bar: "h-[4px] rounded-full overflow-hidden forced-color-adjust-none forced-colors:!bg-[color:Canvas] forced-colors:outline forced-colors:outline-[color:CanvasText]",
@@ -4315,7 +4315,7 @@ describe("Context card breakdown", () =>
 				rollupTextClass: rollup?.querySelector(".text-warning")?.className ?? null,
 				rollupIconClass: warningIcon?.getAttribute("class") ?? null,
 				rollupIconAlt: warningIcon?.getAttribute("aria-label") ?? null,
-				meter: rollup?.querySelector("[data-testid='rail-meter']") !== null,
+				meter: rollup?.querySelector("[data-testid='rail-meter']:not([hidden])") !== null,
 			};
 		}
 
@@ -4340,7 +4340,7 @@ describe("Context card breakdown", () =>
 					noticeClass: "min-w-0 flex-1",
 					headline: "50% used100k / 200k",
 					rollup: "100k / 200k",
-					rollupTextClass: "min-w-0 truncate text-warning",
+					rollupTextClass: "min-w-0 truncate data-percent:shrink-0 data-percent:tabular-nums text-warning",
 					rollupIconClass:
 						"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-fill-warning",
 					rollupIconAlt: "Limited until Claude Code updates",

@@ -2259,7 +2259,9 @@ describe("session rail card summary", () =>
 	{
 		// Upstream's rail summary shell `Ne` (cdbb20c70), with the grip-hover fade.
 		const ROLLUP_SHELL_CLASS =
-			"ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 ";
+			"ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 flex items-center justify-end gap-1.5";
+		const METER_CLASS =
+			"flex h-2.5 w-6 shrink-0 rounded-full bg-alpha-2 p-0.5 forced-colors:outline forced-colors:outline-[color:CanvasText]";
 		render(
 			<SessionRail
 				sessionId="s1"
@@ -2292,6 +2294,8 @@ describe("session rail card summary", () =>
 			return {
 				text: summary?.textContent,
 				summaryClass: summary?.className,
+				textClass: summary?.firstElementChild?.className,
+				dataPercent: summary?.firstElementChild?.hasAttribute("data-percent"),
 				testId: track?.getAttribute("data-testid"),
 				track: track?.className,
 				trackHidden: track?.getAttribute("aria-hidden"),
@@ -2311,8 +2315,10 @@ describe("session rail card summary", () =>
 				{
 					text: "18%",
 					summaryClass: ROLLUP_SHELL_CLASS,
+					textClass: "min-w-0 truncate data-percent:shrink-0 data-percent:tabular-nums",
+					dataPercent: true,
 					testId: "rail-meter",
-					track: "flex h-2.5 w-6 shrink-0 rounded-full bg-alpha-2 p-0.5",
+					track: METER_CLASS,
 					trackHidden: "true",
 					fill: "h-full min-w-1.5 rounded-full bg-fill-accent",
 					width: "18%",
@@ -2321,9 +2327,11 @@ describe("session rail card summary", () =>
 				{
 					text: "80%",
 					// Environment starts open, so its rollup hides under the open card.
-					summaryClass: `${ROLLUP_SHELL_CLASS}invisible`,
+					summaryClass: `${ROLLUP_SHELL_CLASS} invisible`,
+					textClass: "min-w-0 truncate data-percent:shrink-0 data-percent:tabular-nums",
+					dataPercent: true,
 					testId: "rail-meter",
-					track: "flex h-2.5 w-6 shrink-0 rounded-full bg-alpha-2 p-0.5",
+					track: METER_CLASS,
 					trackHidden: "true",
 					fill: "h-full min-w-1.5 rounded-full bg-usage-warning forced-colors:bg-[color:Highlight]",
 					width: "80%",
@@ -2355,26 +2363,31 @@ describe("session rail card summary", () =>
 				},
 			)
 			.querySelector<HTMLElement>("[data-rail-summary]");
-		const shell = summary?.firstElementChild;
-		const icon = shell?.querySelector("[data-cds='Icon']");
+		const [text, icon, meter] = Array.from(summary?.children ?? []);
 		expect(
 			{
 				text: summary?.textContent,
-				shell: shell?.className,
-				textClass: shell?.firstElementChild?.className,
+				childCount: summary?.childElementCount,
+				textClass: text?.className,
+				dataPercent: text?.hasAttribute("data-percent"),
+				iconCds: icon?.getAttribute("data-cds"),
 				iconClass: icon?.getAttribute("class"),
 				iconAlt: icon?.getAttribute("aria-label"),
-				meter: summary?.querySelector("[data-testid='rail-meter']") ?? null,
+				meterTestId: meter?.getAttribute("data-testid"),
+				meterHidden: meter?.hasAttribute("hidden"),
 			},
 		).toStrictEqual(
 			{
 				text: "190.2k / 200k",
-				shell: "flex items-center justify-end gap-1.5",
-				textClass: "min-w-0 truncate text-warning",
+				childCount: 3,
+				textClass: "min-w-0 truncate data-percent:shrink-0 data-percent:tabular-nums text-warning",
+				dataPercent: false,
+				iconCds: "Icon",
 				iconClass:
 					"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-fill-warning",
 				iconAlt: "Limited until Claude Code updates",
-				meter: null,
+				meterTestId: "rail-meter",
+				meterHidden: true,
 			},
 		);
 	});

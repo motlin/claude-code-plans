@@ -128,43 +128,50 @@ function RailHeaderMenu({sessionId, sections}: {sessionId: string; sections: Rai
 	);
 }
 
-/** Upstream's header rollup: the rounded percent beside a 24x10 pill meter. */
-function RollupSummary({pct}: {pct: number})
+/**
+ * Upstream's `_e` (cdbb20c70): the header rollup's children inside the summary shell — the text (the rounded
+ * percent, or the summary in warning ink), the Warning icon when warned, then the 24x10 pill meter, which
+ * is always rendered and hidden when no percentage is drawn.
+ */
+function RailSummaryContent({card}: {card: RailCard})
 {
-	const clamped = Math.max(0, Math.min(100, pct));
+	const warning = card.rollupWarning;
+	const pct =
+		warning === undefined && card.rollupPct !== undefined ? Math.max(0, Math.min(100, card.rollupPct)) : null;
 	return (
-		<span className="flex items-center justify-end gap-1.5">
-			<span className="tabular-nums">{clamped}%</span>
+		<>
+			<span
+				{...(pct === null
+					? {}
+					:
+						{
+							"data-percent": "",
+						})}
+				className={`min-w-0 truncate data-percent:shrink-0 data-percent:tabular-nums${warning === undefined ? "" : " text-warning"}`}
+			>
+				{pct === null ? card.summary : `${pct}%`}
+			</span>
+			{warning !== undefined && (
+				<Icon name="Warning" size="xs" className="shrink-0 text-fill-warning" alt={warning} />
+			)}
 			<span
 				aria-hidden
 				data-testid="rail-meter"
-				className="flex h-2.5 w-6 shrink-0 rounded-full bg-alpha-2 p-0.5"
+				hidden={pct === null}
+				className="flex h-2.5 w-6 shrink-0 rounded-full bg-alpha-2 p-0.5 forced-colors:outline forced-colors:outline-[color:CanvasText]"
 			>
-				<span
-					className={`h-full min-w-1.5 rounded-full ${usageFillClass(clamped)}`}
-					style={
-					{
-						width: `${clamped}%`,
-					}}
-				/>
+				{pct !== null && (
+					<span
+						className={`h-full min-w-1.5 rounded-full ${usageFillClass(pct)}`}
+						style={
+						{
+							width: `${pct}%`,
+						}}
+					/>
+				)}
 			</span>
-		</span>
+		</>
 	);
-}
-
-/** Upstream's `Ve` (cdbb20c70): the header rollup as a warning, a percentage with its mini meter, or plain text. */
-function railSummary(card: RailCard): ReactNode
-{
-	if (card.rollupWarning !== undefined)
-	{
-		return (
-			<span className="flex items-center justify-end gap-1.5">
-				<span className="min-w-0 truncate text-warning">{card.summary}</span>
-				<Icon name="Warning" size="xs" className="shrink-0 text-fill-warning" alt={card.rollupWarning} />
-			</span>
-		);
-	}
-	return card.rollupPct === undefined ? card.summary : <RollupSummary pct={card.rollupPct} />;
 }
 
 /**
@@ -387,9 +394,9 @@ function RailSection({
 													"aria-hidden": true,
 												}
 											: {})}
-										className={`ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 ${open ? "invisible" : ""}`}
+										className={`ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 flex items-center justify-end gap-1.5${open ? " invisible" : ""}`}
 									>
-										{railSummary(card)}
+										<RailSummaryContent card={card} />
 									</span>
 								)}
 								<span
