@@ -4,7 +4,8 @@ import {isSessionRouteAlias} from "../lib/session-route-alias";
 import {useAnsweredSessionIds, withAnsweredHolds} from "../lib/answered-sessions";
 import {useFizzyLake} from "../lib/fizzy-lake";
 import {Dialog} from "@base-ui/react/dialog";
-import {Command, defaultFilter, useCommandState} from "cmdk";
+import {Command, useCommandState} from "cmdk";
+import {matchPaletteActions} from "../lib/palette-action-match";
 import {useNavigate, useRouterState} from "@tanstack/react-router";
 import
 {
@@ -701,11 +702,6 @@ const NEW_SESSION_VALUE = "start:new-session";
 function rowKey(row: Pick<SearchRow, "kind" | "id">): string
 {
 	return `${row.kind}:${row.id}`;
-}
-
-function commandMatches(label: string, query: string, keywords: readonly string[] = []): boolean
-{
-	return defaultFilter(label, query, [...keywords]) > 0;
 }
 
 /** A marked session promoted above Recents into Needs attention or Active. */
@@ -3096,8 +3092,15 @@ function PalettePopup({
 	const matchesCommands = searchable && !filtered && tokens.text !== "";
 	const matchedSessionCommands =
 		matchesCommands && currentDetail !== null
-			? currentSessionCommands(currentDetail, pins.isPinned(currentSessionId ?? ""), currentNested).filter(
-					(command) => commandMatches(command.label, tokens.text, SESSION_COMMAND_KEYWORDS[command.id]),
+			? matchPaletteActions(
+					currentSessionCommands(currentDetail, pins.isPinned(currentSessionId ?? ""), currentNested).map(
+						(command) => (
+						{
+							...command,
+							keywords: SESSION_COMMAND_KEYWORDS[command.id],
+						}),
+					),
+					tokens.text,
 				)
 			: [];
 	const matchedActions = longPrompt
@@ -3105,11 +3108,9 @@ function PalettePopup({
 		: actionsOnly && tokens.text === ""
 			? actions
 			: matchesCommands || actionsOnly || bangQuery
-				? actions.filter((action) => commandMatches(action.label, tokens.text, action.keywords))
+				? matchPaletteActions(actions, tokens.text)
 				: [];
-	const matchedCommands = matchesCommands
-		? NAV_COMMANDS.filter((command) => commandMatches(command.label, tokens.text, command.keywords))
-		: [];
+	const matchedCommands = matchesCommands ? matchPaletteActions(NAV_COMMANDS, tokens.text) : [];
 	// Upstream's `B`: actions and title rows interleave by rank bucket (0 prefix, 1 all tokens, 2 other).
 	// Upstream's untitled `{id:"actions"}` group only appears when actionsInResults or server search is off,
 	// which never happens in the local palette, so there is no split actions group here.

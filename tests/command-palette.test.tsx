@@ -5597,13 +5597,12 @@ describe("CommandPalette shell", () =>
 	{
 		const dialog = await openPalette();
 
-		// Bare "star" fuzzily reaches 7 earlier actions first, which fill upstream's organic cap.
 		fireEvent.change(
 			within(dialog).getByRole("combobox"),
 			{
 				target:
 				{
-					value: "star fav",
+					value: "star",
 				},
 			},
 		);
@@ -5715,6 +5714,28 @@ describe("CommandPalette shell", () =>
 		);
 
 		expect(await within(dialog).findByRole("option", byLabel(label))).toBeTruthy();
+	});
+
+	it("matches typed actions with upstream's strict Fuse matcher, not scattered subsequences", async () =>
+	{
+		const dialog = await openPalette([], "/session/s-current");
+
+		fireEvent.change(
+			within(dialog).getByRole("combobox"),
+			{
+				target:
+				{
+					value: "general",
+				},
+			},
+		);
+
+		await within(dialog).findByRole("option", byLabel("Settings → Appearance"));
+		expect(
+			["Jump to main content", "Settings → Usage"].map(
+				(label) => within(dialog).queryByRole("option", byLabel(label)) === null,
+			),
+		).toStrictEqual([true, true]);
 	});
 
 	it("switches an open Settings dialog to a command's section in place", async () =>
@@ -8574,7 +8595,7 @@ describe("CommandPalette filter values", () =>
 		const narrowed = resultLabels(dialog);
 		typeQuery(dialog, "actions:true");
 
-		// cmdk's fuzzy score also reaches "sett" through Jump to input's and Plugins' hints, at rank 2.
+		// Upstream's strict Fuse matcher reaches "sett" only through the Settings rows' own label and hint.
 		expect(
 			{
 				narrowed,
@@ -8582,12 +8603,7 @@ describe("CommandPalette filter values", () =>
 			},
 		).toStrictEqual(
 			{
-				// Plugins has no "settings" hint, so its fuzzy hint match ranks it after Jump to input.
-				narrowed: [
-					...SETTINGS_COMMAND_LABELS.filter((label) => label !== "Plugins"),
-					"Jump to input",
-					"Plugins",
-				],
+				narrowed: SETTINGS_COMMAND_LABELS.filter((label) => label !== "Plugins"),
 				all: [
 					"Search sessions",
 					"Keyboard shortcuts",
