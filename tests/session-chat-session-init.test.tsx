@@ -368,7 +368,7 @@ describe("compaction markers", () =>
 			},
 		]);
 
-		expect(compactionLabels(container)).toStrictEqual(["Compacted session · saved 250.4k tokens"]);
+		expect(compactionLabels(container)).toStrictEqual(["Compacted session · saved 250.4K tokens"]);
 	});
 
 	it("labels a boundary with only a before count as 'from N tokens'", () =>
@@ -385,7 +385,7 @@ describe("compaction markers", () =>
 			},
 		]);
 
-		expect(compactionLabels(container)).toStrictEqual(["Compacted session · from 180.0k tokens"]);
+		expect(compactionLabels(container)).toStrictEqual(["Compacted session · from 180K tokens"]);
 	});
 
 	it("labels a boundary without metadata 'Compacted session'", () =>

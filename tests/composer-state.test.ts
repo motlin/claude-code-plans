@@ -1020,7 +1020,7 @@ describe("usage ring", () =>
 		).toStrictEqual(
 			{
 				fiveHour: "Usage: Session limit: 7%, Resets in 30 min",
-				contextOnly: "Usage: Context 4k / 200k (2%)",
+				contextOnly: "Usage: Context 4K / 200K (2%)",
 				empty: "Usage",
 			},
 		);
@@ -1087,7 +1087,7 @@ describe("formatUsageTooltipRows", () =>
 			{
 				weekly: ["Weekly · all models: 73%", "Resets Thu 3:00 PM"],
 				fiveHour: ["Session limit: 7%", "Resets in 30 min"],
-				contextOnly: ["Context 604.7k / 1M (60%)"],
+				contextOnly: ["Context 604.7K / 1M (60%)"],
 				empty: ["Usage"],
 			},
 		);
@@ -1158,7 +1158,7 @@ describe("usage ring context mode", () =>
 					contextWindowSize: null,
 				},
 			),
-		]).toStrictEqual(["656.2k / 1M (66%)", "1.2M", "5k", 66, null, null]);
+		]).toStrictEqual(["656.2K / 1M (66%)", "1.2M", "5K", 66, null, null]);
 	});
 
 	it("labels the ring by its context summary", () =>
@@ -1170,8 +1170,8 @@ describe("usage ring context mode", () =>
 			},
 		).toStrictEqual(
 			{
-				aria: "Usage: Context 656.2k / 1M (66%)",
-				tooltip: ["Context 656.2k / 1M (66%)"],
+				aria: "Usage: Context 656.2K / 1M (66%)",
+				tooltip: ["Context 656.2K / 1M (66%)"],
 			},
 		);
 	});

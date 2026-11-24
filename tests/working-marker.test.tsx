@@ -577,7 +577,7 @@ describe("turnTokenEstimate", () =>
 			[400, 4, 201_000].map((length) =>
 				formatTokenEstimate(turnTokenEstimate([prompt("go"), assistantText("x".repeat(length))])),
 			),
-		).toStrictEqual(["100 tokens", "1 token", "50.3k tokens"]);
+		).toStrictEqual(["100 tokens", "1 token", "50.3K tokens"]);
 	});
 
 	it("rounds chars / 4 as upstream's M6, not floor", () =>
@@ -585,7 +585,7 @@ describe("turnTokenEstimate", () =>
 		expect(turnTokenEstimate([prompt("go"), assistantText("x".repeat(6))])).toStrictEqual(2);
 	});
 
-	it("formats the count as upstream's shared-8 Jt: one decimal kept, uppercase M/B, rolling over at 1000", () =>
+	it("formats the count as upstream's uB: compact one-decimal K/M/B, rolling over at 1000", () =>
 	{
 		expect(
 			[999, 1000, 1049, 1050, 50_000, 50_250, 999_949, 999_950, 1_000_000, 1_250_000, 2_000_000_000].map(
@@ -593,12 +593,12 @@ describe("turnTokenEstimate", () =>
 			),
 		).toStrictEqual([
 			"999 tokens",
-			"1.0k tokens",
-			"1.0k tokens",
-			"1.1k tokens",
-			"50.0k tokens",
-			"50.3k tokens",
-			"999.9k tokens",
+			"1.0K tokens",
+			"1.0K tokens",
+			"1.1K tokens",
+			"50.0K tokens",
+			"50.3K tokens",
+			"999.9K tokens",
 			"1.0M tokens",
 			"1.0M tokens",
 			"1.3M tokens",
@@ -734,7 +734,7 @@ describe("workingMarkerText tokens", () =>
 			elapsedSeconds,
 		}) as const;
 
-	it('shows the token estimate between the clock and Thinking from 2s once non-zero, as upstream\'s "9s · 49.7k tokens · Thinking"', () =>
+	it('shows the token estimate between the clock and Thinking from 2s once non-zero, as upstream\'s "9s · 49.7K tokens · Thinking"', () =>
 	{
 		expect([
 			workingMarkerText(working(1), 49_700),
@@ -746,7 +746,7 @@ describe("workingMarkerText tokens", () =>
 				},
 				49_700,
 			),
-		]).toStrictEqual(["", "9s", "9s · 49.7k tokens · Thinking", "Stopping"]);
+		]).toStrictEqual(["", "9s", "9s · 49.7K tokens · Thinking", "Stopping"]);
 	});
 });
 
@@ -1516,7 +1516,7 @@ describe("WorkingMarker", () =>
 				tokens={49_700}
 			/>,
 		);
-		expect(visibleLineText(container)).toStrictEqual("7s·49.7k tokens");
+		expect(visibleLineText(container)).toStrictEqual("7s·49.7K tokens");
 	});
 
 	it.each([
@@ -1562,7 +1562,7 @@ describe("WorkingMarker", () =>
 		).toStrictEqual([
 			["12s", true, false],
 			["·", true, false],
-			["52.5k tokens", true, false],
+			["52.5K tokens", true, false],
 		]);
 	});
 
@@ -2737,7 +2737,7 @@ describe("WorkingMarker tool label hand-off", () =>
 				title: "Reading foo.ts",
 				shimmer: "Reading foo.ts",
 				morphKey: "busy|Reading foo.ts",
-				visible: "Reading foo.ts·5s·1.2k tokens",
+				visible: "Reading foo.ts·5s·1.2K tokens",
 				announcer: "Working…",
 			},
 		);
@@ -2965,7 +2965,7 @@ describe("WorkingMarker smoothed token count", () =>
 				empty: "7s",
 				firstTick: "7s",
 				halfText: "7s·500 tokens",
-				full: "7s·1.0k tokens",
+				full: "7s·1.0K tokens",
 				sameNode: true,
 			},
 		);
@@ -2977,7 +2977,7 @@ describe("WorkingMarker smoothed token count", () =>
 		const {container} = render(
 			<WorkingMarker state={WORKING_7S} sessionKey="s" tokens={49_700} tokenFirstAt={at(1)} />,
 		);
-		expect(tokensSpan(container)?.textContent).toStrictEqual("49.7k tokens");
+		expect(tokensSpan(container)?.textContent).toStrictEqual("49.7K tokens");
 	});
 
 	it("ramps a growing count over the gap since the last update, and snaps a lower one at the next tick", () =>
@@ -2994,10 +2994,10 @@ describe("WorkingMarker smoothed token count", () =>
 		const beforeTick = tokensSpan(view.container)?.textContent;
 		advance(100);
 		expect([started, mid, beforeTick, tokensSpan(view.container)?.textContent]).toStrictEqual([
-			"52.0k tokens",
-			"56.0k tokens",
-			"56.0k tokens",
-			"30.0k tokens",
+			"52.0K tokens",
+			"56.0K tokens",
+			"56.0K tokens",
+			"30.0K tokens",
 		]);
 	});
 
@@ -3013,7 +3013,7 @@ describe("WorkingMarker smoothed token count", () =>
 			seen.add(tokensSpan(view.container)?.textContent);
 		}
 		advance(1);
-		expect([[...seen], tokensSpan(view.container)?.textContent]).toStrictEqual([["1.0k tokens"], "9.0k tokens"]);
+		expect([[...seen], tokensSpan(view.container)?.textContent]).toStrictEqual([["1.0K tokens"], "9.0K tokens"]);
 	});
 
 	it("runs no tick while the line is quiet", () =>

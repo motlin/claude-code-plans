@@ -363,7 +363,7 @@ function stubBrowserGlobals(): void
 }
 
 const band = () => document.querySelector("[data-transcript-keeps-pin]");
-const LINE = "Your next message re-reads all 412k tokens. Compact first so later messages start from a short summary.";
+const LINE = "Your next message re-reads all 412K tokens. Compact first so later messages start from a short summary.";
 
 beforeEach(() =>
 {

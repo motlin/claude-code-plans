@@ -108,7 +108,7 @@ describe("ContextBreakdownCard", () =>
 			{
 				root: "flex flex-col gap-xs",
 				meters: 1,
-				label: "Context window: Messages: 600k, 60%; System prompt: 3.1k, 0.31%",
+				label: "Context window: Messages: 600K, 60%; System prompt: 3.1K, 0.31%",
 				rows: 0,
 				headline: false,
 			},
@@ -147,10 +147,10 @@ describe("ContextBreakdownCard", () =>
 		).toStrictEqual(
 			{
 				rows: [
-					"Messages|600k|60.0%",
-					"System prompt|3.1k|0.3%",
-					"Free space|396.9k|39.7%",
-					"MCP tools (deferred)|5k|—",
+					"Messages|600K|60.0%",
+					"System prompt|3.1K|0.3%",
+					"Free space|396.9K|39.7%",
+					"MCP tools (deferred)|5K|—",
 				],
 				rowClasses: [
 					"flex items-center gap-1 text-footnote ",
@@ -160,7 +160,7 @@ describe("ContextBreakdownCard", () =>
 				],
 				group: "flex flex-col gap-0.5 mt-sm",
 				toggle: "flex items-center gap-1 text-footnote text-start",
-				toggleText: "Memory files1.2k1",
+				toggleText: "Memory files1.2K1",
 				before: "false",
 				after: "true",
 				link: "flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded",

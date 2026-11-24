@@ -6354,7 +6354,7 @@ function compactBoundariesBySummary(lines: readonly SessionLine[]): ReadonlyMap<
 }
 
 /**
- * Upstream's compaction status row, "Compacted session · saved 260.8k tokens",
+ * Upstream's compaction status row, "Compacted session · saved 260.8K tokens",
  * a plain marker as upstream draws it; Verbose keeps the compact-summary text
  * behind it as the expandable body.
  */

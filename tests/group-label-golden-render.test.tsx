@@ -329,7 +329,7 @@ describe("compaction marker", () =>
 				disclosures: 0,
 			},
 			{
-				status: "Compacted session · saved 260.8k tokens",
+				status: "Compacted session · saved 260.8K tokens",
 				precedesStatus: false,
 				footer: true,
 				disclosures: 0,
@@ -360,7 +360,7 @@ describe("compaction marker", () =>
 				container.querySelectorAll("[data-turn-status] [aria-expanded]"),
 				(button) => button.textContent,
 			),
-		).toStrictEqual(["Compacted session · saved 260.8k tokens"]);
+		).toStrictEqual(["Compacted session · saved 260.8K tokens"]);
 	});
 });
 

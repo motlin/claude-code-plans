@@ -105,7 +105,7 @@ describe("stale-compact copy", () =>
 				},
 			),
 		).toBe(
-			"Your next message re-reads all 412k tokens. Compact first so later messages start from a short summary.",
+			"Your next message re-reads all 412K tokens. Compact first so later messages start from a short summary.",
 		);
 	});
 
@@ -131,7 +131,7 @@ describe("stale-compact copy", () =>
 				},
 			),
 		).toBe(
-			"After 22h idle, the cache has expired, so your next message re-reads all 412k tokens. Compact first so later replies run on a short summary instead.",
+			"After 22h idle, the cache has expired, so your next message re-reads all 412K tokens. Compact first so later replies run on a short summary instead.",
 		);
 	});
 });
@@ -343,10 +343,12 @@ describe("formatTokenCount rollover (upstream vj)", () =>
 
 	it("keeps ordinary values", () =>
 	{
-		expect([formatTokenCount(412_000), formatTokenCount(1_234_567), formatTokenCount(999)]).toStrictEqual([
-			"412k",
-			"1.2M",
-			"999",
-		]);
+		expect([
+			formatTokenCount(412_000),
+			formatTokenCount(1_234_567),
+			formatTokenCount(999),
+			formatTokenCount(12_345),
+			formatTokenCount(1_000),
+		]).toStrictEqual(["412K", "1.2M", "999", "12.3K", "1K"]);
 	});
 });

@@ -4,6 +4,7 @@ import {assertNever} from "./assert-never";
 import type {SessionSummaryState} from "./session-state";
 import {cutUnterminatedPrivateKey, maskSecretsFixed} from "./secret-mask";
 import {formatElapsed} from "./elapsed-format";
+import {COMPACT_TOKEN_FORMAT} from "./composer-state";
 
 /**
  * One signal in a session's current turn, normalized from transcript records
@@ -218,27 +219,29 @@ function liveElapsedStats(elapsedSeconds: number): string[]
 	return elapsedSeconds < ELAPSED_MIN_SECONDS ? [] : [formatElapsed(elapsedSeconds)];
 }
 
-/**
- * Upstream's shared-8 `Jt`: one decimal kept ("1.0k", "50.0k"), uppercase M/B, and a unit that would read
- * "1000.0" rolls over to the next one.
- */
-function formatCompactTokenCount(tokens: number): string
+/** Upstream's `Z8`: rounds to the precision the compact format shows, so "999,950" reads "1.0M", not "1000.0K". */
+function roundToCompactPrecision(tokens: number): number
 {
-	if (tokens >= 1e9) return `${(tokens / 1e9).toFixed(1)}B`;
-	if (tokens >= 1e6)
-	{
-		const millions = Number((tokens / 1e6).toFixed(1));
-		return millions >= 1000 ? `${(tokens / 1e9).toFixed(1)}B` : `${millions.toFixed(1)}M`;
-	}
-	if (tokens >= 1e3)
-	{
-		const thousands = Number((tokens / 1e3).toFixed(1));
-		return thousands >= 1000 ? `${(tokens / 1e6).toFixed(1)}M` : `${thousands.toFixed(1)}k`;
-	}
-	return String(tokens);
+	const step = tokens < 999.5 ? 1 : tokens < 999_950 ? 100 : tokens < 999_950_000 ? 100_000 : 100_000_000;
+	return Math.round(tokens / step) * step;
 }
 
-/** Upstream's token stat (`q6`): "1 token", else "{n} tokens" with the compact count ("50.2k tokens"). */
+const compactTokenEstimateFormatter = new Intl.NumberFormat(
+	"en-US",
+	{
+		...COMPACT_TOKEN_FORMAT,
+		minimumFractionDigits: 1,
+	},
+);
+
+/** Upstream's `uB`: compact counts keep one decimal ("1.0K", "50.0K"); plain counts stay integers ("999"). */
+function formatCompactTokenCount(tokens: number): string
+{
+	const rounded = roundToCompactPrecision(tokens);
+	return rounded < 1000 ? String(rounded) : compactTokenEstimateFormatter.format(rounded);
+}
+
+/** Upstream's token stat (`q6`): "1 token", else "{n} tokens" with the compact count ("50.2K tokens"). */
 export function formatTokenEstimate(tokens: number): string
 {
 	if (tokens === 1) return "1 token";

@@ -351,18 +351,20 @@ export function usageRingDashoffset(percent: number | null): number
 	return (1 - clamped / 100) * USAGE_RING_CIRCUMFERENCE;
 }
 
-function trimDecimal(value: number): string
+/** Upstream's shared `Ln` options: compact notation, one fraction digit, uppercase K/M/B suffixes. */
+export const COMPACT_TOKEN_FORMAT: Intl.NumberFormatOptions =
 {
-	return String(Math.round(value * 10) / 10);
-}
+	notation: "compact",
+	maximumFractionDigits: 1,
+	useGrouping: true,
+};
 
-/** `190200` → `190.2k`, `1000000` → `1M`, as upstream prints token counts. */
+const compactTokenFormatter = new Intl.NumberFormat("en-US", COMPACT_TOKEN_FORMAT);
+
+/** `190200` → `190.2K`, `999950` → `1M`, as upstream prints token counts (`formatNumber(n, Ln)`). */
 export function formatTokenCount(count: number): string
 {
-	if (count >= 1_000_000) return `${trimDecimal(count / 1_000_000)}M`;
-	// Upstream `vj` promotes a value that rounds up to 1000k ("1M", not "1000k").
-	if (count >= 1_000) return Math.round(count / 100) >= 10_000 ? "1M" : `${trimDecimal(count / 1_000)}k`;
-	return String(count);
+	return compactTokenFormatter.format(count);
 }
 
 /**
@@ -379,7 +381,7 @@ export function formatResetLabel(resetsAtSec: number, nowMs: number, timeZone?: 
 	return minutes > 0 ? `Resets in ${hours} hr ${minutes} min` : `Resets in ${hours} hr`;
 }
 
-/** `190.2k / 1M (19%)`, or `0` when the statusline has no context usage yet. */
+/** `190.2K / 1M (19%)`, or `0` when the statusline has no context usage yet. */
 export function formatContextSummary(usage: ComposerUsage | null): string
 {
 	if (!usage || usage.contextTokens === null || usage.contextWindowSize === null) return "0";
@@ -555,7 +557,7 @@ function contextPct(tokens: number, max: number | null): number | null
 	return Math.round(Math.min(1, Math.max(0, tokens / max)) * 100);
 }
 
-/** Upstream `ru(tokens, max, exact, withPct)`: "656.2k / 1M (66%)", or just the tokens with no window or past it. */
+/** Upstream `ru(tokens, max, exact, withPct)`: "656.2K / 1M (66%)", or just the tokens with no window or past it. */
 export function formatContextRingSummary(tokens: number, max: number | null): string
 {
 	const pct = contextPct(tokens, max);
@@ -578,7 +580,7 @@ function contextRingSummary(usage: ComposerUsage | null): string | null
 }
 
 /**
- * "Usage: Weekly · all models: 73%, Resets Tue 4:00 AM", "Usage: Context 656.2k / 1M (66%)" in context mode,
+ * "Usage: Weekly · all models: 73%, Resets Tue 4:00 AM", "Usage: Context 656.2K / 1M (66%)" in context mode,
  * or "Usage" with neither.
  */
 export function formatUsageAriaLabel(usage: ComposerUsage | null, nowMs: number, timeZone?: string): string

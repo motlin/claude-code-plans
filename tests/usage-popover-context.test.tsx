@@ -171,7 +171,7 @@ describe("usage popover context section", () =>
 			{
 				disabled: true,
 				expanded: null,
-				text: "Context window656.2k / 1M (66%)",
+				text: "Context window656.2K / 1M (66%)",
 				caret: null,
 				toggleClass:
 					"group flex items-center gap-2 px-lg py-xs min-h-[20px] text-start outline-none focus-visible:shadow-focus rounded",
@@ -463,7 +463,7 @@ describe("usage popover context section", () =>
 			).toStrictEqual(
 				{
 					className: "flex min-h-[20px] items-center gap-sm px-lg py-xs text-footnote",
-					hint: "310k until auto-compact",
+					hint: "310K until auto-compact",
 					open: null,
 					calls: [[]],
 				},

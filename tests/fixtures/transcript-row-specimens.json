@@ -15571,7 +15571,7 @@
 	{
 		"session": "01d132c8",
 		"line": 1261,
-		"upstream": ["status: Compacted session · saved 260.8k tokens"],
+		"upstream": ["status: Compacted session · saved 260.8K tokens"],
 		"records": [
 			{
 				"parentUuid": null,
@@ -15663,7 +15663,7 @@
 		"line": 1249,
 		"upstream": [
 			"prose",
-			"status: Compacted session · saved 260.8k tokens",
+			"status: Compacted session · saved 260.8K tokens",
 			"user: I merged https://github.com/motlin/avalon/pull/10"
 		],
 		"records": [

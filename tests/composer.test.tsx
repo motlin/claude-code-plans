@@ -1206,7 +1206,7 @@ describe("Composer", () =>
 				},
 			).toStrictEqual(
 				{
-					name: "Usage: Context 800k / 1M (80%)",
+					name: "Usage: Context 800K / 1M (80%)",
 					stroke: "var(--color-usage-warning)",
 					dashoffset: (0.2 * 37.699).toFixed(4),
 				},

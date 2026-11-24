@@ -3128,8 +3128,8 @@ describe("Context card", () =>
 			},
 		).toStrictEqual(
 			{
-				text: "18% used178.5k / 1MSend a message to see the breakdown.",
-				summary: "178.5k / 1M",
+				text: "18% used178.5K / 1MSend a message to see the breakdown.",
+				summary: "178.5K / 1M",
 				pct: "18",
 				used: "18% used",
 				headline: HEADLINE_CLASS,
@@ -3193,15 +3193,15 @@ describe("Context card", () =>
 			},
 		).toStrictEqual(
 			{
-				text: "250kSend a message to see the breakdown.",
-				summary: "250k",
+				text: "250KSend a message to see the breakdown.",
+				summary: "250K",
 				summaryClass: "min-w-0 truncate text-primary tabular-nums",
 				pct: false,
 				used: null,
-				rollup: "250k",
+				rollup: "250K",
 				meterHidden: true,
 				valueNow: null,
-				valueText: "250k",
+				valueText: "250K",
 				bar: "h-[4px] rounded-full overflow-hidden forced-color-adjust-none forced-colors:!bg-[color:Canvas] forced-colors:outline forced-colors:outline-[color:CanvasText]",
 				fill: null,
 			},
@@ -3465,13 +3465,13 @@ describe("Context card breakdown", () =>
 			},
 		).toStrictEqual(
 			{
-				headline: "18% used180k / 1M",
+				headline: "18% used180K / 1M",
 				used: "18% used",
 				headlineClass: HEADLINE_CLASS,
 				usedClass: USED_CLASS,
 				summaryClass: SUMMARY_CLASS,
 				block: HEADLINE_BLOCK_CLASS,
-				label: "Context window: Messages: 143.5k, 14%; System tools: 14.5k, 1.5%; Skills: 9.9k, 0.99%; Memory files: 6.3k, 0.63%; Other: 5.8k, 0.58%; Autocompact buffer: 33k, 3.3%",
+				label: "Context window: Messages: 143.5K, 14%; System tools: 14.5K, 1.5%; Skills: 9.9K, 0.99%; Memory files: 6.3K, 0.63%; Other: 5.8K, 0.58%; Autocompact buffer: 33K, 3.3%",
 				tabIndex: 0,
 				className:
 					"relative w-full overflow-hidden forced-colors:outline forced-colors:outline-solid forced-colors:outline-[color:CanvasText] rounded-full outline-none focus-visible:outline-hidden focus-visible:shadow-focus shrink-0",
@@ -3586,12 +3586,12 @@ describe("Context card breakdown", () =>
 		});
 
 		const LINES = [
-			"Messages: 143.5k, 14%",
-			"System tools: 14.5k, 1.5%",
-			"Skills: 9.9k, 0.99%",
-			"Memory files: 6.3k, 0.63%",
-			"Other: 5.8k, 0.58%",
-			"Autocompact buffer: 33k, 3.3%",
+			"Messages: 143.5K, 14%",
+			"System tools: 14.5K, 1.5%",
+			"Skills: 9.9K, 0.99%",
+			"Memory files: 6.3K, 0.63%",
+			"Other: 5.8K, 0.58%",
+			"Autocompact buffer: 33K, 3.3%",
 		];
 
 		function tooltips(): string[]
@@ -3647,7 +3647,7 @@ describe("Context card breakdown", () =>
 			{
 				vi.advanceTimersByTime(300);
 			});
-			expect(tooltips()).toStrictEqual(["System tools: 14.5k, 1.5%"]);
+			expect(tooltips()).toStrictEqual(["System tools: 14.5K, 1.5%"]);
 		});
 	});
 
@@ -3656,17 +3656,17 @@ describe("Context card breakdown", () =>
 		await renderCards(INPUTS);
 
 		expect(legendRows()).toStrictEqual([
-			["", "Messages", "143.5k", "14.4%"],
-			["", "System tools", "14.5k", "1.5%"],
-			["", "Skills", "9.9k", "1.0%", "Manage skills"],
-			["", "Memory files", "6.3k", "0.6%", "View memory files"],
-			["", "System prompt", "3.1k", "0.3%"],
-			["", "MCP server instructions", "1.5k", "0.2%", "Manage connectors"],
-			["", "Custom agents", "1.2k", "0.1%", "View custom agents"],
-			["", "Autocompact buffer", "33k", "3.3%"],
-			["", "Free space", "787k", "78.7%"],
-			["", "MCP tools (deferred)", "94.2k", "—"],
-			["", "System tools (deferred)", "26.7k", "—"],
+			["", "Messages", "143.5K", "14.4%"],
+			["", "System tools", "14.5K", "1.5%"],
+			["", "Skills", "9.9K", "1.0%", "Manage skills"],
+			["", "Memory files", "6.3K", "0.6%", "View memory files"],
+			["", "System prompt", "3.1K", "0.3%"],
+			["", "MCP server instructions", "1.5K", "0.2%", "Manage connectors"],
+			["", "Custom agents", "1.2K", "0.1%", "View custom agents"],
+			["", "Autocompact buffer", "33K", "3.3%"],
+			["", "Free space", "787K", "78.7%"],
+			["", "MCP tools (deferred)", "94.2K", "—"],
+			["", "System tools (deferred)", "26.7K", "—"],
 		]);
 	});
 
@@ -3956,7 +3956,7 @@ describe("Context card breakdown", () =>
 			{
 				focused: true,
 				rows: [
-					["/Users/alice/.claude/CLAUDE.md1.2k", null],
+					["/Users/alice/.claude/CLAUDE.md1.2K", null],
 					[
 						"/Users/alice/.claude/projects/-Users-alice-projects-avalonlogs/memory/MEMORY.md900",
 						"/memory/-Users-alice-projects-avalonlogs/MEMORY",
@@ -4049,7 +4049,7 @@ describe("Context card breakdown", () =>
 			).toStrictEqual(
 				{
 					tag: "DIV",
-					text: "Memory files6.3k0.6%",
+					text: "Memory files6.3K0.6%",
 				},
 			);
 		});
@@ -4281,8 +4281,8 @@ describe("Context card breakdown", () =>
 					iconClass:
 						"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-fill-warning",
 					noticeClass: "min-w-0 flex-1",
-					headline: "50% used100k / 200k",
-					rollup: "100k / 200k",
+					headline: "50% used100K / 200K",
+					rollup: "100K / 200K",
 					rollupTextClass: "min-w-0 truncate data-percent:shrink-0 data-percent:tabular-nums text-warning",
 					rollupIconClass:
 						"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-fill-warning",
@@ -4303,7 +4303,7 @@ describe("Context card breakdown", () =>
 					rowClass: null,
 					iconClass: null,
 					noticeClass: null,
-					headline: "10% used100k / 1M",
+					headline: "10% used100K / 1M",
 					rollup: "10%",
 					rollupTextClass: null,
 					rollupIconClass: null,
@@ -4323,7 +4323,7 @@ describe("Context card breakdown", () =>
 					rowClass: null,
 					iconClass: null,
 					noticeClass: null,
-					headline: "50% used100k / 200k",
+					headline: "50% used100K / 200K",
 					rollup: "50%",
 					rollupTextClass: null,
 					rollupIconClass: null,
@@ -4414,7 +4414,7 @@ describe("Context card breakdown", () =>
 					className: "flex min-h-[20px] items-center gap-sm px-xs py-xs text-footnote",
 					after: false,
 					before: true,
-					hint: "310k until auto-compact",
+					hint: "310K until auto-compact",
 					hintClass: "flex min-w-0 flex-1 text-secondary",
 					hintAnchor: "relative inline-flex min-w-0 flex-1",
 					hintClip: "block overflow-x-clip text-ellipsis whitespace-nowrap min-w-0",

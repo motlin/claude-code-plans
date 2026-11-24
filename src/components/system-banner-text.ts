@@ -1,4 +1,5 @@
 import type {ProcessedLine} from "../lib/transcript";
+import {formatTokenCount} from "../lib/composer-state";
 export function formatTokens(n: number): string
 {
 	return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
@@ -13,9 +14,9 @@ export function compactBoundaryLabel(meta: SystemLine["compactMetadata"]): strin
 	if (meta === undefined) return "Compacted session";
 	if (meta.postTokens !== undefined)
 	{
-		return `Compacted session · saved ${formatTokens(meta.preTokens - meta.postTokens)} tokens`;
+		return `Compacted session · saved ${formatTokenCount(meta.preTokens - meta.postTokens)} tokens`;
 	}
-	return `Compacted session · from ${formatTokens(meta.preTokens)} tokens`;
+	return `Compacted session · from ${formatTokenCount(meta.preTokens)} tokens`;
 }
 
 /** The text inside a local command's stdout/stderr tags, or the raw content, without terminal colors. */

@@ -12,7 +12,7 @@ afterEach(() =>
 });
 
 const TOKENS_LINE =
-	"Your next message re-reads all 412k tokens. Compact first so later messages start from a short summary.";
+	"Your next message re-reads all 412K tokens. Compact first so later messages start from a short summary.";
 
 function renderBand(overrides: Partial<StaleCompactBandProps> = {})
 {
@@ -172,7 +172,7 @@ describe("StaleCompactBand (upstream bTe)", () =>
 			},
 		).toStrictEqual(
 			{
-				text: "After 22h idle, the cache has expired, so your next message re-reads all 412k tokens. Compact first so later replies run on a short summary instead.",
+				text: "After 22h idle, the cache has expired, so your next message re-reads all 412K tokens. Compact first so later replies run on a short summary instead.",
 				maxWidth: true,
 				bodyClass: "text-footnote",
 			},
