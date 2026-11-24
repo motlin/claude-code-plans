@@ -56,9 +56,9 @@ class FakeObserver
 
 const unregisters: Array<() => void> = [];
 
-/** Upstream's `uo` card, with local's explicit border color and the 8px inset kept until rail-flat-section-dividers lands. */
+/** Upstream's `uo` card, with local's explicit border color. */
 const OVERLAY_CARD_CLASS =
-	"flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-1 p-2 shadow-panel-md transition-opacity duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none starting:opacity-0";
+	"flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-1 shadow-panel-md transition-opacity duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none starting:opacity-0";
 
 function registerKinds(...kinds: PaneKind[]): void
 {

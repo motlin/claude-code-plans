@@ -343,8 +343,8 @@ function RailOverlay({ref, id, render}: {ref: RefObject<HTMLDivElement | null>; 
 		>
 			<div
 				data-session-rail-flat=""
-				// Local has no default border color, so `border-border` stays; `p-2` goes with rail-flat-section-dividers.
-				className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-1 p-2 shadow-panel-md transition-opacity duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none starting:opacity-0"
+				// Local has no default border color, so `border-border` stays.
+				className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-1 shadow-panel-md transition-opacity duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none starting:opacity-0"
 			>
 				<RailAsideClassContext.Provider value="h-full w-full rounded-[inherit]">
 					<Suspense fallback={<RailFallback />}>{render()}</Suspense>
