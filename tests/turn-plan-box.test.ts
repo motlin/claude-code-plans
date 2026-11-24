@@ -247,6 +247,7 @@ describe("the plan box's globals.css rules (upstream shared CSS)", () =>
 				fade: styles.match(/--animate-fade-in:\s*([^;]+);/)?.[1],
 				firstLine: rule(".epitaxy-markdown-first-line"),
 				easeOut: styles.match(/--cds-ease-out:\s*([^;]+);/)?.[1],
+				easeOutUtility: styles.match(/\s--ease-out:\s*([^;]+);/)?.[1],
 			},
 		).toStrictEqual(
 			{
@@ -258,6 +259,7 @@ describe("the plan box's globals.css rules (upstream shared CSS)", () =>
 				firstLine:
 					"height: 1lh; font-size: var(--chat-body, var(--cds-font-size-body)); line-height: var(--chat-leading, var(--cds-leading-body));",
 				easeOut: "cubic-bezier(0.165, 0.84, 0.44, 1)",
+				easeOutUtility: "var(--cds-ease-out)",
 			},
 		);
 	});

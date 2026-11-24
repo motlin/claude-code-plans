@@ -267,6 +267,8 @@ html[data-interface-font="dyslexic"]
 @theme inline
 {
 	--font-voice: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+	/* Upstream's .ease-out utility reads the cds curve: `transition-timing-function: var(--cds-ease-out)`. */
+	--ease-out: var(--cds-ease-out);
 
 	/* Upstream claude.ai/code semantic surfaces and fills */
 	--color-page: var(--upstream-page);
