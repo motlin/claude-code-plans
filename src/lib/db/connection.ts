@@ -557,7 +557,8 @@ function initSummariesDb(sqlite: Database.Database): void
  * then fails every request with "connect ETIMEDOUT". Keep this short. Each
  * process holds one connection per database (see claimDatabaseFiles) and a
  * restarting server releases its connection before the next instance opens
- * one, so another writer is never expected.
+ * one, and claimCacheDir keeps a second process (another server on another
+ * port) out, so another writer is never expected.
  */
 const BUSY_TIMEOUT_MS = 250;
 
@@ -647,6 +648,47 @@ function claimDatabaseFiles(paths: readonly string[]): () => void
 	};
 }
 
+/**
+ * Takes a cross-process lock on the cache directory, or throws if another
+ * process holds it. A second server sharing the cache directory (an agent's
+ * `vp dev` on another port beside the 7526 server) writes the same index.db,
+ * and its scans hold the write lock past the busy timeout, so this server's
+ * writes fail with SQLITE_BUSY. The lock is an open EXCLUSIVE transaction on a
+ * lock file: the OS drops it when the process dies, and it excludes another
+ * thread's connection in this process too. Returns a function that releases it.
+ */
+function claimCacheDir(cacheDir: string): () => void
+{
+	const lock = new Database(
+		join(cacheDir, "owner.lock"),
+		{
+			timeout: 0,
+		},
+	);
+	try
+	{
+		lock.exec("BEGIN EXCLUSIVE");
+	}
+	catch (err)
+	{
+		lock.close();
+		if (err instanceof Database.SqliteError && err.code === "SQLITE_BUSY")
+		{
+			throw new Error(
+				`openAppDb: another process holds the databases in ${cacheDir}; stop it, or give this server its own XDG_CACHE_HOME`,
+				{
+					cause: err,
+				},
+			);
+		}
+		throw err;
+	}
+	return () =>
+	{
+		lock.close();
+	};
+}
+
 export function openAppDb(opts?: {cacheDir?: string | undefined}): AppDb
 {
 	// Under vitest, refuse to fall back to the production cache dir. Doing so
@@ -672,9 +714,16 @@ export function openAppDb(opts?: {cacheDir?: string | undefined}): AppDb
 
 	const indexPath = resolve(cacheDir, "index.db");
 	const summariesPath = resolve(cacheDir, "summaries.db");
-	const release = claimDatabaseFiles([indexPath, summariesPath]);
+	const releaseFiles = claimDatabaseFiles([indexPath, summariesPath]);
+	let releaseCacheDir: (() => void) | undefined;
+	const release = () =>
+	{
+		releaseCacheDir?.();
+		releaseFiles();
+	};
 	try
 	{
+		releaseCacheDir = claimCacheDir(cacheDir);
 		const indexSqlite = openSqlite(indexPath);
 		initIndexDb(indexSqlite);
 		instrumentDatabase(indexSqlite);

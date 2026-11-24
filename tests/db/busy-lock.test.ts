@@ -1,4 +1,4 @@
-import {spawn, type ChildProcess} from "node:child_process";
+import {spawn, spawnSync, type ChildProcess} from "node:child_process";
 import {mkdtempSync, rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -49,6 +49,41 @@ async function holdWriteLock(dbPath: string, holdMs: number): Promise<ChildProce
 			if (chunk.toString().includes("locked")) resolve(child);
 		});
 	});
+}
+
+// A second server process (an agent's `vp dev` on another port, say) opening
+// the same cache directory through openAppDb.
+const OPEN_APP_DB_SCRIPT = `
+import {openAppDb} from "./src/lib/db/connection.ts";
+openAppDb({cacheDir: process.env.OPEN_CACHE_DIR}).close();
+process.stdout.write("opened");
+`;
+
+function openAppDbInAnotherProcess(cacheDir: string):
+{
+	status: number | null;
+	stdout: string;
+	error: string | undefined;
+}
+{
+	const result = spawnSync(
+		join(REPO_ROOT, "node_modules/.bin/tsx"),
+		["--eval", OPEN_APP_DB_SCRIPT],
+		{
+			cwd: REPO_ROOT,
+			encoding: "utf8",
+			env:
+			{
+				...process.env,
+				OPEN_CACHE_DIR: cacheDir,
+			},
+		},
+	);
+	return {
+		status: result.status,
+		stdout: result.stdout,
+		error: /^Error: (.*)$/m.exec(result.stderr)?.[1],
+	};
 }
 
 /** The SQLite error codes along an error's cause chain; drizzle wraps the SqliteError as the cause. */
@@ -133,6 +168,38 @@ describe("index DB writes while another connection holds the write lock", () =>
 				summaries:
 				{
 					timeout: 250,
+				},
+			},
+		);
+	});
+
+	it("refuses a second process's openAppDb on the same cache directory until the first closes, so two servers never contend for the write lock", () =>
+	{
+		const {db, dbPath} = openTempDb();
+		const cacheDir = join(dbPath, "..");
+
+		const whileHeld = openAppDbInAnotherProcess(cacheDir);
+		db.close();
+		const afterClose = openAppDbInAnotherProcess(cacheDir);
+
+		expect(
+			{
+				whileHeld,
+				afterClose,
+			},
+		).toStrictEqual(
+			{
+				whileHeld:
+				{
+					status: 1,
+					stdout: "",
+					error: `openAppDb: another process holds the databases in ${cacheDir}; stop it, or give this server its own XDG_CACHE_HOME`,
+				},
+				afterClose:
+				{
+					status: 0,
+					stdout: "opened",
+					error: undefined,
 				},
 			},
 		);
