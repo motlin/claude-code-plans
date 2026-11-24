@@ -852,7 +852,12 @@ describe("SegmentedControl thumb (upstream FLIP)", () =>
 		return thumb;
 	}
 
-	function stubLayout()
+	function stubLayout(
+		layout =
+		{
+			checkedWidth: 40,
+		},
+	)
 	{
 		const original = HTMLElement.prototype.getBoundingClientRect;
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement)
@@ -860,10 +865,11 @@ describe("SegmentedControl thumb (upstream FLIP)", () =>
 			if (this.getAttribute("role") === "radio")
 			{
 				const index = Array.from(this.parentElement?.children ?? []).indexOf(this) - 1;
+				const width = this.hasAttribute("data-checked") ? layout.checkedWidth : 40;
 				return {
 					left: 1 + index * 40,
-					width: 40,
-					right: 41 + index * 40,
+					width,
+					right: 1 + index * 40 + width,
 					top: 0,
 					bottom: 30,
 					height: 30,
@@ -1014,6 +1020,56 @@ describe("SegmentedControl thumb (upstream FLIP)", () =>
 						keyframes:
 						{
 							transform: ["translateX(0px) scaleX(0)", "translateX(41px) scaleX(1)"],
+						},
+					},
+				],
+			},
+		);
+	});
+	it("animates a ResizeObserver re-measure like upstream rather than snapping it as a correction", () =>
+	{
+		const layout =
+		{
+			checkedWidth: 40,
+		};
+		const calls = stubLayout(layout);
+		const resized: ResizeObserverCallback[] = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class
+			{
+				constructor(callback: ResizeObserverCallback)
+				{
+					resized.push(callback);
+				}
+
+				observe()
+				{
+				}
+
+				disconnect()
+				{
+				}
+			},
+		);
+		render(<ControlledSegmented />);
+
+		layout.checkedWidth = 58;
+		for (const callback of resized) callback([], {} as ResizeObserver);
+
+		expect(
+			{
+				flipAt: thumbOf().dataset["flipAt"],
+				calls,
+			},
+		).toStrictEqual(
+			{
+				flipAt: "1,58",
+				calls: [
+					{
+						keyframes:
+						{
+							transform: ["translateX(0px) scaleX(0)", "translateX(1px) scaleX(1)"],
 						},
 					},
 				],

@@ -11,8 +11,8 @@ import {useSettingsRowIds} from "./settings-row-context";
  * sliding thumb (surface fill, inset border ring, 1px shadow) under the
  * checked radio. The thumb is placed and FLIP-animated imperatively, like
  * upstream: it snaps on first measure, slides 200ms on --cds-ease-snap on a
- * change, and re-measures (snapping) when the group resizes or settles out of
- * the dialog's open zoom. Arrow keys move both the checked radio and focus (roving
+ * change or a group resize, and re-measures (snapping unless an animation is
+ * running) as the group settles out of the dialog's open zoom. Arrow keys move both the checked radio and focus (roving
  * tabindex); Home/End jump to the ends. Icon-only radios are 30x30 and named
  * by the shared Tooltip rather than a native title.
  */
@@ -133,7 +133,8 @@ export function SegmentedControl<T extends string>({
 				? null
 				: new ResizeObserver(() =>
 					{
-						syncThumb(true);
+						// Upstream's shared observer (`yH`) re-measures as a plain sync, so a resize slides the thumb.
+						syncThumb(false);
 					});
 		if (group !== null) observer?.observe(group);
 		return () =>
