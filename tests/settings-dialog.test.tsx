@@ -2298,7 +2298,7 @@ describe("SettingsDialog local tabs", () =>
 	});
 
 	const DETAIL_TAB =
-		"relative -mb-px inline-flex h-control shrink-0 items-center justify-center whitespace-nowrap select-none rounded-t border-b-2 border-transparent bg-transparent px-3 text-body text-primary no-underline transition-shadow duration-fast hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+		"relative -mb-px inline-flex h-control shrink-0 items-center justify-center whitespace-nowrap select-none rounded-t border-b-2 bg-transparent px-3 text-body text-primary no-underline transition-shadow duration-fast hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 	it("fixes a skill detail's header and tabs above an inner body scroller at upstream's comfortable sizes", async () =>
 	{
@@ -2385,6 +2385,7 @@ describe("SettingsDialog local tabs", () =>
 					overview?.dataset["cdsTabVariant"],
 					overview?.dataset["active"],
 				],
+				overviewBorderColors: [...(overview?.classList ?? [])].filter((c) => /^border-(?!b-)/.test(c)),
 				contents: [
 					contents?.className,
 					contents?.dataset["cdsTabVariant"],
@@ -2417,8 +2418,9 @@ describe("SettingsDialog local tabs", () =>
 					"underline",
 					"true",
 				],
+				overviewBorderColors: ["border-[color:var(--cds-solid-primary)]"],
 				contents: [
-					`${DETAIL_TAB} font-control-regular active:bg-fill-ghost-hover`,
+					`${DETAIL_TAB} font-control-regular border-transparent active:bg-fill-ghost-hover`,
 					"underline",
 					undefined,
 					"text-muted-as-secondary",
