@@ -100,3 +100,22 @@ export function CloakedText({text, nonInteractive = false}: {text: string; nonIn
 	if (tail !== "") nodes.push(withBreaks(tail, `p${cursor}`));
 	return <>{nodes}</>;
 }
+
+/**
+ * A user turn's cloak paint (live 2026-11-23): the text kept as typed, line breaks and all, each secret behind
+ * its own reveal button.
+ */
+export function TypedCloakedText({text}: {text: string})
+{
+	const nodes: ReactNode[] = [];
+	let cursor = 0;
+	for (const secret of findSecrets(text))
+	{
+		if (secret.start > cursor) nodes.push(text.slice(cursor, secret.start));
+		nodes.push(<SecretCloak key={`s${secret.start}`} match={secret} />);
+		cursor = secret.end;
+	}
+	if (cursor === 0) return <>{text}</>;
+	if (cursor < text.length) nodes.push(text.slice(cursor));
+	return <>{nodes}</>;
+}

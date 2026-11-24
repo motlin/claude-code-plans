@@ -10,7 +10,7 @@ import {firstStrongDir} from "../lib/text-direction";
 import {splitUrlTail} from "../lib/url-trim";
 import {revealSpoofing} from "../lib/visible-text";
 import {RTL_LETTER} from "./bidi-lines";
-import {CloakedText} from "./cloaked-text";
+import {CloakedText, TypedCloakedText} from "./cloaked-text";
 import {SESSION_MENTION_PATTERN, SessionMentionPill} from "./session-mention-pill";
 import {ConfirmExternalLink} from "./confirm-external-link";
 import {UserCodeSpan} from "./user-code-span";
@@ -249,6 +249,8 @@ interface LinkPaintOptions
 	reveal?: boolean;
 	/** Upstream's `nonInteractive` (queued or pending prompts): links drawn inert. */
 	nonInteractive?: boolean;
+	/** A user turn's runs (live 2026-11-23): kept as typed, each secret cloaked behind its own reveal button. */
+	cloak?: boolean;
 }
 
 /**
@@ -258,10 +260,19 @@ interface LinkPaintOptions
  * `is`) as TextLinks drawn as their masked form (`$2`). The question header (c2f6611a3 `Zt`) paints with
  * `revealCloaks`; a user turn (c8a6d9da5 `Z`) and an option description (c2f6611a3 `bt`) without.
  */
-function linkPaint({policy, reveal = false, nonInteractive = false}: LinkPaintOptions): Paint
+function linkPaint({policy, reveal = false, nonInteractive = false, cloak = false}: LinkPaintOptions): Paint
 {
 	const run = (text: string, key: string, inert = nonInteractive): ReactNode =>
-		reveal ? <CloakedText key={key} text={text} nonInteractive={inert} /> : <Fragment key={key}>{text}</Fragment>;
+	{
+		if (reveal) return <CloakedText key={key} text={text} nonInteractive={inert} />;
+		if (cloak)
+			return inert ? (
+				<Fragment key={key}>{maskSecrets(text)}</Fragment>
+			) : (
+				<TypedCloakedText key={key} text={text} />
+			);
+		return <Fragment key={key}>{text}</Fragment>;
+	};
 	const paint: Paint = (part, at) =>
 	{
 		const pieces = (from: number, to: number) => paint(part.slice(from, to), at + from);
@@ -398,14 +409,16 @@ function chipText(text: string, paint: Paint | undefined): ReactNode[]
 }
 
 /**
- * Upstream's user turn paint (c8a6d9da5 `Z`): `xr` under the transcript's link policy, no `revealCloaks`, with each
- * `@[Title]` handed to the session mention chip.
+ * Upstream's user turn paint (c8a6d9da5 `Z`): `xr` under the transcript's link policy, each secret cloaked behind
+ * its own reveal button (live 2026-11-23) unless `nonInteractive`, with each `@[Title]` handed to the session
+ * mention chip.
  */
 function userPaint(nonInteractive: boolean): Paint
 {
 	const paint = linkPaint(
 		{
 			policy: "transcript",
+			cloak: true,
 			nonInteractive,
 		},
 	);
@@ -417,7 +430,13 @@ function userPaint(nonInteractive: boolean): Paint
 		for (const match of part.matchAll(SESSION_MENTION_PATTERN))
 		{
 			if (match.index > cursor) nodes.push(...paint(part.slice(cursor, match.index), at + cursor));
-			nodes.push(<SessionMentionPill key={`${at}-sm${match.index}`} title={match[1] ?? ""} raw={match[0]} />);
+			nodes.push(
+				<SessionMentionPill
+					key={`${at}-sm${match.index}`}
+					title={maskSecrets(match[1] ?? "")}
+					raw={maskSecrets(match[0])}
+				/>,
+			);
 			cursor = match.index + match[0].length;
 		}
 		if (cursor < part.length) nodes.push(...paint(part.slice(cursor), at + cursor));
@@ -445,7 +464,7 @@ function mentionPaint(text: string, paint: Paint, nonInteractive: boolean): Pain
 			nodes.push(
 				<UserFileMentionChip
 					key={`${at}-f${start}`}
-					text={mention.text}
+					text={maskSecrets(mention.text)}
 					target={mention.target}
 					folder={mention.folder}
 					nonInteractive={nonInteractive}
@@ -749,11 +768,12 @@ interface UserTextProps
  */
 export function UserPlainText({text, prefix, nonInteractive = false, fileMentions = false}: UserTextProps)
 {
-	// Upstream (c59c32499) masks secrets in a user turn with plain `XF`: no reveal control.
+	// Upstream (live 2026-11-23) cloaks each secret in a user turn behind its own reveal button; a queued or
+	// pending prompt (`nonInteractive`) stays masked with plain `XF`.
 	return (
 		<UserMessageText>
 			<UserPlainBlocks
-				text={maskSecrets(text)}
+				text={nonInteractive ? maskSecrets(text) : text}
 				prefix={prefix}
 				nonInteractive={nonInteractive}
 				fileMentions={fileMentions}
@@ -796,10 +816,12 @@ function UserPlainBlocks({text, prefix, nonInteractive = false, fileMentions = f
 					>
 						<Suspense
 							fallback={
-								<pre className="font-mono text-[12px]/[17px] whitespace-pre-wrap">{segment.code}</pre>
+								<pre className="font-mono text-[12px]/[17px] whitespace-pre-wrap">
+									{maskSecrets(segment.code)}
+								</pre>
 							}
 						>
-							<UserCodeBlock code={segment.code} lang={segment.lang} />
+							<UserCodeBlock code={maskSecrets(segment.code)} lang={segment.lang} />
 						</Suspense>
 					</div>
 				);

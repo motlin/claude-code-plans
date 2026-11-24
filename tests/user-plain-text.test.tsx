@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, render} from "@testing-library/react";
+import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeAll, describe, expect, it} from "vite-plus/test";
 
 import {preloadFileTypeIcons} from "../src/components/file-type-icons-loader";
@@ -12,11 +12,52 @@ afterEach(cleanup);
 const FAKE_GH = `ghp_${"A".repeat(36)}`;
 const MASKED_GH = `ghp_AAAA${"•".repeat(32)}`;
 
-describe("user text secret masking (upstream c59c32499 XF)", () =>
+describe("user text secret masking and cloaks (upstream c59c32499 XF, live 2026-11-23)", () =>
 {
-	it("masks a token in a user turn with no reveal button", () =>
+	it("cloaks each token in a user turn behind its own reveal button, in prose and in a code chip", () =>
 	{
-		const {container} = render(<UserPlainText text={`use ${FAKE_GH} please`} />);
+		const cloaks = (container: HTMLElement) =>
+			[...container.querySelectorAll("[data-redacted-secret]")].map((cloak) => (
+			{
+				inCode: cloak.closest("bdi > code") !== null,
+				hidden: cloak.querySelector("[aria-hidden=true]")?.textContent,
+				button: cloak.querySelector("button")?.getAttribute("aria-label"),
+				pressed: cloak.querySelector("button")?.getAttribute("aria-pressed"),
+			}));
+		const {container} = render(<UserPlainText text={`use ${FAKE_GH} and \`x ${FAKE_GH}\` please`} />);
+		const before = cloaks(container);
+		fireEvent.click(container.querySelector("button")!);
+		expect(
+			{
+				before,
+				revealed: container.querySelector("[data-redacted-secret]")?.textContent,
+				label: container.querySelector("button")?.getAttribute("aria-label"),
+			},
+		).toStrictEqual(
+			{
+				before: [
+					{
+						inCode: false,
+						hidden: MASKED_GH,
+						button: "Reveal GitHub token",
+						pressed: "false",
+					},
+					{
+						inCode: true,
+						hidden: MASKED_GH,
+						button: "Reveal GitHub token",
+						pressed: "false",
+					},
+				],
+				revealed: FAKE_GH,
+				label: "Hide GitHub token",
+			},
+		);
+	});
+
+	it("masks a token in a queued (nonInteractive) user turn with no reveal button", () =>
+	{
+		const {container} = render(<UserPlainText text={`use ${FAKE_GH} please`} nonInteractive />);
 		expect(
 			{
 				text: container.textContent,
