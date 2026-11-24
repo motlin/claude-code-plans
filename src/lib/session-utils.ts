@@ -1,4 +1,5 @@
 import {isKeyOf, isRecord} from "./narrow";
+import {maskSecrets} from "./secret-mask";
 import {groupWordCase, groupWords, isBenignToolError, peerSendKey} from "./tool-labels";
 
 /**
@@ -1271,7 +1272,8 @@ function soleFileSegment(
 	const segment: CountedSegment =
 	{
 		verb: verbs.charAt(0).toUpperCase() + verbs.slice(1),
-		rest: basenameFromPath(path),
+		// Upstream masks a secret in the file's name (XF) but keeps the tool phrases raw.
+		rest: maskSecrets(basenameFromPath(path)),
 		count: byVerb.size,
 		failed: verbsHolding("failed"),
 		stopped: verbsHolding("stopped"),

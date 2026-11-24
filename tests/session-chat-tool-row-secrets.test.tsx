@@ -233,7 +233,7 @@ describe("tool row labels mask secrets (upstream Iv)", () =>
 	});
 });
 
-describe("settled group header keeps raw phrases (upstream c24951e9f)", () =>
+describe("settled group header masks the file subject (upstream live 2026-11-23)", () =>
 {
 	function settled(path: string): HTMLElement
 	{
@@ -260,33 +260,51 @@ describe("settled group header keeps raw phrases (upstream c24951e9f)", () =>
 	function texts(container: HTMLElement)
 	{
 		return {
+			row: container.querySelector("[data-turn-status] [data-cds-row]")?.textContent ?? null,
 			label: container.querySelector("[data-cds-row-toggle]")?.textContent ?? null,
 			announcement: container.querySelector('[data-turn-status] [role="status"]')?.textContent ?? null,
 			titles: [...container.querySelectorAll("[data-turn-status] [title]")].map((el) => el.getAttribute("title")),
 		};
 	}
+	const MASKED_GH = `ghp_AAAA${"\u2022".repeat(32)}`;
 
-	it("keeps a secret raw in the phrases and drops the link only for the path's display controls", () =>
+	it("masks a secret in the linked file's name and hover path", () =>
+	{
+		const container = settled(`/tmp/t/${FAKE_GH}.txt`);
+		expect(texts(container)).toStrictEqual(
+			{
+				row: `Ran a command, read${MASKED_GH}.txt`,
+				label: "",
+				announcement: `Ran a command, read ${MASKED_GH}.txt`,
+				titles: [`/tmp/t/${MASKED_GH}.txt`, `/tmp/t/${MASKED_GH}.txt`],
+			},
+		);
+	});
+
+	it("masks a secret in an unlinked file's phrase and drops the link only for the path's display controls", () =>
 	{
 		const name = `${FAKE_GH}${CONTROLS}.txt`;
+		const masked = `${MASKED_GH}${CONTROLS}.txt`;
 		const container = settled(`/repo/${name}`);
 		expect(texts(container)).toStrictEqual(
 			{
-				label: `Ran a command, read ${name}`,
-				announcement: `Ran a command, read ${name}`,
+				row: `Ran a command, read ${masked}`,
+				label: `Ran a command, read ${masked}`,
+				announcement: `Ran a command, read ${masked}`,
 				titles: [],
 			},
 		);
 	});
 
-	it("keeps the file link and hover path when a secret sits in the file's directory", () =>
+	it("keeps the file link and masks the hover path when a secret sits in the file's directory", () =>
 	{
 		const container = settled(`/repo/${FAKE_GH}/a.ts`);
 		expect(texts(container)).toStrictEqual(
 			{
+				row: "Ran a command, reada.ts",
 				label: "",
 				announcement: "Ran a command, read a.ts",
-				titles: [`/repo/${FAKE_GH}/a.ts`, `/repo/${FAKE_GH}/a.ts`],
+				titles: [`/repo/${MASKED_GH}/a.ts`, `/repo/${MASKED_GH}/a.ts`],
 			},
 		);
 	});
@@ -296,6 +314,7 @@ describe("settled group header keeps raw phrases (upstream c24951e9f)", () =>
 		const container = settled("/repo/a.ts");
 		expect(texts(container)).toStrictEqual(
 			{
+				row: "Ran a command, reada.ts",
 				label: "",
 				announcement: "Ran a command, read a.ts",
 				titles: ["/repo/a.ts", "/repo/a.ts"],

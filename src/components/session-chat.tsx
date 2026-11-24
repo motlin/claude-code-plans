@@ -181,7 +181,7 @@ import
 import type {BackgroundCompletionLike, SummarySegment} from "../lib/session-utils";
 import {pastTense} from "../lib/past-tense";
 import {groupRunningText, runningToolLabel, toolLabel} from "../lib/tool-labels";
-import {stripControlsAndMask} from "../lib/secret-mask";
+import {maskSecrets, stripControlsAndMask} from "../lib/secret-mask";
 import {formatElapsed} from "../lib/elapsed-format";
 import {taskFailureReason} from "../lib/task-failure-reason";
 import {ELAPSED_MIN_SECONDS, type TurnStatusState, turnStatusSwapKey} from "../lib/working-marker";
@@ -9544,7 +9544,7 @@ function ToolCallSummary({
 		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the row's click mirrors the toggle button, which keyboard users reach
 		<div
 			data-cds-row=""
-			title={fileMeta?.file.path}
+			title={fileMeta === undefined ? undefined : maskSecrets(fileMeta.file.path)}
 			onClick={(event) =>
 			{
 				if (event.target instanceof Element && event.target.closest("[data-file-ref]") !== null) return;
@@ -9567,7 +9567,7 @@ function ToolCallSummary({
 					<span
 						id={`${statusId}-meta`}
 						className="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-secondary group-hover/tool:text-primary group-has-[:focus-visible]/tool:text-primary"
-						title={fileMeta.file.path}
+						title={maskSecrets(fileMeta.file.path)}
 					>
 						<RowFileName path={fileMeta.file.path} name={fileMeta.name} />
 					</span>
