@@ -11,7 +11,7 @@ import {objectKeys} from "../narrow";
 export type ShortcutModifier = "cmd" | "ctrl" | "alt" | "shift";
 /** "non-mac" covers both Windows and Linux; "windows" and "linux" narrow it. */
 export type ShortcutPlatform = "mac" | "non-mac" | "windows" | "linux";
-export type ShortcutGroup = "general" | "panes" | "composer" | "terminals";
+export type ShortcutGroup = "general" | "terminal" | "panes" | "composer" | "terminals";
 
 export interface Binding
 {
@@ -471,6 +471,74 @@ export const SHORTCUTS =
 		// Upstream's `Tp` counts each Escape on its own window listener, so stop_response still sees the first.
 		sharesBindingWith: "stop_response",
 	},
+	// Terminal
+	toggle_terminal:
+	{
+		description: "Toggle terminal",
+		group: "terminal",
+		bindings: ctrlEverywhere("`", [], "Backquote"),
+		ownerSlug: "panes-terminal",
+		enabled: true,
+	},
+	new_terminal:
+	{
+		description: "New terminal",
+		group: "terminal",
+		bindings: ctrlEverywhere("`", ["shift"], "Backquote"),
+		ownerSlug: "terminal-tab-shortcuts",
+		enabled: true,
+	},
+	// Off mac, upstream binds Next/Previous terminal (⌃PgDn/⌃PgUp) only in the desktop app, so the web has no row.
+	next_terminal:
+	{
+		description: "Next terminal",
+		group: "terminal",
+		bindings: [
+			{
+				key: "]",
+				code: "BracketRight",
+				modifiers: ["ctrl", "shift"],
+				platform: "mac",
+				matchBy: "bracket",
+			},
+		],
+		ownerSlug: "terminal-tab-shortcuts",
+		enabled: true,
+	},
+	prev_terminal:
+	{
+		description: "Previous terminal",
+		group: "terminal",
+		bindings: [
+			{
+				key: "[",
+				code: "BracketLeft",
+				modifiers: ["ctrl", "shift"],
+				platform: "mac",
+				matchBy: "bracket",
+			},
+		],
+		ownerSlug: "terminal-tab-shortcuts",
+		enabled: true,
+	},
+	next_terminal_command:
+	{
+		description: "Scroll to next command in terminal",
+		group: "terminal",
+		bindings: cmdOrCtrl("arrowdown", [], "ArrowDown"),
+		ownerSlug: "terminal-command-scroll",
+		enabled: true,
+		when: "terminalCommandsMarked",
+	},
+	prev_terminal_command:
+	{
+		description: "Scroll to previous command in terminal",
+		group: "terminal",
+		bindings: cmdOrCtrl("arrowup", [], "ArrowUp"),
+		ownerSlug: "terminal-command-scroll",
+		enabled: true,
+		when: "terminalCommandsMarked",
+	},
 	// Panes
 	toggle_changes:
 	{
@@ -544,73 +612,6 @@ export const SHORTCUTS =
 		group: "panes",
 		bindings: cmdOrCtrl("l", ["shift"]),
 		ownerSlug: "composer",
-		enabled: true,
-	},
-	toggle_terminal:
-	{
-		description: "Toggle terminal",
-		group: "panes",
-		bindings: ctrlEverywhere("`", [], "Backquote"),
-		ownerSlug: "panes-terminal",
-		enabled: true,
-	},
-	next_terminal_command:
-	{
-		description: "Scroll to next command in terminal",
-		group: "panes",
-		bindings: cmdOrCtrl("arrowdown", [], "ArrowDown"),
-		ownerSlug: "terminal-command-scroll",
-		enabled: true,
-		when: "terminalCommandsMarked",
-	},
-	prev_terminal_command:
-	{
-		description: "Scroll to previous command in terminal",
-		group: "panes",
-		bindings: cmdOrCtrl("arrowup", [], "ArrowUp"),
-		ownerSlug: "terminal-command-scroll",
-		enabled: true,
-		when: "terminalCommandsMarked",
-	},
-	new_terminal:
-	{
-		description: "New terminal",
-		group: "panes",
-		bindings: ctrlEverywhere("`", ["shift"], "Backquote"),
-		ownerSlug: "terminal-tab-shortcuts",
-		enabled: true,
-	},
-	// Off mac, upstream binds Next/Previous terminal (⌃PgDn/⌃PgUp) only in the desktop app, so the web has no row.
-	next_terminal:
-	{
-		description: "Next terminal",
-		group: "panes",
-		bindings: [
-			{
-				key: "]",
-				code: "BracketRight",
-				modifiers: ["ctrl", "shift"],
-				platform: "mac",
-				matchBy: "bracket",
-			},
-		],
-		ownerSlug: "terminal-tab-shortcuts",
-		enabled: true,
-	},
-	prev_terminal:
-	{
-		description: "Previous terminal",
-		group: "panes",
-		bindings: [
-			{
-				key: "[",
-				code: "BracketLeft",
-				modifiers: ["ctrl", "shift"],
-				platform: "mac",
-				matchBy: "bracket",
-			},
-		],
-		ownerSlug: "terminal-tab-shortcuts",
 		enabled: true,
 	},
 	close_pane:

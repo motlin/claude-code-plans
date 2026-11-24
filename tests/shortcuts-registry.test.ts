@@ -452,17 +452,17 @@ describe("shortcut registry", () =>
 			"settings_search",
 			"stop_response",
 			"rewind_session",
+			"toggle_terminal",
+			"new_terminal",
+			"next_terminal",
+			"prev_terminal",
+			"next_terminal_command",
+			"prev_terminal_command",
 			"toggle_changes",
 			"toggle_changes_file_list",
 			"go_to_file_in_changes",
 			"toggle_files",
 			"attach_selection",
-			"toggle_terminal",
-			"next_terminal_command",
-			"prev_terminal_command",
-			"new_terminal",
-			"next_terminal",
-			"prev_terminal",
 			"close_pane",
 			"expand_collapse_pane",
 			"toggle_side_chat",
@@ -484,13 +484,13 @@ describe("shortcut registry", () =>
 		]);
 	});
 
-	it("registers upstream's terminal command-scroll rows right after Toggle terminal, display-only until a command is marked", () =>
+	it("registers upstream's terminal command-scroll rows after Previous terminal in the Terminal group, display-only until a command is marked", () =>
 	{
 		const ids = ["next_terminal_command", "prev_terminal_command"] as const;
 		const at = SHORTCUT_IDS.indexOf("toggle_terminal");
 		expect(
 			{
-				order: SHORTCUT_IDS.slice(at, at + 3),
+				order: SHORTCUT_IDS.slice(at, at + 7),
 				rows: ids.map((id) => (
 				{
 					description: SHORTCUTS[id].description,
@@ -502,18 +502,26 @@ describe("shortcut registry", () =>
 			},
 		).toStrictEqual(
 			{
-				order: ["toggle_terminal", "next_terminal_command", "prev_terminal_command"],
+				order: [
+					"toggle_terminal",
+					"new_terminal",
+					"next_terminal",
+					"prev_terminal",
+					"next_terminal_command",
+					"prev_terminal_command",
+					"toggle_changes",
+				],
 				rows: [
 					{
 						description: "Scroll to next command in terminal",
-						group: "panes",
+						group: "terminal",
 						when: "terminalCommandsMarked",
 						mac: ["cmd+arrowdown"],
 						windows: ["ctrl+arrowdown"],
 					},
 					{
 						description: "Scroll to previous command in terminal",
-						group: "panes",
+						group: "terminal",
 						when: "terminalCommandsMarked",
 						mac: ["cmd+arrowup"],
 						windows: ["ctrl+arrowup"],
@@ -523,9 +531,9 @@ describe("shortcut registry", () =>
 		);
 	});
 
-	it("registers upstream's terminal tab keys after the command-scroll rows: New everywhere, Next and Previous on mac only", () =>
+	it("registers upstream's terminal tab keys right after Toggle terminal: New everywhere, Next and Previous on mac only", () =>
 	{
-		const at = SHORTCUT_IDS.indexOf("prev_terminal_command");
+		const at = SHORTCUT_IDS.indexOf("toggle_terminal");
 		expect(
 			{
 				order: SHORTCUT_IDS.slice(at + 1, at + 5),
@@ -541,7 +549,7 @@ describe("shortcut registry", () =>
 			},
 		).toStrictEqual(
 			{
-				order: ["new_terminal", "next_terminal", "prev_terminal", "close_pane"],
+				order: ["new_terminal", "next_terminal", "prev_terminal", "next_terminal_command"],
 				descriptions: ["New terminal", "Next terminal", "Previous terminal"],
 				newMac: [
 					{

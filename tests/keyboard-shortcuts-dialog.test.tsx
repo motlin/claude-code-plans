@@ -355,7 +355,7 @@ describe("KeyboardShortcutsDialog", () =>
 			},
 		).toStrictEqual(
 			{
-				sections: ["General", "Panes", "Composer", "Terminals"],
+				sections: ["General", "Terminal", "Panes", "Composer", "Terminals"],
 				rows: [
 					"Search or start a session",
 					"Search",
@@ -382,15 +382,15 @@ describe("KeyboardShortcutsDialog", () =>
 					"Find previous",
 					"Stop Claude’s response",
 					"Rewind the session to an earlier message",
+					"Toggle terminal",
+					"New terminal",
+					"Next terminal",
+					"Previous terminal",
 					"Toggle changes",
 					"Toggle file list in changes or files",
 					"Go to file in changes or files",
 					"Toggle Files",
 					"Attach selection as context",
-					"Toggle terminal",
-					"New terminal",
-					"Next terminal",
-					"Previous terminal",
 					"Close pane",
 					"Expand or collapse pane",
 					"Toggle side chat",
@@ -1095,7 +1095,7 @@ describe("KeyboardShortcutsDialog search", () =>
 					"Next pane in terminal tab",
 					"Previous pane in terminal tab",
 				],
-				hidden: ["General", "Composer"],
+				hidden: ["General", "Panes", "Composer"],
 				status: '<p class="sr-only">10 shortcuts found</p>',
 				tabIndex: "0",
 			},
@@ -1116,11 +1116,11 @@ describe("KeyboardShortcutsDialog search", () =>
 		).toStrictEqual(
 			{
 				rows: [
-					"Toggle changes",
-					"Toggle file list in changes or files",
 					"New terminal",
 					"Next terminal",
 					"Previous terminal",
+					"Toggle changes",
+					"Toggle file list in changes or files",
 				],
 				status: "5 shortcuts found",
 			},
@@ -1393,8 +1393,8 @@ describe("KeyboardShortcutsDialog search", () =>
 					"Focus next page area",
 					"Jump to next prompt",
 					"Find next",
-					"Attach selection as context",
 					"Next terminal",
+					"Attach selection as context",
 					"Expand or collapse pane",
 					"Next pane in terminal tab",
 				],
@@ -1438,7 +1438,7 @@ describe("KeyboardShortcutsDialog search", () =>
 
 describe("shortcutSections", () =>
 {
-	it("groups General, Panes, Composer, Terminals and drops empty groups", () =>
+	it("groups General, Terminal, Panes, Composer, Terminals and drops empty groups", () =>
 	{
 		const allEnabled = shortcutSections(SHORTCUT_IDS, () => true);
 		const noneInComposer = shortcutSections(SHORTCUT_IDS, (id) => SHORTCUTS[id].group !== "composer");
@@ -1446,16 +1446,16 @@ describe("shortcutSections", () =>
 		expect(
 			{
 				all: allEnabled.map((section) => section.title),
-				firstComposer: allEnabled[2]?.ids[0],
-				lastComposer: allEnabled[2]?.ids.at(-1),
+				firstComposer: allEnabled[3]?.ids[0],
+				lastComposer: allEnabled[3]?.ids.at(-1),
 				noComposer: noneInComposer.map((section) => section.title),
 			},
 		).toStrictEqual(
 			{
-				all: ["General", "Panes", "Composer", "Terminals"],
+				all: ["General", "Terminal", "Panes", "Composer", "Terminals"],
 				firstComposer: "open_mode_menu",
 				lastComposer: "fork_with_prompt",
-				noComposer: ["General", "Panes", "Terminals"],
+				noComposer: ["General", "Terminal", "Panes", "Terminals"],
 			},
 		);
 	});
@@ -1687,8 +1687,8 @@ describe("terminal command-scroll rows", () =>
 		vi.restoreAllMocks();
 	});
 
-	/** The Panes rows from Toggle terminal on, each as its label and keycaps. */
-	async function terminalRows(userAgent: string, query = "", count = 3): Promise<string[]>
+	/** The Terminal section's rows (every visible row when searching), each as its label and keycaps. */
+	async function terminalRows(userAgent: string, query = ""): Promise<string[]>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
 		pressShortcutsKey(
@@ -1725,20 +1725,23 @@ describe("terminal command-scroll rows", () =>
 				),
 				query,
 			);
-		const rows = [...region.querySelectorAll(":scope > div:not([hidden]) > ul > li:not([hidden])")].map(
-			(row) => row.textContent,
+		const terminal = [...region.querySelectorAll(":scope > div")].find(
+			(section) => section.querySelector(":scope > h3:first-child")?.textContent === "Terminal",
 		);
+		const rows = [
+			...(query === ""
+				? (terminal?.querySelectorAll(":scope > ul > li") ?? [])
+				: region.querySelectorAll(":scope > div:not([hidden]) > ul > li:not([hidden])")),
+		].map((row) => row.textContent);
 		act(() =>
 		{
 			setKeyboardShortcutsOpen(false);
 		});
 		cleanup();
-		if (query !== "") return rows;
-		const at = rows.findIndex((row) => row.startsWith("Toggle terminal"));
-		return rows.slice(at, at + count);
+		return rows;
 	}
 
-	it("hides upstream's Scroll to command rows until a terminal marks a command, then lists them after Toggle terminal", async () =>
+	it("hides upstream's Scroll to command rows until a terminal marks a command, then lists them last in the Terminal section", async () =>
 	{
 		const before = await terminalRows(MAC_UA);
 		act(() =>
@@ -1758,14 +1761,19 @@ describe("terminal command-scroll rows", () =>
 					expect.stringMatching(/^Toggle terminal/),
 					expect.stringMatching(/^New terminal/),
 					expect.stringMatching(/^Next terminal/),
+					expect.stringMatching(/^Previous terminal/),
 				],
 				mac: [
 					expect.stringMatching(/^Toggle terminal/),
+					expect.stringMatching(/^New terminal/),
+					expect.stringMatching(/^Next terminal/),
+					expect.stringMatching(/^Previous terminal/),
 					expect.stringMatching(/^Scroll to next command in terminal.*⌘Command.*↓/),
 					expect.stringMatching(/^Scroll to previous command in terminal.*⌘Command.*↑/),
 				],
 				windows: [
 					expect.stringMatching(/^Toggle terminal/),
+					expect.stringMatching(/^New terminal/),
 					expect.stringMatching(/^Scroll to next command in terminal.*Ctrl.*↓/),
 					expect.stringMatching(/^Scroll to previous command in terminal.*Ctrl.*↑/),
 				],
@@ -1777,14 +1785,14 @@ describe("terminal command-scroll rows", () =>
 	// The Scroll to command rows stay listed once an earlier test marks a command, so they are set aside here.
 	const withoutScrollRows = (rows: readonly string[]) => rows.filter((row) => !row.startsWith("Scroll to"));
 
-	it("lists New, Next and Previous terminal after Toggle terminal on mac, and only New terminal off mac", async () =>
+	it("lists Toggle, New, Next and Previous terminal in the Terminal section on mac, and only Toggle and New off mac", async () =>
 	{
 		expect(
 			{
-				mac: withoutScrollRows(await terminalRows(MAC_UA, "", 7)).slice(0, 5),
+				mac: withoutScrollRows(await terminalRows(MAC_UA)),
 				windows: withoutScrollRows(
-					await terminalRows("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "", 5),
-				).slice(0, 3),
+					await terminalRows("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"),
+				),
 			},
 		).toStrictEqual(
 			{
@@ -1793,12 +1801,10 @@ describe("terminal command-scroll rows", () =>
 					expect.stringMatching(/^New terminal\s*⌃Control⇧Shift`$/),
 					expect.stringMatching(/^Next terminal\s*⌃Control⇧Shift]$/),
 					expect.stringMatching(/^Previous terminal\s*⌃Control⇧Shift\[$/),
-					expect.stringMatching(/^Close pane/),
 				],
 				windows: [
 					expect.stringMatching(/^Toggle terminal/),
 					expect.stringMatching(/^New terminal.*Ctrl.*Shift.*`/),
-					expect.stringMatching(/^Close pane/),
 				],
 			},
 		);

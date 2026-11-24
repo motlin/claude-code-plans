@@ -4,6 +4,7 @@ import {SHORTCUTS, type ShortcutGroup, type ShortcutId} from "../lib/shortcuts/r
 const SECTION_TITLES =
 {
 	general: "General",
+	terminal: "Terminal",
 	panes: "Panes",
 	composer: "Composer",
 	terminals: "Terminals",
@@ -17,7 +18,7 @@ export interface ShortcutSection
 	ids: ShortcutId[];
 }
 
-/** Registry ids grouped General → Panes → Composer → Terminals in registry order, skipping empty groups. */
+/** Registry ids grouped General → Terminal → Panes → Composer → Terminals in registry order, skipping empty groups. */
 export function shortcutSections(ids: readonly ShortcutId[], include: (id: ShortcutId) => boolean): ShortcutSection[]
 {
 	return SECTION_ORDER.map((group) => (
