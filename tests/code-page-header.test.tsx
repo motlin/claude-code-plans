@@ -316,7 +316,7 @@ describe("CodePageHeader sticky", () =>
 				],
 				observes: [["stuck-mark", "level-mark", null]],
 				lineParent: true,
-				atRest: "pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility] invisible opacity-0",
+				atRest: "pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility] duration-fast invisible opacity-0",
 				// The h-0 sentinel leaving is titleGone, not stuck: the line waits for the stuck-mark.
 				titleGone: false,
 				stuck: true,
@@ -372,7 +372,7 @@ describe("CodePageHeader sticky", () =>
 					{
 						part: "line",
 						hidden: "true",
-						cls: "pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility] invisible opacity-0",
+						cls: "pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility] duration-fast invisible opacity-0",
 					},
 				],
 			},
@@ -480,11 +480,11 @@ describe("CodePageHeader sticky", () =>
 				observes: [[true]],
 				fadeParent: true,
 				fadeHidden: "true",
-				atRest: "page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] invisible opacity-0",
+				atRest: "page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast invisible opacity-0",
 				afterScroll:
-					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] visible opacity-100",
+					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast visible opacity-100",
 				backAtTop:
-					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] invisible opacity-0",
+					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast invisible opacity-0",
 			},
 		);
 	});

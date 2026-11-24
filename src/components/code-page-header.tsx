@@ -143,11 +143,11 @@ const TABS_HEADER_ROW_CLASS = "mt-4 md:mt-6 flex flex-wrap items-center gap-x-4 
 const CONTROLS_CLASS =
 	"ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 [&[data-search-open]]:min-w-min [&[data-search-open]]:flex-nowrap @min-[640px]:[&[data-search-open]]:grow-[3] @min-[640px]:[&[data-search-open]]:basis-0 @max-[640px]:[&[data-search-open]]:basis-full @max-[640px]:[&[data-search-open]>:not([role=search])]:hidden";
 
-/** Upstream's `page-fade-t` strip; `transition-[opacity,visibility]` runs at the default 150ms (upstream's duration-fast). */
-const FADE_CLASS = "page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility]";
+/** Upstream's `page-fade-t` strip; `transition-[opacity,visibility]` runs at upstream's duration-fast (60ms). */
+const FADE_CLASS = "page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast";
 /** Upstream c193cfc9b cds Page `data-cds-part: E ? "line" : "fade"`: the panels separator, a 1px `--cds-border-line` rule. */
 const LINE_CLASS =
-	"pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility]";
+	"pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility] duration-fast";
 
 const TABS_ROW_SELECTOR = '[data-cds-part="tabs-row"]';
 const CONTROLS_SELECTOR = '[data-cds-part="controls"]';
