@@ -3496,11 +3496,10 @@ describe("Context card breakdown", () =>
 			},
 		);
 		expect(
-			[...meter.children].map((anchor) => (
+			[...meter.children].map((segment) => (
 			{
-				anchor: anchor.getAttribute("style"),
-				segment: anchor.firstElementChild?.className,
-				paint: longhandStyle(anchor.firstElementChild),
+				className: segment.className,
+				style: longhandStyle(segment),
 			})),
 		).toStrictEqual(
 			[
@@ -3512,9 +3511,8 @@ describe("Context card breakdown", () =>
 				["calc(18.191% + 1px)", "calc(3.109% - 1px)", "muted", "1px", "2px"],
 			].map(([start, width, color, radiusStart, radiusEnd]) => (
 			{
-				anchor: `inset-inline-start: ${start}; width: ${width};`,
-				segment: "absolute inset-0 forced-color-adjust-none",
-				paint: `background-color: var(--chart-${color}); border-start-start-radius: ${radiusStart}; border-end-start-radius: ${radiusStart}; border-start-end-radius: ${radiusEnd}; border-end-end-radius: ${radiusEnd};`,
+				className: "absolute inset-y-0 forced-color-adjust-none",
+				style: `inset-inline-start: ${start}; width: ${width}; background-color: var(--chart-${color}); border-start-start-radius: ${radiusStart}; border-end-start-radius: ${radiusStart}; border-start-end-radius: ${radiusEnd}; border-end-end-radius: ${radiusEnd};`,
 			})),
 		);
 	});
@@ -3556,12 +3554,7 @@ describe("Context card breakdown", () =>
 				name: /^Context window/,
 			},
 		);
-		expect(
-			[...meter.children].map((anchor) => [
-				anchor.firstElementChild?.className,
-				anchor.firstElementChild?.getAttribute("style"),
-			]),
-		).toStrictEqual([
+		expect([...meter.children].map((dot) => [dot.className, dot.getAttribute("style")])).toStrictEqual([
 			[
 				"absolute inset-y-0 start-0 rounded-full forced-color-adjust-none",
 				"width: 4px; background-color: var(--chart-categorical-1);",
@@ -3609,7 +3602,7 @@ describe("Context card breakdown", () =>
 					name: /^Context window/,
 				},
 			);
-			fireEvent.pointerEnter(meter.parentElement!);
+			fireEvent.pointerEnter(meter);
 			act(() =>
 			{
 				vi.advanceTimersByTime(300);

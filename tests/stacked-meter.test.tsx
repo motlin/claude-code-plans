@@ -98,6 +98,18 @@ describe("StackedMeter (sm/md)", () =>
 				label: root.getAttribute("aria-label"),
 				className: root.className,
 				style: root.getAttribute("style"),
+				// Upstream's root is the whole-meter trigger itself, a direct child of its row, not wrapped in an anchor span.
+				trigger: root.getAttribute("data-base-ui-tooltip-trigger"),
+				parent: root.parentElement === container,
+				// Each segment is one trigger div carrying its position and fill.
+				segments: [...root.children].map((segment) => (
+				{
+					tag: segment.tagName,
+					className: segment.className,
+					trigger: segment.getAttribute("data-base-ui-tooltip-trigger"),
+					children: segment.children.length,
+					style: segment.getAttribute("style"),
+				})),
 			},
 		).toStrictEqual(
 			{
@@ -108,6 +120,24 @@ describe("StackedMeter (sm/md)", () =>
 				className:
 					"relative w-full overflow-hidden forced-colors:outline forced-colors:outline-solid forced-colors:outline-[color:CanvasText] rounded-full outline-none focus-visible:outline-hidden focus-visible:shadow-focus",
 				style: "background-color: var(--chart-reference-tint); container-type: inline-size; height: 4px;",
+				trigger: "",
+				parent: true,
+				segments: [
+					{
+						tag: "DIV",
+						className: "absolute inset-y-0 forced-color-adjust-none",
+						trigger: "",
+						children: 0,
+						style: "inset-inline-start: calc(0% + 0px); width: calc(50% + 0px); background-color: var(--chart-categorical-1); border-block-start-radius: 2px 1px; border-block-end-radius: 2px 1px;",
+					},
+					{
+						tag: "DIV",
+						className: "absolute inset-y-0 forced-color-adjust-none",
+						trigger: "",
+						children: 0,
+						style: "inset-inline-start: calc(50% + 1px); width: calc(50% - 1px); background-color: var(--chart-categorical-2); border-block-start-radius: 1px 2px; border-block-end-radius: 1px 2px;",
+					},
+				],
 			},
 		);
 	});
@@ -257,9 +287,7 @@ describe("StackedMeter (sm/md)", () =>
 			</StackedMeterGroup>,
 		);
 		expect(
-			[...meter(container).children].map(
-				(segment) => (segment.firstElementChild as HTMLElement | null)?.style.backgroundColor,
-			),
+			[...meter(container).children].map((segment) => (segment as HTMLElement).style.backgroundColor),
 		).toStrictEqual([
 			"var(--chart-categorical-1)",
 			"var(--chart-categorical-2)",
@@ -294,7 +322,7 @@ describe("StackedMeter (sm/md)", () =>
 			</StackedMeterGroup>,
 		);
 		expect(meter(container).firstElementChild?.getAttribute("style")).toBe(
-			"inset-inline-start: calc(0% + 0px); width: calc(0.7% + 0px);",
+			"inset-inline-start: calc(0% + 0px); width: calc(0.7% + 0px); background-color: var(--chart-categorical-1); border-block-start-radius: 2px; border-block-end-radius: 2px;",
 		);
 	});
 });

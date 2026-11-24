@@ -8,6 +8,7 @@ import
 	type ReactElement,
 	type ReactNode,
 	type Ref,
+	type RefObject,
 	useCallback,
 	useEffect,
 	useId,
@@ -139,7 +140,6 @@ export function Tooltip({
 	lineClamp = false,
 	triggerIsChild = false,
 	className,
-	style,
 	children,
 }: {
 	/** The tip's text; a node (memoized by the caller, since it re-places the tip) for rich text such as `<bdi>` parts. */
@@ -223,8 +223,6 @@ export function Tooltip({
 	 */
 	triggerIsChild?: boolean;
 	className?: string;
-	/** Inline style for the anchor, e.g. a StackedMeter segment's position and width. */
-	style?: CSSProperties | undefined;
 	children: ReactElement<TriggerChildProps>;
 })
 {
@@ -590,7 +588,7 @@ export function Tooltip({
 						...childProps,
 						...composeHandlers(children.props, handlers),
 						"data-base-ui-tooltip-trigger": "",
-						ref: anchorRef,
+						ref: mergeRefs(children.props.ref, anchorRef),
 					},
 				)}
 				{tip}
@@ -600,7 +598,7 @@ export function Tooltip({
 
 	return (
 		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- closes the tooltip on click; focus and blur already open and close it from the keyboard
-		<span ref={anchorRef} className={anchorClass(className)} style={style} {...handlers}>
+		<span ref={anchorRef} className={anchorClass(className)} {...handlers}>
 			{describe || (open && markOpen) ? cloneElement(children, childProps) : children}
 			{tip}
 		</span>
@@ -633,6 +631,19 @@ type TriggerChildProps =
 	onBlur?: (event: FocusEvent<HTMLElement>) => void;
 	onClick?: (event: MouseEvent<HTMLElement>) => void;
 };
+
+/** One ref callback that sets both the child's own ref (a StackedMeter root's measuring ref) and the tooltip's anchor ref. */
+function mergeRefs(own: Ref<HTMLElement> | undefined, mine: RefObject<HTMLElement | null>): Ref<HTMLElement>
+{
+	if (own === undefined || own === null) return mine;
+	return (element) =>
+	{
+		mine.current = element;
+		if (typeof own === "function") return own(element);
+		own.current = element;
+		return undefined;
+	};
+}
 
 /** Runs the child's own handler, then the tooltip's. */
 function chain<E>(own: ((event: E) => void) | undefined, mine: ((event: E) => void) | undefined): (event: E) => void

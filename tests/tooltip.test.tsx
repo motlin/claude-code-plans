@@ -781,23 +781,6 @@ describe("tooltip group", () =>
 		);
 		expect([screen.getAllByTestId("out").length, screen.getAllByTestId("in").length]).toStrictEqual([1, 1]);
 	});
-
-	it("passes a style to the anchor", () =>
-	{
-		const {container} = render(
-			<Tooltip
-				content="Segment"
-				className="absolute! inset-y-0"
-				style={
-				{
-					insetInlineStart: "calc(2% + 1px)",
-				}}
-			>
-				<span />
-			</Tooltip>,
-		);
-		expect(container.firstElementChild?.getAttribute("style")).toBe("inset-inline-start: calc(2% + 1px);");
-	});
 });
 
 describe("<Tooltip> text-balance (upstream gp when there is no primary shortcut)", () =>

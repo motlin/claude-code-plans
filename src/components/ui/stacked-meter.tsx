@@ -433,7 +433,7 @@ export function StackedMeter({
 			const dotClass = "absolute inset-y-0 start-0 rounded-full forced-color-adjust-none";
 			if (!hasRows) return <div className={dotClass} style={dotStyle} />;
 			return (
-				<Tooltip portal content={tips[layout.index] ?? ""} maxWidth="max-w-none" className="absolute! inset-0">
+				<Tooltip triggerIsChild content={tips[layout.index] ?? ""} maxWidth="max-w-none">
 					<div className={dotClass} style={dotStyle} />
 				</Tooltip>
 			);
@@ -443,43 +443,23 @@ export function StackedMeter({
 		{
 			const series = visible[segment.index];
 			if (series === undefined) return null;
-			const position =
+			const segmentStyle =
 			{
 				insetInlineStart: `calc(${meterPercent(segment.start)}% + ${segment.seam}px)`,
 				width: `calc(${meterPercent(segment.width)}% - ${segment.seam}px)`,
-			};
-			const fill =
-			{
 				backgroundColor: series.paint,
 				borderStartStartRadius: segment.radiusStart,
 				borderEndStartRadius: segment.radiusStart,
 				borderStartEndRadius: segment.radiusEnd,
 				borderEndEndRadius: segment.radiusEnd,
 			};
-			if (!hasRows)
-			{
-				return (
-					<div
-						key={series.id}
-						className="absolute inset-y-0 forced-color-adjust-none"
-						style={
-						{
-							...position,
-							...fill,
-						}}
-					/>
-				);
-			}
+			const div = (
+				<div key={series.id} className="absolute inset-y-0 forced-color-adjust-none" style={segmentStyle} />
+			);
+			if (!hasRows) return div;
 			return (
-				<Tooltip
-					key={series.id}
-					portal
-					content={tips[segment.index] ?? ""}
-					maxWidth="max-w-none"
-					className="absolute! inset-y-0"
-					style={position}
-				>
-					<div className="absolute inset-0 forced-color-adjust-none" style={fill} />
+				<Tooltip key={series.id} triggerIsChild content={tips[segment.index] ?? ""} maxWidth="max-w-none">
+					{div}
 				</Tooltip>
 			);
 		});
@@ -564,7 +544,7 @@ export function StackedMeter({
 	);
 	if (!hasRows || lgReadout) return meter;
 	const tipped = (
-		<Tooltip multiline maxWidth="max-w-none" content={wholeTip} className="block w-full">
+		<Tooltip triggerIsChild multiline maxWidth="max-w-none" content={wholeTip}>
 			{meter}
 		</Tooltip>
 	);
