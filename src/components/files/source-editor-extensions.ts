@@ -210,22 +210,64 @@ export const sourceEditorTheme = EditorView.theme(sourceEditorThemeSpec);
 
 /* ---------- Shiki syntax colors ---------- */
 
-const setShikiMarks = StateEffect.define<DecorationSet>();
+interface ShikiState
+{
+	marks: DecorationSet;
+	/** Comment, string and regex token ranges, whose brackets are text rather than code. */
+	nonCode: DecorationSet;
+}
 
-const shikiField = StateField.define<DecorationSet>(
+const setShikiMarks = StateEffect.define<ShikiState>();
+
+const noShikiState: ShikiState =
+{
+	marks: Decoration.none,
+	nonCode: Decoration.none,
+};
+
+const shikiField = StateField.define<ShikiState>(
 	{
-		create: () => Decoration.none,
-		update: (marks, tr) =>
+		create: () => noShikiState,
+		update: (state, tr) =>
 		{
 			for (const effect of tr.effects)
 			{
 				if (effect.is(setShikiMarks)) return effect.value;
 			}
-			return tr.docChanged ? marks.map(tr.changes) : marks;
+			return tr.docChanged
+				?
+					{
+						marks: state.marks.map(tr.changes),
+						nonCode: state.nonCode.map(tr.changes),
+					}
+				: state;
 		},
-		provide: (field) => EditorView.decorations.from(field),
+		provide: (field) => EditorView.decorations.from(field, (state) => state.marks),
 	},
 );
+
+/** Shiki's `includeExplanation: "tokenType"` types (vscode-textmate's StandardTokenType) for comments, strings and regexes. */
+const NON_CODE_TOKEN_TYPES = new Set([1, 2, 3]);
+
+const nonCodeMark = Decoration.mark({});
+
+/** The ranges of comment, string and regex tokens, from Shiki's tokenType explanation. */
+function nonCodeRanges(doc: Text, tokens: readonly (readonly ThemedToken[])[]): DecorationSet
+{
+	const builder = new RangeSetBuilder<Decoration>();
+	tokens.forEach((line, index) =>
+	{
+		let from = doc.line(index + 1).from;
+		for (const token of line)
+		{
+			const to = from + token.content.length;
+			if (token.type !== undefined && NON_CODE_TOKEN_TYPES.has(token.type) && to > from && to <= doc.length)
+				builder.add(from, to, nonCodeMark);
+			from = to;
+		}
+	});
+	return builder.finish();
+}
 
 /** The Shiki marks for `tokens` over `doc`, dropped when the tokens don't fit the document. */
 export function shikiUpdate(
@@ -233,14 +275,14 @@ export function shikiUpdate(
 	tokens: readonly (readonly ThemedToken[])[] | null | undefined,
 ):
 {
-	effect: StateEffect<DecorationSet>;
+	effect: StateEffect<ShikiState>;
 	palette: string[];
 }
 {
 	if (!tokens || tokens.length > doc.lines)
 	{
 		return {
-			effect: setShikiMarks.of(Decoration.none),
+			effect: setShikiMarks.of(noShikiState),
 			palette: [],
 		};
 	}
@@ -261,7 +303,12 @@ export function shikiUpdate(
 			);
 	}
 	return {
-		effect: setShikiMarks.of(builder.finish()),
+		effect: setShikiMarks.of(
+			{
+				marks: builder.finish(),
+				nonCode: nonCodeRanges(doc, tokens),
+			},
+		),
 		palette,
 	};
 }
@@ -571,11 +618,20 @@ const bracketMarks = [0, 1, 2].map((depth) =>
 	),
 );
 
-/** Upstream's bracket pair colorizer: depth % 3 colors over the viewport, scanning from the top for depth. */
+/**
+ * Upstream's bracket pair colorizer: depth % 3 colors over the viewport, scanning from the top for depth.
+ * Like upstream's syntax-tree walk, brackets inside Shiki's comment, string and regex tokens are not code.
+ */
 function bracketDecorations(view: EditorView): DecorationSet
 {
 	const {from: viewFrom, to: viewTo} = view.viewport;
 	const builder = new RangeSetBuilder<Decoration>();
+	const nonCode = (view.state.field(shikiField, false) ?? noShikiState).nonCode.iter();
+	const isCode = (at: number): boolean =>
+	{
+		while (nonCode.value !== null && nonCode.to <= at) nonCode.next();
+		return nonCode.value === null || at < nonCode.from;
+	};
 	const stack:
 	{
 		closer: string;
@@ -590,6 +646,8 @@ function bracketDecorations(view: EditorView): DecorationSet
 			for (let index = 0; index < text.length; index += 1)
 			{
 				const char = text.charAt(index);
+				const at = position + index;
+				if (!(char in OPENERS || CLOSERS.has(char)) || !isCode(at)) continue;
 				const closer = OPENERS[char];
 				let depth: number | null = null;
 				if (closer !== undefined)
@@ -607,7 +665,6 @@ function bracketDecorations(view: EditorView): DecorationSet
 					depth = stack.pop()?.depth ?? null;
 				}
 				const mark = depth === null ? undefined : bracketMarks[depth % 3];
-				const at = position + index;
 				if (mark !== undefined && at >= viewFrom) builder.add(at, at + 1, mark);
 			}
 		}
@@ -628,7 +685,9 @@ const bracketPairPlugin = ViewPlugin.fromClass(
 
 		update(update: ViewUpdate)
 		{
-			if (update.docChanged || update.viewportChanged) this.decorations = bracketDecorations(update.view);
+			const shikiChanged = update.startState.field(shikiField, false) !== update.state.field(shikiField, false);
+			if (update.docChanged || update.viewportChanged || shikiChanged)
+				this.decorations = bracketDecorations(update.view);
 		}
 	},
 	{

@@ -323,6 +323,8 @@ export function useHighlightedLines(code: string, language: string | null): Them
 				code,
 				{
 					...SHIKI_TOKENIZE_OPTIONS,
+					// A cheap per-token comment/string/regex type, which the source editor's bracket colors skip.
+					includeExplanation: "tokenType",
 					lang: language,
 					theme: themeName,
 				},

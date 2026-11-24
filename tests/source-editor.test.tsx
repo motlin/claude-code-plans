@@ -2,6 +2,7 @@
 
 import {EditorView} from "@codemirror/view";
 import {foldCode} from "@codemirror/language";
+import type {ThemedToken} from "@shikijs/core";
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {createRef} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
@@ -736,13 +737,38 @@ describe("SourceEditor brackets and whitespace", () =>
 {
 	it("colors bracket pairs by depth only in code languages", () =>
 	{
-		const pairs = (value: string, language?: string): string[][] =>
+		const pairs = (value: string, language?: string, tokens?: ThemedToken[][]): string[][] =>
 			marks(
-				render(<SourceEditor value={value} readOnly language={language} />).container,
+				render(<SourceEditor value={value} readOnly language={language} tokens={tokens} />).container,
 				"cm-epitaxyBracketPair",
 			);
+		// Shiki's tokenType: 0 code, 1 comment, 2 string, 3 regex; brackets inside non-code tokens stay uncolored.
+		const typed = (...parts: [string, number][]): ThemedToken[][] =>
+		{
+			let offset = 0;
+			return [
+				parts.map(([content, type]) =>
+				{
+					const token =
+					{
+						content,
+						offset,
+						color: "#a",
+						fontStyle: 0,
+						type,
+					};
+					offset += content.length;
+					return token;
+				}),
+			];
+		};
 		expect([
 			pairs("f(a[b{c}])", "typescript"),
+			pairs(
+				'f("(", /* [ */ a, /{/)',
+				"typescript",
+				typed(["f(", 0], ['"("', 2], [", ", 0], ["/* [ */", 1], [" a, ", 0], ["/{/", 3], [")", 0]),
+			),
 			pairs('{"a":[1]}', "json"),
 			pairs("[a](b)", "markdown"),
 			pairs("[a](b)"),
@@ -753,6 +779,10 @@ describe("SourceEditor brackets and whitespace", () =>
 				["{", "cm-epitaxyBracketPair2"],
 				["}", "cm-epitaxyBracketPair2"],
 				["]", "cm-epitaxyBracketPair1"],
+				[")", "cm-epitaxyBracketPair0"],
+			],
+			[
+				["(", "cm-epitaxyBracketPair0"],
 				[")", "cm-epitaxyBracketPair0"],
 			],
 			[
