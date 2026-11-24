@@ -199,37 +199,3 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 		</BaseCollapsible.Root>
 	);
 }
-
-/**
- * Local-only: a turn whose thinking the CLI withheld (`thinkingDisplay: "omitted"`). Upstream draws nothing for
- * empty thinking; locally it is a label-only step reading "Thinking hidden", with no toggle and no body, the
- * duration as the row's tooltip like a settled thinking step.
- */
-export function OmittedThinkingStep({title}: {title?: string | undefined})
-{
-	const id = useId();
-	const restInk = useRestInk();
-	return (
-		<div data-cds="TurnStatusStep" data-state="done" className="flex w-full min-w-0 flex-col">
-			<div
-				data-cds-row=""
-				{...(title === undefined
-					? {}
-					:
-						{
-							title,
-						})}
-				className={`${ROW_CLASS} items-center relative isolate rounded select-none`}
-				style={TURN_STATUS_ROW_STYLE}
-			>
-				<span id={`${id}-text`} className="flex min-w-0 gap-xs items-center">
-					<span id={`${id}-label`} className="min-w-0 max-w-full">
-						<span dir="auto" className={`${LABEL_CLIP} ${restInk}`}>
-							Thinking hidden
-						</span>
-					</span>
-				</span>
-			</div>
-		</div>
-	);
-}

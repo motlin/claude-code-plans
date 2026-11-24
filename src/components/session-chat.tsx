@@ -52,7 +52,7 @@ import {formatThinkingQuote, prefillComposer, requestComposerInsert, useHasCompo
 import {hasFindingOutcomes} from "../lib/report-findings";
 import {ExternalTextLink} from "./external-text-link";
 import {ShimmerText} from "./shimmer-text";
-import {OmittedThinkingStep, ThinkingStep, TOGGLE_STRETCHED, TOGGLE_UNSTRETCHED} from "./thinking-step";
+import {ThinkingStep, TOGGLE_STRETCHED, TOGGLE_UNSTRETCHED} from "./thinking-step";
 import {FileRefTarget, ProseMarkdown} from "./file-refs";
 import {MarkdownArticle} from "./markdown-article";
 import {TruncatedContent} from "./truncated-content";
@@ -2981,10 +2981,9 @@ function toolBucketOf(block: ToolUseBlock, toolResultMap: ReadonlyMap<string, To
 function isGroupableToolOnlyAssistantLine(
 	line: SessionLine,
 	toolResultMap: ReadonlyMap<string, ToolResultInfo>,
-	showThinking: boolean,
 ): boolean
 {
-	const buckets = toolOnlyBuckets(line, toolResultMap, showThinking);
+	const buckets = toolOnlyBuckets(line, toolResultMap);
 	return buckets?.every((bucket) => bucket === "default") === true;
 }
 
@@ -2992,21 +2991,13 @@ function isGroupableToolOnlyAssistantLine(
 function isStandaloneToolOnlyAssistantLine(
 	line: SessionLine,
 	toolResultMap: ReadonlyMap<string, ToolResultInfo>,
-	showThinking: boolean,
 ): boolean
 {
-	return toolOnlyBuckets(line, toolResultMap, showThinking)?.includes("standalone") === true;
+	return toolOnlyBuckets(line, toolResultMap)?.includes("standalone") === true;
 }
 
-/**
- * The bucket of each call on a line of only tool calls and hidden blocks, else null. Withheld
- * thinking counts as hidden unless thinking is shown, where its placeholder must draw.
- */
-function toolOnlyBuckets(
-	line: SessionLine,
-	toolResultMap: ReadonlyMap<string, ToolResultInfo>,
-	showThinking: boolean,
-): ToolBucket[] | null
+/** The bucket of each call on a line of only tool calls and hidden blocks (empty thinking among them), else null. */
+function toolOnlyBuckets(line: SessionLine, toolResultMap: ReadonlyMap<string, ToolResultInfo>): ToolBucket[] | null
 {
 	if (line.type !== "assistant" || line.stopReason === "refusal" || line.stopReason === "prompt_injection_risk")
 	{
@@ -3022,10 +3013,7 @@ function toolOnlyBuckets(
 	{
 		if (b.type === "tool_use") buckets.push(toolBucketOf(b, toolResultMap));
 		else if (
-			!(
-				(b.type === "text" && !isAssistantProseBlock(b)) ||
-				(b.type === "thinking" && b.thinking.trim() === "" && !(showThinking && line.thinkingOmitted === true))
-			)
+			!((b.type === "text" && !isAssistantProseBlock(b)) || (b.type === "thinking" && b.thinking.trim() === ""))
 		)
 			return null;
 	}
@@ -3755,7 +3743,7 @@ function buildSessionListEntries(
 		for (let next = index + 1; next < lines.length; next++)
 		{
 			if (skipSet.has(next) || !isLineVisible(lineAt(next), renderProps, verbose)) continue;
-			return isGroupableToolOnlyAssistantLine(lineAt(next), renderProps.toolResultMap, renderProps.showThinking);
+			return isGroupableToolOnlyAssistantLine(lineAt(next), renderProps.toolResultMap);
 		}
 		return false;
 	};
@@ -3889,15 +3877,12 @@ function buildSessionListEntries(
 			)
 				continue;
 			if (!sameSpan(line, nextLine) || crossesHeldEntry(line.lineIndex, nextLine.lineIndex)) return false;
-			if (isStandaloneToolOnlyAssistantLine(nextLine, renderProps.toolResultMap, renderProps.showThinking))
+			if (isStandaloneToolOnlyAssistantLine(nextLine, renderProps.toolResultMap))
 			{
 				passedStandalone = true;
 				continue;
 			}
-			return (
-				passedStandalone &&
-				isGroupableToolOnlyAssistantLine(nextLine, renderProps.toolResultMap, renderProps.showThinking)
-			);
+			return passedStandalone && isGroupableToolOnlyAssistantLine(nextLine, renderProps.toolResultMap);
 		}
 		return false;
 	};
@@ -4002,7 +3987,7 @@ function buildSessionListEntries(
 			const following = lines[j];
 			const leadsRun =
 				following !== undefined &&
-				isGroupableToolOnlyAssistantLine(following, renderProps.toolResultMap, renderProps.showThinking) &&
+				isGroupableToolOnlyAssistantLine(following, renderProps.toolResultMap) &&
 				renderProps.showTools &&
 				// Stop-hook feedback belongs to no assistant span; it leads whichever run it re-prompted.
 				(notice.kind === "hook" || sameSpan(line, following)) &&
@@ -4011,7 +3996,7 @@ function buildSessionListEntries(
 				!leadsRun &&
 				following !== undefined &&
 				renderProps.showTools &&
-				isStandaloneToolOnlyAssistantLine(following, renderProps.toolResultMap, renderProps.showThinking);
+				isStandaloneToolOnlyAssistantLine(following, renderProps.toolResultMap);
 			const previousRun = besideStandalone ? reachableDefaultRun(line) : null;
 			const deferred = besideStandalone && previousRun === null && nextDefaultRunAfterStandalone(j, line);
 			// A task notification opening a run gathers the idle slow commands into it instead.
@@ -4048,10 +4033,7 @@ function buildSessionListEntries(
 		pushIdleCommands(i);
 
 		// Group consecutive tool-only assistant lines
-		if (
-			isGroupableToolOnlyAssistantLine(line, renderProps.toolResultMap, renderProps.showThinking) &&
-			renderProps.showTools
-		)
+		if (isGroupableToolOnlyAssistantLine(line, renderProps.toolResultMap) && renderProps.showTools)
 		{
 			const groupStart = i;
 			const groupIndices: number[] = [i];
@@ -4113,7 +4095,7 @@ function buildSessionListEntries(
 					continue;
 				}
 				if (
-					isGroupableToolOnlyAssistantLine(nextLine, renderProps.toolResultMap, renderProps.showThinking) &&
+					isGroupableToolOnlyAssistantLine(nextLine, renderProps.toolResultMap) &&
 					sameSpan(line, nextLine) &&
 					!hoistedCompletions.has(j)
 				)
@@ -4457,10 +4439,7 @@ function buildSessionListEntries(
 				element: renderLine(false),
 			},
 		);
-		if (
-			lastDefaultRun !== null &&
-			isStandaloneToolOnlyAssistantLine(line, renderProps.toolResultMap, renderProps.showThinking)
-		)
+		if (lastDefaultRun !== null && isStandaloneToolOnlyAssistantLine(line, renderProps.toolResultMap))
 			lastDefaultRun.standalonesAfter++;
 		i++;
 	}
@@ -5630,11 +5609,7 @@ function hasAssistantVisibleContent(line: SessionLine, showThinking: boolean, sh
 	const hasText = content.some(isAssistantProseBlock);
 	const hasThinking =
 		showThinking &&
-		content.some(
-			(b) =>
-				b.type === "thinking" &&
-				((typeof b.thinking === "string" && b.thinking.trim() !== "") || line.thinkingOmitted === true),
-		);
+		content.some((b) => b.type === "thinking" && typeof b.thinking === "string" && b.thinking.trim() !== "");
 	const hasMedia = content.some((b) => b.type === "image" || b.type === "document");
 	const hasToolUse = showTools && content.some((b) => b.type === "tool_use");
 
@@ -7301,9 +7276,7 @@ function AssistantEntry({
 		content.some(
 			(b) =>
 				isAssistantProseBlock(b) ||
-				(b.type === "thinking" &&
-					showThinking &&
-					((typeof b.thinking === "string" && b.thinking.trim() !== "") || line.thinkingOmitted === true)) ||
+				(b.type === "thinking" && showThinking && typeof b.thinking === "string" && b.thinking.trim() !== "") ||
 				b.type === "image" ||
 				b.type === "document",
 		);
@@ -7599,12 +7572,8 @@ function ContentBlock({
 	if (block.type === "thinking" && typeof block.thinking === "string")
 	{
 		if (!showThinking) return null;
-		if (!block.thinking.trim())
-		{
-			return line.thinkingOmitted === true ? (
-				<OmittedThinkingStep title={thinkingDurationTitle(line.thinkingDurationMs)} />
-			) : null;
-		}
+		// Upstream pushes no item for empty thinking, including the CLI's withheld (`thinkingDisplay: "omitted"`) text.
+		if (!block.thinking.trim()) return null;
 		const expansionKey = `${line.uuid}:thinking:${blockIndex}`;
 		return (
 			<ThinkingBlock

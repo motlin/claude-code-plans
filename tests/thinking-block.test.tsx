@@ -1148,109 +1148,32 @@ describe("thinking step, expansion across views", () =>
 
 describe("omitted and empty thinking", () =>
 {
-	it("draws omitted thinking as a label-only Thinking hidden step with the duration as the row's title", () =>
-	{
-		const container = renderThinking(
-			{
-				thinking: "",
-				thinkingDisplay: "omitted",
-				thinkingDurationMs: 871,
-			},
-		);
-		const label = row().querySelector('span[dir="auto"]');
+	// Upstream's producer pushes a thinking item only when `n.text.trim().length>0`, whatever `thinkingDisplay` says.
+	it.each(["omitted", "updates"] as const)(
+		"draws nothing for empty thinking whose display is %s",
+		(thinkingDisplay) =>
+		{
+			const container = renderThinking(
+				{
+					thinking: "",
+					thinkingDisplay,
+					thinkingDurationMs: 871,
+				},
+			);
 
-		expect(
-			{
-				cds: step().getAttribute("data-cds"),
-				state: step().getAttribute("data-state"),
-				rowTokens: hasTokens(row(), "group/step items-center select-none relative isolate rounded"),
-				title: row().getAttribute("title"),
-				label: label?.textContent,
-				labelClass: label?.className,
-				toggles: container.querySelectorAll("[data-cds-row-toggle]").length,
-				panels: container.querySelectorAll("[data-cds-row-panel]").length,
-				rail: container.querySelectorAll(".border-l-2").length,
-				italic: container.querySelectorAll(".italic").length,
-				durations: screen.queryAllByText(/^Thought for/).length,
-				copyButtons: container.querySelectorAll('button[aria-label="Copy as quote"]').length,
-			},
-		).toStrictEqual(
-			{
-				cds: "TurnStatusStep",
-				state: "done",
-				rowTokens: true,
-				title: "Thought for 0.9s",
-				label: "Thinking hidden",
-				labelClass:
-					"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-secondary",
-				toggles: 0,
-				panels: 0,
-				rail: 0,
-				italic: 0,
-				durations: 0,
-				copyButtons: 0,
-			},
-		);
-	});
-
-	it("draws the Thinking hidden step without a row title when the turn has no thinking duration", () =>
-	{
-		renderThinking(
-			{
-				thinking: "",
-				thinkingDisplay: "omitted",
-			},
-		);
-
-		expect(
-			{
-				label: row().textContent,
-				title: row().hasAttribute("title"),
-			},
-		).toStrictEqual(
-			{
-				label: "Thinking hidden",
-				title: false,
-			},
-		);
-	});
-
-	it("hides the omitted-thinking placeholder when thinking is not shown", () =>
-	{
-		renderThinking(
-			{
-				thinking: "",
-				thinkingDisplay: "omitted",
-				thinkingDurationMs: 871,
-				showThinking: false,
-			},
-		);
-
-		expect(screen.queryAllByText("Thinking hidden").length).toBe(0);
-	});
-
-	it("draws nothing for empty thinking whose display was not omitted", () =>
-	{
-		const container = renderThinking(
-			{
-				thinking: "",
-				thinkingDisplay: "updates",
-				thinkingDurationMs: 871,
-			},
-		);
-
-		expect(
-			{
-				placeholders: screen.queryAllByText("Thinking hidden").length,
-				steps: container.querySelectorAll('[data-cds="TurnStatusStep"]').length,
-			},
-		).toStrictEqual(
-			{
-				placeholders: 0,
-				steps: 0,
-			},
-		);
-	});
+			expect(
+				{
+					placeholders: screen.queryAllByText("Thinking hidden").length,
+					steps: container.querySelectorAll('[data-cds="TurnStatusStep"]').length,
+				},
+			).toStrictEqual(
+				{
+					placeholders: 0,
+					steps: 0,
+				},
+			);
+		},
+	);
 });
 
 /** Upstream c6a992d55's row-toggle focus-in selectors, nested-panel exclusion included. */

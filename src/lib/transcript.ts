@@ -182,8 +182,6 @@ const MessageLineSchema = z.object(
 			.optional(),
 		/** Whole milliseconds the model spent thinking on this assistant turn. */
 		thinkingDurationMs: z.number().optional(),
-		/** The CLI withheld this turn's thinking text (`thinkingDisplay: "omitted"`), leaving empty thinking blocks. */
-		thinkingOmitted: z.literal(true).optional(),
 		/** A user line drawn from a prompt typed while the turn ran and absorbed into it, which can't be rewound to. */
 		absorbedPrompt: z.literal(true).optional(),
 		/** The key upstream gives this user row when it differs from `uuid` (an absorbed prompt's CLI command uuid). */
@@ -2268,7 +2266,6 @@ function* processRecordBatchSteps(
 				};
 			}
 			if (record.thinkingDurationMs !== undefined) processedLine.thinkingDurationMs = record.thinkingDurationMs;
-			if (record.thinkingDisplay === "omitted") processedLine.thinkingOmitted = true;
 			// Attribution repeats on every turn of a skill/MCP block; only carry it
 			// onto the first line of each run so the UI shows one pill per block.
 			const attributionKey = JSON.stringify([

@@ -646,8 +646,8 @@ const pullRequestStateLabels =
 } satisfies Record<z.infer<typeof PullRequestStateSchema>, string>;
 
 /**
- * `thinkingDisplay` on assistant JSONL records; `omitted` draws the Thinking hidden placeholder (transcript.ts
- * `thinkingOmitted`). `summarized` thinking carries real (summarized) text, and upstream draws it like `updates`.
+ * `thinkingDisplay` on assistant JSONL records; `omitted` leaves empty thinking blocks, which draw nothing like
+ * upstream's. `summarized` thinking carries real (summarized) text, and upstream draws it like `updates`.
  */
 const thinkingDisplayChoices =
 {

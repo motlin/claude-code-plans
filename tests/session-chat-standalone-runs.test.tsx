@@ -209,12 +209,6 @@ function rows(records: unknown[], mode: TranscriptMode = "normal", showThinking 
 			row.querySelectorAll('[data-tool-row] > [role="button"], [data-tool-row] > button'),
 			(element) => element.textContent,
 		),
-		...(row.textContent.includes("Thinking hidden")
-			?
-				{
-					thinkingHidden: true,
-				}
-			: {}),
 	}));
 	cleanup();
 	return observed;
@@ -562,23 +556,10 @@ describe("omitted-thinking lines in a tool run", () =>
 	};
 	const records = [prompt, ...call(bash("one")), omittedTwo, twoResult, ...call(bash("three"))];
 
-	it("keeps the run in one group when thinking is hidden", () =>
+	// Upstream draws nothing for the empty thinking, so the stub never splits the run.
+	it.each([false, true])("keeps the run in one group when showThinking is %s", (showThinking) =>
 	{
-		expect(rows(records)).toStrictEqual([human, tool(["Ran 3 commands"])]);
-	});
-
-	it("splits the run around the Thinking hidden placeholder when thinking is shown", () =>
-	{
-		expect(rows(records, "normal", true)).toStrictEqual([
-			human,
-			tool(["Fabricated one"]),
-			{
-				perfRow: "assistant_tool",
-				tools: ["Fabricated two"],
-				thinkingHidden: true,
-			},
-			tool(["Fabricated three"]),
-		]);
+		expect(rows(records, "normal", showThinking)).toStrictEqual([human, tool(["Ran 3 commands"])]);
 	});
 });
 
