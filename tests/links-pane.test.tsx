@@ -27,6 +27,7 @@ import {jumpToMessage} from "../src/lib/jump-to-message";
 import type {SessionLinks} from "../src/lib/session-links";
 import type {SessionLine} from "../src/lib/transcript";
 import {installLocalStorage} from "./fake-storage";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/lib/clipboard", () => (
 {
@@ -40,15 +41,14 @@ vi.mock("../src/lib/jump-to-message", () => (
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showThinking: true,
-			showTools: true,
-			linkCategoryRules: [],
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				showThinking: true,
+				showTools: true,
+				linkCategoryRules: [],
+			},
+		),
 }));
 
 const SESSION_LINKS =

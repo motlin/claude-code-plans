@@ -6,18 +6,16 @@ import {inlinePathImages} from "../src/components/inline-path-images";
 import {extractInlineImagePaths, isPathInsideAllowedImageRoot} from "../src/components/inline-image-paths";
 import {SessionChat} from "../src/components/session-chat";
 import type {SessionLine} from "../src/lib/sessions";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

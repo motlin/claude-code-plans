@@ -19,6 +19,7 @@ import type {LiveSubagentNode} from "../src/lib/live-subagent-store";
 import type {Subagent} from "../src/lib/subagents";
 import {Route as SubagentsRoute} from "../src/routes/session.$id_.subagents";
 import {renderedPageTitle} from "./rendered-page-title";
+import {fakeSettings} from "./helpers/fake-settings";
 
 const ALIAS = "session_alice_100";
 const ALICE = "local-alice-100";
@@ -33,13 +34,12 @@ vi.mock("../src/hooks/use-claude-events", () => (
 }));
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			defaultSubagentView: "tree",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				defaultSubagentView: "tree",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

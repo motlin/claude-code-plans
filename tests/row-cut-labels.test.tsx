@@ -6,18 +6,17 @@ import {SessionChat} from "../src/components/session-chat";
 import {WorkingMarker} from "../src/components/working-marker";
 import {FizzyLakeContext} from "../src/lib/fizzy-lake";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: true,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				showDebug: true,
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

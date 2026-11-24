@@ -22,18 +22,16 @@ import * as measurements from "../src/lib/transcript-measurements";
 import {processTranscript} from "../src/lib/transcript";
 import type {SessionLine} from "../src/lib/sessions";
 import {entryIndex, transcriptRows, transcriptSpacerHeight} from "./dom-walk";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 // The shrinkwrap engine shares one ResizeObserver over every bubble's ancestors; keep it out of these scroll fakes.
 vi.mock("../src/hooks/use-shrinkwrap", () => (

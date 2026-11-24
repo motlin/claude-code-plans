@@ -6,18 +6,11 @@ import {SessionChat} from "../src/components/session-chat";
 import {useStepCollapseFocusReturn} from "../src/hooks/use-step-collapse-focus-return";
 import {processTranscript} from "../src/lib/transcript";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "claude-dark",
-		},
-	}),
+	useSettings: () => fakeSettings(),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

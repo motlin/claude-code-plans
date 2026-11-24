@@ -10,18 +10,16 @@ import {processTranscript} from "../src/lib/transcript";
 import {withTrailingFailedCount} from "./failed-count";
 import specimens from "./fixtures/group-label-specimens.json";
 import rowSpecimens from "./fixtures/transcript-row-specimens.json";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

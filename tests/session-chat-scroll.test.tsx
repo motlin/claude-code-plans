@@ -10,18 +10,16 @@ import {setScrollTop} from "../src/lib/scroll-setter";
 import type {SessionLine} from "../src/lib/sessions";
 import {SESSION_DOCK_COLUMN_CLASS} from "../src/components/dock-tokens";
 import {CHAT_LIST_COLUMN_CLASS} from "../src/lib/transcript-width";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 // The shrinkwrap engine shares one ResizeObserver over every bubble's ancestors; keep it out of these scroll fakes.
 vi.mock("../src/hooks/use-shrinkwrap", () => (

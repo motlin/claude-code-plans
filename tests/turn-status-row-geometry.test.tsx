@@ -5,18 +5,17 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {TURN_STATUS_ROW_GEOMETRY} from "../src/components/turn-status-row-geometry";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: true,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				showDebug: true,
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

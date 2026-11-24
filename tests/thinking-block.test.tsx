@@ -8,20 +8,18 @@ import {ThinkingStep} from "../src/components/thinking-step";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 let showDebug = false;
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "claude-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				showDebug,
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

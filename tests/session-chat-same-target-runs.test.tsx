@@ -7,18 +7,16 @@ import {FileRefsProvider} from "../src/components/file-refs-context";
 import {SessionChat} from "../src/components/session-chat";
 import {TurnWorkingContext} from "../src/components/turn-working-context";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

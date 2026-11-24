@@ -13,6 +13,8 @@ import
 import {act, cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {DesktopNotificationBridge} from "../src/components/desktop-notification-bridge";
+import type {NotificationSound} from "../src/components/settings-context";
+import {fakeSettings} from "./helpers/fake-settings";
 
 const ALICE = "session-alice";
 type Observation =
@@ -34,9 +36,10 @@ const harness = vi.hoisted(() =>
 	return {
 		listeners,
 		subscribe,
-		sound: "system",
 	};
 });
+
+let notificationSound: NotificationSound = "system";
 
 vi.mock("../src/hooks/use-claude-events", () => (
 {
@@ -47,15 +50,13 @@ vi.mock("../src/components/settings-context", async (importOriginal) =>
 	const original = await importOriginal<typeof import("../src/components/settings-context")>();
 	return {
 		...original,
-		useSettings: () => (
-		{
-			settings:
-			{
-				...original.DEFAULTS,
-				notifyPermissionRequests: true,
-				notificationSound: harness.sound,
-			},
-		}),
+		useSettings: () =>
+			fakeSettings(
+				{
+					notifyPermissionRequests: true,
+					notificationSound,
+				},
+			),
 	};
 });
 
@@ -171,7 +172,7 @@ describe("desktop notification sound", () =>
 		["none", true],
 	] as const)("with %j constructs the notification with silent %j", async (sound, silent) =>
 	{
-		harness.sound = sound;
+		notificationSound = sound;
 		await start();
 		publish("working");
 		publish("waiting");

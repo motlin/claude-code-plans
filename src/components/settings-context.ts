@@ -527,7 +527,7 @@ export function writeStoredValue<K extends keyof Settings>(key: K, value: Settin
 	);
 }
 
-interface SettingsContextValue
+export interface SettingsContextValue
 {
 	settings: Settings;
 	loaded: boolean;

@@ -8,6 +8,7 @@ import {StreamingMessage} from "../src/components/streaming-message";
 import {WaitingUserTurn} from "../src/components/waiting-user-turn";
 import {clearLanded, markLanded} from "../src/lib/landed-store";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/lib/shrinkwrap", async (importOriginal) => (
 {
@@ -26,15 +27,13 @@ vi.mock("../src/lib/shrinkwrap", async (importOriginal) => (
 }));
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: true,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				showDebug: true,
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

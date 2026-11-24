@@ -14,8 +14,8 @@ import
 import {act, cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {DEFAULTS} from "../src/components/settings-context";
 import type {ActivityState} from "../src/lib/session-state";
+import {fakeSettings} from "./helpers/fake-settings";
 
 const harness = vi.hoisted(() => (
 {
@@ -38,19 +38,13 @@ vi.mock("../src/hooks/use-claude-events", () => (
 vi.mock("../src/components/settings-context", async (importOriginal) => (
 {
 	...(await importOriginal<typeof import("../src/components/settings-context")>()),
-	useSettings: () => (
-	{
-		settings:
-		{
-			...DEFAULTS,
-			notifyCompletions: harness.alerts,
-			notifyPermissionRequests: harness.alerts,
-		},
-		loaded: true,
-		setSetting: () => undefined,
-		setVerbosity: () => undefined,
-		resetAll: () => undefined,
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				notifyCompletions: harness.alerts,
+				notifyPermissionRequests: harness.alerts,
+			},
+		),
 }));
 
 const {AttentionBadgeBridge} = await import("../src/components/attention-badge-bridge");

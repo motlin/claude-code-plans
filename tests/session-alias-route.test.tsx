@@ -31,6 +31,7 @@ import {Route as SessionRoute} from "../src/routes/session.$id";
 import {SessionChat} from "../src/components/session-chat";
 import {SessionRouteIdentity} from "../src/components/session-route-identity";
 import {renderedPageTitle} from "./rendered-page-title";
+import {fakeSettings} from "./helpers/fake-settings";
 
 // The 503 case still makes all three lookups, without sleeping through the real retry delay between them.
 timeoutManager.setTimeoutProvider(
@@ -159,10 +160,7 @@ vi.mock("../src/components/settings-context", async (importOriginal) =>
 	const actual = await importOriginal<typeof import("../src/components/settings-context")>();
 	return {
 		...actual,
-		useSettings: () => (
-		{
-			settings: actual.DEFAULTS,
-		}),
+		useSettings: () => fakeSettings(),
 	};
 });
 

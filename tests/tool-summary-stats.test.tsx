@@ -11,18 +11,16 @@ import {CHANGES_SCOPE_REQUEST_EVENT} from "../src/lib/changes-scope-request";
 import type {FileRef} from "../src/lib/file-refs";
 import {summarizeToolCalls, summarizeToolCallStats} from "../src/lib/session-utils";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: true,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "claude-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				showDebug: true,
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

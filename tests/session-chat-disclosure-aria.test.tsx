@@ -4,18 +4,11 @@ import {cleanup, fireEvent, render, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "claude-dark",
-		},
-	}),
+	useSettings: () => fakeSettings(),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

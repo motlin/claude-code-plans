@@ -10,6 +10,7 @@ import {WriteRenderer} from "../src/components/tool-renderers/write-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import {processTranscript} from "../src/lib/transcript";
 import {TOUCH_REVEAL} from "../src/lib/touch-reveal";
+import {fakeSettings} from "./helpers/fake-settings";
 
 /** The code tile's lazily loaded pierre File, as a bare `diffs-container` holding its code. */
 vi.mock("../src/components/code-tile-file", async () =>
@@ -22,13 +23,7 @@ vi.mock("../src/components/code-tile-file", async () =>
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-		},
-	}),
+	useSettings: () => fakeSettings(),
 }));
 /** The settings stub carries no code themes, so the code tile keeps its fallback background. */
 vi.mock("../src/hooks/use-code-theme-background", () => (

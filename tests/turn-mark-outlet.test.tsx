@@ -10,18 +10,16 @@ import {useMarkClaim, useMarkHeld, useMarkWords, useYieldMark} from "../src/comp
 import {TRANSCRIPT_RELEASE_END_FOLLOW_EVENT} from "../src/lib/jump-to-message";
 import {OUTLET_LATE_NOTICE_MS} from "../src/lib/turn-mark-outlet";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

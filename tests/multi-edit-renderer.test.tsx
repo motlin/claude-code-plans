@@ -7,6 +7,7 @@ import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
 import {summarizeToolCallStats} from "../src/lib/session-utils";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/tool-renderers/inline-diff", async () =>
 {
@@ -20,15 +21,7 @@ vi.mock("../src/components/tool-renderers/inline-diff", async () =>
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "claude-dark",
-		},
-	}),
+	useSettings: () => fakeSettings(),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

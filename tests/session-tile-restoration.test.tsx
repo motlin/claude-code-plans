@@ -25,6 +25,7 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {SessionTileFrame} from "../src/components/session-tile-frame";
 import type {SessionLine} from "../src/lib/sessions";
 import {ancestorWith, entryIndex, transcriptRows, transcriptSpacerHeight} from "./dom-walk";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/sidebar/index", () => (
 {
@@ -32,15 +33,12 @@ vi.mock("../src/components/sidebar/index", () => (
 }));
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

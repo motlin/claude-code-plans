@@ -6,17 +6,11 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {DiffStats} from "../src/components/tool-renderers/shared";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			verbosity: "compact",
-		},
-	}),
+	useSettings: () => fakeSettings(),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

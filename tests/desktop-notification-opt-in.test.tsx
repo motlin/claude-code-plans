@@ -48,18 +48,17 @@ vi.mock("../src/hooks/use-claude-events", () => (
 vi.mock("../src/components/settings-context", async (importOriginal) =>
 {
 	const original = await importOriginal<typeof import("../src/components/settings-context")>();
-	const settings =
-	{
-		...original.DEFAULTS,
-		notifyCompletions: false,
-		notifyPermissionRequests: false,
-	};
+	// Built eagerly for one stable identity, so import the helper here: a static import is not ready while the hoisted factory runs.
+	const {fakeSettings} = await import("./helpers/fake-settings");
+	const value = fakeSettings(
+		{
+			notifyCompletions: false,
+			notifyPermissionRequests: false,
+		},
+	);
 	return {
 		...original,
-		useSettings: () => (
-		{
-			settings,
-		}),
+		useSettings: () => value,
 	};
 });
 

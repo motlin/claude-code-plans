@@ -6,22 +6,11 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {HookSetup} from "../src/components/hook-setup";
 import {hookStatusQueryOptions} from "../src/lib/api/hooks";
 import {generateHooksConfig, hookInstallStatus} from "../src/lib/hook-config";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			capabilities:
-			{
-				sessionContextBrief:
-				{
-					enabled: false,
-				},
-			},
-		},
-	}),
+	useSettings: () => fakeSettings(),
 }));
 
 afterEach(() =>

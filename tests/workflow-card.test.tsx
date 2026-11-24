@@ -12,16 +12,11 @@ import {WorkflowCard} from "../src/components/tool-renderers/workflow-card";
 import {processTranscript} from "../src/lib/transcript";
 import type {WorkflowProgressEntry} from "../src/lib/workflow-progress";
 import type {WorkflowRun} from "../src/lib/workflow-runs";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-		},
-	}),
+	useSettings: () => fakeSettings(),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {

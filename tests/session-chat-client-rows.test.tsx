@@ -5,18 +5,16 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {appendClientRow, clearClientRows, type ClientRow} from "../src/lib/client-rows-store";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 const writeClipboardText = vi.hoisted(() => vi.fn<(text: string, html?: string) => Promise<boolean>>());
 vi.mock("../src/lib/clipboard", () => (

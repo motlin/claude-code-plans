@@ -7,6 +7,7 @@ import {JumpChips} from "../src/components/jump-chips";
 import {JumpTargetProvider} from "../src/components/jump-target-context";
 import {jumpToMessage} from "../src/lib/jump-to-message";
 import type {ResourceOccurrence} from "../src/lib/session-resources";
+import {fakeSettings} from "./helpers/fake-settings";
 
 const displaySettings = vi.hoisted(() => (
 {
@@ -16,10 +17,7 @@ const displaySettings = vi.hoisted(() => (
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings: displaySettings,
-	}),
+	useSettings: () => fakeSettings(displaySettings),
 }));
 
 vi.mock("../src/lib/jump-to-message", () => (

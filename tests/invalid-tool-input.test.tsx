@@ -8,18 +8,16 @@ import {InvalidInputRenderer} from "../src/components/tool-renderers/fallback-re
 import {buildClientToolCall, type ClientToolCall} from "../src/components/tool-renderers/types";
 import {toolLabel} from "../src/lib/tool-labels";
 import {processTranscript} from "../src/lib/transcript";
+import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
 {
-	useSettings: () => (
-	{
-		settings:
-		{
-			showDebug: false,
-			codeThemeLight: "claude-light",
-			codeThemeDark: "github-dark",
-		},
-	}),
+	useSettings: () =>
+		fakeSettings(
+			{
+				codeThemeDark: "github-dark",
+			},
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {
