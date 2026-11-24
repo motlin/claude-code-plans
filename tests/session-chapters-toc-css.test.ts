@@ -83,8 +83,20 @@ describe("session outline CSS", () =>
 		);
 	});
 
-	it("defaults the chat gutter to upstream's 32px outside line mode", () =>
+	it("defaults the chat gutter to upstream's 32px and the transcript measure to 768px outside line mode", () =>
 	{
-		expect(token(block(":root"), "--chat-gutter")).toBe("32px");
+		// Upstream html.cds-root --transcript-measure: the outline's bleed-gutter clamp() reads it; undefined, the
+		// var() is invalid at computed-value time and the rail collapses to 0px.
+		expect(
+			{
+				gutter: token(block(":root"), "--chat-gutter"),
+				measure: token(block(":root"), "--transcript-measure"),
+			},
+		).toStrictEqual(
+			{
+				gutter: "32px",
+				measure: "768px",
+			},
+		);
 	});
 });

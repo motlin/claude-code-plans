@@ -628,6 +628,8 @@ html[data-interface-font="dyslexic"]
 	--upstream-alpha-8: rgb(11 11 11 / 0.85);
 	/* Upstream .epitaxy-root --chat-gutter: the chat column's side gutter, which the session outline sits in. */
 	--chat-gutter: 32px;
+	/* Upstream html.cds-root --transcript-measure: the session outline's bleed-gutter clamp() falls back to it. */
+	--transcript-measure: 768px;
 	/* Upstream --cds-fill-warning / --cds-fill-danger(-hover) (usage ring arc at ≥75% / ≥90%; danger split button). */
 	--upstream-fill-warning: #fbb315;
 	--upstream-fill-danger: #d03b3b;
