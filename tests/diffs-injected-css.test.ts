@@ -173,7 +173,7 @@ describe("diff host bridge tokens", () =>
 				surface1: "var(--upstream-surface-1)",
 				surface2: "var(--upstream-surface-2)",
 				cursor: "pointer",
-				padMd: "8px",
+				padMd: "0.75rem",
 				modified: "var(--upstream-git-modified)",
 				selection: "var(--upstream-accent)",
 				selectionBg: "var(--upstream-fill-accent)",

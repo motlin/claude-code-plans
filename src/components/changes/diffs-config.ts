@@ -49,8 +49,10 @@ export const DIFFS_STYLE_OVERRIDES =
 	"--cds-surface-2": "var(--upstream-surface-2)",
 	// Upstream's `.cds-root` cursor token (`default` only under the desktop app's [data-platform=desktop]).
 	"--cds-cursor-interactive": "pointer",
-	// Upstream's comfortable --cds-pad-md.
-	"--cds-pad-md": "8px",
+	// Upstream's .cds-root --cds-pad-md (.75rem, no density variants any more), so the `wa` hunk separator pads
+	// 12px and its fine-pointer multi-button column is 12px. Pinned rather than inherited because the local
+	// transcript column is still a compact (8px) density scope.
+	"--cds-pad-md": "0.75rem",
 	// Upstream ca9e46d28 Q().style: the rails sheet's alt words for the hidden +/− glyphs.
 	...DIFF_WORD_STYLE,
 } as CSSProperties;
