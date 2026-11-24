@@ -161,7 +161,7 @@ export function SideChatPanel({
 		<div
 			className={
 				variant === "docked"
-					? "shrink-0 px-md pb-md flex flex-col gap-1.5"
+					? "shrink-0 px-md pb-md flex flex-col gap-2"
 					: "flex flex-col gap-2 border-t-[0.5px] border-strong p-2"
 			}
 		>

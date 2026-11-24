@@ -468,6 +468,7 @@ describe("SideChat variants", () =>
 					sidePane: root?.getAttribute("data-side-session-pane"),
 					escapeOwner: root?.getAttribute("data-escape-owner"),
 					className: root?.className,
+					composerClassName: root?.children[1]?.className,
 				},
 				note:
 				{
@@ -491,6 +492,7 @@ describe("SideChat variants", () =>
 					sidePane: "",
 					escapeOwner: "",
 					className: "epitaxy-side-chat flex h-full min-h-0 flex-col pt-md outline-none",
+					composerClassName: "shrink-0 px-md pb-md flex flex-col gap-2",
 				},
 				note:
 				{
