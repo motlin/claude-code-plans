@@ -3,10 +3,11 @@
 import {readFileSync} from "node:fs";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
 import {COMPOSER_CHIN_FRAME_CLASS, COMPOSER_CHIN_ROW_CLASS} from "../src/components/composer-tokens";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
+import {preloadUsagePopoverContext} from "../src/components/usage-popover-context-loader";
 import {customizeMcpServersQueryOptions} from "../src/lib/api/customize";
 import {POPOVER_SCROLL_BODY_CLASS} from "../src/components/ui/popover";
 import {localAccountQueryOptions} from "../src/lib/api/local-account";
@@ -20,6 +21,13 @@ import
 	submitComposer,
 } from "../src/lib/context-attach";
 import {ruleStart} from "./css-rule";
+
+// A context-mode ring starts this chunk's load on mount without awaiting it; loading it up front keeps that import from
+// landing after the file's environment is torn down (an unhandled EnvironmentTeardownError under load).
+beforeAll(async () =>
+{
+	await preloadUsagePopoverContext();
+});
 
 afterEach(() =>
 {
