@@ -131,7 +131,7 @@ export function RailChangesRow({
 						"aria-labelledby": repoLabelId,
 					})}
 				>
-					<RailGlyph glyph="ChangesPlusMinus">
+					<RailGlyph>
 						<Diff aria-hidden />
 					</RailGlyph>
 					{repoName !== undefined && (
@@ -309,11 +309,8 @@ export function RailChangesPrRow({
 					"aria-labelledby": `${titleId} ${repoId}`,
 				})}
 			>
-				{/* Upstream: the raw PR state names the glyph; the slot has no text-secondary, the inner glyph tints itself. */}
-				<span
-					className="flex size-5 shrink-0 items-center justify-center"
-					data-rail-glyph={`pull-request-${prState}`}
-				>
+				{/* Upstream: the slot has no text-secondary, the inner glyph tints itself. */}
+				<span className="flex size-5 shrink-0 items-center justify-center">
 					<span
 						role="img"
 						aria-label={GIT_PR_STATE_LABELS[state]}

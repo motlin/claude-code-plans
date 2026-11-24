@@ -54,7 +54,7 @@ export interface RemoteControlRowProps
 function RemoteControlIcon()
 {
 	return (
-		<RailGlyph glyph="Cursor">
+		<RailGlyph>
 			<MousePointer2 aria-hidden />
 		</RailGlyph>
 	);
