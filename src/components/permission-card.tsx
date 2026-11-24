@@ -1434,14 +1434,16 @@ const FOLD_LABEL_CLASS = "text-footnote text-muted-control";
 const FOLD_TEXT_CLASS =
 	"mt-1 bg-alpha-1 rounded-lg py-md px-lg text-code text-secondary whitespace-pre-wrap break-all select-text [unicode-bidi:bidi-override]";
 
-/** Upstream's fold renderer (cc32965c2 `Ox`, was `Zb`): a cds Collapsible holding lined or plain text. */
+/** Upstream's fold renderer (cc32965c2 `Ox`, was `Zb`): a cds Collapsible whose trigger sits in a flex row (17px, not a 21.5px strut line box), holding lined or plain text. */
 function PermissionFoldView({fold}: {fold: PermissionFold})
 {
 	return (
 		<Collapsible.Root defaultOpen={fold.open === true}>
-			<Collapsible.Trigger>
-				<span className={FOLD_LABEL_CLASS}>{fold.label}</span>
-			</Collapsible.Trigger>
+			<div className="flex flex-wrap items-center gap-x-sm">
+				<Collapsible.Trigger>
+					<span className={FOLD_LABEL_CLASS}>{fold.label}</span>
+				</Collapsible.Trigger>
+			</div>
 			<Collapsible.Panel>
 				{fold.lined === true ? (
 					<div className="mt-1 overflow-hidden rounded-lg bg-alpha-1">

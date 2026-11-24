@@ -7767,6 +7767,14 @@ describe("PermissionCard file change preview", () =>
 						text: child.textContent,
 					})),
 					fold: [...folds.children].map((child) => child.getAttribute("data-cds")),
+					root: [...folds.firstElementChild!.children].map((child) => (
+					{
+						tag: child.tagName,
+						className: child.getAttribute("class"),
+						children: [...child.children].map((grandchild) =>
+							grandchild === trigger ? "trigger" : grandchild.tagName,
+						),
+					})),
 					trigger:
 					{
 						text: trigger.textContent,
@@ -7817,6 +7825,19 @@ describe("PermissionCard file change preview", () =>
 						},
 					],
 					fold: ["Collapsible"],
+					root: [
+						{
+							tag: "DIV",
+							className: "flex flex-wrap items-center gap-x-sm",
+							children: ["trigger"],
+						},
+						{
+							tag: "DIV",
+							className:
+								"break-words h-[var(--cds-disclosure-panel-height)] transition-[height] duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none data-[starting-style]:h-0 data-[ending-style]:h-0 data-[starting-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[ending-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[animating]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[starting-style]:contain-layout data-[ending-style]:contain-layout data-[animating]:contain-layout [--cds-disclosure-panel-height:var(--collapsible-panel-height)]",
+							children: ["DIV"],
+						},
+					],
 					trigger:
 					{
 						text: "New cell content",
