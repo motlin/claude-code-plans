@@ -38,10 +38,16 @@ describe("SystemBanner", () =>
 					preTokens: 261187,
 					postTokens: 10827,
 					durationMs: 48788,
+					preCompactOrganizations: [
+						"ebd7baee-3a2c-46e1-af14-6a59738c0e21",
+						"0f6b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+					],
+					preCompactOrganizationsCoverStart: false,
 				},
 				lineIndex: 0,
 			},
 		);
+		expect(html).toContain("2 organizations (not since start)");
 		expect(html).toContain("Compacted session · saved 250.4K tokens");
 		expect(html).not.toContain("Conversation compacted");
 		expect(html).toContain("auto");
@@ -62,6 +68,8 @@ describe("SystemBanner", () =>
 					trigger: "manual",
 					preTokens: 180000,
 					postTokens: 9000,
+					preCompactOrganizations: ["ebd7baee-3a2c-46e1-af14-6a59738c0e21"],
+					preCompactOrganizationsCoverStart: true,
 					preservedSegment:
 					{
 						headUuid: "11111111-aaaa-4bbb-8ccc-dddddddddddd",
@@ -83,7 +91,7 @@ describe("SystemBanner", () =>
 				lineIndex: 0,
 			},
 		);
-		expect(html).toContain("2/4 messages preserved");
+		expect(html).toContain("2/4 messages preserved · 1 organization since start");
 		expect(html).toContain("head 11111111");
 		expect(html).toContain("anchor 22222222");
 		expect(html).toContain("tail 33333333");

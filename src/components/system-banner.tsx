@@ -16,6 +16,16 @@ function formatMs(ms: number): string
 }
 
 /** Headline for the error union (string, or a record with formatted/message). */
+/** "N organization(s)" the session used before compaction, qualified by whether that covers it from its start. */
+function organizationsSummary(meta: NonNullable<CompactMetadata>): string | undefined
+{
+	const orgs = meta.preCompactOrganizations;
+	if (orgs === undefined || orgs.length === 0) return undefined;
+	const count = `${orgs.length} organization${orgs.length === 1 ? "" : "s"}`;
+	if (meta.preCompactOrganizationsCoverStart === undefined) return count;
+	return meta.preCompactOrganizationsCoverStart ? `${count} since start` : `${count} (not since start)`;
+}
+
 function errorHeadline(error: SystemLine["error"]): string | undefined
 {
 	if (typeof error === "string") return error;
@@ -50,6 +60,7 @@ export function SystemBanner({line, sessionId}: {line: SystemLine; sessionId?: s
 			const meta = line.compactMetadata;
 			const preserved = meta?.preservedMessages;
 			const segment = meta?.preservedSegment;
+			const organizations = meta && organizationsSummary(meta);
 			return (
 				<Banner variant="status" label={compactBoundaryLabel(meta)} sessionId={sessionId} uuid={line.uuid}>
 					{meta && (
@@ -61,6 +72,7 @@ export function SystemBanner({line, sessionId}: {line: SystemLine; sessionId?: s
 							{meta.durationMs !== undefined && ` · ${formatMs(meta.durationMs)}`}
 							{preserved &&
 								` · ${preserved.uuids.length}/${preserved.allUuids.length} messages preserved`}
+							{organizations !== undefined && ` · ${organizations}`}
 						</span>
 					)}
 					{segment && (
