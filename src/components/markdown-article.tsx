@@ -14,7 +14,6 @@ import
 {
 	FILE_REF_ATTR,
 	MERMAID_FENCE_ATTR,
-	SESSION_CHIP_ATTR,
 	fileRefFromElement,
 	renderMarkdownWithHighlighting,
 	subscribeZonedTimes,
@@ -31,6 +30,7 @@ import {type MermaidIsland, takeOverMermaidPlaceholders} from "../lib/mermaid-pl
 import type {SessionListItem} from "../lib/api/sessions";
 import {parseSessionLinkHref, sessionChipModel, type SessionLinkTarget} from "../lib/session-link-href";
 import {SessionChipIsland} from "./session-chip-island";
+import {takeOverSessionChipHosts} from "../lib/session-chip-hosts";
 
 interface FileRefProps
 {
@@ -239,11 +239,7 @@ function useSessionChipIslands(
 	const [hosts, setHosts] = useState<HTMLElement[]>([]);
 	useLayoutEffect(() =>
 	{
-		const found =
-			article.current === null
-				? []
-				: [...article.current.querySelectorAll<HTMLElement>(`[${SESSION_CHIP_ATTR}]`)];
-		for (const host of found) host.replaceChildren();
+		const found = article.current === null ? [] : takeOverSessionChipHosts(article.current);
 		setHosts((previous) => (previous.length === 0 && found.length === 0 ? previous : found));
 	}, [article, rendered]);
 	return hosts.flatMap((host, index) =>

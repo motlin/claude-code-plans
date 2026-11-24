@@ -605,3 +605,33 @@ describe("MarkdownArticle session chip islands (T2)", () =>
 		);
 	});
 });
+
+describe("takeOverSessionChipHosts", () =>
+{
+	it("is idempotent across a hot reload: a fresh module instance keeps the chip React drew in each host", async () =>
+	{
+		const root = document.createElement("div");
+		root.innerHTML = `<span class="contents" data-session-chip="" data-session-href="/s/a" data-session-label="A"><a>server chip</a></span>`;
+		const host = root.firstElementChild as HTMLElement;
+		const first = (await import("../src/lib/session-chip-hosts")).takeOverSessionChipHosts(root);
+		const emptied = host.innerHTML;
+		host.innerHTML = "<a>island chip</a>";
+		vi.resetModules();
+		const second = (await import("../src/lib/session-chip-hosts")).takeOverSessionChipHosts(root);
+		expect(
+			{
+				first,
+				emptied,
+				second,
+				drawn: host.innerHTML,
+			},
+		).toStrictEqual(
+			{
+				first: [host],
+				emptied: "",
+				second: [host],
+				drawn: "<a>island chip</a>",
+			},
+		);
+	});
+});
