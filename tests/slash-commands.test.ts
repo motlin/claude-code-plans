@@ -1548,7 +1548,7 @@ describe("cliTwinCommands", () =>
 	const effortTwin: SlashCommand =
 	{
 		name: "effort",
-		description: "Set effort level for model usage",
+		description: "Set the model's effort level",
 		source: "builtin",
 		argumentHint: "[low|medium|high|xhigh|max|auto]",
 		shadowsHost: true,
@@ -1607,6 +1607,23 @@ describe("cliTwinCommands", () =>
 						fastListed: true,
 					},
 				),
+				refreshed: cliTwinCommands(
+					["effort", "rewind", "btw", "plan", "status"].map((name) => (
+					{
+						name,
+						description: "host",
+						source: "builtin" as const,
+						hostHandled: true,
+					})),
+					{
+						effortLevels: levels,
+						fastListed: true,
+					},
+				).map(({name, description}) => (
+				{
+					name,
+					description,
+				})),
 			},
 		).toStrictEqual(
 			{
@@ -1629,6 +1646,28 @@ describe("cliTwinCommands", () =>
 						description: "Show session cost, plan usage, and activity stats",
 						source: "builtin",
 						shadowsHost: true,
+					},
+				],
+				refreshed: [
+					{
+						name: "effort",
+						description: "Set the model's effort level",
+					},
+					{
+						name: "rewind",
+						description: "Restore earlier code, conversation, or both",
+					},
+					{
+						name: "btw",
+						description: "Ask a side question without interrupting Claude",
+					},
+					{
+						name: "plan",
+						description: "Turn on plan mode or view the plan",
+					},
+					{
+						name: "status",
+						description: "Show version, account, model, MCP servers, and setup warnings",
 					},
 				],
 			},

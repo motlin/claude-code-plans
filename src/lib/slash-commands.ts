@@ -513,7 +513,7 @@ export function isKnownSlashCommand(name: string, slashCommands: readonly SlashC
 }
 
 /**
- * The local interactive CLI's (2.1.319) own rows for names the web app may intercept. Cloud sessions list the
+ * The local interactive CLI's (2.1.330) own rows for names the web app may intercept. Cloud sessions list the
  * non-interactive copy instead. Twins carry no aliases, as upstream's do. The strings were read from the binary with
  * `rg -ao '.{0,250}name:"<n>".{0,700}' <binary> | grep 'type:"local'`; effort's hint is computed per model.
  */
@@ -534,7 +534,7 @@ export const CLI_TWIN_COPY: Readonly<
 	},
 	effort:
 	{
-		description: "Set effort level for model usage",
+		description: "Set the model's effort level",
 	},
 	fast:
 	{
@@ -547,7 +547,7 @@ export const CLI_TWIN_COPY: Readonly<
 	},
 	rewind:
 	{
-		description: "Restore the code and/or conversation to a previous point",
+		description: "Restore earlier code, conversation, or both",
 	},
 	workflows:
 	{
@@ -555,7 +555,7 @@ export const CLI_TWIN_COPY: Readonly<
 	},
 	btw:
 	{
-		description: "Ask a quick side question without interrupting the main conversation",
+		description: "Ask a side question without interrupting Claude",
 		argumentHint: "[question]",
 	},
 	usage:
@@ -574,7 +574,7 @@ export const CLI_TWIN_COPY: Readonly<
 	},
 	plan:
 	{
-		description: "Enable plan mode or view the current session plan",
+		description: "Turn on plan mode or view the plan",
 		argumentHint: "[open|<description>]",
 	},
 	skills:
@@ -583,7 +583,7 @@ export const CLI_TWIN_COPY: Readonly<
 	},
 	status:
 	{
-		description: "Show Claude Code status including version, model, account, API connectivity, and tool statuses",
+		description: "Show version, account, model, MCP servers, and setup warnings",
 	},
 	// memory and mcp read from CLI 2.1.326.
 	memory:

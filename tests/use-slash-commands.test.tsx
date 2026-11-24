@@ -604,7 +604,7 @@ describe("useSlashCommands", () =>
 				effortTwin:
 				{
 					name: "effort",
-					description: "Set effort level for model usage",
+					description: "Set the model's effort level",
 					source: "builtin",
 					argumentHint: "[low|medium|high|xhigh|max|auto]",
 					shadowsHost: true,
