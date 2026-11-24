@@ -1,5 +1,4 @@
 import type {CustomizeTarget} from "../components/customize/customize-navigation";
-import {assertNever} from "./assert-never";
 import {customizeSectionLabels, settingsTabLabels} from "./schema-choices";
 import {type CustomizeSection, type SettingsTab, SettingsTabSchema} from "./settings-hash";
 import {type SettingsNavMemberKey, type SettingsSearchName, settingsSearchNames} from "./settings-nav";
@@ -271,38 +270,26 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 	},
 ];
 
-/** A Customize section as a search section (upstream's `customize-*` section ids). */
-export type CustomizeSearchSection = `customize-${CustomizeSection}`;
+/**
+ * The one Customize search section. Upstream's unified plugins UI folds Skills and Connectors into Plugins
+ * (`an`/`_n`), so every Customize row and both folded section names live under `customize-plugins`.
+ */
+export type CustomizeSearchSection = "customize-plugins";
 
-/** Every section the Settings search lists: the settings tabs, then Skills, Connectors and Plugins. */
+/** Every section the Settings search lists: the settings tabs, then Plugins. */
 export type SettingsSearchSection = SettingsTab | CustomizeSearchSection;
 
-/** The Customize search sections in nav order. */
-const CUSTOMIZE_SEARCH_SECTIONS = [
-	"customize-skills",
-	"customize-connectors",
-	"customize-plugins",
-] as const satisfies readonly CustomizeSearchSection[];
+const CUSTOMIZE_SEARCH_SECTION: CustomizeSearchSection = "customize-plugins";
+
+/** The Customize section the Plugins search section (its hit and "+N more") opens. */
+export const CUSTOMIZE_SEARCH_TARGET_SECTION: CustomizeSection = "plugins";
+
+/** The folded sections' names, which find Plugins as a via-hit (upstream `shownSectionNames`/`alsoFoundBy`). */
+const CUSTOMIZE_FOLDED_SECTION_NAMES = ["Skills", "Connectors"] as const;
 
 export function isCustomizeSearchSection(section: SettingsSearchSection): section is CustomizeSearchSection
 {
-	return section.startsWith("customize-");
-}
-
-/** The Customize section a `customize-*` search section opens. */
-export function customizeSectionOf(section: CustomizeSearchSection): CustomizeSection
-{
-	switch (section)
-	{
-		case "customize-skills":
-			return "skills";
-		case "customize-connectors":
-			return "connectors";
-		case "customize-plugins":
-			return "plugins";
-		default:
-			return assertNever(section);
-	}
+	return section === CUSTOMIZE_SEARCH_SECTION;
 }
 
 /** One searchable Customize row: a skill, custom command, connector, plugin or plugin skill. */
@@ -319,7 +306,8 @@ export interface CustomizeIndexEntry
 	collapseKey?: string;
 }
 
-export type CustomizeSearchIndex = Readonly<Record<CustomizeSearchSection, readonly CustomizeIndexEntry[]>>;
+/** Every Customize row, in upstream's merged order: connectors, skills and commands, then plugins. */
+export type CustomizeSearchIndex = readonly CustomizeIndexEntry[];
 
 /**
  * Extra words that find a whole section (upstream's per-section keyword map `vn`). A keyword-only hit
@@ -330,9 +318,8 @@ export const SETTINGS_SECTION_KEYWORDS: Partial<Record<SettingsSearchSection, re
 	usage: ["overage", "extra usage", "spend limit", "usage credits"],
 	"claude-config": ["settings.json"],
 	application: ["herdr", "tmux"],
-	"customize-connectors": ["mcp", "integrations", "tools"],
-	"customize-skills": ["custom instructions", "agent skills"],
-	"customize-plugins": ["marketplace", "extensions"],
+	// Upstream `an`: Plugins' keywords, then the folded Connectors section's.
+	"customize-plugins": ["marketplace", "extensions", "mcp", "integrations", "tools"],
 };
 
 /**
@@ -434,7 +421,7 @@ const NAV_SEARCH_NAMES: SettingsSearchNames = settingsSearchNames();
  */
 export function settingsSectionName(tab: SettingsSearchSection): string
 {
-	if (isCustomizeSearchSection(tab)) return customizeSectionLabels[customizeSectionOf(tab)];
+	if (isCustomizeSearchSection(tab)) return customizeSectionLabels[CUSTOMIZE_SEARCH_TARGET_SECTION];
 	return NAV_SEARCH_NAMES[tab]?.name ?? settingsTabLabels[tab];
 }
 
@@ -530,8 +517,8 @@ function rankRows<T extends SettingsSearchEntry>(
 }
 
 /**
- * Every section that matches `query`, by score then nav order: the settings tabs, then (given their index)
- * Skills, Connectors and Plugins. A section renamed by its nav row ranks by the new name, then (for 2+
+ * Every section that matches `query`, by score then nav order: the settings tabs, then (given its index)
+ * Plugins. A section renamed by its nav row ranks by the new name, then (for 2+
  * character queries) by its aliases; a row titled like the new name is dropped.
  */
 export function rankSettingsSections(
@@ -556,14 +543,12 @@ export function rankSettingsSections(
 	const customizeSections =
 		customize === undefined
 			? []
-			: CUSTOMIZE_SEARCH_SECTIONS.flatMap((tab) =>
-					scoreSection(
-						query,
-						tab,
-						settingsSectionName(tab),
-						[],
-						rankRows(customize[tab], (entry) => rankSettingsLabel(query, entry.searchText ?? entry.title)),
-					),
+			: scoreSection(
+					query,
+					CUSTOMIZE_SEARCH_SECTION,
+					settingsSectionName(CUSTOMIZE_SEARCH_SECTION),
+					CUSTOMIZE_FOLDED_SECTION_NAMES,
+					rankRows(customize, (entry) => rankSettingsLabel(query, entry.searchText ?? entry.title)),
 				);
 	return [...settings, ...customizeSections].toSorted((a, b) => a.score - b.score);
 }
@@ -749,37 +734,6 @@ function layoutSection(
 }
 
 /**
- * Upstream's Skills → Plugins dedupe: lay out Skills alone, then drop from Plugins every row whose target
- * Skills shows. Plugins, when found only by those rows, drops out.
- */
-function withoutSkillsShownInPlugins(
-	sections: readonly RankedSettingsSection[],
-	short: boolean,
-	expanded: ReadonlySet<SettingsSearchSection>,
-): readonly RankedSettingsSection[]
-{
-	const skills = sections.find((section) => section.tab === "customize-skills");
-	if (skills === undefined) return sections;
-	const shownTargets = new Set(
-		layoutSection(skills, short, expanded, new Set()).flatMap((row) =>
-			row.kind !== "more" && row.target !== undefined && row.rowSlug !== undefined ? [row.rowSlug] : [],
-		),
-	);
-	return sections.flatMap((section) =>
-	{
-		if (section.tab !== "customize-plugins") return [section];
-		const rows = section.rows.filter((row) => !shownTargets.has(row.entry.rowSlug));
-		if (rows.length === 0 && section.score >= ROW_SCORE_BASE && section.score < KEYWORD_SCORE) return [];
-		return [
-			{
-				...section,
-				rows,
-			},
-		];
-	});
-}
-
-/**
  * Upstream's `gn` over ranked sections. A 1-character query gives one hit per section with its
  * first matching row (or keyword) on a via line. Longer queries give a section-name match, or a
  * section with several matching rows, a hit then up to three children and "+N more" (all children
@@ -796,9 +750,7 @@ export function layoutSettingsResultRows(
 {
 	const short = normalizeSettingsQuery(query).length < MIN_CHILD_QUERY_LENGTH;
 	const shown = new Set<string>();
-	return withoutSkillsShownInPlugins(sections, short, expanded).flatMap((section) =>
-		layoutSection(section, short, expanded, shown),
-	);
+	return sections.flatMap((section) => layoutSection(section, short, expanded, shown));
 }
 
 /** The popover rows for `query`, with the sections in `expanded` showing every child. */

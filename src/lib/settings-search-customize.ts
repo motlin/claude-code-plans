@@ -40,10 +40,16 @@ function pluginSkillText(
 	};
 }
 
+/** Rows for the same plugin skill name show once (upstream `collapseKey`). */
+function pluginSkillCollapseKey(skill: string): string
+{
+	return `plugin-skill\0${skill.toLowerCase()}`;
+}
+
 /**
- * Upstream's Customize rows in the Settings search (`xn`), from the local data: Skills lists every skill
- * (plugin skills as "skill · plugin") and custom command, Connectors every MCP server and claude.ai connector,
- * and Plugins every plugin then every plugin skill, which collapse by skill name.
+ * Upstream's Customize rows in the Settings search (`xn`, folded by `an`/`_n` into one Plugins section), from
+ * the local data: every MCP server and claude.ai connector, every skill (plugin skills as "skill · plugin") and
+ * custom command, then every plugin and plugin skill. Plugin skills collapse by skill name.
  */
 export function buildCustomizeIndex(sources: CustomizeSearchSources): CustomizeSearchIndex
 {
@@ -51,12 +57,17 @@ export function buildCustomizeIndex(sources: CustomizeSearchSources): CustomizeS
 	{
 		rowSlug: `skill:${skill.id}`,
 		...(skill.source === "plugin"
-			? pluginSkillText(skill.name, skill.sourceLabel)
+			?
+				{
+					...pluginSkillText(skill.name, skill.sourceLabel),
+					target: skillTarget(skill.id),
+					collapseKey: pluginSkillCollapseKey(skill.name),
+				}
 			:
 				{
 					title: skill.name,
+					target: skillTarget(skill.id),
 				}),
-		target: skillTarget(skill.id),
 	}));
 	const commands = commandRows(sources.commands, "all", undefined).map((row): CustomizeIndexEntry => (
 	{
@@ -107,19 +118,15 @@ export function buildCustomizeIndex(sources: CustomizeSearchSources): CustomizeS
 	const pluginSkills = sources.plugins.flatMap((plugin) =>
 		plugin.skills.map((skill): CustomizeIndexEntry =>
 		{
-			// The same id the skills inventory gives this plugin skill, so Skills and Plugins rows compare equal.
+			// The same id the skills inventory gives this plugin skill.
 			const id = `plugin:${plugin.id}:${skill.name}`;
 			return {
 				rowSlug: `skill:${id}`,
 				...pluginSkillText(skill.name, plugin.name),
 				target: skillTarget(id),
-				collapseKey: `plugin-skill\0${skill.name.toLowerCase()}`,
+				collapseKey: pluginSkillCollapseKey(skill.name),
 			};
 		}),
 	);
-	return {
-		"customize-skills": [...skills, ...commands],
-		"customize-connectors": [...servers, ...claudeAi],
-		"customize-plugins": [...plugins, ...pluginSkills],
-	};
+	return [...servers, ...claudeAi, ...skills, ...commands, ...plugins, ...pluginSkills];
 }

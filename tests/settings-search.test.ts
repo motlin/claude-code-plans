@@ -345,9 +345,7 @@ describe("SETTINGS_SECTION_KEYWORDS", () =>
 				usage: ["overage", "extra usage", "spend limit", "usage credits"],
 				"claude-config": ["settings.json"],
 				application: ["herdr", "tmux"],
-				"customize-connectors": ["mcp", "integrations", "tools"],
-				"customize-skills": ["custom instructions", "agent skills"],
-				"customize-plugins": ["marketplace", "extensions"],
+				"customize-plugins": ["marketplace", "extensions", "mcp", "integrations", "tools"],
 			},
 		);
 	});
@@ -1109,114 +1107,116 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 		tab: "overview" as const,
 	});
 
-	it("indexes skills, commands, connectors and plugins under the three sections", () =>
+	it("indexes connectors, skills, commands and plugins under the one Plugins section", () =>
 	{
-		expect(index).toStrictEqual(
+		const fixSkill = (plugin: string) => (
+		{
+			rowSlug: `skill:plugin:${plugin}@market:fix`,
+			title: `fix · ${plugin}`,
+			searchText: `fix ${plugin}`,
+			target: skillTarget(`plugin:${plugin}@market:fix`),
+			collapseKey: "plugin-skill\0fix",
+		});
+		expect(index).toStrictEqual([
 			{
-				"customize-skills": [
+				rowSlug: "connector:dXNlcjpjbG91ZGZsYXJl",
+				title: "cloudflare",
+				target:
+				{
+					kind: "connector",
+					slug: "dXNlcjpjbG91ZGZsYXJl",
+				},
+			},
+			{
+				rowSlug: "list:connectors",
+				title: "Gmail",
+				target:
+				{
+					kind: "list",
+					section: "connectors",
+				},
+			},
+			{
+				rowSlug: "skill:personal:deep-research",
+				title: "deep-research",
+				target: skillTarget("personal:deep-research"),
+			},
+			{
+				rowSlug: "skill:project:p1:review",
+				title: "review",
+				target: skillTarget("project:p1:review"),
+			},
+			{
+				rowSlug: "skill:project:p1:Theme",
+				title: "Theme",
+				target: skillTarget("project:p1:Theme"),
+			},
+			fixSkill("build"),
+			{
+				rowSlug: "command:global:deploy.md",
+				title: "/deploy",
+				target:
+				{
+					kind: "command",
+					source: "global",
+					filename: "deploy.md",
+				},
+			},
+			{
+				rowSlug: "plugin:build@market",
+				title: "build",
+				target:
+				{
+					kind: "plugin",
+					id: "build@market",
+					tab: "overview",
+				},
+			},
+			{
+				rowSlug: "plugin:ops@market",
+				title: "ops",
+				target:
+				{
+					kind: "plugin",
+					id: "ops@market",
+					tab: "overview",
+				},
+			},
+			fixSkill("build"),
+			fixSkill("ops"),
+		]);
+	});
+
+	it("finds the Plugins section by its folded Skills and Connectors names", () =>
+	{
+		expect(
+			{
+				skills: customizeRows("skills"),
+				connectors: customizeRows("connectors"),
+				agentSkills: buildSettingsResultRows("agent skills", new Set(), index),
+			},
+		).toStrictEqual(
+			{
+				skills: [
 					{
-						rowSlug: "skill:personal:deep-research",
-						title: "deep-research",
-						target: skillTarget("personal:deep-research"),
-					},
-					{
-						rowSlug: "skill:project:p1:review",
-						title: "review",
-						target: skillTarget("project:p1:review"),
-					},
-					{
-						rowSlug: "skill:project:p1:Theme",
-						title: "Theme",
-						target: skillTarget("project:p1:Theme"),
-					},
-					{
-						rowSlug: "skill:plugin:build@market:fix",
-						title: "fix · build",
-						searchText: "fix build",
-						target: skillTarget("plugin:build@market:fix"),
-					},
-					{
-						rowSlug: "command:global:deploy.md",
-						title: "/deploy",
-						target:
-						{
-							kind: "command",
-							source: "global",
-							filename: "deploy.md",
-						},
-					},
-				],
-				"customize-connectors": [
-					{
-						rowSlug: "connector:dXNlcjpjbG91ZGZsYXJl",
-						title: "cloudflare",
-						target:
-						{
-							kind: "connector",
-							slug: "dXNlcjpjbG91ZGZsYXJl",
-						},
-					},
-					{
-						rowSlug: "list:connectors",
-						title: "Gmail",
-						target:
-						{
-							kind: "list",
-							section: "connectors",
-						},
-					},
-				],
-				"customize-plugins": [
-					{
-						rowSlug: "plugin:build@market",
-						title: "build",
-						target:
-						{
-							kind: "plugin",
-							id: "build@market",
-							tab: "overview",
-						},
-					},
-					{
-						rowSlug: "plugin:ops@market",
-						title: "ops",
-						target:
-						{
-							kind: "plugin",
-							id: "ops@market",
-							tab: "overview",
-						},
-					},
-					{
-						rowSlug: "skill:plugin:build@market:fix",
-						title: "fix · build",
-						searchText: "fix build",
-						target: skillTarget("plugin:build@market:fix"),
-						collapseKey: "plugin-skill\0fix",
-					},
-					{
-						rowSlug: "skill:plugin:ops@market:fix",
-						title: "fix · ops",
-						searchText: "fix ops",
-						target: skillTarget("plugin:ops@market:fix"),
-						collapseKey: "plugin-skill\0fix",
+						kind: "hit",
+						tab: "customize-plugins",
+						via: "Skills",
 					},
 				],
+				connectors: [
+					{
+						kind: "hit",
+						tab: "customize-plugins",
+						via: "Connectors",
+					},
+				],
+				agentSkills: [],
 			},
 		);
 	});
 
-	it("lists a name-matched Customize section with only its matching rows", () =>
-	{
-		expect(customizeRows("skills")).toStrictEqual([
-			{
-				kind: "hit",
-				tab: "customize-skills",
-			},
-		]);
-	});
-
-	it("caps several matching skills at three children and a more row, ties in index order", () =>
+	it("caps several matching rows at three children and a more row, ties in index order", () =>
 	{
 		const many = buildCustomizeIndex(
 			{
@@ -1230,89 +1230,96 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 		const child = (name: string) => (
 		{
 			kind: "child",
-			tab: "customize-skills",
+			tab: "customize-plugins",
 			rowSlug: `skill:personal:${name}`,
 			title: name,
 			target: skillTarget(`personal:${name}`),
 		});
 		expect(
-			buildSettingsResultRows("re", new Set(), many).filter((row) => row.tab === "customize-skills"),
+			buildSettingsResultRows("re", new Set(), many).filter((row) => row.tab === "customize-plugins"),
 		).toStrictEqual([
 			{
 				kind: "hit",
-				tab: "customize-skills",
+				tab: "customize-plugins",
 			},
 			child("rebase"),
 			child("refactor"),
 			child("release"),
 			{
+				// review (prefix) and cloudflare (compact substring, rank 3).
 				kind: "more",
-				tab: "customize-skills",
-				count: 1,
+				tab: "customize-plugins",
+				count: 2,
 			},
 		]);
 	});
 
-	it("drops a plugin skill shown under Skills from Plugins and collapses same-named plugin skills", () =>
+	it("collapses same-named plugin skills into one row", () =>
 	{
 		expect(customizeRows("fix")).toStrictEqual([
 			{
 				kind: "hit",
-				tab: "customize-skills",
+				tab: "customize-plugins",
 				via: "fix · build",
 				rowSlug: "skill:plugin:build@market:fix",
 				target: skillTarget("plugin:build@market:fix"),
-			},
-			{
-				kind: "hit",
-				tab: "customize-plugins",
-				via: "fix · ops",
-				rowSlug: "skill:plugin:ops@market:fix",
-				target: skillTarget("plugin:ops@market:fix"),
 			},
 		]);
 	});
 
 	it("finds a plugin and a connector by name", () =>
 	{
-		// The exact plugin name (score 5) sorts before the word-start skill match (score 7).
-		expect(customizeRows("build")).toStrictEqual([
+		const pluginTarget =
+		{
+			kind: "plugin",
+			id: "build@market",
+			tab: "overview",
+		} as const;
+		expect(
 			{
-				kind: "hit",
-				tab: "customize-plugins",
-				via: "build",
-				rowSlug: "plugin:build@market",
-				target:
-				{
-					kind: "plugin",
-					id: "build@market",
-					tab: "overview",
-				},
+				build: customizeRows("build"),
+				cloud: customizeRows("cloud"),
 			},
+		).toStrictEqual(
 			{
-				kind: "hit",
-				tab: "customize-skills",
-				via: "fix · build",
-				rowSlug: "skill:plugin:build@market:fix",
-				target: skillTarget("plugin:build@market:fix"),
+				build: [
+					{
+						kind: "hit",
+						tab: "customize-plugins",
+					},
+					{
+						kind: "child",
+						tab: "customize-plugins",
+						rowSlug: "plugin:build@market",
+						title: "build",
+						target: pluginTarget,
+					},
+					{
+						kind: "child",
+						tab: "customize-plugins",
+						rowSlug: "skill:plugin:build@market:fix",
+						title: "fix · build",
+						target: skillTarget("plugin:build@market:fix"),
+					},
+				],
+				cloud: [
+					{
+						kind: "hit",
+						tab: "customize-plugins",
+						via: "cloudflare",
+						rowSlug: "connector:dXNlcjpjbG91ZGZsYXJl",
+						target:
+						{
+							kind: "connector",
+							slug: "dXNlcjpjbG91ZGZsYXJl",
+						},
+					},
+				],
 			},
-		]);
-		expect(customizeRows("cloud")).toStrictEqual([
-			{
-				kind: "hit",
-				tab: "customize-connectors",
-				via: "cloudflare",
-				rowSlug: "connector:dXNlcjpjbG91ZGZsYXJl",
-				target:
-				{
-					kind: "connector",
-					slug: "dXNlcjpjbG91ZGZsYXJl",
-				},
-			},
-		]);
+		);
 	});
 
-	it("keeps a label shown in a settings tab under Skills too", () =>
+	it("keeps a label shown in a settings tab under Plugins too", () =>
 	{
 		expect(buildSettingsResultRows("theme", new Set(), index)).toStrictEqual([
 			{
@@ -1323,7 +1330,7 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 			},
 			{
 				kind: "hit",
-				tab: "customize-skills",
+				tab: "customize-plugins",
 				via: "Theme",
 				rowSlug: "skill:project:p1:Theme",
 				target: skillTarget("project:p1:Theme"),
@@ -1331,38 +1338,43 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 		]);
 	});
 
-	it("gives a 1-character query one via-hit per Customize section", () =>
+	it("gives a 1-character query one via-hit for Plugins", () =>
 	{
 		expect(customizeRows("f").map((row) => [row.kind, row.tab, "via" in row ? row.via : undefined])).toStrictEqual([
-			["hit", "customize-skills", "fix · build"],
-			["hit", "customize-plugins", "fix · ops"],
-			// cloudflare matches mid-word (rank 3), so Connectors sorts after the prefix matches.
-			["hit", "customize-connectors", "cloudflare"],
+			["hit", "customize-plugins", "fix · build"],
 		]);
 	});
 
-	it("finds Customize sections by upstream's keywords", () =>
+	it("finds Plugins by upstream's merged keywords", () =>
 	{
-		expect(buildSettingsResultRows("marketplace", new Set(), index)).toStrictEqual([
+		const keywordHit = (via: string) => [
 			{
 				kind: "hit",
 				tab: "customize-plugins",
-				via: "marketplace",
+				via,
 			},
-		]);
-		expect(buildSettingsResultRows("mcp", new Set(), index)).toStrictEqual([
+		];
+		expect(
 			{
-				kind: "hit",
-				tab: "ai-features",
-				via: "Read-only MCP server",
-				rowSlug: "read-only-mcp-server",
+				marketplace: buildSettingsResultRows("marketplace", new Set(), index),
+				integrations: buildSettingsResultRows("integrations", new Set(), index),
+				mcp: buildSettingsResultRows("mcp", new Set(), index),
 			},
+		).toStrictEqual(
 			{
-				kind: "hit",
-				tab: "customize-connectors",
-				via: "mcp",
+				marketplace: keywordHit("marketplace"),
+				integrations: keywordHit("integrations"),
+				mcp: [
+					{
+						kind: "hit",
+						tab: "ai-features",
+						via: "Read-only MCP server",
+						rowSlug: "read-only-mcp-server",
+					},
+					...keywordHit("mcp"),
+				],
 			},
-		]);
+		);
 	});
 });
 

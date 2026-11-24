@@ -14,7 +14,7 @@ import type {CustomizeSection, SettingsTab} from "../../lib/settings-hash";
 import
 {
 	buildSettingsResultRows,
-	customizeSectionOf,
+	CUSTOMIZE_SEARCH_TARGET_SECTION,
 	isCustomizeSearchSection,
 	normalizeSettingsQuery,
 	type SettingsResultRow,
@@ -84,7 +84,7 @@ export type SettingsSearchChoice =
 function sectionIcon(section: SettingsSearchSection)
 {
 	return isCustomizeSearchSection(section)
-		? CUSTOMIZE_SECTION_ICONS[customizeSectionOf(section)]
+		? CUSTOMIZE_SECTION_ICONS[CUSTOMIZE_SEARCH_TARGET_SECTION]
 		: SETTINGS_TAB_ICONS[section];
 }
 
@@ -297,7 +297,7 @@ export function SettingsSearch({
 			);
 			return;
 		}
-		const customize = customizeSectionOf(section);
+		const customize = CUSTOMIZE_SEARCH_TARGET_SECTION;
 		if (row.kind === "more")
 			onSelect(
 				{

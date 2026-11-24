@@ -2323,9 +2323,9 @@ describe("settings search Customize rows", () =>
 
 	it.each<[string, string, string]>([
 		["deep", "enter", "customize/skills/yours/id/personal%3Adeep-research"],
-		["cloud", "hit: Connectorscloudflare", "customize/connectors/yours/id/dXNlcjpjbG91ZGZsYXJl"],
+		["cloud", "hit: Pluginscloudflare", "customize/connectors/yours/id/dXNlcjpjbG91ZGZsYXJl"],
 		["Gmail", "enter", "customize/connectors/yours"],
-		["skills", "hit: Skills", "customize/skills"],
+		["skills", "hit: PluginsSkills", "customize/plugins"],
 	])("opens %j's Customize row (%s) at #%s", async (query, how, hash) =>
 	{
 		const router = await renderAt("/#settings/general", seedCustomize([personalSkill("deep-research")]));
@@ -2378,10 +2378,10 @@ describe("settings search Customize rows", () =>
 			within(popover)
 				.getAllByRole("button")
 				.map((button) => button.getAttribute("aria-label") ?? `hit: ${button.textContent}`),
-		).toStrictEqual(["hit: Skills", "deep-dive in Skills", "deep-research in Skills"]);
+		).toStrictEqual(["hit: Plugins", "deep-dive in Plugins", "deep-research in Plugins"]);
 	});
 
-	it("opens Skills on Yours with the header search seeded from a Customize more row, once", async () =>
+	it("opens Plugins on Yours with the header search seeded from a Customize more row, once", async () =>
 	{
 		const router = await renderAt(
 			"/#settings/general",
@@ -2398,7 +2398,7 @@ describe("settings search Customize rows", () =>
 			within(popover).getByRole(
 				"button",
 				{
-					name: "2 more matches in Skills",
+					name: "3 more matches in Plugins",
 				},
 			),
 		);
@@ -2413,7 +2413,7 @@ describe("settings search Customize rows", () =>
 			},
 		).toStrictEqual(
 			{
-				hash: "customize/skills/yours",
+				hash: "customize/plugins/yours",
 				header: "re",
 				unified: true,
 				settingsField: "",
@@ -2434,7 +2434,7 @@ describe("settings search Customize rows", () =>
 			await router.navigate(
 				{
 					to: "/",
-					hash: "customize/skills/yours",
+					hash: "customize/plugins/yours",
 				},
 			);
 		});
