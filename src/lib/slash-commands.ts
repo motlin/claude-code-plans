@@ -610,34 +610,36 @@ export interface CliTwinContext
 
 /**
  * The local interactive CLI's own row, marked `shadowsHost`, for each `hostHandled` host row with
- * {@link CLI_TWIN_COPY}, in that table's order, as upstream twins the session CLI's commands against its host rows.
+ * {@link CLI_TWIN_COPY}, in name order, as the CLI lists them, as upstream twins the session CLI's commands against its host rows.
  */
 export function cliTwinCommands(hostRows: readonly SlashCommand[], ctx: CliTwinContext): SlashCommand[]
 {
 	const handled = new Set(hostRows.filter((row) => row.hostHandled === true).map((row) => row.name));
-	return Object.entries(CLI_TWIN_COPY).flatMap(([name, copy]) =>
-	{
-		if (!handled.has(name) || HIDES_CLI_ROW.has(name)) return [];
-		if (name === "fast" && !ctx.fastListed) return [];
-		// The CLI appends `|ultracode [on|off]` when the model supports effort (its workflows gate is on upstream).
-		const ultracode = ctx.effortLevels.length > 0 ? "|ultracode [on|off]" : "";
-		const argumentHint =
-			name === "effort" ? `[${[...ctx.effortLevels, "auto"].join("|")}${ultracode}]` : copy.argumentHint;
-		return [
-			{
-				name,
-				description: copy.description,
-				source: "builtin",
-				...(argumentHint === undefined
-					? {}
-					:
-						{
-							argumentHint,
-						}),
-				shadowsHost: true,
-			},
-		];
-	});
+	return Object.entries(CLI_TWIN_COPY)
+		.flatMap<SlashCommand>(([name, copy]) =>
+		{
+			if (!handled.has(name) || HIDES_CLI_ROW.has(name)) return [];
+			if (name === "fast" && !ctx.fastListed) return [];
+			// The CLI appends `|ultracode [on|off]` when the model supports effort (its workflows gate is on upstream).
+			const ultracode = ctx.effortLevels.length > 0 ? "|ultracode [on|off]" : "";
+			const argumentHint =
+				name === "effort" ? `[${[...ctx.effortLevels, "auto"].join("|")}${ultracode}]` : copy.argumentHint;
+			return [
+				{
+					name,
+					description: copy.description,
+					source: "builtin",
+					...(argumentHint === undefined
+						? {}
+						:
+							{
+								argumentHint,
+							}),
+					shadowsHost: true,
+				},
+			];
+		})
+		.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /**

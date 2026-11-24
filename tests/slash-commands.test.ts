@@ -1607,6 +1607,19 @@ describe("cliTwinCommands", () =>
 						fastListed: true,
 					},
 				),
+				ordered: cliTwinCommands(
+					["usage", "fast", "effort", "advisor"].map((name) => (
+					{
+						name,
+						description: "host",
+						source: "builtin" as const,
+						hostHandled: true,
+					})),
+					{
+						effortLevels: levels,
+						fastListed: true,
+					},
+				).map((c) => c.name),
 				refreshed: cliTwinCommands(
 					["effort", "rewind", "btw", "plan", "status"].map((name) => (
 					{
@@ -1648,22 +1661,23 @@ describe("cliTwinCommands", () =>
 						shadowsHost: true,
 					},
 				],
+				ordered: ["advisor", "effort", "fast", "usage"],
 				refreshed: [
-					{
-						name: "effort",
-						description: "Set the model's effort level",
-					},
-					{
-						name: "rewind",
-						description: "Restore earlier code, conversation, or both",
-					},
 					{
 						name: "btw",
 						description: "Ask a side question without interrupting Claude",
 					},
 					{
+						name: "effort",
+						description: "Set the model's effort level",
+					},
+					{
 						name: "plan",
 						description: "Turn on plan mode or view the plan",
+					},
+					{
+						name: "rewind",
+						description: "Restore earlier code, conversation, or both",
 					},
 					{
 						name: "status",
