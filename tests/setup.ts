@@ -181,6 +181,14 @@ if (typeof window !== "undefined")
 	{
 		closeDragPinHint();
 	});
+	// A file column's hide-on-click arms a window capture listener that swallows multi-clicks for 500ms of performance.now(),
+	// so in a shared-dom worker the real-clock deadline one file armed outlasts a later file's fake clock and swallows its
+	// double-clicks. Drop it, as leaving the page would.
+	const {releaseMultiClickGuard} = await import("../src/hooks/use-file-column-resize");
+	afterEach(() =>
+	{
+		releaseMultiClickGuard();
+	});
 	// The sidebar writes its Recents row count on a 2s debounce, so a list a test unmounts can still write it into a
 	// later file's storage in a shared-dom worker. Drop the pending write, as leaving the page would.
 	const {cancelPendingRecentsRowCount} = await import("../src/lib/sidebar-store");

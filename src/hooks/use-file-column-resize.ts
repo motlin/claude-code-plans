@@ -111,6 +111,13 @@ function swallowMultiClicks(element: HTMLElement): void
 	);
 }
 
+/** End a pending multi-click guard early, as leaving the page would: its listeners sit on the window, not the column. */
+export function releaseMultiClickGuard(): void
+{
+	multiClickGuard?.abort();
+	multiClickGuard = undefined;
+}
+
 interface RowObserver
 {
 	row: HTMLElement;

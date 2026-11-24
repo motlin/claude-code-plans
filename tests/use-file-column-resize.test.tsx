@@ -9,6 +9,7 @@ import
 	FILE_COLUMN_DOUBLE_PRESS_MS,
 	FILE_COLUMN_MEASURE_DEBOUNCE_MS,
 	fileColumnShowsAt,
+	releaseMultiClickGuard,
 	useFileColumnResize,
 } from "../src/hooks/use-file-column-resize";
 import {stubColumnLayout} from "./helpers/column-layout";
@@ -236,16 +237,30 @@ describe("useFileColumnResize", () =>
 				shown={false}
 			/>,
 		);
+		const doubleClick = () =>
+			fireEvent.click(
+				document.body,
+				{
+					detail: 2,
+				},
+			);
+		// The rest of the double-click is swallowed, until the guard is released as leaving the page would.
+		const swallowed = !doubleClick();
+		releaseMultiClickGuard();
 
 		expect(
 			{
 				shown: onShownChange.mock.calls,
 				focused: document.activeElement === edge(),
+				swallowed,
+				swallowedAfterRelease: !doubleClick(),
 			},
 		).toStrictEqual(
 			{
 				shown: [[false]],
 				focused: true,
+				swallowed: true,
+				swallowedAfterRelease: false,
 			},
 		);
 	});
