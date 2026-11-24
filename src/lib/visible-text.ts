@@ -78,6 +78,19 @@ export function visibleSingleLine(text: string): string
 	return visibleMultiline(text).replace(LINE_RE, codePointTag);
 }
 
+/** Upstream's `Ie` (shared-38): line separators, NEL, bidi controls and the Arabic/Syriac prepended format marks. */
+const BIDI_SEPARATOR_RE =
+	/[\u2028\u2029\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\u0085\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2]/gu;
+
+/**
+ * Upstream's `Z8` (shared-38): each line separator or bidi control as a `\uXXXX` escape (lowercase hex), so a
+ * permission card's detail can't break or reorder its lines, whether or not it was first shown through `SO`.
+ */
+export function escapeBidiSeparators(text: string): string
+{
+	return text.replace(BIDI_SEPARATOR_RE, (char) => `\\u${(char.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`);
+}
+
 /** Strong right-to-left letters: Hebrew, Arabic, Syriac, Thaana, NKo, Samaritan, Mandaic and their presentation forms. */
 const RTL_CHAR = String.raw`[֐-ࣿיִ-﷿ﹰ-ﻼ\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]`;
 /** A run of RTL letters, keeping the spaces and marks between two of them. */

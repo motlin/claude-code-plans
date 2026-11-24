@@ -73,7 +73,7 @@ import
 	type PersistentAllowKind,
 	type PersistentAllowSave,
 } from "../lib/permission-suggestions";
-import {lineDirectionRuns, RTL_SCRIPT_RE, visibleSingleLine} from "../lib/visible-text";
+import {escapeBidiSeparators, lineDirectionRuns, RTL_SCRIPT_RE, visibleSingleLine} from "../lib/visible-text";
 import {useBackgroundTasksOpener} from "./background-tasks-opener-context";
 import {APPROVAL_ACTION_SHORTCUT_CLASS, ApprovalActionButton} from "./approval-action-button";
 import {APPROVAL_SENDING_LABEL, ApprovalCardShell, ApprovalScrollRegion} from "./approval-card";
@@ -515,9 +515,10 @@ export function PermissionCard({
 
 	if ((decided || answered) && hideOnDecision) return null;
 
+	// Upstream's `r`: the detail drawn through `Z8`, so a line separator or bidi control shows as an escape.
 	const pathDetail = (path: string) => (
 		<div data-permission-detail data-approval-value className={DETAIL_CLASS} dir={detailIsPath ? "ltr" : undefined}>
-			{detailIsPath ? <DetailLines text={path} /> : path}
+			{detailIsPath ? <DetailLines text={escapeBidiSeparators(path)} /> : escapeBidiSeparators(path)}
 		</div>
 	);
 	/** Upstream's `a(note)` for a previewed change: the path, grouped with its note when there is one. */
@@ -581,13 +582,13 @@ export function PermissionCard({
 				(RTL_SCRIPT_RE.test(detail) ? (
 					<div className="flow-root">
 						<div data-permission-detail data-approval-value dir="ltr" className={DETAIL_CLASS}>
-							<DetailLines text={detail} />
+							<DetailLines text={escapeBidiSeparators(detail)} />
 						</div>
 					</div>
 				) : (
 					<div data-permission-detail className="flow-root">
 						<div data-approval-value className="select-text">
-							<CommandCodeTile command={detail} lang={detailLang} />
+							<CommandCodeTile command={escapeBidiSeparators(detail)} lang={detailLang} />
 						</div>
 					</div>
 				))}

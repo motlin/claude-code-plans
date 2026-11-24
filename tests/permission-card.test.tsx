@@ -1227,6 +1227,25 @@ describe("permission title copy", () =>
 			detailDir: "ltr",
 			isolated: [["[unicode-bidi:isolate-override]", 'echo <bdi dir="rtl">\u05E9\u05DC\u05D5\u05DD</bdi>']],
 		},
+		{
+			// Upstream's `Z8`: a detail not shown through `SO` still escapes line separators and bidi controls.
+			tool: "Skill",
+			input:
+			{
+				skill: "deploy",
+				args: "prod\u2028stage\u202Eb\u0085\u200F",
+			},
+			title: "Allow Claude to run skill /deploy?",
+			parts: [
+				[PRIMARY, "run skill"],
+				[PRIMARY, "/deploy"],
+			],
+			valueClass: null,
+			label: "Permission request: run skill",
+			detail: "prod\\u2028stage\\u202eb\\u0085\\u200f",
+			detailDir: null,
+			isolated: [],
+		},
 	])(
 		"titles $tool $input as upstream does",
 		({tool, input, title, parts, valueClass, label, detail, detailDir, isolated}) =>
