@@ -27,11 +27,16 @@ export const START_SIDE_CLASS =
 export const TOOLTIP_CLASS =
 	"pointer-events-none absolute z-50 inline-flex min-h-6 w-max max-w-[240px] items-center gap-2 rounded-r5 bg-[var(--tooltip-bg)] px-2 py-[3px] text-[13px]/[18px] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds whitespace-normal";
 
-/** The wider, wrapping box that keeps the content's line breaks. */
-export const MULTILINE_TOOLTIP_CLASS = TOOLTIP_CLASS.replace("max-w-[240px]", "max-w-[320px]").replace(
-	"whitespace-normal",
-	"whitespace-pre-line",
-);
+/**
+ * The wider, wrapping box that keeps the content's line breaks: upstream's multiline `qg` box, a flex column with
+ * a 2px gap and 6px 8px padding.
+ */
+export const MULTILINE_TOOLTIP_CLASS = TOOLTIP_CLASS.replace(
+	"inline-flex min-h-6 w-max max-w-[240px] items-center gap-2",
+	"flex w-max max-w-[320px] flex-col gap-0.5",
+)
+	.replace("py-[3px]", "py-1.5")
+	.replace("whitespace-normal", "whitespace-pre-line");
 
 /**
  * Upstream's rich two-line tooltip (the sidebar resize edge, Rewind, Fork): the 13px/18px label row on top,

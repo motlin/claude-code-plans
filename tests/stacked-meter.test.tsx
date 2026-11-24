@@ -338,15 +338,22 @@ describe("StackedMeter tooltips", () =>
 		);
 		fireEvent.focus(meter(container));
 		const meterTips = tooltips();
+		// Upstream's multiline box `qg`: a flex column with 6px padding, here with the meter's no-cap, line-keeping override.
+		const meterBox = screen
+			.getByRole("tooltip")
+			.className.split(" ")
+			.filter((c) => /^(flex|inline-flex|flex-col|items-|gap-|min-h-|max-w-|whitespace-|py-)/.test(c));
 		fireEvent.focus(screen.getByRole("button"));
 		expect(
 			{
 				meterTips,
+				meterBox,
 				after: tooltips(),
 			},
 		).toStrictEqual(
 			{
 				meterTips: ["A: 10, 50%\nB: 10, 50%"],
+				meterBox: ["flex", "max-w-none", "flex-col", "gap-0.5", "py-1.5", "whitespace-pre-line"],
 				after: ["Sibling"],
 			},
 		);
