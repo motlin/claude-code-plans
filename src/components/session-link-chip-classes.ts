@@ -22,3 +22,20 @@ export const CHIP_MUTED = `${CHIP_BASE} text-muted-as-secondary no-underline`;
 
 /** Upstream's label wrapper when the chip knows its session row or status. */
 export const CHIP_LABEL = "self-baseline truncate";
+
+/*
+ * Upstream's prose face (cce2a382f `y`, the `prose-link-chips` gate on in the Code transcript): a cds TextLink
+ * (`cds-text-link cds-text-link-underline`, the local `.text-link`) around the chip's words instead of the pill.
+ */
+export const CHIP_PROSE =
+	"text-link inline cursor-pointer relative touch:select-none data-[menu-open]:decoration-current";
+
+/** Upstream `dn`: the prose chip while its message is still being written. */
+export const CHIP_PROSE_MUTED = "relative text-muted-as-secondary";
+
+/** Upstream's prose chip with no handler: the TextLink's accent underline drawn by hand. */
+export const CHIP_PROSE_STATIC =
+	"text-upstream-accent underline underline-offset-[3px] decoration-[color-mix(in_srgb,currentColor,transparent_60%)] relative touch:select-none data-[menu-open]:decoration-current";
+
+/** Upstream's wrapper for the prose chip's mark slot and label, which takes the strike inside del/s. */
+export const CHIP_WORDS = "epitaxy-link-chip-words";

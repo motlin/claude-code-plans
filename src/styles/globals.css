@@ -2977,7 +2977,7 @@ input.cds-input::-webkit-search-cancel-button
 	text-underline-offset: 3px;
 	border-radius: 2px;
 }
-.text-link:is(:hover, :focus-visible)
+.text-link:is(:hover, :focus-visible, [data-menu-open])
 {
 	text-decoration-color: currentColor;
 }
@@ -3327,6 +3327,12 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 	top: 50%;
 	border-top: 1px solid currentColor;
 	pointer-events: none;
+}
+
+/* The prose-face chip's words take the strike as text, in the link's own ink. */
+:where(del, s) :not([data-inherit-color]) > .epitaxy-link-chip-words
+{
+	text-decoration-line: line-through;
 }
 
 /* Upstream's fade-in (animate-fade-in): the turn plan box appears. */

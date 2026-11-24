@@ -17,7 +17,17 @@ import
 import {isSessionLinkText, renderChipTitleHtml, SESSION_CHIP_STATE_LABELS} from "../lib/session-chip-label";
 import {formatNarrowRelativeTime} from "../lib/relative-time";
 import type {SessionLinkChipState, SessionLinkTarget} from "../lib/session-link-href";
-import {CHIP_INTERACTIVE, CHIP_LABEL, CHIP_MUTED, CHIP_STATIC} from "./session-link-chip-classes";
+import
+{
+	CHIP_INTERACTIVE,
+	CHIP_LABEL,
+	CHIP_MUTED,
+	CHIP_PROSE,
+	CHIP_PROSE_MUTED,
+	CHIP_PROSE_STATIC,
+	CHIP_STATIC,
+	CHIP_WORDS,
+} from "./session-link-chip-classes";
 import
 {
 	CHIP_CARD_WIDTH,
@@ -87,6 +97,11 @@ export interface SessionLinkChipProps
 	/** Just the words: no link, status or current marker. */
 	wordsOnly?: boolean;
 	labelSource?: "title" | "children";
+	/**
+	 * `pill` is upstream's default face; `prose` is the face assistant prose takes (the `prose-link-chips` gate): the
+	 * words as a cds TextLink, outside the prose styles.
+	 */
+	face?: "pill" | "prose";
 	/** The linked session as the index knows it, which the chip's hover card shows; absent shows no card. */
 	card?: SessionLinkTarget;
 	/** Upstream `hoverCardDisabled`: no card, e.g. while the chip's menu is open. */
@@ -217,7 +232,7 @@ function ChipHoverCard({
 }
 
 /**
- * Upstream claude.ai/code's shared session link chip (`kn` in cb8c5a88f), default face. A session
+ * Upstream claude.ai/code's shared session link chip (`kn` in cb8c5a88f), in its pill or prose face. A session
  * chip in Code shows no leading mark (no Code chunk provides the kind icon), so it never takes upstream's `ln` (`gap-0.75 ps-1`).
  */
 export function SessionLinkChip({
@@ -255,6 +270,7 @@ function chipRoot(
 		writing = false,
 		wordsOnly = false,
 		labelSource = "title",
+		face = "pill",
 		children,
 	}: Omit<SessionLinkChipProps, "sessionId" | "card" | "hoverCardDisabled">,
 	refs: ChipLabelRefs,
@@ -284,11 +300,12 @@ function chipRoot(
 		label = <span ref={refs.words}>{children}</span>;
 	}
 	const statusLabel = status === undefined ? null : SESSION_CHIP_STATE_LABELS[status];
+	const prose = face === "prose";
 	// Upstream `Z`'s children: the mark slot (`ft`, empty for a Code session chip), then the label wrapper.
-	const body = (
+	const marked = (
 		<>
 			<span className="contents" />
-			<span ref={refs.label} className={CHIP_LABEL}>
+			<span ref={refs.label} className={prose ? undefined : CHIP_LABEL}>
 				{label}
 				{statusLabel !== null && (
 					<span className="contents">
@@ -298,20 +315,72 @@ function chipRoot(
 			</span>
 		</>
 	);
+	const linked = !wordsOnly && !writing;
+	const element = chipElement(
+		{
+			linked,
+			prose,
+			writing,
+			internalTo,
+			href,
+			onClick,
+			body: prose && linked ? <span className={CHIP_WORDS}>{marked}</span> : marked,
+			shared:
+			{
+				"data-testid": "session-chip",
+				"aria-current": !wordsOnly && isOpen ? ("true" as const) : undefined,
+				"aria-busy": status === "running" ? true : undefined,
+				...(menuOpen &&
+				{
+					"data-menu-open": "",
+				}),
+				onContextMenu,
+			},
+		},
+	);
+	// Upstream's prose link renderer keeps the chip out of the prose styles.
+	return prose ? <span data-not-prose="">{element}</span> : element;
+}
 
+interface ChipElementParts
+{
+	linked: boolean;
+	prose: boolean;
+	writing: boolean;
+	internalTo: string | undefined;
+	href: string | undefined;
+	onClick: SessionLinkChipProps["onClick"];
+	body: ReactNode;
+	shared:
+	{
+		"data-testid": string;
+		"aria-current": "true" | undefined;
+		"aria-busy": true | undefined;
+		"data-menu-open"?: string;
+		onContextMenu: SessionLinkChipProps["onContextMenu"];
+	};
+}
+
+function chipElement({
+	linked,
+	prose,
+	writing,
+	internalTo,
+	href,
+	onClick,
+	body,
+	shared: attrs,
+}: ChipElementParts): ReactElement<Record<string, unknown>>
+{
 	const shared =
 	{
-		"data-testid": "session-chip",
-		"aria-current": !wordsOnly && isOpen ? ("true" as const) : undefined,
-		"aria-busy": status === "running" ? true : undefined,
-		...(menuOpen &&
+		...attrs,
+		className: prose ? CHIP_PROSE : CHIP_INTERACTIVE,
+		...(prose &&
 		{
-			"data-menu-open": "",
+			"data-cds": "TextLink",
 		}),
-		className: CHIP_INTERACTIVE,
-		onContextMenu,
 	};
-	const linked = !wordsOnly && !writing;
 
 	if (linked && internalTo !== undefined)
 	{
@@ -344,8 +413,9 @@ function chipRoot(
 			</a>
 		);
 	}
+	const quiet = prose ? (writing ? CHIP_PROSE_MUTED : CHIP_PROSE_STATIC) : writing ? CHIP_MUTED : CHIP_STATIC;
 	return (
-		<span {...shared} className={writing ? CHIP_MUTED : CHIP_STATIC} data-chip-muted={writing ? "" : undefined}>
+		<span {...attrs} className={quiet} data-chip-muted={writing ? "" : undefined}>
 			{body}
 		</span>
 	);

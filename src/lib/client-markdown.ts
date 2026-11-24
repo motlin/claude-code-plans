@@ -35,7 +35,7 @@ import {afterBreak, afterOpaque, newQuoteState, smartenQuotes} from "./smart-quo
 import {SHIKI_TOKENIZE_OPTIONS} from "./shiki-tokenize-options";
 import {defined} from "./defined";
 import {isMermaidFence} from "./mermaid-gate";
-import {CHIP_INTERACTIVE, CHIP_LABEL} from "../components/session-link-chip-classes";
+import {CHIP_PROSE, CHIP_WORDS} from "../components/session-link-chip-classes";
 import {isSessionLinkText, renderChipTitleHtml, SESSION_CHIP_STATE_LABELS} from "./session-chip-label";
 import {MSG_BLOCK_SHAPE} from "./msg-block-shape";
 import {parseSessionLinkHref, sessionChipModel, type SessionLinkTarget} from "./session-link-href";
@@ -475,7 +475,7 @@ function sessionChips(state: StateCore): void
 	collapseLinks(state, SESSION_CHIP_TOKEN, (href) => parseSessionLinkHref(href) !== null);
 }
 
-/** The chip `SessionLinkChip` renders for the link, inside the host the article mounts it into. */
+/** The prose-face chip `SessionLinkChip` renders for the link, inside the host the article mounts it into. */
 function sessionChipHtml(token: Token, env: MarkdownEnv | undefined, escape: (value: string) => string): string
 {
 	const href = token.attrGet("href") ?? "";
@@ -487,7 +487,7 @@ function sessionChipHtml(token: Token, env: MarkdownEnv | undefined, escape: (va
 		model.internalTo === undefined
 			? [`href="${escape(model.href ?? href)}"`, `target="_blank"`, `rel="noreferrer"`]
 			: [`href="${escape(model.internalTo)}"`];
-	attrs.push(`class="${CHIP_INTERACTIVE}"`);
+	attrs.push(`class="${CHIP_PROSE}"`, `data-cds="TextLink"`);
 	if (model.isOpen) attrs.push(`aria-current="true"`);
 	if (model.state === "running") attrs.push(`aria-busy="true"`);
 	attrs.push(`data-testid="session-chip"`);
@@ -500,7 +500,7 @@ function sessionChipHtml(token: Token, env: MarkdownEnv | undefined, escape: (va
 	const statusHtml =
 		status === null ? "" : `<span class="contents"><span class="sr-only select-none"> — ${status}</span></span>`;
 	const host = `<span class="contents" ${SESSION_CHIP_ATTR}="" data-session-href="${escape(href)}" data-session-label="${escape(model.label)}">`;
-	return `${host}<a ${attrs.join(" ")}><span class="contents"></span><span class="${CHIP_LABEL}"><span>${label}</span>${statusHtml}</span></a></span>`;
+	return `${host}<span data-not-prose=""><a ${attrs.join(" ")}><span class="${CHIP_WORDS}"><span class="contents"></span><span><span>${label}</span>${statusHtml}</span></span></a></span></span>`;
 }
 
 /** Whether `href` leaves the app, so it opens in a new tab like upstream's links. */

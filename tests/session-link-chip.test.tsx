@@ -17,6 +17,8 @@ import
 	CHIP_BASE,
 	CHIP_INTERACTIVE,
 	CHIP_MUTED,
+	CHIP_PROSE,
+	CHIP_PROSE_MUTED,
 	CHIP_STATIC,
 	CHIP_TEXT,
 } from "../src/components/session-link-chip-classes";
@@ -64,6 +66,8 @@ describe("session link chip classes", () =>
 				CHIP_INTERACTIVE,
 				CHIP_STATIC,
 				CHIP_MUTED,
+				CHIP_PROSE,
+				CHIP_PROSE_MUTED,
 			},
 		).toStrictEqual(
 			{
@@ -77,6 +81,9 @@ describe("session link chip classes", () =>
 					"epitaxy-link-chip inline-flex max-w-full items-center rounded-sm bg-upstream-accent-muted px-1.5 align-baseline leading-tight text-upstream-accent no-underline data-[menu-open]:bg-upstream-accent-pressed",
 				CHIP_MUTED:
 					"epitaxy-link-chip inline-flex max-w-full items-center rounded-sm bg-upstream-accent-muted px-1.5 align-baseline leading-tight text-muted-as-secondary no-underline",
+				CHIP_PROSE:
+					"text-link inline cursor-pointer relative touch:select-none data-[menu-open]:decoration-current",
+				CHIP_PROSE_MUTED: "relative text-muted-as-secondary",
 			},
 		);
 	});
@@ -173,6 +180,26 @@ describe("SessionLinkChip", () =>
 		expect(container.querySelector(".truncate > span")?.textContent).toBe("see here");
 	});
 
+	it("(i) renders the prose face as upstream's cds TextLink words, muted while writing", async () =>
+	{
+		const host = await renderInRouter(
+			<>
+				<SessionLinkChip sessionId="u1" face="prose" title="Fix" state="running" internalTo="/session/u1" />
+				<SessionLinkChip
+					sessionId="u2"
+					face="prose"
+					title="Draft"
+					writing
+					href="https://claude.ai/code/session_01AB"
+				/>
+			</>,
+		);
+		expect(host.innerHTML).toBe(
+			`<span data-not-prose=""><a data-testid="session-chip" aria-busy="true" class="${CHIP_PROSE}" data-cds="TextLink" href="/session/u1"><span class="epitaxy-link-chip-words"><span class="contents"></span><span><span>Fix</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></span></a></span>` +
+				`<span data-not-prose=""><span data-testid="session-chip" class="${CHIP_PROSE_MUTED}" data-chip-muted=""><span class="contents"></span><span><span>Draft</span></span></span></span>`,
+		);
+	});
+
 	it("(h) activates an anchor chip on Space keyup, once per press", () =>
 	{
 		const {container} = render(
@@ -255,6 +282,7 @@ describe("session link chip CSS", () =>
 				":is(del, s) .epitaxy-link-chip { position: relative; }",
 				':is(del, s) .epitaxy-link-chip::after { content: ""; position: absolute; inset-inline: 0; top: 50%; border-top: 1px solid currentColor; pointer-events: none; }',
 				"--font-mono-ui: var(--font-mono);",
+				":where(del, s) :not([data-inherit-color]) > .epitaxy-link-chip-words { text-decoration-line: line-through; }",
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);
 	});
@@ -573,7 +601,7 @@ describe("MarkdownArticle session chip islands (T2)", () =>
 		});
 		// The hover card trigger adds Base UI's generated id, as upstream's cds hover card does.
 		expect(chipHost.innerHTML.replace(/ id="base-ui-[^"]+"/, "")).toBe(
-			`<a data-testid="session-chip" aria-current="true" aria-busy="true" class="${CHIP_INTERACTIVE}" href="/session/u1"><span class="contents"></span><span class="self-baseline truncate"><span>Fix bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></a>`,
+			`<span data-not-prose=""><a data-testid="session-chip" aria-current="true" aria-busy="true" class="${CHIP_PROSE}" data-cds="TextLink" href="/session/u1"><span class="epitaxy-link-chip-words"><span class="contents"></span><span><span>Fix bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></span></a></span>`,
 		);
 	});
 });

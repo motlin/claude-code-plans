@@ -70,6 +70,7 @@ export function SessionChipIsland({
 		<>
 			<SessionLinkChip
 				sessionId={model.sessionId}
+				face="prose"
 				{...(model.title === undefined
 					? {}
 					:
