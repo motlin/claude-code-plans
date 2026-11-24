@@ -101,9 +101,7 @@ function handleSecretRevealClick(event: MouseEvent<HTMLElement>): boolean
 		template,
 	);
 	const revealed = cloakButton.getAttribute("aria-pressed") !== "true";
-	const label = (cloakButton.getAttribute("aria-label") ?? "").replace(/^(?:Reveal|Hide) /, "");
 	cloakButton.setAttribute("aria-pressed", String(revealed));
-	cloakButton.setAttribute("aria-label", `${revealed ? "Hide" : "Reveal"} ${label}`);
 	cloakButton.innerHTML = revealed ? EYE_SLASH_ICON_SVG : EYE_ICON_SVG;
 	return true;
 }

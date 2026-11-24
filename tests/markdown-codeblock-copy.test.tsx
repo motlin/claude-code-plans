@@ -470,7 +470,7 @@ describe("inline code secret cloak behaviour", () =>
 				{
 					text: fake,
 					pressed: "true",
-					label: "Hide AWS access key",
+					label: "Reveal AWS access key",
 					iconPaths: 4,
 				},
 				again: masked,
@@ -531,7 +531,7 @@ describe("inline code secret cloak behaviour", () =>
 					hiddenText: null,
 					text: fake,
 					pressed: "true",
-					label: "Hide GitHub token",
+					label: "Reveal GitHub token",
 				},
 			},
 		);

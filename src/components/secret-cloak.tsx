@@ -33,7 +33,7 @@ export function SecretCloak({match}: {match: Pick<SecretMatch, "value" | "patter
 				type="button"
 				data-copy-unwrap=""
 				aria-pressed={revealed}
-				aria-label={`${revealed ? "Hide" : "Reveal"} ${label}`}
+				aria-label={`Reveal ${label}`}
 				onClick={(event) =>
 				{
 					event.stopPropagation();

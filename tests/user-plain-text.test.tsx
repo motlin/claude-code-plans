@@ -50,7 +50,7 @@ describe("user text secret masking and cloaks (upstream c59c32499 XF, live 2026-
 					},
 				],
 				revealed: FAKE_GH,
-				label: "Hide GitHub token",
+				label: "Reveal GitHub token",
 			},
 		);
 	});

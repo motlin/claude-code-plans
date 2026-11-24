@@ -2104,7 +2104,7 @@ describe("QuestionCard secret masking (upstream c2f6611a3)", () =>
 			{
 				before: `Open [U+202E]fdp.exewith Redacted GitHub token${MASKED_GH}?`,
 				breaks: 1,
-				label: "Hide GitHub token",
+				label: "Reveal GitHub token",
 				after: `Open [U+202E]fdp.exewith ${FAKE_GH}?`,
 			},
 		);

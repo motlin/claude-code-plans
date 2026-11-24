@@ -219,7 +219,7 @@ describe("ToolOutputBody (upstream aS / oS)", () =>
 				label: true,
 				revealed: FAKE_GH,
 				pressed: "true",
-				buttonLabel: "Hide GitHub token",
+				buttonLabel: "Reveal GitHub token",
 				link: "https://e.com/x",
 			},
 		);
