@@ -503,6 +503,25 @@ describe("closePane", () =>
 		);
 	});
 
+	it("records a lone pane's slot left of chat, since default placement would not rebuild it (upstream Xc), and reopens it there", () =>
+	{
+		const closed = closePane(layout([tile("changes", 1.6456), tile("chat", 2)], "changes"), "changes");
+		expect(closed).toEqual(
+			slotted(
+				layout([tile("chat", 1)], "chat"),
+				"changes",
+				{
+					anchorIds: ["chat"],
+					otherSideIds: [],
+					direction: "row",
+					side: 0,
+					ratio: 0.8228,
+				},
+			),
+		);
+		expect(openPane(closed, "changes")).toEqual(layout([tile("changes", 0.8228), tile("chat", 1)], "changes"));
+	});
+
 	it("reopens the lone pane at the default split, as upstream's r[chat:2,diff:3]", () =>
 	{
 		const reopened = openPane(closePane(openPane(defaultPaneLayout(), "changes"), "changes"), "changes");

@@ -949,6 +949,32 @@ function stackPane(stackRoot: StackNode, kind: PaneKind, lastFlex: LastPaneFlex)
 	);
 }
 
+/** Upstream `J`: same tree shape (stack directions and tile order), ignoring flex. */
+function sameShape(a: LayoutNode, b: LayoutNode): boolean
+{
+	if (a.kind === "tile" || b.kind === "tile") return a.kind === "tile" && b.kind === "tile" && a.tileId === b.tileId;
+	return (
+		a.direction === b.direction &&
+		a.children.length === b.children.length &&
+		a.children.every((child, index) =>
+		{
+			const other = b.children[index];
+			return other !== undefined && sameShape(child, other);
+		})
+	);
+}
+
+/**
+ * Upstream `Xc`: closing leaves only chat and default placement would rebuild
+ * the closed shape, so the slot is pointless (a lone pane right of chat).
+ */
+function rebuildsByDefault(remaining: StackNode, before: StackNode, kind: PaneKind): boolean
+{
+	if (!tileIds(remaining).every((id) => id === "chat")) return false;
+	const rebuilt = stackPane(remaining, kind, {});
+	return rebuilt !== null && sameShape(rebuilt, before);
+}
+
 export interface ClosePaneOptions
 {
 	/** An automatic close (upstream `closeSidePane(…, {unprompted: true})`): slots stay untouched. */
@@ -957,8 +983,9 @@ export interface ClosePaneOptions
 
 /**
  * Closes a pane, remembering its slot so reopening puts it back there. Closing
- * the last side pane records none and drops any old one (upstream `Xc`), so it
- * reopens at the default split.
+ * the last side pane where default placement would put it back (right of chat)
+ * records none and drops any old one (upstream `Xc`), so it reopens at the
+ * default split; a lone pane left of chat keeps its slot.
  */
 export function closePane(state: PaneLayoutState, kind: PaneKind, options: ClosePaneOptions = {}): PaneLayoutState
 {
@@ -967,7 +994,7 @@ export function closePane(state: PaneLayoutState, kind: PaneKind, options: Close
 	let slots = state.closedSlots ?? {};
 	if (options.unprompted !== true)
 	{
-		const slot = tileIds(root).every((id) => id === "chat") ? null : captureSlot(state.root, kind);
+		const slot = rebuildsByDefault(root, state.root, kind) ? null : captureSlot(state.root, kind);
 		slots = withoutSlot(state.closedSlots, kind);
 		if (slot !== null) slots[kind] = slot;
 	}
