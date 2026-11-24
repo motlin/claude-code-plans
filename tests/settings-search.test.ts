@@ -1198,6 +1198,10 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 			{
 				skills: customizeRows("skills"),
 				connectors: customizeRows("connectors"),
+				// Upstream's shown name `Connectors` matches from 1 character, as a hit then one child;
+				// the `Skills` alias needs 2+ like every alsoFoundBy name, so "k" finds only the keyword.
+				connectorsOneChar: customizeRows("c"),
+				skillsOneChar: customizeRows("k"),
 				agentSkills: buildSettingsResultRows("agent skills", new Set(), index),
 			},
 		).toStrictEqual(
@@ -1214,6 +1218,31 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 						kind: "hit",
 						tab: "customize-plugins",
 						via: "Connectors",
+					},
+				],
+				connectorsOneChar: [
+					{
+						kind: "hit",
+						tab: "customize-plugins",
+						via: "Connectors",
+					},
+					{
+						kind: "child",
+						tab: "customize-plugins",
+						rowSlug: "connector:dXNlcjpjbG91ZGZsYXJl",
+						title: "cloudflare",
+						target:
+						{
+							kind: "connector",
+							slug: "dXNlcjpjbG91ZGZsYXJl",
+						},
+					},
+				],
+				skillsOneChar: [
+					{
+						kind: "hit",
+						tab: "customize-plugins",
+						via: "marketplace",
 					},
 				],
 				agentSkills: [],

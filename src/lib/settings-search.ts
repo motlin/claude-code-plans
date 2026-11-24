@@ -284,8 +284,11 @@ const CUSTOMIZE_SEARCH_SECTION: CustomizeSearchSection = "customize-plugins";
 /** The Customize section the Plugins search section (its hit and "+N more") opens. */
 export const CUSTOMIZE_SEARCH_TARGET_SECTION: CustomizeSection = "plugins";
 
-/** The folded sections' names, which find Plugins as a via-hit (upstream `shownSectionNames`/`alsoFoundBy`). */
-const CUSTOMIZE_FOLDED_SECTION_NAMES = ["Skills", "Connectors"] as const;
+/** The folded Connectors section's name, which finds Plugins at any query length (upstream `shownSectionNames`). */
+const CUSTOMIZE_SHOWN_SECTION_NAMES = ["Connectors"] as const;
+
+/** The folded Skills section's name, which finds Plugins only for 2+ characters (upstream `alsoFoundBy`). */
+const CUSTOMIZE_ALSO_FOUND_BY = ["Skills"] as const;
 
 export function isCustomizeSearchSection(section: SettingsSearchSection): section is CustomizeSearchSection
 {
@@ -407,7 +410,7 @@ export interface RankedSettingsSection
 	score: number;
 	/** The keyword that found a keyword-only section. */
 	keyword?: string;
-	/** The `alsoFoundBy` name (e.g. "General" for Appearance) that matched when the section name did not. */
+	/** The shown or `alsoFoundBy` name (e.g. "General" for Appearance) that matched when the section name did not. */
 	alias?: string;
 	/** Matching rows, best rank first, ties in index order. */
 	rows: RankedSettingsRow[];
@@ -458,11 +461,15 @@ function matchAlias(
 	return undefined;
 }
 
-/** Upstream's section scoring: name rank, else alias rank, else 5 + best row rank, else 10 for a keyword. */
+/**
+ * Upstream's section scoring: name rank, else shown-name rank (any length), else alias rank (2+
+ * characters), else 5 + best row rank, else 10 for a keyword.
+ */
 function scoreSection(
 	query: string,
 	tab: SettingsSearchSection,
 	name: string,
+	shownNames: readonly string[],
 	aliases: readonly string[],
 	rows: RankedSettingsRow[],
 ): RankedSettingsSection[]
@@ -477,7 +484,7 @@ function scoreSection(
 			},
 		];
 	const aliasesApply = normalizeSettingsQuery(query).length >= MIN_ALIAS_QUERY_LENGTH;
-	const aliasMatch = aliasesApply ? matchAlias(query, aliases) : undefined;
+	const aliasMatch = matchAlias(query, shownNames) ?? (aliasesApply ? matchAlias(query, aliases) : undefined);
 	if (aliasMatch !== undefined)
 		return [
 			{
@@ -547,7 +554,7 @@ export function rankSettingsSections(
 				(searchName?.name === undefined || entry.title.toLowerCase() !== name.toLowerCase()),
 		);
 		const rows = rankRows(entries, (entry) => rankEntry(query, entry));
-		return scoreSection(query, tab, name, searchName?.alsoFoundBy ?? [], rows);
+		return scoreSection(query, tab, name, [], searchName?.alsoFoundBy ?? [], rows);
 	});
 	const customizeSections =
 		customize === undefined
@@ -556,7 +563,8 @@ export function rankSettingsSections(
 					query,
 					CUSTOMIZE_SEARCH_SECTION,
 					settingsSectionName(CUSTOMIZE_SEARCH_SECTION),
-					CUSTOMIZE_FOLDED_SECTION_NAMES,
+					CUSTOMIZE_SHOWN_SECTION_NAMES,
+					CUSTOMIZE_ALSO_FOUND_BY,
 					rankRows(customize, (entry) => rankSettingsLabel(query, entry.searchText ?? entry.title)),
 				);
 	return [...settings, ...customizeSections].toSorted((a, b) => a.score - b.score);
@@ -704,13 +712,14 @@ function layoutSection(
 					via: keyword,
 				};
 	const [first] = entries;
-	if (short || (score >= ROW_SCORE_BASE && entries.length === 1))
+	if ((short && alias === undefined) || (score >= ROW_SCORE_BASE && entries.length === 1))
 	{
 		if (first === undefined) return [keywordHit];
 		show(first);
 		return [viaHit(tab, first)];
 	}
-	// A section found by its alias (upstream `shownSectionName`) names the alias on its via line.
+	// A section found by its alias (upstream `shownSectionName`) names the alias on its via line; a
+	// 1-character query (only a shown name matches there) gets just the first row as a child.
 	const hit: SettingsResultRow =
 		alias === undefined
 			?
@@ -725,9 +734,10 @@ function layoutSection(
 					via: alias,
 				};
 	if (first === undefined) return [keyword === undefined ? hit : keywordHit];
-	const visible = expanded.has(tab) ? entries : entries.slice(0, MAX_CHILDREN);
+	const candidates = short ? entries.slice(0, 1) : entries;
+	const visible = expanded.has(tab) ? candidates : candidates.slice(0, MAX_CHILDREN);
 	for (const entry of visible) show(entry);
-	const hidden = entries.length - visible.length;
+	const hidden = candidates.length - visible.length;
 	return [
 		hit,
 		...visible.map((entry): SettingsResultRow => (
@@ -755,8 +765,9 @@ function layoutSection(
  * first matching row (or keyword) on a via line. Longer queries give a section-name match, or a
  * section with several matching rows, a hit then up to three children and "+N more" (all children
  * when the section is in `expanded`); a single matching row becomes a via-hit, and a keyword-only
- * match a hit with the keyword as via. A section found by an alias (2+ characters only) is a hit with the
- * alias as via, then its rows as children like a name match. Settings row labels already shown under an
+ * match a hit with the keyword as via. A section found by an alias (2+ characters, except Plugins' shown
+ * name Connectors at any length) is a hit with the alias as via, then its rows as children like a name
+ * match (only the first for a 1-character query). Settings row labels already shown under an
  * earlier section are dropped; Customize rows are always kept, and rows sharing a dedupe key show once.
  */
 export function layoutSettingsResultRows(
