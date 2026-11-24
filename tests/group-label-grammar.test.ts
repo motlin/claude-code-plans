@@ -327,6 +327,26 @@ describe("group label: tool categories", () =>
 		{
 			calls: [
 				tool(
+					"ArtifactCheck",
+					{
+						action: "verify",
+						url: "https://claude.ai/artifact/a",
+					},
+				),
+				bash(),
+				tool(
+					"Artifact",
+					{
+						action: "read",
+						url: "https://claude.ai/artifact/a",
+					},
+				),
+			],
+			expected: "Read an artifact, ran a command",
+		},
+		{
+			calls: [
+				tool(
 					"EnterWorktree",
 					{
 						path: "/repo/.worktrees/a",

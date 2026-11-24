@@ -752,8 +752,9 @@ const ARTIFACT_DATA_WRITES: ReadonlySet<unknown> = new Set(["set", "update", "de
 
 /**
  * The Artifact action a call amounts to: upstream (shared-m-0 `TM`) rewrites
- * ArtifactData and ArtifactComments calls into Artifact ones before grouping,
- * so a data read is `read_db` and a comment read is `comments`.
+ * ArtifactData, ArtifactComments and ArtifactCheck calls into Artifact ones
+ * before grouping, so a data read is `read_db`, a comment read is `comments`,
+ * and a check keeps its own `verify` or `preview` action.
  */
 function artifactAction(call: ToolCallLike): unknown
 {
@@ -771,7 +772,7 @@ function artifactAction(call: ToolCallLike): unknown
 }
 
 /** The tools upstream groups as Artifact calls, keyed by the artifact's URL (shared-m-0 `zh`). */
-const ARTIFACT_TOOLS: ReadonlySet<string> = new Set(["Artifact", "ArtifactData", "ArtifactComments"]);
+const ARTIFACT_TOOLS: ReadonlySet<string> = new Set(["Artifact", "ArtifactData", "ArtifactComments", "ArtifactCheck"]);
 
 /** A PushNotification result that reports nothing went out. */
 const NOTIFICATION_NOT_SENT = /not sent/i;
@@ -788,6 +789,7 @@ function callCategory(call: ToolCallLike): ToolCategory | null
 		case "Artifact":
 		case "ArtifactData":
 		case "ArtifactComments":
+		case "ArtifactCheck":
 		{
 			const action = artifactAction(call);
 			if (ARTIFACT_WRITE_ACTIONS.has(action)) return "artifact_write";
