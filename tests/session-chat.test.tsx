@@ -227,10 +227,10 @@ describe("SessionChat body typography", () =>
 				legacySecondaryTextColor: null,
 				sessionColumnClassName: "chat-column chat-list-column pt-4 pb-4 text-body transcript-text",
 				userBubbleClassName:
-					"user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg",
+					"user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next",
 				assistantProseClassName: "relative min-w-0 text-body text-primary",
 				streamingBubbleClassName:
-					"user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg",
+					"user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next",
 				streamingPromptRowClassName:
 					"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans ms-auto items-end mb-6",
 				streamingProseClassName: "min-w-0 text-body text-primary",

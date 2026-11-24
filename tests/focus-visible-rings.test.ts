@@ -1,6 +1,7 @@
 import {readdirSync, readFileSync, statSync} from "node:fs";
 import {join} from "node:path";
 import {describe, expect, it} from "vite-plus/test";
+import {AUTO_BUBBLE_CLASS, USER_BUBBLE_CLASS} from "../src/components/user-bubble";
 import {blockEnd, ruleStart, withoutComments} from "./css-rule";
 
 function sources(dir: string): string[]
@@ -305,32 +306,88 @@ describe("upstream focus shadow tokens", () =>
 	const values = (name: string) =>
 		[...css.matchAll(new RegExp(`${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]?.replace(/\s+/g, " "));
 
-	it("defines --focus-shadow and --focus-shadow-danger with upstream's inner page ring in light and dark, and the bubble's ground inside user bubbles", () =>
+	it("defines --focus-shadow and --focus-shadow-danger as upstream's inner ground ring over the --ring halves, in light and dark", () =>
 	{
 		expect(
 			{
 				focus: values("--focus-shadow"),
+				ring: values("--focus-shadow-ring"),
 				danger: values("--focus-shadow-danger"),
+				dangerRing: values("--focus-shadow-danger-ring"),
 				utility: values("--shadow-focus-danger"),
 			},
 		).toStrictEqual(
 			{
 				focus: [
-					"inset 0 0 0 1px var(--upstream-page), 0 0 0 1px #257de0, 0 0 6px 1px color-mix(in srgb, #257de0 12%, transparent)",
-					"inset 0 0 0 1px var(--upstream-page), 0 0 0 1px #257de0, 0 0 6px 1px rgb(23 87 172 / 0.6)",
+					"inset 0 0 0 1px var(--upstream-page), var(--focus-shadow-ring)",
+					"inset 0 0 0 1px var(--upstream-page), var(--focus-shadow-ring)",
 					// The field-fill utility's ring-less light override.
 					"var(--field-fill-focus-shadow)",
-					// Upstream .ground-over/.ground-next: inside the user bubble the inset ring takes the bubble's
-					// ground (the page mixed with its 5% neutral fill), not the bare page.
-					"inset 0 0 0 1px color-mix(in srgb, var(--upstream-page), #0b0b0b 5%), 0 0 0 1px #257de0, 0 0 6px 1px color-mix(in srgb, #257de0 12%, transparent)",
-					"inset 0 0 0 1px color-mix(in srgb, var(--upstream-page), #fff 5%), 0 0 0 1px #257de0, 0 0 6px 1px rgb(23 87 172 / 0.6)",
+					// Upstream .ground-next: inside a tinted surface the inset ring takes that surface's ground.
+					"inset 0 0 0 1px var(--ground), var(--focus-shadow-ring)",
+				],
+				ring: [
+					"0 0 0 1px #257de0, 0 0 6px 1px color-mix(in srgb, #257de0 12%, transparent)",
+					"0 0 0 1px #257de0, 0 0 6px 1px rgb(23 87 172 / 0.6)",
 				],
 				danger: [
-					"inset 0 0 0 1px var(--upstream-page), 0 0 0 1px #dc3c3d, 0 0 6px 1px #fad6d6",
-					"inset 0 0 0 1px var(--upstream-page), 0 0 0 1px #dc3c3d, 0 0 6px 1px rgb(142 38 38 / 0.6)",
+					"inset 0 0 0 1px var(--upstream-page), var(--focus-shadow-danger-ring)",
+					"inset 0 0 0 1px var(--upstream-page), var(--focus-shadow-danger-ring)",
 					"var(--field-fill-focus-shadow-danger)",
+					"inset 0 0 0 1px var(--ground), var(--focus-shadow-danger-ring)",
+				],
+				dangerRing: [
+					"0 0 0 1px #dc3c3d, 0 0 6px 1px #fad6d6",
+					"0 0 0 1px #dc3c3d, 0 0 6px 1px rgb(142 38 38 / 0.6)",
 				],
 				utility: ["var(--focus-shadow-danger)"],
+			},
+		);
+	});
+
+	it("insets the ring in each tinted bubble's own ground: the page mixed with its 5% user or 8% auto fill", () =>
+	{
+		const flat = css.replace(/\s+/g, " ");
+		const body = (selector: string) =>
+		{
+			const start = ruleStart(flat, selector);
+			return start === -1
+				? null
+				: withoutComments(flat.slice(flat.indexOf("{", start) + 1, blockEnd(flat, start)))
+						.split(";")
+						.map((d) => d.trim())
+						.filter(Boolean);
+		};
+		expect(
+			{
+				over: body("@utility ground-over"),
+				next: body("@utility ground-next"),
+				userFill: body("@utility ground-fill-user-msg"),
+				autoFill: body("@utility ground-fill-auto-msg"),
+				userMix: values("--user-msg-bg--mix"),
+				autoMix: values("--auto-msg-bg--mix"),
+				userBg: values("--user-msg-bg"),
+				autoBg: values("--auto-msg-bg"),
+				userBubble: USER_BUBBLE_CLASS.split(" ").filter((c) => c.includes("ground")),
+				autoBubble: AUTO_BUBBLE_CLASS.split(" ").filter((c) => c.includes("ground")),
+			},
+		).toStrictEqual(
+			{
+				over: ["--ground-next: color-mix(in srgb, var(--ground, var(--upstream-page)), var(--ground-fill))"],
+				next: [
+					"--ground: var(--ground-next, var(--upstream-page))",
+					"--focus-shadow: inset 0 0 0 1px var(--ground), var(--focus-shadow-ring)",
+					"--focus-shadow-danger: inset 0 0 0 1px var(--ground), var(--focus-shadow-danger-ring)",
+				],
+				userFill: ["--ground-fill: var(--user-msg-bg--mix)"],
+				autoFill: ["--ground-fill: var(--auto-msg-bg--mix)"],
+				// The mix halves of the bubble fills below: alpha-1's 5% ink, and the automated rows' 8% gray / white.
+				userMix: ["#0b0b0b 5%", "#fff 5%"],
+				autoMix: ["hsl(0 0% 50%) 8%", "#fff 8%"],
+				userBg: ["var(--upstream-alpha-1)", "var(--upstream-alpha-1)"],
+				autoBg: ["hsl(0 0% 50% / 0.08)", "hsl(0 0% 100% / 0.08)"],
+				userBubble: ["ground-over", "ground-fill-user-msg", "*:ground-next"],
+				autoBubble: ["ground-over", "ground-fill-auto-msg", "*:ground-next"],
 			},
 		);
 	});

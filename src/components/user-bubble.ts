@@ -11,13 +11,16 @@ export const USER_MESSAGE_CLASS =
  * 85% `--cds-message-bubble-measure` cap, with no overflow clip at rest (only a collapsed body clips).
  * `user-message-bubble` is a local hook for tests and styles, not an upstream class.
  */
-function bubbleClass(ink: string, fill: string): string
+function bubbleClass(ink: string, fill: string, groundFill: string): string
 {
-	return `user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text ${ink} max-w-[85%] ${fill}`;
+	return `user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text ${ink} max-w-[85%] ${fill} ground-over ${groundFill} *:ground-next`;
 }
 
-/** Every human prompt bubble: plain, slash command, waiting, sending, held, streaming and plan feedback. */
-export const USER_BUBBLE_CLASS = bubbleClass("text-user-msg-text", "bg-user-msg-bg");
+/**
+ * Every human prompt bubble: plain, slash command, waiting, sending, held, streaming and plan feedback. Upstream's
+ * `ground-over ground-fill-neutral` with `ground-next` children, so focus rings inside inset in the bubble's colour.
+ */
+export const USER_BUBBLE_CLASS = bubbleClass("text-user-msg-text", "bg-user-msg-bg", "ground-fill-user-msg");
 
-/** The automated rows (compaction summary, labeled hook output) swap only the ink pair. */
-export const AUTO_BUBBLE_CLASS = bubbleClass("text-auto-msg-text", "bg-auto-msg-bg");
+/** The automated rows (compaction summary, labeled hook output) swap the ink pair and the matching 8% ground. */
+export const AUTO_BUBBLE_CLASS = bubbleClass("text-auto-msg-text", "bg-auto-msg-bg", "ground-fill-auto-msg");

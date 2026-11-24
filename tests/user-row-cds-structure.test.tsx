@@ -162,11 +162,10 @@ describe("user row CDS structure (upstream UserMessage width model)", () =>
 });
 
 const USER_BUBBLE =
-	"user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg";
-const AUTO_BUBBLE = USER_BUBBLE.replace("text-user-msg-text", "text-auto-msg-text").replace(
-	"bg-user-msg-bg",
-	"bg-auto-msg-bg",
-);
+	"user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next";
+const AUTO_BUBBLE = USER_BUBBLE.replace("text-user-msg-text", "text-auto-msg-text")
+	.replace("bg-user-msg-bg", "bg-auto-msg-bg")
+	.replace("ground-fill-user-msg", "ground-fill-auto-msg");
 const PARAGRAPH = "text-prose whitespace-pre-wrap [overflow-wrap:anywhere] text-pretty [unicode-bidi:plaintext]";
 
 /** The element chain from the bubble down to the first paragraph, as {tag, className, testid, id?}. */
@@ -474,7 +473,7 @@ describe("one shared bubble for every user-row variant", () =>
 		);
 	});
 
-	it("exports the shared classes with the auto rows swapping only the ink pair", () =>
+	it("exports the shared classes with the auto rows swapping the ink pair and its ground fill", () =>
 	{
 		expect(
 			{
