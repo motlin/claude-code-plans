@@ -129,13 +129,21 @@ interface ChipLabelRefs
 
 const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** Upstream `mn`: the card shows the title only when the chip's label is clipped or its words differ from it. */
+/** Upstream `hn`: a standalone `code` span or `**bold**` run, whose markers the rendered words drop. */
+const TITLE_MARKUP =
+	/(?<![^\s(])(?:`(?=\S)(.+?)(?<=\S)`|\*\*(?=[\p{L}\p{N}])(.+?)(?<=[\p{L}\p{N}])\*\*)(?![^\s).,:;!?])/gu;
+
+/**
+ * Upstream `gn`: the card shows the title only when the chip's label is clipped or its words differ from it, as is
+ * or with its markup stripped.
+ */
 function cardTitle({label, words}: ChipLabelRefs, title: string): string
 {
 	const labelEl = label.current;
 	const wordsEl = words.current;
 	if (labelEl === null || wordsEl === null || labelEl.scrollWidth > labelEl.clientWidth) return title;
-	return collapse(wordsEl.textContent) === collapse(title) ? "" : title;
+	const shown = collapse(wordsEl.textContent);
+	return shown === collapse(title) || shown === collapse(title.replace(TITLE_MARKUP, "$1$2")) ? "" : title;
 }
 
 function CardStateGlyph({state}: {state: SessionLinkChipState})

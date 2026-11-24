@@ -117,7 +117,7 @@ describe("SessionLinkChip", () =>
 			<SessionLinkChip sessionId="u1" title="Fix" state="awaiting" isOpen menuOpen onClick={() => undefined} />,
 		);
 		expect(container.innerHTML).toBe(
-			`<button type="button" data-testid="session-chip" aria-current="true" data-menu-open="" class="${CHIP_INTERACTIVE}"><span class="contents"></span><span class="self-baseline truncate"><span>Fix</span><span class="contents"><span class="sr-only select-none"> — Awaiting permission</span></span></span></button>`,
+			`<button type="button" data-testid="session-chip" aria-current="true" data-menu-open="" class="${CHIP_INTERACTIVE}"><span class="contents"></span><span class="self-baseline truncate"><span>Fix</span><span class="contents"><span class="sr-only select-none"> — Awaiting input</span></span></span></button>`,
 		);
 	});
 
@@ -343,7 +343,7 @@ describe("SessionLinkChip hover card (T3)", () =>
 			const {container, unmount} = render(
 				<SessionLinkChip
 					sessionId="u1"
-					title="Fix bug"
+					title={target.title}
 					state={target.state}
 					card={target}
 					onClick={() => undefined}
@@ -432,7 +432,7 @@ describe("SessionLinkChip hover card (T3)", () =>
 				pillStyle:
 					"color: var(--upstream-warning); background-color: color-mix(in srgb, var(--upstream-warning) 18%, transparent);",
 				state: "awaiting",
-				pillText: "Awaiting permission",
+				pillText: "Awaiting input",
 				time: "6h ago",
 			},
 			{
@@ -445,6 +445,74 @@ describe("SessionLinkChip hover card (T3)", () =>
 				state: "idle",
 				pillText: "Idle",
 				time: "6h ago",
+			},
+		]);
+		const glance = async (target: SessionLinkTarget) =>
+		{
+			const {title, pillText} = await openCard(target);
+			return {
+				title,
+				pillText,
+			};
+		};
+		// Upstream `Pt`'s labels per state, and `gn` reading the unclipped words "Fix bug" as the title once
+		// `hn` strips its backticks and bold markers.
+		expect([
+			await glance(TARGET),
+			await glance(
+				{
+					...TARGET,
+					state: "ready",
+				},
+			),
+			await glance(
+				{
+					...TARGET,
+					state: "error",
+				},
+			),
+			await glance(
+				{
+					...TARGET,
+					state: "archived",
+				},
+			),
+			await glance(
+				{
+					...TARGET,
+					title: "**Fix** bug",
+				},
+			),
+			await glance(
+				{
+					...TARGET,
+					title: "`Fix` bug",
+				},
+			),
+		]).toStrictEqual([
+			{
+				title: null,
+				pillText: "Running",
+			},
+			{
+				title: null,
+				pillText: "Unread response",
+			},
+			{
+				title: null,
+				pillText: "Something went wrong",
+			},
+			{
+				title: null,
+				pillText: "Archived",
+			},
+			{
+				title: null,
+				pillText: "Running",
+			},
+			{
+				title: null,
+				pillText: "Running",
 			},
 		]);
 	});

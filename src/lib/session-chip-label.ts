@@ -3,13 +3,17 @@ import MarkdownIt from "markdown-it";
 
 import {parseSessionLinkHref, type SessionLinkChipState} from "./session-link-href";
 
-/** Upstream `bt`'s screen-reader status words; idle has none. */
+/**
+ * Upstream `Pt` (cb461d362), the status words the chip's sr-only suffix and its hover card pill share: shared-18's
+ * `kx` session-state messages, `Oy.archived`, and an uncategorized error's generic title. The chip omits idle; the
+ * card's pill reads it as "Idle".
+ */
 export const SESSION_CHIP_STATE_LABELS =
 {
 	running: "Running",
-	awaiting: "Awaiting permission",
-	ready: "Ready",
-	error: "Error",
+	awaiting: "Awaiting input",
+	ready: "Unread response",
+	error: "Something went wrong",
 	archived: "Archived",
 	idle: null,
 } as const satisfies Record<SessionLinkChipState, string | null>;
