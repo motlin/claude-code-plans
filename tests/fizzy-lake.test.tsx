@@ -10,16 +10,15 @@ import
 {
 	FIZZY_LAKE_ATTRIBUTE,
 	FIZZY_LAKE_COLOR,
-	FIZZY_LAKE_FLAT_LOOK,
 	FIZZY_LAKE_PANELS,
 	FIZZY_LAKE_PANELS_FINE_POINTER_QUERY,
 	FIZZY_LAKE_PARTS,
 	FIZZY_LAKE_TYPE,
 	FizzyLakeContext,
 	type FizzyLakePart,
-	flatLookFor,
 	useFizzyLake,
 } from "../src/lib/fizzy-lake";
+import * as fizzyLake from "../src/lib/fizzy-lake";
 
 const TYPE_ONLY: readonly FizzyLakePart[] = ["type"];
 
@@ -71,19 +70,20 @@ function scopeDensity(
 
 describe("fizzy-lake switch", () =>
 {
-	it("marks <html> data-flat-look as upstream's app root does (shared-m-w-0 uZ) while panels is on", () =>
+	// Upstream dropped data-flat-look and every flat-look rule (panels-flag-flat-look live check, 2026-11-21): the flat
+	// look is unconditional, so nothing exports the attribute and no stylesheet selector depends on it.
+	it("drops upstream's retired data-flat-look: no export and no globals.css selector on it", () =>
 	{
+		const css = readFileSync("src/styles/globals.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 		expect(
 			{
-				attr: FIZZY_LAKE_FLAT_LOOK,
-				on: flatLookFor(["color", "panels", "type"]),
-				off: flatLookFor(["color", "type"]),
+				exports: Object.keys(fizzyLake).filter((name) => /flat.?look/i.test(name)),
+				selectors: css.match(/[^{}]*data-flat-look[^{}]*\{/g) ?? [],
 			},
 		).toStrictEqual(
 			{
-				attr: "",
-				on: "",
-				off: undefined,
+				exports: [],
+				selectors: [],
 			},
 		);
 	});

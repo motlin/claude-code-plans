@@ -33,12 +33,12 @@ describe("root route head", () =>
 		expect(svg).not.toContain("width='32' height='32'");
 	});
 
-	it("marks the document comfortable, upstream's web shell density, with the fizzy-lake parts and upstream's data-flat-look", () =>
+	it("marks the document comfortable, upstream's web shell density, with the fizzy-lake parts and no data-flat-look (upstream retired it, 2026-11-21)", () =>
 	{
 		const source = readFileSync("src/routes/__root.tsx", "utf8");
 		expect(source.match(/<html\s[^>]*>/g)?.map((tag) => tag.replace(/\s+/g, " ").replace(" >", ">"))).toStrictEqual(
 			[
-				'<html lang="en" data-density="comfortable" data-cds-fizzy-lake={FIZZY_LAKE_ATTRIBUTE} data-flat-look={FIZZY_LAKE_FLAT_LOOK} suppressHydrationWarning>',
+				'<html lang="en" data-density="comfortable" data-cds-fizzy-lake={FIZZY_LAKE_ATTRIBUTE} suppressHydrationWarning>',
 			],
 		);
 	});

@@ -5,7 +5,8 @@ import {createContext, useContext} from "react";
  * `html[data-cds-fizzy-lake="color panels type"]` on the live account:
  * - `color`: the rollout colour tokens.
  * - `panels`: every density scope is comfortable (upstream `si()` in shared-frame) and
- *   the flat panel look. Its smaller control sizes apply on a fine pointer only.
+ *   the flat panel look (unconditional now: upstream retired `data-flat-look`, 2026-11-21).
+ *   Its smaller control sizes apply on a fine pointer only.
  * - `type`: the type-led Settings rows (upstream `B("type")` in c0db37792 `on()`). Upstream
  *   retired its transcript uses (cds-type-experiment-gate live check, 2026-11-21): row cuts and
  *   the flat reply prose are unconditional.
@@ -23,18 +24,6 @@ export const FIZZY_LAKE_ATTRIBUTE: string | undefined =
 export const FIZZY_LAKE_COLOR = FIZZY_LAKE_PARTS.includes("color");
 export const FIZZY_LAKE_PANELS = FIZZY_LAKE_PARTS.includes("panels");
 export const FIZZY_LAKE_TYPE = FIZZY_LAKE_PARTS.includes("type");
-
-/** The `data-flat-look` value for `<html>`: present ("") while panels is on. */
-export function flatLookFor(parts: readonly FizzyLakePart[]): "" | undefined
-{
-	return parts.includes("panels") ? "" : undefined;
-}
-
-/*
- * Upstream shared-m-w-0 `uZ`: `document.documentElement.toggleAttribute("data-flat-look",!0)`,
- * rendered by the app root; the sidebar aside carries it too. Local keeps it tied to panels.
- */
-export const FIZZY_LAKE_FLAT_LOOK = flatLookFor(FIZZY_LAKE_PARTS);
 
 /*
  * Upstream `sF`: panels control sizes (28px comfortable controls, toolbar icon box and
