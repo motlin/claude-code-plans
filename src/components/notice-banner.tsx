@@ -19,11 +19,11 @@ const BODY_OFFSET: Record<ComposerKeyline, string> =
 };
 /* The calibrated end margin (Dismiss slot `we`, Dismiss-less action) and the uncalibrated one (`b9`). */
 const KEYLINE_END = "-me-[2px]";
-const UNCALIBRATED_END = "-me-[calc(var(--cds-pad-md)-6px)]";
+export const UNCALIBRATED_END = "-me-[calc(var(--cds-pad-md)-6px)]";
 /* Upstream's inline action: a control-high row centred on the first text line, pushed to the end. */
 const ACTION_INLINE = "min-h-control my-[calc((1lh-var(--cds-h-control))/2)] ms-auto";
 /* Upstream's wrapped/stacked action lets its cds Buttons grow to wrap their label. */
-const ACTION_CHILD_BUTTONS =
+export const ACTION_CHILD_BUTTONS =
 	"cds-child-Button:h-auto cds-child-Button:min-h-control cds-child-Button:shrink cds-child-Button:py-[calc((var(--cds-h-control)-1lh)/2)] cds-child-Button:text-balance cds-child-Button:wrap-anywhere cds-child-Button:whitespace-normal";
 
 /* Upstream `ah`'s text column: an action caps it at 37.5rem; `[text-wrap:pretty]` is unconditional. */

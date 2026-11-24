@@ -75,6 +75,25 @@ const actions = () =>
 	[...card().querySelectorAll("button:not([aria-expanded])")]
 		.filter((button) => button.getAttribute("data-cds") !== "TextLink")
 		.map((button) => button.textContent);
+const actionWrapper = (label: string) =>
+{
+	const wrapper = screen.getByText(label).parentElement;
+	return {
+		tag: wrapper?.tagName,
+		part: wrapper?.getAttribute("data-cds-part"),
+		size: wrapper?.getAttribute("data-size"),
+		className: wrapper?.className,
+	};
+};
+/* Upstream's in-transcript Banner action span (shared-41 Dj, inTranscript), measured 2026-11-23. */
+const ACTION_WRAPPER =
+{
+	tag: "SPAN",
+	part: "action",
+	size: "sm",
+	className:
+		"flex items-center gap-xs min-w-0 shrink flex-wrap cds-child-Button:h-auto cds-child-Button:min-h-control cds-child-Button:shrink cds-child-Button:py-[calc((var(--cds-h-control)-1lh)/2)] cds-child-Button:text-balance cds-child-Button:wrap-anywhere cds-child-Button:whitespace-normal min-h-control my-[calc((1lh-var(--cds-h-control))/2)] -ms-[2px] -me-[calc(var(--cds-pad-md)-6px)]",
+};
 
 describe("ModelSwitchedCard", () =>
 {
@@ -103,6 +122,7 @@ describe("ModelSwitchedCard", () =>
 				details: details(),
 				learnMore: card().querySelector("a")?.getAttribute("href"),
 				actions: actions(),
+				actionWrapper: actionWrapper("Rewind and retry"),
 				role: card().getAttribute("role"),
 				root: card().className.split(" ").slice(0, 7).join(" "),
 			},
@@ -114,6 +134,7 @@ describe("ModelSwitchedCard", () =>
 					"Opus 4.7’s safeguards flagged this message. This sometimes happens with safe, normal conversations. Learn more(opens in new tab).Details: [cyber]",
 				learnMore: "https://support.claude.com/en/articles/8106465",
 				actions: ["Rewind and retry"],
+				actionWrapper: ACTION_WRAPPER,
 				role: null,
 				root: "flex items-start gap-xs !py-lg font-sans text-body font-normal",
 			},
@@ -204,7 +225,17 @@ describe("ModelSwitchedCard", () =>
 				settings={HIDDEN}
 			/>,
 		);
-		expect(actions()).toStrictEqual(["Start a new session"]);
+		expect(
+			{
+				actions: actions(),
+				actionWrapper: actionWrapper("Start a new session"),
+			},
+		).toStrictEqual(
+			{
+				actions: ["Start a new session"],
+				actionWrapper: ACTION_WRAPPER,
+			},
+		);
 		fireEvent.click(screen.getByText("Start a new session"));
 		expect(onNewSession.mock.calls).toStrictEqual([["claude-opus-4-5"]]);
 	});

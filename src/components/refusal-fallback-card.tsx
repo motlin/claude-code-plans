@@ -5,6 +5,7 @@ import {useRefusalOptOut} from "../hooks/use-refusal-opt-out";
 import {formatModelName} from "../lib/model-name";
 import {ApprovalActionButton} from "./approval-action-button";
 import {ExternalTextLink} from "./external-text-link";
+import {ACTION_CHILD_BUTTONS, UNCALIBRATED_END} from "./notice-banner";
 import {NOTICE_SURFACE_CLASS} from "./notice-banner-classes";
 import
 {
@@ -26,6 +27,9 @@ function modelName(model: string): string
 {
 	return formatModelName(model) ?? model;
 }
+
+/* Upstream's in-transcript Banner action (shared-41 `Dj` inTranscript): wrapping cds Buttons, centred on the title line. */
+const ACTION_CLASS = `flex items-center gap-xs min-w-0 shrink flex-wrap ${ACTION_CHILD_BUTTONS} min-h-control my-[calc((1lh-var(--cds-h-control))/2)] -ms-[2px] ${UNCALIBRATED_END}`;
 
 const ROOT_CLASS = "flex items-start gap-xs !py-lg font-sans text-body font-normal break-words px-lg rounded-card";
 const TOGGLE_CLASS =
@@ -127,7 +131,11 @@ export function ModelSwitchedCard({
 									className={`${CARET_CLASS} ${open ? "rotate-0" : "-rotate-90 rtl:rotate-90"}`}
 								/>
 							</BaseCollapsible.Trigger>
-							{action !== null && <div className="flex flex-wrap items-center gap-sm">{action}</div>}
+							{action !== null && (
+								<span data-size="sm" data-cds-part="action" className={ACTION_CLASS}>
+									{action}
+								</span>
+							)}
 						</div>
 						<Collapsible.Panel className="w-full text-secondary">
 							<div className="pt-[var(--cds-gap-sm)] stacks:pt-[var(--cds-gap-xs)]">
