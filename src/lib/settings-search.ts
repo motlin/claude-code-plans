@@ -304,6 +304,15 @@ export interface CustomizeIndexEntry
 	target: CustomizeTarget;
 	/** Rows sharing this key show once per section (upstream `collapseKey`). */
 	collapseKey?: string;
+	/** A directory connector's icon, drawn in place of the row's section icon (upstream `Ke`). */
+	connector?: CustomizeRowConnector;
+}
+
+/** A directory connector row's icon tile. */
+export interface CustomizeRowConnector
+{
+	iconSrc: string;
+	name: string;
 }
 
 /** Every Customize row, in upstream's merged order: connectors, skills and commands, then plugins. */
@@ -590,6 +599,7 @@ export type SettingsResultRow =
 			via?: string;
 			rowSlug?: string;
 			target?: CustomizeTarget;
+			connector?: CustomizeRowConnector;
 	  }
 	|
 	  {
@@ -598,6 +608,7 @@ export type SettingsResultRow =
 			rowSlug: string;
 			title: string;
 			target?: CustomizeTarget;
+			connector?: CustomizeRowConnector;
 	  }
 	|
 	  {
@@ -611,18 +622,24 @@ const MAX_CHILDREN = 3;
 /** Upstream's `nn`: shorter queries show one via-hit per section. */
 const MIN_CHILD_QUERY_LENGTH = 2;
 
-/** A Customize entry's target as a row field; settings rows have none. */
-function targetOf(entry: SettingsSearchEntry):
+/** A Customize entry's target and connector tile as row fields; settings rows have neither. */
+function customizeFieldsOf(entry: SettingsSearchEntry):
 {
 	target?: CustomizeTarget;
+	connector?: CustomizeRowConnector;
 }
 {
-	return "target" in entry
+	if (!("target" in entry)) return {};
+	return entry.connector === undefined
 		?
 			{
 				target: entry.target,
 			}
-		: {};
+		:
+			{
+				target: entry.target,
+				connector: entry.connector,
+			};
 }
 
 function viaHit(tab: SettingsSearchSection, entry: SettingsSearchEntry): SettingsResultRow
@@ -632,7 +649,7 @@ function viaHit(tab: SettingsSearchSection, entry: SettingsSearchEntry): Setting
 		tab,
 		via: entry.title,
 		rowSlug: entry.rowSlug,
-		...targetOf(entry),
+		...customizeFieldsOf(entry),
 	};
 }
 
@@ -719,7 +736,7 @@ function layoutSection(
 			tab,
 			rowSlug: entry.rowSlug,
 			title: entry.title,
-			...targetOf(entry),
+			...customizeFieldsOf(entry),
 		})),
 		...(hidden > 0
 			? [

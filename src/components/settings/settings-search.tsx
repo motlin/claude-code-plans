@@ -15,6 +15,7 @@ import
 {
 	buildSettingsResultRows,
 	CUSTOMIZE_SEARCH_TARGET_SECTION,
+	type CustomizeRowConnector,
 	isCustomizeSearchSection,
 	normalizeSettingsQuery,
 	type SettingsResultRow,
@@ -80,6 +81,25 @@ export type SettingsSearchChoice =
 			seed?: string;
 	  };
 
+/**
+ * Upstream's `Ke` (size 20, imageSize 14): a directory connector's icon on a bordered popover-surface
+ * tile, leading its search rows.
+ */
+function ConnectorGlyph({connector}: {connector: CustomizeRowConnector})
+{
+	return (
+		<div className="size-5 rounded-[5.4px] shrink-0 border border-border shadow-sm flex items-center justify-center bg-surface-popover">
+			<img
+				src={connector.iconSrc}
+				alt=""
+				width={14}
+				height={14}
+				className="transition-opacity duration-500 opacity-100 object-contain"
+			/>
+		</div>
+	);
+}
+
 /** The section's nav glyph. */
 function sectionIcon(section: SettingsSearchSection)
 {
@@ -134,7 +154,11 @@ function ResultRow({
 			<button {...rowProps}>
 				<span className="flex min-w-0 flex-1 flex-col">
 					<span className="flex items-center gap-3">
-						<TabIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
+						{row.connector === undefined ? (
+							<TabIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
+						) : (
+							<ConnectorGlyph connector={row.connector} />
+						)}
 						<span className="min-w-0 flex-1 truncate">
 							<Highlighted label={section} query={query} />
 						</span>
@@ -154,6 +178,7 @@ function ResultRow({
 			aria-label={row.kind === "child" ? `${row.title} in ${section}` : moreMatches(row.count, section)}
 		>
 			<span className={`flex min-w-0 flex-1 items-center gap-3 ${INDENT_CLASS}`}>
+				{row.kind === "child" && row.connector !== undefined && <ConnectorGlyph connector={row.connector} />}
 				{row.kind === "child" ? (
 					<span className="min-w-0 flex-1 truncate">
 						<Highlighted label={row.title} query={query} />

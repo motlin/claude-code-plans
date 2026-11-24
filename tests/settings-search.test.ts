@@ -1135,6 +1135,11 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 					kind: "list",
 					section: "connectors",
 				},
+				connector:
+				{
+					iconSrc: "https://www.google.com/s2/favicons?domain=mail.google.com&sz=64",
+					name: "Gmail",
+				},
 			},
 			{
 				rowSlug: "skill:personal:deep-research",

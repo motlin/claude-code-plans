@@ -11,7 +11,7 @@ import
 	RouterProvider,
 } from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {preloadCustomizeDialogPanel} from "../src/components/settings/customize-dialog-panel-loader";
 import {SettingsDialog} from "../src/components/settings/settings-dialog";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -2273,6 +2273,16 @@ describe("settings search Customize rows", () =>
 				name: "Gmail",
 				tools: [],
 			},
+			{
+				key: "claude_ai_Google_Calendar",
+				name: "Google Calendar",
+				tools: [],
+			},
+			{
+				key: "claude_ai_Google_Drive",
+				name: "Google Drive",
+				tools: [],
+			},
 		]);
 		queryClient.setQueryData(pluginsQueryOptions.queryKey, []);
 	};
@@ -2358,6 +2368,91 @@ describe("settings search Customize rows", () =>
 		{
 			expect(router.state.location.hash).toBe(hash);
 		});
+	});
+
+	it("leads a directory connector's rows with upstream's 20px tile and 14px icon, and a custom connector's with none", async () =>
+	{
+		// Re-querying re-runs the highlight's scrollIntoView, which jsdom lacks.
+		Element.prototype.scrollIntoView = function scrollIntoView()
+		{
+		};
+		onTestFinished(() =>
+		{
+			Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+		});
+		await renderAt("/#settings/general", seedCustomize([]));
+		const glyphs = async (query: string) =>
+		{
+			await typeQuery(query);
+			const popover = await screen.findByRole(
+				"dialog",
+				{
+					name: "Search results",
+				},
+			);
+			return within(popover)
+				.getAllByRole("button")
+				.map((button) =>
+				{
+					const tile = button.querySelector(".bg-surface-popover");
+					const img = tile?.querySelector("img");
+					return {
+						label: button.getAttribute("aria-label") ?? `hit: ${button.textContent}`,
+						tile: tile?.className ?? null,
+						img:
+							img === null || img === undefined
+								? null
+								:
+									{
+										src: img.getAttribute("src"),
+										width: img.getAttribute("width"),
+										height: img.getAttribute("height"),
+										className: img.className,
+									},
+					};
+				});
+		};
+		const tile =
+			"size-5 rounded-[5.4px] shrink-0 border border-border shadow-sm flex items-center justify-center bg-surface-popover";
+		const icon = (domain: string) => (
+		{
+			src: `https://www.google.com/s2/favicons?domain=${domain}&sz=64`,
+			width: "14",
+			height: "14",
+			className: "transition-opacity duration-500 opacity-100 object-contain",
+		});
+
+		expect(await glyphs("google")).toStrictEqual([
+			{
+				label: "hit: Plugins",
+				tile: null,
+				img: null,
+			},
+			{
+				label: "Google Calendar in Plugins",
+				tile,
+				img: icon("calendar.google.com"),
+			},
+			{
+				label: "Google Drive in Plugins",
+				tile,
+				img: icon("drive.google.com"),
+			},
+		]);
+		expect(await glyphs("Gmail")).toStrictEqual([
+			{
+				label: "hit: PluginsGmail",
+				tile,
+				img: icon("mail.google.com"),
+			},
+		]);
+		expect(await glyphs("cloud")).toStrictEqual([
+			{
+				label: "hit: Pluginscloudflare",
+				tile: null,
+				img: null,
+			},
+		]);
 	});
 
 	it("names a Customize child by its section", async () =>

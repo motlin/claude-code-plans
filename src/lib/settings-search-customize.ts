@@ -3,6 +3,7 @@ import {commandDetailId, commandRows} from "../components/customize/skills-view"
 import type {ClaudeAiConnectorSummary, McpServerSummary, SkillSummary} from "./api/customize";
 import type {PluginInfoData, UserCommandGroupData} from "./api/plugins";
 import {toConnectorSlug} from "./customize/mcp-tool-permissions";
+import {directoryConnectorIconSrc} from "../components/customize/connector-labels";
 import type {CustomizeIndexEntry, CustomizeSearchIndex} from "./settings-search";
 
 /** The Customize data the Settings dialog loads, as the search index's sources. */
@@ -94,16 +95,28 @@ export function buildCustomizeIndex(sources: CustomizeSearchSources): CustomizeS
 		};
 	});
 	// claude.ai connectors have no local detail; choosing one opens the Connectors list.
-	const claudeAi = sources.claudeAi.map((connector): CustomizeIndexEntry => (
+	// Directory connectors (Gmail, Google Drive, ...) lead with their icon; custom ones have none.
+	const claudeAi = sources.claudeAi.map((connector): CustomizeIndexEntry =>
 	{
-		rowSlug: "list:connectors",
-		title: connector.name,
-		target:
+		const entry: CustomizeIndexEntry =
 		{
-			kind: "list",
-			section: "connectors",
-		},
-	}));
+			rowSlug: "list:connectors",
+			title: connector.name,
+			target:
+			{
+				kind: "list",
+				section: "connectors",
+			},
+		};
+		const iconSrc = directoryConnectorIconSrc(connector.name);
+		if (iconSrc !== undefined)
+			entry.connector =
+			{
+				iconSrc,
+				name: connector.name,
+			};
+		return entry;
+	});
 	const plugins = sources.plugins.map((plugin): CustomizeIndexEntry => (
 	{
 		rowSlug: `plugin:${plugin.id}`,

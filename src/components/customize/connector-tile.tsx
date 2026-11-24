@@ -1,4 +1,5 @@
 import {Terminal} from "lucide-react";
+import {faviconUrl} from "./connector-labels";
 
 const SIZE =
 {
@@ -42,7 +43,7 @@ export function ConnectorTile({name, domain, size = "sm"}: ConnectorTileProps)
 					width={glyph}
 					height={glyph}
 					alt={`${name} icon`}
-					src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
+					src={faviconUrl(domain)}
 					style={
 					{
 						maxWidth: glyph,
