@@ -4,6 +4,7 @@ import {Check} from "lucide-react";
 import
 {
 	type ComponentProps,
+	type CSSProperties,
 	createContext,
 	lazy,
 	type ReactNode,
@@ -516,17 +517,35 @@ export function MenuContent({
 	);
 }
 
-/** Upstream cds `Menu.Item`'s `hint` slot: a muted footnote in the trailing group, before any shortcut. */
-function ItemHint({hint}: {hint: ReactNode})
+/** Upstream's beside-label alignment: the label's row centre when it truncates, else its first line. */
+const BESIDE_LABEL_ALIGN = "[align-self:var(--menu-beside-label,flex-start)]";
+const BESIDE_LABEL_HINT_STYLE: CSSProperties =
 {
-	const sizing = useMenuSizing();
+	flex: "100000 0 80px",
+	maxWidth: "max-content",
+};
+
+/**
+ * Upstream cds `Menu.Item`'s `hint` slot on a checkbox row: the check, then a muted footnote,
+ * both beside the label (the hint gives way before the label does).
+ */
+function BesideLabelCheckHint({hint}: {hint: ReactNode})
+{
 	return (
-		<span className={sizing.trailingGroup}>
-			<span
-				data-menu-hint=""
-				className="max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-ink-muted"
+		<span className="contents before:ms-[calc(var(--cds-gap-md)-var(--cds-gap-xs))] before:content-['']">
+			<BaseMenu.CheckboxItemIndicator
+				data-check-slot=""
+				className={`flex size-icon shrink-0 items-center justify-center ${BESIDE_LABEL_ALIGN}`}
 			>
-				{hint}
+				{CHECK_ICON}
+			</BaseMenu.CheckboxItemIndicator>
+			<span className={`min-w-0 flex h-[1lh] items-center ${BESIDE_LABEL_ALIGN}`} style={BESIDE_LABEL_HINT_STYLE}>
+				<span
+					data-menu-hint=""
+					className="max-w-[160px] truncate py-[0.125em] -my-[0.125em] text-footnote text-ink-muted"
+				>
+					{hint}
+				</span>
 			</span>
 		</span>
 	);
@@ -815,15 +834,16 @@ export function MenuCheckboxItem({
 				</span>
 			)}
 			<span className={LABEL_CLASS}>{children}</span>
-			{hint !== undefined && <ItemHint hint={hint} />}
+			{hint !== undefined && <BesideLabelCheckHint hint={hint} />}
 			{shortcut !== undefined && <ItemTrailing shortcut={shortcut} />}
-			{showCount ? (
+			{hint === undefined && showCount && (
 				<span className="ms-3 flex shrink-0 items-center gap-1.5">
 					<span data-cds="Counter" className={COUNTER_CLASS}>
 						{count}
 					</span>
 				</span>
-			) : (
+			)}
+			{hint === undefined && !showCount && (
 				<BaseMenu.CheckboxItemIndicator data-check-slot="" className={CHECK_SLOT_CLASS}>
 					{CHECK_ICON}
 				</BaseMenu.CheckboxItemIndicator>

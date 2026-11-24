@@ -237,6 +237,25 @@ function hintOf(row: HTMLElement): [string | null, string] | null
 	return hint === null ? null : [hint.textContent, hint.className];
 }
 
+/** How the hint sits beside the label: check slot first, then the hint wrapper's class and inline style. */
+function besideLabelOf(row: HTMLElement):
+{
+	checkBeforeHint: boolean;
+	wrapperClass: string;
+	wrapperStyle: string | null;
+}
+{
+	const check = row.querySelector("[data-check-slot]");
+	const hint = row.querySelector("[data-menu-hint]");
+	if (check === null || hint === null) throw new Error("row has no check slot or hint");
+	const wrapper = hint.parentElement!;
+	return {
+		checkBeforeHint: (check.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+		wrapperClass: wrapper.className,
+		wrapperStyle: wrapper.getAttribute("style"),
+	};
+}
+
 /** The diff library's rendered layout: "split" side by side, "single" unified. */
 async function renderedDiffType(container: HTMLElement): Promise<string | null>
 {
@@ -288,6 +307,7 @@ describe("Changes settings menu", () =>
 				stored: localStorage.getItem("ccp-diff-style"),
 				checked: sideBySide().getAttribute("aria-checked"),
 				hint: hintOf(sideBySide()),
+				besideLabel: besideLabelOf(sideBySide()),
 				diffType: await renderedDiffType(container),
 			},
 		).toStrictEqual(
@@ -310,8 +330,14 @@ describe("Changes settings menu", () =>
 				checked: "true",
 				hint: [
 					"Needs a wider pane",
-					"max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-ink-muted",
+					"max-w-[160px] truncate py-[0.125em] -my-[0.125em] text-footnote text-ink-muted",
 				],
+				besideLabel:
+				{
+					checkBeforeHint: true,
+					wrapperClass: "min-w-0 flex h-[1lh] items-center [align-self:var(--menu-beside-label,flex-start)]",
+					wrapperStyle: "flex: 100000 0 80px; max-width: max-content;",
+				},
 				diffType: "single",
 			},
 		);
