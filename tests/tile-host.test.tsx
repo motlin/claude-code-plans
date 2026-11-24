@@ -3013,6 +3013,7 @@ describe("TileHost on a phone", () =>
 		return {
 			fixed: slot.classList.contains("fixed"),
 			chatMin: slot.classList.contains("min-w-[100px]"),
+			container: slot.classList.contains("@container/tile-slot"),
 		};
 	}
 
@@ -3047,6 +3048,7 @@ describe("TileHost on a phone", () =>
 				{
 					fixed: false,
 					chatMin: true,
+					container: true,
 				},
 			},
 		);
@@ -3536,6 +3538,7 @@ describe("TileHost on a phone", () =>
 				{
 					fixed: false,
 					chatMin: false,
+					container: true,
 				},
 			},
 		);

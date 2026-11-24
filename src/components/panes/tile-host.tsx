@@ -1412,7 +1412,9 @@ function NodeView({
 				host={host}
 				orderKey={orderKey}
 				aheadKey={aheadKey}
-				className={gutters === null ? slotClass : `${slotClass} @container/tile-slot z-0`}
+				// Upstream's chat slot is the `tile-slot` container in every mode, so a phone-width slot still narrows the
+				// session outline's --chat-gutter to 16px.
+				className={`${slotClass} @container/tile-slot${gutters === null ? "" : " z-0"}`}
 				style={
 					gutters === null
 						? style
