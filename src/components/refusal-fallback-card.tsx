@@ -27,7 +27,7 @@ function modelName(model: string): string
 	return formatModelName(model) ?? model;
 }
 
-const ROOT_CLASS = "flex items-start gap-xs py-md font-sans text-body font-normal break-words px-lg rounded-card";
+const ROOT_CLASS = "flex items-start gap-xs !py-lg font-sans text-body font-normal break-words px-lg rounded-card";
 const TOGGLE_CLASS =
 	"cds-reset flex min-w-0 grow select-none items-center gap-x-[2px] border-0 text-start outline-none focus-visible:shadow-focus focus-visible:outline-hidden rounded transition-shadow duration-fast";
 const CARET_CLASS = "shrink-0 text-secondary transition-transform motion-reduce:transition-none";
@@ -82,6 +82,8 @@ function cardAction(record: ModelSwitchedRecord, host: RefusalFallbackHost): Rea
  * is on, and the raw category. Only the live fallback, when no card holds the session, gets an action:
  * escalated (strike 2+) "Start a new session" on the streak's original model, else "Rewind and retry".
  * It opens on arrival (the live one) and remembers a toggled choice. No dismiss X, no opt-out button.
+ * Upstream passes `role: "none"` to the uncalibrated `ah`, which renders no role attribute and `!py-lg`;
+ * a details Banner has no capped text column (the title is the disclosure trigger).
  */
 export function ModelSwitchedCard({
 	record,
@@ -112,7 +114,6 @@ export function ModelSwitchedCard({
 				data-cta-layout="inline"
 				data-action-align="first-line"
 				data-testid="code-model-switched-card"
-				role="none"
 				className={`${ROOT_CLASS} ${NOTICE_SURFACE_CLASS}`}
 			>
 				<div className="flex min-w-0 flex-1 flex-col">

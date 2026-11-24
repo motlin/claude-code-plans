@@ -103,6 +103,8 @@ describe("ModelSwitchedCard", () =>
 				details: details(),
 				learnMore: card().querySelector("a")?.getAttribute("href"),
 				actions: actions(),
+				role: card().getAttribute("role"),
+				root: card().className.split(" ").slice(0, 7).join(" "),
 			},
 		).toStrictEqual(
 			{
@@ -112,6 +114,8 @@ describe("ModelSwitchedCard", () =>
 					"Opus 4.7’s safeguards flagged this message. This sometimes happens with safe, normal conversations. Learn more(opens in new tab).Details: [cyber]",
 				learnMore: "https://support.claude.com/en/articles/8106465",
 				actions: ["Rewind and retry"],
+				role: null,
+				root: "flex items-start gap-xs !py-lg font-sans text-body font-normal",
 			},
 		);
 	});
