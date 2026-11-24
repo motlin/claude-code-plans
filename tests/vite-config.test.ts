@@ -186,7 +186,7 @@ describe("test task cache", () =>
 				fsModuleCachePath: undefined,
 				testRun:
 				{
-					command: "node node_modules/vitest/dist/cli.js run",
+					command: "node node_modules/vitest/dist/cli.js run --exclude tests/shell-pty.test.ts",
 					cache:
 					{
 						env: ["PERF_LARGE", "FULL_JSONL_SCAN", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"],

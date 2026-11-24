@@ -84,10 +84,15 @@ check *args: install
 [private]
 _test *args:
     vp run --cache test:run {{ args }}
+    just test-real-shell
 
 # Run tests
 test *args: install
     just _test {{ args }}
+
+# Run the shell pty tests with vitest directly: under `vp run`, vite-plus's file tracer swaps /bin/sh and /bin/bash for its own Oils osh, so the login-shell test would not exercise the real shell
+test-real-shell: install
+    node node_modules/vitest/dist/cli.js run tests/shell-pty.test.ts
 
 # Run the perf suite with the large fixture tier and print a table of the measured counts
 [group('perf')]

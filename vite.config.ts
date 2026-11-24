@@ -101,9 +101,11 @@ export default defineConfig(
 						output: [".output/**", "src/routeTree.gen.ts"],
 					},
 				},
+				// vp's file tracer swaps /bin/sh and /bin/bash for its own Oils osh in every traced child, so the real-shell pty
+				// test runs outside vp in `just test-real-shell`.
 				"test:run":
 				{
-					command: "node node_modules/vitest/dist/cli.js run",
+					command: "node node_modules/vitest/dist/cli.js run --exclude tests/shell-pty.test.ts",
 					cache:
 					{
 						env: ["PERF_LARGE", "FULL_JSONL_SCAN", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"],

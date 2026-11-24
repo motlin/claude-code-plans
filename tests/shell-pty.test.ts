@@ -598,7 +598,7 @@ describe("shell pty registry", () =>
 		const registry = createShellRegistry(
 			{
 				resolveCwd: () => directory,
-				shell: () => "/bin/sh",
+				shell: () => "/bin/bash",
 				environment: () => (
 				{
 					PATH: "/usr/bin:/bin",
@@ -632,13 +632,15 @@ describe("shell pty registry", () =>
 		// Each step waits for a marker the shell itself prints, never a wall-clock budget, so a slow login
 		// under load only delays the test. Splitting each marker with "" keeps the terminal's echo of the
 		// typed line from matching; only the command's own output contains it.
-		type('echo RE""ADY\n');
+		// `just test-real-shell` runs this file outside `vp run`, whose file tracer swaps /bin/sh and /bin/bash for
+		// its own Oils osh; the shell names itself so a run that lands back under the tracer fails here.
+		type('echo "SHELL=${OILS_VERSION:+osh-$OILS_VERSION}${BASH_VERSION:+bash} RE""ADY"\n');
 		await shell.printed("READY");
+		const loginShell = /SHELL=(\S*) READY/.exec(shell.output())?.[1];
 		const idleAtPrompt = registry.busy([created.ptyKey]);
 		// The job prints its marker after the shell has handed it the terminal and reset SIGINT to default, so
 		// it is the foreground group and a single ^C ends it. A subshell rather than `sh -c` forks without
-		// starting a second shell: under `vp run` every /bin/sh is vite-plus's file-tracing Oils osh, and each
-		// traced shell startup is more work a loaded machine can stall.
+		// starting a second shell.
 		type('(echo RUN""NING; exec sleep 30)\n');
 		await shell.printed("RUNNING");
 		const busyInJob = registry.busy([created.ptyKey]);
@@ -651,6 +653,7 @@ describe("shell pty registry", () =>
 
 		expect(
 			{
+				loginShell,
 				idleAtPrompt,
 				busyInJob,
 				idleAfterInterrupt,
@@ -659,6 +662,7 @@ describe("shell pty registry", () =>
 			},
 		).toStrictEqual(
 			{
+				loginShell: "bash",
 				idleAtPrompt: [],
 				busyInJob: [created.ptyKey],
 				idleAfterInterrupt: [],
