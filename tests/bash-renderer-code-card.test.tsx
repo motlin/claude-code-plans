@@ -275,4 +275,243 @@ describe("BashRenderer code card", () =>
 			},
 		);
 	});
+
+	it("draws each Monitor outcome as upstream `Py`'s output column: the error, a denial's reply, or a muted outcome row", () =>
+	{
+		const rejected =
+			"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
+		const stoppedRunning = `${rejected.replace(/ STOP.*$/, "")} STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
+		const column = (extra: Partial<ClientToolCall>) =>
+		{
+			const {container} = render(
+				<MonitorRenderer
+					toolCall={
+					{
+						id: "tool-monitor-2",
+						name: "Monitor",
+						input:
+						{
+							command: "tail -f log.txt",
+						},
+						param: "tail -f log.txt",
+						sourceUuid: "uuid-2",
+						...extra,
+					}}
+				/>,
+			);
+			const row = container.querySelector(".epitaxy-code-card")?.nextElementSibling;
+			const rows = [...((row?.querySelector(".flex-col") ?? row)?.children ?? [])].map((child) => (
+			{
+				className: child.className,
+				text: child.textContent,
+			}));
+			const copy = row?.querySelector("button[aria-label='Copy output']") !== null;
+			cleanup();
+			return {
+				rows,
+				copy,
+			};
+		};
+		expect(
+			{
+				started: column(
+					{
+						result: "Monitor started (task b1)",
+						resultUuid: "r1",
+					},
+				),
+				failed: column(
+					{
+						result: "tail: log.txt: No such file",
+						isError: true,
+					},
+				),
+				denied: column(
+					{
+						result: `${rejected.replace(/ STOP.*$/, "")} To tell you how to proceed, the user said:\nwatch the other log`,
+						isError: true,
+						denied: true,
+					},
+				),
+				rejected: column(
+					{
+						result: rejected,
+						isError: true,
+						stopped: true,
+						neverRan: true,
+					},
+				),
+				stoppedRunning: column(
+					{
+						result: stoppedRunning,
+						isError: true,
+						stopped: true,
+						interrupted: true,
+					},
+				),
+				neverBegan: column(
+					{
+						result: "[Tool call skipped: the turn ended to deliver the message that follows before this call ran. Nothing refused it; re-run it if still needed.]",
+						isError: true,
+						neverRan: true,
+						interrupted: true,
+					},
+				),
+				interrupted: column(
+					{
+						result: "[Request interrupted by user for tool use]",
+						isError: true,
+						stopped: true,
+						interrupted: true,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				started:
+				{
+					rows: [],
+					copy: false,
+				},
+				failed:
+				{
+					rows: [
+						{
+							className: "max-h-[400px] overflow-y-auto whitespace-pre-wrap break-all text-danger",
+							text: "tail: log.txt: No such file",
+						},
+					],
+					copy: true,
+				},
+				denied:
+				{
+					rows: [
+						{
+							className: "max-h-[400px] overflow-y-auto",
+							text: "Denied: watch the other log",
+						},
+					],
+					copy: true,
+				},
+				rejected:
+				{
+					rows: [
+						{
+							className: "font-sans text-body text-muted-as-secondary",
+							text: "Denied",
+						},
+					],
+					copy: false,
+				},
+				stoppedRunning:
+				{
+					rows: [
+						{
+							className: "font-sans text-body text-muted-as-secondary",
+							text: "Stopped while running. Some or all of it may have taken effect.",
+						},
+					],
+					copy: false,
+				},
+				neverBegan:
+				{
+					rows: [
+						{
+							className: "font-sans text-body text-muted-as-secondary",
+							text: "Stopped before it started",
+						},
+					],
+					copy: false,
+				},
+				interrupted:
+				{
+					rows: [
+						{
+							className: "font-sans text-body text-muted-as-secondary",
+							text: "Stopped",
+						},
+					],
+					copy: false,
+				},
+			},
+		);
+	});
+
+	it("draws a websocket Monitor as upstream `Py`'s url span with the Copy beside the body, not the tile", async () =>
+	{
+		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());
+		Object.defineProperty(
+			navigator,
+			"clipboard",
+			{
+				value:
+				{
+					writeText,
+				},
+				configurable: true,
+			},
+		);
+		const {container} = render(
+			<MonitorRenderer
+				toolCall={
+				{
+					id: "tool-monitor-ws",
+					name: "Monitor",
+					input:
+					{
+						ws:
+						{
+							url: "ws://127.0.0.1:3100/api/v1/events",
+						},
+						description: "ladder edits",
+					},
+					param: "",
+					result: "connection refused",
+					isError: true,
+					sourceUuid: "uuid-3",
+				}}
+			/>,
+		);
+		const outer = container.firstElementChild;
+		const column = outer?.firstElementChild;
+		const copy = container.querySelector<HTMLElement>("button[aria-label='Copy']")!;
+		const copyBesideColumn = column?.nextElementSibling?.contains(copy);
+		fireEvent.click(copy);
+		await act(async () =>
+		{
+			await Promise.resolve();
+		});
+		expect(
+			{
+				outer: outer?.className,
+				column: column?.className,
+				parts: [...(column?.children ?? [])].map((child) => [
+					child.tagName,
+					child.className,
+					child.textContent,
+				]),
+				error: container.querySelector(".text-danger")?.className,
+				tile: container.querySelector(".epitaxy-code-card") !== null,
+				copyBesideColumn,
+				writes: writeText.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				outer: "relative flex w-full px-md py-sm",
+				column: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
+				parts: [
+					[
+						"SPAN",
+						"text-code text-secondary whitespace-pre-wrap break-all select-text",
+						"ws://127.0.0.1:3100/api/v1/events",
+					],
+					["DIV", "contents", "connection refused"],
+				],
+				error: "max-h-[400px] overflow-y-auto whitespace-pre-wrap break-all text-danger",
+				tile: false,
+				copyBesideColumn: true,
+				writes: [["ws://127.0.0.1:3100/api/v1/events\n\nconnection refused"]],
+			},
+		);
+	});
 });

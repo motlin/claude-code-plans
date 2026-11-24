@@ -41,6 +41,12 @@ const STOPPED_WHILE_RUNNING_NOTICES: ReadonlySet<string> = new Set([
 	STOPPED_WHILE_RUNNING + MEMORY_NOTE,
 ]);
 
+/** Whether an errored result is the stopped-while-running correction (upstream `qr`, shared-m-0 `jT`). */
+export function isStoppedWhileRunningNotice(text: string): boolean
+{
+	return STOPPED_WHILE_RUNNING_NOTICES.has(text.trim());
+}
+
 /**
  * Whether an errored result says its call never started (upstream `rejected`/`neverBegan`): the
  * user rejected it at its prompt (`toolDenialKind` "user-rejected", unless the text corrects it to

@@ -8,8 +8,11 @@ import {visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
 import {AnsiText, PolicyDenialReason, SecretRevealButton, ToolBodyCopyButton} from "./shared";
+import {parseToolRejection} from "../../lib/tool-rejection";
+import {isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
+import {nonEmpty} from "../../lib/non-empty";
 import {useSecretReveal} from "./use-secret-reveal";
-import {TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {getMcpRenderer} from "./mcp-registry";
 import {FallbackRenderer} from "./fallback-renderer";
 
@@ -125,29 +128,176 @@ export function BashRenderer({toolCall, nested = false}: ToolRendererProps)
 	{
 		return <McpCliBashRenderer toolCall={toolCall} server={mcpServer} tool={mcpTool} />;
 	}
-	return <CommandToolBody toolCall={toolCall} nested={nested} tool="Bash" />;
+	return <CommandToolBody toolCall={toolCall} nested={nested} />;
+}
+
+/** Upstream `py`'s outcomes: what a refused or cut-short call's muted row says. */
+const OUTCOME_LABEL =
+{
+	denied: "Denied",
+	stoppedRunning: "Stopped while running. Some or all of it may have taken effect.",
+	neverBegan: "Stopped before it started",
+	interrupted: "Stopped",
+} as const;
+
+type ToolOutcome = keyof typeof OUTCOME_LABEL;
+
+/**
+ * Upstream `mg`: an errored result that is one of Claude Code's own refusal or interruption notices reads as an
+ * outcome rather than an error. A refusal is "Denied" unless it cut a running call short; a refusal the user
+ * answered with a reply is not a bare notice, so its reply shows instead.
+ */
+function toolOutcome(call: ToolRendererProps["toolCall"]): ToolOutcome | undefined
+{
+	if (call.isError !== true || !call.result) return undefined;
+	const interrupted = call.interrupted === true;
+	const notice = call.stopped === true || call.neverRan === true || interrupted;
+	if (!notice) return undefined;
+	if (!interrupted && (call.stopped === true || parseToolRejection(call.result) !== null)) return "denied";
+	if (isStoppedWhileRunningNotice(call.result)) return "stoppedRunning";
+	return call.neverRan === true ? "neverBegan" : "interrupted";
+}
+
+/** Upstream `Vh`: a Monitor watches its command when it has a non-blank one, else its websocket's url. */
+function monitorSource(input: Record<string, unknown>):
+	|
+	  {
+			command: string;
+	  }
+	|
+	  {
+			url: string;
+	  }
+	| null
+{
+	const command = inputString(input, "command");
+	if (command?.trim())
+		return {
+			command,
+		};
+	const {ws} = input;
+	if (typeof ws === "object" && ws !== null && "url" in ws && typeof ws.url === "string")
+		return {
+			url: ws.url,
+		};
+	return null;
 }
 
 /**
- * Upstream `Py`: a Monitor that watches a command draws it in the same tile and Copy command as Bash (never
- * pinned visible) inside `Q`, which has no tool header; a websocket Monitor keeps the generic body.
+ * Upstream `Py`: a Monitor draws the command it watches in the same tile and Copy command as Bash (never pinned
+ * visible, never framed), or its websocket url as a code span with the Copy beside the body, inside `Q`, which has
+ * no tool header. Under it sit only the error, a denial's reply, the outcome and the policy reason; a running
+ * monitor's own output is not shown. A Monitor watching neither keeps the generic body.
  */
 export function MonitorRenderer({toolCall, nested = false}: ToolRendererProps)
 {
-	if (!inputString(toolCall.input, "command")?.trim())
-		return <FallbackRenderer toolCall={toolCall} nested={nested} />;
-	return <CommandToolBody toolCall={toolCall} nested={nested} tool="Monitor" />;
+	const source = monitorSource(toolCall.input);
+	if (source === null) return <FallbackRenderer toolCall={toolCall} nested={nested} />;
+	return <MonitorBody toolCall={toolCall} nested={nested} source={source} />;
 }
 
-function CommandToolBody({
+function MonitorBody({
 	toolCall,
 	nested,
-	tool,
+	source,
 }: {
 	toolCall: ToolRendererProps["toolCall"];
 	nested: boolean;
-	tool: "Bash" | "Monitor";
+	source: NonNullable<ReturnType<typeof monitorSource>>;
 })
+{
+	const command = "command" in source ? source.command : undefined;
+	const secrets = useSecretReveal(command === undefined ? [] : [command]);
+	const blocked = toolCall.blocked === true;
+	const outcome = toolOutcome(toolCall);
+	// Upstream `Kc`: the reply the user typed when they denied the call.
+	const reply = toolCall.denied === true ? parseToolRejection(toolCall.result ?? "")?.feedback : undefined;
+	// Upstream `_g`: an error is the raw result only when no outcome, policy reason or reply explains it.
+	const error =
+		toolCall.isError === true && outcome === undefined && !blocked && reply === undefined
+			? nonEmpty(toolCall.result)
+			: undefined;
+	// Upstream's copied output: the error, else the reply, else the policy reason.
+	const outputCopyText = error ?? reply ?? (blocked ? toolCall.blockedReason : undefined);
+
+	const view =
+		command === undefined ? (
+			<span dir="ltr" className="text-code text-secondary whitespace-pre-wrap break-all select-text">
+				{"url" in source && source.url}
+			</span>
+		) : (
+			<CommandCodeTile
+				command={secrets.show(command)}
+				lang="bash"
+				action={
+					<>
+						<SecretRevealButton {...secrets} size="xs" />
+						<ToolBodyCopyButton
+							compact
+							label="Copy command"
+							text={() => secrets.show(command).replaceAll("\r\n", "\n").trimEnd()}
+						/>
+					</>
+				}
+			/>
+		);
+
+	const content = (
+		<div className="flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code">
+			{view}
+			<BashOutputRow copyText={command === undefined ? undefined : outputCopyText}>
+				{error !== undefined && (
+					<div
+						dir="ltr"
+						{...TOOL_OUTPUT_REGION}
+						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-all text-danger`}
+					>
+						<AnsiText content={error} />
+					</div>
+				)}
+				{reply !== undefined && (
+					<div {...TOOL_OUTPUT_REGION} aria-label="Tool call details" className={TOOL_OUTPUT_CLAMP}>
+						<div data-find-omitted="" className="font-sans text-body text-secondary">
+							Denied:{" "}
+							<bdi data-find-included="" className="whitespace-pre-wrap break-words select-text">
+								{reply}
+							</bdi>
+						</div>
+					</div>
+				)}
+				{outcome !== undefined && (
+					<div data-find-omitted="" className="font-sans text-body text-muted-as-secondary">
+						{OUTCOME_LABEL[outcome]}
+					</div>
+				)}
+				{blocked && <PolicyDenialReason call={toolCall} />}
+			</BashOutputRow>
+		</div>
+	);
+	// Upstream `bg`: a url Monitor's Copy takes the url, then a blank line and the output.
+	const copy =
+		"url" in source ? (
+			<ToolBodyCopyButton text={() => [source.url, outputCopyText].filter(Boolean).join("\n\n")} />
+		) : null;
+
+	if (nested)
+	{
+		return (
+			<>
+				{content}
+				{copy}
+			</>
+		);
+	}
+	return (
+		<div className="relative flex w-full px-md py-sm">
+			{content}
+			{copy}
+		</div>
+	);
+}
+
+function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolCall"]; nested: boolean})
 {
 	const command = inputString(toolCall.input, "command") ?? "";
 	const {isError} = toolCall;
@@ -167,13 +317,7 @@ function CommandToolBody({
 	// The output's Copy (beside the body when there is no command) copies it without ANSI codes.
 	const outputCopyText = resultContent ? stripAnsi(secrets.show(resultContent)) : "";
 	// Upstream Bash passes `alwaysVisible: tool.status === "running"`: a call whose result has not arrived yet.
-	// Monitor's `jy` gets no alwaysVisible.
-	const running =
-		tool === "Bash" &&
-		!blocked &&
-		toolCall.resultUuid === undefined &&
-		toolCall.result === undefined &&
-		isError !== true;
+	const running = !blocked && toolCall.resultUuid === undefined && toolCall.result === undefined && isError !== true;
 
 	// Upstream `tl`: the command in the shared code tile, with the Copy command (after the local secrets Reveal) in the
 	// tile's first-line action column; a long command scrolls in the 10.5-line Command frame.
@@ -215,13 +359,6 @@ function CommandToolBody({
 	);
 
 	const column = "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code";
-	if (tool === "Monitor")
-	{
-		// Upstream `Q`: standalone outside a card, bare inside one; the Copy lives in the tile.
-		const content = <div className={column}>{body}</div>;
-		return nested ? content : <div className="relative flex w-full px-md py-sm">{content}</div>;
-	}
-
 	// Nested in a grouped card (upstream `Q`): no card chrome, so the "Bash" header disappears; only an
 	// output-only body puts its Copy beside the body, as the tile holds it otherwise.
 	if (nested)

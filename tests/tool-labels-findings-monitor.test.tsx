@@ -3,6 +3,7 @@
 import {cleanup, render} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {getToolRenderer} from "../src/components/tool-renderers";
+import {MonitorRenderer} from "../src/components/tool-renderers/bash-renderer";
 import {FallbackRenderer} from "../src/components/tool-renderers/fallback-renderer";
 import {ReportFindingsRenderer} from "../src/components/tool-renderers/report-findings-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
@@ -207,22 +208,56 @@ describe("Monitor and TaskOutput bodies", () =>
 		);
 	});
 
-	it("render the Monitor input as key/value params", () =>
+	it("render a command or websocket Monitor as its command or url rather than key/value params", () =>
 	{
-		const {container} = render(
-			<FallbackRenderer
-				toolCall={makeCall(
-					"Monitor",
-					MONITOR_INPUT,
-					{
-						result: "Monitor started",
-					},
-				)}
-			/>,
-		);
+		const body = (input: Record<string, unknown>, Renderer = MonitorRenderer) =>
+		{
+			const {container} = render(
+				<Renderer
+					toolCall={makeCall(
+						"Monitor",
+						input,
+						{
+							result: "Monitor started",
+						},
+					)}
+				/>,
+			);
+			const text = container.textContent;
+			cleanup();
+			return text;
+		};
 
-		expect(container.textContent).toContain("description: wait for dev server");
-		expect(container.textContent).toContain("timeout_ms: 60000");
+		expect(
+			{
+				command: body(MONITOR_INPUT),
+				ws: body(
+					{
+						ws:
+						{
+							url: "ws://127.0.0.1:3100/api/v1/ladder/events",
+						},
+						description: "ladder edits",
+					},
+				),
+				neither: body(
+					{
+						description: "nothing to watch",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				command: "$\u{a0}until curl -s localhost:3000; do sleep 1; done",
+				ws: "ws://127.0.0.1:3100/api/v1/ladder/events",
+				neither: body(
+					{
+						description: "nothing to watch",
+					},
+					FallbackRenderer,
+				),
+			},
+		);
 	});
 });
 

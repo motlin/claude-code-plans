@@ -57,6 +57,8 @@ export interface ClientToolCall
 	blocked?: boolean | undefined;
 	/** See `ToolResultInfo.neverRan`. */
 	neverRan?: boolean | undefined;
+	/** See `ToolResultInfo.interrupted`. */
+	interrupted?: boolean | undefined;
 	/** See `ToolResultInfo.blockedReason`. */
 	blockedReason?: string | undefined;
 	/** See `ToolResultInfo.blockedNoVerdict`. */
@@ -303,6 +305,7 @@ export function buildClientToolCall(
 		if (resultInfo.denied === true) call.denied = true;
 		if (resultInfo.blocked === true) call.blocked = true;
 		if (resultInfo.neverRan === true) call.neverRan = true;
+		if (resultInfo.interrupted === true) call.interrupted = true;
 		if (resultInfo.blockedReason !== undefined) call.blockedReason = resultInfo.blockedReason;
 		if (resultInfo.blockedNoVerdict !== undefined) call.blockedNoVerdict = resultInfo.blockedNoVerdict;
 		if (resultInfo.orphaned === true) call.orphaned = true;
