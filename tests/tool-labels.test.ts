@@ -365,6 +365,95 @@ describe("toolLabel", () =>
 		);
 	});
 
+	it("counts a ListAgents result's section totals as upstream's la/ua", () =>
+	{
+		const listed = (result: string | undefined, extra: Partial<ToolLabelCall> = {}): ToolLabelCall => (
+		{
+			name: "ListAgents",
+			input: {},
+			...(result === undefined
+				? {}
+				:
+					{
+						result,
+					}),
+			...extra,
+		});
+		const sections =
+			"Subagents (1):\n  a · general-purpose · running\n\nPeer sessions (2):\n  x [1] · interactive · idle\n  y [2] · interactive · idle";
+		expect(
+			{
+				listed: toolLabel(listed(sections)),
+				one: toolLabel(listed("Subagents (1):\n  a · general-purpose · running")),
+				peers: toolLabel(
+					{
+						...listed(sections),
+						name: "ListPeers",
+					},
+				),
+				pending: toolLabel(listed(undefined)),
+				nothing: toolLabel(listed("No other session appears to be running.")),
+				zeroWithNote: toolLabel(listed("Subagents (0):\n  (none running)")),
+				unparsed: toolLabel(listed("Subagents (1):\nnot indented")),
+				failed: toolLabel(
+					listed(
+						"boom",
+						{
+							isError: true,
+						},
+					),
+				),
+				running: runningToolLabel(listed(undefined)),
+				groupWords: groupWords(listed(sections)),
+			},
+		).toStrictEqual(
+			{
+				listed:
+				{
+					verb: "Listed 3 agents",
+				},
+				one:
+				{
+					verb: "Listed 1 agent",
+				},
+				peers:
+				{
+					verb: "Listed 3 agents",
+				},
+				pending:
+				{
+					verb: "Listed agents",
+				},
+				nothing:
+				{
+					verb: "Found no other agents",
+				},
+				zeroWithNote:
+				{
+					verb: "Listed agents",
+				},
+				unparsed:
+				{
+					verb: "Listed agents",
+				},
+				failed:
+				{
+					verb: "Listed agents",
+					failedVerb: "Failed to list agents",
+				},
+				running:
+				{
+					verb: "Listing agents",
+				},
+				groupWords:
+				{
+					done: "listed 3 agents",
+					unfinished: "listing agents",
+				},
+			},
+		);
+	});
+
 	it("labels ExitPlanMode with its plan's first heading, and a planless approved call 'Finished planning'", () =>
 	{
 		const approved = "User has approved exiting plan mode. You can now proceed.";

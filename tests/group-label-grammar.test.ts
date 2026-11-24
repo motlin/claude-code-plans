@@ -194,6 +194,21 @@ describe("group label: tool categories", () =>
 		},
 		{
 			calls: [
+				bash(),
+				bash(),
+				bash(),
+				bash(),
+				bash(),
+				bash(),
+				{
+					...tool("ListAgents"),
+					result: "Subagents (1):\n  a · general-purpose · running\n\nPeer sessions (2):\n  x [1] · interactive · idle\n  y [2] · interactive · idle",
+				},
+			],
+			expected: "Ran 6 commands, listed 3 agents",
+		},
+		{
+			calls: [
 				tool(
 					"Artifact",
 					{
