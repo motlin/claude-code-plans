@@ -353,6 +353,8 @@ export const McpCallNotReadOnlySchema = z.enum(["no_hint", "declared"]);
 export const QueueOriginKindSchema = z.enum(["task-notification"]);
 /** `queueOrigin.source` on user records: the background producer behind a queued notification. */
 export const QueueOriginSourceSchema = z.enum(["artifact-watch-lifecycle"]);
+/** `rowSource` on user records and queued_command attachments: how the row was written. */
+export const RowSourceSchema = z.enum(["recorded"]);
 
 export const PermissionDecisionDecisionSchema = z.enum(["accept", "reject"]);
 export const PermissionDecisionSourceSchema = z.enum([
@@ -622,6 +624,8 @@ export const UserRecordSchema = z
 			sourceToolUseID: z.string().optional(),
 			toolEndsTurn: z.boolean().optional(),
 			promptId: z.string().optional(),
+			// Validated-only: observed as "recorded" on prompt rows; meaning undocumented.
+			rowSource: RowSourceSchema.optional(),
 			permissionMode: z.string().optional(),
 			promptSource: PromptSourceSchema.optional(),
 			queuePriority: z.literal("later").optional(),
@@ -1466,6 +1470,8 @@ const QueuedCommandAttachmentPayload = z
 			humanTurn: z.boolean().optional(),
 			textNotTyped: z.boolean().optional(),
 			runId: z.string().optional(),
+			// Validated-only: observed as "recorded"; meaning undocumented.
+			rowSource: RowSourceSchema.optional(),
 			toolsUsedDelta: z.array(z.string()).optional(),
 			usage: z
 				.object(

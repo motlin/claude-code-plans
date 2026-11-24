@@ -91,6 +91,7 @@ import type
 	TurnOriginSchema,
 	QueueOriginKindSchema,
 	QueueOriginSourceSchema,
+	RowSourceSchema,
 	WakeupSourceSchema,
 	McpCallNotReadOnlySchema,
 	HistorySuppressionCauseSchema,
@@ -198,6 +199,12 @@ const queueOriginSourceLabels =
 {
 	"artifact-watch-lifecycle": "Artifact watch",
 } satisfies Record<z.infer<typeof QueueOriginSourceSchema>, string>;
+
+/** Not consumed yet — `rowSource` is only validated. */
+const rowSourceLabels =
+{
+	recorded: "Recorded",
+} satisfies Record<z.infer<typeof RowSourceSchema>, string>;
 
 const historySuppressionCauseLabels =
 {
@@ -2087,6 +2094,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	ClassifierArtifactPublishEnvSchema: classifierArtifactPublishEnvLabels,
 	ClassifierArtifactShareModeSchema: classifierArtifactShareModeLabels,
 	ClassifierArtifactShareRoleSchema: classifierArtifactShareRoleLabels,
+	RowSourceSchema: rowSourceLabels,
 	ReportFindingsVerdictSchema: reportFindingsVerdictLabels,
 	ReportFindingsOutcomeSchema: reportFindingsOutcomeLabels,
 	RemoteTriggerActionSchema: remoteTriggerActionLabels,

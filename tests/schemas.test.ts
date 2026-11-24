@@ -1652,21 +1652,22 @@ describe("JsonlRecordSchema", () =>
 		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
 	});
 
-	it("parses user records with agentId (subagent sessions)", () =>
+	it("parses user records with agentId and rowSource (subagent sessions)", () =>
 	{
-		const result = JsonlRecordSchema.safeParse(
+		const record =
+		{
+			type: "user",
+			...baseFields,
+			agentId: "agent-abc123def456",
+			rowSource: "recorded",
+			message:
 			{
-				type: "user",
-				...baseFields,
-				agentId: "agent-abc123def456",
-				message:
-				{
-					role: "user",
-					content: "Hello from subagent",
-				},
+				role: "user",
+				content: "Hello from subagent",
 			},
-		);
-		expect(result.success).toBe(true);
+		};
+
+		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
 	});
 
 	it("parses assistant records with agentId (subagent sessions)", () =>
@@ -3084,6 +3085,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 						prompt: "notification",
 						source_uuid: "c42a1d7d-1f5e-421f-84d3-437bde0eadb1",
 						humanTurn: true,
+						rowSource: "recorded",
 						toolsUsedDelta: ["SubagentHandback"],
 						usage:
 						{
