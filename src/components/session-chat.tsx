@@ -8409,6 +8409,8 @@ function ToolCallRow({
 	// busy, in the present tense, until the task's completion notification lands.
 	const busyAgent = isAgent && (pending || backgroundTasks?.running.has(call.id) === true);
 	const busy = pending || busyAgent;
+	// Upstream `ct`: a turn parked on this call's permission card is not live, so its row holds no turn mark.
+	const parked = permissionWaitId === call.id;
 	const running = busy ? runningToolLabel(heldLive ?? labelCall) : null;
 	const isFileParam = FILE_PARAM_TOOLS.has(call.name);
 	const diffStats = useEditDiffStats(members);
@@ -8483,7 +8485,15 @@ function ToolCallRow({
 	// A settled workflow reads in secondary ink, or danger once it failed, as upstream's `S1` draws it.
 	const workflowInk = isWorkflow && !call.isError ? (status === "Failed" ? "text-danger" : "text-secondary") : null;
 	// A null ink marks an in-flight label, which upstream draws as ShimmerText.
-	const liveLabelClass = call.isError ? ink : busy ? null : isSkill ? "text-secondary" : (workflowInk ?? ink);
+	const liveLabelClass = call.isError
+		? ink
+		: busy
+			? parked
+				? ink
+				: null
+			: isSkill
+				? "text-secondary"
+				: (workflowInk ?? ink);
 	const isCompletedPaneAgent = paneAgentId !== undefined && !call.isError && !busy;
 	const agentModel = isAgent && !call.isError && !busy ? formatModelName(call.subagentInfo?.model) : null;
 	// Expandable rows reach the disclosure below; Agent navigation and nested rows are not statuses.
@@ -8531,10 +8541,9 @@ function ToolCallRow({
 	// keeps its width so the param beside it truncates instead.
 	const isPhraseLabel = phrase !== null;
 	// Upstream's row state, which keys the label's MorphSlot with its text.
+	// Upstream's Code transcript supplies no approvals, so the row a docked card waits on stays busy, never blocked.
 	const rowState: TurnStatusState = busy
-		? permissionWaitId === call.id
-			? "blocked"
-			: "busy"
+		? "busy"
 		: status === null
 			? "done"
 			: status === "Failed"
@@ -8564,10 +8573,10 @@ function ToolCallRow({
 	const mcpNotReadOnly = verbose ? call.mcpCallNotReadOnly : undefined;
 
 	// Upstream follows a standalone in-flight row's label with the elapsed time.
-	const runningRow = pending && isTurnStatus;
+	const runningRow = pending && isTurnStatus && !parked;
 	// Upstream (`bt`) leads an in-flight top-level row, a pending Agent step too, with its activity WorkingMark while
 	// it holds the turn mark; once the working line takes the mark, the row hands its running words to the line.
-	const markedRow = useMarkClaim(pending && !nested);
+	const markedRow = useMarkClaim(pending && !nested && !parked);
 	// Upstream `zG`: the mark slot outlives the claim by its 400ms leave, then unmounts.
 	const [wasMarked, setWasMarked] = useState(markedRow);
 	const [markLeaving, setMarkLeaving] = useState(false);
@@ -8581,7 +8590,7 @@ function ToolCallRow({
 	const panelLeaving = markLeaving && !pending;
 	// Upstream's `runningWords`: the row's own label, as it reads it.
 	useSayWords(
-		pending && !nested && !markedRow
+		pending && !nested && !parked && !markedRow
 			? [liveLabel, liveDisplayParam].filter((part) => part !== "").join(" ")
 			: undefined,
 		false,
@@ -8626,7 +8635,7 @@ function ToolCallRow({
 	const {label, displayParam, labelClass, paramInk, paramHref, paramIsCode} = held;
 	const heldSwapKey = turnStatusSwapKey(held.state, label);
 	// The sr "running" follows the held state, as upstream's busy flags read the held value.
-	const heldBusy = held.state === "busy" || held.state === "blocked";
+	const heldBusy = held.state === "busy";
 	const paramContent = (
 		<>
 			{paramHref ? (

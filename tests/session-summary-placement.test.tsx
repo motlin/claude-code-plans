@@ -1728,6 +1728,18 @@ describe("SessionPage dock composition", () =>
 			);
 		};
 	}
+	function headRowLook(row: Element | null)
+	{
+		return {
+			mark: row?.querySelector('[data-cds="WorkingMark"]') !== null,
+			clock: row?.querySelector("[data-running-elapsed]") !== null,
+			shimmer: row?.querySelector('[data-cds="ShimmerText"]') !== null,
+			srRunning: row?.querySelector('[id$="-busy"]')?.textContent,
+			outcome: row?.querySelector('[id$="-outcome"]') ?? null,
+			label: row?.querySelector('[id$="-label"]')?.textContent,
+			swapKey: row?.querySelector("[data-morph-key]:not([aria-hidden])")?.getAttribute("data-morph-key"),
+		};
+	}
 	it("keeps the waiting row in the transcript above the permission card, with no outlet, while the session waits on it", async () =>
 	{
 		await renderSessionPage(detail, [], seedWaiting(true), waitingBashRecords());
@@ -1751,9 +1763,22 @@ describe("SessionPage dock composition", () =>
 				lines: document.querySelectorAll('[data-testid="code-working-line"]').length,
 				chrome: document.querySelector("[data-testid=transcript-tail-chrome]")?.childElementCount ?? 0,
 				cardInStickySlot: card?.closest("[data-testid=transcript-trailing-slot]")?.className.includes("sticky"),
+				// Upstream draws the docked head row busy with its gerund label, never "Needs approval"; a parked turn is
+				// not live, so the row holds no turn mark, no clock and no shimmer.
+				head: headRowLook(row),
 			},
 		).toStrictEqual(
 			{
+				head:
+				{
+					mark: false,
+					clock: false,
+					shimmer: false,
+					srRunning: "running",
+					outcome: null,
+					label: "Open the draft PR",
+					swapKey: "busy|Open the draft PR",
+				},
 				outlets: 0,
 				homes: 0,
 				rowInTranscript: true,
@@ -1776,12 +1801,23 @@ describe("SessionPage dock composition", () =>
 				homes: document.querySelectorAll("[data-turn-mark-home]").length,
 				rowInTranscript:
 					document.querySelector('[data-testid="transcript-row"] [data-standalone-tool-row]') !== null,
+				head: headRowLook(document.querySelector('[data-testid="transcript-row"] [data-standalone-tool-row]')),
 			},
 		).toStrictEqual(
 			{
 				outlets: 0,
 				homes: 0,
 				rowInTranscript: true,
+				head:
+				{
+					mark: true,
+					clock: true,
+					shimmer: true,
+					srRunning: "running",
+					outcome: null,
+					label: "Open the draft PR",
+					swapKey: "busy|Open the draft PR",
+				},
 			},
 		);
 	});

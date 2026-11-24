@@ -540,7 +540,7 @@ describe("busy same-target run row (upstream mergeLiveLoneStep)", () =>
 				groupToggles: 0,
 				rows: 1,
 				parts: ["Editing", "a.ts"],
-				state: "blocked|Editing",
+				state: "busy|Editing",
 			},
 		);
 	});
