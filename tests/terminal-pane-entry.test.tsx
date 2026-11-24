@@ -82,6 +82,13 @@ async function openTerminal()
 	});
 }
 
+/** The copy a chunk ErrorView's control is described by. */
+function chunkErrorCopy(view: Element | null | undefined): string | null
+{
+	const id = view?.querySelector("button")?.getAttribute("aria-describedby");
+	return id === null || id === undefined ? null : (document.getElementById(id)?.textContent ?? null);
+}
+
 function terminalBody()
 {
 	const section = document.querySelector('section[data-pane-kind="terminal"]');
@@ -89,7 +96,7 @@ function terminalBody()
 	return {
 		frame: placeholder?.parentElement?.parentElement?.className ?? null,
 		alert: [...(placeholder?.querySelectorAll("[role=alert] p") ?? [])].map((p) => p.textContent),
-		chunkError: section?.querySelector("[data-chunk-error] [data-cds=Banner] [role=status]")?.textContent ?? null,
+		chunkError: chunkErrorCopy(section?.querySelector("[data-chunk-error] [data-cds=Banner]")),
 		buttons: [...(section?.querySelectorAll("button") ?? [])].map(
 			(button) => button.getAttribute("aria-label") ?? button.textContent,
 		),

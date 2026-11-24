@@ -6,7 +6,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {Menu as BaseMenu} from "@base-ui/react/menu";
 import type {ReactNode} from "react";
 
-import {ChunkErrorRegion, ChunkErrorView} from "../src/components/chunk-error-view";
+import {ChunkErrorRegion, type ChunkErrorShown, ChunkErrorView} from "../src/components/chunk-error-view";
+import {ChunkErrorEntryContext} from "../src/components/chunk-error-entry-context";
 import {ChunkFailureToast} from "../src/components/chunk-failure-toast";
 import {deferredPane} from "../src/components/panes/deferred-pane";
 import {usePaneHost} from "../src/components/panes/pane-host-context";
@@ -103,15 +104,29 @@ async function openPane(render_: () => React.ReactNode)
 	});
 }
 
+/** The copy a view's control is described by. */
+function describedCopy(root: Element): Element | null
+{
+	const id = root.querySelector("button")?.getAttribute("aria-describedby");
+	return id === null || id === undefined ? null : root.ownerDocument.getElementById(id);
+}
+
+/** What the page's live announcer says, in order. */
+function announced(): string[]
+{
+	return [...(document.getElementById("live-announcer")?.children ?? [])].map((message) => message.textContent);
+}
+
 function chunkError()
 {
 	const root = document.querySelector<HTMLElement>("[data-chunk-error]");
 	if (root === null) return null;
-	const copy = root.querySelector("[data-cds=Banner] [role=status]");
+	const copy = describedCopy(root);
 	return {
 		state: root.dataset["chunkError"],
 		copy: copy?.textContent,
 		role: copy?.getAttribute("role"),
+		announced: announced(),
 		button: root.querySelector("button")?.textContent,
 		busy: root.querySelector("button")?.getAttribute("aria-busy") === "true",
 	};
@@ -124,6 +139,12 @@ beforeEach(() =>
 	loader.error = new Error(STALE);
 	loader.loads = 0;
 	vi.spyOn(console, "error").mockImplementation(() => {});
+	// Upstream announces a frame after the view shows; run that frame at once.
+	vi.spyOn(window, "requestAnimationFrame").mockImplementation((frame) =>
+	{
+		frame(0);
+		return 0;
+	});
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
 		DOMRect.fromRect(
 			{
@@ -255,35 +276,40 @@ describe("ChunkErrorView", () =>
 					{
 						state: "retry",
 						copy: "Couldn’t load this.",
-						role: "status",
+						role: null,
+						announced: ["Couldn’t load this. Retry"],
 						button: "Retry",
 						busy: false,
 					},
 					{
 						state: "waiting",
 						copy: "You’re offline.",
-						role: "status",
+						role: null,
+						announced: ["You’re offline. Retry"],
 						button: "Retry",
 						busy: false,
 					},
 					{
 						state: "waiting-reload",
 						copy: "You’re offline.",
-						role: "status",
+						role: null,
+						announced: ["You’re offline. Reload"],
 						button: "Reload",
 						busy: false,
 					},
 					{
 						state: "updated",
 						copy: "Claude was updated. Reload to continue.",
-						role: "status",
+						role: null,
+						announced: ["Claude was updated. Reload to continue. Reload"],
 						button: "Reload",
 						busy: false,
 					},
 					{
 						state: "reload",
 						copy: "Couldn’t load this.",
-						role: "status",
+						role: null,
+						announced: ["Couldn’t load this. Reload"],
 						button: "Reload",
 						busy: false,
 					},
@@ -337,7 +363,7 @@ describe("ChunkErrorView", () =>
 		{
 			const root = document.querySelector<HTMLElement>("[data-chunk-error]");
 			const banner = root?.querySelector<HTMLElement>("[data-cds=Banner]");
-			const copy = banner?.querySelector("[role=status]");
+			const copy = root && describedCopy(root);
 			const buttons = [...(banner?.querySelectorAll("button") ?? [])];
 			return {
 				root: root?.className,
@@ -365,14 +391,14 @@ describe("ChunkErrorView", () =>
 		const view = (busy: boolean, placeholder?: React.ReactNode) => (
 			<ChunkErrorView state="retry" busy={busy} placeholder={placeholder} onRetry={noop} onReload={noop} />
 		);
-		const {rerender, unmount} = render(view(false, <p>Loading links…</p>));
+		const {rerender, unmount} = render(view(false, <div>Loading links…</div>));
 		const area = snapshot();
-		rerender(view(true, <p>Loading links…</p>));
+		rerender(view(true, <div>Loading links…</div>));
 		const busy = snapshot().buttons;
 		unmount();
 		size.width = 0;
 		size.height = 0;
-		render(view(false, <p>Loading links…</p>));
+		render(view(false, <div>Loading links…</div>));
 		const compact = snapshot();
 		cleanup();
 		render(view(false));
@@ -504,14 +530,14 @@ describe("ChunkErrorView row and control forms", () =>
 						: element.className,
 					label: element.getAttribute("aria-label"),
 					describedByCopy:
-						element.getAttribute("aria-describedby") === root?.querySelector("[role=status]")?.id,
+						root !== null && element.getAttribute("aria-describedby") === describedCopy(root)?.id,
 					icon: element.querySelector("svg[data-cds=Icon]") !== null,
 				};
 			}
 			if (element.getAttribute("data-cds") === "Banner")
 				return {
 					banner: element.className.endsWith(" w-full") ? "w-full" : "plain",
-					copy: element.querySelector("[role=status]")?.textContent,
+					copy: root === null ? undefined : describedCopy(root)?.textContent,
 					button: walk(element.querySelector("button")!),
 				};
 			return {
@@ -554,7 +580,7 @@ describe("ChunkErrorView row and control forms", () =>
 		size.width = width;
 		size.height = height;
 		const {unmount} = render(
-			<ChunkErrorView state={state} placeholder={<p>Loading links…</p>} onRetry={noop} onReload={noop} />,
+			<ChunkErrorView state={state} placeholder={<div>Loading links…</div>} onRetry={noop} onReload={noop} />,
 		);
 		const result = overlay();
 		unmount();
@@ -572,7 +598,6 @@ describe("ChunkErrorView row and control forms", () =>
 				{
 					tag: "span",
 					className: `min-w-0 text-start text-body @max-md:text-footnote text-muted-as-secondary ${clamp}`,
-					role: "status",
 					title: "Couldn’t load this.",
 					children: [
 						{
@@ -584,13 +609,18 @@ describe("ChunkErrorView row and control forms", () =>
 				},
 			],
 		});
-		const controlCopy =
+		const controlCopy = (text: string) => (
 		{
 			tag: "span",
 			className: "sr-only",
-			role: "status",
-			text: "Couldn’t load this.",
-		};
+			children: [
+				{
+					tag: "bdi",
+					className: "",
+					text,
+				},
+			],
+		});
 		expect(
 			{
 				shortRow: at(300, 28),
@@ -697,7 +727,7 @@ describe("ChunkErrorView row and control forms", () =>
 								describedByCopy: true,
 								icon: false,
 							},
-							controlCopy,
+							controlCopy("Couldn’t load this."),
 						],
 					},
 				},
@@ -718,10 +748,7 @@ describe("ChunkErrorView row and control forms", () =>
 								describedByCopy: true,
 								icon: true,
 							},
-							{
-								...controlCopy,
-								text: "Claude was updated. Reload to continue.",
-							},
+							controlCopy("Claude was updated. Reload to continue."),
 						],
 					},
 				},
@@ -737,7 +764,7 @@ describe("ChunkErrorView row and control forms", () =>
 				<ChunkErrorView
 					state="retry"
 					file={file}
-					placeholder={<p>Loading links…</p>}
+					placeholder={<div>Loading links…</div>}
 					onRetry={noop}
 					onReload={noop}
 				/>
@@ -748,7 +775,10 @@ describe("ChunkErrorView row and control forms", () =>
 			const root = document.querySelector(`[data-view=${key}] [data-chunk-error]`)!;
 			return {
 				copy: root.querySelector("bdi, .sr-only")?.textContent ?? null,
-				live: root.querySelector("[role=status]") !== null,
+				live:
+					document.querySelector(
+						`#live-announcer [data-announce-key="${root.querySelector("button")?.getAttribute("aria-describedby")}"]`,
+					) !== null,
 				mark: [...root.children].some(
 					(child) => child.className === "absolute inset-0 flex items-center justify-center",
 				),
@@ -867,7 +897,7 @@ describe("ChunkErrorView row and control forms", () =>
 				state="retry"
 				failed={failed}
 				file={`https://example.com/assets/${key}.js`}
-				placeholder={<p>Loading…</p>}
+				placeholder={<div>Loading…</div>}
 				onRetry={() =>
 				{
 					retried.push(key);
@@ -964,7 +994,7 @@ describe("ChunkErrorView row and control forms", () =>
 							<ChunkErrorView
 								state="retry"
 								within="menu"
-								placeholder={<p>Loading items…</p>}
+								placeholder={<div>Loading items…</div>}
 								onRetry={retry}
 								onReload={noop}
 							/>
@@ -985,8 +1015,9 @@ describe("ChunkErrorView row and control forms", () =>
 			{
 				children: [...root.children].map((child) => child.className),
 				row: root.querySelector(":scope > div > div")?.className,
-				copy: item.getAttribute("aria-describedby") === root.querySelector("[role=status]")?.id,
-				text: root.querySelector("[role=status]")?.textContent,
+				copy: item.getAttribute("aria-describedby") === describedCopy(root)?.id,
+				text: describedCopy(root)?.textContent,
+				announced: announced(),
 				retries: retry.mock.calls.length,
 				open: screen.queryByRole("menu") !== null,
 			},
@@ -999,8 +1030,275 @@ describe("ChunkErrorView row and control forms", () =>
 				row: "flex min-h-control w-full min-w-0 flex-wrap items-center gap-x-xs px-2.5",
 				copy: true,
 				text: "Couldn’t load this.",
+				announced: ["Couldn’t load this. Retry"],
 				retries: 1,
 				open: true,
+			},
+		);
+	});
+
+	it("measures upstream's remaining inputs: bordered boxes, placeholder margins, transcripts, a zero-width first layout, and the line, announce, entry and onShown props", () =>
+	{
+		const view = (props: Partial<Parameters<typeof ChunkErrorView>[0]> = {}) => (
+			<ChunkErrorView
+				state="retry"
+				placeholder={<div>Loading links…</div>}
+				onRetry={noop}
+				onReload={noop}
+				{...props}
+			/>
+		);
+		function scene(width: number, height: number, node: ReactNode)
+		{
+			size.width = width;
+			size.height = height;
+			const {unmount} = render(node);
+			const root = document.querySelector<HTMLElement>("[data-chunk-error]")!;
+			const copy = describedCopy(root);
+			const result =
+			{
+				form: root.getAttribute("data-chunk-error-form"),
+				line: root.querySelector(":scope > div:not([inert]) > span")?.className ?? null,
+				overlay: root.querySelector(":scope > div:not([inert])")?.className ?? null,
+				copy: copy?.textContent ?? null,
+				role: copy?.getAttribute("role") ?? null,
+				announced: announced(),
+			};
+			unmount();
+			return result;
+		}
+		const margins = (() =>
+		{
+			size.width = 300;
+			size.height = 52;
+			const {unmount} = render(
+				view(
+					{
+						placeholder: (
+							<div
+								style={
+								{
+									marginTop: 8,
+									marginBottom: 4,
+								}}
+							>
+								Loading links…
+							</div>
+						),
+					},
+				),
+			);
+			const root = document.querySelector<HTMLElement>("[data-chunk-error]")!;
+			const result =
+			{
+				form: root.getAttribute("data-chunk-error-form"),
+				root: root.getAttribute("style"),
+				kept: root.querySelector("[inert]")?.getAttribute("style"),
+				overlay: root.querySelector(":scope > div:not([inert])")?.className,
+			};
+			unmount();
+			return result;
+		})();
+		const shown = vi.fn<(shown: ChunkErrorShown) => void>();
+		scene(
+			300,
+			40,
+			view(
+				{
+					onShown: shown,
+				},
+			),
+		);
+		const observers: (() => void)[] = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class
+			{
+				constructor(callback: () => void)
+				{
+					observers.push(callback);
+				}
+
+				observe()
+				{
+				}
+
+				disconnect()
+				{
+				}
+			},
+		);
+		size.width = 0;
+		size.height = 0;
+		const {unmount} = render(view());
+		const hiddenForm = document.querySelector("[data-chunk-error]")?.getAttribute("data-chunk-error-form");
+		size.width = 120;
+		size.height = 40;
+		act(() =>
+		{
+			for (const observer of observers) observer();
+		});
+		const narrowForm = document.querySelector("[data-chunk-error]")?.getAttribute("data-chunk-error-form");
+		size.width = 300;
+		act(() =>
+		{
+			for (const observer of observers) observer();
+		});
+		const wideForm = document.querySelector("[data-chunk-error]")?.getAttribute("data-chunk-error-form");
+		unmount();
+		vi.unstubAllGlobals();
+		const handle = {};
+		expect(
+			{
+				boxed: scene(
+					400,
+					60,
+					<div
+						style={
+						{
+							border: "1px solid black",
+						}}
+					>
+						{view()}
+					</div>,
+				),
+				transparentBorder: scene(
+					400,
+					60,
+					<div
+						style={
+						{
+							border: "1px solid rgba(0, 0, 0, 0)",
+						}}
+					>
+						{view()}
+					</div>,
+				).form,
+				margins,
+				transcript: scene(300, 40, <div role="feed">{view()}</div>),
+				line: scene(
+					300,
+					40,
+					view(
+						{
+							line: "Couldn’t load the links.",
+						},
+					),
+				).copy,
+				lineUnderFailed: scene(
+					300,
+					40,
+					view(
+						{
+							line: "Couldn’t load the links.",
+							failed: "Couldn’t load the terminal.",
+						},
+					),
+				).copy,
+				quiet: scene(
+					300,
+					40,
+					view(
+						{
+							announce: false,
+						},
+					),
+				).announced,
+				entry: scene(
+					300,
+					28,
+					<ChunkErrorEntryContext value={handle}>
+						{view(
+							{
+								entry: handle,
+							},
+						)}
+					</ChunkErrorEntryContext>,
+				).line,
+				shown: shown.mock.calls,
+				zeroWidth: [hiddenForm, narrowForm, wideForm],
+			},
+		).toStrictEqual(
+			{
+				boxed:
+				{
+					form: "row",
+					// The copy (as tall as the 60px box here) outgrows it, so the in-flow line wraps.
+					line: "flex w-full min-w-0 items-center gap-x-xs @container flex-wrap content-center gap-y-1 py-xs self-stretch ps-md pe-sm",
+					overlay: "col-start-1 row-start-1 flex w-0 min-w-full items-center",
+					copy: "Couldn’t load this.",
+					role: null,
+					announced: ["Couldn’t load this. Retry"],
+				},
+				transparentBorder: "row",
+				margins:
+				{
+					form: "row",
+					root: "margin-top: 8px; margin-bottom: 4px;",
+					kept: "margin-top: -8px; margin-bottom: -4px;",
+					overlay: "col-start-1 row-start-1 flex w-0 min-w-full items-center",
+				},
+				transcript:
+				{
+					form: "row",
+					line: "flex w-full min-w-0 items-center gap-x-xs @container px-sm",
+					overlay: "absolute inset-0 flex min-w-0 items-center",
+					copy: "Couldn’t load this.",
+					role: "status",
+					announced: [],
+				},
+				line: "Couldn’t load the links.",
+				lineUnderFailed: "Couldn’t load the terminal.",
+				quiet: [],
+				entry: "flex w-full min-w-0 items-center gap-x-xs @container",
+				shown: [
+					[
+						{
+							form: "row",
+							region: false,
+							role: "speak",
+							outOfSight: false,
+						},
+					],
+				],
+				zeroWidth: ["compact", "compact", "row"],
+			},
+		);
+	});
+
+	it("announces again once a busy view settles", () =>
+	{
+		size.width = 300;
+		size.height = 40;
+		const view = (busy: boolean) => (
+			<ChunkErrorView
+				state="retry"
+				busy={busy}
+				placeholder={<div>Loading links…</div>}
+				onRetry={noop}
+				onReload={noop}
+			/>
+		);
+		const {rerender, unmount} = render(view(false));
+		const first = announced();
+		rerender(view(true));
+		const busy = announced();
+		rerender(view(false));
+		const settled = announced();
+		unmount();
+		expect(
+			{
+				first,
+				busy,
+				settled,
+				unmounted: announced(),
+			},
+		).toStrictEqual(
+			{
+				first: ["Couldn’t load this. Retry"],
+				busy: [],
+				settled: ["Couldn’t load this. Retry"],
+				unmounted: [],
 			},
 		);
 	});
@@ -1013,7 +1311,7 @@ describe("ChunkErrorView row and control forms", () =>
 		{
 			return this.getAttribute("data-cds") === "Banner" ? 80 : size.height;
 		});
-		render(<ChunkErrorView state="retry" placeholder={<p>Loading links…</p>} onRetry={noop} onReload={noop} />);
+		render(<ChunkErrorView state="retry" placeholder={<div>Loading links…</div>} onRetry={noop} onReload={noop} />);
 		expect(overlay()?.overlay).toStrictEqual(
 			{
 				tag: "div",
@@ -1043,7 +1341,6 @@ describe("ChunkErrorView row and control forms", () =>
 										tag: "span",
 										className:
 											"min-w-0 text-start text-body @max-md:text-footnote text-primary line-clamp-2 break-words",
-										role: "status",
 										title: "Couldn’t load this.",
 										children: [
 											{
@@ -1110,7 +1407,8 @@ describe("deferred pane chunk failures", () =>
 				{
 					state: "retry",
 					copy: "Couldn’t load this.",
-					role: "status",
+					role: null,
+					announced: ["Couldn’t load this. Retry"],
 					button: "Retry",
 					busy: false,
 				},
@@ -1118,7 +1416,8 @@ describe("deferred pane chunk failures", () =>
 				{
 					state: "updated",
 					copy: "Claude was updated. Reload to continue.",
-					role: "status",
+					role: null,
+					announced: ["Claude was updated. Reload to continue. Reload"],
 					button: "Reload",
 					busy: false,
 				},
@@ -1150,7 +1449,8 @@ describe("deferred pane chunk failures", () =>
 				{
 					state: "waiting",
 					copy: "You’re offline.",
-					role: "status",
+					role: null,
+					announced: ["You’re offline. Retry"],
 					button: "Retry",
 					busy: false,
 				},
@@ -1158,7 +1458,8 @@ describe("deferred pane chunk failures", () =>
 				{
 					state: "reload",
 					copy: "Couldn’t load this.",
-					role: "status",
+					role: null,
+					announced: ["Couldn’t load this. Reload"],
 					button: "Reload",
 					busy: false,
 				},

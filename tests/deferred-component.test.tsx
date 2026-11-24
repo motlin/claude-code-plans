@@ -69,6 +69,13 @@ class CatchAll extends Component<
 }
 
 /** The ErrorView a failed download leaves behind: its state, copy, button and the invisible placeholder under it. */
+/** The copy a chunk ErrorView's control is described by. */
+function describedCopy(root: Element | null | undefined): string | undefined
+{
+	const id = root?.querySelector("button")?.getAttribute("aria-describedby");
+	return id === null || id === undefined ? undefined : (document.getElementById(id)?.textContent ?? undefined);
+}
+
 function chunkError()
 {
 	const root = document.querySelector("[data-chunk-error]");
@@ -76,7 +83,7 @@ function chunkError()
 		state: root?.getAttribute("data-chunk-error"),
 		placeholder: root?.children[0]?.textContent,
 		hidden: root?.children[0]?.getAttribute("aria-hidden"),
-		copy: root?.querySelector("[role=status]")?.textContent,
+		copy: describedCopy(root),
 		button: root?.querySelector("button")?.textContent,
 		frame: root?.closest("section")?.getAttribute("aria-label"),
 	};
@@ -506,7 +513,7 @@ describe("deferred surfaces upstream draws an inline ErrorView for", () =>
 		const shortcuts =
 		{
 			state: dialog.querySelector("[data-chunk-error]")?.getAttribute("data-chunk-error"),
-			copy: dialog.querySelector("[data-chunk-error] [role=status]")?.textContent,
+			copy: describedCopy(dialog.querySelector("[data-chunk-error]")),
 		};
 		act(() =>
 		{

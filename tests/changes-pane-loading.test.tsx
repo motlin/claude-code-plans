@@ -130,7 +130,8 @@ function renderApp(requested?: PaneKind)
 function chunkErrorOf(pane: HTMLElement)
 {
 	const root = pane.querySelector<HTMLElement>("[data-chunk-error]");
-	const copy = root?.querySelector("[data-cds=Banner] [role=status]");
+	const copyId = root?.querySelector("button")?.getAttribute("aria-describedby");
+	const copy = copyId === null || copyId === undefined ? null : document.getElementById(copyId);
 	return root === null
 		? null
 		:
@@ -345,12 +346,13 @@ describe("deferred Changes renderer", () =>
 				{
 					buttons: ["Expand", "Close", "Move Changes", "Retry"],
 					error: null,
-					loading: "Couldn’t load this.",
+					// The kept loading line is inert, and the copy speaks through the page announcer.
+					loading: null,
 					chunkError:
 					{
 						state: "retry",
 						copy: "Couldn’t load this.",
-						role: "status",
+						role: null,
 					},
 				},
 				loaded: LOADED_STATE,

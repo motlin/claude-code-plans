@@ -23,6 +23,8 @@ export interface ChunkErrorEntry
 	file: string | typeof UNKNOWN_CHUNK_FILE;
 	failed: string | undefined;
 	state: ChunkErrorState;
+	/** The view may announce its copy (upstream `announce`, default true); a group announces only if one does. */
+	announce: boolean;
 	latest:
 	{
 		readonly current: ChunkErrorHandlers;
@@ -155,14 +157,14 @@ export interface ChunkErrorStanding
 	state: ChunkErrorState;
 	/** The failure copy the view shows (before the state picks offline or updated copy). */
 	failed: string | undefined;
-	/** The view announces its copy (role=status). */
+	/** The view announces its copy: its group has a view that may announce, and this view speaks for it. */
 	live: boolean;
 }
 
 /**
  * Upstream `G5`'s grouping over its store: views of one file (or, with `together` or offline, every visible view)
  * in the same layer form a group whose voice speaks; with marks on the page layer every other view with copy
- * speaks too, but only the first of each failure copy announces.
+ * speaks too, but only the first of each failure copy announces, and only when some view of the group may.
  */
 export function chunkErrorStanding({
 	store,
@@ -209,6 +211,7 @@ export function chunkErrorStanding({
 	const shownState = own === undefined ? state : (firstStuck(shown)?.state ?? "retry");
 	const live =
 		role === "speak" &&
+		group.some((candidate) => candidate.announce) &&
 		(voice ||
 			(online &&
 				shownState !== "updated" &&
