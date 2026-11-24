@@ -647,6 +647,9 @@ export const UserRecordSchema = z
 			stackedExpansion: z.boolean().optional(),
 			turnOrigin: TurnOriginSchema.optional(),
 			// The promptId of the prompt whose turn this record belongs to (observed alongside turnPosition).
+			// Validated-only by decision (2026-11-24): seen only on prompt records, where it always equals the
+			// record's own promptId, so it cannot attribute anything the transcript's prompt grouping doesn't already.
+			// Revisit if it shows up on non-prompt records or differs from promptId.
 			turnPromptId: z.string().optional(),
 			// Producer details for a queued notification, e.g. an Artifact watch that ended.
 			queueOrigin: z
@@ -2867,6 +2870,7 @@ const DataFlowEntrySchema = z
 			mark_sent_by: z.string().optional(),
 			event_id: z.string().optional(),
 			// Which plugin raised the event, e.g. "third_party" or "unknown" on PluginHookText/ModLoaded entries.
+			// Validated-only like the rest of the ledger (2026-11-24): only a coarse bucket, never a plugin's identity.
 			plugin_id: z.string().optional(),
 			tool_name: z.string().optional(),
 			tool_use_id: z.string().optional(),
