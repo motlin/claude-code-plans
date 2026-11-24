@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 
 import {describe, expect, it} from "vite-plus/test";
-import {DIFF_RAILS_CSS, adoptDiffSheet, adoptRails, markRailRuns} from "../src/components/changes/diff-rails";
+import
+{
+	DIFF_RAILS_CSS,
+	TOKEN_CLAMP_CHANGED_ROWS_CSS,
+	adoptDiffSheet,
+	adoptRails,
+	markRailRuns,
+} from "../src/components/changes/diff-rails";
 
 describe("DIFF_RAILS_CSS", () =>
 {
@@ -66,6 +73,26 @@ describe("DIFF_RAILS_CSS", () =>
 		);
 		expect(DIFF_RAILS_CSS).toContain(
 			"forced-color-adjust:none;--diff-rail-added:CanvasText;--diff-rail-removed:CanvasText",
+		);
+	});
+});
+
+describe("TOKEN_CLAMP_CHANGED_ROWS_CSS", () =>
+{
+	it("is upstream ca9e46d28 ee: changed rows clamp to the row bounds, word-diff spans to the host's word bounds", () =>
+	{
+		const darken = (color: string, ceiling: string | number) =>
+			`oklch(from ${color} min(l,${ceiling}) calc(c*min(l,${ceiling})/max(l,.001)) h / max(alpha,.85))`;
+		const lighten = (color: string, floor: string | number) =>
+			`oklch(from ${color} max(l,${floor}) calc(c*(1 - max(l,${floor}))/max(1 - l,.001)) h / max(alpha,.85))`;
+		const C = '[data-line]:is([data-line-type="change-addition"],[data-line-type="change-deletion"])';
+		const color = `color:light-dark(${darken("var(--diffs-token-light,var(--diffs-light))", "var(--diff-token-most-l)")},${lighten("var(--diffs-token-dark,var(--diffs-dark))", "var(--diff-token-least-l)")})`;
+		expect(TOKEN_CLAMP_CHANGED_ROWS_CSS).toStrictEqual(
+			`@supports (color:light-dark(${darken("red", 0.5)},${lighten("red", 0.5)})){${[
+				`${C}{--diff-token-most-l:0.5;--diff-token-least-l:0.75}`,
+				`${C} span{${color}}`,
+				`${C} [data-diff-span]{--diff-token-most-l:var(--diff-word-most-l,0.45);--diff-token-least-l:var(--diff-word-least-l,0.85)}`,
+			].join("")}}`,
 		);
 	});
 });

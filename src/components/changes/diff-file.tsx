@@ -30,7 +30,7 @@ import
 } from "./diffs-config";
 import {adoptHunkHeadingCss, decorateHunkHeadings} from "./diff-hunk-heading";
 import {requestOccurrenceRepaint} from "./diff-occurrence-highlight";
-import {railsPostRender} from "./diff-rails";
+import {railsPostRender, tokenClampHostStyle} from "./diff-rails";
 import {type FileSides, loadWithRetry, toLoadedFiles} from "./diff-file-lines";
 import {SHOW_MORE_LINES, expandSeparatorFromClick, relabelTrailingSeparator} from "./diff-separators";
 import {Icon} from "../ui/icon";
@@ -844,6 +844,8 @@ export function DiffFile({
 		{
 			...DIFFS_STYLE_OVERRIDES,
 			"--cds-filediff-bg": codeThemeBg,
+			// Upstream ca9e46d28 Q(wordDiff, !readOnly).style: the token clamp's host vars.
+			...tokenClampHostStyle(wordDiff),
 			...(wordWrap ? DIFFS_WRAP_STYLE : {}),
 			...diffLineHeightStyle(metrics),
 			...(codeFontSize === null
@@ -853,7 +855,7 @@ export function DiffFile({
 						"--diffs-font-size": `${codeFontSize / 16}rem`,
 					}),
 		}),
-		[codeThemeBg, wordWrap, metrics, codeFontSize],
+		[codeThemeBg, wordDiff, wordWrap, metrics, codeFontSize],
 	);
 
 	// Pierre 1.6.2 reads `metrics` only when the instance is created, so a new lineHeight remounts (upstream ca817835b key).

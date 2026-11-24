@@ -95,14 +95,78 @@ function lightenTo(color: string, floor: string | number): string
 /** Upstream ca9e46d28 `b`: the relative-color probe the clamp sheets need. */
 const TOKEN_CLAMP_SUPPORTS = `(color:light-dark(${darkenTo("red", 0.5)},${lightenTo("red", 0.5)}))`;
 
+/** Upstream ca9e46d28 `f.word`: word-diff spans' bounds, sitting on the stronger emphasis tint. */
+const TOKEN_WORD_L =
+{
+	light: 0.45,
+	dark: 0.85,
+} as const;
+
+/** Upstream ca9e46d28 `g`: the bounds a clamp rule reads. */
+function tokenBounds(most: string | number, least: string | number): string
+{
+	return `--diff-token-most-l:${most};--diff-token-least-l:${least}`;
+}
+
+/** Upstream ca9e46d28 `x(S(selector))`: the selector's rows take the row bounds and clamp their token spans. */
+function tokenClampSheet(selector: string, ...extra: string[]): string
+{
+	const color = `color:light-dark(${darkenTo("var(--diffs-token-light,var(--diffs-light))", "var(--diff-token-most-l)")},${lightenTo("var(--diffs-token-dark,var(--diffs-dark))", "var(--diff-token-least-l)")})`;
+	return `@supports ${TOKEN_CLAMP_SUPPORTS}{${[
+		`${selector}{${tokenBounds(TOKEN_ROW_L.light, TOKEN_ROW_L.dark)}}`,
+		`${selector} span{${color}}`,
+		...extra,
+	].join("")}}`;
+}
+
+/** Upstream ca9e46d28 `C`. */
+const CHANGED_ROW = '[data-line]:is([data-line-type="change-addition"],[data-line-type="change-deletion"])';
+
 /**
- * Upstream ca9e46d28 `te` (returned by `N()`; its gate `__gb__3154393203` is a kill switch, always on locally):
- * every line's syntax tokens clamped to a contrast-safe oklch lightness against the tinted rows.
+ * Upstream ca9e46d28 `ee` (adopted by `j()` as sheet `O`; gate `__gb__3154393203` is a kill switch, always on
+ * locally): the normal diff views clamp only changed rows' tokens, and word-diff spans to the host's word bounds.
  */
-const TOKEN_CLAMP_ALL_ROWS_CSS = `@supports ${TOKEN_CLAMP_SUPPORTS}{${[
-	`[data-line]{--diff-token-most-l:${TOKEN_ROW_L.light};--diff-token-least-l:${TOKEN_ROW_L.dark}}`,
-	`[data-line] span{color:light-dark(${darkenTo("var(--diffs-token-light,var(--diffs-light))", "var(--diff-token-most-l)")},${lightenTo("var(--diffs-token-dark,var(--diffs-dark))", "var(--diff-token-least-l)")})}`,
-].join("")}}`;
+export const TOKEN_CLAMP_CHANGED_ROWS_CSS = tokenClampSheet(
+	CHANGED_ROW,
+	`${CHANGED_ROW} [data-diff-span]{${tokenBounds(`var(--diff-word-most-l,${TOKEN_WORD_L.light})`, `var(--diff-word-least-l,${TOKEN_WORD_L.dark})`)}}`,
+);
+
+/**
+ * Upstream ca9e46d28 `te` (returned by `N()`; same kill-switch gate): every line's syntax tokens clamped to a
+ * contrast-safe oklch lightness against the tinted rows.
+ */
+const TOKEN_CLAMP_ALL_ROWS_CSS = tokenClampSheet("[data-line]");
+
+/** Upstream ca9e46d28 `p`: the deletion word-emphasis alpha (light, dark) with word diff on. */
+const DELETION_EMPHASIS_ALPHA =
+{
+	light: 0.15,
+	dark: 0.35,
+} as const;
+
+/** Upstream ca9e46d28 `w`. */
+function gitRemovedAlpha(alpha: number): string
+{
+	return `rgb(from var(--cds-text-git-removed) r g b / ${alpha})`;
+}
+
+/**
+ * Upstream ca9e46d28 `j(wordDiff).style`: with word diff on (`T`), a softer deletion emphasis; off (`E`), word
+ * spans take the row bounds, since they sit on the plain row tint.
+ */
+export function tokenClampHostStyle(wordDiff: boolean): Record<string, string>
+{
+	return wordDiff
+		?
+			{
+				"--diffs-bg-deletion-emphasis-override": `light-dark(${gitRemovedAlpha(DELETION_EMPHASIS_ALPHA.light)},${gitRemovedAlpha(DELETION_EMPHASIS_ALPHA.dark)})`,
+			}
+		:
+			{
+				"--diff-word-most-l": String(TOKEN_ROW_L.light),
+				"--diff-word-least-l": String(TOKEN_ROW_L.dark),
+			};
+}
 
 /** Upstream ca9e46d28 `Z()`: the glyphs' CSS alt words. */
 const WORD =
@@ -193,15 +257,19 @@ export function adoptDiffSheet(css: string): DiffSheetAdopter
 /** Upstream ca9e46d28 `J`. */
 export const adoptRails = adoptDiffSheet(DIFF_RAILS_CSS);
 
+/** Upstream ca9e46d28 `O`. */
+const adoptTokenClamp = adoptDiffSheet(TOKEN_CLAMP_CHANGED_ROWS_CSS);
+
 /**
  * Upstream ca9e46d28 `Q(wordDiff, addButton).draw` as a pierre `onPostRender`: on every mount and update,
- * adopt the rails sheet, re-mark the runs and set `data-add-button` (the Changes pane's `!readOnly`).
+ * adopt the changed-rows token clamp (`j().adopt`) and the rails sheet, re-mark the runs and set `data-add-button` (the Changes pane's `!readOnly`).
  */
 export function railsPostRender(addButton: boolean): (node: HTMLElement, instance: unknown, phase: string) => void
 {
 	return (node, _instance, phase) =>
 	{
 		if (phase === "unmount") return;
+		adoptTokenClamp(node);
 		adoptRails(node);
 		markRailRuns(node);
 		node.toggleAttribute("data-add-button", addButton);

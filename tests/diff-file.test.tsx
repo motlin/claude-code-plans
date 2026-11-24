@@ -76,6 +76,14 @@ function hasRailsSheet(root: ShadowRoot): boolean
 	);
 }
 
+/** Whether the changed-rows token clamp sheet (upstream ca9e46d28 `ee`) is among the shadow root's adopted sheets. */
+function hasTokenClampSheet(root: ShadowRoot): boolean
+{
+	return root.adoptedStyleSheets.some((sheet) =>
+		[...sheet.cssRules].some((rule) => rule.cssText.includes("--diff-word-most-l")),
+	);
+}
+
 /** Each gutter row as `type[:start][:end]`, from the run marks `markRailRuns` sets. */
 function gutterRailMarks(root: ShadowRoot): string[]
 {
@@ -492,20 +500,33 @@ describe("DiffFile", () =>
 			const root = shadowRootOf(view.container);
 			return {
 				rails: hasRailsSheet(root),
+				clamp: hasTokenClampSheet(root),
 				marks: gutterRailMarks(root),
 				addButton: host?.hasAttribute("data-add-button"),
 				words: [
 					hostOf(view.container)?.style.getPropertyValue("--diff-word-added"),
 					hostOf(view.container)?.style.getPropertyValue("--diff-word-removed"),
 				],
+				// Upstream ca9e46d28 j(wordDiff).style: T with word diff on, E with it off.
+				clampVars: [
+					hostOf(view.container)?.style.getPropertyValue("--diffs-bg-deletion-emphasis-override"),
+					hostOf(view.container)?.style.getPropertyValue("--diff-word-most-l"),
+					hostOf(view.container)?.style.getPropertyValue("--diff-word-least-l"),
+				],
 			};
 		};
 		const expected =
 		{
 			rails: true,
+			clamp: true,
 			marks: PATCH_RAIL_MARKS,
 			addButton: false,
 			words: ['"added"', '"removed"'],
+			clampVars: [
+				"light-dark(rgb(from var(--cds-text-git-removed) r g b / 0.15),rgb(from var(--cds-text-git-removed) r g b / 0.35))",
+				"",
+				"",
+			],
 		};
 		await waitFor(() =>
 		{
@@ -528,6 +549,17 @@ describe("DiffFile", () =>
 				{
 					...expected,
 					addButton: true,
+				},
+			);
+		});
+
+		view.rerender(<DiffFile patch={PATCH} wordDiff={false} />);
+		await waitFor(() =>
+		{
+			expect(state()).toStrictEqual(
+				{
+					...expected,
+					clampVars: ["", "0.5", "0.75"],
 				},
 			);
 		});

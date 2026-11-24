@@ -234,6 +234,10 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 					rails: root.adoptedStyleSheets.some((sheet) =>
 						[...sheet.cssRules].some((rule) => rule.cssText.includes("--diff-rail-added")),
 					),
+					clamp: root.adoptedStyleSheets.some((sheet) =>
+						[...sheet.cssRules].some((rule) => rule.cssText.includes("--diff-word-most-l")),
+					),
+					emphasis: wrapper?.style.getPropertyValue("--diffs-bg-deletion-emphasis-override"),
 					marks: [...root.querySelectorAll("[data-gutter] > [data-line-type]")].map((row) =>
 						[
 							row.getAttribute("data-line-type"),
@@ -249,6 +253,9 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 			).toStrictEqual(
 				{
 					rails: true,
+					clamp: true,
+					emphasis:
+						"light-dark(rgb(from var(--cds-text-git-removed) r g b / 0.15),rgb(from var(--cds-text-git-removed) r g b / 0.35))",
 					marks: [
 						"change-deletion:start",
 						"change-addition:end",

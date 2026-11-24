@@ -5,7 +5,7 @@ import {claudeDark} from "../../lib/claude-dark-theme";
 import {claudeLight} from "../../lib/claude-light-theme";
 import {type CodeFontSize, codeRowLeadingPx, loadCodeTheme} from "../../lib/code-themes";
 import type {Density} from "../ui/density-context";
-import {DIFF_WORD_STYLE} from "./diff-rails";
+import {DIFF_WORD_STYLE, tokenClampHostStyle} from "./diff-rails";
 
 // Register our claude.ai code themes with the library's shared highlighter so
 // every @pierre/diffs view (Changes pane, inline tool diffs) highlights with the
@@ -47,6 +47,8 @@ export const DIFFS_STYLE_OVERRIDES =
 	"--cds-fill-accent": "var(--upstream-fill-accent)",
 	"--cds-surface-1": "var(--upstream-surface-1)",
 	"--cds-surface-2": "var(--upstream-surface-2)",
+	// Read by the token clamp's deletion emphasis (upstream ca9e46d28 T).
+	"--cds-text-git-removed": "var(--upstream-git-removed)",
 	// Upstream's `.cds-root` cursor token (`default` only under the desktop app's [data-platform=desktop]).
 	"--cds-cursor-interactive": "pointer",
 	// Upstream's .cds-root --cds-pad-md (.75rem, no density variants any more), so the `wa` hunk separator pads
@@ -154,6 +156,8 @@ export const INLINE_DIFFS_STYLE_OVERRIDES =
 	"--cds-filediff-bg": filediffBg(undefined),
 	"--diffs-font-size": "var(--code-size, var(--upstream-text-code))",
 	"--diffs-line-height": "var(--code-leading, var(--upstream-leading-code))",
+	// Upstream c81f2e888 ne() = Q(true, false): word diff on.
+	...tokenClampHostStyle(true),
 } as CSSProperties;
 
 /** Upstream ca7ba268c `ga`: the code leading per cds density, the JS twin of `--cds-leading-code`. */
