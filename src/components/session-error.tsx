@@ -20,7 +20,7 @@ export function SessionErrorComponent({reset}: ErrorComponentProps)
 	return (
 		<div data-session-crash="" className="flex h-full flex-col items-center justify-center px-4">
 			<div className="max-w-md text-center">
-				<div className="mb-6 text-lg font-medium text-danger">Something went wrong loading this session.</div>
+				<div className="mb-6 text-lg font-control text-danger">Something went wrong loading this session.</div>
 				<button
 					type="button"
 					onClick={() =>

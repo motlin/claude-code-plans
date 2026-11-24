@@ -66,7 +66,7 @@ describe("SessionErrorComponent", () =>
 				frame: "flex h-full flex-col items-center justify-center px-4",
 				inner: "max-w-md text-center",
 				message:
-					'<div class="mb-6 text-lg font-medium text-danger">Something went wrong loading this session.</div>',
+					'<div class="mb-6 text-lg font-control text-danger">Something went wrong loading this session.</div>',
 				buttons: [["Try again", cdsButtonClass("primary")]],
 				pre: null,
 				boom: null,
