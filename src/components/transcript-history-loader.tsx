@@ -95,22 +95,21 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 		let intersecting = false;
 		let frame = 0;
 		/**
-		 * A transcript shorter than the scroller plus the lookahead margin can never
-		 * take the sentinel out of view, so it would never arm. Once the opening
-		 * frames have laid out and scrolled, a view that sits at its newest message
-		 * with the sentinel still in view has nowhere further to scroll: load, as if
-		 * the reader had scrolled to it.
+		 * Some views never take the sentinel out of view, so they would never arm: a
+		 * transcript shorter than the scroller plus the lookahead margin, and a
+		 * returning reader whose scroll restores to the top. Once the opening frames
+		 * have laid out and scrolled to the newest message (or restored), a sentinel
+		 * still in view means the reader is at the top: load, as upstream does
+		 * whenever its unpinned view sits near the top.
 		 */
-		const loadIfStuckInView = () =>
+		const loadIfStillInView = () =>
 		{
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(() =>
 			{
 				frame = requestAnimationFrame(() =>
 				{
-					const {clientHeight, scrollHeight, scrollTop} = scroller;
-					const atNewest = clientHeight > 0 && scrollTop >= scrollHeight - clientHeight - 1;
-					if (intersecting && !armedRef.current && atNewest) void loadEarlier();
+					if (intersecting && !armedRef.current && scroller.clientHeight > 0) void loadEarlier();
 				});
 			});
 		};
@@ -129,7 +128,7 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 						continue;
 					}
 					if (armedRef.current) void loadEarlier();
-					else loadIfStuckInView();
+					else loadIfStillInView();
 				}
 			},
 			{

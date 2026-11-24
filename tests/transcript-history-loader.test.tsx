@@ -345,60 +345,24 @@ describe("TranscriptHistoryLoader", () =>
 		vi.spyOn(scroller, "scrollTop", "get").mockReturnValue(scrollTop);
 	}
 
-	async function settleFrames()
-	{
-		for (let frame = 0; frame < 3; frame++)
-		{
-			await new Promise((resolve) =>
-			{
-				requestAnimationFrame(resolve);
-			});
-		}
-	}
-
 	it.each([
-		["fits its scroller", 900],
-		["overflows by less than the 600px lookahead", 1206],
-	])(
-		"loads when the transcript %s, so scrolling to the newest message leaves the sentinel in view",
-		async (_, scrollHeight) =>
-		{
-			// Session 76b11aac: its byte-capped tail is one short turn, so the sentinel sat in view forever, unarmed.
-			mockEarlierPage(EARLIER_PAGE);
-			layOutScroller(900, scrollHeight, scrollHeight - 900);
-			const {queryClient} = renderLoader(TAIL);
-
-			intersect(true);
-
-			await waitFor(() =>
-			{
-				expect(
-					queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript("sess-1"))?.startIndex,
-				).toBe(0);
-			});
-		},
-	);
-
-	it("still ignores the opening frame once layout settles while the view has not reached the newest message", async () =>
+		// Session 76b11aac: its byte-capped tail is one short turn, so the sentinel sat in view forever, unarmed.
+		["fits its scroller, so the newest message leaves the sentinel in view", 900, 0],
+		["overflows by less than the 600px lookahead, so the newest message leaves the sentinel in view", 1206, 306],
+		// A returning reader whose scroll restores to 0 never takes the sentinel out of view; upstream loads whenever the view sits near the top.
+		["is restored to its top, never having scrolled the sentinel out of view", 4000, 0],
+	])("loads once layout settles when the transcript %s", async (_, scrollHeight, scrollTop) =>
 	{
-		const fetchSpy = mockEarlierPage(EARLIER_PAGE);
-		layOutScroller(900, 4000, 0);
-		renderLoader(TAIL);
+		mockEarlierPage(EARLIER_PAGE);
+		layOutScroller(900, scrollHeight, scrollTop);
+		const {queryClient} = renderLoader(TAIL);
 
 		intersect(true);
 
-		await settleFrames();
-		expect(
-			{
-				fetches: fetchSpy.mock.calls,
-				status: screen.queryByRole("status"),
-			},
-		).toStrictEqual(
-			{
-				fetches: [],
-				status: null,
-			},
-		);
+		await waitFor(() =>
+		{
+			expect(queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript("sess-1"))?.startIndex).toBe(0);
+		});
 	});
 
 	it("loads when one callback carries both the exit and the return", async () =>
