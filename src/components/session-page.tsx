@@ -108,7 +108,7 @@ import {SessionPaneControls} from "./view-options-menu";
 import {SessionDock} from "./session-dock";
 import {ApprovalAlsoWaiting} from "./approval-also-waiting";
 import {ApprovalArrivalRegion} from "./approval-arrival-region";
-import {ApprovalClusterHost} from "./approval-cluster-host";
+import {ApprovalClusterHost, ApprovalDockSlot} from "./approval-cluster-host";
 import {ApprovalDockContext, type ApprovalDock} from "./approval-dock-context";
 import {pendingQuestionCard} from "./pending-question-card";
 import {useApprovalPresentation} from "../hooks/use-approval-presentation";
@@ -3096,11 +3096,10 @@ function SessionView({
 																		onDismiss={dismissRejection}
 																	/>
 																)}
-																{/* Upstream's approval dock slot: the approval cluster moves here on a short viewport */}
-																<div
-																	ref={setApprovalDockSlot}
-																	data-approval-dock=""
-																	className="contents"
+																{/* The approval dock slot, mounted only while the cluster docks here (none while inline, as upstream) */}
+																<ApprovalDockSlot
+																	docked={approvalDecision === "dock"}
+																	slotRef={setApprovalDockSlot}
 																/>
 																{/* Upstream sets the usage chip between the docked card and the composer */}
 																{!chromeHidden && sessionDirectory && (

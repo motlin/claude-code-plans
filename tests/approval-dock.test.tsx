@@ -7,7 +7,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {AskUserQuestionProvider} from "../src/components/ask-user-question-context";
 import {ApprovalSlot} from "../src/components/approval-slot";
-import {ApprovalClusterHost} from "../src/components/approval-cluster-host";
+import {ApprovalClusterHost, ApprovalDockSlot} from "../src/components/approval-cluster-host";
 import {ApprovalDockContext, type ApprovalDock} from "../src/components/approval-dock-context";
 import {sessionApprovalSlotCard} from "../src/lib/approval-slot-card";
 import {PermissionCard} from "../src/components/permission-card";
@@ -4232,7 +4232,7 @@ describe("the approval cluster host, moved between the inline slot and the compo
 					</ApprovalClusterHost>
 				</div>
 				<div data-testid="composer-dock">
-					<div ref={setDockSlot} data-approval-dock="" className="contents" />
+					<ApprovalDockSlot docked={presentation === "dock"} slotRef={setDockSlot} />
 				</div>
 			</ApprovalDockContext.Provider>
 		);
@@ -4259,6 +4259,23 @@ describe("the approval cluster host, moved between the inline slot and the compo
 				inline: 0,
 				docked: 1,
 				inlineSlotEmpty: 0,
+			},
+		);
+	});
+
+	it("renders no dock slot while the cluster draws inline, as upstream", () =>
+	{
+		render(<Cluster presentation="card" />);
+		expect(
+			{
+				...where(),
+				slot: document.querySelector("[data-approval-dock]"),
+			},
+		).toStrictEqual(
+			{
+				inline: 1,
+				docked: 0,
+				slot: null,
 			},
 		);
 	});

@@ -10,6 +10,15 @@ import {ApprovalDockContext} from "./approval-dock-context";
  * presentation changes, so drafts, focus and scroll survive the switch with no remount. Outside a session dock
  * it stays in the inline slot.
  */
+/**
+ * The composer's approval dock slot (`[data-approval-dock]`), mounted only while the cluster docks: upstream
+ * renders no slot while its cards draw inline.
+ */
+export function ApprovalDockSlot({docked, slotRef}: {docked: boolean; slotRef: (slot: HTMLDivElement | null) => void})
+{
+	return docked ? <div ref={slotRef} data-approval-dock="" className="contents" /> : null;
+}
+
 export function ApprovalClusterHost({children}: {children: ReactNode})
 {
 	const dock = useContext(ApprovalDockContext);
