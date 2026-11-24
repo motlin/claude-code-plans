@@ -359,7 +359,7 @@ export function getToolDescription(name: string, input: Record<string, unknown>)
 	return truncate(input["description"]);
 }
 
-function getToolParam(name: string, input: Record<string, unknown>): string
+export function getToolParam(name: string, input: Record<string, unknown>): string
 {
 	if (name === "ToolSearch") return typeof input["query"] === "string" ? truncate(input["query"]) : "";
 	if (name === "TaskCreate") return truncate(getTaskCreateDisplaySubject(input));

@@ -37,7 +37,7 @@ import
 	useSessionRailFitState,
 } from "./session-rail/use-session-rail-docked";
 import type {SessionRailInputs} from "./session-rail/session-rail-cards";
-import {SessionChat} from "./session-chat";
+import {PendingCallRow, SessionChat} from "./session-chat";
 import {LiveSessionStatusCard, LiveStatusSourcesProvider} from "./session-status-card";
 import {TranscriptRevisionContext} from "./transcript-revision-context";
 import {useOpenSettings} from "./settings/open-settings";
@@ -2733,7 +2733,24 @@ function SessionView({
 			headPlanCard !== null ||
 			(headKind === "hook-question" && hookQuestion !== null && hookQuestion !== undefined));
 	// Upstream's tail chrome (`si`): the outlet and a quiet working line share one grid cell below the card or plan box.
-	const tailChrome = lineAfterTranscript ? (
+	// The CLI writes a pending ExitPlanMode only once answered, so a hook-only plan's in-flight row is drawn from the
+	// hook copy: upstream's busy "Proposing plan <heading>" under the card, gone once answered or the record lands.
+	const hookPlanCall = useMemo(
+		() =>
+			headPlanCard === null || inlinePlanId !== null || dockedPlan === null
+				? null
+				:
+					{
+						id: dockedPlan.toolUseId,
+						name: "ExitPlanMode",
+						input:
+						{
+							plan: dockedPlan.plan,
+						},
+					},
+		[headPlanCard, inlinePlanId, dockedPlan],
+	);
+	const lineChrome = lineAfterTranscript ? (
 		lineBelowTailSlot ? (
 			<div
 				className={`grid grid-cols-[minmax(0,1fr)] gap-y-[var(--chat-turn-gap,15px)] [&>*]:min-w-0 [&>:empty]:invisible [&>:empty]:[grid-area:1/1] [&>[data-quiet]]:[grid-area:1/1] [&>[data-turn-mark-outlet]]:[grid-area:1/1]${planHolds ? " [&>[data-turn-working=true]:not(.invisible)]:[grid-area:1/1] [&:has(>[data-turn-working=true]:not(.invisible))>[data-turn-mark-outlet]]:invisible" : ""}`}
@@ -2745,6 +2762,15 @@ function SessionView({
 			workingLine(false)
 		) : undefined
 	) : undefined;
+	const tailChrome =
+		hookPlanCall === null ? (
+			lineChrome
+		) : (
+			<>
+				<PendingCallRow call={hookPlanCall} sessionId={sessionId} />
+				{lineChrome}
+			</>
+		);
 	// Upstream's cluster column (`flex w-full flex-col gap-[var(--chat-turn-gap)]`); with no chrome below, the cards
 	// end on the 16px the transcript list ends with.
 	const clusterClass = `flex w-full flex-col gap-[var(--chat-turn-gap)]${cardsShown && tailChrome === undefined ? " pb-4" : ""}`;
@@ -3795,7 +3821,7 @@ function SessionView({
 											/>
 											{lineAfterTranscript &&
 												lineShown &&
-												tailChrome === undefined &&
+												lineChrome === undefined &&
 												workingLine(false)}
 
 											<SideChat sessionId={sessionId} messageCount={data.messageCount} />

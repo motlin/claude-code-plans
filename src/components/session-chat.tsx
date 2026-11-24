@@ -76,7 +76,15 @@ import {useDensity} from "./ui/density-context";
 import {taskChecklist} from "../lib/task-checklist";
 import {splitLeadingSlashCommand, type SlashCommand} from "../lib/slash-commands";
 import {getCallRenderer} from "./tool-renderers";
-import {buildClientToolCall, buildSubagentLookup, getToolDescription, isArtifactCard} from "./tool-renderers/types";
+import type {PendingToolUse} from "../lib/approval-dock";
+import
+{
+	buildClientToolCall,
+	buildSubagentLookup,
+	getToolDescription,
+	getToolParam,
+	isArtifactCard,
+} from "./tool-renderers/types";
 import type {ClientToolCall} from "./tool-renderers";
 import type {LiveToolFailure, SubagentLookup} from "./tool-renderers/types";
 import type {Subagent} from "../lib/subagents";
@@ -8351,6 +8359,26 @@ function RowFileName({
 			}
 		/>
 	);
+}
+
+/**
+ * A call the CLI has not written to the JSONL yet (a hook-only plan), drawn as its in-flight transcript row so the
+ * tail reads upstream's busy "Proposing plan <heading>" under the card.
+ */
+export function PendingCallRow({call, sessionId}: {call: PendingToolUse; sessionId: string})
+{
+	const client = useMemo(
+		(): ClientToolCall => (
+		{
+			id: call.id,
+			name: call.name,
+			input: call.input,
+			param: getToolParam(call.name, call.input),
+			sourceUuid: call.id,
+		}),
+		[call],
+	);
+	return <ToolCallRow call={client} sessionId={sessionId} />;
 }
 
 function ToolCallRow({

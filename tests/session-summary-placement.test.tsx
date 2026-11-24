@@ -16,7 +16,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-p
 
 import {pendingQuestionQueryOptions} from "../src/lib/api/pending-question";
 import {pendingPlanQueryOptions} from "../src/lib/api/pending-plan";
-import {clearApprovalAnswered} from "../src/lib/answered-approvals";
+import {clearApprovalAnswered, markApprovalAnswered} from "../src/lib/answered-approvals";
 import {clearComposerQueues} from "../src/lib/composer-queue";
 import {clearSentQuestionCard} from "../src/lib/question-card-store";
 import {releaseAnswered} from "../src/lib/answered-sessions";
@@ -1113,6 +1113,70 @@ describe("SessionPage dock composition", () =>
 			},
 		);
 	});
+	it("draws upstream's busy Proposing plan row after a hook-only plan card, and drops it once the plan is answered", async () =>
+	{
+		await renderSessionPage(detail, [], (queryClient) =>
+		{
+			seedUsage(queryClient);
+			seedSessionState(queryClient, "waiting");
+			queryClient.setQueryData(
+				pendingPlanQueryOptions(SESSION_ID).queryKey,
+				{
+					pendingPlan:
+					{
+						toolUseId: "toolu_hook_plan",
+						plan: "# Plan: X\n\nbody",
+					},
+				},
+			);
+		});
+		await flush();
+		const proposingRows = () =>
+		{
+			const card = document.querySelector("[data-inline-plan]");
+			return [...document.querySelectorAll("[data-tool-row]")].flatMap((row) =>
+			{
+				const shimmer = row.querySelector('[data-cds-row] [data-cds="ShimmerText"]');
+				if (shimmer === null) return [];
+				return [
+					{
+						text: [...row.querySelectorAll('[data-cds-row] [id$="-label"], [data-cds-row] [id$="-meta"]')]
+							.map((part) => part.textContent)
+							.join(" "),
+						shimmering: shimmer.getAttribute("data-shimmering"),
+						afterCard:
+							card !== null &&
+							(card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+					},
+				];
+			});
+		};
+		const waiting = proposingRows();
+		act(() =>
+		{
+			markApprovalAnswered(SESSION_ID, "toolu_hook_plan");
+		});
+		await flush();
+		const answered = proposingRows();
+		clearApprovalAnswered(SESSION_ID, "toolu_hook_plan");
+		expect(
+			{
+				waiting,
+				answered,
+			},
+		).toStrictEqual(
+			{
+				waiting: [
+					{
+						text: "Proposing plan Plan: X",
+						shimmering: "true",
+						afterCard: true,
+					},
+				],
+				answered: [],
+			},
+		);
+	});
 	it("draws the permission card inline after the transcript, as upstream's inline approvals, leaving the dock to the PR chip, usage chip and composer", async () =>
 	{
 		await renderSessionPage(
@@ -1934,7 +1998,7 @@ describe("SessionPage dock composition", () =>
 	});
 	const ROW_LEFT_EMPTY_COLLAPSE =
 		"[&:has([data-turn-mark-left-empty]):not(:has([data-record-index]~[data-record-index]))]:pb-0";
-	function seedSessionState(queryClient: QueryClient, state: "working" | "idle")
+	function seedSessionState(queryClient: QueryClient, state: "working" | "idle" | "waiting")
 	{
 		queryClient.setQueryData(
 			recentSessionsInfiniteQueryOptions().queryKey,
