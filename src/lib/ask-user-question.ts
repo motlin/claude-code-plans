@@ -92,7 +92,7 @@ export function formatAnswerPrompt(toolUseId: string, answers: readonly AnswerEn
 {
 	const pieces = answers.map(({question, response, preview}) =>
 	{
-		const answer = typeof response === "string" ? response : response.join(", ");
+		const answer = typeof response === "string" ? response : joinMultiSelectLabels(response);
 		const pair = `"${escapeQuote(question)}"="${escapeQuote(answer)}"`;
 		// CLI 2.1.318's tool_result: the pair, then `selected preview:\n<preview>`, joined with a space.
 		return preview === undefined ? pair : `${pair}${PREVIEW_PREFIX}${preview}`;
@@ -101,6 +101,65 @@ export function formatAnswerPrompt(toolUseId: string, answers: readonly AnswerEn
 		`(Answering AskUserQuestion ${toolUseId} from the web viewer.)`,
 		`${CURRENT_ENVELOPE.prefix}${pieces.join(", ")}${CURRENT_ENVELOPE.suffix}`,
 	].join(" ");
+}
+
+/**
+ * CLI 2.1.330's validator join for an array answer (its `IRn`): labels holding
+ * `", "` or a quote are JSON-quoted, so each label reads back unambiguously.
+ */
+function joinMultiSelectLabels(labels: readonly string[]): string
+{
+	return labels
+		.map((label) => (label.includes(", ") || label.includes('"') ? JSON.stringify(label) : label))
+		.join(", ");
+}
+
+/**
+ * Read a multi-select answer written by {@link joinMultiSelectLabels} (the CLI's `H()`)
+ * back as its labels, joined with `", "` as the receipt shows them. A question
+ * without quotes has the same raw and escaped anchor, so an answer holding `\"`
+ * is first read as the web viewer's escaped prompt. Text in neither form comes back unchanged.
+ */
+function readMultiSelectAnswer(answer: string): string
+{
+	const escaped = answer.includes('\\"') ? readMultiSelectLabels(unescapeQuote(answer)) : null;
+	return escaped ?? readMultiSelectLabels(answer) ?? answer;
+}
+
+function readMultiSelectLabels(answer: string): string | null
+{
+	const labels: string[] = [];
+	let cursor = 0;
+	while (cursor < answer.length)
+	{
+		let end: number;
+		let label: string;
+		if (answer[cursor] === '"')
+		{
+			const close = findClosingQuote(answer, cursor + 1);
+			if (close < 0) return null;
+			end = close + 1;
+			try
+			{
+				label = z.string().parse(JSON.parse(answer.slice(cursor, end)));
+			}
+			catch
+			{
+				return null;
+			}
+		}
+		else
+		{
+			const separator = answer.indexOf(PAIR_SEPARATOR, cursor);
+			end = separator < 0 ? answer.length : separator;
+			label = answer.slice(cursor, end);
+		}
+		labels.push(label);
+		if (end === answer.length) break;
+		if (!answer.startsWith(PAIR_SEPARATOR, end)) return null;
+		cursor = end + PAIR_SEPARATOR.length;
+	}
+	return labels.join(", ");
 }
 
 function escapeQuote(value: string): string
@@ -452,7 +511,7 @@ export function parseAnswerResult(text: string, questions: QuestionLike[]): Pars
 		result.push(
 			{
 				question: question.question,
-				answer: parsed.answer,
+				answer: question.multiSelect === true ? readMultiSelectAnswer(parsed.answer) : parsed.answer,
 				notes,
 			},
 		);
@@ -523,7 +582,7 @@ function readAnswer(
 	if (body[start] !== '"') return null;
 	if (escaped)
 	{
-		const close = findClosingQuote(body, start + 1);
+		const close = findUnescapedQuote(body, start + 1);
 		if (close < 0) return null;
 		return {
 			answer: unescapeQuote(body.slice(start + 1, close)),
@@ -676,6 +735,16 @@ function findClosingQuote(text: string, start: number): number
 		}
 		if (text[i] === '"') return i;
 		i++;
+	}
+	return -1;
+}
+
+/** The first `"` not written as `\"`: {@link escapeQuote} escapes quotes only, so a backslash never escapes itself. */
+function findUnescapedQuote(text: string, start: number): number
+{
+	for (let close = text.indexOf('"', start); close >= 0; close = text.indexOf('"', close + 1))
+	{
+		if (text[close - 1] !== "\\") return close;
 	}
 	return -1;
 }

@@ -120,6 +120,74 @@ describe("formatAnswerPrompt, as CLI 2.1.318's tool_result pairs", () =>
 			},
 		]);
 	});
+
+	const QUOTED_ANSWERS = [
+		{
+			question: "Which colors?",
+			response: ["Green", "Red, bright", 'Say "hi"'],
+		},
+		{
+			question: "Which layout?",
+			response: "List",
+			preview: "LIST-PREVIEW line",
+		},
+	];
+	const QUOTED_QUESTIONS: QuestionLike[] = [
+		{
+			question: "Which colors?",
+			multiSelect: true,
+			options: [
+				{
+					label: "Red, bright",
+				},
+				{
+					label: 'Say "hi"',
+				},
+				{
+					label: "Green",
+				},
+			],
+		},
+		{
+			question: "Which layout?",
+			options: [
+				{
+					label: "Grid",
+				},
+				{
+					label: "List",
+					preview: "LIST-PREVIEW line",
+				},
+			],
+		},
+	];
+
+	it('JSON-quotes multi-select labels holding ", " or a quote, as CLI 2.1.330\'s IRn join', () =>
+	{
+		const escapeQuote = (value: string) => value.replace(/"/g, '\\"');
+		const colors = escapeQuote(["Green", JSON.stringify("Red, bright"), JSON.stringify('Say "hi"')].join(", "));
+		expect(formatAnswerPrompt("toolu_x", QUOTED_ANSWERS)).toStrictEqual(
+			`(Answering AskUserQuestion toolu_x from the web viewer.) Your questions have been answered: "Which colors?"="${colors}", "Which layout?"="List" selected preview:\nLIST-PREVIEW line. You can now continue with these answers in mind.`,
+		);
+	});
+
+	it("reads quoted multi-select labels back as the labels", () =>
+	{
+		const prompt = formatAnswerPrompt("toolu_x", QUOTED_ANSWERS);
+		const text = prompt.slice(prompt.indexOf("Your questions"));
+		expect(parseAnswerResult(text, QUOTED_QUESTIONS)).toStrictEqual([
+			{
+				question: "Which colors?",
+				answer: 'Green, Red, bright, Say "hi"',
+				notes: null,
+			},
+			{
+				question: "Which layout?",
+				answer: "List",
+				notes: null,
+			},
+		]);
+	});
 });
 
 describe("normalizeQuestions", () =>
