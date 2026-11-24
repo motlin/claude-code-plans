@@ -1185,6 +1185,13 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 				key: " ",
 			},
 		);
+		// Upstream `Cn` never sends a path ending in `/` to the default app: ⌘-click reveals it like a plain click.
+		fireEvent.click(
+			link,
+			{
+				metaKey: true,
+			},
+		);
 		expect(
 			{
 				attributes: chipAttributes(link),
@@ -1197,6 +1204,7 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 				})),
 				revealed: openFolder.mock.calls,
 				opened: open.mock.calls,
+				openFileCalls: vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === "/api/open-file").length,
 			},
 		).toStrictEqual(
 			{
@@ -1222,8 +1230,9 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 						reason: OUTSIDE_REASON,
 					},
 				],
-				revealed: [["/repo/docs"], ["/repo/docs"]],
+				revealed: [["/repo/docs"], ["/repo/docs"], ["/repo/docs"]],
 				opened: [],
+				openFileCalls: 0,
 			},
 		);
 	});

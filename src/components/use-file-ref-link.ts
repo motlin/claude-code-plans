@@ -213,10 +213,16 @@ function noOpen()
 {
 }
 
+/** Upstream `Cn`: a path ending in `/` never goes to the default app, so ⌘/Ctrl-click falls through to the plain open. */
+function noDefaultApp(): boolean
+{
+	return false;
+}
+
 /**
  * Upstream `Fr`'s reveal path for a ref ending in `/`, for one user-row `@folder/` mention inside a
  * {@link FileRefsProvider} that can reveal folders: undefined until the server places the folder, then a
- * linked ref (click and Enter/Space reveal it in the Files tree; ⌘/Ctrl-click asks the default app), or a
+ * linked ref (click, ⌘/Ctrl-click and Enter/Space all reveal it in the Files tree), or a
  * ref blocked as outside the roots or missing.
  */
 export function useUserFolderRef(target: string):
@@ -234,7 +240,6 @@ export function useUserFolderRef(target: string):
 			enabled: path !== null,
 		},
 	);
-	const openDefaultApp = useDefaultAppOpen();
 	if (path === null || openFolder === undefined || status === undefined)
 		return {
 			ref: NO_REF,
@@ -261,7 +266,7 @@ export function useUserFolderRef(target: string):
 			{
 				openFolder(path);
 			},
-			openDefaultApp,
+			noDefaultApp,
 		),
 	};
 }
