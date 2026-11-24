@@ -1727,8 +1727,13 @@ describe("FilesTree content search", () =>
 		);
 	});
 
-	it("puts a long line's cut lead in an rtl span so it ellipsizes from the left", async () =>
+	it("puts a long line's cut lead in an rtl span so it ellipsizes from the left, and end-justifies the snippet on an rtl page", async () =>
 	{
+		document.documentElement.setAttribute("dir", "rtl");
+		onTestFinished(() =>
+		{
+			document.documentElement.removeAttribute("dir");
+		});
 		searchResponder = async () =>
 			Promise.resolve(
 				Response.json(
@@ -1745,16 +1750,20 @@ describe("FilesTree content search", () =>
 		renderTree();
 		typeFilter("?needle");
 		await screen.findByText("a.ts");
-		const lead = firstMatch()?.querySelector("[data-tree-primary] > span > span[dir=ltr] > span[dir=rtl]");
+		const snippet = firstMatch()?.querySelector("[data-tree-primary] > span > span[dir=ltr]");
+		const lead = snippet?.querySelector(":scope > span[dir=rtl]");
 
 		expect(
 			{
+				snippetClassName: snippet?.className,
 				className: lead?.className,
 				inner: lead?.firstElementChild?.getAttribute("dir"),
 				text: lead?.textContent,
 			},
 		).toStrictEqual(
 			{
+				snippetClassName:
+					"flex w-[calc(round(down,100%,1ch)+0.04ch)] overflow-hidden whitespace-pre text-code justify-end-safe text-secondary",
 				className: "min-w-0 overflow-hidden text-ellipsis",
 				inner: "ltr",
 				text: "…cccc dddd eeee ffff gggg",

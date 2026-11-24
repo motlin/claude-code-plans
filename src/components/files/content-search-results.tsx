@@ -223,11 +223,13 @@ function Marked({text, matches}: {text: string; matches: readonly TextRange[]})
 function Snippet({snippet}: {snippet: SnippetParts})
 {
 	const {lead, hit, hitMatches, tail, tailMatches} = snippet;
+	// Upstream (`ne`): on an rtl page the ltr snippet hugs the right, the page's start edge, unless it overflows.
+	const rtlPage = document.documentElement.dir === "rtl";
 	return (
 		<span className="block min-w-0 flex-1">
 			<span
 				dir="ltr"
-				className="flex w-[calc(round(down,100%,1ch)+0.04ch)] overflow-hidden whitespace-pre text-code text-secondary"
+				className={`flex w-[calc(round(down,100%,1ch)+0.04ch)] overflow-hidden whitespace-pre text-code${rtlPage ? " justify-end-safe" : ""} text-secondary`}
 			>
 				{lead !== "" && (
 					<span dir="rtl" className="min-w-0 overflow-hidden text-ellipsis">
