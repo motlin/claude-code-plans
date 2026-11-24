@@ -6,17 +6,36 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 
 import type {ProjectReorder} from "../src/components/sidebar/project-group-header";
+import {DEFAULTS, SettingsContext} from "../src/components/settings-context";
 import {GroupSection} from "../src/components/sidebar/session-group-section";
 import {type SidebarSessionRow, toGroupRow} from "../src/components/sidebar/sidebar-session-row";
 import {ToastProvider} from "../src/components/toast";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import {readProjectAppearance} from "../src/lib/project-appearance-store";
 import {readSessionGroupState} from "../src/lib/session-group-store";
-import type {SessionGroup} from "../src/lib/session-groups";
+import {DEFAULT_SESSION_LIST_PREFS, type SessionGroup} from "../src/lib/session-groups";
 import {installLocalStorage} from "./fake-storage";
 
 const GROUPS_KEY = "ccp-session-groups";
 const PROJECT_APPEARANCE_KEY = "ccp-project-appearance";
+
+/** Folder sections only exist while Recents is grouped by Folder. */
+const FOLDER_SETTINGS =
+{
+	settings:
+	{
+		...DEFAULTS,
+		sessionListPrefs:
+		{
+			...DEFAULT_SESSION_LIST_PREFS,
+			groupBy: "project",
+		},
+	},
+	loaded: true,
+	setSetting: () => undefined,
+	setVerbosity: () => undefined,
+	resetAll: () => undefined,
+} as const;
 
 async function flush()
 {
@@ -77,18 +96,20 @@ async function renderSection(
 		{
 			component: () => (
 				<QueryClientProvider client={queryClient}>
-					<ToastProvider>
-						<GroupSection
-							group={group}
-							expanded
-							activeItemId={null}
-							filterSlot={null}
-							onReveal={() =>
-							{
-							}}
-							projectReorder={projectReorder}
-						/>
-					</ToastProvider>
+					<SettingsContext.Provider value={FOLDER_SETTINGS}>
+						<ToastProvider>
+							<GroupSection
+								group={group}
+								expanded
+								activeItemId={null}
+								filterSlot={null}
+								onReveal={() =>
+								{
+								}}
+								projectReorder={projectReorder}
+							/>
+						</ToastProvider>
+					</SettingsContext.Provider>
 				</QueryClientProvider>
 			),
 		},
@@ -499,16 +520,9 @@ async function menuOutline(label: string): Promise<string[]>
 	});
 }
 
-/** The edit group: from New group… up to the separator before Select all. */
-function editGroup(outline: readonly string[]): string[]
-{
-	const start = outline.indexOf("New group…");
-	return outline.slice(start, outline.indexOf("---", start));
-}
-
 describe("folder section header menu", () =>
 {
-	it("offers only the callable Move up / Move down / Sort A to Z after Rename, like upstream zC", async () =>
+	it("lists upstream's live folder outline, with only the callable Move up / Move down / Sort A to Z in their own group", async () =>
 	{
 		const calls: string[] = [];
 		const call = (name: string) => () =>
@@ -516,31 +530,31 @@ describe("folder section header menu", () =>
 			calls.push(name);
 		};
 		const rows = [projectRow("s1"), projectRow("s2")];
-		const editGroupOf = async (projectReorder: ProjectReorder) =>
+		const outlineOf = async (projectReorder: ProjectReorder) =>
 		{
 			await renderSection("project-foo", "foo", rows, projectReorder);
-			const outline = editGroup(await menuOutline("foo"));
+			const outline = await menuOutline("foo");
 			cleanup();
 			return outline;
 		};
-		const middle = await editGroupOf(
+		const middle = await outlineOf(
 			{
 				onMoveUp: call("up"),
 				onMoveDown: call("down"),
 			},
 		);
-		const first = await editGroupOf(
+		const first = await outlineOf(
 			{
 				onMoveDown: call("down"),
 			},
 		);
-		const lastStored = await editGroupOf(
+		const lastStored = await outlineOf(
 			{
 				onMoveUp: call("up"),
 				onReset: call("reset"),
 			},
 		);
-		const lone = await editGroupOf({});
+		const lone = await outlineOf({});
 		await renderSection(
 			"project-foo",
 			"foo",
@@ -576,29 +590,71 @@ describe("folder section header menu", () =>
 		).toStrictEqual(
 			{
 				middle: [
-					"New group…",
-					"Rename (This group is made automatically, so it can’t be renamed.)",
+					"New session (Where these sessions run isn’t known, so there’s nowhere to start a new one.)",
+					"---",
 					"Move up",
 					"Move down",
+					"---",
+					"Select all (Select all needs at least two visible sessions in this group.)",
+					"Group byFolder",
+					"Collapse all",
+					"Expand all (Everything is already expanded.)",
+					"---",
+					"Icon and color",
+					"---",
+					"Archive all (2)",
+					"Delete (This group is made automatically, so it can’t be deleted.)",
 				],
 				first: [
-					"New group…",
-					"Rename (This group is made automatically, so it can’t be renamed.)",
+					"New session (Where these sessions run isn’t known, so there’s nowhere to start a new one.)",
+					"---",
 					"Move down",
+					"---",
+					"Select all (Select all needs at least two visible sessions in this group.)",
+					"Group byFolder",
+					"Collapse all",
+					"Expand all (Everything is already expanded.)",
+					"---",
+					"Icon and color",
+					"---",
+					"Archive all (2)",
+					"Delete (This group is made automatically, so it can’t be deleted.)",
 				],
 				lastStored: [
-					"New group…",
-					"Rename (This group is made automatically, so it can’t be renamed.)",
+					"New session (Where these sessions run isn’t known, so there’s nowhere to start a new one.)",
+					"---",
 					"Move up",
 					"Sort A to Z",
+					"---",
+					"Select all (Select all needs at least two visible sessions in this group.)",
+					"Group byFolder",
+					"Collapse all",
+					"Expand all (Everything is already expanded.)",
+					"---",
+					"Icon and color",
+					"---",
+					"Archive all (2)",
+					"Delete (This group is made automatically, so it can’t be deleted.)",
 				],
-				lone: ["New group…", "Rename (This group is made automatically, so it can’t be renamed.)"],
+				lone: [
+					"New session (Where these sessions run isn’t known, so there’s nowhere to start a new one.)",
+					"---",
+					"Select all (Select all needs at least two visible sessions in this group.)",
+					"Group byFolder",
+					"Collapse all",
+					"Expand all (Everything is already expanded.)",
+					"---",
+					"Icon and color",
+					"---",
+					"Archive all (2)",
+					"Delete (This group is made automatically, so it can’t be deleted.)",
+				],
 				calls: ["up", "down", "reset"],
 			},
 		);
 	});
 
-	it("offers upstream's worked-out rv groups on Other, with Rename and Delete disabled and no Move or Sort items", async () =>
+	it("offers upstream's live outline on Other, with Delete disabled and no Move or Sort items", async () =>
 	{
 		await renderSection("project-__no_project__", "Other", [projectRow("s1"), projectRow("s2")]);
 
@@ -607,18 +663,14 @@ describe("folder section header menu", () =>
 		expect(outline).toStrictEqual([
 			"New session (Where these sessions run isn’t known, so there’s nowhere to start a new one.)",
 			"---",
-			"New group…",
-			"Rename (This group is made automatically, so it can’t be renamed.)",
-			"---",
 			"Select all (Select all needs at least two visible sessions in this group.)",
-			"---",
+			"Group byFolder",
 			"Collapse all",
 			"Expand all (Everything is already expanded.)",
 			"---",
 			"Icon and color",
 			"---",
 			"Archive all (2)",
-			"---",
 			"Delete (This group is made automatically, so it can’t be deleted.)",
 		]);
 	});

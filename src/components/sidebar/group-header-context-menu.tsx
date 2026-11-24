@@ -14,17 +14,27 @@ interface HeaderRow extends SessionGroupRow
 	archived: boolean;
 }
 
-/** Upstream `rv`'s organize, view and remove groups: Select all | Collapse all, Expand all | Archive all (N). */
+/**
+ * Upstream `rv`'s organize, view and remove groups: Select all | Collapse all, Expand all | Archive all (N).
+ * With a Group by submenu, Select all, Group by and the view items share one group, as on upstream's
+ * live folder header.
+ */
 export function GroupBulkMenuItems({
 	actions,
 	onArchiveAll,
+	groupBy,
 	beforeArchive,
+	afterArchive,
 }: {
 	actions: GroupBulkActions;
 	/** Opens the Archive all confirm (after the menu closes). */
 	onArchiveAll: () => void;
+	/** The Recents Group by ▸ submenu, between Select all and Collapse all. */
+	groupBy?: ReactNode;
 	/** Items with no upstream group, shown between the view and remove groups (the Icon and color picker). */
 	beforeArchive?: ReactNode;
+	/** Items that share Archive all's group (the folder header's Delete). */
+	afterArchive?: ReactNode;
 })
 {
 	return (
@@ -37,7 +47,7 @@ export function GroupBulkMenuItems({
 			>
 				Select all
 			</MenuItem>
-			<MenuSeparator />
+			{groupBy ?? <MenuSeparator />}
 			<MenuItem
 				disabled={actions.allCollapsed}
 				disabledReason={BULK_REASONS.collapseAll}
@@ -66,6 +76,7 @@ export function GroupBulkMenuItems({
 			>
 				Archive all ({actions.archivableIds.length})
 			</MenuItem>
+			{afterArchive}
 		</>
 	);
 }

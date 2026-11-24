@@ -2,7 +2,7 @@ import {useInfiniteQuery} from "@tanstack/react-query";
 import {useState} from "react";
 
 import {recentSessionsInfiniteQueryOptions} from "../../lib/api/sessions";
-import {sessionActivityDaysLabels, sessionGroupByLabels, sessionStatusFilterLabels} from "../../lib/schema-choices";
+import {sessionActivityDaysLabels, sessionStatusFilterLabels} from "../../lib/schema-choices";
 import
 {
 	DEFAULT_SESSION_LIST_PREFS,
@@ -13,17 +13,17 @@ import
 import {useSettings} from "../settings-context";
 import {MenuCheckboxItem, MenuContent, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger} from "../ui/menu";
 import {inlineEndSide} from "../ui/menu-anchor";
-import {ChoiceGroup, GroupBySubmenu, GroupSortFooter, NewSectionDialog, SortBySubmenu} from "./section-view-menu";
+import
+{
+	ChoiceGroup,
+	GroupSortFooter,
+	NewSectionDialog,
+	RecentsGroupBySubmenu,
+	SortBySubmenu,
+} from "./section-view-menu";
 import type {FrozenAnchor} from "./frozen-anchor";
 import {GroupSortMenuHost, GroupSortTriggerSlot} from "./group-sort-menu-host";
 import {SessionGroups} from "./session-groups";
-
-/**
- * Upstream `Y8` for the Sessions section: Date, Status, Folder, then None after a separator. Folder
- * is local "project"; the cloud-only Environment is left out, and Custom is gone because custom
- * groups are their own sections now.
- */
-const GROUP_BY_ORDER = ["date", "state", "project"] as const satisfies readonly SessionListPrefs["groupBy"][];
 
 /**
  * claude.ai/code's session-list "Group and sort" menu: Group by, Sort by and Show submenus, New
@@ -76,22 +76,7 @@ function SessionFilterMenuContent({
 						finalFocus: true,
 					})}
 		>
-			<GroupBySubmenu
-				value={prefs.groupBy}
-				accent={prefs.groupBy !== DEFAULT_SESSION_LIST_PREFS.groupBy}
-				options={GROUP_BY_ORDER}
-				none="none"
-				labels={sessionGroupByLabels}
-				onSelect={(next) =>
-				{
-					onChange(
-						{
-							...prefs,
-							groupBy: next,
-						},
-					);
-				}}
-			/>
+			<RecentsGroupBySubmenu prefs={prefs} onChange={onChange} />
 			<SortBySubmenu
 				sortBy={prefs.sortBy}
 				sortDirection={prefs.sortDirection}

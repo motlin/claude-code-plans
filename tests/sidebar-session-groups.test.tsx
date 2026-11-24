@@ -5209,7 +5209,7 @@ describe("SessionGroups folder order", () =>
 		inProject("a2", "alpha", 6),
 	];
 
-	/** Opens a folder header's menu and returns its edit group: New group… up to the next separator. */
+	/** Opens a folder header's menu and returns its move group: the group after New session, or none. */
 	async function editGroup(label: string): Promise<string[]>
 	{
 		fireEvent.click(
@@ -5226,8 +5226,9 @@ describe("SessionGroups folder order", () =>
 				? "---"
 				: `${node.textContent}${node.getAttribute("aria-disabled") === "true" ? " (disabled)" : ""}`,
 		);
-		const start = outline.indexOf("New group…");
-		return outline.slice(start, outline.indexOf("---", start));
+		const start = outline.indexOf("---") + 1;
+		const group = outline.slice(start, outline.indexOf("---", start));
+		return group.some((item) => item.startsWith("Select all")) ? [] : group;
 	}
 
 	async function choose(name: string): Promise<void>
@@ -5285,15 +5286,15 @@ describe("SessionGroups folder order", () =>
 		).toStrictEqual(
 			{
 				initial: ["alpha", "beta", "zeta"],
-				betaMenu: ["New group…", "Rename (disabled)", "Move up", "Move down"],
+				betaMenu: ["Move up", "Move down"],
 				afterMove:
 				{
 					labels: ["beta", "alpha", "zeta"],
 					stored: ["beta", "alpha", "zeta"],
 				},
-				alphaMenu: ["New group…", "Rename (disabled)", "Move up", "Move down", "Sort A to Z"],
+				alphaMenu: ["Move up", "Move down", "Sort A to Z"],
 				afterSecondMove: ["beta", "zeta", "alpha"],
-				zetaMenu: ["New group…", "Rename (disabled)", "Move up", "Move down", "Sort A to Z"],
+				zetaMenu: ["Move up", "Move down", "Sort A to Z"],
 				afterReset:
 				{
 					labels: ["alpha", "beta", "zeta"],
@@ -5336,9 +5337,9 @@ describe("SessionGroups folder order", () =>
 			},
 		).toStrictEqual(
 			{
-				first: ["New group…", "Rename (disabled)", "Move down"],
-				last: ["New group…", "Rename (disabled)", "Move up"],
-				lone: ["New group…", "Rename (disabled)"],
+				first: ["Move down"],
+				last: ["Move up"],
+				lone: [],
 			},
 		);
 	});

@@ -2,25 +2,21 @@ import {Ellipsis} from "lucide-react";
 import {type ReactNode, useState} from "react";
 
 import {setProjectAppearance, useProjectAppearance} from "../../lib/project-appearance-store";
-import {createGroup} from "../../lib/session-group-store";
 import type {SessionGroup, SessionGroupRow} from "../../lib/session-groups";
-import {NewGroupDialog} from "../new-group-dialog";
+import {useSettings} from "../settings-context";
 import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger} from "../ui/menu";
 import {KEBAB_CLASS} from "./custom-group-header";
 import {GroupAppearanceSubmenu} from "./group-appearance";
 import {useGroupBulkActions} from "./group-bulk-items";
 import {ArchiveAllConfirm, GroupBulkMenuItems} from "./group-header-context-menu";
+import {RecentsGroupBySubmenu} from "./section-view-menu";
 import {useAfterMenuClose} from "./use-after-menu-close";
 
 /** Upstream `zl` `place-unknown`: why "Other" or a project whose folder is gone can't start a session. */
 const PLACE_UNKNOWN = "Where these sessions run isn’t known, so there’s nowhere to start a new one.";
 
-/** Upstream's worked-out section reasons (no environments locally, so Rename and Delete show disabled). */
-const WORKED_OUT =
-{
-	rename: "This group is made automatically, so it can’t be renamed.",
-	delete: "This group is made automatically, so it can’t be deleted.",
-} as const;
+/** Upstream's worked-out reason, on the Delete that stands in for its Delete all sessions (archive-only locally). */
+const DELETE_REASON = "This group is made automatically, so it can’t be deleted.";
 
 /**
  * Upstream `sx`'s reorder context for a sortable folder section: Move up below the first folder,
@@ -39,12 +35,13 @@ interface HeaderRow extends SessionGroupRow
 }
 
 /**
- * The label of a Folder (project) section with upstream's worked-out `rv` header menu, opened by
+ * The label of a Folder (project) section with upstream's live folder header menu, opened by
  * right-click or the hover kebab: New session (disabled with the place-unknown reason when the
- * section has no folder) | New group…, Rename, Move up, Move down | Select all | Collapse all,
- * Expand all | Icon and color ▸ | Archive all (N) | Delete. The section is made automatically, so
- * Rename and Delete are disabled with upstream's reasons. A sortable folder lists only the moves it
- * can make (upstream `zC`); Other, with no reorder context, lists none, like upstream.
+ * section has no folder) | Move up, Move down, Sort A to Z | Select all, Group by ▸, Collapse all,
+ * Expand all | Icon and color ▸ | Archive all (N), Delete. A sortable folder lists only the moves it
+ * can make (upstream `zC`), and the move group is gone when it can make none (Other, a lone folder).
+ * Delete stands in for upstream's Delete all sessions, disabled because the app is archive-only.
+ * Icon and color is a local extra with no upstream counterpart on folders.
  */
 export function ProjectGroupHeader({
 	group,
@@ -69,9 +66,27 @@ export function ProjectGroupHeader({
 {
 	const appearance = useProjectAppearance()[group.key];
 	const actions = useGroupBulkActions(group, sectionKeys, activeItemId, false);
-	const [dialog, setDialog] = useState<"new-group" | "archive-all" | null>(null);
+	const {settings, setSetting} = useSettings();
+	const [archiveAllOpen, setArchiveAllOpen] = useState(false);
 	// The composer and dialogs take focus, so they act only once the menu has closed.
 	const {later, menuProps, contentProps} = useAfterMenuClose();
+	const moves = [
+		reorder?.onMoveUp !== undefined && (
+			<MenuItem key="up" onSelect={reorder.onMoveUp}>
+				Move up
+			</MenuItem>
+		),
+		reorder?.onMoveDown !== undefined && (
+			<MenuItem key="down" onSelect={reorder.onMoveDown}>
+				Move down
+			</MenuItem>
+		),
+		reorder?.onReset !== undefined && (
+			<MenuItem key="reset" onSelect={reorder.onReset}>
+				Sort A to Z
+			</MenuItem>
+		),
+	].filter(Boolean);
 	const items = (
 		<>
 			<MenuItem
@@ -81,27 +96,27 @@ export function ProjectGroupHeader({
 			>
 				New session
 			</MenuItem>
-			<MenuSeparator />
-			<MenuItem
-				onSelect={later(() =>
-				{
-					setDialog("new-group");
-				})}
-			>
-				New group…
-			</MenuItem>
-			<MenuItem disabled disabledReason={WORKED_OUT.rename}>
-				Rename
-			</MenuItem>
-			{reorder?.onMoveUp !== undefined && <MenuItem onSelect={reorder.onMoveUp}>Move up</MenuItem>}
-			{reorder?.onMoveDown !== undefined && <MenuItem onSelect={reorder.onMoveDown}>Move down</MenuItem>}
-			{reorder?.onReset !== undefined && <MenuItem onSelect={reorder.onReset}>Sort A to Z</MenuItem>}
+			{moves.length > 0 && (
+				<>
+					<MenuSeparator />
+					{moves}
+				</>
+			)}
 			<GroupBulkMenuItems
 				actions={actions}
 				onArchiveAll={later(() =>
 				{
-					setDialog("archive-all");
+					setArchiveAllOpen(true);
 				})}
+				groupBy={
+					<RecentsGroupBySubmenu
+						prefs={settings.sessionListPrefs}
+						onChange={(next) =>
+						{
+							setSetting("sessionListPrefs", next);
+						}}
+					/>
+				}
 				beforeArchive={
 					<GroupAppearanceSubmenu
 						appearance={appearance}
@@ -111,11 +126,12 @@ export function ProjectGroupHeader({
 						}}
 					/>
 				}
+				afterArchive={
+					<MenuItem variant="danger" disabled disabledReason={DELETE_REASON}>
+						Delete
+					</MenuItem>
+				}
 			/>
-			<MenuSeparator />
-			<MenuItem variant="danger" disabled disabledReason={WORKED_OUT.delete}>
-				Delete
-			</MenuItem>
 		</>
 	);
 	return (
@@ -134,23 +150,9 @@ export function ProjectGroupHeader({
 					{items}
 				</MenuContent>
 			</Menu>
-			<NewGroupDialog
-				open={dialog === "new-group"}
-				onOpenChange={(open) =>
-				{
-					setDialog(open ? "new-group" : null);
-				}}
-				onCreate={(name) =>
-				{
-					createGroup(name);
-				}}
-			/>
 			<ArchiveAllConfirm
-				open={dialog === "archive-all"}
-				onOpenChange={(open) =>
-				{
-					setDialog(open ? "archive-all" : null);
-				}}
+				open={archiveAllOpen}
+				onOpenChange={setArchiveAllOpen}
 				label={group.label}
 				count={actions.archivableIds.length}
 				onConfirm={actions.archiveAll}

@@ -4,8 +4,14 @@ import {Fragment, useState} from "react";
 import {SlidersVertical} from "lucide-react";
 
 import {recentSessionsInfiniteQueryOptions} from "../../lib/api/sessions";
-import {sectionGroupByLabels, sessionSortByLabels, sessionSortDirectionLabels} from "../../lib/schema-choices";
-import {SessionSortDirectionSchema, type SessionListPrefs} from "../../lib/session-groups";
+import
+{
+	sectionGroupByLabels,
+	sessionGroupByLabels,
+	sessionSortByLabels,
+	sessionSortDirectionLabels,
+} from "../../lib/schema-choices";
+import {DEFAULT_SESSION_LIST_PREFS, SessionSortDirectionSchema, type SessionListPrefs} from "../../lib/session-groups";
 import {createGroup} from "../../lib/session-group-store";
 import
 {
@@ -82,9 +88,45 @@ export function ChoiceGroup<Value extends string>({
 }
 
 /**
+ * Upstream `Y8` for the Sessions section: Date, Status, Folder, then None after a separator. Folder
+ * is local "project"; the cloud-only Environment is left out, and Custom is gone because custom
+ * groups are their own sections now.
+ */
+const RECENTS_GROUP_BY_ORDER = ["date", "state", "project"] as const satisfies readonly SessionListPrefs["groupBy"][];
+
+/** Recents' Group by ▸ submenu, shared by its Group and sort menu and the folder header menu. */
+export function RecentsGroupBySubmenu({
+	prefs,
+	onChange,
+}: {
+	prefs: SessionListPrefs;
+	onChange: (next: SessionListPrefs) => void;
+})
+{
+	return (
+		<GroupBySubmenu
+			value={prefs.groupBy}
+			accent={prefs.groupBy !== DEFAULT_SESSION_LIST_PREFS.groupBy}
+			options={RECENTS_GROUP_BY_ORDER}
+			none="none"
+			labels={sessionGroupByLabels}
+			onSelect={(next) =>
+			{
+				onChange(
+					{
+						...prefs,
+						groupBy: next,
+					},
+				);
+			}}
+		/>
+	);
+}
+
+/**
  * Upstream's Group by ▸ submenu (`Y8` + `nq`): the groupings, a separator, then None, as radios.
  */
-export function GroupBySubmenu<Value extends string>({
+function GroupBySubmenu<Value extends string>({
 	value,
 	accent,
 	options,
