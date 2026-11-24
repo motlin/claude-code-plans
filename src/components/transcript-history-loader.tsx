@@ -3,6 +3,7 @@ import {Loader2} from "lucide-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {fetchEarlierTranscript, useHasEarlierTranscript} from "../lib/api/sessions";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
+import {TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import {findScrollContainer, toObserverRoot} from "./scroll-container";
 
 interface TranscriptHistoryLoaderProps
@@ -17,10 +18,13 @@ interface TranscriptHistoryLoaderProps
 /**
  * Head of a windowed transcript. The endpoint serves the tail of a long
  * session's JSONL, so everything before `startIndex` is still on the server;
- * this pulls the previous page when the reader scrolls back to it. Like
+ * this pulls the previous page when the reader scrolls back near it. Like
  * claude.ai/code it loads silently, showing only a spinner while a page is in
  * flight.
  */
+/** Upstream `An`'s near-top distance: within this many pixels of the top, an unpinned view loads the previous page. */
+const NEAR_TOP_PX = 1200;
+
 export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: TranscriptHistoryLoaderProps)
 {
 	const queryClient = useQueryClient();
@@ -35,23 +39,19 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 	const [error, setError] = useState("");
 	/**
 	 * Counts pages that landed. A page can land without moving `startIndex` as
-	 * this view sees it -- a few metadata records render nothing -- and the
-	 * sentinel then never leaves view, so a standing observer says nothing more.
-	 * Bumping this rebuilds the observer, whose opening delivery asks again.
-	 * Failures don't count: rebuilding on them would turn an error into a loop.
+	 * this view sees it -- a few metadata records render nothing -- and nothing
+	 * about the scroll position changes, so no event asks again. Bumping this
+	 * re-runs the near-top check. Failures don't count: re-checking on them
+	 * would turn an error into a loop.
 	 */
 	const [landedPages, setLandedPages] = useState(0);
 	const inFlightRef = useRef(false);
-	const sentinelRef = useRef<HTMLDivElement>(null);
 	/**
-	 * Whether seeing the sentinel counts as the reader asking for history. The
-	 * session view opens scrolled to the newest message, but it renders at the
-	 * top first -- auto-loading on that opening frame would fetch history nobody
-	 * asked for, on every visit. So wait until the sentinel has been out of view
-	 * once; from then on, seeing it means the reader scrolled to it. This
-	 * outlives the observer below, which is rebuilt around every landed page.
+	 * A failed page stops the near-top loads until the reader leaves the top and comes back: re-checking on every
+	 * scroll event would otherwise retry a failing fetch as fast as it can fail.
 	 */
-	const armedRef = useRef(false);
+	const failedRef = useRef(false);
+	const sentinelRef = useRef<HTMLDivElement>(null);
 
 	const loadEarlier = useCallback(async () =>
 	{
@@ -69,6 +69,7 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 		}
 		catch (cause)
 		{
+			failedRef.current = true;
 			setError(cause instanceof Error ? cause.message : "Failed to load earlier messages");
 		}
 		finally
@@ -79,70 +80,63 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 	}, [queryClient, sessionId]);
 
 	/**
-	 * Watch the top of the transcript. Re-running on every landed page is what
-	 * keeps paging going when the page that landed was too short to push the
-	 * sentinel back out of view: nothing about the intersection changed, so a
-	 * standing observer would say nothing, while a fresh one opens by
-	 * re-delivering the current state -- and that state is "still at the top,
-	 * still wanting more". Arming has to survive that rebuild for the
-	 * re-delivery to read as an ask rather than as another opening frame.
+	 * Upstream's near-top load (`An`): whenever the laid-out view is not following the newest message and sits within
+	 * 1200px of the top, pull the previous page. It re-checks on scroll, when follow changes and when the scrollport's
+	 * height changes, and again after every landed page -- a page too short to push the view past 1200px keeps paging.
+	 * The opening frame needs no guard: the transcript follows the newest message from mount until the reader leaves it.
 	 */
 	useEffect(() =>
 	{
 		const sentinel = sentinelRef.current;
-		if (!sentinel) return undefined;
+		const region = sentinel?.parentElement;
+		if (!sentinel || !region) return undefined;
 		const scroller = findScrollContainer(sentinel);
-		let intersecting = false;
-		let frame = 0;
-		/**
-		 * Some views never take the sentinel out of view, so they would never arm: a
-		 * transcript shorter than the scroller plus the lookahead margin, and a
-		 * returning reader whose scroll restores to the top. Once the opening frames
-		 * have laid out and scrolled to the newest message (or restored), a sentinel
-		 * still in view means the reader is at the top: load, as upstream does
-		 * whenever its unpinned view sits near the top.
-		 */
-		const loadIfStillInView = () =>
+		const following = () =>
+			region.querySelector(`[${TRANSCRIPT_FOLLOWING_ATTR}]`)?.getAttribute(TRANSCRIPT_FOLLOWING_ATTR);
+		const check = () =>
 		{
-			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() =>
+			const state = following();
+			if (scroller.clientHeight <= 0 || state === undefined || state === null) return;
+			if (scroller.scrollTop >= NEAR_TOP_PX || state === "true")
 			{
-				frame = requestAnimationFrame(() =>
-				{
-					if (intersecting && !armedRef.current && scroller.clientHeight > 0) void loadEarlier();
-				});
-			});
+				failedRef.current = false;
+				return;
+			}
+			if (!failedRef.current) void loadEarlier();
 		};
-		const observer = new IntersectionObserver(
-			(entries) =>
+		check();
+		const scrollTarget = toObserverRoot(scroller) ?? window;
+		scrollTarget.addEventListener(
+			"scroll",
+			check,
 			{
-				// A fast scroll down and back up arrives as one callback carrying both
-				// transitions, so walk the whole batch in order rather than reading
-				// only the first entry and throwing the arrival away.
-				for (const entry of entries)
-				{
-					intersecting = entry.isIntersecting;
-					if (!entry.isIntersecting)
-					{
-						armedRef.current = true;
-						continue;
-					}
-					if (armedRef.current) void loadEarlier();
-					else loadIfStillInView();
-				}
-			},
-			{
-				root: toObserverRoot(scroller),
-				// Start the fetch a screenful early so the older messages are usually
-				// already in place by the time the reader scrolls onto them.
-				rootMargin: "600px 0px 0px 0px",
+				passive: true,
 			},
 		);
-		observer.observe(sentinel);
+		const followChanges = new MutationObserver(check);
+		followChanges.observe(
+			region,
+			{
+				subtree: true,
+				attributeFilter: [TRANSCRIPT_FOLLOWING_ATTR],
+			},
+		);
+		let height = scroller.clientHeight;
+		const resizes =
+			typeof ResizeObserver === "undefined"
+				? null
+				: new ResizeObserver(() =>
+					{
+						if (scroller.clientHeight === height) return;
+						height = scroller.clientHeight;
+						check();
+					});
+		resizes?.observe(scroller);
 		return () =>
 		{
-			cancelAnimationFrame(frame);
-			observer.disconnect();
+			scrollTarget.removeEventListener("scroll", check);
+			followChanges.disconnect();
+			resizes?.disconnect();
 		};
 	}, [loadEarlier, startIndex, hasEarlier, landedPages]);
 

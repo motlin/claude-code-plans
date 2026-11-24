@@ -11,72 +11,93 @@ import {sessionQueryKeys, type TranscriptData} from "../src/lib/api/sessions";
 /**
  * Tests for the head of a windowed transcript. The endpoint serves the tail of
  * a long session, so this component is the only way back to the older records:
- * an IntersectionObserver pulls the previous page when the reader scrolls to
- * the top, showing upstream's spinner while the page is in flight.
+ * like upstream's near-top load, it pulls the previous page whenever the view is
+ * not following the newest message and sits within 1200px of the top, showing
+ * upstream's spinner while the page is in flight.
  */
 
-let intersect: (...states: boolean[]) => void = () => undefined;
-/**
- * A real observer reports the sentinel's state once when it starts watching,
- * then only on a change. This delivers that opening report to every observer
- * that has not reported yet; one that already has stays silent, as it would
- * for a page that lands without moving the sentinel.
- */
-let deliverOpeningState: (isIntersecting: boolean) => void = () => undefined;
-const silentObservers = new Set<TestIntersectionObserver>();
+/** Fires the scrollport resize observers the loader keeps, as a real ResizeObserver would after a height change. */
+const resizeCallbacks = new Set<() => void>();
 
-class TestIntersectionObserver
+class TestResizeObserver
 {
-	constructor(private readonly callback: IntersectionObserverCallback)
+	private readonly report: () => void;
+
+	constructor(callback: ResizeObserverCallback)
 	{
-		silentObservers.add(this);
-		intersect = (...states: boolean[]) =>
+		this.report = () =>
 		{
-			silentObservers.delete(this);
-			this.callback(
-				states.map(
-					(isIntersecting) =>
-						(
-						{
-							isIntersecting,
-						}) as IntersectionObserverEntry,
-				),
-				this as unknown as IntersectionObserver,
-			);
-		};
-	}
-	static
-	{
-		deliverOpeningState = (isIntersecting: boolean) =>
-		{
-			for (const observer of [...silentObservers])
-			{
-				silentObservers.delete(observer);
-				observer.callback(
-					[
-						{
-							isIntersecting,
-						} as IntersectionObserverEntry,
-					],
-					observer as unknown as IntersectionObserver,
-				);
-			}
+			callback([], this as unknown as ResizeObserver);
 		};
 	}
 	observe()
 	{
+		resizeCallbacks.add(this.report);
 	}
 	disconnect()
 	{
-		silentObservers.delete(this);
+		resizeCallbacks.delete(this.report);
 	}
 }
 
-vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
+vi.stubGlobal("ResizeObserver", TestResizeObserver);
+
+/** The document scroller's live layout; tests move it and then announce the change the way the browser would. */
+const layout =
+{
+	clientHeight: 900,
+	scrollHeight: 4000,
+	scrollTop: 0,
+};
+
+function layOutScroller(next: Partial<typeof layout>)
+{
+	Object.assign(layout, next);
+	const scroller = document.documentElement;
+	vi.spyOn(scroller, "clientHeight", "get").mockImplementation(() => layout.clientHeight);
+	vi.spyOn(scroller, "scrollHeight", "get").mockImplementation(() => layout.scrollHeight);
+	vi.spyOn(scroller, "scrollTop", "get").mockImplementation(() => layout.scrollTop);
+}
+
+function scrollTo(scrollTop: number)
+{
+	layout.scrollTop = scrollTop;
+	window.dispatchEvent(new Event("scroll"));
+}
+
+function resizeTo(clientHeight: number)
+{
+	layout.clientHeight = clientHeight;
+	for (const report of resizeCallbacks) report();
+}
+
+/** What the transcript beside the loader publishes: whether it follows the newest message. */
+function setFollowing(following: boolean)
+{
+	document.querySelector("[data-transcript-following]")?.setAttribute("data-transcript-following", String(following));
+}
+
+/** Lets the MutationObserver deliver a follow change. */
+async function settle()
+{
+	await new Promise((resolve) =>
+	{
+		setTimeout(resolve, 0);
+	});
+}
 
 afterEach(() =>
 {
 	vi.restoreAllMocks();
+	resizeCallbacks.clear();
+	Object.assign(
+		layout,
+		{
+			clientHeight: 900,
+			scrollHeight: 4000,
+			scrollTop: 0,
+		},
+	);
 });
 
 function record(index: number): Record<string, unknown>
@@ -92,26 +113,32 @@ function record(index: number): Record<string, unknown>
 	};
 }
 
-function renderLoader(cached: TranscriptData)
+/** Renders the loader above a transcript stand-in that publishes `following`, as the session page lays them out. */
+function renderLoader(
+	cached: TranscriptData,
+	{
+		following,
+	}:
+	{
+		following: boolean;
+	},
+)
 {
+	layOutScroller({});
 	const queryClient = new QueryClient();
 	queryClient.setQueryData(sessionQueryKeys.transcript("sess-1"), cached);
-	const view = render(
+	const page = (startIndex: number, chainVersion: string) => (
 		<QueryClientProvider client={queryClient}>
-			<TranscriptHistoryLoader
-				sessionId="sess-1"
-				startIndex={cached.startIndex}
-				chainVersion={cached.chainVersion}
-			/>
-		</QueryClientProvider>,
+			<div>
+				<TranscriptHistoryLoader sessionId="sess-1" startIndex={startIndex} chainVersion={chainVersion} />
+				<div data-transcript-following={String(following)} />
+			</div>
+		</QueryClientProvider>
 	);
+	const view = render(page(cached.startIndex, cached.chainVersion));
 	const rerenderWithWindow = (startIndex: number, chainVersion = cached.chainVersion) =>
 	{
-		view.rerender(
-			<QueryClientProvider client={queryClient}>
-				<TranscriptHistoryLoader sessionId="sess-1" startIndex={startIndex} chainVersion={chainVersion} />
-			</QueryClientProvider>,
-		);
+		view.rerender(page(startIndex, chainVersion));
 	};
 	return {
 		queryClient,
@@ -204,25 +231,43 @@ const EARLIER_PAGE: TranscriptData =
 
 describe("TranscriptHistoryLoader", () =>
 {
+	function cachedStartIndex(queryClient: QueryClient)
+	{
+		return queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript("sess-1"))?.startIndex;
+	}
+
 	it("renders nothing once the window reaches the first record", () =>
 	{
 		renderLoader(
+			EARLIER_PAGE,
 			{
-				...EARLIER_PAGE,
-				records: [record(0), record(1)],
+				following: false,
 			},
 		);
 
 		expect(screen.queryByTestId("transcript-history-loader")).toBeNull();
 	});
 
-	it("loads the earlier page when the reader scrolls it into view", async () =>
+	it("loads the earlier page once the reader, no longer following, scrolls within 1200px of the top", async () =>
 	{
-		mockEarlierPage(EARLIER_PAGE);
-		const {queryClient} = renderLoader(TAIL);
+		const fetchSpy = mockEarlierPage(EARLIER_PAGE);
+		layOutScroller(
+			{
+				scrollTop: 3100,
+			},
+		);
+		const {queryClient} = renderLoader(
+			TAIL,
+			{
+				following: true,
+			},
+		);
+		setFollowing(false);
+		await settle();
+		scrollTo(1200);
+		const awayFromTop = fetchSpy.mock.calls.length;
 
-		intersect(false);
-		intersect(true);
+		scrollTo(1199);
 
 		await waitFor(() =>
 		{
@@ -240,6 +285,7 @@ describe("TranscriptHistoryLoader", () =>
 				},
 			);
 		});
+		expect(awayFromTop).toBe(0);
 	});
 
 	it("offers no button, and shows upstream's Loading... spinner while the earlier page is in flight", async () =>
@@ -251,7 +297,12 @@ describe("TranscriptHistoryLoader", () =>
 				resolveFetch = resolve;
 			}),
 		);
-		renderLoader(TAIL);
+		renderLoader(
+			TAIL,
+			{
+				following: true,
+			},
+		);
 		const idle =
 		{
 			buttons: screen.queryAllByRole("button").length,
@@ -260,8 +311,7 @@ describe("TranscriptHistoryLoader", () =>
 			slot: screen.getByTestId("transcript-history-spinner-slot").className,
 		};
 
-		intersect(false);
-		intersect(true);
+		setFollowing(false);
 		const status = await screen.findByRole("status");
 		const loading =
 		{
@@ -315,14 +365,24 @@ describe("TranscriptHistoryLoader", () =>
 		);
 	});
 
-	it("ignores the opening frame, where the view has not yet scrolled to the newest message", async () =>
+	it("makes no load while a slow first paint delays the jump to the newest message", async () =>
 	{
+		// The transcript follows the newest message from mount; however late the jump lands, the unscrolled
+		// opening frame at the top is never read as a reader there.
 		const fetchSpy = mockEarlierPage(EARLIER_PAGE);
-		renderLoader(TAIL);
+		renderLoader(
+			TAIL,
+			{
+				following: true,
+			},
+		);
+		await settle();
+		scrollTo(0);
+		await settle();
 
-		intersect(true);
+		scrollTo(3100);
 
-		await Promise.resolve();
+		await settle();
 		expect(
 			{
 				fetches: fetchSpy.mock.calls,
@@ -336,54 +396,53 @@ describe("TranscriptHistoryLoader", () =>
 		);
 	});
 
-	/** Lays the document scroller out at `clientHeight` over `scrollHeight` of content, scrolled to `scrollTop`. */
-	function layOutScroller(clientHeight: number, scrollHeight: number, scrollTop: number)
+	it("loads once when the view at scrollTop 0 is not following, however many checks arrive while it is in flight", async () =>
 	{
-		const scroller = document.documentElement;
-		vi.spyOn(scroller, "clientHeight", "get").mockReturnValue(clientHeight);
-		vi.spyOn(scroller, "scrollHeight", "get").mockReturnValue(scrollHeight);
-		vi.spyOn(scroller, "scrollTop", "get").mockReturnValue(scrollTop);
-	}
-
-	it.each([
-		// Session 76b11aac: its byte-capped tail is one short turn, so the sentinel sat in view forever, unarmed.
-		["fits its scroller, so the newest message leaves the sentinel in view", 900, 0],
-		["overflows by less than the 600px lookahead, so the newest message leaves the sentinel in view", 1206, 306],
-		// A returning reader whose scroll restores to 0 never takes the sentinel out of view; upstream loads whenever the view sits near the top.
-		["is restored to its top, never having scrolled the sentinel out of view", 4000, 0],
-	])("loads once layout settles when the transcript %s", async (_, scrollHeight, scrollTop) =>
-	{
-		mockEarlierPage(EARLIER_PAGE);
-		layOutScroller(900, scrollHeight, scrollTop);
-		const {queryClient} = renderLoader(TAIL);
-
-		intersect(true);
+		// A returning reader restored to the top, or a transcript shorter than its scroller, never scrolls at all.
+		const fetchSpy = mockEarlierPage(EARLIER_PAGE);
+		const {queryClient} = renderLoader(
+			TAIL,
+			{
+				following: false,
+			},
+		);
+		scrollTo(0);
+		resizeTo(800);
 
 		await waitFor(() =>
 		{
-			expect(queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript("sess-1"))?.startIndex).toBe(0);
+			expect(cachedStartIndex(queryClient)).toBe(0);
 		});
+		expect(fetchSpy.mock.calls.length).toBe(1);
 	});
 
-	it("loads when one callback carries both the exit and the return", async () =>
+	it("waits for the scrollport to lay out, and re-checks when its height changes", async () =>
 	{
-		// A fast scroll down and back up is delivered as a single batch.
 		mockEarlierPage(EARLIER_PAGE);
-		const {queryClient} = renderLoader(TAIL);
+		layOutScroller(
+			{
+				clientHeight: 0,
+			},
+		);
+		const {queryClient} = renderLoader(
+			TAIL,
+			{
+				following: false,
+			},
+		);
+		const unlaidOut = screen.queryByRole("status");
 
-		intersect(false, true);
+		resizeTo(900);
 
 		await waitFor(() =>
 		{
-			expect(queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript("sess-1"))?.startIndex).toBe(0);
+			expect(cachedStartIndex(queryClient)).toBe(0);
 		});
+		expect(unlaidOut).toBeNull();
 	});
 
-	it("keeps paging when the landed page is too short to move the sentinel out of view", async () =>
+	it("keeps paging while the landed pages leave the view near the top", async () =>
 	{
-		// A page that renders shorter than the 600px rootMargin leaves the sentinel
-		// intersecting, so the observer watching the next page has only its opening
-		// delivery to go on -- and that delivery says "still intersecting".
 		const fetchSpy = mockPagedHistory();
 		const {rerenderWithStartIndex} = renderLoader(
 			{
@@ -391,30 +450,18 @@ describe("TranscriptHistoryLoader", () =>
 				records: [record(6), record(7)],
 				startIndex: 6,
 			},
+			{
+				following: false,
+			},
 		);
 
-		intersect(false);
-		intersect(true);
+		// Every landed page re-checks, even one that moves no visible startIndex (session 7d131901: a page of
+		// metadata records landed without changing the scroll position, and paging stalled).
 		await waitFor(() =>
 		{
-			expect(fetchSpy.mock.calls.length).toBe(1);
-		});
-		rerenderWithStartIndex(4);
-		intersect(true);
-		await waitFor(() =>
-		{
-			expect(fetchSpy.mock.calls.length).toBe(2);
-		});
-		// Session 7d131901: a page of metadata records landed without moving the
-		// visible startIndex, the sentinel never left view, and paging stalled.
-		// The observer is rebuilt only once the page lands, so keep reporting until it has been.
-		await waitFor(() =>
-		{
-			deliverOpeningState(true);
 			expect(fetchSpy.mock.calls.length).toBe(3);
 		});
 		rerenderWithStartIndex(0);
-		deliverOpeningState(true);
 
 		expect(
 			{
@@ -427,37 +474,6 @@ describe("TranscriptHistoryLoader", () =>
 			{
 				fetches: ["u-6", "u-4", "u-2"],
 				loader: null,
-			},
-		);
-	});
-
-	it("still ignores the opening frame after a page lands without the reader scrolling", async () =>
-	{
-		// The deep-link path pages backwards on its own. Those landings re-run the
-		// observer effect, but the reader never scrolled, so the sentinel sitting
-		// in view is still the opening frame and must not fetch.
-		const fetchSpy = mockPagedHistory();
-		const {rerenderWithStartIndex} = renderLoader(
-			{
-				...TAIL,
-				records: [record(6), record(7)],
-				startIndex: 6,
-			},
-		);
-
-		rerenderWithStartIndex(4);
-		intersect(true);
-
-		await Promise.resolve();
-		expect(
-			{
-				fetches: fetchSpy.mock.calls,
-				status: screen.queryByRole("status"),
-			},
-		).toStrictEqual(
-			{
-				fetches: [],
-				status: null,
 			},
 		);
 	});
@@ -482,10 +498,13 @@ describe("TranscriptHistoryLoader", () =>
 				),
 			),
 		);
-		const {rerenderWithWindow} = renderLoader(TAIL);
+		const {rerenderWithWindow} = renderLoader(
+			TAIL,
+			{
+				following: false,
+			},
+		);
 
-		intersect(false);
-		intersect(true);
 		await waitFor(() =>
 		{
 			expect(screen.queryByTestId("transcript-history-loader")).toBeNull();
@@ -495,6 +514,11 @@ describe("TranscriptHistoryLoader", () =>
 			fetches: fetchSpy.mock.calls.length,
 			text: document.body.textContent,
 		};
+		layOutScroller(
+			{
+				scrollTop: 3100,
+			},
+		);
 		rerenderWithWindow(2, "v2");
 
 		expect(
@@ -515,18 +539,32 @@ describe("TranscriptHistoryLoader", () =>
 		);
 	});
 
-	it("surfaces a failure instead of silently leaving the history unreachable", async () =>
+	it("surfaces a failure, and retries only once the reader leaves the top and comes back", async () =>
 	{
-		vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("fabricated network failure"));
-		renderLoader(TAIL);
-
-		intersect(false);
-		intersect(true);
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("fabricated network failure"));
+		renderLoader(
+			TAIL,
+			{
+				following: false,
+			},
+		);
 
 		await waitFor(() =>
 		{
 			expect(screen.getByText("fabricated network failure")).toBeDefined();
 		});
+		scrollTo(10);
+		scrollTo(0);
+		await settle();
+		const atTop = fetchSpy.mock.calls.length;
+		scrollTo(2000);
+		scrollTo(0);
+
+		await waitFor(() =>
+		{
+			expect(fetchSpy.mock.calls.length).toBe(2);
+		});
+		expect(atTop).toBe(1);
 	});
 });
 

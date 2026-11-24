@@ -239,6 +239,8 @@ describe("SessionChat column measure", () =>
 		);
 		const container = view.container.firstElementChild!;
 		const following = () => container.getAttribute("data-transcript-following");
+		// A fresh visit follows from mount, before the jump lands, so nothing reads the opening frame as the top.
+		const beforeFirstScroll = following();
 		act(flushAnimationFrames);
 		const afterFirstScroll = following();
 		act(() =>
@@ -259,7 +261,7 @@ describe("SessionChat column measure", () =>
 					className: sentinel.getAttribute("class"),
 					style: sentinel.getAttribute("style"),
 				},
-				following: [afterFirstScroll, following()],
+				following: [beforeFirstScroll, afterFirstScroll, following()],
 			},
 		).toStrictEqual(
 			{
@@ -272,7 +274,7 @@ describe("SessionChat column measure", () =>
 					className: "absolute bottom-0 start-0 h-px w-full pointer-events-none",
 					style: null,
 				},
-				following: ["true", "false"],
+				following: ["true", "true", "false"],
 			},
 		);
 	});

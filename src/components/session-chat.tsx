@@ -1083,10 +1083,14 @@ export const SessionChat = React.memo(function SessionChat({
 			if (container.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) !== state)
 				container.setAttribute(TRANSCRIPT_FOLLOWING_ATTR, state);
 		};
+		const jumpsToEnd = shouldScrollToEnd && !autoScrolledLocations.has(initialScrollKey);
+		// A fresh visit follows the newest message from mount (upstream's pin starts pinned), not from the jump two
+		// frames later, so the history loader never reads the unscrolled opening frame as a reader at the top.
 		setFollowsEnd(
-			previousMetrics.clientHeight > 0 &&
-				previousMetrics.scrollHeight - previousMetrics.scrollTop - previousMetrics.clientHeight <=
-					END_FOLLOW_THRESHOLD_PIXELS,
+			jumpsToEnd ||
+				(previousMetrics.clientHeight > 0 &&
+					previousMetrics.scrollHeight - previousMetrics.scrollTop - previousMetrics.clientHeight <=
+						END_FOLLOW_THRESHOLD_PIXELS),
 		);
 		// Element metrics are live getters; retain values, not the element itself.
 		let previousHeight = previousMetrics.scrollHeight;
@@ -1268,7 +1272,7 @@ export const SessionChat = React.memo(function SessionChat({
 				},
 			);
 
-		if (shouldScrollToEnd && !autoScrolledLocations.has(initialScrollKey))
+		if (jumpsToEnd)
 		{
 			initialFrame = requestAnimationFrame(() =>
 			{
