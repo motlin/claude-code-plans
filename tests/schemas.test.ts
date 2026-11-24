@@ -1668,6 +1668,15 @@ describe("JsonlRecordSchema", () =>
 		};
 
 		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
+
+		const harnessRecord =
+		{
+			...record,
+			isMeta: true,
+			rowSource: "harness",
+		};
+
+		expect(JsonlRecordSchema.parse(harnessRecord)).toStrictEqual(harnessRecord);
 	});
 
 	it("parses assistant records with agentId (subagent sessions)", () =>

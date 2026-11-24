@@ -200,10 +200,11 @@ const queueOriginSourceLabels =
 	"artifact-watch-lifecycle": "Artifact watch",
 } satisfies Record<z.infer<typeof QueueOriginSourceSchema>, string>;
 
-/** Validated-only: upstream never reads `rowSource` and only "recorded" has been seen (checked 2026-11-24); surface it if a second value appears. */
+/** Validated-only: upstream never reads `rowSource`; "harness" (isMeta subagent rows) appeared 2026-11-24, so whether to surface it is a pending decision in .llm/todo.md. */
 const rowSourceLabels =
 {
 	recorded: "Recorded",
+	harness: "Harness",
 } satisfies Record<z.infer<typeof RowSourceSchema>, string>;
 
 const historySuppressionCauseLabels =
