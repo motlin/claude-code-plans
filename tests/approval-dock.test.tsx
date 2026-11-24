@@ -4232,7 +4232,7 @@ describe("the approval cluster host, moved between the inline slot and the compo
 					</ApprovalClusterHost>
 				</div>
 				<div data-testid="composer-dock">
-					<ApprovalDockSlot docked={presentation === "dock"} slotRef={setDockSlot} />
+					<ApprovalDockSlot slotRef={setDockSlot} />
 				</div>
 			</ApprovalDockContext.Provider>
 		);
@@ -4263,19 +4263,19 @@ describe("the approval cluster host, moved between the inline slot and the compo
 		);
 	});
 
-	it("renders no dock slot while the cluster draws inline, as upstream", () =>
+	it("keeps the empty dock slot mounted while the cluster draws inline, as upstream", () =>
 	{
 		render(<Cluster presentation="card" />);
 		expect(
 			{
 				...where(),
-				slot: document.querySelector("[data-approval-dock]"),
+				slotChildren: document.querySelector("[data-approval-dock]")?.childElementCount,
 			},
 		).toStrictEqual(
 			{
 				inline: 1,
 				docked: 0,
-				slot: null,
+				slotChildren: 0,
 			},
 		);
 	});

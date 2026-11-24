@@ -11,12 +11,12 @@ import {ApprovalDockContext} from "./approval-dock-context";
  * it stays in the inline slot.
  */
 /**
- * The composer's approval dock slot (`[data-approval-dock]`), mounted only while the cluster docks: upstream
- * renders no slot while its cards draw inline.
+ * The composer's approval dock slot (`[data-approval-dock]`). Like upstream's `VR`, it stays mounted (empty) while
+ * the cluster draws inline, so the host can move into it the moment the cluster docks.
  */
-export function ApprovalDockSlot({docked, slotRef}: {docked: boolean; slotRef: (slot: HTMLDivElement | null) => void})
+export function ApprovalDockSlot({slotRef}: {slotRef: (slot: HTMLDivElement | null) => void})
 {
-	return docked ? <div ref={slotRef} data-approval-dock="" className="contents" /> : null;
+	return <div ref={slotRef} data-approval-dock="" className="contents" />;
 }
 
 export function ApprovalClusterHost({children}: {children: ReactNode})

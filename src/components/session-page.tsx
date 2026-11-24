@@ -3098,11 +3098,8 @@ function SessionView({
 																		onDismiss={dismissRejection}
 																	/>
 																)}
-																{/* The approval dock slot, mounted only while the cluster docks here (none while inline, as upstream) */}
-																<ApprovalDockSlot
-																	docked={approvalDecision === "dock"}
-																	slotRef={setApprovalDockSlot}
-																/>
+																{/* Upstream's approval dock slot: the approval cluster moves here when it docks */}
+																<ApprovalDockSlot slotRef={setApprovalDockSlot} />
 																{/* Upstream sets the usage chip between the docked card and the composer */}
 																{!chromeHidden && sessionDirectory && (
 																	<UsagePaceBanner held={heldNotice} />
