@@ -137,29 +137,39 @@ export const TOKEN_CLAMP_CHANGED_ROWS_CSS = tokenClampSheet(
  */
 const TOKEN_CLAMP_ALL_ROWS_CSS = tokenClampSheet("[data-line]");
 
-/** Upstream ca9e46d28 `p`: the deletion word-emphasis alpha (light, dark) with word diff on. */
-const DELETION_EMPHASIS_ALPHA =
+/** Upstream ca9e46d28 `m` (2026-11-21 dump): each side's word-emphasis alpha (light, dark) with word diff on. */
+const EMPHASIS_ALPHA =
 {
-	light: 0.15,
-	dark: 0.35,
+	added:
+	{
+		light: 0.15,
+		dark: 0.14,
+	},
+	removed:
+	{
+		light: 0.14,
+		dark: 0.2,
+	},
 } as const;
 
-/** Upstream ca9e46d28 `w`. */
-function gitRemovedAlpha(alpha: number): string
+/** Upstream ca9e46d28 `w(side)`: the side's git text color at its emphasis alpha, per scheme. */
+function gitEmphasis(side: keyof typeof EMPHASIS_ALPHA): string
 {
-	return `rgb(from var(--cds-text-git-removed) r g b / ${alpha})`;
+	const alpha = (value: number): string => `rgb(from var(--cds-text-git-${side}) r g b / ${value})`;
+	return `light-dark(${alpha(EMPHASIS_ALPHA[side].light)},${alpha(EMPHASIS_ALPHA[side].dark)})`;
 }
 
 /**
- * Upstream ca9e46d28 `j(wordDiff).style`: with word diff on (`T`), a softer deletion emphasis; off (`E`), word
- * spans take the row bounds, since they sit on the plain row tint.
+ * Upstream ca9e46d28 `j(wordDiff).style`: with word diff on (`T`), softer addition and deletion emphases; off
+ * (`E`), word spans take the row bounds, since they sit on the plain row tint.
  */
 export function tokenClampHostStyle(wordDiff: boolean): Record<string, string>
 {
 	return wordDiff
 		?
 			{
-				"--diffs-bg-deletion-emphasis-override": `light-dark(${gitRemovedAlpha(DELETION_EMPHASIS_ALPHA.light)},${gitRemovedAlpha(DELETION_EMPHASIS_ALPHA.dark)})`,
+				"--diffs-bg-addition-emphasis-override": gitEmphasis("added"),
+				"--diffs-bg-deletion-emphasis-override": gitEmphasis("removed"),
 			}
 		:
 			{

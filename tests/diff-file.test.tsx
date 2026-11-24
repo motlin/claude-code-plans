@@ -507,7 +507,7 @@ describe("DiffFile", () =>
 					hostOf(view.container)?.style.getPropertyValue("--diff-word-added"),
 					hostOf(view.container)?.style.getPropertyValue("--diff-word-removed"),
 				],
-				// Upstream ca9e46d28 j(wordDiff).style: T with word diff on, E with it off.
+				// Upstream ca9e46d28 j(wordDiff).style (2026-11-21 dump): T with word diff on, E with it off.
 				// Upstream u(wordDiff) underneath: both word emphases transparent with word diff off.
 				clampVars: [
 					hostOf(view.container)?.style.getPropertyValue("--diffs-bg-addition-emphasis-override"),
@@ -525,8 +525,8 @@ describe("DiffFile", () =>
 			addButton: false,
 			words: ['"added"', '"removed"'],
 			clampVars: [
-				"",
-				"light-dark(rgb(from var(--cds-text-git-removed) r g b / 0.15),rgb(from var(--cds-text-git-removed) r g b / 0.35))",
+				"light-dark(rgb(from var(--cds-text-git-added) r g b / 0.15),rgb(from var(--cds-text-git-added) r g b / 0.14))",
+				"light-dark(rgb(from var(--cds-text-git-removed) r g b / 0.14),rgb(from var(--cds-text-git-removed) r g b / 0.2))",
 				"",
 				"",
 			],

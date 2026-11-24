@@ -255,7 +255,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 					rails: true,
 					clamp: true,
 					emphasis:
-						"light-dark(rgb(from var(--cds-text-git-removed) r g b / 0.15),rgb(from var(--cds-text-git-removed) r g b / 0.35))",
+						"light-dark(rgb(from var(--cds-text-git-removed) r g b / 0.14),rgb(from var(--cds-text-git-removed) r g b / 0.2))",
 					marks: [
 						"change-deletion:start",
 						"change-addition:end",
