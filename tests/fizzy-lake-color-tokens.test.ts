@@ -1107,7 +1107,7 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 		);
 	});
 
-	it("bg-fill-card is upstream's --cds-fill-card on every .cds-root (wash ink 3.5% light / 3% dark); bg-fill-card-hover is bg-neutral at rest, wash ink 6% under fizzy color", async () =>
+	it("bg-fill-card is upstream's --cds-fill-card on every .cds-root (wash ink 3.5% light / 3% dark); bg-fill-card-hover is bg-neutral at rest and in fizzy dark, wash ink 6% under fizzy light", async () =>
 	{
 		const names = ["--upstream-fill-card", "--upstream-fill-card-hover"] as const;
 		expect(
@@ -1138,7 +1138,7 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 				dark:
 				{
 					"--upstream-fill-card": null,
-					"--upstream-fill-card-hover": "color-mix(in srgb, #fff 6%, transparent)",
+					"--upstream-fill-card-hover": "var(--upstream-bg-neutral)",
 				},
 				utilities:
 				{

@@ -1457,7 +1457,8 @@ html[data-interface-font="dyslexic"]
 :root.dark[data-cds-fizzy-lake~="color"]
 {
 	--upstream-fill-disabled: #ffffff0d;
-	--upstream-fill-card-hover: color-mix(in srgb, #fff 6%, transparent);
+	/* Upstream dark `--cds-fill-card-hover: var(--cds-bg-neutral)` (2026-11-21 build); restated because the light fizzy block outranks .dark. */
+	--upstream-fill-card-hover: var(--upstream-bg-neutral);
 	--upstream-text-button-disabled: #fff6;
 	--upstream-icon-only-disabled: #fff6;
 	--upstream-bg-tint-blue: #257de01f;
