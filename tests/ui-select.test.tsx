@@ -53,11 +53,15 @@ describe("Select", () =>
 			{
 				control: heights(control?.className),
 				item: heights(option?.className),
+				field: control?.parentElement?.className,
+				label: control?.parentElement?.querySelector("label")?.textContent,
 			},
 		).toStrictEqual(
 			{
 				control: ["h-8", "panels-fine:h-7"],
 				item: ["min-h-8", "panels-fine:min-h-7"],
+				field: "flex w-full flex-col gap-xs font-sans",
+				label: "Letter",
 			},
 		);
 	});
@@ -110,9 +114,9 @@ describe("Select", () =>
 		);
 	});
 
-	it("names an unlabelled trigger by aria-label and shows a placeholder in muted ink for no value", () =>
+	it("names an unlabelled trigger by aria-label, with no field wrapper, and shows a placeholder in primary ink for no value", () =>
 	{
-		render(
+		const {container} = render(
 			<Select
 				ariaLabel="Advisor model"
 				placeholder="Choose a model"
@@ -131,13 +135,15 @@ describe("Select", () =>
 				labels: document.querySelectorAll("label").length,
 				text: trigger.textContent,
 				placeholderClass: placeholder?.className,
+				comboboxParentIsHost: trigger.closest("[data-cds='Combobox']")?.parentElement === container,
 			},
 		).toStrictEqual(
 			{
 				ariaLabel: "Advisor model",
 				labels: 0,
 				text: "Choose a model",
-				placeholderClass: "min-w-0 flex-1 truncate text-muted-as-secondary",
+				placeholderClass: "min-w-0 flex-1 truncate",
+				comboboxParentIsHost: true,
 			},
 		);
 	});

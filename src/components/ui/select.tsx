@@ -15,7 +15,7 @@ import {POPUP_LIST_GUTTER_CLASS, POPUP_LIST_SCROLL_CLASS, POPUP_LISTBOX_CLASS} f
  * shared-frame combobox row `MM("panels") && density==="comfortable" && !touch ? 28 : 32`).
  */
 
-/** Upstream's `gap-xs flex-col font-sans` field around the label and trigger. */
+/** Upstream's `gap-xs flex-col font-sans` field around a labelled Combobox's label and trigger. */
 const FIELD_CLASS = "flex w-full flex-col gap-xs font-sans";
 const LABEL_CLASS = "text-body text-primary font-medium leading-none";
 /** Upstream's `y$ Gv.outline tt.select pe-sm w-full min-w-0`. */
@@ -58,13 +58,12 @@ export type SelectProps<T extends string> = SelectName &
 	value: T | null;
 	onChange: (value: T) => void;
 	disabled?: boolean;
-	/** Upstream's Combobox placeholder, drawn in its muted ink while `value` is null. */
+	/** Upstream's Combobox placeholder, drawn in primary ink while `value` is null. */
 	placeholder?: string;
 };
 
-/** The selected value's text; upstream's Combobox draws its placeholder in `text-muted-as-secondary`. */
+/** The selected value's text, or the placeholder: upstream draws both in the control's primary ink. */
 const VALUE_CLASS = "min-w-0 flex-1 truncate";
-const PLACEHOLDER_CLASS = `${VALUE_CLASS} text-muted-as-secondary`;
 
 export function Select<T extends string>({
 	label,
@@ -77,66 +76,66 @@ export function Select<T extends string>({
 }: SelectProps<T>)
 {
 	const triggerId = useId();
+	const control = (
+		<BaseSelect.Root
+			items={items}
+			value={value}
+			disabled={disabled}
+			onValueChange={(next) =>
+			{
+				const item = items.find((candidate) => candidate.value === next);
+				if (item !== undefined) onChange(item.value);
+			}}
+		>
+			<div data-cds="Combobox" data-disabled={disabled ? "" : undefined} className={CONTROL_CLASS}>
+				<BaseSelect.Trigger
+					id={triggerId}
+					aria-label={ariaLabel}
+					aria-haspopup="dialog"
+					className={TRIGGER_CLASS}
+				>
+					<BaseSelect.Value placeholder={placeholder} className={VALUE_CLASS} />
+					<ChevronDown aria-hidden="true" strokeWidth={2} className={CARET_CLASS} />
+				</BaseSelect.Trigger>
+			</div>
+			<BaseSelect.Portal>
+				<BaseSelect.Positioner
+					className="z-[130] outline-none"
+					side="bottom"
+					align="start"
+					sideOffset={4}
+					alignItemWithTrigger={false}
+				>
+					<BaseSelect.Popup data-cds="Combobox" className={POPUP_CLASS}>
+						<div className={POPUP_LIST_GUTTER_CLASS}>
+							<div data-cds-sheet-scroll="" className={POPUP_LIST_SCROLL_CLASS}>
+								<BaseSelect.List className={POPUP_LISTBOX_CLASS}>
+									{items.map((item) => (
+										<BaseSelect.Item key={item.value} value={item.value} className={ITEM_CLASS}>
+											<BaseSelect.ItemText className="min-w-0 flex-1 truncate">
+												{item.label}
+											</BaseSelect.ItemText>
+											<BaseSelect.ItemIndicator className="shrink-0 text-fill-accent">
+												<Check aria-hidden="true" strokeWidth={3} className="size-4" />
+											</BaseSelect.ItemIndicator>
+										</BaseSelect.Item>
+									))}
+								</BaseSelect.List>
+							</div>
+						</div>
+					</BaseSelect.Popup>
+				</BaseSelect.Positioner>
+			</BaseSelect.Portal>
+		</BaseSelect.Root>
+	);
+	// Upstream's unlabelled Combobox sits directly in its host; only a labelled one gets the field.
+	if (label === undefined) return control;
 	return (
 		<div className={FIELD_CLASS}>
-			{label !== undefined && (
-				<label htmlFor={triggerId} className={LABEL_CLASS}>
-					{label}
-				</label>
-			)}
-			<BaseSelect.Root
-				items={items}
-				value={value}
-				disabled={disabled}
-				onValueChange={(next) =>
-				{
-					const item = items.find((candidate) => candidate.value === next);
-					if (item !== undefined) onChange(item.value);
-				}}
-			>
-				<div data-cds="Combobox" data-disabled={disabled ? "" : undefined} className={CONTROL_CLASS}>
-					<BaseSelect.Trigger
-						id={triggerId}
-						aria-label={ariaLabel}
-						aria-haspopup="dialog"
-						className={TRIGGER_CLASS}
-					>
-						<BaseSelect.Value
-							placeholder={placeholder}
-							className={(state) => (state.placeholder ? PLACEHOLDER_CLASS : VALUE_CLASS)}
-						/>
-						<ChevronDown aria-hidden="true" strokeWidth={2} className={CARET_CLASS} />
-					</BaseSelect.Trigger>
-				</div>
-				<BaseSelect.Portal>
-					<BaseSelect.Positioner
-						className="z-[130] outline-none"
-						side="bottom"
-						align="start"
-						sideOffset={4}
-						alignItemWithTrigger={false}
-					>
-						<BaseSelect.Popup data-cds="Combobox" className={POPUP_CLASS}>
-							<div className={POPUP_LIST_GUTTER_CLASS}>
-								<div data-cds-sheet-scroll="" className={POPUP_LIST_SCROLL_CLASS}>
-									<BaseSelect.List className={POPUP_LISTBOX_CLASS}>
-										{items.map((item) => (
-											<BaseSelect.Item key={item.value} value={item.value} className={ITEM_CLASS}>
-												<BaseSelect.ItemText className="min-w-0 flex-1 truncate">
-													{item.label}
-												</BaseSelect.ItemText>
-												<BaseSelect.ItemIndicator className="shrink-0 text-fill-accent">
-													<Check aria-hidden="true" strokeWidth={3} className="size-4" />
-												</BaseSelect.ItemIndicator>
-											</BaseSelect.Item>
-										))}
-									</BaseSelect.List>
-								</div>
-							</div>
-						</BaseSelect.Popup>
-					</BaseSelect.Positioner>
-				</BaseSelect.Portal>
-			</BaseSelect.Root>
+			<label htmlFor={triggerId} className={LABEL_CLASS}>
+				{label}
+			</label>
+			{control}
 		</div>
 	);
 }

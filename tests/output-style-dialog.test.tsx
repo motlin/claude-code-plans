@@ -60,7 +60,7 @@ async function view()
 		buttons: Array.from(popup.querySelectorAll("button"))
 			.filter((button) => button.getAttribute("role") !== "combobox")
 			.map((button) => button.textContent),
-		selectPad: select.closest("[data-cds='Combobox']")?.parentElement?.parentElement?.className,
+		selectPad: select.closest("[data-cds='Combobox']")?.parentElement?.className,
 	};
 }
 
