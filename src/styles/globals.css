@@ -4730,8 +4730,6 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--upstream-leading-caption: 17px;
 	--cds-checkbox: 1.25rem;
 	--cds-checkbox-radius: 0.3125rem;
-	--cds-checkbox--xs: 1rem;
-	--cds-checkbox-glyph--xs: 1rem;
 	--cds-gap-xs: 0.5rem;
 	--cds-gap-sm: 0.75rem;
 	--cds-gap-md: 1rem;
@@ -4793,8 +4791,6 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--upstream-leading-caption: 17px;
 	--cds-checkbox: 1rem;
 	--cds-checkbox-radius: 0.25rem;
-	--cds-checkbox--xs: 0.875rem;
-	--cds-checkbox-glyph--xs: 0.875rem;
 	--cds-gap-xs: 0.375rem;
 	--cds-gap-sm: 0.5rem;
 	--cds-gap-md: 0.75rem;
@@ -4947,8 +4943,9 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--upstream-text-prose: var(--upstream-text-prose--xs);
 	--upstream-leading-body: var(--upstream-leading-body--xs);
 	--upstream-leading-prose: var(--upstream-leading-prose--xs);
-	--cds-checkbox: var(--cds-checkbox--xs, 1rem);
-	--cds-checkbox-glyph: var(--cds-checkbox-glyph--xs, 1rem);
+	--cds-checkbox: 1rem;
+	--cds-checkbox-glyph: 0.75rem;
+	--cds-checkbox-glyph-wght: 700;
 	--cds-checkbox-radius: 0.25rem;
 	--cds-switch-h: var(--cds-switch-h--xs);
 }
