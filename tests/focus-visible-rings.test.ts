@@ -303,7 +303,7 @@ describe("upstream focus shadow tokens", () =>
 	const values = (name: string) =>
 		[...css.matchAll(new RegExp(`${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]?.replace(/\s+/g, " "));
 
-	it("defines --focus-shadow and --focus-shadow-danger with upstream's inner page ring in light and dark", () =>
+	it("defines --focus-shadow and --focus-shadow-danger with upstream's inner page ring in light and dark, and the bubble's ground inside user bubbles", () =>
 	{
 		expect(
 			{
@@ -318,6 +318,10 @@ describe("upstream focus shadow tokens", () =>
 					"inset 0 0 0 1px var(--upstream-page), 0 0 0 1px #257de0, 0 0 6px 1px rgb(23 87 172 / 0.6)",
 					// The field-fill utility's ring-less light override.
 					"var(--field-fill-focus-shadow)",
+					// Upstream .ground-over/.ground-next: inside the user bubble the inset ring takes the bubble's
+					// ground (the page mixed with its 5% neutral fill), not the bare page.
+					"inset 0 0 0 1px color-mix(in srgb, var(--upstream-page), #0b0b0b 5%), 0 0 0 1px #257de0, 0 0 6px 1px color-mix(in srgb, #257de0 12%, transparent)",
+					"inset 0 0 0 1px color-mix(in srgb, var(--upstream-page), #fff 5%), 0 0 0 1px #257de0, 0 0 6px 1px rgb(23 87 172 / 0.6)",
 				],
 				danger: [
 					"inset 0 0 0 1px var(--upstream-page), 0 0 0 1px #dc3c3d, 0 0 6px 1px #fad6d6",
