@@ -606,7 +606,7 @@ describe("useSlashCommands", () =>
 					name: "effort",
 					description: "Set the model's effort level",
 					source: "builtin",
-					argumentHint: "[low|medium|high|xhigh|max|auto]",
+					argumentHint: "[low|medium|high|xhigh|max|auto|ultracode [on|off]]",
 					shadowsHost: true,
 				},
 				noFast: [

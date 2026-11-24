@@ -619,7 +619,10 @@ export function cliTwinCommands(hostRows: readonly SlashCommand[], ctx: CliTwinC
 	{
 		if (!handled.has(name) || HIDES_CLI_ROW.has(name)) return [];
 		if (name === "fast" && !ctx.fastListed) return [];
-		const argumentHint = name === "effort" ? `[${[...ctx.effortLevels, "auto"].join("|")}]` : copy.argumentHint;
+		// The CLI appends `|ultracode [on|off]` when the model supports effort (its workflows gate is on upstream).
+		const ultracode = ctx.effortLevels.length > 0 ? "|ultracode [on|off]" : "";
+		const argumentHint =
+			name === "effort" ? `[${[...ctx.effortLevels, "auto"].join("|")}${ultracode}]` : copy.argumentHint;
 		return [
 			{
 				name,

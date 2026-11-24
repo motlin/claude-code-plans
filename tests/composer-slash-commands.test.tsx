@@ -3363,7 +3363,7 @@ describe("Composer host commands", () =>
 				accepted:
 				{
 					text: "/effort ",
-					hint: "[low|medium|high|xhigh|max|auto]",
+					hint: "[low|medium|high|xhigh|max|auto|ultracode [on|off]]",
 				},
 				sends: ["/effort"],
 				label: "Model: Opus 5.5 High",
