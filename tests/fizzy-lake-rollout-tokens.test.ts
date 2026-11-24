@@ -357,7 +357,6 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 			{
 				light: tokens(block(FIZZY_LIGHT), ["--selected-hover"]),
 				dark: tokens(block(FIZZY_DARK), ["--selected-hover"]),
-				ghostSelected: rule('\t:root[data-cds-fizzy-lake~="color"] .bg-fill-ghost-selected:hover'),
 				navRow: rule('\t\t.df-nav-row[data-selected="focused"]:hover'),
 				sessionRow: row.includes(
 					"hover:has-[[data-row-main-button][data-selected=focused]]:bg-[var(--selected-hover,var(--sb-session-selected))]",
@@ -378,10 +377,6 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 				dark:
 				{
 					"--selected-hover": "#ffffff37",
-				},
-				ghostSelected:
-				{
-					"background-color": "var(--selected-hover)",
 				},
 				navRow:
 				{

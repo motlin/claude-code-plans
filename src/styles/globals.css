@@ -1650,12 +1650,6 @@ html[data-interface-font="dyslexic"]
 	{
 		background-color: var(--color-fill-ghost-selected);
 	}
-
-	/* Upstream `.bg-fill-ghost-selected:hover { background-color: var(--cds-fizzy-lake-color-selected-hover) }`. */
-	:root[data-cds-fizzy-lake~="color"] .bg-fill-ghost-selected:hover
-	{
-		background-color: var(--selected-hover);
-	}
 }
 
 /* Upstream `.placeholder\:text-muted` placeholders, which read --cds-text-muted under fizzy color. */

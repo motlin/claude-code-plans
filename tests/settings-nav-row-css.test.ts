@@ -32,10 +32,19 @@ describe("settings nav row CSS (upstream S6 / Mc)", () =>
 		);
 	});
 
-	it("layers the ghost hover over a selected row as upstream's hover:layers-1-fill-ghost-hover", () =>
+	it("layers only the ghost hover over a selected row, as upstream's hover:layers-1-fill-ghost-hover", () =>
 	{
-		expect(rule("@utility layers-1-fill-ghost-hover")).toBe(
-			"background-image: linear-gradient(var(--color-fill-ghost-hover) 0 0);",
+		expect(
+			{
+				layer: rule("@utility layers-1-fill-ghost-hover"),
+				// Upstream's live CSS has no `.bg-fill-ghost-selected:hover` rule, so the selected fill stays put under the layer.
+				selectedHoverRules: flat.match(/[^{}]*\.bg-fill-ghost-selected:hover[^{}]*\{/g),
+			},
+		).toStrictEqual(
+			{
+				layer: "background-image: linear-gradient(var(--color-fill-ghost-hover) 0 0);",
+				selectedHoverRules: null,
+			},
 		);
 	});
 
