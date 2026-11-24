@@ -175,9 +175,12 @@ export function useLiveHerdrPrompt(
 				}
 				// Upstream `local_send_rejected`: the bubble goes, the card and the refilled composer take over.
 				// A prompt whose tiles came back can't be resent as is, and its draft carries no failedSend.
+				// One whose diff comments went back in the queue resends as the refilled text, whose submit takes them again.
 				// It goes back to the session that sent it; a view since moved to another session keeps its own state.
-				const nonResendable = onRejectedRef.current?.(sessionId, prompt).restoredAttachments === true;
-				if (!nonResendable) markFailedSend(sessionId, prompt);
+				const refill = onRejectedRef.current?.(sessionId, prompt);
+				const nonResendable = refill?.restoredAttachments === true;
+				const refilled = refill?.text ?? prompt;
+				if (!nonResendable) markFailedSend(sessionId, refilled);
 				if (sessionIdRef.current !== sessionId) return "failed";
 				setState(
 					{
@@ -185,7 +188,7 @@ export function useLiveHerdrPrompt(
 						prompt: "",
 						rejection:
 						{
-							prompt,
+							prompt: refilled,
 							message:
 								error instanceof Error && error.message !== "" ? error.message : SEND_FAILED_MESSAGE,
 							nonResendable,
@@ -336,7 +339,7 @@ const HELD_RETRY_MAX_MS = 30_000;
 /** Upstream `MjKIej4fmp`, for a rejection with no error text. */
 const SEND_FAILED_MESSAGE = "Send failed";
 
-/** A send the pane refused: the prompt to put back, herdr's message, and whether Try again can resend it. */
+/** A send the pane refused: the text put back in the composer, herdr's message, and whether Try again can resend it. */
 export interface SendRejection
 {
 	prompt: string;

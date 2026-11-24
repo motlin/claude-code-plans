@@ -25,6 +25,7 @@ import
 	formatDiffAnnotations,
 	recordSentAttachments,
 	restoreRejectedAttachments,
+	refillRejectedSend,
 	takeBackSend,
 	joinPrefill,
 	prefillComposer,
@@ -1252,17 +1253,46 @@ describe("attachContext", () =>
 
 		const restored = restoreRejectedAttachments(SESSION, composed);
 		const after = getDiffComments(SESSION).queued;
+		// A comments-only send hands back no tiles, so Try again can still resend it.
+		const commentsOnly = takeQueuedDiffComments(SESSION);
+		const commentsOnlyPrompt = composePrompt("hi", [], commentsOnly);
+		recordSentAttachments(SESSION, commentsOnlyPrompt, "hi", [], commentsOnly);
+		const commentsOnlyRefill = refillRejectedSend(SESSION, commentsOnlyPrompt);
+		const sent = [
+			{
+				id: "context-chip-alice",
+				kind: "file" as const,
+				path: "alice.ts",
+			},
+		];
+		const withChips = takeQueuedDiffComments(SESSION);
+		const withChipsPrompt = composePrompt("hi", sent, withChips);
+		recordSentAttachments(SESSION, withChipsPrompt, "hi", sent, withChips);
+		const withChipsRefill = refillRejectedSend(SESSION, withChipsPrompt);
+		for (const chip of getContextChips(SESSION)) removeContextChip(SESSION, chip.id);
 		clearDiffComments(SESSION);
 
 		expect(
 			{
 				restored,
 				after,
+				commentsOnlyRefill,
+				withChipsRefill,
 			},
 		).toStrictEqual(
 			{
 				restored: "hi",
 				after: queued,
+				commentsOnlyRefill:
+				{
+					restoredAttachments: false,
+					text: "hi",
+				},
+				withChipsRefill:
+				{
+					restoredAttachments: true,
+					text: "hi",
+				},
 			},
 		);
 	});

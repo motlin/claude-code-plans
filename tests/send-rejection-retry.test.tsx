@@ -12,7 +12,14 @@ import {useSendRejectionActions} from "../src/components/use-send-rejection-acti
 import {useComposerQueue} from "../src/hooks/use-composer-queue";
 import {HerdrRequestError} from "../src/lib/api/herdr";
 import {clearComposerQueues, dispatchComposerQueue} from "../src/lib/composer-queue";
-import {attachContext, getContextChips, refillRejectedSend, removeContextChip} from "../src/lib/context-attach";
+import
+{
+	attachContext,
+	formatDiffAnnotations,
+	getContextChips,
+	refillRejectedSend,
+	removeContextChip,
+} from "../src/lib/context-attach";
 import {clearDiffComments, getDiffComments, openDiffCommentDraft, saveDiffComment} from "../src/lib/diff-comments";
 
 /* These cover the send-rejected card + refill, upstream's path with the durable-send gate off. */
@@ -429,7 +436,7 @@ describe("send-rejected with attachment tiles", () =>
 		);
 	});
 
-	it("keeps queued diff comments queued and refills only the typed text", async () =>
+	it("keeps queued diff comments queued, refills only the typed text, and resends both once on Try again", async () =>
 	{
 		clearDiffComments("s1");
 		const draftId = openDiffCommentDraft(
@@ -446,7 +453,8 @@ describe("send-rejected with attachment tiles", () =>
 		// test before this one has not loaded yet. Testing Library's act queues the retry of a render that suspends on it
 		// until the next act, so the typed text would never commit and Enter would send the comment alone. Load it first.
 		await preloadComposerSurfaces();
-		render(<Harness postPrompt={vi.fn<PostPrompt>().mockRejectedValueOnce(boom())} />);
+		const postPrompt = vi.fn<PostPrompt>().mockRejectedValueOnce(boom()).mockResolvedValueOnce();
+		render(<Harness postPrompt={postPrompt} />);
 		fireEvent.change(
 			textarea(),
 			{
@@ -467,23 +475,38 @@ describe("send-rejected with attachment tiles", () =>
 			expect(card()).not.toBeNull();
 		});
 
-		const result =
+		const tryAgain = screen.getByRole(
+			"button",
+			{
+				name: "Try again",
+			},
+		);
+		const rejected =
 		{
 			value: textarea().value,
 			queued: getDiffComments("s1").queued,
-			buttons: screen.queryByRole(
-				"button",
-				{
-					name: "Try again",
-				},
-			),
+		};
+		fireEvent.click(tryAgain);
+		await waitFor(() =>
+		{
+			expect(postPrompt).toHaveBeenCalledTimes(2);
+		});
+		const result =
+		{
+			rejected,
+			resent: postPrompt.mock.calls[1],
+			queuedAfter: getDiffComments("s1").queued,
 		};
 		clearDiffComments("s1");
 		expect(result).toStrictEqual(
 			{
-				value: "hi",
-				queued,
-				buttons: null,
+				rejected:
+				{
+					value: "hi",
+					queued,
+				},
+				resent: ["s1", formatDiffAnnotations(queued, "hi"), {}],
+				queuedAfter: [],
 			},
 		);
 	});

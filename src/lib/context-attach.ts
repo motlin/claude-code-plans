@@ -747,10 +747,19 @@ export function restoreRejectedAttachments(
 	notify?: (options: ToastOptions) => void,
 ): string | null
 {
+	return restoreRejectedSend(sessionId, prompt, notify)?.text ?? null;
+}
+
+/** Puts a rejected send's recorded tiles and comments back; the record, or undefined when the prompt carried neither. */
+function restoreRejectedSend(
+	sessionId: string,
+	prompt: string,
+	notify?: (options: ToastOptions) => void,
+): SentAttachments | undefined
+{
 	const match = findSent(sessionId, prompt);
-	if (match === undefined) return null;
-	restoreSent(sessionId, match, notify);
-	return match.text;
+	if (match !== undefined) restoreSent(sessionId, match, notify);
+	return match;
 }
 
 /**
@@ -1008,10 +1017,15 @@ export function refillComposer(sessionId: string, text: string): boolean
 	return true;
 }
 
-/** What a rejected send put back: with tiles or comments, the prompt can't be resent as is (upstream `nonResendable`). */
+/**
+ * What a rejected send put back. With tiles, the prompt can't be resent as is (upstream `nonResendable`); diff
+ * comments alone don't count, since they go back in the queue and the next submit sends them again.
+ */
 export interface RejectedRefill
 {
 	restoredAttachments: boolean;
+	/** The text refilled into the composer: the typed text alone when tiles or comments came back, else the prompt. */
+	text: string;
 }
 
 /**
@@ -1025,11 +1039,12 @@ export function refillRejectedSend(
 	notify?: (options: ToastOptions) => void,
 ): RejectedRefill
 {
-	const text = restoreRejectedAttachments(sessionId, prompt, notify);
-	const refill = text ?? prompt;
-	if (!refillComposer(sessionId, refill) && refill !== "") storeRejectedDraft(sessionId, refill);
+	const match = restoreRejectedSend(sessionId, prompt, notify);
+	const text = match?.text ?? prompt;
+	if (!refillComposer(sessionId, text) && text !== "") storeRejectedDraft(sessionId, text);
 	return {
-		restoredAttachments: text !== null,
+		restoredAttachments: (match?.chips.length ?? 0) > 0,
+		text,
 	};
 }
 

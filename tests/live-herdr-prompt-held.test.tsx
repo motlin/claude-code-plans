@@ -36,9 +36,10 @@ type PostPrompt = (
 
 function renderHeld(
 	postPrompt: PostPrompt,
-	onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>(() => (
+	onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>((_sessionId, prompt) => (
 	{
 		restoredAttachments: false,
+		text: prompt,
 	})),
 )
 {
@@ -61,9 +62,10 @@ describe("useLiveHerdrPrompt held for the terminal", () =>
 		async (code) =>
 		{
 			const postPrompt = vi.fn<PostPrompt>().mockRejectedValue(new HerdrRequestError("no live pane", 502, code));
-			const onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>(() => (
+			const onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>((_sessionId, prompt) => (
 			{
 				restoredAttachments: false,
+				text: prompt,
 			}));
 			const {result} = renderHeld(postPrompt, onRejected);
 

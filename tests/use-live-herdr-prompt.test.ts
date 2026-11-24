@@ -318,9 +318,10 @@ describe("useLiveHerdrPrompt records a rejected send", () =>
 	const rejectingHook = (error: Error, restoredAttachments = false) =>
 	{
 		const postPrompt = vi.fn<(sessionId: string, prompt: string) => Promise<void>>().mockRejectedValue(error);
-		const onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>(() => (
+		const onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>((_sessionId, prompt) => (
 		{
 			restoredAttachments,
+			text: prompt,
 		}));
 		const hook = renderHook(() => useLiveHerdrPrompt("s1", 100, [], postPrompt, onRejected));
 		return {
@@ -708,9 +709,10 @@ describe("useLiveHerdrPrompt keeps a refused send as a durable Not delivered row
 	const durableHook = (post: (sessionId: string, prompt: string) => Promise<void>) =>
 	{
 		const postPrompt = vi.fn<(sessionId: string, prompt: string) => Promise<void>>(post);
-		const onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>(() => (
+		const onRejected = vi.fn<(sessionId: string, prompt: string) => RejectedRefill>((_sessionId, prompt) => (
 		{
 			restoredAttachments: false,
+			text: prompt,
 		}));
 		const hook = renderHook(() => useLiveHerdrPrompt("s1", 100, [], postPrompt, onRejected));
 		return {
