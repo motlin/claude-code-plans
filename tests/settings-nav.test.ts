@@ -13,12 +13,12 @@ import
 
 describe("SETTINGS_NAV_ROWS", () =>
 {
-	it("groups rows like upstream's bc(): account, claude, apps, more, with renamed Appearance, Customize and Code", () =>
+	it("groups rows like upstream's bc(): account, claude, apps, more, with renamed Appearance, Plugins and Code", () =>
 	{
 		expect(settingsNavGroups().map((group) => [group.group, group.rows.map(navRowLabel)])).toStrictEqual([
 			["account", ["Usage"]],
 			["claude", ["Appearance", "Notifications"]],
-			["apps", ["Customize", "Code", "Transcript", "Sessions"]],
+			["apps", ["Plugins", "Code", "Transcript", "Sessions"]],
 			["more", ["Application", "AI features", "Claude Config", "Setup"]],
 		]);
 	});
@@ -36,7 +36,7 @@ describe("SETTINGS_NAV_ROWS", () =>
 			["usage-settings", ["usage"]],
 			["general-settings", ["general"]],
 			["notifications-settings", ["notifications"]],
-			["customize-connectors-settings", ["customize-connectors", "customize-skills", "customize-plugins"]],
+			["customize-plugins-settings", ["customize-plugins", "customize-connectors", "customize-skills"]],
 			["claude-code-settings", ["claude-code"]],
 			["transcript-settings", ["transcript"]],
 			["sessions-settings", ["sessions"]],
@@ -75,8 +75,8 @@ describe("SETTINGS_NAV_ROWS", () =>
 				},
 			).testId,
 		]).toStrictEqual([
-			"customize-connectors-settings",
-			"customize-connectors-settings",
+			"customize-plugins-settings",
+			"customize-plugins-settings",
 			"general-settings",
 			"setup-settings",
 		]);
@@ -181,7 +181,7 @@ describe("settingsSearchNames", () =>
 					name: "Appearance",
 					alsoFoundBy: ["General"],
 				},
-				"customize-connectors":
+				"customize-plugins":
 				{
 					alsoFoundBy: ["Customize"],
 				},

@@ -12,7 +12,6 @@ import
 	useState,
 } from "react";
 import {customizeDiscoverQueryOptions} from "../../lib/api/customize";
-import {navRowFor} from "../../lib/settings-nav";
 import {PHONE_SHEET_QUERY, SETTINGS_WIDE_QUERY, useCoarsePointer, useMediaQuery} from "../../lib/use-phone-sheet";
 import {SegmentedControl} from "../settings/segmented-control";
 import {CDS_TAB_CLASS, CDS_TAB_LIST_CLASS} from "../ui/cds-tabs";
@@ -58,19 +57,17 @@ interface CustomizeHeaderProps
 	onSectionSelect?: (section: CustomizeSectionConfig["id"]) => void;
 }
 
-/** The dialog's Customize row members, in upstream's member order (Connectors, Skills, Plugins). */
-const DIALOG_TAB_SECTIONS = navRowFor(
-	{
-		kind: "customize",
-		section: "connectors",
-	},
-).members.flatMap((member) =>
-	member.kind === "customize" ? CUSTOMIZE_SECTIONS.filter((config) => config.id === member.section) : [],
+/**
+ * Upstream's dialog Customize header tab order (Connectors, Skills, Plugins), kept while the nav row they share
+ * leads with Plugins.
+ */
+const DIALOG_TAB_SECTIONS = (["connectors", "skills", "plugins"] as const).flatMap((id) =>
+	CUSTOMIZE_SECTIONS.filter((config) => config.id === id),
 );
 
 /**
  * Upstream's dialog Customize header tabs: a cds Tabs list (`aria-label=Customize`, `-ml-pad-md`) of the Customize
- * row's members, with roving focus on the arrow keys. A tab replaces the hash, so the nav's Customize row stays current.
+ * row's members, with roving focus on the arrow keys. A tab replaces the hash, so the nav's Plugins row stays current.
  */
 function DialogSectionTabs({
 	current,

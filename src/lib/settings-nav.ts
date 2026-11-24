@@ -32,6 +32,8 @@ export interface SettingsNavRow
 	members: readonly [SettingsNavMember, ...SettingsNavMember[]];
 	name?: string;
 	nameWhenAlone?: boolean;
+	/** Former row names that still find its first member in search. */
+	alsoFoundBy?: readonly string[];
 	testId: string;
 }
 
@@ -49,7 +51,7 @@ const customize = (section: CustomizeSection): SettingsNavMember => (
 /**
  * The Settings nav rows in order, as upstream's grouped nav: Usage; Appearance (General renamed) and
  * Notifications; then
- * Customize (one row for Connectors, Skills and Plugins), Code (Claude Code renamed) and the local
+ * Plugins (one row for Plugins, Connectors and Skills, as upstream's unified plugins UI), Code (Claude Code renamed) and the local
  * Claude Code session extras; then the local application rows.
  */
 export const SETTINGS_NAV_ROWS: readonly SettingsNavRow[] = [
@@ -72,9 +74,10 @@ export const SETTINGS_NAV_ROWS: readonly SettingsNavRow[] = [
 	},
 	{
 		group: "apps",
-		members: [customize("connectors"), customize("skills"), customize("plugins")],
-		name: "Customize",
-		testId: "customize-connectors-settings",
+		members: [customize("plugins"), customize("connectors"), customize("skills")],
+		name: "Plugins",
+		alsoFoundBy: ["Customize"],
+		testId: "customize-plugins-settings",
 	},
 	{
 		group: "apps",
@@ -175,7 +178,8 @@ export interface SettingsSearchName
 
 /**
  * Upstream `bc()`'s `searchNames`: a shown-name single-member row renames its member and keeps the old
- * label as an alias; a multi-member row gives only its first member the row name as an alias.
+ * label as an alias; a multi-member row gives only its first member the row name as an alias. A row's own
+ * `alsoFoundBy` names join the aliases, and an alias equal to the member's label is dropped.
  */
 export function settingsSearchNames(
 	rows: readonly SettingsNavRow[] = SETTINGS_NAV_ROWS,
@@ -186,16 +190,18 @@ export function settingsSearchNames(
 	{
 		if (!rowNameShown(row)) continue;
 		const [first] = row.members;
+		const label = navMemberLabel(first);
+		const extra = row.alsoFoundBy ?? [];
 		names[navMemberKey(first)] =
 			row.members.length > 1
 				?
 					{
-						alsoFoundBy: [row.name],
+						alsoFoundBy: [row.name, ...extra].filter((alias) => alias !== label),
 					}
 				:
 					{
 						name: row.name,
-						alsoFoundBy: [navMemberLabel(first)],
+						alsoFoundBy: [label, ...extra],
 					};
 	}
 	return names;

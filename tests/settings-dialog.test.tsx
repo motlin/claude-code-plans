@@ -495,7 +495,7 @@ describe("SettingsDialog", () =>
 		);
 	});
 
-	it("lists one row per upstream nav row, in untitled groups, with the renamed Appearance, Customize and Code rows", async () =>
+	it("lists one row per upstream nav row, in untitled groups, with the renamed Appearance, Plugins and Code rows", async () =>
 	{
 		await renderAt("/#settings/general");
 		await screen.findByRole(
@@ -545,8 +545,8 @@ describe("SettingsDialog", () =>
 			],
 			[
 				{
-					testId: "customize-connectors-settings",
-					label: "Customize",
+					testId: "customize-plugins-settings",
+					label: "Plugins",
 					selected: null,
 				},
 				{
@@ -591,7 +591,7 @@ describe("SettingsDialog", () =>
 	});
 
 	// Upstream S6: MV + pe-xs (not on a customize member) + Mc(active), an icon span and a truncating label span.
-	it("draws each nav row with upstream's MV/Mc classes, pe-xs except on Customize, and a truncating label", async () =>
+	it("draws each nav row with upstream's MV/Mc classes, pe-xs except on Plugins, and a truncating label", async () =>
 	{
 		await renderAt("/#settings/general");
 		await screen.findByRole(
@@ -651,7 +651,7 @@ describe("SettingsDialog", () =>
 			{
 				appearance: row("Appearance"),
 				code: row("Code"),
-				customize: row("Customize"),
+				customize: row("Plugins"),
 			},
 		).toStrictEqual(
 			{
@@ -1035,7 +1035,7 @@ describe("SettingsDialog at phone width", () =>
 						selected: "false",
 					},
 					{
-						label: "Customize",
+						label: "Plugins",
 						selected: "false",
 					},
 					{
@@ -1368,7 +1368,7 @@ describe("SettingsDialog at phone width", () =>
 	});
 
 	// Upstream's phone strip has one tab per nav row, carrying the row's testid; Customize stands for its sections.
-	it("gives each phone tab its row's testid and selects Customize on any customize section", async () =>
+	it("gives each phone tab its row's testid and selects Plugins on any customize section", async () =>
 	{
 		await renderAt("/#customize/plugins/yours");
 		const dialog = await screen.findByRole(
@@ -1392,7 +1392,7 @@ describe("SettingsDialog at phone width", () =>
 			["usage-settings", "Usage", "false"],
 			["general-settings", "Appearance", "false"],
 			["notifications-settings", "Notifications", "false"],
-			["customize-connectors-settings", "Customize", "true"],
+			["customize-plugins-settings", "Plugins", "true"],
 			["claude-code-settings", "Code", "false"],
 			["transcript-settings", "Transcript", "false"],
 			["sessions-settings", "Sessions", "false"],
@@ -1691,7 +1691,7 @@ describe("SettingsDialog local tabs", () =>
 		);
 	});
 
-	it("opens Skills inside the dialog by hash with the Yours/Discover control, the Customize row current", async () =>
+	it("opens Skills inside the dialog by hash with the Yours/Discover control, the Plugins row current", async () =>
 	{
 		const router = await renderAt("/#customize/skills/yours");
 
@@ -1717,7 +1717,7 @@ describe("SettingsDialog local tabs", () =>
 					pathname: "/",
 					hash: "customize/skills/yours",
 				},
-				current: ["Customize"],
+				current: ["Plugins"],
 				views: [
 					["Yours", "true"],
 					["Discover", "false"],
@@ -1874,7 +1874,7 @@ describe("SettingsDialog local tabs", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Customize",
+					name: "Plugins",
 				},
 			),
 		);
@@ -1883,20 +1883,20 @@ describe("SettingsDialog local tabs", () =>
 			expect(location(router)).toStrictEqual(
 				{
 					pathname: "/",
-					hash: "customize/connectors/yours",
+					hash: "customize/plugins/yours",
 				},
 			);
-			expect(document.querySelector("[data-customize-dialog-pane] h2.sr-only")?.textContent).toBe("Connectors");
+			expect(document.querySelector("[data-customize-dialog-pane] h2.sr-only")?.textContent).toBe("Plugins");
 		});
 
 		expect(
 			{
-				inConnectors: screen.getByTestId<HTMLInputElement>("customize-header-search").value,
+				inPlugins: screen.getByTestId<HTMLInputElement>("customize-header-search").value,
 				unified: screen.queryByTestId("customize-unified-search-results"),
 			},
 		).toStrictEqual(
 			{
-				inConnectors: "",
+				inPlugins: "",
 				unified: null,
 			},
 		);
@@ -2002,7 +2002,7 @@ describe("SettingsDialog local tabs", () =>
 				},
 			);
 		});
-		expect(currentTabs()).toStrictEqual(["Customize"]);
+		expect(currentTabs()).toStrictEqual(["Plugins"]);
 	});
 
 	it("opens Discover for a bare #customize/<section> hash, as upstream does", async () =>
@@ -2035,7 +2035,7 @@ describe("SettingsDialog local tabs", () =>
 		);
 	});
 
-	it("opens Connectors from the Customize row, replacing the entry, and ignores a click while Connectors is current", async () =>
+	it("opens Plugins from the Plugins row, replacing the entry, and ignores a click while Plugins is current", async () =>
 	{
 		const router = await renderAt("/#settings/general");
 		await screen.findByRole(
@@ -2051,7 +2051,7 @@ describe("SettingsDialog local tabs", () =>
 				screen.getByRole(
 					"button",
 					{
-						name: "Customize",
+						name: "Plugins",
 					},
 				),
 			);
@@ -2059,7 +2059,7 @@ describe("SettingsDialog local tabs", () =>
 				"heading",
 				{
 					level: 2,
-					name: "Connectors",
+					name: "Plugins",
 				},
 			);
 			visited.push(`${router.history.length}:${router.state.location.hash}`);
@@ -2072,20 +2072,20 @@ describe("SettingsDialog local tabs", () =>
 			},
 		).toStrictEqual(
 			{
-				visited: ["1:customize/connectors/yours", "1:customize/connectors/yours"],
-				current: ["Customize"],
+				visited: ["1:customize/plugins/yours", "1:customize/plugins/yours"],
+				current: ["Plugins"],
 			},
 		);
 	});
 
-	it("replaces another customize section with Connectors from the Customize row", async () =>
+	it("replaces another customize section with Plugins from the Plugins row", async () =>
 	{
-		const router = await renderAt("/#customize/plugins/yours");
+		const router = await renderAt("/#customize/connectors/yours");
 		await screen.findByRole(
 			"heading",
 			{
 				level: 2,
-				name: "Plugins",
+				name: "Connectors",
 			},
 		);
 
@@ -2093,7 +2093,7 @@ describe("SettingsDialog local tabs", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Customize",
+					name: "Plugins",
 				},
 			),
 		);
@@ -2102,10 +2102,10 @@ describe("SettingsDialog local tabs", () =>
 			"heading",
 			{
 				level: 2,
-				name: "Connectors",
+				name: "Plugins",
 			},
 		);
-		expect(`${router.history.length}:${router.state.location.hash}`).toBe("1:customize/connectors/yours");
+		expect(`${router.history.length}:${router.state.location.hash}`).toBe("1:customize/plugins/yours");
 	});
 
 	it.each(["/#customize/bogus", "/#customize/skills/mine", "/#customize"])(
@@ -2193,7 +2193,7 @@ describe("SettingsDialog local tabs", () =>
 			},
 		).toStrictEqual(
 			{
-				current: ["Customize"],
+				current: ["Plugins"],
 				views: null,
 			},
 		);
@@ -2268,7 +2268,7 @@ describe("SettingsDialog local tabs", () =>
 					pathname: "/",
 					hash: "customize/skills/yours/id/personal%3Afoo",
 				},
-				current: ["Customize"],
+				current: ["Plugins"],
 				back: "#customize/skills/yours",
 				tabs: [
 					["Overview", "#customize/skills/yours/id/personal%3Afoo", "page"],
@@ -2550,7 +2550,7 @@ describe("SettingsDialog local tabs", () =>
 
 	it("names each Customize section's panel with an sr-only h2 and selects its header tab", async () =>
 	{
-		await renderAt("/#customize/plugins/yours");
+		await renderAt("/#customize/connectors/yours");
 		const dialog = await screen.findByRole(
 			"dialog",
 			{
@@ -2577,8 +2577,8 @@ describe("SettingsDialog local tabs", () =>
 		{
 			expect(shown()).toStrictEqual(
 				{
-					heading: "Plugins",
-					selected: ["Plugins"],
+					heading: "Connectors",
+					selected: ["Connectors"],
 				},
 			);
 		});
@@ -2586,7 +2586,7 @@ describe("SettingsDialog local tabs", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Customize",
+					name: "Plugins",
 				},
 			),
 		);
@@ -2594,15 +2594,15 @@ describe("SettingsDialog local tabs", () =>
 		{
 			expect(shown()).toStrictEqual(
 				{
-					heading: "Connectors",
-					selected: ["Connectors"],
+					heading: "Plugins",
+					selected: ["Plugins"],
 				},
 			);
 		});
 	});
 
-	// Upstream's header tabs replace the hash with the bare section (#customize/skills) and keep the Customize row current.
-	it("switches Customize sections from the header tabs, replacing the entry, with the Customize row still current", async () =>
+	// Upstream's header tabs replace the hash with the bare section (#customize/skills) and keep the Plugins row current.
+	it("switches Customize sections from the header tabs, replacing the entry, with the Plugins row still current", async () =>
 	{
 		const router = await renderAt("/#settings/general");
 		await screen.findByRole(
@@ -2615,7 +2615,7 @@ describe("SettingsDialog local tabs", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Customize",
+					name: "Plugins",
 				},
 			),
 		);
@@ -2650,7 +2650,7 @@ describe("SettingsDialog local tabs", () =>
 		).toStrictEqual(
 			{
 				entry: "1:customize/skills",
-				current: ["Customize"],
+				current: ["Plugins"],
 			},
 		);
 	});

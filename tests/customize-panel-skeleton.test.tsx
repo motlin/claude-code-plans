@@ -259,7 +259,7 @@ describe("Customize panel skeleton", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Customize",
+					name: "Plugins",
 				},
 			),
 		);
@@ -270,7 +270,7 @@ describe("Customize panel skeleton", () =>
 					.getByRole(
 						"button",
 						{
-							name: "Customize",
+							name: "Plugins",
 						},
 					)
 					.getAttribute("aria-current"),

@@ -457,9 +457,9 @@ export function SettingsDialog()
 					kind: "customize",
 					section: customize.section,
 				};
-	// Upstream's standsFor: a row is current for every member, so Customize is current on any customize section.
+	// Upstream's standsFor: a row is current for every member, so Plugins is current on any customize section.
 	const isRowSelected = (row: SettingsNavRow) => navRowFor(currentMember) === row;
-	// A row selects its first member; Customize replaces the entry and is a no-op while that member is current.
+	// A row selects its first member; Plugins replaces the entry and is a no-op while that member is current.
 	const selectRow = (row: SettingsNavRow) =>
 	{
 		const [first] = row.members;
