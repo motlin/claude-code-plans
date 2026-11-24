@@ -52,6 +52,7 @@ type BroadcastFn = (type: string, data: Record<string, unknown>) => void;
 import {toSessionSummaryPayload} from "./session-summary";
 import {getSessionTerminalHosts} from "./session-terminal-hosts";
 import {hmrPersist, hmrDispose} from "./hmr-persist";
+import {drainWithin} from "./server-shutdown";
 import {DEFAULT_IGNORED_DIR_NAMES, getConfigPath, readConfig} from "./config";
 import {broadcastTyped, broadcast, addClient, removeClient} from "./sse-broadcast";
 import {handleContextMirrorEvent} from "./context-breakdown-reader";
@@ -216,7 +217,7 @@ let closing = new AbortController();
 
 /**
  * Stop watching, drop pending throttled JSONL updates, stop events still in
- * flight, and wait for indexing they already started.
+ * flight, and wait (bounded by SHUTDOWN_DRAIN_MS) for indexing they already started.
  */
 export async function closeWatcher(): Promise<void>
 {
@@ -232,7 +233,7 @@ export async function closeWatcher(): Promise<void>
 	jsonlExpediteUntilBySession.clear();
 	resetWorkflowThrottle();
 	if (current) await current.close();
-	await settleDetachedWork();
+	await drainWithin(settleDetachedWork(), "the watcher's indexing");
 }
 
 const WATCHED_EXTENSIONS = new Set([".md", ".jsonl", ".json"]);

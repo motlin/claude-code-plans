@@ -391,6 +391,58 @@ describe("db boot ordering", () =>
 		consoleError.mockRestore();
 	});
 
+	it("shutdownDb() stops waiting for a scan stuck on a file read that never resolves, then closes the database", async () =>
+	{
+		// A machine-wide filesystem stall: the scan's next read never settles, so it never reaches its abort check.
+		const fullScan = vi.fn<FullScan>(async () => new Promise<void>(() => {}));
+		mockDbModule(
+			{
+				fullScan,
+			},
+		);
+		const close = vi.spyOn(testDb, "close").mockImplementation(() => {});
+		const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.useFakeTimers();
+		try
+		{
+			const {SHUTDOWN_DRAIN_MS} = await import("../src/lib/server-shutdown");
+			const {isFileContentScanDone, runInitialScan, shutdownDb} = await import("../src/lib/db");
+			void runInitialScan();
+			let shutDown = false;
+			const shutdown = shutdownDb().then(() =>
+			{
+				shutDown = true;
+			});
+			await vi.advanceTimersByTimeAsync(SHUTDOWN_DRAIN_MS - 1);
+			const closedEarly = close.mock.calls.length;
+			await vi.advanceTimersByTimeAsync(1);
+			await shutdown;
+
+			expect(
+				{
+					closedEarly,
+					shutDown,
+					closeCalls: close.mock.calls.length,
+					fileContentScanDone: isFileContentScanDone(),
+					warnings: consoleWarn.mock.calls,
+				},
+			).toStrictEqual(
+				{
+					closedEarly: 0,
+					shutDown: true,
+					closeCalls: 1,
+					fileContentScanDone: false,
+					warnings: [[`Shutdown stopped waiting for the initial scan after ${SHUTDOWN_DRAIN_MS}ms`]],
+				},
+			);
+		}
+		finally
+		{
+			vi.useRealTimers();
+			consoleWarn.mockRestore();
+		}
+	});
+
 	it("shutdownDb() before any DB or scan exists returns cleanly without opening a database", async () =>
 	{
 		const openAppDb = vi.fn<typeof realOpenAppDb>(() => testDb);

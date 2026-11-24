@@ -1,6 +1,7 @@
 import {openAppDb, type AppDb} from "./connection";
 import {fullScan, scanFileContentRoots} from "./indexer";
 import {isRecord} from "../narrow";
+import {drainWithin} from "../server-shutdown";
 import {homedir} from "node:os";
 import {join} from "node:path";
 
@@ -161,7 +162,8 @@ export function runInitialScan(
 			await runScan("Initial file-content scan", signal, async () =>
 				scanFileContentRoots(getDb().index, fileContentRoots, ignoredDirNames, signal),
 			);
-			holder.fileContentScanDone = true;
+			// A scan shutdown abandoned can end after initDb() reset this state for the next instance.
+			if (!signal.aborted) holder.fileContentScanDone = true;
 		})();
 	}
 	return holder.scanPromise;
@@ -197,7 +199,8 @@ export function getShutdownSignal(): AbortSignal
 
 /**
  * Stops the initial scan and closes the databases, so a restarted server's
- * scan never contends with this instance for the write lock. Work still
+ * scan never contends with this instance for the write lock. A scan stuck on
+ * a stalled filesystem read is abandoned after SHUTDOWN_DRAIN_MS. Work still
  * running afterwards gets an error from getDb() rather than reopening them;
  * a server instance started later in this thread reopens them with initDb().
  */
@@ -206,7 +209,7 @@ export async function shutdownDb(): Promise<void>
 	const state = getDbState();
 	state.closed = true;
 	state.controller.abort();
-	await state.scanPromise;
+	if (state.scanPromise !== null) await drainWithin(state.scanPromise, "the initial scan");
 	const db = state.db;
 	state.db = null;
 	db?.close();

@@ -25,6 +25,49 @@ function hooks(): Set<ShutdownHook>
 	return created;
 }
 
+/**
+ * How long one shutdown step waits for aborted work to stop. Two steps run in
+ * turn (the watcher's detached indexing, then the initial scan), which fits
+ * inside scripts/server.sh's default 10s grace before it force-kills.
+ */
+export const SHUTDOWN_DRAIN_MS = 3000;
+
+/**
+ * Wait for already-aborted `work` to settle, but no longer than
+ * SHUTDOWN_DRAIN_MS. During a filesystem stall a read can hang past its abort
+ * check indefinitely; shutdown then goes on without it. Abandoning it is safe
+ * for SQLite: better-sqlite3 transactions are synchronous, so none can be open
+ * while this awaits, and the abandoned work's next query fails on the closed
+ * connection instead of writing.
+ */
+export async function drainWithin(work: Promise<unknown>, what: string): Promise<void>
+{
+	let timer: NodeJS.Timeout | undefined;
+	const abandoned = new Promise<void>((resolve) =>
+	{
+		timer = setTimeout(() =>
+		{
+			console.warn(`Shutdown stopped waiting for ${what} after ${SHUTDOWN_DRAIN_MS}ms`);
+			resolve();
+		}, SHUTDOWN_DRAIN_MS);
+		timer.unref();
+	});
+	try
+	{
+		await Promise.race([
+			work.then(
+				() => {},
+				() => {},
+			),
+			abandoned,
+		]);
+	}
+	finally
+	{
+		clearTimeout(timer);
+	}
+}
+
 /** Register cleanup that releases a long-lived handle when the server shuts down. */
 export function onServerShutdown(hook: ShutdownHook): () => void
 {
