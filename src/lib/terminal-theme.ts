@@ -1,18 +1,10 @@
 import type {ITheme} from "ghostty-web";
-import {z} from "zod";
 import {objectKeys} from "./narrow";
 import {contrastRatio, parseHexColor, relativeLuminance, type Rgb} from "./terminal-contrast";
 import type {GhosttyAppearance} from "./server-fns";
 
-/**
- * Settings ▸ Code appearance ▸ Terminal colors. Like claude.ai/code, the
- * terminal follows the selected light/dark code theme by default; the local
- * Ghostty config's palette is the alternative.
- */
-export const TerminalAppearanceSchema = z.enum(["code-theme", "ghostty"]);
-export type TerminalAppearance = z.infer<typeof TerminalAppearanceSchema>;
-
-export const DEFAULT_TERMINAL_APPEARANCE: TerminalAppearance = "code-theme";
+// Settings read the appearance setting on every page; the theme mapper loads with the terminal.
+export {DEFAULT_TERMINAL_APPEARANCE, TerminalAppearanceSchema} from "./terminal-appearance";
 
 /** The slice of a Shiki theme registration the mapper reads. */
 export interface CodeThemeColors

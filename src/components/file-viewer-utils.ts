@@ -1,4 +1,4 @@
-import {detectLanguage} from "../lib/diff-utils";
+import {detectLanguage} from "../lib/code-language";
 
 export function parseFileLineHash(hash: string): number | null
 {

@@ -132,9 +132,14 @@ import
 	workingLineWaitsOnUser,
 	type WorkingLineToolLabel,
 } from "../lib/working-marker";
-import {WaitingForInputNotice} from "./approval-card";
-import {UrlElicitationDock} from "./url-elicitation-dock";
-import {RefusalFallbackDock} from "./refusal-fallback-dock";
+import {WaitingForInputNotice} from "./approval-dock-parts";
+import
+{
+	DeferredRefusalFallbackDock,
+	DeferredSessionAutoModeSetupBand,
+	DeferredUrlElicitationDock,
+	preloadSessionDockExtras,
+} from "./session-dock-extras-entry";
 import {QuestionCard} from "./question-card";
 import {ApprovalSlot} from "./approval-slot";
 import {sessionApprovalSlotCard} from "../lib/approval-slot-card";
@@ -142,7 +147,6 @@ import {showsWaitingForInputNotice} from "./waiting-for-input-notice";
 import {NotifyMePrompt} from "./notify-me-prompt";
 import {type HeldNotice, UsagePaceBanner} from "./usage-pace-banner";
 import {WorkflowSizeWarningNotice} from "./workflow-size-warning-notice";
-import {SessionAutoModeSetupBand} from "./auto-mode-setup-band";
 import {ColdResumeNotice} from "./cold-resume-notice";
 import {type RefusalFallbackHost, RefusalFallbackHostContext} from "./refusal-fallback-host";
 import {startSessionOnModel} from "../lib/start-session-on-model";
@@ -172,6 +176,7 @@ import {consentWorkspaceKey} from "../lib/permission-mode-consent";
 import {SideChat} from "./side-chat";
 import {preloadSideChatPanel} from "./side-chat-panel-module";
 import {preloadErrorRecoveryActions} from "./error-recovery-actions-entry";
+import {preloadApiRequestDisclosure} from "./api-request-disclosure-entry";
 import {handleBtwPrompt} from "./btw-prompt";
 import {useSideChatShortcut} from "./use-side-chat-shortcut";
 import {useToast} from "./toast-context";
@@ -354,6 +359,8 @@ const SESSION_PANE_CHUNKS = [
 	loadSessionPromptCards,
 	preloadSideChatPanel,
 	preloadErrorRecoveryActions,
+	preloadSessionDockExtras,
+	preloadApiRequestDisclosure,
 ];
 
 function SessionChrome({children}: {children: React.ReactNode})
@@ -3073,7 +3080,7 @@ function SessionView({
 																	)}
 																{/* A url elicitation answers through the CLI's terminal dialog: Decline, or Open on the CLI's machine */}
 																{urlElicitationCard !== null && (
-																	<UrlElicitationDock
+																	<DeferredUrlElicitationDock
 																		key={urlElicitationCard.key}
 																		sessionId={sessionId}
 																		card={urlElicitationCard}
@@ -3081,7 +3088,7 @@ function SessionView({
 																)}
 																{/* The CLI's refusal-fallback dialog: Edit prompt and retry, or Switch, answered in the terminal */}
 																{refusalFallbackDialog !== null && (
-																	<RefusalFallbackDock
+																	<DeferredRefusalFallbackDock
 																		sessionId={sessionId}
 																		dialog={refusalFallbackDialog}
 																	/>
@@ -3113,7 +3120,7 @@ function SessionView({
 																	sessionDirectory &&
 																	promptBehavior.hasLivePane &&
 																	herdr.writesEnabled && (
-																		<SessionAutoModeSetupBand
+																		<DeferredSessionAutoModeSetupBand
 																			cwd={sessionDirectory}
 																			paneWritable
 																			effectiveMode={composerChin.mode?.id}

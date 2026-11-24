@@ -127,7 +127,7 @@ import
 	useDiffCommentEditing,
 	useDiffComments,
 } from "../../lib/diff-comments";
-import {detectLanguage} from "../../lib/diff-utils";
+import {detectLanguage} from "../../lib/code-language";
 import {diffCopyText, diffHostOf, isEditableDeep, selectionRangeIn, shownDiffRows} from "../../lib/diff-copy";
 import {DiffContextMenu} from "./diff-context-menu";
 import {useDiffOccurrenceHighlight} from "./diff-occurrence-highlight";

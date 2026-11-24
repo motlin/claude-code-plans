@@ -1,6 +1,6 @@
 import {z} from "zod";
 
-import {parseDiffScope} from "./api/session-diff";
+import {parseDiffScope} from "./diff-scope";
 import {EMPTY_FILE_TABS, type FileTabsState, FileTabsStateSchema} from "./file-tabs";
 import type {WideTitleRowVariant} from "./wide-title-row";
 

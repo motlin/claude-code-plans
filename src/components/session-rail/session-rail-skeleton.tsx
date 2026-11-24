@@ -1,6 +1,6 @@
 import {type ReactNode, useState} from "react";
 
-import {RAIL_CARD_RING_CLASS} from "./rail-row";
+import {RAIL_CARD_RING_CLASS} from "./rail-card-ring";
 
 type SkeletonHold = "delayed" | "none";
 

@@ -63,7 +63,7 @@ import
 } from "../lib/read-gate";
 import type {PermissionDialogShape} from "../lib/herdr/permission-screen";
 import {allowMenuItems, AUTO_SWITCH_DESCRIPTION, AUTO_SWITCH_LABEL} from "../lib/permission-auto-switch";
-import {FILE_CHANGE_TOO_LARGE_NOTE} from "../lib/permission-file-change";
+import {FILE_CHANGE_TOO_LARGE_NOTE} from "../lib/permission-line-endings";
 import type {PermissionRow} from "../lib/permission-rows";
 import {toAriaKeyShortcuts} from "../lib/shortcuts/format";
 import

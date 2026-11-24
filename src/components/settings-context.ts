@@ -15,7 +15,12 @@ import
 	type CodeThemeDark,
 	type CodeThemeLight,
 } from "../lib/code-themes";
-import {DEFAULT_TERMINAL_APPEARANCE, TerminalAppearanceSchema, type TerminalAppearance} from "../lib/terminal-theme";
+import
+{
+	DEFAULT_TERMINAL_APPEARANCE,
+	TerminalAppearanceSchema,
+	type TerminalAppearance,
+} from "../lib/terminal-appearance";
 import {TranscriptWidthSchema, type TranscriptWidth} from "../lib/transcript-width";
 import
 {

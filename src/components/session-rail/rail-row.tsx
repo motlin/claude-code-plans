@@ -1,6 +1,7 @@
 import type {ReactNode} from "react";
 
 import {OverflowTooltip} from "../ui/overflow-tooltip";
+import {RAIL_CARD_RING_CLASS} from "./rail-card-ring";
 import type {ShowMoreState} from "./use-show-more";
 
 /* Upstream's session rail card and row primitives, kept apart from the rail so pages reuse them without its dnd-kit chunk. */
@@ -89,14 +90,8 @@ export function RailRow(props: {
 	);
 }
 
-/** Upstream's flat-rail chrome (shared-18 `bX`): inside a `[data-session-rail-flat]` ancestor, cards and slots go square and ringless. */
-const RAIL_FLAT_CHROME = "[[data-session-rail-flat]_&]:rounded-none [[data-session-rail-flat]_&]:shadow-none";
-
 /** Upstream's `data-rail-card` slot around each card; its radius follows `RAIL_CARD_CLASS`. Upstream's `contents has-[[data-rail-section]]:flex` only matters for empty slots, which never render here. */
 export const RAIL_SLOT_CLASS = "relative flex flex-col rounded-r7 [[data-session-rail-flat]_&]:rounded-none";
-
-/** A rail card's radius and ring (upstream's `rounded-card shadow-card-ring`), outset in light and inset in dark, dropped in a flat rail. */
-export const RAIL_CARD_RING_CLASS = `rounded-r7 shadow-[0_0_0_1px_var(--color-border)] dark:shadow-[inset_0_0_0_1px_var(--color-border)] ${RAIL_FLAT_CHROME}`;
 
 /**
  * Upstream's flat-rail section hairline (shared-20 `zy`, built on `el`): a 1px bg-alpha-1 line 16px in

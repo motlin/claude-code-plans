@@ -5,7 +5,7 @@
  * candidates; a ref links only once the server has confirmed the file exists.
  */
 
-import {KNOWN_CODE_EXTENSIONS} from "./diff-utils";
+import {KNOWN_CODE_EXTENSIONS} from "./code-language";
 import {findSecrets} from "./secret-mask";
 import {splitUrlTail} from "./url-trim";
 

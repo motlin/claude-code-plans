@@ -15,7 +15,7 @@ import {hasPreviews, pickDockedOption, type QuestionCardDraft, typeOther} from "
 import {maskSecrets} from "../lib/secret-mask";
 import {stripMemoryTags} from "../lib/task-checklist";
 import {ApprovalActionButton} from "./approval-action-button";
-import {ApprovalDockBackdrop} from "./approval-card";
+import {ApprovalDockBackdrop} from "./approval-dock-parts";
 import {ApprovalStackGhosts} from "./approval-stack";
 import
 {

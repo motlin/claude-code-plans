@@ -11,7 +11,7 @@ import
 	FILE_CHANGE_TOO_LARGE_NOTE,
 	LINE_ENDINGS_MAY_CHANGE_NOTE,
 	lineEndingsMayChange,
-} from "./permission-file-change";
+} from "./permission-line-endings";
 import type {PermissionRow} from "./permission-rows";
 import {visibleMultiline} from "./visible-text";
 

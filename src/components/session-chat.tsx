@@ -146,7 +146,6 @@ import {agentCompletionOf, foldedTaskNotificationOf, taskNotificationOf} from ".
 import {ToastContext} from "./toast-context";
 import {TurnUndoSendContext} from "./turn-undo-send-context";
 import {HardBlockHostContext} from "./hard-block-host";
-import {MessageBlockedCard} from "./message-blocked-card";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import type {TranscriptMode} from "../lib/transcript-mode";
 import {TranscriptModeContext} from "./transcript-mode-context";
@@ -218,7 +217,6 @@ import
 	discardTranscriptMeasurements,
 	rememberTranscriptMeasurements,
 } from "../lib/transcript-measurements";
-import {ApiRequestDisclosure} from "./api-request-disclosure";
 import {registerScrollSetter} from "../lib/scroll-setter";
 import
 {
@@ -256,6 +254,8 @@ import
 	reservesUserActionsGap,
 } from "../lib/user-trailing";
 import {WorkingMark} from "./working-mark";
+import {DeferredApiRequestDisclosure} from "./api-request-disclosure-entry";
+import {MessageBlockedCard} from "./message-blocked-card";
 import {StepScreenshotStrip, StepScreenshots} from "./step-screenshot-strip";
 import {StepDiffStat} from "./step-diff-stat";
 import {Tooltip} from "./ui/tooltip";
@@ -1833,7 +1833,7 @@ function GroupedToolCallEntry({
 					(line) =>
 						line.type === "assistant" &&
 						line.requestRef !== undefined && (
-							<ApiRequestDisclosure
+							<DeferredApiRequestDisclosure
 								key={line.lineIndex}
 								sessionId={getSourceSessionId(line, sessionId)}
 								requestRef={line.requestRef}
@@ -7290,7 +7290,7 @@ function AssistantEntry({
 
 	const attributionRow = <AttributionRow line={line} verbose={verbose} />;
 	const requestDisclosure = verbose && line.requestRef !== undefined && (
-		<ApiRequestDisclosure sessionId={sessionId} requestRef={line.requestRef} />
+		<DeferredApiRequestDisclosure sessionId={sessionId} requestRef={line.requestRef} />
 	);
 
 	// Only tool_use blocks -- render as a tool call section

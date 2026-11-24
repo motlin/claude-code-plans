@@ -5,7 +5,7 @@ import {writeClipboardText} from "../../lib/clipboard";
 import {attachContext, type ContextAttachment} from "../../lib/context-attach";
 import {type DiffSide, openDiffCommentDraft} from "../../lib/diff-comments";
 import {anchorSpan} from "../../lib/diff-range-anchor";
-import {detectLanguage} from "../../lib/diff-utils";
+import {detectLanguage} from "../../lib/code-language";
 import {useToast} from "../toast-context";
 import {SELECTION_BAR_CLASS, SelectionBarButton} from "../transcript-selection-bar";
 import {findScrollContainer} from "../scroll-container";

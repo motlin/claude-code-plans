@@ -53,7 +53,7 @@ import
 	terminalHostSettingLabels,
 } from "../../lib/schema-choices";
 import {TerminalHostSettingSchema} from "../../lib/terminal-host-setting";
-import {TerminalAppearanceSchema} from "../../lib/terminal-theme";
+import {TerminalAppearanceSchema} from "../../lib/terminal-appearance";
 import type {TranscriptWidth} from "../../lib/transcript-width";
 import
 {

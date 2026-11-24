@@ -14,7 +14,7 @@ import type {ChangedFileKindSchema} from "./changed-file-kind";
 import type {CodeThemeDark, CodeThemeLight} from "./code-themes";
 import type {ContextAttachmentKindSchema} from "./context-attach";
 import type {PendingApprovalToolNameSchema} from "./domain-event-payload-schemas";
-import type {TerminalAppearance} from "./terminal-theme";
+import type {TerminalAppearance} from "./terminal-appearance";
 import type {InterfaceFont, ResponseFont} from "./appearance";
 import type {TerminalHostSetting} from "./terminal-host-setting";
 import type {WorkflowAgentEntryStateSchema, WorkflowProgressEntrySchema} from "./workflow-progress";
