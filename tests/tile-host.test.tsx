@@ -1043,7 +1043,7 @@ describe("TileHost", () =>
 					{
 						hidden: false,
 						inert: true,
-						style: "flex-grow: 1.33278; flex-shrink: 1; flex-basis: 0px; min-width: 0px; min-height: 100px; --tiles-padding: 8px; --tile-shell-ground: var(--color-page); position: absolute; top: 0px; right: 0px; bottom: 0px; left: 0px; visibility: hidden; content-visibility: hidden; pointer-events: none;",
+						style: "flex-grow: 2; flex-shrink: 1; flex-basis: 0px; min-width: 0px; min-height: 100px; --tiles-padding: 8px; --tile-shell-ground: var(--color-page); position: absolute; top: 0px; right: 0px; bottom: 0px; left: 0px; visibility: hidden; content-visibility: hidden; pointer-events: none;",
 					},
 					overlay: true,
 					paneOverlay: false,
@@ -1116,13 +1116,20 @@ describe("TileHost", () =>
 		);
 	});
 
-	it("grows the column stack holding the expanded pane to flex 1 1 0px", () =>
+	it("grows the column stack holding the expanded pane to flex 1 1 0px, and gives hidden wraps their stored weight until Collapse", () =>
 	{
 		const unregisterFiles = registerPane(
 			"files",
 			{
 				title: "Files",
 				render: () => <p>Files body</p>,
+			},
+		);
+		const unregisterTasks = registerPane(
+			"background-tasks",
+			{
+				title: "Tasks",
+				render: () => <p>Tasks body</p>,
 			},
 		);
 		localStorage.setItem(
@@ -1138,9 +1145,21 @@ describe("TileHost", () =>
 							flex: 1,
 							children: [
 								{
-									kind: "tile",
-									tileId: "chat",
+									kind: "stack",
+									direction: "column",
 									flex: 2,
+									children: [
+										{
+											kind: "tile",
+											tileId: "chat",
+											flex: 2,
+										},
+										{
+											kind: "tile",
+											tileId: "files",
+											flex: 3,
+										},
+									],
 								},
 								{
 									kind: "stack",
@@ -1149,12 +1168,12 @@ describe("TileHost", () =>
 									children: [
 										{
 											kind: "tile",
-											tileId: "files",
+											tileId: "plan",
 											flex: 1,
 										},
 										{
 											kind: "tile",
-											tileId: "plan",
+											tileId: "background-tasks",
 											flex: 1,
 										},
 									],
@@ -1168,43 +1187,76 @@ describe("TileHost", () =>
 			),
 		);
 		renderHost("session-a");
-		fireEvent.click(
-			within(
-				screen.getByRole(
-					"region",
+		const [hiddenColumn, column] = Array.from(document.querySelectorAll<HTMLElement>("[data-tile-stack=column]"));
+		// Upstream's solo layout has no resolved sizes, so a hidden wrap falls back to the node's stored weight.
+		const hiddenFlex = () => (
+		{
+			chat: document.querySelector<HTMLElement>("[data-tile-slot=chat]")?.style.flex,
+			files: document.querySelector<HTMLElement>("[data-tile-slot=files]")?.style.flex,
+			stack: hiddenColumn?.parentElement?.style.flex,
+		});
+		const toggle = (name: "Expand" | "Collapse") =>
+			fireEvent.click(
+				within(
+					screen.getByRole(
+						"region",
+						{
+							name: "Test pane",
+						},
+					),
+				).getByRole(
+					"button",
 					{
-						name: "Test pane",
+						name,
 					},
 				),
-			).getByRole(
-				"button",
-				{
-					name: "Expand",
-				},
-			),
-		);
-		const column = document.querySelector<HTMLElement>("[data-tile-stack=column]");
+			);
+		toggle("Expand");
+		const expanded =
+		{
+			column: column?.style.flex,
+			wrapper: column?.parentElement?.style.flex,
+			hidden: hiddenFlex(),
+			slot: expandedSlotState(),
+		};
+		toggle("Collapse");
+		const collapsed = hiddenFlex();
 		unregisterFiles();
+		unregisterTasks();
 
 		expect(
 			{
-				column: column?.style.flex,
-				wrapper: column?.parentElement?.style.flex,
-				slot: expandedSlotState(),
+				expanded,
+				collapsed,
 			},
 		).toStrictEqual(
 			{
-				column: "1 1 0px",
-				wrapper: "1 1 0px",
-				slot:
+				expanded:
 				{
-					fixed: false,
-					inset9: false,
-					z40: false,
-					relative: true,
-					flex: "1 1 0px",
-					radius: false,
-					shadow: false,
+					column: "1 1 0px",
+					wrapper: "1 1 0px",
+					hidden:
+					{
+						chat: "2 1 0px",
+						files: "3 1 0px",
+						stack: "2 1 0px",
+					},
+					slot:
+					{
+						fixed: false,
+						inset9: false,
+						z40: false,
+						relative: true,
+						flex: "1 1 0px",
+						radius: false,
+						shadow: false,
+					},
+				},
+				collapsed:
+				{
+					chat: "0.801001 1 0px",
+					files: "1.199 1 0px",
+					stack: "0.800667 1 0px",
 				},
 			},
 		);

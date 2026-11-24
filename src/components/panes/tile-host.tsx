@@ -1354,6 +1354,7 @@ function NodeView({
 	if (node.kind === "stack")
 	{
 		// Upstream ft's `P`: a stack whose every tile is hidden or dropped merges rt; no `inert`, its tiles carry their own.
+		// The solo layout has no resolved sizes, so the hidden stack takes its stored weight.
 		const hidden =
 			host.expanded !== null &&
 			isNodeHidden(node, host.hidden, (id) => id === host.expanded || host.hidden.has(id));
@@ -1365,6 +1366,7 @@ function NodeView({
 						?
 							{
 								...style,
+								flex: `${node.flex} 1 0`,
 								...HIDDEN_TILE_STYLE,
 							}
 						: holdsExpanded(node, host)
@@ -1427,6 +1429,7 @@ function NodeView({
 							}
 				}
 				hidden={hidden}
+				weight={node.flex}
 				shellClassName={
 					gutters === null
 						? "contents"
@@ -1503,6 +1506,7 @@ function NodeView({
 			className={expanded ? "relative min-h-0 min-w-0" : layered ? `${slotClass} z-[1]` : slotClass}
 			style={expanded ? EXPANDED_FLEX_STYLE : overlay === null ? style : overlaySlotStyle(style, overlay.drawn)}
 			hidden={hidden}
+			weight={node.flex}
 			phone={expanded ? host.phone : phone}
 			{...(expanded
 				?
@@ -1586,6 +1590,7 @@ function TileSlot({
 	className,
 	style,
 	hidden,
+	weight,
 	phone = false,
 	shellClassName,
 	shellStyle,
@@ -1604,6 +1609,8 @@ function TileSlot({
 	style?: CSSProperties | undefined;
 	/** Kept mounted while another tile is expanded: `inert` plus upstream's `rt` hide, never `display: none`. */
 	hidden?: boolean;
+	/** The node's stored flex, which the solo layout (no resolved sizes) gives the wrap while hidden. */
+	weight: number;
 	phone?: boolean;
 	shellClassName: string;
 	shellStyle?: CSSProperties | undefined;
@@ -1650,12 +1657,13 @@ function TileSlot({
 		<div
 			data-tile-slot={tileId}
 			className={className}
-			// Upstream wt: the hide merges after the flex and floors, with the solo layout's min-width 0.
+			// Upstream wt: the hide merges after the flex and floors, with the solo layout's stored flex and min-width 0.
 			style={
 				hidden
 					?
 						{
 							...style,
+							flex: `${weight} 1 0`,
 							minWidth: 0,
 							...HIDDEN_TILE_STYLE,
 						}
