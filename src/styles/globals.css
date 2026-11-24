@@ -614,8 +614,8 @@ html[data-interface-font="dyslexic"]
 	/* Upstream `--cds-fill-card`: every .cds-root mixes its wash ink (#000 light, #fff dark) at 3.5% / 3%
 	   (live task piece, 2026-11-22). */
 	--upstream-fill-card: color-mix(in srgb, #000 3.5%, transparent);
-	/* Upstream `--cds-fill-card-hover` falls back to --cds-bg-neutral outside fizzy color. */
-	--upstream-fill-card-hover: var(--upstream-bg-neutral);
+	/* Upstream `--cds-fill-card-hover`: the base .cds-root rule mixes wash ink at 6% in light; dark uses --cds-bg-neutral (2026-11-21 CSS). */
+	--upstream-fill-card-hover: color-mix(in srgb, #000 6%, transparent);
 	--upstream-opacity-disabled: 0.4;
 	/* Upstream --cds-skeleton-base/-sheen: alpha-1 in light, neutral-900 at 7.5% in dark. */
 	--skeleton-base: var(--upstream-alpha-1);
@@ -1072,6 +1072,7 @@ html[data-interface-font="dyslexic"]
 	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.2);
 	--upstream-alpha-1: rgb(255 255 255 / 0.05);
 	--upstream-fill-card: color-mix(in srgb, #fff 3%, transparent);
+	--upstream-fill-card-hover: var(--upstream-bg-neutral);
 	--skeleton-base: rgb(255 255 255 / 0.075);
 	--skeleton-sheen: rgb(255 255 255 / 0.075);
 	--upstream-alpha-2: rgb(255 255 255 / 0.1);
@@ -1314,8 +1315,6 @@ html[data-interface-font="dyslexic"]
 	/* Upstream fizzy `--cds-fill-disabled`, `--cds-text-button-disabled` and
 	   `--cds-fizzy-lake-color-icon-only-disabled`: a disabled cds Button keeps opacity 1 with this paint and ink. */
 	--upstream-fill-disabled: #00000006;
-	/* Upstream fizzy `--cds-fill-card-hover`: wash ink at 6% (live workflow card, 2026-11-21). */
-	--upstream-fill-card-hover: color-mix(in srgb, #000 6%, transparent);
 	--upstream-text-button-disabled: #0007;
 	--upstream-icon-only-disabled: #0006;
 	/* Upstream `--control-ink: var(--cds-fizzy-lake-color-control-ink, var(--cds-text-primary))`
@@ -1473,8 +1472,6 @@ html[data-interface-font="dyslexic"]
 :root.dark[data-cds-fizzy-lake~="color"]
 {
 	--upstream-fill-disabled: #ffffff0d;
-	/* Upstream dark `--cds-fill-card-hover: var(--cds-bg-neutral)` (2026-11-21 build); restated because the light fizzy block outranks .dark. */
-	--upstream-fill-card-hover: var(--upstream-bg-neutral);
 	--upstream-text-button-disabled: #fff6;
 	--upstream-icon-only-disabled: #fff6;
 	--upstream-bg-tint-blue: #257de01f;
