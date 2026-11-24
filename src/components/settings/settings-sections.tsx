@@ -67,7 +67,13 @@ import {ExternalTextLink} from "../external-text-link";
 import {HookSetup} from "../hook-setup";
 import {SegmentedControl} from "./segmented-control";
 import {SettingRowChrome} from "./setting-row-chrome";
-import {hasRowChrome, optionDefaultLabel, type SettingRowChromeProps} from "./setting-row-chrome-logic";
+import
+{
+	hasRowChrome,
+	optionDefaultLabel,
+	ROW_CHROME_GATE,
+	type SettingRowChromeProps,
+} from "./setting-row-chrome-logic";
 import {SETTINGS_MERGE_GROUP_CLASS, SettingsRow, SettingsSection} from "./settings-row";
 import {Switch} from "./switch";
 import {useClaudeCodeSetting} from "./use-claude-code-setting";
@@ -606,7 +612,7 @@ function ResponseFontRow()
 /** Upstream's row chrome, or undefined when there's nothing to show, so `labelAdornment` leaves the title bare. */
 function rowChrome(props: SettingRowChromeProps): ReactElement | undefined
 {
-	return hasRowChrome(props) ? <SettingRowChrome {...props} /> : undefined;
+	return ROW_CHROME_GATE && hasRowChrome(props) ? <SettingRowChrome {...props} /> : undefined;
 }
 
 function AppearanceSection()

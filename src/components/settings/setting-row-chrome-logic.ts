@@ -74,6 +74,13 @@ export interface SettingRowChromeProps
 		| undefined;
 }
 
+/**
+ * Upstream's `x` gate (c51ac4bf6 `de()`): GrowthBook `__gb__4076713163` with a staff-email fallback. The feature is
+ * unknown for this account (read live 2026-11-23), so upstream draws no dot, Managed badge or Reset. Rows check it before drawing
+ * `SettingRowChrome`; flip it to restore the strip.
+ */
+export const ROW_CHROME_GATE: boolean = false;
+
 /** Whether the chrome strip draws anything (upstream's `x = gate && (scopeBadge || showModified)`). */
 export function hasRowChrome({modified, managed, scopeBadge}: SettingRowChromeProps): boolean
 {
