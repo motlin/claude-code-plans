@@ -17,7 +17,7 @@ export function SecretCloak({match}: {match: Pick<SecretMatch, "value" | "patter
 	const label = secretLabel(match.patternId);
 	return (
 		<span data-redacted-secret="" className="inline-flex max-w-full items-baseline gap-[2px] align-baseline">
-			<span className="break-all">
+			<span className="break-all" dir="ltr">
 				{revealed ? (
 					match.value
 				) : (
@@ -31,6 +31,7 @@ export function SecretCloak({match}: {match: Pick<SecretMatch, "value" | "patter
 			</span>
 			<button
 				type="button"
+				data-copy-unwrap=""
 				aria-pressed={revealed}
 				aria-label={`${revealed ? "Hide" : "Reveal"} ${label}`}
 				onClick={(event) =>

@@ -97,6 +97,21 @@ function lineRange(
 			};
 }
 
+/** The file-ref grammar match, ignoring secrets; null for a file directly under `/` (upstream's `W`). */
+function matchFileRefShape(text: string): RegExpExecArray | null
+{
+	if (text.length > MAX_PATH_LENGTH) return null;
+	const match = FILE_REF_PATTERN.exec(text);
+	if (match === null || /^\/[^/]+$/.test(match[1] ?? "")) return null;
+	return match;
+}
+
+/** Whether inline-code text is path-shaped, secrets or not; upstream draws a path holding a secret as plain masked code. */
+export function isFileRefShaped(text: string): boolean
+{
+	return matchFileRefShape(text) !== null;
+}
+
 /**
  * Split inline-code text into a path and an optional line range, or null when
  * the text doesn't match upstream's file-ref grammar. Like upstream
@@ -104,13 +119,10 @@ function lineRange(
  */
 export function parseFileRefText(text: string): ParsedFileRefText | null
 {
-	if (text.length > MAX_PATH_LENGTH) return null;
 	if (findSecrets(text).length > 0) return null;
-	const match = FILE_REF_PATTERN.exec(text);
+	const match = matchFileRefShape(text);
 	if (match === null) return null;
 	let target = match[1] ?? "";
-	// Upstream's `W` rejects a file directly under the filesystem root.
-	if (/^\/[^/]+$/.test(target)) return null;
 	while (target.startsWith("./")) target = target.slice(2);
 	return {
 		target,

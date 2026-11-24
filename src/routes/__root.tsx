@@ -60,6 +60,7 @@ import appCss from "../styles/globals.css?url";
 import {THEME_INIT_SCRIPT} from "../lib/theme-init";
 import {startLaunchJourneys} from "../lib/perf/field-journeys";
 import {installPaletteFocusOrigin} from "../lib/palette-focus-origin";
+import {installCopyUnwrap} from "../lib/copy-unwrap";
 import {installVisualViewportHeight} from "../lib/visual-viewport-height";
 import {installViewportHeightAttributes} from "../lib/viewport-height-attributes";
 
@@ -222,6 +223,8 @@ function RootLayout({
 	}, []);
 	// Remember the last focus outside the command palette, which "Jump to question" cycles from.
 	useEffect(() => installPaletteFocusOrigin(document), []);
+	// Leave [data-copy-unwrap] elements, such as secret reveal buttons, out of copied selections.
+	useEffect(() => installCopyUnwrap(document), []);
 
 	return (
 		<>

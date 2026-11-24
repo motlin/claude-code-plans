@@ -15,9 +15,11 @@ import
 	type FileRef,
 	type FileRefBlock,
 	fileRefReasonId,
+	isFileRefShaped,
 	parseFileRefText,
 } from "./file-refs";
 import {normalizeArtifactUrl} from "./artifact-output";
+import {COPY_UNWRAP_ATTR} from "./copy-unwrap";
 import {ARTIFACT_ICON_SVG, COPY_ICON_SVG, EYE_ICON_SVG, PR_ICON_SVG} from "./icon-paths";
 import
 {
@@ -275,7 +277,7 @@ const SECRET_CLOAK_BUTTON_CLASS =
 function secretCloakHtml(match: SecretMatch, escape: (value: string) => string): string
 {
 	const label = secretLabel(match.patternId);
-	return `<span data-redacted-secret="" class="inline-flex max-w-full items-baseline gap-[2px] align-baseline"><span class="break-all"><span data-find-omitted="" class="sr-only select-none">Redacted ${label}</span><span aria-hidden="true">${escape(maskSecretValue(match.value, match.keep))}</span><template ${SECRET_RAW_ATTR}>${escape(match.value)}</template></span><button type="button" aria-pressed="false" aria-label="Reveal ${label}" class="${SECRET_CLOAK_BUTTON_CLASS}">${EYE_ICON_SVG}</button></span>`;
+	return `<span data-redacted-secret="" class="inline-flex max-w-full items-baseline gap-[2px] align-baseline"><span class="break-all" dir="ltr"><span data-find-omitted="" class="sr-only select-none">Redacted ${label}</span><span aria-hidden="true">${escape(maskSecretValue(match.value, match.keep))}</span><template ${SECRET_RAW_ATTR}>${escape(match.value)}</template></span><button type="button" ${COPY_UNWRAP_ATTR}="" aria-pressed="false" aria-label="Reveal ${label}" class="${SECRET_CLOAK_BUTTON_CLASS}">${EYE_ICON_SVG}</button></span>`;
 }
 
 /** Upstream `_o`: inline code text with each secret drawn as a cloak. */
@@ -784,6 +786,8 @@ function applyPlugins(instance: MarkdownIt): void
 		if (secrets.length > 0)
 		{
 			const escape = instance.utils.escapeHtml;
+			// Upstream draws a path holding a secret as plain masked code, with no cloak.
+			if (isFileRefShaped(text)) return `<code>${escape(maskSecrets(text))}</code>`;
 			return `<code data-code-text="${escape(maskSecrets(text))}">${cloakedCodeHtml(text, secrets, escape)}</code>`;
 		}
 		const ref = envOf(env)?.fileRefs?.get(text);

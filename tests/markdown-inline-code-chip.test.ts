@@ -78,13 +78,25 @@ describe("inline code secret cloak", () =>
 	const FAKE_GH = `ghp_${"A".repeat(36)}`;
 	const MASKED_GH = `ghp_AAAA${"•".repeat(32)}`;
 	const cloak = (label: string, masked: string, raw: string) =>
-		`<span data-redacted-secret="" class="inline-flex max-w-full items-baseline gap-[2px] align-baseline"><span class="break-all"><span data-find-omitted="" class="sr-only select-none">Redacted ${label}</span><span aria-hidden="true">${masked}</span><template data-secret-raw>${raw}</template></span><button type="button" aria-pressed="false" aria-label="Reveal ${label}" class="inline-flex shrink-0 translate-y-[1px] items-center justify-center rounded-r2 text-secondary focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus hover:text-primary">${EYE_ICON_SVG}</button></span>`;
+		`<span data-redacted-secret="" class="inline-flex max-w-full items-baseline gap-[2px] align-baseline"><span class="break-all" dir="ltr"><span data-find-omitted="" class="sr-only select-none">Redacted ${label}</span><span aria-hidden="true">${masked}</span><template data-secret-raw>${raw}</template></span><button type="button" data-copy-unwrap="" aria-pressed="false" aria-label="Reveal ${label}" class="inline-flex shrink-0 translate-y-[1px] items-center justify-center rounded-r2 text-secondary focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus hover:text-primary">${EYE_ICON_SVG}</button></span>`;
 
 	it("wraps a secret in a cloak with a per-secret reveal button", () =>
 	{
 		expect(renderMarkdownToHtml(`key \`id=${FAKE_AWS}\``)).toBe(
 			`<p>key <code data-code-text="id=${MASKED_AWS}">id=${cloak("AWS access key", MASKED_AWS, FAKE_AWS)}</code></p>\n`,
 		);
+	});
+
+	it("cloaks a secret in non-path inline code", () =>
+	{
+		expect(renderMarkdownToHtml(`\`note ${FAKE_GH}\``)).toBe(
+			`<p><code data-code-text="note ${MASKED_GH}">note ${cloak("GitHub token", MASKED_GH, FAKE_GH)}</code></p>\n`,
+		);
+	});
+
+	it("draws a path holding a secret as plain masked code with no cloak", () =>
+	{
+		expect(renderMarkdownToHtml(`\`/tmp/t/${FAKE_GH}.txt\``)).toBe(`<p><code>/tmp/t/${MASKED_GH}.txt</code></p>\n`);
 	});
 
 	it("does not render a path containing a secret as a file ref", () =>
@@ -105,9 +117,7 @@ describe("inline code secret cloak", () =>
 					fileRefs: refs,
 				},
 			),
-		).toBe(
-			`<p><code data-code-text="src/${MASKED_GH}/a.ts">src/${cloak("GitHub token", MASKED_GH, FAKE_GH)}/a.ts</code></p>\n`,
-		);
+		).toBe(`<p><code>src/${MASKED_GH}/a.ts</code></p>\n`);
 	});
 
 	it("does not propose a path containing a secret as a file ref", () =>
