@@ -97,6 +97,14 @@ afterAll(() =>
 	vi.unstubAllGlobals();
 });
 
+// Lazy loaders (the file-type icon set, sheets, cards) start dynamic imports that nothing in a test awaits. One still
+// loading when its file ends is cut off when the worker closes its RPC, and the rejection lands in a later file as an
+// EnvironmentTeardownError ("Cannot load ... after the environment was torn down"). Let each file's imports finish first.
+afterAll(async () =>
+{
+	await vi.dynamicImportSettled();
+});
+
 // A file that swaps localStorage or sessionStorage for a fake or a throwing getter would hand it to the next file in a
 // shared worker, where the beforeAll below clears storage first and crashes on a throwing getter, and a fetch spy it
 // never restored would answer a later file's requests (a sidebar would load Recents and start its row-count timer).
