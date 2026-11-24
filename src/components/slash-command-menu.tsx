@@ -101,7 +101,10 @@ function scrollTopFor(
 	return scrollTop;
 }
 
-/* Labels bold in the row's ink; upstream's default highlight (the alias suffix) also lifts the match to primary. */
+/*
+ * Upstream's `nr`: labels bold in the row's ink; the default highlight (the alias suffix) also lifts the match to primary.
+ * Every segment of a matched text gets its own span (so an alias suffix's brackets do too); text without a match stays bare.
+ */
 function Highlighted({
 	text,
 	query,
@@ -112,7 +115,9 @@ function Highlighted({
 	highlightClassName?: string;
 })
 {
-	return highlightMatches(text, query).map((segment, i) =>
+	const segments = highlightMatches(text, query);
+	if (!segments.some((segment) => segment.match)) return text;
+	return segments.map((segment, i) =>
 		segment.match ? (
 			<span key={i} className={highlightClassName}>
 				{segment.text}

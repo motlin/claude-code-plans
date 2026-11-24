@@ -538,6 +538,7 @@ describe("Composer slash commands", () =>
 		);
 		const config = screen.getAllByRole("menuitem")[0];
 		const settingsSuffix = config?.lastElementChild?.outerHTML;
+		const configLabel = config?.firstElementChild?.outerHTML;
 		fireEvent.change(
 			textarea,
 			{
@@ -562,6 +563,7 @@ describe("Composer slash commands", () =>
 		expect(
 			{
 				settingsSuffix,
+				configLabel,
 				sRows,
 				coRows,
 			},
@@ -569,6 +571,8 @@ describe("Composer slash commands", () =>
 			{
 				settingsSuffix:
 					'<span class="min-w-0 truncate text-muted-as-secondary"><span>(</span><span class="font-semibold text-primary">settings</span><span>)</span></span>',
+				// Upstream's highlighter (`nr`) renders a label with no match as bare text, no span.
+				configLabel: '<span class="min-w-0 truncate">config</span>',
 				sRows: ["standup", "usage(stats)", "config(settings)", "model", "plan"],
 				coRows: ["config", "usage(cost)"],
 			},
