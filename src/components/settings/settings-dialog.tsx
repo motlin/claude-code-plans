@@ -622,7 +622,7 @@ export function SettingsDialog()
 										{NAV_ROW_GROUPS.map((group, index) => (
 											<Fragment key={group.group}>
 												{index > 0 && (
-													<div aria-hidden="true" className="mx-2 border-t border-alpha-2" />
+													<div aria-hidden="true" className="mx-3 border-t border-alpha-2" />
 												)}
 												<ul className="flex flex-col hit-gap-y-px">
 													{group.rows.map((row) =>
