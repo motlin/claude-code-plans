@@ -2876,6 +2876,8 @@ const DataFlowEntrySchema = z
 			tool_use_id: z.string().optional(),
 			mcp_tool_name: z.string().optional(),
 			no_message: z.boolean().optional(),
+			// Seen on WebFetch entries as numeric triples, e.g. [[1, 0, 1]]. Validated-only like the rest of the ledger.
+			web: z.array(z.array(z.number())).optional(),
 			server: z
 				.object(
 					{
