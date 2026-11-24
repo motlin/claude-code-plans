@@ -156,7 +156,7 @@ describe("fill-primary tokens (upstream --cds-fill-primary neutral-900, -hover n
 				dark:
 				{
 					"--upstream-fill-primary": "#fff",
-					"--upstream-fill-primary-hover": "#e1e0d9",
+					"--upstream-fill-primary-hover": "#e0e0e0",
 				},
 			},
 		);

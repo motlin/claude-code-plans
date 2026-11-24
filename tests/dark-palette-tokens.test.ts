@@ -70,7 +70,7 @@ describe("dark palette", () =>
 				"--upstream-border": "hsl(0 0% 100% / 0.1)",
 				"--upstream-border-strong": "hsl(0 0% 100% / 0.2)",
 				"--upstream-fill-primary": "#fff",
-				"--upstream-fill-primary-hover": "#e1e0d9",
+				"--upstream-fill-primary-hover": "#e0e0e0",
 				"--upstream-fill-ghost-hover": "hsl(0 0% 100% / 0.075)",
 			},
 		);
