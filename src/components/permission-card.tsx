@@ -1187,7 +1187,7 @@ function DetailLines({text}: {text: string}): string | ReactElement | ReactEleme
 }
 
 const DETAIL_CLASS =
-	"epitaxy-code-size bg-alpha-1 rounded-r4 py-md px-lg text-code text-secondary whitespace-pre-wrap break-words select-text [unicode-bidi:plaintext]";
+	"epitaxy-code-size bg-alpha-1 rounded-lg py-md px-lg text-code text-secondary whitespace-pre-wrap break-words select-text [unicode-bidi:plaintext]";
 /** Upstream's `U` paragraph (`gy`) for a change over the preview cap. */
 const TOO_LARGE_CLASS = "text-body text-secondary select-text break-words";
 const DETAIL_NOTE_CLASS = "text-footnote text-muted-as-secondary select-text break-words [unicode-bidi:plaintext]";

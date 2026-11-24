@@ -3375,7 +3375,7 @@ describe("PermissionCard", () =>
 				codeCard: "epitaxy-diff epitaxy-code-card rounded-lg flex overflow-clip px-md py-xs text-code",
 				codeCardDir: "ltr",
 				pathDetail:
-					"epitaxy-code-size bg-alpha-1 rounded-r4 py-md px-lg text-code text-secondary whitespace-pre-wrap break-words select-text [unicode-bidi:plaintext]",
+					"epitaxy-code-size bg-alpha-1 rounded-lg py-md px-lg text-code text-secondary whitespace-pre-wrap break-words select-text [unicode-bidi:plaintext]",
 				gutter: "$ ",
 				gutterHidden: "true",
 				gutterOmitted: "",
@@ -7810,7 +7810,7 @@ describe("PermissionCard file change preview", () =>
 						{
 							tag: "DIV",
 							className:
-								"epitaxy-code-size bg-alpha-1 rounded-r4 py-md px-lg text-code text-secondary whitespace-pre-wrap break-words select-text [unicode-bidi:plaintext]",
+								"epitaxy-code-size bg-alpha-1 rounded-lg py-md px-lg text-code text-secondary whitespace-pre-wrap break-words select-text [unicode-bidi:plaintext]",
 							testId: null,
 							detail: true,
 							text: "/repo/n.ipynb",
