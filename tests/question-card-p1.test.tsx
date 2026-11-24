@@ -1512,7 +1512,7 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 		);
 	});
 
-	it("follows the pick, and leaves for an option without one, for Other and for Skip", () =>
+	it("follows the pick, leaves for an option without one, for Other and for Skip, and hands its focus back to the card", () =>
 	{
 		render(
 			<QuestionCard
@@ -1532,6 +1532,7 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 			),
 		);
 		const onList = previewed();
+		previews()[0]?.focus();
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -1541,6 +1542,7 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 			),
 		);
 		const onPlain = previewed();
+		const focusAfterUnmount = document.activeElement?.hasAttribute("data-approval-card-root");
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -1564,6 +1566,7 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 				atMount,
 				onList,
 				onPlain,
+				focusAfterUnmount,
 				onOther,
 			},
 		).toStrictEqual(
@@ -1581,6 +1584,7 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 					},
 				],
 				onPlain: [],
+				focusAfterUnmount: true,
 				onOther: [],
 			},
 		);

@@ -4,8 +4,10 @@ import
 	type KeyboardEvent as ReactKeyboardEvent,
 	type MouseEvent as ReactMouseEvent,
 	type RefObject,
+	useCallback,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useRef,
 	useSyncExternalStore,
 } from "react";
@@ -254,14 +256,28 @@ function swallowRepeatLinkClick(event: ReactMouseEvent<HTMLElement>)
 	event.stopPropagation();
 }
 
-/** Upstream's `GF`: a text preview as its markdown, an HTML one as sanitized; both a focusable scroll region. */
-function OptionPreviewBlock({preview}: {preview: OptionPreview})
+/**
+ * Upstream's `GF`: a text preview as its markdown, an HTML one as sanitized; both a focusable scroll region.
+ * Upstream's `pn` hands focus held inside the block to `focusCard` as it unmounts, so it never falls to the body.
+ */
+function OptionPreviewBlock({preview, focusCard}: {preview: OptionPreview; focusCard: () => void})
 {
+	const blockRef = useRef<HTMLDivElement>(null);
+	// A layout cleanup runs before the node leaves the DOM, while it still holds the focus.
+	useLayoutEffect(() =>
+	{
+		const block = blockRef.current;
+		return () =>
+		{
+			if (block?.contains(block.ownerDocument.activeElement) === true) focusCard();
+		};
+	}, [focusCard]);
 	// `data-question-option-preview` is a local test hook; upstream's block has no attribute.
 	if (preview.kind === "html")
 	{
 		return (
 			<div
+				ref={blockRef}
 				// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- upstream's preview is a Tab stop so the keyboard can scroll it
 				tabIndex={0}
 				data-question-option-preview=""
@@ -275,6 +291,7 @@ function OptionPreviewBlock({preview}: {preview: OptionPreview})
 	}
 	return (
 		<div
+			ref={blockRef}
 			// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- upstream's preview is a Tab stop so the keyboard can scroll it
 			tabIndex={0}
 			data-question-option-preview=""
@@ -322,6 +339,14 @@ function InlineQuestionCard({
 {
 	const otherRef = useRef<HTMLTextAreaElement>(null);
 	const cardRootRef = useRef<HTMLDivElement>(null);
+	const focusCard = useCallback(() =>
+	{
+		cardRootRef.current?.focus(
+			{
+				preventScroll: true,
+			},
+		);
+	}, []);
 	const hotkeyRef = useRef<(() => void) | null>(null);
 	const refocusRef = useRef(false);
 	useApprovalHotkey(cardRootRef, hotkeyRef);
@@ -559,7 +584,7 @@ function InlineQuestionCard({
 							/>
 							{/* Upstream checks only selected[0]; the local draft keeps Other apart. */}
 							{preview !== undefined && draft.selected[0] === optionIndex && (
-								<OptionPreviewBlock preview={preview} />
+								<OptionPreviewBlock preview={preview} focusCard={focusCard} />
 							)}
 						</Fragment>
 					))}
