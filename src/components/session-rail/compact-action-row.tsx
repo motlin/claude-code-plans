@@ -3,6 +3,7 @@ import {useId} from "react";
 import {COMPACT_DISABLED_REASON, type CompactActionState} from "../../lib/compact-action";
 import {cdsButtonClass} from "../ui/cds-button";
 import {DisabledReason} from "../ui/disabled-reason";
+import {OverflowTooltip} from "../ui/overflow-tooltip";
 
 const COMPACT_BUTTON_CLASS = `${cdsButtonClass("secondary", "xs")} min-w-0`;
 
@@ -32,8 +33,8 @@ export function CompactActionRow({
 			className={`flex min-h-[20px] items-center gap-sm ${inset} py-xs text-footnote`}
 		>
 			{hint !== null && (
-				<span id={hintId} className="min-w-0 flex-1 truncate text-secondary">
-					{hint}
+				<span id={hintId} className="flex min-w-0 flex-1 text-secondary">
+					<OverflowTooltip className="min-w-0 flex-1">{hint}</OverflowTooltip>
 				</span>
 			)}
 			<DisabledReason
