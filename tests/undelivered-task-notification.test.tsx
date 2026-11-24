@@ -362,7 +362,7 @@ describe("undelivered background-task notifications", () =>
 					},
 					{
 						text: "1 failed",
-						className: "whitespace-nowrap text-danger-ink",
+						className: "whitespace-nowrap text-danger",
 					},
 				],
 			},
@@ -401,7 +401,7 @@ describe("undelivered background-task notifications", () =>
 				spans: [
 					{
 						text: "Background command failed",
-						className: "text-body shrink-0 text-danger-ink",
+						className: "text-body shrink-0 text-danger",
 						title: null,
 					},
 					{

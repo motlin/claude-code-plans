@@ -2403,7 +2403,7 @@ function BackgroundNoticeRow({
 					took {formatElapsed(Math.round(durationMs / 1000))}
 				</span>
 			)}
-			{status === "failed" && <span className="shrink-0 text-danger-ink">Failed</span>}
+			{status === "failed" && <span className="shrink-0 text-danger">Failed</span>}
 			{status === "stopped" && <span className="shrink-0 text-secondary">Stopped</span>}
 		</>
 	);

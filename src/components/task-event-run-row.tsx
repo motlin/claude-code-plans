@@ -89,7 +89,7 @@ function SingleEvent({event}: {event: TaskEvent})
 		<>
 			{event.phrase === undefined ? (
 				<>
-					<span className={`text-body shrink-0 ${failed ? "text-danger-ink" : INK}`}>
+					<span className={`text-body shrink-0 ${failed ? "text-danger" : INK}`}>
 						Background {NOTICE_NOUNS[event.kind][0]} {event.status}
 					</span>
 					{event.description !== "" && (
@@ -120,11 +120,11 @@ export function NoticeParts({parts}: {parts: readonly NoticePart[]})
 	const [lead, ...rest] = parts;
 	return (
 		<>
-			<span className={lead?.danger === true ? "text-danger-ink" : undefined}>{lead?.text}</span>
+			<span className={lead?.danger === true ? "text-danger" : undefined}>{lead?.text}</span>
 			{rest.map((part) => (
 				<React.Fragment key={part.key}>
 					<span>, </span>
-					<span className={part.danger ? "whitespace-nowrap text-danger-ink" : "whitespace-nowrap"}>
+					<span className={part.danger ? "whitespace-nowrap text-danger" : "whitespace-nowrap"}>
 						{part.text}
 					</span>
 				</React.Fragment>

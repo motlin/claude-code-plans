@@ -878,7 +878,7 @@ describe("task notifications in the transcript", () =>
 					},
 					{
 						text: "Failed",
-						className: "shrink-0 text-danger-ink",
+						className: "shrink-0 text-danger",
 					},
 				],
 				title: null,
@@ -956,7 +956,7 @@ describe("task notifications in the transcript", () =>
 					},
 					{
 						text: "Failed",
-						className: "shrink-0 text-danger-ink",
+						className: "shrink-0 text-danger",
 					},
 				],
 				title: null,
@@ -1342,7 +1342,7 @@ describe("task notifications in the transcript", () =>
 					},
 					{
 						text: "Failed",
-						className: "shrink-0 text-danger-ink",
+						className: "shrink-0 text-danger",
 					},
 				],
 				oldLabel: false,
@@ -1985,7 +1985,7 @@ describe("idle-period background command failures", () =>
 		expect(
 			{
 				text: row?.textContent,
-				danger: [...(row?.querySelectorAll(".text-danger-ink") ?? [])].map((part) => part.textContent),
+				danger: [...(row?.querySelectorAll(".text-danger") ?? [])].map((part) => part.textContent),
 			},
 		).toStrictEqual(
 			{
@@ -2436,7 +2436,7 @@ describe("a run of notices inside an expanded group", () =>
 					},
 					{
 						text: "1 failed",
-						className: "whitespace-nowrap text-danger-ink",
+						className: "whitespace-nowrap text-danger",
 					},
 				],
 			},
