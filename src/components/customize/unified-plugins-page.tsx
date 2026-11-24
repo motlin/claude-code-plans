@@ -43,11 +43,10 @@ const KIND_WORDS: Record<UnifiedPluginKind, string> =
  * skills and plugins together by state (Needs attention, Active, Not active), narrowed by a Type filter
  * (All / Connectors / Skills) and a "Filter your plugins" field. Rows open the existing Customize details.
  */
-export function UnifiedPluginsPage()
+export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: (q: string) => void})
 {
 	const go = useCustomizeGo();
 	const [type, setType] = useState<UnifiedPluginsType>("all");
-	const [q, setQ] = useState("");
 	const skills = useQuery(customizeSkillsQueryOptions);
 	const servers = useQuery(customizeMcpServersQueryOptions);
 	const claudeAi = useQuery(customizeClaudeAiConnectorsQueryOptions);

@@ -248,7 +248,7 @@ import {Shortcut, WIDE_KEYCAP_CLASS} from "./ui/shortcut";
 import {Spinner} from "./ui/spinner";
 import {ArchivedBadge} from "./archived-badge";
 import {Tooltip} from "./ui/tooltip";
-import {useOpenCustomize} from "./customize/open-customize";
+import {useOpenPluginsPage} from "./customize/open-customize";
 import {useOpenSettings} from "./settings/open-settings";
 import {loadSettingsDialog} from "./settings/settings-dialog-loader";
 import {preloadCustomizeDialogPanel} from "./settings/customize-dialog-panel-loader";
@@ -1548,7 +1548,7 @@ function PalettePopup({
 {
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
-	const openCustomize = useOpenCustomize();
+	const openPluginsPage = useOpenPluginsPage();
 	const look = useFizzyLake("color") ? "fizzy" : "base";
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const cardRef = useRef<HTMLDivElement>(null);
@@ -2720,7 +2720,7 @@ function PalettePopup({
 		});
 	}
 
-	// A settings member opens its tab; a customize member its Yours list. Both are hash changes over the current
+	// A settings member opens its tab; a customize member the unified Plugins page. Both are hash changes over the current
 	// page, so an open Settings dialog switches section in place.
 	// Upstream `m7(…, "dialog")`: the dialog opens 100ms after the palette closes, noted so the palette's exit copy
 	// hands its scrim to the incoming backdrop.
@@ -2729,7 +2729,7 @@ function PalettePopup({
 		runAfterOverlayDelay(() =>
 		{
 			if (member.kind === "settings") openSettings(member.tab);
-			else openCustomize(member.section);
+			else openPluginsPage();
 		}, "dialog");
 	}
 

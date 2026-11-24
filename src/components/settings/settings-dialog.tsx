@@ -20,10 +20,10 @@ import {customizeSectionLabels} from "../../lib/schema-choices";
 import
 {
 	type CustomizeSection,
-	customizeHash,
 	isPluginsPageHash,
 	parseCustomizePage,
 	PLUGINS_PAGE_HASH,
+	redirectsToPluginsPage,
 	parseSettingsHash,
 	settingsHash,
 	type SettingsTab,
@@ -354,6 +354,13 @@ export function SettingsDialog()
 		[navigate],
 	);
 
+	// Upstream's unified plugins UI replaces every section's Yours list hash with the one Plugins page.
+	const redirect = redirectsToPluginsPage(hash);
+	useEffect(() =>
+	{
+		if (redirect) navigateHash(PLUGINS_PAGE_HASH, true);
+	}, [redirect, navigateHash]);
+
 	// A Customize "+N more" from Settings search: the section's header search starts on this query (upstream panelSearchSeed).
 	const [customizeSeed, setCustomizeSeed] = useState<
 	{
@@ -467,11 +474,11 @@ export function SettingsDialog()
 		const [first] = row.members;
 		if (first.kind === "settings") selectTab(first.tab);
 		// Upstream's unified plugins UI: the Plugins row opens the one "Your plugins" page.
-		else if (!isPluginsPageHash(hash)) navigateHash(PLUGINS_PAGE_HASH, true);
+		else if (!isPluginsPageHash(hash) && !redirect) navigateHash(PLUGINS_PAGE_HASH, true);
 	};
 
 	// Upstream's search select: a settings row opens its tab and flashes the row; a Customize row opens its
-	// detail (or its section, like a nav click); a Customize "+N more" opens the section's Yours list seeded.
+	// detail (or the Plugins page, like a nav click); a Customize "+N more" opens the Plugins page with its filter seeded.
 	const selectSearchResult = (choice: SettingsSearchChoice) =>
 	{
 		if (choice.kind === "tab")
@@ -487,28 +494,10 @@ export function SettingsDialog()
 					query: choice.seed,
 				},
 			);
-			navigateHash(
-				customizeHash(
-					{
-						section: choice.section,
-						view: "yours",
-					},
-				),
-				customize === null,
-			);
+			navigateHash(PLUGINS_PAGE_HASH, customize === null);
 			return;
 		}
-		navigateHash(
-			choice.target === undefined
-				? customizeHash(
-						{
-							section: choice.section,
-							view: "discover",
-						},
-					)
-				: targetHash(choice.target),
-			customize === null,
-		);
+		navigateHash(choice.target === undefined ? PLUGINS_PAGE_HASH : targetHash(choice.target), customize === null);
 	};
 
 	const closeButton = (
@@ -548,7 +537,6 @@ export function SettingsDialog()
 			) : (
 				<CustomizeDialogPanel
 					location={shownCustomize}
-					pluginsPage={isPluginsPageHash(deferredOpen ? deferredHash : hash)}
 					onNavigate={navigateHash}
 					searchSeed={customizeSeed}
 					onSeedConsumed={consumeCustomizeSeed}

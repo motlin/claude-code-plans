@@ -1837,9 +1837,9 @@ describe("SettingsDialog local tabs", () =>
 		);
 	});
 
-	it("opens Skills inside the dialog by hash with the Yours/Discover control, the Plugins row current", async () =>
+	it("opens Skills Discover inside the dialog by hash with the Yours/Discover control, the Plugins row current", async () =>
 	{
-		const router = await renderAt("/#customize/skills/yours");
+		const router = await renderAt("/#customize/skills/discover");
 
 		const views = await screen.findByRole(
 			"radiogroup",
@@ -1861,12 +1861,12 @@ describe("SettingsDialog local tabs", () =>
 				location:
 				{
 					pathname: "/",
-					hash: "customize/skills/yours",
+					hash: "customize/skills/discover",
 				},
 				current: ["Plugins"],
 				views: [
-					["Yours", "true"],
-					["Discover", "false"],
+					["Yours", "false"],
+					["Discover", "true"],
 				],
 			},
 		);
@@ -1874,7 +1874,7 @@ describe("SettingsDialog local tabs", () =>
 
 	it("clears a non-empty Customize search on Escape without closing the dialog, and closes it on a second Escape, as upstream does", async () =>
 	{
-		const router = await renderAt("/#customize/skills/yours");
+		const router = await renderAt("/#customize/skills/discover");
 		fireEvent.click(
 			await screen.findByRole(
 				"button",
@@ -1941,7 +1941,7 @@ describe("SettingsDialog local tabs", () =>
 					location:
 					{
 						pathname: "/",
-						hash: "customize/skills/yours",
+						hash: "customize/skills/discover",
 					},
 				},
 				afterSecond:
@@ -1956,7 +1956,7 @@ describe("SettingsDialog local tabs", () =>
 	it("keeps the always-visible ≥768px Customize field on Escape: the first clears it, the second closes the dialog", async () =>
 	{
 		stubBrowser([SETTINGS_WIDE_QUERY]);
-		await renderAt("/#customize/skills/yours");
+		await renderAt("/#customize/skills/discover");
 		const input = await screen.findByTestId<HTMLInputElement>("customize-header-search");
 		fireEvent.change(
 			input,
@@ -2005,7 +2005,7 @@ describe("SettingsDialog local tabs", () =>
 	it("clears the Customize search when the nav switches section, as upstream does", async () =>
 	{
 		stubBrowser([SETTINGS_WIDE_QUERY]);
-		const router = await renderAt("/#customize/skills/yours");
+		const router = await renderAt("/#customize/skills/discover");
 		fireEvent.change(
 			await screen.findByTestId<HTMLInputElement>("customize-header-search"),
 			{
@@ -2055,7 +2055,7 @@ describe("SettingsDialog local tabs", () =>
 
 	it("opens the narrow Customize search on ⌘F inside the dialog with a fine pointer, as upstream does", async () =>
 	{
-		await renderAt("/#customize/skills/yours");
+		await renderAt("/#customize/skills/discover");
 		const button = await screen.findByRole(
 			"button",
 			{
@@ -2093,7 +2093,7 @@ describe("SettingsDialog local tabs", () =>
 	it("leaves ⌘F to the browser on a coarse pointer", async () =>
 	{
 		stubBrowser(["(pointer: coarse)"]);
-		await renderAt("/#customize/skills/yours");
+		await renderAt("/#customize/skills/discover");
 		const button = await screen.findByRole(
 			"button",
 			{
@@ -2125,9 +2125,9 @@ describe("SettingsDialog local tabs", () =>
 		);
 	});
 
-	it("switches a customize section to Discover through the hash", async () =>
+	it("switches Discover to Yours, the unified Plugins page, through the hash", async () =>
 	{
-		const router = await renderAt("/#customize/plugins/yours");
+		const router = await renderAt("/#customize/plugins/discover");
 		const views = await screen.findByRole(
 			"radiogroup",
 			{
@@ -2139,26 +2139,63 @@ describe("SettingsDialog local tabs", () =>
 			within(views).getByRole(
 				"radio",
 				{
-					name: "Discover",
+					name: "Yours",
 				},
 			),
 		);
 
+		await screen.findByRole(
+			"heading",
+			{
+				level: 2,
+				name: "Your plugins",
+			},
+		);
 		await waitFor(() =>
 		{
-			expect(location(router)).toStrictEqual(
-				{
-					pathname: "/",
-					hash: "customize/plugins",
-				},
-			);
+			expect(`${router.history.length}:${router.state.location.hash}`).toBe("1:settings/plugins/yours");
 		});
 		expect(currentTabs()).toStrictEqual(["Plugins"]);
 	});
 
-	it("opens Discover for a bare #customize/<section> hash, as upstream does", async () =>
+	it.each(["/#customize/skills", "/#customize/skills/yours", "/#customize/connectors/yours", "/#customize/plugins"])(
+		"replaces the list hash %s with the unified Plugins page, as upstream does",
+		async (entry) =>
+		{
+			const router = await renderAt(entry);
+			await screen.findByRole(
+				"heading",
+				{
+					level: 2,
+					name: "Your plugins",
+				},
+			);
+
+			await waitFor(() =>
+			{
+				expect(
+					{
+						entry: `${router.history.length}:${router.state.location.hash}`,
+						current: currentTabs(),
+						tablists: screen.queryAllByRole("tablist").map((list) => list.getAttribute("aria-label")),
+						// Upstream's perf anchor wraps the Customize pane too.
+						panelRegions: document.querySelectorAll('[data-perf-region="settings_panel"]').length,
+					},
+				).toStrictEqual(
+					{
+						entry: "1:settings/plugins/yours",
+						current: ["Plugins"],
+						tablists: [],
+						panelRegions: 1,
+					},
+				);
+			});
+		},
+	);
+
+	it("opens Discover on an explicit #customize/<section>/discover hash, without the section tablist", async () =>
 	{
-		await renderAt("/#customize/skills");
+		await renderAt("/#customize/skills/discover");
 		const views = await screen.findByRole(
 			"radiogroup",
 			{
@@ -2172,16 +2209,17 @@ describe("SettingsDialog local tabs", () =>
 					radio.textContent,
 					radio.getAttribute("aria-checked"),
 				]),
-				// Upstream's perf anchor wraps the Customize pane too.
-				panelRegions: document.querySelectorAll('[data-perf-region="settings_panel"]').length,
+				tablists: screen.queryAllByRole("tablist").map((list) => list.getAttribute("aria-label")),
+				heading: document.querySelector("[data-customize-dialog-pane] h2")?.textContent,
 			},
 		).toStrictEqual(
 			{
+				heading: "Skills",
 				views: [
 					["Yours", "false"],
 					["Discover", "true"],
 				],
-				panelRegions: 1,
+				tablists: [],
 			},
 		);
 	});
@@ -2227,36 +2265,6 @@ describe("SettingsDialog local tabs", () =>
 				current: ["Plugins"],
 			},
 		);
-	});
-
-	it("replaces another customize section with the unified Plugins page from the Plugins row", async () =>
-	{
-		const router = await renderAt("/#customize/connectors/yours");
-		await screen.findByRole(
-			"heading",
-			{
-				level: 2,
-				name: "Connectors",
-			},
-		);
-
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Plugins",
-				},
-			),
-		);
-
-		await screen.findByRole(
-			"heading",
-			{
-				level: 2,
-				name: "Your plugins",
-			},
-		);
-		expect(`${router.history.length}:${router.state.location.hash}`).toBe("1:settings/plugins/yours");
 	});
 
 	it.each(["/#customize/bogus", "/#customize/skills/mine", "/#customize"])(
@@ -2320,32 +2328,8 @@ describe("SettingsDialog local tabs", () =>
 			},
 		).toStrictEqual(
 			{
-				href: "#customize/skills/yours",
+				href: "#settings/plugins/yours",
 				beforeMessage: true,
-			},
-		);
-	});
-
-	it("opens Connectors without a Yours/Discover control", async () =>
-	{
-		await renderAt("/#customize/connectors/yours");
-		// The empty search sits collapsed behind its magnifier.
-		await screen.findByRole(
-			"button",
-			{
-				name: "Search",
-			},
-		);
-
-		expect(
-			{
-				current: currentTabs(),
-				views: screen.queryByRole("radiogroup"),
-			},
-		).toStrictEqual(
-			{
-				current: ["Plugins"],
-				views: null,
 			},
 		);
 	});
@@ -2371,9 +2355,11 @@ describe("SettingsDialog local tabs", () =>
 			allowedTools: [],
 			tree: [],
 		};
-		const router = await renderAt("/#customize/skills/yours", (queryClient) =>
+		const router = await renderAt("/#settings/plugins/yours", (queryClient) =>
 		{
 			queryClient.setQueryData(customizeSkillsQueryOptions.queryKey, [skill]);
+			queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
+			queryClient.setQueryData(pluginsQueryOptions.queryKey, []);
 			queryClient.setQueryData(customizeSkillDetailQueryOptions(skill.id).queryKey, detail);
 		});
 
@@ -2420,7 +2406,7 @@ describe("SettingsDialog local tabs", () =>
 					hash: "customize/skills/yours/id/personal%3Afoo",
 				},
 				current: ["Plugins"],
-				back: "#customize/skills/yours",
+				back: "#settings/plugins/yours",
 				tabs: [
 					["Overview", "#customize/skills/yours/id/personal%3Afoo", "page"],
 					["Contents · 0", "#customize/skills/yours/id/personal%3Afoo/contents", null],
@@ -2594,9 +2580,11 @@ describe("SettingsDialog local tabs", () =>
 			mtime: 0,
 			enabled: true,
 		};
-		await renderAt("/#customize/skills/yours", (queryClient) =>
+		await renderAt("/#settings/plugins/yours", (queryClient) =>
 		{
 			queryClient.setQueryData(customizeSkillsQueryOptions.queryKey, [skill]);
+			queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
+			queryClient.setQueryData(pluginsQueryOptions.queryKey, []);
 		});
 		const row = await screen.findByRole(
 			"button",
@@ -2673,19 +2661,10 @@ describe("SettingsDialog local tabs", () =>
 					"HEADER",
 					"mx-auto w-full max-w-4xl px-5 flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 max-md:pt-3",
 				],
-				titleGroup: "flex min-w-0 items-center gap-4",
-				srTitle: '<h2 class="sr-only">Skills</h2>',
-				tablist: [
-					[
-						"Customize",
-						"flex items-center font-sans [&>[role=tab]:first-child]:before:start-0 [&>[role=tab]:last-child]:before:end-0 -ms-3",
-						[
-							["Connectors", "false", "-1"],
-							["Skills", "true", "0"],
-							["Plugins", "false", "-1"],
-						],
-					],
-				],
+				titleGroup:
+					"relative inline-flex h-8 w-fit shrink-0 items-stretch rounded-r6 bg-[var(--settings-segmented-track)] p-px font-sans",
+				srTitle: '<h2 class="sr-only">Your plugins</h2>',
+				tablist: [],
 				visibleTitle: null,
 				controls: "ms-auto flex min-w-0 items-center justify-end gap-2",
 				spacer: ["true", "shrink-0 h-4"],
@@ -2697,164 +2676,6 @@ describe("SettingsDialog local tabs", () =>
 				sharedScroller: null,
 			},
 		);
-	});
-
-	it("names each Customize section's panel with an sr-only h2 and selects its header tab", async () =>
-	{
-		await renderAt("/#customize/connectors/yours");
-		const dialog = await screen.findByRole(
-			"dialog",
-			{
-				name: "Settings",
-			},
-		);
-		const shown = () =>
-		{
-			const tabs = within(dialog).getByRole(
-				"tablist",
-				{
-					name: "Customize",
-				},
-			);
-			return {
-				heading: dialog.querySelector("[data-customize-dialog-pane] h2")?.textContent,
-				selected: within(tabs)
-					.getAllByRole("tab")
-					.filter((tab) => tab.getAttribute("aria-selected") === "true")
-					.map((tab) => tab.textContent),
-			};
-		};
-		await waitFor(() =>
-		{
-			expect(shown()).toStrictEqual(
-				{
-					heading: "Connectors",
-					selected: ["Connectors"],
-				},
-			);
-		});
-		fireEvent.click(
-			within(
-				within(dialog).getByRole(
-					"tablist",
-					{
-						name: "Customize",
-					},
-				),
-			).getByRole(
-				"tab",
-				{
-					name: "Plugins",
-				},
-			),
-		);
-		await waitFor(() =>
-		{
-			expect(shown()).toStrictEqual(
-				{
-					heading: "Plugins",
-					selected: ["Plugins"],
-				},
-			);
-		});
-	});
-
-	// Upstream's header tabs replace the hash with the bare section (#customize/skills) and keep the Plugins row current.
-	it("switches Customize sections from the header tabs, replacing the entry, with the Plugins row still current", async () =>
-	{
-		const router = await renderAt("/#customize/plugins/yours");
-		const tabs = await screen.findByRole(
-			"tablist",
-			{
-				name: "Customize",
-			},
-		);
-
-		fireEvent.click(
-			within(tabs).getByRole(
-				"tab",
-				{
-					name: "Skills",
-				},
-			),
-		);
-
-		await screen.findByRole(
-			"heading",
-			{
-				level: 2,
-				name: "Skills",
-			},
-		);
-		expect(
-			{
-				entry: `${router.history.length}:${router.state.location.hash}`,
-				current: currentTabs(),
-			},
-		).toStrictEqual(
-			{
-				entry: "1:customize/skills",
-				current: ["Plugins"],
-			},
-		);
-	});
-
-	it("moves focus between the Customize header tabs with the arrow keys", async () =>
-	{
-		await renderAt("/#customize/connectors/yours");
-		const tabs = await screen.findByRole(
-			"tablist",
-			{
-				name: "Customize",
-			},
-		);
-		const [connectors, skills, plugins] = ["Connectors", "Skills", "Plugins"].map((name) =>
-			within(tabs).getByRole(
-				"tab",
-				{
-					name,
-				},
-			),
-		);
-
-		connectors?.focus();
-		fireEvent.keyDown(
-			within(tabs).getByRole(
-				"tab",
-				{
-					name: "Connectors",
-				},
-			),
-			{
-				key: "ArrowRight",
-			},
-		);
-		const afterRight = document.activeElement;
-		fireEvent.keyDown(
-			within(tabs).getByRole(
-				"tab",
-				{
-					name: "Skills",
-				},
-			),
-			{
-				key: "ArrowLeft",
-			},
-		);
-		const afterLeft = document.activeElement;
-		fireEvent.keyDown(
-			within(tabs).getByRole(
-				"tab",
-				{
-					name: "Connectors",
-				},
-			),
-			{
-				key: "ArrowLeft",
-			},
-		);
-
-		expect([afterRight, afterLeft, document.activeElement]).toStrictEqual([skills, connectors, plugins]);
 	});
 
 	it("closes the dialog from the top row's Close button while a Customize section is open", async () =>

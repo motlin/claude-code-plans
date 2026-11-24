@@ -1,16 +1,7 @@
 import {useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
 import {ArrowDownUp, Search, SlidersHorizontal} from "lucide-react";
-import
-{
-	type KeyboardEvent as ReactKeyboardEvent,
-	type ReactNode,
-	type RefObject,
-	useEffect,
-	useEffectEvent,
-	useRef,
-	useState,
-} from "react";
+import {type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState} from "react";
 import {customizeDiscoverQueryOptions} from "../../lib/api/customize";
 import {PHONE_SHEET_QUERY, SETTINGS_WIDE_QUERY, useCoarsePointer, useMediaQuery} from "../../lib/use-phone-sheet";
 import {SegmentedControl} from "../settings/segmented-control";
@@ -51,76 +42,8 @@ interface CustomizeHeaderProps
 	search: CustomizeSearch;
 	/** Applies a change to the search state; an `undefined` value clears that key. */
 	onSearchChange: (patch: Partial<CustomizeSearch>) => void;
-	/** Inside the Settings dialog: upstream's pane header, a Connectors | Skills | Plugins tab strip in place of the H1. */
+	/** Inside the Settings dialog: upstream's pane header, with no H1 or section tabs. */
 	embedded?: boolean;
-	/** Embedded only: a header tab was chosen. */
-	onSectionSelect?: (section: CustomizeSectionConfig["id"]) => void;
-}
-
-/**
- * Upstream's dialog Customize header tab order (Connectors, Skills, Plugins), kept while the nav row they share
- * leads with Plugins.
- */
-const DIALOG_TAB_SECTIONS = (["connectors", "skills", "plugins"] as const).flatMap((id) =>
-	CUSTOMIZE_SECTIONS.filter((config) => config.id === id),
-);
-
-/**
- * Upstream's dialog Customize header tabs: a cds Tabs list (`aria-label=Customize`, `-ml-pad-md`) of the Customize
- * row's members, with roving focus on the arrow keys. A tab replaces the hash, so the nav's Plugins row stays current.
- */
-function DialogSectionTabs({
-	current,
-	onSelect,
-}: {
-	current: CustomizeSectionConfig["id"];
-	onSelect: ((section: CustomizeSectionConfig["id"]) => void) | undefined;
-})
-{
-	const listRef = useRef<HTMLDivElement>(null);
-	const moveFocus = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) =>
-	{
-		const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-		if (step === 0) return;
-		event.preventDefault();
-		const tabs = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])];
-		tabs[(index + step + tabs.length) % tabs.length]?.focus();
-	};
-	return (
-		<div data-cds="Tabs" data-orientation="horizontal" data-activation-direction="none">
-			<div className="contents">
-				<div data-cds-part="scroll-pager-scroller" className="contents">
-					<div ref={listRef} role="tablist" aria-label="Customize" className={`${CDS_TAB_LIST_CLASS} -ms-3`}>
-						{DIALOG_TAB_SECTIONS.map((tab, index) =>
-						{
-							const active = tab.id === current;
-							return (
-								<button
-									key={tab.id}
-									type="button"
-									role="tab"
-									aria-selected={active}
-									data-active={active ? "" : undefined}
-									tabIndex={active ? 0 : -1}
-									onClick={() =>
-									{
-										if (!active) onSelect?.(tab.id);
-									}}
-									onKeyDown={(event) =>
-									{
-										moveFocus(event, index);
-									}}
-									className={CDS_TAB_CLASS}
-								>
-									{tab.label}
-								</button>
-							);
-						})}
-					</div>
-				</div>
-			</div>
-		</div>
-	);
 }
 
 /**
@@ -132,7 +55,6 @@ export function CustomizeHeader({
 	search,
 	onSearchChange: updateSearch,
 	embedded = false,
-	onSectionSelect,
 }: CustomizeHeaderProps)
 {
 	// Upstream's dialog keeps Filter and Sort live over its unified results; the page still disables them.
@@ -168,7 +90,6 @@ export function CustomizeHeader({
 					embedded ? "flex min-w-0 items-center gap-4" : "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
 				}
 			>
-				{embedded && <DialogSectionTabs current={section.id} onSelect={onSectionSelect} />}
 				{!embedded && (
 					<nav aria-label="Customize" className="flex shrink-0 items-center">
 						{/* Upstream's cds Tabs root > contents > scroll-pager scroller > tablist; route Links stand in for its buttons. */}

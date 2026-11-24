@@ -44,7 +44,7 @@ import
 } from "../src/lib/api/plugins";
 import {routeOptions} from "../src/components/customize/customize-navigation";
 import {PHONE_SHEET_QUERY, SETTINGS_WIDE_QUERY} from "../src/lib/use-phone-sheet";
-import {parseCustomizeHash} from "../src/lib/settings-hash";
+import {parseCustomizePage} from "../src/lib/settings-hash";
 import {Route as CustomizeLayoutRoute} from "../src/routes/customize";
 import {Route as CustomizeConnectorsRoute} from "../src/routes/customize.connectors";
 import {Route as CustomizePluginsRoute} from "../src/routes/customize.plugins";
@@ -2650,7 +2650,7 @@ describe("unified search hit rows", () =>
 
 	it("lays resting rows out at the dialog's comfortable density: 28px list gaps, 16px row gaps, 12px padding", async () =>
 	{
-		await renderDialogPanel("#customize/skills/yours");
+		await renderDialogPanel("settings/plugins/yours");
 		const row = screen.getAllByTestId("customize-list-row")[0]!;
 		const tile = row.querySelector<HTMLElement>("[data-testid=customize-icon-tile]")!;
 		const section = row.closest("section")!;
@@ -2685,15 +2685,15 @@ describe("unified search hit rows", () =>
 			},
 		).toStrictEqual(
 			{
-				wrapper: ["gap-7"],
+				wrapper: [],
 				list: ["gap-7"],
 				row: ROW,
 				leading: ["gap-4"],
 				tile: TILE,
 				header: "flex min-h-7 items-center gap-xs",
 				h3: "m-0 truncate text-[15px]/[20px] font-[580] text-primary",
-				trailing: ["gap-7"],
-				meta: ["text-footnote", "text-muted-as-secondary"],
+				trailing: ["gap-4"],
+				meta: ["text-muted-as-secondary"],
 			},
 		);
 	});
@@ -2717,7 +2717,7 @@ describe("row focus rings and kebab size", () =>
 
 	it("rings the View overlay and gives the skill and plugin kebabs upstream's 32px text-primary control", async () =>
 	{
-		await renderDialogPanel("#customize/skills/yours");
+		await renderCustomize("/customize/skills");
 		const view = screen.getByRole(
 			"button",
 			{
@@ -2761,7 +2761,7 @@ describe("row focus rings and kebab size", () =>
 	});
 });
 
-/** The Customize panel inside the Settings dialog, with its hash held in local state. */
+/** The Customize panel inside the Settings dialog, with its hash held in local state (list hashes show the Plugins page). */
 async function renderDialogPanel(
 	initialHash: string,
 	{
@@ -2813,7 +2813,7 @@ async function renderDialogPanel(
 	function Harness()
 	{
 		const [hash, setHash] = useState(initialHash);
-		const location = parseCustomizeHash(hash);
+		const location = parseCustomizePage(hash);
 		if (location === null) throw new Error(`Not a customize hash: ${hash}`);
 		return (
 			<CustomizeDialogPanel
@@ -2850,7 +2850,12 @@ async function renderDialogPanel(
 	);
 	await router.load();
 	render(<RouterProvider router={router} />);
-	await screen.findByLabelText("Search");
+	await screen.findAllByRole(
+		"heading",
+		{
+			level: 2,
+		},
+	);
 	return hashes;
 }
 
@@ -2882,7 +2887,7 @@ function unifiedHitKeys(): string[]
 
 describe("unified search in the Settings dialog", () =>
 {
-	it("renders the same unified results in every section and both views, replacing the normal list", async () =>
+	it("renders the same unified results in every Discover section, replacing the normal list", async () =>
 	{
 		const results: Record<
 			string,
@@ -2892,12 +2897,7 @@ describe("unified search in the Settings dialog", () =>
 				hashes: string[];
 			}
 		> = {};
-		for (const hash of [
-			"customize/skills/yours",
-			"customize/connectors/yours",
-			"customize/plugins/yours",
-			"customize/skills/discover",
-		])
+		for (const hash of ["customize/skills/discover", "customize/plugins/discover"])
 		{
 			const hashes = await renderDialogPanel(hash);
 			fireEvent.change(
@@ -2931,17 +2931,15 @@ describe("unified search in the Settings dialog", () =>
 		});
 		expect(results).toStrictEqual(
 			{
-				"customize/skills/yours": expected("customize/skills/yours"),
-				"customize/connectors/yours": expected("customize/connectors/yours"),
-				"customize/plugins/yours": expected("customize/plugins/yours"),
 				"customize/skills/discover": expected("customize/skills/discover"),
+				"customize/plugins/discover": expected("customize/plugins/discover"),
 			},
 		);
 	});
 
 	it("keeps Filter and Sort enabled while searching", async () =>
 	{
-		await renderDialogPanel("customize/skills/yours");
+		await renderDialogPanel("customize/skills/discover");
 		fireEvent.change(
 			openSearch(),
 			{
@@ -2965,7 +2963,7 @@ describe("unified search in the Settings dialog", () =>
 				.getByRole(
 					"button",
 					{
-						name: "Sort by Last edited",
+						name: "Sort",
 					},
 				)
 				.hasAttribute("disabled"),
@@ -2974,7 +2972,10 @@ describe("unified search in the Settings dialog", () =>
 
 	it("restores the section's normal list when the query is emptied", async () =>
 	{
-		await renderDialogPanel("customize/skills/yours");
+		await renderDialogPanel("customize/skills/discover");
+		const cards = () =>
+			[...document.querySelectorAll("[data-testid=customize-discover-card]")].map((card) => card.textContent);
+		const before = cards();
 		const input = openSearch();
 		fireEvent.change(
 			input,
@@ -2998,12 +2999,14 @@ describe("unified search in the Settings dialog", () =>
 		expect(
 			{
 				unified: screen.queryByTestId("customize-unified-search-results"),
-				rows: screen.getAllByTestId("customize-list-row").map((row) => rowName(row)),
+				cards: cards(),
+				shown: before.length > 0,
 			},
 		).toStrictEqual(
 			{
 				unified: null,
-				rows: ["deploy-checklist", "lint", "pdf"],
+				cards: before,
+				shown: true,
 			},
 		);
 	});
@@ -3054,7 +3057,7 @@ describe("returning to the unified search from an opened hit", () =>
 	it("turns the back link into Search, then restores the query, the expanded section and focus", async () =>
 	{
 		const hashes = await renderDialogPanel(
-			"customize/skills/yours",
+			"customize/skills/discover",
 			{
 				skills: [MCP_SKILL],
 				catalog: MCP_CATALOG,
@@ -3116,11 +3119,11 @@ describe("returning to the unified search from an opened hit", () =>
 		).toStrictEqual(
 			{
 				text: "Search",
-				href: "#customize/skills/yours",
+				href: "#customize/skills/discover",
 				className: BACK_LINK_CLASS,
 				arrow: "lucide lucide-arrow-left size-4 rtl:-scale-x-100",
 				yourSkills: null,
-				hashes: ["customize/skills/yours", "customize/skills/yours/id/personal%3Amcp-builder"],
+				hashes: ["customize/skills/discover", "customize/skills/yours/id/personal%3Amcp-builder"],
 			},
 		);
 
@@ -3150,7 +3153,7 @@ describe("returning to the unified search from an opened hit", () =>
 			},
 		).toStrictEqual(
 			{
-				hashes: ["customize/skills/yours"],
+				hashes: ["customize/skills/discover"],
 				value: "mcp",
 				toggle: "true",
 				moreRows: 13,
@@ -3161,7 +3164,7 @@ describe("returning to the unified search from an opened hit", () =>
 
 	it("restores the query in the section it was typed in after opening a hit from another section", async () =>
 	{
-		const hashes = await renderDialogPanel("customize/connectors/yours");
+		const hashes = await renderDialogPanel("customize/plugins/discover");
 		fireEvent.change(
 			openSearch(),
 			{
@@ -3210,9 +3213,9 @@ describe("returning to the unified search from an opened hit", () =>
 		).toStrictEqual(
 			{
 				hashes: [
-					"customize/connectors/yours",
+					"customize/plugins/discover",
 					"customize/skills/yours/id/personal%3Adeploy-checklist",
-					"customize/connectors/yours",
+					"customize/plugins/discover",
 				],
 				value: "deploy",
 				keys: ["Yours", "deploy-checklist", "More you can add", "Deploy"],
@@ -3223,7 +3226,7 @@ describe("returning to the unified search from an opened hit", () =>
 	it("keeps the Your skills back link when the detail was not opened from a search", async () =>
 	{
 		await renderDialogPanel(
-			"customize/skills/yours",
+			"settings/plugins/yours",
 			{
 				skills: [MCP_SKILL],
 			},
@@ -3263,7 +3266,7 @@ describe("returning to the unified search from an opened hit", () =>
 			},
 		).toStrictEqual(
 			{
-				yourSkills: "#customize/skills/yours",
+				yourSkills: "#settings/plugins/yours",
 				search: null,
 			},
 		);
@@ -3272,7 +3275,7 @@ describe("returning to the unified search from an opened hit", () =>
 	it("forgets the search return once the hit is opened again from the normal list", async () =>
 	{
 		await renderDialogPanel(
-			"customize/skills/yours",
+			"customize/skills/discover",
 			{
 				skills: [MCP_SKILL],
 				catalog: MCP_CATALOG,
@@ -3311,8 +3314,17 @@ describe("returning to the unified search from an opened hit", () =>
 				},
 			),
 		);
+		// Yours is the unified Plugins page, the normal list now.
 		fireEvent.click(
 			screen.getByRole(
+				"radio",
+				{
+					name: "Yours",
+				},
+			),
+		);
+		fireEvent.click(
+			await screen.findByRole(
 				"button",
 				{
 					name: "View mcp-builder",
@@ -3346,7 +3358,7 @@ describe("returning to the unified search from an opened hit", () =>
 			},
 		).toStrictEqual(
 			{
-				yourSkills: "#customize/skills/yours",
+				yourSkills: "#settings/plugins/yours",
 				search: null,
 			},
 		);
@@ -3598,16 +3610,10 @@ describe("retired NoSearchMatches fallback", () =>
 		);
 	});
 
-	it("renders only the unified no-match line for a no-hit query in every dialog section and view", async () =>
+	it("renders only the unified no-match line for a no-hit query in every dialog Discover section", async () =>
 	{
 		const results: Record<string, ReturnType<typeof noMatchState>> = {};
-		for (const hash of [
-			"customize/skills/yours",
-			"customize/skills/discover",
-			"customize/connectors/yours",
-			"customize/plugins/yours",
-			"customize/plugins/discover",
-		])
+		for (const hash of ["customize/skills/discover", "customize/plugins/discover"])
 		{
 			await renderDialogPanel(hash);
 			fireEvent.change(
@@ -3630,10 +3636,7 @@ describe("retired NoSearchMatches fallback", () =>
 		};
 		expect(results).toStrictEqual(
 			{
-				"customize/skills/yours": expected,
 				"customize/skills/discover": expected,
-				"customize/connectors/yours": expected,
-				"customize/plugins/yours": expected,
 				"customize/plugins/discover": expected,
 			},
 		);
@@ -3663,7 +3666,7 @@ describe("customize header search width gate", () =>
 	it("shows upstream's always-visible 256px field at ≥768px, with Clear search only while non-empty", async () =>
 	{
 		stubViewport([SETTINGS_WIDE_QUERY]);
-		await renderDialogPanel("customize/skills/yours");
+		await renderDialogPanel("customize/skills/discover");
 		const input = screen.getByTestId<HTMLInputElement>("customize-header-search");
 		const rest =
 		{
@@ -3785,7 +3788,7 @@ describe("customize header search width gate", () =>
 	it("lets Escape through only once the ≥768px field is empty, and focuses it on / outside a field", async () =>
 	{
 		stubViewport([SETTINGS_WIDE_QUERY]);
-		await renderDialogPanel("customize/skills/yours");
+		await renderDialogPanel("customize/skills/discover");
 		const input = screen.getByTestId<HTMLInputElement>("customize-header-search");
 		const escapes: string[] = [];
 		const onKeyDown = (event: KeyboardEvent) =>
@@ -3859,7 +3862,7 @@ describe("customize header search width gate", () =>
 	it("collapses to the Search icon button below 768px, expanding into upstream's untagged w-64 field", async () =>
 	{
 		stubViewport([]);
-		await renderDialogPanel("customize/skills/yours");
+		await renderDialogPanel("customize/skills/discover");
 		const collapsed =
 		{
 			button:
@@ -3969,7 +3972,7 @@ describe("customize header search width gate", () =>
 	it("narrows the expanded field to w-48 below 640px", async () =>
 	{
 		stubViewport([PHONE_SHEET_QUERY]);
-		await renderDialogPanel("customize/skills/yours");
+		await renderDialogPanel("customize/skills/discover");
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -3991,26 +3994,33 @@ describe("customize header search width gate", () =>
 
 describe("customize first-run card in the dialog", () =>
 {
-	it("opens Skills Discover from the Discover skills button", async () =>
+	it("opens Plugins Discover from the unified page's Discover plugins button", async () =>
 	{
 		const hashes = await renderDialogPanel(
-			"customize/skills/yours",
+			"settings/plugins/yours",
 			{
-				skills: EXTRA_SKILLS,
+				skills: [],
+				seed: (queryClient) =>
+				{
+					queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
+				},
 			},
 		);
 		fireEvent.click(
-			screen.getByRole(
+			await screen.findByRole(
 				"button",
 				{
-					name: "Discover skills",
+					name: "Discover plugins",
 				},
 			),
 		);
 		await flush();
-		expect(hashes).toStrictEqual(["customize/skills/yours", "customize/skills"]);
+		expect(hashes).toStrictEqual(["settings/plugins/yours", "customize/plugins/discover"]);
 	});
+});
 
+describe("customize Plugins list read failure", () =>
+{
 	it("shows a Try again notice when the plugins read fails, then the first-run card once a retry finds no plugins", async () =>
 	{
 		const fetchPlugins = vi.fn<typeof fetch>(async () => Promise.resolve(Response.json([])));
@@ -4025,19 +4035,14 @@ describe("customize first-run card in the dialog", () =>
 			),
 		);
 		vi.stubGlobal("fetch", fetchPlugins);
-		const hashes = await renderDialogPanel(
-			"customize/plugins/yours",
-			{
-				seed: (queryClient) =>
+		const router = await renderCustomize("/customize/plugins", SKILLS, (queryClient) =>
+		{
+			queryClient.removeQueries(
 				{
-					queryClient.removeQueries(
-						{
-							queryKey: pluginsQueryOptions.queryKey,
-						},
-					);
+					queryKey: pluginsQueryOptions.queryKey,
 				},
-			},
-		);
+			);
+		});
 		await flush();
 		const notice = screen.getByRole("alert");
 		const failed =
@@ -4097,16 +4102,18 @@ describe("customize first-run card in the dialog", () =>
 			},
 		);
 
-		fireEvent.click(
-			within(card).getByRole(
-				"button",
-				{
-					name: "Discover plugins",
-				},
-			),
-		);
-		await flush();
-		expect(hashes).toStrictEqual(["customize/plugins/yours", "customize/plugins"]);
+		await actAndSettle(() =>
+		{
+			fireEvent.click(
+				within(card).getByRole(
+					"button",
+					{
+						name: "Discover plugins",
+					},
+				),
+			);
+		});
+		expect(router.state.location.searchStr).toBe("?view=discover");
 	});
 });
 
@@ -4135,10 +4142,10 @@ const DEPLOY_FILE: UserCommandFile =
 
 describe("custom command rows", () =>
 {
-	it("opens a command row's detail with its rendered markdown body", async () =>
+	it("opens a command's detail with its rendered markdown body", async () =>
 	{
 		const hashes = await renderDialogPanel(
-			"customize/skills/yours",
+			"customize/skills/yours/id/command%3Aglobal%3Adeploy.md",
 			{
 				commands: DEPLOY_COMMANDS,
 				seed: (queryClient) =>
@@ -4148,14 +4155,6 @@ describe("custom command rows", () =>
 			},
 		);
 
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "View /deploy",
-				},
-			),
-		);
 		const body = await screen.findByText("just deploy");
 
 		expect(
@@ -4178,7 +4177,7 @@ describe("custom command rows", () =>
 			},
 		).toStrictEqual(
 			{
-				hashes: ["customize/skills/yours", "customize/skills/yours/id/command%3Aglobal%3Adeploy.md"],
+				hashes: ["customize/skills/yours/id/command%3Aglobal%3Adeploy.md"],
 				title: "/deploy",
 				byline: "from Global",
 				heading: "Deploy",

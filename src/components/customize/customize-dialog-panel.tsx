@@ -68,8 +68,6 @@ function openedDetail(target: CustomizeTarget):
 interface CustomizeDialogPanelProps
 {
 	location: CustomizeLocation;
-	/** Show upstream's unified Plugins page (`#settings/plugins/yours`) instead of the section list. */
-	pluginsPage?: boolean;
 	/** Moves the dialog to `hash` (without `#`), replacing the history entry when asked. */
 	onNavigate: (hash: string, replace: boolean) => void;
 	/** A query for `section`'s header search, from a Settings search "+N more" (upstream panelSearchSeed). */
@@ -83,8 +81,9 @@ interface CustomizeDialogPanelProps
 }
 
 /**
- * Skills, Connectors and Plugins inside the Settings dialog, as upstream's
- * `#customize/<section>/yours`. The view and open detail live in the hash;
+ * Skills, Connectors and Plugins inside the Settings dialog: the unified Plugins
+ * page (every section's Yours list), each section's Discover, and the details.
+ * The view and open detail live in the hash;
  * Filter and Sort are kept per section for as long as the panel is open. The
  * query is shared: any non-empty one swaps the section body for upstream's
  * unified results, which are the same in every section and view. Like
@@ -93,7 +92,6 @@ interface CustomizeDialogPanelProps
  */
 export default function CustomizeDialogPanel({
 	location,
-	pluginsPage = false,
 	onNavigate,
 	searchSeed = null,
 	onSeedConsumed,
@@ -269,29 +267,28 @@ export default function CustomizeDialogPanel({
 
 	return (
 		<CustomizeNavContext.Provider value={navigator}>
-			{pluginsPage ? (
-				<UnifiedPluginsPage />
+			{location.id === null && location.view === "yours" ? (
+				// Every section's Yours list is upstream's unified Plugins page; a "+N more" seed lands in its filter.
+				<UnifiedPluginsPage
+					q={query}
+					onQChange={(q) =>
+					{
+						setTyped(
+							{
+								section: location.section,
+								query: q,
+							},
+						);
+					}}
+				/>
 			) : location.id === null ? (
 				// Upstream's pane frame: the header stays put and only the list below it scrolls.
 				<div className="flex h-full min-h-0 flex-1 flex-col pt-1">
-					{/* Upstream names the pane with an sr-only h2; the header shows the section tabs instead of a title. */}
+					{/* Upstream names the pane with an sr-only h2. */}
 					<h2 className="sr-only">{section.label}</h2>
 					<CustomizeHeader
 						embedded
 						section={section}
-						onSectionSelect={(next) =>
-						{
-							// Upstream's header tabs replace the hash with the bare section (`#customize/skills`).
-							onNavigate(
-								customizeHash(
-									{
-										section: next,
-										view: "discover",
-									},
-								),
-								true,
-							);
-						}}
 						search={
 							query === ""
 								? search

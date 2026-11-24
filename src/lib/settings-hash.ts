@@ -99,8 +99,8 @@ export function parseCustomizeHash(hash: string): CustomizeLocation | null
 	const [, rawSection, rawView, rawId, rawTab, rawFile] = match;
 	const section = CustomizeSectionSchema.safeParse(rawSection);
 	if (!section.success) return null;
-	// Upstream opens a bare `#customize/<section>` on Discover; Connectors has no local catalog, so it opens Yours.
-	const view = CustomizeViewSchema.safeParse(rawView ?? (section.data === "connectors" ? "yours" : "discover"));
+	// A bare `#customize/<section>` is its Yours list, which upstream's unified plugins UI redirects to the Plugins page.
+	const view = CustomizeViewSchema.safeParse(rawView ?? "yours");
 	if (!view.success) return null;
 	if (view.data === "discover" && section.data === "connectors") return null;
 	const id = rawId === undefined ? null : decodeSegment(rawId);
@@ -127,8 +127,8 @@ function detailTabAllowed(section: CustomizeSection, tab: CustomizeDetailTab): b
 }
 
 /**
- * The hash (without `#`) for a Customize location; omitted fields default to the Yours list. Like upstream, the
- * Discover list writes no view suffix (`customize/skills`); a detail keeps the view segment its id needs.
+ * The hash (without `#`) for a Customize location; omitted fields default to the Yours list. Every section's Yours
+ * list is upstream's unified Plugins page; Discover is `customize/<section>/discover`.
  */
 export function customizeHash({
 	section,
@@ -141,7 +141,7 @@ export function customizeHash({
 	section: CustomizeSection;
 } & Partial<Omit<CustomizeLocation, "section">>): string
 {
-	if (id === null) return view === "discover" ? `customize/${section}` : `customize/${section}/${view}`;
+	if (id === null) return view === "discover" ? `customize/${section}/discover` : PLUGINS_PAGE_HASH;
 	let hash = `customize/${section}/${view}`;
 	hash += `/id/${encodeURIComponent(id)}`;
 	if (tab !== null) hash += `/${tab}`;
@@ -159,8 +159,15 @@ export const PLUGINS_PAGE_LOCATION: CustomizeLocation =
 	file: null,
 };
 
-/** A hash the dialog shows as a Customize page: the unified Plugins page or a `#customize/…` location. */
+/** Whether `hash` is a section's Yours list (`#customize/<section>[/yours]`), which the dialog replaces with the Plugins page. */
+export function redirectsToPluginsPage(hash: string): boolean
+{
+	const location = parseCustomizeHash(hash);
+	return location?.view === "yours" && location.id === null;
+}
+
+/** A hash the dialog shows as a Customize page: the unified Plugins page (or a list redirecting there) or a `#customize/…` detail or Discover. */
 export function parseCustomizePage(hash: string): CustomizeLocation | null
 {
-	return isPluginsPageHash(hash) ? PLUGINS_PAGE_LOCATION : parseCustomizeHash(hash);
+	return isPluginsPageHash(hash) || redirectsToPluginsPage(hash) ? PLUGINS_PAGE_LOCATION : parseCustomizeHash(hash);
 }

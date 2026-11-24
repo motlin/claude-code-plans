@@ -2334,8 +2334,8 @@ describe("settings search Customize rows", () =>
 	it.each<[string, string, string]>([
 		["deep", "enter", "customize/skills/yours/id/personal%3Adeep-research"],
 		["cloud", "hit: Pluginscloudflare", "customize/connectors/yours/id/dXNlcjpjbG91ZGZsYXJl"],
-		["Gmail", "enter", "customize/connectors/yours"],
-		["skills", "hit: PluginsSkills", "customize/plugins"],
+		["Gmail", "enter", "settings/plugins/yours"],
+		["skills", "hit: PluginsSkills", "settings/plugins/yours"],
 	])("opens %j's Customize row (%s) at #%s", async (query, how, hash) =>
 	{
 		const router = await renderAt("/#settings/general", seedCustomize([personalSkill("deep-research")]));
@@ -2476,7 +2476,7 @@ describe("settings search Customize rows", () =>
 		).toStrictEqual(["hit: Plugins", "deep-dive in Plugins", "deep-research in Plugins"]);
 	});
 
-	it("opens Plugins on Yours with the header search seeded from a Customize more row, once", async () =>
+	it("opens the unified Plugins page with its filter seeded from a Customize more row, once", async () =>
 	{
 		const router = await renderAt(
 			"/#settings/general",
@@ -2498,19 +2498,22 @@ describe("settings search Customize rows", () =>
 			),
 		);
 
-		const header = await screen.findByTestId<HTMLInputElement>("customize-header-search");
+		const filter = await screen.findByRole<HTMLInputElement>(
+			"searchbox",
+			{
+				name: "Filter your plugins",
+			},
+		);
 		expect(
 			{
 				hash: router.state.location.hash,
-				header: header.value,
-				unified: screen.queryByTestId("customize-unified-search-results") !== null,
+				filter: filter.value,
 				settingsField: input.value,
 			},
 		).toStrictEqual(
 			{
-				hash: "customize/plugins/yours",
-				header: "re",
-				unified: true,
+				hash: "settings/plugins/yours",
+				filter: "re",
 				settingsField: "",
 			},
 		);
@@ -2529,11 +2532,20 @@ describe("settings search Customize rows", () =>
 			await router.navigate(
 				{
 					to: "/",
-					hash: "customize/plugins/yours",
+					hash: "settings/plugins/yours",
 				},
 			);
 		});
-		expect((await screen.findByTestId<HTMLInputElement>("customize-header-search")).value).toBe("");
+		expect(
+			(
+				await screen.findByRole<HTMLInputElement>(
+					"searchbox",
+					{
+						name: "Filter your plugins",
+					},
+				)
+			).value,
+		).toBe("");
 	});
 
 	it("withholds the sr-only no-match status while skills and plugins load", async () =>

@@ -4,29 +4,13 @@ import {createMemoryHistory, createRootRoute, createRouter, RouterProvider} from
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
-import {useOpenCustomize, useOpenPluginsPage} from "../src/components/customize/open-customize";
+import {useOpenPluginsPage} from "../src/components/customize/open-customize";
 import {PLUGINS_PAGE_HASH} from "../src/lib/settings-hash";
 
 afterEach(() =>
 {
 	cleanup();
 });
-
-function OpenSkills()
-{
-	const openCustomize = useOpenCustomize();
-	return (
-		<button
-			type="button"
-			onClick={() =>
-			{
-				openCustomize("skills");
-			}}
-		>
-			Open
-		</button>
-	);
-}
 
 function OpenPlugins()
 {
@@ -87,21 +71,6 @@ describe("useOpenPluginsPage", () =>
 				pathname: "/",
 				search: "?q=1",
 				hash: PLUGINS_PAGE_HASH,
-				historyLength: 2,
-			},
-		);
-	});
-});
-
-describe("useOpenCustomize", () =>
-{
-	it("opens a Customize section's Yours list over the current page", async () =>
-	{
-		expect(await clickOpen(OpenSkills)).toStrictEqual(
-			{
-				pathname: "/",
-				search: "?q=1",
-				hash: "customize/skills/yours",
 				historyLength: 2,
 			},
 		);

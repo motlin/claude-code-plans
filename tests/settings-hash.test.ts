@@ -5,6 +5,7 @@ import
 	PLUGINS_PAGE_LOCATION,
 	parseCustomizeHash,
 	parseCustomizePage,
+	redirectsToPluginsPage,
 	parseSettingsHash,
 	settingsHash,
 } from "../src/lib/settings-hash";
@@ -123,7 +124,7 @@ describe("parseCustomizeHash", () =>
 			"#customize/skills",
 			{
 				section: "skills",
-				view: "discover",
+				view: "yours",
 				id: null,
 				tab: null,
 				file: null,
@@ -133,13 +134,12 @@ describe("parseCustomizeHash", () =>
 			"#customize/plugins",
 			{
 				section: "plugins",
-				view: "discover",
+				view: "yours",
 				id: null,
 				tab: null,
 				file: null,
 			},
 		],
-		// Local divergence: Connectors has no Discover catalog, so a bare hash opens Yours.
 		[
 			"#customize/connectors",
 			{
@@ -252,21 +252,36 @@ describe("parseCustomizeHash", () =>
 
 describe("parseCustomizePage", () =>
 {
-	it("opens the unified Plugins page for #settings/plugins[/yours] and defers other hashes to parseCustomizeHash", () =>
+	it("opens the unified Plugins page for #settings/plugins[/yours] and every Yours list, deferring the rest to parseCustomizeHash", () =>
 	{
+		const hashes = [
+			"#settings/plugins/yours",
+			"settings/plugins",
+			"#settings/plugins/discover",
+			"#customize/skills/yours",
+			"#customize/connectors",
+			"#customize/skills/discover",
+			"#customize/skills/yours/id/personal%3Afoo",
+		];
 		expect(
-			[
-				"#settings/plugins/yours",
-				"settings/plugins",
-				"#settings/plugins/discover",
-				"#customize/skills/yours",
-			].map(parseCustomizePage),
-		).toStrictEqual([
-			PLUGINS_PAGE_LOCATION,
-			PLUGINS_PAGE_LOCATION,
-			null,
-			parseCustomizeHash("#customize/skills/yours"),
-		]);
+			{
+				pages: hashes.map(parseCustomizePage),
+				redirects: hashes.map(redirectsToPluginsPage),
+			},
+		).toStrictEqual(
+			{
+				pages: [
+					PLUGINS_PAGE_LOCATION,
+					PLUGINS_PAGE_LOCATION,
+					null,
+					PLUGINS_PAGE_LOCATION,
+					PLUGINS_PAGE_LOCATION,
+					parseCustomizeHash("#customize/skills/discover"),
+					parseCustomizeHash("#customize/skills/yours/id/personal%3Afoo"),
+				],
+				redirects: [false, false, false, true, true, false, false],
+			},
+		);
 	});
 });
 
@@ -277,21 +292,21 @@ describe("customizeHash", () =>
 			{
 				section: "skills",
 			},
-			"customize/skills/yours",
+			"settings/plugins/yours",
 		],
 		[
 			{
 				section: "plugins",
 				view: "discover",
 			},
-			"customize/plugins",
+			"customize/plugins/discover",
 		],
 		[
 			{
 				section: "skills",
 				view: "discover",
 			},
-			"customize/skills",
+			"customize/skills/discover",
 		],
 		[
 			{
@@ -323,7 +338,7 @@ describe("customizeHash", () =>
 		expect(customizeHash(location)).toBe(expected);
 	});
 
-	it("round-trips Discover through its suffixless hash", () =>
+	it("round-trips Discover through its /discover hash", () =>
 	{
 		expect(
 			parseCustomizeHash(
