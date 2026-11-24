@@ -105,7 +105,8 @@ function sentReceiptRows(
  * Upstream's `st()` on the card root (gated `__gb__725942835`, on upstream):
  * ArrowDown / ArrowUp move focus one stop through the enabled answers, clamped
  * at both ends; from the root they go to the first / last answer (a repeat is
- * swallowed without moving). A link inside an answer row moves from its row.
+ * swallowed without moving). A link inside an answer row moves from its row; one
+ * inside an option's preview moves from (and ArrowUp back to) the option before it.
  * Modified keys and IME composition pass through; the selection never changes.
  * On a card focus landed on, the root branch waits for a fresh pick.
  */
@@ -118,15 +119,21 @@ export function roveAnswers(event: ReactKeyboardEvent<HTMLDivElement>)
 	const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(`[${ANSWER_ATTR}]:not(:disabled)`));
 	const onRoot = event.target === event.currentTarget;
 	const target = event.target instanceof Element ? event.target : null;
-	const from = target?.matches("a")
-		? target.closest(`[${ANSWER_ROW_ATTR}]`)?.querySelector(`[${ANSWER_ATTR}]`)
-		: target;
+	const preview = target?.matches("a") ? target.closest(".epitaxy-answer-preview") : null;
+	// Upstream's `X()`: a link in a preview that doesn't scroll roves from the answer stop before it,
+	// so ArrowUp lands on that stop itself; a scrolling preview keeps its arrows for scrolling.
+	if (preview && preview.scrollHeight > preview.clientHeight) return;
+	const from = preview
+		? stops.findLast((stop) => stop.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING)
+		: target?.matches("a")
+			? target.closest(`[${ANSWER_ROW_ATTR}]`)?.querySelector(`[${ANSWER_ATTR}]`)
+			: target;
 	const at = stops.findIndex((stop) => stop === from);
 	if (stops.length === 0 || (!onRoot && at === -1)) return;
 	event.preventDefault();
 	if (!onRoot)
 	{
-		stops[at + step]?.focus(
+		stops[preview && step === -1 ? at : at + step]?.focus(
 			{
 				focusVisible: true,
 			},

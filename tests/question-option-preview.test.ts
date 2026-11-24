@@ -161,10 +161,21 @@ describe("HTML previews, as upstream's DOMPurify Oc", () =>
 
 describe("renderPreviewMarkdownToHtml, as upstream's PreviewMarkdown", () =>
 {
-	it("renders URLs and links as plain text", () =>
+	it("renders links as upstream's external TextLink only when the text holds an http(s) URL", () =>
 	{
-		expect(renderPreviewMarkdownToHtml("see https://example.com and [docs](https://example.com/docs)")).toBe(
-			"<p>see https://example.com and docs</p>\n",
+		expect(
+			{
+				bare: renderPreviewMarkdownToHtml("see https://example.com/x and [docs](https://example.com/d)"),
+				unlinked: renderPreviewMarkdownToHtml("https://a.co [rel](y) www.b.co [](https://c.co)"),
+				noUrl: renderPreviewMarkdownToHtml("see [x](y) and www.example.com"),
+			},
+		).toStrictEqual(
+			{
+				bare: '<p>see <a href="https://example.com/x" target="_blank" rel="noreferrer" dir="ltr" data-cds="TextLink" class="cds-reset text-link inline cursor-pointer">https://example.com/x</a> and <a href="https://example.com/d" target="_blank" rel="noreferrer" dir="ltr" data-cds="TextLink" class="cds-reset text-link inline cursor-pointer">docs</a></p>\n',
+				unlinked:
+					'<p><a href="https://a.co" target="_blank" rel="noreferrer" dir="ltr" data-cds="TextLink" class="cds-reset text-link inline cursor-pointer">https://a.co</a> rel www.b.co </p>\n',
+				noUrl: "<p>see x and www.example.com</p>\n",
+			},
 		);
 	});
 

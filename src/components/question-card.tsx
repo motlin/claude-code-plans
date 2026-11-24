@@ -2,6 +2,7 @@ import
 {
 	Fragment,
 	type KeyboardEvent as ReactKeyboardEvent,
+	type MouseEvent as ReactMouseEvent,
 	type RefObject,
 	useEffect,
 	useId,
@@ -245,6 +246,14 @@ function useOptionPreview(value: unknown): OptionPreview | undefined
 	return html && !ready ? undefined : parseOptionPreview(typeof value === "string" ? maskSecrets(value) : value);
 }
 
+/** Upstream's preview link `dn`: a double (or later) click on a link selects its text instead of opening it again. */
+function swallowRepeatLinkClick(event: ReactMouseEvent<HTMLElement>)
+{
+	if (event.detail <= 1 || !(event.target instanceof Element) || event.target.closest("a") === null) return;
+	event.preventDefault();
+	event.stopPropagation();
+}
+
 /** Upstream's `GF`: a text preview as its markdown, an HTML one as sanitized; both a focusable scroll region. */
 function OptionPreviewBlock({preview}: {preview: OptionPreview})
 {
@@ -270,6 +279,7 @@ function OptionPreviewBlock({preview}: {preview: OptionPreview})
 			tabIndex={0}
 			data-question-option-preview=""
 			className={`${PREVIEW_CLASS} flex flex-col gap-2 font-sans text-body`}
+			onClickCapture={swallowRepeatLinkClick}
 		>
 			<div
 				className="[&_pre_code]:!whitespace-pre"

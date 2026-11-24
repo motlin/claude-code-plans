@@ -980,30 +980,89 @@ function getHighlightedMarkdownIt(highlighter: HighlighterCore, options?: Markdo
 	return instance;
 }
 
-let previewInstance: MarkdownIt | null = null;
+const previewInstances:
+{
+	plain?: MarkdownIt;
+	links?: MarkdownIt;
+} = {};
+
+/** Upstream's preview `links` gate (`rn`): a text preview holding an http(s) URL renders its links. */
+const PREVIEW_LINKS_GATE = /https?:\/\//;
+
+/** Upstream's cds `TextLink` an external preview link renders as (dir, data-cds, classes). */
+const PREVIEW_LINK_ATTRS: Array<[string, string]> = [
+	["target", "_blank"],
+	["rel", "noreferrer"],
+	["dir", "ltr"],
+	["data-cds", "TextLink"],
+	["class", "cds-reset text-link inline cursor-pointer"],
+];
+
+/**
+ * Upstream's preview `fn`: `unlinkHref` keeps only http(s) hrefs, and `renderLink` (`un`) draws an empty
+ * label, or a `www.` label pointing at `http:`, as its bare text.
+ */
+function previewLinkKept(href: string | null, text: string): href is string
+{
+	if (href === null || !/^https?:\/\//i.test(href) || text === "") return false;
+	return !(text.startsWith("www.") && href.startsWith("http:"));
+}
 
 /**
  * Upstream's `PreviewMarkdown` (`ask_user_question_preview_markdown`): the shared Markdown with
- * `renderUrlsAsText`, `renderMermaidAsCode` and `flagShowCodeHeader: false`, so URLs and links read
- * as their text and every fence is a bare code block with no header or copy button.
+ * `renderMermaidAsCode` and `flagShowCodeHeader: false`, so every fence is a bare code block with no
+ * header or copy button. Without `links` (`renderUrlsAsText`) URLs and links read as their text; with
+ * them, URLs linkify and http(s) links open in a new tab as a cds `TextLink`.
  */
-function getPreviewMarkdownIt(): MarkdownIt
+function getPreviewMarkdownIt(links: boolean): MarkdownIt
 {
-	if (previewInstance) return previewInstance;
+	const variant = links ? "links" : "plain";
+	const cached = previewInstances[variant];
+	if (cached) return cached;
 	const instance = MarkdownIt(
 		{
 			html: false,
-			linkify: false,
+			linkify: links,
 			typographer: false,
 		},
 	);
 	const renderFence = defined(instance.renderer.rules.fence, "markdown-it fence rule");
 	applyPlugins(instance);
-	instance.core.ruler.disable([ARTIFACT_LINK_TOKEN, PR_CHIP_TOKEN]);
-	instance.renderer.rules["link_open"] = () => "";
-	instance.renderer.rules["link_close"] = () => "";
+	instance.core.ruler.disable(
+		links ? [ARTIFACT_LINK_TOKEN, PR_CHIP_TOKEN, SESSION_CHIP_TOKEN] : [ARTIFACT_LINK_TOKEN, PR_CHIP_TOKEN],
+	);
+	instance.renderer.rules["link_open"] = links
+		? (tokens, idx, options, _env, self) =>
+			{
+				const token = defined(tokens[idx], "link_open token");
+				const closeAt = tokens.findIndex((other, at) => at > idx && other.type === "link_close");
+				const close = defined(tokens[closeAt], "link_close token");
+				const text = tokens
+					.slice(idx + 1, closeAt)
+					.map((child) => child.content)
+					.join("");
+				const href = token.attrGet("href");
+				if (!previewLinkKept(href, text))
+				{
+					close.meta =
+					{
+						unlinked: true,
+					};
+					return "";
+				}
+				for (const [name, value] of PREVIEW_LINK_ATTRS) token.attrSet(name, value);
+				return self.renderToken(tokens, idx, options);
+			}
+		: () => "";
+	instance.renderer.rules["link_close"] = links
+		? (tokens, idx, options, _env, self) =>
+			{
+				const token = defined(tokens[idx], "link_close token");
+				return token.meta === null ? self.renderToken(tokens, idx, options) : "";
+			}
+		: () => "";
 	instance.renderer.rules.fence = renderFence;
-	previewInstance = instance;
+	previewInstances[variant] = instance;
 	return instance;
 }
 
@@ -1011,7 +1070,7 @@ function getPreviewMarkdownIt(): MarkdownIt
 export function renderPreviewMarkdownToHtml(markdown: string): string
 {
 	if (!markdown.trim()) return "";
-	return getPreviewMarkdownIt().render(markdown, toEnv());
+	return getPreviewMarkdownIt(PREVIEW_LINKS_GATE.test(markdown)).render(markdown, toEnv());
 }
 
 /** Render markdown to HTML without syntax highlighting. */

@@ -1729,6 +1729,88 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 		);
 	});
 
+	it("links an http(s) URL in a text preview and roves from a focused link as from its option", () =>
+	{
+		render(
+			<QuestionCard
+				questions={[
+					{
+						question: "Layout?",
+						options: [
+							{
+								label: "Grid",
+								preview: "see https://example.com/x",
+							},
+							{
+								label: "List",
+								preview: "see [x](y)",
+							},
+						],
+					},
+				]}
+				onSubmit={async () =>
+				{
+				}}
+			/>,
+		);
+		const answers = Array.from(document.querySelectorAll<HTMLElement>("[data-question-answer]"));
+		const focusedAfter = (key: string) =>
+		{
+			const link = previews()[0]?.querySelector("a");
+			link?.focus();
+			if (link)
+				fireEvent.keyDown(
+					link,
+					{
+						key,
+					},
+				);
+			return answers.indexOf(document.activeElement as HTMLElement);
+		};
+		const links = Array.from(previews()[0]?.querySelectorAll("a") ?? []).map((link) => (
+		{
+			href: link.getAttribute("href"),
+			target: link.getAttribute("target"),
+			rel: link.getAttribute("rel"),
+		}));
+		const down = focusedAfter("ArrowDown");
+		const up = focusedAfter("ArrowUp");
+		const list = answers[1];
+		if (list) fireEvent.click(list);
+		const unlinked = previews().map((node) => (
+		{
+			links: node.querySelectorAll("a").length,
+			text: node.textContent.trim(),
+		}));
+
+		expect(
+			{
+				links,
+				down,
+				up,
+				unlinked,
+			},
+		).toStrictEqual(
+			{
+				links: [
+					{
+						href: "https://example.com/x",
+						target: "_blank",
+						rel: "noreferrer",
+					},
+				],
+				down: 1,
+				up: 0,
+				unlinked: [
+					{
+						links: 0,
+						text: "see x",
+					},
+				],
+			},
+		);
+	});
+
 	it("lets ArrowDown scroll a focused preview instead of roving", () =>
 	{
 		render(
