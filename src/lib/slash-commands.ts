@@ -128,6 +128,79 @@ export function firstSlashHighlight(items: readonly SlashMenuItem[]): number
 	return stepSlashHighlight(items, -1, 1);
 }
 
+/** Upstream's `SG`: the separators a word-start match may skip. */
+function isWordSeparator(char: string | undefined): boolean
+{
+	return char === "-" || char === "_";
+}
+
+/** Upstream's `yi`: `query` matches the start of `text`, where a separator in either may be skipped. */
+function matchesWordStart(text: string, query: string): boolean
+{
+	let at = 0;
+	for (const char of query)
+	{
+		if (isWordSeparator(char) ? isWordSeparator(text[at]) : text[at] === char) at += 1;
+		else if (!isWordSeparator(char)) return false;
+	}
+	return true;
+}
+
+/**
+ * Upstream's `C8` || `Nm`: whether a row's own names answer the trimmed, lowercased query, by containing it (or a
+ * `plugin:name` split) or by a word start that matches it with separators skipped. Descriptions don't count.
+ */
+function slashItemMatchesQuery(item: SlashMenuItem, query: string): boolean
+{
+	if (query === "") return true;
+	if (/\s/.test(query)) return false;
+	if (!("label" in item) && item.type !== "command") return false;
+	const label = (item.type === "command" ? slashCommandLabel(item.command) : (item.label ?? "")).toLowerCase();
+	const names = [label, ...(item.type === "command" ? (item.command.aliases ?? []) : []).map((a) => a.toLowerCase())];
+	const plugin = item.type === "command" ? item.command.pluginName?.toLowerCase() : undefined;
+	const colon = query.indexOf(":");
+	const pluginSplit =
+		plugin !== undefined &&
+		colon > 0 &&
+		plugin.includes(query.slice(0, colon)) &&
+		label.includes(query.slice(colon + 1));
+	const contains = [...names, ...(plugin === undefined ? [] : [plugin, `${plugin}:${label}`])].some(
+		(name) => name !== "" && name.includes(query),
+	);
+	const wordStart =
+		/[^-_]/.test(query) &&
+		names.some((name) =>
+		{
+			const tail = name.slice(
+				Math.max(name.lastIndexOf(":") + 1, name.includes("__") ? name.lastIndexOf("__") + 2 : 0),
+			);
+			return Array.from(
+				{
+					length: tail.length,
+				},
+				(_, i) => i,
+			).some(
+				(i) =>
+					(i === 0 || isWordSeparator(tail[i - 1])) &&
+					!isWordSeparator(tail[i]) &&
+					matchesWordStart(tail.slice(i), query),
+			);
+		});
+	return pluginSplit || contains || wordStart;
+}
+
+/**
+ * The highlight a message-start menu opens with: upstream `Nb` under `highlightOnlyEnterPick` picks the first
+ * selectable row only when its own names answer the trimmed query (`C8`/`Nm`), so `/mo/` opens with nothing
+ * highlighted while `/mo` highlights `model`.
+ */
+export function openingSlashHighlight(items: readonly SlashMenuItem[], query: string): number
+{
+	const first = firstSlashHighlight(items);
+	const item = items[first];
+	return item !== undefined && slashItemMatchesQuery(item, query.trim().toLowerCase()) ? first : -1;
+}
+
 /** Keeps a remembered highlight on a selectable item after the list shrinks. */
 export function clampSlashHighlight(items: readonly SlashMenuItem[], index: number): number
 {
@@ -867,10 +940,11 @@ export function slashTrigger(
 {
 	if (/^\S/.test(prompt.slice(caret))) return null;
 	/*
-	 * Upstream keeps a `/` inside the query (`/mo/` → `mo/`), but its matcher finds nothing for one, so excluding `/`
-	 * gives the same menu and keeps `/Users/…` paths quiet.
+	 * Upstream's matcher (`/\/.*?(?=\s\/|$)/`) keeps a `/` inside the query (`/mo/` → `mo/`, ranking model first) and
+	 * stops only before a later whitespace-`/`. Path-like queries (`/Users/…`, `/mo/x`) stay closed because
+	 * `filterSlashCommands` ranks nothing for them.
 	 */
-	const match = /(?:^|[ \n])\/([^\n/]*)$/.exec(prompt.slice(0, caret));
+	const match = /(?:^|[ \n])\/((?:(?![ \t]\/)[^\n])*)$/.exec(prompt.slice(0, caret));
 	if (match === null) return null;
 	const query = match[1] ?? "";
 	if (/^\s/.test(query)) return null;

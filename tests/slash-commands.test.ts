@@ -844,6 +844,25 @@ describe("filterSlashCommands", () =>
 		expect(filterSlashCommands(COMMANDS, "zzz")).toStrictEqual([]);
 	});
 
+	it("ranks a query that keeps upstream's `/` but nothing for path-like queries", () =>
+	{
+		const cmds = BUILTIN_SLASH_COMMANDS.filter((c) => ["model", "fast", "plan"].includes(c.name));
+		const names = (query: string) => filterSlashCommands(cmds, query).map((c) => c.name);
+		expect(
+			{
+				slashed: names("mo/")[0],
+				path: names("Users/craig"),
+				tail: names("mo/x"),
+			},
+		).toStrictEqual(
+			{
+				slashed: "model",
+				path: [],
+				tail: [],
+			},
+		);
+	});
+
 	it("breaks ties by the usage boost the grouped menu passes (upstream getUsageScores)", () =>
 	{
 		const twins: SlashCommand[] = [
@@ -1217,7 +1236,14 @@ describe("slashTrigger", () =>
 
 	it("opens selected at the start of the prompt while the first token is being typed", () =>
 	{
-		expect([at("/"), at("/mo"), at("/model "), at("/mo/"), slashTrigger("/mo\nnext", 3)]).toStrictEqual([
+		expect([
+			at("/"),
+			at("/mo"),
+			at("/model "),
+			at("/mo/"),
+			at("/Users/craig"),
+			slashTrigger("/mo\nnext", 3),
+		]).toStrictEqual([
 			{
 				start: 0,
 				query: "",
@@ -1233,7 +1259,16 @@ describe("slashTrigger", () =>
 				query: "model ",
 				atStart: true,
 			},
-			null,
+			{
+				start: 0,
+				query: "mo/",
+				atStart: true,
+			},
+			{
+				start: 0,
+				query: "Users/craig",
+				atStart: true,
+			},
 			{
 				start: 0,
 				query: "mo",

@@ -168,6 +168,56 @@ describe("Composer slash commands", () =>
 		);
 	});
 
+	it("opens the ranked menu for a query that contains a slash, highlighting row 0 only when its names match (upstream C8/Nm)", () =>
+	{
+		const {textarea} = setup();
+		const type = (value: string) =>
+			fireEvent.change(
+				textarea,
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+
+		type("/mo/");
+		const slashed = rows();
+		type("/sess");
+		const describedOnly = rows();
+		type("/Users/craig");
+
+		expect(
+			{
+				slashed,
+				describedOnly,
+				path: slashMenu(),
+			},
+		).toStrictEqual(
+			{
+				// Upstream Nb with highlightOnlyEnterPick starts unselected unless row 0 matches the query (C8/Nm).
+				slashed: [
+					{
+						name: "model",
+						highlighted: false,
+					},
+					{
+						name: "plan",
+						highlighted: false,
+					},
+				],
+				describedOnly: [
+					{
+						name: "model",
+						highlighted: false,
+					},
+				],
+				path: null,
+			},
+		);
+	});
+
 	it("scrolls the rows in upstream's Menu scroller (bY), scroll-fade-y included", () =>
 	{
 		const {textarea} = setup();

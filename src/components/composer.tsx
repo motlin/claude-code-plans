@@ -125,6 +125,7 @@ import
 	clampSlashHighlight,
 	filterSlashCommands,
 	firstSlashHighlight,
+	openingSlashHighlight,
 	isKnownSlashCommand,
 	type SlashCommand,
 	type SlashMenuItem,
@@ -1896,7 +1897,7 @@ export function Composer({
 		highlight.key === slashKey
 			? clampSlashHighlight(slashItems, highlight.index)
 			: slash?.atStart === true
-				? firstSlashHighlight(slashItems)
+				? openingSlashHighlight(slashItems, query ?? "")
 				: -1;
 	const highlightedItem = slashItems[highlighted];
 	const highlightedCommand = highlightedItem?.type === "command" ? highlightedItem.command : undefined;
