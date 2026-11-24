@@ -637,8 +637,8 @@ describe("SideChat variants", () =>
 				{
 					id: `side-chat:${SESSION_ID}`,
 					selected: "true",
-					solo: "true",
-					noIcon: "",
+					solo: null,
+					noIcon: null,
 					width: "180px",
 					flexBasis: "180px",
 				},
@@ -693,6 +693,18 @@ describe("SideChat variants", () =>
 		{
 			expect(sideChatTab().querySelector("[data-vtb-label]")?.textContent).toBe("Side chat, Working");
 		});
+		const label = sideChatTab().querySelector("[data-vtb-label]");
+		expect(
+			{
+				status: label?.querySelector(":scope > span.whitespace-nowrap > span.sr-only")?.textContent,
+				labelChildren: label?.childElementCount,
+			},
+		).toStrictEqual(
+			{
+				status: ", Working",
+				labelChildren: 1,
+			},
+		);
 	});
 
 	it.each(["Delete", "Backspace"])("closes the side chat with %s on the focused tab", (key) =>

@@ -106,8 +106,6 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 							role="presentation"
 							data-vtb-id={`side-chat:${sessionId}`}
 							data-selected="true"
-							data-vtb-solo="true"
-							data-vtb-no-icon=""
 							data-popup-open={popupOpen}
 							data-pressed={popupOpen}
 							style={TAB_BOX_STYLE}
@@ -134,8 +132,10 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 									}}
 									className={TAB_LABEL_CLASS}
 								>
-									<span className="text-start whitespace-nowrap">Side chat</span>
-									{status !== null && <span className="sr-only">, {status}</span>}
+									<span className="text-start whitespace-nowrap">
+										Side chat
+										{status !== null && <span className="sr-only">, {status}</span>}
+									</span>
 								</span>
 							</div>
 							<button
