@@ -1121,11 +1121,21 @@
 /* Settings ▸ Response font = Serif sets transcript prose in the local serif voice. Upstream's Code transcript passes
    `font: tx(chatFont)` (shared-80: sans/default stay "sans", else `var(--font-claude-response, var(--cds-font-voice))`)
    to Prose, which writes it as `--_prose-font-body`; `.prose` reads `font-family: var(--_prose-font-body)` and its
-   headings follow (c6a992d55). Local ships no Anthropic Serif, so the face is `--font-voice`. Headings inherit;
-   code and pre keep their own mono rules. Plans and memories have no [data-transcript-prose] and stay sans. */
+   h4-h6 follow (c6a992d55). Local ships no Anthropic Serif, so the face is `--font-voice`. h4-h6 inherit it, h1-h3
+   stay sans below, and code and pre keep their own mono rules. Plans and memories have no [data-transcript-prose]
+   and stay sans. */
 :global(html[data-reply-face="serif"]) :global([data-transcript-prose]) .markdown
 {
 	font-family: var(--font-voice);
+}
+
+/* Upstream's display headings ignore the serif body face: `.prose` defaults
+   `--_prose-font-heading-display: var(--_prose-face-sans-display)` and `:where(.prose) h1,h2,h3
+   { font-family: var(--_prose-font-heading-display) }`, and Code passes no headingFont (live 2026-11-23). Local has
+   no display face; --font-sans is what sans transcript headings already use. */
+:global(html[data-reply-face="serif"]) :global([data-transcript-prose]) .markdown :is(h1, h2, h3)
+{
+	font-family: var(--font-sans);
 }
 
 /* Upstream's serif reply heading reset (shared-styles BM0lMNTW, c6a992d55):
