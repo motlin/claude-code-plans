@@ -40,6 +40,7 @@ import {ToastProvider} from "../src/components/toast";
 import {TEXT_INPUT_CLEAR_CLASS} from "../src/components/ui/text-input";
 import {ARTIFACT_PIN_STORAGE_KEY} from "../src/lib/artifact-pins";
 import {installLocalStorage} from "./fake-storage";
+import {hoverTooltip, openTooltip} from "./helpers/tooltip-hover";
 
 const NOW = new Date(2026, 8, 29, 12, 0, 0);
 
@@ -2071,21 +2072,20 @@ describe("artifacts route", () =>
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_USER_AGENT);
 		await renderArtifactsPage("/artifacts", true);
 
-		async function tooltipFor(element: HTMLElement)
+		function tooltipFor(element: HTMLElement)
 		{
-			fireEvent.pointerEnter(element);
-			const tooltip = await screen.findByRole("tooltip");
+			const tooltip = hoverTooltip(element);
 			const summary =
 			{
-				text: tooltip.firstChild?.textContent,
-				keys: tooltip.querySelector("[data-cds='Shortcut']")?.textContent ?? null,
+				text: tooltip?.firstChild?.textContent,
+				keys: tooltip?.querySelector("[data-cds='Shortcut']")?.textContent ?? null,
 			};
 			fireEvent.pointerLeave(element);
 			return summary;
 		}
 
 		expect([
-			await tooltipFor(
+			tooltipFor(
 				screen.getByRole(
 					"button",
 					{
@@ -2093,7 +2093,7 @@ describe("artifacts route", () =>
 					},
 				),
 			),
-			await tooltipFor(
+			tooltipFor(
 				screen.getByRole(
 					"button",
 					{
@@ -2101,7 +2101,7 @@ describe("artifacts route", () =>
 					},
 				),
 			),
-			await tooltipFor(
+			tooltipFor(
 				screen.getByRole(
 					"button",
 					{
@@ -2109,7 +2109,7 @@ describe("artifacts route", () =>
 					},
 				),
 			),
-			await tooltipFor(
+			tooltipFor(
 				screen.getAllByRole(
 					"img",
 					{
@@ -2152,8 +2152,7 @@ describe("artifacts route", () =>
 		const time = card?.querySelector<HTMLElement>("[data-artifact-meta] time");
 		if (time === null || time === undefined) throw new Error("no time");
 
-		fireEvent.pointerEnter(time);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = openTooltip(time);
 
 		expect(
 			{

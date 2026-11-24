@@ -40,6 +40,7 @@ import {appendPaletteKey, readPaletteKeys} from "../src/lib/palette-keystroke-bu
 import {paletteLoadingShown, setPaletteLoadingShown} from "../src/lib/palette-loading";
 import {customizeHash} from "../src/lib/settings-hash";
 import {byLabel} from "./helpers/palette-label";
+import {hoverTooltip} from "./helpers/tooltip-hover";
 
 // Settings commands warm these chunks; the spies stand in for the downloads.
 vi.mock("../src/components/settings/settings-dialog-loader", async (importOriginal) => (
@@ -389,7 +390,7 @@ describe("CommandPalette shell", () =>
 	{
 		const dialog = await openPalette();
 
-		fireEvent.pointerEnter(
+		const tooltip = hoverTooltip(
 			within(dialog).getByRole(
 				"button",
 				{
@@ -398,7 +399,7 @@ describe("CommandPalette shell", () =>
 			),
 		);
 
-		expect((await within(dialog).findByRole("tooltip")).textContent).toBe("Close");
+		expect(tooltip?.textContent).toBe("Close");
 	});
 
 	it("opens on ⌘K with a focused Search combobox textarea", async () =>
@@ -3787,9 +3788,8 @@ describe("CommandPalette shell", () =>
 					name,
 				},
 			);
-			fireEvent.pointerEnter(button);
-			const tooltip = await within(dialog).findByRole("tooltip");
-			sides.push([tooltip.textContent, tooltip.getAttribute("data-side")]);
+			const tooltip = hoverTooltip(button);
+			sides.push([tooltip?.textContent ?? null, tooltip?.getAttribute("data-side") ?? null]);
 			fireEvent.pointerLeave(button);
 			await waitFor(() =>
 			{
@@ -3801,34 +3801,6 @@ describe("CommandPalette shell", () =>
 			["Add files or photos", "top"],
 			["Send", "top"],
 		]);
-	});
-
-	it("shows the Compose button tooltips", async () =>
-	{
-		const dialog = await openPalette();
-		fireEvent.keyDown(
-			within(dialog).getByRole("combobox"),
-			{
-				key: "Tab",
-				code: "Tab",
-			},
-		);
-		await within(dialog).findByRole(
-			"combobox",
-			{
-				name: "Write a message…",
-			},
-		);
-
-		fireEvent.pointerEnter(
-			within(dialog).getByRole(
-				"button",
-				{
-					name: "Add files or photos",
-				},
-			),
-		);
-		expect((await within(dialog).findByRole("tooltip")).textContent).toBe("Add files or photos");
 	});
 
 	it("opens the start-session picker when Send is clicked with text", async () =>

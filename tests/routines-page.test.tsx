@@ -15,6 +15,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {routinesQueryOptions, type Routine} from "../src/lib/api/routines";
 import {Route as RoutinesRoute} from "../src/routes/routines";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 const HOUR = 60 * 60 * 1000;
 const now = Date.now();
@@ -368,7 +369,7 @@ describe("routines route", () =>
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_USER_AGENT);
 		await renderRoutinesPage(ROUTINES);
 
-		async function tooltipFor(name: string)
+		function tooltipFor(name: string)
 		{
 			const button = screen.getByRole(
 				"button",
@@ -376,8 +377,7 @@ describe("routines route", () =>
 					name,
 				},
 			);
-			fireEvent.pointerEnter(button);
-			const tooltip = await screen.findByRole("tooltip");
+			const tooltip = openTooltip(button);
 			const summary =
 			{
 				text: tooltip.firstChild?.textContent,
@@ -388,9 +388,9 @@ describe("routines route", () =>
 		}
 
 		expect([
-			await tooltipFor("Search scheduled tasks"),
-			await tooltipFor("Filter scheduled tasks"),
-			await tooltipFor("Sort scheduled tasks"),
+			tooltipFor("Search scheduled tasks"),
+			tooltipFor("Filter scheduled tasks"),
+			tooltipFor("Sort scheduled tasks"),
 		]).toStrictEqual([
 			{
 				text: "Search scheduled tasks",

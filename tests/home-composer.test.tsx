@@ -38,6 +38,7 @@ import {HOME_WORKTREE_STORAGE_KEY} from "../src/lib/home-worktree-pref";
 import {attachContext, getContextChips, removeContextChip} from "../src/lib/context-attach";
 import {createGroup, deleteGroup, readSessionGroupState, setPendingLaunchGroup} from "../src/lib/session-group-store";
 import {installLocalStorage} from "./fake-storage";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
@@ -2121,7 +2122,7 @@ describe("HomeComposer", () =>
 		await renderApp();
 		await typePrompt("hello");
 
-		fireEvent.pointerEnter(
+		const tooltip = openTooltip(
 			screen.getByRole(
 				"button",
 				{
@@ -2129,7 +2130,6 @@ describe("HomeComposer", () =>
 				},
 			),
 		);
-		const tooltip = await screen.findByRole("tooltip");
 
 		expect([...tooltip.children].map((row) => row.textContent)).toStrictEqual([
 			"Send⏎Enter",

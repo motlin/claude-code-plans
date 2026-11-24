@@ -10,6 +10,7 @@ import {useWorkingMarkerState} from "../src/components/use-working-marker-state"
 import {canStopResponse, STOP_FORCE_WINDOW_MS, useStopResponse} from "../src/hooks/use-stop-response";
 import {sendHerdrInterrupt} from "../src/lib/api/herdr";
 import {getShortcut} from "../src/lib/shortcuts/registry";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 afterEach(() =>
 {
@@ -332,10 +333,10 @@ describe("Composer send slot while working", () =>
 		);
 	});
 
-	it("shows Stop with the Esc keycap in its tooltip", async () =>
+	it("shows Stop with the Esc keycap in its tooltip", () =>
 	{
 		renderWorking();
-		fireEvent.pointerEnter(
+		const tooltip = openTooltip(
 			screen.getByRole(
 				"button",
 				{
@@ -343,7 +344,6 @@ describe("Composer send slot while working", () =>
 				},
 			),
 		);
-		const tooltip = await screen.findByRole("tooltip");
 
 		expect(tooltip.textContent).toBe("StopEsc");
 	});
@@ -446,7 +446,7 @@ describe("Composer send slot while working", () =>
 		);
 	});
 
-	it("lists Send ⏎ and Queue for later (Ctrl+Enter off Mac) in the Send tooltip while working", async () =>
+	it("lists Send ⏎ and Queue for later (Ctrl+Enter off Mac) in the Send tooltip while working", () =>
 	{
 		const textarea = renderWorking();
 		fireEvent.change(
@@ -458,7 +458,7 @@ describe("Composer send slot while working", () =>
 				},
 			},
 		);
-		fireEvent.pointerEnter(
+		const tooltip = openTooltip(
 			screen.getByRole(
 				"button",
 				{
@@ -466,7 +466,6 @@ describe("Composer send slot while working", () =>
 				},
 			),
 		);
-		const tooltip = await screen.findByRole("tooltip");
 
 		expect([...tooltip.children].map((row) => row.textContent)).toStrictEqual([
 			"SendEnter",

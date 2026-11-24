@@ -21,8 +21,21 @@ export default defineConfig(
 			},
 			// Persist transforms in node_modules/.vitest-cache so a rerun skips them; vite.config.ts keeps it out of test:run's inputs.
 			fsModuleCache: true,
-			// A passing run prints its summary and nothing else; failures still print in full.
-			reporters: process.env["GITHUB_ACTIONS"] === "true" ? ["minimal", "github-actions"] : ["minimal"],
+			// A passing run prints its summary and nothing else; failures still print in full. Locally every run also leaves
+			// per-file and per-test durations in node_modules/.vitest-cache/timings.json, so a test-speed pass can rank the
+			// slowest files from the last gate instead of running the suite again.
+			reporters:
+				process.env["GITHUB_ACTIONS"] === "true"
+					? ["minimal", "github-actions"]
+					: [
+							"minimal",
+							[
+								"json",
+								{
+									outputFile: "node_modules/.vitest-cache/timings.json",
+								},
+							],
+						],
 			silent: "passed-only",
 			projects: [
 				// Plain node tests share each worker's module graph, so common modules load once per worker instead of once per file.

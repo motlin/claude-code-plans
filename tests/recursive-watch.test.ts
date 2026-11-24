@@ -128,6 +128,40 @@ describe(
 		let fixtureDirectory: string;
 		let watcher: RecursiveWatcher | undefined;
 
+		/**
+		 * Creates the watcher on a fake clock, runs out the probe's budget, then reports whether ready settled, giving it
+		 * one more budget of real time. Waiting out the budget on the wall clock cost each test a second.
+		 */
+		async function readyAfterProbeBudget(create: () => RecursiveWatcher): Promise<boolean>
+		{
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			let ready: Promise<boolean>;
+			try
+			{
+				const created = create();
+				watcher = created;
+				ready = created.whenReady().then(() => true);
+				// The budget's timer starts once the watcher has attached, which takes real filesystem calls.
+				while (vi.getTimerCount() === 0)
+				{
+					await new Promise((resolve) =>
+					{
+						setImmediate(resolve);
+					});
+				}
+				await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS);
+			}
+			finally
+			{
+				vi.useRealTimers();
+			}
+			return Promise.race([ready, delay(PROBE_TIMEOUT_MS).then(() => false)]);
+		}
+
 		beforeEach(async () =>
 		{
 			fixtureDirectory = await realpath(await mkdtemp(join(tmpdir(), "recursive-watch-test-")));
@@ -258,14 +292,11 @@ describe(
 		it("emits ready anyway when the native watcher never proves itself", async () =>
 		{
 			watchMock.mockImplementation(createDeafNativeWatcher);
-			watcher = createRecursiveWatcher([fixtureDirectory], () => false);
+			const readyAtBudget = await readyAfterProbeBudget(() =>
+				createRecursiveWatcher([fixtureDirectory], () => false),
+			);
 
-			const readyBeforeTimeout = await Promise.race([
-				waitForReady(watcher).then(() => true),
-				delay(PROBE_TIMEOUT_MS * 3).then(() => false),
-			]);
-
-			expect(readyBeforeTimeout).toBe(true);
+			expect(readyAtBudget).toBe(true);
 		});
 
 		it("emits ready within its budget when writing the probe stalls in the filesystem", async () =>
@@ -274,21 +305,18 @@ describe(
 			watchMock.mockImplementation(createDeafNativeWatcher);
 			writeFileMock.mockImplementationOnce(async () => new Promise(() => {}));
 			const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-			watcher = createRecursiveWatcher([fixtureDirectory], () => false);
-
-			const readyBeforeTimeout = await Promise.race([
-				watcher.whenReady().then(() => true),
-				delay(PROBE_TIMEOUT_MS * 3).then(() => false),
-			]);
+			const readyAtBudget = await readyAfterProbeBudget(() =>
+				createRecursiveWatcher([fixtureDirectory], () => false),
+			);
 
 			expect(
 				{
-					readyBeforeTimeout,
+					readyAtBudget,
 					errors: errors.mock.calls,
 				},
 			).toStrictEqual(
 				{
-					readyBeforeTimeout: true,
+					readyAtBudget: true,
 					errors: [[`Recursive watcher could not confirm event delivery for root ${fixtureDirectory}`]],
 				},
 			);

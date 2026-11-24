@@ -267,7 +267,18 @@ describe("quiet output", () =>
 			},
 		).toStrictEqual(
 			{
-				reporters: process.env["GITHUB_ACTIONS"] === "true" ? ["minimal", "github-actions"] : ["minimal"],
+				reporters:
+					process.env["GITHUB_ACTIONS"] === "true"
+						? ["minimal", "github-actions"]
+						: [
+								"minimal",
+								[
+									"json",
+									{
+										outputFile: "node_modules/.vitest-cache/timings.json",
+									},
+								],
+							],
 				silent: "passed-only",
 				projects: [
 					["shared", false, ["tests/setup.ts"]],

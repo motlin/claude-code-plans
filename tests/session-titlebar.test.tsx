@@ -24,6 +24,7 @@ import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import {sessionOpenInQueryOptions, type SessionDetailData} from "../src/lib/api/sessions";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {ruleDeclarations} from "./markdown-css";
+import {hoverTooltip} from "./helpers/tooltip-hover";
 
 const SESSION_ID = "8f0c2c7e-1111-4222-8333-944445555666";
 const PARENT_ID = "0a1b2c3d-1111-4222-8333-944445555666";
@@ -672,21 +673,13 @@ describe("SessionTitlebar chrome", () =>
 
 describe("SessionTitlebar title and chevron", () =>
 {
-	async function hoverTooltip(target: Element): Promise<
+	function hoverForTooltip(target: Element):
 	{
 		text: string | null;
 		describedBy: boolean;
-	}>
+	}
 	{
-		fireEvent.pointerEnter(target);
-		await act(async () =>
-		{
-			await new Promise((resolve) =>
-			{
-				setTimeout(resolve, 350);
-			});
-		});
-		const tooltip = screen.queryByRole("tooltip");
+		const tooltip = hoverTooltip(target);
 		const result =
 		{
 			text: tooltip?.textContent ?? null,
@@ -1058,7 +1051,7 @@ describe("SessionTitlebar title and chevron", () =>
 		expect(
 			{
 				nativeTitle: title.getAttribute("title"),
-				tooltip: await hoverTooltip(title),
+				tooltip: hoverForTooltip(title),
 			},
 		).toStrictEqual(
 			{
@@ -1082,7 +1075,7 @@ describe("SessionTitlebar title and chevron", () =>
 			},
 		);
 
-		expect(await hoverTooltip(chevron)).toStrictEqual(
+		expect(hoverForTooltip(chevron)).toStrictEqual(
 			{
 				text: `More options for ${TITLE}`,
 				describedBy: true,
@@ -1109,7 +1102,7 @@ describe("SessionTitlebar title and chevron", () =>
 		expect(
 			{
 				length: longTitle.length,
-				tooltip: await hoverTooltip(chevron),
+				tooltip: hoverForTooltip(chevron),
 			},
 		).toStrictEqual(
 			{
@@ -1140,7 +1133,7 @@ describe("SessionTitlebar title and chevron", () =>
 			},
 		);
 
-		expect(await hoverTooltip(chevron)).toStrictEqual(
+		expect(hoverForTooltip(chevron)).toStrictEqual(
 			{
 				text: `More options for ${title}`,
 				describedBy: true,
@@ -1164,7 +1157,7 @@ describe("SessionTitlebar title and chevron", () =>
 			},
 		);
 
-		expect(await hoverTooltip(chevron)).toStrictEqual(
+		expect(hoverForTooltip(chevron)).toStrictEqual(
 			{
 				text: `More options for ${title}`,
 				describedBy: true,

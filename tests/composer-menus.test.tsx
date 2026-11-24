@@ -7,6 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
 import {OPEN_DELAY_MS} from "../src/components/ui/tooltip-classes";
 import {CompactScope} from "./fizzy-lake-off";
+import {hoverTooltip, openTooltip} from "./helpers/tooltip-hover";
 import {MentionMenu} from "../src/components/mention-menu";
 import {fileMentionOption} from "../src/lib/mention-options";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
@@ -1409,8 +1410,7 @@ describe("Composer model menu", () =>
 			},
 		).parentElement;
 		if (anchor === null) throw new Error("Fable row has no tooltip anchor");
-		fireEvent.pointerEnter(anchor);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = openTooltip(anchor);
 
 		expect(
 			{
@@ -1455,24 +1455,12 @@ describe("Composer model menu", () =>
 			expect(screen.getAllByRole("menu")).toHaveLength(2);
 		});
 		const submenu = screen.getAllByRole("menu")[1]!;
-		// A row without a tip is given three hover delays to prove none opens, not the full find timeout.
+		// A row without a tip is given three hover delays to prove none opens.
 		async function hover(id: string, wait?: number)
 		{
 			const anchor = submenu.querySelector(`[data-model-id="${id}"]`)?.parentElement;
 			if (anchor === null || anchor === undefined) throw new Error(`${id} row has no parent`);
-			fireEvent.pointerEnter(anchor);
-			const tooltip = await screen
-				.findByRole(
-					"tooltip",
-					{},
-					wait === undefined
-						? {}
-						:
-							{
-								timeout: wait,
-							},
-				)
-				.catch(() => null);
+			const tooltip = hoverTooltip(anchor, wait);
 			const result =
 			{
 				text: tooltip?.textContent ?? null,
@@ -1696,8 +1684,7 @@ describe("Composer model menu catalog rows (upstream's host transform)", () =>
 		);
 		const anchor = fable.parentElement;
 		if (anchor === null) throw new Error("Fable row has no tooltip anchor");
-		fireEvent.pointerEnter(anchor);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = openTooltip(anchor);
 		const tip =
 		{
 			text: tooltip.textContent,
@@ -3245,8 +3232,7 @@ describe("Composer effort submenu", () =>
 			},
 		).parentElement;
 		if (anchor === null) throw new Error("Max row has no tooltip anchor");
-		fireEvent.pointerEnter(anchor);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = openTooltip(anchor);
 
 		expect(tooltip.textContent).toBe(
 			"May use excessive tokens resulting in long response times and may hit token limits. Use sparingly for the hardest tasks.",
@@ -3314,8 +3300,7 @@ describe("Composer effort submenu", () =>
 			},
 		).parentElement;
 		if (anchor === null) throw new Error("Max row has no tooltip anchor");
-		fireEvent.pointerEnter(anchor);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = openTooltip(anchor);
 
 		expect(
 			{

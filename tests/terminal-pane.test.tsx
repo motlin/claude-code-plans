@@ -16,6 +16,7 @@ import {terminalTabsStorageKey} from "../src/lib/terminal-tabs";
 import {SessionPaneControls} from "../src/components/view-options-menu";
 import {validateSessionSearch} from "../src/lib/session-search";
 import {installLocalStorage} from "./fake-storage";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 vi.mock("../src/components/herdr-terminal", () => (
 {
@@ -1119,7 +1120,7 @@ describe("Shell tabs", () =>
 		);
 	});
 
-	it("shows New terminal ⌃⇧` in a tooltip below the + button instead of a native title", async () =>
+	it("shows New terminal ⌃⇧` in a tooltip below the + button instead of a native title", () =>
 	{
 		stubShellApi([]);
 		renderSession(
@@ -1135,14 +1136,7 @@ describe("Shell tabs", () =>
 				name: "New terminal",
 			},
 		);
-		fireEvent.pointerEnter(button);
-		const tip = await screen.findByRole(
-			"tooltip",
-			{},
-			{
-				timeout: 1000,
-			},
-		);
+		const tip = openTooltip(button);
 
 		expect(
 			{

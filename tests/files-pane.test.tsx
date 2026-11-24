@@ -19,6 +19,7 @@ import {requestFileOpen} from "../src/lib/file-open-requests";
 import type {SessionFiles} from "../src/lib/session-files";
 import {TOUCH_REVEAL} from "../src/lib/touch-reveal";
 import {installLocalStorage} from "./fake-storage";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 vi.mock("../src/lib/clipboard", () => (
 {
@@ -961,7 +962,7 @@ describe("Files pane header", () =>
 		);
 	});
 
-	it("Go to file or search shows its ⌘P keycap", async () =>
+	it("Go to file or search shows its ⌘P keycap", () =>
 	{
 		registerFilesPane();
 		renderSession();
@@ -973,8 +974,7 @@ describe("Files pane header", () =>
 				name: "Go to file or search",
 			},
 		);
-		fireEvent.pointerEnter(button);
-		const tooltip = await waitFor(() => screen.getByRole("tooltip"));
+		const tooltip = openTooltip(button);
 
 		expect(
 			{
@@ -1357,7 +1357,7 @@ describe("Files pane tabs", () =>
 		).toBe(true);
 	});
 
-	it("shows the name and its folder in a tooltip and describes the close and move keys, without a native title", async () =>
+	it("shows the name and its folder in a tooltip and describes the close and move keys, without a native title", () =>
 	{
 		render(
 			<FileTabsStrip
@@ -1381,8 +1381,7 @@ describe("Files pane tabs", () =>
 		const descriptions = (tab.getAttribute("aria-describedby") ?? "")
 			.split(" ")
 			.map((id) => document.getElementById(id)?.textContent);
-		fireEvent.pointerEnter(tab);
-		const tooltip = await waitFor(() => screen.getByRole("tooltip"));
+		const tooltip = openTooltip(tab);
 
 		expect(
 			{

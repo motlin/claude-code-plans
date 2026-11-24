@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {type ComponentProps, type ComponentType, type ReactNode, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
@@ -1188,7 +1188,7 @@ describe("FilesTreeColumn resize", () =>
 		expect(pill?.getAttribute("class")).toBe(resizePillClass(RESIZE_GRIP_PILL, "vertical", false));
 	});
 
-	it("shows no tooltip on hover or focus", async () =>
+	it("shows no tooltip on hover or focus", () =>
 	{
 		responses.set(
 			key("", ""),
@@ -1201,12 +1201,24 @@ describe("FilesTreeColumn resize", () =>
 		);
 		renderTree();
 
-		fireEvent.pointerEnter(separator());
-		fireEvent.focus(separator());
-		await new Promise((resolve) =>
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
+		try
 		{
-			setTimeout(resolve, 600);
-		});
+			fireEvent.pointerEnter(separator());
+			fireEvent.focus(separator());
+			act(() =>
+			{
+				vi.advanceTimersByTime(600);
+			});
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
 
 		expect(
 			{
