@@ -14,7 +14,6 @@ import
 {
 	FILE_REF_ATTR,
 	MERMAID_FENCE_ATTR,
-	MERMAID_SOURCE_ATTR,
 	SESSION_CHIP_ATTR,
 	fileRefFromElement,
 	renderMarkdownWithHighlighting,
@@ -28,6 +27,7 @@ import {handleCodeCopyClick} from "../lib/code-copy";
 import styles from "./markdown-article.module.css";
 import {useReasonTooltip} from "./use-reason-tooltip";
 import {MermaidFenceGate} from "./mermaid-fence-gate";
+import {type MermaidIsland, takeOverMermaidPlaceholders} from "../lib/mermaid-placeholders";
 import type {SessionListItem} from "../lib/api/sessions";
 import {parseSessionLinkHref, sessionChipModel, type SessionLinkTarget} from "../lib/session-link-href";
 import {SessionChipIsland} from "./session-chip-island";
@@ -191,16 +191,6 @@ function useProseFocusSlot(rendered: string)
 	};
 }
 
-interface MermaidIsland
-{
-	element: HTMLElement;
-	code: string;
-	codeBlockHtml: string;
-}
-
-/** The code block HTML each placeholder held before its island took it over (kept for a re-run effect). */
-const islandCodeBlocks = new WeakMap<HTMLElement, string>();
-
 /**
  * The mermaid fences in the rendered HTML, each taken over by a React island: its placeholder is emptied and the
  * island renders the diagram fence (and its code block) into it through a portal.
@@ -217,20 +207,7 @@ function useMermaidIslands(
 	const [islands, setIslands] = useState<MermaidIsland[]>([]);
 	useLayoutEffect(() =>
 	{
-		const found =
-			!diagrams || article.current === null
-				? []
-				: [...article.current.querySelectorAll<HTMLElement>(`[${MERMAID_FENCE_ATTR}]`)].map((element) =>
-					{
-						const codeBlockHtml = islandCodeBlocks.get(element) ?? element.innerHTML;
-						islandCodeBlocks.set(element, codeBlockHtml);
-						element.replaceChildren();
-						return {
-							element,
-							code: element.getAttribute(MERMAID_SOURCE_ATTR) ?? "",
-							codeBlockHtml,
-						};
-					});
+		const found = !diagrams || article.current === null ? [] : takeOverMermaidPlaceholders(article.current);
 		setIslands((previous) => (previous.length === 0 && found.length === 0 ? previous : found));
 	}, [article, rendered, diagrams]);
 	return islands.map((island) =>

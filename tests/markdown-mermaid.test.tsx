@@ -100,3 +100,36 @@ describe("mermaid islands in MarkdownArticle", () =>
 		expect(rules.filter((rule) => !styles.includes(rule))).toStrictEqual([]);
 	});
 });
+
+describe("takeOverMermaidPlaceholders", () =>
+{
+	it("is idempotent across a hot reload: a fresh module instance keeps the drawn island and the original code block", async () =>
+	{
+		const root = document.createElement("div");
+		root.innerHTML = `<div data-mermaid-fence="0" data-mermaid-source="pie"><pre class="markdown-codeblock">pie</pre></div>`;
+		const placeholder = root.firstElementChild as HTMLElement;
+		const first = (await import("../src/lib/mermaid-placeholders")).takeOverMermaidPlaceholders(root);
+		placeholder.innerHTML = "<svg>drawn</svg>";
+		vi.resetModules();
+		const second = (await import("../src/lib/mermaid-placeholders")).takeOverMermaidPlaceholders(root);
+		const island =
+		{
+			element: placeholder,
+			code: "pie",
+			codeBlockHtml: `<pre class="markdown-codeblock">pie</pre>`,
+		};
+		expect(
+			{
+				first,
+				second,
+				drawn: placeholder.innerHTML,
+			},
+		).toStrictEqual(
+			{
+				first: [island],
+				second: [island],
+				drawn: "<svg>drawn</svg>",
+			},
+		);
+	});
+});
