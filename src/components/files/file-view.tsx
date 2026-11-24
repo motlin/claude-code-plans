@@ -876,18 +876,6 @@ export function FileView({
 						: "This file isn’t valid UTF-8. A save writes each \uFFFD to the file, and the original characters are lost."}
 				</div>
 			)}
-			{sourceMode && goToLine !== null && (
-				<GoToLineBar
-					caret={caret}
-					focusRequest={goToLine.focusRequest}
-					onGo={(target, column) =>
-					{
-						editorRef.current?.goTo(target, column);
-						setGoToLine(null);
-					}}
-					onClose={closeGoToLine}
-				/>
-			)}
 			<div className="relative flex min-h-0 flex-1 flex-col">
 				{find.bar}
 				{edit.banner}
@@ -922,6 +910,19 @@ export function FileView({
 							setMenuSelection(selectionAttachment(viewerRef.current, path, cwd, content, editor));
 						}}
 					>
+						{/* Upstream inserts the bar directly above .epitaxy-diff inside the [tabindex=-1] column. */}
+						{sourceMode && goToLine !== null && (
+							<GoToLineBar
+								caret={caret}
+								focusRequest={goToLine.focusRequest}
+								onGo={(target, column) =>
+								{
+									editorRef.current?.goTo(target, column);
+									setGoToLine(null);
+								}}
+								onClose={closeGoToLine}
+							/>
+						)}
 						{body()}
 					</ContextMenuTrigger>
 					<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>

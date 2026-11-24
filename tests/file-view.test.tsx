@@ -935,6 +935,13 @@ describe("source view", () =>
 			},
 		);
 		const status = document.querySelector("[data-pane-editor] [aria-live=polite]")?.textContent;
+		// Upstream inserts the bar directly above .epitaxy-diff inside the [tabindex=-1] column.
+		const bar = document.querySelector("[data-pane-editor]");
+		const placement =
+		{
+			next: bar?.nextElementSibling?.className,
+			parentTabIndex: bar?.parentElement?.getAttribute("tabindex"),
+		};
 		fireEvent.change(
 			input,
 			{
@@ -954,12 +961,18 @@ describe("source view", () =>
 		expect(
 			{
 				status,
+				placement,
 				head: editorView().state.selection.main.head,
 				closed: document.querySelector("[data-pane-editor]"),
 			},
 		).toStrictEqual(
 			{
 				status: "Line 1 of 3",
+				placement:
+				{
+					next: "epitaxy-diff epitaxy-file-rows min-h-0 flex-1 overflow-hidden",
+					parentTabIndex: "-1",
+				},
 				head: 9,
 				closed: null,
 			},
