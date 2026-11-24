@@ -141,4 +141,35 @@ describe("Select", () =>
 			},
 		);
 	});
+
+	it("gives the control upstream's field-fill look and the trigger a pointer and aria-haspopup=dialog", () =>
+	{
+		render(
+			<Select
+				ariaLabel="Advisor model"
+				items={ITEMS}
+				value="a"
+				onChange={() =>
+				{
+				}}
+			/>,
+		);
+		const trigger = screen.getByRole("combobox");
+		const control = trigger.closest("[data-cds='Combobox']");
+		expect(
+			{
+				controlHasFieldFill: control?.classList.contains("field-fill"),
+				controlHasFieldFillHover: control?.classList.contains("field-fill-hover"),
+				triggerHaspopup: trigger.getAttribute("aria-haspopup"),
+				triggerHasCursorPointer: trigger.classList.contains("cursor-pointer"),
+			},
+		).toStrictEqual(
+			{
+				controlHasFieldFill: true,
+				controlHasFieldFillHover: true,
+				triggerHaspopup: "dialog",
+				triggerHasCursorPointer: true,
+			},
+		);
+	});
 });

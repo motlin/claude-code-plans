@@ -7,6 +7,7 @@ import {POPUP_LIST_GUTTER_CLASS, POPUP_LIST_SCROLL_CLASS, POPUP_LISTBOX_CLASS} f
 /*
  * Upstream's cds Select: its Combobox (`u5`) in `mode:"select"` with `searchable:false`, a labelled
  * outline trigger with a CaretDown, and a popover listbox whose selected row carries a bold check.
+ * The control wears upstream's field-fill look; its trigger is a pointer with aria-haspopup=dialog.
  * Local mapping: h-control is h-8, the comfortable radius is rounded-r6, the field gap and the
  * control's end pad use the cds density utilities, the trigger's pad-sm is 2,
  * opacity-disabled is opacity-50 and duration-fast is Tailwind's default transition.
@@ -19,10 +20,10 @@ const FIELD_CLASS = "flex w-full flex-col gap-xs font-sans";
 const LABEL_CLASS = "text-body text-primary font-medium leading-none";
 /** Upstream's `y$ Gv.outline tt.select pe-sm w-full min-w-0`. */
 const CONTROL_CLASS =
-	"group/cbx inline-flex items-center gap-1.5 h-8 panels-fine:h-7 rounded-r6 font-sans text-body font-control-regular text-primary outline-none transition data-[disabled]:opacity-50 data-[disabled]:pointer-events-none bg-fill-field shadow-field-ring [&:hover:not(:has(:focus-visible)):not([data-disabled])]:shadow-field-hover ps-0 has-[:focus-visible]:shadow-focus pe-sm w-full min-w-0";
+	"group/cbx inline-flex items-center gap-1.5 h-8 panels-fine:h-7 rounded-r6 font-sans text-body font-control-regular text-primary outline-none transition data-[disabled]:opacity-50 data-[disabled]:pointer-events-none bg-fill-field shadow-field-ring [&:hover:not(:has(:focus-visible)):not([data-disabled])]:shadow-field-hover ps-0 has-[:focus-visible]:shadow-focus pe-sm w-full min-w-0 field-fill field-fill-hover";
 /** Upstream's `JR`: the trigger button fills the control. */
 const TRIGGER_CLASS =
-	"flex min-w-0 flex-1 items-center gap-1.5 self-stretch ps-2 text-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
+	"flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 self-stretch ps-2 text-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
 const CARET_CLASS = "me-0.5 size-4 shrink-0 text-muted-as-secondary transition-colors group-hover/cbx:text-secondary";
 /** Upstream's popover popup (`oe` + `Yv`), as wide as the trigger and at least 12rem. */
 const POPUP_CLASS =
@@ -94,7 +95,12 @@ export function Select<T extends string>({
 				}}
 			>
 				<div data-cds="Combobox" data-disabled={disabled ? "" : undefined} className={CONTROL_CLASS}>
-					<BaseSelect.Trigger id={triggerId} aria-label={ariaLabel} className={TRIGGER_CLASS}>
+					<BaseSelect.Trigger
+						id={triggerId}
+						aria-label={ariaLabel}
+						aria-haspopup="dialog"
+						className={TRIGGER_CLASS}
+					>
 						<BaseSelect.Value
 							placeholder={placeholder}
 							className={(state) => (state.placeholder ? PLACEHOLDER_CLASS : VALUE_CLASS)}
