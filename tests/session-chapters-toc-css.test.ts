@@ -68,17 +68,25 @@ describe("session outline CSS", () =>
 		);
 	});
 
-	it("compiles upstream's list-row height and 3px hit gap", async () =>
+	it("compiles upstream's list-row height, 3px hit gap, and gutter-scaled rail dashes", async () =>
 	{
+		// The rail dash is 3/8 of the gutter plus 2px, scaled to 9/14 when inactive: 14/9px at the desktop 32px gutter,
+		// 8/5px at the phone 16px gutter. The list rows' fixed 14/9px dashes sit in the popover, hidden until it opens.
 		expect(
 			{
 				row: await compile("h-list-row"),
 				gap: await compile("hit-gap-y-0.75"),
+				railDash: await compile("w-[calc(var(--chat-gutter)*3/8+2px)]"),
+				railDashInactive: await compile("scale-x-[calc(9/14)]"),
 			},
 		).toStrictEqual(
 			{
 				row: ".h-list-row { height: calc(2rem * var(--cds-rem-scale, 1)); }",
 				gap: ".hit-gap-y-0\\.75 { row-gap: calc(var(--spacing) * 0.75); & > :where(:not(:last-child)) { --cds-hit-gap-y: calc(var(--spacing) * 0.75); } }",
+				railDash:
+					".w-\\[calc\\(var\\(--chat-gutter\\)\\*3\\/8\\+2px\\)\\] { width: calc(var(--chat-gutter) * 3 / 8 + 2px); }",
+				railDashInactive:
+					'.scale-x-\\[calc\\(9\\/14\\)\\] { --tw-scale-x: calc(9 / 14); scale: var(--tw-scale-x) var(--tw-scale-y); } @property --tw-scale-x { syntax: "*"; inherits: false; initial-value: 1; } @property --tw-scale-y { syntax: "*"; inherits: false; initial-value: 1; } @property --tw-scale-z { syntax: "*"; inherits: false; initial-value: 1; }',
 			},
 		);
 	});
