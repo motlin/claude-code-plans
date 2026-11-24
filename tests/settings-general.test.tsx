@@ -150,6 +150,7 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 	document.documentElement.removeAttribute("data-reduce-motion");
 	document.documentElement.classList.remove("light", "dark");
+	document.documentElement.style.colorScheme = "";
 });
 
 describe("General settings ▸ Appearance", () =>
@@ -339,10 +340,50 @@ describe("General settings ▸ Appearance", () =>
 		);
 	});
 
-	it("renders Theme as icon-only System/Light/Dark radios bound to the theme provider", async () =>
+	it("renders Theme as icon-only System/Light/Dark radios bound to the theme provider, keeping html's color-scheme in step with OS changes and picks", async () =>
 	{
 		stubNotification("granted");
+		const listeners = new Set<(e: {matches: boolean}) => void>();
+		const os =
+		{
+			dark: true,
+		};
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((query: string) => (
+			{
+				get matches()
+				{
+					return query === "(prefers-color-scheme: dark)" && os.dark;
+				},
+				addEventListener: (_type: string, listener: (e: {matches: boolean}) => void) =>
+				{
+					if (query === "(prefers-color-scheme: dark)") listeners.add(listener);
+				},
+				removeEventListener: (_type: string, listener: (e: {matches: boolean}) => void) =>
+				{
+					listeners.delete(listener);
+				},
+			})),
+		);
 		await renderGeneral();
+		const systemDark = document.documentElement.style.colorScheme;
+
+		act(() =>
+		{
+			os.dark = false;
+			for (const listener of listeners)
+				listener(
+					{
+						matches: false,
+					},
+				);
+		});
+		const systemLight =
+		{
+			light: document.documentElement.classList.contains("light"),
+			scheme: document.documentElement.style.colorScheme,
+		};
 
 		expect(radios("Theme")).toStrictEqual([
 			{
@@ -373,6 +414,9 @@ describe("General settings ▸ Appearance", () =>
 				radios: radios("Theme"),
 				stored: localStorage.getItem("theme"),
 				dark: document.documentElement.classList.contains("dark"),
+				scheme: document.documentElement.style.colorScheme,
+				systemDark,
+				systemLight,
 			},
 		).toStrictEqual(
 			{
@@ -392,6 +436,13 @@ describe("General settings ▸ Appearance", () =>
 				],
 				stored: "dark",
 				dark: true,
+				scheme: "dark",
+				systemDark: "dark",
+				systemLight:
+				{
+					light: true,
+					scheme: "light",
+				},
 			},
 		);
 	});

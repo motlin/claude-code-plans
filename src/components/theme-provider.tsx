@@ -28,17 +28,21 @@ export function ThemeProvider({
 	useEffect(() =>
 	{
 		const root = document.documentElement;
-		root.classList.remove("light", "dark");
+		const apply = (resolved: "light" | "dark") =>
+		{
+			root.classList.remove("light", "dark");
+			root.classList.add(resolved);
+			root.style.colorScheme = resolved;
+		};
 
 		if (theme === "system")
 		{
 			const mql = window.matchMedia("(prefers-color-scheme: dark)");
 			const handler = (e: MediaQueryListEvent) =>
 			{
-				root.classList.remove("light", "dark");
-				root.classList.add(e.matches ? "dark" : "light");
+				apply(e.matches ? "dark" : "light");
 			};
-			root.classList.add(mql.matches ? "dark" : "light");
+			apply(mql.matches ? "dark" : "light");
 			mql.addEventListener("change", handler);
 			return () =>
 			{
@@ -46,7 +50,7 @@ export function ThemeProvider({
 			};
 		}
 
-		root.classList.add(theme);
+		apply(theme);
 		return undefined;
 	}, [theme]);
 
