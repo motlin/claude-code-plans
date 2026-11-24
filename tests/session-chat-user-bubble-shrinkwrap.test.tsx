@@ -6,6 +6,7 @@ import {SendingUserRow} from "../src/components/pending-user-row";
 import {SessionChat} from "../src/components/session-chat";
 import {StreamingMessage} from "../src/components/streaming-message";
 import {WaitingUserTurn} from "../src/components/waiting-user-turn";
+import {clearLanded, markLanded} from "../src/lib/landed-store";
 import {processTranscript} from "../src/lib/transcript";
 
 vi.mock("../src/lib/shrinkwrap", async (importOriginal) => (
@@ -82,6 +83,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	clearLanded();
 	vi.unstubAllGlobals();
 	Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
@@ -171,6 +173,37 @@ describe("every user bubble shrinkwraps (upstream UserMessage an())", () =>
 				waiting: "max-width: 400px;",
 				sending: "max-width: 400px;",
 				streaming: "max-width: 400px;",
+			},
+		);
+	});
+
+	it("does not flash the row a promoted queued prompt becomes, as upstream dropped the landed accent", async () =>
+	{
+		markLanded("fix it");
+		const container = renderRecords([
+			{
+				type: "user",
+				uuid: "p",
+				message:
+				{
+					role: "user",
+					content: "fix it",
+				},
+			},
+		]);
+		await act(async () => {});
+		const bubble = container.querySelector(".user-message-bubble");
+		expect(
+			{
+				bubble: bubble !== null,
+				accent: container.querySelector(".epitaxy-reply-flash-accent") !== null,
+				isolate: bubble?.classList.contains("isolate"),
+			},
+		).toStrictEqual(
+			{
+				bubble: true,
+				accent: false,
+				isolate: false,
 			},
 		);
 	});

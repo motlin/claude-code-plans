@@ -133,7 +133,6 @@ import {defined} from "../lib/defined";
 import {narrationProse} from "../lib/thinking-narration";
 import {messageHeading, messageSearchText, messageText} from "../lib/transcript-action-targets";
 import {WaitingPickupStatus, WaitingUserTurn} from "./waiting-user-turn";
-import {useLandedFlash} from "./landed-flash";
 import {usePickupSettling} from "../lib/pickup-settling";
 import {assistantTurnDetails, userTurnDetails} from "../lib/turn-metadata";
 import {TurnChangesCard} from "./turn-changes-card";
@@ -5968,17 +5967,6 @@ function classifyUserContent(line: MessageSessionLine): UserContentKind
 }
 
 /** The human prompt's bubble, which flashes upstream's accent when a promoted queued prompt lands as it. */
-function UserPromptBubble({text, children}: {text: string; children: ReactNode})
-{
-	const {isolate, accent} = useLandedFlash(text);
-	return (
-		<UserBubbleBox className={`${USER_BUBBLE_CLASS}${isolate === "" ? "" : ` ${isolate}`}`}>
-			{accent}
-			{children}
-		</UserBubbleBox>
-	);
-}
-
 function UserEntry({
 	line,
 	sessionId,
@@ -6099,7 +6087,7 @@ function UserEntry({
 			>
 				<UserAttachments images={images} sessionId={sessionId} />
 				<MessageQuoteTiles snippets={excerpts} annotations={annotations} />
-				{textNodes.length > 0 && <UserPromptBubble text={messageText(line)}>{textNodes}</UserPromptBubble>}
+				{textNodes.length > 0 && <UserBubbleBox className={USER_BUBBLE_CLASS}>{textNodes}</UserBubbleBox>}
 				{mediaNodes}
 				<UserTurnActions line={line} sessionId={sessionId} readByClaude />
 			</TranscriptMessageMenu>
