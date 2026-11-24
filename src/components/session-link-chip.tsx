@@ -1,5 +1,6 @@
 import {PreviewCard} from "@base-ui/react/preview-card";
 import {Link} from "@tanstack/react-router";
+import {Archive} from "lucide-react";
 import
 {
 	Children,
@@ -8,10 +9,13 @@ import
 	type MouseEvent,
 	type ReactElement,
 	type ReactNode,
+	type RefObject,
+	useRef,
 	useState,
 } from "react";
 
 import {isSessionLinkText, renderChipTitleHtml, SESSION_CHIP_STATE_LABELS} from "../lib/session-chip-label";
+import {formatNarrowRelativeTime} from "../lib/relative-time";
 import type {SessionLinkChipState, SessionLinkTarget} from "../lib/session-link-href";
 import {CHIP_INTERACTIVE, CHIP_LABEL, CHIP_MUTED, CHIP_STATIC} from "./session-link-chip-classes";
 import
@@ -22,7 +26,7 @@ import
 	POPUP_CLASS,
 	SESSION_HOVER_CARD,
 } from "./session-hover-card-classes";
-import {Spinner} from "./ui/spinner";
+import {SessionStateIcon} from "./status-dot";
 
 export type {SessionLinkChipState} from "../lib/session-link-href";
 
@@ -90,49 +94,91 @@ export interface SessionLinkChipProps
 	children?: ReactNode;
 }
 
-/** Upstream cce2a382f `U`: the hover card's meta separator. */
-const META_SEPARATOR = " · ";
+/** Upstream `Ft`: the status pill's tone; the rest take `bg-alpha-1`. */
+const PILL_TONES: Partial<Record<SessionLinkChipState, string>> =
+{
+	awaiting: "var(--upstream-warning)",
+	ready: "var(--upstream-accent)",
+	error: "var(--upstream-text-danger)",
+};
+
+const PILL_CLASS =
+	"inline-flex w-fit max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-md py-0.5";
+
+/** The chip's label span and the words inside it, which the card reads to decide whether to repeat the title. */
+interface ChipLabelRefs
+{
+	label: RefObject<HTMLSpanElement | null>;
+	words: RefObject<HTMLSpanElement | null>;
+}
+
+const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Upstream `mn`: the card shows the title only when the chip's label is clipped or its words differ from it. */
+function cardTitle({label, words}: ChipLabelRefs, title: string): string
+{
+	const labelEl = label.current;
+	const wordsEl = words.current;
+	if (labelEl === null || wordsEl === null || labelEl.scrollWidth > labelEl.clientWidth) return title;
+	return collapse(wordsEl.textContent) === collapse(title) ? "" : title;
+}
+
+function CardStateGlyph({state}: {state: SessionLinkChipState})
+{
+	return state === "archived" ? (
+		<Archive aria-hidden="true" size={12} className="text-muted-as-secondary" />
+	) : (
+		<SessionStateIcon kind={state} live={false} />
+	);
+}
 
 /**
- * Upstream's chip hover card body (cce2a382f `W`): the title, then a footnote meta line with the session's
- * status word (a spinner while it works) and its pull request by state ("1 open").
+ * Upstream's chip status card (cb461d362 `Lt`): the title when the chip doesn't already show it, then a footnote
+ * row with the state pill (tinted for awaiting/ready/error) and the narrow relative time of the last activity.
  */
-function ChipCardBody({target}: {target: SessionLinkTarget})
+function ChipStatusCard({target, refs}: {target: SessionLinkTarget; refs: ChipLabelRefs})
 {
-	const working = target.state === "running";
+	const [title] = useState(() => cardTitle(refs, target.title));
+	const [now] = useState(() => Date.now());
+	const tone = PILL_TONES[target.state];
+	const updatedAt = Date.parse(target.updatedAt);
 	return (
-		<div className="flex max-w-full flex-col gap-0.5">
-			{target.title !== "" && (
+		<span className="flex max-w-full flex-col gap-0.5">
+			{title !== "" && (
 				<span data-chip-card-title="" className="line-clamp-2 break-words text-body-medium text-primary">
-					{target.title}
+					{title}
 				</span>
 			)}
-			<span
-				data-thread-hover-meta=""
-				className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-footnote text-muted-as-secondary"
-			>
-				{target.status !== undefined && (
-					<span className="inline-flex min-w-0 items-center gap-xs whitespace-nowrap">
-						{working && (
-							<span aria-busy="true" className="flex size-3 shrink-0 items-center justify-center">
-								<Spinner size="sm" />
-							</span>
-						)}
-						<span className="truncate">{target.status}</span>
+			<span className="flex items-center gap-sm text-footnote text-muted-as-secondary">
+				<span
+					className={tone === undefined ? `${PILL_CLASS} bg-alpha-1` : PILL_CLASS}
+					style={
+						tone === undefined
+							? undefined
+							:
+								{
+									color: tone,
+									backgroundColor: `color-mix(in srgb, ${tone} 18%, transparent)`,
+								}
+					}
+				>
+					<span aria-hidden="true" className="flex shrink-0 items-center justify-center">
+						<span
+							data-session-state={target.state}
+							className="inline-flex size-3 shrink-0 items-center justify-center"
+						>
+							<CardStateGlyph state={target.state} />
+						</span>
 					</span>
-				)}
-				{target.pr !== undefined && (
-					<span
-						data-thread-pr={target.pr.state}
-						className="inline-flex min-w-0 items-center gap-xs whitespace-nowrap"
-					>
-						{target.status !== undefined && META_SEPARATOR}
-						<span className="sr-only">Pull requests: </span>
-						<span className="truncate">1 {target.pr.state}</span>
-					</span>
-				)}
+					<span className="min-w-0 truncate">{SESSION_CHIP_STATE_LABELS[target.state] ?? "Idle"}</span>
+				</span>
+				<span className="shrink-0 whitespace-nowrap">
+					<time data-cds="RelativeTime" dateTime={target.updatedAt}>
+						{formatNarrowRelativeTime(updatedAt, now)}
+					</time>
+				</span>
 			</span>
-		</div>
+		</span>
 	);
 }
 
@@ -140,10 +186,12 @@ function ChipCardBody({target}: {target: SessionLinkTarget})
 function ChipHoverCard({
 	root,
 	target,
+	refs,
 	disabled,
 }: {
 	root: ReactElement<Record<string, unknown>>;
 	target: SessionLinkTarget;
+	refs: ChipLabelRefs;
 	disabled: boolean;
 })
 {
@@ -152,9 +200,15 @@ function ChipHoverCard({
 		<PreviewCard.Root open={open && !disabled} onOpenChange={setOpen}>
 			<PreviewCard.Trigger render={root} delay={SESSION_HOVER_CARD.other.delay} closeDelay={CLOSE_DELAY_MS} />
 			<PreviewCard.Portal>
-				<PreviewCard.Positioner collisionPadding={COLLISION_PADDING} data-cds-portal="" className="z-[100]">
+				<PreviewCard.Positioner
+					align="start"
+					sideOffset={6}
+					collisionPadding={COLLISION_PADDING}
+					data-cds-portal=""
+					className="z-[100]"
+				>
 					<PreviewCard.Popup data-session-chip-card="" className={`${POPUP_CLASS} ${CHIP_CARD_WIDTH}`}>
-						<ChipCardBody target={target} />
+						<ChipStatusCard target={target} refs={refs} />
 					</PreviewCard.Popup>
 				</PreviewCard.Positioner>
 			</PreviewCard.Portal>
@@ -173,28 +227,38 @@ export function SessionLinkChip({
 	...props
 }: SessionLinkChipProps)
 {
-	const root = chipRoot(props);
+	const label = useRef<HTMLSpanElement>(null);
+	const words = useRef<HTMLSpanElement>(null);
+	const refs: ChipLabelRefs =
+	{
+		label,
+		words,
+	};
+	const root = chipRoot(props, refs);
 	return card === undefined || props.wordsOnly === true ? (
 		root
 	) : (
-		<ChipHoverCard root={root} target={card} disabled={hoverCardDisabled} />
+		<ChipHoverCard root={root} target={card} refs={refs} disabled={hoverCardDisabled} />
 	);
 }
 
-function chipRoot({
-	title,
-	state,
-	isOpen = false,
-	href,
-	internalTo,
-	onClick,
-	onContextMenu,
-	menuOpen = false,
-	writing = false,
-	wordsOnly = false,
-	labelSource = "title",
-	children,
-}: Omit<SessionLinkChipProps, "sessionId" | "card" | "hoverCardDisabled">): ReactElement<Record<string, unknown>>
+function chipRoot(
+	{
+		title,
+		state,
+		isOpen = false,
+		href,
+		internalTo,
+		onClick,
+		onContextMenu,
+		menuOpen = false,
+		writing = false,
+		wordsOnly = false,
+		labelSource = "title",
+		children,
+	}: Omit<SessionLinkChipProps, "sessionId" | "card" | "hoverCardDisabled">,
+	refs: ChipLabelRefs,
+): ReactElement<Record<string, unknown>>
 {
 	const status = wordsOnly ? undefined : state;
 	const trimmedTitle = title?.trim() ?? "";
@@ -203,6 +267,7 @@ function chipRoot({
 	{
 		label = (
 			<span
+				ref={refs.words}
 				dangerouslySetInnerHTML={
 				{
 					__html: renderChipTitleHtml(trimmedTitle),
@@ -212,18 +277,18 @@ function chipRoot({
 	}
 	else if (labelSource === "title" && isSessionLinkText(nodeText(children)))
 	{
-		label = <span>session</span>;
+		label = <span ref={refs.words}>session</span>;
 	}
 	else
 	{
-		label = <span>{children}</span>;
+		label = <span ref={refs.words}>{children}</span>;
 	}
 	const statusLabel = status === undefined ? null : SESSION_CHIP_STATE_LABELS[status];
 	// Upstream `Z`'s children: the mark slot (`ft`, empty for a Code session chip), then the label wrapper.
 	const body = (
 		<>
 			<span className="contents" />
-			<span className={CHIP_LABEL}>
+			<span ref={refs.label} className={CHIP_LABEL}>
 				{label}
 				{statusLabel !== null && (
 					<span className="contents">

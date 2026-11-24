@@ -591,6 +591,7 @@ describe("session link chips (upstream oh → kn)", () =>
 				localId: "u1",
 				title: "Fix bug",
 				state: "running" as const,
+				updatedAt: "2026-09-28T10:00:00.000Z",
 			},
 		],
 	]);

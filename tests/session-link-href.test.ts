@@ -76,6 +76,7 @@ describe("sessionChipModel", () =>
 				localId: "u1",
 				title: "Fix bug",
 				state: "running" as const,
+				updatedAt: "2026-09-28T10:00:00.000Z",
 			},
 		],
 	]);
@@ -158,7 +159,7 @@ describe("sessionLinkTarget", () =>
 		},
 	};
 
-	it("takes the row's title, state kind, sidebar status word and PR", () =>
+	it("takes the row's title, state kind and last activity time", () =>
 	{
 		expect([
 			sessionLinkTarget(row),
@@ -182,24 +183,19 @@ describe("sessionLinkTarget", () =>
 				localId: "u1",
 				title: "Fix bug",
 				state: "running",
-				status: "Working",
-				pr:
-				{
-					number: 12,
-					state: "open",
-				},
+				updatedAt: "2026-09-28T10:00:00.000Z",
 			},
 			{
 				localId: "u1",
 				title: "Fix bug",
 				state: "awaiting",
-				status: "Needs input",
+				updatedAt: "2026-09-28T10:00:00.000Z",
 			},
 			{
 				localId: "u1",
 				title: "Fix bug",
 				state: "archived",
-				status: "Archived",
+				updatedAt: "2026-09-28T10:00:00.000Z",
 			},
 		]);
 	});

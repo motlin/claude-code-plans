@@ -265,12 +265,7 @@ const TARGET: SessionLinkTarget =
 	localId: "u1",
 	title: "Fix bug",
 	state: "running",
-	status: "Working",
-	pr:
-	{
-		number: 12,
-		state: "open",
-	},
+	updatedAt: "2026-09-28T10:00:00.000Z",
 };
 
 function hoverChip(chip: Element)
@@ -308,36 +303,122 @@ describe("SessionLinkChip hover card (T3)", () =>
 		vi.useRealTimers();
 	});
 
-	it("opens upstream's 0-320px card after 500ms with the title, status word and PR segment", async () =>
+	it("opens upstream's status card (Lt) 6px below the chip's start edge after 500ms", async () =>
 	{
-		vi.useFakeTimers();
-		const {container} = render(
-			<SessionLinkChip sessionId="u1" title="Fix bug" state="running" card={TARGET} onClick={() => undefined} />,
+		vi.useFakeTimers(
+			{
+				now: Date.parse("2026-09-28T16:00:00.000Z"),
+			},
 		);
-		hoverChip(defined(container.querySelector("button")));
-		await advance(499);
-		const early = chipCard();
-		await advance(1);
-		const card = chipCard();
-		expect(
+		const openCard = async (target: SessionLinkTarget, clipped = false) =>
+		{
+			const {container, unmount} = render(
+				<SessionLinkChip
+					sessionId="u1"
+					title="Fix bug"
+					state={target.state}
+					card={target}
+					onClick={() => undefined}
+				/>,
+			);
+			const chip = defined(container.querySelector("button"));
+			if (clipped)
+			{
+				const labelSpan = defined(chip.querySelector(".truncate"));
+				Object.defineProperty(
+					labelSpan,
+					"scrollWidth",
+					{
+						value: 200,
+					},
+				);
+				Object.defineProperty(
+					labelSpan,
+					"clientWidth",
+					{
+						value: 100,
+					},
+				);
+			}
+			hoverChip(chip);
+			await advance(499);
+			const early = chipCard();
+			await advance(1);
+			const card = defined(chipCard());
+			const pill = card.querySelector(".rounded-full");
+			const result =
 			{
 				early,
-				width: card?.className.split(" ").filter((name) => name.startsWith("[--preview-card")),
-				title: card?.querySelector("[data-chip-card-title]")?.textContent,
-				meta: card?.querySelector("[data-thread-hover-meta]")?.textContent,
-				pr: card?.querySelector("[data-thread-pr]")?.getAttribute("data-thread-pr"),
-				busy: card?.querySelector("[data-thread-hover-meta] [aria-busy]") !== null,
-			},
-		).toStrictEqual(
+				align: card.getAttribute("data-align"),
+				width: card.className.split(" ").filter((name) => name.startsWith("[--preview-card")),
+				title: card.querySelector("[data-chip-card-title]")?.textContent ?? null,
+				pillClass: pill?.className,
+				pillStyle: pill?.getAttribute("style") ?? null,
+				state: pill?.querySelector("[data-session-state]")?.getAttribute("data-session-state"),
+				pillText: pill?.textContent,
+				time: card.querySelector("time[data-cds=RelativeTime]")?.textContent,
+			};
+			unmount();
+			return result;
+		};
+		const PILL =
+			"inline-flex w-fit max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-md py-0.5";
+		expect([
+			await openCard(
+				{
+					...TARGET,
+					state: "idle",
+				},
+			),
+			await openCard(
+				{
+					...TARGET,
+					state: "awaiting",
+				},
+			),
+			await openCard(
+				{
+					...TARGET,
+					state: "idle",
+				},
+				true,
+			),
+		]).toStrictEqual([
 			{
 				early: null,
+				align: "start",
+				width: ["[--preview-card-min-w:0px]", "[--preview-card-max-w:320px]"],
+				title: null,
+				pillClass: `${PILL} bg-alpha-1`,
+				pillStyle: null,
+				state: "idle",
+				pillText: "Idle",
+				time: "6h ago",
+			},
+			{
+				early: null,
+				align: "start",
+				width: ["[--preview-card-min-w:0px]", "[--preview-card-max-w:320px]"],
+				title: null,
+				pillClass: PILL,
+				pillStyle:
+					"color: var(--upstream-warning); background-color: color-mix(in srgb, var(--upstream-warning) 18%, transparent);",
+				state: "awaiting",
+				pillText: "Awaiting permission",
+				time: "6h ago",
+			},
+			{
+				early: null,
+				align: "start",
 				width: ["[--preview-card-min-w:0px]", "[--preview-card-max-w:320px]"],
 				title: "Fix bug",
-				meta: "Working · Pull requests: 1 open",
-				pr: "open",
-				busy: true,
+				pillClass: `${PILL} bg-alpha-1`,
+				pillStyle: null,
+				state: "idle",
+				pillText: "Idle",
+				time: "6h ago",
 			},
-		);
+		]);
 	});
 
 	it("opens no card while hoverCardDisabled", async () =>

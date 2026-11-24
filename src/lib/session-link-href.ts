@@ -3,8 +3,7 @@
  * the chip a markdown link to one becomes (upstream `oh` → `kn` in c19e90103).
  */
 import type {SessionListItem} from "./api/sessions";
-import {sidebarStateGroupLabels} from "./schema-choices";
-import {sessionRowIconKind, type PullRequestState, type SessionStateKind} from "./session-state";
+import {sessionRowIconKind, type SessionStateKind} from "./session-state";
 
 export type SessionLinkChipState = SessionStateKind | "archived";
 
@@ -65,14 +64,8 @@ export interface SessionLinkTarget
 	localId: string;
 	title: string;
 	state: SessionLinkChipState;
-	/** The hover card's status words (sidebar bucket labels); absent shows none. */
-	status?: string;
-	/** The session's pull request, for the hover card's PR segment. */
-	pr?:
-	{
-		number: number;
-		state: PullRequestState;
-	};
+	/** The session's last activity (ISO), the hover card's relative time. */
+	updatedAt: string;
 }
 
 /** What a markdown link to a session renders: `SessionLinkChip`'s props, with the link text as `label`. */
@@ -122,11 +115,10 @@ export function sessionChipModel(
 	return model;
 }
 
-/** The chip's view of an indexed session row: its state kind (as the sidebar row icon), status word and PR. */
+/** The chip's view of an indexed session row: its state kind (as the sidebar row icon) and last activity. */
 export function sessionLinkTarget(row: SessionListItem): SessionLinkTarget
 {
-	const target: SessionLinkTarget =
-	{
+	return {
 		localId: row.id,
 		title: row.title,
 		state: row.archived
@@ -141,13 +133,6 @@ export function sessionLinkTarget(row: SessionListItem): SessionLinkTarget
 						showPrStatus: false,
 					},
 				),
-		status: row.archived ? "Archived" : sidebarStateGroupLabels[row.bucket],
+		updatedAt: row.mtime,
 	};
-	if (row.prStatus !== undefined)
-		target.pr =
-		{
-			number: row.prStatus.number,
-			state: row.prStatus.state,
-		};
-	return target;
 }
