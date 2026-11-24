@@ -514,11 +514,26 @@ function ActionBar({
 }
 
 /**
+ * Upstream's non-wrapping xs MessageActions sizing (no `wrap` prop): on touch the buttons grow to 32px inside a fixed
+ * 24px-tall row, with no flex-wrap and no vertical overlap.
+ */
+const XS_BAR_SIZE_NOWRAP = [
+	"touch:[--cds-h-control--xs:calc(2rem*var(--cds-rem-scale,1))]",
+	"touch:h-[calc(1.5rem*var(--cds-rem-scale,1))]",
+].join(" ");
+
+/**
  * A step body's toolbar (upstream's MessageActions in a TurnStatus.Step `actions` slot, e.g. "Thinking actions"):
  * a roving toolbar whose reveal globals.css keys to the body's `[data-cds-actions-scope]`, not to the message row.
- * On touch it is always shown, a 24px row of 32px buttons, as upstream's `touch:` sizes.
+ * Upstream's step body never sets `wrap`, so the bar keeps a fixed touch height; its buttons rest muted, which here
+ * reads as text-stays-secondary, and turn primary on hover unless pressed.
  */
-const STEP_BAR_CLASS = `flex items-center select-none [&_button:hover:not([aria-pressed=true]):not(:disabled)]:text-primary ${XS_BAR_SIZE} ${MESSAGE_ACTIONS_RING}`;
+const STEP_BAR_CLASS = [
+	`flex items-center select-none ${MESSAGE_ACTIONS_RING} ${XS_BAR_SIZE_NOWRAP}`,
+	"[&_button]:text-muted",
+	"[&_button:hover:not([aria-pressed=true])]:text-primary",
+	"[&_button]:[--cds-text-muted:var(--cds-text-stays-secondary,var(--cds-text-secondary))]!",
+].join(" ");
 
 export function StepActions({label, children}: {label: string; children: ReactNode})
 {

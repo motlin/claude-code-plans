@@ -194,6 +194,10 @@ describe("AssistantMessageActions", () =>
 			"touch:gap-y-[calc(0.5rem*var(--cds-rem-scale,1))]",
 			"touch:*:-my-[calc(0.25rem*var(--cds-rem-scale,1))]",
 		];
+		const stepTouchBar = [
+			"touch:[--cds-h-control--xs:calc(2rem*var(--cds-rem-scale,1))]",
+			"touch:h-[calc(1.5rem*var(--cds-rem-scale,1))]",
+		];
 		const xsButton = ["h-control", "w-control", "rounded-[var(--cds-radius--xs)]"];
 
 		expect(
@@ -219,7 +223,7 @@ describe("AssistantMessageActions", () =>
 				assistantBar: touchBar,
 				userBar: touchBar,
 				waitingBar: touchBar,
-				stepBar: touchBar,
+				stepBar: stepTouchBar,
 				copy: xsButton,
 				fork: xsButton,
 				rewind: xsButton,

@@ -729,6 +729,8 @@ html[data-interface-font="dyslexic"]
 	--cds-fill-danger: var(--upstream-fill-danger);
 	--cds-fill-brand: var(--upstream-fill-brand);
 	--cds-text-muted: var(--upstream-text-muted);
+	/* Upstream's --cds-text-secondary: the fallback of a `[--cds-text-muted:var(--cds-text-stays-secondary,…)]` override. */
+	--cds-text-secondary: var(--upstream-text-secondary);
 	/* Upstream claude.ai/code text-warning: the Needs input pill label. */
 	--upstream-warning: rgb(115 69 0);
 	/* Upstream pre-rollout `--cds-bg-accent` (role-accent-100): pressed toggles and selected chips. */
@@ -2131,6 +2133,12 @@ html[data-interface-font="dyslexic"]
 @utility text-secondary-control
 {
 	color: var(--control-ink, var(--color-secondary));
+}
+
+/* Upstream `text-muted`: var(--cds-text-muted), so a container can re-point a descendant's muted ink. */
+@utility text-muted
+{
+	color: var(--cds-text-muted);
 }
 
 @utility text-muted-control
