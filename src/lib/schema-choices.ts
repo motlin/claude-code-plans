@@ -200,7 +200,7 @@ const queueOriginSourceLabels =
 	"artifact-watch-lifecycle": "Artifact watch",
 } satisfies Record<z.infer<typeof QueueOriginSourceSchema>, string>;
 
-/** Validated-only: upstream never reads `rowSource`; "harness" (isMeta subagent rows) appeared 2026-11-24, so whether to surface it is a pending decision in .llm/todo.md. */
+/** Validated-only (decided 2026-11-24): upstream never reads `rowSource` (2026-11-23 bundle), and every "harness" row on disk is an `isMeta: true` user row, which session-chat already classifies by `isMeta`, so the value adds nothing the transcript lacks. */
 const rowSourceLabels =
 {
 	recorded: "Recorded",
