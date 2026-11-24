@@ -158,30 +158,31 @@
 	/* Upstream `font-control` on font-normal cds Buttons and Comboboxes: 400 until fizzy-lake `type`. */
 	--font-weight-control-regular: 400;
 	/*
-	 * Upstream cds palette steps for the Artifacts gallery covers and template tiles (`--cds-<hue>-<step>`,
-	 * pre-rollout values from dumps/upstream-survey-root-vars.css, restated under fizzy-lake color below); Tailwind's own
+	 * Upstream cds palette steps (`--cds-<hue>-<step>`, unconditional on `:root` in the 2026-11-21 build,
+	 * dumps/composer-bash-mode-live-2026-11-21/c6a992d55-QHlUcGc7.css): the Artifacts gallery covers and
+	 * template tiles. The gray ramp is pure gray, not the older warm #e1e0d9 steps. Tailwind's own
 	 * gray/blue/… steps differ and stay for other uses.
 	 */
-	--color-cds-gray-100: #e1e0d9;
-	--color-cds-gray-200: #c3c2b7;
-	--color-cds-gray-600: #52514e;
-	--color-cds-gray-700: #383835;
-	--color-cds-blue-100: #cde2fb;
-	--color-cds-blue-200: #9ec5f4;
-	--color-cds-blue-600: #184f95;
-	--color-cds-blue-700: #0d366b;
-	--color-cds-orange-100: #f7d8cb;
-	--color-cds-orange-200: #f4ae94;
-	--color-cds-orange-600: #863311;
-	--color-cds-orange-700: #5d230b;
-	--color-cds-violet-100: #dfdbfd;
-	--color-cds-violet-200: #bfb9f5;
-	--color-cds-violet-600: #4a3aa7;
-	--color-cds-violet-700: #322777;
-	--color-cds-red-100: #fad6d6;
-	--color-cds-red-200: #f4abab;
-	--color-cds-red-600: #8e2626;
-	--color-cds-red-700: #641919;
+	--color-cds-gray-100: #e0e0e0;
+	--color-cds-gray-200: #c2c2c2;
+	--color-cds-gray-600: #515151;
+	--color-cds-gray-700: #383838;
+	--color-cds-blue-100: #cce3fd;
+	--color-cds-blue-200: #9dc8f7;
+	--color-cds-blue-600: #1757ac;
+	--color-cds-blue-700: #0e3d7e;
+	--color-cds-orange-100: #f7d9ca;
+	--color-cds-orange-200: #f6b293;
+	--color-cds-orange-600: #90370f;
+	--color-cds-orange-700: #632508;
+	--color-cds-violet-100: #e4deff;
+	--color-cds-violet-200: #c6bdfa;
+	--color-cds-violet-600: #5437b8;
+	--color-cds-violet-700: #3a2684;
+	--color-cds-red-100: #fbd4d4;
+	--color-cds-red-200: #f7a7a7;
+	--color-cds-red-600: #a42528;
+	--color-cds-red-700: #761a1c;
 }
 
 /* Fizzy-lake `panels` rollout: upstream's toolbar hairline token, 1px under panels (read live 2026-11-01);
@@ -1358,28 +1359,6 @@ html[data-interface-font="dyslexic"]
 	--upstream-text-tint-magenta: #902552;
 	--upstream-bg-tint-green: #10a12224;
 	--upstream-text-tint-green: #006c10;
-	/* Upstream's fizzy-lake `--cds-<hue>-<step>` palette, the same in both modes: the Artifacts gallery
-	   covers and template tiles (read live 2026-11-03, dumps/artifacts-gallery-verify-2026-11-03.txt). */
-	--color-cds-gray-100: #e0e0e0;
-	--color-cds-gray-200: #c2c2c2;
-	--color-cds-gray-600: #515151;
-	--color-cds-gray-700: #383838;
-	--color-cds-blue-100: #cce3fd;
-	--color-cds-blue-200: #9dc8f7;
-	--color-cds-blue-600: #1757ac;
-	--color-cds-blue-700: #0e3d7e;
-	--color-cds-orange-100: #f7d9ca;
-	--color-cds-orange-200: #f6b293;
-	--color-cds-orange-600: #90370f;
-	--color-cds-orange-700: #632508;
-	--color-cds-violet-100: #e4deff;
-	--color-cds-violet-200: #c6bdfa;
-	--color-cds-violet-600: #5437b8;
-	--color-cds-violet-700: #3a2684;
-	--color-cds-red-100: #fbd4d4;
-	--color-cds-red-200: #f7a7a7;
-	--color-cds-red-600: #a42528;
-	--color-cds-red-700: #761a1c;
 	/* Upstream `--cds-text-primary` / `-secondary` / `-muted`. */
 	--upstream-text-primary: #000000e6;
 	--upstream-text-secondary: #0009;

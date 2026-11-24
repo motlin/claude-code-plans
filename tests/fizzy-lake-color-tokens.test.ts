@@ -460,19 +460,20 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 			},
 		);
 	});
-	it("restates the Artifacts covers' cds palette steps with upstream's fizzy-lake color values (read live 2026-11-03)", () =>
+	it("sets the Artifacts covers' cds palette steps to upstream's unconditional 2026-11-21 ramp (pure-gray cds-gray), with no fizzy-lake restatement", () =>
 	{
 		const names = ["gray", "blue", "orange", "violet", "red"].flatMap((hue) =>
 			[100, 200, 600, 700].map((step) => `--color-cds-${hue}-${step}`),
 		);
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), ["--color-cds-gray-100"]),
+				base: tokens(block("@theme"), names),
+				fizzyLight: tokens(block(FIZZY_LIGHT), names),
+				fizzyDark: tokens(block(FIZZY_DARK), names),
 			},
 		).toStrictEqual(
 			{
-				light:
+				base:
 				{
 					"--color-cds-gray-100": "#e0e0e0",
 					"--color-cds-gray-200": "#c2c2c2",
@@ -495,10 +496,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 					"--color-cds-red-600": "#a42528",
 					"--color-cds-red-700": "#761a1c",
 				},
-				dark:
-				{
-					"--color-cds-gray-100": null,
-				},
+				fizzyLight: Object.fromEntries(names.map((name) => [name, null])),
+				fizzyDark: Object.fromEntries(names.map((name) => [name, null])),
 			},
 		);
 	});
