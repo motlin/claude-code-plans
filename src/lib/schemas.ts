@@ -354,7 +354,7 @@ export const QueueOriginKindSchema = z.enum(["task-notification"]);
 /** `queueOrigin.source` on user records: the background producer behind a queued notification. */
 export const QueueOriginSourceSchema = z.enum(["artifact-watch-lifecycle"]);
 /** `rowSource` on user records and queued_command attachments: how the row was written. */
-export const RowSourceSchema = z.enum(["recorded", "harness"]);
+export const RowSourceSchema = z.enum(["recorded", "harness", "local"]);
 
 export const PermissionDecisionDecisionSchema = z.enum(["accept", "reject"]);
 export const PermissionDecisionSourceSchema = z.enum([

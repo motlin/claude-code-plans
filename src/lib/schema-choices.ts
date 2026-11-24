@@ -200,11 +200,12 @@ const queueOriginSourceLabels =
 	"artifact-watch-lifecycle": "Artifact watch",
 } satisfies Record<z.infer<typeof QueueOriginSourceSchema>, string>;
 
-/** Validated-only (decided 2026-11-24): upstream never reads `rowSource` (2026-11-23 bundle), and every "harness" row on disk is an `isMeta: true` user row, which session-chat already classifies by `isMeta`, so the value adds nothing the transcript lacks. */
+/** Validated-only (decided 2026-11-24): upstream never reads `rowSource` (2026-11-23 bundle), and every "harness" row on disk is an `isMeta: true` user row, which session-chat already classifies by `isMeta`, so the value adds nothing the transcript lacks. "local" (appeared later on 2026-11-24) marks `<bash-input>` rows from ! mode, which session-chat already classifies by their tag. */
 const rowSourceLabels =
 {
 	recorded: "Recorded",
 	harness: "Harness",
+	local: "Local",
 } satisfies Record<z.infer<typeof RowSourceSchema>, string>;
 
 const historySuppressionCauseLabels =

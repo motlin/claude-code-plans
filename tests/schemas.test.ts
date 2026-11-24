@@ -1677,6 +1677,19 @@ describe("JsonlRecordSchema", () =>
 		};
 
 		expect(JsonlRecordSchema.parse(harnessRecord)).toStrictEqual(harnessRecord);
+
+		const localRecord =
+		{
+			...record,
+			message:
+			{
+				role: "user",
+				content: "<bash-input>git status</bash-input>",
+			},
+			rowSource: "local",
+		};
+
+		expect(JsonlRecordSchema.parse(localRecord)).toStrictEqual(localRecord);
 	});
 
 	it("parses assistant records with agentId (subagent sessions)", () =>
