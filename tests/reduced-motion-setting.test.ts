@@ -150,3 +150,13 @@ describe("Usage bars crossfade (upstream c37952aed)", () =>
 		);
 	});
 });
+
+describe("Queued promote ✓ Sent check (upstream epitaxy-check-draw)", () =>
+{
+	it("wipes in on cds ease-out, as upstream's var(--cds-ease-out)", () =>
+	{
+		expect(/\n\.epitaxy-check-draw\n\{\n([^}]*)\}/.exec(styles)?.[1]).toBe(
+			"\tanimation: epitaxy-check-draw 0.18s var(--cds-ease-out) both;\n",
+		);
+	});
+});
