@@ -3,7 +3,7 @@
 import {renderHook} from "@testing-library/react";
 import {beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {RAIL_NO_CONNECTORS_KEY, useRailNoConnectors} from "../src/lib/rail-no-connectors";
+import {RAIL_NO_CONNECTORS_KEY, useRememberedConnectors} from "../src/lib/rail-no-connectors";
 import {installLocalStorage} from "./fake-storage";
 
 function seed(map: Record<string, unknown>)
@@ -27,7 +27,7 @@ interface Props
 function renderMemory(initial: Props)
 {
 	return renderHook(
-		({sessionId, count, trusted}: Props) => useRailNoConnectors(sessionId, count, trusted),
+		({sessionId, count, trusted}: Props) => useRememberedConnectors(sessionId, count, trusted),
 		{
 			initialProps: initial,
 		},
@@ -40,7 +40,7 @@ beforeEach(() =>
 	vi.spyOn(Date, "now").mockReturnValue(9);
 });
 
-describe("useRailNoConnectors", () =>
+describe("useRememberedConnectors", () =>
 {
 	it("remembers nothing with empty storage", () =>
 	{
@@ -52,7 +52,7 @@ describe("useRailNoConnectors", () =>
 					trusted: false,
 				},
 			).result.current,
-		).toBe(false);
+		).toBeUndefined();
 	});
 
 	it("reads the session's entry, else the last: fallback, the session's winning", () =>
@@ -93,9 +93,21 @@ describe("useRailNoConnectors", () =>
 			},
 		).toStrictEqual(
 			{
-				s1: true,
-				s2: false,
-				unseen: true,
+				s1:
+				{
+					none: true,
+					at: 1,
+				},
+				s2:
+				{
+					none: false,
+					at: 2,
+				},
+				unseen:
+				{
+					none: true,
+					at: 1,
+				},
 			},
 		);
 	});
@@ -136,13 +148,17 @@ describe("useRailNoConnectors", () =>
 			},
 		).toStrictEqual(
 			{
-				invalidCount: false,
-				noCount: true,
+				invalidCount: undefined,
+				noCount:
+				{
+					none: true,
+					at: 1,
+				},
 			},
 		);
 	});
 
-	it("keeps the flag it mounted with, and writes a known count to the session and last: keys", () =>
+	it("keeps the entry it mounted with, and writes a known count to the session and last: keys", () =>
 	{
 		seed(
 			{
@@ -175,7 +191,11 @@ describe("useRailNoConnectors", () =>
 			},
 		).toStrictEqual(
 			{
-				remembered: true,
+				remembered:
+				{
+					none: true,
+					at: 1,
+				},
 				stored:
 				{
 					s1:

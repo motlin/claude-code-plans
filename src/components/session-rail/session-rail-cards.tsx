@@ -39,7 +39,7 @@ import type {PrStatus} from "../../lib/pr-status";
 import {resolveStaleEngine} from "../../lib/stale-engine";
 import {requestFileOpen} from "../../lib/file-open-requests";
 import {formatCount} from "../../lib/pluralize";
-import {useRailNoConnectors} from "../../lib/rail-no-connectors";
+import {useConnectorsRoom, useRememberedConnectors} from "../../lib/rail-no-connectors";
 import {useHoldNonzero} from "../../lib/use-hold-nonzero";
 import
 {
@@ -602,12 +602,59 @@ function ConnectorsBody({rows}: {rows: readonly ConnectorRow[]})
 	);
 }
 
+/** Upstream `hW`: the rows a list of `count` connectors takes, three plus its Show more row. */
+function connectorsRowsFor(count: number): number
+{
+	return Math.min(count, CONNECTORS_SHOWN) + (count > CONNECTORS_SHOWN ? 1 : 0);
+}
+
+/** Upstream `mW`: the spare rows' text skeleton widths, in turn. */
+const SPARE_ROW_WIDTHS = ["w-[64px]", "w-[96px]", "w-[72px]"] as const;
+
 /**
- * Upstream's Connectors card (`uN`): mounted while any server is listed, even when every one is off. While the list
- * loads (`rows === null`) it shows at once with no summary and one "Manage connectors" row over an 84×12 skeleton,
- * unless the session (or the last one) is remembered to have none.
+ * Upstream's spare rows: skeleton rows standing in for the rows `room` connectors would take beyond the `shown`
+ * ones (at least the one row the card always has), so the card keeps its height when the list lands. Past three,
+ * the last one stands in for Show more and has no icon.
  */
-function connectorsCard(rows: readonly ConnectorRow[] | null, rememberedNone: boolean): RailCard | null
+function ConnectorsSpareRows({room, shown}: {room: number; shown: number})
+{
+	const spare = connectorsRowsFor(room) - Math.max(1, connectorsRowsFor(shown));
+	if (spare <= 0) return null;
+	return (
+		<div aria-hidden="true" className="flex flex-col gap-[var(--rail-row-gap,--spacing(0.5))]">
+			{Array.from(
+				{
+					length: spare,
+				},
+				(_, index) => (
+					<div
+						// oxlint-disable-next-line react/no-array-index-key -- placeholder rows have no identity
+						key={index}
+						data-testid="rail-spare-row"
+						className="flex min-h-6.5 w-full min-w-0 items-center gap-sm px-xs text-body"
+					>
+						{(room <= CONNECTORS_SHOWN || index < spare - 1) && (
+							<span className="flex size-5 shrink-0 items-center justify-center text-secondary">
+								<Skeleton silent className="size-4 rounded" />
+							</span>
+						)}
+						<Skeleton
+							silent
+							className={`h-3 rounded ${SPARE_ROW_WIDTHS[index % SPARE_ROW_WIDTHS.length]}`}
+						/>
+					</div>
+				),
+			)}
+		</div>
+	);
+}
+
+/**
+ * Upstream's Connectors card (`SW`): mounted while any server is listed, even when every one is off. While the list
+ * loads (`rows === null`) it shows at once with no summary and one "Manage connectors" row over an 84×12 skeleton,
+ * unless the session (or the last one) is remembered to have none. Spare rows reserve room for the remembered count.
+ */
+function connectorsCard(rows: readonly ConnectorRow[] | null, rememberedNone: boolean, room: number): RailCard | null
 {
 	if (rows === null)
 	{
@@ -615,19 +662,26 @@ function connectorsCard(rows: readonly ConnectorRow[] | null, rememberedNone: bo
 		return {
 			id: "connectors",
 			body: (
-				<div data-testid="rail-rows" tabIndex={-1} className="flex flex-col outline-none">
-					<Link to="/customize/connectors" aria-label="Manage connectors" className={RAIL_ROW_ACTION_CLASS}>
-						<RailGlyph>
-							<Icon icon={Plug} />
-						</RailGlyph>
-						<span className="min-w-0 flex-1 truncate text-start text-primary">
-							{/* Upstream `ON`: a decorative Text span around a standalone 84×12 Skeleton. */}
-							<span className="flex min-w-0 items-center">
-								<Skeleton as="span" silent className="h-3 w-[84px] rounded" />
+				<>
+					<div data-testid="rail-rows" tabIndex={-1} className="flex flex-col outline-none">
+						<Link
+							to="/customize/connectors"
+							aria-label="Manage connectors"
+							className={RAIL_ROW_ACTION_CLASS}
+						>
+							<RailGlyph>
+								<Icon icon={Plug} />
+							</RailGlyph>
+							<span className="min-w-0 flex-1 truncate text-start text-primary">
+								{/* Upstream `HW`: a decorative Text span around a standalone 84×12 Skeleton. */}
+								<span className="flex min-w-0 items-center">
+									<Skeleton as="span" silent className="h-3 w-[84px] rounded" />
+								</span>
 							</span>
-						</span>
-					</Link>
-				</div>
+						</Link>
+					</div>
+					<ConnectorsSpareRows room={room} shown={0} />
+				</>
 			),
 		};
 	}
@@ -636,7 +690,12 @@ function connectorsCard(rows: readonly ConnectorRow[] | null, rememberedNone: bo
 	return {
 		id: "connectors",
 		summary: connectorsSummary(counts),
-		body: <ConnectorsBody rows={rows} />,
+		body: (
+			<>
+				<ConnectorsBody rows={rows} />
+				<ConnectorsSpareRows room={room} shown={rows.length} />
+			</>
+		),
 	};
 }
 
@@ -1155,11 +1214,12 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 	);
 	// Local deviation: upstream's desktop branch keeps loading forever on an error; here an error counts as none.
 	const connectorCount = loadedConnectorRows?.length ?? (mcpQuery.isError ? 0 : null);
-	const rememberedNoConnectors = useRailNoConnectors(
+	const rememberedConnectors = useRememberedConnectors(
 		inputs.sessionId,
 		connectorCount,
 		mcpQuery.isSuccess && !mcpQuery.isPlaceholderData,
 	);
+	const connectorsRoom = useConnectorsRoom(connectorCount, rememberedConnectors?.count ?? 0);
 	const shownConnectorRows = useHoldNonzero(loadedConnectorRows, connectorCount, true);
 	const devServers = useQuery(sessionDevServersQueryOptions(inputs.sessionId, inputs.cwd !== null)).data?.servers;
 	const diff = useQuery(
@@ -1185,7 +1245,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 		contextCard(inputs, connectors),
 		connectorCount === 0 && shownConnectorRows === null
 			? null
-			: connectorsCard(shownConnectorRows, rememberedNoConnectors),
+			: connectorsCard(shownConnectorRows, rememberedConnectors?.none === true, connectorsRoom),
 		outputsCard(inputs),
 		changesCard(inputs, diff ?? null),
 		serversCard(devServers ?? []),

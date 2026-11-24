@@ -385,6 +385,7 @@ function rememberConnectors(
 		string,
 		{
 			none: boolean;
+			count?: number;
 			at: number;
 		}
 	>,
@@ -5449,6 +5450,74 @@ describe("Connectors card", () =>
 			await renderLoading();
 
 			expect(cards()).toStrictEqual(BASE_CARDS);
+		});
+
+		it("reserves spare rows for the remembered count while loading, and for 3s after the list lands", async () =>
+		{
+			rememberConnectors(
+				{
+					[SESSION_ID]:
+					{
+						none: false,
+						count: 5,
+						at: 1,
+					},
+				},
+			);
+			const client = await renderLoading();
+			openConnectors();
+			// Each spare row as [has an icon skeleton, its text skeleton's width class].
+			const spare = () =>
+				[...document.querySelectorAll<HTMLElement>("[data-testid='rail-spare-row']")].map((row) => [
+					row.querySelector(":scope > span [data-cds='Skeleton']") !== null,
+					[...(row.querySelector(":scope > [data-cds='Skeleton']")?.classList ?? [])].find((each) =>
+						each.startsWith("w-["),
+					) ?? null,
+				]);
+			const loading = spare();
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			await land(client, [mcp("github"), mcp("linear")]);
+			const landed = spare();
+			act(() =>
+			{
+				vi.advanceTimersByTime(2999);
+			});
+			const late = spare();
+			act(() =>
+			{
+				vi.advanceTimersByTime(1);
+			});
+
+			expect(
+				{
+					loading,
+					landed,
+					late,
+					settled: spare(),
+				},
+			).toStrictEqual(
+				{
+					// Five remembered: three rows plus Show more is four, less the Manage connectors row.
+					loading: [
+						[true, "w-[64px]"],
+						[true, "w-[96px]"],
+						[false, "w-[72px]"],
+					],
+					landed: [
+						[true, "w-[64px]"],
+						[false, "w-[96px]"],
+					],
+					late: [
+						[true, "w-[64px]"],
+						[false, "w-[96px]"],
+					],
+					settled: [],
+				},
+			);
 		});
 
 		it("drops the card and remembers none when the list lands empty", async () =>
