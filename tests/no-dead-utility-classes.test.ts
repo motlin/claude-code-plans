@@ -1,7 +1,7 @@
 import {globSync, readFileSync} from "node:fs";
 
 import {Scanner} from "@tailwindcss/oxide";
-import {parseSync} from "oxc-parser";
+import {parseSync, Visitor} from "oxc-parser";
 import {describe, expect, it} from "vite-plus/test";
 
 import {loadDesignSystem} from "./helpers/tailwind-design-system";
@@ -10,6 +10,17 @@ const stripComments = (code: string) =>
 	code.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 
 const SENTINEL = "\u0000";
+
+let sources: [path: string, code: string][] | undefined;
+
+/** Every non-test src file with its text, read once per run and shared by the checks. */
+function sourceFiles(): [path: string, code: string][]
+{
+	sources ??= globSync("src/**/*.{ts,tsx}")
+		.filter((file) => !file.includes(".test."))
+		.map((path) => [path, readFileSync(path, "utf8")]);
+	return sources;
+}
 
 /** Static class tokens from className literals and `*_CLASS` constants, each with the file:line it came from. */
 function collectTokens(): Map<string, string[]>
@@ -20,9 +31,9 @@ function collectTokens(): Map<string, string[]>
 		new RegExp(String.raw`className=(?:"([^"]*)"|\{"([^"]*)"\}|\{'([^']*)'\}|\{\x60([^\x60]*)\x60\})`, "g"),
 		new RegExp(String.raw`(?:const|let) [A-Z][A-Z0-9_]*_CLASS(?:ES|NAME)?(?:: [^=]+)? =\s*(?:${literal})`, "g"),
 	];
-	for (const path of globSync("src/**/*.{ts,tsx}").filter((file) => !file.includes(".test.")))
+	for (const [path, text] of sourceFiles())
 	{
-		const code = stripComments(readFileSync(path, "utf8"));
+		const code = stripComments(text);
 		for (const pattern of patterns)
 		{
 			for (const match of code.matchAll(pattern))
@@ -64,28 +75,18 @@ function stylesheetClasses(): Set<string>
 const CLASS_NAME = /class/i;
 const CLASS_CALLS = new Set(["clsx", "cn", "cx", "twMerge"]);
 
-type Node =
-{
-	type: string;
-	start: number;
-	end: number;
-	[key: string]: unknown;
-};
+type DesignSystem = Awaited<ReturnType<typeof loadDesignSystem>>;
 
-function nodeName(node: unknown): string | undefined
+const nameOf = (node: unknown) =>
 {
 	const name = (
 		node as
-			|
-			  {
-					name?: unknown;
-			  }
-			| undefined
+		{
+			name?: unknown;
+		} | null
 	)?.name;
-	return typeof name === "string" ? name : undefined;
-}
-
-type DesignSystem = Awaited<ReturnType<typeof loadDesignSystem>>;
+	return typeof name === "string" ? name : "";
+};
 
 /**
  * Template literal pieces glued to an interpolation that only form a class with it, so Tailwind's scanner, which reads
@@ -93,44 +94,55 @@ type DesignSystem = Awaited<ReturnType<typeof loadDesignSystem>>;
  * `${PRE_FIZZY}:shadow-x`), judged by whether the static side compiles. In a class context (`className` props,
  * `*Class`/`*_CLASS` bindings and keys, class-joining calls) also a class family completed from one (`bg-${tone}`,
  * `w-[${n}px]`). Plain stylesheet classes (`.epitaxy-agent-cell--done`) are exempt: globals.css spells them out.
+ *
+ * Only files whose text holds `${` can glue anything, so the rest are never parsed; the JS-shaped AST skips type
+ * annotations, which hold no template literal expressions; and oxc's Visitor tracks the class context with enter/exit
+ * counters instead of walking every property of every node.
  */
 function gluedClassFragments(designSystem: DesignSystem, styled: Set<string>): string[]
 {
 	const compiles = (candidate: string) => designSystem.candidatesToCss([candidate])[0] !== null;
 	const found: string[] = [];
-	for (const path of globSync("src/**/*.{ts,tsx}").filter((file) => !file.includes(".test.")))
+	let path = "";
+	let code = "";
+	// Ancestors that make a class context, and non-class JSX props (`key`, `id`, `aria-*`), whose
+	// `key={\`file:${path}\`}` reads like a variant but holds no classes, so their subtrees are skipped.
+	let classDepth = 0;
+	let skipDepth = 0;
+	const classContext = <T>(isClass: (node: T) => boolean) =>
 	{
-		const code = readFileSync(path, "utf8");
-		const visit = (node: unknown, inClass: boolean): void =>
+		const step = (delta: number) => (node: T) =>
 		{
-			if (Array.isArray(node))
+			if (isClass(node)) classDepth += delta;
+		};
+		return [step(1), step(-1)] as const;
+	};
+	const [enterDeclarator, exitDeclarator] = classContext((node: {id: unknown}) => CLASS_NAME.test(nameOf(node.id)));
+	const [enterProperty, exitProperty] = classContext((node: {key: unknown}) => CLASS_NAME.test(nameOf(node.key)));
+	const [enterFunction, exitFunction] = classContext((node: {id: unknown}) => CLASS_NAME.test(nameOf(node.id)));
+	const [enterCall, exitCall] = classContext((node: {callee: unknown}) => CLASS_CALLS.has(nameOf(node.callee)));
+	const jsxAttribute = (delta: number) => (node: {name: unknown}) =>
+	{
+		if (CLASS_NAME.test(nameOf(node.name))) classDepth += delta;
+		else skipDepth += delta;
+	};
+	const visitor = new Visitor(
+		{
+			VariableDeclarator: enterDeclarator,
+			"VariableDeclarator:exit": exitDeclarator,
+			Property: enterProperty,
+			"Property:exit": exitProperty,
+			FunctionDeclaration: enterFunction,
+			"FunctionDeclaration:exit": exitFunction,
+			CallExpression: enterCall,
+			"CallExpression:exit": exitCall,
+			JSXAttribute: jsxAttribute(1),
+			"JSXAttribute:exit": jsxAttribute(-1),
+			TemplateLiteral(node)
 			{
-				for (const child of node) visit(child, inClass);
-				return;
-			}
-			if (node === null || typeof node !== "object" || typeof (node as Node).type !== "string") return;
-			const current = node as Node;
-			let context = inClass;
-			if (current.type === "JSXAttribute")
-			{
-				// Other props (`key`, `id`, `aria-*`) hold no classes, though `key={\`file:${path}\`}` reads like a variant.
-				if (!CLASS_NAME.test(nodeName(current["name"]) ?? "")) return;
-				context = true;
-			}
-			if (current.type === "VariableDeclarator" && CLASS_NAME.test(nodeName(current["id"]) ?? "")) context = true;
-			if (current.type === "Property" && CLASS_NAME.test(nodeName(current["key"]) ?? "")) context = true;
-			if (current.type === "FunctionDeclaration" && CLASS_NAME.test(nodeName(current["id"]) ?? ""))
-				context = true;
-			if (current.type === "CallExpression" && CLASS_CALLS.has(nodeName(current["callee"]) ?? "")) context = true;
-			if (current.type === "TemplateLiteral")
-			{
-				const quasis = current["quasis"] as
-				{
-					value:
-					{
-						raw: string;
-					};
-				}[];
+				if (skipDepth > 0) return;
+				const context = classDepth > 0;
+				const {quasis} = node;
 				quasis.forEach((quasi, index) =>
 				{
 					const before = index === quasis.length - 1 ? "" : (/\S*$/.exec(quasi.value.raw)?.[0] ?? "");
@@ -143,17 +155,25 @@ function gluedClassFragments(designSystem: DesignSystem, styled: Set<string>): s
 					];
 					for (const fragment of new Set(glued.filter((piece) => piece !== "")))
 					{
-						const line = code.slice(0, current.start).split("\n").length;
+						const line = code.slice(0, node.start).split("\n").length;
 						found.push(`${path}:${line} ${fragment}`);
 					}
 				});
-			}
-			for (const [key, value] of Object.entries(current))
-			{
-				if (key !== "parent") visit(value, context);
-			}
-		};
-		visit(parseSync(path, code).program, false);
+			},
+		},
+	);
+	for ([path, code] of sourceFiles())
+	{
+		if (!code.includes("${")) continue;
+		visitor.visit(
+			parseSync(
+				path,
+				code,
+				{
+					astType: "js",
+				},
+			).program,
+		);
 	}
 	return found;
 }
