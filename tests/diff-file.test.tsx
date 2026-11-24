@@ -508,7 +508,9 @@ describe("DiffFile", () =>
 					hostOf(view.container)?.style.getPropertyValue("--diff-word-removed"),
 				],
 				// Upstream ca9e46d28 j(wordDiff).style: T with word diff on, E with it off.
+				// Upstream u(wordDiff) underneath: both word emphases transparent with word diff off.
 				clampVars: [
+					hostOf(view.container)?.style.getPropertyValue("--diffs-bg-addition-emphasis-override"),
 					hostOf(view.container)?.style.getPropertyValue("--diffs-bg-deletion-emphasis-override"),
 					hostOf(view.container)?.style.getPropertyValue("--diff-word-most-l"),
 					hostOf(view.container)?.style.getPropertyValue("--diff-word-least-l"),
@@ -523,6 +525,7 @@ describe("DiffFile", () =>
 			addButton: false,
 			words: ['"added"', '"removed"'],
 			clampVars: [
+				"",
 				"light-dark(rgb(from var(--cds-text-git-removed) r g b / 0.15),rgb(from var(--cds-text-git-removed) r g b / 0.35))",
 				"",
 				"",
@@ -559,7 +562,7 @@ describe("DiffFile", () =>
 			expect(state()).toStrictEqual(
 				{
 					...expected,
-					clampVars: ["", "0.5", "0.75"],
+					clampVars: ["transparent", "transparent", "0.5", "0.75"],
 				},
 			);
 		});

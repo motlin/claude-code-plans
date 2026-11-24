@@ -59,6 +59,25 @@ export const DIFFS_STYLE_OVERRIDES =
 	...DIFF_WORD_STYLE,
 } as CSSProperties;
 
+/** Upstream c03ff64a1 `r`: word diff off, so word spans stop painting their emphasis. */
+const WORD_EMPHASIS_OFF_STYLE =
+{
+	"--diffs-bg-addition-emphasis-override": "transparent",
+	"--diffs-bg-deletion-emphasis-override": "transparent",
+} as const;
+
+/** Upstream c03ff64a1 `a` (`u(wordDiff)`): the Changes pane's host style, with transparent word emphases when word diff is off. */
+export function diffsHostStyle(wordDiff: boolean): CSSProperties
+{
+	return wordDiff
+		? DIFFS_STYLE_OVERRIDES
+		:
+			{
+				...DIFFS_STYLE_OVERRIDES,
+				...WORD_EMPHASIS_OFF_STYLE,
+			};
+}
+
 /*
  * Upstream ca7ba268c `za()` injects these into every cds FileDiff/CodeView shadow root (pierre wraps
  * `unsafeCSS` in `@layer unsafe`), verbatim. The minified names are upstream's (`Sa`, `Ca`, `wa`, ...).

@@ -22,7 +22,7 @@ import {LazyFileTypeIcon} from "../lazy-file-type-icon";
 import
 {
 	DIFFS_HOST_CLASS,
-	DIFFS_STYLE_OVERRIDES,
+	diffsHostStyle,
 	DIFFS_WRAP_STYLE,
 	changesDiffMetrics,
 	diffLineHeightStyle,
@@ -842,7 +842,8 @@ export function DiffFile({
 	const style = useMemo<CSSProperties>(
 		() => (
 		{
-			...DIFFS_STYLE_OVERRIDES,
+			// Upstream ca9e46d28 Q: {...u(wordDiff), ...j(wordDiff).style}.
+			...diffsHostStyle(wordDiff),
 			"--cds-filediff-bg": codeThemeBg,
 			// Upstream ca9e46d28 Q(wordDiff, !readOnly).style: the token clamp's host vars.
 			...tokenClampHostStyle(wordDiff),
