@@ -514,13 +514,13 @@ describe("RewindPicker", () =>
 					{
 						id: "rewind-opt-0",
 						selected: "false",
-						className: "rounded-r4 px-[6px] py-[5px] last:scroll-mb-4 text-secondary",
+						className: "rounded-r4 px-[6px] py-[5px] last:scroll-mb-4 text-secondary-control",
 						label: "Rename the button",
 					},
 					{
 						id: "rewind-opt-1",
 						selected: "false",
-						className: "rounded-r4 px-[6px] py-[5px] last:scroll-mb-4 text-secondary",
+						className: "rounded-r4 px-[6px] py-[5px] last:scroll-mb-4 text-secondary-control",
 						label: "Add a test",
 					},
 					{

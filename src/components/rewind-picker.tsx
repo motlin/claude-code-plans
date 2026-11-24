@@ -150,7 +150,8 @@ export function RewindPicker({open, turns, onClose, onSelect}: RewindPickerProps
 										role="option"
 										aria-selected={index === current}
 										ref={reveal && index === current ? scrollSelectedIntoView : undefined}
-										className={`${optionClass(pad.scrollMb)} ${index === current ? "bg-fill-ghost-selected text-primary" : "text-secondary"}`}
+										// upstream S7 unselected ink: --control-ink under fizzy-lake color
+										className={`${optionClass(pad.scrollMb)} ${index === current ? "bg-fill-ghost-selected text-primary" : "text-secondary-control"}`}
 										onMouseMove={(event) =>
 										{
 											pointer.hoverSelect(index, event);
