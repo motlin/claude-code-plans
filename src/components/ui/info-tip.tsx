@@ -6,9 +6,9 @@ const DEFAULT_DELAY_MS = 300;
 const TRIGGER_CLASS =
 	"inline-flex shrink-0 items-center justify-center rounded-r5 p-1 -m-1 text-ink-muted outline-none transition-colors duration-150 hover:text-secondary focus-visible:text-secondary focus-visible:shadow-focus data-[popup-open]:text-secondary";
 
-/** The dark popover surface, shared with other cds Popovers that use `padding: sm`. */
+/** The dark popover surface (light shadow-sm, dark shadow-panel-sm, as upstream's Lg), shared with other cds Popovers that use `padding: sm`. */
 export const INFO_TIP_POPUP_CLASS =
-	"rounded-r5 bg-[var(--tooltip-bg)] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] text-[13px]/[18px] font-normal max-w-[240px] whitespace-normal origin-[var(--transform-origin)] outline-none transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] data-[instant]:duration-0";
+	"rounded-r5 bg-[var(--tooltip-bg)] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds text-[13px]/[18px] font-normal max-w-[240px] whitespace-normal origin-[var(--transform-origin)] outline-none transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] data-[instant]:duration-0";
 
 /**
  * Upstream's cds InfoTip: an icon button that opens a small dark popover on hover (after `delay`) or on click.

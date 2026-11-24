@@ -96,6 +96,7 @@ describe("InfoTip", () =>
 				text: dialog.textContent,
 				expanded: trigger().getAttribute("aria-expanded"),
 				popupOpen: trigger().hasAttribute("data-popup-open"),
+				popupClasses: dialog.className.split(" ").filter((c) => c.includes("shadow")),
 				spanClass: span?.className,
 			},
 		).toEqual(
@@ -103,6 +104,10 @@ describe("InfoTip", () =>
 				text: "Read by Claude",
 				expanded: "true",
 				popupOpen: true,
+				popupClasses: [
+					"shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)]",
+					"dark:shadow-panel-sm-cds",
+				],
 				spanClass: "block px-2 py-1.5 min-w-0 break-words",
 			},
 		);
