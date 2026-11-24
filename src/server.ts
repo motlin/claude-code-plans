@@ -34,7 +34,7 @@ import {startTerminalHostEvents} from "./lib/terminal-host";
 import {getHeadlessRegistry, initHeadlessRegistry} from "./lib/headless/registry";
 import {resolveFileSearchRoots} from "./lib/config";
 import type {RecursiveWatcher} from "./lib/recursive-watch";
-import {initPrStatusService} from "./lib/pr-status-service";
+import {initPrStatusService, stopPrStatusService} from "./lib/pr-status-service";
 import {holdRequestsUntil, takeOverServerShutdown} from "./lib/server-shutdown";
 import {announceThisDevEnvReady} from "./lib/dev-env-ready-gate";
 import {defined} from "./lib/defined";
@@ -105,6 +105,7 @@ void (async () =>
 		stopLiveSubagentSweep();
 		stopHerdrEventBridge?.();
 		stopHerdrEventBridge = null;
+		stopPrStatusService();
 		// Closing stdin lets each headless CLI finish and exit; a restarted server cannot re-adopt them.
 		getHeadlessRegistry().closeAll();
 		stopStallMonitor?.();

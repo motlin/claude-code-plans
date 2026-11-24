@@ -212,7 +212,7 @@ export async function runClaude(
 		signal,
 	}:
 	{
-		signal?: AbortSignal;
+		signal?: AbortSignal | undefined;
 	} = {},
 ): Promise<string>
 {

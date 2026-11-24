@@ -1,5 +1,5 @@
 import {spawn} from "node:child_process";
-import {existsSync, mkdirSync, readFileSync, rmSync, symlinkSync} from "node:fs";
+import {existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
 import {get, type ClientRequest} from "node:http";
 import {join} from "node:path";
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
@@ -44,6 +44,65 @@ for (const directory of ["projects", "plans", "commands", join("plugins", "cache
 			recursive: true,
 		},
 	);
+}
+
+// Session rows on feature branches queue a `gh pr list` per branch, run one at a time in the background. This `gh`
+// never answers (as when GitHub or its auth stalls): it logs its pid and arguments, then sleeps in place. Enough
+// branches that the queue outlasts the stop's grace period even though each call times out after 15s.
+const fakeBin = join(runDir, "bin");
+const ghCallsLog = join(runDir, "gh-calls.log");
+mkdirSync(fakeBin);
+writeFileSync(
+	join(fakeBin, "gh"),
+	`#!/bin/sh\necho "$$ $*" >> "${ghCallsLog}"\nexec sleep 600\n`,
+	{
+		mode: 0o755,
+	},
+);
+const repoDir = join(runDir, "repo");
+mkdirSync(repoDir);
+const prBranches = ["alice-feature-1", "alice-feature-2", "alice-feature-3", "alice-feature-4"];
+const sessionsDir = join(home, ".claude", "projects", "-fixture-repo");
+mkdirSync(sessionsDir);
+for (const [index, branch] of prBranches.entries())
+{
+	const sessionId = `00000000-0000-4000-8000-00000000000${String(index + 1)}`;
+	writeFileSync(
+		join(sessionsDir, `${sessionId}.jsonl`),
+		`${JSON.stringify(
+			{
+				type: "user",
+				uuid: `u${String(index + 1)}`,
+				sessionId,
+				cwd: repoDir,
+				gitBranch: branch,
+				timestamp: new Date().toISOString(),
+				message:
+				{
+					role: "user",
+					content: `Work on ${branch}`,
+				},
+			},
+		)}\n`,
+	);
+}
+
+/** The fake `gh` calls so far, as their arguments. */
+function ghCalls():
+{
+	pid: number;
+	args: string;
+}[]
+{
+	if (!existsSync(ghCallsLog)) return [];
+	return readFileSync(ghCallsLog, "utf8")
+		.trim()
+		.split("\n")
+		.map((line) => (
+		{
+			pid: Number(line.slice(0, line.indexOf(" "))),
+			args: line.slice(line.indexOf(" ") + 1),
+		}));
 }
 
 let PORT = "";
@@ -128,6 +187,7 @@ beforeAll(async () =>
 				HOME: home,
 				XDG_CONFIG_HOME: join(runDir, "config"),
 				HERDR_SOCKET_PATH: join(runDir, "herdr.sock"),
+				PATH: `${fakeBin}:${baseEnv["PATH"] ?? ""}`,
 				LOG_FILE: join(runDir, "server.log"),
 				// The assertion is that the server exits on its own after SIGTERM, not how fast: on a loaded machine its
 				// shutdown (closing the watcher, waiting out the scan, closing SQLite) can outrun the default 10s grace period
@@ -146,6 +206,18 @@ beforeAll(async () =>
 afterAll(async () =>
 {
 	await run("stop");
+	// A server that outlived its stop leaves the fake gh calls it started sleeping.
+	for (const {pid} of ghCalls())
+	{
+		try
+		{
+			process.kill(pid);
+		}
+		catch
+		{
+			// already gone
+		}
+	}
 	releaseReservedPorts();
 	rmSync(
 		runDir,
@@ -191,6 +263,24 @@ describe.skipIf(!existsSync(builtServer))("scripts/server.sh with the built serv
 			setTimeout(resolveDelay, 1500);
 		});
 
+		// The browser lists the recent sessions, whose PR glyphs queue a `gh pr list` per branch; stop while the
+		// first one hangs and the rest wait their turn.
+		const recent = await fetch(`http://localhost:${PORT}/api/sessions/recent`);
+		const listed = (await recent.json()) as
+		{
+			sessions:
+			{
+				gitBranch?: string;
+			}[];
+		};
+		while (ghCalls().length === 0)
+		{
+			await new Promise((resolveDelay) =>
+			{
+				setTimeout(resolveDelay, 50);
+			});
+		}
+
 		try
 		{
 			const stopped = await run("stop");
@@ -199,15 +289,26 @@ describe.skipIf(!existsSync(builtServer))("scripts/server.sh with the built serv
 			// the HTTP server cleanly or gave up waiting on open connections (the SSE stream) and forced them shut.
 			expect(
 				{
+					listedBranches: listed.sessions
+						.map((session) => session.gitBranch)
+						.toSorted((a, b) => (a ?? "").localeCompare(b ?? "")),
 					stopped,
 					alive: isAlive(pid),
 					shutdownLog: shutdownLogLines(),
+					ghCalls: ghCalls().map((call) => call.args),
 				},
 			).toStrictEqual(
 				{
+					listedBranches: prBranches,
 					stopped: `Stopping server pid(s): ${pid}\n`,
 					alive: false,
 					shutdownLog: ["Server closed successfully."],
+					// Shutdown kills the hanging call and drops the queued ones.
+					ghCalls: [
+						expect.stringMatching(
+							/^pr list --head alice-feature-\d --state all --limit 10 --json number,state,isDraft,additions,deletions$/,
+						),
+					],
 				},
 			);
 		}

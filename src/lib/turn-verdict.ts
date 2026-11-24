@@ -16,7 +16,14 @@ const MAX_TURN_CHARS = 8000;
 /** Turns that ended longer ago than this get no verdict, so a restart does not queue every old unread session. */
 const MAX_TURN_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
-export type RunModel = (prompt: string) => Promise<string>;
+/** Asks the model; aborting `signal` kills its process. */
+export type RunModel = (
+	prompt: string,
+	options?:
+	{
+		signal?: AbortSignal | undefined;
+	},
+) => Promise<string>;
 
 export interface FinalTurn
 {
@@ -165,7 +172,14 @@ export async function generateTurnVerdict(
 	}
 	else
 	{
-		const parsed = parseTurnVerdict(await runModel(turnVerdictPrompt(turn.text)));
+		const parsed = parseTurnVerdict(
+			await runModel(
+				turnVerdictPrompt(turn.text),
+				{
+					signal,
+				},
+			),
+		);
 		if (parsed === null) return null;
 		needsInput = parsed;
 	}

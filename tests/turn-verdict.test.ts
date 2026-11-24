@@ -393,6 +393,8 @@ describe("turn verdict worker", () =>
 		requestTurnVerdict(SESSION_ID, PROJECT_ID, NOW, NOW);
 		await model.asked;
 		stop();
+		// Stopping kills the model's process, so it never holds the server open past shutdown.
+		const modelAborted = model.signal()?.aborted;
 		model.release("NEEDS_INPUT");
 		await flushWorker();
 
@@ -402,6 +404,7 @@ describe("turn verdict worker", () =>
 				reported,
 				errors: consoleError.mock.calls,
 				needsInput: turnVerdictNeedsInput(SESSION_ID, NOW),
+				modelAborted,
 			},
 		).toStrictEqual(
 			{
@@ -409,6 +412,7 @@ describe("turn verdict worker", () =>
 				reported: [],
 				errors: [],
 				needsInput: false,
+				modelAborted: true,
 			},
 		);
 		consoleError.mockRestore();

@@ -664,11 +664,53 @@ describe("createPrStatusService", () =>
 							"number,state,isDraft,additions,deletions",
 						],
 						"/repo",
+						expect.any(AbortSignal),
 					],
 				],
 				changed: [["-repo"]],
 			},
 		);
+	});
+
+	it("stop kills the running gh and drops the refreshes queued behind it", async () =>
+	{
+		// A gh that never answers on its own, as when GitHub or its auth stalls; only its signal ends it.
+		const runGh = vi.fn<GhRunner>(
+			async (_args, _cwd, signal) =>
+				new Promise((_resolve, reject) =>
+				{
+					signal?.addEventListener("abort", () =>
+					{
+						reject(new Error("aborted"));
+					});
+				}),
+		);
+		const {service} = setup(runGh);
+
+		service.lookup(target);
+		service.lookup(
+			{
+				...target,
+				branch: "queued",
+			},
+		);
+		await vi.waitFor(() =>
+		{
+			expect(runGh).toHaveBeenCalledTimes(1);
+		});
+		service.stop();
+		await service.idle();
+		service.lookup(
+			{
+				...target,
+				branch: "after-stop",
+			},
+		);
+		await service.idle();
+
+		expect(runGh.mock.calls.map(([args, , signal]) => [args[3], signal?.aborted])).toStrictEqual([
+			["feature", true],
+		]);
 	});
 
 	it("caches gh results until the TTL and backs off after failures", async () =>

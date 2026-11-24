@@ -17,8 +17,8 @@ import
 import type {SessionEntry, SessionPrLink} from "./sessions";
 import {errnoCode} from "./narrow";
 
-/** Runs `gh <args>` (argv, never a shell) in `cwd` and resolves its stdout. */
-export type GhRunner = (args: string[], cwd: string | undefined) => Promise<string>;
+/** Runs `gh <args>` (argv, never a shell) in `cwd` and resolves its stdout; aborting `signal` kills it. */
+export type GhRunner = (args: string[], cwd: string | undefined, signal?: AbortSignal) => Promise<string>;
 
 export interface PrStatusTarget
 {
@@ -36,6 +36,11 @@ export interface PrStatusService
 	lookup(target: PrStatusTarget): PrStatus | null;
 	/** Resolves once every queued refresh has settled (for tests). */
 	idle(): Promise<void>;
+	/**
+	 * Server shutdown: kill the running `gh` and drop the queued refreshes. A queue of calls that each wait out their
+	 * timeout would otherwise keep the process alive for minutes after the HTTP server closed.
+	 */
+	stop(): void;
 }
 
 const MINUTE = 60 * 1000;
@@ -97,6 +102,8 @@ export function createPrStatusService({
 	const detailEntries = new Map<string, GhEntry<PrDetails | null>>();
 	let queue: Promise<void> = Promise.resolve();
 	let ghMissing = false;
+	const stopping = new AbortController();
+	const {signal} = stopping;
 
 	async function ensureCacheFile(): Promise<void>
 	{
@@ -138,12 +145,13 @@ export function createPrStatusService({
 		try
 		{
 			await ensureCacheFile();
+			if (signal.aborted) return;
 			if (target.prLink !== undefined && cacheFile.has(target.prLink.url))
 			{
 				entry.retryAt = now() + cacheFileTtlMs;
 				return;
 			}
-			const stdout = await runGh(args, cwd);
+			const stdout = await runGh(args, cwd, signal);
 			const value = kind === "view" ? parseGhPrView(stdout) : parseGhPrList(stdout);
 			entry.failures = 0;
 			entry.retryAt =
@@ -175,7 +183,8 @@ export function createPrStatusService({
 	{
 		try
 		{
-			const value = parseGhPrDetails(await runGh(args, undefined));
+			if (signal.aborted) return;
+			const value = parseGhPrDetails(await runGh(args, undefined, signal));
 			entry.failures = 0;
 			entry.retryAt = now() + OPEN_TTL_MS;
 			if (!sameDetails(entry.value, value))
@@ -214,7 +223,13 @@ export function createPrStatusService({
 			detailEntries.set(request.key, entry);
 		}
 		entry.projects.add(target.projectId);
-		if (!ghMissing && !entry.pending && now() >= entry.retryAt && now() - target.mtimeMs < lookupWindowMs)
+		if (
+			!signal.aborted &&
+			!ghMissing &&
+			!entry.pending &&
+			now() >= entry.retryAt &&
+			now() - target.mtimeMs < lookupWindowMs
+		)
 		{
 			entry.pending = true;
 			const queued = entry;
@@ -259,6 +274,7 @@ export function createPrStatusService({
 			}
 			entry.projects.add(target.projectId);
 			const eligible =
+				!signal.aborted &&
 				!ghMissing &&
 				!entry.pending &&
 				now() >= entry.retryAt &&
@@ -296,13 +312,17 @@ export function createPrStatusService({
 	return {
 		lookup,
 		idle,
+		stop: () =>
+		{
+			stopping.abort();
+		},
 	};
 }
 
 const GH_TIMEOUT_MS = 15 * 1000;
 
 /** `gh` (argv, never a shell) with a timeout and prompts off; the real `GhRunner`. */
-export async function runGhCommand(args: string[], cwd: string | undefined): Promise<string>
+export async function runGhCommand(args: string[], cwd: string | undefined, signal?: AbortSignal): Promise<string>
 {
 	return new Promise((resolve, reject) =>
 	{
@@ -312,6 +332,12 @@ export async function runGhCommand(args: string[], cwd: string | undefined): Pro
 			{
 				cwd,
 				timeout: GH_TIMEOUT_MS,
+				...(signal === undefined
+					? {}
+					:
+						{
+							signal,
+						}),
 				env:
 				{
 					...process.env,
@@ -356,6 +382,13 @@ export function initPrStatusService(onChange: (projectId: string) => void): void
 			onChange,
 		},
 	);
+}
+
+/** Server shutdown: stop running `gh`; later lookups answer null. */
+export function stopPrStatusService(): void
+{
+	service?.stop();
+	service = null;
 }
 
 /** A PR status from the running service, or null before `initPrStatusService` (tests). */

@@ -220,7 +220,12 @@ export async function generateSessionTitle(
 	if (paneNamed)
 	{
 		if (conversation === "") throw new NoConversationError();
-		const output = await runModel(titlePrompt(conversation));
+		const output = await runModel(
+			titlePrompt(conversation),
+			{
+				signal,
+			},
+		);
 		title = parseGeneratedTitle(output);
 		if (title === null) throw new Error(`The model gave no usable title: ${JSON.stringify(output.slice(0, 200))}`);
 	}

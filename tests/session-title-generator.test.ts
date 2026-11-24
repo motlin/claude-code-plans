@@ -717,6 +717,8 @@ describe("session title worker", () =>
 		);
 		await model.asked;
 		stop();
+		// Stopping kills the model's process, so it never holds the server open past shutdown.
+		const modelAborted = model.signal()?.aborted;
 		model.release("Klass pull request 910");
 		await flushWorker();
 
@@ -726,6 +728,7 @@ describe("session title worker", () =>
 				reported,
 				errors: consoleError.mock.calls,
 				sources: generatedTitleSources(SESSION_ID, "klass"),
+				modelAborted,
 			},
 		).toStrictEqual(
 			{
@@ -733,6 +736,7 @@ describe("session title worker", () =>
 				reported: [],
 				errors: [],
 				sources: {},
+				modelAborted: true,
 			},
 		);
 		consoleError.mockRestore();

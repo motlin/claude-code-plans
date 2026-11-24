@@ -3,9 +3,18 @@ export function heldModel():
 {
 	asked: Promise<undefined>;
 	release: (answer: string) => void;
-	run: (prompt: string) => Promise<string>;
+	run: (
+		prompt: string,
+		options?:
+		{
+			signal?: AbortSignal | undefined;
+		},
+	) => Promise<string>;
+	/** The abort signal the model was asked with, which stops its process. */
+	signal: () => AbortSignal | undefined;
 }
 {
+	let signal: AbortSignal | undefined;
 	let markAsked = () =>
 	{
 	};
@@ -26,8 +35,10 @@ export function heldModel():
 	return {
 		asked,
 		release,
-		run: async () =>
+		signal: () => signal,
+		run: async (_prompt, options) =>
 		{
+			signal = options?.signal;
 			markAsked();
 			return answer;
 		},
