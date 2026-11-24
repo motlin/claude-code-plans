@@ -186,7 +186,7 @@ describe("ToastProvider", () =>
 		);
 	});
 
-	it("auto-dismisses after the default 4 seconds", () =>
+	it("auto-dismisses after the default 6.5 seconds", () =>
 	{
 		renderWithToast(
 			{
@@ -197,7 +197,7 @@ describe("ToastProvider", () =>
 
 		act(() =>
 		{
-			vi.advanceTimersByTime(3999);
+			vi.advanceTimersByTime(6499);
 		});
 		expect(toastTexts()).toEqual(["Link copied to clipboard."]);
 
@@ -304,7 +304,7 @@ describe("ToastProvider", () =>
 		fireEvent.mouseLeave(toastEl);
 		act(() =>
 		{
-			vi.advanceTimersByTime(999);
+			vi.advanceTimersByTime(3499);
 		});
 		expect(toastTexts()).toEqual(["Link copied to clipboard."]);
 		act(() =>
@@ -334,7 +334,7 @@ describe("ToastProvider", () =>
 		fireEvent.blur(dismiss);
 		act(() =>
 		{
-			vi.advanceTimersByTime(4000);
+			vi.advanceTimersByTime(6500);
 		});
 		expect(toastTexts()).toEqual([]);
 	});
@@ -1829,7 +1829,7 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 		fireEvent.focus(window);
 		act(() =>
 		{
-			vi.advanceTimersByTime(4000);
+			vi.advanceTimersByTime(6500);
 		});
 
 		expect(

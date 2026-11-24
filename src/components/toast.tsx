@@ -30,7 +30,8 @@ interface ToastEntry extends ToastOptions
 	repeat: number;
 }
 
-const NEUTRAL_DURATION_MS = 4000;
+/** Upstream's ErrorsProvider keeps info and success toasts up 6.5s when the caller passes no timeout. */
+const NEUTRAL_DURATION_MS = 6500;
 /** Upstream keeps non-info toasts (errors, warnings) up for 10s. */
 const ALERT_DURATION_MS = 10_000;
 /** A re-shown toast stays up at least this long. */
