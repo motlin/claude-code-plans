@@ -43,8 +43,8 @@ export function AdvisorDialog({
 				if (value !== undefined) onApply(value);
 			}}
 		>
-			{/* Upstream's `pt-md`: 8px under the dialog's comfortable density. */}
-			<div className="pt-2">
+			{/* Upstream's `pt-md`: 12px under the dialog's comfortable DensityScope. */}
+			<div className="pt-md">
 				<Select
 					ariaLabel="Advisor model"
 					placeholder="Choose a model"

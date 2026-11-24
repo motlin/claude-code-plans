@@ -96,7 +96,7 @@ describe("AdvisorDialog", () =>
 				value: "Choose a model",
 				applyDisabled: true,
 				buttons: ["Cancel", "Apply"],
-				selectPad: "pt-2",
+				selectPad: "pt-md",
 			},
 		);
 	});
