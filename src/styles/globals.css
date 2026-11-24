@@ -971,17 +971,17 @@ html[data-interface-font="dyslexic"]
 	--chart-reference: #878787;
 	--chart-muted: #c2c2c2;
 	--chart-reference-tint: hsl(from var(--chart-reference) h s l / 15%);
-	/* categorical and status read live from .cds-root 2026-11-07 (fizzy-lake color on): the fizzy ramp's blue-400,
-	   orange-400, aqua-400, yellow-350, magenta-400, green-500, violet-350, red-350; status green-400, yellow-200,
-	   orange-300, red-450. Upstream defines no status-success/danger/info/neutral. */
-	--chart-categorical-1: #338ced;
-	--chart-categorical-2: #e76624;
-	--chart-categorical-3: #00a888;
-	--chart-categorical-4: #d28e05;
-	--chart-categorical-5: #e24d8b;
+	/* categorical read live from a light .cds-root 2026-11-23 (fizzy-lake ramp): blue-450, orange-350, aqua-350,
+	   yellow-250, magenta-300, green-500, violet-500, red-400; status green-400, yellow-200, orange-300, red-450
+	   (same in both themes). Upstream defines no status-success/danger/info/neutral. */
+	--chart-categorical-1: #257de0;
+	--chart-categorical-2: #f47230;
+	--chart-categorical-3: #00b894;
+	--chart-categorical-4: #f2a600;
+	--chart-categorical-5: #ee7fac;
 	--chart-categorical-6: #008a17;
-	--chart-categorical-7: #9887ef;
-	--chart-categorical-8: #eb6263;
+	--chart-categorical-7: #6a4ce2;
+	--chart-categorical-8: #ec4647;
 	--chart-status-good: #0aac23;
 	--chart-status-warning: #fbb315;
 	--chart-status-serious: #f18a59;
@@ -1250,13 +1250,14 @@ html[data-interface-font="dyslexic"]
 	--chart-reference: #959595;
 	--chart-muted: #5e5e5e;
 	--chart-reference-tint: hsl(from var(--chart-reference) h s l / 15%);
-	/* Same fizzy ramp as light (shared-styles dump 2026-11-06): blue-400 .. red-350; status green-400 .. red-450. */
+	/* Dark fizzy ramp: blue-400, orange-400, aqua-400, yellow-350, magenta-400, green-400, violet-350, red-350;
+	   status green-400 .. red-450 as in light. */
 	--chart-categorical-1: #338ced;
 	--chart-categorical-2: #e76624;
 	--chart-categorical-3: #00a888;
 	--chart-categorical-4: #d28e05;
 	--chart-categorical-5: #e24d8b;
-	--chart-categorical-6: #008a17;
+	--chart-categorical-6: #0aac23;
 	--chart-categorical-7: #9887ef;
 	--chart-categorical-8: #eb6263;
 	--chart-status-good: #0aac23;

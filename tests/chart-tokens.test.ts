@@ -29,24 +29,44 @@ const CHART_TOKENS = [
 	"--chart-status-critical",
 ] as const;
 
-/* fizzy-lake color ramp from the 2026-11-06 shared-styles dump: categorical blue-400/orange-400/aqua-400/yellow-350/
-   magenta-400/green-500/violet-350/red-350 and status green-400/yellow-200/orange-300/red-450. The light values match
-   a live claude.ai/code read of .cds-root on 2026-11-07, so both themes share them. */
-const FIZZY_PALETTE =
+/* fizzy-lake status ramp (green-400/yellow-200/orange-300/red-450), the same in both themes. */
+const STATUS =
 {
-	"--chart-categorical-1": "#338ced",
-	"--chart-categorical-2": "#e76624",
-	"--chart-categorical-3": "#00a888",
-	"--chart-categorical-4": "#d28e05",
-	"--chart-categorical-5": "#e24d8b",
-	"--chart-categorical-6": "#008a17",
-	"--chart-categorical-7": "#9887ef",
-	"--chart-categorical-8": "#eb6263",
 	"--chart-status-good": "#0aac23",
 	"--chart-status-warning": "#fbb315",
 	"--chart-status-serious": "#f18a59",
 	"--chart-status-critical": "#dc3c3d",
 } as const;
+
+function categorical(hexes: readonly string[]): Record<string, string>
+{
+	return Object.fromEntries(hexes.map((hex, i) => [`--chart-categorical-${i + 1}`, hex]));
+}
+
+/* Light .cds-root (live read 2026-11-23): blue-450, orange-350, aqua-350, yellow-250, magenta-300, green-500,
+   violet-500, red-400. */
+const LIGHT_CATEGORICAL = categorical([
+	"#257de0",
+	"#f47230",
+	"#00b894",
+	"#f2a600",
+	"#ee7fac",
+	"#008a17",
+	"#6a4ce2",
+	"#ec4647",
+]);
+
+/* Dark .cds-root: blue-400, orange-400, aqua-400, yellow-350, magenta-400, green-400, violet-350, red-350. */
+const DARK_CATEGORICAL = categorical([
+	"#338ced",
+	"#e76624",
+	"#00a888",
+	"#d28e05",
+	"#e24d8b",
+	"#0aac23",
+	"#9887ef",
+	"#eb6263",
+]);
 
 function tokens(selector: string): Record<string, string | null>
 {
@@ -58,14 +78,15 @@ function tokens(selector: string): Record<string, string | null>
 
 describe("chart tokens", () =>
 {
-	it("defines upstream's light --cds-chart-* values (categorical and status read live 2026-11-07)", () =>
+	it("defines upstream's light --cds-chart-* values (categorical read live 2026-11-23)", () =>
 	{
 		expect(tokens(":root")).toStrictEqual(
 			{
 				"--chart-reference": "#878787",
 				"--chart-muted": "#c2c2c2",
 				"--chart-reference-tint": "hsl(from var(--chart-reference) h s l / 15%)",
-				...FIZZY_PALETTE,
+				...LIGHT_CATEGORICAL,
+				...STATUS,
 			},
 		);
 	});
@@ -77,7 +98,8 @@ describe("chart tokens", () =>
 				"--chart-reference": "#959595",
 				"--chart-muted": "#5e5e5e",
 				"--chart-reference-tint": "hsl(from var(--chart-reference) h s l / 15%)",
-				...FIZZY_PALETTE,
+				...DARK_CATEGORICAL,
+				...STATUS,
 			},
 		);
 	});
