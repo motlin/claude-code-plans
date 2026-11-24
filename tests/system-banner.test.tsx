@@ -51,8 +51,8 @@ describe("SystemBanner", () =>
 		expect(html).toContain("Compacted session · saved 250.4K tokens");
 		expect(html).not.toContain("Conversation compacted");
 		expect(html).toContain("auto");
-		expect(html).toContain("261.2k");
-		expect(html).toContain("10.8k");
+		expect(html).toContain("261.2K");
+		expect(html).toContain("10.8K");
 		expect(html).toContain("48.8s");
 	});
 

@@ -3,7 +3,8 @@ import {assertNever} from "../lib/assert-never";
 import {Banner, Pre} from "./attachment-banner";
 import {ModelSwitchedCardForLine} from "./refusal-fallback-card";
 import {CollapsibleSection} from "./tool-renderers/shared";
-import {formatTokens, compactBoundaryLabel, localCommandOutput} from "./system-banner-text";
+import {formatTokenCount} from "../lib/composer-state";
+import {compactBoundaryLabel, localCommandOutput} from "./system-banner-text";
 import type {SystemLine} from "./system-banner-text";
 
 export type CompactMetadata = SystemLine["compactMetadata"];
@@ -67,8 +68,8 @@ export function SystemBanner({line, sessionId}: {line: SystemLine; sessionId?: s
 						<span className="truncate min-w-0">
 							{meta.trigger === "auto" ? "auto" : "manual"}
 							{" · "}
-							{formatTokens(meta.preTokens)}
-							{meta.postTokens !== undefined && ` → ${formatTokens(meta.postTokens)} tokens`}
+							{formatTokenCount(meta.preTokens)}
+							{meta.postTokens !== undefined && ` → ${formatTokenCount(meta.postTokens)} tokens`}
 							{meta.durationMs !== undefined && ` · ${formatMs(meta.durationMs)}`}
 							{preserved &&
 								` · ${preserved.uuids.length}/${preserved.allUuids.length} messages preserved`}

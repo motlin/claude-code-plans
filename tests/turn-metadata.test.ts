@@ -82,7 +82,7 @@ describe("assistantTurnDetails", () =>
 				),
 				VERBOSE,
 			),
-		).toStrictEqual(["595.8k in / 595 out", "Truncated at max tokens", "high effort", "advisor Opus 5.5"]);
+		).toStrictEqual(["595.8K in / 595 out", "Truncated at max tokens", "high effort", "advisor Opus 5.5"]);
 	});
 
 	it("names the requested model when a different one answered", () =>

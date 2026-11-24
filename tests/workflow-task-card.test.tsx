@@ -79,7 +79,7 @@ function done(index: number, label: string, phaseIndex: number, phaseTitle: stri
 	};
 }
 
-/** Upstream run 1 `upstream-sync-wf-test`: 3 Draft poems, then a Review, 198.8k tokens in 35s. */
+/** Upstream run 1 `upstream-sync-wf-test`: 3 Draft poems, then a Review, 198.8K tokens in 35s. */
 const COMPLETED_RUN = run(
 	{
 		taskId: "waq2jn20y",
@@ -187,7 +187,7 @@ describe("WorkflowTaskCard", () =>
 		);
 		expect(metaRows).toStrictEqual([
 			["Workflow", "Completed"],
-			["4 agents", "198.8k tokens"],
+			["4 agents", "198.8K tokens"],
 		]);
 		expect(screen.getByText("Tiny test: 3 parallel sea poems, then a one-word review").className).toBe(
 			"block text-footnote text-ink-muted break-words",
@@ -231,9 +231,9 @@ describe("WorkflowTaskCard", () =>
 		expect(draft.parentElement?.className).toBe("flex flex-col gap-2 pb-3");
 		const rows = screen.getAllByRole("listitem").filter((row) => row.className.startsWith("contents"));
 		expect(rows.map(rowCells)).toStrictEqual([
-			["", "poem-1", "Opus 5.5", "49.7k", "6s"],
-			["", "poem-2", "Opus 5.5", "49.7k", "6s"],
-			["", "poem-3", "Opus 5.5", "49.7k", "6s"],
+			["", "poem-1", "Opus 5.5", "49.7K", "6s"],
+			["", "poem-2", "Opus 5.5", "49.7K", "6s"],
+			["", "poem-3", "Opus 5.5", "49.7K", "6s"],
 		]);
 		expect(rows.map((row) => row.className)).toStrictEqual([
 			"contents text-ink-muted",
@@ -294,9 +294,9 @@ describe("WorkflowTaskCard", () =>
 		);
 		const rows = screen.getAllByRole("listitem").filter((row) => row.className.startsWith("contents"));
 		expect(rows.map(rowCells)).toStrictEqual([
-			["", "poem-1worktree2 tools", "Opus 5.5", "49.7k", "6s"],
-			["", "poem-21 tool", "Opus 5.5", "49.7k", "6s"],
-			["", "poem-3", "Opus 5.5", "49.7k", "6s"],
+			["", "poem-1worktree2 tools", "Opus 5.5", "49.7K", "6s"],
+			["", "poem-21 tool", "Opus 5.5", "49.7K", "6s"],
+			["", "poem-3", "Opus 5.5", "49.7K", "6s"],
 		]);
 		const chip = screen.getByText("2 tools");
 		expect(chip.getAttribute("title")).toBe("Bash, StructuredOutput");

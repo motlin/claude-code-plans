@@ -3,6 +3,7 @@ import {type ReactNode, useState} from "react";
 
 import type {SessionWorkflowRun} from "../../lib/api/session-workflow-runs";
 import type {BackgroundTask} from "../../lib/background-tasks";
+import {formatTokenCount} from "../../lib/composer-state";
 import {formatModelName} from "../../lib/model-name";
 import {nonEmpty} from "../../lib/non-empty";
 import {workflowSummary} from "../../lib/workflow-name";
@@ -62,14 +63,6 @@ const FOCUS = "outline-none hide-focus-ring focus-visible:ring-focus";
 function formatDuration(ms: number): string
 {
 	return formatPaddedElapsed(Number.isFinite(ms) ? Math.max(0, Math.round(ms / 1000)) : 0);
-}
-
-/** Upstream `ac`: a token count in thousands or millions to one decimal. */
-function compactCount(n: number): string
-{
-	if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-	if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-	return String(n);
 }
 
 /** Upstream `Ee`: shimmers only while active; settled, it stays an inactive ShimmerText in its own ink. */
@@ -184,7 +177,7 @@ function AgentRow({
 						{model}
 					</span>
 					<span className={`whitespace-nowrap text-end tabular-nums ${HIDE_TOKENS}`}>
-						{agent.tokens ? compactCount(agent.tokens) : null}
+						{agent.tokens ? formatTokenCount(agent.tokens) : null}
 					</span>
 					<span className="whitespace-nowrap text-end tabular-nums">{time}</span>
 				</>
@@ -428,9 +421,9 @@ export function WorkflowTaskCard({task, run}: {task: BackgroundTask; run?: Sessi
 								{totalTokens !== null && (
 									<span>
 										{running ? (
-											<span className="text-secondary">{compactCount(totalTokens)}</span>
+											<span className="text-secondary">{formatTokenCount(totalTokens)}</span>
 										) : (
-											compactCount(totalTokens)
+											formatTokenCount(totalTokens)
 										)}{" "}
 										tokens
 									</span>

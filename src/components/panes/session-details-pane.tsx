@@ -1,6 +1,7 @@
 import {ChevronDown, ChevronRight} from "lucide-react";
 import {useState} from "react";
 
+import {formatTokenCount} from "../../lib/composer-state";
 import {isRecord} from "../../lib/narrow";
 import {formatCount} from "../../lib/pluralize";
 
@@ -77,13 +78,6 @@ function formatCost(usd: number): string
 {
 	if (usd < 0.01) return `$${usd.toFixed(4)}`;
 	return `$${usd.toFixed(2)}`;
-}
-
-function formatTokens(n: number): string
-{
-	if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-	if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-	return String(n);
 }
 
 function getNestedNumber(obj: Record<string, unknown>, ...keys: string[]): number | undefined
@@ -170,8 +164,8 @@ export function SessionDetails({data, messageCount}: SessionDetailsProps)
 	const windowSize = getNestedNumber(data, "context_window", "context_window_size");
 	if (contextPct !== undefined)
 	{
-		let label = `${formatTokens(totalTokens)} (${Math.round(contextPct)}%)`;
-		if (windowSize) label += ` / ${formatTokens(windowSize)}`;
+		let label = `${formatTokenCount(totalTokens)} (${Math.round(contextPct)}%)`;
+		if (windowSize) label += ` / ${formatTokenCount(windowSize)}`;
 		segments.push(
 			{
 				key: "ctx",

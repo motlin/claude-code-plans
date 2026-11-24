@@ -82,7 +82,7 @@ describe("SessionDetails", () =>
 		expect(segmentTexts(renderDetails(FULL_STATUSLINE, 2))).toStrictEqual([
 			"v1.0.23",
 			"1m 0s · 2 msgs",
-			"97.0k (42%) / 200.0k",
+			"97K (42%) / 200K",
 			"5h:18% 7d:5%",
 			"$1.47",
 		]);

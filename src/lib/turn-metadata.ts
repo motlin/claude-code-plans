@@ -1,4 +1,4 @@
-import {formatTokens} from "../components/system-banner-text";
+import {formatTokenCount} from "./composer-state";
 import {formatModelName} from "./model-name";
 import {promptSourceLabels, turnOriginLabels, wakeupSourceLabels} from "./schema-choices";
 import type {MessageSessionLine} from "./transcript";
@@ -21,7 +21,7 @@ function plural(count: number, noun: string): string
 	return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** Compact token usage, e.g. "595.8k in / 595 out", counting cache reads and writes as input. */
+/** Compact token usage, e.g. "595.8K in / 595 out", counting cache reads and writes as input. */
 function usageDetail(usage: MessageSessionLine["usage"]): string | undefined
 {
 	if (usage === undefined) return undefined;
@@ -33,7 +33,7 @@ function usageDetail(usage: MessageSessionLine["usage"]): string | undefined
 	const totalIn = num("input_tokens") + num("cache_read_input_tokens") + num("cache_creation_input_tokens");
 	const output = num("output_tokens");
 	if (totalIn === 0 && output === 0) return undefined;
-	return `${formatTokens(totalIn)} in / ${formatTokens(output)} out`;
+	return `${formatTokenCount(totalIn)} in / ${formatTokenCount(output)} out`;
 }
 
 /** Dropped-thinking count with a reason tally, e.g. "3 thinking blocks dropped (model_binding_mismatch ×2)". */
