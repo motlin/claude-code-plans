@@ -200,7 +200,7 @@ const queueOriginSourceLabels =
 	"artifact-watch-lifecycle": "Artifact watch",
 } satisfies Record<z.infer<typeof QueueOriginSourceSchema>, string>;
 
-/** Not consumed yet — `rowSource` is only validated. */
+/** Validated-only: upstream never reads `rowSource` and only "recorded" has been seen (checked 2026-11-24); surface it if a second value appears. */
 const rowSourceLabels =
 {
 	recorded: "Recorded",
