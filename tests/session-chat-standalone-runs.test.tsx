@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {createElement} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
+import {WorkflowRenderer} from "../src/components/tool-renderers/workflow-renderer";
 import {processTranscript} from "../src/lib/transcript";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
 
@@ -17,6 +19,27 @@ vi.mock("../src/components/settings-context", () => (
 			codeThemeDark: "github-dark",
 		},
 	}),
+}));
+/** The tile's pierre `File`, drawn as a bare `diffs-container` holding the code and language it was given. */
+vi.mock("@pierre/diffs/react", async (importOriginal) => (
+{
+	...(await importOriginal<typeof import("@pierre/diffs/react")>()),
+	File: ({
+		file,
+	}: {
+		file:
+		{
+			contents: string;
+			lang: string;
+		};
+	}) =>
+		createElement(
+			"diffs-container",
+			{
+				"data-lang": file.lang,
+			},
+			file.contents,
+		),
 }));
 vi.mock("../src/lib/hmr-persist", () => (
 {
@@ -775,6 +798,65 @@ describe("an errored Workflow call", () =>
 				'<div class="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-baseline gap-x-md [@container_(max-width:420px)]:grid-cols-1">' +
 				'<div data-find-omitted="" class="min-w-0"><span class="min-w-0 text-footnote select-text break-words text-muted-as-secondary [unicode-bidi:plaintext]">Script path</span></div>' +
 				'<span class="min-w-0 break-words">/fabricated/missing-script.js</span></div></div></div></div>',
+		]);
+	});
+
+	it("tiles an inline script as JavaScript, falling back to a plain code row past 100,000 chars or 2,000 lines", async () =>
+	{
+		const failed = (id: string, script: string) => (
+			<WorkflowRenderer
+				toolCall={
+				{
+					id,
+					name: "Workflow",
+					input:
+					{
+						script,
+					},
+					param: "",
+					result: "fabricated failure",
+					isError: true,
+					sourceUuid: `uuid-${id}`,
+				}}
+			/>
+		);
+		const longLines = Array.from(
+			{
+				length: 2001,
+			},
+			() => "x",
+		).join("\n");
+		const {container} = render(
+			<>
+				{failed("inline", "export default 1;")}
+				{failed("chars", "y".repeat(100_001))}
+				{failed("lines", longLines)}
+			</>,
+		);
+		await screen.findByText(
+			"export default 1;",
+			{
+				selector: "diffs-container",
+			},
+		);
+		const label = (text: string) =>
+			'<div data-find-omitted="" class="min-w-0"><span class="min-w-0 text-footnote select-text break-words ' +
+			`text-muted-as-secondary [unicode-bidi:plaintext]">${text}</span></div>`;
+		const plainRow = (value: string) =>
+			'<div class="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-baseline gap-x-md [@container_(max-width:420px)]:grid-cols-1">' +
+			`${label("Script")}<span class="min-w-0 text-code whitespace-pre-wrap break-all">${value}</span></div>`;
+		const scriptRows = Array.from(container.querySelectorAll<HTMLElement>(".gap-0\\.75"), (rows) =>
+		{
+			rows.querySelector(".epitaxy-code-card")?.removeAttribute("style");
+			return rows.innerHTML;
+		});
+		expect(scriptRows).toStrictEqual([
+			'<div class="flex flex-col gap-xs">' +
+				label("Script") +
+				'<div class="p-px"><div dir="ltr" class="epitaxy-diff epitaxy-code-card rounded-lg flex overflow-clip px-md py-xs text-code">' +
+				'<div class="min-w-0 flex-1"><diffs-container data-lang="javascript">export default 1;</diffs-container></div></div></div></div>',
+			plainRow("y".repeat(100_001)),
+			plainRow(longLines),
 		]);
 	});
 });
