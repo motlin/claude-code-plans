@@ -155,7 +155,7 @@ describe("UrlElicitationCard", () =>
 					},
 				],
 				primary: "primary",
-				reasons: [],
+				reasons: [""],
 			},
 		);
 	});

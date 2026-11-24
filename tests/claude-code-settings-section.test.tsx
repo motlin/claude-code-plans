@@ -918,13 +918,13 @@ describe("Claude Code settings ▸ Sessions", () =>
 				{
 					checked: switchIn("strict-sandbox-mode").checked,
 					disabled: switchIn("strict-sandbox-mode").disabled,
-					reason: row("strict-sandbox-mode").querySelector("[data-cds-disabled-reason]"),
+					reason: row("strict-sandbox-mode").querySelector("[data-cds-disabled-reason]")?.textContent,
 				},
 			).toStrictEqual(
 				{
 					checked,
 					disabled: null,
-					reason: null,
+					reason: "",
 				},
 			);
 		});

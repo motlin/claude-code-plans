@@ -3,13 +3,13 @@ import {type ComponentProps, type ReactElement, useId, useLayoutEffect, useRef} 
 import {Tooltip} from "./tooltip";
 
 const WRAPPER_CLASS =
-	"inline-flex rounded-r5 outline-none hide-focus-ring transition-shadow duration-[60ms] focus-visible:shadow-focus";
+	"inline-flex rounded-[var(--upstream-radius)] outline-none hide-focus-ring transition-shadow duration-[60ms] focus-visible:shadow-focus";
 
 /**
  * Upstream's cds disabled-reason wrapper: while `reason` is set, a focusable span around the disabled control,
- * described by a hidden copy of the reason and showing it in a tooltip. The wrapper stays mounted while there is
- * no reason (`tabIndex=-1`, no description), so the control never remounts when it flips between enabled and
- * disabled.
+ * described by a hidden copy of the reason and showing it in a tooltip. The wrapper and its hidden reason span stay
+ * mounted while there is no reason (`tabIndex=-1`, `data-trigger-disabled`, an empty span, no description), so the
+ * control never remounts when it flips between enabled and disabled.
  *
  * When the control holding focus becomes disabled with a reason, focus is handed to the wrapper, which opens the
  * reason (upstream's roving focus heir plus `openOnHandedBackFocus`), instead of falling to `<body>`. When the
@@ -87,6 +87,7 @@ export function DisabledReason({
 				// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- upstream's wrapper is the tab stop that reaches a disabled control's reason
 				tabIndex={hasReason ? tabIndex : -1}
 				aria-describedby={hasReason ? id : undefined}
+				data-trigger-disabled={hasReason ? undefined : ""}
 				onFocus={() =>
 				{
 					focusWasInside.current = true;
@@ -99,11 +100,9 @@ export function DisabledReason({
 				className={wrapperClassName === undefined ? WRAPPER_CLASS : `${WRAPPER_CLASS} ${wrapperClassName}`}
 			>
 				{children}
-				{hasReason && (
-					<span id={id} hidden data-cds-disabled-reason="">
-						{reason}
-					</span>
-				)}
+				<span id={id} hidden data-cds-disabled-reason="">
+					{hasReason ? reason : ""}
+				</span>
 			</span>
 		</Tooltip>
 	);

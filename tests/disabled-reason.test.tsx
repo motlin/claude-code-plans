@@ -8,7 +8,7 @@ import {DisabledReason} from "../src/components/ui/disabled-reason";
 const REASON = "Choose an option or skip this question";
 
 const WRAPPER_CLASS =
-	"inline-flex rounded-r5 outline-none hide-focus-ring transition-shadow duration-[60ms] focus-visible:shadow-focus";
+	"inline-flex rounded-[var(--upstream-radius)] outline-none hide-focus-ring transition-shadow duration-[60ms] focus-visible:shadow-focus";
 
 afterEach(() =>
 {
@@ -54,6 +54,7 @@ describe("<DisabledReason>", () =>
 				tabIndex: wrapper.tabIndex,
 				className: wrapper.className,
 				describedBy: wrapper.getAttribute("aria-describedby"),
+				triggerDisabled: wrapper.getAttribute("data-trigger-disabled"),
 				reasonId: reason?.id,
 				reasonHidden: reason?.hidden,
 				reasonText: reason?.textContent,
@@ -64,6 +65,7 @@ describe("<DisabledReason>", () =>
 				tabIndex: 0,
 				className: WRAPPER_CLASS,
 				describedBy: reason?.id,
+				triggerDisabled: null,
 				reasonId: reason?.id,
 				reasonHidden: true,
 				reasonText: REASON,
@@ -72,11 +74,12 @@ describe("<DisabledReason>", () =>
 		);
 	});
 
-	it("keeps the same wrapper with no tab stop, description or reason span while there is no reason", () =>
+	it("keeps the same wrapper, marked trigger-disabled with an empty hidden reason span and no tab stop or description, while there is no reason", () =>
 	{
 		const {container, rerender} = render(<DisabledReason reason={REASON}>{control(true)}</DisabledReason>);
 		const before = wrapperOf(container);
 		const button = screen.getByRole("button");
+		const reasonId = before.querySelector("[data-cds-disabled-reason]")?.id;
 
 		rerender(<DisabledReason reason={null}>{control(false)}</DisabledReason>);
 
@@ -87,7 +90,8 @@ describe("<DisabledReason>", () =>
 				sameButton: screen.getByRole("button") === button,
 				tabIndex: after.tabIndex,
 				describedBy: after.getAttribute("aria-describedby"),
-				reasonSpan: after.querySelector("[data-cds-disabled-reason]"),
+				triggerDisabled: after.getAttribute("data-trigger-disabled"),
+				reasonSpan: after.lastElementChild?.outerHTML,
 			},
 		).toStrictEqual(
 			{
@@ -95,7 +99,8 @@ describe("<DisabledReason>", () =>
 				sameButton: true,
 				tabIndex: -1,
 				describedBy: null,
-				reasonSpan: null,
+				triggerDisabled: "",
+				reasonSpan: `<span id="${reasonId}" hidden="" data-cds-disabled-reason=""></span>`,
 			},
 		);
 	});

@@ -4556,7 +4556,7 @@ describe("Context card breakdown", () =>
 			);
 			expect(
 				{
-					hint: row()?.querySelector("span[id]")?.textContent ?? null,
+					hint: row()?.querySelector("span[id]:not([data-cds-disabled-reason])")?.textContent ?? null,
 					button: compactButton().textContent,
 				},
 			).toStrictEqual(
