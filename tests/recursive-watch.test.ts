@@ -268,6 +268,33 @@ describe(
 			expect(readyBeforeTimeout).toBe(true);
 		});
 
+		it("emits ready within its budget when writing the probe stalls in the filesystem", async () =>
+		{
+			// An FSEvents stall leaves file operations hanging: the probe write never settles and nothing is delivered.
+			watchMock.mockImplementation(createDeafNativeWatcher);
+			writeFileMock.mockImplementationOnce(async () => new Promise(() => {}));
+			const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+			watcher = createRecursiveWatcher([fixtureDirectory], () => false);
+
+			const readyBeforeTimeout = await Promise.race([
+				watcher.whenReady().then(() => true),
+				delay(PROBE_TIMEOUT_MS * 3).then(() => false),
+			]);
+
+			expect(
+				{
+					readyBeforeTimeout,
+					errors: errors.mock.calls,
+				},
+			).toStrictEqual(
+				{
+					readyBeforeTimeout: true,
+					errors: [[`Recursive watcher could not confirm event delivery for root ${fixtureDirectory}`]],
+				},
+			);
+			errors.mockRestore();
+		});
+
 		it("keeps its readiness probe out of emitted events and off disk", async () =>
 		{
 			const events: string[] = [];

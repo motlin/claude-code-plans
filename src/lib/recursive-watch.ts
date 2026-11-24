@@ -150,44 +150,88 @@ class RecursiveWatcherImpl extends EventEmitter implements RecursiveWatcher
 	 * A returned native watcher is not necessarily delivering events yet: macOS
 	 * arms the FSEvents stream asynchronously, so a write issued right after
 	 * `watch()` returns can be dropped. Announce readiness only once the watcher
-	 * has reported a sentinel of our own back to us.
+	 * has reported a sentinel of our own back to us, or once the probe's budget
+	 * runs out. The budget is a timer, not a check between file operations: when
+	 * FSEvents stalls, the probe's own stat, write and removal can hang for
+	 * minutes, and startup must fall back to the unconfirmed watcher instead.
 	 */
 	private async waitUntilArmed(root: string): Promise<void>
 	{
-		const probePath = join(await resolveProbeDirectory(root), `${PROBE_PREFIX}${process.pid}-${randomUUID()}`);
+		let expire: () => void = () =>
+		{
+		};
+		const expired = new Promise<"expired">((resolve) =>
+		{
+			expire = () =>
+			{
+				resolve("expired");
+			};
+		});
+		// close() clears it with the other probe timers: a shutdown must not wait out the budget, and settles ready itself.
+		const deadline = setTimeout(expire, PROBE_TIMEOUT_MS);
+		this.probeTimers.add(deadline);
+		let timedOut = false;
+		const probePath = this.probePath(root);
+		const probing = this.probe(probePath, () => timedOut);
+		// Remove the sentinel only after the last write settles, so a write that lands late is not left behind.
+		const removed = probing.then(async () => this.removeProbe(probePath));
+		const outcome = await Promise.race([probing, expired]);
+		timedOut = true;
+		if ((outcome === "unconfirmed" || outcome === "expired") && !this.closed)
+		{
+			console.error(`Recursive watcher could not confirm event delivery for root ${root}`);
+		}
+		// Ready waits for the removal so a watched root never shows the sentinel, but not past the budget.
+		await Promise.race([removed, expired]);
+		clearTimeout(deadline);
+		this.probeTimers.delete(deadline);
+	}
+
+	private async probePath(root: string): Promise<string>
+	{
+		return join(await resolveProbeDirectory(root), `${PROBE_PREFIX}${process.pid}-${randomUUID()}`);
+	}
+
+	/** Rewrite a sentinel until the watcher reports it back, the root cannot be written, or `expired()` says stop. */
+	private async probe(
+		probePathPromise: Promise<string>,
+		expired: () => boolean,
+	): Promise<"confirmed" | "unconfirmed" | "unwritable">
+	{
+		const probePath = await probePathPromise;
 		const observed = new Promise<void>((resolve) =>
 		{
 			this.probeObservers.set(probePath, resolve);
 		});
-		const deadline = Date.now() + PROBE_TIMEOUT_MS;
 
 		try
 		{
-			while (!this.closed)
+			while (!this.closed && !expired())
 			{
 				await writeFile(probePath, "", "utf8");
-				if (await this.raceProbe(observed)) return;
-				if (Date.now() >= deadline)
-				{
-					console.error(`Recursive watcher could not confirm event delivery for root ${root}`);
-					return;
-				}
+				if (await this.raceProbe(observed)) return "confirmed";
 			}
+			return "unconfirmed";
 		}
 		catch
 		{
 			// A root we cannot write into cannot be probed; trust the native watcher.
+			return "unwritable";
 		}
 		finally
 		{
 			this.probeObservers.delete(probePath);
-			await rm(
-				probePath,
-				{
-					force: true,
-				},
-			).catch(() => {});
 		}
+	}
+
+	private async removeProbe(probePathPromise: Promise<string>): Promise<void>
+	{
+		await rm(
+			await probePathPromise,
+			{
+				force: true,
+			},
+		).catch(() => {});
 	}
 
 	/** Resolve true when the probe came back, false when it is time to rewrite it. */
