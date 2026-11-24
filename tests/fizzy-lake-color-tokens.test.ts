@@ -314,6 +314,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 			"--border-pro",
 			"--muted-as-secondary",
 			"--palette-selected",
+			"--tooltip-shortcut-ink",
+			"--tooltip-description-ink",
 		] as const;
 		expect(
 			{
@@ -351,6 +353,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 					"--border-pro": "#785ee839",
 					"--muted-as-secondary": "var(--upstream-text-secondary)",
 					"--palette-selected": "var(--upstream-fill-ghost-selected)",
+					"--tooltip-shortcut-ink": "#878787",
+					"--tooltip-description-ink": "#c2c2c2",
 				},
 				dark:
 				{
@@ -381,6 +385,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 					"--border-pro": null,
 					"--muted-as-secondary": null,
 					"--palette-selected": null,
+					"--tooltip-shortcut-ink": null,
+					"--tooltip-description-ink": null,
 				},
 			},
 		);

@@ -1,7 +1,8 @@
 /**
  * Upstream's mermaid theme chunk (ce48a1d68 `themeFor`): the `themeVariables` and `themeCSS` handed to
  * `mermaid.initialize` on top of `theme: "base"`, ported verbatim. The shared-1 design tokens it reads are
- * inlined here as their light and dark values.
+ * inlined here as their light and dark values. They are build-time JS constants, not the CSS tokens, so the
+ * fizzy-lake color rollout leaves them on the warm gray ramp (still so in the 2026-11-21 shared-1 bundle).
  */
 
 export type MermaidThemeMode = "light" | "dark";

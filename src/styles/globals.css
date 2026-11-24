@@ -1371,6 +1371,10 @@ html[data-interface-font="dyslexic"]
 	   inside menus and the settings dialog (#0009 / #ffffff91). The dark-scoped tooltip keeps its own ink. */
 	--menu-muted: var(--upstream-text-secondary);
 	--settings-muted: var(--upstream-text-secondary);
+	/* The always-dark tooltip (upstream `.cds-dark-scope[data-mode=dark]`) inks its keycaps text-muted (gray-400)
+	   and its description text-secondary (gray-200); fizzy color swaps in the neutral ramp, the same in both modes. */
+	--tooltip-shortcut-ink: #878787;
+	--tooltip-description-ink: #c2c2c2;
 	/* Upstream removed `--cds-fizzy-lake-color-placeholder` (2026-11-21): placeholders read text-muted
 	   (#0007 / #fff6), resolved here so dark inherits its own muted ink. */
 	--upstream-placeholder: var(--upstream-text-muted);
