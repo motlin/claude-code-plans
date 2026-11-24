@@ -1,6 +1,7 @@
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {describe, expect, it} from "vite-plus/test";
+import {blockEnd, withoutComments} from "./css-rule";
 import {ruleDeclarations} from "./markdown-css";
 
 const css = readFileSync(resolve(__dirname, "..", "src", "styles", "globals.css"), "utf8");
@@ -102,7 +103,7 @@ describe("upstream pane overlay CSS (shared-41 oU/iT/FG, shared-18 Z8, ca67f2c9d
 			"@keyframes tiles-overlay-enter",
 			"@keyframes tiles-overlay-clip",
 			"@keyframes tiles-overlay-enter-rtl",
-		].map((name) => css.slice(css.indexOf(name), css.indexOf("}", css.indexOf("}", css.indexOf(name)) + 1) + 1));
+		].map((name) => withoutComments(css.slice(css.indexOf(name), blockEnd(css, css.indexOf(name)) + 1)));
 		const reduced = css.slice(css.indexOf("/* Upstream ca67f2c9d: no overlay motion */"));
 
 		expect(

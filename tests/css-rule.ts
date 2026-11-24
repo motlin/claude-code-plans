@@ -43,3 +43,9 @@ export function blockEnd(css: string, from: number): number
 	}
 	return -1;
 }
+
+/** `css` with its comments removed, for comparing a sliced block's text without the stylesheet's prose. */
+export function withoutComments(css: string): string
+{
+	return css.replaceAll(/\/\*.*?\*\//gs, "");
+}

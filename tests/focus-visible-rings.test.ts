@@ -1,7 +1,7 @@
 import {readdirSync, readFileSync, statSync} from "node:fs";
 import {join} from "node:path";
 import {describe, expect, it} from "vite-plus/test";
-import {ruleStart} from "./css-rule";
+import {blockEnd, ruleStart, withoutComments} from "./css-rule";
 
 function sources(dir: string): string[]
 {
@@ -246,7 +246,9 @@ describe("upstream base focus ring", () =>
 			':where(button, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"])';
 		const start = ruleStart(base, selector);
 		expect(
-			start === -1 ? undefined : base.slice(base.indexOf("{", start) + 1, base.indexOf("}", start)).trim(),
+			start === -1
+				? undefined
+				: withoutComments(base.slice(base.indexOf("{", start) + 1, blockEnd(base, start))).trim(),
 		).toBe("cursor: pointer;");
 	});
 
@@ -344,11 +346,10 @@ describe("upstream field-fill paint", () =>
 	const body = (selector: string) =>
 	{
 		const start = ruleStart(flat, selector);
-		const end = flat.indexOf("}", start);
+		const open = flat.indexOf("{", start + selector.length);
 		return start === -1
 			? null
-			: flat
-					.slice(flat.lastIndexOf("{", end) + 1, end)
+			: withoutComments(flat.slice(open + 1, blockEnd(flat, open)))
 					.split(";")
 					.map((d) => d.replace(/\s+/g, " ").trim())
 					.filter(Boolean);

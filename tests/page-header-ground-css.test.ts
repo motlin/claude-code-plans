@@ -1,9 +1,9 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {blockEnd, withoutComments} from "./css-rule";
 
 /* Whitespace-normalised, with no padding inside parentheses, so formatter line breaks don't matter. */
-const styles = readFileSync("src/styles/globals.css", "utf8")
-	.replaceAll(/\/\*.*?\*\//gs, "")
+const styles = withoutComments(readFileSync("src/styles/globals.css", "utf8"))
 	.replaceAll(/\s+/g, " ")
 	.replaceAll("( ", "(")
 	.replaceAll(" )", ")");
@@ -31,7 +31,7 @@ function rules(selector: string):
 			const prelude = styles.slice(start, i).trim();
 			if (prelude === selector)
 			{
-				const end = styles.indexOf("}", i);
+				const end = blockEnd(styles, i);
 				const declarations: Record<string, string> = {};
 				for (const declaration of styles.slice(i + 1, end).split(";"))
 				{
