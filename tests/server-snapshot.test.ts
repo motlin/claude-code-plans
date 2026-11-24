@@ -1,9 +1,10 @@
 import {execFileSync, spawn} from "node:child_process";
 import {cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
-import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
+import {afterAll, afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import
 {
+	releaseReservedPorts,
 	reservePort,
 	isolatedServerEnv,
 	killServerProcesses,
@@ -157,6 +158,8 @@ afterEach(async () =>
 {
 	await teardown();
 }, 60_000);
+
+afterAll(releaseReservedPorts);
 
 describe("server-snapshot teardown", () =>
 {

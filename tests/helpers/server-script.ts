@@ -1,6 +1,16 @@
 import {execFile, execFileSync} from "node:child_process";
 import {randomInt} from "node:crypto";
-import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from "node:fs";
+import
+{
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import {createServer} from "node:net";
 import {tmpdir} from "node:os";
 import {basename, join, resolve} from "node:path";
@@ -86,8 +96,10 @@ export function isolatedServerEnv(
 
 // Ports come from a range below every OS's ephemeral range (macOS 49152+, Linux 32768+), so no listen(0) anywhere
 // on the machine is ever handed one. Each is claimed with an exclusive lock file naming the claiming pid and held
-// until that process exits, so no two test processes, in this file or any other, ever share a port. A port picked
-// by listen(0) and released, as before, could be handed to any other process before server.sh bound it.
+// until the test file releases it (releaseReservedPorts in its afterAll) or the process exits, so no two test
+// processes, in this file or any other, ever share a port. A port picked by listen(0) and released, as before, could
+// be handed to any other process before server.sh bound it. vitest ends its workers without an exit event, so the
+// exit hook alone leaked a lock per port; each reservation also sweeps away locks whose owner has died.
 const RESERVED_PORTS =
 {
 	first: 20_000,
@@ -96,6 +108,8 @@ const RESERVED_PORTS =
 const reservationDir = join(tmpdir(), "ccb-test-port-reservations");
 const heldReservations = new Set<string>();
 let releaseRegistered = false;
+/** A lock this old is no claim in progress: a reclaim writes a fresh file, so its mtime would be recent. */
+const STALE_LOCK_AGE_MS = 60_000;
 
 function isAlive(pid: number): boolean
 {
@@ -130,8 +144,7 @@ function claimLock(lock: string): boolean
 			throw error;
 		}
 	}
-	const owner = Number.parseInt(readFileSync(lock, "utf8"), 10);
-	if (Number.isInteger(owner) && isAlive(owner))
+	if (lockOwnerAlive(lock))
 	{
 		return false;
 	}
@@ -178,7 +191,59 @@ async function canBind(port: number): Promise<boolean>
 	});
 }
 
-function releaseReservations(): void
+function lockOwnerAlive(lock: string): boolean
+{
+	const owner = Number.parseInt(readFileSync(lock, "utf8"), 10);
+	return Number.isInteger(owner) && isAlive(owner);
+}
+
+/** Removes every lock whose owner has died, so locks left by killed workers don't pile up. */
+function sweepStaleLocks(): void
+{
+	const cutoff = Date.now() - STALE_LOCK_AGE_MS;
+	for (const name of readdirSync(reservationDir))
+	{
+		const lock = join(reservationDir, name);
+		try
+		{
+			if (statSync(lock).mtimeMs < cutoff && !lockOwnerAlive(lock))
+			{
+				rmSync(
+					lock,
+					{
+						force: true,
+					},
+				);
+			}
+		}
+		catch (error)
+		{
+			// Another process released or reclaimed it first.
+			if (errorField(error, "code") !== "ENOENT")
+			{
+				throw error;
+			}
+		}
+	}
+}
+
+/** Gives back a port reservePort handed this process. */
+export function releasePort(port: string): void
+{
+	const lock = join(reservationDir, port);
+	if (heldReservations.delete(lock))
+	{
+		rmSync(
+			lock,
+			{
+				force: true,
+			},
+		);
+	}
+}
+
+/** Gives back every port this process reserved. Each file that reserves ports calls it in afterAll. */
+export function releaseReservedPorts(): void
 {
 	for (const lock of heldReservations)
 	{
@@ -192,7 +257,7 @@ function releaseReservations(): void
 	heldReservations.clear();
 }
 
-/** A port no other test process holds and nothing is listening on, reserved for this process until it exits. */
+/** A port no other test process holds and nothing is listening on, reserved for this process until released. */
 export async function reservePort(): Promise<string>
 {
 	mkdirSync(
@@ -204,8 +269,9 @@ export async function reservePort(): Promise<string>
 	if (!releaseRegistered)
 	{
 		releaseRegistered = true;
-		process.once("exit", releaseReservations);
+		process.once("exit", releaseReservedPorts);
 	}
+	sweepStaleLocks();
 	const span = RESERVED_PORTS.last - RESERVED_PORTS.first + 1;
 	const offset = randomInt(span);
 	for (let index = 0; index < span; index++)

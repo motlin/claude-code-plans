@@ -11,6 +11,7 @@ import
 	portOwners as listeningPids,
 	processUsage,
 	projectRoot,
+	releaseReservedPorts,
 	reservePort,
 	runServerScript,
 	serverScript as script,
@@ -232,6 +233,7 @@ function listenerAddresses(): string[]
 // A safety net: each test stops what it starts.
 afterAll(() =>
 {
+	releaseReservedPorts();
 	for (const runEnv of runEnvs)
 	{
 		execFileSync(

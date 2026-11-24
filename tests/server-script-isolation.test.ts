@@ -1,6 +1,6 @@
 import {type ChildProcess, execFileSync, spawn} from "node:child_process";
 import {once} from "node:events";
-import {readFileSync, rmSync} from "node:fs";
+import {existsSync, readFileSync, rmSync, utimesSync, writeFileSync} from "node:fs";
 import {connect, createServer, type Socket} from "node:net";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -11,6 +11,8 @@ import
 	DEFAULT_SERVER_TITLE,
 	decoyOnlyPgrep,
 	escapeRegExp,
+	releasePort,
+	releaseReservedPorts,
 	reservePort,
 	isolatedServerEnv,
 	newServerScriptRun,
@@ -30,6 +32,7 @@ const children: ChildProcess[] = [];
 
 afterAll(() =>
 {
+	releaseReservedPorts();
 	for (const child of children)
 	{
 		child.kill("SIGKILL");
@@ -170,7 +173,7 @@ describe("scripts/server.sh test isolation", () =>
 				},
 			},
 		);
-	}, 30_000);
+	});
 
 	// The one test of the production defaults: no SERVER_TITLE, SERVER_ENTRY_MATCH or SERVER_MATCH. Its pgrep sees
 	// only the decoys, so the defaults can't reach the real server even though they would match it.
@@ -265,6 +268,30 @@ describe("scripts/server.sh test isolation", () =>
 		]);
 		expect(ports[0]).not.toBe(ports[1]);
 	});
+
+	// vitest ends its workers without an exit event, so a lock released only on exit was never released at all.
+	it("releasePort removes the port's lock, and a reservation sweeps old locks whose owner is dead", async () =>
+	{
+		const reservations = join(tmpdir(), "ccb-test-port-reservations");
+		const port = await reservePort();
+		releasePort(port);
+		// A pid above every OS's maximum, so no process owns it; dated before the sweep's grace period.
+		const stale = join(reservations, "19999");
+		writeFileSync(stale, "99999999\n");
+		utimesSync(stale, new Date(0), new Date(0));
+		releasePort(await reservePort());
+		expect(
+			{
+				released: existsSync(join(reservations, port)),
+				stale: existsSync(stale),
+			},
+		).toStrictEqual(
+			{
+				released: false,
+				stale: false,
+			},
+		);
+	}, 30_000);
 
 	// vitest's own timeout names only the test, so a phase still running at the deadline just under it fails naming
 	// itself. A phase that is merely slower than its estimate, as on a loaded machine, passes and is flagged instead.
