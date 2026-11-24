@@ -482,7 +482,7 @@ describe("CodePageHeader sticky", () =>
 				fadeHidden: "true",
 				atRest: "page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast invisible opacity-0",
 				afterScroll:
-					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast visible opacity-100",
+					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast opacity-100",
 				backAtTop:
 					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast invisible opacity-0",
 			},

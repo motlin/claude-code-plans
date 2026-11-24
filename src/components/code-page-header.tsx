@@ -405,7 +405,7 @@ function StickyBand({
 					<div
 						aria-hidden="true"
 						data-cds-part="fade"
-						className={`${FADE_CLASS} ${scrolled ? "visible opacity-100" : "invisible opacity-0"}`}
+						className={`${FADE_CLASS} ${scrolled ? "opacity-100" : "invisible opacity-0"}`}
 					/>
 				)}
 			</div>
