@@ -290,6 +290,12 @@ const CUSTOMIZE_SHOWN_SECTION_NAMES = ["Connectors"] as const;
 /** The folded Skills section's name, which finds Plugins only for 2+ characters (upstream `alsoFoundBy`). */
 const CUSTOMIZE_ALSO_FOUND_BY = ["Skills"] as const;
 
+/** Whether the section has upstream `shownSectionNames`; only Plugins does (Connectors). */
+function hasShownSectionNames(section: SettingsSearchSection): boolean
+{
+	return isCustomizeSearchSection(section);
+}
+
 export function isCustomizeSearchSection(section: SettingsSearchSection): section is CustomizeSearchSection
 {
 	return section === CUSTOMIZE_SEARCH_SECTION;
@@ -712,7 +718,16 @@ function layoutSection(
 					via: keyword,
 				};
 	const [first] = entries;
-	if ((short && alias === undefined) || (score >= ROW_SCORE_BASE && entries.length === 1))
+	const nameMatched = score < ROW_SCORE_BASE;
+	// Upstream gives a 1-character name match no rows, except a section with shown names (Plugins) keeps one.
+	if (short && nameMatched && !hasShownSectionNames(tab))
+		return [
+			{
+				kind: "hit",
+				tab,
+			},
+		];
+	if ((short && !nameMatched) || (score >= ROW_SCORE_BASE && entries.length === 1))
 	{
 		if (first === undefined) return [keywordHit];
 		show(first);
@@ -761,8 +776,9 @@ function layoutSection(
 }
 
 /**
- * Upstream's `gn` over ranked sections. A 1-character query gives one hit per section with its
- * first matching row (or keyword) on a via line. Longer queries give a section-name match, or a
+ * Upstream's `gn` over ranked sections. A 1-character query gives one hit per section: a section
+ * whose name matches is a bare hit (Plugins, which has a shown name, keeps its first row as a child),
+ * and the rest show their first matching row (or keyword) on a via line. Longer queries give a section-name match, or a
  * section with several matching rows, a hit then up to three children and "+N more" (all children
  * when the section is in `expanded`); a single matching row becomes a via-hit, and a keyword-only
  * match a hit with the keyword as via. A section found by an alias (2+ characters, except Plugins' shown

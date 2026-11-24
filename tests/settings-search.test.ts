@@ -649,16 +649,14 @@ describe("buildSettingsResultRows", () =>
 				},
 			],
 		],
-		// One character: one hit per section, each with its best row on a via line; name-only
-		// sections (Setup, Usage) are bare hits. Ties keep nav order.
+		// One character: one hit per section. A section whose name matches is a bare hit; the rest
+		// show their best row on a via line. Ties keep nav order.
 		[
 			"s",
 			[
 				{
 					kind: "hit",
 					tab: "sessions",
-					via: "Sessions page grouping",
-					rowSlug: "sessions-page-grouping",
 				},
 				{
 					kind: "hit",
@@ -667,8 +665,6 @@ describe("buildSettingsResultRows", () =>
 				{
 					kind: "hit",
 					tab: "notifications",
-					via: "Notification sound",
-					rowSlug: "notification-sound",
 				},
 				{
 					kind: "hit",
@@ -677,14 +673,10 @@ describe("buildSettingsResultRows", () =>
 				{
 					kind: "hit",
 					tab: "transcript",
-					via: "System banners",
-					rowSlug: "system-banners",
 				},
 				{
 					kind: "hit",
 					tab: "ai-features",
-					via: "Summary button",
-					rowSlug: "summary-button",
 				},
 				{
 					kind: "hit",
@@ -941,6 +933,16 @@ describe("rankSettingsSections search names (upstream bc() + gn alsoFoundBy)", (
 				rows: [],
 			},
 		);
+	});
+
+	it("shows a section whose own name matches a 1-character query alone, with no rows", () =>
+	{
+		expect(buildSettingsResultRows("a", new Set()).filter((row) => row.tab === "general")).toStrictEqual([
+			{
+				kind: "hit",
+				tab: "general",
+			},
+		]);
 	});
 
 	it("ignores aliases for 1-character queries", () =>
@@ -1202,6 +1204,8 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 				// the `Skills` alias needs 2+ like every alsoFoundBy name, so "k" finds only the keyword.
 				connectorsOneChar: customizeRows("c"),
 				skillsOneChar: customizeRows("k"),
+				// Plugins' own name from 1 character still keeps one row, because it has a shown name.
+				pluginsOneChar: customizeRows("p"),
 				agentSkills: buildSettingsResultRows("agent skills", new Set(), index),
 			},
 		).toStrictEqual(
@@ -1243,6 +1247,19 @@ describe("Customize rows in settings search (upstream xn/gn Customize index)", (
 						kind: "hit",
 						tab: "customize-plugins",
 						via: "marketplace",
+					},
+				],
+				pluginsOneChar: [
+					{
+						kind: "hit",
+						tab: "customize-plugins",
+					},
+					{
+						kind: "child",
+						tab: "customize-plugins",
+						rowSlug: "skill:personal:deep-research",
+						title: "deep-research",
+						target: skillTarget("personal:deep-research"),
 					},
 				],
 				agentSkills: [],
