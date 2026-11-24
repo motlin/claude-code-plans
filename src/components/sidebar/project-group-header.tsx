@@ -20,8 +20,6 @@ const WORKED_OUT =
 {
 	rename: "This group is made automatically, so it can’t be renamed.",
 	delete: "This group is made automatically, so it can’t be deleted.",
-	/** `fixedAtEnd`: the Other section has no place in the folder order. */
-	move: "This group stays at the end of the list.",
 } as const;
 
 /**
@@ -46,7 +44,7 @@ interface HeaderRow extends SessionGroupRow
  * section has no folder) | New group…, Rename, Move up, Move down | Select all | Collapse all,
  * Expand all | Icon and color ▸ | Archive all (N) | Delete. The section is made automatically, so
  * Rename and Delete are disabled with upstream's reasons. A sortable folder lists only the moves it
- * can make (upstream `zC`); Other, with no reorder context, shows both disabled as fixed at the end.
+ * can make (upstream `zC`); Other, with no reorder context, lists none, like upstream.
  */
 export function ProjectGroupHeader({
 	group,
@@ -95,22 +93,9 @@ export function ProjectGroupHeader({
 			<MenuItem disabled disabledReason={WORKED_OUT.rename}>
 				Rename
 			</MenuItem>
-			{reorder === null ? (
-				<>
-					<MenuItem disabled disabledReason={WORKED_OUT.move}>
-						Move up
-					</MenuItem>
-					<MenuItem disabled disabledReason={WORKED_OUT.move}>
-						Move down
-					</MenuItem>
-				</>
-			) : (
-				<>
-					{reorder.onMoveUp !== undefined && <MenuItem onSelect={reorder.onMoveUp}>Move up</MenuItem>}
-					{reorder.onMoveDown !== undefined && <MenuItem onSelect={reorder.onMoveDown}>Move down</MenuItem>}
-					{reorder.onReset !== undefined && <MenuItem onSelect={reorder.onReset}>Sort A to Z</MenuItem>}
-				</>
-			)}
+			{reorder?.onMoveUp !== undefined && <MenuItem onSelect={reorder.onMoveUp}>Move up</MenuItem>}
+			{reorder?.onMoveDown !== undefined && <MenuItem onSelect={reorder.onMoveDown}>Move down</MenuItem>}
+			{reorder?.onReset !== undefined && <MenuItem onSelect={reorder.onReset}>Sort A to Z</MenuItem>}
 			<GroupBulkMenuItems
 				actions={actions}
 				onArchiveAll={later(() =>

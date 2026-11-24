@@ -598,19 +598,17 @@ describe("folder section header menu", () =>
 		);
 	});
 
-	it("offers upstream's worked-out rv groups, with Rename, Move and Delete disabled for a made-up section", async () =>
+	it("offers upstream's worked-out rv groups on Other, with Rename and Delete disabled and no Move or Sort items", async () =>
 	{
-		await renderSection("project-foo", "foo", [projectRow("s1"), projectRow("s2")]);
+		await renderSection("project-__no_project__", "Other", [projectRow("s1"), projectRow("s2")]);
 
-		const outline = await menuOutline("foo");
+		const outline = await menuOutline("Other");
 
 		expect(outline).toStrictEqual([
 			"New session (Where these sessions run isn’t known, so there’s nowhere to start a new one.)",
 			"---",
 			"New group…",
 			"Rename (This group is made automatically, so it can’t be renamed.)",
-			"Move up (This group stays at the end of the list.)",
-			"Move down (This group stays at the end of the list.)",
 			"---",
 			"Select all (Select all needs at least two visible sessions in this group.)",
 			"---",
