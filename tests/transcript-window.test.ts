@@ -786,4 +786,76 @@ describe("fetchEarlierTranscript lost cursors", () =>
 
 		expect(requestedPaths(fetchSpy)).toStrictEqual(["/api/sessions/sess-1/transcript?beforeUuid=u-14"]);
 	});
+
+	it("pages before a landed page's earliest uuid row when that page holds no cursor row", async () =>
+	{
+		// A page can stop short at a line over the byte budget, holding only
+		// rows that can't anchor a page; asking before the same cursor again
+		// would serve that page forever.
+		const queryClient = new QueryClient();
+		const queryKey = sessionQueryKeys.transcript("sess-1");
+		queryClient.setQueryData(queryKey, window_(10, 2));
+		const noCursorPage = window_(
+			7,
+			3,
+			{
+				records: [
+					{
+						type: "attachment",
+						uuid: "att-7",
+					},
+					{
+						type: "ai-title",
+						aiTitle: "t",
+					},
+					{
+						type: "assistant",
+						uuid: "a-thinking",
+						message:
+						{
+							role: "assistant",
+							content: [
+								{
+									type: "thinking",
+									thinking: "hm",
+								},
+							],
+						},
+					},
+				],
+			},
+		);
+		const responses = [jsonResponse(noCursorPage), jsonResponse(window_(6, 1))];
+		const fetchSpy = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async () => Promise.resolve(responses.shift()!));
+
+		const first = await fetchEarlierTranscript(queryClient, "sess-1");
+		const second = await fetchEarlierTranscript(queryClient, "sess-1");
+
+		expect(
+			{
+				first,
+				second,
+				paths: requestedPaths(fetchSpy),
+				window: queryClient.getQueryData<TranscriptData>(queryKey),
+			},
+		).toStrictEqual(
+			{
+				first: "merged",
+				second: "merged",
+				paths: [
+					"/api/sessions/sess-1/transcript?beforeUuid=u-10",
+					"/api/sessions/sess-1/transcript?beforeUuid=att-7",
+				],
+				window: window_(
+					6,
+					6,
+					{
+						records: [record(6), ...noCursorPage.records, record(10), record(11)],
+					},
+				),
+			},
+		);
+	});
 });

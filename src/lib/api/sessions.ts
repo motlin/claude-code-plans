@@ -927,6 +927,42 @@ function uuidOf(record: Record<string, unknown>): string | undefined
 }
 
 /**
+ * The uuid each session's last landed page was asked before. A page can stop
+ * short at a line over the byte budget and hold no cursor row at all, so the
+ * window's first cursor row stays the one that page was served for.
+ */
+const landedEarlierAnchors = new WeakMap<QueryClient, Map<string, string>>();
+
+function landedAnchors(queryClient: QueryClient): Map<string, string>
+{
+	const existing = landedEarlierAnchors.get(queryClient);
+	if (existing) return existing;
+	const created = new Map<string, string>();
+	landedEarlierAnchors.set(queryClient, created);
+	return created;
+}
+
+/**
+ * The uuid to page before: the window's first cursor row, unless a page
+ * before that row (or before a later one) already landed, in which case
+ * asking again would serve the rows the window holds. Then the earliest
+ * uuid the file carries anchors the request instead, cursor row or not; the
+ * server resolves any line's uuid. Undefined when nothing can anchor a page
+ * the window doesn't already hold.
+ */
+function earlierAnchor(queryClient: QueryClient, sessionId: string, records: readonly Record<string, unknown>[])
+{
+	const earliest = records.map(uuidOf).find((uuid) => uuid !== undefined && !uuid.startsWith("client-"));
+	const cursor = cursorUuid(records);
+	if (cursor === undefined) return records.map(uuidOf).find((uuid) => uuid !== undefined);
+	const landed = landedAnchors(queryClient).get(sessionId);
+	if (landed === undefined) return cursor;
+	const landedAt = records.findIndex((record) => uuidOf(record) === landed);
+	if (landedAt === -1 || records.findIndex((record) => uuidOf(record) === cursor) < landedAt) return cursor;
+	return earliest === landed ? undefined : earliest;
+}
+
+/**
  * The page before `cursor`, retrying with the next cursor row the client holds
  * while the server no longer has the one asked for. `page` is undefined once
  * the cursor is lost for good; `anchor` is the uuid the page ends before.
@@ -990,7 +1026,7 @@ export async function fetchEarlierTranscript(
 		return "cursor_lost";
 	};
 
-	const cursor = cursorUuid(cached.records) ?? cached.records.map(uuidOf).find((uuid) => uuid !== undefined);
+	const cursor = earlierAnchor(queryClient, sessionId, cached.records);
 	if (cursor === undefined) return markLost();
 
 	const inFlight = inFlightEarlierPages(queryClient);
@@ -1018,6 +1054,7 @@ export async function fetchEarlierTranscript(
 					page.records.length === 0 ? page.precedingMessageCount : current.precedingMessageCount,
 			};
 			queryClient.setQueryData<TranscriptData>(queryKey, mergeTranscriptData(rebased, page));
+			landedAnchors(queryClient).set(sessionId, anchor);
 			if (page.records.length === 0) return "nothing_above";
 			return retries > 0 ? "cursor_recovered" : "merged";
 		})
