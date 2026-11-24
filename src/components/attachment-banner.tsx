@@ -274,6 +274,7 @@ function attachmentDetailSections(
 	if (attachment.type === "prompt_snapshot")
 	{
 		const tools = attachment.tools ?? [];
+		const leadingTools = attachment.leadingTools ?? [];
 		const systemPrompt = attachment.systemPrompt ?? [];
 		return [
 			...(tools.length > 0
@@ -281,6 +282,14 @@ function attachmentDetailSections(
 						{
 							label: `Tools (${tools.length})`,
 							body: <Pre>{tools.map((tool) => tool.name).join(", ")}</Pre>,
+						},
+					]
+				: []),
+			...(leadingTools.length > 0
+				? [
+						{
+							label: `Leading tools (${leadingTools.length})`,
+							body: <Pre>{leadingTools.join(", ")}</Pre>,
 						},
 					]
 				: []),

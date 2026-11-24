@@ -1015,13 +1015,14 @@ describe("AttachmentBanner", () =>
 			]);
 		});
 
-		it("lists prompt snapshot tools and system prompt blocks", () =>
+		it("lists prompt snapshot tools, leading tools, and system prompt blocks", () =>
 		{
 			expect(
 				detailSections(
 					{
 						type: "prompt_snapshot",
 						systemPrompt: ["You are Claude.", "Be helpful."],
+						leadingTools: ["artifact-test:last", "Read"],
 						tools: [
 							{
 								name: "Bash",
@@ -1034,6 +1035,7 @@ describe("AttachmentBanner", () =>
 				),
 			).toStrictEqual([
 				["Tools (2)", "Bash, Read"],
+				["Leading tools (2)", "artifact-test:last, Read"],
 				["System prompt (2 blocks)", "You are Claude.Be helpful."],
 			]);
 		});
