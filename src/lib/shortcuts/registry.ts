@@ -516,7 +516,7 @@ export const SHORTCUTS =
 	},
 	toggle_preview:
 	{
-		description: "Toggle Browser",
+		description: "Toggle browser",
 		group: "panes",
 		bindings: cmdOrCtrl("p", ["alt"], letterCode("p")),
 		ownerSlug: "panes-preview",
@@ -524,7 +524,7 @@ export const SHORTCUTS =
 	},
 	select_element_in_preview:
 	{
-		description: "Select element in Browser",
+		description: "Select element in browser",
 		group: "panes",
 		bindings: cmdOrCtrl("s", ["shift"]),
 		ownerSlug: "panes-preview",

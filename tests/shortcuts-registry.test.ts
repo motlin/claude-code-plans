@@ -404,7 +404,7 @@ describe("shortcut registry", () =>
 				},
 				toggle_preview:
 				{
-					description: "Toggle Browser",
+					description: "Toggle browser",
 					mac: ["cmd+alt+p"],
 					windows: ["ctrl+alt+p"],
 					linux: ["ctrl+alt+p"],
@@ -412,7 +412,7 @@ describe("shortcut registry", () =>
 				},
 				select_element_in_preview:
 				{
-					description: "Select element in Browser",
+					description: "Select element in browser",
 					mac: ["cmd+shift+s"],
 					windows: ["ctrl+shift+s"],
 					linux: ["ctrl+shift+s"],
