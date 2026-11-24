@@ -4248,7 +4248,7 @@ describe("PermissionCard", () =>
 	describe("upstream's web saves block (cc32965c2 Zb, now wx)", () =>
 	{
 		const LEAD = "“Always allow” lasts for this session and covers:";
-		const CODE = '<code class="text-code-medium break-all [unicode-bidi:plaintext]">';
+		const CODE = '<code class="inline-block max-w-full text-code-medium break-all [unicode-bidi:plaintext]">';
 
 		function renderSaves(
 			saves: readonly PersistentAllowSave[] | null,

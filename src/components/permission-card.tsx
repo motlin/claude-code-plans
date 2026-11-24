@@ -1366,10 +1366,14 @@ const SAVES_LEAD = "\u201CAlways allow\u201D lasts for this session and covers:"
 const ACCEPT_EDITS_MODE_SAVE =
 	"Accept edits mode (file edits, and file commands such as rm and mv, in this session\u2019s folders)";
 
-/** Upstream's rule code (`Xb`, now `Cx`): one line, its hidden characters shown. */
+/** Upstream's rule code (shared-904 `$F`, formerly cc32965c2 `Cx`): one line, its hidden characters shown. */
 function SaveCode({text}: {text: string})
 {
-	return <code className="text-code-medium break-all [unicode-bidi:plaintext]">{visibleSingleLine(text)}</code>;
+	return (
+		<code className="inline-block max-w-full text-code-medium break-all [unicode-bidi:plaintext]">
+			{visibleSingleLine(text)}
+		</code>
+	);
 }
 
 function saveItem(save: PersistentAllowSave): ReactNode
@@ -1392,7 +1396,7 @@ function saveItem(save: PersistentAllowSave): ReactNode
 }
 
 /**
- * Upstream's web saves block (cc32965c2 `Zb`, now `wx`): what "Always allow" adds, after the lead. One item
+ * Upstream's web saves block (shared-904 `k0`, formerly cc32965c2 `wx`): what "Always allow" adds, after the lead. One item
  * shares the lead's paragraph; otherwise the items are a list labelled by the lead, empty when nothing listable
  * is saved. `gap-xs` is 6px at the default density the local app copies.
  */
