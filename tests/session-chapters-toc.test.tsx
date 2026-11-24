@@ -38,9 +38,9 @@ const PIN: SessionChapter =
 const CHAPTERS = [START, PLAN, PIN];
 
 const ROOT_CLASS =
-	"epitaxy-toc absolute top-[20px] bottom-[32px] -start-[var(--session-rail-band-start,0px)] z-[11] pointer-events-none [.epitaxy-chat-panel[data-chat-gutter-end=bleed]:not([data-chat-gutter-start])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_16px)_*_0.4_+_16px,32px))]";
+	"epitaxy-toc absolute top-[20px] bottom-[32px] start-0 z-[11] pointer-events-none [.epitaxy-chat-panel[data-chat-gutter-end=bleed]:not([data-chat-gutter-start])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_16px)_*_0.4_+_16px,32px))]";
 const POPOVER_CLASS =
-	"absolute start-0 top-0 isolate rounded-card bg-surface-3 shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] rounded-lg w-max min-w-[232px] max-w-[320px] max-h-full flex flex-col py-sm transition-[opacity,transform,visibility] motion-reduce:transition-none duration-150 ease-out";
+	"absolute start-0 top-0 isolate rounded-card bg-surface-popover shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] rounded-lg w-max min-w-[232px] max-w-[320px] max-h-full flex flex-col py-sm transition-[opacity,transform,visibility] motion-reduce:transition-none duration-150 ease-out";
 const POPOVER_CLOSED = "invisible opacity-0 -translate-x-1 [&:where(:root[dir=rtl]_:dir(rtl))]:translate-x-1";
 const POPOVER_OPEN = "visible opacity-100 pointer-events-auto";
 const ROW_BUTTON_CLASS =
@@ -254,9 +254,9 @@ describe("SessionChaptersToc", () =>
 				},
 				dashItems: ["h-[8px] flex items-center", "h-[8px] flex items-center", "h-[8px] flex items-center"],
 				dashes: [
-					`${RAIL_DASH_CLASS} scale-x-[calc(9/14)] bg-alpha-3`,
-					`${RAIL_DASH_CLASS} bg-alpha-8`,
-					`${RAIL_DASH_CLASS} scale-x-[calc(9/14)] bg-alpha-3`,
+					`${RAIL_DASH_CLASS} scale-x-[calc(9/14)] bg-alpha-3 forced-colors:bg-[color:CanvasText]`,
+					`${RAIL_DASH_CLASS} bg-alpha-8 forced-colors:bg-[color:Highlight]`,
+					`${RAIL_DASH_CLASS} scale-x-[calc(9/14)] bg-alpha-3 forced-colors:bg-[color:CanvasText]`,
 				],
 				popover: `${POPOVER_CLASS} ${POPOVER_CLOSED}`,
 				list:
@@ -270,15 +270,15 @@ describe("SessionChaptersToc", () =>
 						type: "button",
 						className: `${ROW_BUTTON_CLASS} text-secondary hover:text-primary`,
 						current: null,
-						dash: `${ROW_DASH_CLASS} w-[9px] bg-alpha-3 group-hover/ch:bg-alpha-5`,
+						dash: `${ROW_DASH_CLASS} w-[9px] me-[5px] bg-alpha-3 group-hover/ch:bg-alpha-5 forced-colors:!bg-[color:CanvasText]`,
 						dashHidden: "true",
 						text: "Session start",
 					},
 					{
 						type: "button",
-						className: `${ROW_BUTTON_CLASS} text-primary`,
+						className: `${ROW_BUTTON_CLASS} current-nav-row text-primary`,
 						current: "true",
-						dash: `${ROW_DASH_CLASS} w-[14px] bg-alpha-8`,
+						dash: `${ROW_DASH_CLASS} w-[14px] bg-alpha-8 forced-colors:bg-[color:Highlight]`,
 						dashHidden: "true",
 						text: "Plan the workRead the queue",
 					},
@@ -286,7 +286,7 @@ describe("SessionChaptersToc", () =>
 						type: "button",
 						className: `${ROW_BUTTON_CLASS} text-secondary hover:text-primary`,
 						current: null,
-						dash: `${ROW_DASH_CLASS} w-[9px] bg-alpha-3 group-hover/ch:bg-alpha-5`,
+						dash: `${ROW_DASH_CLASS} w-[9px] me-[5px] bg-alpha-3 group-hover/ch:bg-alpha-5 forced-colors:!bg-[color:CanvasText]`,
 						dashHidden: "true",
 						text: "Kickoff",
 					},

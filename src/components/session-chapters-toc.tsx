@@ -11,7 +11,7 @@ import {ChapterTitleReveal} from "./reveal-text";
 // conventions: `rounded-r4` is the token for upstream's 5px row radius, and the rail dash's scale transition is gated
 // with `motion-reduce:transition-none`, which upstream leaves ungated.
 const ROOT_CLASS =
-	"epitaxy-toc absolute top-[20px] bottom-[32px] -start-[var(--session-rail-band-start,0px)] z-[11] pointer-events-none [.epitaxy-chat-panel[data-chat-gutter-end=bleed]:not([data-chat-gutter-start])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_16px)_*_0.4_+_16px,32px))]";
+	"epitaxy-toc absolute top-[20px] bottom-[32px] start-0 z-[11] pointer-events-none [.epitaxy-chat-panel[data-chat-gutter-end=bleed]:not([data-chat-gutter-start])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_16px)_*_0.4_+_16px,32px))]";
 const NAV_CLASS =
 	"relative h-full w-[var(--chat-gutter)] [.epitaxy-chat-panel_&]:[@container_tile-slot_(max-width:560px)]:[--chat-gutter:16px] focus-visible:outline-hidden focus-visible:shadow-focus";
 const RAIL_CLASS =
@@ -19,7 +19,7 @@ const RAIL_CLASS =
 const RAIL_DASH_CLASS =
 	"block h-[2px] rounded-full transition-[scale,background-color] motion-reduce:transition-none duration-200 w-[calc(var(--chat-gutter)*3/8+2px)] origin-left [&:where(:root[dir=rtl]_:dir(rtl))]:origin-right";
 const POPOVER_CLASS =
-	"absolute start-0 top-0 isolate rounded-card bg-surface-3 shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] rounded-lg w-max min-w-[232px] max-w-[320px] max-h-full flex flex-col py-sm transition-[opacity,transform,visibility] motion-reduce:transition-none duration-150 ease-out";
+	"absolute start-0 top-0 isolate rounded-card bg-surface-popover shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] rounded-lg w-max min-w-[232px] max-w-[320px] max-h-full flex flex-col py-sm transition-[opacity,transform,visibility] motion-reduce:transition-none duration-150 ease-out";
 const ROW_BUTTON_CLASS =
 	"group/ch hit-row-main w-full flex items-center gap-sm px-1.25 h-list-row rounded-r4 text-start text-body hover:bg-fill-ghost-hover";
 const ROW_DASH_CLASS = "block h-[2px] rounded-full shrink-0 transition-[background-color] duration-150";
@@ -119,7 +119,11 @@ export const SessionChaptersToc = memo(function SessionChaptersToc({
 					{chapters.map((chapter) => (
 						<li key={chapter.id} className="h-[8px] flex items-center">
 							<span
-								className={`${RAIL_DASH_CLASS} ${chapter.id === active ? "bg-alpha-8" : "scale-x-[calc(9/14)] bg-alpha-3"}`}
+								className={`${RAIL_DASH_CLASS} ${
+									chapter.id === active
+										? "bg-alpha-8 forced-colors:bg-[color:Highlight]"
+										: "scale-x-[calc(9/14)] bg-alpha-3 forced-colors:bg-[color:CanvasText]"
+								}`}
 							/>
 						</li>
 					))}
@@ -217,11 +221,15 @@ const ChapterRow = memo(function ChapterRow({
 						}
 			}
 			aria-current={isActive ? "true" : undefined}
-			className={`${ROW_BUTTON_CLASS} ${isActive ? "text-primary" : "text-secondary hover:text-primary"}`}
+			className={`${ROW_BUTTON_CLASS} ${isActive ? "current-nav-row text-primary" : "text-secondary hover:text-primary"}`}
 		>
 			<span
 				aria-hidden
-				className={`${ROW_DASH_CLASS} ${isActive ? "w-[14px] bg-alpha-8" : "w-[9px] bg-alpha-3 group-hover/ch:bg-alpha-5"}`}
+				className={`${ROW_DASH_CLASS} ${
+					isActive
+						? "w-[14px] bg-alpha-8 forced-colors:bg-[color:Highlight]"
+						: "w-[9px] me-[5px] bg-alpha-3 group-hover/ch:bg-alpha-5 forced-colors:!bg-[color:CanvasText]"
+				}`}
 			/>
 			<Tooltip portal content={chapter.title} side="right" openWhen={titleOverflows} className="min-w-0 flex-1">
 				<span data-chapter-title="" className="block truncate">
