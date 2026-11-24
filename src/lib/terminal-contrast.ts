@@ -142,6 +142,7 @@ export interface ContrastRenderer
 	palette?: readonly string[];
 	isInSelection?(x: number, y: number): boolean;
 	renderCellText(cell: ContrastCell, x: number, y: number): void;
+	renderCellBackground?(cell: ContrastCell, x: number, y: number): void;
 }
 
 /**
@@ -204,6 +205,10 @@ function selectionBehind(theme: ContrastRenderer["theme"]): Rgb | undefined
  * foreground. So unless `namedSelectionForeground`, a selected cell's text
  * colour (floored against the drawn selection) becomes the theme's
  * selection foreground for that one draw.
+ *
+ * ghostty also fills a selected cell with the translucent selection colour,
+ * which canvas compositing rounds differently from xterm's opaque blend, so
+ * the background pass fills it with that blend instead.
  */
 export function installMinimumContrast(
 	renderer: ContrastRenderer,
@@ -211,6 +216,7 @@ export function installMinimumContrast(
 	namedSelectionForeground = false,
 ): void
 {
+	installOpaqueSelectionFill(renderer);
 	const renderCellText = renderer.renderCellText.bind(renderer);
 	renderer.renderCellText = (cell, x, y) =>
 	{
@@ -269,6 +275,35 @@ export function installMinimumContrast(
 		finally
 		{
 			writeText(original);
+		}
+	};
+}
+
+/** Fills selected cells with {@link selectionBehind}, xterm's `selectionBackgroundOpaque`, one draw at a time. */
+function installOpaqueSelectionFill(renderer: ContrastRenderer): void
+{
+	const renderCellBackground = renderer.renderCellBackground?.bind(renderer);
+	if (renderCellBackground === undefined) return;
+	renderer.renderCellBackground = (cell, x, y) =>
+	{
+		const {selectionBackground} = renderer.theme;
+		const opaque =
+			parseHexColor(selectionBackground ?? "") !== undefined && renderer.isInSelection?.(x, y) === true
+				? selectionBehind(renderer.theme)
+				: undefined;
+		if (selectionBackground === undefined || opaque === undefined)
+		{
+			renderCellBackground(cell, x, y);
+			return;
+		}
+		renderer.theme.selectionBackground = `rgb(${opaque[0]}, ${opaque[1]}, ${opaque[2]})`;
+		try
+		{
+			renderCellBackground(cell, x, y);
+		}
+		finally
+		{
+			renderer.theme.selectionBackground = selectionBackground;
 		}
 	};
 }

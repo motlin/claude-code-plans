@@ -179,6 +179,44 @@ describe("installMinimumContrast", () =>
 		expect(drawn[0]).toStrictEqual([0xee, 0xee, 0xee]);
 		expect(contrastRatio([255, 255, 255], drawn[1] ?? [255, 255, 255])).toBeGreaterThanOrEqual(7);
 	});
+
+	it("fills a selected cell with xterm's opaque selection blend, then restores the translucent theme colour", () =>
+	{
+		const fills: string[] = [];
+		let selected = true;
+		const renderer =
+		{
+			theme:
+			{
+				background: "#191919",
+				selectionBackground: "#0099ff4d",
+			},
+			isInSelection: (_x: number, _y: number) => selected,
+			renderCellText(_c: ContrastCell, _x: number, _y: number)
+			{
+			},
+			renderCellBackground(_c: ContrastCell, _x: number, _y: number)
+			{
+				fills.push(renderer.theme.selectionBackground);
+			},
+		};
+		installMinimumContrast(renderer, () => 4.5);
+		renderer.renderCellBackground(cell([0xee, 0xee, 0xee]), 0, 0);
+		selected = false;
+		renderer.renderCellBackground(cell([0xee, 0xee, 0xee]), 0, 0);
+		expect(
+			{
+				fills,
+				after: renderer.theme.selectionBackground,
+			},
+		).toStrictEqual(
+			{
+				// #0099ff4d over #191919 is #11405e, xterm's selectionBackgroundOpaque.
+				fills: ["rgb(17, 64, 94)", "#0099ff4d"],
+				after: "#0099ff4d",
+			},
+		);
+	});
 });
 
 describe("installMinimumContrast bold and selection colours", () =>
