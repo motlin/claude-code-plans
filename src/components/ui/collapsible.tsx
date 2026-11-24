@@ -14,7 +14,7 @@ import {useAnimatingAttr} from "./use-animating-attr";
 
 /*
  * Upstream's cds `Collapsible` (shared-frame `kT = {Root: tG, Trigger: Y4, Panel}`), wrapping the same Base UI
- * primitive. Copied: the `data-cds` root, the `group/clp` trigger class (`CS`), the rotating caret (`x1`) with
+ * primitive. Copied: the `data-cds` root, the `group/clp` trigger class (`CS`), the `CaretDownSmall` caret (`x1` / `rS`) with
  * `caretPosition` / `hideCaret` / `render`, the multi-click selection guard (`NE` + `Cc`), and the height-animated
  * panel (`wY` / `Ma`) with its `data-animating` clip/contain hook (`lp` / `D$`). Import it as a namespace:
  * `import * as Collapsible from "./ui/collapsible"`, then `Collapsible.Root` / `.Trigger` / `.Panel`.
@@ -42,6 +42,19 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null)
 	if (typeof ref === "function") ref(value);
 	else if (ref !== null && ref !== undefined) ref.current = value;
 }
+
+/** Upstream `rS`'s caret box; `besideText` (an `end` caret) adds the half-pixel nudge. */
+const CARET_STYLE =
+{
+	contain: "layout paint",
+	pointerEvents: "none",
+} as const;
+
+const BESIDE_TEXT_CARET_STYLE =
+{
+	...CARET_STYLE,
+	translate: "0 0.5px",
+} as const;
 
 type RootProps = ComponentProps<typeof BaseCollapsible.Root>;
 
@@ -103,16 +116,10 @@ export function Trigger({
 	].join(" ");
 	const caret = hideCaret ? null : (
 		<Icon
-			name={caretPosition === "row-end" ? "CaretRight" : "CaretRightFilled"}
+			name="CaretDownSmall"
 			size="sm"
 			className={caretClass}
-			{...(caretPosition === "end" &&
-			{
-				style:
-				{
-					translate: "0 0.5px",
-				},
-			})}
+			style={caretPosition === "end" ? BESIDE_TEXT_CARET_STYLE : CARET_STYLE}
 		/>
 	);
 	return (

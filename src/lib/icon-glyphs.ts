@@ -204,7 +204,7 @@ function CheckCircleFilled(props: GlyphProps)
 	);
 }
 
-/** Upstream's `CaretRightFilled`: a filled right-pointing triangle (cds Collapsible's caret, the sidebar group caret). */
+/** Upstream's `CaretRightFilled`: a filled right-pointing triangle (the sidebar group caret). */
 function CaretRightFilled(props: GlyphProps)
 {
 	return createElement(

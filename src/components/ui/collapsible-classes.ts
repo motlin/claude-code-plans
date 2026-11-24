@@ -10,8 +10,9 @@
 export const COLLAPSIBLE_TRIGGER_CLASS =
 	"cds-reset group/clp inline-flex w-fit items-center gap-1.5 border-0 select-none outline-none focus-visible:outline-hidden font-sans text-body font-control-regular text-secondary hover:text-primary transition-shadow duration-[60ms] focus-visible:shadow-focus rounded data-[disabled]:opacity-40 data-[disabled]:pointer-events-none";
 
+/** Upstream `rS`'s closed `CaretDownSmall` turn, undone by `x1`'s group-data rotate-0 while the panel is open. */
 export const COLLAPSIBLE_CARET_CLASS =
-	"shrink-0 transition-transform group-data-[panel-open]/clp:rotate-90 group-data-[panel-open]/clp:page-rtl:-rotate-90 motion-reduce:transition-none";
+	"transition-transform duration-[60ms] motion-reduce:transition-none -rotate-90 page-rtl:rotate-90 group-data-[panel-open]/clp:rotate-0 group-data-[panel-open]/clp:page-rtl:rotate-0";
 
 export const ROW_END_CARET_INK = "text-[color:var(--cds-text-stays-secondary,var(--color-ink-muted))]";
 

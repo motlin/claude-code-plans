@@ -53,7 +53,7 @@ describe("SendRejectedCard", () =>
 		expect(buttonNames()).toEqual(["Dismiss", "View details", "Try again", "Copy details"]);
 	});
 
-	it("draws View details as upstream's end-caret cds fold: text-current-control label, then the filled caret", () =>
+	it("draws View details as upstream's end-caret cds fold: text-current-control label, then the CaretDownSmall caret", () =>
 	{
 		renderCard();
 		const toggle = screen.getByRole(
@@ -90,7 +90,7 @@ describe("SendRejectedCard", () =>
 					{
 						tag: "svg",
 						className:
-							"shrink-0 transition-transform group-data-[panel-open]/clp:rotate-90 group-data-[panel-open]/clp:page-rtl:-rotate-90 motion-reduce:transition-none ms-auto",
+							"transition-transform duration-[60ms] motion-reduce:transition-none -rotate-90 page-rtl:rotate-90 group-data-[panel-open]/clp:rotate-0 group-data-[panel-open]/clp:page-rtl:rotate-0 ms-auto",
 						icon: "Icon",
 						text: "",
 					},

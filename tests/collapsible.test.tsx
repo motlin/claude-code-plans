@@ -53,7 +53,7 @@ describe("cds Collapsible", () =>
 			{
 				trigger:
 					"cds-reset group/clp inline-flex w-fit items-center gap-1.5 border-0 select-none outline-none focus-visible:outline-hidden font-sans text-body font-control-regular text-secondary hover:text-primary transition-shadow duration-[60ms] focus-visible:shadow-focus rounded data-[disabled]:opacity-40 data-[disabled]:pointer-events-none",
-				caret: "shrink-0 transition-transform group-data-[panel-open]/clp:rotate-90 group-data-[panel-open]/clp:page-rtl:-rotate-90 motion-reduce:transition-none",
+				caret: "transition-transform duration-[60ms] motion-reduce:transition-none -rotate-90 page-rtl:rotate-90 group-data-[panel-open]/clp:rotate-0 group-data-[panel-open]/clp:page-rtl:rotate-0",
 				panel: `${DISCLOSURE_PANEL_CLASS} [--cds-disclosure-panel-height:var(--collapsible-panel-height)]`,
 				disclosure:
 					"break-words h-[var(--cds-disclosure-panel-height)] transition-[height] duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none data-[starting-style]:h-0 data-[ending-style]:h-0 data-[starting-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[ending-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[animating]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[starting-style]:contain-layout data-[ending-style]:contain-layout data-[animating]:contain-layout",
@@ -61,7 +61,7 @@ describe("cds Collapsible", () =>
 		);
 	});
 
-	it("renders closed by default: data-cds root, collapsed trigger with the filled caret first, no panel", () =>
+	it("renders closed by default: data-cds root, collapsed trigger with the CaretDownSmall caret first, no panel", () =>
 	{
 		const {container} = render(<Fold />);
 		const root = container.firstElementChild;
@@ -78,7 +78,8 @@ describe("cds Collapsible", () =>
 				caretClass: caret?.getAttribute("class"),
 				caretIcon: caret?.getAttribute("data-cds"),
 				caretFontSize: caret instanceof SVGElement ? caret.style.fontSize : null,
-				caretFill: caret?.querySelector("path")?.getAttribute("fill"),
+				caretPath: caret?.querySelector("path")?.getAttribute("d"),
+				caretStyle: caret?.getAttribute("style"),
 				label: button.textContent,
 				panel: screen.queryByText("Panel text"),
 			},
@@ -92,7 +93,9 @@ describe("cds Collapsible", () =>
 				caretClass: COLLAPSIBLE_CARET_CLASS,
 				caretIcon: "Icon",
 				caretFontSize: "calc(1rem * var(--cds-rem-scale, 1))",
-				caretFill: "currentColor",
+				caretPath: "M7.8 9.9 12 14.1l4.2-4.2",
+				caretStyle:
+					"flex-shrink: 0; font-size: calc(1rem * var(--cds-rem-scale, 1)); contain: layout paint; pointer-events: none;",
 				label: "Script",
 				panel: null,
 			},
@@ -173,7 +176,7 @@ describe("cds Collapsible", () =>
 		);
 	});
 
-	it("puts a row-end outline CaretRight last with ms-auto, the stays-secondary ink and no nudge", () =>
+	it("puts a row-end CaretDownSmall last with ms-auto, the stays-secondary ink and no nudge", () =>
 	{
 		render(
 			<Fold
@@ -187,25 +190,15 @@ describe("cds Collapsible", () =>
 		expect(
 			{
 				tag: caret?.tagName.toLowerCase(),
-				fill: caret?.getAttribute("fill"),
-				lucide: caret?.classList.contains("lucide-chevron-right"),
-				tokens: caret?.getAttribute("class")?.split(" ").slice(-7),
+				path: caret?.querySelector("path")?.getAttribute("d"),
+				className: caret?.getAttribute("class"),
 				translate: caret instanceof SVGElement ? caret.style.translate : null,
 			},
 		).toStrictEqual(
 			{
 				tag: "svg",
-				fill: "none",
-				lucide: true,
-				tokens: [
-					"shrink-0",
-					"transition-transform",
-					"group-data-[panel-open]/clp:rotate-90",
-					"group-data-[panel-open]/clp:page-rtl:-rotate-90",
-					"motion-reduce:transition-none",
-					"ms-auto",
-					"text-[color:var(--cds-text-stays-secondary,var(--color-ink-muted))]",
-				],
+				path: "M7.8 9.9 12 14.1l4.2-4.2",
+				className: `${COLLAPSIBLE_CARET_CLASS} ms-auto text-[color:var(--cds-text-stays-secondary,var(--color-ink-muted))]`,
 				translate: "",
 			},
 		);
