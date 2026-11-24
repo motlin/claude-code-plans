@@ -398,6 +398,8 @@ describe("existing project", () =>
 					heading: heading.textContent,
 					path: screen.getByText("/Users/alice/projects/demo").tagName,
 					backHref: back.getAttribute("href"),
+					backClass: back.className,
+					backIcon: back.querySelector("svg")?.getAttribute("class"),
 					nav: tabs.dataset["cds"],
 					tabs: within(tabs)
 						.getAllByRole("link")
@@ -416,6 +418,11 @@ describe("existing project", () =>
 					heading: "demo",
 					path: "P",
 					backHref: "/projects",
+					// Upstream's sm ghost Button: 28px tall, 9px pad and outset, r8, a 20px glyph, 12px above the title
+					// (mb-4 less the header's sm:-mt-1; mb-3 below sm where the header has no pull-up).
+					backClass:
+						"-ms-[9px] mb-3 sm:mb-4 inline-flex h-7 w-fit items-center gap-1.5 rounded-r6 px-[9px] text-body text-primary no-underline hover:bg-fill-ghost-hover",
+					backIcon: "lucide lucide-arrow-left size-5 rtl:-scale-x-100",
 					nav: "NavigationTabs",
 					tabs: [
 						[

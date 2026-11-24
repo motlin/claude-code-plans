@@ -26,9 +26,12 @@ interface CountedTab
 	count: number;
 }
 
-/** Customize's "← Plugins" back link (upstream detail headers), 24px tall and inset by its own padding. */
+/**
+ * Upstream's full-page detail "← Plugins" back link: an sm ghost Button, 28px tall with 9px padding outset by the same,
+ * an 8px radius and a 20px glyph, 12px above the title row (mb-4 less the header's sm:-mt-1; mb-3 below sm).
+ */
 const BACK_LINK_CLASS =
-	"-ms-2 mb-2 inline-flex h-6 w-fit items-center gap-1.5 rounded-r6 px-2 text-body text-primary no-underline hover:bg-fill-ghost-hover";
+	"-ms-[9px] mb-3 sm:mb-4 inline-flex h-7 w-fit items-center gap-1.5 rounded-r6 px-[9px] text-body text-primary no-underline hover:bg-fill-ghost-hover";
 
 /** Every project page's content-width column, the max width the Scheduled tasks page uses. */
 export function ProjectPage({children}: {children: ReactNode})
@@ -88,7 +91,7 @@ export function ProjectPageHeader({projectId, section}: {projectId: string; sect
 	return (
 		<>
 			<Link to="/projects" className={BACK_LINK_CLASS}>
-				<ArrowLeft aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+				<ArrowLeft aria-hidden="true" className="size-5 rtl:-scale-x-100" />
 				Projects
 			</Link>
 			<CodePageHeader
