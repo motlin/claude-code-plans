@@ -1331,7 +1331,8 @@ function SessionRowLink({
 {
 	const queryClient = useQueryClient();
 	const selection = useSidebarSelection();
-	const multiSelected = selection?.selectedIds.includes(row.sessionId) === true;
+	// Upstream's `selected: multiSelected || paneSelected`: a multi-selected row is drawn and marked like the open row.
+	const marked = selected || selection?.selectedIds.includes(row.sessionId) === true;
 	const title = row.title.trim() || UNTITLED_SESSION_TITLE;
 	const {settings} = useSettings();
 	const blocked = row.bucket === "blocked";
@@ -1396,7 +1397,8 @@ function SessionRowLink({
 			<SessionActionsMenu
 				session={row.session}
 				kebabTabIndex={-1}
-				touchMenu={selected}
+				selected={marked}
+				touchMenu={marked}
 				described={metaLine !== undefined}
 				familyHead={familyHead}
 				{...(entries.length === 0
@@ -1413,8 +1415,7 @@ function SessionRowLink({
 								</PrListCard>
 							),
 						})}
-				// Upstream's row shell owns the background. The selected tint keys off the link's data-selected
-				// (which nav-scroll and roving focus watch), so switching rows mutates no extra attribute.
+				// Upstream's row shell owns the background, tinted while its link carries data-selected.
 				className={ROW_SHELL_CLASS}
 				{...(pinnedIds === undefined
 					? {}
@@ -1441,8 +1442,7 @@ function SessionRowLink({
 								: labelId
 							: [labelId, descriptionId, ...(lineage === undefined ? [] : [lineageId])].join(" ")
 					}
-					data-selected={selected ? "focused" : undefined}
-					data-multi-selected={multiSelected ? "" : undefined}
+					data-selected={marked ? "focused" : undefined}
 					onPointerDown={(event) =>
 					{
 						startSessionSwitchJourney(event.nativeEvent, row.sessionId, queryClient);
@@ -1451,7 +1451,7 @@ function SessionRowLink({
 					{
 						if (selection?.onRowClick(row.sessionId, event) === true) event.preventDefault();
 					}}
-					className={`${rowClass} text-secondary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)] data-[selected=focused]:text-primary data-[multi-selected]:text-primary`}
+					className={`${rowClass} text-secondary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)] data-[selected=focused]:text-primary`}
 				>
 					{metaLine === undefined ? (
 						titleLine
@@ -1487,9 +1487,9 @@ function SessionRowLink({
  * pointer instead of stacking the hover fill under a selected fill.
  */
 const ROW_SHELL_CLASS =
-	"rounded-[var(--sb-radius)] hover:bg-[var(--sb-hover)] has-[:focus-visible]:bg-[var(--sb-hover)] data-[menu-open=true]:bg-[var(--sb-hover)] data-[context-menu-open=true]:bg-[var(--sb-hover)] has-[[data-row-main-button][data-selected=focused]]:bg-[var(--sb-session-selected)] hover:has-[[data-row-main-button][data-selected=focused]]:bg-[var(--selected-hover,var(--sb-session-selected))] has-[[data-row-main-button][data-multi-selected]]:bg-[var(--sb-session-selected)] hover:has-[[data-row-main-button][data-multi-selected]]:bg-[var(--selected-hover,var(--sb-session-selected))]";
+	"rounded-[var(--sb-radius)] hover:bg-[var(--sb-hover)] has-[:focus-visible]:bg-[var(--sb-hover)] data-[menu-open=true]:bg-[var(--sb-hover)] data-[context-menu-open=true]:bg-[var(--sb-hover)] has-[[data-row-main-button][data-selected=focused]]:bg-[var(--sb-session-selected)] hover:has-[[data-row-main-button][data-selected=focused]]:bg-[var(--selected-hover,var(--sb-session-selected))]";
 
-const ROW_MAIN_CLASS = `${ROW_CLASS} text-secondary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)] data-[selected=focused]:text-primary data-[multi-selected]:text-primary`;
+const ROW_MAIN_CLASS = `${ROW_CLASS} text-secondary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)] data-[selected=focused]:text-primary`;
 
 /**
  * Upstream's optimistic spawn row (`EY` while `rowKey in A_.pending`): a launch this tab started, drawn in Working
@@ -1518,7 +1518,12 @@ function PendingLaunchRow({
 		</>
 	);
 	return (
-		<div data-row="" data-session-actions="" className={`group/session-row relative ${ROW_SHELL_CLASS}`}>
+		<div
+			data-row=""
+			data-session-actions=""
+			data-selected={selected ? "focused" : undefined}
+			className={`group/session-row relative ${ROW_SHELL_CLASS}`}
+		>
 			{launch.sessionId === null ? (
 				<span data-row-main-button data-selected={selected ? "focused" : undefined} className={ROW_MAIN_CLASS}>
 					{titleLine}

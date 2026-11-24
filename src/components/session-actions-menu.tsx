@@ -581,6 +581,7 @@ export function SessionActionsMenu({
 	className,
 	kebabTabIndex,
 	wrapKebab,
+	selected = false,
 	touchMenu = false,
 	described = false,
 	familyHead = false,
@@ -592,7 +593,9 @@ export function SessionActionsMenu({
 	kebabTabIndex?: number;
 	/** Upstream's `coveredCell`: wraps the kebab, e.g. in a PR row's keyboard-only Pull requests card. */
 	wrapKebab?: (kebab: ReactElement) => ReactNode;
-	/** Keep the kebab visible at rest on touch, as upstream does only on the current session's row. */
+	/** Upstream's `data-selected="focused"` on the row shell: the open row, or one in the sidebar multi-selection. */
+	selected?: boolean;
+	/** Keep the kebab visible at rest on touch, as upstream does on the open or a multi-selected row. */
 	touchMenu?: boolean;
 	/** The row is two-line (Show ▸ Metadata): CSS centres the kebab and decoration on its title line. */
 	described?: boolean;
@@ -724,6 +727,7 @@ export function SessionActionsMenu({
 				ref={rowRef}
 				data-row=""
 				data-session-actions=""
+				data-selected={selected ? "focused" : undefined}
 				data-touch-menu={touchMenu ? "" : undefined}
 				data-described={described ? "" : undefined}
 				data-menu-open={menuOpen ? "true" : undefined}

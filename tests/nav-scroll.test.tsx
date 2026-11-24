@@ -43,7 +43,8 @@ function layOut(scroller: HTMLElement): void
 	});
 }
 
-function rows(count: number, active: number | null)
+/** `count` rows with the open one at `active`; rows in `multi` are multi-selected, drawn like the open row. */
+function rows(count: number, active: number | null, multi: readonly number[] = [])
 {
 	return Array.from(
 		{
@@ -54,7 +55,8 @@ function rows(count: number, active: number | null)
 				key={index}
 				data-index={index}
 				data-row-main-button=""
-				data-selected={index === active ? "focused" : undefined}
+				data-selected={index === active || multi.includes(index) ? "focused" : undefined}
+				aria-current={index === active ? "page" : undefined}
 				href={`#${index}`}
 			>
 				Session {index}
@@ -77,6 +79,20 @@ describe("NavScroll", () =>
 		});
 
 		// Row 35 spans 1245-1277 unscrolled; the 605px view ends at 730.
+		expect(scroller.scrollTop).toBe(35 * ROW_HEIGHT + ROW_HEIGHT - (VIEW.bottom - VIEW.top));
+	});
+
+	it("reveals the open row, not a multi-selected row drawn like it above, by its aria-current", async () =>
+	{
+		const {getByTestId, rerender} = render(<NavScroll activeKey="session-35">{rows(0, null)}</NavScroll>);
+		const scroller = getByTestId("nav-scroll");
+		layOut(scroller);
+		await act(async () =>
+		{
+			rerender(<NavScroll activeKey="session-35">{rows(40, 35, [2, 30])}</NavScroll>);
+			await Promise.resolve();
+		});
+
 		expect(scroller.scrollTop).toBe(35 * ROW_HEIGHT + ROW_HEIGHT - (VIEW.bottom - VIEW.top));
 	});
 

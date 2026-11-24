@@ -206,12 +206,30 @@ function rowLink(title: string): HTMLElement
 	return link;
 }
 
-/** Titles of the rows marked multi-selected, in display order. */
+/**
+ * Titles of the rows marked multi-selected, in display order. Upstream draws them like the open row
+ * (`data-selected="focused"` on the shell), so the open row is told apart by its link's `aria-current`.
+ */
 function selectedTitles(container: HTMLElement): string[]
 {
-	return [...container.querySelectorAll("a[data-row-main-button][data-multi-selected]")].map((link) =>
-		rowTitle(link),
-	);
+	return [...container.querySelectorAll('div[data-row][data-selected="focused"]')].flatMap((row) =>
+	{
+		const link = row.querySelector("a[data-row-main-button]");
+		return link === null || link.getAttribute("aria-current") === "page" ? [] : [rowTitle(link)];
+	});
+}
+
+/** How a row marks its selection, on the shell and on its link. */
+function rowMarks(title: string)
+{
+	const link = rowLink(title);
+	const shell = link.closest("div[data-row]");
+	return {
+		shell: shell?.getAttribute("data-selected"),
+		link: link.getAttribute("data-selected"),
+		touchMenu: shell?.hasAttribute("data-touch-menu"),
+		ariaCurrent: link.getAttribute("aria-current"),
+	};
 }
 
 function cmdClick(title: string): void
@@ -322,17 +340,31 @@ describe("sidebar multi-select", () =>
 		cmdClick("Loose one");
 		cmdClick("Alpha one");
 		const both = selectedTitles(container);
+		// Upstream's row gets `selected: multiSelected || paneSelected`: the same data-selected marker as the open
+		// row on its shell and link, and the touch kebab at rest, but never aria-current.
+		const marks = rowMarks("Loose one");
+		const customMarkers = container.querySelectorAll("[data-multi-selected]").length;
 		cmdClick("Loose one");
 
 		expect(
 			{
 				both,
+				marks,
+				customMarkers,
 				after: selectedTitles(container),
 				path: router.state.location.pathname,
 			},
 		).toStrictEqual(
 			{
 				both: ["Alpha one", "Loose one"],
+				marks:
+				{
+					shell: "focused",
+					link: "focused",
+					touchMenu: true,
+					ariaCurrent: null,
+				},
+				customMarkers: 0,
 				after: ["Alpha one"],
 				path: "/",
 			},

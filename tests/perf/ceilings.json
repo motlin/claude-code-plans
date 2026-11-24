@@ -515,11 +515,11 @@
 	},
 	"client.sessionOpen.small.mutations":
 	{
-		"ceiling": 49,
+		"ceiling": 50,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
-		"raisedAt": "2026-11-19"
+		"reason": "raised from 49 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), set once on the opened session's row, 1 more attribute mutation on every open. Before that, raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
+		"raisedAt": "2026-11-24"
 	},
 	"client.sessionOpen.typical.commits":
 	{
@@ -557,11 +557,11 @@
 	},
 	"client.sessionOpen.typical.mutations":
 	{
-		"ceiling": 49,
+		"ceiling": 50,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
-		"raisedAt": "2026-11-19"
+		"reason": "raised from 49 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), set once on the opened session's row, 1 more attribute mutation on every open. Before that, raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
+		"raisedAt": "2026-11-24"
 	},
 	"client.sessionSwitch.small.commits":
 	{
@@ -603,11 +603,11 @@
 	},
 	"client.sessionSwitch.small.mutations":
 	{
-		"ceiling": 48,
+		"ceiling": 50,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "lowered from 49 (2026-11-19): the side chat now defaults to docked, so on the session page (which has a pane host) the closed floating card no longer renders its panel, one fewer mutation (side-chat-pane-tab-strip T5). Before that, raised from 47 (2026-11-16): the fixture's statusline has no rate_limits, so the usage ring is now in upstream's context mode and follows the session's context tokens; its aria-label (\"Usage: Context …\") and arc stroke-dashoffset each change once where the plan-mode ring stayed at \"Usage\" and 0%, 2 more attribute mutations (usage-popover-context-section T2).",
-		"raisedAt": "2026-11-16"
+		"reason": "raised from 48 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), cleared on the old row and set on the new one, 2 more attribute mutations on every switch. Before that, lowered from 49 (2026-11-19): the side chat now defaults to docked, so on the session page (which has a pane host) the closed floating card no longer renders its panel, one fewer mutation (side-chat-pane-tab-strip T5). Before that, raised from 47 (2026-11-16): the fixture's statusline has no rate_limits, so the usage ring is now in upstream's context mode and follows the session's context tokens; its aria-label (\"Usage: Context …\") and arc stroke-dashoffset each change once where the plan-mode ring stayed at \"Usage\" and 0%, 2 more attribute mutations (usage-popover-context-section T2).",
+		"raisedAt": "2026-11-24"
 	},
 	"client.sessionSwitch.typical.commits":
 	{
@@ -649,11 +649,11 @@
 	},
 	"client.sessionSwitch.typical.mutations":
 	{
-		"ceiling": 48,
+		"ceiling": 50,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "lowered from 49 (2026-11-19): the side chat now defaults to docked, so on the session page (which has a pane host) the closed floating card no longer renders its panel, one fewer mutation (side-chat-pane-tab-strip T5). Before that, raised from 47 (2026-11-16): the fixture's statusline has no rate_limits, so the usage ring is now in upstream's context mode and follows the session's context tokens; its aria-label (\"Usage: Context …\") and arc stroke-dashoffset each change once where the plan-mode ring stayed at \"Usage\" and 0%, 2 more attribute mutations (usage-popover-context-section T2).",
-		"raisedAt": "2026-11-16"
+		"reason": "raised from 48 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), cleared on the old row and set on the new one, 2 more attribute mutations on every switch. Before that, lowered from 49 (2026-11-19): the side chat now defaults to docked, so on the session page (which has a pane host) the closed floating card no longer renders its panel, one fewer mutation (side-chat-pane-tab-strip T5). Before that, raised from 47 (2026-11-16): the fixture's statusline has no rate_limits, so the usage ring is now in upstream's context mode and follows the session's context tokens; its aria-label (\"Usage: Context …\") and arc stroke-dashoffset each change once where the plan-mode ring stayed at \"Usage\" and 0%, 2 more attribute mutations (usage-popover-context-section T2).",
+		"raisedAt": "2026-11-24"
 	},
 	"hot.claudeEventsReducer.replay-200.calls":
 	{

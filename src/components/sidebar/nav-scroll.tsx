@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from "react";
 
-const ACTIVE_ROW = "a[data-row-main-button][data-selected='focused']";
+// Multi-selected rows share the open row's data-selected, so only aria-current="page" singles out the open one.
+const ACTIVE_ROW = "a[data-row-main-button][aria-current='page']";
 
 /** Scroll `scroller` the least distance that shows all of `row`, as `block: "nearest"` does. */
 function revealRow(scroller: HTMLElement, row: HTMLElement): void
@@ -45,7 +46,7 @@ export function NavScroll({activeKey = null, children}: {activeKey?: string | nu
 			{
 				childList: true,
 				subtree: true,
-				attributeFilter: ["data-selected"],
+				attributeFilter: ["aria-current"],
 			},
 		);
 		return () =>

@@ -780,7 +780,9 @@ describe("sidebar Pinned families", () =>
 				},
 			);
 			const selected = [
-				...container.querySelectorAll("a[data-row-main-button][data-multi-selected] [data-row-label]"),
+				...container.querySelectorAll(
+					'div[data-row][data-selected="focused"] a[data-row-main-button]:not([aria-current="page"]) [data-row-label]',
+				),
 			].map((label) => rowTitle(label));
 			unmount();
 			return selected;
