@@ -202,7 +202,9 @@ function closedState()
 		closed: step().hasAttribute("data-closed"),
 		open: step().hasAttribute("data-open"),
 		rowTokens: hasTokens(row(), "items-center select-none relative isolate rounded"),
+		rootClass: step().className,
 		rowTitle: row().getAttribute("data-cds-row-title"),
+		rowTitleWhenCut: row().getAttribute("data-cds-row-title-when-cut"),
 		openText: row().hasAttribute("data-cds-open-text"),
 		label: label?.textContent,
 		stretched: toggle().hasAttribute("data-cds-row-toggle-stretched"),
@@ -216,7 +218,9 @@ const CLOSED_STATE =
 	closed: true,
 	open: false,
 	rowTokens: true,
+	rootClass: "flex w-full min-w-0 flex-col [--cds-text-wrap-style:auto]",
 	rowTitle: SUMMARY,
+	rowTitleWhenCut: "label",
 	openText: false,
 	label: SUMMARY,
 	stretched: true,
@@ -256,13 +260,13 @@ describe("thinking step, closed", () =>
 		},
 	);
 
-	it("draws the label in rest ink that turns secondary on row hover or focus, clipped to one line", () =>
+	it("draws the label in secondary rest ink with no hover ink under fizzy color, clipped to one line, match-parent aligned", () =>
 	{
 		renderThinking();
 		const label = row().querySelector('span[dir="auto"]');
 
 		expect(label?.className).toBe(
-			"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-secondary group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary group-focus-visible/step:text-secondary",
+			"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-secondary [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]",
 		);
 	});
 
@@ -322,8 +326,7 @@ describe("thinking step, closed", () =>
 				owns: labelId,
 				className:
 					"cds-reset -ms-1 inline-flex h-[1lh] shrink-0 items-center self-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden static justify-center after:absolute after:inset-0 after:content-[''] focus-visible:[anchor-name:--cds-row-control] focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[var(--cds-row-radius,var(--cds-radius))] focus-visible:before:[box-shadow:inset_0_0_0_var(--cds-ring-focus-width,1px)_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))] order-last",
-				caretInk:
-					"inline-flex h-[1lh] items-center justify-center text-secondary group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary",
+				caretInk: "inline-flex h-[1lh] items-center justify-center text-secondary",
 				caret: "transition-transform duration-[60ms] motion-reduce:transition-none -rotate-90 page-rtl:rotate-90",
 				caretOpen: false,
 				caretPath: "M7.8 9.9 12 14.1l4.2-4.2",
@@ -471,7 +474,8 @@ describe("thinking step, opened in place", () =>
 				panelOpen: toggle().hasAttribute("data-panel-open"),
 				controls: toggle().getAttribute("aria-controls"),
 				panelId: body?.id,
-				owns: toggle().hasAttribute("aria-owns"),
+				owns: toggle().getAttribute("aria-owns"),
+				labelledBy: toggle().getAttribute("aria-labelledby"),
 				textId: textSpan?.id.endsWith("-text"),
 				textClass: textSpan?.className,
 				panelParent: body?.parentElement === row(),
@@ -492,7 +496,8 @@ describe("thinking step, opened in place", () =>
 				panelOpen: true,
 				controls: body?.id,
 				panelId: body?.id,
-				owns: false,
+				owns: toggle().getAttribute("aria-labelledby"),
+				labelledBy: labelSlot()?.id,
 				textId: true,
 				textClass: "min-w-0 gap-xs items-start hidden",
 				panelParent: true,

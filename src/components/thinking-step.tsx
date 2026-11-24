@@ -26,6 +26,11 @@ export const LABEL_CLIP = "min-w-0 overflow-x-clip text-ellipsis whitespace-nowr
 const LABEL_HOVER_INK =
 	"group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary group-focus-visible/step:text-secondary";
 
+/** Upstream's label alignment: inherit the row's alignment rather than the default `start`. */
+const LABEL_ALIGN = "[text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]";
+
+const CARET_HOVER_INK = "group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary";
+
 const TOGGLE_BASE =
 	"cds-reset -ms-1 inline-flex h-[1lh] shrink-0 items-center self-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
 
@@ -76,6 +81,8 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 	const busyId = `${id}-busy`;
 	const labelledBy = live ? `${labelId} ${busyId}` : labelId;
 	const stretched = !openInPlace;
+	// Upstream `KH()`: hover/focus ink only when the rest ink is muted; under fizzy color it is already secondary.
+	const mutedRest = restInk !== "text-secondary";
 	const {rowProps} = useOpenTextRow(
 		{
 			active: openInPlace,
@@ -91,7 +98,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 			{label}
 		</ShimmerText>
 	) : (
-		<span dir="auto" className={`${LABEL_CLIP} ${restInk} ${LABEL_HOVER_INK}`}>
+		<span dir="auto" className={`${LABEL_CLIP} ${restInk}${mutedRest ? ` ${LABEL_HOVER_INK}` : ""} ${LABEL_ALIGN}`}>
 			{shownLabel}
 		</span>
 	);
@@ -129,7 +136,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 			onOpenChange={onOpenChange}
 			data-cds="TurnStatusStep"
 			data-state={live ? "busy" : "done"}
-			className="flex w-full min-w-0 flex-col"
+			className="flex w-full min-w-0 flex-col [--cds-text-wrap-style:auto]"
 		>
 			<div
 				data-cds-row=""
@@ -139,6 +146,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 					:
 						{
 							"data-cds-row-title": shownLabel,
+							"data-cds-row-title-when-cut": "label",
 						})}
 				{...(title === undefined
 					? {}
@@ -172,15 +180,15 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 						?
 							{
 								"data-cds-row-toggle-stretched": "",
-								"aria-owns": labelledBy,
 							}
 						: {})}
+					aria-owns={labelledBy}
 					aria-labelledby={labelledBy}
 					className={`${stretched ? TOGGLE_STRETCHED : TOGGLE_UNSTRETCHED}${inPlace ? " order-last" : ""}`}
 				>
 					<span
 						aria-hidden="true"
-						className={`inline-flex h-[1lh] items-center justify-center ${open ? "text-secondary" : `${restInk} group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary`}`}
+						className={`inline-flex h-[1lh] items-center justify-center ${open || !mutedRest ? "text-secondary" : `${restInk} ${CARET_HOVER_INK}`}`}
 					>
 						<DisclosureCaret open={open} customSize={12} />
 					</span>
