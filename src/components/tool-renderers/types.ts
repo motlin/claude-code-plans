@@ -53,6 +53,8 @@ export interface ClientToolCall
 	stopped?: boolean | undefined;
 	/** The user rejected the call with a typed reply; see `ToolResultInfo.denied`. */
 	denied?: boolean | undefined;
+	/** See `ToolResultInfo.deniedReply`. */
+	deniedReply?: string | undefined;
 	/** The auto-mode classifier refused the call; see `ToolResultInfo.blocked`. */
 	blocked?: boolean | undefined;
 	/** See `ToolResultInfo.neverRan`. */
@@ -303,6 +305,7 @@ export function buildClientToolCall(
 		if (resultInfo.isError) call.isError = true;
 		if (resultInfo.stopped === true) call.stopped = true;
 		if (resultInfo.denied === true) call.denied = true;
+		if (resultInfo.deniedReply !== undefined) call.deniedReply = resultInfo.deniedReply;
 		if (resultInfo.blocked === true) call.blocked = true;
 		if (resultInfo.neverRan === true) call.neverRan = true;
 		if (resultInfo.interrupted === true) call.interrupted = true;

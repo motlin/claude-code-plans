@@ -154,7 +154,8 @@ function toolOutcome(call: ToolRendererProps["toolCall"]): ToolOutcome | undefin
 	const interrupted = call.interrupted === true;
 	const notice = call.stopped === true || call.neverRan === true || interrupted;
 	if (!notice) return undefined;
-	if (!interrupted && (call.stopped === true || parseToolRejection(call.result) !== null)) return "denied";
+	if (!interrupted && (call.stopped === true || call.denied === true || parseToolRejection(call.result) !== null))
+		return "denied";
 	if (isStoppedWhileRunningNotice(call.result)) return "stoppedRunning";
 	return call.neverRan === true ? "neverBegan" : "interrupted";
 }
@@ -212,7 +213,7 @@ function MonitorBody({
 	const blocked = toolCall.blocked === true;
 	const outcome = toolOutcome(toolCall);
 	// Upstream `Kc`: the reply the user typed when they denied the call.
-	const reply = toolCall.denied === true ? parseToolRejection(toolCall.result ?? "")?.feedback : undefined;
+	const reply = toolCall.denied === true ? toolCall.deniedReply : undefined;
 	// Upstream `_g`: an error is the raw result only when no outcome, policy reason or reply explains it.
 	const error =
 		toolCall.isError === true && outcome === undefined && !blocked && reply === undefined

@@ -5366,7 +5366,7 @@ describe("auto-mode denials", () =>
 	const CLASSIFIER = "Permission for this action was denied by the Claude Code auto mode classifier. Reason: ";
 	const TAIL =
 		". If you have other tasks that don't depend on this action, continue working on those. IMPORTANT: You *may* attempt to accomplish this action using other tools.";
-	const resultFor = (kind: string, content: string) =>
+	const resultFor = (kind: string, content: string, extra: Record<string, unknown> = {}) =>
 		processTranscript([
 			assistantRecord(
 				[
@@ -5396,6 +5396,7 @@ describe("auto-mode denials", () =>
 				{
 					uuid: "u-1",
 					toolDenialKind: kind,
+					...extra,
 				},
 			),
 		]).toolResultMap.get("tool-1");
@@ -5487,6 +5488,70 @@ describe("auto-mode denials", () =>
 				blockedNoVerdict: undefined,
 				stopped: true,
 				denied: undefined,
+			},
+		);
+	});
+
+	it("denies a rejection that holds the person's words, replying with their words (upstream Kc)", () =>
+	{
+		const REFUSAL =
+			"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\n";
+		const MEMORY_NOTE =
+			"\n\nNote: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.";
+		const denial = (content: string, extra: Record<string, unknown> = {}) =>
+		{
+			const info = resultFor("user-rejected", content, extra)!;
+			return {
+				stopped: info.stopped,
+				denied: info.denied,
+				deniedReply: info.deniedReply,
+			};
+		};
+		expect(
+			{
+				ownWords: denial(
+					"The user did not allow this read outside the working directories: use the staging copy",
+					{
+						holdsPersonsWords: true,
+						userFeedback: "use the staging copy",
+					},
+				),
+				deniedByUser: denial(
+					`${REFUSAL}Denied by user${MEMORY_NOTE}`,
+					{
+						holdsPersonsWords: true,
+						userFeedback: "Denied by user",
+					},
+				),
+				legacyReply: denial(`${REFUSAL}watch the other log${MEMORY_NOTE}`),
+				noWords: denial("Rejected"),
+			},
+		).toStrictEqual(
+			{
+				ownWords:
+				{
+					stopped: undefined,
+					denied: true,
+					deniedReply: "use the staging copy",
+				},
+				deniedByUser:
+				{
+					stopped: undefined,
+					denied: true,
+					deniedReply: undefined,
+				},
+				legacyReply:
+				{
+					stopped: undefined,
+					denied: true,
+					deniedReply: "watch the other log",
+				},
+				noWords:
+				{
+					stopped: true,
+					denied: undefined,
+					deniedReply: undefined,
+				},
 			},
 		);
 	});

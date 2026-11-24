@@ -391,6 +391,7 @@ describe("BashRenderer code card", () =>
 						result: `${rejected.replace(/ STOP.*$/, "")} To tell you how to proceed, the user said:\nwatch the other log`,
 						isError: true,
 						denied: true,
+						deniedReply: "watch the other log",
 					},
 				),
 				rejected: column(

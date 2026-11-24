@@ -8,7 +8,7 @@
 const USER_REJECTED_TOOL_USE = "User rejected tool use";
 
 /** shared-m-0 `yZ`: the memory note the CLI may append to a refusal notice. */
-const MEMORY_NOTE =
+export const MEMORY_NOTE =
 	"\n\nNote: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.";
 
 /** shared-m-0 `SQ`. */

@@ -36,6 +36,7 @@ import {stripAnsi} from "./ansi-codes";
 import {toSubagentSessionId} from "./subagents";
 import {recapText} from "./recap-text";
 import {isInterruptedToolResult, isNeverRanToolResult} from "./tool-interruption";
+import {deniedReply} from "./tool-rejection";
 import {capDetails, parseHookMessage} from "./hook-prompt-block";
 import {JsonlRecordSchema} from "./runtime-schemas";
 import
@@ -901,7 +902,19 @@ const REJECTION_WITH_FEEDBACK_PREFIX = "The user doesn't want to proceed with th
  * Auto-mode denials read "Blocked" (see `autoModeDenial`); rule denials and plain
  * tool errors read "Failed".
  */
-function userDenial(kind: string | undefined, toolUseResult: unknown, resultText: string): "stopped" | "denied" | null
+function userDenial(
+	{
+		toolDenialKind: kind,
+		toolUseResult,
+		holdsPersonsWords,
+	}:
+	{
+		toolDenialKind?: string | undefined;
+		toolUseResult?: unknown;
+		holdsPersonsWords?: boolean | undefined;
+	},
+	resultText: string,
+): "stopped" | "denied" | null
 {
 	// Upstream's adapter (c06cf64bb `Ll`) reads a cancelled call as interrupted.
 	if (kind !== "user-rejected" && kind !== "interrupted" && kind !== "cancelled") return null;
@@ -909,7 +922,9 @@ function userDenial(kind: string | undefined, toolUseResult: unknown, resultText
 		toolUseResult === USER_REJECTED_TOOL_USE ||
 		resultText === "Tool execution was interrupted." ||
 		resultText.startsWith("[Request interrupted by user");
-	if (!interrupted && resultText.startsWith(REJECTION_WITH_FEEDBACK_PREFIX)) return "denied";
+	// The CLI flags a result whose text holds the person's own words, whatever its wording.
+	if (!interrupted && (holdsPersonsWords === true || resultText.startsWith(REJECTION_WITH_FEEDBACK_PREFIX)))
+		return "denied";
 	return "stopped";
 }
 
@@ -1669,14 +1684,17 @@ function* processRecordBatchSteps(
 							isError: block.is_error === true || reportsFailure,
 							resultUuid: uuid ?? "",
 						};
-						const denial = info.isError
-							? userDenial(record.toolDenialKind, record.toolUseResult, resultText)
-							: null;
+						const denial = info.isError ? userDenial(record, resultText) : null;
 						if (info.isError && interruptedResult(content, record, resultText)) info.interrupted = true;
 						if (denial === "stopped") info.stopped = true;
 						if (info.isError && isNeverRanToolResult(resultText, record.toolDenialKind))
 							info.neverRan = true;
-						if (denial === "denied") info.denied = true;
+						if (denial === "denied")
+						{
+							info.denied = true;
+							const reply = deniedReply(resultText, record.userFeedback);
+							if (reply !== undefined) info.deniedReply = reply;
+						}
 						const autoMode =
 							info.isError && denial === null ? autoModeDenial(record.toolDenialKind, resultText) : null;
 						if (autoMode !== null)

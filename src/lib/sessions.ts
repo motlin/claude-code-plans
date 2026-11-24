@@ -202,6 +202,8 @@ export interface ToolResultInfo
 	neverRan?: boolean | undefined;
 	/** The user rejected the call with a typed reply, so upstream labels it "Denied" rather than "Failed". */
 	denied?: boolean | undefined;
+	/** The words the person typed when they denied the call (upstream `Kc`); see `deniedReply`. */
+	deniedReply?: string | undefined;
 	/** The auto-mode classifier refused the call or gave no verdict, so upstream labels it "Blocked" rather than "Failed". */
 	blocked?: boolean | undefined;
 	/** The classifier's reason for a blocked call; see `autoModeDenial`. */
