@@ -65,11 +65,11 @@ const HINT_BADGE_CLASS =
 
 /**
  * Upstream's xs Badge in a composer Quote row: the nested control height, neutral fill and the fizzy outline-badge
- * paint (9px radius, 1px transparent border). Upstream's stacks padding is pad-sm - 1px (5px comfortable), so the
- * border plus padding keeps the 6px text inset of a borderless badge.
+ * paint (9px radius, 1px badge-line border, transparent fill). Upstream's stacks padding is pad-sm - 1px (5px
+ * comfortable), so the border plus padding keeps the 6px text inset of a borderless badge.
  */
 const ROW_BADGE_CLASS =
-	"inline-flex items-center gap-1 align-middle h-control-nested whitespace-nowrap rounded-badge-outline border border-transparent px-[calc(var(--cds-pad-sm)-1px)] font-sans text-caption font-medium leading-[round(1.25em,1px)] min-w-0 max-w-full bg-neutral text-secondary";
+	"inline-flex items-center gap-1 align-middle h-control-nested whitespace-nowrap rounded-badge-outline border border-solid border-badge-line px-[calc(var(--cds-pad-sm)-1px)] font-sans text-caption font-medium font-badge leading-[round(1.25em,1px)] min-w-0 max-w-full bg-transparent text-secondary";
 
 /**
  * Upstream `Ig`: a badge whose hint shows in a top tooltip on hover or keyboard focus, and describes it.

@@ -282,9 +282,9 @@ function tileSummary(tile: Element)
 	};
 }
 
-/** Upstream's xs Badge in an xs Card, with its outline-badge paint: 9px radius, 1px transparent border, 6px pad, 14px leading. */
+/** Upstream's xs Badge in an xs Card, with its outline-badge paint: 9px radius, 1px badge-line border, transparent fill, 5px pad, 14px leading. */
 const TILE_BADGE_CLASS =
-	"inline-flex h-control-nested min-w-0 max-w-full shrink-0 items-center gap-1 self-start whitespace-nowrap rounded-badge-outline border border-solid border-transparent bg-neutral px-sm align-middle font-sans text-caption font-medium leading-[round(1.25em,1px)] text-secondary";
+	"inline-flex h-control-nested min-w-0 max-w-full shrink-0 items-center gap-1 self-start whitespace-nowrap rounded-badge-outline border border-solid border-badge-line bg-transparent px-[calc(var(--cds-pad-sm)-1px)] align-middle font-sans text-caption font-medium font-badge leading-[round(1.25em,1px)] text-secondary";
 const HINTED_TILE_BADGE_CLASS = `${TILE_BADGE_CLASS} pointer-events-auto outline-none focus-visible:shadow-focus pointer-coarse:pointer-events-none`;
 const BADGE_TEXT_CLASS = "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap";
 

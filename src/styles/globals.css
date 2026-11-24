@@ -345,6 +345,7 @@ html[data-interface-font="dyslexic"]
 	--color-checkbox-edge-hover: var(--checkbox-edge-hover, var(--upstream-border-strong));
 	--color-seam: var(--upstream-seam);
 	--color-border-line: var(--upstream-border-line);
+	--color-badge-line: var(--badge-line);
 
 	/* Semantic colors */
 	--color-danger-000: var(--danger-000);
@@ -1390,6 +1391,8 @@ html[data-interface-font="dyslexic"]
 	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.075), 0 0 0 1px var(--composer-ring);
 	/* Upstream `--cds-fizzy-lake-color-message-line`: prose table cell borders. */
 	--message-line: #0000001a;
+	/* Upstream `--cds-fizzy-lake-color-badge-line`: the stacks outline badge's 1px border. */
+	--badge-line: #00000029;
 	/* Upstream `--cds-fizzy-lake-color-selected-hover`: a selected row under the pointer. */
 	--selected-hover: #00000025;
 	/* Upstream `--muted-as-secondary` under fizzy color: --cds-fizzy-lake-color-secondary (#0009 / #ffffff91). */
@@ -1488,6 +1491,7 @@ html[data-interface-font="dyslexic"]
 	/* Upstream `shadow-composer-focus` is mode-agnostic: `0 .25rem 1.25rem color-mix(in srgb, var(--cds-black) 7.5%, transparent), inset 0 0 0 var(--cds-ring-inner) var(--cds-composer-ring), 0 0 0 var(--cds-ring-outer) var(--cds-composer-ring)`; dark ring-inner is 1px and ring-outer 0, so the ring is inset only. */
 	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.075), inset 0 0 0 1px var(--composer-ring);
 	--message-line: #ffffff1a;
+	--badge-line: #ffffff40;
 	--selected-hover: #ffffff37;
 	--upstream-fill-ghost-selected: #ffffff26;
 	--upstream-border: #ffffff0a;
@@ -1776,6 +1780,12 @@ html[data-interface-font="dyslexic"]
 	.font-control-regular
 	{
 		--_cds-font-axis-wght-role: var(--cds-font-axis-wght-control);
+	}
+
+	/* Upstream `.font-badge { --_cds-font-axis-wght-role: var(--cds-font-axis-wght-badge) }` on font-medium cds Badges. */
+	.font-badge
+	{
+		--_cds-font-axis-wght-role: var(--cds-font-axis-wght-badge);
 	}
 
 	:where(.dark) :is(b, strong):where([class*="font"])

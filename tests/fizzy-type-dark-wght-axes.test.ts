@@ -127,7 +127,7 @@ describe("root consumer and per-weight axis re-declaration (T2)", () =>
 		);
 	});
 
-	it("dark weight utilities re-declare their axis, through the role override that font-control sets", () =>
+	it("dark weight utilities re-declare their axis, through the role override that font-control and font-badge set", () =>
 	{
 		const rules =
 		{
@@ -139,6 +139,7 @@ describe("root consumer and per-weight axis re-declaration (T2)", () =>
 			bareB: ':where(.dark) :is(b, strong):where(:not([class*="font"]))',
 			classedB: ':where(.dark) :is(b, strong):where([class*="font"])',
 			role: ".font-control-regular",
+			badgeRole: ".font-badge",
 		};
 		expect(
 			Object.fromEntries(
@@ -162,6 +163,10 @@ describe("root consumer and per-weight axis re-declaration (T2)", () =>
 				role:
 				{
 					"--_cds-font-axis-wght-role": "var(--cds-font-axis-wght-control)",
+				},
+				badgeRole:
+				{
+					"--_cds-font-axis-wght-role": "var(--cds-font-axis-wght-badge)",
 				},
 			},
 		);
@@ -214,6 +219,7 @@ describe("root consumer and per-weight axis re-declaration (T2)", () =>
 			"font-bold",
 			"font-control",
 			"font-control-regular",
+			"font-badge",
 			"font-mono",
 			"font-mono-ui",
 			"font-sans",
