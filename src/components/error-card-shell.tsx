@@ -1,7 +1,8 @@
-import {Gauge, TriangleAlert, X} from "lucide-react";
+import {TriangleAlert, X} from "lucide-react";
 import type {ReactNode} from "react";
 
 import {assertNever} from "../lib/assert-never";
+import {Icon} from "./ui/icon";
 
 type ErrorCardIcon = "warning" | "gauge";
 
@@ -52,7 +53,8 @@ function CardIcon({icon}: {icon: ErrorCardIcon}): ReactNode
 		case "warning":
 			return <TriangleAlert aria-hidden="true" className={ICON_CLASS} />;
 		case "gauge":
-			return <Gauge aria-hidden="true" className={ICON_CLASS} />;
+			// Upstream's `usage` card icon (`uv.usage`): a sm UsageGaugeHigh in text-danger.
+			return <Icon name="UsageGaugeHigh" size="sm" className="shrink-0 text-danger" />;
 		default:
 			return assertNever(icon);
 	}

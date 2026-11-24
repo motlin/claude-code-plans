@@ -8,6 +8,12 @@ import {CompactScope} from "./fizzy-lake-off";
 
 const HEADLINE = "Couldn’t complete that";
 const HINT = "/permissions doesn’t take arguments here. Remove the text after the command, then send it again.";
+/** Upstream's `UsageGaugeHigh` (the `usage` card icon): arc, needle toward the high end, hub. */
+const USAGE_GAUGE_HIGH = [
+	"M5.94 19.66a8.86 8.86 0 1 1 12.12 0",
+	"m12 13.2 3.76 2.17",
+	"M13.15 13.2a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0Z",
+];
 
 afterEach(cleanup);
 
@@ -197,6 +203,7 @@ describe("ErrorCardShell", () =>
 				children: [...(root?.children ?? [])].map((child) => child.className),
 				header: [...(root?.firstElementChild?.children ?? [])].map((child) => child.getAttribute("class")),
 				icon: root?.querySelector("svg")?.getAttribute("class"),
+				glyph: [...(root?.querySelectorAll("svg path") ?? [])].map((path) => path.getAttribute("d")),
 				busy: root?.getAttribute("aria-busy"),
 				buttons: container.querySelectorAll("button").length,
 				alerts: container.querySelectorAll("[role=alert]").length,
@@ -208,7 +215,8 @@ describe("ErrorCardShell", () =>
 					"flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
 				],
 				header: ["flex h-[1lh] shrink-0 items-center", "min-w-0 grow text-primary break-words"],
-				icon: "lucide lucide-gauge size-4 shrink-0 text-danger",
+				icon: "shrink-0 text-danger",
+				glyph: USAGE_GAUGE_HIGH,
 				busy: null,
 				buttons: 0,
 				alerts: 0,

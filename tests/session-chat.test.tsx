@@ -4719,6 +4719,9 @@ describe("SessionChat usage-limit card", () =>
 				header: found?.firstElementChild?.className,
 				body: found?.lastElementChild?.className,
 				icon: found?.querySelector("svg")?.getAttribute("class"),
+				glyph: [...(found?.querySelector("svg")?.querySelectorAll("path") ?? [])].map((path) =>
+					path.getAttribute("d"),
+				),
 				headline: found?.firstElementChild?.textContent,
 				hint: found
 					?.querySelector("span.text-secondary")
@@ -4735,7 +4738,12 @@ describe("SessionChat usage-limit card", () =>
 				shell: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col overflow-clip rounded-card select-text",
 				header: "flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
 				body: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
-				icon: "lucide lucide-gauge size-4 shrink-0 text-danger",
+				icon: "shrink-0 text-danger",
+				glyph: [
+					"M5.94 19.66a8.86 8.86 0 1 1 12.12 0",
+					"m12 13.2 3.76 2.17",
+					"M13.15 13.2a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0Z",
+				],
 				headline: "Weekly limit reached",
 				hint: true,
 				settings: null,

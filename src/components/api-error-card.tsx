@@ -1,4 +1,4 @@
-import {Gauge, TriangleAlert} from "lucide-react";
+import {TriangleAlert} from "lucide-react";
 import {useId, useState} from "react";
 
 import
@@ -20,6 +20,7 @@ import {ErrorDetails, type ErrorDetailsContent} from "./error-details";
 import type {RecoveryHandlers} from "./error-recovery-actions";
 import {DeferredErrorRecoveryActions} from "./error-recovery-actions-entry";
 import {CdsCheckbox} from "./ui/checkbox";
+import {Icon} from "./ui/icon";
 
 export interface ApiErrorCardProps
 {
@@ -487,11 +488,14 @@ export const MARKER_LABEL_ROW_CLASS =
 export function ApiErrorMarker(props: ApiErrorCardProps)
 {
 	const error = resolveApiError(props);
-	const Icon = error.icon === "gauge" ? Gauge : TriangleAlert;
 	return (
 		<div data-api-error-marker="" className={MARKER_ROOT_CLASS}>
 			<div className={MARKER_LABEL_ROW_CLASS}>
-				<Icon aria-hidden="true" className={MARKER_ICON_CLASS} />
+				{error.icon === "gauge" ? (
+					<Icon name="UsageGaugeHigh" size="sm" className="shrink-0 text-danger-000" />
+				) : (
+					<TriangleAlert aria-hidden="true" className={MARKER_ICON_CLASS} />
+				)}
 				<span className="min-w-0 text-body text-secondary break-words">{error.markerLabel}</span>
 			</div>
 			{error.details !== undefined && <ErrorDetails details={error.details} inCard={false} />}
