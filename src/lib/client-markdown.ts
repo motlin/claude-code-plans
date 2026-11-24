@@ -35,6 +35,7 @@ import {defined} from "./defined";
 import {isMermaidFence} from "./mermaid-gate";
 import {CHIP_INTERACTIVE, CHIP_LABEL} from "../components/session-link-chip-classes";
 import {isSessionLinkText, renderChipTitleHtml, SESSION_CHIP_STATE_LABELS} from "./session-chip-label";
+import {MSG_BLOCK_SHAPE} from "./msg-block-shape";
 import {parseSessionLinkHref, sessionChipModel, type SessionLinkTarget} from "./session-link-href";
 
 interface MarkdownRenderOptions
@@ -1008,6 +1009,10 @@ function previewLinkKept(href: string | null, text: string): href is string
 	return !(text.startsWith("www.") && href.startsWith("http:"));
 }
 
+/** Upstream's preview `pre` (`code-block__code`): 14px with relaxed leading, unwrapped. */
+const PREVIEW_PRE_CLASS =
+	"!my-0 p-3.5 !leading-relaxed !text-[length:var(--msg-code-block-size,0.875rem)] font-mono-ui whitespace-pre";
+
 /**
  * Upstream's `PreviewMarkdown` (`ask_user_question_preview_markdown`): the shared Markdown with
  * `renderMermaidAsCode` and `flagShowCodeHeader: false`, so every fence is a bare code block with no
@@ -1061,7 +1066,18 @@ function getPreviewMarkdownIt(links: boolean): MarkdownIt
 				return token.meta === null ? self.renderToken(tokens, idx, options) : "";
 			}
 		: () => "";
-	instance.renderer.rules.fence = renderFence;
+	// Upstream's headerless code block: a relative box in the message block shape, a horizontal scroller, and a
+	// 14px pre with relaxed leading that never wraps.
+	instance.renderer.rules.fence = (tokens, idx, options, env, self) =>
+		`<div class="relative ${MSG_BLOCK_SHAPE}"><div class="overflow-x-auto">${renderFence(
+			tokens,
+			idx,
+			options,
+			env,
+			self,
+		)
+			.trimEnd()
+			.replace(/^<pre>/, `<pre class="${PREVIEW_PRE_CLASS}">`)}</div></div>\n`;
 	previewInstances[variant] = instance;
 	return instance;
 }

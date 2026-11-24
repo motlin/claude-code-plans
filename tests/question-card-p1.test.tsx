@@ -1463,7 +1463,51 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 				className: PREVIEW_CLASS,
 				tabIndex: 0,
 				bold: "bold",
-				inner: "[&_pre_code]:!whitespace-pre",
+				inner: "grid grid-cols-1 gap-3",
+			},
+		);
+	});
+
+	it("draws a text preview's fence in upstream's headerless code box", () =>
+	{
+		render(
+			<QuestionCard
+				questions={[
+					{
+						question: "Layout?",
+						options: [
+							{
+								label: "Grid",
+								preview: "a\n\n```ts\nx\n```",
+							},
+						],
+					},
+				]}
+				onSubmit={async () =>
+				{
+				}}
+			/>,
+		);
+		const [block] = previews();
+		const box = block?.querySelector("pre")?.parentElement?.parentElement;
+
+		expect(
+			{
+				box: box?.className,
+				boxPrev: box?.previousElementSibling?.outerHTML,
+				scroller: box?.firstElementChild?.className,
+				pre: block?.querySelector("pre")?.className,
+				code: block?.querySelector("pre")?.innerHTML,
+				button: block?.querySelector("button") ?? null,
+			},
+		).toStrictEqual(
+			{
+				box: "relative rounded-[var(--msg-block-radius,0.5rem)] border-0.5 border-border bg-surface-3/50",
+				boxPrev: "<p>a</p>",
+				scroller: "overflow-x-auto",
+				pre: "!my-0 p-3.5 !leading-relaxed !text-[length:var(--msg-code-block-size,0.875rem)] font-mono-ui whitespace-pre",
+				code: '<code class="language-ts">x\n</code>',
+				button: null,
 			},
 		);
 	});

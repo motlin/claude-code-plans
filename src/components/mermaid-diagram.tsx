@@ -20,6 +20,7 @@ import
 	writeShadowSvg,
 } from "../lib/mermaid-render";
 import {type MermaidThemeMode, themeFor} from "../lib/mermaid-theme";
+import {MSG_BLOCK_SHAPE} from "../lib/msg-block-shape";
 
 export type MermaidStatus = "loading" | "success" | "error";
 
@@ -49,13 +50,6 @@ const REFUSED: DiagramState =
 	status: "error",
 	cause: "refused",
 };
-
-/**
- * Upstream's block shape, whose border and background use claude.ai's legacy numeric palette (border 400, background
- * 000 at 50%). That palette is retired locally, so the classes name the tokens it stands for: the border token, and
- * surface-3 (upstream's fizzy remap gives its background-000 class the surface-3 rule).
- */
-const BLOCK_SHAPE = "rounded-[var(--msg-block-radius,0.5rem)] border-0.5 border-border bg-surface-3/50";
 
 /**
  * Upstream's markdown mermaid renderer (shared-41 `x2`): draws `code` through the serialized sandboxed queue into
@@ -251,7 +245,7 @@ export function MermaidDiagram({
 			<pre
 				dir="ltr"
 				data-mermaid
-				className={`overflow-x-auto whitespace-pre ${BLOCK_SHAPE} p-3.5 font-mono-ui text-sm`}
+				className={`overflow-x-auto whitespace-pre ${MSG_BLOCK_SHAPE} p-3.5 font-mono-ui text-sm`}
 			>
 				{code}
 			</pre>
@@ -263,7 +257,7 @@ export function MermaidDiagram({
 			data-mermaid={shown.status === "success" ? shown.mode : ""}
 			role="img"
 			aria-label="Mermaid diagram"
-			className={`relative [contain:paint] overflow-x-auto ${BLOCK_SHAPE} p-4${shown.status === "loading" ? " min-h-24 animate-pulse" : ""}`}
+			className={`relative [contain:paint] overflow-x-auto ${MSG_BLOCK_SHAPE} p-4${shown.status === "loading" ? " min-h-24 animate-pulse" : ""}`}
 		/>
 	);
 }

@@ -182,7 +182,7 @@ describe("renderPreviewMarkdownToHtml, as upstream's PreviewMarkdown", () =>
 	it("renders fences, mermaid included, as bare code blocks without a header or copy button", () =>
 	{
 		expect(renderPreviewMarkdownToHtml("```mermaid\ngraph TD\n```")).toBe(
-			'<pre><code class="language-mermaid">graph TD\n</code></pre>\n',
+			'<div class="relative rounded-[var(--msg-block-radius,0.5rem)] border-0.5 border-border bg-surface-3/50"><div class="overflow-x-auto"><pre class="!my-0 p-3.5 !leading-relaxed !text-[length:var(--msg-code-block-size,0.875rem)] font-mono-ui whitespace-pre"><code class="language-mermaid">graph TD\n</code></pre></div></div>\n',
 		);
 	});
 

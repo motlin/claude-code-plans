@@ -282,7 +282,7 @@ function OptionPreviewBlock({preview}: {preview: OptionPreview})
 			onClickCapture={swallowRepeatLinkClick}
 		>
 			<div
-				className="[&_pre_code]:!whitespace-pre"
+				className="grid grid-cols-1 gap-3"
 				dangerouslySetInnerHTML={
 				{
 					__html: renderPreviewMarkdownToHtml(preview.text),
