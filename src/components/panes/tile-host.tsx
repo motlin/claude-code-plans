@@ -920,56 +920,56 @@ function MoveHandle({tileId, title, host}: {tileId: TileId; title: string; host:
 
 	// Upstream names the handle for its tile ("Move Files") while the tooltip keeps the bare verb.
 	const label = preview === null ? `Move ${title}` : PREVIEW_LABELS[preview.side];
+	// Upstream seats button.tiles-drag-handle straight in the corner row, after the toolbar, with no wrapper.
 	return (
-		<div className="absolute top-0 left-1/2 z-10 flex -translate-x-1/2">
-			<Tooltip
-				content={preview === null ? "Move" : label}
-				side="bottom"
+		<Tooltip
+			content={preview === null ? "Move" : label}
+			side="bottom"
+			triggerIsChild
+			{...(preview === null
+				? {}
+				:
+					{
+						shortcut: "enter",
+						forceOpen: true,
+					})}
+		>
+			<button
+				type="button"
+				aria-label={label}
+				aria-describedby={hintId}
 				{...(preview === null
 					? {}
 					:
 						{
-							shortcut: "enter",
-							forceOpen: true,
+							"data-pane-editor": "",
 						})}
+				{...(active
+					?
+						{
+							"data-active": "",
+						}
+					: {})}
+				onKeyDown={onKeyDown}
+				onPointerDown={(event) =>
+				{
+					host.setKeyboardPreview(null);
+					host.startDrag(tileId, event);
+				}}
+				onBlur={() =>
+				{
+					if (preview !== null) host.setKeyboardPreview(null);
+				}}
+				className="tiles-drag-handle group/move absolute top-0 left-1/2 z-10 -translate-x-1/2 flex h-[9px] w-11 cursor-move touch-none items-start justify-center pt-1.5 outline-none"
 			>
-				<button
-					type="button"
-					aria-label={label}
-					aria-describedby={hintId}
-					{...(preview === null
-						? {}
-						:
-							{
-								"data-pane-editor": "",
-							})}
-					{...(active
-						?
-							{
-								"data-active": "",
-							}
-						: {})}
-					onKeyDown={onKeyDown}
-					onPointerDown={(event) =>
-					{
-						host.setKeyboardPreview(null);
-						host.startDrag(tileId, event);
-					}}
-					onBlur={() =>
-					{
-						if (preview !== null) host.setKeyboardPreview(null);
-					}}
-					className="group/move flex h-[9px] w-11 cursor-move touch-none items-start justify-center pt-1.5 outline-none"
-				>
-					{/* Upstream's tiles-drag-handle-affordance: --tile-drag-color, focus in accent, and --tile-drag-color-active
-					    (fill-primary) on the grip of the tile being dragged. */}
-					<span className="h-[3px] w-8 rounded-full bg-fill-grip opacity-0 transition-opacity group-hover/move:opacity-100 group-focus-visible/move:bg-accent-100 group-focus-visible/move:opacity-100 group-data-[active]/move:bg-fill-primary group-data-[active]/move:opacity-100" />
-					<span id={hintId} className="sr-only">
-						{MOVE_HINT}
-					</span>
-				</button>
-			</Tooltip>
-		</div>
+				{/* Upstream's tiles-drag-handle-affordance: --tile-drag-color, focus in accent, and --tile-drag-color-active
+				    (fill-primary) on the grip of the tile being dragged. */}
+				<span className="h-[3px] w-8 rounded-full bg-fill-grip opacity-0 transition-opacity group-hover/move:opacity-100 group-focus-visible/move:bg-accent-100 group-focus-visible/move:opacity-100 group-data-[active]/move:bg-fill-primary group-data-[active]/move:opacity-100" />
+				<span id={hintId} className="sr-only">
+					{MOVE_HINT}
+				</span>
+			</button>
+		</Tooltip>
 	);
 }
 

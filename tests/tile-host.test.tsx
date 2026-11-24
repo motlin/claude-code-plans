@@ -452,6 +452,15 @@ describe("TileHost", () =>
 				moveClasses: root
 					?.querySelector(":scope > [data-pane-corner-row] [aria-describedby^=pane-move-hint]")
 					?.className.split(" "),
+				// Upstream's button.tiles-drag-handle sits straight in the corner row, right after the toolbar.
+				moveSeat: (() =>
+				{
+					const move = root?.querySelector("[aria-describedby^=pane-move-hint]");
+					return {
+						parentIsCornerRow: move?.parentElement?.hasAttribute("data-pane-corner-row"),
+						previousIsToolbar: move?.previousElementSibling === toolbar,
+					};
+				})(),
 				tabStops: [...(toolbar?.querySelectorAll("button") ?? [])].map((button) => button.tabIndex),
 				body: root?.querySelector("[data-pane-body]")?.textContent,
 			},
@@ -496,7 +505,13 @@ describe("TileHost", () =>
 				moveInToolbar: false,
 				// Upstream's tiles-drag-handle: 44x9 with a 6px top pad, the grip pinned to the top.
 				moveClasses: [
+					"tiles-drag-handle",
 					"group/move",
+					"absolute",
+					"top-0",
+					"left-1/2",
+					"z-10",
+					"-translate-x-1/2",
 					"flex",
 					"h-[9px]",
 					"w-11",
@@ -507,6 +522,11 @@ describe("TileHost", () =>
 					"pt-1.5",
 					"outline-none",
 				],
+				moveSeat:
+				{
+					parentIsCornerRow: true,
+					previousIsToolbar: true,
+				},
 				tabStops: [0, -1, -1],
 				body: "Test pane body",
 			},
@@ -2214,10 +2234,7 @@ describe("TileHost", () =>
 		{
 			renderHost("session-a");
 			openTestPane();
-			const anchor = paneMoveButton().parentElement;
-			if (anchor === null) throw new Error("Move has no tooltip anchor");
-
-			fireEvent.pointerEnter(anchor);
+			fireEvent.pointerEnter(paneMoveButton());
 			act(() =>
 			{
 				vi.advanceTimersByTime(400);
