@@ -559,7 +559,7 @@ describe("undelivered background-task notifications", () =>
 					notification(
 						"toolu_elsewhere1",
 						"completed",
-						'Agent "Publish artifact https://claude.ai/code/artifact/abc" completed',
+						'Agent "Publish artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d" completed',
 					),
 				),
 			],
@@ -591,7 +591,7 @@ describe("undelivered background-task notifications", () =>
 				links: [
 					{
 						text: "artifact",
-						href: "https://claude.ai/code/artifact/abc",
+						href: "https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 						artifact: "",
 						className:
 							"text-upstream-accent hover:underline underline-offset-[1px] focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus rounded-r2",

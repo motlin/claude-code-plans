@@ -6,30 +6,71 @@ import
 	taskDescriptionSegments,
 } from "../src/lib/task-description-segments";
 
+const UUID = "0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d";
+
 describe("taskDescriptionSegments", () =>
 {
-	it("turns the word artifact before an artifact URL into a link and drops the URL, as upstream's dj does", () =>
+	it("turns the word artifact before an upstream-valid artifact URL into a link and drops the URL, as upstream's dj/iP do", () =>
 	{
-		expect(
-			taskDescriptionSegments("Publish artifact https://claude.ai/code/artifact/abc", "local_agent"),
-		).toStrictEqual([
+		const vanity = "https://claude.ai/code/artifact/my-page-0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d";
+		const link = (href: string) => taskDescriptionSegments(`Publish artifact ${href} now`, "local_agent");
+		const linked = (href: string) => [
 			"Publish ",
 			{
 				word: "artifact",
-				href: "https://claude.ai/code/artifact/abc",
+				href,
 			},
-		]);
+			" now",
+		];
+		expect(
+			{
+				uuid: link(`https://claude.ai/code/artifact/${UUID}`),
+				vanity: link(vanity),
+				frame: link(`https://claude.ai/code/frame/${UUID}`),
+				bare: link(`https://claude.ai/artifact/${UUID}`),
+				preview: link(`https://preview.claude.ai/code/artifact/${UUID}`),
+				base58: link("https://claude.ai/code/artifact/1A2b3C4d5E6f7G8h9J1k2L"),
+				query: link(`https://claude.ai/code/artifact/${UUID}?v=2#top`),
+				shortSlug: link("https://claude.ai/code/artifact/fab1"),
+				base58TooLarge: link("https://claude.ai/code/artifact/zzzzzzzzzzzzzzzzzzzzzz"),
+				badVanity: link(`https://claude.ai/code/artifact/my.page-${UUID}`),
+				trailingSlash: link(`https://claude.ai/code/artifact/${UUID}/`),
+				http: link(`http://claude.ai/code/artifact/${UUID}`),
+				otherHost: link(`https://www.claude.ai/code/artifact/${UUID}`),
+				credentials: link(`https://user:pw@claude.ai/code/artifact/${UUID}`),
+			},
+		).toStrictEqual(
+			{
+				uuid: linked(`https://claude.ai/code/artifact/${UUID}`),
+				vanity: linked(vanity),
+				frame: linked(`https://claude.ai/code/frame/${UUID}`),
+				bare: linked(`https://claude.ai/artifact/${UUID}`),
+				preview: linked(`https://preview.claude.ai/code/artifact/${UUID}`),
+				base58: linked("https://claude.ai/code/artifact/1A2b3C4d5E6f7G8h9J1k2L"),
+				query: linked(`https://claude.ai/code/artifact/${UUID}?v=2#top`),
+				shortSlug: undefined,
+				base58TooLarge: undefined,
+				badVanity: undefined,
+				trailingSlash: undefined,
+				http: undefined,
+				otherHost: undefined,
+				credentials: undefined,
+			},
+		);
 	});
 
 	it("keeps the text after the link and matches the plural word case-insensitively", () =>
 	{
 		expect(
-			taskDescriptionSegments("Review Artifacts https://claude.ai/artifact/xyz then ship", "local_agent"),
+			taskDescriptionSegments(
+				"Review Artifacts https://claude.ai/artifact/1b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d then ship",
+				"local_agent",
+			),
 		).toStrictEqual([
 			"Review ",
 			{
 				word: "Artifacts",
-				href: "https://claude.ai/artifact/xyz",
+				href: "https://claude.ai/artifact/1b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 			},
 			" then ship",
 		]);
@@ -39,23 +80,26 @@ describe("taskDescriptionSegments", () =>
 	{
 		expect(
 			taskDescriptionSegments(
-				"See https://claude.ai/artifact/one and artifact https://claude.ai/artifact/two",
+				"See https://claude.ai/artifact/2b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d and artifact https://claude.ai/artifact/3b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 				"local_agent",
 			),
 		).toStrictEqual([
-			"See https://claude.ai/artifact/one and ",
+			"See https://claude.ai/artifact/2b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d and ",
 			{
 				word: "artifact",
-				href: "https://claude.ai/artifact/two",
+				href: "https://claude.ai/artifact/3b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 			},
 		]);
 	});
 
 	it("leaves local_bash descriptions alone", () =>
 	{
-		expect(taskDescriptionSegments("Publish artifact https://claude.ai/code/artifact/abc", "local_bash")).toBe(
-			undefined,
-		);
+		expect(
+			taskDescriptionSegments(
+				"Publish artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
+				"local_bash",
+			),
+		).toBe(undefined);
 	});
 
 	it("returns undefined when no artifact link was made", () =>
@@ -63,7 +107,11 @@ describe("taskDescriptionSegments", () =>
 		expect(
 			{
 				plain: taskDescriptionSegments("see https://example.com", "local_agent"),
-				bare: taskDescriptionSegments("artifact https://claude.ai/artifact/abc", null) === undefined,
+				bare:
+					taskDescriptionSegments(
+						"artifact https://claude.ai/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
+						null,
+					) === undefined,
 				noUrl: taskDescriptionSegments("Publish artifact", "local_agent"),
 			},
 		).toStrictEqual(
@@ -80,14 +128,26 @@ describe("taskDescriptionSegments", () =>
 		const link =
 		{
 			word: "artifact",
-			href: "https://claude.ai/code/artifact/abc",
+			href: "https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 		};
 		expect(
 			{
-				dot: taskDescriptionSegments("Publish artifact https://claude.ai/code/artifact/abc.", "local_agent"),
-				paren: taskDescriptionSegments("(see artifact https://claude.ai/code/artifact/abc)", "local_agent"),
-				apostrophe: taskDescriptionSegments("artifact https://claude.ai/code/artifact/abc'", "local_agent"),
-				quoted: taskDescriptionSegments('artifact "https://claude.ai/code/artifact/abc"', "local_agent"),
+				dot: taskDescriptionSegments(
+					"Publish artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d.",
+					"local_agent",
+				),
+				paren: taskDescriptionSegments(
+					"(see artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d)",
+					"local_agent",
+				),
+				apostrophe: taskDescriptionSegments(
+					"artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d'",
+					"local_agent",
+				),
+				quoted: taskDescriptionSegments(
+					'artifact "https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d"',
+					"local_agent",
+				),
 			},
 		).toStrictEqual(
 			{
@@ -106,7 +166,7 @@ describe("taskDescriptionSegments", () =>
 				"Publish ",
 				{
 					word: "artifact",
-					href: "https://claude.ai/code/artifact/abc",
+					href: "https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 				},
 				" now",
 			]),
@@ -120,17 +180,20 @@ describe("stepDescriptionSegments", () =>
 	{
 		expect(
 			{
-				clean: stepDescriptionSegments("Publish artifact https://claude.ai/code/artifact/abc", "local_agent"),
+				clean: stepDescriptionSegments(
+					"Publish artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
+					"local_agent",
+				),
 				bidi: stepDescriptionSegments(
-					"Publish\u202e artifact https://claude.ai/code/artifact/abc",
+					"Publish\u202e artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 					"local_agent",
 				),
 				zeroWidth: stepDescriptionSegments(
-					"Publish artifact\u200b https://claude.ai/code/artifact/abc",
+					"Publish artifact\u200b https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 					"local_agent",
 				),
 				trailing: stepDescriptionSegments(
-					"Publish artifact https://claude.ai/code/artifact/abc then\u2800",
+					"Publish artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d then\u2800",
 					"local_agent",
 				),
 			},
@@ -140,7 +203,7 @@ describe("stepDescriptionSegments", () =>
 					"Publish ",
 					{
 						word: "artifact",
-						href: "https://claude.ai/code/artifact/abc",
+						href: "https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 					},
 				],
 				bidi: undefined,

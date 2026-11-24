@@ -1075,14 +1075,16 @@ describe("BackgroundTasksList artifact links", () =>
 				{
 					id: "afab1publish",
 					kind: "agent",
-					description: "Publish artifact https://claude.ai/code/artifact/fab1 now",
+					description:
+						"Publish artifact https://claude.ai/code/artifact/fab10000-1d2f-4a3b-9c8d-7e6f5a4b3c2d now",
 					summary: "Published",
 				},
 			),
 			task(
 				{
 					id: "bfab1publish",
-					description: "Publish artifact https://claude.ai/code/artifact/fab2",
+					description:
+						"Publish artifact https://claude.ai/code/artifact/fab20000-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 					command: "true",
 				},
 			),
@@ -1147,7 +1149,7 @@ describe("BackgroundTasksList artifact links", () =>
 						link:
 						{
 							text: "View artifact",
-							href: "https://claude.ai/code/artifact/fab1",
+							href: "https://claude.ai/code/artifact/fab10000-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 							target: "_blank",
 							rel: "noreferrer",
 							className: `shrink-0 ${TEXT_LINK}`,
@@ -1156,7 +1158,7 @@ describe("BackgroundTasksList artifact links", () =>
 				},
 				bash:
 				{
-					title: "Publish artifact https://claude.ai/code/artifact/fab2",
+					title: "Publish artifact https://claude.ai/code/artifact/fab20000-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 					titleLinks: 0,
 					label: null,
 					artifactRow: null,
@@ -1196,7 +1198,8 @@ describe("BackgroundTasksList artifact links", () =>
 								kind: "agent",
 								status: "completed",
 								description: "Build the page",
-								summary: "Done, see artifact https://claude.ai/code/artifact/fab3",
+								summary:
+									"Done, see artifact https://claude.ai/code/artifact/fab30000-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 							},
 						),
 					],
@@ -1220,7 +1223,7 @@ describe("BackgroundTasksList artifact links", () =>
 			{
 				tag: "DIV",
 				text: "Done, see artifact",
-				links: ["https://claude.ai/code/artifact/fab3"],
+				links: ["https://claude.ai/code/artifact/fab30000-1d2f-4a3b-9c8d-7e6f5a4b3c2d"],
 			},
 		);
 	});

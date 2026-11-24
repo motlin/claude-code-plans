@@ -847,7 +847,7 @@ describe("task notifications in the transcript", () =>
 
 	it("draws a lone failed agent notice's artifact word as a link in an untitled bdi, as upstream's Ime subject slot does", () =>
 	{
-		const description = "Publish artifact https://claude.ai/code/artifact/abc";
+		const description = "Publish artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d";
 		const agentNotice = notification("failed", `Agent "${description}" failed`).replace(
 			"toolu_bash",
 			"toolu_agent_elsewhere",
@@ -885,7 +885,7 @@ describe("task notifications in the transcript", () =>
 				links: [
 					{
 						text: "artifact",
-						href: "https://claude.ai/code/artifact/abc",
+						href: "https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d",
 					},
 				],
 			},
@@ -894,7 +894,8 @@ describe("task notifications in the transcript", () =>
 
 	it("draws no artifact link in a lone notice whose description holds an invisible character, as upstream's Pme refuses it", () =>
 	{
-		const description = "Publish\u202e artifact https://claude.ai/code/artifact/abc";
+		const description =
+			"Publish\u202e artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d";
 		const agentNotice = notification("failed", `Agent "${description}" failed`).replace(
 			"toolu_bash",
 			"toolu_agent_elsewhere",
@@ -1242,7 +1243,7 @@ describe("task notifications in the transcript", () =>
 	{
 		const agentNotice = notification(
 			"failed",
-			'Agent "Publish artifact https://claude.ai/code/artifact/abc" failed',
+			'Agent "Publish artifact https://claude.ai/code/artifact/0b5c6a7e-1d2f-4a3b-9c8d-7e6f5a4b3c2d" failed',
 		).replace("toolu_bash", "toolu_agent_elsewhere");
 		const container = renderLines(
 			laterRecords(agentNotice),

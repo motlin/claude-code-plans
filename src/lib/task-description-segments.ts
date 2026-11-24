@@ -1,5 +1,3 @@
-import {normalizeArtifactUrl} from "./artifact-output";
-
 /** The word "artifact" or "artifacts" a task description links to an artifact URL. */
 export interface ArtifactWordLink
 {
@@ -31,6 +29,54 @@ function trimUrl(match: string): string
 	return url;
 }
 
+/**
+ * Upstream's `iP`: an artifact or frame path whose id is a UUID or a 22-character base58 id,
+ * optionally after a vanity prefix ending in `-`.
+ */
+const TASK_ARTIFACT_PATH =
+	/^\/(?:code\/(?:artifact|frame)|artifact)\/(?:[A-Za-z0-9_-]*-)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[1-9A-HJ-NP-Za-km-z]{22})$/;
+
+/** Hosts upstream's `_0` accepts; preview.claude.ai is mapped to claude.ai. */
+const TASK_ARTIFACT_HOSTS = new Set(["claude.ai", "preview.claude.ai"]);
+
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const MAX_UUID_VALUE = (1n << 128n) - 1n;
+
+/** Upstream's `Re`: a 22-character base58 id must decode to at most 2^128-1. */
+function base58FitsUuid(id: string): boolean
+{
+	let value = 0n;
+	for (const char of id) value = value * 58n + BigInt(BASE58_ALPHABET.indexOf(char));
+	return value <= MAX_UUID_VALUE;
+}
+
+/**
+ * Upstream's `_0`/`KY`/`DG`: whether a URL is an https claude.ai (or preview.claude.ai) artifact
+ * or frame URL with no credentials and a path matching `iP`. Query and hash are ignored.
+ */
+function isTaskArtifactUrl(url: string): boolean
+{
+	let parsed: URL;
+	try
+	{
+		parsed = new URL(url);
+	}
+	catch
+	{
+		return false;
+	}
+	if (
+		parsed.protocol !== "https:" ||
+		!TASK_ARTIFACT_HOSTS.has(parsed.hostname) ||
+		parsed.username !== "" ||
+		parsed.password !== ""
+	)
+		return false;
+	const id = TASK_ARTIFACT_PATH.exec(parsed.pathname)?.[1];
+	if (id === undefined) return false;
+	return id.length !== 22 || base58FitsUuid(id);
+}
+
 /** Upstream's `uj`: task types whose descriptions never get artifact links. */
 const PLAIN_TASK_TYPES = new Set(["local_bash"]);
 
@@ -51,8 +97,7 @@ export function taskDescriptionSegments(
 	for (const match of description.matchAll(URL_PATTERN))
 	{
 		const url = trimUrl(match[0]);
-		const artifact = normalizeArtifactUrl(url);
-		if (artifact === undefined) continue;
+		if (!isTaskArtifactUrl(url)) continue;
 		pending += description.slice(cursor, match.index);
 		cursor = match.index + url.length;
 		const word = ARTIFACT_WORD_BEFORE.exec(pending);
