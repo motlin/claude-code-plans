@@ -362,8 +362,8 @@ describe("same-target run row", () =>
 });
 
 /** A row's label pieces: its label slot's showing face, then its meta, range and outcome, in document order. */
-/** Wraps `element` in a file-refs provider whose server says every path exists. */
-function linked(element: React.ReactElement): React.ReactElement
+/** Wraps `element` in a file-refs provider whose server gives every path `status` (default: it exists). */
+function linked(element: React.ReactElement, status: "exists" | "outside" = "exists"): React.ReactElement
 {
 	vi.stubGlobal(
 		"fetch",
@@ -376,7 +376,7 @@ function linked(element: React.ReactElement): React.ReactElement
 			return Promise.resolve(
 				Response.json(
 					{
-						statuses: Object.fromEntries(paths.map((path) => [path, "exists"])),
+						statuses: Object.fromEntries(paths.map((path) => [path, status])),
 					},
 				),
 			);
@@ -503,6 +503,28 @@ describe("busy same-target run row (upstream mergeLiveLoneStep)", () =>
 			render(linked(chat([edit("e1", "a", "b"), edit("e2", "c", "d")]))).container,
 		);
 		expect([busyMeta, settledMeta]).toStrictEqual([FILE_META, FILE_META]);
+		cleanup();
+		// A path outside the session's folders keeps the plain name inside upstream's disabled-reason wrapper.
+		const outside = render(linked(chat([edit("e1", "a", "b"), edit("e2", "c", "d")]), "outside")).container;
+		const outsideMeta = outside.querySelector<HTMLElement>("[data-tool-row] [id$='-meta']");
+		await waitFor(() =>
+		{
+			expect(outsideMeta?.querySelector("[data-cds-disabled-reason-wrapper]")).not.toBeNull();
+		});
+		const wrapper = outsideMeta?.querySelector("[data-cds-disabled-reason-wrapper]");
+		expect(
+			{
+				name: wrapper?.querySelector(":scope > span.text-primary > bdi")?.textContent,
+				reason: wrapper?.querySelector("[data-cds-disabled-reason]")?.textContent,
+				link: outsideMeta?.querySelector("[data-file-ref]"),
+			},
+		).toStrictEqual(
+			{
+				name: "a.ts",
+				reason: "This file is outside this session’s folders, so it can’t be opened here.",
+				link: null,
+			},
+		);
 	});
 
 	it("keeps the merged row while the member in flight waits on a permission prompt", () =>

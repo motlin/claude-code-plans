@@ -8310,7 +8310,8 @@ function ReviewCardOrRow({call, sessionId, row}: {call: ClientToolCall; sessionI
 
 /**
  * A row subject's file name: a file link once the file is confirmed to exist, else a plain bdi
- * (inked primary with `inkPlain`, as upstream's tool row keeps its name primary while unlinked).
+ * (inked primary with `inkPlain`, as upstream's tool row keeps its name primary while unlinked); a path outside
+ * the session's folders keeps that bdi inside upstream's disabled-reason wrapper with its hidden reason.
  */
 function RowFileName({
 	path,
@@ -8327,6 +8328,7 @@ function RowFileName({
 	return (
 		<FileRefTarget
 			path={path}
+			wrapBlocked
 			render={(props) =>
 				props === null ? (
 					inkPlain ? (
