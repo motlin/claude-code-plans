@@ -47,17 +47,6 @@ export function isStoppedWhileRunningNotice(text: string): boolean
 	return STOPPED_WHILE_RUNNING_NOTICES.has(text.trim());
 }
 
-/**
- * Whether an errored result says its call never started (upstream `rejected`/`neverBegan`): the
- * user rejected it at its prompt (`toolDenialKind` "user-rejected", unless the text corrects it to
- * stopped while running) or a skipped-call notice (`hI`) took its place.
- */
-export function isNeverRanToolResult(text: string, toolDenialKind: string | undefined): boolean
-{
-	if (SKIPPED_NOTICE_PREFIXES.some((prefix) => text.startsWith(prefix))) return true;
-	return toolDenialKind === "user-rejected" && !STOPPED_WHILE_RUNNING_NOTICES.has(text.trim());
-}
-
 export interface ToolResultInterruptionInput
 {
 	/** The result's full text. */
@@ -66,6 +55,18 @@ export interface ToolResultInterruptionInput
 	toolUseResult?: unknown;
 	/** The result record's `toolDenialKind`; likewise read only for a record's lone result. */
 	toolDenialKind?: string | undefined;
+}
+
+/**
+ * Whether an errored result says its call never started (upstream `rejected`/`neverBegan`): a
+ * skipped-call notice (`hI`) took its place, or the user rejected it at its prompt (`toolDenialKind`
+ * "user-rejected"). Upstream checks interrupted before rejected, so when `isInterruptedToolResult`
+ * holds -- say a recorded "User rejected tool use" result -- a prompt rejection means it ran.
+ */
+export function isNeverRanToolResult(text: string, toolDenialKind: string | undefined, interrupted: boolean): boolean
+{
+	if (SKIPPED_NOTICE_PREFIXES.some((prefix) => text.startsWith(prefix))) return true;
+	return toolDenialKind === "user-rejected" && !interrupted;
 }
 
 /**

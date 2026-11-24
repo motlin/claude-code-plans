@@ -35,7 +35,7 @@ import {autoModeDenial} from "./auto-mode-denial";
 import {stripAnsi} from "./ansi-codes";
 import {toSubagentSessionId} from "./subagents";
 import {recapText} from "./recap-text";
-import {isInterruptedToolResult, isNeverRanToolResult} from "./tool-interruption";
+import {isInterruptedToolResult, isNeverRanToolResult, type ToolResultInterruptionInput} from "./tool-interruption";
 import {deniedReply} from "./tool-rejection";
 import {capDetails, parseHookMessage} from "./hook-prompt-block";
 import {JsonlRecordSchema} from "./runtime-schemas";
@@ -926,8 +926,8 @@ function userDenial(
 	return "stopped";
 }
 
-/** Upstream `vl`'s interrupted test for one errored result; the record's denial kind and toolUseResult count only for its lone result. */
-function interruptedResult(
+/** The input to upstream `vl`'s interrupted test for one errored result; the record's denial kind and toolUseResult count only for its lone result. */
+function interruptionInput(
 	content: readonly
 	{
 		type: string;
@@ -938,22 +938,20 @@ function interruptedResult(
 		toolDenialKind?: string | undefined;
 	},
 	text: string,
-): boolean
+): ToolResultInterruptionInput
 {
 	const lone = content.filter((part) => part.type === "tool_result").length === 1;
-	return isInterruptedToolResult(
-		lone
-			?
-				{
-					text,
-					toolUseResult: record.toolUseResult,
-					toolDenialKind: record.toolDenialKind,
-				}
-			:
-				{
-					text,
-				},
-	);
+	return lone
+		?
+			{
+				text,
+				toolUseResult: record.toolUseResult,
+				toolDenialKind: record.toolDenialKind,
+			}
+		:
+			{
+				text,
+			};
 }
 
 function queuePairingKeys(commandUuid: string | undefined, deliveryId: string | undefined): string[]
@@ -1683,10 +1681,15 @@ function* processRecordBatchSteps(
 							resultUuid: uuid ?? "",
 						};
 						const denial = info.isError ? userDenial(record, resultText) : null;
-						if (info.isError && interruptedResult(content, record, resultText)) info.interrupted = true;
+						if (info.isError)
+						{
+							const interruption = interruptionInput(content, record, resultText);
+							const interrupted = isInterruptedToolResult(interruption);
+							if (interrupted) info.interrupted = true;
+							if (isNeverRanToolResult(resultText, interruption.toolDenialKind, interrupted))
+								info.neverRan = true;
+						}
 						if (denial === "stopped") info.stopped = true;
-						if (info.isError && isNeverRanToolResult(resultText, record.toolDenialKind))
-							info.neverRan = true;
 						if (denial === "denied")
 						{
 							info.denied = true;

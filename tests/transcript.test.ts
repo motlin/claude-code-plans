@@ -5429,6 +5429,27 @@ describe("auto-mode denials", () =>
 		);
 	});
 
+	it("counts a recorded 'User rejected tool use' call as run, as upstream checks interrupted before rejected", () =>
+	{
+		const neverRan = (extra: Record<string, unknown> = {}) =>
+			resultFor("user-rejected", "Rejected", extra)!.neverRan;
+		expect(
+			{
+				rejectedAtPrompt: neverRan(),
+				recordedUserRejected: neverRan(
+					{
+						toolUseResult: "User rejected tool use",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				rejectedAtPrompt: true,
+				recordedUserRejected: undefined,
+			},
+		);
+	});
+
 	it("denies a rejection that holds the person's words, replying with their words (upstream Kc)", () =>
 	{
 		const REFUSAL =
