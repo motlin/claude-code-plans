@@ -33,6 +33,14 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState("");
+	/**
+	 * Counts pages that landed. A page can land without moving `startIndex` as
+	 * this view sees it -- a few metadata records render nothing -- and the
+	 * sentinel then never leaves view, so a standing observer says nothing more.
+	 * Bumping this rebuilds the observer, whose opening delivery asks again.
+	 * Failures don't count: rebuilding on them would turn an error into a loop.
+	 */
+	const [landedPages, setLandedPages] = useState(0);
 	const inFlightRef = useRef(false);
 	const sentinelRef = useRef<HTMLDivElement>(null);
 	/**
@@ -52,8 +60,12 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 		setIsLoading(true);
 		try
 		{
-			await fetchEarlierTranscript(queryClient, sessionId);
+			const outcome = await fetchEarlierTranscript(queryClient, sessionId);
 			setError("");
+			if (outcome === "merged" || outcome === "nothing_above" || outcome === "cursor_recovered")
+			{
+				setLandedPages((count) => count + 1);
+			}
 		}
 		catch (cause)
 		{
@@ -133,7 +145,7 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 			cancelAnimationFrame(frame);
 			observer.disconnect();
 		};
-	}, [loadEarlier, startIndex, hasEarlier]);
+	}, [loadEarlier, startIndex, hasEarlier, landedPages]);
 
 	// Nothing earlier: the window starts at the file's first record, or its cursor was lost (upstream stops quietly).
 	if (!hasEarlier) return null;

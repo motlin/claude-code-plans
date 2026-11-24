@@ -16,13 +16,23 @@ import {sessionQueryKeys, type TranscriptData} from "../src/lib/api/sessions";
  */
 
 let intersect: (...states: boolean[]) => void = () => undefined;
+/**
+ * A real observer reports the sentinel's state once when it starts watching,
+ * then only on a change. This delivers that opening report to every observer
+ * that has not reported yet; one that already has stays silent, as it would
+ * for a page that lands without moving the sentinel.
+ */
+let deliverOpeningState: (isIntersecting: boolean) => void = () => undefined;
+const silentObservers = new Set<TestIntersectionObserver>();
 
 class TestIntersectionObserver
 {
 	constructor(private readonly callback: IntersectionObserverCallback)
 	{
+		silentObservers.add(this);
 		intersect = (...states: boolean[]) =>
 		{
+			silentObservers.delete(this);
 			this.callback(
 				states.map(
 					(isIntersecting) =>
@@ -35,11 +45,30 @@ class TestIntersectionObserver
 			);
 		};
 	}
+	static
+	{
+		deliverOpeningState = (isIntersecting: boolean) =>
+		{
+			for (const observer of [...silentObservers])
+			{
+				silentObservers.delete(observer);
+				observer.callback(
+					[
+						{
+							isIntersecting,
+						} as IntersectionObserverEntry,
+					],
+					observer as unknown as IntersectionObserver,
+				);
+			}
+		};
+	}
 	observe()
 	{
 	}
 	disconnect()
 	{
+		silentObservers.delete(this);
 	}
 }
 
@@ -408,11 +437,34 @@ describe("TranscriptHistoryLoader", () =>
 		});
 		rerenderWithStartIndex(4);
 		intersect(true);
-
 		await waitFor(() =>
 		{
 			expect(fetchSpy.mock.calls.length).toBe(2);
 		});
+		// Session 7d131901: a page of metadata records landed without moving the
+		// visible startIndex, the sentinel never left view, and paging stalled.
+		// The observer is rebuilt only once the page lands, so keep reporting until it has been.
+		await waitFor(() =>
+		{
+			deliverOpeningState(true);
+			expect(fetchSpy.mock.calls.length).toBe(3);
+		});
+		rerenderWithStartIndex(0);
+		deliverOpeningState(true);
+
+		expect(
+			{
+				fetches: fetchSpy.mock.calls.map(([input]) =>
+					new URL(String(input), "http://localhost").searchParams.get("beforeUuid"),
+				),
+				loader: screen.queryByTestId("transcript-history-loader"),
+			},
+		).toStrictEqual(
+			{
+				fetches: ["u-6", "u-4", "u-2"],
+				loader: null,
+			},
+		);
 	});
 
 	it("still ignores the opening frame after a page lands without the reader scrolling", async () =>
