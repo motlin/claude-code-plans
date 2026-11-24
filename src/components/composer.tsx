@@ -3,7 +3,6 @@ import
 	cloneElement,
 	type CSSProperties,
 	type MouseEvent as ReactMouseEvent,
-	Fragment,
 	memo,
 	type ReactElement,
 	type ReactNode,
@@ -537,7 +536,6 @@ function bashTokenStyle(token: ThemedToken): CSSProperties
 	};
 }
 
-/** The bash-mode command, painted line by line over the transparent editor. */
 /** Keeps the pane host in the composer's ref without re-rendering the composer when the layout changes. */
 const PaneHostBridge = memo(function PaneHostBridge({hostRef}: {hostRef: React.RefObject<PaneHostApi | null>}): null
 {
@@ -549,18 +547,54 @@ const PaneHostBridge = memo(function PaneHostBridge({hostRef}: {hostRef: React.R
 	return null;
 });
 
-function BashHighlight({lines}: {lines: ThemedToken[][]})
+/** The bash-mode command, painted line by line over the transparent editor, with each mention's token as its chip. */
+function BashHighlight({
+	lines,
+	mentions,
+	paintMention,
+}: {
+	lines: ThemedToken[][];
+	mentions: readonly AcceptedMention[];
+	paintMention: (mention: AcceptedMention) => ReactNode;
+})
 {
-	return lines.map((tokens, line) => (
-		<Fragment key={line}>
-			{line > 0 && "\n"}
-			{tokens.map((token, index) => (
-				<span key={index} data-bash-token="" style={bashTokenStyle(token)}>
-					{token.content}
-				</span>
-			))}
-		</Fragment>
-	));
+	const nodes: ReactNode[] = [];
+	let offset = 0;
+	// Paints the next run of the command, putting a chip in place of any mention it holds.
+	const paint = (text: string, style: React.CSSProperties | undefined) =>
+	{
+		const end = offset + text.length;
+		let cursor = offset;
+		while (cursor < end)
+		{
+			const covering = mentions.find((m) => m.start <= cursor && cursor < m.end);
+			if (covering !== undefined)
+			{
+				if (covering.start === cursor) nodes.push(paintMention(covering));
+				cursor = Math.min(covering.end, end);
+				continue;
+			}
+			const next = Math.min(end, ...mentions.filter((m) => m.start > cursor).map((m) => m.start));
+			const slice = text.slice(cursor - offset, next - offset);
+			nodes.push(
+				style === undefined ? (
+					slice
+				) : (
+					<span key={cursor} data-bash-token="" style={style}>
+						{slice}
+					</span>
+				),
+			);
+			cursor = next;
+		}
+		offset = end;
+	};
+	lines.forEach((tokens, line) =>
+	{
+		if (line > 0) paint("\n", undefined);
+		for (const token of tokens) paint(token.content, bashTokenStyle(token));
+	});
+	return nodes;
 }
 
 /** Upstream's `bNdvwB`: a bare `/autocompact` on the home draft, before any session exists. */
@@ -1928,18 +1962,6 @@ export function Composer({
 	} | null>(null);
 	const mentions =
 		mentionState?.draftKey === draftKey && mentionState.text === prompt ? mentionState.mentions : NO_MENTIONS;
-	// Bash mode's accepted mentions stay plain text, but upstream's chip there still refuses the send (rp/Dp):
-	// their ranges are tracked apart from the chips, and an edit inside one drops it.
-	const [bashMentionState, setBashMentionState] = useState<
-	{
-		draftKey: string;
-		text: string;
-		mentions: readonly AcceptedMention[];
-	} | null>(null);
-	const bashMentions =
-		bashMentionState?.draftKey === draftKey && bashMentionState.text === prompt
-			? bashMentionState.mentions
-			: NO_MENTIONS;
 	// Upstream's epitaxyBashHighlight: the command takes Shiki's bash colours, in the bash-mode mono face.
 	const bashLines = useBashHighlight(prompt, bashMode && prompt !== "");
 	const bashPainted = bashMode && bashLines !== null;
@@ -2227,18 +2249,7 @@ export function Composer({
 				text: next.text,
 				mentions: [
 					...remapMentions(prompt, next.text, mentions),
-					// Bash mode keeps the token plain text: its painted highlight replaces the chip overlay.
-					...(accepted === undefined || bashMode ? [] : [accepted]),
-				],
-			},
-		);
-		setBashMentionState(
-			{
-				draftKey,
-				text: next.text,
-				mentions: [
-					...remapMentions(prompt, next.text, bashMentions),
-					...(accepted === undefined || !bashMode ? [] : [accepted]),
+					...(accepted === undefined ? [] : [accepted]),
 				],
 			},
 		);
@@ -2480,8 +2491,9 @@ export function Composer({
 		setCommandError(null);
 		if (bashMode)
 		{
-			// Upstream zO: a command hiding characters stays in the box rather than running.
-			if (bashMentions.length > 0)
+			// Upstream rp/Dp: a mention chip is a non-text node, so the command stays in the box.
+			// Upstream zO: so does a command hiding characters.
+			if (mentions.length > 0)
 				toast?.(
 					{
 						kind: "error",
@@ -3998,7 +4010,19 @@ export function Composer({
 							}
 						>
 							{bashPainted ? (
-								<BashHighlight lines={bashLines} />
+								<BashHighlight
+									lines={bashLines}
+									mentions={mentions}
+									paintMention={(mention) =>
+										paintMentions(
+											prompt.slice(mention.start, mention.end),
+											mention.start,
+											[mention],
+											selectedMention,
+											mentionChipActions,
+										)
+									}
+								/>
 							) : (
 								<>
 									{chip !== null && (
@@ -4151,16 +4175,6 @@ export function Composer({
 										draftKey,
 										text: next,
 										mentions: remapMentions(prompt, next, mentions),
-									},
-								);
-							}
-							if (bashMentions.length > 0)
-							{
-								setBashMentionState(
-									{
-										draftKey,
-										text: next,
-										mentions: remapMentions(prompt, next, bashMentions),
 									},
 								);
 							}

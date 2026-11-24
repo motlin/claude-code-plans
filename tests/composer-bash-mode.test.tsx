@@ -624,7 +624,7 @@ describe("Composer bash mode with a live pane", () =>
 		expect(entries).toStrictEqual(["Stop"]);
 	});
 
-	it("opens @ file mentions in bash mode and inserts the path as plain text, but never the / menu", async () =>
+	it("opens @ file mentions in bash mode and inserts upstream's mention chip, but never the / menu", async () =>
 	{
 		await preloadComposerSurfaces();
 		vi.stubGlobal(
@@ -724,7 +724,9 @@ describe("Composer bash mode with a live pane", () =>
 			commands: onShellCommand.mock.calls,
 			toasts: handlers.toast.mock.calls,
 		};
-		// A chip would swallow Backspace at its end and delete the whole token; plain text leaves it to the textarea.
+		const chips = screen.queryAllByTestId("composer-mention-chip").map((chip) => chip.getAttribute("data-path"));
+		const painted = paintedTokens();
+		// Upstream's mention is an atom in bash mode too: Backspace at its end deletes the whole token.
 		textarea.setSelectionRange(14, 14);
 		const backspaceNotCancelled = fireEvent.keyDown(
 			textarea,
@@ -732,13 +734,17 @@ describe("Composer bash mode with a live pane", () =>
 				key: "Backspace",
 			},
 		);
+		const afterBackspace = textarea.value;
 
 		expect(
 			{
 				slashListboxes,
 				options,
 				value,
+				chips,
+				painted,
 				backspaceNotCancelled,
+				afterBackspace,
 				bashMode: composerRoot().getAttribute("data-bash-mode"),
 				open,
 				afterSend,
@@ -748,7 +754,28 @@ describe("Composer bash mode with a live pane", () =>
 				slashListboxes: 0,
 				options: 1,
 				value: "cat @README.md ",
-				backspaceNotCancelled: true,
+				chips: ["README.md"],
+				// The chip takes the mention's place in the painted command; the tokens around it keep their colours.
+				painted:
+				{
+					text: "cat @README.md ",
+					tokens: [
+						{
+							content: "cat",
+							style: "color: rgb(170, 0, 0); font-weight: bold;",
+						},
+						{
+							content: " ",
+							style: "color: rgb(0, 170, 0);",
+						},
+						{
+							content: " ",
+							style: "color: rgb(0, 170, 0);",
+						},
+					],
+				},
+				backspaceNotCancelled: false,
+				afterBackspace: "cat  ",
 				bashMode: "true",
 				open: null,
 				afterSend:
