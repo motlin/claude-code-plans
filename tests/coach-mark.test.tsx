@@ -24,6 +24,7 @@ import {closeDragPinHint} from "../src/lib/drag-pin-hint";
 import {readPinState} from "../src/lib/pin-store";
 import type {SessionBucket} from "../src/lib/session-state";
 import {SIDEBAR_STORAGE_KEY, DEFAULT_SIDEBAR_STATE} from "../src/lib/sidebar-store";
+import {ARROW_OFFSETS, DISMISS_SLOT, coachMarkLayout} from "./coach-mark-layout";
 import {installLocalStorage} from "./fake-storage";
 
 const HINT = "Tip: you can drag sessions here to pin them";
@@ -231,11 +232,26 @@ describe("CoachMark", () =>
 			{
 				variant: dialog.getAttribute("data-variant"),
 				text: dialog.textContent,
+				layout: coachMarkLayout(dialog),
 			},
 		).toStrictEqual(
 			{
 				variant: "accent",
 				text: "Tip text",
+				// Upstream's untitled layout: the caller's icon row, then the 24px Dismiss in a 1lh slot.
+				layout:
+				{
+					leadingIcons: 1,
+					headingTag: null,
+					headingRowHoldsDismiss: null,
+					labelledByHeading: false,
+					ariaLabel: "Tip text",
+					dimmedBody: false,
+					dismissSlot: DISMISS_SLOT,
+					dismissClass: true,
+					actionInColumn: null,
+					arrowOffsets: ARROW_OFFSETS,
+				},
 			},
 		);
 

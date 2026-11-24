@@ -22,6 +22,7 @@ import type {SessionFilesResponse} from "../src/lib/api/session-files";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {TOUCH_REVEAL} from "../src/lib/touch-reveal";
 import type {SessionFiles} from "../src/lib/session-files";
+import {TITLED_LAYOUT, coachMarkLayout} from "./coach-mark-layout";
 import {installLocalStorage} from "./fake-storage";
 import {installWidthObservers, type WidthObservers} from "./helpers/width-observer";
 
@@ -1613,6 +1614,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 			return found;
 		});
 		const content = mark.textContent;
+		const layout = coachMarkLayout(mark);
 		fireEvent.click(
 			within(mark).getByRole(
 				"button",
@@ -1627,6 +1629,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 			{
 				before,
 				content,
+				layout,
 				after: treeState(pane),
 				seen: localStorage.getItem(FILES_TREE_COACH_MARK_KEY),
 			},
@@ -1640,6 +1643,7 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 				},
 				content:
 					"Browse the project beside your fileShow the file tree to jump between files without leaving this pane. Files you open line up here as tabs.Show file tree",
+				layout: TITLED_LAYOUT,
 				after:
 				{
 					tree: "beside",

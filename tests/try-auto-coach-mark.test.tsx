@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {TryAutoCoachMark} from "../src/components/try-auto-coach-mark";
 import {TRY_AUTO_COACH_KEY, readTryAutoCoachSeenAt, tryAutoCoachEligible} from "../src/lib/try-auto-coach";
+import {TITLED_LAYOUT, coachMarkLayout} from "./coach-mark-layout";
 import {installLocalStorage} from "./fake-storage";
 
 const NOW = 1_800_000_000_000;
@@ -83,39 +84,10 @@ describe("TryAutoCoachMark", () =>
 			String(NOW + 500),
 		]);
 		// Upstream's titled layout: no leading icon, the title row holds the Dismiss, the body is plain white text.
-		const heading = within(dialog).getByRole(
-			"heading",
+		expect(coachMarkLayout(dialog)).toStrictEqual(
 			{
-				name: "Try auto mode",
-			},
-		);
-		const dismiss = within(dialog).getByRole(
-			"button",
-			{
-				name: "Dismiss",
-			},
-		);
-		expect(
-			{
-				svgsBeforeHeading: [...dialog.querySelectorAll("svg")].filter(
-					(svg) =>
-						(svg.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
-						svg.closest("[data-cds='CoachMark'] > :first-child") === null,
-				).length,
-				headingTag: heading.tagName,
-				rowHoldsDismiss: heading.parentElement?.contains(dismiss),
-				dimmedBody: dialog.querySelector(".text-white\\/85"),
-				ariaLabel: dialog.getAttribute("aria-label"),
-				labelledBy: dialog.getAttribute("aria-labelledby"),
-			},
-		).toStrictEqual(
-			{
-				svgsBeforeHeading: 0,
-				headingTag: "H2",
-				rowHoldsDismiss: true,
-				dimmedBody: null,
-				ariaLabel: null,
-				labelledBy: heading.id,
+				...TITLED_LAYOUT,
+				actionInColumn: null,
 			},
 		);
 	});
