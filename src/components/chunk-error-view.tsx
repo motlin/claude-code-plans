@@ -1,5 +1,7 @@
+import {Menu as BaseMenu} from "@base-ui/react/menu";
 import
 {
+	createContext,
 	type ReactNode,
 	useContext,
 	useEffect,
@@ -10,11 +12,28 @@ import
 	useSyncExternalStore,
 } from "react";
 
+import
+{
+	chunkErrorToastHosted,
+	PART_OF_PAGE_COPY,
+	raiseChunkErrorNotice,
+	subscribeChunkErrorNotices,
+} from "../lib/chunk-error-notices";
+import
+{
+	type ChunkErrorEntry,
+	type ChunkErrorHandlers,
+	type ChunkErrorRegionOptions,
+	chunkErrorStanding,
+	type ChunkErrorStore,
+	createChunkErrorStore,
+	recoverChunkErrors,
+	UNKNOWN_CHUNK_FILE,
+} from "../lib/chunk-error-region";
 import {type ChunkErrorState, chunkErrorCopy, reloadsPage} from "../lib/chunk-error-state";
 import {browserStaleChunkDeps} from "../lib/stale-chunk-reload";
 import {ApprovalActionButton, type ApprovalActionSize} from "./approval-action-button";
 import {NoticeBanner} from "./notice-banner";
-import {ToastContext} from "./toast-context";
 import {Icon} from "./ui/icon";
 
 /** Upstream ErrorView's size-based form: `$H` for a sized placeholder, `compact` without one. */
@@ -28,35 +47,56 @@ function chunkErrorForm(width: number, height: number): ChunkErrorForm
 	return "control";
 }
 
-/**
- * Measures the root like upstream's ErrorView: no placeholder, or a placeholder with no size, is `compact`;
- * otherwise `$H` of the root's offset box. Undefined until the first layout measure.
- */
-function useChunkErrorForm(hasPlaceholder: boolean)
+/** What upstream's ErrorView measures of its root: the box, its portal layer, and whether it fills a menu. */
+interface ChunkErrorBox
+{
+	width: number;
+	height: number;
+	layer: Element | null;
+	wholeMenu: boolean;
+}
+
+const MENU_ROWS =
+	'[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="separator"], [role="group"]';
+
+/** Upstream's `wholeMenu`: the view is the only content of the menu it sits in. */
+function fillsMenu(root: HTMLElement): boolean
+{
+	const menu = root.closest('[role="menu"]');
+	return (
+		menu !== null &&
+		![...menu.querySelectorAll(MENU_ROWS)].some((row) => !root.contains(row) && !row.contains(root))
+	);
+}
+
+function measureBox(root: HTMLElement): ChunkErrorBox
+{
+	return {
+		width: root.offsetWidth,
+		height: root.offsetHeight,
+		layer: root.closest("[data-cds-portal]"),
+		wholeMenu: fillsMenu(root),
+	};
+}
+
+function sameBox(a: ChunkErrorBox | null, b: ChunkErrorBox): boolean
+{
+	return a?.width === b.width && a.height === b.height && a.layer === b.layer && a.wholeMenu === b.wholeMenu;
+}
+
+/** Measures the root like upstream's ErrorView; undefined until the first layout measure. */
+function useChunkErrorBox()
 {
 	const rootRef = useRef<HTMLDivElement>(null);
-	const [size, setSize] = useState<
-	{
-		width: number;
-		height: number;
-	} | null>(null);
+	const [box, setBox] = useState<ChunkErrorBox | null>(null);
 	useLayoutEffect(() =>
 	{
 		const root = rootRef.current;
-		if (!hasPlaceholder || root === null) return undefined;
+		if (root === null) return undefined;
 		const measure = () =>
 		{
-			const width = root.offsetWidth;
-			const height = root.offsetHeight;
-			setSize((previous) =>
-				previous?.width === width && previous.height === height
-					? previous
-					:
-						{
-							width,
-							height,
-						},
-			);
+			const next = measureBox(root);
+			setBox((previous) => (sameBox(previous, next) ? previous : next));
 		};
 		measure();
 		const Observer = root.ownerDocument.defaultView?.ResizeObserver;
@@ -67,153 +107,110 @@ function useChunkErrorForm(hasPlaceholder: boolean)
 		{
 			observer.disconnect();
 		};
-	}, [hasPlaceholder]);
-	let form: ChunkErrorForm | undefined;
-	if (!hasPlaceholder) form = "compact";
-	else if (size !== null)
-		form = size.width > 0 && size.height > 0 ? chunkErrorForm(size.width, size.height) : "compact";
+	}, []);
 	return {
 		rootRef,
-		form,
-		width: size?.width ?? 0,
-		height: size?.height ?? 0,
+		box,
 	};
 }
+
+const ChunkErrorRegionContext = createContext<ChunkErrorStore | null>(null);
 
 /**
- * Upstream ErrorView's region store, without regions or layers: every mounted view of a failed file in mount order.
- * Only the latest view of a file speaks (or, as a control, raises the toast); earlier ones stay still.
+ * Upstream's ErrorView region (`MA`): the sized views inside share one store, so views of the same failed file in
+ * the same layer speak with one voice. Outside a region every view keeps its own store.
  */
-interface ChunkErrorEntry
+export function ChunkErrorRegion({
+	children,
+	...options
+}: ChunkErrorRegionOptions &
 {
-	key: string;
-	file: string | undefined;
-	control: boolean;
+	children: ReactNode;
+})
+{
+	const [store] = useState(() => createChunkErrorStore(options));
+	return <ChunkErrorRegionContext value={store}>{children}</ChunkErrorRegionContext>;
 }
 
-let chunkErrorEntries: readonly ChunkErrorEntry[] = [];
-const chunkErrorListeners = new Set<() => void>();
 const NO_ENTRIES: readonly ChunkErrorEntry[] = [];
 
-function setChunkErrorEntries(next: readonly ChunkErrorEntry[])
+/** Upstream's region `hidden`: the view has no width while its region tracks it. */
+function useHiddenInRegion(rootRef: React.RefObject<HTMLDivElement | null>, tracked: boolean)
 {
-	chunkErrorEntries = next;
-	for (const listener of chunkErrorListeners) listener();
-}
-
-function putChunkErrorEntry(entry: ChunkErrorEntry)
-{
-	const index = chunkErrorEntries.findIndex(({key}) => key === entry.key);
-	const current = chunkErrorEntries[index];
-	if (current !== undefined && current.file === entry.file && current.control === entry.control) return;
-	setChunkErrorEntries(index < 0 ? [...chunkErrorEntries, entry] : chunkErrorEntries.with(index, entry));
-}
-
-function dropChunkErrorEntry(key: string)
-{
-	if (chunkErrorEntries.some((entry) => entry.key === key))
-		setChunkErrorEntries(chunkErrorEntries.filter((entry) => entry.key !== key));
-}
-
-function subscribeChunkErrors(listener: () => void)
-{
-	chunkErrorListeners.add(listener);
-	return () =>
-	{
-		chunkErrorListeners.delete(listener);
-	};
-}
-
-/** Upstream's role: `speak` draws the copy, `toast` only the control (the copy goes to a toast), `still` nothing. */
-type ChunkErrorRole = "speak" | "toast" | "still";
-
-function chunkErrorRole(entries: readonly ChunkErrorEntry[], key: string): ChunkErrorRole
-{
-	const entry = entries.find((candidate) => candidate.key === key);
-	if (entry === undefined) return "still";
-	const latest = entry.file === undefined ? entry : entries.findLast((candidate) => candidate.file === entry.file);
-	if (latest !== entry) return "still";
-	return entry.control ? "toast" : "speak";
-}
-
-/** Registers the measured view in the store and returns its role; unmeasured views are still. */
-function useChunkErrorRole(key: string, file: string | undefined, form: ChunkErrorForm | undefined): ChunkErrorRole
-{
-	const entries = useSyncExternalStore(
-		subscribeChunkErrors,
-		() => chunkErrorEntries,
-		() => NO_ENTRIES,
-	);
+	const [hidden, setHidden] = useState(false);
 	useLayoutEffect(() =>
 	{
-		if (form === undefined) return;
-		putChunkErrorEntry(
-			{
-				key,
-				file,
-				control: form === "control",
-			},
-		);
-	}, [key, file, form]);
-	useLayoutEffect(
-		() => () =>
+		const root = rootRef.current;
+		if (!tracked || root === null) return undefined;
+		const check = () =>
 		{
-			dropChunkErrorEntry(key);
-		},
-		[key],
-	);
-	return chunkErrorRole(entries, key);
-}
-
-/** Upstream `K6`: a control-sized view hands its copy to a page toast while it shows. */
-function useChunkErrorToast(show: boolean, copy: string, uniqueKey: string)
-{
-	const toast = useContext(ToastContext);
-	useEffect(() =>
-	{
-		if (!show || toast === null) return undefined;
-		const controller = new AbortController();
-		toast(
-			{
-				message: copy,
-				kind: "warning",
-				durationMs: null,
-				signal: controller.signal,
-				uniqueKey,
-			},
-		);
+			setHidden(root.offsetWidth === 0);
+		};
+		check();
+		const Observer = root.ownerDocument.defaultView?.ResizeObserver;
+		if (Observer === undefined) return undefined;
+		const observer = new Observer(check);
+		observer.observe(root);
 		return () =>
 		{
-			controller.abort();
+			observer.disconnect();
 		};
-	}, [show, copy, uniqueKey, toast]);
+	}, [rootRef, tracked]);
+	return tracked && hidden;
+}
+
+/** Upstream `K6`: a control-sized voice hands its group's failure to the page's one chunk-failure toast. */
+function useChunkErrorNotice(
+	show: boolean,
+	members: readonly ChunkErrorEntry[],
+	failed: string | undefined,
+	file: string | symbol,
+)
+{
+	const membersRef = useRef(members);
+	membersRef.current = members;
+	const canRetry = !members.some((entry) => entry.state !== "retry");
+	useEffect(() =>
+	{
+		if (!show) return undefined;
+		const recover = () =>
+		{
+			recoverChunkErrors(membersRef.current, false);
+		};
+		return raiseChunkErrorNotice(
+			{
+				failed,
+				retry: canRetry ? recover : undefined,
+				reload: recover,
+			},
+			file,
+		);
+	}, [show, failed, canRetry, file]);
 }
 
 /** Upstream ErrorView's control size: a Banner sizes its own, otherwise it scales with the box height. */
-function controlSize(form: ChunkErrorForm, banner: boolean, height: number): ApprovalActionSize
+function controlSize(compact: boolean, height: number): ApprovalActionSize
 {
-	if (banner || form === "compact" || height >= 32) return "sm";
+	if (compact || height >= 32) return "sm";
 	return height >= 24 ? "xs" : "xxs";
 }
 
-/* Upstream ErrorView's wrapper per form and role. */
-function overlayClass(form: ChunkErrorForm, role: ChunkErrorRole): string
-{
-	if (form === "compact") return "min-w-0";
-	if (form === "area") return "absolute inset-x-0 top-0 min-w-0 p-md";
-	if (role === "speak") return "absolute inset-0 flex min-w-0 items-center";
-	return `absolute inset-0 flex min-w-0 items-center justify-end${form === "row" ? " px-sm" : ""}`;
-}
+const MUTED = "text-muted-as-secondary";
 
 /**
  * Upstream's recovery-kit ErrorView (`G5`), picked by the placeholder's measured size (`$H`):
  * - `area`, `compact` and a row tall enough for it (56px at 320px wide, or 96px) draw a neutral cds Banner with
- *   the copy and a small secondary Retry or Reload described by it;
+ *   the copy and a small secondary Retry or Reload described by it; a row Banner that overflows its box (or, in a
+ *   region, leaves more than 8px spare) falls back to an inline card;
  * - a shorter row draws one inline line (copy truncated under 40px, else clamped to two lines) and a Retry
- *   scaled with the height (sm from 32px, xs from 24px, else xxs);
+ *   scaled with the height; in a region the line becomes a card with an Info mark, and a short row narrower than
+ *   240px keeps only its control;
  * - a `control` fills the box with the button alone (icon-only under 56px wide), its copy screen-reader only and
- *   raised as a toast.
- * Of several views of the same failed `file`, only the latest one speaks; the others keep just the placeholder.
+ *   raised in the page's chunk-failure toast;
+ * - `within="menu"` draws the copy and a Retry menu item that keeps the menu open.
+ * Inside a `ChunkErrorRegion`, views of the same failed `file` in the same layer group: the first visible one
+ * speaks, and with marks (the default) on the page layer the others keep their copy without announcing it, while
+ * quiet controls draw a warning mark over the placeholder.
  * With a `placeholder` (the surface's loading placeholder) it keeps an inert, invisible copy of it under the
  * view so the box keeps the loading size.
  */
@@ -223,6 +220,7 @@ export function ChunkErrorView({
 	file,
 	busy = false,
 	placeholder,
+	within,
 	onRetry,
 	onReload,
 }: {
@@ -233,27 +231,186 @@ export function ChunkErrorView({
 	file?: string | undefined;
 	busy?: boolean;
 	placeholder?: ReactNode;
+	/** Upstream `within`: `menu` draws a menu row whose Retry is a menu item. */
+	within?: "menu" | undefined;
 	onRetry: () => void;
 	onReload: () => void;
 })
 {
 	const id = useId();
-	const reload = reloadsPage(state);
-	const {rootRef, form, width, height} = useChunkErrorForm(placeholder !== undefined);
-	const role = useChunkErrorRole(id, file, form);
-	const copy = chunkErrorCopy(state, failed);
-	useChunkErrorToast(role === "toast", copy, `chunk-error:${file ?? id}`);
+	const menu = within === "menu";
+	const hasPlaceholder = placeholder !== undefined;
+	const {rootRef, box} = useChunkErrorBox();
+	const overlayRef = useRef<HTMLDivElement>(null);
+	const copyRef = useRef<HTMLSpanElement>(null);
+	const region = useContext(ChunkErrorRegionContext);
+	const [ownStore] = useState(() => createChunkErrorStore());
+	const width = box?.width ?? 0;
+	const height = box?.height ?? 0;
+	const sized = hasPlaceholder && (box === null || (width > 0 && height > 0));
+	let form: ChunkErrorForm | undefined;
+	if (box !== null) form = sized ? chunkErrorForm(width, height) : "compact";
 	const compact = form === "compact";
-	const label = reload ? "Reload" : "Retry";
+	const inRegion = region !== null && sized && !menu;
+	const store = inRegion ? region : ownStore;
+	const hidden = useHiddenInRegion(rootRef, inRegion);
+	const [overflowed, setOverflowed] = useState(false);
 	const tall = (height >= 56 && width >= 320) || height >= 96;
-	const banner = form === "area" || form === "compact" || (form === "row" && tall);
+	const shortRow = form === "row" && !tall;
+	const tiny = sized && shortRow && height < 40;
+	const inline = !menu && sized && form === "row" && (shortRow ? !inRegion || (!tiny && width >= 240) : overflowed);
+	const speaksAlone = compact || form === "area" || (form === "row" && tall) || menu || inline;
+	const layer = box?.layer ?? null;
+	const groupFile = file ?? UNKNOWN_CHUNK_FILE;
+	const handlers = useRef<ChunkErrorHandlers>(
+		{
+			onRetry,
+			onReload,
+		},
+	);
+	useLayoutEffect(() =>
+	{
+		handlers.current =
+		{
+			onRetry,
+			onReload,
+		};
+	});
+	useLayoutEffect(() =>
+	{
+		if (form === undefined) return;
+		store.put(
+			{
+				key: id,
+				control: !speaksAlone,
+				hidden,
+				layer,
+				file: groupFile,
+				failed,
+				state,
+				latest: handlers,
+			},
+		);
+	}, [store, id, form, speaksAlone, hidden, layer, groupFile, failed, state]);
+	useLayoutEffect(
+		() => () =>
+		{
+			store.drop(id);
+		},
+		[store, id],
+	);
+	const entries = useSyncExternalStore(store.subscribe, store.snapshot, () => NO_ENTRIES);
+	const hosted = useSyncExternalStore(subscribeChunkErrorNotices, chunkErrorToastHosted, () => false);
+	const online = typeof navigator === "undefined" || navigator.onLine;
+	const standing = chunkErrorStanding(
+		{
+			store,
+			entries,
+			key: id,
+			layer,
+			file: groupFile,
+			state,
+			failed,
+			online,
+		},
+	);
+	const {role} = standing;
+	useChunkErrorNotice(role === "toast" && hosted, standing.members, standing.failed, groupFile);
+	const shownState = standing.state;
+	const reload = reloadsPage(shownState);
+	const shownFailed = role === "toast" && hosted ? (standing.failed ?? PART_OF_PAGE_COPY) : standing.failed;
+	const copy = chunkErrorCopy(shownState, shownFailed);
+	const label = reload ? "Reload" : "Retry";
+	const speak = role === "speak";
+	// Upstream `Qe`: in a region the line sits inset as a card, and in the flow so it can grow.
+	const inset = !tiny && inRegion;
+	const card = overflowed || inset;
+	const inFlow = speak && inline && inset;
+	const [wraps, setWraps] = useState(false);
+	const wrap = wraps || compact || form === "area" || height >= 88;
+	const live = standing.live;
+	const recover = () =>
+	{
+		recoverChunkErrors(standing.group, !reload);
+	};
+
+	// Upstream's overflow fallback: a row Banner that does not fit its box (or, in a region, leaves more than 8px
+	// spare) gives way to the inline card, moving focus along when it held it.
+	const bannerRow = speak && sized && form === "row" && !menu && !inline;
+	useLayoutEffect(() =>
+	{
+		const overlay = overlayRef.current;
+		const banner = overlay?.firstElementChild;
+		if (!bannerRow || !overlay || !(banner instanceof HTMLElement)) return undefined;
+		const check = () =>
+		{
+			const spare = height - (banner.offsetHeight || height);
+			if (spare < 0 || (inset && spare > 8))
+			{
+				const focused = banner.contains(banner.ownerDocument.activeElement);
+				setOverflowed(true);
+				if (focused)
+					queueMicrotask(() =>
+					{
+						overlay.querySelector("button")?.focus(
+							{
+								preventScroll: true,
+							},
+						);
+					});
+			}
+		};
+		check();
+		const Observer = banner.ownerDocument.defaultView?.ResizeObserver;
+		if (Observer === undefined) return undefined;
+		const observer = new Observer(check);
+		observer.observe(banner);
+		return () =>
+		{
+			observer.disconnect();
+		};
+	}, [bannerRow, inset, height]);
+
+	// Upstream's in-flow card wraps once its copy grows past the box.
+	useLayoutEffect(() =>
+	{
+		const line = copyRef.current;
+		if (!inFlow || wrap || line === null) return undefined;
+		const check = () =>
+		{
+			if (line.offsetHeight > Math.max(height - 6, 40)) setWraps(true);
+		};
+		check();
+		const Observer = line.ownerDocument.defaultView?.ResizeObserver;
+		if (Observer === undefined) return undefined;
+		const observer = new Observer(check);
+		observer.observe(line);
+		return () =>
+		{
+			observer.disconnect();
+		};
+	}, [inFlow, wrap, height]);
+
+	// Upstream `jd`: a menu keeps focus when its Retry item unmounts.
+	useEffect(() =>
+	{
+		const root = rootRef.current;
+		if (!menu || root === null) return undefined;
+		return () =>
+		{
+			const item = root.querySelector("button");
+			const list = root.closest<HTMLElement>('[role="menu"]');
+			if (item !== null && list !== null && root.ownerDocument.activeElement === item) list.focus();
+		};
+	}, [menu, rootRef]);
+
 	const iconOnly = form === "control" && width < 56;
 	const controlClass = form === "control" ? `h-full w-full min-w-0${iconOnly ? " px-0" : ""}` : "shrink-0";
 	const button =
 		form === undefined ? null : (
 			<ApprovalActionButton
 				variant="secondary"
-				size={controlSize(form, banner, height)}
+				size={speak && !inline ? "sm" : controlSize(compact, height)}
 				busy={busy}
 				busyLabel="Loading…"
 				aria-describedby={id}
@@ -264,40 +421,77 @@ export function ChunkErrorView({
 							"aria-label": label,
 						}
 					: {})}
-				onClick={reload ? onReload : onRetry}
+				onClick={recover}
 			>
 				{iconOnly ? <Icon name="ArrowClockwise" /> : label}
 			</ApprovalActionButton>
 		);
+	const status = live ? "status" : undefined;
 	let body: ReactNode = null;
-	if (form !== undefined && role === "toast")
+	if (form === undefined || role === "still") body = null;
+	else if (menu)
+		body = (
+			<div className="flex min-h-control w-full min-w-0 flex-wrap items-center gap-x-xs px-2.5">
+				<span
+					id={id}
+					role={status}
+					className={`min-w-0 flex-auto py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] text-start text-body break-words ${MUTED}`}
+				>
+					<bdi>{copy}</bdi>
+				</span>
+				<BaseMenu.Item
+					render={
+						<ApprovalActionButton variant="secondary" size="sm" busy={busy} busyLabel="Loading…">
+							{label}
+						</ApprovalActionButton>
+					}
+					nativeButton
+					closeOnClick={false}
+					aria-describedby={id}
+					onClick={recover}
+				/>
+			</div>
+		);
+	else if (role === "toast")
 		body = (
 			<>
 				{button}
-				<span id={id} className="sr-only" role="status">
+				<span id={id} className="sr-only" role={hosted ? undefined : "status"}>
 					{copy}
 				</span>
 			</>
 		);
-	else if (form !== undefined && role === "speak" && banner)
+	else if (inline)
+	{
+		const lineClass = [
+			"flex w-full min-w-0 items-center gap-x-xs @container",
+			wrap ? " flex-wrap content-center gap-y-1 py-xs" : "",
+			card ? " self-stretch ps-md pe-sm rounded-card bg-surface-1 shadow-card-ring" : " px-sm",
+		].join("");
+		let clamp = "line-clamp-2 break-words";
+		if (tiny) clamp = "truncate";
+		else if (inFlow) clamp = "break-words";
 		body = (
-			<NoticeBanner keyline={null} className={form === "row" ? "w-full" : undefined} action={button}>
-				<span id={id} className="min-w-0" role="status">
-					{copy}
-				</span>
-			</NoticeBanner>
-		);
-	else if (form !== undefined && role === "speak")
-		body = (
-			<span
-				className={`flex w-full min-w-0 items-center gap-x-xs @container${height >= 88 ? " flex-wrap content-center gap-y-1 py-xs" : ""} px-sm`}
-			>
-				<span className={`flex min-w-0 items-center gap-x-xs ${height >= 88 ? "flex-auto" : "flex-1"}`}>
+			<span className={lineClass}>
+				<span ref={copyRef} className={`flex min-w-0 items-center gap-x-xs ${wrap ? "flex-auto" : "flex-1"}`}>
+					{card && (
+						<span
+							aria-hidden
+							className={`flex shrink-0 text-secondary ${height >= 56 ? "@max-[19rem]:hidden" : "@max-md:hidden"}`}
+						>
+							<Icon name="Info" />
+						</span>
+					)}
 					<span
 						id={id}
-						role="status"
-						title={copy}
-						className={`min-w-0 text-start text-body @max-md:text-footnote text-muted-as-secondary ${height < 40 ? "truncate" : "line-clamp-2 break-words"}`}
+						role={status}
+						{...(inFlow
+							? {}
+							:
+								{
+									title: copy,
+								})}
+						className={`min-w-0 text-start text-body @max-md:text-footnote ${card ? "text-primary" : MUTED} ${clamp}`}
 					>
 						<bdi>{copy}</bdi>
 					</span>
@@ -305,6 +499,35 @@ export function ChunkErrorView({
 				{button}
 			</span>
 		);
+	}
+	else
+	{
+		body = (
+			<NoticeBanner keyline={null} className={form === "row" ? "w-full" : undefined} action={button}>
+				<span id={id} className="min-w-0" role={status}>
+					{copy}
+				</span>
+			</NoticeBanner>
+		);
+	}
+	let overlayClass = "absolute inset-0 flex min-w-0 items-center justify-end";
+	if (compact) overlayClass = "min-w-0";
+	else if (menu)
+		overlayClass = `col-start-1 row-start-1 flex w-0 min-w-full self-start${box?.wholeMenu === true ? " py-1" : ""}`;
+	else if (form === "area") overlayClass = "absolute inset-x-0 top-0 min-w-0 p-md";
+	else if (inFlow) overlayClass = "col-start-1 row-start-1 flex w-0 min-w-full items-center";
+	else if (speak) overlayClass = "absolute inset-0 flex min-w-0 items-center";
+	else if (form === "row") overlayClass = "absolute inset-0 flex min-w-0 items-center justify-end px-sm";
+	const foldPlaceholder = compact || (menu && box?.wholeMenu === true && body !== null);
+	const kept = hasPlaceholder ? (
+		<div
+			aria-hidden
+			inert
+			className={`col-start-1 row-start-1 min-w-0 invisible${foldPlaceholder ? " h-0 overflow-hidden" : ""}`}
+		>
+			{placeholder}
+		</div>
+	) : null;
 	return (
 		<div
 			ref={rootRef}
@@ -312,16 +535,18 @@ export function ChunkErrorView({
 			data-chunk-error={state}
 			data-chunk-error-form={form}
 		>
-			{placeholder !== undefined && (
-				<div
-					aria-hidden
-					inert
-					className={`col-start-1 row-start-1 min-w-0 invisible${compact ? " h-0 overflow-hidden" : ""}`}
-				>
-					{placeholder}
+			{!menu && kept}
+			{standing.registered && role === "still" && store.marks && (
+				<div aria-hidden className="absolute inset-0 flex items-center justify-center">
+					<Icon name="WarningCircle" size="sm" className={MUTED} />
 				</div>
 			)}
-			{form !== undefined && body !== null && <div className={overlayClass(form, role)}>{body}</div>}
+			{body !== null && (
+				<div ref={overlayRef} className={overlayClass}>
+					{body}
+				</div>
+			)}
+			{menu && kept}
 		</div>
 	);
 }
@@ -332,12 +557,14 @@ export function InlineChunkError({
 	failed,
 	file,
 	placeholder,
+	within,
 	onRetry,
 }: {
 	state: ChunkErrorState;
 	failed?: string | undefined;
 	file?: string | undefined;
 	placeholder: ReactNode;
+	within?: "menu" | undefined;
 	onRetry: () => void;
 })
 {
@@ -349,6 +576,7 @@ export function InlineChunkError({
 			file={file}
 			busy={busy}
 			placeholder={placeholder}
+			within={within}
 			onRetry={onRetry}
 			onReload={() =>
 			{

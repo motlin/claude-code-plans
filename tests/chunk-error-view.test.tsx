@@ -3,13 +3,18 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {ChunkErrorView} from "../src/components/chunk-error-view";
+import {Menu as BaseMenu} from "@base-ui/react/menu";
+import type {ReactNode} from "react";
+
+import {ChunkErrorRegion, ChunkErrorView} from "../src/components/chunk-error-view";
+import {ChunkFailureToast} from "../src/components/chunk-failure-toast";
 import {deferredPane} from "../src/components/panes/deferred-pane";
 import {usePaneHost} from "../src/components/panes/pane-host-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {cdsButtonClass, type CdsButtonSize} from "../src/components/ui/cds-button";
+import {resetChunkErrorNotices} from "../src/lib/chunk-error-notices";
 import {CHUNK_ERROR_COPY, chunkErrorState, type ChunkErrorState} from "../src/lib/chunk-error-state";
 import {browserStaleChunkDeps, STALE_CHUNK_RELOAD_KEY} from "../src/lib/stale-chunk-reload";
 import {installLocalStorage} from "./fake-storage";
@@ -134,6 +139,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	unregister();
+	resetChunkErrorNotices();
 	cleanup();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -723,21 +729,9 @@ describe("ChunkErrorView row and control forms", () =>
 		);
 	});
 
-	it("speaks from the latest view of a failed file, keeps earlier ones still, and raises a toast for a control", () =>
+	it("groups views of a failed file per region and layer: the first visible view speaks, marks keep the rest quiet, and quiet controls draw a warning mark", () =>
 	{
-		const toasts: ToastOptions[] = [];
-		const aborted: string[] = [];
-		const toast = (options: ToastOptions) =>
-		{
-			toasts.push(options);
-			options.signal?.addEventListener("abort", () =>
-			{
-				aborted.push(options.message);
-			});
-		};
 		const file = "https://example.com/assets/links.js";
-		size.width = 300;
-		size.height = 28;
 		const view = (key: string) => (
 			<div key={key} data-view={key}>
 				<ChunkErrorView
@@ -749,71 +743,329 @@ describe("ChunkErrorView row and control forms", () =>
 				/>
 			</div>
 		);
-		const {rerender, unmount} = render(<ToastContext value={toast}>{view("first")}</ToastContext>);
-		rerender(
-			<ToastContext value={toast}>
-				{view("first")}
-				{view("second")}
-			</ToastContext>,
-		);
-		const rows = ["first", "second"].map((key) =>
+		function standing(key: string)
 		{
-			const root = document.querySelector(`[data-view=${key}] [data-chunk-error]`);
+			const root = document.querySelector(`[data-view=${key}] [data-chunk-error]`)!;
 			return {
-				key,
-				speaks: overlay(root)?.overlay !== null,
+				copy: root.querySelector("bdi, .sr-only")?.textContent ?? null,
+				live: root.querySelector("[role=status]") !== null,
+				mark: [...root.children].some(
+					(child) => child.className === "absolute inset-0 flex items-center justify-center",
+				),
 			};
-		});
-		unmount();
-		size.width = 120;
-		size.height = 24;
-		const control = render(
-			<ToastContext value={toast}>
-				<ChunkErrorView
-					state="retry"
-					failed="Couldn’t load the terminal."
-					file={file}
-					placeholder={<p>Loading links…</p>}
-					onRetry={noop}
-					onReload={noop}
-				/>
-			</ToastContext>,
-		);
-		const raised = toasts.map(({message, kind, durationMs, uniqueKey}) => (
+		}
+		function scene(build: (views: readonly ReactNode[]) => ReactNode, keys: readonly string[], controlKey?: string)
 		{
-			message,
-			kind,
-			durationMs,
-			uniqueKey,
-		}));
-		control.unmount();
+			size.width = 300;
+			size.height = 40;
+			const {rerender, unmount} = render(build(keys.map(view)));
+			if (controlKey !== undefined)
+			{
+				size.width = 120;
+				size.height = 24;
+				rerender(build([...keys, controlKey].map(view)));
+			}
+			const result = Object.fromEntries(
+				[...keys, ...(controlKey === undefined ? [] : [controlKey])].map((key) => [key, standing(key)]),
+			);
+			unmount();
+			return result;
+		}
+		const speaking =
+		{
+			copy: "Couldn’t load this.",
+			live: true,
+			mark: false,
+		};
+		const quiet =
+		{
+			copy: null,
+			live: false,
+			mark: false,
+		};
 		expect(
 			{
-				rows,
+				plain: scene((views) => <>{views}</>, ["first", "second"]),
+				unmarked: scene(
+					(views) => <ChunkErrorRegion marks={false}>{views}</ChunkErrorRegion>,
+					["first", "second"],
+				),
+				marked: scene((views) => <ChunkErrorRegion>{views}</ChunkErrorRegion>, ["first", "second"], "control"),
+				layered: scene(
+					([page, portal]) => (
+						<ChunkErrorRegion marks={false}>
+							{page}
+							<div data-cds-portal="">{portal}</div>
+						</ChunkErrorRegion>
+					),
+					["page", "portal"],
+				),
+			},
+		).toStrictEqual(
+			{
+				plain:
+				{
+					first: speaking,
+					second: speaking,
+				},
+				unmarked:
+				{
+					first: speaking,
+					second: quiet,
+				},
+				marked:
+				{
+					first: speaking,
+					second:
+					{
+						...speaking,
+						live: false,
+					},
+					control:
+					{
+						...quiet,
+						mark: true,
+					},
+				},
+				layered:
+				{
+					page: speaking,
+					portal: speaking,
+				},
+			},
+		);
+	});
+
+	it("hands control-sized copy to the page's one persistent chunk-failure toast, which retries every view and stays closed for a known file", () =>
+	{
+		const raised: unknown[] = [];
+		const aborted: string[] = [];
+		let latest: ToastOptions | undefined;
+		const toast = (options: ToastOptions) =>
+		{
+			latest = options;
+			raised.push(
+				{
+					message: options.message,
+					kind: options.kind,
+					durationMs: options.durationMs,
+					uniqueKey: options.uniqueKey,
+					action: options.action?.label,
+				},
+			);
+			options.signal?.addEventListener("abort", () =>
+			{
+				aborted.push(options.message);
+			});
+		};
+		const retried: string[] = [];
+		size.width = 120;
+		size.height = 24;
+		const control = (key: string, failed?: string) => (
+			<ChunkErrorView
+				key={key}
+				state="retry"
+				failed={failed}
+				file={`https://example.com/assets/${key}.js`}
+				placeholder={<p>Loading…</p>}
+				onRetry={() =>
+				{
+					retried.push(key);
+				}}
+				onReload={noop}
+			/>
+		);
+		const page = (...views: ReactNode[]) => (
+			<ToastContext value={toast}>
+				<ChunkFailureToast />
+				{views}
+			</ToastContext>
+		);
+		const {rerender, unmount} = render(page(control("terminal", "Couldn’t load the terminal.")));
+		const soleCopy = document.querySelector(".sr-only");
+		const sole =
+		{
+			role: soleCopy?.getAttribute("role") ?? null,
+			text: soleCopy?.textContent,
+		};
+		rerender(page(control("terminal", "Couldn’t load the terminal."), control("links")));
+		act(() =>
+		{
+			latest?.action?.onAction();
+		});
+		act(() =>
+		{
+			latest?.onClose?.();
+		});
+		const afterClose = raised.length;
+		rerender(page(control("terminal", "Couldn’t load the terminal.")));
+		const closedForKnown = raised.length === afterClose;
+		rerender(page(control("terminal", "Couldn’t load the terminal."), control("diff")));
+		unmount();
+		expect(
+			{
+				sole,
 				raised,
+				retried,
+				closedForKnown,
 				aborted,
 			},
 		).toStrictEqual(
 			{
-				rows: [
-					{
-						key: "first",
-						speaks: false,
-					},
-					{
-						key: "second",
-						speaks: true,
-					},
-				],
+				sole:
+				{
+					role: null,
+					text: "Couldn’t load the terminal.",
+				},
 				raised: [
 					{
 						message: "Couldn’t load the terminal.",
-						kind: "warning",
+						kind: "success",
 						durationMs: null,
-						uniqueKey: `chunk-error:${file}`,
+						uniqueKey: "chunk-failure",
+						action: "Retry",
+					},
+					{
+						message: "Couldn’t load part of this page.",
+						kind: "success",
+						durationMs: null,
+						uniqueKey: "chunk-failure",
+						action: "Retry",
+					},
+					{
+						message: "Couldn’t load part of this page.",
+						kind: "success",
+						durationMs: null,
+						uniqueKey: "chunk-failure",
+						action: "Retry",
 					},
 				],
-				aborted: ["Couldn’t load the terminal."],
+				retried: ["terminal", "links"],
+				closedForKnown: true,
+				aborted: [
+					"Couldn’t load the terminal.",
+					"Couldn’t load part of this page.",
+					"Couldn’t load part of this page.",
+				],
+			},
+		);
+	});
+
+	it("draws the within=menu row with a Retry menu item that keeps the menu open, folding the placeholder when it fills the menu", () =>
+	{
+		size.width = 300;
+		size.height = 28;
+		const retry = vi.fn<() => void>();
+		render(
+			<BaseMenu.Root open>
+				<BaseMenu.Portal>
+					<BaseMenu.Positioner>
+						<BaseMenu.Popup>
+							<ChunkErrorView
+								state="retry"
+								within="menu"
+								placeholder={<p>Loading items…</p>}
+								onRetry={retry}
+								onReload={noop}
+							/>
+						</BaseMenu.Popup>
+					</BaseMenu.Positioner>
+				</BaseMenu.Portal>
+			</BaseMenu.Root>,
+		);
+		const root = document.querySelector("[data-chunk-error]")!;
+		const item = screen.getByRole(
+			"menuitem",
+			{
+				name: "Retry",
+			},
+		);
+		fireEvent.click(item);
+		expect(
+			{
+				children: [...root.children].map((child) => child.className),
+				row: root.querySelector(":scope > div > div")?.className,
+				copy: item.getAttribute("aria-describedby") === root.querySelector("[role=status]")?.id,
+				text: root.querySelector("[role=status]")?.textContent,
+				retries: retry.mock.calls.length,
+				open: screen.queryByRole("menu") !== null,
+			},
+		).toStrictEqual(
+			{
+				children: [
+					"col-start-1 row-start-1 flex w-0 min-w-full self-start py-1",
+					"col-start-1 row-start-1 min-w-0 invisible h-0 overflow-hidden",
+				],
+				row: "flex min-h-control w-full min-w-0 flex-wrap items-center gap-x-xs px-2.5",
+				copy: true,
+				text: "Couldn’t load this.",
+				retries: 1,
+				open: true,
+			},
+		);
+	});
+
+	it("falls back from a tall row's Banner to an inline card when the Banner overflows its box", () =>
+	{
+		size.width = 400;
+		size.height = 60;
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement)
+		{
+			return this.getAttribute("data-cds") === "Banner" ? 80 : size.height;
+		});
+		render(<ChunkErrorView state="retry" placeholder={<p>Loading links…</p>} onRetry={noop} onReload={noop} />);
+		expect(overlay()?.overlay).toStrictEqual(
+			{
+				tag: "div",
+				className: "absolute inset-0 flex min-w-0 items-center",
+				children: [
+					{
+						tag: "span",
+						className:
+							"flex w-full min-w-0 items-center gap-x-xs @container self-stretch ps-md pe-sm rounded-card bg-surface-1 shadow-card-ring",
+						children: [
+							{
+								tag: "span",
+								className: "flex min-w-0 items-center gap-x-xs flex-1",
+								children: [
+									{
+										tag: "span",
+										className: "flex shrink-0 text-secondary @max-[19rem]:hidden",
+										children: [
+											expect.objectContaining(
+												{
+													tag: "svg",
+												},
+											),
+										],
+									},
+									{
+										tag: "span",
+										className:
+											"min-w-0 text-start text-body @max-md:text-footnote text-primary line-clamp-2 break-words",
+										role: "status",
+										title: "Couldn’t load this.",
+										children: [
+											{
+												tag: "bdi",
+												className: "",
+												text: "Couldn’t load this.",
+											},
+										],
+									},
+								],
+							},
+							{
+								button: "Retry",
+								size: "sm",
+								extra: "shrink-0",
+								label: null,
+								describedByCopy: true,
+								icon: false,
+							},
+						],
+					},
+				],
 			},
 		);
 	});

@@ -18,6 +18,7 @@ import {SESSION_UNDO} from "../lib/session-undo";
 import {toAriaKeyShortcuts} from "../lib/shortcuts/format";
 import {isEditableTarget} from "../lib/shortcuts/match";
 import {SessionUndoHost} from "./session-undo-host";
+import {ChunkFailureToast} from "./chunk-failure-toast";
 import {Shortcut} from "./ui/shortcut";
 import {ToastContext, type ToastKind, type ToastOptions} from "./toast-context";
 
@@ -302,6 +303,7 @@ export function ToastProvider({
 		<ToastContext.Provider value={toast}>
 			{children}
 			{SESSION_UNDO && <SessionUndoHost />}
+			<ChunkFailureToast />
 			<div
 				data-cds="Toast"
 				data-position="bottom-right"
