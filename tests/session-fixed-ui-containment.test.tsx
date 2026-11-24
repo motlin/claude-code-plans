@@ -352,6 +352,11 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		).parentElement;
 		// The dock column sits in upstream's overflow column, which the dock's wrapper holds.
 		const overflowColumn = dockColumn?.parentElement;
+		// Upstream bounds its chat column with a min-h-0 flex parent; locally the sticky footer caps at the scrollport.
+		const boundTokens = (element: Element | null | undefined) =>
+			[...(element?.classList ?? [])].filter((token) =>
+				/^(flex|flex-col|min-h-0|max-h-.*|shrink-0|not-has-\[\.epitaxy-approval-card\]:shrink-0)$/.test(token),
+			);
 
 		expect(
 			{
@@ -361,14 +366,28 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 				footerBleed: [...(overflowColumn?.parentElement?.parentElement?.classList ?? [])].filter((token) =>
 					/^(sm:)?-mx-/.test(token),
 				),
+				bound:
+				{
+					dockColumn: boundTokens(dockColumn),
+					overflowColumn: boundTokens(overflowColumn),
+					dockWrapper: boundTokens(overflowColumn?.parentElement),
+					footer: boundTokens(overflowColumn?.parentElement?.parentElement),
+				},
 			},
 		).toStrictEqual(
 			{
 				topFade: null,
 				transcriptBleed:
 					"flex-1 epitaxy-transcript-typography [--chat-card-bump:0px] [--chat-turn-gap:calc(var(--spacing)*5)]! compact:[--chat-turn-gap:calc(var(--spacing)*4)]!",
-				dockWrapper: "",
+				dockWrapper: "flex min-h-0 flex-col",
 				footerBleed: [],
+				bound:
+				{
+					dockColumn: ["flex", "flex-col", "min-h-0", "not-has-[.epitaxy-approval-card]:shrink-0"],
+					overflowColumn: ["flex", "min-h-0", "flex-col"],
+					dockWrapper: ["flex", "min-h-0", "flex-col"],
+					footer: ["shrink-0", "flex", "max-h-(--session-scrollport-height)", "flex-col"],
+				},
 			},
 		);
 	});

@@ -5,7 +5,9 @@ import {useLayoutEffect, type RefObject} from "react";
  * both-edges` reserves one on each side) as `--scroll-gutter`, so content inside
  * can size itself from the scroller's full width. A `laneRef` element outside the
  * scroller (the session tile) also receives it as `--rail-row-lane`, upstream's
- * name for the lane the titlebar's end padding follows.
+ * name for the lane the titlebar's end padding follows. The scroller's visible height
+ * goes out as `--session-scrollport-height`, which caps the sticky composer dock
+ * inside it the way upstream's min-h-0 flex parent bounds its chat column.
  */
 export function useScrollGutterVar(ref: RefObject<HTMLElement | null>, laneRef?: RefObject<HTMLElement | null>): void
 {
@@ -15,8 +17,15 @@ export function useScrollGutterVar(ref: RefObject<HTMLElement | null>, laneRef?:
 		if (element === null) return undefined;
 		// The CSS falls back to 0px, so a scroller without gutters is never written to.
 		let current = "0px";
+		let height = "";
 		const measure = () =>
 		{
+			const nextHeight = `${element.clientHeight}px`;
+			if (nextHeight !== height)
+			{
+				height = nextHeight;
+				element.style.setProperty("--session-scrollport-height", height);
+			}
 			const gutter = `${(element.offsetWidth - element.clientWidth) / 2}px`;
 			if (gutter === current) return;
 			current = gutter;

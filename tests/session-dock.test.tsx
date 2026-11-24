@@ -233,7 +233,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		).toStrictEqual(
 			{
 				columnClassName:
-					"chat-dock-column relative flex flex-col gap-1.5 comfortable:gap-2 [&>*]:shrink-0 [&_.epitaxy-approval-card]:shrink supports-[flex-basis:content]:[&_.epitaxy-approval-card]:basis-[content] supports-[flex-basis:content]:[&_.epitaxy-approval-card]:h-[var(--approval-dock-floor,144px)] [.epitaxy-chat-panel_&]:[@container_tile-slot_(max-width:500px)]:[--approval-dock-floor:208px]",
+					"chat-dock-column relative flex flex-col min-h-0 not-has-[.epitaxy-approval-card]:shrink-0 gap-1.5 comfortable:gap-2 [&>*]:shrink-0 [&_.epitaxy-approval-card]:shrink supports-[flex-basis:content]:[&_.epitaxy-approval-card]:basis-[content] supports-[flex-basis:content]:[&_.epitaxy-approval-card]:h-[var(--approval-dock-floor,144px)] [.epitaxy-chat-panel_&]:[@container_tile-slot_(max-width:500px)]:[--approval-dock-floor:208px]",
 				pillPositioning: [
 					["absolute", true],
 					["bottom-full", true],

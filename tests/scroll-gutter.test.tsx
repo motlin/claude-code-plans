@@ -27,21 +27,24 @@ function Scroller()
 
 describe("scroll gutter", () =>
 {
-	it("publishes each edge's scrollbar gutter as --scroll-gutter, and on the tile as --rail-row-lane for the titlebar", () =>
+	it("publishes each edge's scrollbar gutter as --scroll-gutter, on the tile as --rail-row-lane for the titlebar, and the scrollport's height as --session-scrollport-height for the sticky dock's cap", () =>
 	{
 		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(752);
 		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(730);
+		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(412);
 		const {getByTestId} = render(<Scroller />);
 
 		expect(
 			{
 				scroller: getByTestId("scroller").style.getPropertyValue("--scroll-gutter"),
 				tile: getByTestId("tile").style.getPropertyValue("--rail-row-lane"),
+				height: getByTestId("scroller").style.getPropertyValue("--session-scrollport-height"),
 			},
 		).toStrictEqual(
 			{
 				scroller: "11px",
 				tile: "11px",
+				height: "412px",
 			},
 		);
 	});

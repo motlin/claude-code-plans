@@ -1,4 +1,4 @@
-import {SESSION_FOOTER_CLASS} from "./dock-tokens";
+import {SESSION_DOCK_WRAPPER_CLASS, SESSION_FOOTER_CLASS} from "./dock-tokens";
 import {useOpenCustomize} from "./customize/open-customize";
 import {SessionSkeleton} from "./session-skeleton";
 import {SessionNotFound} from "./session-unavailable";
@@ -3021,7 +3021,9 @@ function SessionView({
 											<>
 												{/* Sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript */}
 												<div data-session-footer className={SESSION_FOOTER_CLASS}>
-													<div className={!chromeHidden && sessionDirectory ? "pt-2" : ""}>
+													<div
+														className={`${SESSION_DOCK_WRAPPER_CLASS}${!chromeHidden && sessionDirectory ? " pt-2" : ""}`}
+													>
 														<ComposerNoticeProvider>
 															<SessionDock
 																anchorRef={scrollAnchorRef}

@@ -11,17 +11,22 @@
 export const SESSION_TILE_CLASS =
 	"epitaxy-chat-panel @container flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-r7 bg-surface-2 shadow-panel-sm";
 
-/** The session's sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript. */
+/**
+ * The session's sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript. It
+ * caps at the scrollport's height (`useScrollGutterVar`), standing in for upstream's min-h-0 flex parent, so the dock
+ * column below it can overflow and scroll.
+ */
 export const SESSION_FOOTER_CLASS =
-	"sticky bottom-0 z-10 shrink-0 pb-[var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px))] bg-surface-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-b before:from-transparent before:to-surface-2";
+	"sticky bottom-0 z-10 shrink-0 flex max-h-(--session-scrollport-height) flex-col pb-[var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px))] bg-surface-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-b before:from-transparent before:to-surface-2";
 
 /**
  * The session dock's column, which the composer and its strips stack in. A docked approval card is the one child
  * that shrinks, down to upstream's 144px floor (208px in a tile at most 500px wide). Upstream's live dock column
- * carries no vh-max-420 tokens (2026-11-22).
+ * carries no vh-max-420 tokens (2026-11-22). Like upstream's dock (`PW`) it is min-h-0, and only a dock holding a card
+ * shrinks.
  */
 export const SESSION_DOCK_COLUMN_CLASS =
-	"chat-dock-column relative flex flex-col gap-1.5 comfortable:gap-2 [&>*]:shrink-0 [&_.epitaxy-approval-card]:shrink supports-[flex-basis:content]:[&_.epitaxy-approval-card]:basis-[content] supports-[flex-basis:content]:[&_.epitaxy-approval-card]:h-[var(--approval-dock-floor,144px)] [.epitaxy-chat-panel_&]:[@container_tile-slot_(max-width:500px)]:[--approval-dock-floor:208px]";
+	"chat-dock-column relative flex flex-col min-h-0 not-has-[.epitaxy-approval-card]:shrink-0 gap-1.5 comfortable:gap-2 [&>*]:shrink-0 [&_.epitaxy-approval-card]:shrink supports-[flex-basis:content]:[&_.epitaxy-approval-card]:basis-[content] supports-[flex-basis:content]:[&_.epitaxy-approval-card]:h-[var(--approval-dock-floor,144px)] [.epitaxy-chat-panel_&]:[@container_tile-slot_(max-width:500px)]:[--approval-dock-floor:208px]";
 
 /**
  * Upstream's chat column (`jW`) around the dock: while the dock overflows it (`data-column-overflows`, set by
@@ -29,6 +34,9 @@ export const SESSION_DOCK_COLUMN_CLASS =
  */
 export const SESSION_DOCK_OVERFLOW_CLASS =
 	"relative flex min-h-0 flex-col u-hidden-scrollbar scroll-pt-2 scroll-pb-14 data-[column-overflows]:pointer-events-auto data-[column-overflows]:-mb-2 data-[column-overflows]:flex-col-reverse data-[column-overflows]:overflow-x-hidden data-[column-overflows]:overflow-y-auto data-[column-overflows]:pb-2";
+
+/** The sticky footer's wrapper around the dock: passes the footer's cap down to the overflow column. */
+export const SESSION_DOCK_WRAPPER_CLASS = "flex min-h-0 flex-col";
 
 /** The home composer's wrapper, inset from the tile's bottom like upstream's dock. */
 export const HOME_DOCK_CLASS = "pb-[var(--home-dock-bottom,24px)]";

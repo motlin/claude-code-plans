@@ -38,7 +38,14 @@ import
 	USAGE_RING_CLASS,
 	USAGE_RING_WRAPPER_CLASS,
 } from "./composer-tokens";
-import {HOME_DOCK_CLASS, SESSION_DOCK_COLUMN_CLASS, SESSION_FOOTER_CLASS, SESSION_TILE_CLASS} from "./dock-tokens";
+import
+{
+	HOME_DOCK_CLASS,
+	SESSION_DOCK_COLUMN_CLASS,
+	SESSION_DOCK_WRAPPER_CLASS,
+	SESSION_FOOTER_CLASS,
+	SESSION_TILE_CLASS,
+} from "./dock-tokens";
 import {fallbackShellFor} from "./fallback-shell";
 
 const NAV_ROW_CLASS =
@@ -411,7 +418,7 @@ export function AppShellFallback({
 									<SessionSkeleton />
 								</div>
 								<div className={SESSION_FOOTER_CLASS}>
-									<div className="pt-2">
+									<div className={`${SESSION_DOCK_WRAPPER_CLASS} pt-2`}>
 										<div className={SESSION_DOCK_COLUMN_CLASS}>
 											<FallbackComposer placeholder="Type / for commands" chin={labels} />
 										</div>
