@@ -61,8 +61,8 @@ const LAYOUT_BUTTON_CLASS =
 const LAYOUT_BUTTON_FILL_CLASS =
 	"absolute inset-0 -z-[1] rounded-[inherit] btn-squish group-hover/btn:bg-fill-button-ghost-hover group-aria-pressed/btn:bg-fill-button-ghost-hover";
 
-/** Upstream's cds Menu separator between the Move to section and the Expand row (no `--cds-border-line-muted` locally). */
-const SEPARATOR_CLASS = "mx-2.5 my-1 h-px bg-border";
+/** Upstream's cds Menu separator between the Move to section and the Expand row. */
+const SEPARATOR_CLASS = "mx-2.5 my-1 h-px bg-border-line-muted";
 
 /**
  * Upstream `Xn`, the Expand / Collapse menu row: 28px tall (local `--cds-h-control` is 2rem, so upstream's

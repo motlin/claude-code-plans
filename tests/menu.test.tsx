@@ -280,7 +280,7 @@ describe("Menu", () =>
 					},
 					() => densityClasses,
 				),
-				separator: "mx-2.5 my-1 h-px bg-border",
+				separator: "mx-2.5 my-1 h-px bg-border-line-muted",
 				expanded: "true",
 			},
 		);

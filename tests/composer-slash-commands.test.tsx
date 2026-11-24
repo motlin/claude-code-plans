@@ -2121,7 +2121,7 @@ describe("Composer slash commands", () =>
 		).toStrictEqual([
 			"px-2 py-1 text-[12px]/[15px] font-medium text-ink-muted whitespace-pre-line",
 			// Upstream's separator dropped its compact:mx-2 variant on 2026-11-01: 10px at every density.
-			"mx-2.5 my-1 h-px bg-border",
+			"mx-2.5 my-1 h-px bg-border-line-muted",
 			"",
 		]);
 		expect(screen.getByTestId("slash-loading-row").querySelector('[aria-hidden="true"] > div')?.className).toBe(
@@ -2542,7 +2542,7 @@ describe("Composer slash commands", () =>
 			expect(children.map((child) => (child.role === "menuitem" ? child.text : child))).toStrictEqual([
 				"model",
 				{
-					className: "mx-2.5 my-1 h-px bg-border",
+					className: "mx-2.5 my-1 h-px bg-border-line-muted",
 					role: null,
 					text: "",
 				},

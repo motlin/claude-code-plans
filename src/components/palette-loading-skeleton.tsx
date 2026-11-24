@@ -50,8 +50,8 @@ function Group({title, rows, offset}: {title: number; rows: number; offset: numb
  * Upstream `v8` (shared-19), the `command_palette` lazy entry's `loading` fallback: a view-shaped skeleton inside
  * the palette card while the palette module downloads. Compose is the 108px inset-field box and a 2-bar footer;
  * Search is the header, type-tabs strip, hairline, 440px empty-view body and a 3-bar footer (about the settled card).
- * Upstream's `h-control` is 28px (`h-7` here: local `--cds-h-control` is 2rem); local has no `--cds-border-line-muted`,
- * so its line colours stay on `border-border` / `bg-border`.
+ * Upstream's `h-control` is 28px (`h-7` here: local `--cds-h-control` is 2rem). The hairline is upstream's
+ * `--cds-border-line-muted`; the footer border stays on `border-border`.
  */
 export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVariant})
 {
@@ -99,7 +99,7 @@ export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVarian
 								</span>
 							))}
 						</div>
-						<div className="border-t-[length:var(--cds-toolbar-line,0px)] border-border h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border bg-clip-padding" />
+						<div className="border-t-[length:var(--cds-toolbar-line,0px)] border-[color:var(--color-border-line-muted)] h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border-line-muted bg-clip-padding" />
 					</div>
 					<div
 						aria-hidden="true"

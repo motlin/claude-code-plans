@@ -129,7 +129,7 @@ describe("palette loading skeleton (upstream v8)", () =>
 							"height: 42.4px;",
 						),
 						node(
-							"border-t-[length:var(--cds-toolbar-line,0px)] border-border h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border bg-clip-padding",
+							"border-t-[length:var(--cds-toolbar-line,0px)] border-[color:var(--color-border-line-muted)] h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border-line-muted bg-clip-padding",
 							[],
 						),
 					]),

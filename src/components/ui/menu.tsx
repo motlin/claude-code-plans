@@ -1307,7 +1307,7 @@ export function MenuSubContent({
 export function MenuSeparator()
 {
 	const sizing = useMenuSizing();
-	return <BaseMenu.Separator className={`${sizing.separator} my-1 h-px bg-border`} />;
+	return <BaseMenu.Separator className={`${sizing.separator} my-1 h-px bg-border-line-muted`} />;
 }
 
 export function MenuLabel({

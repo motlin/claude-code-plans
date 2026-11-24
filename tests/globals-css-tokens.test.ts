@@ -574,3 +574,32 @@ describe("font-semibold weight (upstream .font-semibold → --cds-font-weight-he
 		);
 	});
 });
+
+describe("border-line-muted token (upstream --cds-border-line-muted, wash-ink at 10%)", () =>
+{
+	it("maps the utility onto the upstream variable and defines the light and dark values", () =>
+	{
+		expect(
+			{
+				theme: tokens(block("@theme inline"), ["--color-border-line-muted"]),
+				light: tokens(block(":root"), ["--upstream-border-line-muted"]),
+				dark: tokens(block(".dark"), ["--upstream-border-line-muted"]),
+			},
+		).toStrictEqual(
+			{
+				theme:
+				{
+					"--color-border-line-muted": "var(--upstream-border-line-muted)",
+				},
+				light:
+				{
+					"--upstream-border-line-muted": "#0000001a",
+				},
+				dark:
+				{
+					"--upstream-border-line-muted": "#ffffff1a",
+				},
+			},
+		);
+	});
+});

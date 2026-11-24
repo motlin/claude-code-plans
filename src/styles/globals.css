@@ -347,6 +347,7 @@ html[data-interface-font="dyslexic"]
 	--color-checkbox-edge-hover: var(--checkbox-edge-hover, var(--upstream-border-strong));
 	--color-seam: var(--upstream-seam);
 	--color-border-line: var(--upstream-border-line);
+	--color-border-line-muted: var(--upstream-border-line-muted);
 	--color-badge-line: var(--badge-line);
 
 	/* Semantic colors */
@@ -688,6 +689,8 @@ html[data-interface-font="dyslexic"]
 	/* Upstream's line-mode tile dividers: --cds-fizzy-lake-color-seam (vertical) and --cds-border-line (horizontal), read live 2026-10-30. */
 	--upstream-seam: #0000001a;
 	--upstream-border-line: #0000001f;
+	/* Upstream --cds-border-line-muted: color-mix(--cds-wash-ink 10%), menu separators and the palette hairline. */
+	--upstream-border-line-muted: #0000001a;
 
 	/* Semantic colors */
 	--danger-000: hsl(0 58.6% 34.1%);
@@ -1102,6 +1105,7 @@ html[data-interface-font="dyslexic"]
 	--upstream-border-strong: hsl(0 0% 100% / 0.2);
 	--upstream-seam: #ffffff1a;
 	--upstream-border-line: #ffffff1f;
+	--upstream-border-line-muted: #ffffff1a;
 
 	/* Semantic colors */
 	--danger-000: hsl(0 98.4% 75.1%);
