@@ -9,6 +9,7 @@ import
 	type DiagramLightboxStore,
 	useDiagramLightbox,
 } from "../lib/diagram-lightbox";
+import {ButtonGroup} from "./ui/button-group";
 import {Icon, type IconName} from "./ui/icon";
 import {DensityScope} from "./ui/density";
 import {GHOST_ICON_BUTTON, useDialogBandBodyClass} from "./ui/dialog-band";
@@ -137,21 +138,18 @@ function DiagramStage({
 
 function ZoomButton({label, icon, onClick}: {label: string; icon: IconName; onClick: () => void})
 {
-	// Upstream's cds ButtonGroup wraps each child in its own `div[data-cds-segment].contents`.
 	return (
-		<div data-cds-segment="" className="contents">
-			<button
-				type="button"
-				data-cds="Button"
-				data-cds-icon-only=""
-				data-cds-ghost=""
-				aria-label={label}
-				className={ZOOM_BUTTON_CLASS}
-				onClick={onClick}
-			>
-				<Icon name={icon} />
-			</button>
-		</div>
+		<button
+			type="button"
+			data-cds="Button"
+			data-cds-icon-only=""
+			data-cds-ghost=""
+			aria-label={label}
+			className={ZOOM_BUTTON_CLASS}
+			onClick={onClick}
+		>
+			<Icon name={icon} />
+		</button>
 	);
 }
 
@@ -202,12 +200,7 @@ export function DiagramLightbox({store}: {store: DiagramLightboxStore})
 		});
 	};
 	const actions: ReactNode = (
-		<div
-			data-cds="ButtonGroup"
-			role="group"
-			aria-label="Diagram zoom"
-			className="relative inline-flex w-fit shrink-0 items-stretch gap-xs"
-		>
+		<ButtonGroup label="Diagram zoom">
 			<ZoomButton
 				label="Zoom out"
 				icon="ZoomOut"
@@ -232,7 +225,7 @@ export function DiagramLightbox({store}: {store: DiagramLightboxStore})
 					zoomBy(ZOOM_STEP);
 				}}
 			/>
-		</div>
+		</ButtonGroup>
 	);
 	return (
 		<Dialog.Root

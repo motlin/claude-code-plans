@@ -14,6 +14,7 @@ import
 
 import type {PaneEdge} from "../../lib/pane-layout";
 import {pageIsRtl} from "../../lib/page-direction";
+import {ButtonGroup} from "../ui/button-group";
 import {Icon, type IconName} from "../ui/icon";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../ui/popover";
 import {Shortcut} from "../ui/shortcut";
@@ -165,7 +166,7 @@ interface LayoutButtonProps
 function LayoutButton({label, icon, active, onClick}: LayoutButtonProps)
 {
 	return (
-		<Tooltip content={label} side="top">
+		<Tooltip content={label} side="top" triggerIsChild>
 			<button
 				type="button"
 				aria-label={label}
@@ -192,14 +193,7 @@ function LayoutSection({label, children}: {label: string; children: ReactNode})
 				{label}
 			</div>
 			<div className="flex px-1">
-				<div
-					role="group"
-					data-cds="ButtonGroup"
-					aria-label={label}
-					className="relative inline-flex w-fit shrink-0 items-stretch gap-xs"
-				>
-					{children}
-				</div>
+				<ButtonGroup label={label}>{children}</ButtonGroup>
 			</div>
 		</div>
 	);

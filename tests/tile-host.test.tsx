@@ -1538,6 +1538,20 @@ describe("TileHost", () =>
 					.getAllByRole("group")
 					.flatMap((group) => within(group).getAllByRole("button"))
 					.map((button) => button.getAttribute("aria-label")),
+				// Upstream's cds ButtonGroup wraps each button in its own `div[data-cds-segment].contents`.
+				segments: [
+					...within(dialog).getByRole(
+						"group",
+						{
+							name: "Move to",
+						},
+					).children,
+				].map((child) => [
+					child.localName,
+					child.className,
+					(child as HTMLElement).dataset["cdsSegment"],
+					child.firstElementChild?.localName,
+				]),
 				separators: within(dialog).getAllByRole("separator").length,
 				row: layoutRow(dialog),
 				// Upstream's popup: bg-surface-popover with calc(--cds-radius + --cds-pad-xs) = 14px corners.
@@ -1570,6 +1584,12 @@ describe("TileHost", () =>
 				groups: ["Move to"],
 				pressed: ["Move to right"],
 				labels: ["Move to left", "Move to right", "Move to top", "Move to bottom"],
+				segments: [
+					["div", "contents", "", "button"],
+					["div", "contents", "", "button"],
+					["div", "contents", "", "button"],
+					["div", "contents", "", "button"],
+				],
 				separators: 1,
 				row:
 				{
