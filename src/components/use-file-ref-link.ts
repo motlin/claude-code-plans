@@ -132,6 +132,7 @@ export interface FileRefButtonProps
 	role: "button";
 	tabIndex: 0;
 	"data-file-ref": "";
+	"data-testid": "file-ref-link";
 	"data-file-path": string;
 	"data-file-line"?: number;
 	onClick: (event: MouseEvent) => void;
@@ -148,6 +149,7 @@ export function fileRefButtonProps(
 		role: "button",
 		tabIndex: 0,
 		"data-file-ref": "",
+		"data-testid": "file-ref-link",
 		"data-file-path": ref.path,
 		...(ref.line === undefined
 			? {}

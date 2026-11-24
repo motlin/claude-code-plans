@@ -861,7 +861,7 @@ describe("markdown links to files", () =>
 				},
 			),
 		).toBe(
-			'<p><span role="button" tabindex="0" class="prose-link" data-file-ref="" data-file-path="/repo/docs/guide.md">the guide</span></p>\n',
+			'<p><span role="button" tabindex="0" class="prose-link" data-file-ref="" data-testid="file-ref-link" data-file-path="/repo/docs/guide.md">the guide</span></p>\n',
 		);
 	});
 
@@ -875,7 +875,7 @@ describe("markdown links to files", () =>
 				},
 			),
 		).toBe(
-			'<p><span role="button" tabindex="0" class="prose-link" data-file-ref="" data-file-path="/repo/src/a.ts" data-file-line="12">a</span></p>\n',
+			'<p><span role="button" tabindex="0" class="prose-link" data-file-ref="" data-testid="file-ref-link" data-file-path="/repo/src/a.ts" data-file-line="12">a</span></p>\n',
 		);
 	});
 

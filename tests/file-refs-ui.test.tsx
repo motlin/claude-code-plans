@@ -401,7 +401,7 @@ describe("ProseMarkdown file refs", () =>
 			return found!;
 		});
 		expect(link.outerHTML).toBe(
-			`<span role="button" tabindex="0" class="prose-link" data-file-ref="" data-file-path="/repo/src/new.ts" data-file-line="3"><span data-inline-code="">src/new.ts:3</span></span>`,
+			`<span role="button" tabindex="0" class="prose-link" data-file-ref="" data-testid="file-ref-link" data-file-path="/repo/src/new.ts" data-file-line="3"><span data-inline-code="">src/new.ts:3</span></span>`,
 		);
 
 		vi.useFakeTimers();
@@ -812,7 +812,7 @@ describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 		const link = await userLink(container);
 
 		expect(bdis(container)).toStrictEqual([
-			`<bdi dir="ltr"><span role="button" tabindex="0" data-file-ref="" data-file-path="/repo/src/app.ts" data-file-line="3" class="${USER_LINK_CLASS}">src/app.ts:3</span></bdi>`,
+			`<bdi dir="ltr"><span role="button" tabindex="0" data-file-ref="" data-testid="file-ref-link" data-file-path="/repo/src/app.ts" data-file-line="3" class="${USER_LINK_CLASS}">src/app.ts:3</span></bdi>`,
 			USER_CODE("README.md"),
 			USER_CODE("npm run build"),
 		]);
@@ -1047,6 +1047,7 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 					role: "button",
 					tabindex: "0",
 					"data-file-ref": "",
+					"data-testid": "file-ref-link",
 					"data-file-path": "/repo/src/app.ts",
 					class: MENTION_LINK_CHIP_CLASS,
 				},
@@ -1204,6 +1205,7 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 					role: "button",
 					tabindex: "0",
 					"data-file-ref": "",
+					"data-testid": "file-ref-link",
 					"data-file-path": "/repo/docs",
 					class: MENTION_LINK_CHIP_CLASS,
 				},

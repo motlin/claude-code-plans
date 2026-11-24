@@ -144,6 +144,7 @@ function fileRefButtonOpen(ref: FileRef, escape: (value: string) => string): str
 		`tabindex="0"`,
 		`class="prose-link"`,
 		`${FILE_REF_ATTR}=""`,
+		`data-testid="file-ref-link"`,
 		`data-file-path="${escape(ref.path)}"`,
 		...(ref.line === undefined ? [] : [`data-file-line="${ref.line}"`]),
 		...(ref.endLine === undefined ? [] : [`data-file-end-line="${ref.endLine}"`]),
