@@ -23,7 +23,6 @@ import
 
 import {projectsQueryOptions} from "../../lib/api/projects";
 import {requestHomeComposerFocus, requestHomeLaunchFolder} from "../../lib/home-composer-focus";
-import {useSecondaryAiTitle} from "../../hooks/use-secondary-ai-title";
 import type {SidebarDragRowProps} from "../../hooks/use-sidebar-drag";
 import {startSessionSwitchJourney} from "../../lib/perf/field-journeys";
 import {prEntries, type PrEntry} from "../../lib/pr-entries";
@@ -1334,7 +1333,6 @@ function SessionRowLink({
 	const selection = useSidebarSelection();
 	const multiSelected = selection?.selectedIds.includes(row.sessionId) === true;
 	const title = row.title.trim() || UNTITLED_SESSION_TITLE;
-	const aiTitle = useSecondaryAiTitle(title, row.session.aiTitle);
 	const {settings} = useSettings();
 	const blocked = row.bucket === "blocked";
 	const attention = useRowAttention(row.session, selected);
@@ -1391,7 +1389,6 @@ function SessionRowLink({
 		<SessionHoverCard
 			sessionId={row.sessionId}
 			title={title}
-			aiTitle={aiTitle}
 			summary={row.session.summary ?? null}
 			blocked={blocked}
 			render={<div />}

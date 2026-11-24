@@ -296,8 +296,7 @@ describe("DensityScope on a coarse pointer", () =>
 							sessionId="s1"
 							title="Ship it"
 							summary="Shipped the rail"
-							aiTitle={null}
-							blocked={false}
+							blocked
 							render={<div data-testid="row" />}
 						>
 							Ship it
@@ -408,8 +407,7 @@ describe("portals inherit their opener's density", () =>
 							sessionId="s1"
 							title="Ship it"
 							summary="Shipped the rail"
-							aiTitle={null}
-							blocked={false}
+							blocked
 							render={<div data-testid="row" />}
 						>
 							Ship it

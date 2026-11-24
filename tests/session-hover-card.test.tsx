@@ -330,88 +330,48 @@ describe("SessionHoverCard timing and shell", () =>
 		);
 	});
 
-	it("opens a 340px summary card for other rows after 500ms, and closes 200ms after leaving", async () =>
+	it("closes the awaiting card 200ms after the pointer leaves", async () =>
+	{
+		renderCard(
+			{
+				title: "Pick a DB",
+				summary: null,
+				blocked: true,
+			},
+			{
+				pendingQuestion: QUESTION,
+				writable: true,
+			},
+		);
+		hover();
+		await advance(400);
+		leave();
+		await advance(150);
+		const stillOpen = card() !== null;
+		await advance(100);
+
+		expect(
+			{
+				stillOpen,
+				closed: card(),
+			},
+		).toStrictEqual(
+			{
+				stillOpen: true,
+				closed: null,
+			},
+		);
+	});
+
+	// Upstream shared-68 `uO`: bF is disabled unless the row awaits input (or the peek gate, off for users), so a
+	// summarised idle row shows no card, like a plain Completed one.
+	it("shows no card for a row that isn't awaiting input, even with a summary", async () =>
 	{
 		renderCard(
 			{
 				sessionId: "done-1",
 				title: "Refactor parser",
 				summary: "Split the tokenizer out.",
-				blocked: false,
-			},
-		);
-		hover();
-		await advance(499);
-		const early = card();
-		await advance(1);
-		const opened =
-		{
-			kind: card()?.getAttribute("data-kind"),
-			width: card()
-				?.className.split(" ")
-				.filter((c) => c.startsWith("[--preview-card")),
-			title: text("[data-card-title]"),
-			summary: text("[data-card-summary]"),
-		};
-		leave();
-		await advance(150);
-		const stillOpen = card() !== null;
-
-		expect(
-			{
-				early,
-				opened,
-				stillOpen,
-			},
-		).toStrictEqual(
-			{
-				early: null,
-				opened:
-				{
-					kind: "other",
-					width: ["[--preview-card-min-w:340px]", "[--preview-card-max-w:340px]"],
-					title: "Refactor parser",
-					summary: "Split the tokenizer out.",
-				},
-				stillOpen: true,
-			},
-		);
-	});
-
-	it("shows the AI title as a muted line under a renamed title", async () =>
-	{
-		renderCard(
-			{
-				sessionId: "done-1",
-				title: "claude.ai",
-				aiTitle: "Parallel do-task workstreams",
-				summary: null,
-				blocked: false,
-			},
-		);
-		hover();
-		await advance(500);
-
-		expect(
-			{
-				title: text("[data-card-title]"),
-				aiTitle: text("[data-card-ai-title]"),
-			},
-		).toStrictEqual(
-			{
-				title: "claude.ai",
-				aiTitle: "Parallel do-task workstreams",
-			},
-		);
-	});
-
-	it("shows no card for a row with nothing to summarise, as upstream's plain Completed rows", async () =>
-	{
-		renderCard(
-			{
-				sessionId: "done-1",
-				title: "Refactor parser",
-				summary: null,
 				blocked: false,
 			},
 		);
@@ -434,39 +394,22 @@ describe("SessionHoverCard row-card context", () =>
 		{
 			name: "a Needs input row",
 			summary: null,
-			aiTitle: null,
 			blocked: true,
 			live: "true",
 		},
 		{
-			name: "a row with a summary",
+			name: "a summarised idle row",
 			summary: "Shipped the parser.",
-			aiTitle: null,
-			blocked: false,
-			live: "true",
-		},
-		{
-			name: "a row with only an AI title",
-			summary: null,
-			aiTitle: "Parser work",
-			blocked: false,
-			live: "true",
-		},
-		{
-			name: "a row with nothing to show",
-			summary: null,
-			aiTitle: null,
 			blocked: false,
 			live: "false",
 		},
-	])("tells $name's children the card is live: $live", ({summary, aiTitle, blocked, live}) =>
+	])("tells $name's children the card is live: $live", ({summary, blocked, live}) =>
 	{
 		render(
 			<SessionHoverCard
 				sessionId={SESSION_ID}
 				title="Row"
 				summary={summary}
-				aiTitle={aiTitle}
 				blocked={blocked}
 				render={<div data-testid="row" />}
 			>

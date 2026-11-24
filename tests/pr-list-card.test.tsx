@@ -398,7 +398,7 @@ function Row({children}: {children: ReactNode})
 				sessionId="s1"
 				title="Row title"
 				summary="What the session did"
-				blocked={false}
+				blocked
 				render={<div data-testid="row" />}
 			>
 				{children}

@@ -3734,32 +3734,8 @@ describe("SessionGroups hover cards", () =>
 		});
 	}
 
-	it("previews a completed row's title and summary", async () =>
-	{
-		const {container} = await renderGroups([
-			{
-				...session("d1", "Completed newest", "done", 5),
-				summary: "Shipped the parser.",
-			},
-		]);
-		const card = await hoverRow(container, "Completed newest");
-		expect(
-			{
-				kind: card.getAttribute("data-kind"),
-				title: card.querySelector("[data-card-title]")?.textContent,
-				summary: card.querySelector("[data-card-summary]")?.textContent,
-			},
-		).toStrictEqual(
-			{
-				kind: "other",
-				title: "Completed newest",
-				summary: "Shipped the parser.",
-			},
-		);
-	});
-
 	// Upstream `a_`: the title tooltip trigger is disabled while the row's hover card is live (`ls`), else marked live.
-	it("marks each title as upstream's tooltip trigger, disabled on rows whose hover card is live", async () =>
+	it("marks each title as upstream's tooltip trigger, disabled only on Needs input rows, whose hover card is live", async () =>
 	{
 		const {container} = await renderGroups([
 			session("b1", "Blocked one", "blocked", 3),
@@ -3794,8 +3770,8 @@ describe("SessionGroups hover cards", () =>
 				},
 				summarised:
 				{
-					disabled: "",
-					trigger: null,
+					disabled: null,
+					trigger: "",
 				},
 				plain:
 				{
