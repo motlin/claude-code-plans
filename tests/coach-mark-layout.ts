@@ -1,9 +1,11 @@
 import {within} from "@testing-library/react";
 
+import {cdsButtonClass} from "../src/components/ui/cds-button";
+
 /**
  * The shape of an open CoachMark, read the way upstream's cds CoachMark builds it: a titled mark has no leading
  * icon, an h2 title row holding the 24px Dismiss in a 1lh slot, a full-white body labelled by the title, and its
- * action inside the gap-xs column; the arrow sits 10px out so it overlaps the card by 2px on every side.
+ * action (a small primary Button) inside the gap-xs column; the arrow sits 10px out so it overlaps the card by 2px on every side.
  */
 export function coachMarkLayout(dialog: HTMLElement)
 {
@@ -29,6 +31,7 @@ export function coachMarkLayout(dialog: HTMLElement)
 		dismissSlot: dismiss.parentElement?.className ?? null,
 		dismissClass: dismiss.className.includes("size-6"),
 		actionInColumn: action === undefined ? null : column?.contains(action) === true,
+		actionClass: action?.className ?? null,
 		arrowOffsets: (arrow?.className ?? "")
 			.split(" ")
 			.filter((name) => /^data-\[side=\w+\]:(top|bottom|left|right)-/.test(name)),
@@ -56,5 +59,7 @@ export const TITLED_LAYOUT =
 	dismissSlot: DISMISS_SLOT,
 	dismissClass: true,
 	actionInColumn: true,
+	// Upstream's NUX coach mark action: a size="sm" primary cds Button, painted the same black primary on the accent card.
+	actionClass: cdsButtonClass("primary", "sm"),
 	arrowOffsets: ARROW_OFFSETS,
 };

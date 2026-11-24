@@ -88,6 +88,7 @@ describe("TryAutoCoachMark", () =>
 			{
 				...TITLED_LAYOUT,
 				actionInColumn: null,
+				actionClass: null,
 			},
 		);
 	});

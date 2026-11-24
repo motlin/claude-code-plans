@@ -1375,6 +1375,7 @@ export function ChangesPaneView({
 		loaded &&
 		!showFiles &&
 		paneWidth >= FILE_LIST_FIT_MIN_WIDTH &&
+		// Upstream gates on fileCount >= 2 too; its "Browse the changed file" singular is unreachable ICU boilerplate.
 		files.length >= 2 &&
 		!fileListTip.hidden &&
 		showFilesButton !== null;

@@ -3,6 +3,8 @@ import {Popover} from "@base-ui/react/popover";
 import {Hand, X} from "lucide-react";
 import {useId, type ReactNode} from "react";
 
+import {cdsButtonClass} from "./ui/cds-button";
+
 const HAND_ICON = <Hand aria-hidden="true" className="size-4 shrink-0" />;
 
 /**
@@ -10,7 +12,8 @@ const HAND_ICON = <Hand aria-hidden="true" className="size-4 shrink-0" />;
  * `anchor` (overlapping the card by 2px on every side) and a 24px Dismiss X.
  * With a `title` it takes upstream's titled layout: a title row holding the Dismiss, then the message in full white
  * across the card, labelled by the title. Without one, the `icon` and message share a row beside the Dismiss.
- * An `action` button sits under the content, inside the same column.
+ * An `action` button sits under the content, inside the same column: upstream's size="sm" primary Button, which
+ * keeps its black primary paint on the accent card (the card's surface only retints the page bg).
  * Dismiss or Escape calls `onDismiss` (the tip is done); any other close, such as
  * an outside click, calls `onClose` so the owner can show it again later.
  */
@@ -123,7 +126,7 @@ export function CoachMark({
 									<button
 										type="button"
 										onClick={action.onClick}
-										className="h-7 rounded-md bg-white px-3 text-sm font-medium text-accent-100 hover:bg-white/90"
+										className={cdsButtonClass("primary", "sm")}
 									>
 										{action.label}
 									</button>
