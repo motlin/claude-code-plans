@@ -363,7 +363,7 @@ describe("upstream field-fill paint", () =>
 					"@utility field-fill { &.bg-fill-field:is(.shadow-field-ring, .shadow-field-invalid, .shadow-focus, .shadow-focus-danger)",
 				),
 				hover: body(
-					'@utility field-fill-hover { @media (hover: hover) { &.bg-fill-field.shadow-field-ring:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([aria-invalid="true"]):not([data-disabled]):not(:disabled)',
+					'@utility field-fill-hover { @media (hover: hover) { &.bg-fill-field.shadow-field-ring:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([aria-invalid~="true"]):not([data-disabled]):not(:disabled):not([aria-haspopup][aria-expanded~="true"]):not(:has(> [aria-haspopup][aria-expanded~="true"])):not(:not([data-cds~="TextInput"]):not([data-cds~="NumberInput"]):has(> * > [aria-haspopup][aria-expanded~="true"]))',
 				),
 				alpha1: values("--upstream-alpha-1"),
 				hoverFill: values("--field-fill-hover"),

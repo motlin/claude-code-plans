@@ -2097,14 +2097,23 @@ html[data-interface-font="dyslexic"]
 	}
 }
 
-/* Upstream `field-fill-hover`: --cds-fill-field = --cds-bg-neutral-hover while hovered, not focused, invalid or disabled. */
+/*
+ * Upstream `field-fill-hover`: --cds-fill-field = --cds-bg-neutral-hover while hovered, not focused, invalid,
+ * disabled, or holding an open popup (the field itself, its direct trigger, or a wrapped non-TextInput trigger).
+ */
 @utility field-fill-hover
 {
 	@media (hover: hover)
 	{
 		&.bg-fill-field.shadow-field-ring:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not(
-				[aria-invalid="true"]
-			):not([data-disabled]):not(:disabled)
+				[aria-invalid~="true"]
+			):not([data-disabled]):not(:disabled):not([aria-haspopup][aria-expanded~="true"]):not(
+				:has(> [aria-haspopup][aria-expanded~="true"])
+			):not(
+				:not([data-cds~="TextInput"]):not([data-cds~="NumberInput"]):has(
+						> * > [aria-haspopup][aria-expanded~="true"]
+					)
+			)
 		{
 			--upstream-fill-field: var(--field-fill-hover);
 		}
