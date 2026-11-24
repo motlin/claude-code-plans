@@ -824,19 +824,41 @@ describe("SideChat variants", () =>
 	it("opens the tab menu on right-click with the local dock actions above Close", async () =>
 	{
 		openDocked();
+		/* Upstream anchors the menu to the tab box's bottom-start corner, not the pointer. */
+		const tabBoxRect = DOMRect.fromRect(
+			{
+				x: 100,
+				y: 4,
+				width: 180,
+				height: 36,
+			},
+		);
+		sideChatTabBox().getBoundingClientRect = () => tabBoxRect;
+		vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1600);
+		vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(900);
 		fireEvent.contextMenu(
 			sideChatTab(),
 			{
-				clientX: 20,
+				clientX: 300,
 				clientY: 20,
 			},
 		);
 		const menu = await waitFor(() => screen.getByRole("menu"));
+		const positioner = await waitFor(() =>
+		{
+			const found = menu.closest<HTMLElement>("[data-side-offset]");
+			expect(found?.style.transform).not.toBe("");
+			return found;
+		});
 		const opened =
 		{
 			outline: menuOutline(menu),
 			popupOpen: sideChatTabBox().hasAttribute("data-popup-open"),
 			pressed: sideChatTabBox().hasAttribute("data-pressed"),
+			side: positioner?.getAttribute("data-side"),
+			align: positioner?.getAttribute("data-align"),
+			transform: positioner?.style.transform,
+			anchorWidth: positioner?.style.getPropertyValue("--anchor-width"),
 		};
 
 		fireEvent.click(
@@ -861,6 +883,10 @@ describe("SideChat variants", () =>
 					outline: ["Undock side chat", "Open in new window", "---", "Close side chat"],
 					popupOpen: true,
 					pressed: true,
+					side: "bottom",
+					align: "start",
+					transform: "translate(100px, 40px)",
+					anchorWidth: "180px",
 				},
 				open: false,
 				docked: false,

@@ -1,4 +1,4 @@
-import {type KeyboardEvent, type MouseEvent, useId, useState} from "react";
+import {type KeyboardEvent, type MouseEvent, useId, useRef, useState} from "react";
 
 import {closeSideChat, setSideChatMode} from "../lib/side-chat-store";
 import {Icon} from "./ui/icon";
@@ -61,6 +61,7 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 {
 	const hintId = useId();
 	const [menuOpen, setMenuOpen] = useState(false);
+	const tabBoxRef = useRef<HTMLDivElement>(null);
 
 	function close()
 	{
@@ -102,7 +103,7 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 				<div role="tablist" aria-label="Side chat tabs" className={TABLIST_CLASS} style={TABLIST_STYLE}>
 					<ContextMenu onOpenChange={setMenuOpen}>
 						<ContextMenuTrigger
-							render={<div />}
+							render={<div ref={tabBoxRef} />}
 							role="presentation"
 							data-vtb-id={`side-chat:${sessionId}`}
 							data-selected="true"
@@ -150,7 +151,8 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 								<Icon name="X" size="sm" />
 							</button>
 						</ContextMenuTrigger>
-						<MenuContent>
+						{/* Upstream anchors the tab menu to the tab box's bottom-start corner, not the pointer. */}
+						<MenuContent anchor={tabBoxRef} side="bottom" align="start" sideOffset={0} alignOffset={0}>
 							<MenuItem
 								onSelect={() =>
 								{
