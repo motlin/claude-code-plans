@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type WheelEvent as ReactWheelEvent} from "react";
 import {forwardWheel} from "../lib/forward-wheel";
-import {CHAT_COLUMN_CLASS} from "../lib/transcript-width";
+import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 
 /** A prompt the bubble can show: its transcript entry and its tail-clipped, masked text. */
 export interface StickyPromptCandidate
@@ -181,7 +181,7 @@ export function StickyPromptOverlay({
 			className="absolute top-0 inset-x-0 z-[12] pointer-events-none draggable-none"
 			onWheel={onWheel}
 		>
-			<div className={`epitaxy-transcript-typography ${CHAT_COLUMN_CLASS} flex justify-start`}>
+			<div className={`epitaxy-transcript-typography ${CHAT_LIST_COLUMN_CLASS} flex justify-start`}>
 				<button
 					type="button"
 					onClick={() =>

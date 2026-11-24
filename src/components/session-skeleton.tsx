@@ -1,5 +1,7 @@
 import {Laptop} from "lucide-react";
 
+import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
+
 const BAR_CLASS = "animate-pulse bg-fill-ghost-hover";
 
 /** Upstream's paragraph bars, as widths of the column's 760px text area: three groups on a 20px pitch. */
@@ -12,8 +14,9 @@ const PARAGRAPH_WIDTHS = [
 /**
  * Upstream's pending session on an in-app switch: an 18px dot and title bar in
  * the header slot, then a right-aligned user bubble and three paragraphs of 8px
- * bars in the chat column, inset by the same scrollbar gutters as the
- * transcript that replaces it. A title the session list already knows takes
+ * bars in the transcript list column (upstream `wD` wraps them in `jw`), inset
+ * by the same scrollbar gutters and 1rem list inset as the transcript that
+ * replaces it. A title the session list already knows takes
  * the bar's place, beside the device glyph, as upstream's header shows it.
  * Hidden from assistive tech, as upstream's frame is.
  */
@@ -43,7 +46,7 @@ export function SessionSkeleton({
 				)}
 			</div>
 			<div className="overflow-y-auto [scrollbar-gutter:stable_both-edges]">
-				<div className="chat-column mt-[56px] flex flex-col">
+				<div className={`${CHAT_LIST_COLUMN_CLASS} mt-[56px] flex flex-col`}>
 					<div
 						data-skeleton-bubble=""
 						className={`h-8 w-[288px] max-w-full self-end rounded-r7 ${BAR_CLASS}`}

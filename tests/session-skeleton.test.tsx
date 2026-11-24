@@ -34,7 +34,7 @@ describe("SessionSkeleton", () =>
 					"h-[18px] w-[190px] animate-pulse rounded bg-fill-ghost-hover",
 				],
 				scroller: "overflow-y-auto [scrollbar-gutter:stable_both-edges]",
-				columnClassName: "chat-column mt-[56px] flex flex-col",
+				columnClassName: "chat-column chat-list-column mt-[56px] flex flex-col",
 				bubble: ["h-8 w-[288px] max-w-full self-end rounded-r7 animate-pulse bg-fill-ghost-hover"],
 				groups: [
 					["w-[95%]", "w-[99%]", "w-[91%]", "w-[57%]"],

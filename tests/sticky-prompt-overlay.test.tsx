@@ -231,7 +231,7 @@ describe("StickyPromptOverlay (upstream $w)", () =>
 		const {container} = renderOverlay(scroller);
 		expect(container.innerHTML).toBe(
 			'<div class="absolute top-0 inset-x-0 z-[12] pointer-events-none draggable-none">' +
-				'<div class="epitaxy-transcript-typography chat-column flex justify-start">' +
+				'<div class="epitaxy-transcript-typography chat-column chat-list-column flex justify-start">' +
 				'<button type="button" aria-label="Scroll to your message" class="epitaxy-sticky-prompt-clip hide-focus-ring pointer-events-auto max-w-[85%] min-w-0">' +
 				'<span class="epitaxy-sticky-prompt-bubble">first prompt</span></button></div></div>',
 		);
