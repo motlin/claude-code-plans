@@ -238,7 +238,7 @@ describe("TerminalTranscriptView", () =>
 			),
 		);
 		expect([rows()[0]?.lastElementChild?.outerHTML, onPinnedChange.mock.calls]).toStrictEqual([
-			'<div class="terminal-result  terminal-result-expanded"><span class="terminal-result-glyph">⎿ </span><div class="terminal-result-full">first\nsecond\nthird</div></div>',
+			'<div class="terminal-result  terminal-result-expanded" dir="ltr"><span class="terminal-result-glyph">⎿ </span><div class="terminal-result-full">first\nsecond\nthird</div></div>',
 			[[false]],
 		]);
 	});

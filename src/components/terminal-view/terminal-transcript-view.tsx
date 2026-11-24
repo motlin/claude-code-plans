@@ -223,6 +223,7 @@ function TerminalToolRow({line, onUserExpand}: {line: TerminalToolLine; onUserEx
 		result = (
 			<div
 				className={`terminal-result ${line.isError ? "terminal-error" : ""} ${full === undefined ? "" : "terminal-result-expanded"}`}
+				dir={full === undefined ? undefined : "ltr"}
 			>
 				{full === undefined ? (
 					<>

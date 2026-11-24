@@ -7324,7 +7324,7 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 .epitaxy-terminal-view .terminal-result
 {
 	color: #8a8782;
-	padding-left: 2ch;
+	padding-inline-start: 2ch;
 }
 .epitaxy-terminal-view .terminal-result.terminal-error
 {
