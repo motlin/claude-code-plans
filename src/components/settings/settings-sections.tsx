@@ -1620,7 +1620,7 @@ function ArchiveInactiveSessionsRow()
 			description={
 				setting.isPending
 					? "Loading…"
-					: "Archive sessions after a stretch with no activity. Running sessions and uncommitted changes are kept."
+					: "Archive sessions after a stretch with no activity. Running sessions are never archived, and uncommitted changes stay for a while."
 			}
 			below={save.isError ? WRITE_FAILED_ALERT : undefined}
 			labelAdornment={rowChrome(

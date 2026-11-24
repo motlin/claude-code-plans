@@ -333,7 +333,7 @@ describe("Claude Code settings ▸ Sessions", () =>
 						slug: "archive-inactive-sessions",
 						title: "Archive inactive sessions",
 						description:
-							"Archive sessions after a stretch with no activity. Running sessions and uncommitted changes are kept.",
+							"Archive sessions after a stretch with no activity. Running sessions are never archived, and uncommitted changes stay for a while.",
 					},
 					{
 						slug: "local-sandbox",
