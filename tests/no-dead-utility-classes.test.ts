@@ -197,6 +197,7 @@ const ALLOWLIST: Record<string, string> =
 	"epitaxy-markdown-inherit-color":
 		"upstream's `.epitaxy-markdown-inherit-color .epitaxy-markdown{color:inherit}`; local inline markdown sets no color",
 	"epitaxy-answer-option": HOOK,
+	"epitaxy-answer-preview": HOOK,
 	"epitaxy-approval-actions": HOOK,
 	"epitaxy-approval-card":
 		"upstream's approval card class, which the read gates find the card (and its read-lines) by",

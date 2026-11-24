@@ -219,8 +219,8 @@ function AnswerOption({
 	);
 }
 
-/** Upstream's `jt` then `max-h-[240px] overflow-y-auto pb-lg text-secondary`; `px-lg`/`pb-lg` are 12px here (16px in upstream's comfortable density). */
-const PREVIEW_CLASS = "px-lg max-h-[240px] overflow-y-auto pb-lg text-secondary";
+/** Upstream's `pn` wrapper class `epitaxy-answer-preview` then `${Gn} -mt-0.5 max-h-[240px] overflow-y-auto pt-0.5 pb-lg text-secondary` (Gn = `px-lg`); `px-lg`/`pb-lg` are 12px here (16px in upstream's comfortable density). */
+const PREVIEW_CLASS = "epitaxy-answer-preview px-lg -mt-0.5 max-h-[240px] overflow-y-auto pt-0.5 pb-lg text-secondary";
 
 function subscribeNever(): () => void
 {

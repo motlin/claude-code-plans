@@ -1414,7 +1414,7 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 		],
 	};
 	const PREVIEW_CLASS =
-		"px-lg max-h-[240px] overflow-y-auto pb-lg text-secondary flex flex-col gap-2 font-sans text-body";
+		"epitaxy-answer-preview px-lg -mt-0.5 max-h-[240px] overflow-y-auto pt-0.5 pb-lg text-secondary flex flex-col gap-2 font-sans text-body";
 
 	function previews(): HTMLElement[]
 	{
@@ -1721,7 +1721,8 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 			},
 		).toStrictEqual(
 			{
-				className: "px-lg max-h-[240px] overflow-y-auto pb-lg text-secondary font-sans text-body",
+				className:
+					"epitaxy-answer-preview px-lg -mt-0.5 max-h-[240px] overflow-y-auto pt-0.5 pb-lg text-secondary font-sans text-body",
 				html: '<div style="color:red">hi</div>',
 			},
 		);
