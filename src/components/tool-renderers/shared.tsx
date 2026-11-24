@@ -1,6 +1,6 @@
 import {type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 import {ansiPartStyle, parseAnsiCodes} from "../../lib/ansi-codes";
-import {maskSecrets, maskUrlSecrets, secretToggleLabel} from "../../lib/secret-mask";
+import {findSecrets, maskSecrets, maskUrlSecrets, secretToggleLabel} from "../../lib/secret-mask";
 import {paramValueText} from "../../lib/param-value-text";
 import {pageIsRtl} from "../../lib/page-direction";
 import {revealSpoofing} from "../../lib/visible-text";
@@ -10,6 +10,7 @@ import {CHECK_ICON_PATH, COPY_ICON_PATH} from "../../lib/icon-paths";
 import {TOUCH_REVEAL} from "../../lib/touch-reveal";
 import {useTimedFlag} from "../../hooks/use-timed-flag";
 import {FileRefTarget} from "../file-refs";
+import {SecretCloak} from "../secret-cloak";
 import {FILE_LINK_CLASS} from "./file-link-class";
 import {linkifyToolText} from "../linkify-plain";
 import {PlainText} from "./plain-text";
@@ -91,6 +92,44 @@ export function AnsiText({content, masked = true}: {content: string; masked?: bo
 					{part.text}
 				</span>
 			))}
+		</>
+	);
+}
+
+/**
+ * Upstream's tool output region (live 2026-11-23): ANSI-styled output with each secret behind its own reveal
+ * cloak, found on the visible text so a secret split across styled runs is still one cloak, drawn in the run
+ * where it starts.
+ */
+export function CloakedAnsiText({content}: {content: string})
+{
+	const parts = parseAnsiCodes(content);
+	const plain = parts.map((part) => part.text).join("");
+	const secrets = findSecrets(plain);
+	let pos = 0;
+	return (
+		<>
+			{parts.map((part, i) =>
+			{
+				const partStart = pos;
+				const partEnd = pos + part.text.length;
+				pos = partEnd;
+				const children: ReactNode[] = [];
+				let cursor = partStart;
+				for (const secret of secrets)
+				{
+					if (secret.end <= cursor || secret.start >= partEnd) continue;
+					if (secret.start > cursor) children.push(plain.slice(cursor, secret.start));
+					if (secret.start >= partStart) children.push(<SecretCloak key={secret.start} match={secret} />);
+					cursor = Math.min(secret.end, partEnd);
+				}
+				if (cursor < partEnd) children.push(plain.slice(cursor, partEnd));
+				return (
+					<span key={i} style={ansiPartStyle(part)}>
+						{children}
+					</span>
+				);
+			})}
 		</>
 	);
 }
@@ -257,9 +296,10 @@ export function TerminalOutput({content}: {content: string})
 }
 
 /**
- * Upstream's block toggle (cb557955f `D`): a ghost icon button, Eye / EyeSlash, always labelled
- * "Reveal secret(s)" (upstream keeps MT4Yqa while pressed), pressed while revealed with the fill-control accent. Sized like {@link CopyButton}
- * and placed before it. Nothing renders when there is no secret.
+ * Upstream's block toggle (cb557955f `D`): the same ghost icon-only cds Button as the Copy beside it (xs on a
+ * Bash strip, the density control height elsewhere), Eye / EyeSlash, always labelled "Reveal secret(s)"
+ * (upstream keeps MT4Yqa while pressed), pressed while revealed with the fill-control accent. Placed before the
+ * Copy; nothing renders when there is no secret.
  */
 export function SecretRevealButton({
 	count,
@@ -273,11 +313,16 @@ export function SecretRevealButton({
 {
 	if (count === 0) return null;
 	const label = secretToggleLabel(count, false);
+	const compact = size === "xs";
 	return (
 		<Tooltip content={label}>
 			<button
 				type="button"
 				data-reveal-secrets=""
+				data-cds="Button"
+				data-cds-icon-only=""
+				data-cds-ghost=""
+				data-size={compact ? "xs" : undefined}
 				aria-pressed={revealed}
 				aria-label={label}
 				onMouseDown={(event) =>
@@ -285,9 +330,9 @@ export function SecretRevealButton({
 					event.preventDefault();
 				}}
 				onClick={onToggle}
-				className={`inline-flex ${size === "xs" ? "size-5" : "size-6"} shrink-0 items-center justify-center border-0 cursor-default select-none rounded-r4 hover:text-primary hover:bg-t2 transition-colors ${revealed ? "bg-fill-control text-primary" : "text-secondary"}`}
+				className={`${TOOL_BODY_COPY_BUTTON} ${TOOL_BODY_COPY_SIZE[compact ? "xs" : "base"]} ${revealed ? "bg-fill-control text-primary" : ""}`}
 			>
-				<Icon name={revealed ? "EyeSlash" : "Eye"} size={size === "xs" ? "xs" : "sm"} />
+				<Icon name={revealed ? "EyeSlash" : "Eye"} size={compact ? "auto-sm" : "auto"} />
 			</button>
 		</Tooltip>
 	);

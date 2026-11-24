@@ -132,7 +132,7 @@ describe("BashRenderer secrets", () =>
 		sourceUuid: "uuid-secret",
 	};
 
-	it("masks command and output, with a Reveal toggle before Copy in the tile's action column", () =>
+	it("masks the command behind a Reveal toggle before Copy in the tile's action column, and cloaks each output secret on its own", () =>
 	{
 		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());
 		Object.defineProperty(
@@ -170,14 +170,14 @@ describe("BashRenderer secrets", () =>
 				masked:
 				{
 					command: `$ echo ${MASKED_AWS}`,
-					output: `${MASKED_AWS}\ntoken=${MASKED_GH}`,
-					railButtons: ["Reveal secrets", "Copy command"],
+					output: `Redacted AWS access key${MASKED_AWS}\ntoken=Redacted GitHub token${MASKED_GH}`,
+					railButtons: ["Reveal secret", "Copy command"],
 				},
 				revealed:
 				{
 					command: `$ echo ${FAKE_AWS}`,
-					output: `${FAKE_AWS}\ntoken=${FAKE_GH}`,
-					railButtons: ["Reveal secrets", "Copy command"],
+					output: `Redacted AWS access key${MASKED_AWS}\ntoken=Redacted GitHub token${MASKED_GH}`,
+					railButtons: ["Reveal secret", "Copy command"],
 				},
 				copies: [[`echo ${MASKED_AWS}`], [`echo ${FAKE_AWS}`]],
 			},

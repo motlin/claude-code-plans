@@ -216,6 +216,66 @@ describe("BashRenderer code card", () =>
 		expect([tileText(true), tileText(false)]).toStrictEqual(["rm[U+200B] -rf x", command]);
 	});
 
+	it("covers only the command's secrets with the strip toggle and cloaks each output secret, as upstream live", () =>
+	{
+		const token = `ghp_${"A".repeat(36)}`;
+		const masked = `ghp_AAAA${"•".repeat(32)}`;
+		const secrets = (command: string, output: string) =>
+		{
+			const {container} = render(
+				<BashRenderer
+					toolCall={
+					{
+						...CALL,
+						input:
+						{
+							command,
+						},
+						result: `$ ${command}\n${output}`,
+					}}
+				/>,
+			);
+			const toggle = container.querySelector(".epitaxy-code-card [data-reveal-secrets]");
+			const region = container.querySelector("[aria-label='Tool output']");
+			const state =
+			{
+				toggle: toggle &&
+				{
+					label: toggle.getAttribute("aria-label"),
+					cds: toggle.getAttribute("data-cds"),
+					ghost: toggle.getAttribute("data-cds-ghost"),
+					iconOnly: toggle.getAttribute("data-cds-icon-only"),
+					size: toggle.getAttribute("data-size"),
+				},
+				cloaks: [...(region?.querySelectorAll("[data-redacted-secret] > button") ?? [])].map((button) =>
+					button.getAttribute("aria-label"),
+				),
+				outputText: region?.textContent,
+			};
+			cleanup();
+			return state;
+		};
+		expect([secrets("echo hi", `token ${token}`), secrets(`echo ${token}`, "done")]).toStrictEqual([
+			{
+				toggle: null,
+				cloaks: ["Reveal GitHub token"],
+				outputText: `token Redacted GitHub token${masked}`,
+			},
+			{
+				toggle:
+				{
+					label: "Reveal secret",
+					cds: "Button",
+					ghost: "",
+					iconOnly: "",
+					size: "xs",
+				},
+				cloaks: [],
+				outputText: "done",
+			},
+		]);
+	});
+
 	it("draws a Monitor command in the same tile with a Copy command that copies only the command, as upstream `Py`", async () =>
 	{
 		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());

@@ -7,10 +7,11 @@ import {stripAnsi} from "../../lib/ansi-codes";
 import {visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
-import {AnsiText, PolicyDenialReason, SecretRevealButton, ToolBodyCopyButton} from "./shared";
+import {AnsiText, CloakedAnsiText, PolicyDenialReason, SecretRevealButton, ToolBodyCopyButton} from "./shared";
 import {parseToolRejection} from "../../lib/tool-rejection";
 import {isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
 import {nonEmpty} from "../../lib/non-empty";
+import {maskSecrets} from "../../lib/secret-mask";
 import {useSecretReveal} from "./use-secret-reveal";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {getMcpRenderer} from "./mcp-registry";
@@ -306,8 +307,9 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	const result = blocked ? undefined : toolCall.result;
 	const resultContent = result ? stripCommandPrefix(result, command) : null;
 
-	// Upstream's code card masks secrets until its Reveal toggle is pressed, and Copy copies what shows.
-	const secrets = useSecretReveal(resultContent ? [command, resultContent] : [command]);
+	// Upstream's command strip masks the command's secrets until its Reveal toggle is pressed, and Copy command
+	// copies what shows; the output cloaks each of its secrets on its own.
+	const secrets = useSecretReveal([command]);
 
 	// Upstream `Cm`: a policy-blocked command shows its invisible and control characters (`SO`).
 	const maskedCommand = secrets.show(command);
@@ -315,7 +317,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	// Upstream `gg`: only the command (escapes shown when blocked, else CRLF normalised), without trailing space.
 	const commandCopyText = (blocked ? shownCommand : maskedCommand.replaceAll("\r\n", "\n")).trimEnd();
 	// The output's Copy (beside the body when there is no command) copies it without ANSI codes.
-	const outputCopyText = resultContent ? stripAnsi(secrets.show(resultContent)) : "";
+	const outputCopyText = resultContent ? stripAnsi(maskSecrets(resultContent)) : "";
 	// Upstream Bash passes `alwaysVisible: tool.status === "running"`: a call whose result has not arrived yet.
 	const running = !blocked && toolCall.resultUuid === undefined && toolCall.result === undefined && isError !== true;
 
@@ -350,7 +352,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 						{...TOOL_OUTPUT_REGION}
 						className={`max-h-[400px] overflow-y-auto whitespace-pre-wrap break-words ${isError ? "text-danger-ink" : "text-secondary"}`}
 					>
-						<AnsiText content={resultContent} masked={!secrets.revealed} />
+						<CloakedAnsiText content={resultContent} />
 					</div>
 				)}
 				{blocked && <PolicyDenialReason call={toolCall} />}
@@ -366,7 +368,6 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 		return (
 			<>
 				<div className={column}>{body}</div>
-				{!command && <SecretRevealButton {...secrets} />}
 				{!command && <ToolBodyCopyButton text={outputCopyText} />}
 			</>
 		);
@@ -377,7 +378,6 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 			{/* Header: "Bash" label; the copy button lives in the code tile */}
 			<div className="flex items-center px-p6 py-p5">
 				<span className="flex-1 text-body text-secondary">Bash</span>
-				{!command && <SecretRevealButton {...secrets} />}
 				{!command && <ToolBodyCopyButton text={outputCopyText} />}
 			</div>
 
