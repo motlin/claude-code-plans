@@ -6,11 +6,12 @@ import
 	type SettingsToggleState,
 	type SkillSummary,
 } from "../../lib/api/customize";
-import type {PluginInfoData} from "../../lib/api/plugins";
+import type {PluginInfoData, UserCommandGroupData} from "../../lib/api/plugins";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
 import {hostDescription} from "../../lib/customize/session-mcp-rows";
 import type {CustomizeTarget} from "./customize-navigation";
 import {matchesQuery} from "./sections";
+import {commandRows} from "./skills-view";
 
 /** Upstream's unified Plugins page Type filter. */
 export type UnifiedPluginsType = "all" | "connectors" | "skills";
@@ -61,6 +62,8 @@ export interface UnifiedPluginsData
 	servers: readonly McpServerSummary[];
 	claudeAi: readonly ClaudeAiConnectorSummary[];
 	plugins: readonly PluginInfoData[];
+	/** Custom commands (~/.claude/commands, project commands), listed as Skill rows. */
+	commands: readonly UserCommandGroupData[];
 	/** Absent until loaded: every plugin then counts as enabled. */
 	toggles: SettingsToggleState | undefined;
 }
@@ -147,6 +150,23 @@ function allRows(data: UnifiedPluginsData): StatedRow[]
 				},
 			},
 		}));
+	const commands = commandRows(data.commands, "all", undefined).map((command): StatedRow => (
+	{
+		state: "active",
+		row:
+		{
+			key: `command:${command.key}`,
+			kind: "skill",
+			name: command.invocation,
+			description: command.description,
+			target:
+			{
+				kind: "command",
+				source: command.source,
+				filename: command.filename,
+			},
+		},
+	}));
 	const plugins = data.plugins.map((plugin): StatedRow => (
 	{
 		state: data.toggles === undefined || isPluginEnabled(data.toggles, plugin.id) ? "active" : "inactive",
@@ -164,7 +184,7 @@ function allRows(data: UnifiedPluginsData): StatedRow[]
 			},
 		},
 	}));
-	return [...servers, ...claudeAi, ...skills, ...plugins];
+	return [...servers, ...claudeAi, ...skills, ...commands, ...plugins];
 }
 
 /** The unified page's rows by state (Needs attention, Active, Not active), each by name; empty groups dropped. */

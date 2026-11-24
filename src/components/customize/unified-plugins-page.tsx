@@ -8,7 +8,7 @@ import
 	customizeSettingsTogglesQueryOptions,
 	customizeSkillsQueryOptions,
 } from "../../lib/api/customize";
-import {pluginsQueryOptions} from "../../lib/api/plugins";
+import {pluginsQueryOptions, userCommandsQueryOptions} from "../../lib/api/plugins";
 import {SegmentedControl} from "../settings/segmented-control";
 import {Icon} from "../ui/icon";
 import {TextInput} from "../ui/text-input";
@@ -58,6 +58,7 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 	const claudeAi = useQuery(customizeClaudeAiConnectorsQueryOptions);
 	const plugins = useQuery(pluginsQueryOptions);
 	const toggles = useQuery(customizeSettingsTogglesQueryOptions);
+	const commands = useQuery(userCommandsQueryOptions);
 	const openDiscover = () =>
 	{
 		go(
@@ -80,6 +81,7 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 					servers: servers.data,
 					claudeAi: claudeAi.data ?? [],
 					plugins: plugins.data,
+					commands: commands.data ?? [],
 					toggles: toggles.data,
 				}
 			: null;

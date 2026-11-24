@@ -105,6 +105,22 @@ const DATA: UnifiedPluginsData =
 		},
 	],
 	plugins: [plugin("frontend-design@official", "frontend-design"), plugin("pr-review@official", "pr-review")],
+	// Custom commands list as Skill rows, as the retired dialog Skills list showed them.
+	commands: [
+		{
+			source: "global",
+			sourceName: "Global",
+			commands: [
+				{
+					filename: "deploy.md",
+					name: "deploy",
+					description: "Ship the web app.",
+					type: "command",
+					frontmatter: {},
+				},
+			],
+		},
+	],
 	toggles:
 	{
 		mtimeMs: null,
@@ -137,7 +153,10 @@ describe("unifiedPluginGroups", () =>
 			),
 		).toStrictEqual([
 			["Needs attention", ["connector:linear"]],
-			["Active", ["skill:alpha", "plugin:frontend-design", "connector:Gmail", "connector:gmail-mcp"]],
+			[
+				"Active",
+				["skill:/deploy", "skill:alpha", "plugin:frontend-design", "connector:Gmail", "connector:gmail-mcp"],
+			],
 			["Not active", ["skill:beta", "connector:old", "plugin:pr-review"]],
 		]);
 	});
@@ -200,7 +219,7 @@ describe("unifiedPluginGroups", () =>
 					["Not active", ["connector:old"]],
 				],
 				skills: [
-					["Active", ["skill:alpha"]],
+					["Active", ["skill:/deploy", "skill:alpha"]],
 					["Not active", ["skill:beta"]],
 				],
 				text: [["Active", ["connector:Gmail", "connector:gmail-mcp"]]],
@@ -227,6 +246,15 @@ describe("unifiedPluginGroups", () =>
 				{
 					kind: "connector",
 					slug: toConnectorSlug("user:linear"),
+				},
+			],
+			[
+				"command:global:deploy.md",
+				"Ship the web app.",
+				{
+					kind: "command",
+					source: "global",
+					filename: "deploy.md",
 				},
 			],
 			[

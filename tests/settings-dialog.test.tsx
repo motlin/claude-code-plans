@@ -30,7 +30,7 @@ import
 	type SkillSummary,
 } from "../src/lib/api/customize";
 import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
-import {pluginsQueryOptions} from "../src/lib/api/plugins";
+import {pluginsQueryOptions, userCommandsQueryOptions} from "../src/lib/api/plugins";
 import {PALETTE_OVERLAY_SELECTOR} from "../src/lib/palette-close-hold";
 import {PHONE_SHEET_QUERY, SETTINGS_PHONE_QUERY, SETTINGS_WIDE_QUERY} from "../src/lib/use-phone-sheet";
 import {redirectToSettingsDialog} from "../src/routes/settings";
@@ -2429,6 +2429,59 @@ describe("SettingsDialog local tabs", () =>
 				{
 					pathname: "/",
 					hash: "customize/skills/yours/id/personal%3Afoo/contents",
+				},
+			);
+		});
+	});
+
+	it("lists a custom command on the unified Plugins page as a Skill row that opens its detail", async () =>
+	{
+		const router = await renderAt("/#settings/plugins/yours", (queryClient) =>
+		{
+			queryClient.setQueryData(customizeSkillsQueryOptions.queryKey, []);
+			queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
+			queryClient.setQueryData(pluginsQueryOptions.queryKey, []);
+			queryClient.setQueryData(userCommandsQueryOptions.queryKey, [
+				{
+					source: "global",
+					sourceName: "Global",
+					commands: [
+						{
+							filename: "deploy.md",
+							name: "deploy",
+							description: "Ship the web app.",
+							type: "command",
+							frontmatter: {},
+						},
+					],
+				},
+			]);
+		});
+
+		const row = await screen.findByRole(
+			"button",
+			{
+				name: "View /deploy",
+			},
+		);
+		const text = row.closest('[data-testid="customize-list-row"]')?.textContent;
+		fireEvent.click(row);
+
+		await waitFor(() =>
+		{
+			expect(
+				{
+					text,
+					location: location(router),
+				},
+			).toStrictEqual(
+				{
+					text: "/deploySkill·Ship the web app.",
+					location:
+					{
+						pathname: "/",
+						hash: "customize/skills/yours/id/command%3Aglobal%3Adeploy.md",
+					},
 				},
 			);
 		});
