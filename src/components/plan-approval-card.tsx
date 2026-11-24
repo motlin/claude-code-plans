@@ -444,6 +444,7 @@ function PlanApprovalActions({
 									<ApprovalActionButton
 										variant="secondary"
 										disabled={readHeld}
+										aria-keyshortcuts="Shift+Meta+Enter"
 										onClick={() =>
 											void send(
 												{
@@ -464,6 +465,7 @@ function PlanApprovalActions({
 									<ApprovalActionButton
 										variant="primary"
 										disabled={readHeld}
+										aria-keyshortcuts="Meta+Enter"
 										onClick={() =>
 											void send(
 												{

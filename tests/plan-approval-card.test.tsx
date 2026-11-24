@@ -71,18 +71,28 @@ function buttonNames(): string[]
 	return screen.getAllByRole("button").map((button) => button.textContent);
 }
 
+function buttonKeyshortcuts(): (string | null)[]
+{
+	return screen.getAllByRole("button").map((button) => button.getAttribute("aria-keyshortcuts"));
+}
+
 describe("PlanApprovalCard", () =>
 {
 	it("offers upstream's Reject, Revise…, Accept and the dialog's forward-mode accept, in order", async () =>
 	{
 		const {value} = context();
 		await renderCard(value);
-		expect(buttonNames()).toStrictEqual([
-			"Reject",
-			"Revise…Esc",
-			"AcceptCtrlShift⏎Enter",
-			"Accept and use auto modeCtrl⏎Enter",
-		]);
+		expect(
+			{
+				buttons: buttonNames(),
+				keyshortcuts: buttonKeyshortcuts(),
+			},
+		).toStrictEqual(
+			{
+				buttons: ["Reject", "Revise…Esc", "AcceptCtrlShift⏎Enter", "Accept and use auto modeCtrl⏎Enter"],
+				keyshortcuts: [null, null, "Shift+Meta+Enter", "Meta+Enter"],
+			},
+		);
 	});
 
 	it.each([
@@ -1169,12 +1179,14 @@ describe("PlanApprovalCard in the inline card placement", () =>
 		expect(
 			{
 				buttons: buttonNames(),
+				keyshortcuts: buttonKeyshortcuts(),
 				allowClass: allow?.className,
 				allowButtons: [...(allow?.querySelectorAll("button") ?? [])].map((b) => b.textContent),
 			},
 		).toStrictEqual(
 			{
 				buttons: ["Reject", "Revise…", "Accept", "Accept and use auto modeCtrl⏎Enter"],
+				keyshortcuts: [null, null, "Shift+Meta+Enter", "Meta+Enter"],
 				allowClass: "contents",
 				allowButtons: ["Accept", "Accept and use auto modeCtrl⏎Enter"],
 			},
