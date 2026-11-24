@@ -1754,6 +1754,24 @@ html[data-interface-font="dyslexic"]
 		font-variation-settings: var(--default-mono-font-variation-settings, normal);
 	}
 
+	/* Upstream cds base rule: buttons and interactive roles take `--cds-cursor-interactive`, pointer on the web.
+	   Zero specificity, so disabled elements' cursor-default / cursor-not-allowed utilities still win. */
+	:where(
+		button,
+		[role="button"],
+		[role="tab"],
+		[role="menuitem"],
+		[role="menuitemcheckbox"],
+		[role="menuitemradio"],
+		[role="option"],
+		[role="switch"],
+		[role="checkbox"],
+		[role="radio"]
+	)
+	{
+		cursor: pointer;
+	}
+
 	/* Elements whose weight comes from elsewhere drop the axis so that weight shows: table headers, local
 	   arbitrary `font-[580]` weights (upstream has none), and inline font-weight styles other than 400. */
 	:where(:root) th,

@@ -234,6 +234,22 @@ describe("upstream base focus ring", () =>
 		]);
 	});
 
+	it("points the cursor at buttons and interactive roles, as upstream's cds base rule does", () =>
+	{
+		// The formatter breaks the long selector list over lines, so match it with whitespace collapsed.
+		const base = css
+			.slice(ruleStart(css, "@layer base"))
+			.replace(/\(\s+/g, "(")
+			.replace(/,\s+/g, ", ")
+			.replace(/\s+\)/g, ")");
+		const selector =
+			':where(button, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"])';
+		const start = ruleStart(base, selector);
+		expect(
+			start === -1 ? undefined : base.slice(base.indexOf("{", start) + 1, base.indexOf("}", start)).trim(),
+		).toBe("cursor: pointer;");
+	});
+
 	it("colours the base ring with upstream --accent-100 in light and dark", () =>
 	{
 		expect([...css.matchAll(/--focus-outline-color:\s*([^;]+);/g)].map((m) => m[1])).toStrictEqual([
