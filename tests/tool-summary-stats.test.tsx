@@ -19,6 +19,8 @@ vi.mock("../src/components/settings-context", () => (
 		settings:
 		{
 			showDebug: true,
+			codeThemeLight: "claude-light",
+			codeThemeDark: "claude-dark",
 		},
 	}),
 }));
@@ -247,12 +249,17 @@ describe("SendMessage in a group header", () =>
 				},
 			]),
 			{
-				type: "user",
-				uuid: "u-prompt",
+				type: "assistant",
+				uuid: "a-text",
 				message:
 				{
-					role: "user",
-					content: "Check on them",
+					role: "assistant",
+					content: [
+						{
+							type: "text",
+							text: "Checking on them",
+						},
+					],
 				},
 			},
 			...toolRunRecords([
