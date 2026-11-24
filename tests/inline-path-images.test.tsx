@@ -6,28 +6,15 @@ import {inlinePathImages} from "../src/components/inline-path-images";
 import {extractInlineImagePaths, isPathInsideAllowedImageRoot} from "../src/components/inline-image-paths";
 import {SessionChat} from "../src/components/session-chat";
 import type {SessionLine} from "../src/lib/sessions";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				codeThemeDark: "github-dark",
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
+stubSettings(
 	{
-		failedTools: new Map(),
-	}),
-}));
+		codeThemeDark: "github-dark",
+	},
+);
+stubClaudeEvents();
 
 const ALLOWED_ROOT = "/tmp/test/images";
 

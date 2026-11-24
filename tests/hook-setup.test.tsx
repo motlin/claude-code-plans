@@ -2,16 +2,13 @@
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {cleanup, render, screen} from "@testing-library/react";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, describe, expect, it} from "vite-plus/test";
 import {HookSetup} from "../src/components/hook-setup";
 import {hookStatusQueryOptions} from "../src/lib/api/hooks";
 import {generateHooksConfig, hookInstallStatus} from "../src/lib/hook-config";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () => fakeSettings(),
-}));
+stubSettings();
 
 afterEach(() =>
 {

@@ -1,6 +1,7 @@
 import {vi} from "vite-plus/test";
 
 import type {Settings, SettingsContextValue} from "../../src/components/settings-context";
+import {outsideProvider} from "../../src/lib/outside-provider";
 
 // The real module, even in files that mock settings-context: a mock factory calls this helper.
 const {DEFAULTS} = await vi.importActual<typeof import("../../src/components/settings-context")>(
@@ -8,8 +9,8 @@ const {DEFAULTS} = await vi.importActual<typeof import("../../src/components/set
 );
 
 /**
- * A full `useSettings()` value for mocking settings-context: the real defaults with `overrides` on top, so a component
- * never reads a setting the fake left out.
+ * A full `useSettings()` value: the real defaults with `overrides` on top, so a component never reads a setting the fake
+ * left out.
  */
 export function fakeSettings(overrides: Partial<Settings> = {}): SettingsContextValue
 {
@@ -24,4 +25,10 @@ export function fakeSettings(overrides: Partial<Settings> = {}): SettingsContext
 		setVerbosity: () => undefined,
 		resetAll: () => undefined,
 	};
+}
+
+/** Make components rendered outside a SettingsProvider read these settings, until the file ends (tests/setup.ts). */
+export function stubSettings(overrides: Partial<Settings> = {}): void
+{
+	outsideProvider.settings = fakeSettings(overrides);
 }

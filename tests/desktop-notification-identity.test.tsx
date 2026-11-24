@@ -15,6 +15,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {DesktopNotificationBridge} from "../src/components/desktop-notification-bridge";
 import {ApiResponseError} from "../src/lib/api/client";
 import {sessionQueryKeys} from "../src/lib/api/sessions";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {stubSettings} from "./helpers/fake-settings";
 
 const ALIAS = "session_alice_100";
 const ALICE = "session-alice";
@@ -27,39 +29,28 @@ type Observation =
 	archived: boolean;
 };
 
-const harness = vi.hoisted(() =>
+const listeners = new Set<(session: Observation) => void>();
+const harness =
 {
-	const listeners = new Set<(session: Observation) => void>();
-	const subscribe = vi.fn<(listener: (session: Observation) => void) => () => void>((listener) =>
+	listeners,
+	subscribe: vi.fn<(listener: (session: Observation) => void) => () => void>((listener) =>
 	{
 		listeners.add(listener);
 		return () => listeners.delete(listener);
-	});
-	return {
-		listeners,
-		subscribe,
-	};
-});
+	}),
+};
 
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useSubscribeSessionStates: () => harness.subscribe,
-}));
-vi.mock("../src/components/settings-context", async (importOriginal) =>
-{
-	const original = await importOriginal<typeof import("../src/components/settings-context")>();
-	// Built eagerly for one stable identity, so import the helper here: a static import is not ready while the hoisted factory runs.
-	const {fakeSettings} = await import("./helpers/fake-settings");
-	const value = fakeSettings(
-		{
-			notifyPermissionRequests: true,
-		},
-	);
-	return {
-		...original,
-		useSettings: () => value,
-	};
-});
+stubClaudeEvents(
+	{},
+	{
+		subscribeSessionStates: harness.subscribe,
+	},
+);
+stubSettings(
+	{
+		notifyPermissionRequests: true,
+	},
+);
 
 let client: QueryClient;
 let notifications: Array<

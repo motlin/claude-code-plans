@@ -13,8 +13,8 @@ import
 import {act, cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {DesktopNotificationBridge} from "../src/components/desktop-notification-bridge";
-import type {NotificationSound} from "../src/components/settings-context";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {stubSettings} from "./helpers/fake-settings";
 
 const ALICE = "session-alice";
 type Observation =
@@ -25,40 +25,23 @@ type Observation =
 	archived: boolean;
 };
 
-const harness = vi.hoisted(() =>
+const listeners = new Set<(session: Observation) => void>();
+const harness =
 {
-	const listeners = new Set<(session: Observation) => void>();
-	const subscribe = vi.fn<(listener: (session: Observation) => void) => () => void>((listener) =>
+	listeners,
+	subscribe: vi.fn<(listener: (session: Observation) => void) => () => void>((listener) =>
 	{
 		listeners.add(listener);
 		return () => listeners.delete(listener);
-	});
-	return {
-		listeners,
-		subscribe,
-	};
-});
+	}),
+};
 
-let notificationSound: NotificationSound = "system";
-
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useSubscribeSessionStates: () => harness.subscribe,
-}));
-vi.mock("../src/components/settings-context", async (importOriginal) =>
-{
-	const original = await importOriginal<typeof import("../src/components/settings-context")>();
-	return {
-		...original,
-		useSettings: () =>
-			fakeSettings(
-				{
-					notifyPermissionRequests: true,
-					notificationSound,
-				},
-			),
-	};
-});
+stubClaudeEvents(
+	{},
+	{
+		subscribeSessionStates: harness.subscribe,
+	},
+);
 
 let client: QueryClient;
 let notifications: Array<
@@ -172,7 +155,12 @@ describe("desktop notification sound", () =>
 		["none", true],
 	] as const)("with %j constructs the notification with silent %j", async (sound, silent) =>
 	{
-		notificationSound = sound;
+		stubSettings(
+			{
+				notifyPermissionRequests: true,
+				notificationSound: sound,
+			},
+		);
 		await start();
 		publish("working");
 		publish("waiting");

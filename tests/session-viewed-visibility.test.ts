@@ -14,11 +14,6 @@ import {sessionQueryKeys} from "../src/lib/api/sessions";
 import {__unreadStoreTesting as unreadTesting, hasUnseenWork, syncUnseenFromSummaries} from "../src/lib/unread-store";
 import {__testing as visibilityTesting, isSessionVisible, setSessionVisibility} from "../src/lib/session-visibility";
 
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: (_key: string, initialize: () => unknown) => initialize(),
-}));
-
 describe("session viewed visibility dwell", () =>
 {
 	beforeEach(() =>

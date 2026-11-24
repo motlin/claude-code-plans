@@ -281,8 +281,8 @@ describe("quiet output", () =>
 							],
 				silent: "passed-only",
 				projects: [
-					["shared", false, ["tests/setup.ts"]],
-					["shared-dom", false, ["tests/setup.ts"]],
+					["shared", false, ["tests/setup.ts", "tests/shared-setup.ts"]],
+					["shared-dom", false, ["tests/setup.ts", "tests/shared-setup.ts"]],
 					["mocked", false, ["tests/reset-modules.ts", "tests/setup.ts"]],
 					["mocked-dom", false, ["tests/reset-modules.ts", "tests/setup.ts"]],
 					["isolated", true, ["tests/setup.ts"]],

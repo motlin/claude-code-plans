@@ -12,23 +12,11 @@ import {WorkflowCard} from "../src/components/tool-renderers/workflow-card";
 import {processTranscript} from "../src/lib/transcript";
 import type {WorkflowProgressEntry} from "../src/lib/workflow-progress";
 import type {WorkflowRun} from "../src/lib/workflow-runs";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () => fakeSettings(),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
-	{
-		failedTools: new Map(),
-	}),
-}));
+stubSettings();
+stubClaudeEvents();
 
 class NoopResizeObserver
 {

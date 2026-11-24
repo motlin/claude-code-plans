@@ -44,7 +44,7 @@ export default defineConfig(
 					test:
 					{
 						name: "shared",
-						setupFiles: ["tests/setup.ts"],
+						setupFiles: ["tests/setup.ts", "tests/shared-setup.ts"],
 						include: [...testFiles.shared, "scripts/*.test.mjs"],
 						isolate: false,
 					},
@@ -55,7 +55,7 @@ export default defineConfig(
 					test:
 					{
 						name: "shared-dom",
-						setupFiles: ["tests/setup.ts"],
+						setupFiles: ["tests/setup.ts", "tests/shared-setup.ts"],
 						include: testFiles.sharedDom,
 						environment: "jsdom",
 						isolate: false,

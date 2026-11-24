@@ -46,6 +46,7 @@ import
 	LiveSubagentNodeSchema,
 } from "../lib/domain-event-payload-schemas";
 import {toMdSlug} from "../lib/md-slug";
+import {outsideProvider} from "../lib/outside-provider";
 import {appendClaudeChapters} from "../lib/session-chapters";
 import {appendGoalStatusRows} from "../lib/session-goal";
 import {isPrompt} from "../lib/transcript-chain";
@@ -653,6 +654,12 @@ export function toSessionStateObservation(summary: SessionSummaryPayload): Sessi
 
 export const ClaudeEventsContext = createContext<ClaudeEventsContextValue | null>(null);
 
+/** The provider's events, or what a test set for a bare render (lib/outside-provider). */
+function useClaudeEventsContext(): ClaudeEventsContextValue | null
+{
+	return useContext(ClaudeEventsContext) ?? outsideProvider.claudeEvents;
+}
+
 /** How the shared `/api/events` stream is recovering from a drop, null while it is up. */
 export interface StreamDropStore
 {
@@ -706,7 +713,7 @@ export function useEventStreamConnecting(active: boolean): boolean
 
 export function useClaudeEvents(): ClaudeEventsState
 {
-	const ctx = useContext(ClaudeEventsContext);
+	const ctx = useClaudeEventsContext();
 	if (!ctx)
 	{
 		throw new Error("useClaudeEvents must be used within a ClaudeEventsProvider");
@@ -716,7 +723,7 @@ export function useClaudeEvents(): ClaudeEventsState
 
 export function useSubscribeSessionStates(): ClaudeEventsContextValue["subscribeSessionStates"]
 {
-	const context = useContext(ClaudeEventsContext);
+	const context = useClaudeEventsContext();
 	if (!context)
 	{
 		throw new Error("useSubscribeSessionStates must be used within a ClaudeEventsProvider");
@@ -726,7 +733,7 @@ export function useSubscribeSessionStates(): ClaudeEventsContextValue["subscribe
 
 export function useSubscribeReviewOffers(): ClaudeEventsContextValue["subscribeReviewOffers"]
 {
-	const context = useContext(ClaudeEventsContext);
+	const context = useClaudeEventsContext();
 	if (!context)
 	{
 		throw new Error("useSubscribeReviewOffers must be used within a ClaudeEventsProvider");
@@ -737,7 +744,7 @@ export function useSubscribeReviewOffers(): ClaudeEventsContextValue["subscribeR
 /** Notifies the listener with the id of every session the index drops (SSE `session-removed`). */
 export function useSubscribeSessionRemovals(): ClaudeEventsContextValue["subscribeSessionRemovals"]
 {
-	const context = useContext(ClaudeEventsContext);
+	const context = useClaudeEventsContext();
 	if (!context)
 	{
 		throw new Error("useSubscribeSessionRemovals must be used within a ClaudeEventsProvider");
@@ -750,7 +757,7 @@ const NO_ACTIVE_SESSIONS: ReadonlyMap<string, ActiveSessionInfo> = new Map();
 /** Sessions seen starting over SSE, or none when rendered outside a ClaudeEventsProvider. */
 export function useActiveSessionsIfAvailable(): ReadonlyMap<string, ActiveSessionInfo>
 {
-	return useContext(ClaudeEventsContext)?.state.activeSessions ?? NO_ACTIVE_SESSIONS;
+	return useClaudeEventsContext()?.state.activeSessions ?? NO_ACTIVE_SESSIONS;
 }
 
 /**
@@ -851,7 +858,7 @@ export function useHookSchemaDrifts():
 	dismiss: (hookEventName: string) => void;
 }
 {
-	const ctx = useContext(ClaudeEventsContext);
+	const ctx = useClaudeEventsContext();
 	if (!ctx)
 	{
 		throw new Error("useHookSchemaDrifts must be used within a ClaudeEventsProvider");
@@ -1545,7 +1552,7 @@ export function invalidateTerminalPlacements(queryClient: QueryClient): void
 
 export function useStatusline(sessionId: string): Statusline | null
 {
-	const ctx = useContext(ClaudeEventsContext);
+	const ctx = useClaudeEventsContext();
 	const [data, setData] = useState<Statusline | null>(null);
 
 	const fetchStatusline = useCallback(async () =>
@@ -1591,7 +1598,7 @@ export function useStatusline(sessionId: string): Statusline | null
 /** Settings defaults + statusline snapshot for the composer chin, refreshed with the statusline. */
 export function useComposerServerState(sessionId: string): ComposerServerState | null
 {
-	const ctx = useContext(ClaudeEventsContext);
+	const ctx = useClaudeEventsContext();
 	const [data, setData] = useState<ComposerServerState | null>(null);
 
 	const fetchState = useCallback(async () =>

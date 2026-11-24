@@ -15,16 +15,9 @@ import
 	type TerminalEarlierPages,
 } from "../src/components/terminal-view/terminal-transcript-view";
 import type {TerminalLine, TerminalToolLine} from "../src/lib/terminal-lines";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
-	{
-		pendingTools: new Map(),
-	}),
-	useIsSessionActive: () => false,
-	useCachedSessionSummary: () => undefined,
-}));
+stubClaudeEvents();
 
 afterEach(() =>
 {

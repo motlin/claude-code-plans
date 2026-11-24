@@ -1,27 +1,15 @@
 // @vitest-environment jsdom
 
 import {cleanup, fireEvent, render, waitFor} from "@testing-library/react";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, describe, expect, it} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () => fakeSettings(),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
-	{
-		failedTools: new Map(),
-	}),
-}));
+stubSettings();
+stubClaudeEvents();
 
 class NoopResizeObserver
 {

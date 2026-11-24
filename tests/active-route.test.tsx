@@ -9,28 +9,21 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {createElement} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {DEFAULTS} from "../src/components/settings-context";
+import type {ActiveSessionInfo} from "../src/hooks/use-claude-events";
 import {activeSessionsQueryOptions} from "../src/lib/api/sessions";
 import type {ActivityState} from "../src/lib/session-state";
 import {__unreadStoreTesting as unreadTesting, syncUnseenFromSummaries} from "../src/lib/unread-store";
 import {Route as ActiveRoute} from "../src/routes/active";
 import {installLocalStorage} from "./fake-storage";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-const pushedActiveSessions = new Map<
-	string,
-	{
-		cwd: string;
-		startedAt: number;
-		lastActivity: number;
-	}
->();
+const pushedActiveSessions = new Map<string, ActiveSessionInfo>();
 
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
+stubClaudeEvents(
 	{
 		activeSessions: pushedActiveSessions,
-	}),
-}));
+	},
+);
 
 beforeEach(() =>
 {
@@ -371,7 +364,9 @@ describe("ActivePage rows", () =>
 		pushedActiveSessions.set(
 			"session-test-900",
 			{
+				sessionId: "session-test-900",
 				cwd: "/tmp/test/just-started",
+				model: "claude-opus-4-6",
 				startedAt: Date.now() - MINUTE_MS,
 				lastActivity: Date.now() - MINUTE_MS,
 			},

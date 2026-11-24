@@ -34,11 +34,6 @@ beforeAll(async () =>
 	await preloadComposerSurfaces();
 });
 
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-
 const SESSION = "session-alice";
 
 const PATCH = `diff --git a/src/greet.ts b/src/greet.ts

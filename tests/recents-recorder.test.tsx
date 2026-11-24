@@ -19,26 +19,32 @@ import {loadRecents, saveRecents, type RecentEntry} from "../src/lib/recents-his
 import {sessionQueryKeys} from "../src/lib/api/sessions";
 import {ApiResponseError} from "../src/lib/api/client";
 import {pageTitle} from "../src/lib/route-title";
+import {useRecentsRecorder} from "../src/hooks/use-recents-recorder";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-const harness = vi.hoisted(() => (
+const harness:
 {
-	sessionReady: null as Promise<void> | null,
-	removeSession: null as ((sessionId: string) => void) | null,
-}));
+	sessionReady: Promise<void> | null;
+	removeSession: ((sessionId: string) => void) | null;
+} =
+{
+	sessionReady: null,
+	removeSession: null,
+};
 
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useSubscribeSessionRemovals: () => (listener: (sessionId: string) => void) =>
+stubClaudeEvents(
+	{},
 	{
-		harness.removeSession = listener;
-		return () =>
+		subscribeSessionRemovals: (listener) =>
 		{
-			harness.removeSession = null;
-		};
+			harness.removeSession = listener;
+			return () =>
+			{
+				harness.removeSession = null;
+			};
+		},
 	},
-}));
-
-const {useRecentsRecorder} = await import("../src/hooks/use-recents-recorder");
+);
 
 const ALIAS = "session_alpha_100";
 let queryClient: QueryClient;

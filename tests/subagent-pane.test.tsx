@@ -19,23 +19,9 @@ import
 import {requestSubagentFocus} from "../src/lib/subagent-focus-requests";
 import {extractAgentPrompts, type Subagent} from "../src/lib/subagents";
 import {installLocalStorage} from "./fake-storage";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-	hmrTake: () => undefined,
-	hmrDispose: () =>
-	{
-	},
-}));
-
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
-	{
-		failedTools: new Map(),
-	}),
-}));
+stubClaudeEvents();
 
 const SESSION_ID = "parent-session";
 

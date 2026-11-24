@@ -8,30 +8,10 @@ import {ThinkingStep} from "../src/components/thinking-step";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {processTranscript} from "../src/lib/transcript";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-let showDebug = false;
-
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				showDebug,
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
-	{
-		failedTools: new Map(),
-	}),
-}));
+stubClaudeEvents();
 
 class NoopResizeObserver
 {
@@ -75,7 +55,11 @@ interface RenderOptions
 
 function chatFor(options: RenderOptions)
 {
-	showDebug = options.showDebug ?? false;
+	stubSettings(
+		{
+			showDebug: options.showDebug ?? false,
+		},
+	);
 	const {lines, toolResultMap} = processTranscript([
 		{
 			type: "assistant",

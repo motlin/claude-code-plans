@@ -2,33 +2,20 @@
 
 import {cleanup} from "@testing-library/react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				showDebug: true,
-				codeThemeDark: "github-dark",
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
+stubSettings(
 	{
-		failedTools: new Map(),
-	}),
-}));
+		showDebug: true,
+		codeThemeDark: "github-dark",
+	},
+);
+stubClaudeEvents();
 
 afterEach(cleanup);
 

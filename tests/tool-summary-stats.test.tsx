@@ -11,28 +11,15 @@ import {CHANGES_SCOPE_REQUEST_EVENT} from "../src/lib/changes-scope-request";
 import type {FileRef} from "../src/lib/file-refs";
 import {summarizeToolCalls, summarizeToolCallStats} from "../src/lib/session-utils";
 import {processTranscript} from "../src/lib/transcript";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				showDebug: true,
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
+stubSettings(
 	{
-		failedTools: new Map(),
-	}),
-}));
+		showDebug: true,
+	},
+);
+stubClaudeEvents();
 
 class FakeResizeObserver
 {

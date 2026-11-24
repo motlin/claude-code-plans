@@ -4,28 +4,15 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {TranscriptOverlayHostContext} from "../src/components/transcript-overlay-host-context";
 import type {SessionLine} from "../src/lib/sessions";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				codeThemeDark: "github-dark",
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
+stubSettings(
 	{
-		failedTools: new Map(),
-	}),
-}));
+		codeThemeDark: "github-dark",
+	},
+);
+stubClaudeEvents();
 
 class FakeResizeObserver
 {

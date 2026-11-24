@@ -9,28 +9,15 @@ import
 	BackgroundTasksOpenerProvider,
 } from "../src/components/background-tasks-opener-context";
 import {processTranscript} from "../src/lib/transcript";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				codeThemeDark: "github-dark",
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
+stubSettings(
 	{
-		failedTools: new Map(),
-	}),
-}));
+		codeThemeDark: "github-dark",
+	},
+);
+stubClaudeEvents();
 
 class FakeResizeObserver
 {

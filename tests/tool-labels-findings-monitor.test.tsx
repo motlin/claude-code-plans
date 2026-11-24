@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, render} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {getToolRenderer} from "../src/components/tool-renderers";
 import {MonitorRenderer} from "../src/components/tool-renderers/bash-renderer";
@@ -227,10 +227,53 @@ describe("Monitor and TaskOutput bodies", () =>
 			cleanup();
 			return text;
 		};
+		// The tile's code column is the held plain text only until pierre's File loads, after which it draws no text in
+		// jsdom, and an earlier file in a shared worker may have loaded it. Read the command from Copy command instead.
+		const commandTile = () =>
+		{
+			let copied: string | undefined;
+			Object.defineProperty(
+				navigator,
+				"clipboard",
+				{
+					configurable: true,
+					value:
+					{
+						writeText: async (text: string) =>
+						{
+							copied = text;
+							return Promise.resolve();
+						},
+					},
+				},
+			);
+			const {container} = render(
+				<MonitorRenderer
+					toolCall={makeCall(
+						"Monitor",
+						MONITOR_INPUT,
+						{
+							result: "Monitor started",
+						},
+					)}
+				/>,
+			);
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Copy command",
+					},
+				),
+			);
+			const gutter = container.querySelector("[data-find-omitted]")?.textContent;
+			cleanup();
+			return `${gutter}${copied}`;
+		};
 
 		expect(
 			{
-				command: body(MONITOR_INPUT),
+				command: commandTile(),
 				ws: body(
 					{
 						ws:

@@ -56,6 +56,19 @@ export function hmrTake(key: string): unknown
 	return value;
 }
 
+/**
+ * Test seam: empty every Map and Set persisted outside HMR, in place, as a fresh process would start them. Files in a
+ * shared test worker keep one module graph, so tests/setup.ts calls this after every file instead of each file mocking
+ * this module.
+ */
+export function clearHmrPersistedCollections(): void
+{
+	for (const value of Object.values(cache))
+	{
+		if (value instanceof Map || value instanceof Set) value.clear();
+	}
+}
+
 /** Vite's HMR client awaits dispose callbacks, though its `dispose` type only admits `() => void`. */
 interface AwaitingDisposeContext
 {

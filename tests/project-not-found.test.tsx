@@ -35,14 +35,9 @@ import {Route as ProjectPlansRoute} from "../src/routes/project.$id_.plans";
 import {Route as ProjectSessionsRoute} from "../src/routes/project.$id_.sessions";
 import {Route as ProjectSubagentsRoute} from "../src/routes/project.$id_.subagents";
 import {Route as ProjectTasksRoute} from "../src/routes/project.$id_.tasks";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
-	{
-		activeSessions: new Map(),
-	}),
-}));
+stubClaudeEvents();
 
 afterEach(() =>
 {

@@ -19,36 +19,23 @@ import type {LiveSubagentNode} from "../src/lib/live-subagent-store";
 import type {Subagent} from "../src/lib/subagents";
 import {Route as SubagentsRoute} from "../src/routes/session.$id_.subagents";
 import {renderedPageTitle} from "./rendered-page-title";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {stubSettings} from "./helpers/fake-settings";
 
 const ALIAS = "session_alice_100";
 const ALICE = "local-alice-100";
 const BOB = "local-bob-200";
-const harness = vi.hoisted(() => (
-{
-	liveSubagents: new Map<string, LiveSubagentNode>(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => harness,
-}));
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				defaultSubagentView: "tree",
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-	hmrTake: () => undefined,
-	hmrDispose: () =>
+const liveSubagents = new Map<string, LiveSubagentNode>();
+stubClaudeEvents(
 	{
+		liveSubagents,
 	},
-}));
+);
+stubSettings(
+	{
+		defaultSubagentView: "tree",
+	},
+);
 
 function agent(id: string, sessionId: string, description: string, parentAgentId: string | null = null): Subagent
 {
@@ -88,7 +75,7 @@ afterEach(() =>
 {
 	cleanup();
 	for (const client of clients.splice(0)) client.clear();
-	harness.liveSubagents.clear();
+	liveSubagents.clear();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -217,9 +204,9 @@ async function setup({
 
 it("resolves aliases before fetching UUID subagents and filters/deduplicates real indexed and live tree nodes", async () =>
 {
-	harness.liveSubagents.set("agent-alice-100", live("agent-alice-100", ALICE, "Alice duplicate live"));
-	harness.liveSubagents.set("agent-alice-300", live("agent-alice-300", ALICE, "Alice live only"));
-	harness.liveSubagents.set("agent-bob-100", live("agent-bob-100", BOB, "Bob unrelated live"));
+	liveSubagents.set("agent-alice-100", live("agent-alice-100", ALICE, "Alice duplicate live"));
+	liveSubagents.set("agent-alice-300", live("agent-alice-300", ALICE, "Alice live only"));
+	liveSubagents.set("agent-bob-100", live("agent-bob-100", BOB, "Bob unrelated live"));
 	const {fetcher, finish, client, parentLoader} = await setup();
 	const pending =
 	{

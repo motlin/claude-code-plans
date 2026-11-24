@@ -26,18 +26,9 @@ import
 	type TurnFileChange,
 } from "../src/lib/turn-changes";
 import {installLocalStorage} from "./fake-storage";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
-	{
-		failedTools: new Map(),
-	}),
-}));
+stubClaudeEvents();
 
 class FakeObserver
 {

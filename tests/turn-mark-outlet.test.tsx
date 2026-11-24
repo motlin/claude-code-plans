@@ -10,28 +10,15 @@ import {useMarkClaim, useMarkHeld, useMarkWords, useYieldMark} from "../src/comp
 import {TRANSCRIPT_RELEASE_END_FOLLOW_EVENT} from "../src/lib/jump-to-message";
 import {OUTLET_LATE_NOTICE_MS} from "../src/lib/turn-mark-outlet";
 import {processTranscript} from "../src/lib/transcript";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
-vi.mock("../src/components/settings-context", () => (
-{
-	useSettings: () =>
-		fakeSettings(
-			{
-				codeThemeDark: "github-dark",
-			},
-		),
-}));
-vi.mock("../src/lib/hmr-persist", () => (
-{
-	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),
-}));
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useClaudeEvents: () => (
+stubSettings(
 	{
-		failedTools: new Map(),
-	}),
-}));
+		codeThemeDark: "github-dark",
+	},
+);
+stubClaudeEvents();
 
 afterEach(() =>
 {

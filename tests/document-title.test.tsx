@@ -12,42 +12,47 @@ import
 	RouterProvider,
 } from "@tanstack/react-router";
 import {act, cleanup, render} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 
+import {AttentionBadgeBridge} from "../src/components/attention-badge-bridge";
 import type {ActivityState} from "../src/lib/session-state";
-import {fakeSettings} from "./helpers/fake-settings";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {stubSettings} from "./helpers/fake-settings";
 
-const harness = vi.hoisted(() => (
+const harness:
 {
-	emit: null as ((session: {sessionId: string; state: ActivityState}) => void) | null,
-	alerts: false,
-}));
+	emit: ((session: {sessionId: string; state: ActivityState}) => void) | null;
+} =
+{
+	emit: null,
+};
 
-vi.mock("../src/hooks/use-claude-events", () => (
-{
-	useSubscribeSessionStates: () => (listener: (session: never) => void) =>
+stubClaudeEvents(
+	{},
 	{
-		harness.emit = listener as never;
-		return () =>
+		subscribeSessionStates: (listener) =>
 		{
-			harness.emit = null;
-		};
-	},
-}));
-
-vi.mock("../src/components/settings-context", async (importOriginal) => (
-{
-	...(await importOriginal<typeof import("../src/components/settings-context")>()),
-	useSettings: () =>
-		fakeSettings(
+			harness.emit = listener as never;
+			return () =>
 			{
-				notifyCompletions: harness.alerts,
-				notifyPermissionRequests: harness.alerts,
-			},
-		),
-}));
+				harness.emit = null;
+			};
+		},
+	},
+);
 
-const {AttentionBadgeBridge} = await import("../src/components/attention-badge-bridge");
+/** Turn completion and permission alerts on or off, the settings that let the bridge count a session. */
+function stubAlerts(on: boolean): void
+{
+	stubSettings(
+		{
+			notifyCompletions: on,
+			notifyPermissionRequests: on,
+		},
+	);
+}
+
+stubAlerts(false);
 
 function renderRoutedApp(initialPath: string)
 {
@@ -147,7 +152,7 @@ afterEach(() =>
 {
 	cleanup();
 	harness.emit = null;
-	harness.alerts = false;
+	stubAlerts(false);
 	document.title = "";
 	Reflect.deleteProperty(navigator, "setAppBadge");
 	Reflect.deleteProperty(navigator, "clearAppBadge");
@@ -188,7 +193,7 @@ describe("AttentionBadgeBridge document title", () =>
 
 	it("never prefixes the attention count onto the tab title, as upstream; the app badge still counts", async () =>
 	{
-		harness.alerts = true;
+		stubAlerts(true);
 		const router = renderRoutedApp("/alpha");
 		await act(async () =>
 		{

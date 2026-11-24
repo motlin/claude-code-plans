@@ -4,6 +4,7 @@ import {z} from "zod";
 import {ACTIVE_SESSION_WINDOW_MS} from "../lib/active-session-window";
 import {DEFAULT_CAPABILITIES, PersistedCapabilitiesSchema, type PersistedCapabilities} from "../lib/capabilities";
 import {objectKeys} from "../lib/narrow";
+import {outsideProvider} from "../lib/outside-provider";
 import {DEFAULT_SESSION_LIST_PREFS, migrateSessionListPrefs, type SessionListPrefs} from "../lib/session-groups";
 import
 {
@@ -536,17 +537,19 @@ export interface SettingsContextValue
 	resetAll: () => void;
 }
 
-export const SettingsContext = createContext<SettingsContextValue>(
-	{
-		settings: DEFAULTS,
-		loaded: false,
-		setSetting: () => undefined,
-		setVerbosity: () => undefined,
-		resetAll: () => undefined,
-	},
-);
+const UNPROVIDED: SettingsContextValue =
+{
+	settings: DEFAULTS,
+	loaded: false,
+	setSetting: () => undefined,
+	setVerbosity: () => undefined,
+	resetAll: () => undefined,
+};
+
+export const SettingsContext = createContext<SettingsContextValue>(UNPROVIDED);
 
 export function useSettings(): SettingsContextValue
 {
-	return useContext(SettingsContext);
+	const value = useContext(SettingsContext);
+	return value === UNPROVIDED ? (outsideProvider.settings ?? UNPROVIDED) : value;
 }
