@@ -87,6 +87,13 @@ export function InlinePlanApproval({
 				presentation={presentation}
 				queueDepth={queueDepth}
 				compact
+				// Upstream's `Dt`: only in the transcript, with the plan drawn in the body uncapped on a short viewport alone.
+				{...(presentation === "card"
+					?
+						{
+							uncap: drawsPlan ? "short-viewport" : "always",
+						}
+					: {})}
 				roam={false}
 				enter={enter}
 				title={

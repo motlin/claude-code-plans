@@ -197,6 +197,14 @@ const IN_FLOW_TOOL_CARD_FRAME =
  * Inline in the transcript ("card") it is outlined and transparent; docked above
  * the composer it sits on upstream's sidebar backdrop.
  */
+const COMPACT_CARD_CAP =
+{
+	none: "max-h-[60vh]",
+	// Upstream keeps the shell's base cap too; dropping it here keeps the override free of utility ordering.
+	always: "max-h-none",
+	"short-viewport": "max-h-[60vh] vh-max-420:max-h-none",
+} as const;
+
 export function ApprovalCardShell({
 	rootRef,
 	label,
@@ -213,6 +221,7 @@ export function ApprovalCardShell({
 	queueDepth = 0,
 	enter = false,
 	compact = false,
+	uncap,
 	roam = true,
 	onKeyDown,
 }: {
@@ -253,6 +262,11 @@ export function ApprovalCardShell({
 	 */
 	compact?: boolean;
 	/**
+	 * Upstream's plan card in the transcript lifts the compact card's 60vh cap: "always" when its plan lives in the Plan
+	 * pane (`max-h-none`), "short-viewport" when the body draws the plan (`vh-max-420:max-h-none`).
+	 */
+	uncap?: "always" | "short-viewport";
+	/**
 	 * Upstream's focusable root with its arrow roam and Enter-to-primary (`Fa`). False is upstream's plan card
 	 * shell (`Fs`): no tab stop and no root keys, though a caller `onKeyDown` still runs.
 	 */
@@ -284,7 +298,7 @@ export function ApprovalCardShell({
 		? IN_FLOW_TOOL_CARD_FRAME
 		: band
 			? compact
-				? "max-h-[60vh] !pt-0 overflow-clip"
+				? `${COMPACT_CARD_CAP[uncap ?? "none"]} !pt-0 overflow-clip`
 				: "max-h-[max(60vh,calc(16rem*var(--cds-rem-scale,1)))] !pt-0 overflow-clip"
 			: "max-h-[60vh]";
 	// Upstream's root carries a literal 12px pad; `.epitaxy-approval-card[data-approval-presentation="card"]` lifts the

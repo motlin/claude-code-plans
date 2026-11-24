@@ -316,8 +316,10 @@ describe("InlinePlanApproval", () =>
 		expect(
 			{
 				wrapper: wrapper?.className,
-				rootHas: ["!pt-0", "overflow-clip", "gap-3", "max-h-[60vh]"].filter((c) => card?.classList.contains(c)),
-				rootLacks: ["gap-[24px]", "epitaxy-tool-card-in-flow"].filter((c) => card?.classList.contains(c)),
+				rootHas: ["!pt-0", "overflow-clip", "gap-3", "max-h-none"].filter((c) => card?.classList.contains(c)),
+				rootLacks: ["gap-[24px]", "epitaxy-tool-card-in-flow", "max-h-[60vh]", "vh-max-420:max-h-none"].filter(
+					(c) => card?.classList.contains(c),
+				),
 				band: band?.className,
 				titleRow: titleRow?.className,
 				titleColumn: titleRow?.firstElementChild?.className,
@@ -339,7 +341,7 @@ describe("InlinePlanApproval", () =>
 		).toStrictEqual(
 			{
 				wrapper: "",
-				rootHas: ["!pt-0", "overflow-clip", "gap-3", "max-h-[60vh]"],
+				rootHas: ["!pt-0", "overflow-clip", "gap-3", "max-h-none"],
 				rootLacks: [],
 				band: "-mx-pad-lg flex flex-col gap-xs px-lg bg-alpha-1 py-md",
 				titleRow: "flex min-h-6 shrink-0 items-center gap-1 text-primary",
@@ -419,12 +421,16 @@ describe("InlinePlanApproval", () =>
 		).toBe(true);
 	});
 
-	it("leaves out Open plan and the subtitle without a pane host", async () =>
+	it("leaves out Open plan and the subtitle without a pane host, and lifts the 60vh cap only on a short viewport", async () =>
 	{
 		render(<InlinePlanApproval toolUseId="toolu_plan_1" planText="# P" plan={PLAN} />);
 		await act(async () => Promise.resolve());
+		const card = document.querySelector("[data-approval-card-root]");
 		expect(
 			{
+				maxHeight: ["max-h-[60vh]", "vh-max-420:max-h-none", "max-h-none"].filter((c) =>
+					card?.classList.contains(c),
+				),
 				openPlan: screen.queryByRole(
 					"button",
 					{
@@ -435,6 +441,7 @@ describe("InlinePlanApproval", () =>
 			},
 		).toStrictEqual(
 			{
+				maxHeight: ["max-h-[60vh]", "vh-max-420:max-h-none"],
 				openPlan: null,
 				subtitle: null,
 			},
