@@ -54,8 +54,8 @@ const CARD_CLASS =
 
 const CARD_FILL_CLASS = "cds-card-fill pointer-events-none absolute inset-0 -z-[1] m-0 rounded-[inherit]";
 
-/** Upstream `p-lg`: 12px at every density on this card (live, 2026-11-21). */
-const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-stretch rounded-[inherit] p-p8";
+/** Upstream `p-lg`: the xs pad-lg, 12px in the comfortable transcript (10px compact). */
+const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-stretch rounded-[inherit] p-lg";
 
 /** Upstream gets the pointer from cds [role=button] base styles; the local span needs cursor-pointer. */
 const CARD_LINK_CLASS =
