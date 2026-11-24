@@ -1,13 +1,14 @@
-import {TriangleAlert} from "lucide-react";
 import {useId, useState} from "react";
 
 import
 {
 	type ApiErrorCategory,
 	apiErrorCategory,
+	apiErrorIcon,
 	autoCompactFailed,
 	errorCopy,
 	refusalPassthrough,
+	type ErrorIconKind,
 	SIGNED_IN_AGAIN_LABEL,
 } from "../lib/api-error-category";
 import {parseApiErrorDetails, trailingRequestIds} from "../lib/api-error-details";
@@ -15,12 +16,11 @@ import {categoryRecoveryHelps, fallbackModel, type RecoveryAction, recoveryActio
 import {type AutoResumeEntry, fireAtSeconds, formatResumeTime} from "../lib/limit-auto-resume";
 import {retryModelItems, type RetryModelOptions} from "../lib/retry-model-items";
 import {type UsageLimit, usageLimitCard} from "../lib/usage-limit-notice";
-import {ErrorCardShell} from "./error-card-shell";
+import {ErrorCardShell, ErrorIcon} from "./error-card-shell";
 import {ErrorDetails, type ErrorDetailsContent} from "./error-details";
 import type {RecoveryHandlers} from "./error-recovery-actions";
 import {DeferredErrorRecoveryActions} from "./error-recovery-actions-entry";
 import {CdsCheckbox} from "./ui/checkbox";
-import {Icon} from "./ui/icon";
 
 export interface ApiErrorCardProps
 {
@@ -74,7 +74,7 @@ interface ResolvedApiError
 	headline: string;
 	markerLabel: string;
 	hint: string;
-	icon: "warning" | "gauge";
+	icon: ErrorIconKind;
 	learnMoreUrl?: string;
 	/** The View details props, or undefined when upstream shows no View details. */
 	details?: ErrorDetailsContent;
@@ -144,7 +144,7 @@ function resolveApiError({
 		headline: copy.headline,
 		markerLabel: copy.markerLabel,
 		hint: passthrough?.body ?? copy.hint,
-		icon: category === "rate_limit" ? "gauge" : "warning",
+		icon: apiErrorIcon(category),
 		...(learnMoreUrl !== undefined &&
 		{
 			learnMoreUrl,
@@ -325,7 +325,7 @@ export function UsageLimitErrorCard({
 					<span id={hintId}>{`Auto-resuming at ${formatResumeTime(fireAtSeconds(armedEntry) * 1000)}`}</span>
 				)
 			}
-			icon="gauge"
+			icon="usage"
 			{...(offer !== undefined &&
 			{
 				options: (
@@ -442,8 +442,6 @@ function cardRecovery(
 	};
 }
 
-const MARKER_ICON_CLASS = "size-4 shrink-0 text-danger-000";
-
 /** Upstream's `xmXPKq` copy for a `prompt_injection_risk` stop. */
 const PROMPT_INJECTION_STOP_HEADLINE =
 	"Claude stopped because the page content may contain a prompt injection. Review the page before continuing.";
@@ -466,10 +464,10 @@ export function StopWarningCard({stopReason}: {stopReason: "prompt_injection_ris
 	);
 }
 
-/** The marker's danger warning icon, shared with the hook-blocked prompt marker. */
+/** The marker's warning icon (upstream's marker default), shared with the hook-blocked prompt marker. */
 export function MarkerWarningIcon()
 {
-	return <TriangleAlert aria-hidden="true" className={MARKER_ICON_CLASS} />;
+	return <ErrorIcon icon="warning" />;
 }
 
 /** Upstream's earlier-error marker root (`yF`), inset like assistant text; `epitaxy-notice-row` sets its transcript margin. */
@@ -482,7 +480,7 @@ export const MARKER_LABEL_ROW_CLASS =
 
 /**
  * Upstream's collapsed form for an error that is not the last error of the
- * last entry (c44e562e8 `$U`, gated by `G_e`): the danger icon, the past-tense
+ * last entry (c44e562e8 `$U`, gated by `G_e`): the category's icon, the past-tense
  * marker label (else the headline), and View details without the card chrome.
  */
 export function ApiErrorMarker(props: ApiErrorCardProps)
@@ -491,11 +489,7 @@ export function ApiErrorMarker(props: ApiErrorCardProps)
 	return (
 		<div data-api-error-marker="" className={MARKER_ROOT_CLASS}>
 			<div className={MARKER_LABEL_ROW_CLASS}>
-				{error.icon === "gauge" ? (
-					<Icon name="UsageGaugeHigh" size="sm" className="shrink-0 text-danger-000" />
-				) : (
-					<TriangleAlert aria-hidden="true" className={MARKER_ICON_CLASS} />
-				)}
+				<ErrorIcon icon={error.icon} />
 				<span className="min-w-0 text-body text-secondary break-words">{error.markerLabel}</span>
 			</div>
 			{error.details !== undefined && <ErrorDetails details={error.details} inCard={false} />}

@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import
 {
+	apiErrorIcon,
 	autoCompactFailed,
 	classifyApiError,
 	errorCopy,
@@ -595,5 +596,31 @@ describe("refusalPassthrough", () =>
 	it("is undefined for a blank text", () =>
 	{
 		expect(refusalPassthrough("API Error:  ")).toBeUndefined();
+	});
+});
+
+describe("apiErrorIcon", () =>
+{
+	it("picks upstream's card icon per category: the usage gauge for both usage limits, the warning for the rest", () =>
+	{
+		const categories = [
+			"rate_limit",
+			"extra_usage_required",
+			"server_rate_limit",
+			"network",
+			"overloaded",
+			"auth",
+			"unknown",
+		] as const;
+
+		expect(categories.map((category) => [category, apiErrorIcon(category)])).toStrictEqual([
+			["rate_limit", "usage"],
+			["extra_usage_required", "usage"],
+			["server_rate_limit", "warning"],
+			["network", "warning"],
+			["overloaded", "warning"],
+			["auth", "warning"],
+			["unknown", "warning"],
+		]);
 	});
 });

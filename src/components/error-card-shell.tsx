@@ -1,17 +1,37 @@
-import {TriangleAlert, X} from "lucide-react";
+import {X} from "lucide-react";
 import type {ReactNode} from "react";
 
-import {assertNever} from "../lib/assert-never";
-import {Icon} from "./ui/icon";
+import type {ErrorIconKind} from "../lib/api-error-category";
+import {Icon, type IconName} from "./ui/icon";
 
-type ErrorCardIcon = "warning" | "gauge";
+const ERROR_ICON_NAMES =
+{
+	warning: "Warning",
+	usage: "UsageGaugeHigh",
+	offline: "CloudSlash",
+	info: "Info",
+} as const satisfies Record<ErrorIconKind, IconName>;
+
+const ERROR_ICON_INKS =
+{
+	warning: "text-danger",
+	usage: "text-danger",
+	offline: "text-secondary",
+	info: "text-secondary",
+} as const satisfies Record<ErrorIconKind, string>;
+
+/** Upstream's error icon: the kind's sm glyph in its ink. */
+export function ErrorIcon({icon}: {icon: ErrorIconKind}): ReactNode
+{
+	return <Icon name={ERROR_ICON_NAMES[icon]} size="sm" className={`shrink-0 ${ERROR_ICON_INKS[icon]}`} />;
+}
 
 interface ErrorCardShellProps
 {
 	headline: string;
 	/** Leaving it out (or "") draws a headline-only card: the hint row stays but is empty, so `empty:hidden` hides it. */
 	hint?: ReactNode;
-	icon: ErrorCardIcon;
+	icon: ErrorIconKind;
 	/** Upstream's `announce:"alert"`: a screen-reader-only alert reading "{headline} {hint}" ("{headline} " without a hint). */
 	announce?: "alert";
 	/** Shows the header's Dismiss X; leaving it out draws no button. */
@@ -32,8 +52,6 @@ interface ErrorCardShellProps
 	children?: ReactNode;
 }
 
-const ICON_CLASS = "size-4 shrink-0 text-danger";
-
 /*
  * Upstream's cds density spacing, verbatim: the CSS density scope picks the values (under
  * fizzy-lake `panels` every scope is comfortable).
@@ -45,20 +63,6 @@ const HINT_SPACING = "gap-md px-lg pt-lg pb-md last:pb-lg";
 /** Upstream's ghost icon-only X (cds `tw` ghost, iconOnly): 24px, muted, lifting to primary on hover. */
 const GHOST_DISMISS_CLASS =
 	"inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 p-0 text-ink-muted transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
-
-function CardIcon({icon}: {icon: ErrorCardIcon}): ReactNode
-{
-	switch (icon)
-	{
-		case "warning":
-			return <TriangleAlert aria-hidden="true" className={ICON_CLASS} />;
-		case "gauge":
-			// Upstream's `usage` card icon (`uv.usage`): a sm UsageGaugeHigh in text-danger.
-			return <Icon name="UsageGaugeHigh" size="sm" className="shrink-0 text-danger" />;
-		default:
-			return assertNever(icon);
-	}
-}
 
 /**
  * Upstream's shared session error card (cb1a6e506 `B`): a tinted header with
@@ -100,7 +104,7 @@ export function ErrorCardShell({
 			)}
 			<div className={`flex items-start ${HEADER_SPACING} bg-alpha-1 text-body contain-inline-size`}>
 				<span className="flex h-[1lh] shrink-0 items-center">
-					<CardIcon icon={icon} />
+					<ErrorIcon icon={icon} />
 				</span>
 				<span className="min-w-0 grow text-primary break-words">{headline}</span>
 				{onDismiss !== undefined && (

@@ -95,7 +95,7 @@ describe("ErrorCardShell", () =>
 				icon:
 				{
 					className:
-						"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert size-4 shrink-0 text-danger",
+						"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-danger",
 					hidden: "true",
 				},
 				headline:
@@ -195,7 +195,7 @@ describe("ErrorCardShell", () =>
 
 	it("draws no Dismiss without onDismiss and no alert without announce", () =>
 	{
-		const {container} = render(<ErrorCardShell headline={HEADLINE} hint={HINT} icon="gauge" />);
+		const {container} = render(<ErrorCardShell headline={HEADLINE} hint={HINT} icon="usage" />);
 		const root = container.firstElementChild;
 
 		expect(
@@ -271,6 +271,54 @@ describe("ErrorCardShell", () =>
 				],
 			},
 		);
+	});
+});
+
+describe("ErrorCardShell icon map", () =>
+{
+	it("draws each kind with upstream's shared-18 icon name and ink (uv/V3)", () =>
+	{
+		const kinds = ["warning", "usage", "offline", "info"] as const;
+		const drawn = kinds.map((icon) =>
+		{
+			const {container} = render(<ErrorCardShell headline={HEADLINE} icon={icon} />);
+			const svg = container.querySelector("svg");
+			cleanup();
+			return {
+				icon,
+				className: svg?.getAttribute("class"),
+				cds: svg?.getAttribute("data-cds"),
+				hidden: svg?.getAttribute("aria-hidden"),
+			};
+		});
+
+		expect(drawn).toStrictEqual([
+			{
+				icon: "warning",
+				className:
+					"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-danger",
+				cds: "Icon",
+				hidden: "true",
+			},
+			{
+				icon: "usage",
+				className: "shrink-0 text-danger",
+				cds: "Icon",
+				hidden: "true",
+			},
+			{
+				icon: "offline",
+				className: "lucide lucide-cloud-off shrink-0 text-secondary",
+				cds: "Icon",
+				hidden: "true",
+			},
+			{
+				icon: "info",
+				className: "lucide lucide-info shrink-0 text-secondary",
+				cds: "Icon",
+				hidden: "true",
+			},
+		]);
 	});
 });
 

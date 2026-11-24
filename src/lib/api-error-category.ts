@@ -31,6 +31,20 @@ export type ApiErrorCategory =
 	| "permission"
 	| "unknown";
 
+/** Upstream's error icon kinds (shared-18 `uv`/`V3` keys), drawn by the error card and the earlier-error marker. */
+export type ErrorIconKind = "warning" | "usage" | "offline" | "info";
+
+/**
+ * Upstream's transcript error-card icon picker (c91b1ad59 `Gi`, 2026-11-10): a usage limit (`FC`: rate_limit or
+ * extra_usage_required) draws the usage gauge, everything else the warning. Its third arm, no icon for
+ * `model_requires_automode` (shared-18 `tb`), has no local category. Upstream's `offline` kind belongs to the
+ * session-state picker (shared-18 `cu`, network_error and bridge kinds), not to transcript errors.
+ */
+export function apiErrorIcon(category: ApiErrorCategory): ErrorIconKind
+{
+	return category === "rate_limit" || category === "extra_usage_required" ? "usage" : "warning";
+}
+
 export interface ApiErrorInput
 {
 	/** The message text, e.g. "API Error: 529 Overloaded…". */
