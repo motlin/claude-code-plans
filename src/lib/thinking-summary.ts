@@ -53,3 +53,17 @@ export function thinkingStepLabel(text: string): string
 {
 	return thinkingSummary(text) ?? "Thinking…";
 }
+
+const TRAILING_INVISIBLE = /[\s\p{Cf}]+$/u;
+const FULL_STOP_AFTER_TEXT = /[^\s.。．｡।۔։።။][.。．｡।۔։።။]$/u;
+
+/**
+ * Upstream's `Cl` (shared-frame): a settled step label without its one trailing full stop. Trailing whitespace
+ * and format characters are trimmed first; a stop only goes when a non-stop character precedes it, so an
+ * ellipsis spelled "..." and a lone "。" stay.
+ */
+export function dropTrailingFullStop(text: string): string
+{
+	const trimmed = text.replace(TRAILING_INVISIBLE, "");
+	return FULL_STOP_AFTER_TEXT.test(trimmed) ? text.slice(0, trimmed.length - 1) : text;
+}

@@ -4,7 +4,7 @@ import {type ReactNode, useId} from "react";
 import {useOpenTextRow} from "../hooks/use-open-text-row";
 import {useStepCollapseFocusReturn} from "../hooks/use-step-collapse-focus-return";
 import {useRestInk} from "../lib/fizzy-lake";
-import {thinkingStepLabel, thinkingSummary} from "../lib/thinking-summary";
+import {dropTrailingFullStop, thinkingStepLabel, thinkingSummary} from "../lib/thinking-summary";
 import {turnStatusSwapKey} from "../lib/working-marker";
 import {ProseMarkdown} from "./file-refs";
 import {StepActions} from "./message-actions";
@@ -69,6 +69,8 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 	const {rootRef} = useStepCollapseFocusReturn(open);
 	const label = thinkingStepLabel(text);
 	const inPlace = !live && thinkingSummary(text) !== undefined;
+	// Upstream drops the stop only for a settled row with a body and no meta: an in-place thinking step.
+	const shownLabel = inPlace ? dropTrailingFullStop(label) : label;
 	const openInPlace = inPlace && open;
 	const labelId = `${id}-label`;
 	const busyId = `${id}-busy`;
@@ -90,7 +92,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 		</ShimmerText>
 	) : (
 		<span dir="auto" className={`${LABEL_CLIP} ${restInk} ${LABEL_HOVER_INK}`}>
-			{label}
+			{shownLabel}
 		</span>
 	);
 
@@ -136,7 +138,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 					? {}
 					:
 						{
-							"data-cds-row-title": label,
+							"data-cds-row-title": shownLabel,
 						})}
 				{...(title === undefined
 					? {}

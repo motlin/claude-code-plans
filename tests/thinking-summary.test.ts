@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {thinkingStepLabel, thinkingSummary} from "../src/lib/thinking-summary";
+import {dropTrailingFullStop, thinkingStepLabel, thinkingSummary} from "../src/lib/thinking-summary";
 
 describe("thinkingSummary", () =>
 {
@@ -41,5 +41,35 @@ describe("thinkingStepLabel", () =>
 	it("falls back to Thinking… when no line has content", () =>
 	{
 		expect(thinkingStepLabel("**")).toBe("Thinking…");
+	});
+});
+
+describe("dropTrailingFullStop", () =>
+{
+	it("drops one trailing full stop after a non-stop character, like upstream's Cl", () =>
+	{
+		const labels = [
+			"Plan the work.",
+			"Two sentences. Here.",
+			"e.g.",
+			"Done...",
+			"Ends…",
+			"Question?",
+			"Tail. ",
+			"。",
+			"これです。",
+		];
+
+		expect(labels.map(dropTrailingFullStop)).toStrictEqual([
+			"Plan the work",
+			"Two sentences. Here",
+			"e.g",
+			"Done...",
+			"Ends…",
+			"Question?",
+			"Tail",
+			"。",
+			"これです",
+		]);
 	});
 });

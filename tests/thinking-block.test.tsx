@@ -60,7 +60,7 @@ afterEach(() =>
 	vi.restoreAllMocks();
 });
 
-const THINKING = "Fabricated reasoning about the next step\nSecond line of reasoning";
+const THINKING = "Fabricated reasoning about the next step.\nSecond line of reasoning";
 const SUMMARY = "Fabricated reasoning about the next step";
 
 interface RenderOptions
@@ -723,7 +723,7 @@ describe("thinking step, copy as quote", () =>
 		fireEvent.click(screen.getByLabelText("Copy as quote"));
 
 		expect(writeText.mock.calls).toStrictEqual([
-			["> **Thinking** (~16 tok)\n>\n> Fabricated reasoning about the next step\n> Second line of reasoning"],
+			["> **Thinking** (~17 tok)\n>\n> Fabricated reasoning about the next step.\n> Second line of reasoning"],
 		]);
 	});
 
@@ -862,7 +862,7 @@ describe("thinking step, live and without a summary", () =>
 	{
 		renderThinking(
 			{
-				thinking: "Weighing options\nmore",
+				thinking: "Weighing options.\nmore",
 				turnInProgress: true,
 			},
 		);
@@ -884,7 +884,7 @@ describe("thinking step, live and without a summary", () =>
 		).toStrictEqual(
 			{
 				state: "busy",
-				label: "Weighing options",
+				label: "Weighing options.",
 				labelDir: "auto",
 				busy: "running",
 				busyId: true,
