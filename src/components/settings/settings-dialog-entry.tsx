@@ -1,7 +1,7 @@
 import {CatchBoundary, useLocation, useNavigate} from "@tanstack/react-router";
 import {Suspense, use, useEffect} from "react";
 import {useShortcut} from "../../hooks/use-shortcut";
-import {parseCustomizeHash, parseSettingsHash} from "../../lib/settings-hash";
+import {parseCustomizePage, parseSettingsHash} from "../../lib/settings-hash";
 import {useOpenSettings} from "./open-settings";
 import {loadSettingsDialog, loadedSettingsDialog} from "./settings-dialog-loader";
 
@@ -32,7 +32,7 @@ export function DeferredSettingsDialog()
 	{
 		openSettings("general");
 	});
-	const open = parseSettingsHash(hash) !== null || parseCustomizeHash(hash) !== null;
+	const open = parseSettingsHash(hash) !== null || parseCustomizePage(hash) !== null;
 	// Upstream drops an unparseable `#customize…` hash (an unknown section or view) rather than leave it in the URL.
 	const navigate = useNavigate();
 	const badCustomize = !open && /^customize(?:\/|$)/.test(hash);

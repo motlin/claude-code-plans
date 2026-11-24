@@ -11,6 +11,7 @@ import {CUSTOMIZE_SECTIONS, type CustomizeSearch, dropEmpty} from "./sections";
 import {SkillOverview} from "./skill-detail";
 import {commandDetailId, parseCommandDetailId} from "./skills-view";
 import {CustomizeUnifiedSearch} from "./customize-unified-search";
+import {UnifiedPluginsPage} from "./unified-plugins-page";
 import type {UnifiedHit} from "./unified-search";
 import type {UnifiedSectionId} from "./unified-search-results";
 import {assertNever} from "../../lib/assert-never";
@@ -67,6 +68,8 @@ function openedDetail(target: CustomizeTarget):
 interface CustomizeDialogPanelProps
 {
 	location: CustomizeLocation;
+	/** Show upstream's unified Plugins page (`#settings/plugins/yours`) instead of the section list. */
+	pluginsPage?: boolean;
 	/** Moves the dialog to `hash` (without `#`), replacing the history entry when asked. */
 	onNavigate: (hash: string, replace: boolean) => void;
 	/** A query for `section`'s header search, from a Settings search "+N more" (upstream panelSearchSeed). */
@@ -90,6 +93,7 @@ interface CustomizeDialogPanelProps
  */
 export default function CustomizeDialogPanel({
 	location,
+	pluginsPage = false,
 	onNavigate,
 	searchSeed = null,
 	onSeedConsumed,
@@ -265,7 +269,9 @@ export default function CustomizeDialogPanel({
 
 	return (
 		<CustomizeNavContext.Provider value={navigator}>
-			{location.id === null ? (
+			{pluginsPage ? (
+				<UnifiedPluginsPage />
+			) : location.id === null ? (
 				// Upstream's pane frame: the header stays put and only the list below it scrolls.
 				<div className="flex h-full min-h-0 flex-1 flex-col pt-1">
 					{/* Upstream names the pane with an sr-only h2; the header shows the section tabs instead of a title. */}

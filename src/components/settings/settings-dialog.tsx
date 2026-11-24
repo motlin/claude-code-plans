@@ -21,7 +21,9 @@ import
 {
 	type CustomizeSection,
 	customizeHash,
-	parseCustomizeHash,
+	isPluginsPageHash,
+	parseCustomizePage,
+	PLUGINS_PAGE_HASH,
 	parseSettingsHash,
 	settingsHash,
 	type SettingsTab,
@@ -291,7 +293,7 @@ export function SettingsDialog()
 	);
 	const navigate = useNavigate();
 	const current = parseSettingsHash(hash);
-	const customize = current === null ? parseCustomizeHash(hash) : null;
+	const customize = current === null ? parseCustomizePage(hash) : null;
 	const open = current !== null || customize !== null;
 	const returnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -393,7 +395,7 @@ export function SettingsDialog()
 	// deferred hash that doesn't open the dialog falls back to the live one, so a cold open shows the skeleton.
 	const deferredHash = useDeferredValue(hash);
 	const deferredCurrent = parseSettingsHash(deferredHash);
-	const deferredCustomize = deferredCurrent === null ? parseCustomizeHash(deferredHash) : null;
+	const deferredCustomize = deferredCurrent === null ? parseCustomizePage(deferredHash) : null;
 	const deferredOpen = deferredCurrent !== null || deferredCustomize !== null;
 	const shownCurrent = deferredOpen ? deferredCurrent : current;
 	const shownCustomize = deferredOpen ? deferredCustomize : customize;
@@ -464,15 +466,8 @@ export function SettingsDialog()
 	{
 		const [first] = row.members;
 		if (first.kind === "settings") selectTab(first.tab);
-		else if (customize?.section !== first.section)
-			navigateHash(
-				customizeHash(
-					{
-						section: first.section,
-					},
-				),
-				true,
-			);
+		// Upstream's unified plugins UI: the Plugins row opens the one "Your plugins" page.
+		else if (!isPluginsPageHash(hash)) navigateHash(PLUGINS_PAGE_HASH, true);
 	};
 
 	// Upstream's search select: a settings row opens its tab and flashes the row; a Customize row opens its
@@ -553,6 +548,7 @@ export function SettingsDialog()
 			) : (
 				<CustomizeDialogPanel
 					location={shownCustomize}
+					pluginsPage={isPluginsPageHash(deferredOpen ? deferredHash : hash)}
 					onNavigate={navigateHash}
 					searchSeed={customizeSeed}
 					onSeedConsumed={consumeCustomizeSeed}

@@ -12,6 +12,8 @@ interface CustomizeListItem
 	meta?: ReactNode;
 	actions?: ReactNode;
 	onView?: () => void;
+	/** Overrides the list's icon for this row, as on the unified Plugins page's mixed kinds. */
+	icon?: LucideIcon;
 }
 
 interface CustomizeListGroup
@@ -42,7 +44,7 @@ export function CustomizeList({groups, icon, empty}: CustomizeListProps): ReactN
 					{group.items.map((item) => (
 						<ListRow
 							key={item.key}
-							icon={icon}
+							icon={item.icon ?? icon}
 							title={item.title}
 							source={item.source}
 							subtitle={item.subtitle}

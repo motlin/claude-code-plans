@@ -44,6 +44,17 @@ export function settingsHash(tab: SettingsTab, row?: string): string
 	return row === undefined ? `settings/${tab}` : `settings/${tab}/${row}`;
 }
 
+/** Upstream's unified Plugins page (connectors, skills and plugins in one list), the Plugins nav row's target. */
+export const PLUGINS_PAGE_HASH = "settings/plugins/yours";
+
+const PLUGINS_PAGE = /^#?settings\/plugins(?:\/yours)?$/;
+
+/** Whether `hash` (with or without the leading `#`) opens the unified Plugins page. */
+export function isPluginsPageHash(hash: string): boolean
+{
+	return PLUGINS_PAGE.test(hash);
+}
+
 /** Customize sections the Settings dialog opens as `#customize/<section>/…`, as upstream's Skills · Connectors · Plugins. */
 export const CustomizeSectionSchema = z.enum(["skills", "connectors", "plugins"]);
 export type CustomizeSection = z.infer<typeof CustomizeSectionSchema>;
@@ -136,4 +147,20 @@ export function customizeHash({
 	if (tab !== null) hash += `/${tab}`;
 	if (file !== null) hash += `/${encodeURIComponent(file)}`;
 	return hash;
+}
+
+/** The Customize location the unified Plugins page stands on: the Plugins section's Yours list. */
+export const PLUGINS_PAGE_LOCATION: CustomizeLocation =
+{
+	section: "plugins",
+	view: "yours",
+	id: null,
+	tab: null,
+	file: null,
+};
+
+/** A hash the dialog shows as a Customize page: the unified Plugins page or a `#customize/…` location. */
+export function parseCustomizePage(hash: string): CustomizeLocation | null
+{
+	return isPluginsPageHash(hash) ? PLUGINS_PAGE_LOCATION : parseCustomizeHash(hash);
 }

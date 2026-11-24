@@ -1,5 +1,13 @@
 import {describe, expect, it} from "vite-plus/test";
-import {customizeHash, parseCustomizeHash, parseSettingsHash, settingsHash} from "../src/lib/settings-hash";
+import
+{
+	customizeHash,
+	PLUGINS_PAGE_LOCATION,
+	parseCustomizeHash,
+	parseCustomizePage,
+	parseSettingsHash,
+	settingsHash,
+} from "../src/lib/settings-hash";
 
 describe("parseSettingsHash", () =>
 {
@@ -239,6 +247,26 @@ describe("parseCustomizeHash", () =>
 	it.each(cases)("parses %j", (hash, expected) =>
 	{
 		expect(parseCustomizeHash(hash)).toEqual(expected);
+	});
+});
+
+describe("parseCustomizePage", () =>
+{
+	it("opens the unified Plugins page for #settings/plugins[/yours] and defers other hashes to parseCustomizeHash", () =>
+	{
+		expect(
+			[
+				"#settings/plugins/yours",
+				"settings/plugins",
+				"#settings/plugins/discover",
+				"#customize/skills/yours",
+			].map(parseCustomizePage),
+		).toStrictEqual([
+			PLUGINS_PAGE_LOCATION,
+			PLUGINS_PAGE_LOCATION,
+			null,
+			parseCustomizeHash("#customize/skills/yours"),
+		]);
 	});
 });
 

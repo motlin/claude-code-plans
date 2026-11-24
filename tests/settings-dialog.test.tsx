@@ -21,12 +21,16 @@ import {ToastProvider} from "../src/components/toast";
 import {DensityScope} from "../src/components/ui/density";
 import
 {
+	customizeClaudeAiConnectorsQueryOptions,
+	customizeMcpServersQueryOptions,
+	customizeSettingsTogglesQueryOptions,
 	customizeSkillDetailQueryOptions,
 	customizeSkillsQueryOptions,
 	type SkillDetail,
 	type SkillSummary,
 } from "../src/lib/api/customize";
 import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
+import {pluginsQueryOptions} from "../src/lib/api/plugins";
 import {PALETTE_OVERLAY_SELECTOR} from "../src/lib/palette-close-hold";
 import {PHONE_SHEET_QUERY, SETTINGS_PHONE_QUERY, SETTINGS_WIDE_QUERY} from "../src/lib/use-phone-sheet";
 import {redirectToSettingsDialog} from "../src/routes/settings";
@@ -1403,6 +1407,148 @@ describe("SettingsDialog at phone width", () =>
 		]);
 	});
 
+	// Upstream's unified plugins UI: the Plugins row replaces to #settings/plugins/yours, one "Your plugins" page with
+	// a Type filter (All / Connectors / Skills) and a "Filter your plugins" field over connectors, skills and plugins.
+	it("opens the unified Plugins page from the Plugins row and filters it by Type and text", async () =>
+	{
+		// Desktop layout: this sits among the phone-strip tests, but the page is checked beside the nav.
+		stubBrowser([SETTINGS_WIDE_QUERY]);
+		const router = await renderAt("/#settings/general", (queryClient) =>
+		{
+			queryClient.setQueryData(customizeSkillsQueryOptions.queryKey, [
+				{
+					id: "personal:alpha",
+					name: "alpha",
+					description: "Does alpha",
+					source: "personal",
+					sourceLabel: "Personal",
+					dir: "/home/u/.claude/skills/alpha",
+					mtime: 0,
+					enabled: true,
+				},
+			]);
+			queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, [
+				{
+					id: "user:linear",
+					name: "linear",
+					scope: "user",
+					transport: "http",
+					urlOrCommand: "https://mcp.linear.app/mcp",
+					enabled: true,
+					envKeys: [],
+					headerKeys: [],
+					needsAuth: true,
+					offIn: [],
+				},
+			]);
+			queryClient.setQueryData(customizeClaudeAiConnectorsQueryOptions.queryKey, []);
+			queryClient.setQueryData(pluginsQueryOptions.queryKey, []);
+			queryClient.setQueryData(
+				customizeSettingsTogglesQueryOptions.queryKey,
+				{
+					mtimeMs: null,
+					skillOverrides: {},
+					enabledPlugins: {},
+				},
+			);
+		});
+		const dialog = await screen.findByRole(
+			"dialog",
+			{
+				name: "Settings",
+			},
+		);
+		fireEvent.click(
+			within(dialog).getByRole(
+				"button",
+				{
+					name: "Plugins",
+				},
+			),
+		);
+		const type = await within(dialog).findByRole(
+			"radiogroup",
+			{
+				name: "Type",
+			},
+		);
+		const page = () => (
+		{
+			hash: `${router.history.length}:${router.state.location.hash}`,
+			current: currentTabs(),
+			heading: [...dialog.querySelectorAll("h2.sr-only")].map((heading) => heading.textContent),
+			type: within(type)
+				.getAllByRole("radio")
+				.map((radio) => `${radio.textContent}:${radio.getAttribute("aria-checked")}`),
+			field: within(dialog)
+				.getByRole(
+					"searchbox",
+					{
+						name: "Filter your plugins",
+					},
+				)
+				.getAttribute("placeholder"),
+			groups: [...dialog.querySelectorAll("section[aria-labelledby]")].map((section) => [
+				section.querySelector("h3")?.textContent,
+				within(section as HTMLElement)
+					.getAllByRole("button")
+					.map((button) => button.getAttribute("aria-label")),
+			]),
+		});
+
+		expect(page()).toStrictEqual(
+			{
+				hash: "1:settings/plugins/yours",
+				current: ["Plugins"],
+				// The dialog's own sr-only title, then the page's.
+				heading: ["Settings", "Your plugins"],
+				type: ["All:true", "Connectors:false", "Skills:false"],
+				field: "Filter your plugins",
+				groups: [
+					["Needs attention", ["View linear"]],
+					["Active", ["View alpha"]],
+				],
+			},
+		);
+
+		fireEvent.click(
+			within(type).getByRole(
+				"radio",
+				{
+					name: "Skills",
+				},
+			),
+		);
+		expect(page().groups).toStrictEqual([["Active", ["View alpha"]]]);
+
+		fireEvent.click(
+			within(type).getByRole(
+				"radio",
+				{
+					name: "All",
+				},
+			),
+		);
+		fireEvent.change(
+			within(dialog).getByRole(
+				"searchbox",
+				{
+					name: "Filter your plugins",
+				},
+			),
+			{
+				target:
+				{
+					value: "lin",
+				},
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(page().groups).toStrictEqual([["Needs attention", ["View linear"]]]);
+		});
+	});
+
 	it("switches tabs from the strip through the hash", async () =>
 	{
 		const router = await renderAt("/#settings/general");
@@ -1883,15 +2029,20 @@ describe("SettingsDialog local tabs", () =>
 			expect(location(router)).toStrictEqual(
 				{
 					pathname: "/",
-					hash: "customize/plugins/yours",
+					hash: "settings/plugins/yours",
 				},
 			);
-			expect(document.querySelector("[data-customize-dialog-pane] h2.sr-only")?.textContent).toBe("Plugins");
+			expect(document.querySelector("[data-customize-dialog-pane] h2.sr-only")?.textContent).toBe("Your plugins");
 		});
 
 		expect(
 			{
-				inPlugins: screen.getByTestId<HTMLInputElement>("customize-header-search").value,
+				inPlugins: screen.getByRole<HTMLInputElement>(
+					"searchbox",
+					{
+						name: "Filter your plugins",
+					},
+				).value,
 				unified: screen.queryByTestId("customize-unified-search-results"),
 			},
 		).toStrictEqual(
@@ -2035,7 +2186,7 @@ describe("SettingsDialog local tabs", () =>
 		);
 	});
 
-	it("opens Plugins from the Plugins row, replacing the entry, and ignores a click while Plugins is current", async () =>
+	it("opens the unified Plugins page from the Plugins row, replacing the entry, and ignores a click while it is current", async () =>
 	{
 		const router = await renderAt("/#settings/general");
 		await screen.findByRole(
@@ -2059,7 +2210,7 @@ describe("SettingsDialog local tabs", () =>
 				"heading",
 				{
 					level: 2,
-					name: "Plugins",
+					name: "Your plugins",
 				},
 			);
 			visited.push(`${router.history.length}:${router.state.location.hash}`);
@@ -2072,13 +2223,13 @@ describe("SettingsDialog local tabs", () =>
 			},
 		).toStrictEqual(
 			{
-				visited: ["1:customize/plugins/yours", "1:customize/plugins/yours"],
+				visited: ["1:settings/plugins/yours", "1:settings/plugins/yours"],
 				current: ["Plugins"],
 			},
 		);
 	});
 
-	it("replaces another customize section with Plugins from the Plugins row", async () =>
+	it("replaces another customize section with the unified Plugins page from the Plugins row", async () =>
 	{
 		const router = await renderAt("/#customize/connectors/yours");
 		await screen.findByRole(
@@ -2102,10 +2253,10 @@ describe("SettingsDialog local tabs", () =>
 			"heading",
 			{
 				level: 2,
-				name: "Plugins",
+				name: "Your plugins",
 			},
 		);
-		expect(`${router.history.length}:${router.state.location.hash}`).toBe("1:customize/plugins/yours");
+		expect(`${router.history.length}:${router.state.location.hash}`).toBe("1:settings/plugins/yours");
 	});
 
 	it.each(["/#customize/bogus", "/#customize/skills/mine", "/#customize"])(
@@ -2583,8 +2734,15 @@ describe("SettingsDialog local tabs", () =>
 			);
 		});
 		fireEvent.click(
-			screen.getByRole(
-				"button",
+			within(
+				within(dialog).getByRole(
+					"tablist",
+					{
+						name: "Customize",
+					},
+				),
+			).getByRole(
+				"tab",
 				{
 					name: "Plugins",
 				},
@@ -2604,21 +2762,7 @@ describe("SettingsDialog local tabs", () =>
 	// Upstream's header tabs replace the hash with the bare section (#customize/skills) and keep the Plugins row current.
 	it("switches Customize sections from the header tabs, replacing the entry, with the Plugins row still current", async () =>
 	{
-		const router = await renderAt("/#settings/general");
-		await screen.findByRole(
-			"dialog",
-			{
-				name: "Settings",
-			},
-		);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Plugins",
-				},
-			),
-		);
+		const router = await renderAt("/#customize/plugins/yours");
 		const tabs = await screen.findByRole(
 			"tablist",
 			{
