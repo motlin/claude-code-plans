@@ -171,7 +171,12 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 							<MenuItem onSelect={close}>Close side chat</MenuItem>
 						</MenuContent>
 					</ContextMenu>
-					<span data-vtb-end-slack="" aria-hidden="true" style={END_SLACK_STYLE} />
+					<span
+						data-vtb-end-slack=""
+						aria-hidden="true"
+						className="shrink-0 hidden"
+						style={END_SLACK_STYLE}
+					/>
 				</div>
 				<span id={hintId} className="sr-only">
 					{CLOSE_HINT}

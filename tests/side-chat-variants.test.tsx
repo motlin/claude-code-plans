@@ -572,6 +572,7 @@ describe("SideChat variants", () =>
 		const hint = hintId === null ? null : document.getElementById(hintId);
 		const close = box.querySelector<HTMLElement>('button[aria-label="Close side chat"]');
 		const header = pane.querySelector<HTMLElement>("[data-pane-corner-row]");
+		const slack = pane.querySelector<HTMLElement>("[data-vtb-end-slack]");
 
 		expect(
 			{
@@ -591,6 +592,11 @@ describe("SideChat variants", () =>
 					noIcon: box.getAttribute("data-vtb-no-icon"),
 					width: box.style.width,
 					flexBasis: box.style.flexBasis,
+				},
+				endSlack:
+				{
+					className: slack?.className,
+					width: slack?.style.width,
 				},
 				tab:
 				{
@@ -641,6 +647,11 @@ describe("SideChat variants", () =>
 					noIcon: null,
 					width: "180px",
 					flexBasis: "180px",
+				},
+				endSlack:
+				{
+					className: "shrink-0 hidden",
+					width: "94px",
 				},
 				tab:
 				{
