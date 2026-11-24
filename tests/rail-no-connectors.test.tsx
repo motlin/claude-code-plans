@@ -100,6 +100,48 @@ describe("useRailNoConnectors", () =>
 		);
 	});
 
+	it("ignores an entry whose count is not a number, but reads one without a count", () =>
+	{
+		const read = (entry: Record<string, unknown>) =>
+		{
+			seed(
+				{
+					s1: entry,
+				},
+			);
+			return renderMemory(
+				{
+					sessionId: "s1",
+					count: null,
+					trusted: false,
+				},
+			).result.current;
+		};
+
+		expect(
+			{
+				invalidCount: read(
+					{
+						none: true,
+						count: "x",
+						at: 1,
+					},
+				),
+				noCount: read(
+					{
+						none: true,
+						at: 1,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				invalidCount: false,
+				noCount: true,
+			},
+		);
+	});
+
 	it("keeps the flag it mounted with, and writes a known count to the session and last: keys", () =>
 	{
 		seed(
@@ -139,11 +181,13 @@ describe("useRailNoConnectors", () =>
 					s1:
 					{
 						none: false,
+						count: 3,
 						at: 9,
 					},
 					"last:":
 					{
 						none: false,
+						count: 3,
 						at: 9,
 					},
 				},
@@ -192,11 +236,13 @@ describe("useRailNoConnectors", () =>
 					s1:
 					{
 						none: true,
+						count: 0,
 						at: 9,
 					},
 					"last:":
 					{
 						none: true,
+						count: 0,
 						at: 9,
 					},
 				},

@@ -5482,11 +5482,13 @@ describe("Connectors card", () =>
 						[SESSION_ID]:
 						{
 							none: true,
+							count: 0,
 							at: 7,
 						},
 						"last:":
 						{
 							none: true,
+							count: 0,
 							at: 7,
 						},
 					},
@@ -5526,11 +5528,13 @@ describe("Connectors card", () =>
 						[SESSION_ID]:
 						{
 							none: false,
+							count: 2,
 							at: 7,
 						},
 						"last:":
 						{
 							none: false,
+							count: 2,
 							at: 7,
 						},
 					},
