@@ -743,6 +743,35 @@ const ARTIFACT_READ_ACTIONS: ReadonlySet<unknown> = new Set([
 	"room_send",
 ]);
 
+/** The ArtifactData actions upstream folds into Artifact `read_db` (shared-m-0 `Q2`). */
+const ARTIFACT_DATA_READS: ReadonlySet<unknown> = new Set(["get", "list", "query"]);
+
+/** The ArtifactData actions upstream folds into Artifact `write_db` (shared-m-0 `Q2`). */
+const ARTIFACT_DATA_WRITES: ReadonlySet<unknown> = new Set(["set", "update", "delete", "str_replace", "batch"]);
+
+/**
+ * The Artifact action a call amounts to: upstream (shared-m-0 `TM`) rewrites
+ * ArtifactData and ArtifactComments calls into Artifact ones before grouping,
+ * so a data read is `read_db` and a comment read is `comments`.
+ */
+function artifactAction(call: ToolCallLike): unknown
+{
+	const action = call.input["action"];
+	switch (call.name)
+	{
+		case "ArtifactData":
+			if (ARTIFACT_DATA_READS.has(action)) return "read_db";
+			return ARTIFACT_DATA_WRITES.has(action) ? "write_db" : action;
+		case "ArtifactComments":
+			return action === "read" ? "comments" : action;
+		default:
+			return action;
+	}
+}
+
+/** The tools upstream groups as Artifact calls, keyed by the artifact's URL (shared-m-0 `zh`). */
+const ARTIFACT_TOOLS: ReadonlySet<string> = new Set(["Artifact", "ArtifactData", "ArtifactComments"]);
+
 /** A PushNotification result that reports nothing went out. */
 const NOTIFICATION_NOT_SENT = /not sent/i;
 
@@ -756,8 +785,10 @@ function callCategory(call: ToolCallLike): ToolCategory | null
 	switch (call.name)
 	{
 		case "Artifact":
+		case "ArtifactData":
+		case "ArtifactComments":
 		{
-			const action = call.input["action"];
+			const action = artifactAction(call);
 			if (ARTIFACT_WRITE_ACTIONS.has(action)) return "artifact_write";
 			return ARTIFACT_READ_ACTIONS.has(action) ? "artifact_read" : null;
 		}
@@ -1097,7 +1128,7 @@ type CallOutcome = "succeeded" | "failed" | "stopped" | "blocked";
  */
 function callKey(call: ToolCallLike, index: number): string
 {
-	if (call.name === "Artifact" && typeof call.input["url"] === "string") return artifactKey(call);
+	if (ARTIFACT_TOOLS.has(call.name) && typeof call.input["url"] === "string") return artifactKey(call);
 	const worktree = call.name === "EnterWorktree" ? call.input["path"] : undefined;
 	if (typeof worktree === "string") return `worktree:${worktree}`;
 	const path = filePathOf(call);

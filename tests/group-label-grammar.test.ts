@@ -240,6 +240,77 @@ describe("group label: tool categories", () =>
 		},
 		{
 			calls: [
+				bash(),
+				bash(),
+				{
+					...tool(
+						"ArtifactData",
+						{
+							action: "list",
+							url: "https://claude.ai/artifact/a",
+						},
+					),
+					isError: true,
+				},
+				tool(
+					"Artifact",
+					{
+						action: "read",
+						url: "https://claude.ai/artifact/a",
+					},
+				),
+				tool("ToolSearch"),
+			],
+			expected: "Ran 2 commands, read an artifact, loaded tools",
+		},
+		{
+			calls: [
+				tool(
+					"Artifact",
+					{
+						action: "read",
+						url: "https://claude.ai/artifact/a",
+					},
+				),
+				bash(),
+				bash(),
+				tool("ToolSearch"),
+				tool(
+					"ArtifactData",
+					{
+						action: "query",
+						url: "https://claude.ai/artifact/a",
+					},
+				),
+			],
+			expected: "Read an artifact, ran 2 commands, loaded tools",
+		},
+		{
+			calls: [
+				tool(
+					"ArtifactData",
+					{
+						action: "set",
+						url: "https://claude.ai/artifact/a",
+					},
+				),
+			],
+			expected: "Updated an artifact",
+		},
+		{
+			calls: [
+				tool(
+					"ArtifactComments",
+					{
+						action: "read",
+						url: "https://claude.ai/artifact/a",
+					},
+				),
+			],
+			expected: "Read an artifact",
+		},
+		{
+			calls: [
 				tool(
 					"EnterWorktree",
 					{
