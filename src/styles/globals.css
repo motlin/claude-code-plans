@@ -673,9 +673,9 @@ html[data-interface-font="dyslexic"]
 	--palette-selected: var(--upstream-fill-ghost-hover);
 	/* Upstream pane move/resize grips: 20% ink. */
 	--upstream-fill-grip: rgb(11 11 11 / 0.2);
-	/* Upstream light --cds-fill-primary: neutral-900 = gray-900 #0b0b0b. */
+	/* Upstream light --cds-fill-primary: neutral-900 = gray-900 #0b0b0b; -hover: neutral-750 = gray-750 #2c2c2c (the 2026-11-21 build's pure-gray ramp, not the older warm #2c2c2a). */
 	--upstream-fill-primary: #0b0b0b;
-	--upstream-fill-primary-hover: hsl(60 2% 17%);
+	--upstream-fill-primary-hover: #2c2c2c;
 	--upstream-fill-secondary: #ffffff1a;
 	--upstream-fill-secondary-hover: rgb(11 11 11 / 0.05);
 	--upstream-fill-secondary-ring: rgb(11 11 11 / 0.1);

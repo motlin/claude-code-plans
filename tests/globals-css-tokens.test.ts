@@ -136,24 +136,27 @@ describe("alpha-1 and alpha-2 tokens (upstream --cds-alpha-1/2, neutral-900 at 5
 	});
 });
 
-describe("fill-primary token (upstream --cds-fill-primary, neutral-900)", () =>
+describe("fill-primary tokens (upstream --cds-fill-primary neutral-900, -hover neutral-750)", () =>
 {
 	it("defines the light and dark values", () =>
 	{
+		const FILL_PRIMARY_TOKENS = ["--upstream-fill-primary", "--upstream-fill-primary-hover"] as const;
 		expect(
 			{
-				light: tokens(block(":root"), ["--upstream-fill-primary"]),
-				dark: tokens(block(".dark"), ["--upstream-fill-primary"]),
+				light: tokens(block(":root"), FILL_PRIMARY_TOKENS),
+				dark: tokens(block(".dark"), FILL_PRIMARY_TOKENS),
 			},
 		).toStrictEqual(
 			{
 				light:
 				{
 					"--upstream-fill-primary": "#0b0b0b",
+					"--upstream-fill-primary-hover": "#2c2c2c",
 				},
 				dark:
 				{
 					"--upstream-fill-primary": "#fff",
+					"--upstream-fill-primary-hover": "#e1e0d9",
 				},
 			},
 		);
