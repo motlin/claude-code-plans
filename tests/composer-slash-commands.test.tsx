@@ -212,11 +212,13 @@ describe("Composer slash commands", () =>
 			},
 		);
 		const bold = [...menu.querySelectorAll(".font-semibold")].map((el) => el.textContent);
+		const label = menu.querySelector("[role=menuitem] > span.truncate")?.innerHTML;
 
 		expect(
 			{
 				rows: rows(),
 				bold,
+				label,
 			},
 		).toStrictEqual(
 			{
@@ -227,6 +229,8 @@ describe("Composer slash commands", () =>
 					},
 				],
 				bold: ["st"],
+				// Upstream wraps the unmatched segment in a bare span, not a text node.
+				label: '<span class="font-semibold">st</span><span>andup</span>',
 			},
 		);
 	});
@@ -514,7 +518,7 @@ describe("Composer slash commands", () =>
 		).toStrictEqual(
 			{
 				settingsSuffix:
-					'<span class="min-w-0 truncate text-muted-as-secondary">(<span class="font-semibold text-primary">settings</span>)</span>',
+					'<span class="min-w-0 truncate text-muted-as-secondary"><span>(</span><span class="font-semibold text-primary">settings</span><span>)</span></span>',
 				sRows: ["standup", "usage(stats)", "config(settings)", "model", "plan"],
 				coRows: ["config", "usage(cost)"],
 			},

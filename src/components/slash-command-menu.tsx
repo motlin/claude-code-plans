@@ -118,7 +118,7 @@ function Highlighted({
 				{segment.text}
 			</span>
 		) : (
-			segment.text
+			<span key={i}>{segment.text}</span>
 		),
 	);
 }
