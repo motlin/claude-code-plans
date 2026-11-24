@@ -90,7 +90,7 @@ describe("SessionLinkChip", () =>
 			<SessionLinkChip sessionId="u1" title="Fix the login bug" state="running" internalTo="/session/u1" />,
 		);
 		expect(host.innerHTML).toBe(
-			`<a aria-busy="true" class="${CHIP_INTERACTIVE}" href="/session/u1"><span class="self-baseline truncate"><span>Fix the login bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></a>`,
+			`<a data-testid="session-chip" aria-busy="true" class="${CHIP_INTERACTIVE}" href="/session/u1"><span class="contents"></span><span class="self-baseline truncate"><span>Fix the login bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></a>`,
 		);
 	});
 
@@ -100,7 +100,7 @@ describe("SessionLinkChip", () =>
 			<SessionLinkChip sessionId="u1" title="Fix" state="idle" onClick={() => undefined} />,
 		);
 		expect(container.innerHTML).toBe(
-			`<button type="button" class="${CHIP_INTERACTIVE}"><span class="self-baseline truncate"><span>Fix</span></span></button>`,
+			`<button type="button" data-testid="session-chip" class="${CHIP_INTERACTIVE}"><span class="contents"></span><span class="self-baseline truncate"><span>Fix</span></span></button>`,
 		);
 	});
 
@@ -110,7 +110,7 @@ describe("SessionLinkChip", () =>
 			<SessionLinkChip sessionId="u1" title="Fix" state="awaiting" isOpen menuOpen onClick={() => undefined} />,
 		);
 		expect(container.innerHTML).toBe(
-			`<button type="button" aria-current="true" data-menu-open="" class="${CHIP_INTERACTIVE}"><span class="self-baseline truncate"><span>Fix</span><span class="contents"><span class="sr-only select-none"> — Awaiting permission</span></span></span></button>`,
+			`<button type="button" data-testid="session-chip" aria-current="true" data-menu-open="" class="${CHIP_INTERACTIVE}"><span class="contents"></span><span class="self-baseline truncate"><span>Fix</span><span class="contents"><span class="sr-only select-none"> — Awaiting permission</span></span></span></button>`,
 		);
 	});
 
@@ -121,7 +121,7 @@ describe("SessionLinkChip", () =>
 			<SessionLinkChip sessionId="u1" title="Old work" state="running" isOpen wordsOnly onClick={onClick} />,
 		);
 		expect(container.innerHTML).toBe(
-			`<span class="${CHIP_STATIC}"><span class="self-baseline truncate"><span>Old work</span></span></span>`,
+			`<span data-testid="session-chip" class="${CHIP_STATIC}"><span class="contents"></span><span class="self-baseline truncate"><span>Old work</span></span></span>`,
 		);
 	});
 
@@ -137,7 +137,7 @@ describe("SessionLinkChip", () =>
 			/>,
 		);
 		expect(container.innerHTML).toBe(
-			`<span aria-busy="true" class="${CHIP_MUTED}" data-chip-muted=""><span class="self-baseline truncate"><span>Fix</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></span>`,
+			`<span data-testid="session-chip" aria-busy="true" class="${CHIP_MUTED}" data-chip-muted=""><span class="contents"></span><span class="self-baseline truncate"><span>Fix</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></span>`,
 		);
 	});
 
@@ -159,7 +159,7 @@ describe("SessionLinkChip", () =>
 			</SessionLinkChip>,
 		);
 		expect(container.innerHTML).toBe(
-			`<a href="https://claude.ai/code/session_01ABCDEF" target="_blank" rel="noreferrer" class="${CHIP_INTERACTIVE}"><span class="self-baseline truncate"><span>session</span></span></a>`,
+			`<a href="https://claude.ai/code/session_01ABCDEF" target="_blank" rel="noreferrer" data-testid="session-chip" class="${CHIP_INTERACTIVE}"><span class="contents"></span><span class="self-baseline truncate"><span>session</span></span></a>`,
 		);
 	});
 
@@ -492,7 +492,7 @@ describe("MarkdownArticle session chip islands (T2)", () =>
 		});
 		// The hover card trigger adds Base UI's generated id, as upstream's cds hover card does.
 		expect(chipHost.innerHTML.replace(/ id="base-ui-[^"]+"/, "")).toBe(
-			`<a aria-current="true" aria-busy="true" class="${CHIP_INTERACTIVE}" href="/session/u1"><span class="self-baseline truncate"><span>Fix bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></a>`,
+			`<a data-testid="session-chip" aria-current="true" aria-busy="true" class="${CHIP_INTERACTIVE}" href="/session/u1"><span class="contents"></span><span class="self-baseline truncate"><span>Fix bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></a>`,
 		);
 	});
 });

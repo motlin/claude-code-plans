@@ -219,19 +219,24 @@ function chipRoot({
 		label = <span>{children}</span>;
 	}
 	const statusLabel = status === undefined ? null : SESSION_CHIP_STATE_LABELS[status];
+	// Upstream `Z`'s children: the mark slot (`ft`, empty for a Code session chip), then the label wrapper.
 	const body = (
-		<span className={CHIP_LABEL}>
-			{label}
-			{statusLabel !== null && (
-				<span className="contents">
-					<span className="sr-only select-none"> — {statusLabel}</span>
-				</span>
-			)}
-		</span>
+		<>
+			<span className="contents" />
+			<span className={CHIP_LABEL}>
+				{label}
+				{statusLabel !== null && (
+					<span className="contents">
+						<span className="sr-only select-none"> — {statusLabel}</span>
+					</span>
+				)}
+			</span>
+		</>
 	);
 
 	const shared =
 	{
+		"data-testid": "session-chip",
 		"aria-current": !wordsOnly && isOpen ? ("true" as const) : undefined,
 		"aria-busy": status === "running" ? true : undefined,
 		...(menuOpen &&

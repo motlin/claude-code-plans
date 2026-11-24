@@ -38,13 +38,23 @@ export function SessionMentionPill({title, raw}: {title: string; raw: string})
 	// Upstream's `surface:"session_mention"` chip (`kn`, labelSource "children"): an LTR-isolated title. The shared
 	// classes stand in for `SessionLinkChip`, whose title markdown would pull markdown-it into every transcript.
 	const label = (
-		<span className={CHIP_LABEL}>
-			<span>
-				<bdi dir="ltr">{title}</bdi>
+		<>
+			<span className="contents" />
+			<span className={CHIP_LABEL}>
+				<span>
+					<bdi dir="ltr">{title}</bdi>
+				</span>
 			</span>
-		</span>
+		</>
 	);
-	if (mention.archived) return <span className={CHIP_STATIC}>{label}</span>;
+	if (mention.archived)
+	{
+		return (
+			<span data-testid="session-chip" className={CHIP_STATIC}>
+				{label}
+			</span>
+		);
+	}
 	return (
 		<Link
 			to="/session/$id"
@@ -52,6 +62,7 @@ export function SessionMentionPill({title, raw}: {title: string; raw: string})
 			{
 				id: mention.sessionId,
 			}}
+			data-testid="session-chip"
 			className={CHIP_INTERACTIVE}
 		>
 			{label}

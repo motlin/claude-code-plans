@@ -57,6 +57,9 @@ describe("transcript session mention pill", () =>
 				href: link?.getAttribute("href"),
 				className: link?.className,
 				label: link?.querySelector("bdi")?.outerHTML,
+				testId: link?.getAttribute("data-testid"),
+				children: [...(link?.children ?? [])].map((child) => child.className),
+				slot: link?.firstElementChild?.outerHTML,
 			},
 		).toStrictEqual(
 			{
@@ -65,6 +68,9 @@ describe("transcript session mention pill", () =>
 				className:
 					"epitaxy-link-chip inline-flex max-w-full items-center rounded-sm bg-upstream-accent-muted px-1.5 align-baseline leading-tight text-upstream-accent no-underline hover:bg-upstream-accent-pressed data-[menu-open]:bg-upstream-accent-pressed focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus",
 				label: '<bdi dir="ltr">Fix bug</bdi>',
+				testId: "session-chip",
+				children: ["contents", "self-baseline truncate"],
+				slot: '<span class="contents"></span>',
 			},
 		);
 	});
@@ -84,12 +90,16 @@ describe("transcript session mention pill", () =>
 				text: message.querySelector("p")?.textContent,
 				links: message.querySelectorAll("a").length,
 				chip: message.querySelector(".epitaxy-link-chip")?.tagName,
+				testId: message.querySelector(".epitaxy-link-chip")?.getAttribute("data-testid"),
+				slot: message.querySelector(".epitaxy-link-chip")?.firstElementChild?.outerHTML,
 			},
 		).toStrictEqual(
 			{
 				text: "see Fix bug now",
 				links: 0,
 				chip: "SPAN",
+				testId: "session-chip",
+				slot: '<span class="contents"></span>',
 			},
 		);
 	});

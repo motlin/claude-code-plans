@@ -490,6 +490,7 @@ function sessionChipHtml(token: Token, env: MarkdownEnv | undefined, escape: (va
 	attrs.push(`class="${CHIP_INTERACTIVE}"`);
 	if (model.isOpen) attrs.push(`aria-current="true"`);
 	if (model.state === "running") attrs.push(`aria-busy="true"`);
+	attrs.push(`data-testid="session-chip"`);
 	const title = model.title?.trim() ?? "";
 	let label: string;
 	if (title !== "") label = renderChipTitleHtml(title);
@@ -499,7 +500,7 @@ function sessionChipHtml(token: Token, env: MarkdownEnv | undefined, escape: (va
 	const statusHtml =
 		status === null ? "" : `<span class="contents"><span class="sr-only select-none"> — ${status}</span></span>`;
 	const host = `<span class="contents" ${SESSION_CHIP_ATTR}="" data-session-href="${escape(href)}" data-session-label="${escape(model.label)}">`;
-	return `${host}<a ${attrs.join(" ")}><span class="${CHIP_LABEL}"><span>${label}</span>${statusHtml}</span></a></span>`;
+	return `${host}<a ${attrs.join(" ")}><span class="contents"></span><span class="${CHIP_LABEL}"><span>${label}</span>${statusHtml}</span></a></span>`;
 }
 
 /** Whether `href` leaves the app, so it opens in a new tab like upstream's links. */

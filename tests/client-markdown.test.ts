@@ -605,7 +605,7 @@ describe("session link chips (upstream oh → kn)", () =>
 				},
 			),
 		).toBe(
-			`<p><span class="contents" data-session-chip="" data-session-href="${href}" data-session-label="x"><a href="/session/u1" class="${CHIP_INTERACTIVE}" aria-busy="true"><span class="self-baseline truncate"><span>Fix bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></a></span></p>\n`,
+			`<p><span class="contents" data-session-chip="" data-session-href="${href}" data-session-label="x"><a href="/session/u1" class="${CHIP_INTERACTIVE}" aria-busy="true" data-testid="session-chip"><span class="contents"></span><span class="self-baseline truncate"><span>Fix bug</span><span class="contents"><span class="sr-only select-none"> — Running</span></span></span></a></span></p>\n`,
 		);
 	});
 
@@ -619,7 +619,9 @@ describe("session link chips (upstream oh → kn)", () =>
 					currentSessionId: "u1",
 				},
 			),
-		).toContain(`<a href="/session/u1" class="${CHIP_INTERACTIVE}" aria-current="true" aria-busy="true">`);
+		).toContain(
+			`<a href="/session/u1" class="${CHIP_INTERACTIVE}" aria-current="true" aria-busy="true" data-testid="session-chip">`,
+		);
 	});
 
 	it("render an unresolved session as an external chip labelled by its text, a bare URL reading session", () =>
@@ -632,7 +634,7 @@ describe("session link chips (upstream oh → kn)", () =>
 				},
 			),
 		).toBe(
-			`<p><span class="contents" data-session-chip="" data-session-href="${href}" data-session-label="x"><a href="${href}" target="_blank" rel="noreferrer" class="${CHIP_INTERACTIVE}"><span class="self-baseline truncate"><span>x</span></span></a></span> and <span class="contents" data-session-chip="" data-session-href="${href}" data-session-label="${href}"><a href="${href}" target="_blank" rel="noreferrer" class="${CHIP_INTERACTIVE}"><span class="self-baseline truncate"><span>session</span></span></a></span></p>\n`,
+			`<p><span class="contents" data-session-chip="" data-session-href="${href}" data-session-label="x"><a href="${href}" target="_blank" rel="noreferrer" class="${CHIP_INTERACTIVE}" data-testid="session-chip"><span class="contents"></span><span class="self-baseline truncate"><span>x</span></span></a></span> and <span class="contents" data-session-chip="" data-session-href="${href}" data-session-label="${href}"><a href="${href}" target="_blank" rel="noreferrer" class="${CHIP_INTERACTIVE}" data-testid="session-chip"><span class="contents"></span><span class="self-baseline truncate"><span>session</span></span></a></span></p>\n`,
 		);
 	});
 
@@ -640,7 +642,7 @@ describe("session link chips (upstream oh → kn)", () =>
 	{
 		const uuid = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
 		expect(renderMarkdownToHtml(`[that](http://localhost:7526/session/${uuid}) [gh](https://github.com/o/r)`)).toBe(
-			`<p><span class="contents" data-session-chip="" data-session-href="http://localhost:7526/session/${uuid}" data-session-label="that"><a href="/session/${uuid}" class="${CHIP_INTERACTIVE}"><span class="self-baseline truncate"><span>that</span></span></a></span> <a href="https://github.com/o/r" target="_blank" rel="noreferrer">gh</a></p>\n`,
+			`<p><span class="contents" data-session-chip="" data-session-href="http://localhost:7526/session/${uuid}" data-session-label="that"><a href="/session/${uuid}" class="${CHIP_INTERACTIVE}" data-testid="session-chip"><span class="contents"></span><span class="self-baseline truncate"><span>that</span></span></a></span> <a href="https://github.com/o/r" target="_blank" rel="noreferrer">gh</a></p>\n`,
 		);
 	});
 
