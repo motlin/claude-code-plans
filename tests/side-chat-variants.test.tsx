@@ -473,6 +473,11 @@ describe("SideChat variants", () =>
 				{
 					text: note?.textContent,
 					className: note?.className,
+					banners: [...(note?.querySelectorAll<HTMLElement>('[data-cds="Banner"]') ?? [])].map((banner) => (
+					{
+						variant: banner.getAttribute("data-banner-variant"),
+						keyline: banner.getAttribute("data-composer-keyline"),
+					})),
 				},
 				sees: within(pane).queryByText(/Sees \d+ messages from main chat/),
 			},
@@ -489,9 +494,14 @@ describe("SideChat variants", () =>
 				},
 				note:
 				{
-					text: "Chat about this session without touching the main thread. Claude sees the full context, and nothing here is added to the session.",
-					className:
-						"flex gap-[5px] w-full p-[8px] rounded-r7 bg-alpha-1 items-start min-h-[calc(var(--cds-h-control)+16px)] py-[calc((var(--cds-h-control)+16px-1lh)/2)] text-body band-enter mt-auto shrink-0",
+					text: "Claude sees this session. Nothing here is added to it.",
+					className: "w-full band-enter mt-auto shrink-0",
+					banners: [
+						{
+							variant: "neutral",
+							keyline: "glyph",
+						},
+					],
 				},
 				sees: null,
 			},

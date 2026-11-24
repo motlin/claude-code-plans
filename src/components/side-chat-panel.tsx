@@ -1,5 +1,5 @@
 import {useNavigate} from "@tanstack/react-router";
-import {ArrowUp, Check, Copy, ExternalLink, GitBranch, Info, PanelRight, Square, Trash2, X} from "lucide-react";
+import {ArrowUp, Check, Copy, ExternalLink, GitBranch, PanelRight, Square, Trash2, X} from "lucide-react";
 import {type KeyboardEvent, type ReactNode, useEffect, useRef, useState} from "react";
 
 import {useBandEnter} from "../hooks/use-band-enter";
@@ -24,6 +24,7 @@ import {CARD_BODY_CLASS, CARD_CLASS, CARD_FILL_CLASS, TILE_CLASS, TILE_REMOVE_CL
 import {MarkdownArticle} from "./markdown-article";
 import {ExcerptQuote} from "./excerpt-quote";
 import {MessageExcerptTiles} from "./message-excerpt-tiles";
+import {NoticeBanner} from "./notice-banner";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import type {PaneChrome} from "./panes/pane-registry";
 import {SideChatTabStrip} from "./side-chat-tab-strip";
@@ -43,8 +44,7 @@ export type SideChatVariant = "floating" | "docked" | "popout";
 /** Upstream `$M`'s reset commands: typed as the question, they clear the thread instead of asking. */
 const RESET_COMMAND = /^\/(?:clear|reset|new)(?:\s|$)/i;
 
-const EMPTY_NOTE =
-	"Chat about this session without touching the main thread. Claude sees the full context, and nothing here is added to the session.";
+const EMPTY_NOTE = "Claude sees this session. Nothing here is added to it.";
 
 /** The side chat's header, context strip, Q/A thread and input, shared by every variant. */
 export function SideChatPanel({
@@ -145,18 +145,12 @@ export function SideChatPanel({
 			</ol>
 		) : variant === "docked" ? (
 			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-md pb-sm">
-				<div
-					role="note"
-					className="flex gap-[5px] w-full p-[8px] rounded-r7 bg-alpha-1 items-start min-h-[calc(var(--cds-h-control)+16px)] py-[calc((var(--cds-h-control)+16px-1lh)/2)] text-body band-enter mt-auto shrink-0"
-				>
-					<span className="flex h-[1lh] shrink-0 items-center">
-						<Info className="size-3.5 text-muted-as-secondary" aria-hidden="true" />
-					</span>
-					<div className="flex min-w-0 flex-1 flex-wrap gap-x-sm gap-y-sm items-start">
-						<div className="min-w-0 max-w-full flex-auto">
-							<span className="block text-muted-as-secondary text-pretty select-text">{EMPTY_NOTE}</span>
-						</div>
-					</div>
+				<div role="note" className="w-full band-enter mt-auto shrink-0">
+					<NoticeBanner>
+						<span aria-atomic="true" className="select-text">
+							{EMPTY_NOTE}
+						</span>
+					</NoticeBanner>
 				</div>
 			</div>
 		) : (
