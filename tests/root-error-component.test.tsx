@@ -199,7 +199,7 @@ describe("DefaultErrorComponent", () =>
 				spark: ["Spark", "28"],
 				heading:
 					'<h1 class="font-voice text-2xl font-medium text-primary sm:text-[2rem]">This page ran into a problem</h1>',
-				body: '<p class="max-w-xl text-secondary sm:text-prose">Reload to continue.</p>',
+				body: '<p class="max-w-xl text-[16px]/[24px] text-secondary sm:text-[15px]/[21px]">Reload to continue.</p>',
 				actions: "mt-4 flex items-center gap-3 stacks:[--error-button-edge:none]",
 				buttonNames: ["Reload", "Home"],
 				buttonClasses: [CRASH_BUTTON, CRASH_BUTTON],
@@ -284,7 +284,7 @@ describe("DefaultErrorComponent", () =>
 			).toStrictEqual(
 				{
 					heading: "Couldn’t finish loading",
-					body: "max-w-xl text-secondary sm:text-prose",
+					body: "max-w-xl text-[16px]/[24px] text-secondary sm:text-[15px]/[21px]",
 					buttons: ["Reload"],
 					status: null,
 				},

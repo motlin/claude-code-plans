@@ -105,7 +105,7 @@ export function RouteCrashScreen({
 				<h1 className="font-voice text-2xl font-medium text-primary sm:text-[2rem]">
 					{chunk ? "Couldn’t finish loading" : "This page ran into a problem"}
 				</h1>
-				<p className="max-w-xl text-secondary sm:text-prose">
+				<p className="max-w-xl text-[16px]/[24px] text-secondary sm:text-[15px]/[21px]">
 					{chunk && stuck ? "Check your connection, then reload." : "Reload to continue."}
 				</p>
 				<div className="mt-4 flex items-center gap-3 stacks:[--error-button-edge:none]">
