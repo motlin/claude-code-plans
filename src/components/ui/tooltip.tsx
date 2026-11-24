@@ -49,6 +49,9 @@ const TRACK_CURSOR_INSET_PX = 8;
 
 const TOOLTIP_ROW_CLASS = "inline-flex items-center gap-2";
 
+/** Pointer moves the innermost tooltip anchor already took, so an enclosing anchor knows the pointer is over a nested trigger. */
+const claimedMoves = new WeakSet<Event>();
+
 /** An unprefixed Tailwind display utility, optionally `!`-important, that should replace the anchor's default `inline-flex`. */
 const DISPLAY_CLASS =
 	/^!?(?:block|inline-block|inline|flex|inline-flex|grid|inline-grid|contents|flow-root|table|hidden)!?$/;
@@ -232,8 +235,13 @@ export function Tooltip({
 	const group = useContext(TooltipGroupContext);
 	/** A stable closer for the group to call, since `hide` is redefined each render. */
 	const hideRef = useRef<() => void>(() => {});
+	/** The pointer is over the anchor, between its pointerenter and pointerleave. */
+	const pointerInside = useRef(false);
+	/** Another tip in the group took over while the pointer stayed on this anchor, e.g. a StackedMeter segment's. */
+	const displaced = useRef(false);
 	const [groupHide] = useState(() => () =>
 	{
+		displaced.current = true;
 		hideRef.current();
 	});
 	const portal = triggerIsChild || placeOver !== undefined || (portalProp ?? inheritedPortal);
@@ -396,6 +404,20 @@ export function Tooltip({
 		setCursorY(event.clientY);
 	}
 
+	/**
+	 * Reopens a displaced tip once the pointer moves over the anchor outside any nested trigger, as Base UI's group
+	 * does when the pointer leaves a meter segment for the track.
+	 */
+	function pointerMove(event: PointerEvent<HTMLElement>)
+	{
+		if (trackCursor === "y") trackPointer(event);
+		if (claimedMoves.has(event.nativeEvent)) return;
+		claimedMoves.add(event.nativeEvent);
+		if (!pointerInside.current || !displaced.current || hovered) return;
+		displaced.current = false;
+		show();
+	}
+
 	function hide()
 	{
 		clearTimeout(timer.current);
@@ -497,11 +519,17 @@ export function Tooltip({
 		{
 			// Upstream's cds Tooltip never starts its open timer for a touch pointer.
 			if (event.pointerType === "touch") return;
+			pointerInside.current = true;
 			if (trackCursor === "y") trackPointer(event);
 			show();
 		},
-		onPointerMove: trackCursor === "y" ? trackPointer : undefined,
-		onPointerLeave: leave,
+		onPointerMove: pointerMove,
+		onPointerLeave: () =>
+		{
+			pointerInside.current = false;
+			displaced.current = false;
+			leave();
+		},
 		onPointerDown: () =>
 		{
 			pointerPressed.current = true;

@@ -359,7 +359,7 @@ describe("StackedMeter tooltips", () =>
 		);
 	});
 
-	it("closes a segment's tip 200ms after the pointer leaves it in its own group", () =>
+	it("closes a segment's tip 200ms after the pointer leaves it, and reopens the meter's tip over the track", () =>
 	{
 		vi.useFakeTimers(
 			{
@@ -367,23 +367,38 @@ describe("StackedMeter tooltips", () =>
 			},
 		);
 		const {container} = render(<Meter />);
-		const segment = meter(container).firstElementChild!;
+		const root = meter(container);
+		const segment = root.firstElementChild!;
 		hover(segment);
 		const open = tooltips();
-		fireEvent.pointerLeave(segment);
+		fireEvent.pointerLeave(
+			segment,
+			{
+				relatedTarget: root,
+			},
+		);
 		act(() =>
 		{
 			vi.advanceTimersByTime(200);
 		});
+		const closed = tooltips();
+		// Upstream's segment and meter tips share one Base UI group: still over the meter, its whole tip comes back.
+		fireEvent.pointerMove(root);
+		act(() =>
+		{
+			vi.advanceTimersByTime(300);
+		});
 		expect(
 			{
 				open,
-				closed: tooltips(),
+				closed,
+				track: tooltips(),
 			},
 		).toStrictEqual(
 			{
 				open: ["A: 10, 50%"],
 				closed: [],
+				track: ["A: 10, 50%\nB: 10, 50%"],
 			},
 		);
 	});
