@@ -1936,14 +1936,41 @@ describe("TileHost", () =>
 			within(dialog).getAllByRole("button")[0]?.focus();
 		});
 		const inPopup = focusedName();
-		fireEvent.click(
-			within(dialog).getByRole(
-				"button",
-				{
-					name,
-				},
-			),
+		const target = within(dialog).getByRole(
+			"button",
+			{
+				name,
+			},
 		);
+		// A real mouse rests on the trigger, then presses, focuses and clicks the popup button.
+		fireEvent.mouseMove(trigger);
+		fireEvent.pointerDown(
+			target,
+			{
+				pointerType: "mouse",
+				button: 0,
+			},
+		);
+		fireEvent.mouseDown(target);
+		act(() =>
+		{
+			target.focus();
+		});
+		fireEvent.pointerUp(
+			target,
+			{
+				pointerType: "mouse",
+				button: 0,
+			},
+		);
+		fireEvent.mouseUp(target);
+		// In a browser, Base UI's hover close for the pointer that left the trigger lands before the pick commits, and a
+		// trigger-hover close blocks Base UI's own return focus.
+		act(() =>
+		{
+			fireEvent.click(target);
+			fireEvent.mouseLeave(trigger);
+		});
 		// Base UI hands focus back in a microtask after the popup closes.
 		await act(async () =>
 		{

@@ -137,11 +137,11 @@ function focusedInBody(trigger: HTMLElement | null): HTMLElement | null
  * Upstream `dt` for `pressFocus:"body"`: after a pick, focus goes back to what held it in the pane body before
  * the open, or else to the body itself, made focusable for the purpose.
  */
-function bodyFocusTarget(trigger: HTMLElement | null, focused: HTMLElement | null): HTMLElement | true
+function bodyFocusTarget(trigger: HTMLElement | null, focused: HTMLElement | null): HTMLElement | null
 {
 	if (focused?.isConnected === true) return focused;
 	const body = paneBody(trigger);
-	if (body === null) return true;
+	if (body === null) return null;
 	if (!body.hasAttribute("tabindex")) body.tabIndex = -1;
 	return body;
 }
@@ -252,7 +252,9 @@ export function PaneLayoutPopover({
 	/** `bodyFocusRef`: what held focus in the pane body when the trigger was pressed or the popup opened. */
 	const bodyFocus = useRef<HTMLElement | null>(null);
 	/** Set by a pick: where focus lands once the popup closes, instead of the trigger. */
-	const pickedFocus = useRef<HTMLElement | true | null>(null);
+	const pickedFocus = useRef<HTMLElement | null>(null);
+	/** The last close was a pick, so Base UI's final focus stands down for the explicit one below. */
+	const closedByPick = useRef(false);
 	/** `le`: a long-press opened it, so the click after the release is swallowed. */
 	const longPressOpened = useRef(false);
 	const longPress = useRef<
@@ -271,6 +273,24 @@ export function PaneLayoutPopover({
 	}
 
 	useEffect(() => cancelLongPress, []);
+
+	/**
+	 * Upstream `onPicked` -> `Pe(target)`: focus the pick's target explicitly once the close commits. Base UI's own
+	 * return focus is unreliable here, since a hover close for the pointer that left the trigger, landing just before
+	 * the pick commits, makes it skip the return and leaves focus on document.body.
+	 */
+	useEffect(() =>
+	{
+		if (open) return;
+		const target = pickedFocus.current;
+		pickedFocus.current = null;
+		if (target?.isConnected === true)
+			target.focus(
+				{
+					preventScroll: true,
+				},
+			);
+	}, [open]);
 
 	/** Upstream `onBeforeOpen` / `onTriggerPointerDown`: keep the last element focused in the pane body. */
 	function recordBodyFocus()
@@ -296,6 +316,7 @@ export function PaneLayoutPopover({
 	function pick(action: () => void)
 	{
 		pickedFocus.current = bodyFocusTarget(triggerRef.current, bodyFocus.current);
+		closedByPick.current = pickedFocus.current !== null;
 		bodyFocus.current = null;
 		action();
 		close();
@@ -350,7 +371,11 @@ export function PaneLayoutPopover({
 					return;
 				}
 				if (nextOpen && hover) openInput.current = "mouse";
-				if (nextOpen) recordBodyFocus();
+				if (nextOpen)
+				{
+					recordBodyFocus();
+					closedByPick.current = false;
+				}
 				if (!nextOpen) sticky.current = false;
 				setOpen(nextOpen);
 			}}
@@ -424,12 +449,7 @@ export function PaneLayoutPopover({
 					if (openInput.current !== "mouse") return popup;
 					return popup?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? true;
 				}}
-				finalFocus={() =>
-				{
-					const target = pickedFocus.current ?? true;
-					pickedFocus.current = null;
-					return target;
-				}}
+				finalFocus={() => !closedByPick.current}
 				onKeyDown={(event) =>
 				{
 					roveButtons(event, rtl);
