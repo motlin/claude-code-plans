@@ -231,26 +231,50 @@ function useCommandRaise(
 	}, [request, sessionId, fit, raise, visible]);
 }
 
-/** The composer dock's height, which the overlay ends 8px above. */
-function useSessionFooterHeight(ref: RefObject<HTMLElement | null>): number
+/**
+ * How far the composer's dock column starts above the overlay host's bottom; the overlay's `pb-2` then ends
+ * the card 8px above it, like upstream's overlay inside the panel body that excludes the composer. Measured
+ * live (not the footer's height) since the footer's top padding and its rise at max scroll both move it.
+ */
+function useDockColumnInset(ref: RefObject<HTMLElement | null>): number
 {
-	const [height, setHeight] = useState(0);
+	const [inset, setInset] = useState(0);
 	useLayoutEffect(() =>
 	{
-		const footer = ref.current?.parentElement?.querySelector<HTMLElement>("[data-session-footer]");
-		if (footer === null || footer === undefined || typeof ResizeObserver === "undefined") return undefined;
-		setHeight(footer.offsetHeight);
-		const observer = new ResizeObserver(() =>
+		const host = ref.current?.parentElement;
+		const footer = host?.querySelector<HTMLElement>("[data-session-footer]");
+		if (
+			host === null ||
+			host === undefined ||
+			footer === null ||
+			footer === undefined ||
+			typeof ResizeObserver === "undefined"
+		)
+			return undefined;
+		const dock = footer.querySelector<HTMLElement>(".chat-dock-column") ?? footer;
+		const scroller = host.querySelector("[data-session-scrollport]");
+		const measure = () =>
 		{
-			setHeight(footer.offsetHeight);
-		});
+			setInset(Math.max(0, host.getBoundingClientRect().bottom - dock.getBoundingClientRect().top));
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(host);
 		observer.observe(footer);
+		scroller?.addEventListener(
+			"scroll",
+			measure,
+			{
+				passive: true,
+			},
+		);
 		return () =>
 		{
 			observer.disconnect();
+			scroller?.removeEventListener("scroll", measure);
 		};
 	}, [ref]);
-	return height;
+	return inset;
 }
 
 /**
@@ -298,11 +322,11 @@ function forwardOverlayWheel(event: WheelEvent<HTMLDivElement>): void
 
 /**
  * Upstream's raised rail (`Re` + `uo`): one card floating over the chat tile's end, 8px in
- * through `--titlebar-end-inset`'s fallback, ending 8px above the composer dock.
+ * through `--titlebar-end-inset`'s fallback, ending 8px above the composer's dock column.
  */
 function RailOverlay({ref, id, render}: {ref: RefObject<HTMLDivElement | null>; id?: string; render: () => ReactNode})
 {
-	const footerHeight = useSessionFooterHeight(ref);
+	const dockInset = useDockColumnInset(ref);
 	return (
 		<div
 			ref={ref}
@@ -313,7 +337,7 @@ function RailOverlay({ref, id, render}: {ref: RefObject<HTMLDivElement | null>; 
 			onWheel={forwardOverlayWheel}
 			style={
 			{
-				bottom: footerHeight,
+				bottom: dockInset,
 			}}
 			className="absolute inset-y-0 end-[var(--titlebar-end-inset,0.5rem)] flex w-[var(--session-rail-w,17.5rem)] flex-col pt-3 pb-2 outline-none"
 		>

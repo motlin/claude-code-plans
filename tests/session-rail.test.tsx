@@ -126,6 +126,11 @@ function renderSession()
 			<TileHost sessionId="rail-session">
 				<SessionPaneControls facts={{}} railAvailable />
 				<DockedProbe />
+				<div data-session-scrollport="">
+					<div data-session-footer="">
+						<div className="chat-dock-column" />
+					</div>
+				</div>
 				<SessionRailSlot render={() => <p>rail body</p>} />
 			</TileHost>
 		</SettingsProvider>,
@@ -553,6 +558,25 @@ describe("session rail on a phone", () =>
 
 	it("keeps the toggle in the trail and opens the rail as an overlay card over the transcript", async () =>
 	{
+		// A 400px phone popup: the footer is stuck, its dock column 8px below its top at 612 (max scroll: 602).
+		let dockColumnTop = 612;
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement)
+		{
+			return this.classList.contains("chat-dock-column")
+				? DOMRect.fromRect(
+						{
+							y: dockColumnTop,
+							width: 400,
+							height: 700 - dockColumnTop,
+						},
+					)
+				: DOMRect.fromRect(
+						{
+							width: 400,
+							height: 700,
+						},
+					);
+		});
 		registerKinds("changes", "files");
 		renderSession();
 		const before = trail();
@@ -578,7 +602,11 @@ describe("session rail on a phone", () =>
 			body: within(overlay).getByText("rail body").tagName,
 			className: overlay.className,
 			card: overlay.firstElementChild?.className,
+			bottom: [overlay.style.bottom],
 		};
+		dockColumnTop = 602;
+		fireEvent.scroll(document.querySelector("[data-session-scrollport]")!);
+		shown.bottom.push(overlay.style.bottom);
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -619,6 +647,8 @@ describe("session rail on a phone", () =>
 					className:
 						"absolute inset-y-0 end-[var(--titlebar-end-inset,0.5rem)] flex w-[var(--session-rail-w,17.5rem)] flex-col pt-3 pb-2 outline-none",
 					card: OVERLAY_CARD_CLASS,
+					// The card ends 8px above the dock column: 700 - 88 - 8 = 604 under 612, then 594 under 602.
+					bottom: ["88px", "98px"],
 				},
 				closed: null,
 			},
@@ -730,11 +760,14 @@ describe("session rail and side panes", () =>
 describe("session rail fit by chat-panel width", () =>
 {
 	let tileWidth = 600;
+	// The tile ends at 800; the sticky footer (pt-2 above its dock column) is stuck to the scrollport bottom.
+	let dockColumnTop = 688;
 	const observers: Array<() => void> = [];
 
 	beforeEach(() =>
 	{
 		tileWidth = 600;
+		dockColumnTop = 688;
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -759,6 +792,14 @@ describe("session rail fit by chat-panel width", () =>
 		);
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement)
 		{
+			if (this.classList.contains("chat-dock-column"))
+				return DOMRect.fromRect(
+					{
+						y: dockColumnTop,
+						width: 1200,
+						height: 800 - dockColumnTop,
+					},
+				);
 			return DOMRect.fromRect(
 				{
 					width: this.hasAttribute("data-tile") ? tileWidth : 1200,
@@ -796,7 +837,11 @@ describe("session rail fit by chat-panel width", () =>
 						<div data-session-scrollport="">
 							<p>transcript</p>
 							<div data-session-footer="">
-								<textarea aria-label="Prompt" />
+								<div className="pt-2">
+									<div className="chat-dock-column">
+										<textarea aria-label="Prompt" />
+									</div>
+								</div>
 							</div>
 						</div>
 						<SessionRailSlot sessionId="rail-session" render={rail} />
@@ -1001,7 +1046,7 @@ describe("session rail fit by chat-panel width", () =>
 					className:
 						"absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-2 [&>*]:w-full",
 				},
-				raised: "bottom: 0px;",
+				raised: "bottom: 112px;",
 			},
 		);
 	});
@@ -1046,10 +1091,6 @@ describe("session rail fit by chat-panel width", () =>
 	it("doesn't dock below the fit and raises an unpersisted overlay from the toggle, as upstream", async () =>
 	{
 		setSessionRailShown(true);
-		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement)
-		{
-			return this.hasAttribute("data-session-footer") ? 120 : 0;
-		});
 		const focus = vi.spyOn(HTMLElement.prototype, "focus");
 		renderFitSession(() => <SessionRail sessionId="rail-session" cards={CARDS} />);
 		await settle();
@@ -1062,6 +1103,10 @@ describe("session rail fit by chat-panel width", () =>
 		await raiseByKeyboard();
 		const overlay = raisedOverlay();
 		const card = overlay.firstElementChild as HTMLElement;
+		const stuckBottom = overlay.style.bottom;
+		// At max scroll the footer sits in flow, 8px above the scrollport bottom: the card follows it up.
+		dockColumnTop = 680;
+		fireEvent.scroll(document.querySelector("[data-session-scrollport]")!);
 
 		expect(
 			{
@@ -1073,7 +1118,7 @@ describe("session rail fit by chat-panel width", () =>
 					tabIndex: overlay.tabIndex,
 					attributes: overlay.getAttributeNames().toSorted(),
 					className: overlay.className,
-					bottom: overlay.style.bottom,
+					bottom: [stuckBottom, overlay.style.bottom],
 					focused: document.activeElement === overlay,
 					focusCalls: focus.mock.calls.filter((_, index) => focus.mock.contexts[index] === overlay),
 					card: card.className,
@@ -1115,7 +1160,8 @@ describe("session rail fit by chat-panel width", () =>
 					attributes: ["aria-label", "class", "id", "role", "style", "tabindex"],
 					className:
 						"absolute inset-y-0 end-[var(--titlebar-end-inset,0.5rem)] flex w-[var(--session-rail-w,17.5rem)] flex-col pt-3 pb-2 outline-none",
-					bottom: "120px",
+					// The overlay's pb-2 ends the card at 800 - 112 - 8 = 680, 8px above the dock column at 688; then 672 above 680.
+					bottom: ["112px", "120px"],
 					focused: true,
 					focusCalls: [
 						[
