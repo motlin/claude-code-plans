@@ -78,7 +78,8 @@ export function QueuedPromoteStatus({sessionId}: {sessionId: string})
 	const [mountedSeq] = useState(() => announcement?.seq ?? 0);
 	let text = "";
 	if (announcement !== undefined && announcement.seq > mountedSeq)
-		text = announcement.kind === "sent" ? "Sent" : "Read";
+		// Upstream appends a zero-width space on odd seqs so a repeated "Sent" still changes and re-announces.
+		text = (announcement.kind === "sent" ? "Sent" : "Read") + (announcement.seq % 2 === 1 ? "\u200B" : "");
 	return (
 		<span role="status" className="sr-only" data-queued-promote-status="">
 			{text}

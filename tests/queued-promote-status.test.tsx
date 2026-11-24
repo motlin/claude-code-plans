@@ -25,7 +25,7 @@ function statusOf(container: HTMLElement)
 
 describe("QueuedPromoteStatus", () =>
 {
-	it("announces Sent when a promote is accepted, then Read when it lands", () =>
+	it("announces Sent when a promote is accepted, then Read when it lands, with upstream's odd-seq zero-width space", () =>
 	{
 		const {container} = render(<QueuedPromoteStatus sessionId="session-alice" />);
 		const atMount = statusOf(container);
@@ -38,11 +38,17 @@ describe("QueuedPromoteStatus", () =>
 		{
 			announce("session-alice", "read");
 		});
+		const read = statusOf(container).text;
+		act(() =>
+		{
+			announce("session-alice", "sent");
+		});
 		expect(
 			{
 				atMount,
 				sent,
-				read: statusOf(container).text,
+				read,
+				sentAgain: statusOf(container).text,
 			},
 		).toStrictEqual(
 			{
@@ -53,8 +59,9 @@ describe("QueuedPromoteStatus", () =>
 					className: "sr-only",
 					text: "",
 				},
-				sent: "Sent",
+				sent: "Sent\u200B",
 				read: "Read",
+				sentAgain: "Sent\u200B",
 			},
 		);
 	});
