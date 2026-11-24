@@ -152,13 +152,15 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 	{
 		// Tailwind emits aria-pressed: before the stacks: paints, so the pressed hover wins on specificity instead
 		// (`:hover[aria-pressed]` outranks `stacks:hover`), and the disabled fills, which tie it, come later.
+		// Like upstream's stacks:group-hover/btn:group-aria-pressed/btn:layers-1-accent-layer, the hover accent layer
+		// only paints under fizzy colour.
 		// Like upstream (its group-aria-pressed accent precedes and is outranked by d9's and sT's open paints), the
 		// open-menu paints tie or outrank the pressed paints and come later, so a pressed button with its menu open
 		// paints open in both colour modes.
 		const pressed = [
 			"aria-pressed:bg-upstream-accent-pressed",
 			"hover:aria-pressed:bg-upstream-accent-pressed",
-			"hover:aria-pressed:layers-1-upstream-accent-layer",
+			"stacks:hover:aria-pressed:layers-1-upstream-accent-layer",
 		];
 		for (const variant of ["secondary", "ghost"] as const)
 		{
@@ -168,7 +170,7 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 			{
 				"aria-pressed:bg-upstream-accent-pressed": String.raw`.aria-pressed\:bg-upstream-accent-pressed[aria-pressed="true"] { background-color: var(--upstream-accent-pressed); }`,
 				"hover:aria-pressed:bg-upstream-accent-pressed": String.raw`@media (hover: hover) { .hover\:aria-pressed\:bg-upstream-accent-pressed:hover[aria-pressed="true"] { background-color: var(--upstream-accent-pressed); } }`,
-				"hover:aria-pressed:layers-1-upstream-accent-layer": String.raw`@media (hover: hover) { .hover\:aria-pressed\:layers-1-upstream-accent-layer:hover[aria-pressed="true"] { background-image: linear-gradient(var(--color-upstream-accent-layer) 0 0); } }`,
+				"stacks:hover:aria-pressed:layers-1-upstream-accent-layer": String.raw`@media (forced-colors: none) { @media (hover: hover) { .stacks\:hover\:aria-pressed\:layers-1-upstream-accent-layer${STACKS}:hover[aria-pressed="true"] { background-image: linear-gradient(var(--color-upstream-accent-layer) 0 0); } } }`,
 			},
 		);
 		const secondary = cdsButtonClass("secondary")
@@ -179,10 +181,10 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 			"hover:bg-fill-secondary-hover",
 			"aria-pressed:bg-upstream-accent-pressed",
 			"hover:aria-pressed:bg-upstream-accent-pressed",
-			"hover:aria-pressed:layers-1-upstream-accent-layer",
 			"stacks:hover:bg-fill-secondary",
 			"stacks:hover:layers-1-fill-button-layer",
 			"stacks:active:not-aria-pressed:layers-2-fill-button-layer",
+			"stacks:hover:aria-pressed:layers-1-upstream-accent-layer",
 			"stacks:[&:disabled:not([aria-busy])]:bg-fill-disabled",
 			"[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary-hover",
 			"stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary",
@@ -198,10 +200,10 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 			"hover:bg-fill-ghost-hover",
 			"aria-pressed:bg-upstream-accent-pressed",
 			"hover:aria-pressed:bg-upstream-accent-pressed",
-			"hover:aria-pressed:layers-1-upstream-accent-layer",
 			"stacks:hover:bg-fill-button-ghost-hover",
 			"stacks:active:not-aria-pressed:bg-fill-button-ghost-hover",
 			"stacks:active:not-aria-pressed:layers-1-fill-button-layer",
+			"stacks:hover:aria-pressed:layers-1-upstream-accent-layer",
 			"stacks:[&:disabled:not([aria-busy])]:bg-transparent",
 			"[&[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-hover",
 			"stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-button-ghost-hover",

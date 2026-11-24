@@ -358,7 +358,7 @@ describe("useRewindRequest + RewindConfirm", () =>
 			"stacks:active:not-aria-pressed:layers-2-fill-button-layer",
 			"aria-pressed:bg-upstream-accent-pressed",
 			"hover:aria-pressed:bg-upstream-accent-pressed",
-			"hover:aria-pressed:layers-1-upstream-accent-layer",
+			"stacks:hover:aria-pressed:layers-1-upstream-accent-layer",
 			CDS_BUTTON_DISABLED_FILL,
 			...CDS_BUTTON_DISABLED_OPEN_FILL.split(" "),
 		]);
