@@ -630,7 +630,7 @@ describe("SideChat variants", () =>
 				{
 					label: "Side chat tabs",
 					pillHeight: "var(--cds-h-control)",
-					pillCorner: "var(--cds-radius)",
+					pillCorner: "var(--upstream-radius)",
 				},
 				boxes: 1,
 				box:

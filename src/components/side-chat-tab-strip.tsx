@@ -17,7 +17,8 @@ const TABLIST_CLASS = [
 const TABLIST_STYLE =
 {
 	"--vtb-pill-h": "var(--cds-h-control)",
-	"--vtb-pill-corner": "var(--cds-radius)",
+	// Upstream's --cds-radius is the local --upstream-radius (follows density the same way).
+	"--vtb-pill-corner": "var(--upstream-radius)",
 };
 
 const TAB_BOX_CLASS =
