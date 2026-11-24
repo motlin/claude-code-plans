@@ -158,14 +158,19 @@ export function clearLanding(win: Window): void
 	landings.delete(win);
 }
 
+/** The Enter swallows armed on each document, so a reset can end them. */
+const enterSwallows = new WeakMap<Document, Set<() => void>>();
+
 /**
- * Forgets the window's landing and its focus, blur and pointer times, as a fresh page starts. The tests' shared jsdom
- * workers keep one window across files, where a time an earlier file stamped would read as a window that just regained
- * focus to a later file's fake clock.
+ * Forgets the window's landing, its armed Enter swallows and its focus, blur and pointer times, as a fresh page starts.
+ * The tests' shared jsdom workers keep one window across files, where a time an earlier file stamped would read as a
+ * window that just regained focus to a later file's fake clock, and a swallow an earlier file armed would eat a later
+ * file's first Enter.
  */
 export function resetLandingWindow(win: Window): void
 {
 	landings.delete(win);
+	for (const stop of enterSwallows.get(win.document) ?? []) stop();
 	const state = windowFocus.get(win);
 	if (state === undefined) return;
 	state.gainedAt = -Infinity;
@@ -321,11 +326,19 @@ export function swallowEnterAfterFocusLoss(doc: Document, focusOnBodyNow = false
 	};
 	const stop = () =>
 	{
+		enterSwallows.get(doc)?.delete(stop);
 		doc.removeEventListener("keydown", onKeyDown, true);
 		doc.removeEventListener("focusin", onFocusIn, true);
 		view?.removeEventListener("blur", onBlur);
 		view?.removeEventListener("focus", onFocus);
 	};
+	let armed = enterSwallows.get(doc);
+	if (armed === undefined)
+	{
+		armed = new Set();
+		enterSwallows.set(doc, armed);
+	}
+	armed.add(stop);
 	doc.addEventListener("keydown", onKeyDown, true);
 	if (focusOnBodyNow) doc.addEventListener("focusin", onFocusIn, true);
 	view?.addEventListener("blur", onBlur);

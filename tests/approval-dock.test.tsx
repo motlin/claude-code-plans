@@ -3979,7 +3979,6 @@ describe("the session approval slot", () =>
 {
 	afterEach(() =>
 	{
-		endEnterSwallows();
 		clearLanding(window);
 		vi.useRealTimers();
 		vi.restoreAllMocks();
@@ -4190,19 +4189,6 @@ describe("the session approval slot", () =>
 		]);
 	});
 });
-
-/** Ends any Enter swallow a landing left on the shared document (it ends on the next plain key). */
-function endEnterSwallows()
-{
-	document.dispatchEvent(
-		new KeyboardEvent(
-			"keydown",
-			{
-				key: "Unidentified",
-			},
-		),
-	);
-}
 
 describe("the approval cluster host, moved between the inline slot and the composer dock", () =>
 {

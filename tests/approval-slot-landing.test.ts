@@ -27,7 +27,6 @@ beforeEach(() =>
 
 afterEach(() =>
 {
-	endEnterSwallows();
 	clearLanding(window);
 	vi.restoreAllMocks();
 	document.body.replaceChildren();
@@ -441,15 +440,26 @@ describe("swallowEnterAfterFocusLoss", () =>
 			},
 		).defaultPrevented;
 		stop();
+		// A fresh page starts with no swallow, so resetting the window ends one a card left armed.
+		swallowEnterAfterFocusLoss(document);
+		resetLandingWindow(window);
+		const afterReset = key(
+			document.body,
+			{
+				key: "Enter",
+			},
+		).defaultPrevented;
 		expect(
 			{
 				early,
 				late,
+				afterReset,
 			},
 		).toStrictEqual(
 			{
 				early: true,
 				late: false,
+				afterReset: false,
 			},
 		);
 	});
@@ -562,16 +572,3 @@ describe("swallowEnterAfterFocusLoss", () =>
 		expect(rearmed).toBe(true);
 	});
 });
-
-/** Ends any Enter swallow a landing left on the shared document (it ends on the next plain key). */
-function endEnterSwallows()
-{
-	document.dispatchEvent(
-		new KeyboardEvent(
-			"keydown",
-			{
-				key: "Unidentified",
-			},
-		),
-	);
-}

@@ -8,7 +8,6 @@ import {clearLanding, LANDING_AFTER_RING, LANDING_RING, useApprovalSlot} from ".
 afterEach(() =>
 {
 	cleanup();
-	endEnterSwallows();
 	clearLanding(window);
 	vi.restoreAllMocks();
 });
@@ -504,16 +503,3 @@ describe("useApprovalSlot", () =>
 		);
 	});
 });
-
-/** Ends any Enter swallow a landing left on the shared document (it ends on the next plain key). */
-function endEnterSwallows()
-{
-	document.dispatchEvent(
-		new KeyboardEvent(
-			"keydown",
-			{
-				key: "Unidentified",
-			},
-		),
-	);
-}
