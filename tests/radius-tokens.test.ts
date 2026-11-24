@@ -150,16 +150,18 @@ describe("radius tokens match upstream claude.ai/code", () =>
 		);
 	});
 
-	it("rounded-card is cds radius + 4px, so 10px compact and 12px comfortable", () =>
+	it("rounded-card is cds radius + 4px (12px comfortable) and rounded-dialog cds radius + 8px (16px comfortable)", () =>
 	{
 		expect(
 			{
-				local: token(styles, "--radius-card"),
+				card: token(styles, "--radius-card"),
+				dialog: token(styles, "--radius-dialog"),
 				upstream: token(upstreamTheme, "--radius-card"),
 			},
 		).toStrictEqual(
 			{
-				local: "calc(var(--upstream-radius) + 0.25rem)",
+				card: "calc(var(--upstream-radius) + 0.25rem)",
+				dialog: "calc(var(--upstream-radius) + 0.5rem)",
 				upstream: "calc(var(--cds-radius) + calc(.25rem * var(--cds-rem-scale,1)))",
 			},
 		);

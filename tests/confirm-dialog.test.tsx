@@ -101,8 +101,8 @@ describe("ConfirmDialog", () =>
 					className:
 						"-mx-4 first:-mt-4 mb-1 flex shrink-0 items-center gap-1 self-stretch justify-self-stretch min-h-12 panels-fine:min-h-11 ps-4 pe-2 py-2 pointer-events-none",
 				},
-				title: "pointer-events-auto min-w-0 flex-1 last:me-2 text-[15px]/[21px] font-semibold break-words text-primary py-[5.5px] panels-fine:py-[3.5px]",
-				description: "text-body font-normal text-secondary break-words -mt-[13.5px] panels-fine:-mt-[11.5px]",
+				title: "pointer-events-auto min-w-0 flex-1 last:me-2 text-[15px]/[20px] font-semibold break-words text-primary py-[6px] panels-fine:py-[4px]",
+				description: "text-body font-normal text-secondary break-words -mt-[14px] panels-fine:-mt-[12px]",
 			},
 		);
 	});
