@@ -6737,8 +6737,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	inset-inline-start: calc(var(--sb-row-px) + var(--sb-iconless-pad) + 4px);
 }
 
-/* Upstream: a described last child ends the elbow halfway down its description line. */
-.df-family:has(> [data-family-child]:last-child .df-described-row)::after
+/* Upstream: a described last child ends the elbow halfway down its description line (last-of-type skips a trailing quick-reply hint span). */
+.df-family:has(> [data-family-child]:last-of-type .df-described-row)::after
 {
 	bottom: calc(
 		(var(--sb-row-h) - var(--sb-row-ctl)) / 2 + var(--sb-described-tuck) - var(--sb-described-trim) + 2px + 1.5 *

@@ -423,10 +423,6 @@ export function GroupSection({
 	useSectionFocusRescue(group.key, sectionElement);
 	const [announcement, announce] = useOverflowAnnouncement();
 	const heldHintId = useId();
-	// Upstream shares one quick-reply hint per section across its Needs input rows.
-	const awaitingHintId = useId();
-	const hasAwaiting = (subgroups === null ? rows : openRows).some((row) => row.bucket === "blocked");
-	const awaitingDescribedBy = (row: SidebarSessionRow) => (row.bucket === "blocked" ? awaitingHintId : undefined);
 	// Upstream `fe`/`pe`/`me`: Show less folds back to the floor that keeps open and selected rows in view,
 	// and is held when that floor would leave fewer than two rows hidden.
 	const showLessFloor = group.canShowLess
@@ -563,13 +559,6 @@ export function GroupSection({
 					trailing={sectionNewSessionButton(group.label, customNewSession, projectNewSession)}
 				/>
 			</div>
-			{hasAwaiting && (
-				<div className="contents">
-					<span id={awaitingHintId} data-find-omitted="" className="sr-only select-none">
-						{QUICK_REPLY_HINT}
-					</span>
-				</div>
-			)}
 			{/* Upstream P3: collapsed rows stay mounted in a hidden wrapper, keeping their state. */}
 			{subgroups === null ? (
 				<div ref={rowsRef} data-group-rows hidden={!expanded} className={expanded ? ROWS_CLASS : "hidden"}>
@@ -578,36 +567,47 @@ export function GroupSection({
 						const nested = group.nested.get(row.sessionId);
 						return (
 							<Fragment key={row.sessionId}>
-								<div
-									{...dragRowProps?.(row.sessionId)}
-									data-row-key={row.sessionId}
-									data-jump-hint-row=""
-									aria-describedby={awaitingDescribedBy(row)}
-									className="df-drag-shiftable relative"
-								>
-									{row.pendingLaunch === undefined ? (
-										<SessionRowLink
-											row={row}
-											selected={row.sessionId === activeItemId}
-											pinnedIds={pinnedIds}
-											envGlyph={envGlyph}
-											place={place}
-											awaitingHintId={awaitingHintId}
-											{...(nested === undefined
-												? {}
-												:
-													{
-														nameSuffix: (
-															<FamilyCaret headId={row.sessionId} title={row.title} />
-														),
-														familyHead: true,
-													})}
-										/>
-									) : (
-										<PendingLaunchRow row={row} launch={row.pendingLaunch} envGlyph={envGlyph} />
+								<AwaitingHintRow blocked={row.bucket === "blocked"}>
+									{(awaitingHintId) => (
+										<div
+											{...dragRowProps?.(row.sessionId)}
+											data-row-key={row.sessionId}
+											data-jump-hint-row=""
+											aria-describedby={awaitingHintId}
+											className="df-drag-shiftable relative"
+										>
+											{row.pendingLaunch === undefined ? (
+												<SessionRowLink
+													row={row}
+													selected={row.sessionId === activeItemId}
+													pinnedIds={pinnedIds}
+													envGlyph={envGlyph}
+													place={place}
+													awaitingHintId={awaitingHintId}
+													{...(nested === undefined
+														? {}
+														:
+															{
+																nameSuffix: (
+																	<FamilyCaret
+																		headId={row.sessionId}
+																		title={row.title}
+																	/>
+																),
+																familyHead: true,
+															})}
+												/>
+											) : (
+												<PendingLaunchRow
+													row={row}
+													launch={row.pendingLaunch}
+													envGlyph={envGlyph}
+												/>
+											)}
+											<JumpHint rowKey={row.sessionId} />
+										</div>
 									)}
-									<JumpHint rowKey={row.sessionId} />
-								</div>
+								</AwaitingHintRow>
 								{nested !== undefined && (
 									<SessionFamily
 										head={row}
@@ -617,7 +617,6 @@ export function GroupSection({
 										pinnedIds={pinnedIds}
 										envGlyph={envGlyph}
 										place={place}
-										awaitingHintId={awaitingHintId}
 									/>
 								)}
 							</Fragment>
@@ -702,22 +701,26 @@ export function GroupSection({
 				<div data-group-rows className={ROWS_CLASS}>
 					{openFamilies.map(({row, members}) => (
 						<Fragment key={row.sessionId}>
-							<div
-								data-row-key={row.sessionId}
-								data-jump-hint-row=""
-								aria-describedby={awaitingDescribedBy(row)}
-								className="relative"
-							>
-								<SessionRowLink
-									row={row}
-									selected={row.sessionId === activeItemId}
-									pinnedIds={pinnedIds}
-									envGlyph={envGlyph}
-									place={place}
-									awaitingHintId={awaitingHintId}
-								/>
-								<JumpHint rowKey={row.sessionId} />
-							</div>
+							<AwaitingHintRow blocked={row.bucket === "blocked"}>
+								{(awaitingHintId) => (
+									<div
+										data-row-key={row.sessionId}
+										data-jump-hint-row=""
+										aria-describedby={awaitingHintId}
+										className="relative"
+									>
+										<SessionRowLink
+											row={row}
+											selected={row.sessionId === activeItemId}
+											pinnedIds={pinnedIds}
+											envGlyph={envGlyph}
+											place={place}
+											awaitingHintId={awaitingHintId}
+										/>
+										<JumpHint rowKey={row.sessionId} />
+									</div>
+								)}
+							</AwaitingHintRow>
 							{members.length > 0 && (
 								<SessionFamily
 									head={row}
@@ -728,7 +731,6 @@ export function GroupSection({
 									foldable={false}
 									envGlyph={envGlyph}
 									place={place}
-									awaitingHintId={awaitingHintId}
 								/>
 							)}
 						</Fragment>
@@ -1107,6 +1109,31 @@ function FamilyCaret({headId, title}: {headId: string; title: string})
  * pinned `--sb-row-indent`, and its rows take the pinned look and are no Pinned drag slots.
  * `foldable={false}` (a collapsed section keeping an open row) lists every row and no stub.
  */
+/**
+ * Upstream's hover-card trigger `Me0`: a Needs input row gets its own useId quick-reply hint, rendered
+ * as the row div's next sibling and named by the row div and its link through `aria-describedby`.
+ */
+function AwaitingHintRow({
+	blocked,
+	children,
+}: {
+	blocked: boolean;
+	children: (awaitingHintId: string | undefined) => ReactNode;
+})
+{
+	const id = useId();
+	return (
+		<>
+			{children(blocked ? id : undefined)}
+			{blocked && (
+				<span id={id} data-find-omitted="" className="sr-only select-none">
+					{QUICK_REPLY_HINT}
+				</span>
+			)}
+		</>
+	);
+}
+
 function SessionFamily({
 	head,
 	nested,
@@ -1116,7 +1143,6 @@ function SessionFamily({
 	foldable = true,
 	envGlyph,
 	place,
-	awaitingHintId,
 }: {
 	head: SidebarSessionRow;
 	nested: readonly SidebarSessionRow[];
@@ -1127,8 +1153,6 @@ function SessionFamily({
 	foldable?: boolean;
 	envGlyph: boolean;
 	place: RowPlace;
-	/** The section's shared quick-reply hint, describing its Needs input rows. */
-	awaitingHintId: string;
 })
 {
 	const {collapsedFamilies} = useSidebarState();
@@ -1173,27 +1197,32 @@ function SessionFamily({
 				const parentTitle =
 					child.forkedFromSessionId === undefined ? undefined : titles.get(child.forkedFromSessionId);
 				return (
-					<div
-						key={child.sessionId}
-						data-family-child
-						data-row-key={child.sessionId}
-						data-jump-hint-row=""
-						aria-describedby={child.bucket === "blocked" ? awaitingHintId : undefined}
-						{...dragRowProps?.(child.sessionId)}
-						data-drag-nested={underPinnedHead ? "" : undefined}
-						className={`df-drag-shiftable relative ${underPinnedHead ? "pl-[var(--sb-row-indent)]" : "pl-5"}`}
-					>
-						<SessionRowLink
-							row={child}
-							selected={child.sessionId === activeItemId}
-							pinnedIds={pinnedIds}
-							envGlyph={envGlyph}
-							place={place}
-							awaitingHintId={awaitingHintId}
-							lineage={parentTitle === undefined ? "Nested session" : `Forked from ${parentTitle}`}
-						/>
-						<JumpHint rowKey={child.sessionId} />
-					</div>
+					<AwaitingHintRow key={child.sessionId} blocked={child.bucket === "blocked"}>
+						{(awaitingHintId) => (
+							<div
+								data-family-child
+								data-row-key={child.sessionId}
+								data-jump-hint-row=""
+								aria-describedby={awaitingHintId}
+								{...dragRowProps?.(child.sessionId)}
+								data-drag-nested={underPinnedHead ? "" : undefined}
+								className={`df-drag-shiftable relative ${underPinnedHead ? "pl-[var(--sb-row-indent)]" : "pl-5"}`}
+							>
+								<SessionRowLink
+									row={child}
+									selected={child.sessionId === activeItemId}
+									pinnedIds={pinnedIds}
+									envGlyph={envGlyph}
+									place={place}
+									awaitingHintId={awaitingHintId}
+									lineage={
+										parentTitle === undefined ? "Nested session" : `Forked from ${parentTitle}`
+									}
+								/>
+								<JumpHint rowKey={child.sessionId} />
+							</div>
+						)}
+					</AwaitingHintRow>
 				);
 			})}
 			{hidden.length > 0 && (
@@ -1321,8 +1350,8 @@ function SessionRowLink({
 	place: RowPlace;
 	/** Screen-reader note on a nested row, e.g. "Forked from {title}". */
 	lineage?: string;
-	/** The section's shared quick-reply hint, describing a Needs input row. */
-	awaitingHintId: string;
+	/** The row's own quick-reply hint id, set on a Needs input row. */
+	awaitingHintId: string | undefined;
 	/** Upstream's `nameSuffix`: a control right after the title (a family head's fold caret). */
 	nameSuffix?: ReactNode;
 	/** The row heads a foldable fork family, so its menu offers Hide/Show nested sessions. */
@@ -1432,7 +1461,7 @@ function SessionRowLink({
 					}}
 					{...ROVING_ITEM_PROPS}
 					data-row-main-button
-					aria-describedby={blocked ? awaitingHintId : undefined}
+					aria-describedby={awaitingHintId}
 					// Upstream names a described row by its title and description; the sr-only lineage note stays in it.
 					// A row with a name suffix is named by its title alone, so the caret's label stays out of it.
 					aria-labelledby={

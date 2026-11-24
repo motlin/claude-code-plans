@@ -596,7 +596,7 @@ describe("sidebar SessionGroups", () =>
 		);
 	});
 
-	it("shares one quick-reply hint per section, in a contents wrapper, across every Needs input row div and link", async () =>
+	it("gives each Needs input row its own quick-reply hint as the row div's next sibling, shared with its link", async () =>
 	{
 		const {container} = await renderGroups([
 			session("b1", "Blocked one", "blocked", 1),
@@ -608,7 +608,7 @@ describe("sidebar SessionGroups", () =>
 		const hints = [...container.querySelectorAll("span")].filter((span) =>
 			span.textContent.startsWith("Quick reply and approval controls available"),
 		);
-		const describedBy = (title: string) =>
+		const rowOf = (title: string) =>
 		{
 			const link = screen.getByRole(
 				"link",
@@ -616,47 +616,44 @@ describe("sidebar SessionGroups", () =>
 					name: new RegExp(`^${title}`),
 				},
 			);
+			const row = link.closest("[data-row-key]");
+			const next = row?.nextElementSibling;
 			return {
-				row: link.closest("[data-row-key]")?.getAttribute("aria-describedby") ?? null,
+				row: row?.getAttribute("aria-describedby") ?? null,
 				link: link.getAttribute("aria-describedby"),
+				nextHint: next?.textContent.startsWith("Quick reply") === true ? next.id : null,
 			};
 		};
-		const id = hints[0]?.id ?? "missing";
+		const ids = hints.map((hint) => hint.id);
 		expect(
 			{
 				hints: hints.map((hint) => (
 				{
 					className: hint.className,
 					findOmitted: hint.hasAttribute("data-find-omitted"),
-					wrapper: hint.parentElement?.className,
 				})),
-				rows: ["Blocked one", "Blocked two", "Blocked three", "Working one"].map(describedBy),
+				distinct: new Set(ids).size,
+				rows: ["Blocked one", "Blocked two", "Blocked three", "Working one"].map(rowOf),
 			},
 		).toStrictEqual(
 			{
-				hints: [
-					{
-						className: "sr-only select-none",
-						findOmitted: true,
-						wrapper: "contents",
-					},
-				],
+				hints: [0, 1, 2].map(() => (
+				{
+					className: "sr-only select-none",
+					findOmitted: true,
+				})),
+				distinct: 3,
 				rows: [
+					...ids.map((id) => (
 					{
 						row: id,
 						link: id,
-					},
-					{
-						row: id,
-						link: id,
-					},
-					{
-						row: id,
-						link: id,
-					},
+						nextHint: id,
+					})),
 					{
 						row: null,
 						link: null,
+						nextHint: null,
 					},
 				],
 			},

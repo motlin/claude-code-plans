@@ -497,7 +497,7 @@ describe("described row meta line (upstream sidebar-row-metadata-line)", () =>
 	it("ends the fork guide mid-description when the family's last child is described", () =>
 	{
 		expect(
-			tokens(block(".df-family:has(> [data-family-child]:last-child .df-described-row)::after"), ["bottom"]),
+			tokens(block(".df-family:has(> [data-family-child]:last-of-type .df-described-row)::after"), ["bottom"]),
 		).toStrictEqual(
 			{
 				bottom: "calc( (var(--sb-row-h) - var(--sb-row-ctl)) / 2 + var(--sb-described-tuck) - var(--sb-described-trim) + 2px + 1.5 * (var(--sb-described-line, var(--sb-row-ctl)) - var(--sb-described-tuck)) + var(--sb-family-row-gap, 0px) )",
