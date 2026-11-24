@@ -593,16 +593,15 @@ describe("Menu", () =>
 		renderDropdown();
 		await openDropdown();
 
-		expect(
-			screen
-				.getByRole(
-					"menuitem",
-					{
-						name: /Delete/,
-					},
-				)
-				.getAttribute("data-variant"),
-		).toBe("danger");
+		const item = screen.getByRole(
+			"menuitem",
+			{
+				name: /Delete/,
+			},
+		);
+		expect(item.getAttribute("data-variant")).toBe("danger");
+		// Upstream's danger item inks with `text-danger` (#a42528 light), not the lighter `text-danger-100`.
+		expect([...item.classList].filter((token) => token.startsWith("text-danger"))).toEqual(["text-danger"]);
 	});
 
 	it("opens a submenu on hover alone, without a click", async () =>

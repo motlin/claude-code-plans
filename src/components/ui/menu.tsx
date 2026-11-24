@@ -124,7 +124,7 @@ const SCROLLER_CLASS =
 const ITEM_VARIANT_CLASS =
 {
 	default: "text-primary data-[highlighted]:bg-fill-ghost-hover",
-	danger: "text-danger-100 data-[highlighted]:bg-[var(--menu-danger-fill)] data-[highlighted]:text-[var(--menu-on-danger)] data-[highlighted]:[--shortcut-cap-ink:currentColor]",
+	danger: "text-danger data-[highlighted]:bg-[var(--menu-danger-fill)] data-[highlighted]:text-[var(--menu-on-danger)] data-[highlighted]:[--shortcut-cap-ink:currentColor]",
 } as const;
 
 /**
