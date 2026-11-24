@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import {readFileSync} from "node:fs";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -1764,9 +1765,12 @@ describe("QuestionCard option preview panel, as upstream's GF under Mt", () =>
 	});
 });
 
-describe("QuestionCard option hairlines, as upstream's .epitaxy-answer-option + .epitaxy-answer-option", () =>
+describe("QuestionCard option hairlines, as upstream's .epitaxy-answer-option ~ .epitaxy-answer-option", () =>
 {
-	const SIBLING = ".epitaxy-answer-option + .epitaxy-answer-option";
+	const SIBLING =
+		/(\.epitaxy-answer-option\s*[+~]\s*\.epitaxy-answer-option)\s*\{/u.exec(
+			readFileSync("src/styles/globals.css", "utf8"),
+		)?.[1] ?? "";
 
 	function hairlines(): boolean[]
 	{
@@ -1803,7 +1807,7 @@ describe("QuestionCard option hairlines, as upstream's .epitaxy-answer-option + 
 		);
 	});
 
-	it("draws none above the option right after an open preview", () =>
+	it("still draws one above the option right after an open preview", () =>
 	{
 		render(
 			<QuestionCard
@@ -1827,7 +1831,7 @@ describe("QuestionCard option hairlines, as upstream's .epitaxy-answer-option + 
 			/>,
 		);
 
-		expect(hairlines()).toStrictEqual([false, false, true]);
+		expect(hairlines()).toStrictEqual([false, true, true]);
 	});
 });
 
