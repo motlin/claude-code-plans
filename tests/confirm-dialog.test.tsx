@@ -107,7 +107,7 @@ describe("ConfirmDialog", () =>
 		);
 	});
 
-	it("draws Cancel and confirm as upstream's cds Buttons in the dialog-footer part, the danger confirm on the same geometry", async () =>
+	it("draws Cancel and confirm as upstream's cds Buttons in the dialog-footer part of a comfortable scope (28px, 9px pad on a fine pointer under panels), the danger confirm on the same geometry", async () =>
 	{
 		const {unmount} = render(dialog());
 		const footer = (
@@ -121,6 +121,8 @@ describe("ConfirmDialog", () =>
 		const primary =
 		{
 			footer: footer?.getAttribute("data-cds-part") ?? null,
+			// The comfortable scope is what turns h-control into 28px (pad capped at 9px) under panels on a fine pointer.
+			density: footer?.closest("[data-density]")?.getAttribute("data-density") ?? null,
 			cancel: screen.getByRole(
 				"button",
 				{
@@ -168,6 +170,7 @@ describe("ConfirmDialog", () =>
 				primary:
 				{
 					footer: "dialog-footer",
+					density: "comfortable",
 					cancel: cdsButtonClass("secondary"),
 					confirm: cdsButtonClass("primary"),
 				},
