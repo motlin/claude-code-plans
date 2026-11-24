@@ -1,10 +1,11 @@
 import {type ReactNode, useCallback, useContext, useRef} from "react";
 
+import type {FileRef} from "../lib/file-refs";
 import {BlockedFileRef} from "./blocked-file-ref";
 import {FileRefsContext} from "./file-refs-context";
 import {LazyFileTypeIcon} from "./lazy-file-type-icon";
 import {Icon} from "./ui/icon";
-import {useUserCodeFileRef} from "./use-file-ref-link";
+import {type FileRefButtonProps, useUserCodeFileRef, useUserFolderRef} from "./use-file-ref-link";
 import {useFocusSlot} from "./use-focus-slot";
 
 /** Upstream `N` (c8a6d9da5): the chip's box, and the blocked wrapper's `blockedClassName`. */
@@ -71,11 +72,18 @@ function FallbackChip({children}: {children: ReactNode})
 }
 
 /**
- * Upstream `Fr` around a file mention inside a file-refs provider: the fallback chip until the path resolves,
- * then the accent link chip (click and Enter/Space recheck existence, busy past 150ms; ⌘/Ctrl-click opens
- * the default app), or the fallback chip inside the disabled-reason wrapper once it is blocked.
+ * Upstream `Fr` around a mention inside a file-refs provider: the fallback chip until the path resolves,
+ * then the accent link chip, or the fallback chip inside the disabled-reason wrapper once it is blocked.
  */
-function LinkedMentionChip({refText, children}: {refText: string; children: ReactNode})
+function MentionChipLink({
+	fileRef,
+	buttonProps,
+	children,
+}: {
+	fileRef: FileRef | undefined;
+	buttonProps: (element: () => HTMLElement | null) => FileRefButtonProps | null;
+	children: ReactNode;
+})
 {
 	const link = useRef<HTMLSpanElement | null>(null);
 	const focusSlot = useFocusSlot();
@@ -87,15 +95,14 @@ function LinkedMentionChip({refText, children}: {refText: string; children: Reac
 		},
 		[focusSlot],
 	);
-	const {ref, buttonProps} = useUserCodeFileRef(refText);
-	if (ref === undefined) return <FallbackChip>{children}</FallbackChip>;
-	if (ref.block !== undefined)
+	if (fileRef === undefined) return <FallbackChip>{children}</FallbackChip>;
+	if (fileRef.block !== undefined)
 	{
 		return (
 			<BlockedFileRef
 				key="blocked"
-				path={ref.path}
-				block={ref.block}
+				path={fileRef.path}
+				block={fileRef.block}
 				focusSlot={focusSlot}
 				className={MENTION_BLOCKED_WRAPPER_CLASS}
 			>
@@ -110,14 +117,39 @@ function LinkedMentionChip({refText, children}: {refText: string; children: Reac
 	);
 }
 
+/** A file mention: click and Enter/Space recheck existence (busy past 150ms); ⌘/Ctrl-click opens the default app. */
+function LinkedFileMentionChip({refText, children}: {refText: string; children: ReactNode})
+{
+	const {ref, buttonProps} = useUserCodeFileRef(refText);
+	return (
+		<MentionChipLink fileRef={ref} buttonProps={buttonProps}>
+			{children}
+		</MentionChipLink>
+	);
+}
+
+/** A folder mention (upstream `Fr`'s reveal path for a ref ending in `/`): a click reveals it in the Files tree. */
+function LinkedFolderMentionChip({target, children}: {target: string; children: ReactNode})
+{
+	const {ref, buttonProps} = useUserFolderRef(target);
+	return (
+		<MentionChipLink fileRef={ref} buttonProps={() => buttonProps}>
+			{children}
+		</MentionChipLink>
+	);
+}
+
 /**
- * Upstream `R` (c8a6d9da5): an `@path` mention in a user's own prompt as a link chip with its file glyph. A
- * folder mention, a non-interactive row, or a prompt outside a file-refs provider draws the fallback chip.
+ * Upstream `R` (c8a6d9da5): an `@path` mention in a user's own prompt as a link chip with its file or folder
+ * glyph. A non-interactive row, or a prompt outside a file-refs provider, draws the fallback chip.
  */
 export function UserFileMentionChip({text, target, folder, nonInteractive}: UserFileMentionChipProps)
 {
 	const context = useContext(FileRefsContext);
 	const content = <MentionContent text={text} target={target} folder={folder} />;
-	if (nonInteractive || context === null || folder) return <FallbackChip>{content}</FallbackChip>;
-	return <LinkedMentionChip refText={target.includes("/") ? target : `./${target}`}>{content}</LinkedMentionChip>;
+	if (nonInteractive || context === null) return <FallbackChip>{content}</FallbackChip>;
+	if (folder) return <LinkedFolderMentionChip target={target}>{content}</LinkedFolderMentionChip>;
+	return (
+		<LinkedFileMentionChip refText={target.includes("/") ? target : `./${target}`}>{content}</LinkedFileMentionChip>
+	);
 }

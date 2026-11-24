@@ -7,10 +7,10 @@ import {apiFetch} from "./client";
 export const MAX_FILE_REF_PATHS = 1000;
 
 /**
- * Where a ref's path stands: a regular file inside the allowed roots, nothing
- * readable inside them, or outside every root (symlinks resolved).
+ * Where a ref's path stands: a regular file or a folder inside the allowed
+ * roots, nothing readable inside them, or outside every root (symlinks resolved).
  */
-export const FileRefStatusSchema = z.enum(["exists", "missing", "outside"]);
+export const FileRefStatusSchema = z.enum(["exists", "folder", "missing", "outside"]);
 export type FileRefStatus = z.infer<typeof FileRefStatusSchema>;
 
 export const FileRefsResponseSchema = z.strictObject(

@@ -1912,6 +1912,7 @@ const pendingApprovalToolNameLabels =
 const fileRefStatusRenders =
 {
 	exists: "File link",
+	folder: "Folder mention link revealing the folder in the Files tree; a file ref naming it renders as missing",
 	missing: "File link, blocked as missing once a click finds no file",
 	outside: "Blocked: outside the session's folders",
 } satisfies Record<z.infer<typeof FileRefStatusSchema>, string>;

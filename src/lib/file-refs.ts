@@ -147,6 +147,13 @@ function joinPath(base: string, relativePath: string): string | null
 	return `/${segments.join("/")}`;
 }
 
+/** The absolute folder an `@folder/` mention names, without its trailing `/`; null for a relative one with no cwd. */
+export function folderMentionPath(target: string, cwd: string | undefined): string | null
+{
+	if (target.startsWith("/")) return joinPath("/", target);
+	return cwd === undefined ? null : joinPath(cwd, target);
+}
+
 /**
  * The absolute paths `target` could name, most specific first: the path
  * itself when absolute, otherwise relative to the working directory, then any

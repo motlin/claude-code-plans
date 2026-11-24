@@ -45,7 +45,7 @@ export function useResolvedFileRefs(
 					.flatMap((path, index) =>
 					{
 						const status = results[index]?.data;
-						return status === undefined || (status === "missing" && !linkMissing)
+						return status === undefined || ((status === "missing" || status === "folder") && !linkMissing)
 							? []
 							: [`${status}\t${path}`];
 					})
@@ -58,6 +58,7 @@ export function useResolvedFileRefs(
 		const byStatus: Record<FileRefStatus, string[]> =
 		{
 			exists: [],
+			folder: [],
 			missing: [],
 			outside: [],
 		};
@@ -75,7 +76,8 @@ export function useResolvedFileRefs(
 				byStatus.exists,
 				base === "" ? undefined : base,
 				byStatus.outside,
-				byStatus.missing,
+				// A file ref naming a folder can't open as a file, so it links and blocks as missing.
+				[...byStatus.missing, ...byStatus.folder],
 			);
 			for (const [text, found] of resolved)
 			{

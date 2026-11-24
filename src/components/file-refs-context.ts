@@ -11,6 +11,8 @@ interface FileRefsContextValue
 	/** Absolute paths the session touched; a bare name can resolve to a unique one. */
 	sessionPaths: readonly string[];
 	open: (ref: FileRef) => void;
+	/** Reveals a mentioned folder in the Files tree; without it, folder mentions don't link. */
+	openFolder?: (path: string) => void;
 }
 
 export const FileRefsContext = createContext<FileRefsContextValue | null>(null);

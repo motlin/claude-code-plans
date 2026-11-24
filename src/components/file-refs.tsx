@@ -3,7 +3,7 @@ import {type ReactNode, useCallback, useContext, useMemo} from "react";
 
 import {type ArtifactSummary, artifactsQueryOptions} from "../lib/api/artifacts";
 import {fileRefTexts, mentionsArtifactUrl} from "../lib/client-markdown";
-import {requestFileOpen} from "../lib/file-open-requests";
+import {requestFileOpen, requestFolderReveal} from "../lib/file-open-requests";
 import type {FileRef} from "../lib/file-refs";
 import type {SessionFiles} from "../lib/session-files";
 import {MarkdownArticle, PlainTextArticle} from "./markdown-article";
@@ -25,7 +25,8 @@ import
 
 /**
  * Transcript file refs for a session page: clicking one opens the file as a
- * preview tab in the Files pane, opening the pane first when it is closed.
+ * preview tab in the Files pane (a folder mention reveals the folder in its
+ * tree), opening the pane first when it is closed.
  */
 export function SessionFileRefs({
 	sessionId,
@@ -50,6 +51,14 @@ export function SessionFileRefs({
 		},
 		[sessionId, openPane],
 	);
+	const openFolder = useCallback(
+		(path: string) =>
+		{
+			requestFolderReveal(sessionId, path);
+			openPane("files");
+		},
+		[sessionId, openPane],
+	);
 	const value = useMemo(
 		() => (
 		{
@@ -57,8 +66,9 @@ export function SessionFileRefs({
 			cwd,
 			sessionPaths,
 			open,
+			openFolder,
 		}),
-		[sessionId, cwd, sessionPaths, open],
+		[sessionId, cwd, sessionPaths, open, openFolder],
 	);
 	return <FileRefsProvider value={value}>{children}</FileRefsProvider>;
 }

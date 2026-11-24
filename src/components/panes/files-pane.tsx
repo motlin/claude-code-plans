@@ -1,6 +1,16 @@
 import {useQuery} from "@tanstack/react-query";
 import {Folder, PanelLeft, Search} from "lucide-react";
-import {type ReactNode, type Ref, type RefObject, useCallback, useEffect, useRef, useState} from "react";
+import
+{
+	type ReactNode,
+	type Ref,
+	type RefObject,
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 
 import {useFilesTreeCanFit} from "../../hooks/use-files-tree-can-fit";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
@@ -9,7 +19,13 @@ import {sessionResourcesQueryOptions} from "../../lib/api/sessions";
 import {EMPTY_FILE_TABS, type FileTabsAction, type FileTabsState, fileTabsReducer} from "../../lib/file-tabs";
 import {type AttachContextHandler, attachContext, requestComposerInsert} from "../../lib/context-attach";
 import {EMPTY_EDIT_GUARD, type EditGuardEvent, editGuardReducer} from "../../lib/file-edit";
-import {onFileOpenRequest, takePendingFileOpen} from "../../lib/file-open-requests";
+import
+{
+	onFileOpenRequest,
+	onFolderRevealRequest,
+	takePendingFileOpen,
+	takePendingFolderReveal,
+} from "../../lib/file-open-requests";
 import type {FileRef} from "../../lib/file-refs";
 import {loadFileTabs, saveFileTabs} from "../../lib/pane-layout";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
@@ -831,6 +847,26 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 				{
 					requestComposerInsert(sessionId, prompt);
 				};
+
+	// A mentioned folder reveals in the tree, filtered to its contents when it sits under the cwd. One requested
+	// while the pane was closed waits for the stored tabs, so a restored file doesn't cover the tree.
+	const revealFolder = useEffectEvent((path: string): void =>
+	{
+		const relPath = relativeToCwd(cwd, path);
+		showTree();
+		setMode("workspace");
+		setQuery(relPath === null || relPath === "" ? "" : `${relPath}/`);
+	});
+	useEffect(() =>
+	{
+		if (sessionId === undefined || !tabsRestored) return undefined;
+		const pending = takePendingFolderReveal(sessionId);
+		if (pending !== null) revealFolder(pending);
+		return onFolderRevealRequest(sessionId, (path) =>
+		{
+			revealFolder(path);
+		});
+	}, [sessionId, tabsRestored]);
 
 	function revealInTree(path: string): void
 	{

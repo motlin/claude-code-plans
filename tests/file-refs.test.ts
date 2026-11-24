@@ -448,7 +448,7 @@ describe("handleFileRefsRequest", () =>
 		);
 	}
 
-	it("reports whether each path exists inside the allowed roots, is missing there, or is outside them", async () =>
+	it("reports whether each path is a file or folder inside the allowed roots, is missing there, or is outside them", async () =>
 	{
 		symlinkSync(join(outsideRoot, "secret.txt"), join(allowedRoot, "escape.txt"));
 		const paths = [
@@ -485,7 +485,7 @@ describe("handleFileRefsRequest", () =>
 						[join(allowedRoot, ".mise", "config.toml")]: "exists",
 						[join(allowedRoot, "mise.toml")]: "missing",
 						[join(allowedRoot, "missing-dir", "a.ts")]: "missing",
-						[join(allowedRoot, "logs")]: "missing",
+						[join(allowedRoot, "logs")]: "folder",
 						[join(allowedRoot, "escape.txt")]: "outside",
 						[join(outsideRoot, "secret.txt")]: "outside",
 						[join(outsideRoot, "x.txt")]: "outside",

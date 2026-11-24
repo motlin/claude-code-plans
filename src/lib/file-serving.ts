@@ -131,7 +131,9 @@ export async function fileRefStatuses(
 			if (!roots.some((root) => isContainedPath(resolvedPath, root))) return "outside";
 			try
 			{
-				return (await stat(resolvedPath)).isFile() ? "exists" : "missing";
+				const stats = await stat(resolvedPath);
+				if (stats.isFile()) return "exists";
+				return stats.isDirectory() ? "folder" : "missing";
 			}
 			catch
 			{

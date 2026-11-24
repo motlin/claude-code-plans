@@ -1,8 +1,8 @@
-import {useQueryClient} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {type KeyboardEvent, type MouseEvent, useCallback, useContext, useMemo, useSyncExternalStore} from "react";
 
 import {type FileRefStatus, fileRefStatusQueryOptions} from "../lib/api/file-refs";
-import type {FileRef} from "../lib/file-refs";
+import {type FileRef, folderMentionPath} from "../lib/file-refs";
 import {markFileRefMissing, missingFileRefs, subscribeMissingFileRefs} from "../lib/missing-file-refs";
 import {relativeToCwd} from "./files/mention-path";
 import {useOpenInDefaultApp} from "./use-open-in-default-app";
@@ -94,8 +94,9 @@ export function useCheckedOpen(
 				open(ref);
 				return "opened";
 			}
-			if (status === "missing") markFileRefMissing(sessionId, ref.path);
-			return status;
+			if (status === "outside") return "outside";
+			markFileRefMissing(sessionId, ref.path);
+			return "missing";
 		},
 		[queryClient, sessionId, open],
 	);
@@ -208,4 +209,57 @@ export function useUserCodeFileRef(text: string):
 
 function noOpen()
 {
+}
+
+/**
+ * Upstream `Fr`'s reveal path for a ref ending in `/`, for one user-row `@folder/` mention inside a
+ * {@link FileRefsProvider} that can reveal folders: undefined until the server places the folder, then a
+ * linked ref (click and Enter/Space reveal it in the Files tree; ⌘/Ctrl-click asks the default app), or a
+ * ref blocked as outside the roots or missing.
+ */
+export function useUserFolderRef(target: string):
+{
+	ref: FileRef | undefined;
+	buttonProps: FileRefButtonProps | null;
+}
+{
+	const context = useContext(FileRefsContext);
+	const openFolder = context?.openFolder;
+	const path = openFolder === undefined ? null : folderMentionPath(target, context?.cwd);
+	const {data: status} = useQuery(
+		{
+			...fileRefStatusQueryOptions(path ?? ""),
+			enabled: path !== null,
+		},
+	);
+	const openDefaultApp = useDefaultAppOpen();
+	if (path === null || openFolder === undefined || status === undefined)
+		return {
+			ref: NO_REF,
+			buttonProps: null,
+		};
+	if (status !== "folder")
+		return {
+			ref:
+			{
+				path,
+				block: status === "outside" ? "outside_roots" : "missing",
+			},
+			buttonProps: null,
+		};
+	const ref: FileRef =
+	{
+		path,
+	};
+	return {
+		ref,
+		buttonProps: fileRefButtonProps(
+			ref,
+			() =>
+			{
+				openFolder(path);
+			},
+			openDefaultApp,
+		),
+	};
 }

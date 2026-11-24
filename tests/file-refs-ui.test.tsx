@@ -22,15 +22,17 @@ import {markFileRefMissing} from "../src/lib/missing-file-refs";
 import {installLocalStorage} from "./fake-storage";
 
 const EXISTING = ["/repo/.mise/config.toml", "/repo/src/app.ts", "/repo/tool-results/mcp-search-1.txt"];
-const OUTSIDE = new Set(["/tmp/outside/notes.txt"]);
+const OUTSIDE = new Set(["/tmp/outside/notes.txt", "/tmp/outside"]);
+const FOLDERS = new Set(["/repo/docs", "/repo/src"]);
 
 const MISSING_REASON =
 	"Couldn’t find this file, so it can’t be opened. You can ask Claude to create it or check the path.";
 const OUTSIDE_REASON = "This file is outside this session’s folders, so it can’t be opened here.";
 
-function fileRefStatus(path: string): "exists" | "missing" | "outside"
+function fileRefStatus(path: string): "exists" | "folder" | "missing" | "outside"
 {
 	if (EXISTING.includes(path)) return "exists";
+	if (FOLDERS.has(path)) return "folder";
 	return OUTSIDE.has(path) ? "outside" : "missing";
 }
 
@@ -1149,6 +1151,81 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 		);
 	});
 
+	it("links a folder mention as the accent chip button that reveals the folder in the Files tree", async () =>
+	{
+		const open = vi.fn<(ref: FileRef) => void>();
+		const openFolder = vi.fn<(path: string) => void>();
+		const {container} = render(
+			withQueryClient(
+				<FileRefsProvider
+					value={
+					{
+						sessionId: "mention-folder",
+						cwd: "/repo",
+						sessionPaths: [],
+						open,
+						openFolder,
+					}}
+				>
+					<UserPlainText text="see @docs/ and @gone/ and @/tmp/outside/" fileMentions />
+				</FileRefsProvider>,
+			),
+		);
+		const link = await mentionLink(container);
+		await waitFor(() =>
+		{
+			expect(container.querySelectorAll("[data-cds-disabled-reason-wrapper]")).toHaveLength(2);
+		});
+
+		fireEvent.click(link);
+		fireEvent.keyDown(
+			link,
+			{
+				key: " ",
+			},
+		);
+		expect(
+			{
+				attributes: chipAttributes(link),
+				text: link.textContent,
+				blocked: Array.from(container.querySelectorAll("[data-cds-disabled-reason-wrapper]"), (wrapper) => (
+				{
+					chipClass: wrapper.firstElementChild?.getAttribute("class"),
+					chipText: wrapper.firstElementChild?.textContent,
+					reason: wrapper.querySelector("[data-cds-disabled-reason]")?.textContent,
+				})),
+				revealed: openFolder.mock.calls,
+				opened: open.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				attributes:
+				{
+					role: "button",
+					tabindex: "0",
+					"data-file-ref": "",
+					"data-file-path": "/repo/docs",
+					class: MENTION_LINK_CHIP_CLASS,
+				},
+				text: "@docs/",
+				blocked: [
+					{
+						chipClass: MENTION_FALLBACK_CHIP_CLASS,
+						chipText: "@gone/",
+						reason: MISSING_REASON,
+					},
+					{
+						chipClass: MENTION_FALLBACK_CHIP_CLASS,
+						chipText: "@/tmp/outside/",
+						reason: OUTSIDE_REASON,
+					},
+				],
+				revealed: [["/repo/docs"], ["/repo/docs"]],
+				opened: [],
+			},
+		);
+	});
+
 	it("draws a pending prompt's mention as the fallback chip, never stat-checked", async () =>
 	{
 		const open = vi.fn<(ref: FileRef) => void>();
@@ -1495,5 +1572,70 @@ describe("SessionFileRefs", () =>
 				preview: true,
 			},
 		);
+	});
+
+	it("clicking an @folder/ mention opens the closed Files pane on the tree, filtered to that folder", async () =>
+	{
+		unregister = registerPane(
+			"files",
+			{
+				title: "Files",
+				header: "custom",
+				render: (chrome) => (
+					<FilesPaneView
+						chrome={chrome}
+						sessionId="folder-session"
+						cwd="/repo"
+						sessionFiles={EMPTY_SESSION_FILES}
+						unscannedRecordCount={0}
+					/>
+				),
+			},
+		);
+		const {container} = render(
+			withQueryClient(
+				<SettingsProvider>
+					<ToastProvider>
+						<TileHost sessionId="folder-session">
+							<SessionFileRefs sessionId="folder-session" cwd="/repo" sessionFiles={EMPTY_SESSION_FILES}>
+								<UserPlainText text="look in @docs/" fileMentions />
+							</SessionFileRefs>
+						</TileHost>
+					</ToastProvider>
+				</SettingsProvider>,
+			),
+		);
+
+		const link = await waitFor(() =>
+		{
+			const found = container.querySelector<HTMLElement>("span[role=button][data-file-ref]");
+			expect(found).not.toBeNull();
+			return found!;
+		});
+		act(() =>
+		{
+			link.click();
+		});
+
+		const filter = await screen.findByRole(
+			"textbox",
+			{
+				name: "Filter files",
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(
+				{
+					filter: (filter as HTMLInputElement).value,
+					tabs: screen.queryAllByRole("tab").map((tab) => tab.textContent),
+				},
+			).toStrictEqual(
+				{
+					filter: "docs/",
+					tabs: [],
+				},
+			);
+		});
 	});
 });
