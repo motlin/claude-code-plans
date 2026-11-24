@@ -12,6 +12,7 @@ import
 	maskSecretsFixed,
 	maskUrlSecrets,
 	maskedPrefix,
+	secretToggleLabel,
 	stripControlsAndMask,
 } from "../src/lib/secret-mask";
 
@@ -223,6 +224,19 @@ describe("maskAndCap", () =>
 	test("masks short text without capping", () =>
 	{
 		expect(maskAndCap(FAKE_AWS)).toBe(`AKIAEXAM${bullets(12)}`);
+	});
+});
+
+describe("secretToggleLabel", () =>
+{
+	test("names the action and the plural without a count, as upstream MT4Yqa / UO1fKe", () =>
+	{
+		expect([
+			secretToggleLabel(1, false),
+			secretToggleLabel(2, false),
+			secretToggleLabel(1, true),
+			secretToggleLabel(3, true),
+		]).toStrictEqual(["Reveal secret", "Reveal secrets", "Hide secret", "Hide secrets"]);
 	});
 });
 

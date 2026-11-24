@@ -257,8 +257,8 @@ export function TerminalOutput({content}: {content: string})
 }
 
 /**
- * Upstream's block toggle (cb557955f `D`): a ghost icon button, Eye / EyeSlash, "Reveal N secrets" /
- * "Hide N secrets", pressed while revealed with the fill-control accent. Sized like {@link CopyButton}
+ * Upstream's block toggle (cb557955f `D`): a ghost icon button, Eye / EyeSlash, always labelled
+ * "Reveal secret(s)" (upstream keeps MT4Yqa while pressed), pressed while revealed with the fill-control accent. Sized like {@link CopyButton}
  * and placed before it. Nothing renders when there is no secret.
  */
 export function SecretRevealButton({
@@ -272,7 +272,7 @@ export function SecretRevealButton({
 })
 {
 	if (count === 0) return null;
-	const label = secretToggleLabel(count, revealed);
+	const label = secretToggleLabel(count, false);
 	return (
 		<Tooltip content={label}>
 			<button

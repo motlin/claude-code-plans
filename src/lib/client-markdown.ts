@@ -255,7 +255,7 @@ const COPY_STATUS = `<span role="status" data-find-omitted="" class="sr-only sel
 
 const COPY_STRIP = `<div class="${CODEBLOCK_COPY_RAIL_CLASS}"><div class="${CODEBLOCK_COPY_CLASS}">${COPY_BUTTON}${COPY_STATUS}</div></div>`;
 
-/** The fence's "Reveal N secrets" toggle (upstream cb557955f `D`), handled by {@link handleSecretRevealClick}. */
+/** The fence's "Reveal secrets" toggle (upstream cb557955f `D`), handled by {@link handleSecretRevealClick}. */
 export const SECRET_REVEAL_ATTR = "data-reveal-secrets";
 
 /** A `<template>` holding the raw markup a masked secret stands in for; it is not rendered or searched. */

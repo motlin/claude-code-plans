@@ -57,7 +57,7 @@ function swapWithTemplate(shown: readonly ChildNode[], template: HTMLTemplateEle
 }
 
 /**
- * The delegated half of upstream's secret reveal toggles: the fence's "Reveal N secrets" button
+ * The delegated half of upstream's secret reveal toggles: the fence's "Reveal secrets" button
  * (cb557955f `D`) and inline code's per-secret cloak button (`v`). Each click swaps the masked markup
  * with the raw markup kept in a sibling `<template>`, so the raw value is never in the rendered DOM
  * while masked; state lives in the DOM only and a re-render masks again. Returns whether it handled

@@ -343,7 +343,7 @@ describe("fenced code block secret masking", () =>
 		expect(
 			{
 				strip: html.includes(
-					`<div class="markdown-code-copy"><button type="button" data-reveal-secrets aria-pressed="false" aria-label="Reveal 1 secret" data-tooltip="Reveal 1 secret">${EYE_ICON_SVG}</button><button type="button" data-copy-code`,
+					`<div class="markdown-code-copy"><button type="button" data-reveal-secrets aria-pressed="false" aria-label="Reveal secret" data-tooltip="Reveal secret">${EYE_ICON_SVG}</button><button type="button" data-copy-code`,
 				),
 				maskedPre: html.includes(`<pre><code>export GH=${MASKED_GH}\n</code></pre>`),
 				rawOnlyInTemplate: html.split(FAKE_GH).length - 1,
@@ -361,11 +361,9 @@ describe("fenced code block secret masking", () =>
 		);
 	});
 
-	it("counts secrets in the label", () =>
+	it("pluralizes the label by secret count", () =>
 	{
-		expect(renderMarkdownToHtml(`\`\`\`\n${FAKE_GH} ${FAKE_AWS}\n\`\`\``)).toContain(
-			'aria-label="Reveal 2 secrets"',
-		);
+		expect(renderMarkdownToHtml(`\`\`\`\n${FAKE_GH} ${FAKE_AWS}\n\`\`\``)).toContain('aria-label="Reveal secrets"');
 	});
 
 	it("draws no Reveal button for a fence without secrets", () =>
@@ -392,16 +390,16 @@ describe("fenced code block secret masking", () =>
 				{
 					pre: `export GH=${MASKED_GH}\n`,
 					pressed: "false",
-					label: "Reveal 1 secret",
-					tooltip: "Reveal 1 secret",
+					label: "Reveal secret",
+					tooltip: "Reveal secret",
 					iconPaths: 1,
 				},
 				revealed:
 				{
 					pre: `export GH=${FAKE_GH}\n`,
 					pressed: "true",
-					label: "Hide 1 secret",
-					tooltip: "Hide 1 secret",
+					label: "Hide secret",
+					tooltip: "Hide secret",
 					iconPaths: 4,
 				},
 				again: masked,

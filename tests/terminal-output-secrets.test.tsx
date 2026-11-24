@@ -69,7 +69,7 @@ describe("TerminalOutput secrets", () =>
 					text: `export GH=${MASKED_GH}`,
 					toggle:
 					{
-						label: "Reveal 1 secret",
+						label: "Reveal secret",
 						pressed: "false",
 					},
 				},
@@ -78,7 +78,7 @@ describe("TerminalOutput secrets", () =>
 					text: `export GH=${FAKE_GH}`,
 					toggle:
 					{
-						label: "Hide 1 secret",
+						label: "Reveal secret",
 						pressed: "true",
 					},
 				},
@@ -171,13 +171,13 @@ describe("BashRenderer secrets", () =>
 				{
 					command: `$ echo ${MASKED_AWS}`,
 					output: `${MASKED_AWS}\ntoken=${MASKED_GH}`,
-					railButtons: ["Reveal 3 secrets", "Copy command"],
+					railButtons: ["Reveal secrets", "Copy command"],
 				},
 				revealed:
 				{
 					command: `$ echo ${FAKE_AWS}`,
 					output: `${FAKE_AWS}\ntoken=${FAKE_GH}`,
-					railButtons: ["Hide 3 secrets", "Copy command"],
+					railButtons: ["Reveal secrets", "Copy command"],
 				},
 				copies: [[`echo ${MASKED_AWS}`], [`echo ${FAKE_AWS}`]],
 			},
@@ -228,7 +228,7 @@ describe("ReadRenderer secrets", () =>
 					highlighted: `export KEY=${MASKED_AWS}`,
 					toggle:
 					{
-						label: "Reveal 1 secret",
+						label: "Reveal secret",
 						pressed: "false",
 					},
 				},
@@ -238,7 +238,7 @@ describe("ReadRenderer secrets", () =>
 					highlighted: `export KEY=${FAKE_AWS}`,
 					toggle:
 					{
-						label: "Hide 1 secret",
+						label: "Reveal secret",
 						pressed: "true",
 					},
 				},

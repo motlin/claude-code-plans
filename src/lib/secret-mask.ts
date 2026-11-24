@@ -192,10 +192,10 @@ export const SECRET_LABELS: Readonly<Record<string, string>> =
 	unknown: "secret",
 };
 
-/** Upstream `MT4Yqa` / `UO1fKe`: the block toggle's label. */
+/** Upstream `MT4Yqa` / `UO1fKe`: the block toggle's label, pluralized by count but not showing it. */
 export function secretToggleLabel(count: number, revealed: boolean): string
 {
-	return `${revealed ? "Hide" : "Reveal"} ${count} ${count === 1 ? "secret" : "secrets"}`;
+	return `${revealed ? "Hide" : "Reveal"} ${count === 1 ? "secret" : "secrets"}`;
 }
 
 export function secretLabel(patternId: string): string
