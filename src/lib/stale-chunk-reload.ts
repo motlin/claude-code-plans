@@ -31,6 +31,13 @@ export function isStaleChunkError(error: unknown): boolean
 	return error instanceof Error && STALE_CHUNK_MESSAGE.test(error.message);
 }
 
+/** The chunk URL a stale-chunk error names (upstream ErrorView's `file`), when its message has one. */
+export function staleChunkFile(error: unknown): string | undefined
+{
+	if (!(error instanceof Error) || !STALE_CHUNK_MESSAGE.test(error.message)) return undefined;
+	return /https?:\/\/\S+/.exec(error.message)?.[0];
+}
+
 /** Whether a stale-chunk reload already happened within the guard window, so another one would loop. */
 export function staleChunkReloadRecent(deps: StaleChunkReloadDeps = browserStaleChunkDeps): boolean
 {

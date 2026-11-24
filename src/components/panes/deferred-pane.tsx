@@ -1,6 +1,6 @@
 import {lazy, Suspense, useState, type ComponentType, type ReactNode} from "react";
 
-import {isStaleChunkError} from "../../lib/stale-chunk-reload";
+import {isStaleChunkError, staleChunkFile} from "../../lib/stale-chunk-reload";
 import {RenderErrorBoundary} from "../render-error-boundary";
 import {DeferredChunkFailure, DeferredPaneLoading} from "./chunk-error-view";
 import {DeferredPaneStatus} from "./deferred-pane-status";
@@ -94,6 +94,7 @@ export function deferredPane<P extends object>(
 							retried={retries > 0}
 							unrecoverable={unrecoverable}
 							failed={failed}
+							file={staleChunkFile(error)}
 							onRetry={() =>
 							{
 								Renderer = lazy(loadDefault);

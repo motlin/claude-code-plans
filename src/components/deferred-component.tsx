@@ -10,7 +10,7 @@ import
 	type ReactNode,
 } from "react";
 
-import {isStaleChunkError} from "../lib/stale-chunk-reload";
+import {isStaleChunkError, staleChunkFile} from "../lib/stale-chunk-reload";
 import {currentChunkErrorState} from "../lib/chunk-error-state";
 import {InlineChunkError} from "./chunk-error-view";
 import {RenderErrorBoundary} from "./render-error-boundary";
@@ -173,6 +173,7 @@ export function deferredComponent<M, K extends FunctionComponentKeys<M>>(
 					return framed(
 						<InlineChunkError
 							state={currentChunkErrorState(retries > 0)}
+							file={staleChunkFile(error)}
 							placeholder={placeholder}
 							onRetry={() =>
 							{

@@ -18,6 +18,7 @@ export function DeferredChunkFailure({
 	retried,
 	unrecoverable,
 	failed,
+	file,
 	onRetry,
 }: {
 	title: string;
@@ -25,6 +26,8 @@ export function DeferredChunkFailure({
 	retried: boolean;
 	unrecoverable: ((reload: () => void) => ReactNode) | undefined;
 	failed: string | undefined;
+	/** The chunk that failed to load. */
+	file: string | undefined;
 	onRetry: () => void;
 })
 {
@@ -41,6 +44,7 @@ export function DeferredChunkFailure({
 			<InlineChunkError
 				state={state}
 				failed={failed}
+				file={file}
 				placeholder={<DeferredPaneLoading title={title} />}
 				onRetry={onRetry}
 			/>

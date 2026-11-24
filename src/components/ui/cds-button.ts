@@ -51,6 +51,7 @@ const CDS_BUTTON_SIZES =
 	default: `h-control ${CDS_BUTTON_PAD} text-body`,
 	sm: CDS_BUTTON_SM_SIZE,
 	xs: `h-6 ${CDS_BUTTON_PAD} text-[13px]/[19px] [--upstream-radius:0.375rem]`,
+	xxs: CDS_BUTTON_SM_SIZE,
 } as const;
 
 export type CdsButtonVariant = keyof typeof CDS_BUTTON_VARIANTS;

@@ -5,6 +5,7 @@ import
 	STALE_CHUNK_RELOAD_KEY,
 	installStaleChunkReload,
 	isStaleChunkError,
+	staleChunkFile,
 	type StaleChunkReloadDeps,
 } from "../src/lib/stale-chunk-reload";
 
@@ -98,17 +99,43 @@ const STALE =
 
 describe("isStaleChunkError", () =>
 {
-	it("recognizes each browser's failed dynamic import message", () =>
+	it("recognizes each browser's failed dynamic import message and names its file when the message has one", () =>
 	{
+		const messages = [
+			STALE,
+			"Importing a module script failed.",
+			"error loading dynamically imported module: https://x/assets/a.js",
+			"Unable to preload CSS for https://x/assets/a.css",
+			"Something else broke",
+		];
 		expect(
-			[
-				STALE,
-				"Importing a module script failed.",
-				"error loading dynamically imported module: https://x/assets/a.js",
-				"Unable to preload CSS for https://x/assets/a.css",
-				"Something else broke",
-			].map((message) => isStaleChunkError(new TypeError(message))),
-		).toStrictEqual([true, true, true, true, false]);
+			messages.map((message) => (
+			{
+				stale: isStaleChunkError(new TypeError(message)),
+				file: staleChunkFile(new TypeError(message)),
+			})),
+		).toStrictEqual([
+			{
+				stale: true,
+				file: "https://plans.m4.notlin.com/assets/tool-approval-notify-tip-PCUCVhl8.js",
+			},
+			{
+				stale: true,
+				file: undefined,
+			},
+			{
+				stale: true,
+				file: "https://x/assets/a.js",
+			},
+			{
+				stale: true,
+				file: "https://x/assets/a.css",
+			},
+			{
+				stale: false,
+				file: undefined,
+			},
+		]);
 	});
 
 	it("ignores non-errors", () =>

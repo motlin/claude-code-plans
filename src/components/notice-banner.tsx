@@ -172,6 +172,7 @@ export function NoticeBanner({
 	onDismiss,
 	keyline = "glyph",
 	role = "none",
+	className,
 	"data-testid": testId,
 	children,
 }: {
@@ -181,6 +182,8 @@ export function NoticeBanner({
 	onDismiss?: () => void;
 	keyline?: ComposerKeyline | null;
 	role?: "none" | "status" | "alert";
+	/** Classes after the Banner's own, like upstream Banner's `className`. */
+	className?: string | undefined;
 	"data-testid"?: string;
 	children: ReactNode;
 })
@@ -204,7 +207,7 @@ export function NoticeBanner({
 			data-composer-keyline={keyline ?? undefined}
 			data-testid={testId}
 			role={role === "none" ? undefined : role}
-			className={`${rootClass(keyline, layout, dismissible)} ${NOTICE_SURFACE_CLASS} @container`}
+			className={`${rootClass(keyline, layout, dismissible)} ${NOTICE_SURFACE_CLASS} @container${className === undefined ? "" : ` ${className}`}`}
 		>
 			{glyph !== null && (
 				// Upstream `Se.neutral` is `text-secondary`.

@@ -25,6 +25,7 @@ export function ApprovalActionButton({
 	size = "default",
 	busy = false,
 	busyLabel,
+	className,
 	children,
 	onClick,
 	onKeyDown,
@@ -35,6 +36,8 @@ export function ApprovalActionButton({
 	size?: ApprovalActionSize;
 	busy?: boolean;
 	busyLabel?: string;
+	/** Classes after the cds Button's own, like upstream Button's `className`. */
+	className?: string | undefined;
 	/** A Tooltip `triggerIsChild` anchors on the button itself. */
 	ref?: Ref<HTMLButtonElement>;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type" | "aria-busy" | "aria-disabled">)
@@ -57,12 +60,12 @@ export function ApprovalActionButton({
 			}}
 			data-cds="Button"
 			data-approval-variant={variant}
-			{...(size === "sm"
-				?
+			{...(size === "default"
+				? {}
+				:
 					{
-						"data-size": "sm",
-					}
-				: {})}
+						"data-size": size,
+					})}
 			{...(busy
 				?
 					{
@@ -76,7 +79,11 @@ export function ApprovalActionButton({
 						"aria-label": busyLabel,
 					}
 				: {})}
-			className={cdsButtonClass(variant, size)}
+			className={
+				className === undefined
+					? cdsButtonClass(variant, size)
+					: `${cdsButtonClass(variant, size)} ${className}`
+			}
 		>
 			{busy ? (
 				<>

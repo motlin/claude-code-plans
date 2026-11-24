@@ -8,6 +8,8 @@ import {deferredPane} from "../src/components/panes/deferred-pane";
 import {usePaneHost} from "../src/components/panes/pane-host-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
+import {ToastContext, type ToastOptions} from "../src/components/toast-context";
+import {cdsButtonClass, type CdsButtonSize} from "../src/components/ui/cds-button";
 import {CHUNK_ERROR_COPY, chunkErrorState, type ChunkErrorState} from "../src/lib/chunk-error-state";
 import {browserStaleChunkDeps, STALE_CHUNK_RELOAD_KEY} from "../src/lib/stale-chunk-reload";
 import {installLocalStorage} from "./fake-storage";
@@ -458,6 +460,360 @@ describe("ChunkErrorView", () =>
 					],
 					...banner,
 				},
+			},
+		);
+	});
+});
+
+describe("ChunkErrorView row and control forms", () =>
+{
+	const noop = () =>
+	{
+	};
+	const size =
+	{
+		width: 0,
+		height: 0,
+	};
+	beforeEach(() =>
+	{
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => size.width);
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => size.height);
+	});
+
+	/** The overlay's markup, with each cds Button reduced to its size, extra classes, label and text. */
+	function overlay(root: Element | null = document.querySelector("[data-chunk-error]"))
+	{
+		function walk(element: Element): unknown
+		{
+			if (element.tagName === "BUTTON")
+			{
+				const size = element.getAttribute("data-size");
+				const base = cdsButtonClass("secondary", size === null ? "default" : (size as CdsButtonSize));
+				return {
+					button: element.textContent,
+					size,
+					extra: element.className.startsWith(base)
+						? element.className.slice(base.length).trim()
+						: element.className,
+					label: element.getAttribute("aria-label"),
+					describedByCopy:
+						element.getAttribute("aria-describedby") === root?.querySelector("[role=status]")?.id,
+					icon: element.querySelector("svg[data-cds=Icon]") !== null,
+				};
+			}
+			if (element.getAttribute("data-cds") === "Banner")
+				return {
+					banner: element.className.endsWith(" w-full") ? "w-full" : "plain",
+					copy: element.querySelector("[role=status]")?.textContent,
+					button: walk(element.querySelector("button")!),
+				};
+			return {
+				tag: element.tagName.toLowerCase(),
+				className: element.className,
+				...(element.getAttribute("role") === null
+					? {}
+					:
+						{
+							role: element.getAttribute("role"),
+						}),
+				...(element.getAttribute("title") === null
+					? {}
+					:
+						{
+							title: element.getAttribute("title"),
+						}),
+				...(element.children.length === 0
+					?
+						{
+							text: element.textContent,
+						}
+					:
+						{
+							children: [...element.children].map(walk),
+						}),
+			};
+		}
+		if (root === null) return null;
+		const children = [...root.children];
+		return {
+			form: root.getAttribute("data-chunk-error-form"),
+			placeholder: children[0]?.className,
+			overlay: children.length > 1 ? walk(children[1]!) : null,
+		};
+	}
+
+	function at(width: number, height: number, state: ChunkErrorState = "retry")
+	{
+		size.width = width;
+		size.height = height;
+		const {unmount} = render(
+			<ChunkErrorView state={state} placeholder={<p>Loading links…</p>} onRetry={noop} onReload={noop} />,
+		);
+		const result = overlay();
+		unmount();
+		return result;
+	}
+
+	it("draws upstream's row and control branches: an inline line, a full-width Banner, and a height-scaled or icon-only control", () =>
+	{
+		const placeholder = "col-start-1 row-start-1 min-w-0 invisible";
+		const inlineCopy = (clamp: string) => (
+		{
+			tag: "span",
+			className: "flex min-w-0 items-center gap-x-xs flex-1",
+			children: [
+				{
+					tag: "span",
+					className: `min-w-0 text-start text-body @max-md:text-footnote text-muted-as-secondary ${clamp}`,
+					role: "status",
+					title: "Couldn’t load this.",
+					children: [
+						{
+							tag: "bdi",
+							className: "",
+							text: "Couldn’t load this.",
+						},
+					],
+				},
+			],
+		});
+		const controlCopy =
+		{
+			tag: "span",
+			className: "sr-only",
+			role: "status",
+			text: "Couldn’t load this.",
+		};
+		expect(
+			{
+				shortRow: at(300, 28),
+				row: at(300, 40),
+				tallRow: at(400, 60),
+				control: at(120, 24),
+				smallControl: at(40, 20, "updated"),
+			},
+		).toStrictEqual(
+			{
+				shortRow:
+				{
+					form: "row",
+					placeholder,
+					overlay:
+					{
+						tag: "div",
+						className: "absolute inset-0 flex min-w-0 items-center",
+						children: [
+							{
+								tag: "span",
+								className: "flex w-full min-w-0 items-center gap-x-xs @container px-sm",
+								children: [
+									inlineCopy("truncate"),
+									{
+										button: "Retry",
+										size: "xs",
+										extra: "shrink-0",
+										label: null,
+										describedByCopy: true,
+										icon: false,
+									},
+								],
+							},
+						],
+					},
+				},
+				row:
+				{
+					form: "row",
+					placeholder,
+					overlay:
+					{
+						tag: "div",
+						className: "absolute inset-0 flex min-w-0 items-center",
+						children: [
+							{
+								tag: "span",
+								className: "flex w-full min-w-0 items-center gap-x-xs @container px-sm",
+								children: [
+									inlineCopy("line-clamp-2 break-words"),
+									{
+										button: "Retry",
+										size: "sm",
+										extra: "shrink-0",
+										label: null,
+										describedByCopy: true,
+										icon: false,
+									},
+								],
+							},
+						],
+					},
+				},
+				tallRow:
+				{
+					form: "row",
+					placeholder,
+					overlay:
+					{
+						tag: "div",
+						className: "absolute inset-0 flex min-w-0 items-center",
+						children: [
+							{
+								banner: "w-full",
+								copy: "Couldn’t load this.",
+								button:
+								{
+									button: "Retry",
+									size: "sm",
+									extra: "shrink-0",
+									label: null,
+									describedByCopy: true,
+									icon: false,
+								},
+							},
+						],
+					},
+				},
+				control:
+				{
+					form: "control",
+					placeholder,
+					overlay:
+					{
+						tag: "div",
+						className: "absolute inset-0 flex min-w-0 items-center justify-end",
+						children: [
+							{
+								button: "Retry",
+								size: "xs",
+								extra: "h-full w-full min-w-0",
+								label: null,
+								describedByCopy: true,
+								icon: false,
+							},
+							controlCopy,
+						],
+					},
+				},
+				smallControl:
+				{
+					form: "control",
+					placeholder,
+					overlay:
+					{
+						tag: "div",
+						className: "absolute inset-0 flex min-w-0 items-center justify-end",
+						children: [
+							{
+								button: "",
+								size: "xxs",
+								extra: "h-full w-full min-w-0 px-0",
+								label: "Reload",
+								describedByCopy: true,
+								icon: true,
+							},
+							{
+								...controlCopy,
+								text: "Claude was updated. Reload to continue.",
+							},
+						],
+					},
+				},
+			},
+		);
+	});
+
+	it("speaks from the latest view of a failed file, keeps earlier ones still, and raises a toast for a control", () =>
+	{
+		const toasts: ToastOptions[] = [];
+		const aborted: string[] = [];
+		const toast = (options: ToastOptions) =>
+		{
+			toasts.push(options);
+			options.signal?.addEventListener("abort", () =>
+			{
+				aborted.push(options.message);
+			});
+		};
+		const file = "https://example.com/assets/links.js";
+		size.width = 300;
+		size.height = 28;
+		const view = (key: string) => (
+			<div key={key} data-view={key}>
+				<ChunkErrorView
+					state="retry"
+					file={file}
+					placeholder={<p>Loading links…</p>}
+					onRetry={noop}
+					onReload={noop}
+				/>
+			</div>
+		);
+		const {rerender, unmount} = render(<ToastContext value={toast}>{view("first")}</ToastContext>);
+		rerender(
+			<ToastContext value={toast}>
+				{view("first")}
+				{view("second")}
+			</ToastContext>,
+		);
+		const rows = ["first", "second"].map((key) =>
+		{
+			const root = document.querySelector(`[data-view=${key}] [data-chunk-error]`);
+			return {
+				key,
+				speaks: overlay(root)?.overlay !== null,
+			};
+		});
+		unmount();
+		size.width = 120;
+		size.height = 24;
+		const control = render(
+			<ToastContext value={toast}>
+				<ChunkErrorView
+					state="retry"
+					failed="Couldn’t load the terminal."
+					file={file}
+					placeholder={<p>Loading links…</p>}
+					onRetry={noop}
+					onReload={noop}
+				/>
+			</ToastContext>,
+		);
+		const raised = toasts.map(({message, kind, durationMs, uniqueKey}) => (
+		{
+			message,
+			kind,
+			durationMs,
+			uniqueKey,
+		}));
+		control.unmount();
+		expect(
+			{
+				rows,
+				raised,
+				aborted,
+			},
+		).toStrictEqual(
+			{
+				rows: [
+					{
+						key: "first",
+						speaks: false,
+					},
+					{
+						key: "second",
+						speaks: true,
+					},
+				],
+				raised: [
+					{
+						message: "Couldn’t load the terminal.",
+						kind: "warning",
+						durationMs: null,
+						uniqueKey: `chunk-error:${file}`,
+					},
+				],
+				aborted: ["Couldn’t load the terminal."],
 			},
 		);
 	});
