@@ -207,7 +207,9 @@ function splitPath(filePath: string):
  */
 export function TruncatedFilePathHeader({filePath}: {filePath: string})
 {
-	const {prefix, suffix} = splitPath(filePath);
+	// The link target stays raw; only what the reader sees and hovers is masked.
+	const shown = maskSecrets(filePath);
+	const {prefix, suffix} = splitPath(shown);
 
 	return (
 		<FileRefTarget
@@ -218,7 +220,7 @@ export function TruncatedFilePathHeader({filePath}: {filePath: string})
 						"flex flex-1 min-w-0 overflow-hidden whitespace-nowrap text-body text-secondary",
 						refProps !== null,
 					)}
-					title={filePath}
+					title={shown}
 					{...refProps}
 				>
 					<span className="min-w-0 truncate">{prefix}</span>

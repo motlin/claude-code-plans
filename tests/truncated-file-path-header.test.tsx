@@ -82,6 +82,25 @@ describe("TruncatedFilePathHeader", () =>
 			},
 		);
 	});
+
+	it("masks a secret in a folder name in both the hover title and the visible path", () =>
+	{
+		const masked = `/repo/ghp_AAAA${"•".repeat(32)}/a.ts`;
+		const {container} = render(<TruncatedFilePathHeader filePath={`/repo/ghp_${"A".repeat(36)}/a.ts`} />);
+		const wrapper = container.querySelector<HTMLElement>("[title]");
+
+		expect(
+			{
+				title: wrapper?.getAttribute("title"),
+				text: wrapper?.textContent,
+			},
+		).toStrictEqual(
+			{
+				title: masked,
+				text: masked,
+			},
+		);
+	});
 });
 
 describe("file-path card headers", () =>

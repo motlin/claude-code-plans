@@ -8808,7 +8808,7 @@ function ToolCallRow({
 									ref={metaCut}
 									id={`${statusId}-meta`}
 									data-cds-row-subject=""
-									title={call.param}
+									title={maskSecrets(call.param)}
 									className={`${unclipped ? metaClip : "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap"} py-[0.125em] -my-[0.125em] text-body text-secondary group-hover/tool:text-primary group-focus-visible/tool:text-primary group-has-[:focus-visible]/tool:text-primary`}
 								>
 									<RowFileName path={call.param} name={displayParam} unclipped={unclipped} inkPlain />

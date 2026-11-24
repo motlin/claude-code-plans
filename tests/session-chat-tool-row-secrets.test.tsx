@@ -322,3 +322,24 @@ describe("settled group header masks the file subject (upstream live 2026-11-23)
 		);
 	});
 });
+
+describe("lone tool row masks the hover path", () =>
+{
+	it("masks a secret in a lone Read row's folder name but keeps the file name", () =>
+	{
+		const container = draw([
+			{
+				id: "r1",
+				name: "Read",
+				input:
+				{
+					file_path: `/repo/${FAKE_GH}/a.ts`,
+				},
+				result: "1\tx",
+			},
+		]);
+		expect(
+			[...container.querySelectorAll("[data-tool-row] [title]")].map((el) => el.getAttribute("title")),
+		).toStrictEqual([`/repo/ghp_AAAA${"•".repeat(32)}/a.ts`]);
+	});
+});
