@@ -321,7 +321,7 @@ describe("thinking step, closed", () =>
 				labelledBy: labelId,
 				owns: labelId,
 				className:
-					"cds-reset -ms-1 inline-flex h-[1lh] shrink-0 items-center self-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden static justify-center after:absolute after:inset-0 after:rounded after:content-[''] after:transition-shadow after:duration-[60ms] focus-visible:after:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] order-last",
+					"cds-reset -ms-1 inline-flex h-[1lh] shrink-0 items-center self-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden static justify-center after:absolute after:inset-0 after:content-[''] focus-visible:[anchor-name:--cds-row-control] focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[var(--cds-row-radius,var(--cds-radius))] focus-visible:before:[box-shadow:inset_0_0_0_var(--cds-ring-focus-width,1px)_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))] order-last",
 				caretInk:
 					"inline-flex h-[1lh] items-center justify-center text-secondary group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary",
 				caret: "transition-transform duration-[60ms] motion-reduce:transition-none -rotate-90 page-rtl:rotate-90",

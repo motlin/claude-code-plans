@@ -105,7 +105,7 @@ describe("density type tokens", () =>
 					"--upstream-text-heading": "15px",
 					"--upstream-leading-heading": "20px",
 				},
-				comfortableDeclarations: 57,
+				comfortableDeclarations: 58,
 				compact:
 				{
 					"--upstream-text-body": "13px",
@@ -123,7 +123,7 @@ describe("density type tokens", () =>
 					"--upstream-text-heading": "14px",
 					"--upstream-leading-heading": "18px",
 				},
-				compactDeclarations: 57,
+				compactDeclarations: 58,
 				caption: "var(--upstream-text-caption)",
 				captionLeading: "var(--upstream-leading-caption)",
 			},
@@ -251,6 +251,7 @@ describe("xs control tokens", () =>
 				},
 				xs: [
 					["--upstream-radius", "var(--cds-radius--xs)"],
+					["--cds-radius", "var(--upstream-radius)"],
 					["--cds-h-control", "var(--cds-h-control--xs)"],
 					["--cds-h-control-nested", "var(--cds-h-control-nested--xs)"],
 					["--cds-icon", "var(--cds-icon--xs)"],

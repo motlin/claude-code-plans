@@ -781,6 +781,7 @@ html[data-interface-font="dyslexic"]
 
 	/* Upstream .cds-root[data-density=comfortable] --cds-radius / --cds-radius-composer. */
 	--upstream-radius: 0.5rem;
+	--cds-radius: var(--upstream-radius);
 	--upstream-radius-composer: 0.875rem;
 
 	/* Upstream claude.ai/code — typography */
@@ -4764,6 +4765,7 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--cds-switch-h: calc(1.25rem * var(--cds-rem-scale, 1));
 	--cds-icon: calc(1.25rem * var(--cds-rem-scale, 1));
 	--upstream-radius: 0.5rem;
+	--cds-radius: var(--upstream-radius);
 	--upstream-radius-composer: 0.875rem;
 	--upstream-text-body: 14px;
 	--upstream-leading-body: 20px;
@@ -4825,6 +4827,7 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--cds-switch-h: calc(1rem * var(--cds-rem-scale, 1));
 	--cds-icon: calc(1rem * var(--cds-rem-scale, 1));
 	--upstream-radius: 0.375rem;
+	--cds-radius: var(--upstream-radius);
 	--upstream-radius-composer: 0.75rem;
 	--upstream-text-body: 13px;
 	--upstream-leading-body: 19px;
@@ -4981,6 +4984,7 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 [data-size="xs"]
 {
 	--upstream-radius: var(--cds-radius--xs);
+	--cds-radius: var(--upstream-radius);
 	--cds-h-control: var(--cds-h-control--xs);
 	--cds-h-control-nested: var(--cds-h-control-nested--xs);
 	--cds-icon: var(--cds-icon--xs);

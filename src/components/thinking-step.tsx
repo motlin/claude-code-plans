@@ -29,8 +29,11 @@ const LABEL_HOVER_INK =
 const TOGGLE_BASE =
 	"cds-reset -ms-1 inline-flex h-[1lh] shrink-0 items-center self-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
 
-/** Upstream `Gd` with `stretch`: the toggle's `::after` covers the `relative isolate rounded` row. */
-export const TOGGLE_STRETCHED = `${TOGGLE_BASE} static justify-center after:absolute after:inset-0 after:rounded after:content-[''] after:transition-shadow after:duration-[60ms] focus-visible:after:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]`;
+/**
+ * Upstream `Gd` with `stretch`: the toggle's `::after` covers the `relative isolate rounded` row as the
+ * hit area; the focus ring is drawn on `::before`, anchor-clipped to end at the chevron.
+ */
+export const TOGGLE_STRETCHED = `${TOGGLE_BASE} static justify-center after:absolute after:inset-0 after:content-[''] focus-visible:[anchor-name:--cds-row-control] focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[var(--cds-row-radius,var(--cds-radius))] focus-visible:before:[box-shadow:inset_0_0_0_var(--cds-ring-focus-width,1px)_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]`;
 
 export const TOGGLE_UNSTRETCHED = `${TOGGLE_BASE} min-w-[1lh] justify-end rounded transition-shadow duration-[60ms] focus-visible:shadow-focus`;
 
