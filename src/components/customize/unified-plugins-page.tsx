@@ -12,7 +12,13 @@ import {pluginsQueryOptions} from "../../lib/api/plugins";
 import {SegmentedControl} from "../settings/segmented-control";
 import {Icon} from "../ui/icon";
 import {TextInput} from "../ui/text-input";
-import {CUSTOMIZE_SECONDARY_BUTTON_CLASS, CustomizeFirstRunCard, CustomizeNotice} from "./customize-empty";
+import
+{
+	CUSTOMIZE_SECONDARY_BUTTON_CLASS,
+	CustomizeFirstRunCard,
+	CustomizeNotice,
+	CustomizePluginsLoadFailedNotice,
+} from "./customize-empty";
 import {CustomizeList} from "./customize-list";
 import {useCustomizeGo} from "./customize-navigation";
 import {CustomizeSectionSkeleton} from "./customize-panel-skeleton";
@@ -77,6 +83,8 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 					toggles: toggles.data,
 				}
 			: null;
+	// A required read that failed with nothing cached would otherwise leave the skeleton up for good.
+	const failed = [skills, servers, plugins].filter((query) => query.data === undefined && query.isError);
 	const filtering = type !== "all" || q.trim() !== "";
 	const groups =
 		loaded === null
@@ -90,7 +98,21 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 				);
 
 	let body;
-	if (loaded === null) body = <CustomizeSectionSkeleton />;
+	if (loaded === null)
+	{
+		body =
+			failed.length > 0 ? (
+				<CustomizePluginsLoadFailedNotice
+					retrying={failed.some((query) => query.isFetching)}
+					onRetry={() =>
+					{
+						for (const query of failed) void query.refetch();
+					}}
+				/>
+			) : (
+				<CustomizeSectionSkeleton />
+			);
+	}
 	else if (!filtering && groups.length === 0)
 	{
 		body = (

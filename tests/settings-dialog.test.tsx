@@ -2434,6 +2434,80 @@ describe("SettingsDialog local tabs", () =>
 		});
 	});
 
+	it("shows the unified Plugins page's Try again notice when the plugins read fails, then the first-run card once a retry finds none", async () =>
+	{
+		let pluginReads = 0;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<typeof fetch>(async (input) =>
+			{
+				if (String(input) !== "/api/plugins")
+					return Promise.reject(new Error(`unexpected fetch ${String(input)}`));
+				pluginReads += 1;
+				return Promise.resolve(
+					pluginReads === 1
+						? Response.json(
+								{
+									error: "boom",
+								},
+								{
+									status: 500,
+								},
+							)
+						: Response.json([]),
+				);
+			}),
+		);
+		await renderAt("/#settings/plugins/yours", (queryClient) =>
+		{
+			queryClient.setQueryData(customizeSkillsQueryOptions.queryKey, []);
+			queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
+			queryClient.setQueryData(customizeClaudeAiConnectorsQueryOptions.queryKey, []);
+			queryClient.setQueryData(
+				customizeSettingsTogglesQueryOptions.queryKey,
+				{
+					mtimeMs: null,
+					skillOverrides: {},
+					enabledPlugins: {},
+				},
+			);
+		});
+
+		const notice = await screen.findByRole("alert");
+		const failed =
+		{
+			text: notice.textContent,
+			skeleton: screen.queryByTestId("customize-section-skeleton"),
+		};
+		fireEvent.click(
+			within(notice).getByRole(
+				"button",
+				{
+					name: "Try again",
+				},
+			),
+		);
+		await screen.findByText("Add your first plugins");
+
+		expect(
+			{
+				failed,
+				pluginReads,
+				alert: screen.queryByRole("alert"),
+			},
+		).toStrictEqual(
+			{
+				failed:
+				{
+					text: "Couldn’t load your plugins.Try again",
+					skeleton: null,
+				},
+				pluginReads: 2,
+				alert: null,
+			},
+		);
+	});
+
 	const DETAIL_TAB =
 		"relative -mb-px inline-flex h-control shrink-0 items-center justify-center whitespace-nowrap select-none rounded-t border-b-2 bg-transparent px-3 text-body text-primary no-underline transition-shadow duration-fast hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 

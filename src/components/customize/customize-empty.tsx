@@ -22,6 +22,27 @@ export function CustomizeWarningNotice({message, action}: {message: ReactNode; a
 	);
 }
 
+/** Upstream's directory notice for a failed added-plugins read (`missing:"added_plugins"`), with Try again. */
+export function CustomizePluginsLoadFailedNotice({retrying, onRetry}: {retrying: boolean; onRetry: () => void})
+{
+	return (
+		<CustomizeWarningNotice
+			message={<>Couldn{"’"}t load your plugins.</>}
+			action={
+				<button
+					type="button"
+					aria-busy={retrying || undefined}
+					disabled={retrying}
+					onClick={onRetry}
+					className={CUSTOMIZE_SECONDARY_BUTTON_CLASS}
+				>
+					Try again
+				</button>
+			}
+		/>
+	);
+}
+
 /** Neutral card for a list with nothing in it yet, or a view that is not built yet. */
 export function CustomizeNotice({title, body}: {title: string; body: string})
 {

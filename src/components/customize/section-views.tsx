@@ -13,13 +13,7 @@ import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
 import {PluginVersion} from "../plugin-version";
 import {ConnectorsTable, ScopeBadge} from "./connectors-table";
 import {CustomizeDiscover} from "./customize-discover";
-import
-{
-	CUSTOMIZE_SECONDARY_BUTTON_CLASS,
-	CustomizeFirstRunCard,
-	CustomizeNotice,
-	CustomizeWarningNotice,
-} from "./customize-empty";
+import {CustomizeFirstRunCard, CustomizeNotice, CustomizePluginsLoadFailedNotice} from "./customize-empty";
 import {CustomizeList, ShortDate} from "./customize-list";
 import {CustomizeSectionSkeleton} from "./customize-panel-skeleton";
 import {useCustomizeGo} from "./customize-navigation";
@@ -204,21 +198,13 @@ export function PluginsSection({search}: SectionProps)
 	}
 	if (plugins === undefined)
 	{
-		// Upstream's directory notice for a failed added-plugins read (`missing:"added_plugins"`).
 		return isError ? (
-			<CustomizeWarningNotice
-				message={<>Couldn{"’"}t load your plugins.</>}
-				action={
-					<button
-						type="button"
-						aria-busy={isFetching || undefined}
-						disabled={isFetching}
-						onClick={() => void refetch()}
-						className={CUSTOMIZE_SECONDARY_BUTTON_CLASS}
-					>
-						Try again
-					</button>
-				}
+			<CustomizePluginsLoadFailedNotice
+				retrying={isFetching}
+				onRetry={() =>
+				{
+					void refetch();
+				}}
 			/>
 		) : (
 			<CustomizeSectionSkeleton />
