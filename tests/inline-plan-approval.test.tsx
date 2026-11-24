@@ -361,7 +361,7 @@ describe("InlinePlanApproval", () =>
 		);
 	});
 
-	it("asks to leave plan mode when the ExitPlanMode has no plan: upstream's planless title and subtitle, no Open plan, no auto-open", async () =>
+	it("asks to leave plan mode when the ExitPlanMode has no plan: upstream's planless title and subtitle, no Open plan, and the Plan pane still auto-opens once", async () =>
 	{
 		const openPane = vi.fn<PaneHostApi["openPane"]>();
 		const host = paneHost(openPane);
@@ -381,6 +381,7 @@ describe("InlinePlanApproval", () =>
 						name: "Open plan",
 					},
 				),
+				textLink: document.querySelector("[data-cds=TextLink]"),
 				opened: openPane.mock.calls,
 			},
 		).toStrictEqual(
@@ -388,7 +389,15 @@ describe("InlinePlanApproval", () =>
 				title: "Claude wants to leave plan mode",
 				subtitle: "Claude hasn\u2019t written a plan, so there\u2019s nothing to review.",
 				openPlan: null,
-				opened: [],
+				textLink: null,
+				opened: [
+					[
+						"plan",
+						{
+							unprompted: true,
+						},
+					],
+				],
 			},
 		);
 	});

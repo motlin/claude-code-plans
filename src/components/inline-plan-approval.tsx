@@ -125,7 +125,6 @@ export function InlinePlanApproval({
 							toolUseId={toolUseId}
 							plan={plan}
 							placement={presentation}
-							autoOpenPlan={proposed !== undefined}
 							readHeld={drawsPlan && readHeld}
 						/>
 					</div>

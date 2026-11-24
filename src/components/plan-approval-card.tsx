@@ -511,16 +511,17 @@ function swallowAcceptMenuKeys(event: ReactKeyboardEvent<HTMLElement>)
 /**
  * Upstream's plan card effect: open the Plan pane once per mount (so a remount
  * reopens it), only where side panes exist (never on a phone, where upstream
- * passes no `onOpenPlan`) and only while the tab is visible.
+ * passes no `onOpenPlan`) and only while the tab is visible. A planless card
+ * opens it too: upstream's effect never looks at the plan text.
  */
-function useAutoOpenPlanPane(enabled: boolean): void
+function useAutoOpenPlanPane(): void
 {
 	const host = useOptionalPaneHost();
 	const phone = usePhoneSheet();
 	const opened = useRef(false);
 	useEffect(() =>
 	{
-		if (!enabled || opened.current || host === null || phone || document.visibilityState !== "visible") return;
+		if (opened.current || host === null || phone || document.visibilityState !== "visible") return;
 		opened.current = true;
 		// Unprompted: drawn over a lone chat while there is room (upstream `ND`).
 		host.openPane(
@@ -529,7 +530,7 @@ function useAutoOpenPlanPane(enabled: boolean): void
 				unprompted: true,
 			},
 		);
-	}, [enabled, host, phone]);
+	}, [host, phone]);
 }
 
 /**
@@ -543,20 +544,17 @@ export function PlanApprovalCard({
 	toolUseId,
 	plan,
 	placement = "dock",
-	autoOpenPlan = true,
 	readHeld = false,
 }: {
 	toolUseId: string;
 	plan: PlanApprovalContextValue;
 	placement?: PlanApprovalPlacement;
-	/** False for a planless ExitPlanMode, which has no plan to open. */
-	autoOpenPlan?: boolean;
 	/** Upstream's plan read gate (`ke`): the plan text in the card is unread, so every accept is held. */
 	readHeld?: boolean;
 })
 {
 	const {sessionId, answerRoute, loadDialog, decide} = plan;
-	useAutoOpenPlanPane(autoOpenPlan);
+	useAutoOpenPlanPane();
 	const live = answerRoute === "live-pane";
 	const [state, setState] = useState<DialogState>(
 		{
