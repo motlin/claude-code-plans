@@ -35,7 +35,7 @@ describe("CrayonDoodle", () =>
 			tag: span?.tagName,
 			ariaHidden: span?.getAttribute("aria-hidden"),
 			className: span?.getAttribute("class"),
-			svg: [svg?.getAttribute("viewBox"), svg?.getAttribute("preserveAspectRatio"), svg?.getAttribute("class")],
+			svg: Object.fromEntries([...(svg?.attributes ?? [])].map((attribute) => [attribute.name, attribute.value])),
 			filter: [
 				filter?.getAttribute("x"),
 				filter?.getAttribute("y"),
@@ -58,6 +58,8 @@ describe("CrayonDoodle", () =>
 		};
 	}
 
+	// dumps/artifact-cover-docs-back-sheet-doodle-bundle-doodle-cb2e35da5.js.txt:547-561: svg has only viewBox,
+	// preserveAspectRatio and className; aria-hidden sits on the span.
 	it("renders upstream's doodle layer (`Q`): a masked 12% span over a grain-filtered stroke group", () =>
 	{
 		const {container} = render(<CrayonDoodle kind="document" />);
@@ -66,7 +68,13 @@ describe("CrayonDoodle", () =>
 				tag: "SPAN",
 				ariaHidden: "true",
 				className: "pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] opacity-[0.12]",
-				svg: ["0 0 115 80", "xMidYMid slice", "block h-full w-full"],
+				// Upstream's svg carries no aria-hidden or focusable: the wrapping span (and the tile around it) hides it.
+				svg:
+				{
+					viewBox: "0 0 115 80",
+					preserveAspectRatio: "xMidYMid slice",
+					class: "block h-full w-full",
+				},
 				filter: ["-5%", "-5%", "110%", "110%"],
 				primitives: [
 					{
