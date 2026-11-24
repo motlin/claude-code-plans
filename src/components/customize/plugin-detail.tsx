@@ -17,7 +17,8 @@ import {ScopeBadge} from "./connectors-table";
 import {transportLabel} from "./connector-labels";
 import {CustomizeBackLink, CustomizeLink} from "./customize-nav";
 import {useCustomizeGo} from "./customize-navigation";
-import {DETAIL_TAB_CLASS, DetailTabLabel, DetailTabs} from "./detail-tabs";
+import {DETAIL_TAB_PROPS} from "./detail-tab-props";
+import {DetailTabLabel, DetailTabs} from "./detail-tabs";
 import {IconTile} from "./icon-tile";
 import {ListRow} from "./list-row";
 import {PluginRowActions} from "./plugin-row-actions";
@@ -75,7 +76,7 @@ export function PluginDetailHeader({detail}: {detail: PluginDetail})
 							id: plugin.id,
 							tab: tab.id,
 						}}
-						className={DETAIL_TAB_CLASS}
+						{...DETAIL_TAB_PROPS}
 					>
 						<DetailTabLabel label={tab.label} count={tab.count} />
 					</CustomizeLink>

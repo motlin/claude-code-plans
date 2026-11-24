@@ -426,19 +426,24 @@ describe("plugin detail UI", () =>
 				).textContent,
 				tabs: within(nav)
 					.getAllByRole("link")
-					.map((link) => [link.textContent, link.getAttribute("href")]),
+					.map((link) => [
+						link.firstElementChild?.textContent,
+						link.lastElementChild?.textContent,
+						link.lastElementChild?.getAttribute("aria-hidden"),
+						link.getAttribute("href"),
+					]),
 			},
 		).toStrictEqual(
 			{
 				heading: "tools",
 				tabs: [
-					["Overview", "/customize/plugins/id/tools%40market"],
-					["Contents · 7", "/customize/plugins/id/tools%40market/contents"],
-					["Skills · 1", "/customize/plugins/id/tools%40market/skills"],
-					["Connectors · 1", "/customize/plugins/id/tools%40market/connectors"],
-					["Agents · 1", "/customize/plugins/id/tools%40market/agents"],
-					["Commands · 1", "/customize/plugins/id/tools%40market/commands"],
-					["Hooks · 2", "/customize/plugins/id/tools%40market/hooks"],
+					["Overview", "Overview", "true", "/customize/plugins/id/tools%40market"],
+					["Contents · 7", "Contents · 7", "true", "/customize/plugins/id/tools%40market/contents"],
+					["Skills · 1", "Skills · 1", "true", "/customize/plugins/id/tools%40market/skills"],
+					["Connectors · 1", "Connectors · 1", "true", "/customize/plugins/id/tools%40market/connectors"],
+					["Agents · 1", "Agents · 1", "true", "/customize/plugins/id/tools%40market/agents"],
+					["Commands · 1", "Commands · 1", "true", "/customize/plugins/id/tools%40market/commands"],
+					["Hooks · 2", "Hooks · 2", "true", "/customize/plugins/id/tools%40market/hooks"],
 				],
 			},
 		);

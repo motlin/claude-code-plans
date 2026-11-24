@@ -1,6 +1,7 @@
 import {Link} from "@tanstack/react-router";
 import {ArrowLeft} from "lucide-react";
 import {type MouseEvent, type ReactNode, useContext} from "react";
+import type {DetailTabStateProps} from "./detail-tab-props";
 import {CustomizeNavContext, type CustomizeTarget, routeOptions} from "./customize-navigation";
 import type {CustomizeSectionId} from "./sections";
 
@@ -9,10 +10,13 @@ interface CustomizeLinkProps
 	target: CustomizeTarget;
 	className: string;
 	children: ReactNode;
+	"data-cds-tab-variant"?: string;
+	activeProps?: DetailTabStateProps;
+	inactiveProps?: DetailTabStateProps;
 }
 
 /** A link to a Customize target that marks itself `aria-current="page"` when it is the open place. */
-export function CustomizeLink({target, className, children}: CustomizeLinkProps)
+export function CustomizeLink({target, className, children, activeProps, inactiveProps, ...rest}: CustomizeLinkProps)
 {
 	const navigator = useContext(CustomizeNavContext);
 	if (navigator === null)
@@ -26,6 +30,19 @@ export function CustomizeLink({target, className, children}: CustomizeLinkProps)
 					includeSearch: false,
 				}}
 				className={className}
+				{...(activeProps
+					?
+						{
+							activeProps,
+						}
+					: {})}
+				{...(inactiveProps
+					?
+						{
+							inactiveProps,
+						}
+					: {})}
+				{...rest}
 			>
 				{children}
 			</Link>
@@ -37,12 +54,16 @@ export function CustomizeLink({target, className, children}: CustomizeLinkProps)
 		event.preventDefault();
 		navigator.go(target);
 	};
+	const current = navigator.isCurrent(target);
+	const state = current ? activeProps : inactiveProps;
 	return (
 		<a
 			href={navigator.href(target)}
-			aria-current={navigator.isCurrent(target) ? "page" : undefined}
+			aria-current={current ? "page" : undefined}
 			onClick={onClick}
-			className={className}
+			{...rest}
+			{...state}
+			className={state ? `${className} ${state.className}` : className}
 		>
 			{children}
 		</a>

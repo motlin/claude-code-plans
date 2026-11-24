@@ -2255,7 +2255,11 @@ describe("SettingsDialog local tabs", () =>
 					.getAttribute("href"),
 				tabs: within(sections)
 					.getAllByRole("link")
-					.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]),
+					.map((link) => [
+						link.firstElementChild?.textContent,
+						link.getAttribute("href"),
+						link.getAttribute("aria-current"),
+					]),
 			},
 		).toStrictEqual(
 			{
@@ -2294,7 +2298,7 @@ describe("SettingsDialog local tabs", () =>
 	});
 
 	const DETAIL_TAB =
-		"relative -mb-px inline-flex h-8 shrink-0 items-center justify-center border-b-2 border-transparent px-3 text-body font-medium text-ink-muted no-underline hover:text-primary aria-[current=page]:border-primary aria-[current=page]:text-primary";
+		"relative -mb-px inline-flex h-control shrink-0 items-center justify-center whitespace-nowrap select-none rounded-t border-b-2 border-transparent bg-transparent px-3 text-body text-primary no-underline transition-shadow duration-fast hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 	it("fixes a skill detail's header and tabs above an inner body scroller at upstream's comfortable sizes", async () =>
 	{
@@ -2374,9 +2378,19 @@ describe("SettingsDialog local tabs", () =>
 				meta: h2.nextElementSibling?.className,
 				tile: header?.querySelector("[data-testid=customize-icon-tile]")?.className,
 				tabsScroller: sections.parentElement?.className,
-				nav: sections.className,
-				overview: [overview?.className, overview?.getAttribute("aria-current")],
-				contents: [contents?.className, contents?.querySelector("span span")?.className],
+				nav: [sections.className, sections.dataset["cds"]],
+				overview: [
+					overview?.className,
+					overview?.getAttribute("aria-current"),
+					overview?.dataset["cdsTabVariant"],
+					overview?.dataset["active"],
+				],
+				contents: [
+					contents?.className,
+					contents?.dataset["cdsTabVariant"],
+					contents?.dataset["active"],
+					contents?.querySelector("span span span")?.className,
+				],
 				description: description.className,
 			},
 		).toStrictEqual(
@@ -2396,9 +2410,19 @@ describe("SettingsDialog local tabs", () =>
 				meta: "m-0 break-words text-footnote text-muted-as-secondary",
 				tile: "flex shrink-0 items-center justify-center border border-border bg-surface-0 text-muted-as-secondary size-11 rounded-card",
 				tabsScroller: "-m-1 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-				nav: "flex w-max min-w-full items-end gap-[2px] border-b border-border",
-				overview: [DETAIL_TAB, "page"],
-				contents: [DETAIL_TAB, "text-muted-as-secondary"],
+				nav: ["flex w-max min-w-full items-end gap-[2px] border-b border-border font-sans", "NavigationTabs"],
+				overview: [
+					`${DETAIL_TAB} font-medium border-[color:var(--cds-solid-primary)]`,
+					"page",
+					"underline",
+					"true",
+				],
+				contents: [
+					`${DETAIL_TAB} font-control-regular active:bg-fill-ghost-hover`,
+					"underline",
+					undefined,
+					"text-muted-as-secondary",
+				],
 				description: "m-0 text-caption text-secondary",
 			},
 		);

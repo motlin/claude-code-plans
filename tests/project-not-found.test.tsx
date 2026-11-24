@@ -398,12 +398,15 @@ describe("existing project", () =>
 					heading: heading.textContent,
 					path: screen.getByText("/Users/alice/projects/demo").tagName,
 					backHref: back.getAttribute("href"),
+					nav: tabs.dataset["cds"],
 					tabs: within(tabs)
 						.getAllByRole("link")
 						.map((link) => [
-							link.textContent,
+							link.firstElementChild?.textContent,
 							link.getAttribute("href"),
 							link.getAttribute("aria-current"),
+							link.dataset["active"] ?? null,
+							link.dataset["cdsTabVariant"],
 						]),
 					topBar: document.querySelector(".-mt-9"),
 				},
@@ -413,13 +416,42 @@ describe("existing project", () =>
 					heading: "demo",
 					path: "P",
 					backHref: "/projects",
+					nav: "NavigationTabs",
 					tabs: [
-						["Overview", `/project/${PROJECT}`, url === `/project/${PROJECT}` ? "page" : null],
-						["Sessions · 2", `/project/${PROJECT}/sessions`, url.endsWith("/sessions") ? "page" : null],
-						...(url.endsWith("/tasks") ? [["Tasks · 0", `/project/${PROJECT}/tasks`, "page"]] : []),
-						["Memories · 1", `/project/${PROJECT}/memories`, url.endsWith("/memories") ? "page" : null],
-						...(url.endsWith("/plans") ? [["Plans · 0", `/project/${PROJECT}/plans`, "page"]] : []),
-						["Subagents · 3", `/project/${PROJECT}/subagents`, url.endsWith("/subagents") ? "page" : null],
+						[
+							"Overview",
+							`/project/${PROJECT}`,
+							url === `/project/${PROJECT}` ? "page" : null,
+							url === `/project/${PROJECT}` ? "true" : null,
+							"underline",
+						],
+						[
+							"Sessions · 2",
+							`/project/${PROJECT}/sessions`,
+							url.endsWith("/sessions") ? "page" : null,
+							url.endsWith("/sessions") ? "true" : null,
+							"underline",
+						],
+						...(url.endsWith("/tasks")
+							? [["Tasks · 0", `/project/${PROJECT}/tasks`, "page", "true", "underline"]]
+							: []),
+						[
+							"Memories · 1",
+							`/project/${PROJECT}/memories`,
+							url.endsWith("/memories") ? "page" : null,
+							url.endsWith("/memories") ? "true" : null,
+							"underline",
+						],
+						...(url.endsWith("/plans")
+							? [["Plans · 0", `/project/${PROJECT}/plans`, "page", "true", "underline"]]
+							: []),
+						[
+							"Subagents · 3",
+							`/project/${PROJECT}/subagents`,
+							url.endsWith("/subagents") ? "page" : null,
+							url.endsWith("/subagents") ? "true" : null,
+							"underline",
+						],
 					],
 					topBar: null,
 				},

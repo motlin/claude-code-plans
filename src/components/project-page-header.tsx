@@ -6,7 +6,8 @@ import {projectDetailQueryOptions, projectsQueryOptions} from "../lib/api/projec
 import {CodePageHeader} from "./code-page-header";
 import {useTerminalWritesEnabled} from "../hooks/use-herdr-terminal";
 import {OpenTerminalHereButton} from "./new-terminal";
-import {DETAIL_TAB_CLASS, DetailTabLabel, DetailTabs} from "./customize/detail-tabs";
+import {DETAIL_TAB_PROPS} from "./customize/detail-tab-props";
+import {DetailTabLabel, DetailTabs} from "./customize/detail-tabs";
 
 export type ProjectSection = "overview" | "sessions" | "tasks" | "memories" | "plans" | "subagents";
 
@@ -114,14 +115,14 @@ export function ProjectPageHeader({projectId, section}: {projectId: string; sect
 							{
 								exact: true,
 							}}
-							className={DETAIL_TAB_CLASS}
+							{...DETAIL_TAB_PROPS}
 						>
 							<DetailTabLabel label="Overview" />
 						</Link>
 						{counted
 							.filter((tab) => tab.count > 0 || tab.section === section)
 							.map((tab) => (
-								<Link key={tab.section} to={tab.to} params={params} className={DETAIL_TAB_CLASS}>
+								<Link key={tab.section} to={tab.to} params={params} {...DETAIL_TAB_PROPS}>
 									<DetailTabLabel label={tab.label} count={tab.count} />
 								</Link>
 							))}

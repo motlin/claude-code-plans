@@ -4,7 +4,8 @@ import type {SkillDetail} from "../../lib/api/customize";
 import {countContentsFiles} from "./contents-order";
 import {CustomizeBackLink, CustomizeLink} from "./customize-nav";
 import {ShortDate} from "./customize-list";
-import {DETAIL_TAB_CLASS, DetailTabLabel, DetailTabs} from "./detail-tabs";
+import {DETAIL_TAB_PROPS} from "./detail-tab-props";
+import {DetailTabLabel, DetailTabs} from "./detail-tabs";
 import {IconTile} from "./icon-tile";
 import {SkillEnableSwitch} from "./skill-enable-switch";
 import {SkillRowActions} from "./skill-row-actions";
@@ -46,7 +47,7 @@ export function SkillDetailHeader({detail}: {detail: SkillDetail})
 						id: skill.id,
 						tab: "overview",
 					}}
-					className={DETAIL_TAB_CLASS}
+					{...DETAIL_TAB_PROPS}
 				>
 					<DetailTabLabel label="Overview" />
 				</CustomizeLink>
@@ -57,7 +58,7 @@ export function SkillDetailHeader({detail}: {detail: SkillDetail})
 						id: skill.id,
 						tab: "contents",
 					}}
-					className={DETAIL_TAB_CLASS}
+					{...DETAIL_TAB_PROPS}
 				>
 					<DetailTabLabel label="Contents" count={countContentsFiles(detail.tree)} />
 				</CustomizeLink>
