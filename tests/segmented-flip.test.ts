@@ -2,7 +2,7 @@
 
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {applyThumb, measureThumbRect} from "../src/lib/segmented-flip";
+import {applyThumb, groupScale, measureThumbRect} from "../src/lib/segmented-flip";
 
 interface StyleStub
 {
@@ -445,6 +445,96 @@ describe("measureThumbRect (upstream LL)", () =>
 			{
 				left: 10.5,
 				width: 40.5,
+			},
+		);
+	});
+
+	it("treats a sub-0.01px rect/computed width difference as unscaled (upstream $0)", () =>
+	{
+		const group = document.createElement("div");
+		const radio = document.createElement("span");
+		group.append(radio);
+		stubRect(group, 100, 146.296875);
+		stubRect(radio, 101, 61.5);
+		stubComputedStyles(
+			new Map([
+				[
+					group,
+					{
+						width: "146.297px",
+					},
+				],
+			]),
+		);
+		vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(2);
+
+		expect(measureThumbRect(radio, group)).toStrictEqual(
+			{
+				left: 1,
+				width: 61.5,
+			},
+		);
+	});
+});
+
+describe("groupScale (upstream ag)", () =>
+{
+	function scaledGroup(rectWidth: number, computedWidth: string, offsetWidth: number)
+	{
+		const group = document.createElement("div");
+		stubRect(group, 0, rectWidth);
+		Object.defineProperty(
+			group,
+			"offsetWidth",
+			{
+				value: offsetWidth,
+			},
+		);
+		stubComputedStyles(
+			new Map([
+				[
+					group,
+					{
+						width: computedWidth,
+					},
+				],
+			]),
+		);
+		return group;
+	}
+
+	it("is unscaled when the rect and computed widths differ by under 0.01px", () =>
+	{
+		expect(groupScale(scaledGroup(146.296875, "146.297px", 146))).toStrictEqual(
+			{
+				scale: 1,
+				scaled: false,
+				width: 146.296875,
+			},
+		);
+	});
+
+	it("is scaled under a real transform, but never while the group has no layout box", () =>
+	{
+		expect(
+			{
+				laidOut: groupScale(scaledGroup(150, "200px", 200)),
+				hidden: groupScale(scaledGroup(150, "200px", 0)),
+			},
+		).toStrictEqual(
+			{
+				laidOut:
+				{
+					scale: 0.75,
+					scaled: true,
+					width: 150,
+				},
+				hidden:
+				{
+					scale: 0.75,
+					scaled: false,
+					width: 150,
+				},
 			},
 		);
 	});

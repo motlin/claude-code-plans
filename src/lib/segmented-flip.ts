@@ -36,11 +36,15 @@ export function groupScale(group: HTMLElement):
 }
 {
 	const width = group.getBoundingClientRect().width;
-	const ratio = width / unscaledWidth(group);
-	const scale = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+	const unscaled = unscaledWidth(group);
+	// Upstream treats sub-0.01px gaps as unscaled: a fractional rect (146.296875) against its rounded
+	// computed width (146.297px) is layout rounding, not a transform.
+	const gap = Math.abs(width - unscaled);
+	const ratio = width / unscaled;
+	const scale = gap < 0.01 || !Number.isFinite(ratio) || ratio <= 0 ? 1 : ratio;
 	return {
 		scale,
-		scaled: scale !== 1,
+		scaled: group.offsetWidth > 0 && gap >= 0.01,
 		width,
 	};
 }
