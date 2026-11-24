@@ -364,8 +364,9 @@
 	border-radius: 0;
 }
 
-/* Upstream's prose link; the global `.text-link` in globals.css matches it. */
-.markdown a
+/* Upstream's prose link; the global `.text-link` in globals.css matches it. Session and file
+   chips are left to their own no-underline/rounded-sm utilities, which this unlayered rule would beat. */
+.markdown a:not(:global(.epitaxy-link-chip))
 {
 	color: var(--upstream-accent);
 	text-decoration-line: underline;

@@ -54,7 +54,9 @@ describe("transcript link styles", () =>
 
 	it("draws prose links in the accent, underlined 3px below at 40% of the link colour, with no hover fade", () =>
 	{
-		expect(ruleDeclarations(markdownCss, ".markdown a")).toStrictEqual(
+		// Unlayered, so it would beat the session/file chips' `no-underline` and `rounded-sm` utilities.
+		expect(() => ruleDeclarations(markdownCss, ".markdown a")).toThrow("selector not found");
+		expect(ruleDeclarations(markdownCss, ".markdown a:not(:global(.epitaxy-link-chip))")).toStrictEqual(
 			{
 				color: "var(--upstream-accent)",
 				"text-decoration-line": "underline",
