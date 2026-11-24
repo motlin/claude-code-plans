@@ -49,7 +49,7 @@ afterEach(() =>
 const CRASH_FRAME =
 	"flex h-full min-h-[calc(100dvh-4.5rem)] flex-col items-center justify-center px-4 py-10 text-center";
 const CRASH_BUTTON =
-	"h-8 rounded-r6 border-0 bg-fill-secondary px-3 text-[14px] leading-none font-normal text-primary [box-shadow:var(--error-button-edge,inset_0_0_0_1px_var(--color-fill-secondary-ring))] transition-colors hover:bg-fill-secondary-hover disabled:cursor-default disabled:opacity-60";
+	"h-8 rounded-r6 border-0 bg-fill-secondary px-3 text-[14px] leading-none font-normal text-primary [box-shadow:var(--error-button-edge,inset_0_0_0_1px_var(--color-fill-secondary-ring))] transition-colors hover:bg-fill-secondary-hover cursor-interactive disabled:cursor-default disabled:opacity-60";
 
 const STALE_CHUNK = new TypeError(
 	"Failed to fetch dynamically imported module: https://plans.m4.notlin.com/assets/tool-approval-notify-tip-PCUCVhl8.js",

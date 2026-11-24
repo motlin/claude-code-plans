@@ -15,7 +15,7 @@ const CRASH_FRAME_CLASS =
 
 /** Upstream's inline `wc` button: 32px tall, radius 8, secondary fill, a ring that fizzy-lake `stacks` turns off. */
 const CRASH_BUTTON_CLASS =
-	"h-8 rounded-r6 border-0 bg-fill-secondary px-3 text-[14px] leading-none font-normal text-primary [box-shadow:var(--error-button-edge,inset_0_0_0_1px_var(--color-fill-secondary-ring))] transition-colors hover:bg-fill-secondary-hover disabled:cursor-default disabled:opacity-60";
+	"h-8 rounded-r6 border-0 bg-fill-secondary px-3 text-[14px] leading-none font-normal text-primary [box-shadow:var(--error-button-edge,inset_0_0_0_1px_var(--color-fill-secondary-ring))] transition-colors hover:bg-fill-secondary-hover cursor-interactive disabled:cursor-default disabled:opacity-60";
 
 const SPARK_SIZE = 28;
 
