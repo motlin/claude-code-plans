@@ -49,6 +49,8 @@ export interface ToolResultMeta
 	gitOperation?: GitOperation;
 	/** The subagent an Agent call launched, which a later SendMessage can address. */
 	agentId?: string;
+	/** The name a teammate was spawned under, which a later SendMessage addresses as `to`. */
+	agentName?: string;
 	/** An AskUserQuestion call's answers keyed by question text, with any notes the user typed. */
 	answers?: Readonly<
 		Record<
@@ -313,9 +315,16 @@ export function toolResultMetaFrom(toolUseResult: unknown, call?: ToolResultCall
 	}
 	if ("agentId" in toolUseResult && typeof toolUseResult.agentId === "string" && toolUseResult.agentId !== "")
 	{
-		return {
-			agentId: toolUseResult.agentId,
-		};
+		return "name" in toolUseResult && typeof toolUseResult.name === "string" && toolUseResult.name !== ""
+			?
+				{
+					agentId: toolUseResult.agentId,
+					agentName: toolUseResult.name,
+				}
+			:
+				{
+					agentId: toolUseResult.agentId,
+				};
 	}
 	if ("answers" in toolUseResult)
 	{

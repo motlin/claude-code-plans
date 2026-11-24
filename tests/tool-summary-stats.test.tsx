@@ -183,7 +183,8 @@ describe("SendMessage in a group header", () =>
 						},
 						toolUseResult:
 						{
-							agentId: "researcher",
+							agentId: "aresearcher-0123456789abcdef",
+							name: "researcher",
 						},
 					},
 					{
@@ -206,6 +207,104 @@ describe("SendMessage in a group header", () =>
 				]),
 			),
 		).toBe("Ran an agent, ran a command, messaged agent");
+	});
+
+	it("names sends to teammates spawned by name in an earlier turn 'messaged agent', counting repeats", () =>
+	{
+		const records = [
+			...toolRunRecords([
+				{
+					id: "t1",
+					name: "Agent",
+					input:
+					{
+						description: "Status photos and captions",
+						name: "status-photos2",
+						prompt: "Caption the status photos",
+					},
+					toolUseResult:
+					{
+						status: "teammate_spawned",
+						agentId: "astatus-photos2-071882ec97a82330",
+						name: "status-photos2",
+					},
+				},
+				{
+					id: "t2",
+					name: "Agent",
+					input:
+					{
+						description: "TikTok NAS sync and albums",
+						name: "tiktok-tasks",
+						prompt: "Sync the albums",
+					},
+					toolUseResult:
+					{
+						status: "teammate_spawned",
+						agentId: "atiktok-tasks-0123456789abcdef",
+						name: "tiktok-tasks",
+					},
+				},
+			]),
+			{
+				type: "user",
+				uuid: "u-prompt",
+				message:
+				{
+					role: "user",
+					content: "Check on them",
+				},
+			},
+			...toolRunRecords([
+				{
+					id: "t3",
+					name: "SendMessage",
+					input:
+					{
+						to: "status-photos2",
+						recipient_kind: "name",
+						message: "x",
+					},
+				},
+				{
+					id: "t4",
+					name: "SendMessage",
+					input:
+					{
+						to: "tiktok-tasks",
+						recipient_kind: "name",
+						message: "y",
+					},
+				},
+				{
+					id: "t5",
+					name: "Bash",
+					input:
+					{
+						command: "false",
+					},
+					isError: true,
+				},
+			]),
+		];
+		const {lines, toolResultMap} = processTranscript(records);
+		const html = renderToStaticMarkup(
+			<SessionChat
+				sessionId="test-session"
+				lines={lines}
+				toolResultMap={toolResultMap}
+				showCompactSummaries
+				showTranscriptOnly
+			/>,
+		);
+		const root = document.createElement("div");
+		root.innerHTML = html;
+		const labels = [...root.querySelectorAll("button[aria-expanded]")].map((button) =>
+		{
+			const labelId = button.getAttribute("aria-labelledby")?.split(" ")[0];
+			return labelId === undefined ? "" : (root.querySelector(`[id="${labelId}"]`)?.textContent ?? "");
+		});
+		expect(labels.at(-1)).toBe("Ran a command, messaged agent 2 times, 1 failed");
 	});
 });
 

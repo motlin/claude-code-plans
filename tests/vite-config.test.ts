@@ -277,7 +277,7 @@ describe("quiet output", () =>
 					["isolated", true, ["tests/setup.ts"]],
 				],
 				reportCompressedSize: false,
-				chunkSizeWarningLimit: 850,
+				chunkSizeWarningLimit: 900,
 				filtersBundlerLogs: "function",
 				bundlerChecks:
 				{

@@ -1954,7 +1954,7 @@ function foldablePeerMessage(
 	return null;
 }
 
-/** Each subagent an Agent call in this transcript launched, by agent id, to its description. */
+/** Each subagent an Agent call in this transcript launched, by agent id and by any name it was spawned under, to its description. */
 function launchedAgentDescriptions(
 	lines: readonly SessionLine[],
 	toolResultMap: ReadonlyMap<string, ToolResultInfo>,
@@ -1968,11 +1968,12 @@ function launchedAgentDescriptions(
 		{
 			if (block.type !== "tool_use" || (block.name !== "Agent" && block.name !== "Task")) continue;
 			const description: unknown = block.input["description"];
-			const agentId = toolResultMap.get(block.id)?.resultMeta?.agentId;
-			if (typeof description === "string" && description !== "" && agentId !== undefined)
-			{
-				descriptions.set(agentId, description);
-			}
+			if (typeof description !== "string" || description === "") continue;
+			const meta = toolResultMap.get(block.id)?.resultMeta;
+			if (meta?.agentId !== undefined) descriptions.set(meta.agentId, description);
+			const inputName: unknown = block.input["name"];
+			const name = meta?.agentName ?? (typeof inputName === "string" && inputName !== "" ? inputName : undefined);
+			if (name !== undefined) descriptions.set(name, description);
 		}
 	}
 	return descriptions;
