@@ -7,6 +7,13 @@ import type {CSSProperties} from "react";
 export const PALETTE_DIVIDER_CLASS =
 	"border-t-[length:var(--cds-toolbar-line,0px)] border-[color:var(--color-border-line-muted)] h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border-line-muted bg-clip-padding";
 
+/**
+ * The footer row's height with the live footer's view hint (`ViewHint` in command-palette): its (1.25rem - 1lh)
+ * padding around the 1em + 6px caption keycap, 21px at 12/17. The loading skeleton's footers use it so the card
+ * doesn't grow 1px at the handoff (42px Search footer, 31px Compose footer).
+ */
+export const PALETTE_FOOTER_ROW_HEIGHT = "text-caption h-[calc(1.25rem-1lh+1em+6px)]";
+
 /** The palette card's corner, shared by the loading shell and the palette. */
 export const PALETTE_RADIUS = "rounded-[calc(var(--radius-composer)+0.375rem)]";
 

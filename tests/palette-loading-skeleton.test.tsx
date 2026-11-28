@@ -88,7 +88,7 @@ function view(variant: "compose" | "search")
 
 describe("palette loading skeleton (upstream v8)", () =>
 {
-	it("draws upstream's Compose variant: the 108px inset-field box and a 2-bar footer", () =>
+	it("draws upstream's Compose variant: the 108px inset-field box and a 2-bar footer as tall as the live one's 21px Search Tab hint", () =>
 	{
 		expect(view("compose")).toStrictEqual(
 			{
@@ -104,17 +104,17 @@ describe("palette loading skeleton (upstream v8)", () =>
 							node("relative flex h-7 items-center", [bar(144, 14)]),
 						]),
 					]),
-					node("box-content flex h-5 flex-shrink-0 items-center gap-5 bg-surface-popover pb-2.5 ps-6 pe-4", [
-						bar(56, 10),
-						bar(120, 10),
-					]),
+					node(
+						"box-content flex text-caption h-[calc(1.25rem-1lh+1em+6px)] flex-shrink-0 items-center gap-5 bg-surface-popover pb-2.5 ps-6 pe-4",
+						[bar(56, 10), bar(120, 10)],
+					),
 				]),
 				bars: ["144pxx14px", "56pxx10px", "120pxx10px"],
 			},
 		);
 	});
 
-	it("draws upstream's Search variant: header, tabs strip, hairline, 440px 3-group body and a 3-bar footer", () =>
+	it("draws upstream's Search variant: header, tabs strip, hairline, 440px 3-group body and a 3-bar footer as tall as the live 42px one", () =>
 	{
 		expect(view("search")).toStrictEqual(
 			{
@@ -139,7 +139,7 @@ describe("palette loading skeleton (upstream v8)", () =>
 						"height: 440px;",
 					),
 					node(
-						"box-content flex h-5 flex-shrink-0 items-center gap-5 bg-surface-popover py-2.5 ps-6 pe-4 max-sm:vh-max-420:py-1.5 border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border pointer-coarse:hidden",
+						"box-content flex text-caption h-[calc(1.25rem-1lh+1em+6px)] flex-shrink-0 items-center gap-5 bg-surface-popover py-2.5 ps-6 pe-4 max-sm:vh-max-420:py-1.5 border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border pointer-coarse:hidden",
 						[bar(64, 10), bar(72, 10), bar(88, 10)],
 					),
 				]),
