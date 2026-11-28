@@ -521,6 +521,25 @@ describe("group label: failure count", () =>
 			expected: "Tried to edit k.ts, ran a command, 1 failed",
 		},
 		{
+			// Live 2026-11-27 (0cfc7da9:8816, session_01CNxdyWN64nDfD4DcE1ze5s): two failed Edits of one file count once.
+			calls: [
+				edit(
+					"/r/MigrateJUnitTestCase.java",
+					{
+						isError: true,
+					},
+				),
+				edit(
+					"/r/MigrateJUnitTestCase.java",
+					{
+						isError: true,
+					},
+				),
+				bash(),
+			],
+			expected: "Tried to edit MigrateJUnitTestCase.java, ran a command, 1 failed",
+		},
+		{
 			calls: [
 				read(
 					"/r/a",
