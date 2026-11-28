@@ -2759,9 +2759,19 @@ function PalettePopup({
 		};
 	}
 
-	// Upstream's Actions minus the cloud-only ones; New session lives in Quick actions once text is typed.
+	// Upstream's Actions minus the cloud-only ones. New session leads them, so a typed "session" lists it first.
 	const actions: PaletteAction[] = (
 		[
+			{
+				label: "New session",
+				icon: <CirclePlus />,
+				run: () =>
+					void navigate(
+						{
+							to: "/",
+						},
+					).then(requestHomeComposerFocus),
+			},
 			{
 				label: "Search sessions",
 				icon: <Search />,

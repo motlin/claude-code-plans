@@ -8589,12 +8589,16 @@ describe("CommandPalette filter values", () =>
 
 		typeQuery(dialog, "actions:true sett");
 		const narrowed = resultLabels(dialog);
+		// Upstream (live 2026-11-28) lists New session first among the actions a typed "session" matches.
+		typeQuery(dialog, "session");
+		const typedSession = resultLabels(dialog).slice(0, 4);
 		typeQuery(dialog, "actions:true");
 
 		// Upstream's strict Fuse matcher reaches "sett" only through the Settings rows' own label and hint.
 		expect(
 			{
 				narrowed,
+				typedSession,
 				all: resultLabels(dialog),
 			},
 		).toStrictEqual(
@@ -8612,7 +8616,9 @@ describe("CommandPalette filter values", () =>
 					"Settings → Setup",
 					"Settings → AI features",
 				],
+				typedSession: ["New session", "Search sessions", "Settings → Sessions", "Mark all sessions seen"],
 				all: [
+					"New session",
 					"Search sessions",
 					"Keyboard shortcuts",
 					"Toggle sidebar",
@@ -8654,6 +8660,7 @@ describe("CommandPalette filter values", () =>
 			typeQuery(dialog, "actions:true");
 
 			expect(resultLabels(dialog)).toStrictEqual([
+				"New session",
 				"Search sessions",
 				"Keyboard shortcuts",
 				"Toggle sidebar",
@@ -10002,6 +10009,7 @@ describe("CommandPalette pinned Jump to question row", () =>
 			{
 				bang: [],
 				actions: [
+					"New session",
 					"Search sessions",
 					"Keyboard shortcuts",
 					"Toggle sidebar",

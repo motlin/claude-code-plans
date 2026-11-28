@@ -469,7 +469,7 @@ describe("palette contextual session commands", () =>
 		);
 	});
 
-	it("offers Pin, Rename and Copy link for 'session' within the organic cap", async () =>
+	it("offers Pin and Rename for 'session' within the organic cap", async () =>
 	{
 		const {dialog, input} = await openPalette("/session/sess-1");
 
@@ -484,15 +484,16 @@ describe("palette contextual session commands", () =>
 		);
 
 		await within(dialog).findByRole("option", byLabel(`Pin ${QUOTED}`));
-		// The session commands match by keyword only (rank 2), so the rank-0/1 labels lead and upstream's cap of 7 ends the list.
+		// The session commands match by keyword only (rank 2), so the rank-0/1 labels lead and upstream's cap of 7 ends the
+		// list before Copy link.
 		expect(optionLabels(dialog)).toStrictEqual([
 			"Sessions",
+			"New session",
 			"Search sessions",
 			"Settings → Sessions",
 			"Mark all sessions seen",
 			`Pin ${QUOTED}`,
 			`Rename ${QUOTED}`,
-			`Copy link to ${QUOTED}`,
 		]);
 	});
 
