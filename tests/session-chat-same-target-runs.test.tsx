@@ -40,6 +40,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -534,6 +535,13 @@ describe("busy same-target run row (upstream mergeLiveLoneStep)", () =>
 
 	it("counts the busy row's elapsed from the turn start, not the pending call's, across members (upstream QS hnS)", () =>
 	{
+		// A frozen clock: under load a real second can pass between the two renders.
+		vi.useFakeTimers(
+			{
+				toFake: ["Date"],
+				now: Date.parse("2026-11-27T12:00:00Z"),
+			},
+		);
 		const turnStartedAt = Date.now() - 9000;
 		const callStartedAt = new Date().toISOString();
 		const working = (calls: Call[]) => (

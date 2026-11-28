@@ -148,11 +148,12 @@ function currentTabs(): string[]
 	return [...nav.querySelectorAll('[aria-current="page"]')].map((tab) => tab.textContent);
 }
 
-// The modal's module loads on first open. Without this, the first test to open it pays for importing the Settings
-// module graph inside findBy's 1s window, which times out under heavy parallel load.
+// The modal and its Customize panel (Skills, Connectors, Plugins) load on first open. Without this, the first test
+// to open either pays for importing its module graph, plus React's 300ms Suspense reveal throttle, inside findBy's
+// 1s window, which times out under heavy parallel load. Every describe opens them, so the file preloads both.
 beforeAll(async () =>
 {
-	await loadSettingsDialog();
+	await Promise.all([loadSettingsDialog(), preloadCustomizeDialogPanel()]);
 });
 
 describe("SettingsDialog", () =>
@@ -1663,13 +1664,6 @@ describe("/settings route", () =>
 
 describe("SettingsDialog local tabs", () =>
 {
-	// The Customize panel loads on first open. Without this, the first Skills/Plugins/Connectors test pays for
-	// importing its module graph plus React's 300ms Suspense reveal throttle inside findBy's 1s window.
-	beforeAll(async () =>
-	{
-		await preloadCustomizeDialogPanel();
-	});
-
 	beforeEach(() =>
 	{
 		stubBrowser();

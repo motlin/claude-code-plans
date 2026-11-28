@@ -1381,33 +1381,35 @@ describe("FilesTree content search", () =>
 		);
 	});
 
-	it("caps the list at 200 matches with a note the filter describes", async () =>
+	// The 200-match cap itself is groupContentSearchResults' job (pinned above); rendering 200 rows here
+	// cost ~25x more under a loaded machine and timed the test out, so a file the server left out
+	// truncates a two-row list instead.
+	it("notes a truncated list below the matches, and the filter describes the note", async () =>
 	{
 		searchResponder = async () =>
 			Promise.resolve(
 				Response.json(
 					searchResult(
-						Array.from(
-							{
-								length: 41,
-							},
-							(_, fileIndex) =>
-								searchFile(
-									`/repo/f${fileIndex}.ts`,
-									5,
-									[1, 2, 3, 4, 5].map((lineNumber) => (
-									{
-										lineNumber,
-										snippet: `<mark>needle</mark> ${lineNumber}`,
-									})),
-								),
-						),
+						[
+							searchFile(
+								"/repo/f0.ts",
+								2,
+								[1, 2].map((lineNumber) => (
+								{
+									lineNumber,
+									snippet: `<mark>needle</mark> ${lineNumber}`,
+								})),
+							),
+						],
+						{
+							totalFiles: 2,
+						},
 					),
 				),
 			);
 		renderTree();
 		typeFilter("?needle");
-		const note = await screen.findByText("Only 200 matches are shown. Keep typing to narrow.");
+		const note = await screen.findByText("Only 2 matches are shown. Keep typing to narrow.");
 
 		expect(
 			{
@@ -1418,7 +1420,7 @@ describe("FilesTree content search", () =>
 			},
 		).toStrictEqual(
 			{
-				rows: 200,
+				rows: 2,
 				describedBy: 2,
 				describesNote: true,
 				retry: null,
