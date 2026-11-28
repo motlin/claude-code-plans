@@ -5933,20 +5933,47 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	--session-rail-end: calc(-1 * var(--tiles-padding, 0px));
 }
 
-/* Upstream shared-18 `g_`: the closed rail's end gap is the chat gutter, shaved (39px) or bled (40px) by the end attribute. */
+/* Upstream shared-59 rail vars + shared-41 `O9` (live 2026-11-28): beside a docked rail the transcript and dock columns
+   share one box. The content starts at column-start (centred in the room left of the rail, never under g) and the box
+   ends at the rail, or earlier once the 768px measure and the s end gutter fit. Both columns sit inside the scrollport,
+   so its reserved gutters come off the margins. */
 [data-tiles-line] [data-session-rail-docked]
 {
-	--session-rail-closed-end: var(--chat-gutter, 32px);
+	--session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px));
+	--session-rail-measure: var(--max-content-width, 768px);
+	--session-rail-column-start: max(
+		var(--session-rail-g),
+		calc(
+			(
+					100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) -
+						var(--session-rail-measure) + var(--session-rail-g)
+				) /
+				2
+		)
+	);
 }
 
-[data-tiles-line] [data-session-rail-docked][data-chat-gutter-end="shave"]
+[data-tiles-line] [data-session-rail-docked] .chat-column,
+[data-tiles-line] [data-session-rail-docked] .chat-dock-column
 {
-	--session-rail-closed-end: calc(var(--chat-gutter) - (var(--tiles-gap) - var(--tiles-padding)));
-}
-
-[data-tiles-line] [data-session-rail-docked][data-chat-gutter-end="bleed"]
-{
-	--session-rail-closed-end: calc(var(--chat-gutter) + var(--tiles-padding));
+	width: auto;
+	max-width: none;
+	margin-inline-start: max(
+		0px,
+		calc(var(--session-rail-column-start) - var(--session-rail-g) - var(--scroll-gutter, 0px))
+	);
+	margin-inline-end: max(
+		0px,
+		calc(
+			max(
+					calc(var(--session-rail-end) + var(--session-rail-w)),
+					calc(
+						100cqw - var(--session-rail-column-start) - var(--session-rail-measure) - var(--session-rail-s)
+					)
+				) -
+				var(--scroll-gutter, 0px)
+		)
+	);
 }
 
 /* Upstream shared-41 `w5` = "!-ms-2 [[data-chat-gutter-start=shave]_&]:!ms-0 !-me-2 [[data-chat-gutter-end]_&]:!me-0":

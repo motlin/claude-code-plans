@@ -4374,19 +4374,17 @@ describe("TileHost titlebar bleed over the chat shell inset (upstream shared-41 
 		).toStrictEqual([]);
 	});
 
-	it("keys the closed rail's end on the end gutter attribute and centres the docked column with it, as upstream g_ does", () =>
+	it("sizes the line-mode transcript and dock columns beside a docked rail with upstream O9's margins (live 2026-11-28: 500px at an 820px panel, 824px at 36/356 in a 1216px one)", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const rail = "[data-tiles-line] [data-session-rail-docked]";
 		expect(
 			[
-				"--session-rail-closed-end: var(--chat-column-end, 16px);",
-				`${rail} { --session-rail-closed-end: var(--chat-gutter, 32px); }`,
-				`${rail}[data-chat-gutter-end="shave"] { --session-rail-closed-end: calc(var(--chat-gutter) - (var(--tiles-gap) - var(--tiles-padding))); }`,
-				`${rail}[data-chat-gutter-end="bleed"] { --session-rail-closed-end: calc(var(--chat-gutter) + var(--tiles-padding)); }`,
-				"calc( ( 100cqw - 2 * var(--scroll-gutter, 0px) - var(--rail-column-box) + var(--chat-column-end, 16px) - var(--session-rail-closed-end) ) / 2 )",
+				`${rail} { --session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px)); --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) - var(--session-rail-measure) + var(--session-rail-g) ) / 2 ) ); }`,
+				`${rail} .chat-column, ${rail} .chat-dock-column { width: auto; max-width: none; margin-inline-start: max( 0px, calc(var(--session-rail-column-start) - var(--session-rail-g) - var(--scroll-gutter, 0px)) ); margin-inline-end: max( 0px, calc( max( calc(var(--session-rail-end) + var(--session-rail-w)), calc( 100cqw - var(--session-rail-column-start) - var(--session-rail-measure) - var(--session-rail-s) ) ) - var(--scroll-gutter, 0px) ) ); }`,
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);
+		expect(styles.includes(`${rail} { --session-rail-closed-end`)).toBe(false);
 	});
 });
 
