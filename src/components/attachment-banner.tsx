@@ -996,13 +996,22 @@ function AttachmentContent({
 				/>
 			);
 		case "session_cron_carry":
+		{
+			// The CLI rewrites the carry record when carried tasks end, so a record with no tasks left
+			// reports the ended ids instead of a zero carry count.
+			const endedCount = attachment.ended?.length ?? 0;
+			const [verb, count] =
+				attachment.tasks.length === 0 && endedCount > 0
+					? ["Ended", endedCount]
+					: ["Carried over", attachment.tasks.length];
 			return (
 				<Banner
 					icon={<Hourglass className="h-3.5 w-3.5" />}
-					label={`Carried over ${attachment.tasks.length} scheduled task${attachment.tasks.length === 1 ? "" : "s"}`}
+					label={`${verb} ${count} scheduled task${count === 1 ? "" : "s"}`}
 					{...shared}
 				/>
 			);
+		}
 		case "thinking_drop":
 		case "thinking_stripped":
 			return (

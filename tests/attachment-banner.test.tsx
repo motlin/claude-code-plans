@@ -479,7 +479,26 @@ describe("AttachmentBanner", () =>
 					],
 				},
 			).match(/<span>([^<]*)<\/span>/)?.[1],
-		]).toStrictEqual(["Carried over 1 scheduled task", "Carried over 2 scheduled tasks"]);
+			renderBanner(
+				{
+					type: "session_cron_carry",
+					tasks: [],
+					ended: ["9672e493"],
+				},
+			).match(/<span>([^<]*)<\/span>/)?.[1],
+			renderBanner(
+				{
+					type: "session_cron_carry",
+					tasks: [],
+					ended: ["9672e493", "1a2b3c4d"],
+				},
+			).match(/<span>([^<]*)<\/span>/)?.[1],
+		]).toStrictEqual([
+			"Carried over 1 scheduled task",
+			"Carried over 2 scheduled tasks",
+			"Ended 1 scheduled task",
+			"Ended 2 scheduled tasks",
+		]);
 	});
 
 	it("labels inlined image paths with a pluralized count", () =>

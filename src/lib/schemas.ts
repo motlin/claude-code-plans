@@ -1946,8 +1946,8 @@ const SessionCronCarryAttachmentPayload = z
 					.strict(),
 			),
 			// Ids of carried tasks that ended (e.g. expired) in this session.
-			// Validated-only (decided 2026-11-28): opaque short ids of tasks that are no longer in `tasks`, so
-			// there is no prompt or cron to show for them.
+			// Opaque short ids of tasks that are no longer in `tasks`, so there is no prompt or cron to show;
+			// the banner only counts them when no tasks remain ("Ended 2 scheduled tasks").
 			ended: z.array(z.string()).optional(),
 		},
 	)
