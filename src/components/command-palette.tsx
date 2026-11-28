@@ -1,5 +1,12 @@
 import {DialogPopup} from "./ui/dialog-popup";
-import {PALETTE_POPUP_CLASS, PALETTE_POPUP_STYLE, PALETTE_RADIUS, paletteBackdropClass} from "./palette-shell-classes";
+import
+{
+	PALETTE_DIVIDER_CLASS,
+	PALETTE_POPUP_CLASS,
+	PALETTE_POPUP_STYLE,
+	PALETTE_RADIUS,
+	paletteBackdropClass,
+} from "./palette-shell-classes";
 import {isSessionRouteAlias} from "../lib/session-route-alias";
 import {useAnsweredSessionIds, withAnsweredHolds} from "../lib/answered-sessions";
 import {useFizzyLake} from "../lib/fizzy-lake";
@@ -3493,7 +3500,7 @@ function PalettePopup({
 							</div>
 						</div>
 						{!compose && <TypeTabs value={actionsOnly ? null : tab} onChange={chooseTab} />}
-						{!compose && <div className="h-[0.5px] w-full bg-border" />}
+						{!compose && <div data-palette-divider="" className={PALETTE_DIVIDER_CLASS} />}
 
 						{/* Upstream animates the scroller between its measured content height and the cap.
 					    While capped, cmdk's sizer is a full-height column so the skeleton or empty block fills it. */}
@@ -4094,8 +4101,9 @@ function ViewHint({
 				event.preventDefault();
 			}}
 			onClick={onSwitch}
-			className="inline-flex h-5 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-r4 px-1.5 text-caption text-ink-muted hover:bg-fill-ghost-hover disabled:pointer-events-none disabled:opacity-40"
+			className="inline-flex py-[calc((1.25rem-1lh)/2)] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-r4 px-1.5 text-caption text-ink-muted hover:bg-fill-ghost-hover disabled:pointer-events-none disabled:opacity-40"
 		>
+			{/* Upstream's cds Button pads (h-control 1.25rem - 1lh)/2 around the 18px keycap, so the hint is 21px tall. */}
 			{/* Upstream's cds Button content span: gap-1 plus the keycap's ms-1 puts 8px between label and Tab. */}
 			<span className="inline-flex min-w-0 items-center gap-1">
 				{label}

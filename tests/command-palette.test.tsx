@@ -2800,7 +2800,7 @@ describe("CommandPalette shell", () =>
 
 		expect(
 			{
-				divider: dialog.querySelector(".h-\\[0\\.5px\\]") !== null,
+				divider: dialog.querySelector("[data-palette-divider]") !== null,
 				listHidden: dialog.querySelector("[cmdk-list]")?.classList.contains("hidden"),
 				header: inputRow?.parentElement?.className,
 				footer: footer(dialog)?.className,
@@ -2879,19 +2879,20 @@ describe("CommandPalette shell", () =>
 		);
 	});
 
-	it("keeps the Search divider, visible list and bordered footer", async () =>
+	it("keeps the Search divider (upstream's 1px --cds-toolbar-line, 0.5px without it), visible list and bordered footer", async () =>
 	{
 		const dialog = await openPalette();
 
 		expect(
 			{
-				divider: dialog.querySelector(".h-\\[0\\.5px\\]") !== null,
+				divider: dialog.querySelector("[data-palette-divider]")?.className,
 				listHidden: dialog.querySelector("[cmdk-list]")?.classList.contains("hidden"),
 				footer: footer(dialog)?.className,
 			},
 		).toStrictEqual(
 			{
-				divider: true,
+				divider:
+					"border-t-[length:var(--cds-toolbar-line,0px)] border-[color:var(--color-border-line-muted)] h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border-line-muted bg-clip-padding",
 				listHidden: false,
 				footer: "border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border bg-surface-popover py-2.5 pr-4 pl-5 pointer-coarse:hidden",
 			},
@@ -7051,7 +7052,7 @@ describe("CommandPalette Artifacts and Scheduled tabs", () =>
 				keys: "Tab",
 				ownKeys: true,
 				className:
-					"inline-flex h-5 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-r4 px-1.5 text-caption text-ink-muted hover:bg-fill-ghost-hover disabled:pointer-events-none disabled:opacity-40",
+					"inline-flex py-[calc((1.25rem-1lh)/2)] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-r4 px-1.5 text-caption text-ink-muted hover:bg-fill-ghost-hover disabled:pointer-events-none disabled:opacity-40",
 				kbd: [
 					"Tab",
 					"ms-1 inline-flex shrink-0 items-center justify-center h-[calc(1em+6px)] rounded-r3 [color:var(--shortcut-cap-ink)] bg-transparent border border-[color:var(--shortcut-cap-line)] [font-family:inherit] [font-variation-settings:inherit] [line-height:1] min-w-[calc(1em+6px)] px-[3px]",

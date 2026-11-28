@@ -1,3 +1,4 @@
+import {PALETTE_DIVIDER_CLASS} from "./palette-shell-classes";
 import {Skeleton} from "./ui/skeleton";
 import type {PaletteLoadingVariant} from "../lib/palette-loading";
 
@@ -99,7 +100,7 @@ export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVarian
 								</span>
 							))}
 						</div>
-						<div className="border-t-[length:var(--cds-toolbar-line,0px)] border-[color:var(--color-border-line-muted)] h-[calc(0.5px_-_min(var(--cds-toolbar-line,0px),0.5px))] w-full bg-border-line-muted bg-clip-padding" />
+						<div className={PALETTE_DIVIDER_CLASS} />
 					</div>
 					<div
 						aria-hidden="true"
