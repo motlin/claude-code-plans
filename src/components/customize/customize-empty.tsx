@@ -43,6 +43,24 @@ export function CustomizePluginsLoadFailedNotice({retrying, onRetry}: {retrying:
 	);
 }
 
+/** Upstream's tabbed-list no-match state (`data-testid=tabbed-list-no-matches`), whose button resets the filters. */
+export function CustomizeNoMatches({onReset}: {onReset: () => void})
+{
+	return (
+		<div
+			role="status"
+			data-testid="tabbed-list-no-matches"
+			className="flex flex-1 flex-col items-center justify-center gap-lg px-md py-xl text-center"
+		>
+			<Icon name="ObjectMagnifier" />
+			<p className="max-w-xs text-pretty text-body text-secondary">Nothing matches these filters.</p>
+			<button type="button" onClick={onReset} className={CUSTOMIZE_SECONDARY_BUTTON_CLASS}>
+				Reset filters
+			</button>
+		</div>
+	);
+}
+
 /** Neutral card for a list with nothing in it yet, or a view that is not built yet. */
 export function CustomizeNotice({title, body}: {title: string; body: string})
 {

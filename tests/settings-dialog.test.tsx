@@ -1548,6 +1548,67 @@ describe("SettingsDialog at phone width", () =>
 		{
 			expect(page().groups).toStrictEqual([["Needs attention", ["View linear"]]]);
 		});
+
+		// Upstream's tabbed-list no-match state (c27f32a39 `at`), whose Reset filters clears the Type and the text.
+		fireEvent.click(
+			within(type).getByRole(
+				"radio",
+				{
+					name: "Skills",
+				},
+			),
+		);
+		const noMatch = within(dialog).getByTestId("tabbed-list-no-matches");
+		expect(
+			{
+				role: noMatch.getAttribute("role"),
+				icon: noMatch.querySelector("svg") !== null,
+				line: noMatch.querySelector("p")?.className,
+				text: noMatch.textContent,
+				groups: page().groups,
+			},
+		).toStrictEqual(
+			{
+				role: "status",
+				icon: true,
+				line: "max-w-xs text-pretty text-body text-secondary",
+				text: "Nothing matches these filters.Reset filters",
+				groups: [],
+			},
+		);
+
+		fireEvent.click(
+			within(noMatch).getByRole(
+				"button",
+				{
+					name: "Reset filters",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(
+				{
+					type: page().type,
+					query: within(dialog).getByRole<HTMLInputElement>(
+						"searchbox",
+						{
+							name: "Filter your plugins",
+						},
+					).value,
+					groups: page().groups,
+				},
+			).toStrictEqual(
+				{
+					type: ["All:true", "Connectors:false", "Skills:false"],
+					query: "",
+					groups: [
+						["Needs attention", ["View linear"]],
+						["Created by you", ["View alpha"]],
+					],
+				},
+			);
+		});
 	});
 
 	it("switches tabs from the strip through the hash", async () =>

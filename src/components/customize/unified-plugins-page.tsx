@@ -15,7 +15,7 @@ import
 {
 	CUSTOMIZE_SECONDARY_BUTTON_CLASS,
 	CustomizeFirstRunCard,
-	CustomizeNotice,
+	CustomizeNoMatches,
 	CustomizePluginsLoadFailedNotice,
 } from "./customize-empty";
 import {CustomizeList} from "./customize-list";
@@ -150,7 +150,15 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 								}),
 					})),
 				}))}
-				empty={<CustomizeNotice title="No matches" body="Nothing in your plugins matches this filter." />}
+				empty={
+					<CustomizeNoMatches
+						onReset={() =>
+						{
+							setType("all");
+							setQ("");
+						}}
+					/>
+				}
 			/>
 		);
 	}

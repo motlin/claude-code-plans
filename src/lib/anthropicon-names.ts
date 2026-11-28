@@ -1,6 +1,6 @@
 /*
- * The 413 glyph names in upstream's Anthropicons manifest (`x2.icons` in shared-frame, re-verified 2026-11-05:
- * the 2026-11-04 dump plus `Rectangle`). Names only: the font and its code points are not redistributable.
+ * The 414 glyph names in upstream's Anthropicons manifest (`x2.icons` in shared-frame, re-verified 2026-11-05:
+ * the 2026-11-04 dump plus `Rectangle`; `ObjectMagnifier` added from the 2026-11-28 bundle's no-match state). Names only: the font and its code points are not redistributable.
  */
 export type AnthropiconName =
 	| "Accessibility"
@@ -269,6 +269,7 @@ export type AnthropiconName =
 	| "Notification"
 	| "NotificationSlash"
 	| "Numbers"
+	| "ObjectMagnifier"
 	| "Orbit"
 	| "Organization"
 	| "Outdent"
