@@ -11,15 +11,10 @@ import {pluginsQueryOptions, userCommandsQueryOptions} from "../../lib/api/plugi
 import {SegmentedControl} from "../settings/segmented-control";
 import {Icon} from "../ui/icon";
 import {TextInput} from "../ui/text-input";
-import
-{
-	CUSTOMIZE_SECONDARY_BUTTON_CLASS,
-	CustomizeFirstRunCard,
-	CustomizeNoMatches,
-	CustomizePluginsLoadFailedNotice,
-} from "./customize-empty";
+import {CustomizeFirstRunCard, CustomizeNoMatches, CustomizePluginsLoadFailedNotice} from "./customize-empty";
 import {CustomizeList} from "./customize-list";
-import {useCustomizeGo} from "./customize-navigation";
+import {CustomizeLink} from "./customize-nav";
+import {type CustomizeTarget, useCustomizeGo} from "./customize-navigation";
 import {CustomizeSectionSkeleton} from "./customize-panel-skeleton";
 import
 {
@@ -35,6 +30,20 @@ const KIND_ICONS: Record<UnifiedPluginKind, LucideIcon> =
 	skill: Scroll,
 	plugin: Puzzle,
 };
+
+const DISCOVER: CustomizeTarget =
+{
+	kind: "list",
+	section: "plugins",
+	search:
+	{
+		view: "discover",
+	},
+};
+
+/** Upstream's inline text link: underlined at reduced contrast, full contrast on hover. */
+const BROWSE_LINK_CLASS =
+	"underline underline-offset-[3px] decoration-[color-mix(in_srgb,currentColor,transparent_60%)] hover:decoration-current focus-visible:outline-hidden focus-visible:shadow-focus rounded-sm";
 
 const KIND_WORDS: Record<UnifiedPluginKind, string> =
 {
@@ -59,16 +68,7 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 	const commands = useQuery(userCommandsQueryOptions);
 	const openDiscover = () =>
 	{
-		go(
-			{
-				kind: "list",
-				section: "plugins",
-				search:
-				{
-					view: "discover",
-				},
-			},
-		);
+		go(DISCOVER);
 	};
 
 	const loaded =
@@ -126,71 +126,77 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 	else
 	{
 		body = (
-			<CustomizeList
-				icon={Puzzle}
-				groups={groups.map((group) => (
-				{
-					key: group.key,
-					title: group.title,
-					items: group.rows.map((row) => (
+			<>
+				<CustomizeList
+					icon={Puzzle}
+					groups={groups.map((group) => (
 					{
-						key: row.key,
-						title: row.name,
-						source: KIND_WORDS[row.kind],
-						subtitle: row.description,
-						icon: KIND_ICONS[row.kind],
-						...(row.target === null
-							? {}
-							:
-								{
-									onView: () =>
-									{
-										if (row.target !== null) go(row.target);
-									},
-								}),
-					})),
-				}))}
-				empty={
-					<CustomizeNoMatches
-						onReset={() =>
+						key: group.key,
+						title: group.title,
+						items: group.rows.map((row) => (
 						{
-							setType("all");
-							setQ("");
-						}}
-					/>
-				}
-			/>
+							key: row.key,
+							title: row.name,
+							source: KIND_WORDS[row.kind],
+							subtitle: row.description,
+							icon: KIND_ICONS[row.kind],
+							...(row.target === null
+								? {}
+								:
+									{
+										onView: () =>
+										{
+											if (row.target !== null) go(row.target);
+										},
+									}),
+						})),
+					}))}
+					empty={
+						<CustomizeNoMatches
+							onReset={() =>
+							{
+								setType("all");
+								setQ("");
+							}}
+						/>
+					}
+				/>
+				{/* Upstream (c76f00e40 `cp`): with plugins present, Discover is a link after the list, not a header button. */}
+				<p className="m-0 pt-lg text-body">
+					<CustomizeLink target={DISCOVER} className={BROWSE_LINK_CLASS}>
+						Browse plugins
+					</CustomizeLink>
+				</p>
+			</>
 		);
 	}
 
 	return (
 		<div className="flex h-full min-h-0 flex-1 flex-col pt-1">
 			<h2 className="sr-only">Your plugins</h2>
-			<header className="mx-auto w-full max-w-4xl px-5 flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 max-md:pt-3">
-				<SegmentedControl<UnifiedPluginsType>
-					aria-label="Type"
-					value={type}
-					onValueChange={setType}
-					options={UNIFIED_PLUGINS_TYPES}
-				/>
-				<div className="ms-auto flex min-w-0 items-center justify-end gap-2">
-					<TextInput
-						type="search"
-						placeholder="Filter your plugins"
-						aria-label="Filter your plugins"
-						maxLength={200}
-						value={q}
-						onChange={(event) =>
-						{
-							setQ(event.target.value);
-						}}
-						className="w-64"
-						slotStart={<Icon name="Search" size="sm" />}
+			<header className="@container mx-auto w-full max-w-4xl px-5 flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 max-md:pt-3">
+				{/* Under a 43.75rem container the Type control drops to its own full-width row below the field. */}
+				<div className="customize-type-filter flex shrink-0 @max-[43.75rem]:order-last @max-[43.75rem]:basis-full">
+					<SegmentedControl<UnifiedPluginsType>
+						aria-label="Type"
+						value={type}
+						onValueChange={setType}
+						options={UNIFIED_PLUGINS_TYPES}
 					/>
-					<button type="button" onClick={openDiscover} className={CUSTOMIZE_SECONDARY_BUTTON_CLASS}>
-						Discover
-					</button>
 				</div>
+				<TextInput
+					type="search"
+					placeholder="Filter your plugins"
+					aria-label="Filter your plugins"
+					maxLength={200}
+					value={q}
+					onChange={(event) =>
+					{
+						setQ(event.target.value);
+					}}
+					className="min-w-48 flex-1"
+					slotStart={<Icon name="Search" size="sm" />}
+				/>
 			</header>
 			<div aria-hidden="true" className="shrink-0 h-4" />
 			<div className="relative -mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-1">

@@ -1511,6 +1511,33 @@ describe("SettingsDialog at phone width", () =>
 				],
 			},
 		);
+		// Upstream (c76f00e40 `cp`) has no Discover button in the header: a "Browse plugins" link follows the list.
+		const browse = within(dialog).getByRole(
+			"link",
+			{
+				name: "Browse plugins",
+			},
+		);
+		expect(
+			{
+				discoverButtons: within(dialog).queryAllByRole(
+					"button",
+					{
+						name: "Discover",
+					},
+				).length,
+				line: browse.parentElement?.className,
+				afterList:
+					dialog.querySelector("section[aria-labelledby]")?.compareDocumentPosition(browse) ===
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			},
+		).toStrictEqual(
+			{
+				discoverButtons: 0,
+				line: "m-0 pt-lg text-body",
+				afterList: true,
+			},
+		);
 
 		fireEvent.click(
 			within(type).getByRole(
@@ -1609,6 +1636,23 @@ describe("SettingsDialog at phone width", () =>
 				},
 			);
 		});
+
+		fireEvent.click(
+			within(dialog).getByRole(
+				"link",
+				{
+					name: "Browse plugins",
+				},
+			),
+		);
+		await within(dialog).findByRole(
+			"radio",
+			{
+				name: "Discover",
+				checked: true,
+			},
+		);
+		expect(`${router.history.length}:${router.state.location.hash}`).toBe("2:customize/plugins/discover");
 	});
 
 	it("switches tabs from the strip through the hash", async () =>
@@ -2815,7 +2859,11 @@ describe("SettingsDialog local tabs", () =>
 					]),
 				]),
 				visibleTitle: dialog.querySelector("h2:not(.sr-only):not([id])"),
-				controls: controls?.className,
+				controls: [
+					controls?.tagName,
+					controls?.className.endsWith(" min-w-48 flex-1"),
+					header?.childElementCount,
+				],
 				spacer: [spacer?.getAttribute("aria-hidden"), spacer?.className],
 				scroller: scroller?.className,
 				column: scroller?.firstElementChild?.className,
@@ -2841,14 +2889,15 @@ describe("SettingsDialog local tabs", () =>
 				frame: "flex h-full min-h-0 flex-1 flex-col pt-1",
 				header: [
 					"HEADER",
-					"mx-auto w-full max-w-4xl px-5 flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 max-md:pt-3",
+					"@container mx-auto w-full max-w-4xl px-5 flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 max-md:pt-3",
 				],
-				titleGroup:
-					"relative inline-flex h-8 w-fit shrink-0 items-stretch rounded-r6 bg-[var(--settings-segmented-track)] p-px font-sans",
+				// Upstream's Type filter wrapper (c76f00e40): its own full-width last row under a 43.75rem container.
+				titleGroup: "customize-type-filter flex shrink-0 @max-[43.75rem]:order-last @max-[43.75rem]:basis-full",
 				srTitle: '<h2 class="sr-only">Your plugins</h2>',
 				tablist: [],
 				visibleTitle: null,
-				controls: "ms-auto flex min-w-0 items-center justify-end gap-2",
+				// The search field grows to fill the row beside the Type filter; no Discover button follows it.
+				controls: ["DIV", true, 2],
 				spacer: ["true", "shrink-0 h-4"],
 				scroller: "relative -mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-1",
 				column: "mx-auto w-full max-w-4xl px-5 flex flex-1 flex-col",

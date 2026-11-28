@@ -201,6 +201,8 @@ const ALLOWLIST: Record<string, string> =
 	"cds-root":
 		"upstream's cds portal-root marker (`rx`); local cds tokens live on :root, so the wrapper needs no styles",
 	"cds-user-message-body": HOOK,
+	"customize-type-filter":
+		"upstream's unified Plugins Type filter wrapper marker; no shipped stylesheet rule targets it",
 	"df-chrome-btn": HOOK,
 	"df-compact-trigger": HOOK,
 	"df-family-stub": HOOK,
