@@ -918,7 +918,8 @@ function MoveHandle({tileId, title, host}: {tileId: TileId; title: string; host:
 		host.announceMove(move.position, move.total);
 	}
 
-	// Upstream names the handle for its tile ("Move Files") while the tooltip keeps the bare verb.
+	// Upstream names the handle for its tile while the tooltip keeps the bare verb: live 2026-11-23 "Move Chat",
+	// "Move Changes", "Move Files". Upstream has no Subagents tile, so "Move Subagents" follows the same rule.
 	const label = preview === null ? `Move ${title}` : PREVIEW_LABELS[preview.side];
 	// Upstream seats button.tiles-drag-handle straight in the corner row, after the toolbar, with no wrapper.
 	return (
