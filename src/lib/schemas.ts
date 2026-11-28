@@ -652,9 +652,13 @@ export const UserRecordSchema = z
 			// Revisit if it shows up on non-prompt records or differs from promptId.
 			turnPromptId: z.string().optional(),
 			// Epoch ms the prompt was sent (observed on task-notification prompts, a few ms before `timestamp`).
+			// Validated-only (decided 2026-11-28): the transcript already shows `timestamp`, a few ms later, and
+			// upstream's only `sentAtMs` (2026-11-28 bundle) is its own composer-send telemetry, not a record field.
 			sentAtMs: z.number().optional(),
 			// On a hook-feedback meta row (rowSource "hook"): marks the text as hook output, and the lead-in
 			// sentence the CLI shows before it.
+			// Validated-only (decided 2026-11-28): session-chat classifies these rows by `isMeta` like other hook
+			// feedback, and upstream reads neither field (2026-11-28 bundle).
 			hookText: z.boolean().optional(),
 			hookTextLead: z.string().optional(),
 			// Producer details for a queued notification, e.g. an Artifact watch that ended.
@@ -709,6 +713,7 @@ export const UserRecordSchema = z
 					{
 						messages: z.array(z.never()),
 						// The local session id and its claude.ai/code session the notifications belong to.
+						// Validated-only with `messages` above (decided 2026-11-28): they only say whose (empty) list it was.
 						session: z.string().optional(),
 						link: z.string().optional(),
 					},
@@ -1589,6 +1594,8 @@ const AutoModeExitAttachmentPayload = z
 			type: z.literal("auto_mode_exit"),
 			bashFirst: z.boolean().optional(),
 			steerOnly: z.boolean().optional(),
+			// Validated-only (decided 2026-11-28): a reminder-wording flag; the banner says "Auto mode exited"
+			// either way, and upstream reads no auto_mode_exit flags (2026-11-28 bundle).
 			finishExposedWork: z.boolean().optional(),
 		},
 	)
@@ -1931,12 +1938,16 @@ const SessionCronCarryAttachmentPayload = z
 							prompt: z.string(),
 							createdAt: z.number(),
 							recurring: z.boolean(),
+							// Validated-only (decided 2026-11-28): the banner lists cron + prompt; an expiry age adds nothing
+							// to read, and upstream renders no session_cron_carry attachment (2026-11-28 bundle).
 							maxAgeMs: z.number().optional(),
 						},
 					)
 					.strict(),
 			),
 			// Ids of carried tasks that ended (e.g. expired) in this session.
+			// Validated-only (decided 2026-11-28): opaque short ids of tasks that are no longer in `tasks`, so
+			// there is no prompt or cron to show for them.
 			ended: z.array(z.string()).optional(),
 		},
 	)
@@ -2429,9 +2440,14 @@ export const ContextMirrorFileSchema = z
 						isAutoCompactEnabled: z.boolean(),
 						apiUsage: ContextApiUsageSchema.nullable(),
 						// The model's display name, e.g. "Opus 5.5".
+						// Validated-only (decided 2026-11-28): upstream's context card (2026-11-28 bundle, ce96f5751 /
+						// c06cf64bb) reads only categories, mcpTools, memoryFiles, agents, rawMaxTokens and `model`, never
+						// modelLabel, isPersistedOffBox or messageBreakdown, so a Messages drill-down would be local-only UI.
+						// (messageBreakdown's sum does not match the Messages category row, e.g. 35k vs 19k on 2026-11-28.)
 						modelLabel: z.string().optional(),
 						isPersistedOffBox: z.boolean().optional(),
 						// Message-category token split, with per-tool and per-attachment-type subtotals.
+						// Validated-only: see modelLabel above. Revisit if upstream's card grows a Messages drill-down.
 						messageBreakdown: z
 							.object(
 								{
@@ -2902,7 +2918,8 @@ const DerivedFromRecordSchema = z
 							type: z.string(),
 							id: z.string(),
 							via: z.string(),
-							// Observed on via "subprocess": the parent session id that started this one.
+							// Observed on via "subprocess": equals the record's own `sessionId` (the session `id` started).
+							// Validated-only (decided 2026-11-28): it restates `sessionId`, so the banner's link to `id` says it all.
 							started: z.string().optional(),
 						},
 					)
@@ -2940,6 +2957,7 @@ const DataFlowEntrySchema = z
 						transport: z.string().optional(),
 						plugin_id_hash: z.string().optional(),
 						// The plugin that supplies the MCP server, e.g. "playwright@claude-plugins-official".
+						// Validated-only like the rest of the ledger (decided 2026-11-28).
 						plugin_id: z.string().optional(),
 						// Observed only as null so far, on claude_ai_connector servers.
 						directory_id: z.union([z.string(), z.null()]).optional(),
@@ -3464,6 +3482,7 @@ export const ApiRequestRecordSchema = z
 					.strict(),
 			),
 			requestDigest: z.string(),
+			// Validated-only like the rest of the API request log (decided 2026-11-28).
 			thread: ApiRequestThreadSchema.optional(),
 			echoWireToolInputs: z.boolean().optional(),
 		},
