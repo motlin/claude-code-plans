@@ -1,11 +1,12 @@
 import {BadgeCheck, type LucideIcon} from "lucide-react";
 import {Fragment, type ReactNode} from "react";
 import {Tooltip} from "../ui/tooltip";
-import {IconTile} from "./icon-tile";
+import {IconTile, type IconTileSize} from "./icon-tile";
 
 interface BaseListRowProps
 {
 	icon: LucideIcon;
+	iconSize?: IconTileSize;
 	title: string;
 	/** Leading source text, rendered as "<source> · <subtitle>". */
 	source?: string;
@@ -136,7 +137,18 @@ function HitText({
  */
 export function ListRow(props: ListRowProps)
 {
-	const {icon, title, source, subtitle, meta, actions, onView, testId = "customize-list-row"} = props;
+	const
+	{
+		icon,
+		iconSize = "md",
+		title,
+		source,
+		subtitle,
+		meta,
+		actions,
+		onView,
+		testId = "customize-list-row",
+	} = props;
 	// Comfortable trailing clusters: the hit row's is `gap-xs` (8), the resting row's `gap-lg` (28).
 	const trailingGap = props.variant === "hit" ? "gap-2" : "gap-7";
 	return (
@@ -153,7 +165,7 @@ export function ListRow(props: ListRowProps)
 				/>
 			)}
 			<div className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-4 [&_button]:pointer-events-auto">
-				<IconTile icon={icon} />
+				<IconTile icon={icon} size={iconSize} />
 				{props.variant === "hit" ? (
 					<HitText
 						title={title}

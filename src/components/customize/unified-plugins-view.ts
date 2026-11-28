@@ -43,6 +43,8 @@ export interface UnifiedPluginRow
 	kind: UnifiedPluginKind;
 	name: string;
 	description: string;
+	/** Upstream's contents summary ("1 agent and 2 skills"), the row's only meta line; null when it holds nothing. */
+	contains: string | null;
 	/** The detail the row opens; null for a claude.ai connector, which has no local detail. */
 	target: CustomizeTarget | null;
 }
@@ -118,6 +120,43 @@ const KINDS_FOR_TYPE: Record<UnifiedPluginsType, readonly UnifiedPluginKind[]> =
 	skills: ["skill"],
 };
 
+/** The component kinds local rows hold, in upstream's summary order (c698cb777: hook, monitor, agent, command, …, connector, skill). */
+const CONTENT_KINDS = [
+	["agent", "agents"],
+	["command", "commands"],
+	["connector", "connectors"],
+	["skill", "skills"],
+] as const;
+
+type ContentKind = (typeof CONTENT_KINDS)[number][0];
+
+const UNIT_LIST = new Intl.ListFormat(
+	"en",
+	{
+		type: "unit",
+		style: "short",
+	},
+);
+
+/** Upstream's contents phrase: each nonzero kind as "# kind(s)", the last joined with "and". */
+function containsSummary(counts: Partial<Record<ContentKind, number>>): string | null
+{
+	const phrases = CONTENT_KINDS.flatMap(([one, other]) =>
+	{
+		const count = counts[one] ?? 0;
+		return count > 0 ? [`${count} ${count === 1 ? one : other}`] : [];
+	});
+	const last = phrases.at(-1);
+	if (last === undefined) return null;
+	return phrases.length === 1 ? last : `${UNIT_LIST.format(phrases.slice(0, -1))} and ${last}`;
+}
+
+const ONE_CONNECTOR = containsSummary(
+	{
+		connector: 1,
+	},
+);
+
 interface SectionedRow
 {
 	section: UnifiedSection;
@@ -135,6 +174,7 @@ function allRows(data: UnifiedPluginsData): SectionedRow[]
 			kind: "connector",
 			name: server.name,
 			description: hostDescription(server),
+			contains: ONE_CONNECTOR,
 			target:
 			{
 				kind: "connector",
@@ -151,6 +191,7 @@ function allRows(data: UnifiedPluginsData): SectionedRow[]
 			kind: "connector",
 			name: connector.name,
 			description: "claude.ai connector",
+			contains: ONE_CONNECTOR,
 			target: null,
 		},
 	}));
@@ -166,6 +207,11 @@ function allRows(data: UnifiedPluginsData): SectionedRow[]
 				kind: "skill",
 				name: skill.name,
 				description: skill.description,
+				contains: containsSummary(
+					{
+						skill: 1,
+					},
+				),
 				target:
 				{
 					kind: "skill",
@@ -183,6 +229,11 @@ function allRows(data: UnifiedPluginsData): SectionedRow[]
 			kind: "skill",
 			name: command.invocation,
 			description: command.description,
+			contains: containsSummary(
+				{
+					command: 1,
+				},
+			),
 			target:
 			{
 				kind: "command",
@@ -200,6 +251,13 @@ function allRows(data: UnifiedPluginsData): SectionedRow[]
 			kind: "plugin",
 			name: plugin.name,
 			description: plugin.description,
+			contains: containsSummary(
+				{
+					agent: plugin.agents.length,
+					command: plugin.commands.length,
+					skill: plugin.skills.length,
+				},
+			),
 			target:
 			{
 				kind: "plugin",

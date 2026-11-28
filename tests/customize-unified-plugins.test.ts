@@ -48,6 +48,17 @@ function plugin(id: string, name: string, marketplace = "claude-plugins-official
 	};
 }
 
+function pluginFile(name: string, type: "agent" | "command" | "skill"): PluginInfoData["agents"][number]
+{
+	return {
+		filename: `${name}.md`,
+		name,
+		description: "",
+		type,
+		frontmatter: {},
+	};
+}
+
 const DATA: UnifiedPluginsData =
 {
 	skills: [
@@ -107,7 +118,20 @@ const DATA: UnifiedPluginsData =
 	],
 	plugins: [
 		plugin("frontend-design@official", "frontend-design"),
-		plugin("pr-review@motlin", "pr-review", "motlin-plugins"),
+		{
+			...plugin("pr-review@motlin", "pr-review", "motlin-plugins"),
+			agents: [pluginFile("reviewer", "agent")],
+			commands: [pluginFile("review", "command"), pluginFile("triage", "command")],
+			skills: ["lint", "style", "tests"].map((name) => (
+			{
+				dirname: name,
+				name,
+				description: "",
+				skillFile: pluginFile(name, "skill"),
+				references: [],
+				examples: [],
+			})),
+		},
 	],
 	// Custom commands list as Skill rows, as the retired dialog Skills list showed them.
 	commands: [
@@ -237,10 +261,11 @@ describe("unifiedPluginGroups", () =>
 			},
 		).flatMap((group) => group.rows);
 
-		expect(rows.map((row) => [row.key, row.description, row.target])).toStrictEqual([
+		expect(rows.map((row) => [row.key, row.description, row.contains, row.target])).toStrictEqual([
 			[
 				"connector:user:linear",
 				"linear.example.com",
+				"1 connector",
 				{
 					kind: "connector",
 					slug: toConnectorSlug("user:linear"),
@@ -249,6 +274,7 @@ describe("unifiedPluginGroups", () =>
 			[
 				"skill:project:beta",
 				"beta description",
+				"1 skill",
 				{
 					kind: "skill",
 					id: "project:beta",
@@ -258,6 +284,7 @@ describe("unifiedPluginGroups", () =>
 			[
 				"connector:project:old",
 				"old.example.com",
+				"1 connector",
 				{
 					kind: "connector",
 					slug: toConnectorSlug("project:old"),
@@ -266,6 +293,7 @@ describe("unifiedPluginGroups", () =>
 			[
 				"command:global:deploy.md",
 				"Ship the web app.",
+				"1 command",
 				{
 					kind: "command",
 					source: "global",
@@ -275,6 +303,7 @@ describe("unifiedPluginGroups", () =>
 			[
 				"skill:personal:alpha",
 				"alpha description",
+				"1 skill",
 				{
 					kind: "skill",
 					id: "personal:alpha",
@@ -284,6 +313,7 @@ describe("unifiedPluginGroups", () =>
 			[
 				"connector:user:gmail-mcp",
 				"gmail-mcp.example.com",
+				"1 connector",
 				{
 					kind: "connector",
 					slug: toConnectorSlug("user:gmail-mcp"),
@@ -292,16 +322,18 @@ describe("unifiedPluginGroups", () =>
 			[
 				"plugin:frontend-design@official",
 				"frontend-design description",
+				null,
 				{
 					kind: "plugin",
 					id: "frontend-design@official",
 					tab: "overview",
 				},
 			],
-			["claude-ai:claude.ai Gmail", "claude.ai connector", null],
+			["claude-ai:claude.ai Gmail", "claude.ai connector", "1 connector", null],
 			[
 				"plugin:pr-review@motlin",
 				"pr-review description",
+				"1 agent, 2 commands and 3 skills",
 				{
 					kind: "plugin",
 					id: "pr-review@motlin",

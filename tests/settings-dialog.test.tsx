@@ -1443,7 +1443,38 @@ describe("SettingsDialog at phone width", () =>
 				},
 			]);
 			queryClient.setQueryData(customizeClaudeAiConnectorsQueryOptions.queryKey, []);
-			queryClient.setQueryData(pluginsQueryOptions.queryKey, []);
+			const file = (name: string, type: "agent" | "skill") => (
+			{
+				filename: `${name}.md`,
+				name,
+				description: "",
+				type,
+				frontmatter: {},
+			});
+			const pluginSkill = (name: string) => (
+			{
+				dirname: name,
+				name,
+				description: "",
+				skillFile: file(name, "skill"),
+				references: [],
+				examples: [],
+			});
+			queryClient.setQueryData(pluginsQueryOptions.queryKey, [
+				{
+					id: "frontend-design@claude-plugins-official",
+					name: "frontend-design",
+					version: "1.0.0",
+					versionKind: "release",
+					description: "Design frontends",
+					author: "Anthropic",
+					marketplace: "claude-plugins-official",
+					installPath: "/plugins/frontend-design",
+					agents: [file("reviewer", "agent")],
+					commands: [],
+					skills: [pluginSkill("layout"), pluginSkill("color")],
+				},
+			]);
 			queryClient.setQueryData(
 				customizeSettingsTogglesQueryOptions.queryKey,
 				{
@@ -1497,7 +1528,22 @@ describe("SettingsDialog at phone width", () =>
 			]),
 		});
 
-		expect(page()).toStrictEqual(
+		expect(
+			{
+				...page(),
+				// Upstream (c9065ba93 `R()` with unifiedPluginsUi): no kind word or description, only the contents
+				// summary, on a 28px tile with an 18px glyph.
+				rows: [...dialog.querySelectorAll("[data-testid='customize-list-row']")].map((row) => [
+					row.querySelector("span.font-medium")?.textContent,
+					row.querySelector("span.text-footnote")?.textContent ?? null,
+					row.querySelector("[data-testid='customize-icon-tile']")?.className.includes("size-7"),
+					row
+						.querySelector("[data-testid='customize-icon-tile'] svg")
+						?.getAttribute("class")
+						?.includes("size-[18px]"),
+				]),
+			},
+		).toStrictEqual(
 			{
 				hash: "1:settings/plugins/yours",
 				current: ["Plugins"],
@@ -1508,6 +1554,12 @@ describe("SettingsDialog at phone width", () =>
 				groups: [
 					["Needs attention", ["View linear"]],
 					["Created by you", ["View alpha"]],
+					["From Anthropic & Partners", ["View frontend-design"]],
+				],
+				rows: [
+					["linear", "1 connector", true, true],
+					["alpha", "1 skill", true, true],
+					["frontend-design", "1 agent and 2 skills", true, true],
 				],
 			},
 		);
@@ -1632,6 +1684,7 @@ describe("SettingsDialog at phone width", () =>
 					groups: [
 						["Needs attention", ["View linear"]],
 						["Created by you", ["View alpha"]],
+						["From Anthropic & Partners", ["View frontend-design"]],
 					],
 				},
 			);
@@ -2575,7 +2628,7 @@ describe("SettingsDialog local tabs", () =>
 				},
 			).toStrictEqual(
 				{
-					text: "/deploySkill·Ship the web app.",
+					text: "/deploy1 command",
 					location:
 					{
 						pathname: "/",

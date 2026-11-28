@@ -2669,7 +2669,8 @@ describe("unified search hit rows", () =>
 			"hover:bg-fill-ghost-hover",
 			"[&:has(>div_button:hover)]:bg-transparent",
 		];
-		const TILE = ["size-9", "rounded-r6", "border-border", "bg-surface-0", "text-muted-as-secondary"];
+		// The unified Plugins page uses upstream's 28px tile (c9065ba93).
+		const TILE = ["size-7", "rounded-r6", "border-border", "bg-surface-0", "text-muted-as-secondary"];
 
 		expect(
 			{

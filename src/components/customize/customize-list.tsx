@@ -1,5 +1,6 @@
 import type {LucideIcon} from "lucide-react";
 import type {ReactNode} from "react";
+import type {IconTileSize} from "./icon-tile";
 import {ListRow} from "./list-row";
 import {SectionHeader} from "./section-header";
 
@@ -7,8 +8,8 @@ interface CustomizeListItem
 {
 	key: string;
 	title: string;
-	source: string;
-	subtitle: string;
+	source?: string;
+	subtitle?: string;
 	meta?: ReactNode;
 	actions?: ReactNode;
 	onView?: () => void;
@@ -27,11 +28,13 @@ interface CustomizeListProps
 {
 	groups: readonly CustomizeListGroup[];
 	icon: LucideIcon;
+	/** The rows' icon tile; the unified Plugins page uses upstream's 28px tile. */
+	iconSize?: IconTileSize;
 	empty: ReactNode;
 }
 
 /** One `<section>` per group, each a SectionHeader + Counter over its ListRows. */
-export function CustomizeList({groups, icon, empty}: CustomizeListProps): ReactNode
+export function CustomizeList({groups, icon, iconSize = "md", empty}: CustomizeListProps): ReactNode
 {
 	const visible = groups.filter((group) => group.items.length > 0);
 	if (visible.length === 0) return empty;
@@ -45,9 +48,20 @@ export function CustomizeList({groups, icon, empty}: CustomizeListProps): ReactN
 						<ListRow
 							key={item.key}
 							icon={item.icon ?? icon}
+							iconSize={iconSize}
 							title={item.title}
-							source={item.source}
-							subtitle={item.subtitle}
+							{...(item.source === undefined
+								? {}
+								:
+									{
+										source: item.source,
+									})}
+							{...(item.subtitle === undefined
+								? {}
+								:
+									{
+										subtitle: item.subtitle,
+									})}
 							{...(item.meta === undefined
 								? {}
 								:

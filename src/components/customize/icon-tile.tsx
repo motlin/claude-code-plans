@@ -2,6 +2,8 @@ import type {LucideIcon} from "lucide-react";
 
 const SIZE_CLASS =
 {
+	/** The unified Plugins page's rows (c9065ba93): 28px tile, radius 8. */
+	sm: "size-7 rounded-r6",
 	/** List rows: 36px tile, radius 8. */
 	md: "size-9 rounded-r6",
 	/** Discover cards: 48px tile, radius 8. */
@@ -10,18 +12,21 @@ const SIZE_CLASS =
 	lg: "size-11 rounded-card",
 } as const;
 
-/** Upstream's glyph is 20px everywhere but the Discover card, which uses 26px. */
+/** Upstream's glyph is 20px everywhere but the Discover card (26px) and the unified Plugins rows (18px). */
 const GLYPH_CLASS =
 {
+	sm: "size-[18px]",
 	md: "size-5",
 	card: "size-[26px]",
 	lg: "size-5",
 } as const satisfies Record<keyof typeof SIZE_CLASS, string>;
 
+export type IconTileSize = keyof typeof SIZE_CLASS;
+
 interface IconTileProps
 {
 	icon: LucideIcon;
-	size?: keyof typeof SIZE_CLASS;
+	size?: IconTileSize;
 }
 
 /** Upstream `tabbed-list-icon-tile`: bordered surface-0 square holding a 20px glyph. */

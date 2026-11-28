@@ -45,13 +45,6 @@ const DISCOVER: CustomizeTarget =
 const BROWSE_LINK_CLASS =
 	"underline underline-offset-[3px] decoration-[color-mix(in_srgb,currentColor,transparent_60%)] hover:decoration-current focus-visible:outline-hidden focus-visible:shadow-focus rounded-sm";
 
-const KIND_WORDS: Record<UnifiedPluginKind, string> =
-{
-	connector: "Connector",
-	skill: "Skill",
-	plugin: "Plugin",
-};
-
 /**
  * Upstream's unified plugins UI at `#settings/plugins/yours`: one "Your plugins" page listing connectors,
  * skills and plugins together under Needs attention and source sections (In this project, Created by you, …), narrowed by a Type filter
@@ -129,6 +122,7 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 			<>
 				<CustomizeList
 					icon={Puzzle}
+					iconSize="sm"
 					groups={groups.map((group) => (
 					{
 						key: group.key,
@@ -137,8 +131,13 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 						{
 							key: row.key,
 							title: row.name,
-							source: KIND_WORDS[row.kind],
-							subtitle: row.description,
+							// Upstream (c9065ba93 `R()` with unifiedPluginsUi): the contents summary replaces the kind word and description.
+							...(row.contains === null
+								? {}
+								:
+									{
+										subtitle: row.contains,
+									}),
 							icon: KIND_ICONS[row.kind],
 							...(row.target === null
 								? {}
