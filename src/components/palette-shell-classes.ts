@@ -10,7 +10,8 @@ export const PALETTE_DIVIDER_CLASS =
 /**
  * The footer row's height with the live footer's view hint (`ViewHint` in command-palette): its (1.25rem - 1lh)
  * padding around the 1em + 6px caption keycap, 21px at 12/17. The loading skeleton's footers use it so the card
- * doesn't grow 1px at the handoff (42px Search footer, 31px Compose footer).
+ * doesn't grow 1px at the handoff (42px Search footer, 31px Compose footer). Without the hint (a phone-latched open,
+ * where Compose is unavailable) upstream's row is its 20px `min-h-5` and the skeleton keeps `h-5` (41px Search footer).
  */
 export const PALETTE_FOOTER_ROW_HEIGHT = "text-caption h-[calc(1.25rem-1lh+1em+6px)]";
 

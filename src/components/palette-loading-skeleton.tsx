@@ -52,9 +52,17 @@ function Group({title, rows, offset}: {title: number; rows: number; offset: numb
  * the palette card while the palette module downloads. Compose is the 108px inset-field box and a 2-bar footer;
  * Search is the header, type-tabs strip, hairline, 440px empty-view body and a 3-bar footer (about the settled card).
  * Upstream's `h-control` is 28px (`h-7` here: local `--cds-h-control` is 2rem). The hairline is upstream's
- * `--cds-border-line-muted`; the footer border stays on `border-border`.
+ * `--cds-border-line-muted`; the footer border stays on `border-border`. The footers match the live row: as tall as
+ * its 21px view hint, or upstream's 20px `h-5` on a phone-latched open, whose live footer drops the Compose hint.
  */
-export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVariant})
+export function PaletteLoadingSkeleton({
+	variant,
+	viewHint,
+}: {
+	variant: PaletteLoadingVariant;
+	/** Whether the live footer will show its Compose Tab hint; false on a phone-latched open. */
+	viewHint: boolean;
+})
 {
 	return (
 		<div
@@ -118,7 +126,7 @@ export function PaletteLoadingSkeleton({variant}: {variant: PaletteLoadingVarian
 					</div>
 					<div
 						aria-hidden="true"
-						className={`box-content flex ${PALETTE_FOOTER_ROW_HEIGHT} flex-shrink-0 items-center gap-5 bg-surface-popover py-2.5 ps-6 pe-4 max-sm:vh-max-420:py-1.5 border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border pointer-coarse:hidden`}
+						className={`box-content flex ${viewHint ? PALETTE_FOOTER_ROW_HEIGHT : "h-5"} flex-shrink-0 items-center gap-5 bg-surface-popover py-2.5 ps-6 pe-4 max-sm:vh-max-420:py-1.5 border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border pointer-coarse:hidden`}
 					>
 						{bar(64, 10)}
 						{bar(72, 10)}

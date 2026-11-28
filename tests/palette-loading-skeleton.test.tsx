@@ -71,9 +71,9 @@ function group(title: number, rows: number, offset: number): Shape
 	]);
 }
 
-function view(variant: "compose" | "search")
+function view(variant: "compose" | "search", viewHint = true)
 {
-	const {container} = render(<PaletteLoadingSkeleton variant={variant} />);
+	const {container} = render(<PaletteLoadingSkeleton variant={variant} viewHint={viewHint} />);
 	const root = container.firstElementChild;
 	if (root === null) throw new Error("no skeleton");
 	return {
@@ -111,6 +111,16 @@ describe("palette loading skeleton (upstream v8)", () =>
 				]),
 				bars: ["144pxx14px", "56pxx10px", "120pxx10px"],
 			},
+		);
+	});
+
+	it("keeps upstream's 41px h-5 Search footer row when a phone-latched open has no Compose view hint, like the live min-h-5 row", () =>
+	{
+		expect(view("search", false).tree.kids.at(-1)).toStrictEqual(
+			node(
+				"box-content flex h-5 flex-shrink-0 items-center gap-5 bg-surface-popover py-2.5 ps-6 pe-4 max-sm:vh-max-420:py-1.5 border-t-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-border pointer-coarse:hidden",
+				[bar(64, 10), bar(72, 10), bar(88, 10)],
+			),
 		);
 	});
 

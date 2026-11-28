@@ -90,7 +90,7 @@ export function PaletteLoadingShell({
 					<div
 						className={`relative overflow-hidden border-[0.5px] border-strong bg-surface-popover shadow-2xl ${PALETTE_RADIUS}`}
 					>
-						<PaletteLoadingSkeleton variant={paletteLoadingVariant(mode, phone)} />
+						<PaletteLoadingSkeleton variant={paletteLoadingVariant(mode, phone)} viewHint={!phone} />
 					</div>
 				</DialogPopup>
 			</Dialog.Portal>
