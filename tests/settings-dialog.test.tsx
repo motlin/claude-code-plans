@@ -1507,7 +1507,7 @@ describe("SettingsDialog at phone width", () =>
 				field: "Filter your plugins",
 				groups: [
 					["Needs attention", ["View linear"]],
-					["Active", ["View alpha"]],
+					["Created by you", ["View alpha"]],
 				],
 			},
 		);
@@ -1520,7 +1520,7 @@ describe("SettingsDialog at phone width", () =>
 				},
 			),
 		);
-		expect(page().groups).toStrictEqual([["Active", ["View alpha"]]]);
+		expect(page().groups).toStrictEqual([["Created by you", ["View alpha"]]]);
 
 		fireEvent.click(
 			within(type).getByRole(

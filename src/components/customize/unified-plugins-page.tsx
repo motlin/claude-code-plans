@@ -5,7 +5,6 @@ import
 {
 	customizeClaudeAiConnectorsQueryOptions,
 	customizeMcpServersQueryOptions,
-	customizeSettingsTogglesQueryOptions,
 	customizeSkillsQueryOptions,
 } from "../../lib/api/customize";
 import {pluginsQueryOptions, userCommandsQueryOptions} from "../../lib/api/plugins";
@@ -46,7 +45,7 @@ const KIND_WORDS: Record<UnifiedPluginKind, string> =
 
 /**
  * Upstream's unified plugins UI at `#settings/plugins/yours`: one "Your plugins" page listing connectors,
- * skills and plugins together by state (Needs attention, Active, Not active), narrowed by a Type filter
+ * skills and plugins together under Needs attention and source sections (In this project, Created by you, …), narrowed by a Type filter
  * (All / Connectors / Skills) and a "Filter your plugins" field. Rows open the existing Customize details.
  */
 export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: (q: string) => void})
@@ -57,7 +56,6 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 	const servers = useQuery(customizeMcpServersQueryOptions);
 	const claudeAi = useQuery(customizeClaudeAiConnectorsQueryOptions);
 	const plugins = useQuery(pluginsQueryOptions);
-	const toggles = useQuery(customizeSettingsTogglesQueryOptions);
 	const commands = useQuery(userCommandsQueryOptions);
 	const openDiscover = () =>
 	{
@@ -82,7 +80,6 @@ export function UnifiedPluginsPage({q, onQChange: setQ}: {q: string; onQChange: 
 					claudeAi: claudeAi.data ?? [],
 					plugins: plugins.data,
 					commands: commands.data ?? [],
-					toggles: toggles.data,
 				}
 			: null;
 	// A required read that failed with nothing cached would otherwise leave the skeleton up for good.

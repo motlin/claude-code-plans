@@ -1,12 +1,12 @@
 import
 {
 	type ClaudeAiConnectorSummary,
-	isPluginEnabled,
+	type McpScope,
 	type McpServerSummary,
-	type SettingsToggleState,
 	type SkillSummary,
 } from "../../lib/api/customize";
 import type {PluginInfoData, UserCommandGroupData} from "../../lib/api/plugins";
+import {isOfficialMarketplace} from "../../lib/marketplace-labels";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
 import {hostDescription} from "../../lib/customize/session-mcp-rows";
 import type {CustomizeTarget} from "./customize-navigation";
@@ -47,11 +47,15 @@ export interface UnifiedPluginRow
 	target: CustomizeTarget | null;
 }
 
-type UnifiedState = "attention" | "active" | "inactive";
+/**
+ * Upstream's sections: Needs attention, then one per source. Upstream also has From your organization and
+ * Shared with you, which have no local data.
+ */
+type UnifiedSection = "attention" | "project" | "createdByYou" | "anthropic" | "marketplaces";
 
 export interface UnifiedPluginGroup
 {
-	key: UnifiedState;
+	key: UnifiedSection;
 	title: string;
 	rows: UnifiedPluginRow[];
 }
@@ -64,13 +68,11 @@ export interface UnifiedPluginsData
 	plugins: readonly PluginInfoData[];
 	/** Custom commands (~/.claude/commands, project commands), listed as Skill rows. */
 	commands: readonly UserCommandGroupData[];
-	/** Absent until loaded: every plugin then counts as enabled. */
-	toggles: SettingsToggleState | undefined;
 }
 
 const GROUPS: readonly
 {
-	key: UnifiedState;
+	key: UnifiedSection;
 	title: string;
 }[] = [
 	{
@@ -78,14 +80,36 @@ const GROUPS: readonly
 		title: "Needs attention",
 	},
 	{
-		key: "active",
-		title: "Active",
+		key: "project",
+		title: "In this project",
 	},
 	{
-		key: "inactive",
-		title: "Not active",
+		key: "createdByYou",
+		title: "Created by you",
+	},
+	{
+		key: "anthropic",
+		title: "From Anthropic & Partners",
+	},
+	{
+		key: "marketplaces",
+		title: "From marketplaces you added",
 	},
 ];
+
+/** A local-scope server lives in one project's ~/.claude.json entry; a plugin's server came from its marketplace. */
+const SERVER_SECTIONS: Record<McpScope, UnifiedSection> =
+{
+	user: "createdByYou",
+	local: "project",
+	project: "project",
+	plugin: "marketplaces",
+};
+
+function marketplaceSection(marketplace: string): UnifiedSection
+{
+	return isOfficialMarketplace(marketplace) ? "anthropic" : "marketplaces";
+}
 
 const KINDS_FOR_TYPE: Record<UnifiedPluginsType, readonly UnifiedPluginKind[]> =
 {
@@ -94,17 +118,17 @@ const KINDS_FOR_TYPE: Record<UnifiedPluginsType, readonly UnifiedPluginKind[]> =
 	skills: ["skill"],
 };
 
-interface StatedRow
+interface SectionedRow
 {
-	state: UnifiedState;
+	section: UnifiedSection;
 	row: UnifiedPluginRow;
 }
 
-function allRows(data: UnifiedPluginsData): StatedRow[]
+function allRows(data: UnifiedPluginsData): SectionedRow[]
 {
-	const servers = data.servers.map((server): StatedRow => (
+	const servers = data.servers.map((server): SectionedRow => (
 	{
-		state: server.needsAuth ? "attention" : server.enabled ? "active" : "inactive",
+		section: server.needsAuth ? "attention" : SERVER_SECTIONS[server.scope],
 		row:
 		{
 			key: `connector:${server.id}`,
@@ -118,9 +142,9 @@ function allRows(data: UnifiedPluginsData): StatedRow[]
 			},
 		},
 	}));
-	const claudeAi = data.claudeAi.map((connector): StatedRow => (
+	const claudeAi = data.claudeAi.map((connector): SectionedRow => (
 	{
-		state: "active",
+		section: "anthropic",
 		row:
 		{
 			key: `claude-ai:${connector.key}`,
@@ -133,9 +157,9 @@ function allRows(data: UnifiedPluginsData): StatedRow[]
 	// A plugin's skills belong to its plugin row, as upstream lists them.
 	const skills = data.skills
 		.filter((skill) => skill.source !== "plugin")
-		.map((skill): StatedRow => (
+		.map((skill): SectionedRow => (
 		{
-			state: skill.enabled ? "active" : "inactive",
+			section: skill.source === "project" ? "project" : "createdByYou",
 			row:
 			{
 				key: `skill:${skill.id}`,
@@ -150,9 +174,9 @@ function allRows(data: UnifiedPluginsData): StatedRow[]
 				},
 			},
 		}));
-	const commands = commandRows(data.commands, "all", undefined).map((command): StatedRow => (
+	const commands = commandRows(data.commands, "all", undefined).map((command): SectionedRow => (
 	{
-		state: "active",
+		section: command.source === "global" ? "createdByYou" : "project",
 		row:
 		{
 			key: `command:${command.key}`,
@@ -167,9 +191,9 @@ function allRows(data: UnifiedPluginsData): StatedRow[]
 			},
 		},
 	}));
-	const plugins = data.plugins.map((plugin): StatedRow => (
+	const plugins = data.plugins.map((plugin): SectionedRow => (
 	{
-		state: data.toggles === undefined || isPluginEnabled(data.toggles, plugin.id) ? "active" : "inactive",
+		section: marketplaceSection(plugin.marketplace),
 		row:
 		{
 			key: `plugin:${plugin.id}`,
@@ -187,7 +211,10 @@ function allRows(data: UnifiedPluginsData): StatedRow[]
 	return [...servers, ...claudeAi, ...skills, ...commands, ...plugins];
 }
 
-/** The unified page's rows by state (Needs attention, Active, Not active), each by name; empty groups dropped. */
+/**
+ * The unified page's rows by section (Needs attention, then by source), each by name; empty groups dropped.
+ * A disabled row stays in its source section, as upstream lists it.
+ */
 export function unifiedPluginGroups(
 	data: UnifiedPluginsData,
 	filter:
@@ -205,7 +232,7 @@ export function unifiedPluginGroups(
 	{
 		...group,
 		rows: rows
-			.filter((row) => row.state === group.key)
+			.filter((row) => row.section === group.key)
 			.map((row) => row.row)
 			.toSorted((a, b) => a.name.localeCompare(b.name)),
 	})).filter((group) => group.rows.length > 0);

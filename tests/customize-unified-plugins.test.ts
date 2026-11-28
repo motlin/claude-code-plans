@@ -31,7 +31,7 @@ function server(overrides: Partial<McpServerSummary> & Pick<McpServerSummary, "i
 	};
 }
 
-function plugin(id: string, name: string): PluginInfoData
+function plugin(id: string, name: string, marketplace = "claude-plugins-official"): PluginInfoData
 {
 	return {
 		id,
@@ -40,7 +40,7 @@ function plugin(id: string, name: string): PluginInfoData
 		versionKind: "release",
 		description: `${name} description`,
 		author: "Anthropic",
-		marketplace: "claude-plugins-official",
+		marketplace,
 		installPath: `/plugins/${name}`,
 		agents: [],
 		commands: [],
@@ -91,8 +91,9 @@ const DATA: UnifiedPluginsData =
 		),
 		server(
 			{
-				id: "user:old",
+				id: "project:old",
 				name: "old",
+				scope: "project",
 				enabled: false,
 			},
 		),
@@ -104,7 +105,10 @@ const DATA: UnifiedPluginsData =
 			tools: [],
 		},
 	],
-	plugins: [plugin("frontend-design@official", "frontend-design"), plugin("pr-review@official", "pr-review")],
+	plugins: [
+		plugin("frontend-design@official", "frontend-design"),
+		plugin("pr-review@motlin", "pr-review", "motlin-plugins"),
+	],
 	// Custom commands list as Skill rows, as the retired dialog Skills list showed them.
 	commands: [
 		{
@@ -121,15 +125,6 @@ const DATA: UnifiedPluginsData =
 			],
 		},
 	],
-	toggles:
-	{
-		mtimeMs: null,
-		skillOverrides: {},
-		enabledPlugins:
-		{
-			"pr-review@official": false,
-		},
-	},
 };
 
 function names(groups: ReturnType<typeof unifiedPluginGroups>)
@@ -139,7 +134,7 @@ function names(groups: ReturnType<typeof unifiedPluginGroups>)
 
 describe("unifiedPluginGroups", () =>
 {
-	it("mixes connectors, skills and plugins into Needs attention, Active and Not active, each by name", () =>
+	it("mixes connectors, skills and plugins into Needs attention and source sections, disabled rows included, each by name", () =>
 	{
 		expect(
 			names(
@@ -153,11 +148,10 @@ describe("unifiedPluginGroups", () =>
 			),
 		).toStrictEqual([
 			["Needs attention", ["connector:linear"]],
-			[
-				"Active",
-				["skill:/deploy", "skill:alpha", "plugin:frontend-design", "connector:Gmail", "connector:gmail-mcp"],
-			],
-			["Not active", ["skill:beta", "connector:old", "plugin:pr-review"]],
+			["In this project", ["skill:beta", "connector:old"]],
+			["Created by you", ["skill:/deploy", "skill:alpha", "connector:gmail-mcp"]],
+			["From Anthropic & Partners", ["plugin:frontend-design", "connector:Gmail"]],
+			["From marketplaces you added", ["plugin:pr-review"]],
 		]);
 	});
 
@@ -215,15 +209,19 @@ describe("unifiedPluginGroups", () =>
 			{
 				connectors: [
 					["Needs attention", ["connector:linear"]],
-					["Active", ["connector:Gmail", "connector:gmail-mcp"]],
-					["Not active", ["connector:old"]],
+					["In this project", ["connector:old"]],
+					["Created by you", ["connector:gmail-mcp"]],
+					["From Anthropic & Partners", ["connector:Gmail"]],
 				],
 				skills: [
-					["Active", ["skill:/deploy", "skill:alpha"]],
-					["Not active", ["skill:beta"]],
+					["In this project", ["skill:beta"]],
+					["Created by you", ["skill:/deploy", "skill:alpha"]],
 				],
-				text: [["Active", ["connector:Gmail", "connector:gmail-mcp"]]],
-				description: [["Not active", ["plugin:pr-review"]]],
+				text: [
+					["Created by you", ["connector:gmail-mcp"]],
+					["From Anthropic & Partners", ["connector:Gmail"]],
+				],
+				description: [["From marketplaces you added", ["plugin:pr-review"]]],
 				none: [],
 			},
 		);
@@ -249,6 +247,23 @@ describe("unifiedPluginGroups", () =>
 				},
 			],
 			[
+				"skill:project:beta",
+				"beta description",
+				{
+					kind: "skill",
+					id: "project:beta",
+					tab: "overview",
+				},
+			],
+			[
+				"connector:project:old",
+				"old.example.com",
+				{
+					kind: "connector",
+					slug: toConnectorSlug("project:old"),
+				},
+			],
+			[
 				"command:global:deploy.md",
 				"Ship the web app.",
 				{
@@ -267,6 +282,14 @@ describe("unifiedPluginGroups", () =>
 				},
 			],
 			[
+				"connector:user:gmail-mcp",
+				"gmail-mcp.example.com",
+				{
+					kind: "connector",
+					slug: toConnectorSlug("user:gmail-mcp"),
+				},
+			],
+			[
 				"plugin:frontend-design@official",
 				"frontend-design description",
 				{
@@ -277,36 +300,11 @@ describe("unifiedPluginGroups", () =>
 			],
 			["claude-ai:claude.ai Gmail", "claude.ai connector", null],
 			[
-				"connector:user:gmail-mcp",
-				"gmail-mcp.example.com",
-				{
-					kind: "connector",
-					slug: toConnectorSlug("user:gmail-mcp"),
-				},
-			],
-			[
-				"skill:project:beta",
-				"beta description",
-				{
-					kind: "skill",
-					id: "project:beta",
-					tab: "overview",
-				},
-			],
-			[
-				"connector:user:old",
-				"old.example.com",
-				{
-					kind: "connector",
-					slug: toConnectorSlug("user:old"),
-				},
-			],
-			[
-				"plugin:pr-review@official",
+				"plugin:pr-review@motlin",
 				"pr-review description",
 				{
 					kind: "plugin",
-					id: "pr-review@official",
+					id: "pr-review@motlin",
 					tab: "overview",
 				},
 			],
