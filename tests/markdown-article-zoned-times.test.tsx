@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-isolate: asserts the first paint before the zoned-time parser loads, which a file sharing its module graph can load first.
 
 import {cleanup, render, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
