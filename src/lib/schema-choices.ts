@@ -57,6 +57,7 @@ import type
 	ClassifierArtifactPublishEnvSchema,
 	ClassifierArtifactShareModeSchema,
 	ClassifierArtifactShareRoleSchema,
+	ApiRequestThreadSchema,
 	AskUserQuestionTimeoutSchema,
 	ClaudeSettingsSchema,
 	ContentBlockSchema,
@@ -200,12 +201,13 @@ const queueOriginSourceLabels =
 	"artifact-watch-lifecycle": "Artifact watch",
 } satisfies Record<z.infer<typeof QueueOriginSourceSchema>, string>;
 
-/** Validated-only (decided 2026-11-24): upstream never reads `rowSource` (2026-11-23 bundle), and every "harness" row on disk is an `isMeta: true` user row, which session-chat already classifies by `isMeta`, so the value adds nothing the transcript lacks. "local" (appeared later on 2026-11-24) marks `<bash-input>` rows from ! mode, which session-chat already classifies by their tag. */
+/** Validated-only (decided 2026-11-24): upstream never reads `rowSource` (2026-11-23 bundle), and every "harness" row on disk is an `isMeta: true` user row, which session-chat already classifies by `isMeta`, so the value adds nothing the transcript lacks. "local" (appeared later on 2026-11-24) marks `<bash-input>` rows from ! mode, which session-chat already classifies by their tag. "hook" (2026-11-25) marks `isMeta: true` stop-hook feedback rows, also classified by `isMeta`. */
 const rowSourceLabels =
 {
 	recorded: "Recorded",
 	harness: "Harness",
 	local: "Local",
+	hook: "Hook",
 } satisfies Record<z.infer<typeof RowSourceSchema>, string>;
 
 const historySuppressionCauseLabels =
@@ -1260,6 +1262,13 @@ const apiRequestBlobContentBlockVariants =
 } satisfies Record<z.infer<typeof ApiRequestBlobContentBlockSchema>["type"], true>;
 
 /** Not consumed yet — the API request log is only validated. */
+const apiRequestThreadVariants =
+{
+	create: true,
+	continue: true,
+} satisfies Record<z.infer<typeof ApiRequestThreadSchema>["type"], true>;
+
+/** Not consumed yet — the API request log is only validated. */
 const toolAdditionToolVariants =
 {
 	tool_definition: true,
@@ -1991,6 +2000,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	"JsonlRecordSchema.<api-request-blob>.message.content|1[]": apiRequestBlobContentBlockVariants,
 	"JsonlRecordSchema.<api-request-blob>.message.content|1[].<tool_addition>.tool": toolAdditionToolVariants,
 	"JsonlRecordSchema.<api-request-blob>.message.role": apiRequestBlobRoleLabels,
+	"JsonlRecordSchema.<api-request>.thread": apiRequestThreadVariants,
 	"FileEditToolUseResultSchema|0.type": writeToolUseResultTypeLabels,
 	"GitOperationSchema.commit.kind": gitCommitKindLabels,
 	"GitOperationSchema.branch.action": gitBranchActionLabels,

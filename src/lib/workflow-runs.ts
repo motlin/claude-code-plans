@@ -139,6 +139,8 @@ export const WorkflowAgentMetaSchema = z.strictObject(
 		model: z.string().optional(),
 		pickedEffortModel: z.string().optional(),
 		inWorkflowRun: z.boolean().optional(),
+		/** Observed only as true: the agent was launched without naming a model. */
+		modelNotNamed: z.boolean().optional(),
 	},
 );
 

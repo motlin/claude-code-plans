@@ -354,7 +354,7 @@ export const QueueOriginKindSchema = z.enum(["task-notification"]);
 /** `queueOrigin.source` on user records: the background producer behind a queued notification. */
 export const QueueOriginSourceSchema = z.enum(["artifact-watch-lifecycle"]);
 /** `rowSource` on user records and queued_command attachments: how the row was written. */
-export const RowSourceSchema = z.enum(["recorded", "harness", "local"]);
+export const RowSourceSchema = z.enum(["recorded", "harness", "local", "hook"]);
 
 export const PermissionDecisionDecisionSchema = z.enum(["accept", "reject"]);
 export const PermissionDecisionSourceSchema = z.enum([
@@ -651,6 +651,12 @@ export const UserRecordSchema = z
 			// record's own promptId, so it cannot attribute anything the transcript's prompt grouping doesn't already.
 			// Revisit if it shows up on non-prompt records or differs from promptId.
 			turnPromptId: z.string().optional(),
+			// Epoch ms the prompt was sent (observed on task-notification prompts, a few ms before `timestamp`).
+			sentAtMs: z.number().optional(),
+			// On a hook-feedback meta row (rowSource "hook"): marks the text as hook output, and the lead-in
+			// sentence the CLI shows before it.
+			hookText: z.boolean().optional(),
+			hookTextLead: z.string().optional(),
 			// Producer details for a queued notification, e.g. an Artifact watch that ended.
 			queueOrigin: z
 				.object(
@@ -702,6 +708,9 @@ export const UserRecordSchema = z
 				.object(
 					{
 						messages: z.array(z.never()),
+						// The local session id and its claude.ai/code session the notifications belong to.
+						session: z.string().optional(),
+						link: z.string().optional(),
 					},
 				)
 				.strict()
@@ -1580,6 +1589,7 @@ const AutoModeExitAttachmentPayload = z
 			type: z.literal("auto_mode_exit"),
 			bashFirst: z.boolean().optional(),
 			steerOnly: z.boolean().optional(),
+			finishExposedWork: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -1921,10 +1931,13 @@ const SessionCronCarryAttachmentPayload = z
 							prompt: z.string(),
 							createdAt: z.number(),
 							recurring: z.boolean(),
+							maxAgeMs: z.number().optional(),
 						},
 					)
 					.strict(),
 			),
+			// Ids of carried tasks that ended (e.g. expired) in this session.
+			ended: z.array(z.string()).optional(),
 		},
 	)
 	.strict();
@@ -2415,6 +2428,45 @@ export const ContextMirrorFileSchema = z
 						autoCompactThreshold: z.number().optional(),
 						isAutoCompactEnabled: z.boolean(),
 						apiUsage: ContextApiUsageSchema.nullable(),
+						// The model's display name, e.g. "Opus 5.5".
+						modelLabel: z.string().optional(),
+						isPersistedOffBox: z.boolean().optional(),
+						// Message-category token split, with per-tool and per-attachment-type subtotals.
+						messageBreakdown: z
+							.object(
+								{
+									toolCallTokens: z.number(),
+									toolResultTokens: z.number(),
+									attachmentTokens: z.number(),
+									assistantMessageTokens: z.number(),
+									userMessageTokens: z.number(),
+									redirectedContextTokens: z.number(),
+									unattributedTokens: z.number(),
+									toolCallsByType: z.array(
+										z
+											.object(
+												{
+													name: z.string(),
+													callTokens: z.number(),
+													resultTokens: z.number(),
+												},
+											)
+											.strict(),
+									),
+									attachmentsByType: z.array(
+										z
+											.object(
+												{
+													name: z.string(),
+													tokens: z.number(),
+												},
+											)
+											.strict(),
+									),
+								},
+							)
+							.strict()
+							.optional(),
 					},
 				)
 				.strict(),
@@ -2850,6 +2902,8 @@ const DerivedFromRecordSchema = z
 							type: z.string(),
 							id: z.string(),
 							via: z.string(),
+							// Observed on via "subprocess": the parent session id that started this one.
+							started: z.string().optional(),
 						},
 					)
 					.strict(),
@@ -2885,6 +2939,8 @@ const DataFlowEntrySchema = z
 						id: z.string().optional(),
 						transport: z.string().optional(),
 						plugin_id_hash: z.string().optional(),
+						// The plugin that supplies the MCP server, e.g. "playwright@claude-plugins-official".
+						plugin_id: z.string().optional(),
 						// Observed only as null so far, on claude_ai_connector servers.
 						directory_id: z.union([z.string(), z.null()]).optional(),
 					},
@@ -3300,6 +3356,25 @@ const DangerousToolUseClassifierContextSchema = z
 	)
 	.strict();
 
+/** `thread` on an `api-request` record: whether it starts a server-side thread or continues one from a prior response. */
+export const ApiRequestThreadSchema = z.union([
+	z
+		.object(
+			{
+				type: z.literal("create"),
+			},
+		)
+		.strict(),
+	z
+		.object(
+			{
+				type: z.literal("continue"),
+				previous_message_id: z.string(),
+			},
+		)
+		.strict(),
+]);
+
 export const ApiRequestRecordSchema = z
 	.object(
 		{
@@ -3389,6 +3464,8 @@ export const ApiRequestRecordSchema = z
 					.strict(),
 			),
 			requestDigest: z.string(),
+			thread: ApiRequestThreadSchema.optional(),
+			echoWireToolInputs: z.boolean().optional(),
 		},
 	)
 	.strict();
