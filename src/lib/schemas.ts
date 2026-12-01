@@ -1326,6 +1326,7 @@ const TaskStatusAttachmentPayload = z
 			status: z.string(),
 			deltaSummary: z.union([z.string(), z.null()]).optional(),
 			outputFilePath: z.string().optional(),
+			// Validated-only (decided 2026-12-01): observed only as true, so it tells nothing apart.
 			canContinueAgent: z.boolean().optional(),
 			shell: z
 				.object(
@@ -2040,6 +2041,7 @@ const ThinkingDropAttachmentPayload = z
 		{
 			type: z.literal("thinking_drop"),
 			requestId: z.string().optional(),
+			// Validated-only (decided 2026-12-01): only "drop_block" exists, which the "Thinking dropped" banner already says.
 			requestedBehavior: z.literal("drop_block").optional(),
 			model: z.string().optional(),
 			querySource: z.string().optional(),
@@ -3477,6 +3479,7 @@ export const ApiRequestRecordSchema = z
 								{
 									type: z.string(),
 									display: z.string(),
+									// Validated-only like the rest of the API request log (decided 2026-12-01).
 									block_binding: z
 										.object(
 											{
@@ -3926,6 +3929,8 @@ export const ClaudeSettingsSchema = z
 			additionalDirectories: z.array(z.string()).optional(),
 			enabledPlugins: z.record(z.string(), z.boolean()).optional(),
 			/** Per-plugin user options, keyed by plugin id; option names and values belong to each plugin. */
+			// Validated-only beyond the settings page's read-only "Other" summary (decided 2026-12-01): the options
+			// are each plugin's own, with no labels or meaning this app could render.
 			pluginConfigs: z
 				.record(
 					z.string(),

@@ -810,8 +810,10 @@ const AgentTeamToolResponseSchema = z
 			team_name: z.string().optional(),
 			is_splitpane: z.boolean().optional(),
 			agentId: z.string().optional(),
+			// Validated-only (decided 2026-12-01): it restates the Agent call's `subagent_type` input.
 			agent_type: z.string().optional(),
 			resolvedModel: z.string().optional(),
+			// Validated-only (decided 2026-12-01): observed only as false.
 			plan_mode_required: z.boolean().optional(),
 		},
 	)
@@ -829,6 +831,7 @@ const AgentBackgroundToolResponseSchema = z
 			resolvedModel: z.string().optional(),
 			outputFile: z.string().optional(),
 			canReadOutputFile: z.boolean().optional(),
+			// Validated-only (decided 2026-12-01): observed only as true, so it tells nothing apart.
 			canContinueAgent: z.boolean().optional(),
 			content: z.array(JsonValueSchema).optional(),
 			toolStats: JsonValueSchema.optional(),
@@ -1300,6 +1303,9 @@ const SessionStartHookEvent = z.strictObject(
 		model: z.string().optional(),
 		session_title: z.string().optional(),
 		// Prompt-cache state sent on resume.
+		// Validated-only (decided 2026-12-01): the cold-resume notice already estimates the resume cost from the
+		// transcript before the user resumes, while this hook fires once the resume has started, and upstream's
+		// notice reads its own quota feed, never these fields.
 		context_tokens: z.number().optional(),
 		estimated_cache_write_usd: z.number().optional(),
 		prompt_cache_likely_expired: z.boolean().optional(),
@@ -1767,6 +1773,8 @@ const ConfigChangeHookEvent = z.strictObject(
 		/** Older CLIs; newer ones send `source` and `file_path` instead. */
 		config_source: ConfigChangeSourceSchema.optional(),
 		source: ConfigChangeSourceSchema.optional(),
+		// Validated-only (decided 2026-12-01): CONFIG_CHANGED has no client consumer that could name the file,
+		// and the chokidar watcher already refreshes views from the file itself.
 		file_path: z.string().optional(),
 		changed_fields: z.array(z.string()).optional(),
 	},

@@ -670,7 +670,8 @@ const streamCutCauseChoices =
 /**
  * Not consumed — `madeBy` (who produced the message) on assistant records is only validated. "model"
  * is every real reply; "other" has only been seen on the CLI's `<synthetic>` "No response requested."
- * messages; whether to badge them is left to the surface-new-fields task.
+ * messages. Validated-only (decided 2026-12-01): `message.model === "<synthetic>"` already marks those
+ * messages, and upstream's only `madeBy` is the plugin-directory author badge, not a record field.
  */
 const madeByChoices =
 {
