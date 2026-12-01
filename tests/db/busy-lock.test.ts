@@ -51,39 +51,79 @@ async function holdWriteLock(dbPath: string, holdMs: number): Promise<ChildProce
 	});
 }
 
-// A second server process (an agent's `vp dev` on another port, say) opening
-// the same cache directory through openAppDb.
-const OPEN_APP_DB_SCRIPT = `
-import {openAppDb} from "./src/lib/db/connection.ts";
-openAppDb({cacheDir: process.env.OPEN_CACHE_DIR}).close();
-process.stdout.write("opened");
+// Another process trying the cache-directory claim openAppDb takes, and holding it until its stdin closes. Plain
+// node and better-sqlite3 rather than tsx importing openAppDb: under load, transpiling the DB layer in a child took
+// longer than the test timeout.
+const CLAIM_OWNER_LOCK_SCRIPT = `
+const Database = require("better-sqlite3");
+const lock = new Database(process.argv[1], {timeout: 0});
+try {
+	lock.exec("BEGIN EXCLUSIVE");
+	process.stdout.write("claimed\\n");
+} catch (err) {
+	process.stdout.write(err.code + "\\n");
+}
+process.stdin.resume();
+process.stdin.on("end", () => process.exit(0));
 `;
 
-function openAppDbInAnotherProcess(cacheDir: string):
+function claimOwnerLockArgs(cacheDir: string): string[]
 {
-	status: number | null;
-	stdout: string;
-	error: string | undefined;
+	return ["-e", CLAIM_OWNER_LOCK_SCRIPT, join(cacheDir, "owner.lock")];
 }
+
+/** Tries the claim in another process that lets it go at once. */
+function claimOwnerLockInAnotherProcess(cacheDir: string): string
 {
-	const result = spawnSync(
-		join(REPO_ROOT, "node_modules/.bin/tsx"),
-		["--eval", OPEN_APP_DB_SCRIPT],
+	return spawnSync(
+		process.execPath,
+		claimOwnerLockArgs(cacheDir),
 		{
 			cwd: REPO_ROOT,
 			encoding: "utf8",
-			env:
-			{
-				...process.env,
-				OPEN_CACHE_DIR: cacheDir,
-			},
+			input: "",
+		},
+	).stdout.trim();
+}
+
+/** Takes the claim in another process, which holds it until its stdin is closed. */
+async function holdOwnerLockInAnotherProcess(cacheDir: string): Promise<ChildProcess>
+{
+	const child = spawn(
+		process.execPath,
+		claimOwnerLockArgs(cacheDir),
+		{
+			cwd: REPO_ROOT,
+			stdio: ["pipe", "pipe", "inherit"],
 		},
 	);
-	return {
-		status: result.status,
-		stdout: result.stdout,
-		error: /^Error: (.*)$/m.exec(result.stderr)?.[1],
-	};
+	return new Promise((resolve, reject) =>
+	{
+		child.once("error", reject);
+		child.stdout.on("data", (chunk: Buffer) =>
+		{
+			const line = chunk.toString().trim();
+			if (line === "claimed") resolve(child);
+			else reject(new Error(`claim failed with ${line}`));
+		});
+	});
+}
+
+function openAppDbOutcome(cacheDir: string): string
+{
+	try
+	{
+		openAppDb(
+			{
+				cacheDir,
+			},
+		).close();
+		return "opened";
+	}
+	catch (err)
+	{
+		return err instanceof Error ? err.message : String(err);
+	}
 }
 
 /** The SQLite error codes along an error's cause chain; drizzle wraps the SqliteError as the cause. */
@@ -173,34 +213,33 @@ describe("index DB writes while another connection holds the write lock", () =>
 		);
 	});
 
-	it("refuses a second process's openAppDb on the same cache directory until the first closes, so two servers never contend for the write lock", () =>
+	it("refuses openAppDb on a cache directory another process holds until that process lets go, and holds it against other processes until closed, so two servers never contend for the write lock", async () =>
 	{
 		const {db, dbPath} = openTempDb();
 		const cacheDir = join(dbPath, "..");
 
-		const whileHeld = openAppDbInAnotherProcess(cacheDir);
+		const otherWhileOpen = claimOwnerLockInAnotherProcess(cacheDir);
 		db.close();
-		const afterClose = openAppDbInAnotherProcess(cacheDir);
+		const otherAfterClose = claimOwnerLockInAnotherProcess(cacheDir);
+		const holder = await holdOwnerLockInAnotherProcess(cacheDir);
+		const whileOtherHolds = openAppDbOutcome(cacheDir);
+		holder.stdin?.end();
+		await exited(holder);
+		const afterOtherExits = openAppDbOutcome(cacheDir);
 
 		expect(
 			{
-				whileHeld,
-				afterClose,
+				otherWhileOpen,
+				otherAfterClose,
+				whileOtherHolds,
+				afterOtherExits,
 			},
 		).toStrictEqual(
 			{
-				whileHeld:
-				{
-					status: 1,
-					stdout: "",
-					error: `openAppDb: another process holds the databases in ${cacheDir}; stop it, or give this server its own XDG_CACHE_HOME`,
-				},
-				afterClose:
-				{
-					status: 0,
-					stdout: "opened",
-					error: undefined,
-				},
+				otherWhileOpen: "SQLITE_BUSY",
+				otherAfterClose: "claimed",
+				whileOtherHolds: `openAppDb: another process holds the databases in ${cacheDir}; stop it, or give this server its own XDG_CACHE_HOME`,
+				afterOtherExits: "opened",
 			},
 		);
 	});
