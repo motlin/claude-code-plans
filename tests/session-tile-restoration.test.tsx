@@ -9,7 +9,7 @@ import
 	RouterProvider,
 	useParams,
 } from "@tanstack/react-router";
-import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, expect, it as vitestIt, vi} from "vite-plus/test";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {StrictMode, useRef} from "react";
@@ -187,8 +187,12 @@ function requestShellFrame(callback: FrameRequestCallback): number
 // Vitest stops awaiting a test that overruns its timeout but does not stop the test. Under heavy load one
 // overrun kept running after afterEach had unmounted its shell and restored the stubs, then wrote shared
 // geometry and requested frames under the next test, failing every test after it in this file. Every test
-// here registers its body so afterEach waits for an overrun to finish before tearing down.
+// here registers its body so afterEach waits for an overrun to finish before tearing down. The wait is bounded
+// well inside the 10s hook timeout: a hook that times out skips teardown, leaving this test's shell mounted
+// under the next one, so after the grace afterEach abandons the overrun and tears down anyway.
 const runningBodies = new Set<Promise<void>>();
+const OVERRUN_GRACE_MS = 5000;
+let overrunGraceMs = OVERRUN_GRACE_MS;
 function owned<Args extends unknown[]>(body: (...args: Args) => Promise<void>)
 {
 	return async (...args: Args) =>
@@ -206,16 +210,9 @@ function owned<Args extends unknown[]>(body: (...args: Args) => Promise<void>)
 	};
 }
 const it = Object.assign(
-	(
-		name: string,
-		body: () => Promise<void>,
-		options:
-		{
-			retry?: number;
-		} = {},
-	) =>
+	(name: string, body: () => Promise<void>) =>
 	{
-		vitestIt(name, options, owned(body));
+		vitestIt(name, owned(body));
 	},
 	{
 		each:
@@ -347,7 +344,17 @@ function settleMeasurements(main: HTMLElement)
 
 afterEach(async () =>
 {
-	await Promise.allSettled(runningBodies);
+	let grace: ReturnType<typeof setTimeout> | undefined;
+	await Promise.race([
+		Promise.allSettled(runningBodies),
+		new Promise((resolve) =>
+		{
+			grace = setTimeout(resolve, overrunGraceMs);
+		}),
+	]);
+	clearTimeout(grace);
+	runningBodies.clear();
+	overrunGraceMs = OVERRUN_GRACE_MS;
 	cleanup();
 	for (const client of clients.splice(0)) client.clear();
 	Object.defineProperty(Element.prototype, "scrollTop", nativeScrollTop);
@@ -611,6 +618,19 @@ it("renders again over the stubs a skipped teardown left installed", async () =>
 			},
 		),
 	).toHaveLength(1);
+});
+// An overrun that never settles must not hold afterEach past its hook timeout, which would skip teardown and
+// leave this shell mounted under the next test.
+it("tears down after an overrun that never settles", async () =>
+{
+	await renderShell(false);
+	overrunGraceMs = 0;
+	runningBodies.add(new Promise<void>(() => {}));
+});
+it("renders one scrollport after an abandoned overrun", async () =>
+{
+	await renderShell(false);
+	expect(document.querySelectorAll("[data-session-scrollport]")).toHaveLength(1);
 });
 
 it.each([false, true])(
@@ -1509,132 +1529,130 @@ it.each([0, 8000])("restores a captured offset when alias resolution mounts the 
 		},
 	);
 });
-// Quarantined with retries: at load average 100+ with three verifies running at once, the returned transcript
-// once had no visible row yet when the wheel landed ("Expected a visible transcript row."); alone it always passes.
-it(
-	"cancels a delayed-host restore when the reader scrolls before its fallback frame",
-	async () =>
+// At load average 100+ the returned transcript once had no visible row yet when the wheel landed ("Expected a
+// visible transcript row."): the pane button can render before the transcript's rows mount, so wait for a row.
+it("cancels a delayed-host restore when the reader scrolls before its fallback frame", async () =>
+{
+	const router = await renderShell(false, ALIAS);
+	const initial = actualScrollport();
+	settleMeasurements(initial);
+	act(() =>
 	{
-		const router = await renderShell(false, ALIAS);
-		const initial = actualScrollport();
-		settleMeasurements(initial);
-		act(() =>
-		{
-			initial.scrollTop = 8000;
-			fireEvent.scroll(initial);
-		});
-		settleMeasurements(initial);
-		await act(async () =>
-			router.navigate(
-				{
-					to: "/plans",
-				},
-			),
-		);
-		clients.at(-1)!.removeQueries(
+		initial.scrollTop = 8000;
+		fireEvent.scroll(initial);
+	});
+	settleMeasurements(initial);
+	await act(async () =>
+		router.navigate(
 			{
-				queryKey: sessionIdentityQueryOptions(ALIAS).queryKey,
+				to: "/plans",
 			},
-		);
-		let resolveIdentity: (response: Response) => void = () =>
+		),
+	);
+	clients.at(-1)!.removeQueries(
 		{
-		};
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(
-				async () =>
-					new Promise<Response>((resolve) =>
+			queryKey: sessionIdentityQueryOptions(ALIAS).queryKey,
+		},
+	);
+	let resolveIdentity: (response: Response) => void = () =>
+	{
+	};
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(
+			async () =>
+				new Promise<Response>((resolve) =>
+				{
+					resolveIdentity = resolve;
+				}),
+		),
+	);
+	act(() =>
+	{
+		router.history.back();
+	});
+	await screen.findByTestId("session-skeleton");
+	const frames = new Map<number, FrameRequestCallback>();
+	let nextFrame = 0;
+	vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+	{
+		const id = ++nextFrame;
+		frames.set(id, callback);
+		return id;
+	});
+	vi.stubGlobal("cancelAnimationFrame", (id: number) =>
+	{
+		frames.delete(id);
+	});
+	act(() =>
+	{
+		resolveIdentity(
+			new Response(
+				JSON.stringify(
 					{
-						resolveIdentity = resolve;
-					}),
-			),
-		);
-		act(() =>
-		{
-			router.history.back();
-		});
-		await screen.findByTestId("session-skeleton");
-		const frames = new Map<number, FrameRequestCallback>();
-		let nextFrame = 0;
-		vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
-		{
-			const id = ++nextFrame;
-			frames.set(id, callback);
-			return id;
-		});
-		vi.stubGlobal("cancelAnimationFrame", (id: number) =>
-		{
-			frames.delete(id);
-		});
-		act(() =>
-		{
-			resolveIdentity(
-				new Response(
-					JSON.stringify(
-						{
-							sessionId: LOCAL_ID,
-						},
-					),
-					{
-						headers:
-						{
-							"Content-Type": "application/json",
-						},
+						sessionId: LOCAL_ID,
 					},
 				),
-			);
-		});
-		await screen.findByRole(
-			"button",
-			{
-				name: "Open fabricated pane",
-			},
-		);
-		const returned = actualScrollport();
-		act(() =>
-		{
-			fireEvent.wheel(
-				returned,
 				{
-					deltaY: 500,
-				},
-			);
-			returned.scrollTop = 500;
-			fireEvent.scroll(returned);
-		});
-		const before = state(returned);
-		phase = "cancelled-fallback";
-		act(() =>
-		{
-			const pending = [...frames];
-			for (const [id, callback] of pending)
-			{
-				frames.delete(id);
-				callback(0);
-			}
-		});
-		expect(
-			{
-				position: state(returned),
-				writes: writes
-					.filter((write) => write.phase === "cancelled-fallback")
-					.map(({requested, applied}) => (
+					headers:
 					{
-						requested,
-						applied,
-					})),
-			},
-		).toStrictEqual(
+						"Content-Type": "application/json",
+					},
+				},
+			),
+		);
+	});
+	await screen.findByRole(
+		"button",
+		{
+			name: "Open fabricated pane",
+		},
+	);
+	const returned = actualScrollport();
+	await waitFor(() =>
+	{
+		visibleAnchor(returned);
+	});
+	act(() =>
+	{
+		fireEvent.wheel(
+			returned,
 			{
-				position: before,
-				writes: [],
+				deltaY: 500,
 			},
 		);
-	},
+		returned.scrollTop = 500;
+		fireEvent.scroll(returned);
+	});
+	const before = state(returned);
+	phase = "cancelled-fallback";
+	act(() =>
 	{
-		retry: 2,
-	},
-);
+		const pending = [...frames];
+		for (const [id, callback] of pending)
+		{
+			frames.delete(id);
+			callback(0);
+		}
+	});
+	expect(
+		{
+			position: state(returned),
+			writes: writes
+				.filter((write) => write.phase === "cancelled-fallback")
+				.map(({requested, applied}) => (
+				{
+					requested,
+					applied,
+				})),
+		},
+	).toStrictEqual(
+		{
+			position: before,
+			writes: [],
+		},
+	);
+});
 
 it.each([false, true])("ignores hidden observations without reparenting the root chat, strict=%s", async (strict) =>
 {
