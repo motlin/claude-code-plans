@@ -18,6 +18,14 @@ import {captureWorkerGlobals, restoreWorkerGlobals} from "./worker-globals";
 // fsmonitor daemon that outlives the test.
 isolateGitEnvironment();
 
+// The server reads the CLI's own variables (CLAUDE_CODE_USE_VERTEX, CLAUDE_CODE_DISABLE_FAST_MODE, CLAUDE_CONFIG_DIR, ...)
+// from process.env, so a suite run from a Claude Code shell or a Vertex/Bedrock machine would otherwise get different
+// API responses: a fast-mode block alone adds two SessionChat commits to the session-open perf counts.
+for (const name of Object.keys(process.env))
+{
+	if (name.startsWith("CLAUDE_CODE_") || name === "CLAUDE_CONFIG_DIR") Reflect.deleteProperty(process.env, name);
+}
+
 // jsdom logs "Not implemented: window.scrollTo" on every call; layout-free tests have nothing to scroll.
 if (typeof window !== "undefined")
 	window.scrollTo = () =>

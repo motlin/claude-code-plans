@@ -9,6 +9,9 @@ import type {AppDb} from "../src/lib/db/connection";
 import {isolateGitEnvironment, runGit, scrubGitEnvironment} from "./git-fixture";
 
 const gitVariablesAtLoad = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("GIT_")));
+const claudeCodeVariablesAtLoad = Object.fromEntries(
+	Object.entries(process.env).filter(([name]) => name.startsWith("CLAUDE_CODE_") || name === "CLAUDE_CONFIG_DIR"),
+);
 
 // Builds the sentinel without the helper under test, so a broken helper can never
 // create or touch anything but the sentinel's own temporary directory.
@@ -79,6 +82,11 @@ describe("test suite git isolation", () =>
 				GIT_CONFIG_VALUE_0: "false",
 			},
 		);
+	});
+
+	it("starts every test file without the host's Claude Code CLI variables", () =>
+	{
+		expect(claudeCodeVariablesAtLoad).toStrictEqual({});
 	});
 
 	it("removes every GIT_* variable from an environment", () =>
