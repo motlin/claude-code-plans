@@ -75,12 +75,19 @@ bounded() {
     shift
     out=$(mktemp)
     # Job control gives the lookup its own process group, so a timeout kills
-    # the command along with the subshell waiting on it.
+    # the command along with the subshell waiting on it. Bash calls setpgid in
+    # both the parent and the child; on macOS 27 the child's redundant call
+    # sometimes fails with EPERM once the parent's has already moved it, and the
+    # child prints "child setpgid (...): Operation not permitted" before any of
+    # its own redirections. The group is still right, so the fork's stderr goes
+    # to /dev/null (the lookup's own stderr is discarded anyway).
     set -m
     {
-        "$@" >"$out" 2>/dev/null
-        echo "$?" >&3
-    } &
+        {
+            "$@" >"$out" 2>/dev/null
+            echo "$?" >&3
+        } &
+    } 2>/dev/null
     job=$!
     set +m
     if ! read -r -t "$LOOKUP_TIMEOUT_SECONDS" -u 3 status; then
@@ -356,23 +363,29 @@ start_server() {
     # Where this launch's output starts, so an early exit can show just that.
     local log_offset
     log_offset=$(wc -c <"$LOG_FILE" | tr -d ' ')
-    # Job control puts the launched job in its own process group (pgid = $!),
-    # so the liveness check below covers the server even when SERVER_CMD is a
-    # launcher that forks it and exits. It also keeps a terminal's Ctrl-C from
-    # reaching the server.
-    set -m
+    # The launch gets its own process group (pgid = $!), so the liveness check
+    # below covers the server even when SERVER_CMD is a launcher that forks it
+    # and exits, and a terminal's Ctrl-C never reaches the server. perl's
+    # setpgrp makes the group rather than bash job control (set -m): bash calls
+    # setpgid from both sides of the fork, and on macOS 27 the child's call
+    # sometimes fails with EPERM, printing "child setpgid (...): Operation not
+    # permitted" to start's stderr. perl also restores SIGINT and SIGQUIT, which
+    # bash ignores in a background job without job control.
     (
         cd "$PROJECT_DIR"
         exec 3>&-
         # No HOST: one socket cannot bind both 127.0.0.1 (Caddy's upstream) and
         # [::1] (local browsers), so Nitro listens on every interface and
         # server/middleware/loopback-only.ts 403s any non-loopback peer.
-        # `exec` (both here and in bash -c) so the launched process IS the
-        # server, not a wrapper shell that would leave an orphan when killed.
-        PORT="$PORT" SERVER_TITLE="$SERVER_TITLE" exec nohup bash -c "exec $cmd"
+        # `exec` (here, in perl and in bash -c) so the launched process IS the
+        # server, not a wrapper that would leave an orphan when killed.
+        PORT="$PORT" SERVER_TITLE="$SERVER_TITLE" exec perl -e '
+            setpgrp(0, 0) or die "setpgrp: $!\n";
+            $SIG{INT} = $SIG{QUIT} = "DEFAULT";
+            exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n";
+        ' nohup bash -c "exec $cmd"
     ) </dev/null >>"$LOG_FILE" 2>&1 &
     local launched=$!
-    set +m
     # A wall-clock deadline rather than an iteration count: on a loaded machine
     # each port check and curl can take seconds of their own, and the server
     # itself can take tens of seconds to bind. The deadline is generous because
@@ -380,8 +393,9 @@ start_server() {
     local pid deadline=$((SECONDS + START_TIMEOUT_SECONDS))
     while [ "$SECONDS" -lt "$deadline" ]; do
         # The whole process group, not just $launched: only when every process
-        # of the launch is gone has the server really exited.
-        if ! kill -0 -- -"$launched" 2>/dev/null; then
+        # of the launch is gone has the server really exited. $launched itself
+        # too, since the group exists only once perl's setpgrp has run.
+        if ! kill -0 "$launched" 2>/dev/null && ! kill -0 -- -"$launched" 2>/dev/null; then
             echo "Server exited before listening on port $PORT; see $LOG_FILE" >&2
             tail -c +$((log_offset + 1)) "$LOG_FILE" | tail -n 20 >&2
             restore_previous_snapshot "$previous" "$id"
