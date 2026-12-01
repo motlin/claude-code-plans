@@ -617,6 +617,7 @@ const BashToolResponseObjectSchema = z
 			dangerouslyDisableSandbox: z.boolean().optional(),
 			gitOperation: JsonValueSchema.optional(),
 			backgroundTaskId: z.string().optional(),
+			backgroundedToDeliverMessage: z.boolean().optional(),
 			backgroundCwdHint: z.string().optional(),
 			staleReadFileStateHint: z.string().optional(),
 			persistedOutputPath: z.string().optional(),
@@ -808,6 +809,10 @@ const AgentTeamToolResponseSchema = z
 			tmux_pane_id: z.string().optional(),
 			team_name: z.string().optional(),
 			is_splitpane: z.boolean().optional(),
+			agentId: z.string().optional(),
+			agent_type: z.string().optional(),
+			resolvedModel: z.string().optional(),
+			plan_mode_required: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -824,6 +829,7 @@ const AgentBackgroundToolResponseSchema = z
 			resolvedModel: z.string().optional(),
 			outputFile: z.string().optional(),
 			canReadOutputFile: z.boolean().optional(),
+			canContinueAgent: z.boolean().optional(),
 			content: z.array(JsonValueSchema).optional(),
 			toolStats: JsonValueSchema.optional(),
 			usage: JsonValueSchema.optional(),

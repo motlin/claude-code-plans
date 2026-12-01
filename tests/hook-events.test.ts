@@ -394,6 +394,30 @@ describe("HookEventEnvelope", () =>
 				prompt: "Report the example project's module structure.",
 				outputFile: "/tmp/test/agent-output.txt",
 				canReadOutputFile: true,
+				canContinueAgent: true,
+			},
+		},
+		{
+			tool_name: "Agent",
+			tool_input:
+			{
+				description: "Review the example module",
+				prompt: "Review the example module and report back.",
+				name: "reviewer",
+				team_name: "example-team",
+			},
+			tool_response:
+			{
+				status: "teammate_spawned",
+				prompt: "Review the example module and report back.",
+				teammate_id: "reviewer@example-team",
+				agent_id: "reviewer@example-team",
+				agentId: "agent-200",
+				agent_type: "general-purpose",
+				resolvedModel: "claude-test-model",
+				name: "reviewer",
+				team_name: "example-team",
+				plan_mode_required: false,
 			},
 		},
 		{
@@ -831,6 +855,7 @@ describe("HookEventEnvelope", () =>
 					isImage: false,
 					noOutputExpected: false,
 					backgroundTaskId: "task-100",
+					backgroundedToDeliverMessage: true,
 					backgroundCwdHint: "/tmp/test",
 				},
 			},
