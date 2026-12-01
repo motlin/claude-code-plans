@@ -1745,6 +1745,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 			apiBlockIndex: 2,
 			perTurnEffort: null,
 			madeBy: "model",
+			staysIfReplyIsCut: true,
 			serverClassifierRequest: "931e5375-552d-4f2d-9c4c-4a60cd3903d0",
 			truncatedAfterOutput: true,
 			wireIngestContext:
@@ -1799,6 +1800,12 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 		};
 
 		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
+		const madeByOther =
+		{
+			...record,
+			madeBy: "other",
+		};
+		expect(JsonlRecordSchema.parse(madeByOther)).toStrictEqual(madeByOther);
 	});
 
 	it("parses user records carrying the queueTranscriptOnly flag", () =>
@@ -2014,6 +2021,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 				turnIndex: 1,
 			},
 			turnCompanion: true,
+			ownNote: true,
 			queueSkipAttachments: true,
 			scheduledTaskId: "cdaf9a4d",
 			scheduledFireId: "26b2889b-5fe9-4a7b-ad8c-ed24a3678f56",
@@ -3031,6 +3039,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 					type: "deferred_tools_delta",
 					addedNames: ["Edit"],
 					wireHiddenNames: [],
+					textAfterToolBlocks: true,
 					surfacedNames: ["Edit"],
 					restoredNames: ["Edit"],
 					retractedTools: [

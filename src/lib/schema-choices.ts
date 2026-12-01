@@ -668,13 +668,14 @@ const streamCutCauseChoices =
 } satisfies Record<z.infer<typeof StreamCutCauseSchema>, true>;
 
 /**
- * Not consumed — `madeBy` (who produced the message) on assistant records is only validated. Its one
- * value is "model", which every assistant message already is, so a badge would carry no information;
- * show one only when a non-model producer joins this enum.
+ * Not consumed — `madeBy` (who produced the message) on assistant records is only validated. "model"
+ * is every real reply; "other" has only been seen on the CLI's `<synthetic>` "No response requested."
+ * messages; whether to badge them is left to the surface-new-fields task.
  */
 const madeByChoices =
 {
 	model: true,
+	other: true,
 } satisfies Record<z.infer<typeof MadeBySchema>, true>;
 
 /**

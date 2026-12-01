@@ -324,18 +324,29 @@ describe("ClaudeSettingsSchema", () =>
 		expect(ClaudeSettingsSchema.parse(settings)).toStrictEqual(settings);
 	});
 
-	it("parses settings with enabledPlugins", () =>
+	it("parses settings with enabledPlugins and pluginConfigs", () =>
 	{
-		const result = ClaudeSettingsSchema.safeParse(
+		const settings =
+		{
+			enabledPlugins:
 			{
-				enabledPlugins:
+				"my-plugin@marketplace": true,
+				"other-plugin@marketplace": false,
+			},
+			pluginConfigs:
+			{
+				"my-plugin@builtin":
 				{
-					"my-plugin@marketplace": true,
-					"other-plugin@marketplace": false,
+					options:
+					{
+						instructionFiles: "claude-md-and-agents-md",
+						maxFiles: 3,
+						verbose: false,
+					},
 				},
 			},
-		);
-		expect(result.success).toBe(true);
+		};
+		expect(ClaudeSettingsSchema.parse(settings)).toStrictEqual(settings);
 	});
 
 	it("parses settings with extraKnownMarketplaces", () =>

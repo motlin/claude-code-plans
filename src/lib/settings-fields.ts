@@ -323,7 +323,7 @@ export const DEDICATED_EDITOR_KEYS = new Set([
 	"autoMode",
 ]);
 
-const SUMMARY_SETTINGS_KEYS = new Set(["skillOverrides"]);
+const SUMMARY_SETTINGS_KEYS = new Set(["skillOverrides", "pluginConfigs"]);
 
 export type ObjectSubFieldType = "boolean" | "string" | "number" | "stringList";
 

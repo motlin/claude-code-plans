@@ -687,6 +687,8 @@ export const UserRecordSchema = z
 			// Validated-only: an opaque uuid with nothing to show, and the transcript already groups turns itself.
 			turnAttributionKey: z.string().optional(),
 			turnCompanion: z.boolean().optional(),
+			// Validated-only: observed always true on a meta retry prompt the CLI wrote itself; meaning undocumented.
+			ownNote: z.boolean().optional(),
 			// On a meta retry prompt: uuids of earlier messages (e.g. a failed tool-call
 			// response) the CLI logically withdrew. The lines stay in the file.
 			retractedMessageUuids: z.array(z.string()).optional(),
@@ -749,7 +751,7 @@ const RateLimitInfoSchema = z
 export const ThinkingDisplaySchema = z.enum(["updates", "omitted", "summarized"]);
 
 // Who produced an assistant message (only `model` observed so far).
-export const MadeBySchema = z.enum(["model"]);
+export const MadeBySchema = z.enum(["model", "other"]);
 
 // The prompt-cache TTL the CLI asked for on the request that produced an assistant message.
 export const PromptCacheTtlSchema = z.enum(["5m", "1h"]);
@@ -873,6 +875,8 @@ export const AssistantRecordSchema = z
 			madeBy: MadeBySchema.optional(),
 			serverClassifierRequest: z.string().optional(),
 			thinkingDisplay: ThinkingDisplaySchema.optional(),
+			// Validated-only: observed always true on a thinking-only block; meaning undocumented.
+			staysIfReplyIsCut: z.boolean().optional(),
 			// Safety-classifier stop: the id of the withheld assistant message.
 			refusedMessageId: z.string().optional(),
 			// Uuids of the earlier assistant messages this one replaces.
@@ -1158,6 +1162,8 @@ const DeferredToolsDeltaAttachmentPayload = z
 			pendingMcpServers: z.array(z.string()).optional(),
 			needsAuthMcpServers: z.array(z.string()).optional(),
 			wireHiddenNames: z.array(z.string()).optional(),
+			// Validated-only: observed always true; meaning undocumented.
+			textAfterToolBlocks: z.boolean().optional(),
 			causeNeutral: z.boolean().optional(),
 			surfacedNames: z.array(z.string()).optional(),
 			removedByBlock: z.array(z.string()).optional(),
@@ -3857,6 +3863,19 @@ export const ClaudeSettingsSchema = z
 			worktree: WorktreeSettingsSchema.optional(),
 			additionalDirectories: z.array(z.string()).optional(),
 			enabledPlugins: z.record(z.string(), z.boolean()).optional(),
+			/** Per-plugin user options, keyed by plugin id; option names and values belong to each plugin. */
+			pluginConfigs: z
+				.record(
+					z.string(),
+					z
+						.object(
+							{
+								options: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+							},
+						)
+						.strict(),
+				)
+				.optional(),
 			extraKnownMarketplaces: z.record(z.string(), MarketplaceEntrySchema).optional(),
 			spinnerVerbs: z
 				.object(
