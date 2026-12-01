@@ -126,7 +126,7 @@ beforeEach(async () =>
 });
 
 // Sized for stop's own worst case on a loaded machine: SIGTERM, up to STOP_GRACE_SECONDS (10s) of waiting, then
-// SIGKILL, with pgrep and netstat each slow under load. The 10s hook default is shorter than the grace period alone.
+// SIGKILL, with pgrep and perl each slow under load. The 10s hook default is shorter than the grace period alone.
 // A stop that fails (a lookup timing out on a loaded machine) must not leave the server behind: whatever happens,
 // every process launched for this run is killed before its directory goes.
 async function teardown(stopEnv: NodeJS.ProcessEnv = env): Promise<void>

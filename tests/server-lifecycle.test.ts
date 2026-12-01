@@ -1,4 +1,5 @@
 import {type ChildProcess, execFile, execFileSync, execSync, spawn, spawnSync} from "node:child_process";
+import {once} from "node:events";
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {promisify} from "node:util";
@@ -8,6 +9,7 @@ import
 	isolatedServerEnv,
 	PhaseTimer,
 	newServerScriptRun,
+	portListeners,
 	portOwners as listeningPids,
 	processUsage,
 	projectRoot,
@@ -171,42 +173,6 @@ async function readyLine(child: ChildProcess): Promise<string>
 
 const execFileAsync = promisify(execFile);
 
-function darwinListeners(): Array<
-{
-	address: string;
-	processId: string;
-}>
-{
-	return execFileSync(
-		"netstat",
-		["-anv", "-p", "tcp"],
-		{
-			encoding: "utf8",
-		},
-	)
-		.split("\n")
-		.map((line) => line.trim().split(/\s+/))
-		.filter(
-			(fields) =>
-				fields[0]?.startsWith("tcp") === true &&
-				fields[3]?.endsWith(`.${PORT}`) === true &&
-				fields[5] === "LISTEN",
-		)
-		.map((fields) =>
-		{
-			const address = fields[3];
-			const processId = fields[10];
-			if (address === undefined || processId === undefined)
-			{
-				throw new Error(`Unexpected netstat listener row: ${fields.join(" ")}`);
-			}
-			return {
-				address: `${address.slice(0, -PORT.length - 1)}:${PORT}`,
-				processId,
-			};
-		});
-}
-
 function portOwners(): string[]
 {
 	return listeningPids(PORT);
@@ -214,20 +180,7 @@ function portOwners(): string[]
 
 function listenerAddresses(): string[]
 {
-	if (process.platform === "darwin")
-	{
-		return darwinListeners().map(({address}) => address);
-	}
-	return execFileSync(
-		"lsof",
-		["-a", `-iTCP:${PORT}`, "-sTCP:LISTEN", "-P", "-n", "-Fn"],
-		{
-			encoding: "utf8",
-		},
-	)
-		.split("\n")
-		.filter((line) => line.startsWith("n"))
-		.map((line) => line.slice(1));
+	return portListeners(PORT).map((line) => line.slice(line.indexOf("\t") + 1));
 }
 
 // A safety net: each test stops what it starts.
@@ -250,6 +203,43 @@ afterAll(() =>
 
 describe("scripts/server.sh", () =>
 {
+	// netstat lists no TCP sockets since macOS 27.2, so the lookup start and stop rely on is checked against real
+	// listeners: one per address family on the same port, so both address layouts are parsed.
+	it("listeners reports each process listening on PORT with its address", async () =>
+	{
+		const listen = (host: string): ChildProcess =>
+			spawn(
+				"node",
+				[
+					"-e",
+					"const s = require('node:net').createServer().listen(Number(process.argv[1]), process.argv[2], () => console.log('ready'))",
+					PORT,
+					host,
+				],
+				{
+					detached: true,
+					stdio: ["ignore", "pipe", "ignore"],
+				},
+			);
+		const ipv4 = listen("127.0.0.1");
+		const ipv6 = listen("::1");
+		const exited = Promise.all([once(ipv4, "exit"), once(ipv6, "exit")]);
+		try
+		{
+			expect(await Promise.all([readyLine(ipv4), readyLine(ipv6)])).toStrictEqual(["ready", "ready"]);
+			expect(portListeners(PORT)).toStrictEqual(
+				[`${String(ipv4.pid)}\t127.0.0.1:${PORT}`, `${String(ipv6.pid)}\t[::1]:${PORT}`].toSorted(),
+			);
+		}
+		finally
+		{
+			ipv4.kill("SIGKILL");
+			ipv6.kill("SIGKILL");
+		}
+		await exited;
+		expect(portListeners(PORT)).toStrictEqual([]);
+	}, 30_000);
+
 	it("starting twice leaves exactly one process and it owns the port", () =>
 	{
 		try
@@ -453,9 +443,10 @@ describe("scripts/server.sh", () =>
 					recursive: true,
 				},
 			);
+			// The port lookup is a perl libproc call too; only the cwd lookup (its 2352-byte buffer) stalls.
 			writeFileSync(
 				join(fakeBin, "perl"),
-				"#!/bin/sh\nexec sleep 60\n",
+				'#!/bin/sh\ncase "$2" in *2352*) exec sleep 60 ;; esac\nexec /usr/bin/perl "$@"\n',
 				{
 					mode: 0o755,
 				},

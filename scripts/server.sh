@@ -106,19 +106,68 @@ matched_pids() {
     [ "$status" -le 1 ]
 }
 
-# PIDs listening on the port, including wildcard and IPv6 bindings. Never
-# lsof -i on macOS: it stats every mount point, and one call took 51s with
-# slow SMB/NFS mounts under load.
-port_pids() {
-    local status=0
+# "<pid>\t<address>:<port>" for each TCP socket listening on the port,
+# including wildcard ("*") and IPv6 ("[::1]") bindings. Never lsof -i on
+# macOS: it stats every mount point, and one call took 51s with slow SMB/NFS
+# mounts under load. Nor netstat: since macOS 27.2 it lists no TCP sockets.
+port_listeners() {
     if [ "$OS" = "Darwin" ]; then
-        bounded "Looking up port $PORT's listeners" netstat -anv -p tcp | awk -v port="$PORT" \
-            '$1 ~ /^tcp/ && $4 ~ ("[.:]" port "$") && $6 == "LISTEN" { print $11 }'
+        bounded "Looking up port $PORT's listeners" read_darwin_listeners
         return
     fi
+    local out status=0
     # -b skips the mount-point stats; lsof exits 1 when nothing listens.
-    bounded "Looking up port $PORT's listeners" lsof -b -w -nP -t -iTCP:"$PORT" -sTCP:LISTEN || status=$?
-    [ "$status" -le 1 ]
+    out=$(bounded "Looking up port $PORT's listeners" lsof -b -w -nP -Fpn -iTCP:"$PORT" -sTCP:LISTEN) || status=$?
+    [ "$status" -le 1 ] || return 1
+    printf '%s\n' "$out" | awk '/^p/ { pid = substr($0, 2) } /^n/ { print pid "\t" substr($0, 2) }'
+}
+
+# port_listeners on macOS, through libproc's proc_info syscall (336) as in
+# read_cwds: list every PID, then each PID's file descriptors, then each
+# socket's socket_fdinfo, keeping TCP sockets in LISTEN on the port. Pure
+# kernel queries, no mount stats. PIDs that cannot be inspected (other users')
+# are skipped. Offsets are those of <sys/proc_info.h> on arm64 and x86_64:
+# socket_fdinfo is 792 bytes, its socket_info starts at 24 (soi_family +160,
+# soi_kind +232, soi_proto +240), and the tcp_sockinfo's in_sockinfo has
+# insi_lport at +4, insi_vflag at +24, insi_laddr at +48, with tcpsi_state at
+# +80 after it.
+read_darwin_listeners() {
+    perl -e 'use Socket qw(AF_INET6 inet_ntop);
+        my $port = shift;
+        my $size = syscall(336, 1, 1, 0, 0, 0, 0);
+        die "proc_listpids: $!\n" if $size < 0;
+        my $pids = "\0" x ($size += 4096);
+        my $n = syscall(336, 1, 1, 0, 0, $pids, $size);
+        die "proc_listpids: $!\n" if $n < 0;
+        for my $pid (grep { $_ > 0 } unpack "l*", substr($pids, 0, $n)) {
+            my $need = syscall(336, 2, $pid, 1, 0, 0, 0);
+            next if $need <= 0;
+            my $fds = "\0" x ($need += 512);
+            my $len = syscall(336, 2, $pid, 1, 0, $fds, $need);
+            next if $len <= 0;
+            my @fds = unpack "(l L)*", substr($fds, 0, $len);
+            while (my ($fd, $type) = splice @fds, 0, 2) {
+                next unless $type == 2;
+                my $si = "\0" x 792;
+                next unless syscall(336, 3, $pid, 3, $fd, $si, 792) == 792;
+                my ($family, $kind, $lport, $vflag, $state) = (
+                    unpack("l", substr($si, 184, 4)), unpack("l", substr($si, 256, 4)),
+                    unpack("n", substr($si, 268, 2)), unpack("C", substr($si, 288, 1)),
+                    unpack("l", substr($si, 344, 4)));
+                # AF_INET or AF_INET6, SOCKINFO_TCP, TSI_S_LISTEN.
+                next unless ($family == 2 || $family == 30) && $kind == 2 && $state == 1 && $lport == $port;
+                my $laddr = substr($si, 312, 16);
+                my $address = $laddr eq "\0" x 16 ? "*"
+                    : $vflag & 2 ? "[" . inet_ntop(AF_INET6, $laddr) . "]"
+                    : join(".", unpack "C4", substr($laddr, 12, 4));
+                print "$pid\t$address:$port\n";
+            }
+        }' "$PORT"
+}
+
+# PIDs listening on the port, each once.
+port_pids() {
+    port_listeners | awk -F '\t' '!seen[$1]++ { print $1 }'
 }
 
 # "<pid>\t<cwd>" for each given PID whose cwd can be read. On macOS one libproc
@@ -395,8 +444,11 @@ restart)
 status)
     status_server
     ;;
+listeners)
+    port_listeners
+    ;;
 *)
-    echo "Usage: $0 {dev <command> [args...]|start|stop|restart|status}" >&2
+    echo "Usage: $0 {dev <command> [args...]|start|stop|restart|status|listeners}" >&2
     exit 64
     ;;
 esac

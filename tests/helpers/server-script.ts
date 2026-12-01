@@ -365,51 +365,34 @@ function stringField(error: unknown, key: string): string
 }
 
 /**
- * PIDs listening on `port`. netstat on macOS, as server.sh does: lsof -i stats every mount point, and a slow NFS or
- * SMB mount stalls it for minutes.
+ * `server.sh listeners`: one `<pid>\t<address>:<port>` line per TCP socket listening on `port`, sorted. server.sh's
+ * own lookup (libproc on macOS, where netstat lists no TCP sockets since macOS 27.2 and lsof -i stats every mount
+ * point), so a test sees exactly what start and stop see.
  */
+export function portListeners(port: string): string[]
+{
+	return execFileSync(
+		"bash",
+		[serverScript, "listeners"],
+		{
+			encoding: "utf8",
+			timeout: 10_000,
+			env:
+			{
+				...process.env,
+				PORT: port,
+			},
+		},
+	)
+		.split("\n")
+		.filter(Boolean)
+		.toSorted();
+}
+
+/** PIDs listening on `port`, sorted, each once. */
 export function portOwners(port: string): string[]
 {
-	if (process.platform === "darwin")
-	{
-		return execFileSync(
-			"netstat",
-			["-anv", "-p", "tcp"],
-			{
-				encoding: "utf8",
-				timeout: 10_000,
-			},
-		)
-			.split("\n")
-			.map((line) => line.trim().split(/\s+/))
-			.filter(
-				(fields) =>
-					fields[0]?.startsWith("tcp") === true &&
-					fields[3]?.endsWith(`.${port}`) === true &&
-					fields[5] === "LISTEN",
-			)
-			.map((fields) => fields[10] ?? "")
-			.toSorted();
-	}
-	try
-	{
-		return execFileSync(
-			"lsof",
-			["-nP", "-t", `-iTCP:${port}`, "-sTCP:LISTEN"],
-			{
-				encoding: "utf8",
-				timeout: 10_000,
-			},
-		)
-			.trim()
-			.split("\n")
-			.filter(Boolean)
-			.toSorted();
-	}
-	catch
-	{
-		return [];
-	}
+	return [...new Set(portListeners(port).map((line) => line.split("\t")[0] ?? ""))].toSorted();
 }
 
 /**
