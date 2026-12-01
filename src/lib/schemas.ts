@@ -51,6 +51,9 @@ export const TextBlockSchema = z
 		{
 			type: z.literal("text"),
 			text: z.string(),
+			// Observed only empty, on an assistant text block in an api-request-blob. z.never() turns the first
+			// real citation into strict-test drift, the cue to learn its shape and decide whether to render it.
+			citations: z.array(z.never()).optional(),
 		},
 	)
 	.strict();
@@ -672,6 +675,8 @@ export const UserRecordSchema = z
 						slug: z.string(),
 						displayName: z.string(),
 						watchEnded: z.boolean().optional(),
+						// The watch could not be armed, e.g. "Not watching Artifact: ... (no live credential)".
+						armFailed: z.boolean().optional(),
 					},
 				)
 				.strict()
@@ -727,6 +732,24 @@ export const UserRecordSchema = z
 			mcpCallNotReadOnly: McpCallNotReadOnlySchema.optional(),
 			// Whether the Bash call answered by this tool_result ran inside the sandbox.
 			sandboxed: z.boolean().optional(),
+			// Whether this tool_result went through result screening (observed mostly false, a few true).
+			// Validated-only: meaning undocumented and nothing in the transcript depends on it.
+			toolResultScreened: z.boolean().optional(),
+			// How the CLI handled a problem tool_result; observed only as kind "advice_to_claude".
+			// Validated-only: meaning undocumented.
+			toolResultRemedy: z
+				.object(
+					{
+						kind: z.string(),
+					},
+				)
+				.strict()
+				.optional(),
+			// On a meta retry prompt the CLI wrote after a safety-classifier refusal (alongside refusedMessageId).
+			// Validated-only: the refusal band already keys off refusedMessageId and model_refusal_* records.
+			refusalRetry: z.boolean().optional(),
+			// Observed true on a refusal-retry prompt; meaning undocumented. Validated-only.
+			isVirtual: z.boolean().optional(),
 			// Safety-classifier stop notice: the id of the assistant message that was withheld.
 			refusedMessageId: z.string().optional(),
 			// Prompt uuids of the earlier turns this record summarizes.
@@ -2620,6 +2643,16 @@ export const SystemRecordSchema = z
 			requestId: z.string().nullable().optional(),
 			apiRefusalCategory: z.string().nullable().optional(),
 			apiRefusalExplanation: z.string().nullable().optional(),
+			// Cyber-verification status attached to a refusal; observed only as {type: "inactive"}.
+			// Validated-only: meaning undocumented.
+			apiRefusalCyberVerification: z
+				.object(
+					{
+						type: z.string(),
+					},
+				)
+				.strict()
+				.optional(),
 			refusedUserMessageUuid: z.string().nullable().optional(),
 			trigger: z.literal("refusal").optional(),
 			direction: ModelRefusalFallbackDirectionSchema.optional(),
@@ -2911,6 +2944,8 @@ const SessionOwnerRecordSchema = z
 			type: z.literal("session-owner"),
 			accountUuid: z.string(),
 			organizationUuid: z.string(),
+			// How the owner was established; observed only as "login". Validated-only: meaning undocumented.
+			via: z.string().optional(),
 			sessionId: z.string(),
 		},
 	)

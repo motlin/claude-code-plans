@@ -1861,8 +1861,23 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 				watchEnded: true,
 			},
 		};
+		const armFailedRecord =
+		{
+			...record,
+			queueOrigin:
+			{
+				kind: "task-notification",
+				source: "artifact-watch-lifecycle",
+				slug: "46afa43a-b97a-4544-9081-b905e345a516",
+				displayName: '"Blueprint Library"',
+				armFailed: true,
+			},
+		};
 
-		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
+		expect([record, armFailedRecord].map((r) => JsonlRecordSchema.parse(r))).toStrictEqual([
+			record,
+			armFailedRecord,
+		]);
 	});
 
 	it("parses peer-message user records carrying the queueSkipSlashCommands flag", () =>
@@ -2845,6 +2860,13 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 				sessionId: "sess-123",
 			},
 			{
+				type: "session-owner",
+				accountUuid: "acct-123",
+				organizationUuid: "org-123",
+				via: "login",
+				sessionId: "sess-123",
+			},
+			{
 				type: "derived-from",
 				v: 1,
 				sessionId: "sess-123",
@@ -3580,6 +3602,22 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 				},
 			},
 			{
+				type: "api-request-blob",
+				sessionId: "sess-123",
+				hash: "5c1e0f3a",
+				message:
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "text",
+							text: "Done for now",
+							citations: [],
+						},
+					],
+				},
+			},
+			{
 				type: "api-request",
 				sessionId: "sess-123",
 				id: "3b9b75b8-50b9-467f-ae1d-b65adecd16c7",
@@ -3995,6 +4033,21 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 				refusedMessageId: "msg_011CgFad5GTxt69LeKVCXRBB",
 			},
 			{
+				type: "user",
+				...baseFields,
+				message:
+				{
+					role: "user",
+					content: "Your response above was stopped by a safety classifier.",
+				},
+				isMeta: true,
+				isVirtual: true,
+				turnCompanion: true,
+				ownNote: true,
+				refusalRetry: true,
+				refusedMessageId: "msg_011CgFad5GTxt69LeKVCXRBB",
+			},
+			{
 				type: "assistant",
 				...baseFields,
 				message:
@@ -4048,6 +4101,10 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 						},
 					],
 				},
+				toolResultRemedy:
+				{
+					kind: "advice_to_claude",
+				},
 				permissionDecision:
 				{
 					decision: "accept",
@@ -4071,6 +4128,7 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 					],
 				},
 				sandboxed: false,
+				toolResultScreened: false,
 				permissionDecision:
 				{
 					decision: "accept",
@@ -4977,6 +5035,10 @@ describe("JsonlRecordSchema observed on the work machine 2026-10-22", () =>
 				requestId: "req_011CgFaXu4vBJjAD4zM5mZ3W",
 				apiRefusalCategory: "cyber",
 				apiRefusalExplanation: "This request triggered restrictions on violative cyber content.",
+				apiRefusalCyberVerification:
+				{
+					type: "inactive",
+				},
 				refusedUserMessageUuid: "06ac5d00-1f7a-4e96-a16b-462c368c8aeb",
 				retractedMessageUuids: ["message-alice-101"],
 				isMeta: false,
