@@ -62,6 +62,14 @@ const WATCH_ENDED = [
 	"</task-notification>",
 ].join("\n");
 
+const WATCH_ARM_FAILED = [
+	"<task-notification>",
+	"<task-type>artifact-watch-lifecycle</task-type>",
+	'<summary>Not watching Artifact: "Blueprint Library" (no live credential)</summary>',
+	"<event>The live subscription for https://claude.ai/artifact/def did not arm.</event>",
+	"</task-notification>",
+].join("\n");
+
 function records(): unknown[]
 {
 	return [
@@ -110,9 +118,29 @@ function records(): unknown[]
 			},
 		},
 		{
+			type: "user",
+			uuid: "n-2",
+			parentUuid: "n-1",
+			promptSource: "system",
+			turnOrigin: "task_notification",
+			queueOrigin:
+			{
+				kind: "task-notification",
+				source: "artifact-watch-lifecycle",
+				slug: "slug-2",
+				displayName: '"Blueprint Library"',
+				armFailed: true,
+			},
+			message:
+			{
+				role: "user",
+				content: WATCH_ARM_FAILED,
+			},
+		},
+		{
 			type: "assistant",
 			uuid: "a-2",
-			parentUuid: "n-1",
+			parentUuid: "n-2",
 			message:
 			{
 				role: "assistant",
@@ -137,10 +165,10 @@ function renderChat()
 
 describe("artifact watch lifecycle notifications", () =>
 {
-	it("draws a muted 'Stopped watching' line instead of the raw task-notification", () =>
+	it("draws a muted 'Stopped watching' or 'Not watching' line instead of the raw task-notification", () =>
 	{
 		const {container} = renderChat();
-		const notices = [...container.querySelectorAll("[data-artifact-watch-ended]")].map((el) => el.textContent);
+		const notices = [...container.querySelectorAll("[data-artifact-watch-notice]")].map((el) => el.textContent);
 		expect(
 			{
 				notices,
@@ -148,7 +176,7 @@ describe("artifact watch lifecycle notifications", () =>
 			},
 		).toStrictEqual(
 			{
-				notices: ['Stopped watching "Brace Review"'],
+				notices: ['Stopped watching "Brace Review"', 'Not watching "Blueprint Library"'],
 				raw: false,
 			},
 		);

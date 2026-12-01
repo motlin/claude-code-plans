@@ -53,6 +53,7 @@ export const TextBlockSchema = z
 			text: z.string(),
 			// Observed only empty, on an assistant text block in an api-request-blob. z.never() turns the first
 			// real citation into strict-test drift, the cue to learn its shape and decide whether to render it.
+			// Validated-only (decided 2026-12-01): an empty list has nothing to show.
 			citations: z.array(z.never()).optional(),
 		},
 	)
@@ -717,7 +718,8 @@ export const UserRecordSchema = z
 						slug: z.string(),
 						displayName: z.string(),
 						watchEnded: z.boolean().optional(),
-						// The watch could not be armed, e.g. "Not watching Artifact: ... (no live credential)".
+						// The watch could not be armed, e.g. "Not watching Artifact: ... (no live credential)"; the transcript
+						// draws it as a muted "Not watching <name>" line, like watchEnded's "Stopped watching <name>".
 						armFailed: z.boolean().optional(),
 					},
 				)
@@ -775,10 +777,12 @@ export const UserRecordSchema = z
 			// Whether the Bash call answered by this tool_result ran inside the sandbox.
 			sandboxed: z.boolean().optional(),
 			// Whether this tool_result went through result screening (observed mostly false, a few true).
-			// Validated-only: meaning undocumented and nothing in the transcript depends on it.
+			// Validated-only (decided 2026-12-01): meaning undocumented, and upstream never reads it (2026-11-28 bundle).
 			toolResultScreened: z.boolean().optional(),
 			// How the CLI handled a problem tool_result; observed only as kind "advice_to_claude".
-			// Validated-only: meaning undocumented.
+			// Validated-only (decided 2026-12-01): upstream draws no badge for it; its only use of "advice_to_claude"
+			// drops the error body from a tool call's plain-text summary outside Verbose (2026-11-23 bundle), and
+			// this app's tool rows have no such summary.
 			toolResultRemedy: z
 				.object(
 					{
@@ -788,9 +792,11 @@ export const UserRecordSchema = z
 				.strict()
 				.optional(),
 			// On a meta retry prompt the CLI wrote after a safety-classifier refusal (alongside refusedMessageId).
-			// Validated-only: the refusal band already keys off refusedMessageId and model_refusal_* records.
+			// Validated-only (decided 2026-12-01): the refusal band already keys off refusedMessageId and
+			// model_refusal_* records, and upstream never reads it (2026-11-28 bundle).
 			refusalRetry: z.boolean().optional(),
-			// Observed true on a refusal-retry prompt; meaning undocumented. Validated-only.
+			// Observed true on a refusal-retry prompt; meaning undocumented.
+			// Validated-only (decided 2026-12-01): it only restates refusalRetry, which draws nothing either.
 			isVirtual: z.boolean().optional(),
 			// Safety-classifier stop notice: the id of the assistant message that was withheld.
 			refusedMessageId: z.string().optional(),
@@ -2688,7 +2694,9 @@ export const SystemRecordSchema = z
 			apiRefusalCategory: z.string().nullable().optional(),
 			apiRefusalExplanation: z.string().nullable().optional(),
 			// Cyber-verification status attached to a refusal; observed only as {type: "inactive"}.
-			// Validated-only: meaning undocumented.
+			// Validated-only (decided 2026-12-01): upstream's refusal card turns only {type: "active", tier} or
+			// {type: "inactive", reason} into a Cyber Verification Program access line (2026-11-10 bundle), so a bare
+			// "inactive" draws nothing there either. .strict() makes a first tier/reason key drift, the cue to revisit.
 			apiRefusalCyberVerification: z
 				.object(
 					{
@@ -2988,7 +2996,8 @@ const SessionOwnerRecordSchema = z
 			type: z.literal("session-owner"),
 			accountUuid: z.string(),
 			organizationUuid: z.string(),
-			// How the owner was established; observed only as "login". Validated-only: meaning undocumented.
+			// How the owner was established; observed only as "login".
+			// Validated-only (decided 2026-12-01): one value tells no sessions apart, so sessionOwner keeps only the account and org.
 			via: z.string().optional(),
 			sessionId: z.string(),
 		},

@@ -195,7 +195,7 @@ export const mcpCallNotReadOnlyLabels =
 	declared: "Declared not read-only",
 } satisfies Record<z.infer<typeof McpCallNotReadOnlySchema>, string>;
 
-/** Labels not consumed yet — the transcript reads `queueOrigin` only for an ended Artifact watch. */
+/** Labels not consumed yet — the transcript reads `queueOrigin` only for an Artifact watch that ended or failed to arm. */
 const queueOriginSourceLabels =
 {
 	"artifact-watch-lifecycle": "Artifact watch",
@@ -915,6 +915,13 @@ const hookNoticeKindChoices =
 	>["notice"],
 	true
 >;
+
+/** How the transcript's muted Artifact-watch line opens, by what its task-notification announces. */
+export const artifactWatchNoticeLeads =
+{
+	ended: "Stopped watching",
+	armFailed: "Not watching",
+} as const satisfies Record<NonNullable<MessageProcessedLine["artifactWatchNotice"]>["state"], string>;
 
 /** How the transcript's context-refresh meta line opens, by the attachment it announces. */
 export const contextRefreshSubjectLabels =
@@ -2014,6 +2021,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	"JsonlRecordSchema.<system>.compactMetadata.trigger": compactTriggerLabels,
 	"AttachmentPayloadSchema.<instructions>.reason": contextRefreshReasonLabels,
 	"RenderedLineSchema.<attachment>.contextRefresh.subject": contextRefreshSubjectLabels,
+	"RenderedLineSchema.<assistant|user>.artifactWatchNotice.state": artifactWatchNoticeLeads,
 	"RenderedLineSchema.<hook-notice>.notices[].level": hookNoticeLevelChoices,
 	"RenderedLineSchema.<hook-notice>.notices[].message|1": hookNoticeKindChoices,
 	"JsonlRecordSchema.<attachment>.renderedRole": renderedRoleChoices,

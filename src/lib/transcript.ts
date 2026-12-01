@@ -135,8 +135,16 @@ const MessageLineSchema = z.object(
 		queuePriority: z.literal("later").optional(),
 		/** The prompt text was not typed by the user (e.g. pasted or injected into the queue). */
 		textNotTyped: z.literal(true).optional(),
-		/** The `queueOrigin.displayName` of an Artifact watch whose end this task-notification announces. */
-		artifactWatchEnded: z.string().optional(),
+		/** The Artifact watch (by `queueOrigin.displayName`) whose end or failure to arm this task-notification announces. */
+		artifactWatchNotice: z
+			.object(
+				{
+					displayName: z.string(),
+					state: z.enum(["ended", "armFailed"]),
+				},
+			)
+			.strict()
+			.optional(),
 		/** The raw input ("/a /b") of a stacked slash-command prompt, on the stack's first command line. */
 		stackedOriginalInput: z.string().optional(),
 		/** A later command line the CLI expanded from a stacked prompt; the first line already shows it. */
@@ -2190,9 +2198,20 @@ function* processRecordBatchSteps(
 				processedLine.wakeupSource = record.wakeupSource;
 			}
 			const queueOrigin = record.queueOrigin;
-			if (queueOrigin?.source === "artifact-watch-lifecycle" && queueOrigin.watchEnded === true)
+			if (queueOrigin?.source === "artifact-watch-lifecycle")
 			{
-				processedLine.artifactWatchEnded = queueOrigin.displayName;
+				const state =
+					queueOrigin.watchEnded === true
+						? "ended"
+						: queueOrigin.armFailed === true
+							? "armFailed"
+							: undefined;
+				if (state !== undefined)
+					processedLine.artifactWatchNotice =
+					{
+						displayName: queueOrigin.displayName,
+						state,
+					};
 			}
 			const classifier = record.serverClassifierContext?.context;
 			if (classifier !== undefined)

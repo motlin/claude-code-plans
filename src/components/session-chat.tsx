@@ -25,7 +25,7 @@ import {useRowCut} from "../lib/use-row-cut";
 import {Phrases} from "./ui/phrases";
 import {formatModelName} from "../lib/model-name";
 import {useClientRows, type ClientRow} from "../lib/client-rows-store";
-import {contextRefreshReasonLabel, contextRefreshSubjectLabels} from "../lib/schema-choices";
+import {artifactWatchNoticeLeads, contextRefreshReasonLabel, contextRefreshSubjectLabels} from "../lib/schema-choices";
 import {useAskUserQuestionContext} from "./ask-user-question-context";
 import {orphansOpenQuestions} from "../lib/question-answer-route";
 import {isWithdrawnQuestion, OUTCOME_LABEL, questionOutcomeNote, type AskedCall} from "../lib/ask-user-question";
@@ -2590,15 +2590,15 @@ function TaskEventRunRow({
 }
 
 /**
- * The muted system line an Artifact watch's end draws in place of its raw `<task-notification>`,
- * named by the record's `queueOrigin.displayName` (which arrives already quoted).
+ * The muted system line an Artifact watch's end, or its failure to arm, draws in place of its raw
+ * `<task-notification>`, named by the record's `queueOrigin.displayName` (which arrives already quoted).
  */
-function ArtifactWatchEndedRow({
-	displayName,
+function ArtifactWatchNoticeRow({
+	notice: {displayName, state},
 	footer,
 	recordIndex,
 }: {
-	displayName: string;
+	notice: NonNullable<MessageSessionLine["artifactWatchNotice"]>;
 	footer: React.ReactNode;
 	recordIndex: number;
 })
@@ -2610,8 +2610,8 @@ function ArtifactWatchEndedRow({
 		>
 			<TurnStatusFrame leading={false}>
 				<div data-turn-status="" data-find-omitted="" className={TURN_STATUS_CLASS}>
-					<span data-artifact-watch-ended="" className="text-body text-secondary min-w-0 truncate">
-						Stopped watching {displayName}
+					<span data-artifact-watch-notice={state} className="text-body text-secondary min-w-0 truncate">
+						{artifactWatchNoticeLeads[state]} {displayName}
 					</span>
 				</div>
 			</TurnStatusFrame>
@@ -4292,8 +4292,8 @@ function buildSessionListEntries(
 			continue;
 		}
 
-		const watchEnded = verbose || line.type !== "user" ? undefined : line.artifactWatchEnded;
-		if (watchEnded !== undefined)
+		const watchNotice = verbose || line.type !== "user" ? undefined : line.artifactWatchNotice;
+		if (watchNotice !== undefined)
 		{
 			entries.push(
 				{
@@ -4304,8 +4304,8 @@ function buildSessionListEntries(
 					assistantSpan: displaySpans?.get(line.lineIndex),
 					opensWithStatus: "marker",
 					element: (
-						<ArtifactWatchEndedRow
-							displayName={watchEnded}
+						<ArtifactWatchNoticeRow
+							notice={watchNotice}
 							footer={footerFor(line)}
 							recordIndex={line.lineIndex}
 						/>
