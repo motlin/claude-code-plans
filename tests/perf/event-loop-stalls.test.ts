@@ -22,28 +22,6 @@ function blockFor(ms: number): void
 	}
 }
 
-function threadCpuMs(): number
-{
-	const {user, system} = process.threadCpuUsage();
-	return (user + system) / 1000;
-}
-
-/** Spins until the thread has spent `ms` on the CPU, however long a busy machine takes to grant it. */
-function burnCpu(ms: number): void
-{
-	const until = threadCpuMs() + ms;
-	while (threadCpuMs() < until)
-	{
-		// spin: CPU time, not wall time, so a descheduled thread still burns the full amount
-	}
-}
-
-/** Blocks the thread without using CPU, as a synchronous syscall, a lock wait or a descheduled thread does. */
-function waitOffCpu(ms: number): void
-{
-	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
 async function sleep(ms: number): Promise<void>
 {
 	return new Promise((resolve) =>
@@ -61,6 +39,7 @@ const INTERVAL_MS = 50;
 function fakeEventLoop():
 {
 	block: (ms: number) => void;
+	wait: (ms: number) => void;
 	idle: (ms: number) => void;
 }
 {
@@ -83,6 +62,11 @@ function fakeEventLoop():
 		{
 			nowMs += ms;
 			cpuMs += ms;
+		},
+		/** A synchronous wait off the CPU (a syscall, a lock, a descheduled thread): time passes, CPU time doesn't. */
+		wait: (ms) =>
+		{
+			nowMs += ms;
 		},
 		/** A free event loop: the monitor's timer fires on time once per interval. */
 		idle: (ms) =>
@@ -248,57 +232,48 @@ describe("startStallMonitor", () =>
 		}
 	});
 
-	// Retried: a loaded machine can deschedule the thread for longer than the threshold during the 50ms block,
-	// which is a real stall the monitor must report (load average 100+ produced a 206ms one with 13ms of CPU).
-	it(
-		"ignores delays under the threshold",
-		{
-			retry: 2,
-		},
-		async () =>
-		{
-			const stalls = monitor(200);
-			await sleep(60);
-
-			blockFor(50);
-			await sleep(120);
-
-			expect(stalls).toStrictEqual([]);
-		},
-	);
-
-	it("measures how much of a stall the thread spent on the CPU", async () =>
+	it("ignores delays under the threshold", () =>
 	{
+		const loop = fakeEventLoop();
 		const stalls = monitor(200);
-		await sleep(60);
+		loop.idle(50);
+
+		loop.block(150);
+		loop.idle(100);
+
+		expect(stalls).toStrictEqual([]);
+	});
+
+	it("measures how much of a stall the thread spent on the CPU", () =>
+	{
+		const loop = fakeEventLoop();
+		const stalls = monitor(200);
+		loop.idle(50);
 
 		trackActivitySync("on-cpu", () =>
 		{
-			burnCpu(400);
+			loop.block(400);
 		});
-		await sleep(120);
+		loop.idle(100);
 		trackActivitySync("off-cpu", () =>
 		{
-			waitOffCpu(400);
+			loop.block(50);
+			loop.wait(350);
 		});
-		await sleep(120);
+		loop.idle(100);
 
-		// Select by activity: a loaded machine can add stalls of its own, and it stretches wall
-		// time but never adds CPU time to a thread that is waiting.
-		const named = (activity: string) => stalls.find((stall) => stall.activities.includes(activity));
-		const onCpu = named("on-cpu");
-		const offCpu = named("off-cpu");
-		expect(
+		expect(stalls).toStrictEqual([
 			{
-				onCpu: onCpu !== undefined && onCpu.cpuMs >= 350,
-				offCpu: offCpu !== undefined && offCpu.cpuMs < offCpu.durationMs / 4,
+				durationMs: 400,
+				cpuMs: 400,
+				activities: ["on-cpu"],
 			},
-		).toStrictEqual(
 			{
-				onCpu: true,
-				offCpu: true,
+				durationMs: 400,
+				cpuMs: 50,
+				activities: ["off-cpu"],
 			},
-		);
+		]);
 	});
 
 	it("stops reporting once stopped", async () =>
