@@ -37,3 +37,7 @@ just dev       # start the dev server
 just test      # run tests
 just verify    # run all checks
 ```
+
+## Troubleshooting
+
+If `vp build` fails with `MISSING_EXPORT` errors from `@tanstack/router-core` (such as `_getRenderedMatches`, `isPromise` or `makeSerovalPlugin`), look for stale directories in `node_modules/@tanstack/` that pnpm does not manage (for example an old `router-core`, `history`, `store`, `start-fn-stubs` or `virtual-file-routes`). `pnpm install --force` leaves them in place and the SSR build resolves from them. Delete them, then run `pnpm install`.
