@@ -24,7 +24,7 @@ import {TileHost} from "../src/components/panes/tile-host";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {SessionTileFrame} from "../src/components/session-tile-frame";
 import type {SessionLine} from "../src/lib/sessions";
-import {ancestorWith, entryIndex, transcriptRows, transcriptSpacerHeight} from "./dom-walk";
+import {ancestorWith, entryIndex, transcriptLayout, transcriptRows, transcriptSpacerHeight} from "./dom-walk";
 import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/sidebar/index", () => (
@@ -114,27 +114,28 @@ function spacerHeight(host: Element, position: "before" | "after"): number
 {
 	return transcriptSpacerHeight(host, position);
 }
-function contentHeight(host: Element): number
+function contentHeight(host: Element, layout = transcriptLayout(host)): number
 {
 	if (ancestorWith(host, "hidden")) return 0;
 	return (
-		spacerHeight(host, "before") +
-		mountedRows(host).reduce((sum, row) => sum + rowHeight(entryIndex(row), host), 0) +
-		spacerHeight(host, "after") +
+		layout.before +
+		layout.rows.reduce((sum, row) => sum + rowHeight(entryIndex(row), host), 0) +
+		layout.after +
 		footerExtent
 	);
 }
-function clampedPosition(host: Element): number
+function clampedPosition(host: Element, layout = transcriptLayout(host)): number
 {
-	return Math.min(positions.get(host) ?? 0, Math.max(0, contentHeight(host) - viewportHeight));
+	return Math.min(positions.get(host) ?? 0, Math.max(0, contentHeight(host, layout) - viewportHeight));
 }
 function rowTop(row: HTMLElement): number
 {
 	const host = ancestorWith(row, "data-session-scrollport")!;
-	let top = spacerHeight(host, "before");
-	for (const current of mountedRows(host))
+	const layout = transcriptLayout(host);
+	let top = layout.before;
+	for (const current of layout.rows)
 	{
-		if (current === row) return top - clampedPosition(host);
+		if (current === row) return top - clampedPosition(host, layout);
 		top += rowHeight(entryIndex(current), host);
 	}
 	throw new Error("Expected a mounted transcript row.");
