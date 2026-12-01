@@ -339,6 +339,8 @@ const BaseRecordFields =
 	attributionAgent: z.string().optional(),
 	// Validated-only: observed always true; meaning undocumented.
 	dataFlowOn: z.boolean().optional(),
+	// Validated-only: written on every record after a fork, usually null; parentUuid already threads the chat.
+	logicalParentUuid: z.string().nullable().optional(),
 };
 
 export const PromptSourceSchema = z.enum(["typed", "system", "sdk", "queued", "suggestion_accepted"]);
@@ -910,6 +912,8 @@ export const CustomTitleRecordSchema = z
 			type: z.literal("custom-title"),
 			customTitle: z.string(),
 			sessionId: z.string(),
+			uuid: z.string().optional(),
+			timestamp: z.string().optional(),
 		},
 	)
 	.strict();
@@ -1124,6 +1128,16 @@ const ToolDefinitionSchema = z
 			input_schema: z.record(z.string(), JsonValueSchema).optional(),
 			eager_input_streaming: z.boolean().optional(),
 			defer_loading: z.boolean().optional(),
+			// Validated-only: seen only as {verified, owner: "mcp"} on MCP tools, whose names already carry the server.
+			ownership_metadata: z
+				.object(
+					{
+						verified: z.boolean(),
+						owner: z.literal("mcp"),
+					},
+				)
+				.strict()
+				.optional(),
 		},
 	)
 	.strict();
@@ -1878,6 +1892,9 @@ const PromptSnapshotAttachmentPayload = z
 				.optional(),
 			cliPrefix: z.string().optional(),
 			systemTurns: z.boolean().optional(),
+			/** Model id that answers system turns. */
+			// Validated-only: the assistant records already name their model.
+			systemTurnsAnsweredBy: z.string().optional(),
 			toolChangeHeader: z.boolean().optional(),
 			inlineTools: z.boolean().optional(),
 			keptReminders: z.boolean().optional(),
@@ -2000,6 +2017,7 @@ const ThinkingDropAttachmentPayload = z
 		{
 			type: z.literal("thinking_drop"),
 			requestId: z.string().optional(),
+			requestedBehavior: z.literal("drop_block").optional(),
 			model: z.string().optional(),
 			querySource: z.string().optional(),
 			thinkingBlocksSent: z.number().optional(),
@@ -2569,7 +2587,7 @@ export const SystemRecordSchema = z
 			pendingWorkflowCount: z.number().optional(),
 			promptId: z.string().optional(),
 			permissionMode: z.string().optional(),
-			logicalParentUuid: z.string().optional(),
+			logicalParentUuid: z.string().nullable().optional(),
 			cause: z.union([z.string(), z.record(z.string(), JsonValueSchema)]).optional(),
 			compactMetadata: CompactMetadataSchema.optional(),
 			retryAttempt: z.number().optional(),
@@ -3424,6 +3442,14 @@ export const ApiRequestRecordSchema = z
 								{
 									type: z.string(),
 									display: z.string(),
+									block_binding: z
+										.object(
+											{
+												prefix_mismatch_behavior: z.literal("drop_block"),
+											},
+										)
+										.strict()
+										.optional(),
 								},
 							)
 							.strict(),
@@ -3442,7 +3468,8 @@ export const ApiRequestRecordSchema = z
 									),
 								},
 							)
-							.strict(),
+							.strict()
+							.optional(),
 						safeguards: z
 							.array(
 								z

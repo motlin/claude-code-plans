@@ -710,6 +710,7 @@ describe("SystemRecordSchema", () =>
 		{
 			type: "system",
 			subtype: "compact_boundary",
+			logicalParentUuid: null,
 			compactMetadata:
 			{
 				trigger: "auto",
@@ -1320,9 +1321,11 @@ describe("JsonlRecordSchema", () =>
 				type: "custom-title",
 				customTitle: "Title",
 				sessionId: "sess-123",
+				uuid: "00000000-0000-4000-8000-000000000001",
+				timestamp: "2026-11-30T00:00:00.000Z",
 			},
 		);
-		expect(result.success).toBe(true);
+		expect(result.error).toBeUndefined();
 	});
 
 	it("parses progress records", () =>
@@ -1746,6 +1749,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 			perTurnEffort: null,
 			madeBy: "model",
 			staysIfReplyIsCut: true,
+			logicalParentUuid: null,
 			serverClassifierRequest: "931e5375-552d-4f2d-9c4c-4a60cd3903d0",
 			truncatedAfterOutput: true,
 			wireIngestContext:
@@ -2628,6 +2632,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 					],
 					cliPrefix: "You are Claude Code.",
 					systemTurns: true,
+					systemTurnsAnsweredBy: "claude-test-model",
 					toolChangeHeader: true,
 					inlineTools: false,
 					keptReminders: true,
@@ -2648,6 +2653,11 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 							},
 							eager_input_streaming: true,
 							defer_loading: true,
+							ownership_metadata:
+							{
+								verified: true,
+								owner: "mcp",
+							},
 						},
 					],
 					toolInputCopies: [
@@ -2978,6 +2988,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 				{
 					type: "thinking_drop",
 					requestId: "req_1",
+					requestedBehavior: "drop_block",
 					model: "claude-opus-5-5",
 					querySource: "repl_main_thread",
 					thinkingBlocksSent: 15,
@@ -4696,6 +4707,29 @@ describe("JsonlRecordSchema observed on the work machine 2026-10-22", () =>
 						},
 					},
 				],
+			},
+		};
+
+		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
+	});
+
+	it("parses an api-request with no context_management whose thinking binds blocks to the prefix", () =>
+	{
+		const {context_management: _omitted, ...params} = jsonlRecordFixtures["api-request"].params;
+		const record =
+		{
+			...jsonlRecordFixtures["api-request"],
+			params:
+			{
+				...params,
+				thinking:
+				{
+					...params.thinking,
+					block_binding:
+					{
+						prefix_mismatch_behavior: "drop_block",
+					},
+				},
 			},
 		};
 
