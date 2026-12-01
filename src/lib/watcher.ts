@@ -104,7 +104,7 @@ let fileContentRootByGitIndexPath = new Map<string, string>();
  * scanning every root per event starved the event loop under heavy churn in other projects.
  */
 let gitIndexWatchPaths = new Set<string>();
-const trackedFileIndex = new TrackedFileIndex();
+let trackedFileIndex = new TrackedFileIndex();
 // One queue per database, so a burst of change events indexes file by file instead of all at once.
 const fileContentQueues = new WeakMap<IndexDb, CooperativeQueue>();
 interface JsonlThrottleState
@@ -1369,6 +1369,11 @@ export const __testing =
 	setFileContentRoots(roots: string[]): void
 	{
 		setFileContentRoots(roots);
+	},
+	/** Lists a root's tracked files with `listFiles` instead of git, or with git again when it is undefined. */
+	setTrackedFileLister(listFiles: ((root: string) => Promise<string[]>) | undefined): void
+	{
+		trackedFileIndex = new TrackedFileIndex(undefined, listFiles);
 	},
 	resetJsonlThrottle(): void
 	{

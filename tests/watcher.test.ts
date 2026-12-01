@@ -588,22 +588,39 @@ describe("handleFileChange outside the projects directory", () =>
 	});
 });
 
+// git itself (ls-files after add and rm --cached) is covered in git-tracked.test.ts; here the tracked-file list is
+// faked, so the watcher's routing from a git index change to the file-content index spawns no git process.
 describe("handleFileChange file content", () =>
 {
 	let fixtureDirectory: string;
 	let repositoryDirectory: string;
+	const trackedFiles = new Set<string>();
+	let indexWrites = 0;
+
+	/** Changes the tracked files and rewrites the git index at `indexPath`, giving it a new mtime as git add does. */
+	function setTracked(indexPath: string, files: readonly string[]): void
+	{
+		trackedFiles.clear();
+		for (const file of files) trackedFiles.add(file);
+		indexWrites += 1;
+		writeFileSync(indexPath, "");
+		utimesSync(indexPath, indexWrites, indexWrites);
+	}
 
 	beforeEach(() =>
 	{
 		fixtureDirectory = realpathSync(mkdtempSync(join(tmpdir(), "watcher-file-content-test-")));
 		repositoryDirectory = join(fixtureDirectory, "repository");
 		initEmptyRepository(repositoryDirectory);
+		__testing.setTrackedFileLister(async () => Promise.resolve([...trackedFiles]));
 		__testing.setFileContentRoots([repositoryDirectory]);
 	});
 
 	afterEach(() =>
 	{
 		__testing.setFileContentRoots([]);
+		__testing.setTrackedFileLister(undefined);
+		trackedFiles.clear();
 		rmSync(
 			fixtureDirectory,
 			{
@@ -621,15 +638,16 @@ describe("handleFileChange file content", () =>
 		const gitIndexPath = join(repositoryDirectory, ".git", "index");
 		writeFileSync(filePath, "Alice's searchable file content.\n");
 
+		setTracked(gitIndexPath, []);
 		await __testing.handleFileChange(gitIndexPath);
 		await __testing.handleFileChange(filePath);
 		const rowsBeforeAdd = sharedDb.index.all(sql`SELECT path, content FROM file_content_fts ORDER BY path`);
 
-		runGit(repositoryDirectory, ["add", "alice.txt"]);
+		setTracked(gitIndexPath, [filePath]);
 		await __testing.handleFileChange(gitIndexPath);
 		const rowsAfterAdd = sharedDb.index.all(sql`SELECT path, content FROM file_content_fts ORDER BY path`);
 
-		runGit(repositoryDirectory, ["rm", "--cached", "alice.txt"]);
+		setTracked(gitIndexPath, []);
 		await __testing.handleFileChange(gitIndexPath);
 		const rowsAfterRemoval = sharedDb.index.all(sql`SELECT path, content FROM file_content_fts ORDER BY path`);
 
@@ -655,12 +673,24 @@ describe("handleFileChange file content", () =>
 
 	it("indexes a newly tracked file when a linked worktree index changes", async () =>
 	{
-		const {repositoryIndexPath, worktreeDirectory} = createLinkedWorktree(repositoryDirectory, fixtureDirectory);
+		// A linked worktree's .git is a file naming its git directory inside the main repository's.
+		const worktreeGitDirectory = join(repositoryDirectory, ".git", "worktrees", "worktree");
+		mkdirSync(
+			worktreeGitDirectory,
+			{
+				recursive: true,
+			},
+		);
+		const worktreeDirectory = join(fixtureDirectory, "worktree");
+		mkdirSync(worktreeDirectory);
+		writeFileSync(join(worktreeDirectory, ".git"), `gitdir: ${worktreeGitDirectory}\n`);
+		const repositoryIndexPath = join(worktreeGitDirectory, "index");
 		__testing.setFileContentRoots([worktreeDirectory]);
+		writeFileSync(join(worktreeDirectory, "initial.txt"), "Initial tracked content.\n");
 		const filePath = join(worktreeDirectory, "alice.txt");
 		writeFileSync(filePath, "Alice's linked worktree content.\n");
 
-		runGit(worktreeDirectory, ["add", "alice.txt"]);
+		setTracked(repositoryIndexPath, [join(worktreeDirectory, "initial.txt"), filePath]);
 		await __testing.handleFileChange(repositoryIndexPath);
 		const rows = sharedDb.index.all(sql`SELECT path, content FROM file_content_fts ORDER BY path`);
 

@@ -94,7 +94,10 @@ export class TrackedFileIndex
 	private readonly refreshTimersByRoot = new Map<string, ReturnType<typeof setTimeout>>();
 	private readonly refreshWaitersByRoot = new Map<string, RefreshWaiter[]>();
 
-	constructor(private readonly refreshDebounceMilliseconds = DEFAULT_REFRESH_DEBOUNCE_MILLISECONDS)
+	constructor(
+		private readonly refreshDebounceMilliseconds = DEFAULT_REFRESH_DEBOUNCE_MILLISECONDS,
+		private readonly listFiles: (root: string) => Promise<string[]> = listTrackedFiles,
+	)
 	{
 		if (!Number.isInteger(refreshDebounceMilliseconds) || refreshDebounceMilliseconds < 0)
 		{
@@ -163,7 +166,7 @@ export class TrackedFileIndex
 			return existingEntry.files;
 		}
 
-		const files = new Set(await listTrackedFiles(root));
+		const files = new Set(await this.listFiles(root));
 		this.entriesByRoot.set(
 			root,
 			{
