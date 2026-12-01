@@ -224,18 +224,28 @@ describe("SessionChat user bubbles as plain text", () =>
 		);
 	});
 
-	it("draws a ``` fence as upstream's code snippet, its body verbatim, parsing lists only between fences", () =>
+	it("draws a ``` fence as upstream's code snippet, its body verbatim, parsing lists only between fences", async () =>
 	{
 		const text = "Run this:\n\n```sh\n\n* x\n1. y\n```\n\n* after";
 		const el = bubble(renderRecords([prompt(text)]));
 		const block = el.querySelector("[data-user-code-block]");
+		// The snippet is a lazy chunk: wait for it, not its Suspense fallback, which only shows until the chunk first
+		// loads in this worker.
+		const rows = await waitFor(() =>
+		{
+			const found = block
+				?.querySelector("diffs-container")
+				?.shadowRoot?.querySelectorAll("[data-content] > [data-line]");
+			if (found === undefined || found.length === 0) throw new Error("snippet not drawn yet");
+			return [...found];
+		});
 
 		expect(
 			{
 				lists: Array.from(el.querySelectorAll("ul, ol"), (list) => list.textContent),
 				paragraphs: Array.from(el.querySelectorAll("p"), (paragraph) => paragraph.textContent),
 				lang: block?.getAttribute("data-user-code-block"),
-				body: block?.textContent,
+				rows: rows.map((row) => row.textContent),
 				shell: block?.className,
 			},
 		).toStrictEqual(
@@ -243,7 +253,8 @@ describe("SessionChat user bubbles as plain text", () =>
 				lists: ["after"],
 				paragraphs: ["Run this:"],
 				lang: "sh",
-				body: "\n* x\n1. y",
+				// One row per body line; @pierre/diffs draws the blank first line as a bare newline.
+				rows: ["\n", "* x", "1. y"],
 				shell: "epitaxy-diff overflow-clip rounded-r4",
 			},
 		);
