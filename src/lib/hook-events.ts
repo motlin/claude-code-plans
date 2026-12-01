@@ -3,6 +3,7 @@ import {z} from "zod";
 import type {RemoteControlState, SessionBucket, SessionSummaryState} from "./session-state";
 import {toolInputSchemas} from "./tool-input-schemas";
 import {JsonValueSchema} from "./json-value-schema";
+import {BashEditDiffSchema} from "./schemas";
 import {defined} from "./defined";
 import {objectKeys} from "./narrow";
 import type {PendingPlan} from "./pending-calls";
@@ -621,42 +622,8 @@ const BashToolResponseObjectSchema = z
 			backgroundCwdHint: z.string().optional(),
 			staleReadFileStateHint: z.string().optional(),
 			persistedOutputPath: z.string().optional(),
-			/** Files the command changed on disk; `unavailable` / `shared` meanings are undetermined. */
-			bashEditDiff: z
-				.object(
-					{
-						files: z.array(
-							z
-								.object(
-									{
-										filePath: z.string(),
-										hunks: z.array(
-											z
-												.object(
-													{
-														oldStart: z.number().int(),
-														oldLines: z.number().int(),
-														newStart: z.number().int(),
-														newLines: z.number().int(),
-														lines: z.array(z.string()),
-													},
-												)
-												.strict(),
-										),
-										created: z.boolean().optional(),
-										deleted: z.boolean().optional(),
-									},
-								)
-								.strict(),
-						),
-						moreFiles: z.number().int(),
-						changedFiles: z.array(z.string()).optional(),
-						unavailable: z.boolean().optional(),
-						shared: z.boolean().optional(),
-					},
-				)
-				.strict()
-				.optional(),
+			/** Files the command changed on disk. */
+			bashEditDiff: BashEditDiffSchema.optional(),
 		},
 	)
 	.strict();

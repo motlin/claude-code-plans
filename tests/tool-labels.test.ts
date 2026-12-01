@@ -1080,7 +1080,7 @@ describe("toolLabel", () =>
 
 describe("toolResultMetaFrom", () =>
 {
-	it("reads the Write type and the Bash git operation through strict schemas", () =>
+	it("reads the Write type and the Bash git operation and edit diff through strict schemas", () =>
 	{
 		expect(
 			{
@@ -1125,6 +1125,82 @@ describe("toolResultMetaFrom", () =>
 						stdout: "ok",
 					},
 				),
+				gitAndDiff: toolResultMetaFrom(
+					{
+						stdout: "",
+						gitOperation:
+						{
+							push:
+							{
+								branch: "main",
+							},
+						},
+						bashEditDiff:
+						{
+							files: [
+								{
+									filePath: "/repo/.envrc",
+									hunks: [
+										{
+											oldStart: 1,
+											oldLines: 2,
+											newStart: 0,
+											newLines: 0,
+											lines: ["-export A=1", "-"],
+										},
+									],
+									deleted: true,
+								},
+								{
+									filePath: "/repo/.gitignore",
+									hunks: [
+										{
+											oldStart: 1,
+											oldLines: 1,
+											newStart: 1,
+											newLines: 2,
+											lines: [" builds/", "+.envrc"],
+										},
+									],
+								},
+								{
+									filePath: "/repo/empty.txt",
+									hunks: [],
+									created: true,
+								},
+							],
+							moreFiles: 2,
+							changedFiles: ["/repo/.envrc", "/repo/.gitignore", "/repo/empty.txt"],
+						},
+					},
+				),
+				unavailableDiff: toolResultMetaFrom(
+					{
+						stdout: "",
+						bashEditDiff:
+						{
+							files: [
+								{
+									filePath: "/repo/a.txt",
+									hunks: [],
+								},
+							],
+							moreFiles: 0,
+							unavailable: true,
+						},
+					},
+				),
+				emptyDiff: toolResultMetaFrom(
+					{
+						stdout: "",
+						bashEditDiff:
+						{
+							files: [],
+							moreFiles: 1,
+							shared: true,
+						},
+					},
+				),
 				text: toolResultMetaFrom("Error: nope"),
 				missing: toolResultMetaFrom(undefined),
 			},
@@ -1146,6 +1222,53 @@ describe("toolResultMetaFrom", () =>
 				},
 				badGit: undefined,
 				plain: undefined,
+				gitAndDiff:
+				{
+					gitOperation:
+					{
+						push:
+						{
+							branch: "main",
+						},
+					},
+					bashEditDiff:
+					{
+						files: [
+							{
+								filePath: "/repo/.envrc",
+								patch: [
+									{
+										oldStart: 1,
+										oldLines: 2,
+										newStart: 0,
+										newLines: 0,
+										lines: ["-export A=1", "-"],
+									},
+								],
+								deleted: true,
+							},
+							{
+								filePath: "/repo/.gitignore",
+								patch: [
+									{
+										oldStart: 1,
+										oldLines: 1,
+										newStart: 1,
+										newLines: 2,
+										lines: [" builds/", "+.envrc"],
+									},
+								],
+							},
+							{
+								filePath: "/repo/empty.txt",
+								created: true,
+							},
+						],
+						moreFiles: 2,
+					},
+				},
+				unavailableDiff: undefined,
+				emptyDiff: undefined,
 				text: undefined,
 				missing: undefined,
 			},

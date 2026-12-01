@@ -1,6 +1,6 @@
 import type {z} from "zod";
 import type {GitOperation} from "./schemas";
-import {FileEditToolUseResultSchema, GitOperationSchema} from "./runtime-schemas";
+import {BashEditDiffSchema, FileEditToolUseResultSchema, GitOperationSchema} from "./runtime-schemas";
 import
 {
 	exitWorktreeActionFailedVerbs,
@@ -47,6 +47,8 @@ export interface ToolResultMeta
 	 */
 	patch?: readonly PatchHunk[];
 	gitOperation?: GitOperation;
+	/** The files a Bash command changed on disk, when its result reports any. */
+	bashEditDiff?: BashEditDiff;
 	/** The subagent an Agent call launched, which a later SendMessage can address. */
 	agentId?: string;
 	/** The name a teammate was spawned under, which a later SendMessage addresses as `to`. */
@@ -70,6 +72,23 @@ export interface ToolResultMeta
 	 * upstream names the call failed though its result is not an error.
 	 */
 	taskFailed?: true;
+}
+
+/** One file a Bash command changed: its hunks when they pass upstream's patch validation. */
+export interface BashEditFile
+{
+	filePath: string;
+	patch?: readonly PatchHunk[];
+	created?: true;
+	deleted?: true;
+}
+
+/** A Bash result's `bashEditDiff`, cut to what the transcript draws. */
+export interface BashEditDiff
+{
+	files: readonly BashEditFile[];
+	/** How many more files changed than `files` lists. */
+	moreFiles: number;
 }
 
 export interface ToolLabelCall
@@ -281,6 +300,41 @@ function reportsTaskFailure(toolUseResult: Record<string, unknown>, call: ToolRe
 	return false;
 }
 
+/** The result's `bashEditDiff`, or undefined when it is invalid, `unavailable`, or lists no files. */
+function bashEditDiffFrom(value: unknown): BashEditDiff | undefined
+{
+	const parsed = BashEditDiffSchema.safeParse(value);
+	if (!parsed.success || parsed.data.unavailable === true || parsed.data.files.length === 0) return undefined;
+	return {
+		files: parsed.data.files.map(({filePath, hunks, created, deleted}) =>
+		{
+			const file: BashEditFile =
+			{
+				filePath,
+			};
+			if (validPatch(hunks)) file.patch = hunks;
+			if (created === true) file.created = true;
+			if (deleted === true) file.deleted = true;
+			return file;
+		}),
+		moreFiles: parsed.data.moreFiles,
+	};
+}
+
+/** A Bash result's git operation and changed files, either of which may be absent. */
+function bashMeta(toolUseResult: object): ToolResultMeta | undefined
+{
+	const meta: ToolResultMeta = {};
+	if ("gitOperation" in toolUseResult)
+	{
+		const git = GitOperationSchema.safeParse(toolUseResult.gitOperation);
+		if (git.success) meta.gitOperation = git.data;
+	}
+	const diff = "bashEditDiff" in toolUseResult ? bashEditDiffFrom(toolUseResult.bashEditDiff) : undefined;
+	if (diff !== undefined) meta.bashEditDiff = diff;
+	return Object.keys(meta).length > 0 ? meta : undefined;
+}
+
 export function toolResultMetaFrom(toolUseResult: unknown, call?: ToolResultCall): ToolResultMeta | undefined
 {
 	if (typeof toolUseResult !== "object" || toolUseResult === null) return undefined;
@@ -298,16 +352,7 @@ export function toolResultMetaFrom(toolUseResult: unknown, call?: ToolResultCall
 					readFile,
 				};
 	}
-	if ("gitOperation" in toolUseResult)
-	{
-		const git = GitOperationSchema.safeParse(toolUseResult.gitOperation);
-		return git.success
-			?
-				{
-					gitOperation: git.data,
-				}
-			: undefined;
-	}
+	if ("gitOperation" in toolUseResult || "bashEditDiff" in toolUseResult) return bashMeta(toolUseResult);
 	if ("filePath" in toolUseResult)
 	{
 		const file = FileEditToolUseResultSchema.safeParse(toolUseResult);

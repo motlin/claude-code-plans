@@ -298,6 +298,48 @@ export const GitOperationSchema = z
 
 export type GitOperation = z.infer<typeof GitOperationSchema>;
 
+/**
+ * Bash results' `toolUseResult.bashEditDiff`: the files the command changed on
+ * disk, each with its hunks, plus how many more changed than it lists. The
+ * meanings of `unavailable`, `shared` and `skipped` are undetermined; they stay
+ * validated-only, and the transcript draws no diff when `unavailable` is set.
+ */
+export const BashEditDiffSchema = z
+	.object(
+		{
+			files: z.array(
+				z
+					.object(
+						{
+							filePath: z.string(),
+							hunks: z.array(
+								z
+									.object(
+										{
+											oldStart: z.number().int(),
+											oldLines: z.number().int(),
+											newStart: z.number().int(),
+											newLines: z.number().int(),
+											lines: z.array(z.string()),
+										},
+									)
+									.strict(),
+							),
+							created: z.boolean().optional(),
+							deleted: z.boolean().optional(),
+						},
+					)
+					.strict(),
+			),
+			moreFiles: z.number().int(),
+			changedFiles: z.array(z.string()).optional(),
+			unavailable: z.boolean().optional(),
+			shared: z.boolean().optional(),
+			skipped: z.boolean().optional(),
+		},
+	)
+	.strict();
+
 // ---------------------------------------------------------------------------
 // JSONL Record Types
 // ---------------------------------------------------------------------------

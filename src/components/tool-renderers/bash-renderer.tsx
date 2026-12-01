@@ -7,7 +7,17 @@ import {stripAnsi} from "../../lib/ansi-codes";
 import {visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
-import {AnsiText, CloakedAnsiText, PolicyDenialReason, SecretRevealButton, ToolBodyCopyButton} from "./shared";
+import
+{
+	AnsiText,
+	CloakedAnsiText,
+	PolicyDenialReason,
+	SecretRevealButton,
+	ToolBodyCopyButton,
+	TruncatedFilePathHeader,
+} from "./shared";
+import {InlineDiff} from "./inline-diff";
+import type {BashEditDiff, BashEditFile} from "../../lib/tool-labels";
 import {parseToolRejection} from "../../lib/tool-rejection";
 import {isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
 import {nonEmpty} from "../../lib/non-empty";
@@ -299,6 +309,58 @@ function MonitorBody({
 	);
 }
 
+/** One side of a file's hunks, as InlineDiff's fallback text when the patch does not parse. */
+function hunkSide(file: BashEditFile, drop: "+" | "-"): string
+{
+	return (file.patch ?? [])
+		.flatMap((hunk) => hunk.lines.filter((line) => !line.startsWith(drop) && !line.startsWith("\\")))
+		.map((line) => line.slice(1))
+		.join("\n");
+}
+
+/**
+ * The files a command changed on disk (`bashEditDiff`), a local adaptation since upstream draws none: each file's
+ * header, with upstream Changes' "New file" / "Deleted file" note, over the Edit renderer's numbered diff, then a
+ * count of the files the result does not list.
+ */
+function BashEditDiffs({diff}: {diff: BashEditDiff})
+{
+	return (
+		<div data-bash-edit-diff="" className="flex flex-col gap-md">
+			{diff.files.map((file) => (
+				<div key={file.filePath} data-bash-edit-file="" className="flex flex-col">
+					<div className="flex items-center gap-g3">
+						<TruncatedFilePathHeader filePath={file.filePath} />
+						{(file.created === true || file.deleted === true) && (
+							<span
+								data-bash-edit-note=""
+								className="shrink-0 font-sans text-body text-muted-as-secondary"
+							>
+								{file.deleted === true ? "Deleted file" : "New file"}
+							</span>
+						)}
+					</div>
+					{file.patch !== undefined && (
+						<div className="max-h-[400px] overflow-y-auto text-code">
+							<InlineDiff
+								filePath={file.filePath}
+								oldStr={hunkSide(file, "+")}
+								newStr={hunkSide(file, "-")}
+								patch={file.patch}
+							/>
+						</div>
+					)}
+				</div>
+			))}
+			{diff.moreFiles > 0 && (
+				<div className="font-sans text-body text-muted-as-secondary">
+					+{diff.moreFiles} more {diff.moreFiles === 1 ? "file" : "files"}
+				</div>
+			)}
+		</div>
+	);
+}
+
 function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolCall"]; nested: boolean})
 {
 	const command = inputString(toolCall.input, "command") ?? "";
@@ -358,6 +420,9 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 				)}
 				{blocked && <PolicyDenialReason call={toolCall} />}
 			</BashOutputRow>
+			{toolCall.resultMeta?.bashEditDiff !== undefined && (
+				<BashEditDiffs diff={toolCall.resultMeta.bashEditDiff} />
+			)}
 		</>
 	);
 

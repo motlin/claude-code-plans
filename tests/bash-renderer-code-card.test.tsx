@@ -25,6 +25,36 @@ vi.mock("@pierre/diffs/react", async (importOriginal) => (
 	}) => createElement("diffs-container", null, file.contents),
 }));
 
+/** A file's diff as the props it was drawn from. */
+vi.mock("../src/components/tool-renderers/inline-diff", () => (
+{
+	InlineDiff: ({
+		filePath,
+		oldStr,
+		newStr,
+		patch,
+	}: {
+		filePath: string;
+		oldStr: string;
+		newStr: string;
+		patch?: unknown;
+	}) =>
+		createElement(
+			"div",
+			{
+				"data-testid": "diff-view",
+			},
+			JSON.stringify(
+				{
+					filePath,
+					oldStr,
+					newStr,
+					patch,
+				},
+			),
+		),
+}));
+
 afterEach(cleanup);
 
 const CARD = "epitaxy-diff epitaxy-code-card rounded-lg flex overflow-clip px-md py-xs text-code";
@@ -572,6 +602,145 @@ describe("BashRenderer code card", () =>
 				tile: false,
 				copyBesideColumn: true,
 				writes: [["ws://127.0.0.1:3100/api/v1/events\n\nconnection refused"]],
+			},
+		);
+	});
+	it("draws each file a command changed as a header and diff, marks new and deleted files, and counts the rest", () =>
+	{
+		const deletedHunk =
+		{
+			oldStart: 1,
+			oldLines: 2,
+			newStart: 0,
+			newLines: 0,
+			lines: ["-export A=1", "-"],
+		};
+		const modifiedHunk =
+		{
+			oldStart: 4,
+			oldLines: 1,
+			newStart: 4,
+			newLines: 2,
+			lines: [" builds/", "+.envrc"],
+		};
+		const call = (bashEditDiff: NonNullable<ClientToolCall["resultMeta"]>["bashEditDiff"]): ClientToolCall => (
+		{
+			...CALL,
+			input:
+			{
+				command: "rm .envrc && echo .envrc >> .gitignore",
+			},
+			result: "",
+			...(bashEditDiff === undefined
+				? {}
+				:
+					{
+						resultMeta:
+						{
+							bashEditDiff,
+						},
+					}),
+		});
+		const drawn = (toolCall: ClientToolCall) =>
+		{
+			const {container, unmount} = render(<BashRenderer toolCall={toolCall} />);
+			const section = container.querySelector<HTMLElement>("[data-bash-edit-diff]");
+			const result =
+				section === null
+					? null
+					:
+						{
+							className: section.className,
+							parts: [...section.children].map((child) =>
+								child.matches("[data-bash-edit-file]")
+									?
+										{
+											header: child.firstElementChild?.className,
+											path: child.querySelector("[title]")?.getAttribute("title"),
+											note: child.querySelector("[data-bash-edit-note]")?.textContent ?? null,
+											diff:
+												child.querySelector("[data-testid='diff-view']")?.parentElement
+													?.className ?? null,
+											props: JSON.parse(
+												child.querySelector("[data-testid='diff-view']")?.textContent ?? "null",
+											),
+										}
+									: [child.className, child.textContent],
+							),
+						};
+			unmount();
+			return result;
+		};
+
+		expect(
+			{
+				both: drawn(
+					call(
+						{
+							files: [
+								{
+									filePath: "/repo/.envrc",
+									patch: [deletedHunk],
+									deleted: true,
+								},
+								{
+									filePath: "/repo/.gitignore",
+									patch: [modifiedHunk],
+								},
+								{
+									filePath: "/repo/empty.txt",
+									created: true,
+								},
+							],
+							moreFiles: 2,
+						},
+					),
+				),
+				none: drawn(call(undefined)),
+			},
+		).toStrictEqual(
+			{
+				both:
+				{
+					className: "flex flex-col gap-md",
+					parts: [
+						{
+							header: "flex items-center gap-g3",
+							path: "/repo/.envrc",
+							note: "Deleted file",
+							diff: "max-h-[400px] overflow-y-auto text-code",
+							props:
+							{
+								filePath: "/repo/.envrc",
+								oldStr: "export A=1\n",
+								newStr: "",
+								patch: [deletedHunk],
+							},
+						},
+						{
+							header: "flex items-center gap-g3",
+							path: "/repo/.gitignore",
+							note: null,
+							diff: "max-h-[400px] overflow-y-auto text-code",
+							props:
+							{
+								filePath: "/repo/.gitignore",
+								oldStr: "builds/",
+								newStr: "builds/\n.envrc",
+								patch: [modifiedHunk],
+							},
+						},
+						{
+							header: "flex items-center gap-g3",
+							path: "/repo/empty.txt",
+							note: "New file",
+							diff: null,
+							props: null,
+						},
+						["font-sans text-body text-muted-as-secondary", "+2 more files"],
+					],
+				},
+				none: null,
 			},
 		);
 	});

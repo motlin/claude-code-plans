@@ -16,6 +16,7 @@ import
 	ApiRequestShapeRecordSchema as StrictApiRequestShapeRecordSchema,
 	AttachmentPayloadSchema as StrictAttachmentPayloadSchema,
 	AttachmentRecordSchema as StrictAttachmentRecordSchema,
+	BashEditDiffSchema as StrictBashEditDiffSchema,
 	BridgeSessionRecordSchema as StrictBridgeSessionRecordSchema,
 	HistorySuppressionRecordSchema as StrictHistorySuppressionRecordSchema,
 	ClaudeJsonCachedUsageSchema as StrictClaudeJsonCachedUsageSchema,
@@ -50,6 +51,7 @@ export const ApiRequestRecordSchema = /* @__PURE__ */ toLenient(StrictApiRequest
 export const ApiRequestShapeRecordSchema = /* @__PURE__ */ toLenient(StrictApiRequestShapeRecordSchema);
 export const AttachmentPayloadSchema = /* @__PURE__ */ toLenient(StrictAttachmentPayloadSchema);
 export const AttachmentRecordSchema = /* @__PURE__ */ toLenient(StrictAttachmentRecordSchema);
+export const BashEditDiffSchema = /* @__PURE__ */ toLenient(StrictBashEditDiffSchema);
 export const BridgeSessionRecordSchema = /* @__PURE__ */ toLenient(StrictBridgeSessionRecordSchema);
 export const ClaudeJsonCachedUsageSchema = /* @__PURE__ */ toLenient(StrictClaudeJsonCachedUsageSchema);
 export const ClaudeJsonMcpSchema = /* @__PURE__ */ toLenient(StrictClaudeJsonMcpSchema);
