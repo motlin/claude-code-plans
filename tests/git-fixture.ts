@@ -1,6 +1,9 @@
-import {execFileSync} from "node:child_process";
+import {execFile, execFileSync} from "node:child_process";
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {promisify} from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 /**
  * Deletes every GIT_* variable from `environment`. A git hook or a linked worktree
@@ -41,24 +44,28 @@ type RunGitOptions =
 	readonly input?: string | Buffer;
 };
 
-/** Runs git in `cwd` with an isolated environment plus `options.env`, and returns its trimmed stdout. */
-export function runGit(cwd: string, arguments_: readonly string[], options: RunGitOptions = {}): string
+function gitEnvironment(options: RunGitOptions): NodeJS.ProcessEnv
 {
 	const env =
 	{
 		...process.env,
 	};
 	isolateGitEnvironment(env);
+	return {
+		...env,
+		...options.env,
+	};
+}
+
+/** Runs git in `cwd` with an isolated environment plus `options.env`, and returns its trimmed stdout. */
+export function runGit(cwd: string, arguments_: readonly string[], options: RunGitOptions = {}): string
+{
 	return execFileSync(
 		"git",
 		arguments_,
 		{
 			cwd,
-			env:
-			{
-				...env,
-				...options.env,
-			},
+			env: gitEnvironment(options),
 			encoding: "utf8",
 			stdio: "pipe",
 			...(options.input === undefined
@@ -92,4 +99,65 @@ export function initEmptyRepository(directory: string, branch = "main"): void
 		},
 	);
 	writeFileSync(join(gitDirectory, "HEAD"), `ref: refs/heads/${branch}\n`);
+}
+
+/** One commit for {@link buildRepository}: each file's new content, or null to delete it. */
+export interface FixtureCommit
+{
+	readonly branch: string;
+	/** The branch the commit's parent is taken from, when it is not `branch` itself; none makes a root commit. */
+	readonly from?: string;
+	readonly message: string;
+	/** Seconds since the epoch, for both the author and the committer date. */
+	readonly timestamp: number;
+	readonly files: Readonly<Record<string, string | null>>;
+}
+
+function fastImportData(content: string): string
+{
+	return `data ${Buffer.byteLength(content)}\n${content}\n`;
+}
+
+/**
+ * Builds a repository at `directory` holding `commits`, with `head` checked out into the working tree and index, in
+ * two git processes however long the history: the git directory and Alice's identity are written as files, one
+ * fast-import writes every commit, and one read-tree checks out HEAD. Each init, add, commit or switch in a test
+ * hook forks a process, and on a loaded machine six of them outlasted the hook's timeout.
+ */
+export async function buildRepository(
+	directory: string,
+	commits: readonly FixtureCommit[],
+	head: string,
+): Promise<void>
+{
+	initEmptyRepository(directory, head);
+	writeFileSync(
+		join(directory, ".git", "config"),
+		"[core]\n\trepositoryformatversion = 0\n\tbare = false\n[user]\n\tname = Alice\n\temail = alice@example.com\n",
+	);
+	const stream = commits
+		.map(({branch, from, message, timestamp, files}) =>
+			[
+				`commit refs/heads/${branch}\n`,
+				`author Alice <alice@example.com> ${timestamp} +0000\n`,
+				`committer Alice <alice@example.com> ${timestamp} +0000\n`,
+				fastImportData(`${message}\n`),
+				from === undefined ? "" : `from refs/heads/${from}\n`,
+				...Object.entries(files).map(([path, content]) =>
+					content === null ? `D ${path}\n` : `M 100644 inline ${path}\n${fastImportData(content)}`,
+				),
+				"\n",
+			].join(""),
+		)
+		.join("");
+	const options =
+	{
+		cwd: directory,
+		env: gitEnvironment({}),
+		encoding: "utf8",
+	} as const;
+	const fastImport = execFileAsync("git", ["fast-import", "--quiet"], options);
+	fastImport.child.stdin?.end(stream);
+	await fastImport;
+	await execFileAsync("git", ["read-tree", "--reset", "-u", "HEAD"], options);
 }

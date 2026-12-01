@@ -1,7 +1,7 @@
-import {chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
+import {chmodSync, cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
+import {dirname, join} from "node:path";
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it} from "vite-plus/test";
 import
 {
 	buildScopeDiff,
@@ -13,7 +13,7 @@ import
 	type RunGit,
 } from "../src/lib/session-diff";
 import {patchFingerprint} from "../src/lib/diff-file-marks";
-import {runGit} from "./git-fixture";
+import {buildRepository, type FixtureCommit, runGit} from "./git-fixture";
 
 type FileSummary = Omit<DiffFile, "patch">;
 
@@ -49,23 +49,80 @@ describe("session diff service over a real repository", () =>
 		writeFileSync(join(repositoryDirectory, path), content);
 	}
 
-	beforeEach(() =>
+	// Both repositories are built once, in parallel, and each test works on its own copy, so no test hook runs git.
+	let templateDirectory: string;
+	const initial: FixtureCommit =
 	{
-		repositoryDirectory = mkdtempSync(join(tmpdir(), "session-diff-test-"));
-		commitCounter = 0;
+		branch: "main",
+		message: "Initial commit.",
+		timestamp: 1_767_225_605,
+		files:
+		{
+			"keep.txt": "one\ntwo\nthree\n",
+			"old-name.txt": "alpha\nbeta\ngamma\ndelta\nepsilon\n",
+			"doomed.txt": "bye\nbye\n",
+			"dirty.txt": "clean\n",
+		},
+	};
 
-		git("init", "--initial-branch=main");
-		git("config", "user.email", "alice@example.com");
-		git("config", "user.name", "Alice");
-		write("keep.txt", "one\ntwo\nthree\n");
-		write("old-name.txt", "alpha\nbeta\ngamma\ndelta\nepsilon\n");
-		write("doomed.txt", "bye\nbye\n");
-		write("dirty.txt", "clean\n");
-		git("add", ".");
-		git("commit", "--message", "Initial commit.");
+	beforeAll(async () =>
+	{
+		templateDirectory = mkdtempSync(join(tmpdir(), "session-diff-template-"));
+		await Promise.all([
+			buildRepository(join(templateDirectory, "main"), [initial], "main"),
+			buildRepository(
+				join(templateDirectory, "feature"),
+				[
+					initial,
+					{
+						branch: "feature",
+						from: "main",
+						message: "Rename and add feature.",
+						timestamp: 1_767_225_609,
+						files:
+						{
+							"old-name.txt": null,
+							"new-name.txt": "alpha\nbeta\ngamma\ndelta\nepsilon\n",
+							"feature.txt": "new\nfeature\n",
+						},
+					},
+					{
+						branch: "feature",
+						message: "Delete doomed and edit keep.",
+						timestamp: 1_767_225_612,
+						files:
+						{
+							"doomed.txt": null,
+							"keep.txt": "one\nTWO\nthree\nfour\n",
+						},
+					},
+					{
+						branch: "main",
+						message: "Advance main.",
+						timestamp: 1_767_225_615,
+						files:
+						{
+							"main-only.txt": "not on the branch\n",
+						},
+					},
+				],
+				"feature",
+			),
+		]);
 	});
 
-	afterEach(() =>
+	afterAll(() =>
+	{
+		rmSync(
+			templateDirectory,
+			{
+				recursive: true,
+				force: true,
+			},
+		);
+	});
+
+	function copyTemplate(name: "main" | "feature"): void
 	{
 		rmSync(
 			repositoryDirectory,
@@ -74,26 +131,38 @@ describe("session diff service over a real repository", () =>
 				force: true,
 			},
 		);
+		cpSync(
+			join(templateDirectory, name),
+			repositoryDirectory,
+			{
+				recursive: true,
+			},
+		);
+	}
+
+	beforeEach(() =>
+	{
+		repositoryDirectory = join(mkdtempSync(join(tmpdir(), "session-diff-test-")), "repository");
+		// Later commits are dated after the template's.
+		commitCounter = 20;
+		copyTemplate("main");
 	});
 
+	afterEach(() =>
+	{
+		rmSync(
+			dirname(repositoryDirectory),
+			{
+				recursive: true,
+				force: true,
+			},
+		);
+	});
+
+	/** The feature branch, two commits past main's initial commit while main has advanced one, plus a dirty file and an untracked one. */
 	function buildFeatureBranch(): void
 	{
-		git("switch", "--create", "feature");
-		git("mv", "old-name.txt", "new-name.txt");
-		write("feature.txt", "new\nfeature\n");
-		git("add", ".");
-		git("commit", "--message", "Rename and add feature.");
-		git("rm", "--quiet", "doomed.txt");
-		write("keep.txt", "one\nTWO\nthree\nfour\n");
-		git("add", ".");
-		git("commit", "--message", "Delete doomed and edit keep.");
-
-		git("switch", "main");
-		write("main-only.txt", "not on the branch\n");
-		git("add", ".");
-		git("commit", "--message", "Advance main.");
-		git("switch", "feature");
-
+		copyTemplate("feature");
 		write("dirty.txt", "dirty\n");
 		write("untracked.txt", "fresh\n");
 	}
@@ -948,23 +1017,57 @@ describe("readDiffFileSides (upstream desktop getDiffFileContent)", () =>
 
 describe("readDiffFileSides over a real repository", () =>
 {
+	let templateDirectory: string;
 	let repositoryDirectory: string;
+
+	// Built once; each test works on its own copy, so no test hook runs git.
+	beforeAll(async () =>
+	{
+		templateDirectory = join(mkdtempSync(join(tmpdir(), "session-diff-sides-template-")), "repository");
+		await buildRepository(
+			templateDirectory,
+			[
+				{
+					branch: "main",
+					message: "Initial commit.",
+					timestamp: 1_767_225_600,
+					files:
+					{
+						"a.txt": "one\ntwo\n",
+					},
+				},
+			],
+			"main",
+		);
+	});
+
+	afterAll(() =>
+	{
+		rmSync(
+			dirname(templateDirectory),
+			{
+				recursive: true,
+				force: true,
+			},
+		);
+	});
 
 	beforeEach(() =>
 	{
-		repositoryDirectory = mkdtempSync(join(tmpdir(), "session-diff-sides-"));
-		runGit(repositoryDirectory, ["init", "--initial-branch=main"]);
-		runGit(repositoryDirectory, ["config", "user.email", "alice@example.com"]);
-		runGit(repositoryDirectory, ["config", "user.name", "Alice"]);
-		writeFileSync(join(repositoryDirectory, "a.txt"), "one\ntwo\n");
-		runGit(repositoryDirectory, ["add", "."]);
-		runGit(repositoryDirectory, ["commit", "--message", "Initial commit."]);
+		repositoryDirectory = join(mkdtempSync(join(tmpdir(), "session-diff-sides-")), "repository");
+		cpSync(
+			templateDirectory,
+			repositoryDirectory,
+			{
+				recursive: true,
+			},
+		);
 	});
 
 	afterEach(() =>
 	{
 		rmSync(
-			repositoryDirectory,
+			dirname(repositoryDirectory),
 			{
 				recursive: true,
 				force: true,
