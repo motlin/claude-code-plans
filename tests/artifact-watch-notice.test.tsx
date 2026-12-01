@@ -34,6 +34,8 @@ class FakeResizeObserver
 beforeEach(() =>
 {
 	vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+	// jsdom lays out nothing, so every row keeps its 320px estimate and the default 768px viewport mounts only four.
+	vi.stubGlobal("innerHeight", 10_000);
 	vi.stubGlobal("requestAnimationFrame", () => 0);
 	vi.stubGlobal("cancelAnimationFrame", vi.fn());
 	Object.defineProperty(
@@ -118,9 +120,24 @@ function records(): unknown[]
 			},
 		},
 		{
+			type: "assistant",
+			uuid: "a-2",
+			parentUuid: "n-1",
+			message:
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "text",
+						text: "Noted.",
+					},
+				],
+			},
+		},
+		{
 			type: "user",
 			uuid: "n-2",
-			parentUuid: "n-1",
+			parentUuid: "a-2",
 			promptSource: "system",
 			turnOrigin: "task_notification",
 			queueOrigin:
@@ -135,21 +152,6 @@ function records(): unknown[]
 			{
 				role: "user",
 				content: WATCH_ARM_FAILED,
-			},
-		},
-		{
-			type: "assistant",
-			uuid: "a-2",
-			parentUuid: "n-2",
-			message:
-			{
-				role: "assistant",
-				content: [
-					{
-						type: "text",
-						text: "Noted.",
-					},
-				],
 			},
 		},
 	];
@@ -173,11 +175,13 @@ describe("artifact watch lifecycle notifications", () =>
 			{
 				notices,
 				raw: container.textContent.includes("<task-notification>"),
+				replies: ["Published.", "Noted."].map((reply) => container.textContent.includes(reply)),
 			},
 		).toStrictEqual(
 			{
 				notices: ['Stopped watching "Brace Review"', 'Not watching "Blueprint Library"'],
 				raw: false,
+				replies: [true, true],
 			},
 		);
 	});
