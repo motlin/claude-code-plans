@@ -40,9 +40,20 @@ const nativeScrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scro
 const LONG_PROMPT = "Fabricated long prompt";
 const LONG_PROMPT_FULL_HEIGHT = 1266;
 const LONG_PROMPT_CLAMPED_HEIGHT = 326;
+/**
+ * Whether each mounted row draws the long prompt. Rows are keyed by entry, so a row element always draws the same
+ * message, and its text is read once rather than on every scrollTop and getBoundingClientRect the virtualizer makes.
+ */
+const longPromptRows = new WeakMap<HTMLElement, boolean>();
 function rowHeight(row: HTMLElement): number
 {
-	if (!row.textContent.includes(LONG_PROMPT)) return ROW_HEIGHT;
+	let longPrompt = longPromptRows.get(row);
+	if (longPrompt === undefined)
+	{
+		longPrompt = row.textContent.includes(LONG_PROMPT);
+		longPromptRows.set(row, longPrompt);
+	}
+	if (!longPrompt) return ROW_HEIGHT;
 	return row.querySelector(".max-h-\\[16rem\\]") ? LONG_PROMPT_CLAMPED_HEIGHT : LONG_PROMPT_FULL_HEIGHT;
 }
 
@@ -83,11 +94,12 @@ function layout(): Layout
 	for (const child of transcript?.children ?? [])
 	{
 		if (!(child instanceof HTMLElement)) continue;
-		if (child.dataset["transcriptSpacer"] !== undefined)
+		// getAttribute rather than dataset: jsdom camel-cases every attribute name on each dataset read.
+		if (child.hasAttribute("data-transcript-spacer"))
 		{
 			height += Number.parseFloat(child.style.height || "0");
 		}
-		else if (child.dataset["transcriptEntryIndex"] !== undefined)
+		else if (child.hasAttribute("data-transcript-entry-index"))
 		{
 			const box =
 			{
@@ -351,13 +363,13 @@ beforeEach(() =>
 	);
 	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
 	{
-		if (this.matches("main")) return new DOMRect(0, 0, 800, VIEWPORT_HEIGHT);
-		if (this.matches("[data-testid=virtualized-transcript]"))
+		if (this.localName === "main") return new DOMRect(0, 0, 800, VIEWPORT_HEIGHT);
+		if (this.getAttribute("data-testid") === "virtualized-transcript")
 		{
 			const {height} = layout();
 			return new DOMRect(0, -clampedPosition(height), 800, height);
 		}
-		if (this instanceof HTMLElement && this.dataset["transcriptEntryIndex"] !== undefined)
+		if (this instanceof HTMLElement && this.hasAttribute("data-transcript-entry-index"))
 		{
 			const {top, height} = rowBox(this);
 			return new DOMRect(0, top, 800, height);
