@@ -76,7 +76,7 @@ describe("sidebar group header flat-look CSS", () =>
 	it("no group-header rule depends on the panels or color fizzy-lake part or on data-flat-look", () =>
 	{
 		const selectors = [
-			...styles.replaceAll(/\/\*.*?\*\//g, "").matchAll(/[^{}]*\[data-sidebar-group-label\][^{}]*\{/g),
+			...styles.replaceAll(/\/\*.*?\*\//g, "").matchAll(/(?<=^|[{}])[^{}]*\[data-sidebar-group-label\][^{}]*\{/g),
 		].map((match) => match[0].trim());
 		expect(
 			selectors.filter((selector) => /data-cds-fizzy-lake~="(panels|color)"|data-flat-look/.test(selector)),

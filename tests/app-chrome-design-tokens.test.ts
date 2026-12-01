@@ -199,9 +199,9 @@ describe("app chrome design tokens", () =>
 	it("paints a selected nav row's leading icon upstream's text-primary, as data-[selected=focused]:[&_.df-leading-slot]:text-primary does", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-		const leadingSlotColors = [...styles.matchAll(/([^{}]*\.df-leading-slot)\s*\{\s*color:\s*([^;]+);/g)].map(
-			([, selector, color]) => [selector?.trim().replace(/\s+/g, " "), color],
-		);
+		const leadingSlotColors = [
+			...styles.matchAll(/(?<=^|[{}])([^{}]*\.df-leading-slot)\s*\{\s*color:\s*([^;]+);/g),
+		].map(([, selector, color]) => [selector?.trim().replace(/\s+/g, " "), color]);
 		const fizzy = ':root[data-cds-fizzy-lake~="color"] .dframe-sidebar';
 		const newRow = readFileSync("src/components/sidebar/new-session-row.tsx", "utf8");
 
@@ -241,7 +241,9 @@ describe("app chrome design tokens", () =>
 		const styles = readFileSync("src/styles/globals.css", "utf8")
 			.replace(/\/\*[\s\S]*?\*\//g, "")
 			.replaceAll(/\s+/g, " ");
-		const rules = [...styles.matchAll(/([^{}]*(?:df-placeholder|data-placeholder-label)[^{}]*)\{([^}]*)\}/g)]
+		const rules = [
+			...styles.matchAll(/(?<=^|[{}])([^{}]*(?:df-placeholder|data-placeholder-label)[^{}]*)\{([^}]*)\}/g),
+		]
 			.map(([, selector, body]) => [selector?.trim(), body?.trim()])
 			.filter(([selector]) => selector?.startsWith("@keyframes") !== true);
 
@@ -274,7 +276,7 @@ describe("app chrome design tokens", () =>
 		const styles = readFileSync("src/styles/globals.css", "utf8")
 			.replace(/\/\*[\s\S]*?\*\//g, "")
 			.replaceAll(/\s+/g, " ");
-		const delayedRules = [...styles.matchAll(/([^{}]*\[data-hold="delayed"\][^{}]*)\{([^}]*)\}/g)].map(
+		const delayedRules = [...styles.matchAll(/(?<=^|[{}])([^{}]*\[data-hold="delayed"\][^{}]*)\{([^}]*)\}/g)].map(
 			([, selector, body]) => [selector?.trim(), body?.trim()],
 		);
 

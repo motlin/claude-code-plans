@@ -78,7 +78,7 @@ describe("fizzy-lake switch", () =>
 		expect(
 			{
 				exports: Object.keys(fizzyLake).filter((name) => /flat.?look/i.test(name)),
-				selectors: css.match(/[^{}]*data-flat-look[^{}]*\{/g) ?? [],
+				selectors: css.match(/(?<=^|[{}])[^{}]*data-flat-look[^{}]*\{/g) ?? [],
 			},
 		).toStrictEqual(
 			{

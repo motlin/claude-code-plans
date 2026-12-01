@@ -38,7 +38,7 @@ describe("settings nav row CSS (upstream S6 / Mc)", () =>
 			{
 				layer: rule("@utility layers-1-fill-ghost-hover"),
 				// Upstream's live CSS has no `.bg-fill-ghost-selected:hover` rule, so the selected fill stays put under the layer.
-				selectedHoverRules: flat.match(/[^{}]*\.bg-fill-ghost-selected:hover[^{}]*\{/g),
+				selectedHoverRules: flat.match(/(?<=^|[{}])[^{}]*\.bg-fill-ghost-selected:hover[^{}]*\{/g),
 			},
 		).toStrictEqual(
 			{
