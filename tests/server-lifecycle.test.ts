@@ -42,7 +42,7 @@ let TITLE = "";
 let ENTRY_MATCH = "";
 let PORT = "";
 let env: NodeJS.ProcessEnv = {};
-const runEnvs: NodeJS.ProcessEnv[] = [];
+const instances: string[] = [];
 
 beforeEach(async () =>
 {
@@ -64,7 +64,7 @@ beforeEach(async () =>
 			},
 		},
 	);
-	runEnvs.push(env);
+	instances.push(instance);
 });
 
 function run(command: string): string
@@ -183,21 +183,49 @@ function listenerAddresses(): string[]
 	return portListeners(PORT).map((line) => line.slice(line.indexOf("\t") + 1));
 }
 
-// A safety net: each test stops what it starts.
+// A safety net: each test stops what it starts. Anything a failed test left behind carries its run's instance
+// marker in its command line or title, so one pgrep finds every leftover and SIGKILL ends it at once, rather than
+// a server.sh stop per test, each walking the whole process table, one after another.
 afterAll(() =>
 {
 	releaseReservedPorts();
-	for (const runEnv of runEnvs)
+	if (instances.length === 0)
 	{
-		execFileSync(
-			"bash",
-			[script, "stop"],
+		return;
+	}
+	let leftovers: string[] = [];
+	try
+	{
+		leftovers = execFileSync(
+			"pgrep",
+			["-f", instances.join("|")],
 			{
-				cwd: projectRoot,
 				encoding: "utf8",
-				env: runEnv,
+				timeout: 5000,
 			},
-		);
+		)
+			.trim()
+			.split("\n")
+			.filter(Boolean);
+	}
+	catch (error)
+	{
+		// pgrep exits 1 when nothing matches.
+		if (!(typeof error === "object" && error !== null && "status" in error && error.status === 1))
+		{
+			throw error;
+		}
+	}
+	for (const pid of leftovers)
+	{
+		try
+		{
+			process.kill(Number(pid), "SIGKILL");
+		}
+		catch
+		{
+			// Already gone.
+		}
 	}
 });
 
