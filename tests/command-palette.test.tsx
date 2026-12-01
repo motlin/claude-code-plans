@@ -1635,40 +1635,53 @@ describe("CommandPalette shell", () =>
 		it("leaves an inert copy of the closed palette fading in its place", async () =>
 		{
 			const dialog = await openPalette();
-
-			fireEvent.keyDown(
-				within(dialog).getByRole("combobox"),
+			// The copy's safety timer runs on a fake clock: a loaded machine must not let it remove the copy before the look.
+			vi.useFakeTimers(
 				{
-					key: "Escape",
-					code: "Escape",
+					toFake: ["setTimeout", "clearTimeout"],
 				},
 			);
-
-			await waitFor(() =>
+			try
 			{
-				expect(screen.queryByRole("dialog")).toBeNull();
-			});
-			const layers = exitLayers();
-			const panel = layers[0]?.lastElementChild;
-			expect(
+				fireEvent.keyDown(
+					within(dialog).getByRole("combobox"),
+					{
+						key: "Escape",
+						code: "Escape",
+					},
+				);
+
+				// vi.waitFor polls on the real clock, unlike RTL's waitFor (which also waits on the faked setTimeout).
+				await vi.waitFor(() =>
 				{
-					layers: layers.length,
-					layerChildren: layers.map((layer) => layer.childElementCount),
-					panelIsCopy:
-						panel?.hasAttribute("data-command-palette") === false &&
-						panel.querySelector("[data-palette-recede-card]") !== null,
-					hidden: layers[0]?.getAttribute("aria-hidden"),
-					animations: finishes.length,
-				},
-			).toStrictEqual(
-				{
-					layers: 1,
-					layerChildren: [2],
-					panelIsCopy: true,
-					hidden: "true",
-					animations: 2,
-				},
-			);
+					expect(screen.queryByRole("dialog")).toBeNull();
+				});
+				const layers = exitLayers();
+				const panel = layers[0]?.lastElementChild;
+				expect(
+					{
+						layers: layers.length,
+						layerChildren: layers.map((layer) => layer.childElementCount),
+						panelIsCopy:
+							panel?.hasAttribute("data-command-palette") === false &&
+							panel.querySelector("[data-palette-recede-card]") !== null,
+						hidden: layers[0]?.getAttribute("aria-hidden"),
+						animations: finishes.length,
+					},
+				).toStrictEqual(
+					{
+						layers: 1,
+						layerChildren: [2],
+						panelIsCopy: true,
+						hidden: "true",
+						animations: 2,
+					},
+				);
+			}
+			finally
+			{
+				vi.useRealTimers();
+			}
 		});
 
 		it("drops a still-fading copy when the palette reopens", async () =>
@@ -5081,7 +5094,16 @@ describe("CommandPalette shell", () =>
 			recentSession("s-plain", "Plain one"),
 		];
 
-		/** Renders with the recents query unfetched (the stubbed fetch never answers); `land` delivers it. */
+		afterEach(() =>
+		{
+			vi.useRealTimers();
+		});
+
+		/**
+		 * Renders with the recents query unfetched (the stubbed fetch never answers); `land` delivers it. From here the
+		 * clock is fake (the settle stages and Query's notify flush only move when a test advances them), so `open`
+		 * and `land` are synchronous: RTL's async queries would wait on a setTimeout that never fires.
+		 */
 		async function renderPending()
 		{
 			let client: QueryClient | null = null;
@@ -5094,9 +5116,30 @@ describe("CommandPalette shell", () =>
 					},
 				);
 			});
-			const land = async () =>
+			// The settle stages (300/450ms) run on a fake clock: a loaded machine must not relax the skeleton mid-test.
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			const open = () =>
 			{
-				await act(async () =>
+				pressK(
+					composer,
+					{
+						metaKey: true,
+					},
+				);
+				return screen.getByRole(
+					"dialog",
+					{
+						name: "Search",
+					},
+				);
+			};
+			const land = () =>
+			{
+				act(() =>
 				{
 					client?.setQueryData(
 						recentKey,
@@ -5105,11 +5148,12 @@ describe("CommandPalette shell", () =>
 							nextCursor: null,
 						},
 					);
-					await Promise.resolve();
+					// Query's notifyManager batches on setTimeout(0).
+					vi.advanceTimersByTime(0);
 				});
 			};
 			return {
-				composer,
+				open,
 				land,
 			};
 		}
@@ -5149,16 +5193,10 @@ describe("CommandPalette shell", () =>
 
 		it("shows the delayed grouped skeleton and no rows until the recents land, then the full view", async () =>
 		{
-			const {composer, land} = await renderPending();
-			const dialog = await pressOpen(composer);
+			const {open, land} = await renderPending();
+			const dialog = open();
 			const pending = view(dialog);
-			await land();
-			await within(dialog).findByRole(
-				"option",
-				{
-					name: /Alpha task/,
-				},
-			);
+			land();
 
 			expect(
 				{
@@ -5185,8 +5223,8 @@ describe("CommandPalette shell", () =>
 
 		it("holds a whitespace query's empty view behind the skeleton too", async () =>
 		{
-			const {composer} = await renderPending();
-			const dialog = await pressOpen(composer);
+			const {open} = await renderPending();
+			const dialog = open();
 			fireEvent.change(
 				within(dialog).getByRole("combobox"),
 				{
@@ -5208,81 +5246,72 @@ describe("CommandPalette shell", () =>
 
 		it("gives up waiting for the sessions after upstream's 450ms stage and shows what has arrived", async () =>
 		{
-			vi.useFakeTimers(
+			const {open} = await renderPending();
+			const dialog = open();
+			act(() =>
+			{
+				vi.advanceTimersByTime(449);
+			});
+			const early = view(dialog).skeleton !== null;
+			act(() =>
+			{
+				vi.advanceTimersByTime(1);
+			});
+
+			expect(
 				{
-					shouldAdvanceTime: true,
+					early,
+					relaxed: view(dialog),
+				},
+			).toStrictEqual(
+				{
+					early: true,
+					relaxed:
+					{
+						skeleton: null,
+						groups: [["Actions", ["New session"]]],
+						options: 1,
+					},
 				},
 			);
-			try
-			{
-				const {composer} = await renderPending();
-				const dialog = await pressOpen(composer);
-				act(() =>
-				{
-					vi.advanceTimersByTime(300);
-				});
-				const early = view(dialog).skeleton !== null;
-				act(() =>
-				{
-					vi.advanceTimersByTime(150);
-				});
-
-				expect(
-					{
-						early,
-						relaxed: view(dialog),
-					},
-				).toStrictEqual(
-					{
-						early: true,
-						relaxed:
-						{
-							skeleton: null,
-							groups: [["Actions", ["New session"]]],
-							options: 1,
-						},
-					},
-				);
-			}
-			finally
-			{
-				vi.useRealTimers();
-			}
 		});
 
 		it("takes over from the loading shell with the hand-off hold", async () =>
 		{
-			const {composer, land} = await renderPending();
+			const {open, land} = await renderPending();
 			setPaletteLoadingShown(true);
-			const dialog = await pressOpen(composer);
+			const dialog = open();
 			const handoff = view(dialog);
-			await land();
-			await within(dialog).findByRole(
-				"option",
-				{
-					name: /Alpha task/,
-				},
-			);
+			land();
 
-			expect(handoff).toStrictEqual(
+			expect(
 				{
-					skeleton:
+					handoff,
+					settled: view(dialog).options,
+				},
+			).toStrictEqual(
+				{
+					handoff:
 					{
-						hold: "none",
-						reason: "handoff",
-						label: "Loading",
-						last: true,
+						skeleton:
+						{
+							hold: "none",
+							reason: "handoff",
+							label: "Loading",
+							last: true,
+						},
+						groups: [],
+						options: 0,
 					},
-					groups: [],
-					options: 0,
+					settled: 4,
 				},
 			);
 		});
 
 		it("opens the first row for an Enter pressed while the skeleton showed", async () =>
 		{
-			const {composer, land} = await renderPending();
-			const dialog = await pressOpen(composer);
+			const {open, land} = await renderPending();
+			const dialog = open();
 			fireEvent.keyDown(
 				within(dialog).getByRole("combobox"),
 				{
@@ -5290,9 +5319,9 @@ describe("CommandPalette shell", () =>
 					code: "Enter",
 				},
 			);
-			await land();
+			land();
 
-			await waitFor(() =>
+			await vi.waitFor(() =>
 			{
 				expect(currentRouter?.state.location.pathname).toBe("/session/s-a");
 			});
@@ -5303,8 +5332,8 @@ describe("CommandPalette shell", () =>
 			const outcomes: Record<string, string | undefined> = {};
 			for (const cancel of ["key", "pointer", "late"] as const)
 			{
-				const {composer, land} = await renderPending();
-				const dialog = await pressOpen(composer);
+				const {open, land} = await renderPending();
+				const dialog = open();
 				const input = within(dialog).getByRole("combobox");
 				const start = performance.now();
 				const clock = vi.spyOn(performance, "now").mockReturnValue(start);
@@ -5327,8 +5356,8 @@ describe("CommandPalette shell", () =>
 				}
 				if (cancel === "pointer") fireEvent.pointerDown(input);
 				if (cancel === "late") clock.mockReturnValue(start + 1001);
-				await land();
-				await within(dialog).findByRole(
+				land();
+				within(dialog).getByRole(
 					"option",
 					{
 						name: /Alpha task/,
@@ -5337,6 +5366,8 @@ describe("CommandPalette shell", () =>
 				clock.mockRestore();
 				outcomes[cancel] = currentRouter?.state.location.pathname;
 				cleanup();
+				// The next renderPending awaits RTL queries, which need the real clock.
+				vi.useRealTimers();
 			}
 
 			expect(outcomes).toStrictEqual(

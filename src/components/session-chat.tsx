@@ -4,6 +4,7 @@ import React,
 {
 	Suspense,
 	createContext,
+	memo,
 	useCallback,
 	useContext,
 	useEffect,
@@ -3269,9 +3270,23 @@ interface ScrollAnchor
 	contentTop: number;
 }
 
+/**
+ * The feed's mounted rows, in order. They are the list's own children, so walk those rather than
+ * selector-matching every descendant of every row: the scroll path asks several times per commit.
+ */
+function transcriptRows(list: Element): HTMLElement[]
+{
+	const rows: HTMLElement[] = [];
+	for (const child of list.children)
+	{
+		if (child instanceof HTMLElement && child.hasAttribute("data-transcript-entry-index")) rows.push(child);
+	}
+	return rows;
+}
+
 function mountedRowFor(list: Element, entries: readonly SessionListEntry[], key: string): HTMLElement | undefined
 {
-	for (const row of list.querySelectorAll<HTMLElement>("[data-transcript-entry-index]"))
+	for (const row of transcriptRows(list))
 	{
 		if (entries[Number(row.dataset["transcriptEntryIndex"])]?.key === key) return row;
 	}
@@ -3291,7 +3306,7 @@ function firstPaintedRow(
 ): ScrollAnchor | null
 {
 	const {scrollTop} = scrollMetrics(scroller);
-	for (const row of list.querySelectorAll<HTMLElement>("[data-transcript-entry-index]"))
+	for (const row of transcriptRows(list))
 	{
 		const rect = row.getBoundingClientRect();
 		if (rect.bottom <= viewport.top) continue;
@@ -4585,6 +4600,70 @@ function entrySearchText(
 	};
 }
 
+/**
+ * One feed article. Memoized: each pass of a scroll's same-commit window growth re-renders the feed, and only the
+ * rows it newly mounts (or whose position props changed) should render again.
+ */
+const TranscriptFeedRow = memo(function TranscriptFeedRow({
+	entry,
+	index,
+	setSize,
+	isLast,
+	tail,
+	onArrowKey,
+}: {
+	entry: SessionListEntry;
+	index: number;
+	setSize: number;
+	isLast: boolean;
+	/** The transcript tail draws inside this, the last, row. */
+	tail: boolean;
+	onArrowKey: (event: React.KeyboardEvent<HTMLDivElement>, index: number) => void;
+})
+{
+	return (
+		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- ARIA feed articles take focus and move it with the arrow keys
+		<div
+			role="article"
+			aria-label={`Message ${index + 1}`}
+			aria-posinset={index + 1}
+			aria-setsize={setSize}
+			// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ARIA feed articles are focusable
+			tabIndex={isLast ? 0 : -1}
+			onKeyDown={(event) =>
+			{
+				onArrowKey(event, index);
+			}}
+			data-assistant-span={entry.assistantSpan?.key}
+			// Upstream's AssistantMessage carries the text inset/stop tokens every row and prose block
+			// beneath it lines up with; a prompt is a UserMessage instead.
+			data-cds={entry.isPrompt ? undefined : "AssistantMessage"}
+			data-reply-boundary={entry.opensReply ? "" : undefined}
+			className={entry.opensReply ? "pt-[var(--cds-gap-xs)]" : undefined}
+			data-transcript-entry-index={index}
+			data-testid="transcript-row"
+			data-perf-row={entry.kind}
+			data-perf-line={entry.startRecordIndex}
+			data-record-end-index={entry.endRecordIndex}
+			data-perf-last={isLast ? "" : undefined}
+		>
+			<AssistantSpanEntryContext.Provider value={entry}>
+				<TranscriptLastRowContext.Provider value={isLast}>
+					{/* Upstream's TranscriptRow boundary: a crash replaces only this row. Its record range
+					    stands in for upstream's row stamp, so new lines joining the row redraw it. */}
+					<TranscriptRowBoundary
+						kind={entry.kind.startsWith("assistant") ? "reply" : "row"}
+						resetOn={`${entry.startRecordIndex}:${entry.endRecordIndex}`}
+					>
+						{entry.element}
+					</TranscriptRowBoundary>
+				</TranscriptLastRowContext.Provider>
+			</AssistantSpanEntryContext.Provider>
+			{tail && <TranscriptTail />}
+		</div>
+	);
+});
+
 /** Reads the tail alone, so its per-second ticks re-render only this slot. */
 function TranscriptTail(): React.ReactNode
 {
@@ -4867,7 +4946,7 @@ function VirtualizedSessionEntries({
 		const list = listRef.current;
 		if (!list || !holdScrollAnchor()) return;
 		let changed = false;
-		for (const row of list.querySelectorAll<HTMLElement>("[data-transcript-entry-index]"))
+		for (const row of transcriptRows(list))
 		{
 			const entry = entries[Number(row.dataset["transcriptEntryIndex"])];
 			if (!entry) continue;
@@ -4956,7 +5035,7 @@ function VirtualizedSessionEntries({
 			setMeasuredHeights(new Map(measuredHeightsRef.current));
 		});
 		if (restoration.source !== undefined) observer.observe(list);
-		for (const element of list.querySelectorAll<HTMLElement>("[data-transcript-entry-index]"))
+		for (const element of transcriptRows(list))
 		{
 			observer.observe(element);
 		}
@@ -5061,7 +5140,7 @@ function VirtualizedSessionEntries({
 				updateVisibleRange();
 			},
 			getMountedRows: () =>
-				[...(listRef.current?.querySelectorAll<HTMLElement>("[data-transcript-entry-index]") ?? [])].map(
+				(listRef.current ? transcriptRows(listRef.current) : []).map(
 					(row) => [Number(row.dataset["transcriptEntryIndex"]), row] as const,
 				),
 		},
@@ -5163,48 +5242,51 @@ function VirtualizedSessionEntries({
 	}, [range.startIndex, range.endIndex]);
 
 	/** Upstream's arrow-key turn navigation: ArrowUp/ArrowDown on a focused article move to its neighbour. */
-	const focusNeighbour = (event: React.KeyboardEvent<HTMLDivElement>, index: number) =>
-	{
-		if (event.target !== event.currentTarget) return;
-		if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey))
+	const focusNeighbour = useCallback(
+		(event: React.KeyboardEvent<HTMLDivElement>, index: number) =>
 		{
-			const trigger = event.currentTarget.querySelector<HTMLElement>("[data-transcript-message-menu]");
-			if (trigger)
+			if (event.target !== event.currentTarget) return;
+			if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey))
 			{
-				event.preventDefault();
-				const rect = trigger.getBoundingClientRect();
-				trigger.dispatchEvent(
-					new MouseEvent(
-						"contextmenu",
-						{
-							bubbles: true,
-							cancelable: true,
-							clientX: rect.left,
-							clientY: rect.top,
-						},
-					),
-				);
+				const trigger = event.currentTarget.querySelector<HTMLElement>("[data-transcript-message-menu]");
+				if (trigger)
+				{
+					event.preventDefault();
+					const rect = trigger.getBoundingClientRect();
+					trigger.dispatchEvent(
+						new MouseEvent(
+							"contextmenu",
+							{
+								bubbles: true,
+								cancelable: true,
+								clientX: rect.left,
+								clientY: rect.top,
+							},
+						),
+					);
+				}
+				return;
 			}
-			return;
-		}
-		const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-		const target = index + step;
-		if (step === 0 || target < 0 || target >= entries.length) return;
-		event.preventDefault();
-		const mounted = listRef.current?.querySelector<HTMLElement>(`[data-transcript-entry-index="${target}"]`);
-		if (mounted)
-		{
-			mounted.focus();
-			return;
-		}
-		pendingFocusIndexRef.current = target;
-		setRange(
+			const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+			const target = index + step;
+			if (step === 0 || target < 0 || target >= entries.length) return;
+			event.preventDefault();
+			const mounted = listRef.current?.querySelector<HTMLElement>(`[data-transcript-entry-index="${target}"]`);
+			if (mounted)
 			{
-				startIndex: Math.max(0, target - 1),
-				endIndex: Math.min(entries.length, target + 2),
-			},
-		);
-	};
+				mounted.focus();
+				return;
+			}
+			pendingFocusIndexRef.current = target;
+			setRange(
+				{
+					startIndex: Math.max(0, target - 1),
+					endIndex: Math.min(entries.length, target + 2),
+				},
+			);
+		},
+		[entries],
+	);
 
 	const startIndex = Math.min(range.startIndex, entries.length);
 	const endIndex = Math.max(startIndex, Math.min(range.endIndex, entries.length));
@@ -5249,46 +5331,15 @@ function VirtualizedSessionEntries({
 					const index = startIndex + offset;
 					const isLast = index === entries.length - 1;
 					return (
-						// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- ARIA feed articles take focus and move it with the arrow keys
-						<div
+						<TranscriptFeedRow
 							key={entry.key}
-							role="article"
-							aria-label={`Message ${index + 1}`}
-							aria-posinset={index + 1}
-							aria-setsize={entries.length}
-							// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ARIA feed articles are focusable
-							tabIndex={isLast ? 0 : -1}
-							onKeyDown={(event) =>
-							{
-								focusNeighbour(event, index);
-							}}
-							data-assistant-span={entry.assistantSpan?.key}
-							// Upstream's AssistantMessage carries the text inset/stop tokens every row and prose block
-							// beneath it lines up with; a prompt is a UserMessage instead.
-							data-cds={entry.isPrompt ? undefined : "AssistantMessage"}
-							data-reply-boundary={entry.opensReply ? "" : undefined}
-							className={entry.opensReply ? "pt-[var(--cds-gap-xs)]" : undefined}
-							data-transcript-entry-index={index}
-							data-testid="transcript-row"
-							data-perf-row={entry.kind}
-							data-perf-line={entry.startRecordIndex}
-							data-record-end-index={entry.endRecordIndex}
-							data-perf-last={isLast ? "" : undefined}
-						>
-							<AssistantSpanEntryContext.Provider value={entry}>
-								<TranscriptLastRowContext.Provider value={isLast}>
-									{/* Upstream's TranscriptRow boundary: a crash replaces only this row. Its record range
-								    stands in for upstream's row stamp, so new lines joining the row redraw it. */}
-									<TranscriptRowBoundary
-										kind={entry.kind.startsWith("assistant") ? "reply" : "row"}
-										resetOn={`${entry.startRecordIndex}:${entry.endRecordIndex}`}
-									>
-										{entry.element}
-									</TranscriptRowBoundary>
-								</TranscriptLastRowContext.Provider>
-							</AssistantSpanEntryContext.Provider>
-							{isLast && tailInline && <TranscriptTail />}
-						</div>
+							entry={entry}
+							index={index}
+							setSize={entries.length}
+							isLast={isLast}
+							tail={isLast && tailInline}
+							onArrowKey={focusNeighbour}
+						/>
 					);
 				})}
 				<div
