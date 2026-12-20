@@ -54,7 +54,7 @@ export function ShortcutRow({
 	const keys = rowKeys(definition, isMac, isWindows);
 	if (keys.length === 0) return null;
 	return (
-		<li className="relative flex items-center justify-between border-b-[0.5px] border-border py-2 last:border-0">
+		<li className="relative flex items-center justify-between border-b border-border py-2 last:border-0">
 			<span className="flex items-center gap-2 text-sm text-secondary">{definition.description}</span>
 			<NbspGap />
 			<span className="flex items-center gap-2">

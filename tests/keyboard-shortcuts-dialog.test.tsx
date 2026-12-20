@@ -818,8 +818,7 @@ describe("KeyboardShortcutsDialog", () =>
 				list: "list",
 				row:
 				{
-					className:
-						"relative flex items-center justify-between border-b-[0.5px] border-border py-2 last:border-0",
+					className: "relative flex items-center justify-between border-b border-border py-2 last:border-0",
 					children: [
 						{
 							className: "flex items-center gap-2 text-sm text-secondary",
