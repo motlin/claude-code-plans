@@ -75,6 +75,11 @@ interface MarkdownRenderOptions
 	/** Upstream `headingsUnder`: headings keep their tag but announce as levels below this one; see `headingsUnder`. */
 	headingsUnder?: number;
 	/**
+	 * Upstream's Prose `headingSize: "sm"` under `headingsUnder` (a generic tool body, live 2026-12-19): each
+	 * heading's tag steps down one level (`#` draws as an h2) while it keeps the level `headingsUnder` announces.
+	 */
+	headingSize?: "sm";
+	/**
 	 * Upstream's "diagram" markdown context (assistant transcript text): each mermaid fence is wrapped in a
 	 * `data-mermaid-fence` placeholder the article mounts a diagram into; see {@link MERMAID_FENCE_ATTR}.
 	 */
@@ -95,6 +100,7 @@ class MarkdownEnv
 	readonly smartQuotes: boolean;
 	readonly zonedTimes: boolean;
 	readonly headingsUnder: number | undefined;
+	readonly headingSize: "sm" | undefined;
 	readonly diagrams: boolean;
 	/** Mermaid fences marked so far in this render; the next one's index. */
 	mermaidFences = 0;
@@ -109,6 +115,7 @@ class MarkdownEnv
 		this.smartQuotes = options?.smartQuotes === true;
 		this.zonedTimes = options?.zonedTimes === true;
 		this.headingsUnder = options?.headingsUnder;
+		this.headingSize = options?.headingSize;
 		this.diagrams = options?.diagrams === true;
 	}
 }
@@ -736,10 +743,12 @@ function isFileRefClose(meta: unknown): meta is
 /**
  * Upstream `Bi`: under `headingsUnder`, a heading announces `aria-level` = under + 1 + the number of distinct
  * shallower heading levels the document uses (capped at 6), so a tool body never joins the page's h1-h3 outline.
+ * Under the sm heading size each tag then steps down one level, capped at h6.
  */
 function headingsUnder(state: StateCore): void
 {
-	const under = envOf(state.env)?.headingsUnder;
+	const env = envOf(state.env);
+	const under = env?.headingsUnder;
 	if (under === undefined) return;
 	const level = (token: Token) => Number(token.tag.slice(1));
 	const headings = state.tokens.filter((token) => token.type === "heading_open");
@@ -748,6 +757,12 @@ function headingsUnder(state: StateCore): void
 	{
 		const shallower = [...used].filter((other) => other < level(heading)).length;
 		heading.attrSet("aria-level", String(Math.min(under + 1 + shallower, 6)));
+	}
+	if (env?.headingSize !== "sm") return;
+	for (const token of state.tokens)
+	{
+		if (token.type === "heading_open" || token.type === "heading_close")
+			token.tag = `h${Math.min(level(token) + 1, 6)}`;
 	}
 }
 

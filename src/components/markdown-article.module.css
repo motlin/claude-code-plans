@@ -76,6 +76,23 @@
 	line-height: calc(var(--md-prose-leading) + 0.1875rem);
 }
 
+/* Upstream's Prose size sm (a generic tool body): `.cds-root [data-size=sm]` sets the prose to
+   `--cds-font-size-prose--sm` .875rem on `--cds-leading-prose--sm` 1.25rem. The doubled class outranks the
+   transcript and comfortable scales above. */
+.markdown.markdown[data-size="sm"]
+{
+	--md-prose-size: 0.875rem;
+	--md-prose-leading: 1.25rem;
+}
+
+/* Upstream `.prose[data-prose-heading-size=sm]`: h1 and h2 at 1em + .125rem on the leading + .1875rem (16/23 at
+   size sm), h3–h6 at the body size the base heading rule already gives. */
+.markdown[data-prose-heading-size="sm"] :is(h1, h2)
+{
+	font-size: calc(var(--md-prose-size) + 0.125rem);
+	line-height: calc(var(--md-prose-leading) + 0.1875rem);
+}
+
 .markdown p
 {
 	margin: 4px 0;
@@ -744,7 +761,8 @@
 /* Upstream's prose flow (`.prose`): blocks are spaced by em-based margins instead of the 7px flex gap,
    .75em between blocks (11.25px at the 15px body) and twice that after a list or table. The two flow
    lengths are registered, so the em resolves once on the article and every child inherits that px
-   value: a 17px h2 still multiplies the article's 11.25px. */
+   value: a 17px h2 still multiplies the article's 11.25px. Transcript prose and cds Prose roots (a generic
+   tool body's size sm Prose, where the flow is 10.5px) share these rules. */
 @property --_prose-flow-base
 {
 	syntax: "<length>";
@@ -759,7 +777,7 @@
 	initial-value: 0;
 }
 
-:global([data-transcript-prose]) .markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 {
 	display: block;
 	--_prose-flow-base: 0.75em;
@@ -778,7 +796,7 @@
 
 /* Inside a box (quote, details, table cell) upstream breaks at 1.5 after a list or table and gives h1–h3
    the h4 space. */
-:global([data-transcript-prose]) .markdown :is(blockquote, details, th, td) > *
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) :is(blockquote, details, th, td) > *
 {
 	--_prose-x-break: 1.5;
 	--_prose-x-after-table: 1.5;
@@ -789,8 +807,7 @@
 
 /* Upstream's @scope (.prose) stops at not-prose blocks, so a fence's own pre keeps its zero margin. The
    exclusion sits in :where() so the after-list, after-table and first-child rules below still win. */
-:global([data-transcript-prose])
-	.markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 	:is(
 		p,
 		ul,
@@ -809,8 +826,7 @@
 	margin-block-end: 0;
 }
 
-:global([data-transcript-prose])
-	.markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 	:is(ul, ol, dl)
 	+ :is(
 		p,
@@ -829,8 +845,7 @@
 	margin-block-start: calc(var(--_prose-flow) * var(--_prose-x-break));
 }
 
-:global([data-transcript-prose])
-	.markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 	:global(.markdown-table-wrapper)
 	+ :is(
 		p,
@@ -851,45 +866,44 @@
 
 /* Headings: upstream's per-level space above (×3, 2.5, 2, then 1.667 for h4–h6) and .667 of the flow
    below. After a list, hr or table a heading takes the larger of the two spaces. */
-:global([data-transcript-prose]) .markdown h1
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) h1
 {
 	--_prose-h-space: var(--_prose-h1-space);
 }
 
-:global([data-transcript-prose]) .markdown h2
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) h2
 {
 	--_prose-h-space: var(--_prose-h2-space);
 }
 
-:global([data-transcript-prose]) .markdown h3
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) h3
 {
 	--_prose-h-space: var(--_prose-h3-space);
 }
 
-:global([data-transcript-prose]) .markdown h4
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) h4
 {
 	--_prose-h-space: var(--_prose-h4-space);
 }
 
-:global([data-transcript-prose]) .markdown h5
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) h5
 {
 	--_prose-h-space: var(--_prose-h5-space);
 }
 
-:global([data-transcript-prose]) .markdown h6
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) h6
 {
 	--_prose-h-space: var(--_prose-h6-space);
 }
 
-:global([data-transcript-prose]) .markdown :is(h1, h2, h3, h4, h5, h6)
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) :is(h1, h2, h3, h4, h5, h6)
 {
 	margin-block-start: calc(var(--_prose-flow) * var(--_prose-h-space));
 	margin-block-end: 0;
 }
 
 /* An hr is left out: its own x-break margin beats the after-heading space upstream. */
-:global([data-transcript-prose])
-	.markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 	:is(h1, h2, h3, h4, h5, h6)
 	+ :is(
 		p,
@@ -914,27 +928,28 @@
 	margin-block-start: calc(var(--_prose-flow) * var(--_prose-x-after-heading));
 }
 
-:global([data-transcript-prose]) .markdown :is(ul, ol, dl, hr) + :is(h1, h2, h3, h4, h5, h6)
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) :is(ul, ol, dl, hr) + :is(h1, h2, h3, h4, h5, h6)
 {
 	margin-block-start: calc(var(--_prose-flow) * max(var(--_prose-x-break), var(--_prose-h-space)));
 }
 
-:global([data-transcript-prose]) .markdown :global(.markdown-table-wrapper) + :is(h1, h2, h3, h4, h5, h6)
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
+	:global(.markdown-table-wrapper)
+	+ :is(h1, h2, h3, h4, h5, h6)
 {
 	margin-block-start: calc(var(--_prose-flow) * max(var(--_prose-x-after-table), var(--_prose-h-space)));
 }
 
 /* List items and their later blocks sit a third of the flow apart (3.75px at the 15px body). Declared
    after the after-list rule, as upstream does, so a block after a nested list keeps the li-child space. */
-:global([data-transcript-prose]) .markdown li
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) li
 {
 	margin-block-start: calc(var(--_prose-flow) * var(--_prose-x-li-child));
 	margin-block-end: 0;
 	padding-inline-start: 0.5em;
 }
 
-:global([data-transcript-prose])
-	.markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 	li
 	> :is(
 		p,
@@ -954,7 +969,7 @@
 }
 
 /* Upstream's hr: a half-pixel rule, twice the flow above it and after it, inset .375em. */
-:global([data-transcript-prose]) .markdown hr
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) hr
 {
 	border: 0;
 	border-block-start: 0.5px solid var(--color-border);
@@ -962,8 +977,7 @@
 	margin-inline: 0.375em;
 }
 
-:global([data-transcript-prose])
-	.markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 	hr
 	+ :is(
 		p,
@@ -985,10 +999,11 @@
 /* Upstream's `:first-child:not(li > :where(ul, ol, …))`: the article's first block, the first item of
    each list and the first block of each box sit flush, but a tight list item's nested list (its first
    element after the item's text) keeps the li-child space. Declared last so it beats every rule above. */
-:global([data-transcript-prose]) .markdown > :first-child,
-:global([data-transcript-prose]) .markdown :is(ul, ol, blockquote, details, th, td) > :first-child,
-:global([data-transcript-prose])
-	.markdown
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) > :first-child,
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
+	:is(ul, ol, blockquote, details, th, td)
+	> :first-child,
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
 	li
 	> :first-child:not(
 		ul,
@@ -1006,35 +1021,37 @@
 	margin-block-start: 0;
 }
 
-:global([data-transcript-prose]) .markdown table
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) table
 {
 	border-collapse: separate;
 	border-spacing: 0;
 }
 
-:global([data-transcript-prose]) .markdown table > tbody > tr + tr > td
+.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) table > tbody > tr + tr > td
 {
 	border-top: 1px solid var(--color-border);
 }
 
 /* Light transcript rule colors. The element tail sits under :where (0,4,0) so the flat reply's (0,4,1)
    message-line border-color wins inside a reply; non-flat transcript prose keeps these. */
-:global(:root:not(.dark)) :global([data-transcript-prose]) .markdown :where(table > tbody > tr + tr > td)
+:global(:root:not(.dark))
+	.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))
+	:where(table > tbody > tr + tr > td)
 {
 	border-top-color: rgb(11 11 11 / 0.1);
 }
 
-:global(:root:not(.dark)) :global([data-transcript-prose]) .markdown :where(th)
+:global(:root:not(.dark)) .markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) :where(th)
 {
 	border-bottom-color: rgb(11 11 11 / 0.1);
 }
 
-:global(:root:not(.dark)) :global([data-transcript-prose]) .markdown code:not(pre code)
+:global(:root:not(.dark)) .markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) code:not(pre code)
 {
 	border: 1px solid rgb(11 11 11 / 0.1);
 }
 
-:global(.dark) :global([data-transcript-prose]) .markdown code:not(pre code)
+:global(.dark) .markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) code:not(pre code)
 {
 	border: 0.5px solid rgb(255 255 255 / 0.1);
 }

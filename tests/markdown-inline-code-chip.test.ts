@@ -34,11 +34,11 @@ describe("inline code chip", () =>
 			{
 				light: ruleDeclarations(
 					markdownCss,
-					":global(:root:not(.dark)) :global([data-transcript-prose]) .markdown code:not(pre code)",
+					':global(:root:not(.dark)) .markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) code:not(pre code)',
 				),
 				dark: ruleDeclarations(
 					markdownCss,
-					":global(.dark) :global([data-transcript-prose]) .markdown code:not(pre code)",
+					':global(.dark) .markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) code:not(pre code)',
 				),
 			},
 		).toStrictEqual(

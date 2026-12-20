@@ -214,7 +214,7 @@ describe("markdown block layout", () =>
 	{
 		const flow =
 			"p, ul, ol, dl, blockquote, pre, figure, details, :global(.markdown-codeblock), :global(.markdown-table-wrapper), :global([data-mermaid-fence])";
-		const prose = ":global([data-transcript-prose]) .markdown";
+		const prose = '.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))';
 		// Upstream's @scope stops at not-prose blocks, so a fence's own pre keeps its zero margin.
 		const notProse = ":not(:where(:global(.markdown-codeblock), :global([data-mermaid-fence])) *)";
 		// Upstream's `:first-child:not(li > :where(ul, ol, …))`: a tight list item's nested list keeps its li-child space.
@@ -297,7 +297,7 @@ describe("markdown block layout", () =>
 		const flow =
 			"p, ul, ol, dl, blockquote, pre, figure, details, :global(.markdown-codeblock), :global(.markdown-table-wrapper), :global([data-mermaid-fence])";
 		const headings = "h1, h2, h3, h4, h5, h6";
-		const prose = ":global([data-transcript-prose]) .markdown";
+		const prose = '.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))';
 		const css = markdownCss.replace(/\s+/g, " ").replaceAll("( ", "(").replaceAll(" )", ")");
 
 		expect(
@@ -345,7 +345,7 @@ describe("markdown block layout", () =>
 	{
 		const flow =
 			"p, ul, ol, dl, blockquote, pre, figure, details, :global(.markdown-codeblock), :global(.markdown-table-wrapper), :global([data-mermaid-fence])";
-		const prose = ":global([data-transcript-prose]) .markdown";
+		const prose = '.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))';
 		const css = markdownCss.replace(/\s+/g, " ").replaceAll("( ", "(").replaceAll(" )", ")");
 
 		expect(
@@ -393,7 +393,7 @@ describe("markdown block layout", () =>
 	{
 		const flow =
 			"p, ul, ol, dl, blockquote, pre, figure, details, :global(.markdown-codeblock), :global(.markdown-table-wrapper), :global([data-mermaid-fence])";
-		const prose = ":global([data-transcript-prose]) .markdown";
+		const prose = '.markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"]))';
 		const css = markdownCss.replace(/\s+/g, " ").replaceAll("( ", "(").replaceAll(" )", ")");
 
 		expect(

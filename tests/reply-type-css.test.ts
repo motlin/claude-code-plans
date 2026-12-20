@@ -31,8 +31,8 @@ describe("flat reply prose tables (cds-type-experiment-gate T5)", () =>
 				`${S} :is(th, td) + :is(th, td) { padding-inline-start: 1.5em; }`,
 				/* The light transcript rule colors sit at (0,4,0) under :where, so the (0,4,1) flat message-line
 				   rule above wins inside a reply while non-flat transcript prose keeps them. */
-				":global(:root:not(.dark)) :global([data-transcript-prose]) .markdown :where(table > tbody > tr + tr > td) { border-top-color: rgb(11 11 11 / 0.1); }",
-				":global(:root:not(.dark)) :global([data-transcript-prose]) .markdown :where(th) { border-bottom-color: rgb(11 11 11 / 0.1); }",
+				':global(:root:not(.dark)) .markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) :where(table > tbody > tr + tr > td) { border-top-color: rgb(11 11 11 / 0.1); }',
+				':global(:root:not(.dark)) .markdown:global(:is([data-transcript-prose] *, [data-cds="Prose"])) :where(th) { border-bottom-color: rgb(11 11 11 / 0.1); }',
 			]),
 		).toStrictEqual([]);
 	});

@@ -19,9 +19,10 @@ function JsonTile({code}: {code: string})
 
 /**
  * Upstream `Vv` (was `aS`): a generic tool body by kind, inside the 400px "Tool output" scroller. Markdown renders
- * with its headings announced under level 3; JSON as a code tile (or `text-code`, left-to-right on an RTL page,
- * when too long or holding a secret); columns text in `text-code`; plain text bare. Non-markdown text goes through
- * the transcript's plain renderer: ANSI painted, secrets cloaked, and plain runs linking at most 200 URLs.
+ * in primary ink as cds Prose size sm, its heading tags one level down and announced under level 3; JSON as a code
+ * tile (or `text-code`, left-to-right on an RTL page, when too long or holding a secret); columns text in
+ * `text-code`; plain text bare. Non-markdown text goes through the transcript's plain renderer: ANSI painted,
+ * secrets cloaked, and plain runs linking at most 200 URLs.
  */
 export function ToolOutputBody({body}: {body: ToolBodyKind})
 {
@@ -29,8 +30,8 @@ export function ToolOutputBody({body}: {body: ToolBodyKind})
 	return (
 		<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP}>
 			{body.kind === "markdown" ? (
-				<div className="whitespace-normal">
-					<InlineMarkdown text={stripMemoryTags(body.text)} headingsUnder={3} />
+				<div className="whitespace-normal text-primary">
+					<InlineMarkdown text={stripMemoryTags(body.text)} headingsUnder={3} prose />
 				</div>
 			) : body.kind === "json" && body.tile ? (
 				<JsonTile code={body.text} />

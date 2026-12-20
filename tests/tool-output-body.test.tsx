@@ -118,24 +118,33 @@ describe("ToolOutputBody (upstream aS / oS)", () =>
 		);
 	});
 
-	it("draws markdown in a whitespace-normal block with headings announced under level 3", () =>
+	it("draws markdown in a text-primary block as cds Prose size sm, heading tags one step down and announced under level 3", () =>
 	{
-		const container = draw("## Docs\n- a\n\n| a | b |\n|---|---|\n| 1 | 2 |");
+		const container = draw("# A\n## B\n- c\n\n| a | b |\n|---|---|\n| 1 | 2 |");
 		const block = region(container).firstElementChild;
+		const prose = block?.firstElementChild;
 		expect(
 			{
 				block: block?.className,
+				prose: ["data-cds", "data-prose-font", "data-prose-heading-size", "data-prose-tables", "data-size"].map(
+					(name) => prose?.getAttribute(name),
+				),
 				table: block?.querySelector("table") !== null,
-				heading: [
-					block?.querySelector("h2")?.getAttribute("aria-level"),
-					block?.querySelector("h2")?.textContent,
-				],
+				headings: [...(block?.querySelectorAll("h1, h2, h3, h4, h5, h6") ?? [])].map((heading) => [
+					heading.tagName,
+					heading.getAttribute("aria-level"),
+					heading.textContent,
+				]),
 			},
 		).toStrictEqual(
 			{
-				block: "whitespace-normal",
+				block: "whitespace-normal text-primary",
+				prose: ["Prose", "sans", "sm", "flat", "sm"],
 				table: true,
-				heading: ["4", "Docs"],
+				headings: [
+					["H2", "4", "A"],
+					["H3", "5", "B"],
+				],
 			},
 		);
 	});

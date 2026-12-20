@@ -514,7 +514,7 @@ describe("KeyValueCard body kinds (upstream aS / o_)", () =>
 		);
 		expect(
 			{
-				heading: container.querySelector('[aria-label="Tool output"] > div.whitespace-normal h2')?.textContent,
+				heading: container.querySelector('[aria-label="Tool output"] > div.whitespace-normal h3')?.textContent,
 				adHoc: container.querySelector(".text-xs.text-primary"),
 			},
 		).toStrictEqual(

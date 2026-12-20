@@ -967,6 +967,19 @@ describe("headingsUnder (upstream na headingsUnder with c59c32499 Bi)", () =>
 			},
 		);
 	});
+
+	it("steps each heading's tag down one level under the sm heading size, keeping the announced level", () =>
+	{
+		expect(
+			renderMarkdownToHtml(
+				"# A\n## B\n###### F",
+				{
+					headingsUnder: 3,
+					headingSize: "sm",
+				},
+			),
+		).toBe('<h2 aria-level="4">A</h2>\n<h3 aria-level="5">B</h3>\n<h6 aria-level="6">F</h6>\n');
+	});
 });
 
 describe("mermaid fences in the diagram context (upstream c5071af19 dispatch)", () =>
