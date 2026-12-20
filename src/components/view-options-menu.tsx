@@ -148,9 +148,9 @@ function ViewOptionsMenu({
 }
 
 /**
- * The titlebar trail's pane controls, upstream's set and DOM: the session rail
- * toggle, then the Changes and Files toggles in their own group, then View
- * options ⋯ holding the other panes and Expand chat. The titlebar's measured
+ * The titlebar trail's pane controls, upstream's set and DOM: the Changes and
+ * Files toggles in their own group, then View options ⋯ holding the other panes
+ * and Expand chat, then the Activity panel (rail) toggle last. The titlebar's measured
  * fold hides buttons into the top of the menu one at a time: the inactive
  * panes, then the open one, then the rail. The trigger shows when a pane row
  * other than an available-only Plan, a folded toggle, the folded rail, or
@@ -163,7 +163,7 @@ export function SessionPaneControls({
 	onExpandChat,
 }: {
 	facts: ViewOptionsFacts;
-	/** The session page supplies a rail, so its toggle leads the trail. */
+	/** The session page supplies a rail, so its toggle ends the trail. */
 	railAvailable?: boolean;
 	/** Hides the header and footer; offered as View options ▸ Expand chat. */
 	onExpandChat?: () => void;
@@ -215,7 +215,6 @@ export function SessionPaneControls({
 	);
 	return (
 		<>
-			{railAvailable && !railToggleFolded && <SessionRailToggle {...railFocusProps} />}
 			<div
 				ref={togglesRef}
 				{...
@@ -240,6 +239,7 @@ export function SessionPaneControls({
 					onExpandChat={onExpandChat}
 				/>
 			)}
+			{railAvailable && !railToggleFolded && <SessionRailToggle {...railFocusProps} />}
 		</>
 	);
 }

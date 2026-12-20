@@ -70,7 +70,7 @@ function useSessionRailToggle()
 	};
 }
 
-/** Upstream's first titlebar trail button: a ghost icon toggle, pressed while the rail shows. */
+/** Upstream's "Activity panel": the trail's last button, a ghost icon toggle pressed while the rail shows. */
 export function SessionRailToggle({
 	onFocus,
 	onBlur,
@@ -87,7 +87,7 @@ export function SessionRailToggle({
 			<button
 				ref={fit?.toggleRef}
 				type="button"
-				aria-label="Session rail"
+				aria-label="Activity panel"
 				aria-pressed={pressed}
 				{...(controlsOverlay === null
 					? {}

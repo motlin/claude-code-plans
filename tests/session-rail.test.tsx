@@ -148,15 +148,15 @@ function trail(): Array<[string, string | null]>
 
 describe("session rail toggle", () =>
 {
-	it("leads upstream's trail, before Changes and Files, unpressed while hidden", () =>
+	it("ends upstream's trail, after Changes and Files, unpressed while hidden", () =>
 	{
 		registerKinds("changes", "files");
 		renderSession();
 
 		expect(trail()).toStrictEqual([
-			["Session rail", "false"],
 			["Changes", "false"],
 			["Files", "false"],
+			["Activity panel", "false"],
 		]);
 	});
 
@@ -167,7 +167,7 @@ describe("session rail toggle", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -183,7 +183,7 @@ describe("session rail toggle", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -204,14 +204,14 @@ describe("session rail toggle", () =>
 			{
 				shown:
 				{
-					trail: [["Session rail", "true"]],
+					trail: [["Activity panel", "true"]],
 					stored: true,
 					docked: "true",
 					rail: "P",
 				},
 				hidden:
 				{
-					trail: [["Session rail", "false"]],
+					trail: [["Activity panel", "false"]],
 					stored: false,
 					docked: "false",
 					rail: null,
@@ -227,7 +227,7 @@ describe("session rail toggle", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -235,7 +235,7 @@ describe("session rail toggle", () =>
 		const rail = screen.getByRole(
 			"button",
 			{
-				name: "Session rail",
+				name: "Activity panel",
 			},
 		);
 
@@ -291,7 +291,7 @@ describe("session rail toggle", () =>
 			},
 		).toStrictEqual(
 			{
-				children: ["BUTTON:Session rail", "DIV", "BUTTON:View options"],
+				children: ["DIV", "BUTTON:View options", "BUTTON:Activity panel"],
 				groupClasses: "flex items-center gap-1 empty:hidden",
 				group: ["Changes", "Files"],
 				separator: null,
@@ -404,13 +404,13 @@ describe("session rail toggle", () =>
 			{
 				one:
 				{
-					buttons: ["Session rail", "Files", "View options"],
+					buttons: ["Files", "View options", "Activity panel"],
 					rows: ["Changes⌃Control⇧ShiftD"],
 					separators: 0,
 				},
 				two:
 				{
-					buttons: ["Session rail", "View options"],
+					buttons: ["View options", "Activity panel"],
 					rows: ["Changes⌃Control⇧ShiftD", "Files⇧Shift⌘CommandF"],
 					separators: 0,
 				},
@@ -441,8 +441,8 @@ describe("session rail toggle", () =>
 		setHidden(1);
 
 		expect(trail()).toStrictEqual([
-			["Session rail", "false"],
 			["Changes", "true"],
+			["Activity panel", "false"],
 		]);
 	});
 
@@ -491,7 +491,7 @@ describe("session rail toggle", () =>
 	{
 		registerKinds("changes", "files");
 		const setHidden = renderFolded(6);
-		keyboardFocus("Session rail");
+		keyboardFocus("Activity panel");
 		setHidden(7);
 
 		expect(document.activeElement?.getAttribute("aria-label")).toBe("View options");
@@ -529,7 +529,7 @@ describe("session rail toggle", () =>
 			screen.queryByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		).toBeNull();
@@ -584,7 +584,7 @@ describe("session rail on a phone", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -611,7 +611,7 @@ describe("session rail on a phone", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -631,16 +631,16 @@ describe("session rail on a phone", () =>
 		).toStrictEqual(
 			{
 				before: [
-					["Session rail", "false"],
 					["Changes", "false"],
 					["Files", "false"],
+					["Activity panel", "false"],
 				],
 				shown:
 				{
 					trail: [
-						["Session rail", "true"],
 						["Changes", "false"],
 						["Files", "false"],
+						["Activity panel", "true"],
 					],
 					docked: "false",
 					body: "P",
@@ -699,8 +699,8 @@ describe("session rail and side panes", () =>
 				withPane:
 				{
 					trail: [
-						["Session rail", "false"],
 						["Changes", "true"],
+						["Activity panel", "false"],
 					],
 					rail: null,
 					stored: true,
@@ -727,7 +727,7 @@ describe("session rail and side panes", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -749,8 +749,8 @@ describe("session rail and side panes", () =>
 				pane: null,
 				rail: "P",
 				trail: [
-					["Session rail", "true"],
 					["Changes", "false"],
+					["Activity panel", "true"],
 				],
 			},
 		);
@@ -867,7 +867,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 			{
@@ -891,7 +891,7 @@ describe("session rail fit by chat-panel width", () =>
 		const toggle = screen.getByRole(
 			"button",
 			{
-				name: "Session rail",
+				name: "Activity panel",
 			},
 		);
 		return {
@@ -1077,7 +1077,7 @@ describe("session rail fit by chat-panel width", () =>
 					column: null,
 					toggle:
 					{
-						label: "Session rail",
+						label: "Activity panel",
 						pressed: "false",
 						expanded: "false",
 						controls: narrow.toggle.controls,
@@ -1140,7 +1140,7 @@ describe("session rail fit by chat-panel width", () =>
 					docked: "false",
 					toggle:
 					{
-						label: "Session rail",
+						label: "Activity panel",
 						pressed: "false",
 						expanded: "false",
 						controls: overlay.id,
@@ -1148,7 +1148,7 @@ describe("session rail fit by chat-panel width", () =>
 				},
 				toggle:
 				{
-					label: "Session rail",
+					label: "Activity panel",
 					pressed: "true",
 					expanded: "true",
 					controls: overlay.id,
@@ -1186,7 +1186,7 @@ describe("session rail fit by chat-panel width", () =>
 		const toggle = screen.getByRole(
 			"button",
 			{
-				name: "Session rail",
+				name: "Activity panel",
 			},
 		);
 		fireEvent.click(toggle);
@@ -1244,7 +1244,7 @@ describe("session rail fit by chat-panel width", () =>
 				refocused: true,
 				toggle:
 				{
-					label: "Session rail",
+					label: "Activity panel",
 					pressed: "false",
 					expanded: "false",
 					controls: toggle.getAttribute("aria-controls"),
@@ -1261,7 +1261,7 @@ describe("session rail fit by chat-panel width", () =>
 		const toggle = screen.getByRole(
 			"button",
 			{
-				name: "Session rail",
+				name: "Activity panel",
 			},
 		);
 		toggle.focus();
@@ -1550,7 +1550,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -1571,7 +1571,7 @@ describe("session rail fit by chat-panel width", () =>
 				.getByRole(
 					"button",
 					{
-						name: "Session rail",
+						name: "Activity panel",
 					},
 				)
 				.getAttribute("aria-expanded"),
@@ -1646,7 +1646,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -1667,7 +1667,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -1699,7 +1699,7 @@ describe("session rail fit by chat-panel width", () =>
 					pane: true,
 					toggle:
 					{
-						label: "Session rail",
+						label: "Activity panel",
 						pressed: "true",
 						expanded: null,
 						controls: null,
@@ -1757,7 +1757,7 @@ describe("session rail fit by chat-panel width", () =>
 				pane: true,
 				toggle:
 				{
-					label: "Session rail",
+					label: "Activity panel",
 					pressed: "false",
 					expanded: "false",
 					controls: toggle.controls,
@@ -1791,7 +1791,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			),
 		);
@@ -1927,7 +1927,7 @@ describe("session rail fit by chat-panel width", () =>
 						stored: false,
 						toggle:
 						{
-							label: "Session rail",
+							label: "Activity panel",
 							pressed: "true",
 							expanded: "true",
 							controls: overlay?.id,
@@ -1952,7 +1952,7 @@ describe("session rail fit by chat-panel width", () =>
 			const toggle = screen.getByRole(
 				"button",
 				{
-					name: "Session rail",
+					name: "Activity panel",
 				},
 			);
 			fireEvent.pointerDown(toggle);

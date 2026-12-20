@@ -1330,13 +1330,13 @@ function FoldProbe({rail = true}: {rail?: boolean})
 	);
 	return (
 		<>
-			{rail && !railToggleFolded && <button type="button" aria-label="Session rail" />}
 			<div data-titlebar-toggles="">
 				{inline.map((pane) => (
 					<button key={pane.label} type="button" aria-label={pane.label} />
 				))}
 			</div>
 			<button type="button" aria-label="View options" />
+			{rail && !railToggleFolded && <button type="button" aria-label="Activity panel" />}
 			<output data-testid="hidden">{hiddenCount}</output>
 		</>
 	);
@@ -1392,25 +1392,25 @@ describe("SessionTitlebar trail fold", () =>
 				{
 					hidden: 0,
 					compact: false,
-					trail: ["Session rail", "Changes", "Files", "View options"],
+					trail: ["Changes", "Files", "View options", "Activity panel"],
 				},
 				at500:
 				{
 					hidden: 0,
 					compact: true,
-					trail: ["Session rail", "Changes", "Files", "View options"],
+					trail: ["Changes", "Files", "View options", "Activity panel"],
 				},
 				at344:
 				{
 					hidden: 1,
 					compact: true,
-					trail: ["Session rail", "Files", "View options"],
+					trail: ["Files", "View options", "Activity panel"],
 				},
 				at300:
 				{
 					hidden: 6,
 					compact: true,
-					trail: ["Session rail", "View options"],
+					trail: ["View options", "Activity panel"],
 				},
 				at200:
 				{
@@ -1422,7 +1422,7 @@ describe("SessionTitlebar trail fold", () =>
 				{
 					hidden: 0,
 					compact: false,
-					trail: ["Session rail", "Changes", "Files", "View options"],
+					trail: ["Changes", "Files", "View options", "Activity panel"],
 				},
 			},
 		);
@@ -1826,7 +1826,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 		]);
 	});
 
-	it("draws the Session rail, Changes and Files glyphs as 20px md cds Icons under the comfortable density", () =>
+	it("draws the Activity panel, Changes and Files glyphs as 20px md cds Icons under the comfortable density", () =>
 	{
 		const unregister = [
 			registerPane(
@@ -1857,7 +1857,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 			);
 
 			expect(
-				["Session rail", "Changes", "Files"].map((name) =>
+				["Activity panel", "Changes", "Files"].map((name) =>
 				{
 					const svg = screen
 						.getByRole(
@@ -1875,7 +1875,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 					];
 				}),
 			).toStrictEqual([
-				["Session rail", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
+				["Activity panel", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
 				["Changes", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
 				["Files", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
 			]);
