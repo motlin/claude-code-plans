@@ -106,6 +106,19 @@ describe("pressReleasesPin (upstream ske pointerdown + O7)", () =>
 						target: element("<div data-transcript-not-rows><i>x</i></div>", "i"),
 					},
 				),
+				failedSendLink: pressReleasesPin(
+					{
+						target: element(
+							'<div data-failed-send-row><span data-cds="TextLink" role="button"><b>Retry</b></span></div>',
+							"b",
+						),
+					},
+				),
+				keepsPinFalse: pressReleasesPin(
+					{
+						target: element('<div data-transcript-keeps-pin="false"><i>x</i></div>', "i"),
+					},
+				),
 				belowOverlay: pressReleasesPin(
 					{
 						target: span,
@@ -126,6 +139,8 @@ describe("pressReleasesPin (upstream ske pointerdown + O7)", () =>
 				plain: true,
 				stepNavigates: false,
 				notRows: false,
+				failedSendLink: false,
+				keepsPinFalse: true,
 				belowOverlay: false,
 				aboveOverlay: true,
 			},
@@ -187,13 +202,13 @@ describe("pressOrKeyReleasesPin (upstream _9)", () =>
 	});
 });
 
-describe("secondaryPressKeepsFollow (upstream jwe)", () =>
+describe("secondaryPressKeepsFollow (upstream wU)", () =>
 {
 	it("keeps following on plain text and card panels, releases on an interactive control", () =>
 	{
 		const host = document.createElement("div");
 		host.innerHTML =
-			'<div data-feed><p><b data-id="text">x</b></p><button><span data-id="button">x</span></button><div data-card-panel><button><span data-id="panel-button">x</span></button><span data-id="panel">x</span></div><div data-transcript-step-navigates><span data-id="navigates">x</span></div><span data-unmodified-lines><i data-id="unmodified">x</i></span></div>';
+			'<div data-feed><p><b data-id="text">x</b></p><button><span data-id="button">x</span></button><div data-card-panel><button><span data-id="panel-button">x</span></button><span data-id="panel">x</span></div><div data-transcript-step-navigates><span data-id="navigates">x</span></div><span data-unmodified-lines><i data-id="unmodified">x</i></span><div data-text-editor><i data-id="editor">x</i></div><div data-text-editor data-read-only><i data-id="read-only-editor">x</i></div></div>';
 		document.body.append(host);
 		const feed = host.querySelector("[data-feed]")!;
 		const keeps = (id: string) =>
@@ -218,6 +233,8 @@ describe("secondaryPressKeepsFollow (upstream jwe)", () =>
 				panelButton: keeps("panel-button"),
 				navigates: keeps("navigates"),
 				unmodified: keeps("unmodified"),
+				editor: keeps("editor"),
+				readOnlyEditor: keeps("read-only-editor"),
 			},
 		).toStrictEqual(
 			{
@@ -227,6 +244,8 @@ describe("secondaryPressKeepsFollow (upstream jwe)", () =>
 				panelButton: false,
 				navigates: true,
 				unmodified: false,
+				editor: false,
+				readOnlyEditor: true,
 			},
 		);
 	});

@@ -3,8 +3,12 @@
  * `_9`, and the `ske` feed hold props in shared-31's `pL`).
  */
 
-/** Upstream `S8`: controls that open a pane or navigate instead of expanding in place keep the pin. */
-const TRANSCRIPT_KEEPS_PIN_SELECTOR = "[data-transcript-keeps-pin],[data-transcript-step-navigates]";
+/**
+ * Upstream `CU` (was `S8`): controls that open a pane or navigate instead of expanding in place keep the pin, unless
+ * marked `data-transcript-keeps-pin="false"`.
+ */
+const TRANSCRIPT_KEEPS_PIN_SELECTOR =
+	'[data-transcript-keeps-pin],[data-transcript-step-navigates],[data-failed-send-row] [data-cds="TextLink"][role="button"]';
 
 /** The feed engine's own keeps: parts that continue the last turn, or are not rows at all. */
 const TRANSCRIPT_NOT_ROWS_SELECTOR = "[data-transcript-continues-turn],[data-transcript-not-rows]";
@@ -21,11 +25,14 @@ export const FOLLOW_REPIN_DELAY_MS = 500;
 
 /** Upstream `QDe`: a press on one of these acts, so it never re-pins. */
 const FOLLOW_REPIN_INTERACTIVE_SELECTOR =
-	'a[href],button,summary,label,input,select,textarea,iframe,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="radio"],[data-cds-open-text],[data-transcript-click-acts]';
+	'a[href],button,summary,label,input,select,textarea,iframe,video,audio,:is([contenteditable], [data-text-editor]):not([contenteditable="false"], [data-text-editor][data-read-only]),[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="radio"],[data-cds-open-text],[data-transcript-click-acts]';
 
-/** Upstream `Kwe`: in a secondary transcript, a press on one of these acts, so it releases follow. */
+/**
+ * Upstream `wU` (was `jwe`/`Kwe`): in a secondary transcript, a press whose nearest match is one of these acts, so it
+ * releases follow, unless that match is a card panel.
+ */
 const SECONDARY_PRESS_INTERACTIVE_SELECTOR =
-	'a[href],button,summary,label,input,select,textarea,iframe,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="radio"],[data-cds-open-text],[data-unmodified-lines],[data-transcript-click-acts]';
+	'a[href],button,summary,label,input,select,textarea,iframe,video,audio,:is([contenteditable], [data-text-editor]):not([contenteditable="false"], [data-text-editor][data-read-only]),[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="radio"],[data-cds-open-text],[data-unmodified-lines],[data-transcript-click-acts],[data-card-panel]';
 
 const CARD_PANEL_SELECTOR = "[data-card-panel]";
 
@@ -39,10 +46,12 @@ function isActivationKey(key: string): boolean
 	return key === "Enter" || key === " ";
 }
 
-/** Upstream `S8`. */
+/** Upstream `CU`. */
 function keepsPin(target: EventTarget | null): boolean
 {
-	return within(target, TRANSCRIPT_KEEPS_PIN_SELECTOR);
+	if (!(target instanceof Element)) return false;
+	const keep = target.closest(TRANSCRIPT_KEEPS_PIN_SELECTOR);
+	return keep !== null && keep.getAttribute("data-transcript-keeps-pin") !== "false";
 }
 
 function feedKeeps(target: EventTarget | null): boolean
@@ -65,7 +74,7 @@ export function pressReleasesPin(
 }
 
 /**
- * Upstream `jwe`: a secondary transcript (the subagent pane) keeps following on a press on plain text or a card panel,
+ * Upstream `wU`: a secondary transcript (the subagent pane) keeps following on a press on plain text or a card panel,
  * and releases only when the nearest acting element below the feed is an interactive control.
  */
 export function secondaryPressKeepsFollow(event: {
@@ -79,8 +88,7 @@ export function secondaryPressKeepsFollow(event: {
 	{
 		if (node === event.currentTarget) break;
 		if (!(node instanceof Element)) continue;
-		if (node.matches(CARD_PANEL_SELECTOR)) return true;
-		if (node.matches(SECONDARY_PRESS_INTERACTIVE_SELECTOR)) return false;
+		if (node.matches(SECONDARY_PRESS_INTERACTIVE_SELECTOR)) return node.matches(CARD_PANEL_SELECTOR);
 	}
 	return true;
 }
