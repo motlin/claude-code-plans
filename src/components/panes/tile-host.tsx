@@ -559,7 +559,7 @@ function Divider({
 	const beforeFlex = flexes[index] ?? before.flex;
 	const afterFlex = flexes[index + 1] ?? after.flex;
 	const now = Math.round(((prefixFlex + beforeFlex) / total) * 100);
-	// Upstream's line mode (always on once a pane opens): 1px hairlines with an 8px hit zone, not the 12px gap.
+	// Upstream's line mode (always on once a pane opens): 1px hairlines with a 9px vertical (7px horizontal) hit zone, not the 12px gap.
 	const gapPx = 1;
 	const available = sizePx - gapPx * (stack.children.length - 1);
 	// The keyboard's floors (upstream `Se` without options: chat 320 along a row) bound the value; a phone keeps
@@ -707,7 +707,7 @@ function Divider({
 			onPointerCancel={onPointerUp}
 			className={`group/divider relative flex shrink-0 touch-none items-center justify-center outline-none [[data-tiles-viewport][data-tiles-moving]_&]:bg-surface-2 ${
 				isRow
-					? "w-px cursor-col-resize bg-seam before:absolute before:inset-y-0 before:-left-px before:-right-1.5 before:content-['']"
+					? "w-px cursor-col-resize bg-seam before:absolute before:inset-y-0 before:-left-px before:-right-[7px] pointer-coarse:before:-left-1 before:content-['']"
 					: "h-px cursor-row-resize bg-border-line before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 before:content-['']"
 			}`}
 		>

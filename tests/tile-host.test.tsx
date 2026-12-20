@@ -616,7 +616,7 @@ describe("TileHost", () =>
 					border: classesOf(separator).includes("bg-border"),
 					zIndex: separator.style.zIndex,
 					startsAtDivider: separator.hasAttribute("data-starts-at-divider"),
-					hitZone: classesOf(separator).filter((name) => name.startsWith("before:")),
+					hitZone: classesOf(separator).filter((name) => name.includes("before:")),
 				},
 				dragging: [
 					dragging(),
@@ -650,7 +650,8 @@ describe("TileHost", () =>
 						"before:absolute",
 						"before:inset-y-0",
 						"before:-left-px",
-						"before:-right-1.5",
+						"before:-right-[7px]",
+						"pointer-coarse:before:-left-1",
 						"before:content-['']",
 					],
 				},
@@ -3876,7 +3877,7 @@ describe("TileHost corner handle", () =>
 		);
 	});
 
-	it("stacks a column divider one z-index above the root divider, marked data-starts-at-divider, with upstream's 7px upward hit zone", () =>
+	it("stacks a column divider one z-index above the root divider, marked data-starts-at-divider, with upstream's 7px upward hit zone and a 9px (-1px/+7px) row hit zone", () =>
 	{
 		renderHost("session-a");
 		const describe = (orientation: string) =>
@@ -3885,7 +3886,7 @@ describe("TileHost corner handle", () =>
 			return {
 				zIndex: separator?.style.zIndex,
 				startsAtDivider: separator?.hasAttribute("data-starts-at-divider"),
-				hitZone: separator?.className.split(" ").filter((name) => name.startsWith("before:")),
+				hitZone: separator?.className.split(" ").filter((name) => name.includes("before:")),
 			};
 		};
 
@@ -3904,7 +3905,8 @@ describe("TileHost corner handle", () =>
 						"before:absolute",
 						"before:inset-y-0",
 						"before:-left-px",
-						"before:-right-1.5",
+						"before:-right-[7px]",
+						"pointer-coarse:before:-left-1",
 						"before:content-['']",
 					],
 				},
