@@ -103,14 +103,13 @@ describe("StaleCompactBand (upstream bTe)", () =>
 					atomic: "true",
 					className: "min-w-0 text-secondary",
 				},
-				// Upstream `cds-reset rounded text-start outline-none focus-visible:outline-hidden focus-visible:shadow-focus`;
-				// `rounded` is the cds radius `rounded-r5`.
+				// Upstream `cds-reset rounded text-start focus-visible:outline-hidden focus-visible:shadow-focus`
+				// verbatim; local `rounded` is the cds radius (8px, follows density).
 				trigger:
 				{
 					tag: "BUTTON",
 					type: "button",
-					className:
-						"cds-reset rounded-r5 text-start outline-none focus-visible:outline-hidden focus-visible:shadow-focus",
+					className: "cds-reset rounded text-start focus-visible:outline-hidden focus-visible:shadow-focus",
 					text: TOKENS_LINE,
 				},
 				link:
