@@ -2046,7 +2046,7 @@ describe("chatGutters and chatShellPadding (upstream cf53e1812 ne/Q/Z, shared-20
 				start: undefined,
 				end: "bleed",
 			},
-			padding: "0px 0px 8px 8px",
+			padding: "0px 0px 8px 0px",
 		},
 		{
 			name: "[chat, files]",
@@ -2056,7 +2056,7 @@ describe("chatGutters and chatShellPadding (upstream cf53e1812 ne/Q/Z, shared-20
 				start: undefined,
 				end: "shave",
 			},
-			padding: "0px 0px 8px 8px",
+			padding: "0px 0px 8px 0px",
 		},
 		{
 			name: "[files, chat]",
@@ -2106,7 +2106,7 @@ describe("chatGutters and chatShellPadding (upstream cf53e1812 ne/Q/Z, shared-20
 				start: undefined,
 				end: "shave",
 			},
-			padding: "0px 0px 8px 8px",
+			padding: "0px 0px 8px 0px",
 		},
 	])("$name", ({root, gutters, padding}) =>
 	{
@@ -2127,7 +2127,7 @@ describe("chatGutters and chatShellPadding (upstream cf53e1812 ne/Q/Z, shared-20
 	it("swaps start and end in RTL", () =>
 	{
 		expect(chatShellPadding(chatGutters(stack("row", 1, [tile("chat", 1), tile("files", 1)])), true)).toBe(
-			"0px 8px 8px 0px",
+			"0px 0px 8px 0px",
 		);
 	});
 });

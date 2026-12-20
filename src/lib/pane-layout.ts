@@ -325,14 +325,13 @@ export function chatGutters(root: StackNode): ChatGutters
 }
 
 /**
- * The chat tile shell's padding, upstream shared-20 `it(end, 8, start, "chat", rtl)`:
- * 8px at the bottom always, 8px on a side the chat touches without a gutter attribute.
+ * The chat tile shell's padding: 8px at the bottom always, 8px at the end when the chat touches it without a gutter
+ * attribute, and never at the start (live 2026-12-19: `.epitaxy-chat-panel` sits flush with the sidebar edge).
  */
 export function chatShellPadding(gutters: ChatGutters, rtl = false): string
 {
 	const end = gutters.end === undefined ? 8 : 0;
-	const start = gutters.start === undefined ? 8 : 0;
-	return `0px ${rtl ? start : end}px 8px ${rtl ? end : start}px`;
+	return `0px ${rtl ? 0 : end}px 8px ${rtl ? end : 0}px`;
 }
 
 export const PANE_LAYOUT_STORAGE_KEY = "ccb.paneLayout.v1";

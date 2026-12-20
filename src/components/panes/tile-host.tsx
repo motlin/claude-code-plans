@@ -1399,9 +1399,9 @@ function NodeView({
 	if (node.tileId === "chat")
 	{
 		const hidden = host.hidden.has("chat");
-		// Upstream's line-mode tile shell (shared-20 `it`): 8px at the bottom, and 8px on a side the chat touches
-		// without a gutter attribute, so the chat alone is `0 0 8 8` with its end bleeding. Not on a phone until a
-		// live 390px read shows upstream insets there.
+		// Upstream's line-mode tile shell: 8px at the bottom, 8px on an end the chat touches without a gutter attribute,
+		// and flush at the start (live 2026-12-19), so the chat alone is `0 0 8 0` with its end bleeding. Not on a phone
+		// until a live 390px read shows upstream insets there.
 		const gutters = lineShell(host) ? chatGutters(host.flowRoot) : null;
 		// Upstream's `.tiles-shell[data-tile-overflow-anchor]`: pinned to the chat's outer edge at the full slot
 		// width but never under 320px, so a narrower slot slides the shell under the neighbouring pane.

@@ -5763,7 +5763,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	}
 
 	/* Upstream's line mode: with a side pane open the route shell has no padding or border at every width; the chat
-	   shell's own inline padding (shared-20 `it`: 8px bottom, 8px on an un-guttered side) is the only inset, and panes
+	   shell's own padding (8px bottom, 8px on an un-guttered end, never the start) is the only inset, and panes
 	   run flush. Phone keeps the chat at 0,0 (741px tall at 386x741). */
 	[data-route-tile-shell="session"]:has([data-tiles-viewport])
 	{
@@ -5928,7 +5928,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 }
 
 /* Upstream shared-38 `MJ`: in line mode the chat column's side gutters absorb the chat shell's 8px inset, so a shaved
-   side is 39px (32 - (1 - 8)), a bleeding end 40px, and the chat alone centres on the whole shell. The rules sit on the
+   side is 39px (32 - (1 - 8)), a bleeding end 40px, and the chat alone centres on the whole shell. The shell has no
+   start inset (live 2026-12-19), so a chat on the start edge mirrors its start gutter at the end. The rules sit on the
    session tile, which mirrors the slot's gutter attributes, because a container query cannot style its own container. */
 /* Upstream's chat panel wrapper sets --chat-gutter-start to the session rail gutter (24px), read first by every start
    formula; --chat-gutter-end is unset, so the end side keeps --chat-gutter. */
@@ -5974,17 +5975,17 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 [data-tiles-viewport] [data-session-tile][data-chat-gutter-end="shave"]:not([data-chat-gutter-start])
 {
-	--chat-column-end: calc(var(--chat-column-start) + var(--tiles-padding));
+	--chat-column-end: var(--chat-column-start);
 }
 
 [data-tiles-viewport] [data-session-tile][data-chat-gutter-end="bleed"]:not([data-chat-gutter-start])
 {
 	--chat-column-end: clamp(
 		0.75rem,
-		(100% - var(--max-content-width, 768px) + var(--tiles-padding)) / 2,
-		var(--chat-gutter-start, var(--chat-gutter)) + var(--tiles-padding)
+		(100% - var(--max-content-width, 768px)) / 2,
+		var(--chat-gutter-start, var(--chat-gutter))
 	);
-	--chat-column-start: calc(var(--chat-column-end) - var(--tiles-padding));
+	--chat-column-start: var(--chat-column-end);
 }
 
 /* Upstream shared-38 `jw` on a panel with a shaved side: the list inset shrinks to whatever room the column leaves
@@ -6085,9 +6086,10 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	);
 }
 
-/* Upstream shared-41 `w5` = "!-ms-2 [[data-chat-gutter-start=shave]_&]:!ms-0 !-me-2 [[data-chat-gutter-end]_&]:!me-0":
-   the titlebar bleeds back over the chat shell's 8px inset, so it always spans the tile slot. Its ground is upstream's
-   drag backdrop (`Bb`: start-2/end-2, 0 on a shaved start or any end attribute), which covers only the panel. The tile
+/* Upstream shared-41 `w5` = "!-me-2 [[data-chat-gutter-end]_&]:!me-0":
+   the titlebar bleeds back over the chat shell's 8px end inset, so it always spans the tile slot. Its ground is
+   upstream's drag backdrop (`Bb`: end-2, 0 on any end attribute), which covers only the panel. The shell has no start
+   inset (live 2026-12-19), so the start never bleeds. The tile
    stops clipping (its corners are square in line mode) so the bleed shows. A phone has no --tiles-padding, so no bleed. */
 [data-tiles-viewport] [data-session-tile]
 {
@@ -6096,14 +6098,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 [data-tiles-viewport] [data-session-tile] [data-transcript-sticky-header]
 {
-	margin-inline-start: calc(-1 * var(--tiles-padding, 0px));
 	margin-inline-end: calc(-1 * var(--tiles-padding, 0px));
 	background: transparent;
-}
-
-[data-tiles-viewport] [data-session-tile][data-chat-gutter-start="shave"] [data-transcript-sticky-header]
-{
-	margin-inline-start: 0;
 }
 
 [data-tiles-viewport] [data-session-tile][data-chat-gutter-end] [data-transcript-sticky-header]
@@ -6127,15 +6123,10 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	content: "";
 	position: absolute;
 	inset-block: 0;
-	inset-inline-start: var(--tiles-padding, 0px);
+	inset-inline-start: 0;
 	inset-inline-end: var(--tiles-padding, 0px);
 	z-index: -1;
 	background: var(--color-surface-2);
-}
-
-[data-tiles-viewport] [data-session-tile][data-chat-gutter-start="shave"] [data-transcript-sticky-header]::before
-{
-	inset-inline-start: 0;
 }
 
 [data-tiles-viewport] [data-session-tile][data-chat-gutter-end] [data-transcript-sticky-header]::before
