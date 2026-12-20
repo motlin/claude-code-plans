@@ -99,7 +99,7 @@ describe("TranscriptRowBoundary", () =>
 		const error = crash("boom");
 		const {container} = mount(
 			<div>
-				<TranscriptRowBoundary kind="row" resetOn="a">
+				<TranscriptRowBoundary kind="row" resetOn="a" announce>
 					<Thrower error={error} />
 				</TranscriptRowBoundary>
 				<span>sibling row</span>
@@ -136,6 +136,8 @@ describe("TranscriptRowBoundary", () =>
 			root.querySelector("[data-transcript-row-crashed]")?.getAttribute("data-transcript-row-crashed"),
 		).toEqual("reply");
 		expect(screen.getByText("This response didn’t load.").tagName).toEqual("SPAN");
+		// Upstream `Tb`: a banner that doesn't announce gets `role: "none"`, which renders no role.
+		expect(root.querySelector('[data-cds="Banner"]')?.getAttribute("role")).toBeNull();
 	});
 
 	it("rethrows a stale-chunk error to the route", () =>

@@ -4700,6 +4700,7 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 					    stands in for upstream's row stamp, so new lines joining the row redraw it. */}
 					<TranscriptRowBoundary
 						kind={entry.kind.startsWith("assistant") ? "reply" : "row"}
+						announce
 						resetOn={`${entry.startRecordIndex}:${entry.endRecordIndex}`}
 					>
 						{entry.element}

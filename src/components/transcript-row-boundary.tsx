@@ -117,14 +117,19 @@ function withFocusReturn(onRetry: () => void): () => void
 	};
 }
 
-/** Upstream `Tb`: the crashed row's one-line warning banner; a retried crash offers Reload instead. */
+/**
+ * Upstream `Tb`: the crashed row's one-line warning banner; a retried crash offers Reload instead.
+ * Like `Tb`'s `role: announce ? undefined : "none"`, only an announcing banner is a status region.
+ */
 function TranscriptRowCrashed({
 	kind,
+	announce,
 	needsReload,
 	onRetry,
 	onReload,
 }: {
 	kind: TranscriptRowCrashKind;
+	announce: boolean;
 	needsReload: boolean;
 	onRetry: () => void;
 	onReload: () => void;
@@ -143,7 +148,7 @@ function TranscriptRowCrashed({
 		>
 			<NoticeBanner
 				keyline={null}
-				role="status"
+				role={announce ? "status" : "none"}
 				variant="warning"
 				action={
 					<ApprovalActionButton
@@ -167,11 +172,14 @@ function TranscriptRowCrashed({
  */
 export function TranscriptRowBoundary({
 	kind,
+	announce = false,
 	resetOn,
 	reload = reloadPage,
 	children,
 }: {
 	kind: TranscriptRowCrashKind;
+	/** Upstream's `announce`: the classic row list sets it; shared feed rows leave the banner role-less. */
+	announce?: boolean;
 	resetOn: unknown;
 	/** The Reload stage's page reload; tests inject one. */
 	reload?: () => void;
@@ -191,6 +199,7 @@ export function TranscriptRowBoundary({
 				return (
 					<TranscriptRowCrashed
 						kind={kind}
+						announce={announce}
 						needsReload={retried}
 						onReload={reload}
 						onRetry={() =>

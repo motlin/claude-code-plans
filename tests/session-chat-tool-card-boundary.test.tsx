@@ -344,6 +344,7 @@ describe("transcript row crash boundary", () =>
 			{
 				kind: crashed?.getAttribute("data-transcript-row-crashed"),
 				role: article?.getAttribute("role"),
+				bannerRole: crashed?.querySelector('[data-cds="Banner"]')?.getAttribute("role"),
 				posinset: article?.getAttribute("aria-posinset"),
 				rows: rows.length,
 				copy: crashed?.textContent,
@@ -352,6 +353,7 @@ describe("transcript row crash boundary", () =>
 			{
 				kind: "row",
 				role: "article",
+				bannerRole: "status",
 				posinset: "1",
 				rows: intactRows,
 				copy: "Couldn’t load this.Try again",
