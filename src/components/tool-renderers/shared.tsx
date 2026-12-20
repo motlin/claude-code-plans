@@ -17,7 +17,7 @@ import {PlainText} from "./plain-text";
 import * as Collapsible from "../ui/collapsible";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
-import {TOOL_CALL_INPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_CALL_INPUT_CLAMP, TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {BlockedCallContext, type PolicyDenial} from "./blocked-call-context";
 import {ToolAwaitingResultContext} from "./tool-awaiting-result-context";
 import {InlineMarkdown} from "./inline-markdown";
@@ -290,7 +290,8 @@ export function TerminalOutput({content}: {content: string})
 			)}
 			<pre
 				{...TOOL_OUTPUT_REGION}
-				className={`max-h-[400px] overflow-y-auto whitespace-pre-wrap break-all ${inkClass}`}
+				className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-all ${inkClass}`}
+				style={TOOL_OUTPUT_MASK}
 			>
 				<AnsiText content={contentWithoutExitCode} masked={!secrets.revealed} />
 			</pre>
@@ -840,7 +841,11 @@ export function KeyValueCard({
 				<div
 					className={`flex-1 min-w-0 flex flex-col gap-g4 text-body${isError ? "" : " text-secondary"} whitespace-pre-wrap break-words`}
 				>
-					<div {...TOOL_CALL_DETAILS_REGION} className="max-h-[400px] overflow-y-auto flex flex-col gap-g4">
+					<div
+						{...TOOL_CALL_DETAILS_REGION}
+						className={`${TOOL_OUTPUT_CLAMP} flex flex-col gap-g4`}
+						style={TOOL_OUTPUT_MASK}
+					>
 						{blocked !== null && <PolicyDenialReason call={blocked} />}
 						{isError && shownResult && <div className="text-danger-ink">{shownResult}</div>}
 						{params.length > 0 && <ParamRows params={params} />}

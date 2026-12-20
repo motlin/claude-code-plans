@@ -34,9 +34,7 @@ vi.mock("../src/hooks/use-shiki", () => (
 	},
 }));
 
-/** Upstream caps every expanded tool body at 400px with an inner scroller. */
-const CAP = "max-h-[400px] overflow-y-auto";
-/** The masked labelled region (upstream `X`): the cap with its 10-spacing scroll fade. */
+/** Upstream caps every expanded tool body at 400px inside the masked labelled region (`X`), with its 10-spacing scroll fade. */
 const MASKED_CAP =
 	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
 /** Upstream's 'Tool call input' region: the same mask under its max-h-40 clamp, at the default fade size. */
@@ -196,7 +194,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			},
 		).toStrictEqual(
 			{
-				classNames: [`m-0 ${CAP} font-mono text-code text-primary`],
+				classNames: [`m-0 ${MASKED_CAP} font-mono text-code text-primary`],
 				renderedLines: 60,
 				expandButtons: 1,
 			},
@@ -217,7 +215,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([`${CAP} text-code`]);
+		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} text-code`]);
 	});
 
 	it("caps the Write error body when the write failed", () =>
@@ -239,7 +237,7 @@ describe("expanded tool bodies cap at 400px", () =>
 		);
 
 		expect(cappedClassNames(container)).toStrictEqual([
-			`${CAP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`,
+			`${MASKED_CAP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`,
 		]);
 	});
 
@@ -258,7 +256,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([`${CAP} text-code`]);
+		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} text-code`]);
 	});
 
 	it("caps the Edit error body when the edit failed", () =>
@@ -280,7 +278,7 @@ describe("expanded tool bodies cap at 400px", () =>
 		);
 
 		expect(cappedClassNames(container)).toStrictEqual([
-			`${CAP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`,
+			`${MASKED_CAP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`,
 		]);
 	});
 

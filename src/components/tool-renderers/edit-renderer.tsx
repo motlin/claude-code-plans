@@ -4,6 +4,7 @@ import type {ToolRendererProps} from "./types";
 import {InlineDiff} from "./inline-diff";
 import {CopyButton, PolicyDenialReason, TruncatedFilePathHeader} from "./shared";
 import {editDiffEntries} from "../../lib/session-utils";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 
 export function EditRenderer({toolCall}: ToolRendererProps)
 {
@@ -33,7 +34,9 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 		return (
 			<div className="px-p6 py-p5">
 				<pre
-					className={`max-h-[400px] overflow-y-auto text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
+					{...TOOL_OUTPUT_REGION}
+					className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
+					style={TOOL_OUTPUT_MASK}
 				>
 					{result}
 				</pre>
@@ -48,7 +51,7 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 				<CopyButton text={joined.newStr || joined.oldStr} />
 			</div>
 
-			<div className="max-h-[400px] overflow-y-auto text-code">
+			<div {...TOOL_OUTPUT_REGION} className={`${TOOL_OUTPUT_CLAMP} text-code`} style={TOOL_OUTPUT_MASK}>
 				<InlineDiff
 					filePath={filePath}
 					oldStr={joined.oldStr}
@@ -65,7 +68,11 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 			{/* Error result text (shown below the diffs when the edit failed) */}
 			{isError && result && toolCall.blocked !== true && (
 				<div className="px-p6 pb-p8">
-					<pre className="max-h-[400px] overflow-y-auto text-code font-mono whitespace-pre-wrap break-all text-danger-ink">
+					<pre
+						{...TOOL_OUTPUT_REGION}
+						className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`}
+						style={TOOL_OUTPUT_MASK}
+					>
 						{result}
 					</pre>
 				</div>

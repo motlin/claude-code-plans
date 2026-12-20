@@ -6,7 +6,7 @@ import {useHighlightedLines} from "../../hooks/use-shiki";
 import type {ToolRendererProps} from "./types";
 import {CopyButton, PolicyDenialReason, SecretRevealButton, TruncatedFilePathHeader} from "./shared";
 import {useSecretReveal} from "./use-secret-reveal";
-import {TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 
 interface ParsedLine
 {
@@ -94,7 +94,8 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 			<div className="px-p6 py-p5">
 				<pre
 					{...TOOL_OUTPUT_REGION}
-					className="max-h-[400px] overflow-y-auto text-code font-mono whitespace-pre-wrap break-all text-danger-ink"
+					className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`}
+					style={TOOL_OUTPUT_MASK}
 				>
 					{result}
 				</pre>
@@ -115,7 +116,8 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 			{result && (
 				<pre
 					{...TOOL_OUTPUT_REGION}
-					className="m-0 max-h-[400px] overflow-y-auto font-mono text-code text-primary"
+					className={`m-0 ${TOOL_OUTPUT_CLAMP} font-mono text-code text-primary`}
+					style={TOOL_OUTPUT_MASK}
 				>
 					<code
 						className="grid py-1"

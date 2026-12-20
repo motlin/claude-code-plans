@@ -20,7 +20,9 @@ vi.mock("../src/hooks/use-shiki", () => (
 
 /** Upstream paints failed tool bodies danger red instead of drawing a danger rail. */
 const DANGER = "text-danger-ink";
-const CAP = "max-h-[400px] overflow-y-auto";
+/** The masked labelled region (upstream `X`): the cap with its 10-spacing scroll fade. */
+const MASKED_CAP =
+	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
 
 function failedCall(name: string, input: Record<string, unknown>, result: string): ClientToolCall
 {
@@ -260,7 +262,7 @@ describe("failed tool bodies", () =>
 			},
 		).toStrictEqual(
 			{
-				bodyClass: `${CAP} text-code font-mono whitespace-pre-wrap break-all ${DANGER}`,
+				bodyClass: `${MASKED_CAP} text-code font-mono whitespace-pre-wrap break-all ${DANGER}`,
 				text: "File does not exist.",
 				gutters: 0,
 				rails: 0,

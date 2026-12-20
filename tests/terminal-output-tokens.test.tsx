@@ -6,7 +6,8 @@ import {TerminalOutput} from "../src/components/tool-renderers/shared";
 
 afterEach(cleanup);
 
-const BODY_CLASS = "max-h-[400px] overflow-y-auto whitespace-pre-wrap break-all";
+const BODY_CLASS =
+	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 whitespace-pre-wrap break-all";
 
 function layout(container: HTMLElement)
 {

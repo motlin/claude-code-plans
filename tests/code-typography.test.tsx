@@ -304,7 +304,10 @@ describe("code typography", () =>
 		).toStrictEqual(
 			{
 				fontSize: "var(--upstream-text-code)",
-				wrappers: ["max-h-[400px] overflow-y-auto text-code", "max-h-[400px] overflow-y-auto text-code"],
+				wrappers: [
+					"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 text-code",
+					"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 text-code",
+				],
 			},
 		);
 	});

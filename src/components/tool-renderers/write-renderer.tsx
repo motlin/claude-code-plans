@@ -4,7 +4,7 @@ import {FileText} from "lucide-react";
 import type {ToolRendererProps} from "./types";
 import {InlineDiff} from "./inline-diff";
 import {CopyButton, PolicyDenialReason, TruncatedFilePathHeader} from "./shared";
-import {TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {toMdSlug} from "../../lib/md-slug";
 
 const PLAN_RE = /\.claude\/plans\/([^/]+\.md)$/;
@@ -31,7 +31,8 @@ export function WriteRenderer({toolCall}: ToolRendererProps)
 			<div className="px-p6 py-p5">
 				<pre
 					{...TOOL_OUTPUT_REGION}
-					className={`max-h-[400px] overflow-y-auto text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
+					className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
+					style={TOOL_OUTPUT_MASK}
 				>
 					{result}
 				</pre>
@@ -61,7 +62,7 @@ export function WriteRenderer({toolCall}: ToolRendererProps)
 			</div>
 
 			{/* Body: the real diff against the old file when the result carries it, else the new file's lines */}
-			<div {...TOOL_OUTPUT_REGION} className="max-h-[400px] overflow-y-auto text-code">
+			<div {...TOOL_OUTPUT_REGION} className={`${TOOL_OUTPUT_CLAMP} text-code`} style={TOOL_OUTPUT_MASK}>
 				<InlineDiff
 					filePath={filePath}
 					oldStr=""
@@ -81,7 +82,8 @@ export function WriteRenderer({toolCall}: ToolRendererProps)
 				<div className="px-p6 pb-p8">
 					<pre
 						{...TOOL_OUTPUT_REGION}
-						className="max-h-[400px] overflow-y-auto text-code font-mono whitespace-pre-wrap break-all text-danger-ink"
+						className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`}
+						style={TOOL_OUTPUT_MASK}
 					>
 						{result}
 					</pre>
