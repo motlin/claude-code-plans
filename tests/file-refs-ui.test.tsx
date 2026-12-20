@@ -1372,7 +1372,7 @@ describe("ToolOutputSection saved-file link (upstream Rv > La)", () =>
 		).toStrictEqual(
 			{
 				className:
-					"inline box-decoration-clone text-upstream-accent hover:underline underline-offset-[1px] focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus rounded-r2 break-words",
+					"aria-busy:cursor-progress aria-busy:opacity-60 inline box-decoration-clone text-upstream-accent hover:underline underline-offset-[1px] focus-visible:outline-hidden focus-visible:shadow-focus rounded-xs break-words",
 				path,
 				opened: [
 					[
@@ -1483,7 +1483,7 @@ describe("KeyValueCard path param link (upstream Zv > Ra)", () =>
 			{
 				wrapper: "min-w-0 break-words",
 				className:
-					"inline box-decoration-clone text-upstream-accent hover:underline underline-offset-[1px] focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus rounded-r2",
+					"aria-busy:cursor-progress aria-busy:opacity-60 inline box-decoration-clone text-upstream-accent hover:underline underline-offset-[1px] focus-visible:outline-hidden focus-visible:shadow-focus rounded-xs",
 				inner: ["SPAN"],
 				code: null,
 				opened: [

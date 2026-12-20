@@ -1,3 +1,3 @@
-/** Upstream c40ad8c1e `u` (as `pi` in cb6930dae): the inline file link, its accent ink and 3px radius as local tokens. */
+/** Upstream's inline file link (`data-testid=file-ref-link`, live 2026-12-19): busy state, accent ink, and the 2px `rounded-xs` radius. */
 export const FILE_LINK_CLASS =
-	"inline box-decoration-clone text-upstream-accent hover:underline underline-offset-[1px] focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus rounded-r2";
+	"aria-busy:cursor-progress aria-busy:opacity-60 inline box-decoration-clone text-upstream-accent hover:underline underline-offset-[1px] focus-visible:outline-hidden focus-visible:shadow-focus rounded-xs";
