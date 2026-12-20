@@ -378,7 +378,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 			{
 				topFade: null,
 				transcriptBleed:
-					"flex-1 epitaxy-transcript-typography [--chat-card-bump:0px] [--chat-turn-gap:calc(var(--spacing)*5)]! compact:[--chat-turn-gap:calc(var(--spacing)*4)]!",
+					"flex-1 epitaxy-transcript-typography [--chat-card-bump:0px] [--chat-turn-gap:calc(var(--spacing)*5)]!",
 				dockWrapper: "flex min-h-0 flex-col",
 				footerBleed: [],
 				bound:
