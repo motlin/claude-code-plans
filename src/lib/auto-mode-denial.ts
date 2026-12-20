@@ -6,20 +6,18 @@ export interface AutoModeDenial
 	blockedReason?: string;
 	/** The check gave no verdict at all (upstream `policyDenialNoVerdict`). */
 	blockedNoVerdict?: "unanswered";
-	/** A permission rule refused the call and the text only names it (`toolRefusal.only_names_call`). */
-	blockedByRule?: true;
 }
 
 /**
  * The record's `toolRefusal`: the CLI's own fixed words around a refusal's cause. `lead` opens the text before
  * the classifier's reason; `advice` is the words for Claude alone after that reason, or how they open where they
- * run to the text's end; `only_names_call` says the text only names the denied call, with no rule or reason.
+ * run to the text's end. Its `only_names_call` is validated-only: upstream never reads `toolRefusal` and leaves
+ * every permission-rule denial a plain failure.
  */
 export interface ToolRefusal
 {
 	lead?: string | undefined;
 	advice?: string | undefined;
-	only_names_call?: boolean | undefined;
 }
 
 const CLASSIFIER_DENIAL_PREFIX =
@@ -54,8 +52,7 @@ function classifierReason(resultText: string, refusal: ToolRefusal | undefined):
 /**
  * Upstream `Ll` + `qc`: an auto-mode classifier refusal (`automode-blocked`) or a
  * check that gave no verdict (`automode-unavailable` / `automode-parsing-error`)
- * settles the call "Blocked". Any other kind, notably `permission-rule`, is not one, unless its `toolRefusal`
- * says the text only names the call: the CLI marks that text as one a host showing the call blocked can drop.
+ * settles the call "Blocked". Any other kind, notably `permission-rule`, is not one.
  * Pass the full result text, not the truncated preview.
  */
 export function autoModeDenial(
@@ -71,16 +68,7 @@ export function autoModeDenial(
 			blockedNoVerdict: "unanswered",
 		};
 	}
-	if (kind !== "automode-blocked")
-	{
-		return refusal?.only_names_call === true
-			?
-				{
-					blocked: true,
-					blockedByRule: true,
-				}
-			: null;
-	}
+	if (kind !== "automode-blocked") return null;
 	const reason = classifierReason(resultText, refusal);
 	return reason === undefined
 		?

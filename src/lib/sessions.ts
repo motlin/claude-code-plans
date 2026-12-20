@@ -210,8 +210,6 @@ export interface ToolResultInfo
 	blockedReason?: string | undefined;
 	/** The classifier gave no verdict for a blocked call. */
 	blockedNoVerdict?: "unanswered" | undefined;
-	/** A permission rule refused the call with text that only names it; see `autoModeDenial`. */
-	blockedByRule?: true | undefined;
 	/** An open question whose CLI died, drawn stopped with upstream's "Not answered" note; see `withOrphanedQuestions`. */
 	orphaned?: boolean | undefined;
 	resultUuid: string;

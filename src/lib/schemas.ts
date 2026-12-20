@@ -977,8 +977,10 @@ export const UserRecordSchema = z
 				.optional(),
 			// The permission denial was asked about later rather than at the time of the call.
 			toolDenialAskedLater: z.boolean().optional(),
-			// The wording the CLI wrapped around a denial reason in the tool_result.
-			// An auto-mode block that only names the blocked call carries only_names_call and no advice.
+			// The wording the CLI wrapped around a denial reason in the tool_result; autoModeDenial cuts the
+			// auto-mode reason between lead and advice. only_names_call (the text only names the denied call,
+			// with no advice) is validated-only by decision (2026-12-20): upstream never reads toolRefusal and
+			// draws every permission-rule denial as a plain failure, so there is no rendering to copy.
 			toolRefusal: z
 				.object(
 					{

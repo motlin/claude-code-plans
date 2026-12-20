@@ -65,8 +65,6 @@ export interface ClientToolCall
 	blockedReason?: string | undefined;
 	/** See `ToolResultInfo.blockedNoVerdict`. */
 	blockedNoVerdict?: "unanswered" | undefined;
-	/** See `ToolResultInfo.blockedByRule`. */
-	blockedByRule?: true | undefined;
 	/** An open question whose CLI died; see `ToolResultInfo.orphaned`. */
 	orphaned?: boolean | undefined;
 	duration?: number | undefined;
@@ -313,7 +311,6 @@ export function buildClientToolCall(
 		if (resultInfo.interrupted === true) call.interrupted = true;
 		if (resultInfo.blockedReason !== undefined) call.blockedReason = resultInfo.blockedReason;
 		if (resultInfo.blockedNoVerdict !== undefined) call.blockedNoVerdict = resultInfo.blockedNoVerdict;
-		if (resultInfo.blockedByRule !== undefined) call.blockedByRule = resultInfo.blockedByRule;
 		if (resultInfo.orphaned === true) call.orphaned = true;
 		call.resultUuid = resultInfo.resultUuid;
 		if (resultInfo.duration !== undefined) call.duration = resultInfo.duration;

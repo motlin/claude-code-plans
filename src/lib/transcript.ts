@@ -1751,7 +1751,6 @@ function* processRecordBatchSteps(
 							if (autoMode.blockedReason !== undefined) info.blockedReason = autoMode.blockedReason;
 							if (autoMode.blockedNoVerdict !== undefined)
 								info.blockedNoVerdict = autoMode.blockedNoVerdict;
-							if (autoMode.blockedByRule !== undefined) info.blockedByRule = autoMode.blockedByRule;
 						}
 						const name = toolNames.get(block.tool_use_id);
 						const input = toolInputs.get(block.tool_use_id);

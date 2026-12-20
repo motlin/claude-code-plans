@@ -5466,7 +5466,7 @@ describe("auto-mode denials", () =>
 		]).toStrictEqual([noVerdict, noVerdict]);
 	});
 
-	it("leaves a permission-rule denial a plain failure unless its toolRefusal says it only names the call", () =>
+	it("leaves a permission-rule denial a plain failure, even when its toolRefusal says it only names the call", () =>
 	{
 		const fields = (extra: Record<string, unknown>) =>
 		{
@@ -5478,9 +5478,14 @@ describe("auto-mode denials", () =>
 			return {
 				blocked: info.blocked,
 				blockedReason: info.blockedReason,
-				blockedByRule: info.blockedByRule,
 				isError: info.isError,
 			};
+		};
+		const plainFailure =
+		{
+			blocked: undefined,
+			blockedReason: undefined,
+			isError: true,
 		};
 		expect([
 			fields({}),
@@ -5492,20 +5497,7 @@ describe("auto-mode denials", () =>
 					},
 				},
 			),
-		]).toStrictEqual([
-			{
-				blocked: undefined,
-				blockedReason: undefined,
-				blockedByRule: undefined,
-				isError: true,
-			},
-			{
-				blocked: true,
-				blockedReason: undefined,
-				blockedByRule: true,
-				isError: true,
-			},
-		]);
+		]).toStrictEqual([plainFailure, plainFailure]);
 	});
 
 	it("cuts the reason between the toolRefusal's lead and advice, whatever their wording", () =>
@@ -5523,10 +5515,9 @@ describe("auto-mode denials", () =>
 				},
 			},
 		)!;
-		expect([info.blocked, info.blockedReason, info.blockedByRule]).toStrictEqual([
+		expect([info.blocked, info.blockedReason]).toStrictEqual([
 			true,
 			"Pushes to main. If you have other tasks too.",
-			undefined,
 		]);
 	});
 
