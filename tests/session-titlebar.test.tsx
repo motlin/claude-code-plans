@@ -1698,7 +1698,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 			"rounded-[var(--upstream-radius)]",
 			"text-primary",
 			"btn-squish",
-			"stacks:[--btn-squish-paint:color_60ms_cubic-bezier(0.165,0.84,0.44,1)]",
+			"stacks:[--btn-squish-paint:box-shadow_60ms_cubic-bezier(0.165,0.84,0.44,1)]",
 			"hover:bg-fill-ghost-hover",
 			"aria-pressed:bg-fill-ghost-selected",
 			"aria-pressed:text-primary",
