@@ -207,6 +207,58 @@ describe("every user bubble shrinkwraps (upstream UserMessage an())", () =>
 		);
 	});
 
+	it("renders data-balanced and drops it when the bubble measures more than three lines (upstream Il)", () =>
+	{
+		const getComputedStyle = window.getComputedStyle.bind(window);
+		vi.spyOn(window, "getComputedStyle").mockImplementation((el) =>
+		{
+			const style = getComputedStyle(el);
+			Object.defineProperty(
+				style,
+				"lineHeight",
+				{
+					value: "20px",
+				},
+			);
+			return style;
+		});
+		let lines = 2;
+		Object.defineProperty(
+			HTMLElement.prototype,
+			"scrollHeight",
+			{
+				configurable: true,
+				get: () => lines * 20,
+			},
+		);
+		const balanced = () =>
+			render(<WaitingUserTurn entryId="w" text="hi" head />)
+				.container.querySelector(".user-message-bubble")
+				?.hasAttribute("data-balanced");
+		try
+		{
+			const short = balanced();
+			cleanup();
+			lines = 5;
+			expect(
+				{
+					short,
+					long: balanced(),
+				},
+			).toStrictEqual(
+				{
+					short: true,
+					long: false,
+				},
+			);
+		}
+		finally
+		{
+			Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
+			vi.restoreAllMocks();
+		}
+	});
+
 	it("keeps the debug link absolute so the fit skips it", async () =>
 	{
 		const container = renderRecords([

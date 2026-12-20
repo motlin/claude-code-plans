@@ -7407,6 +7407,17 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 		animation: none;
 	}
 }
+/*
+ * Upstream's balanced bubble (live 2026-12-19): the balance policy (src/hooks/use-bubble-balance.ts) keeps
+ * data-balanced on a bubble of three lines or fewer, which wraps its text into even lines. Unlayered, so it beats
+ * the text-pretty utility on the text inside.
+ */
+.user-message-bubble[data-balanced],
+.user-message-bubble[data-balanced] .text-pretty
+{
+	--cds-text-wrap-style: balance;
+	text-wrap-style: balance;
+}
 /* Upstream's .cds-message-bubble: an outline so the user bubble stays visible when forced colors drop its fill. */
 @media (forced-colors: active)
 {

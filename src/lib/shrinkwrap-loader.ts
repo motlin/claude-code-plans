@@ -1,10 +1,11 @@
-import type {attachShrinkwrap, restoreShrinkwrap} from "./shrinkwrap";
+import type {attachShrinkwrap, refitShrinkwrap, restoreShrinkwrap} from "./shrinkwrap";
 
 /** The slice of the shrinkwrap engine its hooks call. */
 export interface ShrinkwrapEngine
 {
 	attachShrinkwrap: typeof attachShrinkwrap;
 	restoreShrinkwrap: typeof restoreShrinkwrap;
+	refitShrinkwrap: typeof refitShrinkwrap;
 }
 
 // The engine stays off the home page's cold load: tooltips load it at idle or on first hover or focus, and the session

@@ -984,6 +984,14 @@ function onFontsLoaded(fonts: FontFaceSet | undefined, refit: () => void): () =>
  * element and up to 16 ancestors, on subtree mutations and on web-font loads. Returns the cleanup, which disconnects
  * everything and restores the element's own inline max-width.
  */
+const refits = new WeakMap<HTMLElement, () => void>();
+
+/** Refit an attached element now, for a layout change its observers do not see (the bubble's `data-balanced`). */
+export function refitShrinkwrap(el: HTMLElement): void
+{
+	refits.get(el)?.();
+}
+
 export function attachShrinkwrap(
 	el: HTMLElement,
 	{
@@ -1079,6 +1087,11 @@ export function attachShrinkwrap(
 			refit(self ? "frame" : "resize");
 		}
 	};
+	const refitNow = () =>
+	{
+		refit("microtask");
+	};
+	refits.set(el, refitNow);
 	const watch = (target: HTMLElement) =>
 	{
 		if (resizeWin) observe(resizeWin, target, onResize);
@@ -1090,6 +1103,7 @@ export function attachShrinkwrap(
 	const dispose = () =>
 	{
 		disposed = true;
+		if (refits.get(el) === refitNow) refits.delete(el);
 		unschedule(el);
 		if (resizeWin) for (const target of watched) unobserve(resizeWin, target, onResize);
 		mutations?.disconnect();
