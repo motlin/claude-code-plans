@@ -757,7 +757,7 @@ describe("ProseMarkdown file refs", () =>
 });
 
 const USER_LINK_CLASS =
-	"aria-busy:cursor-progress aria-busy:opacity-60 inline text-code leading-none text-danger bg-alpha-1 border-0.5 border-border rounded-[0.4em] px-[0.25em] py-[0.0625em] [overflow-wrap:anywhere] hover:bg-alpha-2 underline underline-offset-[3px] decoration-[color-mix(in_srgb,currentColor,transparent_60%)] hover:decoration-current focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus";
+	"aria-busy:cursor-progress aria-busy:opacity-60 inline cds-inline-code [overflow-wrap:anywhere] hover:bg-alpha-2 underline underline-offset-[3px] decoration-[color-mix(in_srgb,currentColor,transparent_60%)] contrast-more:decoration-current hover:decoration-current focus-visible:outline-hidden focus-visible:shadow-focus";
 
 function userRow(
 	text: string,
@@ -801,7 +801,7 @@ function bdis(container: HTMLElement): string[]
 }
 
 const USER_CODE = (text: string) =>
-	`<bdi dir="ltr"><code class="text-code leading-none text-danger bg-alpha-1 border-0.5 border-border rounded-[0.4em] px-[0.25em] py-[0.0625em] [overflow-wrap:anywhere]">${text}</code></bdi>`;
+	`<bdi dir="ltr"><code class="cds-inline-code [overflow-wrap:anywhere]">${text}</code></bdi>`;
 
 describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 {
@@ -868,7 +868,7 @@ describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 		).toStrictEqual(
 			{
 				bdis: [
-					`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="text-code leading-none text-danger bg-alpha-1 border-0.5 border-border rounded-[0.4em] px-[0.25em] py-[0.0625em] [overflow-wrap:anywhere]">src/new.ts</code><span hidden=""></span><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${MISSING_REASON}</span></span></bdi>`,
+					`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="cds-inline-code [overflow-wrap:anywhere]">src/new.ts</code><span hidden=""></span><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${MISSING_REASON}</span></span></bdi>`,
 				],
 				focused: true,
 				opened: [],
@@ -914,7 +914,7 @@ describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 		const reasonId = wrapper.getAttribute("aria-describedby") ?? "";
 
 		expect(bdis(container)).toStrictEqual([
-			`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="text-code leading-none text-danger bg-alpha-1 border-0.5 border-border rounded-[0.4em] px-[0.25em] py-[0.0625em] [overflow-wrap:anywhere]">/tmp/outside/notes.txt</code><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${OUTSIDE_REASON}</span></span></bdi>`,
+			`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="cds-inline-code [overflow-wrap:anywhere]">/tmp/outside/notes.txt</code><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${OUTSIDE_REASON}</span></span></bdi>`,
 		]);
 
 		fireEvent.pointerOver(wrapper.querySelector("code")!);

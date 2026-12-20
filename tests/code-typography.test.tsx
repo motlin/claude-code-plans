@@ -190,6 +190,38 @@ describe("code typography", () =>
 		);
 	});
 
+	it("draws upstream's neutral cds-inline-code chip: primary ink on the ghost-hover fill, a border only under print or forced colors", () =>
+	{
+		const styles = readFileSync("src/styles/globals.css", "utf8");
+		const keptLine = styles.match(
+			/@media print, \(forced-colors: active\)\s*\{\s*\.cds-inline-code\s*\{\s*--_inline-code-kept-line:\s*([^;]+);\s*\}\s*\}/,
+		);
+
+		expect(
+			{
+				rule: ruleDeclarations(styles, ".cds-inline-code"),
+				keptLine: keptLine?.[1] ?? null,
+			},
+		).toStrictEqual(
+			{
+				rule:
+				{
+					"font-family": "var(--font-mono)",
+					color: "color-mix(in oklab, currentColor, var(--color-primary))",
+					background: "var(--color-fill-ghost-hover)",
+					border: "var(--_inline-code-kept-line, 0px) solid var(--color-border)",
+					"white-space": "pre-wrap",
+					"overflow-wrap": "break-word",
+					"border-radius": "4px",
+					padding: "1px 4px",
+					"font-size": "0.9em",
+					"line-height": "1",
+				},
+				keptLine: "0.5px",
+			},
+		);
+	});
+
 	it("uses system monospace fallbacks with ligatures disabled for --font-mono", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8");

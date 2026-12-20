@@ -3018,21 +3018,29 @@ input.cds-input::-webkit-search-cancel-button
 	outline-style: none;
 }
 
-/* Upstream `cds-inline-code` (c6a992d55) outside fizzy-lake `type` (no `--cds-prose-quiet`), so every
-   `--_inline-code-*` falls back: the danger-ink mono chip a tool's path param draws until its file ref
-   resolves (cb6930dae `Zv`). */
+/* Upstream `cds-inline-code` (@layer components, live 2026-12-19): the neutral mono chip for user-row code spans,
+   user-row file links and a tool's path param. Primary ink on the ghost-hover fill (.075 dark, #0000000d light);
+   the hairline border is kept only for print and forced colors. */
 .cds-inline-code
 {
 	font-family: var(--font-mono);
-	color: var(--upstream-text-danger);
-	background: var(--upstream-alpha-1);
-	border: 0.5px solid var(--upstream-border);
-	border-radius: 0.4em;
-	padding: 0.0625em 0.25em;
+	color: color-mix(in oklab, currentColor, var(--color-primary));
+	background: var(--color-fill-ghost-hover);
+	border: var(--_inline-code-kept-line, 0px) solid var(--color-border);
 	white-space: pre-wrap;
 	overflow-wrap: break-word;
+	border-radius: 4px;
+	padding: 1px 4px;
 	font-size: 0.9em;
 	line-height: 1;
+}
+
+@media print, (forced-colors: active)
+{
+	.cds-inline-code
+	{
+		--_inline-code-kept-line: 0.5px;
+	}
 }
 
 /* Upstream `prose-link`: a transcript file ref in link blue and the prose
