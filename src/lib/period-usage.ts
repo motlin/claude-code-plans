@@ -1,4 +1,5 @@
 import {readdir, stat} from "node:fs/promises";
+import {homedir} from "node:os";
 import {join} from "node:path";
 import type
 {
@@ -25,6 +26,17 @@ const LONG_CONTEXT_TOKENS = 150_000;
  * `alwaysOnTokens` outside the bundled code, so the rule and threshold are probed from its `get_usage` answer.
  */
 const ALWAYS_ON_TOKENS = 40_000;
+/**
+ * Probed from CLI 2.1.353: a tool result's size is its block's JSON bytes / 2.5, and it counts as large past 10k
+ * tokens. A result can't be large unless its line is longer than this, so shorter lines skip the JSON parse.
+ */
+const TOOL_RESULT_BYTES_PER_TOKEN = 2.5;
+const LARGE_TOOL_RESULT_TOKENS = 10_000;
+const LARGE_TOOL_RESULT_LINE_CHARS = LARGE_TOOL_RESULT_TOKENS * TOOL_RESULT_BYTES_PER_TOKEN;
+/** Probed from CLI 2.1.353: instruction files are named once their rendered text is a quarter of the always-on context. */
+const INSTRUCTIONS_ALWAYS_ON_SHARE = 0.25;
+/** The agent type every workflow subagent records; its row gives way to the next agent row while workflow is listed. */
+const WORKFLOW_AGENT = "workflow-subagent";
 /** The CLI's `Pe` and `ve`: a session is subagent-heavy at 3+ sidechain requests or over half its cost in them. */
 const SUBAGENT_HEAVY_REQUESTS = 3;
 const SUBAGENT_HEAVY_SHARE = 0.5;
@@ -40,6 +52,28 @@ const CRON_HOURS = 8;
 const RECOMMENDATION_MIN_PCT = 10;
 const MAX_RECOMMENDATIONS = 5;
 
+/** One file of an `instructions` attachment: a CLAUDE.md, rules file or auto-memory file. */
+interface InstructionFile
+{
+	path: string;
+	type: string;
+	content: string;
+}
+
+/** What one transcript file loaded before its first request, and where that request ran. */
+interface TranscriptContext
+{
+	instructions: InstructionFile[];
+	cwd: string | undefined;
+}
+
+/** A tool's large results: their tokens still in context, or the ones that landed at one request. */
+interface ToolTokens
+{
+	tool: string | undefined;
+	tokens: number;
+}
+
 /** One deduplicated request, as the CLI's `Xt` extracts it. */
 interface RequestRecord
 {
@@ -51,8 +85,18 @@ interface RequestRecord
 	output: number;
 	isSubagent: boolean;
 	tier: number;
+	/** Recorded at effort "max". */
+	isMaxEffort: boolean;
+	/** The workflow subagent transcript this request came from, if any. */
+	workflowFile: string | undefined;
+	cwd: string | undefined;
 	/** The tokens of this request's context that every request in its file carried; 0 below the threshold. */
 	alwaysOnTokens: number;
+	/** The large tool results in this request's context so far, per tool. */
+	largeToolResults: readonly ToolTokens[];
+	/** The large tool results that first reached the context at this request. */
+	newLargeToolResults: readonly ToolTokens[];
+	transcript: TranscriptContext;
 	model: string | undefined;
 	agent: string | undefined;
 	skill: string | undefined;
@@ -95,8 +139,28 @@ function costWeight(request: RequestRecord): number
 	return (request.cached + request.uncached * 10 + request.cacheCreate * 12.5 + request.output * 50) * request.tier;
 }
 
+interface ParsedRequest
+{
+	key: string;
+	request: RequestRecord;
+	/** The tool_use ids this response called, with their tool names. */
+	toolUses: [string, string][];
+}
+
+function toolUsesOf(content: unknown): [string, string][]
+{
+	if (!Array.isArray(content)) return [];
+	return content.flatMap((block: unknown): [string, string][] =>
+	{
+		if (!isRecord(block) || block["type"] !== "tool_use") return [];
+		const id = stringField(block, "id");
+		const name = stringField(block, "name");
+		return id === undefined || name === undefined ? [] : [[id, name]];
+	});
+}
+
 /** The request an assistant line records, with its dedupe key, or undefined for any other line. */
-function parseRequest(line: string, subagentFile: boolean): [string, RequestRecord] | undefined
+function parseRequest(line: string, file: TranscriptFile, transcript: TranscriptContext): ParsedRequest | undefined
 {
 	if (!line.includes('"type":"assistant"') || !line.includes('"usage":{')) return undefined;
 	let record: unknown;
@@ -124,9 +188,15 @@ function parseRequest(line: string, subagentFile: boolean): [string, RequestReco
 		cacheCreate: numberField(usage, "cache_creation_input_tokens"),
 		uncached: numberField(usage, "input_tokens"),
 		output: numberField(usage, "output_tokens"),
-		isSubagent: subagentFile || record["isSidechain"] === true,
+		isSubagent: file.subagent || record["isSidechain"] === true,
 		tier: modelTier(stringField(message, "model")),
+		isMaxEffort: record["effort"] === "max",
+		workflowFile: file.workflow ? file.path : undefined,
+		cwd: stringField(record, "cwd"),
 		alwaysOnTokens: 0,
+		largeToolResults: [],
+		newLargeToolResults: [],
+		transcript,
 		model: stringField(message, "model"),
 		agent: stringField(record, "attributionAgent"),
 		skill: stringField(record, "attributionSkill"),
@@ -135,26 +205,150 @@ function parseRequest(line: string, subagentFile: boolean): [string, RequestReco
 	};
 	if (request.cached + request.cacheCreate + request.uncached + request.output === 0) return undefined;
 	const key = stringField(record, "requestId") ?? stringField(message, "id") ?? stringField(record, "uuid") ?? line;
-	return [key, request];
+	return {
+		key,
+		request,
+		toolUses: toolUsesOf(message?.["content"]),
+	};
 }
 
-/** A file's requests, the last record per request id winning (streamed records repeat it with growing usage). */
-async function readRequests(path: string, subagentFile: boolean): Promise<RequestRecord[]>
+function parseLine(line: string): RecordLike | undefined
 {
-	const byKey = new Map<string, RequestRecord>();
 	try
 	{
-		await forEachTranscriptLine(path, (line) =>
+		const record = JSON.parse(line) as unknown;
+		return isRecord(record) ? record : undefined;
+	}
+	catch
+	{
+		return undefined;
+	}
+}
+
+/** The files an `instructions` attachment line loaded, or none for any other line. */
+function instructionFiles(line: string): InstructionFile[]
+{
+	if (!line.includes('"type":"instructions"')) return [];
+	const attachment = parseLine(line)?.["attachment"];
+	if (!isRecord(attachment) || attachment["type"] !== "instructions" || !Array.isArray(attachment["files"]))
+		return [];
+	return attachment["files"].flatMap((file: unknown): InstructionFile[] =>
+	{
+		if (!isRecord(file)) return [];
+		const path = stringField(file, "path");
+		const type = stringField(file, "type");
+		const content = file["content"];
+		return path === undefined || type === undefined || typeof content !== "string"
+			? []
+			: [
+					{
+						path,
+						type,
+						content,
+					},
+				];
+	});
+}
+
+/** Each tool result a user line carries that could be large: its tool_use id and size in tokens. */
+function toolResultSizes(line: string): [string | undefined, number][]
+{
+	if (line.length <= LARGE_TOOL_RESULT_LINE_CHARS || !line.includes('"tool_result"')) return [];
+	const record = parseLine(line);
+	const message = record?.["message"];
+	if (record?.["type"] !== "user" || !isRecord(message) || !Array.isArray(message["content"])) return [];
+	return message["content"].flatMap((block: unknown): [string | undefined, number][] =>
+	{
+		if (!isRecord(block) || block["type"] !== "tool_result") return [];
+		const tokens = Buffer.byteLength(JSON.stringify(block)) / TOOL_RESULT_BYTES_PER_TOKEN;
+		return tokens > LARGE_TOOL_RESULT_TOKENS ? [[stringField(block, "tool_use_id"), tokens]] : [];
+	});
+}
+
+function addToolTokens(totals: readonly ToolTokens[], tool: string | undefined, tokens: number): ToolTokens[]
+{
+	return totals.some((entry) => entry.tool === tool)
+		? totals.map((entry) =>
+				entry.tool === tool
+					?
+						{
+							tool,
+							tokens: entry.tokens + tokens,
+						}
+					: entry,
+			)
+		: [
+				...totals,
+				{
+					tool,
+					tokens,
+				},
+			];
+}
+
+/**
+ * A file's requests in file order, the first record per request id winning, as in CLI 2.1.353. Each carries the
+ * instructions loaded before the file's first request and, probed from the same CLI, the large tool results in its
+ * context: a result reaches the context at the next request, at the smaller of its size and the context's growth past
+ * the previous request's context and output, and counts once that is over 10k tokens.
+ */
+async function readRequests(file: TranscriptFile): Promise<RequestRecord[]>
+{
+	const transcript: TranscriptContext =
+	{
+		instructions: [],
+		cwd: undefined,
+	};
+	const seen = new Set<string>();
+	const requests: RequestRecord[] = [];
+	const toolNames = new Map<string, string>();
+	let pending: [string | undefined, number][] = [];
+	let inContext: readonly ToolTokens[] = [];
+	let previousEnd = 0;
+	try
+	{
+		await forEachTranscriptLine(file.path, (line) =>
 		{
-			const parsed = parseRequest(line, subagentFile);
-			if (parsed !== undefined) byKey.set(parsed[0], parsed[1]);
+			if (requests.length === 0) transcript.instructions.push(...instructionFiles(line));
+			pending.push(...toolResultSizes(line));
+			const parsed = parseRequest(line, file, transcript);
+			if (parsed === undefined) return;
+			// Each content block of a response is its own record, so a skipped repeat can still name a tool call.
+			for (const [id, name] of parsed.toolUses) toolNames.set(id, name);
+			if (seen.has(parsed.key)) return;
+			seen.add(parsed.key);
+			const {request} = parsed;
+			const growth = contextTokens(request) - previousEnd;
+			const landed: ToolTokens[] = pending.flatMap(([id, size]) =>
+			{
+				const tokens = Math.min(size, growth);
+				return tokens > LARGE_TOOL_RESULT_TOKENS
+					? [
+							{
+								tool: id === undefined ? undefined : toolNames.get(id),
+								tokens,
+							},
+						]
+					: [];
+			});
+			pending = [];
+			for (const {tool, tokens} of landed) inContext = addToolTokens(inContext, tool, tokens);
+			previousEnd = contextTokens(request) + request.output;
+			if (requests.length === 0) transcript.cwd = request.cwd;
+			requests.push(
+				{
+					...request,
+					largeToolResults: inContext,
+					newLargeToolResults: landed,
+				},
+			);
 		});
 	}
 	catch
 	{
 		// A transcript that vanished or can't be read contributes nothing.
 	}
-	return withAlwaysOnTokens([...byKey.values()]);
+	return withAlwaysOnTokens(requests);
 }
 
 /** Total input context: cached, cache-written and uncached. */
@@ -187,6 +381,8 @@ interface TranscriptFile
 {
 	path: string;
 	subagent: boolean;
+	/** A workflow subagent's transcript, under `subagents/workflows/<run>/`. */
+	workflow: boolean;
 	size: number;
 	mtimeMs: number;
 }
@@ -203,14 +399,25 @@ async function listDir(dir: string): Promise<string[]>
 	}
 }
 
-/** Every `<project>/<id>.jsonl` and `<project>/<id>/subagents/agent-*.jsonl` written since `sinceMs`. */
+/**
+ * Every `<project>/<id>.jsonl`, `<project>/<id>/subagents/agent-*.jsonl` and
+ * `<project>/<id>/subagents/workflows/<run>/agent-*.jsonl` written since `sinceMs`.
+ */
 async function transcriptFiles(projectsRoot: string, sinceMs: number): Promise<TranscriptFile[]>
 {
-	const candidates:
+	const candidates: Pick<TranscriptFile, "path" | "subagent" | "workflow">[] = [];
+	const agentFiles = async (dir: string, workflow: boolean) =>
 	{
-		path: string;
-		subagent: boolean;
-	}[] = [];
+		for (const agent of await listDir(dir))
+			if (agent.startsWith("agent-") && agent.endsWith(".jsonl"))
+				candidates.push(
+					{
+						path: join(dir, agent),
+						subagent: true,
+						workflow,
+					},
+				);
+	};
 	for (const project of await listDir(projectsRoot))
 	{
 		const projectDir = join(projectsRoot, project);
@@ -222,19 +429,15 @@ async function transcriptFiles(projectsRoot: string, sinceMs: number): Promise<T
 					{
 						path: join(projectDir, name),
 						subagent: false,
+						workflow: false,
 					},
 				);
 				continue;
 			}
 			const subagentsDir = join(projectDir, name, "subagents");
-			for (const agent of await listDir(subagentsDir))
-				if (agent.startsWith("agent-") && agent.endsWith(".jsonl"))
-					candidates.push(
-						{
-							path: join(subagentsDir, agent),
-							subagent: true,
-						},
-					);
+			await agentFiles(subagentsDir, false);
+			const workflowsDir = join(subagentsDir, "workflows");
+			for (const run of await listDir(workflowsDir)) await agentFiles(join(workflowsDir, run), true);
 		}
 	}
 	const files: TranscriptFile[] = [];
@@ -268,6 +471,14 @@ interface SessionTotals
 	hours: Set<number>;
 }
 
+/** One tool's share of the large-tool-result cost, its largest result and how many large results it returned. */
+interface LargeToolTotals
+{
+	cost: number;
+	maxTokens: number;
+	results: number;
+}
+
 /** The CLI's `se()` accumulator. */
 interface WindowAccumulator
 {
@@ -279,6 +490,24 @@ interface WindowAccumulator
 	longContextCount: number;
 	alwaysOnCost: number;
 	alwaysOnCount: number;
+	maxEffortCost: number;
+	maxEffortCount: number;
+	workflowCost: number;
+	workflowCount: number;
+	workflowFiles: Set<string>;
+	/** Workflow cost per working directory. */
+	workflowProjects: Map<string, number>;
+	largeToolResultCost: number;
+	largeToolResultCount: number;
+	largeToolResultTools: Map<string | undefined, LargeToolTotals>;
+	/** Always-on cost per transcript, and the always-on tokens of its latest request. */
+	alwaysOnTranscripts: Map<
+		TranscriptContext,
+		{
+			cost: number;
+			tokens: number;
+		}
+	>;
 	sessions: Map<string, SessionTotals>;
 	buckets: Map<
 		number,
@@ -306,6 +535,16 @@ function createWindow(): WindowAccumulator
 		longContextCount: 0,
 		alwaysOnCost: 0,
 		alwaysOnCount: 0,
+		maxEffortCost: 0,
+		maxEffortCount: 0,
+		workflowCost: 0,
+		workflowCount: 0,
+		workflowFiles: new Set(),
+		workflowProjects: new Map(),
+		largeToolResultCost: 0,
+		largeToolResultCount: 0,
+		largeToolResultTools: new Map(),
+		alwaysOnTranscripts: new Map(),
 		sessions: new Map(),
 		buckets: new Map(),
 		byAgent: new Map(),
@@ -314,6 +553,22 @@ function createWindow(): WindowAccumulator
 		byMcpServer: new Map(),
 		byModel: new Map(),
 	};
+}
+
+function toolTotals(window: WindowAccumulator, tool: string | undefined): LargeToolTotals
+{
+	let totals = window.largeToolResultTools.get(tool);
+	if (totals === undefined)
+	{
+		totals =
+		{
+			cost: 0,
+			maxTokens: 0,
+			results: 0,
+		};
+		window.largeToolResultTools.set(tool, totals);
+	}
+	return totals;
 }
 
 function add(map: Map<string, number>, key: string | undefined, value: number): void
@@ -349,11 +604,47 @@ function accumulate(window: WindowAccumulator, request: RequestRecord): void
 		window.longContextCost += cost;
 		window.longContextCount++;
 	}
+	if (request.isMaxEffort)
+	{
+		window.maxEffortCost += cost;
+		window.maxEffortCount++;
+	}
+	if (request.workflowFile !== undefined)
+	{
+		window.workflowCost += cost;
+		window.workflowCount++;
+		window.workflowFiles.add(request.workflowFile);
+		add(window.workflowProjects, request.cwd, cost);
+	}
+	const inputCost = cost - request.output * 50 * request.tier;
 	if (request.alwaysOnTokens > 0)
 	{
-		const inputCost = cost - request.output * 50 * request.tier;
-		window.alwaysOnCost += inputCost * Math.min(1, request.alwaysOnTokens / context);
+		const alwaysOnCost = inputCost * Math.min(1, request.alwaysOnTokens / context);
+		window.alwaysOnCost += alwaysOnCost;
 		window.alwaysOnCount++;
+		const transcript = window.alwaysOnTranscripts.get(request.transcript);
+		window.alwaysOnTranscripts.set(
+			request.transcript,
+			{
+				cost: (transcript?.cost ?? 0) + alwaysOnCost,
+				tokens: request.alwaysOnTokens,
+			},
+		);
+	}
+	const largeTokens = request.largeToolResults.reduce((sum, {tokens}) => sum + tokens, 0);
+	if (largeTokens > 0)
+	{
+		const largeCost = inputCost * Math.min(1, largeTokens / context);
+		window.largeToolResultCost += largeCost;
+		window.largeToolResultCount++;
+		for (const {tool, tokens} of request.largeToolResults)
+			toolTotals(window, tool).cost += (largeCost * tokens) / largeTokens;
+	}
+	for (const {tool, tokens} of request.newLargeToolResults)
+	{
+		const totals = toolTotals(window, tool);
+		totals.maxTokens = Math.max(totals.maxTokens, tokens);
+		totals.results++;
 	}
 	let session = window.sessions.get(request.sessionId);
 	if (session === undefined)
@@ -421,14 +712,149 @@ interface RecommendationDraft
 	fix?: string;
 }
 
-/** The CLI's `se()` copy for the behaviours this port measures. */
+/** What a window's behaviour copy names: its peak parallelism, workflows, tools and instruction files. */
+interface BehaviorContext
+{
+	peakParallel: number;
+	workflowAgents: number;
+	workflowProject: string | undefined;
+	largeTool: [string, LargeToolTotals] | undefined;
+	alwaysOn: Omit<RecommendationDraft, "key" | "pct">;
+}
+
+/** A path with the home directory written as `~`, as the CLI shows it. */
+function tildePath(path: string): string
+{
+	const home = homedir();
+	return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+}
+
+function tokensLabel(tokens: number): string
+{
+	const rounded = Math.round(tokens);
+	return rounded < 1000 ? `${rounded} tokens` : `${Math.round(rounded / 1000)}k tokens`;
+}
+
+/** The key with the largest value, the first winning a tie (the CLI's pick between tied keys varies run to run). */
+function largestKey(values: ReadonlyMap<string, number>): string | undefined
+{
+	let best: [string, number] | undefined;
+	for (const entry of values) if (best === undefined || entry[1] > best[1]) best = entry;
+	return best?.[0];
+}
+
+const INSTRUCTIONS_HEADER =
+	"Codebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written.";
+const INSTRUCTION_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+	["User", "user's private global instructions for all projects"],
+	["Project", "project instructions, checked into the codebase"],
+	["Local", "user's private project instructions, not checked in"],
+	["AutoMem", "user's auto-memory, persists across conversations"],
+]);
+
+/** An auto-memory file's lines each gain a character when the CLI renders them (probed from 2.1.353). */
+function renderedContentLength({type, content}: InstructionFile): number
+{
+	return type === "AutoMem" ? content.length + content.split("\n").length - 1 : content.length;
+}
+
+/** The length of the system reminder an instructions attachment renders to, probed from CLI 2.1.353's threshold. */
+function renderedInstructionsLength(files: readonly InstructionFile[]): number
+{
+	const reminder = `<system-reminder>\n${INSTRUCTIONS_HEADER}\n\n\n</system-reminder>`;
+	return files.reduce(
+		(length, file, index) =>
+			length +
+			(index === 0 ? 0 : 2) +
+			`Contents of ${file.path} (${INSTRUCTION_DESCRIPTIONS.get(file.type) ?? file.type}):\n\n`.length +
+			renderedContentLength(file),
+		reminder.length,
+	);
+}
+
+const GENERIC_ALWAYS_ON: Omit<RecommendationDraft, "key" | "pct"> =
+{
+	title: "See what fills your context",
+	command: "/context",
+};
+
+/**
+ * Probed from CLI 2.1.353: the transcript with the most always-on cost names its instruction files once they render
+ * to a quarter of its always-on context, the largest file that isn't auto-memory first, else the folder they load in.
+ */
+function alwaysOnRecommendation(window: WindowAccumulator): Omit<RecommendationDraft, "key" | "pct">
+{
+	let top: [TranscriptContext, number, number] | undefined;
+	for (const [transcript, {cost, tokens}] of window.alwaysOnTranscripts)
+		if (top === undefined || cost > top[1]) top = [transcript, cost, tokens];
+	if (top === undefined) return GENERIC_ALWAYS_ON;
+	const [{instructions, cwd}, , alwaysOnTokens] = top;
+	if (renderedInstructionsLength(instructions) / 4 < alwaysOnTokens * INSTRUCTIONS_ALWAYS_ON_SHARE)
+		return GENERIC_ALWAYS_ON;
+	let named: InstructionFile | undefined;
+	for (const file of instructions)
+		if (file.type !== "AutoMem" && (named === undefined || file.content.length > named.content.length))
+			named = file;
+	if (named !== undefined)
+	{
+		const path = tildePath(named.path);
+		return {
+			title: `Trim ${path}`,
+			detail: `${tokensLabel(named.content.length / 4)} per request`,
+			fix: `Shorten \`${path}\`. Keep the rules most tasks need and move the rest into files it points to.`,
+		};
+	}
+	if (cwd === undefined) return GENERIC_ALWAYS_ON;
+	const folder = tildePath(cwd);
+	const tokens = instructions.reduce((sum, file) => sum + renderedContentLength(file), 0) / 4;
+	return {
+		title: `Trim the CLAUDE.md files in ${folder}`,
+		detail: `${tokensLabel(tokens)} per request`,
+		fix: `Shorten the CLAUDE.md files that load in \`${folder}\`. Keep the rules most tasks need and move the rest into files they point to.`,
+	};
+}
+
+/**
+ * The CLI's `se()` copy for the behaviours this port measures. Its max_effort and workflow variants that read the
+ * current effort setting are left out: they describe the CLI's settings, not the transcripts.
+ */
 function behaviorRecommendation(
 	key: string,
-	peakParallel: number,
+	context: BehaviorContext,
 ): Omit<RecommendationDraft, "key" | "pct"> | undefined
 {
 	switch (key)
 	{
+		case "max_effort":
+			return {
+				title: "Save max effort for hard tasks",
+			};
+		case "workflow":
+		{
+			const {workflowAgents, workflowProject} = context;
+			return {
+				title: "Save workflows for big tasks",
+				...(workflowAgents > 0 &&
+				{
+					detail: `${workflowAgents} ${workflowAgents === 1 ? "agent" : "agents"} ran${
+						workflowProject === undefined ? "" : `, mostly in ${tildePath(workflowProject)}`
+					}`,
+				}),
+			};
+		}
+		case "large_tool_results":
+		{
+			if (context.largeTool === undefined)
+				return {
+					title: "Ask for narrower reads and searches",
+					detail: "some results were over 10k tokens",
+				};
+			const [tool, {maxTokens, results}] = context.largeTool;
+			return {
+				title: `Ask ${tool} for less`,
+				detail: `up to ${tokensLabel(maxTokens)}${results > 1 ? `, ${results} times` : ""}`,
+			};
+		}
 		case "cache_miss":
 			return {
 				title: "Compact before you step away",
@@ -446,16 +872,13 @@ function behaviorRecommendation(
 				fix: "Check which models my subagents use. Where a cheaper one fits their work, set it in the agent file or skill that defines them. If they are built in, tell me what I can change.",
 			};
 		case "always_on_context":
-			return {
-				title: "See what fills your context",
-				command: "/context",
-			};
+			return context.alwaysOn;
 		case "high_parallel":
 			return {
 				title: "Run fewer sessions at once",
-				...(peakParallel > 1 &&
+				...(context.peakParallel > 1 &&
 				{
-					detail: `up to ${peakParallel} at once`,
+					detail: `up to ${context.peakParallel} at once`,
 				}),
 			};
 		case "cron":
@@ -485,7 +908,7 @@ function topRow(rows: readonly AttributionRow[]): AttributionRow | undefined
  * 2.1.353's `get_usage` answer over synthetic transcripts, read in an isolated CLAUDE_CONFIG_DIR. Their actions are
  * prompts, so they have no detail.
  */
-function rowRecommendations(window: PeriodUsageWindow): RecommendationDraft[]
+function rowRecommendations(window: PeriodUsageWindow, workflowListed: boolean): RecommendationDraft[]
 {
 	const rows: [
 		string,
@@ -495,7 +918,7 @@ function rowRecommendations(window: PeriodUsageWindow): RecommendationDraft[]
 	][] = [
 		[
 			"agent",
-			topRow(window.agents),
+			topRow(window.agents.filter((row) => !workflowListed || row.name !== WORKFLOW_AGENT)),
 			(name) => `Check which model "${name}" subagents use`,
 			(name, pct) =>
 				`Subagents under \`${name}\` were ${pct}% of my usage. Check which model they run on, and if a cheaper one fits their work, set it in the agent file or skill that defines them. If they are built in, tell me what I can change.`,
@@ -558,7 +981,7 @@ function fixFor(chosen: readonly RecommendationDraft[]): PeriodFix | undefined
 function recommendations(
 	behaviorCosts: readonly BehaviorCost[],
 	totalCost: number,
-	peakParallel: number,
+	context: BehaviorContext,
 	window: PeriodUsageWindow,
 ): Pick<PeriodUsageWindow, "recommendations" | "fix">
 {
@@ -569,7 +992,7 @@ function recommendations(
 	const drafts: RecommendationDraft[] = [];
 	for (const {key, cost} of behaviorCosts)
 	{
-		const copy = behaviorRecommendation(key, peakParallel);
+		const copy = behaviorRecommendation(key, context);
 		if (copy !== undefined && (cost / totalCost) * 100 >= RECOMMENDATION_MIN_PCT)
 			drafts.push(
 				{
@@ -579,7 +1002,8 @@ function recommendations(
 				},
 			);
 	}
-	const sorted = [...drafts, ...rowRecommendations(window)].toSorted((a, b) => b.pct - a.pct);
+	const workflowListed = drafts.some((draft) => draft.key === "workflow");
+	const sorted = [...drafts, ...rowRecommendations(window, workflowListed)].toSorted((a, b) => b.pct - a.pct);
 	const withoutHeavy = sorted.filter((draft) => draft.key !== "subagent_heavy").slice(0, MAX_RECOMMENDATIONS);
 	const chosen = withoutHeavy.some((draft) => draft.key === "agent")
 		? withoutHeavy
@@ -682,9 +1106,24 @@ function buildWindow(window: WindowAccumulator): PeriodUsageWindow
 		parallel,
 		cron,
 		{
+			key: "max_effort",
+			cost: window.maxEffortCost,
+			count: window.maxEffortCount,
+		},
+		{
+			key: "workflow",
+			cost: window.workflowCost,
+			count: window.workflowCount,
+		},
+		{
 			key: "always_on_context",
 			cost: window.alwaysOnCost,
 			count: window.alwaysOnCount,
+		},
+		{
+			key: "large_tool_results",
+			cost: window.largeToolResultCost,
+			count: window.largeToolResultCount,
 		},
 	].toSorted((a, b) => b.cost - a.cost);
 	const built: PeriodUsageWindow =
@@ -710,7 +1149,23 @@ function buildWindow(window: WindowAccumulator): PeriodUsageWindow
 	};
 	return {
 		...built,
-		...recommendations(behaviorCosts, window.totalCost, peakParallel, built),
+		...recommendations(behaviorCosts, window.totalCost, behaviorContext(window, peakParallel), built),
+	};
+}
+
+/** The names a window's behaviour copy needs; the tool with the most large-result cost names large_tool_results. */
+function behaviorContext(window: WindowAccumulator, peakParallel: number): BehaviorContext
+{
+	let largeTool: [string | undefined, LargeToolTotals] | undefined;
+	for (const entry of window.largeToolResultTools)
+		if (largeTool === undefined || entry[1].cost > largeTool[1].cost) largeTool = entry;
+	const [tool, totals] = largeTool ?? [];
+	return {
+		peakParallel,
+		workflowAgents: window.workflowFiles.size,
+		workflowProject: largestKey(window.workflowProjects),
+		largeTool: tool === undefined || totals === undefined ? undefined : [tool, totals],
+		alwaysOn: alwaysOnRecommendation(window),
 	};
 }
 
@@ -743,7 +1198,7 @@ export async function readPeriodUsage(projectsRoot: string, nowMs: number = Date
 			{
 				size: file.size,
 				mtimeMs: file.mtimeMs,
-				requests: await readRequests(file.path, file.subagent),
+				requests: await readRequests(file),
 			};
 			fileCache.set(file.path, cached);
 		}
