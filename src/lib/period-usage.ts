@@ -20,6 +20,11 @@ const WEEK_MS = 7 * DAY_MS;
 const CACHE_MISS_TOKENS = 100_000;
 /** The CLI's `Ie`: total context above this is a long context. */
 const LONG_CONTEXT_TOKENS = 150_000;
+/**
+ * A file's smallest context so far counts as always-on context once it is above this. CLI 2.1.353 fills
+ * `alwaysOnTokens` outside the bundled code, so the rule and threshold are probed from its `get_usage` answer.
+ */
+const ALWAYS_ON_TOKENS = 40_000;
 /** The CLI's `Pe` and `ve`: a session is subagent-heavy at 3+ sidechain requests or over half its cost in them. */
 const SUBAGENT_HEAVY_REQUESTS = 3;
 const SUBAGENT_HEAVY_SHARE = 0.5;
@@ -28,7 +33,10 @@ const PARALLEL_BUCKET_MS = 300_000;
 const PARALLEL_SESSIONS = 4;
 /** The CLI's `Ue`: a session with requests in 8+ distinct hours counts as cron-like. */
 const CRON_HOURS = 8;
-/** The CLI's `Hkt` and `C`: a recommendation needs 10% of the window's cost, and at most five show. */
+/**
+ * The CLI's `Hkt` and `C`: a recommendation or a listed behaviour needs 10% of the window's cost, and at most five
+ * recommendations show.
+ */
 const RECOMMENDATION_MIN_PCT = 10;
 const MAX_RECOMMENDATIONS = 5;
 
@@ -43,6 +51,8 @@ interface RequestRecord
 	output: number;
 	isSubagent: boolean;
 	tier: number;
+	/** The tokens of this request's context that every request in its file carried; 0 below the threshold. */
+	alwaysOnTokens: number;
 	model: string | undefined;
 	agent: string | undefined;
 	skill: string | undefined;
@@ -116,6 +126,7 @@ function parseRequest(line: string, subagentFile: boolean): [string, RequestReco
 		output: numberField(usage, "output_tokens"),
 		isSubagent: subagentFile || record["isSidechain"] === true,
 		tier: modelTier(stringField(message, "model")),
+		alwaysOnTokens: 0,
 		model: stringField(message, "model"),
 		agent: stringField(record, "attributionAgent"),
 		skill: stringField(record, "attributionSkill"),
@@ -143,7 +154,33 @@ async function readRequests(path: string, subagentFile: boolean): Promise<Reques
 	{
 		// A transcript that vanished or can't be read contributes nothing.
 	}
-	return [...byKey.values()];
+	return withAlwaysOnTokens([...byKey.values()]);
+}
+
+/** Total input context: cached, cache-written and uncached. */
+function contextTokens(request: RequestRecord): number
+{
+	return request.cached + request.cacheCreate + request.uncached;
+}
+
+/**
+ * Probed from CLI 2.1.353: a request's always-on context is the smallest context in its file up to it, in file order,
+ * whatever the timestamps or window. Sidechain requests lower that minimum but never count themselves.
+ */
+function withAlwaysOnTokens(requests: readonly RequestRecord[]): RequestRecord[]
+{
+	let smallest = Number.POSITIVE_INFINITY;
+	return requests.map((request) =>
+	{
+		smallest = Math.min(smallest, contextTokens(request));
+		return !request.isSubagent && smallest > ALWAYS_ON_TOKENS
+			?
+				{
+					...request,
+					alwaysOnTokens: smallest,
+				}
+			: request;
+	});
 }
 
 interface TranscriptFile
@@ -237,13 +274,18 @@ interface WindowAccumulator
 	totalCost: number;
 	requestCount: number;
 	cacheMissCost: number;
+	cacheMissCount: number;
 	longContextCost: number;
+	longContextCount: number;
+	alwaysOnCost: number;
+	alwaysOnCount: number;
 	sessions: Map<string, SessionTotals>;
 	buckets: Map<
 		number,
 		{
 			sessions: Set<string>;
 			cost: number;
+			count: number;
 		}
 	>;
 	byAgent: Map<string, number>;
@@ -259,7 +301,11 @@ function createWindow(): WindowAccumulator
 		totalCost: 0,
 		requestCount: 0,
 		cacheMissCost: 0,
+		cacheMissCount: 0,
 		longContextCost: 0,
+		longContextCount: 0,
+		alwaysOnCost: 0,
+		alwaysOnCount: 0,
 		sessions: new Map(),
 		buckets: new Map(),
 		byAgent: new Map(),
@@ -292,8 +338,23 @@ function accumulate(window: WindowAccumulator, request: RequestRecord): void
 	add(window.byPlugin, request.plugin, cost);
 	add(window.byMcpServer, request.mcpServer, cost);
 	add(window.byModel, request.model, cost);
-	if (request.uncached > CACHE_MISS_TOKENS) window.cacheMissCost += cost;
-	if (request.cached + request.cacheCreate + request.uncached > LONG_CONTEXT_TOKENS) window.longContextCost += cost;
+	const context = contextTokens(request);
+	if (request.uncached > CACHE_MISS_TOKENS)
+	{
+		window.cacheMissCost += cost;
+		window.cacheMissCount++;
+	}
+	if (context > LONG_CONTEXT_TOKENS)
+	{
+		window.longContextCost += cost;
+		window.longContextCount++;
+	}
+	if (request.alwaysOnTokens > 0)
+	{
+		const inputCost = cost - request.output * 50 * request.tier;
+		window.alwaysOnCost += inputCost * Math.min(1, request.alwaysOnTokens / context);
+		window.alwaysOnCount++;
+	}
 	let session = window.sessions.get(request.sessionId);
 	if (session === undefined)
 	{
@@ -321,11 +382,13 @@ function accumulate(window: WindowAccumulator, request: RequestRecord): void
 		{
 			sessions: new Set(),
 			cost: 0,
+			count: 0,
 		};
 		window.buckets.set(bucketKey, bucket);
 	}
 	bucket.sessions.add(request.sessionId);
 	bucket.cost += cost;
+	bucket.count++;
 }
 
 function percent(value: number, total: number): number
@@ -381,6 +444,11 @@ function behaviorRecommendation(
 				title: "Check which models your subagents use",
 				detail: "share covers whole sessions, not only subagents",
 				fix: "Check which models my subagents use. Where a cheaper one fits their work, set it in the agent file or skill that defines them. If they are built in, tell me what I can change.",
+			};
+		case "always_on_context":
+			return {
+				title: "See what fills your context",
+				command: "/context",
 			};
 		case "high_parallel":
 			return {
@@ -488,7 +556,7 @@ function fixFor(chosen: readonly RecommendationDraft[]): PeriodFix | undefined
  * without subagent_heavy win when they still hold the agent row; a command action reads as "run /compact".
  */
 function recommendations(
-	behaviorCosts: readonly (readonly [string, number])[],
+	behaviorCosts: readonly BehaviorCost[],
 	totalCost: number,
 	peakParallel: number,
 	window: PeriodUsageWindow,
@@ -499,7 +567,7 @@ function recommendations(
 			recommendations: [],
 		};
 	const drafts: RecommendationDraft[] = [];
-	for (const [key, cost] of behaviorCosts)
+	for (const {key, cost} of behaviorCosts)
 	{
 		const copy = behaviorRecommendation(key, peakParallel);
 		if (copy !== undefined && (cost / totalCost) * 100 >= RECOMMENDATION_MIN_PCT)
@@ -541,45 +609,96 @@ function recommendations(
 /** The CLI's model-name check: only a plain `claude-…` id, so `[1m]` variants and other vendors' names stay out. */
 const MODEL_NAME = /^claude-[\w.-]+$/;
 
-/** The CLI's `ce`: a window's behaviours (largest cost first), attribution shares and recommendations. */
+/** One behaviour's cost and how many requests (or, for session measures, sessions) it covers. */
+interface BehaviorCost
+{
+	key: string;
+	cost: number;
+	count: number;
+}
+
+/**
+ * The CLI's `ce`: a window's behaviours (largest cost first), attribution shares and recommendations. CLI 2.1.353's
+ * `get_usage` lists only the behaviours at 10%+ of the window's cost.
+ */
 function buildWindow(window: WindowAccumulator): PeriodUsageWindow
 {
-	let parallelCost = 0;
+	const parallel: BehaviorCost =
+	{
+		key: "high_parallel",
+		cost: 0,
+		count: 0,
+	};
 	let peakParallel = 0;
 	for (const bucket of window.buckets.values())
 	{
 		peakParallel = Math.max(peakParallel, bucket.sessions.size);
-		if (bucket.sessions.size >= PARALLEL_SESSIONS) parallelCost += bucket.cost;
+		if (bucket.sessions.size >= PARALLEL_SESSIONS)
+		{
+			parallel.cost += bucket.cost;
+			parallel.count += bucket.count;
+		}
 	}
-	let subagentHeavyCost = 0;
-	let cronCost = 0;
+	const subagentHeavy: BehaviorCost =
+	{
+		key: "subagent_heavy",
+		cost: 0,
+		count: 0,
+	};
+	const cron: BehaviorCost =
+	{
+		key: "cron",
+		cost: 0,
+		count: 0,
+	};
 	for (const session of window.sessions.values())
 	{
 		if (
 			session.subCount >= SUBAGENT_HEAVY_REQUESTS ||
 			(session.cost > 0 && session.subCost / session.cost > SUBAGENT_HEAVY_SHARE)
 		)
-			subagentHeavyCost += session.cost;
-		if (session.hours.size >= CRON_HOURS) cronCost += session.cost;
+		{
+			subagentHeavy.cost += session.cost;
+			subagentHeavy.count++;
+		}
+		if (session.hours.size >= CRON_HOURS)
+		{
+			cron.cost += session.cost;
+			cron.count++;
+		}
 	}
-	const behaviorCosts = (
-		[
-			["cache_miss", window.cacheMissCost],
-			["long_context", window.longContextCost],
-			["subagent_heavy", subagentHeavyCost],
-			["high_parallel", parallelCost],
-			["cron", cronCost],
-		] as const
-	).toSorted((a, b) => b[1] - a[1]);
+	const behaviorCosts: BehaviorCost[] = [
+		{
+			key: "cache_miss",
+			cost: window.cacheMissCost,
+			count: window.cacheMissCount,
+		},
+		{
+			key: "long_context",
+			cost: window.longContextCost,
+			count: window.longContextCount,
+		},
+		subagentHeavy,
+		parallel,
+		cron,
+		{
+			key: "always_on_context",
+			cost: window.alwaysOnCost,
+			count: window.alwaysOnCount,
+		},
+	].toSorted((a, b) => b.cost - a.cost);
 	const built: PeriodUsageWindow =
 	{
 		requestCount: window.requestCount,
 		sessionCount: window.sessions.size,
-		behaviors: behaviorCosts.map(([key, cost]) => (
-		{
-			key,
-			pct: percent(cost, window.totalCost),
-		})),
+		behaviors: behaviorCosts
+			.filter(({cost}) => window.totalCost > 0 && (cost / window.totalCost) * 100 >= RECOMMENDATION_MIN_PCT)
+			.map(({key, cost, count}) => (
+			{
+				key,
+				pct: percent(cost, window.totalCost),
+				count,
+			})),
 		agents: shares(window.byAgent, window.totalCost),
 		skills: shares(window.bySkill, window.totalCost),
 		plugins: shares(window.byPlugin, window.totalCost),

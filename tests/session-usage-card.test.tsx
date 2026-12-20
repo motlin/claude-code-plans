@@ -1007,14 +1007,17 @@ describe("SessionUsageCard attribution", () =>
 				{
 					key: "subagent_heavy",
 					pct: 40,
+					count: 1,
 				},
 				{
 					key: "cache_miss",
 					pct: 12,
+					count: 1,
 				},
 				{
 					key: "long_context",
 					pct: 5,
+					count: 1,
 				},
 			],
 			agents: [
@@ -1237,6 +1240,7 @@ describe("SessionUsageCard attribution", () =>
 							{
 								key: "cron",
 								pct: 9,
+								count: 1,
 							},
 						],
 					},
@@ -1291,6 +1295,7 @@ describe("SessionUsageCard attribution", () =>
 							{
 								key: "cache_miss",
 								pct: 42,
+								count: 1,
 							},
 						],
 						recommendations: [
@@ -1320,10 +1325,12 @@ describe("SessionUsageCard attribution", () =>
 							{
 								key: "long_context",
 								pct: 55,
+								count: 1,
 							},
 							{
 								key: "cache_miss",
 								pct: 20,
+								count: 1,
 							},
 						],
 					},

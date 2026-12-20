@@ -95,12 +95,16 @@ const PeriodUsageWindowSchema = z.strictObject(
 		requestCount: z.number(),
 		/** Distinct sessions with a request in the window. */
 		sessionCount: z.number(),
-		/** Each behaviour's share of the window's cost; the measures overlap, so they need not sum to 100. */
+		/**
+		 * Each behaviour at 10%+ of the window's cost, largest first; the measures overlap, so they need not sum to 100.
+		 * The count is requests, or sessions for subagent_heavy and cron.
+		 */
 		behaviors: z.array(
 			z.strictObject(
 				{
 					key: z.string(),
 					pct: z.number(),
+					count: z.number(),
 				},
 			),
 		),
