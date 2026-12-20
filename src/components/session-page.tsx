@@ -2727,9 +2727,11 @@ function SessionView({
 		() => (lineTakesMark ? turnMarkStore.yieldFor(lineYieldId) : undefined),
 		[turnMarkStore, lineYieldId, lineTakesMark],
 	);
+	// Upstream's finished turn: the idle line leaves the last row for the tail chrome, below the turn's actions.
+	const idleLineInChrome = !turnResponding && !lineAfterTranscript && lineShown;
 	const transcriptTail = useMemo(
-		() => (lineAfterTranscript || !lineShown ? null : workingLine(true)),
-		[lineAfterTranscript, lineShown, workingLine],
+		() => (lineAfterTranscript || !lineShown || idleLineInChrome ? null : workingLine(true)),
+		[lineAfterTranscript, lineShown, idleLineInChrome, workingLine],
 	);
 	const [tailActions] = useState(createTailActionsOutlet);
 	// An inline card in the trailing slot: the working line moves into the tail chrome below it.
@@ -2767,6 +2769,8 @@ function SessionView({
 		) : cardsShown && lineShown ? (
 			workingLine(false)
 		) : undefined
+	) : idleLineInChrome ? (
+		workingLine(false, true)
 	) : undefined;
 	const tailChrome =
 		hookPlanCall === null ? (

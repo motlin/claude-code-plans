@@ -43,7 +43,12 @@ describe("TranscriptAfterRows", () =>
 			{
 				block: attributes(block),
 				children: [...(block?.children ?? [])].map((child) => attributes(child)),
-				column: [...(block?.children[1]?.children ?? [])].map((child) => [attributes(child), child.innerHTML]),
+				column: [...(block?.children[1]?.children ?? [])].map((child, index) => [
+					attributes(child),
+					index === 0
+						? child.innerHTML
+						: [...child.children].map((part) => attributes(part)?.["data-transcript-tail-turn"]),
+				]),
 			},
 		).toStrictEqual(
 			{
@@ -76,13 +81,13 @@ describe("TranscriptAfterRows", () =>
 						},
 						"<p>card</p>",
 					],
-					[{}, ""],
+					[{}, [""]],
 				],
 			},
 		);
 	});
 
-	it("draws the tail turn's slot and last-row actions outlet only with a turn box", () =>
+	it("always draws the tail turn's slot and last-row actions outlet with the block", () =>
 	{
 		const outlet = createTailActionsOutlet();
 		const {container, rerender} = render(
@@ -124,8 +129,19 @@ describe("TranscriptAfterRows", () =>
 				outlet: true,
 			},
 		);
+		// Upstream's finished turn: no turn box, yet the tail turn stays mounted for the last row's actions.
 		rerender(<TranscriptAfterRows cards={<p>card</p>} actionsOutletRef={outlet.set} />);
-		expect([container.querySelector("[data-transcript-tail-turn]"), outlet.get()]).toStrictEqual([null, null]);
+		const finished = container.querySelector("[data-transcript-tail-turn]");
+		expect([
+			[...(finished?.children ?? [])].map((child) => [child.getAttribute("data-testid"), child.innerHTML]),
+			outlet.get() === finished?.children[1],
+		]).toStrictEqual([
+			[
+				["transcript-tail-slot", ""],
+				["transcript-tail-actions", ""],
+			],
+			true,
+		]);
 	});
 
 	it("draws the tail chrome whenever chrome is defined, with the pt-0 mt-xs rule under shown actions", () =>

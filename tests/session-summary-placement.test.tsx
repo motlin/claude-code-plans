@@ -1541,7 +1541,7 @@ describe("SessionPage dock composition", () =>
 			},
 		);
 	});
-	it("nests the working line under the last assistant reply, as upstream's last AssistantMessage column", async () =>
+	it("moves a finished turn's actions into the always-mounted tail turn and its idle line into the tail chrome", async () =>
 	{
 		await renderSessionPage(detail, [], seedUsage, [
 			{
@@ -1563,19 +1563,39 @@ describe("SessionPage dock composition", () =>
 		]);
 		const line = document.querySelector('[data-testid="code-working-line"]');
 		const lastRow = screen.getAllByTestId("transcript-row").at(-1);
+		const tailActions = screen.getByTestId("transcript-tail-actions");
+		const copy = document.querySelector("[data-testid=message-actions] button[aria-label=Copy]");
 		expect(
 			{
 				lines: document.querySelectorAll('[data-testid="code-working-line"]').length,
 				rowKind: lastRow?.getAttribute("data-perf-row"),
-				lastChildHoldsLine: lastRow?.lastElementChild?.firstElementChild === line,
-				slotClass: lastRow?.lastElementChild?.className,
+				// Upstream's finished turn: the tail turn is always mounted and the last reply's actions portal into it.
+				tailTurn: [...(tailActions.parentElement?.children ?? [])].map((child) => [
+					child.getAttribute("data-testid"),
+					child.hasAttribute("data-transcript-last-row-controls"),
+				]),
+				tailTurnMarked: tailActions.parentElement?.hasAttribute("data-transcript-tail-turn"),
+				copyInTailActions: tailActions.contains(copy),
+				copyInLastArticle: [...document.querySelectorAll("[role=article]")].at(-1)?.contains(copy),
+				// The idle line sits in the tail chrome below the tail turn, not in the last row.
+				lineInRow: lastRow?.contains(line ?? null),
+				lineChrome:
+					line?.closest("[data-testid=transcript-tail-chrome]")?.previousElementSibling ===
+					tailActions.parentElement,
 			},
 		).toStrictEqual(
 			{
 				lines: 1,
 				rowKind: "assistant_text",
-				lastChildHoldsLine: true,
-				slotClass: "-mt-1",
+				tailTurn: [
+					["transcript-tail-slot", false],
+					["transcript-tail-actions", true],
+				],
+				tailTurnMarked: true,
+				copyInTailActions: true,
+				copyInLastArticle: false,
+				lineInRow: false,
+				lineChrome: true,
 			},
 		);
 	});

@@ -31,8 +31,8 @@ const CONTINUES_TURN =
 
 /**
  * Upstream's after-rows block (`w8` in its legacy arm's `transcript-after-rows`): what the session draws below its last
- * row. Before-cards, then the sticky inline approval cards, the tail turn (the turn box with the last turn's actions
- * outlet under it) and the tail chrome (working line and mark outlet). Each part carries its own chat column.
+ * row. Before-cards, then the sticky inline approval cards, the tail turn (the turn box, when any, with the last turn's
+ * actions outlet under it) and the tail chrome (working line and mark outlet). Each part carries its own chat column.
  */
 export function TranscriptAfterRows({
 	beforeCards,
@@ -82,21 +82,20 @@ export function TranscriptAfterRows({
 					{cards}
 				</div>
 				<div>
-					{turnBox != null && (
-						// `group/msg` is local's name for upstream's `group/message-row`, so hovering the box reveals the actions.
-						<div data-transcript-tail-turn="" className="group/msg flex w-full flex-col gap-xs">
-							<div data-testid="transcript-tail-slot" data-find-omitted="" className={PART_CLASS}>
-								{turnBox}
-							</div>
-							<div
-								ref={actionsOutletRef}
-								data-testid="transcript-tail-actions"
-								data-find-omitted=""
-								data-transcript-last-row-controls=""
-								className={PART_CLASS}
-							/>
+					{/* Upstream's tail slot is always set on Code: a finished turn's actions still portal in below an empty box.
+					    `group/msg` is local's name for upstream's `group/message-row`, so hovering the box reveals the actions. */}
+					<div data-transcript-tail-turn="" className="group/msg flex w-full flex-col gap-xs">
+						<div data-testid="transcript-tail-slot" data-find-omitted="" className={PART_CLASS}>
+							{turnBox}
 						</div>
-					)}
+						<div
+							ref={actionsOutletRef}
+							data-testid="transcript-tail-actions"
+							data-find-omitted=""
+							data-transcript-last-row-controls=""
+							className={PART_CLASS}
+						/>
+					</div>
 					{chrome !== undefined && (
 						<div data-testid="transcript-tail-chrome" {...CONTINUES_TURN} className={CHROME_CLASS}>
 							{chrome}
