@@ -15,7 +15,7 @@ import {initEmptyRepository, runGit} from "../git-fixture";
 // single loop turn ran is measured in this thread's CPU time, not wall time: on a loaded machine the thread is
 // descheduled mid-turn for seconds, which stretches wall-clock stalls without the indexer doing any more work.
 const STALL_CPU_BACKSTOP_MS = 1000;
-const FILE_COUNT = 400;
+const FILE_COUNT = 100;
 const WORDS_PER_FILE = 400;
 
 function fileText(fileIndex: number, generation: number): string

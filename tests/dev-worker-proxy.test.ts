@@ -17,9 +17,10 @@ const server = createServer((_req, res) => res.end("ok"));
 server.keepAliveTimeout = 2000;
 server.keepAliveTimeoutBuffer = 0;
 server.listen(0, "127.0.0.1", () => parentPort.postMessage({port: server.address().port}));
+// Atomics.wait blocks the worker's event loop as a busy loop would, without burning a core while it waits.
+const stall = new Int32Array(new SharedArrayBuffer(4));
 parentPort.on("message", (ms) => {
-	const until = Date.now() + ms;
-	while (Date.now() < until) {}
+	Atomics.wait(stall, 0, 0, ms);
 	parentPort.postMessage("unblocked");
 });
 `;

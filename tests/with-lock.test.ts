@@ -160,7 +160,7 @@ describe("scripts/with-lock.sh", () =>
 				},
 				(_, i) => `w${i}`,
 			);
-			const exits = await Promise.all(labels.map(async (label) => runLocked(label, 0.05)));
+			const exits = await Promise.all(labels.map(async (label) => runLocked(label, 0.01)));
 			results.push(
 				{
 					exits,

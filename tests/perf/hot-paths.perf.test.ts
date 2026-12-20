@@ -54,7 +54,8 @@ async function measureCalls(fn: HotPathFn, shape: string): Promise<number>
 	return result.calls;
 }
 
-describe("hot path call counts", () =>
+// Each measurement waits on its own child process, so they run side by side; the counts are exact whatever the load.
+describe.concurrent("hot path call counts", () =>
 {
 	it(
 		"gives identical counts when the harness runs twice on the same input",
