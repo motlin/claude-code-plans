@@ -19,6 +19,7 @@ import
 import {createPortal} from "react-dom";
 import {X} from "lucide-react";
 
+import {useCodeThemeVars} from "../../hooks/use-code-theme-background";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {FIZZY_LAKE_PANELS} from "../../lib/fizzy-lake";
 import {codeSurfaceStyle} from "./code-surface";
@@ -1043,6 +1044,7 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 {
 	const expandKeys = useShortcutKeys("expand_collapse_pane");
 	const closeKeys = useShortcutKeys("close_pane");
+	const codeThemeVars = useCodeThemeVars();
 	const isExpanded = host.expanded === kind;
 	const toggleRef = useRef<HTMLButtonElement>(null);
 	// An expanded pane covers the main area, so it meets both top corners.
@@ -1130,7 +1132,7 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 			// Upstream's line-mode tiles are flat: no radius, no card shadow (measured at 386px and 1032px, 2026-10-30),
 			// and the in-flow expanded pane is flat too (cc43287c9, 2026-11-21).
 			className="relative isolate flex h-full min-w-0 flex-col bg-surface-2"
-			style={codeSurfaceStyle(kind)}
+			style={codeSurfaceStyle(kind, codeThemeVars)}
 		>
 			<PaneCornersContext value={corners}>
 				{definition.header === "custom" ? (

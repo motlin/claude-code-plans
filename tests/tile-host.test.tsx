@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 
 import {useEffect, useState} from "react";
 
-import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ChatFileDropZone} from "../src/components/chat-file-drop-zone";
@@ -288,19 +288,37 @@ describe("TileHost", () =>
 		);
 	});
 
-	it("sets the transcript surface only on upstream's code-surface tiles", () =>
+	it("sets the transcript surface and code-theme vars only on upstream's code-surface tiles", async () =>
 	{
-		const unregisterFiles = registerPane(
-			"files",
-			{
-				title: "Files",
-				render: () => <p>Files body</p>,
-			},
+		const codeKinds = ["files", "changes", "terminal"] as const;
+		const unregister = codeKinds.map((kind) =>
+			registerPane(
+				kind,
+				{
+					title: kind,
+					render: () => <p>{kind} body</p>,
+				},
+			),
 		);
+		function CodeKindsOpener()
+		{
+			const host = usePaneHost();
+			return (
+				<button
+					type="button"
+					onClick={() =>
+					{
+						for (const kind of codeKinds) host.openPane(kind);
+					}}
+				>
+					Open code panes
+				</button>
+			);
+		}
 		render(
 			<TileHost sessionId="session-surface" onExpandWithoutPane={vi.fn<() => void>()}>
 				<ChatContent />
-				<FilesOpener />
+				<CodeKindsOpener />
 			</TileHost>,
 		);
 		openTestPane();
@@ -308,27 +326,45 @@ describe("TileHost", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Open files",
+					name: "Open code panes",
 				},
 			),
 		);
-		const surface = (body: string) =>
-			screen
-				.getByText(body)
-				.closest<HTMLElement>("[data-pane-root]")!
-				.style.getPropertyValue("--epitaxy-transcript-surface");
+		const tileStyle = (body: string) => screen.getByText(body).closest<HTMLElement>("[data-pane-root]")!.style;
+		await waitFor(() =>
+		{
+			expect(tileStyle("files body").getPropertyValue("--code-theme-light-bg")).toBe("#ffffff");
+		});
+		const surfaces = (body: string) => (
+		{
+			transcriptSurface: tileStyle(body).getPropertyValue("--epitaxy-transcript-surface"),
+			codeThemeBg: tileStyle(body).getPropertyValue("--code-theme-bg"),
+		});
+		const codeSurface =
+		{
+			transcriptSurface: "var(--code-theme-bg)",
+			codeThemeBg: "light-dark(#ffffff, #191919)",
+		};
 		expect(
 			{
-				plan: surface("Test pane body"),
-				files: surface("Files body"),
+				plan: surfaces("Test pane body"),
+				files: surfaces("files body"),
+				changes: surfaces("changes body"),
+				terminal: surfaces("terminal body"),
 			},
 		).toStrictEqual(
 			{
-				plan: "",
-				files: "var(--code-theme-bg)",
+				plan:
+				{
+					transcriptSurface: "",
+					codeThemeBg: "",
+				},
+				files: codeSurface,
+				changes: codeSurface,
+				terminal: codeSurface,
 			},
 		);
-		unregisterFiles();
+		for (const unregisterPane of unregister) unregisterPane();
 	});
 
 	it("is in upstream's flat line mode with the chat alone and keeps it once a pane opens: no radius or shadow, primary-ink header buttons", () =>

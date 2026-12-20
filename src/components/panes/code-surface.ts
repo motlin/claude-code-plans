@@ -17,7 +17,22 @@ const CODE_SURFACE_STYLE =
 	"--epitaxy-transcript-surface": "var(--code-theme-bg)",
 } as const satisfies CSSProperties & Record<`--${string}`, string>;
 
-export function codeSurfaceStyle(kind: PaneKind): typeof CODE_SURFACE_STYLE | undefined
+/**
+ * The code-surface style for `kind`, followed by the loaded code-theme vars (upstream c4db265df's order: the
+ * codeSurface pair, then the theme's `--code-theme-*` block), so `--code-theme-bg` resolves on the tile itself.
+ * Other kinds stay unstyled.
+ */
+export function codeSurfaceStyle(
+	kind: PaneKind,
+	codeThemeVars?: Readonly<Record<string, string>>,
+): CSSProperties | undefined
 {
-	return CODE_SURFACE_KINDS.has(kind) ? CODE_SURFACE_STYLE : undefined;
+	if (!CODE_SURFACE_KINDS.has(kind)) return undefined;
+	return codeThemeVars === undefined
+		? CODE_SURFACE_STYLE
+		:
+			{
+				...CODE_SURFACE_STYLE,
+				...codeThemeVars,
+			};
 }
