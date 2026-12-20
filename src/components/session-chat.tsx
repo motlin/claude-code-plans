@@ -8836,7 +8836,7 @@ function ToolCallRow({
 			{wrapText(
 				joinedLabel ? (
 					// Upstream's grouped row: label and parameter in one <bdi>, joined by a plain space.
-					<MorphSlot id={`${statusId}-label`} swapKey={heldSwapKey} className="min-w-0 max-w-full">
+					<MorphSlot id={`${statusId}-label`} swapKey={heldSwapKey} className="max-w-full">
 						<bdi ref={labelCut} className={`${labelClip} text-body`}>
 							<InkedLabel className="" ink={labelClass}>
 								{label}
@@ -8852,7 +8852,7 @@ function ToolCallRow({
 							<MorphSlot
 								id={`${statusId}-label`}
 								swapKey={heldSwapKey}
-								className={`min-w-0 max-w-full${displayParam ? " shrink-0" : ""}`}
+								className={`max-w-full${displayParam ? " shrink-0" : ""}`}
 								hasSubject={Boolean(displayParam)}
 							>
 								<InkedLabel
@@ -9621,7 +9621,7 @@ function ToolCallSummary({
 						? turnStatusSwapKey("busy", held.runningText)
 						: turnStatusSwapKey("done", null)
 				}
-				className="min-w-0 max-w-full"
+				className="max-w-full"
 				hasSubject={heldSubject !== undefined}
 			>
 				{held.state === "busy" ? (
@@ -9701,7 +9701,7 @@ function ToolCallSummary({
 					<MorphSlot
 						id={`${statusId}-label`}
 						swapKey={turnStatusSwapKey("done", null)}
-						className="min-w-0 max-w-full shrink-0"
+						className="max-w-full shrink-0"
 					>
 						<CountedLine segments={fileMeta.segments} trailing={null} beforeMeta />
 					</MorphSlot>

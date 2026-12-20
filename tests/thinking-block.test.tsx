@@ -379,15 +379,13 @@ describe("thinking step, closed", () =>
 			{
 				busy:
 				{
-					slotClass:
-						"group/morph inline-grid items-center justify-items-start data-[gliding]:overflow-x-clip min-w-0 max-w-full",
+					slotClass: "cds-row-label group/morph max-w-full",
 					faces: ["busy|Weighing options"],
 					shimmer: 1,
 				},
 				done:
 				{
-					slotClass:
-						"group/morph inline-grid items-center justify-items-start data-[gliding]:overflow-x-clip min-w-0 max-w-full",
+					slotClass: "cds-row-label group/morph max-w-full",
 					faces: ["done|Weighing options"],
 					shimmer: 0,
 				},

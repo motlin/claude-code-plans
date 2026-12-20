@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, render, waitFor} from "@testing-library/react";
+import {readFileSync} from "node:fs";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {MORPH_EASE, MORPH_ENTER_CLASS, MORPH_MS, MorphSlot} from "../src/components/ui/morph-slot";
+import {blockEnd, ruleStart, withoutComments} from "./css-rule";
 
 interface FakeAnimation
 {
@@ -24,8 +26,8 @@ interface FakeAnimation
 	};
 }
 
-const FACE_CLASS = "col-start-1 row-start-1 flex min-w-0 max-w-full items-center group-data-[gliding]/morph:max-w-none";
-const SLOT_CLASS = "group/morph inline-grid min-w-0 items-center justify-items-start data-[gliding]:overflow-x-clip";
+const FACE_CLASS = "cds-row-label-face";
+const SLOT_CLASS = "cds-row-label group/morph";
 
 let animations: FakeAnimation[] = [];
 const widths = new Map<string, number>();
@@ -150,7 +152,7 @@ function Row({
 }>)
 {
 	return (
-		<MorphSlot swapKey={swapKey} id="row-label" className="min-w-0 max-w-full">
+		<MorphSlot swapKey={swapKey} id="row-label" className="max-w-full">
 			<span>{text}</span>
 		</MorphSlot>
 	);
@@ -251,13 +253,34 @@ describe("MorphSlot", () =>
 		);
 	});
 
+	it("styles the slot and faces with upstream's cds-row-label component rules", () =>
+	{
+		const css = readFileSync("src/styles/globals.css", "utf8");
+		const rule = (selector: string): string =>
+		{
+			const start = ruleStart(css, selector);
+			return withoutComments(css.slice(start, blockEnd(css, start) + 1)).replaceAll(/\s+/g, " ");
+		};
+		expect(
+			[
+				".cds-row-label",
+				".cds-row-label[data-gliding]",
+				".cds-row-label-face",
+				"[data-gliding] > .cds-row-label-face",
+			].map(rule),
+		).toStrictEqual([
+			".cds-row-label { place-items: center start; min-width: 0; display: inline-grid; }",
+			".cds-row-label[data-gliding] { overflow-x: clip; }",
+			".cds-row-label-face { grid-row-start: 1; grid-column-start: 1; align-items: center; min-width: 0; max-width: 100%; display: flex; }",
+			"[data-gliding] > .cds-row-label-face { max-width: none; }",
+		]);
+	});
+
 	it("mounts a single face with no animation or glide", () =>
 	{
 		const {container} = render(<Row swapKey="busy|Reading" text="Reading" />);
 		const slot = slotOf(container);
-		expect(slot.className).toBe(
-			"group/morph inline-grid items-center justify-items-start data-[gliding]:overflow-x-clip min-w-0 max-w-full",
-		);
+		expect(slot.className).toBe("cds-row-label group/morph max-w-full");
 		expect(slot.hasAttribute("data-gliding")).toBe(false);
 		expect(summary(container)).toStrictEqual([
 			{
@@ -702,6 +725,6 @@ describe("MorphSlot", () =>
 		const {container, rerender} = render(<Row swapKey="busy|Reading" text="Reading" />);
 		rerender(<Row swapKey="done|Read" text="Read" />);
 		expect(slotOf(container).id).toBe("row-label");
-		expect(slotOf(container).className.startsWith(SLOT_CLASS.replace(" min-w-0", ""))).toBe(true);
+		expect(slotOf(container).className.startsWith(SLOT_CLASS)).toBe(true);
 	});
 });

@@ -1859,6 +1859,34 @@ html[data-interface-font="dyslexic"]
 
 @layer utilities
 {
+	/* Upstream's MorphSlot: the slot stacks its faces in one grid cell, clipping sideways only while it glides. */
+	.cds-row-label
+	{
+		place-items: center start;
+		min-width: 0;
+		display: inline-grid;
+	}
+
+	.cds-row-label[data-gliding]
+	{
+		overflow-x: clip;
+	}
+
+	.cds-row-label-face
+	{
+		grid-row-start: 1;
+		grid-column-start: 1;
+		align-items: center;
+		min-width: 0;
+		max-width: 100%;
+		display: flex;
+	}
+
+	[data-gliding] > .cds-row-label-face
+	{
+		max-width: none;
+	}
+
 	.card-outline
 	{
 		background-color: transparent;

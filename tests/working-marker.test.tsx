@@ -1144,9 +1144,8 @@ function visibleLineText(root: ParentNode): string | null
 	return copy.textContent;
 }
 
-const FACE_CLASS = "col-start-1 row-start-1 flex min-w-0 max-w-full items-center group-data-[gliding]/morph:max-w-none";
-const LINE_SLOT_CLASS =
-	"group/morph inline-grid items-center justify-items-start data-[gliding]:overflow-x-clip min-w-0 max-w-full";
+const FACE_CLASS = "cds-row-label-face";
+const LINE_SLOT_CLASS = "cds-row-label group/morph max-w-full";
 
 /** jsdom has no WAAPI: a never-finishing animate so a MorphSlot keeps its leaving face. */
 function installFakeAnimate(): () => void

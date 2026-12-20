@@ -1356,8 +1356,7 @@ describe("group header file meta slot", () =>
 		).toStrictEqual(
 			{
 				label: "Ran 2 commands, read",
-				labelClass:
-					"group/morph inline-grid items-center justify-items-start data-[gliding]:overflow-x-clip min-w-0 max-w-full shrink-0",
+				labelClass: "cds-row-label group/morph max-w-full shrink-0",
 				lineClass:
 					"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-body shrink-0",
 				metaClass: META_CLASS,

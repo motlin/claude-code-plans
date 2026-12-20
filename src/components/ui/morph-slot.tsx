@@ -39,8 +39,9 @@ const LATE_FRAME_MS = 20;
 const UNSEEN_ABOVE = 400;
 const UNSEEN_BELOW = 2000;
 
-const SLOT_CLASS = "group/morph inline-grid min-w-0 items-center justify-items-start data-[gliding]:overflow-x-clip";
-const FACE_CLASS = "col-start-1 row-start-1 flex min-w-0 max-w-full items-center group-data-[gliding]/morph:max-w-none";
+/** Upstream's cds-row-label / cds-row-label-face component classes (rules in globals.css). */
+const SLOT_CLASS = "cds-row-label group/morph";
+const FACE_CLASS = "cds-row-label-face";
 
 interface Pose
 {

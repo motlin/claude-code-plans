@@ -332,7 +332,7 @@ describe("an in-flight call's row", () =>
 			{
 				children: [
 					"relative flex h-[1lh] shrink-0 items-center justify-center w-[20px] me-[calc(12px_-_var(--cds-gap-xs))]",
-					"group/morph inline-grid items-center justify-items-start data-[gliding]:overflow-x-clip min-w-0 max-w-full",
+					"cds-row-label group/morph max-w-full",
 					"shrink-0 text-body text-secondary tabular-nums",
 					"sr-only",
 				],
@@ -795,10 +795,8 @@ describe("a status row's accessible name", () =>
 
 describe("a status row's morph slot", () =>
 {
-	const FACE_CLASS =
-		"col-start-1 row-start-1 flex min-w-0 max-w-full items-center group-data-[gliding]/morph:max-w-none";
-	const SLOT_CLASS =
-		"group/morph inline-grid items-center justify-items-start data-[gliding]:overflow-x-clip min-w-0 max-w-full";
+	const FACE_CLASS = "cds-row-label-face";
+	const SLOT_CLASS = "cds-row-label group/morph max-w-full";
 	const prompt =
 	{
 		type: "user",

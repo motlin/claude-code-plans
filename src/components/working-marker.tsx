@@ -371,7 +371,7 @@ export function WorkingMarker({
 						<MorphSlot
 							id={labelId}
 							swapKey={turnStatusSwapKey("busy", held.morphWord ?? undefined)}
-							className="min-w-0 max-w-full"
+							className="max-w-full"
 						>
 							{held.morphWord === null ? (
 								<span className="inline-flex min-w-0 items-center text-secondary">

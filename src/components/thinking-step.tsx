@@ -164,7 +164,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 					<MorphSlot
 						id={labelId}
 						swapKey={turnStatusSwapKey(live ? "busy" : "done", label)}
-						className="min-w-0 max-w-full"
+						className="max-w-full"
 					>
 						{labelText}
 					</MorphSlot>
