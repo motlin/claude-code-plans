@@ -129,18 +129,28 @@ describe("turnPlanState and turnPlanBox (upstream Qr task path and FS)", () =>
 			},
 		);
 	});
-	it("marks a plan from before the latest prompt stale, and drops it once every item is done", () =>
+	it("marks a plan from before a mid-turn prompt stale, drops it once every item is done, and drops it when a turn ended after the plan", () =>
 	{
-		const records = [prompt("u1"), toolUse("t1", "TaskUpdate"), toolResult("t1", false), TURN_END, prompt("u2")];
+		const records = [prompt("u1"), toolUse("t1", "TaskUpdate"), toolResult("t1", false), prompt("u2")];
+		const ended = [prompt("u1"), toolUse("t1", "TodoWrite"), toolResult("t1", false), TURN_END, prompt("u2")];
 		expect([
 			turnPlanBox(turnPlanState(records, TODOS, NONE), true),
 			turnPlanBox(turnPlanState(records, ALL_DONE, NONE), true),
+			turnPlanState(ended, TODOS, NONE),
+			turnPlanBox(turnPlanState(ended, TODOS, NONE), true),
 		]).toStrictEqual([
 			{
 				todos: TODOS,
 				stale: "prompt",
 				working: true,
 				leftOpen: false,
+			},
+			null,
+			{
+				todos: TODOS,
+				touchedThisTurn: false,
+				turnEnded: true,
+				agentsRunning: 0,
 			},
 			null,
 		]);

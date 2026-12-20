@@ -8,7 +8,10 @@ export interface TurnPlanState
 	todos: PlanTodo[];
 	/** A TodoWrite / TaskCreate / TaskUpdate since the latest prompt (an errored TodoWrite does not count). */
 	touchedThisTurn: boolean;
-	/** The turn ended (turn_duration or an interrupt) since the latest prompt. */
+	/**
+	 * The turn ended (turn_duration or an interrupt) since the latest prompt, or between the latest plan-tool call and
+	 * the latest prompt (that plan belongs to a finished turn, so it is not carried into the new one).
+	 */
 	turnEnded: boolean;
 	/** Tool calls launched this turn that are still running in the background. */
 	agentsRunning: number;
@@ -34,7 +37,8 @@ function contentBlocks(record: Record<string, unknown>): Record<string, unknown>
 
 /**
  * Upstream `Qr` on its task path (local sessions always take it): walks the main thread back to the latest real
- * prompt, noting plan-tool calls, a turn end, and calls whose ids are in `runningAgentIds`.
+ * prompt, noting plan-tool calls, a turn end, and calls whose ids are in `runningAgentIds`. Past that prompt it keeps
+ * walking to the most recent plan-tool call, and a turn end met on the way counts as `turnEnded`.
  */
 export function turnPlanState(
 	records: readonly unknown[],
@@ -45,16 +49,23 @@ export function turnPlanState(
 	let touchedThisTurn = false;
 	let turnEnded = false;
 	let agentsRunning = 0;
+	let pastPrompt = false;
 	const failed = new Set<string>();
-	for (let index = records.length - 1; index >= 0; index--)
+	walk: for (let index = records.length - 1; index >= 0; index--)
 	{
 		const record = records[index];
 		if (!isRecord(record) || record["isSidechain"] === true) continue;
 		const boundary = turnBoundaryKind(record);
-		if (boundary === "prompt") break;
+		if (boundary === "prompt")
+		{
+			if (touchedThisTurn || turnEnded) break;
+			pastPrompt = true;
+			continue;
+		}
 		if (boundary === "stop")
 		{
 			turnEnded = true;
+			if (pastPrompt) break;
 			continue;
 		}
 		for (const block of contentBlocks(record))
@@ -67,10 +78,11 @@ export function turnPlanState(
 			)
 				failed.add(block["tool_use_id"]);
 			if (block["type"] !== "tool_use" || record["type"] !== "assistant") continue;
-			if (id !== null && runningAgentIds.has(id)) agentsRunning++;
+			if (!pastPrompt && id !== null && runningAgentIds.has(id)) agentsRunning++;
 			const name = block["name"];
 			if (typeof name !== "string" || !PLAN_TOOLS.has(name)) continue;
 			if (name === "TodoWrite" && id !== null && failed.has(id)) continue;
+			if (pastPrompt) break walk;
 			touchedThisTurn = true;
 		}
 	}
