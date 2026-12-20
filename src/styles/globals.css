@@ -3023,6 +3023,13 @@ input.cds-input::-webkit-search-cancel-button
 	opacity: 0.6;
 }
 
+/* Upstream's stylesheet sets this globally and unlayered, so every busy button (send, Retry, card submit, the
+   stale-compact band's disabled TextLink) shows the progress cursor even over a `cursor-default` utility. */
+button[aria-busy="true"]
+{
+	cursor: progress;
+}
+
 /* Upstream `cds-text-link cds-text-link-underline`: an accent link underlined
    3px below the text at 40% ink, the line going full currentColor on hover and
    keyboard focus, with the accent focus shadow as its ring. `.markdown a` in

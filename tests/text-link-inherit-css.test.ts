@@ -37,4 +37,24 @@ describe(".text-link-inherit", () =>
 			},
 		);
 	});
+
+	// Upstream's stylesheet has an unlayered global `button[aria-busy="true"] { cursor: progress; }`, so a busy disabled
+	// TextLink (the stale-compact band while compacting) shows progress even with `cursor-default` on it.
+	it("gives busy buttons cursor: progress from an unlayered rule that beats cursor-default", () =>
+	{
+		const start = ruleStart(css, 'button[aria-busy="true"]');
+		const rule = start === -1 ? "" : css.slice(start, blockEnd(css, start) + 1);
+
+		expect(
+			{
+				setsProgress: rule.includes("cursor: progress;"),
+				layer: start === -1 ? "missing" : enclosingLayer(start),
+			},
+		).toEqual(
+			{
+				setsProgress: true,
+				layer: null,
+			},
+		);
+	});
 });
