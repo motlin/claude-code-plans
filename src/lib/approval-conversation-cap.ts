@@ -1,13 +1,13 @@
 /**
- * Upstream's approval conversation cap fitter (claude.ai/code chunk c2d1aeb56 `K`, saved in
- * `.llm/upstream-sync/dumps/approval-conversation-cap-fit-shell-c2d1aeb56-e2B12FFf-2026-11-21.js.txt`): an in-flow
- * tool card at the end of the conversation caps its height to what the transcript scroller can show, never below its
- * chrome plus a body floor, and pulls up the tail space under it. Pure DOM; `hooks/use-approval-conversation-cap.ts`
- * drives it. Upstream also ends the content at the closest `[data-rocksteady-sizer]` and adds a
- * `[data-end-hold-lowered]` ancestor's `--end-hold-room`; local has neither surface, so both are left out.
+ * Upstream's approval conversation cap fitter (claude.ai/code chunk c2d1aeb56 `Te`, re-ported 2026-12-19 from
+ * c2d1aeb56-CWKbfrqY; excerpt in `.llm/upstream-sync/dumps/approval-conversation-cap-fit-fitter-2026-12-19.txt`): an
+ * in-flow tool card at the end of the conversation caps its height to what the transcript scroller can show, never
+ * below its chrome (including its own scrollTop) plus a body floor of max(34px, body min-height), and pulls up the
+ * tail space under it. Pure DOM; `hooks/use-approval-conversation-cap.ts` drives it. Left out: the closest
+ * `[data-rocksteady-sizer]` content end and a `[data-end-hold-lowered]` ancestor's `--end-hold-room` (no local
+ * surface); everything behind upstream's gated `commandPlace === "leads"` value floor (`we`/`[data-approval-value]`,
+ * `data-scrolls-whole`, the low-view callback); and the `[data-approval-queue]` `data-above-card` toggle (`Q`).
  */
-import {APPROVAL_READ_ROWS_ATTR, inset} from "./read-gate";
-
 /** Upstream `E`: the card's height cap, read by the in-flow tool card root's max-height. */
 export const APPROVAL_CAP_VAR = "--approval-conversation-cap";
 /** Upstream `D`: the tail space the card reclaims, read by the in-flow tool card root's negative bottom margin. */
@@ -110,32 +110,6 @@ function flowEnd(column: Element, win: Window): number | undefined
 	return undefined;
 }
 
-/**
- * Upstream `L`: the body height that still shows a read-gated rows panel's head line and first row, or its last
- * line, plus 2px. 0 without a rows panel.
- */
-function readRowsFloor(body: Element | null, win: Window): number
-{
-	const rows = body?.querySelector(`[${APPROVAL_READ_ROWS_ATTR}]`);
-	if (!body || !rows) return 0;
-	const lineHeight = Number.parseFloat(win.getComputedStyle(rows).lineHeight);
-	const padTop = inset(rows, win, "first");
-	const padBottom = inset(rows, win, "last");
-	const bodyBox = body.getBoundingClientRect();
-	const rowsBox = rows.getBoundingClientRect();
-	const above = rowsBox.top - bodyBox.top + body.scrollTop;
-	const below = Math.max(0, body.scrollHeight - (rowsBox.bottom - bodyBox.top + body.scrollTop));
-	const row = rows.querySelector("li");
-	const rowGap =
-		row === null
-			? 0
-			: Math.min(lineHeight, Math.max(0, row.getBoundingClientRect().top - rowsBox.top - padTop - lineHeight));
-	const head = above + padTop + lineHeight + (row === null ? 0 : rowGap + lineHeight);
-	const tail = below + padBottom + lineHeight;
-	const whole = rowsBox.height - padTop + below;
-	return Math.max(tail, Math.min(head, whole)) + 2;
-}
-
 export interface ConversationCapFitter
 {
 	/** The scroller's direct child that holds the card, which the driver also observes. */
@@ -146,7 +120,7 @@ export interface ConversationCapFitter
 }
 
 /**
- * Upstream `K`'s measure: writes or removes the cap and the end reclaim on `card.style`. Two clipped measures in a
+ * Upstream `Te`'s measure: writes or removes the cap and the end reclaim on `card.style`. Two clipped measures in a
  * row under a cap make it stop capping for the fitter's lifetime.
  */
 export function createConversationCapFitter(
@@ -188,13 +162,9 @@ export function createConversationCapFitter(
 		const body = card.querySelector(APPROVAL_BODY_SELECTOR);
 		const lastBottom = card.lastElementChild?.getBoundingClientRect().bottom ?? box.bottom;
 		const chrome =
-			Math.max(box.height, lastBottom + px(win.getComputedStyle(card).paddingBottom) - box.top) -
+			Math.max(box.height, lastBottom + card.scrollTop + px(win.getComputedStyle(card).paddingBottom) - box.top) -
 			(body?.clientHeight ?? 0);
-		const bodyFloor = Math.max(
-			BODY_FLOOR,
-			readRowsFloor(body, win),
-			body === null ? 0 : px(win.getComputedStyle(body).minHeight),
-		);
+		const bodyFloor = Math.max(BODY_FLOOR, body === null ? 0 : px(win.getComputedStyle(body).minHeight));
 		const over = capped && lastBottom > box.bottom + 1;
 		if (over && wasOver) gaveUp = true;
 		wasOver = over;

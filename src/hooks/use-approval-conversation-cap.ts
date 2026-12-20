@@ -9,13 +9,15 @@ import
 } from "../lib/approval-conversation-cap";
 import {maybe, nearestScroller, windowOf} from "../lib/read-gate";
 
-/** Upstream `R`: animation frames to wait for the card's scroller to appear. */
+/** Upstream `Ee`: animation frames that re-resolve the card's scroller after the first lookup. */
 const SCROLLER_RETRIES = 5;
 
 /**
- * Upstream's conversation cap driver (c2d1aeb56 `q`): while `on`, finds the card's scroller (waiting up to five
- * frames for one), measures, and measures again whenever the scroller, its child holding the card, the card's
- * parent, or the card body resizes. Turning off or unmounting disconnects and removes both properties from the card.
+ * Upstream's conversation cap driver (c2d1aeb56 `Ee`, 2026-12): while `on`, looks up the card's nearest scroller now
+ * and on each of the next five animation frames; whenever it differs from the last lookup, tears down the old fitter
+ * (disconnect and remove both properties) and binds a new one, which measures and measures again whenever the
+ * scroller, its child holding the card, the card's parent, or the card body resizes. Turning off or unmounting
+ * disconnects and removes both properties from the card.
  */
 export function useApprovalConversationCap(ref: RefObject<HTMLElement | null>, on: boolean): void
 {
@@ -26,20 +28,10 @@ export function useApprovalConversationCap(ref: RefObject<HTMLElement | null>, o
 		if (!on || card === null || win === null) return undefined;
 		let frame: number | undefined;
 		let tries = 0;
+		let bound: HTMLElement | null = null;
 		let stop: (() => void) | undefined;
-		const start = () =>
+		const bind = (scroller: HTMLElement) =>
 		{
-			frame = undefined;
-			const scroller = nearestScroller(card, win);
-			if (scroller === null)
-			{
-				if (tries < SCROLLER_RETRIES)
-				{
-					tries += 1;
-					frame = win.requestAnimationFrame(start);
-				}
-				return;
-			}
 			const fitter = createConversationCapFitter(card, win, scroller);
 			fitter.measure();
 			// Without a ResizeObserver (jsdom) the fitter still measures once.
@@ -50,14 +42,30 @@ export function useApprovalConversationCap(ref: RefObject<HTMLElement | null>, o
 			observer?.observe(fitter.parent);
 			const body = card.querySelector(APPROVAL_BODY_SELECTOR);
 			if (body !== null) observer?.observe(body);
-			stop = () =>
+			return () =>
 			{
 				observer?.disconnect();
 				card.style.removeProperty(APPROVAL_CAP_VAR);
 				card.style.removeProperty(APPROVAL_RECLAIM_VAR);
 			};
 		};
-		start();
+		const resolve = () =>
+		{
+			frame = undefined;
+			const scroller = nearestScroller(card, win);
+			if (scroller !== bound)
+			{
+				stop?.();
+				stop = scroller === null ? undefined : bind(scroller);
+				bound = scroller;
+			}
+			if (tries < SCROLLER_RETRIES)
+			{
+				tries += 1;
+				frame = win.requestAnimationFrame(resolve);
+			}
+		};
+		resolve();
 		return () =>
 		{
 			if (frame !== undefined) win.cancelAnimationFrame(frame);

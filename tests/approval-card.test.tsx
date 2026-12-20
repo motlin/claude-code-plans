@@ -772,6 +772,7 @@ describe("approval conversation cap (upstream c2d1aeb56 `q`)", () =>
 	afterEach(() =>
 	{
 		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
 	});
 
 	function card(presentation: "card" | "dock")
@@ -857,6 +858,87 @@ describe("approval conversation cap (upstream c2d1aeb56 `q`)", () =>
 				observed: ["scroller", "column", "column", "body"],
 				afterUnmount: ["", ""],
 				disconnected: [true],
+			},
+		);
+	});
+
+	it("re-resolves the scroller on each of five retry frames and rebinds the fitter when it changes (upstream 2026-12 `Ee`)", () =>
+	{
+		const frames: FrameRequestCallback[] = [];
+		vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+		vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+		const runFrame = () =>
+		{
+			act(() =>
+			{
+				for (const callback of frames.splice(0)) callback(0);
+			});
+		};
+		const view = render(
+			<div
+				data-testid="outer"
+				style={
+				{
+					overflowY: "auto",
+				}}
+			>
+				<div data-testid="inner">
+					<PermissionCard
+						title={
+						{
+							action: "run",
+							meta: null,
+						}}
+						detail="ls"
+						canAnswer
+						presentation="card"
+						onDecision={async () =>
+						{
+						}}
+					/>
+				</div>
+			</div>,
+		);
+		const outer = screen.getByTestId("outer");
+		const inner = screen.getByTestId("inner");
+		const root = view.container.querySelector<HTMLElement>("[data-approval-card-root]")!;
+		setClientHeight(outer, 800);
+		setClientHeight(inner, 500);
+		// A fitter observes its scroller first; the outer fitter also observes `inner` as its column.
+		const boundTo = (scroller: Element) =>
+			FakeResizeObserver.instances.filter(({observed}) => observed[0] === scroller);
+		const outerFitters = boundTo(outer);
+		runFrame();
+		const sameScroller = boundTo(outer).length;
+		inner.style.overflowY = "auto";
+		runFrame();
+		const innerFitters = boundTo(inner);
+		const rebound = root.style.getPropertyValue("--approval-conversation-cap");
+		const outerDisconnected = outerFitters.map(({disconnected}) => disconnected);
+		runFrame();
+		runFrame();
+		runFrame();
+		const pendingAfterFive = frames.length;
+		view.unmount();
+		expect(
+			{
+				outerFitters: outerFitters.length,
+				sameScroller,
+				outerDisconnected,
+				innerFitters: innerFitters.length,
+				rebound,
+				pendingAfterFive,
+				innerDisconnected: innerFitters.map(({disconnected}) => disconnected),
+			},
+		).toStrictEqual(
+			{
+				outerFitters: 1,
+				sameScroller: 1,
+				outerDisconnected: [true],
+				innerFitters: 1,
+				rebound: "max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 500px), 34px)",
+				pendingAfterFive: 0,
+				innerDisconnected: [true],
 			},
 		);
 	});

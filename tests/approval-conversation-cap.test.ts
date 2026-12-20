@@ -190,11 +190,15 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 {
 	it("caps a trailing card to the scroller's room and reclaims all but 8px of the 15px under it", () =>
 	{
-		const {measure, fitter, column} = fixture();
+		const {measure, fitter, column, card} = fixture();
+		const first = measure();
+		const again = measure();
+		setNumber(card, "scrollTop", 30);
 		expect(
 			{
-				first: measure(),
-				again: measure(),
+				first,
+				again,
+				scrolled: measure(),
 				column: fitter.column === column,
 			},
 		).toStrictEqual(
@@ -207,6 +211,12 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 				again:
 				{
 					cap: "max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 792px), 134px)",
+					reclaim: "7px",
+				},
+				// Upstream 2026-12 `Te` adds the card's own scrollTop to its chrome.
+				scrolled:
+				{
+					cap: "max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 792px), 164px)",
 					reclaim: "7px",
 				},
 				column: true,
@@ -479,7 +489,7 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 		);
 	});
 
-	it("floors the body at a read-gated rows panel's head line and first row, or its min-height, rounding up", () =>
+	it("floors the body at 34px or its min-height, rounding up, ignoring a read-gated rows panel (upstream 2026-12 `Te`)", () =>
 	{
 		const {body, styles, measure} = fixture();
 		styles.set(
@@ -515,7 +525,7 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 			top: 194,
 			bottom: 214,
 		}));
-		const rowsFloor = measure();
+		const rowsIgnored = measure();
 		styles.set(
 			body,
 			{
@@ -524,14 +534,14 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 		);
 		expect(
 			{
-				rowsFloor,
+				rowsIgnored,
 				minHeight: measure(),
 			},
 		).toStrictEqual(
 			{
-				rowsFloor:
+				rowsIgnored:
 				{
-					cap: "max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 792px), 167px)",
+					cap: "max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 792px), 135px)",
 					reclaim: "7px",
 				},
 				minHeight:
