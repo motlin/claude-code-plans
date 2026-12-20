@@ -148,12 +148,114 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 const LAUNCHER_TAB_LABEL = "Open a view";
 
 const TAB_CLASS =
-	"flex h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary outline-none hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
+	"flex grow h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary outline-none hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
 
 const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
 
 /** Upstream vtb's overflow trigger: an icon-only CaretDown labelled and tooltipped "More tabs". */
 const MORE_TABS_LABEL = "More tabs";
+
+/**
+ * The strip's overflow state: the tabs in the More tabs menu, the spare px each tab left gets (`px`, upstream's
+ * `data-vtb-stretch`) laid as its min width, and the end slack, room past the last tab so the list can scroll a tab
+ * start to its edge (upstream's `data-vtb-end-slack`).
+ */
+interface StripLayout
+{
+	hidden: readonly PaneKind[];
+	stretch: ReadonlyMap<
+		PaneKind,
+		{
+			px: number;
+			minWidth: number;
+		}
+	>;
+	slack: number;
+}
+
+const NO_OVERFLOW: StripLayout =
+{
+	hidden: [],
+	stretch: new Map(),
+	slack: 0,
+};
+
+function sameLayout(a: StripLayout, b: StripLayout): boolean
+{
+	return (
+		a.slack === b.slack &&
+		a.hidden.join("\0") === b.hidden.join("\0") &&
+		a.stretch.size === b.stretch.size &&
+		[...a.stretch].every(([id, share]) =>
+		{
+			const other = b.stretch.get(id);
+			return other?.px === share.px && other.minWidth === share.minWidth;
+		})
+	);
+}
+
+/**
+ * Upstream `q`'s measure: each tab's box from the list's start edge (the right edge in RTL, where the list scrolls
+ * to negative offsets) without the stretch laid on it, then the overflow window, whose scroll lands on the list.
+ */
+function measureStrip(list: HTMLElement, bar: HTMLElement | null, active: PaneKind): StripLayout
+{
+	const rtl = getComputedStyle(list).direction === "rtl";
+	let laid = 0;
+	const spans = [...list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]")].flatMap((box) =>
+	{
+		const id = PaneKindSchema.safeParse(box.dataset["vtbId"]);
+		if (!id.success) return [];
+		const own = Number(box.dataset["vtbStretch"]) || 0;
+		const start = (rtl ? list.clientWidth - box.offsetLeft - box.offsetWidth : box.offsetLeft) - laid;
+		laid += own;
+		return [
+			{
+				id: id.data,
+				start,
+				end: start + box.offsetWidth - own,
+				own,
+			},
+		];
+	});
+	const button = bar?.querySelector<HTMLElement>(":scope > [data-vtb-overflow]");
+	const overflowRoom =
+		bar === null || button === null || button === undefined
+			? 0
+			: button.offsetWidth + (parseFloat(getComputedStyle(bar).columnGap) || 0);
+	const {scroll, hidden, stretch} = overflowWindow(
+		{
+			spans,
+			active,
+			width: list.clientWidth,
+			overflowRoom,
+			scrolled: Math.abs(list.scrollLeft),
+		},
+	);
+	const laidScroll = rtl ? -scroll : scroll;
+	if (Math.abs(list.scrollLeft - laidScroll) > 1) list.scrollLeft = laidScroll;
+	return {
+		hidden,
+		stretch: new Map(
+			spans.flatMap((span) =>
+			{
+				const px = stretch.get(span.id);
+				return px === undefined
+					? []
+					: [
+							[
+								span.id,
+								{
+									px,
+									minWidth: span.end - span.start + px,
+								},
+							],
+						];
+			}),
+		),
+		slack: scroll > 0 || hidden.length > 0 ? list.clientWidth : 0,
+	};
+}
 
 /**
  * Upstream code-pack-65247's `tabs-row` container rules (`_twoTabs`…`_fiveOrMoreTabs`): once the strip is narrower
@@ -211,39 +313,29 @@ function SidePanelStrip({
 	const stripKey = strip.join("\0");
 	const labelOf = (tab: PaneKind) => (tab === "launcher" ? LAUNCHER_TAB_LABEL : (definitions.get(tab)?.title ?? tab));
 	const glyphOf = (tab: PaneKind) => (tab === "launcher" ? ICON_GLYPHS.Globe : icons.get(tab));
-	// Upstream's vtb overflow: the tabs past the strip's edge go invisible and into the More tabs menu.
-	const [hidden, setHidden] = useState<readonly PaneKind[]>([]);
+	// Upstream's vtb overflow: the tabs past the strip's edge go invisible and into the More tabs menu, and the tabs
+	// left share the spare width up to the edge.
+	const [layout, setLayout] = useState<StripLayout>(NO_OVERFLOW);
+	const {hidden, stretch, slack} = layout;
+	const stretchKey = [...stretch].map(([id, share]) => `${id}:${share.px}:${share.minWidth}`).join();
 	useLayoutEffect(() =>
 	{
 		const list = listRef.current;
 		if (list === null) return undefined;
 		const measure = () =>
 		{
-			const spans = [...list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]")].flatMap((box) =>
-			{
-				const id = PaneKindSchema.safeParse(box.dataset["vtbId"]);
-				return id.success
-					? [
-							{
-								id: id.data,
-								start: box.offsetLeft,
-								end: box.offsetLeft + box.offsetWidth,
-							},
-						]
-					: [];
-			});
-			const {scroll, hidden: next} = overflowWindow(spans, panel.active, list.clientWidth);
-			list.scrollLeft = scroll;
-			setHidden((previous) => (previous.join("\0") === next.join("\0") ? previous : next));
+			const next = measureStrip(list, stripRef.current, panel.active);
+			setLayout((previous) => (sameLayout(previous, next) ? previous : next));
 		};
 		measure();
 		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
 		observer?.observe(list);
+		for (const box of list.querySelectorAll(":scope > [data-vtb-id]")) observer?.observe(box);
 		return () =>
 		{
 			observer?.disconnect();
 		};
-	}, [stripKey, panel.active]);
+	}, [stripKey, panel.active, stretchKey, slack]);
 	const overflowed = strip.filter((tab) => hidden.includes(tab));
 	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off).
 	const focusShownTab = () =>
@@ -302,6 +394,7 @@ function SidePanelStrip({
 					const Glyph = glyphOf(tab);
 					const selected = panel.active === tab;
 					const tabHidden = hidden.includes(tab);
+					const share = stretch.get(tab);
 					return (
 						<div
 							key={tab}
@@ -309,6 +402,15 @@ function SidePanelStrip({
 							data-vtb-id={tab}
 							data-selected={selected ? "true" : undefined}
 							data-vtb-hidden={tabHidden ? "" : undefined}
+							data-vtb-stretch={share?.px}
+							style={
+								share === undefined
+									? undefined
+									:
+										{
+											minWidth: share.minWidth,
+										}
+							}
 							className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
 						>
 							<div
@@ -353,6 +455,17 @@ function SidePanelStrip({
 						</div>
 					);
 				})}
+				{slack > 0 && (
+					<span
+						data-vtb-end-slack=""
+						aria-hidden="true"
+						className="shrink-0"
+						style={
+						{
+							width: slack,
+						}}
+					/>
+				)}
 			</div>
 			{overflowed.length > 0 && (
 				<span data-vtb-overflow="" className="inline-flex shrink-0">

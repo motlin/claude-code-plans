@@ -124,45 +124,102 @@ export function showSidePanel(side: SidePanelTabs | null): SidePanelTabs
 		: withLauncherTab(null);
 }
 
-/** One strip tab's box along the tablist, in px from the list's start edge. */
+/**
+ * One strip tab's box along the tablist, in px from the list's start edge (the right edge in RTL). `start` and `end`
+ * leave out the stretch already laid on the tabs (`own`, upstream's `data-vtb-stretch`), so a stretch never feeds back
+ * into the next measure.
+ */
 export interface TabSpan
 {
 	id: PaneKind;
 	start: number;
 	end: number;
+	own: number;
 }
 
-/**
- * Upstream's vtb overflow window (`q`, cfe7c4b3b): when the tabs run past the tablist, the list scrolls tab by tab
- * just far enough to keep the shown tab in view, and every tab not wholly inside the window goes to the More tabs
- * menu. The shown tab never does, even when it is wider than the strip.
- */
-export function overflowWindow(
-	spans: readonly TabSpan[],
-	active: PaneKind,
-	width: number,
-):
+export interface OverflowInput
 {
+	spans: readonly TabSpan[];
+	active: PaneKind;
+	/** The tablist's width. */
+	width: number;
+	/** The More tabs button's width plus the strip's gap while it is shown, which the list gets back without it. */
+	overflowRoom: number;
+	/** The list's laid scroll offset now, along the start edge. */
+	scrolled: number;
+}
+
+export interface OverflowLayout
+{
+	/** The laid scroll offset to set, along the start edge. */
 	scroll: number;
 	hidden: PaneKind[];
+	/** The spare px each tab left in the window gets, so the strip reaches its end with no gap. */
+	stretch: ReadonlyMap<PaneKind, number>;
 }
+
+const NO_STRETCH: ReadonlyMap<PaneKind, number> = new Map();
+
+/**
+ * Upstream's vtb overflow window (`q`, cfe7c4b3b, as the side panel strip runs it: no own widths, so no edge-tab cut).
+ * When the tabs run past the tablist, the list keeps its scroll snapped to a tab start and moves it only as far as
+ * the shown tab needs: a shown tab past the end brings its end into view at the first tab start that allows, one
+ * wider than the strip lines its end up with the strip's end. Every tab not wholly inside the window goes to the More
+ * tabs menu, except the shown tab, and the spare px between the last tab left and the strip's end (never as much as
+ * the next tab's width) is shared out among the tabs left.
+ */
+export function overflowWindow({spans, active, width, overflowRoom, scrolled}: OverflowInput): OverflowLayout
 {
 	const last = spans.at(-1);
-	if (last === undefined || last.end <= width + 1)
+	if (last === undefined || last.end <= width + overflowRoom + 1)
 		return {
 			scroll: 0,
 			hidden: [],
+			stretch: NO_STRETCH,
 		};
+	// The first tab start that brings `end` into view without passing `before`, else the exact offset.
+	const fit = (end: number, before: number) =>
+	{
+		const least = Math.max(0, Math.ceil(end - width));
+		const first = spans.find((span) => span.start >= least && span.start <= before);
+		return first === undefined ? least : Math.round(first.start);
+	};
+	let scroll = 0;
+	let laidBefore = 0;
+	for (const span of spans)
+	{
+		if (span.start + laidBefore <= scrolled + 1) scroll = Math.round(span.start);
+		laidBefore += span.own;
+	}
+	scroll = Math.min(scroll, fit(last.end, last.end));
 	const shown = spans.find((span) => span.id === active);
-	const first =
-		shown === undefined || shown.end <= width + 1
-			? undefined
-			: (spans.find((span) => span.start <= shown.start && shown.end - span.start <= width) ?? shown);
-	const scroll = first?.start ?? 0;
+	if (shown !== undefined && shown.end > scroll + width + 1) scroll = fit(shown.end, shown.start);
+	else if (shown !== undefined && shown.start < scroll - 1)
+		scroll = Math.max(Math.round(shown.start), Math.ceil(shown.end - width));
+	const windowEnd = scroll + width;
+	const pastEnd = (span: TabSpan) => span.end > windowEnd + 1;
+	const before = (span: TabSpan) => span.end <= scroll + 1;
+	const left = spans.filter((span) => span.start >= scroll - 1 && !pastEnd(span));
+	const lastLeft = left.at(-1);
+	const stretch = new Map<PaneKind, number>();
+	if (lastLeft !== undefined)
+	{
+		const next = spans[spans.indexOf(lastLeft) + 1];
+		const spare = Math.min(
+			Math.floor(windowEnd - lastLeft.end),
+			next === undefined ? Infinity : next.end - lastLeft.end - 2,
+		);
+		const each = Math.floor(spare / left.length);
+		const extra = spare - each * left.length;
+		left.forEach((span, index) =>
+		{
+			const px = each + (index < extra ? 1 : 0);
+			if (px > 0) stretch.set(span.id, px);
+		});
+	}
 	return {
-		scroll,
-		hidden: spans
-			.filter((span) => span.id !== active && (span.start < scroll - 1 || span.end > scroll + width + 1))
-			.map((span) => span.id),
+		scroll: scroll + spans.reduce((sum, span) => (before(span) ? sum + span.own : sum), 0),
+		hidden: spans.filter((span) => span.id !== active && (before(span) || pastEnd(span))).map((span) => span.id),
+		stretch: stretch.size > 0 ? stretch : NO_STRETCH,
 	};
 }

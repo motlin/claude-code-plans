@@ -199,28 +199,79 @@ describe("overflowWindow", () =>
 			id: "links",
 			start: 4,
 			end: 124,
+			own: 0,
 		},
 		{
 			id: "terminal",
 			start: 128,
 			end: 248,
+			own: 0,
 		},
 		{
 			id: "files",
 			start: 252,
 			end: 372,
+			own: 0,
 		},
 	] as const;
+	const at = (active: PaneKind, width: number, more: Partial<Parameters<typeof overflowWindow>[0]> = {}) =>
+		overflowWindow(
+			{
+				spans,
+				active,
+				width,
+				overflowRoom: 0,
+				scrolled: 0,
+				...more,
+			},
+		);
 
-	it("hides only the tabs outside the strip, scrolling tab by tab until the shown one fits", () =>
+	it("hides the tabs outside the strip, scrolls tab by tab to keep the shown one in view, and shares the spare width among the tabs left", () =>
 	{
 		expect(
 			{
-				fits: overflowWindow(spans, "links", 400),
-				first: overflowWindow(spans, "links", 260),
-				last: overflowWindow(spans, "files", 260),
-				narrowerThanShown: overflowWindow(spans, "terminal", 100),
-				empty: overflowWindow([], "launcher", 100),
+				fits: at("links", 400),
+				fitsWithoutTheMoreButton: at(
+					"links",
+					260,
+					{
+						overflowRoom: 120,
+					},
+				),
+				first: at("links", 260),
+				last: at("files", 260),
+				keepsTheScroll: at(
+					"terminal",
+					260,
+					{
+						scrolled: 128,
+					},
+				),
+				narrowerThanShown: at("terminal", 100),
+				stretchedBeforeTheWindow: at(
+					"files",
+					260,
+					{
+						spans: spans.map((span) =>
+							span.id === "files"
+								? span
+								:
+									{
+										...span,
+										own: 6,
+									},
+						),
+					},
+				),
+				empty: overflowWindow(
+					{
+						spans: [],
+						active: "launcher",
+						width: 100,
+						overflowRoom: 0,
+						scrolled: 0,
+					},
+				),
 			},
 		).toStrictEqual(
 			{
@@ -228,26 +279,61 @@ describe("overflowWindow", () =>
 				{
 					scroll: 0,
 					hidden: [],
+					stretch: new Map(),
+				},
+				fitsWithoutTheMoreButton:
+				{
+					scroll: 0,
+					hidden: [],
+					stretch: new Map(),
 				},
 				first:
 				{
 					scroll: 0,
 					hidden: ["files"],
+					stretch: new Map([
+						["links", 6],
+						["terminal", 6],
+					]),
 				},
 				last:
 				{
 					scroll: 128,
 					hidden: ["links"],
+					stretch: new Map([
+						["terminal", 8],
+						["files", 8],
+					]),
+				},
+				keepsTheScroll:
+				{
+					scroll: 128,
+					hidden: ["links"],
+					stretch: new Map([
+						["terminal", 8],
+						["files", 8],
+					]),
 				},
 				narrowerThanShown:
 				{
-					scroll: 128,
+					scroll: 148,
 					hidden: ["links", "files"],
+					stretch: new Map(),
+				},
+				stretchedBeforeTheWindow:
+				{
+					scroll: 134,
+					hidden: ["links"],
+					stretch: new Map([
+						["terminal", 8],
+						["files", 8],
+					]),
 				},
 				empty:
 				{
 					scroll: 0,
 					hidden: [],
+					stretch: new Map(),
 				},
 			},
 		);
@@ -748,136 +834,163 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("moves the tabs that do not fit the strip into upstream's More tabs menu, keeping the shown tab in view", async () =>
-	{
-		registerKinds("links", "terminal", "files");
-		// Upstream's vtb geometry: 120px pills 4px apart in a 260px tablist, so only two of three fit.
-		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement)
+	it.each(["ltr", "rtl"] as const)(
+		"moves the tabs that do not fit the strip into upstream's More tabs menu, keeping the shown tab in view and sharing the spare width (%s)",
+		async (direction) =>
 		{
-			return this.dataset["vtbId"] === undefined ? 0 : 120;
-		});
-		vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement)
-		{
-			const parent = this.parentElement;
-			return this.dataset["vtbId"] === undefined || parent === null
-				? 0
-				: 4 + [...parent.children].indexOf(this) * 124;
-		});
-		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement)
-		{
-			return this.getAttribute("role") === "tablist" ? 260 : 0;
-		});
-		renderControls();
-		for (const kind of ["links", "terminal"])
-		{
+			registerKinds("links", "terminal", "files");
+			// Upstream's vtb geometry: 120px pills 4px apart in a 260px tablist, so only two of three fit; a tab's
+			// stretch widens it, and an RTL list lays the tabs out from its right edge.
+			const widthOf = (box: Element) => 120 + (Number(box.getAttribute("data-vtb-stretch")) || 0);
+			vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement)
+			{
+				return this.dataset["vtbId"] === undefined ? 0 : widthOf(this);
+			});
+			vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement)
+			{
+				const parent = this.parentElement;
+				if (this.dataset["vtbId"] === undefined || parent === null) return 0;
+				const siblings = [...parent.children].filter((box) => box.hasAttribute("data-vtb-id"));
+				const start =
+					4 + siblings.slice(0, siblings.indexOf(this)).reduce((sum, box) => sum + widthOf(box) + 4, 0);
+				return parent.style.direction === "rtl" ? 260 - start - widthOf(this) : start;
+			});
+			vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement)
+			{
+				return this.getAttribute("role") === "tablist" ? 260 : 0;
+			});
+			renderControls();
+			for (const kind of ["links", "terminal"])
+			{
+				fireEvent.click(
+					screen.getByRole(
+						"button",
+						{
+							name: `Toggle ${kind}`,
+						},
+					),
+				);
+				await settle();
+				const list = document.querySelector<HTMLElement>('[role="tablist"]');
+				if (list !== null) list.style.direction = direction;
+			}
+			const add = addButton();
+			if (add === undefined) throw new Error("no + button");
+			fireEvent.click(add);
+			await settle();
 			fireEvent.click(
 				screen.getByRole(
-					"button",
+					"menuitem",
 					{
-						name: `Toggle ${kind}`,
+						name: "Files",
 					},
 				),
 			);
 			await settle();
-		}
-		const add = addButton();
-		if (add === undefined) throw new Error("no + button");
-		fireEvent.click(add);
-		await settle();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
+			const hiddenTabs = () =>
+				[...document.querySelectorAll("[data-vtb-hidden]")].map((box) => box.getAttribute("data-vtb-id"));
+			const stretched = () =>
+				[...document.querySelectorAll<HTMLElement>("[data-vtb-stretch]")].map((box) => [
+					box.dataset["vtbId"],
+					box.dataset["vtbStretch"],
+					box.style.minWidth,
+				]);
+			const more = () =>
+				screen.queryByRole(
+					"button",
+					{
+						name: "More tabs",
+					},
+				);
+			const openMore = async () =>
+			{
+				const trigger = more();
+				if (trigger === null) throw new Error("no More tabs button");
+				fireEvent.click(trigger);
+				await settle();
+				return screen.getAllByRole("menuitem");
+			};
+			const atEnd =
+			{
+				hidden: hiddenTabs(),
+				stretched: stretched(),
+				menu: (await openMore()).map((row) => row.textContent),
+			};
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name: "links",
+					},
+				),
+			);
+			await settle();
+			const picked =
+			{
+				tabs: stripTabs(),
+				hidden: hiddenTabs(),
+				stretched: stretched(),
+			};
+			const [row] = await openMore();
+			if (row === undefined) throw new Error("no More tabs row");
+			fireEvent.keyDown(
+				row,
 				{
-					name: "Files",
-				},
-			),
-		);
-		await settle();
-		const hiddenTabs = () =>
-			[...document.querySelectorAll("[data-vtb-hidden]")].map((box) => box.getAttribute("data-vtb-id"));
-		const more = () =>
-			screen.queryByRole(
-				"button",
-				{
-					name: "More tabs",
+					key: "Delete",
 				},
 			);
-		const openMore = async () =>
-		{
-			const trigger = more();
-			if (trigger === null) throw new Error("no More tabs button");
-			fireEvent.click(trigger);
 			await settle();
-			return screen.getAllByRole("menuitem");
-		};
-		const atEnd =
-		{
-			hidden: hiddenTabs(),
-			menu: (await openMore()).map((row) => row.textContent),
-		};
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "links",
-				},
-			),
-		);
-		await settle();
-		const picked =
-		{
-			tabs: stripTabs(),
-			hidden: hiddenTabs(),
-		};
-		const [row] = await openMore();
-		if (row === undefined) throw new Error("no More tabs row");
-		fireEvent.keyDown(
-			row,
-			{
-				key: "Delete",
-			},
-		);
-		await settle();
 
-		expect(
-			{
-				atEnd,
-				picked,
-				closed:
+			expect(
 				{
-					tabs: stripTabs(),
-					hidden: hiddenTabs(),
-					more: more(),
+					atEnd,
+					picked,
+					closed:
+					{
+						tabs: stripTabs(),
+						hidden: hiddenTabs(),
+						stretched: stretched(),
+						more: more(),
+					},
 				},
-			},
-		).toStrictEqual(
-			{
-				atEnd:
+			).toStrictEqual(
 				{
-					hidden: ["links"],
-					menu: ["links"],
+					atEnd:
+					{
+						hidden: ["links"],
+						stretched: [
+							["terminal", "8", "128px"],
+							["files", "8", "128px"],
+						],
+						menu: ["links"],
+					},
+					picked:
+					{
+						tabs: [
+							["links", true],
+							["terminal", false],
+							["files", false],
+						],
+						hidden: ["files"],
+						stretched: [
+							["links", "8", "128px"],
+							["terminal", "8", "128px"],
+						],
+					},
+					closed:
+					{
+						tabs: [
+							["links", true],
+							["terminal", false],
+						],
+						hidden: [],
+						stretched: [],
+						more: null,
+					},
 				},
-				picked:
-				{
-					tabs: [
-						["links", true],
-						["terminal", false],
-						["files", false],
-					],
-					hidden: ["files"],
-				},
-				closed:
-				{
-					tabs: [
-						["links", true],
-						["terminal", false],
-					],
-					hidden: [],
-					more: null,
-				},
-			},
-		);
-	});
+			);
+		},
+	);
 
 	it("offers Side chat after Files and Expand chat last, each closing the launcher before it runs", async () =>
 	{
