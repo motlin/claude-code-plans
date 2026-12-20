@@ -119,16 +119,13 @@ describe("upstream pane overlay CSS (shared-41 oU/iT/FG, shared-18 Z8, ca67f2c9d
 			"@keyframes tiles-overlay-clip",
 			"@keyframes tiles-overlay-enter-rtl",
 		].map((name) => withoutComments(css.slice(css.indexOf(name), blockEnd(css, css.indexOf(name)) + 1)));
-		const reduced = css.slice(css.indexOf("/* Upstream ca67f2c9d: no overlay motion */"));
+		const reduced = css.slice(css.indexOf("/* Upstream ca67f2c9d / cd8676ab7: no overlay motion"));
 
 		expect(
 			{
 				keyframes: keyframes.map((block) => block.replace(/\s+/g, " ")),
 				shell: ruleDeclarations(reduced, ".tiles-shell"),
-				animations: ruleDeclarations(
-					reduced,
-					'.tiles-overlay-shell,\n\t.tiles-under-overlay,\n\t:root[dir="rtl"] .tiles-overlay-shell:dir(rtl)',
-				),
+				setting: ruleDeclarations(reduced, '[data-reduce-motion="true"] .tiles-shell'),
 			},
 		).toStrictEqual(
 			{
@@ -140,10 +137,12 @@ describe("upstream pane overlay CSS (shared-41 oU/iT/FG, shared-18 Z8, ca67f2c9d
 				shell:
 				{
 					"--tile-overlay-duration": "0s",
+					animation: "none !important",
 				},
-				animations:
+				setting:
 				{
-					animation: "none",
+					"--tile-overlay-duration": "0s",
+					animation: "none !important",
 				},
 			},
 		);
