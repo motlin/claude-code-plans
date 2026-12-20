@@ -191,7 +191,7 @@ describe("sidePanelItems", () =>
 	});
 });
 
-/** Opens a pane as its own tile, the way its shortcut does. */
+/** Opens a pane as its own tile, the way an in-transcript opener does. */
 function OpenAsTile({kind}: {kind: PaneKind})
 {
 	const host = usePaneHost();
@@ -204,6 +204,23 @@ function OpenAsTile({kind}: {kind: PaneKind})
 			}}
 		>
 			{`Open ${kind} tile`}
+		</button>
+	);
+}
+
+/** Toggles a pane the way its shortcut (⇧⌘F, ⌃`) and the palette's toggle do. */
+function TogglePane({kind}: {kind: PaneKind})
+{
+	const host = usePaneHost();
+	return (
+		<button
+			type="button"
+			onClick={() =>
+			{
+				host.togglePane(kind);
+			}}
+		>
+			{`Toggle ${kind}`}
 		</button>
 	);
 }
@@ -222,6 +239,8 @@ function renderControls(
 			<TileHost sessionId="side-panel">
 				<SessionPaneControls facts={facts} {...actions} />
 				<OpenAsTile kind="links" />
+				<TogglePane kind="links" />
+				<TogglePane kind="terminal" />
 			</TileHost>
 		</SettingsProvider>,
 	);
@@ -233,6 +252,31 @@ function stripTabs(): Array<[string, boolean]>
 	return screen
 		.queryAllByRole("tab")
 		.map((tab): [string, boolean] => [tab.textContent, tab.getAttribute("aria-selected") === "true"]);
+}
+
+/** The strip's ARIA shape: the tablist's children, each tab's focus stop and set position, and each X. */
+function stripStructure(): unknown
+{
+	const tablist = screen.getByRole("tablist");
+	return [...tablist.children].map((box) =>
+	{
+		const tab = box.querySelector("[role=tab]");
+		const close = box.querySelector("button");
+		return {
+			box: [box.getAttribute("role"), box.getAttribute("data-vtb-id")],
+			tab: [
+				tab?.getAttribute("tabindex"),
+				tab?.getAttribute("aria-posinset"),
+				tab?.getAttribute("aria-setsize"),
+				document.getElementById(tab?.getAttribute("aria-describedby") ?? "")?.textContent,
+			],
+			close: [
+				close?.getAttribute("aria-label"),
+				close?.getAttribute("aria-hidden"),
+				close?.getAttribute("tabindex"),
+			],
+		};
+	});
 }
 
 function addButton(): HTMLElement | undefined
@@ -339,6 +383,7 @@ describe("SessionPaneControls", () =>
 			focused: document.activeElement === toggle,
 			regions: regions(),
 			tabs: stripTabs(),
+			structure: stripStructure(),
 			add: addButton()?.getAttribute("aria-label") ?? null,
 			rows: launcherRows(),
 			announced: announced(),
@@ -362,7 +407,7 @@ describe("SessionPaneControls", () =>
 			{
 				closed:
 				{
-					buttons: ["Side panel", null],
+					buttons: ["Side panel", null, null, null],
 					expanded: "false",
 				},
 				announcedBefore: "",
@@ -375,6 +420,13 @@ describe("SessionPaneControls", () =>
 					focused: true,
 					regions: ["Side panel"],
 					tabs: [["Open a view", true]],
+					structure: [
+						{
+							box: ["presentation", "launcher"],
+							tab: ["0", "1", "1", "Press Delete or Backspace to close the tab."],
+							close: ["Close Open a view", "true", "-1"],
+						},
+					],
 					add: "Open a view",
 					rows: [
 						["Changes", null],
@@ -416,6 +468,10 @@ describe("SessionPaneControls", () =>
 			expanded: sidePanelToggle().getAttribute("aria-expanded"),
 			regions: regions(),
 		};
+		// The hidden panel's tabs outlast a reload too.
+		cleanup();
+		renderControls();
+		await settle();
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		const reshown = stripTabs();
@@ -440,24 +496,38 @@ describe("SessionPaneControls", () =>
 			addDisabled: addButton()?.hasAttribute("disabled") ?? null,
 			body: screen.queryByText("terminal pane body") !== null,
 		};
-		fireEvent.click(
+		// A reload restores the panel with its tabs, as upstream's `sidePanelBySession` does.
+		cleanup();
+		renderControls();
+		await settle();
+		const reloaded =
+		{
+			tabs: stripTabs(),
+			body: screen.queryByText("terminal pane body") !== null,
+		};
+		fireEvent.keyDown(
 			screen.getByRole(
-				"button",
+				"tab",
 				{
-					name: "Close terminal",
+					name: "terminal",
 				},
 			),
+			{
+				key: "Delete",
+			},
 		);
 		await settle();
-		const afterClose = stripTabs();
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Close links",
-				},
-			),
-		);
+		await nextFrame();
+		const afterClose =
+		{
+			tabs: stripTabs(),
+			focused: document.activeElement?.textContent,
+		};
+		// The X stays clickable though it is out of the accessibility tree.
+		fireEvent.click(screen.getByLabelText("Close links"));
+		await settle();
+		cleanup();
+		renderControls();
 		await settle();
 
 		expect(
@@ -467,6 +537,7 @@ describe("SessionPaneControls", () =>
 				reshown,
 				menu,
 				added,
+				reloaded,
 				afterClose,
 				closedLast:
 				{
@@ -500,7 +571,19 @@ describe("SessionPaneControls", () =>
 					addDisabled: true,
 					body: true,
 				},
-				afterClose: [["links", true]],
+				reloaded:
+				{
+					tabs: [
+						["links", false],
+						["terminal", true],
+					],
+					body: true,
+				},
+				afterClose:
+				{
+					tabs: [["links", true]],
+					focused: "links",
+				},
 				closedLast:
 				{
 					expanded: "false",
@@ -510,7 +593,7 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("only focuses a pane that already has its own tile, closing the launcher tab", async () =>
+	it("only focuses a pane that already has its own tile, closing the launcher tab, and opens a closed pane's toggle as a tab", async () =>
 	{
 		registerKinds("links", "terminal");
 		renderControls();
@@ -528,18 +611,76 @@ describe("SessionPaneControls", () =>
 		const beside = regions();
 		pick("Links");
 		await settle();
+		const repicked = regions();
+		const toggle = async (kind: PaneKind) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: `Toggle ${kind}`,
+					},
+				),
+			);
+			await settle();
+			return {
+				regions: regions(),
+				tabs: stripTabs(),
+			};
+		};
+		// A tile's toggle still closes the tile; a closed pane's toggle opens it as a side panel tab, as upstream's
+		// `toggleSidePane` does, bringing up a tab behind another and closing the shown one.
+		const toggles = [
+			await toggle("links"),
+			await toggle("terminal"),
+			await toggle("links"),
+			await toggle("terminal"),
+			await toggle("terminal"),
+			await toggle("links"),
+		];
 
 		expect(
 			{
 				beside,
-				repicked: regions(),
-				expanded: sidePanelToggle().getAttribute("aria-expanded"),
+				repicked,
+				toggles,
 			},
 		).toStrictEqual(
 			{
 				beside: ["links", "Side panel"],
 				repicked: ["links"],
-				expanded: "false",
+				toggles: [
+					{
+						regions: [],
+						tabs: [],
+					},
+					{
+						regions: ["Side panel"],
+						tabs: [["terminal", true]],
+					},
+					{
+						regions: ["Side panel"],
+						tabs: [
+							["terminal", false],
+							["links", true],
+						],
+					},
+					{
+						regions: ["Side panel"],
+						tabs: [
+							["terminal", true],
+							["links", false],
+						],
+					},
+					{
+						regions: ["Side panel"],
+						tabs: [["links", true]],
+					},
+					{
+						regions: [],
+						tabs: [],
+					},
+				],
 			},
 		);
 	});

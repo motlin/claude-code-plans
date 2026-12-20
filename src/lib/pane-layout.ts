@@ -206,6 +206,19 @@ const ChangesScopeSchema = z.string().refine((value) => parseDiffScope(value) !=
  * Files pane's open tabs (upstream's `fileTabsBySession`) and the agent the
  * Subagent pane is focused on.
  */
+/**
+ * The side panel's tabs (see side-panel-tabs.ts), stored per session beside the tile layout as upstream keeps
+ * `sidePanelBySession` beside `tileLayoutBySession` in `epitaxy.sidePaneStore.v1` (c03935b01, 2026-12-19 crawl).
+ */
+export const SidePanelTabsSchema = z.strictObject(
+	{
+		tabs: z.array(PaneKindSchema).readonly(),
+		launcher: z.boolean(),
+		active: PaneKindSchema,
+		hidden: z.boolean(),
+	},
+);
+
 const PaneLayoutEntrySchema = z
 	.strictObject(
 		{
@@ -213,6 +226,7 @@ const PaneLayoutEntrySchema = z
 			changesScope: ChangesScopeSchema.optional(),
 			fileTabs: FileTabsStateSchema.optional(),
 			subagentId: z.string().min(1).optional(),
+			sidePanel: SidePanelTabsSchema.optional(),
 		},
 	)
 	.superRefine(checkLayout);
@@ -1765,6 +1779,9 @@ export function savePaneLayout(
 			// Closing the Files pane discards the session's tabs, as upstream does.
 			if (entry?.fileTabs !== undefined && isOpen(state, "files")) next.fileTabs = entry.fileTabs;
 			if (entry?.subagentId !== undefined && isOpen(state, "subagents")) next.subagentId = entry.subagentId;
+			// The side panel keeps its tabs while it is open, or hidden by its toggle.
+			if (entry?.sidePanel !== undefined && (isOpen(state, "launcher") || entry.sidePanel.hidden))
+				next.sidePanel = entry.sidePanel;
 			return next;
 		});
 	}
@@ -1833,6 +1850,48 @@ export function saveFileTabs(
 	catch
 	{
 		// localStorage can be denied even when window exists; tab persistence is best-effort.
+	}
+}
+
+/** The session's side panel tabs, or null when it has none to restore. */
+export function loadSidePanelTabs(
+	sessionId: string,
+	storage: Storage | null = browserStorage(),
+): z.infer<typeof SidePanelTabsSchema> | null
+{
+	try
+	{
+		return (storage && readStore(storage)?.[sessionId]?.sidePanel) ?? null;
+	}
+	catch
+	{
+		return null;
+	}
+}
+
+export function saveSidePanelTabs(
+	sessionId: string,
+	tabs: z.infer<typeof SidePanelTabsSchema> | null,
+	storage: Storage | null = browserStorage(),
+): void
+{
+	if (!storage) return;
+	try
+	{
+		writeEntry(sessionId, storage, (entry) =>
+		{
+			const next: PaneLayoutEntry =
+			{
+				...(entry ?? defaultPaneLayout()),
+			};
+			if (tabs === null) delete next.sidePanel;
+			else next.sidePanel = tabs;
+			return next;
+		});
+	}
+	catch
+	{
+		// localStorage can be denied even when window exists; side panel persistence is best-effort.
 	}
 }
 

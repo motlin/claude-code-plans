@@ -46,6 +46,7 @@ import
 	leftEdgeTiles,
 	loadLastPaneFlex,
 	loadPaneLayout,
+	loadSidePanelTabs,
 	minTileSize,
 	openPane,
 	overlayTile,
@@ -56,6 +57,7 @@ import
 	resolveTileLayout,
 	saveLastPaneFlex,
 	savePaneLayout,
+	saveSidePanelTabs,
 	settleOverlay,
 	syncOverlayPaneFlex,
 	tileFloor,
@@ -95,9 +97,11 @@ import {usePhoneSheet} from "../../lib/use-phone-sheet";
 import {announce} from "../../lib/live-announcer";
 import
 {
+	addTab,
 	closeTab,
 	hideSidePanel,
 	pickTab,
+	registeredTabs,
 	selectTab,
 	showSidePanel,
 	type SidePanelTabs,
@@ -2417,24 +2421,36 @@ export function TileHost({
 		],
 	);
 
-	// Upstream bcb2865eb1's side panel group: the `launcher` tile's tabs, kept per session while the toggle hides it.
+	// Upstream bcb2865eb1's side panel group: the `launcher` tile's tabs, kept per session while the toggle hides it
+	// and stored beside the session's tile layout, so a reload brings the panel back with its tabs.
 	const [sideState, setSideState] = useState<
 	{
 		sessionId: string | null;
 		tabs: SidePanelTabs | null;
 	}>(
 		{
-			sessionId,
+			sessionId: null,
 			tabs: null,
 		},
 	);
+	useEffect(() =>
+	{
+		setSideState(
+			{
+				sessionId,
+				tabs: sessionId === null ? null : loadSidePanelTabs(sessionId),
+			},
+		);
+	}, [sessionId]);
 	const sideShown = openKinds.includes("launcher");
 	const storedSide = sideState.sessionId === sessionId ? sideState.tabs : null;
 	// A panel closed other than by the toggle (its Close button, ⌘\) loses its tabs.
-	const side = useMemo(
-		() => (sideShown ? (storedSide ?? withLauncherTab(null)) : storedSide?.hidden === true ? storedSide : null),
-		[sideShown, storedSide],
-	);
+	const side = useMemo(() =>
+	{
+		const kept = storedSide === null ? null : registeredTabs(storedSide, (kind) => definitions.has(kind));
+		if (sideShown) return kept ?? withLauncherTab(null);
+		return kept?.hidden === true ? kept : null;
+	}, [sideShown, storedSide, definitions]);
 	const setSide = useCallback(
 		(tabs: SidePanelTabs | null) =>
 		{
@@ -2444,6 +2460,7 @@ export function TileHost({
 					tabs,
 				},
 			);
+			if (sessionId !== null) saveSidePanelTabs(sessionId, tabs);
 		},
 		[sessionId],
 	);
@@ -2497,6 +2514,10 @@ export function TileHost({
 			addLauncherTab: () =>
 			{
 				showWith(withLauncherTab(side));
+			},
+			addTab: (kind) =>
+			{
+				showWith(addTab(side, kind));
 			},
 			selectTab: (tab) =>
 			{
@@ -2553,15 +2574,22 @@ export function TileHost({
 				}
 				if (sideTabOpen(kind))
 				{
-					if (sideShown) sidePanel.closeTab(kind);
+					// Upstream `toggleSidePane`: the shown tab closes, a tab behind another or in a hidden panel comes up.
+					if (sideShown && side?.active === kind) sidePanel.closeTab(kind);
 					else sidePanel.selectTab(kind);
+					return;
+				}
+				// A closed pane's toggle (its shortcut, the palette) opens it as a side panel tab, as upstream's does.
+				if (!openKinds.includes(kind) && definitions.has("launcher"))
+				{
+					sidePanel.addTab(kind);
 					return;
 				}
 				const widthPx = fitWidth();
 				update((state) => togglePane(state, kind, openWithMemory(kind, widthPx)));
 			},
 		}),
-		[layout, openKinds, update, fitWidth, sideShown, sideTabOpen, sidePanel],
+		[layout, openKinds, update, fitWidth, sideShown, sideTabOpen, sidePanel, side, definitions],
 	);
 
 	useShortcut("close_pane", () =>

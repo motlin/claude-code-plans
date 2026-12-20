@@ -1,4 +1,6 @@
-import type {PaneKind} from "./pane-layout";
+import type {z} from "zod";
+
+import type {PaneKind, SidePanelTabsSchema} from "./pane-layout";
 
 /**
  * Upstream bcb2865eb1's side panel group: one tile whose strip holds pane tabs, then the closable launcher tab
@@ -6,13 +8,7 @@ import type {PaneKind} from "./pane-layout";
  * `hidden` marks a panel the Side panel toggle hid (upstream `toggleSidePanel`), which keeps its tabs for the
  * next show; a panel closed any other way is gone.
  */
-export interface SidePanelTabs
-{
-	tabs: readonly PaneKind[];
-	launcher: boolean;
-	active: PaneKind;
-	hidden: boolean;
-}
+export type SidePanelTabs = z.infer<typeof SidePanelTabsSchema>;
 
 /** The strip order: pane tabs, then the launcher tab last (upstream appends `{id: "launcher"}`). */
 export function stripTabs(side: SidePanelTabs): PaneKind[]
@@ -43,6 +39,38 @@ export function pickTab(side: SidePanelTabs | null, kind: PaneKind): SidePanelTa
 		launcher: base.launcher && base.active !== "launcher",
 		active: kind,
 		hidden: false,
+	};
+}
+
+/**
+ * Upstream `toggleSidePane` opens a closed pane as a tile, and every tile outside an arrangement is a side panel
+ * tab (`Xn`, c5c731b2f): a pane shortcut adds its pane as the shown tab and leaves the launcher tab in place.
+ */
+export function addTab(side: SidePanelTabs | null, kind: PaneKind): SidePanelTabs
+{
+	return {
+		tabs: side === null || side.tabs.includes(kind) ? (side?.tabs ?? [kind]) : [...side.tabs, kind],
+		launcher: side?.launcher ?? false,
+		active: kind,
+		hidden: false,
+	};
+}
+
+/**
+ * The tabs whose panes are registered, as upstream's `Xn` keeps only tabs with a tile: a stored tab whose pane
+ * the session no longer offers drops out, and the shown tab falls back to the last tab, else the launcher. Null
+ * once nothing is left.
+ */
+export function registeredTabs(side: SidePanelTabs, has: (kind: PaneKind) => boolean): SidePanelTabs | null
+{
+	const tabs = side.tabs.filter((kind) => kind !== "launcher" && has(kind));
+	if (tabs.length === side.tabs.length) return side;
+	if (tabs.length === 0 && !side.launcher) return null;
+	const kept = side.active === "launcher" ? side.launcher : tabs.includes(side.active);
+	return {
+		...side,
+		tabs,
+		active: kept ? side.active : (tabs.at(-1) ?? "launcher"),
 	};
 }
 

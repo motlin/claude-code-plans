@@ -276,9 +276,10 @@ describe("session page chrome toggle shortcut", () =>
 		const afterCmdShiftF =
 		{
 			...chromeState(),
+			// ⌘⇧F opens Files as a side panel tab, as upstream's toggle does.
 			filesPane:
 				screen.queryByRole(
-					"region",
+					"tabpanel",
 					{
 						name: "Files",
 					},

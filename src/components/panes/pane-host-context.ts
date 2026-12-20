@@ -38,6 +38,8 @@ export interface SidePanelApi
 	openTab: (kind: PaneKind) => void;
 	/** Upstream `addSidePanelLauncherTab`. */
 	addLauncherTab: () => void;
+	/** Opens `kind` as the shown tab, keeping the launcher tab; how a closed pane's toggle opens it. */
+	addTab: (kind: PaneKind) => void;
 	selectTab: (tab: PaneKind) => void;
 	/** Closing the last tab closes the panel. */
 	closeTab: (tab: PaneKind) => void;

@@ -66,18 +66,23 @@ class FakeObserver
 
 const SESSION_ID = "terminal-pane-session";
 
-/** Stand-in for the side panel launcher's Terminal row, so tests can toggle the pane and read its state in one click. */
+/**
+ * Toggles the Terminal pane as its own tile and reads its state in one click. A toggle shortcut would open it as a
+ * side panel tab, whose strip would sit beside the terminal's own tabs.
+ */
 function TestTerminalToggle()
 {
 	const host = usePaneHost();
+	const open = host.isOpen("terminal");
 	return (
 		<button
 			type="button"
 			aria-label="Terminal"
-			aria-pressed={host.isOpen("terminal")}
+			aria-pressed={open}
 			onClick={() =>
 			{
-				host.togglePane("terminal");
+				if (open) host.closePane("terminal");
+				else host.openPane("terminal");
 			}}
 		/>
 	);

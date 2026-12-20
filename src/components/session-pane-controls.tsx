@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useRef, type ReactNode} from "react";
+import {type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef} from "react";
 import {X} from "lucide-react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
@@ -148,11 +148,38 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 const LAUNCHER_TAB_LABEL = "Open a view";
 
 const TAB_CLASS =
-	"flex h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary focus-visible:outline-hidden focus-visible:shadow-focus";
+	"flex h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary outline-none hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
+
+const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
+
+/**
+ * Upstream code-pack-65247's `tabs-row` container rules (`_twoTabs`…`_fiveOrMoreTabs`): once the strip is narrower
+ * than its tab count allows, each tab drops its lead icon (`[data-vtb-lead]`) so the labels keep the room.
+ */
+function leadFitClass(count: number): string
+{
+	if (count <= 1) return "";
+	if (count === 2) return "@max-[16rem]/tabs-row:[&_[data-vtb-lead]]:hidden";
+	if (count === 3) return "@max-[23rem]/tabs-row:[&_[data-vtb-lead]]:hidden";
+	if (count === 4) return "@max-[30rem]/tabs-row:[&_[data-vtb-lead]]:hidden";
+	return "@max-[37rem]/tabs-row:[&_[data-vtb-lead]]:hidden";
+}
+
+/** Where each tab-walking key moves focus from tab `index` of `count`. */
+const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => number>> =
+{
+	ArrowRight: (index, count) => (index + 1) % count,
+	ArrowLeft: (index, count) => (index - 1 + count) % count,
+	Home: () => 0,
+	End: (_index, count) => count - 1,
+};
 
 /**
  * Upstream c3afa59a6's side panel strip: a tab per pane, the closable launcher tab ("Open a view", Globe) last,
  * then the + button whose menu (`vS`) lists the panes and Side chat not yet open ("Every view is open" at the cap).
+ * Each tab is upstream's vertical tab bar pill: a presentational `[data-vtb-id]` box holding the `role=tab` and an
+ * X kept out of the tab order and the accessibility tree, so the tablist owns only tabs; Delete or Backspace
+ * closes from the keyboard (the side chat strip's shape).
  */
 function SidePanelStrip({
 	panel,
@@ -174,39 +201,102 @@ function SidePanelStrip({
 	const offersSideChat = onOpenSideChat !== undefined && !host.isOpen("side-chat");
 	const capped = closed.length === 0 && !offersSideChat;
 	const addLabel = capped ? "Every view is open" : LAUNCHER_TAB_LABEL;
+	const hintId = useId();
+	const stripRef = useRef<HTMLDivElement>(null);
+	const strip = stripTabs(panel);
+	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off).
+	const focusShownTab = () =>
+	{
+		requestAnimationFrame(() =>
+		{
+			stripRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(
+				{
+					preventScroll: true,
+				},
+			);
+		});
+	};
+	// Upstream's vertical tab bar keys: arrows, Home and End walk the tabs; Delete or Backspace closes the focused one.
+	const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number) =>
+	{
+		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		const target = TAB_KEY_STEPS[event.key]?.(index, strip.length);
+		const tab = strip[index];
+		if (tab === undefined) return;
+		if (target !== undefined)
+		{
+			event.preventDefault();
+			const next = strip[target];
+			if (next !== undefined) side.selectTab(next);
+		}
+		else if (event.key === "Enter" || event.key === " ")
+		{
+			event.preventDefault();
+			side.selectTab(tab);
+		}
+		else if (event.key === "Delete" || event.key === "Backspace")
+		{
+			event.preventDefault();
+			if (event.repeat) return;
+			side.closeTab(tab);
+		}
+		else return;
+		focusShownTab();
+	};
 	return (
-		<div className="flex min-w-0 flex-1 items-center gap-1">
+		<div
+			ref={stripRef}
+			data-side-panel-strip=""
+			className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1"
+		>
 			<div
 				role="tablist"
 				aria-label="Side panel tabs"
-				className="flex min-w-0 items-center gap-1 overflow-hidden"
+				className={`flex min-w-0 items-center gap-1 overflow-hidden ${leadFitClass(strip.length)}`}
 			>
-				{stripTabs(panel).map((tab) =>
+				{strip.map((tab, index) =>
 				{
 					const label = tab === "launcher" ? LAUNCHER_TAB_LABEL : (definitions.get(tab)?.title ?? tab);
 					const Glyph = tab === "launcher" ? ICON_GLYPHS.Globe : icons.get(tab);
+					const selected = panel.active === tab;
 					return (
-						<span
+						<div
 							key={tab}
 							role="presentation"
-							data-side-panel-tab={tab}
-							className="flex min-w-0 items-center"
+							data-vtb-id={tab}
+							data-selected={selected ? "true" : undefined}
+							className="group/tab flex min-w-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus"
 						>
-							<button
-								type="button"
+							<div
 								role="tab"
-								aria-selected={panel.active === tab}
+								tabIndex={selected ? 0 : -1}
+								aria-selected={selected}
+								aria-posinset={index + 1}
+								aria-setsize={strip.length}
+								aria-describedby={hintId}
 								onClick={() =>
 								{
 									side.selectTab(tab);
 								}}
+								onKeyDown={(event) =>
+								{
+									onTabKeyDown(event, index);
+								}}
 								className={TAB_CLASS}
 							>
-								{Glyph !== undefined && <Glyph aria-hidden="true" className="size-4 shrink-0" />}
-								<span className="min-w-0 truncate">{label}</span>
-							</button>
+								{Glyph !== undefined && (
+									<span data-vtb-lead="" className="flex shrink-0">
+										<Glyph aria-hidden="true" className="size-4 shrink-0" />
+									</span>
+								)}
+								<span data-vtb-label="true" className="min-w-0 truncate">
+									{label}
+								</span>
+							</div>
 							<button
 								type="button"
+								tabIndex={-1}
+								aria-hidden="true"
 								aria-label={`Close ${label}`}
 								onClick={() =>
 								{
@@ -216,10 +306,13 @@ function SidePanelStrip({
 							>
 								<X aria-hidden="true" className="size-3.5" />
 							</button>
-						</span>
+						</div>
 					);
 				})}
 			</div>
+			<span id={hintId} className="sr-only">
+				{CLOSE_HINT}
+			</span>
 			<Menu>
 				<Tooltip content={addLabel} side="bottom">
 					<MenuTrigger aria-label={addLabel} disabled={capped} className={PANE_HEADER_ICON_BUTTON_CLASS}>
