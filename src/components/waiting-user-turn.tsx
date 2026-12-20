@@ -7,9 +7,8 @@ import {messageHeading} from "../lib/transcript-action-targets";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {WaitingMessageActions} from "./message-actions";
 import {Spinner} from "./ui/spinner";
+import {PendingPromptBody} from "./message-excerpt-tiles";
 import {USER_MESSAGE_CLASS} from "./user-bubble";
-import {UserBubbleBox} from "./user-bubble-box";
-import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
 
 /** How long upstream's row announces "read" after Claude picks it up (`eD`). */
 const READ_ANNOUNCEMENT_MS = 1400;
@@ -158,6 +157,7 @@ export function WaitingUserTurn({
 	onFocusComposer,
 	onCancel,
 	lane = "steer",
+	attachmentsPending = false,
 	...rest
 }: {
 	entryId: string;
@@ -177,6 +177,8 @@ export function WaitingUserTurn({
 	onFocusComposer?: (() => void) | undefined;
 	/** Upstream's "Cancel and edit message": only while the browser holds the text, never once the CLI does. */
 	onCancel?: (() => Promise<void> | void) | undefined;
+	/** The prompt's send to the pane is still in flight, so its attachments strip pulses. */
+	attachmentsPending?: boolean;
 	"data-perf-pending-prompt"?: string;
 })
 {
@@ -193,9 +195,7 @@ export function WaitingUserTurn({
 				{delivered ? (reading ? "read" : "") : waitingStatus}
 			</span>
 			<div className={USER_MESSAGE_CLASS}>
-				<UserBubbleBox>
-					<p className={USER_PARAGRAPH_CLASS}>{text}</p>
-				</UserBubbleBox>
+				<PendingPromptBody prompt={text} pending={attachmentsPending} />
 				<WaitingMessageActions text={text} stacked={!head} hostHasIt={hostHasIt} onCancel={onCancel}>
 					{head && lane !== "parked" && (
 						<SendNowButton onSendNow={onSendNow} onFocusComposer={onFocusComposer} busy={sendNowBusy} />
@@ -262,6 +262,7 @@ export function OptimisticWaitingTurn({
 				entryId="optimistic"
 				text={prompt}
 				head
+				attachmentsPending
 				onSendNow={onSendNow}
 				onFocusComposer={onFocusComposer}
 				data-perf-pending-prompt=""

@@ -1,8 +1,10 @@
-import type {AttachSnippet} from "../lib/attach-markers";
-import type {DiffAnnotation} from "../lib/diff-annotation-markers";
+import {type AttachSnippet, parseAttachSnippets} from "../lib/attach-markers";
+import {type DiffAnnotation, parseDiffAnnotations} from "../lib/diff-annotation-markers";
 import {diffCommentWhere} from "../lib/diff-comments";
 import {CARD_CLASS, CARD_FILL_CLASS} from "./attachment-tile-classes";
 import {ExcerptQuote, HintBadge} from "./excerpt-quote";
+import {UserBubbleBox} from "./user-bubble-box";
+import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
 
 /**
  * Upstream's sent MessageAttachments.Quote tile root: not activatable (no CardLink, no remove button), yet
@@ -16,6 +18,13 @@ const SENT_CARD_BODY_CLASS =
 	"cds-card-body flex min-h-0 flex-1 flex-col self-stretch [gap:inherit] [align-items:inherit] [justify-content:inherit] rounded-[inherit] p-lg";
 
 const NO_ANNOTATIONS: readonly DiffAnnotation[] = [];
+
+/**
+ * Upstream shared-091 `B8`'s pending strip: it pulses while the row's delivery is pending and no tile is still
+ * uploading (local tiles never upload once sent).
+ */
+const PENDING_PULSE_CLASS =
+	"animate-pulse motion-reduce:animate-none motion-reduce:opacity-60 motion-reduce:contrast-more:opacity-80";
 
 const NAME_MAX_CHARS = 60;
 
@@ -53,9 +62,12 @@ function QuoteTile({name, text, badge, hint}: {name: string; text: string; badge
 export function MessageQuoteTiles({
 	snippets,
 	annotations = NO_ANNOTATIONS,
+	pending = false,
 }: {
 	snippets: readonly AttachSnippet[];
 	annotations?: readonly DiffAnnotation[];
+	/** The row's send is still in flight, so the strip pulses. */
+	pending?: boolean;
 })
 {
 	if (snippets.length === 0 && annotations.length === 0) return null;
@@ -64,7 +76,7 @@ export function MessageQuoteTiles({
 			data-cds="MessageAttachments"
 			data-fit="natural"
 			data-find-omitted=""
-			className="flex w-full flex-wrap justify-end gap-xs items-end empty:hidden"
+			className={`flex w-full flex-wrap justify-end gap-xs items-end empty:hidden${pending ? ` ${PENDING_PULSE_CLASS}` : ""}`}
 		>
 			{snippets.map((snippet, index) => (
 				<QuoteTile
@@ -96,6 +108,26 @@ export function MessageQuoteTiles({
 				);
 			})}
 		</div>
+	);
+}
+
+/**
+ * A not-yet-transcribed prompt as the settled row will draw it: the composed `<!-- attach -->` snippets and diff
+ * comments as the MessageAttachments strip, then a bubble of the remaining text (none when nothing remains).
+ */
+export function PendingPromptBody({prompt, pending}: {prompt: string; pending: boolean})
+{
+	const attached = parseAttachSnippets(prompt);
+	const parsed = parseDiffAnnotations(attached.rest);
+	return (
+		<>
+			<MessageQuoteTiles snippets={attached.snippets} annotations={parsed.annotations} pending={pending} />
+			{parsed.rest !== "" && (
+				<UserBubbleBox>
+					<p className={USER_PARAGRAPH_CLASS}>{parsed.rest}</p>
+				</UserBubbleBox>
+			)}
+		</>
 	);
 }
 

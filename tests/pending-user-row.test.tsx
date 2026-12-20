@@ -4,6 +4,59 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FailedUserRow, HeldUserRow, SendingUserRow} from "../src/components/pending-user-row";
+import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, STRIP_CLASS} from "./pending-attachments";
+
+describe("pending rows with composed attachments", () =>
+{
+	it("draw the MessageAttachments strip above the bubble, pulsing only while the send is in flight", () =>
+	{
+		const sending = render(<SendingUserRow prompt={EXCERPT_PROMPT} />).container;
+		const held = render(
+			<HeldUserRow prompt={EXCERPT_PROMPT} reconnecting={false} onWithdraw={vi.fn<() => void>()} />,
+		).container;
+		const failed = render(
+			<FailedUserRow
+				prompt={EXCERPT_PROMPT}
+				sentAt={undefined}
+				onRetry={vi.fn<() => void>()}
+				onDiscard={vi.fn<() => void>()}
+			/>,
+		).container;
+		// The sr-only name, then the quote and its badge.
+		const tile = "const answer = 42;const answer = 42;Excerpt";
+		expect(
+			{
+				sending: excerptStrip(sending),
+				held: excerptStrip(held),
+				failed: excerptStrip(failed),
+			},
+		).toStrictEqual(
+			{
+				sending:
+				{
+					strips: [PULSE_CLASS],
+					tiles: [tile],
+					stripBeforeBubble: true,
+					bubble: "hi",
+				},
+				held:
+				{
+					strips: [STRIP_CLASS],
+					tiles: [tile],
+					stripBeforeBubble: true,
+					bubble: "hi",
+				},
+				failed:
+				{
+					strips: [STRIP_CLASS],
+					tiles: [tile],
+					stripBeforeBubble: true,
+					bubble: "hi",
+				},
+			},
+		);
+	});
+});
 
 afterEach(() =>
 {

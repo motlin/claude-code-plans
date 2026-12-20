@@ -6,9 +6,8 @@ import {shimmerPhaseDelay} from "../lib/shimmer";
 import {ShimmerText} from "./shimmer-text";
 import {Icon} from "./ui/icon";
 import {MESSAGE_ACTIONS_RING} from "./ui/toolbar-focus-ring";
+import {PendingPromptBody} from "./message-excerpt-tiles";
 import {USER_MESSAGE_CLASS} from "./user-bubble";
-import {UserBubbleBox} from "./user-bubble-box";
-import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
 
 /**
  * The prompt whose POST to the live pane is still in flight, drawn like upstream's user row with
@@ -167,9 +166,7 @@ function PendingUserRowShell({
 				data-delivery-status={deliveryStatus}
 			>
 				<div className={USER_MESSAGE_CLASS} data-perf-pending-prompt="">
-					<UserBubbleBox>
-						<p className={USER_PARAGRAPH_CLASS}>{prompt}</p>
-					</UserBubbleBox>
+					<PendingPromptBody prompt={prompt} pending={deliveryStatus === "sending"} />
 					{children}
 				</div>
 			</div>

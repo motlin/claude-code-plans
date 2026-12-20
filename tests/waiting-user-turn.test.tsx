@@ -12,6 +12,7 @@ import
 	WaitingUserTurn,
 } from "../src/components/waiting-user-turn";
 import {PanelsOff} from "./fizzy-lake-off";
+import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS} from "./pending-attachments";
 
 afterEach(() =>
 {
@@ -343,6 +344,19 @@ describe("OptimisticWaitingTurn", () =>
 		const sendNow = container.querySelector("[data-testid=awaiting-turn-send-now]");
 		if (sendNow !== null) fireEvent.click(sendNow);
 		expect(onSendNow.mock.calls).toStrictEqual([[]]);
+	});
+
+	it("draws a composed prompt's excerpt as a pulsing MessageAttachments strip above a bubble of only the typed text", () =>
+	{
+		const {container} = render(<OptimisticWaitingTurn prompt={EXCERPT_PROMPT} onSendNow={undefined} />);
+		expect(excerptStrip(container)).toStrictEqual(
+			{
+				strips: [PULSE_CLASS],
+				tiles: ["const answer = 42;const answer = 42;Excerpt"],
+				stripBeforeBubble: true,
+				bubble: "hi",
+			},
+		);
 	});
 });
 
