@@ -5942,7 +5942,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* Upstream's wide title row (shared-styles, under fizzy-lake panels; gate in src/lib/wide-title-row.ts): the row is a
    pane toolbar tall (33px at the default density, 45px comfortable on a fine pointer). While the header is lifted
-   into it, the vertical dividers' hairline, hit area and accent line start below the row; local draws the hairline
+   into it, the vertical dividers' hairline, hit area, accent line and keyboard focus strip start below the row; local draws the hairline
    as the divider's background, so the background is cut down instead. The short variant drops the pane header rows
    to a .25rem block pad (upstream's `[data-pane-corner-row] > .cds-root[data-density]` is local's toolbar). Unlayered
    so it beats the divider's bg-seam and inset utilities. */
@@ -5973,7 +5973,11 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 [data-cds-fizzy-lake~="panels"]
 	[data-under-wide-title-row]
 	[data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])
-	[data-tile-divider-line]
+	[data-tile-divider-line],
+[data-cds-fizzy-lake~="panels"]
+	[data-under-wide-title-row]
+	[data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])
+	[data-tile-divider-focus]
 {
 	inset-block-start: var(--wide-title-row-h) !important;
 }

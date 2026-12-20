@@ -638,9 +638,59 @@ describe("TileHost", () =>
 
 	it("lights the line-mode divider like upstream: seam hairline, 1px accent line on hover or drag, a 3px full-length pill and focus strip on keyboard focus", () =>
 	{
+		const unregisterFiles = registerPane(
+			"files",
+			{
+				title: "Files",
+				render: () => <p>Files body</p>,
+			},
+		);
+		localStorage.setItem(
+			"ccb.paneLayout.v1",
+			JSON.stringify(
+				{
+					"session-a":
+					{
+						root:
+						{
+							kind: "stack",
+							direction: "row",
+							flex: 1,
+							children: [
+								{
+									kind: "tile",
+									tileId: "chat",
+									flex: 2,
+								},
+								{
+									kind: "stack",
+									direction: "column",
+									flex: 1,
+									children: [
+										{
+											kind: "tile",
+											tileId: "plan",
+											flex: 1,
+										},
+										{
+											kind: "tile",
+											tileId: "files",
+											flex: 1,
+										},
+									],
+								},
+							],
+						},
+						expanded: null,
+						focused: "plan",
+					},
+				},
+			),
+		);
 		renderHost("session-a");
-		openTestPane();
-		const separator = screen.getByRole("separator");
+		const separator = document.querySelector<HTMLElement>("[role=separator][aria-orientation=vertical]");
+		if (separator === null) throw new Error("no vertical divider");
+		const horizontal = document.querySelector("[role=separator][aria-orientation=horizontal]");
 		const classesOf = (element: Element | null | undefined) => element?.className.split(" ") ?? [];
 		const line = classesOf(separator.querySelector("[data-tile-divider-line]"));
 		const focus = classesOf(separator.querySelector("[data-tile-divider-focus]"));
@@ -676,6 +726,12 @@ describe("TileHost", () =>
 				line: line.filter((name) => /opacity|bg-|w-|delay|duration|left|translate|rounded/.test(name)),
 				grip: separator.querySelector("[data-tile-divider-grip]") !== null,
 				focus,
+				horizontal:
+				{
+					divider: classesOf(horizontal).filter((name) => /^(h-px|cursor-|bg-)/.test(name)),
+					line: classesOf(horizontal?.querySelector("[data-tile-divider-line]")),
+					focus: classesOf(horizontal?.querySelector("[data-tile-divider-focus]")),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -725,8 +781,45 @@ describe("TileHost", () =>
 					"w-3",
 					"-translate-x-1/2",
 				],
+				horizontal:
+				{
+					divider: ["h-px", "cursor-row-resize", "bg-border-line"],
+					line: [
+						"pointer-events-none",
+						"absolute",
+						"inset-x-0",
+						"top-1/2",
+						"h-px",
+						"-translate-y-1/2",
+						"group-focus-visible/divider:h-[3px]",
+						"bg-fill-accent",
+						"opacity-0",
+						"transition-opacity",
+						"duration-[60ms]",
+						"delay-[60ms]",
+						"group-hover/divider:opacity-100",
+						"group-data-dragging/divider:opacity-100",
+						"group-data-dragging/divider:delay-0",
+						"group-focus-visible/divider:opacity-100",
+						"group-focus-visible/divider:rounded-full",
+						"group-focus-visible/divider:delay-0",
+					],
+					focus: [
+						"pointer-events-none",
+						"absolute",
+						"hidden",
+						"rounded-full",
+						"shadow-focus",
+						"group-focus-visible/divider:block",
+						"inset-x-0",
+						"top-1/2",
+						"h-3",
+						"-translate-y-1/2",
+					],
+				},
 			},
 		);
+		unregisterFiles();
 	});
 
 	it("defines upstream's seam and border-line colours for light and dark", () =>
@@ -6000,7 +6093,7 @@ describe("TileHost wide title row (upstream shared-20 pv7 / xk Fp, cc43287c9 tFe
 				`${scope} { --wide-title-row-h: calc(var(--cds-h-control) + 2 * var(--cds-toolbar-pad-block, 0.5rem) + var(--cds-toolbar-strip, 0px)); }`,
 				`[data-cds-fizzy-lake~="panels"] [data-under-wide-title-row="short"] [data-pane-corner-row] > [role="toolbar"] { --cds-toolbar-pad-block: calc(0.25rem * var(--cds-rem-scale, 1)); --cds-panel-header-pad-block: calc(0.25rem * var(--cds-rem-scale, 1)); }`,
 				`${divider} { background: linear-gradient(var(--color-seam), var(--color-seam)) 0 var(--wide-title-row-h) / 100% calc(100% - var(--wide-title-row-h)) no-repeat; }`,
-				`${divider}::before, ${divider} [data-tile-divider-line] { inset-block-start: var(--wide-title-row-h) !important; }`,
+				`${divider}::before, ${divider} [data-tile-divider-line], ${divider} [data-tile-divider-focus] { inset-block-start: var(--wide-title-row-h) !important; }`,
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);
 	});
