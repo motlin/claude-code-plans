@@ -2805,22 +2805,30 @@ describe("SessionChat file-param tool row argument", () =>
 	// Upstream labels a partial read with the line range beside the filename
 	// ("Read archive-completed.ts (220-239)"), in its own secondary span, so a
 	// slice is distinguishable from a whole-file read.
+	// Upstream draws it in the row's trailing slot, the one a DiffIndicator fills.
+	const RANGE_SLOT = "inline-flex h-[1lh] min-w-0 shrink-0 items-center text-secondary tabular-nums";
 	const RANGE =
-		"text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary truncate min-w-0";
+		"-my-[0.125em] inline-block max-w-48 overflow-x-clip py-[0.125em] text-ellipsis whitespace-nowrap align-bottom";
 
 	function readRow(input: unknown): [string, string][]
 	{
-		return toolRowLabelSpans(
-			renderTranscript(
-				toolCallRecords([
-					{
-						id: "t1",
-						name: "Read",
-						input,
-					},
-				]),
-			),
+		const html = renderTranscript(
+			toolCallRecords([
+				{
+					id: "t1",
+					name: "Read",
+					input,
+				},
+			]),
 		);
+		const ranges = [
+			...(toolRows(html)[0] ?? "").matchAll(
+				/<span class="([^"]+)"><span (?:id="[^"]*" )?class="([^"]+)">([^<]*)<\/span><\/span>/g,
+			),
+		]
+			.filter((match) => match[1] === RANGE_SLOT)
+			.map((match): [string, string] => [match[2]!, match[3]!]);
+		return [...toolRowLabelSpans(html), ...ranges];
 	}
 
 	it("appends the line range of a partial read to the row", () =>

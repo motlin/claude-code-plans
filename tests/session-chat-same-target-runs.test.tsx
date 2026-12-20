@@ -247,15 +247,27 @@ describe("same-target run row", () =>
 				},
 			),
 		]);
+		const range = container.querySelector('[id$="-range"]');
 		expect(
 			{
 				headers: headers(container),
-				range: container.querySelector('[id$="-range"]')?.textContent,
+				range: range?.textContent,
+				rangeClass: range?.className,
+				slotClass: range?.parentElement?.className,
+				labelledBy: container
+					.querySelector("[data-cds-row-toggle]")
+					?.getAttribute("aria-labelledby")
+					?.split(" ")
+					.map((id) => id.replace(/^.*-/, "")),
 			},
 		).toStrictEqual(
 			{
 				headers: ["Reada.ts(1–20, 40–60)"],
 				range: "(1–20, 40–60)",
+				rangeClass:
+					"-my-[0.125em] inline-block max-w-48 overflow-x-clip py-[0.125em] text-ellipsis whitespace-nowrap align-bottom",
+				slotClass: "inline-flex h-[1lh] min-w-0 shrink-0 items-center text-secondary tabular-nums",
+				labelledBy: ["label", "meta"],
 			},
 		);
 	});

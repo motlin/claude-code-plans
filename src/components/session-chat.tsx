@@ -8400,6 +8400,10 @@ export function PendingCallRow({call, sessionId}: {call: PendingToolUse; session
 	return <ToolCallRow call={client} sessionId={sessionId} />;
 }
 
+/** Upstream's clip for a Read run's range inside the row's trailing slot. */
+const RANGE_CLASS =
+	"-my-[0.125em] inline-block max-w-48 overflow-x-clip py-[0.125em] text-ellipsis whitespace-nowrap align-bottom";
+
 function ToolCallRow({
 	call,
 	run = NO_RUN,
@@ -8727,11 +8731,10 @@ function ToolCallRow({
 	const labelledBy = [
 		...(joinedLabel || label !== "" ? [`${statusId}-label`] : []),
 		...(!joinedLabel && displayParam !== "" ? [`${statusId}-meta`] : []),
-		...(rangeLabel ? [`${statusId}-range`] : []),
 		...(status === null ? [] : [`${statusId}-outcome`]),
 		...(heldBusy ? [`${statusId}-busy`] : []),
 	].join(" ");
-	const announcement = [label, displayParam, rangeLabel ?? "", status ?? ""].filter((part) => part !== "").join(" ");
+	const announcement = [label, displayParam, status ?? ""].filter((part) => part !== "").join(" ");
 	// Upstream `_C`: one row-cut ref fades both the label and the meta while either overflows.
 	const rowCut = useRowCut(true, `${label}\n${displayParam}`);
 	// Upstream `$W`: a settled bodiless row whose label or meta clips grows a text toggle that unclips them in place.
@@ -8872,16 +8875,20 @@ function ToolCallRow({
 					</>
 				),
 			)}
-			{rangeLabel &&
-				(labelClass === null ? (
-					<ShimmerText id={`${statusId}-range`} variant="secondary" className="text-body truncate min-w-0">
-						{rangeLabel}
-					</ShimmerText>
-				) : (
-					<span id={`${statusId}-range`} className={`text-body ${labelClass} truncate min-w-0`}>
-						{rangeLabel}
-					</span>
-				))}
+			{rangeLabel && (
+				// Upstream draws a Read run's range in the row's trailing slot, outside the toggle's accessible name.
+				<span className="inline-flex h-[1lh] min-w-0 shrink-0 items-center text-secondary tabular-nums">
+					{labelClass === null ? (
+						<ShimmerText id={`${statusId}-range`} variant="secondary" className={RANGE_CLASS}>
+							{rangeLabel}
+						</ShimmerText>
+					) : (
+						<span id={`${statusId}-range`} className={RANGE_CLASS}>
+							{rangeLabel}
+						</span>
+					)}
+				</span>
+			)}
 			{runningRow && <RunningElapsed startedAt={call.startedAt} marked={markedRow} />}
 			{heldBusy && (
 				<span id={`${statusId}-busy`} className="sr-only">
