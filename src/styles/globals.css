@@ -3542,6 +3542,12 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 	animation: epitaxy-plan-exit var(--cds-dur-base) var(--cds-ease-out) calc(var(--cds-dur-base) / -12) forwards;
 }
 
+/* Upstream's .epitaxy-step-words: a todo row's words start-align (the turn plan box's checklist). */
+.epitaxy-step-words
+{
+	text-align: start;
+}
+
 /* Upstream's .epitaxy-markdown-first-line: a mark slot one chat-body line tall (the turn plan box's todo marks). */
 .epitaxy-markdown-first-line
 {

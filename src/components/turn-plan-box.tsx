@@ -36,10 +36,13 @@ function finishAnimations(element: HTMLElement | null)
 function TurnBoxShell({
 	sessionId,
 	isResponding,
+	closing,
 	children,
 }: {
 	sessionId: string;
 	isResponding: boolean;
+	/** Upstream clips both axes only during the exit hold; open, it clips just the inline axis. */
+	closing: boolean;
 	children: ReactNode;
 })
 {
@@ -72,7 +75,7 @@ function TurnBoxShell({
 		<div
 			ref={ref}
 			data-turn-box=""
-			className="mt-[var(--chat-turn-gap,15px)] epitaxy-root motion-safe:animate-fade-in text-body text-primary break-words overflow-clip rounded-card shadow-[inset_0_0_0_1px_var(--card-outline)] [&:not(:has(li:not([hidden]_li),button:not([hidden]_button):not([data-turn-dismiss]_button),p:not([hidden]_p)))]:hidden"
+			className={`mt-[var(--chat-turn-gap,15px)] epitaxy-root motion-safe:animate-fade-in text-body text-primary break-words ${closing ? "overflow-clip" : "overflow-x-clip"} rounded-card shadow-[inset_0_0_0_1px_var(--card-outline)] [&:not(:has(li:not([hidden]_li),button:not([hidden]_button):not([data-turn-dismiss]_button),p:not([hidden]_p)))]:hidden`}
 		>
 			{children}
 		</div>
@@ -134,24 +137,26 @@ function PlanBody({
 	const detailId =
 		agentsRunning > 0 ? (items.find((item) => item.status === "in_progress") ?? items.at(-1))?.id : undefined;
 	return (
-		<div className="flex flex-col gap-1 p-4">
-			{stale === "prompt" && (
-				<p className="text-caption text-muted-as-secondary select-text">Plan from before your last message</p>
-			)}
-			{window.hiddenBefore > 0 && (
-				<p className="ps-6 text-caption text-muted-as-secondary">{earlierSteps(window.hiddenBefore)}</p>
-			)}
-			<TodoChecklist
-				items={items}
-				mutedDone
-				spin={stale === false && working && !parked}
-				spinnerClassName={PLAN_SPINNER_CLASS}
-				unpadded
-				detail={(item) => (item.id === detailId ? <RunningTasksDetail count={agentsRunning} /> : null)}
-			/>
-			{window.openAfter > 0 && (
-				<p className="ps-6 text-caption text-muted-as-secondary">{`${window.openAfter} more to go`}</p>
-			)}
+		<div className="flex flex-col gap-md px-3 py-4">
+			<div className="flex flex-col gap-xs">
+				{stale === "prompt" && (
+					<p className="text-caption text-secondary select-text">Plan from before your last message</p>
+				)}
+				{window.hiddenBefore > 0 && (
+					<p className="ps-6 text-caption text-secondary">{earlierSteps(window.hiddenBefore)}</p>
+				)}
+				<TodoChecklist
+					items={items}
+					mutedDone
+					spin={stale === false && working && !parked}
+					spinnerClassName={PLAN_SPINNER_CLASS}
+					unpadded
+					detail={(item) => (item.id === detailId ? <RunningTasksDetail count={agentsRunning} /> : null)}
+				/>
+				{window.openAfter > 0 && (
+					<p className="ps-6 text-caption text-secondary">{`${window.openAfter} more to go`}</p>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -180,7 +185,7 @@ export function TurnPlanBoxCard({
 })
 {
 	return (
-		<TurnBoxShell sessionId={sessionId} isResponding={isResponding}>
+		<TurnBoxShell sessionId={sessionId} isResponding={isResponding} closing={closing}>
 			<div
 				inert={closing}
 				className={`${closing ? "epitaxy-plan-exit grid grid-rows-[1fr] overflow-clip" : ""} [&:has(+[data-turn-next]_button:not([hidden]_button):not([data-turn-dismiss]_button))]:hidden [&:has(+[data-turn-next]_p:not([hidden]_p))]:hidden`}

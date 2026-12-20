@@ -76,30 +76,29 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 				wrapper: wrapper?.className,
 				inner: wrapper?.firstElementChild?.className,
 				body: body?.className,
+				group: body?.firstElementChild?.className,
 				list: [container.querySelector("ul")?.getAttribute("role"), container.querySelector("ul")?.className],
 				items: items.map((item) => item.className),
 				marks: items.map((item) => item.firstElementChild?.className),
 				doneGlyph: items[0]?.querySelector("svg") !== null,
 				spinner: items[1]?.querySelector("[data-running-spinner]")?.className,
-				pendingGlyph: items[2]
-					?.querySelector("svg")
-					?.getAttribute("class")
-					?.includes("text-muted-as-secondary"),
+				pendingGlyph: items[2]?.querySelector("svg")?.getAttribute("class")?.includes("text-secondary"),
 				text: items.map((item) => item.textContent),
 				content: items[0]?.lastElementChild?.className,
 			},
 		).toStrictEqual(
 			{
-				shell: "mt-[var(--chat-turn-gap,15px)] epitaxy-root motion-safe:animate-fade-in text-body text-primary break-words overflow-clip rounded-card shadow-[inset_0_0_0_1px_var(--card-outline)] [&:not(:has(li:not([hidden]_li),button:not([hidden]_button):not([data-turn-dismiss]_button),p:not([hidden]_p)))]:hidden",
+				shell: "mt-[var(--chat-turn-gap,15px)] epitaxy-root motion-safe:animate-fade-in text-body text-primary break-words overflow-x-clip rounded-card shadow-[inset_0_0_0_1px_var(--card-outline)] [&:not(:has(li:not([hidden]_li),button:not([hidden]_button):not([data-turn-dismiss]_button),p:not([hidden]_p)))]:hidden",
 				wrapper:
 					" [&:has(+[data-turn-next]_button:not([hidden]_button):not([data-turn-dismiss]_button))]:hidden [&:has(+[data-turn-next]_p:not([hidden]_p))]:hidden",
 				inner: "min-h-0 min-w-0",
-				body: "flex flex-col gap-1 p-4",
+				body: "flex flex-col gap-md px-3 py-4",
+				group: "flex flex-col gap-xs",
 				list: ["list", "m-0 list-none p-0 flex flex-col text-body select-text gap-xs"],
 				items: [
-					"flex items-start gap-1 [--code-chip-ink:currentColor] text-secondary",
-					"flex items-start gap-1 text-primary",
-					"flex items-start gap-1 text-primary",
+					"flex items-start gap-2 text-secondary [--code-chip-ink:currentColor]",
+					"flex items-start gap-2 text-primary",
+					"flex items-start gap-2 text-secondary [--code-chip-ink:currentColor]",
 				],
 				marks: [
 					"epitaxy-markdown-first-line shrink-0 w-[calc(1rem*var(--cds-rem-scale,1))] flex items-center justify-center text-secondary",
@@ -111,7 +110,7 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 					"running-spinner inline-flex size-4 motion-safe:[&>span:last-child]:animate-[spin_1.6s_linear_infinite]",
 				pendingGlyph: true,
 				text: ["doneRead the config", "in progressFix the loader", "not doneRun the tests"],
-				content: "epitaxy-markdown-inherit-color min-w-0 flex-1",
+				content: "epitaxy-step-words min-w-0 flex-1",
 			},
 		);
 	});
@@ -126,7 +125,7 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 			},
 		).toStrictEqual(
 			{
-				caption: ["Plan from before your last message", "text-caption text-muted-as-secondary select-text"],
+				caption: ["Plan from before your last message", "text-caption text-secondary select-text"],
 				spinners: 0,
 			},
 		);
@@ -142,8 +141,8 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 		).toStrictEqual(
 			{
 				captions: [
-					["3 earlier steps", "ps-6 text-caption text-muted-as-secondary"],
-					["1 more to go", "ps-6 text-caption text-muted-as-secondary"],
+					["3 earlier steps", "ps-6 text-caption text-secondary"],
+					["1 more to go", "ps-6 text-caption text-secondary"],
 				],
 				items: 12,
 			},
@@ -183,11 +182,14 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 	it("holds a closing plan inert in upstream's exit wrapper", () =>
 	{
 		const {container} = render(<TurnPlanBoxCard {...BASE} closing />);
-		const wrapper = container.firstElementChild?.firstElementChild;
+		const shell = container.firstElementChild;
+		const wrapper = shell?.firstElementChild;
 		expect([
+			shell?.classList.contains("overflow-clip"),
+			shell?.classList.contains("overflow-x-clip"),
 			wrapper?.hasAttribute("inert"),
 			wrapper?.className.startsWith("epitaxy-plan-exit grid grid-rows-[1fr] overflow-clip "),
-		]).toStrictEqual([true, true]);
+		]).toStrictEqual([true, false, true, true]);
 	});
 });
 
