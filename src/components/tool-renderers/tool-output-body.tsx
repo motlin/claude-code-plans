@@ -20,9 +20,9 @@ function JsonTile({code}: {code: string})
 /**
  * Upstream `Vv` (was `aS`): a generic tool body by kind, inside the 400px "Tool output" scroller. Markdown renders
  * in primary ink as cds Prose size sm, its heading tags one level down and announced under level 3; JSON as a code
- * tile (or `text-code`, left-to-right on an RTL page, when too long or holding a secret); columns text in
- * `text-code`; plain text bare. Non-markdown text goes through the transcript's plain renderer: ANSI painted,
- * secrets cloaked, and plain runs linking at most 200 URLs.
+ * tile, or (when too long or holding a secret, left-to-right on an RTL page) in `epitaxy-code-size text-code` like
+ * columns text, so Settings > Code font size reaches both; plain text bare. Non-markdown text goes through the
+ * transcript's plain renderer: ANSI painted, secrets cloaked, and plain runs linking at most 200 URLs.
  */
 export function ToolOutputBody({body}: {body: ToolBodyKind})
 {
@@ -39,7 +39,7 @@ export function ToolOutputBody({body}: {body: ToolBodyKind})
 				<div
 					{...((json || body.columns) &&
 					{
-						className: "text-code",
+						className: "epitaxy-code-size text-code",
 					})}
 					{...(json &&
 						pageIsRtl() &&

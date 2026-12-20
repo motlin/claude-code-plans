@@ -158,7 +158,7 @@ describe("ToolOutputBody (upstream aS / oS)", () =>
 		expect(container.querySelector("table")).toBeNull();
 	});
 
-	it("draws columns text and an untiled JSON body in text-code, other text bare, all linkified", () =>
+	it("draws columns text and an untiled JSON body in epitaxy-code-size text-code, other text bare, all linkified", () =>
 	{
 		const columns = region(draw("NAME  X\nfoo   y")).firstElementChild;
 		const big = region(
@@ -182,8 +182,8 @@ describe("ToolOutputBody (upstream aS / oS)", () =>
 			},
 		).toStrictEqual(
 			{
-				columns: "text-code",
-				big: ["text-code", true],
+				columns: "epitaxy-code-size text-code",
+				big: ["epitaxy-code-size text-code", true],
 				text: [null, "https://e.com/x"],
 			},
 		);
