@@ -3468,8 +3468,9 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 		);
 	});
 
-	it("leads the Edited N files header row with upstream kG's ChangesPlusMinus icon when the Changes pane can open", () =>
+	it("draws the Edited N files header row as upstream kG: a yG span inside the row button, ChangesPlusMinus first, and a View changes tooltip only when that label is truncated", () =>
 	{
+		vi.useFakeTimers();
 		render(
 			<SettingsProvider>
 				<TileHost
@@ -3483,23 +3484,108 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 			</SettingsProvider>,
 		);
 		const header = screen.getByText("Edited 2 files").closest("li")!;
-		const inner = header.querySelector("button")!;
+		const button = header.querySelector("button")!;
+		const inner = button.firstElementChild!;
+		const viewChanges = inner.lastElementChild as HTMLElement;
+		const tipAfterHover = () =>
+		{
+			act(() =>
+			{
+				fireEvent.pointerEnter(button.parentElement!);
+				fireEvent.mouseEnter(button.parentElement!);
+				vi.advanceTimersByTime(1000);
+			});
+			const tip = screen.queryByRole("tooltip")?.textContent ?? null;
+			act(() =>
+			{
+				fireEvent.pointerLeave(button.parentElement!);
+				fireEvent.mouseLeave(button.parentElement!);
+				vi.advanceTimersByTime(1000);
+			});
+			return tip;
+		};
+		const fits = tipAfterHover();
+		Object.defineProperty(
+			viewChanges,
+			"scrollWidth",
+			{
+				configurable: true,
+				value: 80,
+			},
+		);
+		Object.defineProperty(
+			viewChanges,
+			"clientWidth",
+			{
+				configurable: true,
+				value: 20,
+			},
+		);
+		const truncated = tipAfterHover();
+		vi.useRealTimers();
 
 		expect(
 			{
-				li: header.className.includes("@container/edits-title"),
-				icon: inner.children[0]!.className,
+				li: header.className,
+				button:
+				{
+					testid: button.getAttribute("data-testid"),
+					pin: button.getAttribute("data-transcript-keeps-pin"),
+					edge: button.className.includes("@max-sm/edits-title:-me-2"),
+					children: button.children.length,
+				},
+				inner: inner.className,
+				parts: [...inner.children].map((child) => child.className),
 				iconSvg: inner.children[0]!.querySelector("svg") !== null,
-				viewChanges: inner.lastElementChild!.className,
 				text: header.textContent,
+				fits,
+				truncated,
 			},
 		).toStrictEqual(
 			{
-				li: true,
-				icon: "hidden shrink-0 text-secondary @max-md/edits-title:flex",
+				li: "relative -mx-1 flex min-w-0 items-center gap-2 px-2 @container/edits-title",
+				button:
+				{
+					testid: "turn-output-row",
+					pin: "",
+					edge: true,
+					children: 1,
+				},
+				inner: "relative flex min-w-0 items-center gap-1.5",
+				parts: [
+					"hidden shrink-0 text-secondary @max-md/edits-title:flex",
+					"min-w-0 truncate text-primary",
+					"shrink-0 @max-2xs/edits-title:sr-only",
+					"ms-1 min-w-0 flex-1 truncate text-secondary @max-md/edits-title:sr-only",
+				],
 				iconSvg: true,
-				viewChanges: "relative ms-1 min-w-0 flex-1 truncate text-secondary @max-md/edits-title:sr-only",
 				text: "Edited 2 files3 additions, 2 deletions+3\u22122View changes",
+				fits: null,
+				truncated: "View changes",
+			},
+		);
+	});
+
+	it("wraps a header row that can't open the Changes pane in upstream kG's xG span around the yG span", () =>
+	{
+		render(<TurnChangesCard sessionId="s" changes={withPage(2, "research-line")} undoable />);
+		const header = screen.getByText("Edited 2 files").closest("li")!;
+		const outer = header.firstElementChild!;
+		const inner = outer.firstElementChild!;
+
+		expect(
+			{
+				children: header.children.length,
+				outer: `${outer.tagName} ${outer.className}`,
+				inner: `${inner.tagName} ${inner.className}`,
+				parts: [...inner.children].map((child) => child.className),
+			},
+		).toStrictEqual(
+			{
+				children: 1,
+				outer: "SPAN flex min-h-7 min-w-0 grow items-center before:absolute before:inset-0 before:rounded-r5 before:content-['']",
+				inner: "SPAN relative flex min-w-0 items-center gap-1.5",
+				parts: ["min-w-0 truncate text-primary", "shrink-0"],
 			},
 		);
 	});

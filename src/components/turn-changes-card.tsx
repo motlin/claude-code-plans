@@ -1,5 +1,5 @@
 import {QueryClientContext} from "@tanstack/react-query";
-import {type ReactNode, useContext, useState} from "react";
+import {type ReactNode, type RefObject, useContext, useRef, useState} from "react";
 
 import {fileViewerPath} from "../lib/api/file";
 import {requestChangesScope} from "../lib/changes-scope-request";
@@ -113,12 +113,15 @@ const CARD_CLASS =
 	"mt-1 flex w-full select-text flex-col gap-1 rounded-r7 px-2 py-1 text-body shadow-[inset_0_0_0_1px_var(--color-border)]";
 /** Upstream's file row: the control's `::before` fills the whole `<li>`, Undo and stats included, on hover. */
 const ITEM_CLASS = "relative -mx-1 flex min-w-0 items-center gap-2 px-2";
-const ROW_CONTROL_CLASS =
-	"flex min-h-7 min-w-0 grow items-center before:absolute before:inset-0 before:rounded-r5 before:content-[''] text-start hover:before:bg-fill-ghost-hover focus-visible:before:shadow-focus focus-visible:outline-hidden";
+/** Upstream `xG`: the row box whose `::before` is the row's hover and focus paint. */
+const ROW_BOX_CLASS =
+	"flex min-h-7 min-w-0 grow items-center before:absolute before:inset-0 before:rounded-r5 before:content-['']";
+/** Upstream `SG`: the row box as a button. */
+const ROW_CONTROL_CLASS = `${ROW_BOX_CLASS} text-start hover:before:bg-fill-ghost-hover focus-visible:before:shadow-focus focus-visible:outline-hidden`;
+/** Upstream `yG`: the row's positioned content span (icon, label, detail), lifted above the box's `::before`. */
+const ROW_INNER_CLASS = "relative flex min-w-0 items-center gap-1.5";
 /** The closing "See all" row: label at the start, the turn's totals at the end. */
 const SEE_ALL_CLASS = "flex min-w-0 grow items-center justify-between gap-2";
-/** The artifact card's "Edited N files" row: title, totals, then "View changes", start-aligned. */
-const HEADER_ROW_CLASS = "flex min-w-0 grow items-center gap-2";
 const TRAILING_CLASS = "pointer-events-none relative flex shrink-0 items-center gap-1";
 
 /**
@@ -203,7 +206,7 @@ function ArtifactLeadRow({page, artifact}: {page: TurnArtifactPage; artifact: Se
 				onClick={open}
 				className={`${ROW_CONTROL_CLASS} cursor-pointer`}
 			>
-				<span className="relative flex min-w-0 items-center gap-1.5">
+				<span className={ROW_INNER_CLASS}>
 					{mark === undefined ? (
 						<span className="flex shrink-0 text-secondary">
 							<Icon name="Artifacts" size="sm" />
@@ -252,6 +255,16 @@ function TurnArtifactRow({sessionId, page}: {sessionId: string; page: TurnArtifa
 	) : (
 		<StoredArtifactLeadRow sessionId={sessionId} page={page} />
 	);
+}
+
+/**
+ * Upstream `EG`: whether a label is cut off, its own text or any truncated descendant overflowing. An sr-only
+ * label (1px, clipped) counts as cut off.
+ */
+function overflows(element: HTMLElement): boolean
+{
+	const cut = (node: Element) => node.scrollWidth > node.clientWidth;
+	return cut(element) || [...element.querySelectorAll(".truncate")].some(cut);
 }
 
 function RowLabel({icon, path, folderHint}: {icon: ReactNode; path: string; folderHint: string | undefined})
@@ -325,6 +338,7 @@ export function TurnChangesCard({
 {
 	const host = useOptionalPaneHost();
 	const [expanded, setExpanded] = useTurnExpanded(changes.turnUuid);
+	const viewChangesLabel = useRef<HTMLSpanElement>(null);
 	// Optional: cards rendered outside the app shell (tests, previews) have no toaster.
 	const toast = useContext(ToastContext);
 	const undo = useTurnUndo((outcome) =>
@@ -436,18 +450,18 @@ export function TurnChangesCard({
 		</>
 	);
 
-	// With an artifact page, upstream's 2+-file card puts an "Edited N files" row with the totals (and "View changes"
-	// when the pane can open) after the artifact row, in place of the closing See all row.
-	// Upstream `kG` adds a ChangesPlusMinus icon that replaces "View changes" when the row is narrow.
-	const artifactHeaderContent = (opens: boolean) => (
-		<>
+	// With an artifact page, upstream's 2+-file card puts an "Edited N files" row (`kG`) with the totals (and "View
+	// changes" when the pane can open) after the artifact row, in place of the closing See all row. When the row is
+	// narrow a ChangesPlusMinus icon replaces "View changes", which then shows as a tooltip only while truncated.
+	const artifactHeaderContent = (opens: boolean, viewChangesRef?: RefObject<HTMLSpanElement | null>) => (
+		<span className={ROW_INNER_CLASS}>
 			{opens && (
 				<span className="hidden shrink-0 text-secondary @max-md/edits-title:flex">
 					<Icon name="ChangesPlusMinus" size="sm" />
 				</span>
 			)}
-			<span className="relative min-w-0 truncate text-primary">{title}</span>
-			<span className={`relative flex shrink-0${opens ? " @max-2xs/edits-title:sr-only" : ""}`}>
+			<span className="min-w-0 truncate text-primary">{title}</span>
+			<span className={opens ? "shrink-0 @max-2xs/edits-title:sr-only" : "shrink-0"}>
 				<DiffStat
 					added={changes.added}
 					removed={changes.removed}
@@ -456,11 +470,14 @@ export function TurnChangesCard({
 				/>
 			</span>
 			{opens && (
-				<span className="relative ms-1 min-w-0 flex-1 truncate text-secondary @max-md/edits-title:sr-only">
+				<span
+					ref={viewChangesRef}
+					className="ms-1 min-w-0 flex-1 truncate text-secondary @max-md/edits-title:sr-only"
+				>
 					View changes
 				</span>
 			)}
-		</>
+		</span>
 	);
 
 	// Upstream's summary card: a static "Edited N files" header with Undo flush to the card edge, a 1px divider,
@@ -489,16 +506,28 @@ export function TurnChangesCard({
 				{page !== undefined && count > 1 && (
 					<li className={`${ITEM_CLASS} @container/edits-title`}>
 						{openChanges === undefined ? (
-							<div className={`${HEADER_ROW_CLASS} min-h-7`}>{artifactHeaderContent(false)}</div>
+							<span className={ROW_BOX_CLASS}>{artifactHeaderContent(false)}</span>
 						) : (
-							<button
-								type="button"
-								data-transcript-step-navigates=""
-								onClick={openChanges}
-								className={`${ROW_CONTROL_CLASS} ${HEADER_ROW_CLASS} cursor-pointer`}
+							// Unpositioned (portalled tip) so the control's ::before spans the whole <li>.
+							<Tooltip
+								content="View changes"
+								align="start"
+								openWhen={() =>
+									viewChangesLabel.current !== null && overflows(viewChangesLabel.current)
+								}
+								portal
+								className="static! min-w-0 grow"
 							>
-								{artifactHeaderContent(true)}
-							</button>
+								<button
+									type="button"
+									data-testid="turn-output-row"
+									data-transcript-keeps-pin=""
+									onClick={openChanges}
+									className={`${ROW_CONTROL_CLASS} @max-sm/edits-title:-me-2 cursor-pointer`}
+								>
+									{artifactHeaderContent(true, viewChangesLabel)}
+								</button>
+							</Tooltip>
 						)}
 					</li>
 				)}
@@ -537,7 +566,7 @@ export function TurnChangesCard({
 								{page === undefined ? (
 									seeAllContent
 								) : (
-									<span className="relative flex min-w-0 items-center gap-1.5">
+									<span className={ROW_INNER_CLASS}>
 										<span aria-hidden="true" className="size-4 shrink-0" />
 										<span className="min-w-0 truncate text-secondary">
 											{expanded ? "Show less" : `Show ${count - collapsedLimit} more`}
