@@ -307,6 +307,26 @@ const MINIMAL_BY_TYPE: Record<string, AttachmentPayload> =
 	{
 		type: "critical_system_reminder",
 	},
+	auto_mode_rules:
+	{
+		type: "auto_mode_rules",
+		text: "Denied tool calls: Bash(mkfs:*)",
+	},
+	tool_offer_record:
+	{
+		type: "tool_offer_record",
+		offered: ["Bash", "Read"],
+		hidden: [],
+		withheld: [],
+	},
+	plugin_note:
+	{
+		type: "plugin_note",
+		plugin: "plannotator",
+		rowUuid: "row-alice-100",
+		content: ["Inbox reply from alice"],
+		sentAs: "system",
+	},
 	thinking_drop:
 	{
 		type: "thinking_drop",

@@ -5556,6 +5556,8 @@ const VERBOSE_ONLY_SUBTYPES = new Set([
 	"queued_command",
 	"auto_mode",
 	"auto_mode_exit",
+	"auto_mode_rules",
+	"tool_offer_record",
 	"hook_additional_context",
 	"workflow_size_guideline_change",
 	// R5-Q5 (a): upstream draws no goal_status row; the rail's Goal card carries the goal.
@@ -5593,6 +5595,7 @@ const SYSTEM_BANNER_SUBTYPES = new Set([
 	"session_context",
 	"silent_turn_reminder",
 	"critical_system_reminder",
+	"plugin_note",
 	"thinking_drop",
 	"thinking_stripped",
 	"skill_mention",

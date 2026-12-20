@@ -4152,6 +4152,182 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 		expect(records.map((record) => JsonlRecordSchema.parse(record))).toStrictEqual(records);
 	});
 
+	it("parses the 2026-12-19 drift: tool limits, report pointers, plugin notes, remedies and text-block renders", () =>
+	{
+		const toolLimits =
+		{
+			tools: ["*"],
+			disallowedTools: ["Agent"],
+		};
+		const reportPointer =
+		{
+			note: "This agent's report was delivered to you as a message.",
+			flagged: false,
+		};
+		const records = [
+			{
+				type: "user",
+				...baseFields,
+				toolLimits,
+				message:
+				{
+					role: "user",
+					content: [
+						{
+							type: "tool_result",
+							tool_use_id: "toolu_1",
+							content: "denied",
+						},
+					],
+				},
+				turnOrigin: "auto_continuation",
+				invokedSkill:
+				{
+					name: "git:commit",
+					path: "plugin:git:commit",
+				},
+				reportPointer,
+				toolResultRemedy:
+				{
+					kind: "removal_refused",
+					tool: "Bash",
+					long_sleep: true,
+					removal_risk: "unread_command",
+					check_failure: "response_ended",
+				},
+				toolResultFileRefusal:
+				{
+					reason: "too_large",
+					bytes: 2264440,
+				},
+				toolResultParts: [
+					{
+						kind: "question",
+						length: 41,
+					},
+				],
+				toolDenialAskedLater: true,
+				toolRefusal:
+				{
+					lead: "Permission for this action was denied. Reason: ",
+					advice: " Continue with other tasks.",
+				},
+				permissionDecision:
+				{
+					decision: "reject",
+					source: "hook",
+					hookFraming:
+					{
+						lead: "PreToolUse:Bash hook error: ",
+					},
+				},
+				textAuthors: [
+					{
+						author: "other",
+						block: 0,
+						from: 0,
+						to: 370,
+						sum: "44997fd553e42aa5",
+					},
+				],
+				brief: "asked",
+				earlierMessages: [
+					{
+						kind: "call",
+						text: "ls",
+						at: 1797053846527,
+						name: "Bash",
+						id: "toolu_0",
+						input:
+						{
+							command: "ls",
+						},
+					},
+				],
+				earlierMessagesSawNoMemory: true,
+			},
+			{
+				type: "assistant",
+				...baseFields,
+				message:
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "text",
+							text: "",
+							citations: null,
+						},
+					],
+				},
+				requestSessionId: "s2",
+				closesQuietTurn: true,
+				apiErrorParams:
+				{
+					stream_cut_line: "API Error: Your computer went to sleep mid-response.",
+					plan_limit_line: "You've hit your limit · resets 8am (UTC)",
+				},
+			},
+			{
+				...attachmentRecord(
+					{
+						type: "plugin_note",
+						plugin: "plannotator",
+						rowUuid: "row-1",
+						content: ["Inbox reply"],
+						sentAs: "system",
+					},
+				),
+				rendered: [
+					{
+						content: [
+							{
+								type: "text",
+								text: "<system-reminder>\nFirst\n</system-reminder>",
+							},
+						],
+					},
+				],
+			},
+			attachmentRecord(
+				{
+					type: "queued_command",
+					prompt: "done",
+					forwardedIntent:
+					{
+						lineage: "prompt-1",
+						source: "typed",
+					},
+					reportPointer,
+					typed: "done",
+					resultEndsInWaitingNote: true,
+				},
+			),
+			attachmentRecord(
+				{
+					type: "tool_offer_record",
+					offered: ["Bash"],
+					hidden: [],
+					withheld: [],
+				},
+			),
+			attachmentRecord(
+				{
+					type: "auto_mode_rules",
+					text: "Denied tool calls: Bash(mkfs:*)",
+				},
+			),
+			{
+				type: "api-request-route",
+				provider: "anthropic",
+				credential: "login",
+				sessionId: "s1",
+			},
+		];
+
+		expect(records.map((record) => JsonlRecordSchema.parse(record))).toStrictEqual(records);
+	});
+
 	it("parses permission decisions carrying a grant scope and reason code", () =>
 	{
 		const records = [
@@ -5285,6 +5461,7 @@ describe("SessionRegistryFileSchema", () =>
 			name: "session",
 			nameSource: "auto",
 			nameSince: 1790602944268,
+			sessionSince: 1790602944268,
 			status: "idle",
 			updatedAt: 1790602944268,
 			statusUpdatedAt: 1790602944268,

@@ -174,6 +174,7 @@ export const turnOriginLabels =
 	scheduled: "Scheduled task",
 	system: "System notice",
 	sdk: "From the SDK",
+	auto_continuation: "Auto continuation",
 } satisfies Record<z.infer<typeof TurnOriginSchema>, string>;
 
 /** Not consumed yet — `queueOrigin` is only validated. */
@@ -199,6 +200,7 @@ export const mcpCallNotReadOnlyLabels =
 const queueOriginSourceLabels =
 {
 	"artifact-watch-lifecycle": "Artifact watch",
+	"artifact-auto-react": "Artifact auto-react",
 } satisfies Record<z.infer<typeof QueueOriginSourceSchema>, string>;
 
 /** Validated-only (decided 2026-11-24): upstream never reads `rowSource` (2026-11-23 bundle), and every "harness" row on disk is an `isMeta: true` user row, which session-chat already classifies by `isMeta`, so the value adds nothing the transcript lacks. "local" (appeared later on 2026-11-24) marks `<bash-input>` rows from ! mode, which session-chat already classifies by their tag. "hook" (2026-11-25) marks `isMeta: true` stop-hook feedback rows, also classified by `isMeta`. */
@@ -1203,6 +1205,9 @@ const attachmentVariants =
 	inlined_image_paths: true,
 	session_cron_carry: true,
 	token_usage: true,
+	auto_mode_rules: true,
+	plugin_note: true,
+	tool_offer_record: true,
 } satisfies Record<z.infer<typeof AttachmentPayloadSchema>["type"], true>;
 
 /** Consumed selectively (text extraction etc.) — no single exhaustive handler. */
@@ -1256,6 +1261,8 @@ const jsonlRecordVariants =
 	"api-request": true,
 	"api-request-blob": true,
 	"api-request-shape": true,
+	"api-request-route": true,
+	"call-started": true,
 } satisfies Record<z.infer<typeof JsonlRecordSchema>["type"], true>;
 
 /** Not consumed yet — the API request log is only validated. */

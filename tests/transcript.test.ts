@@ -862,6 +862,18 @@ describe("processTranscript", () =>
 					{
 						content: "<system-reminder>quiet</system-reminder>",
 					},
+					{
+						content: [
+							{
+								type: "text",
+								text: "<system-reminder>first</system-reminder>",
+							},
+							{
+								type: "text",
+								text: "<system-reminder>second</system-reminder>",
+							},
+						],
+					},
 				],
 				renderedInHumanTurn: [
 					{
@@ -880,7 +892,10 @@ describe("processTranscript", () =>
 						type: "silent_turn_reminder",
 					},
 				),
-				rendered: ["<system-reminder>quiet</system-reminder>"],
+				rendered: [
+					"<system-reminder>quiet</system-reminder>",
+					"<system-reminder>first</system-reminder>\n<system-reminder>second</system-reminder>",
+				],
 				renderedInHumanTurn: ["quiet"],
 				renderedRole: "user",
 				uuid: "att-2",

@@ -19,6 +19,7 @@ const mirrorFile =
 	{
 		categories: [
 			{
+				id: "system_prompt",
 				name: "System prompt",
 				tokens: 3410,
 				color: "promptBorder",

@@ -54,7 +54,7 @@ export const TextBlockSchema = z
 			// Observed only empty, on an assistant text block in an api-request-blob. z.never() turns the first
 			// real citation into strict-test drift, the cue to learn its shape and decide whether to render it.
 			// Validated-only (decided 2026-12-01): an empty list has nothing to show.
-			citations: z.array(z.never()).optional(),
+			citations: z.union([z.array(z.never()), z.null()]).optional(),
 		},
 	)
 	.strict();
@@ -387,12 +387,30 @@ const BaseRecordFields =
 	dataFlowOn: z.boolean().optional(),
 	// Validated-only: written on every record after a fork, usually null; parentUuid already threads the chat.
 	logicalParentUuid: z.string().nullable().optional(),
+	// Written on subagent transcripts: the tools the agent may call (["*"] for all) and the ones withheld from it.
+	toolLimits: z
+		.object(
+			{
+				tools: z.array(z.string()),
+				disallowedTools: z.array(z.string()).optional(),
+			},
+		)
+		.strict()
+		.optional(),
 };
 
 export const PromptSourceSchema = z.enum(["typed", "system", "sdk", "queued", "suggestion_accepted"]);
 
 /** Who started a user turn; `human` is the ordinary typed-at-the-keyboard case. */
-export const TurnOriginSchema = z.enum(["human", "peer", "task_notification", "scheduled", "system", "sdk"]);
+export const TurnOriginSchema = z.enum([
+	"human",
+	"peer",
+	"task_notification",
+	"scheduled",
+	"system",
+	"sdk",
+	"auto_continuation",
+]);
 /** Which wakeup fired a scheduled/loop prompt; mirrors the UserPromptSubmit hook `source` wakeup values. */
 export const WakeupSourceSchema = z.enum(["loop_wakeup", "schedule_wakeup"]);
 /** `mcpCallNotReadOnly` on an MCP tool_result user record: why the call was not treated as read-only. */
@@ -400,7 +418,7 @@ export const McpCallNotReadOnlySchema = z.enum(["no_hint", "declared"]);
 /** `queueOrigin.kind` on user records: the queue that delivered the prompt. */
 export const QueueOriginKindSchema = z.enum(["task-notification"]);
 /** `queueOrigin.source` on user records: the background producer behind a queued notification. */
-export const QueueOriginSourceSchema = z.enum(["artifact-watch-lifecycle"]);
+export const QueueOriginSourceSchema = z.enum(["artifact-watch-lifecycle", "artifact-auto-react"]);
 /** `rowSource` on user records and queued_command attachments: how the row was written. */
 export const RowSourceSchema = z.enum(["recorded", "harness", "local", "hook"]);
 
@@ -563,6 +581,15 @@ const PermissionDecisionSchema = z
 			reasonCode: z.string().min(1).optional(),
 			circuitBreaker: PermissionDecisionCircuitBreakerSchema.optional(),
 			classifierCategory: PermissionDecisionClassifierCategorySchema.optional(),
+			// The lead-in the CLI put before a hook's denial text, e.g. "PreToolUse:Bash hook error: ".
+			hookFraming: z
+				.object(
+					{
+						lead: z.string(),
+					},
+				)
+				.strict()
+				.optional(),
 		},
 	)
 	.strict();
@@ -638,6 +665,17 @@ const ClassifierTurnContextSchema = z
 			git_state: ClassifierGitStateSchema.optional(),
 			live_cwd: z.string().optional(),
 			platform: z.string().optional(),
+			// Chrome tabs the classifier knew about: the baseline URL per session id, and each tab's URL by tab id.
+			chrome_navigation: z
+				.object(
+					{
+						enabled: z.boolean(),
+						baselines: z.record(z.string(), z.string()),
+						tabs: z.record(z.string(), z.record(z.string(), z.string())),
+					},
+				)
+				.strict()
+				.optional(),
 		},
 	)
 	.strict();
@@ -648,6 +686,26 @@ const ServerClassifierContextSchema = z
 		{
 			request: z.string().optional(),
 			context: ClassifierTurnContextSchema.optional(),
+		},
+	)
+	.strict();
+
+// Points the parent at a subagent report delivered as a message instead of repeating it in this row.
+const ReportPointerSchema = z
+	.object(
+		{
+			note: z.string(),
+			flagged: z.boolean(),
+		},
+	)
+	.strict();
+
+// The skill a slash-command prompt invoked, e.g. {name: "git:commit", path: "plugin:git:commit"}.
+const InvokedSkillSchema = z
+	.object(
+		{
+			name: z.string(),
+			path: z.string(),
 		},
 	)
 	.strict();
@@ -787,6 +845,13 @@ export const UserRecordSchema = z
 				.object(
 					{
 						kind: z.string(),
+						// The tool an "allow_rule" remedy applies to, e.g. "Bash".
+						tool: z.string().optional(),
+						long_sleep: z.boolean().optional(),
+						// Why a "removal_refused" remedy refused, e.g. "unread_command" or "variable_target".
+						removal_risk: z.string().optional(),
+						// What a "check_failed" remedy's check hit, e.g. "response_ended".
+						check_failure: z.string().optional(),
 					},
 				)
 				.strict()
@@ -802,6 +867,113 @@ export const UserRecordSchema = z
 			refusedMessageId: z.string().optional(),
 			// Prompt uuids of the earlier turns this record summarizes.
 			summarizedTurnPromptUuids: z.array(z.string()).optional(),
+			invokedSkill: InvokedSkillSchema.optional(),
+			reportPointer: ReportPointerSchema.optional(),
+			// Observed true on a tool_result whose text ends in a note that the call is still waiting.
+			resultEndsInWaitingNote: z.boolean().optional(),
+			// How a tool call ended when it produced no ordinary result, e.g. "stopped_during_run" or "target_unavailable".
+			toolCallEnded: z.string().optional(),
+			// Why a file tool refused, e.g. "not_read" or "too_large" (with the file's `bytes`).
+			toolResultFileRefusal: z
+				.object(
+					{
+						reason: z.string(),
+						bytes: z.number().optional(),
+					},
+				)
+				.strict()
+				.optional(),
+			// Text fragments of the tool_result that were written for Claude rather than for the person.
+			toolResultForClaude: z.array(z.string()).optional(),
+			// The tool_result text split into runs, e.g. an AskUserQuestion answer's question, answer and wording.
+			toolResultParts: z
+				.array(
+					z
+						.object(
+							{
+								kind: z.string(),
+								length: z.number(),
+							},
+						)
+						.strict(),
+				)
+				.optional(),
+			// Whether a Write created the file or updated an existing one.
+			toolResultWriteKind: z.string().optional(),
+			// Which wakeup text a scheduled prompt carried, observed only as "as_scheduled".
+			wakeupText: z.string().optional(),
+			// On a subagent's first prompt: whether the brief was asked for ("asked") or written by someone else ("other").
+			brief: z.string().optional(),
+			// Spans of the prompt text not typed by the person, with a hash of each span.
+			textAuthors: z
+				.array(
+					z
+						.object(
+							{
+								author: z.string(),
+								block: z.number(),
+								from: z.number(),
+								to: z.number(),
+								sum: z.string(),
+							},
+						)
+						.strict(),
+				)
+				.optional(),
+			// On a compaction summary: the person's earlier messages, replies, tool calls and cards kept word for word.
+			earlierMessages: z
+				.array(
+					z
+						.object(
+							{
+								kind: z.string(),
+								text: z.string(),
+								at: z.number().optional(),
+								name: z.string().optional(),
+								id: z.string().optional(),
+								input: z.record(z.string(), JsonValueSchema).optional(),
+								answers: z.string().optional(),
+								isCut: z.boolean().optional(),
+							},
+						)
+						.strict(),
+				)
+				.optional(),
+			earlierMessagesSawNoMemory: z.boolean().optional(),
+			// On hook feedback rows: which kinds of hook produced the text, and where in it the hook's own text starts.
+			hookKinds: z.array(z.string()).optional(),
+			hookFeedback: z
+				.object(
+					{
+						event: z.string(),
+						text_at: z.number(),
+					},
+				)
+				.strict()
+				.optional(),
+			// A plugin rewrote the prompt: the plugin and the text it delivered (e.g. a Plannotator Inbox reply).
+			promptRewritten: z.boolean().optional(),
+			pluginPrompt: z
+				.object(
+					{
+						name: z.string(),
+						text: z.string(),
+					},
+				)
+				.strict()
+				.optional(),
+			// The permission denial was asked about later rather than at the time of the call.
+			toolDenialAskedLater: z.boolean().optional(),
+			// The wording the CLI wrapped around a denial reason in the tool_result.
+			toolRefusal: z
+				.object(
+					{
+						lead: z.string().optional(),
+						advice: z.string(),
+					},
+				)
+				.strict()
+				.optional(),
 		},
 	)
 	.strict();
@@ -920,7 +1092,11 @@ export const AssistantRecordSchema = z
 			apiErrorParams: z
 				.object(
 					{
-						rate_limit_info: RateLimitInfoSchema,
+						rate_limit_info: RateLimitInfoSchema.optional(),
+						// The line the CLI shows for a plan limit, e.g. "You've hit your Fable limit · resets 8am (UTC)".
+						plan_limit_line: z.string().optional(),
+						// The line the CLI shows when it cut the stream, e.g. "Your computer went to sleep mid-response."
+						stream_cut_line: z.string().optional(),
 					},
 				)
 				.strict()
@@ -973,6 +1149,10 @@ export const AssistantRecordSchema = z
 				.optional(),
 			// Keyed by tool_use id: the tool input exactly as sent over the wire.
 			wireToolInputs: z.record(z.string(), z.record(z.string(), JsonValueSchema)).optional(),
+			// The session id the request was sent under, when it differs from the transcript's (e.g. a forked session).
+			requestSessionId: z.string().optional(),
+			// Observed true on an empty assistant message that ends a turn which produced no visible reply.
+			closesQuietTurn: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -1240,6 +1420,10 @@ const DeferredToolsDeltaAttachmentPayload = z
 		{
 			type: z.literal("deferred_tools_delta"),
 			addedNames: z.array(z.string()).optional(),
+			// Tools loaded before the compaction summary, which the summary no longer lists.
+			loadedBeforeSummaryNames: z.array(z.string()).optional(),
+			// Observed true: the reminder tells Claude that replaced tools are gone.
+			tellsReplacedAreGone: z.boolean().optional(),
 			addedLines: z.array(z.string()).optional(),
 			removedNames: z.array(z.string()).optional(),
 			readdedNames: z.array(z.string()).optional(),
@@ -1520,6 +1704,8 @@ const CompactFileReferenceAttachmentPayload = z
 			type: z.literal("compact_file_reference"),
 			filename: z.string().optional(),
 			displayPath: z.string().optional(),
+			// Only the path was kept, not the file's content.
+			pathOnly: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -1582,6 +1768,20 @@ const QueuedCommandAttachmentPayload = z
 			// Validated-only: observed as "recorded"; meaning undocumented.
 			rowSource: RowSourceSchema.optional(),
 			toolsUsedDelta: z.array(z.string()).optional(),
+			// Where a forwarded prompt came from: the prompt uuid it descends from and whether it was "typed" or "unattributed".
+			forwardedIntent: z
+				.object(
+					{
+						lineage: z.string(),
+						source: z.string(),
+					},
+				)
+				.strict()
+				.optional(),
+			reportPointer: ReportPointerSchema.optional(),
+			// The text the person typed, when `prompt` holds a rewritten form of it.
+			typed: z.string().optional(),
+			resultEndsInWaitingNote: z.boolean().optional(),
 			usage: z
 				.object(
 					{
@@ -1634,6 +1834,21 @@ const InvokedSkillsAttachmentPayload = z
 		{
 			type: z.literal("invoked_skills"),
 			skills: z.array(JsonValueSchema).optional(),
+			// Skills re-sent after compaction, and the text of each one.
+			skillsToReload: z.array(z.string()).optional(),
+			reloadTexts: z
+				.array(
+					z
+						.object(
+							{
+								name: z.string(),
+								path: z.string(),
+								content: z.string(),
+							},
+						)
+						.strict(),
+				)
+				.optional(),
 		},
 	)
 	.strict();
@@ -1668,6 +1883,9 @@ const AutoModeAttachmentPayload = z
 			steerOnly: z.boolean().optional(),
 			bypass: z.boolean().optional(),
 			bashFirstSteer: z.string().optional(),
+			// Reminder-wording flags, observed only true.
+			approvalWording: z.boolean().optional(),
+			stopOwnProgramsOnly: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -1676,6 +1894,43 @@ const WorkflowKeywordRequestAttachmentPayload = z
 	.object(
 		{
 			type: z.literal("workflow_keyword_request"),
+		},
+	)
+	.strict();
+
+// The auto-mode rules quoted from settings, as the reminder that lists them.
+const AutoModeRulesAttachmentPayload = z
+	.object(
+		{
+			type: z.literal("auto_mode_rules"),
+			text: z.string(),
+		},
+	)
+	.strict();
+
+// A note a plugin injected into the conversation, e.g. a Plannotator Inbox reply.
+const PluginNoteAttachmentPayload = z
+	.object(
+		{
+			type: z.literal("plugin_note"),
+			plugin: z.string(),
+			rowUuid: z.string(),
+			content: z.array(z.string()),
+			// The turn role the note was sent as, observed only as "system".
+			sentAs: z.string(),
+		},
+	)
+	.strict();
+
+// The tools offered to the model on a turn, and those hidden or withheld from it.
+// hidden and withheld have only been observed empty; z.never() makes the first entry drift, the cue to learn its shape.
+const ToolOfferRecordAttachmentPayload = z
+	.object(
+		{
+			type: z.literal("tool_offer_record"),
+			offered: z.array(z.string()),
+			hidden: z.array(z.never()),
+			withheld: z.array(z.never()),
 		},
 	)
 	.strict();
@@ -1887,6 +2142,8 @@ const InstructionsAttachmentPayload = z
 			changed: z.boolean().optional(),
 			reason: ContextRefreshReasonSchema.optional(),
 			removed: z.array(z.string()).optional(),
+			// Observed true: the attachment rendered beside tool results rather than as its own turn.
+			besideToolResults: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -1944,6 +2201,8 @@ const PromptSnapshotAttachmentPayload = z
 			type: z.literal("prompt_snapshot"),
 			systemPrompt: z.array(z.string()).optional(),
 			reminderFold: z.boolean().optional(),
+			// Observed true: the snapshot was cut at a message boundary.
+			cutAtBoundary: z.boolean().optional(),
 			echoWireToolInputs: z.boolean().optional(),
 			contextRendering: z.string().optional(),
 			tools: z
@@ -2006,6 +2265,8 @@ const SessionContextAttachmentPayload = z
 				.optional(),
 			changed: z.boolean().optional(),
 			reason: ContextRefreshReasonSchema.optional(),
+			// Observed true: the attachment rendered beside tool results rather than as its own turn.
+			besideToolResults: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -2062,6 +2323,9 @@ const CriticalSystemReminderAttachmentPayload = z
 		{
 			type: z.literal("critical_system_reminder"),
 			content: z.string().optional(),
+			// Reminder-wording flags, observed only true.
+			finishedAgents: z.boolean().optional(),
+			onlyAsSystemMessage: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -2213,12 +2477,16 @@ export const AttachmentPayloadSchema = z.discriminatedUnion("type", [
 	ThinkingDropAttachmentPayload,
 	ThinkingStrippedAttachmentPayload,
 	StructuredOutputAttachmentPayload,
+	AutoModeRulesAttachmentPayload,
+	PluginNoteAttachmentPayload,
+	ToolOfferRecordAttachmentPayload,
 ]);
 
 const RenderedAttachmentContentSchema = z
 	.object(
 		{
-			content: z.string(),
+			// A string, or text blocks when the attachment rendered as several (e.g. instructions).
+			content: z.union([z.string(), z.array(TextBlockSchema)]),
 		},
 	)
 	.strict();
@@ -2270,6 +2538,8 @@ export const CompactMetadataSchema = z
 			preCompactOrganizations: z.array(z.string()).optional(),
 			// Whether preCompactOrganizations covers the session from its start.
 			preCompactOrganizationsCoverStart: z.boolean().optional(),
+			// Observed true; meaning undocumented.
+			preCompactNoAgentMessagedLast: z.boolean().optional(),
 			preCompactArtifactReadVersions: z
 				.array(
 					z
@@ -2277,6 +2547,20 @@ export const CompactMetadataSchema = z
 							{
 								slug: z.string(),
 								ver: z.string(),
+							},
+						)
+						.strict(),
+				)
+				.optional(),
+			// Per artifact version read before compaction: a content hash of each file, keyed by file path.
+			preCompactArtifactPathHashes: z
+				.array(
+					z
+						.object(
+							{
+								slug: z.string(),
+								ver: z.string(),
+								files: z.record(z.string(), z.string()),
 							},
 						)
 						.strict(),
@@ -2452,6 +2736,8 @@ export const ContextMirrorFileSchema = z
 							z
 								.object(
 									{
+										// A stable key for the category, e.g. "system_prompt" or "mcp_tools_deferred".
+										id: z.string().optional(),
 										name: z.string(),
 										tokens: z.number(),
 										color: z.string(),
@@ -2724,6 +3010,8 @@ export const SystemRecordSchema = z
 			persistedAsDefault: z.boolean().optional(),
 			// `informational` "Started in the background: …": the background agent it launched.
 			launchedAgentId: z.string().optional(),
+			// `informational` notice kind, e.g. "compacted_while_away" or "auto_compact_window".
+			tag: z.string().optional(),
 		},
 	)
 	.strict();
@@ -3028,7 +3316,8 @@ const DerivedFromRecordSchema = z
 					.object(
 						{
 							type: z.string(),
-							id: z.string(),
+							// `null` when the source session is unknown (observed with type "unknown", via "launch").
+							id: z.string().nullable(),
 							via: z.string(),
 							// Observed on via "subprocess": equals the record's own `sessionId` (the session `id` started).
 							// Validated-only (decided 2026-11-28): it restates `sessionId`, so the banner's link to `id` says it all.
@@ -3059,6 +3348,8 @@ const DataFlowEntrySchema = z
 			tool_use_id: z.string().optional(),
 			mcp_tool_name: z.string().optional(),
 			no_message: z.boolean().optional(),
+			no_content: z.boolean().optional(),
+			no_edge: z.boolean().optional(),
 			// Seen on WebFetch entries as numeric triples, e.g. [[1, 0, 1]]. Validated-only like the rest of the ledger.
 			web: z.array(z.array(z.number())).optional(),
 			server: z
@@ -3109,6 +3400,16 @@ const DataFlowRecordsRecordSchema = z
 			agentId: z.string().optional(),
 			records: z.array(DataFlowEntrySchema),
 			snapshot: z.boolean().optional(),
+			// An incremental ledger update: the entry appended and the running entry count.
+			delta: z
+				.object(
+					{
+						after: DataFlowEntrySchema,
+						total: z.number(),
+					},
+				)
+				.strict()
+				.optional(),
 		},
 	)
 	.strict();
@@ -3607,6 +3908,36 @@ export const ApiRequestRecordSchema = z
 			// Validated-only like the rest of the API request log (decided 2026-11-28).
 			thread: ApiRequestThreadSchema.optional(),
 			echoWireToolInputs: z.boolean().optional(),
+			// A hash identifying the account the request was sent as.
+			account: z.string().optional(),
+		},
+	)
+	.strict();
+
+// Which provider and credential the session's API requests went through ("unrecorded" when the CLI did not record it).
+const ApiRequestRouteRecordSchema = z
+	.object(
+		{
+			type: z.literal("api-request-route"),
+			provider: z.string(),
+			credential: z.string(),
+			sessionId: z.string(),
+		},
+	)
+	.strict();
+
+// Written when a tool call starts running, before its result: the call, the prompt it belongs to, and the last row before it.
+const CallStartedRecordSchema = z
+	.object(
+		{
+			type: z.literal("call-started"),
+			sessionId: z.string(),
+			timestamp: z.string(),
+			toolUseId: z.string(),
+			name: z.string(),
+			input: z.record(z.string(), JsonValueSchema),
+			promptUuid: z.string(),
+			lastRowUuid: z.string(),
 		},
 	)
 	.strict();
@@ -3627,6 +3958,9 @@ const ArtifactCommentMonitorRecordSchema = z
 								state: z.string().optional(),
 								writtenAtMs: z.number().optional(),
 								title: z.string().optional(),
+								// The artifact could not be found: a hash of the account that looked, and when (epoch ms).
+								notFoundFor: z.string().optional(),
+								notFoundAtMs: z.number().optional(),
 							},
 						)
 						.strict(),
@@ -3707,6 +4041,8 @@ export const JsonlRecordSchema = z.discriminatedUnion("type", [
 	ApiRequestRecordSchema,
 	ApiRequestBlobRecordSchema,
 	ApiRequestShapeRecordSchema,
+	ApiRequestRouteRecordSchema,
+	CallStartedRecordSchema,
 ]);
 
 // ---------------------------------------------------------------------------
@@ -3767,6 +4103,8 @@ export const SessionRegistryFileSchema = z
 			name: z.string().optional(),
 			nameSource: z.string().optional(),
 			nameSince: z.number().optional(),
+			/** Epoch ms the process started hosting its current session id. */
+			sessionSince: z.number().optional(),
 			/** Earlier names, each with `until`, the epoch ms it was replaced, and the session id that held it then. */
 			formerNames: z
 				.array(

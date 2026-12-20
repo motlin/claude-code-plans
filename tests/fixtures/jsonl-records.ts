@@ -278,6 +278,27 @@ export const jsonlRecordFixtures =
 		folder: "/tmp/test/dev-mods/session-alice-100",
 		sessionId: "session-alice-100",
 	},
+	"api-request-route":
+	{
+		type: "api-request-route",
+		provider: "anthropic",
+		credential: "login",
+		sessionId: "session-alice-100",
+	},
+	"call-started":
+	{
+		type: "call-started",
+		sessionId: "session-alice-100",
+		timestamp: "2000-01-01T00:00:00.000Z",
+		toolUseId: "toolu_alice_100",
+		name: "Bash",
+		input:
+		{
+			command: "ls",
+		},
+		promptUuid: "prompt-alice-100",
+		lastRowUuid: "message-alice-100",
+	},
 	"tools-used":
 	{
 		type: "tools-used",

@@ -333,6 +333,9 @@ function attachmentDetailSections(
 	}
 	if (attachment.type === "fork_briefing") return textSection("Briefing", attachment.text);
 	if (attachment.type === "critical_system_reminder") return textSection("Reminder", attachment.content);
+	if (attachment.type === "auto_mode_rules") return textSection("Rules", attachment.text);
+	if (attachment.type === "tool_offer_record") return linesSection("Offered tools", attachment.offered);
+	if (attachment.type === "plugin_note") return textSection("Note", attachment.content.join("\n\n"));
 	if (attachment.type === "session_context")
 	{
 		return [
@@ -667,6 +670,24 @@ function AttachmentContent({
 			);
 		case "auto_mode_exit":
 			return <Banner icon={<Bot className="h-3.5 w-3.5" />} label="Auto mode exited" {...shared} />;
+		case "auto_mode_rules":
+			return <Banner icon={<Bot className="h-3.5 w-3.5" />} label="Auto mode rules" {...shared} />;
+		case "tool_offer_record":
+			return (
+				<Banner
+					icon={<Wrench className="h-3.5 w-3.5" />}
+					label={`Tools offered (${attachment.offered.length})`}
+					{...shared}
+				/>
+			);
+		case "plugin_note":
+			return (
+				<Banner
+					icon={<Paperclip className="h-3.5 w-3.5" />}
+					label={`Note from ${attachment.plugin}`}
+					{...shared}
+				/>
+			);
 		case "max_turns_reached":
 			return (
 				<Banner

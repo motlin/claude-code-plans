@@ -608,6 +608,19 @@ interface IncrementalResult
 	newToolResults: Map<string, ToolResultInfo>;
 }
 
+/** An attachment's rendered text: a plain string, or its text blocks (one system-reminder each) joined by newlines. */
+function renderedText(
+	content:
+		| string
+		| readonly
+		  {
+				text: string;
+		  }[],
+): string
+{
+	return typeof content === "string" ? content : content.map((block) => block.text).join("\n");
+}
+
 /**
  * Describe a schema-rejected record well enough to render a placeholder and
  * diagnose the drift, reading only fields we cannot trust to be present.
@@ -1812,13 +1825,16 @@ function* processRecordBatchSteps(
 
 		if (record.type === "derived-from")
 		{
-			const sessions = record.sessions
-				.filter((session) => session.type === "claude_code_session" && session.id !== record.sessionId)
-				.map((session) => (
-				{
-					id: session.id,
-					via: session.via,
-				}));
+			const sessions = record.sessions.flatMap((session) =>
+				session.type === "claude_code_session" && session.id !== null && session.id !== record.sessionId
+					? [
+							{
+								id: session.id,
+								via: session.via,
+							},
+						]
+					: [],
+			);
 			if (sessions.length > 0)
 			{
 				sessionLines.push(
@@ -1899,11 +1915,11 @@ function* processRecordBatchSteps(
 			};
 			if (record.rendered !== undefined)
 			{
-				attachmentLine.rendered = record.rendered.map((r) => r.content);
+				attachmentLine.rendered = record.rendered.map((r) => renderedText(r.content));
 			}
 			if (record.renderedInHumanTurn !== undefined)
 			{
-				attachmentLine.renderedInHumanTurn = record.renderedInHumanTurn.map((r) => r.content);
+				attachmentLine.renderedInHumanTurn = record.renderedInHumanTurn.map((r) => renderedText(r.content));
 			}
 			if (record.renderedRole !== undefined) attachmentLine.renderedRole = record.renderedRole;
 			if (record.attachment.type === "queued_command")
