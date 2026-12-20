@@ -9,6 +9,17 @@ import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
+// The real pierre File mounts an empty diffs-container shadow root and fills it asynchronously, so under load the
+// assertions could land while the command is unfindable; a plain span holds the code in every phase. (Not a bare
+// diffs-container: pierre registers that element, and its shadow root would hide light-DOM text from find.)
+vi.mock("../src/components/code-tile-file", async () =>
+{
+	const {createElement} = await import("react");
+	return {
+		CodeTileFile: ({code}: {code: string}) => createElement("span", null, code),
+	};
+});
+
 stubSettings(
 	{
 		codeThemeDark: "github-dark",
