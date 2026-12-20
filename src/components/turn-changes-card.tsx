@@ -172,6 +172,9 @@ const OPEN_ARTIFACT_CLASS = `${cdsButtonClass("secondary", "xxs")} shrink-0`;
 
 const UNTITLED_ARTIFACT = "Untitled artifact";
 
+/** Upstream `wG` on the artifact row: the file rows' trailing wrapper plus `select-none`. */
+const ARTIFACT_TRAILING_CLASS = "pointer-events-none relative flex shrink-0 select-none items-center gap-1";
+
 /**
  * Upstream `eQ`/`pZ` for the turn's artifactPage: the artifact's mark (or the Artifacts glyph), its label, the
  * "Artifact" detail, and a secondary "Open". Local has no in-app artifact pane, so both the row and Open open the
@@ -193,11 +196,16 @@ function ArtifactLeadRow({page, artifact}: {page: TurnArtifactPage; artifact: Se
 		window.open(page.url, "_blank", "noopener,noreferrer");
 	};
 	return (
-		<li className={ITEM_CLASS}>
-			<button type="button" onClick={open} className={`${ROW_CONTROL_CLASS} cursor-pointer`}>
+		<li className={ITEM_CLASS} data-opens-artifact={page.url} data-transcript-keeps-pin="">
+			<button
+				type="button"
+				data-testid="turn-output-row"
+				onClick={open}
+				className={`${ROW_CONTROL_CLASS} cursor-pointer`}
+			>
 				<span className="relative flex min-w-0 items-center gap-1.5">
 					{mark === undefined ? (
-						<span className="flex shrink-0 text-muted-as-secondary">
+						<span className="flex shrink-0 text-secondary">
 							<Icon name="Artifacts" size="sm" />
 						</span>
 					) : (
@@ -208,10 +216,10 @@ function ArtifactLeadRow({page, artifact}: {page: TurnArtifactPage; artifact: Se
 						</span>
 					)}
 					<span className="min-w-0 truncate text-primary">{label}</span>
-					<span className="shrink-0 whitespace-nowrap text-muted-as-secondary">Artifact</span>
+					<span className="shrink-0 whitespace-nowrap text-secondary">Artifact</span>
 				</span>
 			</button>
-			<span className={TRAILING_CLASS}>
+			<span className={ARTIFACT_TRAILING_CLASS}>
 				<span className="pointer-events-auto flex items-center gap-1">
 					<Tooltip content={`Open artifact ${label}`} className="shrink-0">
 						<button

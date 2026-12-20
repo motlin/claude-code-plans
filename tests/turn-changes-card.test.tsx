@@ -3431,6 +3431,34 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 		);
 	});
 
+	it("marks the artifact row as upstream DG: opens-artifact, keeps-pin, turn-output-row and text-secondary ink", () =>
+	{
+		const {container} = render(<TurnChangesCard sessionId="s" changes={withPage(1, "research-line")} undoable />);
+		const li = cardOf(container).querySelector("li")!;
+		const row = li.querySelector("button")!;
+		const inner = row.firstElementChild!;
+
+		expect(
+			{
+				opens: li.getAttribute("data-opens-artifact"),
+				pin: li.getAttribute("data-transcript-keeps-pin"),
+				testid: row.getAttribute("data-testid"),
+				icon: inner.children[0]!.className,
+				detail: inner.children[2]!.className,
+				trailing: li.lastElementChild!.className,
+			},
+		).toStrictEqual(
+			{
+				opens: URL,
+				pin: "",
+				testid: "turn-output-row",
+				icon: "flex shrink-0 text-secondary",
+				detail: "shrink-0 whitespace-nowrap text-secondary",
+				trailing: "pointer-events-none relative flex shrink-0 select-none items-center gap-1",
+			},
+		);
+	});
+
 	it("reads Untitled artifact when the publish named no path", () =>
 	{
 		const {container} = render(<TurnChangesCard sessionId="s" changes={withPage(1, undefined)} undoable />);
