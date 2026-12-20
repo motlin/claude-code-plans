@@ -659,7 +659,10 @@ describe("SessionTitlebar chrome", () =>
 
 		expect(
 			{
-				titleType: ["text-body", "font-medium"].every((name) => title.classList.contains(name)),
+				// Upstream's title is cds `font-normal font-control`: the regular control weight, not font-medium.
+				titleType: ["text-body", "font-control-regular", "font-medium"].map((name) =>
+					title.classList.contains(name),
+				),
 				repositoryPill: titlebar.querySelector("[data-origin-pill='repository']"),
 				headerBorder: headerClasses.filter((name) => /^border(-|$)/.test(name)),
 				headerBottomPadding: headerClasses.filter((name) => /^(pb|py|p)-/.test(name)),
@@ -676,7 +679,7 @@ describe("SessionTitlebar chrome", () =>
 			},
 		).toStrictEqual(
 			{
-				titleType: true,
+				titleType: [true, true, false],
 				repositoryPill: null,
 				headerBorder: [],
 				headerBottomPadding: [],
@@ -945,7 +948,7 @@ describe("SessionTitlebar title and chevron", () =>
 		).toStrictEqual(
 			{
 				preview:
-					'<span data-slot="title-preview" data-pane-title="" class="truncate text-body font-medium font-control text-primary select-none">Untitled</span>',
+					'<span data-slot="title-preview" data-pane-title="" class="truncate text-body font-control-regular text-primary select-none">Untitled</span>',
 				headingName: null,
 				headingClass: "flex min-w-[32px] items-center group-data-[pills-compact]/lead:min-w-[8px]",
 				rename: null,

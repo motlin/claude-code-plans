@@ -69,7 +69,7 @@ const NewOutputStyleDialog = lazy(async () =>
 );
 
 const TITLE_CLASS =
-	"-mx-2 h-6 min-w-0 cursor-text truncate rounded-r5 border-0 bg-transparent px-2 text-left text-body font-medium text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:-mx-3 comfortable:h-[var(--cds-h-control)] comfortable:px-3 comfortable:rounded-r6";
+	"-mx-2 h-6 min-w-0 cursor-text truncate rounded-r5 border-0 bg-transparent px-2 text-left text-body font-control-regular text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:-mx-3 comfortable:h-[var(--cds-h-control)] comfortable:px-3 comfortable:rounded-r6";
 
 /*
  * Upstream `Y2`'s geometry (`Am`/`Qn`): under panels the root carries the cds Toolbar component classes (globals.css)
@@ -96,7 +96,7 @@ function chevronClass(panels: boolean): string
 const TITLE_HEADING_CLASS = "flex min-w-[32px] items-center group-data-[pills-compact]/lead:min-w-[8px]";
 
 /** Upstream's `span[data-slot=title-preview]`: the title's text classes without the button chrome. */
-const TITLE_PREVIEW_CLASS = "truncate text-body font-medium font-control text-primary select-none";
+const TITLE_PREVIEW_CLASS = "truncate text-body font-control-regular text-primary select-none";
 
 const TITLE_GROUP_CLASS =
 	"cc-lined-title-group flex items-center gap-0.5 min-w-[58px] group-data-[pills-compact]/lead:min-w-[34px] comfortable:gap-1.5 comfortable:min-w-[66px] comfortable:group-data-[pills-compact]/lead:min-w-[42px]";
