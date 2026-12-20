@@ -302,7 +302,7 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 		);
 	});
 
-	it("T9: panes collapse surface-2/3 to surface-1, and the composer card's surface-3 becomes the popover surface", () =>
+	it("T9: panes keep surface-2/3 (upstream dropped the Panel remap, 2026-12-20), and the composer card's surface-3 becomes the popover surface", () =>
 	{
 		expect(
 			{
@@ -313,11 +313,7 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 			},
 		).toStrictEqual(
 			{
-				pane:
-				{
-					"--upstream-surface-2": "var(--upstream-surface-1)",
-					"--upstream-surface-3": "var(--upstream-surface-1)",
-				},
+				pane: null,
 				composer:
 				{
 					"--upstream-surface-3": "var(--upstream-surface-popover)",
