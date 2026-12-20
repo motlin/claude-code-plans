@@ -3134,6 +3134,8 @@ interface SessionListEntry
 	endRecordIndex: number;
 	/** A user prompt, a stop for ⌥⌘↑ / ⌥⌘↓. */
 	isPrompt: boolean;
+	/** A bash-mode prompt (`!cmd`): a stop, but no prompt to upstream `sm` (its `em` leaves bash out). */
+	bashPrompt?: true;
 	/** A typed prompt's tail-clipped, masked text for the sticky prompt bubble (upstream `qw`/`Jw`). */
 	stickyText?: string;
 	kind: TranscriptRowKind;
@@ -4454,6 +4456,12 @@ function buildSessionListEntries(
 				key: `line-${line.lineIndex}`,
 				startRecordIndex: line.lineIndex,
 				isPrompt: isPromptLine(line),
+				...(line.type === "user" && classifyUserContent(line) === "bash"
+					?
+						{
+							bashPrompt: true,
+						}
+					: {}),
 				kind: transcriptRowKind(line),
 				assistantSpan: displaySpans?.get(line.lineIndex),
 				...(line.type === "assistant"

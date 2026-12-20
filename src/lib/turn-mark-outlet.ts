@@ -56,19 +56,28 @@ export type RowUnderPrompt = "now" | "whileRowAway";
 /**
  * Upstream `sm`: where the transcript's last row sits against the prompt. A prompt itself is under it "now"; the first
  * row of the prompt's reply (upstream's "reply" row gap) is under it "whileRowAway"; any later row is not.
+ *
+ * Upstream first skips the rows `Td` and `tm` match: a user row drawn elsewhere (inside another row's tools, above, an
+ * app compaction, or a run of blocking bash commands), an assistant row that draws nothing (an empty provisional
+ * message, or one its renderer leaves blank), and a synthetic row an engine extension placed. None of those becomes
+ * a local entry (the builder drops lines that draw nothing, folds peer lines into their tool rows, and nothing places
+ * rows), so the last local entry is already upstream's last row. Upstream's prompt test (`em`, cd7179eb4 `n`) leaves
+ * out bash-mode prompts, which stay ⌥⌘↑ stops locally; the client-row card, which upstream keeps from "whileRowAway"
+ * as `localOutput`, never opens a reply here.
  */
 export function rowUnderPrompt(
 	last:
 		| Readonly<
 		  {
 				isPrompt: boolean;
+				bashPrompt?: boolean | undefined;
 				opensReply: boolean;
 		  }>
 		| undefined,
 ): RowUnderPrompt | undefined
 {
 	if (last === undefined) return undefined;
-	if (last.isPrompt) return "now";
+	if (last.isPrompt && last.bashPrompt !== true) return "now";
 	return last.opensReply ? "whileRowAway" : undefined;
 }
 

@@ -61,8 +61,19 @@ describe("markedRowBelowTailSlot, as upstream's pf", () =>
 				isPrompt: false,
 				opensReply: false,
 			},
+			{
+				isPrompt: true,
+				bashPrompt: true,
+				opensReply: false,
+			},
 		] as const;
-		expect(cases.map((last) => rowUnderPrompt(last))).toStrictEqual([undefined, "now", "whileRowAway", undefined]);
+		expect(cases.map((last) => rowUnderPrompt(last))).toStrictEqual([
+			undefined,
+			"now",
+			"whileRowAway",
+			undefined,
+			undefined,
+		]);
 	});
 
 	it("lets a card hold the tail only while the turn responds, as upstream's Vt gate", () =>
