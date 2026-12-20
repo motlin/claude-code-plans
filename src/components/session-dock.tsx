@@ -11,7 +11,7 @@ import
 	TRANSCRIPT_FOLLOWING_ATTR,
 } from "../lib/transcript-end-observer";
 
-function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>)
+function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: RefObject<HTMLElement | null>)
 {
 	const [awayFromBottom, setAwayFromBottom] = useState(false);
 	const scrollerRef = useRef<Element | null>(null);
@@ -22,7 +22,8 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>)
 		const scroller = findScrollContainer(anchor);
 		scrollerRef.current = scroller;
 		// The sticky footer is upstream's bottom overlay: at the end, the transcript stops at its top.
-		const overlay = anchor?.closest("[data-session-footer]") ?? null;
+		// Resolve it from the dock, since the anchor can be an ancestor of the footer.
+		const overlay = dockRef.current?.closest("[data-session-footer]") ?? null;
 		const canObserve = typeof IntersectionObserver !== "undefined";
 		let sentinel: Element | null = null;
 		let detach = () =>
@@ -98,7 +99,7 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>)
 			window.removeEventListener("resize", check);
 			scrollerRef.current = null;
 		};
-	}, [anchorRef]);
+	}, [anchorRef, dockRef]);
 
 	const scrollToBottom = useCallback((event: MouseEvent<HTMLButtonElement>) =>
 	{
@@ -169,7 +170,8 @@ export function SessionDock({
 	children?: ReactNode;
 })
 {
-	const {awayFromBottom, scrollToBottom, scrollToRequest} = useScrollToBottom(anchorRef);
+	const dockRef = useRef<HTMLDivElement>(null);
+	const {awayFromBottom, scrollToBottom, scrollToRequest} = useScrollToBottom(anchorRef, dockRef);
 
 	const pill = needsInput ? (
 		<button
@@ -205,7 +207,7 @@ export function SessionDock({
 
 	// Upstream's chat column wraps the dock so a dock taller than its room scrolls instead of hiding the prompt.
 	return (
-		<div className={SESSION_DOCK_OVERFLOW_CLASS}>
+		<div ref={dockRef} className={SESSION_DOCK_OVERFLOW_CLASS}>
 			<div ref={pinPromptInView} data-epitaxy-chat-column="" className={SESSION_DOCK_COLUMN_CLASS}>
 				{pill}
 				{children}

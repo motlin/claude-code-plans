@@ -204,6 +204,71 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		);
 	});
 
+	it("measures both end margins from the sticky footer's top when the anchor is the footer's ancestor (as session-page passes it)", () =>
+	{
+		const rootMargins: string[] = [];
+		class RecordingIntersectionObserver
+		{
+			constructor(_callback: IntersectionObserverCallback, options: IntersectionObserverInit)
+			{
+				rootMargins.push(options.rootMargin ?? "");
+			}
+
+			observe()
+			{
+			}
+
+			disconnect()
+			{
+			}
+		}
+		class InertResizeObserver
+		{
+			observe()
+			{
+			}
+
+			disconnect()
+			{
+			}
+		}
+		vi.stubGlobal("IntersectionObserver", RecordingIntersectionObserver);
+		vi.stubGlobal("ResizeObserver", InertResizeObserver);
+		const footerHeight = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		)
+		{
+			return {
+				height: this.hasAttribute("data-session-footer") ? 137 : 0,
+			} as DOMRect;
+		});
+		function DockUnderFooter()
+		{
+			const anchorRef = useRef<HTMLDivElement>(null);
+			return (
+				<div
+					style={
+					{
+						overflowY: "auto",
+					}}
+				>
+					<div ref={anchorRef}>
+						<div data-transcript-end="" />
+						<div data-session-footer="">
+							<SessionDock anchorRef={anchorRef}>
+								<textarea aria-label="Fabricated composer" />
+							</SessionDock>
+						</div>
+					</div>
+				</div>
+			);
+		}
+		render(<DockUnderFooter />);
+		footerHeight.mockRestore();
+
+		expect(rootMargins).toStrictEqual(["0px 0px -129px 0px", "0px 0px 63px 0px"]);
+	});
+
 	it("positions the pill with a 20px gap above the dock, centered within its column", () =>
 	{
 		render(<DockInScroller />);
