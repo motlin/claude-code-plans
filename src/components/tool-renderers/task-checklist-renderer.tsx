@@ -4,9 +4,10 @@ import {type ReactNode, useMemo} from "react";
 import {taskChecklist} from "../../lib/task-checklist";
 import {MarkdownInline} from "../markdown-view";
 import {Icon} from "../ui/icon";
+import {Spinner} from "../ui/spinner";
 import type {ToolRendererProps} from "./types";
 
-function StatusIcon({status, spinnerClassName}: {status: string; spinnerClassName?: string | undefined})
+function StatusIcon({status}: {status: string})
 {
 	if (status === "completed")
 	{
@@ -21,11 +22,7 @@ function StatusIcon({status, spinnerClassName}: {status: string; spinnerClassNam
 	{
 		return (
 			<>
-				<span
-					aria-hidden="true"
-					data-running-spinner=""
-					className={`running-spinner inline-flex size-4${spinnerClassName === undefined ? "" : ` ${spinnerClassName}`}`}
-				/>
+				<span aria-hidden="true" data-running-spinner="" className="running-spinner inline-flex size-4" />
 				<span className="sr-only select-none">in progress</span>
 			</>
 		);
@@ -42,7 +39,7 @@ function StatusIcon({status, spinnerClassName}: {status: string; spinnerClassNam
 const MUTED_MARK_CLASS =
 	"epitaxy-markdown-first-line shrink-0 w-[calc(1rem*var(--cds-rem-scale,1))] flex items-center justify-center";
 
-/** Upstream `Td` with `mutedDone`: a filled check in secondary ink, a spinner or a still dots circle, a placeholder ring. */
+/** Upstream `Td` with `mutedDone`: a filled check in secondary ink, the cds sm Spinner ring in currentColor or a still dots circle, a placeholder ring. */
 function MutedStatusMark({
 	status,
 	spin,
@@ -67,7 +64,14 @@ function MutedStatusMark({
 		return (
 			<span data-find-omitted="" className={`${MUTED_MARK_CLASS} text-primary`}>
 				{spin ? (
-					<StatusIcon status={status} spinnerClassName={spinnerClassName} />
+					<>
+						<Spinner
+							size="sm"
+							tone="current"
+							className={`text-primary${spinnerClassName === undefined ? "" : ` ${spinnerClassName}`}`}
+						/>
+						<span className="sr-only select-none">in progress</span>
+					</>
 				) : (
 					<>
 						<Icon name="DotsCircle" size="sm" aria-hidden />

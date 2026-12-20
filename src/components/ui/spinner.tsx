@@ -43,11 +43,14 @@ export function Spinner({
 	delay = 0,
 	label,
 	tone = "muted",
+	className,
 }: {
 	size?: keyof typeof SPINNER_SIZES;
 	tone?: keyof typeof SPINNER_TONES;
 	delay?: number;
 	label?: string;
+	/** Extra classes on the ring (upstream `className`, e.g. a slower arc `motion-safe:[&>span:last-child]:animate-[…]`). */
+	className?: string | undefined;
 })
 {
 	const [elapsed, setElapsed] = useState(delay <= 0);
@@ -72,7 +75,7 @@ export function Spinner({
 		<span
 			data-spinner=""
 			aria-hidden="true"
-			className="relative inline-block shrink-0 align-middle"
+			className={`relative inline-block shrink-0 align-middle${className === undefined ? "" : ` ${className}`}`}
 			style={
 			{
 				width: box,

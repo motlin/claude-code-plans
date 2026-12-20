@@ -81,7 +81,11 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 				items: items.map((item) => item.className),
 				marks: items.map((item) => item.firstElementChild?.className),
 				doneGlyph: items[0]?.querySelector("svg") !== null,
-				spinner: items[1]?.querySelector("[data-running-spinner]")?.className,
+				spinner: [
+					items[1]?.querySelector("[data-spinner]")?.className,
+					items[1]?.querySelector<HTMLElement>("[data-spinner]")?.style.width,
+				],
+				dotGrid: container.querySelectorAll(".running-spinner").length,
 				pendingGlyph: items[2]?.querySelector("svg")?.getAttribute("class")?.includes("text-secondary"),
 				text: items.map((item) => item.textContent),
 				content: items[0]?.lastElementChild?.className,
@@ -106,8 +110,11 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 					"epitaxy-markdown-first-line shrink-0 w-[calc(1rem*var(--cds-rem-scale,1))] flex items-center justify-center",
 				],
 				doneGlyph: true,
-				spinner:
-					"running-spinner inline-flex size-4 motion-safe:[&>span:last-child]:animate-[spin_1.6s_linear_infinite]",
+				spinner: [
+					"relative inline-block shrink-0 align-middle text-primary motion-safe:[&>span:last-child]:animate-[spin_1.6s_linear_infinite]",
+					"0.75rem",
+				],
+				dotGrid: 0,
 				pendingGlyph: true,
 				text: ["doneRead the config", "in progressFix the loader", "not doneRun the tests"],
 				content: "epitaxy-step-words min-w-0 flex-1",
@@ -121,7 +128,7 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 		expect(
 			{
 				caption: [caption?.textContent, caption?.className],
-				spinners: container.querySelectorAll("[data-running-spinner]").length,
+				spinners: container.querySelectorAll("[data-spinner]").length,
 			},
 		).toStrictEqual(
 			{
@@ -151,7 +158,7 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 	it("stops the spinner while parked (compacting)", () =>
 	{
 		const {container} = render(<TurnPlanBoxCard {...BASE} parked />);
-		expect(container.querySelectorAll("[data-running-spinner]").length).toBe(0);
+		expect(container.querySelectorAll("[data-spinner]").length).toBe(0);
 	});
 	it("offers the running tasks on the active item once the turn ends with agents running", () =>
 	{

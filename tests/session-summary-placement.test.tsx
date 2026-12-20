@@ -1928,7 +1928,7 @@ describe("SessionPage dock composition", () =>
 			{
 				slot: [slot.className, slot.hasAttribute("data-find-omitted")],
 				items: [...slot.querySelectorAll("li")].map((item) => item.getAttribute("data-todo-status")),
-				spinning: slot.querySelectorAll("[data-running-spinner]").length,
+				spinning: slot.querySelectorAll("[data-spinner]").length,
 				lines: lines.length,
 				lineInTranscript: lines[0]?.closest('[data-testid="transcript-row"]') !== null,
 				gridClass: grid?.className,
