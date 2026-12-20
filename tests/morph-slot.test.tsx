@@ -30,6 +30,12 @@ const SLOT_CLASS = "group/morph inline-grid min-w-0 items-center justify-items-s
 let animations: FakeAnimation[] = [];
 const widths = new Map<string, number>();
 let slotTop = 0;
+/** The sibling's rect as a function of the slot's inline width (its old or new layout). */
+let siblingRect = (slotWidth: number) => (
+{
+	left: slotWidth,
+	width: 30,
+});
 
 function installAnimate(): void
 {
@@ -79,16 +85,28 @@ function installAnimate(): void
 	};
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function rect(this: HTMLElement)
 	{
-		const width = widths.get(this.getAttribute("data-morph-key") ?? "") ?? 0;
+		const slot = document.querySelector<HTMLElement>("#row-label");
+		const slotWidth = Number.parseFloat(slot?.style.width ?? "") || 0;
+		const {left, width} =
+			this.id === "sibling"
+				? siblingRect(slotWidth)
+				:
+					{
+						left: 0,
+						width:
+							this.id === "row-label"
+								? slotWidth
+								: (widths.get(this.getAttribute("data-morph-key") ?? "") ?? 0),
+					};
 		const top = this.id === "row-label" ? slotTop : 0;
 		return {
 			width,
 			height: 20,
-			x: 0,
+			x: left,
 			y: top,
 			top,
-			left: 0,
-			right: width,
+			left,
+			right: left + width,
 			bottom: top + 20,
 			toJSON: () => ({}),
 		};
@@ -138,6 +156,57 @@ function Row({
 	);
 }
 
+function SiblingRow({
+	swapKey,
+	text,
+}: Readonly<
+{
+	swapKey: string;
+	text: string;
+}>)
+{
+	return (
+		<span>
+			<Row swapKey={swapKey} text={text} />
+			<span id="sibling">meta</span>
+		</span>
+	);
+}
+
+function glideCalls():
+{
+	target: string;
+	keyframes: Keyframe[];
+	options: KeyframeAnimationOptions;
+}[]
+{
+	return animations
+		.filter((animation) => animation.options.duration === 180)
+		.map((animation) => (
+		{
+			target: animation.element.getAttribute("data-morph-key") ?? animation.element.id,
+			keyframes: animation.keyframes,
+			options: animation.options,
+		}));
+}
+
+function slide(target: string, xs: readonly number[], offsets: readonly number[])
+{
+	return {
+		target,
+		keyframes: xs.map((x, index) => (
+		{
+			translate: `${x}px 0px`,
+			offset: offsets[index],
+		})),
+		options:
+		{
+			duration: 180,
+			easing: "cubic-bezier(0.2,0,0,1)",
+		},
+	};
+}
+
 describe("MorphSlot", () =>
 {
 	const original = HTMLElement.prototype.animate;
@@ -146,6 +215,11 @@ describe("MorphSlot", () =>
 	{
 		widths.clear();
 		slotTop = 0;
+		siblingRect = (slotWidth) => (
+		{
+			left: slotWidth,
+			width: 30,
+		});
 		widths.set("busy|Reading", 80);
 		widths.set("done|Read", 40);
 		widths.set("done|Read again", 60);
@@ -243,6 +317,125 @@ describe("MorphSlot", () =>
 					fill: "both",
 				},
 			},
+			slide("row-label", [40, 0, 0], [0, 1, 1]),
+			slide("done|Read", [-40, -0, -0], [0, 1, 1]),
+			slide("busy|Reading", [-40, -0, -0], [0, 1, 1]),
+		]);
+		expect(
+			{
+				gliding: slot.getAttribute("data-gliding"),
+				slides: slot.getAttribute("data-cds-row-slides-translate"),
+				style: slot.style.cssText,
+			},
+		).toStrictEqual(
+			{
+				gliding: "",
+				slides: "",
+				style: "width: 40px; overflow-x: visible; clip-path: inset(-2em 0px -2em -40px);",
+			},
+		);
+	});
+
+	it("translates a shrink and slides the following sibling, with no width animation", () =>
+	{
+		widths.set("busy|Running a command", 146.414);
+		widths.set("busy|Printing ok", 81.32);
+		const {container, rerender} = render(<SiblingRow swapKey="busy|Running a command" text="Running a command" />);
+		rerender(<SiblingRow swapKey="busy|Printing ok" text="Printing ok" />);
+		const delta = 146.414 - 81.32;
+		expect(glideCalls()).toStrictEqual([
+			{
+				target: "sibling",
+				keyframes: [
+					{
+						translate: `${delta}px 0px`,
+					},
+					{
+						translate: "0px 0px",
+					},
+				],
+				options:
+				{
+					duration: 180,
+					easing: "cubic-bezier(0.2,0,0,1)",
+				},
+			},
+			slide("row-label", [delta, 0, 0], [0, 1, 1]),
+			slide("busy|Printing ok", [-delta, -0, -0], [0, 1, 1]),
+			slide("busy|Running a command", [-delta, -0, -0], [0, 1, 1]),
+		]);
+		const slot = slotOf(container);
+		expect(
+			{
+				slot: slot.getAttribute("data-cds-row-slides-translate"),
+				sibling: container.querySelector("#sibling")?.getAttribute("data-cds-row-slides-translate"),
+				clipPath: slot.style.clipPath,
+				width: slot.style.width,
+			},
+		).toStrictEqual(
+			{
+				slot: "",
+				sibling: "",
+				clipPath: `inset(-2em 0px -2em -${delta}px)`,
+				width: "81.32px",
+			},
+		);
+	});
+
+	it("overshoots a grow by 14px with a fading edge, then clears every inline style once the leave finishes", async () =>
+	{
+		widths.set("busy|Printing ok", 81.32);
+		widths.set("busy|Waiting", 256.141);
+		const {container, rerender} = render(<SiblingRow swapKey="busy|Printing ok" text="Printing ok" />);
+		rerender(<SiblingRow swapKey="busy|Waiting" text="Waiting" />);
+		const delta = 256.141 - 81.32;
+		const offset = 1 - 14 / delta;
+		expect(glideCalls().slice(1)).toStrictEqual([
+			slide("row-label", [81.32 - 256.141 - 14, -28, 0], [0, offset, 1]),
+			slide("busy|Waiting", [-(81.32 - 256.141 - 14), 28, -0], [0, offset, 1]),
+			slide("busy|Printing ok", [-(81.32 - 256.141 - 14), 28, -0], [0, offset, 1]),
+		]);
+		const slot = slotOf(container);
+		expect(slot.style.cssText).toBe(
+			"width: 270.141px; max-width: none; margin-inline-end: -14px; mask-border: linear-gradient(to right, rgb(0, 0, 0) calc(100% - 14px), transparent) 0 fill / 0 / 2em 0;",
+		);
+		const leave = animations[0];
+		await new Promise((done) =>
+		{
+			requestAnimationFrame(done);
+		});
+		await act(async () =>
+		{
+			leave?.finish();
+			await leave?.finished;
+		});
+		expect(
+			{
+				style: slot.style.cssText,
+				attributes: slot.getAttributeNames(),
+				sibling: container.querySelector("#sibling")?.getAttributeNames(),
+				cancelled: animations.slice(1).map((animation) => animation.cancelled),
+			},
+		).toStrictEqual(
+			{
+				style: "",
+				attributes: ["id", "class", "style"],
+				sibling: ["id"],
+				cancelled: [true, true, true, true],
+			},
+		);
+	});
+
+	it("falls back to the width animation when a following sibling would change width", () =>
+	{
+		siblingRect = (slotWidth) => (
+		{
+			left: slotWidth,
+			width: 200 - slotWidth,
+		});
+		const {container, rerender} = render(<SiblingRow swapKey="busy|Reading" text="Reading" />);
+		rerender(<SiblingRow swapKey="done|Read" text="Read" />);
+		expect(glideCalls()).toStrictEqual([
 			{
 				target: "row-label",
 				keyframes: [
@@ -261,23 +454,17 @@ describe("MorphSlot", () =>
 				},
 			},
 		]);
-		expect(slot.getAttribute("data-gliding")).toBe("");
-	});
-
-	it("uses fill none when the width grows", () =>
-	{
-		const {rerender} = render(<Row swapKey="done|Read" text="Read" />);
-		rerender(<Row swapKey="busy|Reading" text="Reading" />);
-		const glide = animations.find((animation) => animation.element.id === "row-label");
-		expect(glide?.keyframes).toStrictEqual([
+		expect(
 			{
-				width: "40px",
+				style: slotOf(container).style.cssText,
+				sibling: container.querySelector("#sibling")?.getAttributeNames(),
 			},
+		).toStrictEqual(
 			{
-				width: "80px",
+				style: "",
+				sibling: ["id"],
 			},
-		]);
-		expect(glide?.options.fill).toBe("none");
+		);
 	});
 
 	it("removes the leaving face and the glide once the leave finishes", async () =>
@@ -363,7 +550,10 @@ describe("MorphSlot", () =>
 			},
 		]);
 		const back = animations.find(
-			(animation) => animation.element.getAttribute("data-morph-key") === "busy|Reading" && animation !== leave,
+			(animation) =>
+				animation.element.getAttribute("data-morph-key") === "busy|Reading" &&
+				animation !== leave &&
+				animation.options.fill === "backwards",
 		);
 		expect(
 			{

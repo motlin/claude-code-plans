@@ -8853,6 +8853,7 @@ function ToolCallRow({
 								id={`${statusId}-label`}
 								swapKey={heldSwapKey}
 								className={`min-w-0 max-w-full${displayParam ? " shrink-0" : ""}`}
+								hasSubject={Boolean(displayParam)}
 							>
 								<InkedLabel
 									{...(isPhraseLabel
@@ -9621,6 +9622,7 @@ function ToolCallSummary({
 						: turnStatusSwapKey("done", null)
 				}
 				className="min-w-0 max-w-full"
+				hasSubject={heldSubject !== undefined}
 			>
 				{held.state === "busy" ? (
 					<ShimmerText ref={busyRowCut} variant="secondary" className="text-body truncate min-w-0">
