@@ -598,14 +598,14 @@ describe("TileHost", () =>
 		);
 	});
 
-	it("lights the line-mode divider like upstream: seam hairline, 2px accent line on hover or drag, accent grip only on keyboard focus", () =>
+	it("lights the line-mode divider like upstream: seam hairline, 1px accent line on hover or drag, a 3px full-length pill and focus strip on keyboard focus", () =>
 	{
 		renderHost("session-a");
 		openTestPane();
 		const separator = screen.getByRole("separator");
 		const classesOf = (element: Element | null | undefined) => element?.className.split(" ") ?? [];
 		const line = classesOf(separator.querySelector("[data-tile-divider-line]"));
-		const grip = classesOf(separator.querySelector("[data-tile-divider-grip]"));
+		const focus = classesOf(separator.querySelector("[data-tile-divider-focus]"));
 		const dragging = () => separator.hasAttribute("data-dragging");
 
 		expect(
@@ -635,8 +635,9 @@ describe("TileHost", () =>
 					),
 					dragging()),
 				],
-				line: line.filter((name) => /opacity|bg-|w-|delay|duration|left/.test(name)),
-				grip: grip.filter((name) => /opacity|bg-|absolute|1\/2|pointer-events|^[hw]-/.test(name)),
+				line: line.filter((name) => /opacity|bg-|w-|delay|duration|left|translate|rounded/.test(name)),
+				grip: separator.querySelector("[data-tile-divider-grip]") !== null,
+				focus,
 			},
 		).toStrictEqual(
 			{
@@ -657,32 +658,34 @@ describe("TileHost", () =>
 				},
 				dragging: [false, true, false],
 				line: [
-					"left-[-0.5px]",
-					"w-[2px]",
+					"left-1/2",
+					"w-px",
+					"-translate-x-1/2",
+					"group-focus-visible/divider:w-[3px]",
 					"bg-fill-accent",
 					"opacity-0",
 					"transition-opacity",
-					"duration-200",
-					"delay-100",
+					"duration-[60ms]",
+					"delay-[60ms]",
 					"group-hover/divider:opacity-100",
 					"group-data-dragging/divider:opacity-100",
-					"group-data-dragging/divider:duration-[120ms]",
 					"group-data-dragging/divider:delay-0",
-					"group-focus-visible/divider:opacity-0",
+					"group-focus-visible/divider:opacity-100",
+					"group-focus-visible/divider:rounded-full",
+					"group-focus-visible/divider:delay-0",
 				],
-				grip: [
+				grip: false,
+				focus: [
 					"pointer-events-none",
 					"absolute",
+					"hidden",
+					"rounded-full",
+					"shadow-focus",
+					"group-focus-visible/divider:block",
+					"inset-y-0",
 					"left-1/2",
-					"top-1/2",
+					"w-3",
 					"-translate-x-1/2",
-					"-translate-y-1/2",
-					"bg-fill-accent",
-					"opacity-0",
-					"transition-opacity",
-					"group-focus-visible/divider:opacity-100",
-					"h-14",
-					"w-[3px]",
 				],
 			},
 		);

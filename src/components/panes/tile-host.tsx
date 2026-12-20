@@ -711,39 +711,40 @@ function Divider({
 					: "h-px cursor-row-resize bg-border-line before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 before:content-['']"
 			}`}
 		>
-			{/* Upstream's tiles-handle-line: a 2px accent line centred on the hairline, lit on hover after 100ms and at once
-			    while dragging. A drop target renders none. */}
+			{/* Upstream's cds-resize-line: a 1px accent line centred on the hairline, lit on hover after 60ms over 60ms and
+			    at once while dragging. Keyboard focus widens it to a 3px full-length pill. A drop target renders none. */}
 			{!isDropTarget && (
 				<span
 					aria-hidden
 					data-tile-divider-line
 					className={`pointer-events-none absolute ${
-						isRow ? "inset-y-0 left-[-0.5px] w-[2px]" : "inset-x-0 top-[-0.5px] h-[2px]"
-					} bg-fill-accent opacity-0 transition-opacity duration-200 delay-100 group-hover/divider:opacity-100 group-data-dragging/divider:opacity-100 group-data-dragging/divider:duration-[120ms] group-data-dragging/divider:delay-0 group-focus-visible/divider:opacity-0`}
+						isRow
+							? "inset-y-0 left-1/2 w-px -translate-x-1/2 group-focus-visible/divider:w-[3px]"
+							: "inset-x-0 top-1/2 h-px -translate-y-1/2 group-focus-visible/divider:h-[3px]"
+					} bg-fill-accent opacity-0 transition-opacity duration-[60ms] delay-[60ms] group-hover/divider:opacity-100 group-data-dragging/divider:opacity-100 group-data-dragging/divider:delay-0 group-focus-visible/divider:opacity-100 group-focus-visible/divider:rounded-full group-focus-visible/divider:delay-0`}
 				/>
 			)}
-			{/* Upstream's tiles-handle-affordance: absolutely centred 3x56 so the 1px divider cannot shrink it; in line mode
-			    only keyboard focus shows it, in --tile-resize-color-focus. As a drop target it runs the full length in
-			    --tile-indicator-color at opacity 1. */}
-			<span
-				aria-hidden
-				data-tile-divider-grip
-				{...(isDropTarget
-					?
-						{
-							"data-tile-divider-drop-target": "",
-						}
-					: {})}
-				className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fill-accent ${
-					isDropTarget ? "opacity-100" : "opacity-0"
-				} transition-opacity duration-[120ms] ${
-					isDropTarget
-						? isRow
-							? "h-full w-[3px]"
-							: "h-[3px] w-full"
-						: `group-focus-visible/divider:opacity-100 ${isRow ? "h-14 w-[3px]" : "h-[3px] w-14"}`
-				}`}
-			/>
+			{/* Upstream's cds-resize-strip: on keyboard focus a 12px pill along the full length carries the focus ring. */}
+			{!isDropTarget && (
+				<span
+					aria-hidden
+					data-tile-divider-focus
+					className={`pointer-events-none absolute hidden rounded-full shadow-focus group-focus-visible/divider:block ${
+						isRow ? "inset-y-0 left-1/2 w-3 -translate-x-1/2" : "inset-x-0 top-1/2 h-3 -translate-y-1/2"
+					}`}
+				/>
+			)}
+			{/* Upstream's drop-target indicator: the full length in --tile-indicator-color at opacity 1. */}
+			{isDropTarget && (
+				<span
+					aria-hidden
+					data-tile-divider-grip
+					data-tile-divider-drop-target
+					className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fill-accent opacity-100 ${
+						isRow ? "h-full w-[3px]" : "h-[3px] w-full"
+					}`}
+				/>
+			)}
 			{Object.entries(corners).map(([side, rootIndex]) => (
 				<TileCorner
 					key={side}
