@@ -4,7 +4,7 @@ import type {ReactNode} from "react";
 import {localAccountQueryOptions} from "../../lib/api/local-account";
 import {TileHost} from "../panes/tile-host";
 import {HomeLaunchFolderProvider} from "./launch-folder-provider";
-import {HomePage} from "./home-page";
+import {HomePage, QuietGreetingFrame} from "./home-page";
 import {HomeQuietStartRows} from "./start-card";
 import {useHomeNextSteps} from "./use-home-next-steps";
 
@@ -49,32 +49,15 @@ function HomeLandingBody({
 	);
 }
 
-/**
- * Upstream's quiet-start greeting (`data-quiet-greeting`): "What’s up next, <name>?" in the voice face, centred and
- * bottom-aligned in the head 24px over the composer, hidden once the head is 6.4rem tall or less. Without an account
- * name it asks "What’s up next?".
- */
+/** Upstream's quiet-start greeting: "What’s up next, <name>?", or "What’s up next?" without an account name. */
 function QuietGreeting()
 {
 	const {data: account} = useQuery(localAccountQueryOptions);
 	return (
-		<div data-quiet-greeting="" className="h-full [container:code-head_/_size]">
-			<div className="flex h-full flex-col justify-end pb-[max(1.5rem,1.4*var(--bar-line-height,0px))] [@container_code-head_(max-height:6.4rem)]:hidden">
-				<div className="flex min-h-0 flex-wrap content-start justify-center gap-y-9">
-					<div className="mx-24 max-w-full shrink-0">
-						<div data-greeting-seat="" className="flex w-full items-end justify-center">
-							<div
-								data-greeting-line=""
-								className="text-primary text-balance text-center wrap-anywhere font-voice font-[360] text-[clamp(1.5rem,1.15rem+1vw,2rem)] leading-[1.2] dark:[font-variation-settings:'wght'_320]"
-							>
-								<span data-new-page-greeting-text="" className="select-none">
-									{account === undefined ? "What’s up next?" : `What’s up next, ${account.name}?`}
-								</span>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
+		<QuietGreetingFrame>
+			<span data-new-page-greeting-text="" className="select-none">
+				{account === undefined ? "What’s up next?" : `What’s up next, ${account.name}?`}
+			</span>
+		</QuietGreetingFrame>
 	);
 }

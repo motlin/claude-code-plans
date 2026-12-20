@@ -161,6 +161,8 @@ import
 {
 	COMPOSER_CARD_CLASS,
 	COMPOSER_EDITOR_ROW_CLASS,
+	COMPOSER_EDITOR_ROW_LG_CLASS,
+	COMPOSER_TALL_EDITOR_CLASS,
 	ENVIRONMENT_BAR_CHIPS_CLASS,
 	ENVIRONMENT_BAR_CLASS,
 	ENVIRONMENT_BAR_PLACE_SLOT_CLASS,
@@ -217,6 +219,17 @@ const PLACEHOLDER: Record<ComposerVariant, string> =
 const EDITOR_CLASS =
 	"block w-full resize-none overflow-y-auto bg-transparent py-1 pl-1 pointer-coarse:py-[3px] font-sans comfortable:[--prompt-text-size:var(--prompt-comfortable-text-size)] comfortable:[--prompt-line-height:var(--prompt-comfortable-line-height)] text-[length:var(--prompt-text-size,14px)] leading-[var(--prompt-line-height,20px)] [--upstream-text-body:var(--prompt-text-size,14px)] [--upstream-leading-body:var(--prompt-line-height,20px)] [field-sizing:content] focus:outline-none disabled:opacity-50";
 
+/** The editor's 28px floor and its cap; the large composer's floor is COMPOSER_TALL_EDITOR_CLASS instead. */
+const EDITOR_STYLE =
+{
+	minHeight: "28px",
+	maxHeight: "min(24rem, 40svh)",
+};
+const LARGE_EDITOR_STYLE =
+{
+	maxHeight: "min(24rem, 40svh)",
+};
+
 /** Overlays ghost text after the prompt, lined up with the textarea's text (and its coarse-pointer floor). */
 const GHOST_OVERLAY_CLASS =
 	"pointer-events-none absolute inset-y-0 right-[30px] comfortable:right-[32px] overflow-hidden py-1 pl-1 pointer-coarse:py-[3px] font-sans comfortable:[--prompt-text-size:var(--prompt-comfortable-text-size)] comfortable:[--prompt-line-height:var(--prompt-comfortable-line-height)] text-[length:var(--prompt-text-size,14px)] leading-[var(--prompt-line-height,20px)] [--upstream-text-body:var(--prompt-text-size,14px)] [--upstream-leading-body:var(--prompt-line-height,20px)] break-words whitespace-pre-wrap text-entry-floored";
@@ -236,6 +249,19 @@ const PLACEHOLDER_OVERLAY_CLASS = `${PAINTED_OVERLAY_CLASS} text-placeholder sel
  * one line with an ellipsis. Bash mode is "grow" and keeps the wrapping overlay.
  */
 const PLACEHOLDER_CLAMP_CLASS = PLACEHOLDER_OVERLAY_CLASS.replace("break-words whitespace-pre-wrap", "truncate");
+
+/**
+ * An overlay's insets in the large composer's row (COMPOSER_EDITOR_ROW_LG_CLASS): it starts at the row's 4px pad,
+ * runs to the card's edge, and stops above the actions row, since Add and Send no longer sit beside the text.
+ */
+function largeOverlay(className: string, large: boolean): string
+{
+	if (!large) return className;
+	return className
+		.replace("inset-y-0 right-[30px] comfortable:right-[32px]", "top-0 bottom-[30px] right-0")
+		.replace(" pointer-coarse:right-[51px] comfortable:pointer-coarse:right-[53px]", "")
+		.replace("left-[30px] comfortable:left-[32px]", "left-1");
+}
 
 /** Upstream `.epitaxy-prompt[data-bash-mode]`: the editor, placeholder, probe and painted command take the mono face. */
 function bashFont(className: string, bashMode: boolean): string
@@ -1333,6 +1359,8 @@ export function Composer({
 	}, [draftKey]);
 	// Upstream's bash mode, saved with the draft: only a composer that can run shell commands enters or restores it.
 	const bashMode = onShellCommand !== undefined && draftBashMode;
+	// Upstream's home draft is the large composer (`data-composer-size="lg"`): the editor over its own actions row.
+	const large = variant === "home";
 	const bashModeRef = useRef(bashMode);
 	bashModeRef.current = bashMode;
 	// Upstream restores a saved bash mode only where it's available, and otherwise drops it from the draft.
@@ -3890,6 +3918,7 @@ export function Composer({
 			<div
 				ref={cardRef}
 				data-composer-card
+				data-composer-size={large ? "lg" : undefined}
 				className={bashMode ? `${COMPOSER_CARD_CLASS} ${BASH_CARD_CLASS}` : COMPOSER_CARD_CLASS}
 				onClick={(event) =>
 				{
@@ -3916,7 +3945,11 @@ export function Composer({
 				)}
 				<div
 					ref={mentionInputRef}
-					className={`${COMPOSER_EDITOR_ROW_CLASS} ${bashMode ? BASH_ROW_PADDING_CLASS : "pointer-coarse:pr-[51px] comfortable:pointer-coarse:pr-[53px]"}`}
+					className={
+						large
+							? COMPOSER_EDITOR_ROW_LG_CLASS
+							: `${COMPOSER_EDITOR_ROW_CLASS} ${bashMode ? BASH_ROW_PADDING_CLASS : "pointer-coarse:pr-[51px] comfortable:pointer-coarse:pr-[53px]"}`
+					}
 				>
 					<div data-composer-add="" className="absolute left-0 bottom-0 flex min-h-7 items-center">
 						<ComposerAddMenu
@@ -4007,7 +4040,7 @@ export function Composer({
 							className={
 								bashMode
 									? `${bashFont(PAINTED_OVERLAY_CLASS, true)} ${BASH_OVERLAY_CLASS}`
-									: PAINTED_OVERLAY_CLASS
+									: largeOverlay(PAINTED_OVERLAY_CLASS, large)
 							}
 						>
 							{bashPainted ? (
@@ -4092,7 +4125,10 @@ export function Composer({
 					{slashOpen && query === "" && (
 						<div
 							aria-hidden="true"
-							className={`${GHOST_OVERLAY_CLASS} left-[30px] comfortable:left-[32px]`}
+							className={largeOverlay(
+								`${GHOST_OVERLAY_CLASS} left-[30px] comfortable:left-[32px]`,
+								large,
+							)}
 						>
 							<span className="invisible">{prompt}</span>
 							<span
@@ -4106,7 +4142,7 @@ export function Composer({
 					{hint !== undefined && (
 						<div
 							aria-hidden="true"
-							className={`${bashFont(PLACEHOLDER_OVERLAY_CLASS, bashMode)}${bashMode ? ` ${BASH_OVERLAY_CLASS}` : ""}`}
+							className={`${largeOverlay(bashFont(PLACEHOLDER_OVERLAY_CLASS, bashMode), large)}${bashMode ? ` ${BASH_OVERLAY_CLASS}` : ""}`}
 						>
 							<div
 								ref={setFitProbe}
@@ -4120,7 +4156,7 @@ export function Composer({
 						<div
 							data-testid="composer-placeholder"
 							aria-hidden="true"
-							className={`${bashMode ? `${bashFont(PLACEHOLDER_OVERLAY_CLASS, true)} ${BASH_OVERLAY_CLASS}` : PLACEHOLDER_CLAMP_CLASS}${isStreaming || disabled ? " opacity-50" : ""}`}
+							className={`${bashMode ? `${bashFont(PLACEHOLDER_OVERLAY_CLASS, true)} ${BASH_OVERLAY_CLASS}` : largeOverlay(PLACEHOLDER_CLAMP_CLASS, large)}${isStreaming || disabled ? " opacity-50" : ""}`}
 						>
 							{placeholder}
 						</div>
@@ -4217,12 +4253,8 @@ export function Composer({
 						disabled={isStreaming || disabled}
 						rows={1}
 						enterKeyHint="enter"
-						className={`${bashFont(EDITOR_CLASS, bashMode)} ${painted ? "text-transparent caret-primary" : "text-primary"}`}
-						style={
-						{
-							minHeight: "28px",
-							maxHeight: "min(24rem, 40svh)",
-						}}
+						className={`${bashFont(EDITOR_CLASS, bashMode)} ${painted ? "text-transparent caret-primary" : "text-primary"}${large ? ` ${COMPOSER_TALL_EDITOR_CLASS}` : ""}`}
+						style={large ? LARGE_EDITOR_STYLE : EDITOR_STYLE}
 					/>
 					{/* Upstream's bash/chat announcement, rendered only where bash mode is available. */}
 					{onShellCommand !== undefined && (

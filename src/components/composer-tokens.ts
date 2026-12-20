@@ -14,6 +14,19 @@ export const COMPOSER_CARD_CLASS =
 export const COMPOSER_EDITOR_ROW_CLASS = "relative pr-[30px] pl-[30px] comfortable:pr-[32px] comfortable:pl-[32px]";
 
 /**
+ * Upstream's large composer row (`data-composer-size="lg"` on the home draft): the editor fills the card's width, its
+ * text 16px in (the card's 8px, this row's 4px, the editor's own 4px), over a 2px gap (`data-tall`
+ * `--box-rows-gap:2`) and the 28px actions row where the absolute Add and Send sit, 103px in all.
+ */
+export const COMPOSER_EDITOR_ROW_LG_CLASS = "relative pl-1 pb-[30px]";
+
+/**
+ * The large composer's editor floor (`data-tall` `--least`: `h-control + leading + box-roomier`, 8px roomier at lg):
+ * 28px plus a line plus 8px, 57px at the comfortable 21px leading.
+ */
+export const COMPOSER_TALL_EDITOR_CLASS = "min-h-[calc(36px+var(--prompt-line-height,20px))]";
+
+/**
  * Upstream's ChatComposerChin (`rp`) under the card: the `@container` the chin's width queries measure. Its 8px pads,
  * cancelled by equal negative margins, keep focus rings clear of `overflow-clip`; the session chin's own
  * `-mt-1.5 -mb-2.5 md:-my-2` then nets it to the row's margin plus its 24px.

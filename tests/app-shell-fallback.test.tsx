@@ -7,6 +7,7 @@ import {render} from "@testing-library/react";
 import {describe, expect, it, vi} from "vite-plus/test";
 import {AppShellFallback} from "../src/components/app-shell-fallback";
 import {fallbackShellFor} from "../src/components/fallback-shell";
+import {QUIET_START_COLUMN} from "../src/components/home/home-column";
 import {getVisibleNavItems, navItems} from "../src/components/sidebar/navigation";
 import {SidebarSearchRow} from "../src/components/sidebar/sidebar-search-field";
 import {DEFAULT_VISIBLE_NAV_SECTIONS} from "../src/lib/nav-sections";
@@ -21,6 +22,8 @@ import
 	COMPOSER_CARD_CLASS,
 	COMPOSER_CHIN_FRAME_CLASS,
 	COMPOSER_CHIN_ROW_CLASS,
+	COMPOSER_EDITOR_ROW_LG_CLASS,
+	COMPOSER_TALL_EDITOR_CLASS,
 	CHIN_EFFORT_LABEL_CLASS,
 	CHIN_MODEL_LABEL_CLASS,
 	CHIN_MODEL_NAME_CLASS,
@@ -33,13 +36,7 @@ import
 	PLACE_CHIP_CLASS,
 	USAGE_RING_CLASS,
 } from "../src/components/composer-tokens";
-import
-{
-	HOME_DOCK_CLASS,
-	SESSION_DOCK_COLUMN_CLASS,
-	SESSION_FOOTER_CLASS,
-	SESSION_TILE_CLASS,
-} from "../src/components/dock-tokens";
+import {SESSION_DOCK_COLUMN_CLASS, SESSION_FOOTER_CLASS, SESSION_TILE_CLASS} from "../src/components/dock-tokens";
 
 /** Hydrates the client's fallback, which has no labels, and reports its chin before the fallback removes itself. */
 function ProbeFallback({onHydrated}: {onHydrated: (chin: Element) => void})
@@ -548,28 +545,51 @@ describe("AppShellFallback", () =>
 		);
 	});
 
-	it("paints the home layout on the home route: the New session titlebar, Sessions rows and the home composer, with no session skeleton", () =>
+	it("paints the quiet-start home on the home route: the New session titlebar over the greeting head, the large home composer and an empty foot, with no session skeleton", () =>
 	{
 		const host = document.createElement("div");
 		host.innerHTML = renderToStaticMarkup(<AppShellFallback pathname="/" />);
 		const home = host.querySelector('[data-testid="home-skeleton"]');
+		const body = home?.querySelector("[data-home-body]");
+		const card = host.querySelector("[data-fallback-composer]");
 
 		expect(
 			{
 				home: home !== null,
 				title: home?.querySelector("h1")?.textContent,
-				sessions: home?.querySelector("h2")?.textContent,
-				rows: home?.querySelectorAll("[data-home-skeleton-row]").length,
-				composer: host.querySelector("[data-fallback-composer]")?.textContent,
+				sections: Array.from(body?.children ?? [], (child) =>
+					child.hasAttribute("data-quiet-start-head")
+						? "head"
+						: child.hasAttribute("data-quiet-start-foot")
+							? "foot"
+							: child.querySelector("[data-fallback-composer]") === null
+								? "other"
+								: "composer",
+				),
+				greeting: home?.querySelector("[data-quiet-greeting] [data-greeting-line]") !== null,
+				foot: home?.querySelector("[data-quiet-start-foot]")?.textContent,
+				sessionsRows: home?.querySelectorAll("[data-home-skeleton-row]").length,
+				composer: card?.textContent,
+				size: card?.getAttribute("data-composer-size"),
+				row: card?.firstElementChild?.className,
+				line: card
+					?.querySelector("[data-fallback-placeholder]")
+					?.className.split(" ")
+					.includes(COMPOSER_TALL_EDITOR_CLASS),
 				sessionSkeleton: host.querySelector('[data-testid="session-skeleton"]'),
 			},
 		).toStrictEqual(
 			{
 				home: true,
 				title: "New session",
-				sessions: "Sessions",
-				rows: 5,
+				sections: ["head", "composer", "foot"],
+				greeting: true,
+				foot: "",
+				sessionsRows: 0,
 				composer: "Describe a task or ask a question",
+				size: "lg",
+				row: COMPOSER_EDITOR_ROW_LG_CLASS,
+				line: true,
 				sessionSkeleton: null,
 			},
 		);
@@ -796,7 +816,7 @@ describe("AppShellFallback dock frame", () =>
 		);
 	});
 
-	it("docks the home composer as the hydrated home does: the home dock's bottom inset, and the environment bar with a place chip before the model, mode and ring instead of the chin", () =>
+	it("docks the home composer as the hydrated home does: in the quiet-start column, with the environment bar with a place chip before the model, mode and ring instead of the chin", () =>
 	{
 		const host = document.createElement("div");
 		host.innerHTML = renderToStaticMarkup(
@@ -826,7 +846,7 @@ describe("AppShellFallback dock frame", () =>
 
 		expect(
 			{
-				dock: composer.parentElement?.className,
+				dock: composer.parentElement?.parentElement?.className,
 				chin: composer.querySelector('[data-cds="ChatComposerChin"]'),
 				bar: bar?.className,
 				row: row?.className,
@@ -838,7 +858,7 @@ describe("AppShellFallback dock frame", () =>
 			},
 		).toStrictEqual(
 			{
-				dock: HOME_DOCK_CLASS,
+				dock: `shrink-0 ${QUIET_START_COLUMN}`,
 				chin: null,
 				bar: ENVIRONMENT_BAR_CLASS,
 				row: ENVIRONMENT_BAR_ROW_CLASS,

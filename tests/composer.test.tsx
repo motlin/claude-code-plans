@@ -81,7 +81,7 @@ describe("Composer", () =>
 		);
 	});
 
-	it("draws the placeholder as upstream's clipped overlay so it never sizes the empty editor", () =>
+	it("draws the placeholder as upstream's clipped overlay so it never sizes the empty editor, inset to the large home composer's editor above its actions row", () =>
 	{
 		render(
 			<Composer
@@ -112,6 +112,10 @@ describe("Composer", () =>
 				layout: [
 					"absolute",
 					"inset-y-0",
+					"top-0",
+					"bottom-[30px]",
+					"left-1",
+					"right-0",
 					"left-[30px]",
 					"right-[30px]",
 					"pointer-coarse:right-[51px]",
@@ -132,13 +136,10 @@ describe("Composer", () =>
 				ariaHidden: "true",
 				layout: [
 					"absolute",
-					"inset-y-0",
-					"left-[30px]",
-					"right-[30px]",
-					"pointer-coarse:right-[51px]",
-					"comfortable:left-[32px]",
-					"comfortable:right-[32px]",
-					"comfortable:pointer-coarse:right-[53px]",
+					"top-0",
+					"bottom-[30px]",
+					"left-1",
+					"right-0",
 					"overflow-hidden",
 					"pointer-events-none",
 					"text-entry-floored",

@@ -5928,7 +5928,6 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 			--chat-column-start: 32px;
 			--chat-column-end: 40px;
 			--session-dock-bottom: max(0px, calc(env(safe-area-inset-bottom) - 9px));
-			--home-dock-bottom: max(0px, calc(env(safe-area-inset-bottom) - 9px));
 		}
 
 		.chat-column
@@ -5962,7 +5961,6 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 		padding: 0;
 		--tile-title-start: var(--top-left-clearance-start, 0px);
 		--session-dock-bottom: env(safe-area-inset-bottom);
-		--home-dock-bottom: env(safe-area-inset-bottom);
 	}
 }
 

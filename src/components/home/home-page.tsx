@@ -7,7 +7,7 @@ import {QUIET_START_COLUMN} from "./home-column";
  * desktop-only `draggable`) sits min(pad-md, 9px) further in, after the sidebar toggle's clearance on a phone or
  * collapsed desktop.
  */
-export function HomeTitlebar()
+function HomeTitlebar()
 {
 	return (
 		<header className="flex shrink-0 items-center min-h-[calc(var(--cds-h-control)+2*var(--cds-toolbar-pad-block,0.25rem)+var(--cds-toolbar-line,0px))] pb-[var(--cds-toolbar-line,0px)] ps-[calc(var(--tile-title-start,0px)+0.5rem)] pe-12">
@@ -38,17 +38,19 @@ export function HomePage({
 	greeting,
 	dock,
 	children,
+	testId,
 }: Readonly<
 {
 	greeting?: ReactNode;
 	dock?: ReactNode;
 	children?: ReactNode;
+	testId?: string;
 }>)
 {
 	const bodyRef = useRef<HTMLDivElement>(null);
 	useLandingOverflows(bodyRef);
 	return (
-		<div className="@container/tile-slot flex h-full min-h-0 flex-col">
+		<div data-testid={testId} className="@container/tile-slot flex h-full min-h-0 flex-col">
 			<HomeTitlebar />
 			<div
 				ref={bodyRef}
@@ -63,6 +65,37 @@ export function HomePage({
 				<div data-quiet-start-foot="" className={QUIET_START_FOOT_CLASS}>
 					<div className={QUIET_START_COLUMN}>
 						<div className="flex flex-col pt-7 vh-max-420:py-1">{children}</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/**
+ * Upstream's quiet-start greeting seat (`data-quiet-greeting`): centred and bottom-aligned in the head 24px over the
+ * composer, in the voice face, hidden once the head is 6.4rem tall or less.
+ */
+export function QuietGreetingFrame({
+	children,
+}: Readonly<
+{
+	children: ReactNode;
+}>)
+{
+	return (
+		<div data-quiet-greeting="" className="h-full [container:code-head_/_size]">
+			<div className="flex h-full flex-col justify-end pb-[max(1.5rem,1.4*var(--bar-line-height,0px))] [@container_code-head_(max-height:6.4rem)]:hidden">
+				<div className="flex min-h-0 flex-wrap content-start justify-center gap-y-9">
+					<div className="mx-24 max-w-full shrink-0">
+						<div data-greeting-seat="" className="flex w-full items-end justify-center">
+							<div
+								data-greeting-line=""
+								className="text-primary text-balance text-center wrap-anywhere font-voice font-[360] text-[clamp(1.5rem,1.15rem+1vw,2rem)] leading-[1.2] dark:[font-variation-settings:'wght'_320]"
+							>
+								{children}
+							</div>
+						</div>
 					</div>
 				</div>
 			</div>

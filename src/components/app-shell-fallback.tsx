@@ -13,8 +13,7 @@ import {ROW_CLASS as SESSION_ROW_CLASS} from "./sidebar/session-group-section";
 import {SessionSkeleton} from "./session-skeleton";
 import {ComposerChinFrame} from "./composer-chin-frame";
 import {Skeleton} from "./ui/skeleton";
-import {HOME_COLUMN} from "./home/home-column";
-import {HomeTitlebar} from "./home/home-page";
+import {HomePage, QuietGreetingFrame} from "./home/home-page";
 import type {ShellChinLabels} from "../lib/shell-chin-store";
 import
 {
@@ -29,6 +28,8 @@ import
 	CHIN_TRIGGER_CLASS,
 	COMPOSER_CARD_CLASS,
 	COMPOSER_EDITOR_ROW_CLASS,
+	COMPOSER_EDITOR_ROW_LG_CLASS,
+	COMPOSER_TALL_EDITOR_CLASS,
 	ENVIRONMENT_BAR_CLASS,
 	ENVIRONMENT_BAR_ROW_CLASS,
 	ENVIRONMENT_PICKERS_CLASS,
@@ -40,7 +41,6 @@ import
 } from "./composer-tokens";
 import
 {
-	HOME_DOCK_CLASS,
 	SESSION_DOCK_COLUMN_CLASS,
 	SESSION_DOCK_WRAPPER_CLASS,
 	SESSION_FOOTER_CLASS,
@@ -84,16 +84,25 @@ function FallbackComposer({
 })
 {
 	const painted = chin === null ? undefined : JSON.stringify(chin);
+	// The home composer is upstream's large one, as the live home's is.
+	const large = environment;
 	return (
 		<div data-cds="ChatComposer" className="flex w-full min-w-0 flex-col font-sans">
-			<div data-fallback-composer="" className={COMPOSER_CARD_CLASS}>
-				<div className={COMPOSER_EDITOR_ROW_CLASS}>
+			<div
+				data-fallback-composer=""
+				data-composer-size={large ? "lg" : undefined}
+				className={COMPOSER_CARD_CLASS}
+			>
+				<div className={large ? COMPOSER_EDITOR_ROW_LG_CLASS : COMPOSER_EDITOR_ROW_CLASS}>
 					<div className="absolute left-0 bottom-0 flex min-h-7 items-center">
 						<span data-fallback-add="" className={ADD_BUTTON_CLASS}>
 							<Icon name="Add" size="auto" data-fallback-chin-readout="" />
 						</span>
 					</div>
-					<span data-fallback-placeholder="" className="block py-1 pl-1 text-[14px]/[20px] text-placeholder">
+					<span
+						data-fallback-placeholder=""
+						className={`block py-1 pl-1 text-[14px]/[20px] text-placeholder${large ? ` ${COMPOSER_TALL_EDITOR_CLASS}` : ""}`}
+					>
 						{placeholder}
 					</span>
 				</div>
@@ -227,36 +236,27 @@ function ArtifactsSkeleton()
 	);
 }
 
-/** The home page while it loads, in its own layout: "New session" titlebar, Sessions rows and the home composer. */
+/**
+ * The home page while it loads, in the loaded quiet start's own layout: the "New session" titlebar over the greeting
+ * head (a bar where the greeting goes, since the account name isn't known yet), the large home composer in the
+ * quiet-start column, then the foot, empty until the quiet-start rows load.
+ */
 function HomeSkeleton({chin}: {chin: ShellChinLabels | null})
 {
 	return (
-		<div data-testid="home-skeleton" className="@container/tile-slot flex h-full min-h-0 flex-col">
-			<HomeTitlebar />
-			<div className={`min-h-0 flex-1 overflow-hidden ${HOME_COLUMN}`}>
-				<section className="flex flex-col gap-2 pt-6">
-					<header className="flex items-center gap-1">
-						<h2 className="text-body font-normal text-primary">Sessions</h2>
-					</header>
-					<ul className="flex flex-col gap-1">
-						{HOME_ROW_WIDTHS.map((width) => (
-							<li
-								key={width}
-								data-home-skeleton-row=""
-								className="flex h-10 items-center rounded-r6 bg-alpha-1 px-[5px]"
-							>
-								<span className={`ms-6 h-3.5 ${width} ${BAR_CLASS}`} />
-							</li>
-						))}
-					</ul>
-				</section>
-			</div>
-			<div className={`shrink-0 ${HOME_COLUMN}`}>
-				<div className={HOME_DOCK_CLASS}>
+		<HomePage
+			testId="home-skeleton"
+			greeting={
+				<QuietGreetingFrame>
+					<span className={`inline-block h-[0.8em] w-[12ch] align-middle ${BAR_CLASS}`} />
+				</QuietGreetingFrame>
+			}
+			dock={
+				<div>
 					<FallbackComposer placeholder="Describe a task or ask a question" chin={chin} environment />
 				</div>
-			</div>
-		</div>
+			}
+		/>
 	);
 }
 
@@ -285,8 +285,6 @@ function isShellChinLabels(value: unknown): value is ShellChinLabels
 	const {mode, model, effort} = value as Partial<Record<keyof ShellChinLabels, unknown>>;
 	return typeof mode === "string" && typeof model === "string" && typeof effort === "string";
 }
-
-const HOME_ROW_WIDTHS = ["w-1/2", "w-2/5", "w-3/5", "w-1/3", "w-5/12"];
 
 export function AppShellFallback({
 	pathname = "",

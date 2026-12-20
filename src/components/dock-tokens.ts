@@ -38,6 +38,3 @@ export const SESSION_DOCK_OVERFLOW_CLASS =
 
 /** The sticky footer's wrapper around the dock: passes the footer's cap down to the overflow column. */
 export const SESSION_DOCK_WRAPPER_CLASS = "flex min-h-0 flex-col";
-
-/** The home composer's wrapper, inset from the tile's bottom like upstream's dock. */
-export const HOME_DOCK_CLASS = "pb-[var(--home-dock-bottom,24px)]";

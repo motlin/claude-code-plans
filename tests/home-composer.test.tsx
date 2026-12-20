@@ -15,6 +15,7 @@ import type {ReactElement} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {__pendingLaunchTesting, launchSettledAt, readPendingLaunches} from "../src/lib/pending-launch-store";
 import {Composer} from "../src/components/composer";
+import {COMPOSER_EDITOR_ROW_LG_CLASS, COMPOSER_TALL_EDITOR_CLASS} from "../src/components/composer-tokens";
 import {HOME_RECENT_LIMIT} from "../src/components/home/home-composer";
 import {NewSessionShortcut} from "../src/components/new-session-shortcut";
 import {ToastProvider} from "../src/components/toast";
@@ -407,6 +408,13 @@ describe("HomeComposer", () =>
 				).textContent,
 				model: screen.getByLabelText("Model: Opus 4.8 Medium").textContent,
 				mode: document.querySelector("[data-chin-mode]")?.textContent,
+				// Upstream's large home composer: the editor over a 2px gap and the 28px actions row.
+				size: document
+					.querySelector("[data-home-composer] [data-composer-card]")
+					?.getAttribute("data-composer-size"),
+				row: textarea.parentElement?.className,
+				editorMinHeight: textarea.style.minHeight,
+				tall: textarea.className.split(" ").includes(COMPOSER_TALL_EDITOR_CLASS),
 			},
 		).toStrictEqual(
 			{
@@ -414,6 +422,10 @@ describe("HomeComposer", () =>
 				picker: "it's",
 				model: "Opus 4.8 Medium",
 				mode: "Plan",
+				size: "lg",
+				row: COMPOSER_EDITOR_ROW_LG_CLASS,
+				editorMinHeight: "",
+				tall: true,
 			},
 		);
 	});
@@ -643,6 +655,7 @@ describe("HomeComposer", () =>
 				className: strip?.className,
 				resident: strip?.getAttribute("data-page-clawd"),
 				mascot: strip?.querySelector("[data-clawd-mascot]") !== null,
+				zz: strip?.querySelector("[data-clawd-zz]")?.getAttribute("class"),
 				nextIsComposer: strip?.nextElementSibling?.querySelector("[data-composer-card]") !== null,
 			},
 		).toStrictEqual(
@@ -650,6 +663,7 @@ describe("HomeComposer", () =>
 				className: "pointer-events-none relative h-0 mx-4",
 				resident: "resident",
 				mascot: true,
+				zz: "pointer-events-none absolute right-[-13px] bottom-[calc(var(--cds-ring-outer,0px)-144px/11)] h-[80px] w-[80px]",
 				nextIsComposer: true,
 			},
 		);
@@ -676,11 +690,13 @@ describe("HomeComposer", () =>
 					},
 				).tagName,
 				mascot: document.querySelector("[data-clawd-mascot]"),
+				size: document.querySelector("[data-composer-card]")?.getAttribute("data-composer-size"),
 			},
 		).toStrictEqual(
 			{
 				prompt: "TEXTAREA",
 				mascot: null,
+				size: null,
 			},
 		);
 	});
