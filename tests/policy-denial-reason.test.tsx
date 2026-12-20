@@ -150,6 +150,39 @@ describe("PolicyDenialReason", () =>
 		expect(container.querySelector("bdi")?.textContent).toBe(`Reads [U+202E]cred ghp_AAAA${"•".repeat(32)}`);
 	});
 
+	it("reads 'Blocked by a permission rule' for a rule block whose text only named the call", () =>
+	{
+		const {container} = render(
+			<PolicyDenialReason
+				call={
+				{
+					blockedByRule: true,
+				}}
+			/>,
+		);
+		expect(shape(container.firstElementChild!)).toStrictEqual(
+			{
+				tag: "div",
+				attrs:
+				{
+					class: ROOT_CLASS,
+				},
+				text: "Blocked by a permission rule",
+				children: [
+					{
+						tag: "div",
+						attrs:
+						{
+							"data-find-omitted": "",
+						},
+						text: "Blocked by a permission rule",
+						children: [],
+					},
+				],
+			},
+		);
+	});
+
 	it("reads upstream's no-verdict sentence as a lone bdi", () =>
 	{
 		const {container} = render(

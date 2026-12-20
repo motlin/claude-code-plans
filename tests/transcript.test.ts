@@ -5466,17 +5466,68 @@ describe("auto-mode denials", () =>
 		]).toStrictEqual([noVerdict, noVerdict]);
 	});
 
-	it("leaves a permission-rule denial a plain failure", () =>
+	it("leaves a permission-rule denial a plain failure unless its toolRefusal says it only names the call", () =>
 	{
-		expect(blockedFields("permission-rule", "Permission to use Bash has been denied.")).toStrictEqual(
+		const fields = (extra: Record<string, unknown>) =>
+		{
+			const info = resultFor(
+				"permission-rule",
+				"Permission to use Bash with command ls has been denied.",
+				extra,
+			)!;
+			return {
+				blocked: info.blocked,
+				blockedReason: info.blockedReason,
+				blockedByRule: info.blockedByRule,
+				isError: info.isError,
+			};
+		};
+		expect([
+			fields({}),
+			fields(
+				{
+					toolRefusal:
+					{
+						only_names_call: true,
+					},
+				},
+			),
+		]).toStrictEqual([
 			{
 				blocked: undefined,
 				blockedReason: undefined,
-				blockedNoVerdict: undefined,
-				stopped: undefined,
-				denied: undefined,
+				blockedByRule: undefined,
+				isError: true,
 			},
-		);
+			{
+				blocked: true,
+				blockedReason: undefined,
+				blockedByRule: true,
+				isError: true,
+			},
+		]);
+	});
+
+	it("cuts the reason between the toolRefusal's lead and advice, whatever their wording", () =>
+	{
+		const lead = "Auto mode refused this. Reason: ";
+		const advice = " Keep working on other tasks. If you have other tasks, do them.";
+		const info = resultFor(
+			"automode-blocked",
+			`${lead}Pushes to main. If you have other tasks too.${advice}`,
+			{
+				toolRefusal:
+				{
+					lead,
+					advice,
+				},
+			},
+		)!;
+		expect([info.blocked, info.blockedReason, info.blockedByRule]).toStrictEqual([
+			true,
+			"Pushes to main. If you have other tasks too.",
+			undefined,
+		]);
 	});
 
 	it("keeps a user-rejected call stopped, never blocked", () =>

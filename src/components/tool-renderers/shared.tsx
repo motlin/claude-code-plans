@@ -659,14 +659,17 @@ const POLICY_REASON_CLASS = "text-primary whitespace-pre-wrap break-words select
  * Upstream's `Ox`: why an auto-mode-blocked call did not run, drawn where its
  * error output would go. Find skips the "Blocked by auto mode" prefix but
  * matches the reason. Upstream's empty retry slot only hosts its gated Retry
- * button, so it is left out. The reason is masked with spoofing characters revealed, as cf67ed396's
+ * button, so it is left out. A call a permission rule blocked, whose text only named it, has no reason to
+ * show and says so in place of the auto-mode wording, which upstream has no equivalent for. The reason is masked with spoofing characters revealed, as cf67ed396's
  * `u9(ME(reason))` (2026-11-10).
  */
 export function PolicyDenialReason({call}: {call: PolicyDenial})
 {
 	return (
 		<div className="flex flex-col items-start gap-xs font-sans text-body text-secondary">
-			{call.blockedNoVerdict === "unanswered" ? (
+			{call.blockedByRule === true ? (
+				<div data-find-omitted="">Blocked by a permission rule</div>
+			) : call.blockedNoVerdict === "unanswered" ? (
 				<bdi data-find-included="" className={POLICY_REASON_CLASS}>
 					This did not run because auto mode’s check had no usable answer.
 				</bdi>

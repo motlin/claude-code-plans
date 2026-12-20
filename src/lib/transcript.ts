@@ -1742,13 +1742,16 @@ function* processRecordBatchSteps(
 							if (reply !== undefined) info.deniedReply = reply;
 						}
 						const autoMode =
-							info.isError && denial === null ? autoModeDenial(record.toolDenialKind, resultText) : null;
+							info.isError && denial === null
+								? autoModeDenial(record.toolDenialKind, resultText, record.toolRefusal)
+								: null;
 						if (autoMode !== null)
 						{
 							info.blocked = true;
 							if (autoMode.blockedReason !== undefined) info.blockedReason = autoMode.blockedReason;
 							if (autoMode.blockedNoVerdict !== undefined)
 								info.blockedNoVerdict = autoMode.blockedNoVerdict;
+							if (autoMode.blockedByRule !== undefined) info.blockedByRule = autoMode.blockedByRule;
 						}
 						const name = toolNames.get(block.tool_use_id);
 						const input = toolInputs.get(block.tool_use_id);
