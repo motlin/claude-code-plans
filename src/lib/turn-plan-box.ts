@@ -1,3 +1,4 @@
+import type {BackgroundTask} from "./background-tasks";
 import {isRecord} from "./narrow";
 import type {PlanTodo} from "./session-plan-model";
 import {turnBoundaryKind} from "./working-marker";
@@ -33,6 +34,17 @@ function contentBlocks(record: Record<string, unknown>): Record<string, unknown>
 	const message = record["message"];
 	if (!isRecord(message) || !Array.isArray(message["content"])) return [];
 	return message["content"].filter(isRecord);
+}
+
+/**
+ * The launching tool_use ids of running background agents: upstream `Qt` counts `agentsRunning` only against the
+ * session's running-agents set, so a backgrounded Bash or Monitor does not keep the plan box after the turn ends.
+ */
+export function runningAgentLaunchIds(running: readonly BackgroundTask[]): Set<string>
+{
+	return new Set(
+		running.flatMap((task) => (task.kind === "agent" && task.toolUseId !== null ? [task.toolUseId] : [])),
+	);
 }
 
 /**

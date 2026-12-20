@@ -3,7 +3,8 @@ import {describe, expect, it} from "vite-plus/test";
 
 import type {PlanTodo} from "../src/lib/session-plan-model";
 import {ruleStart} from "./css-rule";
-import {planHoldsLoader, planWindow, turnPlanBox, turnPlanState} from "../src/lib/turn-plan-box";
+import type {BackgroundTask} from "../src/lib/background-tasks";
+import {planHoldsLoader, planWindow, runningAgentLaunchIds, turnPlanBox, turnPlanState} from "../src/lib/turn-plan-box";
 
 function prompt(uuid: string): Record<string, unknown>
 {
@@ -155,7 +156,7 @@ describe("turnPlanState and turnPlanBox (upstream Qr task path and FS)", () =>
 			null,
 		]);
 	});
-	it("drops the box when the turn ends, unless an agent launched this turn still runs", () =>
+	it("drops the box when the turn ends, unless an agent launched this turn still runs (a background Bash does not keep it)", () =>
 	{
 		const records = [
 			prompt("u1"),
@@ -163,18 +164,54 @@ describe("turnPlanState and turnPlanBox (upstream Qr task path and FS)", () =>
 			toolResult("t1", false),
 			toolUse("agent1", "Agent"),
 			toolResult("agent1", false),
+			toolUse(
+				"bash1",
+				"Bash",
+				{
+					command: "sleep 30; echo ok",
+					run_in_background: true,
+				},
+			),
+			toolResult("bash1", false),
 			TURN_END,
 		];
-		const running = turnPlanBox(turnPlanState(records, TODOS, new Set(["agent1"])), false);
+		function task(toolUseId: string, kind: BackgroundTask["kind"]): BackgroundTask
+		{
+			return {
+				id: `task-${toolUseId}`,
+				toolUseId,
+				kind,
+				description: "Fabricated task",
+				command: null,
+				status: "running",
+				output: null,
+				summary: null,
+				outputFile: null,
+				startedAt: null,
+				completedAt: null,
+				durationMs: null,
+			};
+		}
+		const agentIds = runningAgentLaunchIds([
+			task("agent1", "agent"),
+			task("bash1", "bash"),
+			task("mon1", "monitor"),
+		]);
+		const bashOnly = runningAgentLaunchIds([task("bash1", "bash")]);
+		const running = turnPlanBox(turnPlanState(records, TODOS, agentIds), false);
 		expect(
 			{
+				agentIds,
 				ended: turnPlanBox(turnPlanState(records, TODOS, NONE), true),
+				bashOnly: turnPlanBox(turnPlanState(records, TODOS, bashOnly), false),
 				running,
 				holds: planHoldsLoader(running),
 			},
 		).toStrictEqual(
 			{
+				agentIds: new Set(["agent1"]),
 				ended: null,
+				bashOnly: null,
 				running:
 				{
 					todos: TODOS,

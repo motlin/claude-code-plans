@@ -346,7 +346,7 @@ import {createTailActionsOutlet} from "../lib/tail-actions-outlet";
 import {useTurnMarkStore} from "./turn-mark-context";
 import {cardHoldsTranscriptTail, markedRowBelowTailSlot} from "../lib/turn-mark-outlet";
 import {usePlanExitHold} from "../lib/plan-exit-hold";
-import {planHoldsLoader, turnPlanBox, turnPlanState} from "../lib/turn-plan-box";
+import {planHoldsLoader, runningAgentLaunchIds, turnPlanBox, turnPlanState} from "../lib/turn-plan-box";
 import {useSessionMentionProvider} from "../hooks/use-session-mention-provider";
 import {sessionMentionsQueryOptions} from "../lib/api/session-mentions";
 import {userTextHasSessionMention} from "../lib/mention-sessions";
@@ -2692,8 +2692,8 @@ function SessionView({
 	// the turn works on it, or while calls it launched still run after it ends.
 	const turnResponding = workingMarkerState.status !== "idle";
 	const planState = useMemo(
-		() => turnPlanState(transcript.records, planModel.todos, new Set(runningBackgroundLaunches.keys())),
-		[transcript.records, planModel.todos, runningBackgroundLaunches],
+		() => turnPlanState(transcript.records, planModel.todos, runningAgentLaunchIds(backgroundTasks.running)),
+		[transcript.records, planModel.todos, backgroundTasks],
 	);
 	const planBox = turnPlanBox(planState, turnResponding);
 	const planHolds = planHoldsLoader(planBox);
