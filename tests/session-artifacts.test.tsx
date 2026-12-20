@@ -7,7 +7,7 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {SessionArtifactsList} from "../src/components/panes/artifacts-pane";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
-import {SessionPaneControls} from "../src/components/view-options-menu";
+import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {SessionArtifactListResponse, type SessionArtifact} from "../src/lib/api/artifacts";
 import {artifactPreviewPath} from "../src/lib/artifact-source-paths";
 import {getSessionArtifacts} from "../src/lib/db/artifact-queries";
@@ -325,7 +325,7 @@ class FakeObserver
 	}
 }
 
-describe("View options ▸ Artifacts", () =>
+describe("Side panel ▸ Artifacts", () =>
 {
 	let unregister: () => void = () =>
 	{
@@ -389,44 +389,28 @@ describe("View options ▸ Artifacts", () =>
 		});
 	}
 
-	it("opens the Artifacts pane from the View options menu", async () =>
+	async function openSidePanel()
+	{
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			),
+		);
+		await settle();
+	}
+
+	it("opens the Artifacts pane from the side panel launcher", async () =>
 	{
 		renderControls(2);
+		await openSidePanel();
 		fireEvent.click(
 			screen.getByRole(
 				"button",
-				{
-					name: "View options",
-				},
-			),
-		);
-		await settle();
-
-		expect(
-			screen
-				.getByRole(
-					"menuitemcheckbox",
-					{
-						name: "Artifacts",
-					},
-				)
-				.getAttribute("aria-checked"),
-		).toBe("false");
-
-		fireEvent.click(
-			screen.getByRole(
-				"menuitemcheckbox",
 				{
 					name: "Artifacts",
-				},
-			),
-		);
-		await settle();
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "View options",
 				},
 			),
 		);
@@ -439,41 +423,27 @@ describe("View options ▸ Artifacts", () =>
 			},
 		);
 		expect(
-			{
-				checked: screen
-					.getByRole(
-						"menuitemcheckbox",
-						{
-							name: "Artifacts",
-						},
-					)
-					.getAttribute("aria-checked"),
-				cards: within(pane)
-					.getAllByRole(
-						"button",
-						{
-							name: /^Open artifact /,
-						},
-					)
-					.map((card) => card.getAttribute("aria-label")),
-			},
-		).toStrictEqual(
-			{
-				checked: "true",
-				cards: ["Open artifact Quarterly plan", "Open artifact Asap Ladder Queue"],
-			},
-		);
+			within(pane)
+				.getAllByRole(
+					"button",
+					{
+						name: /^Open artifact /,
+					},
+				)
+				.map((card) => card.getAttribute("aria-label")),
+		).toStrictEqual(["Open artifact Quarterly plan", "Open artifact Asap Ladder Queue"]);
 	});
 
-	it("offers no Artifacts item while the session has no artifacts and the pane is closed", () =>
+	it("offers no Artifacts row while the session has no artifacts and the pane is closed", async () =>
 	{
 		renderControls(0);
+		await openSidePanel();
 
 		expect(
 			screen.queryByRole(
 				"button",
 				{
-					name: "View options",
+					name: "Artifacts",
 				},
 			),
 		).toBeNull();

@@ -19,8 +19,7 @@ import
 	useSessionRailFitState,
 } from "../src/components/session-rail/use-session-rail-docked";
 import {SettingsProvider} from "../src/components/settings-provider";
-import {TitlebarHiddenCountContext} from "../src/components/titlebar-fold-context";
-import {SessionPaneControls} from "../src/components/view-options-menu";
+import {SessionPaneControls} from "../src/components/session-pane-controls";
 import type {PaneKind} from "../src/lib/pane-layout";
 import {trackHardLoadLocation} from "../src/lib/hard-load-location";
 import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
@@ -137,26 +136,28 @@ function renderSession()
 	);
 }
 
-/** The titlebar's toggles; a pane's own Move, Expand and Close carry no pressed state. */
+/** The titlebar's toggles, pressed or expanded; a pane's own Move, Expand and Close carry neither state. */
 function trail(): Array<[string, string | null]>
 {
 	return screen
 		.queryAllByRole("button")
-		.filter((button) => button.hasAttribute("aria-pressed"))
-		.map((button) => [button.getAttribute("aria-label") ?? "", button.getAttribute("aria-pressed")]);
+		.filter((button) => button.hasAttribute("aria-pressed") || button.hasAttribute("data-side-panel-toggle"))
+		.map((button) => [
+			button.getAttribute("aria-label") ?? "",
+			button.getAttribute("aria-pressed") ?? button.getAttribute("aria-expanded"),
+		]);
 }
 
 describe("session rail toggle", () =>
 {
-	it("ends upstream's trail, after Changes and Files, unpressed while hidden", () =>
+	it("leads upstream's trail before Side panel, unpressed while hidden", () =>
 	{
 		registerKinds("changes", "files");
 		renderSession();
 
 		expect(trail()).toStrictEqual([
-			["Changes", "false"],
-			["Files", "false"],
 			["Activity panel", "false"],
+			["Side panel", "false"],
 		]);
 	});
 
@@ -204,14 +205,20 @@ describe("session rail toggle", () =>
 			{
 				shown:
 				{
-					trail: [["Activity panel", "true"]],
+					trail: [
+						["Activity panel", "true"],
+						["Side panel", "false"],
+					],
 					stored: true,
 					docked: "true",
 					rail: "P",
 				},
 				hidden:
 				{
-					trail: [["Activity panel", "false"]],
+					trail: [
+						["Activity panel", "false"],
+						["Side panel", "false"],
+					],
 					stored: false,
 					docked: "false",
 					rail: null,
@@ -252,7 +259,7 @@ describe("session rail toggle", () =>
 		);
 	});
 
-	it("lays out upstream's trail with no separator: rail toggle, the Changes/Files group, then ⋮", () =>
+	it("lays out upstream's trail with no separator: the rail toggle, then the Side panel group", () =>
 	{
 		registerKinds("terminal", "changes", "files");
 		render(
@@ -291,228 +298,12 @@ describe("session rail toggle", () =>
 			},
 		).toStrictEqual(
 			{
-				children: ["DIV", "BUTTON:View options", "BUTTON:Activity panel"],
-				groupClasses: "flex items-center gap-1 empty:hidden",
-				group: ["Changes", "Files"],
+				children: ["BUTTON:Activity panel", "DIV"],
+				groupClasses: "flex shrink-0 gap-1",
+				group: ["Side panel"],
 				separator: null,
 			},
 		);
-	});
-
-	function renderFolded(hiddenCount: number)
-	{
-		const tree = (count: number) => (
-			<SettingsProvider>
-				<TileHost sessionId="rail-session">
-					<TitlebarHiddenCountContext.Provider value={count}>
-						<SessionPaneControls facts={{}} railAvailable />
-					</TitlebarHiddenCountContext.Provider>
-				</TileHost>
-			</SettingsProvider>
-		);
-		const {rerender} = render(tree(hiddenCount));
-		return (count: number) =>
-		{
-			rerender(tree(count));
-		};
-	}
-
-	/** Tabs onto a trail button, so it matches `:focus-visible` like keyboard focus. */
-	function keyboardFocus(name: string)
-	{
-		fireEvent.keyDown(
-			document.body,
-			{
-				key: "Tab",
-			},
-		);
-		screen
-			.getByRole(
-				"button",
-				{
-					name,
-				},
-			)
-			.focus();
-	}
-
-	async function foldedState()
-	{
-		const buttons = screen.queryAllByRole("button").map((button) => button.getAttribute("aria-label") ?? "");
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "View options",
-				},
-			),
-		);
-		await settle();
-		const rows = [...screen.getByRole("menu").querySelectorAll<HTMLElement>("[role^=menuitem]")].map(
-			(item) => item.textContent,
-		);
-		fireEvent.keyDown(
-			screen.getByRole("menu"),
-			{
-				key: "Escape",
-			},
-		);
-		await settle();
-		return {
-			buttons,
-			rows,
-			separators: screen.queryAllByRole("separator").length,
-		};
-	}
-
-	it("folds Changes, then Files, then the rail into View options, as upstream's measured fold", async () =>
-	{
-		registerKinds("changes", "files");
-		const setHidden = renderFolded(1);
-		const one = await foldedState();
-		setHidden(2);
-		const two = await foldedState();
-		setHidden(7);
-		const seven = await foldedState();
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "View options",
-				},
-			),
-		);
-		await settle();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Show session rail",
-				},
-			),
-		);
-		await settle();
-
-		expect(
-			{
-				one,
-				two,
-				seven,
-				stored: readSessionRailShown(),
-			},
-		).toStrictEqual(
-			{
-				one:
-				{
-					buttons: ["Files", "View options", "Activity panel"],
-					rows: ["Changes⌃Control⇧ShiftD"],
-					separators: 0,
-				},
-				two:
-				{
-					buttons: ["View options", "Activity panel"],
-					rows: ["Changes⌃Control⇧ShiftD", "Files⇧Shift⌘CommandF"],
-					separators: 0,
-				},
-				seven:
-				{
-					buttons: ["View options"],
-					rows: ["Show session rail", "Changes⌃Control⇧ShiftD", "Files⇧Shift⌘CommandF"],
-					separators: 0,
-				},
-				stored: true,
-			},
-		);
-	});
-
-	it("folds inactive panes before the open one, as upstream", async () =>
-	{
-		registerKinds("changes", "files");
-		const setHidden = renderFolded(0);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Changes",
-				},
-			),
-		);
-		await settle();
-		setHidden(1);
-
-		expect(trail()).toStrictEqual([
-			["Changes", "true"],
-			["Activity panel", "false"],
-		]);
-	});
-
-	it("moves keyboard focus to the last inline toggle when the focused one folds past the end", async () =>
-	{
-		registerKinds("changes", "files");
-		const setHidden = renderFolded(0);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Changes",
-				},
-			),
-		);
-		await settle();
-		keyboardFocus("Files");
-		setHidden(1);
-		const afterFilesFolded = document.activeElement?.getAttribute("aria-label");
-		setHidden(7);
-
-		expect(
-			{
-				afterFilesFolded,
-				afterAllFolded: document.activeElement?.getAttribute("aria-label"),
-			},
-		).toStrictEqual(
-			{
-				afterFilesFolded: "Changes",
-				afterAllFolded: "View options",
-			},
-		);
-	});
-
-	it("moves keyboard focus from the focused Changes toggle to Files when Changes folds", () =>
-	{
-		registerKinds("changes", "files");
-		const setHidden = renderFolded(0);
-		keyboardFocus("Changes");
-		setHidden(1);
-
-		expect(document.activeElement?.getAttribute("aria-label")).toBe("Files");
-	});
-
-	it("moves keyboard focus from the rail toggle to View options when the rail folds", () =>
-	{
-		registerKinds("changes", "files");
-		const setHidden = renderFolded(6);
-		keyboardFocus("Activity panel");
-		setHidden(7);
-
-		expect(document.activeElement?.getAttribute("aria-label")).toBe("View options");
-	});
-
-	it("leaves focus alone when an unfocused toggle folds", () =>
-	{
-		registerKinds("changes", "files");
-		const setHidden = renderFolded(0);
-		keyboardFocus("Files");
-		screen
-			.getByRole(
-				"button",
-				{
-					name: "Files",
-				},
-			)
-			.blur();
-		setHidden(1);
-
-		expect(document.activeElement).toBe(document.body);
 	});
 
 	it("is absent when the session supplies no rail", () =>
@@ -631,16 +422,14 @@ describe("session rail on a phone", () =>
 		).toStrictEqual(
 			{
 				before: [
-					["Changes", "false"],
-					["Files", "false"],
 					["Activity panel", "false"],
+					["Side panel", "false"],
 				],
 				shown:
 				{
 					trail: [
-						["Changes", "false"],
-						["Files", "false"],
 						["Activity panel", "true"],
+						["Side panel", "false"],
 					],
 					docked: "false",
 					body: "P",
@@ -668,7 +457,7 @@ describe("session rail and side panes", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Changes",
+					name: "Side panel",
 				},
 			),
 		);
@@ -683,7 +472,7 @@ describe("session rail and side panes", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Changes",
+					name: "Side panel",
 				},
 			),
 		);
@@ -699,8 +488,8 @@ describe("session rail and side panes", () =>
 				withPane:
 				{
 					trail: [
-						["Changes", "true"],
 						["Activity panel", "false"],
+						["Side panel", "true"],
 					],
 					rail: null,
 					stored: true,
@@ -718,7 +507,7 @@ describe("session rail and side panes", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Changes",
+					name: "Side panel",
 				},
 			),
 		);
@@ -738,7 +527,7 @@ describe("session rail and side panes", () =>
 				pane: screen.queryByRole(
 					"region",
 					{
-						name: "changes",
+						name: "Side panel",
 					},
 				),
 				rail: (await screen.findByText("rail body")).tagName,
@@ -749,8 +538,8 @@ describe("session rail and side panes", () =>
 				pane: null,
 				rail: "P",
 				trail: [
-					["Changes", "false"],
 					["Activity panel", "true"],
+					["Side panel", "false"],
 				],
 			},
 		);
@@ -1624,7 +1413,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Changes",
+					name: "Side panel",
 				},
 			),
 		);
@@ -1637,7 +1426,7 @@ describe("session rail fit by chat-panel width", () =>
 				screen.queryByRole(
 					"region",
 					{
-						name: "changes",
+						name: "Side panel",
 					},
 				) !== null,
 			toggle: toggleState(),
@@ -1658,7 +1447,7 @@ describe("session rail fit by chat-panel width", () =>
 				screen.queryByRole(
 					"region",
 					{
-						name: "changes",
+						name: "Side panel",
 					},
 				) !== null,
 			stored: readSessionRailShown(),
@@ -1684,7 +1473,7 @@ describe("session rail fit by chat-panel width", () =>
 						screen.queryByRole(
 							"region",
 							{
-								name: "changes",
+								name: "Side panel",
 							},
 						) !== null,
 					stored: readSessionRailShown(),
@@ -1732,7 +1521,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Changes",
+					name: "Side panel",
 				},
 			),
 		);
@@ -1746,7 +1535,7 @@ describe("session rail fit by chat-panel width", () =>
 					screen.queryByRole(
 						"region",
 						{
-							name: "changes",
+							name: "Side panel",
 						},
 					) !== null,
 				toggle,
@@ -1777,7 +1566,7 @@ describe("session rail fit by chat-panel width", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Changes",
+					name: "Side panel",
 				},
 			),
 		);
@@ -1812,7 +1601,7 @@ describe("session rail fit by chat-panel width", () =>
 					screen.queryByRole(
 						"region",
 						{
-							name: "changes",
+							name: "Side panel",
 						},
 					) !== null,
 				stored: readSessionRailShown(),

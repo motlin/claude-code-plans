@@ -8,7 +8,7 @@ const DeferredLinksPane = deferredPane("Links", async () => import("./links-pane
 /** Downloads the Links pane renderer ahead of its first show. */
 export const preloadLinksPane = DeferredLinksPane.preload;
 
-/** Registers the local-only `links` pane kind (View options ▸ Links) while mounted; its list loads when it shows. */
+/** Registers the local-only `links` pane kind (Side panel ▸ Links) while mounted; its list loads when it shows. */
 export function useRegisterLinksPane({sessionId, lines, windowStartIndex, jumpTargetWindow}: LinksPaneProps): void
 {
 	useEffect(

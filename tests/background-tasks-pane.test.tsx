@@ -34,6 +34,9 @@ function hostOpening(openPane: PaneHostApi["openPane"]): PaneHostApi
 		togglePane: () =>
 		{
 		},
+		replacePane: () =>
+		{
+		},
 	};
 }
 

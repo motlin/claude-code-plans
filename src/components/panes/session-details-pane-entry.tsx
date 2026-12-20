@@ -4,7 +4,7 @@ import type {Statusline} from "../../lib/api/statusline";
 import {SessionDetails} from "./session-details-pane";
 import {registerPane} from "./pane-registry";
 
-/** Registers the `session-details` pane kind (View options ▸ Session details) once the session has a statusline. */
+/** Registers the `session-details` pane kind (Side panel ▸ Session details) once the session has a statusline. */
 export function useRegisterSessionDetailsPane(statusline: Statusline | null, messageCount: number): void
 {
 	useEffect(() =>

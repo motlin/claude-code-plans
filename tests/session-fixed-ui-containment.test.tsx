@@ -254,7 +254,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 			await screen.findByRole(
 				"button",
 				{
-					name: "View options",
+					name: "Side panel",
 				},
 			),
 		);
@@ -262,7 +262,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		{
 			fireEvent.click(
 				await screen.findByRole(
-					"menuitemcheckbox",
+					"button",
 					{
 						name: /^Links/,
 					},
@@ -392,7 +392,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		);
 	});
 
-	it("has no status footer and opens Session details from View options", async () =>
+	it("has no status footer and opens Session details from the side panel", async () =>
 	{
 		vi.stubGlobal("EventSource", TestEventSource);
 		vi.stubGlobal("localStorage", new FakeStorage());
@@ -430,12 +430,12 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 			await screen.findByRole(
 				"button",
 				{
-					name: "View options",
+					name: "Side panel",
 				},
 			),
 		);
 		const item = await screen.findByRole(
-			"menuitemcheckbox",
+			"button",
 			{
 				name: "Session details",
 			},

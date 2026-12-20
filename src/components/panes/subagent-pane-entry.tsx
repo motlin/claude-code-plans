@@ -12,7 +12,7 @@ interface SubagentPaneRegistration
 	records: Parameters<typeof extractAgentPrompts>[0];
 }
 
-/** Registers the `subagents` pane kind (View options ▸ Subagents) while mounted. */
+/** Registers the `subagents` pane kind (Side panel ▸ Subagents) while mounted. */
 export function useRegisterSubagentPane({sessionId, subagents, records}: SubagentPaneRegistration): void
 {
 	const prompts = useMemo(() => extractAgentPrompts(records), [records]);

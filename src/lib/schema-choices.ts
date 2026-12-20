@@ -1413,6 +1413,7 @@ const paneKindLabels =
 	subagents: "Subagents",
 	"side-chat": "Side chat",
 	"session-details": "Session details",
+	launcher: "Side panel",
 } satisfies Record<PaneKind, string>;
 
 const tileIdLabels =

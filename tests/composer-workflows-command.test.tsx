@@ -99,6 +99,9 @@ function setup(sessionId: string, slashCommands?: readonly SlashCommand[])
 				togglePane: () =>
 				{
 				},
+				replacePane: () =>
+				{
+				},
 			}),
 			[open],
 		);

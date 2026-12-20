@@ -4,7 +4,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createMemoryHistory, createRootRoute, createRouter, RouterProvider} from "@tanstack/react-router";
 import {readFileSync} from "node:fs";
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
-import type {ReactNode} from "react";
+import {type ReactNode, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {SessionTitlebar} from "../src/components/session-titlebar";
@@ -16,14 +16,12 @@ import
 	sessionStickyHeaderClass,
 	TITLEBAR_ICON_BUTTON_CLASS,
 } from "../src/components/titlebar-classes";
-import {useTitlebarHiddenCount} from "../src/components/titlebar-fold-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {DensityProvider} from "../src/components/ui/density";
-import {SessionPaneControls} from "../src/components/view-options-menu";
+import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
-import {foldBudget, splitPanes} from "../src/lib/titlebar-fold";
 import {topLeftClearance} from "../src/lib/top-left-clearance";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import {sessionOpenInQueryOptions, type SessionDetailData} from "../src/lib/api/sessions";
@@ -287,9 +285,7 @@ async function renderTitlebar(
 	slots:
 	{
 		withSlots?: boolean;
-		viewOptions?: ReactNode;
 		paneToggles?: ReactNode;
-		railToggleFoldable?: boolean;
 		fizzyLake?: readonly FizzyLakePart[];
 		titlePending?: boolean;
 		/** The session runs as one of the app's headless sessions. */
@@ -372,34 +368,22 @@ async function renderTitlebar(
 				?
 					{
 						paneToggles: (
-							<button type="button" aria-label="Changes">
-								C
-							</button>
-						),
-						viewOptions: (
-							<button type="button" aria-label="View options">
-								V
-							</button>
+							<>
+								<button type="button" aria-label="Activity panel">
+									A
+								</button>
+								<button type="button" aria-label="Side panel">
+									S
+								</button>
+							</>
 						),
 					}
 				: {})}
-			{...(slots.viewOptions === undefined
-				? {}
-				:
-					{
-						viewOptions: slots.viewOptions,
-					})}
 			{...(slots.paneToggles === undefined
 				? {}
 				:
 					{
 						paneToggles: slots.paneToggles,
-					})}
-			{...(slots.railToggleFoldable === undefined
-				? {}
-				:
-					{
-						railToggleFoldable: slots.railToggleFoldable,
 					})}
 			{...(slots.titlePending === undefined
 				? {}
@@ -570,8 +554,8 @@ describe("SessionTitlebar layout", () =>
 					"team:platform",
 					`forked-from:Forked from ${FORKED_FROM_ID.slice(0, 8)}`,
 				],
-				trail: ["Changes", "View options"],
-				trailChildren: ["Changes", "View options"],
+				trail: ["Activity panel", "Side panel"],
+				trailChildren: ["Activity panel", "Side panel"],
 				trailFollowsLead: true,
 			},
 		);
@@ -1305,141 +1289,41 @@ describe("SessionTitlebar pill collapse", () =>
 	});
 });
 
-/** Stands in for SessionPaneControls: Changes and Files, then the rail toggle, fold as the hidden count grows. */
-function FoldProbe({rail = true}: {rail?: boolean})
+describe("SessionTitlebar trail (nothing folds, upstream bcb2865eb1)", () =>
 {
-	const hiddenCount = useTitlebarHiddenCount();
-	const {railToggleFolded, hiddenMainPanes} = foldBudget(
-		{
-			railToggleFoldable: rail,
-			hiddenCount,
-		},
-	);
-	const {inline} = splitPanes(
-		[
-			{
-				label: "Changes",
-				active: false,
-			},
-			{
-				label: "Files",
-				active: false,
-			},
-		],
-		hiddenMainPanes,
-	);
-	return (
-		<>
-			<div data-titlebar-toggles="">
-				{inline.map((pane) => (
-					<button key={pane.label} type="button" aria-label={pane.label} />
-				))}
-			</div>
-			<button type="button" aria-label="View options" />
-			{rail && !railToggleFolded && <button type="button" aria-label="Activity panel" />}
-			<output data-testid="hidden">{hiddenCount}</output>
-		</>
-	);
-}
-
-describe("SessionTitlebar trail fold", () =>
-{
-	function foldState(titlebar: HTMLElement)
-	{
-		const trail = titlebar.querySelector("[data-titlebar-trail]");
-		if (trail === null) throw new Error("titlebar trail missing");
-		return {
-			hidden: Number(screen.getByTestId("hidden").textContent),
-			compact: titlebar.querySelector("[data-titlebar-lead]")?.hasAttribute("data-pills-compact"),
-			trail: controlsIn(trail),
-		};
-	}
-
-	it("compacts the pills, then folds Changes and Files under the title's 160px claim and the rail only under its 100px claim", async () =>
+	it("keeps Activity panel and Side panel at every width while only the pills compact", async () =>
 	{
 		const titlebar = await renderTitlebar(
 			baseDetail,
 			{
-				paneToggles: <FoldProbe />,
-				railToggleFoldable: true,
+				withSlots: true,
 			},
 		);
-		resizeTitlebar(1200);
-		const at1200 = foldState(titlebar);
-		resizeTitlebar(500);
-		const at500 = foldState(titlebar);
-		resizeTitlebar(344);
-		const at344 = foldState(titlebar);
-		resizeTitlebar(300);
-		const at300 = foldState(titlebar);
-		resizeTitlebar(200);
-		const at200 = foldState(titlebar);
-		resizeTitlebar(1200);
-		const wideAgain = foldState(titlebar);
+		const trail = titlebar.querySelector("[data-titlebar-trail]");
+		if (trail === null) throw new Error("titlebar trail missing");
+		const at = (width: number) =>
+		{
+			resizeTitlebar(width);
+			return {
+				compact: titlebar.querySelector("[data-titlebar-lead]")?.hasAttribute("data-pills-compact"),
+				trail: controlsIn(trail),
+			};
+		};
 
-		expect(
+		expect([at(1200), at(300), at(100)]).toStrictEqual([
 			{
-				at1200,
-				at500,
-				at344,
-				at300,
-				at200,
-				wideAgain,
+				compact: false,
+				trail: ["Activity panel", "Side panel"],
 			},
-		).toStrictEqual(
 			{
-				at1200:
-				{
-					hidden: 0,
-					compact: false,
-					trail: ["Changes", "Files", "View options", "Activity panel"],
-				},
-				at500:
-				{
-					hidden: 0,
-					compact: true,
-					trail: ["Changes", "Files", "View options", "Activity panel"],
-				},
-				at344:
-				{
-					hidden: 1,
-					compact: true,
-					trail: ["Files", "View options", "Activity panel"],
-				},
-				at300:
-				{
-					hidden: 6,
-					compact: true,
-					trail: ["View options", "Activity panel"],
-				},
-				at200:
-				{
-					hidden: 7,
-					compact: true,
-					trail: ["View options"],
-				},
-				wideAgain:
-				{
-					hidden: 0,
-					compact: false,
-					trail: ["Changes", "Files", "View options", "Activity panel"],
-				},
+				compact: true,
+				trail: ["Activity panel", "Side panel"],
 			},
-		);
-	});
-
-	it("caps the hidden count at 6 when the trail has no rail toggle", async () =>
-	{
-		await renderTitlebar(
-			baseDetail,
 			{
-				paneToggles: <FoldProbe rail={false} />,
+				compact: true,
+				trail: ["Activity panel", "Side panel"],
 			},
-		);
-		resizeTitlebar(260);
-		resizeTitlebar(200);
-
-		expect(screen.getByTestId("hidden").textContent).toBe("6");
+		]);
 	});
 });
 
@@ -1826,7 +1710,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 		]);
 	});
 
-	it("draws the Activity panel, Changes and Files glyphs as 20px md cds Icons under the comfortable density", () =>
+	it("ends the trail with Activity panel then Side panel, upstream bcb2865eb1's set, drawn as 20px md cds Icons", () =>
 	{
 		const unregister = [
 			registerPane(
@@ -1850,35 +1734,76 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 				<SettingsProvider>
 					<TileHost sessionId="titlebar-icons">
 						<DensityProvider density="comfortable">
-							<SessionPaneControls facts={{}} railAvailable />
+							<div data-testid="trail">
+								<SessionPaneControls facts={{}} railAvailable />
+							</div>
 						</DensityProvider>
 					</TileHost>
 				</SettingsProvider>,
 			);
+			const trail = screen.getByTestId("trail");
+			const toggle = screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			);
+			const glyphs = ["Activity panel", "Side panel"].map((name) =>
+			{
+				const svg = within(trail)
+					.getByRole(
+						"button",
+						{
+							name,
+						},
+					)
+					.querySelector("svg");
+				return [name, svg?.getAttribute("data-cds"), svg?.style.fontSize, svg?.getAttribute("stroke-width")];
+			});
+			const closed =
+			{
+				buttons: within(trail)
+					.getAllByRole("button")
+					.map((button) => button.getAttribute("aria-label")),
+				toggle: [
+					toggle.getAttribute("aria-expanded"),
+					toggle.getAttribute("data-testid"),
+					toggle.hasAttribute("data-side-panel-toggle"),
+					toggle.parentElement?.parentElement?.className,
+				],
+			};
+			fireEvent.click(toggle);
+			const launcher = screen.getByRole(
+				"list",
+				{
+					name: "Side panel",
+				},
+			);
 
 			expect(
-				["Activity panel", "Changes", "Files"].map((name) =>
 				{
-					const svg = screen
-						.getByRole(
-							"button",
-							{
-								name,
-							},
-						)
-						.querySelector("svg");
-					return [
-						name,
-						svg?.getAttribute("data-cds"),
-						svg?.style.fontSize,
-						svg?.getAttribute("stroke-width"),
-					];
-				}),
-			).toStrictEqual([
-				["Activity panel", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
-				["Changes", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
-				["Files", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
-			]);
+					glyphs,
+					closed,
+					expanded: toggle.getAttribute("aria-expanded"),
+					rows: within(launcher)
+						.getAllByRole("button")
+						.map((row) => row.textContent),
+				},
+			).toStrictEqual(
+				{
+					glyphs: [
+						["Activity panel", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
+						["Side panel", "Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
+					],
+					closed:
+					{
+						buttons: ["Activity panel", "Side panel"],
+						toggle: ["false", "side-panel-toggle", true, "flex shrink-0 gap-1"],
+					},
+					expanded: "true",
+					rows: ["ChangesCtrl+Shift+D", "FilesCtrl+Shift+F"],
+				},
+			);
 		}
 		finally
 		{
@@ -1897,14 +1822,12 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 		return {
 			paneToggles: (
 				<>
-					<button type="button" aria-label="Hide session rail" />
-					<div data-titlebar-toggles="">
-						<button type="button" aria-label="Changes" />
-						<button type="button" aria-label="Files" />
+					<button type="button" aria-label="Activity panel" />
+					<div className="flex shrink-0 gap-1">
+						<button type="button" aria-label="Side panel" />
 					</div>
 				</>
 			),
-			viewOptions: <button type="button" aria-label="View options" />,
 		};
 	}
 
@@ -1913,7 +1836,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 		return [...container.querySelectorAll('[tabindex="0"]')].map(accessibleName);
 	}
 
-	it("names the whole row the Session tools toolbar holding the title, chevron, rail, Changes, Files and View options", async () =>
+	it("names the whole row the Session tools toolbar holding the title, chevron, Activity panel and Side panel", async () =>
 	{
 		const titlebar = await renderTitlebar(baseDetail, trailSlots());
 		const toolbar = screen.getByRole(
@@ -1936,7 +1859,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 				same: true,
 				cds: "Toolbar",
 				rootTabIndex: null,
-				controls: [TITLE_NAME, CHEVRON_NAME, "Hide session rail", "Changes", "Files", "View options"],
+				controls: [TITLE_NAME, CHEVRON_NAME, "Activity panel", "Side panel"],
 				focusRing: true,
 			},
 		);
@@ -1984,11 +1907,11 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 						},
 					)
 					.getAttribute("tabindex"),
-				viewOptions: screen
+				sidePanel: screen
 					.getByRole(
 						"button",
 						{
-							name: "View options",
+							name: "Side panel",
 						},
 					)
 					.getAttribute("tabindex"),
@@ -1997,7 +1920,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 			{
 				stops: [TITLE_NAME],
 				chevron: "-1",
-				viewOptions: "-1",
+				sidePanel: "-1",
 			},
 		);
 	});
@@ -2075,7 +1998,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 		).toStrictEqual(
 			{
 				afterRight: CHEVRON_NAME,
-				afterEnd: "View options",
+				afterEnd: "Side panel",
 				afterHome: TITLE_NAME,
 			},
 		);
@@ -2118,35 +2041,54 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 		);
 	});
 
-	it("hands the stop to Files when Changes folds into View options while it is the stop, then the next frame re-elects the title", async () =>
+	it("hands the stop on when the stop's button unmounts, then the next frame re-elects the title", async () =>
 	{
+		function VanishProbe()
+		{
+			const [shown, setShown] = useState(true);
+			return (
+				<>
+					{shown && <button type="button" aria-label="Activity panel" />}
+					<button
+						type="button"
+						aria-label="Side panel"
+						onClick={() =>
+						{
+							setShown(false);
+						}}
+					/>
+				</>
+			);
+		}
 		const titlebar = await renderTitlebar(
 			baseDetail,
 			{
-				paneToggles: <FoldProbe />,
-				railToggleFoldable: true,
+				paneToggles: <VanishProbe />,
 			},
 		);
-		const changes = screen.getByRole(
+		const rail = screen.getByRole(
 			"button",
 			{
-				name: "Changes",
+				name: "Activity panel",
 			},
 		);
 		act(() =>
 		{
-			changes.focus();
-			changes.blur();
+			rail.focus();
+			rail.blur();
 		});
 		await flush();
-		resizeTitlebar(500);
-		resizeTitlebar(344);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			),
+		);
 		await flush();
-		const handedOff =
-		{
-			hidden: screen.getByTestId("hidden").textContent,
-			stops: stops(titlebar),
-		};
+		const handedOff = stops(titlebar);
+		resizeTitlebar(600);
 		nextFrame();
 
 		expect(
@@ -2156,12 +2098,8 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 			},
 		).toStrictEqual(
 			{
-				handedOff:
-				{
-					hidden: "1",
-					stops: ["Files"],
-				},
-				// watchHidden's frame re-elects the first item: focus left the toolbar, so firstUntilFocused holds again.
+				handedOff: ["Side panel"],
+				// The next resize frame (watchHidden) re-elects the first item: focus left the toolbar, so firstUntilFocused holds again.
 				nextFrame: [TITLE_NAME],
 			},
 		);

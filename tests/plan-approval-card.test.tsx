@@ -501,6 +501,9 @@ function hostOpening(openPane: PaneHostApi["openPane"]): PaneHostApi
 		togglePane: () =>
 		{
 		},
+		replacePane: () =>
+		{
+		},
 	};
 }
 
@@ -1441,6 +1444,9 @@ describe("PlanApprovalCard auto-opens the Plan pane", () =>
 			{
 			},
 			togglePane: () =>
+			{
+			},
+			replacePane: () =>
 			{
 			},
 		};

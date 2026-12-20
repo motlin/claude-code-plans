@@ -184,7 +184,7 @@ export function runningDismissedIds(groups: BackgroundTaskGroups, dismissed: Rea
 }
 
 /**
- * View options facts for the pane: `total` counts what the pane lists (task
+ * Side panel launcher facts for the pane: `total` counts what the pane lists (task
  * rows, plus the session's subagents, which the pane links to).
  */
 export function backgroundTasksFacts(

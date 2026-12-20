@@ -12,6 +12,8 @@ export interface PaneHostApi
 	openPane: (kind: PaneKind, options?: OpenPaneOptions) => void;
 	closePane: (kind: PaneKind) => void;
 	togglePane: (kind: PaneKind) => void;
+	/** Swaps the open `from` pane for `to` in its tile, as the side panel launcher becomes the picked pane. */
+	replacePane: (from: PaneKind, to: PaneKind) => void;
 }
 
 /** Provided by `<TileHost>`. */

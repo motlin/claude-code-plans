@@ -45,6 +45,7 @@ import
 	loadPaneLayout,
 	minTileSize,
 	openPane,
+	replacePane,
 	overlayTile,
 	parseTileId,
 	rememberPaneFlex,
@@ -2274,6 +2275,10 @@ export function TileHost({
 			{
 				const widthPx = fitWidth();
 				update((state) => togglePane(state, kind, openWithMemory(kind, widthPx)));
+			},
+			replacePane: (from, to) =>
+			{
+				update((state) => replacePane(state, from, to));
 			},
 		}),
 		[layout, openKinds, update, fitWidth],

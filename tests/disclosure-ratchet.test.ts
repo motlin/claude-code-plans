@@ -20,9 +20,11 @@ import {describe, expect, it} from "vite-plus/test";
  * raised the ceiling from 51. The peer message row's Show more / Show less (upstream `qt`, a ghost cds Button with
  * aria-expanded) toggles a 16rem clamp on the body it sits under, not a hidden panel; it raised the ceiling from 52.
  * A clipped label-only tool row's text toggle (upstream `$W`'s `Gd` with `controls`) unclips the row's own label in
- * place, with no panel to hide, so it raised the ceiling from 53.
+ * place, with no panel to hide, so it raised the ceiling from 53. The titlebar's Side panel toggle (bcb2865eb1
+ * `side-panel-toggle`, a ghost cds Button with aria-expanded) opens a tile pane, not an inline panel, so it raised
+ * the ceiling from 54.
  */
-const DISCLOSURE_CEILING = 54;
+const DISCLOSURE_CEILING = 55;
 
 /** The opening tag around `index`: from the nearest `<Name` before it to the next `<` after it. */
 function enclosingTag(source: string, index: number): string

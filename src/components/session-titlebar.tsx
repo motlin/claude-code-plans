@@ -16,7 +16,6 @@ import
 import {type ComponentProps, lazy, type ReactElement, type ReactNode, Suspense, useCallback, useState} from "react";
 
 import {useFizzyLake} from "../lib/fizzy-lake";
-import {foldBudget, PANE_SLOTS} from "../lib/titlebar-fold";
 import {TOOLBAR_ROVING_OPTIONS, useRovingToolbar} from "../lib/use-roving-toolbar";
 
 import {useSessionRename} from "../hooks/use-session-rename";
@@ -40,8 +39,7 @@ import {useRenameAfterMenuClose} from "./use-rename-after-menu-close";
 import {useSessionMenuRunner} from "./use-session-menu-runner";
 import {SessionTitleButton} from "./session-title-heading";
 import {useSessionTitleShortcuts} from "./use-session-title-shortcuts";
-import {TitlebarHiddenCountContext} from "./titlebar-fold-context";
-import {useTitlebarFold} from "./use-titlebar-fold";
+import {useTitlebarPillsCompact} from "./use-titlebar-pills-compact";
 import {useToast} from "./toast-context";
 import {SESSION_TRAIL_END_CLASS} from "./titlebar-classes";
 import
@@ -454,18 +452,14 @@ export interface SessionTitlebarProps
 	sessionId: string;
 	data: SessionDetailData;
 	isActive: boolean;
-	/** The trail's pane controls: Changes, then View options. */
+	/** The trail's pane controls: Activity panel, then Side panel. */
 	paneToggles?: ReactNode;
 	/** Local-only actions for the header menu's trailing section. */
 	local?: SessionHeaderLocalActions;
-	/** The trailing View options menu trigger. */
-	viewOptions?: ReactNode;
 	/** The AI summary, shown as the title button's tooltip and description. */
 	summary?: string | null;
 	/** Adds the Transcript view ▸ submenu to the header menu. */
 	transcriptView?: SessionHeaderTranscriptView;
-	/** The trail leads with the session rail toggle, which folds first and allows one more hidden button. */
-	railToggleFoldable?: boolean;
 	/** The session's first title has not arrived: show upstream's non-interactive title preview (`isTitleLoading`). */
 	titlePending?: boolean;
 }
@@ -480,8 +474,8 @@ function titleMenuTrigger(button: ReactElement): ReactElement
  * claude.ai/code's 32px session titlebar. Lead: the parent-session back pill
  * (subagent transcripts only), the rename title button (right-click opens the header menu at the pointer), the chevron header
  * menu and the origin pills (local badges), which collapse
- * to icons once the title truncates. Trail: the pane toggles, which fold into
- * View options one at a time as the title drops under 100px, then View options.
+ * to icons once the title truncates. Trail: the pane toggles, which never fold
+ * (upstream bcb2865eb1); only the title shrinks.
  */
 export function SessionTitlebar({
 	sessionId,
@@ -489,10 +483,8 @@ export function SessionTitlebar({
 	isActive,
 	paneToggles,
 	local,
-	viewOptions,
 	summary = null,
 	transcriptView,
-	railToggleFoldable = false,
 	titlePending = false,
 }: SessionTitlebarProps)
 {
@@ -536,22 +528,7 @@ export function SessionTitlebar({
 	}, [queryClient]);
 	const menuRename = useRenameAfterMenuClose(rename.startEditing);
 	const contextRename = useRenameAfterMenuClose(rename.startEditing);
-	const
-	{
-		ref: foldRef,
-		hiddenCount,
-		pillsCompact: compact,
-	} = useTitlebarFold(
-		{
-			maxHidden: foldBudget(
-				{
-					railToggleFoldable,
-					hiddenCount: 0,
-				},
-			).maxHidden,
-			paneSlots: PANE_SLOTS,
-		},
-	);
+	const {ref: foldRef, pillsCompact: compact} = useTitlebarPillsCompact();
 	const modelLabel = formatModelName(data.model);
 	const repositoryName = data.pr?.repository.slice(data.pr.repository.lastIndexOf("/") + 1).trim();
 	const roving = useRovingToolbar(TOOLBAR_ROVING_OPTIONS);
@@ -782,10 +759,7 @@ export function SessionTitlebar({
 					data-titlebar-trail=""
 					className={`relative ms-auto flex shrink-0 items-center gap-1 ps-[24px] text-secondary code-clear-of-overlay ${panels ? `${CONTROL_ROW_CLASS} ${SESSION_TRAIL_END_CLASS}` : ""}`}
 				>
-					<TitlebarHiddenCountContext.Provider value={hiddenCount}>
-						{paneToggles}
-						{viewOptions}
-					</TitlebarHiddenCountContext.Provider>
+					{paneToggles}
 				</div>
 			</div>
 			{/* Outside the toolbar, so the dialog's keys never reach its roving handler through the React tree. */}

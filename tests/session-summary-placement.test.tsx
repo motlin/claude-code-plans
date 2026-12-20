@@ -452,14 +452,14 @@ describe("subagents placement", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "View options",
+					name: "Side panel",
 				},
 			),
 		);
 		await flush();
 		fireEvent.click(
 			screen.getByRole(
-				"menuitemcheckbox",
+				"button",
 				{
 					name: "Background tasks",
 				},
@@ -504,21 +504,21 @@ describe("plan pane", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "View options",
+					name: "Side panel",
 				},
 			),
 		);
 		await flush();
 	}
 
-	it("offers no Plan item when the session has no plan", async () =>
+	it("offers no Plan row when the session has no plan", async () =>
 	{
 		await renderSessionPage(detail, []);
 		await openViewOptions();
 
 		expect(
 			screen.queryByRole(
-				"menuitemcheckbox",
+				"button",
 				{
 					name: "Plan",
 				},
@@ -569,7 +569,7 @@ describe("plan pane", () =>
 		await openViewOptions();
 		fireEvent.click(
 			screen.getByRole(
-				"menuitemcheckbox",
+				"button",
 				{
 					name: "Plan",
 				},
@@ -615,7 +615,7 @@ describe("plan pane", () =>
 		await openViewOptions();
 		fireEvent.click(
 			screen.getByRole(
-				"menuitemcheckbox",
+				"button",
 				{
 					name: "Plan",
 				},
@@ -3208,16 +3208,16 @@ describe("SessionPage dock composition", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "View options",
+					name: "Side panel",
 				},
 			),
 		);
 		await flush();
 		fireEvent.click(
 			screen.getByRole(
-				"menuitem",
+				"button",
 				{
-					name: "Expand chat",
+					name: /^Expand chat/,
 				},
 			),
 		);

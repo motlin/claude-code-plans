@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {useEffect} from "react";
 import {z} from "zod";
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
@@ -13,7 +13,7 @@ import {terminalShortcutAction} from "../src/components/panes/terminal-shortcut-
 import {SettingsProvider} from "../src/components/settings-provider";
 import {clearShellTabs} from "../src/lib/shell-tabs";
 import {terminalTabsStorageKey} from "../src/lib/terminal-tabs";
-import {SessionPaneControls} from "../src/components/view-options-menu";
+import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {validateSessionSearch} from "../src/lib/session-search";
 import {installLocalStorage} from "./fake-storage";
 import {openTooltip} from "./helpers/tooltip-hover";
@@ -66,7 +66,7 @@ class FakeObserver
 
 const SESSION_ID = "terminal-pane-session";
 
-/** Stand-in for View options ▸ Terminal, so tests can toggle the pane and read its state in one click. */
+/** Stand-in for the side panel launcher's Terminal row, so tests can toggle the pane and read its state in one click. */
 function TestTerminalToggle()
 {
 	const host = usePaneHost();
@@ -267,28 +267,13 @@ describe("terminalShortcutAction", () =>
 
 describe("Terminal pane", () =>
 {
-	it("leaves View options out when herdr has no pane for the session", () =>
+	async function launcherRows(): Promise<string[]>
 	{
-		renderSession(false);
-
-		expect(
-			screen.queryByRole(
-				"button",
-				{
-					name: "View options",
-				},
-			),
-		).toBeNull();
-	});
-
-	it("lists Terminal in View options with its ⌃` shortcut, not as a trail toggle", async () =>
-	{
-		renderSession(true);
 		fireEvent.click(
 			screen.getByRole(
 				"button",
 				{
-					name: "View options",
+					name: "Side panel",
 				},
 			),
 		);
@@ -299,22 +284,44 @@ describe("Terminal pane", () =>
 				setTimeout(resolve, 0);
 			});
 		});
-		const item = screen.getByRole(
-			"menuitemcheckbox",
-			{
-				name: /^Terminal/,
-			},
+		const rows = within(
+			screen.getByRole(
+				"list",
+				{
+					name: "Side panel",
+				},
+			),
+		)
+			.queryAllByRole("button")
+			.map((row) => row.textContent);
+		// Close it again, so the next render's restored layout starts without the launcher.
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			),
 		);
+		return rows;
+	}
+
+	it("lists Terminal in the side panel launcher with its ⌃` shortcut only when herdr has a pane", async () =>
+	{
+		renderSession(true);
+		const available = await launcherRows();
+		cleanup();
+		renderSession(false);
 
 		expect(
 			{
-				checked: item.getAttribute("aria-checked"),
-				keys: item.getAttribute("aria-keyshortcuts"),
+				available,
+				unavailable: await launcherRows(),
 			},
 		).toStrictEqual(
 			{
-				checked: "false",
-				keys: "Control+Backquote",
+				available: ["Terminal⌃Control`"],
+				unavailable: [],
 			},
 		);
 	});

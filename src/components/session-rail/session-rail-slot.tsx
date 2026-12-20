@@ -6,20 +6,17 @@ import
 	useLayoutEffect,
 	useRef,
 	useState,
-	type FocusEvent,
 	type ReactNode,
 	type RefObject,
 	type WheelEvent,
 } from "react";
 
 import {forwardWheel} from "../../lib/forward-wheel";
-import {ICON_GLYPHS} from "../../lib/icon-glyphs";
 import {onHardLoadLocation} from "../../lib/hard-load-location";
 import {useRailFirstCardStyle, useRailRaiseRequest} from "../../lib/session-rail-store";
 import {usePhoneSheet} from "../../lib/use-phone-sheet";
 import {TITLEBAR_ICON_BUTTON_CLASS} from "../titlebar-classes";
 import {Icon} from "../ui/icon";
-import {MenuItem} from "../ui/menu";
 import {Tooltip} from "../ui/tooltip";
 import {RailAsideClassContext} from "./rail-aside-class";
 import {SessionRailSkeleton} from "./session-rail-skeleton";
@@ -70,15 +67,8 @@ function useSessionRailToggle()
 	};
 }
 
-/** Upstream's "Activity panel": the trail's last button, a ghost icon toggle pressed while the rail shows. */
-export function SessionRailToggle({
-	onFocus,
-	onBlur,
-}:
-{
-	onFocus?: (event: FocusEvent<HTMLElement>) => void;
-	onBlur?: (event: FocusEvent<HTMLElement>) => void;
-} = {})
+/** Upstream's "Activity panel": the trail button before Side panel, a ghost icon toggle pressed while the rail shows. */
+export function SessionRailToggle()
 {
 	const {raise, fit, commandRaised, pressed, label, toggle} = useSessionRailToggle();
 	const controlsOverlay = raise ?? (commandRaised ? fit : null);
@@ -100,30 +90,11 @@ export function SessionRailToggle({
 				{
 					toggle(event.detail === 0);
 				}}
-				onFocus={onFocus}
-				onBlur={onBlur}
 				className={TITLEBAR_ICON_BUTTON_CLASS}
 			>
 				<Icon name="SidebarRight" size="auto" />
 			</button>
 		</Tooltip>
-	);
-}
-
-/** The toggle folded into View options while the chat tile is squeezed. */
-export function SessionRailMenuItem()
-{
-	const {label, toggle} = useSessionRailToggle();
-	return (
-		<MenuItem
-			icon={<ICON_GLYPHS.SidebarRight aria-hidden="true" />}
-			onSelect={() =>
-			{
-				toggle();
-			}}
-		>
-			{label}
-		</MenuItem>
 	);
 }
 

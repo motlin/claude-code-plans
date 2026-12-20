@@ -57,7 +57,7 @@ export function planPaneDefinition(
 }
 
 /**
- * Registers the `plan` pane kind for every session, as upstream does: View options lists Plan only
+ * Registers the `plan` pane kind for every session, as upstream does: the side panel launcher lists Plan only
  * when the session has one (or the pane is already open), and an open pane without a plan shows
  * "No plan yet".
  */

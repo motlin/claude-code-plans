@@ -189,6 +189,9 @@ describe("PlanAutoOpen", () =>
 			togglePane: () =>
 			{
 			},
+			replacePane: () =>
+			{
+			},
 		};
 	}
 

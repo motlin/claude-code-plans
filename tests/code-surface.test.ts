@@ -28,6 +28,7 @@ describe("codeSurfaceStyle", () =>
 				subagents: null,
 				"side-chat": null,
 				"session-details": null,
+				launcher: null,
 			},
 		);
 	});

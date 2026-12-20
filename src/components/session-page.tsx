@@ -105,7 +105,7 @@ import {useStartHerdrTerminal} from "../hooks/use-herdr-terminal";
 import {BranchStrip} from "./branch-strip";
 import {TranscriptHistoryLoader} from "./transcript-history-loader";
 import {Tooltip} from "./ui/tooltip";
-import {SessionPaneControls} from "./view-options-menu";
+import {SessionPaneControls} from "./session-pane-controls";
 import {SessionDock} from "./session-dock";
 import {ApprovalAlsoWaiting} from "./approval-also-waiting";
 import {ApprovalArrivalRegion} from "./approval-arrival-region";
@@ -115,6 +115,7 @@ import {pendingQuestionCard} from "./pending-question-card";
 import {useApprovalPresentation} from "../hooks/use-approval-presentation";
 import {ComposerNoticeProvider, ComposerNoticeRegion} from "./composer-notice-region";
 import {sessionProcessLive} from "../lib/session-state";
+import {openSideChat} from "../lib/side-chat-store";
 import {sessionComposerFastMode} from "../lib/session-fast-mode";
 import {sessionAdvisorModel} from "../lib/advisor";
 import {sessionOutputStylesQueryOptions} from "../lib/api/output-styles";
@@ -2962,7 +2963,6 @@ function SessionView({
 																}}
 																summary={aiSummary}
 																transcriptView={transcriptView}
-																railToggleFoldable
 																titlePending={sessionTitlePending(data, isActive)}
 																paneToggles={
 																	<SessionPaneControls
@@ -2977,6 +2977,10 @@ function SessionView({
 																				subagents.length,
 																			),
 																			subagentCount: subagents.length,
+																		}}
+																		onOpenSideChat={() =>
+																		{
+																			openSideChat(sessionId);
 																		}}
 																		onExpandChat={() =>
 																		{

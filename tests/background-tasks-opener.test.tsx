@@ -40,6 +40,9 @@ function renderOpener(sessionId: string):
 		togglePane: () =>
 		{
 		},
+		replacePane: () =>
+		{
+		},
 	};
 	const captured:
 	{

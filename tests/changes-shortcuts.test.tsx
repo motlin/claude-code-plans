@@ -11,7 +11,6 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
-import {SessionPaneControls} from "../src/components/view-options-menu";
 import type {SessionDiffFile, SessionDiffResponse} from "../src/lib/api/session-diff";
 import {isAnotherOverlayOpen} from "../src/lib/overlay";
 import {installLocalStorage} from "./fake-storage";
@@ -76,7 +75,6 @@ function renderSession()
 				}}
 			>
 				<ChangesPaneShortcut />
-				<SessionPaneControls facts={{}} />
 			</TileHost>
 		</SettingsProvider>,
 	);
@@ -120,16 +118,17 @@ const CMD_P =
 	metaKey: true,
 };
 
-function changesPressed(): string | null
+/** Whether the Changes pane is open, as the trail's old Changes toggle reported it. */
+function changesPressed(): string
 {
-	return screen
-		.getByRole(
-			"button",
+	return String(
+		screen.queryByRole(
+			"region",
 			{
 				name: "Changes",
 			},
-		)
-		.getAttribute("aria-pressed");
+		) !== null,
+	);
 }
 
 function showFilesState(): string | null
