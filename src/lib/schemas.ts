@@ -1013,6 +1013,7 @@ export const PromptCacheTtlSchema = z.enum(["5m", "1h"]);
 
 // Why the CLI cut an assistant response stream short (`stream_suspended`: the computer slept mid-response; `stale_connection`: the connection went stale).
 export const StreamCutCauseSchema = z.enum(["stream_suspended", "stale_connection"]);
+export const ApiErrorLimitKindSchema = z.enum(["model"]);
 
 export const AssistantRecordSchema = z
 	.object(
@@ -1105,6 +1106,10 @@ export const AssistantRecordSchema = z
 						rate_limit_info: RateLimitInfoSchema.optional(),
 						// The line the CLI shows for a plan limit, e.g. "You've hit your Fable limit · resets 8am (UTC)".
 						plan_limit_line: z.string().optional(),
+						// Which limit a plan-limit rejection hit; "model" is a per-model cap named by `limit_model`.
+						limit_kind: ApiErrorLimitKindSchema.optional(),
+						// The model whose cap was hit, e.g. "Fable".
+						limit_model: z.string().optional(),
 						// The line the CLI shows when it cut the stream, e.g. "Your computer went to sleep mid-response."
 						stream_cut_line: z.string().optional(),
 					},

@@ -4266,7 +4266,9 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 				apiErrorParams:
 				{
 					stream_cut_line: "API Error: Your computer went to sleep mid-response.",
-					plan_limit_line: "You've hit your limit · resets 8am (UTC)",
+					plan_limit_line: "You've hit your Fable limit · resets 8am (UTC)",
+					limit_kind: "model",
+					limit_model: "Fable",
 				},
 			},
 			{

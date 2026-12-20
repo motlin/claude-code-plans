@@ -86,6 +86,7 @@ import type
 	SessionRegistryStatusSchema,
 	SkillOverrideValueSchema,
 	StreamCutCauseSchema,
+	ApiErrorLimitKindSchema,
 	TaskStatusSchema,
 	ThinkingDisplaySchema,
 	ToolAdditionToolSchema,
@@ -668,6 +669,12 @@ const streamCutCauseChoices =
 	stream_suspended: true,
 	stale_connection: true,
 } satisfies Record<z.infer<typeof StreamCutCauseSchema>, true>;
+
+/** Not consumed yet — `apiErrorParams.limit_kind` on plan-limit error records is only validated. */
+const apiErrorLimitKindChoices =
+{
+	model: true,
+} satisfies Record<z.infer<typeof ApiErrorLimitKindSchema>, true>;
 
 /**
  * Not consumed — `madeBy` (who produced the message) on assistant records is only validated. "model"
@@ -2035,6 +2042,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	"JsonlRecordSchema.<attachment>.renderedRole": renderedRoleChoices,
 	"JsonlRecordSchema.<assistant>.thinkingDisplay": thinkingDisplayChoices,
 	"JsonlRecordSchema.<assistant>.streamCutCause": streamCutCauseChoices,
+	"JsonlRecordSchema.<assistant>.apiErrorParams.limit_kind": apiErrorLimitKindChoices,
 	"JsonlRecordSchema.<assistant>.promptCacheRequested": promptCacheTtlChoices,
 	"JsonlRecordSchema.<assistant>.madeBy": madeByChoices,
 	"JsonlRecordSchema.<system>.contextUsage.over_limit.kind": contextUsageOverLimitKindChoices,
