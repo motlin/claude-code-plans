@@ -1357,6 +1357,10 @@ describe("group header file meta slot", () =>
 					.map((id) => id.slice(id.lastIndexOf("-"))),
 				rowTitle: text?.parentElement?.getAttribute("title"),
 				rowHoldsToggle: text?.parentElement?.contains(toggle ?? null),
+				rowFocus: root
+					.querySelector(".group\\/tool")
+					?.className.split(" ")
+					.filter((name) => /^(rounded|transition|duration|has-)/.test(name)),
 				status: root.querySelector("[role=status]")?.textContent,
 			},
 		).toStrictEqual(
@@ -1373,6 +1377,11 @@ describe("group header file meta slot", () =>
 				labelledBy: ["-label", "-meta"],
 				rowTitle: "/r/input-debug.png",
 				rowHoldsToggle: true,
+				// The row paints the stretched toggle's ring, snapping on unfaded like upstream's `transition: all 0s`.
+				rowFocus: [
+					"rounded",
+					"has-[>[data-cds-row-toggle]:focus-visible]:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]",
+				],
 				status: "Ran 2 commands, read input-debug.png",
 			},
 		);

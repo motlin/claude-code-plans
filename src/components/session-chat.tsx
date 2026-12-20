@@ -8157,7 +8157,7 @@ const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
 
 /** A meta-split group header: the row rings while its toggle (a direct child) has keyboard focus. */
 const SPLIT_ROW_FOCUS =
-	"rounded transition-shadow duration-fast has-[>[data-cds-row-toggle]:focus-visible]:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
+	"rounded has-[>[data-cds-row-toggle]:focus-visible]:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
 
 /** Upstream's status chevron grows from 12px to 16px at comfortable density. */
 const TURN_STATUS_CHEVRON_COMFORTABLE = "comfortable:[&_svg]:size-4";
