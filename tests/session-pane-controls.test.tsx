@@ -3,6 +3,7 @@
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {usePaneHost} from "../src/components/panes/pane-host-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -190,6 +191,23 @@ describe("sidePanelItems", () =>
 	});
 });
 
+/** Opens a pane as its own tile, the way its shortcut does. */
+function OpenAsTile({kind}: {kind: PaneKind})
+{
+	const host = usePaneHost();
+	return (
+		<button
+			type="button"
+			onClick={() =>
+			{
+				host.openPane(kind);
+			}}
+		>
+			{`Open ${kind} tile`}
+		</button>
+	);
+}
+
 function renderControls(
 	facts: SidePanelFacts = {},
 	actions:
@@ -203,9 +221,28 @@ function renderControls(
 		<SettingsProvider>
 			<TileHost sessionId="side-panel">
 				<SessionPaneControls facts={facts} {...actions} />
+				<OpenAsTile kind="links" />
 			</TileHost>
 		</SettingsProvider>,
 	);
+}
+
+/** The side panel strip's tabs, each with whether it is the shown one. */
+function stripTabs(): Array<[string, boolean]>
+{
+	return screen
+		.queryAllByRole("tab")
+		.map((tab): [string, boolean] => [tab.textContent, tab.getAttribute("aria-selected") === "true"]);
+}
+
+function addButton(): HTMLElement | undefined
+{
+	return screen.queryAllByRole("button").find((button) => button.getAttribute("aria-haspopup") === "menu");
+}
+
+function announced(): string
+{
+	return document.getElementById("live-announcer")?.textContent ?? "";
 }
 
 function sidePanelToggle(): HTMLElement
@@ -286,6 +323,7 @@ describe("SessionPaneControls", () =>
 			buttons: screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
 			expanded: sidePanelToggle().getAttribute("aria-expanded"),
 		};
+		const announcedBefore = announced();
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		await nextFrame();
@@ -300,7 +338,10 @@ describe("SessionPaneControls", () =>
 			lastInPaneHeader: headerButtons.at(-1) === toggle,
 			focused: document.activeElement === toggle,
 			regions: regions(),
+			tabs: stripTabs(),
+			add: addButton()?.getAttribute("aria-label") ?? null,
 			rows: launcherRows(),
+			announced: announced(),
 		};
 		fireEvent.click(sidePanelToggle());
 		await settle();
@@ -308,20 +349,23 @@ describe("SessionPaneControls", () =>
 		expect(
 			{
 				closed,
+				announcedBefore,
 				open,
 				reclosed:
 				{
 					expanded: sidePanelToggle().getAttribute("aria-expanded"),
 					regions: regions(),
+					announced: announced(),
 				},
 			},
 		).toStrictEqual(
 			{
 				closed:
 				{
-					buttons: ["Side panel"],
+					buttons: ["Side panel", null],
 					expanded: "false",
 				},
+				announcedBefore: "",
 				open:
 				{
 					expanded: "true",
@@ -330,23 +374,27 @@ describe("SessionPaneControls", () =>
 					lastInPaneHeader: true,
 					focused: true,
 					regions: ["Side panel"],
+					tabs: [["Open a view", true]],
+					add: "Open a view",
 					rows: [
 						["Changes", null],
 						["Files", null],
 						["Background tasks", "2"],
 						["Links", null],
 					],
+					announced: "Side panel shown",
 				},
 				reclosed:
 				{
 					expanded: "false",
 					regions: [],
+					announced: "Side panel hidden",
 				},
 			},
 		);
 	});
 
-	it("turns the launcher into the picked pane, and only focuses a pane that is already open", async () =>
+	it("turns the launcher tab into the picked pane, keeps the tabs while the toggle hides the panel, and closes it with its last tab", async () =>
 	{
 		registerKinds("links", "terminal");
 		renderControls();
@@ -358,7 +406,123 @@ describe("SessionPaneControls", () =>
 		{
 			expanded: sidePanelToggle().getAttribute("aria-expanded"),
 			regions: regions(),
+			tabs: stripTabs(),
+			body: screen.queryByText("links pane body") !== null,
 		};
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		const hidden =
+		{
+			expanded: sidePanelToggle().getAttribute("aria-expanded"),
+			regions: regions(),
+		};
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		const reshown = stripTabs();
+		const add = addButton();
+		if (add === undefined) throw new Error("no + button");
+		fireEvent.click(add);
+		await settle();
+		const menu = screen.getAllByRole("menuitem").map((item) => item.textContent);
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Terminal",
+				},
+			),
+		);
+		await settle();
+		const added =
+		{
+			tabs: stripTabs(),
+			add: addButton()?.getAttribute("aria-label") ?? null,
+			addDisabled: addButton()?.hasAttribute("disabled") ?? null,
+			body: screen.queryByText("terminal pane body") !== null,
+		};
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Close terminal",
+				},
+			),
+		);
+		await settle();
+		const afterClose = stripTabs();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Close links",
+				},
+			),
+		);
+		await settle();
+
+		expect(
+			{
+				picked,
+				hidden,
+				reshown,
+				menu,
+				added,
+				afterClose,
+				closedLast:
+				{
+					expanded: sidePanelToggle().getAttribute("aria-expanded"),
+					regions: regions(),
+				},
+			},
+		).toStrictEqual(
+			{
+				picked:
+				{
+					expanded: "true",
+					regions: ["Side panel"],
+					tabs: [["links", true]],
+					body: true,
+				},
+				hidden:
+				{
+					expanded: "false",
+					regions: [],
+				},
+				reshown: [["links", true]],
+				menu: ["Terminal"],
+				added:
+				{
+					tabs: [
+						["links", false],
+						["terminal", true],
+					],
+					add: "Every view is open",
+					addDisabled: true,
+					body: true,
+				},
+				afterClose: [["links", true]],
+				closedLast:
+				{
+					expanded: "false",
+					regions: [],
+				},
+			},
+		);
+	});
+
+	it("only focuses a pane that already has its own tile, closing the launcher tab", async () =>
+	{
+		registerKinds("links", "terminal");
+		renderControls();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Open links tile",
+				},
+			),
+		);
+		await settle();
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		const beside = regions();
@@ -367,19 +531,15 @@ describe("SessionPaneControls", () =>
 
 		expect(
 			{
-				picked,
 				beside,
 				repicked: regions(),
+				expanded: sidePanelToggle().getAttribute("aria-expanded"),
 			},
 		).toStrictEqual(
 			{
-				picked:
-				{
-					expanded: "false",
-					regions: ["links"],
-				},
 				beside: ["links", "Side panel"],
 				repicked: ["links"],
+				expanded: "false",
 			},
 		);
 	});

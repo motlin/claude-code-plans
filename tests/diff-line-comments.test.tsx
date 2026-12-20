@@ -1031,9 +1031,6 @@ describe("Changes pane saved comments", () =>
 			togglePane: () =>
 			{
 			},
-			replacePane: () =>
-			{
-			},
 		};
 
 		afterEach(() =>

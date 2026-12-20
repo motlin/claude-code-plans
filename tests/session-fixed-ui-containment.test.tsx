@@ -271,7 +271,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		});
 
 		const linksPane = screen.getByRole(
-			"region",
+			"tabpanel",
 			{
 				name: "Links",
 			},
@@ -292,9 +292,9 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		expect(
 			{
 				containedElements,
-				// Side content is an in-flow tile now, not a fixed overlay drawer.
-				linksPaneKind: linksPane.dataset["paneKind"],
-				linksPaneFixed: linksPane.classList.contains("fixed"),
+				// Side content is a tab of the in-flow side panel tile, not a fixed overlay drawer.
+				linksTileKind: linksPane.closest<HTMLElement>("[data-pane-root]")?.dataset["paneKind"],
+				linksPaneFixed: linksPane.closest(".fixed") !== null,
 				fixedInsideContained,
 				scrollPillPositioning: scrollPill.classList.contains("absolute"),
 				transcriptWidth: scrollPill
@@ -304,7 +304,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		).toStrictEqual(
 			{
 				containedElements: [scroller],
-				linksPaneKind: "links",
+				linksTileKind: "launcher",
 				linksPaneFixed: false,
 				fixedInsideContained: [],
 				scrollPillPositioning: true,
@@ -451,7 +451,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 			fireEvent.click(item);
 		});
 		const pane = screen.getByRole(
-			"region",
+			"tabpanel",
 			{
 				name: "Session details",
 			},

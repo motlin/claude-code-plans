@@ -23,8 +23,6 @@ export interface PaneDefinition
 	header?: "custom";
 	/** Extra icon buttons for the host's default header, before Expand/Collapse and Close. */
 	headerActions?: ReactNode;
-	/** Buttons for the host's default header after Close, at its far end (upstream's open Side panel toggle). */
-	headerTrailing?: ReactNode;
 	/** The pane's current target (session, file, plan…); a change clears a body render crash. */
 	resetKey?: string;
 	/**

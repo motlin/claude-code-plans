@@ -48,7 +48,6 @@ import
 	loadPaneLayout,
 	minTileSize,
 	openPane,
-	replacePane,
 	overlayTile,
 	parseTileId,
 	rememberPaneFlex,
@@ -93,6 +92,17 @@ import
 	type TileDropTarget,
 } from "../../lib/tile-drop";
 import {usePhoneSheet} from "../../lib/use-phone-sheet";
+import {announce} from "../../lib/live-announcer";
+import
+{
+	closeTab,
+	hideSidePanel,
+	pickTab,
+	selectTab,
+	showSidePanel,
+	type SidePanelTabs,
+	withLauncherTab,
+} from "../../lib/side-panel-tabs";
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
 import {Tooltip} from "../ui/tooltip";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
@@ -102,8 +112,10 @@ import
 	ChatPanelContext,
 	PaneExpandToggleContext,
 	PaneHostContext,
+	SidePanelContext,
 	type ChatPanelAttributes,
 	type PaneHostApi,
+	type SidePanelApi,
 } from "./pane-host-context";
 import {type PaneDefinition, usePaneDefinitions} from "./pane-registry";
 import {TileRowEndContext} from "./tile-row-end-context";
@@ -1164,7 +1176,6 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 								<>
 									{definition.headerActions}
 									{controls}
-									{definition.headerTrailing}
 								</>
 							}
 							moveHandle={moveHandle}
@@ -2397,32 +2408,151 @@ export function TileHost({
 		],
 	);
 
+	// Upstream bcb2865eb1's side panel group: the `launcher` tile's tabs, kept per session while the toggle hides it.
+	const [sideState, setSideState] = useState<
+	{
+		sessionId: string | null;
+		tabs: SidePanelTabs | null;
+	}>(
+		{
+			sessionId,
+			tabs: null,
+		},
+	);
+	const sideShown = openKinds.includes("launcher");
+	const storedSide = sideState.sessionId === sessionId ? sideState.tabs : null;
+	// A panel closed other than by the toggle (its Close button, ⌘\) loses its tabs.
+	const side = useMemo(
+		() => (sideShown ? (storedSide ?? withLauncherTab(null)) : storedSide?.hidden === true ? storedSide : null),
+		[sideShown, storedSide],
+	);
+	const setSide = useCallback(
+		(tabs: SidePanelTabs | null) =>
+		{
+			setSideState(
+				{
+					sessionId,
+					tabs,
+				},
+			);
+		},
+		[sessionId],
+	);
+	const sideTabOpen = useCallback(
+		(kind: PaneKind) => side !== null && kind !== "launcher" && side.tabs.includes(kind),
+		[side],
+	);
+
+	const sidePanel = useMemo<SidePanelApi>(() =>
+	{
+		const showWith = (tabs: SidePanelTabs) =>
+		{
+			setSide(tabs);
+			if (!sideShown)
+			{
+				update(openWithMemory("launcher", fitWidth()));
+				announce("Side panel shown", "side-panel");
+			}
+		};
+		const closeWhole = () =>
+		{
+			setSide(null);
+			update((state) => closePane(state, "launcher"));
+		};
+		return {
+			panel: sideShown ? side : null,
+			toggle: () =>
+			{
+				if (sideShown && side !== null)
+				{
+					setSide(hideSidePanel(side));
+					update((state) => closePane(state, "launcher"));
+					announce("Side panel hidden", "side-panel");
+					return;
+				}
+				showWith(showSidePanel(side));
+			},
+			openTab: (kind) =>
+			{
+				if (!openKinds.includes(kind))
+				{
+					showWith(pickTab(side, kind));
+					return;
+				}
+				// Upstream's launcher only focuses a pane that already has its own tile, and the launcher tab goes.
+				const rest = side === null ? null : closeTab(side, "launcher");
+				if (rest === null) closeWhole();
+				else setSide(rest);
+				update(openWithMemory(kind, fitWidth()));
+			},
+			addLauncherTab: () =>
+			{
+				showWith(withLauncherTab(side));
+			},
+			selectTab: (tab) =>
+			{
+				if (side !== null)
+					showWith(
+						{
+							...selectTab(side, tab),
+							hidden: false,
+						},
+					);
+			},
+			closeTab: (tab) =>
+			{
+				if (side === null) return;
+				const rest = closeTab(side, tab);
+				if (rest === null) closeWhole();
+				else setSide(rest);
+			},
+		};
+	}, [side, sideShown, openKinds, setSide, update, fitWidth]);
+
 	const api = useMemo<PaneHostApi>(
 		() => (
 		{
 			layout,
 			openKinds,
-			isOpen: (kind) => openKinds.includes(kind),
+			isOpen: (kind) => openKinds.includes(kind) || (sideShown && sideTabOpen(kind)),
 			// Upstream fits only user-initiated opens; an unprompted one may draw as an overlay instead.
 			openPane: (kind, options) =>
 			{
+				// A pane that is a side panel tab shows there instead of opening a tile of its own.
+				if (sideTabOpen(kind))
+				{
+					if (options?.unprompted !== true || sideShown) sidePanel.selectTab(kind);
+					return;
+				}
 				update(openWithMemory(kind, options?.unprompted === true ? undefined : fitWidth(), options));
 			},
 			closePane: (kind) =>
 			{
+				if (sideTabOpen(kind))
+				{
+					sidePanel.closeTab(kind);
+					return;
+				}
 				update((state) => closePane(state, kind));
 			},
 			togglePane: (kind) =>
 			{
+				if (kind === "launcher")
+				{
+					sidePanel.toggle();
+					return;
+				}
+				if (sideTabOpen(kind))
+				{
+					if (sideShown) sidePanel.closeTab(kind);
+					else sidePanel.selectTab(kind);
+					return;
+				}
 				const widthPx = fitWidth();
 				update((state) => togglePane(state, kind, openWithMemory(kind, widthPx)));
 			},
-			replacePane: (from, to) =>
-			{
-				update((state) => replacePane(state, from, to));
-			},
 		}),
-		[layout, openKinds, update, fitWidth],
+		[layout, openKinds, update, fitWidth, sideShown, sideTabOpen, sidePanel],
 	);
 
 	useShortcut("close_pane", () =>
@@ -2459,49 +2589,51 @@ export function TileHost({
 
 	return (
 		<PaneHostContext.Provider value={api}>
-			<MessageBoxContext.Provider value={messageBox}>
-				<PaneExpandToggleContext.Provider value={toggleExpand}>
-					<ScrollFreezer
-						contentHosts={contentHosts}
-						structureKey={structureKey(layout.root)}
-						liveTileIds={liveTileIds}
-					/>
-					{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
-					<div
-						{...(under === null
-							? {}
-							:
-								{
-									"data-under-wide-title-row": under,
-								})}
-						className="relative h-full w-full"
-					>
-						<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
-						{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
+			<SidePanelContext.Provider value={sidePanel}>
+				<MessageBoxContext.Provider value={messageBox}>
+					<PaneExpandToggleContext.Provider value={toggleExpand}>
+						<ScrollFreezer
+							contentHosts={contentHosts}
+							structureKey={structureKey(layout.root)}
+							liveTileIds={liveTileIds}
+						/>
+						{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
+						<div
+							{...(under === null
+								? {}
+								:
+									{
+										"data-under-wide-title-row": under,
+									})}
+							className="relative h-full w-full"
+						>
+							<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
+							{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
 					    shift itself for the trail's code-clear-of-overlay rule, and is the lifted-start-row container under
 					    which the trail drops its start pad at 12rem. */}
-						{wideVariant !== null && (
-							<div
-								ref={setRowEl}
-								data-wide-title-row=""
-								{...(drawn === null
-									? {}
-									:
-										{
-											"data-pane-overlay": "",
-										})}
-								className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
-								style={wideRowStyle(hidden.has("chat"), drawn)}
-								inert={hidden.has("chat")}
-							/>
-						)}
-					</div>
-					<MoveStatus host={internal} />
-					{mountedTiles.map((tileId) => (
-						<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
-					))}
-				</PaneExpandToggleContext.Provider>
-			</MessageBoxContext.Provider>
+							{wideVariant !== null && (
+								<div
+									ref={setRowEl}
+									data-wide-title-row=""
+									{...(drawn === null
+										? {}
+										:
+											{
+												"data-pane-overlay": "",
+											})}
+									className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
+									style={wideRowStyle(hidden.has("chat"), drawn)}
+									inert={hidden.has("chat")}
+								/>
+							)}
+						</div>
+						<MoveStatus host={internal} />
+						{mountedTiles.map((tileId) => (
+							<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
+						))}
+					</PaneExpandToggleContext.Provider>
+				</MessageBoxContext.Provider>
+			</SidePanelContext.Provider>
 		</PaneHostContext.Provider>
 	);
 }

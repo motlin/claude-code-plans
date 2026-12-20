@@ -84,9 +84,6 @@ function paneHost(openPane: PaneHostApi["openPane"], paneOpen: boolean): PaneHos
 		togglePane: () =>
 		{
 		},
-		replacePane: () =>
-		{
-		},
 	};
 }
 

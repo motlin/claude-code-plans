@@ -989,53 +989,6 @@ export function closePane(state: PaneLayoutState, kind: PaneKind, options: Close
 	);
 }
 
-function renameTile(stack: StackNode, from: TileId, to: TileId): StackNode
-{
-	return {
-		...stack,
-		children: stack.children.map((child) =>
-		{
-			if (child.kind === "stack") return renameTile(child, from, to);
-			return child.tileId === from
-				?
-					{
-						...child,
-						tileId: to,
-					}
-				: child;
-		}),
-	};
-}
-
-/**
- * Swaps the open `from` pane for `to` in the same tile, the way upstream's
- * side panel launcher becomes the picked tab. A `to` that is already open just
- * takes focus while `from` closes without remembering a slot.
- */
-export function replacePane(state: PaneLayoutState, from: PaneKind, to: PaneKind): PaneLayoutState
-{
-	if (!isOpen(state, from)) return state;
-	if (isOpen(state, to))
-		return openPane(
-			closePane(
-				state,
-				from,
-				{
-					unprompted: true,
-				},
-			),
-			to,
-		);
-	return withClosedSlots(
-		{
-			root: renameTile(state.root, from, to),
-			expanded: state.expanded === from ? to : state.expanded,
-			focused: to,
-		},
-		withoutSlot(state.closedSlots, to),
-	);
-}
-
 /**
  * Upstream `ps`: after a resize, remembers each resized root-row tile's flex
  * scaled to chat 2 (`2 * flex / chatFlex`), so the kind's next lone open on any

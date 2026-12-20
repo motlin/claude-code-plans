@@ -1,6 +1,7 @@
 import {createContext, useContext} from "react";
 
 import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
+import type {SidePanelTabs} from "../../lib/side-panel-tabs";
 
 export interface PaneHostApi
 {
@@ -12,8 +13,6 @@ export interface PaneHostApi
 	openPane: (kind: PaneKind, options?: OpenPaneOptions) => void;
 	closePane: (kind: PaneKind) => void;
 	togglePane: (kind: PaneKind) => void;
-	/** Swaps the open `from` pane for `to` in its tile, as the side panel launcher becomes the picked pane. */
-	replacePane: (from: PaneKind, to: PaneKind) => void;
 }
 
 /** Provided by `<TileHost>`. */
@@ -24,6 +23,33 @@ export function usePaneHost(): PaneHostApi
 	const host = useContext(PaneHostContext);
 	if (host === null) throw new Error("usePaneHost must be used inside <TileHost>");
 	return host;
+}
+
+/**
+ * Upstream bcb2865eb1's tabbed side panel: the `launcher` tile holds a strip of pane tabs and the launcher tab.
+ * `panel` is null while the panel is closed or hidden.
+ */
+export interface SidePanelApi
+{
+	panel: SidePanelTabs | null;
+	/** Upstream `toggleSidePanel`: hides the shown panel keeping its tabs, or shows it (a fresh launcher when it had none). */
+	toggle: () => void;
+	/** Opens `kind` as a tab; a pane already open as its own tile takes focus instead, and the launcher tab closes. */
+	openTab: (kind: PaneKind) => void;
+	/** Upstream `addSidePanelLauncherTab`. */
+	addLauncherTab: () => void;
+	selectTab: (tab: PaneKind) => void;
+	/** Closing the last tab closes the panel. */
+	closeTab: (tab: PaneKind) => void;
+}
+
+export const SidePanelContext = createContext<SidePanelApi | null>(null);
+
+export function useSidePanel(): SidePanelApi
+{
+	const side = useContext(SidePanelContext);
+	if (side === null) throw new Error("useSidePanel must be used inside <TileHost>");
+	return side;
 }
 
 /**

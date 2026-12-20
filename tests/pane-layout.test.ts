@@ -48,7 +48,6 @@ import
 	topEdgeTiles,
 	updatePhoneView,
 	wideRowTopPadding,
-	replacePane,
 } from "../src/lib/pane-layout";
 
 function tile(tileId: TileId, flex: number): LayoutNode
@@ -1511,43 +1510,6 @@ describe("togglePane", () =>
 		);
 	});
 });
-describe("replacePane", () =>
-{
-	it("turns the launcher into the picked pane in its tile, or closes it onto an already open pane", () =>
-	{
-		const launcher = openPane(ONE_PANE, "launcher");
-		const swapped = (state: ReturnType<typeof openPane>, from: string, to: string) =>
-			JSON.parse(JSON.stringify(state).replaceAll(`"${from}"`, `"${to}"`)) as ReturnType<typeof openPane>;
-
-		expect(
-			{
-				fresh: replacePane(launcher, "launcher", "links"),
-				alreadyOpen: replacePane(launcher, "launcher", "files"),
-				notOpen: replacePane(ONE_PANE, "launcher", "links"),
-			},
-		).toStrictEqual(
-			{
-				fresh:
-				{
-					...swapped(launcher, "launcher", "links"),
-					focused: "links",
-				},
-				alreadyOpen: openPane(
-					closePane(
-						launcher,
-						"launcher",
-						{
-							unprompted: true,
-						},
-					),
-					"files",
-				),
-				notOpen: ONE_PANE,
-			},
-		);
-	});
-});
-
 describe("updatePhoneView", () =>
 {
 	it("keeps the saved columns when a phone tap only focuses or expands a pane", () =>

@@ -417,7 +417,7 @@ describe("Side panel ▸ Artifacts", () =>
 		await settle();
 
 		const pane = screen.getByRole(
-			"region",
+			"tabpanel",
 			{
 				name: "Artifacts",
 			},
