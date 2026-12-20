@@ -453,7 +453,7 @@ describe("SessionChat turn rows", () =>
 			return rows;
 		}
 
-		it("closes an ordinary or slash-command prompt onto its same-source first reply with upstream's gap-xs boundary (8px comfortable, 6px compact) less pad-xs before a tool row (2px), in Normal and Thinking, leaving Verbose on the turn gap", () =>
+		it("closes an ordinary or slash-command prompt onto its same-source first reply with upstream's gap-xs boundary (8px comfortable, 6px compact) even before a tool row, whose leading TurnStatus outset lifts it to 2px, in Normal and Thinking, leaving Verbose on the turn gap", () =>
 		{
 			const unchanged = (line: string, perfRow: string, turnGap: boolean | undefined) => (
 			{
@@ -468,10 +468,7 @@ describe("SessionChat turn rows", () =>
 				line,
 				perfRow,
 				replyBoundary: "",
-				className:
-					perfRow === "assistant_tool"
-						? "pt-[calc(var(--cds-gap-xs)-var(--cds-pad-xs))]"
-						: "pt-[var(--cds-gap-xs)]",
+				className: "pt-[var(--cds-gap-xs)]",
 				turnGap,
 			});
 			const collapsed = [
