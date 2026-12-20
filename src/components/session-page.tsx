@@ -18,6 +18,7 @@ import
 	useState,
 	useSyncExternalStore,
 	type ComponentProps,
+	type ReactNode,
 } from "react";
 import {Minimize2} from "lucide-react";
 import {SessionTileFrame} from "./session-tile-frame";
@@ -369,6 +370,40 @@ function SessionChrome({children}: {children: React.ReactNode})
 {
 	return <div className="h-full overflow-auto">{children}</div>;
 }
+
+/**
+ * Upstream `rg` (through `ig`): a line in the tail chrome drawn as its own AssistantMessage row, the `hug` class on its
+ * inset wrapper. Being an own row lets the chrome's `_strip` rule clear --under-prompt on every row after the first.
+ */
+function TailOwnRow({hug, children}: {hug?: string | undefined; children: ReactNode})
+{
+	return (
+		<div
+			data-cds="AssistantMessage"
+			data-code-own-row=""
+			className="group/msg relative flex w-full min-w-0 flex-col gap-xs"
+		>
+			<div className="flex min-w-0 flex-col gap-5">
+				<div
+					className={
+						hug === undefined
+							? "ps-[var(--cds-assistant-message-text-inset,0px)]"
+							: `ps-[var(--cds-assistant-message-text-inset,0px)] ${hug}`
+					}
+				>
+					{children}
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/**
+ * Upstream `mn`'s hug: over a tool card in flow, the busy line rises by pad-xs, and by a further turn gap less gap-xs
+ * while --under-prompt says the carried row sat right under the prompt.
+ */
+const BUSY_LINE_UNDER_CARD_CLASS =
+	"mt-[calc(-1*var(--over-tool-card,0)*(var(--cds-pad-xs)+var(--under-prompt,0)*(var(--chat-turn-gap)-var(--cds-gap-xs))))]";
 
 /**
  * The composer's Background tasks opener only opens the pane (for `/workflows`), so it gets a fixed
@@ -2758,31 +2793,28 @@ function SessionView({
 					},
 		[headPlanCard, inlinePlanId, dockedPlan],
 	);
+	// Upstream `mn`: the busy line under a card that holds the tail claims the card's top gap, which `rowByCardUnderPrompt`
+	// widens when the carried row sat right under the prompt.
+	const busyLineUnderCard = lineBelowTailSlot && markedRow === "card";
 	const lineChrome = lineAfterTranscript ? (
 		lineBelowTailSlot ? (
-			<div
-				className={`grid grid-cols-[minmax(0,1fr)] gap-y-[var(--chat-turn-gap,15px)] [&>*]:min-w-0 [&>:empty]:invisible [&>:empty]:[grid-area:1/1] [&>[data-quiet]]:[grid-area:1/1] [&>[data-turn-mark-outlet]]:[grid-area:1/1]${planHolds ? " [&>[data-turn-working=true]:not(.invisible)]:[grid-area:1/1] [&:has(>[data-turn-working=true]:not(.invisible))>[data-turn-mark-outlet]]:invisible" : ""}`}
-			>
-				{markedRow !== false && <TurnMarkOutlet className="empty:hidden" underPlan={markedRow === "plan"} />}
-				{lineShown && workingLine(false, true)}
-			</div>
+			<TailOwnRow hug={busyLineUnderCard ? BUSY_LINE_UNDER_CARD_CLASS : undefined}>
+				<div
+					className={`grid grid-cols-[minmax(0,1fr)] gap-y-[var(--chat-turn-gap,15px)] [&>*]:min-w-0 [&>:empty]:invisible [&>:empty]:[grid-area:1/1] [&>[data-quiet]]:[grid-area:1/1] [&>[data-turn-mark-outlet]]:[grid-area:1/1]${planHolds ? " [&>[data-turn-working=true]:not(.invisible)]:[grid-area:1/1] [&:has(>[data-turn-working=true]:not(.invisible))>[data-turn-mark-outlet]]:invisible" : ""}`}
+				>
+					{markedRow !== false && (
+						<TurnMarkOutlet className="empty:hidden" underPlan={markedRow === "plan"} />
+					)}
+					{lineShown && workingLine(false, true)}
+				</div>
+			</TailOwnRow>
 		) : cardsShown && lineShown ? (
 			workingLine(false)
 		) : undefined
 	) : idleLineInChrome ? (
-		// Upstream's idle line sits in its own AssistantMessage row, inside a `_lineOverhang` wrapper whose negative margin
-		// lets the line's placeholder overhang the tail under shown actions.
-		<div
-			data-cds="AssistantMessage"
-			data-code-own-row=""
-			className="group/msg relative flex w-full min-w-0 flex-col gap-xs"
-		>
-			<div className="flex min-w-0 flex-col gap-5">
-				<div className="ps-[var(--cds-assistant-message-text-inset,0px)] epitaxy-tail-line-overhang">
-					{workingLine(false, true)}
-				</div>
-			</div>
-		</div>
+		// Upstream's idle line sits in its own row, inside a `_lineOverhang` wrapper whose negative margin lets the line's
+		// placeholder overhang the tail under shown actions.
+		<TailOwnRow hug="epitaxy-tail-line-overhang">{workingLine(false, true)}</TailOwnRow>
 	) : undefined;
 	const tailChrome =
 		hookPlanCall === null ? (
@@ -3858,6 +3890,8 @@ function SessionView({
 												}
 												actionsOutletRef={tailActions.set}
 												chrome={tailChrome}
+												workingLineIsRow={transcriptTail !== null}
+												rowByCardUnderPrompt={busyLineUnderCard ? "whileRowAway" : undefined}
 											/>
 											{/* Upstream's trailing spacer carries the bottom padding that clears its floating composer; the
 											    local dock is laid out below the feed, so it reserves nothing */}

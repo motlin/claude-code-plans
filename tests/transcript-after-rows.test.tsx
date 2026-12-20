@@ -17,6 +17,9 @@ afterEach(() =>
 
 const STICKY_TOP = "top-[calc(max(var(--epitaxy-top-fade-height,0px),var(--fade-top,0px))+5px)]";
 
+const SHOWN_ACTIONS_RULE = "[[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]";
+const chromeClass = `chat-column chat-list-column flex w-full flex-col gap-[var(--chat-turn-gap)] pt-[var(--chat-turn-gap)] ${SHOWN_ACTIONS_RULE}:pt-0 ${SHOWN_ACTIONS_RULE}:mt-xs empty:hidden epitaxy-tail-strip`;
+
 const CONTINUES =
 {
 	"data-find-omitted": "",
@@ -198,7 +201,6 @@ describe("TranscriptAfterRows", () =>
 		expect(container.querySelector("[data-testid=transcript-tail-chrome]")).toBeNull();
 		rerender(<TranscriptAfterRows turnBox={<p>box</p>} chrome={null} />);
 		const chrome = container.querySelector("[data-testid=transcript-tail-chrome]");
-		const rule = "[[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]";
 		expect(
 			{
 				chrome: attributes(chrome),
@@ -210,9 +212,65 @@ describe("TranscriptAfterRows", () =>
 				{
 					"data-testid": "transcript-tail-chrome",
 					...CONTINUES,
-					class: `chat-column chat-list-column flex w-full flex-col gap-[var(--chat-turn-gap)] pt-[var(--chat-turn-gap)] ${rule}:pt-0 ${rule}:mt-xs empty:hidden`,
+					class: chromeClass,
 				},
 				previous: true,
+			},
+		);
+	});
+
+	it("marks the tail with upstream's row overhang and under-prompt rules, and draws what follows the chrome", () =>
+	{
+		const {container, rerender} = render(
+			<TranscriptAfterRows
+				chrome={null}
+				afterChrome={<p>after</p>}
+				workingLineIsRow
+				rowByCardUnderPrompt="now"
+			/>,
+		);
+		const tail = container.querySelector("[data-transcript-tail]");
+		const base =
+			"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs";
+		const shown =
+		{
+			tail: tail?.className,
+			// After the tail turn: the chrome, then the after-tail part.
+			under: [...(tail?.lastElementChild?.children ?? [])]
+				.slice(1)
+				.map((child) => [attributes(child), child.innerHTML]),
+		};
+		rerender(<TranscriptAfterRows chrome={null} rowByCardUnderPrompt="whileRowAway" />);
+		expect(
+			{
+				shown,
+				whileRowAway: container.querySelector("[data-transcript-tail]")?.className,
+			},
+		).toStrictEqual(
+			{
+				shown:
+				{
+					tail: `${base} epitaxy-tail-row-overhang epitaxy-tail-under-prompt`,
+					under: [
+						[
+							{
+								"data-testid": "transcript-tail-chrome",
+								...CONTINUES,
+								class: chromeClass,
+							},
+							"",
+						],
+						[
+							{
+								"data-transcript-after-tail": "",
+								...CONTINUES,
+								class: "chat-column chat-list-column w-full empty:hidden",
+							},
+							"<p>after</p>",
+						],
+					],
+				},
+				whileRowAway: `${base} epitaxy-tail-under-prompt-while-row-away`,
 			},
 		);
 	});

@@ -16,9 +16,21 @@ const CARDS_SURFACE_CLASS =
 const CARDS_CLASS = `${CHAT_LIST_COLUMN_CLASS} w-full sticky epitaxy-transcript-cards ${TRANSCRIPT_STICKY_TOP_CLASS} ${CARDS_SURFACE_CLASS}`;
 
 /** Upstream `mTe`: a turn gap above the chrome, or `mt-xs` under a tail turn whose actions are shown. */
-const CHROME_CLASS = `${CHAT_LIST_COLUMN_CLASS} flex w-full flex-col gap-[var(--chat-turn-gap)] pt-[var(--chat-turn-gap)] [[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]:pt-0 [[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]:mt-xs empty:hidden`;
+const CHROME_CLASS = `${CHAT_LIST_COLUMN_CLASS} flex w-full flex-col gap-[var(--chat-turn-gap)] pt-[var(--chat-turn-gap)] [[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]:pt-0 [[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]:mt-xs empty:hidden epitaxy-tail-strip`;
 
 const PART_CLASS = `${CHAT_LIST_COLUMN_CLASS} w-full empty:hidden`;
+
+/**
+ * Upstream `dh`: which `_underPrompt` rule (globals.css) sets --under-prompt on the tail while the busy line under a
+ * card stands in for a row that sits right under the prompt: now, or while that row is carried away.
+ */
+const UNDER_PROMPT_CLASS =
+{
+	now: "epitaxy-tail-under-prompt",
+	whileRowAway: "epitaxy-tail-under-prompt-while-row-away",
+} as const;
+
+export type RowByCardUnderPrompt = keyof typeof UNDER_PROMPT_CLASS;
 
 /** Upstream `Xt`: Home and End inside a card stay in the card instead of jumping the feed. */
 function stopHomeEnd(event: KeyboardEvent)
@@ -38,13 +50,17 @@ const CONTINUES_TURN =
 /**
  * Upstream's after-rows block (`w8` in its legacy arm's `transcript-after-rows`): what the session draws below its last
  * row. Before-cards, then the sticky inline approval cards, the tail turn (the turn box, when any, with the last turn's
- * actions outlet under it) and the tail chrome (working line and mark outlet). Each part carries its own chat column.
+ * actions outlet under it), the tail chrome (working line and mark outlet) and what follows the chrome. Each part
+ * carries its own chat column.
  */
 export function TranscriptAfterRows({
 	beforeCards,
 	cards,
 	turnBox,
 	chrome,
+	afterChrome,
+	workingLineIsRow = false,
+	rowByCardUnderPrompt,
 	actionsOutletRef,
 }: {
 	beforeCards?: ReactNode;
@@ -52,10 +68,23 @@ export function TranscriptAfterRows({
 	turnBox?: ReactNode;
 	/** `undefined` draws no chrome; anything else, `null` included, draws the (possibly empty) chrome. */
 	chrome?: ReactNode;
+	/** Upstream's `afterChrome`: drawn below the chrome, where --after-tail-gap tells it whether the chrome shows. */
+	afterChrome?: ReactNode;
+	/** Upstream `workingLineIsRow`: the working line is a transcript row, so the tail takes `_rowOverhang`. */
+	workingLineIsRow?: boolean;
+	rowByCardUnderPrompt?: RowByCardUnderPrompt | undefined;
 	actionsOutletRef?: Ref<HTMLDivElement>;
 })
 {
-	if (beforeCards == null && cards == null && turnBox == null && chrome === undefined) return null;
+	if (beforeCards == null && cards == null && turnBox == null && chrome === undefined && afterChrome == null)
+		return null;
+	const tailClass = [
+		"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
+		workingLineIsRow ? "epitaxy-tail-row-overhang" : null,
+		rowByCardUnderPrompt === undefined ? null : UNDER_PROMPT_CLASS[rowByCardUnderPrompt],
+	]
+		.filter((part) => part !== null)
+		.join(" ");
 	return (
 		// Upstream's block is a positioned flow root, so its parts' margins stay inside it.
 		<div
@@ -75,11 +104,8 @@ export function TranscriptAfterRows({
 				{beforeCards}
 			</div>
 			{/* Upstream's tail: a turn box below a row left empty by a carried turn mark starts gap-xs below it; while the
-			    last row's actions show, --tail-actions is 1 (globals.css) for the idle line's overhang */}
-			<div
-				data-transcript-tail=""
-				className="epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs"
-			>
+			    last row's actions show, --tail-actions is 1 (globals.css) for the idle line's and the row's overhangs */}
+			<div data-transcript-tail="" className={tailClass}>
 				<div
 					data-testid="transcript-trailing-slot"
 					data-find-omitted=""
@@ -119,6 +145,11 @@ export function TranscriptAfterRows({
 					{chrome !== undefined && (
 						<div data-testid="transcript-tail-chrome" {...CONTINUES_TURN} className={CHROME_CLASS}>
 							{chrome}
+						</div>
+					)}
+					{afterChrome != null && (
+						<div data-transcript-after-tail="" {...CONTINUES_TURN} className={PART_CLASS}>
+							{afterChrome}
 						</div>
 					)}
 				</div>

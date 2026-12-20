@@ -5322,12 +5322,45 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	);
 }
 
+/* Upstream's `_rowOverhang`: while the working line is a transcript row, the tail pulls what follows up over the shown
+   actions (-32px at default density). */
+.epitaxy-tail-row-overhang
+{
+	margin-bottom: max(-40px, var(--tail-actions, 0) * -1 * (var(--cds-gap-xs) + 1.5rem * var(--cds-rem-scale, 1)));
+}
+
 @media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
 {
-	:where(body[data-vh-max-420]) .epitaxy-tail-line-overhang
+	:where(body[data-vh-max-420]) .epitaxy-tail-line-overhang,
+	:where(body[data-vh-max-420]) .epitaxy-tail-row-overhang
 	{
 		margin-bottom: 0px;
 	}
+}
+
+/* Upstream's `_underPrompt` / `_underPromptWhileRowAway`: with no before-cards, the busy line under a card stands in for
+   a row right under the prompt, and reads --under-prompt for its top margin. */
+[data-transcript-before-cards]:empty + .epitaxy-tail-under-prompt,
+[data-transcript-before-cards]:empty + .epitaxy-tail-under-prompt-while-row-away[data-row-left-empty]
+{
+	--under-prompt: 1;
+}
+
+/* Upstream's `_strip` (the tail chrome): an own row after the first is no longer under the prompt, and what follows the
+   chrome learns through --after-tail-gap whether the chrome shows, and whether it holds a button. */
+.epitaxy-tail-strip > [data-code-own-row]:not(:first-child)
+{
+	--under-prompt: 0;
+}
+
+.epitaxy-tail-strip:not(:empty) + [data-transcript-after-tail]
+{
+	--after-tail-gap: -5px;
+}
+
+.epitaxy-tail-strip:not(:empty):has(button) + [data-transcript-after-tail]
+{
+	--after-tail-gap: 2rem;
 }
 
 /* Upstream's chapter heading wrapper pulls the next transcript item up by pad-md. */

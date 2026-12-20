@@ -1997,8 +1997,13 @@ describe("SessionPage dock composition", () =>
 					bar.closest("[data-testid=transcript-tail-actions]") !== null,
 					bar.closest("[data-find-omitted]") !== null,
 				]),
-				chrome: grid?.parentElement?.getAttribute("data-testid"),
-				chromeFollowsTurn: grid?.parentElement?.previousElementSibling === slot.parentElement,
+				// Upstream's `ig`: the grid sits in its own AssistantMessage row (gap-5 column > inset wrapper) in the chrome.
+				gridWrapper: grid?.parentElement?.className,
+				gridRow: attributesOf(grid?.parentElement?.parentElement?.parentElement),
+				chrome: grid?.parentElement?.parentElement?.parentElement?.parentElement?.getAttribute("data-testid"),
+				chromeFollowsTurn:
+					grid?.parentElement?.parentElement?.parentElement?.parentElement?.previousElementSibling ===
+					slot.parentElement,
 			},
 		).toStrictEqual(
 			{
@@ -2018,6 +2023,13 @@ describe("SessionPage dock composition", () =>
 					["user-message-actions", false, false],
 					["message-actions", true, true],
 				],
+				gridWrapper: "ps-[var(--cds-assistant-message-text-inset,0px)]",
+				gridRow:
+				{
+					"data-cds": "AssistantMessage",
+					"data-code-own-row": "",
+					class: "group/msg relative flex w-full min-w-0 flex-col gap-xs",
+				},
 				chrome: "transcript-tail-chrome",
 				chromeFollowsTurn: true,
 			},
@@ -2178,11 +2190,18 @@ describe("SessionPage dock composition", () =>
 				{
 					rowMark: row?.querySelector("[data-cds=WorkingMark]") !== null,
 					quiet: line?.getAttribute("data-quiet"),
+					// Upstream `workingLineIsRow`: the working line is a transcript row, so the tail takes `_rowOverhang`.
+					lineInRow: line?.closest('[data-testid="transcript-row"]') !== null,
+					tailRowOverhang: document
+						.querySelector("[data-transcript-tail]")
+						?.classList.contains("epitaxy-tail-row-overhang"),
 				},
 			).toStrictEqual(
 				{
 					rowMark: true,
 					quiet: "true",
+					lineInRow: true,
+					tailRowOverhang: true,
 				},
 			);
 		},

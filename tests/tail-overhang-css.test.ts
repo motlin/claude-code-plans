@@ -15,17 +15,28 @@ function atRule(prelude: string): string
 	return open === -1 ? "" : css.slice(open, blockEnd(css, open) + 1);
 }
 
-describe("tail overhang (upstream e8h5q _actionsShown / _lineOverhang)", () =>
+describe("tail overhang (upstream e8h5q _actionsShown / _lineOverhang / _rowOverhang / _underPrompt / _strip)", () =>
 {
-	it("sets --tail-actions under shown actions and pulls the idle line up by upstream's calc", () =>
+	it("sets --tail-actions under shown actions and pulls the idle line and the working row up by upstream's calcs", () =>
 	{
 		expect(
 			{
 				safari: atRule("@supports (font: -apple-system-body)"),
 				other: atRule("@supports not (font: -apple-system-body)"),
 				line: ruleDeclarations(css, ".epitaxy-tail-line-overhang"),
+				row: ruleDeclarations(css, ".epitaxy-tail-row-overhang"),
 				short: atRule(
-					"@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none) { :where(body[data-vh-max-420]) .epitaxy-tail-line-overhang",
+					"@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none) { :where(body[data-vh-max-420]) .epitaxy-tail-line-overhang, :where(body[data-vh-max-420]) .epitaxy-tail-row-overhang",
+				),
+				underPrompt: ruleDeclarations(
+					css,
+					"[data-transcript-before-cards]:empty + .epitaxy-tail-under-prompt, [data-transcript-before-cards]:empty + .epitaxy-tail-under-prompt-while-row-away[data-row-left-empty]",
+				),
+				laterOwnRow: ruleDeclarations(css, ".epitaxy-tail-strip > [data-code-own-row]:not(:first-child)"),
+				afterTail: ruleDeclarations(css, ".epitaxy-tail-strip:not(:empty) + [data-transcript-after-tail]"),
+				afterTailButton: ruleDeclarations(
+					css,
+					".epitaxy-tail-strip:not(:empty):has(button) + [data-transcript-after-tail]",
 				),
 			},
 		).toStrictEqual(
@@ -37,7 +48,28 @@ describe("tail overhang (upstream e8h5q _actionsShown / _lineOverhang)", () =>
 					"margin-bottom":
 						"max(-40px, var(--tail-actions, 0) * (var(--chat-turn-gap) - var(--cds-pad-xs) - 2 * var(--cds-gap-xs) - 1.5rem * var(--cds-rem-scale, 1)))",
 				},
-				short: "@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none) { :where(body[data-vh-max-420]) .epitaxy-tail-line-overhang { margin-bottom: 0px; } }",
+				row:
+				{
+					"margin-bottom":
+						"max(-40px, var(--tail-actions, 0) * -1 * (var(--cds-gap-xs) + 1.5rem * var(--cds-rem-scale, 1)))",
+				},
+				short: "@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none) { :where(body[data-vh-max-420]) .epitaxy-tail-line-overhang, :where(body[data-vh-max-420]) .epitaxy-tail-row-overhang { margin-bottom: 0px; } }",
+				underPrompt:
+				{
+					"--under-prompt": "1",
+				},
+				laterOwnRow:
+				{
+					"--under-prompt": "0",
+				},
+				afterTail:
+				{
+					"--after-tail-gap": "-5px",
+				},
+				afterTailButton:
+				{
+					"--after-tail-gap": "2rem",
+				},
 			},
 		);
 	});
