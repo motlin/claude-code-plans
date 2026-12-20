@@ -2086,7 +2086,7 @@ describe("withAccountLimits", () =>
 		},
 	});
 
-	function ring(modelId: string, fablePercent: number, resetsAt: string | null = null, withWeekly = true)
+	function ring(modelId: string | null, fablePercent: number, resetsAt: string | null = null, withWeekly = true)
 	{
 		const usage = withAccountLimits(null, scopedSummary(fablePercent, resetsAt, withWeekly), modelId);
 		const percent = usageRingPercent(usage);
@@ -2110,6 +2110,7 @@ describe("withAccountLimits", () =>
 				fableNoReset: ring("claude-fable-1", 80),
 				fableOnly: ring("claude-fable-1", 87, reset, false),
 				fableOnlyNoReset: ring("claude-fable-1", 87, null, false),
+				noFamily: ring(null, 87, reset),
 			},
 		).toStrictEqual(
 			{
@@ -2161,6 +2162,13 @@ describe("withAccountLimits", () =>
 					percent: 87,
 					severity: "warning",
 					aria: "Usage: Weekly · Fable: 87%, You haven’t used Fable yet",
+				},
+				noFamily:
+				{
+					scoped: ["Weekly · Fable"],
+					percent: 46,
+					severity: "normal",
+					aria: "Usage: Weekly · all models: 46%, Resets Fri 12:00 PM",
 				},
 			},
 		);

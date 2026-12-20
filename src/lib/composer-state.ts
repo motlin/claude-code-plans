@@ -391,10 +391,16 @@ export function formatContextSummary(usage: ComposerUsage | null): string
 /**
  * Fills the ring's plan limits from the account usage (`/api/usage`) when the statusline reported none, as on the home
  * bar (no statusline) or a session whose statusline lacks `rate_limits`. Context usage stays the session's own.
+ * `familyModelId` picks the per-model rows: the state's model by default; the home bar passes null, as upstream's
+ * home ring has no model family and lists every model's rows.
  */
-export function withComposerAccountLimits(state: ComposerState, summary: UsageSummary | undefined): ComposerState
+export function withComposerAccountLimits(
+	state: ComposerState,
+	summary: UsageSummary | undefined,
+	familyModelId: string | null = state.modelId,
+): ComposerState
 {
-	const usage = withAccountLimits(state.usage, summary, state.modelId);
+	const usage = withAccountLimits(state.usage, summary, familyModelId);
 	return usage === state.usage
 		? state
 		:

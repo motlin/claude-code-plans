@@ -256,7 +256,7 @@ export function HomeComposer({
 	);
 	const {data: promptHistory} = useQuery(promptHistoryQueryOptions(undefined));
 
-	// The home bar has no statusline, so its ring reads the account's plan limits.
+	// The home bar has no statusline, so its ring reads the account's plan limits, every model's rows (no family).
 	const {data: accountUsage} = useQuery(usageQueryOptions);
 	const chin = useMemo(
 		() =>
@@ -284,6 +284,7 @@ export function HomeComposer({
 							},
 						),
 						accountUsage,
+						null,
 					),
 		[defaults, accountUsage, draftMode.mode],
 	);

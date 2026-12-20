@@ -433,7 +433,30 @@ describe("HomeComposer", () =>
 						resetsAt: now / 1000 + 6 * 24 * 3600,
 					},
 					updatedAt: new Date(now).toISOString(),
-					scoped: null,
+					scoped:
+					{
+						limits: [
+							{
+								kind: "weekly_scoped",
+								group: "weekly",
+								percent: 87,
+								severity: "warning",
+								resets_at: new Date(now + 3 * 24 * 3600 * 1000).toISOString(),
+								scope:
+								{
+									model:
+									{
+										id: null,
+										display_name: "Fable",
+									},
+									surface: null,
+								},
+								is_active: true,
+							},
+						],
+						shares: [],
+						fetchedAt: new Date(now).toISOString(),
+					},
 				},
 				{
 					updatedAt: now,
@@ -476,12 +499,18 @@ describe("HomeComposer", () =>
 				ring: ring.getAttribute("aria-label")?.startsWith("Usage: Weekly · all models: 50%, "),
 				meters: within(dialog)
 					.getAllByRole("meter")
-					.map((meter) => meter.getAttribute("aria-valuenow")),
+					.map((meter) =>
+						[
+							document.getElementById(meter.getAttribute("aria-labelledby") ?? "")?.textContent,
+							meter.getAttribute("aria-valuenow"),
+							meter.dataset["variant"],
+						].join(" "),
+					),
 			},
 		).toStrictEqual(
 			{
 				ring: true,
-				meters: ["50"],
+				meters: ["Weekly · all models 50 accent", "Weekly · Fable 87 warning"],
 			},
 		);
 	});
