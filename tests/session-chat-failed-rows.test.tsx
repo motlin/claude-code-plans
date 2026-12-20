@@ -157,6 +157,23 @@ function partsOf(row: Element | null | undefined): RowParts
 /** The failed call's row, drawn alone or nested in a group after a successful Bash. */
 function failedRow(target: Call, grouped: boolean): RowParts
 {
+	return readFailedRow(target, grouped, partsOf);
+}
+
+/** The ink class on the failed row's meta: its own span alone, the label's second half when grouped. */
+function failedMetaClass(target: Call, grouped: boolean): string | undefined
+{
+	return readFailedRow(
+		target,
+		grouped,
+		(row) =>
+			(grouped ? row?.querySelector('[id$="-label"] bdi > :last-child') : row?.querySelector('[id$="-meta"]'))
+				?.className,
+	);
+}
+
+function readFailedRow<T>(target: Call, grouped: boolean, read: (row: Element | null | undefined) => T): T
+{
 	const records = [prompt, ...(grouped ? call(leadingBash) : []), ...call(target)];
 	const {lines, toolResultMap} = processTranscript(records);
 	const {container} = render(
@@ -177,7 +194,7 @@ function failedRow(target: Call, grouped: boolean): RowParts
 		fireEvent.click(toggle);
 	}
 	const rows = container.querySelectorAll("[data-tool-row]");
-	const parts = partsOf(rows[rows.length - 1]);
+	const parts = read(rows[rows.length - 1]);
 	cleanup();
 	return parts;
 }
@@ -282,6 +299,18 @@ describe("failed transcript rows read the running shape", () =>
 					outcome: "Failed",
 					outcomeClass: DANGER,
 				},
+			},
+		);
+		// Upstream inks the failed row's subject text-primary, as it does a file.
+		expect(
+			{
+				lone: failedMetaClass(bash, false),
+				grouped: failedMetaClass(bash, true),
+			},
+		).toStrictEqual(
+			{
+				lone: "truncate min-w-0 text-body text-primary",
+				grouped: "text-primary",
 			},
 		);
 	});

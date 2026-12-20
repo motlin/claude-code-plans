@@ -8665,7 +8665,15 @@ function ToolCallRow({
 					);
 				}
 			: null;
-	const liveParamInk = isFileParam ? "text-primary" : liveParamHref ? "text-secondary" : paramClass;
+	// Upstream inks a failed step's subject text-primary, a command as much as a file.
+	const failedSubject = rowState === "failed" && !isWorkflow && !isSkill && !isFailedSkill;
+	const liveParamInk = isFileParam
+		? "text-primary"
+		: liveParamHref
+			? "text-secondary"
+			: failedSubject
+				? "text-primary"
+				: paramClass;
 	// Upstream holds a TurnStatus row's label (`Ky`): a step (`wr`) keeps busy 650ms before busy or done,
 	// a standalone row (`gR`, a leaf) waits 650ms plus the 250ms settle between busy labels.
 	const held = useHeldLabel(

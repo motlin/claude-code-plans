@@ -2454,7 +2454,7 @@ describe("SessionChat failed tool row label", () =>
 			},
 			{
 				text: "hi",
-				className: `truncate min-w-0 ${MUTED_LABEL}`,
+				className: "truncate min-w-0 text-body text-primary",
 			},
 			FAILED_SUFFIX,
 			ROW_CHEVRON,
@@ -2655,10 +2655,7 @@ describe("SessionChat failed tool row label text", () =>
 						"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 						"Searching",
 					],
-					[
-						"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"alice",
-					],
+					["truncate min-w-0 text-body text-primary", "alice"],
 					["shrink-0 text-body text-danger", "Failed"],
 				],
 				okGrep: [
@@ -2747,10 +2744,7 @@ describe("SessionChat failed tool row label text", () =>
 				"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 				"Using sentry: search issues",
 			],
-			[
-				"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-				"unhandled",
-			],
+			["truncate min-w-0 text-body text-primary", "unhandled"],
 			["shrink-0 text-body text-danger", "Failed"],
 		]);
 	});
@@ -3431,7 +3425,7 @@ describe("SessionChat Bash row label", () =>
 				"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 				"Running",
 			],
-			[PHRASE, "pnpm run build"],
+			["truncate min-w-0 text-body text-primary", "pnpm run build"],
 			["shrink-0 text-body text-danger", "Failed"],
 		]);
 	});
@@ -3910,7 +3904,7 @@ describe("SessionChat tool row hover treatment", () =>
 	{
 		expect(rowHeaderSpanClasses(renderTranscript(failedToolCallRecords(true)))).toStrictEqual([
 			"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-			"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
+			"truncate min-w-0 text-body text-primary",
 			"shrink-0 text-body text-danger",
 			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary comfortable:[&amp;_svg]:size-4",
 		]);
