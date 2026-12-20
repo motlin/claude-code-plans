@@ -647,7 +647,7 @@ describe("SessionChat user row DOM structure (upstream [data-take-back-entry] > 
 				{
 					tag: "DIV",
 					"data-transcript-row": "",
-					class: "mt-6 compact:mt-5 [&>[data-turn-key]]:!my-0 [&>[data-reply-scope]>[data-turn-key]]:!my-0 [&:has(>[data-reserves-actions-gap]:not(:empty))]:pb-md [&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty))]:pb-md",
+					class: "mt-6 [&>[data-turn-key]]:!my-0 [&>[data-reply-scope]>[data-turn-key]]:!my-0 [&:has(>[data-reserves-actions-gap]:not(:empty)):has(>[data-reserves-actions-gap]:not(:empty),>[data-reserves-actions-gap]>*)]:pb-md [&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty)):has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty),>[data-reply-scope]>[data-reserves-actions-gap]>*)]:pb-md",
 				},
 				rowChildren: ["H3", "DIV"],
 				scope: true,
@@ -745,7 +745,7 @@ const ROW =
 {
 	tag: "DIV",
 	"data-transcript-row": "",
-	class: "mt-6 compact:mt-5 [&>[data-turn-key]]:!my-0 [&>[data-reply-scope]>[data-turn-key]]:!my-0 [&:has(>[data-reserves-actions-gap]:not(:empty))]:pb-md [&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty))]:pb-md",
+	class: "mt-6 [&>[data-turn-key]]:!my-0 [&>[data-reply-scope]>[data-turn-key]]:!my-0 [&:has(>[data-reserves-actions-gap]:not(:empty)):has(>[data-reserves-actions-gap]:not(:empty),>[data-reserves-actions-gap]>*)]:pb-md [&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty)):has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty),>[data-reply-scope]>[data-reserves-actions-gap]>*)]:pb-md",
 };
 
 describe("SessionChat carded user turns reserve the actions gap (upstream div[data-user-trailing][data-reserves-actions-gap])", () =>

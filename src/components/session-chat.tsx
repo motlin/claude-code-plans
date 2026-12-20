@@ -1559,7 +1559,7 @@ function UserTurn({
 
 /** Upstream's `[data-transcript-row]` class, copied verbatim. */
 const TRANSCRIPT_ROW_CLASS =
-	"mt-6 compact:mt-5 [&>[data-turn-key]]:!my-0 [&>[data-reply-scope]>[data-turn-key]]:!my-0 [&:has(>[data-reserves-actions-gap]:not(:empty))]:pb-md [&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty))]:pb-md";
+	"mt-6 [&>[data-turn-key]]:!my-0 [&>[data-reply-scope]>[data-turn-key]]:!my-0 [&:has(>[data-reserves-actions-gap]:not(:empty)):has(>[data-reserves-actions-gap]:not(:empty),>[data-reserves-actions-gap]>*)]:pb-md [&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty)):has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty),>[data-reply-scope]>[data-reserves-actions-gap]>*)]:pb-md";
 
 /**
  * Upstream's `[data-cds=UserMessage]` column, keyed like its row. Upstream sets `data-text-size="md"` only under

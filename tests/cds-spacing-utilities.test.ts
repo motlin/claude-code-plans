@@ -94,15 +94,15 @@ describe("cds density spacing utilities", () =>
 	{
 		expect(
 			await compileAll([
-				"[&:has(>[data-reserves-actions-gap]:not(:empty))]:pb-md",
-				"[&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty))]:pb-md",
+				"[&:has(>[data-reserves-actions-gap]:not(:empty)):has(>[data-reserves-actions-gap]:not(:empty),>[data-reserves-actions-gap]>*)]:pb-md",
+				"[&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty)):has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty),>[data-reply-scope]>[data-reserves-actions-gap]>*)]:pb-md",
 			]),
 		).toStrictEqual(
 			{
-				"[&:has(>[data-reserves-actions-gap]:not(:empty))]:pb-md":
-					".\\[\\&\\:has\\(\\>\\[data-reserves-actions-gap\\]\\:not\\(\\:empty\\)\\)\\]\\:pb-md:has( > [data-reserves-actions-gap]:not(:empty)) { padding-bottom: var(--cds-pad-md); }",
-				"[&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty))]:pb-md":
-					".\\[\\&\\:has\\(\\>\\[data-reply-scope\\]\\>\\[data-reserves-actions-gap\\]\\:not\\(\\:empty\\)\\)\\]\\:pb-md:has( > [data-reply-scope] > [data-reserves-actions-gap]:not(:empty)) { padding-bottom: var(--cds-pad-md); }",
+				"[&:has(>[data-reserves-actions-gap]:not(:empty)):has(>[data-reserves-actions-gap]:not(:empty),>[data-reserves-actions-gap]>*)]:pb-md":
+					".\\[\\&\\:has\\(\\>\\[data-reserves-actions-gap\\]\\:not\\(\\:empty\\)\\)\\:has\\(\\>\\[data-reserves-actions-gap\\]\\:not\\(\\:empty\\)\\,\\>\\[data-reserves-actions-gap\\]\\>\\*\\)\\]\\:pb-md:has( > [data-reserves-actions-gap]:not(:empty)):has( > [data-reserves-actions-gap]:not(:empty), > [data-reserves-actions-gap] > *) { padding-bottom: var(--cds-pad-md); }",
+				"[&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty)):has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty),>[data-reply-scope]>[data-reserves-actions-gap]>*)]:pb-md":
+					".\\[\\&\\:has\\(\\>\\[data-reply-scope\\]\\>\\[data-reserves-actions-gap\\]\\:not\\(\\:empty\\)\\)\\:has\\(\\>\\[data-reply-scope\\]\\>\\[data-reserves-actions-gap\\]\\:not\\(\\:empty\\)\\,\\>\\[data-reply-scope\\]\\>\\[data-reserves-actions-gap\\]\\>\\*\\)\\]\\:pb-md:has( > [data-reply-scope] > [data-reserves-actions-gap]:not(:empty)):has( > [data-reply-scope] > [data-reserves-actions-gap]:not(:empty), > [data-reply-scope] > [data-reserves-actions-gap] > *) { padding-bottom: var(--cds-pad-md); }",
 			},
 		);
 	});
