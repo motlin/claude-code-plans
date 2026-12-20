@@ -734,6 +734,8 @@ export const UserRecordSchema = z
 			toolUseResult: JsonValueSchema.optional(),
 			toolDenialKind: z.string().optional(),
 			toolDenialBeforeRun: z.boolean().optional(),
+			// Validated-only: observed true alongside toolDenialKind "user-rejected", which already drives the rendering.
+			toolDenialByPerson: z.boolean().optional(),
 			sourceToolAssistantUUID: z.string().optional(),
 			sourceToolUseID: z.string().optional(),
 			toolEndsTurn: z.boolean().optional(),
@@ -1911,6 +1913,8 @@ const AutoModeAttachmentPayload = z
 			// Reminder-wording flags, observed only true.
 			approvalWording: z.boolean().optional(),
 			stopOwnProgramsOnly: z.boolean().optional(),
+			// Validated-only: observed true; the auto-mode reminder carried over from an earlier turn.
+			carried: z.boolean().optional(),
 		},
 	)
 	.strict();

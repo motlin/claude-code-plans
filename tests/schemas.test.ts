@@ -1171,6 +1171,7 @@ describe("JsonlRecordSchema", () =>
 				},
 				toolUseResult: "Error: permission denied",
 				toolDenialKind: "permission-rule",
+				toolDenialByPerson: true,
 			},
 		);
 		expect(result.success).toBe(true);
@@ -4145,6 +4146,7 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 					bashFirstSteer: "relaxed",
 					steerOnly: true,
 					bypass: false,
+					carried: true,
 				},
 			),
 		];
