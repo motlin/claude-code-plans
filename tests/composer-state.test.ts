@@ -2040,15 +2040,17 @@ describe("withAccountLimits", () =>
 		);
 	});
 
-	const scopedSummary = (fablePercent: number, resetsAt: string | null) => (
+	const scopedSummary = (fablePercent: number, resetsAt: string | null, withWeekly = true) => (
 	{
 		...summary,
 		fiveHour: null,
-		sevenDay:
-		{
-			usedPct: 46,
-			resetsAt: NOW_SEC + 3 * 86_400,
-		},
+		sevenDay: withWeekly
+			?
+				{
+					usedPct: 46,
+					resetsAt: NOW_SEC + 3 * 86_400,
+				}
+			: null,
 		scoped:
 		{
 			limits: [
@@ -2084,17 +2086,19 @@ describe("withAccountLimits", () =>
 		},
 	});
 
-	function ring(modelId: string, fablePercent: number, resetsAt: string | null = null)
+	function ring(modelId: string, fablePercent: number, resetsAt: string | null = null, withWeekly = true)
 	{
-		const usage = withAccountLimits(null, scopedSummary(fablePercent, resetsAt), modelId);
+		const usage = withAccountLimits(null, scopedSummary(fablePercent, resetsAt, withWeekly), modelId);
+		const percent = usageRingPercent(usage);
 		return {
 			scoped: usage?.scoped?.map((meter) => meter.label) ?? [],
-			percent: usageRingPercent(usage),
+			percent,
+			severity: usageRingSeverity(percent),
 			aria: formatUsageAriaLabel(usage, NOW_MS, "UTC"),
 		};
 	}
 
-	it("adds the model family's cached rows to the ring, hiding another family's", () =>
+	it("adds the model family's cached rows, which drive the ring only without a session or weekly window", () =>
 	{
 		const reset = new Date((NOW_SEC + 2 * 86_400) * 1000).toISOString();
 		expect(
@@ -2104,6 +2108,8 @@ describe("withAccountLimits", () =>
 				fableHigher: ring("claude-fable-1", 80, reset),
 				opusHigherFable: ring("claude-opus-5-5", 80, reset),
 				fableNoReset: ring("claude-fable-1", 80),
+				fableOnly: ring("claude-fable-1", 87, reset, false),
+				fableOnlyNoReset: ring("claude-fable-1", 87, null, false),
 			},
 		).toStrictEqual(
 			{
@@ -2111,31 +2117,50 @@ describe("withAccountLimits", () =>
 				{
 					scoped: [],
 					percent: 46,
+					severity: "normal",
 					aria: "Usage: Weekly · all models: 46%, Resets Fri 12:00 PM",
 				},
 				fableUnused:
 				{
 					scoped: ["Weekly · Fable"],
 					percent: 46,
+					severity: "normal",
 					aria: "Usage: Weekly · all models: 46%, Resets Fri 12:00 PM",
 				},
 				fableHigher:
 				{
 					scoped: ["Weekly · Fable"],
-					percent: 80,
-					aria: "Usage: Weekly · Fable: 80%, Resets Thu 12:00 PM",
+					percent: 46,
+					severity: "normal",
+					aria: "Usage: Weekly · all models: 46%, Resets Fri 12:00 PM",
 				},
 				opusHigherFable:
 				{
 					scoped: [],
 					percent: 46,
+					severity: "normal",
 					aria: "Usage: Weekly · all models: 46%, Resets Fri 12:00 PM",
 				},
 				fableNoReset:
 				{
 					scoped: ["Weekly · Fable"],
-					percent: 80,
-					aria: "Usage: Weekly · Fable: 80%, You haven’t used Fable yet",
+					percent: 46,
+					severity: "normal",
+					aria: "Usage: Weekly · all models: 46%, Resets Fri 12:00 PM",
+				},
+				fableOnly:
+				{
+					scoped: ["Weekly · Fable"],
+					percent: 87,
+					severity: "warning",
+					aria: "Usage: Weekly · Fable: 87%, Resets Thu 12:00 PM",
+				},
+				fableOnlyNoReset:
+				{
+					scoped: ["Weekly · Fable"],
+					percent: 87,
+					severity: "warning",
+					aria: "Usage: Weekly · Fable: 87%, You haven’t used Fable yet",
 				},
 			},
 		);

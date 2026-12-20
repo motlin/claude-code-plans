@@ -480,8 +480,8 @@ interface RingLimit
 }
 
 /**
- * The one limit the ring summarises: the most used one, weekly on a tie with the session, as
- * upstream does; a per-model row speaks only when it is strictly higher.
+ * The one limit the ring summarises: the most used of the session and weekly windows, weekly on a
+ * tie, as upstream does. Per-model rows drive it only when neither window exists (upstream `pT`).
  */
 function topLimit(usage: ComposerUsage | null): RingLimit | null
 {
@@ -502,6 +502,7 @@ function topLimit(usage: ComposerUsage | null): RingLimit | null
 	{
 		top = windowLimit(FIVE_HOUR_LABEL, fiveHour);
 	}
+	if (top !== null) return top;
 	for (const meter of scoped)
 	{
 		if (top === null || meter.usedPercentage > top.usedPercentage)
@@ -523,12 +524,11 @@ function limitReset(limit: RingLimit, nowMs: number, timeZone: string | undefine
 	return limit.resetsAt === null ? limit.emptyCaption : formatResetLabel(limit.resetsAt, nowMs, timeZone);
 }
 
-/** The ring's fill: the highest plan-limit utilisation, or null with no limits. */
+/** The ring's fill: the highest session/weekly utilisation, else the highest per-model row, or null with no limits. */
 export function usageRingPercent(usage: UsageLimits | null): number | null
 {
-	const percents = [usage?.fiveHour, usage?.weekly, ...(usage?.scoped ?? [])].flatMap((window) =>
-		window ? [window.usedPercentage] : [],
-	);
+	const windows = usage?.fiveHour || usage?.weekly ? [usage.fiveHour, usage.weekly] : (usage?.scoped ?? []);
+	const percents = windows.flatMap((window) => (window ? [window.usedPercentage] : []));
 	return percents.length > 0 ? Math.max(...percents) : null;
 }
 
