@@ -93,7 +93,7 @@ function StatusCardRow({
 {
 	return (
 		<div className="flex items-baseline justify-between gap-3">
-			<span className="text-muted-as-secondary shrink-0">{row.label}</span>
+			<span className="text-secondary shrink-0">{row.label}</span>
 			<span className="min-w-0 flex items-center justify-end gap-1.5 text-end">
 				<span className="min-w-0 flex flex-col items-end">
 					<span className={valueClass(row)} title={row.fullValue ?? row.value}>
@@ -189,7 +189,7 @@ export function SessionStatusCard({
 				<div className="flex flex-col gap-lg">
 					{groups.map((group) => (
 						<div key={group.id} className="flex flex-col gap-1.5">
-							<span className="text-footnote text-secondary font-medium">{group.label}</span>
+							<span className="text-footnote text-primary font-medium">{group.label}</span>
 							<div className="flex flex-col gap-1.5 text-footnote">
 								{group.rows.map((row) => (
 									<StatusCardRow

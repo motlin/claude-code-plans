@@ -131,12 +131,12 @@ describe("SessionStatusCard", () =>
 				headerButton: "Copy session info",
 				body: "flex flex-col gap-lg",
 				group: "flex flex-col gap-1.5",
-				groupLabel: ["text-footnote text-secondary font-medium", "Session"],
+				groupLabel: ["text-footnote text-primary font-medium", "Session"],
 				rowsBox: "flex flex-col gap-1.5 text-footnote",
 				session: [
 					{
 						className: "flex items-baseline justify-between gap-3",
-						label: ["text-muted-as-secondary shrink-0", "Model"],
+						label: ["text-secondary shrink-0", "Model"],
 						cell: "min-w-0 flex items-center justify-end gap-1.5 text-end",
 						stack: "min-w-0 flex flex-col items-end",
 						value: ["min-w-0 max-w-full truncate", "claude-opus-4-7 · High", "Opus 4.7 · High"],
@@ -146,7 +146,7 @@ describe("SessionStatusCard", () =>
 					},
 					{
 						className: "flex items-baseline justify-between gap-3",
-						label: ["text-muted-as-secondary shrink-0", "Permissions"],
+						label: ["text-secondary shrink-0", "Permissions"],
 						cell: "min-w-0 flex items-center justify-end gap-1.5 text-end",
 						stack: "min-w-0 flex flex-col items-end",
 						value: ["min-w-0 [overflow-wrap:anywhere]", "Manual", "Manual"],
@@ -156,7 +156,7 @@ describe("SessionStatusCard", () =>
 					},
 					{
 						className: "flex items-baseline justify-between gap-3",
-						label: ["text-muted-as-secondary shrink-0", "Session ID"],
+						label: ["text-secondary shrink-0", "Session ID"],
 						cell: "min-w-0 flex items-center justify-end gap-1.5 text-end",
 						stack: "min-w-0 flex flex-col items-end",
 						value: ["min-w-0 max-w-full font-mono-ui", SESSION_ID, SESSION_ID],
@@ -174,7 +174,7 @@ describe("SessionStatusCard", () =>
 				account: [
 					{
 						className: "flex items-baseline justify-between gap-3",
-						label: ["text-muted-as-secondary shrink-0", "Signed in as"],
+						label: ["text-secondary shrink-0", "Signed in as"],
 						cell: "min-w-0 flex items-center justify-end gap-1.5 text-end",
 						stack: "min-w-0 flex flex-col items-end",
 						value: ["min-w-0 [overflow-wrap:anywhere]", "craig@x.com · Pro", "craig@x.com · Pro"],
