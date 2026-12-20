@@ -2057,6 +2057,47 @@ describe("ToastProvider uniqueKey", () =>
 		expect(toastTexts()).toStrictEqual([]);
 	});
 
+	it("moves focus to the Notifications region when the focused toast is replaced, so the deck times out after blur", () =>
+	{
+		const options: ToastOptions =
+		{
+			kind: "success",
+			message: "Fast mode is already on.",
+			uniqueKey: "epitaxy-fast-command-notice",
+			durationMs: 4000,
+		};
+		const fire = renderTriggers([options, options]);
+		fire(0);
+		act(() =>
+		{
+			document.querySelector<HTMLElement>("[data-toast]")?.focus();
+		});
+		fire(1);
+		const focusedRegion = document.activeElement === notifications();
+		act(() =>
+		{
+			notifications().blur();
+		});
+		act(() =>
+		{
+			vi.advanceTimersByTime(4000);
+		});
+
+		expect(
+			{
+				focusedRegion,
+				toasts: document.querySelectorAll("[data-toast]").length,
+				expanded: notifications().hasAttribute("data-expanded"),
+			},
+		).toStrictEqual(
+			{
+				focusedRegion: true,
+				toasts: 0,
+				expanded: false,
+			},
+		);
+	});
+
 	it("replaces across kinds, taking the new toast's variant", () =>
 	{
 		const fire = renderTriggers([

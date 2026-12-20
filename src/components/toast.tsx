@@ -328,6 +328,17 @@ export function ToastProvider({
 		);
 	}, []);
 
+	// A focused toast that a same-key replacement ended (made inert) or an abort removed drops focus
+	// without a region blur, leaving the deck stuck expanded and paused; upstream refocuses the region.
+	useLayoutEffect(() =>
+	{
+		const element = region.current;
+		if (element === null || !regionFocused) return;
+		const active = document.activeElement;
+		const lost = active === null || active === document.body || active.closest("[data-ending-style]") !== null;
+		if (lost) element.focus();
+	}, [toasts, regionFocused]);
+
 	const newestFirst = toasts.toReversed();
 	const live = newestFirst.filter(isLive);
 	const frontHeight = useFrontHeight(region, live[0]?.id);
