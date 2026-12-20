@@ -70,11 +70,11 @@ import
 	stoppedAgentDescription,
 	type TaskNotification,
 } from "../lib/background-tasks";
-import {SlashCommandText} from "./slash-command-chip";
+import {SlashCommandText, UserPromptText} from "./slash-command-chip";
 import {SlashCommandsContext} from "./slash-commands-context";
 import {AUTO_BUBBLE_CLASS, USER_BUBBLE_CLASS, USER_MESSAGE_CLASS} from "./user-bubble";
 import {UserBubbleBox} from "./user-bubble-box";
-import {USER_PARAGRAPH_CLASS, UserPlainText} from "./user-plain-text";
+import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
 import {useDensity} from "./ui/density-context";
 import {taskChecklist} from "../lib/task-checklist";
 import {splitLeadingSlashCommand, type SlashCommand} from "../lib/slash-commands";
@@ -6919,17 +6919,6 @@ interface UserContentBlocks
 	excerpts: AttachSnippet[];
 	/** Upstream's `In \`path\` at line N:` diff comments, shown as Comment tiles after the excerpts. */
 	annotations: DiffAnnotation[];
-}
-
-/**
- * A prompt's text; the first block of a prompt opens with a slash-command chip when it starts with `/name`.
- * A `derived` prompt (compact summaries, automated entries) draws no `@path` chips, as upstream's `fileMentions`.
- */
-function UserPromptText({text, leading, derived}: {text: string; leading: boolean; derived: boolean})
-{
-	const command = leading ? splitLeadingSlashCommand(text) : null;
-	if (command === null) return <UserPlainText text={text} fileMentions={!derived} />;
-	return <SlashCommandText name={command.name} rest={command.rest} />;
 }
 
 function renderUserContentBlocks(

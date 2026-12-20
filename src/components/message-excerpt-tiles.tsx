@@ -6,7 +6,8 @@ import {CARD_CLASS, CARD_FILL_CLASS} from "./attachment-tile-classes";
 import {ExcerptQuote, HintBadge} from "./excerpt-quote";
 import {MessageReplyQuote} from "./message-reply-quote";
 import {UserBubbleBox} from "./user-bubble-box";
-import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
+import {UserPromptText} from "./slash-command-chip";
+import {TruncatedContent} from "./truncated-content";
 
 /**
  * Upstream's sent MessageAttachments.Quote tile root: not activatable (no CardLink, no remove button), yet
@@ -133,9 +134,14 @@ export function PendingPromptBody({prompt, pending}: {prompt: string; pending: b
 							<MessageReplyQuote key={index} text={piece.text} />
 						) : (
 							// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
-							<p key={index} className={USER_PARAGRAPH_CLASS}>
-								{piece.text}
-							</p>
+							<TruncatedContent key={index}>
+								<UserPromptText
+									text={piece.text}
+									leading={index === 0}
+									derived={false}
+									nonInteractive
+								/>
+							</TruncatedContent>
 						),
 					)}
 				</UserBubbleBox>

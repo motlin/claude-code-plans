@@ -2,6 +2,7 @@ import {PreviewCard} from "@base-ui/react/preview-card";
 import {useContext} from "react";
 
 import {useFizzyLake} from "../lib/fizzy-lake";
+import {splitLeadingSlashCommand} from "../lib/slash-commands";
 import {SLASH_COMMAND_CARD_CLASS, SlashCommandCardBody} from "./slash-command-card";
 import {SlashCommandsContext} from "./slash-commands-context";
 import {UserPlainText} from "./user-plain-text";
@@ -67,7 +68,44 @@ function SlashCommandChip({name}: {name: string})
  * A user prompt that opens with a slash command: the chip, then the rest of the prompt flowing
  * on the same line, as upstream shows it.
  */
-export function SlashCommandText({name, rest}: {name: string; rest: string})
+export function SlashCommandText({
+	name,
+	rest,
+	nonInteractive = false,
+}: {
+	name: string;
+	rest: string;
+	nonInteractive?: boolean;
+})
 {
-	return <UserPlainText text={rest} prefix={<SlashCommandChip name={name} />} fileMentions />;
+	return (
+		<UserPlainText
+			text={rest}
+			prefix={<SlashCommandChip name={name} />}
+			nonInteractive={nonInteractive}
+			fileMentions
+		/>
+	);
+}
+
+/**
+ * A prompt's text; the first block of a prompt opens with a slash-command chip when it starts with `/name`.
+ * A `derived` prompt (compact summaries, automated entries) draws no `@path` chips, as upstream's `fileMentions`;
+ * a pending prompt is upstream's `nonInteractive`: secrets stay masked and nothing links.
+ */
+export function UserPromptText({
+	text,
+	leading,
+	derived,
+	nonInteractive = false,
+}: {
+	text: string;
+	leading: boolean;
+	derived: boolean;
+	nonInteractive?: boolean;
+})
+{
+	const command = leading ? splitLeadingSlashCommand(text) : null;
+	if (command === null) return <UserPlainText text={text} nonInteractive={nonInteractive} fileMentions={!derived} />;
+	return <SlashCommandText name={command.name} rest={command.rest} nonInteractive={nonInteractive} />;
 }

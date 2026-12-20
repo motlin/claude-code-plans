@@ -124,6 +124,33 @@ describe("SendingUserRow", () =>
 			},
 		);
 	});
+
+	it("draws its text through the settled row's renderer: slash-command chip, file-mention chip, masked secret, Show more fold", () =>
+	{
+		const {container} = render(
+			<SendingUserRow prompt={`/review check @src/app.ts with ghp_${"A".repeat(36)}\nthen ship`} />,
+		);
+		const bubble = container.querySelector(".user-message-bubble");
+		expect(
+			{
+				folds: bubble?.querySelectorAll(".cds-message-foldable > .cds-user-message-body").length,
+				slashChips: [...(bubble?.querySelectorAll("[data-slash-command-label]") ?? [])].map(
+					(chip) => chip.textContent,
+				),
+				mentionChips: [...(bubble?.querySelectorAll("bdi") ?? [])].map((chip) => chip.textContent),
+				breaks: bubble?.querySelectorAll("br").length,
+				text: bubble?.textContent,
+			},
+		).toStrictEqual(
+			{
+				folds: 1,
+				slashChips: ["review"],
+				mentionChips: ["@src/app.ts"],
+				breaks: 1,
+				text: `/review check @src/app.ts with ghp_AAAA${"•".repeat(32)}then ship`,
+			},
+		);
+	});
 });
 
 describe("HeldUserRow", () =>
