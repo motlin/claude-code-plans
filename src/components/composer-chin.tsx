@@ -288,7 +288,7 @@ export function UsageRing({
 					</svg>
 				</PopoverTrigger>
 			</Tooltip>
-			<PopoverContent side="top" align="end" sideOffset={6} className={POPUP_CLASS}>
+			<PopoverContent side="top" align="end" sideOffset={8} className={POPUP_CLASS}>
 				<div className={POPOVER_SCROLL_BODY_CLASS}>
 					<UsagePopoverBody
 						usage={usage}

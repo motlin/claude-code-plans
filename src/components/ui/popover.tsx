@@ -195,7 +195,13 @@ export function PopoverContent({
 	}
 	return (
 		<BasePopover.Portal>
-			<BasePopover.Positioner side={side} align={align} sideOffset={sideOffset} className="z-[130]">
+			<BasePopover.Positioner
+				side={side}
+				align={align}
+				sideOffset={sideOffset}
+				data-side-offset={sideOffset}
+				className="z-[130]"
+			>
 				<BasePopover.Popup
 					data-cds="Popover"
 					{...overlayAttrs}

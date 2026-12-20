@@ -1302,6 +1302,7 @@ describe("Composer", () =>
 						fill: (meter.firstElementChild as HTMLElement | null)?.style.transform,
 					})),
 					popup: [...dialog.classList].filter((name) => /^(?:w-|p-|text-\[|text-body$)/.test(name)),
+					sideOffset: dialog.parentElement?.getAttribute("data-side-offset"),
 					usageBars: [...dialog.querySelectorAll<HTMLElement>("[data-usage-bars]")].map((bars) => (
 					{
 						surface: bars.dataset["usageBars"],
@@ -1343,6 +1344,7 @@ describe("Composer", () =>
 						},
 					],
 					popup: ["w-[360px]", "p-0", "text-body"],
+					sideOffset: "8",
 					usageBars: [
 						{
 							surface: "popover",
