@@ -5,6 +5,7 @@ import {Component, type ReactNode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {TranscriptRowBoundary} from "../src/components/transcript-row-boundary";
+import {Icon} from "../src/components/ui/icon";
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 let now = 1000;
@@ -96,7 +97,7 @@ function rowLogs(): number
 
 describe("TranscriptRowBoundary", () =>
 {
-	it("replaces only the crashed row with upstream's neutral banner", () =>
+	it("replaces only the crashed row with upstream's warning banner", () =>
 	{
 		const error = crash("boom");
 		const {container} = mount(
@@ -113,6 +114,11 @@ describe("TranscriptRowBoundary", () =>
 		expect(wrapper?.className).toEqual("py-sm");
 		const banner = wrapper?.querySelector('[data-cds="Banner"]');
 		expect(banner?.getAttribute("role")).toEqual("status");
+		expect(banner?.getAttribute("data-banner-variant")).toEqual("warning");
+		// Upstream's warning Banner default glyph: WarningFilled md in the warning fill ink.
+		const iconSlot = banner?.children[0];
+		expect(iconSlot?.className).toEqual("flex min-h-[1lh] shrink-0 items-center text-fill-warning");
+		expect(iconSlot?.innerHTML).toEqual(render(<Icon name="WarningFilled" size="md" />).container.innerHTML);
 		expect(banner?.textContent).toEqual("Couldn’t load this.Try again");
 		const buttons = screen.getAllByRole("button");
 		expect(buttons.map((button) => button.textContent)).toEqual(["Try again"]);

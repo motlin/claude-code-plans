@@ -210,6 +210,29 @@ function CheckCircleFilled(props: GlyphProps)
 	);
 }
 
+/** Upstream's `WarningFilled` (Anthropicons U+F082 under KH()): a filled triangle with a cut-out exclamation mark. */
+export const WARNING_FILLED_PATH =
+	"M8.48 2.88a1.75 1.75 0 0 1 3.04 0l6.27 11.1a1.75 1.75 0 0 1-1.52 2.62H3.73a1.75 1.75 0 0 1-1.52-2.62zM9.25 7.25a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0zM10 12.6a.9.9 0 1 1 0 1.8.9.9 0 1 1 0-1.8z";
+
+function WarningFilled(props: GlyphProps)
+{
+	return createElement(
+		"svg",
+		{
+			viewBox: "0 0 20 20",
+			...svgAttributes(props),
+		},
+		createElement(
+			"path",
+			{
+				fill: "currentColor",
+				fillRule: "evenodd",
+				d: WARNING_FILLED_PATH,
+			},
+		),
+	);
+}
+
 /** Upstream's `CaretRightFilled`: a filled right-pointing triangle (the sidebar group caret). */
 function CaretRightFilled(props: GlyphProps)
 {
@@ -360,6 +383,7 @@ export const DRAWN_GLYPHS =
 	StopFilled,
 	UsageGaugeHigh,
 	UsageGaugeMiddle,
+	WarningFilled,
 } satisfies Partial<Record<AnthropiconName, ComponentType<GlyphProps>>>;
 
 /** Upstream `Cb`: the names that flip under `dir=rtl`. */

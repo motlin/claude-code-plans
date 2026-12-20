@@ -8,6 +8,16 @@ import {NOTICE_SURFACE_CLASS} from "./notice-banner-classes";
 /* Upstream's cds spacing, verbatim; the CSS density scope picks the values. */
 const BODY_GAP_X = "gap-x-md";
 
+/** Upstream Banner's variants this app renders. */
+export type BannerVariant = "neutral" | "warning";
+
+/* Upstream `Se`: the icon slot's ink per variant. */
+const ICON_INK: Record<BannerVariant, string> =
+{
+	neutral: "text-secondary",
+	warning: "text-fill-warning",
+};
+
 /** Upstream's composer start inset as `ih` maps it: `text` with no leading chin item, else `glyph`. */
 export type ComposerKeyline = "glyph" | "text";
 
@@ -154,8 +164,15 @@ function useCtaLayout(hasAction: boolean, calibrated: boolean)
 	};
 }
 
+/** Upstream `ah`'s default icon: `r !== null && (!stacked || iconPassed || variant !== "neutral")`. */
+function defaultGlyph(variant: BannerVariant, stacked: boolean): ReactNode
+{
+	if (variant === "warning") return <Icon name="WarningFilled" size="md" />;
+	return stacked ? null : <Icon name="Info" size="auto" />;
+}
+
 /**
- * Upstream's cds `Banner` (shared-frame `ah`), neutral and without details: an icon slot and the
+ * Upstream's cds `Banner` (shared-frame `ah`), untinted and without details: an icon slot and the
  * body on the first line, an optional action after the body text, then an optional ghost Dismiss X.
  * Dock cards always pass the composer's calibration (`rB()`), so the default is `ah`'s keyline branch:
  * pad-md+2px block padding, `px-md`, `rounded-composer`, the icon's `ms-[4px] -me-[4px]`, the keyline
@@ -163,10 +180,12 @@ function useCtaLayout(hasAction: boolean, calibrated: boolean)
  * `keyline` defaults to `glyph`, the local composer having a leading "+" button; `keyline={null}` is
  * the uncalibrated Banner outside the composer (`px-lg`, `rounded-card`, `!py-lg`, the `b9` end margin). The region's list is the live region, so the card's role defaults to `none`,
  * which (like `ah`) renders no role attribute.
- * `data-cta-layout` is measured (`inline` / `wrapped` / keyline `stacked`). Omitting `icon` gives upstream's
- * neutral default Info glyph, which (like `ah`) hides when stacked; a passed icon stays, and `null` has no slot.
+ * `data-cta-layout` is measured (`inline` / `wrapped` / keyline `stacked`). Omitting `icon` gives the variant's
+ * default glyph (neutral Info, which like `ah` hides when stacked; warning WarningFilled); a passed icon stays,
+ * and `null` has no slot.
  */
 export function NoticeBanner({
+	variant = "neutral",
 	icon,
 	action,
 	onDismiss,
@@ -176,7 +195,9 @@ export function NoticeBanner({
 	"data-testid": testId,
 	children,
 }: {
-	/** Omitted: the neutral default glyph, hidden when stacked. */
+	/** Upstream's `variant`: neutral (untinted, Info) or warning (untinted, WarningFilled in the warning ink). */
+	variant?: BannerVariant;
+	/** Omitted: the variant's default glyph; the neutral one hides when stacked. */
 	icon?: ReactNode;
 	action?: ReactNode;
 	onDismiss?: () => void;
@@ -193,8 +214,7 @@ export function NoticeBanner({
 	const {rootRef, textRef, actionRef, layout} = useCtaLayout(hasAction, keyline !== null);
 	const dismiss = keyline === null ? UNCALIBRATED_END : KEYLINE_END;
 	const iconOffset = keyline === null ? "" : " ms-[4px] -me-[4px]";
-	// Upstream `ah`: `r !== null && (!stacked || iconPassed || variant !== "neutral")`.
-	const glyph = icon === undefined ? layout === "stacked" ? null : <Icon name="Info" size="auto" /> : icon;
+	const glyph = icon === undefined ? defaultGlyph(variant, layout === "stacked") : icon;
 	return (
 		<div
 			ref={rootRef}
@@ -203,15 +223,16 @@ export function NoticeBanner({
 			data-icon-layout="first-line"
 			data-cta-layout={layout}
 			data-action-align="first-line"
-			data-banner-variant="neutral"
+			data-banner-variant={variant}
 			data-composer-keyline={keyline ?? undefined}
 			data-testid={testId}
 			role={role === "none" ? undefined : role}
 			className={`${rootClass(keyline, layout, dismissible)} ${NOTICE_SURFACE_CLASS} @container${className === undefined ? "" : ` ${className}`}`}
 		>
 			{glyph !== null && (
-				// Upstream `Se.neutral` is `text-secondary`.
-				<span className={`flex min-h-[1lh] shrink-0 items-center${iconOffset} text-secondary`}>{glyph}</span>
+				<span className={`flex min-h-[1lh] shrink-0 items-center${iconOffset} ${ICON_INK[variant]}`}>
+					{glyph}
+				</span>
 			)}
 			<div className={bodyClass(keyline, layout, dismissible)}>
 				<div ref={textRef} className={hasAction ? TEXT_WITH_ACTION : TEXT_ALONE}>

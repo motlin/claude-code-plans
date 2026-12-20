@@ -5,7 +5,6 @@ import {ApprovalActionButton} from "./approval-action-button";
 import {NoticeBanner} from "./notice-banner";
 import {RenderErrorBoundary} from "./render-error-boundary";
 import {PART_CRASHED_COPY} from "./tool-card-boundary";
-import {Icon} from "./ui/icon";
 
 /** Upstream TranscriptRow's `kind`: an assistant reply, or any other row. */
 export type TranscriptRowCrashKind = "reply" | "row";
@@ -96,7 +95,7 @@ function withFocusReturn(onRetry: () => void): () => void
 	};
 }
 
-/** Upstream `l8`: the crashed row's one-line neutral banner; a repeat crash drops Try again. */
+/** Upstream `Tb`: the crashed row's one-line warning banner; a repeat crash drops Try again. */
 function TranscriptRowCrashed({
 	kind,
 	again,
@@ -113,7 +112,7 @@ function TranscriptRowCrashed({
 			<NoticeBanner
 				keyline={null}
 				role="status"
-				icon={<Icon name="WarningCircle" size="auto" />}
+				variant="warning"
 				action={
 					again ? undefined : (
 						<ApprovalActionButton
