@@ -167,6 +167,8 @@ const MessageLineSchema = z.object(
 		apiErrorDetailCode: z.string().optional(),
 		/** The rate-limit window of a synthetic usage-limit message. */
 		usageLimit: UsageLimitSchema.optional(),
+		/** The model a plan-limit rejection's `limit_kind: "model"` marker names as capped, e.g. "Fable". */
+		limitModel: z.string().optional(),
 		errorDetails: z.union([z.string(), z.record(z.string(), JsonValueSchema)]).optional(),
 		/**
 		 * `max_tokens` (truncated), `refusal` (Claude's safeguards stopped the response) or
@@ -613,6 +615,24 @@ interface IncrementalResult
 }
 
 /** An attachment's rendered text: a plain string, or its text blocks (one system-reminder each) joined by newlines. */
+type AssistantRecord = Extract<
+	JsonlRecord,
+	{
+		type: "assistant";
+	}
+>;
+
+type ApiErrorParams = NonNullable<AssistantRecord["apiErrorParams"]>;
+
+/** What each `limit_kind` names as capped; a Record so a new kind fails the build here. */
+const LIMIT_KIND_MODEL: Record<
+	NonNullable<ApiErrorParams["limit_kind"]>,
+	(params: ApiErrorParams) => string | undefined
+> =
+{
+	model: (params) => params.limit_model,
+};
+
 function renderedText(
 	content:
 		| string
@@ -2280,7 +2300,13 @@ function* processRecordBatchSteps(
 			}
 			if (record.apiErrorStatus !== undefined) processedLine.apiErrorStatus = record.apiErrorStatus;
 			if (record.errorDetails !== undefined) processedLine.errorDetails = record.errorDetails;
-			const limitInfo = record.apiErrorParams?.rate_limit_info ?? record.quotaLimits;
+			const errorParams = record.apiErrorParams;
+			if (errorParams?.limit_kind !== undefined)
+			{
+				const limitModel = LIMIT_KIND_MODEL[errorParams.limit_kind](errorParams);
+				if (limitModel !== undefined) processedLine.limitModel = limitModel;
+			}
+			const limitInfo = errorParams?.rate_limit_info ?? record.quotaLimits;
 			if (limitInfo !== undefined)
 			{
 				processedLine.usageLimit =

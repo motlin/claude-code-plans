@@ -7341,7 +7341,20 @@ function AssistantEntry({
 
 	// Upstream draws an API error as its card alone; the raw text lives in the card's details.
 	const errorText = content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
-	const limitCard = line.isApiErrorMessage === true ? usageLimitCard(line.usageLimit, errorText, Date.now()) : null;
+	const limitCard =
+		line.isApiErrorMessage === true
+			? usageLimitCard(
+					line.usageLimit,
+					errorText,
+					Date.now(),
+					line.limitModel === undefined
+						? {}
+						:
+							{
+								limitModel: line.limitModel,
+							},
+				)
+			: null;
 
 	// Mixed content: render each block in original order
 	return (
@@ -7428,6 +7441,7 @@ function UsageLimitCardForLine({line, text, sessionId}: {line: MessageSessionLin
 	return (
 		<UsageLimitErrorCard
 			limit={limit}
+			limitModel={line.limitModel}
 			text={text}
 			recovery={recovery}
 			autoResume={

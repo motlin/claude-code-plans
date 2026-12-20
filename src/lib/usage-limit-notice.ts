@@ -70,6 +70,8 @@ const TEXT_KINDS: ReadonlyArray<[string, Kind]> = [
 	["Fable requires usage credits", "generic"],
 ];
 const FABLE_CREDITS = /^Fable(?: [^·\n]{1,40})? requires usage credits\./;
+/** Upstream's `L$`: a model name a per-model limit marker may carry. */
+const MARKER_MODEL = /^[A-Z][A-Za-z]{1,19}$/;
 const MODEL_LIMIT = /^You've (?:hit|reached) your (?!(?:usage |org's )?limit\b)([A-Z][\w.]*(?: [\d.]+)?) limit/;
 
 function kindFromText(text: string):
@@ -207,31 +209,40 @@ function modelHint(model: string, reset: ResetAt | null): string
 	return `Switch models to keep working, or wait until ${when(reset)} when your ${model} limit resets.`;
 }
 
+export interface UsageLimitCardOptions
+{
+	timeZone?: string;
+	/** The card offers Try again, which picks upstream's retry hint for a window. */
+	canRetry?: boolean;
+	/** The model a record's `limit_kind: "model"` marker names as capped, e.g. "Fable". */
+	limitModel?: string;
+}
+
 /**
- * Upstream's card for a usage-limit error. Its context is the limit the
- * message carries while that limit's reset is still ahead; without one the
- * kind comes from the message text. Returns null when neither names a limit.
+ * Upstream's card for a usage-limit error. A per-model marker names the kind
+ * outright (upstream's `q5`); otherwise its context is the limit the message
+ * carries while that limit's reset is still ahead, and without one the kind
+ * comes from the message text. Returns null when none names a limit.
  */
 export function usageLimitCard(
 	limit: UsageLimit | undefined,
 	text: string,
 	nowMs: number,
-	timeZone?: string,
-	/** The card offers Try again, which picks upstream's retry hint for a window. */
-	canRetry = false,
+	{timeZone, canRetry = false, limitModel}: UsageLimitCardOptions = {},
 ): UsageLimitCard | null
 {
 	const live = limit !== undefined && limit.resetsAt * 1000 > nowMs ? limit : undefined;
 	const window = live === undefined ? undefined : WINDOWS[live.rateLimitType];
 	const cause = live === undefined ? undefined : CAUSES[live.overageDisabledReason];
+	const named = limitModel !== undefined && MARKER_MODEL.test(limitModel) ? limitModel : undefined;
 	const fromText = kindFromText(text);
-	if (live === undefined && fromText === null && limit === undefined) return null;
-	const kind: Kind = cause ?? window ?? fromText?.kind ?? "generic";
+	if (live === undefined && fromText === null && limit === undefined && named === undefined) return null;
+	const kind: Kind = named === undefined ? (cause ?? window ?? fromText?.kind ?? "generic") : "model";
 	const reset = live === undefined ? null : resetAt(live.resetsAt, nowMs, timeZone);
 
 	if (kind === "model")
 	{
-		const model = fromText?.model ?? "";
+		const model = named ?? fromText?.model ?? "";
 		return {
 			headline: `${model} limit reached`,
 			hint: modelHint(model, reset),

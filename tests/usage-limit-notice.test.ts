@@ -23,7 +23,16 @@ describe("usageLimitCard", () =>
 {
 	it("reads the kalshi specimen as upstream: extra usage off on the weekly window, with the reset day and time", () =>
 	{
-		expect(usageLimitCard(limit(), WEEKLY_TEXT, DAYS_BEFORE, "America/New_York")).toStrictEqual(
+		expect(
+			usageLimitCard(
+				limit(),
+				WEEKLY_TEXT,
+				DAYS_BEFORE,
+				{
+					timeZone: "America/New_York",
+				},
+			),
+		).toStrictEqual(
 			{
 				headline: "Weekly limit reached",
 				hint: "Turn on usage credits to keep working past your plan limit. Your weekly limit resets Oct 20 at 4:00 AM.",
@@ -42,7 +51,9 @@ describe("usageLimitCard", () =>
 				),
 				WEEKLY_TEXT,
 				DAYS_BEFORE,
-				"America/New_York",
+				{
+					timeZone: "America/New_York",
+				},
 			),
 			usageLimitCard(
 				limit(
@@ -53,7 +64,9 @@ describe("usageLimitCard", () =>
 				),
 				"You've hit your session limit",
 				SAME_DAY,
-				"America/New_York",
+				{
+					timeZone: "America/New_York",
+				},
 			),
 		]).toStrictEqual([
 			{
@@ -71,11 +84,46 @@ describe("usageLimitCard", () =>
 	{
 		const after = (RESETS_AT + 60) * 1000;
 		expect([
-			usageLimitCard(limit(), WEEKLY_TEXT, after, "UTC"),
-			usageLimitCard(undefined, WEEKLY_TEXT, after, "UTC"),
-			usageLimitCard(undefined, "You've hit your Opus 5 limit · resets 4am", after, "UTC"),
-			usageLimitCard(undefined, "API Error: You've reached your usage limit", after, "UTC"),
-			usageLimitCard(undefined, "Something else went wrong", after, "UTC"),
+			usageLimitCard(
+				limit(),
+				WEEKLY_TEXT,
+				after,
+				{
+					timeZone: "UTC",
+				},
+			),
+			usageLimitCard(
+				undefined,
+				WEEKLY_TEXT,
+				after,
+				{
+					timeZone: "UTC",
+				},
+			),
+			usageLimitCard(
+				undefined,
+				"You've hit your Opus 5 limit · resets 4am",
+				after,
+				{
+					timeZone: "UTC",
+				},
+			),
+			usageLimitCard(
+				undefined,
+				"API Error: You've reached your usage limit",
+				after,
+				{
+					timeZone: "UTC",
+				},
+			),
+			usageLimitCard(
+				undefined,
+				"Something else went wrong",
+				after,
+				{
+					timeZone: "UTC",
+				},
+			),
 		]).toStrictEqual([
 			{
 				headline: "Weekly limit reached",
@@ -109,11 +157,29 @@ describe("usageLimitCard", () =>
 				),
 				WEEKLY_TEXT,
 				DAYS_BEFORE,
-				"America/New_York",
-				true,
+				{
+					timeZone: "America/New_York",
+					canRetry: true,
+				},
 			)?.hint,
-			usageLimitCard(undefined, WEEKLY_TEXT, after, "UTC", true)?.hint,
-			usageLimitCard(undefined, "API Error: You've reached your usage limit", after, "UTC", true)?.hint,
+			usageLimitCard(
+				undefined,
+				WEEKLY_TEXT,
+				after,
+				{
+					timeZone: "UTC",
+					canRetry: true,
+				},
+			)?.hint,
+			usageLimitCard(
+				undefined,
+				"API Error: You've reached your usage limit",
+				after,
+				{
+					timeZone: "UTC",
+					canRetry: true,
+				},
+			)?.hint,
 		]).toStrictEqual([
 			"Your weekly limit resets Oct 20 at 4:00 AM. Try again then.",
 			"Try again after your weekly limit resets.",
@@ -123,7 +189,7 @@ describe("usageLimitCard", () =>
 
 	it("maps the overage causes to upstream's headlines and fixed hints", () =>
 	{
-		const card = (overageDisabledReason: string) =>
+		const card = (overageDisabledReason: string, limitModel?: string) =>
 			usageLimitCard(
 				limit(
 					{
@@ -132,23 +198,37 @@ describe("usageLimitCard", () =>
 				),
 				WEEKLY_TEXT,
 				DAYS_BEFORE,
-				"America/New_York",
+				{
+					timeZone: "America/New_York",
+					...(limitModel !== undefined &&
+					{
+						limitModel,
+					}),
+				},
 			);
-		expect([card("out_of_credits"), card("org_spend_cap_reached"), card("seat_tier_level_disabled")]).toStrictEqual(
-			[
-				{
-					headline: "Out of usage credits",
-					hint: "Buy credits to keep working. Your weekly limit resets Oct 20 at 4:00 AM.",
-				},
-				{
-					headline: "Monthly spend limit reached",
-					hint: "Raise your spend limit to keep working. Credits can’t be used until you do. Your weekly limit resets Oct 20 at 4:00 AM.",
-				},
-				{
-					headline: "Your seat doesn’t include usage credits",
-					hint: "Ask your admin for a seat that includes usage credits. Your weekly limit resets Oct 20 at 4:00 AM.",
-				},
-			],
-		);
+		// A record's own `limit_kind: "model"` names the capped model, which beats the overage cause (upstream's `q5`).
+		expect([
+			card("out_of_credits"),
+			card("org_spend_cap_reached"),
+			card("seat_tier_level_disabled"),
+			card("org_level_disabled", "Fable"),
+		]).toStrictEqual([
+			{
+				headline: "Out of usage credits",
+				hint: "Buy credits to keep working. Your weekly limit resets Oct 20 at 4:00 AM.",
+			},
+			{
+				headline: "Monthly spend limit reached",
+				hint: "Raise your spend limit to keep working. Credits can’t be used until you do. Your weekly limit resets Oct 20 at 4:00 AM.",
+			},
+			{
+				headline: "Your seat doesn’t include usage credits",
+				hint: "Ask your admin for a seat that includes usage credits. Your weekly limit resets Oct 20 at 4:00 AM.",
+			},
+			{
+				headline: "Fable limit reached",
+				hint: "Switch models to keep working, or wait until Oct 20 at 4:00 AM when your Fable limit resets.",
+			},
+		]);
 	});
 });

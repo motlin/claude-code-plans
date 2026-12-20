@@ -670,7 +670,7 @@ const streamCutCauseChoices =
 	stale_connection: true,
 } satisfies Record<z.infer<typeof StreamCutCauseSchema>, true>;
 
-/** Not consumed yet — `apiErrorParams.limit_kind` on plan-limit error records is only validated. */
+/** Consumed by `LIMIT_KIND_MODEL` in src/lib/transcript.ts (a Record over the kinds): a "model" limit names its capped model. */
 const apiErrorLimitKindChoices =
 {
 	model: true,

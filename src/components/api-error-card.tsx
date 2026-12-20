@@ -271,11 +271,14 @@ export interface AutoResumeControl
  */
 export function UsageLimitErrorCard({
 	limit,
+	limitModel,
 	text,
 	recovery,
 	autoResume,
 }: {
 	limit: UsageLimit | undefined;
+	/** The model a per-model limit marker names as capped. */
+	limitModel?: string | undefined;
 	text: string;
 	recovery?: ApiErrorRecovery | undefined;
 	autoResume?: AutoResumeControl | undefined;
@@ -284,7 +287,18 @@ export function UsageLimitErrorCard({
 	const [retried, setRetried] = useState(false);
 	const hintId = useId();
 	const canRetry = recovery?.onRetry !== undefined && !retried;
-	const card = usageLimitCard(limit, text, Date.now(), undefined, canRetry);
+	const card = usageLimitCard(
+		limit,
+		text,
+		Date.now(),
+		{
+			canRetry,
+			...(limitModel !== undefined &&
+			{
+				limitModel,
+			}),
+		},
+	);
 	if (card === null) return null;
 	const offer = canRetry ? autoResume : undefined;
 	const armedEntry = offer?.entry.armed === true ? offer.entry : undefined;

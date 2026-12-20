@@ -2578,7 +2578,7 @@ describe("message metadata fields", () =>
 		]);
 	});
 
-	it("carries the usage-limit window from apiErrorParams, falling back to quotaLimits", () =>
+	it("carries the usage-limit window from apiErrorParams, falling back to quotaLimits, and a per-model limit's model", () =>
 	{
 		const info =
 		{
@@ -2636,6 +2636,26 @@ describe("message metadata fields", () =>
 				[
 					{
 						type: "text",
+						text: "You've hit your Fable limit · resets Dec 22 at 8am (UTC)",
+					},
+				],
+				{
+					isApiErrorMessage: true,
+					apiErrorStatus: 429,
+					apiError: "usage_limit_reached",
+					apiErrorParams:
+					{
+						rate_limit_info: info,
+						limit_kind: "model",
+						limit_model: "Fable",
+						plan_limit_line: "You've hit your Fable limit · resets Dec 22 at 8am (UTC)",
+					},
+				},
+			),
+			assistantRecord(
+				[
+					{
+						type: "text",
 						text: "overloaded",
 					},
 				],
@@ -2654,14 +2674,21 @@ describe("message metadata fields", () =>
 			isUsingOverage: false,
 		};
 		expect(
-			processTranscript(records).lines.map((line) => ("usageLimit" in line ? line.usageLimit : null)),
+			processTranscript(records).lines.map((line) => [
+				"usageLimit" in line ? line.usageLimit : null,
+				"limitModel" in line ? line.limitModel : null,
+			]),
 		).toStrictEqual([
-			expected,
-			{
-				...expected,
-				rateLimitType: "five_hour",
-			},
-			null,
+			[expected, null],
+			[
+				{
+					...expected,
+					rateLimitType: "five_hour",
+				},
+				null,
+			],
+			[expected, "Fable"],
+			[null, null],
 		]);
 	});
 
