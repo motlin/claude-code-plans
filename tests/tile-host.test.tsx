@@ -4376,7 +4376,7 @@ describe("TileHost titlebar bleed over the chat shell inset (upstream shared-41 
 		const rail = "[data-tiles-viewport] [data-session-rail-docked]";
 		expect(
 			[
-				`${rail} { --session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px)); --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) - var(--session-rail-measure) + var(--session-rail-g) ) / 2 ) ); }`,
+				`${rail} { --session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px)); --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) - var(--session-rail-measure) + var(--session-rail-g) ) / 2 ) ); --epitaxy-overlay-column-shift: calc( max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) - var(--session-rail-measure) + var(--session-rail-g) + var(--epitaxy-overlay-titlebar-shift) ) / 2 ) ) - var(--session-rail-column-start) ); }`,
 				`${rail} .chat-column, ${rail} .chat-dock-column { width: auto; max-width: none; margin-inline-start: max( 0px, calc(var(--session-rail-column-start) - var(--session-rail-g) - var(--scroll-gutter, 0px)) ); margin-inline-end: max( 0px, calc( max( calc(var(--session-rail-end) + var(--session-rail-w)), calc( 100cqw - var(--session-rail-column-start) - var(--session-rail-measure) - var(--session-rail-s) ) ) - var(--scroll-gutter, 0px) ) ); }`,
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);
@@ -5325,12 +5325,11 @@ describe("TileHost unprompted pane overlay (upstream cc43287c9 VPe / vFe, ca67f2
 			overlay: chat?.getAttribute("data-pane-overlay") ?? null,
 			rowOverlay: row?.getAttribute("data-pane-overlay") ?? null,
 			rowShift: row?.style.getPropertyValue("--epitaxy-overlay-titlebar-shift"),
-			chatVars: [
-				"--epitaxy-overlay-column-shift",
-				"--epitaxy-overlay-docked-column-shift",
-				"--epitaxy-overlay-titlebar-shift",
-				"--epitaxy-overlay-rail-titlebar-shift",
-			].map((name) => chat?.style.getPropertyValue(name)),
+			chatVars: Object.fromEntries(
+				Array.from(chat?.style ?? [])
+					.filter((name) => name.startsWith("--epitaxy-overlay-"))
+					.map((name) => [name, chat?.style.getPropertyValue(name)]),
+			),
 			chatShell: chat?.querySelector(".tiles-shell")?.className,
 			chatShellReserve: chat
 				?.querySelector<HTMLElement>(".tiles-shell")
@@ -5395,7 +5394,11 @@ describe("TileHost unprompted pane overlay (upstream cc43287c9 VPe / vFe, ca67f2
 					overlay: "",
 					rowOverlay: "",
 					rowShift: "-357px",
-					chatVars: ["-178.5px", "-178.5px", "-357px", "-357px"],
+					chatVars:
+					{
+						"--epitaxy-overlay-column-shift": "-178.5px",
+						"--epitaxy-overlay-titlebar-shift": "-357px",
+					},
 					chatShell:
 						"tiles-shell absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)] tiles-under-overlay",
 					chatShellReserve: "357px",

@@ -350,14 +350,12 @@ function railOverhang(root: HTMLElement): number
 	return Math.max(0, Math.round(Math.min(parentRect.right - railRect.left, railRect.right - parentRect.left)));
 }
 
-/** Upstream `z9(reserve, 0)`: the centred column moves half the reserve; the titlebar end and rail all of it. */
+/** Upstream c3afa59a6 `kL` style: the centred column moves half the reserve; the titlebar end and docked rail all of it. */
 function overlayShiftVars(reservePx: number): CSSProperties
 {
 	return {
 		"--epitaxy-overlay-column-shift": `${-reservePx / 2}px`,
-		"--epitaxy-overlay-docked-column-shift": `${-reservePx / 2}px`,
 		"--epitaxy-overlay-titlebar-shift": `${-reservePx}px`,
-		"--epitaxy-overlay-rail-titlebar-shift": `${-reservePx}px`,
 	};
 }
 
@@ -1777,7 +1775,6 @@ function wideRowStyle(chatHidden: boolean, drawn: DrawnOverlay | null): CSSPrope
 			{
 				...base,
 				"--epitaxy-overlay-titlebar-shift": `${-drawn.reservePx}px`,
-				"--epitaxy-overlay-rail-titlebar-shift": `${-drawn.reservePx}px`,
 			};
 }
 

@@ -30,15 +30,8 @@ describe("upstream pane overlay CSS (shared-41 oU/iT/FG, shared-18 Z8, ca67f2c9d
 			"the docked rail glides by the whole reserve",
 			"[data-pane-overlay] [data-epitaxy-rail-column]",
 			{
-				translate: "var(--epitaxy-overlay-rail-titlebar-shift, none)",
+				translate: "var(--epitaxy-overlay-titlebar-shift, none)",
 				transition: GLIDE,
-			},
-		],
-		[
-			"a rail-docked chat's titlebar takes the rail's shift",
-			"[data-pane-overlay] [data-session-rail-docked]",
-			{
-				"--epitaxy-overlay-titlebar-shift": "var(--epitaxy-overlay-rail-titlebar-shift)",
 			},
 		],
 		[
@@ -59,7 +52,7 @@ describe("upstream pane overlay CSS (shared-41 oU/iT/FG, shared-18 Z8, ca67f2c9d
 			"the rail mirrors in RTL",
 			':root[dir="rtl"] [data-pane-overlay] [data-epitaxy-rail-column]:dir(rtl)',
 			{
-				translate: "calc(-1 * var(--epitaxy-overlay-rail-titlebar-shift))",
+				translate: "calc(-1 * var(--epitaxy-overlay-titlebar-shift))",
 			},
 		],
 		[
@@ -102,6 +95,21 @@ describe("upstream pane overlay CSS (shared-41 oU/iT/FG, shared-18 Z8, ca67f2c9d
 	])("%s", (_label, selector, declarations) =>
 	{
 		expect(ruleDeclarations(css, selector)).toStrictEqual(declarations);
+	});
+
+	it("keeps only upstream's two overlay shift vars (c3afa59a6 kL/RI, 2026-12-19)", () =>
+	{
+		expect(
+			{
+				dockedReassignment: css.includes("[data-pane-overlay] [data-session-rail-docked]"),
+				removedVars: css.match(/--epitaxy-overlay-(docked-column|rail-titlebar)-shift/g),
+			},
+		).toStrictEqual(
+			{
+				dockedReassignment: false,
+				removedVars: null,
+			},
+		);
 	});
 
 	it("ports the keyframes and the reduced-motion block", () =>

@@ -5803,7 +5803,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* Upstream's unprompted pane overlay (shared-41 `oU`/`iT`/`FG`, shared-18 `Z8`): while a pane is drawn over the lone
    chat, the chat's columns glide left by half its reserve and a docked rail by all of it, so the pane covers neither.
-   The tile host sets the --epitaxy-overlay-* shifts on the chat slot. */
+   The tile host sets upstream's two shifts (c3afa59a6 kL, 2026-12-19) on the chat slot: --epitaxy-overlay-column-shift
+   and --epitaxy-overlay-titlebar-shift, which the docked rail also rides. */
 [data-pane-overlay] :is(.chat-column, .chat-dock-column)
 {
 	translate: var(--epitaxy-overlay-column-shift, none);
@@ -5817,7 +5818,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 [data-pane-overlay] [data-epitaxy-rail-column]
 {
-	translate: var(--epitaxy-overlay-rail-titlebar-shift, none);
+	translate: var(--epitaxy-overlay-titlebar-shift, none);
 	transition: translate var(--tile-overlay-duration) var(--tile-overlay-ease);
 }
 
@@ -5827,11 +5828,6 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	margin-inline-end: calc(-1 * var(--epitaxy-overlay-titlebar-shift, 0px));
 }
 
-[data-pane-overlay] [data-session-rail-docked]
-{
-	--epitaxy-overlay-titlebar-shift: var(--epitaxy-overlay-rail-titlebar-shift);
-}
-
 :root[dir="rtl"] [data-pane-overlay] :is(.chat-column, .chat-dock-column):dir(rtl)
 {
 	translate: calc(-1 * var(--epitaxy-overlay-column-shift));
@@ -5839,7 +5835,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 :root[dir="rtl"] [data-pane-overlay] [data-epitaxy-rail-column]:dir(rtl)
 {
-	translate: calc(-1 * var(--epitaxy-overlay-rail-titlebar-shift));
+	translate: calc(-1 * var(--epitaxy-overlay-titlebar-shift));
 }
 
 /* Upstream ca67f2c9d tiles overlay: the overlaid pane's shell slides in from its reserve, and the chat shell under it
@@ -6014,7 +6010,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 /* Upstream shared-59 rail vars + shared-41 `O9` (live 2026-11-28): beside a docked rail the transcript and dock columns
    share one box. The content starts at column-start (centred in the room left of the rail, never under g) and the box
    ends at the rail, or earlier once the 768px measure and the s end gutter fit. Both columns sit inside the scrollport,
-   so its reserved gutters come off the margins. */
+   so its reserved gutters come off the margins. Under a pane overlay (c3afa59a6, 2026-12-19) the column re-centres in
+   the room the overlay leaves, so its shift is that new column-start less the resting one. */
 [data-tiles-viewport] [data-session-rail-docked]
 {
 	--session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px));
@@ -6028,6 +6025,20 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 				) /
 				2
 		)
+	);
+	--epitaxy-overlay-column-shift: calc(
+		max(
+				var(--session-rail-g),
+				calc(
+					(
+							100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) -
+								var(--session-rail-measure) + var(--session-rail-g) +
+								var(--epitaxy-overlay-titlebar-shift)
+						) /
+						2
+				)
+			) -
+			var(--session-rail-column-start)
 	);
 }
 
