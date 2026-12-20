@@ -161,7 +161,8 @@ describe("TranscriptAfterRows", () =>
 							"data-find-omitted": "",
 							class: "chat-column chat-list-column w-full empty:hidden",
 						},
-						"<p>box</p>",
+						// Upstream's tail slot nests the turn box under [data-inline-approval-slot] > div.contents.
+						'<div data-inline-approval-slot=""><div class="contents"><p>box</p></div></div>',
 					],
 					[
 						{

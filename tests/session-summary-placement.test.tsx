@@ -90,6 +90,12 @@ const detail: SessionDetailData =
 	},
 };
 
+function attributesOf(element: Element | null | undefined): Record<string, string> | null
+{
+	if (element === null || element === undefined) return null;
+	return Object.fromEntries([...element.attributes].map((attribute) => [attribute.name, attribute.value]));
+}
+
 function subagent(id: string): Subagent
 {
 	return {
@@ -1582,8 +1588,13 @@ describe("SessionPage dock composition", () =>
 				lineChrome:
 					line?.closest("[data-testid=transcript-tail-chrome]")?.previousElementSibling ===
 					tailActions.parentElement,
-				// Upstream's _lineOverhang wrapper pulls the chrome up under shown actions.
+				// Upstream's AssistantMessage own-row > gap-5 column > inset _lineOverhang wrapper, which pulls the
+				// chrome up under shown actions.
 				lineWrapper: line?.parentElement?.className,
+				lineColumn: line?.parentElement?.parentElement?.className,
+				lineRow: attributesOf(line?.parentElement?.parentElement?.parentElement),
+				lineRowInChrome:
+					line?.parentElement?.parentElement?.parentElement?.parentElement?.getAttribute("data-testid"),
 			},
 		).toStrictEqual(
 			{
@@ -1598,7 +1609,15 @@ describe("SessionPage dock composition", () =>
 				copyInLastArticle: false,
 				lineInRow: false,
 				lineChrome: true,
-				lineWrapper: "epitaxy-tail-line-overhang",
+				lineWrapper: "ps-[var(--cds-assistant-message-text-inset,0px)] epitaxy-tail-line-overhang",
+				lineColumn: "flex min-w-0 flex-col gap-5",
+				lineRow:
+				{
+					"data-cds": "AssistantMessage",
+					"data-code-own-row": "",
+					class: "group/msg relative flex w-full min-w-0 flex-col gap-xs",
+				},
+				lineRowInChrome: "transcript-tail-chrome",
 			},
 		);
 	});
@@ -2025,7 +2044,9 @@ describe("SessionPage dock composition", () =>
 			tailClass: tail?.className,
 			tailAfterBeforeCards: tail?.previousElementSibling?.hasAttribute("data-transcript-before-cards"),
 			planBoxMarked:
-				screen.getByTestId("transcript-tail-slot").querySelector(":scope > [data-turn-box]") !== null,
+				screen
+					.getByTestId("transcript-tail-slot")
+					.querySelector(":scope > [data-inline-approval-slot] > div.contents > [data-turn-box]") !== null,
 		};
 		act(() =>
 		{

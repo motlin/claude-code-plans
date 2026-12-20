@@ -2770,8 +2770,19 @@ function SessionView({
 			workingLine(false)
 		) : undefined
 	) : idleLineInChrome ? (
-		// Upstream's `_lineOverhang` wrapper: under shown actions the idle line's placeholder overhangs the tail.
-		<div className="epitaxy-tail-line-overhang">{workingLine(false, true)}</div>
+		// Upstream's idle line sits in its own AssistantMessage row, inside a `_lineOverhang` wrapper whose negative margin
+		// lets the line's placeholder overhang the tail under shown actions.
+		<div
+			data-cds="AssistantMessage"
+			data-code-own-row=""
+			className="group/msg relative flex w-full min-w-0 flex-col gap-xs"
+		>
+			<div className="flex min-w-0 flex-col gap-5">
+				<div className="ps-[var(--cds-assistant-message-text-inset,0px)] epitaxy-tail-line-overhang">
+					{workingLine(false, true)}
+				</div>
+			</div>
+		</div>
 	) : undefined;
 	const tailChrome =
 		hookPlanCall === null ? (
