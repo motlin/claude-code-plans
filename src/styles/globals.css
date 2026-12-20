@@ -7296,7 +7296,7 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 }
 .epitaxy-sticky-prompt-clip:focus-visible
 {
-	outline: 1px solid var(--cds-fill-accent);
+	outline: 1px solid var(--cds-focus-line, var(--cds-fill-accent));
 	outline-offset: 2px;
 }
 .epitaxy-sticky-prompt-bubble
@@ -7325,6 +7325,14 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 	.epitaxy-sticky-prompt-bubble
 	{
 		animation: none;
+	}
+}
+@media (forced-colors: active)
+{
+	.epitaxy-sticky-prompt-bubble
+	{
+		outline-offset: -1px;
+		outline: 1px solid CanvasText;
 	}
 }
 [data-reduce-motion="true"] .epitaxy-sticky-prompt-clip
