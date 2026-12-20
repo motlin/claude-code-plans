@@ -102,7 +102,7 @@ export function UsagePopoverLimitRow({
 }: {
 	label: string;
 	usedPercentage: number;
-	/** The reset ("Resets in 4 hr 11 min"), or upstream's `Kn` copy for a window that has not started. */
+	/** The reset ("Resets at 4:11 PM"), or upstream's `Kn` copy for a window that has not started. */
 	caption: string;
 })
 {

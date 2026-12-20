@@ -3,7 +3,7 @@ import {type Statusline, StatuslineSchema} from "./api/statusline";
 import {defaultEffortFor, resolveLaunchModel} from "./launch-options";
 import {formatModelName, SYNTHETIC_MODEL} from "./model-name";
 import type {AvailableModels} from "./model-restrictions";
-import {formatWeeklyReset, type UsageSummary} from "./usage";
+import {formatResetCaption, type UsageSummary} from "./usage";
 import {type ScopedMeter, scopedEmptyCaption, visibleScopedMeters} from "./usage-family";
 import {nonEmpty} from "./non-empty";
 import type {FastModeBlocked} from "./session-fast-mode";
@@ -367,18 +367,17 @@ export function formatTokenCount(count: number): string
 	return compactTokenFormatter.format(count);
 }
 
+/** Upstream's ring and popover reset copy: a reset this many minutes away is named by its date. */
+const RESET_DATE_MINUTES = 8640;
+
 /**
- * Upstream's reset copy: a countdown inside the next day ("Resets in 14 hr 31 min"),
- * otherwise the weekday and time of the reset ("Resets Tue 4:00 AM").
+ * Upstream's ring and popover reset copy, rounded to the nearest minute: "Resets at 3:00 PM" on the reset's own day,
+ * "Resets Dec 26, 3:00 PM" six days or more out, else "Resets Tue 3:00 AM".
  */
 export function formatResetLabel(resetsAtSec: number, nowMs: number, timeZone?: string): string
 {
-	const totalMinutes = Math.max(0, Math.floor((resetsAtSec * 1000 - nowMs) / 60_000));
-	if (totalMinutes >= 1440) return formatWeeklyReset(resetsAtSec, timeZone);
-	const hours = Math.floor(totalMinutes / 60);
-	const minutes = totalMinutes % 60;
-	if (hours === 0) return `Resets in ${minutes} min`;
-	return minutes > 0 ? `Resets in ${hours} hr ${minutes} min` : `Resets in ${hours} hr`;
+	const resetMs = Math.round((resetsAtSec * 1000) / 60_000) * 60_000;
+	return formatResetCaption(resetMs, nowMs, "short", RESET_DATE_MINUTES, timeZone);
 }
 
 /** `190.2K / 1M (19%)`, or `0` when the statusline has no context usage yet. */

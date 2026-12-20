@@ -5,7 +5,6 @@ import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import
 {
 	formatLimitCaption,
-	formatWeeklyReset,
 	usageVariant,
 	paceHeadline,
 	UsageSummaryResponse,
@@ -736,11 +735,6 @@ describe("reset labels", () =>
 	])("$name", ({resetsAt, weekday, expected}) =>
 	{
 		expect(formatLimitCaption(resetsAt, tue(4), weekday, NY)).toBe(expected);
-	});
-
-	it("formats the composer weekly reset with its weekday", () =>
-	{
-		expect(formatWeeklyReset(Date.UTC(2026, 9, 2, 9, 0) / 1000, "UTC")).toBe("Resets Fri 9:00 AM");
 	});
 });
 

@@ -966,7 +966,7 @@ describe("usage ring", () =>
 			},
 		).toStrictEqual(
 			{
-				alice: "Usage: Weekly · all models: 65%, Resets in 14 hr 31 min",
+				alice: "Usage: Weekly · all models: 65%, Resets Wed 2:31 AM",
 				days: "Usage: Weekly · all models: 73%, Resets Thu 3:00 PM",
 			},
 		);
@@ -1019,7 +1019,7 @@ describe("usage ring", () =>
 			},
 		).toStrictEqual(
 			{
-				fiveHour: "Usage: Session limit: 7%, Resets in 30 min",
+				fiveHour: "Usage: Session limit: 7%, Resets at 12:30 PM",
 				contextOnly: "Usage: Context 4K / 200K (2%)",
 				empty: "Usage",
 			},
@@ -1086,7 +1086,7 @@ describe("formatUsageTooltipRows", () =>
 		).toStrictEqual(
 			{
 				weekly: ["Weekly · all models: 73%", "Resets Thu 3:00 PM"],
-				fiveHour: ["Session limit: 7%", "Resets in 30 min"],
+				fiveHour: ["Session limit: 7%", "Resets at 12:30 PM"],
 				contextOnly: ["Context 604.7K / 1M (60%)"],
 				empty: ["Usage"],
 			},
@@ -1179,40 +1179,46 @@ describe("usage ring context mode", () =>
 
 describe("formatResetLabel", () =>
 {
+	const RESET_NOW_MS = Date.UTC(2026, 11, 19, 17, 0);
 	it.each([
 		{
-			name: "minutes away",
-			resetsAt: NOW_SEC + 30 * 60,
-			expected: "Resets in 30 min",
+			name: "later on the reset's own day",
+			resetsAt: Date.UTC(2026, 11, 19, 20, 0) / 1000,
+			expected: "Resets at 3:00 PM",
 		},
 		{
-			name: "hours away",
-			resetsAt: NOW_SEC + 4 * 3600 + 11 * 60,
-			expected: "Resets in 4 hr 11 min",
+			name: "rounded to the nearest minute",
+			resetsAt: Date.UTC(2026, 11, 19, 20, 0, 31) / 1000,
+			expected: "Resets at 3:01 PM",
 		},
 		{
-			name: "just under a day",
-			resetsAt: NOW_SEC + 23 * 3600 + 59 * 60,
-			expected: "Resets in 23 hr 59 min",
+			name: "the next day",
+			resetsAt: Date.UTC(2026, 11, 20, 8, 0) / 1000,
+			expected: "Resets Sun 3:00 AM",
 		},
 		{
-			name: "exactly a day",
-			resetsAt: NOW_SEC + 86_400,
-			expected: "Resets Wed 12:00 PM",
+			name: "just under six days",
+			resetsAt: Date.UTC(2026, 11, 25, 16, 59) / 1000,
+			expected: "Resets Fri 11:59 AM",
 		},
 		{
-			name: "days away",
-			resetsAt: NOW_SEC + 5 * 86_400 + 16 * 3600,
-			expected: "Resets Mon 4:00 AM",
+			name: "exactly six days",
+			resetsAt: Date.UTC(2026, 11, 25, 17, 0) / 1000,
+			expected: "Resets Dec 25, 12:00 PM",
+		},
+		{
+			name: "a week out",
+			resetsAt: Date.UTC(2026, 11, 26, 20, 0) / 1000,
+			expected: "Resets Dec 26, 3:00 PM",
 		},
 		{
 			name: "already passed",
-			resetsAt: NOW_SEC - 60,
-			expected: "Resets in 0 min",
+			resetsAt: Date.UTC(2026, 11, 19, 16, 59) / 1000,
+			expected: "Starts with your first message",
 		},
 	])("$name", ({resetsAt, expected}) =>
 	{
-		expect(formatResetLabel(resetsAt, NOW_MS, "UTC")).toBe(expected);
+		expect(formatResetLabel(resetsAt, RESET_NOW_MS, "America/New_York")).toBe(expected);
 	});
 });
 

@@ -796,7 +796,7 @@ describe("Composer", () =>
 					labels: [
 						"Model: Opus 5.5 Extra",
 						"Accept edits",
-						"Usage: Weekly · all models: 65%, Resets in 14 hr 31 min",
+						"Usage: Weekly · all models: 65%, Resets Wed 2:31 AM",
 					],
 					chin: COMPOSER_CHIN_FRAME_CLASS,
 					row: ["xs", "", `${COMPOSER_CHIN_ROW_CLASS} justify-between`],
@@ -1320,17 +1320,14 @@ describe("Composer", () =>
 					context: false,
 					updated: false,
 					breakdown: null,
-					rows: [
-						"Session limit | Resets in 4 hr 11 min | 10%",
-						"Weekly · all models | Resets in 14 hr 31 min | 65%",
-					],
+					rows: ["Session limit | Resets at 4:11 PM | 10%", "Weekly · all models | Resets Wed 2:31 AM | 65%"],
 					percentsHidden: ["10%", "65%"],
 					meters: [
 						{
 							now: "10",
 							text: "10% used",
 							label: "Session limit",
-							description: "Resets in 4 hr 11 min",
+							description: "Resets at 4:11 PM",
 							track: true,
 							fill: "translateX(calc(var(--_meter-dir, -1) * (100% - min(100%, max(10.0%, 4px)))))",
 						},
@@ -1338,7 +1335,7 @@ describe("Composer", () =>
 							now: "65",
 							text: "65% used",
 							label: "Weekly · all models",
-							description: "Resets in 14 hr 31 min",
+							description: "Resets Wed 2:31 AM",
 							track: true,
 							fill: "translateX(calc(var(--_meter-dir, -1) * (100% - min(100%, max(65.0%, 4px)))))",
 						},
@@ -1506,8 +1503,8 @@ describe("Composer", () =>
 						.join(" | "),
 				),
 			).toStrictEqual([
-				"Session limit | Resets in 4 hr 11 min | 10%",
-				"Weekly · all models | Resets in 14 hr 31 min | 65%",
+				"Session limit | Resets at 4:11 PM | 10%",
+				"Weekly · all models | Resets Wed 2:31 AM | 65%",
 				"Weekly · Fable | You haven’t used Fable yet | 0%",
 			]);
 		});
@@ -1545,7 +1542,7 @@ describe("Composer", () =>
 
 			expect(screen.getByRole("tooltip").textContent.split("\n")).toStrictEqual([
 				"Weekly · all models: 65%",
-				"Resets in 14 hr 31 min",
+				"Resets Wed 2:31 AM",
 			]);
 		});
 

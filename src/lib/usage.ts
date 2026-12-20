@@ -286,12 +286,6 @@ export function usageVariant(percent: number): UsageVariant
 	return percent >= 90 ? "danger" : percent >= 75 ? "warning" : "accent";
 }
 
-/** "Resets Fri 9:00 AM". */
-export function formatWeeklyReset(resetsAt: number, timeZone?: string): string
-{
-	return `Resets ${formatParts(resetsAt, timeZone, "short")}`;
-}
-
 /** Upstream's `LV`: a reset this many minutes away is named by its date. */
 const DATE_CAPTION_MINUTES = 10_080;
 
@@ -307,13 +301,28 @@ export function formatLimitCaption(
 	timeZone?: string,
 ): string
 {
-	const resetMs = resetsAt * 1000;
+	return formatResetCaption(resetsAt * 1000, nowMs, weekday, DATE_CAPTION_MINUTES, timeZone);
+}
+
+/**
+ * The shared reset caption: the time alone on the reset's own day, the date once `dateMinutes` or more away,
+ * else the weekday and time; "Starts with your first message" once the reset has passed.
+ */
+export function formatResetCaption(
+	resetMs: number,
+	nowMs: number,
+	weekday: "short" | "long",
+	dateMinutes: number,
+	timeZone?: string,
+): string
+{
 	if (!Number.isFinite(resetMs) || resetMs <= nowMs) return "Starts with your first message";
+	const resetsAt = resetMs / 1000;
 	if (calendarDay(resetMs, timeZone) === calendarDay(nowMs, timeZone))
 	{
 		return `Resets at ${formatParts(resetsAt, timeZone)}`;
 	}
-	if (Math.floor((resetMs - nowMs) / 60_000) >= DATE_CAPTION_MINUTES)
+	if (Math.floor((resetMs - nowMs) / 60_000) >= dateMinutes)
 	{
 		const when = new Intl.DateTimeFormat(
 			"en-US",
