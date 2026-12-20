@@ -1920,12 +1920,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 				cds: toolbar.getAttribute("data-cds"),
 				rootTabIndex: toolbar.getAttribute("tabindex"),
 				controls: controlsIn(toolbar),
-				focusRing: [
-					"outline-none",
-					"focus-visible:outline-hidden",
-					"forced-colors:focus-visible:-outline-offset-2",
-					"focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent,Highlight)]",
-				].every((name) => toolbar.classList.contains(name)),
+				focusRing: toolbar.classList.contains("cds-rest-ring"),
 			},
 		).toStrictEqual(
 			{
@@ -2166,17 +2161,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 
 describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens)", () =>
 {
-	const PADDED = ["flex", "items-center", "gap-1", "px-[var(--cds-toolbar-pad-inline,0px)]"];
-	const INSIDE = [
-		"relative",
-		"pb-[calc(var(--cds-toolbar-pad-block,0.25rem)_+_var(--cds-toolbar-strip,0px))]",
-		"after:pointer-events-none",
-		"after:absolute",
-		"after:inset-x-0",
-		"after:bottom-0",
-		"after:border-b-[length:var(--cds-toolbar-line,0px)]",
-		"after:border-[color:var(--color-border-line)]",
-	];
+	const PANELS = ["cds-toolbar", "cds-toolbar-row", "cds-rest-ring", "cds-toolbar-line"];
 	const LOOK = [
 		"min-h-[min(var(--cds-h-control,0px)_+_2_*_var(--cds-toolbar-pad-block,0.25rem),var(--cds-toolbar-line,0px)_*_1000)]",
 		"border-[color:var(--color-border-line)]",
@@ -2205,20 +2190,20 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 
 		expect(
 			{
-				padded: has(titlebar, PADDED),
-				top: has(titlebar, ["pt-[var(--cds-toolbar-pad-block,0.25rem)]"]),
-				inside: has(titlebar, INSIDE),
+				panels: has(titlebar, PANELS),
 				look: has(titlebar, LOOK),
+				divider: titlebar.getAttribute("data-cds-divider"),
+				tabsOnLine: titlebar.getAttribute("data-cds-tabs-on-line"),
 				flush: titlebar.getAttribute("data-flush"),
 				fixedHeight: titlebar.classList.contains("h-8"),
 				trailEnd: has(trailOf(titlebar), [TRAIL_END]),
 			},
 		).toStrictEqual(
 			{
-				padded: PADDED,
-				top: ["pt-[var(--cds-toolbar-pad-block,0.25rem)]"],
-				inside: INSIDE,
+				panels: PANELS,
 				look: [],
+				divider: "",
+				tabsOnLine: "",
 				flush: null,
 				fixedHeight: false,
 				trailEnd: [TRAIL_END],
@@ -2237,18 +2222,18 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 
 		expect(
 			{
-				padInline: titlebar.classList.contains("px-[var(--cds-toolbar-pad-inline,0px)]"),
-				inside: has(titlebar, INSIDE.slice(1)),
+				panels: has(titlebar, PANELS),
 				look: has(titlebar, LOOK),
+				divider: titlebar.getAttribute("data-cds-divider"),
 				flush: titlebar.getAttribute("data-flush"),
 				fixedHeight: titlebar.classList.contains("h-8"),
 				trailEnd: has(trailOf(titlebar), [TRAIL_END]),
 			},
 		).toStrictEqual(
 			{
-				padInline: false,
-				inside: [],
+				panels: ["cds-rest-ring"],
 				look: LOOK,
+				divider: null,
 				flush: "",
 				fixedHeight: false,
 				trailEnd: [],

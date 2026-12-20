@@ -73,20 +73,15 @@ const NewOutputStyleDialog = lazy(async () =>
 const TITLE_CLASS =
 	"-mx-2 h-6 min-w-0 cursor-text truncate rounded-r5 border-0 bg-transparent px-2 text-left text-body font-medium text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:-mx-3 comfortable:h-[var(--cds-h-control)] comfortable:px-3 comfortable:rounded-r6";
 
-/* Upstream `qh`: the toolbar root's ring, shown when focus parks on it after losing the focused item. */
-const TOOLBAR_FOCUS_RING_CLASS =
-	"outline-none focus-visible:outline-hidden forced-colors:focus-visible:-outline-offset-2 focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent,Highlight)]";
-
 /*
- * Upstream `Y2`'s geometry (`Am`/`Qn`): padded under panels with the `inside` divider (a strip of padding and a
- * `--cds-toolbar-line` hairline drawn by `::after`), flush with the `look` divider otherwise. The negative inline
- * margin stands in for upstream's `epitaxy-titlebar` `-ms-2 -me-2`, so the content keeps its place as the pad grows.
+ * Upstream `Y2`'s geometry (`Am`/`Qn`): under panels the root carries the cds Toolbar component classes (globals.css)
+ * with the `inside` divider, a strip of padding and a hairline drawn by `::after`; otherwise the `look` divider, flush.
+ * The negative inline margin stands in for upstream's `epitaxy-titlebar` `-ms-2 -me-2`, so the content keeps its place
+ * as the row's pad grows. `cds-rest-ring` is upstream `qh`, the ring shown when focus parks on the root.
  */
-const TOOLBAR_PADDED_CLASS =
-	"flex items-center gap-1 px-[var(--cds-toolbar-pad-inline,0px)] -mx-[var(--cds-toolbar-pad-inline,0px)] pt-[var(--cds-toolbar-pad-block,0.25rem)]";
-const TOOLBAR_FLUSH_CLASS = "flex items-center gap-1 pt-[var(--cds-toolbar-pad-block,0.25rem)]";
-const TOOLBAR_INSIDE_CLASS =
-	"relative pb-[calc(var(--cds-toolbar-pad-block,0.25rem)_+_var(--cds-toolbar-strip,0px))] after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-[length:var(--cds-toolbar-line,0px)] after:border-[color:var(--color-border-line)] [[data-cds=Panel]>&]:after:border-b-0 [[data-cds=Panel]>.cds-root>&]:after:border-b-0";
+const TOOLBAR_PANELS_CLASS =
+	"cds-toolbar cds-toolbar-row cds-rest-ring cds-toolbar-line -mx-[var(--cds-toolbar-pad-block,0px)]";
+const TOOLBAR_FLUSH_CLASS = "cds-rest-ring flex items-center gap-1 pt-[var(--cds-toolbar-pad-block,0.25rem)]";
 /* Upstream `WE` gains `min-h-control` under the `inside` divider; local has no wrapper, so the lead and trail carry it. */
 const CONTROL_ROW_CLASS = "min-h-[var(--cds-h-control)]";
 const TOOLBAR_LOOK_CLASS =
@@ -582,14 +577,18 @@ export function SessionTitlebar({
 				onFocus={roving.onFocus}
 				onKeyDown={roving.onKeyDown}
 				{...(panels
-					? {}
+					?
+						{
+							"data-cds-divider": "",
+							"data-cds-tabs-on-line": "",
+						}
 					:
 						{
 							"data-flush": "",
 						})}
 				data-testid="session-titlebar"
 				data-perf-region="header"
-				className={`${panels ? `${TOOLBAR_PADDED_CLASS} ${TOOLBAR_INSIDE_CLASS}` : `${TOOLBAR_FLUSH_CLASS} ${TOOLBAR_LOOK_CLASS}`} ${TOOLBAR_FOCUS_RING_CLASS} min-w-0`}
+				className={`${panels ? TOOLBAR_PANELS_CLASS : `${TOOLBAR_FLUSH_CLASS} ${TOOLBAR_LOOK_CLASS}`} min-w-0`}
 			>
 				<div
 					data-titlebar-lead=""

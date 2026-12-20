@@ -3054,6 +3054,68 @@ button[aria-busy="true"]
 	box-shadow: var(--focus-shadow);
 }
 
+/* Upstream's cds Toolbar component rules (claude.ai/code bcb2865eb1, read live 2026-12-19): the row, its `inside`
+   divider hairline, the Panel reset, and the rest ring shown when focus parks on the root. Layered below utilities
+   so a caller's className wins, as upstream's tailwind-merged className does. The line's outsets default to 0. */
+@layer components
+{
+	.cds-toolbar-row
+	{
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: var(--spacing, 0.25rem);
+		padding: var(--cds-toolbar-pad-block);
+	}
+	.cds-toolbar-row:where(.cds-toolbar-line)
+	{
+		padding-bottom: calc(var(--cds-toolbar-pad-block) + var(--cds-toolbar-strip));
+	}
+	.cds-toolbar-line
+	{
+		--cds-toolbar-line-outset-start: 0px;
+		--cds-toolbar-line-outset-end: 0px;
+		position: relative;
+	}
+	.cds-toolbar-line::after
+	{
+		content: "";
+		pointer-events: none;
+		position: absolute;
+		bottom: 0;
+		border-bottom-width: 1px;
+		border-block-color: var(--color-border-line);
+		border-inline-color: var(--color-border-line-muted);
+		inset-inline-start: calc(-1 * var(--cds-toolbar-line-outset-start, 0px));
+		inset-inline-end: calc(-1 * var(--cds-toolbar-line-outset-end, 0px));
+	}
+	:where([data-cds="Panel"], [data-cds="Panel"] > .cds-root) > .cds-toolbar[data-cds-divider]
+	{
+		padding-bottom: var(--cds-toolbar-pad-block);
+	}
+	:where([data-cds="Panel"], [data-cds="Panel"] > .cds-root) > .cds-toolbar[data-cds-divider]::after
+	{
+		border-bottom-width: 0;
+	}
+	.cds-rest-ring,
+	.cds-rest-ring:focus-visible
+	{
+		outline-style: none;
+	}
+	.cds-rest-ring:focus-visible
+	{
+		box-shadow: inset 0 0 0 var(--cds-ring-focus-width, 1px) var(--cds-fill-accent, Highlight);
+	}
+	@media (forced-colors: active)
+	{
+		.cds-rest-ring:focus-visible
+		{
+			outline: 2px solid transparent;
+			outline-offset: -2px;
+		}
+	}
+}
+
 @layer components
 {
 	/* Upstream cds TextLink `inheritColor` (the group note's "Don’t add"): the surrounding ink, underlined 3px below

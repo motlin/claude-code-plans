@@ -269,10 +269,14 @@ describe("upstream base focus ring", () =>
 				?.split(";")
 				.map((d) => d.trim())
 				.filter(Boolean);
-		const resting = base.match(/\n\t\.can-focus,\s*a,\s*button,\s*input,\s*textarea\s*\{([^}]*)\}/)?.[1];
+		const restingMatch = base.match(/\n\t\.can-focus,\s*a,\s*button,\s*input,\s*textarea\s*\{([^}]*)\}/);
+		const resting = restingMatch?.[1];
 		const noneSelector =
 			/\.can-focus:not\(:where\(input, textarea, :focus-visible\)\),\s*a:not\(:where\(:focus-visible\)\),\s*button:not\(:where\(:focus-visible\)\)\s*\{([^}]*)\}/g;
-		const forced = base.match(/@media \(forced-colors: active\)\s*\{([\s\S]*?)\n\t\}/)?.[1] ?? "";
+		// The forced-colors block that follows the resting rule in the same layer, not an earlier component's.
+		const forced =
+			base.slice(restingMatch?.index ?? 0).match(/@media \(forced-colors: active\)\s*\{([\s\S]*?)\n\t\}/)?.[1] ??
+			"";
 		expect(
 			{
 				resting: declarations(resting),
