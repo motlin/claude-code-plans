@@ -7,6 +7,7 @@ import
 	clearFileRootsCache,
 	FILE_ROOTS_CACHE_TTL_MILLISECONDS,
 	resolveConfiguredFileRoots,
+	resolveFileAccessRoots,
 	resolveFileSearchRoots,
 } from "../src/lib/config";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
@@ -139,16 +140,41 @@ describe("file root resolution cache", () =>
 			)
 			.run();
 		const after = await resolveFileSearchRoots(db.index, configPath);
+		// A project nested in another: search keeps only the nested repository, access keeps the outer one.
+		const nestedRoot = join(repositoryRoot, "nested");
+		mkdirSync(
+			join(nestedRoot, ".git"),
+			{
+				recursive: true,
+			},
+		);
+		db.index
+			.insert(schema.projects)
+			.values(
+				{
+					id: "nested",
+					name: "Nested",
+					projectPath: nestedRoot,
+					updatedAt: 3,
+				},
+			)
+			.run();
+		const nestedSearch = await resolveFileSearchRoots(db.index, configPath);
+		const nestedAccess = await resolveFileAccessRoots(db.index, configPath);
 
 		expect(
 			{
 				before,
 				after,
+				nestedSearch,
+				nestedAccess,
 			},
 		).toStrictEqual(
 			{
 				before: [repositoryRoot],
 				after: [otherRoot, repositoryRoot],
+				nestedSearch: [otherRoot, nestedRoot],
+				nestedAccess: [otherRoot, repositoryRoot],
 			},
 		);
 	});

@@ -213,9 +213,9 @@ export async function handleFileWrite(
 
 async function fileRoots(): Promise<string[]>
 {
-	const {resolveFileSearchRoots} = await import("../../lib/config");
+	const {resolveFileAccessRoots} = await import("../../lib/config");
 	const {getDb} = await import("../../lib/db");
-	return resolveFileSearchRoots(getDb().index);
+	return resolveFileAccessRoots(getDb().index);
 }
 
 export const Route = createFileRoute("/api/file/$")(

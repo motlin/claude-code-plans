@@ -129,9 +129,9 @@ const defaultRevealDependencies: RevealInFinderDependencies =
 	rejectRequest: rejectCrossSite,
 	resolveRoots: async () =>
 	{
-		const {resolveFileSearchRoots} = await import("./config");
+		const {resolveFileAccessRoots} = await import("./config");
 		const {getDb} = await import("./db");
-		return resolveFileSearchRoots(getDb().index);
+		return resolveFileAccessRoots(getDb().index);
 	},
 	appRoots: [join(homedir(), ".claude", "output-styles")],
 	revealPath: async (path) =>

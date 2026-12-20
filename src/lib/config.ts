@@ -413,6 +413,30 @@ export async function resolveFileSearchRoots(
 	return resolveFileRootsCached(listFileSearchProjectPathsFromDb(indexDatabase).filter(isGitRepository), "inferred");
 }
 
+/**
+ * The roots a file may be read, written, linked or revealed under: explicit
+ * `file_roots`, or every indexed project folder. Unlike the search roots,
+ * which keep only the narrowest repositories so indexing skips umbrella repos,
+ * a project that contains another project stays a root here, so a session's
+ * own folder never counts as outside it.
+ */
+export async function resolveFileAccessRoots(
+	indexDatabase: BetterSQLite3Database<typeof schema>,
+	configPath: string = getConfigPath(),
+): Promise<string[]>
+{
+	const configuredRoots = readConfig(configPath)?.file_roots;
+	if (configuredRoots !== undefined)
+	{
+		return resolveFileRootsCached(configuredRoots.filter(isGitRepository));
+	}
+
+	return resolveFileRootsCached(
+		listFileSearchProjectPathsFromDb(indexDatabase).filter(isGitRepository),
+		"inferred-widest",
+	);
+}
+
 /** Real paths of the home, filesystem root and temporary directories, which are never inferred as roots. */
 async function resolveBroadRoots(): Promise<Set<string>>
 {
@@ -459,11 +483,11 @@ export function clearFileRootsCache(): void
 /**
  * `resolveDirectoryRoots` memoized per exact input. "explicit" keeps the
  * widest roots as configured; "inferred" drops broad roots and keeps the
- * narrowest repositories.
+ * narrowest repositories; "inferred-widest" drops broad roots and keeps the widest.
  */
 async function resolveFileRootsCached(
 	roots: readonly string[],
-	mode: "explicit" | "inferred" = "explicit",
+	mode: "explicit" | "inferred" | "inferred-widest" = "explicit",
 ): Promise<string[]>
 {
 	const now = Date.now();
@@ -479,7 +503,9 @@ async function resolveFileRootsCached(
 	const resolved =
 		mode === "explicit"
 			? resolveDirectoryRoots(roots)
-			: resolveBroadRoots().then(async (broadRoots) => resolveDirectoryRoots(roots, broadRoots, "narrowest"));
+			: resolveBroadRoots().then(async (broadRoots) =>
+					resolveDirectoryRoots(roots, broadRoots, mode === "inferred" ? "narrowest" : "widest"),
+				);
 	fileRootsCache.set(
 		key,
 		{

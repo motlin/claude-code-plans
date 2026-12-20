@@ -8,7 +8,7 @@ import
 	SessionFilesResponseSchema,
 	type SessionFilesResponse,
 } from "./api/session-files";
-import {resolveConfiguredFileRoots, resolveFileSearchRoots} from "./config";
+import {resolveConfiguredFileRoots, resolveFileAccessRoots} from "./config";
 import {getDb} from "./db";
 import * as schema from "./db/schema";
 import
@@ -44,7 +44,7 @@ function defaultDependencies(): SessionFilesHandlerDependencies
 	const index = getDb().index;
 	return {
 		index,
-		allowedRoots: async () => resolveConfiguredFileRoots(undefined, await resolveFileSearchRoots(index)),
+		allowedRoots: async () => resolveConfiguredFileRoots(undefined, await resolveFileAccessRoots(index)),
 		checkIgnored: gitCheckIgnored,
 	};
 }
