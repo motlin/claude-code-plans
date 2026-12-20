@@ -803,4 +803,31 @@ describe("computeAbandoned with a retracted message (CLI 2.1.318)", () =>
 		);
 		expect(computeAbandoned(records.map(chainSkeleton))).toStrictEqual(computeAbandoned(records));
 	});
+
+	/**
+	 * After a model_refusal_fallback retry, the reply that gets through names
+	 * the refused attempt's assistant rows in `supersedesUuids`
+	 * (photo-frame-dashboard 74648bc3 L2190-L2193). The CLI drops those rows
+	 * from the file, but a live client may already hold them.
+	 */
+	it("hides the refused attempt a fallback reply supersedes", () =>
+	{
+		const records = [
+			...chapterOneHead(),
+			assistantText("refused", "s3", "Partial answer", "2026-09-30T13:52:07.000Z"),
+			{
+				...assistantText("a2", "s3", "Chapter 2 is ready.", "2026-09-30T13:52:10.000Z"),
+				supersedesUuids: ["refused"],
+			},
+		];
+
+		expect(computeAbandoned(records)).toStrictEqual(
+			{
+				hidden: new Set(["refused"]),
+				cuts: [],
+				retracted: ["refused"],
+			},
+		);
+		expect(computeAbandoned(records.map(chainSkeleton))).toStrictEqual(computeAbandoned(records));
+	});
 });

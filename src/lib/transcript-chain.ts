@@ -34,7 +34,7 @@ export interface AbandonedBranches
 {
 	hidden: Set<string>;
 	cuts: AbandonedCut[];
-	/** Uuids a later record retracts (`retractedMessageUuids`, `supersedesLimitRefusals`), in file order; they are in `hidden` too. */
+	/** Uuids a later record retracts (`retractedMessageUuids`, `supersedesLimitRefusals`, `supersedesUuids`), in file order; they are in `hidden` too. */
 	retracted: string[];
 }
 
@@ -109,17 +109,19 @@ const SKELETON_FIELDS = [
 	"cutUuid",
 	"retractedMessageUuids",
 	"supersedesLimitRefusals",
+	"supersedesUuids",
 ] as const;
 
 /**
  * The uuids `record` retracts: a meta retry prompt's `retractedMessageUuids`
- * (the failed tool call it replaces) and a reply's `supersedesLimitRefusals`
- * (the usage-limit refusals it got past).
+ * (the failed tool call it replaces), a reply's `supersedesLimitRefusals`
+ * (the usage-limit refusals it got past) and a reply's `supersedesUuids` (the
+ * refused attempt a model_refusal_fallback retry replaced).
  */
 export function retractedUuids(record: TranscriptRecord): string[]
 {
 	const uuids: string[] = [];
-	for (const field of ["retractedMessageUuids", "supersedesLimitRefusals"])
+	for (const field of ["retractedMessageUuids", "supersedesLimitRefusals", "supersedesUuids"])
 	{
 		const value = record[field];
 		if (!Array.isArray(value)) continue;
@@ -357,7 +359,9 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
  * and appends a meta retry prompt whose `retractedMessageUuids` names it;
  * upstream evicts retracted messages. A usage-limit refusal goes the same way
  * once the CLI (2.1.352) writes a reply whose `supersedesLimitRefusals` names
- * it. Only the named rows and the tool results
+ * it, and a refused attempt once a model_refusal_fallback retry's reply names
+ * it in `supersedesUuids` (the CLI also drops those rows from the file, but a
+ * live client may already hold them). Only the named rows and the tool results
  * answering them are hidden: the retry hangs off them and stays on the chain.
  * Sidechain rows count too, since a subagent file is all sidechain.
  */

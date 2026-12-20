@@ -1146,7 +1146,8 @@ export const AssistantRecordSchema = z
 			staysIfReplyIsCut: z.boolean().optional(),
 			// Safety-classifier stop: the id of the withheld assistant message.
 			refusedMessageId: z.string().optional(),
-			// Uuids of the earlier assistant messages this one replaces.
+			// Uuids of the refused attempt's assistant messages a model_refusal_fallback retry's reply replaces;
+			// transcript-chain.ts hides them (the CLI also drops them from the file).
 			supersedesUuids: z.array(z.string()).optional(),
 			// Uuids of the earlier usage-limit error records (apiError usage_limit_reached) this reply supersedes.
 			supersedesLimitRefusals: z.array(z.string()).optional(),
