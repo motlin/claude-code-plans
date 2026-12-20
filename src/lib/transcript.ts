@@ -128,6 +128,8 @@ const MessageLineSchema = z.object(
 				},
 			)
 			.optional(),
+		/** The plugin whose prompt this row shows in place of the CLI's framing (`promptRewritten` + `pluginPrompt`). */
+		pluginName: z.string().optional(),
 		/** The record's origin is `human`: typed by the user, so never a peer envelope (upstream `ks`). */
 		humanOrigin: z.literal(true).optional(),
 		scheduledTaskId: z.string().optional(),
@@ -330,6 +332,8 @@ const AttachmentLineSchema = z.object(
 					timestamp: z.string().optional(),
 					// The CLI command's uuid, which upstream keys the prompt's row by.
 					sourceUuid: z.string().optional(),
+					// The plugin that delivered the person's words (a plugin_note's Inbox reply).
+					pluginName: z.string().optional(),
 				},
 			)
 			.optional(),
@@ -1930,6 +1934,15 @@ function* processRecordBatchSteps(
 				const humanPrompt = humanQueuedPrompt(record.attachment);
 				if (humanPrompt !== null) attachmentLine.humanPrompt = humanPrompt;
 			}
+			// A plugin note carries the person's own words (a Plannotator Inbox reply), so it draws as their prompt.
+			if (record.attachment.type === "plugin_note")
+			{
+				attachmentLine.humanPrompt =
+				{
+					content: record.attachment.content.join("\n\n"),
+					pluginName: record.attachment.plugin,
+				};
+			}
 			if (record.attachment.type === "deferred_tools_delta" && record.attachment.surfacedDefinitions)
 			{
 				const descriptions = new Map<string, string | undefined>();
@@ -2336,6 +2349,16 @@ function* processRecordBatchSteps(
 		// The Zod-parsed message uses the ContentBlock type directly --
 		// no intermediate serialization type needed.
 		processedLine.message = record.message as MessageProcessedLine["message"];
+		// The CLI wraps a plugin's prompt in its own framing; the row shows what the plugin sent.
+		if (record.type === "user" && record.promptRewritten === true && record.pluginPrompt !== undefined)
+		{
+			processedLine.message =
+			{
+				...processedLine.message,
+				content: record.pluginPrompt.text,
+			};
+			processedLine.pluginName = record.pluginPrompt.name;
+		}
 		if (invalidToolInputIds !== undefined) processedLine.invalidToolInputIds = invalidToolInputIds;
 
 		sessionLines.push(processedLine);

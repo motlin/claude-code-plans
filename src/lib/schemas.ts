@@ -388,6 +388,7 @@ const BaseRecordFields =
 	// Validated-only: written on every record after a fork, usually null; parentUuid already threads the chat.
 	logicalParentUuid: z.string().nullable().optional(),
 	// Written on subagent transcripts: the tools the agent may call (["*"] for all) and the ones withheld from it.
+	// Validated-only (decided 2026-12-20): upstream's subagent view has no tool list, and the agent's tool calls already show what it used.
 	toolLimits: z
 		.object(
 			{
@@ -691,6 +692,7 @@ const ServerClassifierContextSchema = z
 	.strict();
 
 // Points the parent at a subagent report delivered as a message instead of repeating it in this row.
+// Validated-only (decided 2026-12-20): the report already draws as its own message row in the same transcript.
 const ReportPointerSchema = z
 	.object(
 		{
@@ -701,6 +703,7 @@ const ReportPointerSchema = z
 	.strict();
 
 // The skill a slash-command prompt invoked, e.g. {name: "git:commit", path: "plugin:git:commit"}.
+// Validated-only (decided 2026-12-20): it rides on the isMeta skill body, which never draws; the command or Skill row already names the skill.
 const InvokedSkillSchema = z
 	.object(
 		{
@@ -845,6 +848,7 @@ export const UserRecordSchema = z
 				.object(
 					{
 						kind: z.string(),
+						// Validated-only (decided 2026-12-20) like `kind`: the tool_result text already carries the remedy's advice.
 						// The tool an "allow_rule" remedy applies to, e.g. "Bash".
 						tool: z.string().optional(),
 						long_sleep: z.boolean().optional(),
@@ -872,6 +876,8 @@ export const UserRecordSchema = z
 			// Observed true on a tool_result whose text ends in a note that the call is still waiting.
 			resultEndsInWaitingNote: z.boolean().optional(),
 			// How a tool call ended when it produced no ordinary result, e.g. "stopped_during_run" or "target_unavailable".
+			// Validated-only (decided 2026-12-20) for it, toolResultFileRefusal and toolResultWriteKind: the tool_result text the row
+			// shows already says it, and upstream's tool rows carry no badge for any of them.
 			toolCallEnded: z.string().optional(),
 			// Why a file tool refused, e.g. "not_read" or "too_large" (with the file's `bytes`).
 			toolResultFileRefusal: z
@@ -921,6 +927,7 @@ export const UserRecordSchema = z
 				)
 				.optional(),
 			// On a compaction summary: the person's earlier messages, replies, tool calls and cards kept word for word.
+			// Validated-only (decided 2026-12-20): the summary's own text, which the compact-summary row shows, already quotes them.
 			earlierMessages: z
 				.array(
 					z
@@ -952,6 +959,7 @@ export const UserRecordSchema = z
 				.strict()
 				.optional(),
 			// A plugin rewrote the prompt: the plugin and the text it delivered (e.g. a Plannotator Inbox reply).
+			// The row shows pluginPrompt.text in place of the CLI's framing, with the plugin in its time tooltip.
 			promptRewritten: z.boolean().optional(),
 			pluginPrompt: z
 				.object(
@@ -1909,6 +1917,7 @@ const AutoModeRulesAttachmentPayload = z
 	.strict();
 
 // A note a plugin injected into the conversation, e.g. a Plannotator Inbox reply.
+// Outside Verbose it draws as the person's prompt (transcript humanPrompt), since the note carries their words.
 const PluginNoteAttachmentPayload = z
 	.object(
 		{
@@ -2737,6 +2746,7 @@ export const ContextMirrorFileSchema = z
 								.object(
 									{
 										// A stable key for the category, e.g. "system_prompt" or "mcp_tools_deferred".
+										// Validated-only (decided 2026-12-20): the breakdown already classifies categories by `kind`, never by name.
 										id: z.string().optional(),
 										name: z.string(),
 										tokens: z.number(),
@@ -3011,6 +3021,7 @@ export const SystemRecordSchema = z
 			// `informational` "Started in the background: …": the background agent it launched.
 			launchedAgentId: z.string().optional(),
 			// `informational` notice kind, e.g. "compacted_while_away" or "auto_compact_window".
+			// Validated-only (decided 2026-12-20): the notice row already draws the record's content text.
 			tag: z.string().optional(),
 		},
 	)
@@ -3909,12 +3920,14 @@ export const ApiRequestRecordSchema = z
 			thread: ApiRequestThreadSchema.optional(),
 			echoWireToolInputs: z.boolean().optional(),
 			// A hash identifying the account the request was sent as.
+			// Validated-only (decided 2026-12-20) like the rest of the API request log (2026-11-28); a bare hash names no one.
 			account: z.string().optional(),
 		},
 	)
 	.strict();
 
 // Which provider and credential the session's API requests went through ("unrecorded" when the CLI did not record it).
+// Validated-only (decided 2026-12-20) like the rest of the API request log (2026-11-28).
 const ApiRequestRouteRecordSchema = z
 	.object(
 		{
@@ -3927,6 +3940,7 @@ const ApiRequestRouteRecordSchema = z
 	.strict();
 
 // Written when a tool call starts running, before its result: the call, the prompt it belongs to, and the last row before it.
+// Validated-only (decided 2026-12-20): the assistant record's tool_use already draws the call as running until its result lands.
 const CallStartedRecordSchema = z
 	.object(
 		{
@@ -4103,7 +4117,7 @@ export const SessionRegistryFileSchema = z
 			name: z.string().optional(),
 			nameSource: z.string().optional(),
 			nameSince: z.number().optional(),
-			/** Epoch ms the process started hosting its current session id. */
+			/** Epoch ms the process started hosting its current session id. Validated-only (decided 2026-12-20): no registry reader needs it. */
 			sessionSince: z.number().optional(),
 			/** Earlier names, each with `until`, the epoch ms it was replaced, and the session id that held it then. */
 			formerNames: z

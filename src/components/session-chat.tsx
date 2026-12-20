@@ -3385,7 +3385,7 @@ function withQueuedPrompts(lines: SessionLine[]): SessionLine[]
 	for (const [index, line] of lines.entries())
 	{
 		if (line.type !== "attachment" || line.humanPrompt === undefined) continue;
-		const {content, timestamp = line.timestamp, sourceUuid} = line.humanPrompt;
+		const {content, timestamp = line.timestamp, sourceUuid, pluginName} = line.humanPrompt;
 		const prompt: MessageSessionLine =
 		{
 			type: "user",
@@ -3396,6 +3396,12 @@ function withQueuedPrompts(lines: SessionLine[]): SessionLine[]
 			},
 			lineIndex: line.lineIndex,
 			absorbedPrompt: true,
+			...(pluginName === undefined
+				? {}
+				:
+					{
+						pluginName,
+					}),
 			...(sourceUuid === undefined
 				? {}
 				:

@@ -317,6 +317,15 @@ describe("userTurnDetails", () =>
 						textNotTyped: true,
 					},
 				),
+				plugin: userTurnDetails(
+					{
+						type: "user",
+						lineIndex: 0,
+						turnOrigin: "system",
+						promptSource: "system",
+						pluginName: "plannotator",
+					},
+				),
 			},
 		).toStrictEqual(
 			{
@@ -326,6 +335,7 @@ describe("userTurnDetails", () =>
 				suggestion: ["Suggestion accepted prompt"],
 				system: ["System prompt · queued for later"],
 				pasted: ["Queued prompt · not typed"],
+				plugin: ["From the plannotator plugin · System prompt"],
 			},
 		);
 	});

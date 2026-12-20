@@ -2396,6 +2396,17 @@ describe("message metadata fields", () =>
 				},
 			),
 			userRecord("plain prompt"),
+			userRecord(
+				"The plannotator plugin sent a message:\nAlice's reply\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns.",
+				{
+					promptRewritten: true,
+					pluginPrompt:
+					{
+						name: "plannotator",
+						text: "Alice's reply",
+					},
+				},
+			),
 		];
 		const result = processTranscript(records);
 		expect(result.lines).toStrictEqual([
@@ -2437,6 +2448,16 @@ describe("message metadata fields", () =>
 				{
 					role: "user",
 					content: "plain prompt",
+				},
+			},
+			{
+				type: "user",
+				lineIndex: 4,
+				pluginName: "plannotator",
+				message:
+				{
+					role: "user",
+					content: "Alice's reply",
 				},
 			},
 		]);

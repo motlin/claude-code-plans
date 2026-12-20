@@ -120,7 +120,8 @@ export function assistantTurnDetails(
 function originDetail(line: MessageSessionLine): string | undefined
 {
 	const parts: string[] = [];
-	if (line.turnOrigin !== undefined && line.turnOrigin !== "human")
+	if (line.pluginName !== undefined) parts.push(`From the ${line.pluginName} plugin`);
+	else if (line.turnOrigin !== undefined && line.turnOrigin !== "human")
 	{
 		const origin = turnOriginLabels[line.turnOrigin];
 		if (line.turnOrigin === "scheduled")

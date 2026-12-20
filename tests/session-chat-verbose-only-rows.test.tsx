@@ -493,6 +493,27 @@ describe("Queued human prompts", () =>
 		);
 	});
 
+	it("draws a plugin note, which carries the person's Inbox reply, as a user bubble in Normal mode", () =>
+	{
+		const note = attachment(
+			"att-note",
+			{
+				type: "plugin_note",
+				plugin: "plannotator",
+				rowUuid: "att-note",
+				content: ["Plannotator Inbox: a reply", "Ship it"],
+				sentAs: "system",
+			},
+		);
+		expect(observeQueued([...bashCall("first"), note, ...bashCall("second")], "normal")).toStrictEqual(
+			{
+				bubbles: ["Plannotator Inbox: a replyShip it"],
+				statuses: [],
+				banner: false,
+			},
+		);
+	});
+
 	it("keeps the queued command banner in Verbose mode", () =>
 	{
 		expect(observeQueued(records, "verbose")).toStrictEqual(
