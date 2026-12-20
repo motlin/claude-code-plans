@@ -7385,6 +7385,15 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 		animation: none;
 	}
 }
+/* Upstream's .cds-message-bubble: an outline so the user bubble stays visible when forced colors drop its fill. */
+@media (forced-colors: active)
+{
+	.cds-message-bubble
+	{
+		outline-offset: -1px;
+		outline: 1px solid CanvasText;
+	}
+}
 @media (forced-colors: active)
 {
 	.epitaxy-sticky-prompt-bubble

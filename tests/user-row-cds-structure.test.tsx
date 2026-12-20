@@ -147,7 +147,7 @@ describe("user row CDS structure (upstream UserMessage width model)", () =>
 });
 
 const USER_BUBBLE =
-	"user-message-bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-heading font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next";
+	"user-message-bubble cds-message-bubble group/bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-prose font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next";
 const AUTO_BUBBLE = USER_BUBBLE.replace("text-user-msg-text", "text-auto-msg-text")
 	.replace("bg-user-msg-bg", "bg-auto-msg-bg")
 	.replace("ground-fill-user-msg", "ground-fill-auto-msg");

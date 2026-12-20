@@ -511,7 +511,7 @@ describe("plain status marker gaps", () =>
 
 describe("user bubble line box", () =>
 {
-	it("sets the bubble on upstream's text-heading (14px/18px compact), as the streaming bubble does, leaving the prompt paragraph on text-prose (14px/20px compact)", () =>
+	it("sets the bubble and the prompt paragraph on upstream's text-prose (14px/20px compact)", () =>
 	{
 		const specimen = (rowSpecimens as RowSpecimen[]).find(
 			(candidate) => candidate.session === "79a0ad58" && candidate.line === 91,
@@ -519,7 +519,7 @@ describe("user bubble line box", () =>
 		const bubble = renderRecords(specimen.records).querySelector(".user-message-bubble")!;
 		expect(
 			{
-				bubble: bubble.classList.contains("text-heading"),
+				bubble: bubble.classList.contains("text-prose") && !bubble.classList.contains("text-heading"),
 				paragraph: bubble.querySelector("p")?.classList.contains("text-prose"),
 			},
 		).toStrictEqual(
