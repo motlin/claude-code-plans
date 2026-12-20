@@ -10,6 +10,7 @@ import {SessionChat} from "../src/components/session-chat";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {TurnChangesCard} from "../src/components/turn-changes-card";
+import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {CDS_BUTTON_DISABLED} from "../src/components/ui/cds-button-disabled";
 import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
 import {fileViewerPath} from "../src/lib/api/file";
@@ -3428,7 +3429,7 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 		).toStrictEqual(
 			{
 				text: "Open",
-				cls: "inline-flex h-5 shrink-0 cursor-pointer items-center rounded-r4 px-1.5 text-footnote text-primary bg-fill-secondary shadow-[inset_0_0_0_1px_var(--color-border),0_1px_2px_rgb(0_0_0/0.05)] transition-shadow hover:bg-fill-secondary-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
+				cls: `${cdsButtonClass("secondary", "xxs")} shrink-0`,
 				calls: [[URL, "_blank", "noopener,noreferrer"]],
 			},
 		);

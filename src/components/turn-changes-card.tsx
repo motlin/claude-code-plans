@@ -16,6 +16,7 @@ import {ToastContext} from "./toast-context";
 import {TurnUndoConfirm} from "./turn-undo";
 import {TurnUndoSendContext} from "./turn-undo-send-context";
 import {useTurnUndo} from "./use-turn-undo";
+import {cdsButtonClass} from "./ui/cds-button";
 import {CDS_BUTTON_DISABLED} from "./ui/cds-button-disabled";
 import {Icon} from "./ui/icon";
 import {Tooltip} from "./ui/tooltip";
@@ -162,11 +163,10 @@ function UndoButton({
 }
 
 /**
- * Upstream's artifact row Open: cds secondary Button `size="xxs"` (`data-step="1"`: 20px tall, 6px padding);
- * upstream now passes only `shrink-0 text-footnote`, so Open takes cds secondary's `text-primary` ink.
+ * Upstream's artifact row Open: cds secondary Button `size="xxs"` with only `shrink-0` (20px tall, padding 0 6px,
+ * 12/17 body text at the control weight, radius 5, and no ring or drop shadow under fizzy colour).
  */
-const OPEN_ARTIFACT_CLASS =
-	"inline-flex h-5 shrink-0 cursor-pointer items-center rounded-r4 px-1.5 text-footnote text-primary bg-fill-secondary shadow-[inset_0_0_0_1px_var(--color-border),0_1px_2px_rgb(0_0_0/0.05)] transition-shadow hover:bg-fill-secondary-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+const OPEN_ARTIFACT_CLASS = `${cdsButtonClass("secondary", "xxs")} shrink-0`;
 
 const UNTITLED_ARTIFACT = "Untitled artifact";
 
