@@ -117,6 +117,8 @@ const ROW_CONTROL_CLASS =
 	"flex min-h-7 min-w-0 grow items-center before:absolute before:inset-0 before:rounded-r5 before:content-[''] text-start hover:before:bg-fill-ghost-hover focus-visible:before:shadow-focus focus-visible:outline-hidden";
 /** The closing "See all" row: label at the start, the turn's totals at the end. */
 const SEE_ALL_CLASS = "flex min-w-0 grow items-center justify-between gap-2";
+/** The artifact card's "Edited N files" row: title, totals, then "View changes", start-aligned. */
+const HEADER_ROW_CLASS = "flex min-w-0 grow items-center gap-2";
 const TRAILING_CLASS = "pointer-events-none relative flex shrink-0 items-center gap-1";
 
 /**
@@ -424,9 +426,26 @@ export function TurnChangesCard({
 		</>
 	);
 
+	// With an artifact page, upstream's 2+-file card puts an "Edited N files" row with the totals (and "View changes"
+	// when the pane can open) after the artifact row, in place of the closing See all row.
+	const artifactHeaderContent = (opens: boolean) => (
+		<>
+			<span className="relative min-w-0 truncate text-primary">{title}</span>
+			<span className="relative flex shrink-0">
+				<DiffStat
+					added={changes.added}
+					removed={changes.removed}
+					className={SEE_ALL_STATS_CLASS}
+					hideZeroSide
+				/>
+			</span>
+			{opens && <span className="relative ms-1 min-w-0 flex-1 truncate text-secondary">View changes</span>}
+		</>
+	);
+
 	// Upstream's summary card: a static "Edited N files" header with Undo flush to the card edge, a 1px divider,
 	// then the file rows closing on a "See all +A −R" row inside the list.
-	// With an artifact page upstream draws no header or divider; the artifact row leads the list.
+	// With an artifact page upstream draws no static header or divider; the artifact row leads the list.
 	return (
 		<div data-turn-changes-card className={CARD_CLASS}>
 			{page === undefined && (
@@ -447,6 +466,22 @@ export function TurnChangesCard({
 			)}
 			<ul aria-label={title} className="flex w-full min-w-0 flex-col">
 				{page !== undefined && <TurnArtifactRow sessionId={sessionId} page={page} />}
+				{page !== undefined && count > 1 && (
+					<li className={ITEM_CLASS}>
+						{openChanges === undefined ? (
+							<div className={`${HEADER_ROW_CLASS} min-h-7`}>{artifactHeaderContent(false)}</div>
+						) : (
+							<button
+								type="button"
+								data-transcript-step-navigates=""
+								onClick={openChanges}
+								className={`${ROW_CONTROL_CLASS} ${HEADER_ROW_CLASS} cursor-pointer`}
+							>
+								{artifactHeaderContent(true)}
+							</button>
+						)}
+					</li>
+				)}
 				{visible.map((file) => (
 					<li key={file.path} className={ITEM_CLASS}>
 						<a
@@ -464,33 +499,35 @@ export function TurnChangesCard({
 						<RowTrailing added={file.added} removed={file.removed} />
 					</li>
 				))}
-				<li className={ITEM_CLASS}>
-					{toggles ? (
-						<button
-							type="button"
-							aria-expanded={expanded}
-							onClick={() =>
-							{
-								if (!expanded) openChanges?.();
-								setExpanded(!expanded);
-							}}
-							className={`${ROW_CONTROL_CLASS} ${SEE_ALL_CLASS} cursor-pointer`}
-						>
-							{seeAllContent}
-						</button>
-					) : openChanges === undefined ? (
-						<div className={`${SEE_ALL_CLASS} min-h-7`}>{seeAllContent}</div>
-					) : (
-						<button
-							type="button"
-							data-transcript-step-navigates=""
-							onClick={openChanges}
-							className={`${ROW_CONTROL_CLASS} ${SEE_ALL_CLASS} cursor-pointer`}
-						>
-							{seeAllContent}
-						</button>
-					)}
-				</li>
+				{(page === undefined || toggles) && (
+					<li className={ITEM_CLASS}>
+						{toggles ? (
+							<button
+								type="button"
+								aria-expanded={expanded}
+								onClick={() =>
+								{
+									if (!expanded) openChanges?.();
+									setExpanded(!expanded);
+								}}
+								className={`${ROW_CONTROL_CLASS} ${SEE_ALL_CLASS} cursor-pointer`}
+							>
+								{seeAllContent}
+							</button>
+						) : openChanges === undefined ? (
+							<div className={`${SEE_ALL_CLASS} min-h-7`}>{seeAllContent}</div>
+						) : (
+							<button
+								type="button"
+								data-transcript-step-navigates=""
+								onClick={openChanges}
+								className={`${ROW_CONTROL_CLASS} ${SEE_ALL_CLASS} cursor-pointer`}
+							>
+								{seeAllContent}
+							</button>
+						)}
+					</li>
+				)}
 			</ul>
 			<TurnUndoConfirm undo={undo} />
 		</div>

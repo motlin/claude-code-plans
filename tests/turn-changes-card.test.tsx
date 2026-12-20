@@ -3376,11 +3376,7 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 
 		expect(shape(cardOf(container))).toStrictEqual(
 			{
-				rows: [
-					"research-lineArtifactOpen",
-					"file-1.ts1 addition, 1 deletion+1\u22121",
-					"See all1 addition, 1 deletion+1\u22121",
-				],
+				rows: ["research-lineArtifactOpen", "file-1.ts1 addition, 1 deletion+1\u22121"],
 				undo: 0,
 				header: 0,
 				divider: 0,
@@ -3388,7 +3384,7 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 		);
 	});
 
-	it("leads a two-file turn's list with the artifact row and drops the header", () =>
+	it("follows a two-file turn's artifact row with an Edited N files header row and no See all row", () =>
 	{
 		const {container} = render(<TurnChangesCard sessionId="s" changes={withPage(2, "research-line")} undoable />);
 
@@ -3396,12 +3392,12 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 			{
 				rows: [
 					"research-lineArtifactOpen",
+					"Edited 2 files3 additions, 2 deletions+3\u22122",
 					"file-1.ts1 addition, 1 deletion+1\u22121",
 					"file-2.ts2 additions, 1 deletion+2\u22121",
-					"See all3 additions, 2 deletions+3\u22122",
 				],
 				undo: 0,
-				header: 0,
+				header: 1,
 				divider: 0,
 			},
 		);
