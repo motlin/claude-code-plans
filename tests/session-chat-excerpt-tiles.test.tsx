@@ -7,6 +7,7 @@ import {processTranscript} from "../src/lib/transcript";
 import {LIVE_PROMPT, LONG_BODY} from "./diff-annotation-fixtures";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {brText} from "./helpers/br-text";
 
 stubSettings(
 	{
@@ -317,7 +318,7 @@ describe("SessionChat user row diff comment tiles", () =>
 					(name) => row?.querySelector("[data-cds=Card][data-size=xs]")?.classList.contains(name) !== true,
 				),
 				bubbleHasComments: bubble?.textContent.includes("In `"),
-				bubbleText: bubble?.textContent,
+				bubbleText: brText(bubble),
 			},
 		).toStrictEqual(
 			{

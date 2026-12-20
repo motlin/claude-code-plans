@@ -10,7 +10,7 @@ import {firstStrongDir} from "../lib/text-direction";
 import {splitUrlTail} from "../lib/url-trim";
 import {revealSpoofing} from "../lib/visible-text";
 import {RTL_LETTER} from "./bidi-lines";
-import {CloakedText, TypedCloakedText} from "./cloaked-text";
+import {CloakedText, TextWithBreaks, TypedCloakedText} from "./cloaked-text";
 import {SESSION_MENTION_PATTERN, SessionMentionPill} from "./session-mention-pill";
 import {ConfirmExternalLink} from "./confirm-external-link";
 import {UserCodeSpan} from "./user-code-span";
@@ -267,7 +267,7 @@ function linkPaint({policy, reveal = false, nonInteractive = false, cloak = fals
 		if (reveal) return <CloakedText key={key} text={text} nonInteractive={inert} />;
 		if (cloak)
 			return inert ? (
-				<Fragment key={key}>{maskSecrets(text)}</Fragment>
+				<TextWithBreaks key={key} text={maskSecrets(text)} />
 			) : (
 				<TypedCloakedText key={key} text={text} />
 			);

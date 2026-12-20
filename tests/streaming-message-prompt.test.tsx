@@ -4,6 +4,7 @@ import {cleanup, render} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {StreamingMessage} from "../src/components/streaming-message";
+import {brText} from "./helpers/br-text";
 
 afterEach(cleanup);
 
@@ -25,7 +26,7 @@ describe("StreamingMessage sent prompt", () =>
 
 		expect(
 			{
-				paragraphs: Array.from(bubble?.querySelectorAll("p") ?? [], (paragraph) => paragraph.textContent),
+				paragraphs: Array.from(bubble?.querySelectorAll("p") ?? [], (paragraph) => brText(paragraph)),
 				lists: bubble?.querySelectorAll("ul, ol").length,
 				code: Array.from(bubble?.querySelectorAll("code") ?? [], (code) => code.textContent),
 			},

@@ -18,6 +18,12 @@ function withBreaks(text: string, key: string, paintLine?: (line: string) => Rea
 	));
 }
 
+/** Text with each line break drawn as a `<br>`. */
+export function TextWithBreaks({text}: {text: string})
+{
+	return <>{withBreaks(text, "t")}</>;
+}
+
 /** Upstream's `E` (cb557955f): a word ending in 7+ bullets, as masking leaves a secret. */
 const MASKED_WORD = /((?<![^\s\u2022])[^\s\u2022]+\u2022{7,})/;
 
@@ -102,8 +108,8 @@ export function CloakedText({text, nonInteractive = false}: {text: string; nonIn
 }
 
 /**
- * A user turn's cloak paint (live 2026-11-23): the text kept as typed, line breaks and all, each secret behind
- * its own reveal button.
+ * A user turn's cloak paint (live 2026-11-23): the text kept as typed, each line break a `<br>` (live
+ * 2026-12-19: no newline text in the DOM), each secret behind its own reveal button.
  */
 export function TypedCloakedText({text}: {text: string})
 {
@@ -111,11 +117,11 @@ export function TypedCloakedText({text}: {text: string})
 	let cursor = 0;
 	for (const secret of findSecrets(text))
 	{
-		if (secret.start > cursor) nodes.push(text.slice(cursor, secret.start));
+		if (secret.start > cursor) nodes.push(withBreaks(text.slice(cursor, secret.start), `p${cursor}`));
 		nodes.push(<SecretCloak key={`s${secret.start}`} match={secret} />);
 		cursor = secret.end;
 	}
-	if (cursor === 0) return <>{text}</>;
-	if (cursor < text.length) nodes.push(text.slice(cursor));
+	if (cursor === 0) return <>{withBreaks(text, "t")}</>;
+	if (cursor < text.length) nodes.push(withBreaks(text.slice(cursor), `p${cursor}`));
 	return <>{nodes}</>;
 }

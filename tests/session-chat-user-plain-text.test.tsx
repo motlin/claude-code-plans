@@ -8,6 +8,7 @@ import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {brText} from "./helpers/br-text";
 
 stubSettings(
 	{
@@ -154,7 +155,7 @@ describe("SessionChat user bubbles as plain text", () =>
 		expect(
 			{
 				headings: el.querySelectorAll("h1, h2, h3").length,
-				text: el.textContent,
+				text: brText(el),
 			},
 		).toStrictEqual(
 			{
@@ -172,7 +173,7 @@ describe("SessionChat user bubbles as plain text", () =>
 			{
 				tag: block.tagName,
 				start: block.getAttribute("start"),
-				texts: block.tagName === "P" ? [block.textContent] : Array.from(block.children, (li) => li.textContent),
+				texts: block.tagName === "P" ? [brText(block)] : Array.from(block.children, (li) => brText(li)),
 			}));
 	}
 
@@ -266,7 +267,7 @@ describe("SessionChat user bubbles as plain text", () =>
 		expect(
 			{
 				blocks: el.querySelectorAll("[data-user-code-block]").length,
-				text: el.querySelector("p")?.textContent,
+				text: brText(el.querySelector("p")),
 			},
 		).toStrictEqual(
 			{
@@ -467,7 +468,7 @@ describe("SessionChat user bubbles as plain text", () =>
 			cleanup();
 			const el = bubble(renderRecords([prompt(text)]));
 			return {
-				text: el.textContent,
+				text: brText(el),
 				code: Array.from(el.querySelectorAll("code")).map((code) => code.textContent),
 			};
 		};
@@ -582,7 +583,7 @@ describe("SessionChat user bubbles as plain text", () =>
 			Array.from(el.querySelectorAll("p, ul, ol"), (block) => (
 			{
 				tag: block.tagName,
-				texts: block.tagName === "P" ? [block.textContent] : Array.from(block.children, (li) => li.textContent),
+				texts: block.tagName === "P" ? [brText(block)] : Array.from(block.children, (li) => brText(li)),
 			})),
 		).toStrictEqual([
 			{

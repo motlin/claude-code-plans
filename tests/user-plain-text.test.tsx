@@ -393,33 +393,50 @@ describe("user paragraph per-line RTL spans (upstream cd59f024f We/Je)", () =>
 			tag: child.tagName,
 			className: child.getAttribute("class"),
 			group: child.getAttribute("data-code-line-group"),
-			text: child.textContent,
+			html: child.innerHTML,
 		}));
 		cleanup();
 		return result;
 	}
 
-	it("splits a paragraph with an RTL letter into one block span per line, each keeping its newline", () =>
+	it("splits a paragraph with an RTL letter into one block span per line, each ending in its <br>", () =>
 	{
 		expect(lineSpans("Hello there\nשלום עולם")).toStrictEqual([
 			{
 				tag: "SPAN",
 				className: LINE_CLASS,
 				group: "",
-				text: "Hello there\n",
+				html: "Hello there<br>",
 			},
 			{
 				tag: "SPAN",
 				className: LINE_CLASS,
 				group: "",
-				text: "שלום עולם",
+				html: "שלום עולם",
 			},
 		]);
 	});
 
-	it("keeps a blank line as a span holding only its newline", () =>
+	it("keeps a blank line as a span holding only its <br>", () =>
 	{
-		expect(lineSpans("a\n\nשלום").map((span) => span.text)).toStrictEqual(["a\n", "\n", "שלום"]);
+		expect(lineSpans("a\n\nשלום").map((span) => span.html)).toStrictEqual(["a<br>", "<br>", "שלום"]);
+	});
+
+	it("draws each line break of a plain (LTR) paragraph as a <br>, leaving no newline text", () =>
+	{
+		const {container} = render(<UserPlainText text={"a\nb\n\nc"} />);
+		const paragraph = container.querySelector("p");
+		expect(
+			{
+				html: paragraph?.innerHTML,
+				text: paragraph?.textContent,
+			},
+		).toStrictEqual(
+			{
+				html: "a<br>b<br><br>c",
+				text: "abc",
+			},
+		);
 	});
 
 	it("splits up to 200 lines", () =>
@@ -447,7 +464,7 @@ describe("user paragraph per-line RTL spans (upstream cd59f024f We/Je)", () =>
 		).toStrictEqual(
 			{
 				code: 0,
-				text: "`a\nשלום`",
+				text: "`aשלום`",
 			},
 		);
 	});
@@ -464,7 +481,7 @@ describe("user paragraph per-line RTL spans (upstream cd59f024f We/Je)", () =>
 		).toStrictEqual([
 			{
 				chip: true,
-				text: "chip go\n",
+				text: "chip go",
 			},
 			{
 				chip: false,
