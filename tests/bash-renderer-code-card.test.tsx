@@ -6,6 +6,10 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {BashRenderer, MonitorRenderer} from "../src/components/tool-renderers/bash-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 
+/** The masked labelled region (upstream `X`): the 400px cap with its 10-spacing scroll fade. */
+const MASKED_CAP =
+	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
+
 vi.mock("../src/hooks/use-shiki", () => (
 {
 	useHighlightedLines: () => null,
@@ -117,7 +121,7 @@ describe("BashRenderer code card", () =>
 				cardText: "$\u{a0}git status",
 				action: "flex h-[1lh] shrink-0 items-center gap-1",
 				copyInAction: true,
-				output: "max-h-[400px] overflow-y-auto whitespace-pre-wrap break-words text-secondary",
+				output: `${MASKED_CAP} whitespace-pre-wrap break-words text-secondary`,
 				outputText: "nothing to commit",
 			},
 		);
@@ -134,7 +138,7 @@ describe("BashRenderer code card", () =>
 				cardText: "$\u{a0}git status",
 				action: "flex h-[1lh] shrink-0 items-center gap-1",
 				copyInAction: true,
-				output: "max-h-[400px] overflow-y-auto whitespace-pre-wrap break-words text-secondary",
+				output: `${MASKED_CAP} whitespace-pre-wrap break-words text-secondary`,
 				outputText: "nothing to commit",
 			},
 		);

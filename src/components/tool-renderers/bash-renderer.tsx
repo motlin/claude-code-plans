@@ -419,7 +419,8 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 					<div
 						data-bash-output=""
 						{...TOOL_OUTPUT_REGION}
-						className={`max-h-[400px] overflow-y-auto whitespace-pre-wrap break-words ${isError ? "text-danger-ink" : "text-secondary"}`}
+						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words ${isError ? "text-danger-ink" : "text-secondary"}`}
+						style={TOOL_OUTPUT_MASK}
 					>
 						<CloakedAnsiText content={resultContent} />
 					</div>

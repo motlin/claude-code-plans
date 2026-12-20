@@ -195,19 +195,26 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 				},
 			]);
 		});
-		const region = container.querySelector<HTMLElement>('[aria-label="Tool output"]')!;
-		expect(
-			{
+		const masked = (label: string) =>
+		{
+			const region = container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+			return {
 				className: region.className,
 				maskImage: region.style.maskImage,
+			};
+		};
+		expect([masked("Tool call input"), masked("Tool output")]).toStrictEqual([
+			{
+				className:
+					"max-h-40 overflow-y-auto scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0",
+				maskImage: "if(style(--scroll-fade-y-active: 0): none; else: revert-layer)",
 			},
-		).toStrictEqual(
 			{
 				className:
 					"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0",
 				maskImage: "if(style(--scroll-fade-y-active: 0): none; else: revert-layer)",
 			},
-		);
+		]);
 	});
 
 	it("names an expanded Bash row's output 'Tool output'", async () =>

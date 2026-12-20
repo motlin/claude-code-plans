@@ -132,7 +132,7 @@ describe("BashRenderer nested body", () =>
 					output.getAttribute("role"),
 					output.getAttribute("aria-label"),
 					output.getAttribute("tabindex"),
-					output.className.includes("max-h-[400px] overflow-y-auto whitespace-pre-wrap break-words"),
+					output.className.includes("max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y"),
 				],
 			};
 			cleanup();

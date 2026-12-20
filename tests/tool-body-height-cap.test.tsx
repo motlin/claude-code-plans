@@ -39,6 +39,10 @@ const CAP = "max-h-[400px] overflow-y-auto";
 /** The masked labelled region (upstream `X`): the cap with its 10-spacing scroll fade. */
 const MASKED_CAP =
 	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
+/** Upstream's 'Tool call input' region: the same mask under its max-h-40 clamp, at the default fade size. */
+const MASKED_INPUT_CAP =
+	"max-h-40 overflow-y-auto scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
+const MASK = "if(style(--scroll-fade-y-active: 0): none; else: revert-layer)";
 
 function toolCall(name: string, input: Record<string, unknown>, result?: string): ClientToolCall
 {
@@ -88,6 +92,7 @@ describe("expanded tool bodies cap at 400px", () =>
 		expect(
 			{
 				inputClass: input?.className,
+				inputMask: input?.style.maskImage,
 				inputText: input?.textContent,
 				scrollers: scrollers.map((scroller) => [scroller.className, scroller.textContent]),
 				childAfterOutput:
@@ -99,7 +104,8 @@ describe("expanded tool bodies cap at 400px", () =>
 			},
 		).toStrictEqual(
 			{
-				inputClass: "max-h-40 overflow-y-auto",
+				inputClass: MASKED_INPUT_CAP,
+				inputMask: MASK,
 				inputText: "pattern: alice",
 				scrollers: [[MASKED_CAP, "one\\ntwo"]],
 				childAfterOutput: "Outputone\\ntwo",
@@ -128,11 +134,13 @@ describe("expanded tool bodies cap at 400px", () =>
 		expect(
 			{
 				classNames: cappedClassNames(container),
+				mask: scrollers[0]?.style.maskImage,
 				capsOutput: scrollers[0]?.textContent,
 			},
 		).toStrictEqual(
 			{
-				classNames: [`${CAP} whitespace-pre-wrap break-words text-secondary`],
+				classNames: [`${MASKED_CAP} whitespace-pre-wrap break-words text-secondary`],
+				mask: MASK,
 				capsOutput: "alice.ts",
 			},
 		);
@@ -156,7 +164,9 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([`${CAP} whitespace-pre-wrap break-words text-danger-ink`]);
+		expect(cappedClassNames(container)).toStrictEqual([
+			`${MASKED_CAP} whitespace-pre-wrap break-words text-danger-ink`,
+		]);
 	});
 
 	it("caps the Read body without hiding lines behind an expand button", () =>

@@ -99,7 +99,12 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 				labels: ["Input", "Output"],
 				rules: 1,
 				borderT: 0,
-				input: ["group", 0, "max-h-40 overflow-y-auto", "pattern: alice"],
+				input: [
+					"group",
+					0,
+					"max-h-40 overflow-y-auto scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0",
+					"pattern: alice",
+				],
 				stack: "flex flex-col gap-md",
 				copy: "pattern: alice\n\na.ts",
 			},

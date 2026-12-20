@@ -10,12 +10,20 @@ export const TOOL_OUTPUT_REGION =
 } as const;
 
 /**
- * Upstream's default `Z` clamp (`lx`), masked: a 10-spacing scroll fade on both edges, dropped while focused or in
- * forced colors, and `--fade-top` publishing the top fade's depth (0 until content scrolls under it) for sticky rows
- * inside. Upstream's `--cds-scroll-fade-*` names are this repo's `--scroll-fade-*`.
+ * Upstream `X`'s mask classes, appended to any clamp it is given: the scroll fade on both edges, dropped while focused
+ * or in forced colors, and `--fade-top` publishing the top fade's depth (0 until content scrolls under it) for sticky
+ * rows inside. Upstream's `--cds-scroll-fade-*` names are this repo's `--scroll-fade-*`.
  */
-export const TOOL_OUTPUT_CLAMP =
-	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
+function maskedClamp(clamp: string): string
+{
+	return `${clamp} scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0`;
+}
+
+/** Upstream's default `X` clamp (`lx`), masked, with its 10-spacing fade depth. */
+export const TOOL_OUTPUT_CLAMP = maskedClamp("max-h-[400px] overflow-y-auto scroll-fade-size-10");
+
+/** Upstream's 'Tool call input' region (`X` with clamp `max-h-40 overflow-y-auto`), masked at the default fade depth. */
+export const TOOL_CALL_INPUT_CLAMP = maskedClamp("max-h-40 overflow-y-auto");
 
 /** Upstream's masked region inline style: no mask until the content overflows, else the scroll-fade-y mask. */
 export const TOOL_OUTPUT_MASK =

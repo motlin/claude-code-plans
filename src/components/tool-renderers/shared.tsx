@@ -17,7 +17,7 @@ import {PlainText} from "./plain-text";
 import * as Collapsible from "../ui/collapsible";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
-import {TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_CALL_INPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {BlockedCallContext, type PolicyDenial} from "./blocked-call-context";
 import {ToolAwaitingResultContext} from "./tool-awaiting-result-context";
 import {InlineMarkdown} from "./inline-markdown";
@@ -765,7 +765,7 @@ export type KeyValueCardCall = Pick<ClientToolCall, "name" | "outputShape" | "re
  *   flex w-full
  *     flex-1 column (gap-sm)
  *       flex flex-col gap-md
- *         "Input" section: the param rows in a max-h-40 "Tool call input" scroller (only with params)
+ *         "Input" section: the param rows in a masked max-h-40 "Tool call input" scroller (only with params)
  *         output section (`ToolOutputSection`), labelled "Output" and ruled only below an Input section
  *         children
  *     CopyButton (hover-visible; none for a paramless "No output")
@@ -870,7 +870,7 @@ export function KeyValueCard({
 				<div className="flex flex-col gap-md">
 					{hasParams && (
 						<LabelledSection label="Input">
-							<div {...TOOL_CALL_INPUT_REGION} className="max-h-40 overflow-y-auto">
+							<div {...TOOL_CALL_INPUT_REGION} className={TOOL_CALL_INPUT_CLAMP} style={TOOL_OUTPUT_MASK}>
 								<ParamRows params={params} />
 							</div>
 						</LabelledSection>
