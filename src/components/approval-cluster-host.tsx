@@ -47,7 +47,7 @@ export function ApprovalClusterHost({children}: {children: ReactNode})
 	}, [host, dockSlot]);
 	return (
 		<>
-			<div ref={inlineRef} data-inline-approval-slot="" className="contents" />
+			<div ref={inlineRef} data-inline-approval-slot="" />
 			{host !== null && createPortal(children, host)}
 		</>
 	);

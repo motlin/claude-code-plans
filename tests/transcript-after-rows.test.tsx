@@ -11,8 +11,7 @@ afterEach(() =>
 	cleanup();
 });
 
-const STICKY_TOP =
-	"top-[calc(max(var(--epitaxy-top-fade-height,0px),var(--fade-top,0px),var(--epitaxy-suggested-task-end,0px),var(--epitaxy-sticky-prompt-end,0px))+5px)]";
+const STICKY_TOP = "top-[calc(max(var(--epitaxy-top-fade-height,0px),var(--fade-top,0px))+5px)]";
 
 const CONTINUES =
 {
@@ -76,7 +75,7 @@ describe("TranscriptAfterRows", () =>
 							"data-transcript-cards": "",
 							"data-transcript-continues-turn": "",
 							role: "presentation",
-							class: `chat-column chat-list-column w-full sticky has-[.epitaxy-tool-card-in-flow]:order-last ${STICKY_TOP} bg-[var(--epitaxy-transcript-surface,var(--color-surface-1))]`,
+							class: `chat-column chat-list-column w-full sticky has-[.epitaxy-tool-card-in-flow]:order-last ${STICKY_TOP} [container-type:scroll-state] before:absolute before:inset-0 before:-z-1 before:mt-[var(--cds-pad-md)] before:bg-[var(--epitaxy-transcript-surface,var(--color-surface-1))] [@container_scroll-state(stuck:top)]:before:mt-0`,
 							style: "z-index: 1;",
 						},
 						"<p>card</p>",
