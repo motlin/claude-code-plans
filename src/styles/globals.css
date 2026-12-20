@@ -5300,7 +5300,10 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 }
 
 /* Upstream's `_underCards`: the tail under an approval footer gets its own stacking context, and under a tool card in
-   flow it learns so through --over-tool-card. */
+   flow it learns so through --over-tool-card, which the busy line's hug (session-page BUSY_LINE_UNDER_CARD_CLASS)
+   reads. Upstream sets `.epitaxy-approval-footer` only on its actions rows when the GrowthBook gate `code-tab-card`
+   (`__gb__451963306`) is on; that gate is off, and the local cards copy the gate-off rows, so the isolation rule stays
+   dormant here as it does upstream. */
 .epitaxy-transcript-cards:has(.epitaxy-approval-footer) + .epitaxy-transcript-under-cards
 {
 	isolation: isolate;
