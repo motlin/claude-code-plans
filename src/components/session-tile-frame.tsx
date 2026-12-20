@@ -3,7 +3,7 @@ import {sessionScrollKey} from "../lib/session-route-location";
 import {SessionTileGeometryReadyContext} from "./session-tile-geometry-context";
 import {useScrollGutterVar} from "../hooks/use-scroll-gutter-var";
 import {SESSION_TILE_CLASS} from "./dock-tokens";
-import {useChatGutterAttributes} from "./panes/pane-host-context";
+import {useChatPanelAttributes} from "./panes/pane-host-context";
 import {TooltipPortalContext} from "./ui/tooltip-portal-context";
 import {ChatFileDropContext, type ChatFileDropHandler} from "./chat-file-drop-context";
 import {ChatFileDropZone} from "./chat-file-drop-zone";
@@ -42,7 +42,7 @@ export function SessionTileFrame({
 })
 {
 	const router = useRouter();
-	const gutterAttributes = useChatGutterAttributes();
+	const panelAttributes = useChatPanelAttributes();
 	// The session composer's attach, registered through ChatFileDropContext; none while archived or chrome-hidden.
 	const [chatDrop, setChatDrop] = useState<
 	{
@@ -180,7 +180,7 @@ export function SessionTileFrame({
 			ref={setTileNode}
 			data-session-tile
 			className={SESSION_TILE_CLASS}
-			{...gutterAttributes}
+			{...panelAttributes}
 			{...(railDocked
 				?
 					{

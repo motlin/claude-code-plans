@@ -9,7 +9,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ChatFileDropZone} from "../src/components/chat-file-drop-zone";
 import {registerPane} from "../src/components/panes/pane-registry";
-import {useChatGutterAttributes, usePaneHost} from "../src/components/panes/pane-host-context";
+import {useChatPanelAttributes, usePaneHost} from "../src/components/panes/pane-host-context";
 import {MovingMessageBox, TileHost} from "../src/components/panes/tile-host";
 import {useTileRowEnd} from "../src/components/panes/tile-row-end-context";
 import {LiftedHeader} from "../src/components/panes/wide-title-row";
@@ -3410,12 +3410,12 @@ describe("TileHost on a phone", () =>
 		expect(
 			{
 				padding: slot?.style.padding,
-				end: slot?.getAttribute("data-chat-gutter-end"),
+				ground: slot?.style.getPropertyValue("--tile-shell-ground"),
 			},
 		).toStrictEqual(
 			{
 				padding: "",
-				end: null,
+				ground: "",
 			},
 		);
 	});
@@ -4212,9 +4212,9 @@ describe("TileHost corner handle", () =>
 
 describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9 tileStyle)", () =>
 {
-	function GutterProbe()
+	function PanelProbe()
 	{
-		return <output data-testid="gutter-probe">{JSON.stringify(useChatGutterAttributes())}</output>;
+		return <output data-testid="panel-probe">{JSON.stringify(useChatPanelAttributes())}</output>;
 	}
 
 	function seed(children: unknown[])
@@ -4263,12 +4263,11 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		const {paddingTop, paddingRight, paddingBottom, paddingLeft} = shell.style;
 		return {
 			padding: shell.style.padding === "" ? "" : `${paddingTop} ${paddingRight} ${paddingBottom} ${paddingLeft}`,
-			start: slot.getAttribute("data-chat-gutter-start"),
-			end: slot.getAttribute("data-chat-gutter-end"),
+			gutterAttributes: slot.getAttributeNames().filter((name) => name.startsWith("data-chat-gutter")),
 			tilesPadding: slot.style.getPropertyValue("--tiles-padding"),
 			ground: slot.style.getPropertyValue("--tile-shell-ground"),
 			groundFill: shell.classList.contains("bg-[var(--tile-shell-ground)]"),
-			mirrored: screen.getByTestId("gutter-probe").textContent,
+			panel: screen.getByTestId("panel-probe").textContent,
 			pane: document.querySelector<HTMLElement>("[data-tile-slot=plan]")?.style.padding,
 		};
 	}
@@ -4278,12 +4277,18 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		render(
 			<TileHost sessionId="session-inset">
 				<ChatContent />
-				<GutterProbe />
+				<PanelProbe />
 			</TileHost>,
 		);
 	}
 
-	it("insets the chat 8px from the bottom only, flush with the sidebar, shaving its end, when a pane sits to its right", () =>
+	const besidePane = JSON.stringify(
+		{
+			"data-chat-beside-pane": "",
+		},
+	);
+
+	it("insets the chat 8px from the bottom only, flush with the sidebar and its end, when a pane sits to its right", () =>
 	{
 		renderInset();
 		openTestPane();
@@ -4291,22 +4296,17 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		expect(shellState()).toStrictEqual(
 			{
 				padding: "0px 0px 8px 0px",
-				start: null,
-				end: "shave",
+				gutterAttributes: [],
 				tilesPadding: "8px",
 				ground: "var(--color-page)",
 				groundFill: true,
-				mirrored: JSON.stringify(
-					{
-						"data-chat-gutter-end": "shave",
-					},
-				),
+				panel: besidePane,
 				pane: "",
 			},
 		);
 	});
 
-	it("shaves the start and bleeds the end when the chat is the top-right tile", () =>
+	it("keeps the chat flush on both sides when it is the top-right tile", () =>
 	{
 		seed([planTile, chatTile]);
 		renderInset();
@@ -4314,19 +4314,13 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		expect(shellState()).toMatchObject(
 			{
 				padding: "0px 0px 8px 0px",
-				start: "shave",
-				end: "bleed",
-				mirrored: JSON.stringify(
-					{
-						"data-chat-gutter-start": "shave",
-						"data-chat-gutter-end": "bleed",
-					},
-				),
+				gutterAttributes: [],
+				panel: besidePane,
 			},
 		);
 	});
 
-	it("insets the end 8px with no end attribute when the chat sits under a pane in the right column", () =>
+	it("keeps the end flush when the chat sits under a pane in the right column", () =>
 	{
 		const unregisterFiles = registerPane(
 			"files",
@@ -4352,36 +4346,26 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 
 		expect(shellState()).toMatchObject(
 			{
-				padding: "0px 8px 8px 0px",
-				start: "shave",
-				end: null,
-				mirrored: JSON.stringify(
-					{
-						"data-chat-gutter-start": "shave",
-					},
-				),
+				padding: "0px 0px 8px 0px",
+				gutterAttributes: [],
+				panel: besidePane,
 			},
 		);
 		unregisterFiles();
 	});
 
-	it("insets the chat alone 8px from the bottom only, flush with the sidebar, and bleeds its end, like upstream's line mode", () =>
+	it("insets the chat alone 8px from the bottom only, flush with the sidebar and its end, like upstream's Zy(8, !0)", () =>
 	{
 		renderInset();
 
 		expect(shellState()).toStrictEqual(
 			{
 				padding: "0px 0px 8px 0px",
-				start: null,
-				end: "bleed",
+				gutterAttributes: [],
 				tilesPadding: "8px",
 				ground: "var(--color-page)",
 				groundFill: true,
-				mirrored: JSON.stringify(
-					{
-						"data-chat-gutter-end": "bleed",
-					},
-				),
+				panel: "{}",
 				pane: undefined,
 			},
 		);
@@ -4430,48 +4414,39 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		);
 	});
 
-	it("derives the chat column gutters from the gutter attributes, as upstream shared-38 MJ does", () =>
+	it("derives the chat column gutters from upstream's data-chat-beside-pane instead of gutter attributes, centring a chat that spans the row", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const tile = "[data-tiles-viewport] [data-session-tile]";
-		const shaved = "calc(var(--chat-gutter) - (var(--tiles-gap) - var(--tiles-padding)))";
-		expect(
-			[
-				'[data-tiles-viewport] [data-tile-slot="chat"] { --chat-gutter: 32px; --tiles-gap: 1px; --session-rail-g: var(--session-rail-gutter, 24px); --chat-gutter-start: var(--session-rail-g); }',
-				`@container tile-slot (max-width: 560px) { ${tile} { --chat-gutter: 16px; } }`,
-				`${tile} { --chat-column-start: var(--chat-gutter-start, var(--chat-gutter)); --chat-column-end: var(--chat-gutter); --chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end)); }`,
-				`${tile}[data-chat-gutter-start="shave"] { --chat-column-start: var(--chat-gutter-start, ${shaved}); }`,
-				`${tile}[data-chat-gutter-end="shave"] { --chat-column-end: ${shaved}; }`,
-				`${tile}[data-chat-gutter-end="bleed"] { --chat-column-end: calc(var(--chat-gutter) + var(--tiles-padding)); }`,
-				`${tile}[data-chat-gutter-end="shave"]:not([data-chat-gutter-start]) { --chat-column-end: var(--chat-column-start); }`,
-				`${tile}[data-chat-gutter-end="bleed"]:not([data-chat-gutter-start]) { --chat-column-end: clamp( 0.75rem, (100% - var(--max-content-width, 768px)) / 2, var(--chat-gutter-start, var(--chat-gutter)) ); --chat-column-start: var(--chat-column-end); }`,
-			].filter((rule) => !styles.includes(rule)),
-		).toStrictEqual([]);
-	});
-
-	it("insets the transcript list column 1rem inside the chat gutters, clamped on a shaved side, as upstream shared-38 jw does", () =>
-	{
-		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
-		const shaved =
-			'[data-tiles-viewport] [data-session-tile]:is([data-chat-gutter-start="shave"], [data-chat-gutter-end="shave"]) .chat-list-column';
 		const room =
 			"(100% - (var(--max-content-width, 768px) + var(--chat-column-start) + var(--chat-column-end))) / 2";
 		expect(
-			[
-				".chat-list-column { padding-inline-start: calc(var(--chat-column-start, 16px) + var(--chat-list-inset, 1rem)); padding-inline-end: calc(var(--chat-column-end, 16px) + var(--chat-list-inset, 1rem)); }",
-				".chat-list-column { padding-inline-start: calc(var(--chat-column-start, 32px) + var(--chat-list-inset, 1rem)); padding-inline-end: calc(var(--chat-column-end, 32px) + var(--chat-list-inset, 1rem)); }",
-				`${shaved} { padding-inline-start: calc( var(--chat-column-start) + clamp( 0px, ${room} + var(--chat-list-inset, 1rem), var(--chat-list-inset, 1rem) ) ); padding-inline-end: calc( var(--chat-column-end) + clamp( 0px, ${room} + var(--chat-list-inset, 1rem), var(--chat-list-inset, 1rem) ) ); }`,
-			].filter((rule) => !styles.includes(rule)),
-		).toStrictEqual([]);
+			{
+				missing: [
+					'[data-tiles-viewport] [data-tile-slot="chat"] { --chat-gutter: 32px; --session-rail-g: var(--session-rail-gutter, 24px); --chat-gutter-start: var(--session-rail-g); }',
+					`@container tile-slot (max-width: 560px) { ${tile} { --chat-gutter: 16px; } }`,
+					`${tile} { --chat-column-start: var(--chat-gutter-start, var(--chat-gutter)); --chat-column-end: var(--chat-gutter); --chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end)); }`,
+					".chat-list-column { padding-inline-start: calc(var(--chat-column-start, 16px) + var(--chat-list-inset, 1rem)); padding-inline-end: calc(var(--chat-column-end, 16px) + var(--chat-list-inset, 1rem)); }",
+					".chat-list-column { padding-inline-start: calc(var(--chat-column-start, 32px) + var(--chat-list-inset, 1rem)); padding-inline-end: calc(var(--chat-column-end, 32px) + var(--chat-list-inset, 1rem)); }",
+					`[data-tiles-viewport] [data-tile-overflow-anchor] [data-session-tile]:not([data-chat-beside-pane]) { --chat-column-end: clamp( 0.75rem, (100% - var(--max-content-width, 768px)) / 2, var(--chat-gutter-start, var(--chat-gutter)) ); --chat-column-start: var(--chat-column-end); }`,
+					`${tile}[data-chat-beside-pane] .chat-list-column { padding-inline-start: calc( var(--chat-column-start) + clamp( 0px, ${room} + var(--chat-list-inset, 1rem), var(--chat-list-inset, 1rem) ) ); padding-inline-end: calc( var(--chat-column-end) + clamp( 0px, ${room} + var(--chat-list-inset, 1rem), var(--chat-list-inset, 1rem) ) ); }`,
+				].filter((rule) => !styles.includes(rule)),
+				gutterAttributeRules: styles.includes("data-chat-gutter"),
+			},
+		).toStrictEqual(
+			{
+				missing: [],
+				gutterAttributeRules: false,
+			},
+		);
 	});
 
-	it("docks the line-mode rail 20rem wide and flush with the chat edge, pulled into the tiles padding without an end attribute, as upstream's flat rail does", () =>
+	it("docks the line-mode rail 20rem wide and flush with the chat's unpadded end edge, as upstream's flat rail does", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		expect(
 			[
 				"[data-tiles-viewport] [data-session-rail-docked] { --session-rail-w: 20rem; --session-rail-end: 0px; }",
-				"[data-tiles-viewport] [data-session-rail-docked]:not([data-chat-gutter-end]) { --session-rail-end: calc(-1 * var(--tiles-padding, 0px)); }",
 				"[data-session-rail-docked] { --session-rail-w: 17.5rem; --session-rail-gutter: 24px;",
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);
@@ -4481,168 +4456,39 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 	});
 });
 
-describe("TileHost titlebar bleed over the chat shell inset (upstream shared-41 w5 / Bb / g_)", () =>
+describe("TileHost line-mode sticky header and docked rail columns", () =>
 {
 	const tile = "[data-tiles-viewport] [data-session-tile]";
 	const header = `${tile} [data-transcript-sticky-header]`;
-	const endZero = `${tile}[data-chat-gutter-end] [data-transcript-sticky-header]`;
-	const chatTile =
-	{
-		kind: "tile",
-		tileId: "chat",
-		flex: 1,
-	};
-	const planTile =
-	{
-		kind: "tile",
-		tileId: "plan",
-		flex: 1,
-	};
 
-	function SessionTileProbe()
-	{
-		return (
-			<div data-session-tile {...useChatGutterAttributes()}>
-				<div data-transcript-sticky-header data-testid="sticky-header" />
-			</div>
-		);
-	}
-
-	function seed(children: unknown[])
-	{
-		localStorage.setItem(
-			"ccb.paneLayout.v1",
-			JSON.stringify(
-				{
-					"session-bleed":
-					{
-						root:
-						{
-							kind: "stack",
-							direction: "row",
-							flex: 1,
-							children,
-						},
-						expanded: null,
-						focused: "chat",
-					},
-				},
-			),
-		);
-	}
-
-	function renderBleed()
-	{
-		render(
-			<TileHost sessionId="session-bleed">
-				<ChatContent />
-				<SessionTileProbe />
-			</TileHost>,
-		);
-	}
-
-	function bleed()
-	{
-		const element = screen.getByTestId("sticky-header");
-		return {
-			bleeds: element.matches(header),
-			endZero: element.matches(endZero),
-		};
-	}
-
-	it("zeroes the end when a pane sits to the chat's right", () =>
-	{
-		renderBleed();
-		openTestPane();
-
-		expect(bleed()).toStrictEqual(
-			{
-				bleeds: true,
-				endZero: true,
-			},
-		);
-	});
-
-	it("zeroes the end when the chat is the top-right tile", () =>
-	{
-		seed([planTile, chatTile]);
-		renderBleed();
-
-		expect(bleed()).toStrictEqual(
-			{
-				bleeds: true,
-				endZero: true,
-			},
-		);
-	});
-
-	it("bleeds the end when the chat sits under a pane in the right column", () =>
-	{
-		const unregisterFiles = registerPane(
-			"files",
-			{
-				title: "Files",
-				render: () => <p>Files body</p>,
-			},
-		);
-		seed([
-			{
-				kind: "tile",
-				tileId: "files",
-				flex: 1,
-			},
-			{
-				kind: "stack",
-				direction: "column",
-				flex: 1,
-				children: [planTile, chatTile],
-			},
-		]);
-		renderBleed();
-
-		expect(bleed()).toStrictEqual(
-			{
-				bleeds: true,
-				endZero: false,
-			},
-		);
-		unregisterFiles();
-	});
-
-	it("zeroes the bleeding end when the chat is alone in line mode", () =>
-	{
-		renderBleed();
-
-		expect(bleed()).toStrictEqual(
-			{
-				bleeds: true,
-				endZero: true,
-			},
-		);
-	});
-
-	it("copies upstream's titlebar margins and drag-backdrop insets, and lets the line-mode tile show the bleed", () =>
+	it("spans the header and its ground across the unpadded panel, with no titlebar bleed", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		expect(
-			[
-				`${tile} { overflow: visible; }`,
-				`${header} { margin-inline-end: calc(-1 * var(--tiles-padding, 0px)); background: transparent; }`,
-				`${endZero} { margin-inline-end: 0; }`,
-				`${header}::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inset-inline-end: var(--tiles-padding, 0px); z-index: -1; background: var(--color-surface-2); }`,
-				`${endZero}::before { inset-inline-end: 0; }`,
-			].filter((rule) => !styles.includes(rule)),
-		).toStrictEqual([]);
+			{
+				missing: [
+					`${tile} { overflow: visible; }`,
+					`${header} { --session-header-end: var(--rail-row-lane, 0px); background: transparent; }`,
+					`${header}::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-surface-2); }`,
+				].filter((rule) => !styles.includes(rule)),
+				bleed: styles.includes("margin-inline-end: calc(-1 * var(--tiles-padding"),
+			},
+		).toStrictEqual(
+			{
+				missing: [],
+				bleed: false,
+			},
+		);
 	});
 
-	it("sizes the line-mode transcript and dock columns beside a docked rail with upstream O9's margins (live 2026-11-28: 500px at an 820px panel, 824px at 36/356 in a 1216px one)", () =>
+	it("sizes the line-mode transcript and dock columns beside a docked rail with upstream's 2026-12-19 column-start and O9's margins", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const rail = "[data-tiles-viewport] [data-session-rail-docked]";
 		expect(
 			[
-				`${rail} { --session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px)); --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) - var(--session-rail-measure) + var(--session-rail-g) ) / 2 ) ); --epitaxy-overlay-column-shift: calc( max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) - var(--session-rail-measure) + var(--session-rail-g) + var(--epitaxy-overlay-titlebar-shift) ) / 2 ) ) - var(--session-rail-column-start) ); }`,
-				`${rail} .chat-column, ${rail} .chat-dock-column { width: auto; max-width: none; margin-inline-start: max( 0px, calc(var(--session-rail-column-start) - var(--session-rail-g) - var(--scroll-gutter, 0px)) ); margin-inline-end: max( 0px, calc( max( calc(var(--session-rail-end) + var(--session-rail-w)), calc( 100cqw - var(--session-rail-column-start) - var(--session-rail-measure) - var(--session-rail-s) ) ) - var(--scroll-gutter, 0px) ) ); }`,
+				`${rail} { --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--session-rail-g), calc((100cqw - var(--session-rail-w) - var(--session-rail-measure)) / 2) ); --epitaxy-overlay-column-shift: calc( max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-w) - var(--session-rail-measure) + var(--epitaxy-overlay-titlebar-shift) ) / 2 ) ) - var(--session-rail-column-start) ); }`,
+				`${rail} .chat-column, ${rail} .chat-dock-column { width: auto; max-width: none; margin-inline-start: max( 0px, calc(var(--session-rail-column-start) - var(--session-rail-g) - var(--scroll-gutter, 0px)) ); margin-inline-end: max( 0px, calc( max( var(--session-rail-w), calc( 100cqw - var(--session-rail-column-start) - var(--session-rail-measure) - var(--session-rail-g) ) ) - var(--scroll-gutter, 0px) ) ); }`,
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);
 		expect(styles.includes(`${rail} { --session-rail-closed-end`)).toBe(false);

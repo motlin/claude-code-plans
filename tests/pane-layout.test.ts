@@ -9,8 +9,7 @@ import
 	type PaneLayoutState,
 	type StackNode,
 	type TileId,
-	chatGutters,
-	chatShellPadding,
+	chatBesidePane,
 	closePane,
 	collapsePane,
 	defaultPaneLayout,
@@ -2035,100 +2034,23 @@ describe("subagent pane focus persistence", () =>
 	});
 });
 
-describe("chatGutters and chatShellPadding (upstream cf53e1812 ne/Q/Z, shared-20 it)", () =>
+describe("chatBesidePane (upstream data-chat-beside-pane)", () =>
 {
 	it.each([
-		{
-			name: "[chat]",
-			root: stack("row", 1, [tile("chat", 1)]),
-			gutters:
-			{
-				start: undefined,
-				end: "bleed",
-			},
-			padding: "0px 0px 8px 0px",
-		},
-		{
-			name: "[chat, files]",
-			root: stack("row", 1, [tile("chat", 1), tile("files", 1)]),
-			gutters:
-			{
-				start: undefined,
-				end: "shave",
-			},
-			padding: "0px 0px 8px 0px",
-		},
-		{
-			name: "[files, chat]",
-			root: stack("row", 1, [tile("files", 1), tile("chat", 1)]),
-			gutters:
-			{
-				start: "shave",
-				end: "bleed",
-			},
-			padding: "0px 0px 8px 0px",
-		},
-		{
-			name: "[files, chat, changes]",
-			root: stack("row", 1, [tile("files", 1), tile("chat", 1), tile("changes", 1)]),
-			gutters:
-			{
-				start: "shave",
-				end: "shave",
-			},
-			padding: "0px 0px 8px 0px",
-		},
-		{
-			name: "[files, column[changes, chat]]",
-			root: stack("row", 1, [tile("files", 1), stack("column", 1, [tile("changes", 1), tile("chat", 1)])]),
-			gutters:
-			{
-				start: "shave",
-				end: undefined,
-			},
-			padding: "0px 8px 8px 0px",
-		},
-		{
-			name: "[files, column[chat, changes]]",
-			root: stack("row", 1, [tile("files", 1), stack("column", 1, [tile("chat", 1), tile("changes", 1)])]),
-			gutters:
-			{
-				start: "shave",
-				end: "bleed",
-			},
-			padding: "0px 0px 8px 0px",
-		},
-		{
-			name: "[column[chat, files], changes]",
-			root: stack("row", 1, [stack("column", 1, [tile("chat", 1), tile("files", 1)]), tile("changes", 1)]),
-			gutters:
-			{
-				start: undefined,
-				end: "shave",
-			},
-			padding: "0px 0px 8px 0px",
-		},
-	])("$name", ({root, gutters, padding}) =>
+		["[chat]", stack("row", 1, [tile("chat", 1)]), false],
+		["[chat, files]", stack("row", 1, [tile("chat", 1), tile("files", 1)]), true],
+		["[files, chat]", stack("row", 1, [tile("files", 1), tile("chat", 1)]), true],
+		["[files, chat, changes]", stack("row", 1, [tile("files", 1), tile("chat", 1), tile("changes", 1)]), true],
+		[
+			"[files, column[changes, chat]]",
+			stack("row", 1, [tile("files", 1), stack("column", 1, [tile("changes", 1), tile("chat", 1)])]),
+			true,
+		],
+		["column[files, chat]", stack("column", 1, [tile("files", 1), tile("chat", 1)]), false],
+		["column[chat, files]", stack("column", 1, [tile("chat", 1), tile("files", 1)]), false],
+	])("%s", (_name, root, beside) =>
 	{
-		const actual = chatGutters(root);
-		expect(
-			{
-				gutters: actual,
-				padding: chatShellPadding(actual),
-			},
-		).toStrictEqual(
-			{
-				gutters,
-				padding,
-			},
-		);
-	});
-
-	it("swaps start and end in RTL", () =>
-	{
-		expect(chatShellPadding(chatGutters(stack("row", 1, [tile("chat", 1), tile("files", 1)])), true)).toBe(
-			"0px 0px 8px 0px",
-		);
+		expect(chatBesidePane(root)).toBe(beside);
 	});
 });
 

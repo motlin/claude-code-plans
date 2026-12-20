@@ -30,9 +30,9 @@ import {PaneCrashBoundary} from "./pane-crash-boundary";
 import
 {
 	closePane,
-	chatGutters,
-	chatShellPadding,
+	chatBesidePane,
 	CHAT_OVERFLOW_MIN_PX,
+	CHAT_SHELL_PADDING,
 	collapsePane,
 	defaultPaneLayout,
 	expandPane,
@@ -99,11 +99,10 @@ import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-class
 import {PaneLayoutPopover} from "./pane-layout-popover";
 import
 {
-	ChatGutterContext,
+	ChatPanelContext,
 	PaneExpandToggleContext,
 	PaneHostContext,
-	chatGutterAttributes,
-	type ChatGutterAttributes,
+	type ChatPanelAttributes,
 	type PaneHostApi,
 } from "./pane-host-context";
 import {type PaneDefinition, usePaneDefinitions} from "./pane-registry";
@@ -1404,10 +1403,9 @@ function NodeView({
 	if (node.tileId === "chat")
 	{
 		const hidden = host.hidden.has("chat");
-		// Upstream's line-mode tile shell: 8px at the bottom, 8px on an end the chat touches without a gutter attribute,
-		// and flush at the start (live 2026-12-19), so the chat alone is `0 0 8 0` with its end bleeding. Not on a phone
-		// until a live 390px read shows upstream insets there.
-		const gutters = lineShell(host) ? chatGutters(host.flowRoot) : null;
+		// Upstream's line-mode tile shell (`Zy(8, !0)`): 8px at the bottom only, flush with the sidebar and the end edge
+		// in every layout. Not on a phone until a live 390px read shows upstream insets there.
+		const line = lineShell(host);
 		// Upstream's `.tiles-shell[data-tile-overflow-anchor]`: pinned to the chat's outer edge at the full slot
 		// width but never under 320px, so a narrower slot slides the shell under the neighbouring pane.
 		const anchor = leftEdgeTiles(host.flowRoot).has("chat") ? "left" : "right";
@@ -1429,37 +1427,37 @@ function NodeView({
 				aheadKey={aheadKey}
 				// Upstream's chat slot is the `tile-slot` container in every mode, so a phone-width slot still narrows the
 				// session outline's --chat-gutter to 16px.
-				className={`${slotClass} @container/tile-slot${gutters === null ? "" : " z-0"}`}
+				className={`${slotClass} @container/tile-slot${line ? " z-0" : ""}`}
 				style={
-					gutters === null
-						? style
-						:
+					line
+						?
 							{
 								...style,
 								"--tiles-padding": "8px",
 								"--tile-shell-ground": "var(--color-page)",
 								...(drawn === null ? {} : overlayShiftVars(drawn.reservePx)),
 							}
+						: style
 				}
 				hidden={hidden}
 				weight={node.flex}
 				shellClassName={
-					gutters === null
-						? "contents"
-						: `absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)]${
+					line
+						? `absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)]${
 								drawn === null ? "" : " tiles-under-overlay"
 							}`
+						: "contents"
 				}
 				shellStyle={
-					gutters === null
-						? undefined
-						:
+					line
+						?
 							{
 								[anchor]: 0,
-								padding: host.draft ? "0 0 8px" : chatShellPadding(gutters),
+								padding: CHAT_SHELL_PADDING,
 								"--tile-overflow-min": `${CHAT_OVERFLOW_MIN_PX}px`,
 								...reserve,
 							}
+						: undefined
 				}
 				{...(drawn === null
 					? {}
@@ -1467,13 +1465,12 @@ function NodeView({
 						{
 							"data-pane-overlay": "",
 						})}
-				{...(gutters === null
-					? {}
-					:
+				{...(line
+					?
 						{
 							overflowAnchor: anchor,
-						})}
-				{...chatGutterAttributes(gutters)}
+						}
+					: {})}
 			/>
 		);
 	}
@@ -1610,8 +1607,7 @@ function TileSlot({
 	overflowAnchor,
 	path,
 	...data
-}:
-{
+}: {
 	tileId: TileId;
 	host: InternalHost;
 	/** The slot's sibling ids at every level; when they change, the host is snapshotted and restored around the move. */
@@ -1632,7 +1628,7 @@ function TileSlot({
 	path: readonly number[];
 	"data-pane-expanded"?: boolean;
 	"data-pane-overlay"?: "";
-} & ChatGutterAttributes)
+})
 {
 	const {contentHosts} = host;
 	const edges = host.shellEdges.get(tileId);
@@ -1857,7 +1853,17 @@ function ChatTileContent({host, chat}: {host: InternalHost; chat: ReactNode})
 	const tiles = tileIdsOf(host.flowRoot).length;
 	const line = lineShell(host);
 	const root = host.flowRoot;
-	const attributes = useMemo(() => chatGutterAttributes(line ? chatGutters(root) : null), [line, root]);
+	const besidePane = line && chatBesidePane(root);
+	const attributes = useMemo<ChatPanelAttributes>(
+		() =>
+			besidePane
+				?
+					{
+						"data-chat-beside-pane": "",
+					}
+				: {},
+		[besidePane],
+	);
 	// Upstream `Fp` keeps the chat's drag handle in the chat, below the spacer the lifted header leaves.
 	const belowRow = host.under !== null && host.wideRow?.overChat === true;
 	return (
@@ -1869,7 +1875,7 @@ function ChatTileContent({host, chat}: {host: InternalHost; chat: ReactNode})
 				</div>
 			)}
 			<WideTitleRowContext.Provider value={host.wideRow}>
-				<ChatGutterContext.Provider value={attributes}>{chat}</ChatGutterContext.Provider>
+				<ChatPanelContext.Provider value={attributes}>{chat}</ChatPanelContext.Provider>
 			</WideTitleRowContext.Provider>
 		</>
 	);

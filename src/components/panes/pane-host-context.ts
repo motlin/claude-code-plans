@@ -1,6 +1,6 @@
 import {createContext, useContext} from "react";
 
-import type {ChatGutters, OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
+import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
 
 export interface PaneHostApi
 {
@@ -43,25 +43,16 @@ export function useOptionalPaneHost(): PaneHostApi | null
 	return useContext(PaneHostContext);
 }
 
-/** Upstream's `data-chat-gutter-*` attributes, present only for a gutter that is shaved or bleeds. */
-export interface ChatGutterAttributes
+/** Upstream's `data-chat-beside-pane` on `.epitaxy-chat-panel`, present while a line-mode tile sits beside the chat. */
+export interface ChatPanelAttributes
 {
-	"data-chat-gutter-start"?: NonNullable<ChatGutters["start"]>;
-	"data-chat-gutter-end"?: NonNullable<ChatGutters["end"]>;
+	"data-chat-beside-pane"?: "";
 }
 
-export function chatGutterAttributes(gutters: ChatGutters | null): ChatGutterAttributes
-{
-	const attributes: ChatGutterAttributes = {};
-	if (gutters?.start !== undefined) attributes["data-chat-gutter-start"] = gutters.start;
-	if (gutters?.end !== undefined) attributes["data-chat-gutter-end"] = gutters.end;
-	return attributes;
-}
+/** Provided by the chat tile, so the chat panel inside carries upstream's `.epitaxy-chat-panel` attributes. */
+export const ChatPanelContext = createContext<ChatPanelAttributes>({});
 
-/** Provided by the chat tile, so the chat panel inside mirrors its gutter attributes like upstream's `.epitaxy-chat-panel`. */
-export const ChatGutterContext = createContext<ChatGutterAttributes>({});
-
-export function useChatGutterAttributes(): ChatGutterAttributes
+export function useChatPanelAttributes(): ChatPanelAttributes
 {
-	return useContext(ChatGutterContext);
+	return useContext(ChatPanelContext);
 }

@@ -7,11 +7,12 @@ import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} f
 import {Tooltip, TooltipGroup} from "./ui/tooltip";
 import {ChapterTitleReveal} from "./reveal-text";
 
-// Upstream claude.ai/code's session outline (cf74bc599 `PO`/`FO`/`IO`), class for class, but for two local
-// conventions: `rounded-r4` is the token for upstream's 5px row radius, and the rail dash's scale transition is gated
-// with `motion-reduce:transition-none`, which upstream leaves ungated.
+// Upstream claude.ai/code's session outline (cf74bc599 `PO`/`FO`/`IO`), class for class, but for three local
+// conventions: `rounded-r4` is the token for upstream's 5px row radius, the rail dash's scale transition is gated
+// with `motion-reduce:transition-none`, which upstream leaves ungated, and the bleed-gutter clamp for a chat that is
+// not beside a pane applies only in line mode (inside `[data-tile-overflow-anchor]`) until card mode is checked live.
 const ROOT_CLASS =
-	"epitaxy-toc absolute top-[20px] bottom-[32px] start-0 z-[11] pointer-events-none [.epitaxy-chat-panel[data-chat-gutter-end=bleed]:not([data-chat-gutter-start])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_16px)_*_0.4_+_16px,32px))]";
+	"epitaxy-toc absolute top-[20px] bottom-[32px] start-0 z-[11] pointer-events-none [[data-tile-overflow-anchor]_.epitaxy-chat-panel:not([data-chat-beside-pane])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_16px)_*_0.4_+_16px,32px))]";
 const NAV_CLASS =
 	"relative h-full w-[var(--chat-gutter)] [.epitaxy-chat-panel_&]:[@container_tile-slot_(max-width:560px)]:[--chat-gutter:16px] focus-visible:outline-hidden focus-visible:shadow-focus";
 const RAIL_CLASS =

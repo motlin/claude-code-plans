@@ -9,7 +9,7 @@ import {useWideTitleRowOverChat} from "./panes/wide-title-row-context";
  * `var(--cds-dur-base)_var(--cds-ease-out)` is spelled out because local has neither var.
  */
 const CHAT_DROP_OVERLAY_CLASS =
-	"dframe-drop-overlay-badge inset-0 motion-safe:animate-[cds-fade-in_0.2s_cubic-bezier(0.165,0.84,0.44,1)] start-2 end-[calc(8px-var(--tiles-padding,0px))] [[data-chat-gutter-end]:not([data-pane-overlay])_&]:end-2 [[data-pane-overlay]_&]:end-[calc(8px-var(--epitaxy-overlay-titlebar-shift,0px))] -bottom-[var(--tiles-padding,0px)] my-2 rounded-[var(--df-radius-card,8px)] [[data-tile-overflow-anchor=left]_&]:mr-[max(0px,var(--tile-overflow-min,0px)_-_100cqw)] [[data-tile-overflow-anchor=right]_&]:ml-[max(0px,var(--tile-overflow-min,0px)_-_100cqw)]";
+	"dframe-drop-overlay-badge inset-0 motion-safe:animate-[cds-fade-in_0.2s_cubic-bezier(0.165,0.84,0.44,1)] start-2 end-2 [[data-pane-overlay]_&]:end-[calc(8px-var(--epitaxy-overlay-titlebar-shift,0px))] -bottom-[var(--tiles-padding,0px)] my-2 rounded-[var(--df-radius-card,8px)] [[data-tile-overflow-anchor=left]_&]:mr-[max(0px,var(--tile-overflow-min,0px)_-_100cqw)] [[data-tile-overflow-anchor=right]_&]:ml-[max(0px,var(--tile-overflow-min,0px)_-_100cqw)]";
 
 /** Upstream `uV`'s `overlayClassName` while the chat sits under the wide title row: the badge starts below the row. */
 const CHAT_DROP_OVERLAY_BELOW_ROW_CLASS = `${CHAT_DROP_OVERLAY_CLASS} top-[var(--wide-title-row-h,0px)]`;

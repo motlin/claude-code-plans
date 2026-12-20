@@ -223,20 +223,6 @@ const DEFAULT_CHANGES_SCOPE = "branch";
 
 const PaneLayoutStoreSchema = z.record(z.string(), PaneLayoutEntrySchema);
 
-export interface ChatGutters
-{
-	start: "shave" | undefined;
-	end: "bleed" | "shave" | undefined;
-}
-
-/** Upstream cf53e1812 `ne`: the top-right tile (row → last child, column → first child). */
-function topRightTile(node: LayoutNode): TileId
-{
-	if (node.kind === "tile") return node.tileId;
-	const child = node.direction === "row" ? node.children.at(-1) : node.children[0];
-	return child === undefined ? "chat" : topRightTile(child);
-}
-
 /**
  * Upstream cf53e1812 `Q` (side "start": row → first child) and `Z` (side
  * "end": row → last child); a column puts every child on both edges.
@@ -312,27 +298,19 @@ export function wideRowTopPadding(
 }
 
 /**
- * The chat's gutter attributes, from upstream cc43287c9:
- * `mt = Q(tree).has("chat") ? undefined : "shave"` and
- * `ht = ne(tree) === "chat" ? "bleed" : Z(tree).has("chat") ? undefined : "shave"`.
+ * Whether a tile sits beside the chat in the flow, so it does not span the row from edge to edge: upstream's
+ * `data-chat-beside-pane` on `.epitaxy-chat-panel`, which stops the session outline taking the bleed-gutter clamp.
  */
-export function chatGutters(root: StackNode): ChatGutters
+export function chatBesidePane(root: StackNode): boolean
 {
-	return {
-		start: edgeTiles(root, "start").has("chat") ? undefined : "shave",
-		end: topRightTile(root) === "chat" ? "bleed" : edgeTiles(root, "end").has("chat") ? undefined : "shave",
-	};
+	return !(edgeTiles(root, "start").has("chat") && edgeTiles(root, "end").has("chat"));
 }
 
 /**
- * The chat tile shell's padding: 8px at the bottom always, 8px at the end when the chat touches it without a gutter
- * attribute, and never at the start (live 2026-12-19: `.epitaxy-chat-panel` sits flush with the sidebar edge).
+ * Upstream shared-62 `Zy(8, !0)`, the only `--tiles-padding` setter (2026-12-19 crawl): the chat tile shell is padded
+ * 8px at the bottom and nowhere else, so it sits flush with the sidebar and the end edge in every layout.
  */
-export function chatShellPadding(gutters: ChatGutters, rtl = false): string
-{
-	const end = gutters.end === undefined ? 8 : 0;
-	return `0px ${rtl ? 0 : end}px 8px ${rtl ? end : 0}px`;
-}
+export const CHAT_SHELL_PADDING = "0px 0px 8px";
 
 export const PANE_LAYOUT_STORAGE_KEY = "ccb.paneLayout.v1";
 
