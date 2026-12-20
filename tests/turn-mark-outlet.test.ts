@@ -13,6 +13,7 @@ import
 	REOPEN_STREAK_MS,
 	REOPEN_WINDOW_MS,
 	markClaimHolds,
+	rowUnderPrompt,
 	TurnMarkOutletStore,
 	watchHomeLeftEmpty,
 } from "../src/lib/turn-mark-outlet";
@@ -42,6 +43,26 @@ describe("markedRowBelowTailSlot, as upstream's pf", () =>
 				),
 			),
 		).toStrictEqual(["card", "card", false, false, "plan", false, false, false]);
+	});
+
+	it("places the last row against the prompt as upstream's sm: the prompt now, the reply's first row while away", () =>
+	{
+		const cases = [
+			undefined,
+			{
+				isPrompt: true,
+				opensReply: false,
+			},
+			{
+				isPrompt: false,
+				opensReply: true,
+			},
+			{
+				isPrompt: false,
+				opensReply: false,
+			},
+		] as const;
+		expect(cases.map((last) => rowUnderPrompt(last))).toStrictEqual([undefined, "now", "whileRowAway", undefined]);
 	});
 
 	it("lets a card hold the tail only while the turn responds, as upstream's Vt gate", () =>

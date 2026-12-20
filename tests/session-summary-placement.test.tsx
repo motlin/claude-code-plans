@@ -2086,7 +2086,7 @@ describe("SessionPage dock composition", () =>
 					rowGapCollapses: true,
 					tailLeftEmpty: true,
 					tailClass:
-						"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
+						"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! epitaxy-tail-turn-box-while-row-away",
 					tailAfterBeforeCards: true,
 					planBoxMarked: true,
 				},

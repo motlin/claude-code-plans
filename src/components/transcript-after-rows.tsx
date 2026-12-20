@@ -1,5 +1,6 @@
 import type {KeyboardEvent, ReactNode, Ref} from "react";
 
+import type {RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 
 /** Upstream's sticky top (live 2026-12-19): 5px below the top fade. */
@@ -24,13 +25,21 @@ const PART_CLASS = `${CHAT_LIST_COLUMN_CLASS} w-full empty:hidden`;
  * Upstream `dh`: which `_underPrompt` rule (globals.css) sets --under-prompt on the tail while the busy line under a
  * card stands in for a row that sits right under the prompt: now, or while that row is carried away.
  */
-const UNDER_PROMPT_CLASS =
+const UNDER_PROMPT_CLASS: Readonly<Record<RowUnderPrompt, string>> =
 {
 	now: "epitaxy-tail-under-prompt",
 	whileRowAway: "epitaxy-tail-under-prompt-while-row-away",
-} as const;
+};
 
-export type RowByCardUnderPrompt = keyof typeof UNDER_PROMPT_CLASS;
+/**
+ * Upstream `bh`: which `_turnBoxUnderPrompt` rule (globals.css) starts the turn box gap-xs below a plan-carried row that
+ * sits right under the prompt: now, or while that row is carried away and its home is left empty.
+ */
+const TURN_BOX_UNDER_PROMPT_CLASS: Readonly<Record<RowUnderPrompt, string>> =
+{
+	now: "epitaxy-tail-turn-box-under-prompt",
+	whileRowAway: "epitaxy-tail-turn-box-while-row-away",
+};
 
 /** Upstream `Xt`: Home and End inside a card stay in the card instead of jumping the feed. */
 function stopHomeEnd(event: KeyboardEvent)
@@ -60,6 +69,7 @@ export function TranscriptAfterRows({
 	chrome,
 	afterChrome,
 	workingLineIsRow = false,
+	turnBoxUnderPrompt,
 	rowByCardUnderPrompt,
 	actionsOutletRef,
 }: {
@@ -68,19 +78,27 @@ export function TranscriptAfterRows({
 	turnBox?: ReactNode;
 	/** `undefined` draws no chrome; anything else, `null` included, draws the (possibly empty) chrome. */
 	chrome?: ReactNode;
-	/** Upstream's `afterChrome`: drawn below the chrome, where --after-tail-gap tells it whether the chrome shows. */
+	/**
+	 * Upstream's `afterChrome`: drawn below the chrome, where --after-tail-gap tells it whether the chrome shows. Its only
+	 * upstream filler is the `code-under-reply-banner-v1` offer (placement `code-under-reply`, zone `code.nextStep`), a
+	 * server-targeted suggestion with no local source, so the session page passes nothing here.
+	 */
 	afterChrome?: ReactNode;
 	/** Upstream `workingLineIsRow`: the working line is a transcript row, so the tail takes `_rowOverhang`. */
 	workingLineIsRow?: boolean;
-	rowByCardUnderPrompt?: RowByCardUnderPrompt | undefined;
+	/** Upstream `turnBoxUnderPrompt`: set only while the plan box carries the marked row. */
+	turnBoxUnderPrompt?: RowUnderPrompt | undefined;
+	/** Upstream `rowByCardUnderPrompt`: set only while the busy line sits under a card holding the tail. */
+	rowByCardUnderPrompt?: RowUnderPrompt | undefined;
 	actionsOutletRef?: Ref<HTMLDivElement>;
 })
 {
 	if (beforeCards == null && cards == null && turnBox == null && chrome === undefined && afterChrome == null)
 		return null;
 	const tailClass = [
-		"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
+		"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]!",
 		workingLineIsRow ? "epitaxy-tail-row-overhang" : null,
+		turnBoxUnderPrompt === undefined ? null : TURN_BOX_UNDER_PROMPT_CLASS[turnBoxUnderPrompt],
 		rowByCardUnderPrompt === undefined ? null : UNDER_PROMPT_CLASS[rowByCardUnderPrompt],
 	]
 		.filter((part) => part !== null)
@@ -103,7 +121,7 @@ export function TranscriptAfterRows({
 			>
 				{beforeCards}
 			</div>
-			{/* Upstream's tail: a turn box below a row left empty by a carried turn mark starts gap-xs below it; while the
+			{/* Upstream's tail: a turn box below a plan-carried row that sat under the prompt starts gap-xs below it; while the
 			    last row's actions show, --tail-actions is 1 (globals.css) for the idle line's and the row's overhangs */}
 			<div data-transcript-tail="" className={tailClass}>
 				<div

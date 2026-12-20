@@ -132,6 +132,7 @@ import {MessageQuoteTiles} from "./message-excerpt-tiles";
 import {defined} from "../lib/defined";
 import {narrationProse} from "../lib/thinking-narration";
 import {messageHeading, messageSearchText, messageText} from "../lib/transcript-action-targets";
+import {rowUnderPrompt, type RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {WaitingPickupStatus, WaitingUserTurn} from "./waiting-user-turn";
 import {usePickupSettling} from "../lib/pickup-settling";
 import {assistantTurnDetails, userTurnDetails} from "../lib/turn-metadata";
@@ -342,6 +343,8 @@ export interface SessionChatProps
 	 * so the card stays live rather than a snapshot. Without it only the command's user row is drawn.
 	 */
 	renderClientRowCard?: ((row: ClientRow) => React.ReactNode) | undefined;
+	/** Hears where the last row sits against the prompt (upstream `sm`), for the tail's under-prompt rules. */
+	onLastRowUnderPrompt?: ((under: RowUnderPrompt | undefined) => void) | undefined;
 }
 
 const NO_REWIND_CUTS: ReadonlyMap<string, readonly TranscriptCut[]> = new Map();
@@ -989,6 +992,7 @@ export const SessionChat = React.memo(function SessionChat({
 	rewoundUuids = NO_REWOUND_UUIDS,
 	workflowRuns = NO_WORKFLOW_RUNS,
 	renderClientRowCard,
+	onLastRowUnderPrompt,
 }: SessionChatProps)
 {
 	const measurementKey = JSON.stringify([
@@ -1363,6 +1367,7 @@ export const SessionChat = React.memo(function SessionChat({
 																rewoundUuids={rewoundUuids}
 																clientRows={clientRows}
 																renderClientRowCard={renderClientRowCard}
+																onLastRowUnderPrompt={onLastRowUnderPrompt}
 															/>
 															{sessionLive && (
 																<WaitingPickupStatus
@@ -5464,6 +5469,7 @@ function SessionLineList({
 	rewoundUuids,
 	clientRows,
 	renderClientRowCard,
+	onLastRowUnderPrompt,
 	...renderProps
 }: LineRenderProps &
 {
@@ -5477,6 +5483,7 @@ function SessionLineList({
 	rewoundUuids: ReadonlySet<string>;
 	clientRows: readonly ClientRow[];
 	renderClientRowCard: ((row: ClientRow) => React.ReactNode) | undefined;
+	onLastRowUnderPrompt: ((under: RowUnderPrompt | undefined) => void) | undefined;
 })
 {
 	const verbose = useContext(TranscriptModeContext) === "verbose";
@@ -5534,6 +5541,11 @@ function SessionLineList({
 		clientRows,
 		renderClientRowCard,
 	);
+	const lastRowUnderPrompt = rowUnderPrompt(entries.at(-1));
+	useEffect(() =>
+	{
+		onLastRowUnderPrompt?.(lastRowUnderPrompt);
+	}, [onLastRowUnderPrompt, lastRowUnderPrompt]);
 	const [mermaidSources] = useState(createMermaidSourceStore);
 	const mermaidSourcesVersion = useSyncExternalStore(
 		mermaidSources.subscribe,

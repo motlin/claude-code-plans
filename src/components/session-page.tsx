@@ -345,7 +345,7 @@ import {TranscriptAfterRows} from "./transcript-after-rows";
 import {TailActionsOutletContext} from "./tail-actions-context";
 import {createTailActionsOutlet} from "../lib/tail-actions-outlet";
 import {useTurnMarkStore} from "./turn-mark-context";
-import {cardHoldsTranscriptTail, markedRowBelowTailSlot} from "../lib/turn-mark-outlet";
+import {cardHoldsTranscriptTail, markedRowBelowTailSlot, type RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {usePlanExitHold} from "../lib/plan-exit-hold";
 import {planHoldsLoader, runningAgentLaunchIds, turnPlanBox, turnPlanState} from "../lib/turn-plan-box";
 import {useSessionMentionProvider} from "../hooks/use-session-mention-provider";
@@ -2741,6 +2741,8 @@ function SessionView({
 			status: workingMarkerState.status,
 		},
 	);
+	// Upstream `sm`, reported by the transcript: where its last row sits against the prompt.
+	const [lastRowUnderPrompt, setLastRowUnderPrompt] = useState<RowUnderPrompt | undefined>(undefined);
 	const markedRow = markedRowBelowTailSlot(
 		{
 			cardHoldsTail,
@@ -2794,8 +2796,10 @@ function SessionView({
 		[headPlanCard, inlinePlanId, dockedPlan],
 	);
 	// Upstream `mn`: the busy line under a card that holds the tail claims the card's top gap, which `rowByCardUnderPrompt`
-	// widens when the carried row sat right under the prompt.
+	// widens when the last row sits right under the prompt (upstream `sm`).
 	const busyLineUnderCard = lineBelowTailSlot && markedRow === "card";
+	// The transcript reports `sm` only while a rule reads it, so live appends don't re-render the page.
+	const readsRowUnderPrompt = markedRow === "plan" || busyLineUnderCard;
 	const lineChrome = lineAfterTranscript ? (
 		lineBelowTailSlot ? (
 			<TailOwnRow hug={busyLineUnderCard ? BUSY_LINE_UNDER_CARD_CLASS : undefined}>
@@ -3586,6 +3590,11 @@ function SessionView({
 																										renderClientRowCard={
 																											renderClientRowCard
 																										}
+																										onLastRowUnderPrompt={
+																											readsRowUnderPrompt
+																												? setLastRowUnderPrompt
+																												: undefined
+																										}
 																									/>
 																								</PeerSendersProvider>
 																							</TranscriptRevisionContext.Provider>
@@ -3892,7 +3901,12 @@ function SessionView({
 												actionsOutletRef={tailActions.set}
 												chrome={tailChrome}
 												workingLineIsRow={transcriptTail !== null}
-												rowByCardUnderPrompt={busyLineUnderCard ? "whileRowAway" : undefined}
+												turnBoxUnderPrompt={
+													markedRow === "plan" ? lastRowUnderPrompt : undefined
+												}
+												rowByCardUnderPrompt={
+													busyLineUnderCard ? lastRowUnderPrompt : undefined
+												}
 											/>
 											{/* Upstream's trailing spacer carries the bottom padding that clears its floating composer; the
 											    local dock is laid out below the feed, so it reserves nothing */}

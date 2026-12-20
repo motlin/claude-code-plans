@@ -50,6 +50,28 @@ export function markedRowBelowTailSlot({
 	return planHoldsLoader && !heldRedialReported ? "plan" : false;
 }
 
+/** Upstream `sm`'s answer: the tail stands in for a row right under the prompt, now or while that row is carried away. */
+export type RowUnderPrompt = "now" | "whileRowAway";
+
+/**
+ * Upstream `sm`: where the transcript's last row sits against the prompt. A prompt itself is under it "now"; the first
+ * row of the prompt's reply (upstream's "reply" row gap) is under it "whileRowAway"; any later row is not.
+ */
+export function rowUnderPrompt(
+	last:
+		| Readonly<
+		  {
+				isPrompt: boolean;
+				opensReply: boolean;
+		  }>
+		| undefined,
+): RowUnderPrompt | undefined
+{
+	if (last === undefined) return undefined;
+	if (last.isPrompt) return "now";
+	return last.opensReply ? "whileRowAway" : undefined;
+}
+
 /** Upstream `vf`: run `tell` on the next frame or after 250ms, whichever comes first; returns a canceller. */
 function lateNotice(el: Element, tell: () => void): () => void
 {

@@ -5349,6 +5349,14 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--under-prompt: 1;
 }
 
+/* Upstream's `_turnBoxUnderPrompt` / `_turnBoxWhileRowAway`: with no before-cards, a turn box below a plan-carried row
+   that sat right under the prompt starts gap-xs below it. */
+[data-transcript-before-cards]:empty + .epitaxy-tail-turn-box-under-prompt [data-turn-box],
+[data-transcript-before-cards]:empty + .epitaxy-tail-turn-box-while-row-away[data-row-left-empty] [data-turn-box]
+{
+	margin-top: var(--cds-gap-xs) !important;
+}
+
 /* Upstream's `_strip` (the tail chrome): an own row after the first is no longer under the prompt, and what follows the
    chrome learns through --after-tail-gap whether the chrome shows, and whether it holds a button. */
 .epitaxy-tail-strip > [data-code-own-row]:not(:first-child)

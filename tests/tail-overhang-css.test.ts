@@ -15,7 +15,7 @@ function atRule(prelude: string): string
 	return open === -1 ? "" : css.slice(open, blockEnd(css, open) + 1);
 }
 
-describe("tail overhang (upstream e8h5q _actionsShown / _lineOverhang / _rowOverhang / _underPrompt / _strip)", () =>
+describe("tail overhang (upstream e8h5q _actionsShown / _lineOverhang / _rowOverhang / _underPrompt / _turnBoxUnderPrompt / _strip)", () =>
 {
 	it("sets --tail-actions under shown actions and pulls the idle line and the working row up by upstream's calcs", () =>
 	{
@@ -31,6 +31,10 @@ describe("tail overhang (upstream e8h5q _actionsShown / _lineOverhang / _rowOver
 				underPrompt: ruleDeclarations(
 					css,
 					"[data-transcript-before-cards]:empty + .epitaxy-tail-under-prompt, [data-transcript-before-cards]:empty + .epitaxy-tail-under-prompt-while-row-away[data-row-left-empty]",
+				),
+				turnBoxUnderPrompt: ruleDeclarations(
+					css,
+					"[data-transcript-before-cards]:empty + .epitaxy-tail-turn-box-under-prompt [data-turn-box], [data-transcript-before-cards]:empty + .epitaxy-tail-turn-box-while-row-away[data-row-left-empty] [data-turn-box]",
 				),
 				laterOwnRow: ruleDeclarations(css, ".epitaxy-tail-strip > [data-code-own-row]:not(:first-child)"),
 				afterTail: ruleDeclarations(css, ".epitaxy-tail-strip:not(:empty) + [data-transcript-after-tail]"),
@@ -57,6 +61,10 @@ describe("tail overhang (upstream e8h5q _actionsShown / _lineOverhang / _rowOver
 				underPrompt:
 				{
 					"--under-prompt": "1",
+				},
+				turnBoxUnderPrompt:
+				{
+					"margin-top": "var(--cds-gap-xs) !important",
 				},
 				laterOwnRow:
 				{

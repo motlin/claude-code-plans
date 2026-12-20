@@ -73,7 +73,7 @@ describe("TranscriptAfterRows", () =>
 					},
 					{
 						"data-transcript-tail": "",
-						class: "epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
+						class: "epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]!",
 					},
 				],
 				column: [
@@ -231,8 +231,7 @@ describe("TranscriptAfterRows", () =>
 			/>,
 		);
 		const tail = container.querySelector("[data-transcript-tail]");
-		const base =
-			"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs";
+		const base = "epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]!";
 		const shown =
 		{
 			tail: tail?.className,
@@ -242,10 +241,16 @@ describe("TranscriptAfterRows", () =>
 				.map((child) => [attributes(child), child.innerHTML]),
 		};
 		rerender(<TranscriptAfterRows chrome={null} rowByCardUnderPrompt="whileRowAway" />);
+		const whileRowAway = container.querySelector("[data-transcript-tail]")?.className;
+		rerender(<TranscriptAfterRows chrome={null} turnBoxUnderPrompt="now" />);
+		const turnBoxNow = container.querySelector("[data-transcript-tail]")?.className;
+		rerender(<TranscriptAfterRows chrome={null} turnBoxUnderPrompt="whileRowAway" />);
 		expect(
 			{
 				shown,
-				whileRowAway: container.querySelector("[data-transcript-tail]")?.className,
+				whileRowAway,
+				turnBoxNow,
+				turnBoxWhileRowAway: container.querySelector("[data-transcript-tail]")?.className,
 			},
 		).toStrictEqual(
 			{
@@ -272,6 +277,8 @@ describe("TranscriptAfterRows", () =>
 					],
 				},
 				whileRowAway: `${base} epitaxy-tail-under-prompt-while-row-away`,
+				turnBoxNow: `${base} epitaxy-tail-turn-box-under-prompt`,
+				turnBoxWhileRowAway: `${base} epitaxy-tail-turn-box-while-row-away`,
 			},
 		);
 	});
