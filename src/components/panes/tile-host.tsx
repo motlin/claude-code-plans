@@ -1453,7 +1453,7 @@ function NodeView({
 						:
 							{
 								[anchor]: 0,
-								padding: host.draft ? 0 : chatShellPadding(gutters),
+								padding: host.draft ? "0 0 8px" : chatShellPadding(gutters),
 								"--tile-overflow-min": `${CHAT_OVERFLOW_MIN_PX}px`,
 								...reserve,
 							}

@@ -221,7 +221,7 @@ describe("HomeLanding", () =>
 				tileHosts: [...document.querySelectorAll("[data-tile-host]")].map((host) =>
 					host.getAttribute("data-tile-host"),
 				),
-				// The home keeps its own spacing: the draft's shell adds none of the session chat's line-mode inset.
+				// Upstream's bare /code chat shell measures padding 0 0 8px: bottom only, none of the session chat's line-mode inset.
 				shellPadding: chatHost?.parentElement?.style.padding,
 				promptInChatTile: chatHost?.contains(
 					screen.getByRole(
@@ -273,7 +273,7 @@ describe("HomeLanding", () =>
 			{
 				viewports: 1,
 				tileHosts: ["chat"],
-				shellPadding: "0px",
+				shellPadding: "0px 0px 8px",
 				promptInChatTile: true,
 				headingInChatTile: true,
 				title: "New session",
