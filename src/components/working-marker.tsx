@@ -32,18 +32,12 @@ import {ShimmerText} from "./shimmer-text";
 import {workingLineActivity} from "../lib/working-mark-activity";
 import {WorkingMark} from "./working-mark";
 import {TurnStatusMarkSlot} from "./turn-status-mark-slot";
-import
-{
-	TURN_STATUS_ROW_GEOMETRY,
-	TURN_STATUS_ROW_MARKED_MOTION,
-	TURN_STATUS_ROW_PAD_Y,
-	TURN_STATUS_ROW_STYLE,
-} from "./turn-status-row-geometry";
+import {TURN_STATUS_ROW_GEOMETRY} from "./turn-status-row-geometry";
 
 const NEEDS_INPUT_LABEL = "Needs your input";
 
-/** Upstream `gR` for the marked busy/blocked row: sD, items-center, gr, qe, the margin ease and the inset focus ring. */
-const WORKING_ROW_CLASS = `flex min-w-0 gap-xs text-start font-sans text-body font-normal items-center ${TURN_STATUS_ROW_PAD_Y} ${TURN_STATUS_ROW_GEOMETRY} ${TURN_STATUS_ROW_MARKED_MOTION} rounded outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] focus-visible:outline-hidden`;
+/** Upstream `gR` for the marked busy/blocked row: sD, items-center, .cds-row-line and the inset focus ring. */
+const WORKING_ROW_CLASS = `flex min-w-0 gap-xs text-start font-sans text-body font-normal items-center ${TURN_STATUS_ROW_GEOMETRY} rounded outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] focus-visible:outline-hidden`;
 
 /** Upstream `q6`'s `Dg(word, 650, …, epoch)`: a shown phase word holds this long before it changes. */
 const PHASE_WORD_HOLD_MS = 650;
@@ -66,7 +60,7 @@ function BlockedStatus({
 			title={NEEDS_INPUT_LABEL}
 			className="group/status flex w-full min-w-0 flex-col"
 		>
-			<div tabIndex={-1} className={WORKING_ROW_CLASS} style={TURN_STATUS_ROW_STYLE}>
+			<div tabIndex={-1} className={WORKING_ROW_CLASS}>
 				<TurnStatusMarkSlot motion="busy">
 					<WorkingMark activity="blocked" animated={!reduceMotion} />
 				</TurnStatusMarkSlot>
@@ -358,7 +352,6 @@ export function WorkingMarker({
 						data-cds-row=""
 						tabIndex={-1}
 						className={WORKING_ROW_CLASS}
-						style={TURN_STATUS_ROW_STYLE}
 					>
 						<TurnStatusMarkSlot motion="busy">
 							<WorkingMark

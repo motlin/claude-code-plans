@@ -122,9 +122,6 @@ import
 	TURN_STATUS_ROW_CHEVRON_ANCHOR,
 	TURN_STATUS_ROW_FOCUS_RING,
 	TURN_STATUS_ROW_GEOMETRY,
-	TURN_STATUS_ROW_MARKED_MOTION,
-	TURN_STATUS_ROW_PAD_Y,
-	TURN_STATUS_ROW_STYLE,
 	TURN_STATUS_STEP_ROW_FOCUS,
 } from "./turn-status-row-geometry";
 import {TurnStatusBodyPanel} from "./turn-status-body-panel";
@@ -2443,8 +2440,7 @@ function BackgroundNoticeRow({
 					data-record-index={notice.lineIndex}
 					data-background-notice=""
 					{...rowTitle}
-					className={`group/tool flex min-w-0 items-center gap-1.5 text-body text-start cursor-pointer ${TURN_STATUS_ROW_GEOMETRY} ${TURN_STATUS_STEP_ROW_FOCUS}`}
-					style={TURN_STATUS_ROW_STYLE}
+					className={`group/tool flex min-w-0 items-center gap-1.5 text-body text-start cursor-pointer ${TURN_STATUS_ROW_GEOMETRY} py-0 ${TURN_STATUS_STEP_ROW_FOCUS}`}
 					onClick={() =>
 					{
 						opener.open(
@@ -6234,7 +6230,6 @@ function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][num
 				hideCaret
 				data-cds-row=""
 				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
-				style={TURN_STATUS_ROW_STYLE}
 			>
 				<span
 					ref={rowCut}
@@ -6275,7 +6270,6 @@ function StopHookMarker({line}: {line: MessageSessionLine})
 				}}
 				data-cds-row=""
 				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
-				style={TURN_STATUS_ROW_STYLE}
 			>
 				<span
 					ref={rowCut}
@@ -6457,12 +6451,7 @@ function CompactedSessionStatus({
 		return (
 			<TurnStatusFrame leading={false}>
 				<div data-turn-status="" data-find-omitted="" className={TURN_STATUS_CLASS}>
-					<div
-						data-turn-status-marker=""
-						data-cds-row=""
-						className={`flex ${TURN_STATUS_ROW_LAYOUT}`}
-						style={TURN_STATUS_ROW_STYLE}
-					>
+					<div data-turn-status-marker="" data-cds-row="" className={`flex ${TURN_STATUS_ROW_LAYOUT}`}>
 						<span ref={rowCut} className="text-body min-w-0 truncate text-ink-muted">
 							{label}
 						</span>
@@ -6484,7 +6473,6 @@ function CompactedSessionStatus({
 					}}
 					data-cds-row=""
 					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
-					style={TURN_STATUS_ROW_STYLE}
 				>
 					<span
 						ref={rowCut}
@@ -6535,12 +6523,7 @@ function RewindMarker({
 		return (
 			<TurnStatusFrame leading={false}>
 				<div data-turn-status="" data-testid="rewind-marker" data-find-omitted="" className={TURN_STATUS_CLASS}>
-					<div
-						data-turn-status-marker=""
-						data-cds-row=""
-						className={`flex ${TURN_STATUS_ROW_LAYOUT}`}
-						style={TURN_STATUS_ROW_STYLE}
-					>
+					<div data-turn-status-marker="" data-cds-row="" className={`flex ${TURN_STATUS_ROW_LAYOUT}`}>
 						<span ref={rowCut} className="text-body min-w-0 truncate text-ink-muted">
 							{placement.label}
 						</span>
@@ -6561,7 +6544,6 @@ function RewindMarker({
 					}}
 					data-cds-row=""
 					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
-					style={TURN_STATUS_ROW_STYLE}
 				>
 					<span
 						ref={rowCut}
@@ -8161,7 +8143,7 @@ function TurnStatusFrame({leading, children}: {leading: boolean; children: React
 }
 
 /** Upstream's TurnStatus row on the `qe` geometry, its height from --cds-h-control (24 / 28 / 32). */
-const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY} ${TURN_STATUS_ROW_PAD_Y}`;
+const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
 
 /** A meta-split group header: the row rings while its toggle (a direct child) has keyboard focus. */
 const SPLIT_ROW_FOCUS =
@@ -9146,7 +9128,6 @@ function ToolCallRow({
 						}
 					}}
 					className={`relative group/tool flex items-center ${isCompletedPaneAgent && !nested ? `${TURN_STATUS_ROW_LAYOUT} gap-1.5` : "max-w-full self-start py-0 gap-g5"} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
-					style={isCompletedPaneAgent && !nested ? TURN_STATUS_ROW_STYLE : undefined}
 				>
 					{rowLabel}
 				</div>
@@ -9227,7 +9208,6 @@ function ToolCallRow({
 							);
 						}}
 						className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-start font-sans text-body font-normal cursor-pointer select-none border-0 bg-transparent ${TURN_STATUS_ROW_FOCUS_RING}`}
-						style={TURN_STATUS_ROW_STYLE}
 					>
 						{rowLabel}
 					</button>
@@ -9318,8 +9298,7 @@ function ToolCallRow({
 						toggleExpanded();
 					}
 				}}
-				className={`relative group/tool flex items-center ${disclosureLayout} gap-g5 text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}${isTurnStatus ? " comfortable:gap-g6" : ""}${runningRow && markedRow ? ` ${TURN_STATUS_ROW_MARKED_MOTION}` : ""}`}
-				style={isTurnStatus ? TURN_STATUS_ROW_STYLE : undefined}
+				className={`relative group/tool flex items-center ${disclosureLayout} gap-g5 text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}${isTurnStatus ? " comfortable:gap-g6" : ""}`}
 			>
 				{rowLabel}
 				<span className={chevronClass}>
@@ -9621,12 +9600,10 @@ function ToolCallSummary({
 	const paneHost = useOptionalPaneHost();
 	const statMayLink = !busy && pendingCall === undefined;
 	const split = fileMeta !== undefined || (statMayLink && paneHost !== null && hasDiffStats(summary));
-	const markedMotion = !split && marked && !hasGroupMedia;
 	// The row is the toggle itself unless a meta slot or the stat link splits them; the row then paints the ring
 	// while its toggle has keyboard focus, as upstream's stretched toggle `::after` does.
 	const rowFocus = split ? SPLIT_ROW_FOCUS : TURN_STATUS_ROW_FOCUS_RING;
 	const rowClass = `relative group/tool flex items-center ${hasGroupMedia ? "max-w-full min-w-0" : summaryLayout} gap-g1 text-left cursor-pointer ${rowFocus}`;
-	const rowStyle = hasGroupMedia ? undefined : TURN_STATUS_ROW_STYLE;
 	let labelledBy = `${statusId}-label`;
 	if (busy)
 		labelledBy =
@@ -9699,9 +9676,8 @@ function ToolCallSummary({
 			className={
 				split
 					? "flex shrink-0 items-center gap-g1 cursor-pointer outline-none hide-focus-ring focus-visible:outline-hidden"
-					: `${rowClass}${markedMotion ? ` ${TURN_STATUS_ROW_MARKED_MOTION}` : ""}`
+					: rowClass
 			}
-			style={split ? undefined : rowStyle}
 		>
 			{!split && labelSpan}
 			{!split && stat}
@@ -9722,7 +9698,6 @@ function ToolCallSummary({
 				toggleExpanded();
 			}}
 			className={rowClass}
-			style={rowStyle}
 		>
 			{fileMeta === undefined ? (
 				labelSpan
@@ -9757,7 +9732,7 @@ function ToolCallSummary({
 				<>
 					{hasGroupMedia ? (
 						// The thumbnails are buttons of their own, so they sit beside the toggle in the row, as upstream's do.
-						<div className={`flex items-center gap-g1 ${summaryLayout}`} style={TURN_STATUS_ROW_STYLE}>
+						<div className={`flex items-center gap-g1 ${summaryLayout}`}>
 							{header}
 							<RowMedia calls={calls} />
 						</div>

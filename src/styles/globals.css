@@ -4854,6 +4854,20 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	margin-right: calc(--value(--cds-pad-*) * -1);
 }
 
+/* Upstream .cds-row-line (live CSSOM 2026-12-19): a TurnStatus row (TURN_STATUS_ROW_GEOMETRY) pads its line box out
+   to the control height and pulls its pad-xs padding back out of its margins, so its label sits on the AssistantMessage
+   text inset and the row ends at its text stop. */
+@layer components
+{
+	.cds-row-line
+	{
+		--cds-outset-x: var(--cds-pad-xs);
+		padding-block: calc((var(--cds-h-control) - 1lh) / 2);
+		margin-inline-start: calc(var(--cds-assistant-message-text-inset, 0px) - var(--cds-outset-x));
+		margin-inline-end: calc(var(--cds-assistant-message-text-stop, 0px) - var(--cds-outset-x));
+	}
+}
+
 /* Upstream .w-stretch: TurnStatus rows fill their column less their own inset/stop margins. */
 @utility w-stretch
 {

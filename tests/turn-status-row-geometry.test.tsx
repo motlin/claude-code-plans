@@ -158,16 +158,14 @@ describe("assistant transcript rows are upstream's AssistantMessage (turn-status
 	});
 });
 
-describe("TurnStatus rows take upstream's qe geometry (turn-status-row-hang-geometry T2)", () =>
+describe("TurnStatus rows take upstream's .cds-row-line geometry (turn-status-row-hang-geometry live check)", () =>
 {
-	it("exports upstream's qe row geometry classes", () =>
+	it("exports the cds-row-line row geometry classes", () =>
 	{
-		expect(TURN_STATUS_ROW_GEOMETRY).toBe(
-			"w-stretch px-xs ms-[calc(var(--cds-assistant-message-text-inset,0px)_-_var(--cds-outset-x,0px)_-_var(--cds-turn-status-hang,0px))] me-[calc(var(--cds-assistant-message-text-stop,0px)_-_var(--cds-outset-x,0px))]",
-		);
+		expect(TURN_STATUS_ROW_GEOMETRY).toBe("cds-row-line w-stretch px-xs");
 	});
 
-	it("gives a done row the geometry, the JG outset style and no margin transition", () =>
+	it("gives a done row the cds-row-line class, no style attribute and no margin transition", () =>
 	{
 		const row = toolRow(renderRecords([PROMPT, BASH_CALL, BASH_RESULT]));
 		const classes = row.className.split(" ");
@@ -177,21 +175,23 @@ describe("TurnStatus rows take upstream's qe geometry (turn-status-row-hang-geom
 				geometry: TURN_STATUS_ROW_GEOMETRY.split(" ").every((name) => classes.includes(name)),
 				fixedEnd: classes.includes("me-[52px]"),
 				fixedPad: classes.includes("px-1") || classes.includes("comfortable:px-1.5"),
-				outset: row.style.getPropertyValue("--cds-outset-x"),
-				transition: classes.includes("transition-[margin-inline-start]"),
+				style: row.getAttribute("style"),
+				transition: row.className.includes("transition-[margin-inline-start]"),
+				hang: row.className.includes("turn-status-hang"),
 			},
 		).toStrictEqual(
 			{
 				geometry: true,
 				fixedEnd: false,
 				fixedPad: false,
-				outset: "var(--cds-pad-xs)",
+				style: null,
 				transition: false,
+				hang: false,
 			},
 		);
 	});
 
-	it("animates a running (marked) row's start margin like upstream's busy row", () =>
+	it("gives a running (marked) row the cds-row-line class with no style and no margin ease, as upstream's busy row computes transition all 0s", () =>
 	{
 		const row = toolRow(renderRecords([PROMPT, BASH_CALL]));
 		const classes = row.className.split(" ");
@@ -199,19 +199,16 @@ describe("TurnStatus rows take upstream's qe geometry (turn-status-row-hang-geom
 		expect(
 			{
 				geometry: TURN_STATUS_ROW_GEOMETRY.split(" ").every((name) => classes.includes(name)),
-				outset: row.style.getPropertyValue("--cds-outset-x"),
-				transition: [
-					"transition-[margin-inline-start]",
-					"duration-200",
-					"ease-out",
-					"motion-reduce:transition-none",
-				].map((name) => classes.includes(name)),
+				style: row.getAttribute("style"),
+				transition: row.className.includes("transition-[margin-inline-start]"),
+				hang: row.className.includes("turn-status-hang"),
 			},
 		).toStrictEqual(
 			{
 				geometry: true,
-				outset: "var(--cds-pad-xs)",
-				transition: [true, true, true, true],
+				style: null,
+				transition: false,
+				hang: false,
 			},
 		);
 	});

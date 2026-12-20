@@ -4196,15 +4196,14 @@ function groupedBashRecords(second: "ok" | "error" | "pending"): unknown[]
 	];
 }
 
-const STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY} py-[calc((var(--cds-h-control)_-_1lh)_/_2)]`;
-const MARKED_ROW_MOTION = "transition-[margin-inline-start] duration-200 ease-out motion-reduce:transition-none";
+const STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
 /** Upstream's TurnStatus row ring: a 1px inset --cds-fill-accent hairline in the row's density radius, kept as a transparent outline under forced colors. */
 const ROW_FOCUS =
 	"rounded relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]";
 
 describe("SessionChat grouped header height", () =>
 {
-	it("gives failed and running grouped headers the completed header's 24px padded row, easing the running one's start margin, as upstream does", () =>
+	it("gives failed and running grouped headers the completed header's 24px padded row with no start-margin ease, as upstream does", () =>
 	{
 		expect(
 			{
@@ -4216,7 +4215,7 @@ describe("SessionChat grouped header height", () =>
 			{
 				completed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
 				failed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
-				running: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS} ${MARKED_ROW_MOTION}`,
+				running: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
 			},
 		);
 	});
@@ -4244,7 +4243,7 @@ describe("SessionChat standalone status row layout", () =>
 	const rowClass = (focus: string) =>
 		`relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g5 text-left cursor-pointer ${focus} comfortable:gap-g6`;
 
-	it("draws failed and running standalone rows in the completed row's 24px padded layout, easing the running one's start margin, as upstream does", () =>
+	it("draws failed and running standalone rows in the completed row's 24px padded layout with no start-margin ease, as upstream does", () =>
 	{
 		const pending = toolResultRecords(bash, "").slice(0, 1);
 
@@ -4269,7 +4268,7 @@ describe("SessionChat standalone status row layout", () =>
 				running:
 				{
 					marker: true,
-					className: `${rowClass(ROW_FOCUS)} ${MARKED_ROW_MOTION}`,
+					className: rowClass(ROW_FOCUS),
 				},
 			},
 		);

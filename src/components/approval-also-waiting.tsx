@@ -4,7 +4,6 @@ import type {ApprovalPresentation} from "../lib/approval-presentation";
 import type {QueuedApproval} from "../lib/approval-queue";
 import {runningToolLabel, runningToolLabelText} from "../lib/tool-labels";
 import {LABEL_CLIP, ROW_CLASS, TOGGLE_STRETCHED} from "./thinking-step";
-import {TURN_STATUS_ROW_STYLE} from "./turn-status-row-geometry";
 import {DisclosureCaret} from "./ui/disclosure-caret";
 
 /**
@@ -42,7 +41,6 @@ function QueuedStep({item}: {item: QueuedApproval})
 				data-cds-row-title={label}
 				data-cds-row-title-when-cut="label"
 				className={`${ROW_CLASS} items-center relative isolate rounded select-none`}
-				style={TURN_STATUS_ROW_STYLE}
 			>
 				<span className="flex min-w-0 gap-xs items-center">
 					<span id={`${id}-label`} dir="auto" className={`${LABEL_CLIP} text-primary`}>

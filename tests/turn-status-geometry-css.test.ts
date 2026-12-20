@@ -41,6 +41,18 @@ describe("TurnStatus row geometry tokens (c6a992d55 AssistantMessage)", () =>
 		);
 	});
 
+	it("lays a TurnStatus row out with upstream's .cds-row-line rule", () =>
+	{
+		expect(ruleDeclarations(flatten(globalsCss), ".cds-row-line")).toStrictEqual(
+			{
+				"--cds-outset-x": "var(--cds-pad-xs)",
+				"padding-block": "calc((var(--cds-h-control) - 1lh) / 2)",
+				"margin-inline-start": "calc(var(--cds-assistant-message-text-inset, 0px) - var(--cds-outset-x))",
+				"margin-inline-end": "calc(var(--cds-assistant-message-text-stop, 0px) - var(--cds-outset-x))",
+			},
+		);
+	});
+
 	it("lists every w-stretch fallback in upstream's order", () =>
 	{
 		const body = /@utility w-stretch \{([^}]*)\}/.exec(flatten(globalsCss))?.[1]?.trim();

@@ -1,28 +1,11 @@
 import type React from "react";
 
 /**
- * Upstream shared-frame `qe`: a TurnStatus row stretches across its column and pads by pad-xs, while its
- * margins pull that padding back out so the label sits on the AssistantMessage text inset and the row ends
- * at its text stop. `--cds-turn-status-hang` is dormant upstream (no caller passes `hangMark`).
+ * Upstream `.cds-row-line` (globals.css): a TurnStatus row stretches across its column, pads by pad-xs and its line box
+ * out to the control height, while its margins pull that padding back out so the label sits on the AssistantMessage text
+ * inset and the row ends at its text stop.
  */
-export const TURN_STATUS_ROW_GEOMETRY =
-	"w-stretch px-xs ms-[calc(var(--cds-assistant-message-text-inset,0px)_-_var(--cds-outset-x,0px)_-_var(--cds-turn-status-hang,0px))] me-[calc(var(--cds-assistant-message-text-stop,0px)_-_var(--cds-outset-x,0px))]";
-
-/** Upstream shared-frame `JG`: the outset the row geometry's margins subtract. */
-export const TURN_STATUS_ROW_STYLE =
-{
-	"--cds-outset-x": "var(--cds-pad-xs)",
-} as React.CSSProperties;
-
-/**
- * Upstream shared-frame `gr`: a row pads its line box out to the control height, so it stands 24px at
- * compact, 32px at comfortable and 28px at comfortable under fizzy panels on a fine pointer.
- */
-export const TURN_STATUS_ROW_PAD_Y = "py-[calc((var(--cds-h-control)_-_1lh)_/_2)]";
-
-/** Upstream `IO`: a marked (busy) row eases a change of its start margin. */
-export const TURN_STATUS_ROW_MARKED_MOTION =
-	"transition-[margin-inline-start] duration-200 ease-out motion-reduce:transition-none";
+export const TURN_STATUS_ROW_GEOMETRY = "cds-row-line w-stretch px-xs";
 
 const ROW_RING =
 	"relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]";
@@ -38,7 +21,7 @@ export const TURN_STATUS_ROW_CHEVRON_ANCHOR = "in-focus-visible:[anchor-name:--c
  * (`rounded`: 6px compact, 8px comfortable), on the row's `::before` as upstream's stretched toggle paints it: it ends
  * pad-xs past the chevron carrying TURN_STATUS_ROW_CHEVRON_ANCHOR, or spans the row when none does. Under forced colors the transparent outline shows 2px inside the row,
  * where upstream's `[data-cds-row-toggle]:focus-visible:after` outline sits. The ring snaps on unfaded, as upstream's
- * stretched toggle and focused `div.cds-row-line` (transition `all 0s`); a marked row's margin ease owns `transition`.
+ * stretched toggle and focused `div.cds-row-line` (transition `all 0s`).
  */
 export const TURN_STATUS_ROW_FOCUS_RING = `rounded ${ROW_RING}`;
 

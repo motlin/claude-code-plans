@@ -9,7 +9,7 @@ import {turnStatusSwapKey} from "../lib/working-marker";
 import {ProseMarkdown} from "./file-refs";
 import {StepActions} from "./message-actions";
 import {ShimmerText} from "./shimmer-text";
-import {TURN_STATUS_ROW_GEOMETRY, TURN_STATUS_ROW_PAD_Y, TURN_STATUS_ROW_STYLE} from "./turn-status-row-geometry";
+import {TURN_STATUS_ROW_GEOMETRY} from "./turn-status-row-geometry";
 import {DisclosureCaret} from "./ui/disclosure-caret";
 import {MorphSlot} from "./ui/morph-slot";
 
@@ -19,7 +19,7 @@ import {MorphSlot} from "./ui/morph-slot";
  * class is upstream's tailwind-merged `kT.Panel` (`Ma` + `wr`'s overrides), so the height animation is gone.
  */
 
-export const ROW_CLASS = `group/step flex min-w-0 gap-xs text-start font-sans text-body font-normal ${TURN_STATUS_ROW_PAD_Y} ${TURN_STATUS_ROW_GEOMETRY}`;
+export const ROW_CLASS = `group/step flex min-w-0 gap-xs text-start font-sans text-body font-normal ${TURN_STATUS_ROW_GEOMETRY}`;
 
 export const LABEL_CLIP = "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em]";
 
@@ -155,7 +155,6 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 							title,
 						})}
 				className={`${ROW_CLASS} ${openInPlace ? "items-start" : "items-center"} relative isolate rounded${openInPlace ? "" : " select-none"}`}
-				style={TURN_STATUS_ROW_STYLE}
 			>
 				<span
 					id={`${id}-text`}

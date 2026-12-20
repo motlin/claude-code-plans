@@ -63,9 +63,9 @@ afterEach(() =>
 	vi.useRealTimers();
 });
 
-/** Upstream's busy/blocked TurnStatus row (sD, items-center, gr, qe, the marked margin ease, the inset focus ring). */
+/** Upstream's busy/blocked TurnStatus row (sD, items-center, .cds-row-line, the inset focus ring; no margin ease). */
 const WORKING_ROW_CLASS =
-	"flex min-w-0 gap-xs text-start font-sans text-body font-normal items-center py-[calc((var(--cds-h-control)_-_1lh)_/_2)] w-stretch px-xs ms-[calc(var(--cds-assistant-message-text-inset,0px)_-_var(--cds-outset-x,0px)_-_var(--cds-turn-status-hang,0px))] me-[calc(var(--cds-assistant-message-text-stop,0px)_-_var(--cds-outset-x,0px))] transition-[margin-inline-start] duration-200 ease-out motion-reduce:transition-none rounded outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] focus-visible:outline-hidden";
+	"flex min-w-0 gap-xs text-start font-sans text-body font-normal items-center cds-row-line w-stretch px-xs rounded outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] focus-visible:outline-hidden";
 
 /** Upstream `zG`'s 20px mark slot: mark plus gap is always 20 + 12px. */
 const WORKING_MARK_SLOT_CLASS =
@@ -1298,7 +1298,7 @@ describe("WorkingMarker", () =>
 				statusClass: status?.className,
 				rowClass: status?.firstElementChild?.className,
 				rowTabIndex: status?.firstElementChild?.getAttribute("tabindex"),
-				rowOutset: (status?.firstElementChild as HTMLElement | null)?.style.getPropertyValue("--cds-outset-x"),
+				rowStyle: status?.firstElementChild?.getAttribute("style"),
 				markClass: mark?.className,
 				markHidden: mark?.getAttribute("aria-hidden"),
 				animated: mark?.querySelector('[data-cds="WorkingMark"]')?.getAttribute("data-animated"),
@@ -1320,7 +1320,7 @@ describe("WorkingMarker", () =>
 				statusClass: "group/status flex w-full min-w-0 flex-col",
 				rowClass: WORKING_ROW_CLASS,
 				rowTabIndex: "-1",
-				rowOutset: "var(--cds-pad-xs)",
+				rowStyle: null,
 				markClass: WORKING_MARK_SLOT_CLASS,
 				markHidden: "true",
 				animated: "true",
@@ -1776,7 +1776,7 @@ describe("useWorkingMarkerState", () =>
 				mark: row?.querySelector('[data-cds="WorkingMark"]')?.getAttribute("data-activity"),
 				rowClass: row?.firstElementChild?.className,
 				rowTabIndex: row?.firstElementChild?.getAttribute("tabindex"),
-				rowOutset: (row?.firstElementChild as HTMLElement | null)?.style.getPropertyValue("--cds-outset-x"),
+				rowStyle: row?.firstElementChild?.getAttribute("style"),
 				markClass: row?.querySelector("[data-cds-row-mark]")?.className,
 				badgeClass: badge?.className,
 				badgeHtml: badge?.innerHTML,
@@ -1793,7 +1793,7 @@ describe("useWorkingMarkerState", () =>
 				mark: "blocked",
 				rowClass: WORKING_ROW_CLASS,
 				rowTabIndex: "-1",
-				rowOutset: "var(--cds-pad-xs)",
+				rowStyle: null,
 				markClass: WORKING_MARK_SLOT_CLASS,
 				badgeClass:
 					"inline-flex h-5 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-full px-2 align-middle font-sans text-caption font-medium bg-[var(--warning-tint)] text-upstream-warning",
