@@ -1,11 +1,11 @@
-import {type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef} from "react";
+import {type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState} from "react";
 import {X} from "lucide-react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
-import type {PaneKind} from "../lib/pane-layout";
+import {type PaneKind, PaneKindSchema} from "../lib/pane-layout";
 import type {ShortcutId} from "../lib/shortcuts/registry";
-import {stripTabs, type SidePanelTabs} from "../lib/side-panel-tabs";
+import {overflowWindow, stripTabs, type SidePanelTabs} from "../lib/side-panel-tabs";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
@@ -152,6 +152,9 @@ const TAB_CLASS =
 
 const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
 
+/** Upstream vtb's overflow trigger: an icon-only CaretDown labelled and tooltipped "More tabs". */
+const MORE_TABS_LABEL = "More tabs";
+
 /**
  * Upstream code-pack-65247's `tabs-row` container rules (`_twoTabs`…`_fiveOrMoreTabs`): once the strip is narrower
  * than its tab count allows, each tab drops its lead icon (`[data-vtb-lead]`) so the labels keep the room.
@@ -203,7 +206,45 @@ function SidePanelStrip({
 	const addLabel = capped ? "Every view is open" : LAUNCHER_TAB_LABEL;
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
+	const listRef = useRef<HTMLDivElement>(null);
 	const strip = stripTabs(panel);
+	const stripKey = strip.join("\0");
+	const labelOf = (tab: PaneKind) => (tab === "launcher" ? LAUNCHER_TAB_LABEL : (definitions.get(tab)?.title ?? tab));
+	const glyphOf = (tab: PaneKind) => (tab === "launcher" ? ICON_GLYPHS.Globe : icons.get(tab));
+	// Upstream's vtb overflow: the tabs past the strip's edge go invisible and into the More tabs menu.
+	const [hidden, setHidden] = useState<readonly PaneKind[]>([]);
+	useLayoutEffect(() =>
+	{
+		const list = listRef.current;
+		if (list === null) return undefined;
+		const measure = () =>
+		{
+			const spans = [...list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]")].flatMap((box) =>
+			{
+				const id = PaneKindSchema.safeParse(box.dataset["vtbId"]);
+				return id.success
+					? [
+							{
+								id: id.data,
+								start: box.offsetLeft,
+								end: box.offsetLeft + box.offsetWidth,
+							},
+						]
+					: [];
+			});
+			const {scroll, hidden: next} = overflowWindow(spans, panel.active, list.clientWidth);
+			list.scrollLeft = scroll;
+			setHidden((previous) => (previous.join("\0") === next.join("\0") ? previous : next));
+		};
+		measure();
+		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+		observer?.observe(list);
+		return () =>
+		{
+			observer?.disconnect();
+		};
+	}, [stripKey, panel.active]);
+	const overflowed = strip.filter((tab) => hidden.includes(tab));
 	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off).
 	const focusShownTab = () =>
 	{
@@ -250,22 +291,25 @@ function SidePanelStrip({
 			className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1"
 		>
 			<div
+				ref={listRef}
 				role="tablist"
 				aria-label="Side panel tabs"
-				className={`flex min-w-0 items-center gap-1 overflow-hidden ${leadFitClass(strip.length)}`}
+				className={`relative flex min-w-0 items-center gap-1 overflow-hidden ${leadFitClass(strip.length)}`}
 			>
 				{strip.map((tab, index) =>
 				{
-					const label = tab === "launcher" ? LAUNCHER_TAB_LABEL : (definitions.get(tab)?.title ?? tab);
-					const Glyph = tab === "launcher" ? ICON_GLYPHS.Globe : icons.get(tab);
+					const label = labelOf(tab);
+					const Glyph = glyphOf(tab);
 					const selected = panel.active === tab;
+					const tabHidden = hidden.includes(tab);
 					return (
 						<div
 							key={tab}
 							role="presentation"
 							data-vtb-id={tab}
 							data-selected={selected ? "true" : undefined}
-							className="group/tab flex min-w-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus"
+							data-vtb-hidden={tabHidden ? "" : undefined}
+							className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
 						>
 							<div
 								role="tab"
@@ -310,6 +354,62 @@ function SidePanelStrip({
 					);
 				})}
 			</div>
+			{overflowed.length > 0 && (
+				<span data-vtb-overflow="" className="inline-flex shrink-0">
+					<Menu>
+						<Tooltip content={MORE_TABS_LABEL} side="bottom">
+							<MenuTrigger aria-label={MORE_TABS_LABEL} className={PANE_HEADER_ICON_BUTTON_CLASS}>
+								<Icon name="CaretDown" size="auto" />
+							</MenuTrigger>
+						</Tooltip>
+						<MenuContent side="bottom" align="end">
+							{overflowed.map((tab) =>
+							{
+								const Glyph = glyphOf(tab);
+								return (
+									<MenuItem
+										key={tab}
+										icon={
+											Glyph === undefined ? undefined : (
+												<Glyph aria-hidden="true" className="size-4" />
+											)
+										}
+										aria-describedby={hintId}
+										onSelect={() =>
+										{
+											side.selectTab(tab);
+										}}
+										onKeyDown={(event) =>
+										{
+											if (event.ctrlKey || event.metaKey || event.altKey) return;
+											if (event.key !== "Delete" && event.key !== "Backspace") return;
+											event.preventDefault();
+											event.stopPropagation();
+											if (!event.repeat) side.closeTab(tab);
+										}}
+										trailing={
+											<span
+												aria-hidden="true"
+												title="Close tab"
+												onClick={(event) =>
+												{
+													event.stopPropagation();
+													side.closeTab(tab);
+												}}
+												className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-fill-ghost-hover hover:text-primary"
+											>
+												<X aria-hidden="true" className="size-3" />
+											</span>
+										}
+									>
+										{labelOf(tab)}
+									</MenuItem>
+								);
+							})}
+						</MenuContent>
+					</Menu>
+				</span>
+			)}
 			<span id={hintId} className="sr-only">
 				{CLOSE_HINT}
 			</span>
@@ -357,7 +457,11 @@ function SidePanelStrip({
 	);
 }
 
-/** The shown pane tab's body, framed the way the host frames a pane; a custom-header pane keeps its header without the tile controls. */
+/**
+ * The shown pane tab's body, framed the way the host frames a pane; a custom-header pane keeps its header without the
+ * tile controls. It carries the pane's `data-pane-kind`, so focus inside it counts as focus in that pane (⌃` closes a
+ * focused Terminal tab).
+ */
 function SidePanelTabBody({kind, definition}: {kind: PaneKind; definition: PaneDefinition})
 {
 	const body = (
@@ -372,7 +476,12 @@ function SidePanelTabBody({kind, definition}: {kind: PaneKind; definition: PaneD
 	);
 	if (definition.header === "custom")
 		return (
-			<div role="tabpanel" aria-label={definition.title} className="flex min-h-0 flex-1 flex-col">
+			<div
+				role="tabpanel"
+				aria-label={definition.title}
+				data-pane-kind={kind}
+				className="flex min-h-0 flex-1 flex-col"
+			>
 				{body}
 			</div>
 		);
@@ -380,6 +489,7 @@ function SidePanelTabBody({kind, definition}: {kind: PaneKind; definition: PaneD
 		<div
 			role="tabpanel"
 			aria-label={definition.title}
+			data-pane-kind={kind}
 			data-pane-body
 			className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[inherit]"
 		>

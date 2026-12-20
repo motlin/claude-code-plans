@@ -17,7 +17,7 @@ function isFocusInTerminal(): boolean
 }
 
 /**
- * ⌃` opens, focuses or closes the Terminal pane, kept apart from the pane's renderer so the cold load skips it.
+ * ⌃` opens (as a side panel tab), focuses or closes the Terminal pane, kept apart from the pane's renderer so the cold load skips it.
  * ⌃⇧` from anywhere outside the pane is upstream's opener: a new Shell tab, focused, opening the pane if needed.
  * Inside the pane the pane's own handler takes it.
  */
@@ -51,8 +51,10 @@ export function TerminalPaneShortcut({available, shells}: {available: boolean; s
 			case "noop":
 				return false;
 			case "open":
+				// Upstream's onTerminalShortcut opens a closed terminal with setSidePane, a tile outside any
+				// arrangement, which the tabbed build shows as a side panel tab, the same as a pane toggle.
 				requestTerminalFocus();
-				host.openPane("terminal");
+				host.togglePane("terminal");
 				return true;
 			case "close":
 				host.closePane("terminal");

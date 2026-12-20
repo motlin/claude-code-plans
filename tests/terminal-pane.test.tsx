@@ -405,7 +405,7 @@ describe("Terminal pane", () =>
 		expect(screen.getByTestId("herdr-terminal").getAttribute("data-interactive")).toBe(expected);
 	});
 
-	it("⌃` opens and focuses the pane, and pressing it again inside closes it", () =>
+	it("⌃` opens and focuses the pane as a side panel tab, and pressing it again inside closes it", () =>
 	{
 		renderSession(true);
 		const composer = screen.getByRole(
@@ -426,12 +426,22 @@ describe("Terminal pane", () =>
 			)
 			.getAttribute("aria-pressed");
 		const focused = document.activeElement?.getAttribute("aria-label") ?? null;
+		const sideTab =
+			screen
+				.queryByRole(
+					"tab",
+					{
+						name: "Terminal",
+					},
+				)
+				?.getAttribute("aria-selected") ?? null;
 		const closed = pressOn(document.activeElement ?? document.body, CTRL_BACKQUOTE);
 
 		expect(
 			{
 				afterOpen,
 				focused,
+				sideTab,
 				afterClose: screen
 					.getByRole(
 						"button",
@@ -446,6 +456,7 @@ describe("Terminal pane", () =>
 			{
 				afterOpen: "true",
 				focused: "Claude terminal",
+				sideTab: "true",
 				afterClose: "false",
 				prevented: [true, true],
 			},

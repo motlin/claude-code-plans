@@ -123,3 +123,46 @@ export function showSidePanel(side: SidePanelTabs | null): SidePanelTabs
 			}
 		: withLauncherTab(null);
 }
+
+/** One strip tab's box along the tablist, in px from the list's start edge. */
+export interface TabSpan
+{
+	id: PaneKind;
+	start: number;
+	end: number;
+}
+
+/**
+ * Upstream's vtb overflow window (`q`, cfe7c4b3b): when the tabs run past the tablist, the list scrolls tab by tab
+ * just far enough to keep the shown tab in view, and every tab not wholly inside the window goes to the More tabs
+ * menu. The shown tab never does, even when it is wider than the strip.
+ */
+export function overflowWindow(
+	spans: readonly TabSpan[],
+	active: PaneKind,
+	width: number,
+):
+{
+	scroll: number;
+	hidden: PaneKind[];
+}
+{
+	const last = spans.at(-1);
+	if (last === undefined || last.end <= width + 1)
+		return {
+			scroll: 0,
+			hidden: [],
+		};
+	const shown = spans.find((span) => span.id === active);
+	const first =
+		shown === undefined || shown.end <= width + 1
+			? undefined
+			: (spans.find((span) => span.start <= shown.start && shown.end - span.start <= width) ?? shown);
+	const scroll = first?.start ?? 0;
+	return {
+		scroll,
+		hidden: spans
+			.filter((span) => span.id !== active && (span.start < scroll - 1 || span.end > scroll + width + 1))
+			.map((span) => span.id),
+	};
+}

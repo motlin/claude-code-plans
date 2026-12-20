@@ -10,6 +10,7 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
 import type {PaneKind} from "../src/lib/pane-layout";
+import {overflowWindow} from "../src/lib/side-panel-tabs";
 import {installLocalStorage} from "./fake-storage";
 
 class FakeObserver
@@ -186,6 +187,68 @@ describe("sidePanelItems", () =>
 				],
 				idleTasks: [["background-tasks", null]],
 				unregistered: [["links", null]],
+			},
+		);
+	});
+});
+
+describe("overflowWindow", () =>
+{
+	const spans = [
+		{
+			id: "links",
+			start: 4,
+			end: 124,
+		},
+		{
+			id: "terminal",
+			start: 128,
+			end: 248,
+		},
+		{
+			id: "files",
+			start: 252,
+			end: 372,
+		},
+	] as const;
+
+	it("hides only the tabs outside the strip, scrolling tab by tab until the shown one fits", () =>
+	{
+		expect(
+			{
+				fits: overflowWindow(spans, "links", 400),
+				first: overflowWindow(spans, "links", 260),
+				last: overflowWindow(spans, "files", 260),
+				narrowerThanShown: overflowWindow(spans, "terminal", 100),
+				empty: overflowWindow([], "launcher", 100),
+			},
+		).toStrictEqual(
+			{
+				fits:
+				{
+					scroll: 0,
+					hidden: [],
+				},
+				first:
+				{
+					scroll: 0,
+					hidden: ["files"],
+				},
+				last:
+				{
+					scroll: 128,
+					hidden: ["links"],
+				},
+				narrowerThanShown:
+				{
+					scroll: 128,
+					hidden: ["links", "files"],
+				},
+				empty:
+				{
+					scroll: 0,
+					hidden: [],
+				},
 			},
 		);
 	});
@@ -681,6 +744,137 @@ describe("SessionPaneControls", () =>
 						tabs: [],
 					},
 				],
+			},
+		);
+	});
+
+	it("moves the tabs that do not fit the strip into upstream's More tabs menu, keeping the shown tab in view", async () =>
+	{
+		registerKinds("links", "terminal", "files");
+		// Upstream's vtb geometry: 120px pills 4px apart in a 260px tablist, so only two of three fit.
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement)
+		{
+			return this.dataset["vtbId"] === undefined ? 0 : 120;
+		});
+		vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement)
+		{
+			const parent = this.parentElement;
+			return this.dataset["vtbId"] === undefined || parent === null
+				? 0
+				: 4 + [...parent.children].indexOf(this) * 124;
+		});
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement)
+		{
+			return this.getAttribute("role") === "tablist" ? 260 : 0;
+		});
+		renderControls();
+		for (const kind of ["links", "terminal"])
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: `Toggle ${kind}`,
+					},
+				),
+			);
+			await settle();
+		}
+		const add = addButton();
+		if (add === undefined) throw new Error("no + button");
+		fireEvent.click(add);
+		await settle();
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Files",
+				},
+			),
+		);
+		await settle();
+		const hiddenTabs = () =>
+			[...document.querySelectorAll("[data-vtb-hidden]")].map((box) => box.getAttribute("data-vtb-id"));
+		const more = () =>
+			screen.queryByRole(
+				"button",
+				{
+					name: "More tabs",
+				},
+			);
+		const openMore = async () =>
+		{
+			const trigger = more();
+			if (trigger === null) throw new Error("no More tabs button");
+			fireEvent.click(trigger);
+			await settle();
+			return screen.getAllByRole("menuitem");
+		};
+		const atEnd =
+		{
+			hidden: hiddenTabs(),
+			menu: (await openMore()).map((row) => row.textContent),
+		};
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "links",
+				},
+			),
+		);
+		await settle();
+		const picked =
+		{
+			tabs: stripTabs(),
+			hidden: hiddenTabs(),
+		};
+		const [row] = await openMore();
+		if (row === undefined) throw new Error("no More tabs row");
+		fireEvent.keyDown(
+			row,
+			{
+				key: "Delete",
+			},
+		);
+		await settle();
+
+		expect(
+			{
+				atEnd,
+				picked,
+				closed:
+				{
+					tabs: stripTabs(),
+					hidden: hiddenTabs(),
+					more: more(),
+				},
+			},
+		).toStrictEqual(
+			{
+				atEnd:
+				{
+					hidden: ["links"],
+					menu: ["links"],
+				},
+				picked:
+				{
+					tabs: [
+						["links", true],
+						["terminal", false],
+						["files", false],
+					],
+					hidden: ["files"],
+				},
+				closed:
+				{
+					tabs: [
+						["links", true],
+						["terminal", false],
+					],
+					hidden: [],
+					more: null,
+				},
 			},
 		);
 	});
