@@ -12,20 +12,9 @@ describe("HOME_COLUMN", () =>
 		);
 	});
 
-	it("insets the phone home tile 9px at the start and 1px at the end like the session card, so the composer is 41+518 at 600px and 25+510 at 560px", () =>
+	it("leaves the home route shell without a phone inset, as the home's tiles host runs flush like a session's", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8");
-		const phone =
-			styles.match(/@media \(width < 40rem\)\s*\{[^@]*?\[data-route-tile-shell="home"\]\s*\{([^}]+)\}/)?.[1] ??
-			"";
-		expect(
-			phone
-				.split("\n")
-				.map((line) => line.trim())
-				.filter((line) => line !== "" && !line.startsWith("/*")),
-		).toStrictEqual([
-			"padding-inline: 9px 1px;",
-			"--tile-title-start: max(0px, calc(var(--top-left-clearance-start, 0px) - 9px));",
-		]);
+		expect(/\[data-route-tile-shell="home"\]\s*\{/.test(styles)).toBe(false);
 	});
 });

@@ -679,7 +679,8 @@ describe("AppShellFallback", () =>
 				shell: true,
 				homeFirst: true,
 				tileSlot: true,
-				titlebar: "flex h-8 shrink-0 items-center ps-[var(--tile-title-start,0px)] pe-12",
+				titlebar:
+					"flex shrink-0 items-center min-h-[calc(var(--cds-h-control)+2*var(--cds-toolbar-pad-block,0.25rem)+var(--cds-toolbar-line,0px))] pb-[var(--cds-toolbar-line,0px)] ps-[calc(var(--tile-title-start,0px)+0.5rem)] pe-12",
 			},
 		);
 	});

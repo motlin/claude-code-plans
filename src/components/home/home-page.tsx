@@ -3,14 +3,18 @@ import {ScrollFade} from "../ui/scroll-fade";
 import {HOME_COLUMN} from "./home-column";
 
 /**
- * Upstream's /code chat-card titlebar: a 32px row whose "New session" h1 (the draft title in shared-41 `Eu`,
- * less the desktop-only `draggable`) starts after the sidebar toggle's clearance on a phone or collapsed desktop.
+ * Upstream's bare /code `epitaxy-titlebar`: a toolbar-tall row (h-control plus the toolbar's block pad and hairline,
+ * 45px comfortable) padded 8px at the start, whose "New session" h1 (the draft title in shared-41 `Eu`, less the
+ * desktop-only `draggable`) sits min(pad-md, 9px) further in, after the sidebar toggle's clearance on a phone or
+ * collapsed desktop.
  */
 export function HomeTitlebar()
 {
 	return (
-		<header className="flex h-8 shrink-0 items-center ps-[var(--tile-title-start,0px)] pe-12">
-			<h1 className="truncate ps-2.5 text-body font-medium font-control text-muted-as-secondary">New session</h1>
+		<header className="flex shrink-0 items-center min-h-[calc(var(--cds-h-control)+2*var(--cds-toolbar-pad-block,0.25rem)+var(--cds-toolbar-line,0px))] pb-[var(--cds-toolbar-line,0px)] ps-[calc(var(--tile-title-start,0px)+0.5rem)] pe-12">
+			<h1 className="truncate ps-[min(var(--cds-pad-md),9px)] text-body font-medium font-control text-muted-as-secondary">
+				New session
+			</h1>
 		</header>
 	);
 }

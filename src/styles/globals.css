@@ -5838,13 +5838,6 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 			--tile-title-start: max(0px, calc(var(--top-left-clearance-start, 0px) - 9px));
 			--session-dock-bottom: max(0px, calc(env(safe-area-inset-bottom) - 9px));
 		}
-
-		[data-route-tile-shell="home"]
-		{
-			/* Upstream's home chat card sits 9px from the start and 1px from the end, like the session card. */
-			padding-inline: 9px 1px;
-			--tile-title-start: max(0px, calc(var(--top-left-clearance-start, 0px) - 9px));
-		}
 	}
 
 	.chat-column
@@ -5958,13 +5951,17 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 	/* Upstream's line mode: with a side pane open the route shell has no padding or border at every width; the chat
 	   shell's own padding (8px bottom, 8px on an un-guttered end, never the start) is the only inset, and panes
-	   run flush. Phone keeps the chat at 0,0 (741px tall at 386x741). */
+	   run flush. Phone keeps the chat at 0,0 (741px tall at 386x741). The home renders as the lone chat tile of the tiles
+	   host, and upstream's bare /code chat panel likewise sits at 0,0, so the home shell (and its loading fallback) never
+	   insets either. */
+	[data-route-tile-shell="home"],
 	[data-route-tile-shell="session"]:has([data-tiles-viewport])
 	{
 		border-width: 0;
 		padding: 0;
 		--tile-title-start: var(--top-left-clearance-start, 0px);
 		--session-dock-bottom: env(safe-area-inset-bottom);
+		--home-dock-bottom: env(safe-area-inset-bottom);
 	}
 }
 

@@ -190,8 +190,10 @@ describe("home page", () =>
 				{
 					fullBleed: true,
 					heading: "New session",
-					headingClass: "truncate ps-2.5 text-body font-medium font-control text-muted-as-secondary",
-					titlebarClass: "flex h-8 shrink-0 items-center ps-[var(--tile-title-start,0px)] pe-12",
+					headingClass:
+						"truncate ps-[min(var(--cds-pad-md),9px)] text-body font-medium font-control text-muted-as-secondary",
+					titlebarClass:
+						"flex shrink-0 items-center min-h-[calc(var(--cds-h-control)+2*var(--cds-toolbar-pad-block,0.25rem)+var(--cds-toolbar-line,0px))] pb-[var(--cds-toolbar-line,0px)] ps-[calc(var(--tile-title-start,0px)+0.5rem)] pe-12",
 					welcome: null,
 					spark: null,
 				},

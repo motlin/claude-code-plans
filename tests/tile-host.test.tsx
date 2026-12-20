@@ -4384,12 +4384,17 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		expect(
 			{
 				rule: rule !== -1,
+				// Home renders inside the tiles host too, so upstream's bare /code chat panel sits at 0,0 like a session's.
+				homeShares: styles.includes(
+					'[data-route-tile-shell="home"], [data-route-tile-shell="session"]:has([data-tiles-viewport]) { border-width: 0; padding: 0;',
+				),
 				commentNamesChatShell: styles.slice(comment, rule).includes("chat shell"),
 				chatSlotRule: styles.includes('[data-tile-slot="chat"] { padding'),
 			},
 		).toStrictEqual(
 			{
 				rule: true,
+				homeShares: true,
 				commentNamesChatShell: true,
 				chatSlotRule: false,
 			},
