@@ -696,7 +696,7 @@ describe("failed edits in diff stats", () =>
 		);
 	});
 
-	it("reads a ToolSearch row as upstream's 'Loaded tools' followed by the tools its result matched", () =>
+	it("reads a ToolSearch row as upstream's 'Loaded tools' followed by the titles of the tools its result matched", () =>
 	{
 		expect(
 			lonePathRow(
@@ -717,7 +717,7 @@ describe("failed edits in diff stats", () =>
 			),
 		).toStrictEqual(
 			{
-				text: "Loaded toolsEnterWorktree, ExitWorktree",
+				text: "Loaded toolsCreate a worktree, Leave or delete the worktree",
 				stats: [],
 			},
 		);

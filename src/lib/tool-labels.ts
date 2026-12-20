@@ -19,6 +19,7 @@ import type {ReadFileLines} from "./tool-runs";
 import {AskUserQuestionResultSchema, ExitWorktreeActionSchema, RemoteTriggerActionSchema} from "./tool-input-schemas";
 import {workflowCallName} from "./workflow-name";
 import {toLenient} from "./lenient-schema";
+import {toolTitleList} from "./tool-titles";
 
 /** The runtime twin: a newer CLI's extra result key must not drop the answers. */
 const LenientAskUserQuestionResultSchema = /* @__PURE__ */ toLenient(AskUserQuestionResultSchema);
@@ -1195,8 +1196,8 @@ function selectedToolNames(query: string | null): string[] | undefined
 }
 
 /**
- * Upstream's ToolSearch label: "Loaded tools" with the tools its result matched (or,
- * before a result, the ones a `select:` query names) as meta, or "Found no tools"
+ * Upstream's ToolSearch label: "Loaded tools" with the titles of the tools its result
+ * matched (or, before a result, the ones a `select:` query names) as meta, or "Found no tools"
  * when the result matched none. A keyword query with no result yet reads bare.
  */
 function toolSearchLabel(call: ToolLabelCall): ToolLabel
@@ -1206,7 +1207,8 @@ function toolSearchLabel(call: ToolLabelCall): ToolLabel
 		return {
 			verb: "Found no tools",
 		};
-	const meta = (loaded ?? selectedToolNames(stringInput(call.input, "query")))?.join(", ");
+	const names = loaded ?? selectedToolNames(stringInput(call.input, "query"));
+	const meta = names && toolTitleList(names);
 	return meta === undefined || meta === ""
 		?
 			{

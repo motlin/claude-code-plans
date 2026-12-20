@@ -274,6 +274,14 @@ describe("toolLabel", () =>
 						},
 					),
 				),
+				toolSearchTitles: toolLabel(
+					call(
+						"ToolSearch",
+						{
+							query: "select:Agent,Task,RemoteTrigger,UnknownTool",
+						},
+					),
+				),
 				toolSearchNone: toolLabel(
 					call(
 						"ToolSearch",
@@ -386,12 +394,17 @@ describe("toolLabel", () =>
 				toolSearch:
 				{
 					verb: "Loaded tools",
-					meta: "Read",
+					meta: "Read file",
 				},
 				toolSearchMatches:
 				{
 					verb: "Loaded tools",
-					meta: "ExitWorktree, mcp__claude-in-chrome__navigate",
+					meta: "Leave or delete the worktree, mcp__claude-in-chrome__navigate",
+				},
+				toolSearchTitles:
+				{
+					verb: "Loaded tools",
+					meta: "Run subagent, Manage scheduled tasks, UnknownTool",
 				},
 				toolSearchNone:
 				{

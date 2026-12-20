@@ -3531,7 +3531,7 @@ describe("SessionChat tool row verbs", () =>
 				],
 				toolSearch: [
 					[SECONDARY, "Loaded tools"],
-					["truncate min-w-0 text-body text-primary", "Read, Edit"],
+					["truncate min-w-0 text-body text-primary", "Read file, Edit file"],
 				],
 			},
 		);
@@ -3604,7 +3604,7 @@ describe("SessionChat tool row verbs", () =>
 				enterPlanMode: ["Making a plan", "Failed"],
 				exitPlanMode: ["Proposing plan", "Failed"],
 				cronCreate: ["Starting loop", "p", "Failed"],
-				toolSearch: ["Loading tools", "Read", "Failed"],
+				toolSearch: ["Loading tools", "Read file", "Failed"],
 			},
 		);
 	});
