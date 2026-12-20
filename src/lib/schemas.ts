@@ -698,6 +698,8 @@ const ReportPointerSchema = z
 		{
 			note: z.string(),
 			flagged: z.boolean(),
+			// Observed 2026-12-20: tells the parent the agent tried a second SubagentHandback, which was refused.
+			laterReportNote: z.string().optional(),
 		},
 	)
 	.strict();

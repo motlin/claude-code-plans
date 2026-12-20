@@ -4163,6 +4163,7 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 		{
 			note: "This agent's report was delivered to you as a message.",
 			flagged: false,
+			laterReportNote: "This agent called SubagentHandback again after that report and was refused.",
 		};
 		const records = [
 			{
