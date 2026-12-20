@@ -811,7 +811,7 @@ describe("SessionChat carded user turns reserve the actions gap (upstream div[da
 			{
 				entries: ["user-handback-1"],
 				row: ROW,
-				rowChildren: ["H3", "DIV"],
+				rowChildren: ["DIV"],
 				strip: STRIP,
 				stripChildren: 1,
 				card: true,

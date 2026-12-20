@@ -1482,7 +1482,8 @@ function TurnHeading({speaker, text}: {speaker: "user" | "assistant"; text: stri
 
 /**
  * The row wrapper every user-side entry shares, heading included, so a new
- * entry variant cannot render a user turn without naming the speaker.
+ * entry variant cannot render a user turn without naming the speaker; only a
+ * row upstream leaves unnamed (the peer-message row) omits `text`.
  */
 function UserTurn({
 	text,
@@ -1491,7 +1492,8 @@ function UserTurn({
 	trailing,
 	frameHasContent = false,
 }: {
-	text: string;
+	/** The sr-only heading's text; omitted, the row mounts no heading (upstream p8 skips it when undefined, as on peer rows). */
+	text?: string | undefined;
 	turnKey?: string | undefined;
 	children?: React.ReactNode;
 	/** A carded turn's card, drawn in upstream's trailing strip as the row's last child (keyed shape only). */
@@ -1507,7 +1509,7 @@ function UserTurn({
 	{
 		return (
 			<div className="group/msg flex justify-end w-full">
-				<TurnHeading speaker="user" text={text} />
+				{text !== undefined && <TurnHeading speaker="user" text={text} />}
 				{children}
 			</div>
 		);
@@ -1518,7 +1520,7 @@ function UserTurn({
 	return (
 		<div data-take-back-entry={turnKey} data-row-gap="none" className="[&>[data-transcript-row]]:!mt-0">
 			<div data-transcript-row="" className={TRANSCRIPT_ROW_CLASS}>
-				<TurnHeading speaker="user" text={text} />
+				{text !== undefined && <TurnHeading speaker="user" text={text} />}
 				{children !== undefined && (
 					<div data-user-scope="" className="group/msg group/message-row min-w-0">
 						{children}
@@ -6066,12 +6068,12 @@ function UserEntry({
 	}
 
 	// Upstream's peer-only user entry (c01e7498d, `code.user.peer`): rows in a gap-1 column, no bubble.
+	// Upstream gives this row no heading text, so it mounts no sr-only h3.
 	if (kind === "peer-message")
 	{
 		const message = parsePeerMessage(getUserContentText(line), line.peerOrigin);
 		return message === null ? null : (
 			<UserTurn
-				text={message.body}
 				turnKey={line.turnKey ?? line.uuid}
 				trailing={
 					<div className="flex flex-col gap-1 w-full">
