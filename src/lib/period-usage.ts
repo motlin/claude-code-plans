@@ -398,9 +398,9 @@ function topRow(rows: readonly AttributionRow[]): AttributionRow | undefined
 }
 
 /**
- * The CLI's top-row recommendations (`le`/`ue`/`fe`/`me`). Their 2.1.327 source is not in the dumps, so the titles
- * are rebuilt from the string pieces CLI 2.1.353 carries ("Check which model \"…\" subagents use", "Make /… use
- * less", "Review the \"…\" plugin", "… when you don't need it"). Their actions are prompts, so they have no detail.
+ * The CLI's top-row recommendations (`le`/`ue`/`fe`/`me`). The titles are verbatim from CLI 2.1.353's `get_usage`
+ * answer over synthetic transcripts with one attributed row per category, read in an isolated CLAUDE_CONFIG_DIR.
+ * Their actions are prompts, so they have no detail.
  */
 function rowRecommendations(window: PeriodUsageWindow): RecommendationDraft[]
 {

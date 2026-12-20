@@ -745,6 +745,8 @@ describe("period usage", () =>
 					) as Record<string, unknown>),
 					timestamp: new Date(bucketStart + 1000).toISOString(),
 					attributionMcpServer: session === "a" ? "github" : undefined,
+					attributionSkill: session === "b" ? "review" : undefined,
+					attributionPlugin: session === "c" ? "toolkit" : undefined,
 				},
 			]);
 		const empty =
@@ -795,8 +797,18 @@ describe("period usage", () =>
 						},
 					],
 					agents: [],
-					skills: [],
-					plugins: [],
+					skills: [
+						{
+							name: "review",
+							pct: 25,
+						},
+					],
+					plugins: [
+						{
+							name: "toolkit",
+							pct: 25,
+						},
+					],
 					mcpServers: [
 						{
 							name: "github",
@@ -809,6 +821,16 @@ describe("period usage", () =>
 							pct: 100,
 							title: "Run fewer sessions at once",
 							detail: "up to 4 at once",
+						},
+						{
+							key: "skill",
+							pct: 25,
+							title: "Make /review use less",
+						},
+						{
+							key: "plugin",
+							pct: 25,
+							title: 'Review the "toolkit" plugin',
 						},
 						{
 							key: "mcp_server",
