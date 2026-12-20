@@ -4,13 +4,15 @@
  * `gap-xs` (6px default, 8px comfortable).
  */
 export const USER_MESSAGE_CLASS =
-	"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans ms-auto items-end";
+	"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end";
 
 /**
  * Upstream's UserMessage bubble: `cds-message-bubble group/bubble`, `ck` radius/padding,
  * `text-prose font-normal`, `gap-xs` (6px/8px) and the 85% `--cds-message-bubble-measure` cap, with no overflow clip
  * at rest (only a collapsed body clips). `cds-message-bubble` carries upstream's forced-colors outline;
- * `user-message-bubble` is a local hook for tests and styles, not an upstream class.
+ * `user-message-bubble` is a local hook for tests and styles, not an upstream class. Upstream's bubble has no
+ * `*:ground-next` (its foldable body carries `ground-next` itself); local keeps it because the Show more button and
+ * the non-truncated bubbles' children (command, image and auto rows) render straight into the bubble without it.
  */
 function bubbleClass(ink: string, fill: string, groundFill: string): string
 {

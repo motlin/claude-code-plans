@@ -499,14 +499,16 @@ const LIST_CLASS =
 	"text-body flex flex-col gap-[6px] ps-5 text-pretty [&>li]:whitespace-pre-wrap [&>li]:[overflow-wrap:anywhere]";
 
 /**
- * Upstream's user text root: `div[data-testid=user-message]` grid > the 5px-gap block column that spaces a
- * prompt's paragraphs, lists and code snippets.
+ * Upstream's user text root: `div[data-testid=user-message]` grid > the 5px-gap block column > the
+ * `gap-[inherit]` wrapper that spaces a prompt's paragraphs, lists and code snippets.
  */
 function UserMessageText({children}: {children: ReactNode})
 {
 	return (
 		<div data-testid="user-message" className="relative grid min-w-0 grid-cols-1 gap-2">
-			<div className="flex min-w-0 flex-col gap-1.25">{children}</div>
+			<div className="flex min-w-0 flex-col gap-1.25">
+				<div className="flex flex-col gap-[inherit] empty:hidden">{children}</div>
+			</div>
 		</div>
 	);
 }

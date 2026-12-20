@@ -78,7 +78,7 @@ function renderRecords(records: unknown[]): HTMLElement
 }
 
 const USER_MESSAGE_COLUMN =
-	"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans ms-auto items-end";
+	"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end";
 
 function shape(container: HTMLElement)
 {
@@ -205,7 +205,7 @@ describe("user bubble body (upstream UserMessage bubble > div#id > cds-user-mess
 				chain: [
 					{
 						tag: "DIV",
-						className: "",
+						className: "ground-next cds-message-foldable",
 						testid: null,
 						hasId: true,
 					},
@@ -224,6 +224,12 @@ describe("user bubble body (upstream UserMessage bubble > div#id > cds-user-mess
 					{
 						tag: "DIV",
 						className: "flex min-w-0 flex-col gap-1.25",
+						testid: null,
+						hasId: false,
+					},
+					{
+						tag: "DIV",
+						className: "flex flex-col gap-[inherit] empty:hidden",
 						testid: null,
 						hasId: false,
 					},
@@ -270,7 +276,7 @@ describe("user bubble body (upstream UserMessage bubble > div#id > cds-user-mess
 			{
 				bubbleClipped: false,
 				bodyClass:
-					"max-h-[16rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-3rem),transparent)]",
+					"ground-next cds-message-foldable max-h-[16rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-3rem),transparent)]",
 				showMore: ["Show more"],
 			},
 		);

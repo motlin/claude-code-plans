@@ -264,7 +264,7 @@ describe("SessionChat user action row", () =>
 	it("keeps the user bubble column end-aligned", () =>
 	{
 		expect(userColumnClassName(renderRecords([USER_TEXT], true))).toBe(
-			"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans ms-auto items-end",
+			"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end",
 		);
 	});
 
@@ -281,9 +281,9 @@ describe("SessionChat user action row", () =>
 		).toStrictEqual(
 			{
 				command:
-					"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans ms-auto items-end",
+					"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end",
 				compactSummary:
-					"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans ms-auto items-end",
+					"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end",
 			},
 		);
 	});

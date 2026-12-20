@@ -555,7 +555,11 @@ describe("user bubble markdown", () =>
 					"mt-[7px]",
 				]),
 				itemPadding: list.className.includes("[&>li]:ps-"),
-				columnGap: list.parentElement?.classList.contains("gap-1.25"),
+				columnGap:
+				{
+					inherit: list.parentElement?.classList.contains("gap-[inherit]"),
+					column: list.parentElement?.parentElement?.classList.contains("gap-1.25"),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -571,7 +575,11 @@ describe("user bubble markdown", () =>
 					"mt-[7px]": false,
 				},
 				itemPadding: false,
-				columnGap: true,
+				columnGap:
+				{
+					inherit: true,
+					column: true,
+				},
 			},
 		);
 	});

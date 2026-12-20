@@ -5,9 +5,11 @@ import {useCallback, useId, useState} from "react";
 const TRUNCATED_CLAMP_CLASSES =
 	"max-h-[16rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-3rem),transparent)]";
 const TRUNCATE_THRESHOLD_PX = 256;
+/** Upstream's collapse wrapper classes at rest: the bubble's ground for its children, and the fold hook. */
+const FOLDABLE_CLASSES = "ground-next cds-message-foldable";
 
 /**
- * Upstream's UserMessage body: `div#id` (no class at rest, the clamp only while collapsed) >
+ * Upstream's UserMessage body: `div#id.ground-next.cds-message-foldable` (the clamp appended while collapsed) >
  * `div.cds-user-message-body`, with the Show more button as the next sibling, a flex item of the bubble.
  */
 export function TruncatedContent({children}: {children: React.ReactNode})
@@ -23,7 +25,13 @@ export function TruncatedContent({children}: {children: React.ReactNode})
 
 	return (
 		<>
-			<div id={id} ref={measureRef} className={isTruncated && !expanded ? TRUNCATED_CLAMP_CLASSES : ""}>
+			<div
+				id={id}
+				ref={measureRef}
+				className={
+					isTruncated && !expanded ? `${FOLDABLE_CLASSES} ${TRUNCATED_CLAMP_CLASSES}` : FOLDABLE_CLASSES
+				}
+			>
 				<div className="cds-user-message-body">{children}</div>
 			</div>
 			{isTruncated && (

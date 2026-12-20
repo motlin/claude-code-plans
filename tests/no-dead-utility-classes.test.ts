@@ -198,6 +198,8 @@ const ALLOWLIST: Record<string, string> =
 	"cc-lined-title-group": HOOK,
 	"cds-card-body": HOOK,
 	"cds-card-fill": HOOK,
+	"cds-message-foldable":
+		"upstream's fold hook; its only rule targets [data-unmeasured], which local never sets (TruncatedContent measures in JS)",
 	"cds-root":
 		"upstream's cds portal-root marker (`rx`); local cds tokens live on :root, so the wrapper needs no styles",
 	"cds-user-message-body": HOOK,
