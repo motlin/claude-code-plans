@@ -1145,6 +1145,8 @@ export const AssistantRecordSchema = z
 			refusedMessageId: z.string().optional(),
 			// Uuids of the earlier assistant messages this one replaces.
 			supersedesUuids: z.array(z.string()).optional(),
+			// Uuids of the earlier usage-limit error records (apiError usage_limit_reached) this reply supersedes.
+			supersedesLimitRefusals: z.array(z.string()).optional(),
 			thinkingDurationMs: z.number().optional(),
 			// Milliseconds spent streaming tool-call input.
 			toolInputStreamMs: z.number().optional(),

@@ -5191,6 +5191,7 @@ describe("JsonlRecordSchema observed on the work machine 2026-10-22", () =>
 			{
 				...jsonlRecordFixtures.assistant,
 				supersedesUuids: ["message-alice-99"],
+				supersedesLimitRefusals: ["message-alice-98"],
 			},
 		];
 
