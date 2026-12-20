@@ -8,9 +8,11 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-p
 import {type UsageRingHandle, UsageRing} from "../src/components/composer-chin";
 import type {UsageRingContext} from "../src/components/usage-popover-context";
 import {preloadUsagePopoverContext} from "../src/components/usage-popover-context-loader";
+import {DensityScope} from "../src/components/ui/density";
 import type {CompactActionState} from "../src/lib/compact-action";
 import type {ComposerUsage} from "../src/lib/composer-state";
 import type {ContextBreakdown} from "../src/lib/context-breakdown";
+import {CompactScope} from "./fizzy-lake-off";
 
 const UPDATED_AT = "2026-11-04T12:00:00.000Z";
 
@@ -94,7 +96,15 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
-function renderRing(usage: ComposerUsage | null, context?: UsageRingContext, ref?: React.Ref<UsageRingHandle>)
+function renderRing(
+	usage: ComposerUsage | null,
+	context?: UsageRingContext,
+	ref?: React.Ref<UsageRingHandle>,
+	Scope: React.ComponentType<
+	{
+		children: React.ReactNode;
+	}> = ({children}) => <>{children}</>,
+)
 {
 	const client = new QueryClient(
 		{
@@ -109,7 +119,9 @@ function renderRing(usage: ComposerUsage | null, context?: UsageRingContext, ref
 	);
 	return render(
 		<QueryClientProvider client={client}>
-			<UsageRing usage={usage} context={context} ref={ref} />
+			<Scope>
+				<UsageRing usage={usage} context={context} ref={ref} />
+			</Scope>
 		</QueryClientProvider>,
 	);
 }
@@ -183,6 +195,40 @@ describe("usage popover context section", () =>
 				width: "66%",
 				plan: null,
 				footer: null,
+			},
+		);
+	});
+
+	/*
+	 * Upstream's popup sets no density of its own; its cds Portal copies the opener's. The opener is the
+	 * main column's compact scope, which fizzy-lake panels (on by default) makes comfortable, so the
+	 * 2026-12-19 live probe inside upstream's popover measured 6/16 pads and 13/17 text. The 2026-11-04
+	 * probe's 4/12 and 12/15 are the compact values, reached only with panels off.
+	 */
+	it.each([
+		{
+			layout: "panels (default)",
+			Scope: ({children}: {children: React.ReactNode}) => (
+				<DensityScope density="compact">{children}</DensityScope>
+			),
+			density: "comfortable",
+		},
+		{
+			layout: "panels off",
+			Scope: CompactScope,
+			density: "compact",
+		},
+	])("renders the section in the opener's $density density under $layout", ({Scope, density}) =>
+	{
+		renderRing(CONTEXT_ONLY, NO_CONTEXT, undefined, Scope);
+		const dialog = openPopover();
+		expect(
+			{
+				density: toggle(dialog).closest("[data-density]")?.getAttribute("data-density"),
+			},
+		).toStrictEqual(
+			{
+				density,
 			},
 		);
 	});
