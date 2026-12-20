@@ -5,6 +5,7 @@ import {createElement} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {BashRenderer, MonitorRenderer} from "../src/components/tool-renderers/bash-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
+import type {FileStubOptions} from "./helpers/rendered-file-stub";
 
 /** The masked labelled region (upstream `X`): the 400px cap with its 10-spacing scroll fade. */
 const MASKED_CAP =
@@ -15,19 +16,31 @@ vi.mock("../src/hooks/use-shiki", () => (
 	useHighlightedLines: () => null,
 }));
 
-/** The tile's pierre `File`, drawn as a bare `diffs-container` holding the code it was given. */
-vi.mock("@pierre/diffs/react", async (importOriginal) => (
+/** The tile's pierre `File`, drawn as a bare `diffs-container` holding the code it was given, then reported rendered. */
+vi.mock("@pierre/diffs/react", async (importOriginal) =>
 {
-	...(await importOriginal<typeof import("@pierre/diffs/react")>()),
-	File: ({
-		file,
-	}: {
-		file:
-		{
-			contents: string;
-		};
-	}) => createElement("diffs-container", null, file.contents),
-}));
+	const {useReportRendered} = await import("./helpers/rendered-file-stub");
+	return {
+		...(await importOriginal<typeof import("@pierre/diffs/react")>()),
+		File: ({
+			file,
+			options,
+		}: {
+			file:
+			{
+				contents: string;
+			};
+			options?: FileStubOptions;
+		}) =>
+			createElement(
+				"diffs-container",
+				{
+					ref: useReportRendered(options),
+				},
+				file.contents,
+			),
+	};
+});
 
 /** A file's diff as the props it was drawn from. */
 vi.mock("../src/components/tool-renderers/inline-diff", () => (

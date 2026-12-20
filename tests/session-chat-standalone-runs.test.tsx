@@ -8,6 +8,7 @@ import {WorkflowRenderer} from "../src/components/tool-renderers/workflow-render
 import {processTranscript} from "../src/lib/transcript";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {fakeSettings} from "./helpers/fake-settings";
+import type {FileStubOptions} from "./helpers/rendered-file-stub";
 
 vi.mock("../src/components/settings-context", () => (
 {
@@ -18,27 +19,36 @@ vi.mock("../src/components/settings-context", () => (
 			},
 		),
 }));
-/** The tile's pierre `File`, drawn as a bare `diffs-container` holding the code and language it was given. */
-vi.mock("@pierre/diffs/react", async (importOriginal) => (
+/**
+ * The tile's pierre `File`, drawn as a bare `diffs-container` holding the code and language it was given, then
+ * reported rendered.
+ */
+vi.mock("@pierre/diffs/react", async (importOriginal) =>
 {
-	...(await importOriginal<typeof import("@pierre/diffs/react")>()),
-	File: ({
-		file,
-	}: {
-		file:
-		{
-			contents: string;
-			lang: string;
-		};
-	}) =>
-		createElement(
-			"diffs-container",
+	const {useReportRendered} = await import("./helpers/rendered-file-stub");
+	return {
+		...(await importOriginal<typeof import("@pierre/diffs/react")>()),
+		File: ({
+			file,
+			options,
+		}: {
+			file:
 			{
-				"data-lang": file.lang,
-			},
-			file.contents,
-		),
-}));
+				contents: string;
+				lang: string;
+			};
+			options?: FileStubOptions;
+		}) =>
+			createElement(
+				"diffs-container",
+				{
+					ref: useReportRendered(options),
+					"data-lang": file.lang,
+				},
+				file.contents,
+			),
+	};
+});
 vi.mock("../src/lib/hmr-persist", () => (
 {
 	hmrPersist: <T,>(_key: string, initialize: () => T): T => initialize(),

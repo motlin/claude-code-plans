@@ -12,7 +12,7 @@ const CodeTileFile = lazy(async () =>
 /**
  * Upstream `el`: a headerless, unnumbered, wrapping pierre `File` on the code theme's background, with an
  * optional `leading` element before it and an `action` after it. Always left-to-right unless `prose`.
- * Until pierre loads, the plain normalized text holds the File's place (upstream `held`).
+ * Until pierre loads and File first renders, the plain normalized text holds the File's place (upstream `held`).
  */
 export function CodeTile({
 	code,
@@ -36,7 +36,7 @@ export function CodeTile({
 	const held = <span className="whitespace-pre-wrap break-words">{normalizeTileCode(code)}</span>;
 	const file = (
 		<Suspense fallback={held}>
-			<CodeTileFile code={code} lang={lang} />
+			<CodeTileFile code={code} lang={lang} held={held} />
 		</Suspense>
 	);
 	return (

@@ -31,7 +31,12 @@ vi.mock("../src/components/code-tile-file", async () =>
 	return {
 		CodeTileFile: (props: {code: string; lang: string}) =>
 		{
-			tileFiles.push(props);
+			tileFiles.push(
+				{
+					code: props.code,
+					lang: props.lang,
+				},
+			);
 			return createElement(
 				"diffs-container",
 				{

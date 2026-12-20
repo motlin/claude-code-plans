@@ -3,19 +3,25 @@
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {cleanup, render, screen, waitFor} from "@testing-library/react";
-import {createElement, use} from "react";
+import {createElement, use, useLayoutEffect, useRef} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {CodeTile, CommandCodeTile, CommandFrame} from "../src/components/code-tile";
 import {CODE_TILE_CSS, commandNeedsFrame, normalizeTileCode} from "../src/lib/code-tile";
+import {collectFindRanges} from "../src/lib/find-in-page/match";
 import {tileLanguage} from "../src/lib/code-tile-language";
 import {DEFAULT_CODE_THEMES} from "../src/lib/code-themes";
 import {customProperties, DEFAULT_CODE_THEME_VARS} from "./helpers/code-theme-vars";
 
-/** Props each pierre `File` received, newest last; the stub draws a bare `diffs-container`, or suspends. */
+/**
+ * Props each pierre `File` received, newest last. The stub draws pierre's registered `diffs-container`, whose shadow
+ * root mounts empty; unless `highlighting`, it then fills the shadow root and reports `onPostRender`, as pierre does
+ * once highlighted. It can also suspend.
+ */
 const recorded = vi.hoisted(() => (
 {
 	file: [] as Record<string, unknown>[],
 	suspend: false,
+	highlighting: false,
 	never: new Promise<never>(() => {}),
 }));
 
@@ -28,9 +34,26 @@ vi.mock("@pierre/diffs/react", async (importOriginal) =>
 		{
 			if (recorded.suspend) use(recorded.never);
 			recorded.file.push(props);
+			const ref = useRef<HTMLElement>(null);
+			useLayoutEffect(() =>
+			{
+				const node = ref.current;
+				if (recorded.highlighting || node?.shadowRoot == null) return;
+				const file = props["file"] as
+				{
+					contents: string;
+				};
+				const options = props["options"] as
+				{
+					onPostRender?: (node: HTMLElement, instance: unknown, phase: string) => void;
+				};
+				node.shadowRoot.textContent = file.contents;
+				options.onPostRender?.(node, undefined, "mount");
+			}, [props]);
 			return createElement(
 				"diffs-container",
 				{
+					ref,
 					"data-testid": "file",
 				},
 			);
@@ -46,6 +69,7 @@ afterEach(() =>
 	cleanup();
 	recorded.file.length = 0;
 	recorded.suspend = false;
+	recorded.highlighting = false;
 });
 
 /** The tile root, once the lazily loaded pierre `File` has replaced the held text. */
@@ -204,9 +228,43 @@ describe("CommandCodeTile (upstream `tl` > `el`)", () =>
 						disableLineNumbers: true,
 						overflow: "wrap",
 						unsafeCSS: CODE_TILE_CSS,
+						onPostRender: expect.any(Function),
 					},
 					disableWorkerPool: true,
 				},
+			},
+		);
+	});
+
+	it("keeps the held text findable while File's shadow root is still empty, and drops it once File has rendered", async () =>
+	{
+		recorded.highlighting = true;
+		const {container, rerender} = render(<CommandCodeTile command="git status" />);
+		const file = await screen.findByTestId("file");
+		const highlighting =
+		{
+			shadowEmpty: file.shadowRoot?.childNodes.length,
+			found: collectFindRanges(container, "git status").map(
+				(range) => range.startContainer.parentElement?.className,
+			),
+		};
+		recorded.highlighting = false;
+		rerender(<CommandCodeTile command="git status" />);
+		expect(
+			{
+				highlighting,
+				rendered: collectFindRanges(container, "git status").map(
+					(range) => range.startContainer.parentNode === file.shadowRoot,
+				),
+			},
+		).toStrictEqual(
+			{
+				highlighting:
+				{
+					shadowEmpty: 0,
+					found: ["whitespace-pre-wrap break-words"],
+				},
+				rendered: [true],
 			},
 		);
 	});
