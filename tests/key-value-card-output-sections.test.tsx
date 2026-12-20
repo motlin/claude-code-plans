@@ -475,35 +475,45 @@ describe("KeyValueCard body kinds (upstream aS / o_)", () =>
 		);
 	});
 
-	it("keeps browser_batch's JSON result as a code tile (exempt from the raw split)", () =>
+	it("keeps browser_batch's and upstream o6 read_page's JSON results as code tiles (exempt from the raw split)", () =>
 	{
-		const {container} = render(
-			<McpRenderer
-				toolCall={call(
-					"mcp__claude-in-chrome__browser_batch",
-					{},
-					{
-						result: '{"ok":true}',
-					},
-				)}
-			/>,
-		);
 		expect(
+			["mcp__claude-in-chrome__browser_batch", "mcp__claude-in-chrome__read_page"].map((name) =>
 			{
-				tile: container.querySelector(".epitaxy-code-card")?.textContent,
-				raw: screen.queryByRole(
-					"button",
-					{
-						name: "Raw data",
-					},
-				),
-			},
-		).toStrictEqual(
+				const {container, unmount} = render(
+					<McpRenderer
+						toolCall={call(
+							name,
+							{},
+							{
+								result: '{"ok":true}',
+							},
+						)}
+					/>,
+				);
+				const shown =
+				{
+					tile: container.querySelector(".epitaxy-code-card")?.textContent,
+					raw: screen.queryByRole(
+						"button",
+						{
+							name: "Raw data",
+						},
+					),
+				};
+				unmount();
+				return shown;
+			}),
+		).toStrictEqual([
 			{
 				tile: '{\n  "ok": true\n}',
 				raw: null,
 			},
-		);
+			{
+				tile: '{\n  "ok": true\n}',
+				raw: null,
+			},
+		]);
 	});
 
 	it("never renders Grep output as markdown", () =>

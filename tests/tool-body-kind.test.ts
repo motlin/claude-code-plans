@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import {prettyJson} from "../src/lib/pretty-json";
 import {classifyToolBody, isColumns, sniffMarkdown} from "../src/lib/tool-body-kind";
-import {splitRawJson} from "../src/lib/tool-raw-data";
+import {splitRawJson, splitsRawData} from "../src/lib/tool-raw-data";
 
 /** A fake GitHub-token-shaped value, built at runtime so no secret-shaped literal lands in the repo. */
 const FAKE_GH = `ghp_${"A".repeat(36)}`;
@@ -294,5 +294,106 @@ describe("splitRawJson (upstream JA)", () =>
 				text: {},
 			},
 		);
+	});
+
+	it("splits structured text around the JSON: an error keeps its trailing text, other JSON or HTML goes raw whole", () =>
+	{
+		expect(
+			{
+				errorWithTail: splitRawJson('{"error":"Bad thing"}\n\nSee the docs.'),
+				errorWithGluedTail: splitRawJson('{"error":"Bad thing"}.'),
+				jsonThenText: splitRawJson('{"a":1}\nmore'),
+				html: splitRawJson("<html><body>hi</body></html>"),
+				prose: splitRawJson("Created event {id} for you"),
+			},
+		).toStrictEqual(
+			{
+				errorWithTail:
+				{
+					body:
+					{
+						kind: "text",
+						text: "Bad thing\n\nSee the docs.",
+						columns: false,
+					},
+					raw: '{\n  "error": "Bad thing"\n}\n\nSee the docs.',
+				},
+				errorWithGluedTail:
+				{
+					body:
+					{
+						kind: "text",
+						text: "Bad thing",
+						columns: false,
+					},
+					raw: '{"error":"Bad thing"}.',
+				},
+				jsonThenText:
+				{
+					raw: '{\n  "a": 1\n}\nmore',
+				},
+				html:
+				{
+					raw: "<html><body>hi</body></html>",
+				},
+				prose: {},
+			},
+		);
+	});
+
+	it("makes the message body display-safe (upstream ef): colors stripped, controls shown, secrets masked, structured strings dropped", () =>
+	{
+		const split = splitRawJson(
+			'{"error":"\\u001b[31mBoom\\u001b[0m","message":"bell\\u0007here","detail":"{\\"a\\":1}"}',
+		);
+		expect(split.body).toStrictEqual(
+			{
+				kind: "text",
+				text: "Boom\nbell[U+0007]here",
+				columns: false,
+			},
+		);
+	});
+});
+
+describe("splitsRawData (upstream Yn's exemptions)", () =>
+{
+	it("exempts the inbox tools, browser_batch and upstream's o6 page readers by bare name", () =>
+	{
+		expect(
+			[
+				"FetchInboxMessage",
+				"ReadNotifications",
+				"mcp__claude-in-chrome__browser_batch",
+				"mcp__claude-in-chrome__read_page",
+				"mcp__claude-in-chrome__get_page_text",
+				"mcp__claude-in-chrome__find",
+				"mcp__claude-in-chrome__read_console_messages",
+				"mcp__claude-in-chrome__read_network_requests",
+				"mcp__preview__preview_logs",
+				"mcp__preview__preview_console_logs",
+				"mcp__preview__preview_snapshot",
+				"mcp__x__read_clipboard",
+				"mcp__claude-in-chrome__navigate",
+				"mcp__claude_ai_Google_Calendar__list_calendars",
+				"WebFetch",
+			].map((name) => [name, splitsRawData(name)]),
+		).toStrictEqual([
+			["FetchInboxMessage", false],
+			["ReadNotifications", false],
+			["mcp__claude-in-chrome__browser_batch", false],
+			["mcp__claude-in-chrome__read_page", false],
+			["mcp__claude-in-chrome__get_page_text", false],
+			["mcp__claude-in-chrome__find", false],
+			["mcp__claude-in-chrome__read_console_messages", false],
+			["mcp__claude-in-chrome__read_network_requests", false],
+			["mcp__preview__preview_logs", false],
+			["mcp__preview__preview_console_logs", false],
+			["mcp__preview__preview_snapshot", false],
+			["mcp__x__read_clipboard", false],
+			["mcp__claude-in-chrome__navigate", true],
+			["mcp__claude_ai_Google_Calendar__list_calendars", true],
+			["WebFetch", true],
+		]);
 	});
 });
