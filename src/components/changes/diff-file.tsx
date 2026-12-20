@@ -297,7 +297,8 @@ export function DiffFileMenuHost({children}: {children: ReactNode})
 
 /**
  * Upstream `rc`: a ghost xs DotsHorizontal button with the tooltip "More actions" below it (closed while its menu is
- * open), opening the host's dropdown aligned to its end.
+ * open), opening the host's dropdown aligned to its end. Its color follows shared-944 `fp`: text-secondary at rest,
+ * text-primary on hover, focus-visible and while its menu is open (aria-expanded).
  */
 function MoreActionsButton({menu}: {menu: ReactNode})
 {
@@ -328,7 +329,7 @@ function MoreActionsButton({menu}: {menu: ReactNode})
 					onMouseDown={arm}
 					onKeyDown={arm}
 					onClick={arm}
-					className="flex size-6 cursor-pointer items-center justify-center rounded-r5 bg-transparent text-primary hover:bg-fill-ghost-hover data-[popup-open]:bg-fill-ghost-hover"
+					className="flex size-6 cursor-pointer items-center justify-center rounded-r5 bg-transparent text-secondary hover:bg-fill-ghost-hover hover:text-primary focus-visible:text-primary aria-expanded:text-primary data-[popup-open]:bg-fill-ghost-hover"
 				>
 					<Icon name="DotsHorizontal" size="sm" />
 				</MenuTrigger>

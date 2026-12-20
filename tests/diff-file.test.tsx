@@ -1210,6 +1210,9 @@ describe("DiffFileHeader More actions (upstream c44d00c7f rc/ic/tc)", () =>
 			haspopup: moreButton().getAttribute("aria-haspopup"),
 			textPrimary: moreButton().classList.contains("text-primary"),
 			textSecondary: moreButton().classList.contains("text-secondary"),
+			emphasized: ["hover:text-primary", "focus-visible:text-primary", "aria-expanded:text-primary"].filter(
+				(name) => moreButton().classList.contains(name),
+			),
 		};
 		fireEvent.pointerEnter(
 			moreButton(),
@@ -1234,8 +1237,9 @@ describe("DiffFileHeader More actions (upstream c44d00c7f rc/ic/tc)", () =>
 				{
 					expanded: "false",
 					haspopup: "menu",
-					textPrimary: true,
-					textSecondary: false,
+					textPrimary: false,
+					textSecondary: true,
+					emphasized: ["hover:text-primary", "focus-visible:text-primary", "aria-expanded:text-primary"],
 				},
 				open: "true",
 				align: "end",
