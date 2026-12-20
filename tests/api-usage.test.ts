@@ -17,12 +17,12 @@ const RATE_LIMITS =
 	five_hour:
 	{
 		used_percentage: 16,
-		resets_at: 1_790_000_000,
+		resets_at: 1_794_000_000,
 	},
 	seven_day:
 	{
 		used_percentage: 66,
-		resets_at: 1_790_300_000,
+		resets_at: 1_794_200_000,
 	},
 };
 
@@ -180,12 +180,12 @@ describe("GET /api/usage", () =>
 				fiveHour:
 				{
 					usedPct: 16,
-					resetsAt: 1_790_000_000,
+					resetsAt: 1_794_000_000,
 				},
 				sevenDay:
 				{
 					usedPct: 66,
-					resetsAt: 1_790_300_000,
+					resetsAt: 1_794_200_000,
 				},
 				updatedAt: new Date(1_700_000_100_000).toISOString(),
 				scoped: null,
@@ -239,7 +239,7 @@ describe("GET /api/usage", () =>
 		);
 	});
 
-	it("returns null windows when the newest statusline has no rate_limits", async () =>
+	it("falls back to the newest statusline that carries rate_limits", async () =>
 	{
 		await writeStatusline(
 			"old-session.json",
@@ -258,12 +258,69 @@ describe("GET /api/usage", () =>
 			},
 			1_700_000_100,
 		);
+		await writeStatusline(
+			"newest-session.json",
+			{
+				rate_limits: {},
+			},
+			1_700_000_200,
+		);
+
+		expect(await requestUsage(directory)).toStrictEqual(
+			{
+				fiveHour:
+				{
+					usedPct: 16,
+					resetsAt: 1_794_000_000,
+				},
+				sevenDay:
+				{
+					usedPct: 66,
+					resetsAt: 1_794_200_000,
+				},
+				updatedAt: new Date(1_700_000_000_000).toISOString(),
+				scoped: null,
+			},
+		);
+	});
+
+	it("drops windows that have already reset", async () =>
+	{
+		await writeStatusline(
+			"old-session.json",
+			{
+				rate_limits:
+				{
+					five_hour:
+					{
+						used_percentage: 90,
+						resets_at: NOW_MS / 1000,
+					},
+					seven_day:
+					{
+						used_percentage: 95,
+						resets_at: NOW_MS / 1000 - 1,
+					},
+				},
+			},
+			1_700_000_000,
+		);
+		await writeStatusline(
+			"new-session.json",
+			{
+				model:
+				{
+					id: "m",
+				},
+			},
+			1_700_000_100,
+		);
 
 		expect(await requestUsage(directory)).toStrictEqual(
 			{
 				fiveHour: null,
 				sevenDay: null,
-				updatedAt: new Date(1_700_000_100_000).toISOString(),
+				updatedAt: new Date(1_700_000_000_000).toISOString(),
 				scoped: null,
 			},
 		);
@@ -287,7 +344,7 @@ describe("GET /api/usage", () =>
 				fiveHour:
 				{
 					usedPct: 16,
-					resetsAt: 1_790_000_000,
+					resetsAt: 1_794_000_000,
 				},
 				sevenDay: null,
 				updatedAt: new Date(1_700_000_000_000).toISOString(),
@@ -313,12 +370,12 @@ describe("GET /api/usage", () =>
 				fiveHour:
 				{
 					usedPct: 16,
-					resetsAt: 1_790_000_000,
+					resetsAt: 1_794_000_000,
 				},
 				sevenDay:
 				{
 					usedPct: 66,
-					resetsAt: 1_790_300_000,
+					resetsAt: 1_794_200_000,
 				},
 				updatedAt: new Date(1_700_000_000_000).toISOString(),
 				scoped: null,
@@ -361,12 +418,12 @@ describe("GET /api/usage", () =>
 				fiveHour:
 				{
 					usedPct: 16,
-					resetsAt: 1_790_000_000,
+					resetsAt: 1_794_000_000,
 				},
 				sevenDay:
 				{
 					usedPct: 66,
-					resetsAt: 1_790_300_000,
+					resetsAt: 1_794_200_000,
 				},
 				updatedAt: new Date(1_700_000_000_000).toISOString(),
 				scoped:
@@ -467,12 +524,12 @@ describe("GET /api/usage", () =>
 				fiveHour:
 				{
 					usedPct: 16,
-					resetsAt: 1_790_000_000,
+					resetsAt: 1_794_000_000,
 				},
 				sevenDay:
 				{
 					usedPct: 66,
-					resetsAt: 1_790_300_000,
+					resetsAt: 1_794_200_000,
 				},
 				updatedAt: new Date(1_700_000_000_000).toISOString(),
 				scoped: null,
@@ -537,12 +594,12 @@ describe("GET /api/usage", () =>
 				fiveHour:
 				{
 					usedPct: 16,
-					resetsAt: 1_790_000_000,
+					resetsAt: 1_794_000_000,
 				},
 				sevenDay:
 				{
 					usedPct: 66,
-					resetsAt: 1_790_300_000,
+					resetsAt: 1_794_200_000,
 				},
 				updatedAt: new Date(1_700_000_000_000).toISOString(),
 				scoped:

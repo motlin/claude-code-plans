@@ -73,9 +73,10 @@ function toWindow(
 				resets_at: number;
 		  }
 		| undefined,
+	nowMs: number,
 ): UsageWindow | null
 {
-	return window
+	return window && window.resets_at * 1000 > nowMs
 		?
 			{
 				usedPct: window.used_percentage,
@@ -85,7 +86,8 @@ function toWindow(
 }
 
 /**
- * Rate limits from the most recently modified statusline in `statuslineDirectory`, plus the
+ * Rate limits from the most recently modified statusline in `statuslineDirectory` that reports
+ * any, minus windows that have already reset, plus the
  * scoped weekly rows cached in `<homeDirectory>/.claude.json`. The statusline stays the source of
  * the windows (it is fresher); the cache only adds what the statusline never carries.
  */
@@ -96,7 +98,7 @@ export async function readLatestUsage(
 ): Promise<UsageSummary>
 {
 	const [windows, scoped] = await Promise.all([
-		readStatuslineWindows(statuslineDirectory),
+		readStatuslineWindows(statuslineDirectory, nowMs),
 		readScopedUsage(homeDirectory, nowMs),
 	]);
 	return {
@@ -105,7 +107,7 @@ export async function readLatestUsage(
 	};
 }
 
-async function readStatuslineWindows(statuslineDirectory: string): Promise<Omit<UsageSummary, "scoped">>
+async function readStatuslineWindows(statuslineDirectory: string, nowMs: number): Promise<Omit<UsageSummary, "scoped">>
 {
 	let names: string[];
 	try
@@ -149,9 +151,12 @@ async function readStatuslineWindows(statuslineDirectory: string): Promise<Omit<
 		}
 		const parsed = StatuslineSchema.safeParse(json);
 		if (!parsed.success) continue;
+		// Limits are account-wide: a session that has not reported them yet must not blank them.
+		const rateLimits = parsed.data.rate_limits;
+		if (rateLimits?.five_hour === undefined && rateLimits?.seven_day === undefined) continue;
 		return {
-			fiveHour: toWindow(parsed.data.rate_limits?.five_hour),
-			sevenDay: toWindow(parsed.data.rate_limits?.seven_day),
+			fiveHour: toWindow(rateLimits.five_hour, nowMs),
+			sevenDay: toWindow(rateLimits.seven_day, nowMs),
 			updatedAt: new Date(mtimeMs).toISOString(),
 		};
 	}
