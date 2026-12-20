@@ -7,6 +7,9 @@
  * `[data-rocksteady-sizer]` content end and a `[data-end-hold-lowered]` ancestor's `--end-hold-room` (no local
  * surface); everything behind upstream's gated `commandPlace === "leads"` value floor (`we`/`[data-approval-value]`,
  * `data-scrolls-whole`, the low-view callback); and the `[data-approval-queue]` `data-above-card` toggle (`Q`).
+ * Local adaptation: upstream's composer dock sits outside the transcript column and the scroller reserves it as
+ * scroll-padding-bottom, but the local session page's composer footer (`[data-session-footer]`) is sticky inside the
+ * scroller's column, so the fitter never counts it as a row after the card and subtracts its height from the room.
  */
 /** Upstream `E`: the card's height cap, read by the in-flow tool card root's max-height. */
 export const APPROVAL_CAP_VAR = "--approval-conversation-cap";
@@ -20,6 +23,22 @@ const RECLAIM_CAP = 40;
 const BODY_FLOOR = 34;
 /** Upstream `j` (`.epitaxy-approval-body`), the local body attribute. */
 export const APPROVAL_BODY_SELECTOR = "[data-approval-card-body]";
+/** The local session page's composer footer, sticky inside the scroller's column (upstream docks it outside). */
+const SESSION_FOOTER_ATTRIBUTE = "data-session-footer";
+
+/** The local sticky composer footer, which stands in for upstream's dock scroll-padding. */
+function isStickyFooter(element: Element, style: CSSStyleDeclaration): boolean
+{
+	return style.position === "sticky" && element.hasAttribute(SESSION_FOOTER_ATTRIBUTE);
+}
+
+/** The height of the sticky composer footer in the scroller, 0 without one. */
+function footerHeight(scroller: Element, win: Window): number
+{
+	const footer = scroller.querySelector(`[${SESSION_FOOTER_ATTRIBUTE}]`);
+	if (footer === null || !isStickyFooter(footer, win.getComputedStyle(footer))) return 0;
+	return footer.getBoundingClientRect().height;
+}
 
 /** Upstream `R`. */
 export function capValue(room: number, floor: number): string
@@ -61,13 +80,16 @@ function flowBox(card: Element, win: Window): Element
 	return flow;
 }
 
-/** Upstream `P`: whether the element shows below `after` (the card's content end). */
+/**
+ * Upstream `P`: whether the element shows below `after` (the card's content end). Locally it also skips the sticky
+ * composer footer, which upstream keeps outside the column.
+ */
 function visible(element: Element, after: number, win: Window): boolean
 {
 	if (element.getAttribute("aria-hidden") !== null && element.childElementCount === 0) return false;
 	const style = win.getComputedStyle(element);
 	if (style.display === "contents") return [...element.children].some((child) => visible(child, after, win));
-	if (style.position === "absolute" || style.position === "fixed") return false;
+	if (style.position === "absolute" || style.position === "fixed" || isStickyFooter(element, style)) return false;
 	const box = element.getBoundingClientRect();
 	return box.height > 0 && box.top >= after - 1;
 }
@@ -155,6 +177,7 @@ export function createConversationCapFitter(
 			scroller.clientHeight -
 				px(scrollerStyle.scrollPaddingTop) -
 				px(scrollerStyle.scrollPaddingBottom) -
+				footerHeight(scroller, win) -
 				(spare - reclaim),
 			previousRoom,
 		);

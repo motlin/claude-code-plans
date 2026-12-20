@@ -340,9 +340,9 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 		);
 	});
 
-	it("ignores an empty aria-hidden row, an absolute row and a zero-height row after the card", () =>
+	it("ignores an empty aria-hidden row, an absolute row, a zero-height row and the sticky session footer after the card", () =>
 	{
-		const results = (["aria-hidden", "absolute", "empty"] as const).map((kind) =>
+		const results = (["aria-hidden", "absolute", "empty", "footer"] as const).map((kind) =>
 		{
 			const {column, styles, measure} = fixture();
 			const row = element(
@@ -352,14 +352,19 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 						{
 							"aria-hidden": "true",
 						}
-					: {},
+					: kind === "footer"
+						?
+							{
+								"data-session-footer": "",
+							}
+						: {},
 			);
-			if (kind === "absolute")
+			if (kind === "absolute" || kind === "footer")
 			{
 				styles.set(
 					row,
 					{
-						position: "absolute",
+						position: kind === "footer" ? "sticky" : "absolute",
 					},
 				);
 			}
@@ -370,11 +375,17 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 							top: 415,
 							bottom: 415,
 						}
-					:
-						{
-							top: 415,
-							bottom: 435,
-						},
+					: kind === "footer"
+						?
+							{
+								top: 415,
+								bottom: 552,
+							}
+						:
+							{
+								top: 415,
+								bottom: 435,
+							},
 			);
 			return measure();
 		});
@@ -389,6 +400,12 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 			},
 			{
 				cap: "max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 792px), 134px)",
+				reclaim: "7px",
+			},
+			// The composer footer is sticky inside the column, so its 137px come off the room like upstream's dock
+			// scroll-padding: 800 - 137 - (15 - 7).
+			{
+				cap: "max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 655px), 134px)",
 				reclaim: "7px",
 			},
 		]);
