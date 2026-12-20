@@ -5,7 +5,8 @@ import {useEffect} from "react";
 import {z} from "zod";
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {usePaneHost} from "../src/components/panes/pane-host-context";
+import {usePaneHost, useSidePanel} from "../src/components/panes/pane-host-context";
+import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {TerminalPaneShortcut} from "../src/components/panes/terminal-pane-shortcut";
 import {preloadTerminalPane, useRegisterTerminalPane} from "../src/components/panes/terminal-pane-entry";
@@ -88,6 +89,22 @@ function TestTerminalToggle()
 	);
 }
 
+/** Adds Files as the shown side panel tab, as its shortcut does, to put another tab in front of Terminal. */
+function TestFilesTab()
+{
+	const sidePanel = useSidePanel();
+	return (
+		<button
+			type="button"
+			aria-label="Add Files tab"
+			onClick={() =>
+			{
+				sidePanel.addTab("files");
+			}}
+		/>
+	);
+}
+
 function Harness({
 	available,
 	interactive,
@@ -114,6 +131,7 @@ function Harness({
 			<TerminalPaneShortcut available={available || shells} shells={shells} />
 			<SessionPaneControls facts={{}} />
 			<TestTerminalToggle />
+			<TestFilesTab />
 			<textarea aria-label="Composer" />
 		</>
 	);
@@ -258,6 +276,13 @@ describe("terminalShortcutAction", () =>
 				focusedTile: "terminal",
 				focusInTerminal: false,
 			},
+			{
+				available: true,
+				open: true,
+				behind: true,
+				focusedTile: "launcher",
+				focusInTerminal: false,
+			},
 		] as const;
 
 		expect(table.map((input) => terminalShortcutAction(input))).toStrictEqual([
@@ -266,6 +291,7 @@ describe("terminalShortcutAction", () =>
 			"focus",
 			"close",
 			"caret",
+			"open",
 		]);
 	});
 });
@@ -461,6 +487,74 @@ describe("Terminal pane", () =>
 				prevented: [true, true],
 			},
 		);
+	});
+
+	it("⌃` brings a Terminal side panel tab behind another tab to the front and focuses it", () =>
+	{
+		const unregister = registerPane(
+			"files",
+			{
+				title: "Files",
+				render: () => <p>Files pane body</p>,
+			},
+		);
+		try
+		{
+			renderSession(true);
+			const composer = screen.getByRole(
+				"textbox",
+				{
+					name: "Composer",
+				},
+			);
+			composer.focus();
+			pressOn(composer, CTRL_BACKQUOTE);
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Add Files tab",
+					},
+				),
+			);
+			composer.focus();
+
+			const event = pressOn(composer, CTRL_BACKQUOTE);
+
+			expect(
+				{
+					tabs: screen
+						.getAllByRole("tab")
+						.filter((tab) => tab.textContent === "Terminal" || tab.textContent === "Files")
+						.map((tab) => (
+						{
+							name: tab.textContent,
+							selected: tab.getAttribute("aria-selected"),
+						})),
+					focused: document.activeElement?.getAttribute("aria-label") ?? null,
+					prevented: event.defaultPrevented,
+				},
+			).toStrictEqual(
+				{
+					tabs: [
+						{
+							name: "Terminal",
+							selected: "true",
+						},
+						{
+							name: "Files",
+							selected: "false",
+						},
+					],
+					focused: "Claude terminal",
+					prevented: true,
+				},
+			);
+		}
+		finally
+		{
+			unregister();
+		}
 	});
 
 	it("⌃` does nothing without a live pane", () =>

@@ -1,6 +1,6 @@
 import {useShortcut} from "../../hooks/use-shortcut";
 import {assertNever} from "../../lib/assert-never";
-import {usePaneHost} from "./pane-host-context";
+import {usePaneHost, useSidePanel} from "./pane-host-context";
 import {openNewTerminal, requestTerminalFocus} from "./pending-terminal-focus";
 import {terminalShortcutAction} from "./terminal-shortcut-action";
 
@@ -24,6 +24,7 @@ function isFocusInTerminal(): boolean
 export function TerminalPaneShortcut({available, shells}: {available: boolean; shells: boolean})
 {
 	const host = usePaneHost();
+	const {panel} = useSidePanel();
 	useShortcut(
 		"new_terminal",
 		() =>
@@ -42,6 +43,7 @@ export function TerminalPaneShortcut({available, shells}: {available: boolean; s
 			{
 				available,
 				open: host.isOpen("terminal"),
+				behind: panel !== null && panel.active !== "terminal" && panel.tabs.includes("terminal"),
 				focusedTile: host.layout.focused,
 				focusInTerminal: isFocusInTerminal(),
 			},
@@ -52,7 +54,8 @@ export function TerminalPaneShortcut({available, shells}: {available: boolean; s
 				return false;
 			case "open":
 				// Upstream's onTerminalShortcut opens a closed terminal with setSidePane, a tile outside any
-				// arrangement, which the tabbed build shows as a side panel tab, the same as a pane toggle.
+				// arrangement, which the tabbed build shows as a side panel tab, the same as a pane toggle. A tab behind
+				// another comes to the front through the same toggle (upstream toggleSidePane) and mounts focused.
 				requestTerminalFocus();
 				host.togglePane("terminal");
 				return true;
