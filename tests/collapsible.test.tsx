@@ -528,6 +528,7 @@ describe("mergeClassNames", () =>
 				arbitrarySize: mergeClassNames("text-body", "text-[12px]/[15px]"),
 				empty: mergeClassNames("a b", undefined),
 				layout: mergeClassNames("inline-flex w-fit items-center", "flex min-h-control w-full"),
+				gap: mergeClassNames("gap-1.5 items-center", "gap-x-2 gap-1.5"),
 			},
 		).toStrictEqual(
 			{
@@ -540,6 +541,7 @@ describe("mergeClassNames", () =>
 				arbitrarySize: "text-[12px]/[15px]",
 				empty: "a b",
 				layout: "items-center flex min-h-control w-full",
+				gap: "items-center gap-x-2 gap-1.5",
 			},
 		);
 	});

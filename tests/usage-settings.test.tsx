@@ -748,7 +748,7 @@ function foldState()
 		controlsPanel: toggle.hasAttribute("aria-controls")
 			? toggle.getAttribute("aria-controls") === panel?.parentElement?.id
 			: null,
-		caretRotated: toggle.querySelector("svg")?.classList.contains("rotate-180") ?? null,
+		panelOpen: toggle.hasAttribute("data-panel-open"),
 		panel: panel === null ? null : panel.className,
 	};
 }
@@ -768,7 +768,7 @@ function weekShare()
 	const meter = screen.getByRole(
 		"meter",
 		{
-			name: "This week",
+			name: "Weekly limit · All models",
 		},
 	);
 	const span = meter.querySelector<HTMLElement>("[data-testid=usage-meter-share]");
@@ -795,13 +795,13 @@ describe("UsagePanel This week fold", () =>
 				type: toggle.getAttribute("type"),
 				text: toggle.textContent,
 				className: toggle.className,
-				caret: toggle.querySelector("svg")?.getAttribute("class"),
+				carets: [...toggle.querySelectorAll("svg")].map((svg) => svg.getAttribute("class")),
 				root: screen.getByTestId("pace-week").className,
 				meterNamed: screen
 					.getByRole(
 						"meter",
 						{
-							name: "This week",
+							name: "Weekly limit · All models",
 						},
 					)
 					.getAttribute("aria-valuetext"),
@@ -811,14 +811,16 @@ describe("UsagePanel This week fold", () =>
 				state: "closed",
 				expanded: "false",
 				controlsPanel: null,
-				caretRotated: false,
+				panelOpen: false,
 				panel: null,
 				tag: "BUTTON",
 				type: "button",
-				text: "This week",
+				text: "Weekly limit · All models",
 				className:
-					"cds-reset group/clp inline-flex w-fit items-center gap-1.5 border-0 select-none outline-none focus-visible:outline-hidden font-sans font-control-regular hover:text-primary transition-shadow duration-[60ms] focus-visible:shadow-focus rounded data-[disabled]:opacity-40 data-[disabled]:pointer-events-none text-body text-primary",
-				caret: expect.stringContaining("text-secondary transition-transform") as string,
+					"cds-reset group/clp inline-flex w-fit items-center border-0 select-none outline-none focus-visible:outline-hidden font-sans font-control-regular hover:text-primary transition-shadow duration-[60ms] focus-visible:shadow-focus rounded data-[disabled]:opacity-40 data-[disabled]:pointer-events-none gap-1.5 text-start text-body text-primary",
+				carets: [
+					"transition-transform duration-[60ms] motion-reduce:transition-none -rotate-90 page-rtl:rotate-90 group-data-[panel-open]/clp:rotate-0 group-data-[panel-open]/clp:page-rtl:rotate-0 ms-auto",
+				],
 				root: "flex flex-col",
 				meterNamed: "45% used",
 			},
@@ -841,7 +843,7 @@ describe("UsagePanel This week fold", () =>
 				state: "open",
 				expanded: "true",
 				controlsPanel: true,
-				caretRotated: true,
+				panelOpen: true,
 				panel: "flex flex-col gap-5 pt-4",
 				rows: [
 					{
@@ -925,7 +927,7 @@ describe("UsagePanel This week fold", () =>
 		);
 	});
 
-	it("shows a flat Fable this week row when there is no week to nest under", () =>
+	it("shows a flat row labelled with the bare scope name when there is no week to nest under", () =>
 	{
 		renderFold(foldUsage(foldScoped(), false));
 
@@ -943,8 +945,8 @@ describe("UsagePanel This week fold", () =>
 				fold: null,
 				rows: [
 					{
-						label: "Fable this week",
-						caption: "Separate weekly limit for Fable · Resets Tuesday 3:00 AM",
+						label: "Fable",
+						caption: "Resets Tuesday 3:00 AM",
 					},
 				],
 			},
@@ -1063,7 +1065,7 @@ describe("UsagePanel meter share overlay", () =>
 		const meter = screen.getByRole(
 			"meter",
 			{
-				name: "This week",
+				name: scoped === null ? "This week" : "Weekly limit · All models",
 			},
 		);
 		const span = meter.querySelector<HTMLElement>("[data-testid=usage-meter-share]");

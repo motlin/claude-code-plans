@@ -26,7 +26,6 @@ import {USAGE_BARS_CROSSFADE} from "../../lib/usage-bars-grow";
 import {UsageBars} from "../usage-bars";
 import {UsageMeter} from "../usage-limit-row";
 import * as Collapsible from "../ui/collapsible";
-import {Icon} from "../ui/icon";
 import {Skeleton} from "../ui/skeleton";
 import {Tooltip} from "../ui/tooltip";
 import {SettingsSection} from "./settings-row";
@@ -193,7 +192,7 @@ function scopedReset(resetsAt: string | null, nowMs: number, timeZone: string | 
 }
 
 /**
- * Upstream's `Ei` "This week" fold: the week row's label toggles a panel of per-model rows. Open, the
+ * Upstream's `Ei` week fold ("Weekly limit · All models", `Ki(weekly_all)`): the week row's label toggles a panel of per-model rows. Open, the
  * week meter paints the models' summed shares over its fill; each nested row with a share is
  * share-toned. The open state is local and starts at `defaultOpen`.
  */
@@ -224,13 +223,12 @@ function WeekFold({
 		>
 			<UsageMeterRow
 				label={
-					<Collapsible.Trigger hideCaret className="text-body text-primary" data-testid="pace-week-toggle">
-						This week
-						<Icon
-							name="CaretDown"
-							size="sm"
-							className={`text-secondary transition-transform motion-reduce:transition-none${open ? " rotate-180" : ""}`}
-						/>
+					<Collapsible.Trigger
+						caretPosition="end"
+						className="gap-1.5 text-start text-body text-primary"
+						data-testid="pace-week-toggle"
+					>
+						Weekly limit · All models
 					</Collapsible.Trigger>
 				}
 				caption={formatLimitCaption(week.resetsAt, nowMs, "long", timeZone)}
@@ -261,20 +259,13 @@ function WeekFold({
 	);
 }
 
-/** Upstream's flat scoped row when there is no week to nest under: "Fable this week". */
+/** Upstream's `Gi` flat scoped row when there is no week to nest under: the bare scope name and its reset. */
 function FlatScopedRow({row, nowMs, timeZone}: {row: ScopedRow; nowMs: number; timeZone: string | undefined})
 {
-	const reset = row.limit.resets_at === null ? null : Date.parse(row.limit.resets_at) / 1000;
-	const resetLabel =
-		reset === null || !(reset * 1000 > nowMs) ? null : formatLimitCaption(reset, nowMs, "long", timeZone);
 	return (
 		<UsageMeterRow
-			label={`${row.name} this week`}
-			caption={
-				resetLabel === null
-					? `Separate weekly limit for ${row.name}`
-					: `Separate weekly limit for ${row.name} · ${resetLabel}`
-			}
+			label={row.name}
+			caption={scopedReset(row.limit.resets_at, nowMs, timeZone)}
 			usedPct={row.limit.percent}
 		/>
 	);
@@ -289,7 +280,7 @@ interface UsagePanelProps
 	timeZone?: string | undefined;
 	refreshing: boolean;
 	onRefresh: () => void;
-	/** The default chat model; a scoped row of its family opens the "This week" fold (upstream `Ee`). */
+	/** The default chat model; a scoped row of its family opens the week fold (upstream `Ee`). */
 	defaultModel?: string | null | undefined;
 }
 

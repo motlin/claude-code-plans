@@ -29,6 +29,7 @@ const TEXT_ALIGN = /^text-(?:left|center|right|justify|start|end)$/;
 const TEXT_WRAP = /^text-(?:wrap|nowrap|balance|pretty|ellipsis|clip)$/;
 const DISPLAY = /^(?:block|inline-block|inline|flex|inline-flex|grid|inline-grid|contents|hidden)$/;
 const WIDTH = /^w-(?:full|fit|auto|max|min|stretch|screen|\d+(?:\.\d+)?|\[.+\])$/;
+const GAP = /^gap-(?:([xy])-)?(?:px|\d+(?:\.\d+)?|xs|sm|md|lg|\[.+\])$/;
 
 /** The conflict group of one class, or null when it never conflicts. Only the groups the cds callers pass are known. */
 function conflictGroup(token: string): string | null
@@ -41,6 +42,8 @@ function conflictGroup(token: string): string | null
 	if (TEXT_WRAP.test(utility)) return `${variant}textWrap`;
 	if (DISPLAY.test(utility)) return `${variant}display`;
 	if (WIDTH.test(utility)) return `${variant}width`;
+	const gap = GAP.exec(utility);
+	if (gap !== null) return `${variant}gap${gap[1] ?? ""}`;
 	if (utility.startsWith("text-")) return `${variant}textColor`;
 	if (utility === "transition" || utility.startsWith("transition-")) return `${variant}transitionProperty`;
 	return null;
@@ -48,7 +51,7 @@ function conflictGroup(token: string): string | null
 
 /**
  * A narrow stand-in for upstream's tailwind-merge (`XZ`): a later class replaces an earlier one in the same group
- * (text size, ink, alignment, wrap, display, width, transition property), so a caller's `text-footnote` drops `text-body`.
+ * (text size, ink, alignment, wrap, display, width, gap axis, transition property), so a caller's `text-footnote` drops `text-body`.
  */
 export function mergeClassNames(base: string, extra: string | undefined): string
 {
