@@ -32,6 +32,7 @@ import
 	menuHintClass,
 	MenuKindContext,
 	MenuLgContext,
+	PORTAL_CLASS,
 	POSITIONER_CLASS,
 	SHEET_SIZING,
 	type SheetSize,
@@ -446,7 +447,7 @@ export function MenuContent({
 	return (
 		<DensityProvider density={resolvedDensity}>
 			<MenuLgContext.Provider value={sheet}>
-				<BaseMenu.Portal>
+				<BaseMenu.Portal className={PORTAL_CLASS}>
 					<BaseMenu.Positioner
 						className={POSITIONER_CLASS}
 						data-density={resolvedDensity}

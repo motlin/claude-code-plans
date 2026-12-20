@@ -356,12 +356,32 @@ describe("image viewer menus", () =>
 		const active = viewer.querySelector("[data-viewer-slide]:not([aria-hidden=true]) img");
 		if (active === null) throw new Error("no active slide");
 		rightClick(active);
+		const activeMenus = openMenus();
+		// Upstream's menu backdrop sits over the viewer, so an outside click shuts only the menu.
+		const backdrop = screen
+			.getByRole("menu")
+			.closest("[data-base-ui-portal]")
+			?.querySelector(":scope > [role=presentation]");
+		if (backdrop === null || backdrop === undefined) throw new Error("no menu backdrop");
+		const backdropPortalClass = backdrop.parentElement?.className;
+		fireEvent.pointerDown(backdrop);
+		fireEvent.mouseDown(backdrop);
+		fireEvent.pointerUp(backdrop);
+		fireEvent.mouseUp(backdrop);
+		fireEvent.click(backdrop);
+		await act(async () =>
+		{
+			await Promise.resolve();
+		});
 
 		expect(
 			{
 				neighbourPrevented,
 				neighbourMenus,
-				active: openMenus(),
+				active: activeMenus,
+				backdropPortalClass,
+				afterOutsideClick: openMenus(),
+				viewerOpen: screen.queryByRole("dialog") !== null,
 			},
 		).toStrictEqual(
 			{
@@ -373,6 +393,9 @@ describe("image viewer menus", () =>
 						rows: ["Copy image", "Save image"],
 					},
 				],
+				backdropPortalClass: "[&>[data-base-ui-inert]]:z-[130]",
+				afterOutsideClick: [],
+				viewerOpen: true,
 			},
 		);
 	});

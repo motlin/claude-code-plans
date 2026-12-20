@@ -99,6 +99,12 @@ export function useMenuSizing()
 
 export const POSITIONER_CLASS = "z-[130] outline-none";
 
+/**
+ * Base UI's backdrop (a modal or context menu's fixed inset-0 sibling of the positioner) takes the positioner's
+ * stacking, as upstream's does, so an outside click over a z-50 dialog lands on it and shuts only the menu.
+ */
+export const PORTAL_CLASS = "[&>[data-base-ui-inert]]:z-[130]";
+
 /** One sheet level's link to its tree: the shared tree id, and how a submenu marks this level drilled. */
 export interface SheetLevel
 {
