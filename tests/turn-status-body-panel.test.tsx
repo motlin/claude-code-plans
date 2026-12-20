@@ -3,12 +3,7 @@
 import {act, cleanup, render, renderHook} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {TurnStatusBodyPanel} from "../src/components/turn-status-body-panel";
-import
-{
-	TURN_STATUS_CARD_CLASS,
-	TURN_STATUS_PANEL_CLASS,
-	TURN_STATUS_PANEL_LEAVING_CLASS,
-} from "../src/components/turn-status-row-geometry";
+import {TURN_STATUS_CARD_CLASS, TURN_STATUS_PANEL_LEAVING_CLASS} from "../src/components/turn-status-row-geometry";
 import {useTurnStatusPanelLeaving} from "../src/components/use-turn-status-panel-leaving";
 
 afterEach(() =>
@@ -78,21 +73,21 @@ describe("TurnStatusBodyPanel", () =>
 			{
 				rest:
 				{
-					className: "pt-sm pb-xs",
+					className: "pt-sm pb-xs max-sm:!ps-0",
 					style: null,
 					card: "[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] flex min-w-0 flex-col divide-y overflow-y-clip rounded-card shadow-card-ring",
 					cells: ["one", "two"],
 				},
 				marked:
 				{
-					className: "pt-sm pb-xs",
+					className: "pt-sm pb-xs max-sm:!ps-0",
 					style: "padding-inline-start: calc(var(--cds-assistant-message-text-inset,0px) + 20px + 12px);",
 					card: TURN_STATUS_CARD_CLASS,
 					cells: ["one", "two"],
 				},
 				leaving:
 				{
-					className: `${TURN_STATUS_PANEL_CLASS} ${TURN_STATUS_PANEL_LEAVING_CLASS}`,
+					className: `pt-sm pb-xs max-sm:!ps-0 ${TURN_STATUS_PANEL_LEAVING_CLASS}`,
 					style: null,
 					card: TURN_STATUS_CARD_CLASS,
 					cells: ["one", "two"],

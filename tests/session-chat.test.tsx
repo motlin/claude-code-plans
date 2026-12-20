@@ -917,7 +917,7 @@ describe("SessionChat nested tool rows", () =>
 					"epitaxy-code-size group/body relative flex w-full flex-col pt-2.5 empty:hidden",
 				],
 				singleBashCards: [TURN_STATUS_CARD_CLASS],
-				singleBashBodies: ["epitaxy-code-size group/body pt-sm pb-xs"],
+				singleBashBodies: ["epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0"],
 			},
 		);
 	});
@@ -4342,28 +4342,28 @@ describe("SessionChat standalone status row layout", () =>
 			{
 				runningRow:
 				{
-					className: "epitaxy-code-size group/body pt-sm pb-xs",
+					className: "epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0",
 					style: marked,
 				},
 				completedRow:
 				{
-					className: "epitaxy-code-size group/body pt-sm pb-xs",
+					className: "epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0",
 					style: null,
 				},
 				runningGroup:
 				{
-					className: "pt-sm pb-xs",
+					className: "pt-sm pb-xs max-sm:!ps-0",
 					style: marked,
 				},
 				completedGroup:
 				{
-					className: "pt-sm pb-xs",
+					className: "pt-sm pb-xs max-sm:!ps-0",
 					style: null,
 				},
 				leaving:
 				{
 					className:
-						"epitaxy-code-size group/body pt-sm pb-xs ps-0 transition-[padding-inline-start] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+						"epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0 ps-0 transition-[padding-inline-start] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
 					// React empties the attribute once the marked indent goes.
 					style: "",
 				},

@@ -48,8 +48,11 @@ export const TURN_STATUS_ROW_FOCUS_RING = `rounded ${ROW_RING}`;
  */
 export const TURN_STATUS_STEP_ROW_FOCUS = `rounded-[var(--cds-row-radius,var(--cds-radius))] ${ROW_RING}`;
 
-/** Upstream shared-9 `Cd`'s outer div: the open body sits 6px below its row and pads 4px under its card (8/6 comfortable). */
-export const TURN_STATUS_PANEL_CLASS = "pt-sm pb-xs";
+/**
+ * Upstream shared-9 `Cd`'s outer div: the open body sits 6px below its row and pads 4px under its card (8/6 comfortable).
+ * Under 640px a marked body sits flush: the important `max-sm:!ps-0` beats the inline TURN_STATUS_MARKED_PANEL_STYLE indent.
+ */
+export const TURN_STATUS_PANEL_CLASS = "pt-sm pb-xs max-sm:!ps-0";
 
 /**
  * Upstream `Cd` while its row leaves the marked state: the indent slides back to 0 over the mark slot's 400ms collapse,
