@@ -510,23 +510,32 @@ function shareRows(attribution: SessionUsageStats["attribution"]): ShareRow[]
 	return rows.toSorted((a, b) => b.pct - a.pct);
 }
 
-/** Upstream's `wV`: name and category behind a tip, a small meter, and the share. */
+/** Upstream's share row name (`Ze`): clipped on one line, wrapping on narrow screens and cards. */
+const SHARE_NAME_CLASS =
+	"-mb-1 block pb-1 truncate max-sm:whitespace-normal max-sm:wrap-anywhere @max-[320px]:whitespace-normal @max-[320px]:wrap-anywhere [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]";
+
+/** Upstream's `Ze` row: name behind a tip with the category beside it, a small meter, and the share. */
 function ShareRowView({row}: {row: ShareRow})
 {
 	const nameId = useId();
 	const shareId = useId();
 	const percent = PERCENT.format(row.pct / 100);
+	const category = CATEGORY_LABEL[row.category];
 	return (
-		<div className="flex items-center gap-1.25 text-footnote">
-			{/* The anchor stretches like upstream's bare trigger, which is the row's flex child. */}
-			<Tooltip content={TIPS[row.category]} multiline className="flex flex-1 min-w-0">
-				<button type="button" className="flex items-center gap-0.75 flex-1 min-w-0 cursor-help text-start">
-					<span id={nameId} className="text-primary truncate">
-						{row.display}
-					</span>
-					<span className="text-secondary shrink-0">{CATEGORY_LABEL[row.category]}</span>
-				</button>
-			</Tooltip>
+		<div className="flex items-center gap-1.25">
+			<span className="flex items-center gap-x-1 flex-1 min-w-0 max-sm:flex-wrap @max-[320px]:flex-wrap">
+				<Tooltip content={TIPS[row.category]} multiline className="min-w-0 text-primary">
+					<button type="button" className="min-w-0 cursor-help text-start">
+						<span id={nameId} dir="auto" className={SHARE_NAME_CLASS}>
+							{row.display}
+						</span>
+						<span className="sr-only select-none">{category}</span>
+					</button>
+				</Tooltip>
+				<span aria-hidden className="shrink-0">
+					{category}
+				</span>
+			</span>
 			<UsageMeter
 				percent={row.pct}
 				variant="accent"
@@ -535,7 +544,7 @@ function ShareRowView({row}: {row: ShareRow})
 				valueText={percent}
 				className="w-20 shrink-0"
 			/>
-			<span className="text-secondary tabular-nums text-end w-9 shrink-0">
+			<span className="tabular-nums text-end min-w-11 shrink-0 whitespace-nowrap">
 				<span id={shareId} className="sr-only">
 					Share{" "}
 				</span>
@@ -569,32 +578,32 @@ function AttributionSection({
 		.filter(([, row]) => row !== undefined && row.pct >= TIP_MIN_PCT)
 		.toSorted((a, b) => (b[1]?.pct ?? 0) - (a[1]?.pct ?? 0))[0]?.[0];
 	return (
-		<div className="flex flex-col gap-md">
-			<span className="text-footnote text-muted-as-secondary">What’s contributing (this session)</span>
-			<div className="flex flex-col gap-xs">
-				{visible.map((row) => (
-					<ShareRowView key={row.id} row={row} />
-				))}
-				{(hidden > 0 || (expanded && rows.length > VISIBLE_ROWS)) && (
-					<button
-						type="button"
-						aria-expanded={expanded}
-						className={`${cdsButtonClass("ghost", "sm")} -ms-1.5 self-start`}
-						onClick={() =>
-						{
-							setExpanded((open) => !open);
-						}}
-					>
-						{expanded ? "Show less" : `Show ${hidden} more`}
-					</button>
-				)}
-			</div>
-			{tip !== undefined && (
-				<div className="pt-[12px]">
-					<div className="flex flex-col gap-sm">
+		<div className="flex flex-col gap-1.25 text-footnote text-secondary">
+			<div className="flex flex-col gap-md">
+				<span>What’s contributing (this session)</span>
+				<div className="flex flex-col gap-xs">
+					{visible.map((row) => (
+						<ShareRowView key={row.id} row={row} />
+					))}
+					{(hidden > 0 || (expanded && rows.length > VISIBLE_ROWS)) && (
+						<button
+							type="button"
+							aria-expanded={expanded}
+							className={`${cdsButtonClass("ghost", "sm")} -ms-1.5 self-start`}
+							onClick={() =>
+							{
+								setExpanded((open) => !open);
+							}}
+						>
+							{expanded ? "Show less" : `Show ${hidden} more`}
+						</button>
+					)}
+				</div>
+				{tip !== undefined && (
+					<div className="flex flex-col gap-sm pt-[12px]">
 						<div className="flex flex-col gap-1.25">
-							<span className="text-footnote text-primary">Tip</span>
-							<span className="text-footnote text-muted-as-secondary">{TIPS[tip]}</span>
+							<span className="text-primary">Tip</span>
+							<span>{TIPS[tip]}</span>
 						</div>
 						{tip === "mcp" && onOpenMcpServers !== undefined && (
 							<div className="flex flex-wrap gap-sm">
@@ -608,8 +617,8 @@ function AttributionSection({
 							</div>
 						)}
 					</div>
-				</div>
-			)}
+				)}
+			</div>
 		</div>
 	);
 }

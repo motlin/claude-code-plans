@@ -3687,16 +3687,16 @@ describe("Context card breakdown", () =>
 		]);
 	});
 
-	it("mutes deferred rows' names and percents", async () =>
+	it("colours deferred rows' names, tokens and percents text-secondary like upstream", async () =>
 	{
 		await renderCards(INPUTS);
 
 		const deferred = [...body().querySelectorAll("[data-rail-context-row]")].at(-1);
 		expect([...(deferred?.children ?? [])].map((cell) => cell.className)).toStrictEqual([
 			"flex w-3 shrink-0 items-center justify-center",
-			"min-w-0 flex-1 truncate text-ink-muted",
-			"shrink-0 tabular-nums text-ink-muted",
-			"w-11 shrink-0 text-end tabular-nums text-ink-muted",
+			"min-w-0 flex-1 truncate text-secondary",
+			"shrink-0 tabular-nums text-secondary",
+			"min-w-11 shrink-0 text-end tabular-nums whitespace-nowrap text-secondary",
 		]);
 	});
 
@@ -3794,7 +3794,7 @@ describe("Context card breakdown", () =>
 		);
 	});
 
-	it("gives expander rows upstream's 24px height and clips long names with an overflow tooltip", async () =>
+	it("gives expander rows upstream's 24px height, text-secondary cells and an overflow tooltip on long names", async () =>
 	{
 		await renderCards(INPUTS);
 
@@ -3807,11 +3807,17 @@ describe("Context card breakdown", () =>
 				row: row?.className,
 				name: name?.className,
 				clip: name?.querySelector("[data-rail-context-row-name]")?.className,
+				tokens: row?.children[2]?.className,
+				caret: mcp.querySelector("svg")?.getAttribute("class"),
+				count: mcp.lastElementChild?.className,
 			},
 		).toStrictEqual(
 			{
 				row: "flex min-h-6 w-full min-w-0 items-center gap-2 px-1 text-[12px]/[15px]",
-				name: "flex min-w-0 flex-1 text-ink-muted",
+				name: "flex min-w-0 flex-1 text-secondary",
+				tokens: "shrink-0 tabular-nums text-secondary",
+				caret: "lucide lucide-chevron-right size-3 text-secondary transition-transform motion-reduce:transition-none rotate-90",
+				count: "min-w-11 shrink-0 text-end tabular-nums whitespace-nowrap text-secondary",
 				clip: "block min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap flex-1",
 			},
 		);

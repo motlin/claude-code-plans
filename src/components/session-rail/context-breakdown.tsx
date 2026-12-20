@@ -29,7 +29,7 @@ const ROW_CLASS = "flex min-h-6 w-full min-w-0 items-center gap-2 px-1 text-[12p
 /** With a host (always, in the rail) upstream's expander rows are 24px (`K`) rather than `min-h-5`. */
 const EXPANDER_ROW_CLASS = ROW_CLASS;
 const LEAD_CLASS = "flex w-3 shrink-0 items-center justify-center";
-const PCT_CLASS = "w-11 shrink-0 text-end tabular-nums";
+const PCT_CLASS = "min-w-11 shrink-0 text-end tabular-nums whitespace-nowrap";
 const ACTION_NAME_CLASS =
 	"underline decoration-dotted underline-offset-2 group-hover/press:decoration-solid group-focus-visible/press:decoration-solid";
 const ACTION_TOKENS_CLASS =
@@ -162,10 +162,10 @@ interface ExpanderRow
 }
 
 /** An expander row's name, clipped with a tooltip that shows the whole of it when it doesn't fit. */
-function RowName({name, tone = "text-ink-muted", className = ""}: {name: string; tone?: string; className?: string})
+function RowName({name, className = ""}: {name: string; className?: string})
 {
 	return (
-		<span className={`flex min-w-0 flex-1 ${tone}${className}`}>
+		<span className={`flex min-w-0 flex-1 text-secondary${className}`}>
 			<Tooltip portal content={name} side="right" openWhen={nameOverflows} className="min-w-0 flex-1">
 				<span data-rail-context-row-name="" className={OVERFLOW_NAME_CLASS}>
 					{name}
@@ -191,7 +191,7 @@ function ExpanderRowView({row}: {row: ExpanderRow})
 				>
 					<span aria-hidden className="w-3 shrink-0" />
 					<RowName name={row.name} className={` ${ACTION_NAME_CLASS} ${ACTION_TOKENS_CLASS}`} />
-					<span className={`shrink-0 tabular-nums text-ink-muted ${ACTION_TOKENS_CLASS}`}>
+					<span className={`shrink-0 tabular-nums text-secondary ${ACTION_TOKENS_CLASS}`}>
 						{formatTokenCount(row.tokens)}
 					</span>
 					<span aria-hidden className="w-11 shrink-0" />
@@ -208,12 +208,12 @@ function ExpanderRowView({row}: {row: ExpanderRow})
 			) : (
 				<a
 					href={row.href}
-					className="min-w-0 flex-1 truncate text-start text-ink-muted underline-offset-[3px] outline-none hover:text-primary hover:underline focus-visible:shadow-focus rounded"
+					className="min-w-0 flex-1 truncate text-start text-secondary underline-offset-[3px] outline-none hover:text-primary hover:underline focus-visible:shadow-focus rounded"
 				>
 					{row.name}
 				</a>
 			)}
-			<span className="shrink-0 tabular-nums text-ink-muted">{formatTokenCount(row.tokens)}</span>
+			<span className="shrink-0 tabular-nums text-secondary">{formatTokenCount(row.tokens)}</span>
 			<span aria-hidden className="w-11 shrink-0" />
 		</div>
 	);
@@ -264,11 +264,11 @@ function Expander({label, rows, ref}: {label: string; rows: readonly ExpanderRow
 				<span className={LEAD_CLASS}>
 					<ChevronRight
 						aria-hidden
-						className={`size-3 text-ink-muted transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+						className={`size-3 text-secondary transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
 					/>
 				</span>
 				<span className="min-w-0 flex-1 truncate text-secondary">{label}</span>
-				<span className={`${PCT_CLASS} text-ink-muted`}>{COUNT.format(rows.length)}</span>
+				<span className={`${PCT_CLASS} text-secondary`}>{COUNT.format(rows.length)}</span>
 			</button>
 			<Collapse expanded={open} className="flow-root">
 				<FocusKeeper
@@ -500,15 +500,13 @@ function LegendRow({
 					<StackedMeterSwatch series={row.meterSeries} data-rail-context-swatch="" />
 				)}
 			</span>
-			<span
-				className={`min-w-0 flex-1 truncate ${deferred ? "text-ink-muted" : "text-secondary"}${action ? ` ${ACTION_NAME_CLASS}` : ""}`}
-			>
+			<span className={`min-w-0 flex-1 truncate text-secondary${action ? ` ${ACTION_NAME_CLASS}` : ""}`}>
 				{row.name}
 			</span>
-			<span className={`shrink-0 tabular-nums text-ink-muted${action ? ` ${ACTION_TOKENS_CLASS}` : ""}`}>
+			<span className={`shrink-0 tabular-nums text-secondary${action ? ` ${ACTION_TOKENS_CLASS}` : ""}`}>
 				{formatTokenCount(row.tokens)}
 			</span>
-			<span className={`${PCT_CLASS} ${deferred ? "text-ink-muted" : "text-primary"}`}>
+			<span className={`${PCT_CLASS} ${deferred ? "text-secondary" : "text-primary"}`}>
 				{deferred || rawMaxTokens <= 0 ? "—" : PERCENT.format(row.tokens / rawMaxTokens)}
 			</span>
 		</>
@@ -725,7 +723,7 @@ const POPOVER_GROUP =
 	label: "text-secondary flex-1",
 	count: "text-secondary shrink-0 tabular-nums w-[44px] text-end",
 	list: "flex flex-col gap-0.5",
-	scroll: "max-h-[168px] overflow-y-auto overscroll-contain",
+	scroll: "-mx-0.5 max-h-43 scroll-py-0.5 overflow-y-auto overscroll-contain p-0.5",
 	row: "flex items-center gap-1 text-footnote",
 	rowLead: "size-[10px] shrink-0",
 	rowTrail: "w-[44px] shrink-0",
@@ -769,7 +767,7 @@ function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[
 						<div key={row.id} className={POPOVER_GROUP.row}>
 							<span aria-hidden className={POPOVER_GROUP.rowLead} />
 							{row.href === undefined ? (
-								<RowName name={row.name} tone="text-secondary" />
+								<RowName name={row.name} />
 							) : (
 								<a href={row.href} className={POPOVER_LINK_CLASS}>
 									{row.name}
@@ -849,7 +847,7 @@ export function ContextBreakdownCard({
 								<span className="text-secondary shrink-0 tabular-nums">
 									{formatTokenCount(row.tokens)}
 								</span>
-								<span className="text-primary shrink-0 tabular-nums w-[44px] text-end">
+								<span className="text-primary shrink-0 tabular-nums min-w-[44px] text-end whitespace-nowrap">
 									{row.kind === "deferred" || breakdown.rawMaxTokens <= 0
 										? "—"
 										: `${((row.tokens / breakdown.rawMaxTokens) * 100).toFixed(1)}%`}

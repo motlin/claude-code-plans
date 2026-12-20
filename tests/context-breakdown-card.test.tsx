@@ -47,6 +47,17 @@ const BREAKDOWN: ContextBreakdown =
 			source: "projectSettings",
 			tokens: 800,
 		},
+		...Array.from(
+			{
+				length: 12,
+			},
+			(_, index) => (
+			{
+				agentType: `helper-${index}`,
+				source: "projectSettings",
+				tokens: 100,
+			}),
+		),
 	],
 	fetchedAt: "2026-11-04T12:00:00.000Z",
 	source: "mod",
@@ -153,9 +164,11 @@ describe("ContextBreakdownCard", () =>
 				rows: rows.map(rowText),
 				rowClasses: rows.map((row) => row.className),
 				rowTokens: rows.map((row) => row.children[2]?.className),
+				rowPercents: rows.map((row) => row.children[3]?.className),
 				groupTokens: Array.from(toggle.children, (child) => child.className),
 				linkTokens: link.nextElementSibling?.className,
 				agentRow: Array.from(agentRow?.children ?? [], (child) => child.className),
+				agentList: agentRow?.parentElement?.className,
 				group: toggle.parentElement?.className,
 				toggle: toggle.className,
 				toggleText: toggle.textContent,
@@ -184,6 +197,12 @@ describe("ContextBreakdownCard", () =>
 					"text-secondary shrink-0 tabular-nums",
 					"text-secondary shrink-0 tabular-nums",
 				],
+				rowPercents: [
+					"text-primary shrink-0 tabular-nums min-w-[44px] text-end whitespace-nowrap",
+					"text-primary shrink-0 tabular-nums min-w-[44px] text-end whitespace-nowrap",
+					"text-primary shrink-0 tabular-nums min-w-[44px] text-end whitespace-nowrap",
+					"text-primary shrink-0 tabular-nums min-w-[44px] text-end whitespace-nowrap",
+				],
 				groupTokens: [
 					"size-[10px] shrink-0 flex items-center justify-center",
 					"text-secondary flex-1",
@@ -197,6 +216,8 @@ describe("ContextBreakdownCard", () =>
 					"text-secondary shrink-0 tabular-nums",
 					"w-[44px] shrink-0",
 				],
+				agentList:
+					"flex flex-col gap-0.5 -mx-0.5 max-h-43 scroll-py-0.5 overflow-y-auto overscroll-contain p-0.5",
 				group: "flex flex-col gap-0.5 mt-sm",
 				toggle: "flex items-center gap-1 text-footnote text-start",
 				toggleText: "Memory files1.2K1",

@@ -802,9 +802,13 @@ describe("SessionUsageCard attribution", () =>
 		);
 		const collapsed = more.getAttribute("aria-expanded");
 		fireEvent.click(more);
-		const trigger = screen.getByText("github").closest("button");
-		const row = trigger?.parentElement?.parentElement;
+		const name = screen.getByText("github");
+		const row = name.closest('[class~="gap-1.25"]');
+		const label = row?.firstElementChild;
+		const anchor = label?.firstElementChild;
+		const trigger = anchor?.firstElementChild;
 		const meter = row?.children[1]?.firstElementChild;
+		const header = screen.getByText("What’s contributing (this session)");
 
 		expect(
 			{
@@ -812,11 +816,24 @@ describe("SessionUsageCard attribution", () =>
 				collapsed,
 				expanded: rows(),
 				expandedAttr: more.getAttribute("aria-expanded"),
+				section: [
+					header.parentElement?.parentElement?.className,
+					header.parentElement?.className,
+					header.className,
+				],
 				row:
 				{
 					className: row?.className,
+					label: label?.className,
+					anchor: anchor?.className,
 					trigger: trigger?.className,
-					labels: Array.from(trigger?.children ?? [], (child) => child.className),
+					name: [name.className, name.getAttribute("dir")],
+					srCategory: [name.nextElementSibling?.className, name.nextElementSibling?.textContent],
+					shownCategory: [
+						label?.lastElementChild?.className,
+						label?.lastElementChild?.getAttribute("aria-hidden"),
+						label?.lastElementChild?.textContent,
+					],
 					meter: [
 						meter?.getAttribute("data-size"),
 						meter?.parentElement?.className,
@@ -830,30 +847,38 @@ describe("SessionUsageCard attribution", () =>
 		).toStrictEqual(
 			{
 				first: [
-					"githubMCPShare 30%",
-					"/reviewSkillShare 20%",
-					"ExploreSubagentShare 15%",
-					"general-purposeSubagentShare 4%",
-					"/planSkillShare 3%",
+					"githubMCPMCPShare 30%",
+					"/reviewSkillSkillShare 20%",
+					"ExploreSubagentSubagentShare 15%",
+					"general-purposeSubagentSubagentShare 4%",
+					"/planSkillSkillShare 3%",
 					"Show 2 more",
 				],
 				collapsed: "false",
 				expanded: [
-					"githubMCPShare 30%",
-					"/reviewSkillShare 20%",
-					"ExploreSubagentShare 15%",
-					"general-purposeSubagentShare 4%",
-					"/planSkillShare 3%",
-					"linearMCPShare 2%",
-					"slackMCPShare 1%",
+					"githubMCPMCPShare 30%",
+					"/reviewSkillSkillShare 20%",
+					"ExploreSubagentSubagentShare 15%",
+					"general-purposeSubagentSubagentShare 4%",
+					"/planSkillSkillShare 3%",
+					"linearMCPMCPShare 2%",
+					"slackMCPMCPShare 1%",
 					"Show less",
 				],
 				expandedAttr: "true",
+				section: ["flex flex-col gap-1.25 text-footnote text-secondary", "flex flex-col gap-md", ""],
 				row:
 				{
-					className: "flex items-center gap-1.25 text-footnote",
-					trigger: "flex items-center gap-0.75 flex-1 min-w-0 cursor-help text-start",
-					labels: ["text-primary truncate", "text-secondary shrink-0"],
+					className: "flex items-center gap-1.25",
+					label: "flex items-center gap-x-1 flex-1 min-w-0 max-sm:flex-wrap @max-[320px]:flex-wrap",
+					anchor: "relative inline-flex min-w-0 text-primary",
+					trigger: "min-w-0 cursor-help text-start",
+					name: [
+						"-mb-1 block pb-1 truncate max-sm:whitespace-normal max-sm:wrap-anywhere @max-[320px]:whitespace-normal @max-[320px]:wrap-anywhere [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]",
+						"auto",
+					],
+					srCategory: ["sr-only select-none", "MCP"],
+					shownCategory: ["shrink-0", "true", "MCP"],
 					meter: [
 						"sm",
 						"w-20 shrink-0",
@@ -861,7 +886,7 @@ describe("SessionUsageCard attribution", () =>
 						"bg-fill-accent",
 						"translateX(calc(var(--_meter-dir, -1) * (100% - min(100%, max(30.0%, 4px)))))",
 					],
-					share: "text-secondary tabular-nums text-end w-9 shrink-0",
+					share: "tabular-nums text-end min-w-11 shrink-0 whitespace-nowrap",
 				},
 			},
 		);
@@ -883,7 +908,14 @@ describe("SessionUsageCard attribution", () =>
 				},
 			),
 		);
-		const mcpTip = screen.getByText("Tip").nextElementSibling?.textContent;
+		const tipLabel = screen.getByText("Tip");
+		const mcpTip = tipLabel.nextElementSibling?.textContent;
+		const tipClasses = [
+			tipLabel.parentElement?.parentElement?.className,
+			tipLabel.parentElement?.className,
+			tipLabel.className,
+			tipLabel.nextElementSibling?.className,
+		];
 		cleanup();
 		renderCard(
 			{
@@ -916,6 +948,7 @@ describe("SessionUsageCard attribution", () =>
 			{
 				opened: handlers.onOpenMcpServers.mock.calls.length,
 				mcpTip,
+				tipClasses,
 				subagentTip: screen.getByText("Tip").nextElementSibling?.textContent,
 				subagentButton: screen.queryByRole(
 					"button",
@@ -928,6 +961,7 @@ describe("SessionUsageCard attribution", () =>
 			{
 				opened: 1,
 				mcpTip: "MCP tool results stay in context for the rest of the session. Compacting clears them, or you can turn off servers you don’t need.",
+				tipClasses: ["flex flex-col gap-sm pt-[12px]", "flex flex-col gap-1.25", "text-primary", ""],
 				subagentTip:
 					"Each subagent runs its own requests. Consider a cheaper model for simple subagents, or tighten their prompts.",
 				subagentButton: null,
