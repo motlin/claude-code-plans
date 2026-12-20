@@ -2198,7 +2198,7 @@ describe("withAccountLimits", () =>
 					scoped: ["Weekly · Fable"],
 					percent: 87,
 					severity: "warning",
-					aria: "Usage: Weekly · Fable: 87%, You haven’t used Fable yet",
+					aria: "Usage: Weekly · Fable: 87%",
 				},
 				noFamily:
 				{

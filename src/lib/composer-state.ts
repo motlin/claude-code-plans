@@ -4,7 +4,7 @@ import {defaultEffortFor, resolveLaunchModel} from "./launch-options";
 import {formatModelName, SYNTHETIC_MODEL} from "./model-name";
 import type {AvailableModels} from "./model-restrictions";
 import {formatResetCaption, type UsageSummary} from "./usage";
-import {type ScopedMeter, scopedEmptyCaption, visibleScopedMeters} from "./usage-family";
+import {type ScopedMeter, visibleScopedMeters} from "./usage-family";
 import {nonEmpty} from "./non-empty";
 import type {FastModeBlocked} from "./session-fast-mode";
 
@@ -481,8 +481,6 @@ interface RingLimit
 	usedPercentage: number;
 	/** Epoch seconds, or null before the window has started. */
 	resetsAt: number | null;
-	/** The reset caption while `resetsAt` is null. */
-	emptyCaption: string;
 }
 
 /**
@@ -497,7 +495,6 @@ function topLimit(usage: ComposerUsage | null): RingLimit | null
 		label,
 		usedPercentage: window.usedPercentage,
 		resetsAt: window.resetsAt,
-		emptyCaption: "Starts with your first message",
 	});
 	let top: RingLimit | null = null;
 	if (weekly && (!fiveHour || weekly.usedPercentage >= fiveHour.usedPercentage))
@@ -518,17 +515,19 @@ function topLimit(usage: ComposerUsage | null): RingLimit | null
 				label: meter.label,
 				usedPercentage: meter.usedPercentage,
 				resetsAt: meter.resetsAt,
-				emptyCaption: scopedEmptyCaption(meter),
 			};
 		}
 	}
 	return top;
 }
 
-/** The limit's reset caption, or null once its reset has passed (upstream then omits the line). */
+/**
+ * The limit's reset caption, or null with no reset or once it has passed: upstream's formatter returns null
+ * for both, and the ring label and tooltip leave the part out (only popover rows fall back to not-started copy).
+ */
 function limitReset(limit: RingLimit, nowMs: number, timeZone: string | undefined): string | null
 {
-	return limit.resetsAt === null ? limit.emptyCaption : formatResetLabel(limit.resetsAt, nowMs, timeZone);
+	return limit.resetsAt === null ? null : formatResetLabel(limit.resetsAt, nowMs, timeZone);
 }
 
 /** The ring's fill: the highest session/weekly utilisation, else the highest per-model row, or null with no limits. */
