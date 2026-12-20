@@ -3625,6 +3625,7 @@ function SessionView({
 													{
 														discardFailedSend(failed.id);
 													}}
+													onFocusComposer={focusSessionComposer}
 												/>
 											))}
 											{liveHerdrPrompt.state.phase === "sending" && (

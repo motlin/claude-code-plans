@@ -348,6 +348,92 @@ describe("FailedUserRow", () =>
 		);
 	});
 
+	it("hands focus to the composer when a keyboard press of Retry or Discard unmounts the row, as upstream's keeps-pin span's onClickCapture arms", async () =>
+	{
+		const outcomes: Record<string, number> = {};
+		for (const [name, press] of [
+			[
+				"key",
+				(button: HTMLElement) =>
+				{
+					fireEvent.keyDown(
+						button,
+						{
+							key: "Enter",
+						},
+					);
+					fireEvent.click(
+						button,
+						{
+							detail: 0,
+						},
+					);
+				},
+			],
+			[
+				"mouse",
+				(button: HTMLElement) =>
+				{
+					fireEvent.click(
+						button,
+						{
+							detail: 1,
+						},
+					);
+				},
+			],
+			[
+				"key, row stays",
+				(button: HTMLElement) =>
+				{
+					fireEvent.keyDown(
+						button,
+						{
+							key: " ",
+						},
+					);
+					fireEvent.click(
+						button,
+						{
+							detail: 0,
+						},
+					);
+				},
+			],
+		] as const)
+		{
+			const onFocusComposer = vi.fn<() => void>();
+			const {rerender, unmount} = render(
+				<FailedUserRow
+					prompt="hi"
+					sentAt={undefined}
+					onRetry={() => undefined}
+					onDiscard={() => undefined}
+					onFocusComposer={onFocusComposer}
+				/>,
+			);
+			const button = screen.getByRole(
+				"button",
+				{
+					name: name === "mouse" ? "Discard" : "Retry",
+				},
+			);
+			button.focus();
+			press(button);
+			if (name !== "key, row stays") rerender(<div />);
+			await act(async () => Promise.resolve());
+			outcomes[name] = onFocusComposer.mock.calls.length;
+			unmount();
+		}
+		expect(outcomes).toStrictEqual(
+			{
+				key: 1,
+				mouse: 0,
+				"key, row stays": 0,
+			},
+		);
+	});
+
 	it("reads plain Not delivered with no send time", () =>
 	{
 		render(<FailedUserRow prompt="hi" sentAt={undefined} onRetry={() => undefined} onDiscard={() => undefined} />);

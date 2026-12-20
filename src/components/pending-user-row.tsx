@@ -1,5 +1,6 @@
 import {X} from "lucide-react";
-import {useState, type MouseEvent, type ReactNode} from "react";
+import {useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from "react";
+import {isCoarsePointer} from "../lib/editor-refocus-guard";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {useRovingToolbar} from "../lib/use-roving-toolbar";
 import {shimmerPhaseDelay} from "../lib/shimmer";
@@ -101,21 +102,30 @@ export function FailedUserRow({
 	sentAt,
 	onRetry,
 	onDiscard,
+	onFocusComposer,
 }: {
 	prompt: string;
 	sentAt: string | undefined;
 	onRetry: () => void;
 	onDiscard: () => void;
+	onFocusComposer?: (() => void) | undefined;
 })
 {
+	const {ref, onKeyDownCapture, onClickCapture} = useKeyboardRemovalFocusReturn(onFocusComposer);
 	return (
 		<PendingUserRowShell prompt={prompt} rowClass="" deliveryStatus="failed">
-			<div data-testid="epitaxy-failed-send" className="flex items-center gap-1 pt-[4px]">
+			<div ref={ref} data-testid="epitaxy-failed-send" className="flex items-center gap-1 pt-[4px]">
 				<span className="flex items-center gap-[3px] text-[12px] leading-[15px] text-danger comfortable:text-[13px] comfortable:leading-[17px]">
 					<Icon name="Warning" size="xs" />
 					{sentAt === undefined ? "Not delivered" : `Not delivered · ${sentAt}`}
 				</span>
-				<span className="contents" data-transcript-keeps-pin="">
+				{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- upstream's capture listeners only note how Retry / Discard were pressed */}
+				<span
+					className="contents"
+					data-transcript-keeps-pin=""
+					onKeyDownCapture={onKeyDownCapture}
+					onClickCapture={onClickCapture}
+				>
 					<button type="button" className={FAILED_ACTION_CLASS} onMouseDown={keepFocus} onClick={onRetry}>
 						Retry
 					</button>
@@ -131,6 +141,87 @@ export function FailedUserRow({
 /** Upstream cds Button `variant="ghost" size="xxs"` (data-step 1: 20px high, 5px radius, 12px/17px, 0 6px). */
 const FAILED_ACTION_CLASS =
 	"relative inline-flex h-5 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-r4 whitespace-nowrap select-none px-1.5 font-control-regular text-[12px] leading-[17px] text-primary hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+
+type PressIntent = false | "key" | "screen reader";
+
+/**
+ * Upstream's `Fe` + `Ie` pair (cc53c8e71): the keeps-pin span's onClickCapture notes a keyboard or
+ * screen-reader press, and if the footer then unmounts with focus fallen to the body, focus goes to the
+ * composer instead of being stranded. A press that leaves the row in place disarms on the next task.
+ */
+function useKeyboardRemovalFocusReturn(focusComposer: (() => void) | undefined)
+{
+	const footerRef = useRef<HTMLDivElement | null>(null);
+	const intentRef = useRef<PressIntent>(false);
+	const keyedRef = useRef(false);
+	const focusComposerRef = useRef(focusComposer);
+	focusComposerRef.current = focusComposer;
+	const ref = useCallback((footer: HTMLDivElement | null) =>
+	{
+		const removed = footerRef.current;
+		footerRef.current = footer;
+		if (footer !== null || removed === null || intentRef.current === false) return;
+		const intent = intentRef.current;
+		const document = removed.ownerDocument;
+		queueMicrotask(() =>
+		{
+			if (!focusFellToBody(document)) return;
+			// Upstream's `m`: a screen-reader press refocuses only where focus won't raise a touch keyboard.
+			if (intent !== "key" && isCoarsePointer()) return;
+			focusComposerRef.current?.();
+		});
+	}, []);
+	const onKeyDownCapture = useCallback((event: KeyboardEvent) =>
+	{
+		if (event.key === "Enter" || event.key === " ") keyedRef.current = true;
+	}, []);
+	const onClickCapture = useCallback((event: MouseEvent) =>
+	{
+		const pressed = isKeyboardClick(event.nativeEvent) || isScreenReaderClick(event.nativeEvent);
+		intentRef.current = pressed && (keyedRef.current ? "key" : "screen reader");
+		if (!pressed) return;
+		const view = event.currentTarget.ownerDocument.defaultView;
+		view?.setTimeout(() =>
+		{
+			const footer = footerRef.current;
+			if (footer === null || focusFellToBody(footer.ownerDocument)) return;
+			if (footer.querySelector('[aria-busy="true"]') !== null) return;
+			intentRef.current = false;
+		});
+	}, []);
+	return {
+		ref,
+		onKeyDownCapture,
+		onClickCapture,
+	};
+}
+
+/** Upstream's keyboard click: no press count and no pointer behind it. */
+function isKeyboardClick(event: globalThis.MouseEvent): boolean
+{
+	const {pointerType} = event as Partial<PointerEvent>;
+	return event.detail === 0 && (pointerType === undefined || pointerType === "");
+}
+
+/** Upstream's screen-reader click: a synthetic primary mouse click with no input device behind it. */
+function isScreenReaderClick(event: globalThis.MouseEvent): boolean
+{
+	return (
+		event.type === "click" &&
+		event.button === 0 &&
+		event.buttons === 1 &&
+		"pointerType" in event &&
+		event.pointerType === "mouse" &&
+		"sourceCapabilities" in event &&
+		event.sourceCapabilities === null
+	);
+}
+
+function focusFellToBody(document: Document): boolean
+{
+	const active = document.activeElement;
+	return active === null || active === document.body;
+}
 
 /** Upstream `xi`: the click leaves focus where it was. */
 function keepFocus(event: MouseEvent): void
