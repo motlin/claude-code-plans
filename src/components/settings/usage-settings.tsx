@@ -288,7 +288,7 @@ export function UsagePanel({usage, planDetail, nowMs, timeZone, refreshing, onRe
 {
 	const headline = paceHeadline(usage, nowMs, timeZone);
 	const scoped = scopedRows(usage.scoped);
-	const foldOpen = scoped.some((row) => matchesModelFamily(row.limit, defaultModel));
+	const foldOpen = scoped.some((row) => matchesModelFamily(row.limit, defaultModel) || row.limit.percent > 0);
 	// Upstream's `sessionPaused`: the week is hit (usage credits never apply locally).
 	const sessionPaused = usage.sevenDay !== null && usage.sevenDay.usedPct >= 100;
 

@@ -953,7 +953,7 @@ describe("UsagePanel This week fold", () =>
 		);
 	});
 
-	it("paints the models' used share over the week meter only while open", () =>
+	it("paints the models' used share over the week meter only while open, opening by default when a model row is above 0%", () =>
 	{
 		renderFold(
 			foldUsage(
@@ -965,32 +965,36 @@ describe("UsagePanel This week fold", () =>
 				),
 			),
 		);
-		const closed = weekShare();
-		fireEvent.click(screen.getByTestId("pace-week-toggle"));
 		const opened = weekShare();
 		const nested = screen
 			.getByTestId("pace-week-scoped")
 			.querySelector("[data-testid=usage-meter-share]")
 			?.getAttribute("data-share");
 		fireEvent.click(screen.getByTestId("pace-week-toggle"));
+		const closed = weekShare();
+		fireEvent.click(screen.getByTestId("pace-week-toggle"));
 
 		expect(
 			{
-				closed,
 				opened,
 				nested,
-				reclosed: weekShare(),
+				closed,
+				reopened: weekShare(),
 			},
 		).toStrictEqual(
 			{
-				closed: null,
 				opened:
 				{
 					share: "10",
 					inlineSize: "10%",
 				},
 				nested: "20",
-				reclosed: null,
+				closed: null,
+				reopened:
+				{
+					share: "10",
+					inlineSize: "10%",
+				},
 			},
 		);
 	});
@@ -1012,12 +1016,44 @@ describe("UsagePanel This week fold", () =>
 			model: null,
 			state: "closed",
 		},
-	])("opens by default for the $model default model: $state", ({model, state}) =>
-	{
-		renderFold(foldUsage(foldScoped()), model);
+		{
+			model: "claude-opus-5-5",
+			fablePercent: 12,
+			state: "open",
+		},
+		{
+			model: "claude-opus-5-5",
+			fablePercent: 0,
+			state: "closed",
+		},
+	])(
+		"opens by default for the $model default model with Fable at $fablePercent%: $state",
+		({model, fablePercent = 0, state}) =>
+		{
+			renderFold(
+				foldUsage(
+					foldScoped(
+						{
+							fablePercent,
+						},
+					),
+				),
+				model,
+			);
 
-		expect(screen.getByTestId("pace-week").getAttribute("data-state")).toBe(state);
-	});
+			expect(
+				{
+					state: screen.getByTestId("pace-week").getAttribute("data-state"),
+					panel: screen.queryByTestId("pace-week-scoped") !== null,
+				},
+			).toStrictEqual(
+				{
+					state,
+					panel: state === "open",
+				},
+			);
+		},
+	);
 
 	it("keeps the user's choice across new usage data", () =>
 	{
