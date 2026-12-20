@@ -699,6 +699,9 @@ const ReportPointerSchema = z
 			note: z.string(),
 			flagged: z.boolean(),
 			// Observed 2026-12-20: tells the parent the agent tried a second SubagentHandback, which was refused.
+			// Validated-only (decided 2026-12-20): it rides on a queued_command task-notification, whose <result>
+			// text upstream never draws (the completion row and folded notice omit it), and upstream never reads
+			// reportPointer (2026-12-20 bundle).
 			laterReportNote: z.string().optional(),
 		},
 	)
