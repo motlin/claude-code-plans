@@ -1824,6 +1824,35 @@ describe("persistence", () =>
 		);
 	});
 
+	it("drops only an invalid entry, keeping every other session's layout", () =>
+	{
+		const storage = new MemoryStorage();
+		storage.setItem(
+			PANE_LAYOUT_STORAGE_KEY,
+			JSON.stringify(
+				{
+					keep: THREE_PANES,
+					stale:
+					{
+						...ONE_PANE,
+						extra: true,
+					},
+				},
+			),
+		);
+
+		expect(loadPaneLayout("keep", storage)).toEqual(THREE_PANES);
+		expect(loadPaneLayout("stale", storage)).toEqual(defaultPaneLayout());
+
+		savePaneLayout("s", ONE_PANE, storage);
+		expect(JSON.parse(storage.getItem(PANE_LAYOUT_STORAGE_KEY) ?? "null")).toEqual(
+			{
+				keep: THREE_PANES,
+				s: ONE_PANE,
+			},
+		);
+	});
+
 	it("is a no-op when storage throws", () =>
 	{
 		const storage = new ThrowingStorage();

@@ -235,8 +235,6 @@ type PaneLayoutEntry = z.infer<typeof PaneLayoutEntrySchema>;
 
 const DEFAULT_CHANGES_SCOPE = "branch";
 
-const PaneLayoutStoreSchema = z.record(z.string(), PaneLayoutEntrySchema);
-
 /**
  * Upstream cf53e1812 `Q` (side "start": row → first child) and `Z` (side
  * "end": row → last child); a column puts every child on both edges.
@@ -1700,19 +1698,32 @@ function browserStorage(): Storage | null
 	}
 }
 
-function readStore(storage: Storage): Record<string, PaneLayoutEntry> | undefined
+/**
+ * The stored layouts, validated one session at a time so a stale or invalid
+ * entry (an older schema, say) drops only itself and the next save keeps every
+ * other session's layout.
+ */
+function readStore(storage: Storage): Record<string, PaneLayoutEntry>
 {
 	const raw = storage.getItem(PANE_LAYOUT_STORAGE_KEY);
 	if (raw === null) return {};
+	let json: unknown;
 	try
 	{
-		const parsed = PaneLayoutStoreSchema.safeParse(JSON.parse(raw));
-		return parsed.success ? parsed.data : undefined;
+		json = JSON.parse(raw);
 	}
 	catch
 	{
-		return undefined;
+		return {};
 	}
+	if (typeof json !== "object" || json === null || Array.isArray(json)) return {};
+	const store: Record<string, PaneLayoutEntry> = {};
+	for (const [sessionId, value] of Object.entries(json))
+	{
+		const entry = PaneLayoutEntrySchema.safeParse(value);
+		if (entry.success) store[sessionId] = entry.data;
+	}
+	return store;
 }
 
 function writeEntry(
@@ -1721,7 +1732,7 @@ function writeEntry(
 	update: (entry: PaneLayoutEntry | undefined) => PaneLayoutEntry,
 ): void
 {
-	const store = readStore(storage) ?? {};
+	const store = readStore(storage);
 	storage.setItem(
 		PANE_LAYOUT_STORAGE_KEY,
 		JSON.stringify(
@@ -1737,7 +1748,7 @@ export function loadPaneLayout(sessionId: string, storage: Storage | null = brow
 {
 	try
 	{
-		const entry = storage ? readStore(storage)?.[sessionId] : undefined;
+		const entry = storage ? readStore(storage)[sessionId] : undefined;
 		if (entry === undefined) return defaultPaneLayout();
 		const layout: PaneLayoutState =
 		{
@@ -1795,7 +1806,7 @@ export function loadChangesScope(sessionId: string, storage: Storage | null = br
 {
 	try
 	{
-		return (storage && readStore(storage)?.[sessionId]?.changesScope) ?? DEFAULT_CHANGES_SCOPE;
+		return (storage && readStore(storage)[sessionId]?.changesScope) ?? DEFAULT_CHANGES_SCOPE;
 	}
 	catch
 	{
@@ -1824,7 +1835,7 @@ export function loadFileTabs(sessionId: string, storage: Storage | null = browse
 {
 	try
 	{
-		return (storage && readStore(storage)?.[sessionId]?.fileTabs) ?? EMPTY_FILE_TABS;
+		return (storage && readStore(storage)[sessionId]?.fileTabs) ?? EMPTY_FILE_TABS;
 	}
 	catch
 	{
@@ -1861,7 +1872,7 @@ export function loadSidePanelTabs(
 {
 	try
 	{
-		return (storage && readStore(storage)?.[sessionId]?.sidePanel) ?? null;
+		return (storage && readStore(storage)[sessionId]?.sidePanel) ?? null;
 	}
 	catch
 	{
@@ -1900,7 +1911,7 @@ export function loadSubagentPaneAgent(sessionId: string, storage: Storage | null
 {
 	try
 	{
-		return (storage && readStore(storage)?.[sessionId]?.subagentId) ?? null;
+		return (storage && readStore(storage)[sessionId]?.subagentId) ?? null;
 	}
 	catch
 	{
