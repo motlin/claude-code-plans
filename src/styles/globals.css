@@ -1859,6 +1859,28 @@ html[data-interface-font="dyslexic"]
 
 @layer utilities
 {
+	/*
+	 * Upstream's box-over-pane (c6a992d55, live 2026-12-19): the composer's slot over an expanded pane insets the box
+	 * 12px from the pane's sides and 20px from its foot, and the chat column inside it spans the slot.
+	 */
+	.box-over-pane
+	{
+		--box-gap: calc(var(--spacing) * 5);
+		--box-pad: calc(var(--spacing) * 1.5);
+		padding-inline: calc(var(--spacing) * 3);
+		padding-bottom: var(--box-gap);
+	}
+
+	.box-over-pane [data-epitaxy-chat-column]
+	{
+		padding-inline: 0;
+	}
+
+	.box-over-pane [data-epitaxy-chat-column]:not([data-column-overflows])
+	{
+		max-width: none;
+	}
+
 	/* Upstream's MorphSlot: the slot stacks its faces in one grid cell, clipping sideways only while it glides. */
 	.cds-row-label
 	{

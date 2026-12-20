@@ -1747,12 +1747,18 @@ function TileSlot({
 			)}
 			{host.expanded === tileId && host.hidden.has("chat") && (
 				// Upstream's box-over-pane: the composer floats over the expanded pane instead of hiding with the chat.
-				<div
-					data-box-slot=""
-					data-floats=""
-					className="epitaxy-chat-panel @container/tile-slot pointer-events-none absolute inset-x-0 bottom-0 z-10 flex max-h-3/5 min-h-0 flex-col justify-end print:hidden"
-				>
-					<div ref={host.messageBox.overlayRef} data-box-over="" className="pointer-events-auto contents" />
+				<div className="pointer-events-none absolute inset-0 z-10 overflow-clip">
+					<div
+						data-box-slot=""
+						data-floats=""
+						className="epitaxy-chat-panel @container/tile-slot flex max-h-3/5 min-h-0 flex-col justify-end empty:hidden print:hidden box-over-pane pointer-events-none absolute inset-x-0 bottom-0"
+					>
+						<div
+							ref={host.messageBox.overlayRef}
+							data-box-over=""
+							className="pointer-events-auto contents"
+						/>
+					</div>
 				</div>
 			)}
 		</div>

@@ -1541,7 +1541,10 @@ describe("TileHost", () =>
 			same: document.activeElement === composer,
 			inert: composer.closest("[inert]") !== null,
 			overlay: composer.closest("[data-box-over]") !== null,
+			boxOverPane: composer.closest("[data-box-slot]")?.classList.contains("box-over-pane"),
+			clip: composer.closest("[data-box-slot]")?.parentElement?.className,
 		};
+		const boxOverPaneCss = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -1561,6 +1564,11 @@ describe("TileHost", () =>
 			{
 				mouse,
 				floated,
+				boxOverPaneRules: [
+					".box-over-pane { --box-gap: calc(var(--spacing) * 5); --box-pad: calc(var(--spacing) * 1.5); padding-inline: calc(var(--spacing) * 3); padding-bottom: var(--box-gap); }",
+					".box-over-pane [data-epitaxy-chat-column] { padding-inline: 0; }",
+					".box-over-pane [data-epitaxy-chat-column]:not([data-column-overflows]) { max-width: none; }",
+				].map((rule) => boxOverPaneCss.includes(rule)),
 				docked,
 				keyboard: expandFromPrompt(),
 				pointerCancels: expandFromPrompt(() =>
@@ -1584,7 +1592,10 @@ describe("TileHost", () =>
 					same: true,
 					inert: false,
 					overlay: true,
+					boxOverPane: true,
+					clip: "pointer-events-none absolute inset-0 z-10 overflow-clip",
 				},
+				boxOverPaneRules: [true, true, true],
 				docked:
 				{
 					same: true,
