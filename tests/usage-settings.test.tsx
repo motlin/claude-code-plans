@@ -882,15 +882,41 @@ describe("UsagePanel This week fold", () =>
 		);
 	});
 
-	it("captions a nested row without a share with its reset only", () =>
+	it("captions a nested row without a share with its reset only, and an unstarted one as unused unless it is a team row", () =>
 	{
+		const scoped = foldScoped(
+			{
+				shares: false,
+			},
+		);
+		const fable = scoped.limits[1]!;
+		const unstarted = (name: string, resetsAt: string | null, group = "weekly") => (
+		{
+			...fable,
+			group,
+			resets_at: resetsAt,
+			scope:
+			{
+				model:
+				{
+					id: null,
+					display_name: name,
+				},
+				surface: null,
+			},
+		});
+		const past = new Date(FOLD_NOW_MS - 60_000).toISOString();
 		renderFold(
 			foldUsage(
-				foldScoped(
-					{
-						shares: false,
-					},
-				),
+				{
+					...scoped,
+					limits: [
+						...scoped.limits,
+						unstarted("Opus", null),
+						unstarted("Sonnet", past),
+						unstarted("Haiku", null, "team"),
+					],
+				},
 			),
 		);
 		fireEvent.click(screen.getByTestId("pace-week-toggle"));
@@ -901,6 +927,21 @@ describe("UsagePanel This week fold", () =>
 			{
 				label: "Fable",
 				caption: ["Resets Tuesday 3:00 AM"],
+				used: "0% used",
+			},
+			{
+				label: "Opus",
+				caption: ["You haven\u2019t used Opus yet"],
+				used: "0% used",
+			},
+			{
+				label: "Sonnet",
+				caption: ["You haven\u2019t used Sonnet yet"],
+				used: "0% used",
+			},
+			{
+				label: "Haiku",
+				caption: ["Starts with your first message"],
 				used: "0% used",
 			},
 		]);

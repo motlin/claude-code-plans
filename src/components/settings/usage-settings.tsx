@@ -185,10 +185,15 @@ function scopedRows(scoped: ScopedUsage | null): ScopedRow[]
 	});
 }
 
-/** A cached ISO reset as upstream's row caption, or "Starts with your first message" without one. */
-function scopedReset(resetsAt: string | null, nowMs: number, timeZone: string | undefined): string
+/**
+ * Upstream's `Xi` row caption: the cached reset, or once it is missing or past, `qi`'s "You haven’t used {scope} yet"
+ * ("Starts with your first message" for a team row).
+ */
+function scopedReset(row: ScopedRow, nowMs: number, timeZone: string | undefined): string
 {
-	return formatLimitCaption(resetsAt === null ? Number.NaN : Date.parse(resetsAt) / 1000, nowMs, "long", timeZone);
+	const resetMs = row.limit.resets_at === null ? Number.NaN : Date.parse(row.limit.resets_at);
+	if (Number.isFinite(resetMs) && resetMs > nowMs) return formatLimitCaption(resetMs / 1000, nowMs, "long", timeZone);
+	return row.limit.group === "team" ? "Starts with your first message" : `You haven’t used ${row.name} yet`;
 }
 
 /**
@@ -246,7 +251,7 @@ function WeekFold({
 									{row.share === undefined ? null : (
 										<span className="block">Up to {row.share.allowance}% of your weekly limit</span>
 									)}
-									<span className="block">{scopedReset(row.limit.resets_at, nowMs, timeZone)}</span>
+									<span className="block">{scopedReset(row, nowMs, timeZone)}</span>
 								</>
 							}
 							usedPct={row.limit.percent}
@@ -262,13 +267,7 @@ function WeekFold({
 /** Upstream's `Gi` flat scoped row when there is no week to nest under: the bare scope name and its reset. */
 function FlatScopedRow({row, nowMs, timeZone}: {row: ScopedRow; nowMs: number; timeZone: string | undefined})
 {
-	return (
-		<UsageMeterRow
-			label={row.name}
-			caption={scopedReset(row.limit.resets_at, nowMs, timeZone)}
-			usedPct={row.limit.percent}
-		/>
-	);
+	return <UsageMeterRow label={row.name} caption={scopedReset(row, nowMs, timeZone)} usedPct={row.limit.percent} />;
 }
 
 interface UsagePanelProps
