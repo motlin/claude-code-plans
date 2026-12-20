@@ -556,14 +556,14 @@ describe("HomeComposer", () =>
 			},
 		).toStrictEqual(
 			{
-				barClass: "@container flex w-full min-w-0 flex-col pt-0.5 -mb-0.5 md:pt-0 md:mb-0",
+				barClass: "@container flex w-full min-w-0 flex-col mt-2 pt-0.5 -mb-0.5 md:pt-0 md:mb-0",
 				afterCard: true,
 				rowClass:
-					"flex min-h-6 w-full min-w-0 items-center gap-x-1 gap-y-1.5 @max-[28.75rem]:flex-wrap px-2.5 text-body text-secondary [--cds-h-control:calc(1.5rem*var(--cds-rem-scale,1))] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))] [--upstream-text-body:calc(0.8125rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] comfortable:[&_button]:rounded-r6",
+					"flex min-h-7 w-full min-w-0 items-center gap-x-1 gap-y-1.5 @max-[28.75rem]:flex-wrap px-2.5 text-body text-secondary [--cds-h-control:var(--cds-h-control--sm)] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))] [--upstream-text-body:calc(0.875rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] [--cmp-chin-control-h:var(--cds-h-control--sm)] [--cmp-chin-control-px:9px] [--cmp-chin-control-radius:var(--radius-r6)] comfortable:[&_button]:rounded-r6",
 				placeClass: "flex items-center gap-1 @max-[28.75rem]:basis-full",
 				placeButton: "Folder: it's",
 				placeButtonClass:
-					"flex h-6 shrink items-center gap-1 comfortable:gap-2 rounded-r6 px-1.5 text-body text-secondary-control transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
+					"flex h-[var(--cmp-chin-control-h,1.5rem)] shrink items-center gap-1 comfortable:gap-2 rounded-[var(--cmp-chin-control-radius,var(--radius-r6))] px-[var(--cmp-chin-control-px,0.375rem)] text-body text-secondary-control transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
 				placeLabelWrapperClass: "flex min-w-0 max-w-64 items-center gap-xs",
 				placeLabelClass:
 					"line-clamp-1 min-w-[5ch] text-start break-all whitespace-normal supports-[min-width:calc-size(auto,size)]:min-w-[calc-size(max-content,min(size,5ch))]",

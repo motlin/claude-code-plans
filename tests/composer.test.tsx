@@ -1013,7 +1013,7 @@ describe("Composer", () =>
 			expect(
 				{
 					card: pick(card, ["rounded-composer", "p-2", "rounded-card", "p-2.5"]),
-					add: pick(add, ["size-7", "h-6", "w-6"]),
+					add: pick(add, ["size-7", "h-[var(--cmp-chin-control-h,1.5rem)]", "w-6"]),
 					addSlot: pick(add.closest("[data-composer-add]"), ["min-h-7"]),
 					spacer: pick(document.querySelector("[data-send-spacer] > span"), ["size-7"]),
 					editor:
@@ -1022,10 +1022,14 @@ describe("Composer", () =>
 						minHeight: textarea.style.minHeight,
 					},
 					chin: pick(chin, ["mt-2", "min-h-6", "text-footnote", "text-secondary"]),
-					mode: pick(document.querySelector("[data-chin-mode]"), ["h-6", "px-1.5", "text-secondary-control"]),
+					mode: pick(document.querySelector("[data-chin-mode]"), [
+						"h-[var(--cmp-chin-control-h,1.5rem)]",
+						"px-[var(--cmp-chin-control-px,0.375rem)]",
+						"text-secondary-control",
+					]),
 					model:
 					{
-						height: pick(model, ["h-6"]),
+						height: pick(model, ["h-[var(--cmp-chin-control-h,1.5rem)]"]),
 						parts: Array.from(model.firstElementChild?.children ?? [], (part) => (
 						{
 							text: part.textContent,
@@ -1034,7 +1038,7 @@ describe("Composer", () =>
 					},
 					ring:
 					{
-						height: pick(ring, ["h-6", "aspect-square"]),
+						height: pick(ring, ["h-[var(--cmp-chin-control-h,1.5rem)]", "aspect-square"]),
 						svg: [ringSvg?.getAttribute("width"), ringSvg?.getAttribute("height")],
 					},
 				},
@@ -1050,10 +1054,14 @@ describe("Composer", () =>
 						minHeight: "28px",
 					},
 					chin: ["mt-2", "min-h-6", "text-footnote", "text-secondary"],
-					mode: ["h-6", "px-1.5", "text-secondary-control"],
+					mode: [
+						"h-[var(--cmp-chin-control-h,1.5rem)]",
+						"px-[var(--cmp-chin-control-px,0.375rem)]",
+						"text-secondary-control",
+					],
 					model:
 					{
-						height: ["h-6"],
+						height: ["h-[var(--cmp-chin-control-h,1.5rem)]"],
 						parts: [
 							{
 								text: "Opus 5.5",
@@ -1067,7 +1075,7 @@ describe("Composer", () =>
 					},
 					ring:
 					{
-						height: ["h-6", "aspect-square"],
+						height: ["h-[var(--cmp-chin-control-h,1.5rem)]", "aspect-square"],
 						svg: ["14", "14"],
 					},
 				},

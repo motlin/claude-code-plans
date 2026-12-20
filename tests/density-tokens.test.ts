@@ -538,19 +538,44 @@ describe("density variants", () =>
 
 describe("main-column comfortable variants", () =>
 {
-	it("opens the dock column gap to 8px at comfortable, and pads the environment bar by viewport, not density, as upstream", () =>
+	it("opens the dock column gap to 8px at comfortable, pads the environment bar by viewport, not density, and sizes its row as upstream's lg chin", () =>
 	{
 		const comfortable = (classes: string) => classes.split(" ").filter((name) => name.startsWith("comfortable:"));
+		const variables = (classes: string) => classes.split(" ").filter((name) => name.startsWith("[--"));
 
 		expect(
 			{
 				dock: comfortable(SESSION_DOCK_COLUMN_CLASS),
 				bar: ENVIRONMENT_BAR_CLASS,
+				rowVariables: variables(ENVIRONMENT_BAR_ROW_CLASS),
+				rowHeight: ENVIRONMENT_BAR_ROW_CLASS.split(" ").filter((name) => name.startsWith("min-h-")),
+				chinTrigger: CHIN_TRIGGER_CLASS.split(" ").filter((name) => /^(h|px|rounded)-/.test(name)),
+				placeChip: PLACE_CHIP_CLASS.split(" ").filter((name) => /^(h|px|rounded)-/.test(name)),
 			},
 		).toStrictEqual(
 			{
 				dock: ["comfortable:gap-2"],
-				bar: "@container flex w-full min-w-0 flex-col pt-0.5 -mb-0.5 md:pt-0 md:mb-0",
+				bar: "@container flex w-full min-w-0 flex-col mt-2 pt-0.5 -mb-0.5 md:pt-0 md:mb-0",
+				rowVariables: [
+					"[--cds-h-control:var(--cds-h-control--sm)]",
+					"[--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))]",
+					"[--upstream-text-body:calc(0.875rem*var(--cds-rem-scale,1))]",
+					"[--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))]",
+					"[--cmp-chin-control-h:var(--cds-h-control--sm)]",
+					"[--cmp-chin-control-px:9px]",
+					"[--cmp-chin-control-radius:var(--radius-r6)]",
+				],
+				rowHeight: ["min-h-7"],
+				chinTrigger: [
+					"h-[var(--cmp-chin-control-h,1.5rem)]",
+					"rounded-[var(--cmp-chin-control-radius,var(--radius-r4))]",
+					"px-[var(--cmp-chin-control-px,0.375rem)]",
+				],
+				placeChip: [
+					"h-[var(--cmp-chin-control-h,1.5rem)]",
+					"rounded-[var(--cmp-chin-control-radius,var(--radius-r6))]",
+					"px-[var(--cmp-chin-control-px,0.375rem)]",
+				],
 			},
 		);
 	});
@@ -576,7 +601,7 @@ describe("composer comfortable variants", () =>
 				card: ["comfortable:gap-y-2"],
 				editorRow: ["comfortable:pr-[32px]", "comfortable:pl-[32px]"],
 				add: ["comfortable:rounded-r6"],
-				chinTrigger: ["comfortable:rounded-r5"],
+				chinTrigger: ["comfortable:rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]"],
 				envRow: ["comfortable:[&_button]:rounded-r6"],
 				placeChip: ["comfortable:gap-2"],
 			},

@@ -4225,13 +4225,13 @@ describe("Composer chin tooltips and contrast", () =>
 				mode:
 				{
 					ink: ["text-secondary-control"],
-					radius: ["rounded-r4"],
+					radius: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r4))]"],
 					type: ["text-body"],
 				},
 				model:
 				{
 					ink: ["text-secondary-control"],
-					radius: ["rounded-r4"],
+					radius: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r4))]"],
 					type: ["text-body"],
 				},
 			},

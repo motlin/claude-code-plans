@@ -67,10 +67,13 @@ export const CHIN_LEADING_LESS_TRAILING_CLASS =
  * (`text-secondary-control`: secondary with color off) at the control weight.
  */
 export const CHIN_BUTTON_CLASS =
-	"flex h-6 min-w-0 items-center justify-center rounded-r4 text-body text-secondary-control font-control-regular transition-colors hover:bg-fill-ghost-hover hover:text-primary aria-expanded:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+	"flex h-[var(--cmp-chin-control-h,1.5rem)] min-w-0 items-center justify-center rounded-[var(--cmp-chin-control-radius,var(--radius-r4))] text-body text-secondary-control font-control-regular transition-colors hover:bg-fill-ghost-hover hover:text-primary aria-expanded:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
-/** Upstream's footer pills: 24px tall at both densities, the radius 5px → 6px at comfortable. */
-export const CHIN_TRIGGER_CLASS = `${CHIN_BUTTON_CLASS} truncate px-1.5 comfortable:rounded-r5`;
+/**
+ * Upstream's footer pills: 24px tall at both densities, the radius 5px → 6px at comfortable. The environment bar
+ * row overrides the height, pad and radius through the `--cmp-chin-control-*` variables (upstream's lg chin).
+ */
+export const CHIN_TRIGGER_CLASS = `${CHIN_BUTTON_CLASS} truncate px-[var(--cmp-chin-control-px,0.375rem)] comfortable:rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]`;
 
 /**
  * The session chin's "pill" model trigger (`data-collapse="name"`): the name truncates first, down to 1.5rem, in a
@@ -97,17 +100,17 @@ export const CHIN_PICKERS_CLASS =
 export const USAGE_RING_WRAPPER_CLASS = "flex shrink-0 ms-px";
 
 /** The usage ring's 24px square button. */
-export const USAGE_RING_CLASS = `${CHIN_BUTTON_CLASS} aspect-square comfortable:rounded-r5`;
+export const USAGE_RING_CLASS = `${CHIN_BUTTON_CLASS} aspect-square comfortable:rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]`;
 
 /** The card's 28px + button (pinned by `.epitaxy-prompt`), at upstream's 6px control radius, 8px at comfortable. */
-export const ADD_BUTTON_CLASS = `cds-reset group/btn ${CHIN_BUTTON_CLASS.replace("h-6", "size-7").replace("rounded-r4", "rounded-r5")} comfortable:rounded-r6`;
+export const ADD_BUTTON_CLASS = `cds-reset group/btn ${CHIN_BUTTON_CLASS.replace("h-[var(--cmp-chin-control-h,1.5rem)]", "size-7").replace("rounded-[var(--cmp-chin-control-radius,var(--radius-r4))]", "rounded-r5")} comfortable:rounded-r6`;
 
 /** Upstream's chin icon ink (shared-33 `p`): control ink, primary on button hover, accent (local `text-upstream-accent`) while pressed. */
 export const CHIN_ICON_INK_CLASS =
 	"text-secondary-control group-hover/btn:text-primary group-aria-pressed/btn:text-upstream-accent group-hover/btn:group-aria-pressed/btn:text-upstream-accent";
 
 /** The home composer's environment bar, which takes the chin's place under the card. */
-export const ENVIRONMENT_BAR_CLASS = "@container flex w-full min-w-0 flex-col pt-0.5 -mb-0.5 md:pt-0 md:mb-0";
+export const ENVIRONMENT_BAR_CLASS = "@container flex w-full min-w-0 flex-col mt-2 pt-0.5 -mb-0.5 md:pt-0 md:mb-0";
 
 /** The bar's trailing pickers group: model, then permissions, then the ring, pushed to the end. */
 export const ENVIRONMENT_PICKERS_CLASS = "flex grow items-center justify-end gap-x-1";
@@ -117,14 +120,14 @@ export const ENVIRONMENT_SLOT_CLASS =
 	"flex empty:hidden rounded bg-[var(--epitaxy-transcript-surface,var(--color-surface-1))]";
 
 /**
- * The environment bar's row: the place controls, then the chin's mode, model and ring. Its pills stay 24px
- * tall, and their radius opens to upstream's comfortable 8px. Upstream (`environment-bar-row` with shared-41 `my`)
- * scales the control height, pad and body type through variables (`--cds-font-size-body`/`--cds-leading-body` are
+ * The environment bar's row: the place controls, then the chin's mode, model and ring, as upstream's lg
+ * ChatComposerChin (`size==="lg"`: sm controls, `text-body`): 28px pills with 9px pads, 8px radius and 14px/20px type.
+ * Upstream (`environment-bar-row` with shared-41 `my`) scales the control height, pad and body type through variables (`--cds-font-size-body`/`--cds-leading-body` are
  * local `--upstream-text-body`/`--upstream-leading-body`) for children set in text-body. The row's own
  * `text-body text-secondary` is local: the chin triggers it shares with the session chin inherit their size and ink.
  */
 export const ENVIRONMENT_BAR_ROW_CLASS =
-	"flex min-h-6 w-full min-w-0 items-center gap-x-1 gap-y-1.5 @max-[28.75rem]:flex-wrap px-2.5 text-body text-secondary [--cds-h-control:calc(1.5rem*var(--cds-rem-scale,1))] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))] [--upstream-text-body:calc(0.8125rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] comfortable:[&_button]:rounded-r6";
+	"flex min-h-7 w-full min-w-0 items-center gap-x-1 gap-y-1.5 @max-[28.75rem]:flex-wrap px-2.5 text-body text-secondary [--cds-h-control:var(--cds-h-control--sm)] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))] [--upstream-text-body:calc(0.875rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] [--cmp-chin-control-h:var(--cds-h-control--sm)] [--cmp-chin-control-px:9px] [--cmp-chin-control-radius:var(--radius-r6)] comfortable:[&_button]:rounded-r6";
 
 /** Upstream's bar chip slot surface (`rounded ${w}`); the local surface token stands in for `--cds-surface-1`. */
 const ENVIRONMENT_BAR_SLOT_CLASS = "rounded bg-[var(--epitaxy-transcript-surface,var(--color-surface-1))]";
@@ -151,9 +154,9 @@ export const ENVIRONMENT_BAR_LINE_HOST_CLASS = "relative h-0";
 /** The line's note span, when the custom-group note takes the line. */
 export const ENVIRONMENT_BAR_NOTE_CLASS = "flex min-w-0 items-baseline gap-1.5 whitespace-nowrap";
 
-/** Upstream's environment-bar place button: a 24px ghost control with a 16px icon, its label gap 8px at comfortable. */
+/** Upstream's environment-bar place button: a 28px ghost control (the row's variables) with a 16px icon, its label gap 8px at comfortable. */
 export const PLACE_CHIP_CLASS =
-	"flex h-6 shrink items-center gap-1 comfortable:gap-2 rounded-r6 px-1.5 text-body text-secondary-control transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+	"flex h-[var(--cmp-chin-control-h,1.5rem)] shrink items-center gap-1 comfortable:gap-2 rounded-[var(--cmp-chin-control-radius,var(--radius-r6))] px-[var(--cmp-chin-control-px,0.375rem)] text-body text-secondary-control transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 /**
  * The expanded place chip's label wrapper (upstream's `flex min-w-0 max-w-64 items-center gap-xs`): it caps the
