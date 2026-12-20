@@ -4463,7 +4463,7 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		expect(
 			{
 				missing: [
-					'[data-tiles-viewport] [data-tile-slot="chat"] { --chat-gutter: 32px; --session-rail-g: var(--session-rail-gutter, 24px); --chat-gutter-start: var(--session-rail-g); }',
+					'[data-tiles-viewport] [data-tile-slot="chat"] { --chat-gutter: 32px; --session-rail-g: var(--session-rail-gutter, 24px); --chat-gutter-start: 32px; }',
 					`@container tile-slot (max-width: 560px) { ${tile} { --chat-gutter: 16px; } }`,
 					`${tile} { --chat-column-start: var(--chat-gutter-start, var(--chat-gutter)); --chat-column-end: var(--chat-gutter-end, var(--chat-column-start)); --chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end)); }`,
 					`${tile}[data-chat-beside-pane] { --chat-column-start: var(--chat-gutter-start, calc(var(--chat-gutter) + 8px)); }`,
@@ -4525,13 +4525,13 @@ describe("TileHost line-mode sticky header and docked rail columns", () =>
 		);
 	});
 
-	it("sizes the line-mode transcript and dock columns beside a docked rail with upstream's 2026-12-19 column-start and O9's margins", () =>
+	it("sizes the line-mode transcript and dock columns beside a docked rail with upstream's 2026-12-20 wrapper vars (end gutter mirrors the 32px start) and O9's margins", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const rail = "[data-tiles-viewport] [data-session-rail-docked]";
 		expect(
 			[
-				`${rail} { --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--session-rail-g), calc((100cqw - var(--session-rail-w) - var(--session-rail-measure)) / 2) ); --epitaxy-overlay-column-shift: calc( max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-w) - var(--session-rail-measure) + var(--epitaxy-overlay-titlebar-shift) ) / 2 ) ) - var(--session-rail-column-start) ); }`,
+				`${rail} { --chat-gutter-end: var(--chat-gutter-start); --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--chat-gutter-start), calc((100cqw - var(--session-rail-w) - var(--session-rail-measure)) / 2) ); --epitaxy-overlay-column-shift: calc( max( var(--chat-gutter-start), calc( ( 100cqw - var(--session-rail-w) - var(--session-rail-measure) + var(--epitaxy-overlay-titlebar-shift) ) / 2 ) ) - var(--session-rail-column-start) ); }`,
 				`${rail} .chat-column, ${rail} .chat-dock-column { width: auto; max-width: none; margin-inline-start: max( 0px, calc(var(--session-rail-column-start) - var(--session-rail-g) - var(--scroll-gutter, 0px)) ); margin-inline-end: max( 0px, calc( max( var(--session-rail-w), calc( 100cqw - var(--session-rail-column-start) - var(--session-rail-measure) - var(--session-rail-g) ) ) - var(--scroll-gutter, 0px) ) ); }`,
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);

@@ -6132,14 +6132,15 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 }
 
 /* Upstream's line-mode chat shell is padded only at the bottom (shared-62 `Zy(8, !0)`, 2026-12-19 crawl) and carries no
-   gutter attributes, so every layout reads the same column gutters. The chat panel wrapper sets --chat-gutter-start to
-   the session rail gutter (24px), read first by every start formula; --chat-gutter-end is unset, so the end side
-   mirrors the start. */
+   gutter attributes, so every layout reads the same column gutters. On a session page the chat panel wrapper sets
+   --chat-gutter-start to 32px (code-pack-46357 `Hn`, condition `O`: not the landing draft, live 2026-12-20), read first
+   by every start formula; --chat-gutter-end is set only beside a docked rail, so otherwise the end mirrors the start.
+   The rail's own 24px gutter (--session-rail-g) stays separate: O9's margins read it. */
 [data-tiles-viewport] [data-tile-slot="chat"]
 {
 	--chat-gutter: 32px;
 	--session-rail-g: var(--session-rail-gutter, 24px);
-	--chat-gutter-start: var(--session-rail-g);
+	--chat-gutter-start: 32px;
 }
 
 @container tile-slot (max-width: 560px)
@@ -6218,21 +6219,23 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	--session-rail-end: 0px;
 }
 
-/* Upstream shared-62 rail vars + shared-41 `O9` (live 2026-11-28, crawl 2026-12-19): beside a docked rail the
-   transcript and dock columns share one box. The content starts at column-start (centred in the room left of the rail,
-   never under g) and the box ends at the rail, or earlier once the 768px measure and the g end gutter fit. Both columns
+/* Upstream code-pack-46357 `Hn` rail vars (condition `Yt`, live 2026-12-20) + shared-41 `O9`: beside a docked rail the
+   wrapper pins --chat-gutter-end to the start, so the not-beside clamp falls through to 32/32, and the transcript and
+   dock columns share one box. The content starts at column-start (centred in the room left of the rail, never under
+   the 32px start gutter) and the box ends at the rail, or earlier once the 768px measure and the g end gutter fit. Both columns
    sit inside the scrollport, so its reserved gutters come off the margins. Under a pane overlay (c3afa59a6) the column
    re-centres in the room the overlay leaves, so its shift is that new column-start less the resting one. */
 [data-tiles-viewport] [data-session-rail-docked]
 {
+	--chat-gutter-end: var(--chat-gutter-start);
 	--session-rail-measure: var(--max-content-width, 768px);
 	--session-rail-column-start: max(
-		var(--session-rail-g),
+		var(--chat-gutter-start),
 		calc((100cqw - var(--session-rail-w) - var(--session-rail-measure)) / 2)
 	);
 	--epitaxy-overlay-column-shift: calc(
 		max(
-				var(--session-rail-g),
+				var(--chat-gutter-start),
 				calc(
 					(
 							100cqw - var(--session-rail-w) - var(--session-rail-measure) +
