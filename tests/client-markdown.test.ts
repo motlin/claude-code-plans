@@ -888,7 +888,7 @@ describe("markdown links to files", () =>
 			},
 		);
 		expect(html).toMatch(
-			/^<p><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="(file-ref-reason-\w+)" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus">notes<span id="\1" hidden data-cds-disabled-reason="">This file is outside this session’s folders, so it can’t be opened here.<\/span><\/span><\/p>\n$/,
+			/^<p><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="(file-ref-reason-\w+)" class="outline-none \[&amp;\[data-initial-focus\]:focus\]:outline-hidden transition-shadow duration-fast \[&amp;\[data-initial-focus\]:focus\]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus">notes<span id="\1" hidden data-cds-disabled-reason="">This file is outside this session’s folders, so it can’t be opened here.<\/span><\/span><\/p>\n$/,
 		);
 	});
 
@@ -901,7 +901,7 @@ describe("markdown links to files", () =>
 			},
 		);
 		expect(html).toMatch(
-			/^<p><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="(file-ref-reason-\w+)" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus">gone<span hidden><\/span><span id="\1" hidden data-cds-disabled-reason="">Couldn’t find this file, so it can’t be opened. You can ask Claude to create it or check the path.<\/span><\/span><\/p>\n$/,
+			/^<p><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="(file-ref-reason-\w+)" class="outline-none \[&amp;\[data-initial-focus\]:focus\]:outline-hidden transition-shadow duration-fast \[&amp;\[data-initial-focus\]:focus\]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus">gone<span hidden><\/span><span id="\1" hidden data-cds-disabled-reason="">Couldn’t find this file, so it can’t be opened. You can ask Claude to create it or check the path.<\/span><\/span><\/p>\n$/,
 		);
 	});
 

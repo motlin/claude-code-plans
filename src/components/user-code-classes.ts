@@ -8,5 +8,9 @@ export const USER_CODE_CLASS = "cds-inline-code [overflow-wrap:anywhere]";
 export const USER_LINK_CLASS =
 	"aria-busy:cursor-progress aria-busy:opacity-60 inline cds-inline-code [overflow-wrap:anywhere] hover:bg-alpha-2 underline underline-offset-[3px] decoration-[color-mix(in_srgb,currentColor,transparent_60%)] contrast-more:decoration-current hover:decoration-current focus-visible:outline-hidden focus-visible:shadow-focus";
 
-/** Upstream `Br`'s cds disabled-reason wrapper class around a blocked ref. */
-export const BLOCKED_WRAPPER_CLASS = "inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus";
+/**
+ * Upstream `Br`'s cds disabled-reason wrapper class around a blocked ref: the cds focus-ring
+ * classes (`transition-shadow duration-fast`, initial-focus ring) merged with `Br`'s own (live 2026-12-19).
+ */
+export const BLOCKED_WRAPPER_CLASS =
+	"outline-none [&[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus";

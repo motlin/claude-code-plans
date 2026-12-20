@@ -36,6 +36,7 @@ import {SHIKI_TOKENIZE_OPTIONS} from "./shiki-tokenize-options";
 import {defined} from "./defined";
 import {isMermaidFence} from "./mermaid-gate";
 import {CHIP_PROSE, CHIP_WORDS} from "../components/session-link-chip-classes";
+import {BLOCKED_WRAPPER_CLASS} from "../components/user-code-classes";
 import {isSessionLinkText, renderChipTitleHtml, SESSION_CHIP_STATE_LABELS} from "./session-chip-label";
 import {MSG_BLOCK_SHAPE} from "./msg-block-shape";
 import {parseSessionLinkHref, sessionChipModel, type SessionLinkTarget} from "./session-link-href";
@@ -173,7 +174,7 @@ function blockedFileRefWrapper(
 {
 	const id = fileRefReasonId(path, block);
 	return [
-		`<span tabindex="0" ${DISABLED_REASON_WRAPPER_ATTR}="" aria-describedby="${id}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus">`,
+		`<span tabindex="0" ${DISABLED_REASON_WRAPPER_ATTR}="" aria-describedby="${id}" class="${escape(BLOCKED_WRAPPER_CLASS)}">`,
 		`${block === "missing" ? "<span hidden></span>" : ""}<span id="${id}" hidden ${DISABLED_REASON_ATTR}="">${escape(FILE_REF_BLOCK_REASONS[block])}</span></span>`,
 	];
 }

@@ -335,7 +335,7 @@ describe("ProseMarkdown file refs", () =>
 			},
 		).toStrictEqual(
 			{
-				html: `<span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code data-inline-code="" data-file-ref-blocked="">/tmp/outside/notes.txt</code><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${OUTSIDE_REASON}</span></span>`,
+				html: `<span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="outline-none [&amp;[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&amp;[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code data-inline-code="" data-file-ref-blocked="">/tmp/outside/notes.txt</code><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${OUTSIDE_REASON}</span></span>`,
 				refs: 0,
 			},
 		);
@@ -424,7 +424,7 @@ describe("ProseMarkdown file refs", () =>
 		).toStrictEqual(
 			{
 				refs: 0,
-				html: `<span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code data-inline-code="" data-file-ref-blocked="">src/new.ts:3</code><span hidden=""></span><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${MISSING_REASON}</span></span>`,
+				html: `<span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="outline-none [&amp;[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&amp;[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code data-inline-code="" data-file-ref-blocked="">src/new.ts:3</code><span hidden=""></span><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${MISSING_REASON}</span></span>`,
 				focused: true,
 				opened: [],
 			},
@@ -868,7 +868,7 @@ describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 		).toStrictEqual(
 			{
 				bdis: [
-					`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="cds-inline-code [overflow-wrap:anywhere]">src/new.ts</code><span hidden=""></span><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${MISSING_REASON}</span></span></bdi>`,
+					`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="outline-none [&amp;[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&amp;[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="cds-inline-code [overflow-wrap:anywhere]">src/new.ts</code><span hidden=""></span><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${MISSING_REASON}</span></span></bdi>`,
 				],
 				focused: true,
 				opened: [],
@@ -914,7 +914,7 @@ describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 		const reasonId = wrapper.getAttribute("aria-describedby") ?? "";
 
 		expect(bdis(container)).toStrictEqual([
-			`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="cds-inline-code [overflow-wrap:anywhere]">/tmp/outside/notes.txt</code><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${OUTSIDE_REASON}</span></span></bdi>`,
+			`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="outline-none [&amp;[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&amp;[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="cds-inline-code [overflow-wrap:anywhere]">/tmp/outside/notes.txt</code><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${OUTSIDE_REASON}</span></span></bdi>`,
 		]);
 
 		fireEvent.pointerOver(wrapper.querySelector("code")!);
@@ -1427,7 +1427,8 @@ describe("ToolOutputSection saved-file link (upstream Rv > La)", () =>
 		).toStrictEqual(
 			{
 				parent: "min-w-0 break-words",
-				className: "inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus",
+				className:
+					"outline-none [&[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus",
 				tabIndex: 0,
 				code: `<code class="cds-inline-code">${path}</code>`,
 				reason: OUTSIDE_REASON,
