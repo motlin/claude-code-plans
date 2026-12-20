@@ -708,7 +708,7 @@ function Divider({
 			onPointerCancel={onPointerUp}
 			className={`group/divider relative flex shrink-0 touch-none items-center justify-center outline-none [[data-tiles-viewport][data-tiles-moving]_&]:bg-surface-2 ${
 				isRow
-					? "w-px cursor-col-resize bg-seam before:absolute before:inset-y-0 before:-left-px before:-right-[7px] pointer-coarse:before:-left-1 before:content-['']"
+					? "w-px cursor-col-resize bg-seam before:absolute before:inset-y-0 before:-left-px before:-right-[7px] touch:before:-left-1 before:content-['']"
 					: "h-px cursor-row-resize bg-border-line before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 before:content-['']"
 			}`}
 		>
