@@ -1600,7 +1600,7 @@ function LineEntry({
 	className?: string;
 	/** An ordinary prompt whose reply row carries the boundary, so this row adds no turn gap. */
 	precedesReply?: boolean;
-	/** Prose whose own span continues into a row that opens with a status or a plain marker. */
+	/** Prose or a question card whose own span continues into a row that opens with a status or a plain marker. */
 	precedesStatus?: OpeningStatus | null;
 	/** A prompt followed by another prompt row, which upstream spaces by its user row gap. */
 	precedesPrompt?: boolean;
@@ -3048,6 +3048,16 @@ function isProseOnlyAssistantLine(line: SessionLine): boolean
 	return !Array.isArray(content) || content.every((b) => b.type !== "tool_use");
 }
 
+/** An assistant line drawn as prominent cards alone (an AskUserQuestion card or receipt): no prose, no rows. */
+function isProminentOnlyAssistantLine(line: SessionLine, toolResultMap: ReadonlyMap<string, ToolResultInfo>): boolean
+{
+	return (
+		line.type === "assistant" &&
+		transcriptRowKind(line) === "assistant_tool" &&
+		backgroundToolNames([line], toolResultMap).length === 0
+	);
+}
+
 /** The names of the calls ToolCallSection draws as rows rather than prominent cards. */
 function backgroundToolNames(
 	lines: readonly SessionLine[],
@@ -3150,8 +3160,8 @@ interface PendingSessionListEntry extends Omit<SessionListEntry, "endRecordIndex
 			precedesPrompt?: boolean,
 		) => React.ReactNode;
 	};
-	/** A prose row, rendered once it is known whether a status in its span follows it. */
-	prose?:
+	/** A prose or question-card row, rendered once it is known whether a status in its span follows it. */
+	leadsStatus?:
 	{
 		render: (precedesStatus: OpeningStatus) => React.ReactNode;
 	};
@@ -4461,10 +4471,13 @@ function buildSessionListEntries(
 						}
 					: {}),
 				...stickyTextEntry(line, renderProps),
-				...(!verbose && (isProseOnlyAssistantLine(line) || isHookSystemMessageLine(line))
+				...(!verbose &&
+				(isProseOnlyAssistantLine(line) ||
+					isHookSystemMessageLine(line) ||
+					isProminentOnlyAssistantLine(line, renderProps.toolResultMap))
 					?
 						{
-							prose:
+							leadsStatus:
 							{
 								render: (precedesStatus: OpeningStatus) => renderLine(false, precedesStatus),
 							},
@@ -4520,7 +4533,8 @@ function buildSessionListEntries(
 		);
 	};
 	// Upstream leaves the turn gap less the pad-xs outset between prose and a status in the same assistant
-	// span (the plain turn gap above a marker), never across a span, a question card or a tasks view.
+	// span (the plain turn gap above a marker), never across a span or a tasks view. A question line is marked
+	// too; globals.css narrows it to an answered receipt, whose live card keeps its turn gap.
 	const precedesStatus = (index: number): OpeningStatus | null =>
 	{
 		const span = entries[index]?.assistantSpan;
@@ -4528,37 +4542,39 @@ function buildSessionListEntries(
 		return span !== undefined && next?.assistantSpan?.key === span.key ? (next.opensWithStatus ?? null) : null;
 	};
 	const finalRecordIndex = lines.at(-1)?.lineIndex ?? 0;
-	return entries.map(({replyHead: _replyHead, prompt, prose, opensWithStatus: _opensWithStatus, ...entry}, index) =>
-	{
-		const followingStatus = prose === undefined ? null : precedesStatus(index);
-		return {
-			...entry,
-			...(prompt !== undefined && opensReply(index + 1)
-				?
-					{
-						element: prompt.render(true),
-					}
-				: {}),
-			...(prompt !== undefined && entries[index + 1]?.prompt !== undefined
-				?
-					{
-						element: prompt.render(false, null, true),
-					}
-				: {}),
-			...(prose !== undefined && followingStatus !== null
-				?
-					{
-						element: prose.render(followingStatus),
-					}
-				: {}),
-			opensReply: opensReply(index),
-			// A status row drawn between two records starts at a half index; it still spans itself.
-			endRecordIndex: Math.max(
-				entry.startRecordIndex,
-				Math.ceil(entries[index + 1]?.startRecordIndex ?? finalRecordIndex + 1) - 1,
-			),
-		};
-	});
+	return entries.map(
+		({replyHead: _replyHead, prompt, leadsStatus, opensWithStatus: _opensWithStatus, ...entry}, index) =>
+		{
+			const followingStatus = leadsStatus === undefined ? null : precedesStatus(index);
+			return {
+				...entry,
+				...(prompt !== undefined && opensReply(index + 1)
+					?
+						{
+							element: prompt.render(true),
+						}
+					: {}),
+				...(prompt !== undefined && entries[index + 1]?.prompt !== undefined
+					?
+						{
+							element: prompt.render(false, null, true),
+						}
+					: {}),
+				...(leadsStatus !== undefined && followingStatus !== null
+					?
+						{
+							element: leadsStatus.render(followingStatus),
+						}
+					: {}),
+				opensReply: opensReply(index),
+				// A status row drawn between two records starts at a half index; it still spans itself.
+				endRecordIndex: Math.max(
+					entry.startRecordIndex,
+					Math.ceil(entries[index + 1]?.startRecordIndex ?? finalRecordIndex + 1) - 1,
+				),
+			};
+		},
+	);
 }
 
 /**

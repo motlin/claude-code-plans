@@ -5309,6 +5309,18 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	padding-bottom: calc(var(--chat-turn-gap) - var(--cds-pad-xs));
 }
 
+/* An answered question's receipt followed by a status in its own span (React marks the question line only then):
+   upstream's receipt keeps its item-gap margin and the TurnStatus pulls up by pad-xs, so the wrapper drops the
+   pad-xs outset from its turn gap (24.5px receipt to row border). A live card and a held span footer keep it. */
+.transcript-text
+	[data-perf-row="assistant_tool"][data-assistant-span]
+	> [data-record-index][data-precedes-turn-status=""]:has([data-question-receipt]):not(
+		:has([data-assistant-span-footer], [data-turn-changes-card])
+	)
+{
+	padding-bottom: calc(var(--chat-turn-gap) - var(--cds-pad-xs));
+}
+
 /* Settings search deep link (#settings/<tab>/<row>), copied from claude.ai/code: about 300ms after
    opening, the row gets a warm --cds-fill-warning (#fab219) wash and its title a wavy underline
    that wipes in, both fading out over 1.95s. Reduced motion shows both statically. */

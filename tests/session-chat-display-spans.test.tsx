@@ -494,6 +494,24 @@ describe("assistant display-span actions", () =>
 					),
 					text("example-before-question", "Example before question."),
 					question,
+					{
+						type: "user",
+						uuid: "example-question-answer",
+						sessionId: "example-main",
+						message:
+						{
+							role: "user",
+							content: [
+								{
+									type: "tool_result",
+									tool_use_id: "example-tool-example-question",
+									content:
+										'User has answered your questions: "Continue the example?"="Continue". You can now continue with the user\'s answers in mind.',
+								},
+							],
+						},
+					},
+					...command("example-after-question"),
 					text("example-before-prompt", "Example before prompt."),
 					{
 						type: "user",
@@ -509,15 +527,26 @@ describe("assistant display-span actions", () =>
 			</div>,
 		);
 		const rowOf = (element: Element) => element.closest<HTMLElement>("[data-perf-line]")?.dataset["perfLine"];
+		const receiptSelector =
+			/\/\* An answered question's receipt followed by a status[^*]*\*\/\s*([^{]+)\{\s*padding-bottom: calc\(var\(--chat-turn-gap\) - var\(--cds-pad-xs\)\);/
+				.exec(styles)?.[1]
+				?.trim();
 		expect(
 			{
 				marked: Array.from(view.container.querySelectorAll("[data-precedes-turn-status]"), rowOf),
 				padded: Array.from(view.container.querySelectorAll(selector ?? "[data-missing-rule]"), rowOf),
+				receipts: Array.from(view.container.querySelectorAll("[data-question-receipt]"), rowOf),
+				receiptPadded: Array.from(
+					view.container.querySelectorAll(receiptSelector ?? "[data-missing-rule]"),
+					rowOf,
+				),
 			},
 		).toStrictEqual(
 			{
-				marked: ["0", "5", "11"],
+				marked: ["0", "5", "11", "18"],
 				padded: ["0", "5", "11"],
+				receipts: ["18"],
+				receiptPadded: ["18"],
 			},
 		);
 	});
