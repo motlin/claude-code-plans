@@ -162,20 +162,32 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 		);
 		const visibleBefore = container.textContent.includes("exceeds maximum allowed tokens");
 		const copy = copiedText();
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Details for Claude",
-				},
-			),
+		const trigger = screen.getByRole(
+			"button",
+			{
+				name: "Details for Claude",
+			},
 		);
+		const fold = trigger.closest("[data-cds=Collapsible]");
+		const outputSection = container
+			.querySelector(".text-footnote[data-find-omitted] > span")
+			?.closest(".flex.flex-col.gap-xs");
+		const triggerClasses = trigger.className.split(" ");
+		fireEvent.click(trigger);
 		expect(
 			{
 				visibleBefore,
 				note: container.querySelector(".text-footnote[data-find-omitted] > span")?.textContent,
 				visibleAfter: container.textContent.includes("exceeds maximum allowed tokens"),
 				copy,
+				foldAfterOutput: outputSection?.nextElementSibling === fold,
+				foldParents: [fold?.parentElement?.className, fold?.parentElement?.parentElement?.className],
+				triggerHas: ["flex", "min-h-control", "w-full", "text-footnote", "text-secondary"].filter((c) =>
+					triggerClasses.includes(c),
+				),
+				triggerLacks: ["inline-flex", "w-fit", "text-muted-as-secondary"].filter((c) =>
+					triggerClasses.includes(c),
+				),
 			},
 		).toStrictEqual(
 			{
@@ -183,6 +195,13 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 				note: "mcp-1.txt",
 				visibleAfter: true,
 				copy: `query: x\n\n${TOLD}`,
+				foldAfterOutput: true,
+				foldParents: [
+					"flex flex-col gap-md",
+					"flex-1 min-w-0 flex flex-col justify-center gap-sm text-body text-secondary whitespace-pre-wrap break-words",
+				],
+				triggerHas: ["flex", "min-h-control", "w-full", "text-footnote", "text-secondary"],
+				triggerLacks: [],
 			},
 		);
 	});

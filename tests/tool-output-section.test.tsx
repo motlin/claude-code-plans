@@ -83,7 +83,7 @@ describe("ToolOutputSection (upstream tS / Xx / iS)", () =>
 				chip: container.querySelector("code.epitaxy-code-chip"),
 				file: noteFile(container),
 				expanded: trigger.getAttribute("aria-expanded"),
-				classes: ["text-footnote", "text-muted-as-secondary", "group/clp", "text-body", "text-secondary"].map(
+				classes: ["text-footnote", "text-secondary", "group/clp", "text-body", "text-muted-as-secondary"].map(
 					(c) => triggerClasses.includes(c),
 				),
 				root: [root?.getAttribute("data-cds"), root?.hasAttribute("data-find-omitted")],

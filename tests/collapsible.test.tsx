@@ -527,6 +527,7 @@ describe("mergeClassNames", () =>
 				transition: mergeClassNames("transition-[height] duration-200", "transition-none"),
 				arbitrarySize: mergeClassNames("text-body", "text-[12px]/[15px]"),
 				empty: mergeClassNames("a b", undefined),
+				layout: mergeClassNames("inline-flex w-fit items-center", "flex min-h-control w-full"),
 			},
 		).toStrictEqual(
 			{
@@ -538,6 +539,7 @@ describe("mergeClassNames", () =>
 				transition: "duration-200 transition-none",
 				arbitrarySize: "text-[12px]/[15px]",
 				empty: "a b",
+				layout: "items-center flex min-h-control w-full",
 			},
 		);
 	});

@@ -10,7 +10,8 @@ import {PlainText} from "./plain-text";
 import {ToolOutputBody} from "./tool-output-body";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 
-const MUTED_FOOTNOTE = "text-footnote text-muted-as-secondary";
+/** Upstream `un`'s trigger: a full-width, control-tall footnote row merged over the cds Collapsible trigger. */
+const FOLD_TRIGGER_CLASS = "flex min-h-control w-full text-footnote text-secondary";
 
 /** Upstream `NC`'s rule: a horizontal cds Separator, decorative to assistive tech. */
 const SEPARATOR_CLASS =
@@ -116,7 +117,7 @@ function DetailsFold({label, printed = false, children}: {label: string; printed
 {
 	return (
 		<Collapsible.Root data-find-omitted="">
-			<Collapsible.Trigger className={MUTED_FOOTNOTE}>{label}</Collapsible.Trigger>
+			<Collapsible.Trigger className={FOLD_TRIGGER_CLASS}>{label}</Collapsible.Trigger>
 			<Collapsible.Panel>
 				{printed ? (
 					<div
@@ -140,10 +141,10 @@ function DetailsFold({label, printed = false, children}: {label: string; printed
 
 /**
  * Upstream `tS` (`N_` + `sL`): a generic tool's output section. "No output" or "Waiting for the result", the
- * note and the body, then the closed fold of what Claude was told: "Raw data" (the split-off JSON, then the
- * told-Claude text) after the section when the result was JSON, else "Details for Claude" inside it. The label,
- * note, status line and fold are skipped by in-app Find. A label (only when an Input section sits above) adds the
- * rule; a section whose JSON body moved wholly into Raw data draws no label.
+ * note and the body, then (`sL`, the section's next sibling in the caller's stack) the closed fold of what Claude
+ * was told: "Raw data" (the split-off JSON, then the told-Claude text) when the result was JSON, else "Details for
+ * Claude". The label, note, status line and fold are skipped by in-app Find. A label (only when an Input section
+ * sits above) adds the rule; a section whose JSON body moved wholly into Raw data draws no label.
  */
 export function ToolOutputSection({output, label}: {output: ResolvedToolOutput; label?: string | undefined})
 {
@@ -181,9 +182,8 @@ export function ToolOutputSection({output, label}: {output: ResolvedToolOutput; 
 				)}
 				{note !== undefined && <OutputNote note={note} />}
 				{body !== undefined && <ToolOutputBody body={body} />}
-				{raw === undefined && fold}
 			</LabelledSection>
-			{raw !== undefined && fold}
+			{fold}
 		</>
 	);
 }
