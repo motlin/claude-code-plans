@@ -3142,11 +3142,19 @@ interface SessionListEntry
 	 * reply's own transcript row, in place of the prompt's turn gap.
 	 */
 	opensReply: boolean;
+	/**
+	 * The reply opens with a tool row or TurnStatus, which upstream pulls up by pad-xs, so the
+	 * boundary closes to gap-xs less pad-xs (2px) above it instead of gap-xs.
+	 */
+	opensReplyAtStatus: boolean;
 	element: React.ReactNode;
 }
 
 /** A row under construction, before its rendered neighbours are known. */
-interface PendingSessionListEntry extends Omit<SessionListEntry, "endRecordIndex" | "opensReply">
+interface PendingSessionListEntry extends Omit<
+	SessionListEntry,
+	"endRecordIndex" | "opensReply" | "opensReplyAtStatus"
+>
 {
 	/** The assistant line a reply row starts with. */
 	replyHead?: SessionLine;
@@ -4542,39 +4550,39 @@ function buildSessionListEntries(
 		return span !== undefined && next?.assistantSpan?.key === span.key ? (next.opensWithStatus ?? null) : null;
 	};
 	const finalRecordIndex = lines.at(-1)?.lineIndex ?? 0;
-	return entries.map(
-		({replyHead: _replyHead, prompt, leadsStatus, opensWithStatus: _opensWithStatus, ...entry}, index) =>
-		{
-			const followingStatus = leadsStatus === undefined ? null : precedesStatus(index);
-			return {
-				...entry,
-				...(prompt !== undefined && opensReply(index + 1)
-					?
-						{
-							element: prompt.render(true),
-						}
-					: {}),
-				...(prompt !== undefined && entries[index + 1]?.prompt !== undefined
-					?
-						{
-							element: prompt.render(false, null, true),
-						}
-					: {}),
-				...(leadsStatus !== undefined && followingStatus !== null
-					?
-						{
-							element: leadsStatus.render(followingStatus),
-						}
-					: {}),
-				opensReply: opensReply(index),
-				// A status row drawn between two records starts at a half index; it still spans itself.
-				endRecordIndex: Math.max(
-					entry.startRecordIndex,
-					Math.ceil(entries[index + 1]?.startRecordIndex ?? finalRecordIndex + 1) - 1,
-				),
-			};
-		},
-	);
+	return entries.map(({replyHead: _replyHead, prompt, leadsStatus, opensWithStatus, ...entry}, index) =>
+	{
+		const opensThisReply = opensReply(index);
+		const followingStatus = leadsStatus === undefined ? null : precedesStatus(index);
+		return {
+			...entry,
+			...(prompt !== undefined && opensReply(index + 1)
+				?
+					{
+						element: prompt.render(true),
+					}
+				: {}),
+			...(prompt !== undefined && entries[index + 1]?.prompt !== undefined
+				?
+					{
+						element: prompt.render(false, null, true),
+					}
+				: {}),
+			...(leadsStatus !== undefined && followingStatus !== null
+				?
+					{
+						element: leadsStatus.render(followingStatus),
+					}
+				: {}),
+			opensReply: opensThisReply,
+			opensReplyAtStatus: opensThisReply && (entry.kind === "assistant_tool" || opensWithStatus === "status"),
+			// A status row drawn between two records starts at a half index; it still spans itself.
+			endRecordIndex: Math.max(
+				entry.startRecordIndex,
+				Math.ceil(entries[index + 1]?.startRecordIndex ?? finalRecordIndex + 1) - 1,
+			),
+		};
+	});
 }
 
 /**
@@ -4670,7 +4678,13 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 			// beneath it lines up with; a prompt is a UserMessage instead.
 			data-cds={entry.isPrompt ? undefined : "AssistantMessage"}
 			data-reply-boundary={entry.opensReply ? "" : undefined}
-			className={entry.opensReply ? "pt-[var(--cds-gap-xs)]" : undefined}
+			className={
+				entry.opensReplyAtStatus
+					? "pt-[calc(var(--cds-gap-xs)-var(--cds-pad-xs))]"
+					: entry.opensReply
+						? "pt-[var(--cds-gap-xs)]"
+						: undefined
+			}
 			data-transcript-entry-index={index}
 			data-testid="transcript-row"
 			data-perf-row={entry.kind}
@@ -6631,6 +6645,7 @@ function clientRowEntries(
 			startRecordIndex: recordIndex,
 			endRecordIndex: recordIndex,
 			opensReply: false,
+			opensReplyAtStatus: false,
 		};
 		const prompt: SessionListEntry =
 		{
