@@ -1433,9 +1433,10 @@ html[data-interface-font="dyslexic"]
 	--upstream-fill-secondary-ring: var(--upstream-alpha-2);
 	/* The sidebar Search hover is upstream's `--cds-fill-secondary-hover`. */
 	--sb-field-hover: #00000013;
-	/* Upstream `--cds-fill-danger(-hover)`, the same in both modes (menu danger rows too). */
-	--upstream-fill-danger: #dc3c3d;
-	--upstream-fill-danger-hover: #c63637;
+	/* Upstream `--cds-fill-danger` (= --cds-role-danger-fill = --cds-red-500) / `--cds-fill-danger-hover` in light (live bcb2865eb1, 2026-12-19);
+	   dark overrides below. --menu-danger-fill stays #dc3c3d unverified: upstream menu danger rows highlight with bg-danger, not fill-danger. */
+	--upstream-fill-danger: #c83839;
+	--upstream-fill-danger-hover: #b62e30;
 	--menu-danger-fill: #dc3c3d;
 	/* Upstream `--cds-bg-warning` / `--cds-bg-danger` (usage meter tracks) and `--cds-bg-tint-yellow`. */
 	--upstream-bg-warning: #fbb31529;
@@ -1451,6 +1452,9 @@ html[data-interface-font="dyslexic"]
 
 :root.dark[data-cds-fizzy-lake~="color"]
 {
+	/* Upstream dark `--cds-fill-danger` (= --cds-role-danger-450 / --cds-red-450) / `--cds-fill-danger-hover` (live bcb2865eb1, 2026-12-19). */
+	--upstream-fill-danger: #dc3c3d;
+	--upstream-fill-danger-hover: #c83839;
 	--upstream-fill-disabled: #ffffff0d;
 	--upstream-text-button-disabled: #fff6;
 	--upstream-icon-only-disabled: #fff6;
