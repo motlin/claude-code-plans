@@ -655,7 +655,7 @@ describe("HomeComposer", () =>
 				className: strip?.className,
 				resident: strip?.getAttribute("data-page-clawd"),
 				mascot: strip?.querySelector("[data-clawd-mascot]") !== null,
-				zz: strip?.querySelector("[data-clawd-zz]")?.getAttribute("class"),
+				canvas: strip?.querySelector("canvas") ?? null,
 				nextIsComposer: strip?.nextElementSibling?.querySelector("[data-composer-card]") !== null,
 			},
 		).toStrictEqual(
@@ -663,7 +663,7 @@ describe("HomeComposer", () =>
 				className: "pointer-events-none relative h-0 mx-4",
 				resident: "resident",
 				mascot: true,
-				zz: "pointer-events-none absolute right-[-13px] bottom-[calc(var(--cds-ring-outer,0px)-144px/11)] h-[80px] w-[80px]",
+				canvas: null,
 				nextIsComposer: true,
 			},
 		);
