@@ -252,8 +252,21 @@ describe("NoticeBanner action slot", () =>
 				ctaLayout: "inline",
 				root: `${LEAD} !py-lg font-sans text-body font-normal break-words px-lg rounded-card ${FIZZY_SURFACE}`,
 				iconSlot: "flex min-h-[1lh] shrink-0 items-center text-secondary",
-				body: BODY,
+				body: "flex min-w-0 flex-wrap items-start gap-y-[calc(var(--cds-gap-sm)+var(--cds-h-control--sm)-1lh)] gap-x-md flex-1",
 				bodyChildren: [textDiv, `span.${ACTION_BASE} -me-[calc(var(--cds-pad-md)-6px)]`],
+			},
+		);
+		// Upstream's uncalibrated action sits in the sm density scope, so its pad-md end margin computes -4px.
+		const action = document.body.querySelector('[data-cds-part="action"]');
+		expect(
+			{
+				size: action?.getAttribute("data-size"),
+				inline: action?.getAttribute("data-cds-banner-action"),
+			},
+		).toStrictEqual(
+			{
+				size: "sm",
+				inline: "inline",
 			},
 		);
 	});

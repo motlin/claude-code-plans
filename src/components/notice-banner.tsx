@@ -81,15 +81,19 @@ function actionClass(keyline: ComposerKeyline | null, layout: CtaLayout, dismiss
 	return classes.join(" ");
 }
 
+/* The uncalibrated inline body spaces a wrapped row by the sm control's overhang past a text line. */
+const UNCALIBRATED_INLINE_ROW_GAP = "gap-y-[calc(var(--cds-gap-sm)+var(--cds-h-control--sm)-1lh)]";
+
+function bodyRowGap(keyline: ComposerKeyline | null, layout: CtaLayout): string
+{
+	if (layout === "stacked") return "gap-y-xs";
+	return keyline === null && layout === "inline" ? UNCALIBRATED_INLINE_ROW_GAP : "gap-y-sm";
+}
+
 function bodyClass(keyline: ComposerKeyline | null, layout: CtaLayout, dismissible: boolean): string
 {
 	// Upstream appends gap-y-xs after gap-y-sm when stacked; one row gap keeps the winner deterministic.
-	const classes = [
-		"flex min-w-0 flex-wrap items-start",
-		layout === "stacked" ? "gap-y-xs" : "gap-y-sm",
-		BODY_GAP_X,
-		"flex-1",
-	];
+	const classes = ["flex min-w-0 flex-wrap items-start", bodyRowGap(keyline, layout), BODY_GAP_X, "flex-1"];
 	if (layout === "stacked" && !dismissible) classes.push("me-[2px]");
 	if (keyline !== null) classes.push(BODY_OFFSET[keyline]);
 	return classes.join(" ");
@@ -239,7 +243,13 @@ export function NoticeBanner({
 					{children}
 				</div>
 				{hasAction && (
-					<span ref={actionRef} data-cds-part="action" className={actionClass(keyline, layout, dismissible)}>
+					<span
+						ref={actionRef}
+						data-cds-part="action"
+						data-size={keyline === null ? "sm" : undefined}
+						data-cds-banner-action={keyline === null ? layout : undefined}
+						className={actionClass(keyline, layout, dismissible)}
+					>
 						{action}
 					</span>
 				)}

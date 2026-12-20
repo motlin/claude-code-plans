@@ -105,7 +105,7 @@ describe("density type tokens", () =>
 					"--upstream-text-heading": "15px",
 					"--upstream-leading-heading": "20px",
 				},
-				comfortableDeclarations: 58,
+				comfortableDeclarations: 59,
 				compact:
 				{
 					"--upstream-text-body": "13px",
@@ -123,7 +123,7 @@ describe("density type tokens", () =>
 					"--upstream-text-heading": "14px",
 					"--upstream-leading-heading": "18px",
 				},
-				compactDeclarations: 58,
+				compactDeclarations: 59,
 				caption: "var(--upstream-text-caption)",
 				captionLeading: "var(--upstream-leading-caption)",
 			},
