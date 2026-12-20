@@ -8,7 +8,7 @@ import type {ToolOutputNote} from "../../lib/tool-output-shape";
 import * as Collapsible from "../ui/collapsible";
 import {PlainText} from "./plain-text";
 import {ToolOutputBody} from "./tool-output-body";
-import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 
 const MUTED_FOOTNOTE = "text-footnote text-muted-as-secondary";
 
@@ -111,11 +111,12 @@ function DetailsFold({label, printed = false, children}: {label: string; printed
 						aria-label={label}
 						dir="ltr"
 						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] epitaxy-code-size text-code`}
+						style={TOOL_OUTPUT_MASK}
 					>
 						{children}
 					</div>
 				) : (
-					<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP}>
+					<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP} style={TOOL_OUTPUT_MASK}>
 						<PlainText>{children}</PlainText>
 					</div>
 				)}

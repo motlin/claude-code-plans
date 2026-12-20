@@ -23,7 +23,7 @@ import {isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
 import {nonEmpty} from "../../lib/non-empty";
 import {maskSecrets} from "../../lib/secret-mask";
 import {useSecretReveal} from "./use-secret-reveal";
-import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {getMcpRenderer} from "./mcp-registry";
 import {FallbackRenderer} from "./fallback-renderer";
 
@@ -263,12 +263,18 @@ function MonitorBody({
 						dir="ltr"
 						{...TOOL_OUTPUT_REGION}
 						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-all text-danger`}
+						style={TOOL_OUTPUT_MASK}
 					>
 						<AnsiText content={error} />
 					</div>
 				)}
 				{reply !== undefined && (
-					<div {...TOOL_OUTPUT_REGION} aria-label="Tool call details" className={TOOL_OUTPUT_CLAMP}>
+					<div
+						{...TOOL_OUTPUT_REGION}
+						aria-label="Tool call details"
+						className={TOOL_OUTPUT_CLAMP}
+						style={TOOL_OUTPUT_MASK}
+					>
 						<div data-find-omitted="" className="font-sans text-body text-secondary">
 							Denied:{" "}
 							<bdi data-find-included="" className="whitespace-pre-wrap break-words select-text">

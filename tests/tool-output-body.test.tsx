@@ -99,7 +99,10 @@ describe("ToolOutputBody (upstream aS / oS)", () =>
 			},
 		).toStrictEqual(
 			{
-				scroller: ["max-h-[400px] overflow-y-auto", 0],
+				scroller: [
+					"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0",
+					0,
+				],
 				wrap: "p-px",
 				wrapDir: null,
 				tile: "epitaxy-diff epitaxy-code-card rounded-lg flex overflow-clip px-md py-xs text-code",

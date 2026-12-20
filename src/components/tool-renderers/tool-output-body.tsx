@@ -5,7 +5,7 @@ import {CodeTile} from "../code-tile";
 import {linkifyToolText} from "../linkify-plain";
 import {InlineMarkdown} from "./inline-markdown";
 import {PlainText} from "./plain-text";
-import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 
 /** Upstream `Wv`: JSON in the shared code tile, with no leading element. */
 function JsonTile({code}: {code: string})
@@ -28,7 +28,7 @@ export function ToolOutputBody({body}: {body: ToolBodyKind})
 {
 	const json = body.kind === "json";
 	return (
-		<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP}>
+		<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP} style={TOOL_OUTPUT_MASK}>
 			{body.kind === "markdown" ? (
 				<div className="whitespace-normal text-primary">
 					<InlineMarkdown text={stripMemoryTags(body.text)} headingsUnder={3} prose />

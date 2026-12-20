@@ -36,6 +36,9 @@ vi.mock("../src/hooks/use-shiki", () => (
 
 /** Upstream caps every expanded tool body at 400px with an inner scroller. */
 const CAP = "max-h-[400px] overflow-y-auto";
+/** The masked labelled region (upstream `X`): the cap with its 10-spacing scroll fade. */
+const MASKED_CAP =
+	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
 
 function toolCall(name: string, input: Record<string, unknown>, result?: string): ClientToolCall
 {
@@ -98,7 +101,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			{
 				inputClass: "max-h-40 overflow-y-auto",
 				inputText: "pattern: alice",
-				scrollers: [[CAP, "one\\ntwo"]],
+				scrollers: [[MASKED_CAP, "one\\ntwo"]],
 				childAfterOutput: "Outputone\\ntwo",
 				copyButtonInsideScroller: false,
 				copyButtonInsideCard: true,
@@ -285,6 +288,6 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([CAP]);
+		expect(cappedClassNames(container)).toStrictEqual([MASKED_CAP]);
 	});
 });

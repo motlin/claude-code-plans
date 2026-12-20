@@ -2445,6 +2445,21 @@ input.cds-input::-webkit-search-cancel-button
 	initial-value: 0px;
 }
 
+/* Registered so a style() query can read the resolved depth (the masked tool output region's --fade-top). */
+@property --scroll-fade-top
+{
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+@property --scroll-fade-bottom
+{
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
 @property --scroll-fade-y-active
 {
 	syntax: "<number>";

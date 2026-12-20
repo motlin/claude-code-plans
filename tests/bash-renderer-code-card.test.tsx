@@ -468,7 +468,8 @@ describe("BashRenderer code card", () =>
 				{
 					rows: [
 						{
-							className: "max-h-[400px] overflow-y-auto whitespace-pre-wrap break-all text-danger",
+							className:
+								"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 whitespace-pre-wrap break-all text-danger",
 							text: "tail: log.txt: No such file",
 						},
 					],
@@ -478,7 +479,8 @@ describe("BashRenderer code card", () =>
 				{
 					rows: [
 						{
-							className: "max-h-[400px] overflow-y-auto",
+							className:
+								"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0",
 							text: "Denied: watch the other log",
 						},
 					],
@@ -598,7 +600,7 @@ describe("BashRenderer code card", () =>
 					],
 					["DIV", "contents", "connection refused"],
 				],
-				error: "max-h-[400px] overflow-y-auto whitespace-pre-wrap break-all text-danger",
+				error: "max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 whitespace-pre-wrap break-all text-danger",
 				tile: false,
 				copyBesideColumn: true,
 				writes: [["ws://127.0.0.1:3100/api/v1/events\n\nconnection refused"]],
