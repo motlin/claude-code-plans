@@ -57,7 +57,15 @@ export function TranscriptAfterRows({
 {
 	if (beforeCards == null && cards == null && turnBox == null && chrome === undefined) return null;
 	return (
-		<div data-testid="transcript-after-rows">
+		// Upstream's block is a positioned flow root, so its parts' margins stay inside it.
+		<div
+			data-testid="transcript-after-rows"
+			className="flow-root"
+			style={
+			{
+				position: "relative",
+			}}
+		>
 			<div
 				data-testid="transcript-before-cards"
 				data-transcript-before-cards=""

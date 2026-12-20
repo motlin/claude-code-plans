@@ -1963,6 +1963,16 @@ describe("SessionPage dock composition", () =>
 				// Upstream's tail turn: the box's slot, then the last-row actions outlet the reply's toolbar portals into.
 				tailTurn: [...(slot.parentElement?.children ?? [])].map((child) => child.getAttribute("data-testid")),
 				tailTurnInAfterRows: slot.closest("[data-testid=transcript-after-rows]") !== null,
+				// Upstream's sizer ends after-rows, then the aria-hidden spacer that carries the bottom padding.
+				afterRowsNext: [
+					slot
+						.closest("[data-testid=transcript-after-rows]")
+						?.nextElementSibling?.getAttribute("data-testid"),
+					slot
+						.closest("[data-testid=transcript-after-rows]")
+						?.nextElementSibling?.getAttribute("aria-hidden"),
+					slot.closest("[data-testid=transcript-after-rows]")?.parentElement?.getAttribute("data-testid"),
+				],
 				toolbars: [...document.querySelectorAll("[role=toolbar][aria-label='Message actions']")].map((bar) => [
 					bar.getAttribute("data-testid"),
 					bar.closest("[data-testid=transcript-tail-actions]") !== null,
@@ -1983,6 +1993,7 @@ describe("SessionPage dock composition", () =>
 				outlets: 1,
 				tailTurn: ["transcript-tail-slot", "transcript-tail-actions"],
 				tailTurnInAfterRows: true,
+				afterRowsNext: ["transcript-spacer", "true", "transcript-sizer"],
 				toolbars: [
 					["user-message-actions", false, false],
 					["user-message-actions", false, false],

@@ -58,6 +58,8 @@ describe("TranscriptAfterRows", () =>
 				block:
 				{
 					"data-testid": "transcript-after-rows",
+					class: "flow-root",
+					style: "position: relative;",
 				},
 				children: [
 					{
