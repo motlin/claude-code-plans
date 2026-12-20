@@ -23,7 +23,7 @@ function recordAnimate(): unknown[][]
 			configurable: true,
 			value(this: HTMLElement, ...args: unknown[])
 			{
-				calls.push(args);
+				calls.push([this, ...args]);
 				return {
 					finished: Promise.resolve(),
 					cancel()
@@ -42,12 +42,14 @@ function slot(motion: "busy" | "leaving", onLeft: () => void)
 		<div
 			style={
 			{
-				columnGap: "6px",
+				columnGap: "8px",
 			}}
 		>
 			<TurnStatusMarkSlot motion={motion} onLeft={onLeft}>
 				<span data-testid="mark" />
 			</TurnStatusMarkSlot>
+			<div data-testid="label">Bash</div>
+			<span className="sr-only">done</span>
 		</div>
 	);
 }
@@ -57,40 +59,41 @@ describe("TurnStatusMarkSlot", () =>
 	it("holds the mark centred in upstream zG's 20px slot", () =>
 	{
 		const {container} = render(slot("busy", () => {}));
-		expect(container.firstElementChild?.innerHTML).toBe(
+		expect(container.querySelector("[data-cds-row-mark]")?.outerHTML).toBe(
 			'<span aria-hidden="true" data-cds-row-mark="" class="relative flex h-[1lh] shrink-0 items-center justify-center w-[20px] me-[calc(12px_-_var(--cds-gap-xs))]"><span class="absolute top-1/2 left-1/2 flex size-icon -translate-x-1/2 -translate-y-1/2 items-center justify-center motion-reduce:transition-none opacity-100"><span data-testid="mark"></span></span></span>',
 		);
 	});
 
-	it("collapses through the row gap over 400ms as upstream's leave, then calls onLeft", async () =>
+	it("pulls the slot out of flow and FLIPs it and its siblings as upstream's leave, then calls onLeft", async () =>
 	{
 		stubReducedMotion(false);
 		const calls = recordAnimate();
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 20, 16));
 		const onLeft = vi.fn<() => void>();
-		const {rerender, container} = render(slot("busy", onLeft));
+		const {rerender, container, getByTestId} = render(slot("busy", onLeft));
 		const mark = container.querySelector<HTMLElement>("[data-cds-row-mark]")!;
-		mark.style.marginInlineEnd = "6px";
+		mark.style.marginInlineEnd = "4px";
 		rerender(slot("leaving", onLeft));
 		await Promise.resolve();
 		await Promise.resolve();
 		await Promise.resolve();
 		expect(
 			{
+				margin: mark.style.marginInlineEnd,
 				calls,
 				left: onLeft.mock.calls.length,
 			},
 		).toStrictEqual(
 			{
+				margin: "-28px",
 				calls: [
 					[
+						mark,
 						[
 							{
 								offset: 0,
-								width: "20px",
-								marginInlineEnd: "6px",
 								opacity: 1,
-								transform: "scale(1)",
+								transform: "translateX(0px) scale(1)",
 							},
 							{
 								offset: 0.6,
@@ -98,16 +101,29 @@ describe("TurnStatusMarkSlot", () =>
 							},
 							{
 								offset: 1,
-								width: "0px",
-								marginInlineEnd: "calc(-1 * 6px)",
 								opacity: 0,
-								transform: "scale(0)",
+								transform: "translateX(-10px) scale(0)",
 							},
 						],
 						{
 							duration: 400,
 							easing: "cubic-bezier(0.22, 1, 0.36, 1)",
 							fill: "forwards",
+						},
+					],
+					[
+						getByTestId("label"),
+						[
+							{
+								transform: "translateX(32px)",
+							},
+							{
+								transform: "translateX(0px)",
+							},
+						],
+						{
+							duration: 400,
+							easing: "cubic-bezier(0.22, 1, 0.36, 1)",
 						},
 					],
 				],

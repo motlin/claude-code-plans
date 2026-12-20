@@ -11,13 +11,14 @@ const MARK_SLOT_CLASS =
 const MARK_CENTER_CLASS =
 	"absolute top-1/2 left-1/2 flex size-icon -translate-x-1/2 -translate-y-1/2 items-center justify-center motion-reduce:transition-none opacity-100";
 
-/** Upstream `zG`'s motion: `leaving` collapses the slot, then `onLeft` unmounts it. */
+/** Upstream `zG`'s motion: `leaving` slides the slot out, then `onLeft` unmounts it. */
 export type MarkSlotMotion = "busy" | "leaving";
 
 /**
  * Upstream shared-frame `zG`: a TurnStatus row's leading 20px mark slot. When the row stops being
- * marked the slot collapses its width and end margin (through the row gap) while the mark scales out,
- * over 400ms, so the label glides back to the row start; under reduced motion it leaves at once.
+ * marked the slot drops out of flow at once (a negative end margin cancels its width and the row gap),
+ * then FLIPs: the mark slides and scales out while the row's other children slide back from where they
+ * stood, over 400ms; under reduced motion it leaves at once.
  */
 export function TurnStatusMarkSlot({
 	motion,
@@ -42,23 +43,31 @@ export function TurnStatusMarkSlot({
 			return undefined;
 		}
 		const view = el.ownerDocument.defaultView ?? window;
-		const gap = el.parentElement ? view.getComputedStyle(el.parentElement).columnGap : "0px";
-		const collapsedEnd = `calc(-1 * ${gap === "normal" ? "0px" : gap})`;
-		const end = view.getComputedStyle(el).marginInlineEnd;
+		const row = el.parentElement;
+		const rowStyle = row ? view.getComputedStyle(row) : undefined;
+		const gap = Number.parseFloat(rowStyle?.columnGap ?? "") || 0;
+		const end = Number.parseFloat(view.getComputedStyle(el).marginInlineEnd) || 0;
 		const width = el.getBoundingClientRect().width;
-		let animation: Animation | undefined;
+		const sign = rowStyle?.direction === "rtl" ? -1 : 1;
+		const shift = (width + end + gap) * sign;
+		const siblings = row
+			? [...row.children].filter(
+					(child): child is HTMLElement =>
+						child !== el && child instanceof view.HTMLElement && !child.classList.contains("sr-only"),
+				)
+			: [];
+		const animations: Animation[] = [];
 		let cancelled = false;
 		queueMicrotask(() =>
 		{
 			if (cancelled) return;
-			animation = el.animate(
+			el.style.marginInlineEnd = `${-(width + gap)}px`;
+			const slide = el.animate(
 				[
 					{
 						offset: 0,
-						width: `${width}px`,
-						marginInlineEnd: end,
 						opacity: 1,
-						transform: "scale(1)",
+						transform: "translateX(0px) scale(1)",
 					},
 					{
 						offset: 0.6,
@@ -66,10 +75,8 @@ export function TurnStatusMarkSlot({
 					},
 					{
 						offset: 1,
-						width: "0px",
-						marginInlineEnd: collapsedEnd,
 						opacity: 0,
-						transform: "scale(0)",
+						transform: `translateX(${-10 * sign}px) scale(0)`,
 					},
 				],
 				{
@@ -78,7 +85,27 @@ export function TurnStatusMarkSlot({
 					fill: "forwards",
 				},
 			);
-			animation.finished.then(
+			animations.push(slide);
+			for (const sibling of siblings)
+			{
+				animations.push(
+					sibling.animate(
+						[
+							{
+								transform: `translateX(${shift}px)`,
+							},
+							{
+								transform: "translateX(0px)",
+							},
+						],
+						{
+							duration: 400,
+							easing: MARK_LEAVE_EASING,
+						},
+					),
+				);
+			}
+			slide.finished.then(
 				() => left(),
 				() => {},
 			);
@@ -86,7 +113,8 @@ export function TurnStatusMarkSlot({
 		return () =>
 		{
 			cancelled = true;
-			animation?.cancel();
+			for (const animation of animations) animation.cancel();
+			el.style.marginInlineEnd = "";
 		};
 	}, [leaving]);
 	return (
