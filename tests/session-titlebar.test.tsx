@@ -788,12 +788,18 @@ describe("SessionTitlebar title and chevron", () =>
 		);
 
 		// Upstream `Y$` → `Wi`: the button itself is the title ContextMenu's trigger and carries `data-title-menu-trigger`.
+		fireEvent.focus(title);
+		const renameTip = (await screen.findByRole("tooltip")).textContent;
+		fireEvent.blur(title);
 		fireEvent.contextMenu(heading);
 		const menuFromHeading = screen.queryByRole("menu");
 		fireEvent.contextMenu(title);
 		expect(
 			{
 				menuTrigger: title.getAttribute("data-title-menu-trigger"),
+				headingIsParent: title.parentElement === heading,
+				tooltipTrigger: title.getAttribute("data-base-ui-tooltip-trigger"),
+				renameTip,
 				markers: document.querySelectorAll("[data-title-menu-trigger]").length,
 				menuFromHeading,
 				renameFromTitle:
@@ -807,6 +813,9 @@ describe("SessionTitlebar title and chevron", () =>
 		).toStrictEqual(
 			{
 				menuTrigger: "",
+				headingIsParent: true,
+				tooltipTrigger: "",
+				renameTip: "Rename",
 				markers: 1,
 				menuFromHeading: null,
 				renameFromTitle: true,

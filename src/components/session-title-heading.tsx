@@ -8,7 +8,8 @@ import {useSessionTitleShortcuts} from "./use-session-title-shortcuts";
 
 /**
  * claude.ai/code's rename button: clicking it swaps the title for an inline input.
- * Upstream's styled "Rename" tooltip sits below it; a session summary rides along as the button's description.
+ * Upstream's styled "Rename" tooltip sits below it, anchored on the button itself (no wrapper between the heading and
+ * the button); a session summary rides along as the button's description.
  */
 export function SessionTitleButton({
 	rename,
@@ -48,7 +49,7 @@ export function SessionTitleButton({
 		</button>
 	);
 	return (
-		<Tooltip content="Rename" side="bottom" className="min-w-0">
+		<Tooltip content="Rename" side="bottom" triggerIsChild>
 			{trigger === undefined ? button : trigger(button)}
 		</Tooltip>
 	);
