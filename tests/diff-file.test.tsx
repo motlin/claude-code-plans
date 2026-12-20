@@ -1933,6 +1933,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		const spacers = [
 			...view.container.querySelectorAll("[data-diff-file-header] > button > span[aria-hidden][data-size]"),
 		];
+		const openFile = cluster?.querySelector("button[aria-label='Open file']");
 		expect(
 			{
 				cluster: cluster?.className,
@@ -1940,12 +1941,25 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 					button.getAttribute("aria-label"),
 				),
 				spacers: spacers.map((spacer) => spacer.className),
+				openFile: [...(openFile?.attributes ?? [])].map((attribute) => [attribute.name, attribute.value]),
 			},
 		).toStrictEqual(
 			{
 				cluster: "pointer-events-none absolute inset-0 flex items-center justify-end gap-[4px] px-3",
 				actions: ["Viewed", "Open file", "More actions"],
 				spacers: ["w-6 shrink-0 @max-[15rem]/diff-file:hidden", "w-6 shrink-0", "w-6 shrink-0"],
+				openFile: [
+					["type", "button"],
+					["aria-label", "Open file"],
+					["data-cds", "Button"],
+					["data-cds-ghost", ""],
+					["data-cds-icon-only", ""],
+					["data-size", "xs"],
+					[
+						"class",
+						"flex size-6 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary focus-visible:text-primary aria-expanded:text-primary",
+					],
+				],
 			},
 		);
 	});

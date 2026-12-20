@@ -233,8 +233,9 @@ export interface DiffFileHeaderProps extends DiffFileFacts
 	disabled?: boolean | undefined;
 }
 
+/** Upstream shared-944 `f4`: cds Button xs ghost iconOnly (24px, radius 6px), the same size as More and Viewed. */
 const OPEN_FILE_BUTTON_CLASS =
-	"flex size-5 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary";
+	"flex size-6 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary focus-visible:text-primary aria-expanded:text-primary";
 const HOVER_REVEAL_CLASS =
 	"opacity-0 transition-opacity group-hover/diff-file:opacity-100 group-focus-within/diff-file:opacity-100 pointer-coarse:opacity-100";
 
@@ -402,7 +403,16 @@ function ViewedButton({mark}: {mark: DiffFileMark})
 function OpenFileButton({onOpenFile}: {onOpenFile: () => void})
 {
 	return (
-		<button type="button" aria-label="Open file" onClick={onOpenFile} className={OPEN_FILE_BUTTON_CLASS}>
+		<button
+			type="button"
+			aria-label="Open file"
+			data-cds="Button"
+			data-cds-ghost=""
+			data-cds-icon-only=""
+			data-size="xs"
+			onClick={onOpenFile}
+			className={OPEN_FILE_BUTTON_CLASS}
+		>
 			<ArrowUpRight aria-hidden="true" className="size-3" />
 		</button>
 	);
