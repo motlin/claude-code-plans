@@ -823,8 +823,8 @@ html[data-interface-font="dyslexic"]
      hairline outline over the page rather than a filled wash; the code cards
      (Read/Edit/Write) additionally sit on the page color. */
 	--card-outline: rgb(11 11 11 / 0.1);
-	/* Upstream `--cds-banner-line` (wash-ink 12%): the ring of every neutral Banner card. */
-	--banner-line: #0000001f;
+	/* Upstream untinted .cds-banner ring: inset 1px `--cds-border` = alpha-2 (neutral-900 at 10%). */
+	--banner-line: var(--upstream-alpha-2);
 	/* Upstream `.cds-root` sets `--cds-ring-inner: 0px; --cds-ring-outer: 1px`: light rings sit outside the edge. */
 	--ring-inner: 0px;
 	--ring-outer: 1px;
@@ -1193,8 +1193,8 @@ html[data-interface-font="dyslexic"]
 
 	/* Upstream claude.ai/code — card surfaces (light-alpha ring, page color) */
 	--card-outline: hsl(0 0% 100% / 0.1);
-	/* Upstream dark `--cds-banner-line` (20% white). */
-	--banner-line: #fff3;
+	/* Upstream dark untinted .cds-banner ring: `--cds-ring-color`, probed live as 12% white (2026-12-19). */
+	--banner-line: #ffffff1f;
 	/* Upstream dark `--cds-ring-inner: 1px; --cds-ring-outer: 0px`: dark rings sit inside the edge. */
 	--ring-inner: 1px;
 	--ring-outer: 0px;

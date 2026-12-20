@@ -855,6 +855,32 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 		);
 	});
 
+	/* Upstream untinted .cds-banner ring: inset 1px --cds-border in light (alpha-2) and --cds-ring-color in
+	   dark, probed live on claude.ai/code as 12% white (2026-12-19). */
+	it("the untinted Banner ring is alpha-2 in light and 12% white in dark", () =>
+	{
+		expect(both(["--banner-line"])).toStrictEqual(
+			{
+				base:
+				{
+					"--banner-line": "var(--upstream-alpha-2)",
+				},
+				baseDark:
+				{
+					"--banner-line": "#ffffff1f",
+				},
+				light:
+				{
+					"--banner-line": null,
+				},
+				dark:
+				{
+					"--banner-line": null,
+				},
+			},
+		);
+	});
+
 	it("the contrast:more field ring still comes after the fizzy blocks, so it wins", () =>
 	{
 		const beforeContrast = (selector: string) =>
