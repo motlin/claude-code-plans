@@ -194,6 +194,7 @@ describe("turnPlanState and turnPlanBox (upstream Qr task path and FS)", () =>
 		}
 		const agentIds = runningAgentLaunchIds([
 			task("agent1", "agent"),
+			task("wf1", "workflow"),
 			task("bash1", "bash"),
 			task("mon1", "monitor"),
 		]);
@@ -209,7 +210,7 @@ describe("turnPlanState and turnPlanBox (upstream Qr task path and FS)", () =>
 			},
 		).toStrictEqual(
 			{
-				agentIds: new Set(["agent1"]),
+				agentIds: new Set(["agent1", "wf1"]),
 				ended: null,
 				bashOnly: null,
 				running:

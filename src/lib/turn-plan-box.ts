@@ -36,14 +36,17 @@ function contentBlocks(record: Record<string, unknown>): Record<string, unknown>
 	return message["content"].filter(isRecord);
 }
 
+/** Upstream `ae` (cc8868388 via cfe0709d5 `Z`): local_agent / remote_agent / local_workflow; this viewer has no remote agents. */
+const AWAITED_KINDS: ReadonlySet<BackgroundTask["kind"]> = new Set(["agent", "workflow"]);
+
 /**
- * The launching tool_use ids of running background agents: upstream `Qt` counts `agentsRunning` only against the
- * session's running-agents set, so a backgrounded Bash or Monitor does not keep the plan box after the turn ends.
+ * The launching tool_use ids of running background agents and workflows: upstream `Qt` counts `agentsRunning` only
+ * against the session's running-agents set, so a backgrounded Bash or Monitor does not keep the plan box after the turn ends.
  */
 export function runningAgentLaunchIds(running: readonly BackgroundTask[]): Set<string>
 {
 	return new Set(
-		running.flatMap((task) => (task.kind === "agent" && task.toolUseId !== null ? [task.toolUseId] : [])),
+		running.flatMap((task) => (AWAITED_KINDS.has(task.kind) && task.toolUseId !== null ? [task.toolUseId] : [])),
 	);
 }
 
