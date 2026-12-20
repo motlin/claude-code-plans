@@ -75,7 +75,7 @@ describe("TurnStatusBodyPanel", () =>
 				{
 					className: "pt-sm pb-xs max-sm:!ps-0",
 					style: null,
-					card: "[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] flex min-w-0 flex-col divide-y overflow-y-clip rounded-card shadow-card-ring",
+					card: "[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] flex min-w-0 flex-col divide-y overflow-y-clip rounded-card shadow-card-ring forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText]",
 					cells: ["one", "two"],
 				},
 				marked:

@@ -69,7 +69,7 @@ export const TURN_STATUS_MARKED_PANEL_STYLE: React.CSSProperties =
 
 /** Upstream `Cd`'s card: one hairline-ringed card whose cells are divided, resetting the text inset for its rows. */
 export const TURN_STATUS_CARD_CLASS =
-	"[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] flex min-w-0 flex-col divide-y overflow-y-clip rounded-card shadow-card-ring";
+	"[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] flex min-w-0 flex-col divide-y overflow-y-clip rounded-card shadow-card-ring forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText]";
 
 /**
  * Upstream `hm`, the cell `uZ` wraps each step in, applied to the card's children: a step list can render nothing
