@@ -181,7 +181,7 @@ export function SessionDock({
 			inert={!awayFromBottom}
 			tabIndex={awayFromBottom ? 0 : -1}
 			onClick={scrollToRequest}
-			className={`absolute -top-8 left-1/2 z-[1] inline-flex h-6 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded bg-surface-3 px-1.5 text-secondary shadow-[inset_0_0_0_1px_var(--color-border),0_1px_2px_rgb(0_0_0/0.05)] ${FADE} ${
+			className={`absolute -top-8 left-1/2 z-[1] inline-flex h-6 in-data-box-over:hidden -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded bg-surface-3 px-1.5 text-secondary shadow-[inset_0_0_0_1px_var(--color-border),0_1px_2px_rgb(0_0_0/0.05)] ${FADE} ${
 				awayFromBottom ? "opacity-100" : "pointer-events-none opacity-0"
 			}`}
 		>
@@ -197,7 +197,7 @@ export function SessionDock({
 			inert={!awayFromBottom}
 			tabIndex={awayFromBottom ? 0 : -1}
 			onClick={scrollToBottom}
-			className={`absolute bottom-full mb-5 left-1/2 -translate-x-1/2 z-[1] inline-flex size-9 items-center justify-center rounded-full border-[0.5px] border-white/10 bg-[oklab(0.243_0_0/0.8)] p-1 text-secondary backdrop-blur-[8px] not-dark:border-primary/10 not-dark:bg-white/80 not-dark:shadow-[0_2px_4px_rgb(11_11_11/0.07),0_6px_16px_rgb(11_11_11/0.08)] cursor-pointer transition-opacity duration-150 ${
+			className={`absolute bottom-full mb-5 left-1/2 -translate-x-1/2 z-[1] inline-flex size-9 in-data-box-over:hidden items-center justify-center rounded-full border-[0.5px] border-white/10 bg-[oklab(0.243_0_0/0.8)] p-1 text-secondary backdrop-blur-[8px] not-dark:border-primary/10 not-dark:bg-white/80 not-dark:shadow-[0_2px_4px_rgb(11_11_11/0.07),0_6px_16px_rgb(11_11_11/0.08)] cursor-pointer transition-opacity duration-150 ${
 				awayFromBottom ? "opacity-100" : "opacity-0 pointer-events-none"
 			}`}
 		>

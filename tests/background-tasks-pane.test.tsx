@@ -367,7 +367,8 @@ describe("BackgroundTasksList", () =>
 					tag: "DIV",
 					tabIndex: "-1",
 					role: "group",
-					className: "h-full overflow-y-auto scroll-py-2.5 outline-none [scrollbar-gutter:stable]",
+					className:
+						"h-full overflow-y-auto scroll-py-2.5 outline-none [scrollbar-gutter:stable] in-data-box-floats:pb-(--box-room) in-data-box-floats:scroll-pb-[var(--box-line-room,var(--box-room))]",
 					children: 2,
 				},
 				status: '<span class="sr-only" role="status"></span>',

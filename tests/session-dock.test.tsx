@@ -291,6 +291,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 					"left-1/2",
 					"-translate-x-1/2",
 					"fixed",
+					"in-data-box-over:hidden",
 				].map((className) => [className, pill.classList.contains(className)]),
 				fades: pill.classList.contains("duration-150"),
 				composerInColumn: column.contains(screen.getByLabelText("Fabricated composer")),
@@ -307,6 +308,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 					["left-1/2", true],
 					["-translate-x-1/2", true],
 					["fixed", false],
+					["in-data-box-over:hidden", true],
 				],
 				fades: true,
 				composerInColumn: true,
@@ -354,9 +356,15 @@ describe("SessionDock needs-input pill", () =>
 			{
 				text: pill.textContent,
 				dot: pill.querySelector("span.rounded-full")?.className,
-				shape: ["h-6", "rounded", "-top-8", "absolute", "left-1/2", "-translate-x-1/2"].every((name) =>
-					pill.classList.contains(name),
-				),
+				shape: [
+					"h-6",
+					"rounded",
+					"-top-8",
+					"absolute",
+					"left-1/2",
+					"-translate-x-1/2",
+					"in-data-box-over:hidden",
+				].every((name) => pill.classList.contains(name)),
 				scrolled: scrollIntoView.mock.calls,
 			},
 		).toStrictEqual(

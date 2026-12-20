@@ -645,12 +645,15 @@ export const ComposerChin = memo(function ComposerChin({
 		<>
 			{surface === "chin" ? (
 				<ComposerChinFrame
-					/* Upstream's leading slot, an empty marker while the mode menu shows. */
-					leading={<span aria-hidden="true" />}
+					/* Upstream's leading slot, a 24px spacer while the mode menu shows; it leaves under a floated box. */
+					leading={<span aria-hidden="true" className="block h-6 in-data-box-over:hidden" />}
 					trailing={
 						<div className={CHIN_PICKERS_CLASS}>
 							{modelMenu}
-							<span className="inline-flex min-w-0">{modeMenu}</span>
+							{/* Upstream's mode-label seat: a floated box tucks it into an invisible 24px slot. */}
+							<span className="inline-flex min-w-0 in-data-box-over:pointer-events-none in-data-box-over:invisible in-data-box-over:absolute in-data-box-over:flex in-data-box-over:w-6">
+								{modeMenu}
+							</span>
 							{ring}
 							{/* Upstream's session chin announces the fast state at rest on every model. */}
 							<span data-fast-mode-status="" role="status" aria-live="polite" className="sr-only">

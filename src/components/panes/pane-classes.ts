@@ -4,3 +4,10 @@
  */
 export const PANE_HEADER_ICON_BUTTON_CLASS =
 	"flex h-control w-control aspect-square shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] px-0 text-primary transition-colors hover:bg-fill-ghost-hover aria-pressed:bg-transparent aria-pressed:text-upstream-accent";
+
+/**
+ * Upstream's pane scroller room for a floated composer (c87036da5, cc48454a6, shared-943, c20c585fd): under an expanded
+ * pane's `data-box-floats` root, the scroller pads its foot and scroll padding by the `--box-room` the slot measures.
+ */
+export const BOX_ROOM_SCROLL_CLASS =
+	"in-data-box-floats:pb-(--box-room) in-data-box-floats:scroll-pb-[var(--box-line-room,var(--box-room))]";

@@ -206,7 +206,7 @@ describe("SessionPlanPane", () =>
 		).toStrictEqual(
 			{
 				className:
-					"h-full select-text overflow-y-auto [contain:strict] [scrollbar-gutter:stable_both-edges] p-3",
+					"h-full select-text overflow-y-auto [contain:strict] [scrollbar-gutter:stable_both-edges] p-3 in-data-box-floats:pb-(--box-room) in-data-box-floats:scroll-pb-[var(--box-line-room,var(--box-room))]",
 				scrollRoot: "",
 				column: "mx-auto max-w-[68ch]",
 				hint: [true, true],

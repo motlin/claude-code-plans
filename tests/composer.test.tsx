@@ -803,13 +803,18 @@ describe("Composer", () =>
 					leading:
 					{
 						className: "flex items-center self-start",
-						children: ['<span aria-hidden="true"></span>'],
+						children: ['<span aria-hidden="true" class="block h-6 in-data-box-over:hidden"></span>'],
 					},
 					trailing:
 						"ms-auto flex min-w-0 items-center gap-1 ps-2 [--upstream-text-body:calc(0.8125rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))]",
 					controls: ["ModelSelector", "Button", "Button"],
 					grid: "grid min-w-0 grid-flow-col auto-cols-[minmax(0,max-content)] items-center gap-1 compact:me-1",
-					gridChildren: ["model", "inline-flex min-w-0", "flex shrink-0 ms-px", "sr-only"],
+					gridChildren: [
+						"model",
+						"inline-flex min-w-0 in-data-box-over:pointer-events-none in-data-box-over:invisible in-data-box-over:absolute in-data-box-over:flex in-data-box-over:w-6",
+						"flex shrink-0 ms-px",
+						"sr-only",
+					],
 					mode: true,
 					ringWrapper: true,
 				},

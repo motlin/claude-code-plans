@@ -8,6 +8,7 @@ import type {PlanTodo, SessionPlanModel} from "../../lib/session-plan-model";
 import {MarkdownView} from "../markdown-view";
 import {TodoChecklist} from "../tool-renderers/task-checklist-renderer";
 import {PlanCommentsLayer} from "./plan-comments-layer";
+import {BOX_ROOM_SCROLL_CLASS} from "./pane-classes";
 
 /**
  * Upstream's Plan pane: the session's plan (its linked plan file, else its latest ExitPlanMode or
@@ -101,7 +102,7 @@ function PlanBody({
 		<div
 			data-testid="session-plan-pane"
 			data-plan-scroll=""
-			className="h-full select-text overflow-y-auto [contain:strict] [scrollbar-gutter:stable_both-edges] p-3"
+			className={`h-full select-text overflow-y-auto [contain:strict] [scrollbar-gutter:stable_both-edges] p-3 ${BOX_ROOM_SCROLL_CLASS}`}
 		>
 			<div className="mx-auto max-w-[68ch]">
 				{content !== null && <PlanCommentHint commentsEnabled={commentsEnabled} />}

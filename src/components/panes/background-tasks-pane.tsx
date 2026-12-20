@@ -34,6 +34,7 @@ import {type ArtifactWordLink, plainSegmentsText, taskDescriptionSegments} from 
 import {TaskDescriptionLinks, TEXT_LINK} from "../task-event-run-row";
 import {useOptionalPaneHost} from "./pane-host-context";
 import {WorkflowTaskCard} from "./workflow-task-card";
+import {BOX_ROOM_SCROLL_CLASS} from "./pane-classes";
 
 const NO_WORKFLOW_RUNS: readonly SessionWorkflowRun[] = [];
 
@@ -688,7 +689,7 @@ function PaneScroller({children}: {children: ReactNode})
 		<div
 			tabIndex={-1}
 			role="group"
-			className="h-full overflow-y-auto scroll-py-2.5 outline-none [scrollbar-gutter:stable]"
+			className={`h-full overflow-y-auto scroll-py-2.5 outline-none [scrollbar-gutter:stable] ${BOX_ROOM_SCROLL_CLASS}`}
 		>
 			<span className="sr-only" role="status" />
 			{children}

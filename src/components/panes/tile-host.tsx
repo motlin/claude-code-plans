@@ -95,7 +95,7 @@ import
 import {usePhoneSheet} from "../../lib/use-phone-sheet";
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
 import {Tooltip} from "../ui/tooltip";
-import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
+import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {PaneLayoutPopover} from "./pane-layout-popover";
 import
 {
@@ -1177,7 +1177,9 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 							{definition.ownsScroll === true ? (
 								body
 							) : (
-								<div className="h-full scroll-py-2.5 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+								<div
+									className={`h-full scroll-py-2.5 overflow-y-auto [scrollbar-gutter:stable_both-edges] ${BOX_ROOM_SCROLL_CLASS}`}
+								>
 									{body}
 								</div>
 							)}
@@ -1637,6 +1639,8 @@ function TileSlot({
 	const lifted = host.movingTile === tileId;
 	const wrapEdge = wrapDropEdge(tileId, host.dropTarget);
 	const cellRef = useRef<HTMLDivElement | null>(null);
+	// Upstream's box-over-pane: the composer floats over the expanded pane instead of hiding with the chat.
+	const boxFloats = host.expanded === tileId && host.hidden.has("chat");
 	// Upstream's shell ref: adopt the host on mount; the cleanup snapshots and parks it if it is still here.
 	const adopt = useCallback(
 		(cell: HTMLDivElement | null) =>
@@ -1699,6 +1703,12 @@ function TileSlot({
 						"data-tile-moving": "",
 					}
 				: {})}
+			{...(boxFloats
+				?
+					{
+						"data-box-floats": "",
+					}
+				: {})}
 			{...data}
 		>
 			<div
@@ -1745,10 +1755,10 @@ function TileSlot({
 			{wrapEdge !== null && (
 				<TileDropIndicator edge={wrapEdge} outset={dropIndicatorOutset(host.layout.root, path, wrapEdge)} />
 			)}
-			{host.expanded === tileId && host.hidden.has("chat") && (
-				// Upstream's box-over-pane: the composer floats over the expanded pane instead of hiding with the chat.
+			{boxFloats && (
 				<div className="pointer-events-none absolute inset-0 z-10 overflow-clip">
 					<div
+						ref={measureBoxRoom}
 						data-box-slot=""
 						data-floats=""
 						className="epitaxy-chat-panel @container/tile-slot flex max-h-3/5 min-h-0 flex-col justify-end empty:hidden print:hidden box-over-pane pointer-events-none absolute inset-x-0 bottom-0"
@@ -1763,6 +1773,33 @@ function TileSlot({
 			)}
 		</div>
 	);
+}
+
+/**
+ * Upstream `w_`'s border-box observer on the floating slot: it gives the `data-box-floats` root
+ * `--box-room`, the slot's height plus 12px and at least 5.75rem, which pane scrollers pad their foot by.
+ */
+function measureBoxRoom(slot: HTMLDivElement | null): (() => void) | undefined
+{
+	const root = slot?.closest<HTMLElement>("[data-box-floats]");
+	if (slot === null || root === null || root === undefined || typeof ResizeObserver === "undefined") return undefined;
+	const observer = new ResizeObserver(([entry]) =>
+	{
+		const size = entry?.borderBoxSize[0];
+		if (size !== undefined)
+			root.style.setProperty("--box-room", `calc(max(5.75rem, ${size.blockSize}px + 0.75rem) + 0px)`);
+	});
+	observer.observe(
+		slot,
+		{
+			box: "border-box",
+		},
+	);
+	return () =>
+	{
+		observer.disconnect();
+		root.style.removeProperty("--box-room");
+	};
 }
 
 /**

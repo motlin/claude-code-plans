@@ -427,6 +427,8 @@ describe("TileHost", () =>
 			"scroll-py-2.5",
 			"overflow-y-auto",
 			"[scrollbar-gutter:stable_both-edges]",
+			"in-data-box-floats:pb-(--box-room)",
+			"in-data-box-floats:scroll-pb-[var(--box-line-room,var(--box-room))]",
 		]);
 
 		cleanup();
@@ -1524,6 +1526,58 @@ describe("TileHost", () =>
 		cleanup();
 
 		// Upstream floats the composer over the expanded pane (box-over-pane), so a click Expand leaves focus in it.
+		// Upstream's border-box observer on the floating slot sizes `--box-room` on the `data-box-floats` root.
+		const boxSlotObservers:
+		{
+			target: Element;
+			options: ResizeObserverOptions | undefined;
+			disconnected: boolean;
+		}[] = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class
+			{
+				readonly entry: (typeof boxSlotObservers)[number] =
+				{
+					target: document.body,
+					options: undefined,
+					disconnected: false,
+				};
+				constructor(private readonly callback: ResizeObserverCallback)
+				{
+				}
+
+				observe(target: Element, options?: ResizeObserverOptions)
+				{
+					this.entry.target = target;
+					this.entry.options = options;
+					boxSlotObservers.push(this.entry);
+					this.callback(
+						[
+							{
+								target,
+								borderBoxSize: [
+									{
+										blockSize: 120,
+										inlineSize: 600,
+									},
+								],
+							} as unknown as ResizeObserverEntry,
+						],
+						this,
+					);
+				}
+
+				unobserve()
+				{
+				}
+
+				disconnect()
+				{
+					this.entry.disconnected = true;
+				}
+			},
+		);
 		renderHost("session-a");
 		openTestPane();
 		const composer = prompt();
@@ -1536,6 +1590,7 @@ describe("TileHost", () =>
 				},
 			),
 		);
+		const floatsRoot = composer.closest<HTMLElement>("[data-box-floats]");
 		const floated =
 		{
 			same: document.activeElement === composer,
@@ -1543,6 +1598,12 @@ describe("TileHost", () =>
 			overlay: composer.closest("[data-box-over]") !== null,
 			boxOverPane: composer.closest("[data-box-slot]")?.classList.contains("box-over-pane"),
 			clip: composer.closest("[data-box-slot]")?.parentElement?.className,
+			floatsRoot: floatsRoot?.getAttribute("data-tile-slot"),
+			boxRoom: floatsRoot?.style.getPropertyValue("--box-room"),
+			observed: boxSlotObservers
+				.filter((observer) => observer.target.hasAttribute("data-box-slot"))
+				.map((observer) => observer.options),
+			paneScroller: floatsRoot?.querySelector("[data-pane-body] > div")?.className,
 		};
 		const boxOverPaneCss = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		fireEvent.click(
@@ -1557,8 +1618,14 @@ describe("TileHost", () =>
 		{
 			same: document.activeElement === composer,
 			overlay: composer.closest("[data-box-over]") !== null,
+			floats: document.querySelector("[data-box-floats]") !== null,
+			boxRoom: floatsRoot?.style.getPropertyValue("--box-room"),
+			disconnected: boxSlotObservers
+				.filter((observer) => observer.target.hasAttribute("data-box-slot"))
+				.map((observer) => observer.disconnected),
 		};
 		cleanup();
+		vi.unstubAllGlobals();
 
 		expect(
 			{
@@ -1594,12 +1661,24 @@ describe("TileHost", () =>
 					overlay: true,
 					boxOverPane: true,
 					clip: "pointer-events-none absolute inset-0 z-10 overflow-clip",
+					floatsRoot: "plan",
+					boxRoom: "calc(max(5.75rem, 120px + 0.75rem) + 0px)",
+					observed: [
+						{
+							box: "border-box",
+						},
+					],
+					paneScroller:
+						"h-full scroll-py-2.5 overflow-y-auto [scrollbar-gutter:stable_both-edges] in-data-box-floats:pb-(--box-room) in-data-box-floats:scroll-pb-[var(--box-line-room,var(--box-room))]",
 				},
 				boxOverPaneRules: [true, true, true],
 				docked:
 				{
 					same: true,
 					overlay: false,
+					floats: false,
+					boxRoom: "",
+					disconnected: [true],
 				},
 				keyboard:
 				{
