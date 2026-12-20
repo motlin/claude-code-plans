@@ -15,6 +15,7 @@ describe("custom variants", () =>
 			"@custom-variant panels-fine",
 			"@custom-variant motion-safe",
 			"@custom-variant motion-reduce",
+			"@custom-variant vh-max-320 (:where(body[data-vh-max-320]) &);",
 			"@custom-variant vh-max-400 (:where(body[data-vh-max-400]) &);",
 			"@custom-variant vh-max-420 (:where(body[data-vh-max-420]) &);",
 			"@custom-variant vh-max-520 (:where(body[data-vh-max-520]) &);",

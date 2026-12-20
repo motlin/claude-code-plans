@@ -7,7 +7,7 @@ async function compile(candidate: string): Promise<string>
 	return (rule ?? "").replaceAll(/\s+/g, " ").trim();
 }
 
-describe("vh-max-400: / vh-max-420: / vh-max-520: read upstream's body[data-vh-max-N] attributes", () =>
+describe("vh-max-320: / vh-max-400: / vh-max-420: / vh-max-520: read upstream's body[data-vh-max-N] attributes", () =>
 {
 	it("compiles vh-max-420: to a zero-specificity :where(body[data-vh-max-420]) ancestor, as upstream's stylesheet does", async () =>
 	{
@@ -16,11 +16,12 @@ describe("vh-max-400: / vh-max-420: / vh-max-520: read upstream's body[data-vh-m
 		);
 	});
 
-	it("compiles vh-max-400: the same way", async () =>
+	it("compiles vh-max-400: and vh-max-320: the same way", async () =>
 	{
-		expect(await compile("vh-max-400:shrink-0")).toBe(
+		expect([await compile("vh-max-400:shrink-0"), await compile("vh-max-320:max-h-none")]).toStrictEqual([
 			":where(body[data-vh-max-400]) .vh-max-400\\:shrink-0 { flex-shrink: 0; }",
-		);
+			":where(body[data-vh-max-320]) .vh-max-320\\:max-h-none { max-height: none; }",
+		]);
 	});
 
 	it("wraps max-sm:vh-max-520: in the below-sm media query", async () =>

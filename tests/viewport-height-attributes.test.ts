@@ -59,27 +59,30 @@ function attributes(doc: Document): string[]
 
 describe("installViewportHeightAttributes", () =>
 {
-	it("watches upstream's three steps", () =>
+	it("watches upstream's four steps", () =>
 	{
-		expect(VIEWPORT_HEIGHT_STEPS).toStrictEqual([400, 420, 520]);
+		expect(VIEWPORT_HEIGHT_STEPS).toStrictEqual([320, 400, 420, 520]);
 	});
 
 	it("sets data-vh-max-N on body for every step the viewport is at most that tall", () =>
 	{
-		const {doc} = makeDocument([420, 520]);
+		const {doc} = makeDocument([320, 420, 520]);
 
 		installViewportHeightAttributes(doc);
 
-		expect(attributes(doc)).toStrictEqual(["data-vh-max-420", "data-vh-max-520"]);
+		expect(attributes(doc)).toStrictEqual(["data-vh-max-320", "data-vh-max-420", "data-vh-max-520"]);
 	});
 
 	it("toggles an attribute live when its media query changes", () =>
 	{
-		const {doc, queries} = makeDocument([420, 520]);
+		const {doc, queries} = makeDocument([320, 420, 520]);
 		installViewportHeightAttributes(doc);
 
+		const q320 = queries.get("(max-height: 320px)");
 		const q420 = queries.get("(max-height: 420px)");
-		if (q420 === undefined) throw new Error("no 420 query");
+		if (q320 === undefined || q420 === undefined) throw new Error("missing query");
+		q320.matches = false;
+		q320.listener?.();
 		q420.matches = false;
 		q420.listener?.();
 
@@ -93,7 +96,7 @@ describe("installViewportHeightAttributes", () =>
 		installViewportHeightAttributes(doc);
 		installViewportHeightAttributes(doc);
 
-		expect(addEventListener.mock.calls).toStrictEqual([["change"], ["change"], ["change"]]);
+		expect(addEventListener.mock.calls).toStrictEqual([["change"], ["change"], ["change"], ["change"]]);
 	});
 
 	it("does nothing without matchMedia", () =>

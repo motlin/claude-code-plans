@@ -1,6 +1,6 @@
-// Mirrors upstream's boot installer (shared-l-p-m-w-5 J6): while the viewport is at
+// Mirrors upstream's boot installer (shared-l-p-m-w-971 cp): while the viewport is at
 // most N px tall, <body> carries data-vh-max-N, which the vh-max-N: variants read.
-export const VIEWPORT_HEIGHT_STEPS = [400, 420, 520] as const;
+export const VIEWPORT_HEIGHT_STEPS = [320, 400, 420, 520] as const;
 
 const installed = new WeakSet<Document>();
 

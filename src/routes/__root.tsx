@@ -216,7 +216,7 @@ function RootLayout({
 	}, []);
 	// Fit the app frame above the soft keyboard on touch devices.
 	useEffect(() => installVisualViewportHeight(), []);
-	// Mark short viewports on <body> (data-vh-max-400/420/520) for the vh-max-N: variants.
+	// Mark short viewports on <body> (data-vh-max-320/400/420/520) for the vh-max-N: variants.
 	useEffect(() =>
 	{
 		installViewportHeightAttributes(document);

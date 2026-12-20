@@ -173,10 +173,10 @@ const BODY_GIVE_WAY_CLASS =
 
 /**
  * Upstream's in-flow tool card frame (c2d1aeb56 `J`'s U, W, q and J classes): the conversation cap fitter's height
- * cap (falling back to the static 60vh / 16rem one), its end reclaim pulling the tail up, and the in-flow marker.
+ * cap (falling back to the static 60vh / 16rem one, and lifted on viewports at most 320px tall), its end reclaim pulling the tail up, and the in-flow marker.
  */
 const IN_FLOW_TOOL_CARD_FRAME =
-	"max-h-[var(--approval-conversation-cap,max(60vh,calc(16rem*var(--cds-rem-scale,1))))] mb-[calc(-1*var(--approval-conversation-end-reclaim,0px))] !pt-0 overflow-clip epitaxy-tool-card-in-flow";
+	"max-h-[var(--approval-conversation-cap,max(60vh,calc(16rem*var(--cds-rem-scale,1))))] vh-max-320:max-h-none mb-[calc(-1*var(--approval-conversation-end-reclaim,0px))] !pt-0 overflow-clip epitaxy-tool-card-in-flow";
 
 /**
  * Upstream's approval card shell for a pending permission: a scrolling body
