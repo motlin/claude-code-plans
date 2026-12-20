@@ -236,7 +236,7 @@ describe("SessionUsageCard plan section", () =>
 		);
 	});
 
-	it("tints 95% with the danger ink", () =>
+	it("tints 95% with the danger ink and drops a passed reset from the readout", () =>
 	{
 		renderCard(
 			{
@@ -246,7 +246,7 @@ describe("SessionUsageCard plan section", () =>
 					fiveHour:
 					{
 						usedPct: 95,
-						resetsAt: NOW_S + 60,
+						resetsAt: NOW_S - 60,
 					},
 					sevenDay: null,
 				},
@@ -261,7 +261,9 @@ describe("SessionUsageCard plan section", () =>
 			meter.dataset["variant"],
 			meter.className.split(" ").at(-1),
 			meter.firstElementChild?.className.includes("bg-usage-danger"),
-		]).toStrictEqual(["var(--color-danger)", "danger", "bg-usage-track-danger", true]);
+			percent.parentElement?.textContent,
+			meter.getAttribute("aria-valuetext"),
+		]).toStrictEqual(["var(--color-danger)", "danger", "bg-usage-track-danger", true, "95%", "95%"]);
 	});
 
 	it("shows Loading usage… with no Copy button while the first fetch runs", () =>

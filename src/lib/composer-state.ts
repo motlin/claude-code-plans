@@ -372,10 +372,11 @@ const RESET_DATE_MINUTES = 8640;
 
 /**
  * Upstream's ring and popover reset copy, rounded to the nearest minute: "Resets at 3:00 PM" on the reset's own day,
- * "Resets Dec 26, 3:00 PM" six days or more out, else "Resets Tue 3:00 AM".
+ * "Resets Dec 26, 3:00 PM" six days or more out, else "Resets Tue 3:00 AM"; null once the reset has passed.
  */
-export function formatResetLabel(resetsAtSec: number, nowMs: number, timeZone?: string): string
+export function formatResetLabel(resetsAtSec: number, nowMs: number, timeZone?: string): string | null
 {
+	if (!Number.isFinite(resetsAtSec) || resetsAtSec * 1000 <= nowMs) return null;
 	const resetMs = Math.round((resetsAtSec * 1000) / 60_000) * 60_000;
 	return formatResetCaption(resetMs, nowMs, "short", RESET_DATE_MINUTES, timeZone);
 }
@@ -524,7 +525,8 @@ function topLimit(usage: ComposerUsage | null): RingLimit | null
 	return top;
 }
 
-function limitReset(limit: RingLimit, nowMs: number, timeZone: string | undefined): string
+/** The limit's reset caption, or null once its reset has passed (upstream then omits the line). */
+function limitReset(limit: RingLimit, nowMs: number, timeZone: string | undefined): string | null
 {
 	return limit.resetsAt === null ? limit.emptyCaption : formatResetLabel(limit.resetsAt, nowMs, timeZone);
 }
@@ -594,7 +596,9 @@ export function formatUsageAriaLabel(usage: ComposerUsage | null, nowMs: number,
 	if (context !== null) return `Usage: Context ${context}`;
 	const limit = topLimit(usage);
 	if (!limit) return "Usage";
-	return `Usage: ${limit.label}: ${Math.round(limit.usedPercentage)}%, ${limitReset(limit, nowMs, timeZone)}`;
+	const reset = limitReset(limit, nowMs, timeZone);
+	const summary = `${limit.label}: ${Math.round(limit.usedPercentage)}%`;
+	return reset === null ? `Usage: ${summary}` : `Usage: ${summary}, ${reset}`;
 }
 
 /** The ring tooltip's rows: "Weekly · all models: 73%", then "Resets Tue 4:00 AM"; in context mode "Context …". */
@@ -604,7 +608,9 @@ export function formatUsageTooltipRows(usage: ComposerUsage | null, nowMs: numbe
 	if (context !== null) return [`Context ${context}`];
 	const limit = topLimit(usage);
 	if (!limit) return ["Usage"];
-	return [`${limit.label}: ${Math.round(limit.usedPercentage)}%`, limitReset(limit, nowMs, timeZone)];
+	const reset = limitReset(limit, nowMs, timeZone);
+	const summary = `${limit.label}: ${Math.round(limit.usedPercentage)}%`;
+	return reset === null ? [summary] : [summary, reset];
 }
 
 const RELATIVE_UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [

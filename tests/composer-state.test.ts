@@ -1015,11 +1015,24 @@ describe("usage ring", () =>
 			{
 				fiveHour: formatUsageAriaLabel(usage, NOW_MS),
 				contextOnly: formatUsageAriaLabel(contextOnly, NOW_MS),
+				passed: formatUsageAriaLabel(
+					usage &&
+					{
+						...usage,
+						fiveHour: usage.fiveHour &&
+						{
+							...usage.fiveHour,
+							resetsAt: NOW_SEC - 60,
+						},
+					},
+					NOW_MS,
+				),
 				empty: formatUsageAriaLabel(null, NOW_MS),
 			},
 		).toStrictEqual(
 			{
 				fiveHour: "Usage: Session limit: 7%, Resets at 12:30 PM",
+				passed: "Usage: Session limit: 7%",
 				contextOnly: "Usage: Context 4K / 200K (2%)",
 				empty: "Usage",
 			},
@@ -1081,6 +1094,18 @@ describe("formatUsageTooltipRows", () =>
 					},
 					NOW_MS,
 				),
+				passed: formatUsageTooltipRows(
+					{
+						...base,
+						fiveHour: null,
+						weekly:
+						{
+							usedPercentage: 73,
+							resetsAt: NOW_SEC - 60,
+						},
+					},
+					NOW_MS,
+				),
 				empty: formatUsageTooltipRows(null, NOW_MS),
 			},
 		).toStrictEqual(
@@ -1088,6 +1113,7 @@ describe("formatUsageTooltipRows", () =>
 				weekly: ["Weekly · all models: 73%", "Resets Thu 3:00 PM"],
 				fiveHour: ["Session limit: 7%", "Resets at 12:30 PM"],
 				contextOnly: ["Context 604.7K / 1M (60%)"],
+				passed: ["Weekly · all models: 73%"],
 				empty: ["Usage"],
 			},
 		);
@@ -1212,9 +1238,14 @@ describe("formatResetLabel", () =>
 			expected: "Resets Dec 26, 3:00 PM",
 		},
 		{
+			name: "seconds away, rounding back to now",
+			resetsAt: Date.UTC(2026, 11, 19, 17, 0, 20) / 1000,
+			expected: "Resets at 12:00 PM",
+		},
+		{
 			name: "already passed",
 			resetsAt: Date.UTC(2026, 11, 19, 16, 59) / 1000,
-			expected: "Starts with your first message",
+			expected: null,
 		},
 	])("$name", ({resetsAt, expected}) =>
 	{

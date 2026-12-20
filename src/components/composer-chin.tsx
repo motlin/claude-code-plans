@@ -138,7 +138,7 @@ function UsagePopoverBody({
 		key,
 		label,
 		usedPercentage: window.usedPercentage,
-		caption: formatResetLabel(window.resetsAt, now),
+		caption: formatResetLabel(window.resetsAt, now) ?? "Starts with your first message",
 	});
 	// Upstream's `Gn`: the session and week, then the cached per-model rows of the model's family.
 	const limits = [
@@ -149,7 +149,9 @@ function UsagePopoverBody({
 			key: meter.key,
 			label: meter.label,
 			usedPercentage: meter.usedPercentage,
-			caption: meter.resetsAt === null ? scopedEmptyCaption(meter) : formatResetLabel(meter.resetsAt, now),
+			// Upstream's `zn`: a passed reset falls back to the not-started copy.
+			caption:
+				(meter.resetsAt === null ? null : formatResetLabel(meter.resetsAt, now)) ?? scopedEmptyCaption(meter),
 		})),
 	];
 	const planDetail = account?.planDetail;

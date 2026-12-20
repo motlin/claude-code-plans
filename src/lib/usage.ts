@@ -301,12 +301,14 @@ export function formatLimitCaption(
 	timeZone?: string,
 ): string
 {
-	return formatResetCaption(resetsAt * 1000, nowMs, weekday, DATE_CAPTION_MINUTES, timeZone);
+	const resetMs = resetsAt * 1000;
+	if (!Number.isFinite(resetMs) || resetMs <= nowMs) return "Starts with your first message";
+	return formatResetCaption(resetMs, nowMs, weekday, DATE_CAPTION_MINUTES, timeZone);
 }
 
 /**
- * The shared reset caption: the time alone on the reset's own day, the date once `dateMinutes` or more away,
- * else the weekday and time; "Starts with your first message" once the reset has passed.
+ * The shared reset caption for a reset that has not passed: the time alone on the reset's own day,
+ * the date once `dateMinutes` or more away, else the weekday and time.
  */
 export function formatResetCaption(
 	resetMs: number,
@@ -316,7 +318,6 @@ export function formatResetCaption(
 	timeZone?: string,
 ): string
 {
-	if (!Number.isFinite(resetMs) || resetMs <= nowMs) return "Starts with your first message";
 	const resetsAt = resetMs / 1000;
 	if (calendarDay(resetMs, timeZone) === calendarDay(nowMs, timeZone))
 	{

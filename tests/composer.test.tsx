@@ -1479,6 +1479,15 @@ describe("Composer", () =>
 										modelScope: "Fable",
 										surfaceScope: undefined,
 									},
+									{
+										key: "weekly_scoped-2",
+										kind: "weekly_scoped",
+										label: "Weekly · Opus",
+										usedPercentage: 40,
+										resetsAt: NOW_MS / 1000 - 60,
+										modelScope: "Opus",
+										surfaceScope: undefined,
+									},
 								],
 							},
 						}}
@@ -1511,6 +1520,7 @@ describe("Composer", () =>
 				"Session limit | Resets at 4:11 PM | 10%",
 				"Weekly · all models | Resets Wed 2:31 AM | 65%",
 				"Weekly · Fable | You haven’t used Fable yet | 0%",
+				"Weekly · Opus | You haven’t used Opus yet | 40%",
 			]);
 		});
 

@@ -123,7 +123,7 @@ function PlanWindowRow({plan, nowMs}: {plan: PlanWindow; nowMs: number})
 					{plan.label}
 				</span>
 				<span className="ms-auto flex items-baseline gap-xs text-footnote text-secondary tabular-nums shrink-0">
-					<span>{reset}</span>
+					{reset !== null && <span>{reset}</span>}
 					<span
 						className={percent === 0 ? "text-muted-as-secondary" : "text-primary"}
 						style={
@@ -143,7 +143,7 @@ function PlanWindowRow({plan, nowMs}: {plan: PlanWindow; nowMs: number})
 				percent={percent}
 				variant={variant}
 				labelledBy={labelId}
-				valueText={`${percentText} · ${reset}`}
+				valueText={reset === null ? percentText : `${percentText} · ${reset}`}
 			/>
 		</div>
 	);
