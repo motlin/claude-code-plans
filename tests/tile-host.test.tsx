@@ -1694,6 +1694,7 @@ describe("TileHost", () =>
 			overlay: composer.closest("[data-box-over]") !== null,
 			boxOverPane: composer.closest("[data-box-slot]")?.classList.contains("box-over-pane"),
 			clip: composer.closest("[data-box-slot]")?.parentElement?.className,
+			clipBottom: composer.closest("[data-box-slot]")?.parentElement?.style.bottom,
 			floatsRoot: floatsRoot?.getAttribute("data-tile-slot"),
 			boxRoom: floatsRoot?.style.getPropertyValue("--box-room"),
 			observed: boxSlotObservers
@@ -1721,12 +1722,41 @@ describe("TileHost", () =>
 				.map((observer) => observer.disconnected),
 		};
 		cleanup();
+		// Upstream's clip wrapper sits 0.75rem up over the file pane (style bottom: kind==="file"), local Files.
+		const unregisterFiles = registerPane(
+			"files",
+			{
+				title: "Files",
+				render: () => <p>Files body</p>,
+			},
+		);
+		render(
+			<TileHost sessionId="session-files" onExpandWithoutPane={vi.fn<() => void>()}>
+				<FilesOpener />
+				<MovingMessageBox>
+					<textarea aria-label="Prompt" data-tile-focus-target="" />
+				</MovingMessageBox>
+			</TileHost>,
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Open files",
+				},
+			),
+		);
+		fireEvent.click(expandButton());
+		const filesClipBottom = prompt().closest("[data-box-slot]")?.parentElement?.style.bottom;
+		cleanup();
+		unregisterFiles();
 		vi.unstubAllGlobals();
 
 		expect(
 			{
 				mouse,
 				floated,
+				filesClipBottom,
 				boxOverPaneRules: [
 					".box-over-pane { --box-gap: calc(var(--spacing) * 5); --box-pad: calc(var(--spacing) * 1.5); padding-inline: calc(var(--spacing) * 3); padding-bottom: var(--box-gap); }",
 					".box-over-pane [data-epitaxy-chat-column] { padding-inline: 0; }",
@@ -1757,6 +1787,7 @@ describe("TileHost", () =>
 					overlay: true,
 					boxOverPane: true,
 					clip: "pointer-events-none absolute inset-0 z-10 overflow-clip",
+					clipBottom: "",
 					floatsRoot: "plan",
 					boxRoom: "calc(max(5.75rem, 120px + 0.75rem) + 0px)",
 					observed: [
@@ -1767,6 +1798,7 @@ describe("TileHost", () =>
 					paneScroller:
 						"h-full scroll-py-2.5 overflow-y-auto [scrollbar-gutter:stable_both-edges] in-data-box-floats:pb-(--box-room) in-data-box-floats:scroll-pb-[var(--box-line-room,var(--box-room))]",
 				},
+				filesClipBottom: "0.75rem",
 				boxOverPaneRules: [true, true, true],
 				docked:
 				{

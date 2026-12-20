@@ -1764,7 +1764,11 @@ function TileSlot({
 				<TileDropIndicator edge={wrapEdge} outset={dropIndicatorOutset(host.layout.root, path, wrapEdge)} />
 			)}
 			{boxFloats && (
-				<div className="pointer-events-none absolute inset-0 z-10 overflow-clip">
+				// Upstream's clip wrapper (c3afa59a6) sits 0.75rem up over its file pane, local Files.
+				<div
+					className="pointer-events-none absolute inset-0 z-10 overflow-clip"
+					style={tileId === "files" ? BOX_CLIP_OVER_FILES : undefined}
+				>
 					<div
 						ref={measureBoxRoom}
 						data-box-slot=""
@@ -1782,6 +1786,11 @@ function TileSlot({
 		</div>
 	);
 }
+
+const BOX_CLIP_OVER_FILES =
+{
+	bottom: "0.75rem",
+} as const;
 
 /**
  * Upstream `w_`'s border-box observer on the floating slot: it gives the `data-box-floats` root
