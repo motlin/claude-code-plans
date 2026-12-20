@@ -814,6 +814,7 @@ describe("SessionUsageCard attribution", () =>
 				{
 					className: row?.className,
 					trigger: trigger?.className,
+					labels: Array.from(trigger?.children ?? [], (child) => child.className),
 					meter: [
 						meter?.getAttribute("data-size"),
 						meter?.parentElement?.className,
@@ -850,6 +851,7 @@ describe("SessionUsageCard attribution", () =>
 				{
 					className: "flex items-center gap-1.25 text-footnote",
 					trigger: "flex items-center gap-0.75 flex-1 min-w-0 cursor-help text-start",
+					labels: ["text-primary truncate", "text-secondary shrink-0"],
 					meter: [
 						"sm",
 						"w-20 shrink-0",
@@ -857,7 +859,7 @@ describe("SessionUsageCard attribution", () =>
 						"bg-fill-accent",
 						"translateX(calc(var(--_meter-dir, -1) * (100% - min(100%, max(30.0%, 4px)))))",
 					],
-					share: "text-muted-as-secondary tabular-nums text-end w-9 shrink-0",
+					share: "text-secondary tabular-nums text-end w-9 shrink-0",
 				},
 			},
 		);

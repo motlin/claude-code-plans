@@ -41,7 +41,13 @@ const BREAKDOWN: ContextBreakdown =
 			tokens: 1_200,
 		},
 	],
-	agents: [],
+	agents: [
+		{
+			agentType: "reviewer",
+			source: "projectSettings",
+			tokens: 800,
+		},
+	],
 	fetchedAt: "2026-11-04T12:00:00.000Z",
 	source: "mod",
 	autoCompactThreshold: null,
@@ -127,6 +133,15 @@ describe("ContextBreakdownCard", () =>
 		);
 		const before = toggle.getAttribute("aria-expanded");
 		fireEvent.click(toggle);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: /^Custom agents/,
+				},
+			),
+		);
+		const agentRow = screen.getByText("reviewer").closest("[class~=gap-1]");
 		const link = screen.getByRole(
 			"link",
 			{
@@ -137,6 +152,10 @@ describe("ContextBreakdownCard", () =>
 			{
 				rows: rows.map(rowText),
 				rowClasses: rows.map((row) => row.className),
+				rowTokens: rows.map((row) => row.children[2]?.className),
+				groupTokens: Array.from(toggle.children, (child) => child.className),
+				linkTokens: link.nextElementSibling?.className,
+				agentRow: Array.from(agentRow?.children ?? [], (child) => child.className),
 				group: toggle.parentElement?.className,
 				toggle: toggle.className,
 				toggleText: toggle.textContent,
@@ -159,13 +178,32 @@ describe("ContextBreakdownCard", () =>
 					"flex items-center gap-1 text-footnote mt-pad-xs",
 					"flex items-center gap-1 text-footnote mt-pad-xs",
 				],
+				rowTokens: [
+					"text-secondary shrink-0 tabular-nums",
+					"text-secondary shrink-0 tabular-nums",
+					"text-secondary shrink-0 tabular-nums",
+					"text-secondary shrink-0 tabular-nums",
+				],
+				groupTokens: [
+					"size-[10px] shrink-0 flex items-center justify-center",
+					"text-secondary flex-1",
+					"text-secondary shrink-0 tabular-nums",
+					"text-secondary shrink-0 tabular-nums w-[44px] text-end",
+				],
+				linkTokens: "text-secondary shrink-0 tabular-nums",
+				agentRow: [
+					"size-[10px] shrink-0",
+					"flex min-w-0 flex-1 text-secondary",
+					"text-secondary shrink-0 tabular-nums",
+					"w-[44px] shrink-0",
+				],
 				group: "flex flex-col gap-0.5 mt-sm",
 				toggle: "flex items-center gap-1 text-footnote text-start",
 				toggleText: "Memory files1.2K1",
-				caret: "lucide lucide-chevron-right text-alpha-4 transition-transform duration-fast motion-reduce:transition-none",
+				caret: "lucide lucide-chevron-right text-secondary transition-transform duration-fast motion-reduce:transition-none",
 				before: "false",
 				after: "true",
-				link: "flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded",
+				link: "flex flex-1 min-w-0 text-start text-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded",
 			},
 		);
 	});

@@ -162,10 +162,10 @@ interface ExpanderRow
 }
 
 /** An expander row's name, clipped with a tooltip that shows the whole of it when it doesn't fit. */
-function RowName({name, className = ""}: {name: string; className?: string})
+function RowName({name, tone = "text-ink-muted", className = ""}: {name: string; tone?: string; className?: string})
 {
 	return (
-		<span className={`flex min-w-0 flex-1 text-ink-muted${className}`}>
+		<span className={`flex min-w-0 flex-1 ${tone}${className}`}>
 			<Tooltip portal content={name} side="right" openWhen={nameOverflows} className="min-w-0 flex-1">
 				<span data-rail-context-row-name="" className={OVERFLOW_NAME_CLASS}>
 					{name}
@@ -721,9 +721,9 @@ const POPOVER_GROUP =
 	root: "flex flex-col gap-0.5 mt-sm",
 	toggle: "flex items-center gap-1 text-footnote text-start",
 	leadSlot: "size-[10px] shrink-0 flex items-center justify-center",
-	caret: "text-alpha-4 transition-transform duration-fast motion-reduce:transition-none",
+	caret: "text-secondary transition-transform duration-fast motion-reduce:transition-none",
 	label: "text-secondary flex-1",
-	count: "text-ink-muted shrink-0 tabular-nums w-[44px] text-end",
+	count: "text-secondary shrink-0 tabular-nums w-[44px] text-end",
 	list: "flex flex-col gap-0.5",
 	scroll: "max-h-[168px] overflow-y-auto overscroll-contain",
 	row: "flex items-center gap-1 text-footnote",
@@ -732,7 +732,7 @@ const POPOVER_GROUP =
 };
 
 const POPOVER_LINK_CLASS =
-	"flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded";
+	"flex flex-1 min-w-0 text-start text-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded";
 
 /** Upstream's popover expander (`se` without `rail`): caret, label, total tokens and count, then the rows. */
 function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[]})
@@ -758,7 +758,7 @@ function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[
 					<Icon name="CaretRight" size="xs" rotate={open ? 90 : 0} className={POPOVER_GROUP.caret} />
 				</span>
 				<span className={POPOVER_GROUP.label}>{label}</span>
-				<span className="text-muted-as-secondary shrink-0 tabular-nums">{formatTokenCount(total)}</span>
+				<span className="text-secondary shrink-0 tabular-nums">{formatTokenCount(total)}</span>
 				<span className={POPOVER_GROUP.count}>{rows.length}</span>
 			</button>
 			<Collapse expanded={open}>
@@ -769,15 +769,13 @@ function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[
 						<div key={row.id} className={POPOVER_GROUP.row}>
 							<span aria-hidden className={POPOVER_GROUP.rowLead} />
 							{row.href === undefined ? (
-								<RowName name={row.name} />
+								<RowName name={row.name} tone="text-secondary" />
 							) : (
 								<a href={row.href} className={POPOVER_LINK_CLASS}>
 									{row.name}
 								</a>
 							)}
-							<span className="text-muted-as-secondary shrink-0 tabular-nums">
-								{formatTokenCount(row.tokens)}
-							</span>
+							<span className="text-secondary shrink-0 tabular-nums">{formatTokenCount(row.tokens)}</span>
 							<span aria-hidden className={POPOVER_GROUP.rowTrail} />
 						</div>
 					))}
@@ -848,7 +846,7 @@ export function ContextBreakdownCard({
 							>
 								<CardSwatch row={row} />
 								<span className="text-primary flex-1 truncate">{row.name}</span>
-								<span className="text-muted-as-secondary shrink-0 tabular-nums">
+								<span className="text-secondary shrink-0 tabular-nums">
 									{formatTokenCount(row.tokens)}
 								</span>
 								<span className="text-primary shrink-0 tabular-nums w-[44px] text-end">

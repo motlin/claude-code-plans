@@ -521,10 +521,10 @@ function ShareRowView({row}: {row: ShareRow})
 			{/* The anchor stretches like upstream's bare trigger, which is the row's flex child. */}
 			<Tooltip content={TIPS[row.category]} multiline className="flex flex-1 min-w-0">
 				<button type="button" className="flex items-center gap-0.75 flex-1 min-w-0 cursor-help text-start">
-					<span id={nameId} className="text-secondary truncate">
+					<span id={nameId} className="text-primary truncate">
 						{row.display}
 					</span>
-					<span className="text-muted-as-secondary shrink-0">{CATEGORY_LABEL[row.category]}</span>
+					<span className="text-secondary shrink-0">{CATEGORY_LABEL[row.category]}</span>
 				</button>
 			</Tooltip>
 			<UsageMeter
@@ -535,7 +535,7 @@ function ShareRowView({row}: {row: ShareRow})
 				valueText={percent}
 				className="w-20 shrink-0"
 			/>
-			<span className="text-muted-as-secondary tabular-nums text-end w-9 shrink-0">
+			<span className="text-secondary tabular-nums text-end w-9 shrink-0">
 				<span id={shareId} className="sr-only">
 					Share{" "}
 				</span>
