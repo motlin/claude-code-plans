@@ -163,7 +163,6 @@ function renderOverlay(
 )
 {
 	const host = document.createElement("div");
-	host.dataset["transcriptOverlayHost"] = "";
 	document.body.append(host);
 	const utils = render(
 		<StickyPromptOverlay
@@ -460,50 +459,6 @@ describe("StickyPromptOverlay (upstream $w)", () =>
 						deltaMode: 2,
 					},
 				],
-			},
-		);
-	});
-
-	it("writes --epitaxy-sticky-prompt-end on the host while shown and removes it when hidden", () =>
-	{
-		const boxes = new Map<number, Box>([
-			[
-				0,
-				{
-					top: -200,
-					bottom: -20,
-				},
-			],
-		]);
-		const {scroller, sync} = makeScroller(boxes);
-		const {host, container} = renderOverlay(scroller);
-		host.getBoundingClientRect = () => rect(0, 600);
-		const overlay = container.firstElementChild as HTMLElement;
-		overlay.getBoundingClientRect = () => rect(0, 40);
-		act(() =>
-		{
-			for (const callback of FakeResizeObserver.callbacks) callback();
-		});
-		const shown = host.style.getPropertyValue("--epitaxy-sticky-prompt-end");
-		boxes.set(
-			0,
-			{
-				top: 100,
-				bottom: 200,
-			},
-		);
-		sync();
-		fireEvent.scroll(scroller);
-		flushFrames();
-		expect(
-			{
-				shown,
-				hidden: host.style.getPropertyValue("--epitaxy-sticky-prompt-end"),
-			},
-		).toStrictEqual(
-			{
-				shown: "40px",
-				hidden: "",
 			},
 		);
 	});

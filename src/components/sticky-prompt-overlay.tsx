@@ -14,8 +14,6 @@ export interface StickyPromptCandidate
 const STICKY_PROMPT_LINE_OFFSET = 24;
 /** Upstream `Kw`: within 8px of the bottom, nothing shows. */
 const STICKY_PROMPT_BOTTOM_SLACK = 8;
-/** Upstream `Hw`, written on the overlay host for chips and sticky bars that sit below the bubble. */
-const STICKY_PROMPT_END_VAR = "--epitaxy-sticky-prompt-end";
 
 /** Upstream `F_`: the first element whose bottom passes the line, else the last one. */
 function firstPastLine(elements: readonly Element[], line: number): Element | undefined
@@ -100,7 +98,6 @@ export function StickyPromptOverlay({
 	candidatesRef.current = candidates;
 	const getScrollerRef = useRef(getScroller);
 	getScrollerRef.current = getScroller;
-	const overlayRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() =>
 	{
@@ -142,29 +139,6 @@ export function StickyPromptOverlay({
 	}, [scrollKey, candidates.length]);
 
 	const shown = shownKey === null ? undefined : candidates.find((candidate) => candidate.key === shownKey);
-	const visible = shown !== undefined;
-
-	// Upstream `Uw`: while shown, the overlay's bottom edge is published on its host.
-	useEffect(() =>
-	{
-		const overlay = overlayRef.current;
-		const host = overlay?.closest<HTMLElement>("[data-transcript-overlay-host]") ?? overlay?.parentElement;
-		if (!visible || !overlay || !host) return undefined;
-		const write = () =>
-		{
-			const end = `${overlay.getBoundingClientRect().bottom - host.getBoundingClientRect().top}px`;
-			if (host.style.getPropertyValue(STICKY_PROMPT_END_VAR) !== end)
-				host.style.setProperty(STICKY_PROMPT_END_VAR, end);
-		};
-		write();
-		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(write);
-		observer?.observe(overlay);
-		return () =>
-		{
-			observer?.disconnect();
-			host.style.removeProperty(STICKY_PROMPT_END_VAR);
-		};
-	}, [visible]);
 
 	if (shown === undefined) return null;
 
@@ -176,11 +150,7 @@ export function StickyPromptOverlay({
 	};
 
 	return (
-		<div
-			ref={overlayRef}
-			className="absolute top-0 inset-x-0 z-[12] pointer-events-none draggable-none"
-			onWheel={onWheel}
-		>
+		<div className="absolute top-0 inset-x-0 z-[12] pointer-events-none draggable-none" onWheel={onWheel}>
 			<div className={`epitaxy-transcript-typography ${CHAT_LIST_COLUMN_CLASS} flex justify-start`}>
 				<button
 					type="button"
