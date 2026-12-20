@@ -643,7 +643,9 @@ function TipActionButtons({actions, handlers}: {actions: readonly TipAction[]; h
 
 /**
  * Upstream's `gm`: each recommendation's share with its title and detail, then the buttons of every action they
- * offer. The Fix button is left out: its copy (5zdm84/17etl4h/eftoxh) is unresolved.
+ * offer. The window's `fix` prompt is ready, but upstream draws its Fix button and prompt panel only when the intl
+ * catalog holds 5zdm84, and the live 13,434-key catalog held none of 5zdm84/17etl4h/eftoxh on 2026-12-20, so Fix stays
+ * hidden here too.
  */
 function Recommendations({
 	recommendations,

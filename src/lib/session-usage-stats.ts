@@ -78,9 +78,23 @@ const PeriodRecommendationSchema = z.strictObject(
 );
 export type PeriodRecommendation = z.infer<typeof PeriodRecommendationSchema>;
 
+/**
+ * The CLI's per-window `fix`: the keys of the recommendations a prompt can fix, and that prompt, numbered when it
+ * covers more than one. Upstream's card puts it behind its Fix button.
+ */
+const PeriodFixSchema = z.strictObject(
+	{
+		keys: z.array(z.string()),
+		prompt: z.string(),
+	},
+);
+export type PeriodFix = z.infer<typeof PeriodFixSchema>;
+
 const PeriodUsageWindowSchema = z.strictObject(
 	{
 		requestCount: z.number(),
+		/** Distinct sessions with a request in the window. */
+		sessionCount: z.number(),
 		/** Each behaviour's share of the window's cost; the measures overlap, so they need not sum to 100. */
 		behaviors: z.array(
 			z.strictObject(
@@ -96,6 +110,10 @@ const PeriodUsageWindowSchema = z.strictObject(
 		mcpServers: z.array(AttributionRowSchema),
 		/** Largest first, at most five; empty for an empty window. */
 		recommendations: z.array(PeriodRecommendationSchema),
+		/** Absent when no recommendation has a prompt. */
+		fix: PeriodFixSchema.optional(),
+		/** Each plain `claude-…` model's share of the window's cost. */
+		models: z.array(AttributionRowSchema),
 	},
 );
 export type PeriodUsageWindow = z.infer<typeof PeriodUsageWindowSchema>;

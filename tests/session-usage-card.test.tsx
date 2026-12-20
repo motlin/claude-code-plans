@@ -102,12 +102,14 @@ function emptyWindow(requestCount: number): PeriodUsageWindow
 {
 	return {
 		requestCount,
+		sessionCount: requestCount === 0 ? 0 : 1,
 		behaviors: [],
 		agents: [],
 		skills: [],
 		plugins: [],
 		mcpServers: [],
 		recommendations: [],
+		models: [],
 	};
 }
 
@@ -1000,6 +1002,7 @@ describe("SessionUsageCard attribution", () =>
 		day:
 		{
 			requestCount: 10,
+			sessionCount: 3,
 			behaviors: [
 				{
 					key: "subagent_heavy",
@@ -1034,17 +1037,14 @@ describe("SessionUsageCard attribution", () =>
 			],
 			mcpServers: [],
 			recommendations: [],
+			models: [
+				{
+					name: "claude-opus-5-5",
+					pct: 100,
+				},
+			],
 		},
-		week:
-		{
-			requestCount: 0,
-			behaviors: [],
-			agents: [],
-			skills: [],
-			plugins: [],
-			mcpServers: [],
-			recommendations: [],
-		},
+		week: emptyWindow(0),
 	};
 
 	async function pick(trigger: string, item: string): Promise<void>
@@ -1306,6 +1306,12 @@ describe("SessionUsageCard attribution", () =>
 								title: 'Check which model "Explore" subagents use',
 							},
 						],
+						// Upstream draws Fix only when its intl catalog holds 5zdm84, which the live one lacks.
+						fix:
+						{
+							keys: ["agent"],
+							prompt: "Fix what /usage flagged.",
+						},
 					},
 					week:
 					{
