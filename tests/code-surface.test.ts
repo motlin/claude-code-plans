@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vite-plus/test";
 
-import {codeSurfaceStyle, paneGroundClass} from "../src/components/panes/code-surface";
+import {codeSurfaceStyle} from "../src/components/panes/code-surface";
 import {PaneKindSchema} from "../src/lib/pane-layout";
 
 const PANE_GROUND =
@@ -18,25 +18,23 @@ const CODE_SURFACE =
 
 describe("codeSurfaceStyle", () =>
 {
-	it("grounds upstream's code-surface tiles (file, diff, terminal) on surface-1 under the code theme and publishes it as the transcript surface", () =>
+	it("paints the code theme over upstream's code-surface tiles (file, diff, terminal) and publishes it as the transcript surface", () =>
 	{
 		expect(
-			Object.fromEntries(
-				PaneKindSchema.options.map((kind) => [kind, [paneGroundClass(kind), codeSurfaceStyle(kind) ?? null]]),
-			),
+			Object.fromEntries(PaneKindSchema.options.map((kind) => [kind, codeSurfaceStyle(kind) ?? null])),
 		).toStrictEqual(
 			{
-				files: ["bg-surface-1", CODE_SURFACE],
-				links: ["bg-surface-2", null],
-				changes: ["bg-surface-1", CODE_SURFACE],
-				terminal: ["bg-surface-1", CODE_SURFACE],
-				"background-tasks": ["bg-surface-2", null],
-				plan: ["bg-surface-2", null],
-				artifacts: ["bg-surface-2", null],
-				subagents: ["bg-surface-2", null],
-				"side-chat": ["bg-surface-2", null],
-				"session-details": ["bg-surface-2", null],
-				launcher: ["bg-surface-2", null],
+				files: CODE_SURFACE,
+				links: null,
+				changes: CODE_SURFACE,
+				terminal: CODE_SURFACE,
+				"background-tasks": null,
+				plan: null,
+				artifacts: null,
+				subagents: null,
+				"side-chat": null,
+				"session-details": null,
+				launcher: null,
 			},
 		);
 	});

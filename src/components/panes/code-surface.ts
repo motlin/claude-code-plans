@@ -25,12 +25,6 @@ const CODE_SURFACE_STYLE =
 	"--scroll-fade-strip-color": PANE_GROUND,
 } as const satisfies CSSProperties & Record<`--${string}`, string>;
 
-/** The pane shell's surface class: upstream's code-surface tiles sit on surface-1, the rest on surface-2. */
-export function paneGroundClass(kind: PaneKind): "bg-surface-1" | "bg-surface-2"
-{
-	return CODE_SURFACE_KINDS.has(kind) ? "bg-surface-1" : "bg-surface-2";
-}
-
 /**
  * The code-surface style for `kind`, followed by the loaded code-theme vars (upstream c4db265df's order: the
  * codeSurface pair, then the theme's `--code-theme-*` block), so `--code-theme-bg` resolves on the tile itself.

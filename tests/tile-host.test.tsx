@@ -337,11 +337,13 @@ describe("TileHost", () =>
 		});
 		const surfaces = (body: string) => (
 		{
+			surface1: screen.getByText(body).closest("[data-pane-root]")!.classList.contains("bg-surface-1"),
 			transcriptSurface: tileStyle(body).getPropertyValue("--epitaxy-transcript-surface"),
 			codeThemeBg: tileStyle(body).getPropertyValue("--code-theme-bg"),
 		});
 		const codeSurface =
 		{
+			surface1: true,
 			transcriptSurface: "var(--code-theme-bg)",
 			codeThemeBg: "light-dark(#ffffff, #191919)",
 		};
@@ -356,6 +358,7 @@ describe("TileHost", () =>
 			{
 				plan:
 				{
+					surface1: true,
 					transcriptSurface: "",
 					codeThemeBg: "",
 				},
