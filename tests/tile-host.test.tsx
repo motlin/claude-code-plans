@@ -5693,7 +5693,7 @@ describe("TileHost wide title row (upstream shared-20 pv7 / xk Fp, cc43287c9 tFe
 				chat: "0px",
 				plan: "var(--wide-title-row-h)",
 				files: undefined,
-				rowClass: "absolute inset-x-0 top-0 px-2",
+				rowClass: "@container/lifted-start-row absolute inset-x-0 top-0 px-2",
 				rowZ: "2",
 			},
 		);

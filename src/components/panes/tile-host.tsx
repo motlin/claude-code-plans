@@ -2427,7 +2427,8 @@ export function TileHost({
 					>
 						<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
 						{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
-					    shift itself for the trail's code-clear-of-overlay rule. */}
+					    shift itself for the trail's code-clear-of-overlay rule, and is the lifted-start-row container under
+					    which the trail drops its start pad at 12rem. */}
 						{wideVariant !== null && (
 							<div
 								ref={setRowEl}
@@ -2438,7 +2439,7 @@ export function TileHost({
 										{
 											"data-pane-overlay": "",
 										})}
-								className="absolute inset-x-0 top-0 px-2"
+								className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
 								style={wideRowStyle(hidden.has("chat"), drawn)}
 								inert={hidden.has("chat")}
 							/>

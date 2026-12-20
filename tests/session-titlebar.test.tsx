@@ -488,8 +488,23 @@ afterEach(() =>
 
 describe("SessionTitlebar layout", () =>
 {
-	it("moves the trail's end in by an unprompted pane overlay's reserve with upstream's code-clear-of-overlay class", async () =>
+	it("gives the trail upstream's class tokens, code-clear-of-overlay moving its end in by a pane overlay's reserve", async () =>
 	{
+		// Upstream shared-62 trail class (titlebar-trailing-buttons-2026-12-19-live.txt), in its order.
+		const UPSTREAM_TRAIL_TOKENS = [
+			"relative",
+			"z-[1]",
+			"epitaxy-titlebar-end",
+			"ms-auto",
+			"flex",
+			"shrink-0",
+			"items-center",
+			"gap-1",
+			"ps-[24px]",
+			"code-clear-of-overlay",
+			"@max-[12rem]/lifted-start-row:ps-0",
+			"draggable-none",
+		];
 		const titlebar = await renderTitlebar(
 			fullDetail,
 			{
@@ -501,14 +516,14 @@ describe("SessionTitlebar layout", () =>
 
 		expect(
 			{
-				upstream: ["code-clear-of-overlay", "ms-auto", "ps-[24px]"].filter((token) => tokens.includes(token)),
+				upstream: UPSTREAM_TRAIL_TOKENS.filter((token) => tokens.includes(token)),
 				legacy: tokens.filter(
 					(token) => token.includes("data-pane-overlay") || token === "ml-auto" || token === "pl-6",
 				),
 			},
 		).toStrictEqual(
 			{
-				upstream: ["code-clear-of-overlay", "ms-auto", "ps-[24px]"],
+				upstream: UPSTREAM_TRAIL_TOKENS,
 				legacy: [],
 			},
 		);

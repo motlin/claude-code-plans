@@ -755,9 +755,11 @@ export function SessionTitlebar({
 						</span>
 					</div>
 				</div>
+				{/* Upstream shared-62's trail class; epitaxy-titlebar-end and draggable-none only carry desktop app-region rules
+				    upstream, so they are markers here. The lifted row is the lifted-start-row container. */}
 				<div
 					data-titlebar-trail=""
-					className={`relative ms-auto flex shrink-0 items-center gap-1 ps-[24px] text-secondary code-clear-of-overlay ${panels ? `${CONTROL_ROW_CLASS} ${SESSION_TRAIL_END_CLASS}` : ""}`}
+					className={`relative z-[1] epitaxy-titlebar-end ms-auto flex shrink-0 items-center gap-1 ps-[24px] code-clear-of-overlay @max-[12rem]/lifted-start-row:ps-0 draggable-none text-secondary ${panels ? `${CONTROL_ROW_CLASS} ${SESSION_TRAIL_END_CLASS}` : ""}`}
 				>
 					{paneToggles}
 				</div>
