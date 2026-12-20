@@ -174,7 +174,7 @@ function send(textarea: HTMLTextAreaElement, text: string)
 
 function toastTitles(): string[]
 {
-	return [...document.querySelectorAll("[data-toast]")].map((toast) => toast.textContent);
+	return [...document.querySelectorAll("[data-toast]:not([data-ending-style])")].map((toast) => toast.textContent);
 }
 
 describe("/plan in the session composer", () =>

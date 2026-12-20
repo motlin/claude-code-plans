@@ -3236,7 +3236,7 @@ describe("HomeComposer", () =>
 								name: "Notifications",
 							},
 						)
-						.querySelectorAll("[data-toast]"),
+						.querySelectorAll("[data-toast]:not([data-ending-style])"),
 					(toast) => toast.textContent,
 				);
 			}

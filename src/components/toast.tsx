@@ -14,6 +14,7 @@ import
 
 import {useIsMac} from "../hooks/use-is-mac";
 import {useFizzyLake} from "../lib/fizzy-lake";
+import {isMotionReduced} from "../lib/reduced-motion";
 import {SESSION_UNDO} from "../lib/session-undo";
 import {toAriaKeyShortcuts} from "../lib/shortcuts/format";
 import {isEditableTarget} from "../lib/shortcuts/match";
@@ -29,6 +30,23 @@ interface ToastEntry extends ToastOptions
 	count: number;
 	/** Bumped on each repeat so the open toast restarts its timer. */
 	repeat: number;
+	/** Set once a same-key toast replaced this one: its deck depth, frozen for the exit transition. */
+	endingDepth?: number;
+}
+
+/** Upstream's Base UI exit: a replaced card fades and lifts 4px over 200ms before it unmounts. */
+const EXIT_MS = 200;
+const EXIT_LIFT_PX = 4;
+const EXIT_STYLE: CSSProperties =
+{
+	transitionProperty: "transform, opacity",
+	transitionDuration: `${EXIT_MS}ms`,
+	transitionTimingFunction: "cubic-bezier(0.165, 0.84, 0.44, 1), cubic-bezier(0.1, 1.18, 0, 1)",
+};
+
+function isLive(entry: ToastEntry): boolean
+{
+	return entry.endingDepth === undefined;
 }
 
 /** Upstream's ErrorsProvider keeps info and success toasts up 6.5s when the caller passes no timeout. */
@@ -222,7 +240,9 @@ export function ToastProvider({
 			const viewportRegion = root.parentElement;
 			if (viewportRegion?.contains(document.activeElement) === true)
 			{
-				const roots = [...viewportRegion.children].filter((el) => el.hasAttribute("data-toast"));
+				const roots = [...viewportRegion.children].filter(
+					(el) => el.hasAttribute("data-toast") && !el.hasAttribute("data-ending-style"),
+				);
 				const index = roots.indexOf(root);
 				const next = roots[index + 1] ?? roots[index - 1];
 				if (next instanceof HTMLElement) next.focus();
@@ -242,9 +262,23 @@ export function ToastProvider({
 			if (options.uniqueKey !== undefined)
 			{
 				// Upstream `ta`: close the same-key card (its action never runs) and add a new one at the front.
+				// The closed card stays mounted with data-ending-style for its exit unless motion is reduced.
 				nextId.current += 1;
+				const replaced = (entry: ToastEntry) => isLive(entry) && entry.uniqueKey === options.uniqueKey;
+				const liveNewestFirst = current.filter(isLive).toReversed();
+				const kept = isMotionReduced()
+					? current.filter((entry) => !replaced(entry))
+					: current.map((entry) =>
+							replaced(entry)
+								?
+									{
+										...entry,
+										endingDepth: liveNewestFirst.indexOf(entry),
+									}
+								: entry,
+						);
 				return [
-					...current.filter((entry) => entry.uniqueKey !== options.uniqueKey),
+					...kept,
 					{
 						...options,
 						id: nextId.current,
@@ -253,7 +287,7 @@ export function ToastProvider({
 					},
 				];
 			}
-			const open = current.find((entry) => sameToast(entry, options));
+			const open = current.find((entry) => isLive(entry) && sameToast(entry, options));
 			if (open !== undefined)
 			{
 				return current.map((entry) =>
@@ -295,10 +329,11 @@ export function ToastProvider({
 	}, []);
 
 	const newestFirst = toasts.toReversed();
-	const frontHeight = useFrontHeight(region, newestFirst[0]?.id);
+	const live = newestFirst.filter(isLive);
+	const frontHeight = useFrontHeight(region, live[0]?.id);
 	const expanded = hovered || regionFocused;
 	const paused = expanded || !windowFocused;
-	const dangers = newestFirst.filter((t) => VARIANT_OF[t.kind] === "danger");
+	const dangers = live.filter((t) => VARIANT_OF[t.kind] === "danger");
 	return (
 		<ToastContext.Provider value={toast}>
 			{children}
@@ -324,7 +359,7 @@ export function ToastProvider({
 					aria-atomic={false}
 					aria-relevant="additions text"
 					aria-label="Notifications"
-					{...(toasts.length > 0
+					{...(live.length > 0
 						?
 							{
 								"data-focus-region": "notifications",
@@ -368,11 +403,11 @@ export function ToastProvider({
 						}
 					}}
 				>
-					{newestFirst.map((t, depth) => (
+					{newestFirst.map((t) => (
 						<ToastItem
 							key={t.id}
 							entry={t}
-							depth={depth}
+							depth={t.endingDepth ?? live.indexOf(t)}
 							paused={paused}
 							expanded={expanded}
 							regionFocused={regionFocused}
@@ -460,7 +495,7 @@ function ToastIcon({variant, fizzyColor}: {variant: ToastVariant; fizzyColor: bo
 
 /** Upstream `wS("popover")`: the card outlines itself in CanvasText under forced colors. */
 const CARD_CLASS =
-	"absolute right-0 bottom-0 flex w-full origin-bottom items-start gap-2 rounded-card forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] px-4 py-3 text-body transition-transform duration-200 ease-out motion-safe:animate-[toast-in_150ms_ease-out]";
+	"absolute right-0 bottom-0 flex w-full origin-bottom items-start gap-2 rounded-card forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] px-4 py-3 text-body transition-transform duration-200 ease-out motion-safe:animate-[toast-in_150ms_ease-out] data-[ending-style]:opacity-0 motion-reduce:transition-none";
 
 function ToastItem({
 	entry,
@@ -499,9 +534,24 @@ function ToastItem({
 	const duration = durationFor(entry);
 	const remaining = useRef(duration);
 	const appliedRepeat = useRef(repeat);
+	const ending = entry.endingDepth !== undefined;
 
 	useEffect(() =>
 	{
+		if (!ending) return undefined;
+		const timer = setTimeout(() =>
+		{
+			onDismiss(id);
+		}, EXIT_MS);
+		return () =>
+		{
+			clearTimeout(timer);
+		};
+	}, [ending, id, onDismiss]);
+
+	useEffect(() =>
+	{
+		if (ending) return undefined;
 		// A repeat keeps the toast up at least REPEAT_MIN_MS from now; the cleanup already took off the elapsed time.
 		if (repeat !== appliedRepeat.current)
 		{
@@ -520,7 +570,7 @@ function ToastItem({
 			clearTimeout(timer);
 			if (remaining.current !== null) remaining.current -= Date.now() - startedAt;
 		};
-	}, [paused, id, onDismiss, repeat, onCloseOption]);
+	}, [ending, paused, id, onDismiss, repeat, onCloseOption]);
 
 	const close = () =>
 	{
@@ -542,16 +592,20 @@ function ToastItem({
 			data-kind={kind}
 			data-type={variant}
 			data-behind={behind ? "" : undefined}
+			data-front={depth === 0 && !ending ? "" : undefined}
+			data-ending-style={ending ? "" : undefined}
+			inert={ending}
 			data-expanded={expanded ? "" : undefined}
 			role={variant === "danger" ? "alertdialog" : "dialog"}
 			tabIndex={0}
 			aria-modal={false}
 			aria-labelledby={titleId}
 			aria-describedby={description === undefined ? undefined : descriptionId}
-			aria-hidden={variant === "danger" && !regionFocused ? true : undefined}
+			aria-hidden={ending || (variant === "danger" && !regionFocused) ? true : undefined}
 			style={
 			{
-				transform: `translateY(${depth * -DECK_OFFSET_PX}px) scale(${1 - depth * DECK_SCALE_STEP})`,
+				...(ending && EXIT_STYLE),
+				transform: `translateY(${depth * -DECK_OFFSET_PX - (ending ? EXIT_LIFT_PX : 0)}px) scale(${1 - depth * DECK_SCALE_STEP})`,
 				zIndex: 100 - depth,
 			}}
 			className={`${CARD_CLASS} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}

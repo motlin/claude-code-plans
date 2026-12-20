@@ -61,7 +61,7 @@ function dismissButton(): HTMLButtonElement
 /** Toast titles in DOM order (newest first, as upstream's Base UI viewport). */
 function toastTexts(): string[]
 {
-	return Array.from(notifications().querySelectorAll("[data-toast]")).map(
+	return Array.from(notifications().querySelectorAll("[data-toast]:not([data-ending-style])")).map(
 		(el) => el.querySelector("[data-toast-message]")?.textContent ?? "",
 	);
 }
@@ -1869,7 +1869,7 @@ function typedToasts():
 	title: string;
 }[]
 {
-	return Array.from(notifications().querySelectorAll("[data-toast]")).map((el) => (
+	return Array.from(notifications().querySelectorAll("[data-toast]:not([data-ending-style])")).map((el) => (
 	{
 		type: el.getAttribute("data-type"),
 		title: el.querySelector("[data-toast-message]")?.textContent ?? "",
@@ -1898,7 +1898,7 @@ describe("ToastProvider uniqueKey", () =>
 		expect(
 			{
 				texts: toastTexts(),
-				count: document.querySelectorAll("[data-toast]").length,
+				count: document.querySelectorAll("[data-toast]:not([data-ending-style])").length,
 			},
 		).toStrictEqual(
 			{
@@ -1906,6 +1906,113 @@ describe("ToastProvider uniqueKey", () =>
 				count: 1,
 			},
 		);
+	});
+
+	it("keeps the replaced card mounted with data-ending-style for upstream's 200ms exit", () =>
+	{
+		const fire = renderTriggers([
+			{
+				kind: "success",
+				message: "Fast mode is already on.",
+				uniqueKey: "epitaxy-fast-command-notice",
+			},
+			{
+				kind: "success",
+				message: "Fast mode is on.",
+				uniqueKey: "epitaxy-fast-command-notice",
+			},
+		]);
+		fire(0);
+		const old = document.querySelector("[data-toast]");
+		fire(1);
+		const live = Array.from(document.querySelectorAll("[data-toast]:not([data-ending-style])"));
+
+		expect(
+			{
+				oldConnected: old?.isConnected,
+				oldEnding: old?.hasAttribute("data-ending-style"),
+				oldFront: old?.hasAttribute("data-front"),
+				oldTransform: old instanceof HTMLElement ? old.style.transform : null,
+				live: live.map((el) => (
+				{
+					text: el.querySelector("[data-toast-message]")?.textContent,
+					front: el.hasAttribute("data-front"),
+				})),
+			},
+		).toStrictEqual(
+			{
+				oldConnected: true,
+				oldEnding: true,
+				oldFront: false,
+				oldTransform: "translateY(-4px) scale(1)",
+				live: [
+					{
+						text: "Fast mode is on.",
+						front: true,
+					},
+				],
+			},
+		);
+		act(() =>
+		{
+			vi.advanceTimersByTime(200);
+		});
+		expect(
+			{
+				oldConnected: old?.isConnected,
+				count: document.querySelectorAll("[data-toast]").length,
+			},
+		).toStrictEqual(
+			{
+				oldConnected: false,
+				count: 1,
+			},
+		);
+	});
+
+	it("removes the replaced card at once under reduced motion", () =>
+	{
+		vi.stubGlobal("matchMedia", (query: string) => (
+		{
+			matches: query === "(prefers-reduced-motion: reduce)",
+			media: query,
+			addEventListener: () => undefined,
+			removeEventListener: () => undefined,
+		}));
+		try
+		{
+			const fire = renderTriggers([
+				{
+					kind: "success",
+					message: "First",
+					uniqueKey: "r",
+				},
+				{
+					kind: "success",
+					message: "Second",
+					uniqueKey: "r",
+				},
+			]);
+			fire(0);
+			const old = document.querySelector("[data-toast]");
+			fire(1);
+
+			expect(
+				{
+					oldConnected: old?.isConnected,
+					count: document.querySelectorAll("[data-toast]").length,
+				},
+			).toStrictEqual(
+				{
+					oldConnected: false,
+					count: 1,
+				},
+			);
+		}
+		finally
+		{
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it("re-enters a same-key, same-text toast as a new node with a fresh timer and no (×2)", () =>
@@ -2059,7 +2166,9 @@ describe("ToastProvider uniqueKey", () =>
 		expect(
 			{
 				calls: onAction.mock.calls.length,
-				undo: Array.from(notifications().querySelectorAll("button")).some((b) => b.textContent === "Undo"),
+				undo: Array.from(notifications().querySelectorAll("[data-toast]:not([data-ending-style]) button")).some(
+					(b) => b.textContent === "Undo",
+				),
 				texts: toastTexts(),
 			},
 		).toStrictEqual(
