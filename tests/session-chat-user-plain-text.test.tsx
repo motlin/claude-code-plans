@@ -714,7 +714,7 @@ const STRIP =
 	tag: "DIV",
 	"data-user-trailing": "",
 	"data-reserves-actions-gap": "",
-	class: "flex w-full flex-col gap-5 compact:gap-4 print:block print:[&>:where(:not(:first-child))]:!mt-5 compact:print:[&>:where(:not(:first-child))]:!mt-4 empty:hidden [&>*]:!my-0 items-end",
+	class: "flex w-full flex-col gap-5 print:block print:[&>:where(:not(:first-child))]:!mt-5 empty:hidden [&>*]:!my-0 items-end",
 };
 
 /** Upstream's user Copy toolbar and its Copy button, by their test ids. */

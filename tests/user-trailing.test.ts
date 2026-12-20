@@ -26,13 +26,13 @@ describe("user trailing strip constants (upstream shared-60/shared-80, verbatim)
 		).toStrictEqual(
 			{
 				USER_TRAILING_CLASS:
-					"flex w-full flex-col gap-5 compact:gap-4 print:block print:[&>:where(:not(:first-child))]:!mt-5 compact:print:[&>:where(:not(:first-child))]:!mt-4 empty:hidden [&>*]:!my-0",
+					"flex w-full flex-col gap-5 print:block print:[&>:where(:not(:first-child))]:!mt-5 empty:hidden [&>*]:!my-0",
 				USER_TRAILING_SIDE_CLASS:
 				{
 					end: "items-end",
 					start: "items-start",
 				},
-				USER_TRAILING_AFTER_FRAME_CLASS: "mt-5 compact:mt-4",
+				USER_TRAILING_AFTER_FRAME_CLASS: "mt-5",
 				RESERVES_ACTIONS_GAP_ATTR: "data-reserves-actions-gap",
 				CODE_RESERVES_ACTIONS_GAP: "prompts",
 			},

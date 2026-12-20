@@ -6,7 +6,7 @@
 
 /** Upstream's strip class, copied verbatim; the side class and optional after-frame margin follow it. */
 export const USER_TRAILING_CLASS =
-	"flex w-full flex-col gap-5 compact:gap-4 print:block print:[&>:where(:not(:first-child))]:!mt-5 compact:print:[&>:where(:not(:first-child))]:!mt-4 empty:hidden [&>*]:!my-0";
+	"flex w-full flex-col gap-5 print:block print:[&>:where(:not(:first-child))]:!mt-5 empty:hidden [&>*]:!my-0";
 
 /** Upstream `uT`: `start` only for `authorLayout` "other" authors, which Code never has. */
 export const USER_TRAILING_SIDE_CLASS =
@@ -16,7 +16,7 @@ export const USER_TRAILING_SIDE_CLASS =
 } as const;
 
 /** Appended to the strip when the user frame above it renders tiles, a bubble, a failed footer or actions. */
-export const USER_TRAILING_AFTER_FRAME_CLASS = "mt-5 compact:mt-4";
+export const USER_TRAILING_AFTER_FRAME_CLASS = "mt-5";
 
 /** Upstream shared-60 `py`. */
 export const RESERVES_ACTIONS_GAP_ATTR = "data-reserves-actions-gap";
