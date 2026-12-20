@@ -4321,6 +4321,19 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 				},
 			),
 			{
+				type: "user",
+				...baseFields,
+				message:
+				{
+					role: "user",
+					content: "Permission for this action was denied.",
+				},
+				toolRefusal:
+				{
+					only_names_call: true,
+				},
+			},
+			{
 				type: "api-request-route",
 				provider: "anthropic",
 				credential: "login",
