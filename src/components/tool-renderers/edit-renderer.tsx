@@ -4,7 +4,14 @@ import type {ToolRendererProps} from "./types";
 import {InlineDiff} from "./inline-diff";
 import {CopyButton, PolicyDenialReason, TruncatedFilePathHeader} from "./shared";
 import {editDiffEntries} from "../../lib/session-utils";
-import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import
+{
+	TOOL_CODE_REGION,
+	TOOL_CODE_REGION_CLASSES,
+	TOOL_OUTPUT_CLAMP,
+	TOOL_OUTPUT_MASK,
+	TOOL_OUTPUT_REGION,
+} from "./tool-output-region";
 
 export function EditRenderer({toolCall}: ToolRendererProps)
 {
@@ -51,7 +58,11 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 				<CopyButton text={joined.newStr || joined.oldStr} />
 			</div>
 
-			<div {...TOOL_OUTPUT_REGION} className={`${TOOL_OUTPUT_CLAMP} text-code`} style={TOOL_OUTPUT_MASK}>
+			<div
+				{...TOOL_CODE_REGION}
+				className={`${TOOL_OUTPUT_CLAMP} ${TOOL_CODE_REGION_CLASSES} text-code`}
+				style={TOOL_OUTPUT_MASK}
+			>
 				<InlineDiff
 					filePath={filePath}
 					oldStr={joined.oldStr}

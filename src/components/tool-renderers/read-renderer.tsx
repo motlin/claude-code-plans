@@ -6,7 +6,14 @@ import {useHighlightedLines} from "../../hooks/use-shiki";
 import type {ToolRendererProps} from "./types";
 import {CopyButton, PolicyDenialReason, SecretRevealButton, TruncatedFilePathHeader} from "./shared";
 import {useSecretReveal} from "./use-secret-reveal";
-import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import
+{
+	TOOL_CODE_REGION,
+	TOOL_CODE_REGION_CLASSES,
+	TOOL_OUTPUT_CLAMP,
+	TOOL_OUTPUT_MASK,
+	TOOL_OUTPUT_REGION,
+} from "./tool-output-region";
 
 interface ParsedLine
 {
@@ -115,8 +122,8 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 			{/* Body: syntax-highlighted code on the card background, capped at 400px */}
 			{result && (
 				<pre
-					{...TOOL_OUTPUT_REGION}
-					className={`m-0 ${TOOL_OUTPUT_CLAMP} font-mono text-code text-primary`}
+					{...TOOL_CODE_REGION}
+					className={`m-0 ${TOOL_OUTPUT_CLAMP} ${TOOL_CODE_REGION_CLASSES} font-mono text-code text-primary`}
 					style={TOOL_OUTPUT_MASK}
 				>
 					<code

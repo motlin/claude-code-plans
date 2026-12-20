@@ -194,7 +194,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			},
 		).toStrictEqual(
 			{
-				classNames: [`m-0 ${MASKED_CAP} font-mono text-code text-primary`],
+				classNames: [`m-0 ${MASKED_CAP} isolate scroll-pb-10 font-mono text-code text-primary`],
 				renderedLines: 60,
 				expandButtons: 1,
 			},
@@ -215,7 +215,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} text-code`]);
+		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} isolate scroll-pb-10 text-code`]);
 	});
 
 	it("caps the Write error body when the write failed", () =>
@@ -256,7 +256,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} text-code`]);
+		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} isolate scroll-pb-10 text-code`]);
 	});
 
 	it("caps the Edit error body when the edit failed", () =>

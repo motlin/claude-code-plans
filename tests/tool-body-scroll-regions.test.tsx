@@ -156,6 +156,7 @@ interface Region
 	text: string | null;
 	/** Upstream `X`'s scroll fade: its mask classes plus the overflow-gated inline mask. */
 	masked: boolean;
+	isolated: boolean;
 }
 
 function regions(container: HTMLElement): Region[]
@@ -166,6 +167,7 @@ function regions(container: HTMLElement): Region[]
 		tabIndex: element.tabIndex,
 		text: element.textContent,
 		masked: element.classList.contains("scroll-fade-y") && element.style.maskImage !== "",
+		isolated: element.classList.contains("isolate") && element.classList.contains("scroll-pb-10"),
 	}));
 }
 
@@ -192,12 +194,14 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 					tabIndex: 0,
 					text: "skill: alice-skill",
 					masked: true,
+					isolated: false,
 				},
 				{
 					label: "Tool output",
 					tabIndex: 0,
 					text: "Launching skill",
 					masked: true,
+					isolated: false,
 				},
 			]);
 		});
@@ -244,12 +248,13 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 					tabIndex: 0,
 					text: "alice.ts",
 					masked: true,
+					isolated: false,
 				},
 			]);
 		});
 	});
 
-	it("names the Bash, Read, Write and terminal output scrollers 'Tool output'", () =>
+	it("names the Bash and terminal output scrollers 'Tool output' and the Read, Write and Edit code cards 'Code'", () =>
 	{
 		const bash = regions(
 			render(
@@ -416,14 +421,16 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 						tabIndex: 0,
 						text: "alice.ts",
 						masked: true,
+						isolated: false,
 					},
 				],
 				read: [
 					{
-						label: "Tool output",
+						label: "Code",
 						tabIndex: 0,
 						text: "1const alice = 1;",
 						masked: true,
+						isolated: true,
 					},
 				],
 				readError: [
@@ -432,14 +439,16 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 						tabIndex: 0,
 						text: "ENOENT",
 						masked: true,
+						isolated: false,
 					},
 				],
 				write: [
 					{
-						label: "Tool output",
+						label: "Code",
 						tabIndex: 0,
 						text: "",
 						masked: true,
+						isolated: true,
 					},
 				],
 				writeNoContent: [
@@ -448,20 +457,23 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 						tabIndex: 0,
 						text: "File created",
 						masked: true,
+						isolated: false,
 					},
 				],
 				writeError: [
 					{
-						label: "Tool output",
+						label: "Code",
 						tabIndex: 0,
 						text: "",
 						masked: true,
+						isolated: true,
 					},
 					{
 						label: "Tool output",
 						tabIndex: 0,
 						text: "EACCES",
 						masked: true,
+						isolated: false,
 					},
 				],
 				terminal: [
@@ -470,20 +482,23 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 						tabIndex: 0,
 						text: "hello",
 						masked: true,
+						isolated: false,
 					},
 				],
 				edit: [
 					{
-						label: "Tool output",
+						label: "Code",
 						tabIndex: 0,
 						text: "",
 						masked: true,
+						isolated: true,
 					},
 					{
 						label: "Tool output",
 						tabIndex: 0,
 						text: "EACCES",
 						masked: true,
+						isolated: false,
 					},
 				],
 				editNoDiff: [
@@ -492,6 +507,7 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 						tabIndex: 0,
 						text: "No changes",
 						masked: true,
+						isolated: false,
 					},
 				],
 				failedDetails: [
@@ -500,6 +516,7 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 						tabIndex: 0,
 						text: "boomquery: alice",
 						masked: true,
+						isolated: false,
 					},
 				],
 			},

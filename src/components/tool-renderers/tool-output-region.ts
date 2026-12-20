@@ -9,6 +9,16 @@ export const TOOL_OUTPUT_REGION =
 	tabIndex: 0,
 } as const;
 
+/** Upstream code card `ct`'s region: `X` with slot 'code' and label 'Code' (Read body, Write and Edit diffs). */
+export const TOOL_CODE_REGION =
+{
+	...TOOL_OUTPUT_REGION,
+	"aria-label": "Code",
+} as const;
+
+/** Upstream `ct`'s extra region classes: its own stacking context and a 10-spacing bottom scroll padding. */
+export const TOOL_CODE_REGION_CLASSES = "isolate scroll-pb-10";
+
 /**
  * Upstream `X`'s mask classes, appended to any clamp it is given: the scroll fade on both edges, dropped while focused
  * or in forced colors, and `--fade-top` publishing the top fade's depth (0 until content scrolls under it) for sticky
