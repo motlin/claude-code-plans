@@ -67,6 +67,35 @@ export const SessionUsageStatsSchema = z.strictObject(
 );
 export type SessionUsageStats = z.infer<typeof SessionUsageStatsSchema>;
 
+const PeriodUsageWindowSchema = z.strictObject(
+	{
+		requestCount: z.number(),
+		/** Each behaviour's share of the window's cost; the measures overlap, so they need not sum to 100. */
+		behaviors: z.array(
+			z.strictObject(
+				{
+					key: z.string(),
+					pct: z.number(),
+				},
+			),
+		),
+		agents: z.array(AttributionRowSchema),
+		skills: z.array(AttributionRowSchema),
+		plugins: z.array(AttributionRowSchema),
+		mcpServers: z.array(AttributionRowSchema),
+	},
+);
+export type PeriodUsageWindow = z.infer<typeof PeriodUsageWindowSchema>;
+
+/** The `/usage` card's 24h and 7d scopes over this machine's transcripts (the CLI's `get_usage` windows). */
+export const PeriodUsageSchema = z.strictObject(
+	{
+		day: PeriodUsageWindowSchema,
+		week: PeriodUsageWindowSchema,
+	},
+);
+export type PeriodUsage = z.infer<typeof PeriodUsageSchema>;
+
 /** Upstream's empty stats (`x`). */
 export const EMPTY_SESSION_USAGE_STATS: SessionUsageStats =
 {

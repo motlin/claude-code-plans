@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionUsageCard, type SessionUsageCardProps} from "../src/components/session-usage-card";
 import {formatResetLabel} from "../src/lib/composer-state";
-import {EMPTY_SESSION_USAGE_STATS, type SessionUsageStats} from "../src/lib/session-usage-stats";
+import {EMPTY_SESSION_USAGE_STATS, type PeriodUsage, type SessionUsageStats} from "../src/lib/session-usage-stats";
 import type {UsageSummary} from "../src/lib/usage";
 
 const NOW = new Date("2026-11-06T12:00:00.000Z");
@@ -965,6 +965,276 @@ describe("SessionUsageCard attribution", () =>
 				subagentTip:
 					"Each subagent runs its own requests. Consider a cheaper model for simple subagents, or tighten their prompts.",
 				subagentButton: null,
+			},
+		);
+	});
+	const period: PeriodUsage =
+	{
+		day:
+		{
+			requestCount: 10,
+			behaviors: [
+				{
+					key: "subagent_heavy",
+					pct: 40,
+				},
+				{
+					key: "cache_miss",
+					pct: 12,
+				},
+				{
+					key: "long_context",
+					pct: 5,
+				},
+			],
+			agents: [
+				{
+					name: "Explore",
+					pct: 30,
+				},
+			],
+			skills: [
+				{
+					name: "review",
+					pct: 20,
+				},
+			],
+			plugins: [
+				{
+					name: "tools",
+					pct: 18,
+				},
+			],
+			mcpServers: [],
+		},
+		week:
+		{
+			requestCount: 0,
+			behaviors: [],
+			agents: [],
+			skills: [],
+			plugins: [],
+			mcpServers: [],
+		},
+	};
+
+	async function pick(trigger: string, item: string): Promise<void>
+	{
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: trigger,
+				},
+			),
+		);
+		await act(async () =>
+		{
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		fireEvent.click(
+			within(screen.getByRole("menu")).getByRole(
+				"menuitemradio",
+				{
+					name: item,
+				},
+			),
+		);
+		await act(async () =>
+		{
+			await vi.advanceTimersByTimeAsync(0);
+		});
+	}
+
+	function section(): string[]
+	{
+		const body = screen.getByText("What’s using your usage limits?").parentElement?.nextElementSibling;
+		return [...(body?.children ?? [])].map((child) => child.textContent);
+	}
+
+	function pickers(): (string | null)[]
+	{
+		return ["Contribution scope", "Filter sources by category"].map(
+			(name) =>
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				).textContent,
+		);
+	}
+
+	it("adds upstream's What's using header with scope and category pickers when period windows exist", async () =>
+	{
+		renderCard(
+			{
+				usage: NO_PLAN,
+				stats: seven,
+				period,
+			},
+		);
+		const header = screen.getByText("What’s using your usage limits?");
+		const headerClasses = [
+			header.parentElement?.parentElement?.className,
+			header.parentElement?.className,
+			header.className,
+			header.nextElementSibling?.className,
+		];
+		const session =
+		{
+			pickers: pickers(),
+			section: section(),
+		};
+		await pick("Filter sources by category", "MCP");
+		const mcp =
+		{
+			pickers: pickers(),
+			section: section(),
+		};
+		await pick("Contribution scope", "24h");
+		const behaviour = screen.getByText("40%").parentElement;
+		const day =
+		{
+			pickers: pickers(),
+			section: section(),
+			behaviour: [
+				behaviour?.parentElement?.className,
+				behaviour?.className,
+				behaviour?.firstElementChild?.className,
+			],
+		};
+		await pick("Filter sources by category", "Plugins");
+		const plugins =
+		{
+			pickers: pickers(),
+			section: section(),
+		};
+		await pick("Contribution scope", "7d");
+		const week =
+		{
+			pickers: pickers(),
+			section: section(),
+		};
+
+		expect(
+			{
+				headerClasses,
+				session,
+				mcp,
+				day,
+				plugins,
+				week,
+			},
+		).toStrictEqual(
+			{
+				headerClasses: [
+					"flex flex-col gap-1.25 text-footnote text-secondary",
+					"flex items-center justify-between gap-1.25",
+					"text-primary min-w-0",
+					"flex items-center gap-0.75 shrink-0",
+				],
+				session:
+				{
+					pickers: ["This session", "All"],
+					section: [
+						"githubMCPMCPShare 30%/reviewSkillSkillShare 20%ExploreSubagentSubagentShare 15%general-purposeSubagentSubagentShare 4%/planSkillSkillShare 3%Show 2 more",
+						"TipMCP tool results stay in context for the rest of the session. Compacting clears them, or you can turn off servers you don’t need.Open MCP servers",
+					],
+				},
+				mcp:
+				{
+					pickers: ["This session", "MCP"],
+					section: [
+						"githubShare 30%linearShare 2%slackShare 1%",
+						"TipMCP tool results stay in context for the rest of the session. Compacting clears them, or you can turn off servers you don’t need.Open MCP servers",
+					],
+				},
+				day:
+				{
+					pickers: ["24h", "All"],
+					section: [
+						"Last 24h · approximate, overlapping measures · this machine only, excludes claude.ai",
+						"40%came from subagent-heavy sessions12%hit a >100k-token cache miss",
+						"ExploreSubagentSubagentShare 30%/reviewSkillSkillShare 20%toolsPluginPluginShare 18%",
+						"TipEach subagent runs its own requests. Be deliberate about spawning them, and consider configuring a cheaper model for simpler subagents.",
+					],
+					behaviour: [
+						"flex flex-col gap-1",
+						"flex items-baseline gap-1 w-fit",
+						"min-w-11 shrink-0 whitespace-nowrap text-primary tabular-nums",
+					],
+				},
+				plugins:
+				{
+					pickers: ["24h", "Plugins"],
+					section: [
+						"Last 24h · approximate, overlapping measures · this machine only, excludes claude.ai",
+						"40%came from subagent-heavy sessions12%hit a >100k-token cache miss",
+						"toolsShare 18%",
+						"TipEach subagent runs its own requests. Be deliberate about spawning them, and consider configuring a cheaper model for simpler subagents.",
+					],
+				},
+				week:
+				{
+					pickers: ["7d", "All"],
+					section: [
+						"Last 7d · approximate, overlapping measures · this machine only, excludes claude.ai",
+						"No local activity in this window.",
+					],
+				},
+			},
+		);
+	});
+
+	it("opens on 24h when the session has no attribution, and says when nothing passes 10%", async () =>
+	{
+		renderCard(
+			{
+				usage: NO_PLAN,
+				stats: stats(
+					{
+						usage: tokens,
+					},
+				),
+				period:
+				{
+					...period,
+					week:
+					{
+						...period.week,
+						requestCount: 4,
+						behaviors: [
+							{
+								key: "cron",
+								pct: 9,
+							},
+						],
+					},
+				},
+			},
+		);
+		const day = pickers();
+		await pick("Contribution scope", "7d");
+		const week = section();
+		await pick("Contribution scope", "This session");
+
+		expect(
+			{
+				day,
+				week,
+				session: section(),
+			},
+		).toStrictEqual(
+			{
+				day: ["24h", "All"],
+				week: [
+					"Last 7d · approximate, overlapping measures · this machine only, excludes claude.ai",
+					"Nothing over 10% in this period. Try the other window.",
+				],
+				session: [
+					"Nothing attributed in this session yet. Subagent, skill, and MCP activity shows up here as the session runs.",
+				],
 			},
 		);
 	});

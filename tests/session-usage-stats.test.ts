@@ -1,7 +1,8 @@
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
+import {mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {afterEach, describe, expect, it} from "vite-plus/test";
+import {readPeriodUsage} from "../src/lib/period-usage";
 import
 {
 	accumulateUsageRecord,
@@ -14,6 +15,7 @@ import
 {
 	EMPTY_SESSION_USAGE_STATS,
 	formatNarrowDuration,
+	PeriodUsageSchema,
 	formatTokensShort,
 	type SessionUsageStats,
 	SessionUsageStatsSchema,
@@ -458,6 +460,318 @@ describe("session usage accumulator", () =>
 			await readSessionUsageStats(transcript),
 			await readSessionUsageStatsMemoized(join(root, "missing.jsonl")),
 		]).toEqual([EMPTY_SESSION_USAGE_STATS, EMPTY_SESSION_USAGE_STATS]);
+	});
+});
+
+describe("period usage", () =>
+{
+	function request(
+		requestId: string,
+		sessionId: string,
+		ageMs: number,
+		model: string,
+		tokens: Tokens,
+		extra: Record<string, unknown> = {},
+	): unknown
+	{
+		return {
+			...(assistant(requestId, model, tokens) as Record<string, unknown>),
+			requestId,
+			sessionId,
+			timestamp: new Date(NOW_MS - ageMs).toISOString(),
+			...extra,
+		};
+	}
+
+	const NOW_MS = Date.now();
+	const HOUR = 3_600_000;
+
+	it("weights this machine's requests into 24h and 7d windows with behaviours and attribution", async () =>
+	{
+		const root = mkdtempSync(join(tmpdir(), "period-usage-"));
+		roots.push(root);
+		mkdirSync(
+			join(root, "proj-a", "s1", "subagents"),
+			{
+				recursive: true,
+			},
+		);
+		mkdirSync(join(root, "proj-b"));
+		writeJsonl(join(root, "proj-a", "s1.jsonl"), [
+			// A streamed partial of q1: the last record per request id wins.
+			request(
+				"q1",
+				"s1",
+				HOUR,
+				OPUS,
+				{
+					cacheRead: 1,
+				},
+			),
+			// 160000 cached × opus 5 = 800000, over the 150k long-context line.
+			request(
+				"q1",
+				"s1",
+				HOUR,
+				OPUS,
+				{
+					cacheRead: 160_000,
+				},
+			),
+			// (10000 × 10 + 2000 × 50) × haiku 1 = 200000.
+			request(
+				"q2",
+				"s1",
+				HOUR,
+				HAIKU,
+				{
+					input: 10_000,
+					output: 2000,
+				},
+				{
+					attributionSkill: "review",
+					attributionPlugin: "tools",
+				},
+			),
+			{
+				type: "user",
+				sessionId: "s1",
+				timestamp: new Date(NOW_MS - HOUR).toISOString(),
+			},
+		]);
+		// 120000 uncached × 10 × sonnet 3 = 3600000, a cache miss in a subagent.
+		writeJsonl(join(root, "proj-a", "s1", "subagents", "agent-x.jsonl"), [
+			request(
+				"q3",
+				"s1",
+				2 * HOUR,
+				SONNET,
+				{
+					input: 120_000,
+				},
+				{
+					isSidechain: true,
+					attributionAgent: "Explore",
+				},
+			),
+		]);
+		writeJsonl(join(root, "proj-b", "s2.jsonl"), [
+			// 1000 output × 50 × sonnet 3 = 150000, in the 7d window only.
+			request(
+				"q4",
+				"s2",
+				3 * 24 * HOUR,
+				SONNET,
+				{
+					output: 1000,
+				},
+			),
+			request(
+				"q5",
+				"s2",
+				8 * 24 * HOUR,
+				SONNET,
+				{
+					output: 1000,
+				},
+			),
+		]);
+		const stale = join(root, "proj-b", "old.jsonl");
+		writeJsonl(stale, [
+			request(
+				"q6",
+				"s3",
+				HOUR,
+				SONNET,
+				{
+					output: 1000,
+				},
+			),
+		]);
+		const staleTime = new Date(NOW_MS - 8 * 24 * HOUR);
+		utimesSync(stale, staleTime, staleTime);
+
+		expect(PeriodUsageSchema.parse(await readPeriodUsage(root, NOW_MS))).toStrictEqual(
+			{
+				day:
+				{
+					requestCount: 3,
+					behaviors: [
+						{
+							key: "subagent_heavy",
+							pct: 100,
+						},
+						{
+							key: "cache_miss",
+							pct: 78,
+						},
+						{
+							key: "long_context",
+							pct: 17,
+						},
+						{
+							key: "high_parallel",
+							pct: 0,
+						},
+						{
+							key: "cron",
+							pct: 0,
+						},
+					],
+					agents: [
+						{
+							name: "Explore",
+							pct: 78,
+						},
+					],
+					skills: [
+						{
+							name: "review",
+							pct: 4,
+						},
+					],
+					plugins: [
+						{
+							name: "tools",
+							pct: 4,
+						},
+					],
+					mcpServers: [],
+				},
+				week:
+				{
+					requestCount: 4,
+					behaviors: [
+						{
+							key: "subagent_heavy",
+							pct: 97,
+						},
+						{
+							key: "cache_miss",
+							pct: 76,
+						},
+						{
+							key: "long_context",
+							pct: 17,
+						},
+						{
+							key: "high_parallel",
+							pct: 0,
+						},
+						{
+							key: "cron",
+							pct: 0,
+						},
+					],
+					agents: [
+						{
+							name: "Explore",
+							pct: 76,
+						},
+					],
+					skills: [
+						{
+							name: "review",
+							pct: 4,
+						},
+					],
+					plugins: [
+						{
+							name: "tools",
+							pct: 4,
+						},
+					],
+					mcpServers: [],
+				},
+			},
+		);
+	});
+
+	it("counts 4+ sessions in one 5-minute bucket as parallel, and gives empty windows without a projects dir", async () =>
+	{
+		const root = mkdtempSync(join(tmpdir(), "period-usage-"));
+		roots.push(root);
+		mkdirSync(join(root, "proj"));
+		const bucketStart = Math.floor((NOW_MS - HOUR) / 300_000) * 300_000;
+		for (const session of ["a", "b", "c", "d"])
+			writeJsonl(join(root, "proj", `${session}.jsonl`), [
+				{
+					...(request(
+						`r-${session}`,
+						session,
+						0,
+						SONNET,
+						{
+							output: 1000,
+						},
+					) as Record<string, unknown>),
+					timestamp: new Date(bucketStart + 1000).toISOString(),
+					attributionMcpServer: session === "a" ? "github" : undefined,
+				},
+			]);
+		const empty =
+		{
+			requestCount: 0,
+			behaviors: ["cache_miss", "long_context", "subagent_heavy", "high_parallel", "cron"].map((key) => (
+			{
+				key,
+				pct: 0,
+			})),
+			agents: [],
+			skills: [],
+			plugins: [],
+			mcpServers: [],
+		};
+
+		expect(
+			{
+				parallel: (await readPeriodUsage(root, NOW_MS)).day,
+				missing: await readPeriodUsage(join(root, "missing"), NOW_MS),
+			},
+		).toStrictEqual(
+			{
+				parallel:
+				{
+					requestCount: 4,
+					behaviors: [
+						{
+							key: "high_parallel",
+							pct: 100,
+						},
+						{
+							key: "cache_miss",
+							pct: 0,
+						},
+						{
+							key: "long_context",
+							pct: 0,
+						},
+						{
+							key: "subagent_heavy",
+							pct: 0,
+						},
+						{
+							key: "cron",
+							pct: 0,
+						},
+					],
+					agents: [],
+					skills: [],
+					plugins: [],
+					mcpServers: [
+						{
+							name: "github",
+							pct: 25,
+						},
+					],
+				},
+				missing:
+				{
+					day: empty,
+					week: empty,
+				},
+			},
+		);
 	});
 });
 

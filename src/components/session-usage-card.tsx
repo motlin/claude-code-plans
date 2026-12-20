@@ -5,7 +5,7 @@ import {type ReactNode, useContext, useEffect, useId, useRef, useState} from "re
 import {useIsOverflowing} from "../hooks/use-is-overflowing";
 import {useTimedFlag} from "../hooks/use-timed-flag";
 import {sessionQueryKeys, sessionUsageStatsQueryOptions} from "../lib/api/sessions";
-import {usageQueryOptions} from "../lib/api/usage";
+import {usagePeriodQueryOptions, usageQueryOptions} from "../lib/api/usage";
 import {writeClipboardText} from "../lib/clipboard";
 import {formatResetLabel, WEEKLY_LABEL} from "../lib/composer-state";
 import {formatModelName} from "../lib/model-name";
@@ -15,6 +15,8 @@ import
 	formatNarrowDuration,
 	formatTokensShort,
 	type ModelTokens,
+	type PeriodUsage,
+	type PeriodUsageWindow,
 	type SessionUsageResult,
 	type SessionUsageStats,
 	usageReport,
@@ -23,6 +25,7 @@ import
 import {type UsageSummary, type UsageVariant, type UsageWindow, usageVariant} from "../lib/usage";
 import {GhostCopyButton} from "./session-status-card";
 import {cdsButtonClass} from "./ui/cds-button";
+import {Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger} from "./ui/menu";
 import {Tooltip} from "./ui/tooltip";
 import {TranscriptRevisionContext} from "./transcript-revision-context";
 import {UsageMeter} from "./usage-limit-row";
@@ -31,8 +34,6 @@ import {UsageMeter} from "./usage-limit-row";
 const COPIED_MS = 1200;
 /** Upstream's `JB`: attribution rows shown before "Show N more". */
 const VISIBLE_ROWS = 5;
-/** Upstream's `KB`: the smallest top share that earns a tip. */
-const TIP_MIN_PCT = 10;
 /** Upstream's `Zg` label for the five-hour window (the composer chin says "Session limit" instead). */
 const FIVE_HOUR_WINDOW_LABEL = "5-hour limit";
 /** Upstream's `jB`: a model with no cost in the Cost row. */
@@ -460,22 +461,110 @@ function BreakdownRow({label, children}: {label: string; children: ReactNode})
 	);
 }
 
-type AttributionCategory = "skill" | "subagent" | "mcp";
+type AttributionCategory = "skill" | "subagent" | "plugin" | "mcp";
+
+/** Upstream's `Ve` category order, which the rows' tie order and the filter list follow. */
+const CATEGORIES = ["skill", "subagent", "plugin", "mcp"] as const satisfies readonly AttributionCategory[];
 
 const CATEGORY_LABEL =
 {
 	skill: "Skill",
 	subagent: "Subagent",
+	plugin: "Plugin",
 	mcp: "MCP",
 } as const satisfies Record<AttributionCategory, string>;
 
+/** The filter picker's plural labels. */
+const CATEGORY_PLURAL =
+{
+	skill: "Skills",
+	subagent: "Subagents",
+	plugin: "Plugins",
+	mcp: "MCP",
+} as const satisfies Record<AttributionCategory, string>;
+
+const MCP_TIP =
+	"MCP tool results stay in context for the rest of the session. Compacting clears them, or you can turn off servers you don’t need.";
+
+/** Each category's row tip in the session scope (`sessionTip`) and the 24h/7d scopes (`tip`). */
 const TIPS =
 {
-	mcp: "MCP tool results stay in context for the rest of the session. Compacting clears them, or you can turn off servers you don’t need.",
-	subagent:
-		"Each subagent runs its own requests. Consider a cheaper model for simple subagents, or tighten their prompts.",
-	skill: "Heavy slash commands can be scoped down or run with a cheaper model.",
-} as const satisfies Record<AttributionCategory, string>;
+	session:
+	{
+		mcp: MCP_TIP,
+		subagent:
+			"Each subagent runs its own requests. Consider a cheaper model for simple subagents, or tighten their prompts.",
+		skill: "Heavy slash commands can be scoped down or run with a cheaper model.",
+		plugin: "A plugin’s agents, skills, and MCP tools all count toward your limit.",
+	},
+	period:
+	{
+		mcp: MCP_TIP,
+		subagent:
+			"If a skill’s subagents run frequently, consider configuring them with a cheaper model or tightening their prompts.",
+		skill: "Heavy skills can be scoped down or run with a cheaper model via skill frontmatter.",
+		plugin: "A plugin’s agents, skills, and MCP tools all count toward your limit.",
+	},
+} as const satisfies Record<"session" | "period", Record<AttributionCategory, string>>;
+
+/** Upstream's `K`: the behaviours with copy, a head (after the share) and a body (its tooltip and the Tip). */
+const BEHAVIOR_COPY: ReadonlyMap<string, readonly [head: string, body: string]> = new Map([
+	[
+		"cache_miss",
+		[
+			"hit a >100k-token cache miss",
+			"Uncached input costs more, and it often comes from messaging a session that sat idle. Compacting before you step away makes your next message cost less.",
+		],
+	],
+	[
+		"long_context",
+		[
+			"ran above 150k context",
+			"Longer sessions cost more, even when cached. Compact mid-task, and start a new session when you switch tasks.",
+		],
+	],
+	[
+		"subagent_heavy",
+		[
+			"came from subagent-heavy sessions",
+			"Each subagent runs its own requests. Be deliberate about spawning them, and consider configuring a cheaper model for simpler subagents.",
+		],
+	],
+	[
+		"high_parallel",
+		[
+			"ran while 4+ sessions were in parallel",
+			"All sessions share one limit. If you don’t need them all at once, queueing uses it more evenly.",
+		],
+	],
+	[
+		"cron",
+		[
+			"came from sessions active for 8+ hours",
+			"These are often background or loop sessions. Continuous usage can add up quickly so make sure it is intentional.",
+		],
+	],
+]);
+
+const SCOPES = ["session", "day", "week"] as const;
+type Scope = (typeof SCOPES)[number];
+
+/** Upstream's `q` scope picker options. */
+const SCOPE_LABEL =
+{
+	session: "This session",
+	day: "24h",
+	week: "7d",
+} as const satisfies Record<Scope, string>;
+
+const DISCLAIMER =
+{
+	day: "Last 24h · approximate, overlapping measures · this machine only, excludes claude.ai",
+	week: "Last 7d · approximate, overlapping measures · this machine only, excludes claude.ai",
+} as const satisfies Record<Exclude<Scope, "session">, string>;
+
+/** Upstream's `qe`/`Ye`: the smallest share that earns a tip or a behaviour row. */
+const SHOWN_MIN_PCT = 10;
 
 interface ShareRow
 {
@@ -483,27 +572,47 @@ interface ShareRow
 	display: string;
 	pct: number;
 	category: AttributionCategory;
+	tip: string;
+}
+
+/** The rows one scope shows, per category, in upstream's `Ve` order. */
+type ScopeRows = Record<AttributionCategory, readonly AttributionRow[]>;
+
+function sessionScopeRows(attribution: SessionUsageStats["attribution"]): ScopeRows
+{
+	return {
+		skill: attribution.skills,
+		subagent: attribution.subagents,
+		plugin: [],
+		mcp: attribution.mcpServers,
+	};
+}
+
+function periodScopeRows(periodWindow: PeriodUsageWindow): ScopeRows
+{
+	return {
+		skill: periodWindow.skills,
+		subagent: periodWindow.agents,
+		plugin: periodWindow.plugins,
+		mcp: periodWindow.mcpServers,
+	};
 }
 
 /** Upstream's `xV`: every category's rows merged, largest share first. */
-function shareRows(attribution: SessionUsageStats["attribution"]): ShareRow[]
+function shareRows(scopeRows: ScopeRows, tips: Record<AttributionCategory, string>): ShareRow[]
 {
-	const groups: [AttributionCategory, readonly AttributionRow[], (name: string) => string][] = [
-		["skill", attribution.skills, (name) => `/${name}`],
-		["subagent", attribution.subagents, (name) => name],
-		["mcp", attribution.mcpServers, (name) => name],
-	];
 	const rows: ShareRow[] = [];
-	for (const [category, entries, label] of groups)
-		for (const entry of entries)
+	for (const category of CATEGORIES)
+		for (const entry of scopeRows[category])
 		{
-			const display = label(entry.name);
+			const display = category === "skill" ? `/${entry.name}` : entry.name;
 			rows.push(
 				{
 					id: `${category}:${display}`,
 					display,
 					pct: entry.pct,
 					category,
+					tip: tips[category],
 				},
 			);
 		}
@@ -514,27 +623,29 @@ function shareRows(attribution: SessionUsageStats["attribution"]): ShareRow[]
 const SHARE_NAME_CLASS =
 	"-mb-1 block pb-1 truncate max-sm:whitespace-normal max-sm:wrap-anywhere @max-[320px]:whitespace-normal @max-[320px]:wrap-anywhere [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]";
 
-/** Upstream's `Ze` row: name behind a tip with the category beside it, a small meter, and the share. */
-function ShareRowView({row}: {row: ShareRow})
+/** Upstream's `Ze` row: name behind a tip with the category beside it (unless filtered), a small meter, and the share. */
+function ShareRowView({row, tagged}: {row: ShareRow; tagged: boolean})
 {
 	const nameId = useId();
 	const shareId = useId();
 	const percent = PERCENT.format(row.pct / 100);
-	const category = CATEGORY_LABEL[row.category];
+	const category = tagged ? CATEGORY_LABEL[row.category] : undefined;
 	return (
 		<div className="flex items-center gap-1.25">
 			<span className="flex items-center gap-x-1 flex-1 min-w-0 max-sm:flex-wrap @max-[320px]:flex-wrap">
-				<Tooltip content={TIPS[row.category]} multiline className="min-w-0 text-primary">
+				<Tooltip content={row.tip} multiline className="min-w-0 text-primary">
 					<button type="button" className="min-w-0 cursor-help text-start">
 						<span id={nameId} dir="auto" className={SHARE_NAME_CLASS}>
 							{row.display}
 						</span>
-						<span className="sr-only select-none">{category}</span>
+						{category !== undefined && <span className="sr-only select-none">{category}</span>}
 					</button>
 				</Tooltip>
-				<span aria-hidden className="shrink-0">
-					{category}
-				</span>
+				{category !== undefined && (
+					<span aria-hidden className="shrink-0">
+						{category}
+					</span>
+				)}
 			</span>
 			<UsageMeter
 				percent={row.pct}
@@ -554,58 +665,189 @@ function ShareRowView({row}: {row: ShareRow})
 	);
 }
 
-/** Upstream's `iV` (session scope): "What's contributing", the first five rows with Show more, and a tip. */
+/** Upstream's `Ze` list: the first five rows, then Show N more. */
+function ShareRows({rows, tagged}: {rows: readonly ShareRow[]; tagged: boolean})
+{
+	const [expanded, setExpanded] = useState(false);
+	const visible = expanded ? rows : rows.slice(0, VISIBLE_ROWS);
+	const hidden = rows.length - visible.length;
+	return (
+		<div className="flex flex-col gap-xs">
+			{visible.map((row) => (
+				<ShareRowView key={row.id} row={row} tagged={tagged} />
+			))}
+			{(hidden > 0 || (expanded && rows.length > VISIBLE_ROWS)) && (
+				<button
+					type="button"
+					aria-expanded={expanded}
+					className={`${cdsButtonClass("ghost", "sm")} -ms-1.5 self-start`}
+					onClick={() =>
+					{
+						setExpanded((open) => !open);
+					}}
+				>
+					{expanded ? "Show less" : `Show ${hidden} more`}
+				</button>
+			)}
+		</div>
+	);
+}
+
+/** Upstream's header picker (`D`): a ghost trigger reading the current choice over a radio menu. */
+function ScopePicker<Value extends string>({
+	label,
+	options,
+	value,
+	onPick,
+}: {
+	label: string;
+	options: readonly (readonly [Value, string])[];
+	value: Value;
+	onPick: (value: Value) => void;
+})
+{
+	const [open, setOpen] = useState(false);
+	const current = options.find(([option]) => option === value)?.[1];
+	return (
+		<Menu open={open} onOpenChange={setOpen}>
+			<MenuTrigger aria-label={label} className={cdsButtonClass("ghost", "sm")}>
+				{current}
+			</MenuTrigger>
+			<MenuContent side="bottom" align="end">
+				<MenuRadioGroup
+					value={value}
+					onValueChange={(next: Value) =>
+					{
+						setOpen(false);
+						onPick(next);
+					}}
+				>
+					{options.map(([option, optionLabel]) => (
+						<MenuRadioItem key={option} value={option}>
+							{optionLabel}
+						</MenuRadioItem>
+					))}
+				</MenuRadioGroup>
+			</MenuContent>
+		</Menu>
+	);
+}
+
+/** Upstream's behaviour row: the share, then its head behind the body's tooltip, or the raw key. */
+function BehaviorRow({behaviorKey, pct}: {behaviorKey: string; pct: number})
+{
+	const copy = BEHAVIOR_COPY.get(behaviorKey);
+	return (
+		<div className="flex items-baseline gap-1 w-fit">
+			<span className="min-w-11 shrink-0 whitespace-nowrap text-primary tabular-nums">
+				{PERCENT.format(pct / 100)}
+			</span>
+			<span className="min-w-0">
+				{copy === undefined ? (
+					behaviorKey.replaceAll("_", " ")
+				) : (
+					<Tooltip content={copy[1]} multiline>
+						<button type="button" className="cursor-help text-start">
+							{copy[0]}
+						</button>
+					</Tooltip>
+				)}
+			</span>
+		</div>
+	);
+}
+
+/**
+ * Upstream's `Ue`: what's using the limits. Without period windows it is the session scope alone under "What's
+ * contributing"; with them, a header with scope (this session, 24h, 7d) and category pickers, and the 24h/7d scopes
+ * add a disclaimer and the behaviours over 10%. The rows follow the filter, and a Tip names the biggest lever.
+ */
 function AttributionSection({
 	attribution,
+	period,
 	onOpenMcpServers,
 }: {
 	attribution: SessionUsageStats["attribution"];
+	period: PeriodUsage | undefined;
 	onOpenMcpServers: (() => void) | undefined;
 })
 {
-	const [expanded, setExpanded] = useState(false);
-	const rows = shareRows(attribution);
-	if (rows.length === 0) return null;
-	const visible = expanded ? rows : rows.slice(0, VISIBLE_ROWS);
-	const hidden = rows.length - visible.length;
-	const tip = (
-		[
-			["mcp", attribution.mcpServers[0]],
-			["subagent", attribution.subagents[0]],
-			["skill", attribution.skills[0]],
-		] as const
-	)
-		.filter(([, row]) => row !== undefined && row.pct >= TIP_MIN_PCT)
-		.toSorted((a, b) => (b[1]?.pct ?? 0) - (a[1]?.pct ?? 0))[0]?.[0];
+	const sessionRows = sessionScopeRows(attribution);
+	const sessionHasRows = CATEGORIES.some((category) => sessionRows[category].length > 0);
+	const [pickedScope, setScope] = useState<Scope | null>(null);
+	const [pickedFilter, setFilter] = useState<AttributionCategory | "all">("all");
+	const scope: Scope = period === undefined ? "session" : (pickedScope ?? (sessionHasRows ? "session" : "day"));
+	const periodWindow = scope === "session" ? undefined : period?.[scope];
+	if (period === undefined && !sessionHasRows) return null;
+	const scopeRows = periodWindow === undefined ? sessionRows : periodScopeRows(periodWindow);
+	const available = CATEGORIES.filter((category) => scopeRows[category].length > 0);
+	const filter = pickedFilter !== "all" && available.includes(pickedFilter) ? pickedFilter : undefined;
+	const all = shareRows(scopeRows, TIPS[periodWindow === undefined ? "session" : "period"]);
+	const rows = all.filter((row) => filter === undefined || row.category === filter);
+	const behaviors = (periodWindow?.behaviors ?? [])
+		.filter((behavior) => behavior.pct >= SHOWN_MIN_PCT)
+		.toSorted((a, b) => b.pct - a.pct);
+	const topRow = periodWindow === undefined ? [...rows, ...all].find((row) => row.pct >= SHOWN_MIN_PCT) : undefined;
+	const tipKey =
+		topRow?.category === "mcp"
+			? "mcp_server"
+			: (behaviors.find((behavior) => BEHAVIOR_COPY.has(behavior.key))?.key ?? "");
+	const tip = topRow?.tip ?? BEHAVIOR_COPY.get(tipKey)?.[1];
+	let empty: string | undefined;
+	if (behaviors.length + rows.length === 0)
+	{
+		if (periodWindow === undefined)
+			empty =
+				"Nothing attributed in this session yet. Subagent, skill, and MCP activity shows up here as the session runs.";
+		else if (periodWindow.requestCount > 0)
+			empty = `Nothing over ${PERCENT.format(SHOWN_MIN_PCT / 100)} in this period. Try the other window.`;
+		else empty = "No local activity in this window.";
+	}
 	return (
 		<div className="flex flex-col gap-1.25 text-footnote text-secondary">
-			<div className="flex flex-col gap-md">
-				<span>What’s contributing (this session)</span>
-				<div className="flex flex-col gap-xs">
-					{visible.map((row) => (
-						<ShareRowView key={row.id} row={row} />
-					))}
-					{(hidden > 0 || (expanded && rows.length > VISIBLE_ROWS)) && (
-						<button
-							type="button"
-							aria-expanded={expanded}
-							className={`${cdsButtonClass("ghost", "sm")} -ms-1.5 self-start`}
-							onClick={() =>
-							{
-								setExpanded((open) => !open);
-							}}
-						>
-							{expanded ? "Show less" : `Show ${hidden} more`}
-						</button>
-					)}
+			{period !== undefined && (
+				<div className="flex items-center justify-between gap-1.25">
+					<span className="text-primary min-w-0">What’s using your usage limits?</span>
+					<div className="flex items-center gap-0.75 shrink-0">
+						<ScopePicker
+							label="Contribution scope"
+							options={SCOPES.map((option) => [option, SCOPE_LABEL[option]] as const)}
+							value={scope}
+							onPick={setScope}
+						/>
+						<ScopePicker
+							label="Filter sources by category"
+							options={[
+								["all", "All"],
+								...available.map((category) => [category, CATEGORY_PLURAL[category]] as const),
+							]}
+							value={filter ?? "all"}
+							onPick={setFilter}
+						/>
+					</div>
 				</div>
+			)}
+			<div className="flex flex-col gap-md">
+				{period === undefined && <span>What’s contributing (this session)</span>}
+				{periodWindow !== undefined && scope !== "session" && <span>{DISCLAIMER[scope]}</span>}
+				{empty !== undefined && <span>{empty}</span>}
+				{behaviors.length > 0 && (
+					<div className="flex flex-col gap-1">
+						{behaviors.map((behavior) => (
+							<BehaviorRow key={behavior.key} behaviorKey={behavior.key} pct={behavior.pct} />
+						))}
+					</div>
+				)}
+				{rows.length > 0 && (
+					<ShareRows key={`${scope}:${filter ?? "all"}`} rows={rows} tagged={filter === undefined} />
+				)}
 				{tip !== undefined && (
 					<div className="flex flex-col gap-sm pt-[12px]">
 						<div className="flex flex-col gap-1.25">
 							<span className="text-primary">Tip</span>
-							<span>{TIPS[tip]}</span>
+							<span>{tip}</span>
 						</div>
-						{tip === "mcp" && onOpenMcpServers !== undefined && (
+						{tipKey === "mcp_server" && onOpenMcpServers !== undefined && (
 							<div className="flex flex-wrap gap-sm">
 								<button
 									type="button"
@@ -642,12 +884,14 @@ export interface SessionUsageCardProps
 	onRetry: () => void;
 	retrying: boolean;
 	stats: SessionUsageStats | undefined;
+	/** This machine's 24h and 7d windows; with them the attribution section gains its scope and category pickers. */
+	period?: PeriodUsage | undefined;
 	onOpenMcpServers?: (() => void) | undefined;
 }
 
 /**
  * Upstream's `/usage` card (c44e562e8 `kB`): plan limits with Copy report, this session's stats and Breakdown, and
- * what's contributing. The desktop-only period scopes and the billing credit rows have no local meaning.
+ * what's using the limits, this session or this machine's last 24h/7d. The billing credit rows have no local meaning.
  */
 export function SessionUsageCard({
 	usage,
@@ -656,6 +900,7 @@ export function SessionUsageCard({
 	onRetry,
 	retrying,
 	stats,
+	period,
 	onOpenMcpServers,
 }: SessionUsageCardProps)
 {
@@ -742,7 +987,11 @@ export function SessionUsageCard({
 						hasUnknownModelCost={stats?.hasUnknownModelCost ?? false}
 					/>
 					{attribution !== undefined && (
-						<AttributionSection attribution={attribution} onOpenMcpServers={onOpenMcpServers} />
+						<AttributionSection
+							attribution={attribution}
+							period={period}
+							onOpenMcpServers={onOpenMcpServers}
+						/>
 					)}
 				</>
 			) : (
@@ -760,6 +1009,7 @@ export function LiveSessionUsageCard({sessionId}: {sessionId: string})
 {
 	const usage = useQuery(usageQueryOptions);
 	const stats = useQuery(sessionUsageStatsQueryOptions(sessionId));
+	const period = useQuery(usagePeriodQueryOptions);
 	const revision = useContext(TranscriptRevisionContext);
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
@@ -782,6 +1032,7 @@ export function LiveSessionUsageCard({sessionId}: {sessionId: string})
 			retrying={usage.isError && usage.isFetching}
 			onRetry={() => void usage.refetch()}
 			stats={stats.data}
+			period={period.data}
 			onOpenMcpServers={() =>
 				void navigate(
 					{
