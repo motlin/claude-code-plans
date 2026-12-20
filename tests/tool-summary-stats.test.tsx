@@ -696,7 +696,7 @@ describe("failed edits in diff stats", () =>
 		);
 	});
 
-	it("reads a ToolSearch row as upstream's bare 'Loaded tools', without its query", () =>
+	it("reads a ToolSearch row as upstream's 'Loaded tools' followed by the tools its result matched", () =>
 	{
 		expect(
 			lonePathRow(
@@ -705,13 +705,19 @@ describe("failed edits in diff stats", () =>
 					name: "ToolSearch",
 					input:
 					{
-						query: "select:WebSearch,WebFetch",
+						query: "worktree",
+					},
+					toolUseResult:
+					{
+						matches: ["EnterWorktree", "ExitWorktree"],
+						query: "worktree",
+						total_deferred_tools: 30,
 					},
 				},
 			),
 		).toStrictEqual(
 			{
-				text: "Loaded tools",
+				text: "Loaded toolsEnterWorktree, ExitWorktree",
 				stats: [],
 			},
 		);

@@ -7945,8 +7945,11 @@ const RENDERER_HANDLES_PARAM = new Set([
 	"mcp__plugin_playwright_playwright__browser_navigate",
 ]);
 
-/** Tools upstream labels with a bare phrase, drawing no parameter beside it. */
-const PARAMLESS_TOOLS = new Set(["ToolSearch"]);
+/**
+ * Tools whose row shows only their label's meta, never the raw input parameter,
+ * inked text-primary as upstream draws ToolSearch's loaded tools.
+ */
+const META_ONLY_TOOLS = new Set(["ToolSearch"]);
 
 /**
  * Tools whose renderer provides its own card shell (header + body).
@@ -8660,11 +8663,13 @@ function ToolCallRow({
 	const labelSwapKey = turnStatusSwapKey(rowState, liveLabel);
 
 	const rawParam =
-		RENDERER_HANDLES_PARAM.has(call.name) || PARAMLESS_TOOLS.has(call.name) || isPhraseLabel || benignError
+		RENDERER_HANDLES_PARAM.has(call.name) || isPhraseLabel || benignError
 			? ""
-			: isFileParam
-				? (call.param.split("/").pop() ?? call.param)
-				: (toolRowLabel.meta ?? call.param);
+			: META_ONLY_TOOLS.has(call.name)
+				? (toolRowLabel.meta ?? "")
+				: isFileParam
+					? (call.param.split("/").pop() ?? call.param)
+					: (toolRowLabel.meta ?? call.param);
 	const liveDisplayParam = stripControlsAndMask(rawParam);
 	// A meta link whose text held a secret is not linked.
 	const liveParamHref =
@@ -8719,13 +8724,14 @@ function ToolCallRow({
 			: null;
 	// Upstream inks a failed step's subject text-primary, a command as much as a file.
 	const failedSubject = rowState === "failed" && !isWorkflow && !isSkill && !isFailedSkill;
-	const liveParamInk = isFileParam
-		? "text-primary"
-		: liveParamHref
-			? "text-secondary"
-			: failedSubject
-				? "text-primary"
-				: paramClass;
+	const liveParamInk =
+		isFileParam || META_ONLY_TOOLS.has(call.name)
+			? "text-primary"
+			: liveParamHref
+				? "text-secondary"
+				: failedSubject
+					? "text-primary"
+					: paramClass;
 	// Upstream holds a TurnStatus row's label (`Ky`): a step (`wr`) keeps busy 650ms before busy or done,
 	// a standalone row (`gR`, a leaf) waits 650ms plus the 250ms settle between busy labels.
 	const held = useHeldLabel(

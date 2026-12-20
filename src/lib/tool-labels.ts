@@ -67,6 +67,8 @@ export interface ToolResultMeta
 	timedOut?: true;
 	/** The lines a Read result reports it returned, for upstream's range suffix. */
 	readFile?: ReadFileLines;
+	/** The tools a ToolSearch result's `matches` loaded. */
+	loadedTools?: readonly string[];
 	/**
 	 * A TaskGet that found no task or a TaskUpdate that reported `success: false`:
 	 * upstream names the call failed though its result is not an error.
@@ -342,6 +344,10 @@ export function toolResultMetaFrom(toolUseResult: unknown, call?: ToolResultCall
 		return {
 			taskFailed: true,
 		};
+	if (call?.name === "ToolSearch" && "matches" in toolUseResult && Array.isArray(toolUseResult.matches))
+		return {
+			loadedTools: toolUseResult.matches.filter((match): match is string => typeof match === "string"),
+		};
 	if ("type" in toolUseResult && toolUseResult.type === "text" && "file" in toolUseResult)
 	{
 		const readFile = readFileLines(toolUseResult.file);
@@ -475,11 +481,6 @@ const FIXED_LABELS: Record<
 	EnterPlanMode:
 	{
 		verb: "Started planning",
-	},
-	// Upstream's generic map: tool_search reads "Loaded tools", with no parameter.
-	ToolSearch:
-	{
-		verb: "Loaded tools",
 	},
 	ReportFindings:
 	{
@@ -1183,6 +1184,41 @@ function failedLabelOf(call: ToolLabelCall): string | undefined
 	return action === undefined ? undefined : `Failed to ${action}`;
 }
 
+/** The tool names a `select:` query asks for, in upstream's split. */
+function selectedToolNames(query: string | null): string[] | undefined
+{
+	const selected = /^select:(.+)$/.exec(query ?? "")?.[1];
+	return selected
+		?.split(/,\s*/)
+		.map((part) => part.trim())
+		.filter((part) => part !== "");
+}
+
+/**
+ * Upstream's ToolSearch label: "Loaded tools" with the tools its result matched (or,
+ * before a result, the ones a `select:` query names) as meta, or "Found no tools"
+ * when the result matched none. A keyword query with no result yet reads bare.
+ */
+function toolSearchLabel(call: ToolLabelCall): ToolLabel
+{
+	const loaded = call.resultMeta?.loadedTools;
+	if (loaded?.length === 0)
+		return {
+			verb: "Found no tools",
+		};
+	const meta = (loaded ?? selectedToolNames(stringInput(call.input, "query")))?.join(", ");
+	return meta === undefined || meta === ""
+		?
+			{
+				verb: "Loaded tools",
+			}
+		:
+			{
+				verb: "Loaded tools",
+				meta,
+			};
+}
+
 function baseToolLabel(call: ToolLabelCall): ToolLabel
 {
 	const {name, input} = call;
@@ -1202,6 +1238,8 @@ function baseToolLabel(call: ToolLabelCall): ToolLabel
 		case "Bash":
 		case "PowerShell":
 			return bashLabel(call);
+		case "ToolSearch":
+			return toolSearchLabel(call);
 		case "Write":
 			return {
 				verb: call.resultMeta?.writeType === "update" ? "Updated" : "Created",

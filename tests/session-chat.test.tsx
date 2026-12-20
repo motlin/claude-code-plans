@@ -3529,7 +3529,10 @@ describe("SessionChat tool row verbs", () =>
 					[SECONDARY, "Started loop"],
 					[SECONDARY_PARAM, "Review the weekly metrics"],
 				],
-				toolSearch: [[SECONDARY, "Loaded tools"]],
+				toolSearch: [
+					[SECONDARY, "Loaded tools"],
+					["truncate min-w-0 text-body text-primary", "Read, Edit"],
+				],
 			},
 		);
 	});
@@ -3601,7 +3604,7 @@ describe("SessionChat tool row verbs", () =>
 				enterPlanMode: ["Making a plan", "Failed"],
 				exitPlanMode: ["Proposing plan", "Failed"],
 				cronCreate: ["Starting loop", "p", "Failed"],
-				toolSearch: ["Loading tools", "Failed"],
+				toolSearch: ["Loading tools", "Read", "Failed"],
 			},
 		);
 	});

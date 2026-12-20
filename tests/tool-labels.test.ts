@@ -263,6 +263,36 @@ describe("toolLabel", () =>
 						},
 					),
 				),
+				toolSearchMatches: toolLabel(
+					call(
+						"ToolSearch",
+						{
+							query: "worktree",
+						},
+						{
+							loadedTools: ["ExitWorktree", "mcp__claude-in-chrome__navigate"],
+						},
+					),
+				),
+				toolSearchNone: toolLabel(
+					call(
+						"ToolSearch",
+						{
+							query: "nothing here",
+						},
+						{
+							loadedTools: [],
+						},
+					),
+				),
+				toolSearchKeyword: toolLabel(
+					call(
+						"ToolSearch",
+						{
+							query: "worktree",
+						},
+					),
+				),
 				subagentHandback: toolLabel(
 					call(
 						"SubagentHandback",
@@ -354,6 +384,20 @@ describe("toolLabel", () =>
 					meta: "Plan",
 				},
 				toolSearch:
+				{
+					verb: "Loaded tools",
+					meta: "Read",
+				},
+				toolSearchMatches:
+				{
+					verb: "Loaded tools",
+					meta: "ExitWorktree, mcp__claude-in-chrome__navigate",
+				},
+				toolSearchNone:
+				{
+					verb: "Found no tools",
+				},
+				toolSearchKeyword:
 				{
 					verb: "Loaded tools",
 				},

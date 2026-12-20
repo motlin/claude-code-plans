@@ -284,7 +284,7 @@ describe("standalone calls end a tool run", () =>
 			),
 			...call(exitPlan("plan", REJECTED)),
 		];
-		const expected = [human, tool(["Loaded tools"]), tool(["Proposed planFabricated planNot approved"])];
+		const expected = [human, tool(["Loaded toolsFabricated"]), tool(["Proposed planFabricated planNot approved"])];
 		expect(bothModes(records)).toStrictEqual(
 			{
 				normal: expected,
