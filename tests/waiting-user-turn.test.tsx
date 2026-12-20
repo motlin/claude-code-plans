@@ -12,7 +12,7 @@ import
 	WaitingUserTurn,
 } from "../src/components/waiting-user-turn";
 import {PanelsOff} from "./fizzy-lake-off";
-import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS} from "./pending-attachments";
+import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, REPLY_PROMPT, replyBubble} from "./pending-attachments";
 
 afterEach(() =>
 {
@@ -355,6 +355,14 @@ describe("OptimisticWaitingTurn", () =>
 				tiles: ["const answer = 42;const answer = 42;Excerpt"],
 				stripBeforeBubble: true,
 				bubble: "hi",
+			},
+		);
+		cleanup();
+		const reply = render(<OptimisticWaitingTurn prompt={REPLY_PROMPT} onSendNow={undefined} />).container;
+		expect(replyBubble(reply)).toStrictEqual(
+			{
+				replyQuotes: ["the quoted line"],
+				paragraphs: ["why?", "hi"],
 			},
 		);
 	});

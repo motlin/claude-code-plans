@@ -1,8 +1,10 @@
-import {type AttachSnippet, parseAttachSnippets} from "../lib/attach-markers";
-import {type DiffAnnotation, parseDiffAnnotations} from "../lib/diff-annotation-markers";
+import type {AttachSnippet} from "../lib/attach-markers";
+import type {DiffAnnotation} from "../lib/diff-annotation-markers";
 import {diffCommentWhere} from "../lib/diff-comments";
+import {cleanPromptParts} from "../lib/prompt-parts";
 import {CARD_CLASS, CARD_FILL_CLASS} from "./attachment-tile-classes";
 import {ExcerptQuote, HintBadge} from "./excerpt-quote";
+import {MessageReplyQuote} from "./message-reply-quote";
 import {UserBubbleBox} from "./user-bubble-box";
 import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
 
@@ -112,19 +114,30 @@ export function MessageQuoteTiles({
 }
 
 /**
- * A not-yet-transcribed prompt as the settled row will draw it: the composed `<!-- attach -->` snippets and diff
- * comments as the MessageAttachments strip, then a bubble of the remaining text (none when nothing remains).
+ * A not-yet-transcribed prompt as the settled row will draw it, through the same prompt cleanup: the composed
+ * `<!-- attach -->` snippets and diff comments as the MessageAttachments strip, then a bubble led by any reply
+ * quote, with later reply quotes inline between the text runs (no bubble when nothing remains).
  */
 export function PendingPromptBody({prompt, pending}: {prompt: string; pending: boolean})
 {
-	const attached = parseAttachSnippets(prompt);
-	const parsed = parseDiffAnnotations(attached.rest);
+	const {replyQuote, snippets, annotations, pieces} = cleanPromptParts(prompt);
 	return (
 		<>
-			<MessageQuoteTiles snippets={attached.snippets} annotations={parsed.annotations} pending={pending} />
-			{parsed.rest !== "" && (
+			<MessageQuoteTiles snippets={snippets} annotations={annotations} pending={pending} />
+			{(replyQuote !== null || pieces.length > 0) && (
 				<UserBubbleBox>
-					<p className={USER_PARAGRAPH_CLASS}>{parsed.rest}</p>
+					{replyQuote !== null && <MessageReplyQuote text={replyQuote} />}
+					{pieces.map((piece, index) =>
+						piece.kind === "quote" ? (
+							// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
+							<MessageReplyQuote key={index} text={piece.text} />
+						) : (
+							// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
+							<p key={index} className={USER_PARAGRAPH_CLASS}>
+								{piece.text}
+							</p>
+						),
+					)}
 				</UserBubbleBox>
 			)}
 		</>

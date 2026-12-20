@@ -32,3 +32,28 @@ export function excerptStrip(container: Element)
 		bubble: bubble?.textContent,
 	};
 }
+
+/** A prompt the composer led with one reply chip, as the pending rows receive it. */
+export const REPLY_PROMPT = composePrompt(
+	"hi",
+	[
+		{
+			kind: "excerpt",
+			text: "the quoted line",
+			comment: "why?",
+		},
+	],
+	[],
+);
+
+/** The bubble a pending row draws for {@link REPLY_PROMPT}: its reply quote, then its paragraphs. */
+export function replyBubble(container: Element)
+{
+	const bubble = container.querySelector(".user-message-bubble");
+	return {
+		replyQuotes: [...(bubble?.querySelectorAll("[data-reply-quote-block]") ?? [])].map(
+			(quote) => quote.textContent,
+		),
+		paragraphs: [...(bubble?.querySelectorAll("p") ?? [])].map((paragraph) => paragraph.textContent),
+	};
+}

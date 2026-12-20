@@ -33,9 +33,10 @@ import {orphansOpenQuestions} from "../lib/question-answer-route";
 import {isWithdrawnQuestion, OUTCOME_LABEL, questionOutcomeNote, type AskedCall} from "../lib/ask-user-question";
 import {PLAN_NOT_APPROVED} from "../lib/exit-plan-mode";
 import {parseToolRejection} from "../lib/tool-rejection";
-import {parseAttachSnippets, parseReplyLead, type AttachSnippet} from "../lib/attach-markers";
+import type {AttachSnippet} from "../lib/attach-markers";
+import {cleanPromptParts} from "../lib/prompt-parts";
 import {MessageReplyQuote} from "./message-reply-quote";
-import {type DiffAnnotation, parseDiffAnnotations} from "../lib/diff-annotation-markers";
+import type {DiffAnnotation} from "../lib/diff-annotation-markers";
 import
 {
 	ApiErrorCard,
@@ -6906,64 +6907,6 @@ interface UserContentBlocks
 	excerpts: AttachSnippet[];
 	/** Upstream's `In \`path\` at line N:` diff comments, shown as Comment tiles after the excerpts. */
 	annotations: DiffAnnotation[];
-}
-
-/** One run of a prompt bubble's body: plain prompt text, or a later reply block's inline quote. */
-interface PromptPiece
-{
-	kind: "quote" | "text";
-	text: string;
-}
-
-/**
- * The prompt text minus harness tags, split like upstream's `Q`: an `<!-- reply -->` lead first (its quote
- * becomes the bubble's reply quote, later quotes stay inline), then each text run's `<!-- attach -->` blocks as
- * snippets and its diff comment blocks as annotations (`B` first, then the fences).
- */
-function cleanPromptParts(text: string):
-{
-	replyQuote: string | null;
-	snippets: AttachSnippet[];
-	annotations: DiffAnnotation[];
-	pieces: PromptPiece[];
-}
-{
-	const cleaned = cleanPromptText(text);
-	const lead = parseReplyLead(cleaned);
-	const runs = lead?.parts ?? [
-		{
-			kind: "text" as const,
-			text: cleaned,
-		},
-	];
-	const snippets: AttachSnippet[] = [];
-	const annotations: DiffAnnotation[] = [];
-	const pieces: PromptPiece[] = [];
-	for (const run of runs)
-	{
-		if (run.kind === "quote")
-		{
-			pieces.push(run);
-			continue;
-		}
-		const attached = parseAttachSnippets(run.text);
-		const parsed = parseDiffAnnotations(attached.rest);
-		snippets.push(...attached.snippets);
-		annotations.push(...parsed.annotations);
-		if (parsed.rest)
-			pieces.push(
-				{
-					kind: "text",
-					text: parsed.rest,
-				},
-			);
-	}
-	return {
-		replyQuote: lead?.replyQuote ?? null,
-		snippets,
-		annotations,
-		pieces,
-	};
 }
 
 /**

@@ -4,7 +4,7 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FailedUserRow, HeldUserRow, SendingUserRow} from "../src/components/pending-user-row";
-import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, STRIP_CLASS} from "./pending-attachments";
+import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, REPLY_PROMPT, replyBubble, STRIP_CLASS} from "./pending-attachments";
 
 describe("pending rows with composed attachments", () =>
 {
@@ -53,6 +53,35 @@ describe("pending rows with composed attachments", () =>
 					stripBeforeBubble: true,
 					bubble: "hi",
 				},
+			},
+		);
+	});
+
+	it("lead the bubble with a composed reply's quote, as the settled row's prompt cleanup does", () =>
+	{
+		const sending = render(<SendingUserRow prompt={REPLY_PROMPT} />).container;
+		const failed = render(
+			<FailedUserRow
+				prompt={REPLY_PROMPT}
+				sentAt={undefined}
+				onRetry={vi.fn<() => void>()}
+				onDiscard={vi.fn<() => void>()}
+			/>,
+		).container;
+		const bubble =
+		{
+			replyQuotes: ["the quoted line"],
+			paragraphs: ["why?", "hi"],
+		};
+		expect(
+			{
+				sending: replyBubble(sending),
+				failed: replyBubble(failed),
+			},
+		).toStrictEqual(
+			{
+				sending: bubble,
+				failed: bubble,
 			},
 		);
 	});
