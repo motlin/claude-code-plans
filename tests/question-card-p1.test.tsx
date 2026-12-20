@@ -177,6 +177,7 @@ describe("QuestionCard pad, gap and checkbox tokens, as upstream's comfortable c
 
 		expect(
 			{
+				root: card.className,
 				header: header.className,
 				pager: header.lastElementChild?.className,
 				pagerIcons: Array.from(header.querySelectorAll("button svg")).map((icon) => icon.getAttribute("class")),
@@ -194,6 +195,7 @@ describe("QuestionCard pad, gap and checkbox tokens, as upstream's comfortable c
 			},
 		).toStrictEqual(
 			{
+				root: "epitaxy-question-card card-ring @container relative isolate flex max-w-[480px] flex-col overflow-clip rounded-card origin-top outline-none animate-approval-inline-enter motion-reduce:animate-none",
 				header: "bg-alpha-1 px-lg flex gap-md py-md items-center",
 				pager: "flex shrink-0 items-center -my-xs -me-sm gap-xs text-caption text-muted-as-secondary",
 				pagerIcons: ["lucide lucide-chevron-left size-icon", "lucide lucide-chevron-right size-icon"],

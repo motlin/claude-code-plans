@@ -5246,6 +5246,27 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	}
 }
 
+/* Upstream's `_cards`: a slot holding a tool card in flow or a question card falls below the tail turn and chrome, in
+   reading order too. */
+.epitaxy-transcript-cards:has(.epitaxy-tool-card-in-flow),
+.epitaxy-transcript-cards:has(.epitaxy-question-card)
+{
+	reading-order: 1;
+	order: 9999;
+}
+
+/* Upstream's `_underCards`: the tail under an approval footer gets its own stacking context, and under a tool card in
+   flow it learns so through --over-tool-card. */
+.epitaxy-transcript-cards:has(.epitaxy-approval-footer) + .epitaxy-transcript-under-cards
+{
+	isolation: isolate;
+}
+
+.epitaxy-transcript-cards:has(.epitaxy-tool-card-in-flow) + .epitaxy-transcript-under-cards
+{
+	--over-tool-card: 1;
+}
+
 /* Upstream's `_lineOverhang`: under shown actions, the idle line in the tail chrome pulls what follows up over its
    placeholder (-20px at default density), except on short hover viewports. */
 .epitaxy-tail-line-overhang

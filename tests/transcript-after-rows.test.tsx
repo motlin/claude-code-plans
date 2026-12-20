@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
+
 import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {TranscriptAfterRows} from "../src/components/transcript-after-rows";
 import {createTailActionsOutlet} from "../src/lib/tail-actions-outlet";
+import {ruleDeclarations} from "./markdown-css";
 
 afterEach(() =>
 {
@@ -64,7 +68,7 @@ describe("TranscriptAfterRows", () =>
 					},
 					{
 						"data-transcript-tail": "",
-						class: "epitaxy-tail-actions-shown flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
+						class: "epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
 					},
 				],
 				column: [
@@ -75,13 +79,55 @@ describe("TranscriptAfterRows", () =>
 							"data-transcript-cards": "",
 							"data-transcript-continues-turn": "",
 							role: "presentation",
-							class: `chat-column chat-list-column w-full sticky has-[.epitaxy-tool-card-in-flow]:order-last ${STICKY_TOP} [container-type:scroll-state] before:absolute before:inset-0 before:-z-1 before:mt-[var(--cds-pad-md)] before:bg-[var(--epitaxy-transcript-surface,var(--color-surface-1))] [@container_scroll-state(stuck:top)]:before:mt-0`,
+							class: `chat-column chat-list-column w-full sticky epitaxy-transcript-cards ${STICKY_TOP} [container-type:scroll-state] before:absolute before:inset-0 before:-z-1 before:mt-[var(--cds-pad-md)] before:bg-[var(--epitaxy-transcript-surface,var(--color-surface-1))] [@container_scroll-state(stuck:top)]:before:mt-0`,
 							style: "z-index: 1;",
 						},
 						"<p>card</p>",
 					],
-					[{}, [""]],
+					[
+						{
+							class: "epitaxy-transcript-under-cards",
+						},
+						[""],
+					],
 				],
+			},
+		);
+	});
+
+	it("orders tool-card and question-card slots after the tail and styles the under-cards wrapper, as upstream's e8h5q", () =>
+	{
+		const css = readFileSync(resolve(__dirname, "..", "src", "styles", "globals.css"), "utf8").replace(/\s+/g, " ");
+		expect(
+			{
+				order: ruleDeclarations(
+					css,
+					".epitaxy-transcript-cards:has(.epitaxy-tool-card-in-flow), .epitaxy-transcript-cards:has(.epitaxy-question-card)",
+				),
+				footer: ruleDeclarations(
+					css,
+					".epitaxy-transcript-cards:has(.epitaxy-approval-footer) + .epitaxy-transcript-under-cards",
+				),
+				overToolCard: ruleDeclarations(
+					css,
+					".epitaxy-transcript-cards:has(.epitaxy-tool-card-in-flow) + .epitaxy-transcript-under-cards",
+				),
+			},
+		).toStrictEqual(
+			{
+				order:
+				{
+					"reading-order": "1",
+					order: "9999",
+				},
+				footer:
+				{
+					isolation: "isolate",
+				},
+				overToolCard:
+				{
+					"--over-tool-card": "1",
+				},
 			},
 		);
 	});

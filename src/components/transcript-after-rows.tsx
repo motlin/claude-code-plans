@@ -9,8 +9,11 @@ const TRANSCRIPT_STICKY_TOP_CLASS = "top-[calc(max(var(--epitaxy-top-fade-height
 const CARDS_SURFACE_CLASS =
 	"[container-type:scroll-state] before:absolute before:inset-0 before:-z-1 before:mt-[var(--cds-pad-md)] before:bg-[var(--epitaxy-transcript-surface,var(--color-surface-1))] [@container_scroll-state(stuck:top)]:before:mt-0";
 
-/** Upstream `hTe`: the inline approval cards stick under the top fade, and fall below the tail when one holds a tool card in flow. */
-const CARDS_CLASS = `${CHAT_LIST_COLUMN_CLASS} w-full sticky has-[.epitaxy-tool-card-in-flow]:order-last ${TRANSCRIPT_STICKY_TOP_CLASS} ${CARDS_SURFACE_CLASS}`;
+/**
+ * Upstream `hTe`: the inline approval cards stick under the top fade; `epitaxy-transcript-cards` (globals.css) moves them
+ * below the tail turn and chrome when they hold a tool card in flow or a question card.
+ */
+const CARDS_CLASS = `${CHAT_LIST_COLUMN_CLASS} w-full sticky epitaxy-transcript-cards ${TRANSCRIPT_STICKY_TOP_CLASS} ${CARDS_SURFACE_CLASS}`;
 
 /** Upstream `mTe`: a turn gap above the chrome, or `mt-xs` under a tail turn whose actions are shown. */
 const CHROME_CLASS = `${CHAT_LIST_COLUMN_CLASS} flex w-full flex-col gap-[var(--chat-turn-gap)] pt-[var(--chat-turn-gap)] [[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]:pt-0 [[data-transcript-tail-turn]:has(>[data-transcript-last-row-controls]:not(:empty))+&]:mt-xs empty:hidden`;
@@ -67,7 +70,7 @@ export function TranscriptAfterRows({
 			    last row's actions show, --tail-actions is 1 (globals.css) for the idle line's overhang */}
 			<div
 				data-transcript-tail=""
-				className="epitaxy-tail-actions-shown flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs"
+				className="epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]! [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs"
 			>
 				<div
 					data-testid="transcript-trailing-slot"
@@ -85,7 +88,7 @@ export function TranscriptAfterRows({
 				>
 					{cards}
 				</div>
-				<div>
+				<div className="epitaxy-transcript-under-cards">
 					{/* Upstream's tail slot is always set on Code: a finished turn's actions still portal in below an empty box.
 					    `group/msg` is local's name for upstream's `group/message-row`, so hovering the box reveals the actions. */}
 					<div data-transcript-tail-turn="" className="group/msg flex w-full flex-col gap-xs">

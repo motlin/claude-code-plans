@@ -519,7 +519,7 @@ function InlineQuestionCard({
 						"data-skip-approval-enter": "",
 					}
 				: {})}
-			className={`card-ring @container relative isolate flex max-w-[480px] flex-col overflow-clip rounded-card origin-top outline-none${
+			className={`epitaxy-question-card card-ring @container relative isolate flex max-w-[480px] flex-col overflow-clip rounded-card origin-top outline-none${
 				skipEnter ? "" : " animate-approval-inline-enter motion-reduce:animate-none"
 			}`}
 		>
