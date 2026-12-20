@@ -5,7 +5,7 @@ import {useRovingToolbar} from "../lib/use-roving-toolbar";
 import {shimmerPhaseDelay} from "../lib/shimmer";
 import {ShimmerText} from "./shimmer-text";
 import {Icon} from "./ui/icon";
-import {MESSAGE_ACTIONS_RING} from "./ui/toolbar-focus-ring";
+import {MESSAGE_ACTIONS_RING, XS_BAR_SIZE_NOWRAP} from "./ui/toolbar-focus-ring";
 import {PendingPromptBody} from "./message-excerpt-tiles";
 import {USER_MESSAGE_CLASS} from "./user-bubble";
 
@@ -62,7 +62,7 @@ export function HeldUserRow({
 				role="toolbar"
 				aria-label="Message actions"
 				tabIndex={-1}
-				className={`flex items-center select-none ${MESSAGE_ACTIONS_RING}`}
+				className={`flex items-center select-none ${MESSAGE_ACTIONS_RING} ${XS_BAR_SIZE_NOWRAP}`}
 			>
 				<span
 					data-testid="epitaxy-held-for-host"
@@ -77,7 +77,7 @@ export function HeldUserRow({
 				<button
 					type="button"
 					aria-label="Withdraw message"
-					className="inline-flex size-5 comfortable:size-6 shrink-0 items-center justify-center rounded-r4 comfortable:rounded-r5 text-ink-muted hover:text-primary"
+					className="inline-flex size-5 comfortable:size-6 touch:size-8 shrink-0 items-center justify-center rounded-r4 comfortable:rounded-r5 text-secondary hover:text-primary"
 					onMouseDown={(event) =>
 					{
 						// Upstream `xi`: the click leaves focus where it was.
@@ -136,12 +136,12 @@ function keepFocus(event: MouseEvent): void
 	event.preventDefault();
 }
 
-/** Upstream's `$T`: the held text in a muted shimmer that sweeps only while reconnecting, in phase with the rest. */
+/** Upstream's `$T`: the held text in a secondary shimmer that sweeps only while reconnecting, in phase with the rest. */
 function HeldShimmer({sweeps, children}: {sweeps: boolean; children: ReactNode})
 {
 	const [delay] = useState(shimmerPhaseDelay);
 	return (
-		<ShimmerText variant="muted" active={sweeps} delay={delay}>
+		<ShimmerText variant="secondary" active={sweeps} delay={delay}>
 			{children}
 		</ShimmerText>
 	);

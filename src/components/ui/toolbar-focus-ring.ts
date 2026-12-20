@@ -7,3 +7,12 @@ export const TOOLBAR_FOCUS_RING =
 
 /** Upstream's MessageActions root: `focus-visible:rounded` plus {@link TOOLBAR_FOCUS_RING}. */
 export const MESSAGE_ACTIONS_RING = `focus-visible:rounded ${TOOLBAR_FOCUS_RING}`;
+
+/**
+ * Upstream's non-wrapping xs MessageActions sizing (no `wrap` prop): on touch the buttons grow to 32px inside a fixed
+ * 24px-tall row, with no flex-wrap and no vertical overlap.
+ */
+export const XS_BAR_SIZE_NOWRAP = [
+	"touch:[--cds-h-control--xs:calc(2rem*var(--cds-rem-scale,1))]",
+	"touch:h-[calc(1.5rem*var(--cds-rem-scale,1))]",
+].join(" ");

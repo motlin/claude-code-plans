@@ -152,25 +152,25 @@ describe("HeldUserRow", () =>
 					size: "xs",
 					tabIndex: "-1",
 					className:
-						"flex items-center select-none focus-visible:rounded outline-none focus-visible:outline-hidden forced-colors:focus-visible:-outline-offset-2 focus-visible:[box-shadow:inset_0_0_0_var(--cds-ring-focus-width,1px)_var(--cds-fill-accent,Highlight)]",
+						"flex items-center select-none focus-visible:rounded outline-none focus-visible:outline-hidden forced-colors:focus-visible:-outline-offset-2 focus-visible:[box-shadow:inset_0_0_0_var(--cds-ring-focus-width,1px)_var(--cds-fill-accent,Highlight)] touch:[--cds-h-control--xs:calc(2rem*var(--cds-rem-scale,1))] touch:h-[calc(1.5rem*var(--cds-rem-scale,1))]",
 				},
 				children: ["SPAN", "BUTTON"],
 				statusFirst: true,
 				withdrawLast: true,
-				// Upstream keeps the muted shimmer mounted with active:false while not reconnecting.
+				// Upstream keeps the secondary shimmer mounted with active:false while not reconnecting.
 				statusHtml:
 					'<span data-testid="epitaxy-held-for-host" class="flex min-h-[20px] items-center text-[12px] leading-[15px] text-secondary pe-[4px] comfortable:min-h-[24px] comfortable:text-[13px] comfortable:leading-[17px] comfortable:pe-[6px]">' +
-					'<span data-cds="ShimmerText" data-shimmering="false" data-variant="muted">Waiting to deliver to the terminal…</span>' +
+					'<span data-cds="ShimmerText" data-shimmering="false" data-variant="secondary">Waiting to deliver to the terminal…</span>' +
 					"</span>",
 				withdrawClass:
-					"inline-flex size-5 comfortable:size-6 shrink-0 items-center justify-center rounded-r4 comfortable:rounded-r5 text-ink-muted hover:text-primary",
+					"inline-flex size-5 comfortable:size-6 touch:size-8 shrink-0 items-center justify-center rounded-r4 comfortable:rounded-r5 text-secondary hover:text-primary",
 				focusKept: true,
 				withdrawn: 1,
 			},
 		);
 	});
 
-	it("sweeps a muted shimmer, phase-locked to the 3s period, over the reconnecting text while herdr reconnects", () =>
+	it("sweeps a secondary shimmer, phase-locked to the 3s period, over the reconnecting text while herdr reconnects", () =>
 	{
 		vi.spyOn(performance, "now").mockReturnValue(7250);
 		render(
@@ -193,7 +193,7 @@ describe("HeldUserRow", () =>
 		).toStrictEqual(
 			{
 				shimmering: "true",
-				variant: "muted",
+				variant: "secondary",
 				// jsdom lacks glyph masks, so the shimmer runs in fallback and its delay is an animation-delay.
 				delay: "animation-delay: -1250ms;",
 				text: "Waiting for the terminal to reconnect…",

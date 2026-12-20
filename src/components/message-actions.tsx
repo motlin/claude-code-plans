@@ -25,7 +25,7 @@ import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disab
 import {DisabledReason} from "./ui/disabled-reason";
 import {InfoTip} from "./ui/info-tip";
 import {Spinner} from "./ui/spinner";
-import {MESSAGE_ACTIONS_RING} from "./ui/toolbar-focus-ring";
+import {MESSAGE_ACTIONS_RING, XS_BAR_SIZE_NOWRAP} from "./ui/toolbar-focus-ring";
 import {Tooltip} from "./ui/tooltip";
 import {useTimedFlag} from "../hooks/use-timed-flag";
 
@@ -512,15 +512,6 @@ function ActionBar({
 		</>
 	);
 }
-
-/**
- * Upstream's non-wrapping xs MessageActions sizing (no `wrap` prop): on touch the buttons grow to 32px inside a fixed
- * 24px-tall row, with no flex-wrap and no vertical overlap.
- */
-const XS_BAR_SIZE_NOWRAP = [
-	"touch:[--cds-h-control--xs:calc(2rem*var(--cds-rem-scale,1))]",
-	"touch:h-[calc(1.5rem*var(--cds-rem-scale,1))]",
-].join(" ");
 
 /**
  * A step body's toolbar (upstream's MessageActions in a TurnStatus.Step `actions` slot, e.g. "Thinking actions"):
