@@ -17,6 +17,7 @@ import
 	isolatedServerEnv,
 	newServerScriptRun,
 	PhaseTimer,
+	portIsFree,
 	projectRoot,
 	runServerScript,
 } from "./helpers/server-script";
@@ -267,7 +268,51 @@ describe("scripts/server.sh test isolation", () =>
 			},
 		]);
 		expect(ports[0]).not.toBe(ports[1]);
-	});
+
+		// Node sets SO_REUSEADDR, so a plain listen(port) probe binds over a listener on one specific address (as
+		// many dev servers use 127.0.0.1), and a reserved port could already have server.sh-visible listeners: on
+		// 2026-12-20 start "stopped" six unrelated processes holding one. Every such listener makes a port unfree.
+		const port = ports[0] ?? "";
+		releasePort(port);
+		const occupied: Record<string, boolean> = {};
+		for (const host of ["127.0.0.1", "::1", "0.0.0.0", "::"])
+		{
+			const listener = createServer();
+			await new Promise<void>((resolveListening) =>
+			{
+				listener.listen(
+					{
+						port: Number(port),
+						host,
+						ipv6Only: host === "::",
+					},
+					resolveListening,
+				);
+			});
+			occupied[host] = !(await portIsFree(Number(port)));
+			await new Promise((resolveClosed) =>
+			{
+				listener.close(resolveClosed);
+			});
+		}
+		expect(
+			{
+				occupied,
+				freeOnceClosed: await portIsFree(Number(port)),
+			},
+		).toStrictEqual(
+			{
+				occupied:
+				{
+					"127.0.0.1": true,
+					"::1": true,
+					"0.0.0.0": true,
+					"::": true,
+				},
+				freeOnceClosed: true,
+			},
+		);
+	}, 30_000);
 
 	// vitest ends its workers without an exit event, so a lock released only on exit was never released at all.
 	it("releasePort removes the port's lock, and a reservation sweeps old locks whose owner is dead", async () =>

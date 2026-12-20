@@ -172,23 +172,49 @@ function claimLock(lock: string): boolean
 	}
 }
 
-async function canBind(port: number): Promise<boolean>
+/** Whether binding exactly `host`:`port` succeeds; a host this machine lacks (no IPv6 loopback) holds no listener. */
+async function canBind(port: number, host: string): Promise<boolean>
 {
 	return new Promise((resolveBindable) =>
 	{
 		const probe = createServer();
-		probe.once("error", () =>
+		probe.once("error", (error) =>
 		{
-			resolveBindable(false);
+			const code = errorField(error, "code");
+			resolveBindable(code === "EADDRNOTAVAIL" || code === "EAFNOSUPPORT");
 		});
-		probe.listen(port, () =>
-		{
-			probe.close(() =>
+		probe.listen(
 			{
-				resolveBindable(true);
-			});
-		});
+				port,
+				host,
+				ipv6Only: host === "::",
+			},
+			() =>
+			{
+				probe.close(() =>
+				{
+					resolveBindable(true);
+				});
+			},
+		);
 	});
+}
+
+/**
+ * Whether nothing listens on `port`. Node sets SO_REUSEADDR, so one listen(port) binds over a listener on any one
+ * specific address; each loopback and wildcard address is probed on its own (catching other users' listeners too),
+ * and server.sh's own lookup must report none, since that is what start and stop would treat as the server.
+ */
+export async function portIsFree(port: number): Promise<boolean>
+{
+	for (const host of ["127.0.0.1", "::1", "0.0.0.0", "::"])
+	{
+		if (!(await canBind(port, host)))
+		{
+			return false;
+		}
+	}
+	return portListeners(String(port)).length === 0;
 }
 
 function lockOwnerAlive(lock: string): boolean
@@ -282,7 +308,7 @@ export async function reservePort(): Promise<string>
 		{
 			continue;
 		}
-		if (await canBind(port))
+		if (await portIsFree(port))
 		{
 			heldReservations.add(lock);
 			return String(port);
