@@ -3403,6 +3403,107 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 		);
 	});
 
+	it('lists all four files when there are exactly four, and past that three rows and a "Show {count} more" toggle', () =>
+	{
+		const rows = (card: HTMLElement) => [...card.querySelectorAll("li")].map((li) => li.textContent);
+		const four = render(<TurnChangesCard sessionId="s" changes={withPage(4, "research-line")} undoable />);
+		const fourRows = rows(cardOf(four.container));
+		four.unmount();
+		const {container} = render(
+			<TurnChangesCard
+				sessionId="s"
+				changes={
+				{
+					...withPage(5, "research-line"),
+					turnUuid: "u-artifact-toggle",
+				}}
+				undoable
+			/>,
+		);
+		const toggle = screen.getByTestId("turn-output-toggle");
+		const collapsed =
+		{
+			rows: rows(cardOf(container)),
+			expanded: toggle.getAttribute("aria-expanded"),
+			label: toggle.querySelector(".text-secondary")?.className,
+			spacer: toggle.querySelector("[aria-hidden]")?.className,
+		};
+		act(() =>
+		{
+			fireEvent.click(toggle);
+		});
+
+		expect(
+			{
+				fourRows,
+				collapsed,
+				expanded: rows(cardOf(container)).at(-1),
+			},
+		).toStrictEqual(
+			{
+				fourRows: [
+					"research-lineArtifactOpen",
+					"Edited 4 files10 additions, 4 deletions+10\u22124",
+					"file-1.ts1 addition, 1 deletion+1\u22121",
+					"file-2.ts2 additions, 1 deletion+2\u22121",
+					"file-3.ts3 additions, 1 deletion+3\u22121",
+					"file-4.ts4 additions, 1 deletion+4\u22121",
+				],
+				collapsed:
+				{
+					rows: [
+						"research-lineArtifactOpen",
+						"Edited 5 files15 additions, 5 deletions+15\u22125",
+						"file-1.ts1 addition, 1 deletion+1\u22121",
+						"file-2.ts2 additions, 1 deletion+2\u22121",
+						"file-3.ts3 additions, 1 deletion+3\u22121",
+						"Show 2 more",
+					],
+					expanded: "false",
+					label: "min-w-0 truncate text-secondary",
+					spacer: "size-4 shrink-0",
+				},
+				expanded: "Show less",
+			},
+		);
+	});
+
+	it("leads the Edited N files header row with upstream kG's ChangesPlusMinus icon when the Changes pane can open", () =>
+	{
+		render(
+			<SettingsProvider>
+				<TileHost
+					sessionId="artifact-header"
+					onExpandWithoutPane={() =>
+					{
+					}}
+				>
+					<TurnChangesCard sessionId="artifact-header" changes={withPage(2, "research-line")} undoable />
+				</TileHost>
+			</SettingsProvider>,
+		);
+		const header = screen.getByText("Edited 2 files").closest("li")!;
+		const inner = header.querySelector("button")!;
+
+		expect(
+			{
+				li: header.className.includes("@container/edits-title"),
+				icon: inner.children[0]!.className,
+				iconSvg: inner.children[0]!.querySelector("svg") !== null,
+				viewChanges: inner.lastElementChild!.className,
+				text: header.textContent,
+			},
+		).toStrictEqual(
+			{
+				li: true,
+				icon: "hidden shrink-0 text-secondary @max-md/edits-title:flex",
+				iconSvg: true,
+				viewChanges: "relative ms-1 min-w-0 flex-1 truncate text-secondary @max-md/edits-title:sr-only",
+				text: "Edited 2 files3 additions, 2 deletions+3\u22122View changes",
+			},
+		);
+	});
+
 	it("opens the artifact in a new tab from Open, a cds secondary xxs button", () =>
 	{
 		const open = vi.fn<(url: string, target: string, features: string) => void>();

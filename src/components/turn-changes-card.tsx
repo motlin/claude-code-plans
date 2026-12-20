@@ -349,8 +349,10 @@ export function TurnChangesCard({
 	const offersUndo = undoable && page === undefined;
 	const count = changes.files.length;
 	const title = `${TITLE_VERB[turnChangesKind(changes.files)]} ${count === 1 ? "a file" : `${count} files`}`;
-	const toggles = count > VISIBLE_FILE_LIMIT;
-	const visible = toggles && !expanded ? changes.files.slice(0, VISIBLE_FILE_LIMIT) : changes.files;
+	// Upstream `jG` (artifact cards) shows all four rows when there are exactly four, else three.
+	const collapsedLimit = page !== undefined && count === VISIBLE_FILE_LIMIT + 1 ? count : VISIBLE_FILE_LIMIT;
+	const toggles = count > collapsedLimit;
+	const visible = toggles && !expanded ? changes.files.slice(0, collapsedLimit) : changes.files;
 	const openChanges =
 		host === null
 			? undefined
@@ -436,10 +438,16 @@ export function TurnChangesCard({
 
 	// With an artifact page, upstream's 2+-file card puts an "Edited N files" row with the totals (and "View changes"
 	// when the pane can open) after the artifact row, in place of the closing See all row.
+	// Upstream `kG` adds a ChangesPlusMinus icon that replaces "View changes" when the row is narrow.
 	const artifactHeaderContent = (opens: boolean) => (
 		<>
+			{opens && (
+				<span className="hidden shrink-0 text-secondary @max-md/edits-title:flex">
+					<Icon name="ChangesPlusMinus" size="sm" />
+				</span>
+			)}
 			<span className="relative min-w-0 truncate text-primary">{title}</span>
-			<span className="relative flex shrink-0">
+			<span className={`relative flex shrink-0${opens ? " @max-2xs/edits-title:sr-only" : ""}`}>
 				<DiffStat
 					added={changes.added}
 					removed={changes.removed}
@@ -447,7 +455,11 @@ export function TurnChangesCard({
 					hideZeroSide
 				/>
 			</span>
-			{opens && <span className="relative ms-1 min-w-0 flex-1 truncate text-secondary">View changes</span>}
+			{opens && (
+				<span className="relative ms-1 min-w-0 flex-1 truncate text-secondary @max-md/edits-title:sr-only">
+					View changes
+				</span>
+			)}
 		</>
 	);
 
@@ -475,7 +487,7 @@ export function TurnChangesCard({
 			<ul aria-label={title} className="flex w-full min-w-0 flex-col">
 				{page !== undefined && <TurnArtifactRow sessionId={sessionId} page={page} />}
 				{page !== undefined && count > 1 && (
-					<li className={ITEM_CLASS}>
+					<li className={`${ITEM_CLASS} @container/edits-title`}>
 						{openChanges === undefined ? (
 							<div className={`${HEADER_ROW_CLASS} min-h-7`}>{artifactHeaderContent(false)}</div>
 						) : (
@@ -510,17 +522,28 @@ export function TurnChangesCard({
 				{(page === undefined || toggles) && (
 					<li className={ITEM_CLASS}>
 						{toggles ? (
+							// Artifact cards take upstream `AG`: "Show {count} more" / "Show less", leaving the pane shut.
 							<button
 								type="button"
+								data-testid={page === undefined ? undefined : "turn-output-toggle"}
 								aria-expanded={expanded}
 								onClick={() =>
 								{
-									if (!expanded) openChanges?.();
+									if (!expanded && page === undefined) openChanges?.();
 									setExpanded(!expanded);
 								}}
-								className={`${ROW_CONTROL_CLASS} ${SEE_ALL_CLASS} cursor-pointer`}
+								className={`${ROW_CONTROL_CLASS} ${page === undefined ? `${SEE_ALL_CLASS} ` : ""}cursor-pointer`}
 							>
-								{seeAllContent}
+								{page === undefined ? (
+									seeAllContent
+								) : (
+									<span className="relative flex min-w-0 items-center gap-1.5">
+										<span aria-hidden="true" className="size-4 shrink-0" />
+										<span className="min-w-0 truncate text-secondary">
+											{expanded ? "Show less" : `Show ${count - collapsedLimit} more`}
+										</span>
+									</span>
+								)}
 							</button>
 						) : openChanges === undefined ? (
 							<div className={`${SEE_ALL_CLASS} min-h-7`}>{seeAllContent}</div>
