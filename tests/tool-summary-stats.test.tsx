@@ -1344,7 +1344,7 @@ describe("group header file meta slot", () =>
 				metaTitle: meta?.getAttribute("title"),
 				metaText: meta?.textContent,
 				metaInToggle: toggle?.contains(meta ?? null),
-				textClass: text?.className.split(" ").slice(0, 5).join(" "),
+				textClass: text?.className.split(" ").slice(0, 4).join(" "),
 				labelledBy: toggle
 					?.getAttribute("aria-labelledby")
 					?.split(" ")
@@ -1363,7 +1363,7 @@ describe("group header file meta slot", () =>
 				metaTitle: "/r/input-debug.png",
 				metaText: "input-debug.png",
 				metaInToggle: false,
-				textClass: "flex min-w-0 gap-xs group/phrases items-center",
+				textClass: "flex min-w-0 gap-xs items-center",
 				labelledBy: ["-label", "-meta"],
 				rowTitle: "/r/input-debug.png",
 				rowHoldsToggle: true,

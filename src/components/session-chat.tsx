@@ -9727,7 +9727,7 @@ function ToolCallSummary({
 			{fileMeta === undefined ? (
 				labelSpan
 			) : (
-				<span id={`${statusId}-text`} className={`flex min-w-0 gap-xs group/phrases items-center ${ink}`}>
+				<span id={`${statusId}-text`} className={`flex min-w-0 gap-xs items-center ${ink}`}>
 					<MorphSlot
 						id={`${statusId}-label`}
 						swapKey={turnStatusSwapKey("done", null)}
