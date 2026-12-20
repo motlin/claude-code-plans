@@ -332,8 +332,6 @@ describe("TileHost", () =>
 	it("is in upstream's flat line mode with the chat alone and keeps it once a pane opens: no radius or shadow, primary-ink header buttons", () =>
 	{
 		renderHost("session-a");
-		// Under the panels flag upstream's viewport is `data-tiles-line` with the chat alone too (bare /code included).
-		expect(document.querySelector("[data-tile-stack]")?.hasAttribute("data-tiles-line")).toBe(true);
 		openTestPane();
 
 		const root = screen.getByText("Test pane body").closest("section[data-pane-root]");
@@ -348,7 +346,6 @@ describe("TileHost", () =>
 				.className.split(" ");
 		expect(
 			{
-				line: document.querySelector("[data-tile-stack]")?.hasAttribute("data-tiles-line"),
 				radius: root?.classList.contains("rounded-r7"),
 				shadow: root?.classList.contains("shadow-panel-sm"),
 				card: root?.classList.contains("rounded-card"),
@@ -365,7 +362,6 @@ describe("TileHost", () =>
 			},
 		).toStrictEqual(
 			{
-				line: true,
 				radius: false,
 				shadow: false,
 				card: false,
@@ -2759,7 +2755,7 @@ describe("TileHost", () =>
 				gapPainted: screen
 					.getByRole("separator")
 					.className.split(" ")
-					.includes("[[data-tiles-line][data-tiles-moving]_&]:bg-surface-2"),
+					.includes("[[data-tiles-viewport][data-tiles-moving]_&]:bg-surface-2"),
 			},
 		).toStrictEqual(
 			{
@@ -2884,10 +2880,10 @@ describe("TileHost", () =>
 		expect(
 			{
 				ring: css.includes(
-					"[data-tiles-line] [data-tile-moving]\n{\n\tbox-shadow:\n\t\t0 0 0 1px var(--upstream-border-strong),\n\t\t0 0 0 1px var(--tile-shell-ground, transparent),\n\t\tvar(--cds-shadow-md);\n}",
+					"[data-tiles-viewport] [data-tile-moving]\n{\n\tbox-shadow:\n\t\t0 0 0 1px var(--upstream-border-strong),\n\t\t0 0 0 1px var(--tile-shell-ground, transparent),\n\t\tvar(--cds-shadow-md);\n}",
 				),
 				forced: css.includes(
-					"@media (forced-colors: active)\n{\n\t[data-tiles-line] [data-tile-moving]\n\t{\n\t\toutline: 1px solid CanvasText;\n\t}\n}",
+					"@media (forced-colors: active)\n{\n\t[data-tiles-viewport] [data-tile-moving]\n\t{\n\t\toutline: 1px solid CanvasText;\n\t}\n}",
 				),
 				paneGround: css.includes("[data-tile-slot]\n{\n\t--tile-shell-ground: var(--color-surface-2);\n}"),
 				chatGround: css.includes(
@@ -3325,7 +3321,7 @@ describe("TileHost on a phone", () =>
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const lastShellRule = styles.lastIndexOf("[data-route-tile-shell] {");
 		const lineRule = styles.indexOf(
-			'[data-route-tile-shell="session"]:has([data-tiles-line]) { border-width: 0; padding: 0;',
+			'[data-route-tile-shell="session"]:has([data-tiles-viewport]) { border-width: 0; padding: 0;',
 		);
 
 		expect(
@@ -3562,7 +3558,7 @@ describe("TileHost on a phone", () =>
 		expect(
 			{
 				rule: styles.includes(
-					'[data-route-tile-shell="session"]:has([data-tiles-line]) [data-session-tile] { border-radius: 0; box-shadow: none; }',
+					'[data-route-tile-shell="session"]:has([data-tiles-viewport]) [data-session-tile] { border-radius: 0; box-shadow: none; }',
 				),
 				frameMarked: tileFrame.includes("data-session-tile"),
 				fallbackMarked: fallback.includes("data-session-tile"),
@@ -4122,7 +4118,7 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const rule = styles.indexOf(
-			'[data-route-tile-shell="session"]:has([data-tiles-line]) { border-width: 0; padding: 0;',
+			'[data-route-tile-shell="session"]:has([data-tiles-viewport]) { border-width: 0; padding: 0;',
 		);
 		const comment = styles.lastIndexOf("/*", rule);
 		expect(
@@ -4164,11 +4160,11 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 	it("derives the chat column gutters from the gutter attributes, as upstream shared-38 MJ does", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
-		const tile = "[data-tiles-line] [data-session-tile]";
+		const tile = "[data-tiles-viewport] [data-session-tile]";
 		const shaved = "calc(var(--chat-gutter) - (var(--tiles-gap) - var(--tiles-padding)))";
 		expect(
 			[
-				'[data-tiles-line] [data-tile-slot="chat"] { --chat-gutter: 32px; --tiles-gap: 1px; --session-rail-g: var(--session-rail-gutter, 24px); --chat-gutter-start: var(--session-rail-g); }',
+				'[data-tiles-viewport] [data-tile-slot="chat"] { --chat-gutter: 32px; --tiles-gap: 1px; --session-rail-g: var(--session-rail-gutter, 24px); --chat-gutter-start: var(--session-rail-g); }',
 				`@container tile-slot (max-width: 560px) { ${tile} { --chat-gutter: 16px; } }`,
 				`${tile} { --chat-column-start: var(--chat-gutter-start, var(--chat-gutter)); --chat-column-end: var(--chat-gutter); --chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end)); }`,
 				`${tile}[data-chat-gutter-start="shave"] { --chat-column-start: var(--chat-gutter-start, ${shaved}); }`,
@@ -4184,7 +4180,7 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const shaved =
-			'[data-tiles-line] [data-session-tile]:is([data-chat-gutter-start="shave"], [data-chat-gutter-end="shave"]) .chat-list-column';
+			'[data-tiles-viewport] [data-session-tile]:is([data-chat-gutter-start="shave"], [data-chat-gutter-end="shave"]) .chat-list-column';
 		const room =
 			"(100% - (var(--max-content-width, 768px) + var(--chat-column-start) + var(--chat-column-end))) / 2";
 		expect(
@@ -4201,8 +4197,8 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		expect(
 			[
-				"[data-tiles-line] [data-session-rail-docked] { --session-rail-w: 20rem; --session-rail-end: 0px; }",
-				"[data-tiles-line] [data-session-rail-docked]:not([data-chat-gutter-end]) { --session-rail-end: calc(-1 * var(--tiles-padding, 0px)); }",
+				"[data-tiles-viewport] [data-session-rail-docked] { --session-rail-w: 20rem; --session-rail-end: 0px; }",
+				"[data-tiles-viewport] [data-session-rail-docked]:not([data-chat-gutter-end]) { --session-rail-end: calc(-1 * var(--tiles-padding, 0px)); }",
 				"[data-session-rail-docked] { --session-rail-w: 17.5rem; --session-rail-gutter: 24px;",
 			].filter((rule) => !styles.includes(rule)),
 		).toStrictEqual([]);
@@ -4214,7 +4210,7 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 
 describe("TileHost titlebar bleed over the chat shell inset (upstream shared-41 w5 / Bb / g_)", () =>
 {
-	const tile = "[data-tiles-line] [data-session-tile]";
+	const tile = "[data-tiles-viewport] [data-session-tile]";
 	const header = `${tile} [data-transcript-sticky-header]`;
 	const startZero = `${tile}[data-chat-gutter-start="shave"] [data-transcript-sticky-header]`;
 	const endZero = `${tile}[data-chat-gutter-end] [data-transcript-sticky-header]`;
@@ -4377,7 +4373,7 @@ describe("TileHost titlebar bleed over the chat shell inset (upstream shared-41 
 	it("sizes the line-mode transcript and dock columns beside a docked rail with upstream O9's margins (live 2026-11-28: 500px at an 820px panel, 824px at 36/356 in a 1216px one)", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
-		const rail = "[data-tiles-line] [data-session-rail-docked]";
+		const rail = "[data-tiles-viewport] [data-session-rail-docked]";
 		expect(
 			[
 				`${rail} { --session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px)); --session-rail-measure: var(--max-content-width, 768px); --session-rail-column-start: max( var(--session-rail-g), calc( ( 100cqw - var(--session-rail-end) - var(--session-rail-w) - var(--session-rail-s) - var(--session-rail-measure) + var(--session-rail-g) ) / 2 ) ); }`,
@@ -4847,7 +4843,7 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 		);
 	});
 
-	it("marks the viewport with its tile count and each line-mode shell with upstream's edge attributes", () =>
+	it("renders upstream's bare clipped viewport and marks each line-mode shell with upstream's edge attributes", () =>
 	{
 		const shellAttributes = [
 			"data-after-line-x",
@@ -4861,7 +4857,10 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 			const viewport = document.querySelector<HTMLElement>("[data-tiles-viewport]");
 			return {
 				viewport: viewport?.getAttribute("data-tiles-viewport") ?? null,
-				mounted: viewport?.getAttribute("data-tiles-mounted") ?? null,
+				// Upstream's viewport carries neither `data-tiles-mounted` nor `data-tiles-line` (bcb2865eb1).
+				attributes:
+					viewport === null ? [] : Array.from(viewport.attributes, (attribute) => attribute.name).toSorted(),
+				style: viewport?.getAttribute("style") ?? null,
 				shells: Object.fromEntries(
 					Array.from(document.querySelectorAll<HTMLElement>(".tiles-shell")).map((shell) => [
 						shell.closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
@@ -4952,7 +4951,8 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 				resting:
 				{
 					viewport: "",
-					mounted: "3",
+					attributes: ["class", "data-tile-stack", "data-tiles-viewport", "style"],
+					style: "width: 100%; height: 100%; display: flex; overflow: clip; contain: strict;",
 					shells:
 					{
 						chat: ["data-strip-over-end"],
@@ -4964,7 +4964,8 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 				expanded:
 				{
 					viewport: "",
-					mounted: "3",
+					attributes: ["class", "data-tile-stack", "data-tiles-viewport", "style"],
+					style: "width: 100%; height: 100%; display: flex; overflow: clip; contain: strict;",
 					shells:
 					{
 						chat: [],
@@ -4976,7 +4977,8 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 				chatOnly:
 				{
 					viewport: "",
-					mounted: "1",
+					attributes: ["class", "data-tile-stack", "data-tiles-viewport", "style"],
+					style: "width: 100%; height: 100%; display: flex; overflow: clip; contain: strict;",
 					shells:
 					{
 						chat: [],

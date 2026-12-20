@@ -5684,7 +5684,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	/* Upstream's line mode: with a side pane open the route shell has no padding or border at every width; the chat
 	   shell's own inline padding (shared-20 `it`: 8px bottom, 8px on an un-guttered side) is the only inset, and panes
 	   run flush. Phone keeps the chat at 0,0 (741px tall at 386x741). */
-	[data-route-tile-shell="session"]:has([data-tiles-line])
+	[data-route-tile-shell="session"]:has([data-tiles-viewport])
 	{
 		border-width: 0;
 		padding: 0;
@@ -5695,7 +5695,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* In upstream's line mode (a side pane open, any width) the tiles are square-cornered, the chat as flat as the pane.
    Unlayered so it beats the chat card's rounded-r7 and shadow-panel-sm utilities. */
-[data-route-tile-shell="session"]:has([data-tiles-line]) [data-session-tile]
+[data-route-tile-shell="session"]:has([data-tiles-viewport]) [data-session-tile]
 {
 	border-radius: 0;
 	box-shadow: none;
@@ -5848,7 +5848,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
    session tile, which mirrors the slot's gutter attributes, because a container query cannot style its own container. */
 /* Upstream's chat panel wrapper sets --chat-gutter-start to the session rail gutter (24px), read first by every start
    formula; --chat-gutter-end is unset, so the end side keeps --chat-gutter. */
-[data-tiles-line] [data-tile-slot="chat"]
+[data-tiles-viewport] [data-tile-slot="chat"]
 {
 	--chat-gutter: 32px;
 	--tiles-gap: 1px;
@@ -5858,7 +5858,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 @container tile-slot (max-width: 560px)
 {
-	[data-tiles-line] [data-session-tile]
+	[data-tiles-viewport] [data-session-tile]
 	{
 		--chat-gutter: 16px;
 	}
@@ -5866,34 +5866,34 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* Upstream `VF`: the column's max width is max-content-width + gutter-start + gutter-end. It applies with no gutter
    attribute too (a chat stacked in a column), replacing the card-mode 32/40 fallback in line mode. */
-[data-tiles-line] [data-session-tile]
+[data-tiles-viewport] [data-session-tile]
 {
 	--chat-column-start: var(--chat-gutter-start, var(--chat-gutter));
 	--chat-column-end: var(--chat-gutter);
 	--chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end));
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-start="shave"]
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-start="shave"]
 {
 	--chat-column-start: var(--chat-gutter-start, calc(var(--chat-gutter) - (var(--tiles-gap) - var(--tiles-padding))));
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-end="shave"]
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-end="shave"]
 {
 	--chat-column-end: calc(var(--chat-gutter) - (var(--tiles-gap) - var(--tiles-padding)));
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-end="bleed"]
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-end="bleed"]
 {
 	--chat-column-end: calc(var(--chat-gutter) + var(--tiles-padding));
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-end="shave"]:not([data-chat-gutter-start])
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-end="shave"]:not([data-chat-gutter-start])
 {
 	--chat-column-end: calc(var(--chat-column-start) + var(--tiles-padding));
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-end="bleed"]:not([data-chat-gutter-start])
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-end="bleed"]:not([data-chat-gutter-start])
 {
 	--chat-column-end: clamp(
 		0.75rem,
@@ -5905,7 +5905,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* Upstream shared-38 `jw` on a panel with a shaved side: the list inset shrinks to whatever room the column leaves
    beside its max width, so a narrow shaved panel's list lines up with its dock. */
-[data-tiles-line]
+[data-tiles-viewport]
 	[data-session-tile]:is([data-chat-gutter-start="shave"], [data-chat-gutter-end="shave"])
 	.chat-list-column
 {
@@ -5932,13 +5932,13 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 /* Upstream's flat rail (live 2026-11-22): the chat panel's important overrides dock a 20rem rail flush with the
    chat edge, pulled out over the tiles padding when the panel has no end gutter attribute. Card mode keeps
    17.5rem / 12px. */
-[data-tiles-line] [data-session-rail-docked]
+[data-tiles-viewport] [data-session-rail-docked]
 {
 	--session-rail-w: 20rem;
 	--session-rail-end: 0px;
 }
 
-[data-tiles-line] [data-session-rail-docked]:not([data-chat-gutter-end])
+[data-tiles-viewport] [data-session-rail-docked]:not([data-chat-gutter-end])
 {
 	--session-rail-end: calc(-1 * var(--tiles-padding, 0px));
 }
@@ -5947,7 +5947,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
    share one box. The content starts at column-start (centred in the room left of the rail, never under g) and the box
    ends at the rail, or earlier once the 768px measure and the s end gutter fit. Both columns sit inside the scrollport,
    so its reserved gutters come off the margins. */
-[data-tiles-line] [data-session-rail-docked]
+[data-tiles-viewport] [data-session-rail-docked]
 {
 	--session-rail-s: calc(var(--session-rail-g) + var(--tiles-padding, 0px));
 	--session-rail-measure: var(--max-content-width, 768px);
@@ -5963,8 +5963,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	);
 }
 
-[data-tiles-line] [data-session-rail-docked] .chat-column,
-[data-tiles-line] [data-session-rail-docked] .chat-dock-column
+[data-tiles-viewport] [data-session-rail-docked] .chat-column,
+[data-tiles-viewport] [data-session-rail-docked] .chat-dock-column
 {
 	width: auto;
 	max-width: none;
@@ -5990,24 +5990,24 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
    the titlebar bleeds back over the chat shell's 8px inset, so it always spans the tile slot. Its ground is upstream's
    drag backdrop (`Bb`: start-2/end-2, 0 on a shaved start or any end attribute), which covers only the panel. The tile
    stops clipping (its corners are square in line mode) so the bleed shows. A phone has no --tiles-padding, so no bleed. */
-[data-tiles-line] [data-session-tile]
+[data-tiles-viewport] [data-session-tile]
 {
 	overflow: visible;
 }
 
-[data-tiles-line] [data-session-tile] [data-transcript-sticky-header]
+[data-tiles-viewport] [data-session-tile] [data-transcript-sticky-header]
 {
 	margin-inline-start: calc(-1 * var(--tiles-padding, 0px));
 	margin-inline-end: calc(-1 * var(--tiles-padding, 0px));
 	background: transparent;
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-start="shave"] [data-transcript-sticky-header]
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-start="shave"] [data-transcript-sticky-header]
 {
 	margin-inline-start: 0;
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-end] [data-transcript-sticky-header]
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-end] [data-transcript-sticky-header]
 {
 	margin-inline-end: 0;
 }
@@ -6015,14 +6015,14 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 /* Upstream's title row pe (shared-41 `uh`) is --titlebar-end-inset + --rail-row-end - .5rem, which in line mode is the
    chat panel's --rail-row-lane: the transcript's per-edge scrollbar lane (11px classic, 0 overlay), published on the
    tile by useScrollGutterVar. Card mode and phone keep the header's own pe-4 sm:pe-3. */
-[data-tiles-line]
+[data-tiles-viewport]
 	[data-session-tile]:is([data-chat-gutter-start], [data-chat-gutter-end])
 	[data-transcript-sticky-header]
 {
 	padding-inline-end: var(--rail-row-lane, 0px);
 }
 
-[data-tiles-line] [data-session-tile] [data-transcript-sticky-header]::before
+[data-tiles-viewport] [data-session-tile] [data-transcript-sticky-header]::before
 {
 	content: "";
 	position: absolute;
@@ -6033,12 +6033,12 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	background: var(--color-surface-2);
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-start="shave"] [data-transcript-sticky-header]::before
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-start="shave"] [data-transcript-sticky-header]::before
 {
 	inset-inline-start: 0;
 }
 
-[data-tiles-line] [data-session-tile][data-chat-gutter-end] [data-transcript-sticky-header]::before
+[data-tiles-viewport] [data-session-tile][data-chat-gutter-end] [data-transcript-sticky-header]::before
 {
 	inset-inline-end: 0;
 }
@@ -6054,8 +6054,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	--tile-shell-ground: var(--color-surface-1);
 }
 
-/* Upstream's `[data-tiles-line] .tiles-shell.is-moving`: the tile a Move grip drag carries gets a ring and shadow-md. */
-[data-tiles-line] [data-tile-moving]
+/* Upstream's `[data-tiles-viewport] .tiles-shell.is-moving`: the tile a Move grip drag carries gets a ring and shadow-md. */
+[data-tiles-viewport] [data-tile-moving]
 {
 	box-shadow:
 		0 0 0 1px var(--upstream-border-strong),
@@ -6065,7 +6065,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 @media (forced-colors: active)
 {
-	[data-tiles-line] [data-tile-moving]
+	[data-tiles-viewport] [data-tile-moving]
 	{
 		outline: 1px solid CanvasText;
 	}

@@ -652,7 +652,7 @@ describe("SessionTitlebar chrome", () =>
 				// Upstream's title row pe in line mode is --rail-row-end, the transcript's per-edge scrollbar lane.
 				lineGutterEndPadding: ruleDeclarations(
 					readFileSync("src/styles/globals.css", "utf8").replace(/\s+/g, " "),
-					"[data-tiles-line] [data-session-tile]:is([data-chat-gutter-start], [data-chat-gutter-end]) [data-transcript-sticky-header]",
+					"[data-tiles-viewport] [data-session-tile]:is([data-chat-gutter-start], [data-chat-gutter-end]) [data-transcript-sticky-header]",
 				),
 			},
 		).toStrictEqual(

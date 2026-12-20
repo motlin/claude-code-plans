@@ -123,6 +123,15 @@ const UNMEASURED_MIN_HEIGHT_PX = 100;
  * Upstream cc43287c9: the expanded pane stays in flow and fills the tiles viewport (the sidebar stays visible),
  * and every stack on its path grows to `flex: 1 1 0px` while its siblings leave the flow hidden.
  */
+/** Upstream's tiles viewport inline style (bcb2865eb1, live 2026-12-19): it clips and contains its tiles. */
+const VIEWPORT_STYLE =
+{
+	width: "100%",
+	height: "100%",
+	display: "flex",
+	overflow: "clip",
+	contain: "strict",
+} as const satisfies CSSProperties;
 const EXPANDED_FLEX_STYLE =
 {
 	flex: "1 1 0px",
@@ -218,8 +227,6 @@ interface InternalHost
 	expanded: PaneKind | null;
 	/** Upstream `hiddenTileIds`: kept tiles other than the expanded one, mounted but inert and hidden. */
 	hidden: ReadonlySet<TileId>;
-	/** Upstream `data-tiles-mounted`: the tiles the viewport renders, hidden ones included. */
-	mountedCount: number;
 	/** Each shell's line-mode edge attributes; empty outside line mode and while a tile is expanded. */
 	shellEdges: ReadonlyMap<TileId, TileShellEdges>;
 	/** Upstream's `rowEndIds`: the tiles whose panes get the row-end context (Automatic file column on the right). */
@@ -692,7 +699,7 @@ function Divider({
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}
 			onPointerCancel={onPointerUp}
-			className={`group/divider relative flex shrink-0 touch-none items-center justify-center outline-none [[data-tiles-line][data-tiles-moving]_&]:bg-surface-2 ${
+			className={`group/divider relative flex shrink-0 touch-none items-center justify-center outline-none [[data-tiles-viewport][data-tiles-moving]_&]:bg-surface-2 ${
 				isRow
 					? "w-px cursor-col-resize bg-seam before:absolute before:inset-y-0 before:-left-px before:-right-1.5 before:content-['']"
 					: "h-px cursor-row-resize bg-border-line before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 before:content-['']"
@@ -1274,19 +1281,12 @@ function StackView({
 		<div
 			ref={ref}
 			data-tile-stack={stack.direction}
-			// Upstream's tiles viewport is `data-tiles-line` (shared-20 `pU(true)`) under the panels flag, with the chat
-			// alone too; without panels local falls back to line mode only once a pane opens.
+			// Upstream's bare tiles viewport (bcb2865eb1 shared-62 `{"data-tiles-viewport": ""}`, no mounted count or
+			// line marker): the line-mode rules key on it, so local is always in line mode at the viewport.
 			{...(isRoot
 				?
 					{
 						"data-tiles-viewport": "",
-						"data-tiles-mounted": String(host.mountedCount),
-					}
-				: {})}
-			{...(isRoot && (FIZZY_LAKE_PANELS || tileIdsOf(stack).length > 1)
-				?
-					{
-						"data-tiles-line": "",
 					}
 				: {})}
 			{...(isRoot && host.movingTile !== null
@@ -1300,7 +1300,7 @@ function StackView({
 			}`}
 			style={
 				isRoot
-					? undefined
+					? VIEWPORT_STYLE
 					: holdsExpanded(stack, host)
 						? EXPANDED_FLEX_STYLE
 						:
@@ -2199,7 +2199,6 @@ export function TileHost({
 			stackElements,
 			expanded: layout.expanded,
 			hidden,
-			mountedCount: mountedTiles.length,
 			shellEdges,
 			rowEnd,
 			overlay,
@@ -2227,7 +2226,6 @@ export function TileHost({
 			drag.start,
 			stackElements,
 			hidden,
-			mountedTiles,
 			shellEdges,
 			rowEnd,
 			overlay,
