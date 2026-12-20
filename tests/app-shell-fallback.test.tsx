@@ -34,9 +34,21 @@ import
 	ENVIRONMENT_BAR_CHIPS_CLASS,
 	ENVIRONMENT_BAR_PLACE_SLOT_CLASS,
 	PLACE_CHIP_CLASS,
+	PROMPT_TEXT_CLASS,
 	USAGE_RING_CLASS,
 } from "../src/components/composer-tokens";
+import {appearanceCssVars} from "../src/lib/appearance";
+import {DEFAULTS} from "../src/components/settings-context";
 import {SESSION_DOCK_COLUMN_CLASS, SESSION_FOOTER_CLASS, SESSION_TILE_CLASS} from "../src/components/dock-tokens";
+
+/** The appearance vars SettingsProvider sets on <html> for the default settings. */
+const defaultAppearance = appearanceCssVars(
+	{
+		interfaceFont: DEFAULTS.interfaceFont,
+		transcriptTextSize: DEFAULTS.transcriptTextSize,
+		transcriptWidth: DEFAULTS.transcriptWidth,
+	},
+);
 
 /** Hydrates the client's fallback, which has no labels, and reports its chin before the fallback removes itself. */
 function ProbeFallback({onHydrated}: {onHydrated: (chin: Element) => void})
@@ -572,10 +584,14 @@ describe("AppShellFallback", () =>
 				composer: card?.textContent,
 				size: card?.getAttribute("data-composer-size"),
 				row: card?.firstElementChild?.className,
-				line: card
-					?.querySelector("[data-fallback-placeholder]")
-					?.className.split(" ")
-					.includes(COMPOSER_TALL_EDITOR_CLASS),
+				line: card?.querySelector("[data-fallback-placeholder]")?.className,
+				// The appearance vars arrive with the settings, after hydration; until then the fallbacks are the defaults.
+				promptFallbacks: Object.fromEntries(
+					Array.from(PROMPT_TEXT_CLASS.matchAll(/var\((--prompt-[a-z-]+),([^)]+)\)/g), (match) => [
+						match[1],
+						match[2],
+					]),
+				),
 				sessionSkeleton: host.querySelector('[data-testid="session-skeleton"]'),
 			},
 		).toStrictEqual(
@@ -589,7 +605,14 @@ describe("AppShellFallback", () =>
 				composer: "Describe a task or ask a question",
 				size: "lg",
 				row: COMPOSER_EDITOR_ROW_LG_CLASS,
-				line: true,
+				line: `block py-1 pl-1 ${PROMPT_TEXT_CLASS} text-placeholder ${COMPOSER_TALL_EDITOR_CLASS}`,
+				promptFallbacks:
+				{
+					"--prompt-comfortable-text-size": defaultAppearance["--prompt-comfortable-text-size"],
+					"--prompt-comfortable-line-height": defaultAppearance["--prompt-comfortable-line-height"],
+					"--prompt-text-size": defaultAppearance["--prompt-text-size"],
+					"--prompt-line-height": defaultAppearance["--prompt-line-height"],
+				},
 				sessionSkeleton: null,
 			},
 		);
@@ -761,7 +784,7 @@ describe("AppShellFallback", () =>
 		).toStrictEqual(
 			{
 				card: COMPOSER_CARD_CLASS,
-				line: "block py-1 pl-1 text-[14px]/[20px] text-placeholder",
+				line: `block py-1 pl-1 ${PROMPT_TEXT_CLASS} text-placeholder`,
 				add: ADD_BUTTON_CLASS,
 				addIcon: ["Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
 				chin: COMPOSER_CHIN_FRAME_CLASS,

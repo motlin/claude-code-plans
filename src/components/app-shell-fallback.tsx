@@ -36,6 +36,7 @@ import
 	ENVIRONMENT_BAR_CHIPS_CLASS,
 	ENVIRONMENT_BAR_PLACE_SLOT_CLASS,
 	PLACE_CHIP_CLASS,
+	PROMPT_TEXT_CLASS,
 	USAGE_RING_CLASS,
 	USAGE_RING_WRAPPER_CLASS,
 } from "./composer-tokens";
@@ -101,7 +102,7 @@ function FallbackComposer({
 					</div>
 					<span
 						data-fallback-placeholder=""
-						className={`block py-1 pl-1 text-[14px]/[20px] text-placeholder${large ? ` ${COMPOSER_TALL_EDITOR_CLASS}` : ""}`}
+						className={`block py-1 pl-1 ${PROMPT_TEXT_CLASS} text-placeholder${large ? ` ${COMPOSER_TALL_EDITOR_CLASS}` : ""}`}
 					>
 						{placeholder}
 					</span>

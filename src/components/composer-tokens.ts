@@ -21,6 +21,17 @@ export const COMPOSER_EDITOR_ROW_CLASS = "relative pr-[30px] pl-[30px] comfortab
 export const COMPOSER_EDITOR_ROW_LG_CLASS = "relative pl-1 pb-[30px]";
 
 /**
+ * The prompt's type: Transcript text size via `--prompt-text-size` / `--prompt-line-height` (upstream's
+ * `--cmp-font-size` / `--cmp-line-height`), switched to the comfortable pair inside a comfortable scope. The
+ * `--upstream-*-body` overrides keep the coarse-pointer text-entry floor (globals.css) on the prompt size too. The
+ * loading skeleton's placeholder shares it, so its line, and the large editor's floor, match the live editor's. The
+ * fallbacks are the default settings' values (`appearanceCssVars`), since SettingsProvider sets the vars on `<html>`
+ * only after hydration.
+ */
+export const PROMPT_TEXT_CLASS =
+	"font-sans comfortable:[--prompt-text-size:var(--prompt-comfortable-text-size,0.9375rem)] comfortable:[--prompt-line-height:var(--prompt-comfortable-line-height,1.3125rem)] text-[length:var(--prompt-text-size,14px)] leading-[var(--prompt-line-height,20px)] [--upstream-text-body:var(--prompt-text-size,14px)] [--upstream-leading-body:var(--prompt-line-height,20px)]";
+
+/**
  * The large composer's editor floor (`data-tall` `--least`: `h-control + leading + box-roomier`, 8px roomier at lg):
  * 28px plus a line plus 8px, 57px at the comfortable 21px leading.
  */

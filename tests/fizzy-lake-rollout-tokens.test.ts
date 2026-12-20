@@ -3,6 +3,7 @@ import {describe, expect, it} from "vite-plus/test";
 import {blockEnd, ruleStart} from "./css-rule";
 
 import {appearanceCssVars, TYPE_COMFORTABLE_TEXT_SIZES} from "../src/lib/appearance";
+import {PROMPT_TEXT_CLASS} from "../src/components/composer-tokens";
 import {markdownCss, ruleDeclarations} from "./markdown-css";
 
 /*
@@ -483,21 +484,20 @@ describe("fizzy-lake rollout: type", () =>
 	it("T6: the prompt and its overlays read the comfortable prompt pair inside a comfortable scope", () =>
 	{
 		const wanted = [
-			"comfortable:[--prompt-text-size:var(--prompt-comfortable-text-size)]",
-			"comfortable:[--prompt-line-height:var(--prompt-comfortable-line-height)]",
+			"comfortable:[--prompt-text-size:var(--prompt-comfortable-text-size,0.9375rem)]",
+			"comfortable:[--prompt-line-height:var(--prompt-comfortable-line-height,1.3125rem)]",
 		];
 		const has = (name: string) =>
-		{
-			const classes = constant("src/components/composer.tsx", name).split(" ");
-			return wanted.every((item) => classes.includes(item));
-		};
+			constant("src/components/composer.tsx", name).split(" ").includes("${PROMPT_TEXT_CLASS}");
 		expect(
 			{
+				prompt: wanted.every((item) => PROMPT_TEXT_CLASS.split(" ").includes(item)),
 				editor: has("EDITOR_CLASS"),
 				overlay: has("GHOST_OVERLAY_CLASS"),
 			},
 		).toStrictEqual(
 			{
+				prompt: true,
 				editor: true,
 				overlay: true,
 			},
