@@ -19,7 +19,7 @@ import type {ReadFileLines} from "./tool-runs";
 import {AskUserQuestionResultSchema, ExitWorktreeActionSchema, RemoteTriggerActionSchema} from "./tool-input-schemas";
 import {workflowCallName} from "./workflow-name";
 import {toLenient} from "./lenient-schema";
-import {toolTitleList} from "./tool-titles";
+import {mcpToolLabel, toolTitleList} from "./tool-titles";
 
 /** The runtime twin: a newer CLI's extra result key must not drop the answers. */
 const LenientAskUserQuestionResultSchema = /* @__PURE__ */ toLenient(AskUserQuestionResultSchema);
@@ -912,19 +912,6 @@ function artifactLabel(input: Record<string, unknown>): ToolLabel
 				meta: action,
 			};
 	}
-}
-
-/**
- * "server: tool name" for `mcp__server__tool`, the server kept as named (upstream
- * reads "Used claude-in-chrome: computer"), dropping a `plugin_<pkg>_` prefix
- * from it and spacing the tool's underscores.
- */
-function mcpToolLabel(name: string): string
-{
-	const [server = "", ...toolParts] = name.slice("mcp__".length).split("__");
-	const serverName = server.startsWith("plugin_") ? (server.split("_").at(-1) ?? server) : server;
-	const tool = toolParts.join("__").replaceAll("_", " ");
-	return `${serverName}: ${tool}`;
 }
 
 /**

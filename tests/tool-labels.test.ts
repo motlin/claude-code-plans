@@ -278,7 +278,7 @@ describe("toolLabel", () =>
 					call(
 						"ToolSearch",
 						{
-							query: "select:Agent,Task,RemoteTrigger,UnknownTool",
+							query: "select:Agent,Task,RemoteTrigger,UnknownTool,git_hub_sync,mcp__linear__getIssue",
 						},
 					),
 				),
@@ -399,12 +399,12 @@ describe("toolLabel", () =>
 				toolSearchMatches:
 				{
 					verb: "Loaded tools",
-					meta: "Leave or delete the worktree, mcp__claude-in-chrome__navigate",
+					meta: "Leave or delete the worktree, claude-in-chrome: navigate",
 				},
 				toolSearchTitles:
 				{
 					verb: "Loaded tools",
-					meta: "Run subagent, Manage scheduled tasks, UnknownTool",
+					meta: "Run subagent, Manage scheduled tasks, Unknown tool, GitHub sync, linear: get issue",
 				},
 				toolSearchNone:
 				{
@@ -1079,6 +1079,7 @@ describe("toolLabel", () =>
 				),
 				hyphenatedMcp: toolLabel(call("mcp__claude-in-chrome__javascript_tool")),
 				pluginMcp: toolLabel(call("mcp__plugin_github_github__list_issues")),
+				camelMcp: toolLabel(call("mcp__linear__getIssue")),
 				unknown: toolLabel(call("Frobnicate")),
 			},
 		).toStrictEqual(
@@ -1094,6 +1095,10 @@ describe("toolLabel", () =>
 				pluginMcp:
 				{
 					verb: "Used github: list issues",
+				},
+				camelMcp:
+				{
+					verb: "Used linear: get issue",
 				},
 				unknown:
 				{
