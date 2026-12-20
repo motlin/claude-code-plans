@@ -5821,6 +5821,12 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	transition: translate var(--tile-overlay-duration) var(--tile-overlay-ease);
 }
 
+/* Upstream shared-62 `code-clear-of-overlay`: the titlebar trail's end moves in by the overlay's reserve. */
+[data-pane-overlay] .code-clear-of-overlay
+{
+	margin-inline-end: calc(-1 * var(--epitaxy-overlay-titlebar-shift, 0px));
+}
+
 [data-pane-overlay] [data-session-rail-docked]
 {
 	--epitaxy-overlay-titlebar-shift: var(--epitaxy-overlay-rail-titlebar-shift);

@@ -504,7 +504,7 @@ afterEach(() =>
 
 describe("SessionTitlebar layout", () =>
 {
-	it("moves the trail's end in by an unprompted pane overlay's reserve (upstream sU)", async () =>
+	it("moves the trail's end in by an unprompted pane overlay's reserve with upstream's code-clear-of-overlay class", async () =>
 	{
 		const titlebar = await renderTitlebar(
 			fullDetail,
@@ -513,12 +513,21 @@ describe("SessionTitlebar layout", () =>
 			},
 		);
 
+		const tokens = titlebar.querySelector("[data-titlebar-trail]")?.className.split(" ") ?? [];
+
 		expect(
-			titlebar
-				.querySelector("[data-titlebar-trail]")
-				?.className.split(" ")
-				.filter((token) => token.includes("data-pane-overlay")),
-		).toStrictEqual(["[[data-pane-overlay]_&]:me-[calc(-1*var(--epitaxy-overlay-titlebar-shift,0px))]"]);
+			{
+				upstream: ["code-clear-of-overlay", "ms-auto", "ps-[24px]"].filter((token) => tokens.includes(token)),
+				legacy: tokens.filter(
+					(token) => token.includes("data-pane-overlay") || token === "ml-auto" || token === "pl-6",
+				),
+			},
+		).toStrictEqual(
+			{
+				upstream: ["code-clear-of-overlay", "ms-auto", "ps-[24px]"],
+				legacy: [],
+			},
+		);
 	});
 
 	it("orders the lead (parent, title, chevron, origin pills) before the trail slots", async () =>

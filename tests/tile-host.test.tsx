@@ -5320,8 +5320,11 @@ describe("TileHost unprompted pane overlay (upstream cc43287c9 VPe / vFe, ca67f2
 	{
 		const chat = document.querySelector<HTMLElement>('[data-tile-slot="chat"]');
 		const plan = document.querySelector<HTMLElement>('[data-tile-slot="plan"]');
+		const row = document.querySelector<HTMLElement>("[data-wide-title-row]");
 		return {
 			overlay: chat?.getAttribute("data-pane-overlay") ?? null,
+			rowOverlay: row?.getAttribute("data-pane-overlay") ?? null,
+			rowShift: row?.style.getPropertyValue("--epitaxy-overlay-titlebar-shift"),
 			chatVars: [
 				"--epitaxy-overlay-column-shift",
 				"--epitaxy-overlay-docked-column-shift",
@@ -5377,6 +5380,8 @@ describe("TileHost unprompted pane overlay (upstream cc43287c9 VPe / vFe, ca67f2
 				settled:
 				{
 					overlay: settled.overlay,
+					rowOverlay: settled.rowOverlay,
+					rowShift: settled.rowShift,
 					chatShell: settled.chatShell,
 					planShell: settled.planShell,
 					separators: settled.separators,
@@ -5388,6 +5393,8 @@ describe("TileHost unprompted pane overlay (upstream cc43287c9 VPe / vFe, ca67f2
 				drawn:
 				{
 					overlay: "",
+					rowOverlay: "",
+					rowShift: "-357px",
 					chatVars: ["-178.5px", "-178.5px", "-357px", "-357px"],
 					chatShell:
 						"tiles-shell absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)] tiles-under-overlay",
@@ -5401,6 +5408,8 @@ describe("TileHost unprompted pane overlay (upstream cc43287c9 VPe / vFe, ca67f2
 				settled:
 				{
 					overlay: null,
+					rowOverlay: null,
+					rowShift: "",
 					chatShell: "tiles-shell absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)]",
 					planShell: "tiles-shell h-full",
 					separators: 1,

@@ -1768,6 +1768,19 @@ const HIDDEN_WIDE_ROW_STYLE =
 	visibility: "hidden",
 } as const satisfies CSSProperties;
 
+function wideRowStyle(chatHidden: boolean, drawn: DrawnOverlay | null): CSSProperties
+{
+	const base = chatHidden ? HIDDEN_WIDE_ROW_STYLE : WIDE_ROW_STYLE;
+	return drawn === null
+		? base
+		:
+			{
+				...base,
+				"--epitaxy-overlay-titlebar-shift": `${-drawn.reservePx}px`,
+				"--epitaxy-overlay-rail-titlebar-shift": `${-drawn.reservePx}px`,
+			};
+}
+
 const BELOW_WIDE_ROW_STYLE =
 {
 	top: "var(--wide-title-row-h)",
@@ -2318,12 +2331,20 @@ export function TileHost({
 					className="relative h-full w-full"
 				>
 					<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
+					{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
+					    shift itself for the trail's code-clear-of-overlay rule. */}
 					{wideVariant !== null && (
 						<div
 							ref={setRowEl}
 							data-wide-title-row=""
+							{...(drawn === null
+								? {}
+								:
+									{
+										"data-pane-overlay": "",
+									})}
 							className="absolute inset-x-0 top-0 px-2"
-							style={hidden.has("chat") ? HIDDEN_WIDE_ROW_STYLE : WIDE_ROW_STYLE}
+							style={wideRowStyle(hidden.has("chat"), drawn)}
 							inert={hidden.has("chat")}
 						/>
 					)}

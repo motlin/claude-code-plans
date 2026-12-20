@@ -42,6 +42,13 @@ describe("upstream pane overlay CSS (shared-41 oU/iT/FG, shared-18 Z8, ca67f2c9d
 			},
 		],
 		[
+			"a lifted titlebar trail is pushed clear of the overlay (shared-62 code-clear-of-overlay)",
+			"[data-pane-overlay] .code-clear-of-overlay",
+			{
+				"margin-inline-end": "calc(-1 * var(--epitaxy-overlay-titlebar-shift, 0px))",
+			},
+		],
+		[
 			"the columns mirror in RTL",
 			':root[dir="rtl"] [data-pane-overlay] :is(.chat-column, .chat-dock-column):dir(rtl)',
 			{
