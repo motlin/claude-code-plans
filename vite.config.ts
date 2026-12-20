@@ -214,6 +214,9 @@ export default defineConfig(
 				"no-await-in-loop": "off",
 				// Spreading inside map is the immutable-update idiom here; the copies are small and short-lived.
 				"oxc/no-map-spread": "off",
+				// It assumes any `.slice()` result is an array, so on a string its --fix rewrites `.includes(needle)` into
+				// `new Set(text).has(needle)`, a set of single characters that silently breaks the check.
+				"unicorn/prefer-set-has": "off",
 				// Index keys sit on static token, line and text lists that never reorder, where the index is the identity.
 				"react/no-array-index-key": "off",
 				// Markup mirrors claude.ai/code, which puts ARIA roles on divs and spans rather than swapping tags.

@@ -110,15 +110,18 @@ describe("vite config", () =>
 // rewrites every file. oxfmt-next-line (`just format`) is the only formatter.
 describe("vp check formatting", () =>
 {
-	it("never formats, in the config default or the gate's check task", () =>
+	// The gate runs `vp check --fix`, so a rule whose autofix misreads the code rewrites it silently.
+	it("never formats, in the config default or the gate's check task, and never lets --fix turn a string .includes into a Set", () =>
 	{
 		expect(
 			{
 				checkDefaults: viteConfig.check,
 				checkTask: viteConfig.run?.tasks?.["check"],
+				preferSetHas: viteConfig.lint?.rules?.["unicorn/prefer-set-has"],
 			},
 		).toStrictEqual(
 			{
+				preferSetHas: "off",
 				checkDefaults:
 				{
 					fmt: false,
