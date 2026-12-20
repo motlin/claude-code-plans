@@ -140,17 +140,71 @@ describe("TranscriptRowBoundary", () =>
 		expect(root.querySelector('[data-cds="Banner"]')?.getAttribute("role")).toBeNull();
 	});
 
-	it("rethrows a stale-chunk error to the route", () =>
+	it("shows upstream's Reload stage at once for a reload-worthy error, like `ag(error)`, and Try again otherwise", () =>
 	{
-		mount(
-			<Outer>
-				<TranscriptRowBoundary kind="row" resetOn="a">
-					<Thrower error={new Error("Failed to fetch dynamically imported module: /assets/x.js")} />
-				</TranscriptRowBoundary>
-			</Outer>,
-		);
-		expect(screen.getByText("outer caught").tagName).toEqual("P");
-		expect(root.querySelector("[data-transcript-row-crashed]")).toBeNull();
+		const reload = vi.fn<() => void>();
+		const stageOf = (error: Error) =>
+		{
+			const view = mount(
+				<Outer>
+					<TranscriptRowBoundary kind="row" resetOn="a" announce reload={reload}>
+						<Thrower error={error} />
+					</TranscriptRowBoundary>
+				</Outer>,
+			);
+			const wrapper = root.querySelector("[data-transcript-row-crashed]");
+			const result =
+			{
+				stage: wrapper?.getAttribute("data-transcript-row-stage") ?? null,
+				text: wrapper?.textContent ?? null,
+			};
+			view.unmount();
+			return result;
+		};
+		const parse = new SyntaxError("Unexpected end of input");
+		const otherSyntax = new SyntaxError("Unexpected token '<'");
+		const reloadStage =
+		{
+			stage: "reload",
+			text: "Couldn’t load this. Reload the page to continue.Reload",
+		};
+		expect([
+			stageOf(new Error("Failed to fetch dynamically imported module: /assets/x.js")),
+			stageOf(new TypeError("Importing a module script failed.")),
+			stageOf(parse),
+			stageOf(otherSyntax),
+			stageOf(crash("boom")),
+		]).toEqual([
+			reloadStage,
+			reloadStage,
+			reloadStage,
+			{
+				stage: null,
+				text: "Couldn’t load this.Try again",
+			},
+			{
+				stage: null,
+				text: "Couldn’t load this.Try again",
+			},
+		]);
+	});
+
+	it("announces a reload-worthy crash once from a row that doesn't announce, like upstream `Tb`", () =>
+	{
+		const stale = () => new Error("Failed to fetch dynamically imported module: /assets/y.js");
+		for (const kind of ["row", "reply"] as const)
+		{
+			const view = mount(
+				<TranscriptRowBoundary kind={kind} resetOn="a">
+					<Thrower error={stale()} />
+				</TranscriptRowBoundary>,
+			);
+			view.unmount();
+		}
+		const region = document.getElementById("live-announcer");
+		expect([...(region?.children ?? [])].map((child) => child.textContent)).toEqual([
+			"Couldn’t load this. Reload the page to continue.",
+		]);
 	});
 
 	it("logs the same crash once", () =>

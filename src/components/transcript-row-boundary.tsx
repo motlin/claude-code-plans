@@ -1,6 +1,7 @@
 import {type ReactNode, useCallback, useEffect, useId, useRef, useState} from "react";
 
-import {isStaleChunkError} from "../lib/stale-chunk-reload";
+import {announce as announceLive} from "../lib/live-announcer";
+import {reloadReason} from "../lib/stale-chunk-reload";
 import {ApprovalActionButton} from "./approval-action-button";
 import {NoticeBanner} from "./notice-banner";
 import {RenderErrorBoundary} from "./render-error-boundary";
@@ -35,6 +36,9 @@ function stackHash(error: Error): string
 		for (let i = 0; i < line.length; i += 1) hash = (Math.imul(hash, 33) + line.charCodeAt(i)) | 0;
 	return (hash >>> 0).toString(36);
 }
+
+/* Upstream `Tb`'s `dr`: each reload-worthy message is read out at most once per page. */
+const announcedReloads = new Set<string>();
 
 /* Upstream `Rw`: a crash already logged from any row isn't logged again. */
 const reportedCrashes = new Set<string>();
@@ -118,24 +122,35 @@ function withFocusReturn(onRetry: () => void): () => void
 }
 
 /**
- * Upstream `Tb`: the crashed row's one-line warning banner; a retried crash offers Reload instead.
- * Like `Tb`'s `role: announce ? undefined : "none"`, only an announcing banner is a status region.
+ * Upstream `Tb`: the crashed row's one-line warning banner; a retried or reload-worthy crash offers
+ * Reload instead. Like `Tb`'s `role: announce ? undefined : "none"`, only an announcing banner is a
+ * status region; a role-less one reads a reload-worthy crash out through the live announcer instead.
  */
 function TranscriptRowCrashed({
 	kind,
 	announce,
+	reloadWorthy,
 	needsReload,
 	onRetry,
 	onReload,
 }: {
 	kind: TranscriptRowCrashKind;
 	announce: boolean;
+	reloadWorthy: boolean;
 	needsReload: boolean;
 	onRetry: () => void;
 	onReload: () => void;
 })
 {
 	const messageId = useId();
+	const message = needsReload ? ROW_CRASH_COPY.needsReload : ROW_CRASH_COPY[kind];
+	const announcesLive = !announce && reloadWorthy;
+	useEffect(() =>
+	{
+		if (!announcesLive || announcedReloads.has(message)) return;
+		announcedReloads.add(message);
+		announceLive(message, "transcript-row-crashed");
+	}, [announcesLive, message]);
 	const reloadOnClick = () =>
 	{
 		onReload();
@@ -160,15 +175,16 @@ function TranscriptRowCrashed({
 					</ApprovalActionButton>
 				}
 			>
-				<span id={messageId}>{needsReload ? ROW_CRASH_COPY.needsReload : ROW_CRASH_COPY[kind]}</span>
+				<span id={messageId}>{message}</span>
 			</NoticeBanner>
 		</div>
 	);
 }
 
 /**
- * Upstream's TranscriptRow boundary (`mH` over `N8`): a render crash replaces only its row with a
- * banner; a stale-chunk error escalates to the route's reload. New row data (`resetOn`) redraws it.
+ * Upstream's TranscriptRow boundary (`f2`): a render crash replaces only its row with a banner, which
+ * offers Reload at once when `reloadReason` (upstream `ag`) says a reload would fix it, else Try
+ * again. Nothing escalates to the route. New row data (`resetOn`) redraws it.
  */
 export function TranscriptRowBoundary({
 	kind,
@@ -195,12 +211,13 @@ export function TranscriptRowBoundary({
 			onError={onError}
 			fallback={(error, redraw) =>
 			{
-				if (isStaleChunkError(error)) throw error;
+				const reloadWorthy = reloadReason(error) !== undefined;
 				return (
 					<TranscriptRowCrashed
 						kind={kind}
 						announce={announce}
-						needsReload={retried}
+						reloadWorthy={reloadWorthy}
+						needsReload={retried || reloadWorthy}
 						onReload={reload}
 						onRetry={() =>
 						{

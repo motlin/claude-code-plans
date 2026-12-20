@@ -31,6 +31,34 @@ export function isStaleChunkError(error: unknown): boolean
 	return error instanceof Error && STALE_CHUNK_MESSAGE.test(error.message);
 }
 
+/* Upstream `dej`: V8's SyntaxError messages for a script cut off or corrupted in transit. */
+const SCRIPT_PARSE_MESSAGES = new Set([
+	"Invalid or unexpected token",
+	"missing ) after argument list",
+	"Invalid destructuring assignment target",
+	"Invalid left-hand side in assignment",
+	"Invalid regular expression: missing /",
+	"Invalid shorthand property initializer",
+	"Invalid Unicode escape sequence",
+	"Missing } in template expression",
+	"Missing initializer in destructuring declaration",
+	"Unexpected number",
+	"Unexpected strict mode reserved word",
+	"Unexpected string",
+	"Unexpected end of input",
+]);
+
+/** Why a reload would fix this error, if it would: upstream `ag` (`e7(error)?.a`). */
+export type ReloadReason = "script_parse" | "chunk_load";
+
+export function reloadReason(error: unknown): ReloadReason | undefined
+{
+	if (!(error instanceof Error)) return undefined;
+	if (error.name === "SyntaxError" && SCRIPT_PARSE_MESSAGES.has(error.message)) return "script_parse";
+	if (isStaleChunkError(error)) return "chunk_load";
+	return undefined;
+}
+
 /** The chunk URL a stale-chunk error names (upstream ErrorView's `file`), when its message has one. */
 export function staleChunkFile(error: unknown): string | undefined
 {
