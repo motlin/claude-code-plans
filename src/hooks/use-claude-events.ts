@@ -49,7 +49,7 @@ import {toMdSlug} from "../lib/md-slug";
 import {outsideProvider} from "../lib/outside-provider";
 import {appendClaudeChapters} from "../lib/session-chapters";
 import {appendGoalStatusRows} from "../lib/session-goal";
-import {isPrompt} from "../lib/transcript-chain";
+import {isPrompt, retractedUuids} from "../lib/transcript-chain";
 import {getSubagentLifecycleKey, toSubagentSessionId} from "../lib/subagents";
 import {isLiveSessionState, type ActivityState} from "../lib/session-state";
 import type {Statusline} from "../lib/api/statusline";
@@ -1218,7 +1218,7 @@ function appendForksChain(cached: TranscriptData, lines: readonly Record<string,
 	for (const record of lines)
 	{
 		// A retraction hides a row the cache may already hold, possibly on an earlier page.
-		if (Array.isArray(record["retractedMessageUuids"]) && record["retractedMessageUuids"].length > 0) return true;
+		if (retractedUuids(record).length > 0) return true;
 		const uuid = mainUuid(record);
 		if (uuid === undefined) continue;
 		const parentUuid = record["parentUuid"];

@@ -771,4 +771,36 @@ describe("computeAbandoned with a retracted message (CLI 2.1.318)", () =>
 
 		expect(computeAbandoned(records.map(chainSkeleton))).toStrictEqual(computeAbandoned(records));
 	});
+
+	/**
+	 * CLI 2.1.352: a usage-limit refusal stays in the file, the person's next
+	 * prompt hangs off it, and the first reply that gets through names it in
+	 * `supersedesLimitRefusals` (klass 4ea21b56 L20655, L20658, L20665).
+	 */
+	it("hides a usage-limit refusal a later reply supersedes, keeping the prompt that hangs off it", () =>
+	{
+		const records = [
+			...chapterOneHead(),
+			assistantText(
+				"limit",
+				"s3",
+				"You've hit your Fable limit · resets Dec 22 at 8am (UTC)",
+				"2026-09-30T13:52:07.000Z",
+			),
+			prompt("p2", "limit", "keep going", "2026-09-30T13:52:08.000Z"),
+			{
+				...assistantText("a2", "p2", "Chapter 2 is ready.", "2026-09-30T13:52:10.000Z"),
+				supersedesLimitRefusals: ["limit"],
+			},
+		];
+
+		expect(computeAbandoned(records)).toStrictEqual(
+			{
+				hidden: new Set(["limit"]),
+				cuts: [],
+				retracted: ["limit"],
+			},
+		);
+		expect(computeAbandoned(records.map(chainSkeleton))).toStrictEqual(computeAbandoned(records));
+	});
 });

@@ -34,7 +34,7 @@ export interface AbandonedBranches
 {
 	hidden: Set<string>;
 	cuts: AbandonedCut[];
-	/** Uuids a later record's `retractedMessageUuids` named, in file order; they are in `hidden` too. */
+	/** Uuids a later record retracts (`retractedMessageUuids`, `supersedesLimitRefusals`), in file order; they are in `hidden` too. */
 	retracted: string[];
 }
 
@@ -108,7 +108,28 @@ const SKELETON_FIELDS = [
 	"rewound",
 	"cutUuid",
 	"retractedMessageUuids",
+	"supersedesLimitRefusals",
 ] as const;
+
+/**
+ * The uuids `record` retracts: a meta retry prompt's `retractedMessageUuids`
+ * (the failed tool call it replaces) and a reply's `supersedesLimitRefusals`
+ * (the usage-limit refusals it got past).
+ */
+export function retractedUuids(record: TranscriptRecord): string[]
+{
+	const uuids: string[] = [];
+	for (const field of ["retractedMessageUuids", "supersedesLimitRefusals"])
+	{
+		const value = record[field];
+		if (!Array.isArray(value)) continue;
+		for (const uuid of value)
+		{
+			if (typeof uuid === "string") uuids.push(uuid);
+		}
+	}
+	return uuids;
+}
 
 /**
  * The part of a record `computeAbandoned` reads, so a cache can keep a whole
@@ -334,7 +355,9 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
  * Hides the rows a later record retracts. When a response fails to produce a
  * valid tool call, the CLI (2.1.318) keeps the failed assistant row in the file
  * and appends a meta retry prompt whose `retractedMessageUuids` names it;
- * upstream evicts retracted messages. Only the named rows and the tool results
+ * upstream evicts retracted messages. A usage-limit refusal goes the same way
+ * once the CLI (2.1.352) writes a reply whose `supersedesLimitRefusals` names
+ * it. Only the named rows and the tool results
  * answering them are hidden: the retry hangs off them and stays on the chain.
  * Sidechain rows count too, since a subagent file is all sidechain.
  */
@@ -343,11 +366,9 @@ function hideRetracted(records: TranscriptRecord[], hidden: Set<string>): string
 	const retracted: string[] = [];
 	for (const record of records)
 	{
-		const uuids = record["retractedMessageUuids"];
-		if (!Array.isArray(uuids)) continue;
-		for (const uuid of uuids)
+		for (const uuid of retractedUuids(record))
 		{
-			if (typeof uuid === "string" && !retracted.includes(uuid)) retracted.push(uuid);
+			if (!retracted.includes(uuid)) retracted.push(uuid);
 		}
 	}
 	if (retracted.length === 0) return retracted;
