@@ -3,8 +3,15 @@
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionUsageCard, type SessionUsageCardProps} from "../src/components/session-usage-card";
+import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {formatResetLabel} from "../src/lib/composer-state";
-import {EMPTY_SESSION_USAGE_STATS, type PeriodUsage, type SessionUsageStats} from "../src/lib/session-usage-stats";
+import
+{
+	EMPTY_SESSION_USAGE_STATS,
+	type PeriodUsage,
+	type PeriodUsageWindow,
+	type SessionUsageStats,
+} from "../src/lib/session-usage-stats";
 import type {UsageSummary} from "../src/lib/usage";
 
 const NOW = new Date("2026-11-06T12:00:00.000Z");
@@ -89,6 +96,19 @@ function card(): HTMLElement
 			name: "Usage",
 		},
 	);
+}
+
+function emptyWindow(requestCount: number): PeriodUsageWindow
+{
+	return {
+		requestCount,
+		behaviors: [],
+		agents: [],
+		skills: [],
+		plugins: [],
+		mcpServers: [],
+		recommendations: [],
+	};
 }
 
 function stats(overrides: Partial<SessionUsageStats>): SessionUsageStats
@@ -365,6 +385,11 @@ describe("SessionUsageCard plan section", () =>
 						},
 					},
 				),
+				period:
+				{
+					day: emptyWindow(12),
+					week: emptyWindow(340),
+				},
 			},
 		);
 		const button = screen.getByRole(
@@ -406,6 +431,8 @@ describe("SessionUsageCard plan section", () =>
 							"Session:",
 							"- Opus 5.5: 1.2K in / 3K out / 12.3K cache read / 0 cache write",
 							"- Cost: $3.46 | API 10m | Wall 30m",
+							"",
+							"Local activity: 12 requests (24h) | 340 (7d)",
 						].join("\n"),
 					],
 				],
@@ -1006,6 +1033,7 @@ describe("SessionUsageCard attribution", () =>
 				},
 			],
 			mcpServers: [],
+			recommendations: [],
 		},
 		week:
 		{
@@ -1015,6 +1043,7 @@ describe("SessionUsageCard attribution", () =>
 			skills: [],
 			plugins: [],
 			mcpServers: [],
+			recommendations: [],
 		},
 	};
 
@@ -1235,6 +1264,131 @@ describe("SessionUsageCard attribution", () =>
 				session: [
 					"Nothing attributed in this session yet. Subagent, skill, and MCP activity shows up here as the session runs.",
 				],
+			},
+		);
+	});
+
+	it("shows recommendations in place of the heads and Tip, and wires the Tip's compact and new-session actions", async () =>
+	{
+		const onCompact = vi.fn<() => void>();
+		const onNewSession = vi.fn<() => void>();
+		renderCard(
+			{
+				usage: NO_PLAN,
+				stats: stats(
+					{
+						usage: tokens,
+					},
+				),
+				onCompact,
+				onNewSession,
+				period:
+				{
+					day:
+					{
+						...emptyWindow(10),
+						behaviors: [
+							{
+								key: "cache_miss",
+								pct: 42,
+							},
+						],
+						recommendations: [
+							{
+								key: "cache_miss",
+								pct: 42,
+								title: "Compact before you step away",
+								detail: "run /compact",
+							},
+							{
+								key: "agent",
+								pct: 12,
+								title: 'Check which model "Explore" subagents use',
+							},
+						],
+					},
+					week:
+					{
+						...emptyWindow(30),
+						behaviors: [
+							{
+								key: "long_context",
+								pct: 55,
+							},
+							{
+								key: "cache_miss",
+								pct: 20,
+							},
+						],
+					},
+				},
+			},
+		);
+		const pct = screen.getByText("42%");
+		const recommendation = pct.parentElement;
+		const day =
+		{
+			section: section(),
+			classes: [
+				recommendation?.parentElement?.parentElement?.className,
+				recommendation?.parentElement?.className,
+				recommendation?.className,
+				pct.className,
+				pct.nextElementSibling?.className,
+				pct.nextElementSibling?.lastElementChild?.className,
+				recommendation?.parentElement?.nextElementSibling?.className,
+			],
+		};
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Compact this session",
+				},
+			),
+		);
+		await pick("Contribution scope", "7d");
+		const week = section();
+		const buttons = screen.getAllByRole("button").filter((button) => button.textContent.endsWith("session"));
+		for (const button of buttons) fireEvent.click(button);
+
+		expect(
+			{
+				day,
+				week,
+				buttons: buttons.map((button) => [button.textContent, button.className]),
+				compacts: onCompact.mock.calls.length,
+				newSessions: onNewSession.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				day:
+				{
+					section: [
+						"Last 24h · approximate, overlapping measures · this machine only, excludes claude.ai",
+						'42%Compact before you step away · run /compact12%Check which model "Explore" subagents useCompact this session',
+					],
+					classes: [
+						"flex flex-col gap-md",
+						"flex flex-col gap-sm",
+						"flex items-baseline gap-1",
+						"w-[36px] shrink-0 text-footnote text-primary tabular-nums",
+						"min-w-0 text-footnote text-primary break-words",
+						"text-muted-as-secondary",
+						"flex gap-1",
+					],
+				},
+				week: [
+					"Last 7d · approximate, overlapping measures · this machine only, excludes claude.ai",
+					"55%ran above 150k context20%hit a >100k-token cache miss",
+					"TipLonger sessions cost more, even when cached. Compact mid-task, and start a new session when you switch tasks.Compact this sessionNew session",
+				],
+				buttons: [
+					["Compact this session", cdsButtonClass("secondary", "sm")],
+					["New session", cdsButtonClass("secondary", "sm")],
+				],
+				compacts: 2,
+				newSessions: 1,
 			},
 		);
 	});

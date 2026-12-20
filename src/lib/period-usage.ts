@@ -1,6 +1,6 @@
 import {readdir, stat} from "node:fs/promises";
 import {join} from "node:path";
-import type {AttributionRow, PeriodUsage, PeriodUsageWindow} from "./session-usage-stats";
+import type {AttributionRow, PeriodRecommendation, PeriodUsage, PeriodUsageWindow} from "./session-usage-stats";
 import {forEachTranscriptLine} from "./transcript-stream";
 
 // Server-side port of the CLI's `get_usage` period windows (2.1.327 `MZi`/`Xt`/`ie`/`ce`/`v`), which the desktop app
@@ -21,6 +21,9 @@ const PARALLEL_BUCKET_MS = 300_000;
 const PARALLEL_SESSIONS = 4;
 /** The CLI's `Ue`: a session with requests in 8+ distinct hours counts as cron-like. */
 const CRON_HOURS = 8;
+/** The CLI's `Hkt` and `C`: a recommendation needs 10% of the window's cost, and at most five show. */
+const RECOMMENDATION_MIN_PCT = 10;
+const MAX_RECOMMENDATIONS = 5;
 
 /** One deduplicated request, as the CLI's `Xt` extracts it. */
 interface RequestRecord
@@ -331,12 +334,150 @@ function shares(values: ReadonlyMap<string, number>, total: number): Attribution
 		.filter((row) => row.pct > 0);
 }
 
-/** The CLI's `ce`: a window's behaviours (largest cost first) and attribution shares. */
+/** A recommendation before the CLI turns its command action into the detail ("run /compact"). */
+interface RecommendationDraft
+{
+	key: string;
+	pct: number;
+	title: string;
+	detail?: string;
+	command?: string;
+}
+
+/** The CLI's `se()` copy for the behaviours this port measures. */
+function behaviorRecommendation(
+	key: string,
+	peakParallel: number,
+): Omit<RecommendationDraft, "key" | "pct"> | undefined
+{
+	switch (key)
+	{
+		case "cache_miss":
+			return {
+				title: "Compact before you step away",
+				command: "/compact",
+			};
+		case "long_context":
+			return {
+				title: "Start fresh when you switch tasks",
+				command: "/clear",
+			};
+		case "subagent_heavy":
+			return {
+				title: "Check which models your subagents use",
+				detail: "share covers whole sessions, not only subagents",
+			};
+		case "high_parallel":
+			return {
+				title: "Run fewer sessions at once",
+				...(peakParallel > 1 &&
+				{
+					detail: `up to ${peakParallel} at once`,
+				}),
+			};
+		case "cron":
+			return {
+				title: "Review sessions active over many hours",
+				detail: "whole sessions with requests in 8 or more separate hours",
+			};
+		default:
+			return undefined;
+	}
+}
+
+/** The CLI's `v` name check: a row named like a slash command, plugin or MCP server, not free text. */
+const ROW_NAME = /^\w[\w/-]*(?:@[\w-]+|(?::[A-Za-z][\w-]*)*)$/;
+
+/** The CLI's `M(v(row))`: a category's top row when it is nameable and reaches 10%. */
+function topRow(rows: readonly AttributionRow[]): AttributionRow | undefined
+{
+	const row = rows[0];
+	return row !== undefined && row.pct >= RECOMMENDATION_MIN_PCT && row.name.length <= 64 && ROW_NAME.test(row.name)
+		? row
+		: undefined;
+}
+
+/**
+ * The CLI's top-row recommendations (`le`/`ue`/`fe`/`me`). Their 2.1.327 source is not in the dumps, so the titles
+ * are rebuilt from the string pieces CLI 2.1.353 carries ("Check which model \"…\" subagents use", "Make /… use
+ * less", "Review the \"…\" plugin", "… when you don't need it"). Their actions are prompts, so they have no detail.
+ */
+function rowRecommendations(window: PeriodUsageWindow): RecommendationDraft[]
+{
+	const rows: [string, AttributionRow | undefined, (name: string) => string][] = [
+		["agent", topRow(window.agents), (name) => `Check which model "${name}" subagents use`],
+		["skill", topRow(window.skills), (name) => `Make /${name} use less`],
+		["plugin", topRow(window.plugins), (name) => `Review the "${name}" plugin`],
+		["mcp_server", topRow(window.mcpServers), (name) => `Turn off ${name} when you don't need it`],
+	];
+	return rows.flatMap(([key, row, title]) =>
+		row === undefined
+			? []
+			: [
+					{
+						key,
+						pct: row.pct,
+						title: title(row.name),
+					},
+				],
+	);
+}
+
+/**
+ * The CLI's `Fkt`: every behaviour at 10%+ and each category's top row at 10%+, largest first, at most five. The five
+ * without subagent_heavy win when they still hold the agent row; a command action reads as "run /compact".
+ */
+function recommendations(
+	behaviorCosts: readonly (readonly [string, number])[],
+	totalCost: number,
+	peakParallel: number,
+	window: PeriodUsageWindow,
+): PeriodRecommendation[]
+{
+	if (totalCost === 0) return [];
+	const drafts: RecommendationDraft[] = [];
+	for (const [key, cost] of behaviorCosts)
+	{
+		const copy = behaviorRecommendation(key, peakParallel);
+		if (copy !== undefined && (cost / totalCost) * 100 >= RECOMMENDATION_MIN_PCT)
+			drafts.push(
+				{
+					key,
+					pct: percent(cost, totalCost),
+					...copy,
+				},
+			);
+	}
+	const sorted = [...drafts, ...rowRecommendations(window)].toSorted((a, b) => b.pct - a.pct);
+	const withoutHeavy = sorted.filter((draft) => draft.key !== "subagent_heavy").slice(0, MAX_RECOMMENDATIONS);
+	const chosen = withoutHeavy.some((draft) => draft.key === "agent")
+		? withoutHeavy
+		: sorted.slice(0, MAX_RECOMMENDATIONS);
+	return chosen.map(({key, pct, title, detail, command}) =>
+	{
+		const shown = command === undefined ? detail : `run ${command}`;
+		return {
+			key,
+			pct,
+			title,
+			...(shown !== undefined &&
+			{
+				detail: shown,
+			}),
+		};
+	});
+}
+
+/** The CLI's `ce`: a window's behaviours (largest cost first), attribution shares and recommendations. */
 function buildWindow(window: WindowAccumulator): PeriodUsageWindow
 {
 	let parallelCost = 0;
+	let peakParallel = 0;
 	for (const bucket of window.buckets.values())
+	{
+		peakParallel = Math.max(peakParallel, bucket.sessions.size);
 		if (bucket.sessions.size >= PARALLEL_SESSIONS) parallelCost += bucket.cost;
+	}
 	let subagentHeavyCost = 0;
 	let cronCost = 0;
 	for (const session of window.sessions.values())
@@ -348,7 +489,7 @@ function buildWindow(window: WindowAccumulator): PeriodUsageWindow
 			subagentHeavyCost += session.cost;
 		if (session.hours.size >= CRON_HOURS) cronCost += session.cost;
 	}
-	const behaviors = (
+	const behaviorCosts = (
 		[
 			["cache_miss", window.cacheMissCost],
 			["long_context", window.longContextCost],
@@ -356,21 +497,23 @@ function buildWindow(window: WindowAccumulator): PeriodUsageWindow
 			["high_parallel", parallelCost],
 			["cron", cronCost],
 		] as const
-	)
-		.toSorted((a, b) => b[1] - a[1])
-		.map(([key, cost]) => (
+	).toSorted((a, b) => b[1] - a[1]);
+	const built: PeriodUsageWindow =
+	{
+		requestCount: window.requestCount,
+		behaviors: behaviorCosts.map(([key, cost]) => (
 		{
 			key,
 			pct: percent(cost, window.totalCost),
-		}));
-	return {
-		requestCount: window.requestCount,
-		behaviors,
+		})),
 		agents: shares(window.byAgent, window.totalCost),
 		skills: shares(window.bySkill, window.totalCost),
 		plugins: shares(window.byPlugin, window.totalCost),
 		mcpServers: shares(window.byMcpServer, window.totalCost),
+		recommendations: [],
 	};
+	built.recommendations = recommendations(behaviorCosts, window.totalCost, peakParallel, built);
+	return built;
 }
 
 /** Each file's requests, kept until its size or mtime changes, so a refresh rereads only the files that grew. */

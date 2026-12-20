@@ -15,6 +15,7 @@ import
 	formatNarrowDuration,
 	formatTokensShort,
 	type ModelTokens,
+	type PeriodRecommendation,
 	type PeriodUsage,
 	type PeriodUsageWindow,
 	type SessionUsageResult,
@@ -25,6 +26,7 @@ import
 import {type UsageSummary, type UsageVariant, type UsageWindow, usageVariant} from "../lib/usage";
 import {GhostCopyButton} from "./session-status-card";
 import {cdsButtonClass} from "./ui/cds-button";
+import {DisabledReason} from "./ui/disabled-reason";
 import {Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger} from "./ui/menu";
 import {Tooltip} from "./ui/tooltip";
 import {TranscriptRevisionContext} from "./transcript-revision-context";
@@ -566,6 +568,130 @@ const DISCLAIMER =
 /** Upstream's `qe`/`Ye`: the smallest share that earns a tip or a behaviour row. */
 const SHOWN_MIN_PCT = 10;
 
+/** Upstream's `oh`: the Tip's actions, in button order. */
+const TIP_ACTIONS = ["compact", "newSession", "mcpServers"] as const;
+type TipAction = (typeof TIP_ACTIONS)[number];
+
+/** Upstream's `ph`. */
+const TIP_ACTION_LABEL =
+{
+	compact: "Compact this session",
+	newSession: "New session",
+	mcpServers: "Open MCP servers",
+} as const satisfies Record<TipAction, string>;
+
+/** Upstream's `dh`: the actions a tip or recommendation key offers. */
+function tipActionsFor(key: string): readonly TipAction[]
+{
+	switch (key)
+	{
+		case "mcp_server":
+			return ["mcpServers"];
+		case "cache_miss":
+			return ["compact"];
+		case "long_context":
+			return ["compact", "newSession"];
+		default:
+			return [];
+	}
+}
+
+/** The session's handlers behind the Tip's actions (upstream's `tipActions`); a missing one hides its button. */
+interface TipHandlers
+{
+	onCompact?: (() => void) | undefined;
+	/** Why Compact this session is disabled right now, or undefined when it is enabled. */
+	compactDisabledReason?: string | undefined;
+	onNewSession?: (() => void) | undefined;
+	onOpenMcpServers?: (() => void) | undefined;
+}
+
+/** Upstream's `fh`. */
+function tipHandler(action: TipAction, handlers: TipHandlers): (() => void) | undefined
+{
+	const byAction =
+	{
+		compact: handlers.onCompact,
+		newSession: handlers.onNewSession,
+		mcpServers: handlers.onOpenMcpServers,
+	} as const satisfies Record<TipAction, (() => void) | undefined>;
+	return byAction[action];
+}
+
+/** Upstream's `mh`: a small button per action that has a handler. */
+function TipActionButtons({actions, handlers}: {actions: readonly TipAction[]; handlers: TipHandlers})
+{
+	return actions.map((action) =>
+	{
+		const onClick = tipHandler(action, handlers);
+		if (onClick === undefined) return null;
+		const reason = action === "compact" ? handlers.compactDisabledReason : undefined;
+		return (
+			<DisabledReason key={action} reason={reason}>
+				<button
+					type="button"
+					disabled={reason !== undefined}
+					className={cdsButtonClass("secondary", "sm")}
+					onClick={onClick}
+				>
+					{TIP_ACTION_LABEL[action]}
+				</button>
+			</DisabledReason>
+		);
+	});
+}
+
+/**
+ * Upstream's `gm`: each recommendation's share with its title and detail, then the buttons of every action they
+ * offer. The Fix button is left out: its copy (5zdm84/17etl4h/eftoxh) is unresolved.
+ */
+function Recommendations({
+	recommendations,
+	handlers,
+}: {
+	recommendations: readonly PeriodRecommendation[];
+	handlers: TipHandlers;
+})
+{
+	const actions = TIP_ACTIONS.filter(
+		(action) =>
+			tipHandler(action, handlers) !== undefined &&
+			recommendations.some((recommendation) => tipActionsFor(recommendation.key).includes(action)),
+	);
+	return (
+		<div className="flex flex-col gap-md">
+			<div className="flex flex-col gap-sm">
+				{recommendations.map((recommendation) => (
+					<div key={`${recommendation.key}:${recommendation.title}`} className="flex items-baseline gap-1">
+						<span className="w-[36px] shrink-0 text-footnote text-primary tabular-nums">
+							{PERCENT.format(recommendation.pct / 100)}
+						</span>
+						<span className="min-w-0 text-footnote text-primary break-words">
+							{recommendation.title}
+							{recommendation.detail !== undefined && (
+								<span className="text-muted-as-secondary">
+									{" · "}
+									{recommendation.detail}
+								</span>
+							)}
+						</span>
+					</div>
+				))}
+			</div>
+			{actions.length > 0 && (
+				<div className="flex gap-1">
+					<span className="w-[36px] shrink-0" />
+					<div className="flex flex-col gap-sm min-w-0">
+						<div className="flex flex-wrap items-center gap-sm">
+							<TipActionButtons actions={actions} handlers={handlers} />
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}
+
 interface ShareRow
 {
 	id: string;
@@ -765,11 +891,11 @@ function BehaviorRow({behaviorKey, pct}: {behaviorKey: string; pct: number})
 function AttributionSection({
 	attribution,
 	period,
-	onOpenMcpServers,
+	handlers,
 }: {
 	attribution: SessionUsageStats["attribution"];
 	period: PeriodUsage | undefined;
-	onOpenMcpServers: (() => void) | undefined;
+	handlers: TipHandlers;
 })
 {
 	const sessionRows = sessionScopeRows(attribution);
@@ -792,9 +918,11 @@ function AttributionSection({
 		topRow?.category === "mcp"
 			? "mcp_server"
 			: (behaviors.find((behavior) => BEHAVIOR_COPY.has(behavior.key))?.key ?? "");
-	const tip = topRow?.tip ?? BEHAVIOR_COPY.get(tipKey)?.[1];
+	const recommendations = periodWindow?.recommendations ?? [];
+	const tip = recommendations.length > 0 ? undefined : (topRow?.tip ?? BEHAVIOR_COPY.get(tipKey)?.[1]);
+	const tipActions = tipActionsFor(tipKey).filter((action) => tipHandler(action, handlers) !== undefined);
 	let empty: string | undefined;
-	if (behaviors.length + rows.length === 0)
+	if (behaviors.length + rows.length + recommendations.length === 0)
 	{
 		if (periodWindow === undefined)
 			empty =
@@ -831,7 +959,10 @@ function AttributionSection({
 				{period === undefined && <span>What’s contributing (this session)</span>}
 				{periodWindow !== undefined && scope !== "session" && <span>{DISCLAIMER[scope]}</span>}
 				{empty !== undefined && <span>{empty}</span>}
-				{behaviors.length > 0 && (
+				{recommendations.length > 0 && (
+					<Recommendations recommendations={recommendations} handlers={handlers} />
+				)}
+				{recommendations.length === 0 && behaviors.length > 0 && (
 					<div className="flex flex-col gap-1">
 						{behaviors.map((behavior) => (
 							<BehaviorRow key={behavior.key} behaviorKey={behavior.key} pct={behavior.pct} />
@@ -847,15 +978,9 @@ function AttributionSection({
 							<span className="text-primary">Tip</span>
 							<span>{tip}</span>
 						</div>
-						{tipKey === "mcp_server" && onOpenMcpServers !== undefined && (
+						{tipActions.length > 0 && (
 							<div className="flex flex-wrap gap-sm">
-								<button
-									type="button"
-									className={cdsButtonClass("secondary", "sm")}
-									onClick={onOpenMcpServers}
-								>
-									Open MCP servers
-								</button>
+								<TipActionButtons actions={tipActions} handlers={handlers} />
 							</div>
 						)}
 					</div>
@@ -887,6 +1012,12 @@ export interface SessionUsageCardProps
 	/** This machine's 24h and 7d windows; with them the attribution section gains its scope and category pickers. */
 	period?: PeriodUsage | undefined;
 	onOpenMcpServers?: (() => void) | undefined;
+	/** The session's `/compact` send, behind the 24h/7d Tip's and recommendations' Compact this session. */
+	onCompact?: (() => void) | undefined;
+	/** Why compacting is unavailable right now (a turn is running, the pane is reconnecting). */
+	compactDisabledReason?: string | undefined;
+	/** Starts a new session, for the long-context Tip's New session. */
+	onNewSession?: (() => void) | undefined;
 }
 
 /**
@@ -902,6 +1033,9 @@ export function SessionUsageCard({
 	stats,
 	period,
 	onOpenMcpServers,
+	onCompact,
+	compactDisabledReason,
+	onNewSession,
 }: SessionUsageCardProps)
 {
 	const [copied, showCopied] = useTimedFlag(COPIED_MS);
@@ -923,6 +1057,14 @@ export function SessionUsageCard({
 				sessionUsage,
 				resultStats: result,
 				modelName,
+				periodRequests:
+					period === undefined
+						? null
+						:
+							{
+								day: period.day.requestCount,
+								week: period.week.requestCount,
+							},
 			},
 		);
 		void writeClipboardText(report).then((ok) =>
@@ -990,7 +1132,13 @@ export function SessionUsageCard({
 						<AttributionSection
 							attribution={attribution}
 							period={period}
-							onOpenMcpServers={onOpenMcpServers}
+							handlers={
+							{
+								onCompact,
+								compactDisabledReason,
+								onNewSession,
+								onOpenMcpServers,
+							}}
 						/>
 					)}
 				</>
@@ -1005,7 +1153,15 @@ export function SessionUsageCard({
 }
 
 /** The transcript's Usage card: plan limits from `/api/usage`, session stats from the transcript, both live. */
-export function LiveSessionUsageCard({sessionId}: {sessionId: string})
+export function LiveSessionUsageCard({
+	sessionId,
+	onCompact,
+	compactDisabledReason,
+	onNewSession,
+}:
+{
+	sessionId: string;
+} & Pick<SessionUsageCardProps, "onCompact" | "compactDisabledReason" | "onNewSession">)
 {
 	const usage = useQuery(usageQueryOptions);
 	const stats = useQuery(sessionUsageStatsQueryOptions(sessionId));
@@ -1033,6 +1189,9 @@ export function LiveSessionUsageCard({sessionId}: {sessionId: string})
 			onRetry={() => void usage.refetch()}
 			stats={stats.data}
 			period={period.data}
+			onCompact={onCompact}
+			compactDisabledReason={compactDisabledReason}
+			onNewSession={onNewSession}
 			onOpenMcpServers={() =>
 				void navigate(
 					{

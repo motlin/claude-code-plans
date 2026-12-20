@@ -67,6 +67,17 @@ export const SessionUsageStatsSchema = z.strictObject(
 );
 export type SessionUsageStats = z.infer<typeof SessionUsageStatsSchema>;
 
+/** One of the CLI's `Fkt` recommendations: a behaviour or top row at 10%+, with what to do about it. */
+const PeriodRecommendationSchema = z.strictObject(
+	{
+		key: z.string(),
+		pct: z.number(),
+		title: z.string(),
+		detail: z.string().optional(),
+	},
+);
+export type PeriodRecommendation = z.infer<typeof PeriodRecommendationSchema>;
+
 const PeriodUsageWindowSchema = z.strictObject(
 	{
 		requestCount: z.number(),
@@ -83,6 +94,8 @@ const PeriodUsageWindowSchema = z.strictObject(
 		skills: z.array(AttributionRowSchema),
 		plugins: z.array(AttributionRowSchema),
 		mcpServers: z.array(AttributionRowSchema),
+		/** Largest first, at most five; empty for an empty window. */
+		recommendations: z.array(PeriodRecommendationSchema),
 	},
 );
 export type PeriodUsageWindow = z.infer<typeof PeriodUsageWindowSchema>;
@@ -179,6 +192,12 @@ export interface UsageReportInput
 	resultStats: Pick<SessionUsageResult, "costUSD" | "apiMs" | "wallMs"> | null;
 	/** Upstream's model display name (`Wp`). */
 	modelName: (model: string) => string;
+	/** This machine's request counts in the 24h and 7d windows; null without them. */
+	periodRequests:
+	{
+		day: number;
+		week: number;
+	} | null;
 }
 
 function wholeMinutes(ms: number): string
@@ -186,7 +205,7 @@ function wholeMinutes(ms: number): string
 	return `${Math.round(ms / 60_000)}m`;
 }
 
-/** Upstream's `xB` "Copy report" text, without the desktop-only "Local activity" line. */
+/** Upstream's `ym` "Copy report" text. */
 export function usageReport(input: UsageReportInput): string
 {
 	const lines = [`Claude Code usage report (${input.generatedAt})`, `Client: ${input.userAgent}`, "", "Plan limits:"];
@@ -214,5 +233,10 @@ export function usageReport(input: UsageReportInput): string
 				`- Cost: $${input.resultStats.costUSD.toFixed(2)} | API ${wholeMinutes(input.resultStats.apiMs)} | Wall ${wholeMinutes(input.resultStats.wallMs)}`,
 			);
 	}
+	if (input.periodRequests !== null)
+		lines.push(
+			"",
+			`Local activity: ${input.periodRequests.day} requests (24h) | ${input.periodRequests.week} (7d)`,
+		);
 	return lines.join("\n");
 }

@@ -337,7 +337,7 @@ import
 	type CompactDeps,
 	switchModelForRetry,
 } from "../lib/session-error-recovery";
-import {compactActionState} from "../lib/compact-action";
+import {COMPACT_DISABLED_REASON, compactActionState} from "../lib/compact-action";
 import {TerminalWritesTipProvider} from "./terminal-writes-tip";
 import {TurnMarkOutlet, TurnMarkOutletProvider} from "./turn-mark-outlet";
 import {TurnPlanBoxCard} from "./turn-plan-box";
@@ -1141,17 +1141,6 @@ function SessionView({
 			},
 		}),
 		[turnActive, sessionId, transcript.records, openSettings],
-	);
-	const renderClientRowCard = useCallback(
-		(row: ClientRow) =>
-			row.kind === "status" ? (
-				<LiveSessionStatusCard sessionId={sessionId} />
-			) : (
-				<Suspense fallback={null}>
-					<LiveSessionUsageCard sessionId={sessionId} />
-				</Suspense>
-			),
-		[sessionId],
 	);
 	// Upstream lets the user comment on the plan in plan mode or while a plan waits for approval.
 	useRegisterPlanPane(
@@ -2334,6 +2323,36 @@ function SessionView({
 			},
 		).then(requestHomeComposerFocus);
 	}, [navigate, sessionProjectId]);
+	// The usage card's Compact this session: the rail's send and gate, without the rail's context-percent floor.
+	const usageCardCompact = compactActionState(
+		{
+			contextPct: 0,
+			minPct: 0,
+			hasHandler: true,
+			reach: compactReach,
+			responding: compactResponding,
+			compacting: compactInFlight,
+		},
+	);
+	const usageCardCompactReason =
+		usageCardCompact.kind === "disabled" ? COMPACT_DISABLED_REASON[usageCardCompact.reason] : undefined;
+	const usageCardOnCompact = usageCardCompact.kind === "hidden" ? undefined : compactFromRail;
+	const renderClientRowCard = useCallback(
+		(row: ClientRow) =>
+			row.kind === "status" ? (
+				<LiveSessionStatusCard sessionId={sessionId} />
+			) : (
+				<Suspense fallback={null}>
+					<LiveSessionUsageCard
+						sessionId={sessionId}
+						onCompact={usageCardOnCompact}
+						compactDisabledReason={usageCardCompactReason}
+						onNewSession={coldResumeNewSession}
+					/>
+				</Suspense>
+			),
+		[sessionId, usageCardOnCompact, usageCardCompactReason, coldResumeNewSession],
+	);
 	const sendErrorRecoveryPrompt = liveHerdrPrompt.send;
 	const currentModelId = composerChin.modelId;
 	const {settingsDefault, availableModels} = composerChin;

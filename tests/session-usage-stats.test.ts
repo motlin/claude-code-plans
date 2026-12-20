@@ -637,6 +637,25 @@ describe("period usage", () =>
 						},
 					],
 					mcpServers: [],
+					recommendations: [
+						{
+							key: "cache_miss",
+							pct: 78,
+							title: "Compact before you step away",
+							detail: "run /compact",
+						},
+						{
+							key: "agent",
+							pct: 78,
+							title: 'Check which model "Explore" subagents use',
+						},
+						{
+							key: "long_context",
+							pct: 17,
+							title: "Start fresh when you switch tasks",
+							detail: "run /clear",
+						},
+					],
 				},
 				week:
 				{
@@ -682,6 +701,25 @@ describe("period usage", () =>
 						},
 					],
 					mcpServers: [],
+					recommendations: [
+						{
+							key: "cache_miss",
+							pct: 76,
+							title: "Compact before you step away",
+							detail: "run /compact",
+						},
+						{
+							key: "agent",
+							pct: 76,
+							title: 'Check which model "Explore" subagents use',
+						},
+						{
+							key: "long_context",
+							pct: 17,
+							title: "Start fresh when you switch tasks",
+							detail: "run /clear",
+						},
+					],
 				},
 			},
 		);
@@ -721,6 +759,7 @@ describe("period usage", () =>
 			skills: [],
 			plugins: [],
 			mcpServers: [],
+			recommendations: [],
 		};
 
 		expect(
@@ -762,6 +801,19 @@ describe("period usage", () =>
 						{
 							name: "github",
 							pct: 25,
+						},
+					],
+					recommendations: [
+						{
+							key: "high_parallel",
+							pct: 100,
+							title: "Run fewer sessions at once",
+							detail: "up to 4 at once",
+						},
+						{
+							key: "mcp_server",
+							pct: 25,
+							title: "Turn off github when you don't need it",
 						},
 					],
 				},
@@ -832,23 +884,35 @@ describe("usageReport", () =>
 			wallMs: 1_800_000,
 		},
 		modelName: (model: string) => (model === OPUS ? "Opus 5.5" : model),
+		periodRequests: null,
 	};
 
-	it("lists plan limits and the session like upstream's xB", () =>
+	it("lists plan limits, the session and this machine's 24h/7d requests like upstream's ym", () =>
 	{
-		expect(usageReport(base)).toBe(
-			[
-				"Claude Code usage report (2026-11-06T12:00:00.000Z)",
-				"Client: UA",
-				"",
-				"Plan limits:",
-				"- seven_day: 51% (resets 2026-11-08T15:00:00Z)",
-				"",
-				"Session:",
-				"- Opus 5.5: 1.2K in / 3K out / 12.3K cache read / 0 cache write",
-				"- Cost: $3.46 | API 10m | Wall 30m",
-			].join("\n"),
-		);
+		const lines = [
+			"Claude Code usage report (2026-11-06T12:00:00.000Z)",
+			"Client: UA",
+			"",
+			"Plan limits:",
+			"- seven_day: 51% (resets 2026-11-08T15:00:00Z)",
+			"",
+			"Session:",
+			"- Opus 5.5: 1.2K in / 3K out / 12.3K cache read / 0 cache write",
+			"- Cost: $3.46 | API 10m | Wall 30m",
+		];
+		expect([
+			usageReport(base),
+			usageReport(
+				{
+					...base,
+					periodRequests:
+					{
+						day: 12,
+						week: 340,
+					},
+				},
+			),
+		]).toStrictEqual([lines.join("\n"), [...lines, "", "Local activity: 12 requests (24h) | 340 (7d)"].join("\n")]);
 	});
 
 	it("says why limits are missing and drops an empty Session block", () =>
