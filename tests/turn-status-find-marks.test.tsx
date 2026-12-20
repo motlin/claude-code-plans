@@ -251,9 +251,10 @@ describe("transcript TurnStatus rows carry upstream's data-find-omitted", () =>
 		);
 	});
 
-	it("keeps an expanded Bash body inside the omitted root, so find skips it while prose stays findable", async () =>
+	it("includes an expanded Bash body back into find, as upstream's open step, while row labels stay omitted", async () =>
 	{
 		const container = renderTranscript();
+		const collapsedIncluded = container.querySelectorAll("[data-find-included]").length;
 		const toggle = [...container.querySelectorAll<HTMLElement>("[data-standalone-tool-row] [aria-expanded]")].find(
 			(button) => button.textContent.includes("Printed the word"),
 		);
@@ -265,19 +266,30 @@ describe("transcript TurnStatus rows carry upstream's data-find-omitted", () =>
 				exact: false,
 			},
 		);
+		const included = stdout.closest("[data-find-included]");
 
 		expect(
 			{
+				collapsedIncluded,
 				bodyOmitted: stdout.closest("[data-find-omitted]") !== null,
-				stdout: collectFindRanges(container, "zephyr").map((range) => range.toString()),
+				includedWrapper: included === null ? null : `${included.tagName}.${included.className}`,
+				zephyr: collectFindRanges(container, "zephyr").map((range) => range.toString()),
+				stdout: collectFindRanges(container, "stdout zephyr").map((range) => range.toString()),
+				command: collectFindRanges(container, "echo zephyr").map((range) => range.toString()),
+				prompt: collectFindRanges(container, "$ echo").map((range) => range.toString()),
 				label: collectFindRanges(container, "Printed the word").map((range) => range.toString()),
 				group: collectFindRanges(container, "Ran 2 commands").map((range) => range.toString()),
 				prose: collectFindRanges(container, "quokkas").map((range) => range.toString()),
 			},
 		).toStrictEqual(
 			{
+				collapsedIncluded: 0,
 				bodyOmitted: true,
-				stdout: [],
+				includedWrapper: "DIV.contents",
+				zephyr: ["zephyr", "zephyr"],
+				stdout: ["stdout zephyr"],
+				command: ["echo zephyr"],
+				prompt: [],
 				label: [],
 				group: [],
 				prose: ["quokkas"],

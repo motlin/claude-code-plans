@@ -9009,6 +9009,14 @@ function ToolCallRow({
 		</>
 	);
 
+	// Upstream's open step wraps its body in `div.contents[data-find-included]`, so find
+	// reaches the command and output through the row's omitted root; collapsed rows add no mark.
+	const findIncluded = expanded
+		?
+			{
+				"data-find-included": "",
+			}
+		: {};
 	// Upstream's `B_` hides a blocked call's raw denial; the renderers show its reason instead.
 	const memberBody = (member: ClientToolCall) =>
 	{
@@ -9034,11 +9042,13 @@ function ToolCallRow({
 				{/* The renderer pads its own header and body, so its one cell adds no padding of its own. */}
 				<div className="relative flex min-w-0 flex-col">
 					<Suspense fallback={null}>
-						<BlockedCallContext value={blockedCall}>
-							<ToolAwaitingResultContext value={awaitingResult}>
-								<MemberRenderer toolCall={rendererCall} verbose={verbose} />
-							</ToolAwaitingResultContext>
-						</BlockedCallContext>
+						<div className="contents" {...findIncluded}>
+							<BlockedCallContext value={blockedCall}>
+								<ToolAwaitingResultContext value={awaitingResult}>
+									<MemberRenderer toolCall={rendererCall} verbose={verbose} />
+								</ToolAwaitingResultContext>
+							</BlockedCallContext>
+						</div>
 					</Suspense>
 					<DebugLink sessionId={sessionId} uuid={member.sourceUuid} className="absolute top-1 right-1" />
 				</div>
@@ -9046,11 +9056,13 @@ function ToolCallRow({
 		) : (
 			<div className={bodyClass}>
 				<Suspense fallback={null}>
-					<BlockedCallContext value={blockedCall}>
-						<ToolAwaitingResultContext value={awaitingResult}>
-							<MemberRenderer toolCall={rendererCall} nested={nested} verbose={verbose} />
-						</ToolAwaitingResultContext>
-					</BlockedCallContext>
+					<div className="contents" {...findIncluded}>
+						<BlockedCallContext value={blockedCall}>
+							<ToolAwaitingResultContext value={awaitingResult}>
+								<MemberRenderer toolCall={rendererCall} nested={nested} verbose={verbose} />
+							</ToolAwaitingResultContext>
+						</BlockedCallContext>
+					</div>
 				</Suspense>
 			</div>
 		);
