@@ -16,6 +16,8 @@ import
 	useState,
 } from "react";
 
+import {DensityProvider} from "./density";
+import {useScopeDensity} from "./density-context";
 import {loadedPopoverSheet, preloadPopoverSheet} from "./popover-sheet-loader";
 import {useSheetPresentation} from "./sheet-presentation";
 import {overlayAttrs} from "../../lib/overlay";
@@ -185,6 +187,8 @@ export function PopoverContent({
 		},
 		[popupRef],
 	);
+	/* Upstream's cds Portal wrapper copies the opener's density, so the portaled popup keeps its scope's pads. */
+	const density = useScopeDensity();
 	if (sheet && !structurallyAnchored)
 	{
 		return (
@@ -194,58 +198,61 @@ export function PopoverContent({
 		);
 	}
 	return (
-		<BasePopover.Portal>
-			<BasePopover.Positioner
-				side={side}
-				align={align}
-				sideOffset={sideOffset}
-				data-side-offset={sideOffset}
-				className="z-[130]"
-			>
-				<BasePopover.Popup
-					data-cds="Popover"
-					{...overlayAttrs}
-					ref={popupRefCallback}
-					{...(ariaLabel === undefined
-						? {}
-						:
-							{
-								"aria-label": ariaLabel,
-							})}
-					{...(initialFocus === undefined
-						? {}
-						:
-							{
-								initialFocus,
-							})}
-					{...(finalFocus === undefined
-						? {}
-						:
-							{
-								finalFocus,
-							})}
-					{...(onKeyDown === undefined
-						? {}
-						:
-							{
-								onKeyDown,
-							})}
-					{...(className === undefined
-						? {}
-						:
-							{
-								className,
-							})}
-					{...(onPointerEnter === undefined
-						? {}
-						:
-							{
-								onPointerEnter,
-							})}
+		<DensityProvider density={density}>
+			<BasePopover.Portal>
+				<BasePopover.Positioner
+					data-density={density}
+					side={side}
+					align={align}
+					sideOffset={sideOffset}
+					data-side-offset={sideOffset}
+					className="z-[130]"
 				>
-					{children}
-				</BasePopover.Popup>
-			</BasePopover.Positioner>
-		</BasePopover.Portal>
+					<BasePopover.Popup
+						data-cds="Popover"
+						{...overlayAttrs}
+						ref={popupRefCallback}
+						{...(ariaLabel === undefined
+							? {}
+							:
+								{
+									"aria-label": ariaLabel,
+								})}
+						{...(initialFocus === undefined
+							? {}
+							:
+								{
+									initialFocus,
+								})}
+						{...(finalFocus === undefined
+							? {}
+							:
+								{
+									finalFocus,
+								})}
+						{...(onKeyDown === undefined
+							? {}
+							:
+								{
+									onKeyDown,
+								})}
+						{...(className === undefined
+							? {}
+							:
+								{
+									className,
+								})}
+						{...(onPointerEnter === undefined
+							? {}
+							:
+								{
+									onPointerEnter,
+								})}
+					>
+						{children}
+					</BasePopover.Popup>
+				</BasePopover.Positioner>
+			</BasePopover.Portal>
+		</DensityProvider>
 	);
 }

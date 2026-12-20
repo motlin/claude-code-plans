@@ -5,6 +5,14 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-p
 
 import {PopoverRoot, PopoverTrigger, PopoverContent} from "../src/components/ui/popover";
 import {preloadPopoverSheet} from "../src/components/ui/popover-sheet-loader";
+import {DensityScope} from "../src/components/ui/density";
+import {useDensity} from "../src/components/ui/density-context";
+import {PanelsOff} from "./fizzy-lake-off";
+
+function DensityProbe()
+{
+	return <span data-testid="density-probe">{useDensity()}</span>;
+}
 
 /* The sheet presentation is a lazy chunk; load it once so sheets render synchronously on open. */
 beforeAll(async () =>
@@ -120,6 +128,36 @@ describe("PopoverContent under a fine pointer", () =>
 			},
 		);
 	});
+
+	it.each(["compact", "comfortable"] as const)(
+		"carries the opener's %s density onto the Positioner, as upstream's cds Portal wrapper",
+		(density) =>
+		{
+			render(
+				<PanelsOff>
+					<DensityScope density={density}>
+						<PopoverRoot defaultOpen>
+							<PopoverTrigger>Usage</PopoverTrigger>
+							<PopoverContent>
+								<DensityProbe />
+							</PopoverContent>
+						</PopoverRoot>
+					</DensityScope>
+				</PanelsOff>,
+			);
+			expect(
+				{
+					positionerDensity: screen.getByRole("dialog").parentElement?.getAttribute("data-density"),
+					contextDensity: screen.getByTestId("density-probe").textContent,
+				},
+			).toStrictEqual(
+				{
+					positionerDensity: density,
+					contextDensity: density,
+				},
+			);
+		},
+	);
 
 	it("stays anchored when structurallyAnchored", () =>
 	{
