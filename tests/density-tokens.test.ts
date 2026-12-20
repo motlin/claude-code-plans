@@ -550,7 +550,7 @@ describe("main-column comfortable variants", () =>
 				rowVariables: variables(ENVIRONMENT_BAR_ROW_CLASS),
 				rowHeight: ENVIRONMENT_BAR_ROW_CLASS.split(" ").filter((name) => name.startsWith("min-h-")),
 				chinTrigger: CHIN_TRIGGER_CLASS.split(" ").filter((name) => /^(h|px|rounded)-/.test(name)),
-				placeChip: PLACE_CHIP_CLASS.split(" ").filter((name) => /^(h|px|rounded)-/.test(name)),
+				placeChip: PLACE_CHIP_CLASS.split(" ").filter((name) => /^(h|px|rounded|font)-/.test(name)),
 			},
 		).toStrictEqual(
 			{
@@ -575,6 +575,7 @@ describe("main-column comfortable variants", () =>
 					"h-[var(--cmp-chin-control-h,1.5rem)]",
 					"rounded-[var(--cmp-chin-control-radius,var(--radius-r6))]",
 					"px-[var(--cmp-chin-control-px,0.375rem)]",
+					"font-control-regular",
 				],
 			},
 		);

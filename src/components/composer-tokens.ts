@@ -167,7 +167,7 @@ export const ENVIRONMENT_BAR_NOTE_CLASS = "flex min-w-0 items-baseline gap-1.5 w
 
 /** Upstream's environment-bar place button: a 28px ghost control (the row's variables) with a 16px icon, its label gap 8px at comfortable. */
 export const PLACE_CHIP_CLASS =
-	"flex h-[var(--cmp-chin-control-h,1.5rem)] shrink items-center gap-1 comfortable:gap-2 rounded-[var(--cmp-chin-control-radius,var(--radius-r6))] px-[var(--cmp-chin-control-px,0.375rem)] text-body text-secondary-control transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+	"flex h-[var(--cmp-chin-control-h,1.5rem)] shrink items-center gap-1 comfortable:gap-2 rounded-[var(--cmp-chin-control-radius,var(--radius-r6))] px-[var(--cmp-chin-control-px,0.375rem)] text-body text-secondary-control font-control-regular transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 /**
  * The expanded place chip's label wrapper (upstream's `flex min-w-0 max-w-64 items-center gap-xs`): it caps the
