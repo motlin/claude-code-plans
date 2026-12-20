@@ -6,9 +6,9 @@ const BODY =
 const EYES = "M750 600h250v250H750zM1750 600h250v250h-250z";
 
 /**
- * Upstream's Clawd easter egg (`q5`): a zero-height 320px strip at the top of the start card whose pixel-art crab
- * peeks over the next card's top-right corner. Only its painted pixels take clicks, and a click plays a short hop
- * (skipped under reduced motion).
+ * Upstream's resident page Clawd (`data-page-clawd="resident"`): a zero-height strip inset 16px each side right above
+ * the home composer, whose pixel-art crab sits on the composer card's top edge at its right end. Only its painted
+ * pixels take clicks, and a click plays a short hop (skipped under reduced motion).
  */
 export function ClawdMascot()
 {
@@ -17,7 +17,8 @@ export function ClawdMascot()
 	return (
 		<div
 			data-testid="start-card-clawd"
-			className="pointer-events-none relative h-0 -mb-3 w-80 max-w-full shrink-0"
+			data-page-clawd="resident"
+			className="pointer-events-none relative h-0 mx-4"
 			style={
 			{
 				zIndex: 2,

@@ -73,11 +73,12 @@ export type NextStepRow<C extends NextStepCandidate> =
 	  };
 
 /** Upstream's cds icon names for the rows whose card copy (`p5`) has one. */
-export type NextStepIconName = "Lightning" | "CommandLinePrompt" | "Folder" | "Github";
+export type NextStepIconName = "Chat" | "Lightning" | "CommandLinePrompt" | "Folder" | "Github";
 
 /**
  * Upstream's leading row icon (`a5` gate over `p5` card copy): none for a row that blocks sending, else `Lightning`
- * for auto-mode, `CommandLinePrompt` for cli-import and `Github` for connect-github. Upstream's non-blocking
+ * for auto-mode, `CommandLinePrompt` for cli-import, `Github` for connect-github and the quiet-start speech bubble
+ * (`Chat`) for a waiting or resumable session. Upstream's non-blocking
  * `choose-folder` gets `Folder` once a local producer exists.
  */
 export function nextStepIcon(candidate: Pick<NextStepCandidate, "id" | "blocksSend">): NextStepIconName | undefined
@@ -93,6 +94,7 @@ export function nextStepIcon(candidate: Pick<NextStepCandidate, "id" | "blocksSe
 			return "Github";
 		case "waiting-session":
 		case "resume-session":
+			return "Chat";
 		case "worktree-apart":
 		case "pr-ci-failed":
 		case "pr-review-comments":

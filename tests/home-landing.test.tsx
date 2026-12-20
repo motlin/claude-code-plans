@@ -102,7 +102,7 @@ async function renderLanding(queryClient: QueryClient, dock?: ReactNode): Promis
 
 describe("HomeLanding", () =>
 {
-	it("renders only the start card: no Sessions, Pull requests or usage stats sections", async () =>
+	it("renders upstream's quiet start: the greeting over the composer, the Next steps rows under it, and no start card, Recent folders or stats sections", async () =>
 	{
 		vi.stubGlobal(
 			"fetch",
@@ -209,7 +209,7 @@ describe("HomeLanding", () =>
 				name: "Next steps",
 			},
 		);
-		const body = document.querySelector("[data-home-action-center]");
+		const body = document.querySelector("[data-home-body]");
 		const viewports = document.querySelectorAll("[data-tiles-viewport]");
 		const chatHost = viewports[0]?.querySelector(
 			'.tiles-shell[data-tile-overflow-anchor] > [data-tile-host="chat"][style="display:contents"]',
@@ -246,19 +246,27 @@ describe("HomeLanding", () =>
 					},
 				).textContent,
 				nextSteps: within(nextSteps).getAllByRole("listitem").length,
-				startCard: document.querySelector("[data-start-card]") !== null,
-				scroller: body?.parentElement?.hasAttribute("data-home-body"),
-				wrapperClass: body?.className,
-				slot: [...(body?.children ?? [])].map((slot) => (
-				{
-					className: slot.className,
-					children: [...slot.children].map((child) => child.hasAttribute("data-start-card")),
-				})),
-				nextStepsHides:
-				{
-					setup: nextSteps.hasAttribute("data-start-card-setup"),
-					hideClass: nextSteps.classList.contains("[[data-start-card-setup-hidden]_&]:hidden"),
-				},
+				greeting: body?.querySelector("[data-quiet-start-head] [data-new-page-greeting-text]")?.textContent,
+				greetingLine: body?.querySelector("[data-greeting-line]")?.className,
+				// Head, composer, foot: the prompt sits between the greeting and the rows.
+				promptSection: [...(body?.children ?? [])].findIndex((section) =>
+					section.contains(
+						screen.getByRole(
+							"textbox",
+							{
+								name: "Prompt",
+							},
+						),
+					),
+				),
+				quietRows: nextSteps.closest("[data-quiet-start-foot] [data-testid='quiet-start-rows']")?.className,
+				startCard: document.querySelector("[data-start-card], [data-testid='epitaxy-start-card']") !== null,
+				recentFolders: screen.queryByRole(
+					"list",
+					{
+						name: "Recent folders",
+					},
+				),
 				h2s: screen
 					.queryAllByRole(
 						"heading",
@@ -279,25 +287,13 @@ describe("HomeLanding", () =>
 				title: "New session",
 				// Only the waiting session: a session's PR no longer makes a row (PR rows come from the launch folder).
 				nextSteps: 1,
-				startCard: true,
-				scroller: true,
-				wrapperClass: "flex min-h-full w-full flex-col pb-6",
-				// Upstream's IZ: a spacer whose max-height centres the env card, then the slot.
-				slot: [
-					{
-						className: "max-h-0 grow basis-0",
-						children: [],
-					},
-					{
-						className: "flex w-full flex-col",
-						children: [true],
-					},
-				],
-				nextStepsHides:
-				{
-					setup: true,
-					hideClass: true,
-				},
+				greeting: "What’s up next, Craig Motlin?",
+				greetingLine:
+					"text-primary text-balance text-center wrap-anywhere font-voice font-[360] text-[clamp(1.5rem,1.15rem+1vw,2rem)] leading-[1.2] dark:[font-variation-settings:'wght'_320]",
+				promptSection: 1,
+				quietRows: "transition-opacity duration-base motion-reduce:transition-none",
+				startCard: false,
+				recentFolders: null,
 				h2s: [],
 				regions: [],
 			},

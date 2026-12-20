@@ -93,9 +93,11 @@
 	},
 	"client.coldHome.default.commitsToRows":
 	{
-		"ceiling": 2,
+		"ceiling": 5,
 		"unit": "count",
-		"tolerance": 0
+		"tolerance": 0,
+		"reason": "raised from 2 (2026-12-20): upstream's quiet start dropped the start card's Recent folders rows, which drew from the projects list alone, so the lab now waits for the home's field readiness mark instead ([data-home-action-center][data-perf-ready], the journey's homeSections), set once Next steps has every source (recent sessions, approvals, dismissals, folder status, auto-mode setup).",
+		"raisedAt": "2026-12-20"
 	},
 	"client.coldHome.default.fetches":
 	{
@@ -451,11 +453,11 @@
 	},
 	"client.palette.open.mutations":
 	{
-		"ceiling": 48,
+		"ceiling": 50,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "47 to 48 (2026-12-19): the home route now renders inside the tiles host like upstream's bare /code, and the host's sr-only Move status live region (MoveStatus in src/components/panes/tile-host.tsx) is one more node Base UI's markOthers marks aria-hidden when the palette opens. Before that, The palette now mounts upstream's page-level file drop zone beside its popup on every open (palette-file-drop-zone T1: the cds-root contents wrapper and the idle fixed inset-0 zone inside Dialog.Portal, which Base UI's markOthers then marks aria-hidden as a popup sibling), 44 to 47. Before that: the home dock mounts upstream's zero-height environment-bar line host before the composer card (environment-bar-line-and-last-chip T1), one more sibling for the palette to mark aria-hidden (43 to 44). Before that: the composer now always mounts upstream's skill-chip hint live region (role=status aria-live=polite). Base UI's markOthers keeps every [aria-live] element reachable when the palette opens, so it walks down to the twin and writes aria-hidden on the siblings along that path instead of on one composer ancestor. Upstream renders the row \"…\" button only on the selected row, so it mounts once cmdk settles the first selection instead of with every session row (42 to 43). Upstream shows the footer Actions ⌥⏎ hint only while the selected row supports actions, so it mounts once cmdk settles the first selection on a session row (43 to 44). Clawd moved from the home composer into the start card, so the composer has one less sibling to mark aria-hidden (44 to 43).",
-		"raisedAt": "2026-12-19"
+		"reason": "48 to 50 (2026-12-20): the home page under the palette is upstream's quiet start (src/components/home/home-page.tsx: greeting head, composer and rows foot in one scroller, plus the resident Clawd strip above the composer card), whose extra sibling nodes Base UI's markOthers marks aria-hidden when the palette opens. Before that, 47 to 48 (2026-12-19): the home route now renders inside the tiles host like upstream's bare /code, and the host's sr-only Move status live region (MoveStatus in src/components/panes/tile-host.tsx) is one more node Base UI's markOthers marks aria-hidden when the palette opens. Before that, The palette now mounts upstream's page-level file drop zone beside its popup on every open (palette-file-drop-zone T1: the cds-root contents wrapper and the idle fixed inset-0 zone inside Dialog.Portal, which Base UI's markOthers then marks aria-hidden as a popup sibling), 44 to 47. Before that: the home dock mounts upstream's zero-height environment-bar line host before the composer card (environment-bar-line-and-last-chip T1), one more sibling for the palette to mark aria-hidden (43 to 44). Before that: the composer now always mounts upstream's skill-chip hint live region (role=status aria-live=polite). Base UI's markOthers keeps every [aria-live] element reachable when the palette opens, so it walks down to the twin and writes aria-hidden on the siblings along that path instead of on one composer ancestor. Upstream renders the row \"…\" button only on the selected row, so it mounts once cmdk settles the first selection instead of with every session row (42 to 43). Upstream shows the footer Actions ⌥⏎ hint only while the selected row supports actions, so it mounts once cmdk settles the first selection on a session row (43 to 44). Clawd moved from the home composer into the start card, so the composer has one less sibling to mark aria-hidden (44 to 43).",
+		"raisedAt": "2026-12-20"
 	},
 	"client.palette.search.commitsPerKeystroke":
 	{

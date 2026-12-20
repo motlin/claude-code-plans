@@ -1,9 +1,10 @@
 // Base UI Popover, not ui/popover: combobox picker, anchored like Add repository.
 import {Popover} from "@base-ui/react/popover";
-import {Check, ChevronDown, Folder} from "lucide-react";
+import {Check, Folder} from "lucide-react";
 import {type KeyboardEvent, type Ref, useContext, useId, useMemo, useRef, useState} from "react";
 
 import {useShortcut} from "../../hooks/use-shortcut";
+import {requestHomeComposerFocus} from "../../lib/home-composer-focus";
 import type {StartProject} from "../../lib/palette-start-session";
 import {folderName, folderParent, inferHome, shortenCwd} from "../../lib/folder-row-names";
 import {PLACE_CHIP_CLASS, PLACE_CHIP_LABEL_CLASS, PLACE_CHIP_LABEL_WRAPPER_CLASS} from "../composer-tokens";
@@ -78,21 +79,11 @@ function placeIconMargins(iconOnly: boolean, placeholder: boolean): string
 	return placeholder ? "ms-0.5 -me-0.5 text-muted-control" : "ms-0.5 -me-0.5";
 }
 
-/** The start card's "Choose environment" row, which opens the same picker below it. */
-const CHOOSE_CLASS =
-	"flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-body leading-5 text-secondary-control outline-none group-hover/row:bg-fill-ghost-hover group-has-[:focus-visible]/row:bg-fill-ghost-hover group-has-[[aria-expanded=true]]/row:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden";
-
-/** Upstream's CaretDown ink: muted at rest, secondary while the row is hovered, keyboard-focused or open. */
-const CHOOSE_CARET_CLASS =
-	"size-3 shrink-0 text-ink-muted group-hover/row:text-secondary group-has-[:focus-visible]/row:text-secondary group-has-[[aria-expanded=true]]/row:text-secondary";
-
 interface ProjectPickerProps
 {
 	projects: readonly StartProject[];
 	selected: StartProject | undefined;
 	onSelect: (projectId: string) => void;
-	/** `chip` is the composer's combobox chip; `choose` is the start card's "Choose environment" row. */
-	variant?: "chip" | "choose";
 	/** The trigger button, for callers that move focus to it. */
 	triggerRef?: Ref<HTMLButtonElement> | undefined;
 }
@@ -104,7 +95,7 @@ function keepFocusInPopup(popup: HTMLElement | null): boolean
 	return active === null || active === document.body || popup?.contains(active) === true;
 }
 
-export function ProjectPicker({projects, selected, onSelect, variant = "chip", triggerRef}: ProjectPickerProps)
+export function ProjectPicker({projects, selected, onSelect, triggerRef}: ProjectPickerProps)
 {
 	const baseId = useId();
 	const popupRef = useRef<HTMLDivElement>(null);
@@ -156,17 +147,19 @@ export function ProjectPicker({projects, selected, onSelect, variant = "chip", t
 		setOpen(next);
 	};
 
-	// Upstream's ⌥⌘0 "New environment"; locally it opens the start card's Choose environment picker.
-	useShortcut(
-		"new_environment",
-		() =>
-		{
-			handleOpenChange(true);
-		},
-		{
-			disabled: variant !== "choose",
-		},
-	);
+	// Upstream's ⌥⌘0 "New environment" and ⌥⌘1…9 environment presets live in the env row's picker; locally ⌥⌘0 opens
+	// this picker and ⌥⌘N picks its Nth recent folder and focuses the composer. Digits past the list are still claimed.
+	useShortcut("new_environment", () =>
+	{
+		handleOpenChange(true);
+	});
+	useShortcut("select_environment", (event) =>
+	{
+		const project = recent[Number(event.code.slice("Digit".length)) - 1];
+		if (project === undefined) return;
+		onSelect(project.id);
+		requestHomeComposerFocus();
+	});
 
 	const choose = (project: StartProject | undefined) =>
 	{
@@ -250,55 +243,38 @@ export function ProjectPicker({projects, selected, onSelect, variant = "chip", t
 
 	return (
 		<Popover.Root open={open} onOpenChange={handleOpenChange}>
-			{variant === "choose" ? (
-				<div className="group/row relative">
-					<Popover.Trigger
-						ref={triggerRef}
-						aria-haspopup="dialog"
-						aria-expanded={open}
-						className={CHOOSE_CLASS}
-					>
-						<span className="flex min-w-0 flex-1 items-center gap-1">
-							<span className="min-w-0 max-w-full truncate text-secondary-control">
-								Choose environment
-							</span>
-						</span>
-						<ChevronDown aria-hidden="true" className={CHOOSE_CARET_CLASS} />
-					</Popover.Trigger>
-				</div>
-			) : (
-				<Tooltip
-					content={placeTooltip}
-					openWhen={() => iconOnly}
-					maxWidth={PLACE_TOOLTIP_MAX_WIDTH}
-					className="flex min-w-0"
+			<Tooltip
+				content={placeTooltip}
+				openWhen={() => iconOnly}
+				maxWidth={PLACE_TOOLTIP_MAX_WIDTH}
+				className="flex min-w-0"
+			>
+				<Popover.Trigger
+					ref={triggerRef}
+					// oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- Base UI's Popover.Trigger sets aria-controls to the popup it opens
+					role="combobox"
+					aria-label={selected === undefined ? "Select project" : `Folder: ${selected.name}`}
+					aria-haspopup="dialog"
+					aria-expanded={open}
+					data-icon-only={iconOnly ? "" : undefined}
+					title={iconOnly ? undefined : selected?.projectPath}
+					className={PLACE_CHIP_CLASS}
 				>
-					<Popover.Trigger
-						// oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- Base UI's Popover.Trigger sets aria-controls to the popup it opens
-						role="combobox"
-						aria-label={selected === undefined ? "Select project" : `Folder: ${selected.name}`}
-						aria-haspopup="dialog"
-						aria-expanded={open}
-						data-icon-only={iconOnly ? "" : undefined}
-						title={iconOnly ? undefined : selected?.projectPath}
-						className={PLACE_CHIP_CLASS}
-					>
-						<span className="-ms-1 inline-flex">
-							<Folder
-								aria-hidden="true"
-								className={`${placeIconMargins(iconOnly, selected === undefined)} size-4 shrink-0`}
-							/>
-						</span>
-						<span className={iconOnly ? "sr-only" : PLACE_CHIP_LABEL_WRAPPER_CLASS}>
-							<span className={PLACE_CHIP_LABEL_CLASS}>{placeLabel}</span>
-						</span>
-					</Popover.Trigger>
-				</Tooltip>
-			)}
+					<span className="-ms-1 inline-flex">
+						<Folder
+							aria-hidden="true"
+							className={`${placeIconMargins(iconOnly, selected === undefined)} size-4 shrink-0`}
+						/>
+					</span>
+					<span className={iconOnly ? "sr-only" : PLACE_CHIP_LABEL_WRAPPER_CLASS}>
+						<span className={PLACE_CHIP_LABEL_CLASS}>{placeLabel}</span>
+					</span>
+				</Popover.Trigger>
+			</Tooltip>
 			<Popover.Portal>
 				<Popover.Positioner
-					side={variant === "choose" ? "bottom" : "top"}
-					align={variant === "choose" ? "center" : "start"}
+					side="top"
+					align="start"
 					sideOffset={6}
 					data-density={density}
 					className="z-[130] outline-none"

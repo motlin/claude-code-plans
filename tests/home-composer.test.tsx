@@ -627,7 +627,7 @@ describe("HomeComposer", () =>
 		}
 	});
 
-	it("leaves the Clawd mascot off the home composer; it peeks over the start card instead", async () =>
+	it("seats upstream's resident Clawd strip right above the home composer card", async () =>
 	{
 		await renderApp();
 		await screen.findByRole(
@@ -636,8 +636,23 @@ describe("HomeComposer", () =>
 				name: "Prompt",
 			},
 		);
+		const strip = document.querySelector("[data-home-composer] [data-page-clawd]");
 
-		expect(document.querySelector("[data-home-composer] [data-clawd-mascot]")).toBeNull();
+		expect(
+			{
+				className: strip?.className,
+				resident: strip?.getAttribute("data-page-clawd"),
+				mascot: strip?.querySelector("[data-clawd-mascot]") !== null,
+				nextIsComposer: strip?.nextElementSibling?.querySelector("[data-composer-card]") !== null,
+			},
+		).toStrictEqual(
+			{
+				className: "pointer-events-none relative h-0 mx-4",
+				resident: "resident",
+				mascot: true,
+				nextIsComposer: true,
+			},
+		);
 	});
 
 	it("leaves the Clawd mascot off the session composer", () =>
@@ -1497,7 +1512,9 @@ describe("HomeComposer", () =>
 				{
 					className: host?.className,
 					previous: host?.previousElementSibling?.className,
-					nextIsComposer: host?.nextElementSibling?.querySelector("[data-composer-card]") !== null,
+					// Upstream's resident Clawd strip sits between the line host and the card.
+					nextIsComposer:
+						host?.nextElementSibling?.nextElementSibling?.querySelector("[data-composer-card]") !== null,
 					line: line(),
 				},
 			).toStrictEqual(
@@ -2259,7 +2276,7 @@ describe("HomeComposer", () =>
 					alert: shown?.querySelector("[role=alert]")?.textContent,
 					message: shown?.querySelector("[data-api-error-details] .whitespace-pre-wrap")?.textContent,
 					nextHoldsComposer:
-						shown?.parentElement?.nextElementSibling?.nextElementSibling?.querySelector(
+						shown?.parentElement?.nextElementSibling?.nextElementSibling?.nextElementSibling?.querySelector(
 							"[data-composer-card]",
 						) !== null,
 					toast: document.querySelectorAll("[data-toast]").length,

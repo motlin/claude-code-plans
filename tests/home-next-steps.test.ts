@@ -1071,7 +1071,7 @@ describe("auto-mode next step", () =>
 
 describe("nextStepIcon", () =>
 {
-	it("gives upstream's icon to non-blocking auto-mode, cli-import and connect-github rows only", () =>
+	it("gives upstream's icon to non-blocking auto-mode, cli-import and connect-github rows and the quiet-start speech bubble to waiting rows", () =>
 	{
 		const ids: NextStepId[] = [
 			"auto-mode",
@@ -1107,8 +1107,8 @@ describe("nextStepIcon", () =>
 			["auto-mode", "Lightning"],
 			["cli-import", "CommandLinePrompt"],
 			["connect-github", "Github"],
-			["waiting-session", undefined],
-			["resume-session", undefined],
+			["waiting-session", "Chat"],
+			["resume-session", "Chat"],
 			["worktree-apart", undefined],
 			["pr-ci-failed", undefined],
 			["pr-review-comments", undefined],

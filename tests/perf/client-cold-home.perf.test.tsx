@@ -464,16 +464,17 @@ function sidebarRecentsRows(): number
 }
 
 /**
- * Rows in the home main region: the start card's Recent folders and Next steps rows.
+ * Whether the home main region has settled: the quiet-start rows mark it perf-ready once Next steps has every source,
+ * rows or none (the fixture session waits on nothing, so it draws no row).
  */
-function homeMainRows(): number
+function homeMainReady(): boolean
 {
-	return document.querySelectorAll("[data-home-action-center] li").length;
+	return document.querySelector("[data-home-action-center][data-perf-ready]") !== null;
 }
 
 /**
  * Mounts nothing until launched, so the measured interaction is the whole cold mount. Every commit after the launch is
- * counted, and the first one whose DOM shows both the sidebar recents and home main rows is remembered.
+ * counted, and the first one whose DOM shows both the sidebar recents and a settled home main region is remembered.
  */
 function createLauncher(queryClient: QueryClient)
 {
@@ -498,7 +499,7 @@ function createLauncher(queryClient: QueryClient)
 				onRender={() =>
 				{
 					commits++;
-					if (commitsToRows === undefined && sidebarRecentsRows() > 0 && homeMainRows() > 0)
+					if (commitsToRows === undefined && sidebarRecentsRows() > 0 && homeMainReady())
 					{
 						commitsToRows = commits;
 					}
@@ -572,9 +573,10 @@ describe("client lab: cold launch of the home page", () =>
 			expect(sidebarRecentsRows()).toBeGreaterThan(0);
 			// Each row's terminal host rides on the session list rows, so the sidebar reads no herdr panes.
 			expect(measurement.fetches.urls.filter((url) => url.includes("/api/herdr-panes"))).toStrictEqual([]);
-			expect(homeMainRows()).toBeGreaterThan(0);
+			expect(homeMainReady()).toBe(true);
 			const commitsToRows = launcher.commitsToRows();
-			if (commitsToRows === undefined) throw new Error("no commit showed both the sidebar recents and home rows");
+			if (commitsToRows === undefined)
+				throw new Error("no commit showed both the sidebar recents and a settled home");
 			ratchetAll(
 				metricIds<ColdHomeMetric>(
 					`client.coldHome.${name}`,

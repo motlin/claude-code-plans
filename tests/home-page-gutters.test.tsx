@@ -14,39 +14,60 @@ afterEach(() =>
 
 describe("HomePage gutters", () =>
 {
-	it("makes the tile a tile-slot container and narrows the column to upstream's 16px/24px gutters when that tile is ≤560px", () =>
+	it("lays out upstream's quiet start: greeting head, composer, then the rows foot, each in the 41rem quiet-start column", () =>
 	{
 		const {container} = render(
 			<QueryClientProvider client={new QueryClient()}>
-				<HomePage dock={<div data-test-dock />}>
-					<div data-test-body />
+				<HomePage greeting={<div data-test-greeting />} dock={<div data-test-dock />}>
+					<div data-test-rows />
 				</HomePage>
 			</QueryClientProvider>,
 		);
-		const gutters = (element: Element | null | undefined) =>
-			(element?.className.split(" ") ?? []).filter((name) => /^(\[@container[^\]]*\]:)?p[lr]-/.test(name));
-		const tile = [
-			"pr-10",
-			"pl-8",
-			"[@container_tile-slot_(max-width:560px)]:pr-6",
-			"[@container_tile-slot_(max-width:560px)]:pl-4",
-		];
+		const body = container.querySelector("[data-home-body]");
+		const column = "mx-auto w-full max-w-[calc(41rem+150px)] px-[clamp(0.75rem,(100%_-_41rem)/2,75px)]";
+
 		expect(
 			{
-				container: container.firstElementChild?.className.split(" ").includes("@container/tile-slot"),
-				body: gutters(container.querySelector("[data-home-body]")?.parentElement),
-				dock: gutters(container.querySelector("[data-test-dock]")?.parentElement),
+				tile: container.firstElementChild?.className,
+				body: body?.className,
+				sections: [...(body?.children ?? [])].map((section) => (
+				{
+					className: section.className,
+					column: section.firstElementChild?.className,
+				})),
+				greetingInHead: body?.children[0]?.querySelector("[data-test-greeting]") !== null,
+				dockInColumn: body?.children[1]?.querySelector(":scope > [data-test-dock]") !== null,
+				rowsWrapper: container.querySelector("[data-test-rows]")?.parentElement?.className,
 			},
 		).toStrictEqual(
 			{
-				container: true,
-				body: tile,
-				dock: tile,
+				tile: "@container/tile-slot flex h-full min-h-0 flex-col",
+				body: "relative flex min-h-0 flex-1 flex-col pb-0.75 md:-mb-0.75 overflow-x-hidden overflow-y-auto u-hidden-scrollbar data-[landing-overflows]:scroll-fade-y",
+				sections: [
+					{
+						className:
+							"relative flex min-h-7 shrink basis-(--quiet-start-head) flex-col [--quiet-start-top:max(clamp(28vh,(100vh-899px)*999,32vh)+0.56875rem,min(12rem,100vh-17rem))] [--quiet-start-head:calc(min(var(--quiet-start-top),max(3rem,100svh-25.5rem))+2.25rem+clamp(1.5rem,1.15rem+1vw,2rem)*1.2)]",
+						column: `min-h-0 flex-1 ${column}`,
+					},
+					{
+						className: `shrink-0 ${column}`,
+						// The dock itself, the test stand-in without a class.
+						column: "",
+					},
+					{
+						className:
+							"relative min-h-0 w-full grow basis-0 overflow-y-clip [container:code-foot_/_size] vh-max-420:overflow-y-visible vh-max-420:[container:none]",
+						column,
+					},
+				],
+				greetingInHead: true,
+				dockInColumn: true,
+				rowsWrapper: "flex flex-col pt-7 vh-max-420:py-1",
 			},
 		);
 	});
 
-	it("wraps the landing column in upstream's ScrollFade strips, keeps its fade scroll padding, and its scroll-fade-y only while the content overflows", () =>
+	it("sets the quiet-start scroller's scroll-fade-y only while its content overflows, watching it and each section", () =>
 	{
 		const callbacks: ResizeObserverCallback[] = [];
 		const observed: Element[] = [];
@@ -106,13 +127,11 @@ describe("HomePage gutters", () =>
 
 		expect(
 			{
-				className: body.className,
-				fades: [...body.children].map((child) => child.getAttribute("data-scroll-fade")),
-				content: body.children[1]?.hasAttribute("data-test-body"),
 				observed: observed.map((element) =>
 					element === body
 						? "scroller"
-						: (element.getAttribute("data-scroll-fade") ?? element.getAttributeNames().join()),
+						: (element.getAttributeNames().find((name) => name.startsWith("data-")) ??
+							element.className.split(" ")[0]),
 				),
 				overflowing: measure(900, 600),
 				fitting: measure(600, 600),
@@ -120,11 +139,7 @@ describe("HomePage gutters", () =>
 			},
 		).toStrictEqual(
 			{
-				className:
-					"overflow-y-auto supports-[animation-timeline:scroll()]:[--epitaxy-top-fade-height:32px] supports-[animation-timeline:scroll()]:[--epitaxy-bottom-fade-height:48px] min-h-0 flex-1 overflow-x-hidden u-hidden-scrollbar scroll-py-(--scroll-fade-size) data-[landing-overflows]:scroll-fade-y",
-				fades: ["top", null, "bottom"],
-				content: true,
-				observed: ["scroller", "data-test-body"],
+				observed: ["scroller", "data-quiet-start-head", "data-quiet-start-foot"],
 				overflowing: "",
 				fitting: null,
 				withinOnePixel: null,

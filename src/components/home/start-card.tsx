@@ -1,9 +1,7 @@
-import {Check, ChevronDown, Folder, SquareTerminal, Zap, type LucideIcon} from "lucide-react";
-import {useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject} from "react";
+import {Check, ChevronDown, Folder, MessageCircleMore, SquareTerminal, Zap, type LucideIcon} from "lucide-react";
+import {useId, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 
 import {useFolderModeMemory} from "../../hooks/use-folder-mode-memory";
-import {useShortcut} from "../../hooks/use-shortcut";
-import {folderName, folderParent, inferHome, shortenCwd, type FolderRowName} from "../../lib/folder-row-names";
 import {requestHomeComposerFocus, requestHomeComposerPrefill} from "../../lib/home-composer-focus";
 import
 {
@@ -21,230 +19,10 @@ import
 import {TOUCH_REVEAL} from "../../lib/touch-reveal";
 import {POPOVER_SCROLL_BODY_CLASS, PopoverRoot, PopoverTrigger, PopoverContent} from "../ui/popover";
 import {Icon} from "../ui/icon";
-import {PathBreak} from "../ui/path-break";
 import {Tooltip} from "../ui/tooltip";
-import type {StartProject} from "../../lib/palette-start-session";
 import {useHomeDraftUsed, useHomeLaunchFolder, useHomeLaunchOptions, useHomeWorktree} from "./launch-folder";
-import {ProjectPicker} from "./project-picker";
-import {ClawdMascot} from "./clawd-mascot";
-import {START_CARD_ENVIRONMENTS, START_CARD_SETUP_HIDE_CLASS} from "./start-card-placement";
 import {useNextStepsHold} from "./use-next-steps-hold";
 import {useNextStepsSlots} from "./use-next-steps-slots";
-
-/** Upstream shows at most three recent environments. */
-const ROW_LIMIT = 3;
-
-/** Upstream's start-card list: a 320px ringed surface-1 card. */
-const CARD_CLASS = "card-ring flex w-80 max-w-full shrink-0 flex-col rounded-card bg-surface-1";
-
-/** Upstream's recent-folder count (`M`'s default limit): basenames are disambiguated across these, not just the 3 shown. */
-const FOLDER_DISAMBIGUATION_LIMIT = 8;
-
-/** Upstream's current row (`e5`, `X8`). */
-const CURRENT_ROW_CLASS = "flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-body leading-5";
-
-/** Upstream's folder-row parent detail (`vye` + `Z8`): muted at rest, secondary on hover, keyboard focus or open. */
-const FOLDER_DETAIL_CLASS =
-	"min-w-0 max-w-max grow basis-24 truncate text-muted-as-secondary group-hover/row:text-secondary group-has-[:focus-visible]/row:text-secondary group-has-[[aria-expanded=true]]/row:text-secondary";
-
-/** The top three folders; a selection outside them takes the third seat. */
-function visibleRows(projects: readonly StartProject[], selected: StartProject | undefined): StartProject[]
-{
-	const top = projects.slice(0, ROW_LIMIT);
-	if (selected === undefined || top.some((p) => p.id === selected.id)) return top;
-	return [...top.slice(0, ROW_LIMIT - 1), selected];
-}
-
-interface StartCardProps
-{
-	projects: readonly StartProject[];
-	selected: StartProject | undefined;
-	onSelect: (projectId: string) => void;
-	nextSteps?: NextStepsListProps | undefined;
-}
-
-/**
- * Upstream's /code start card "Recent folders" list of recent local folders: the
- * current folder is a static checked row, the others pick the launch folder and focus the composer,
- * and "Choose environment" opens the composer's project picker, over the "Next steps" list of waiting
- * sessions and failing PRs. Upstream's cloud environments have no local equivalent.
- */
-export function StartCard({projects, selected, onSelect, nextSteps}: StartCardProps)
-{
-	const chooseRef = useRef<HTMLButtonElement>(null);
-	const hasNextSteps = nextSteps !== undefined && nextSteps.rows.length > 0;
-	if (projects.length === 0 && !hasNextSteps) return null;
-
-	const choose = (projectId: string) =>
-	{
-		onSelect(projectId);
-		requestHomeComposerFocus();
-	};
-	// Upstream's keyboard-dismiss fallback once Next steps empties: the "Choose environment" row, else the composer.
-	const focusChooseEnvironment = () =>
-	{
-		const chooseButton = chooseRef.current;
-		if (chooseButton?.isConnected === true) chooseButton.focus();
-		else requestHomeComposerFocus();
-	};
-
-	// Upstream's `q5`: Clawd peeks over the env card, or leads Next steps when there is none.
-	return (
-		<div
-			data-start-card
-			data-testid="epitaxy-start-card"
-			className="relative flex w-full min-w-0 flex-col items-center gap-3 p-px"
-		>
-			<ClawdMascot />
-			{projects.length > 0 && (
-				<RecentEnvironments projects={projects} selected={selected} choose={choose} chooseRef={chooseRef} />
-			)}
-			{hasNextSteps && <NextStepsList onEmptyFocus={focusChooseEnvironment} {...nextSteps} />}
-		</div>
-	);
-}
-
-function RecentEnvironments({
-	projects,
-	selected,
-	choose,
-	chooseRef,
-}: {
-	projects: readonly StartProject[];
-	selected: StartProject | undefined;
-	choose: (projectId: string) => void;
-	chooseRef: RefObject<HTMLButtonElement | null>;
-})
-{
-	const rows = visibleRows(projects, selected);
-	const recentPaths = projects.slice(0, FOLDER_DISAMBIGUATION_LIMIT).map((p) => p.projectPath);
-	const home = inferHome(recentPaths);
-	// Upstream's ⌥⌘1…9 picks the Nth environment preset; locally the Nth row. Digits past the
-	// list are still claimed (preventDefault), like upstream.
-	useShortcut("select_environment", (event) =>
-	{
-		const project = rows[Number(event.code.slice("Digit".length)) - 1];
-		if (project !== undefined) choose(project.id);
-	});
-	return (
-		<ul
-			role="list"
-			aria-label="Recent folders"
-			data-testid="start-card-environments"
-			{...
-			{
-				[START_CARD_ENVIRONMENTS]: "",
-			}}
-			className={CARD_CLASS}
-		>
-			{rows.map((project) => (
-				<FolderRow
-					key={project.id}
-					project={project}
-					name={rowName(project.projectPath, recentPaths, home)}
-					current={project.id === selected?.id}
-					choose={choose}
-				/>
-			))}
-			<li className="pt-1">
-				<div
-					aria-hidden="true"
-					className="border-t border-[var(--card-outline)]"
-					style={
-					{
-						marginInline: "var(--ring-inner, 1px)",
-					}}
-				/>
-				<div className="p-1">
-					<ProjectPicker
-						variant="choose"
-						projects={projects}
-						selected={selected}
-						onSelect={choose}
-						triggerRef={chooseRef}
-					/>
-				</div>
-			</li>
-		</ul>
-	);
-}
-
-/**
- * Upstream's folder-row name for a shown row (`hxe` over `V`): its basename disambiguated across the recent eight; a
- * selection seated from outside them keeps its bare basename.
- */
-function rowName(path: string, recentPaths: readonly string[], home: string | undefined): FolderRowName
-{
-	return {
-		name: folderName(path),
-		parent: recentPaths.includes(path) ? folderParent(path, recentPaths, home) : undefined,
-	};
-}
-
-/**
- * One upstream folder row: the current folder is a static checked `e5` row with no detail; another is a `$8` row
- * button, its title the basename and its detail the parent folder on a basename collision, described by the path.
- */
-function FolderRow({
-	project,
-	name,
-	current,
-	choose,
-}: {
-	project: StartProject;
-	name: FolderRowName;
-	current: boolean;
-	choose: (projectId: string) => void;
-})
-{
-	const whereId = useId();
-	const where = shortenCwd(project.projectPath);
-	const icon = <Folder aria-hidden="true" className="size-4 shrink-0 text-secondary-control" />;
-	return (
-		<li aria-current={current ? true : undefined} className="px-1 pt-0.5 first:pt-1">
-			{current ? (
-				<Tooltip content={<PathBreak path={where} />} align="start" className="flex w-full">
-					<div data-testid="start-card-environment" className={CURRENT_ROW_CLASS}>
-						{icon}
-						<span className="min-w-0 flex-1 truncate text-secondary-control">{name.name}</span>
-						<span className="sr-only">{where}</span>
-						<Check data-start-card-check aria-hidden="true" className="size-4 shrink-0 text-primary" />
-					</div>
-				</Tooltip>
-			) : (
-				<div className="group/row relative">
-					<Tooltip content={<PathBreak path={where} />} align="start" className="flex w-full">
-						<button
-							type="button"
-							data-testid="start-card-environment"
-							aria-describedby={whereId}
-							onClick={() =>
-							{
-								choose(project.id);
-							}}
-							className={STEP_BUTTON_CLASS}
-						>
-							{icon}
-							<RowLine
-								title={name.name}
-								detail={
-									name.parent === undefined ? null : (
-										<span data-folder-detail className={FOLDER_DETAIL_CLASS}>
-											{name.parent}
-										</span>
-									)
-								}
-							/>
-						</button>
-					</Tooltip>
-					<span id={whereId} hidden>
-						{where}
-					</span>
-				</div>
-			)}
-		</li>
-	);
-}
 
 export interface NextStepsListProps
 {
@@ -264,19 +42,24 @@ export interface NextStepsListProps
 	onTurnOnAutoMode?: ((candidate: NextStepCandidate) => void) | undefined;
 }
 
-// Upstream's row reveal: on hover, keyboard focus inside the row, or while its popup is open. Spelled out in full
-// so Tailwind's scanner sees every class.
+// Upstream's quiet-start row (`_row_iocg1` / `_press_iocg1`): 36px tall, 12px icon gap, 12px/8px inline pad, revealed
+// on hover, keyboard focus inside the row, or while its popup is open. Spelled out in full so Tailwind's scanner sees
+// every class.
 const STEP_BUTTON_CLASS =
-	"flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-body leading-5 outline-none group-hover/row:bg-fill-ghost-hover group-has-[:focus-visible]/row:bg-fill-ghost-hover group-has-[[aria-expanded=true]]/row:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden";
+	"flex h-9 w-full min-w-0 items-center gap-3 rounded-lg ps-3 pe-2 text-start text-body leading-5 outline-none group-hover/row:bg-fill-ghost-hover group-has-[:focus-visible]/row:bg-fill-ghost-hover group-has-[[aria-expanded=true]]/row:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden";
 
+/** Upstream's quiet-start row ink: secondary at rest, primary while the row is hovered, keyboard-focused or open. */
+const STEP_INK_CLASS =
+	"text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary";
+
+/** Upstream's row detail: end-aligned by the line's justify-between, and shown only on hover, focus or touch. */
 const STEP_DETAIL_CLASS =
-	"min-w-0 max-w-max grow basis-24 truncate text-ink-muted group-hover/row:text-secondary group-has-[:focus-visible]/row:text-secondary group-has-[[aria-expanded=true]]/row:text-secondary";
+	"min-w-0 max-w-max grow basis-24 truncate pe-1.5 text-secondary opacity-0 group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 touch:opacity-100";
 
-/** Upstream's revealed-row ink for the rest row's caret: muted at rest, secondary on hover, focus or open. */
-const STEP_CARET_CLASS =
-	"size-3 shrink-0 text-ink-muted group-hover/row:text-secondary group-has-[:focus-visible]/row:text-secondary group-has-[[aria-expanded=true]]/row:text-secondary";
+/** Upstream's rest-row caret (CaretDown, 12px), secondary ink that stays put on hover. */
+const STEP_CARET_CLASS = "size-3 shrink-0 text-secondary";
 
-/** Reserves the revealed dismiss's width (24px less the row gap) only while it shows. */
+/** Reserves the revealed dismiss's width (a control less the row gap) only while it shows. */
 const STEP_SPACER_CLASS =
 	"hidden shrink-0 items-center group-hover/row:flex group-has-[:focus-visible]/row:flex group-has-[[aria-expanded=true]]/row:flex touch:flex -ms-2";
 
@@ -285,11 +68,12 @@ const DISMISS_SLOT_CLASS = `pointer-events-none absolute inset-y-0 end-1 flex it
 /** Rows that carry upstream's "Waiting" status before their title. */
 const WAITING_IDS: ReadonlySet<NextStepId> = new Set(["waiting-session", "resume-session"]);
 
-/** Upstream's row icon (cds `Icon` size sm): 16px in the row's gap flow, control ink, static on hover. */
-const NEXT_STEP_ICON_CLASS = "size-4 shrink-0 text-secondary-control";
+/** Upstream's quiet-start row icon (cds `Icon`, 20px) in the row ink. */
+const NEXT_STEP_ICON_CLASS = `size-5 shrink-0 ${STEP_INK_CLASS}`;
 
 const NEXT_STEP_GLYPHS: Readonly<Record<NextStepIconName, LucideIcon | null>> =
 {
+	Chat: MessageCircleMore,
 	Lightning: Zap,
 	CommandLinePrompt: SquareTerminal,
 	Folder,
@@ -297,7 +81,8 @@ const NEXT_STEP_GLYPHS: Readonly<Record<NextStepIconName, LucideIcon | null>> =
 };
 
 /**
- * Upstream's cds row icons drawn with lucide at the sm stroke (1.25px) until the glyph icons land. `Github` draws
+ * Upstream's cds row icons drawn with lucide at the sm stroke (1.25px) until the glyph icons land: `Chat` stands in for
+ * the speech bubble with three dots (Anthropicons U+F0B5) on waiting-session rows and the rest row. `Github` draws
  * nothing until a local GitHub mark exists (Primer Octicons `mark-github`).
  */
 function NextStepGlyph({
@@ -331,7 +116,7 @@ function StepSpacer()
 {
 	return (
 		<span aria-hidden="true" data-next-step-spacer className={STEP_SPACER_CLASS}>
-			<span className="w-6" />
+			<span className="w-control" />
 		</span>
 	);
 }
@@ -343,9 +128,9 @@ function RowLine({title, detail, lineAttrs}: {title: ReactNode; detail: ReactNod
 		<span className="flex min-w-0 flex-1 items-center gap-1">
 			<span
 				{...lineAttrs}
-				className="flex h-5 min-w-0 items-baseline gap-x-2 overflow-hidden whitespace-nowrap flex-wrap"
+				className="flex h-5 min-w-0 items-baseline gap-x-2 overflow-hidden whitespace-nowrap flex-wrap flex-1 justify-between"
 			>
-				<span className="min-w-0 max-w-full truncate text-secondary-control">{title}</span>
+				<span className={`min-w-0 max-w-full truncate ${STEP_INK_CLASS}`}>{title}</span>
 				{detail}
 			</span>
 		</span>
@@ -384,7 +169,7 @@ function StepLine({
 }
 
 /**
- * Upstream's start-card "Next steps" list: up to three seats of Waiting session and failing-PR rows, a family past its
+ * Upstream's quiet-start "Next steps" list: up to three seats of Waiting session and failing-PR rows, a family past its
  * seats folded into a "Claude is waiting in N more sessions" row whose popup lists the rest. Each row's
  * dismiss shows on hover, keyboard focus, or always on touch. Like upstream, a pointer dismiss focuses the composer;
  * a keyboard dismiss (the X is `:focus-visible`) focuses the last remaining row once the removal commits, else
@@ -499,7 +284,7 @@ export function NextStepsList({
 			aria-label="Next steps"
 			data-testid="start-card-setup"
 			data-start-card-setup=""
-			className={`${CARD_CLASS} gap-0.5 p-1 ${START_CARD_SETUP_HIDE_CLASS}`}
+			className="flex w-full min-w-0 flex-col empty:hidden"
 			onClickCapture={(event) =>
 			{
 				if (event.detail === 0) return;
@@ -604,9 +389,9 @@ function WorktreeTakenRow()
 	return (
 		<div
 			data-testid="start-card-worktree-apart"
-			className="flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-body leading-5"
+			className="flex h-9 w-full min-w-0 items-center gap-3 rounded-lg ps-3 pe-2 text-start text-body leading-5"
 		>
-			<span className="min-w-0 flex-1 truncate text-secondary-control">Worktree is on</span>
+			<span className="min-w-0 flex-1 truncate text-secondary">Worktree is on</span>
 			<Check aria-hidden="true" className="size-4 shrink-0 text-primary" />
 		</div>
 	);
@@ -731,8 +516,13 @@ function RestRow({
 			}}
 		>
 			<PopoverTrigger data-testid="start-card-blocked-sessions" data-next-step-open className={STEP_BUTTON_CLASS}>
-				<span className="min-w-0 flex-1 truncate text-secondary-control">{title}</span>
-				<ChevronDown aria-hidden="true" className={STEP_CARET_CLASS} />
+				<NextStepGlyph name="Chat" />
+				<span className="flex min-w-0 flex-1 items-center gap-1">
+					<span className="flex h-5 min-w-0 items-baseline gap-x-2 overflow-hidden whitespace-nowrap flex-wrap flex-1 justify-between">
+						<span className={`min-w-0 max-w-full truncate ${STEP_INK_CLASS}`}>{title}</span>
+					</span>
+					<ChevronDown aria-hidden="true" className={STEP_CARET_CLASS} />
+				</span>
 				<StepSpacer />
 			</PopoverTrigger>
 			<PopoverContent
@@ -760,46 +550,48 @@ function RestRow({
 	);
 }
 
-/** The start card bound to the shared home launch folder. */
-export function HomeStartCard({
+/**
+ * Upstream's quiet-start rows (`data-testid="quiet-start-rows"`) under the home composer's env row: the Next steps list
+ * bound to the shared home launch folder. Upstream dropped the start card's Recent folders list; the env row's picker
+ * keeps the folder choice.
+ */
+export function HomeQuietStartRows({
 	nextSteps,
 }: Readonly<
 {
 	nextSteps?: NextStepsListProps | undefined;
 }>)
 {
-	const {projects, selected, select} = useHomeLaunchFolder();
+	const {selected} = useHomeLaunchFolder();
 	const {takeFromRow} = useHomeWorktree();
 	const {markUsed} = useHomeDraftUsed();
 	const {setPermissionMode} = useHomeLaunchOptions(selected?.projectPath);
 	const {remember} = useFolderModeMemory(selected?.projectPath);
 	return (
-		<StartCard
-			projects={projects}
-			selected={selected}
-			onSelect={select}
-			nextSteps={
-				nextSteps === undefined
-					? undefined
-					:
-						{
-							...nextSteps,
-							onTurnOnWorktree: (candidate) =>
-							{
-								takeFromRow(candidate.subject);
-							},
-							onPrefill: (candidate) =>
-							{
-								markUsed(nextStepKey(candidate));
-							},
-							// Upstream's `permission.select("auto")`, the same pick as the chin's Mode menu.
-							onTurnOnAutoMode: () =>
-							{
-								remember("auto");
-								setPermissionMode("auto");
-							},
-						}
-			}
-		/>
+		<div
+			data-testid="quiet-start-rows"
+			data-quiet-rows=""
+			className="transition-opacity duration-base motion-reduce:transition-none"
+		>
+			{nextSteps !== undefined && nextSteps.rows.length > 0 && (
+				<NextStepsList
+					{...nextSteps}
+					onTurnOnWorktree={(candidate) =>
+					{
+						takeFromRow(candidate.subject);
+					}}
+					onPrefill={(candidate) =>
+					{
+						markUsed(nextStepKey(candidate));
+					}}
+					// Upstream's `permission.select("auto")`, the same pick as the chin's Mode menu.
+					onTurnOnAutoMode={() =>
+					{
+						remember("auto");
+						setPermissionMode("auto");
+					}}
+				/>
+			)}
+		</div>
 	);
 }

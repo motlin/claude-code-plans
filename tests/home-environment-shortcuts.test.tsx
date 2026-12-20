@@ -4,7 +4,7 @@ import {act, cleanup, render, screen, within} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {StartCard} from "../src/components/home/start-card";
+import {ProjectPicker} from "../src/components/home/project-picker";
 import type {StartProject} from "../src/lib/palette-start-session";
 
 const PROJECTS: StartProject[] = [1, 2, 3].map((n) => (
@@ -22,23 +22,22 @@ function Harness()
 {
 	const [selectedId, setSelectedId] = useState(PROJECTS[0]?.id);
 	return (
-		<StartCard projects={PROJECTS} selected={PROJECTS.find((p) => p.id === selectedId)} onSelect={setSelectedId} />
+		<ProjectPicker
+			projects={PROJECTS}
+			selected={PROJECTS.find((p) => p.id === selectedId)}
+			onSelect={setSelectedId}
+		/>
 	);
 }
 
+/** The env row picker's folder, read off its combobox label. */
 function currentFolder(): string | null
 {
-	const list = screen.getByRole(
-		"list",
-		{
-			name: "Recent folders",
-		},
-	);
 	return (
-		within(list)
-			.getAllByRole("listitem")
-			.find((item) => item.getAttribute("aria-current") === "true")
-			?.querySelector("span.truncate")?.textContent ?? null
+		screen
+			.getByRole("combobox")
+			.getAttribute("aria-label")
+			?.replace(/^Folder: /, "") ?? null
 	);
 }
 
@@ -137,7 +136,7 @@ describe("home environment shortcuts", () =>
 		);
 	});
 
-	it("⌥⌘0 opens the Choose environment picker", async () =>
+	it("⌥⌘0 opens the env row's folder picker", async () =>
 	{
 		render(<Harness />);
 
@@ -158,14 +157,7 @@ describe("home environment shortcuts", () =>
 		expect(
 			{
 				claimed,
-				expanded: screen
-					.getByRole(
-						"button",
-						{
-							name: "Choose environment",
-						},
-					)
-					.getAttribute("aria-expanded"),
+				expanded: screen.getByRole("combobox").getAttribute("aria-expanded"),
 				options: within(listbox)
 					.getAllByRole("option")
 					.map((o) => o.textContent),
@@ -229,7 +221,7 @@ describe("home environment shortcuts", () =>
 		);
 	});
 
-	it("is not bound without the start card", () =>
+	it("is not bound without the folder picker", () =>
 	{
 		const claimed = pressDigit(
 			"2",

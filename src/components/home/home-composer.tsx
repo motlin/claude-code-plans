@@ -2,7 +2,6 @@ import {useQuery} from "@tanstack/react-query";
 import {useOpenPluginsPage} from "../customize/open-customize";
 import {useNavigate} from "@tanstack/react-router";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {HOME_DOCK_CLASS} from "../dock-tokens";
 
 import {useActiveSessionsIfAvailable} from "../../hooks/use-claude-events";
 import {useIdlePrefetch} from "../../hooks/use-idle-prefetch";
@@ -50,6 +49,7 @@ import {useToast} from "../toast-context";
 import {UsagePaceBanner} from "../usage-pace-banner";
 import {useOpenSettings} from "../settings/open-settings";
 import {AutoDefaultOfferDialogs} from "./auto-default-dialogs";
+import {ClawdMascot} from "./clawd-mascot";
 import {type EnvironmentBarLine, EnvironmentBarLineHost} from "./environment-bar-line";
 import {GroupLaunchNote} from "./group-launch-note";
 import {useHomeLaunchFolder, useHomeLaunchOptions, useHomeWorktree} from "./launch-folder";
@@ -510,7 +510,7 @@ export function HomeComposer({
 	}
 
 	return (
-		<div ref={rootRef} data-home-composer className={HOME_DOCK_CLASS}>
+		<div ref={rootRef} data-home-composer>
 			{/* Upstream's home sets the weekly pace banner above the composer */}
 			<div className="pb-1.5 empty:hidden">
 				<UsagePaceBanner />
@@ -537,6 +537,8 @@ export function HomeComposer({
 					}
 				/>
 			)}
+			{/* Upstream's resident Clawd sits on the composer card's top edge. */}
+			<ClawdMascot />
 			<Composer
 				variant="home"
 				draftKey="home"

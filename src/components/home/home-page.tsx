@@ -1,6 +1,5 @@
 import {type ReactNode, useLayoutEffect, useRef} from "react";
-import {ScrollFade} from "../ui/scroll-fade";
-import {HOME_COLUMN} from "./home-column";
+import {QUIET_START_COLUMN} from "./home-column";
 
 /**
  * Upstream's bare /code `epitaxy-titlebar`: a toolbar-tall row (h-control plus the toolbar's block pad and hairline,
@@ -20,16 +19,30 @@ export function HomeTitlebar()
 }
 
 /**
- * Upstream's /code landing shell: the "New session" titlebar, then a ScrollFade body and a bottom
- * dock in an 840px centered column with 32px/40px gutters (16px/24px once the tile is ≤560px).
+ * Upstream's quiet-start head: its flex basis puts the composer's top about 28–32vh down (less on a short window), it
+ * shrinks first when room runs out, and it never drops under 1.75rem.
+ */
+const QUIET_START_HEAD_CLASS =
+	"relative flex min-h-7 shrink basis-(--quiet-start-head) flex-col [--quiet-start-top:max(clamp(28vh,(100vh-899px)*999,32vh)+0.56875rem,min(12rem,100vh-17rem))] [--quiet-start-head:calc(min(var(--quiet-start-top),max(3rem,100svh-25.5rem))+2.25rem+clamp(1.5rem,1.15rem+1vw,2rem)*1.2)]";
+
+/** Upstream's quiet-start foot: takes the room left under the composer and clips its rows, except on a short window. */
+const QUIET_START_FOOT_CLASS =
+	"relative min-h-0 w-full grow basis-0 overflow-y-clip [container:code-foot_/_size] vh-max-420:overflow-y-visible vh-max-420:[container:none]";
+
+/**
+ * Upstream's bare /code quiet start: the "New session" titlebar over one scroller holding the head (the greeting,
+ * bottom-aligned), the composer, then the foot (the quiet-start rows, 28px under the composer's env row), each in the
+ * 41rem quiet-start column.
  */
 export function HomePage({
-	children,
+	greeting,
 	dock,
+	children,
 }: Readonly<
 {
-	children?: ReactNode;
+	greeting?: ReactNode;
 	dock?: ReactNode;
+	children?: ReactNode;
 }>)
 {
 	const bodyRef = useRef<HTMLDivElement>(null);
@@ -37,17 +50,22 @@ export function HomePage({
 	return (
 		<div className="@container/tile-slot flex h-full min-h-0 flex-col">
 			<HomeTitlebar />
-			<div className={`flex min-h-0 flex-1 flex-col ${HOME_COLUMN}`}>
-				<ScrollFade
-					ref={bodyRef}
-					data-home-body
-					data-scroll-restoration-id="main"
-					className="min-h-0 flex-1 overflow-x-hidden u-hidden-scrollbar scroll-py-(--scroll-fade-size) data-[landing-overflows]:scroll-fade-y"
-				>
-					{children}
-				</ScrollFade>
+			<div
+				ref={bodyRef}
+				data-home-body
+				data-scroll-restoration-id="main"
+				className="relative flex min-h-0 flex-1 flex-col pb-0.75 md:-mb-0.75 overflow-x-hidden overflow-y-auto u-hidden-scrollbar data-[landing-overflows]:scroll-fade-y"
+			>
+				<div data-quiet-start-head="" className={QUIET_START_HEAD_CLASS}>
+					<div className={`min-h-0 flex-1 ${QUIET_START_COLUMN}`}>{greeting}</div>
+				</div>
+				{dock === undefined ? null : <div className={`shrink-0 ${QUIET_START_COLUMN}`}>{dock}</div>}
+				<div data-quiet-start-foot="" className={QUIET_START_FOOT_CLASS}>
+					<div className={QUIET_START_COLUMN}>
+						<div className="flex flex-col pt-7 vh-max-420:py-1">{children}</div>
+					</div>
+				</div>
 			</div>
-			{dock === undefined ? null : <div className={`shrink-0 ${HOME_COLUMN}`}>{dock}</div>}
 		</div>
 	);
 }
@@ -75,9 +93,7 @@ function useLandingOverflows(
 		sync();
 		const observer = new ResizeObserver(sync);
 		observer.observe(element);
-		// The content sits between ScrollFade's top and bottom strips.
-		const content = [...element.children].find((child) => !child.hasAttribute("data-scroll-fade"));
-		if (content !== undefined) observer.observe(content);
+		for (const child of element.children) observer.observe(child);
 		return () =>
 		{
 			observer.disconnect();

@@ -210,7 +210,7 @@ describe("NextStepsList", () =>
 		).toStrictEqual([true, true, true]);
 	});
 
-	it("uses upstream's row recipe: keyed li, group/row wrapper, reveal-only spacer and dismiss slot", () =>
+	it("uses upstream's quiet-start row recipe: keyed li, group/row wrapper, hover-only detail, reveal-only spacer and dismiss slot", () =>
 	{
 		const {container} = render(
 			<NextStepsList
@@ -247,14 +247,14 @@ describe("NextStepsList", () =>
 		).toStrictEqual(
 			{
 				key: "waiting-session:s1",
-				list: "card-ring flex w-80 max-w-full shrink-0 flex-col rounded-card bg-surface-1 gap-0.5 p-1 [[data-start-card-setup-hidden]_&]:hidden",
+				list: "flex w-full min-w-0 flex-col empty:hidden",
 				wrapper: "group/row relative",
-				button: "flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-body leading-5 outline-none group-hover/row:bg-fill-ghost-hover group-has-[:focus-visible]/row:bg-fill-ghost-hover group-has-[[aria-expanded=true]]/row:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden",
+				button: "flex h-9 w-full min-w-0 items-center gap-3 rounded-lg ps-3 pe-2 text-start text-body leading-5 outline-none group-hover/row:bg-fill-ghost-hover group-has-[:focus-visible]/row:bg-fill-ghost-hover group-has-[[aria-expanded=true]]/row:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden",
 				inner: "flex min-w-0 flex-1 items-center gap-1",
-				line: "flex h-5 min-w-0 items-baseline gap-x-2 overflow-hidden whitespace-nowrap flex-wrap",
-				title: "min-w-0 max-w-full truncate text-secondary-control",
-				detail: "min-w-0 max-w-max grow basis-24 truncate text-ink-muted group-hover/row:text-secondary group-has-[:focus-visible]/row:text-secondary group-has-[[aria-expanded=true]]/row:text-secondary",
-				spacer: '<span aria-hidden="true" data-next-step-spacer="true" class="hidden shrink-0 items-center group-hover/row:flex group-has-[:focus-visible]/row:flex group-has-[[aria-expanded=true]]/row:flex touch:flex -ms-2"><span class="w-6"></span></span>',
+				line: "flex h-5 min-w-0 items-baseline gap-x-2 overflow-hidden whitespace-nowrap flex-wrap flex-1 justify-between",
+				title: "min-w-0 max-w-full truncate text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary",
+				detail: "min-w-0 max-w-max grow basis-24 truncate pe-1.5 text-secondary opacity-0 group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 touch:opacity-100",
+				spacer: '<span aria-hidden="true" data-next-step-spacer="true" class="hidden shrink-0 items-center group-hover/row:flex group-has-[:focus-visible]/row:flex group-has-[[aria-expanded=true]]/row:flex touch:flex -ms-2"><span class="w-control"></span></span>',
 				slot: "pointer-events-none absolute inset-y-0 end-1 flex items-center opacity-0 group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 group-has-[[aria-expanded=true]]/row:opacity-100 pointer-coarse:opacity-100 pointer-coarse:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto",
 				dismiss:
 					"pointer-events-auto flex size-6 items-center justify-center rounded-r5 text-primary hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:size-8 comfortable:rounded-r6",
@@ -283,7 +283,7 @@ describe("NextStepsList", () =>
 		]);
 	});
 
-	it("inks the blocked-sessions rest title with upstream's control ink", () =>
+	it("leads the blocked-sessions rest row with the speech bubble and inks its title with the quiet-start row ink", () =>
 	{
 		render(
 			<NextStepsList
@@ -297,8 +297,17 @@ describe("NextStepsList", () =>
 			/>,
 		);
 
-		expect(screen.getByTestId("start-card-blocked-sessions").firstElementChild?.className).toBe(
-			"min-w-0 flex-1 truncate text-secondary-control",
+		const trigger = screen.getByTestId("start-card-blocked-sessions");
+		expect(
+			{
+				icon: trigger.firstElementChild?.getAttribute("class"),
+				title: trigger.querySelector("[data-next-step-icon] + span span span")?.className,
+			},
+		).toStrictEqual(
+			{
+				icon: "lucide lucide-message-circle-more size-5 shrink-0 text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary",
+				title: "min-w-0 max-w-full truncate text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary",
+			},
 		);
 	});
 
@@ -463,7 +472,7 @@ describe("NextStepsList", () =>
 				listClass: list.className,
 				keys: [...list.children].map((li) => li.getAttribute("data-row-key")),
 				expanded: trigger.getAttribute("aria-expanded"),
-				caret: trigger.querySelector("svg")?.getAttribute("class"),
+				caret: trigger.querySelector("svg.lucide-chevron-down")?.getAttribute("class"),
 				triggerClass: trigger.className,
 			},
 		).toStrictEqual(
@@ -476,7 +485,7 @@ describe("NextStepsList", () =>
 				listClass: "flex flex-col gap-0.5 p-1",
 				keys: ["waiting-session:s3", "waiting-session:s4", "waiting-session:s5"],
 				expanded: "true",
-				caret: "lucide lucide-chevron-down size-3 shrink-0 text-ink-muted group-hover/row:text-secondary group-has-[:focus-visible]/row:text-secondary group-has-[[aria-expanded=true]]/row:text-secondary",
+				caret: "lucide lucide-chevron-down size-3 shrink-0 text-secondary",
 				triggerClass: expect.stringContaining("group-has-[[aria-expanded=true]]/row:bg-fill-ghost-hover"),
 			},
 		);
@@ -935,9 +944,10 @@ describe("NextStepsList", () =>
 				focused: "Prompt",
 				buttons: 0,
 				tag: "DIV",
-				className: "flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-body leading-5",
+				className:
+					"flex h-9 w-full min-w-0 items-center gap-3 rounded-lg ps-3 pe-2 text-start text-body leading-5",
 				text: "Worktree is on",
-				titleClass: "min-w-0 flex-1 truncate text-secondary-control",
+				titleClass: "min-w-0 flex-1 truncate text-secondary",
 				checkClass: "lucide lucide-check size-4 shrink-0 text-primary",
 				checkHidden: "true",
 				describedBy: 0,
@@ -1039,11 +1049,12 @@ describe("NextStepsList", () =>
 					shape:
 					{
 						iconTag: "svg",
-						iconClass: "lucide lucide-zap size-4 shrink-0 text-secondary-control",
+						iconClass:
+							"lucide lucide-zap size-5 shrink-0 text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary",
 						iconHidden: "true",
 						iconMarked: true,
 						iconStroke: "1.25",
-						title: "min-w-0 max-w-full truncate text-secondary-control",
+						title: "min-w-0 max-w-full truncate text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary",
 						text: "Turn on auto mode",
 						describedBy: 0,
 						hiddenSpans: 0,
@@ -1490,7 +1501,7 @@ function rowKeys(): (string | undefined)[]
 
 describe("NextStepsList icon slot and tooltip gate", () =>
 {
-	it("draws upstream's icon only for icon rows, first in the button, and none for a blocking row", () =>
+	it("draws upstream's icon first in the button for waiting and icon rows, and none for a blocking row", () =>
 	{
 		const cliImport: NextStepCandidate =
 		{
@@ -1524,11 +1535,11 @@ describe("NextStepsList icon slot and tooltip gate", () =>
 
 		expect([firstChild(blocked(1)), firstChild([cliImport]), firstChild([blockingGithub])]).toStrictEqual([
 			{
-				first: "flex min-w-0 flex-1 items-center gap-1",
-				icons: 0,
+				first: "lucide lucide-message-circle-more size-5 shrink-0 text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary",
+				icons: 1,
 			},
 			{
-				first: "lucide lucide-square-terminal lucide-terminal-square size-4 shrink-0 text-secondary-control",
+				first: "lucide lucide-square-terminal lucide-terminal-square size-5 shrink-0 text-secondary group-hover/row:text-primary group-has-[:focus-visible]/row:text-primary group-has-[[aria-expanded=true]]/row:text-primary",
 				icons: 1,
 			},
 			{
