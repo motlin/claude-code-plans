@@ -439,8 +439,10 @@ function usePersistedLayout(
 			setEntry((prev) =>
 			{
 				if (prev.sessionId !== sessionId) return prev;
-				const next = fn(pruneUnregistered(prev.layout, definitions));
-				return next === prev.layout
+				const shown = pruneUnregistered(prev.layout, definitions);
+				const next = fn(shown);
+				// A no-op on the shown layout (a focus-in before the session page registers its panes) keeps the saved panes.
+				return next === shown
 					? prev
 					:
 						{

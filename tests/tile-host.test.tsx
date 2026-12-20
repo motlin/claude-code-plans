@@ -3337,6 +3337,80 @@ describe("TileHost", () =>
 			},
 		);
 	});
+
+	it("keeps a saved pane whose renderer registers after the chat tile mounts", () =>
+	{
+		// The chat tile's focus-in reports an interaction before the session page registers its panes.
+		const saved = JSON.stringify(
+			{
+				"session-a":
+				{
+					root:
+					{
+						kind: "stack",
+						direction: "row",
+						flex: 1,
+						children: [
+							{
+								kind: "tile",
+								tileId: "files",
+								flex: 1,
+							},
+							{
+								kind: "stack",
+								direction: "column",
+								flex: 1,
+								children: [
+									{
+										kind: "tile",
+										tileId: "plan",
+										flex: 1,
+									},
+									{
+										kind: "tile",
+										tileId: "chat",
+										flex: 1,
+									},
+								],
+							},
+						],
+					},
+					expanded: null,
+					focused: "chat",
+				},
+			},
+		);
+		localStorage.setItem("ccb.paneLayout.v1", saved);
+		renderHost("session-a");
+		fireEvent.focusIn(prompt());
+		let unregisterFiles = () =>
+		{
+		};
+		act(() =>
+		{
+			unregisterFiles = registerPane(
+				"files",
+				{
+					title: "Files",
+					render: () => <p>Files body</p>,
+				},
+			);
+		});
+		const shown = screen.queryByText("Files body") !== null;
+		unregisterFiles();
+
+		expect(
+			{
+				stored: localStorage.getItem("ccb.paneLayout.v1"),
+				shown,
+			},
+		).toStrictEqual(
+			{
+				stored: saved,
+				shown: true,
+			},
+		);
+	});
 });
 
 describe("TileHost on a phone", () =>
