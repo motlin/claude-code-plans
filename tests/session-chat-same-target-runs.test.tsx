@@ -65,6 +65,7 @@ interface Call
 	isError?: boolean;
 	/** The call's result has not arrived yet. */
 	pending?: true;
+	toolUseResult?: Record<string, unknown>;
 }
 
 /** One assistant message making every call, then each call's result. */
@@ -96,10 +97,16 @@ function turn(calls: Call[], timestamp?: string): unknown[]
 		},
 		...calls
 			.filter((call) => call.pending !== true)
-			.map(({id, result, isError}) => (
+			.map(({id, result, isError, toolUseResult}) => (
 			{
 				type: "user",
 				uuid: `r-${id}`,
+				...(toolUseResult === undefined
+					? {}
+					:
+						{
+							toolUseResult,
+						}),
 				message:
 				{
 					role: "user",
@@ -167,6 +174,25 @@ const read = (id: string, path: string, range: Record<string, number> = {}): Cal
 		...range,
 	},
 	result: "1\tx",
+});
+
+const write = (id: string, type: "create" | "update"): Call => (
+{
+	id,
+	name: "Write",
+	input:
+	{
+		file_path: "/repo/a.ts",
+		content: "x",
+	},
+	result: "ok",
+	toolUseResult:
+	{
+		type,
+		filePath: "/repo/a.ts",
+		content: "x",
+		structuredPatch: [],
+	},
 });
 
 /** Waits for every stacked body's lazy renderer, so none loads after the test tears down. */
@@ -312,6 +338,42 @@ describe("same-target run row", () =>
 			{
 				lastFailed: "Failed",
 				firstFailed: null,
+			},
+		);
+	});
+
+	it("labels a Write streak with its first Write's create or update verb", () =>
+	{
+		const label = (container: HTMLElement, selector: string) =>
+			[...container.querySelectorAll(selector)].map((row) => row.querySelector('[id$="-label"]')?.textContent);
+		const lone = draw([write("w1", "create"), write("w2", "update")]);
+		const loneLabels = label(lone, "[data-tool-row]");
+		cleanup();
+		const grouped = draw([
+			{
+				id: "b1",
+				name: "Bash",
+				input:
+				{
+					command: "ls",
+				},
+			},
+			write("w1", "create"),
+			write("w2", "update"),
+		]);
+		const groupToggle = grouped.querySelector<HTMLElement>("button[aria-expanded]");
+		if (groupToggle === null) throw new Error("no group toggle");
+		fireEvent.click(groupToggle);
+
+		expect(
+			{
+				loneLabels,
+				nestedLabels: label(grouped, "[data-cds-row-panel] [data-tool-row]"),
+			},
+		).toStrictEqual(
+			{
+				loneLabels: ["Created"],
+				nestedLabels: ["ls", "Created a.ts"],
 			},
 		);
 	});

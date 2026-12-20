@@ -12,6 +12,8 @@ import
 	toolBucket,
 	type ToolBucket,
 	type RunSuffixCall,
+	writeStreakType,
+	type WriteStreakCall,
 } from "../src/lib/tool-runs";
 
 let nextId = 0;
@@ -633,6 +635,70 @@ describe("coalesceSameTarget", () =>
 			},
 		);
 		expect(coalesceSameTarget([first, second])).toStrictEqual([first, second]);
+	});
+});
+
+describe("writeStreakType", () =>
+{
+	const write = (writeType?: "create" | "update", extra: Partial<WriteStreakCall> = {}): WriteStreakCall => (
+	{
+		...call(
+			"Write",
+			{
+				file_path: "/a",
+			},
+		),
+		...(writeType === undefined
+			?
+				{
+					pending: true,
+				}
+			:
+				{
+					result: "ok",
+					resultMeta:
+					{
+						writeType,
+					},
+				}),
+		...extra,
+	});
+	it("gives a streak the first completed Write's type, else the streak head's", () =>
+	{
+		const editA = call(
+			"Edit",
+			{
+				file_path: "/a",
+			},
+		);
+		expect(
+			{
+				createThenUpdate: writeStreakType([write("create"), write("update")], 1),
+				pendingThenUpdate: writeStreakType([write(), write("update")], 1),
+				lone: writeStreakType([write("update")], 0),
+				brokenByEdit: writeStreakType([write("create"), editA, write("update")], 2),
+				brokenByThinking: writeStreakType(
+					[
+						write("create"),
+						write(
+							"update",
+							{
+								precedingThinking: true,
+							},
+						),
+					],
+					1,
+				),
+			},
+		).toStrictEqual(
+			{
+				createThenUpdate: "create",
+				pendingThenUpdate: "update",
+				lone: undefined,
+				brokenByEdit: undefined,
+				brokenByThinking: undefined,
+			},
+		);
 	});
 });
 

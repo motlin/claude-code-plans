@@ -158,7 +158,16 @@ import type {SessionWorkflowRun, TranscriptCut} from "../lib/api/sessions";
 import {workflowCallName, workflowSummary} from "../lib/workflow-name";
 import {rewindLayout, type RewindMarkerPlacement} from "../lib/rewind-layout";
 import type {ToolUseBlock} from "../lib/schemas";
-import {coalesceSameTarget, runSuffix, sameTarget, targetKey, toolBucket, type ToolBucket} from "../lib/tool-runs";
+import
+{
+	coalesceSameTarget,
+	runSuffix,
+	sameTarget,
+	targetKey,
+	toolBucket,
+	type ToolBucket,
+	writeStreakType,
+} from "../lib/tool-runs";
 import {chapterDisposition, isChapterTool, type ChapterDisposition} from "../lib/chapter-tool";
 import {ChapterHeading, ClaudeChapterHeading} from "./chapter-heading";
 import {estimatedRowHeight} from "../lib/transcript-row-estimate";
@@ -8452,6 +8461,8 @@ function ToolCallRow({
 	const Renderer = getCallRenderer(call);
 	const pending = isPendingToolCall(call) || heldLive !== undefined;
 	const resolveAgentName = useContext(AgentNameContext);
+	// Upstream `k`/`xN`: a settled Write in a same-target streak takes the streak's create/update verb.
+	const streakWriteType = pending ? undefined : writeStreakType(members, members.indexOf(call));
 	const labelCall =
 		call.name === "SendMessage" && typeof call.input["to"] === "string"
 			?
@@ -8459,7 +8470,17 @@ function ToolCallRow({
 					...call,
 					recipientDescription: resolveAgentName(call.input["to"]),
 				}
-			: call;
+			: streakWriteType === undefined
+				? call
+				:
+					{
+						...call,
+						resultMeta:
+						{
+							...call.resultMeta,
+							writeType: streakWriteType,
+						},
+					};
 	const toolRowLabel = toolLabel(labelCall);
 	const permissionWaitId = useContext(PermissionWaitContext);
 	const heldImagesCall = useContext(HeldImagesCallContext);

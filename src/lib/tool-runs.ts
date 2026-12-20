@@ -169,6 +169,51 @@ export function coalesceSameTarget<T extends RunCall>(calls: readonly T[]): (T |
 	return items;
 }
 
+export type WriteType = "create" | "update";
+
+export interface WriteStreakCall extends RunCall
+{
+	resultMeta?:
+		|
+		  {
+				writeType?: WriteType | undefined;
+		  }
+		| undefined;
+}
+
+/**
+ * Upstream `k` (`writeAs`): the create/update verb shared by every Write in a
+ * same-target streak ending at `index`. The streak walks back over calls with
+ * the same target, stopping where `coalesceSameTarget` would split it. It is the
+ * first completed member's type, else the streak head's. A Write outside a
+ * streak of 2+ gives undefined and keeps its own type.
+ */
+export function writeStreakType(calls: readonly WriteStreakCall[], index: number): WriteType | undefined
+{
+	const current = calls[index];
+	if (current?.name !== "Write") return undefined;
+	const key = targetKey(current);
+	if (key === null) return undefined;
+	let start = index;
+	while (start > 0)
+	{
+		const member = calls[start];
+		const previous = calls[start - 1];
+		if (
+			previous === undefined ||
+			member?.precedingThinking === true ||
+			previous.hasTaskEvents === true ||
+			targetKey(previous) !== key
+		)
+			break;
+		start -= 1;
+	}
+	if (start === index) return undefined;
+	const streak = calls.slice(start, index + 1);
+	const completed = streak.find((c) => c.pending !== true && c.resultMeta?.writeType !== undefined);
+	return completed?.resultMeta?.writeType ?? (streak[0]?.resultMeta?.writeType === "update" ? "update" : "create");
+}
+
 /**
  * A Read bound (`offset`/`limit`) as a positive integer. Claude Code has
  * written these as strings on disk (`"offset": "55, "`), so parse rather than
