@@ -115,12 +115,14 @@ export function FailedUserRow({
 					<Icon name="Warning" size="xs" />
 					{sentAt === undefined ? "Not delivered" : `Not delivered · ${sentAt}`}
 				</span>
-				<button type="button" className={FAILED_ACTION_CLASS} onMouseDown={keepFocus} onClick={onRetry}>
-					Retry
-				</button>
-				<button type="button" className={FAILED_ACTION_CLASS} onMouseDown={keepFocus} onClick={onDiscard}>
-					Discard
-				</button>
+				<span className="contents" data-transcript-keeps-pin="">
+					<button type="button" className={FAILED_ACTION_CLASS} onMouseDown={keepFocus} onClick={onRetry}>
+						Retry
+					</button>
+					<button type="button" className={FAILED_ACTION_CLASS} onMouseDown={keepFocus} onClick={onDiscard}>
+						Discard
+					</button>
+				</span>
 			</div>
 		</PendingUserRowShell>
 	);

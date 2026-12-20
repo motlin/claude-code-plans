@@ -274,6 +274,12 @@ describe("FailedUserRow", () =>
 				bubble: container.querySelector(".user-message-bubble")?.textContent,
 				footerClass: footer.className,
 				children: [...footer.children].map((child) => child.tagName),
+				actions:
+				{
+					className: footer.children[1]?.className,
+					keepsPin: footer.children[1]?.getAttribute("data-transcript-keeps-pin"),
+					buttons: [...(footer.children[1]?.children ?? [])].map((child) => child.textContent),
+				},
 				statusClass: status?.className,
 				statusText: status?.textContent,
 				icon: status?.querySelector("svg")?.getAttribute("data-cds"),
@@ -291,7 +297,13 @@ describe("FailedUserRow", () =>
 				rowClass: "group/msg flex w-full justify-end",
 				bubble: "Fix Alice's test",
 				footerClass: "flex items-center gap-1 pt-[4px]",
-				children: ["SPAN", "BUTTON", "BUTTON"],
+				children: ["SPAN", "SPAN"],
+				actions:
+				{
+					className: "contents",
+					keepsPin: "",
+					buttons: ["Retry", "Discard"],
+				},
 				statusClass:
 					"flex items-center gap-[3px] text-[12px] leading-[15px] text-danger comfortable:text-[13px] comfortable:leading-[17px]",
 				statusText: "Not delivered · 3:42 PM",

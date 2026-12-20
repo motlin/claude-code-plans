@@ -362,7 +362,7 @@ function stubBrowserGlobals(): void
 	);
 }
 
-const band = () => document.querySelector("[data-transcript-keeps-pin]");
+const band = () => document.querySelector("[data-transcript-keeps-pin][data-find-omitted]");
 const LINE = "Your next message re-reads all 412K tokens. Compact first so later messages start from a short summary.";
 
 beforeEach(() =>
