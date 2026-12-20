@@ -67,6 +67,14 @@ afterEach(() =>
 const WORKING_ROW_CLASS =
 	"flex min-w-0 gap-xs text-start font-sans text-body font-normal items-center cds-row-line w-stretch px-xs rounded outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] focus-visible:outline-hidden";
 
+/** The working line carries the tail AssistantMessage's 4px text inset, as upstream's line inside that turn does. */
+const WORKING_LINE_CLASS = "[--cds-assistant-message-text-inset:4px] flex min-h-control flex-col";
+
+/** Upstream's busy/blocked line wrapper pads the inset, then resets it so the TurnStatus row starts at 4 - 6 = -2px. */
+const WORKING_INSET_CLASS = "ps-[var(--cds-assistant-message-text-inset,0px)]";
+const WORKING_RESET_CLASS =
+	"[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] select-none";
+
 /** Upstream `zG`'s 20px mark slot: mark plus gap is always 20 + 12px. */
 const WORKING_MARK_SLOT_CLASS =
 	"relative flex h-[1lh] shrink-0 items-center justify-center w-[20px] me-[calc(12px_-_var(--cds-gap-xs))]";
@@ -1263,7 +1271,7 @@ describe("WorkingMarker", () =>
 				status: null,
 				row: true,
 				turnWorking: "false",
-				className: "flex min-h-control flex-col",
+				className: WORKING_LINE_CLASS,
 				turnStatus: null,
 				mark: null,
 				oldAnnouncer: null,
@@ -1294,6 +1302,9 @@ describe("WorkingMarker", () =>
 			{
 				turnWorking: line?.getAttribute("data-turn-working"),
 				hidden: line?.getAttribute("aria-hidden"),
+				lineClass: line?.className,
+				insetClass: status?.parentElement?.parentElement?.className,
+				resetClass: status?.parentElement?.className,
 				state: status?.getAttribute("data-state"),
 				statusClass: status?.className,
 				rowClass: status?.firstElementChild?.className,
@@ -1316,6 +1327,9 @@ describe("WorkingMarker", () =>
 			{
 				turnWorking: "true",
 				hidden: null,
+				lineClass: WORKING_LINE_CLASS,
+				insetClass: WORKING_INSET_CLASS,
+				resetClass: WORKING_RESET_CLASS,
 				state: "busy",
 				statusClass: "group/status flex w-full min-w-0 flex-col",
 				rowClass: WORKING_ROW_CLASS,
@@ -1367,7 +1381,7 @@ describe("WorkingMarker", () =>
 			},
 		).toStrictEqual(
 			{
-				className: "invisible flex min-h-control flex-col",
+				className: `invisible ${WORKING_LINE_CLASS}`,
 				hidden: "true",
 				quiet: "true",
 				turnWorking: "true",
@@ -1771,6 +1785,8 @@ describe("useWorkingMarkerState", () =>
 			{
 				turnWorking: line?.getAttribute("data-turn-working"),
 				lineClass: line?.className,
+				insetClass: row?.parentElement?.parentElement?.className,
+				resetClass: row?.parentElement?.className,
 				state: row?.getAttribute("data-state"),
 				title: row?.getAttribute("title"),
 				mark: row?.querySelector('[data-cds="WorkingMark"]')?.getAttribute("data-activity"),
@@ -1787,7 +1803,9 @@ describe("useWorkingMarkerState", () =>
 		).toStrictEqual(
 			{
 				turnWorking: "false",
-				lineClass: "flex min-h-control flex-col",
+				lineClass: WORKING_LINE_CLASS,
+				insetClass: WORKING_INSET_CLASS,
+				resetClass: WORKING_RESET_CLASS,
 				state: "blocked",
 				title: "Needs your input",
 				mark: "blocked",

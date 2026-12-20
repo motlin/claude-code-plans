@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useId, useMemo, useState} from "react";
+import {Fragment, type ReactNode, useEffect, useId, useMemo, useState} from "react";
 import {useSmoothedTokens} from "../hooks/use-smoothed-tokens";
 import {useEventStreamConnecting} from "../hooks/use-claude-events";
 import {useRestInk} from "../lib/fizzy-lake";
@@ -45,6 +45,26 @@ const PHASE_WORD_HOLD_MS = 650;
 /** Upstream's warning Badge (`fX variant="warning"`) in the blocked TurnStatus. */
 const WARNING_BADGE_CLASS =
 	"inline-flex h-5 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-full px-2 align-middle font-sans text-caption font-medium bg-[var(--warning-tint)] text-upstream-warning";
+
+/**
+ * Upstream's busy/blocked line wrapper inside the tail AssistantMessage: it pads the message's text inset, then resets
+ * the inset/stop so the TurnStatus row's `.cds-row-line` outset starts it at 4 - 6 = -2px, like every other row.
+ */
+function WorkingLineInset({
+	children,
+}: Readonly<
+{
+	children: ReactNode;
+}>)
+{
+	return (
+		<div className="ps-[var(--cds-assistant-message-text-inset,0px)]">
+			<div className="[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] select-none">
+				{children}
+			</div>
+		</div>
+	);
+}
 
 function BlockedStatus({
 	reduceMotion,
@@ -337,76 +357,87 @@ export function WorkingMarker({
 						"aria-hidden": true,
 					}
 				: {})}
-			className={`${lineQuiet && turnWorking ? "invisible " : ""}flex min-h-control flex-col`}
+			// The tail AssistantMessage's 4px text inset (globals.css), which upstream's working line sits inside.
+			className={
+				lineQuiet && turnWorking
+					? "invisible [--cds-assistant-message-text-inset:4px] flex min-h-control flex-col"
+					: "[--cds-assistant-message-text-inset:4px] flex min-h-control flex-col"
+			}
 		>
-			{waitingOnUser && <BlockedStatus reduceMotion={reduceMotion} />}
+			{waitingOnUser && (
+				<WorkingLineInset>
+					<BlockedStatus reduceMotion={reduceMotion} />
+				</WorkingLineInset>
+			)}
 			{held.state === "busy" && (
-				<div data-cds="TurnStatus" data-state="busy" className="group/status flex w-full min-w-0 flex-col">
-					<div
-						{...(held.rowTitle === undefined
-							? {}
-							:
-								{
-									title: held.rowTitle,
-								})}
-						data-cds-row=""
-						tabIndex={-1}
-						className={WORKING_ROW_CLASS}
-					>
-						<TurnStatusMarkSlot motion="busy">
-							<WorkingMark
-								activity={workingLineActivity(
-									state.status === "working" && state.thinking && tool === null,
-								)}
-								animated={!reduceMotion}
-							/>
-						</TurnStatusMarkSlot>
-						<MorphSlot
-							id={labelId}
-							swapKey={turnStatusSwapKey("busy", held.morphWord ?? undefined)}
-							className="max-w-full"
+				<WorkingLineInset>
+					<div data-cds="TurnStatus" data-state="busy" className="group/status flex w-full min-w-0 flex-col">
+						<div
+							{...(held.rowTitle === undefined
+								? {}
+								:
+									{
+										title: held.rowTitle,
+									})}
+							data-cds-row=""
+							tabIndex={-1}
+							className={WORKING_ROW_CLASS}
 						>
-							{held.morphWord === null ? (
-								<span className="inline-flex min-w-0 items-center text-secondary">
-									{held.label !== "" && (
-										<span
-											ref={labelRowCut}
-											title={workingMarkerText(state, shownTokens)}
-											className="truncate whitespace-nowrap"
-										>
-											{held.label}
-										</span>
+							<TurnStatusMarkSlot motion="busy">
+								<WorkingMark
+									activity={workingLineActivity(
+										state.status === "working" && state.thinking && tool === null,
 									)}
-								</span>
-							) : (
-								<BusyWord word={held.morphWord} />
-							)}
-						</MorphSlot>
-						{held.stats.map((stat, index) =>
-						{
-							const key = workingStatKey(stat);
-							return (
-								<Fragment key={key}>
-									{(index > 0 || held.label !== "") && <StatDot />}
-									<span
-										className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
-									>
-										{key === "tokens" ? (
-											<span className="epitaxy-status-control inline-flex min-w-0 items-center gap-xs">
-												{stat}
+									animated={!reduceMotion}
+								/>
+							</TurnStatusMarkSlot>
+							<MorphSlot
+								id={labelId}
+								swapKey={turnStatusSwapKey("busy", held.morphWord ?? undefined)}
+								className="max-w-full"
+							>
+								{held.morphWord === null ? (
+									<span className="inline-flex min-w-0 items-center text-secondary">
+										{held.label !== "" && (
+											<span
+												ref={labelRowCut}
+												title={workingMarkerText(state, shownTokens)}
+												className="truncate whitespace-nowrap"
+											>
+												{held.label}
 											</span>
-										) : (
-											stat
 										)}
 									</span>
-								</Fragment>
-							);
-						})}
-						{tasks && (held.label !== "" || held.stats.length > 0) && <StatDot />}
-						<RunningTasksControl count={runningTasks} />
-						<span className="sr-only">running</span>
+								) : (
+									<BusyWord word={held.morphWord} />
+								)}
+							</MorphSlot>
+							{held.stats.map((stat, index) =>
+							{
+								const key = workingStatKey(stat);
+								return (
+									<Fragment key={key}>
+										{(index > 0 || held.label !== "") && <StatDot />}
+										<span
+											className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
+										>
+											{key === "tokens" ? (
+												<span className="epitaxy-status-control inline-flex min-w-0 items-center gap-xs">
+													{stat}
+												</span>
+											) : (
+												stat
+											)}
+										</span>
+									</Fragment>
+								);
+							})}
+							{tasks && (held.label !== "" || held.stats.length > 0) && <StatDot />}
+							<RunningTasksControl count={runningTasks} />
+							<span className="sr-only">running</span>
+						</div>
 					</div>
-				</div>
+				</WorkingLineInset>
 			)}
 			{turnWorking || waitingOnUser ? (
 				<span role="status" aria-live="polite" className="sr-only">
