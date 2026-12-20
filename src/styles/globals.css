@@ -6124,8 +6124,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* Upstream's line-mode chat shell is padded only at the bottom (shared-62 `Zy(8, !0)`, 2026-12-19 crawl) and carries no
    gutter attributes, so every layout reads the same column gutters. The chat panel wrapper sets --chat-gutter-start to
-   the session rail gutter (24px), read first by every start formula; --chat-gutter-end is unset, so the end side keeps
-   --chat-gutter. */
+   the session rail gutter (24px), read first by every start formula; --chat-gutter-end is unset, so the end side
+   mirrors the start. */
 [data-tiles-viewport] [data-tile-slot="chat"]
 {
 	--chat-gutter: 32px;
@@ -6141,25 +6141,40 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	}
 }
 
-/* Upstream `VF`: the column's max width is max-content-width + gutter-start + gutter-end, replacing the card-mode
-   32/40 fallback in line mode. */
+/* Upstream `VF` + `.code-column-gutters` (c6a992d55, live 2026-12-20): the column's max width is max-content-width +
+   gutter-start + gutter-end, replacing the card-mode 32/40 fallback. The end gutter mirrors the start unless
+   --chat-gutter-end is set. */
 [data-tiles-viewport] [data-session-tile]
 {
 	--chat-column-start: var(--chat-gutter-start, var(--chat-gutter));
-	--chat-column-end: var(--chat-gutter);
+	--chat-column-end: var(--chat-gutter-end, var(--chat-column-start));
 	--chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end));
 }
 
-/* A line-mode chat spanning the row (upstream's `.epitaxy-chat-panel:not([data-chat-beside-pane])`) centres its column
-   on the whole tile, each gutter the room beside the max width down to 0.75rem, never past the start gutter. */
-[data-tiles-viewport] [data-tile-overflow-anchor] [data-session-tile]:not([data-chat-beside-pane])
+/* Upstream `[data-chat-beside-pane] .code-column-gutters`: with no --chat-gutter-start, a chat beside a pane takes the
+   gutter plus the 8px the unpadded shell end no longer gives it, or 24px in a narrow slot. */
+[data-tiles-viewport] [data-session-tile][data-chat-beside-pane]
 {
-	--chat-column-end: clamp(
-		0.75rem,
-		(100% - var(--max-content-width, 768px)) / 2,
-		var(--chat-gutter-start, var(--chat-gutter))
+	--chat-column-start: var(--chat-gutter-start, calc(var(--chat-gutter) + 8px));
+}
+
+@container tile-slot (max-width: 560px)
+{
+	[data-tiles-viewport] [data-session-tile][data-chat-beside-pane]
+	{
+		--chat-column-start: var(--chat-gutter-start, 24px);
+	}
+}
+
+/* Upstream `.epitaxy-chat-panel:not([data-chat-beside-pane]) .code-column-gutters`, in every mode: a chat spanning the
+   row centres its column on the whole tile, each gutter the room beside the max width down to 0.75rem and never past
+   the start gutter, unless --chat-gutter-end pins both sides. */
+[data-tiles-viewport] [data-session-tile]:not([data-chat-beside-pane])
+{
+	--chat-column-start: var(
+		--chat-gutter-end,
+		clamp(0.75rem, (100% - var(--max-content-width, 768px)) / 2, var(--chat-gutter-start, var(--chat-gutter) + 8px))
 	);
-	--chat-column-start: var(--chat-column-end);
 }
 
 /* Upstream shared-38 `jw` beside a pane: the list inset shrinks to whatever room the column leaves beside its max

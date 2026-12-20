@@ -38,7 +38,7 @@ const PIN: SessionChapter =
 const CHAPTERS = [START, PLAN, PIN];
 
 const ROOT_CLASS =
-	"epitaxy-toc absolute top-[20px] bottom-[32px] start-0 z-[11] pointer-events-none [[data-tile-overflow-anchor]_.epitaxy-chat-panel:not([data-chat-beside-pane])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_16px)_*_0.4_+_16px,32px))]";
+	"epitaxy-toc absolute top-[20px] bottom-[32px] start-[8px] z-[11] pointer-events-none [.epitaxy-chat-panel:not([data-chat-beside-pane])_&]:[--chat-gutter:var(--chat-gutter-end,clamp(16px,(100cqw_-_var(--chat-column-measure,var(--transcript-measure))_-_24px)_*_0.4_+_16px,32px))]";
 const POPOVER_CLASS =
 	"absolute start-0 top-0 isolate rounded-card bg-surface-popover shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] rounded-lg w-max min-w-[232px] max-w-[320px] max-h-full flex flex-col py-sm transition-[opacity,transform,visibility] motion-reduce:transition-none duration-150 ease-out";
 const POPOVER_CLOSED = "invisible opacity-0 -translate-x-1 [&:where(:root[dir=rtl]_:dir(rtl))]:translate-x-1";

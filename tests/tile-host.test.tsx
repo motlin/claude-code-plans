@@ -4454,7 +4454,7 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 		);
 	});
 
-	it("derives the chat column gutters from upstream's data-chat-beside-pane instead of gutter attributes, centring a chat that spans the row", () =>
+	it("derives the chat column gutters from upstream's code-column-gutters: the end mirrors the start, beside a pane the start falls back to gutter + 8px, and a chat spanning the row centres in every mode", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const tile = "[data-tiles-viewport] [data-session-tile]";
@@ -4465,18 +4465,22 @@ describe("TileHost line-mode chat shell inset (upstream shared-20 it / cc43287c9
 				missing: [
 					'[data-tiles-viewport] [data-tile-slot="chat"] { --chat-gutter: 32px; --session-rail-g: var(--session-rail-gutter, 24px); --chat-gutter-start: var(--session-rail-g); }',
 					`@container tile-slot (max-width: 560px) { ${tile} { --chat-gutter: 16px; } }`,
-					`${tile} { --chat-column-start: var(--chat-gutter-start, var(--chat-gutter)); --chat-column-end: var(--chat-gutter); --chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end)); }`,
+					`${tile} { --chat-column-start: var(--chat-gutter-start, var(--chat-gutter)); --chat-column-end: var(--chat-gutter-end, var(--chat-column-start)); --chat-column-extra: calc(var(--chat-column-start) + var(--chat-column-end)); }`,
+					`${tile}[data-chat-beside-pane] { --chat-column-start: var(--chat-gutter-start, calc(var(--chat-gutter) + 8px)); }`,
+					`@container tile-slot (max-width: 560px) { ${tile}[data-chat-beside-pane] { --chat-column-start: var(--chat-gutter-start, 24px); } }`,
 					".chat-list-column { padding-inline-start: calc(var(--chat-column-start, 16px) + var(--chat-list-inset, 1rem)); padding-inline-end: calc(var(--chat-column-end, 16px) + var(--chat-list-inset, 1rem)); }",
 					".chat-list-column { padding-inline-start: calc(var(--chat-column-start, 32px) + var(--chat-list-inset, 1rem)); padding-inline-end: calc(var(--chat-column-end, 32px) + var(--chat-list-inset, 1rem)); }",
-					`[data-tiles-viewport] [data-tile-overflow-anchor] [data-session-tile]:not([data-chat-beside-pane]) { --chat-column-end: clamp( 0.75rem, (100% - var(--max-content-width, 768px)) / 2, var(--chat-gutter-start, var(--chat-gutter)) ); --chat-column-start: var(--chat-column-end); }`,
+					`${tile}:not([data-chat-beside-pane]) { --chat-column-start: var( --chat-gutter-end, clamp(0.75rem, (100% - var(--max-content-width, 768px)) / 2, var(--chat-gutter-start, var(--chat-gutter) + 8px)) ); }`,
 					`${tile}[data-chat-beside-pane] .chat-list-column { padding-inline-start: calc( var(--chat-column-start) + clamp( 0px, ${room} + var(--chat-list-inset, 1rem), var(--chat-list-inset, 1rem) ) ); padding-inline-end: calc( var(--chat-column-end) + clamp( 0px, ${room} + var(--chat-list-inset, 1rem), var(--chat-list-inset, 1rem) ) ); }`,
 				].filter((rule) => !styles.includes(rule)),
 				gutterAttributeRules: styles.includes("data-chat-gutter"),
+				lineModeOnlyCentring: styles.includes("[data-tile-overflow-anchor] [data-session-tile]"),
 			},
 		).toStrictEqual(
 			{
 				missing: [],
 				gutterAttributeRules: false,
+				lineModeOnlyCentring: false,
 			},
 		);
 	});
