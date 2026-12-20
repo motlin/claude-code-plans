@@ -830,7 +830,7 @@ describe("KeyboardShortcutsDialog", () =>
 						},
 						{
 							className: "flex items-center gap-2",
-							text: "⌘CommandK",
+							text: "⌘Command\u00a0K",
 						},
 					],
 				},
@@ -1298,7 +1298,7 @@ describe("KeyboardShortcutsDialog search", () =>
 				status: [
 					{
 						className: "sr-only",
-						text: "⌘CommandK",
+						text: "⌘Command\u00a0K",
 					},
 					{
 						className: "sr-only",
@@ -1630,7 +1630,7 @@ describe("ShortcutRow", () =>
 				cds: "Shortcut",
 				ariaHidden: null,
 				className: null,
-				text: "⌥OptionF5",
+				text: "⌥Option\u00a0F5",
 				parts: null,
 			},
 			{
@@ -1670,7 +1670,7 @@ describe("ShortcutRow", () =>
 		);
 
 		const cell = keysCell(container);
-		expect([...(cell?.children ?? [])].map((child) => child.textContent)).toStrictEqual(["⌥OptionF5"]);
+		expect([...(cell?.children ?? [])].map((child) => child.textContent)).toStrictEqual(["⌥Option\u00a0F5"]);
 	});
 });
 
@@ -1796,10 +1796,10 @@ describe("terminal command-scroll rows", () =>
 		).toStrictEqual(
 			{
 				mac: [
-					expect.stringMatching(/^Toggle terminal\s*⌃Control`$/),
-					expect.stringMatching(/^New terminal\s*⌃Control⇧Shift`$/),
-					expect.stringMatching(/^Next terminal\s*⌃Control⇧Shift]$/),
-					expect.stringMatching(/^Previous terminal\s*⌃Control⇧Shift\[$/),
+					expect.stringMatching(/^Toggle terminal\s*⌃Control\u00a0`$/),
+					expect.stringMatching(/^New terminal\s*⌃Control\u00a0⇧Shift\u00a0`$/),
+					expect.stringMatching(/^Next terminal\s*⌃Control\u00a0⇧Shift\u00a0]$/),
+					expect.stringMatching(/^Previous terminal\s*⌃Control\u00a0⇧Shift\u00a0\[$/),
 				],
 				windows: [
 					expect.stringMatching(/^Toggle terminal/),

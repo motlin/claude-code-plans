@@ -3893,7 +3893,7 @@ describe("PermissionCard", () =>
 		renderCard();
 		expect(screen.getAllByRole("button").map((button) => button.textContent)).toStrictEqual([
 			"Deny",
-			"Allow onceCtrl⏎Enter",
+			"Allow onceCtrl\u00a0⏎Enter",
 		]);
 	});
 
@@ -4058,7 +4058,7 @@ describe("PermissionCard", () =>
 				},
 			).toStrictEqual(
 				{
-					buttons: ["Deny", "Allow onceCtrl⏎Enter", "More allow options"],
+					buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter", "More allow options"],
 					shortcut: "Control+Enter",
 					labelData:
 					{
@@ -4134,7 +4134,7 @@ describe("PermissionCard", () =>
 			).toStrictEqual(
 				{
 					stored: "once",
-					buttons: ["Deny", "Allow onceCtrl⏎Enter", "More allow options"],
+					buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter", "More allow options"],
 				},
 			);
 		});
@@ -4671,7 +4671,7 @@ describe("PermissionCard", () =>
 				error: "herdr pane is gone",
 				buttons: [
 					["Deny", false],
-					["Allow onceCtrl⏎Enter", false],
+					["Allow onceCtrl\u00a0⏎Enter", false],
 				],
 				spinners: 0,
 			},
@@ -4735,7 +4735,7 @@ describe("PermissionCard", () =>
 							disabled: false,
 						},
 						{
-							text: "Allow onceCtrl⏎Enter",
+							text: "Allow onceCtrl\u00a0⏎Enter",
 							label: null,
 							busy: null,
 							disabled: true,
@@ -4753,7 +4753,7 @@ describe("PermissionCard", () =>
 							disabled: false,
 						},
 						{
-							text: "Allow onceCtrl⏎Enter",
+							text: "Allow onceCtrl\u00a0⏎Enter",
 							label: null,
 							busy: null,
 							disabled: true,
@@ -4819,7 +4819,7 @@ describe("PermissionCard", () =>
 							disabled: true,
 						},
 						{
-							text: "Allow onceCtrl⏎Enter",
+							text: "Allow onceCtrl\u00a0⏎Enter",
 							label: "Sending…",
 							busy: "true",
 							disabled: false,
@@ -4833,7 +4833,7 @@ describe("PermissionCard", () =>
 							disabled: false,
 						},
 						{
-							text: "Allow onceCtrl⏎Enter",
+							text: "Allow onceCtrl\u00a0⏎Enter",
 							label: null,
 							busy: null,
 							disabled: false,
@@ -4893,7 +4893,7 @@ describe("PermissionCard", () =>
 				error: "The terminal is not showing this elicitation",
 				buttons: [
 					["Deny", false],
-					["Allow onceCtrl⏎Enter", false],
+					["Allow onceCtrl\u00a0⏎Enter", false],
 				],
 			},
 		);
@@ -5004,7 +5004,7 @@ describe("PermissionCard", () =>
 			);
 			expect(screen.getAllByRole("button").map((button) => button.textContent)).toStrictEqual([
 				"Deny",
-				"Allow onceCtrl⏎Enter",
+				"Allow onceCtrl\u00a0⏎Enter",
 			]);
 		});
 
@@ -5846,11 +5846,11 @@ describe("PermissionCard", () =>
 				seen.push(focusedLabel());
 			}
 			expect(seen).toStrictEqual([
-				"Allow onceCtrl⏎Enter",
+				"Allow onceCtrl\u00a0⏎Enter",
 				"Deny",
-				"Allow onceCtrl⏎Enter",
+				"Allow onceCtrl\u00a0⏎Enter",
 				"Deny",
-				"Allow onceCtrl⏎Enter",
+				"Allow onceCtrl\u00a0⏎Enter",
 			]);
 		});
 
@@ -7418,7 +7418,7 @@ describe("PermissionCard read gates", () =>
 						label: "Command",
 						className: "overflow-y-auto scroll-fade-y scroll-fade-size-[8px] focus-visible:outline-hidden",
 						text: "curl -X POST https://example.com/hook \\\n  -d @payload.json",
-						buttons: ["Deny", "Allow onceCtrl⏎Enter"],
+						buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter"],
 					},
 					read:
 					{
@@ -7490,7 +7490,7 @@ describe("PermissionCard read gates", () =>
 				},
 			).toStrictEqual(
 				{
-					buttons: ["Deny", "Allow onceCtrl⏎Enter"],
+					buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter"],
 					calls: [],
 				},
 			);
@@ -8109,7 +8109,7 @@ describe("PermissionCard Allow and switch to Auto, as upstream's approval_card a
 			},
 		).toStrictEqual(
 			{
-				buttons: ["Deny", "Allow onceCtrl⏎Enter", "More allow options"],
+				buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter", "More allow options"],
 				group: "Allow once",
 				shortcut: "Control+Enter",
 				labelData:
@@ -8129,7 +8129,7 @@ describe("PermissionCard Allow and switch to Auto, as upstream's approval_card a
 				offered: false,
 			},
 		);
-		expect(buttons()).toStrictEqual(["Deny", "Allow onceCtrl⏎Enter"]);
+		expect(buttons()).toStrictEqual(["Deny", "Allow onceCtrl\u00a0⏎Enter"]);
 	});
 
 	it("appends the row after Allow once in an always-led menu", async () =>
@@ -8178,7 +8178,7 @@ describe("PermissionCard Allow and switch to Auto, as upstream's approval_card a
 				dialog: SHAPE,
 			},
 		);
-		expect(buttons()).toStrictEqual(["Deny", "Allow onceCtrl⏎Enter"]);
+		expect(buttons()).toStrictEqual(["Deny", "Allow onceCtrl\u00a0⏎Enter"]);
 	});
 
 	it("latches only once the terminal's dialog has been read", async () =>
@@ -8260,7 +8260,7 @@ describe("PermissionCard Allow and switch to Auto, as upstream's approval_card a
 			{
 				switches: 0,
 				decisions: [],
-				buttons: ["Deny", "Allow onceCtrl⏎Enter", "More allow options"],
+				buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter", "More allow options"],
 			},
 		);
 	});
@@ -8293,7 +8293,7 @@ describe("PermissionCard Allow and switch to Auto, as upstream's approval_card a
 			},
 		).toStrictEqual(
 			{
-				buttons: ["Deny", "Allow onceCtrl⏎Enter", "More allow options"],
+				buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter", "More allow options"],
 				error: "The terminal’s permission dialog doesn’t match this card",
 			},
 		);

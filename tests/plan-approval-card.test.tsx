@@ -89,7 +89,12 @@ describe("PlanApprovalCard", () =>
 			},
 		).toStrictEqual(
 			{
-				buttons: ["Reject", "Revise…Esc", "AcceptCtrlShift⏎Enter", "Accept and use auto modeCtrl⏎Enter"],
+				buttons: [
+					"Reject",
+					"Revise…Esc",
+					"AcceptCtrl\u00a0Shift\u00a0⏎Enter",
+					"Accept and use auto modeCtrl\u00a0⏎Enter",
+				],
 				keyshortcuts: [null, null, "Shift+Meta+Enter", "Meta+Enter"],
 			},
 		);
@@ -97,7 +102,7 @@ describe("PlanApprovalCard", () =>
 
 	it.each([
 		{
-			name: "Accept and use auto modeCtrl⏎Enter",
+			name: "Accept and use auto modeCtrl\u00a0⏎Enter",
 			decision:
 			{
 				kind: "accept",
@@ -105,7 +110,7 @@ describe("PlanApprovalCard", () =>
 			},
 		},
 		{
-			name: "AcceptCtrlShift⏎Enter",
+			name: "AcceptCtrl\u00a0Shift\u00a0⏎Enter",
 			decision:
 			{
 				kind: "accept",
@@ -146,7 +151,7 @@ describe("PlanApprovalCard", () =>
 			},
 		);
 		await renderCard(value);
-		expect(buttonNames()).toStrictEqual(["Reject", "Revise…Esc", "AcceptCtrl⏎Enter"]);
+		expect(buttonNames()).toStrictEqual(["Reject", "Revise…Esc", "AcceptCtrl\u00a0⏎Enter"]);
 	});
 
 	it("styles the feedback box as upstream's field: bare rounded (6px compact / 8px comfortable), 5% fill, field ring, accent focus shadow", async () =>
@@ -368,7 +373,7 @@ describe("PlanApprovalCard", () =>
 		const view = await renderCard(value);
 		act(() =>
 		{
-			fireEvent.click(button("Accept and use auto modeCtrl⏎Enter"));
+			fireEvent.click(button("Accept and use auto modeCtrl\u00a0⏎Enter"));
 		});
 		expect(
 			{
@@ -664,7 +669,12 @@ describe("PlanApprovalCard with plan comments", () =>
 			},
 		).toStrictEqual(
 			{
-				buttons: ["Reject", "Revise…Esc", "AcceptCtrlShift⏎Enter", "Accept and use auto modeCtrl⏎Enter"],
+				buttons: [
+					"Reject",
+					"Revise…Esc",
+					"AcceptCtrl\u00a0Shift\u00a0⏎Enter",
+					"Accept and use auto modeCtrl\u00a0⏎Enter",
+				],
 				store: [],
 			},
 		);
@@ -1073,7 +1083,7 @@ describe("PlanApprovalCard read gate, as upstream's unread plan (ke)", () =>
 		const hint = () => container.querySelector("[data-testid=approval-read-hint]");
 		const held =
 		{
-			accepts: ["AcceptCtrlShift⏎Enter", "Accept and use auto modeCtrl⏎Enter"].map((name) =>
+			accepts: ["AcceptCtrl\u00a0Shift\u00a0⏎Enter", "Accept and use auto modeCtrl\u00a0⏎Enter"].map((name) =>
 				button(name).hasAttribute("disabled"),
 			),
 			others: ["Reject", "Revise…Esc"].map((name) => button(name).hasAttribute("disabled")),
@@ -1188,10 +1198,10 @@ describe("PlanApprovalCard in the inline card placement", () =>
 			},
 		).toStrictEqual(
 			{
-				buttons: ["Reject", "Revise…", "Accept", "Accept and use auto modeCtrl⏎Enter"],
+				buttons: ["Reject", "Revise…", "Accept", "Accept and use auto modeCtrl\u00a0⏎Enter"],
 				keyshortcuts: [null, null, "Shift+Meta+Enter", "Meta+Enter"],
 				allowClass: "contents",
-				allowButtons: ["Accept", "Accept and use auto modeCtrl⏎Enter"],
+				allowButtons: ["Accept", "Accept and use auto modeCtrl\u00a0⏎Enter"],
 			},
 		);
 	});
@@ -1537,8 +1547,8 @@ describe("PlanApprovalCard auto-opens the Plan pane", () =>
 		expect(buttonNames()).toStrictEqual([
 			"Reject",
 			"Revise…Esc",
-			"AcceptCtrlShift⏎Enter",
-			"Accept and use auto modeCtrl⏎Enter",
+			"AcceptCtrl\u00a0Shift\u00a0⏎Enter",
+			"Accept and use auto modeCtrl\u00a0⏎Enter",
 		]);
 	});
 

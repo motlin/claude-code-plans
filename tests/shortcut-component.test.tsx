@@ -21,6 +21,8 @@ const TEXT_KBD = `<kbd class="[font-family:inherit] [color:var(--shortcut-cap-in
 const PLUS = `<span class="mx-[-0.15em] [color:var(--shortcut-cap-ink)]">+</span>`;
 const KEYCAP_WRAPPER = `${KEYCAP_SEQUENCE_WRAPPER} ${RTL}`;
 const TEXT_WRAPPER = `${TEXT_SEQUENCE_WRAPPER} ${RTL}`;
+// innerHTML serializes the nbsp as &nbsp;.
+const CAP_GAP = `<span class="sr-only select-none">&nbsp;</span>`;
 const THEN = `<span class="px-[2px] [color:var(--shortcut-cap-ink)]">then</span>`;
 
 function stubUserAgent(ua: string): void
@@ -44,8 +46,8 @@ describe("<Shortcut variant=keycap>", () =>
 
 		expect(container.innerHTML).toBe(
 			`<span data-cds="Shortcut" data-variant="keycap" class="${KEYCAP_WRAPPER}">` +
-				`<kbd class="${SQUARE}"><span aria-hidden="true">⇧</span><span class="sr-only select-none">Shift</span></kbd>` +
-				`<kbd class="${SQUARE}"><span aria-hidden="true">⌘</span><span class="sr-only select-none">Command</span></kbd>` +
+				`<kbd class="${SQUARE}"><span aria-hidden="true">⇧</span><span class="sr-only select-none">Shift</span></kbd>${CAP_GAP}` +
+				`<kbd class="${SQUARE}"><span aria-hidden="true">⌘</span><span class="sr-only select-none">Command</span></kbd>${CAP_GAP}` +
 				`<kbd class="${SQUARE}">K</kbd>` +
 				`</span>`,
 		);
@@ -82,8 +84,8 @@ describe("<Shortcut variant=keycap>", () =>
 
 		expect(container.innerHTML).toBe(
 			`<span data-cds="Shortcut" data-variant="keycap" class="${KEYCAP_WRAPPER}">` +
-				`<kbd class="${WIDE}">Ctrl</kbd>` +
-				`<kbd class="${WIDE}">Shift</kbd>` +
+				`<kbd class="${WIDE}">Ctrl</kbd>${CAP_GAP}` +
+				`<kbd class="${WIDE}">Shift</kbd>${CAP_GAP}` +
 				`<kbd class="${SQUARE}">K</kbd>` +
 				`</span>`,
 		);

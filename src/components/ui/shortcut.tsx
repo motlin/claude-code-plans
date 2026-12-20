@@ -41,9 +41,13 @@ export type ShortcutVariant = keyof typeof WRAPPER_CLASS;
 function Keycaps({labels}: {labels: KeyLabel[]})
 {
 	return labels.map((label, index) => (
-		<kbd key={index} className={`${KEYCAP_CLASS} ${label.label.length > 1 ? WIDE_CLASS : SQUARE_CLASS}`}>
-			<KeyGlyph label={label} />
-		</kbd>
+		<Fragment key={index}>
+			{/* Upstream's sr-only nbsp between caps, so screen readers say "Command Down", not "CommandDown". */}
+			{index > 0 && <span className="sr-only select-none">{"\u00a0"}</span>}
+			<kbd className={`${KEYCAP_CLASS} ${label.label.length > 1 ? WIDE_CLASS : SQUARE_CLASS}`}>
+				<KeyGlyph label={label} />
+			</kbd>
+		</Fragment>
 	));
 }
 

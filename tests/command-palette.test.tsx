@@ -3428,7 +3428,7 @@ describe("CommandPalette shell", () =>
 					groups: [["Quick actions", ["New session“Settings”"]]],
 					results: null,
 					tabs: null,
-					footer: "Send⏎EnterAdd files or photos⌘CommandUSearchTab",
+					footer: "Send⏎EnterAdd files or photos⌘Command\u00a0USearchTab",
 				},
 			);
 		});
@@ -3472,7 +3472,7 @@ describe("CommandPalette shell", () =>
 			},
 		).toStrictEqual(
 			{
-				hints: ["Send⏎Enter", "Add files or photos⌘CommandU"],
+				hints: ["Send⏎Enter", "Add files or photos⌘Command\u00a0U"],
 				content: [["SPAN", "inline-flex min-w-0 items-center gap-1"]],
 				inner: ["#text", "KBD"],
 				label: "Search",

@@ -3394,7 +3394,7 @@ describe("the inline permission card's dialog shape, as upstream's ask flags", (
 		).toStrictEqual(
 			{
 				dialogReads: 1,
-				primary: ["Allow onceCtrl⏎Enter"],
+				primary: ["Allow onceCtrl\u00a0⏎Enter"],
 			},
 		);
 	});

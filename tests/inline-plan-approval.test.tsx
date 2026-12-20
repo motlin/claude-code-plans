@@ -285,9 +285,9 @@ describe("InlinePlanApproval", () =>
 			},
 		).toStrictEqual(
 			{
-				card: ["Revise…", "Accept", "Accept and use auto modeCtrl⏎Enter"],
+				card: ["Revise…", "Accept", "Accept and use auto modeCtrl\u00a0⏎Enter"],
 				cardWrapper: null,
-				dock: ["Revise…Esc", "AcceptCtrlShift⏎Enter", "Accept and use auto modeCtrl⏎Enter"],
+				dock: ["Revise…Esc", "AcceptCtrl\u00a0Shift\u00a0⏎Enter", "Accept and use auto modeCtrl\u00a0⏎Enter"],
 				dockWrapper: null,
 			},
 		);
@@ -352,7 +352,7 @@ describe("InlinePlanApproval", () =>
 				stopName: ["min-w-0 break-words text-body", "Claude proposed a plan"],
 				subtitle: ["text-body text-ink-muted", "line-clamp-2 break-words [unicode-bidi:plaintext]", "Plan: X"],
 				trailing: ["shrink-0 self-center", "Open plan"],
-				actions: ["Reject", "Revise…", "Accept", "Accept and use auto modeCtrl⏎Enter"],
+				actions: ["Reject", "Revise…", "Accept", "Accept and use auto modeCtrl\u00a0⏎Enter"],
 				opened: [
 					[
 						"plan",
@@ -705,7 +705,7 @@ describe("InlinePlanApproval", () =>
 			/>,
 		);
 		await act(async () => Promise.resolve());
-		const accept = screen.getAllByRole("button").find((button) => button.textContent === "AcceptCtrl⏎Enter");
+		const accept = screen.getAllByRole("button").find((button) => button.textContent === "AcceptCtrl\u00a0⏎Enter");
 		if (accept === undefined) throw new Error("No Accept button");
 		await act(async () =>
 		{
