@@ -119,7 +119,6 @@ import
 import
 {
 	TURN_STATUS_CELLS_CLASS,
-	TURN_STATUS_ROW_FOCUS,
 	TURN_STATUS_ROW_FOCUS_RING,
 	TURN_STATUS_ROW_GEOMETRY,
 	TURN_STATUS_ROW_MARKED_MOTION,
@@ -6233,7 +6232,7 @@ function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][num
 			<Collapsible.Trigger
 				hideCaret
 				data-cds-row=""
-				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS}`}
+				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				style={TURN_STATUS_ROW_STYLE}
 			>
 				<span
@@ -6274,7 +6273,7 @@ function StopHookMarker({line}: {line: MessageSessionLine})
 					setExpanded(!expanded);
 				}}
 				data-cds-row=""
-				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS}`}
+				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				style={TURN_STATUS_ROW_STYLE}
 			>
 				<span
@@ -6483,7 +6482,7 @@ function CompactedSessionStatus({
 						setExpanded(!expanded);
 					}}
 					data-cds-row=""
-					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS}`}
+					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 					style={TURN_STATUS_ROW_STYLE}
 				>
 					<span
@@ -6560,7 +6559,7 @@ function RewindMarker({
 						onToggle(placement.replacementUuid);
 					}}
 					data-cds-row=""
-					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS}`}
+					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 					style={TURN_STATUS_ROW_STYLE}
 				>
 					<span
@@ -9145,7 +9144,7 @@ function ToolCallRow({
 							open();
 						}
 					}}
-					className={`relative group/tool flex items-center ${isCompletedPaneAgent && !nested ? `${TURN_STATUS_ROW_LAYOUT} gap-1.5` : "max-w-full self-start py-0 gap-g5"} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS}`}
+					className={`relative group/tool flex items-center ${isCompletedPaneAgent && !nested ? `${TURN_STATUS_ROW_LAYOUT} gap-1.5` : "max-w-full self-start py-0 gap-g5"} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
 					style={isCompletedPaneAgent && !nested ? TURN_STATUS_ROW_STYLE : undefined}
 				>
 					{rowLabel}
@@ -9226,7 +9225,7 @@ function ToolCallRow({
 										},
 							);
 						}}
-						className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-start font-sans text-body font-normal cursor-pointer select-none border-0 bg-transparent ${TURN_STATUS_ROW_FOCUS}`}
+						className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-start font-sans text-body font-normal cursor-pointer select-none border-0 bg-transparent ${TURN_STATUS_ROW_FOCUS_RING}`}
 						style={TURN_STATUS_ROW_STYLE}
 					>
 						{rowLabel}
@@ -9318,7 +9317,7 @@ function ToolCallRow({
 						toggleExpanded();
 					}
 				}}
-				className={`relative group/tool flex items-center ${disclosureLayout} gap-g5 text-left cursor-pointer ${runningRow && markedRow ? TURN_STATUS_ROW_FOCUS_RING : TURN_STATUS_ROW_FOCUS}${isTurnStatus ? " comfortable:gap-g6" : ""}${runningRow && markedRow ? ` ${TURN_STATUS_ROW_MARKED_MOTION}` : ""}`}
+				className={`relative group/tool flex items-center ${disclosureLayout} gap-g5 text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}${isTurnStatus ? " comfortable:gap-g6" : ""}${runningRow && markedRow ? ` ${TURN_STATUS_ROW_MARKED_MOTION}` : ""}`}
 				style={isTurnStatus ? TURN_STATUS_ROW_STYLE : undefined}
 			>
 				{rowLabel}
@@ -9624,8 +9623,7 @@ function ToolCallSummary({
 	const markedMotion = !split && marked && !hasGroupMedia;
 	// The row is the toggle itself unless a meta slot or the stat link splits them; the row then paints the ring
 	// while its toggle has keyboard focus, as upstream's stretched toggle `::after` does.
-	let rowFocus = SPLIT_ROW_FOCUS;
-	if (!split) rowFocus = markedMotion ? TURN_STATUS_ROW_FOCUS_RING : TURN_STATUS_ROW_FOCUS;
+	const rowFocus = split ? SPLIT_ROW_FOCUS : TURN_STATUS_ROW_FOCUS_RING;
 	const rowClass = `relative group/tool flex items-center ${hasGroupMedia ? "max-w-full min-w-0" : summaryLayout} gap-g1 text-left cursor-pointer ${rowFocus}`;
 	const rowStyle = hasGroupMedia ? undefined : TURN_STATUS_ROW_STYLE;
 	let labelledBy = `${statusId}-label`;

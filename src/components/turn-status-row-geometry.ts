@@ -31,18 +31,16 @@ const ROW_RING =
  * Upstream `gR`/`rf`'s TurnStatus row keyboard ring: a 1px inset --cds-fill-accent hairline in the density radius
  * (`rounded`: 6px compact, 8px comfortable). Upstream paints it on a stretched toggle's `::after`; a local row is its
  * own toggle, so the same pixels go on the row. Under forced colors the transparent outline shows 2px inside the row,
- * where upstream's `[data-cds-row-toggle]:focus-visible:after` outline sits.
+ * where upstream's `[data-cds-row-toggle]:focus-visible:after` outline sits. The ring snaps on unfaded, as upstream's
+ * stretched toggle and focused `div.cds-row-line` (transition `all 0s`); a marked row's margin ease owns `transition`.
  */
 export const TURN_STATUS_ROW_FOCUS_RING = `rounded ${ROW_RING}`;
 
 /**
  * Upstream TurnStatusStep's inset row button: the same ring in the cell's row radius (`--cds-row-radius`, 2px under the
- * density radius), fading over --cds-dur-fast.
+ * density radius), unfaded like the row ring.
  */
-export const TURN_STATUS_STEP_ROW_FOCUS = `rounded-[var(--cds-row-radius,var(--cds-radius))] ${ROW_RING} transition-shadow duration-fast`;
-
-/** The ring fading over upstream's --cds-dur-fast (60ms). A marked row's margin ease owns `transition` instead. */
-export const TURN_STATUS_ROW_FOCUS = `${TURN_STATUS_ROW_FOCUS_RING} transition-shadow duration-fast`;
+export const TURN_STATUS_STEP_ROW_FOCUS = `rounded-[var(--cds-row-radius,var(--cds-radius))] ${ROW_RING}`;
 
 /** Upstream shared-9 `Cd`'s outer div: the open body sits 6px below its row and pads 4px under its card (8/6 comfortable). */
 export const TURN_STATUS_PANEL_CLASS = "pt-sm pb-xs";

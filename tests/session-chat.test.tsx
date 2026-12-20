@@ -4201,8 +4201,6 @@ const MARKED_ROW_MOTION = "transition-[margin-inline-start] duration-200 ease-ou
 /** Upstream's TurnStatus row ring: a 1px inset --cds-fill-accent hairline in the row's density radius, kept as a transparent outline under forced colors. */
 const ROW_FOCUS =
 	"rounded outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
-/** The ring fading in over upstream's --cds-dur-fast; a marked row's margin ease takes the transition instead. */
-const ROW_FOCUS_FADE = `${ROW_FOCUS} transition-shadow duration-fast`;
 
 describe("SessionChat grouped header height", () =>
 {
@@ -4216,8 +4214,8 @@ describe("SessionChat grouped header height", () =>
 			},
 		).toStrictEqual(
 			{
-				completed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS_FADE}`,
-				failed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS_FADE}`,
+				completed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
+				failed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
 				running: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS} ${MARKED_ROW_MOTION}`,
 			},
 		);
@@ -4261,12 +4259,12 @@ describe("SessionChat standalone status row layout", () =>
 				completed:
 				{
 					marker: true,
-					className: rowClass(ROW_FOCUS_FADE),
+					className: rowClass(ROW_FOCUS),
 				},
 				failed:
 				{
 					marker: true,
-					className: rowClass(ROW_FOCUS_FADE),
+					className: rowClass(ROW_FOCUS),
 				},
 				running:
 				{
@@ -4381,8 +4379,8 @@ describe("SessionChat standalone status row layout", () =>
 		expect(
 			[...container.querySelectorAll<HTMLElement>('[role="button"][aria-expanded]')].map((row) => row.className),
 		).toStrictEqual([
-			`relative group/tool flex items-center max-w-full self-start py-0 gap-g5 text-left cursor-pointer ${ROW_FOCUS_FADE}`,
-			`relative group/tool flex items-center max-w-full self-start py-0 gap-g5 text-left cursor-pointer ${ROW_FOCUS_FADE}`,
+			`relative group/tool flex items-center max-w-full self-start py-0 gap-g5 text-left cursor-pointer ${ROW_FOCUS}`,
+			`relative group/tool flex items-center max-w-full self-start py-0 gap-g5 text-left cursor-pointer ${ROW_FOCUS}`,
 		]);
 	});
 });
@@ -4488,8 +4486,8 @@ describe("SessionChat disclosure focus treatment", () =>
 			},
 		).toStrictEqual(
 			{
-				row: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g5 text-left cursor-pointer ${ROW_FOCUS_FADE} comfortable:gap-g6`,
-				summary: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS_FADE}`,
+				row: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g5 text-left cursor-pointer ${ROW_FOCUS} comfortable:gap-g6`,
+				summary: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
 			},
 		);
 	});
