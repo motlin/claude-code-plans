@@ -85,7 +85,7 @@ describe("SendingUserRow", () =>
 			{
 				delivery: "sending",
 				rowClass:
-					"group/msg flex w-full justify-end opacity-60 transition-opacity duration-200 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none",
+					"group/msg flex w-full justify-end opacity-60 contrast-more:opacity-80 transition-opacity duration-200 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none",
 				perfPrompt: true,
 				bubble: "Fix Alice's test",
 				statusLine: "-mt-[8px] flex items-center gap-[3px]",

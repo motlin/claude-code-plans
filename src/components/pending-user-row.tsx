@@ -18,7 +18,7 @@ export function SendingUserRow({prompt}: {prompt: string})
 	return (
 		<PendingUserRowShell
 			prompt={prompt}
-			rowClass="opacity-60 transition-opacity duration-200 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none"
+			rowClass="opacity-60 contrast-more:opacity-80 transition-opacity duration-200 ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none"
 			deliveryStatus="sending"
 		>
 			<div className="-mt-[8px] flex items-center gap-[3px]">
