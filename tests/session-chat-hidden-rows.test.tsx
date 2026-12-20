@@ -405,7 +405,7 @@ describe("Stop hook feedback", () =>
 					collapsed:
 					{
 						ariaExpanded: "false",
-						buttonClassName: `group/step flex min-w-0 ${TURN_STATUS_ROW_GEOMETRY} py-[calc((var(--cds-h-control)_-_1lh)_/_2)] items-center gap-g2 text-left rounded outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]`,
+						buttonClassName: `group/step flex min-w-0 ${TURN_STATUS_ROW_GEOMETRY} py-[calc((var(--cds-h-control)_-_1lh)_/_2)] items-center gap-g2 text-left rounded relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]`,
 						labelClassName:
 							"text-body min-w-0 truncate text-secondary group-hover/step:text-secondary group-focus-visible/step:text-secondary",
 						markerClassName: "flex flex-col w-full min-w-0 py-px",

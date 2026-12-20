@@ -119,6 +119,7 @@ import
 import
 {
 	TURN_STATUS_CELLS_CLASS,
+	TURN_STATUS_ROW_CHEVRON_ANCHOR,
 	TURN_STATUS_ROW_FOCUS_RING,
 	TURN_STATUS_ROW_GEOMETRY,
 	TURN_STATUS_ROW_MARKED_MOTION,
@@ -6241,7 +6242,7 @@ function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][num
 				>
 					{CLAUDE_CODE_NOTICE_LABEL}
 				</span>
-				<span className="shrink-0 text-secondary">
+				<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 					<ChevronIcon expanded={expanded} size={12} />
 				</span>
 			</Collapsible.Trigger>
@@ -6282,7 +6283,7 @@ function StopHookMarker({line}: {line: MessageSessionLine})
 				>
 					{STOP_HOOK_LABEL}
 				</span>
-				<span className="shrink-0 text-secondary">
+				<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 					<ChevronIcon expanded={expanded} size={12} />
 				</span>
 			</button>
@@ -6492,7 +6493,7 @@ function CompactedSessionStatus({
 						{label}
 					</span>
 					<span
-						className={`shrink-0 ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary`}
+						className={`shrink-0 ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
 					>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
@@ -6569,7 +6570,7 @@ function RewindMarker({
 						{placement.label}
 					</span>
 					<span
-						className={`shrink-0 ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary`}
+						className={`shrink-0 ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
 					>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
@@ -8629,8 +8630,8 @@ function ToolCallRow({
 	// Upstream's 6px row gap less the chevron's -4px start margin leaves its 12px
 	// svg 2px from the status.
 	const chevronClass = isAgent
-		? "shrink-0 -ms-1 self-center text-t6"
-		: `shrink-0 -ms-1 ${ink}${isTurnStatus ? ` ${TURN_STATUS_CHEVRON_COMFORTABLE}` : ""}`;
+		? `shrink-0 -ms-1 self-center text-t6 ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`
+		: `shrink-0 -ms-1 ${ink} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}${isTurnStatus ? ` ${TURN_STATUS_CHEVRON_COMFORTABLE}` : ""}`;
 	// A failed call whose param is its own description keeps that description as
 	// written ("Rebase and push X"); upstream past-tenses it only on success.
 	// A workflow keeps its name instead.
@@ -9704,7 +9705,7 @@ function ToolCallSummary({
 		>
 			{!split && labelSpan}
 			{!split && stat}
-			<span className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_COMFORTABLE}`}>
+			<span className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_COMFORTABLE} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 				<ChevronIcon expanded={expanded} size={12} />
 			</span>
 		</button>

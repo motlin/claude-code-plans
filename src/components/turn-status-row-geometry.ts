@@ -25,12 +25,18 @@ export const TURN_STATUS_ROW_MARKED_MOTION =
 	"transition-[margin-inline-start] duration-200 ease-out motion-reduce:transition-none";
 
 const ROW_RING =
-	"outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
+	"relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]";
+
+/**
+ * Upstream `.cds-row-stretch:focus-visible { anchor-name: --cds-row-control }`: a row's chevron names the anchor the
+ * ring's end resolves against, only while its row has keyboard focus, so each focused row finds its own chevron.
+ */
+export const TURN_STATUS_ROW_CHEVRON_ANCHOR = "in-focus-visible:[anchor-name:--cds-row-control]";
 
 /**
  * Upstream `gR`/`rf`'s TurnStatus row keyboard ring: a 1px inset --cds-fill-accent hairline in the density radius
- * (`rounded`: 6px compact, 8px comfortable). Upstream paints it on a stretched toggle's `::after`; a local row is its
- * own toggle, so the same pixels go on the row. Under forced colors the transparent outline shows 2px inside the row,
+ * (`rounded`: 6px compact, 8px comfortable), on the row's `::before` as upstream's stretched toggle paints it: it ends
+ * pad-xs past the chevron carrying TURN_STATUS_ROW_CHEVRON_ANCHOR, or spans the row when none does. Under forced colors the transparent outline shows 2px inside the row,
  * where upstream's `[data-cds-row-toggle]:focus-visible:after` outline sits. The ring snaps on unfaded, as upstream's
  * stretched toggle and focused `div.cds-row-line` (transition `all 0s`); a marked row's margin ease owns `transition`.
  */

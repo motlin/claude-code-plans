@@ -1676,7 +1676,7 @@ const ROW_CHEVRON =
 {
 	text: "",
 	className:
-		"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary comfortable:[&_svg]:size-4",
+		"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&_svg]:size-4",
 };
 
 describe("SessionChat tool row permission decision", () =>
@@ -2532,7 +2532,7 @@ describe("SessionChat Skill row label", () =>
 				spans: [
 					"shrink-0 text-body text-secondary",
 					"truncate min-w-0 text-body text-primary",
-					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary comfortable:[&amp;_svg]:size-4",
+					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
 				],
 				name: true,
 			},
@@ -2569,7 +2569,7 @@ describe("SessionChat Skill row label", () =>
 					"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 					"truncate min-w-0 text-body text-secondary",
 					"shrink-0 text-body text-danger",
-					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary comfortable:[&amp;_svg]:size-4",
+					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
 				],
 				code: false,
 				oldLabel: false,
@@ -3016,7 +3016,7 @@ describe("SessionChat Agent row label", () =>
 		expect(rowHeaderSpanClasses(renderTranscript(agentRecords))).toStrictEqual([
 			VERB,
 			DESCRIPTION,
-			"shrink-0 -ms-1 self-center text-t6",
+			"shrink-0 -ms-1 self-center text-t6 in-focus-visible:[anchor-name:--cds-row-control]",
 		]);
 	});
 
@@ -3027,7 +3027,7 @@ describe("SessionChat Agent row label", () =>
 			DESCRIPTION,
 			"inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-secondary tabular-nums",
 			"truncate",
-			"shrink-0 -ms-1 self-center text-t6",
+			"shrink-0 -ms-1 self-center text-t6 in-focus-visible:[anchor-name:--cds-row-control]",
 		]);
 	});
 
@@ -3904,7 +3904,7 @@ describe("SessionChat tool row hover treatment", () =>
 		expect(rowHeaderSpanClasses(renderTranscript(failedToolCallRecords(false)))).toStrictEqual([
 			"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 			"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary comfortable:[&amp;_svg]:size-4",
+			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
 		]);
 	});
 
@@ -3914,7 +3914,7 @@ describe("SessionChat tool row hover treatment", () =>
 			"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 			"truncate min-w-0 text-body text-primary",
 			"shrink-0 text-body text-danger",
-			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary comfortable:[&amp;_svg]:size-4",
+			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
 		]);
 	});
 
@@ -3925,7 +3925,7 @@ describe("SessionChat tool row hover treatment", () =>
 			"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-body",
 			// The Phrases span leads with data-cds-phrases, so the helper reads no class; the next test covers it.
 			"",
-			"shrink-0 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary group-has-[&gt;[data-cds-row-toggle]:focus-visible]/tool:text-secondary comfortable:[&amp;_svg]:size-4",
+			"shrink-0 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary group-has-[&gt;[data-cds-row-toggle]:focus-visible]/tool:text-secondary comfortable:[&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
 		]);
 	});
 
@@ -4200,7 +4200,7 @@ const STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY} py-[calc((var(--c
 const MARKED_ROW_MOTION = "transition-[margin-inline-start] duration-200 ease-out motion-reduce:transition-none";
 /** Upstream's TurnStatus row ring: a 1px inset --cds-fill-accent hairline in the row's density radius, kept as a transparent outline under forced colors. */
 const ROW_FOCUS =
-	"rounded outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
+	"rounded relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]";
 
 describe("SessionChat grouped header height", () =>
 {

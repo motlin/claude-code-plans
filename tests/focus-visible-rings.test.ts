@@ -127,7 +127,20 @@ describe("hand-rolled focus rings", () =>
 				),
 				turnStatusRow: has(
 					"src/components/turn-status-row-geometry.ts",
-					"focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]",
+					"focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]",
+				),
+				// The ring ends pad-xs past the focused row's chevron, as upstream's stretched toggle `::before` does.
+				turnStatusRingInset: has(
+					"src/components/turn-status-row-geometry.ts",
+					"supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]",
+				),
+				turnStatusChevronAnchor: has(
+					"src/components/turn-status-row-geometry.ts",
+					"in-focus-visible:[anchor-name:--cds-row-control]",
+				),
+				toolCallRowChevron: has(
+					"src/components/session-chat.tsx",
+					"shrink-0 -ms-1 ${ink} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}",
 				),
 				// The outer ring + glow recipe must not come back on a TurnStatus row.
 				oldTurnStatusRing: sources("src/components").filter((path) =>
@@ -156,6 +169,9 @@ describe("hand-rolled focus rings", () =>
 				sessionRow: true,
 				overflowRow: true,
 				turnStatusRow: true,
+				turnStatusRingInset: true,
+				turnStatusChevronAnchor: true,
+				toolCallRowChevron: true,
 				oldTurnStatusRing: [],
 			},
 		);
