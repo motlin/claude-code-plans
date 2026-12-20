@@ -1164,6 +1164,7 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 								<>
 									{definition.headerActions}
 									{controls}
+									{definition.headerTrailing}
 								</>
 							}
 							moveHandle={moveHandle}

@@ -1,8 +1,10 @@
 import {useEffect, useLayoutEffect, useRef, type ReactNode} from "react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
+import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import type {ShortcutId} from "../lib/shortcuts/registry";
 import {usePaneDefinitions, registerPane} from "./panes/pane-registry";
+import {PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {usePaneHost} from "./panes/pane-host-context";
 import {SessionRailToggle} from "./session-rail/session-rail-slot";
 import {sidePanelItems, type SidePanelFacts, SidePanelFactsSchema, type SidePanelItem} from "./side-panel-items";
@@ -104,6 +106,7 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 			<LauncherRow
 				key="side-chat"
 				label="Side chat"
+				icon={ICON_GLYPHS.Chats}
 				trailing={<ShortcutHint id="toggle_side_chat" />}
 				onSelect={closeThen(onOpenSideChat)}
 			/>
@@ -157,37 +160,55 @@ function useRegisterSidePanelLauncher(facts: SidePanelFacts, actions: LauncherAc
 			"launcher",
 			{
 				title: "Side panel",
+				headerTrailing: <SidePanelToggle />,
 				render: () => <SidePanelLauncher facts={stableFacts} actions={stableActions} />,
 			},
 		);
 	}, [factsKey, hasSideChat, hasExpandChat]);
 }
 
-/** Upstream's `side-panel-toggle`: opens the side panel on its launcher, and closes it again. */
-function SidePanelToggle()
+/**
+ * Upstream's `side-panel-toggle` (`dw`, unlit so it reports `aria-expanded`): opens the side panel on its
+ * launcher, and closes it again. Its glyph is the sidebar on the end side (`wt("end")`: SidebarRight;
+ * local has no RTL). While the panel is open the toggle sits in the panel's own titlebar with `data-shuts-side-panel`,
+ * so the session trail drops it.
+ */
+function SidePanelToggle({inTrail = false}: {inTrail?: boolean})
 {
 	const host = usePaneHost();
 	const expanded = host.isOpen("launcher");
-	return (
-		<div className="flex shrink-0 gap-1">
-			<Tooltip content="Side panel" side="bottom">
-				<button
-					type="button"
-					aria-label="Side panel"
-					aria-expanded={expanded}
-					data-testid="side-panel-toggle"
-					data-side-panel-toggle=""
-					onClick={() =>
+	if (inTrail && expanded) return null;
+	const button = (
+		<Tooltip content="Side panel" side="bottom">
+			<button
+				type="button"
+				aria-label="Side panel"
+				aria-expanded={expanded}
+				data-testid="side-panel-toggle"
+				data-side-panel-toggle=""
+				data-shuts-side-panel={expanded ? "" : undefined}
+				onClick={(event) =>
+				{
+					const doc = event.currentTarget.ownerDocument;
+					host.togglePane("launcher");
+					// The pressed toggle unmounts as its twin mounts; hand focus over like upstream's `KN`.
+					requestAnimationFrame(() =>
 					{
-						host.togglePane("launcher");
-					}}
-					className={TITLEBAR_ICON_BUTTON_CLASS}
-				>
-					<Icon name="PaneRight" size="auto" />
-				</button>
-			</Tooltip>
-		</div>
+						if (doc.activeElement !== null && doc.activeElement !== doc.body) return;
+						doc.querySelector<HTMLElement>("[data-side-panel-toggle]")?.focus(
+							{
+								preventScroll: true,
+							},
+						);
+					});
+				}}
+				className={inTrail ? TITLEBAR_ICON_BUTTON_CLASS : PANE_HEADER_ICON_BUTTON_CLASS}
+			>
+				<Icon name="SidebarRight" size="auto" />
+			</button>
+		</Tooltip>
 	);
+	return inTrail ? <div className="flex shrink-0 gap-1">{button}</div> : button;
 }
 
 /**
@@ -220,7 +241,7 @@ export function SessionPaneControls({
 	return (
 		<>
 			{railAvailable && <SessionRailToggle />}
-			<SidePanelToggle />
+			<SidePanelToggle inTrail />
 		</>
 	);
 }

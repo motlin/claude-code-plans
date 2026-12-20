@@ -229,6 +229,17 @@ async function settle()
 	});
 }
 
+async function nextFrame()
+{
+	await act(async () =>
+	{
+		await new Promise((resolve) =>
+		{
+			requestAnimationFrame(resolve);
+		});
+	});
+}
+
 function launcherRows(): Array<[string, string | null]>
 {
 	const lists = screen.queryAllByRole("list");
@@ -277,9 +288,17 @@ describe("SessionPaneControls", () =>
 		};
 		fireEvent.click(sidePanelToggle());
 		await settle();
+		await nextFrame();
+		const toggle = sidePanelToggle();
+		const headerButtons = [...(toggle.closest("[role=toolbar]")?.querySelectorAll("button") ?? [])];
 		const open =
 		{
-			expanded: sidePanelToggle().getAttribute("aria-expanded"),
+			expanded: toggle.getAttribute("aria-expanded"),
+			shuts: toggle.hasAttribute("data-shuts-side-panel"),
+			// Upstream moves the toggle out of the session trail into the panel's own titlebar, at its far end.
+			inPane: toggle.closest("[data-pane-root]")?.getAttribute("data-pane-kind") ?? null,
+			lastInPaneHeader: headerButtons.at(-1) === toggle,
+			focused: document.activeElement === toggle,
 			regions: regions(),
 			rows: launcherRows(),
 		};
@@ -306,6 +325,10 @@ describe("SessionPaneControls", () =>
 				open:
 				{
 					expanded: "true",
+					shuts: true,
+					inPane: "launcher",
+					lastInPaneHeader: true,
+					focused: true,
 					regions: ["Side panel"],
 					rows: [
 						["Changes", null],
@@ -376,6 +399,12 @@ describe("SessionPaneControls", () =>
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		const rows = launcherRows();
+		const sideChatGlyph = screen
+			.getAllByRole("list")
+			.flatMap((list) => within(list).getAllByRole("button"))
+			.find((row) => row.textContent.startsWith("Side chat"))
+			?.querySelector("svg")
+			?.classList.contains("lucide-messages-square");
 		pick("Side chat");
 		await settle();
 		const afterSideChat = regions();
@@ -387,6 +416,7 @@ describe("SessionPaneControls", () =>
 		expect(
 			{
 				rows,
+				sideChatGlyph,
 				afterSideChat,
 				afterExpand: regions(),
 				calls: [onOpenSideChat.mock.calls.length, onExpandChat.mock.calls.length],
@@ -400,6 +430,7 @@ describe("SessionPaneControls", () =>
 					["Links", null],
 					["Expand chat", null],
 				],
+				sideChatGlyph: true,
 				afterSideChat: [],
 				afterExpand: [],
 				calls: [1, 1],

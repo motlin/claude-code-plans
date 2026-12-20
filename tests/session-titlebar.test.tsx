@@ -1799,7 +1799,21 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 				{
 					glyphs,
 					closed,
-					expanded: toggle.getAttribute("aria-expanded"),
+					open:
+					{
+						// The open toggle moves out of the trail into the side panel's own titlebar.
+						trail: within(trail)
+							.getAllByRole("button")
+							.map((button) => button.getAttribute("aria-label")),
+						expanded: screen
+							.getByRole(
+								"button",
+								{
+									name: "Side panel",
+								},
+							)
+							.getAttribute("aria-expanded"),
+					},
 					rows: within(launcher)
 						.getAllByRole("button")
 						.map((row) => row.textContent),
@@ -1815,7 +1829,11 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 						buttons: ["Activity panel", "Side panel"],
 						toggle: ["false", "side-panel-toggle", true, "flex shrink-0 gap-1"],
 					},
-					expanded: "true",
+					open:
+					{
+						trail: ["Activity panel"],
+						expanded: "true",
+					},
 					rows: ["ChangesCtrl+Shift+D", "FilesCtrl+Shift+F"],
 				},
 			);
