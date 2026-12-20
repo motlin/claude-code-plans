@@ -4223,6 +4223,12 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 		opacity: 0;
 		transform: translateY(3px);
 	}
+
+	to
+	{
+		opacity: 1;
+		transform: none;
+	}
 }
 
 /* Upstream's ShimmerText (claude.ai/code cds, c6a992d55): a 3s held band (SHIMMER_PERIOD_MS)

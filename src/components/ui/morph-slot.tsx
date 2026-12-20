@@ -11,17 +11,31 @@ import
 } from "react";
 import {useReducedMotion} from "../../lib/reduced-motion";
 
-/** Upstream's SW: the swap's leave, enter and width-glide duration. */
+/** Upstream's SW: the swap's ease-back and width-glide duration. */
 export const MORPH_MS = 180;
+
+/** Upstream's _3 leave: a 60ms fade held for 120ms, so the face is gone well before the glide ends. */
+const LEAVE_TIMING =
+{
+	duration: 60,
+	endDelay: 120,
+};
 
 /** Upstream's UE (`cubic-bezier(${[.2,0,0,1].join(",")})`): the swap's easing, as WAAPI receives it. */
 export const MORPH_EASE = "cubic-bezier(0.2,0,0,1)";
 
 /** Upstream's CO: the entering face's CSS rise (`cds-morph-in` in globals.css). */
-export const MORPH_ENTER_CLASS = "motion-safe:animate-[cds-morph-in_0.18s_cubic-bezier(.2,0,0,1)]";
+export const MORPH_ENTER_CLASS = "motion-safe:animate-[cds-morph-in_0.15s_cubic-bezier(.2,0,0,1)_0.03s_backwards]";
+
+/** Upstream's leaving face hides its ShimmerText clone so the band does not outlive the fade. */
+const LEAVE_CLASS = "[&_[data-cds-shimmer-clone]]:!hidden";
 
 /** Upstream's p1: a first frame later than this restarts the leave so a janky mount does not skip it. */
-const LATE_FRAME_MS = 40;
+const LATE_FRAME_MS = 20;
+
+/** Upstream's bt: how far above or below the viewport (px) a slot can sit before its swaps go unseen. */
+const UNSEEN_ABOVE = 400;
+const UNSEEN_BELOW = 2000;
 
 const SLOT_CLASS = "group/morph inline-grid min-w-0 items-center justify-items-start data-[gliding]:overflow-x-clip";
 const FACE_CLASS = "col-start-1 row-start-1 flex min-w-0 max-w-full items-center group-data-[gliding]/morph:max-w-none";
@@ -177,12 +191,13 @@ interface FaceProps
 	leaving: boolean;
 	initialEnters: boolean;
 	easesBack: boolean;
+	swapsUnseen: () => boolean;
 	onLeft: (key: string) => void;
 	children: ReactNode;
 }
 
 /** Upstream's H5: one face of the slot, leaving by WAAPI or entering by the `cds-morph-in` class. */
-function MorphFace({faceKey, leaving, initialEnters, easesBack, onLeft, children}: Readonly<FaceProps>)
+function MorphFace({faceKey, leaving, initialEnters, easesBack, swapsUnseen, onLeft, children}: Readonly<FaceProps>)
 {
 	const ref = useRef<HTMLSpanElement>(null);
 	const onLeftRef = useRef(onLeft);
@@ -199,22 +214,30 @@ function MorphFace({faceKey, leaving, initialEnters, easesBack, onLeft, children
 		const element = ref.current;
 		const from = interrupted.current;
 		interrupted.current = null;
-		if (!element || typeof element.animate !== "function")
+		if (!element || typeof element.animate !== "function" || (leaving && swapsUnseen()))
 		{
 			if (leaving) left();
 			return undefined;
 		}
 		if (!leaving && (from === null || !easesBack)) return undefined;
-		const start = from ?? (leaving && enteringNow.current ? readPose(element) : null);
+		const start = from ?? (leaving && enteringNow.current ? readPose(element) : null) ?? REST;
 		const target = leaving ? LEAVE : REST;
 		const animation = safeAnimate(
 			element,
-			start ? [toFrame(start), toFrame(target)] : [toFrame(target)],
-			{
-				duration: MORPH_MS,
-				easing: MORPH_EASE,
-				fill: leaving ? "both" : "backwards",
-			},
+			[toFrame(start), toFrame(target)],
+			leaving
+				?
+					{
+						...LEAVE_TIMING,
+						easing: MORPH_EASE,
+						fill: "both",
+					}
+				:
+					{
+						duration: MORPH_MS,
+						easing: MORPH_EASE,
+						fill: "backwards",
+					},
 		);
 		if (leaving && typeof animation?.finished.then !== "function")
 		{
@@ -248,7 +271,6 @@ function MorphFace({faceKey, leaving, initialEnters, easesBack, onLeft, children
 		{
 			watch();
 		}
-		const base = start ?? REST;
 		return () =>
 		{
 			live = false;
@@ -258,15 +280,19 @@ function MorphFace({faceKey, leaving, initialEnters, easesBack, onLeft, children
 			{
 				interrupted.current =
 				{
-					opacity: base.opacity + (target.opacity - base.opacity) * progress,
-					y: base.y + (target.y - base.y) * progress,
+					opacity: start.opacity + (target.opacity - start.opacity) * progress,
+					y: start.y + (target.y - start.y) * progress,
 				};
 			}
 			animation?.cancel();
 		};
-	}, [leaving, easesBack, left]);
+	}, [leaving, easesBack, left, swapsUnseen]);
 
 	const [entering, setEntering] = useState(initialEnters);
+	useLayoutEffect(() =>
+	{
+		if (entering && swapsUnseen()) setEntering(false);
+	}, [entering, swapsUnseen]);
 	useEffect(() =>
 	{
 		enteringNow.current = entering;
@@ -289,12 +315,13 @@ function MorphFace({faceKey, leaving, initialEnters, easesBack, onLeft, children
 	}, [entering]);
 
 	const enterClass = entering && generation === 0 ? ` ${MORPH_ENTER_CLASS}` : "";
+	const leaveClass = leaving ? ` ${LEAVE_CLASS}` : "";
 	return (
 		<span
 			ref={ref}
 			data-morph-key={faceKey}
 			aria-hidden={leaving ? true : undefined}
-			className={FACE_CLASS + enterClass}
+			className={FACE_CLASS + enterClass + leaveClass}
 		>
 			<Frozen key={generation} frozen={leaving}>
 				{children}
@@ -354,6 +381,20 @@ export function MorphSlot({swapKey, id, className, style, children}: Readonly<Mo
 		setLeavingKeys((keys) => (keys.includes(key) ? keys.filter((other) => other !== key) : keys));
 	}, []);
 
+	const unseen = useRef<boolean | null>(null);
+	/** Upstream's swapsUnseen: a hidden tab or a slot far off-screen swaps at once; cached for one swap. */
+	const swapsUnseen = useCallback(() =>
+	{
+		const slot = ref.current;
+		if (unseen.current === null && slot !== null)
+		{
+			const {top, bottom} = slot.getBoundingClientRect();
+			const viewport = slot.ownerDocument.defaultView?.innerHeight ?? Number.POSITIVE_INFINITY;
+			unseen.current = slot.ownerDocument.hidden || bottom < -UNSEEN_ABOVE || top > viewport + UNSEEN_BELOW;
+		}
+		return unseen.current ?? false;
+	}, []);
+
 	const glide = useRef<GlideOwner | null>(null);
 	const latestKey = useRef(swapKey);
 	const previousKey = useRef<string | null>(null);
@@ -383,6 +424,13 @@ export function MorphSlot({swapKey, id, className, style, children}: Readonly<Mo
 				others.push(face);
 				if (face.dataset["morphKey"] === previousKey.current || !measured) measured = face;
 			}
+		}
+		const offScreen = measured !== undefined && swapsUnseen();
+		unseen.current = null;
+		if (offScreen)
+		{
+			glide.current?.release();
+			return;
 		}
 		const measuredWidth = measured?.getBoundingClientRect().width ?? 0;
 		let kept = measured;
@@ -438,7 +486,7 @@ export function MorphSlot({swapKey, id, className, style, children}: Readonly<Mo
 			owner,
 			release,
 		};
-	}, [swapKey, reduced]);
+	}, [swapKey, reduced, swapsUnseen]);
 
 	useLayoutEffect(() =>
 	{
@@ -464,6 +512,7 @@ export function MorphSlot({swapKey, id, className, style, children}: Readonly<Mo
 					leaving={key !== swapKey}
 					initialEnters={swapped && !reduced}
 					easesBack={!reduced}
+					swapsUnseen={swapsUnseen}
 					onLeft={onLeft}
 				>
 					{key === swapKey ? children : null}

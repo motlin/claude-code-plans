@@ -29,6 +29,7 @@ const SLOT_CLASS = "group/morph inline-grid min-w-0 items-center justify-items-s
 
 let animations: FakeAnimation[] = [];
 const widths = new Map<string, number>();
+let slotTop = 0;
 
 function installAnimate(): void
 {
@@ -79,15 +80,16 @@ function installAnimate(): void
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function rect(this: HTMLElement)
 	{
 		const width = widths.get(this.getAttribute("data-morph-key") ?? "") ?? 0;
+		const top = this.id === "row-label" ? slotTop : 0;
 		return {
 			width,
 			height: 20,
 			x: 0,
-			y: 0,
-			top: 0,
+			y: top,
+			top,
 			left: 0,
 			right: width,
-			bottom: 20,
+			bottom: top + 20,
 			toJSON: () => ({}),
 		};
 	});
@@ -143,6 +145,7 @@ describe("MorphSlot", () =>
 	beforeEach(() =>
 	{
 		widths.clear();
+		slotTop = 0;
 		widths.set("busy|Reading", 80);
 		widths.set("done|Read", 40);
 		widths.set("done|Read again", 60);
@@ -169,7 +172,7 @@ describe("MorphSlot", () =>
 			{
 				MORPH_MS: 180,
 				MORPH_EASE: "cubic-bezier(0.2,0,0,1)",
-				MORPH_ENTER_CLASS: "motion-safe:animate-[cds-morph-in_0.18s_cubic-bezier(.2,0,0,1)]",
+				MORPH_ENTER_CLASS: "motion-safe:animate-[cds-morph-in_0.15s_cubic-bezier(.2,0,0,1)_0.03s_backwards]",
 			},
 		);
 	});
@@ -211,7 +214,7 @@ describe("MorphSlot", () =>
 			},
 		]);
 		expect(faces(container)[1]?.className).toBe(`${FACE_CLASS} ${MORPH_ENTER_CLASS}`);
-		expect(faces(container)[0]?.className).toBe(FACE_CLASS);
+		expect(faces(container)[0]?.className).toBe(`${FACE_CLASS} [&_[data-cds-shimmer-clone]]:!hidden`);
 		expect(
 			animations.map((animation) => (
 			{
@@ -224,13 +227,18 @@ describe("MorphSlot", () =>
 				target: "busy|Reading",
 				keyframes: [
 					{
+						opacity: 1,
+						transform: "translateY(0px)",
+					},
+					{
 						opacity: 0,
 						transform: "translateY(-3px)",
 					},
 				],
 				options:
 				{
-					duration: 180,
+					duration: 60,
+					endDelay: 120,
 					easing: "cubic-bezier(0.2,0,0,1)",
 					fill: "both",
 				},
@@ -382,6 +390,60 @@ describe("MorphSlot", () =>
 				},
 			},
 		);
+	});
+
+	it("restarts the leave only when its first frame is more than 20ms late", () =>
+	{
+		let clock = 1000;
+		vi.spyOn(performance, "now").mockImplementation(() => clock);
+		const frames: FrameRequestCallback[] = [];
+		vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
+		{
+			frames.push(callback);
+			return frames.length;
+		});
+		const {rerender} = render(<Row swapKey="busy|Reading" text="Reading" />);
+		rerender(<Row swapKey="done|Read" text="Read" />);
+		const leave = animations[0];
+		clock = 1015;
+		frames[0]?.(clock);
+		expect(leave?.startTime).toBe(1000);
+		const queued = frames.length;
+		rerender(<Row swapKey="done|Read again" text="Read again" />);
+		const second = animations.find(
+			(animation) =>
+				animation.element.getAttribute("data-morph-key") === "done|Read" && animation.options.duration === 60,
+		);
+		const started = clock;
+		clock += 25;
+		frames[queued]?.(clock);
+		expect(
+			{
+				startedAt: started,
+				startTime: second?.startTime,
+			},
+		).toStrictEqual(
+			{
+				startedAt: 1015,
+				startTime: 1040,
+			},
+		);
+	});
+
+	it("swaps at once with no leave or glide when the slot is far below the viewport", () =>
+	{
+		slotTop = window.innerHeight + 2500;
+		const {container, rerender} = render(<Row swapKey="busy|Reading" text="Reading" />);
+		rerender(<Row swapKey="done|Read" text="Read" />);
+		expect(animations).toStrictEqual([]);
+		expect(summary(container)).toStrictEqual([
+			{
+				key: "done|Read",
+				hidden: null,
+				text: "Read",
+			},
+		]);
+		expect(slotOf(container).hasAttribute("data-gliding")).toBe(false);
 	});
 
 	it("skips the glide when the widths match", () =>
