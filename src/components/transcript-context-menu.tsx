@@ -10,7 +10,6 @@ import {attachContext} from "../lib/context-attach";
 import {markdownToPlainText} from "../lib/markdown-plain-text";
 import
 {
-	createPressRecorder,
 	SUPPRESS_NATIVE_MENU_POPUP_PROPS,
 	touchOnTextOrSelection,
 	wantsNativeContextMenu,
@@ -31,16 +30,14 @@ import {useOpenInDefaultApp} from "./use-open-in-default-app";
  * claude.ai/code's right-click menus on transcript turns: assistant prose,
  * inline code (adds Copy code), fenced code blocks (adds Copy code block, also
  * atop a tool row's menu), links (adds Open in default browser and Copy link),
- * tool rows (Pin and Fork only) and user bubbles (adds Rewind). A file
+ * tool rows (Pin and Fork, after Copy over a selection) and user bubbles (adds Rewind). A file
  * ref opens only the shared file actions menu, as on desktop, or, without an
  * absolute path, the prose menu led by Copy path (upstream's browser `jb`).
  * A text selection in the turn adds Copy and attaches as an Excerpt. An image
  * with no menu of its own leads the prose menu with Copy image · Save image.
  *
- * As upstream's host (`Qx`), the browser's own menu opens instead when a
- * right-click lands on the selection over a tool row (which has no Attach
- * selection row), and a touch on transcript text is left to the browser's
- * text selection rather than the long-press menu.
+ * As upstream's host (`Qx`), a touch on transcript text is left to the
+ * browser's text selection rather than the long-press menu.
  */
 
 type TranscriptMenuTarget =
@@ -302,7 +299,6 @@ export function TranscriptMessageMenu({
 	const [gone, setGone] = useState(false);
 	const goneCheck = useRef<Promise<boolean> | null>(null);
 	const fallback = markdown === "" ? "tool" : "prose";
-	const [pressRecorder] = useState(createPressRecorder);
 	return (
 		<ContextMenu
 			open={open}
@@ -339,9 +335,6 @@ export function TranscriptMessageMenu({
 			<ContextMenuTrigger
 				data-transcript-message-menu
 				render={render}
-				onPointerDown={pressRecorder.onPointerDown}
-				onPointerUp={pressRecorder.onPointerUp}
-				onContextMenuCapture={pressRecorder.onContextMenuCapture}
 				onTouchStart={(event) =>
 				{
 					const touch = event.touches[0];
@@ -371,8 +364,7 @@ export function TranscriptMessageMenu({
 						event.target instanceof Element ? event.target : null,
 						fallback,
 					);
-					// Only a tool row lacks upstream's Attach selection row (`fe`).
-					if (wantsNativeContextMenu(event, nextTarget.kind !== "tool"))
+					if (wantsNativeContextMenu(event))
 					{
 						event.preventBaseUIHandler();
 						// Keep Base UI's document listener (and any outer menu) from preventing the native menu.
@@ -484,6 +476,22 @@ function actionProps(
 	};
 }
 
+/** The Copy row for the text selected when the menu opened. */
+function copySelection(selectionText: string): ReactNode
+{
+	return (
+		<MenuItem
+			shortcut="cmd+c"
+			onSelect={() =>
+			{
+				copy(selectionText);
+			}}
+		>
+			Copy
+		</MenuItem>
+	);
+}
+
 function TranscriptMenuItems({
 	speaker,
 	target,
@@ -571,6 +579,12 @@ function TranscriptMenuItems({
 		// Upstream `se`: the code row closes its own group before the tool menu's Pin.
 		return (
 			<>
+				{selectionText !== null && (
+					<>
+						{copySelection(selectionText)}
+						<MenuSeparator />
+					</>
+				)}
 				{copyCodeBlock}
 				{copyCodeBlock !== false && (pin !== false || showFork) && <MenuSeparator />}
 				{pin}
@@ -606,17 +620,7 @@ function TranscriptMenuItems({
 				</>
 			)}
 			{image !== null && <ImageMenuItems src={image.src} fileName={image.fileName} />}
-			{selectionText !== null && (
-				<MenuItem
-					shortcut="cmd+c"
-					onSelect={() =>
-					{
-						copy(selectionText);
-					}}
-				>
-					Copy
-				</MenuItem>
-			)}
+			{selectionText !== null && copySelection(selectionText)}
 			{target.kind === "filePath" && (
 				<MenuItem
 					onSelect={() =>

@@ -1166,8 +1166,14 @@ const TOOL_OUTPUT_RECORDS: unknown[] = [
 
 describe("native context menu over a text selection (upstream PS/Qx)", () =>
 {
+	beforeEach(() =>
+	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_USER_AGENT);
+	});
+
 	afterEach(() =>
 	{
+		vi.restoreAllMocks();
 		window.getSelection()?.removeAllRanges();
 		Reflect.deleteProperty(document, "caretRangeFromPoint");
 		Reflect.deleteProperty(Range.prototype, "getClientRects");
@@ -1178,7 +1184,29 @@ describe("native context menu over a text selection (upstream PS/Qx)", () =>
 		return find(container, "[data-tool-row] *", "npm test");
 	}
 
-	it("lets the browser menu (Copy) open over a tool row selection, keeping the selection", () =>
+	const TOOL_SELECTION_ROWS = [
+		"Copy",
+		"---",
+		"Pin as chapter",
+		"---",
+		"Fork from here / Starts a new session, keeps this one",
+	];
+
+	/** The open menu's rows and its Copy row's aria-keyshortcuts. */
+	function openMenu():
+	{
+		rows: string[];
+		copyShortcut: string | null;
+	}
+	{
+		const menu = screen.getAllByRole("menu").at(-1) ?? document.body;
+		return {
+			rows: menuRows(menu),
+			copyShortcut: menuItem(menu, "Copy").getAttribute("aria-keyshortcuts"),
+		};
+	}
+
+	it("opens the custom menu led by Copy over a tool row selection, as upstream's TurnStatusStep rows, keeping the selection", () =>
 	{
 		const container = renderChat(undefined, TOOL_OUTPUT_RECORDS);
 		const text = toolRowText(container);
@@ -1196,23 +1224,24 @@ describe("native context menu over a text selection (upstream PS/Qx)", () =>
 		expect(
 			{
 				prevented,
-				menus: screen.queryAllByRole("menu").length,
+				...openMenu(),
 				selected: selection.toString(),
 			},
 		).toStrictEqual(
 			{
-				prevented: false,
-				menus: 0,
+				prevented: true,
+				rows: TOOL_SELECTION_ROWS,
+				copyShortcut: "Meta+c",
 				selected: "npm",
 			},
 		);
 	});
 
-	it("falls through to the browser menu for a keyboard contextmenu while a selection touches the tool row", () =>
+	it("opens the same Copy-led menu for a keyboard contextmenu while a selection touches the tool row", () =>
 	{
 		const container = renderChat(undefined, TOOL_OUTPUT_RECORDS);
 		const text = toolRowText(container);
-		selectText(textNodeOf(text).parentElement ?? text, 0, 3);
+		const selection = selectText(textNodeOf(text).parentElement ?? text, 0, 3);
 		Object.defineProperty(
 			MouseEvent.prototype,
 			"pointerType",
@@ -1221,25 +1250,39 @@ describe("native context menu over a text selection (upstream PS/Qx)", () =>
 				value: "",
 			},
 		);
+		let prevented: boolean;
 		try
 		{
-			expect(
-				dispatchPrevented(
-					text,
-					"contextmenu",
-					{
-						button: 0,
-					},
-				),
-			).toBe(false);
+			prevented = dispatchPrevented(
+				text,
+				"contextmenu",
+				{
+					button: 0,
+				},
+			);
 		}
 		finally
 		{
 			Reflect.deleteProperty(MouseEvent.prototype, "pointerType");
 		}
+
+		expect(
+			{
+				prevented,
+				...openMenu(),
+				selected: selection.toString(),
+			},
+		).toStrictEqual(
+			{
+				prevented: true,
+				rows: TOOL_SELECTION_ROWS,
+				copyShortcut: "Meta+c",
+				selected: "npm",
+			},
+		);
 	});
 
-	it("keeps the tool row menu for a right press off the selection, or with no selection", () =>
+	it("keeps Copy for a right press off the selection in the tool row, and only Pin and Fork with no selection", () =>
 	{
 		const container = renderChat(undefined, TOOL_OUTPUT_RECORDS);
 		const text = toolRowText(container);
@@ -1255,20 +1298,24 @@ describe("native context menu over a text selection (upstream PS/Qx)", () =>
 		const offSelection = dispatchPrevented(text, "contextmenu");
 		const offRows = menuRows(screen.getAllByRole("menu").at(-1) ?? document.body);
 		cleanup();
+		window.getSelection()?.removeAllRanges();
 		const again = renderChat(undefined, TOOL_OUTPUT_RECORDS);
 		const noSelection = dispatchPrevented(toolRowText(again), "contextmenu");
+		const noSelectionRows = menuRows(screen.getAllByRole("menu").at(-1) ?? document.body);
 
 		expect(
 			{
 				offSelection,
 				offRows,
 				noSelection,
+				noSelectionRows,
 			},
 		).toStrictEqual(
 			{
 				offSelection: true,
-				offRows: ["Pin as chapter", "---", "Fork from here / Starts a new session, keeps this one"],
+				offRows: TOOL_SELECTION_ROWS,
 				noSelection: true,
+				noSelectionRows: ["Pin as chapter", "---", "Fork from here / Starts a new session, keeps this one"],
 			},
 		);
 	});
