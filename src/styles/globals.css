@@ -5228,6 +5228,43 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--upstream-leading-body: var(--upstream-leading-prose);
 }
 
+/* Upstream's tail (`_actionsShown`): --tail-actions is 1 while the last row's actions show in the tail turn. Safari
+   keeps a whitespace-only outlet from matching :empty, so it tests for a child instead. */
+@supports (font: -apple-system-body)
+{
+	.epitaxy-tail-actions-shown:has(> * > * > [data-transcript-last-row-controls] > *)
+	{
+		--tail-actions: 1;
+	}
+}
+
+@supports not (font: -apple-system-body)
+{
+	.epitaxy-tail-actions-shown:has(> * > * > [data-transcript-last-row-controls]:not(:empty))
+	{
+		--tail-actions: 1;
+	}
+}
+
+/* Upstream's `_lineOverhang`: under shown actions, the idle line in the tail chrome pulls what follows up over its
+   placeholder (-20px at default density), except on short hover viewports. */
+.epitaxy-tail-line-overhang
+{
+	margin-bottom: max(
+		-40px,
+		var(--tail-actions, 0) *
+			(var(--chat-turn-gap) - var(--cds-pad-xs) - 2 * var(--cds-gap-xs) - 1.5rem * var(--cds-rem-scale, 1))
+	);
+}
+
+@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
+{
+	:where(body[data-vh-max-420]) .epitaxy-tail-line-overhang
+	{
+		margin-bottom: 0px;
+	}
+}
+
 /* Upstream's chapter heading wrapper pulls the next transcript item up by pad-md. */
 .epitaxy-transcript-typography [data-cds="AssistantMessage"] .epitaxy-chapter-title
 {

@@ -1582,6 +1582,8 @@ describe("SessionPage dock composition", () =>
 				lineChrome:
 					line?.closest("[data-testid=transcript-tail-chrome]")?.previousElementSibling ===
 					tailActions.parentElement,
+				// Upstream's _lineOverhang wrapper pulls the chrome up under shown actions.
+				lineWrapper: line?.parentElement?.className,
 			},
 		).toStrictEqual(
 			{
@@ -1596,6 +1598,7 @@ describe("SessionPage dock composition", () =>
 				copyInLastArticle: false,
 				lineInRow: false,
 				lineChrome: true,
+				lineWrapper: "epitaxy-tail-line-overhang",
 			},
 		);
 	});
@@ -2039,7 +2042,7 @@ describe("SessionPage dock composition", () =>
 					rowGapCollapses: true,
 					tailLeftEmpty: true,
 					tailClass:
-						"flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
+						"epitaxy-tail-actions-shown flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
 					tailAfterBeforeCards: true,
 					planBoxMarked: true,
 				},

@@ -60,10 +60,11 @@ export function TranscriptAfterRows({
 			>
 				{beforeCards}
 			</div>
-			{/* Upstream's tail: a turn box below a row left empty by a carried turn mark starts gap-xs below it */}
+			{/* Upstream's tail: a turn box below a row left empty by a carried turn mark starts gap-xs below it; while the
+			    last row's actions show, --tail-actions is 1 (globals.css) for the idle line's overhang */}
 			<div
 				data-transcript-tail=""
-				className="flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs"
+				className="epitaxy-tail-actions-shown flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs"
 			>
 				<div
 					data-testid="transcript-trailing-slot"

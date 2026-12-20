@@ -2770,7 +2770,8 @@ function SessionView({
 			workingLine(false)
 		) : undefined
 	) : idleLineInChrome ? (
-		workingLine(false, true)
+		// Upstream's `_lineOverhang` wrapper: under shown actions the idle line's placeholder overhangs the tail.
+		<div className="epitaxy-tail-line-overhang">{workingLine(false, true)}</div>
 	) : undefined;
 	const tailChrome =
 		hookPlanCall === null ? (

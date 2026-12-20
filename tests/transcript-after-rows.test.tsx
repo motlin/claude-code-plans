@@ -65,7 +65,7 @@ describe("TranscriptAfterRows", () =>
 					},
 					{
 						"data-transcript-tail": "",
-						class: "flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
+						class: "epitaxy-tail-actions-shown flex flex-col [reading-flow:flex-visual] [[data-transcript-before-cards]:empty+&[data-row-left-empty]_[data-turn-box]]:!mt-xs",
 					},
 				],
 				column: [
