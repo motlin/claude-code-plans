@@ -1,7 +1,9 @@
 import
 {
 	Component,
+	createContext,
 	useCallback,
+	useContext,
 	useEffect,
 	useEffectEvent,
 	useLayoutEffect,
@@ -220,6 +222,8 @@ interface InternalHost
 	dropTarget: TileDropTarget | null;
 	/** Upstream's per-root content-host registry: each tile's content lives in a host its shell adopts. */
 	contentHosts: TileContentHosts;
+	/** The composer's movable host, docked in the chat or floated over the expanded pane. */
+	messageBox: MessageBoxDock;
 	/** Upstream `interaction.mode === "dragging-tile"`: the tile a Move grip drag is carrying, or null. */
 	dragging: TileId | null;
 	/** Upstream `dragVisualTileId`: the lifted tile, held until it settles; drives `data-tiles-moving`. */
@@ -1737,6 +1741,16 @@ function TileSlot({
 			{wrapEdge !== null && (
 				<TileDropIndicator edge={wrapEdge} outset={dropIndicatorOutset(host.layout.root, path, wrapEdge)} />
 			)}
+			{host.expanded === tileId && host.hidden.has("chat") && (
+				// Upstream's box-over-pane: the composer floats over the expanded pane instead of hiding with the chat.
+				<div
+					data-box-slot=""
+					data-floats=""
+					className="epitaxy-chat-panel @container/tile-slot pointer-events-none absolute inset-x-0 bottom-0 z-10 flex max-h-3/5 min-h-0 flex-col justify-end print:hidden"
+				>
+					<div ref={host.messageBox.overlayRef} data-box-over="" className="pointer-events-auto contents" />
+				</div>
+			)}
 		</div>
 	);
 }
@@ -1810,6 +1824,72 @@ function ChatTileContent({host, chat}: {host: InternalHost; chat: ReactNode})
 			<WideTitleRowContext.Provider value={host.wideRow}>
 				<ChatGutterContext.Provider value={attributes}>{chat}</ChatGutterContext.Provider>
 			</WideTitleRowContext.Provider>
+		</>
+	);
+}
+
+const MESSAGE_BOX_ID = "message-box";
+
+/**
+ * Upstream's moving message box: the composer lives in its own host, docked in the chat tile or, while a pane is
+ * expanded and the chat hidden, floated over that pane. It moves without remounting, so a focused composer keeps focus.
+ */
+class MessageBoxDock
+{
+	readonly hosts: TileContentHosts;
+	private home: Element | null = null;
+	private overlay: Element | null = null;
+
+	constructor(doc: Document)
+	{
+		this.hosts = new TileContentHosts(doc);
+	}
+
+	host(): HTMLDivElement
+	{
+		return this.hosts.host(MESSAGE_BOX_ID);
+	}
+
+	readonly homeRef = (cell: HTMLDivElement | null) =>
+	{
+		this.home = cell;
+		this.place();
+		return () =>
+		{
+			this.home = null;
+		};
+	};
+
+	/** The cleanup runs before React removes the overlay, so the host moves home while still connected. */
+	readonly overlayRef = (cell: HTMLDivElement | null) =>
+	{
+		this.overlay = cell;
+		this.place();
+		return () =>
+		{
+			this.overlay = null;
+			this.place();
+		};
+	};
+
+	private place(): void
+	{
+		const cell = this.overlay ?? this.home;
+		if (cell !== null) this.hosts.moveTo(MESSAGE_BOX_ID, cell);
+	}
+}
+
+const MessageBoxContext = createContext<MessageBoxDock | null>(null);
+
+/** Upstream `data-moving-message-box`: wraps the composer so it floats over an expanded pane; inline outside a host. */
+export function MovingMessageBox({children}: {children: ReactNode}): ReactNode
+{
+	const dock = useContext(MessageBoxContext);
+	if (dock === null) return children;
+	return (
+		<>
+			<div ref={dock.homeRef} style={CONTENTS_STYLE} data-moving-message-box="" />
+			{createPortal(children, dock.host())}
 		</>
 	);
 }
@@ -1939,6 +2019,7 @@ export function TileHost({
 	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPaneKind), [layout.root]);
 
 	const [contentHosts] = useState(() => new TileContentHosts(document));
+	const [messageBox] = useState(() => new MessageBoxDock(document));
 	const hidden = useMemo(() => hiddenWhileExpanded(layout.root, layout.expanded), [layout.root, layout.expanded]);
 	// Upstream's solo layout keeps only the expanded tile and the kept (`q9`) tiles mounted.
 	const mountedTiles = useMemo(
@@ -2129,6 +2210,8 @@ export function TileHost({
 	}, [contentHosts, liveTileIds, sessionId, layout.root, layout.expanded, hidden, mountedTiles, update]);
 	const hiddenRef = useRef(hidden);
 	const focusReturnRef = useRef<FocusReturn | null>(null);
+	/** The tile focus sat in when ⇧⌘\ expanded a pane; read once by the hide effect. */
+	const expandFromRef = useRef<TileId | null>(null);
 	// Upstream's hide effect: a tile hidden while it held focus hands it to the first visible tile, and showing it again
 	// takes focus back, unless focus moved off where it landed.
 	useLayoutEffect(() =>
@@ -2136,6 +2219,8 @@ export function TileHost({
 		const previous = hiddenRef.current;
 		hiddenRef.current = hidden;
 		const pending = focusReturnRef.current;
+		const expandFrom = expandFromRef.current;
+		expandFromRef.current = null;
 		if (pending !== null && !hidden.has(pending.from))
 		{
 			focusReturnRef.current = null;
@@ -2143,7 +2228,7 @@ export function TileHost({
 			return;
 		}
 		let from: TileId | null = null;
-		for (const id of hidden) if (!previous.has(id) && contentHosts.holdsFocus(id)) from = id;
+		for (const id of hidden) if (!previous.has(id) && (contentHosts.holdsFocus(id) || id === expandFrom)) from = id;
 		if (from === null) return;
 		const target = mountedTiles.find((id) => !hidden.has(id));
 		if (target !== undefined && contentHosts.focusTile(target))
@@ -2209,6 +2294,7 @@ export function TileHost({
 			lastKeyboardMove,
 			dropTarget,
 			contentHosts,
+			messageBox,
 			dragging: drag.dragging,
 			movingTile: drag.lifted,
 			startDrag: drag.start,
@@ -2238,6 +2324,7 @@ export function TileHost({
 			lastKeyboardMove,
 			dropTarget,
 			contentHosts,
+			messageBox,
 			drag.dragging,
 			drag.lifted,
 			drag.start,
@@ -2302,9 +2389,11 @@ export function TileHost({
 		}
 		const target = isPaneKind(layout.focused) ? layout.focused : openKinds.at(-1);
 		if (target === undefined) return false;
+		// The keyboard expand hands focus into the pane even from the composer, which floats rather than hides.
+		expandFromRef.current = parseTileId(contentHosts.tileOf(document.activeElement));
 		update((state) => expandPane(state, target));
 		return true;
-	}, [layout.expanded, layout.focused, openKinds, collapse, update]);
+	}, [layout.expanded, layout.focused, openKinds, collapse, update, contentHosts]);
 
 	useShortcut("expand_collapse_pane", () =>
 	{
@@ -2316,46 +2405,48 @@ export function TileHost({
 
 	return (
 		<PaneHostContext.Provider value={api}>
-			<PaneExpandToggleContext.Provider value={toggleExpand}>
-				<ScrollFreezer
-					contentHosts={contentHosts}
-					structureKey={structureKey(layout.root)}
-					liveTileIds={liveTileIds}
-				/>
-				{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
-				<div
-					{...(under === null
-						? {}
-						:
-							{
-								"data-under-wide-title-row": under,
-							})}
-					className="relative h-full w-full"
-				>
-					<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
-					{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
+			<MessageBoxContext.Provider value={messageBox}>
+				<PaneExpandToggleContext.Provider value={toggleExpand}>
+					<ScrollFreezer
+						contentHosts={contentHosts}
+						structureKey={structureKey(layout.root)}
+						liveTileIds={liveTileIds}
+					/>
+					{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
+					<div
+						{...(under === null
+							? {}
+							:
+								{
+									"data-under-wide-title-row": under,
+								})}
+						className="relative h-full w-full"
+					>
+						<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
+						{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
 					    shift itself for the trail's code-clear-of-overlay rule. */}
-					{wideVariant !== null && (
-						<div
-							ref={setRowEl}
-							data-wide-title-row=""
-							{...(drawn === null
-								? {}
-								:
-									{
-										"data-pane-overlay": "",
-									})}
-							className="absolute inset-x-0 top-0 px-2"
-							style={wideRowStyle(hidden.has("chat"), drawn)}
-							inert={hidden.has("chat")}
-						/>
-					)}
-				</div>
-				<MoveStatus host={internal} />
-				{mountedTiles.map((tileId) => (
-					<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
-				))}
-			</PaneExpandToggleContext.Provider>
+						{wideVariant !== null && (
+							<div
+								ref={setRowEl}
+								data-wide-title-row=""
+								{...(drawn === null
+									? {}
+									:
+										{
+											"data-pane-overlay": "",
+										})}
+								className="absolute inset-x-0 top-0 px-2"
+								style={wideRowStyle(hidden.has("chat"), drawn)}
+								inert={hidden.has("chat")}
+							/>
+						)}
+					</div>
+					<MoveStatus host={internal} />
+					{mountedTiles.map((tileId) => (
+						<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
+					))}
+				</PaneExpandToggleContext.Provider>
+			</MessageBoxContext.Provider>
 		</PaneHostContext.Provider>
 	);
 }

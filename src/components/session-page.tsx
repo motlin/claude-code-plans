@@ -78,7 +78,7 @@ import type {PlanApprovalContextValue} from "./plan-approval-context";
 import {SessionFileRefs} from "./file-refs";
 import type {JumpTargetWindow} from "./jump-target-context";
 import {LegacyMessageLinkNotice} from "./legacy-message-link-notice";
-import {TileHost} from "./panes/tile-host";
+import {MovingMessageBox, TileHost} from "./panes/tile-host";
 import {PlanAutoOpen} from "./plan-auto-open";
 import {useRegisterArtifactsPane, useSessionArtifacts} from "./panes/artifacts-pane-entry";
 import
@@ -3028,297 +3028,311 @@ function SessionView({
 										}
 										footer={
 											<>
-												{/* Sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript */}
-												<div data-session-footer className={SESSION_FOOTER_CLASS}>
-													<div
-														className={`${SESSION_DOCK_WRAPPER_CLASS}${!chromeHidden && sessionDirectory ? " pt-2" : ""}`}
-													>
-														<ComposerNoticeProvider>
-															<SessionDock
-																anchorRef={scrollAnchorRef}
-																// A docked card is already on screen: the plain scroll-to-bottom pill shows.
-																needsInput={
-																	approvalPresentation === "card" &&
-																	(pendingQuestion !== null ||
-																		pendingPermission !== null ||
-																		dockedPlan !== null ||
-																		(sessionSummaryState === "waiting" &&
-																			unansweredHookQuestion !== undefined &&
-																			unansweredHookQuestion !== null))
-																}
-															>
-																{!chromeHidden &&
-																	sessionDirectory &&
-																	(data.pr !== undefined ||
-																		data.prStatus !== undefined) && (
-																		<BranchStrip
-																			sessionId={sessionId}
-																			session={data}
-																			statusline={statusline}
-																		/>
-																	)}
-																{!chromeHidden &&
-																	sessionDirectory &&
-																	settings.showChangesStrip &&
-																	data.pr === undefined &&
-																	data.prStatus === undefined && (
-																		<BranchStrip
-																			sessionId={sessionId}
-																			session={data}
-																			statusline={statusline}
-																		/>
-																	)}
-																{/* With no question to draw inline, a waiting session says it needs input above the composer */}
-																{showsWaitingForInputNotice(
-																	{
-																		state: sessionSummaryState,
-																		hasDockedCard:
-																			inlineQuestion !== null ||
+												<MovingMessageBox>
+													{/* Sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript */}
+													<div data-session-footer className={SESSION_FOOTER_CLASS}>
+														<div
+															className={`${SESSION_DOCK_WRAPPER_CLASS}${!chromeHidden && sessionDirectory ? " pt-2" : ""}`}
+														>
+															<ComposerNoticeProvider>
+																<SessionDock
+																	anchorRef={scrollAnchorRef}
+																	// A docked card is already on screen: the plain scroll-to-bottom pill shows.
+																	needsInput={
+																		approvalPresentation === "card" &&
+																		(pendingQuestion !== null ||
 																			pendingPermission !== null ||
 																			dockedPlan !== null ||
-																			urlElicitationCard !== null ||
-																			refusalFallbackDialog !== null,
-																		workingLineWaits,
-																	},
-																) &&
-																	!unansweredHookQuestion && (
-																		<WaitingForInputNotice {...elicitationNotice} />
-																	)}
-																{/* A url elicitation answers through the CLI's terminal dialog: Decline, or Open on the CLI's machine */}
-																{urlElicitationCard !== null && (
-																	<DeferredUrlElicitationDock
-																		key={urlElicitationCard.key}
-																		sessionId={sessionId}
-																		card={urlElicitationCard}
-																	/>
-																)}
-																{/* The CLI's refusal-fallback dialog: Edit prompt and retry, or Switch, answered in the terminal */}
-																{refusalFallbackDialog !== null && (
-																	<DeferredRefusalFallbackDock
-																		sessionId={sessionId}
-																		dialog={refusalFallbackDialog}
-																	/>
-																)}
-																{/* Upstream docks a rejected send's session-error card above the composer */}
-																{liveHerdrPrompt.state.rejection !== null && (
-																	<DeferredSendRejectedCard
-																		rejection={liveHerdrPrompt.state.rejection}
-																		onRetry={retryRejection}
-																		onDismiss={dismissRejection}
-																	/>
-																)}
-																{/* Upstream's approval dock slot: the approval cluster moves here when it docks */}
-																<ApprovalDockSlot slotRef={setApprovalDockSlot} />
-																{/* Upstream sets the usage chip between the docked card and the composer */}
-																{!chromeHidden && sessionDirectory && (
-																	<UsagePaceBanner held={heldNotice} />
-																)}
-																{!chromeHidden && sessionDirectory && (
-																	<WorkflowSizeWarningNotice
-																		runs={workflowRuns}
-																		refusalShown={
-																			!data.archived && refusalFallback !== null
-																		}
-																	/>
-																)}
-																{/* Upstream's band needs a local session; locally, a live pane this app can type into */}
-																{!chromeHidden &&
-																	sessionDirectory &&
-																	promptBehavior.hasLivePane &&
-																	herdr.writesEnabled && (
-																		<DeferredSessionAutoModeSetupBand
-																			cwd={sessionDirectory}
-																			paneWritable
-																			effectiveMode={composerChin.mode?.id}
-																			sendLive={sendSetupCommand}
-																		/>
-																	)}
-																{!chromeHidden && sessionDirectory && (
-																	<NotifyMePrompt sessionId={sessionId} />
-																)}
-																{!chromeHidden &&
-																	sessionDirectory &&
-																	!data.archived && (
-																		<ColdResumeNotice
-																			sessionId={sessionId}
-																			lastRecordMs={coldResumeLastRecordMs}
-																			running={coldResumeRunning}
-																			heldInput={coldResumeHeld}
-																			contextTokens={
-																				composerChin.usage?.contextTokens ??
-																				null
-																			}
-																			fiveHourPct={
-																				composerChin.usage?.fiveHour
-																					?.usedPercentage ?? null
-																			}
-																			anyWindowSpent={usageWindowSpent(
-																				composerChin.usage,
-																				Date.now(),
-																			)}
-																			onStay={focusSessionComposer}
-																			onCompact={coldResumeCompact}
-																			onNewSession={coldResumeNewSession}
-																			onHoldChange={setColdResumeHolds}
-																		/>
-																	)}
-																{/* Upstream's notice region: registered bands (usage → `limit`) stacked in NOTICE_ORDER */}
-																{!chromeHidden && sessionDirectory && (
-																	<ComposerNoticeRegion />
-																)}
-																{/* Upstream's composer stand-in: an archived session shows the Unarchive note in the editor's slot, the dock's last child */}
-																{!chromeHidden && sessionDirectory && data.archived && (
-																	<div
-																		className="contents"
-																		data-band-enter={
-																			archivedNoteEnters ? "" : undefined
-																		}
-																	>
-																		<ArchivedComposerNote sessionId={sessionId} />
-																	</div>
-																)}
-																{!chromeHidden &&
-																	sessionDirectory &&
-																	!data.archived && (
-																		<SessionBackgroundTasksOpener
-																			sessionId={sessionId}
-																			running={COMPOSER_RUNNING_LAUNCHES}
-																		>
-																			<Composer
-																				variant="session"
-																				draftKey={sessionId}
-																				dropScope="chat-panel"
-																				onSend={(
-																					prompt,
-																					launchOptions,
-																					routing,
-																				) =>
-																				{
-																					// Upstream's `Me("btw")`: a CLI-routed twin pick skips the side chat.
-																					if (
-																						routing?.cliCommandForced !==
-																							true &&
-																						handleBtwPrompt(
-																							prompt,
-																							{
-																								sessionId,
-																								messageCount:
-																									data.messageCount,
-																								toast,
-																							},
-																						)
-																					)
-																					{
-																						return;
-																					}
-																					submitComposer(
-																						"send",
-																						prompt,
-																						launchOptions,
-																					);
-																				}}
-																				onFork={(prompt, launchOptions) =>
-																					submitComposer(
-																						"fork",
-																						prompt,
-																						launchOptions,
-																					)
-																				}
-																				statusCommand={statusCommand}
-																				usageCommand={usageCommand}
-																				signInRunsInTerminal={signInRunsInTerminal(
-																					{
-																						pane: paneState,
-																						writesEnabled:
-																							herdr.writesEnabled,
-																					},
-																				)}
-																				forkLabel={forkSubmitLabel(
-																					{
-																						pane: paneState,
-																						writesEnabled:
-																							herdr.writesEnabled,
-																					},
-																				)}
-																				onCancel={() =>
-																				{
-																					void chatStream.cancel();
-																				}}
-																				isStreaming={
-																					!promptBehavior.usesHerdr &&
-																					chatStream.state.isStreaming
-																				}
-																				onStop={
-																					stopAvailable
-																						? stopResponse
-																						: undefined
-																				}
-																				nestedStop={nestedStop}
-																				stopAskedAt={
-																					lastInterrupt?.sessionId ===
-																					sessionId
-																						? lastInterrupt.at
-																						: null
-																				}
-																				disabled={
-																					promptBehavior.disabled ||
-																					(!promptBehavior.usesHerdr &&
-																						liveHerdrPrompt.state.isPending)
-																				}
-																				queue={
-																					promptBehavior.usesHerdr
-																						? composerQueueView
-																						: undefined
-																				}
-																				onQueueForLater={
-																					promptBehavior.usesHerdr
-																						? enqueuePrompt
-																						: undefined
-																				}
-																				deliveryHint={
-																					promptBehavior.deliveryHint
-																				}
-																				chin={composerChin}
-																				usageContext={usageContext}
-																				{...slashMenu}
-																				slashRemoteControl={slashRemoteControl}
-																				bypassPermissionsAllowed={
-																					bypassPermissionsAllowed
-																				}
-																				modeBadges={modeBadges}
-																				permissionCwd={sessionDirectory}
-																				onPermissionModePick={
-																					folderModes.remember
-																				}
-																				live={
-																					liveLaunchAvailable
-																						? liveLaunch
-																						: undefined
-																				}
-																				mentionSessionId={sessionId}
-																				mentionCwd={sessionDirectory}
-																				mentionProviders={mentionProviders}
-																				mentionOutputs={mentionOutputs}
-																				promptHistory={promptHistory?.prompts}
-																				bashHistory={
-																					promptHistory?.bashCommands
-																				}
-																				rewind={composerRewind}
-																				advisor={composerAdvisor}
-																				outputStyle={composerOutputStyle}
-																				memory={composerMemory}
-																				openConnectors={openConnectors}
-																				openSkills={openSkills}
-																				plan={composerPlan}
-																				onOpenContext={openContextCard}
-																				onShellCommand={runShellCommand}
+																			(sessionSummaryState === "waiting" &&
+																				unansweredHookQuestion !== undefined &&
+																				unansweredHookQuestion !== null))
+																	}
+																>
+																	{!chromeHidden &&
+																		sessionDirectory &&
+																		(data.pr !== undefined ||
+																			data.prStatus !== undefined) && (
+																			<BranchStrip
+																				sessionId={sessionId}
+																				session={data}
+																				statusline={statusline}
 																			/>
-																		</SessionBackgroundTasksOpener>
+																		)}
+																	{!chromeHidden &&
+																		sessionDirectory &&
+																		settings.showChangesStrip &&
+																		data.pr === undefined &&
+																		data.prStatus === undefined && (
+																			<BranchStrip
+																				sessionId={sessionId}
+																				session={data}
+																				statusline={statusline}
+																			/>
+																		)}
+																	{/* With no question to draw inline, a waiting session says it needs input above the composer */}
+																	{showsWaitingForInputNotice(
+																		{
+																			state: sessionSummaryState,
+																			hasDockedCard:
+																				inlineQuestion !== null ||
+																				pendingPermission !== null ||
+																				dockedPlan !== null ||
+																				urlElicitationCard !== null ||
+																				refusalFallbackDialog !== null,
+																			workingLineWaits,
+																		},
+																	) &&
+																		!unansweredHookQuestion && (
+																			<WaitingForInputNotice
+																				{...elicitationNotice}
+																			/>
+																		)}
+																	{/* A url elicitation answers through the CLI's terminal dialog: Decline, or Open on the CLI's machine */}
+																	{urlElicitationCard !== null && (
+																		<DeferredUrlElicitationDock
+																			key={urlElicitationCard.key}
+																			sessionId={sessionId}
+																			card={urlElicitationCard}
+																		/>
 																	)}
-															</SessionDock>
-														</ComposerNoticeProvider>
+																	{/* The CLI's refusal-fallback dialog: Edit prompt and retry, or Switch, answered in the terminal */}
+																	{refusalFallbackDialog !== null && (
+																		<DeferredRefusalFallbackDock
+																			sessionId={sessionId}
+																			dialog={refusalFallbackDialog}
+																		/>
+																	)}
+																	{/* Upstream docks a rejected send's session-error card above the composer */}
+																	{liveHerdrPrompt.state.rejection !== null && (
+																		<DeferredSendRejectedCard
+																			rejection={liveHerdrPrompt.state.rejection}
+																			onRetry={retryRejection}
+																			onDismiss={dismissRejection}
+																		/>
+																	)}
+																	{/* Upstream's approval dock slot: the approval cluster moves here when it docks */}
+																	<ApprovalDockSlot slotRef={setApprovalDockSlot} />
+																	{/* Upstream sets the usage chip between the docked card and the composer */}
+																	{!chromeHidden && sessionDirectory && (
+																		<UsagePaceBanner held={heldNotice} />
+																	)}
+																	{!chromeHidden && sessionDirectory && (
+																		<WorkflowSizeWarningNotice
+																			runs={workflowRuns}
+																			refusalShown={
+																				!data.archived &&
+																				refusalFallback !== null
+																			}
+																		/>
+																	)}
+																	{/* Upstream's band needs a local session; locally, a live pane this app can type into */}
+																	{!chromeHidden &&
+																		sessionDirectory &&
+																		promptBehavior.hasLivePane &&
+																		herdr.writesEnabled && (
+																			<DeferredSessionAutoModeSetupBand
+																				cwd={sessionDirectory}
+																				paneWritable
+																				effectiveMode={composerChin.mode?.id}
+																				sendLive={sendSetupCommand}
+																			/>
+																		)}
+																	{!chromeHidden && sessionDirectory && (
+																		<NotifyMePrompt sessionId={sessionId} />
+																	)}
+																	{!chromeHidden &&
+																		sessionDirectory &&
+																		!data.archived && (
+																			<ColdResumeNotice
+																				sessionId={sessionId}
+																				lastRecordMs={coldResumeLastRecordMs}
+																				running={coldResumeRunning}
+																				heldInput={coldResumeHeld}
+																				contextTokens={
+																					composerChin.usage?.contextTokens ??
+																					null
+																				}
+																				fiveHourPct={
+																					composerChin.usage?.fiveHour
+																						?.usedPercentage ?? null
+																				}
+																				anyWindowSpent={usageWindowSpent(
+																					composerChin.usage,
+																					Date.now(),
+																				)}
+																				onStay={focusSessionComposer}
+																				onCompact={coldResumeCompact}
+																				onNewSession={coldResumeNewSession}
+																				onHoldChange={setColdResumeHolds}
+																			/>
+																		)}
+																	{/* Upstream's notice region: registered bands (usage → `limit`) stacked in NOTICE_ORDER */}
+																	{!chromeHidden && sessionDirectory && (
+																		<ComposerNoticeRegion />
+																	)}
+																	{/* Upstream's composer stand-in: an archived session shows the Unarchive note in the editor's slot, the dock's last child */}
+																	{!chromeHidden &&
+																		sessionDirectory &&
+																		data.archived && (
+																			<div
+																				className="contents"
+																				data-band-enter={
+																					archivedNoteEnters ? "" : undefined
+																				}
+																			>
+																				<ArchivedComposerNote
+																					sessionId={sessionId}
+																				/>
+																			</div>
+																		)}
+																	{!chromeHidden &&
+																		sessionDirectory &&
+																		!data.archived && (
+																			<SessionBackgroundTasksOpener
+																				sessionId={sessionId}
+																				running={COMPOSER_RUNNING_LAUNCHES}
+																			>
+																				<Composer
+																					variant="session"
+																					draftKey={sessionId}
+																					dropScope="chat-panel"
+																					onSend={(
+																						prompt,
+																						launchOptions,
+																						routing,
+																					) =>
+																					{
+																						// Upstream's `Me("btw")`: a CLI-routed twin pick skips the side chat.
+																						if (
+																							routing?.cliCommandForced !==
+																								true &&
+																							handleBtwPrompt(
+																								prompt,
+																								{
+																									sessionId,
+																									messageCount:
+																										data.messageCount,
+																									toast,
+																								},
+																							)
+																						)
+																						{
+																							return;
+																						}
+																						submitComposer(
+																							"send",
+																							prompt,
+																							launchOptions,
+																						);
+																					}}
+																					onFork={(prompt, launchOptions) =>
+																						submitComposer(
+																							"fork",
+																							prompt,
+																							launchOptions,
+																						)
+																					}
+																					statusCommand={statusCommand}
+																					usageCommand={usageCommand}
+																					signInRunsInTerminal={signInRunsInTerminal(
+																						{
+																							pane: paneState,
+																							writesEnabled:
+																								herdr.writesEnabled,
+																						},
+																					)}
+																					forkLabel={forkSubmitLabel(
+																						{
+																							pane: paneState,
+																							writesEnabled:
+																								herdr.writesEnabled,
+																						},
+																					)}
+																					onCancel={() =>
+																					{
+																						void chatStream.cancel();
+																					}}
+																					isStreaming={
+																						!promptBehavior.usesHerdr &&
+																						chatStream.state.isStreaming
+																					}
+																					onStop={
+																						stopAvailable
+																							? stopResponse
+																							: undefined
+																					}
+																					nestedStop={nestedStop}
+																					stopAskedAt={
+																						lastInterrupt?.sessionId ===
+																						sessionId
+																							? lastInterrupt.at
+																							: null
+																					}
+																					disabled={
+																						promptBehavior.disabled ||
+																						(!promptBehavior.usesHerdr &&
+																							liveHerdrPrompt.state
+																								.isPending)
+																					}
+																					queue={
+																						promptBehavior.usesHerdr
+																							? composerQueueView
+																							: undefined
+																					}
+																					onQueueForLater={
+																						promptBehavior.usesHerdr
+																							? enqueuePrompt
+																							: undefined
+																					}
+																					deliveryHint={
+																						promptBehavior.deliveryHint
+																					}
+																					chin={composerChin}
+																					usageContext={usageContext}
+																					{...slashMenu}
+																					slashRemoteControl={
+																						slashRemoteControl
+																					}
+																					bypassPermissionsAllowed={
+																						bypassPermissionsAllowed
+																					}
+																					modeBadges={modeBadges}
+																					permissionCwd={sessionDirectory}
+																					onPermissionModePick={
+																						folderModes.remember
+																					}
+																					live={
+																						liveLaunchAvailable
+																							? liveLaunch
+																							: undefined
+																					}
+																					mentionSessionId={sessionId}
+																					mentionCwd={sessionDirectory}
+																					mentionProviders={mentionProviders}
+																					mentionOutputs={mentionOutputs}
+																					promptHistory={
+																						promptHistory?.prompts
+																					}
+																					bashHistory={
+																						promptHistory?.bashCommands
+																					}
+																					rewind={composerRewind}
+																					advisor={composerAdvisor}
+																					outputStyle={composerOutputStyle}
+																					memory={composerMemory}
+																					openConnectors={openConnectors}
+																					openSkills={openSkills}
+																					plan={composerPlan}
+																					onOpenContext={openContextCard}
+																					onShellCommand={runShellCommand}
+																				/>
+																			</SessionBackgroundTasksOpener>
+																		)}
+																</SessionDock>
+															</ComposerNoticeProvider>
+														</div>
 													</div>
-												</div>
+												</MovingMessageBox>
 											</>
 										}
 									>

@@ -119,6 +119,16 @@ export class TileContentHosts
 		};
 	}
 
+	/** Moves the host straight into `cell`, with no park between, keeping its focus, caret and scrolls. */
+	moveTo(id: string, cell: Element): void
+	{
+		const record = this.record(id);
+		if (record.host.parentNode === cell) return;
+		if (record.host.isConnected) snapshot(record);
+		this.place(record, cell);
+		restore(record);
+	}
+
 	/**
 	 * Snapshots a host whose cell React is about to move in place (upstream's orderKey effect cleanup). With
 	 * `parkIframes` (a sibling moves ahead of the tile), a host holding an iframe is parked first, so React's move of

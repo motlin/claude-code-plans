@@ -10,7 +10,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {ChatFileDropZone} from "../src/components/chat-file-drop-zone";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {useChatGutterAttributes, usePaneHost} from "../src/components/panes/pane-host-context";
-import {TileHost} from "../src/components/panes/tile-host";
+import {MovingMessageBox, TileHost} from "../src/components/panes/tile-host";
 import {useTileRowEnd} from "../src/components/panes/tile-row-end-context";
 import {LiftedHeader} from "../src/components/panes/wide-title-row";
 import {TileContentHosts} from "../src/lib/tile-content-hosts";
@@ -67,7 +67,9 @@ function ChatContent()
 				Open test pane
 			</button>
 			{/* The composer editor stands in as the chat tile's focus target (upstream c2319b8e9). */}
-			<textarea aria-label="Prompt" data-tile-focus-target="" />
+			<MovingMessageBox>
+				<textarea aria-label="Prompt" data-tile-focus-target="" />
+			</MovingMessageBox>
 		</>
 	);
 }
@@ -1481,9 +1483,45 @@ describe("TileHost", () =>
 		const mouse = focusName();
 		cleanup();
 
+		// Upstream floats the composer over the expanded pane (box-over-pane), so a click Expand leaves focus in it.
+		renderHost("session-a");
+		openTestPane();
+		const composer = prompt();
+		composer.focus();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Expand",
+				},
+			),
+		);
+		const floated =
+		{
+			same: document.activeElement === composer,
+			inert: composer.closest("[inert]") !== null,
+			overlay: composer.closest("[data-box-over]") !== null,
+		};
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Collapse",
+				},
+			),
+		);
+		const docked =
+		{
+			same: document.activeElement === composer,
+			overlay: composer.closest("[data-box-over]") !== null,
+		};
+		cleanup();
+
 		expect(
 			{
 				mouse,
+				floated,
+				docked,
 				keyboard: expandFromPrompt(),
 				pointerCancels: expandFromPrompt(() =>
 				{
@@ -1501,6 +1539,17 @@ describe("TileHost", () =>
 		).toStrictEqual(
 			{
 				mouse: "pane:Expand",
+				floated:
+				{
+					same: true,
+					inert: false,
+					overlay: true,
+				},
+				docked:
+				{
+					same: true,
+					overlay: false,
+				},
 				keyboard:
 				{
 					expanded: "pane:Collapse",
