@@ -438,7 +438,11 @@ describe("summarizeToolCallStats", () =>
 						rest: "code",
 					},
 				],
-				trailing: ", 1 failed",
+				trailing:
+				{
+					rest: "",
+					outcomes: ", 1 failed",
+				},
 				added: 0,
 				removed: 0,
 				failed: 1,
@@ -802,7 +806,7 @@ describe("ToolCallSummary stats and ink", () =>
 		);
 	});
 
-	it("trails the group's failure total in upstream's counted-line count, outside the clipped names", () =>
+	it("pins the first name and trails the group's failure total in upstream's counted-line outcomes, outside the wrapping names", () =>
 	{
 		const root = document.createElement("div");
 		root.innerHTML = summaryButton(
@@ -837,31 +841,53 @@ describe("ToolCallSummary stats and ink", () =>
 			]),
 		);
 		const label = root.querySelector("[id$=-label]");
+		const first = root.querySelector("[data-testid=counted-line-first-name]");
 		const names = root.querySelector("[data-testid=counted-line-names]");
-		const count = root.querySelector("[data-testid=counted-line-count]");
+		const outcomes = root.querySelector("[data-testid=counted-line-outcomes]");
+		const wrap = first?.parentElement;
+		const line = wrap?.parentElement;
 		expect(
 			{
-				labelIsLine: names?.parentElement?.parentElement?.parentElement === label,
-				line: names?.parentElement?.className,
+				labelIsLine: line?.parentElement?.parentElement === label,
+				line: line?.className,
+				dir: line?.getAttribute("dir"),
+				wrap: wrap?.className,
 				seat: label?.hasAttribute("data-cds-phrases-seat"),
+				first: first?.textContent,
+				firstClass: first?.className,
+				gap: first?.nextElementSibling?.textContent,
+				gapClass: first?.nextElementSibling?.className,
+				namesWrap: names?.parentElement?.className,
+				namesWrapFollowsGap: first?.nextElementSibling?.nextElementSibling === names?.parentElement,
 				names: names?.textContent,
 				namesClass: names?.className,
-				count: count?.textContent,
-				countTag: count?.tagName,
-				countClass: count?.className,
-				countFollowsNames: names?.nextElementSibling === count,
+				count: root.querySelector("[data-testid=counted-line-count]"),
+				outcomes: outcomes?.textContent,
+				outcomesTag: outcomes?.tagName,
+				outcomesClass: outcomes?.className,
+				outcomesFollowsWrap: wrap?.nextElementSibling === outcomes,
 			},
 		).toStrictEqual(
 			{
 				labelIsLine: true,
 				line: "flex min-w-0 text-body",
+				dir: "ltr",
+				wrap: "-my-[0.5em] flex h-[calc(1lh+1em)] flex-wrap gap-y-[1lh] overflow-clip py-[0.5em] min-w-0",
 				seat: false,
-				names: "Fetched 2 pages, ran an agent",
-				namesClass: "min-w-0 truncate",
-				count: ", 2 failed",
-				countTag: "BDI",
-				countClass: "shrink-0 whitespace-pre",
-				countFollowsNames: true,
+				first: "Fetched 2 pages,",
+				firstClass: "min-w-0",
+				gap: " ",
+				gapClass: "shrink-0 whitespace-pre",
+				namesWrap:
+					"-my-[0.5em] flex h-[calc(1lh+1em)] flex-wrap gap-y-[1lh] overflow-clip py-[0.5em] min-w-6 max-w-max flex-[1_1_0]",
+				namesWrapFollowsGap: true,
+				names: "ran an agent",
+				namesClass: "min-w-6 max-w-max flex-[1_1_0]",
+				count: null,
+				outcomes: ", 2 failed",
+				outcomesTag: "BDI",
+				outcomesClass: "shrink-0 whitespace-pre",
+				outcomesFollowsWrap: true,
 			},
 		);
 	});
@@ -1038,15 +1064,92 @@ describe("ToolCallSummary stats and ink", () =>
 				},
 			]),
 		);
+		const names = root.querySelector("[data-testid=counted-line-names]");
+		const count = root.querySelector("[data-testid=counted-line-count]");
 		expect(
 			{
-				names: root.querySelector("[data-testid=counted-line-names]")?.textContent,
-				count: root.querySelector("[data-testid=counted-line-count]")?.textContent,
+				first: root.querySelector("[data-testid=counted-line-first-name]")?.textContent,
+				names: names?.textContent,
+				count: count?.textContent,
+				countInsideNamesWrap: count?.parentElement === names?.parentElement,
+				countFollowsNames: names?.nextElementSibling === count,
+				outcomes: root.querySelector("[data-testid=counted-line-outcomes]"),
 			},
 		).toStrictEqual(
 			{
-				names: "Ran a command, searched code, found files,",
+				first: "Ran a command,",
+				names: "searched code, found files,",
 				count: " and 2 more actions",
+				countInsideNamesWrap: true,
+				countFollowsNames: true,
+				outcomes: null,
+			},
+		);
+	});
+
+	it("moves a fold's outcomes comma onto the count, leaving the outcomes their space", () =>
+	{
+		const root = document.createElement("div");
+		root.innerHTML = summaryButton(
+			renderRun([
+				{
+					id: "t1",
+					name: "Bash",
+					input:
+					{
+						command: "ls",
+					},
+					isError: true,
+				},
+				{
+					id: "t2",
+					name: "Grep",
+					input:
+					{
+						pattern: "x",
+					},
+				},
+				{
+					id: "t3",
+					name: "Glob",
+					input:
+					{
+						pattern: "*",
+					},
+				},
+				{
+					id: "t4",
+					name: "WebSearch",
+					input:
+					{
+						query: "q",
+					},
+				},
+				{
+					id: "t5",
+					name: "WebFetch",
+					input:
+					{
+						url: "https://example.invalid/a",
+					},
+				},
+			]),
+		);
+		expect(
+			{
+				first: root.querySelector("[data-testid=counted-line-first-name]")?.textContent,
+				names: root.querySelector("[data-testid=counted-line-names]")?.textContent,
+				count: root.querySelector("[data-testid=counted-line-count]")?.textContent,
+				outcomes: root.querySelector("[data-testid=counted-line-outcomes]")?.textContent,
+				text: root.querySelector("[id$=-label]")?.textContent,
+			},
+		).toStrictEqual(
+			{
+				first: "Ran a command,",
+				names: "searched code, found files,",
+				count: " and 2 more actions,",
+				outcomes: " 1 failed",
+				text: "Ran a command, searched code, found files, and 2 more actions, 1 failed",
 			},
 		);
 	});
@@ -1415,6 +1518,7 @@ describe("group header file meta slot", () =>
 		expect(
 			{
 				meta: root.querySelector("[id$=-meta]"),
+				first: root.querySelector("[data-testid=counted-line-first-name]")?.textContent,
 				names: root.querySelector("[data-testid=counted-line-names]")?.textContent,
 				labelledBy: root
 					.querySelector("button[aria-expanded]")
@@ -1424,7 +1528,8 @@ describe("group header file meta slot", () =>
 		).toStrictEqual(
 			{
 				meta: null,
-				names: "Ran 2 commands, tried to read input-debug.png",
+				first: "Ran 2 commands,",
+				names: "tried to read input-debug.png",
 				labelledBy: true,
 			},
 		);

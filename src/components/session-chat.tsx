@@ -24,6 +24,7 @@ import {assertNever} from "../lib/assert-never";
 import {useRestInk} from "../lib/fizzy-lake";
 import {useRowCut} from "../lib/use-row-cut";
 import {Phrases} from "./ui/phrases";
+import {firstStrongDir} from "../lib/text-direction";
 import {formatModelName} from "../lib/model-name";
 import {useClientRows, type ClientRow} from "../lib/client-rows-store";
 import {artifactWatchNoticeLeads, contextRefreshReasonLabel, contextRefreshSubjectLabels} from "../lib/schema-choices";
@@ -174,11 +175,13 @@ import
 	hasDiffStats,
 	summarizeToolCallStats,
 	countedLabelText,
+	type CountedTrailing,
 	splitTrailingFile,
 	diffStatsForCall,
 	isRequestInterrupted,
+	type BackgroundCompletionLike,
+	type SummarySegment,
 } from "../lib/session-utils";
-import type {BackgroundCompletionLike, SummarySegment} from "../lib/session-utils";
 import {pastTense} from "../lib/past-tense";
 import {groupRunningText, runningToolLabel, toolLabel} from "../lib/tool-labels";
 import {maskSecrets, stripControlsAndMask} from "../lib/secret-mask";
@@ -9289,11 +9292,24 @@ function summaryPhrases(segments: readonly SummarySegment[]): string[]
 const COUNTED_LABEL_CLASS =
 	"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-body";
 
+/** Upstream shared-31 `h0`: a one-line wrap whose later items drop whole onto a clipped second line. */
+const COUNTED_WRAP_CLASS = "-my-[0.5em] flex h-[calc(1lh+1em)] flex-wrap gap-y-[1lh] overflow-clip py-[0.5em]";
+/** Upstream `c0`: the names' flexible share, never under 24px nor past their own width. */
+const COUNTED_NAMES_CLASS = "min-w-6 max-w-max flex-[1_1_0]";
+const COUNTED_TAIL_CLASS = "shrink-0 whitespace-pre";
+
+/** Upstream `Es`: a phrase's leading punctuation, the whitespace after it, then the rest. */
+function splitLeadingPunctuation(text: string): [string, string, string]
+{
+	const [, punctuation = "", space = "", rest = ""] = /^(\p{Po}?)(\s*)(.*)$/su.exec(text) ?? [];
+	return [punctuation, space, rest];
+}
+
 /**
  * Upstream's group label (c24951e9f `j`): the bare phrases in the label span, until a
- * trailing part exists -- ", 1 failed" or " and 2 more actions" -- when the counted line
- * (shared-80 `Tl`) clips the phrases in their own span and draws the trailing part after
- * them, unclipped.
+ * trailing part exists, when the counted line (shared-31 `S_`) pins the first phrase, wraps
+ * the later ones so they drop whole rather than ellipsize the first, and draws the fold
+ * (" and 2 more actions") inside that wrap and the outcomes (", 1 failed") after it.
  */
 function CountedLine({
 	segments,
@@ -9301,24 +9317,56 @@ function CountedLine({
 	beforeMeta = false,
 }: {
 	segments: SummarySegment[];
-	trailing: string | null;
+	trailing: CountedTrailing | null;
 	/** A meta slot follows, so the label keeps its width and the meta truncates first. */
 	beforeMeta?: boolean;
 })
 {
-	const phrases = <Phrases>{summaryPhrases(segments)}</Phrases>;
+	const phrases = summaryPhrases(segments);
 	if (trailing === null)
 	{
-		return <span className={beforeMeta ? `${COUNTED_LABEL_CLASS} shrink-0` : COUNTED_LABEL_CLASS}>{phrases}</span>;
-	}
-	return (
-		<span className="flex min-w-0 text-body">
-			<span className="min-w-0 truncate" data-testid="counted-line-names">
-				{phrases}
+		return (
+			<span className={beforeMeta ? `${COUNTED_LABEL_CLASS} shrink-0` : COUNTED_LABEL_CLASS}>
+				<Phrases>{phrases}</Phrases>
 			</span>
-			<bdi className="shrink-0 whitespace-pre" data-testid="counted-line-count">
-				{trailing}
-			</bdi>
+		);
+	}
+	const {rest, outcomes} = trailing;
+	const [first = "", second, ...later] = phrases;
+	const dir = firstStrongDir(first);
+	const tail = (part: "count" | "outcomes", text: string) => (
+		<bdi className={COUNTED_TAIL_CLASS} data-testid={`counted-line-${part}`}>
+			{text}
+		</bdi>
+	);
+	if (second === undefined)
+	{
+		return (
+			<span dir={dir} className="flex min-w-0 text-body">
+				<span className="min-w-0" data-testid="counted-line-names">
+					<Phrases>{phrases}</Phrases>
+				</span>
+				{tail("count", `${rest}${outcomes}`)}
+			</span>
+		);
+	}
+	const [punctuation, space, secondName] = splitLeadingPunctuation(second);
+	const [outcomesPunctuation, ...outcomesRest] = rest === "" ? ["", outcomes] : splitLeadingPunctuation(outcomes);
+	return (
+		<span dir={dir} className="flex min-w-0 text-body">
+			<span className={`${COUNTED_WRAP_CLASS} min-w-0`}>
+				<span className="min-w-0" data-testid="counted-line-first-name">
+					<Phrases>{[first, punctuation]}</Phrases>
+				</span>
+				<span className={COUNTED_TAIL_CLASS}>{space}</span>
+				<span className={`${COUNTED_WRAP_CLASS} ${COUNTED_NAMES_CLASS}`}>
+					<span className={COUNTED_NAMES_CLASS} data-testid="counted-line-names">
+						<Phrases>{[secondName, ...later]}</Phrases>
+					</span>
+					{rest !== "" && tail("count", `${rest}${outcomesPunctuation}`)}
+				</span>
+			</span>
+			{outcomes !== "" && tail("outcomes", outcomesRest.join(""))}
 		</span>
 	);
 }

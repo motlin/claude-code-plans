@@ -1013,17 +1013,25 @@ const NO_RECEIVED: ReceivedMessages =
 };
 
 /**
+ * What upstream's counted line (shared-31 `S_(names, rest, outcomes)`) draws after the phrases:
+ * the fold, " and 2 more actions" or "", then the group's outcomes, ", 1 blocked" or "".
+ */
+export interface CountedTrailing
+{
+	rest: string;
+	outcomes: string;
+}
+
+/**
  * A summary row's label segments plus what upstream renders beside them: the
- * trailing part its counted line draws unclipped after the phrases (c24951e9f
- * `oe`) -- ", 1 failed", or " and 2 more actions, 1 blocked" -- and the
- * git-coloured `+added -removed` span. `failed` and `blocked` total the whole
- * group's.
+ * trailing part its counted line draws after the phrases and the git-coloured
+ * `+added -removed` span. `failed` and `blocked` total the whole group's.
  */
 export interface ToolCallSummaryStats
 {
 	segments: SummarySegment[];
-	/** The text after the phrases, or null when the label is the bare phrases. */
-	trailing: string | null;
+	/** The fold and outcomes after the phrases, or null when the label is the bare phrases. */
+	trailing: CountedTrailing | null;
 	added: number;
 	removed: number;
 	failed: number;
@@ -1039,7 +1047,12 @@ function summaryNamesText(segments: readonly SummarySegment[]): string
 /** The group header as text: its phrases, then the trailing part. */
 export function countedLabelText(stats: Pick<ToolCallSummaryStats, "segments" | "trailing">): string
 {
-	return `${summaryNamesText(stats.segments)}${stats.trailing ?? ""}`;
+	return `${summaryNamesText(stats.segments)}${trailingText(stats.trailing)}`;
+}
+
+function trailingText(trailing: CountedTrailing | null): string
+{
+	return trailing === null ? "" : `${trailing.rest}${trailing.outcomes}`;
 }
 
 function basenameFromPath(path: string): string
@@ -1404,7 +1417,7 @@ const MIN_SHOWN_SEGMENTS = 3;
 function shapeSegments(segments: CountedSegment[]):
 {
 	segments: SummarySegment[];
-	trailing: string | null;
+	trailing: CountedTrailing | null;
 }
 {
 	const outcomes = outcomesText(
@@ -1428,14 +1441,22 @@ function shapeSegments(segments: CountedSegment[]):
 		const more = pluralize(count, "1 more action", "{n} more actions");
 		return {
 			segments: shown,
-			trailing: ` and ${more}${outcomes === null ? "" : `, ${outcomes}`}`,
+			trailing:
+			{
+				rest: ` and ${more}`,
+				outcomes: outcomes === null ? "" : `, ${outcomes}`,
+			},
 		};
 	}
 	if (segments.length > 1 && outcomes !== null)
 	{
 		return {
 			segments: segments.map(({file: _file, ...segment}) => withNote(segment, plainNote(segment))),
-			trailing: `, ${outcomes}`,
+			trailing:
+			{
+				rest: "",
+				outcomes: `, ${outcomes}`,
+			},
 		};
 	}
 	return {
@@ -1751,6 +1772,6 @@ export function summarizeToolCalls(calls: ToolCallLike[]): string
 {
 	const summary = buildSummarySegments(calls);
 	const names = summary.segments.map((s) => `${lowercaseFirst(s.verb)} ${s.rest}`.trimEnd()).join(", ");
-	const label = `${names}${summary.trailing ?? ""}`;
+	const label = `${names}${trailingText(summary.trailing)}`;
 	return hasDiffStats(summary) ? `${label} +${summary.added} -${summary.removed}` : label;
 }

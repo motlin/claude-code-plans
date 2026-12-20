@@ -1563,7 +1563,11 @@ describe("group label: cap", () =>
 						rest: "files,",
 					},
 				],
-				trailing: " and 3 more actions",
+				trailing:
+				{
+					rest: " and 3 more actions",
+					outcomes: "",
+				},
 			},
 		);
 	});
@@ -1741,7 +1745,11 @@ describe("group label: the fold keeps every leading part", () =>
 						rest: "x,",
 					},
 				],
-				trailing: " and 5 more actions",
+				trailing:
+				{
+					rest: " and 5 more actions",
+					outcomes: "",
+				},
 			},
 		);
 	});
@@ -1764,7 +1772,11 @@ describe("group label: the fold keeps every leading part", () =>
 						rest: "x,",
 					},
 				],
-				trailing: " and 2 more actions",
+				trailing:
+				{
+					rest: " and 2 more actions",
+					outcomes: "",
+				},
 			},
 		);
 	});
