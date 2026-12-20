@@ -180,7 +180,8 @@ describe("TranscriptAfterRows", () =>
 				outlet: true,
 			},
 		);
-		// Upstream's finished turn: no turn box, yet the tail turn stays mounted for the last row's actions.
+		// Upstream's finished turn: no turn box, yet the tail turn stays mounted for the last row's actions, and its
+		// slot keeps the approval-slot wrapper, so the slot is never :empty and gap-xs sits above the actions.
 		rerender(<TranscriptAfterRows cards={<p>card</p>} actionsOutletRef={outlet.set} />);
 		const finished = container.querySelector("[data-transcript-tail-turn]");
 		expect([
@@ -188,7 +189,7 @@ describe("TranscriptAfterRows", () =>
 			outlet.get() === finished?.children[1],
 		]).toStrictEqual([
 			[
-				["transcript-tail-slot", ""],
+				["transcript-tail-slot", '<div data-inline-approval-slot=""><div class="contents"></div></div>'],
 				["transcript-tail-actions", ""],
 			],
 			true,

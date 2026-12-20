@@ -127,12 +127,11 @@ export function TranscriptAfterRows({
 					    `group/msg` is local's name for upstream's `group/message-row`, so hovering the box reveals the actions. */}
 					<div data-transcript-tail-turn="" className="group/msg flex w-full flex-col gap-xs">
 						<div data-testid="transcript-tail-slot" data-find-omitted="" className={PART_CLASS}>
-							{/* Upstream's tail slot holds the turn box in an approval slot's `contents` wrapper. */}
-							{turnBox != null && (
-								<div data-inline-approval-slot="">
-									<div className="contents">{turnBox}</div>
-								</div>
-							)}
+							{/* Upstream's tail slot always holds an approval slot's `contents` wrapper, with the turn box when any,
+							    so the slot is never :empty and the turn's gap-xs sits above the actions even on an idle turn. */}
+							<div data-inline-approval-slot="">
+								<div className="contents">{turnBox}</div>
+							</div>
 						</div>
 						<div
 							ref={actionsOutletRef}
