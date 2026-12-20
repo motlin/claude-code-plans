@@ -764,7 +764,7 @@ export type KeyValueCardCall = Pick<ClientToolCall, "name" | "outputShape" | "re
  * Layout (upstream `Q` content column > `qx`):
  *   flex w-full
  *     flex-1 column (gap-sm)
- *       flex flex-col gap-sm
+ *       flex flex-col gap-md
  *         "Input" section: the param rows in a max-h-40 "Tool call input" scroller (only with params)
  *         output section (`ToolOutputSection`), labelled "Output" and ruled only below an Input section
  *         children
@@ -867,7 +867,7 @@ export function KeyValueCard({
 	return (
 		<div className="flex w-full">
 			<div className="flex-1 min-w-0 flex flex-col justify-center gap-sm text-body text-secondary whitespace-pre-wrap break-words">
-				<div className="flex flex-col gap-sm">
+				<div className="flex flex-col gap-md">
 					{hasParams && (
 						<LabelledSection label="Input">
 							<div {...TOOL_CALL_INPUT_REGION} className="max-h-40 overflow-y-auto">

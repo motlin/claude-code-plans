@@ -45,13 +45,13 @@ function draw(shape: ToolOutputShape, label?: string): HTMLElement
 
 function noteText(container: HTMLElement): string | null | undefined
 {
-	return container.querySelector(".text-footnote.text-muted-as-secondary[data-find-omitted]")?.textContent;
+	return container.querySelector(".text-footnote.text-secondary[data-find-omitted]")?.textContent;
 }
 
 /** Upstream `Rv`: the saved file's element, its class and its text (the path's last name, `K7`). */
 function noteFile(container: HTMLElement): [string, string | null, string | null] | undefined
 {
-	const file = container.querySelector(".text-footnote.text-muted-as-secondary[data-find-omitted] > *");
+	const file = container.querySelector(".text-footnote.text-secondary[data-find-omitted] > *");
 	return file === null ? undefined : [file.tagName, file.getAttribute("class"), file.textContent];
 }
 
@@ -262,7 +262,7 @@ describe("ToolOutputSection (upstream tS / Xx / iS)", () =>
 		).toStrictEqual(
 			{
 				emptyStack: "flex flex-col gap-xs",
-				emptyChildren: [["text-muted-as-secondary", true, "No output"]],
+				emptyChildren: [["text-secondary", true, "No output"]],
 				waiting: ["text-muted-as-secondary", true, "Waiting for the result"],
 			},
 		);
@@ -281,7 +281,13 @@ describe("ToolOutputSection (upstream tS / Xx / iS)", () =>
 		const label = stack?.firstElementChild;
 		const shape =
 		{
-			rule: rule?.className,
+			rule: [
+				rule?.className,
+				...["role", "aria-orientation", "aria-hidden", "data-orientation", "data-cds"].map((a) =>
+					rule?.getAttribute(a),
+				),
+			],
+			borderT: labelled.querySelector(".border-t") !== null,
 			stack: stack?.className,
 			label: [label?.className, label?.hasAttribute("data-find-omitted"), label?.textContent],
 		};
@@ -294,13 +300,21 @@ describe("ToolOutputSection (upstream tS / Xx / iS)", () =>
 		expect(
 			{
 				...shape,
-				bareRule: bare.querySelector(".border-t") !== null,
+				bareRule: bare.querySelector("[role=separator]") !== null,
 			},
 		).toStrictEqual(
 			{
-				rule: "border-t",
+				rule: [
+					"shrink-0 bg-border forced-colors:bg-[color:CanvasText] h-px w-stretch in-data-[cds-popup]:bg-[color:var(--cds-border-line-muted,var(--cds-border))]",
+					"separator",
+					"horizontal",
+					"true",
+					"horizontal",
+					"Separator",
+				],
+				borderT: false,
 				stack: "flex flex-col gap-xs",
-				label: ["text-footnote text-muted-as-secondary", true, "Output"],
+				label: ["text-body-medium text-primary", true, "Output"],
 				bareRule: false,
 			},
 		);
@@ -362,7 +376,7 @@ describe("ToolOutputSection (upstream tS / Xx / iS)", () =>
 			</LabelledSection>,
 		);
 		expect(container.innerHTML).toBe(
-			'<div class="flex flex-col gap-xs"><div data-find-omitted="" class="text-footnote text-muted-as-secondary">Input</div><span>rows</span></div>',
+			'<div class="flex flex-col gap-xs"><div data-find-omitted="" class="text-body-medium text-primary">Input</div><span>rows</span></div>',
 		);
 	});
 });

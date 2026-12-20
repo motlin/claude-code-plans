@@ -12,7 +12,11 @@ import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-ou
 
 const MUTED_FOOTNOTE = "text-footnote text-muted-as-secondary";
 
-/** Upstream `Xx`: an optional `border-t` rule, then a 6px (default density) stack led by a muted footnote label. */
+/** Upstream `NC`'s rule: a horizontal cds Separator, decorative to assistive tech. */
+const SEPARATOR_CLASS =
+	"shrink-0 bg-border forced-colors:bg-[color:CanvasText] h-px w-stretch in-data-[cds-popup]:bg-[color:var(--cds-border-line-muted,var(--cds-border))]";
+
+/** Upstream `Xx` / `NC`: an optional cds Separator rule, then a 6px (default density) stack led by a body-medium primary label. */
 export function LabelledSection({
 	label,
 	rule = false,
@@ -25,10 +29,19 @@ export function LabelledSection({
 {
 	return (
 		<>
-			{rule && <div className="border-t" />}
+			{rule && (
+				<div
+					data-orientation="horizontal"
+					role="separator"
+					aria-orientation="horizontal"
+					aria-hidden="true"
+					data-cds="Separator"
+					className={SEPARATOR_CLASS}
+				/>
+			)}
 			<div className="flex flex-col gap-xs">
 				{label !== undefined && (
-					<div data-find-omitted="" className={MUTED_FOOTNOTE}>
+					<div data-find-omitted="" className="text-body-medium text-primary">
 						{label}
 					</div>
 				)}
@@ -92,7 +105,7 @@ function OutputNote({note}: {note: ToolOutputNote})
 			);
 	}
 	return (
-		<div data-find-omitted="" className={MUTED_FOOTNOTE}>
+		<div data-find-omitted="" className="text-footnote text-secondary">
 			{copy}
 		</div>
 	);
@@ -162,7 +175,7 @@ export function ToolOutputSection({output, label}: {output: ResolvedToolOutput; 
 		<>
 			<LabelledSection label={label} rule={label !== undefined}>
 				{status === "empty" && (
-					<div data-find-omitted="" className="text-muted-as-secondary">
+					<div data-find-omitted="" className="text-secondary">
 						No output
 					</div>
 				)}

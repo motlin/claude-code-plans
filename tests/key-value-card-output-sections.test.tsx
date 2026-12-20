@@ -83,22 +83,24 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 				)}
 			/>,
 		);
-		const labels = [...container.querySelectorAll(".text-footnote.text-muted-as-secondary[data-find-omitted]")];
+		const labels = [...container.querySelectorAll(".text-body-medium.text-primary[data-find-omitted]")];
 		const input = container.querySelector<HTMLElement>('[aria-label="Tool call input"]');
 		expect(
 			{
 				labels: labels.map((label) => label.textContent),
-				rules: container.querySelectorAll(".border-t").length,
+				rules: container.querySelectorAll("[role=separator][data-cds=Separator]").length,
+				borderT: container.querySelectorAll(".border-t").length,
 				input: [input?.getAttribute("role"), input?.tabIndex, input?.className, input?.textContent],
-				stack: container.querySelector('[aria-label="Tool call input"]')?.closest(".gap-sm")?.className,
+				stack: input?.parentElement?.parentElement?.className,
 				copy: copiedText(),
 			},
 		).toStrictEqual(
 			{
 				labels: ["Input", "Output"],
 				rules: 1,
+				borderT: 0,
 				input: ["group", 0, "max-h-40 overflow-y-auto", "pattern: alice"],
-				stack: "flex flex-col gap-sm",
+				stack: "flex flex-col gap-md",
 				copy: "pattern: alice\n\na.ts",
 			},
 		);
@@ -120,13 +122,15 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 		expect(
 			{
 				labels: container.querySelectorAll("[data-find-omitted]").length,
-				rules: container.querySelectorAll(".border-t").length,
+				rules: container.querySelectorAll("[role=separator][data-cds=Separator]").length,
+				borderT: container.querySelectorAll(".border-t").length,
 				output: container.querySelector('[aria-label="Tool output"]')?.textContent,
 			},
 		).toStrictEqual(
 			{
 				labels: 0,
 				rules: 0,
+				borderT: 0,
 				output: "done",
 			},
 		);
@@ -234,7 +238,9 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 		);
 		expect(
 			{
-				labels: [...container.querySelectorAll(".text-footnote[data-find-omitted]")].map((l) => l.textContent),
+				labels: [...container.querySelectorAll(".text-body-medium[data-find-omitted]")].map(
+					(l) => l.textContent,
+				),
 				waiting: container.querySelector("div.text-muted-as-secondary[data-find-omitted]:not(.text-footnote)")
 					?.textContent,
 				copy: copiedText(),
@@ -263,7 +269,9 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 		expect(
 			{
 				text: container.textContent,
-				labels: [...container.querySelectorAll(".text-footnote[data-find-omitted]")].map((l) => l.textContent),
+				labels: [...container.querySelectorAll(".text-body-medium[data-find-omitted]")].map(
+					(l) => l.textContent,
+				),
 			},
 		).toStrictEqual(
 			{
@@ -333,7 +341,7 @@ describe("KeyValueCard body kinds (upstream aS / o_)", () =>
 		const before =
 		{
 			output: container.querySelector('[aria-label="Tool output"]'),
-			labels: [...container.querySelectorAll(".text-footnote[data-find-omitted]")].map((l) => l.textContent),
+			labels: [...container.querySelectorAll(".text-body-medium[data-find-omitted]")].map((l) => l.textContent),
 			panel: container.querySelector('[aria-label="Raw data"]'),
 		};
 		const copy = copiedText();
