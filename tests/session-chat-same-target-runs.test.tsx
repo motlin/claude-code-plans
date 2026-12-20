@@ -298,14 +298,24 @@ describe("same-target run row", () =>
 		);
 	});
 
-	it("takes the run's outcome from its last call", () =>
+	it("takes the run's outcome from its last call, keeping the success verb when another member completed", () =>
 	{
+		const failed =
+		{
+			isError: true,
+			result: "boom",
+		};
 		const outcome = (calls: Call[]) =>
 		{
 			const container = draw(calls);
-			const text = container.querySelector('[id$="-outcome"]')?.textContent ?? null;
+			const label = container.querySelector('[id$="-label"]');
+			const result =
+			{
+				label: [...(label?.children ?? [])].map((span) => span.textContent),
+				status: container.querySelector('[id$="-outcome"]')?.textContent ?? null,
+			};
 			cleanup();
-			return text;
+			return result;
 		};
 		expect(
 			{
@@ -333,11 +343,25 @@ describe("same-target run row", () =>
 					),
 					edit("e2", "c", "d"),
 				]),
+				allFailed: outcome([edit("e1", "a", "b", failed), edit("e2", "c", "d", failed)]),
 			},
 		).toStrictEqual(
 			{
-				lastFailed: "Failed",
-				firstFailed: null,
+				lastFailed:
+				{
+					label: ["Edited"],
+					status: "Failed",
+				},
+				firstFailed:
+				{
+					label: ["Edited"],
+					status: null,
+				},
+				allFailed:
+				{
+					label: ["Editing"],
+					status: "Failed",
+				},
 			},
 		);
 	});

@@ -163,6 +163,7 @@ import
 	coalesceSameTarget,
 	runSuffix,
 	sameTarget,
+	streakWroteFile,
 	targetKey,
 	toolBucket,
 	type ToolBucket,
@@ -8462,7 +8463,10 @@ function ToolCallRow({
 	const pending = isPendingToolCall(call) || heldLive !== undefined;
 	const resolveAgentName = useContext(AgentNameContext);
 	// Upstream `k`/`xN`: a settled Write in a same-target streak takes the streak's create/update verb.
-	const streakWriteType = pending ? undefined : writeStreakType(members, members.indexOf(call));
+	const memberIndex = members.indexOf(call);
+	const streakWriteType = pending ? undefined : writeStreakType(members, memberIndex);
+	// Upstream `A`/`verbStands`: a failed member keeps the success verb when another member of its streak completed.
+	const verbStands = !pending && call.isError === true && streakWroteFile(members, memberIndex);
 	const labelCall =
 		call.name === "SendMessage" && typeof call.input["to"] === "string"
 			?
@@ -8614,7 +8618,7 @@ function ToolCallRow({
 	const liveLabel = stripControlsAndMask(
 		phrase ??
 			(benignError ? toolRowLabel.failedVerb : undefined) ??
-			(failed ? runningToolLabel(labelCall).verb : undefined) ??
+			(failed && !verbStands ? runningToolLabel(labelCall).verb : undefined) ??
 			running?.verb ??
 			toolRowLabel.verb,
 	);

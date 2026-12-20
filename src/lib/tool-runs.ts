@@ -182,18 +182,14 @@ export interface WriteStreakCall extends RunCall
 }
 
 /**
- * Upstream `k` (`writeAs`): the create/update verb shared by every Write in a
- * same-target streak ending at `index`. The streak walks back over calls with
- * the same target, stopping where `coalesceSameTarget` would split it. It is the
- * first completed member's type, else the streak head's. A Write outside a
- * streak of 2+ gives undefined and keeps its own type.
+ * The start of the same-target streak ending at `index`: the walk back over
+ * calls with the same target, stopping where `coalesceSameTarget` would split it.
  */
-export function writeStreakType(calls: readonly WriteStreakCall[], index: number): WriteType | undefined
+function streakStart(calls: readonly RunCall[], index: number): number
 {
 	const current = calls[index];
-	if (current?.name !== "Write") return undefined;
-	const key = targetKey(current);
-	if (key === null) return undefined;
+	const key = current === undefined ? null : targetKey(current);
+	if (key === null) return index;
 	let start = index;
 	while (start > 0)
 	{
@@ -208,10 +204,35 @@ export function writeStreakType(calls: readonly WriteStreakCall[], index: number
 			break;
 		start -= 1;
 	}
+	return start;
+}
+
+/**
+ * Upstream `k` (`writeAs`): the create/update verb shared by every Write in a
+ * same-target streak ending at `index`. It is the first completed member's
+ * type, else the streak head's. A Write outside a streak of 2+ gives undefined
+ * and keeps its own type.
+ */
+export function writeStreakType(calls: readonly WriteStreakCall[], index: number): WriteType | undefined
+{
+	if (calls[index]?.name !== "Write") return undefined;
+	const start = streakStart(calls, index);
 	if (start === index) return undefined;
 	const streak = calls.slice(start, index + 1);
 	const completed = streak.find((c) => c.pending !== true && c.resultMeta?.writeType !== undefined);
 	return completed?.resultMeta?.writeType ?? (streak[0]?.resultMeta?.writeType === "update" ? "update" : "create");
+}
+
+/**
+ * Upstream `A` (`rowWroteFile`): another member of the same-target streak
+ * ending at `index` completed, so a failed member keeps the success verb
+ * (`verbStands`).
+ */
+export function streakWroteFile(calls: readonly RunCall[], index: number): boolean
+{
+	return calls
+		.slice(streakStart(calls, index), index)
+		.some((c) => c.pending !== true && c.isError !== true && c.result !== undefined);
 }
 
 /**

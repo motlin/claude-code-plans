@@ -12,6 +12,7 @@ import
 	toolBucket,
 	type ToolBucket,
 	type RunSuffixCall,
+	streakWroteFile,
 	writeStreakType,
 	type WriteStreakCall,
 } from "../src/lib/tool-runs";
@@ -697,6 +698,55 @@ describe("writeStreakType", () =>
 				lone: undefined,
 				brokenByEdit: undefined,
 				brokenByThinking: undefined,
+			},
+		);
+	});
+});
+
+describe("streakWroteFile", () =>
+{
+	const edit = (extra: Partial<RunCall> = {}): RunCall =>
+		call(
+			"Edit",
+			{
+				file_path: "/a",
+			},
+			{
+				result: "ok",
+				...extra,
+			},
+		);
+	it("is true for a member when another member of its same-target streak completed", () =>
+	{
+		const failed =
+		{
+			isError: true,
+			result: "String to replace not found",
+		};
+		expect(
+			{
+				okThenFailed: streakWroteFile([edit(), edit(failed)], 1),
+				allFailed: streakWroteFile([edit(failed), edit(failed)], 1),
+				lone: streakWroteFile([edit(failed)], 0),
+				pendingThenFailed: streakWroteFile(
+					[
+						edit(
+							{
+								pending: true,
+								result: undefined,
+							},
+						),
+						edit(failed),
+					],
+					1,
+				),
+			},
+		).toStrictEqual(
+			{
+				okThenFailed: true,
+				allFailed: false,
+				lone: false,
+				pendingThenFailed: false,
 			},
 		);
 	});
