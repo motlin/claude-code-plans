@@ -5358,7 +5358,6 @@ function VirtualizedSessionEntries({
 				<div
 					aria-hidden="true"
 					data-testid="transcript-end-sentinel"
-					data-transcript-end=""
 					className="absolute bottom-0 start-0 h-px w-full pointer-events-none"
 				/>
 			</div>

@@ -4,8 +4,8 @@
  * covers the scroller's bottom, and neither shows while the transcript follows the end.
  */
 
-/** Upstream `z8`: the end sentinel's mark. */
-export const TRANSCRIPT_END_SELECTOR = "[data-transcript-end]";
+/** The end sentinel, found by its test id (upstream holds it in `sentinelRef`; the dock sits outside the transcript). */
+export const TRANSCRIPT_END_SELECTOR = '[data-testid="transcript-end-sentinel"]';
 
 /** The transcript's follow state ("true" while it follows the end), read by the jump control outside it. */
 export const TRANSCRIPT_FOLLOWING_ATTR = "data-transcript-following";

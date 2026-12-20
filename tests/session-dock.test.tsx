@@ -186,7 +186,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		const notFollowing = [visibleAt(150), visibleAt(250)];
 		const transcript = document.createElement("div");
 		transcript.setAttribute("data-transcript-following", "true");
-		transcript.innerHTML = '<div data-transcript-end=""></div>';
+		transcript.innerHTML = '<div data-testid="transcript-end-sentinel"></div>';
 		scroller.prepend(transcript);
 		const following = visibleAt(250);
 		view.unmount();
@@ -253,7 +253,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 					}}
 				>
 					<div ref={anchorRef}>
-						<div data-transcript-end="" />
+						<div data-testid="transcript-end-sentinel" />
 						<div data-session-footer="">
 							<SessionDock anchorRef={anchorRef}>
 								<textarea aria-label="Fabricated composer" />

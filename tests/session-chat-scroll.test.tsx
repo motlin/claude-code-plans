@@ -256,7 +256,7 @@ describe("SessionChat column measure", () =>
 				sentinel:
 				{
 					testId: sentinel.getAttribute("data-testid"),
-					end: sentinel.getAttribute("data-transcript-end"),
+					attributes: sentinel.getAttributeNames(),
 					ariaHidden: sentinel.getAttribute("aria-hidden"),
 					className: sentinel.getAttribute("class"),
 					style: sentinel.getAttribute("style"),
@@ -269,7 +269,7 @@ describe("SessionChat column measure", () =>
 				sentinel:
 				{
 					testId: "transcript-end-sentinel",
-					end: "",
+					attributes: ["aria-hidden", "data-testid", "class"],
 					ariaHidden: "true",
 					className: "absolute bottom-0 start-0 h-px w-full pointer-events-none",
 					style: null,
