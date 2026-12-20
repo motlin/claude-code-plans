@@ -844,7 +844,7 @@ describe("UsagePanel This week fold", () =>
 				expanded: "true",
 				controlsPanel: true,
 				panelOpen: true,
-				panel: "flex flex-col gap-5 pt-4",
+				panel: "flex flex-col gap-3 pt-2",
 				rows: [
 					{
 						label: "Fable",

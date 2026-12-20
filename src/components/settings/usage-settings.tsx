@@ -236,7 +236,7 @@ function WeekFold({
 				share={open ? shareUsed : 0}
 			/>
 			<Collapsible.Panel>
-				<div data-testid="pace-week-scoped" className="flex flex-col gap-5 pt-4">
+				<div data-testid="pace-week-scoped" className="flex flex-col gap-3 pt-2">
 					{rows.map((row) => (
 						<UsageMeterRow
 							key={row.key}
