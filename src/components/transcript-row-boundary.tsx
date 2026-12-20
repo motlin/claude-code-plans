@@ -1,4 +1,4 @@
-import {type ReactNode, useCallback, useId, useRef, useState} from "react";
+import {type ReactNode, useCallback, useEffect, useId, useRef, useState} from "react";
 
 import {isStaleChunkError} from "../lib/stale-chunk-reload";
 import {ApprovalActionButton} from "./approval-action-button";
@@ -14,11 +14,18 @@ const ROW_CRASH_COPY =
 {
 	row: PART_CRASHED_COPY,
 	reply: "This response didn’t load.",
+	needsReload: "Couldn’t load this. Reload the page to continue.",
 	retry: "Try again",
+	reload: "Reload",
 } as const;
 
-/* Upstream `Cp`: a retry that crashes again this soon, with the same row data, hides Try again. */
-const REPEAT_WINDOW_MS = 10_000;
+/* Upstream `f2`: a retry stays marked this long, and past it only while the row is still crashed. */
+const RETRY_WINDOW_MS = 10_000;
+
+function reloadPage()
+{
+	window.location.reload();
+}
 
 /** Upstream `AG`: a hash of the first seven stack lines. */
 function stackHash(error: Error): string
@@ -43,30 +50,45 @@ function reportRowCrash(error: unknown)
 	console.error("[transcript-row]", error);
 }
 
-/** Upstream `KN`: whether the boundary crashed again soon after a retry with the same `resetOn`. */
-function useRepeatWindow(resetOn: unknown)
+/**
+ * Upstream `f2`'s `retried`: set by Try again, kept past 10 s only while the row is still crashed,
+ * and cleared when new row data (`resetOn`) arrives. A retried crash asks for a page reload.
+ */
+function useRetried(resetOn: unknown)
 {
-	const lastRetry = useRef<
+	const [retried, setRetried] = useState(false);
+	const [shownFor, setShownFor] = useState(resetOn);
+	const crashed = useRef(false);
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	if (shownFor !== resetOn)
 	{
-		at: number;
-		shown: unknown;
-	} | null>(null);
-	const [again, setAgain] = useState(false);
-	const onError = useCallback(() =>
+		setShownFor(resetOn);
+		setRetried(false);
+	}
+	useEffect(() =>
 	{
-		const retry = lastRetry.current;
-		setAgain(retry !== null && retry.shown === resetOn && performance.now() - retry.at < REPEAT_WINDOW_MS);
-	}, [resetOn]);
-	const noteRetry = useCallback(() =>
-	{
-		lastRetry.current =
+		crashed.current = false;
+		return () =>
 		{
-			at: performance.now(),
-			shown: resetOn,
+			clearTimeout(timer.current);
 		};
 	}, [resetOn]);
+	const onError = useCallback(() =>
+	{
+		crashed.current = true;
+	}, []);
+	const noteRetry = useCallback(() =>
+	{
+		crashed.current = false;
+		setRetried(true);
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() =>
+		{
+			if (!crashed.current) setRetried(false);
+		}, RETRY_WINDOW_MS);
+	}, []);
 	return {
-		again,
+		retried,
 		onError,
 		noteRetry,
 	};
@@ -95,37 +117,45 @@ function withFocusReturn(onRetry: () => void): () => void
 	};
 }
 
-/** Upstream `Tb`: the crashed row's one-line warning banner; a repeat crash drops Try again. */
+/** Upstream `Tb`: the crashed row's one-line warning banner; a retried crash offers Reload instead. */
 function TranscriptRowCrashed({
 	kind,
-	again,
+	needsReload,
 	onRetry,
+	onReload,
 }: {
 	kind: TranscriptRowCrashKind;
-	again: boolean;
+	needsReload: boolean;
 	onRetry: () => void;
+	onReload: () => void;
 })
 {
 	const messageId = useId();
+	const reloadOnClick = () =>
+	{
+		onReload();
+	};
 	return (
-		<div data-transcript-row-crashed={kind} className="py-sm">
+		<div
+			data-transcript-row-crashed={kind}
+			data-transcript-row-stage={needsReload ? "reload" : undefined}
+			className="py-sm"
+		>
 			<NoticeBanner
 				keyline={null}
 				role="status"
 				variant="warning"
 				action={
-					again ? undefined : (
-						<ApprovalActionButton
-							variant="secondary"
-							aria-describedby={messageId}
-							onClick={withFocusReturn(onRetry)}
-						>
-							{ROW_CRASH_COPY.retry}
-						</ApprovalActionButton>
-					)
+					<ApprovalActionButton
+						variant="secondary"
+						aria-describedby={messageId}
+						onClick={needsReload ? reloadOnClick : withFocusReturn(onRetry)}
+					>
+						{needsReload ? ROW_CRASH_COPY.reload : ROW_CRASH_COPY.retry}
+					</ApprovalActionButton>
 				}
 			>
-				<span id={messageId}>{ROW_CRASH_COPY[kind]}</span>
+				<span id={messageId}>{needsReload ? ROW_CRASH_COPY.needsReload : ROW_CRASH_COPY[kind]}</span>
 			</NoticeBanner>
 		</div>
 	);
@@ -138,14 +168,17 @@ function TranscriptRowCrashed({
 export function TranscriptRowBoundary({
 	kind,
 	resetOn,
+	reload = reloadPage,
 	children,
 }: {
 	kind: TranscriptRowCrashKind;
 	resetOn: unknown;
+	/** The Reload stage's page reload; tests inject one. */
+	reload?: () => void;
 	children: ReactNode;
 })
 {
-	const {again, onError, noteRetry} = useRepeatWindow(resetOn);
+	const {retried, onError, noteRetry} = useRetried(resetOn);
 	return (
 		<RenderErrorBoundary
 			resetOn={resetOn}
@@ -158,7 +191,8 @@ export function TranscriptRowBoundary({
 				return (
 					<TranscriptRowCrashed
 						kind={kind}
-						again={again}
+						needsReload={retried}
+						onReload={reload}
 						onRetry={() =>
 						{
 							noteRetry();

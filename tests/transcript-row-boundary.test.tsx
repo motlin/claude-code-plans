@@ -8,18 +8,16 @@ import {TranscriptRowBoundary} from "../src/components/transcript-row-boundary";
 import {Icon} from "../src/components/ui/icon";
 
 let consoleError: ReturnType<typeof vi.spyOn>;
-let now = 1000;
 
 beforeEach(() =>
 {
 	consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-	now = 1000;
-	vi.spyOn(performance, "now").mockImplementation(() => now);
 });
 
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
@@ -86,7 +84,6 @@ const screen =
 			name: string;
 		},
 	) => within(root).getByRole(role, options),
-	queryByRole: (role: string) => within(root).queryByRole(role),
 	getByTestId: (id: string) => within(root).getByTestId(id),
 };
 
@@ -212,11 +209,13 @@ describe("TranscriptRowBoundary", () =>
 		expect(screen.getByText("row body").tagName).toEqual("SPAN");
 	});
 
-	it("drops the button when a retry crashes again within 10 seconds", () =>
+	it("turns Try again into upstream's Reload stage when the retry crashes again", () =>
 	{
+		vi.useFakeTimers();
+		const reload = vi.fn<() => void>();
 		const error = crash("boom");
-		const {rerender} = mount(
-			<TranscriptRowBoundary kind="row" resetOn="a">
+		const {container, rerender} = mount(
+			<TranscriptRowBoundary kind="reply" resetOn="a" reload={reload}>
 				<Thrower error={error} />
 			</TranscriptRowBoundary>,
 		);
@@ -228,27 +227,43 @@ describe("TranscriptRowBoundary", () =>
 				},
 			),
 		);
-		expect(screen.queryByRole("button")).toBeNull();
-		expect(screen.getByText("Couldn’t load this.").tagName).toEqual("SPAN");
+		const expectReloadStage = () =>
+		{
+			const wrapper = container.querySelector("[data-transcript-row-crashed]");
+			expect(wrapper?.getAttribute("data-transcript-row-stage")).toEqual("reload");
+			const message = screen.getByText("Couldn’t load this. Reload the page to continue.");
+			expect(message.textContent).toEqual("Couldn’t load this. Reload the page to continue.");
+			const buttons = screen.getAllByRole("button");
+			expect(buttons.map((button) => button.textContent)).toEqual(["Reload"]);
+			expect(buttons[0]?.getAttribute("aria-describedby")).toEqual(message.id);
+			return buttons[0];
+		};
+		expectReloadStage();
 
-		now += 10_001;
+		// A crash that outlasts the 10 s window keeps the Reload stage.
+		act(() =>
+		{
+			vi.advanceTimersByTime(10_001);
+		});
+		const reloadButton = expectReloadStage();
+		if (reloadButton !== undefined) fireEvent.click(reloadButton);
+		expect(reload.mock.calls).toEqual([[]]);
+
+		// New row data returns to Try again with no stage.
 		rerender(
-			<TranscriptRowBoundary kind="row" resetOn="b">
+			<TranscriptRowBoundary kind="reply" resetOn="b" reload={reload}>
 				<Thrower error={error} />
 			</TranscriptRowBoundary>,
 		);
 		expect(
-			screen.getByRole(
-				"button",
-				{
-					name: "Try again",
-				},
-			).textContent,
-		).toEqual("Try again");
+			container.querySelector("[data-transcript-row-crashed]")?.hasAttribute("data-transcript-row-stage"),
+		).toEqual(false);
+		expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Try again"]);
 	});
 
-	it("keeps the button when the retry's crash comes after 10 seconds", () =>
+	it("keeps Try again when the retry's crash comes after 10 seconds", () =>
 	{
+		vi.useFakeTimers();
 		let fail = true;
 		const error = crash("boom");
 		function Later()
@@ -256,7 +271,7 @@ describe("TranscriptRowBoundary", () =>
 			if (fail) throw error;
 			return <span>row body</span>;
 		}
-		const {rerender} = mount(
+		const {container, rerender} = mount(
 			<TranscriptRowBoundary kind="row" resetOn="a">
 				<Later />
 			</TranscriptRowBoundary>,
@@ -270,7 +285,10 @@ describe("TranscriptRowBoundary", () =>
 				},
 			),
 		);
-		now += 10_001;
+		act(() =>
+		{
+			vi.advanceTimersByTime(10_001);
+		});
 		fail = true;
 		rerender(
 			<TranscriptRowBoundary kind="row" resetOn="a">
@@ -278,13 +296,9 @@ describe("TranscriptRowBoundary", () =>
 			</TranscriptRowBoundary>,
 		);
 		expect(
-			screen.getByRole(
-				"button",
-				{
-					name: "Try again",
-				},
-			).textContent,
-		).toEqual("Try again");
+			container.querySelector("[data-transcript-row-crashed]")?.hasAttribute("data-transcript-row-stage"),
+		).toEqual(false);
+		expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Try again"]);
 	});
 
 	it("returns focus to the row article after Try again", () =>
