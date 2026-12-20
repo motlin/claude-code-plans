@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {cleanup, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {SESSION_STICKY_HEADER_CLASS} from "../src/components/titlebar-classes";
+import {sessionStickyHeaderClass} from "../src/components/titlebar-classes";
 import {BashRenderer} from "../src/components/tool-renderers/bash-renderer";
 import {UsagePaceBand} from "../src/components/usage-pace-banner";
 
@@ -32,7 +32,7 @@ describe("upstream's measured dark surfaces and inks (wave 90)", () =>
 	{
 		expect(
 			{
-				titlebar: SESSION_STICKY_HEADER_CLASS.includes("dark:"),
+				titlebar: [false, true].some((panels) => sessionStickyHeaderClass(panels).includes("dark:")),
 				frame: source("src/components/app-frame.tsx").includes("dark:bg-surface-2"),
 				dock: source("src/components/session-page.tsx").includes("dark:before:to-surface-2"),
 				fade: source("src/components/transcript-history-loader.tsx").includes("dark:from-surface-2"),

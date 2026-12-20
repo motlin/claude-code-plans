@@ -64,7 +64,8 @@ import {sessionHasThinking} from "../lib/transcript-mode";
 import {SessionTitlebar} from "./session-titlebar";
 import {sessionTitlePending} from "../lib/session-stand-in-title";
 import {SessionAiTitleLine} from "./session-ai-title-line";
-import {SESSION_LIFTED_HEADER_CLASS, SESSION_STICKY_HEADER_CLASS} from "./titlebar-classes";
+import {sessionLiftedHeaderClass, sessionStickyHeaderClass} from "./titlebar-classes";
+import {useFizzyLake} from "../lib/fizzy-lake";
 import {LiftedHeader} from "./panes/wide-title-row";
 import {syncUnseenFromSummaries} from "../lib/unread-store";
 import
@@ -1150,6 +1151,7 @@ function SessionView({
 	const [generating, setGenerating] = useState(false);
 	const summaryMutation = useRequestSummary(sessionId);
 	const chromeHidden = settings.chromeHidden;
+	const panels = useFizzyLake("panels");
 	const setChromeHidden = useCallback(
 		(v: boolean) =>
 		{
@@ -2940,10 +2942,10 @@ function SessionView({
 												{!chromeHidden && (
 													<div
 														data-transcript-sticky-header
-														className={SESSION_STICKY_HEADER_CLASS}
+														className={sessionStickyHeaderClass(panels)}
 													>
 														{/* Upstream `xk`: under the wide title row the titlebar lifts over every top tile. */}
-														<LiftedHeader rowClassName={SESSION_LIFTED_HEADER_CLASS}>
+														<LiftedHeader rowClassName={sessionLiftedHeaderClass(panels)}>
 															<SessionTitlebar
 																sessionId={sessionId}
 																data={data}

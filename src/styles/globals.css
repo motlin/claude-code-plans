@@ -6014,12 +6014,13 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* Upstream's title row pe (shared-41 `uh`) is --titlebar-end-inset + --rail-row-end - .5rem, which in line mode is the
    chat panel's --rail-row-lane: the transcript's per-edge scrollbar lane (11px classic, 0 overlay), published on the
-   tile by useScrollGutterVar. Card mode and phone keep the header's own pe-4 sm:pe-3. */
+   tile by useScrollGutterVar. Card mode and phone keep the header's own 16px/12px. The header or, under panels, the
+   titlebar trail pads by --session-header-end (sessionStickyHeaderClass). */
 [data-tiles-viewport]
 	[data-session-tile]:is([data-chat-gutter-start], [data-chat-gutter-end])
 	[data-transcript-sticky-header]
 {
-	padding-inline-end: var(--rail-row-lane, 0px);
+	--session-header-end: var(--rail-row-lane, 0px);
 }
 
 [data-tiles-viewport] [data-session-tile] [data-transcript-sticky-header]::before

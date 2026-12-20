@@ -43,6 +43,7 @@ import {useSessionTitleShortcuts} from "./use-session-title-shortcuts";
 import {TitlebarHiddenCountContext} from "./titlebar-fold-context";
 import {useTitlebarFold} from "./use-titlebar-fold";
 import {useToast} from "./toast-context";
+import {SESSION_TRAIL_END_CLASS} from "./titlebar-classes";
 import
 {
 	ContextMenu,
@@ -780,7 +781,7 @@ export function SessionTitlebar({
 				</div>
 				<div
 					data-titlebar-trail=""
-					className={`relative ml-auto flex shrink-0 items-center gap-1 pl-6 text-secondary [[data-pane-overlay]_&]:me-[calc(-1*var(--epitaxy-overlay-titlebar-shift,0px))] ${panels ? CONTROL_ROW_CLASS : ""}`}
+					className={`relative ml-auto flex shrink-0 items-center gap-1 pl-6 text-secondary [[data-pane-overlay]_&]:me-[calc(-1*var(--epitaxy-overlay-titlebar-shift,0px))] ${panels ? `${CONTROL_ROW_CLASS} ${SESSION_TRAIL_END_CLASS}` : ""}`}
 				>
 					<TitlebarHiddenCountContext.Provider value={hiddenCount}>
 						{paneToggles}

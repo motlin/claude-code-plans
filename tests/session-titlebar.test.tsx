@@ -10,7 +10,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionTitlebar} from "../src/components/session-titlebar";
 import {sessionTitlePending} from "../src/lib/session-stand-in-title";
 import {ToastProvider} from "../src/components/toast";
-import {SESSION_STICKY_HEADER_CLASS, TITLEBAR_ICON_BUTTON_CLASS} from "../src/components/titlebar-classes";
+import
+{
+	sessionLiftedHeaderClass,
+	sessionStickyHeaderClass,
+	TITLEBAR_ICON_BUTTON_CLASS,
+} from "../src/components/titlebar-classes";
 import {useTitlebarHiddenCount} from "../src/components/titlebar-fold-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
@@ -640,7 +645,9 @@ describe("SessionTitlebar chrome", () =>
 				name: `${TITLE}, rename session`,
 			},
 		);
-		const headerClasses = SESSION_STICKY_HEADER_CLASS.split(" ");
+		const headerClasses = sessionStickyHeaderClass(false).split(" ");
+		const endPadding = (classes: string) =>
+			classes.split(" ").filter((name) => /^(sm:)?(pe-|\[--session-header-end:)/.test(name));
 
 		expect(
 			{
@@ -648,7 +655,11 @@ describe("SessionTitlebar chrome", () =>
 				repositoryPill: titlebar.querySelector("[data-origin-pill='repository']"),
 				headerBorder: headerClasses.filter((name) => /^border(-|$)/.test(name)),
 				headerBottomPadding: headerClasses.filter((name) => /^(pb|py|p)-/.test(name)),
-				headerEndPadding: headerClasses.filter((name) => /^(sm:)?pe-/.test(name)),
+				headerEndPadding: endPadding(sessionStickyHeaderClass(false)),
+				liftedEndPadding: endPadding(sessionLiftedHeaderClass(false)),
+				// Under panels the titlebar's trail takes the end clearance, so the toolbar and its hairline reach the column edge.
+				panelsHeaderEndPadding: endPadding(sessionStickyHeaderClass(true)),
+				panelsLiftedEndPadding: endPadding(sessionLiftedHeaderClass(true)),
 				// Upstream's title row pe in line mode is --rail-row-end, the transcript's per-edge scrollbar lane.
 				lineGutterEndPadding: ruleDeclarations(
 					readFileSync("src/styles/globals.css", "utf8").replace(/\s+/g, " "),
@@ -661,10 +672,21 @@ describe("SessionTitlebar chrome", () =>
 				repositoryPill: null,
 				headerBorder: [],
 				headerBottomPadding: [],
-				headerEndPadding: ["pe-4", "sm:pe-3"],
+				headerEndPadding: [
+					"[--session-header-end:1rem]",
+					"sm:[--session-header-end:0.75rem]",
+					"pe-[var(--session-header-end)]",
+				],
+				liftedEndPadding: [
+					"[--session-header-end:1rem]",
+					"sm:[--session-header-end:0.75rem]",
+					"pe-[var(--session-header-end)]",
+				],
+				panelsHeaderEndPadding: ["[--session-header-end:1rem]", "sm:[--session-header-end:0.75rem]"],
+				panelsLiftedEndPadding: ["[--session-header-end:1rem]", "sm:[--session-header-end:0.75rem]"],
 				lineGutterEndPadding:
 				{
-					"padding-inline-end": "var(--rail-row-lane, 0px)",
+					"--session-header-end": "var(--rail-row-lane, 0px)",
 				},
 			},
 		);
@@ -2162,9 +2184,19 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 		"pb-[calc(var(--cds-toolbar-pad-block,0.25rem)_-_var(--cds-toolbar-line,0px))]",
 	];
 
+	// The sticky header's end clearance, which the trail takes under panels.
+	const TRAIL_END = "pe-[var(--session-header-end,0px)]";
+
 	function has(element: Element, names: readonly string[])
 	{
 		return names.filter((name) => element.classList.contains(name));
+	}
+
+	function trailOf(titlebar: Element): Element
+	{
+		const trail = titlebar.querySelector("[data-titlebar-trail]");
+		if (trail === null) throw new Error("no titlebar trail");
+		return trail;
 	}
 
 	it("draws the inside divider with padded geometry under panels, without a fixed height", async () =>
@@ -2179,6 +2211,7 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 				look: has(titlebar, LOOK),
 				flush: titlebar.getAttribute("data-flush"),
 				fixedHeight: titlebar.classList.contains("h-8"),
+				trailEnd: has(trailOf(titlebar), [TRAIL_END]),
 			},
 		).toStrictEqual(
 			{
@@ -2188,6 +2221,7 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 				look: [],
 				flush: null,
 				fixedHeight: false,
+				trailEnd: [TRAIL_END],
 			},
 		);
 	});
@@ -2208,6 +2242,7 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 				look: has(titlebar, LOOK),
 				flush: titlebar.getAttribute("data-flush"),
 				fixedHeight: titlebar.classList.contains("h-8"),
+				trailEnd: has(trailOf(titlebar), [TRAIL_END]),
 			},
 		).toStrictEqual(
 			{
@@ -2216,6 +2251,7 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 				look: LOOK,
 				flush: "",
 				fixedHeight: false,
+				trailEnd: [],
 			},
 		);
 	});

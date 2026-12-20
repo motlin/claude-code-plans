@@ -7,9 +7,24 @@
 export const TITLEBAR_ICON_BUTTON_CLASS =
 	"flex size-[var(--cds-h-control)] shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] text-primary btn-squish stacks:[--btn-squish-paint:color_60ms_cubic-bezier(0.165,0.84,0.44,1)] hover:bg-fill-ghost-hover aria-pressed:bg-fill-ghost-selected aria-pressed:text-primary stacks:hover:bg-fill-button-ghost-hover stacks:aria-pressed:bg-fill-button-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
-/** Session chrome sits above its scrollport; sidebar clearance is relative to the tile inset. */
-export const SESSION_STICKY_HEADER_CLASS =
-	"relative z-10 shrink-0 bg-surface-2 pe-4 ps-[var(--tile-title-start,0px)] sm:pe-3";
+/**
+ * The session header's inline insets: sidebar clearance at the start, relative to the tile inset, and the end clearance
+ * as `--session-header-end` (16px, 12px from sm; line mode's per-edge scrollbar lane in globals.css). Without panels
+ * the header pads its own end. Under panels the titlebar's trail takes the clearance (`SESSION_TRAIL_END_CLASS`), like
+ * upstream's `pe-[var(--rail-row-end)]` row inside an unpadded `epitaxy-titlebar`, so the toolbar box and its hairline
+ * reach the column's end edge while the trail buttons stay put.
+ */
+export function sessionLiftedHeaderClass(panels: boolean): string
+{
+	const insets = "ps-[var(--tile-title-start,0px)] [--session-header-end:1rem] sm:[--session-header-end:0.75rem]";
+	return panels ? insets : `${insets} pe-[var(--session-header-end)]`;
+}
 
-/** The session titlebar lifted into the wide title row keeps the sticky header's inline insets. */
-export const SESSION_LIFTED_HEADER_CLASS = "pe-4 ps-[var(--tile-title-start,0px)] sm:pe-3";
+/** Session chrome sits above its scrollport with the lifted header's inline insets. */
+export function sessionStickyHeaderClass(panels: boolean): string
+{
+	return `relative z-10 shrink-0 bg-surface-2 ${sessionLiftedHeaderClass(panels)}`;
+}
+
+/** The titlebar trail's end clearance under panels; 0 outside a session header. */
+export const SESSION_TRAIL_END_CLASS = "pe-[var(--session-header-end,0px)]";
