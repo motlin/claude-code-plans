@@ -1,6 +1,7 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
 import {blockEnd, ruleStart} from "./css-rule";
+import {ruleDeclarations} from "./markdown-css";
 
 const css = readFileSync("src/styles/globals.css", "utf8");
 
@@ -20,19 +21,21 @@ describe(".text-link-inherit", () =>
 {
 	// Upstream's TextLink tailwind-merges the caller's className, so the peer row's `text-primary` beats `text-inherit`.
 	// Locally that only holds when the `color: inherit` rule sits below the utilities layer.
-	it("sets color: inherit inside @layer components so a caller's text-* utility wins", () =>
+	it("sets color: inherit and a 1px underline inside @layer components so a caller's text-* utility wins", () =>
 	{
 		const start = ruleStart(css, ".text-link-inherit");
-		const rule = css.slice(start, blockEnd(css, start) + 1);
+		const declarations = ruleDeclarations(css, ".text-link-inherit");
 
 		expect(
 			{
-				setsInherit: rule.includes("color: inherit;"),
+				color: declarations["color"],
+				thickness: declarations["text-decoration-thickness"],
 				layer: enclosingLayer(start),
 			},
 		).toEqual(
 			{
-				setsInherit: true,
+				color: "inherit",
+				thickness: "var(--_text-link-width, 1px)",
 				layer: "components",
 			},
 		);

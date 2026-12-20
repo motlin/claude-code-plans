@@ -75,6 +75,7 @@ describe("transcript link styles", () =>
 				color: "var(--upstream-accent)",
 				"text-decoration-line": "underline",
 				"text-decoration-color": "color-mix(in srgb, currentColor 40%, transparent)",
+				"text-decoration-thickness": "var(--_text-link-width, 1px)",
 				"text-underline-offset": "3px",
 				"border-radius": "2px",
 			},
