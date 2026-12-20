@@ -721,8 +721,7 @@ const POPOVER_GROUP =
 	root: "flex flex-col gap-0.5 mt-sm",
 	toggle: "flex items-center gap-1 text-footnote text-start",
 	leadSlot: "size-[10px] shrink-0 flex items-center justify-center",
-	// Upstream's `text-disabled`; local has no disabled ink token, so the muted ink stands in.
-	caret: "text-ink-muted transition-transform duration-fast motion-reduce:transition-none",
+	caret: "text-alpha-4 transition-transform duration-fast motion-reduce:transition-none",
 	label: "text-secondary flex-1",
 	count: "text-ink-muted shrink-0 tabular-nums w-[44px] text-end",
 	list: "flex flex-col gap-0.5",
