@@ -797,7 +797,7 @@ describe("transcript context menu with a text selection", () =>
 		vi.restoreAllMocks();
 	});
 
-	it("leads with Copy ⌘C and offers Attach selection as context ⇧⌘L", () =>
+	it("leads with Attach selection as context ⇧⌘L in its own group, then Copy ⌘C", () =>
 	{
 		const container = renderChat();
 		const paragraph = find(container, "strong", "details").parentElement;
@@ -812,24 +812,43 @@ describe("transcript context menu with a text selection", () =>
 				caps: item.querySelector('[data-cds="Shortcut"]')?.textContent,
 			};
 		};
+		const rows = menuRows(menu);
+		cleanup();
+		const again = renderChat();
+		const bubbleText = find(again, ".user-message-bubble p");
+		selectText(bubbleText, 6, 15);
+		const userRows = menuRows(openMenuOn(bubbleText));
 
 		expect(
 			{
-				rows: menuRows(menu),
+				rows,
+				userRows,
 				copy: keys("Copy"),
 				attach: keys("Attach selection as context"),
 			},
 		).toStrictEqual(
 			{
 				rows: [
+					"Attach selection as context",
+					"---",
 					"Copy",
 					"---",
 					"Copy message",
 					"Copy message as Markdown",
 					"---",
-					"Attach selection as context",
 					"Pin as chapter",
 					"---",
+					"Fork from here / Starts a new session, keeps this one",
+				],
+				userRows: [
+					"Attach selection as context",
+					"---",
+					"Copy",
+					"---",
+					"Copy message",
+					"Copy message as Markdown",
+					"---",
+					"Rewind to here / Takes this and what follows out of the conversation",
 					"Fork from here / Starts a new session, keeps this one",
 				],
 				copy:
@@ -885,7 +904,7 @@ describe("transcript context menu with a text selection", () =>
 		);
 	});
 
-	it("groups Copy with the code and link rows under one separator", () =>
+	it("groups Copy with the code and link rows under one separator, after the Attach group", () =>
 	{
 		const container = renderChat();
 		const code = find(container, "code", "npm test");
@@ -899,13 +918,21 @@ describe("transcript context menu with a text selection", () =>
 
 		expect(
 			{
-				code: codeRows.slice(0, 4),
-				link: linkRows.slice(0, 5),
+				code: codeRows.slice(0, 6),
+				link: linkRows.slice(0, 7),
 			},
 		).toStrictEqual(
 			{
-				code: ["Copy", "Copy code", "---", "Copy message"],
-				link: ["Copy", "Open in default browser", "Copy link", "---", "Copy message"],
+				code: ["Attach selection as context", "---", "Copy", "Copy code", "---", "Copy message"],
+				link: [
+					"Attach selection as context",
+					"---",
+					"Copy",
+					"Open in default browser",
+					"Copy link",
+					"---",
+					"Copy message",
+				],
 			},
 		);
 	});
@@ -1246,7 +1273,7 @@ describe("native context menu over a text selection (upstream PS/Qx)", () =>
 		);
 	});
 
-	it("keeps the custom menu, led by Copy, for a right press on prose selection, and leaves the selection alone", () =>
+	it("keeps the custom menu, led by Attach selection, for a right press on prose selection, and leaves the selection alone", () =>
 	{
 		const container = renderChat();
 		const strong = find(container, "strong", "details");
@@ -1272,7 +1299,7 @@ describe("native context menu over a text selection (upstream PS/Qx)", () =>
 		).toStrictEqual(
 			{
 				prevented: true,
-				first: "Copy",
+				first: "Attach selection as context",
 				selected: "Run",
 			},
 		);

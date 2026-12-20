@@ -583,6 +583,28 @@ function TranscriptMenuItems({
 	const excerpt = excerptOf(selectionText);
 	return (
 		<>
+			{excerpt !== "" && (
+				<>
+					{/* Upstream `fe`: the Attach selection row leads, in a group of its own. */}
+					<MenuItem
+						shortcut="shift+cmd+l"
+						onSelect={() =>
+						{
+							window.getSelection()?.removeAllRanges();
+							attachContext(
+								sessionId,
+								{
+									kind: "excerpt",
+									text: excerpt,
+								},
+							);
+						}}
+					>
+						Attach selection as context
+					</MenuItem>
+					<MenuSeparator />
+				</>
+			)}
 			{image !== null && <ImageMenuItems src={image.src} fileName={image.fileName} />}
 			{selectionText !== null && (
 				<MenuItem
@@ -649,38 +671,25 @@ function TranscriptMenuItems({
 			>
 				Copy message as Markdown
 			</MenuItem>
-			<MenuSeparator />
 			{excerpt === "" ? (
-				<MenuItem
-					onSelect={() =>
-						attachContext(
-							sessionId,
-							{
-								kind: "message",
-								text: markdown,
-							},
-						)
-					}
-				>
-					Attach message as context
-				</MenuItem>
+				<>
+					<MenuSeparator />
+					<MenuItem
+						onSelect={() =>
+							attachContext(
+								sessionId,
+								{
+									kind: "message",
+									text: markdown,
+								},
+							)
+						}
+					>
+						Attach message as context
+					</MenuItem>
+				</>
 			) : (
-				<MenuItem
-					shortcut="shift+cmd+l"
-					onSelect={() =>
-					{
-						window.getSelection()?.removeAllRanges();
-						attachContext(
-							sessionId,
-							{
-								kind: "excerpt",
-								text: excerpt,
-							},
-						);
-					}}
-				>
-					Attach selection as context
-				</MenuItem>
+				speaker === "assistant" && pin !== false && <MenuSeparator />
 			)}
 			{speaker === "assistant" ? (
 				<>
