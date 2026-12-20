@@ -22,7 +22,7 @@ import {X} from "lucide-react";
 import {useCodeThemeVars} from "../../hooks/use-code-theme-background";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {FIZZY_LAKE_PANELS} from "../../lib/fizzy-lake";
-import {codeSurfaceStyle} from "./code-surface";
+import {codeSurfaceStyle, paneGroundClass} from "./code-surface";
 import {PaneChromeHeader} from "./deferred-pane-status";
 import {PaneCornersContext} from "./pane-corners-context";
 import {PANE_CLOSE_CONTROL_CLASS, PANE_PLAIN_TITLE_CLASS, PaneHeaderRow} from "./pane-header-row";
@@ -1131,7 +1131,7 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 			aria-label={definition.title}
 			// Upstream's line-mode tiles are flat: no radius, no card shadow (measured at 386px and 1032px, 2026-10-30),
 			// and the in-flow expanded pane is flat too (cc43287c9, 2026-11-21).
-			className="relative isolate flex h-full min-w-0 flex-col bg-surface-2"
+			className={`relative isolate flex h-full min-w-0 flex-col ${paneGroundClass(kind)}`}
 			style={codeSurfaceStyle(kind, codeThemeVars)}
 		>
 			<PaneCornersContext value={corners}>
