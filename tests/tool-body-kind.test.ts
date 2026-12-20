@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import {prettyJson} from "../src/lib/pretty-json";
 import {classifyToolBody, isColumns, sniffMarkdown} from "../src/lib/tool-body-kind";
+import {splitRawJson} from "../src/lib/tool-raw-data";
 
 /** A fake GitHub-token-shaped value, built at runtime so no secret-shaped literal lands in the repo. */
 const FAKE_GH = `ghp_${"A".repeat(36)}`;
@@ -245,6 +246,52 @@ describe("classifyToolBody (upstream o_)", () =>
 					kind: "markdown",
 					text: "<cc-memory id='m'>**bold**</cc-memory>",
 				},
+			},
+		);
+	});
+});
+
+describe("splitRawJson (upstream JA)", () =>
+{
+	it("moves plain JSON into raw, keeps an error's message strings as the body, and leaves non-JSON alone", () =>
+	{
+		const errorJson = '{"ok":false,"error":"Not allowed here","code":"E1","detail":"Not allowed here"}';
+		expect(
+			{
+				plain: splitRawJson('{"calendars":[{"id":"a"}]}'),
+				error: splitRawJson(errorJson),
+				errorWithoutStrings: splitRawJson('{"ok":false,"code":7}'),
+				arrayMessages: splitRawJson('{"errors":["First problem","Second problem"]}'),
+				text: splitRawJson("plain"),
+			},
+		).toStrictEqual(
+			{
+				plain:
+				{
+					raw: '{\n  "calendars": [\n    {\n      "id": "a"\n    }\n  ]\n}',
+				},
+				error:
+				{
+					body:
+					{
+						kind: "text",
+						text: "Not allowed here",
+						columns: false,
+					},
+					raw: '{\n  "ok": false,\n  "error": "Not allowed here",\n  "code": "E1",\n  "detail": "Not allowed here"\n}',
+				},
+				errorWithoutStrings: {},
+				arrayMessages:
+				{
+					body:
+					{
+						kind: "text",
+						text: "First problem\nSecond problem",
+						columns: false,
+					},
+					raw: '{\n  "errors": [\n    "First problem",\n    "Second problem"\n  ]\n}',
+				},
+				text: {},
 			},
 		);
 	});

@@ -315,23 +315,42 @@ describe("KeyValueCard Input/Output sections (upstream qx / Xx / tS)", () =>
 
 describe("KeyValueCard body kinds (upstream aS / o_)", () =>
 {
-	it("tiles an MCP JSON result, prefers the transcript's full pretty JSON, and copies the pretty text", () =>
+	it("moves a generic tool's JSON result into a closed Raw data fold, using the transcript's full JSON (upstream Yn / sL)", () =>
 	{
 		const {container} = render(
 			<McpRenderer
 				toolCall={call(
-					"mcp__db__q",
+					"mcp__x__get",
 					{
 						x: "1",
 					},
 					{
-						result: '{"ok":true}',
+						result: '{"a":1}',
 					},
 				)}
 			/>,
 		);
-		const tile = container.querySelector(".epitaxy-code-card");
+		const before =
+		{
+			output: container.querySelector('[aria-label="Tool output"]'),
+			labels: [...container.querySelectorAll(".text-footnote[data-find-omitted]")].map((l) => l.textContent),
+			panel: container.querySelector('[aria-label="Raw data"]'),
+		};
 		const copy = copiedText();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Raw data",
+				},
+			),
+		);
+		const panel = container.querySelector('[role="group"][aria-label="Raw data"][dir="ltr"]');
+		const opened =
+		{
+			text: panel?.textContent,
+			codeSize: panel?.className.includes("epitaxy-code-size text-code"),
+		};
 		cleanup();
 		const cut = render(
 			<McpRenderer
@@ -345,17 +364,117 @@ describe("KeyValueCard body kinds (upstream aS / o_)", () =>
 				)}
 			/>,
 		).container;
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Raw data",
+				},
+			),
+		);
 		expect(
 			{
-				tile: tile?.textContent,
+				before,
 				copy,
-				cut: cut.querySelector(".epitaxy-code-card")?.textContent,
+				opened,
+				cut: cut.querySelector('[aria-label="Raw data"]')?.textContent,
+				cutTile: cut.querySelector(".epitaxy-code-card"),
+			},
+		).toStrictEqual(
+			{
+				before:
+				{
+					output: null,
+					labels: ["Input"],
+					panel: null,
+				},
+				copy: 'x: 1\n\n{\n  "a": 1\n}',
+				opened:
+				{
+					text: '{\n  "a": 1\n}',
+					codeSize: true,
+				},
+				cut: '{\n  "ok": true\n}',
+				cutTile: null,
+			},
+		);
+	});
+
+	it("keeps an error JSON's message as the Output body beside the Raw data fold, which also holds the told-Claude text", () =>
+	{
+		const {container} = render(
+			<McpRenderer
+				toolCall={call(
+					"mcp__x__get",
+					{
+						x: "1",
+					},
+					{
+						result: '{"ok":false,"error":"Not allowed here"}',
+						outputShape:
+						{
+							body: '{"ok":false,"error":"Not allowed here"}',
+							toldClaude: "told",
+						},
+					},
+				)}
+			/>,
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Raw data",
+				},
+			),
+		);
+		expect(
+			{
+				body: container.querySelector('[aria-label="Tool output"]')?.textContent,
+				raw: container.querySelector('[aria-label="Raw data"]')?.textContent,
+				details: screen.queryByRole(
+					"button",
+					{
+						name: "Details for Claude",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				body: "Not allowed here",
+				raw: '{\n  "ok": false,\n  "error": "Not allowed here"\n}\n\ntold',
+				details: null,
+			},
+		);
+	});
+
+	it("keeps browser_batch's JSON result as a code tile (exempt from the raw split)", () =>
+	{
+		const {container} = render(
+			<McpRenderer
+				toolCall={call(
+					"mcp__claude-in-chrome__browser_batch",
+					{},
+					{
+						result: '{"ok":true}',
+					},
+				)}
+			/>,
+		);
+		expect(
+			{
+				tile: container.querySelector(".epitaxy-code-card")?.textContent,
+				raw: screen.queryByRole(
+					"button",
+					{
+						name: "Raw data",
+					},
+				),
 			},
 		).toStrictEqual(
 			{
 				tile: '{\n  "ok": true\n}',
-				copy: 'x: 1\n\n{\n  "ok": true\n}',
-				cut: '{\n  "ok": true\n}',
+				raw: null,
 			},
 		);
 	});

@@ -98,15 +98,42 @@ function OutputNote({note}: {note: ToolOutputNote})
 	);
 }
 
+/** Upstream `un` with `printed`: the closed fold of text Claude saw, under its footnote trigger. */
+function DetailsFold({label, printed = false, children}: {label: string; printed?: boolean; children: string})
+{
+	return (
+		<Collapsible.Root data-find-omitted="">
+			<Collapsible.Trigger className={MUTED_FOOTNOTE}>{label}</Collapsible.Trigger>
+			<Collapsible.Panel>
+				{printed ? (
+					<div
+						{...TOOL_OUTPUT_REGION}
+						aria-label={label}
+						dir="ltr"
+						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] epitaxy-code-size text-code`}
+					>
+						{children}
+					</div>
+				) : (
+					<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP}>
+						<PlainText>{children}</PlainText>
+					</div>
+				)}
+			</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+}
+
 /**
- * Upstream `tS`: a generic tool's output section. "No output" or "Waiting for the result", the note, the body,
- * then the closed "Details for Claude" fold holding everything Claude was told; the label, note, status line
- * and fold are skipped by in-app Find. A label (only when an Input section sits above) adds the rule.
+ * Upstream `tS` (`N_` + `sL`): a generic tool's output section. "No output" or "Waiting for the result", the
+ * note and the body, then the closed fold of what Claude was told: "Raw data" (the split-off JSON, then the
+ * told-Claude text) after the section when the result was JSON, else "Details for Claude" inside it. The label,
+ * note, status line and fold are skipped by in-app Find. A label (only when an Input section sits above) adds the
+ * rule; a section whose JSON body moved wholly into Raw data draws no label.
  */
 export function ToolOutputSection({output, label}: {output: ResolvedToolOutput; label?: string | undefined})
 {
-	const {status, note, body, toldClaude} = output;
-	if (status === undefined && note === undefined && body === undefined && toldClaude === undefined) return null;
+	const {status, note, body, toldClaude, raw} = output;
 	if (status === "waiting")
 	{
 		return (
@@ -117,25 +144,32 @@ export function ToolOutputSection({output, label}: {output: ResolvedToolOutput; 
 			</LabelledSection>
 		);
 	}
+	const shown = status !== undefined || note !== undefined || body !== undefined;
+	if (!shown && toldClaude === undefined && raw === undefined) return null;
+	const fold =
+		raw === undefined ? (
+			toldClaude === undefined ? null : (
+				<DetailsFold label="Details for Claude">{toldClaude}</DetailsFold>
+			)
+		) : (
+			<DetailsFold label="Raw data" printed>
+				{[raw, toldClaude].filter(Boolean).join("\n\n")}
+			</DetailsFold>
+		);
+	if (!shown && raw !== undefined) return fold;
 	return (
-		<LabelledSection label={label} rule={label !== undefined}>
-			{status === "empty" && (
-				<div data-find-omitted="" className="text-muted-as-secondary">
-					No output
-				</div>
-			)}
-			{note !== undefined && <OutputNote note={note} />}
-			{body !== undefined && <ToolOutputBody body={body} />}
-			{toldClaude !== undefined && (
-				<Collapsible.Root data-find-omitted="">
-					<Collapsible.Trigger className={MUTED_FOOTNOTE}>Details for Claude</Collapsible.Trigger>
-					<Collapsible.Panel>
-						<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP}>
-							<PlainText>{toldClaude}</PlainText>
-						</div>
-					</Collapsible.Panel>
-				</Collapsible.Root>
-			)}
-		</LabelledSection>
+		<>
+			<LabelledSection label={label} rule={label !== undefined}>
+				{status === "empty" && (
+					<div data-find-omitted="" className="text-muted-as-secondary">
+						No output
+					</div>
+				)}
+				{note !== undefined && <OutputNote note={note} />}
+				{body !== undefined && <ToolOutputBody body={body} />}
+				{raw === undefined && fold}
+			</LabelledSection>
+			{raw !== undefined && fold}
+		</>
 	);
 }

@@ -25,6 +25,7 @@ import {LabelledSection, ToolOutputSection} from "./tool-output-section";
 import type {ClientToolCall} from "./types";
 import {allowsMarkdownBody} from "../../lib/tool-body-kind";
 import {resolveToolOutput, toolOutputCopyText} from "../../lib/tool-output-resolve";
+import {splitsRawData} from "../../lib/tool-raw-data";
 
 type AnsiPart = ReturnType<typeof parseAnsiCodes>[number];
 
@@ -798,6 +799,7 @@ export function KeyValueCard({
 	const outputShape = call?.outputShape;
 	const resultJson = call?.resultJson;
 	const allowMarkdown = call === undefined || allowsMarkdownBody(call.name);
+	const splitRaw = call !== undefined && splitsRawData(call.name);
 	const awaitingResult = useContext(ToolAwaitingResultContext);
 	const hasParams = params.length > 0;
 	const output = useMemo(() =>
@@ -822,9 +824,10 @@ export function KeyValueCard({
 			{
 				allowMarkdown,
 				json: resultJson,
+				splitRaw,
 			},
 		);
-	}, [failed, outputShape, shownResult, allowMarkdown, resultJson, awaitingResult, hasParams]);
+	}, [failed, outputShape, shownResult, allowMarkdown, resultJson, splitRaw, awaitingResult, hasParams]);
 
 	if (failed)
 	{
