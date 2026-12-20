@@ -353,7 +353,7 @@ describe("HookNoticeRow", () =>
 		const {container} = render(<HookNoticeRow notices={merged} verbose />);
 		expect(snapshot(container).body?.lines.map((line) => line.text)).toStrictEqual([
 			"Recap: x",
-			"All background agents stopped",
+			"All background subagents stopped",
 			"Saved 2 memories · 1 team memory",
 		]);
 	});

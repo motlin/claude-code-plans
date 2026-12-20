@@ -65,7 +65,7 @@ describe("hookNoticeText", () =>
 		]).toStrictEqual([
 			"plain text",
 			"Recap: x",
-			"All background agents stopped",
+			"All background subagents stopped",
 			"Saved 3 memories",
 			"Saved 1 memory",
 			"Saved 2 memories · 1 team memory",

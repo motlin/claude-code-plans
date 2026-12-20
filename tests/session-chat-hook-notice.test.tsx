@@ -250,7 +250,7 @@ describe("SessionChat hook notices after a tool run", () =>
 		).toStrictEqual(
 			{
 				className: "flex flex-col gap-1 ps-p6 comfortable:ps-p8",
-				text: "All background agents stopped",
+				text: "All background subagents stopped",
 			},
 		);
 	});
@@ -423,7 +423,7 @@ describe("SessionChat agents_killed specimen sequences", () =>
 			{
 				rows: 1,
 				label: "2 Claude Code notices",
-				body: ["Recap: x", "All background agents stopped"],
+				body: ["Recap: x", "All background subagents stopped"],
 			},
 		);
 	});

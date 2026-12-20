@@ -19,7 +19,7 @@ export function hookNoticeText(message: HookNoticeMessage): string
 		case "away_summary":
 			return `Recap: ${message.recap}`;
 		case "agents_killed":
-			return "All background agents stopped";
+			return "All background subagents stopped";
 		case "memory_saved":
 		{
 			const parts: string[] = [];

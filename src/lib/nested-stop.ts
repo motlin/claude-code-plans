@@ -44,7 +44,7 @@ export function nestedStopLabels(count: number): NestedStopLabels
 }
 
 /**
- * The id of the transcript's newest `agents_killed` record (the CLI's "All background agents stopped"),
+ * The id of the transcript's newest `agents_killed` record (the CLI's "All background subagents stopped"),
  * or null when there is none: a new id after a stop is the CLI confirming it.
  */
 export function latestAgentsKilledId(records: readonly unknown[]): string | null
