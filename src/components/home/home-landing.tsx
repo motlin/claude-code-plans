@@ -1,5 +1,6 @@
 import type {ReactNode} from "react";
 
+import {TileHost} from "../panes/tile-host";
 import {HomeLaunchFolderProvider} from "./launch-folder-provider";
 import {HomePage} from "./home-page";
 import {HomeStartCard} from "./start-card";
@@ -9,7 +10,8 @@ import {useHomeNextSteps} from "./use-home-next-steps";
 /**
  * The home page body: upstream's start card (Recent folders and Next steps) alone between the
  * "New session" titlebar and the docked composer, which share one launch folder. Like upstream, the
- * env card is centred above the composer and Next steps hides when it doesn't fit.
+ * env card is centred above the composer and Next steps hides when it doesn't fit. Upstream's bare /code renders
+ * the draft as the lone chat tile of the session tiles host, so this does too: no panes, no saved layout.
  */
 export function HomeLanding({
 	dock,
@@ -20,7 +22,9 @@ export function HomeLanding({
 {
 	return (
 		<HomeLaunchFolderProvider>
-			<HomeLandingBody dock={dock} />
+			<TileHost sessionId={null} wideTitleRow={null}>
+				<HomeLandingBody dock={dock} />
+			</TileHost>
 		</HomeLaunchFolderProvider>
 	);
 }

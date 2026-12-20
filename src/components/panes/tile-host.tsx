@@ -205,6 +205,8 @@ interface DrawnOverlay
 
 interface InternalHost
 {
+	/** The new-session home (no session): the lone chat tile keeps the home's own spacing, without the shell inset. */
+	draft: boolean;
 	definitions: ReadonlyMap<PaneKind, PaneDefinition>;
 	layout: PaneLayoutState;
 	update: (fn: LayoutUpdate) => void;
@@ -377,25 +379,26 @@ function structureKey(node: LayoutNode): string
 	return node.kind === "tile" ? node.tileId : `${node.direction}(${node.children.map(structureKey).join(",")})`;
 }
 
+/** A null session id is the new-session draft: it keeps the default chat-only layout and never saves it. */
 function usePersistedLayout(
-	sessionId: string,
+	sessionId: string | null,
 	definitions: ReadonlyMap<PaneKind, PaneDefinition>,
 ): [PaneLayoutState, (fn: LayoutUpdate) => void, boolean]
 {
 	const [entry, setEntry] = useState<
 	{
-		sessionId: string | null;
+		sessionId: string | null | undefined;
 		layout: PaneLayoutState;
 	}>(() => (
 	{
-		sessionId: null,
+		sessionId: undefined,
 		layout: defaultPaneLayout(),
 	}));
 	const loadedRef = useRef<PaneLayoutState | null>(null);
 
 	useEffect(() =>
 	{
-		const layout = loadPaneLayout(sessionId);
+		const layout = sessionId === null ? defaultPaneLayout() : loadPaneLayout(sessionId);
 		loadedRef.current = layout;
 		setEntry(
 			{
@@ -407,7 +410,7 @@ function usePersistedLayout(
 
 	useEffect(() =>
 	{
-		if (entry.sessionId === null || entry.layout === loadedRef.current) return;
+		if (entry.sessionId === undefined || entry.sessionId === null || entry.layout === loadedRef.current) return;
 		savePaneLayout(entry.sessionId, entry.layout);
 	}, [entry]);
 
@@ -1444,7 +1447,7 @@ function NodeView({
 						:
 							{
 								[anchor]: 0,
-								padding: chatShellPadding(gutters),
+								padding: host.draft ? 0 : chatShellPadding(gutters),
 								"--tile-overflow-min": `${CHAT_OVERFLOW_MIN_PX}px`,
 								...reserve,
 							}
@@ -1876,7 +1879,8 @@ export function TileHost({
 	wideTitleRow = WIDE_TITLE_ROW,
 	children,
 }: {
-	sessionId: string;
+	/** Null for the new-session home, which upstream's bare /code also renders as the lone chat tile. */
+	sessionId: string | null;
 	onExpandWithoutPane?: () => void;
 	requestedPane?: PaneKind | undefined;
 	onRequestedPaneHandled?: (() => void) | undefined;
@@ -2184,6 +2188,7 @@ export function TileHost({
 	const internal = useMemo<InternalHost>(
 		() => (
 		{
+			draft: sessionId === null,
 			definitions,
 			layout,
 			update,
@@ -2213,6 +2218,7 @@ export function TileHost({
 			collapse,
 		}),
 		[
+			sessionId,
 			definitions,
 			layout,
 			update,

@@ -200,7 +200,8 @@ describe("HomeLanding", () =>
 				initial: "C",
 			},
 		);
-		await renderLanding(queryClient);
+		// The composer editor stands in as the dock (upstream's draft composer, a chat tile focus target).
+		await renderLanding(queryClient, <textarea aria-label="Prompt" data-tile-focus-target="" />);
 
 		const nextSteps = await screen.findByRole(
 			"list",
@@ -209,8 +210,35 @@ describe("HomeLanding", () =>
 			},
 		);
 		const body = document.querySelector("[data-home-action-center]");
+		const viewports = document.querySelectorAll("[data-tiles-viewport]");
+		const chatHost = viewports[0]?.querySelector(
+			'.tiles-shell[data-tile-overflow-anchor] > [data-tile-host="chat"][style="display:contents"]',
+		);
 		expect(
 			{
+				// Upstream's bare /code: the draft composer is the lone chat tile of the same tiles host as a session.
+				viewports: viewports.length,
+				tileHosts: [...document.querySelectorAll("[data-tile-host]")].map((host) =>
+					host.getAttribute("data-tile-host"),
+				),
+				// The home keeps its own spacing: the draft's shell adds none of the session chat's line-mode inset.
+				shellPadding: chatHost?.parentElement?.style.padding,
+				promptInChatTile: chatHost?.contains(
+					screen.getByRole(
+						"textbox",
+						{
+							name: "Prompt",
+						},
+					),
+				),
+				headingInChatTile: chatHost?.contains(
+					screen.getByRole(
+						"heading",
+						{
+							level: 1,
+						},
+					),
+				),
 				title: screen.getByRole(
 					"heading",
 					{
@@ -243,6 +271,11 @@ describe("HomeLanding", () =>
 			},
 		).toStrictEqual(
 			{
+				viewports: 1,
+				tileHosts: ["chat"],
+				shellPadding: "0px",
+				promptInChatTile: true,
+				headingInChatTile: true,
 				title: "New session",
 				// Only the waiting session: a session's PR no longer makes a row (PR rows come from the launch folder).
 				nextSteps: 1,
