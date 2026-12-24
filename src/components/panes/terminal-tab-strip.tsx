@@ -63,7 +63,8 @@ export function TerminalCloseItems({
  * The Terminal pane's tab strip in its own tile (in the side panel the pane publishes its tabs instead): Claude pinned first (not closable, not
  * movable) and the Shell tabs after it. Every tab has upstream's menu on
  * right-click (Rename terminal / Close terminal / Close other terminals, only
- * the last on Claude); Delete or Backspace closes the focused Shell tab and
+ * the last on Claude). Double-clicking the selected Shell tab renames it.
+ * Delete or Backspace closes the focused Shell tab and
  * Control+Shift+Left/Right moves it. When the tabs overflow the strip,
  * "More terminals" lists them all.
  */
@@ -95,6 +96,9 @@ export function TerminalTabStrip({
 	// Like useRenameAfterMenuClose: the closing menu must not hand focus back (to the terminal, say) once the rename
 	// input has taken it. Base UI may ask after the close completed, so this lasts until a menu next opens.
 	const keepFocus = useRef(false);
+	const pointerType = useRef("");
+	/** The tab a double-click would rename: a Shell tab already selected when a press other than a touch began on it. */
+	const renamesOnDoubleClick = useRef<string | null>(null);
 	const tabCount = tabs.length + (showClaude ? 1 : 0);
 
 	const tabElement = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`);
@@ -184,9 +188,29 @@ export function TerminalTabStrip({
 			aria-selected={active === id}
 			aria-controls={`terminal-pane-${id}`}
 			aria-describedby={shell ? SHELL_TAB_HINT_ID : undefined}
+			onPointerDown={(event) =>
+			{
+				pointerType.current = event.pointerType;
+			}}
+			onMouseDown={(event) =>
+			{
+				// The second press of a double-click finds the tab selected by the first.
+				if (event.detail >= 2) return;
+				const renames = shell && active === id && pointerType.current !== "touch";
+				renamesOnDoubleClick.current = renames ? id : null;
+			}}
 			onClick={() =>
 			{
 				onActivate(id);
+			}}
+			onDoubleClick={() =>
+			{
+				if (renamesOnDoubleClick.current !== id) return;
+				// The clicks focus the terminal in the next frame, which would blur a field opened before it.
+				requestAnimationFrame(() =>
+				{
+					startRename(id);
+				});
 			}}
 			onKeyDown={(event) =>
 			{

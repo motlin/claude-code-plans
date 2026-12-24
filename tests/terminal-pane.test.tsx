@@ -1828,7 +1828,7 @@ describe("Shell tabs", () =>
 		);
 	});
 
-	it("renames a tab inside its own chrome from its own name, saves only a change, brings the title back on a blank, and hands focus to the selected terminal", async () =>
+	it("renames a tab inside its own chrome from its own name, saves only a change, brings the title back on a blank, hands focus to the selected terminal, and opens on a double-click of the selected tab", async () =>
 	{
 		await openWithShells(["pty-alice-1"]);
 		const openRename = async (name: string) =>
@@ -1973,6 +1973,56 @@ describe("Shell tabs", () =>
 			focused: document.activeElement?.getAttribute("aria-label"),
 		};
 
+		// The whole gesture, whose clicks also ask for focus in the terminal; what it leaves selected and focused.
+		const doubleClick = async (name: string, pointerType: "mouse" | "touch") =>
+		{
+			const tab = screen.getByRole(
+				"tab",
+				{
+					name,
+				},
+			);
+			for (const detail of [1, 2])
+			{
+				fireEvent.pointerDown(
+					tab,
+					{
+						pointerType,
+					},
+				);
+				fireEvent.mouseDown(
+					tab,
+					{
+						detail,
+					},
+				);
+				fireEvent.click(
+					tab,
+					{
+						detail,
+					},
+				);
+			}
+			fireEvent.doubleClick(
+				tab,
+				{
+					detail: 2,
+				},
+			);
+			await nextFrame();
+			return {
+				selected: tabs().find((shown) => shown.selected === "true")?.name,
+				focused: document.activeElement?.getAttribute("aria-label"),
+			};
+		};
+		const doubleClicked =
+		{
+			claude: await doubleClick("Claude", "mouse"),
+			unselected: await doubleClick("build", "mouse"),
+			touch: await doubleClick("build", "touch"),
+			selected: await doubleClick("build", "mouse"),
+		};
+
 		expect(
 			{
 				unnamedValue,
@@ -1989,6 +2039,7 @@ describe("Shell tabs", () =>
 				focusAfterEscape,
 				focusAfterEnterOnUnselected,
 				afterBlur,
+				doubleClicked,
 			},
 		).toStrictEqual(
 			{
@@ -2053,6 +2104,30 @@ describe("Shell tabs", () =>
 				{
 					name: "build",
 					focused: "New terminal",
+				},
+				doubleClicked:
+				{
+					claude:
+					{
+						selected: "Claude",
+						focused: "Claude terminal",
+					},
+					unselected:
+					{
+						selected: "build",
+						focused: "build terminal",
+					},
+					touch:
+					{
+						selected: "build",
+						focused: "build terminal",
+					},
+					// The tab is its rename field now.
+					selected:
+					{
+						selected: undefined,
+						focused: "Rename terminal",
+					},
 				},
 			},
 		);
