@@ -31,6 +31,7 @@ import {approvalsQueryOptions} from "../../lib/api/approvals";
 import {blockedDetail} from "../../lib/blocked-detail";
 import {metaStatus, sessionMetaLine, sessionMetaMessage, type SessionMetaLine} from "../../lib/session-meta-line";
 import {MetaLine} from "./meta-line";
+import {FailedTitlesMark} from "./failed-titles-mark";
 import {sessionRowIconKind, type SessionStateKind} from "../../lib/session-state";
 import {hasUnseenWork, subscribeUnseenWork} from "../../lib/unread-store";
 import type {GroupAppearance} from "../../lib/group-appearance";
@@ -221,16 +222,36 @@ function sectionNewSessionButton(
  */
 const BADGE_KIND_RANK: readonly SessionStateKind[] = ["awaiting", "error", "ready", "running"];
 
+/** The state a row's own icon shows. */
+function rowStateKind({session}: SidebarSessionRow, showPrStatus: boolean): SessionStateKind
+{
+	return sessionRowIconKind(
+		{
+			bucket: session.bucket,
+			unseen: hasUnseenWork(session.id),
+			serverUnseen: session.unseen,
+			unseenError: session.unseenError === true,
+			prStatus: session.prStatus,
+			showPrStatus,
+		},
+	);
+}
+
 /**
  * The most urgent status among a collapsed section's hidden rows (nested family members included,
- * the open rows it still shows left out), or null when every hidden row is settled and read.
+ * the open rows it still shows left out), or null when every hidden row is settled and read. An error
+ * comes with the failed rows' titles in row order, null for an untitled one (upstream `iL`/`uX`).
  * Re-derived when the unread store changes.
  */
-function useCollapsedBadgeKind(
+function useCollapsedBadge(
 	group: SessionGroup<SidebarSessionRow>,
 	collapsed: boolean,
 	openKeys: readonly string[],
-): SessionStateKind | null
+):
+{
+	kind: SessionStateKind | null;
+	failedTitles: (string | null)[];
+}
 {
 	const {settings} = useSettings();
 	const showPrStatus = settings.sessionListPrefs.showPrStatus;
@@ -241,23 +262,22 @@ function useCollapsedBadgeKind(
 		for (const row of allRows(group))
 		{
 			if (openKeys.includes(row.sessionId)) continue;
-			const {session} = row;
-			const kind = sessionRowIconKind(
-				{
-					bucket: session.bucket,
-					unseen: hasUnseenWork(session.id),
-					serverUnseen: session.unseen,
-					unseenError: session.unseenError === true,
-					prStatus: session.prStatus,
-					showPrStatus,
-				},
-			);
-			const rank = BADGE_KIND_RANK.indexOf(kind);
+			const rank = BADGE_KIND_RANK.indexOf(rowStateKind(row, showPrStatus));
 			if (rank !== -1 && rank < best) best = rank;
 		}
 		return BADGE_KIND_RANK[best] ?? null;
 	}, [collapsed, group, openKeys, showPrStatus]);
-	return useSyncExternalStore(subscribeUnseenWork, getSnapshot, getSnapshot);
+	const kind = useSyncExternalStore(subscribeUnseenWork, getSnapshot, getSnapshot);
+	const failedTitles =
+		kind === "error"
+			? allRows(group)
+					.filter((row) => !openKeys.includes(row.sessionId) && rowStateKind(row, showPrStatus) === "error")
+					.map(({session}) => (session.titleIsStandIn === true ? null : session.title))
+			: [];
+	return {
+		kind,
+		failedTitles,
+	};
 }
 
 /** Upstream's held Show less reason (`rr`), shown in its tooltip and describing the button. */
@@ -408,7 +428,7 @@ export function GroupSection({
 					: [];
 			});
 	const openRows = openFamilies.flatMap(({row, members}) => [row, ...members]);
-	const badgeKind = useCollapsedBadgeKind(group, !expanded, openKeys);
+	const {kind: badgeKind, failedTitles} = useCollapsedBadge(group, !expanded, openKeys);
 	useOpenRowAutoExpand(
 		{
 			groupBy,
@@ -479,16 +499,20 @@ export function GroupSection({
 				/>
 				{badgeKind !== null && (
 					<span data-group-badge className="-my-1 ms-auto flex size-6 shrink-0 items-center justify-center">
-						<SessionStateIcon
-							kind={badgeKind}
-							live={false}
-							{...(badgeKind === "ready"
-								?
-									{
-										label: "Unread response",
-									}
-								: {})}
-						/>
+						{badgeKind === "error" ? (
+							<FailedTitlesMark titles={failedTitles} />
+						) : (
+							<SessionStateIcon
+								kind={badgeKind}
+								live={false}
+								{...(badgeKind === "ready"
+									?
+										{
+											label: "Unread response",
+										}
+									: {})}
+							/>
+						)}
 					</span>
 				)}
 			</button>

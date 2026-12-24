@@ -22,7 +22,8 @@ import {Pulse} from "./ui/pulse";
 import {Tooltip} from "./ui/tooltip";
 import {ROW_MARK_TOOLTIP_DELAY_MS} from "./ui/tooltip-classes";
 
-const DOT_WRAPPER = "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center";
+/** The box every session state glyph is centred in. */
+export const STATE_ICON_CLASS = "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center";
 
 /** Upstream `Xs` PR glyphs, with the nearest lucide icon where upstream's has none (queued). */
 const PR_GLYPH_ICONS =
@@ -110,11 +111,21 @@ export function StatusPulse({kind}: {kind: keyof typeof STATUS_PULSE_COLORS})
 	);
 }
 
+/** Upstream's `U7` 16px Warning triangle for an error, in muted ink as its sO draws it inside the code sidebar. */
+export function ErrorGlyph()
+{
+	return (
+		<TriangleAlert
+			aria-hidden="true"
+			size={16}
+			className="shrink-0 text-[color:var(--muted-as-secondary,var(--cds-text-muted))]"
+		/>
+	);
+}
+
 /**
  * Upstream claude.ai/code session row icon: a 6px cds Pulse for awaiting and ready, a blinking
- * muted one while running, upstream's `U7`
- * 16px Warning triangle for an error (muted ink, as upstream's sO inside the code sidebar), and a
- * hollow ring for idle. A PR never takes this
+ * muted one while running, an `ErrorGlyph` for an error, and a hollow ring for idle. A PR never takes this
  * slot; it draws as a `PrTailGlyph`.
  */
 export function SessionStateIcon({
@@ -142,7 +153,7 @@ export function SessionStateIcon({
 	if (kind === "idle")
 	{
 		return (
-			<span role="img" aria-label={ariaLabel} className={DOT_WRAPPER} {...describedByProps}>
+			<span role="img" aria-label={ariaLabel} className={STATE_ICON_CLASS} {...describedByProps}>
 				<span
 					aria-hidden="true"
 					className="block size-[6px] rounded-full border border-current text-ink-muted opacity-50"
@@ -152,16 +163,8 @@ export function SessionStateIcon({
 	}
 
 	return (
-		<span role={live ? "status" : "img"} aria-label={ariaLabel} className={DOT_WRAPPER} {...describedByProps}>
-			{kind === "error" ? (
-				<TriangleAlert
-					aria-hidden="true"
-					size={16}
-					className="shrink-0 text-[color:var(--muted-as-secondary,var(--cds-text-muted))]"
-				/>
-			) : (
-				<StatusPulse kind={kind} />
-			)}
+		<span role={live ? "status" : "img"} aria-label={ariaLabel} className={STATE_ICON_CLASS} {...describedByProps}>
+			{kind === "error" ? <ErrorGlyph /> : <StatusPulse kind={kind} />}
 		</span>
 	);
 }

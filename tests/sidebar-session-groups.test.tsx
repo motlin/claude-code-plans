@@ -38,6 +38,7 @@ import
 	settlePendingLaunch,
 } from "../src/lib/pending-launch-store";
 import {PIN_STORAGE_KEY} from "../src/lib/pin-store";
+import {assign, createGroup} from "../src/lib/session-group-store";
 import {readProjectOrder} from "../src/lib/project-order-store";
 import {readFileSync} from "node:fs";
 import {rowTitle} from "./sidebar-row-title";
@@ -750,9 +751,37 @@ describe("sidebar SessionGroups", () =>
 	});
 
 	// Upstream `SH`/`sP`: a collapsed header is `data-rowless` and carries `[data-group-badge]` with the most urgent hidden state.
-	it("badges a collapsed header with its hidden rows' most urgent state and marks it rowless", async () =>
+	it("badges a collapsed header with its hidden rows' most urgent state, naming failed sessions, and marks it rowless", async () =>
 	{
+		const failed = (id: string, title: string, minutesAgo: number, titleIsStandIn = false) => (
+		{
+			...session(id, title, "blocked", minutesAgo),
+			unseenError: true,
+			...(titleIsStandIn
+				?
+					{
+						titleIsStandIn: true,
+					}
+				: {}),
+		});
+		const sections =
+		{
+			one: [failed("one-1", "Fix login", 10)],
+			three: [
+				failed("three-1", "folder-a", 11, true),
+				failed("three-2", "Fix login", 12),
+				failed("three-3", "Fix logout", 13),
+			],
+			untitled: [failed("untitled-1", "folder-b", 14, true), failed("untitled-2", "folder-c", 15, true)],
+			awaiting: [failed("awaiting-1", "Fix login", 16), session("awaiting-2", "Blocked one", "blocked", 17)],
+		};
+		for (const [name, members] of Object.entries(sections))
+		{
+			const {id} = createGroup(name);
+			for (const member of members) assign(member.id, id);
+		}
 		const rows = [
+			...Object.values(sections).flat(),
 			session("d1", "Done read", "done", 5),
 			{
 				...session("d2", "Done unread", "done", 6),
@@ -840,6 +869,73 @@ describe("sidebar SessionGroups", () =>
 				},
 			},
 		);
+
+		const customBadge = (name: string) =>
+		{
+			const toggle = screen.getByRole(
+				"button",
+				{
+					name: new RegExp(`^${name}`),
+					expanded: true,
+				},
+			);
+			fireEvent.click(toggle);
+			const mark = toggle.querySelector("[data-group-badge] [role=img]");
+			return {
+				names: toggle.querySelector("[data-group-badge] > [data-names-failed]")?.getAttribute("class") ?? null,
+				direct: mark?.parentElement?.hasAttribute("data-names-failed"),
+				class: mark?.getAttribute("class"),
+				label: mark?.getAttribute("aria-label"),
+			};
+		};
+		const failedMark = (label: string) => (
+		{
+			names: "flex",
+			direct: true,
+			class: "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center size-6",
+			label,
+		});
+		expect(Object.fromEntries(Object.keys(sections).map((name) => [name, customBadge(name)]))).toStrictEqual(
+			{
+				one: failedMark("“Fix login” failed"),
+				three: failedMark("3 failed, including “Fix login”"),
+				untitled: failedMark("2 failed, including “Untitled”"),
+				awaiting:
+				{
+					names: null,
+					direct: false,
+					class: "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center",
+					label: "Awaiting input",
+				},
+			},
+		);
+
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
+		const mark = screen.getByRole(
+			"img",
+			{
+				name: "“Fix login” failed",
+			},
+		);
+		const tooltipAfter = (ms: number) =>
+		{
+			act(() =>
+			{
+				vi.advanceTimersByTime(ms);
+			});
+			return screen.queryByRole("tooltip")?.textContent ?? null;
+		};
+		fireEvent.pointerEnter(mark);
+		const early = tooltipAfter(499);
+		const open = tooltipAfter(1);
+		fireEvent.pointerLeave(mark);
+		const left = tooltipAfter(0);
+		vi.useRealTimers();
+		expect([early, open, left]).toStrictEqual([null, "“Fix login” failed", null]);
 	});
 
 	it("marks a section data-hover-within while any of its rows is hovered, one section at a time, even with fizzy-lake parts off", async () =>
@@ -2573,7 +2669,7 @@ describe("sidebar SessionGroups", () =>
 					mark: "Something went wrong",
 					attention: null,
 				},
-				badge: ["Something went wrong"],
+				badge: ["“Failed one” failed"],
 				acked:
 				{
 					blocked: [],

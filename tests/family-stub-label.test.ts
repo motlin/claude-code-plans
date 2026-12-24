@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 
 import {familyStubLabel, familyStubTally} from "../src/components/sidebar/family-stub-label";
+import {failedTitlesLabel} from "../src/lib/failed-titles-label";
 import type {SessionBucket} from "../src/lib/session-state";
 
 function row(
@@ -148,6 +149,19 @@ describe("family stub label", () =>
 				ariaLabel: "Show 3 nested sessions, 1 needs input, 1 failed",
 			},
 			"2 need input",
+		]);
+	});
+});
+
+describe("failed titles label", () =>
+{
+	it("names the first titled failure and counts them all", () =>
+	{
+		expect([[], ["A"], [null, "B", null], [null]].map((titles) => failedTitlesLabel(titles))).toStrictEqual([
+			"Something went wrong",
+			"“A” failed",
+			"3 failed, including “B”",
+			"“Untitled” failed",
 		]);
 	});
 });
