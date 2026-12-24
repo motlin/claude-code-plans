@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {readFileSync} from "node:fs";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
@@ -744,6 +745,16 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		};
 	}
 
+	/** The scroll-margin-top of each globals.css rule that matches `element`. jsdom can't compute `lh`, so as written. */
+	const landingRoom = (element: Element) =>
+		[
+			...readFileSync("src/styles/globals.css", "utf8")
+				.replaceAll(/\/\*[\s\S]*?\*\//g, "")
+				.matchAll(/([^{};]+)\{[^{}]*?\bscroll-margin-top:\s*([^;}]+)/g),
+		]
+			.filter(([, selector]) => element.matches(selector!.trim()))
+			.map(([, , value]) => value);
+
 	/** An element's own tag, without what is inside it. */
 	const shell = (element: Element) => element.outerHTML.replace(element.innerHTML, "");
 	const SHOWN =
@@ -864,11 +875,17 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		);
 	});
 
-	it("keeps no copy on touch, and stays out of the way of an approval card, Find and keyboard focus", () =>
+	it("keeps no copy or landing room on touch, and stays out of the way of an approval card, Find and keyboard focus", () =>
 	{
 		const {scroller, scroll} = renderPinned();
+		const article = document.createElement("div");
+		article.setAttribute("role", "article");
+		scroller.append(article);
+		const landingUnderCopy = landingRoom(article);
 		touch = true;
 		const onTouch = scroll();
+		// None here leaves the feed's own scroll margin, a layered utility, in charge.
+		const landingOnTouch = landingRoom(article);
 		touch = false;
 
 		const card = document.createElement("div");
@@ -901,7 +918,9 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 
 		expect(
 			{
+				landingUnderCopy,
 				onTouch,
+				landingOnTouch,
 				underCard,
 				finding,
 				found,
@@ -910,11 +929,13 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 			},
 		).toStrictEqual(
 			{
+				landingUnderCopy: ["calc(3lh + 2 * var(--cds-pad-md) + 48px)"],
 				onTouch:
 				{
 					...HIDDEN,
 					room: "0",
 				},
+				landingOnTouch: [],
 				underCard: HIDDEN,
 				finding: HIDDEN,
 				found: SHOWN,
