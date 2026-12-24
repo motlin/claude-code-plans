@@ -129,10 +129,11 @@ export interface ContrastCell
 
 /**
  * The slice of ghostty-web's `CanvasRenderer` the floor wraps. `palette`
- * (the theme's 16 ANSI colours), `frameCursor` and `isInSelection` are
- * private in ghostty-web's types, so they are optional here: without them
- * bold stays the normal colour, text under the cursor keeps the accent and
- * selected text follows the theme.
+ * (the theme's 16 ANSI colours), `frameCursor`, `isInSelection` and the
+ * cursor pass (`renderCursor`, `cell`, `devicePixelRatio`) are private in
+ * ghostty-web's types, so they are optional here: without them bold stays
+ * the normal colour, text under the cursor keeps the accent, selected text
+ * follows the theme and the unfocused outline keeps ghostty's thickness.
  */
 export interface ContrastRenderer
 {
@@ -148,11 +149,25 @@ export interface ContrastRenderer
 	{
 		fill: string;
 	} | null;
+	devicePixelRatio?: number;
+	/** The measured cell, in device pixels. */
+	cell?:
+	{
+		cursorThickness: number;
+	};
 	isInSelection?(x: number, y: number): boolean;
 	/** `cursorColor` is set for text under the block cursor. Returns whether the glyph spills into the row below. */
 	renderCellText(cell: ContrastCell, x: number, y: number, cursorColor?: string, ...rest: unknown[]): unknown;
 	/** `rest` is the row band's device-pixel top and bottom. */
 	renderCellBackground?(cell: ContrastCell, x: number, y: number, ...rest: unknown[]): void;
+	/** `style` is `block_hollow` while the terminal is unfocused, whatever its own cursor style. */
+	renderCursor?(
+		cursor:
+		{
+			style: string;
+		},
+		...rest: unknown[]
+	): void;
 }
 
 /**
@@ -238,6 +253,8 @@ function selectionBehind(theme: ContrastRenderer["theme"]): Rgb | undefined
  * ghostty also fills a selected cell with the translucent selection colour,
  * which canvas compositing rounds differently from xterm's opaque blend, so
  * the background pass fills it with that blend instead.
+ *
+ * The outline cursor of an unfocused terminal is drawn at xterm's thickness.
  */
 export function installMinimumContrast(
 	renderer: ContrastRenderer,
@@ -246,6 +263,7 @@ export function installMinimumContrast(
 ): void
 {
 	installOpaqueSelectionFill(renderer);
+	installCursorOutline(renderer);
 	const renderCellText = renderer.renderCellText.bind(renderer);
 	renderer.renderCellText = (cell, x, y, cursorColor, ...rest) =>
 	{
@@ -306,6 +324,32 @@ export function installMinimumContrast(
 		finally
 		{
 			writeText(original);
+		}
+	};
+}
+
+/** Draws the unfocused cursor's outline 1 CSS pixel thick, as xterm does; ghostty's is 1 device pixel. */
+function installCursorOutline(renderer: ContrastRenderer): void
+{
+	const renderCursor = renderer.renderCursor?.bind(renderer);
+	if (renderCursor === undefined) return;
+	renderer.renderCursor = (cursor, ...rest) =>
+	{
+		const {cell, devicePixelRatio} = renderer;
+		if (cursor.style !== "block_hollow" || cell === undefined || devicePixelRatio === undefined)
+		{
+			renderCursor(cursor, ...rest);
+			return;
+		}
+		const {cursorThickness} = cell;
+		cell.cursorThickness = devicePixelRatio;
+		try
+		{
+			renderCursor(cursor, ...rest);
+		}
+		finally
+		{
+			cell.cursorThickness = cursorThickness;
 		}
 	};
 }

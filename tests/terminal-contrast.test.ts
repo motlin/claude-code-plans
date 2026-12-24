@@ -56,13 +56,14 @@ function cell(fg: Rgb, bg: Rgb = [0, 0, 0], flags = 0): ContrastCell
 	};
 }
 
-/** Gives ghostty-web a 2D context jsdom lacks, recording the colour of every `fillText`. */
+/** Gives ghostty-web a 2D context jsdom lacks, recording the colour of every `fillText` and `fillRect`. */
 function stubCanvas(
 	texts:
 	{
 		text: string;
 		color: string;
 	}[],
+	fills: unknown[][],
 ): void
 {
 	const state: Record<string, unknown> =
@@ -89,6 +90,7 @@ function stubCanvas(
 					color: String(state["fillStyle"]),
 				},
 			),
+		fillRect: (...rect: number[]) => fills.push([state["fillStyle"], ...rect]),
 	};
 	const context = new Proxy(
 		state,
@@ -114,6 +116,7 @@ function lastColor(
 afterEach(() =>
 {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 	Reflect.deleteProperty(window, "matchMedia");
 });
 
@@ -364,14 +367,17 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
-	it("recolours a live ghostty-web terminal in place, and floors its text on every draw", async () =>
+	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and outlines its cursor without blinking while unfocused", async () =>
 	{
 		const texts:
 		{
 			text: string;
 			color: string;
 		}[] = [];
-		stubCanvas(texts);
+		const fills: unknown[][] = [];
+		stubCanvas(texts, fills);
+		vi.stubGlobal("devicePixelRatio", 2);
+		const now = vi.spyOn(performance, "now").mockReturnValue(0);
 		let contrastMore = false;
 		let flip = (): void => undefined;
 		Object.defineProperty(
@@ -410,6 +416,7 @@ describe("installMinimumContrast", () =>
 				cols: 10,
 				rows: 2,
 				theme,
+				cursorBlink: true,
 			},
 		);
 		terminal.open(element);
@@ -430,9 +437,28 @@ describe("installMinimumContrast", () =>
 		terminal.write("\b");
 		flip();
 		const underCursor = lastColor(texts, "R");
+		const cursorFill = "rgb(255, 208, 20)";
+		const drawCursor = (time: number): unknown[][] =>
+		{
+			now.mockReturnValue(time);
+			fills.length = 0;
+			flip();
+			return fills.filter(([color]) => color === cursorFill);
+		};
+		const focused = [drawCursor(0), drawCursor(600)];
+		terminal.blur();
+		const unfocused = [drawCursor(600), drawCursor(1200)];
+		const besideOutline = lastColor(texts, "R");
 		removeContrast();
 		terminal.dispose();
 		element.remove();
+		// 1 CSS px is 2 device px here, on the edges of an 8x16 cell.
+		const outline = [
+			[cursorFill, 0, 0, 8, 2],
+			[cursorFill, 0, 14, 8, 2],
+			[cursorFill, 0, 2, 2, 12],
+			[cursorFill, 6, 2, 2, 12],
+		];
 		const green: Rgb = [0, 255, 0];
 		const css = (ratio: number): string =>
 			`rgb(${(ensureContrastRatio([255, 255, 255], green, ratio) ?? green).join(", ")})`;
@@ -443,6 +469,9 @@ describe("installMinimumContrast", () =>
 				swapped,
 				more,
 				underCursor,
+				focused,
+				unfocused,
+				besideOutline,
 			},
 		).toStrictEqual(
 			{
@@ -451,6 +480,9 @@ describe("installMinimumContrast", () =>
 				swapped: css(4.5),
 				more: css(7),
 				underCursor: `rgb(${(ensureContrastRatio([0xff, 0xd0, 0x14], [255, 255, 255], 7) ?? []).join(", ")})`,
+				focused: [[[cursorFill, 0, 0, 8, 16]], []],
+				unfocused: [outline, outline],
+				besideOutline: css(7),
 			},
 		);
 	});
@@ -606,11 +638,6 @@ describe("installMinimumContrast bold and selection colours", () =>
 
 describe("installContrastFloor", () =>
 {
-	afterEach(() =>
-	{
-		vi.unstubAllGlobals();
-	});
-
 	function stubContrastMore(initial: boolean)
 	{
 		const listeners = new Set<() => void>();
