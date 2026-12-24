@@ -1,3 +1,4 @@
+import type {Terminal} from "ghostty-web";
 import {useEffect, useRef, useState} from "react";
 import
 {
@@ -6,6 +7,7 @@ import
 	parseShellServerFrame,
 	type ShellClientFrame,
 } from "../lib/herdr/terminal-protocol";
+import {useTerminalFindBar} from "../hooks/use-terminal-find-bar";
 import {useTerminalTheme} from "../hooks/use-terminal-theme";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
@@ -24,7 +26,7 @@ import type {ConnectionStatus} from "./herdr-terminal";
 import {createOscFilter} from "../lib/terminal-osc-filter";
 import {createPromptMarks, type PromptMarks} from "../lib/terminal-prompt-marks";
 import {loadGhostty} from "./load-ghostty";
-import {TerminalCommandMarks, type CommandMarksTerminal} from "./terminal-command-marks";
+import {TerminalCommandMarks} from "./terminal-command-marks";
 import {TerminalPlaceholder} from "./terminal-placeholder";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "./ui/cds-button-disabled";
 import {TerminalSelectionStatus} from "./terminal-selection-status";
@@ -64,6 +66,7 @@ export function ShellTerminal({
 	onRestart,
 	onStatusChange,
 	multipleTabs = false,
+	hidden = false,
 }: {
 	/** The session whose composer ⇧⌘L attaches the selection to. */
 	sessionId: string;
@@ -75,6 +78,8 @@ export function ShellTerminal({
 	onStatusChange?: (status: ConnectionStatus) => void;
 	/** Its pane shows other tabs, so ⌃⇧] / ⌃⇧[ leave the shell to cycle them. */
 	multipleTabs?: boolean;
+	/** Another tab shows in its place, which closes its find bar. */
+	hidden?: boolean;
 })
 {
 	const container = useRef<HTMLDivElement>(null);
@@ -92,9 +97,11 @@ export function ShellTerminal({
 	const [commandMarks, setCommandMarks] = useState<
 	{
 		marks: PromptMarks;
-		terminal: CommandMarksTerminal;
+		terminal: Terminal;
 	} | null>(null);
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId);
+	const searchable = lifecycle.phase === "live" || lifecycle.phase === "reconnecting" || lifecycle.phase === "exited";
+	const {openFind, findBar} = useTerminalFindBar(searchable && !hidden ? (commandMarks?.terminal ?? null) : null);
 	const {ready: themeReady, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
 
 	useEffect(() =>
@@ -152,6 +159,7 @@ export function ShellTerminal({
 				selectionActions,
 				() => multipleTabsRef.current,
 				(direction) => marks.scrollToCommand(direction),
+				openFind,
 			);
 			const marksResizeSubscription = terminal.onResize(() =>
 			{
@@ -359,7 +367,7 @@ export function ShellTerminal({
 			disposed = true;
 			teardown?.();
 		};
-	}, [ptyKey, selectionActions, themeReady, codeTheme, codeFontSize]);
+	}, [ptyKey, selectionActions, openFind, themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>
 	{
@@ -432,6 +440,7 @@ export function ShellTerminal({
 					theme={appearance.theme}
 				/>
 			)}
+			{findBar}
 			{overlay?.kind === "placeholder" && <TerminalPlaceholder appearance={appearance} />}
 			<TerminalSelectionStatus announcement={announcement} />
 			{overlay?.kind === "load-failed" && (

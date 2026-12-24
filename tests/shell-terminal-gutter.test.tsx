@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, render} from "@testing-library/react";
+import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ShellTerminal} from "../src/components/shell-terminal";
@@ -29,6 +29,7 @@ const ghosttyState = vi.hoisted(() => (
 		scrollToLine: string[];
 		keyHandler: ((event: KeyboardEvent) => boolean) | undefined;
 		written: string[];
+		focused: number;
 	}>,
 	sockets: [] as EventTarget[],
 }));
@@ -68,12 +69,14 @@ vi.mock("../src/components/load-ghostty", () => (
 						scrollToLine: [],
 						keyHandler: undefined,
 						written: [],
+						focused: 0,
 					};
 					buffer =
 					{
 						active:
 						{
 							type: "normal",
+							length: 0,
 							getLine: () => undefined,
 							cursorY: 0,
 						},
@@ -81,6 +84,17 @@ vi.mock("../src/components/load-ghostty", () => (
 					constructor()
 					{
 						ghosttyState.terminals.push(this.record);
+					}
+					focus()
+					{
+						this.record.focused++;
+					}
+					clearSelection()
+					{
+					}
+					hasSelection()
+					{
+						return false;
 					}
 					getScrollbackLength()
 					{
@@ -204,12 +218,14 @@ afterEach(() =>
 	vi.restoreAllMocks();
 });
 
-function renderShell()
+function shell(ptyKey = "k", hidden = false)
 {
-	return render(
+	return (
 		<ShellTerminal
+			key={ptyKey}
 			sessionId="s"
-			ptyKey="k"
+			ptyKey={ptyKey}
+			hidden={hidden}
 			closeRequested={false}
 			onClosed={() =>
 			{
@@ -217,8 +233,13 @@ function renderShell()
 			onRestart={async () =>
 			{
 			}}
-		/>,
+		/>
 	);
+}
+
+function renderShell()
+{
+	return render(shell());
 }
 
 async function flush(): Promise<void>
@@ -336,6 +357,131 @@ describe("shell terminal command marks", () =>
 		expect(
 			[...container.querySelectorAll<HTMLElement>(".xterm-decoration")].map((mark) => mark.style.top),
 		).toStrictEqual(["17px"]);
+	});
+});
+
+describe("shell terminal find", () =>
+{
+	it("opens a bar per terminal on ⌘F, and closes it on Escape, when the tab hides, or when the shell fails", async () =>
+	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Macintosh");
+		const terminals = (hidden: boolean) => (
+			<>
+				{shell("alice", hidden)}
+				{shell("bob")}
+			</>
+		);
+		const {container, rerender} = render(terminals(false));
+		await flush();
+		const send = (frame: object) =>
+		{
+			for (const socket of ghosttyState.sockets)
+			{
+				socket.dispatchEvent(
+					new MessageEvent(
+						"message",
+						{
+							data: JSON.stringify(frame),
+						},
+					),
+				);
+			}
+		};
+		const find = (index: number) =>
+		{
+			act(() =>
+			{
+				ghosttyState.terminals[index]?.keyHandler?.(
+					new KeyboardEvent(
+						"keydown",
+						{
+							code: "KeyF",
+							key: "f",
+							metaKey: true,
+						},
+					),
+				);
+			});
+		};
+		/** Whether each terminal's own root holds an open bar. */
+		const bars = () =>
+			[...container.querySelectorAll("[data-terminal]")].map(
+				(surface) => surface.parentElement?.querySelector("[data-terminal-find]") != null,
+			);
+		const input = () => container.querySelector<HTMLInputElement>("[data-terminal-find] input");
+
+		find(0);
+		const connecting = bars();
+		act(() =>
+		{
+			send(
+				{
+					type: "opened",
+					buffered: "",
+				},
+			);
+		});
+		const connected = bars();
+		find(0);
+		const first = bars();
+		const focused = document.activeElement === input() && input()?.getAttribute("aria-label");
+		input()?.blur();
+		find(0);
+		const refocused = document.activeElement === input();
+		find(1);
+		const both = bars();
+		rerender(terminals(true));
+		const hidden = bars();
+		rerender(terminals(false));
+		const shownAgain = bars();
+		const escaped = !fireEvent.keyDown(
+			input()!,
+			{
+				key: "Escape",
+			},
+		);
+		const afterEscape = bars();
+		find(1);
+		act(() =>
+		{
+			send(
+				{
+					type: "error",
+					message: "Shell failed",
+				},
+			);
+		});
+		expect(
+			{
+				connecting,
+				connected,
+				first,
+				focused,
+				refocused,
+				both,
+				hidden,
+				shownAgain,
+				escaped,
+				afterEscape,
+				terminalFocus: ghosttyState.terminals.map((terminal) => terminal.focused),
+				afterError: bars(),
+			},
+		).toStrictEqual(
+			{
+				connecting: [false, false],
+				connected: [false, false],
+				first: [true, false],
+				focused: "Find in terminal",
+				refocused: true,
+				both: [true, true],
+				hidden: [false, true],
+				shownAgain: [false, true],
+				escaped: true,
+				afterEscape: [false, false],
+				terminalFocus: [0, 1],
+				afterError: [false, false],
+			},
+		);
 	});
 });
 

@@ -3,7 +3,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {dispatchShortcutEvent} from "../hooks/use-shortcut";
 import {writeClipboardText} from "../lib/clipboard";
 import {terminalHandlesKey} from "../lib/herdr/terminal-keys";
-import {isMacPlatform} from "../lib/shortcuts/match";
+import {bindingsFor, isMacPlatform, matchBinding} from "../lib/shortcuts/match";
 import type {CommandScrollDirection} from "../lib/terminal-prompt-marks";
 import
 {
@@ -82,8 +82,22 @@ function handleCommandScrollKey(
 }
 
 /**
+ * Upstream's ⌘F (Ctrl+F off the Mac) in a terminal. Off the Mac a full-screen program on the alternate screen
+ * keeps the key. The page's own ⌘F stands down because the event is prevented.
+ */
+function handleFindKey(event: KeyboardEvent, terminal: Terminal, onFind: () => void): boolean
+{
+	const isMac = isMacPlatform();
+	if (!bindingsFor("find", isMac).some((binding) => matchBinding(event, binding))) return false;
+	if (!isMac && terminal.buffer.active.type !== "normal") return false;
+	event.preventDefault();
+	if (!event.repeat) onFind();
+	return true;
+}
+
+/**
  * Key handling and links for an opened terminal. Selection chords come first, then the command-scroll keys
- * when the terminal tracks its shell's prompt marks. Ghostty skips (and preventDefaults) keys the handler claims, which would
+ * when the terminal tracks its shell's prompt marks, then find. Ghostty skips (and preventDefaults) keys the handler claims, which would
  * hide app chords from the document shortcut listener, so those are
  * dispatched to the app here. Links go through the "Open link?" confirm.
  */
@@ -92,12 +106,14 @@ export function installTerminalInput(
 	actions: SelectionActions,
 	hasMultipleTabs: () => boolean = () => false,
 	scrollToCommand?: (direction: CommandScrollDirection) => boolean,
+	onFind?: () => void,
 ): void
 {
 	terminal.attachCustomKeyEventHandler((event) =>
 	{
 		if (handleTerminalSelectionKey(event, terminal, actions)) return true;
 		if (scrollToCommand && handleCommandScrollKey(event, terminal, scrollToCommand)) return true;
+		if (onFind && handleFindKey(event, terminal, onFind)) return true;
 		if (
 			terminalHandlesKey(
 				event,

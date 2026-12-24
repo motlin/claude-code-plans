@@ -1,5 +1,7 @@
+import type {Terminal} from "ghostty-web";
 import {useEffect, useRef, useState} from "react";
 import {createTerminalFrameConsumer} from "../lib/herdr/terminal-protocol";
+import {useTerminalFindBar} from "../hooks/use-terminal-find-bar";
 import {useTerminalTheme} from "../hooks/use-terminal-theme";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
@@ -57,6 +59,7 @@ export function HerdrTerminal({
 	interactive = false,
 	onStatusChange,
 	multipleTabs = false,
+	hidden = false,
 }: HerdrTerminalTarget &
 {
 	variant?: "page" | "pane";
@@ -64,6 +67,8 @@ export function HerdrTerminal({
 	onStatusChange?: (status: ConnectionStatus) => void;
 	/** Its pane shows other tabs, so ⌃⇧] / ⌃⇧[ leave the TUI to cycle them. */
 	multipleTabs?: boolean;
+	/** Another tab shows in its place, which closes its find bar. */
+	hidden?: boolean;
 })
 {
 	const container = useRef<HTMLDivElement>(null);
@@ -73,6 +78,9 @@ export function HerdrTerminal({
 	const [error, setError] = useState("");
 	const [appearance, setAppearance] = useState<GhosttyAppearance | null>(null);
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId ?? null);
+	const [openedTerminal, setOpenedTerminal] = useState<Terminal | null>(null);
+	const searchable = status !== "connecting" && status !== "error";
+	const {openFind, findBar} = useTerminalFindBar(searchable && !hidden ? openedTerminal : null);
 	const {ready: themeReady, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
 
 	useEffect(() =>
@@ -105,7 +113,8 @@ export function HerdrTerminal({
 			terminal.loadAddon(fitAddon);
 			terminal.open(element);
 			const removeContrast = installTerminalContrast(terminal);
-			installTerminalInput(terminal, selectionActions, () => multipleTabsRef.current);
+			installTerminalInput(terminal, selectionActions, () => multipleTabsRef.current, undefined, openFind);
+			setOpenedTerminal(terminal);
 
 			let socket: WebSocket | null = null;
 			let retry: ReturnType<typeof setTimeout> | null = null;
@@ -283,6 +292,7 @@ export function HerdrTerminal({
 				resizeObserver.disconnect();
 				dataSubscription?.dispose();
 				socket?.close(1000, "terminal view closed");
+				setOpenedTerminal(null);
 				removeContrast();
 				terminal.dispose();
 			};
@@ -307,7 +317,7 @@ export function HerdrTerminal({
 			disposed = true;
 			teardown?.();
 		};
-	}, [sessionId, paneId, interactive, selectionActions, themeReady, codeTheme, codeFontSize]);
+	}, [sessionId, paneId, interactive, selectionActions, openFind, themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>
 	{
@@ -332,6 +342,7 @@ export function HerdrTerminal({
 					className="min-h-0 flex-1 overflow-hidden rounded-b-[inherit] p-2"
 					style={background}
 				/>
+				{findBar}
 				{status === "connecting" && !error && <TerminalPlaceholder appearance={appearance} />}
 				<TerminalSelectionStatus announcement={announcement} />
 			</div>
@@ -347,12 +358,15 @@ export function HerdrTerminal({
 			</div>
 			{error && <p className="mb-2 text-xs text-danger-000">{error}</p>}
 			<TerminalSelectionStatus announcement={announcement} />
-			<div
-				ref={container}
-				data-terminal=""
-				className="h-[min(70vh,48rem)] overflow-hidden rounded-md border border-strong p-2"
-				style={background}
-			/>
+			<div className="relative">
+				<div
+					ref={container}
+					data-terminal=""
+					className="h-[min(70vh,48rem)] overflow-hidden rounded-md border border-strong p-2"
+					style={background}
+				/>
+				{findBar}
+			</div>
 		</section>
 	);
 }

@@ -1,4 +1,6 @@
-import {describe, expect, it} from "vite-plus/test";
+import type {Terminal} from "ghostty-web";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {installTerminalInput} from "../src/components/terminal-input";
 import {terminalHandlesKey} from "../src/lib/herdr/terminal-keys";
 
 interface KeyInit
@@ -23,8 +25,116 @@ function keyEvent(init: KeyInit)
 	};
 }
 
+afterEach(() =>
+{
+	vi.restoreAllMocks();
+});
+
+/** Sends one keydown through an installed terminal key handler that can open the find bar. */
+function pressWithFind(
+	userAgent: string,
+	type: "normal" | "alternate",
+	init: KeyInit &
+	{
+		repeat?: boolean;
+	},
+)
+{
+	vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+	const handlers: Array<(event: KeyboardEvent) => boolean> = [];
+	const calls: string[] = [];
+	installTerminalInput(
+		{
+			options: {},
+			buffer:
+			{
+				active:
+				{
+					type,
+				},
+			},
+			hasSelection: () => false,
+			attachCustomKeyEventHandler: (handler: (event: KeyboardEvent) => boolean) => handlers.push(handler),
+		} as unknown as Terminal,
+		{
+			copy: () => undefined,
+			attach: () => undefined,
+		},
+		() => false,
+		undefined,
+		() => calls.push("find"),
+	);
+	const claimed = handlers[0]?.(
+		{
+			repeat: false,
+			preventDefault: () => calls.push("preventDefault"),
+			...keyEvent(init),
+		} as unknown as KeyboardEvent,
+	);
+	return {
+		claimed,
+		calls,
+	};
+}
+
 describe("terminal key passthrough", () =>
 {
+	it("opens find on ⌘F on a Mac, even on the alternate screen, and on Ctrl+F elsewhere only on the normal one", () =>
+	{
+		const command =
+		{
+			key: "f",
+			code: "KeyF",
+			metaKey: true,
+		};
+		const control =
+		{
+			key: "f",
+			code: "KeyF",
+			ctrlKey: true,
+		};
+		const opened =
+		{
+			claimed: true,
+			calls: ["preventDefault", "find"],
+		};
+		const passed =
+		{
+			claimed: false,
+			calls: [],
+		};
+		expect(
+			{
+				mac: pressWithFind("Macintosh", "normal", command),
+				macRepeat: pressWithFind(
+					"Macintosh",
+					"normal",
+					{
+						...command,
+						repeat: true,
+					},
+				),
+				macAlternate: pressWithFind("Macintosh", "alternate", command),
+				macControl: pressWithFind("Macintosh", "normal", control),
+				linux: pressWithFind("Linux", "normal", control),
+				linuxAlternate: pressWithFind("Linux", "alternate", control),
+			},
+		).toStrictEqual(
+			{
+				mac: opened,
+				macRepeat:
+				{
+					claimed: true,
+					calls: ["preventDefault"],
+				},
+				macAlternate: opened,
+				macControl: passed,
+				linux: opened,
+				linuxAlternate: passed,
+			},
+		);
+	});
+
 	it.each([
 		[
 			"⌃`",

@@ -221,7 +221,7 @@ let fontLoadResult: () => Promise<unknown> = async () => Promise.resolve([]);
 
 function terminalSurface(): HTMLElement
 {
-	const surface = screen.getByRole("region").lastElementChild;
+	const surface = screen.getByRole("region").querySelector("[data-terminal]");
 	if (!(surface instanceof HTMLElement)) throw new Error("Expected a terminal surface element");
 	return surface;
 }
@@ -291,6 +291,7 @@ describe("live herdr terminal UI", () =>
 	afterEach(() =>
 	{
 		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
 		Reflect.deleteProperty(document, "fonts");
 	});
 
@@ -783,6 +784,52 @@ describe("live herdr terminal UI", () =>
 				dispatched: ["Backquote"],
 			},
 		);
+	});
+
+	it("opens the find bar over its terminal on ⌘F while the tab shows", async () =>
+	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Macintosh");
+		const view = render(<HerdrTerminal sessionId="session-test-100" variant="pane" interactive />);
+		releaseFonts();
+		await waitFor(() =>
+		{
+			expect(terminalState.keyHandlers.length).toBe(1);
+		});
+		act(() =>
+		{
+			currentWebSocket().dispatchEvent(
+				new MessageEvent(
+					"message",
+					{
+						data: JSON.stringify(
+							{
+								type: "terminal.frame",
+								seq: 1,
+								encoding: "ansi",
+								width: 80,
+								height: 24,
+								full: true,
+								bytes: "",
+							},
+						),
+					},
+				),
+			);
+			terminalState.keyHandlers[0]!(
+				new KeyboardEvent(
+					"keydown",
+					{
+						key: "f",
+						code: "KeyF",
+						metaKey: true,
+					},
+				),
+			);
+		});
+		const bars = () => view.container.querySelectorAll("[data-terminal] ~ [data-terminal-find]").length;
+		const open = bars();
+		view.rerender(<HerdrTerminal sessionId="session-test-100" variant="pane" interactive hidden />);
+		expect([open, bars()]).toStrictEqual([1, 0]);
 	});
 
 	it("sizes the terminal font from Settings ▸ Code font size over the Ghostty size", async () =>

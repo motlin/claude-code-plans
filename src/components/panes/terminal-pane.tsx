@@ -699,6 +699,7 @@ export function TerminalPane({
 							interactive={interactive}
 							onStatusChange={setClaudeStatus}
 							multipleTabs={multipleTabs}
+							hidden={active !== CLAUDE_TAB_ID}
 						/>
 					)}
 				</div>
@@ -725,6 +726,7 @@ export function TerminalPane({
 						onRestart={restartHandlers.get(tab.id) ?? resolved}
 						onStatusChange={statusHandlers.get(tab.id) ?? noop}
 						multipleTabs={multipleTabs}
+						hidden={active !== tab.id}
 					/>
 				</div>
 			))}
