@@ -132,6 +132,63 @@ function LauncherRow({
 	);
 }
 
+interface AddMenuItemProps
+{
+	label: string;
+	icon: SidePanelItem["icon"];
+	onSelect: () => void;
+}
+
+/** A + menu row that opens a pane or Side chat, with its global shortcut as the trailing hint. */
+function AddMenuItem({
+	shortcut,
+	...props
+}: AddMenuItemProps &
+{
+	shortcut?: ShortcutId | undefined;
+})
+{
+	return shortcut === undefined ? <AddMenuRow {...props} /> : <AddMenuShortcutRow {...props} shortcut={shortcut} />;
+}
+
+function AddMenuShortcutRow({
+	shortcut,
+	...props
+}: AddMenuItemProps &
+{
+	shortcut: ShortcutId;
+})
+{
+	const {keys} = useShortcutKeys(shortcut);
+	return <AddMenuRow {...props} keys={keys} />;
+}
+
+function AddMenuRow({
+	label,
+	icon: Glyph,
+	keys,
+	onSelect,
+}: AddMenuItemProps &
+{
+	keys?: string;
+})
+{
+	return (
+		<MenuItem
+			icon={<Glyph aria-hidden="true" className="size-4" />}
+			onSelect={onSelect}
+			{...(keys === undefined
+				? {}
+				:
+					{
+						shortcut: keys,
+					})}
+		>
+			{label}
+		</MenuItem>
+	);
+}
+
 function ShortcutHint({id, className}: {id: ShortcutId; className: string})
 {
 	const {keys} = useShortcutKeys(id);
@@ -218,7 +275,7 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 	);
 }
 
-const ADD_VIEW_LABEL = "Open a view";
+const NEW_TAB_LABEL = "New tab";
 
 const TAB_CLASS =
 	"flex grow h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary outline-none hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
@@ -538,7 +595,7 @@ function SidePanelStrip({
 				];
 	});
 	const capped = closed.length === 0 && !offersSideChat && creates.length === 0;
-	const addLabel = capped ? "Every view is open" : ADD_VIEW_LABEL;
+	const addLabel = capped ? "Every view is open" : NEW_TAB_LABEL;
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -1141,32 +1198,29 @@ function SidePanelStrip({
 						align="start"
 						popupProps={
 						{
-							"aria-label": ADD_VIEW_LABEL,
+							"aria-label": NEW_TAB_LABEL,
 						}}
 					>
-						{closed.map((item) =>
-						{
-							const Glyph = item.icon;
-							return (
-								<MenuItem
-									key={item.kind}
-									icon={<Glyph aria-hidden="true" className="size-4" />}
-									onSelect={() =>
-									{
-										side.openTab(item.kind);
-									}}
-								>
-									{item.label}
-								</MenuItem>
-							);
-						})}
+						{closed.map((item) => (
+							<AddMenuItem
+								key={item.kind}
+								label={item.label}
+								icon={item.icon}
+								shortcut={item.shortcut}
+								onSelect={() =>
+								{
+									side.openTab(item.kind);
+								}}
+							/>
+						))}
+						{closed.length > 0 && offersSideChat && <MenuSeparator />}
 						{offersSideChat && (
-							<MenuItem
-								icon={<ICON_GLYPHS.Chats aria-hidden="true" className="size-4" />}
+							<AddMenuItem
+								label="Side chat"
+								icon={ICON_GLYPHS.Chats}
+								shortcut="toggle_side_chat"
 								onSelect={onOpenSideChat}
-							>
-								Side chat
-							</MenuItem>
+							/>
 						)}
 						{creates.map(({kind, label, disabled, run}) => (
 							<MenuItem

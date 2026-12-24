@@ -1430,7 +1430,7 @@ describe("Shell tabs", () =>
 				screen.getByRole(
 					"button",
 					{
-						name: "Open a view",
+						name: "New tab",
 					},
 				),
 			);

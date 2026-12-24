@@ -930,7 +930,7 @@ describe("SessionPaneControls", () =>
 						children: [true],
 					},
 					structure: [],
-					add: "Open a view",
+					add: "New tab",
 					body:
 					{
 						role: null,
@@ -1106,7 +1106,7 @@ describe("SessionPaneControls", () =>
 						},
 					],
 				},
-				menu: ["Terminal"],
+				menu: ["Terminal⌃Control`"],
 				added:
 				{
 					tabs: [
@@ -1933,6 +1933,22 @@ describe("SessionPaneControls", () =>
 		await settle();
 		const rows = launcherRows();
 		const body = launcherBody();
+		const add = addButton();
+		if (add === undefined) throw new Error("no + button");
+		fireEvent.click(add);
+		await settle();
+		const addMenu =
+		{
+			label: screen.getByRole("menu").getAttribute("aria-label"),
+			rows: menuRows(),
+		};
+		fireEvent.keyDown(
+			screen.getByRole("menu"),
+			{
+				key: "Escape",
+			},
+		);
+		await settle();
 		const sideChatGlyph = screen
 			.getAllByRole("list")
 			.flatMap((list) => within(list).getAllByRole("button"))
@@ -1951,6 +1967,7 @@ describe("SessionPaneControls", () =>
 			{
 				rows,
 				body,
+				addMenu,
 				sideChatGlyph,
 				afterSideChat,
 				afterExpand: regions(),
@@ -1978,6 +1995,11 @@ describe("SessionPaneControls", () =>
 						["separator", null, "Separator"],
 						["list", null, null],
 					],
+				},
+				addMenu:
+				{
+					label: "New tab",
+					rows: ["Changes⌃Control⇧ShiftD", "Files⇧Shift⌘CommandF", "Links", "─", "Side chat⌘Command;"],
 				},
 				sideChatGlyph: true,
 				afterSideChat: [],
