@@ -31,6 +31,16 @@ export function sessionDisplayTitle(title: string, id: string, cwd: string | nul
 }
 
 /**
+ * The name for every confirmation sentence that names the session being acted on, as upstream's `K` → `Z$`: a real
+ * title, else the folder stand-in, else null for the unnamed "This session…" copy. Never "Untitled".
+ */
+export function confirmSessionName({title, titleIsStandIn}: SessionDisplayTitle): string | null
+{
+	if (titleIsStandIn && title === UNTITLED_SESSION_TITLE) return null;
+	return title.trim() || null;
+}
+
+/**
  * Whether the session still awaits its first title, upstream's `awaitingFirstTitle && !metaTitle`: locally a live
  * session with no message yet, whose title will come from its first prompt. An ended untitled session keeps the
  * interactive stand-in title, as upstream's does.

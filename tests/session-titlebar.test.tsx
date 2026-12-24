@@ -8,7 +8,7 @@ import {type ReactNode, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {SessionTitlebar} from "../src/components/session-titlebar";
-import {sessionTitlePending} from "../src/lib/session-stand-in-title";
+import {confirmSessionName, sessionTitlePending} from "../src/lib/session-stand-in-title";
 import {ToastProvider} from "../src/components/toast";
 import
 {
@@ -955,6 +955,34 @@ describe("SessionTitlebar title and chevron", () =>
 				chevron: null,
 			},
 		);
+	});
+
+	it("names a session in a confirmation by its title or folder stand-in, never Untitled", () =>
+	{
+		expect([
+			confirmSessionName(
+				{
+					title: "Fix login",
+				},
+			),
+			confirmSessionName(
+				{
+					title: "example-repo",
+					titleIsStandIn: true,
+				},
+			),
+			confirmSessionName(
+				{
+					title: "Untitled",
+					titleIsStandIn: true,
+				},
+			),
+			confirmSessionName(
+				{
+					title: "   ",
+				},
+			),
+		]).toStrictEqual(["Fix login", "example-repo", null, null]);
 	});
 
 	it("treats only a live session with a stand-in title and no message yet as awaiting its first title", () =>
