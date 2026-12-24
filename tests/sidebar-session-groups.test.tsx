@@ -1418,6 +1418,12 @@ describe("sidebar SessionGroups", () =>
 				},
 				session("r21", "Row 21", "working", 22),
 			],
+			// Upstream `yK`: a failure from before the last 7 local days (from 2026-06-09 00:00) no longer lights the mark.
+			stale: [session("r20", "Row 20", "done", 21), failed("r21", "Fix old login", 8 * DAY_IN_MINUTES)],
+			recentAndStale: [
+				failed("r20", "Fix logout", 6.5 * DAY_IN_MINUTES),
+				failed("r21", "Fix old logout", 6.5 * DAY_IN_MINUTES + 1),
+			],
 		};
 		const showMoreMark = async (hidden: ReturnType<typeof session>[]) =>
 		{
@@ -1445,6 +1451,7 @@ describe("sidebar SessionGroups", () =>
 					{
 						...DEFAULT_SESSION_LIST_PREFS,
 						groupBy: "none",
+						activityDays: "all",
 					},
 				},
 			);
@@ -1509,6 +1516,13 @@ describe("sidebar SessionGroups", () =>
 				revealed,
 			};
 		};
+		const unmarked =
+		{
+			text: "Show more",
+			tooltip: [null, null, null, null],
+			revealed: [true, "Show less in Recents"],
+			trailing: [],
+		};
 		const marked = (label: string, hint: string | null = null) => (
 		{
 			text: "Show more",
@@ -1529,17 +1543,17 @@ describe("sidebar SessionGroups", () =>
 				errored: await showMoreMark(cases.errored),
 				erroredAndAwaiting: await showMoreMark(cases.erroredAndAwaiting),
 				unreadAndRunning: await showMoreMark(cases.unreadAndRunning),
+				stale: await showMoreMark(cases.stale),
+				recentAndStale: await showMoreMark(cases.recentAndStale),
 			},
 		).toStrictEqual(
 			{
 				awaiting: marked("Awaiting input"),
 				errored: marked("2 failed, including “Fix login”", "2 failed, including “Fix login”"),
 				erroredAndAwaiting: marked("Awaiting input"),
-				unreadAndRunning:
-				{
-					...marked(""),
-					trailing: [],
-				},
+				unreadAndRunning: unmarked,
+				stale: unmarked,
+				recentAndStale: marked("“Fix logout” failed", "“Fix logout” failed"),
 			},
 		);
 	});
