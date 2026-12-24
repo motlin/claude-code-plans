@@ -1024,7 +1024,7 @@ describe("live herdr terminal UI", () =>
 		);
 	});
 
-	it("waits for the code theme before building the terminal, then swaps a new theme or font size into it over the same socket", async () =>
+	it("waits for the code theme before building the terminal, then swaps a new theme, or the latest font size once its font loads, into it over the same socket", async () =>
 	{
 		const pane = () => <HerdrTerminal sessionId="session-test-100" variant="pane" interactive />;
 		terminalThemeState.value =
@@ -1048,6 +1048,7 @@ describe("live herdr terminal UI", () =>
 			closeCalls: [...terminalState.closeCalls],
 			sentMessages: [...terminalState.sentMessages],
 			background: view.container.querySelector<HTMLElement>("[data-terminal]")?.style.backgroundColor,
+			fontRequests: [...fontRequests],
 		});
 		const show = (value: typeof terminalThemeState.value) =>
 		{
@@ -1097,13 +1098,33 @@ describe("live herdr terminal UI", () =>
 			cols: 70,
 			rows: 20,
 		};
-		const resized = show(
+		const fontLoads: Array<() => void> = [];
+		fontLoadResult = async () =>
+			new Promise<void>((resolve) =>
+			{
+				fontLoads.push(resolve);
+			});
+		show(
+			{
+				ready: true,
+				theme: light,
+				fontSize: 18,
+			},
+		);
+		const fontLoading = show(
 			{
 				ready: true,
 				theme: light,
 				fontSize: 15,
 			},
 		);
+		// The superseded 18px load finishes last, and must not win.
+		for (const finishLoad of fontLoads.toReversed())
+		{
+			finishLoad();
+			await flushPendingWork();
+		}
+		const resized = snapshot();
 
 		const dark =
 		{
@@ -1122,13 +1143,32 @@ describe("live herdr terminal UI", () =>
 			closeCalls: [],
 			sentMessages: [],
 			background: "rgb(25, 25, 25)",
+			fontRequests: [`13px ${DEFAULT_APPEARANCE.fontFamily}`],
 		};
+		const lightened =
+		{
+			...dark,
+			terminals: [
+				{
+					theme: light,
+					fontSize: 13,
+					disposed: false,
+				},
+			],
+			background: "rgb(255, 255, 255)",
+		};
+		const swapFontRequests = [
+			`13px ${DEFAULT_APPEARANCE.fontFamily}`,
+			`18px ${DEFAULT_APPEARANCE.fontFamily}`,
+			`15px ${DEFAULT_APPEARANCE.fontFamily}`,
+		];
 		expect(
 			{
 				beforeReady,
 				built,
 				loading,
 				recoloured,
+				fontLoading,
 				resized,
 			},
 		).toStrictEqual(
@@ -1140,24 +1180,19 @@ describe("live herdr terminal UI", () =>
 					closeCalls: [],
 					sentMessages: [],
 					background: "",
+					fontRequests: [],
 				},
 				built: dark,
 				loading: dark,
-				recoloured:
+				recoloured: lightened,
+				fontLoading:
 				{
-					...dark,
-					terminals: [
-						{
-							theme: light,
-							fontSize: 13,
-							disposed: false,
-						},
-					],
-					background: "rgb(255, 255, 255)",
+					...lightened,
+					fontRequests: swapFontRequests,
 				},
 				resized:
 				{
-					...dark,
+					...lightened,
 					terminals: [
 						{
 							theme: light,
@@ -1174,7 +1209,7 @@ describe("live herdr terminal UI", () =>
 							},
 						),
 					],
-					background: "rgb(255, 255, 255)",
+					fontRequests: swapFontRequests,
 				},
 			},
 		);

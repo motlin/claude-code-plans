@@ -40,6 +40,7 @@ const ghosttyState = vi.hoisted(() => (
 		theme: null as ITheme | null,
 		fontSize: null as number | null,
 	},
+	fontRequests: [] as string[],
 	scrollbarsDisposed: 0,
 	terminals: [] as Array<
 	{
@@ -68,6 +69,11 @@ vi.mock("../src/hooks/use-terminal-theme", () => (
 
 vi.mock("../src/components/load-ghostty", () => (
 {
+	loadTerminalFont: async ({fontSize, fontFamily}: GhosttyAppearance) =>
+	{
+		ghosttyState.fontRequests.push(`${fontSize}px ${fontFamily}`);
+		return Promise.resolve();
+	},
 	loadGhostty: async () =>
 	{
 		if (ghosttyState.pending) return new Promise(() => {});
@@ -278,6 +284,7 @@ beforeEach(() =>
 		theme: null,
 		fontSize: null,
 	};
+	ghosttyState.fontRequests = [];
 	ghosttyState.scrollbarsDisposed = 0;
 	ghosttyState.terminals = [];
 	ghosttyState.sockets = [];
@@ -579,7 +586,7 @@ describe("shell terminal prefs", () =>
 
 describe("shell terminal theme", () =>
 {
-	it("swaps the theme and font size into the open terminal, keeping the shell and the old colours while the next theme loads", async () =>
+	it("swaps the theme, and the font size once its font loads, into the open terminal, keeping the shell and the old colours while the next theme loads", async () =>
 	{
 		const {container, rerender} = renderShell();
 		await flush();
@@ -598,6 +605,7 @@ describe("shell terminal theme", () =>
 			sockets: ghosttyState.sockets.length,
 			socketCalls: [...ghosttyState.socketCalls],
 			background: container.querySelector<HTMLElement>("[data-terminal]")?.parentElement?.style.backgroundColor,
+			fontRequests: [...ghosttyState.fontRequests],
 		});
 		const show = (theme: typeof ghosttyState.theme) =>
 		{
@@ -624,12 +632,14 @@ describe("shell terminal theme", () =>
 				fontSize: null,
 			},
 		);
-		const resized = show(
+		const fontLoading = show(
 			{
 				...ghosttyState.theme,
 				fontSize: 15,
 			},
 		);
+		await flush();
+		const resized = snapshot();
 		const resize =
 		{
 			type: "resize",
@@ -648,6 +658,7 @@ describe("shell terminal theme", () =>
 			sockets: 1,
 			socketCalls: [resize],
 			background: "rgb(17, 19, 24)",
+			fontRequests: [],
 		};
 		const swapped =
 		{
@@ -655,32 +666,39 @@ describe("shell terminal theme", () =>
 			foreground: "#e6e6e6",
 			red: "#aa0000",
 		};
+		const lightened =
+		{
+			...before,
+			terminals: [
+				{
+					theme: swapped,
+					fontSize: 13,
+					disposed: 0,
+				},
+			],
+			background: "rgb(255, 255, 255)",
+		};
 		expect(
 			{
 				opened,
 				loading,
 				recoloured,
+				fontLoading,
 				resized,
 			},
 		).toStrictEqual(
 			{
 				opened: before,
 				loading: before,
-				recoloured:
+				recoloured: lightened,
+				fontLoading:
 				{
-					terminals: [
-						{
-							theme: swapped,
-							fontSize: 13,
-							disposed: 0,
-						},
-					],
-					sockets: 1,
-					socketCalls: [resize],
-					background: "rgb(255, 255, 255)",
+					...lightened,
+					fontRequests: ["15px monospace"],
 				},
 				resized:
 				{
+					...lightened,
 					terminals: [
 						{
 							theme: swapped,
@@ -688,9 +706,8 @@ describe("shell terminal theme", () =>
 							disposed: 0,
 						},
 					],
-					sockets: 1,
 					socketCalls: [resize, resize],
-					background: "rgb(255, 255, 255)",
+					fontRequests: ["15px monospace"],
 				},
 			},
 		);

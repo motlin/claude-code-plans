@@ -14,7 +14,7 @@ import {TerminalPlaceholder} from "./terminal-placeholder";
 import {TerminalSelectionStatus} from "./terminal-selection-status";
 import {installCopyOnSelect, installTerminalInput, useTerminalSelectionActions} from "./terminal-input";
 import {createOscFilter} from "../lib/terminal-osc-filter";
-import {loadGhostty} from "./load-ghostty";
+import {loadGhostty, loadTerminalFont} from "./load-ghostty";
 
 export type ConnectionStatus = "connecting" | "live" | "reconnecting" | "closed" | "error";
 
@@ -91,7 +91,7 @@ export function HerdrTerminal({
 	const themeRef = useRef<TerminalThemeState | null>(null);
 	if (themeReady) themeRef.current = terminalTheme;
 	const themeLoaded = themeRef.current !== null;
-	const applyThemeRef = useRef<(() => void) | null>(null);
+	const applyThemeRef = useRef<(() => () => void) | null>(null);
 
 	useEffect(() =>
 	{
@@ -310,12 +310,21 @@ export function HerdrTerminal({
 			{
 				const next = themed();
 				terminal.options.theme = next.theme;
+				setAppearance(next);
+				let superseded = false;
 				if (terminal.options.fontSize !== next.fontSize)
 				{
-					terminal.options.fontSize = next.fontSize;
-					if (!stopped) refit();
+					void loadTerminalFont(next).then(() =>
+					{
+						if (superseded || disposed) return;
+						terminal.options.fontSize = next.fontSize;
+						if (!stopped) refit();
+					});
 				}
-				setAppearance(next);
+				return () =>
+				{
+					superseded = true;
+				};
 			};
 
 			resizeObserver.observe(element);
@@ -361,7 +370,7 @@ export function HerdrTerminal({
 	// Like upstream, a new theme or font size goes into the open terminal, which keeps its socket and selection.
 	useEffect(() =>
 	{
-		if (themeReady) applyThemeRef.current?.();
+		return themeReady ? applyThemeRef.current?.() : undefined;
 	}, [themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>

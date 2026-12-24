@@ -36,7 +36,7 @@ import
 import type {ConnectionStatus} from "./herdr-terminal";
 import {createOscFilter} from "../lib/terminal-osc-filter";
 import {createPromptMarks, type PromptMarks} from "../lib/terminal-prompt-marks";
-import {loadGhostty} from "./load-ghostty";
+import {loadGhostty, loadTerminalFont} from "./load-ghostty";
 import {TerminalCommandMarks} from "./terminal-command-marks";
 import {TerminalPlaceholder} from "./terminal-placeholder";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "./ui/cds-button-disabled";
@@ -119,7 +119,7 @@ export function ShellTerminal({
 	const themeRef = useRef<TerminalThemeState | null>(null);
 	if (themeReady) themeRef.current = terminalTheme;
 	const themeLoaded = themeRef.current !== null;
-	const applyThemeRef = useRef<(() => void) | null>(null);
+	const applyThemeRef = useRef<(() => () => void) | null>(null);
 
 	useEffect(() =>
 	{
@@ -249,12 +249,21 @@ export function ShellTerminal({
 			{
 				const next = themed();
 				terminal.options.theme = next.theme;
+				setAppearance(next);
+				let superseded = false;
 				if (terminal.options.fontSize !== next.fontSize)
 				{
-					terminal.options.fontSize = next.fontSize;
-					sendSize();
+					void loadTerminalFont(next).then(() =>
+					{
+						if (superseded || disposed) return;
+						terminal.options.fontSize = next.fontSize;
+						sendSize();
+					});
 				}
-				setAppearance(next);
+				return () =>
+				{
+					superseded = true;
+				};
 			};
 
 			const connect = (): void =>
@@ -430,7 +439,7 @@ export function ShellTerminal({
 	// Like upstream, a new theme or font size goes into the open terminal, which keeps its shell, scrollback and selection.
 	useEffect(() =>
 	{
-		if (themeReady) applyThemeRef.current?.();
+		return themeReady ? applyThemeRef.current?.() : undefined;
 	}, [themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>
