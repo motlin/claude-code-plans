@@ -734,6 +734,48 @@ describe("Files pane header", () =>
 			button: collapseFolders(filesPane()),
 			focusOnReason: document.activeElement === collapseButton.closest("[data-cds-disabled-reason-wrapper]"),
 		};
+		// The Files settings menu repeats the button, with the same reason and action.
+		fireEvent.click(
+			within(filesPane()).getByRole(
+				"button",
+				{
+					name: "Files settings",
+				},
+			),
+		);
+		const menuItem = await screen.findByRole(
+			"menuitem",
+			{
+				name: "Collapse all folders",
+			},
+		);
+		const menuItemAtRoot =
+		{
+			disabled: menuItem.getAttribute("aria-disabled"),
+			reason: openTooltip(menuItem.parentElement ?? document.body).textContent,
+		};
+		fireEvent.change(
+			filter,
+			{
+				target:
+				{
+					value: "src/lib/agent",
+				},
+			},
+		);
+		const menuItemInFolder = screen.getByRole(
+			"menuitem",
+			{
+				name: "Collapse all folders",
+			},
+		);
+		const menuItemInFolderDisabled = menuItemInFolder.getAttribute("aria-disabled");
+		fireEvent.click(menuItemInFolder);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		const filterAfterMenuItem = filter.value;
 		// "?" searches file contents in place of the tree, even with a "/" in the text.
 		fireEvent.change(
 			filter,
@@ -761,6 +803,9 @@ describe("Files pane header", () =>
 				collapseInFolder,
 				collapseTooltip,
 				collapsed,
+				menuItemAtRoot,
+				menuItemInFolderDisabled,
+				filterAfterMenuItem,
 				collapseInContentSearch,
 				collapseInSessionMode: collapseFolders(filesPane()),
 			},
@@ -788,6 +833,13 @@ describe("Files pane header", () =>
 					},
 					focusOnReason: true,
 				},
+				menuItemAtRoot:
+				{
+					disabled: "true",
+					reason: "There are no open folders to collapse.",
+				},
+				menuItemInFolderDisabled: null,
+				filterAfterMenuItem: "agent",
 				collapseInContentSearch:
 				{
 					disabled: true,
@@ -1145,6 +1197,7 @@ describe("Files pane header", () =>
 				before: [
 					["Show file tree⌃Control⇧ShiftY", "true"],
 					["File tree positionAutomatic", null],
+					["Collapse all folders", null],
 					["Preview tabs", "true"],
 					["Word wrap", "true"],
 					["Indent guides", "true"],
@@ -1275,6 +1328,8 @@ describe("Files pane header", () =>
 				rows: [
 					"Show file tree",
 					"File tree position",
+					"─",
+					"Collapse all folders",
 					"─",
 					"Preview tabs",
 					"─",

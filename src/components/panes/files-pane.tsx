@@ -120,16 +120,15 @@ function TreeToggle({ref, shown, onToggle}: {ref?: Ref<HTMLButtonElement>; shown
 	);
 }
 
-/** Upstream's `fE`: always mounted beside the tree toggle, saying why while there is nothing to collapse. */
-function CollapseFoldersButton({
-	disabled,
-	disabledReason,
-	onCollapse,
-}: {
+interface CollapseFoldersProps
+{
 	disabled: boolean;
 	disabledReason: string;
 	onCollapse: () => void;
-})
+}
+
+/** Upstream's `fE`: always mounted beside the tree toggle, saying why while there is nothing to collapse. */
+function CollapseFoldersButton({disabled, disabledReason, onCollapse}: CollapseFoldersProps)
 {
 	return (
 		<span role="presentation" className="contents">
@@ -160,10 +159,12 @@ interface FileSourcesMenuProps
 function FilesSettingsMenu({
 	treeShown,
 	onTreeShownChange,
+	collapseFolders,
 	sources,
 }: {
 	treeShown: boolean;
 	onTreeShownChange: (shown: boolean) => void;
+	collapseFolders: CollapseFoldersProps;
 	sources: FileSourcesMenuProps;
 })
 {
@@ -179,6 +180,14 @@ function FilesSettingsMenu({
 					Show file tree
 				</MenuCheckboxItem>
 				<FileColumnPositionSubmenu label="File tree position" />
+				<MenuSeparator />
+				<MenuItem
+					disabled={collapseFolders.disabled}
+					disabledReason={collapseFolders.disabledReason}
+					onSelect={collapseFolders.onCollapse}
+				>
+					{COLLAPSE_FOLDERS_LABEL}
+				</MenuItem>
 				<MenuSeparator />
 				<MenuCheckboxItem
 					checked={settings.filesPreviewTabs}
@@ -1094,6 +1103,16 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		},
 	);
 
+	const collapseFolders: CollapseFoldersProps =
+	{
+		...collapseFoldersState(treeIsShown, fileTree),
+		onCollapse: () =>
+		{
+			// Back to the project root, keeping the typed search.
+			setQuery(parseTreeQuery(query).search);
+		},
+	};
+
 	return (
 		<FileTypeIconSetContext value={iconSet}>
 			<PaneHeaderRow
@@ -1138,14 +1157,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 								<Search aria-hidden="true" className="size-4" />
 							</button>
 						</Tooltip>
-						<CollapseFoldersButton
-							{...collapseFoldersState(treeIsShown, fileTree)}
-							onCollapse={() =>
-							{
-								// Back to the project root, keeping the typed search.
-								setQuery(parseTreeQuery(query).search);
-							}}
-						/>
+						<CollapseFoldersButton {...collapseFolders} />
 						<TreeToggle
 							ref={setTreeToggleButton}
 							shown={treePressed}
@@ -1177,6 +1189,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 						<FilesSettingsMenu
 							treeShown={treePressed}
 							onTreeShownChange={setTreePressed}
+							collapseFolders={collapseFolders}
 							sources={
 							{
 								counts: sessionFiles.counts,
