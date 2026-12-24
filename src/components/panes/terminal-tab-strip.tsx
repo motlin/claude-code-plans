@@ -84,13 +84,20 @@ export function TerminalTabStrip({
 {
 	const listRef = useRef<HTMLDivElement>(null);
 	const [overflowing, setOverflowing] = useState(false);
-	const [renaming, setRenaming] = useState<string | null>(null);
+	/** The tab being renamed, and its width beforehand: the field keeps at least that much. */
+	const [renaming, setRenaming] = useState<
+	{
+		id: string;
+		width: number;
+	} | null>(null);
 	const refocus = useRef<string | null>(null);
 	const afterMenuClose = useRef<(() => void) | null>(null);
 	// Like useRenameAfterMenuClose: the closing menu must not hand focus back (to the terminal, say) once the rename
 	// input has taken it. Base UI may ask after the close completed, so this lasts until a menu next opens.
 	const keepFocus = useRef(false);
 	const tabCount = tabs.length + (showClaude ? 1 : 0);
+
+	const tabElement = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`);
 
 	useLayoutEffect(() =>
 	{
@@ -114,8 +121,21 @@ export function TerminalTabStrip({
 		const id = refocus.current;
 		if (id === null) return;
 		refocus.current = null;
-		listRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)?.focus();
+		tabElement(id)?.focus();
 	});
+
+	const startRename = (id: string) =>
+	{
+		const tab = tabElement(id);
+		// The tab can close while its menu does.
+		if (tab)
+			setRenaming(
+				{
+					id,
+					width: tab.offsetWidth,
+				},
+			);
+	};
 
 	const onMenuOpenChangeComplete = (open: boolean) =>
 	{
@@ -174,7 +194,7 @@ export function TerminalTabStrip({
 	const menuFor = (id: string, trigger: ReactNode, items: ReactNode) => (
 		<ContextMenu
 			key={id}
-			disabled={items === null || renaming === id}
+			disabled={items === null || renaming?.id === id}
 			onOpenChangeComplete={onMenuOpenChangeComplete}
 		>
 			<ContextMenuTrigger className="flex shrink-0 items-center">{trigger}</ContextMenuTrigger>
@@ -203,12 +223,21 @@ export function TerminalTabStrip({
 				{tabs.map((tab) =>
 					menuFor(
 						tab.id,
-						<>
-							{renaming === tab.id ? (
+						renaming?.id === tab.id ? (
+							<span
+								data-vtb-id={tab.id}
+								data-vtb-editing=""
+								data-cds-rename-box=""
+								className={active === tab.id ? `${TAB_CLASS} bg-fill-control` : TAB_CLASS}
+								style={
+								{
+									minWidth: renaming.width,
+								}}
+							>
 								<InlineRenameInput
+									bare
 									value={tab.name ?? ""}
 									ariaLabel="Rename terminal"
-									className="h-6 w-24 px-1.5"
 									onCommit={(title) =>
 									{
 										if (title.trim() !== (tab.name ?? "")) actions.rename(tab.id, title);
@@ -221,22 +250,24 @@ export function TerminalTabStrip({
 										setRenaming(null);
 									}}
 								/>
-							) : (
-								tabButton(tab.id, terminalTabLabel(tab), true)
-							)}
-							<button
-								type="button"
-								aria-label={`Close ${terminalTabLabel(tab)}`}
-								disabled={tab.closing}
-								onClick={() =>
-								{
-									actions.close(tab.id);
-								}}
-								className={GHOST_ICON_BUTTON}
-							>
-								<X aria-hidden="true" className="size-3" />
-							</button>
-						</>,
+							</span>
+						) : (
+							<>
+								{tabButton(tab.id, terminalTabLabel(tab), true)}
+								<button
+									type="button"
+									aria-label={`Close ${terminalTabLabel(tab)}`}
+									disabled={tab.closing}
+									onClick={() =>
+									{
+										actions.close(tab.id);
+									}}
+									className={GHOST_ICON_BUTTON}
+								>
+									<X aria-hidden="true" className="size-3" />
+								</button>
+							</>
+						),
 						<>
 							<MenuItem
 								onSelect={() =>
@@ -244,7 +275,7 @@ export function TerminalTabStrip({
 									keepFocus.current = true;
 									afterMenuClose.current = () =>
 									{
-										setRenaming(tab.id);
+										startRename(tab.id);
 									};
 								}}
 							>

@@ -3,10 +3,18 @@ import {useLayoutEffect, useRef} from "react";
 const INPUT_CLASS =
 	"hide-focus-ring min-w-0 w-full flex-1 border-none bg-transparent p-0 text-primary outline-none [font:inherit]";
 
+/** Upstream's terminal tab rename field, which leaves the box around it to the tab. */
+const BARE_INPUT_CLASS = "w-full min-w-0 border-0 bg-transparent p-0 text-start text-body text-primary outline-none";
+
+/** The text's first letter is right-to-left (Hebrew, Arabic and their presentation forms). */
+const STARTS_RIGHT_TO_LEFT = /^\P{L}*[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/u;
+
 /**
  * claude.ai/code's inline rename: an unbordered input in the title's own font
  * that opens with the whole text selected. Enter commits and Escape cancels;
- * blur commits unless `blurCancels`. Only the first of those counts.
+ * blur commits unless `blurCancels`. Only the first of those counts. `bare`
+ * takes upstream's terminal tab field instead, which also follows the
+ * direction of the text it opens with.
  */
 export function InlineRenameInput({
 	value,
@@ -15,6 +23,7 @@ export function InlineRenameInput({
 	className,
 	ariaLabel = "Rename",
 	blurCancels = false,
+	bare = false,
 }: {
 	value: string;
 	onCommit: (value: string) => void;
@@ -22,6 +31,7 @@ export function InlineRenameInput({
 	className?: string;
 	ariaLabel?: string;
 	blurCancels?: boolean;
+	bare?: boolean;
 })
 {
 	const ref = useRef<HTMLInputElement>(null);
@@ -32,6 +42,8 @@ export function InlineRenameInput({
 		ref.current?.focus();
 		ref.current?.select();
 	}, []);
+
+	const baseClass = bare ? BARE_INPUT_CLASS : INPUT_CLASS;
 
 	const settle = (commit: boolean) =>
 	{
@@ -47,7 +59,8 @@ export function InlineRenameInput({
 			type="text"
 			aria-label={ariaLabel}
 			defaultValue={value}
-			className={className ? `${INPUT_CLASS} ${className}` : INPUT_CLASS}
+			dir={bare && STARTS_RIGHT_TO_LEFT.test(value) ? "rtl" : undefined}
+			className={className ? `${baseClass} ${className}` : baseClass}
 			onClick={(event) =>
 			{
 				event.preventDefault();

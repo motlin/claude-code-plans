@@ -1828,7 +1828,7 @@ describe("Shell tabs", () =>
 		);
 	});
 
-	it("renames a tab inline from its own name, saves only a change, and brings the title back on a blank", async () =>
+	it("renames a tab inside its own chrome from its own name, saves only a change, and brings the title back on a blank", async () =>
 	{
 		await openWithShells(["pty-alice-1"]);
 		const openRename = async (name: string) =>
@@ -1865,10 +1865,31 @@ describe("Shell tabs", () =>
 		const stored = () => storage.getItem(terminalTabsStorageKey(SESSION_ID));
 		const shellName = () => tabs().at(-1)?.name;
 		const saves = vi.spyOn(storage, "setItem");
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(57);
 		const tabSaves = () => saves.mock.calls.filter(([key]) => key === terminalTabsStorageKey(SESSION_ID)).length;
 
 		const unnamed = await openRename("Shell");
 		const unnamedValue = unnamed.value;
+		const editingTab = unnamed.closest<HTMLElement>("[data-vtb-id]");
+		const editing =
+		{
+			tab: editingTab &&
+			{
+				id: editingTab.dataset["vtbId"],
+				editing: editingTab.dataset["vtbEditing"],
+				renameBox: editingTab.dataset["cdsRenameBox"],
+				minWidth: editingTab.style.minWidth,
+				selectedFill: editingTab.classList.contains("bg-fill-control"),
+			},
+			inputClass: unnamed.className,
+			dir: unnamed.getAttribute("dir"),
+			close: screen.queryByRole(
+				"button",
+				{
+					name: "Close Shell",
+				},
+			),
+		};
 		await press(unnamed, "Enter");
 		const afterUnnamed =
 		{
@@ -1899,10 +1920,17 @@ describe("Shell tabs", () =>
 		const cleared = await openRename("dev server");
 		type(cleared, "");
 		await press(cleared, "Enter");
+		const afterCleared = shellName();
+
+		const hebrew = await openRename("Shell");
+		type(hebrew, "1 מסוף");
+		await press(hebrew, "Enter");
+		const hebrewDir = (await openRename("1 מסוף")).getAttribute("dir");
 
 		expect(
 			{
 				unnamedValue,
+				editing,
 				afterUnnamed,
 				keptWhileComposing,
 				renamed,
@@ -1910,11 +1938,27 @@ describe("Shell tabs", () =>
 				renamedSaves,
 				namedValue,
 				afterUnchanged,
-				afterCleared: shellName(),
+				afterCleared,
+				hebrewDir,
 			},
 		).toStrictEqual(
 			{
 				unnamedValue: "",
+				editing:
+				{
+					tab:
+					{
+						id: "shell-1",
+						editing: "",
+						renameBox: "",
+						minWidth: "57px",
+						selectedFill: true,
+					},
+					inputClass:
+						"w-full min-w-0 border-0 bg-transparent p-0 text-start text-body text-primary outline-none",
+					dir: null,
+					close: null,
+				},
 				afterUnnamed:
 				{
 					name: "Shell",
@@ -1953,6 +1997,7 @@ describe("Shell tabs", () =>
 					sameEntry: true,
 				},
 				afterCleared: "Shell",
+				hebrewDir: "rtl",
 			},
 		);
 	});
