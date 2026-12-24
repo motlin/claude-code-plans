@@ -4,14 +4,65 @@ import {type ReactNode, useState} from "react";
 import {bulkArchiveDescription} from "../../lib/bulk-archive-copy";
 import {requestHomeComposerFocus} from "../../lib/home-composer-focus";
 import type {SessionGroup, SessionGroupRow} from "../../lib/session-groups";
+import {markSeen} from "../../lib/unread-store";
 import {ConfirmDialog} from "../confirm-dialog";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} from "../ui/menu";
-import {BULK_REASONS, type GroupBulkActions, useGroupBulkActions} from "./group-bulk-items";
+import
+{
+	BULK_REASONS,
+	type GroupBulkActions,
+	type SectionFoldActions,
+	useGroupBulkActions,
+	useSectionFoldActions,
+} from "./group-bulk-items";
 import {useAfterMenuClose} from "./use-after-menu-close";
 
 interface HeaderRow extends SessionGroupRow
 {
 	archived: boolean;
+}
+
+/** Upstream `pm`: the view group every section header menu shares. */
+function SectionFoldMenuItems({actions}: {actions: SectionFoldActions})
+{
+	return (
+		<>
+			<MenuItem
+				disabled={actions.allCollapsed}
+				disabledReason={BULK_REASONS.collapseAll}
+				onSelect={actions.collapseAll}
+			>
+				Collapse all
+			</MenuItem>
+			<MenuItem
+				disabled={actions.noneCollapsed}
+				disabledReason={BULK_REASONS.expandAll}
+				onSelect={actions.expandAll}
+			>
+				Expand all
+			</MenuItem>
+		</>
+	);
+}
+
+/** New session: opens Home and focuses its composer once the menu has closed. */
+function NewSessionMenuItem({later}: {later: (action: () => void) => () => void})
+{
+	const navigate = useNavigate();
+	return (
+		<MenuItem
+			onSelect={later(
+				() =>
+					void navigate(
+						{
+							to: "/",
+						},
+					).then(requestHomeComposerFocus),
+			)}
+		>
+			New session
+		</MenuItem>
+	);
 }
 
 /**
@@ -48,20 +99,7 @@ export function GroupBulkMenuItems({
 				Select all
 			</MenuItem>
 			{groupBy ?? <MenuSeparator />}
-			<MenuItem
-				disabled={actions.allCollapsed}
-				disabledReason={BULK_REASONS.collapseAll}
-				onSelect={actions.collapseAll}
-			>
-				Collapse all
-			</MenuItem>
-			<MenuItem
-				disabled={actions.noneCollapsed}
-				disabledReason={BULK_REASONS.expandAll}
-				onSelect={actions.expandAll}
-			>
-				Expand all
-			</MenuItem>
+			<SectionFoldMenuItems actions={actions} />
 			{beforeArchive !== undefined && (
 				<>
 					<MenuSeparator />
@@ -133,7 +171,6 @@ export function GroupHeaderContextMenu({
 	children: ReactNode;
 }): ReactNode
 {
-	const navigate = useNavigate();
 	const actions = useGroupBulkActions(group, sectionKeys, activeItemId, pinned);
 	const [confirmArchive, setConfirmArchive] = useState(false);
 	// The composer and the confirm take focus, so they act only once the menu has closed.
@@ -144,18 +181,7 @@ export function GroupHeaderContextMenu({
 			<ContextMenu {...menuProps}>
 				<ContextMenuTrigger className="flex min-w-0 flex-1">{children}</ContextMenuTrigger>
 				<MenuContent {...contentProps}>
-					<MenuItem
-						onSelect={later(
-							() =>
-								void navigate(
-									{
-										to: "/",
-									},
-								).then(requestHomeComposerFocus),
-						)}
-					>
-						New session
-					</MenuItem>
+					<NewSessionMenuItem later={later} />
 					<GroupBulkMenuItems
 						actions={actions}
 						onArchiveAll={later(() =>
@@ -173,5 +199,47 @@ export function GroupHeaderContextMenu({
 				onConfirm={actions.archiveAll}
 			/>
 		</>
+	);
+}
+
+/**
+ * The Scheduled section's header context menu (upstream `po`): New session | Mark all as read |
+ * Collapse all, Expand all. Upstream's New task is left out, since routines can't be created here.
+ */
+export function ScheduledHeaderContextMenu({
+	unreadIds,
+	sectionKeys,
+	children,
+}: {
+	/** The routines' owning sessions with unread work. */
+	unreadIds: readonly string[];
+	/** Every section shown in the list, for Collapse all and Expand all. */
+	sectionKeys: readonly string[];
+	/** The label's toggle button. */
+	children: ReactNode;
+}): ReactNode
+{
+	const foldActions = useSectionFoldActions(sectionKeys);
+	const {later, menuProps, contentProps} = useAfterMenuClose();
+	return (
+		<ContextMenu {...menuProps}>
+			<ContextMenuTrigger className="flex min-w-0 flex-1">{children}</ContextMenuTrigger>
+			<MenuContent {...contentProps}>
+				<NewSessionMenuItem later={later} />
+				<MenuSeparator />
+				<MenuItem
+					disabled={unreadIds.length === 0}
+					disabledReason={BULK_REASONS.markAllRead}
+					onSelect={() =>
+					{
+						for (const sessionId of unreadIds) markSeen(sessionId);
+					}}
+				>
+					Mark all as read
+				</MenuItem>
+				<MenuSeparator />
+				<SectionFoldMenuItems actions={foldActions} />
+			</MenuContent>
+		</ContextMenu>
 	);
 }

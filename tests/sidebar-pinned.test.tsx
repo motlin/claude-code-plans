@@ -23,7 +23,7 @@ import {DEFAULT_SESSION_LIST_PREFS} from "../src/lib/session-groups";
 import type {SessionBucket} from "../src/lib/session-state";
 import {setRoutinesSectionShown} from "../src/lib/sidebar-sections";
 import {DEFAULT_SIDEBAR_STATE, readSidebarState, SIDEBAR_STORAGE_KEY} from "../src/lib/sidebar-store";
-import {__unreadStoreTesting, syncUnseenFromSummaries} from "../src/lib/unread-store";
+import {__unreadStoreTesting, hasUnseenWork, syncUnseenFromSummaries} from "../src/lib/unread-store";
 import {installLocalStorage} from "./fake-storage";
 import {rowTitle} from "./sidebar-row-title";
 
@@ -1160,22 +1160,116 @@ describe("sidebar Scheduled section", () =>
 		);
 	});
 
-	it("folds with Collapse all from another section's header menu", async () =>
+	it("marks every owning session read and folds the sections from header menus", async () =>
 	{
-		setRoutinesSectionShown(true);
-		const {container} = await renderGroups(FIXTURE, null, [routine("cron", "w1")]);
-		fireEvent.click(scheduledToggle(container));
-
-		await openRowMenu("Working");
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Collapse all",
-				},
-			),
+		const persisted: string[] = [];
+		__unreadStoreTesting.reset();
+		__unreadStoreTesting.setPersist(async (sessionId, action) =>
+			Promise.resolve(persisted.push(`${action} ${sessionId}`)),
 		);
+		const unread = session("r2", "Review two", "review", 4);
+		const unowned = session("r3", "Review three", "review", 6);
+		const sessions = [...FIXTURE, unread, unowned];
+		syncUnseenFromSummaries(sessions);
+		setRoutinesSectionShown(true);
+		const {container} = await renderGroups(sessions, null, [
+			routine("cron", "w1"),
+			routine("first", "r1"),
+			routine("again", "r1"),
+			routine("second", "r2"),
+		]);
+		const menuItems = async () =>
+			[...(await openRowMenu("Scheduled")).querySelectorAll('[role="menuitem"]')].map((item) =>
+			{
+				const reasonId = item.getAttribute("aria-describedby");
+				return {
+					label: item.firstChild?.textContent,
+					disabledReason: reasonId === null ? null : document.getElementById(reasonId)?.textContent,
+				};
+			});
+		const choose = (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name,
+					},
+				),
+			);
+		};
 
-		expect(scheduledToggle(container).getAttribute("aria-expanded")).toBe("false");
+		const withUnread = await menuItems();
+		choose("Mark all as read");
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		const badge = scheduledToggle(container).querySelector("[data-group-badge]");
+		const allRead = await menuItems();
+		choose("Expand all");
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		const expanded = scheduledToggle(container).getAttribute("aria-expanded");
+		await openRowMenu("Working");
+		choose("Collapse all");
+
+		expect(
+			{
+				withUnread,
+				persisted,
+				badge,
+				allRead,
+				unownedUnread: hasUnseenWork("r3"),
+				expanded,
+				collapsed: scheduledToggle(container).getAttribute("aria-expanded"),
+			},
+		).toStrictEqual(
+			{
+				withUnread: [
+					{
+						label: "New session",
+						disabledReason: null,
+					},
+					{
+						label: "Mark all as read",
+						disabledReason: null,
+					},
+					{
+						label: "Collapse all",
+						disabledReason: null,
+					},
+					{
+						label: "Expand all",
+						disabledReason: null,
+					},
+				],
+				persisted: ["reviewed r1", "reviewed r2"],
+				badge: null,
+				allRead: [
+					{
+						label: "New session",
+						disabledReason: null,
+					},
+					{
+						label: "Mark all as read",
+						disabledReason: "Nothing to mark as read right now.",
+					},
+					{
+						label: "Collapse all",
+						disabledReason: null,
+					},
+					{
+						label: "Expand all",
+						disabledReason: null,
+					},
+				],
+				unownedUnread: true,
+				expanded: "true",
+				collapsed: "false",
+			},
+		);
 	});
 });

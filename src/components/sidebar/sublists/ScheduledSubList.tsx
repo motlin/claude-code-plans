@@ -16,6 +16,7 @@ import {SessionStateIcon} from "../../status-dot";
 import {useUnseenWorkVersion} from "../../use-has-unseen-work";
 import {useRowIconKind} from "../../use-row-icon-kind";
 import {FailedTitlesMark} from "../failed-titles-mark";
+import {ScheduledHeaderContextMenu} from "../group-header-context-menu";
 import
 {
 	CollapsedBadge,
@@ -42,6 +43,7 @@ export function ScheduledSubList({
 	now,
 	sessions,
 	expanded,
+	sectionKeys,
 	activeItemId,
 }: {
 	/** The active routines, at least one. */
@@ -51,6 +53,8 @@ export function ScheduledSubList({
 	/** The loaded sessions, whose state marks the routines they own. */
 	sessions: ReadonlyMap<string, SessionListItem>;
 	expanded: boolean;
+	/** Every section shown in the list, for the header menu's Collapse all and Expand all. */
+	sectionKeys: readonly string[];
 	activeItemId: string | null;
 })
 {
@@ -59,6 +63,10 @@ export function ScheduledSubList({
 	const sorted = useMemo(() => sortRoutines(routines, "next-run"), [routines]);
 	const {shown, hidden, revealCount, canShowLess} = truncateRows(sorted, GROUP_PAGE_SIZE, extraRevealed);
 	const rows = expanded ? shown : sorted.filter((routine) => routine.sessionId === activeItemId);
+	useUnseenWorkVersion();
+	const unreadIds = [...new Set(routines.map((routine) => routine.sessionId))].filter(
+		(sessionId) => hasUnseenWork(sessionId) && sessionId !== activeItemId,
+	);
 	const overflowKey = `label:showmore:${ROUTINES_GROUP_KEY}`;
 	return (
 		<div
@@ -73,19 +81,21 @@ export function ScheduledSubList({
 				data-rowless={expanded || rows.length > 0 ? undefined : ""}
 				className={SECTION_LABEL_CLASS}
 			>
-				<SectionToggle
-					label={LABEL}
-					expanded={expanded}
-					onToggle={() =>
-					{
-						toggleSidebarGroup(ROUTINES_GROUP_KEY);
-					}}
-					badge={
-						expanded ? undefined : (
-							<ClosedMark routines={sorted} sessions={sessions} activeItemId={activeItemId} />
-						)
-					}
-				/>
+				<ScheduledHeaderContextMenu unreadIds={unreadIds} sectionKeys={sectionKeys}>
+					<SectionToggle
+						label={LABEL}
+						expanded={expanded}
+						onToggle={() =>
+						{
+							toggleSidebarGroup(ROUTINES_GROUP_KEY);
+						}}
+						badge={
+							expanded ? undefined : (
+								<ClosedMark routines={sorted} sessions={sessions} activeItemId={activeItemId} />
+							)
+						}
+					/>
+				</ScheduledHeaderContextMenu>
 			</div>
 			<div data-group-rows className={`${ROWS_CLASS} pb-[var(--sb-group-pb)]`}>
 				{rows.map((routine) => (
@@ -143,7 +153,6 @@ function ClosedMark({
 	activeItemId: string | null;
 })
 {
-	useUnseenWorkVersion();
 	const {settings} = useSettings();
 	const kinds = routines.map((routine) =>
 	{

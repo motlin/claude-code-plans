@@ -9,6 +9,7 @@ export const BULK_REASONS =
 	selectAll: "Select all needs at least two visible sessions in this group.",
 	collapseAll: "Everything shown is already collapsed.",
 	expandAll: "Everything is already expanded.",
+	markAllRead: "Nothing to mark as read right now.",
 	archiveAllEmpty: "Nothing to archive right now.",
 	archiveAllNone:
 		"Every item here is pinned, open in a pane or window, already archived, or can’t be archived from here.",
@@ -19,18 +20,41 @@ interface HeaderRow extends SessionGroupRow
 	archived: boolean;
 }
 
-export interface GroupBulkActions
+export interface SectionFoldActions
 {
-	canSelectAll: boolean;
-	selectAll: () => void;
 	allCollapsed: boolean;
 	noneCollapsed: boolean;
 	collapseAll: () => void;
 	expandAll: () => void;
+}
+
+export interface GroupBulkActions extends SectionFoldActions
+{
+	canSelectAll: boolean;
+	selectAll: () => void;
 	/** The section's unarchived sessions Archive all would archive: not pinned and not open. */
 	archivableIds: readonly string[];
 	archiveAllReason: string;
 	archiveAll: () => void;
+}
+
+/** Collapse all and Expand all over every section shown in the list. */
+export function useSectionFoldActions(sectionKeys: readonly string[]): SectionFoldActions
+{
+	const {collapsedGroups} = useSidebarState();
+	const collapsed = new Set(collapsedGroups);
+	return {
+		allCollapsed: sectionKeys.every((key) => collapsed.has(key)),
+		noneCollapsed: !sectionKeys.some((key) => collapsed.has(key)),
+		collapseAll: () =>
+		{
+			setSidebarGroupsCollapsed(sectionKeys, true);
+		},
+		expandAll: () =>
+		{
+			setSidebarGroupsCollapsed(sectionKeys, false);
+		},
+	};
 }
 
 /**
@@ -45,7 +69,8 @@ export function useGroupBulkActions(
 ): GroupBulkActions
 {
 	const selection = useSidebarSelection();
-	const {collapsedFamilies, collapsedGroups} = useSidebarState();
+	const {collapsedFamilies} = useSidebarState();
+	const foldActions = useSectionFoldActions(sectionKeys);
 	const archiveSessions = useArchiveSessions();
 	const hiddenFamilies = new Set(collapsedFamilies);
 	const visibleIds = group.rows.flatMap((row) => [
@@ -60,22 +85,12 @@ export function useGroupBulkActions(
 	const archivableIds = pinned
 		? []
 		: unarchived.filter((row) => row.sessionId !== activeItemId).map((row) => row.sessionId);
-	const collapsed = new Set(collapsedGroups);
 	return {
+		...foldActions,
 		canSelectAll: selection !== null && visibleIds.length >= 2,
 		selectAll: () =>
 		{
 			selection?.selectAll(visibleIds);
-		},
-		allCollapsed: sectionKeys.every((key) => collapsed.has(key)),
-		noneCollapsed: !sectionKeys.some((key) => collapsed.has(key)),
-		collapseAll: () =>
-		{
-			setSidebarGroupsCollapsed(sectionKeys, true);
-		},
-		expandAll: () =>
-		{
-			setSidebarGroupsCollapsed(sectionKeys, false);
 		},
 		archivableIds,
 		archiveAllReason: unarchived.length === 0 ? BULK_REASONS.archiveAllEmpty : BULK_REASONS.archiveAllNone,

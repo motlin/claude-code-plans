@@ -670,6 +670,7 @@ export function SessionGroups({
 							now={routinesUpdatedAt}
 							sessions={selectionApi.sessions}
 							expanded={!collapsed.has(ROUTINES_GROUP_KEY)}
+							sectionKeys={sectionKeys}
 							activeItemId={activeItemId}
 						/>
 					)}
