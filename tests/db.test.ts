@@ -2163,6 +2163,33 @@ describe("indexer", () =>
 				},
 			),
 		);
+		writeFileSync(
+			join(projectDir, "session-tagged.jsonl"),
+			jsonl(
+				{
+					type: "user",
+					message:
+					{
+						role: "user",
+						content: '<cc-memory filenames="notes.md">Fix the login bug</cc-memory>',
+					},
+				},
+			),
+		);
+		writeFileSync(
+			join(projectDir, "session-tag-only.jsonl"),
+			jsonl(
+				{
+					type: "user",
+					cwd: "/fake/projects/example-repo",
+					message:
+					{
+						role: "user",
+						content: '<cc-memory filenames="a.md"> </cc-memory>',
+					},
+				},
+			),
+		);
 		await fullScan(db.index, db.summaries, testDir);
 
 		const listed = listSessionsForProjectFromDb(db.index, project)
@@ -2176,7 +2203,13 @@ describe("indexer", () =>
 		expect(
 			{
 				project: listed,
-				byId: getSessionTitlesByIds(db.index, ["session-empty", "session-folder", "session-named"]),
+				byId: getSessionTitlesByIds(db.index, [
+					"session-empty",
+					"session-folder",
+					"session-named",
+					"session-tag-only",
+					"session-tagged",
+				]),
 			},
 		).toStrictEqual(
 			{
@@ -2196,12 +2229,24 @@ describe("indexer", () =>
 						title: "Fix the logout bug",
 						titleIsStandIn: undefined,
 					},
+					{
+						id: "session-tag-only",
+						title: "example-repo",
+						titleIsStandIn: true,
+					},
+					{
+						id: "session-tagged",
+						title: "Fix the login bug",
+						titleIsStandIn: undefined,
+					},
 				],
 				byId:
 				{
 					"session-empty": "Untitled",
 					"session-folder": "example-repo",
 					"session-named": "Fix the logout bug",
+					"session-tag-only": "example-repo",
+					"session-tagged": "Fix the login bug",
 				},
 			},
 		);

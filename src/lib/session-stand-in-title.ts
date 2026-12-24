@@ -1,3 +1,5 @@
+import {removeMemoryTags} from "./task-checklist";
+
 /** Upstream's last-resort session name (intl `3kbIhS7KZS`), for a session nothing names. */
 export const UNTITLED_SESSION_TITLE = "Untitled";
 
@@ -17,12 +19,14 @@ function folderName(cwd: string | null | undefined): string
 /**
  * Upstream's `fK` tail: the index falls back to the session id when nothing titles a session, and that id is shown
  * as the session's folder, else "Untitled", marked as a stand-in so renaming starts from an empty field.
+ * `<cc-memory>` tags are dropped first, as upstream's `sh(title).trim()`, so a title of only tags counts as blank.
  */
 export function sessionDisplayTitle(title: string, id: string, cwd: string | null | undefined): SessionDisplayTitle
 {
-	if (title.trim() !== "" && title !== id)
+	const shown = removeMemoryTags(title).trim();
+	if (shown !== "" && title !== id)
 		return {
-			title,
+			title: shown,
 		};
 	return {
 		title: folderName(cwd) || UNTITLED_SESSION_TITLE,

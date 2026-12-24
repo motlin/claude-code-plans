@@ -815,7 +815,7 @@
 	},
 	"server.coldLoad.sessionsGrouped.resp.bytes":
 	{
-		"ceiling": 21172,
+		"ceiling": 21161,
 		"unit": "bytes",
 		"tolerance": 0,
 		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2): +8348 bytes (12824 to 21172).",
@@ -829,7 +829,7 @@
 	},
 	"server.coldLoad.sessionsRecent.resp.bytes":
 	{
-		"ceiling": 20729,
+		"ceiling": 20718,
 		"unit": "bytes",
 		"tolerance": 0,
 		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2): +8348 bytes (12381 to 20729).",
@@ -873,7 +873,7 @@
 	},
 	"server.liveAppend.large-long.20.sse.payloadBytes":
 	{
-		"ceiling": 4837,
+		"ceiling": 4836,
 		"unit": "bytes",
 		"tolerance": 0,
 		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2); kept at the pinned large-tier offset from typical: +69 bytes (4768 to 4837).",
@@ -987,7 +987,7 @@
 	},
 	"server.liveAppend.typical.20.sse.payloadBytes":
 	{
-		"ceiling": 4736,
+		"ceiling": 4735,
 		"unit": "bytes",
 		"tolerance": 0,
 		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2): +69 bytes (4667 to 4736).",
