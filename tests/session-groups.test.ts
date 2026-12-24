@@ -304,7 +304,7 @@ describe("buildGroups state mode", () =>
 			buildGroups(rows, prefs(), NOW).map((stateGroup) => (
 			{
 				...summarize([stateGroup])[0],
-				hiddenAwaiting: stateGroup.hiddenAwaiting,
+				hiddenRows: stateGroup.hiddenRows.map(({sessionId}) => sessionId),
 			})),
 		).toStrictEqual([
 			{
@@ -312,21 +312,21 @@ describe("buildGroups state mode", () =>
 				label: "Needs input",
 				rows: ids("blocked", 20),
 				hiddenCount: 2,
-				hiddenAwaiting: true,
+				hiddenRows: ["blocked-20", "blocked-21"],
 			},
 			{
 				key: "state-review",
 				label: "Ready for review",
 				rows: ids("review", 20),
 				hiddenCount: 2,
-				hiddenAwaiting: false,
+				hiddenRows: ["review-20", "review-21"],
 			},
 			{
 				key: "state-done",
 				label: "Idle",
 				rows: ids("done", 20),
 				hiddenCount: 3,
-				hiddenAwaiting: false,
+				hiddenRows: ["done-20", "done-21", "done-22"],
 			},
 		]);
 	});
@@ -447,45 +447,34 @@ describe("buildGroups state mode", () =>
 		);
 	});
 
-	it("flags a capped group whose hidden rows include one awaiting input", () =>
+	it("lists a capped group's hidden rows, each followed by its nested sessions", () =>
 	{
-		const rows = Array.from(
-			{
-				length: 22,
-			},
-			(_, index) =>
-				row(
-					`row-${String(index).padStart(2, "0")}`,
-					{
-						bucket: index === 21 ? "blocked" : "done",
-						lastActivityAt: NOW - (index + 1) * 60_000,
-					},
-				),
-		);
-		const hiddenAwaiting = (sortDirection: SessionListPrefs["sortDirection"]) =>
+		const nested = [
+			row(
+				"shown-fork",
+				{
+					forkedFromSessionId: "done-0",
+				},
+			),
+			row(
+				"hidden-fork",
+				{
+					forkedFromSessionId: "done-20",
+				},
+			),
+		];
+
+		expect(
 			buildGroups(
-				rows,
+				[...doneRows(22), ...nested],
 				prefs(
 					{
 						groupBy: "none",
-						sortBy: "name",
-						sortDirection,
 					},
 				),
 				NOW,
-			).map((group) => [group.hiddenCount, group.hiddenAwaiting]);
-
-		expect(
-			{
-				hidden: hiddenAwaiting("desc"),
-				shown: hiddenAwaiting("asc"),
-			},
-		).toStrictEqual(
-			{
-				hidden: [[2, true]],
-				shown: [[2, false]],
-			},
-		);
+			).map((group) => group.hiddenRows.map(({sessionId}) => sessionId)),
+		).toStrictEqual([["done-20", "hidden-fork", "done-21"]]);
 	});
 
 	it("hides non-Working rows older than the Last activity window but keeps Working rows", () =>

@@ -306,7 +306,7 @@ describe("groupLists", () =>
 			rows: [head],
 			hiddenCount: 0,
 			revealCount: 0,
-			hiddenAwaiting: false,
+			hiddenRows: [],
 			canShowLess: false,
 			nested: new Map([["h1", [row("c1", "blocked"), row("c2", "done")]]]),
 			allNested: new Map([["h1", [row("c1", "blocked"), row("c2", "done")]]]),

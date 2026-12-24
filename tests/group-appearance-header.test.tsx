@@ -62,7 +62,7 @@ async function renderSection(
 		rows,
 		hiddenCount: 0,
 		revealCount: 0,
-		hiddenAwaiting: false,
+		hiddenRows: [],
 		canShowLess: false,
 		nested: new Map(),
 		allNested: new Map(),

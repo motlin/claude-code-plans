@@ -1398,46 +1398,110 @@ describe("sidebar SessionGroups", () =>
 		);
 	});
 
-	it("puts an awaiting dot at the end of Show more while a hidden row needs input", async () =>
+	// Upstream `V$`: awaiting beats error, and neither unread nor running rows mark Show more.
+	it("marks the end of Show more with its hidden rows' most urgent state, naming failed sessions", async () =>
 	{
-		const rows = Array.from(
-			{
-				length: 22,
-			},
-			(_, index) => session(`r${index}`, `Row ${index}`, index === 21 ? "blocked" : "done", index + 1),
-		);
-		const {container} = await renderGroups(
-			rows,
-			{
-				prefs:
+		const failed = (id: string, title: string, minutesAgo: number) => (
+		{
+			...session(id, title, "blocked", minutesAgo),
+			unseenError: true,
+		});
+		const cases =
+		{
+			awaiting: [session("r20", "Row 20", "done", 21), session("r21", "Row 21", "blocked", 22)],
+			errored: [failed("r20", "Fix login", 21), failed("r21", "Second", 22)],
+			erroredAndAwaiting: [failed("r20", "Fix login", 21), session("r21", "Row 21", "blocked", 22)],
+			unreadAndRunning: [
 				{
-					...DEFAULT_SESSION_LIST_PREFS,
-					groupBy: "none",
+					...session("r20", "Row 20", "done", 21),
+					unseen: true,
 				},
-			},
-		);
-
-		const showMore = screen.getByRole(
-			"button",
-			{
-				name: "Show 2 more in Recents",
-			},
-		);
-		const trailing = showMore.querySelector("span.ms-auto");
-		expect(
+				session("r21", "Row 21", "working", 22),
+			],
+		};
+		const showMoreMark = async (hidden: ReturnType<typeof session>[]) =>
+		{
+			const rows = [
+				...Array.from(
+					{
+						length: 20,
+					},
+					(_, index) => session(`r${index}`, `Row ${index}`, "done", index + 1),
+				),
+				...hidden,
+			];
+			__unreadStoreTesting.reset();
+			syncUnseenFromSummaries(
+				rows.map(({id, unseen}) => (
+				{
+					id,
+					unseen,
+				})),
+			);
+			const {container} = await renderGroups(
+				rows,
+				{
+					prefs:
+					{
+						...DEFAULT_SESSION_LIST_PREFS,
+						groupBy: "none",
+					},
+				},
+			);
+			const showMore = screen.getByRole(
+				"button",
+				{
+					name: "Show 2 more in Recents",
+				},
+			);
+			const result =
 			{
 				text: showMore.textContent,
-				trailingClass: trailing?.className,
-				dot: trailing?.querySelector('[role="img"]')?.getAttribute("aria-label"),
+				trailing: [
+					...container.querySelectorAll('[data-group-key="recents"] button[data-row] span.ms-auto'),
+				].map((trailing) => (
+				{
+					inShowMore: showMore.contains(trailing),
+					class: trailing.className,
+					marks: [...trailing.querySelectorAll('[role="img"]')].map((mark) =>
+						mark.getAttribute("aria-label"),
+					),
+				})),
+			};
+			cleanup();
+			return result;
+		};
+		const marked = (label: string) => (
+		{
+			text: "Show more",
+			trailing: [
+				{
+					inShowMore: true,
+					class: "ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center",
+					marks: [label],
+				},
+			],
+		});
+
+		expect(
+			{
+				awaiting: await showMoreMark(cases.awaiting),
+				errored: await showMoreMark(cases.errored),
+				erroredAndAwaiting: await showMoreMark(cases.erroredAndAwaiting),
+				unreadAndRunning: await showMoreMark(cases.unreadAndRunning),
 			},
 		).toStrictEqual(
 			{
-				text: "Show more",
-				trailingClass: "ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center",
-				dot: "Awaiting input",
+				awaiting: marked("Awaiting input"),
+				errored: marked("2 failed, including “Fix login”"),
+				erroredAndAwaiting: marked("Awaiting input"),
+				unreadAndRunning:
+				{
+					text: "Show more",
+					trailing: [],
+				},
 			},
 		);
-		expect(container.querySelectorAll('[data-group-key="recents"] button[data-row] span.ms-auto')).toHaveLength(1);
 	});
 
 	it("holds a row whose menu is open when a re-sort pushes it past the cap, and Show more then reveals the unseen rows", async () =>

@@ -80,11 +80,7 @@ export function useSectionHold(
 					: truncates(sorted.length, pageSize, extraRevealed + step)
 						? pageSize
 						: next.hiddenCount,
-			hiddenAwaiting: hidden.some(
-				(row) =>
-					row.bucket === "blocked" ||
-					(allNested.get(row.sessionId) ?? []).some((child) => child.bucket === "blocked"),
-			),
+			hiddenRows: hidden.flatMap((row) => [row, ...(allNested.get(row.sessionId) ?? [])]),
 			canShowLess: extraRevealed > 0 && next.hiddenCount === 0 && truncates(sorted.length, pageSize, 0),
 		};
 	}, [group, next, extraRevealed, sorted, pageSize, allNested, step]);

@@ -38,6 +38,8 @@ import type {GroupAppearance} from "../../lib/group-appearance";
 import {useProjectAppearance} from "../../lib/project-appearance-store";
 import {setPendingLaunchGroup, useSessionGroups} from "../../lib/session-group-store";
 import {assertNever} from "../../lib/assert-never";
+import {failedTitlesLabel} from "../../lib/failed-titles-label";
+import {sessionStateKindLabels} from "../../lib/schema-choices";
 import
 {
 	customGroupIdOfKey,
@@ -228,11 +230,23 @@ const BADGE_KIND_RANK: readonly SessionStateKind[] = ["awaiting", "error", "read
 /** Every other header (Status, Date and Project) marks only awaiting rows (upstream `tF` `onlyBlocked:!O`). */
 const BUCKET_BADGE_KIND_RANK: readonly SessionStateKind[] = ["awaiting"];
 
+/** Show more takes neither `keepUnread` nor `keepWorking`, so unread and running rows never mark it (upstream `V$`). */
+const SHOW_MORE_KIND_RANK: readonly SessionStateKind[] = ["awaiting", "error"];
+
+/** Whether a section is a Status, Date or Project bucket rather than a manual section, Pinned or None's Recents. */
+function isBucket(groupKey: string): boolean
+{
+	return customGroupIdOfKey(groupKey) === null && groupKey !== PINNED_GROUP_KEY && groupKey !== RECENTS_GROUP_KEY;
+}
+
 function badgeKindRank(groupKey: string): readonly SessionStateKind[]
 {
-	return customGroupIdOfKey(groupKey) !== null || groupKey === PINNED_GROUP_KEY || groupKey === RECENTS_GROUP_KEY
-		? BADGE_KIND_RANK
-		: BUCKET_BADGE_KIND_RANK;
+	return isBucket(groupKey) ? BUCKET_BADGE_KIND_RANK : BADGE_KIND_RANK;
+}
+
+function showMoreKindRank(groupKey: string): readonly SessionStateKind[]
+{
+	return isBucket(groupKey) ? BUCKET_BADGE_KIND_RANK : SHOW_MORE_KIND_RANK;
 }
 
 /** The state a row's own icon shows. */
@@ -259,15 +273,13 @@ function hiddenRowStateKind(row: SidebarSessionRow, showPrStatus: boolean): Sess
 }
 
 /**
- * The most urgent status among a collapsed section's hidden rows (nested family members included,
- * the open rows it still shows left out), or null when none has a kind its header marks. An error
+ * The most urgent of `kinds` (most urgent first) among hidden rows, or null when none has one. An error
  * comes with the failed rows' titles in row order, null for an untitled one (upstream `iL`/`uX`).
  * Re-derived when the unread store changes.
  */
-function useCollapsedBadge(
-	group: SessionGroup<SidebarSessionRow>,
-	collapsed: boolean,
-	openKeys: readonly string[],
+function useHiddenRowsMark(
+	rows: readonly SidebarSessionRow[],
+	kinds: readonly SessionStateKind[],
 ):
 {
 	kind: SessionStateKind | null;
@@ -278,29 +290,58 @@ function useCollapsedBadge(
 	const showPrStatus = settings.sessionListPrefs.showPrStatus;
 	const getSnapshot = useCallback((): SessionStateKind | null =>
 	{
-		if (!collapsed) return null;
-		const kinds = badgeKindRank(group.key);
 		let best: number = kinds.length;
-		for (const row of allRows(group))
+		for (const row of rows)
 		{
-			if (openKeys.includes(row.sessionId)) continue;
 			const rank = kinds.indexOf(hiddenRowStateKind(row, showPrStatus));
 			if (rank !== -1 && rank < best) best = rank;
 		}
 		return kinds[best] ?? null;
-	}, [collapsed, group, openKeys, showPrStatus]);
+	}, [rows, kinds, showPrStatus]);
 	const kind = useSyncExternalStore(subscribeUnseenWork, getSnapshot, getSnapshot);
 	const failedTitles =
 		kind === "error"
-			? allRows(group)
-					.filter(
-						(row) => !openKeys.includes(row.sessionId) && hiddenRowStateKind(row, showPrStatus) === "error",
-					)
+			? rows
+					.filter((row) => hiddenRowStateKind(row, showPrStatus) === "error")
 					.map(({session}) => (session.titleIsStandIn === true ? null : session.title))
 			: [];
 	return {
 		kind,
 		failedTitles,
+	};
+}
+
+const NO_ROWS: readonly SidebarSessionRow[] = [];
+
+/** A collapsed section's mark for its rows, nested family members included and the open rows it still shows left out. */
+function useCollapsedBadge(
+	group: SessionGroup<SidebarSessionRow>,
+	collapsed: boolean,
+	openKeys: readonly string[],
+): ReturnType<typeof useHiddenRowsMark>
+{
+	const rows = useMemo(
+		() => (collapsed ? allRows(group).filter((row) => !openKeys.includes(row.sessionId)) : NO_ROWS),
+		[collapsed, group, openKeys],
+	);
+	return useHiddenRowsMark(rows, badgeKindRank(group.key));
+}
+
+/** The mark at the end of a Show more row. */
+interface ShowMoreMark
+{
+	kind: SessionStateKind;
+	label: string;
+}
+
+/** Show more's mark for the rows it hides, or undefined without one (upstream `V$`). */
+function useShowMoreMark(group: SessionGroup<SidebarSessionRow>): ShowMoreMark | undefined
+{
+	const {kind, failedTitles} = useHiddenRowsMark(group.hiddenRows, showMoreKindRank(group.key));
+	if (kind === null) return undefined;
+	return {
+		kind,
+		label: kind === "error" ? failedTitlesLabel(failedTitles) : sessionStateKindLabels[kind],
 	};
 }
 
@@ -453,6 +494,7 @@ export function GroupSection({
 			});
 	const openRows = openFamilies.flatMap(({row, members}) => [row, ...members]);
 	const {kind: badgeKind, failedTitles} = useCollapsedBadge(group, !expanded, openKeys);
+	const showMoreMark = useShowMoreMark(group);
 	useOpenRowAutoExpand(
 		{
 			groupBy,
@@ -679,7 +721,7 @@ export function GroupSection({
 								announce(`Showing ${group.revealCount} more in ${group.label}`);
 								onReveal(group.key, extraRevealed + hold.showMoreStep);
 							}}
-							awaiting={group.hiddenAwaiting}
+							mark={showMoreMark}
 						>
 							Show more
 						</OverflowRow>
@@ -898,7 +940,7 @@ export function StaticGroupLabel({
 
 /**
  * A group's muted "Show more" / "Show less" / "Loading…" row (upstream `rr`): double-clicks
- * and clicks while disabled or held are ignored, and `awaiting` puts an awaiting dot at the row end.
+ * and clicks while disabled or held are ignored, and `mark` puts a state icon at the row end.
  * `held` (the id for its sr-only reason) marks a Show less that would hide the open session.
  */
 function OverflowRow({
@@ -907,7 +949,7 @@ function OverflowRow({
 	onClick,
 	disabled = false,
 	held,
-	awaiting = false,
+	mark,
 	children,
 }: {
 	/** Upstream's `label:showmore:<groupKey>` row key on the drag-shiftable wrapper. */
@@ -916,7 +958,7 @@ function OverflowRow({
 	onClick: (event: MouseEvent<HTMLElement>) => void;
 	disabled?: boolean;
 	held?: string | undefined;
-	awaiting?: boolean;
+	mark?: ShowMoreMark | undefined;
 	children: ReactNode;
 })
 {
@@ -938,9 +980,9 @@ function OverflowRow({
 			className={`${ROW_CLASS} text-ink-muted hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)] hover:bg-[var(--sb-hover)] hover:text-secondary aria-disabled:pointer-events-none aria-disabled:opacity-70 aria-disabled:data-[held]:pointer-events-auto data-[held]:hover:bg-transparent data-[held]:hover:text-ink-muted`}
 		>
 			<span className="ps-[var(--sb-iconless-pad)]">{children}</span>
-			{awaiting && (
+			{mark !== undefined && (
 				<span className="ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center">
-					<SessionStateIcon kind="awaiting" live={false} />
+					<SessionStateIcon kind={mark.kind} label={mark.label} live={false} />
 				</span>
 			)}
 		</button>

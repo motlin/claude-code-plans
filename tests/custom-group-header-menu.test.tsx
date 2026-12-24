@@ -107,7 +107,7 @@ async function renderGroup(groupId: string, rows: SidebarSessionRow[] = [])
 		rows,
 		hiddenCount: 0,
 		revealCount: 0,
-		hiddenAwaiting: false,
+		hiddenRows: [],
 		canShowLess: false,
 		nested: new Map(),
 		allNested: new Map(),

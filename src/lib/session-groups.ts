@@ -80,8 +80,8 @@ export interface SessionGroup<Row extends SessionGroupRow>
 	hiddenCount: number;
 	/** How many rows the next Show more click reveals (upstream `ie`): a page, or every hidden row on the last one. */
 	revealCount: number;
-	/** A hidden row (or one nested under it) awaits input, so Show more carries an awaiting dot. */
-	hiddenAwaiting: boolean;
+	/** The rows past the cap, each followed by its nested sessions, whose most urgent state marks Show more. */
+	hiddenRows: Row[];
 	/** Every row shows after Show more and folding back would hide at least two, so a "Show less" row folds it back. */
 	canShowLess: boolean;
 	/** Family head sessionId → its nested sessions in spawn-tree order, for heads in `rows`. */
@@ -341,11 +341,7 @@ function group<Row extends SessionGroupRow>(
 				: truncates(rows.length, pageSize, extraRevealed + pageSize)
 					? pageSize
 					: hidden.length,
-		hiddenAwaiting: hidden.some(
-			(row) =>
-				row.bucket === "blocked" ||
-				(allNested.get(row.sessionId) ?? []).some((child) => child.bucket === "blocked"),
-		),
+		hiddenRows: hidden.flatMap((row) => [row, ...(allNested.get(row.sessionId) ?? [])]),
 		canShowLess: extraRevealed > 0 && hidden.length === 0 && truncates(rows.length, pageSize, 0),
 		nested,
 		allNested,
