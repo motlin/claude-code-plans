@@ -1,5 +1,6 @@
 import {describe, expect, it} from "vite-plus/test";
 import {matchPaletteActions} from "../src/lib/palette-action-match";
+import {createPaletteSearch} from "../src/lib/palette-matcher";
 import {jumpActionKeywords, PALETTE_JUMP_ACTIONS, type PaletteJumpActionId} from "../src/lib/palette-jump-actions";
 import {settingsPaletteCommands} from "../src/lib/palette-settings-commands";
 
@@ -54,6 +55,178 @@ describe("matchPaletteActions (upstream xf over descriptionLower .7 + hintsLower
 			{
 				blank: ACTIONS.length,
 				folded: ["Settings → Appearance"],
+			},
+		);
+	});
+
+	it("lists rows whose label starts with a short query first, like upstream's c2b74c150 lead partition", () =>
+	{
+		const actions = [
+			...ACTIONS,
+			{
+				label: "Toggle sidebar",
+			},
+			{
+				label: "New session",
+			},
+			{
+				label: "Search sessions",
+			},
+		];
+		const order = (query: string): string[] => matchPaletteActions(actions, query).map((action) => action.label);
+		expect(
+			{
+				to: order("to").slice(0, 2),
+				se: order("se").filter((label) => label.endsWith("session") || label.endsWith("sessions")),
+			},
+		).toStrictEqual(
+			{
+				to: ["Toggle sidebar", "Plugins"],
+				se: ["Search sessions", "New session"],
+			},
+		);
+	});
+});
+
+describe("createPaletteSearch (upstream c2b74c150 bitap scorer)", () =>
+{
+	const one = (text: string, query: string, threshold?: number) =>
+		createPaletteSearch(
+			[
+				{
+					d: text,
+				},
+			],
+			["d"],
+			threshold === undefined
+				? {}
+				:
+					{
+						threshold,
+					},
+		).search(query);
+
+	it("scores exact, equal, fuzzy, too-short and windowed queries like the port, with merged match ranges", () =>
+	{
+		const long = "abcdefghijklmnopqrstuvwxyz0123456789abcd";
+		/* Exact substring .001, raised to the two-word shortness round(1000/sqrt(2))/1000. */
+		const twoWordExact = 0.001 ** (Math.round(1000 / Math.sqrt(2)) / 1000);
+		expect(
+			{
+				exact: one("Toggle sidebar", "sidebar"),
+				equal: one("general", "general"),
+				fuzzy: one("general", "geneal"),
+				shortTypo: one("cat", "cax"),
+				looseTypo: one("cat", "cax", 0.35),
+				windowed: one(`xx ${long}`, long.toUpperCase()),
+				blank: one("general", "  "),
+			},
+		).toStrictEqual(
+			{
+				exact: [
+					{
+						item:
+						{
+							d: "Toggle sidebar",
+						},
+						score: twoWordExact,
+						matches:
+						{
+							d: [
+								{
+									start: 7,
+									end: 14,
+								},
+							],
+						},
+					},
+				],
+				equal: [
+					{
+						item:
+						{
+							d: "general",
+						},
+						score: 2 ** -52,
+						matches:
+						{
+							d: [
+								{
+									start: 0,
+									end: 7,
+								},
+							],
+						},
+					},
+				],
+				fuzzy: [
+					{
+						item:
+						{
+							d: "general",
+						},
+						score: 1 / 6,
+						matches:
+						{
+							d: [
+								{
+									start: 0,
+									end: 4,
+								},
+								{
+									start: 5,
+									end: 7,
+								},
+							],
+						},
+					},
+				],
+				shortTypo: [],
+				looseTypo: [
+					{
+						item:
+						{
+							d: "cat",
+						},
+						score: 1 / 3,
+						matches:
+						{
+							d: [
+								{
+									start: 0,
+									end: 2,
+								},
+							],
+						},
+					},
+				],
+				windowed: [
+					{
+						item:
+						{
+							d: `xx ${long}`,
+						},
+						score: twoWordExact,
+						matches:
+						{
+							d: [
+								{
+									start: 3,
+									end: 43,
+								},
+							],
+						},
+					},
+				],
+				blank: [
+					{
+						item:
+						{
+							d: "general",
+						},
+						score: 0,
+					},
+				],
 			},
 		);
 	});
