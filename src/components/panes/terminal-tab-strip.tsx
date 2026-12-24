@@ -23,8 +23,44 @@ export interface TerminalTabActions
 	move: (id: string, delta: -1 | 1) => void;
 }
 
+/** A terminal tab's close rows, in its own strip's menu and the side panel strip's; Claude is never closed itself. */
+export function TerminalCloseItems({
+	id,
+	tabs,
+	actions,
+}: {
+	id: string;
+	tabs: readonly ShellTab[];
+	actions: TerminalTabActions;
+})
+{
+	return (
+		<>
+			{id !== CLAUDE_TAB_ID && (
+				<MenuItem
+					onSelect={() =>
+					{
+						actions.close(id);
+					}}
+				>
+					Close terminal
+				</MenuItem>
+			)}
+			<MenuItem
+				disabled={tabs.every((tab) => tab.id === id)}
+				onSelect={() =>
+				{
+					actions.closeOthers(id);
+				}}
+			>
+				Close other terminals
+			</MenuItem>
+		</>
+	);
+}
+
 /**
- * The Terminal pane's tab strip: Claude pinned first (not closable, not
+ * The Terminal pane's tab strip in its own tile (in the side panel the pane publishes its tabs instead): Claude pinned first (not closable, not
  * movable) and the Shell tabs after it. Every tab has upstream's menu on
  * right-click (Rename terminal / Close terminal / Close other terminals, only
  * the last on Claude); Delete or Backspace closes the focused Shell tab and
@@ -148,18 +184,6 @@ export function TerminalTabStrip({
 		</ContextMenu>
 	);
 
-	const closeOthersItem = (id: string) => (
-		<MenuItem
-			disabled={tabs.every((tab) => tab.id === id)}
-			onSelect={() =>
-			{
-				actions.closeOthers(id);
-			}}
-		>
-			Close other terminals
-		</MenuItem>
-	);
-
 	return (
 		<>
 			<div
@@ -172,7 +196,9 @@ export function TerminalTabStrip({
 					menuFor(
 						CLAUDE_TAB_ID,
 						tabButton(CLAUDE_TAB_ID, "Claude", false),
-						tabs.length > 0 ? closeOthersItem(CLAUDE_TAB_ID) : null,
+						tabs.length > 0 ? (
+							<TerminalCloseItems id={CLAUDE_TAB_ID} tabs={tabs} actions={actions} />
+						) : null,
 					)}
 				{tabs.map((tab) =>
 					menuFor(
@@ -224,15 +250,7 @@ export function TerminalTabStrip({
 							>
 								Rename terminal
 							</MenuItem>
-							<MenuItem
-								onSelect={() =>
-								{
-									actions.close(tab.id);
-								}}
-							>
-								Close terminal
-							</MenuItem>
-							{closeOthersItem(tab.id)}
+							<TerminalCloseItems id={tab.id} tabs={tabs} actions={actions} />
 						</>,
 					),
 				)}

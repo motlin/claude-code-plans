@@ -1,5 +1,5 @@
 import {Ellipsis, Plus} from "lucide-react";
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 import {z} from "zod";
 
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
@@ -13,8 +13,9 @@ import {Tooltip} from "../ui/tooltip";
 import type {PaneChrome} from "./pane-registry";
 import {PaneHeaderRow} from "./pane-header-row";
 import {consumePendingNewTerminal, consumePendingTerminalFocus, subscribeNewTerminal} from "./pending-terminal-focus";
-import {GHOST_ICON_BUTTON, type TerminalTabActions, TerminalTabStrip} from "./terminal-tab-strip";
+import {GHOST_ICON_BUTTON, type TerminalTabActions, TerminalCloseItems, TerminalTabStrip} from "./terminal-tab-strip";
 import {useOptionalPaneHost} from "./pane-host-context";
+import {PanePagesContext, type PublishedPages, usePublishPages} from "./pane-pages-context";
 
 const STATUS_LABELS: Readonly<Record<ConnectionStatus, string>> =
 {
@@ -211,7 +212,8 @@ function PaneHeaderMenu({
  * The session Terminal pane. Upstream's tabs are plain shells, and so are
  * the **Shell** tabs here. Locally the first tab is **Claude**, the live
  * herdr pane running this session's TUI, whenever herdr has one; once herdr
- * closes that pane the tab stays behind as "Session ended".
+ * closes that pane the tab stays behind as "Session ended". In the side panel
+ * the tabs show in its strip and the pane draws no header of its own.
  *
  * `standalone` places it outside the tile host, as the full-bleed
  * `/terminals/$sessionId` pop-out: no Move, Expand, Close or header menu.
@@ -243,6 +245,9 @@ export function TerminalPane({
 	const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
 	const shellTabs = useShellTabs(sessionId);
 	const autoStarted = useRef(false);
+	// Null in the pane's own tile; in the side panel the strip shows the terminal tabs.
+	const panePages = useContext(PanePagesContext);
+	const shown = panePages?.shown !== false;
 
 	const tabIds = [...(showClaude ? [CLAUDE_TAB_ID] : []), ...shellTabs.tabs.map((tab) => tab.id)];
 	const active =
@@ -276,8 +281,8 @@ export function TerminalPane({
 
 	useEffect(() =>
 	{
-		if (consumePendingTerminalFocus()) focusRef.current?.focus();
-	}, []);
+		if (shown && consumePendingTerminalFocus()) focusRef.current?.focus();
+	}, [shown]);
 
 	// ⌃⇧` from outside the pane. Upstream's opener reuses a lone tab whose shell hasn't started, so when the pane is
 	// about to start (or is starting) its first shell on its own, that shell is the new one.
@@ -298,10 +303,10 @@ export function TerminalPane({
 
 	useEffect(() =>
 	{
-		if (showClaude || !shells || shellTabs.tabs.length > 0 || autoStarted.current) return;
+		if (!shown || showClaude || !shells || shellTabs.tabs.length > 0 || autoStarted.current) return;
 		autoStarted.current = true;
 		void newTerminal();
-	}, [showClaude, shells, shellTabs.tabs.length, newTerminal]);
+	}, [shown, showClaude, shells, shellTabs.tabs.length, newTerminal]);
 
 	const shellStatusChange = useCallback(
 		(id: string) => (status: ConnectionStatus) =>
@@ -363,17 +368,20 @@ export function TerminalPane({
 		[shellTabs.tabs, sessionId],
 	);
 
-	const activate = (id: string) =>
-	{
-		dispatchTerminalTabs(
-			sessionId,
-			{
-				type: "select",
-				id,
-			},
-		);
-		requestAnimationFrame(() => focusRef.current?.focus());
-	};
+	const activate = useCallback(
+		(id: string) =>
+		{
+			dispatchTerminalTabs(
+				sessionId,
+				{
+					type: "select",
+					id,
+				},
+			);
+			requestAnimationFrame(() => focusRef.current?.focus());
+		},
+		[sessionId],
+	);
 
 	// Upstream's pane-scoped New / Next / Previous terminal: only while focus is in the pane; the session-wide ⌃⇧`
 	// handler takes New terminal everywhere else.
@@ -413,65 +421,66 @@ export function TerminalPane({
 	);
 	const newTerminalKeys = useShortcutKeys("new_terminal");
 
-	const guardedClose = async (kind: "close" | "close-others", id: string) =>
+	const tabActions = useMemo<TerminalTabActions>(() =>
 	{
-		const targets = shellTabs.tabs.filter((tab) => (kind === "close" ? tab.id === id : tab.id !== id));
-		if (targets.length === 0) return;
-		const apply = () =>
+		const guardedClose = async (kind: "close" | "close-others", id: string) =>
 		{
-			dispatchTerminalTabs(
-				sessionId,
-				kind === "close"
-					?
-						{
-							type: "request-close",
-							ids: [id],
-						}
-					:
-						{
-							type: "close-others",
-							id,
-						},
-			);
+			const targets = shellTabs.tabs.filter((tab) => (kind === "close" ? tab.id === id : tab.id !== id));
+			if (targets.length === 0) return;
+			const apply = () =>
+			{
+				dispatchTerminalTabs(
+					sessionId,
+					kind === "close"
+						?
+							{
+								type: "request-close",
+								ids: [id],
+							}
+						:
+							{
+								type: "close-others",
+								id,
+							},
+				);
+			};
+			const guard = closeGuard(kind, targets, await busyShells(targets.map((tab) => tab.ptyKey)));
+			if (guard.confirm)
+				setPendingClose(
+					{
+						guard,
+						apply,
+					},
+				);
+			else apply();
 		};
-		const guard = closeGuard(kind, targets, await busyShells(targets.map((tab) => tab.ptyKey)));
-		if (guard.confirm)
-			setPendingClose(
-				{
-					guard,
-					apply,
-				},
-			);
-		else apply();
-	};
-
-	const tabActions: TerminalTabActions =
-	{
-		rename: (id, title) =>
-		{
-			dispatchTerminalTabs(
-				sessionId,
-				{
-					type: "rename",
-					id,
-					title,
-				},
-			);
-		},
-		close: (id) => void guardedClose("close", id),
-		closeOthers: (id) => void guardedClose("close-others", id),
-		move: (id, delta) =>
-		{
-			dispatchTerminalTabs(
-				sessionId,
-				{
-					type: "move",
-					id,
-					delta,
-				},
-			);
-		},
-	};
+		return {
+			rename: (id, title) =>
+			{
+				dispatchTerminalTabs(
+					sessionId,
+					{
+						type: "rename",
+						id,
+						title,
+					},
+				);
+			},
+			close: (id) => void guardedClose("close", id),
+			closeOthers: (id) => void guardedClose("close-others", id),
+			move: (id, delta) =>
+			{
+				dispatchTerminalTabs(
+					sessionId,
+					{
+						type: "move",
+						id,
+						delta,
+					},
+				);
+			},
+		};
+	}, [sessionId, shellTabs.tabs]);
 
 	const activeStatus =
 		active === CLAUDE_TAB_ID
@@ -482,64 +491,137 @@ export function TerminalPane({
 				? null
 				: (shellStatuses[active] ?? "connecting");
 
+	const openTerminalHere = useMemo(
+		() =>
+			onOpenTerminalHere === undefined
+				? undefined
+				: () =>
+					{
+						setError("");
+						onOpenTerminalHere().catch((cause: unknown) =>
+						{
+							setError(cause instanceof Error ? cause.message : String(cause));
+						});
+					},
+		[onOpenTerminalHere],
+	);
+
+	// Published with no tab too, so the strip's + menu can still add one.
+	const pages = useMemo<PublishedPages>(
+		() => (
+		{
+			tabs: [
+				...(showClaude
+					? [
+							{
+								id: CLAUDE_TAB_ID,
+								label: "Claude",
+								icon: undefined,
+								detail: undefined,
+								preview: false,
+								pinned: true as const,
+							},
+						]
+					: []),
+				...shellTabs.tabs.map((tab) => (
+				{
+					id: tab.id,
+					label: tab.title,
+					icon: undefined,
+					detail: undefined,
+					preview: false,
+				})),
+			],
+			activeId: active,
+			showPaneTab: false,
+			activate,
+			close: tabActions.close,
+			reorder: tabActions.move,
+			rename: tabActions.rename,
+			...(shells
+				?
+					{
+						create:
+						{
+							label: "New terminal",
+							disabled: starting,
+							run: () => void newTerminal(),
+						},
+					}
+				: {}),
+			headerActions: (
+				<>
+					{activeStatus !== null && <StatusChip status={activeStatus} />}
+					<PaneHeaderMenu sessionId={sessionId} onOpenTerminalHere={openTerminalHere} />
+				</>
+			),
+			renderTabMenuItems: (id) =>
+				id === CLAUDE_TAB_ID && shellTabs.tabs.length === 0 ? null : (
+					<TerminalCloseItems id={id} tabs={shellTabs.tabs} actions={tabActions} />
+				),
+		}),
+		[
+			showClaude,
+			shellTabs.tabs,
+			active,
+			activate,
+			tabActions,
+			shells,
+			starting,
+			newTerminal,
+			activeStatus,
+			sessionId,
+			openTerminalHere,
+		],
+	);
+	usePublishPages("terminal", pages);
+
 	const surface = (
 		<>
-			<PaneHeaderRow
-				label="Terminal"
-				title={
-					<div className="flex min-w-0 items-center gap-1.5">
-						<TerminalTabStrip
-							showClaude={showClaude}
-							tabs={shellTabs.tabs}
-							active={active}
-							actions={tabActions}
-							onActivate={activate}
-						/>
-						{shells && (
-							<Tooltip
-								content={starting ? null : "New terminal"}
-								shortcut={newTerminalKeys.keys}
-								side="bottom"
-							>
-								<button
-									type="button"
-									aria-label="New terminal"
-									aria-keyshortcuts={newTerminalKeys.ariaKeyShortcuts}
-									disabled={starting}
-									onClick={() => void newTerminal()}
-									className={GHOST_ICON_BUTTON}
-								>
-									<Plus aria-hidden="true" className="size-4" />
-								</button>
-							</Tooltip>
-						)}
-						{activeStatus !== null && <StatusChip status={activeStatus} />}
-					</div>
-				}
-				actions={
-					standalone ? null : (
-						<>
-							<PaneHeaderMenu
-								sessionId={sessionId}
-								onOpenTerminalHere={
-									onOpenTerminalHere === undefined
-										? undefined
-										: () =>
-											{
-												setError("");
-												onOpenTerminalHere().catch((cause: unknown) =>
-												{
-													setError(cause instanceof Error ? cause.message : String(cause));
-												});
-											}
-								}
+			{panePages === null && (
+				<PaneHeaderRow
+					label="Terminal"
+					title={
+						<div className="flex min-w-0 items-center gap-1.5">
+							<TerminalTabStrip
+								showClaude={showClaude}
+								tabs={shellTabs.tabs}
+								active={active}
+								actions={tabActions}
+								onActivate={activate}
 							/>
-							{chrome?.controls}
-						</>
-					)
-				}
-				moveHandle={chrome?.moveHandle}
-			/>
+							{shells && (
+								<Tooltip
+									content={starting ? null : "New terminal"}
+									shortcut={newTerminalKeys.keys}
+									side="bottom"
+								>
+									<button
+										type="button"
+										aria-label="New terminal"
+										aria-keyshortcuts={newTerminalKeys.ariaKeyShortcuts}
+										disabled={starting}
+										onClick={() => void newTerminal()}
+										className={GHOST_ICON_BUTTON}
+									>
+										<Plus aria-hidden="true" className="size-4" />
+									</button>
+								</Tooltip>
+							)}
+							{activeStatus !== null && <StatusChip status={activeStatus} />}
+						</div>
+					}
+					actions={
+						standalone ? null : (
+							<>
+								<PaneHeaderMenu sessionId={sessionId} onOpenTerminalHere={openTerminalHere} />
+								{chrome?.controls}
+							</>
+						)
+					}
+					moveHandle={chrome?.moveHandle}
+				/>
+			)}
 			{error && (
 				<p role="alert" className="px-3 py-1 text-caption text-danger-000">
 					{error}

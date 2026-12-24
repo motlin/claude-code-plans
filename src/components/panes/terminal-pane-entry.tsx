@@ -65,6 +65,7 @@ export function useRegisterTerminalPane(
 				title: "Terminal",
 				resetKey: sessionId,
 				header: "custom",
+				publishesPages: true,
 				render: (chrome) => (
 					<DeferredTerminalPane
 						resetKey={sessionId}

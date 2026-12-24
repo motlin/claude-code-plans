@@ -24,6 +24,7 @@ import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {usePaneHost, useSidePanel} from "./panes/pane-host-context";
+import {InlineRenameInput} from "./inline-rename-input";
 import {PanePagesContext, type PanePagesApi, type PublishedPages} from "./panes/pane-pages-context";
 import {UnderTabStripContext} from "./panes/under-tab-strip-context";
 import {SessionRailToggle} from "./session-rail/session-rail-slot";
@@ -35,6 +36,7 @@ import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuTrigge
 import {Separator} from "./ui/separator";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
+import {useRenameAfterMenuClose} from "./use-rename-after-menu-close";
 
 interface LauncherActions
 {
@@ -328,22 +330,47 @@ const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => nu
 	End: (_index, count) => count - 1,
 };
 
-/** A strip tab's presentational box; with `menuItems`, a page's own right-click menu opens from it. */
-function StripTabBox({
+/** Upstream's strip-wide rename wording, whatever the page is. */
+const RENAME_LABEL = "Rename tab";
+
+/** A page's right-click menu on its strip box: Rename, when the pane renames its tabs, then the page's own items. */
+function StripPageMenuBox({
 	menuItems,
+	renaming,
+	onRename,
 	...box
 }: ComponentProps<"div"> &
 {
 	menuItems: ReactNode;
+	renaming: boolean;
+	onRename: (() => void) | undefined;
 })
 {
-	if (menuItems === undefined) return <div {...box} />;
+	const rename = useRenameAfterMenuClose(() => onRename?.());
 	return (
-		<ContextMenu>
+		<ContextMenu
+			disabled={renaming || (menuItems === null && onRename === undefined)}
+			onOpenChangeComplete={rename.onOpenChangeComplete}
+		>
 			<ContextMenuTrigger {...box} />
-			<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>{menuItems}</MenuContent>
+			<MenuContent finalFocus={rename.finalFocus} popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
+				{onRename !== undefined && <MenuItem onSelect={rename.requestRename}>{RENAME_LABEL}</MenuItem>}
+				{menuItems}
+			</MenuContent>
 		</ContextMenu>
 	);
+}
+
+/** A strip tab's presentational box; a page's has its right-click menu. */
+function StripTabBox({
+	menu,
+	...box
+}: ComponentProps<"div"> &
+{
+	menu: Pick<ComponentProps<typeof StripPageMenuBox>, "menuItems" | "renaming" | "onRename"> | undefined;
+})
+{
+	return menu === undefined ? <div {...box} /> : <StripPageMenuBox {...menu} {...box} />;
 }
 
 /**
@@ -375,7 +402,20 @@ function SidePanelStrip({
 	const closed = items.filter((item) => !host.isOpen(item.kind));
 	const {onOpenSideChat} = actions;
 	const offersSideChat = onOpenSideChat !== undefined && !host.isOpen("side-chat");
-	const capped = closed.length === 0 && !offersSideChat;
+	// An open pane's own "New …" entry (upstream's `shellMenu`), which shows the pane and adds a tab to it.
+	const creates = panel.tabs.flatMap((kind) =>
+	{
+		const create = pages[kind]?.create;
+		return create === undefined
+			? []
+			: [
+					{
+						...create,
+						kind,
+					},
+				];
+	});
+	const capped = closed.length === 0 && !offersSideChat && creates.length === 0;
 	const addLabel = capped ? "Every view is open" : ADD_VIEW_LABEL;
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
@@ -383,6 +423,12 @@ function SidePanelStrip({
 	const strip = flattenStrip(panel.tabs, pages);
 	const shownId = shownStripId(panel.active, pages);
 	const stripKey = strip.join("\0");
+	const [renaming, setRenaming] = useState<string | null>(null);
+	const paneIcon = (pane: PaneKind) =>
+	{
+		const Glyph = icons.get(pane);
+		return Glyph === undefined ? undefined : <Glyph aria-hidden="true" className="size-4 shrink-0" />;
+	};
 	/** What a strip id shows and does: a pane's own tab, or a page of the pane that published it. */
 	const tabOf = (id: string) =>
 	{
@@ -391,10 +437,9 @@ function SidePanelStrip({
 		const pageTab = paged?.tabs.find((tab) => tab.id === page);
 		if (page === null || paged === undefined || pageTab === undefined)
 		{
-			const Glyph = icons.get(pane);
 			return {
 				label: definitions.get(pane)?.title ?? pane,
-				icon: Glyph === undefined ? undefined : <Glyph aria-hidden="true" className="size-4 shrink-0" />,
+				icon: paneIcon(pane),
 				select: () =>
 				{
 					side.selectTab(pane);
@@ -410,31 +455,47 @@ function SidePanelStrip({
 		{
 			if (panel.active !== pane) side.selectTab(pane);
 		};
+		const pinned = pageTab.pinned === true;
+		const {keep, rename} = paged;
 		return {
 			label: pageTab.label,
-			icon: pageTab.icon,
+			icon: pageTab.icon ?? paneIcon(pane),
 			select: () =>
 			{
 				showPane();
 				paged.activate(page);
 			},
-			close: () =>
-			{
-				paged.close(page);
-			},
+			close: pinned
+				? undefined
+				: () =>
+					{
+						paged.close(page);
+					},
 			page:
 			{
 				detail: pageTab.detail,
 				preview: pageTab.preview,
 				menuItems: paged.renderTabMenuItems(page, showPane),
-				move: (delta: -1 | 1) =>
-				{
-					paged.reorder(page, delta);
-				},
-				keep: () =>
-				{
-					paged.keep(page);
-				},
+				move: pinned
+					? undefined
+					: (delta: -1 | 1) =>
+						{
+							paged.reorder(page, delta);
+						},
+				keep:
+					keep === undefined
+						? undefined
+						: () =>
+							{
+								keep(page);
+							},
+				rename:
+					pinned || rename === undefined
+						? undefined
+						: (name: string) =>
+							{
+								rename(page, name);
+							},
 			},
 		};
 	};
@@ -464,11 +525,13 @@ function SidePanelStrip({
 	const overflowed = strip.filter((tab) => hidden.includes(tab));
 	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off),
 	// unless leaving a page with unsaved edits opened its confirm.
-	const focusShownTab = () =>
+	const focusShownTab = (onlyIfUnfocused = false) =>
 	{
 		requestAnimationFrame(() =>
 		{
-			if (stripRef.current?.ownerDocument.querySelector("[role=alertdialog]") != null) return;
+			const doc = stripRef.current?.ownerDocument;
+			if (onlyIfUnfocused && doc?.activeElement !== doc?.body) return;
+			if (doc?.querySelector("[role=alertdialog]") != null) return;
 			stripRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(
 				{
 					preventScroll: true,
@@ -484,7 +547,7 @@ function SidePanelStrip({
 		if (id === undefined) return;
 		const tab = tabOf(id);
 		if (
-			tab.page !== null &&
+			tab.page?.move !== undefined &&
 			event.ctrlKey &&
 			event.shiftKey &&
 			(event.key === "ArrowLeft" || event.key === "ArrowRight")
@@ -510,7 +573,7 @@ function SidePanelStrip({
 		else if (event.key === "Delete" || event.key === "Backspace")
 		{
 			event.preventDefault();
-			if (event.repeat) return;
+			if (event.repeat || tab.close === undefined) return;
 			tab.close();
 		}
 		else return;
@@ -532,7 +595,19 @@ function SidePanelStrip({
 					{strip.map((id, index) =>
 					{
 						const tab = tabOf(id);
-						const {label, icon, page} = tab;
+						const {label, icon, page, close} = tab;
+						const rename = page?.rename;
+						const editing = rename !== undefined && renaming === id;
+						const hints = [
+							...(close === undefined ? [] : [hintId]),
+							...(page?.move === undefined ? [] : [`${hintId}-move`]),
+						];
+						const endRename = () =>
+						{
+							setRenaming(null);
+							// Enter and Escape leave focus nowhere; a click elsewhere, which commits too, keeps it.
+							focusShownTab(true);
+						};
 						const selected = shownId === id;
 						const tabHidden = hidden.includes(id);
 						const share = stretch.get(id);
@@ -543,7 +618,7 @@ function SidePanelStrip({
 								aria-selected={selected}
 								aria-posinset={index + 1}
 								aria-setsize={strip.length}
-								aria-describedby={page === null ? hintId : `${hintId} ${hintId}-move`}
+								aria-describedby={hints.length === 0 ? undefined : hints.join(" ")}
 								onClick={tab.select}
 								onDoubleClick={page?.keep}
 								onKeyDown={(event) =>
@@ -557,16 +632,44 @@ function SidePanelStrip({
 										{icon}
 									</span>
 								)}
-								<span data-vtb-label="true" className="min-w-0 truncate">
-									{label}
-									{page?.preview === true && <span className="sr-only">, preview</span>}
-								</span>
+								{editing ? (
+									<InlineRenameInput
+										value={label}
+										ariaLabel={RENAME_LABEL}
+										onCommit={(name) =>
+										{
+											rename(name);
+											endRename();
+										}}
+										onCancel={endRename}
+									/>
+								) : (
+									<span data-vtb-label="true" className="min-w-0 truncate">
+										{label}
+										{page?.preview === true && <span className="sr-only">, preview</span>}
+									</span>
+								)}
 							</div>
 						);
 						return (
 							<StripTabBox
 								key={id}
-								menuItems={page?.menuItems}
+								menu={
+									page === null
+										? undefined
+										:
+											{
+												menuItems: page.menuItems,
+												renaming: editing,
+												onRename:
+													rename === undefined
+														? undefined
+														: () =>
+															{
+																setRenaming(id);
+															},
+											}
+								}
 								role="presentation"
 								data-vtb-id={id}
 								data-selected={selected ? "true" : undefined}
@@ -594,16 +697,18 @@ function SidePanelStrip({
 										{tabElement}
 									</Tooltip>
 								)}
-								<button
-									type="button"
-									tabIndex={-1}
-									aria-hidden="true"
-									aria-label={`Close ${label}`}
-									onClick={tab.close}
-									className={PANE_HEADER_ICON_BUTTON_CLASS}
-								>
-									<X aria-hidden="true" className="size-3.5" />
-								</button>
+								{close !== undefined && !editing && (
+									<button
+										type="button"
+										tabIndex={-1}
+										aria-hidden="true"
+										aria-label={`Close ${label}`}
+										onClick={close}
+										className={PANE_HEADER_ICON_BUTTON_CLASS}
+									>
+										<X aria-hidden="true" className="size-3.5" />
+									</button>
+								)}
 							</StripTabBox>
 						);
 					})}
@@ -631,11 +736,12 @@ function SidePanelStrip({
 								{overflowed.map((id) =>
 								{
 									const tab = tabOf(id);
+									const {close} = tab;
 									return (
 										<MenuItem
 											key={id}
 											icon={tab.icon}
-											aria-describedby={hintId}
+											aria-describedby={close === undefined ? undefined : hintId}
 											onSelect={tab.select}
 											onKeyDown={(event) =>
 											{
@@ -643,21 +749,23 @@ function SidePanelStrip({
 												if (event.key !== "Delete" && event.key !== "Backspace") return;
 												event.preventDefault();
 												event.stopPropagation();
-												if (!event.repeat) tab.close();
+												if (!event.repeat) close?.();
 											}}
 											trailing={
-												<span
-													aria-hidden="true"
-													title="Close tab"
-													onClick={(event) =>
-													{
-														event.stopPropagation();
-														tab.close();
-													}}
-													className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-fill-ghost-hover hover:text-primary"
-												>
-													<X aria-hidden="true" className="size-3" />
-												</span>
+												close === undefined ? undefined : (
+													<span
+														aria-hidden="true"
+														title="Close tab"
+														onClick={(event) =>
+														{
+															event.stopPropagation();
+															close();
+														}}
+														className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-fill-ghost-hover hover:text-primary"
+													>
+														<X aria-hidden="true" className="size-3" />
+													</span>
+												)
 											}
 										>
 											{tab.label}
@@ -712,6 +820,20 @@ function SidePanelStrip({
 								Side chat
 							</MenuItem>
 						)}
+						{creates.map(({kind, label, disabled, run}) => (
+							<MenuItem
+								key={`create-${kind}`}
+								icon={paneIcon(kind)}
+								disabled={disabled}
+								onSelect={() =>
+								{
+									side.selectTab(kind);
+									run();
+								}}
+							>
+								{label}
+							</MenuItem>
+						))}
 					</MenuContent>
 				</Menu>
 			</div>
@@ -821,6 +943,7 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 				actions={
 					<>
 						{active?.headerActions}
+						{pages[panel.active]?.headerActions}
 						{chrome.controls}
 						<SidePanelToggle />
 					</>

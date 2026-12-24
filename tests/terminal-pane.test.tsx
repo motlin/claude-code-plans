@@ -13,6 +13,7 @@ import {preloadTerminalPane, useRegisterTerminalPane} from "../src/components/pa
 import {terminalShortcutAction} from "../src/components/panes/terminal-shortcut-action";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {clearShellTabs} from "../src/lib/shell-tabs";
+import {saveSidePanelTabs} from "../src/lib/pane-layout";
 import {terminalTabsStorageKey} from "../src/lib/terminal-tabs";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {validateSessionSearch} from "../src/lib/session-search";
@@ -457,7 +458,7 @@ describe("Terminal pane", () =>
 				.queryByRole(
 					"tab",
 					{
-						name: "Terminal",
+						name: "Claude",
 					},
 				)
 				?.getAttribute("aria-selected") ?? null;
@@ -525,7 +526,7 @@ describe("Terminal pane", () =>
 				{
 					tabs: screen
 						.getAllByRole("tab")
-						.filter((tab) => tab.textContent === "Terminal" || tab.textContent === "Files")
+						.filter((tab) => tab.textContent === "Claude" || tab.textContent === "Files")
 						.map((tab) => (
 						{
 							name: tab.textContent,
@@ -538,7 +539,7 @@ describe("Terminal pane", () =>
 				{
 					tabs: [
 						{
-							name: "Terminal",
+							name: "Claude",
 							selected: "true",
 						},
 						{
@@ -1235,6 +1236,384 @@ describe("Shell tabs", () =>
 				requests: 0,
 			},
 		);
+	});
+
+	it("publishes Claude and its shells to the side panel strip, which adds, renames, moves and closes them, also from behind another tab", async () =>
+	{
+		const unregister = registerPane(
+			"files",
+			{
+				title: "Files",
+				render: () => <p>Files pane body</p>,
+			},
+		);
+		try
+		{
+			stubShellApi(
+				[
+					{
+						status: 200,
+						body:
+						{
+							ptyKey: "pty-alice-3",
+						},
+					},
+				],
+				["pty-alice-2"],
+			);
+			storage.setItem(
+				terminalTabsStorageKey(SESSION_ID),
+				JSON.stringify(
+					{
+						tabs: [
+							{
+								id: "shell-1",
+								ptyKey: "pty-alice-1",
+								title: "Shell",
+							},
+							{
+								id: "shell-2",
+								ptyKey: "pty-alice-2",
+								title: "Shell 2",
+							},
+						],
+						active: "claude",
+						opened: 2,
+					},
+				),
+			);
+			renderSession(
+				true,
+				{
+					shells: true,
+				},
+			);
+			pressOn(document.body, CTRL_BACKQUOTE);
+			const strip = screen.getByRole(
+				"tablist",
+				{
+					name: "Side panel tabs",
+				},
+			);
+			const box = (id: string) =>
+			{
+				const found = strip.querySelector<HTMLElement>(`[data-vtb-id="${id}"]`);
+				if (found === null) throw new Error(`no strip tab ${id}`);
+				return found;
+			};
+			const tab = (id: string) => within(box(id)).getByRole("tab");
+			const stripTabs = () =>
+				[...strip.querySelectorAll("[data-vtb-id]")].map((child) => [
+					child.getAttribute("data-vtb-id"),
+					child.querySelector("[role=tab]")?.getAttribute("aria-selected"),
+					child.querySelector("[data-vtb-label]")?.textContent,
+					child.querySelector("button")?.getAttribute("aria-label") ?? null,
+				]);
+			const opened = stripTabs();
+			const tablists = screen.getAllByRole("tablist").map((list) => list.getAttribute("aria-label"));
+			const inPaneNewTerminal = screen.queryByRole(
+				"button",
+				{
+					name: "New terminal",
+				},
+			);
+			const icons = [...strip.querySelectorAll("[data-vtb-lead] svg")].length;
+			const status = document.querySelector("[data-terminal-status]")?.textContent;
+			const headerMenu = screen.queryAllByRole(
+				"button",
+				{
+					name: "More options",
+				},
+			).length;
+
+			fireEvent.keyDown(
+				tab("term:claude"),
+				{
+					key: "Delete",
+				},
+			);
+			fireEvent.keyDown(
+				tab("term:claude"),
+				{
+					key: "ArrowRight",
+					ctrlKey: true,
+					shiftKey: true,
+				},
+			);
+			const claudeStays = stripTabs();
+
+			fireEvent.click(tab("term:shell-1"));
+			await waitFor(() =>
+			{
+				expect(focusedPanel()).toBe("Shell terminal");
+			});
+			const activated = stripTabs();
+
+			const menu = await openTabMenu("Shell");
+			const menuItems = within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent);
+			fireEvent.click(
+				within(menu).getByRole(
+					"menuitem",
+					{
+						name: "Rename tab",
+					},
+				),
+			);
+			const field = await screen.findByRole(
+				"textbox",
+				{
+					name: "Rename tab",
+				},
+			);
+			const closeWhileRenaming = box("term:shell-1").querySelector("button");
+			fireEvent.change(
+				field,
+				{
+					target:
+					{
+						value: "dev",
+					},
+				},
+			);
+			fireEvent.keyDown(
+				field,
+				{
+					key: "Enter",
+				},
+			);
+			await waitFor(() =>
+			{
+				expect(document.activeElement).toBe(tab("term:shell-1"));
+			});
+			fireEvent.keyDown(
+				tab("term:shell-1"),
+				{
+					key: "ArrowRight",
+					ctrlKey: true,
+					shiftKey: true,
+				},
+			);
+			const renamedAndMoved = stripTabs();
+
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Add Files tab",
+					},
+				),
+			);
+			const behind = stripTabs();
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Open a view",
+					},
+				),
+			);
+			fireEvent.click(
+				await screen.findByRole(
+					"menuitem",
+					{
+						name: "New terminal",
+					},
+				),
+			);
+			await waitFor(() =>
+			{
+				expect(focusedPanel()).toBe("Shell 3 terminal");
+			});
+			const added = stripTabs();
+
+			fireEvent.click(within(box("term:shell-2")).getByLabelText("Close Shell 2"));
+			const dialog = await screen.findByRole("alertdialog");
+			const asked = stripTabs().length;
+			fireEvent.click(
+				within(dialog).getByRole(
+					"button",
+					{
+						name: "Close terminal",
+					},
+				),
+			);
+			await waitFor(() =>
+			{
+				expect(strip.querySelector('[data-vtb-id="term:shell-2"]')).toBeNull();
+			});
+
+			expect(
+				{
+					opened,
+					tablists,
+					inPaneNewTerminal,
+					icons,
+					status,
+					headerMenu,
+					claudeStays,
+					activated,
+					menuItems,
+					closeWhileRenaming,
+					renamedAndMoved,
+					behind,
+					added,
+					asked,
+					closed: stripTabs(),
+				},
+			).toStrictEqual(
+				{
+					opened: [
+						["term:claude", "true", "Claude", null],
+						["term:shell-1", "false", "Shell", "Close Shell"],
+						["term:shell-2", "false", "Shell 2", "Close Shell 2"],
+					],
+					tablists: ["Side panel tabs"],
+					inPaneNewTerminal: null,
+					icons: 3,
+					status: "Connecting",
+					headerMenu: 1,
+					claudeStays: opened,
+					activated: [
+						["term:claude", "false", "Claude", null],
+						["term:shell-1", "true", "Shell", "Close Shell"],
+						["term:shell-2", "false", "Shell 2", "Close Shell 2"],
+					],
+					menuItems: ["Rename tab", "Close terminal", "Close other terminals"],
+					closeWhileRenaming: null,
+					renamedAndMoved: [
+						["term:claude", "false", "Claude", null],
+						["term:shell-2", "false", "Shell 2", "Close Shell 2"],
+						["term:shell-1", "true", "dev", "Close dev"],
+					],
+					behind: [
+						["term:claude", "false", "Claude", null],
+						["term:shell-2", "false", "Shell 2", "Close Shell 2"],
+						["term:shell-1", "false", "dev", "Close dev"],
+						["files", "true", "Files", "Close Files"],
+					],
+					added: [
+						["term:claude", "false", "Claude", null],
+						["term:shell-2", "false", "Shell 2", "Close Shell 2"],
+						["term:shell-1", "false", "dev", "Close dev"],
+						["term:shell-3", "true", "Shell 3", "Close Shell 3"],
+						["files", "false", "Files", "Close Files"],
+					],
+					asked: 5,
+					closed: [
+						["term:claude", "false", "Claude", null],
+						["term:shell-1", "false", "dev", "Close dev"],
+						["term:shell-3", "true", "Shell 3", "Close Shell 3"],
+						["files", "false", "Files", "Close Files"],
+					],
+				},
+			);
+		}
+		finally
+		{
+			unregister();
+		}
+	});
+
+	it("starts no shell for a side panel tab restored behind another until it comes to the front", async () =>
+	{
+		const unregister = registerPane(
+			"files",
+			{
+				title: "Files",
+				render: () => <p>Files pane body</p>,
+			},
+		);
+		try
+		{
+			const fetcher = stubShellApi([
+				{
+					status: 200,
+					body:
+					{
+						ptyKey: "pty-alice-1",
+					},
+				},
+			]);
+			saveSidePanelTabs(
+				SESSION_ID,
+				{
+					tabs: ["files", "terminal"],
+					active: "files",
+					hidden: true,
+				},
+			);
+			renderSession(
+				false,
+				{
+					shells: true,
+				},
+			);
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Side panel",
+					},
+				),
+			);
+			await flush();
+			const behind =
+			{
+				tabs: tabs(),
+				requests: fetcher.mock.calls.length,
+			};
+			fireEvent.click(
+				screen.getByRole(
+					"tab",
+					{
+						name: "Terminal",
+					},
+				),
+			);
+			await screen.findByTestId("shell-terminal");
+
+			expect(
+				{
+					behind,
+					front: tabs(),
+					requests: fetcher.mock.calls.length,
+				},
+			).toStrictEqual(
+				{
+					behind:
+					{
+						tabs: [
+							{
+								name: "Files",
+								selected: "true",
+							},
+							{
+								name: "Terminal",
+								selected: "false",
+							},
+						],
+						requests: 0,
+					},
+					front: [
+						{
+							name: "Files",
+							selected: "false",
+						},
+						{
+							name: "Shell",
+							selected: "true",
+						},
+					],
+					requests: 1,
+				},
+			);
+		}
+		finally
+		{
+			unregister();
+		}
 	});
 
 	it("shows New terminal ⌃⇧` in a tooltip below the + button instead of a native title", () =>

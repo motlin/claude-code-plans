@@ -1,4 +1,4 @@
-import {createContext, type ReactNode} from "react";
+import {createContext, type ReactNode, useContext, useLayoutEffect} from "react";
 
 import type {PaneKind} from "../../lib/pane-layout";
 import type {PanePages} from "../../lib/side-panel-tabs";
@@ -8,12 +8,14 @@ export interface PanePageTab
 {
 	id: string;
 	label: string;
-	/** The tab's lead, drawn in the strip, outside the pane's own contexts. */
+	/** The tab's lead, drawn in the strip, outside the pane's own contexts; the pane's own icon when undefined. */
 	icon: ReactNode;
 	/** Muted text after the label in the tab's tooltip, e.g. the file's folder. */
 	detail: string | undefined;
 	/** A preview tab, which the next open replaces: italic until it is kept. */
 	preview: boolean;
+	/** A tab the pane keeps first, such as the terminal's Claude: it cannot be closed, moved or renamed. */
+	pinned?: true;
 }
 
 /** Upstream's pages object (`qc`, c87036da5): a pane's own tabs, and how the strip drives them. */
@@ -25,7 +27,18 @@ export interface PublishedPages extends PanePages
 	/** Moves the tab one place along the pane's own order. */
 	reorder: (id: string, delta: -1 | 1) => void;
 	/** Keeps a preview tab open. */
-	keep: (id: string) => void;
+	keep?: (id: string) => void;
+	/** Renames the tab, in place in the strip. */
+	rename?: (id: string, name: string) => void;
+	/** Adds a tab to the pane, from the strip's + menu. */
+	create?:
+	{
+		label: string;
+		disabled: boolean;
+		run: () => void;
+	};
+	/** The pane's own header controls, which the side panel's header shows while the pane is in front. */
+	headerActions?: ReactNode;
 	/** The tab's right-click menu; `show` brings the pane to the front for an item that acts inside it. */
 	renderTabMenuItems: (id: string, show: () => void) => ReactNode;
 }
@@ -40,3 +53,18 @@ export interface PanePagesApi
 
 /** Provided by the side panel around each of its panes; null for a pane in its own tile, which draws its own tabs. */
 export const PanePagesContext = createContext<PanePagesApi | null>(null);
+
+/** Keeps `pages` published to the side panel's strip while the pane is one of its tabs; memoize them. */
+export function usePublishPages(kind: PaneKind, pages: PublishedPages | null): void
+{
+	const register = useContext(PanePagesContext)?.register;
+	useLayoutEffect(() =>
+	{
+		if (register === undefined) return undefined;
+		register(kind, pages);
+		return () =>
+		{
+			register(kind, null);
+		};
+	}, [register, kind, pages]);
+}

@@ -72,7 +72,7 @@ import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {PaneHeaderRow, PaneNameTitle} from "./pane-header-row";
 import {consumePendingFilterFocus} from "./files-filter-focus";
 import {usePaneHost} from "./pane-host-context";
-import {PanePagesContext, type PublishedPages} from "./pane-pages-context";
+import {PanePagesContext, type PublishedPages, usePublishPages} from "./pane-pages-context";
 import type {PaneChrome} from "./pane-registry";
 import {filesEmptyState} from "./files-empty-state";
 import
@@ -567,7 +567,6 @@ function usePublishFileTabs({
 	onRevealInTree: (path: string) => void;
 }): void
 {
-	const register = useContext(PanePagesContext)?.register;
 	const iconSet = useActiveFileTypeIconSet();
 	const latest = useRef(
 		{
@@ -669,15 +668,7 @@ function usePublishFileTabs({
 					},
 		[fileTabs, dispatch, cwd, iconSet, attaches],
 	);
-	useLayoutEffect(() =>
-	{
-		if (register === undefined) return undefined;
-		register("files", pages);
-		return () =>
-		{
-			register("files", null);
-		};
-	}, [register, pages]);
+	usePublishPages("files", pages);
 }
 
 function absoluteFromCwd(cwd: string, relPath: string): string
