@@ -5,24 +5,70 @@ vi.mock("../src/lib/terminal-marked-store", () => (
 	markTerminalCommand: vi.fn<() => void>(),
 }));
 
+import
+{
+	runTerminalFind,
+	terminalLogicalLines,
+	terminalMatcher,
+	type TerminalFindMode,
+	type TerminalFindTarget,
+} from "../src/lib/terminal-find";
 import {markTerminalCommand} from "../src/lib/terminal-marked-store";
 import {createPromptMarks, type PromptMarkTerminal} from "../src/lib/terminal-prompt-marks";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-interface FakeTerminal extends PromptMarkTerminal
+type FakeSelection = ReturnType<NonNullable<TerminalFindTarget["wasmTerm"]>["getSelectionRange"]>;
+
+type FakeTerminal = PromptMarkTerminal &
+	TerminalFindTarget &
+	{
+		rows: number;
+		cols: number;
+		viewportY: number;
+		scrollback: number;
+		cursorY: number;
+		type: "normal" | "alternate";
+		wrapped: Set<number>;
+		calls: string[];
+		writes: string[];
+		pruned: number;
+		selection: FakeSelection;
+	};
+
+const WIDE = /\p{Script=Han}/u;
+
+/** A row's cells as ghostty reports them: a wide character has a spacer of width 0, and an unwritten cell no text. */
+function fakeCells(text: string, cols: number)
 {
-	rows: number;
-	cols: number;
-	viewportY: number;
-	scrollback: number;
-	cursorY: number;
-	type: "normal" | "alternate";
-	wrapped: Set<number>;
-	calls: string[];
-	writes: string[];
-	pruned: number;
+	const cells = Array.from(text).flatMap((chars) =>
+		WIDE.test(chars)
+			? [
+					{
+						chars,
+						width: 2,
+					},
+					{
+						chars: "",
+						width: 0,
+					},
+				]
+			: [
+					{
+						chars,
+						width: 1,
+					},
+				],
+	);
+	while (cells.length < cols)
+		cells.push(
+			{
+				chars: "",
+				width: 1,
+			},
+		);
+	return cells;
 }
 
 /**
@@ -31,11 +77,16 @@ interface FakeTerminal extends PromptMarkTerminal
  */
 function fakeTerminal({
 	rows = 24,
+	cols = 80,
+	lines = [],
 	cap = Infinity,
 	page = 40,
 }:
 {
 	rows?: number;
+	cols?: number;
+	/** The buffer's text, oldest row first. */
+	lines?: string[];
 	cap?: number;
 	page?: number;
 } = {}): FakeTerminal
@@ -43,15 +94,43 @@ function fakeTerminal({
 	const term: FakeTerminal =
 	{
 		rows,
-		cols: 80,
+		cols,
 		viewportY: 0,
-		scrollback: 0,
+		scrollback: Math.max(0, lines.length - rows),
 		cursorY: 0,
 		type: "normal",
 		wrapped: new Set(),
 		calls: [],
 		writes: [],
 		pruned: 0,
+		selection: null,
+		wasmTerm:
+		{
+			setSelectionRange(start, end)
+			{
+				term.calls.push(`select ${start.x},${start.y} to ${end.x},${end.y}`);
+				term.selection =
+				{
+					start,
+					end,
+				};
+			},
+			getSelectionRange: () => term.selection,
+		},
+		renderer:
+		{
+			render(buffer, forceAll, viewportY, scrollbackProvider)
+			{
+				expect(buffer).toBe(term.wasmTerm);
+				expect(scrollbackProvider).toBe(term);
+				term.calls.push(`render ${viewportY}${forceAll ? " forced" : ""}`);
+			},
+		},
+		clearSelection()
+		{
+			term.calls.push("clear");
+			term.selection = null;
+		},
 		buffer:
 		{
 			active:
@@ -64,10 +143,29 @@ function fakeTerminal({
 				{
 					return term.cursorY;
 				},
-				getLine: (y) => (
+				get length()
 				{
-					isWrapped: term.wrapped.has(y),
-				}),
+					return term.getScrollbackLength() + term.rows;
+				},
+				getLine(y)
+				{
+					const cells = fakeCells(lines[y] ?? "", term.cols);
+					return {
+						isWrapped: term.wrapped.has(y),
+						length: cells.length,
+						getCell(x)
+						{
+							const cell = cells[x];
+							return (
+								cell &&
+								{
+									getChars: () => cell.chars,
+									getWidth: () => cell.width,
+								}
+							);
+						},
+					};
+				},
 			},
 		},
 		getScrollbackLength: () => (term.type === "normal" ? term.scrollback : 0),
@@ -577,6 +675,311 @@ describe("createPromptMarks write", () =>
 			{
 				afterRows: [30],
 				afterCols: [],
+			},
+		);
+	});
+});
+
+describe("terminal find", () =>
+{
+	const PLAIN =
+	{
+		matchCase: false,
+		wholeWord: false,
+	};
+
+	/** Runs one find, returning its result with the terminal calls it made. */
+	function find(term: FakeTerminal, query: string, mode: TerminalFindMode)
+	{
+		term.calls.length = 0;
+		const result = runTerminalFind(term, terminalMatcher(query, PLAIN), mode);
+		return {
+			...result,
+			calls: [...term.calls],
+		};
+	}
+
+	it("joins soft-wrapped rows, keeps written trailing spaces, and counts a wide cell as its text", () =>
+	{
+		const wrapped = fakeTerminal(
+			{
+				rows: 3,
+				cols: 9,
+				lines: ["hello wor", "ld foo", "bar"],
+			},
+		);
+		wrapped.wrapped.add(1);
+		const wide = fakeTerminal(
+			{
+				rows: 3,
+				cols: 5,
+				lines: ["漢字x", "y  ", ""],
+			},
+		);
+		wide.wrapped.add(1);
+		expect(
+			{
+				wrapped: terminalLogicalLines(wrapped.buffer.active),
+				wide: terminalLogicalLines(wide.buffer.active),
+			},
+		).toStrictEqual(
+			{
+				wrapped: [
+					{
+						row: 0,
+						rowStarts: [0, 9],
+						text: "hello world foo",
+					},
+					{
+						row: 2,
+						rowStarts: [0],
+						text: "bar",
+					},
+				],
+				wide: [
+					{
+						row: 0,
+						rowStarts: [0, 3],
+						text: "漢字xy  ",
+					},
+					{
+						row: 2,
+						rowStarts: [0],
+						text: "",
+					},
+				],
+			},
+		);
+	});
+
+	it("matches with match case and whole word, and never as a regexp", () =>
+	{
+		const matchCase =
+		{
+			...PLAIN,
+			matchCase: true,
+		};
+		const wholeWord =
+		{
+			...PLAIN,
+			wholeWord: true,
+		};
+		expect(
+			{
+				plain: terminalMatcher("Foo", PLAIN)?.("a foo FOO"),
+				matchCase: terminalMatcher("Foo", matchCase)?.("a foo FOO"),
+				wholeWord: terminalMatcher("foo", wholeWord)?.("food foo"),
+				literal: terminalMatcher("f.o", PLAIN)?.("foo f.o"),
+				empty: terminalMatcher("", PLAIN),
+				newline: terminalMatcher("a\nb", PLAIN),
+			},
+		).toStrictEqual(
+			{
+				plain: [
+					[2, 5],
+					[6, 9],
+				],
+				matchCase: [],
+				wholeWord: [[5, 8]],
+				literal: [[4, 7]],
+				empty: null,
+				newline: null,
+			},
+		);
+	});
+
+	it("selects the newest match, then steps both ways and wraps around", () =>
+	{
+		const term = fakeTerminal(
+			{
+				rows: 3,
+				lines: ["foo", "a foo foo"],
+			},
+		);
+		const modes = ["newest", "next", "next", "previous", "previous", "here"] as const;
+		expect(modes.map((mode) => find(term, "foo", mode))).toStrictEqual([
+			{
+				count: 3,
+				index: 2,
+				calls: ["select 6,1 to 8,1", "render 0 forced"],
+			},
+			{
+				count: 3,
+				index: 0,
+				calls: ["select 0,0 to 2,0", "render 0 forced"],
+			},
+			{
+				count: 3,
+				index: 1,
+				calls: ["select 2,1 to 4,1", "render 0 forced"],
+			},
+			{
+				count: 3,
+				index: 0,
+				calls: ["select 0,0 to 2,0", "render 0 forced"],
+			},
+			{
+				count: 3,
+				index: 2,
+				calls: ["select 6,1 to 8,1", "render 0 forced"],
+			},
+			{
+				count: 3,
+				index: 2,
+				calls: ["select 6,1 to 8,1", "render 0 forced"],
+			},
+		]);
+	});
+
+	it("anchors on the earlier end of the user's selection, and here falls back to the newest match", () =>
+	{
+		const term = fakeTerminal(
+			{
+				rows: 3,
+				lines: ["foo", "a foo foo"],
+			},
+		);
+		const indexFrom = (x: number, mode: TerminalFindMode): number =>
+		{
+			term.selection =
+			{
+				start:
+				{
+					x: 8,
+					y: 1,
+				},
+				end:
+				{
+					x,
+					y: 1,
+				},
+			};
+			return find(term, "foo", mode).index;
+		};
+		expect(
+			{
+				onMatch: (["here", "next", "previous", "none"] as const).map((mode) => indexFrom(2, mode)),
+				offMatch: (["here", "next", "previous", "none"] as const).map((mode) => indexFrom(1, mode)),
+			},
+		).toStrictEqual(
+			{
+				onMatch: [1, 2, 0, 1],
+				offMatch: [2, 1, 0, -1],
+			},
+		);
+	});
+
+	it("selects across a wrap and through a wide character's second column", () =>
+	{
+		const wrapped = fakeTerminal(
+			{
+				rows: 2,
+				cols: 10,
+				lines: ["12345678fo", "ob"],
+			},
+		);
+		wrapped.wrapped.add(1);
+		const wide = fakeTerminal(
+			{
+				rows: 1,
+				lines: ["漢字 x"],
+			},
+		);
+		expect([find(wrapped, "foob", "newest").calls[0], find(wide, "漢字", "newest").calls[0]]).toStrictEqual([
+			"select 8,0 to 1,1",
+			"select 0,0 to 3,0",
+		]);
+	});
+
+	it("scrolls an off-screen match to mid-viewport, clamped to the buffer, and keeps anchoring on it off screen", () =>
+	{
+		const lines = Array.from(
+			{
+				length: 101,
+			},
+			(_, row) => (row === 2 || row === 40 ? "foo" : ""),
+		);
+		const term = fakeTerminal(
+			{
+				rows: 10,
+				lines,
+			},
+		);
+		const newest = find(term, "foo", "newest");
+		const onScreen = find(term, "foo", "here");
+		term.viewportY = 0;
+		const previous = find(term, "foo", "previous");
+		expect(
+			{
+				newest,
+				onScreen,
+				previous,
+			},
+		).toStrictEqual(
+			{
+				newest:
+				{
+					count: 2,
+					index: 1,
+					calls: ["select 0,40 to 2,40", "line 56", "render 56 forced"],
+				},
+				onScreen:
+				{
+					count: 2,
+					index: 1,
+					calls: ["select 0,40 to 2,40", "render 56 forced"],
+				},
+				previous:
+				{
+					count: 2,
+					index: 0,
+					calls: ["select 0,2 to 2,2", "line 91", "render 91 forced"],
+				},
+			},
+		);
+	});
+
+	it("clears the selection with no match or no query, except in mode none, and counts matches without overlap", () =>
+	{
+		const term = fakeTerminal(
+			{
+				rows: 1,
+				lines: ["aaaa"],
+			},
+		);
+		expect(
+			{
+				miss: find(term, "b", "newest"),
+				emptyQuery: find(term, "", "here"),
+				none: find(term, "", "none"),
+				overlap: find(term, "aa", "none"),
+			},
+		).toStrictEqual(
+			{
+				miss:
+				{
+					count: 0,
+					index: -1,
+					calls: ["clear"],
+				},
+				emptyQuery:
+				{
+					count: 0,
+					index: -1,
+					calls: ["clear"],
+				},
+				none:
+				{
+					count: 0,
+					index: -1,
+					calls: [],
+				},
+				overlap:
+				{
+					count: 2,
+					index: -1,
+					calls: [],
+				},
 			},
 		);
 	});
