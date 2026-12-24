@@ -251,6 +251,9 @@ export function sessionRowComparator(sortBy: SessionSortBy, direction: SessionSo
 
 export const PINNED_GROUP_KEY = "pinned";
 
+/** The Scheduled section (upstream's built-in "routines"), collapsed until the user expands it. */
+export const ROUTINES_GROUP_KEY = "routines";
+
 /** None grouping's single section. */
 export const RECENTS_GROUP_KEY = "recents";
 

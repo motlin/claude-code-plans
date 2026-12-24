@@ -688,7 +688,7 @@ describe("section drag (upstream `ProjectReorderBindings`)", () =>
 					grabbing: true,
 				},
 				grabbingAfter: false,
-				stored: ["pinned", "cg-b", "cg-a", "sessions"],
+				stored: ["pinned", "routines", "cg-b", "cg-a", "sessions"],
 			},
 		);
 	});
@@ -713,7 +713,7 @@ describe("section drag (upstream `ProjectReorderBindings`)", () =>
 			{
 				midDrag: [["Beta", "translate3d(0px, 0px, 0px)"]],
 				shown: ["Alpha", "Beta", "Recents"],
-				stored: ["pinned", "cg-a", "cg-b", "sessions"],
+				stored: ["pinned", "routines", "cg-a", "cg-b", "sessions"],
 			},
 		);
 	});
@@ -751,7 +751,7 @@ describe("section drag (upstream `ProjectReorderBindings`)", () =>
 			{
 				dndLoaded: false,
 				midDrag: [],
-				stored: ["pinned", "cg-a", "sessions"],
+				stored: ["pinned", "routines", "cg-a", "sessions"],
 			},
 		);
 	});
@@ -960,6 +960,7 @@ describe("keyboard section reorder", () =>
 		});
 		expect(readSidebarSections().map((section) => section.id)).toStrictEqual([
 			"pinned",
+			"routines",
 			"cg-b",
 			"cg-a",
 			"sessions",
@@ -1042,7 +1043,7 @@ describe("keyboard section reorder", () =>
 		).toStrictEqual(
 			{
 				shown: ["Alpha", "Beta", "Recents"],
-				stored: ["pinned", "cg-a", "cg-b", "sessions"],
+				stored: ["pinned", "routines", "cg-a", "cg-b", "sessions"],
 			},
 		);
 	});

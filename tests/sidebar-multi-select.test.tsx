@@ -741,7 +741,7 @@ describe("sidebar group header context menu", () =>
 			},
 		).toStrictEqual(
 			{
-				collapsed: ["custom-cg-a", "custom-cg-b", "state-done"],
+				collapsed: ["routines", "custom-cg-a", "custom-cg-b", "state-done"],
 				collapsedMenu: [
 					{
 						label: "Collapse all",
@@ -752,7 +752,7 @@ describe("sidebar group header context menu", () =>
 						disabledReason: null,
 					},
 				],
-				expanded: [],
+				expanded: ["routines"],
 			},
 		);
 	});

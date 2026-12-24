@@ -2,6 +2,7 @@ import {useSyncExternalStore} from "react";
 import {z} from "zod";
 
 import {useShortcut} from "../hooks/use-shortcut";
+import {ROUTINES_GROUP_KEY} from "./session-groups";
 import {narrowViewportQuery, PHONE_SHEET_QUERY, useMediaQuery} from "./use-phone-sheet";
 
 export const SIDEBAR_STORAGE_KEY = "ccb-sidebar";
@@ -23,11 +24,19 @@ const SidebarStateSchema = z.strictObject(
 
 export type SidebarState = z.infer<typeof SidebarStateSchema>;
 
+/** State saved before the Scheduled section existed has no version; reading it collapses that section once. */
+const StoredSidebarStateSchema = SidebarStateSchema.extend(
+	{
+		version: z.literal(1).optional(),
+	},
+);
+
 export const DEFAULT_SIDEBAR_STATE: SidebarState =
 {
 	collapsed: false,
 	width: 288,
-	collapsedGroups: [],
+	/** Upstream `od`: every section starts expanded except Scheduled. */
+	collapsedGroups: [ROUTINES_GROUP_KEY],
 	collapsedFamilies: [],
 };
 
@@ -52,8 +61,14 @@ function parse(raw: string | null): SidebarState
 	if (raw === null) return DEFAULT_SIDEBAR_STATE;
 	try
 	{
-		const result = SidebarStateSchema.safeParse(JSON.parse(raw));
-		return result.success ? result.data : DEFAULT_SIDEBAR_STATE;
+		const result = StoredSidebarStateSchema.safeParse(JSON.parse(raw));
+		if (!result.success) return DEFAULT_SIDEBAR_STATE;
+		const {version, ...state} = result.data;
+		if (version !== undefined) return state;
+		return {
+			...state,
+			collapsedGroups: [...state.collapsedGroups, ROUTINES_GROUP_KEY],
+		};
 	}
 	catch
 	{
@@ -77,7 +92,15 @@ export function writeSidebarState(state: SidebarState): void
 {
 	try
 	{
-		window.localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(state));
+		window.localStorage.setItem(
+			SIDEBAR_STORAGE_KEY,
+			JSON.stringify(
+				{
+					version: 1,
+					...state,
+				},
+			),
+		);
 	}
 	catch
 	{

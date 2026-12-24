@@ -15,6 +15,7 @@ import
 	moveSection,
 	moveSidebarSection,
 	normalizeSections,
+	readSidebarSections,
 	setSectionView,
 	setSidebarSectionView,
 	useSidebarSections,
@@ -30,6 +31,7 @@ function manual(id: string, name: string, order: number, members: string[] = [])
 		kind: "manual",
 		name,
 		order,
+		shown: true,
 		...VIEW,
 		members,
 	};
@@ -41,8 +43,21 @@ const PINNED: SidebarSection =
 	kind: "pinned",
 	name: "",
 	order: 0,
+	shown: true,
 	...VIEW,
 };
+
+function routines(order: number): SidebarSection
+{
+	return {
+		id: "routines",
+		kind: "routines",
+		name: "",
+		order,
+		shown: false,
+		...VIEW,
+	};
+}
 
 function sessions(order: number, groupBy?: SidebarSection["groupBy"]): SidebarSection
 {
@@ -51,6 +66,7 @@ function sessions(order: number, groupBy?: SidebarSection["groupBy"]): SidebarSe
 		kind: "sessions",
 		name: "",
 		order,
+		shown: true,
 		...VIEW,
 		...(groupBy === undefined
 			? {}
@@ -87,7 +103,7 @@ const GROUPS =
 
 describe("DEFAULT_SECTIONS", () =>
 {
-	it("is Pinned then Sessions, with upstream's view defaults", () =>
+	it("is Pinned, a hidden Scheduled (routines), then Sessions, with upstream's view defaults", () =>
 	{
 		expect(
 			{
@@ -96,7 +112,7 @@ describe("DEFAULT_SECTIONS", () =>
 			},
 		).toStrictEqual(
 			{
-				sections: [PINNED, sessions(1)],
+				sections: [PINNED, routines(1), sessions(2)],
 				view:
 				{
 					sortBy: "activity",
@@ -126,9 +142,10 @@ describe("migrateToSections", () =>
 			),
 		).toStrictEqual([
 			PINNED,
-			manual("cg-a", "A", 1, ["s2", "s1"]),
-			manual("cg-b", "B", 2, ["s3"]),
-			sessions(3, "none"),
+			routines(1),
+			manual("cg-a", "A", 2, ["s2", "s1"]),
+			manual("cg-b", "B", 3, ["s3"]),
+			sessions(4, "none"),
 		]);
 	});
 
@@ -159,25 +176,25 @@ describe("migrateToSections", () =>
 			{
 				project:
 				{
-					...sessions(1, "folder"),
+					...sessions(2, "folder"),
 					sortBy: "name",
 					sortDirection: "asc",
 				},
 				state:
 				{
-					...sessions(1, "status"),
+					...sessions(2, "status"),
 					sortBy: "name",
 					sortDirection: "asc",
 				},
 				date:
 				{
-					...sessions(1, "date"),
+					...sessions(2, "date"),
 					sortBy: "name",
 					sortDirection: "asc",
 				},
 				none:
 				{
-					...sessions(1, "none"),
+					...sessions(2, "none"),
 					sortBy: "name",
 					sortDirection: "asc",
 				},
@@ -188,7 +205,7 @@ describe("migrateToSections", () =>
 
 describe("normalizeSections", () =>
 {
-	it("puts Sessions last, keeps one Pinned, drops a member listed twice and renumbers", () =>
+	it("puts Sessions last, keeps one Pinned, adds a missing Scheduled after it, drops a member listed twice and renumbers", () =>
 	{
 		expect(
 			normalizeSections([
@@ -211,12 +228,20 @@ describe("normalizeSections", () =>
 				...PINNED,
 				order: 1,
 			},
-			manual("cg-b", "B", 2, ["s3"]),
-			sessions(3),
+			routines(2),
+			manual("cg-b", "B", 3, ["s3"]),
+			sessions(4),
 		]);
 	});
 
-	it("adds a missing Sessions section at the end", () =>
+	it("keeps one Scheduled section where it is stored", () =>
+	{
+		expect(
+			normalizeSections([PINNED, manual("cg-a", "A", 1), routines(2), routines(3), sessions(4)]),
+		).toStrictEqual([PINNED, manual("cg-a", "A", 1), routines(2), sessions(3)]);
+	});
+
+	it("adds missing Scheduled and Sessions sections, Sessions at the end", () =>
 	{
 		expect(normalizeSections([PINNED])).toStrictEqual(DEFAULT_SECTIONS);
 	});
@@ -224,7 +249,7 @@ describe("normalizeSections", () =>
 
 describe("moveSection", () =>
 {
-	const list = [PINNED, manual("cg-a", "A", 1), manual("cg-b", "B", 2), sessions(3)];
+	const list = [PINNED, routines(1), manual("cg-a", "A", 2), manual("cg-b", "B", 3), sessions(4)];
 
 	it("never moves Sessions", () =>
 	{
@@ -235,9 +260,10 @@ describe("moveSection", () =>
 	{
 		expect(moveSection(list, "cg-a", 9)).toStrictEqual([
 			PINNED,
-			manual("cg-b", "B", 1),
-			manual("cg-a", "A", 2),
-			sessions(3),
+			routines(1),
+			manual("cg-b", "B", 2),
+			manual("cg-a", "A", 3),
+			sessions(4),
 		]);
 	});
 
@@ -246,6 +272,7 @@ describe("moveSection", () =>
 		expect(moveSection(list, "cg-b", -4).map((section) => section.id)).toStrictEqual([
 			"cg-b",
 			"pinned",
+			"routines",
 			"cg-a",
 			"sessions",
 		]);
@@ -382,6 +409,7 @@ describe("sidebar sections store", () =>
 		const {result} = renderHook(() => useSidebarSections());
 		expect(result.current.map((section) => [section.id, section.name, section.members])).toStrictEqual([
 			["pinned", "", undefined],
+			["routines", "", undefined],
 			["cg-a", "A", ["s2", "s1"]],
 			["cg-b", "B", ["s3"]],
 			["sessions", "", undefined],
@@ -423,8 +451,9 @@ describe("sidebar sections store", () =>
 		expect(result.current.map((section) => [section.id, section.name, section.order])).toStrictEqual([
 			["pinned", "", 0],
 			["cg-b", "Bee", 1],
-			["cg-c", "C", 2],
-			["sessions", "", 3],
+			["routines", "", 2],
+			["cg-c", "C", 3],
+			["sessions", "", 4],
 		]);
 	});
 
@@ -455,14 +484,67 @@ describe("sidebar sections store", () =>
 			},
 		).toStrictEqual(
 			{
-				stored: ["pinned", "cg-a", "cg-b", "sessions"],
+				stored: ["pinned", "routines", "cg-a", "cg-b", "sessions"],
 				view:
 				{
-					...manual("cg-b", "B", 2, ["s3"]),
+					...manual("cg-b", "B", 3, ["s3"]),
 					groupBy: "status",
 					sortBy: "name",
 				},
 			},
 		);
+
+		setSidebarSectionView(
+			"routines",
+			{
+				shown: true,
+			},
+		);
+		expect(readSidebarSections().map((section) => [section.id, section.shown])).toStrictEqual([
+			["pinned", true],
+			["routines", true],
+			["cg-a", true],
+			["cg-b", true],
+			["sessions", true],
+		]);
+	});
+
+	it("keeps a list stored before Scheduled and shown existed, filling in their defaults", () =>
+	{
+		seedGroups();
+		const legacy = [
+			manual("cg-b", "B", 0, ["s3"]),
+			{
+				...PINNED,
+				order: 1,
+			},
+			{
+				...manual("cg-a", "A", 2, ["s2", "s1"]),
+				groupBy: "date" as const,
+			},
+			sessions(3),
+		].map(({shown: _shown, ...section}) => section);
+		localStorage.setItem(
+			SIDEBAR_SECTIONS_STORAGE_KEY,
+			JSON.stringify(
+				{
+					version: 1,
+					sections: legacy,
+				},
+			),
+		);
+		expect(readSidebarSections()).toStrictEqual([
+			manual("cg-b", "B", 0, ["s3"]),
+			{
+				...PINNED,
+				order: 1,
+			},
+			routines(2),
+			{
+				...manual("cg-a", "A", 3, ["s2", "s1"]),
+				groupBy: "date",
+			},
+			sessions(4),
+		]);
 	});
 });

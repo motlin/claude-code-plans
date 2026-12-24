@@ -536,10 +536,11 @@ export const sessionGroupByLabels =
 	none: "None",
 } satisfies Record<z.infer<typeof SessionGroupBySchema>, string>;
 
-/** Sidebar section kinds (src/lib/sidebar-sections.ts); the Sessions section is headed "Recents". */
+/** Sidebar section kinds (src/lib/sidebar-sections.ts); Routines is headed "Scheduled" and Sessions "Recents". */
 const sidebarSectionKindLabels =
 {
 	pinned: "Pinned",
+	routines: "Scheduled",
 	manual: "Section",
 	sessions: "Recents",
 } satisfies Record<z.infer<typeof SidebarSectionKindSchema>, string>;

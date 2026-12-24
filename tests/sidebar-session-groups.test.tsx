@@ -715,7 +715,7 @@ describe("sidebar SessionGroups", () =>
 				},
 			),
 		).toBeNull();
-		expect(readSidebarState().collapsedGroups).toEqual(["state-working"]);
+		expect(readSidebarState().collapsedGroups).toEqual(["routines", "state-working"]);
 
 		first.unmount();
 		await renderGroups(FIXTURE);
@@ -748,7 +748,7 @@ describe("sidebar SessionGroups", () =>
 				},
 			),
 		).toBeTruthy();
-		expect(readSidebarState().collapsedGroups).toEqual([]);
+		expect(readSidebarState().collapsedGroups).toEqual(["routines"]);
 	});
 
 	// Upstream `SH`/`sP`: a collapsed header is `data-rowless` and carries `[data-group-badge]` with the most urgent hidden state.
@@ -4543,7 +4543,7 @@ describe("SessionGroups open row and focus rescue", () =>
 				{
 					expanded: "true",
 					rows: ["Moving one", "Done one"],
-					collapsed: [],
+					collapsed: ["routines"],
 					focused: "mw1",
 				},
 			);
@@ -4707,7 +4707,7 @@ describe("SessionGroups per-project New session +", () =>
 			{
 				launchFolder: "-projects-b1",
 				expanded: "true",
-				collapsedGroups: [],
+				collapsedGroups: ["routines"],
 			},
 		);
 	});

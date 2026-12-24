@@ -13,6 +13,7 @@ import
 	SIDEBAR_STORAGE_KEY,
 	toggleFamilyCollapsed,
 	toggleSidebarCollapsed,
+	toggleSidebarGroup,
 	writeSidebarState,
 } from "../src/lib/sidebar-store";
 import {installLocalStorage} from "./fake-storage";
@@ -31,13 +32,13 @@ describe("sidebar-store", () =>
 		vi.restoreAllMocks();
 	});
 
-	it("defaults to expanded at the upstream width with no collapsed groups", () =>
+	it("defaults to expanded at the upstream width with only Scheduled (routines) collapsed", () =>
 	{
 		expect(readSidebarState()).toStrictEqual(
 			{
 				collapsed: false,
 				width: 288,
-				collapsedGroups: [],
+				collapsedGroups: ["routines"],
 				collapsedFamilies: [],
 			},
 		);
@@ -45,7 +46,7 @@ describe("sidebar-store", () =>
 			{
 				collapsed: false,
 				width: 288,
-				collapsedGroups: [],
+				collapsedGroups: ["routines"],
 				collapsedFamilies: [],
 			},
 		);
@@ -59,15 +60,16 @@ describe("sidebar-store", () =>
 			{
 				collapsed: true,
 				width: 288,
-				collapsedGroups: [],
+				collapsedGroups: ["routines"],
 				collapsedFamilies: [],
 			},
 		);
 		expect(JSON.parse(storage.getItem(SIDEBAR_STORAGE_KEY) ?? "null")).toStrictEqual(
 			{
+				version: 1,
 				collapsed: true,
 				width: 288,
-				collapsedGroups: [],
+				collapsedGroups: ["routines"],
 				collapsedFamilies: [],
 			},
 		);
@@ -77,7 +79,7 @@ describe("sidebar-store", () =>
 			{
 				collapsed: false,
 				width: 288,
-				collapsedGroups: [],
+				collapsedGroups: ["routines"],
 				collapsedFamilies: [],
 			},
 		);
@@ -104,7 +106,7 @@ describe("sidebar-store", () =>
 		);
 	});
 
-	it("reads state saved before collapsedFamilies existed with no collapsed families", () =>
+	it("reads state saved before collapsedFamilies and Scheduled existed with no collapsed families and Scheduled collapsed", () =>
 	{
 		storage.setItem(
 			SIDEBAR_STORAGE_KEY,
@@ -121,10 +123,14 @@ describe("sidebar-store", () =>
 			{
 				collapsed: true,
 				width: 300,
-				collapsedGroups: ["pinned"],
+				collapsedGroups: ["pinned", "routines"],
 				collapsedFamilies: [],
 			},
 		);
+
+		// Once the default has been stored, expanding Scheduled sticks.
+		toggleSidebarGroup("routines");
+		expect(readSidebarState().collapsedGroups).toStrictEqual(["pinned"]);
 	});
 
 	it("toggles one family and sets many families collapsed at once", () =>

@@ -315,7 +315,7 @@ describe("sidebar resize handle", () =>
 				{
 					collapsed: true,
 					collapsedFamilies: [],
-					collapsedGroups: [],
+					collapsedGroups: ["routines"],
 					recentsRowCount: 0,
 					width: 288,
 				},

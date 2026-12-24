@@ -13,16 +13,17 @@ import {readSessionGroupState, subscribeSessionGroups, type SessionGroupState} f
 
 /*
  * Upstream's sidebar sections (`codeSidebarByScope[scope].sections` under the fizzy-lake `panels`
- * layout): Pinned, the user's manual sections, then Sessions ("Recents"), which always stays last.
- * Each section carries its own view. Local has no Routines (cloud scheduled tasks) and no saved
- * environments, so neither kind nor `savedEnvironment` exists here. Custom groups
+ * layout): Pinned, Routines ("Scheduled"), the user's manual sections, then Sessions ("Recents"),
+ * which always stays last. Upstream `ps` defaults Routines to hidden, and `fF` adds it after Pinned to
+ * a stored list without one. Each section carries its own view. Local has no saved environments, so
+ * `savedEnvironment` doesn't exist here. Custom groups
  * (`ccp-session-groups`) stay the source of a manual section's name, members and appearance; this
  * store keeps the section order and each manual section's view. The Sessions view is the
  * session-list prefs (Group and sort on the Recents header), and collapse stays in the sidebar store.
  */
 export const SIDEBAR_SECTIONS_STORAGE_KEY = "ccp-sidebar-sections";
 
-export const SidebarSectionKindSchema = z.enum(["pinned", "manual", "sessions"]);
+export const SidebarSectionKindSchema = z.enum(["pinned", "routines", "manual", "sessions"]);
 type SidebarSectionKind = z.infer<typeof SidebarSectionKindSchema>;
 
 /** Upstream `yX` without `savedEnvironment`; a missing key means none. */
@@ -35,6 +36,8 @@ export const SidebarSectionSchema = z.strictObject(
 		kind: SidebarSectionKindSchema,
 		name: z.string(),
 		order: z.number().int(),
+		/** Whether the section is listed at all; independent of whether it is collapsed. */
+		shown: z.boolean(),
 		groupBy: SectionGroupBySchema.optional(),
 		sortBy: SessionSortBySchema,
 		sortDirection: SessionSortDirectionSchema,
@@ -53,7 +56,14 @@ export type SidebarSection = z.infer<typeof SidebarSectionSchema>;
 const StoredSectionsSchema = z.strictObject(
 	{
 		version: z.literal(1),
-		sections: z.array(SidebarSectionSchema),
+		sections: z.array(
+			SidebarSectionSchema.extend(
+				{
+					/** Lists stored before `shown` existed lack it; see parseStored. */
+					shown: z.boolean().optional(),
+				},
+			),
+		),
 	},
 );
 
@@ -70,15 +80,30 @@ export const DEFAULT_SECTION_VIEW =
 } as const satisfies Pick<SidebarSection, "sortBy" | "sortDirection" | "show">;
 
 const PINNED_ID = "pinned";
+const ROUTINES_ID = "routines";
 const SESSIONS_SECTION_ID = "sessions";
 
-function builtIn(kind: Exclude<SidebarSectionKind, "manual">, order: number): SidebarSection
+/** Upstream `ps`: every section is shown by default except Routines. */
+function shownByDefault(kind: SidebarSectionKind): boolean
+{
+	return kind !== "routines";
+}
+
+const BUILT_IN_IDS =
+{
+	pinned: PINNED_ID,
+	routines: ROUTINES_ID,
+	sessions: SESSIONS_SECTION_ID,
+} as const satisfies Record<Exclude<SidebarSectionKind, "manual">, string>;
+
+function builtIn(kind: keyof typeof BUILT_IN_IDS, order: number): SidebarSection
 {
 	return {
-		id: kind === "pinned" ? PINNED_ID : SESSIONS_SECTION_ID,
+		id: BUILT_IN_IDS[kind],
 		kind,
 		name: "",
 		order,
+		shown: shownByDefault(kind),
 		...DEFAULT_SECTION_VIEW,
 		show:
 		{
@@ -87,21 +112,24 @@ function builtIn(kind: Exclude<SidebarSectionKind, "manual">, order: number): Si
 	};
 }
 
-/** Upstream `s6` without Routines. */
+/** Upstream `ps`. */
 export const DEFAULT_SECTIONS: readonly SidebarSection[] = Object.freeze([
 	builtIn("pinned", 0),
-	builtIn("sessions", 1),
+	builtIn("routines", 1),
+	builtIn("sessions", 2),
 ]);
 
 /**
- * Upstream `pX`: drop repeated ids, keep one Pinned and one Sessions (with their fixed ids), give each
- * session to the first manual section listing it, put Sessions last and renumber `order` from 0.
+ * Upstream `pX`: drop repeated ids, keep one Pinned, one Routines and one Sessions (with their fixed
+ * ids), give each session to the first manual section listing it, add a missing Routines right after
+ * Pinned (`fF`), put Sessions last and renumber `order` from 0.
  */
 export function normalizeSections(sections: readonly SidebarSection[]): SidebarSection[]
 {
 	const ids = new Set<string>();
 	const members = new Set<string>();
 	let pinned: SidebarSection | undefined;
+	let routines: SidebarSection | undefined;
 	let sessions: SidebarSection | undefined;
 	const rest: SidebarSection[] = [];
 	for (const section of sections)
@@ -126,6 +154,15 @@ export function normalizeSections(sections: readonly SidebarSection[]): SidebarS
 				};
 				rest.push(pinned);
 				break;
+			case "routines":
+				if (routines !== undefined) break;
+				routines =
+				{
+					...section,
+					id: ROUTINES_ID,
+				};
+				rest.push(routines);
+				break;
 			case "manual":
 			{
 				const own = (section.members ?? []).filter((id) =>
@@ -145,6 +182,11 @@ export function normalizeSections(sections: readonly SidebarSection[]): SidebarS
 			default:
 				assertNever(section.kind);
 		}
+	}
+	if (routines === undefined)
+	{
+		const afterPinned = rest.findIndex((section) => section.kind === "pinned") + 1;
+		rest.splice(afterPinned, 0, builtIn("routines", afterPinned));
 	}
 	return [...rest, sessions ?? builtIn("sessions", rest.length)].map((section, order) =>
 		section.order === order
@@ -192,6 +234,7 @@ function manualSection(
 		kind: "manual",
 		name: group.name,
 		order,
+		shown: shownByDefault("manual"),
 		...DEFAULT_SECTION_VIEW,
 		show:
 		{
@@ -202,7 +245,7 @@ function manualSection(
 }
 
 /**
- * Upstream `rI` + `kb`: Pinned, each custom group as a manual section in group order, then Sessions
+ * Upstream `rI` + `kb`: Pinned, Routines, each custom group as a manual section in group order, then Sessions
  * with the old Group by (custom becomes none: the groups are their own sections now) and sort.
  */
 export function migrateToSections(
@@ -242,6 +285,8 @@ export interface SectionViewPatch
 	groupBy?: SectionGroupBy | null;
 	sortBy?: SidebarSection["sortBy"];
 	sortDirection?: SessionSortDirection;
+	/** Lists or hides the whole section. */
+	shown?: boolean;
 	show?: Partial<SidebarSection["show"]>;
 }
 
@@ -273,6 +318,7 @@ export function setSectionView(
 					}),
 			sortBy,
 			sortDirection,
+			shown: patch.shown ?? section.shown,
 			show:
 			{
 				...section.show,
@@ -333,7 +379,13 @@ function parseStored(raw: string | null): SidebarSection[] | null
 	try
 	{
 		const result = StoredSectionsSchema.safeParse(JSON.parse(raw));
-		return result.success ? result.data.sections : null;
+		if (!result.success) return null;
+		// Upstream `iH`: a section stored without `shown` gets its kind's default, and the list is kept.
+		return result.data.sections.map((section) => (
+		{
+			...section,
+			shown: section.shown ?? shownByDefault(section.kind),
+		}));
 	}
 	catch
 	{

@@ -378,7 +378,7 @@ describe("sidebar Pinned section", () =>
 		{
 			expect(rowTitles(section)).toEqual([]);
 		});
-		expect(readSidebarState().collapsedGroups).toEqual(["pinned"]);
+		expect(readSidebarState().collapsedGroups).toEqual(["routines", "pinned"]);
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
 	});
 
