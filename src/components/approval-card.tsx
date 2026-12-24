@@ -269,6 +269,7 @@ export function ApprovalCardShell({
 	titleRef,
 	bodyRef,
 	presentation = "dock",
+	inBodyTitle = false,
 	toolCard = false,
 	queueDepth = 0,
 	enter = false,
@@ -300,6 +301,11 @@ export function ApprovalCardShell({
 	/** Upstream's inline "card" in the transcript, or the composer "dock". */
 	presentation?: "card" | "dock";
 	/**
+	 * Upstream's `inBody` (c2d1aeb56 `Je`): the title region is the scrolling body's first child, so it scrolls away
+	 * with the details. The docked plan card keeps its title above the body.
+	 */
+	inBodyTitle?: boolean;
+	/**
 	 * Upstream's `toolCard` (only the tool permission card passes it): inline, the card caps its height to the
 	 * conversation's visible room and reclaims the tail space under it (`use-approval-conversation-cap.ts`).
 	 */
@@ -327,11 +333,17 @@ export function ApprovalCardShell({
 	onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 })
 {
-	// Inline, upstream's card is at most 480px wide with 24px gaps; the dock keeps its 12px rhythm on a backdrop child.
+	// Inline, upstream's card is at most 480px wide with 24px gaps; the dock keeps its 12px rhythm on a backdrop child,
+	// except inside the tool permission card's body, which has 24px gaps in both places.
 	const look =
 		presentation === "card" ? `card-ring w-full max-w-[480px] ${compact ? "gap-3" : "gap-[24px]"}` : "gap-[12px]";
 	// Upstream's body scrolls its overflow in place only when docked (`overscroll-contain`).
-	const bodyGap = presentation === "card" ? (compact ? "gap-3" : "gap-[24px]") : "gap-[12px] overscroll-contain";
+	const bodyGap =
+		presentation === "card"
+			? compact
+				? "gap-3"
+				: "gap-[24px]"
+			: `${toolCard ? "gap-[24px]" : "gap-[12px]"} overscroll-contain`;
 	const band = presentation === "card" && title !== undefined;
 	// The banded card is upstream's in-flow tool card: no top padding, clipped to its radius, and a taller floor.
 	const inFlowTool = presentation === "card" && toolCard;
@@ -369,6 +381,16 @@ export function ApprovalCardShell({
 					bleed: "-mx-3",
 					px: "px-3",
 				};
+	const titleRegion = (band || (inBodyTitle && title !== undefined)) && (
+		<ApprovalScrollRegion
+			ref={titleRef}
+			data-testid="approval-title-region"
+			label="Request"
+			className={`shrink-0 overflow-y-auto ${inBodyTitle ? "not-last:-mb-[14px]" : "max-h-[max(2rem,min(30vh,calc(60vh-10rem)))]"}${band ? " -mx-pad-lg px-lg" : ""}`}
+		>
+			{band ? <div className="-mx-pad-lg flex flex-col gap-xs px-lg bg-alpha-1 py-md">{title}</div> : title}
+		</ApprovalScrollRegion>
+	);
 	return (
 		// Docked, the card root is the dock column's flex item, which its shrink and floor rules select.
 		<div className={presentation === "card" ? "@container/approval-dock" : "contents"}>
@@ -421,18 +443,9 @@ export function ApprovalCardShell({
 				{/* Upstream's stack root: the ghosts come first, behind the backdrop at the same z, then the card. */}
 				<ApprovalStackGhosts queueDepth={presentation === "dock" ? queueDepth : 0} />
 				{presentation === "dock" && <ApprovalDockBackdrop />}
-				{band && (
-					<ApprovalScrollRegion
-						ref={titleRef}
-						data-testid="approval-title-region"
-						label="Request"
-						className="shrink-0 overflow-y-auto max-h-[max(2rem,min(30vh,calc(60vh-10rem)))] -mx-pad-lg px-lg"
-					>
-						<div className="-mx-pad-lg flex flex-col gap-xs px-lg bg-alpha-1 py-md">{title}</div>
-					</ApprovalScrollRegion>
-				)}
-				{/* Docked, the title band is upstream's card-only frame: the title heads the card unbanded. */}
-				{presentation === "dock" && title !== undefined && (
+				{!inBodyTitle && titleRegion}
+				{/* Docked, the title band is upstream's card-only frame: the plan's title heads the card unbanded. */}
+				{presentation === "dock" && !inBodyTitle && title !== undefined && (
 					<div ref={titleRef} className="flex shrink-0 flex-col gap-xs">
 						{title}
 					</div>
@@ -441,8 +454,9 @@ export function ApprovalCardShell({
 					ref={bodyRef}
 					data-approval-card-body
 					label="Request details"
-					className={`epitaxy-approval-body ${inset.bleed} ${band ? "-mt-[18px]" : "-mt-1"} -mb-2 flex min-h-0 flex-col overflow-y-auto ${inset.px} pt-1 pb-2 ${BODY_GIVE_WAY_CLASS} ${bodyGap}`}
+					className={`epitaxy-approval-body ${inset.bleed} ${band && !inBodyTitle ? "-mt-[18px]" : "-mt-1"} -mb-2 flex min-h-0 flex-col overflow-y-auto ${inset.px} pt-1 pb-2 ${BODY_GIVE_WAY_CLASS} ${bodyGap}`}
 				>
+					{inBodyTitle && titleRegion}
 					{body}
 				</ApprovalScrollRegion>
 				{note}

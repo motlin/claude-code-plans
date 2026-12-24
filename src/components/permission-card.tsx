@@ -334,6 +334,8 @@ export function PermissionCard({
 
 	// Upstream's title gate (`yw` + `hr`): an inline card's title band must be seen from its head to its end.
 	const titleRef = useRef<HTMLDivElement>(null);
+	// Docked, the title scrolls with the body (upstream's `Je`).
+	const inBodyTitle = presentation === "dock";
 	const titleWatched = titleReadWatched(
 		{
 			title,
@@ -363,6 +365,7 @@ export function PermissionCard({
 			ref: titleRef,
 			watched: titleWatched,
 			text: titleReadText(title),
+			inScroller: inBodyTitle,
 			hostClips: presentation === "card",
 			presentation,
 			onHeld: onTitleHeld,
@@ -656,6 +659,7 @@ export function PermissionCard({
 				: {})}
 			footer={footer}
 			presentation={presentation}
+			inBodyTitle={inBodyTitle}
 			toolCard
 			queueDepth={queueDepth}
 			enter={enter}

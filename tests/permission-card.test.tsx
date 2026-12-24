@@ -3500,7 +3500,7 @@ describe("PermissionCard", () =>
 		);
 	});
 
-	it("paints the docked card as upstream's dock root: a sidebar backdrop child, 12px gaps, no presentation attribute", () =>
+	it("paints the docked card as upstream's dock root: a sidebar backdrop child, 12px gaps, no presentation attribute, and a permission title heading the body", () =>
 	{
 		const look = ["bg-surface-2", "shadow-[var(--approval-card-shadow)]", "bg-surface-popover"];
 		const {container} = render(
@@ -3511,10 +3511,32 @@ describe("PermissionCard", () =>
 					actions={<button type="button">Ok</button>}
 				/>
 				<WaitingForInputNotice />
+				<div data-testid="permission">
+					<PermissionCard
+						title={
+						{
+							action: "run this command",
+							meta: null,
+						}}
+						detail="rm -rf dist"
+						detailLang="bash"
+						clampTitle
+						canAnswer
+						presentation="dock"
+						onDecision={async () =>
+						{
+						}}
+					/>
+				</div>
 			</>,
 		);
 		const has = (element: Element | null) => look.filter((name) => element?.classList.contains(name));
 		const dock = container.querySelector<HTMLElement>("[data-approval-card-root]");
+		const permissionBody = screen
+			.getByTestId("permission")
+			.querySelector<HTMLElement>("[data-approval-card-body]")!;
+		const region = permissionBody.firstElementChild;
+		const title = permissionBody.querySelector("[data-permission-title]");
 		expect(
 			{
 				presentation: dock?.getAttribute("data-approval-presentation") ?? null,
@@ -3523,6 +3545,14 @@ describe("PermissionCard", () =>
 				backdrop: dock?.firstElementChild?.outerHTML,
 				body: dock?.querySelector("[data-approval-card-body]")?.getAttribute("class"),
 				notice: has(container.querySelector("[data-waiting-input-notice]")),
+				permission:
+				{
+					region: [region?.getAttribute("data-testid"), region?.getAttribute("class")],
+					// No band: the header row is the region's direct child.
+					titleRow: region?.firstElementChild?.getAttribute("class"),
+					title: [region?.contains(title), title?.getAttribute("class")],
+					bodyGap: [...permissionBody.classList].filter((name) => name.startsWith("gap-")),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -3532,6 +3562,16 @@ describe("PermissionCard", () =>
 					'<div aria-hidden="true" data-surface="sidebar" class="absolute inset-0 -z-[1] rounded-[inherit] pointer-events-none bg-surface-2 shadow-[var(--approval-card-shadow)]"></div>',
 				body: "epitaxy-scroll-clamp scroll-fade-y focus-visible:outline-hidden focus-visible:shadow-focus epitaxy-approval-body -mx-3 -mt-1 -mb-2 flex min-h-0 flex-col overflow-y-auto px-3 pt-1 pb-2 [&>*]:shrink-0 empty:hidden [&:has(~.epitaxy-approval-notices)]:shrink-[1000] [&:has(~.epitaxy-approval-notices)]:min-h-9 [&:has(~.epitaxy-approval-notices):has([data-approval-value])]:min-h-18 gap-[12px] overscroll-contain",
 				notice: ["bg-surface-2", "shadow-[var(--approval-card-shadow)]"],
+				permission:
+				{
+					region: [
+						"approval-title-region",
+						"epitaxy-scroll-clamp scroll-fade-y focus-visible:outline-hidden focus-visible:shadow-focus shrink-0 overflow-y-auto not-last:-mb-[14px]",
+					],
+					titleRow: "text-primary min-h-[24px] shrink-0 flex items-center gap-1",
+					title: [true, "min-w-0 break-words text-body-semibold"],
+					bodyGap: ["gap-[24px]"],
+				},
 			},
 		);
 	});
@@ -7100,9 +7140,9 @@ describe("PermissionCard read gates", () =>
 			};
 		}
 
-		it("holds Allow once the title band has scrolled above the card's view, hinting upward one settle later", async () =>
+		it("holds Allow once the title band has scrolled above the card's view, hinting upward one settle later, and docked while the title in the body is out of view", async () =>
 		{
-			const {container, onDecision} = renderTitle(
+			const {container, onDecision, rerenderWith} = renderTitle(
 				{
 					top: -50,
 					height: 32,
@@ -7111,11 +7151,35 @@ describe("PermissionCard read gates", () =>
 			const quiet = state(container);
 			fireEvent.click(allowButton());
 			await flushFrames();
+			const settled = state(container);
+			rerenderWith(
+				{
+					...TITLE_CARD,
+					presentation: "dock",
+				},
+			);
+			const placeDocked = (top: number) =>
+			{
+				place(
+					container.querySelector("[data-testid=approval-title-region]")!,
+					{
+						top,
+						height: 32,
+					},
+				);
+				scroll();
+			};
+			placeDocked(-50);
+			await flushFrames();
+			const dockedAbove = state(container).disabled;
+			placeDocked(100);
+			await flushFrames();
 			expect(
 				{
 					quiet,
 					calls: onDecision.mock.calls,
-					settled: state(container),
+					settled,
+					docked: [dockedAbove, state(container).disabled],
 				},
 			).toStrictEqual(
 				{
@@ -7132,6 +7196,7 @@ describe("PermissionCard read gates", () =>
 						hint: "Scroll up to see what you’re allowing.",
 						hintHidden: false,
 					},
+					docked: [true, false],
 				},
 			);
 		});
