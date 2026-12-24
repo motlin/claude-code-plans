@@ -1,5 +1,5 @@
 import {Link} from "@tanstack/react-router";
-import {useMemo, useState} from "react";
+import {type ReactNode, useMemo, useState} from "react";
 
 import type {Routine} from "../../../lib/api/routines";
 import type {SessionListItem} from "../../../lib/api/sessions";
@@ -7,11 +7,18 @@ import {formatNextRun, routineTitle, sortRoutines} from "../../../lib/routines";
 import {sessionStateKindLabels} from "../../../lib/schema-choices";
 import {sectionHoverWithinProps} from "../../../lib/section-hover-within";
 import {GROUP_PAGE_SIZE, ROUTINES_GROUP_KEY, truncateRows} from "../../../lib/session-groups";
+import {sessionRowIconKind} from "../../../lib/session-state";
 import {toggleSidebarGroup} from "../../../lib/sidebar-store";
+import {hasUnseenWork} from "../../../lib/unread-store";
 import {SidebarRowDecoration} from "../../session-unread-control";
+import {useSettings} from "../../settings-context";
+import {SessionStateIcon} from "../../status-dot";
+import {useUnseenWorkVersion} from "../../use-has-unseen-work";
 import {useRowIconKind} from "../../use-row-icon-kind";
+import {FailedTitlesMark} from "../failed-titles-mark";
 import
 {
+	CollapsedBadge,
 	FadeLabel,
 	OverflowRow,
 	ROW_MAIN_CLASS,
@@ -73,6 +80,11 @@ export function ScheduledSubList({
 					{
 						toggleSidebarGroup(ROUTINES_GROUP_KEY);
 					}}
+					badge={
+						expanded ? undefined : (
+							<ClosedMark routines={sorted} sessions={sessions} activeItemId={activeItemId} />
+						)
+					}
 				/>
 			</div>
 			<div data-group-rows className={`${ROWS_CLASS} pb-[var(--sb-group-pb)]`}>
@@ -115,6 +127,49 @@ export function ScheduledSubList({
 			</div>
 		</div>
 	);
+}
+
+/**
+ * What the collapsed section's routines need, by their owning sessions' state (upstream `dH`): one awaiting
+ * input, else the failed ones by title however old, else unread work. The open session is never unread.
+ */
+function ClosedMark({
+	routines,
+	sessions,
+	activeItemId,
+}: {
+	routines: readonly Routine[];
+	sessions: ReadonlyMap<string, SessionListItem>;
+	activeItemId: string | null;
+})
+{
+	useUnseenWorkVersion();
+	const {settings} = useSettings();
+	const kinds = routines.map((routine) =>
+	{
+		const session = sessions.get(routine.sessionId);
+		if (session === undefined) return "idle";
+		return sessionRowIconKind(
+			{
+				bucket: session.bucket,
+				unseen: hasUnseenWork(session.id) && session.id !== activeItemId,
+				serverUnseen: session.unseen,
+				unseenError: session.unseenError === true,
+				prStatus: session.prStatus,
+				showPrStatus: settings.sessionListPrefs.showPrStatus,
+			},
+		);
+	});
+	const failedTitles = routines.filter((_, index) => kinds[index] === "error").map(routineTitle);
+	let mark: ReactNode;
+	if (kinds.includes("awaiting"))
+	{
+		mark = <SessionStateIcon kind="awaiting" label="A session in this group is waiting on you" live={false} />;
+	}
+	else if (failedTitles.length > 0) mark = <FailedTitlesMark titles={failedTitles} />;
+	else if (kinds.includes("ready")) mark = <SessionStateIcon kind="ready" label="Unread" live={false} />;
+	else return null;
+	return <CollapsedBadge>{mark}</CollapsedBadge>;
 }
 
 /** When the routine runs, in words: its schedule, else its next run. */

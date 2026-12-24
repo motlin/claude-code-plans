@@ -413,6 +413,16 @@ export function SectionToggle({
 	);
 }
 
+/** The slot at a heading's row end for the mark of what its collapsed rows need. */
+export function CollapsedBadge({children}: {children: ReactNode})
+{
+	return (
+		<span data-group-badge className="-my-1 ms-auto flex size-6 shrink-0 items-center justify-center">
+			{children}
+		</span>
+	);
+}
+
 /** A collapsible sidebar group: label row (caret on hover), session rows, "Show more" / "Show less". */
 export function GroupSection({
 	group: listedGroup,
@@ -605,7 +615,7 @@ export function GroupSection({
 			}
 			badge={
 				badgeKind !== null && (
-					<span data-group-badge className="-my-1 ms-auto flex size-6 shrink-0 items-center justify-center">
+					<CollapsedBadge>
 						{badgeKind === "error" ? (
 							<FailedTitlesMark titles={failedTitles} />
 						) : (
@@ -620,7 +630,7 @@ export function GroupSection({
 									: {})}
 							/>
 						)}
-					</span>
+					</CollapsedBadge>
 				)
 			}
 		/>

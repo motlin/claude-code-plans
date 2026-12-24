@@ -23,6 +23,7 @@ import {DEFAULT_SESSION_LIST_PREFS} from "../src/lib/session-groups";
 import type {SessionBucket} from "../src/lib/session-state";
 import {setRoutinesSectionShown} from "../src/lib/sidebar-sections";
 import {DEFAULT_SIDEBAR_STATE, readSidebarState, SIDEBAR_STORAGE_KEY} from "../src/lib/sidebar-store";
+import {__unreadStoreTesting, syncUnseenFromSummaries} from "../src/lib/unread-store";
 import {installLocalStorage} from "./fake-storage";
 import {rowTitle} from "./sidebar-row-title";
 
@@ -973,6 +974,119 @@ describe("sidebar Scheduled section", () =>
 					tailClass:
 						"pointer-events-none flex items-center gap-1.5 group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 group-data-[menu-open=true]:opacity-0",
 					mark: "Running",
+				},
+			},
+		);
+	});
+
+	it("marks the collapsed header with what its routines' sessions need: awaiting, then failed, then unread", async () =>
+	{
+		setRoutinesSectionShown(true);
+		const failed = (id: string, minutesAgo: number) => (
+		{
+			...session(id, `Session ${id}`, "blocked", minutesAgo),
+			unseenError: true,
+		});
+		const awaiting = session("awaiting", "Session awaiting", "blocked", 1);
+		const unread = session("unread", "Session unread", "review", 1);
+		const failures = [failed("f1", 1), failed("f2", 8 * 24 * 60)];
+		const running = session("running", "Session running", "working", 1);
+		const marks = async (sessions: ReturnType<typeof session>[], activeItemId: string | null = null) =>
+		{
+			__unreadStoreTesting.reset();
+			syncUnseenFromSummaries(
+				sessions.map(({id, unseen}) => (
+				{
+					id,
+					unseen,
+				})),
+			);
+			const {container, unmount} = await renderGroups(
+				sessions,
+				activeItemId,
+				sessions.map(({id}) => routine(id, id)),
+			);
+			const badge = () =>
+			{
+				const element = scheduledToggle(container).querySelector("[data-group-badge]");
+				const mark = element?.querySelector("[role=img]");
+				return element === null
+					? null
+					:
+						{
+							label: mark?.getAttribute("aria-label"),
+							namesFailed:
+								mark?.parentElement?.className === "flex" &&
+								mark.parentElement.hasAttribute("data-names-failed"),
+						};
+			};
+			const collapsed = badge();
+			fireEvent.click(scheduledToggle(container));
+			const expanded = badge();
+			fireEvent.click(scheduledToggle(container));
+			unmount();
+			return {
+				collapsed,
+				expanded,
+			};
+		};
+
+		expect(
+			{
+				awaiting: await marks([running, unread, ...failures, awaiting]),
+				failures: await marks([running, unread, ...failures]),
+				failure: await marks([failures[0]!]),
+				unread: await marks([running, unread]),
+				openUnread: await marks([unread], "unread"),
+				running: await marks([running]),
+			},
+		).toStrictEqual(
+			{
+				awaiting:
+				{
+					collapsed:
+					{
+						label: "A session in this group is waiting on you",
+						namesFailed: false,
+					},
+					expanded: null,
+				},
+				failures:
+				{
+					collapsed:
+					{
+						label: "2 failed, including “Routine f1”",
+						namesFailed: true,
+					},
+					expanded: null,
+				},
+				failure:
+				{
+					collapsed:
+					{
+						label: "“Routine f1” failed",
+						namesFailed: true,
+					},
+					expanded: null,
+				},
+				unread:
+				{
+					collapsed:
+					{
+						label: "Unread",
+						namesFailed: false,
+					},
+					expanded: null,
+				},
+				openUnread:
+				{
+					collapsed: null,
+					expanded: null,
+				},
+				running:
+				{
+					collapsed: null,
+					expanded: null,
 				},
 			},
 		);
