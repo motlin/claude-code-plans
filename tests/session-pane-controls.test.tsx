@@ -548,6 +548,18 @@ function stripStructure(): unknown
 	});
 }
 
+/** Upstream's frame wrapper around the strip, and the tab bar holding the tablist inside it. */
+function stripFrame(): unknown
+{
+	const bar = screen.getByRole("tablist").parentElement;
+	const frame = bar?.parentElement;
+	return {
+		className: frame?.className,
+		strip: frame?.getAttribute("data-side-panel-strip"),
+		children: [...(frame?.children ?? [])].map((child) => child.hasAttribute("data-view-tab-bar")),
+	};
+}
+
 function addButton(): HTMLElement | undefined
 {
 	return screen.queryAllByRole("button").find((button) => button.getAttribute("aria-haspopup") === "menu");
@@ -652,6 +664,7 @@ describe("SessionPaneControls", () =>
 			focused: document.activeElement === toggle,
 			regions: regions(),
 			tabs: stripTabs(),
+			frame: stripFrame(),
 			structure: stripStructure(),
 			add: addButton()?.getAttribute("aria-label") ?? null,
 			rows: launcherRows(),
@@ -689,6 +702,12 @@ describe("SessionPaneControls", () =>
 					focused: true,
 					regions: ["Side panel"],
 					tabs: [],
+					frame:
+					{
+						className: "z-[1] flex items-center flex-1 min-w-0 -my-0.5",
+						strip: "",
+						children: [true],
+					},
 					structure: [],
 					add: "Open a view",
 					rows: [

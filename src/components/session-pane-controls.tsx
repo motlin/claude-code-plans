@@ -284,7 +284,8 @@ const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => nu
  * menu (`vS`) lists the panes and Side chat not yet open ("Every view is open" at the cap).
  * Each tab is upstream's vertical tab bar pill: a presentational `[data-vtb-id]` box holding the `role=tab` and an
  * X kept out of the tab order and the accessibility tree, so the tablist owns only tabs; Delete or Backspace
- * closes from the keyboard (the side chat strip's shape).
+ * closes from the keyboard (the side chat strip's shape). The outer element is upstream's frame wrapper, marked
+ * `data-side-panel-strip`; the tab bar inside it is the `tabs-row` container `leadFitClass` measures against.
  */
 function SidePanelStrip({
 	panel,
@@ -377,195 +378,197 @@ function SidePanelStrip({
 		focusShownTab();
 	};
 	return (
-		<div
-			ref={stripRef}
-			data-side-panel-strip=""
-			className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1"
-		>
+		<div data-side-panel-strip="" className="z-[1] flex items-center flex-1 min-w-0 -my-0.5">
 			<div
-				ref={listRef}
-				role="tablist"
-				aria-label="Side panel tabs"
-				className={`relative flex min-w-0 items-center gap-1 overflow-hidden empty:hidden ${leadFitClass(strip.length)}`}
+				ref={stripRef}
+				data-view-tab-bar=""
+				className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1"
 			>
-				{strip.map((tab, index) =>
-				{
-					const label = labelOf(tab);
-					const Glyph = glyphOf(tab);
-					const selected = panel.active === tab;
-					const tabHidden = hidden.includes(tab);
-					const share = stretch.get(tab);
-					return (
-						<div
-							key={tab}
-							role="presentation"
-							data-vtb-id={tab}
-							data-selected={selected ? "true" : undefined}
-							data-vtb-hidden={tabHidden ? "" : undefined}
-							data-vtb-stretch={share?.px}
-							style={
-								share === undefined
-									? undefined
-									:
-										{
-											minWidth: share.minWidth,
-										}
-							}
-							className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
-						>
-							<div
-								role="tab"
-								tabIndex={selected ? 0 : -1}
-								aria-selected={selected}
-								aria-posinset={index + 1}
-								aria-setsize={strip.length}
-								aria-describedby={hintId}
-								onClick={() =>
-								{
-									side.selectTab(tab);
-								}}
-								onKeyDown={(event) =>
-								{
-									onTabKeyDown(event, index);
-								}}
-								className={TAB_CLASS}
-							>
-								{Glyph !== undefined && (
-									<span data-vtb-lead="" className="flex shrink-0">
-										<Glyph aria-hidden="true" className="size-4 shrink-0" />
-									</span>
-								)}
-								<span data-vtb-label="true" className="min-w-0 truncate">
-									{label}
-								</span>
-							</div>
-							<button
-								type="button"
-								tabIndex={-1}
-								aria-hidden="true"
-								aria-label={`Close ${label}`}
-								onClick={() =>
-								{
-									side.closeTab(tab);
-								}}
-								className={PANE_HEADER_ICON_BUTTON_CLASS}
-							>
-								<X aria-hidden="true" className="size-3.5" />
-							</button>
-						</div>
-					);
-				})}
-				{slack > 0 && (
-					<span
-						data-vtb-end-slack=""
-						aria-hidden="true"
-						className="shrink-0"
-						style={
-						{
-							width: slack,
-						}}
-					/>
-				)}
-			</div>
-			{overflowed.length > 0 && (
-				<span data-vtb-overflow="" className="inline-flex shrink-0">
-					<Menu>
-						<Tooltip content={MORE_TABS_LABEL} side="bottom">
-							<MenuTrigger aria-label={MORE_TABS_LABEL} className={PANE_HEADER_ICON_BUTTON_CLASS}>
-								<Icon name="CaretDown" size="auto" />
-							</MenuTrigger>
-						</Tooltip>
-						<MenuContent side="bottom" align="end">
-							{overflowed.map((tab) =>
-							{
-								const Glyph = glyphOf(tab);
-								return (
-									<MenuItem
-										key={tab}
-										icon={
-											Glyph === undefined ? undefined : (
-												<Glyph aria-hidden="true" className="size-4" />
-											)
-										}
-										aria-describedby={hintId}
-										onSelect={() =>
-										{
-											side.selectTab(tab);
-										}}
-										onKeyDown={(event) =>
-										{
-											if (event.ctrlKey || event.metaKey || event.altKey) return;
-											if (event.key !== "Delete" && event.key !== "Backspace") return;
-											event.preventDefault();
-											event.stopPropagation();
-											if (!event.repeat) side.closeTab(tab);
-										}}
-										trailing={
-											<span
-												aria-hidden="true"
-												title="Close tab"
-												onClick={(event) =>
-												{
-													event.stopPropagation();
-													side.closeTab(tab);
-												}}
-												className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-fill-ghost-hover hover:text-primary"
-											>
-												<X aria-hidden="true" className="size-3" />
-											</span>
-										}
-									>
-										{labelOf(tab)}
-									</MenuItem>
-								);
-							})}
-						</MenuContent>
-					</Menu>
-				</span>
-			)}
-			<span id={hintId} className="sr-only">
-				{CLOSE_HINT}
-			</span>
-			<Menu>
-				<Tooltip content={addLabel} side="bottom">
-					<MenuTrigger aria-label={addLabel} disabled={capped} className={PANE_HEADER_ICON_BUTTON_CLASS}>
-						<Icon name="Add" size="auto" />
-					</MenuTrigger>
-				</Tooltip>
-				<MenuContent
-					side="bottom"
-					align="start"
-					popupProps={
-					{
-						"aria-label": ADD_VIEW_LABEL,
-					}}
+				<div
+					ref={listRef}
+					role="tablist"
+					aria-label="Side panel tabs"
+					className={`relative flex min-w-0 items-center gap-1 overflow-hidden empty:hidden ${leadFitClass(strip.length)}`}
 				>
-					{closed.map((item) =>
+					{strip.map((tab, index) =>
 					{
-						const Glyph = item.icon;
+						const label = labelOf(tab);
+						const Glyph = glyphOf(tab);
+						const selected = panel.active === tab;
+						const tabHidden = hidden.includes(tab);
+						const share = stretch.get(tab);
 						return (
-							<MenuItem
-								key={item.kind}
-								icon={<Glyph aria-hidden="true" className="size-4" />}
-								onSelect={() =>
-								{
-									side.openTab(item.kind);
-								}}
+							<div
+								key={tab}
+								role="presentation"
+								data-vtb-id={tab}
+								data-selected={selected ? "true" : undefined}
+								data-vtb-hidden={tabHidden ? "" : undefined}
+								data-vtb-stretch={share?.px}
+								style={
+									share === undefined
+										? undefined
+										:
+											{
+												minWidth: share.minWidth,
+											}
+								}
+								className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
 							>
-								{item.label}
-							</MenuItem>
+								<div
+									role="tab"
+									tabIndex={selected ? 0 : -1}
+									aria-selected={selected}
+									aria-posinset={index + 1}
+									aria-setsize={strip.length}
+									aria-describedby={hintId}
+									onClick={() =>
+									{
+										side.selectTab(tab);
+									}}
+									onKeyDown={(event) =>
+									{
+										onTabKeyDown(event, index);
+									}}
+									className={TAB_CLASS}
+								>
+									{Glyph !== undefined && (
+										<span data-vtb-lead="" className="flex shrink-0">
+											<Glyph aria-hidden="true" className="size-4 shrink-0" />
+										</span>
+									)}
+									<span data-vtb-label="true" className="min-w-0 truncate">
+										{label}
+									</span>
+								</div>
+								<button
+									type="button"
+									tabIndex={-1}
+									aria-hidden="true"
+									aria-label={`Close ${label}`}
+									onClick={() =>
+									{
+										side.closeTab(tab);
+									}}
+									className={PANE_HEADER_ICON_BUTTON_CLASS}
+								>
+									<X aria-hidden="true" className="size-3.5" />
+								</button>
+							</div>
 						);
 					})}
-					{offersSideChat && (
-						<MenuItem
-							icon={<ICON_GLYPHS.Chats aria-hidden="true" className="size-4" />}
-							onSelect={onOpenSideChat}
-						>
-							Side chat
-						</MenuItem>
+					{slack > 0 && (
+						<span
+							data-vtb-end-slack=""
+							aria-hidden="true"
+							className="shrink-0"
+							style={
+							{
+								width: slack,
+							}}
+						/>
 					)}
-				</MenuContent>
-			</Menu>
+				</div>
+				{overflowed.length > 0 && (
+					<span data-vtb-overflow="" className="inline-flex shrink-0">
+						<Menu>
+							<Tooltip content={MORE_TABS_LABEL} side="bottom">
+								<MenuTrigger aria-label={MORE_TABS_LABEL} className={PANE_HEADER_ICON_BUTTON_CLASS}>
+									<Icon name="CaretDown" size="auto" />
+								</MenuTrigger>
+							</Tooltip>
+							<MenuContent side="bottom" align="end">
+								{overflowed.map((tab) =>
+								{
+									const Glyph = glyphOf(tab);
+									return (
+										<MenuItem
+											key={tab}
+											icon={
+												Glyph === undefined ? undefined : (
+													<Glyph aria-hidden="true" className="size-4" />
+												)
+											}
+											aria-describedby={hintId}
+											onSelect={() =>
+											{
+												side.selectTab(tab);
+											}}
+											onKeyDown={(event) =>
+											{
+												if (event.ctrlKey || event.metaKey || event.altKey) return;
+												if (event.key !== "Delete" && event.key !== "Backspace") return;
+												event.preventDefault();
+												event.stopPropagation();
+												if (!event.repeat) side.closeTab(tab);
+											}}
+											trailing={
+												<span
+													aria-hidden="true"
+													title="Close tab"
+													onClick={(event) =>
+													{
+														event.stopPropagation();
+														side.closeTab(tab);
+													}}
+													className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-fill-ghost-hover hover:text-primary"
+												>
+													<X aria-hidden="true" className="size-3" />
+												</span>
+											}
+										>
+											{labelOf(tab)}
+										</MenuItem>
+									);
+								})}
+							</MenuContent>
+						</Menu>
+					</span>
+				)}
+				<span id={hintId} className="sr-only">
+					{CLOSE_HINT}
+				</span>
+				<Menu>
+					<Tooltip content={addLabel} side="bottom">
+						<MenuTrigger aria-label={addLabel} disabled={capped} className={PANE_HEADER_ICON_BUTTON_CLASS}>
+							<Icon name="Add" size="auto" />
+						</MenuTrigger>
+					</Tooltip>
+					<MenuContent
+						side="bottom"
+						align="start"
+						popupProps={
+						{
+							"aria-label": ADD_VIEW_LABEL,
+						}}
+					>
+						{closed.map((item) =>
+						{
+							const Glyph = item.icon;
+							return (
+								<MenuItem
+									key={item.kind}
+									icon={<Glyph aria-hidden="true" className="size-4" />}
+									onSelect={() =>
+									{
+										side.openTab(item.kind);
+									}}
+								>
+									{item.label}
+								</MenuItem>
+							);
+						})}
+						{offersSideChat && (
+							<MenuItem
+								icon={<ICON_GLYPHS.Chats aria-hidden="true" className="size-4" />}
+								onSelect={onOpenSideChat}
+							>
+								Side chat
+							</MenuItem>
+						)}
+					</MenuContent>
+				</Menu>
+			</div>
 		</div>
 	);
 }
