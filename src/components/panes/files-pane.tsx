@@ -1230,15 +1230,8 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 									lead: breadcrumbSlot,
 									actions: fileButtonsSlot,
 								}}
-								onOpenFile={(path) =>
-								{
-									openFile(
-										path,
-										{
-											pin: false,
-										},
-									);
-								}}
+								sessionId={sessionId}
+								onOpenFile={openFile}
 								onAttachContext={attachToChat}
 								onEditStart={() =>
 								{

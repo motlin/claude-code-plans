@@ -43,6 +43,7 @@ import {type SourceEditorMenuActions, ViewerMenuItems} from "./file-context-menu
 import {PanePagesContext} from "../panes/pane-pages-context";
 import {mentionPath} from "./mention-path";
 import {FileButtons} from "./file-buttons";
+import type {BreadcrumbFolder} from "./breadcrumb-folder-popover";
 import {PathBreadcrumb} from "./path-breadcrumb";
 import {FindBar} from "./find-in-file";
 import {clearFindHighlights, collectFindBlocks, paintFindHighlights} from "./find-highlights";
@@ -87,8 +88,10 @@ export interface FileViewProps
 	findQuery?: string | undefined;
 	/** Follow `#L<n>` in the page URL; only the full-page `/file/$` route owns the hash. */
 	hashNavigation?: boolean;
-	/** Opens another file, such as a sibling `.md` link in rendered markdown. */
-	onOpenFile?: ((path: string) => void) | undefined;
+	/** The session whose working directory the header path's folder popovers list. */
+	sessionId?: string | undefined;
+	/** Opens another file, such as a sibling `.md` link in rendered markdown; `pin` keeps its tab. */
+	onOpenFile?: BreadcrumbFolder["onOpenFile"] | undefined;
 	/** Sends an "Attach as context" snippet to the chat input; without it the viewer offers none. */
 	onAttachContext?: AttachContextHandler | undefined;
 	/** Starting an edit of a plan or memory; the Files pane pins the tab. */
@@ -167,7 +170,7 @@ function LinkedMarkdown({
 	markdown: string;
 	path: string;
 	cwd: string | undefined;
-	onOpenFile: (path: string) => void;
+	onOpenFile: BreadcrumbFolder["onOpenFile"];
 })
 {
 	const texts = useMemo(() => fileRefTexts(markdown), [markdown]);
@@ -180,7 +183,12 @@ function LinkedMarkdown({
 			fileRefs={refs.size === 0 ? undefined : refs}
 			onFileRef={(ref) =>
 			{
-				onOpenFile(ref.path);
+				onOpenFile(
+					ref.path,
+					{
+						pin: false,
+					},
+				);
 			}}
 		/>
 	);
@@ -549,6 +557,7 @@ export function FileView({
 	endLine,
 	findQuery,
 	hashNavigation = false,
+	sessionId,
 	onOpenFile,
 	onAttachContext,
 	onEditStart,
@@ -683,7 +692,12 @@ export function FileView({
 		if (onOpenFile === undefined || !href?.startsWith(`${SIBLING_MD_BASE}/`)) return;
 		event.preventDefault();
 		const slug = decodeURIComponent(href.slice(SIBLING_MD_BASE.length + 1).split("#")[0] ?? "");
-		onOpenFile(`${directoryOf(path)}/${fromMdSlug(slug)}`);
+		onOpenFile(
+			`${directoryOf(path)}/${fromMdSlug(slug)}`,
+			{
+				pin: false,
+			},
+		);
 	};
 
 	const body = (): ReactNode =>
@@ -910,7 +924,12 @@ export function FileView({
 				<>
 					{headerSlots.lead !== null &&
 						createPortal(
-							<PathBreadcrumb path={path} shownPath={displayPath(path, cwd)} />,
+							<PathBreadcrumb
+								path={path}
+								shownPath={displayPath(path, cwd)}
+								sessionId={sessionId}
+								onOpenFile={onOpenFile}
+							/>,
 							headerSlots.lead,
 						)}
 					{headerSlots.actions !== null && createPortal(buttons(), headerSlots.actions)}

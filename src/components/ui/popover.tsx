@@ -133,9 +133,11 @@ export interface PopoverContentProps
 	finalFocus?: ComponentProps<typeof BasePopover.Popup>["finalFocus"];
 	/** Lands on the anchored Popup, e.g. arrow-key roving over its buttons. */
 	onKeyDown?: ComponentProps<typeof BasePopover.Popup>["onKeyDown"];
+	/** Lands on the anchored Popup, e.g. to move focus from the popup itself to one of its rows. */
+	onFocus?: ComponentProps<typeof BasePopover.Popup>["onFocus"];
 	/** Receives the anchored Popup element. */
 	popupRef?: RefObject<HTMLDivElement | null>;
-	/** The anchored Popup's accessible name, as upstream's cds Popover `aria-label`. */
+	/** The Popup's accessible name, anchored or as a sheet, as upstream's cds Popover `aria-label`. */
 	ariaLabel?: string;
 }
 
@@ -174,6 +176,7 @@ export function PopoverContent({
 	initialFocus,
 	finalFocus,
 	onKeyDown,
+	onFocus,
 	popupRef,
 	ariaLabel,
 }: PopoverContentProps)
@@ -192,7 +195,13 @@ export function PopoverContent({
 	if (sheet && !structurallyAnchored)
 	{
 		return (
-			<PopoverSheet className={className} closeLabel={closeLabel} treeId={treeId} dismiss={dismiss}>
+			<PopoverSheet
+				className={className}
+				closeLabel={closeLabel}
+				ariaLabel={ariaLabel}
+				treeId={treeId}
+				dismiss={dismiss}
+			>
 				{children}
 			</PopoverSheet>
 		);
@@ -235,6 +244,12 @@ export function PopoverContent({
 							:
 								{
 									onKeyDown,
+								})}
+						{...(onFocus === undefined
+							? {}
+							:
+								{
+									onFocus,
 								})}
 						{...(className === undefined
 							? {}

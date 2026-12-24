@@ -99,11 +99,12 @@ interface TooltipRow
 
 /**
  * Whether the anchored trigger's menu or popover is open (`aria-expanded="true"`). Base UI puts focus guards
- * beside an open popup's trigger, so this looks for the expanded child rather than the first one.
+ * beside an open popup's trigger, so this looks for the expanded child rather than the first one. With `triggerIsChild`
+ * the anchor is the trigger itself.
  */
 function popupOpen(anchor: HTMLElement): boolean
 {
-	return anchor.querySelector(':scope > [aria-expanded="true"]') !== null;
+	return anchor.matches('[aria-expanded="true"]') || anchor.querySelector(':scope > [aria-expanded="true"]') !== null;
 }
 
 /**

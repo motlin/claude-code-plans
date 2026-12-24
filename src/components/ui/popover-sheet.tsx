@@ -392,11 +392,13 @@ export function PopoverSheetContent({
 	children,
 	className,
 	closeLabel,
+	ariaLabel,
 	treeId,
 	dismiss,
 }: {
 	children: ReactNode;
 	className: string | undefined;
+	ariaLabel: string | undefined;
 	closeLabel: string;
 	treeId: string;
 	dismiss: () => void;
@@ -451,6 +453,7 @@ export function PopoverSheetContent({
 					>
 						<BasePopover.Popup
 							ref={setPopup}
+							aria-label={ariaLabel}
 							data-cds="Popover"
 							{...overlayAttrs}
 							data-size="lg"

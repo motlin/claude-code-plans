@@ -2,7 +2,7 @@
 
 import {EditorView} from "@codemirror/view";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FileTypeIconSetContext} from "../src/components/file-type-icon-set-context";
@@ -56,6 +56,14 @@ type FakeResponse =
 	body: unknown;
 };
 
+type OnOpenFile = NonNullable<Parameters<typeof FileView>[0]["onOpenFile"]>;
+
+/** The options of an open from rendered markdown. */
+const PREVIEW =
+{
+	pin: false,
+};
+
 let responses: Map<string, FakeResponse>;
 let requests: string[];
 let existingPaths: Set<string>;
@@ -79,6 +87,19 @@ function stubFetch(): void
 							statuses: Object.fromEntries(
 								paths.map((path) => [path, existingPaths.has(path) ? "exists" : "missing"]),
 							),
+						},
+					),
+				);
+			}
+			if (input.startsWith("/api/sessions/"))
+			{
+				const listing = responses.get(input);
+				if (listing === undefined) throw new Error(`unexpected listing ${input}`);
+				return Promise.resolve(
+					Response.json(
+						listing.body,
+						{
+							status: listing.status,
 						},
 					),
 				);
@@ -167,6 +188,32 @@ function textFile(path: string, content: string): void
 			{
 				content,
 				path,
+			},
+		},
+	);
+}
+
+/** Answers the Files listing of one folder of the "alice" session; a trailing slash names a folder. */
+function folderListing(dir: string, names: string[]): void
+{
+	responses.set(
+		`/api/sessions/alice/files?dir=${encodeURIComponent(dir)}`,
+		{
+			status: 200,
+			body:
+			{
+				kind: "listing",
+				dir,
+				entries: names.map((entry) =>
+				{
+					const name = entry.replace("/", "");
+					return {
+						name,
+						relPath: `${dir}/${name}`,
+						isDirectory: entry.endsWith("/"),
+					};
+				}),
+				partial: false,
 			},
 		},
 	);
@@ -272,7 +319,7 @@ describe("markdown files", () =>
 	it("opens sibling markdown links through onOpenFile instead of navigating", async () =>
 	{
 		textFile(README, "See [bob](bob.md) and [carol](./carol.md#intro).");
-		const onOpenFile = vi.fn<(path: string) => void>();
+		const onOpenFile = vi.fn<OnOpenFile>();
 		renderView(
 			{
 				path: README,
@@ -304,7 +351,10 @@ describe("markdown files", () =>
 			},
 		).toStrictEqual(
 			{
-				opened: [["/home/alice/notes/bob.md"], ["/home/alice/notes/carol.md"]],
+				opened: [
+					["/home/alice/notes/bob.md", PREVIEW],
+					["/home/alice/notes/carol.md", PREVIEW],
+				],
 				url: "/session/alice",
 			},
 		);
@@ -330,7 +380,7 @@ describe("markdown files", () =>
 		renderView(
 			{
 				path: README,
-				onOpenFile: vi.fn<(path: string) => void>(),
+				onOpenFile: vi.fn<OnOpenFile>(),
 			},
 		);
 		await waitFor(() =>
@@ -386,7 +436,7 @@ describe("markdown files", () =>
 	{
 		textFile(README, "See `src/lib/foo.ts`, `./bob.md:3` and `src/missing.ts`.");
 		existingPaths = new Set(["/home/alice/src/lib/foo.ts", "/home/alice/notes/bob.md", "/home/alice/bob.md"]);
-		const onOpenFile = vi.fn<(path: string) => void>();
+		const onOpenFile = vi.fn<OnOpenFile>();
 		renderView(
 			{
 				path: README,
@@ -433,7 +483,10 @@ describe("markdown files", () =>
 			},
 		).toStrictEqual(
 			{
-				opened: [["/home/alice/src/lib/foo.ts"], ["/home/alice/notes/bob.md"]],
+				opened: [
+					["/home/alice/src/lib/foo.ts", PREVIEW],
+					["/home/alice/notes/bob.md", PREVIEW],
+				],
 				missing: null,
 			},
 		);
@@ -563,21 +616,181 @@ describe("header slots", () =>
 		expect(
 			{
 				path: lead.querySelector("[data-file-breadcrumb]")?.textContent,
-				descriptions: [...lead.querySelectorAll("[data-breadcrumb-segment]")].map((segment) =>
-					segment.getAttribute("aria-description"),
-				),
+				titles: [...lead.querySelectorAll("[title]")].map((segment) => segment.getAttribute("title")),
+				// Only folders inside the working directory can be listed.
+				segmentButtons: lead.querySelectorAll("button").length,
 				buttons: actions.childNodes.length,
 			},
 		).toStrictEqual(
 			{
 				path: "/home/alice/missing.ts",
-				descriptions: ["/home", "/home/alice", "/home/alice/missing.ts"],
+				titles: ["/home", "/home/alice", "/home/alice/missing.ts"],
+				segmentButtons: 0,
 				buttons: 0,
 			},
 		);
 		unmount();
 		lead.remove();
 		actions.remove();
+	});
+
+	it("lists a segment's folder in a popover that opens files, and shows its path in a tooltip", async () =>
+	{
+		const lead = document.body.appendChild(document.createElement("span"));
+		textFile("/repo/src/lib/a.ts", "export const a = 1;");
+		folderListing("src/lib", ["nested/", "a.ts", "b.ts"]);
+		folderListing("src/lib/nested", ["c.ts"]);
+		const onOpenFile = vi.fn<OnOpenFile>();
+		const {unmount} = renderView(
+			{
+				path: "/repo/src/lib/a.ts",
+				cwd: "/repo",
+				sessionId: "alice",
+				onOpenFile,
+				headerSlots:
+				{
+					lead,
+					actions: null,
+				},
+			},
+		);
+		const segment = (name: string) =>
+			within(lead).getByRole(
+				"button",
+				{
+					name,
+				},
+			);
+		const rows = (dialog: HTMLElement) =>
+			[...dialog.querySelectorAll("[data-folder-tree-row]")].map((row) => [
+				row.getAttribute("data-folder-tree-row"),
+				row.textContent,
+				row.getAttribute("aria-label"),
+				row.getAttribute("aria-expanded"),
+				row.getAttribute("aria-current"),
+			]);
+		const findRow = async (name: string) =>
+			screen.findByRole(
+				"button",
+				{
+					name,
+				},
+			);
+
+		fireEvent.focus(segment("lib"));
+		const tooltip = screen.getByRole("tooltip").textContent;
+		fireEvent.click(segment("lib"));
+		const dialog = await screen.findByRole(
+			"dialog",
+			{
+				name: "Files in lib",
+			},
+		);
+		const loadingRows = dialog.querySelectorAll("[data-skeleton-row]").length;
+		const current = await within(dialog).findByRole(
+			"button",
+			{
+				name: "a.ts",
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(document.activeElement).toBe(current);
+		});
+		const listed = rows(dialog);
+		fireEvent.click(await findRow("Expand folder nested"));
+		await findRow("c.ts");
+
+		expect(
+			{
+				tooltip,
+				tooltipWhileOpen: screen.queryByRole("tooltip"),
+				haspopup: segment("lib").getAttribute("aria-haspopup"),
+				expanded: segment("lib").getAttribute("aria-expanded"),
+				loadingRows,
+				listed,
+				nested: rows(dialog),
+			},
+		).toStrictEqual(
+			{
+				tooltip: "/repo/src/lib",
+				tooltipWhileOpen: null,
+				haspopup: "dialog",
+				expanded: "true",
+				loadingRows: 6,
+				listed: [
+					["0", "nested", "Expand folder nested", "false", null],
+					["0", "a.ts", null, null, "true"],
+					["0", "b.ts", null, null, null],
+				],
+				nested: [
+					["0", "nested", "Collapse folder nested", "true", null],
+					["1", "c.ts", null, null, null],
+					["0", "a.ts", null, null, "true"],
+					["0", "b.ts", null, null, null],
+				],
+			},
+		);
+
+		// A pointer click previews the file; Enter on a row, a click with no detail, pins it.
+		fireEvent.click(
+			await findRow("b.ts"),
+			{
+				detail: 1,
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+		fireEvent.click(segment("a.ts"));
+		fireEvent.click(await findRow("Expand folder nested"));
+		fireEvent.click(await findRow("c.ts"));
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+		expect(onOpenFile.mock.calls).toStrictEqual([
+			[
+				"/repo/src/lib/b.ts",
+				{
+					pin: false,
+				},
+			],
+			[
+				"/repo/src/lib/nested/c.ts",
+				{
+					pin: true,
+				},
+			],
+		]);
+
+		responses.set(
+			"/api/sessions/alice/files?dir=src",
+			{
+				status: 500,
+				body:
+				{
+					error: "unreadable",
+				},
+			},
+		);
+		fireEvent.click(segment("src"));
+		await screen.findByText("Couldn’t list this folder");
+		folderListing(
+			"src",
+			Array.from(
+				{
+					length: 201,
+				},
+				(_, index) => `file-${index}.ts`,
+			),
+		);
+		fireEvent.click(await findRow("Try again"));
+		await screen.findByText("1 more item not shown");
+		expect(rows(screen.getByRole("dialog"))).toHaveLength(200);
+		unmount();
+		lead.remove();
 	});
 });
 

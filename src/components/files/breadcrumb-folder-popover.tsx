@@ -1,0 +1,311 @@
+import {useQuery} from "@tanstack/react-query";
+import {type ReactNode, useLayoutEffect, useRef, useState} from "react";
+
+import {type SessionFilesEntry, sessionFilesQueryOptions} from "../../lib/api/session-files";
+import {FileTypeIcon} from "../file-type-icon";
+import {RetryButton} from "../retry-button";
+import {useSettings} from "../settings-context";
+import {DisclosureCaret} from "../ui/disclosure-caret";
+import {POPOVER_SCROLL_BODY_CLASS, PopoverContent, PopoverRoot, PopoverTrigger} from "../ui/popover";
+import {FORCED_COLORS_BORDER_CLASS} from "../ui/popover-surface";
+import {Skeleton, SkeletonGroup} from "../ui/skeleton";
+import {Tooltip} from "../ui/tooltip";
+
+const MAX_ENTRIES = 200;
+const LIST_FAILED = "Couldn’t list this folder";
+const SKELETON_ROWS = 6;
+
+const POPUP_CLASS = `min-w-0 grow draggable-none max-w-[320px] bg-surface-popover shadow-panel ${FORCED_COLORS_BORDER_CLASS} text-body font-normal text-primary outline-none focus-visible:outline-hidden rounded-dialog epitaxy-root break-words w-72 max-h-[min(24rem,var(--available-height))]`;
+const ROW_CLASS =
+	"flex items-center gap-1 h-control text-body text-start w-full select-none focus-visible:outline-hidden rounded focus-visible:shadow-focus";
+const IDLE_ROW_CLASS = `${ROW_CLASS} bg-alpha-0 text-primary hover:bg-fill-ghost-hover data-[pressed]:bg-fill-ghost-hover`;
+const CURRENT_ROW_CLASS = `${ROW_CLASS} bg-fill-control hover:bg-fill-control text-primary current-nav-row forced-colors:relative`;
+/** Upstream's compact tree notes: a loading or failed subfolder, and the entries over the cap. */
+const NOTE_ROW_CLASS = "flex items-center h-control text-footnote text-secondary";
+
+/** Upstream's compact tree indent: 8px, then half a 16px caret plus the 4px row gap per level. */
+function indent(depth: number)
+{
+	return {
+		paddingInlineStart: 8 + depth * 12,
+		paddingInlineEnd: 8,
+	};
+}
+
+/** The folder a breadcrumb segment lists, and how its rows open files. */
+export interface BreadcrumbFolder
+{
+	sessionId: string;
+	/** The session's working directory with a trailing slash; listed paths are relative to it. */
+	base: string;
+	/** Relative to `base`; "" for the working directory itself. */
+	dir: string;
+	/** The open file, whose row is marked current and focused first. */
+	currentPath: string;
+	/** `pin` keeps the tab, as a keyboard click does. */
+	onOpenFile: (
+		path: string,
+		options:
+		{
+			pin: boolean;
+		},
+	) => void;
+}
+
+function useFolderListing({sessionId, dir}: BreadcrumbFolder)
+{
+	const {settings} = useSettings();
+	const query = useQuery(
+		sessionFilesQueryOptions(
+			sessionId,
+			{
+				dir,
+				query: "",
+				hideIgnored: settings.filesHideIgnored,
+			},
+		),
+	);
+	const entries = query.data?.kind === "listing" ? query.data.entries : undefined;
+	return {
+		query,
+		entries,
+		failed: query.isError || (query.data !== undefined && entries === undefined),
+	};
+}
+
+function FolderRow({folder, name, depth}: {folder: BreadcrumbFolder; name: string; depth: number})
+{
+	const [expanded, setExpanded] = useState(false);
+	return (
+		<>
+			<button
+				type="button"
+				data-folder-tree-row={depth}
+				aria-label={`${expanded ? "Collapse" : "Expand"} folder ${name}`}
+				aria-expanded={expanded}
+				onClick={() =>
+				{
+					setExpanded(!expanded);
+				}}
+				className={IDLE_ROW_CLASS}
+				style={indent(depth)}
+			>
+				<span className="shrink-0 text-secondary">
+					<DisclosureCaret open={expanded} customSize={16} />
+				</span>
+				<bdi className="truncate">{name}</bdi>
+			</button>
+			{expanded && <Subfolder folder={folder} depth={depth + 1} />}
+		</>
+	);
+}
+
+function Subfolder({folder, depth}: {folder: BreadcrumbFolder; depth: number})
+{
+	const {entries, failed} = useFolderListing(folder);
+	if (entries !== undefined) return <EntryRows folder={folder} entries={entries} depth={depth} />;
+	return (
+		<div className={NOTE_ROW_CLASS} style={indent(depth)}>
+			{failed ? LIST_FAILED : "..."}
+		</div>
+	);
+}
+
+function EntryRows({
+	folder,
+	entries,
+	depth,
+}: {
+	folder: BreadcrumbFolder;
+	entries: readonly SessionFilesEntry[];
+	depth: number;
+})
+{
+	const hidden = Math.max(0, entries.length - MAX_ENTRIES);
+	return (
+		<>
+			{entries.slice(0, MAX_ENTRIES).map((entry) =>
+			{
+				if (entry.isDirectory)
+				{
+					return (
+						<FolderRow
+							key={entry.relPath}
+							folder={
+							{
+								...folder,
+								dir: entry.relPath,
+							}}
+							name={entry.name}
+							depth={depth}
+						/>
+					);
+				}
+				const path = `${folder.base}${entry.relPath}`;
+				const current = path === folder.currentPath;
+				return (
+					<button
+						key={entry.relPath}
+						type="button"
+						data-folder-tree-row={depth}
+						aria-current={current ? "true" : undefined}
+						onClick={(event) =>
+						{
+							folder.onOpenFile(
+								path,
+								{
+									pin: event.detail === 0,
+								},
+							);
+						}}
+						className={current ? CURRENT_ROW_CLASS : IDLE_ROW_CLASS}
+						style={indent(depth)}
+					>
+						<span className="shrink-0 text-primary">
+							<FileTypeIcon fileName={entry.name} size="sm" />
+						</span>
+						<bdi className="truncate">{entry.name}</bdi>
+					</button>
+				);
+			})}
+			{hidden > 0 && (
+				<div className={NOTE_ROW_CLASS} style={indent(depth)}>
+					{hidden === 1 ? "1 more item not shown" : `${hidden} more items not shown`}
+				</div>
+			)}
+		</>
+	);
+}
+
+/** Upstream's initial focus: the open file's row, else the first row. */
+function focusInitialRow(container: HTMLElement): void
+{
+	const row =
+		container.querySelector<HTMLElement>('[data-folder-tree-row][aria-current="true"]') ??
+		container.querySelector<HTMLElement>("[data-folder-tree-row]");
+	row?.focus();
+}
+
+function FolderTree({folder, entries}: {folder: BreadcrumbFolder; entries: readonly SessionFilesEntry[]})
+{
+	const treeRef = useRef<HTMLDivElement>(null);
+	// A listing that lands once the popup already has focus takes it over; one that lands sooner gets it from the
+	// popup's own onFocus.
+	useLayoutEffect(() =>
+	{
+		const tree = treeRef.current;
+		if (tree?.closest('[data-cds="Popover"]')?.contains(document.activeElement) === true) focusInitialRow(tree);
+	}, []);
+	return (
+		<div ref={treeRef} data-folder-tree="" className="flex flex-col">
+			<EntryRows folder={folder} entries={entries} depth={0} />
+		</div>
+	);
+}
+
+function FolderNote({children}: {children: ReactNode})
+{
+	return <p className="flex items-center h-control px-md text-footnote text-secondary">{children}</p>;
+}
+
+function FolderListing({folder}: {folder: BreadcrumbFolder})
+{
+	const {query, entries, failed} = useFolderListing(folder);
+	const retrying = entries === undefined && query.isFetching && query.errorUpdateCount > 0;
+	if (failed || retrying)
+	{
+		return (
+			<div className="flex flex-wrap items-center justify-between pe-xs">
+				<FolderNote>{LIST_FAILED}</FolderNote>
+				<RetryButton
+					size="sm"
+					busy={query.isFetching}
+					busyLabel="Listing this folder"
+					failedLabel={LIST_FAILED}
+					onRetry={async () => (await query.refetch()).isError}
+				/>
+			</div>
+		);
+	}
+	if (entries === undefined)
+	{
+		return (
+			<SkeletonGroup hold="delayed" status>
+				{Array.from(
+					{
+						length: SKELETON_ROWS,
+					},
+					(_, row) => (
+						<div key={row} data-skeleton-row="" className="flex h-control items-center gap-1 px-xs">
+							<Skeleton decorative className="size-4 shrink-0" />
+							<Skeleton decorative className="h-4 w-28" />
+						</div>
+					),
+				)}
+			</SkeletonGroup>
+		);
+	}
+	if (entries.length === 0) return <FolderNote>Empty folder</FolderNote>;
+	return <FolderTree folder={folder} entries={entries} />;
+}
+
+/**
+ * Upstream's breadcrumb segment (`bv`): a button whose popover, "Files in {folder}", lists the segment's folder as a
+ * compact tree. Its tooltip shows the segment's full path while the popover is closed.
+ */
+export function BreadcrumbFolderPopover({
+	folder,
+	segmentPath,
+	className,
+	children,
+}: {
+	folder: BreadcrumbFolder;
+	segmentPath: string;
+	className: string;
+	children: ReactNode;
+})
+{
+	const [open, setOpen] = useState(false);
+	const popupRef = useRef<HTMLDivElement>(null);
+	const folderPath = `${folder.base}${folder.dir}`.replace(/\/$/, "");
+	return (
+		<PopoverRoot open={open} onOpenChange={setOpen}>
+			<Tooltip content={segmentPath} triggerIsChild describeAnchor={false} suppressAfterPopup>
+				<PopoverTrigger
+					type="button"
+					data-breadcrumb-segment=""
+					aria-description={segmentPath}
+					className={className}
+				>
+					{children}
+				</PopoverTrigger>
+			</Tooltip>
+			<PopoverContent
+				side="bottom"
+				align="start"
+				ariaLabel={`Files in ${folderPath.slice(folderPath.lastIndexOf("/") + 1)}`}
+				className={POPUP_CLASS}
+				popupRef={popupRef}
+				initialFocus={popupRef}
+				onFocus={(event) =>
+				{
+					if (event.target === event.currentTarget) focusInitialRow(event.currentTarget);
+				}}
+			>
+				<div tabIndex={-1} className={`${POPOVER_SCROLL_BODY_CLASS} p-sm`}>
+					<FolderListing
+						folder={
+						{
+							...folder,
+							onOpenFile: (path, options) =>
+							{
+								setOpen(false);
+								folder.onOpenFile(path, options);
+							},
+						}}
+					/>
+				</div>
+			</PopoverContent>
+		</PopoverRoot>
+	);
+}
