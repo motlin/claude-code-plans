@@ -550,11 +550,11 @@ function DiffFileHeaderRow({
 					<span
 						aria-hidden="true"
 						data-size="xs"
-						className={cluster ? "w-6 shrink-0 @max-[15rem]/diff-file:hidden" : "w-6 shrink-0"}
+						className={cluster ? "w-control shrink-0 @max-[15rem]/diff-file:hidden" : "w-control shrink-0"}
 					/>
 				)}
-				{mark && <span aria-hidden="true" data-size="xs" className="w-6 shrink-0" />}
-				{menuButton && <span aria-hidden="true" data-size="xs" className="w-6 shrink-0" />}
+				{mark && <span aria-hidden="true" data-size="xs" className="w-control shrink-0" />}
+				{menuButton && <span aria-hidden="true" data-size="xs" className="w-control shrink-0" />}
 			</button>
 			{cluster ? (
 				// Upstream `jo`: `pointer-events-none absolute inset-0 flex items-center justify-end gap-[4px] px-md`.

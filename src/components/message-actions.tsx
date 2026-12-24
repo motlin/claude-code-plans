@@ -115,7 +115,7 @@ const BAR_CLASS = [
  * Upstream's toolbar controls are icon-only ghost cds `size="xs"` Buttons: `h-control w-control` on the bar's xs
  * scale, at --cds-radius--xs. A disabled one takes the icon-only disabled look.
  */
-const BUTTON_CLASS = `flex h-control w-control cursor-pointer items-center justify-center rounded-[var(--cds-radius--xs)] text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover aria-pressed:bg-upstream-accent-pressed aria-pressed:text-upstream-accent ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED}`;
+const BUTTON_CLASS = `flex h-control w-control cursor-pointer items-center justify-center rounded text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover aria-pressed:bg-upstream-accent-pressed aria-pressed:text-upstream-accent ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED}`;
 
 /* Upstream's Icon is an inline 1rem glyph at every density and on touch. */
 const ICON_CLASS = "size-4";

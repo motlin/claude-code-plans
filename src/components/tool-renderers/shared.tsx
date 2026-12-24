@@ -511,7 +511,7 @@ const TOOL_BODY_COPY_BUTTON =
 	"inline-flex shrink-0 cursor-pointer items-center justify-center text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover hover:text-primary";
 const TOOL_BODY_COPY_SIZE =
 {
-	xs: "size-[var(--cds-h-control--xs)] rounded-[var(--cds-radius--xs)]",
+	xs: "h-control w-control rounded",
 	base: "h-control w-control rounded-[var(--upstream-radius)]",
 } as const;
 

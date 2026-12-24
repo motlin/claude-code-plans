@@ -29,14 +29,24 @@ async function ruleOrder(candidates: readonly string[]): Promise<string[]>
 
 describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 {
-	it("pins each fixed size's corner like upstream's size scale: sm/xxs 5px (step 1, compact sm), xs 6px", () =>
+	it("pins only the sm/xxs corner (5px, step 1 or compact sm); xs takes its height, radius and body from the [data-size=xs] scale", () =>
 	{
 		const radii = (["default", "sm", "xs"] as const).map((size) =>
 			cdsButtonClass("ghost", size)
 				.split(" ")
 				.filter((name) => name.startsWith("[--upstream-radius:")),
 		);
-		expect(radii).toStrictEqual([[], ["[--upstream-radius:0.3125rem]"], ["[--upstream-radius:0.375rem]"]]);
+		expect(
+			{
+				radii,
+				xs: cdsButtonClass("ghost", "xs"),
+			},
+		).toStrictEqual(
+			{
+				radii: [[], ["[--upstream-radius:0.3125rem]"], []],
+				xs: cdsButtonClass("ghost"),
+			},
+		);
 	});
 
 	it("spells every class literally, so Tailwind's source scanner finds it without help from the tests", () =>

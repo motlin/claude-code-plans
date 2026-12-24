@@ -674,7 +674,7 @@ describe("CopyButton", () =>
 			{
 				size: "xs",
 				className:
-					"inline-flex shrink-0 cursor-pointer items-center justify-center text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover hover:text-primary size-[var(--cds-h-control--xs)] rounded-[var(--cds-radius--xs)]",
+					"inline-flex shrink-0 cursor-pointer items-center justify-center text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover hover:text-primary h-control w-control rounded",
 			},
 		);
 	});

@@ -2459,7 +2459,7 @@ describe("AttachedContextChips quote rows", () =>
 					"justify-center",
 					"outline-none",
 					"px-0",
-					"rounded-[var(--cds-radius--xs)]",
+					"rounded",
 					"shrink-0",
 					"text-secondary",
 					"w-control",

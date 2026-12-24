@@ -977,7 +977,7 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 				wrapper: cancel?.closest(".epitaxy-hint-fade-in")?.className,
 				button: cancel?.className
 					.split(" ")
-					.filter((name) => ["h-control", "w-control", "rounded-[var(--cds-radius--xs)]"].includes(name)),
+					.filter((name) => ["h-control", "w-control", "rounded"].includes(name)),
 				icon: cancel?.querySelector("svg") !== null,
 			},
 		).toStrictEqual(
@@ -1014,7 +1014,7 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 					],
 				},
 				wrapper: "epitaxy-hint-fade-in flex items-center gap-[3px]",
-				button: ["h-control", "w-control", "rounded-[var(--cds-radius--xs)]"],
+				button: ["h-control", "w-control", "rounded"],
 				icon: true,
 			},
 		);

@@ -168,7 +168,7 @@ describe("AssistantMessageActions", () =>
 		const sizing = (element: Element | null | undefined) =>
 			(element?.getAttribute("class") ?? "")
 				.split(" ")
-				.filter((name) => /^(?:touch:|comfortable:|h-|w-|size-|min-h-|rounded-)/.test(name));
+				.filter((name) => /^(?:touch:|comfortable:|h-|w-|size-|min-h-|rounded(?:-|$))/.test(name));
 		const assistant = render(
 			withActions(
 				{
@@ -198,7 +198,7 @@ describe("AssistantMessageActions", () =>
 			"touch:[--cds-h-control--xs:calc(2rem*var(--cds-rem-scale,1))]",
 			"touch:h-[calc(1.5rem*var(--cds-rem-scale,1))]",
 		];
-		const xsButton = ["h-control", "w-control", "rounded-[var(--cds-radius--xs)]"];
+		const xsButton = ["h-control", "w-control", "rounded"];
 
 		expect(
 			{
@@ -1481,9 +1481,7 @@ describe("message action toolbar sizing and reveal", () =>
 
 		expect(
 			{
-				button: ["h-control", "w-control", "rounded-[var(--cds-radius--xs)]"].every((c) =>
-					copy.className.split(" ").includes(c),
-				),
+				button: ["h-control", "w-control", "rounded"].every((c) => copy.className.split(" ").includes(c)),
 				icon: copy.querySelector("svg")!.getAttribute("class")!.split(" ").includes("size-4"),
 				assistantTime: ["flex", "h-control", "items-center", "text-body", "text-ink-muted", "ps-2"].every((c) =>
 					assistantTime.includes(c),

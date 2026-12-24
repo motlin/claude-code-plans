@@ -1576,10 +1576,10 @@ describe("DiffFileHeader More actions (upstream c44d00c7f rc/ic/tc)", () =>
 					["pointer-events-auto flex", "More actions"],
 				],
 				spacers: [
-					["xs", "w-6 shrink-0 @max-[15rem]/diff-file:hidden"],
-					["xs", "w-6 shrink-0"],
+					["xs", "w-control shrink-0 @max-[15rem]/diff-file:hidden"],
+					["xs", "w-control shrink-0"],
 				],
-				openOnlySpacers: ["w-6 shrink-0"],
+				openOnlySpacers: ["w-control shrink-0"],
 				openOnlyWrapper: [
 					"pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3",
 					expect.stringMatching(/^pointer-events-auto flex( |$)/),
@@ -1947,7 +1947,11 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 			{
 				cluster: "pointer-events-none absolute inset-0 flex items-center justify-end gap-[4px] px-3",
 				actions: ["Viewed", "Open file", "More actions"],
-				spacers: ["w-6 shrink-0 @max-[15rem]/diff-file:hidden", "w-6 shrink-0", "w-6 shrink-0"],
+				spacers: [
+					"w-control shrink-0 @max-[15rem]/diff-file:hidden",
+					"w-control shrink-0",
+					"w-control shrink-0",
+				],
 				openFile: [
 					["type", "button"],
 					["aria-label", "Open file"],
