@@ -1019,7 +1019,7 @@ describe("find in file", () =>
 		return document.querySelector("[data-find-counter]")?.textContent;
 	}
 
-	it("opens on ⌘F inside the pane, counts source matches with smart-case and steps with Enter / ⇧Enter", async () =>
+	it("opens on ⌘F inside the pane, counts source matches whatever their case and steps with Enter / ⇧Enter", async () =>
 	{
 		textFile(SOURCE, "const alice = 1;\nconst bob = alice;\nconst Alice = bob;");
 		renderView(
@@ -1081,7 +1081,7 @@ describe("find in file", () =>
 				},
 			},
 		);
-		const exactCase = counter();
+		const uppercase = counter();
 		fireEvent.change(
 			findInput(),
 			{
@@ -1101,7 +1101,7 @@ describe("find in file", () =>
 				marks,
 				afterNext,
 				afterPreviousWrap,
-				exactCase,
+				uppercase,
 				missing: counter(),
 				missingStep: ["Previous match", "Next match"].map((name) =>
 				{
@@ -1130,7 +1130,7 @@ describe("find in file", () =>
 				],
 				afterNext: "2 of 3",
 				afterPreviousWrap: "3 of 3",
-				exactCase: "1 of 1",
+				uppercase: "1 of 3",
 				missing: "No results",
 				// Upstream's find bar steppers: `disabled:pointer-events-none disabled:opacity-40`.
 				missingStep: [
