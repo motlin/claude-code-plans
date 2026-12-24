@@ -21,9 +21,9 @@ function chord(binding: Binding): string
 
 describe("shortcut registry", () =>
 {
-	it("lists the 51 upstream web entries plus the page-scoped and Settings ⌘F searches, the desktop-only ⌥⌘F and the six local herdr terminal keys", () =>
+	it("lists the 51 upstream web entries plus the page-scoped and Settings ⌘F searches, the desktop-only ⌥⌘F, the sidebar row's ⇧⌘⌫ and the six local herdr terminal keys", () =>
 	{
-		expect(SHORTCUT_IDS).toHaveLength(60);
+		expect(SHORTCUT_IDS).toHaveLength(61);
 	});
 
 	it("binds the local herdr terminal keys as ⌥⌘ chords on mac and Ctrl+Alt elsewhere, in their own Terminals group", () =>
@@ -438,6 +438,7 @@ describe("shortcut registry", () =>
 			"new_environment",
 			"rename_session",
 			"archive_session",
+			"archive_selected_row",
 			"toggle_read_session",
 			"copy_session_link",
 			"open_session_pr",

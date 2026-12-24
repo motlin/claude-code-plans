@@ -8,6 +8,7 @@ import {type ShortcutHandler, useShortcut} from "../src/hooks/use-shortcut";
 import
 {
 	isEditableTarget,
+	isFilledField,
 	isInKeystrokeSink,
 	isInModalLayer,
 	matchBinding,
@@ -289,6 +290,19 @@ describe("guards", () =>
 		expect(isEditableTarget(byId("rich"))).toBe(true);
 		expect(isEditableTarget(byId("btn"))).toBe(false);
 		expect(isEditableTarget(null)).toBe(false);
+	});
+
+	it("treats only a field holding text as filled, like upstream's pg", () =>
+	{
+		document.body.innerHTML = `
+      <input id="empty-input" /><input id="filled-input" value="x" />
+      <textarea id="empty-area"></textarea><textarea id="filled-area">x</textarea>
+      <input id="checkbox" type="checkbox" value="x" />
+      <div id="blank-rich" contenteditable="true"> </div><div id="filled-rich" contenteditable="true">x</div>
+      <div id="not-editable" contenteditable="false">x</div>`;
+		const filled = [...document.body.children].filter((element) => isFilledField(element));
+		expect(filled.map((element) => element.id)).toStrictEqual(["filled-input", "filled-area", "filled-rich"]);
+		expect(isFilledField(null)).toBe(false);
 	});
 
 	it("detects modal layers", () =>

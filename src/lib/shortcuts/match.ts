@@ -95,6 +95,16 @@ export function isEditableTarget(target: EventTarget | null): boolean
 	return target.closest('[contenteditable]:not([contenteditable="false"])') !== null;
 }
 
+/** Upstream's `pg`: a text field or contenteditable that holds text, whose editing keys stay with it. */
+export function isFilledField(element: Element | null): boolean
+{
+	if (element === null) return false;
+	if (element instanceof HTMLTextAreaElement) return element.value !== "";
+	if (element instanceof HTMLInputElement) return !NON_TEXT_INPUT_TYPES.has(element.type) && element.value !== "";
+	const host = element.closest('[contenteditable]:not([contenteditable="false"])');
+	return host !== null && host.textContent.trim() !== "";
+}
+
 /**
  * Upstream's `Ov` keystroke sinks (canvas, `[role=application]`, `[ant-keystroke-sink]`), plus the local ghostty
  * terminal (`div[data-terminal][contenteditable][role=textbox]`), whose keys belong to it rather than to app shortcuts.

@@ -90,12 +90,14 @@ function archiveCalls(): Array<
 
 async function renderGroups({
 	groupBy = "none",
+	statusFilter = "active",
 	sessions = FIXTURE,
 	path = "/",
 	activeItemId = null,
 }:
 {
 	groupBy?: "none" | "state";
+	statusFilter?: "active" | "all";
 	sessions?: typeof FIXTURE;
 	path?: string;
 	activeItemId?: string | null;
@@ -116,7 +118,7 @@ async function renderGroups({
 		},
 	);
 	queryClient.setQueryData(
-		recentSessionsInfiniteQueryOptions().queryKey,
+		recentSessionsInfiniteQueryOptions(undefined, statusFilter).queryKey,
 		{
 			pages: [
 				RecentSessionsResponse.parse(
@@ -140,6 +142,7 @@ async function renderGroups({
 							{
 								...DEFAULT_SESSION_LIST_PREFS,
 								groupBy,
+								statusFilter,
 							}}
 						/>
 						<main data-testid="outside">
@@ -595,6 +598,229 @@ function headerMenuItems(menu: HTMLElement): Array<
 		};
 	});
 }
+
+/** Presses ⇧⌘⌫ (or the given modifiers) on the focused element and returns the event. */
+async function pressArchiveKey(
+	init: KeyboardEventInit =
+	{
+		metaKey: true,
+	},
+): Promise<KeyboardEvent>
+{
+	const event = new KeyboardEvent(
+		"keydown",
+		{
+			key: "Backspace",
+			code: "Backspace",
+			shiftKey: true,
+			bubbles: true,
+			cancelable: true,
+			...init,
+		},
+	);
+	act(() =>
+	{
+		(document.activeElement ?? document.body).dispatchEvent(event);
+	});
+	await flush();
+	return event;
+}
+
+function focusTextarea(value: string): void
+{
+	const textarea = document.createElement("textarea");
+	textarea.value = value;
+	screen.getByTestId("outside").append(textarea);
+	textarea.focus();
+}
+
+describe("⇧⌘⌫ on the open row", () =>
+{
+	const ARCHIVED_U1 = [
+		{
+			url: "/api/sessions/u1/archived",
+			method: "PUT",
+		},
+	];
+	const OPEN_U1 =
+	{
+		path: "/session/u1",
+		activeItemId: "u1",
+	};
+
+	beforeEach(() =>
+	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+			"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+		);
+	});
+
+	it("archives the open session once while the request runs, with an Undo toast, and ignores other modifiers", async () =>
+	{
+		await renderGroups(OPEN_U1);
+		await pressArchiveKey(
+			{
+				ctrlKey: true,
+			},
+		);
+		await pressArchiveKey(
+			{
+				metaKey: true,
+				altKey: true,
+			},
+		);
+		const otherModifiers = archiveCalls();
+		let resolve: (response: Response) => void = () => undefined;
+		fetchMock.mockImplementation(
+			async () =>
+				new Promise<Response>((r) =>
+				{
+					resolve = r;
+				}),
+		);
+
+		const event = await pressArchiveKey();
+		await pressArchiveKey();
+		resolve(
+			Response.json(
+				{
+					archived: true,
+				},
+			),
+		);
+		await screen.findByText("Archived 1 session");
+
+		expect(
+			{
+				otherModifiers,
+				calls: archiveCalls(),
+				prevented: event.defaultPrevented,
+				undo: screen.getAllByRole(
+					"button",
+					{
+						name: "Undo",
+					},
+				).length,
+			},
+		).toStrictEqual(
+			{
+				otherModifiers: [],
+				calls: ARCHIVED_U1,
+				prevented: true,
+				undo: 1,
+			},
+		);
+	});
+
+	it("does nothing while rows are multi-selected", async () =>
+	{
+		await renderGroups(OPEN_U1);
+		cmdClick("Loose two");
+
+		await pressArchiveKey();
+
+		expect(archiveCalls()).toStrictEqual([]);
+	});
+
+	it("does nothing on a pinned open row", async () =>
+	{
+		localStorage.setItem(
+			PIN_STORAGE_KEY,
+			JSON.stringify(
+				{
+					pinnedIds: ["u1"],
+					pinnedOrder: ["u1"],
+				},
+			),
+		);
+		await renderGroups(OPEN_U1);
+
+		await pressArchiveKey();
+
+		expect(archiveCalls()).toStrictEqual([]);
+	});
+
+	it("never unarchives or re-archives an archived open row", async () =>
+	{
+		await renderGroups(
+			{
+				...OPEN_U1,
+				statusFilter: "all",
+				sessions: FIXTURE.map((row) => (
+				{
+					...row,
+					archived: row.id === "u1",
+				})),
+			},
+		);
+		expect(rowLink("Loose one").getAttribute("aria-current")).toBe("page");
+
+		await pressArchiveKey();
+
+		expect(archiveCalls()).toStrictEqual([]);
+	});
+
+	it("leaves the key to a field holding text, but archives from an empty one", async () =>
+	{
+		await renderGroups(OPEN_U1);
+		focusTextarea("x");
+		const filled = await pressArchiveKey();
+		const callsWhileFilled = archiveCalls();
+		focusTextarea("");
+		await pressArchiveKey();
+
+		expect(
+			{
+				prevented: filled.defaultPrevented,
+				callsWhileFilled,
+				calls: archiveCalls(),
+			},
+		).toStrictEqual(
+			{
+				prevented: false,
+				callsWhileFilled: [],
+				calls: ARCHIVED_U1,
+			},
+		);
+	});
+
+	it("does nothing with no session open or with the open session not in the list", async () =>
+	{
+		await renderGroups();
+		await pressArchiveKey();
+		cleanup();
+		await renderGroups(
+			{
+				path: "/session/unlisted",
+				activeItemId: "unlisted",
+			},
+		);
+		await pressArchiveKey();
+
+		expect(archiveCalls()).toStrictEqual([]);
+	});
+
+	it("archives the open row a collapsed section still shows", async () =>
+	{
+		setSidebarGroupsCollapsed(["custom-cg-a"], true);
+		await renderGroups(
+			{
+				path: "/session/a1",
+				activeItemId: "a1",
+			},
+		);
+		expect(rowLink("Alpha one").closest("[hidden]")).toBeNull();
+
+		await pressArchiveKey();
+
+		expect(archiveCalls()).toStrictEqual([
+			{
+				url: "/api/sessions/a1/archived",
+				method: "PUT",
+			},
+		]);
+	});
+});
 
 describe("sidebar group header context menu", () =>
 {

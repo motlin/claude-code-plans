@@ -81,6 +81,7 @@ import
 } from "./session-group-section";
 import {requestRevealRow} from "./reveal-row-store";
 import {useLoadMoreFocus} from "./use-load-more-focus";
+import {useSelectedRowArchiveKey} from "./use-selected-row-archive-key";
 import {type SidebarSessionRow, toGroupRow, toPendingLaunchRow} from "./sidebar-session-row";
 import {findLaunchedRow, settlePendingLaunch, usePendingLaunches} from "../../lib/pending-launch-store";
 import {SidebarSelectionContext, type SidebarSelectionApi} from "./selection-context";
@@ -368,6 +369,10 @@ export function SessionGroups({
 		() => (split === undefined ? [] : [...split.pinned, ...[...split.nested.values()].flat(), ...split.rest]),
 		[split],
 	);
+	const loadedSessions = useMemo(
+		() => new Map(loadedRows.map((row): [string, SessionListItem] => [row.id, row.session])),
+		[loadedRows],
+	);
 	const loadedIds = useMemo(() => loadedRows.map((row) => row.id), [loadedRows]);
 	const familyHeadIds =
 		split === undefined || built === undefined ? [] : visibleFamilyHeads(split, built.manual, built.sessions);
@@ -400,6 +405,19 @@ export function SessionGroups({
 		split === undefined || built === undefined
 			? []
 			: displayedRowIds(split, built.manual, built.sessions, collapsedSet, familyFold);
+	const selectedIds = visibleSelection(selection, displayOrder);
+	useSelectedRowArchiveKey(
+		{
+			activeItemId,
+			selectedIds,
+			sessions: loadedSessions,
+			// Upstream reads the rows from the DOM, where a collapsed section keeps them, its open row in view.
+			listedIds:
+				split === undefined || built === undefined
+					? []
+					: displayedRowIds(split, built.manual, built.sessions, new Set(), familyFold),
+		},
+	);
 	const startLoad = useLoadMoreFocus(
 		{
 			loadedIds,
@@ -473,16 +491,11 @@ export function SessionGroups({
 
 	const collapsed = collapsedSet;
 	const manual = built.manual;
-	const selectedIds = visibleSelection(selection, displayOrder);
 	latestSelected.current = selectedIds;
 	const selectionApi: SidebarSelectionApi =
 	{
 		selectedIds,
-		sessions: new Map(
-			[...split.pinned, ...[...split.nested.values()].flat(), ...split.rest].map(
-				(row): [string, SessionListItem] => [row.id, row.session],
-			),
-		),
+		sessions: loadedSessions,
 		onRowClick: (id, modifiers) =>
 		{
 			const kind = selectionClickKind(modifiers);

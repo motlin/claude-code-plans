@@ -314,6 +314,16 @@ export const SHORTCUTS =
 		ownerSlug: "session-row-actions",
 		enabled: true,
 	},
+	/** Upstream's second key for Archive session, handled by the sidebar's open row. */
+	archive_selected_row:
+	{
+		description: "Archive session",
+		group: "general",
+		bindings: macAndNonMac("backspace", ["cmd", "shift"], ["ctrl", "shift"], "Backspace"),
+		ownerSlug: "sidebar-selected-row-archive-key",
+		enabled: true,
+		hiddenFromDialog: true,
+	},
 	toggle_read_session:
 	{
 		description: "Mark session as read/unread",
