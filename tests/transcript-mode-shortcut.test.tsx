@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {Composer} from "../src/components/composer";
+import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 import {SettingsProvider} from "../src/components/settings-provider";
+import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {useTranscriptModeShortcut} from "../src/hooks/use-session-transcript-mode";
 import {announce} from "../src/lib/live-announcer";
 import {bindingsFor} from "../src/lib/shortcuts/match";
@@ -70,6 +73,18 @@ function Probe({sessionId, hasThinking}: {sessionId: string; hasThinking: boolea
 	);
 }
 
+/** A session page's view and composer, the two ends of `/focus`. */
+function FocusProbe({onSend, toast}: {onSend: (prompt: string) => void; toast: (options: ToastOptions) => void})
+{
+	const {mode, focusView} = useTranscriptModeShortcut("session-focus-command");
+	return (
+		<ToastContext.Provider value={toast}>
+			<output aria-label="transcript mode">{mode}</output>
+			<Composer variant="session" draftKey="session-focus-command" onSend={onSend} focusView={focusView} />
+		</ToastContext.Provider>
+	);
+}
+
 function renderProbe(sessionId: string, hasThinking = true)
 {
 	return render(
@@ -103,6 +118,11 @@ function pressCtrlO(init: KeyboardEventInit = {}): KeyboardEvent
 	});
 	return event;
 }
+
+beforeAll(async () =>
+{
+	await preloadComposerSurfaces();
+});
 
 beforeEach(() =>
 {
@@ -341,6 +361,91 @@ describe("⌃O transcript mode shortcut", () =>
 			{
 				mode: "thinking",
 				prevented: true,
+			},
+		);
+	});
+});
+
+describe("/focus in a session", () =>
+{
+	it("switches the view, returns to the one before it, and keeps a bad argument in the composer", () =>
+	{
+		const onSend = vi.fn<(prompt: string) => void>();
+		const toast = vi.fn<(options: ToastOptions) => void>();
+		render(
+			<SettingsProvider>
+				<FocusProbe onSend={onSend} toast={toast} />
+			</SettingsProvider>,
+		);
+		const textarea = screen.getByRole<HTMLTextAreaElement>(
+			"textbox",
+			{
+				name: "Prompt",
+			},
+		);
+		const submit = (text: string) =>
+		{
+			fireEvent.change(
+				textarea,
+				{
+					target:
+					{
+						value: text,
+					},
+				},
+			);
+			fireEvent.keyDown(
+				textarea,
+				{
+					key: "Enter",
+				},
+			);
+			return [text, currentMode(), textarea.value];
+		};
+		pressCtrlO();
+		const steps = [
+			["⌃O", currentMode(), textarea.value],
+			submit("/focus"),
+			submit("/focus on"),
+			submit("/focus off"),
+			submit("/focus maybe"),
+		];
+
+		const on: ToastOptions =
+		{
+			kind: "success",
+			message: "Focus view is on.",
+			uniqueKey: "epitaxy-focus-command-notice",
+		};
+		expect(
+			{
+				steps,
+				sent: onSend.mock.calls,
+				toasts: toast.mock.calls.map(([options]) => options),
+			},
+		).toStrictEqual(
+			{
+				steps: [
+					["⌃O", "thinking", ""],
+					["/focus", "focus", ""],
+					["/focus on", "focus", ""],
+					["/focus off", "thinking", ""],
+					["/focus maybe", "thinking", "/focus maybe"],
+				],
+				sent: [],
+				toasts: [
+					on,
+					on,
+					{
+						kind: "success",
+						message: "Focus view is off.",
+						uniqueKey: "epitaxy-focus-command-notice",
+					},
+					{
+						kind: "error",
+						message: "Unknown argument. Use /focus on or /focus off.",
+					},
+				],
 			},
 		);
 	});

@@ -1908,7 +1908,7 @@ describe("HomeComposer", () =>
 		expect(chip.textContent).toBe("newest");
 	});
 
-	it("navigates to the new session when its SessionStart arrives over SSE", async () =>
+	it("navigates to the new session when its SessionStart arrives over SSE, in the Focus view /focus picked for the draft", async () =>
 	{
 		launchResponse = async () =>
 			Promise.resolve(
@@ -1922,6 +1922,14 @@ describe("HomeComposer", () =>
 				),
 			);
 		const {router, eventSource} = await renderApp();
+		const textarea = await typePrompt("/focus on");
+		fireEvent.keyDown(
+			textarea,
+			{
+				key: "Enter",
+			},
+		);
+		const launchedByFocus = launchCalls.length;
 		await typePrompt("fix the flaky test");
 		fireEvent.click(
 			screen.getByRole(
@@ -1969,11 +1977,19 @@ describe("HomeComposer", () =>
 			{
 				pending: readPendingLaunches(),
 				settled: launchSettledAt("new-session") !== undefined,
+				launchedByFocus,
+				views: localStorage.getItem("ccp-transcript-mode-by-session"),
 			},
 		).toStrictEqual(
 			{
 				pending: [],
 				settled: true,
+				launchedByFocus: 0,
+				views: JSON.stringify(
+					{
+						"new-session": "focus",
+					},
+				),
 			},
 		);
 	});

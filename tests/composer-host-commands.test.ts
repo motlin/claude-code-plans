@@ -20,6 +20,7 @@ import
 	SLASH_NAME,
 	trailingArgsBody,
 } from "../src/lib/composer-host-commands";
+import {focusCommandArg, routeFocusCommand} from "../src/lib/focus-command";
 import {EFFORT_LEVELS, effortLevelsFor, MORE_MODELS, PRIMARY_MODELS} from "../src/lib/launch-options";
 
 const ctx: HostCommandContext =
@@ -447,6 +448,53 @@ describe("fastCommandArg", () =>
 	])("%j has arg %j", (text, expected) =>
 	{
 		expect(fastCommandArg(text)).toBe(expected);
+	});
+});
+
+describe("/focus", () =>
+{
+	const setOn =
+	{
+		kind: "set",
+		on: true,
+		notice: "Focus view is on.",
+	};
+	const setOff =
+	{
+		kind: "set",
+		on: false,
+		notice: "Focus view is off.",
+	};
+	const refuse =
+	{
+		kind: "refuse",
+		toast: "Unknown argument. Use /focus on or /focus off.",
+	};
+
+	it.each([
+		["/focus", false, setOn],
+		["  /FOCUS  ", true, setOff],
+		["/focus on", false, setOn],
+		["/focus on", true, setOn],
+		["/focus OFF", true, setOff],
+		["/focus off", false, setOff],
+		["/focus maybe", false, refuse],
+		["/focus on now", true, refuse],
+		["/focused", false, null],
+		["focus", false, null],
+	])("%j while focus is %j does %j", (text, inFocus, expected) =>
+	{
+		const arg = focusCommandArg(text);
+		expect(
+			arg === null
+				? null
+				: routeFocusCommand(
+						arg,
+						{
+							inFocus,
+						},
+					),
+		).toStrictEqual(expected);
 	});
 });
 

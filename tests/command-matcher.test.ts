@@ -66,13 +66,13 @@ describe("CommandMatcher (upstream qn on fuse.js 7.0.0)", () =>
 		const queries = ["re", "co", "cl", "mdel", "plna", "rent", "sum", "s"] as const;
 		expect(Object.fromEntries(queries.map((query) => [query, names(BUILTIN_SLASH_COMMANDS, query)]))).toStrictEqual(
 			{
-				re: ["recap", "rename", "review"],
+				re: ["recap", "rename", "review", "focus"],
 				co: ["config", "compact", "context", "usage", "workflows", "mcp", "clear", "init"],
 				cl: ["clear", "init", "config", "review"],
 				mdel: ["model"],
 				plna: ["plan"],
 				rent: ["rename"],
-				sum: ["compact"],
+				sum: ["focus", "compact"],
 				// The 2026-11-05 simulation listed status second; it has since moved to SESSION_SLASH_COMMANDS.
 				s: [
 					"skills",
@@ -80,6 +80,7 @@ describe("CommandMatcher (upstream qn on fuse.js 7.0.0)", () =>
 					"config",
 					"fast",
 					"permissions",
+					"focus",
 					"workflows",
 					"plan",
 					"compact",

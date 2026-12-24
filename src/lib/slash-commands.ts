@@ -344,6 +344,13 @@ export const BUILTIN_SLASH_COMMANDS: readonly SlashCommand[] = [
 		description: "Get help and support",
 		source: "builtin",
 	},
+	{
+		name: "focus",
+		description: "Toggle focus view: just your prompt, summary, and response",
+		source: "builtin",
+		argumentHint: "[on|off]",
+		hostHandled: true,
+	},
 	/* Local-only built-ins with no claude.ai/code row. */
 	{
 		name: "btw",
@@ -671,7 +678,7 @@ export const CLI_TWIN_COPY: Readonly<
 };
 
 /** Upstream's `hidesCliRow` host rows: neither the CLI's own row nor a custom twin of these is listed. */
-export const HIDES_CLI_ROW: ReadonlySet<string> = new Set(["model", "rename", "output-style"]);
+export const HIDES_CLI_ROW: ReadonlySet<string> = new Set(["model", "rename", "output-style", "focus"]);
 
 /** What decides the CLI's own twin rows: the current model's effort levels, and whether the CLI lists `/fast`. */
 export interface CliTwinContext

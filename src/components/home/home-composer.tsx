@@ -5,6 +5,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 
 import {useActiveSessionsIfAvailable} from "../../hooks/use-claude-events";
 import {useIdlePrefetch} from "../../hooks/use-idle-prefetch";
+import {useDraftFocusView} from "../../hooks/use-session-transcript-mode";
 import {useModeBadges} from "../../hooks/use-mode-badges";
 import {useSlashCommands} from "../../hooks/use-slash-commands";
 import {useAgentMentionProvider} from "../../hooks/use-agent-mention-provider";
@@ -127,6 +128,7 @@ export function HomeComposer({
 			},
 		);
 	}, [navigate]);
+	const {focusView, applyTo: applyFocusPick} = useDraftFocusView();
 	const activeSessions = useActiveSessionsIfAvailable();
 	useIdlePrefetch(HOME_DOCK_CHUNKS);
 	// The draft starts an app-owned headless session instead of a terminal tab.
@@ -315,6 +317,7 @@ export function HomeComposer({
 		setPendingLaunch(null);
 		settlePendingLaunch(pendingLaunch.key, id);
 		assignLaunchedSession(id);
+		applyFocusPick(id);
 		void navigate(
 			{
 				to: "/session/$id",
@@ -324,7 +327,7 @@ export function HomeComposer({
 				},
 			},
 		);
-	}, [pendingLaunch, activeSessions, navigate]);
+	}, [pendingLaunch, activeSessions, navigate, applyFocusPick]);
 
 	/**
 	 * Upstream's failed-start restore: the prompt and its tiles go back into the composer under the
@@ -445,6 +448,7 @@ export function HomeComposer({
 			markPendingLaunchStarted(key, sessionId);
 			if (stay)
 			{
+				applyFocusPick(sessionId);
 				if (sessionId === null) setPendingLaunchGroup(null);
 				else assignLaunchedSession(sessionId);
 				toast(
@@ -612,6 +616,7 @@ export function HomeComposer({
 				outputStyle={outputStyleCommand}
 				openConnectors={openConnectors}
 				openSkills={openSkills}
+				focusView={focusView}
 			/>
 			<AutoDefaultOfferDialogs
 				offer={autoDefaultOfferSettled ? autoDefaultOffer : undefined}

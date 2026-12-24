@@ -339,12 +339,18 @@ export function routeFastCommand({
 	return word !== "" && (word === "on") === on ? "noop" : "toggle";
 }
 
+/** The trimmed argument after `/name` (case-insensitive), or null when `text` is another command. */
+export function commandArg(name: string, text: string): string | null
+{
+	const match = COMMAND_NAME.exec(text.trim());
+	if (match?.[1]?.toLowerCase() !== name) return null;
+	return match[2]?.trim() ?? "";
+}
+
 /** The trimmed argument after `/fast` (case-insensitive), or null when `text` isn't a `/fast` command. */
 export function fastCommandArg(text: string): string | null
 {
-	const match = COMMAND_NAME.exec(text.trim());
-	if (match?.[1]?.toLowerCase() !== "fast") return null;
-	return match[2]?.trim() ?? "";
+	return commandArg("fast", text);
 }
 
 /** Upstream's uniqueKey for the two "Already in plan mode" notices, so the second replaces the first. */

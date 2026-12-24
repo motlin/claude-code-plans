@@ -15,6 +15,7 @@ import
 	routeStatusCommand,
 	routeUsageCommand,
 } from "../src/lib/composer-host-commands";
+import {focusCommandArg} from "../src/lib/focus-command";
 import {isBareAdvisorCommand} from "../src/lib/advisor";
 import {parseBtwCommand} from "../src/lib/side-chat";
 import
@@ -190,6 +191,13 @@ describe("BUILTIN_SLASH_COMMANDS", () =>
 				source: "builtin",
 			},
 			{
+				name: "focus",
+				description: "Toggle focus view: just your prompt, summary, and response",
+				source: "builtin",
+				argumentHint: "[on|off]",
+				hostHandled: true,
+			},
+			{
 				name: "btw",
 				description: "Ask a quick side question without adding to the session",
 				source: "builtin",
@@ -252,6 +260,7 @@ describe("hostHandled built-ins", () =>
 				},
 			) !== null ||
 			fastCommandArg(text) !== null ||
+			focusCommandArg(text) !== null ||
 			autocompactCommand(text) !== null ||
 			parseBtwCommand(text) !== null ||
 			routeStatusCommand(

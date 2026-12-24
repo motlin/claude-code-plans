@@ -110,6 +110,13 @@ import
 } from "../lib/composer-host-commands";
 import
 {
+	type ComposerFocusView,
+	FOCUS_COMMAND_NOTICE_KEY,
+	focusCommandArg,
+	routeFocusCommand,
+} from "../lib/focus-command";
+import
+{
 	CLI_DEFAULT_MODEL,
 	effortLevelsFor,
 	type LaunchOptions,
@@ -505,6 +512,8 @@ interface ComposerProps
 	openConnectors?: (() => void) | undefined;
 	/** Upstream's `/skills`: a bare `/skills` clears the composer and opens Customize › Skills › Yours. */
 	openSkills?: (() => void) | undefined;
+	/** What `/focus [on|off]` switches; absent, `/focus` reaches the CLI. */
+	focusView?: ComposerFocusView | undefined;
 	/** The session's Plan pane facts for `/plan`: whether it has a plan, or older history that may hold one. */
 	plan?:
 		|
@@ -1312,6 +1321,7 @@ export function Composer({
 	memory,
 	openConnectors,
 	openSkills,
+	focusView,
 	plan,
 	onOpenContext,
 	statusCommand,
@@ -2673,6 +2683,7 @@ export function Composer({
 		if (
 			runSkillsCommand(text) ||
 			runFastCommand(text) ||
+			runFocusCommand(text) ||
 			runRewindCommand(text) ||
 			runAdvisorCommand(text) ||
 			runOutputStyleCommand(text, send) ||
@@ -2819,6 +2830,43 @@ export function Composer({
 					{
 						draftKey,
 						body: route.text,
+					},
+				);
+				break;
+			default:
+				assertNever(route);
+		}
+		return true;
+	}
+	/** Upstream's `/focus [on|off]`: switches the transcript view and says so; a bad argument keeps the text. */
+	function runFocusCommand(text: string): boolean
+	{
+		const arg = focusCommandArg(text);
+		if (focusView === undefined || arg === null) return false;
+		const route = routeFocusCommand(
+			arg,
+			{
+				inFocus: focusView.inFocus(),
+			},
+		);
+		switch (route.kind)
+		{
+			case "refuse":
+				toast?.(
+					{
+						kind: "error",
+						message: route.toast,
+					},
+				);
+				break;
+			case "set":
+				focusView.set(route.on);
+				clearDraft();
+				toast?.(
+					{
+						kind: "success",
+						message: route.notice,
+						uniqueKey: FOCUS_COMMAND_NOTICE_KEY,
 					},
 				);
 				break;

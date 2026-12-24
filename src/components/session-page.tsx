@@ -3393,6 +3393,7 @@ function SessionView({
 																					memory={composerMemory}
 																					openConnectors={openConnectors}
 																					openSkills={openSkills}
+																					focusView={transcriptView.focusView}
 																					plan={composerPlan}
 																					onOpenContext={openContextCard}
 																					onShellCommand={runShellCommand}

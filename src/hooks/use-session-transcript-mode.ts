@@ -1,6 +1,7 @@
 import {useCallback, useMemo, useSyncExternalStore} from "react";
 import {useShortcut} from "./use-shortcut";
 import {VERBOSITY_PRESETS, type Settings, useSettings} from "../components/settings-context";
+import type {ComposerFocusView} from "../lib/focus-command";
 import {announce} from "../lib/live-announcer";
 import {transcriptModeLabels} from "../lib/schema-choices";
 import
@@ -18,6 +19,10 @@ import
 const EMPTY: TranscriptModeOverrides = {};
 let overrides: TranscriptModeOverrides | undefined;
 const listeners = new Set<() => void>();
+/** Upstream's `Kr`: the view each session was in when it entered Focus, which `/focus off` returns to. */
+const viewBeforeFocus = new Map<string, TranscriptMode>();
+/** Upstream's draft pick: what `/focus` chose on the home composer for the session it launches next. */
+let draftInFocus: boolean | undefined;
 
 function getSnapshot(): TranscriptModeOverrides
 {
@@ -67,6 +72,8 @@ export interface SessionTranscriptMode
 	makeDefault: (mode: TranscriptMode) => void;
 	/** Moves to the next view in ⌃O order and announces it to screen readers. */
 	cycle: () => void;
+	/** What the session composer's `/focus` switches. */
+	focusView: ComposerFocusView;
 }
 
 /**
@@ -139,9 +146,11 @@ function useSessionTranscriptMode(
 	const setMode = useCallback(
 		(next: TranscriptMode) =>
 		{
+			if (next !== "focus") viewBeforeFocus.delete(sessionId);
+			else if (mode !== "focus") viewBeforeFocus.set(sessionId, mode);
 			update(setSessionMode(getSnapshot(), sessionId, next, defaultMode));
 		},
-		[sessionId, defaultMode],
+		[sessionId, mode, defaultMode],
 	);
 	const makeDefault = useCallback(
 		(next: TranscriptMode) =>
@@ -163,6 +172,19 @@ function useSessionTranscriptMode(
 		setMode(next);
 		announce(`Transcript view: ${transcriptModeLabels[next]}`, "transcript-view");
 	}, [setMode, mode, hasThinking, defaultMode]);
+	const {verbosity} = settings;
+	const focusView = useMemo(
+		(): ComposerFocusView => (
+		{
+			inFocus: () => mode === "focus",
+			set: (on) =>
+			{
+				if (on) setMode("focus");
+				else if (mode === "focus") setMode(viewBeforeFocus.get(sessionId) ?? verbosity);
+			},
+		}),
+		[mode, setMode, sessionId, verbosity],
+	);
 
 	return {
 		mode,
@@ -173,7 +195,43 @@ function useSessionTranscriptMode(
 		setMode,
 		makeDefault,
 		cycle,
+		focusView,
 	};
+}
+
+/**
+ * `/focus` on the home composer, where there is no session yet: the pick waits for the next launched session, and
+ * `applyTo` hands it over (or, with null, drops it when the launch never named its session).
+ */
+export function useDraftFocusView():
+{
+	focusView: ComposerFocusView;
+	applyTo: (sessionId: string | null) => void;
+}
+{
+	const {verbosity} = useSettings().settings;
+	const [defaultMode] = useDefaultTranscriptView();
+	return useMemo(
+		() => (
+		{
+			focusView:
+			{
+				inFocus: () => draftInFocus ?? defaultMode === "focus",
+				set: (on) =>
+				{
+					draftInFocus = on;
+				},
+			},
+			applyTo: (sessionId) =>
+			{
+				const inFocus = draftInFocus;
+				draftInFocus = undefined;
+				if (sessionId === null || inFocus === undefined) return;
+				update(setSessionMode(getSnapshot(), sessionId, inFocus ? "focus" : verbosity, defaultMode));
+			},
+		}),
+		[defaultMode, verbosity],
+	);
 }
 
 /**
