@@ -9,9 +9,9 @@ import
 	FILE_COLUMN_DOUBLE_PRESS_MS,
 	FILE_COLUMN_MEASURE_DEBOUNCE_MS,
 	fileColumnShowsAt,
-	releaseMultiClickGuard,
 	useFileColumnResize,
 } from "../src/hooks/use-file-column-resize";
+import {releaseMultiClickGuard} from "../src/lib/multi-click-guard";
 import {stubColumnLayout} from "./helpers/column-layout";
 
 interface HarnessProps

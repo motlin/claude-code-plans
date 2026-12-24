@@ -1231,6 +1231,196 @@ describe("SessionChat initial scrolling", () =>
 		);
 	});
 
+	it("keeps following when the Focus view's running row is toggled, once or twice (upstream ua)", () =>
+	{
+		const lines: SessionLine[] = [
+			...messages(1),
+			{
+				type: "assistant",
+				uuid: "message-1",
+				lineIndex: 1,
+				message:
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "tool_use",
+							id: "toolu_test100",
+							name: "Bash",
+							input:
+							{
+								command: "echo fabricated",
+							},
+						},
+					],
+				},
+			},
+		];
+		const pressed = (
+			key: string,
+			{
+				transcriptMode = "focus",
+				turnInProgress = true,
+				cardDrawn = false,
+				pointerType = "mouse",
+				metaKey = false,
+				secondPressAt,
+			}:
+			{
+				transcriptMode?: TranscriptMode;
+				turnInProgress?: boolean;
+				cardDrawn?: boolean;
+				pointerType?: string;
+				metaKey?: boolean;
+				/** Where a second press lands, on whatever the first one's scroll moved under the pointer. */
+				secondPressAt?: number;
+			} = {},
+		) =>
+		{
+			const view = render(
+				<div data-session-tile="">
+					<SessionChat
+						sessionId={`session-running-${key}`}
+						initialScrollKey={`history-entry-running-${key}`}
+						lines={lines}
+						toolResultMap={new Map()}
+						transcriptMode={transcriptMode}
+						turnInProgress={turnInProgress}
+					/>
+					{cardDrawn && <div data-approval-card-root="" />}
+				</div>,
+			);
+			act(flushAnimationFrames);
+			const before = scrollTo.mock.calls.length;
+			const toggle = view.container.querySelector("[data-cds-row-toggle]")!;
+			const prompt = view.container.querySelector('[data-cds="UserMessage"]')!;
+			const press = (target: Element, clientX: number, detail: number) =>
+			{
+				for (const type of ["pointerdown", "pointerup", "click"])
+					fireEvent(
+						target,
+						new PointerEvent(
+							type,
+							{
+								bubbles: true,
+								cancelable: true,
+								button: 0,
+								clientX,
+								clientY: 300,
+								detail: type === "click" ? detail : 0,
+								pointerType,
+								metaKey,
+							},
+						),
+					);
+				act(flushAnimationFrames);
+			};
+			press(toggle, 100, 1);
+			if (secondPressAt !== undefined)
+			{
+				press(prompt, secondPressAt, 2);
+				press(toggle, 100, 2);
+			}
+			const outcome =
+			{
+				expanded: toggle.getAttribute("aria-expanded"),
+				follows: view.container
+					.querySelector("[data-transcript-following]")!
+					.getAttribute("data-transcript-following"),
+				scrolls: scrollTo.mock.calls.length - before,
+			};
+			view.unmount();
+			return outcome;
+		};
+		const released =
+		{
+			expanded: "true",
+			follows: "false",
+			scrolls: 0,
+		};
+
+		expect(
+			{
+				click: pressed("click"),
+				doublePress: pressed(
+					"double",
+					{
+						secondPressAt: 108,
+					},
+				),
+				secondPressAway: pressed(
+					"away",
+					{
+						secondPressAt: 109,
+					},
+				),
+				touch: pressed(
+					"touch",
+					{
+						pointerType: "touch",
+					},
+				),
+				keyboardClick: pressed(
+					"keyboard",
+					{
+						pointerType: "",
+					},
+				),
+				modified: pressed(
+					"modified",
+					{
+						metaKey: true,
+					},
+				),
+				cardDrawn: pressed(
+					"card",
+					{
+						cardDrawn: true,
+					},
+				),
+				settled: pressed(
+					"settled",
+					{
+						turnInProgress: false,
+					},
+				),
+				normalView: pressed(
+					"normal",
+					{
+						transcriptMode: "normal",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				click:
+				{
+					expanded: "true",
+					follows: "true",
+					scrolls: 1,
+				},
+				doublePress:
+				{
+					expanded: "true",
+					follows: "true",
+					scrolls: 3,
+				},
+				secondPressAway:
+				{
+					expanded: "true",
+					follows: "false",
+					scrolls: 1,
+				},
+				touch: released,
+				keyboardClick: released,
+				modified: released,
+				cardDrawn: released,
+				settled: released,
+				normalView: released,
+			},
+		);
+	});
+
 	it("leaves a restored session entry at its saved scroll position", () =>
 	{
 		render(

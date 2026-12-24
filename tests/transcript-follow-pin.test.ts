@@ -14,6 +14,7 @@ import
 {
 	armStillClickRepin,
 	FOLLOW_REPIN_DELAY_MS,
+	isRunningRowToggle,
 	keyReleasesPin,
 	pressOrKeyReleasesPin,
 	pressReleasesPin,
@@ -419,6 +420,35 @@ describe("armStillClickRepin (upstream k7)", () =>
 		);
 		vi.advanceTimersByTime(FOLLOW_REPIN_DELAY_MS);
 		expect(repin.mock.calls.length).toBe(0);
+	});
+});
+
+describe("isRunningRowToggle (upstream c0b85942d la)", () =>
+{
+	it("matches only the own toggle of a status row that the running row's mark follows", () =>
+	{
+		const row = (sibling: string) =>
+			`<div><div data-turn-status><button data-cds-row-toggle><i>x</i></button><div><button data-cds-row-toggle><b>x</b></button><p>x</p></div></div>${sibling}</div>`;
+		const mark = "<div data-focus-after-running-row></div>";
+		expect(
+			{
+				running: isRunningRowToggle(element(row(mark), "i")),
+				settled: isRunningRowToggle(element(row(""), "i")),
+				otherSibling: isRunningRowToggle(element(row(`<div></div>${mark}`), "i")),
+				nestedStep: isRunningRowToggle(element(row(mark), "b")),
+				body: isRunningRowToggle(element(row(mark), "p")),
+				noTarget: isRunningRowToggle(null),
+			},
+		).toStrictEqual(
+			{
+				running: true,
+				settled: false,
+				otherSibling: false,
+				nestedStep: false,
+				body: false,
+				noTarget: false,
+			},
+		);
 	});
 });
 

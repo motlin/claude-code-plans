@@ -82,7 +82,8 @@ function cardScope(scroller: Element): Element
 	return scroller.closest("[data-session-tile]") ?? scroller;
 }
 
-function isCardDrawn(scroller: Element): boolean
+/** Whether a question or permission card is waiting in the scroller's session. */
+export function isCardDrawn(scroller: Element): boolean
 {
 	return cardScope(scroller).querySelector(WAITING_CARD_SELECTOR) !== null;
 }

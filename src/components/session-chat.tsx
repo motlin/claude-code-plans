@@ -216,6 +216,7 @@ import {findScrollContainer} from "./scroll-container";
 import {usePromptJump} from "../hooks/use-prompt-jump";
 import
 {
+	isCardDrawn,
 	REST_DRIFT_PIXELS,
 	useFocusAnswerRest,
 	type DrawnAnswerItem,
@@ -251,6 +252,7 @@ import
 	pressReleasesPin,
 	secondaryPressKeepsFollow,
 	FOCUS_FOLLOWS_END_ATTR,
+	followRunningRowPresses,
 } from "../lib/transcript-follow-pin";
 import {FOCUS_RESTED_ATTR, TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import
@@ -806,6 +808,9 @@ interface AssistantSpanInteraction extends AssistantFooterFocus
 
 const AssistantSpanInteractionContext = createContext<AssistantSpanInteraction | null>(null);
 const AssistantSpanEntryContext = createContext<SessionListEntry | null>(null);
+
+/** Whether the row is the one the live turn is running, in the Focus view. */
+const FocusRunningRowContext = createContext(false);
 
 function assistantSpanAt(target: EventTarget | null): string | null
 {
@@ -1415,8 +1420,17 @@ export const SessionChat = React.memo(function SessionChat({
 		};
 		markFollowsEnd(container.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) === "true");
 		markFocusFollowsEndRef.current = markFollowsEnd;
+		const stopRunningRowPresses = followRunningRowPresses(
+			{
+				scroller,
+				isPinned: () => followPinRef.current?.isPinned() === true,
+				isCardDrawn: () => isCardDrawn(scroller),
+				followEnd: () => followPinRef.current?.followEnd(),
+			},
+		);
 		return () =>
 		{
+			stopRunningRowPresses();
 			markFocusFollowsEndRef.current = undefined;
 			scroller.removeAttribute(FOCUS_FOLLOWS_END_ATTR);
 		};
@@ -5021,6 +5035,7 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 	index,
 	setSize,
 	isLast,
+	runs,
 	tail,
 	onArrowKey,
 }: {
@@ -5028,6 +5043,8 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 	index: number;
 	setSize: number;
 	isLast: boolean;
+	/** The live turn's last row, in the Focus view. */
+	runs: boolean;
 	/** The transcript tail draws inside this, the last, row. */
 	tail: boolean;
 	onArrowKey: (event: React.KeyboardEvent<HTMLDivElement>, index: number) => void;
@@ -5068,7 +5085,7 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 						announce
 						resetOn={`${entry.startRecordIndex}:${entry.endRecordIndex}`}
 					>
-						{entry.element}
+						<FocusRunningRowContext.Provider value={runs}>{entry.element}</FocusRunningRowContext.Provider>
 					</TranscriptRowBoundary>
 				</TranscriptLastRowContext.Provider>
 			</AssistantSpanEntryContext.Provider>
@@ -5776,6 +5793,9 @@ function VirtualizedSessionEntries({
 		lastEntry.kind !== "human" &&
 		lastEntry.kind !== "marker";
 
+	const runningIndex =
+		focusView && turnInProgress ? entries.findLastIndex((entry) => entry.queued !== true) : undefined;
+
 	return (
 		<>
 			<div
@@ -5814,6 +5834,7 @@ function VirtualizedSessionEntries({
 							index={index}
 							setSize={entries.length}
 							isLast={isLast}
+							runs={index === runningIndex}
 							tail={isLast && tailInline}
 							onArrowKey={focusNeighbour}
 						/>
@@ -8522,12 +8543,17 @@ function InkedLabel({
  */
 function TurnStatusFrame({leading, children}: {leading: boolean; children: React.ReactNode})
 {
+	const runs = useContext(FocusRunningRowContext);
 	return (
 		<div
 			data-turn-status-frame=""
 			className={`flex flex-col w-full ${leading ? "pb-p3 comfortable:pb-1.5" : "py-p3 comfortable:py-1.5"}`}
 		>
 			{children}
+			{runs && (
+				// Upstream's arrivals block marks the running row even while the turn has nothing to list.
+				<div data-focus-after-running-row="" className="hidden" />
+			)}
 		</div>
 	);
 }

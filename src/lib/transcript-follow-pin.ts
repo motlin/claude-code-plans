@@ -3,6 +3,8 @@
  * `_9`, and the `ske` feed hold props in shared-31's `pL`).
  */
 
+import {MULTI_CLICK_MS, swallowMultiClicks} from "./multi-click-guard";
+
 /**
  * Upstream `CU` (was `S8`): controls that open a pane or navigate instead of expanding in place keep the pin, unless
  * marked `data-transcript-keeps-pin="false"`.
@@ -22,6 +24,9 @@ const FORWARDED_EDITABLE_SELECTOR = 'input,textarea,[contenteditable="true"]';
 
 /** Upstream `ua` (c0b85942d): set on the scroller while the Focus view follows the end. */
 export const FOCUS_FOLLOWS_END_ATTR = "data-focus-follows-end";
+
+/** Upstream `ua`: a second press within this distance of the first is on the same spot. */
+const SAME_SPOT_PIXELS = 8;
 
 /** Upstream `$De`. */
 export const FOLLOW_REPIN_DELAY_MS = 500;
@@ -187,4 +192,111 @@ export function armStillClickRepin(
 		},
 	);
 	return abort;
+}
+
+/** Upstream `la`: the running status row's own toggle, not one of a step inside it. */
+export function isRunningRowToggle(target: EventTarget | null): boolean
+{
+	if (!(target instanceof Element)) return false;
+	const toggle = target.closest("[data-cds-row-toggle]");
+	const status = toggle?.closest("[data-turn-status]");
+	return (
+		status != null &&
+		status.nextElementSibling?.hasAttribute("data-focus-after-running-row") === true &&
+		status.querySelector("[data-cds-row-toggle]") === toggle
+	);
+}
+
+/**
+ * Upstream `ua`: opening the running row from a view that follows the end keeps it there, though a press on any other row
+ * releases follow. The second press of a double click keeps it too, whatever row the first one moved under the pointer.
+ * Returns how to stop.
+ */
+export function followRunningRowPresses({
+	scroller,
+	isPinned,
+	isCardDrawn,
+	followEnd,
+}: {
+	scroller: Element;
+	isPinned: () => boolean;
+	isCardDrawn: () => boolean;
+	followEnd: () => void;
+}): () => void
+{
+	const controller = new AbortController();
+	const {signal} = controller;
+	let pressedWhilePinned = false;
+	let repeatedWhilePinned = false;
+	let opened: MouseEvent | undefined;
+	let repeatUntil = Number.NEGATIVE_INFINITY;
+	let frame: number | undefined;
+	const onOpenedSpot = (event: MouseEvent) =>
+		opened !== undefined &&
+		Math.hypot(event.clientX - opened.clientX, event.clientY - opened.clientY) <= SAME_SPOT_PIXELS;
+	const followNextFrame = () =>
+	{
+		if (frame !== undefined) cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(followEnd);
+	};
+	// On the document, so these read the pin before the feed's own press handler releases it.
+	const options =
+	{
+		capture: true,
+		passive: true,
+		signal,
+	};
+	document.addEventListener(
+		"pointerdown",
+		(event) =>
+		{
+			repeatedWhilePinned = false;
+			if (event.button === 0 && onOpenedSpot(event) && event.timeStamp < repeatUntil)
+			{
+				repeatedWhilePinned = isPinned();
+				repeatUntil = event.timeStamp + MULTI_CLICK_MS;
+				return;
+			}
+			pressedWhilePinned =
+				event.pointerType !== "touch" &&
+				event.target instanceof Element &&
+				scroller.contains(event.target) &&
+				isRunningRowToggle(event.target) &&
+				isPinned() &&
+				!isCardDrawn();
+		},
+		options,
+	);
+	document.addEventListener(
+		"pointerup",
+		(event) =>
+		{
+			if (repeatedWhilePinned && onOpenedSpot(event)) followNextFrame();
+			repeatedWhilePinned = false;
+		},
+		options,
+	);
+	scroller.addEventListener(
+		"click",
+		(event) =>
+		{
+			if (!pressedWhilePinned || !(event instanceof PointerEvent)) return;
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			// A click from the keyboard has no pointer type.
+			if (event.pointerType === "touch" || event.pointerType === "") return;
+			if (!isRunningRowToggle(event.target)) return;
+			opened = event;
+			repeatUntil = event.timeStamp + MULTI_CLICK_MS;
+			swallowMultiClicks(scroller);
+			followNextFrame();
+		},
+		{
+			signal,
+		},
+	);
+	return () =>
+	{
+		controller.abort();
+		if (frame !== undefined) cancelAnimationFrame(frame);
+	};
 }

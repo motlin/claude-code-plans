@@ -9,6 +9,7 @@ import
 	useRef,
 	useState,
 } from "react";
+import {swallowMultiClicks} from "../lib/multi-click-guard";
 
 /** Upstream's cf3dc7910 `m`: the Files tree / Changes file list column widths. */
 export const FILE_COLUMN =
@@ -54,68 +55,6 @@ interface UseFileColumnResizeOptions
 	onShownChange?: ((shown: boolean) => void) | undefined;
 	/** The column's handle edge; "inline-end" is a column on the left that grows rightward. */
 	side?: FileColumnSide;
-}
-
-let multiClickGuard: AbortController | undefined;
-
-/**
- * Upstream's shared-120 `n4`: for 500ms after a click hides or shows the column, swallow the rest
- * of a double click (`detail > 1`) so it doesn't land on whatever is now under the pointer. A fresh
- * single press or a window blur ends it early.
- */
-function swallowMultiClicks(element: HTMLElement): void
-{
-	const view = element.ownerDocument.defaultView;
-	if (view === null) return;
-	multiClickGuard?.abort();
-	const controller = new AbortController();
-	multiClickGuard = controller;
-	let until = performance.now() + FILE_COLUMN_DOUBLE_PRESS_MS;
-	const listener = (event: Event) =>
-	{
-		if (performance.now() >= until)
-		{
-			controller.abort();
-		}
-		else if (event instanceof MouseEvent && event.detail > 1)
-		{
-			event.preventDefault();
-			event.stopPropagation();
-			if (event.type === "mousedown") until = performance.now() + FILE_COLUMN_DOUBLE_PRESS_MS;
-		}
-		else if (event.type === "mousedown")
-		{
-			controller.abort();
-		}
-	};
-	for (const type of ["mousedown", "click", "dblclick"])
-	{
-		view.addEventListener(
-			type,
-			listener,
-			{
-				capture: true,
-				signal: controller.signal,
-			},
-		);
-	}
-	view.addEventListener(
-		"blur",
-		() =>
-		{
-			controller.abort();
-		},
-		{
-			signal: controller.signal,
-		},
-	);
-}
-
-/** End a pending multi-click guard early, as leaving the page would: its listeners sit on the window, not the column. */
-export function releaseMultiClickGuard(): void
-{
-	multiClickGuard?.abort();
-	multiClickGuard = undefined;
 }
 
 interface RowObserver
