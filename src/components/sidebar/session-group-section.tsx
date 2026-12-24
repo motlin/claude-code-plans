@@ -938,10 +938,14 @@ export function StaticGroupLabel({
 	);
 }
 
+/** The state icon's slot at a row's end (upstream `c0`'s trailing span), inset to line up with the row controls. */
+const ROW_TRAILING_CLASS =
+	"me-[calc(var(--sb-row-ctl-inset,calc((var(--sb-row-h)-var(--sb-row-ctl))/2))-var(--sb-row-px))] ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center";
+
 /**
  * A group's muted "Show more" / "Show less" / "Loading…" row (upstream `rr`): double-clicks
  * and clicks while disabled or held are ignored, and `mark` puts a state icon at the row end,
- * whose label is also the row's tooltip when it is an error.
+ * whose label describes the button and is also the row's tooltip when it is an error.
  * `held` (the id for its sr-only reason) marks a Show less that would hide the open session.
  */
 function OverflowRow({
@@ -963,6 +967,7 @@ function OverflowRow({
 	children: ReactNode;
 })
 {
+	const markId = useId();
 	const inert = disabled || held !== undefined;
 	const button = (
 		<button
@@ -971,7 +976,7 @@ function OverflowRow({
 			data-row
 			aria-label={ariaLabel}
 			aria-disabled={inert ? true : undefined}
-			aria-describedby={held}
+			aria-describedby={held ?? (mark === undefined ? undefined : markId)}
 			data-held={held === undefined ? undefined : ""}
 			onClick={(event) =>
 			{
@@ -982,7 +987,7 @@ function OverflowRow({
 		>
 			<span className="ps-[var(--sb-iconless-pad)]">{children}</span>
 			{mark !== undefined && (
-				<span className="ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center">
+				<span id={markId} className={ROW_TRAILING_CLASS}>
 					<SessionStateIcon kind={mark.kind} label={mark.label} live={false} />
 				</span>
 			)}
@@ -1404,11 +1409,7 @@ function FamilyStub({
 				)}
 			</span>
 			{(tally.waiting > 0 || tally.failed > 0) && (
-				<span
-					aria-hidden="true"
-					data-row-decoration=""
-					className="me-[calc(var(--sb-row-ctl-inset,calc((var(--sb-row-h)-var(--sb-row-ctl))/2))-var(--sb-row-px))] ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center"
-				>
+				<span aria-hidden="true" data-row-decoration="" className={ROW_TRAILING_CLASS}>
 					{tally.waiting > 0 ? (
 						<SessionStateIcon kind="awaiting" live={false} />
 					) : (

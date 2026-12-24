@@ -1464,11 +1464,13 @@ describe("sidebar SessionGroups", () =>
 			const result =
 			{
 				text: showMore.textContent,
+				described: showMore.hasAttribute("aria-describedby"),
 				trailing: [
 					...container.querySelectorAll('[data-group-key="recents"] button[data-row] span.ms-auto'),
 				].map((trailing) => (
 				{
 					inShowMore: showMore.contains(trailing),
+					describesShowMore: showMore.getAttribute("aria-describedby") === trailing.id,
 					class: trailing.className,
 					marks: [...trailing.querySelectorAll('[role="img"]')].map((mark) =>
 						mark.getAttribute("aria-label"),
@@ -1519,6 +1521,7 @@ describe("sidebar SessionGroups", () =>
 		const unmarked =
 		{
 			text: "Show more",
+			described: false,
 			tooltip: [null, null, null, null],
 			revealed: [true, "Show less in Recents"],
 			trailing: [],
@@ -1526,12 +1529,14 @@ describe("sidebar SessionGroups", () =>
 		const marked = (label: string, hint: string | null = null) => (
 		{
 			text: "Show more",
+			described: true,
 			tooltip: [null, hint && [hint, "right", true], null, hint && [hint, "right", true]],
 			revealed: [true, "Show less in Recents"],
 			trailing: [
 				{
 					inShowMore: true,
-					class: "ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center",
+					describesShowMore: true,
+					class: "me-[calc(var(--sb-row-ctl-inset,calc((var(--sb-row-h)-var(--sb-row-ctl))/2))-var(--sb-row-px))] ms-auto flex size-[var(--sb-row-ctl)] shrink-0 items-center justify-center",
 					marks: [label],
 				},
 			],
