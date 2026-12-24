@@ -76,7 +76,7 @@ import
 import {escapeBidiSeparators, lineDirectionRuns, RTL_SCRIPT_RE, visibleSingleLine} from "../lib/visible-text";
 import {useBackgroundTasksOpener} from "./background-tasks-opener-context";
 import {APPROVAL_ACTION_SHORTCUT_CLASS, ApprovalActionButton} from "./approval-action-button";
-import {APPROVAL_SENDING_LABEL, ApprovalCardShell, ApprovalScrollRegion} from "./approval-card";
+import {APPROVAL_SENDING_LABEL, ApprovalCardHeader, ApprovalCardShell, ApprovalScrollRegion} from "./approval-card";
 import {CommandCodeTile} from "./code-tile";
 import {LinedScript} from "./lined-script";
 import {PermissionFileChangePreview} from "./permission-file-change-body";
@@ -661,19 +661,16 @@ export function PermissionCard({
 			enter={enter}
 			titleRef={titleRef}
 			title={
-				<div className="text-primary min-h-[24px] shrink-0 flex items-center gap-1">
-					<span className="flex flex-1 min-w-0 flex-col gap-[2px]">
-						<span className="flex items-start gap-xs min-w-0">
-							<span
-								data-permission-title
-								data-approval-card-title
-								className="text-body min-w-0 break-words"
-							>
-								<PermissionTitleText title={title} clamp={clampTitle} />
-							</span>
-						</span>
-					</span>
-				</div>
+				<ApprovalCardHeader
+					inFlow={presentation === "card"}
+					titleProps={
+					{
+						"data-permission-title": "",
+						"data-approval-card-title": "",
+					}}
+				>
+					<PermissionTitleText title={title} clamp={clampTitle} />
+				</ApprovalCardHeader>
 			}
 			body={
 				<>

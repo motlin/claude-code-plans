@@ -3,7 +3,7 @@
 import {act, cleanup, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {ApprovalScrollRegion, UrlElicitationCard} from "../src/components/approval-card";
+import {ApprovalCardHeader, ApprovalScrollRegion, UrlElicitationCard} from "../src/components/approval-card";
 import {ElicitationFormCard} from "../src/components/elicitation-form-card";
 import {InlinePlanApproval} from "../src/components/inline-plan-approval";
 import {PermissionCard} from "../src/components/permission-card";
@@ -54,6 +54,34 @@ function permissionChrome()
 
 describe("approval card chrome", () =>
 {
+	it("draws the header's leading, subtitle and trailing slots around a docked card's semibold stop name", () =>
+	{
+		const {container} = render(
+			<ApprovalCardHeader
+				inFlow={false}
+				leading="1/2"
+				leadingStacks
+				subtitle="Subtitle"
+				trailing="Trailing"
+				titleNamesCard
+			>
+				Title
+			</ApprovalCardHeader>,
+		);
+		expect(container.innerHTML).toBe(
+			[
+				'<div class="text-primary min-h-[24px] shrink-0 flex items-center gap-1">',
+				'<div class="flex flex-col gap-0.5 min-w-0 flex-1 text-body">',
+				'<div class="flex items-baseline gap-x-xs gap-y-1 flex-wrap vh-max-420:flex-nowrap">',
+				`<span class="flex h-lh shrink-0 items-center empty:hidden before:invisible before:content-['\\200b']">1/2</span>`,
+				'<div class="min-w-0 break-words text-body-semibold">',
+				'<span data-card-title="" data-question-stop-name="" class="block">Title</span></div></div>',
+				'<div class="text-secondary empty:hidden">Subtitle</div></div>',
+				'<span class="shrink-0 self-center">Trailing</span></div>',
+			].join(""),
+		);
+	});
+
 	// Upstream approval cards carry data-fixed-code-size, so their code keeps the default size under
 	// Settings ▸ Code font size; the detail opts into the hook class that the exemption rule matches.
 	it("fixes the card's code size with upstream's data-fixed-code-size root and epitaxy-code-size detail", () =>
