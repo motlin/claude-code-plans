@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {type ReactNode, useLayoutEffect, useRef, useState} from "react";
+import {type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState} from "react";
 
 import {type SessionFilesEntry, sessionFilesQueryOptions} from "../../lib/api/session-files";
 import {FileTypeIcon} from "../file-type-icon";
@@ -251,7 +251,9 @@ function FolderListing({folder}: {folder: BreadcrumbFolder})
 
 /**
  * Upstream's breadcrumb segment (`bv`): a button whose popover, "Files in {folder}", lists the segment's folder as a
- * compact tree. Its tooltip shows the segment's full path while the popover is closed.
+ * compact tree. Its tooltip shows the segment's full path while the popover is closed. ArrowDown opens the popover and
+ * ArrowLeft/ArrowRight move to the neighbouring segment; past either end the key is the row toolbar's, which also keeps
+ * the row's one tab stop.
  */
 export function BreadcrumbFolderPopover({
 	folder,
@@ -270,6 +272,23 @@ export function BreadcrumbFolderPopover({
 {
 	const [open, setOpen] = useState(false);
 	const popupRef = useRef<HTMLDivElement>(null);
+	const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) =>
+	{
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (event.key === "ArrowDown")
+		{
+			event.preventDefault();
+			setOpen(true);
+			return;
+		}
+		if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+		const row = event.currentTarget.closest("[data-file-breadcrumb]");
+		const segments = [...(row?.querySelectorAll<HTMLElement>("[data-breadcrumb-segment]") ?? [])];
+		const neighbour = segments[segments.indexOf(event.currentTarget) + (event.key === "ArrowRight" ? 1 : -1)];
+		if (neighbour === undefined) return;
+		event.preventDefault();
+		neighbour.focus();
+	};
 	const folderPath = `${folder.base}${folder.dir}`.replace(/\/$/, "");
 	return (
 		<PopoverRoot open={open} onOpenChange={setOpen}>
@@ -279,6 +298,7 @@ export function BreadcrumbFolderPopover({
 					data-breadcrumb-segment=""
 					aria-label={spoken}
 					aria-description={segmentPath}
+					onKeyDown={onKeyDown}
 					className={className}
 				>
 					{children}

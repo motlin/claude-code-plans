@@ -575,10 +575,23 @@ describe("Files pane header", () =>
 		);
 		const openRow = filesPane().querySelector("[data-files-header] + [role=presentation]");
 		const segments = [
-			...(openRow?.querySelectorAll(
+			...(openRow?.querySelectorAll<HTMLButtonElement>(
 				"[data-files-breadcrumb] [data-file-breadcrumb] button[data-breadcrumb-segment]",
 			) ?? []),
 		];
+		// The row's toolbar is one tab stop, and an arrow on a segment moves it by one.
+		const tabStops = () => [...(openRow?.querySelectorAll('[tabindex="0"]') ?? [])].map((stop) => stop.textContent);
+		const initialTabStops = tabStops();
+		act(() =>
+		{
+			segments[0]?.focus();
+		});
+		fireEvent.keyDown(
+			segments[0] ?? document.body,
+			{
+				key: "ArrowRight",
+			},
+		);
 		const segmentClass =
 			"rounded-sm px-0.75 bg-transparent border-0 text-start cursor-default focus-visible:outline-hidden focus-visible:shadow-focus hover:bg-fill-ghost-hover aria-expanded:bg-fill-ghost-selected";
 
@@ -591,6 +604,9 @@ describe("Files pane header", () =>
 					segment.className,
 				]),
 				path: openRow?.querySelector("[data-file-breadcrumb]")?.textContent,
+				initialTabStops,
+				tabStopsAfterArrowRight: tabStops(),
+				focused: document.activeElement?.textContent,
 				// The rest of the pane keeps no second path or buttons of its own.
 				copyPath: filesPane().querySelector('button[aria-label^="Copy path"]'),
 				downloads: within(filesPane()).getAllByRole(
@@ -618,6 +634,9 @@ describe("Files pane header", () =>
 					["a.ts", path, `${segmentClass} flex shrink-0`],
 				],
 				path: "src/lib/a.ts",
+				initialTabStops: ["src"],
+				tabStopsAfterArrowRight: ["lib"],
+				focused: "lib",
 				copyPath: null,
 				downloads: 1,
 			},

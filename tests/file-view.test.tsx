@@ -680,9 +680,78 @@ describe("header slots", () =>
 				},
 			);
 
-		fireEvent.focus(segment("lib"));
+		// Each press reports whether the segment handled the key, and where focus went.
+		const press = (name: string, init: KeyboardEventInit) =>
+		{
+			act(() =>
+			{
+				segment(name).focus();
+			});
+			const handled = !fireEvent.keyDown(segment(name), init);
+			return [handled, document.activeElement?.textContent];
+		};
+		const moves =
+		{
+			right: press(
+				"src",
+				{
+					key: "ArrowRight",
+				},
+			),
+			left: press(
+				"a.ts",
+				{
+					key: "ArrowLeft",
+				},
+			),
+			beforeFirst: press(
+				"src",
+				{
+					key: "ArrowLeft",
+				},
+			),
+			afterLast: press(
+				"a.ts",
+				{
+					key: "ArrowRight",
+				},
+			),
+			modified: press(
+				"src",
+				{
+					key: "ArrowRight",
+					shiftKey: true,
+				},
+			),
+			otherKey: press(
+				"src",
+				{
+					key: "ArrowUp",
+				},
+			),
+		};
+		expect(moves).toStrictEqual(
+			{
+				right: [true, "lib"],
+				left: [true, "lib"],
+				beforeFirst: [false, "src"],
+				afterLast: [false, "a.ts"],
+				modified: [false, "src"],
+				otherKey: [false, "src"],
+			},
+		);
+
+		act(() =>
+		{
+			segment("lib").focus();
+		});
 		const tooltip = screen.getByRole("tooltip").textContent;
-		fireEvent.click(segment("lib"));
+		fireEvent.keyDown(
+			segment("lib"),
+			{
+				key: "ArrowDown",
+			},
+		);
 		const dialog = await screen.findByRole(
 			"dialog",
 			{
