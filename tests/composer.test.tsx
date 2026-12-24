@@ -918,6 +918,7 @@ describe("Composer", () =>
 						?.className.split(" ")
 						.filter((name) => ["absolute", "left-0"].includes(name)),
 					padding: card?.className.split(" ").includes("p-2"),
+					part: card?.getAttribute("data-cds-part"),
 				},
 			).toStrictEqual(
 				{
@@ -925,6 +926,7 @@ describe("Composer", () =>
 					inChin: false,
 					slot: ["absolute", "left-0"],
 					padding: true,
+					part: "composer-card",
 				},
 			);
 		});

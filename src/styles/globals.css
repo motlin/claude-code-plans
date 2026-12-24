@@ -1856,7 +1856,7 @@ html[data-interface-font="dyslexic"]
 {
 	/*
 	 * Upstream's box-over-pane (c6a992d55, live 2026-12-19): the composer's slot over an expanded pane insets the box
-	 * 12px from the pane's sides and 20px from its foot, and the chat column inside it spans the slot.
+	 * 12px from the pane's sides and 20px from its foot.
 	 */
 	.box-over-pane
 	{
@@ -1871,14 +1871,10 @@ html[data-interface-font="dyslexic"]
 		padding-inline: 0;
 	}
 
-	.box-over-pane [data-epitaxy-chat-column]:not([data-column-overflows])
-	{
-		max-width: none;
-	}
-
 	/*
-	 * Upstream's floating box states (caed25623, live 2026-12-20). Idle, the column shrinks to a pill with the
-	 * composer still laid out at full width inside it, clipped to its end so a running turn's Stop stays in view.
+	 * Upstream's floating box states (caed25623, live 2026-12-20). The column is a popover card at the transcript's
+	 * width, and the composer inside it drops its own surface. Idle, it shrinks to a pill with the composer still laid
+	 * out at full width inside it, clipped to its end so a running turn's Stop stays in view.
 	 */
 	[data-box-over]
 	{
@@ -1893,8 +1889,28 @@ html[data-interface-font="dyslexic"]
 	[data-box-over] [data-box-column]
 	{
 		margin-inline: auto;
+		width: 100%;
+		max-width: var(--max-content-width, 768px);
 		pointer-events: auto;
+		border-radius: calc(var(--upstream-radius-composer) + var(--spacing));
+		background-color: var(--color-surface-popover);
+		box-shadow:
+			inset 0 0 0 var(--ring-inner) var(--color-border),
+			0 0 0 var(--ring-outer) var(--color-border),
+			var(--shadow-popover);
 		transition: translate var(--cds-dur-sheet) var(--cds-ease-snap);
+	}
+
+	[data-box-over]:not([data-box-idle]) [data-box-column]
+	{
+		padding: var(--box-pad);
+	}
+
+	[data-box-over] [data-cds-part="composer-card"]
+	{
+		background-color: transparent;
+		box-shadow: none;
+		transition: none;
 	}
 
 	[data-box-over][data-box-idle] [data-box-column]
@@ -1910,18 +1926,11 @@ html[data-interface-font="dyslexic"]
 		overflow: clip;
 		cursor: text;
 		border-radius: 9999px;
-		background-color: var(--color-surface-popover);
-		box-shadow:
-			inset 0 0 0 var(--ring-inner) var(--color-border),
-			0 0 0 var(--ring-outer) var(--color-border),
-			var(--shadow-popover);
 	}
 
-	[data-box-idle] [data-composer-card]
+	[data-box-idle] [data-cds-part="composer-card"]
 	{
 		padding: 0;
-		background-color: transparent;
-		box-shadow: none;
 	}
 
 	[data-box-idle] [data-cds="ChatComposerChin"] > div

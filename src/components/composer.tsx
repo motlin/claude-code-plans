@@ -3963,6 +3963,7 @@ export function Composer({
 			<div
 				ref={cardRef}
 				data-composer-card
+				data-cds-part="composer-card"
 				data-composer-size={large ? "lg" : undefined}
 				className={bashMode ? `${COMPOSER_CARD_CLASS} ${BASH_CARD_CLASS}` : COMPOSER_CARD_CLASS}
 				onClick={(event) =>
