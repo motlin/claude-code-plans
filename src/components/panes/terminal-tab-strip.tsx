@@ -206,12 +206,12 @@ export function TerminalTabStrip({
 						<>
 							{renaming === tab.id ? (
 								<InlineRenameInput
-									value={terminalTabLabel(tab)}
+									value={tab.name ?? ""}
 									ariaLabel="Rename terminal"
 									className="h-6 w-24 px-1.5"
 									onCommit={(title) =>
 									{
-										actions.rename(tab.id, title);
+										if (title.trim() !== (tab.name ?? "")) actions.rename(tab.id, title);
 										refocus.current = tab.id;
 										setRenaming(null);
 									}}

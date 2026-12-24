@@ -8,6 +8,8 @@ export interface PanePageTab
 {
 	id: string;
 	label: string;
+	/** The name Rename gave the tab, which its rename field opens with; absent while `label` is automatic. */
+	name?: string;
 	/** The tab's lead, drawn in the strip, outside the pane's own contexts; the pane's own icon when undefined. */
 	icon: ReactNode;
 	/** Muted text after the label in the tab's tooltip, e.g. the file's folder. */

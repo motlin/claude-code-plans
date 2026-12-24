@@ -56,6 +56,8 @@ export function InlineRenameInput({
 			onKeyDown={(event) =>
 			{
 				event.stopPropagation();
+				// Enter and Escape settle the IME's candidate, not the rename.
+				if (event.nativeEvent.isComposing) return;
 				if (event.key === "Enter")
 				{
 					event.preventDefault();

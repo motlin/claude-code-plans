@@ -1353,21 +1353,45 @@ describe("Shell tabs", () =>
 			const menuItems = within(menu)
 				.getAllByRole("menuitem")
 				.map((item) => item.textContent);
-			fireEvent.click(
-				within(menu).getByRole(
-					"menuitem",
+			const saves = vi.spyOn(storage, "setItem");
+			const tabSaves = () =>
+				saves.mock.calls.filter(([key]) => key === terminalTabsStorageKey(SESSION_ID)).length;
+			const startRename = async (shown: HTMLElement) =>
+			{
+				fireEvent.click(
+					within(shown).getByRole(
+						"menuitem",
+						{
+							name: "Rename",
+						},
+					),
+				);
+				return await screen.findByRole<HTMLInputElement>(
+					"textbox",
 					{
-						name: "Rename",
+						name: "Rename tab",
 					},
-				),
-			);
-			const field = await screen.findByRole(
-				"textbox",
+				);
+			};
+			const pressEnter = async (input: HTMLInputElement) =>
+			{
+				fireEvent.keyDown(
+					input,
+					{
+						key: "Enter",
+					},
+				);
+				await waitFor(() =>
 				{
-					name: "Rename tab",
-				},
-			);
+					expect(document.activeElement).toBe(tab("term:shell-1"));
+				});
+			};
+			const unnamedField = await startRename(menu);
+			const unnamedValue = unnamedField.value;
 			const closeWhileRenaming = box("term:shell-1").querySelector("button");
+			await pressEnter(unnamedField);
+			const unnamedSaves = tabSaves();
+			const field = await startRename(await openTabMenu("Shell"));
 			fireEvent.change(
 				field,
 				{
@@ -1377,16 +1401,12 @@ describe("Shell tabs", () =>
 					},
 				},
 			);
-			fireEvent.keyDown(
-				field,
-				{
-					key: "Enter",
-				},
-			);
-			await waitFor(() =>
-			{
-				expect(document.activeElement).toBe(tab("term:shell-1"));
-			});
+			await pressEnter(field);
+			const namedField = await startRename(await openTabMenu("dev"));
+			const namedValue = namedField.value;
+			await pressEnter(namedField);
+			const namedSaves = tabSaves();
+			saves.mockRestore();
 			fireEvent.keyDown(
 				tab("term:shell-1"),
 				{
@@ -1469,6 +1489,10 @@ describe("Shell tabs", () =>
 					claudeStays,
 					activated,
 					menuItems,
+					unnamedValue,
+					unnamedSaves,
+					namedValue,
+					namedSaves,
 					closeWhileRenaming,
 					renamedAndMoved,
 					behind,
@@ -1505,6 +1529,10 @@ describe("Shell tabs", () =>
 						"Close other terminals",
 						"Reorder",
 					],
+					unnamedValue: "",
+					unnamedSaves: 0,
+					namedValue: "dev",
+					namedSaves: 1,
 					closeWhileRenaming: null,
 					renamedAndMoved: [
 						["term:claude", "false", "Claude", null],
@@ -1800,58 +1828,100 @@ describe("Shell tabs", () =>
 		);
 	});
 
-	it("renames a tab inline and remembers the name", async () =>
+	it("renames a tab inline from its own name, saves only a change, and brings the title back on a blank", async () =>
 	{
 		await openWithShells(["pty-alice-1"]);
-
-		await chooseFromTabMenu("Shell", "Rename terminal");
-		const input = await waitFor(() =>
-			screen.getByRole(
+		const openRename = async (name: string) =>
+		{
+			await chooseFromTabMenu(name, "Rename terminal");
+			return await screen.findByRole<HTMLInputElement>(
 				"textbox",
 				{
 					name: "Rename terminal",
 				},
-			),
-		);
-		fireEvent.change(
-			input,
-			{
-				target:
+			);
+		};
+		const type = (input: HTMLInputElement, value: string) =>
+			fireEvent.change(
+				input,
 				{
-					value: "  dev server  ",
+					target:
+					{
+						value,
+					},
 				},
-			},
-		);
-		fireEvent.keyDown(
-			input,
-			{
-				key: "Enter",
-			},
-		);
-		await flush();
+			);
+		const press = async (input: HTMLInputElement, key: string, isComposing = false) =>
+		{
+			fireEvent.keyDown(
+				input,
+				{
+					key,
+					isComposing,
+				},
+			);
+			await flush();
+		};
+		const stored = () => storage.getItem(terminalTabsStorageKey(SESSION_ID));
+		const shellName = () => tabs().at(-1)?.name;
+		const saves = vi.spyOn(storage, "setItem");
+		const tabSaves = () => saves.mock.calls.filter(([key]) => key === terminalTabsStorageKey(SESSION_ID)).length;
+
+		const unnamed = await openRename("Shell");
+		const unnamedValue = unnamed.value;
+		await press(unnamed, "Enter");
+		const afterUnnamed =
+		{
+			name: shellName(),
+			saves: tabSaves(),
+		};
+
+		const composing = await openRename("Shell");
+		type(composing, "  dev server  ");
+		await press(composing, "Enter", true);
+		await press(composing, "Escape", true);
+		const keptWhileComposing = composing.isConnected;
+		await press(composing, "Enter");
+		const renamed = tabs();
+		const renamedStored = stored();
+		const renamedSaves = tabSaves();
+
+		const named = await openRename("dev server");
+		const namedValue = named.value;
+		await press(named, "Enter");
+		const afterUnchanged =
+		{
+			name: shellName(),
+			saves: tabSaves(),
+			sameEntry: stored() === renamedStored,
+		};
+
+		const cleared = await openRename("dev server");
+		type(cleared, "");
+		await press(cleared, "Enter");
 
 		expect(
 			{
-				tabs: tabs(),
-				stored: z
-					.looseObject(
-						{
-							tabs: z.array(
-								z.looseObject(
-									{
-										title: z.string(),
-										name: z.string(),
-									},
-								),
-							),
-						},
-					)
-					.parse(JSON.parse(storage.getItem(terminalTabsStorageKey(SESSION_ID)) ?? "null"))
-					.tabs.map((tab) => [tab.title, tab.name]),
+				unnamedValue,
+				afterUnnamed,
+				keptWhileComposing,
+				renamed,
+				renamedStored: JSON.parse(renamedStored ?? "null"),
+				renamedSaves,
+				namedValue,
+				afterUnchanged,
+				afterCleared: shellName(),
 			},
 		).toStrictEqual(
 			{
-				tabs: [
+				unnamedValue: "",
+				afterUnnamed:
+				{
+					name: "Shell",
+					saves: 0,
+				},
+				keptWhileComposing: true,
+				renamed: [
 					{
 						name: "Claude",
 						selected: "false",
@@ -1861,7 +1931,28 @@ describe("Shell tabs", () =>
 						selected: "true",
 					},
 				],
-				stored: [["Shell", "dev server"]],
+				renamedStored:
+				{
+					tabs: [
+						{
+							id: "shell-1",
+							ptyKey: "pty-alice-1",
+							title: "Shell",
+							name: "dev server",
+						},
+					],
+					active: "shell-1",
+					opened: 1,
+				},
+				renamedSaves: 1,
+				namedValue: "dev server",
+				afterUnchanged:
+				{
+					name: "dev server",
+					saves: 1,
+					sameEntry: true,
+				},
+				afterCleared: "Shell",
 			},
 		);
 	});

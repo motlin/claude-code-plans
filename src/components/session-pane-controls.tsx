@@ -596,6 +596,7 @@ function SidePanelStrip({
 					},
 			page:
 			{
+				name: pageTab.name,
 				detail: pageTab.detail,
 				preview: pageTab.preview,
 				menuItems: paged.renderTabMenuItems(page, showPane),
@@ -943,6 +944,7 @@ function SidePanelStrip({
 						const menu = menuOf(id);
 						const rename = page?.rename;
 						const editing = rename !== undefined && renaming === id;
+						const ownName = page?.name ?? "";
 						const hints = [
 							...(close === undefined ? [] : [hintId]),
 							...(menu.stepRows.length === 0 ? [] : [`${hintId}-move`]),
@@ -994,11 +996,11 @@ function SidePanelStrip({
 								)}
 								{editing ? (
 									<InlineRenameInput
-										value={label}
+										value={ownName}
 										ariaLabel={RENAME_LABEL}
 										onCommit={(name) =>
 										{
-											rename(name);
+											if (name.trim() !== ownName) rename(name);
 											endRename();
 										}}
 										onCancel={endRename}

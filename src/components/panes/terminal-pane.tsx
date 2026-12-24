@@ -666,6 +666,12 @@ export function TerminalPane({
 				{
 					id: tab.id,
 					label: terminalTabLabel(tab),
+					...(tab.name === undefined
+						? {}
+						:
+							{
+								name: tab.name,
+							}),
 					icon: undefined,
 					detail: undefined,
 					preview: false,
