@@ -77,7 +77,8 @@ import
 import {escapeBidiSeparators, lineDirectionRuns, RTL_SCRIPT_RE, visibleSingleLine} from "../lib/visible-text";
 import {useBackgroundTasksOpener} from "./background-tasks-opener-context";
 import {APPROVAL_ACTION_SHORTCUT_CLASS, ApprovalActionButton} from "./approval-action-button";
-import {APPROVAL_SENDING_LABEL, ApprovalCardHeader, ApprovalCardShell, ApprovalScrollRegion} from "./approval-card";
+import {APPROVAL_SENDING_LABEL, ApprovalCardShell, ApprovalScrollRegion} from "./approval-card";
+import {ApprovalCardHeader} from "./approval-card-header";
 import {CommandCodeTile} from "./code-tile";
 import {LinedScript} from "./lined-script";
 import {PermissionFileChangePreview} from "./permission-file-change-body";

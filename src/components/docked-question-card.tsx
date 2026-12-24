@@ -15,6 +15,7 @@ import {hasPreviews, pickDockedOption, type QuestionCardDraft, typeOther} from "
 import {maskSecrets} from "../lib/secret-mask";
 import {stripMemoryTags} from "../lib/task-checklist";
 import {ApprovalActionButton} from "./approval-action-button";
+import {ApprovalCardHeader} from "./approval-card-header";
 import {ApprovalDockBackdrop} from "./approval-dock-parts";
 import {ApprovalStackGhosts} from "./approval-stack";
 import
@@ -480,31 +481,24 @@ export function DockedQuestionCard({
 				ref={bodyRef}
 				className="epitaxy-approval-body -mx-3 flex min-h-0 flex-col gap-[12px] overflow-y-auto overscroll-contain px-3"
 			>
-				<div className="text-primary min-h-[24px] shrink-0 flex items-center gap-1">
-					<span className="flex flex-1 min-w-0 flex-col gap-[2px]">
-						<span className="flex items-start gap-xs min-w-0">
-							{collapsed && questions.length > 1 && (
-								<span
-									className="grid shrink-0 place-items-center rounded-full bg-[var(--upstream-bg-warning)] px-sm text-caption tabular-nums text-warning"
-									style={
-									{
-										height: "var(--text-body--line-height)",
-									}}
-								>
-									{`${index + 1}/${questions.length}`}
-								</span>
-							)}
-							<span data-question-stop-name="" className="text-body-medium min-w-0 break-words">
-								<span
-									id={titleId}
-									className="block select-text whitespace-pre-wrap [unicode-bidi:plaintext]"
-								>
-									<UserInlineText text={rawQuestion} codeLook="chip" revealCloaks />
-								</span>
+				<ApprovalCardHeader
+					inFlow={false}
+					titleNamesCard
+					leading={
+						collapsed &&
+						questions.length > 1 && (
+							<span
+								className="grid shrink-0 place-items-center rounded-full bg-[var(--upstream-bg-warning)] px-sm text-caption tabular-nums text-warning"
+								style={
+								{
+									height: "var(--text-body--line-height)",
+								}}
+							>
+								{`${index + 1}/${questions.length}`}
 							</span>
-						</span>
-					</span>
-					<span className="shrink-0 self-center">
+						)
+					}
+					trailing={
 						<span className="flex items-center gap-0.5">
 							<button
 								ref={toggleRef}
@@ -533,8 +527,12 @@ export function DockedQuestionCard({
 								</button>
 							)}
 						</span>
+					}
+				>
+					<span id={titleId} className="block select-text whitespace-pre-wrap [unicode-bidi:plaintext]">
+						<UserInlineText text={rawQuestion} codeLook="chip" revealCloaks />
 					</span>
-				</div>
+				</ApprovalCardHeader>
 				<Collapsible.Root open={!collapsed}>
 					<Collapsible.Panel>
 						<div ref={listRef} className="flex flex-col gap-0.75">

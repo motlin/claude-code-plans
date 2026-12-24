@@ -529,10 +529,13 @@ describe("DockedQuestionCard header", () =>
 		);
 	}
 
-	/** The leading position pill before the title. */
+	/** The leading position pill in the header's slot before the title. */
 	function pill(): Element | null
 	{
-		return document.querySelector("[data-question-stop-name]")?.previousElementSibling ?? null;
+		return (
+			document.querySelector("[data-card-title]")?.parentElement?.previousElementSibling?.firstElementChild ??
+			null
+		);
 	}
 
 	it("collapses the options and actions and shows the position pill", () =>
@@ -545,6 +548,10 @@ describe("DockedQuestionCard header", () =>
 			flagged: root().hasAttribute("data-collapsed"),
 			options: answers().length,
 			pill: pill()?.className,
+			slot: pill()?.parentElement?.className,
+			title: document.querySelector("[data-card-title]")?.parentElement?.className,
+			row: document.querySelector("[data-card-title]")?.parentElement?.parentElement?.className,
+			stopName: document.querySelector("[data-card-title]")?.hasAttribute("data-question-stop-name"),
 		};
 		fireEvent.click(toggle());
 		expect(
@@ -566,6 +573,10 @@ describe("DockedQuestionCard header", () =>
 					flagged: true,
 					options: 0,
 					pill: "grid shrink-0 place-items-center rounded-full bg-[var(--upstream-bg-warning)] px-sm text-caption tabular-nums text-warning",
+					slot: "flex h-lh shrink-0 items-center empty:hidden before:invisible before:content-['\\200b']",
+					title: "min-w-0 break-words text-body-semibold",
+					row: "flex items-baseline gap-x-xs gap-y-1",
+					stopName: true,
 				},
 				expanded:
 				{
