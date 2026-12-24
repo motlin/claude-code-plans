@@ -60,6 +60,7 @@ const RECOUNT_DELAY_MS = 60;
 const providers: FindProvider[] = [];
 const providerListeners = new Set<() => void>();
 const resultListeners = new Set<(result: FindResult) => void>();
+const activeListeners = new Set<() => void>();
 
 interface DomSegment
 {
@@ -120,6 +121,21 @@ export function subscribeFindProviders(listener: () => void): () => void
 	return () =>
 	{
 		providerListeners.delete(listener);
+	};
+}
+
+/** Whether a query is being searched for right now. */
+export function isFindActive(): boolean
+{
+	return activeQuery !== "";
+}
+
+export function subscribeFindActive(listener: () => void): () => void
+{
+	activeListeners.add(listener);
+	return () =>
+	{
+		activeListeners.delete(listener);
 	};
 }
 
@@ -441,6 +457,7 @@ export function runFind(query: string, forward: boolean, isNewQuery: boolean): F
 	}
 	const mode: FindMode = isNewQuery || query !== activeQuery ? "query" : "step";
 	activeQuery = query;
+	for (const listener of activeListeners) listener();
 	const epoch = ++searchEpoch;
 	startObserving();
 	const result = search(query, forward, mode);
@@ -512,4 +529,5 @@ export function endFind(): void
 			// Keep clearing the rest.
 		}
 	}
+	for (const listener of activeListeners) listener();
 }

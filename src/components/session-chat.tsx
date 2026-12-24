@@ -221,6 +221,8 @@ import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {glideScrollTo} from "../lib/glide-scroll";
 import {isMotionReduced} from "../lib/reduced-motion";
 import {stickyPromptText} from "../lib/sticky-prompt";
+import {pinnedPromptText} from "../lib/pinned-prompt";
+import {PinnedPromptOverlay, type PinnedPromptCandidate} from "./pinned-prompt-overlay";
 import {StickyPromptOverlay, type StickyPromptCandidate} from "./sticky-prompt-overlay";
 import {TranscriptOverlayHostContext} from "./transcript-overlay-host-context";
 import {TranscriptTailContext} from "./transcript-tail-context";
@@ -329,6 +331,8 @@ export interface SessionChatProps
 	turnInProgress?: boolean;
 	/** The launching calls of background tasks still running, counted on the Focus view's work rows. */
 	runningToolUseIds?: ReadonlySet<string>;
+	/** Records before `lines` are still on the server. */
+	hasEarlier?: boolean;
 	/** An archived session, whose end-of-turn cards offer no Undo, as upstream. */
 	archived?: boolean;
 	/** Interrupts Claude so it reads the head waiting prompt next: the head row's Send now, busy until it settles. */
@@ -1001,6 +1005,7 @@ export const SessionChat = React.memo(function SessionChat({
 	sessionLive = false,
 	turnInProgress = false,
 	runningToolUseIds = NO_RUNNING_CALLS,
+	hasEarlier = false,
 	archived = false,
 	onSendNow,
 	onFocusComposer,
@@ -1382,6 +1387,7 @@ export const SessionChat = React.memo(function SessionChat({
 																measurementSource={measurementSource}
 																turnInProgress={turnInProgress}
 																runningToolUseIds={runningToolUseIds}
+																hasEarlier={hasEarlier}
 																archived={archived}
 																rewindCuts={rewindCuts}
 																rewoundUuids={rewoundUuids}
@@ -3158,6 +3164,8 @@ interface SessionListEntry
 	bashPrompt?: true;
 	/** A typed prompt's tail-clipped, masked text for the sticky prompt bubble (upstream `qw`/`Jw`). */
 	stickyText?: string;
+	/** A prompt of the user's own, which the Focus view can pin while its turn is read. */
+	pinnedPrompt?: PinnedPrompt;
 	kind: TranscriptRowKind;
 	assistantSpan?: AssistantDisplaySpan | undefined;
 	/**
@@ -3169,6 +3177,14 @@ interface SessionListEntry
 	/** A Focus work row, whose folded prose in-app Find passes over like any tool body. */
 	focusFold?: true;
 	element: React.ReactNode;
+}
+
+interface PinnedPrompt
+{
+	/** What the pinned copy shows; null when the prompt has no words. Read only in Focus, so no other view pays for it. */
+	readText: () => string | null;
+	/** A `!` command opens a turn only when Claude had finished; a prompt sent mid-turn never does. */
+	opensTurn: "always" | "afterReply" | "never";
 }
 
 /** A row under construction, before its rendered neighbours are known. */
@@ -3239,6 +3255,66 @@ function stickyTextEntry(
 			{
 				stickyText: text,
 			};
+}
+
+/** Upstream c0b85942d `xa`/`Da`: the prompts the Focus view's pinned copy considers, and what it shows for each. */
+function pinnedPromptEntry(
+	line: SessionLine,
+	renderProps: LineRenderProps,
+):
+{
+	pinnedPrompt?: PinnedPrompt;
+}
+{
+	if (line.type !== "user") return {};
+	if (isOrdinaryPromptLine(line, renderProps))
+	{
+		return {
+			pinnedPrompt:
+			{
+				readText: () =>
+				{
+					const {name, rest} = typedCommand(line);
+					return pinnedPromptText(
+						name === "" ? cleanPromptText(getUserContentText(line)) : `/${name} ${rest}`,
+					);
+				},
+				opensTurn: line.absorbedPrompt === true ? "never" : "always",
+			},
+		};
+	}
+	const command = classifyUserContent(line) === "bash" ? extractBash(line, undefined).command : "";
+	return command === ""
+		? {}
+		:
+			{
+				pinnedPrompt:
+				{
+					readText: () => pinnedPromptText(`! ${command}`),
+					opensTurn: "afterReply",
+				},
+			};
+}
+
+function pinnedPromptCandidates(entries: readonly SessionListEntry[], hasEarlier: boolean): PinnedPromptCandidate[]
+{
+	// Before any reply, a `!` command opens the session itself, unless what came before it is not loaded.
+	let replied = !hasEarlier;
+	return entries.flatMap(({key, kind, pinnedPrompt}, index): PinnedPromptCandidate[] =>
+	{
+		if (kind.startsWith("assistant")) replied = kind === "assistant_text";
+		if (pinnedPrompt === undefined) return [];
+		const {readText, opensTurn} = pinnedPrompt;
+		const candidate =
+		{
+			key,
+			index,
+			text: readText(),
+			opensTurn: opensTurn === "always" || (opensTurn === "afterReply" && replied),
+		};
+		if (opensTurn === "always") replied = false;
+		return [candidate];
+	});
 }
 
 /** Height of the sticky session header that covers the top of the scroller. */
@@ -4517,6 +4593,7 @@ function buildSessionListEntries(
 						}
 					: {}),
 				...stickyTextEntry(line, renderProps),
+				...pinnedPromptEntry(line, renderProps),
 				...(!verbose &&
 				(isProseOnlyAssistantLine(line) ||
 					isHookSystemMessageLine(line) ||
@@ -4927,6 +5004,8 @@ function VirtualizedSessionEntries({
 	measurementKey,
 	measurementSource,
 	scrollKey,
+	focusView,
+	hasEarlier,
 }: {
 	entries: SessionListEntry[];
 	/** The prose an entry's row shows, for in-app Find over entries the window has not mounted. */
@@ -4936,6 +5015,9 @@ function VirtualizedSessionEntries({
 	measurementSource: object | undefined;
 	/** Upstream's transcript `scrollKey` (its session's transcript key): a new one re-runs the sticky prompt's detection. */
 	scrollKey: string;
+	/** The Focus view pins the turn's prompt where the other views show the sticky prompt bubble. */
+	focusView: boolean;
+	hasEarlier: boolean;
 })
 {
 	const geometryReady = useContext(SessionTileGeometryReadyContext);
@@ -5482,6 +5564,11 @@ function VirtualizedSessionEntries({
 			),
 		[entries],
 	);
+	const pinnedCandidates = useMemo(
+		() => (focusView ? pinnedPromptCandidates(entries, hasEarlier) : []),
+		[focusView, entries, hasEarlier],
+	);
+	const overlayScroller = () => (listRef.current ? findScrollContainer(listRef.current) : null);
 
 	useLayoutEffect(() =>
 	{
@@ -5611,12 +5698,22 @@ function VirtualizedSessionEntries({
 			{!tailInline && <TranscriptTail />}
 			{overlayHost !== null &&
 				createPortal(
-					<StickyPromptOverlay
-						candidates={stickyCandidates}
-						scroller={() => (listRef.current ? findScrollContainer(listRef.current) : null)}
-						scrollKey={scrollKey}
-						scrollToEntry={scrollToEntry}
-					/>,
+					focusView ? (
+						<PinnedPromptOverlay
+							key={`pinned-${scrollKey}`}
+							candidates={pinnedCandidates}
+							scroller={overlayScroller}
+							scrollKey={scrollKey}
+							scrollToEntry={scrollToEntry}
+						/>
+					) : (
+						<StickyPromptOverlay
+							candidates={stickyCandidates}
+							scroller={overlayScroller}
+							scrollKey={scrollKey}
+							scrollToEntry={scrollToEntry}
+						/>
+					),
 					overlayHost,
 				)}
 		</>
@@ -5675,6 +5772,7 @@ function SessionLineList({
 	measurementSource,
 	turnInProgress,
 	runningToolUseIds,
+	hasEarlier,
 	archived,
 	rewindCuts,
 	rewoundUuids,
@@ -5690,6 +5788,7 @@ function SessionLineList({
 	measurementSource: object | undefined;
 	turnInProgress: boolean;
 	runningToolUseIds: ReadonlySet<string>;
+	hasEarlier: boolean;
 	archived: boolean;
 	rewindCuts: ReadonlyMap<string, readonly TranscriptCut[]>;
 	rewoundUuids: ReadonlySet<string>;
@@ -5790,6 +5889,8 @@ function SessionLineList({
 									measurementKey={measurementKey}
 									measurementSource={measurementSource}
 									scrollKey={renderProps.sessionId}
+									focusView={mode === "focus"}
+									hasEarlier={hasEarlier}
 								/>
 							</AssistantSpanInteractions>
 						</MermaidSourceStoreContext>
@@ -7247,64 +7348,37 @@ function renderUserContentBlocks(
 	};
 }
 
+/** The slash command a prompt invoked, as it was typed: a stacked prompt ("/a /b") keeps the whole of it as `rest`. */
+function typedCommand(line: MessageSessionLine):
+{
+	name: string;
+	rest: string;
+}
+{
+	const typed = line.stackedOriginalInput === undefined ? null : splitLeadingSlashCommand(line.stackedOriginalInput);
+	const command = parseCommandBlock(getUserContentText(line));
+	return {
+		name: (typed?.name ?? command?.name ?? "").replace(/^\//, ""),
+		rest: typed?.rest ?? command?.args ?? "",
+	};
+}
+
 function CommandEntry({line, sessionId}: {line: MessageSessionLine; sessionId: string})
 {
-	const content = line.message?.content;
-	let cmdName = "";
-	let cmdArgs: string | undefined;
-
-	if (typeof content === "string")
-	{
-		const cmd = parseCommandBlock(content);
-		if (cmd)
-		{
-			cmdName = cmd.name;
-			cmdArgs = cmd.args;
-		}
-	}
-	else if (Array.isArray(content))
-	{
-		for (const block of content)
-		{
-			if (block.type === "text" && typeof block.text === "string")
-			{
-				const cmd = parseCommandBlock(block.text);
-				if (cmd)
-				{
-					cmdName = cmd.name;
-					cmdArgs = cmd.args;
-					break;
-				}
-			}
-		}
-	}
-
-	// A stacked prompt ("/a /b") shows what was typed; its later commands render nothing of their own.
-	const stacked =
-		line.stackedOriginalInput === undefined ? null : splitLeadingSlashCommand(line.stackedOriginalInput);
-	if (stacked !== null)
-	{
-		cmdName = stacked.name;
-		cmdArgs = stacked.rest;
-	}
-
-	const name = cmdName.replace(/^\//, "");
+	// A stacked prompt's later commands render nothing of their own.
+	const {name, rest} = typedCommand(line);
+	const typed = rest === "" ? `/${name}` : `/${name} ${rest}`;
 
 	return (
-		<UserTurn text={cmdArgs ? `/${name} ${cmdArgs}` : `/${name}`} turnKey={line.uuid}>
+		<UserTurn text={typed} turnKey={line.uuid}>
 			<UserMessageColumn turnKey={line.uuid} className={USER_MESSAGE_CLASS}>
 				<UserBubbleBox>
 					<TruncatedContent>
-						<SlashCommandText name={name} rest={cmdArgs ?? ""} />
+						<SlashCommandText name={name} rest={rest} />
 					</TruncatedContent>
 					<DebugLink sessionId={sessionId} uuid={line.uuid} className="absolute top-1 right-1" />
 				</UserBubbleBox>
-				<UserTurnActions
-					line={line}
-					sessionId={sessionId}
-					contextText={cmdArgs ? `/${name} ${cmdArgs}` : `/${name}`}
-					readByClaude
-				/>
+				<UserTurnActions line={line} sessionId={sessionId} contextText={typed} readByClaude />
 			</UserMessageColumn>
 		</UserTurn>
 	);

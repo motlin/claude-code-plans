@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {TranscriptOverlayHostContext} from "../src/components/transcript-overlay-host-context";
 import type {SessionLine} from "../src/lib/sessions";
+import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
@@ -105,7 +106,7 @@ function boxOf(element: Element): DOMRect
 	return rect(0, 0);
 }
 
-function renderTranscript(lines: SessionLine[])
+function renderTranscript(lines: SessionLine[], transcriptMode: TranscriptMode = "normal")
 {
 	const host = document.createElement("div");
 	document.body.append(host);
@@ -116,6 +117,7 @@ function renderTranscript(lines: SessionLine[])
 				style={
 				{
 					overflowY: "auto",
+					lineHeight: "19px",
 				}}
 			>
 				<SessionChat
@@ -123,6 +125,7 @@ function renderTranscript(lines: SessionLine[])
 					lines={lines}
 					toolResultMap={new Map()}
 					shouldScrollToEnd={false}
+					transcriptMode={transcriptMode}
 				/>
 			</div>
 		</TranscriptOverlayHostContext.Provider>,
@@ -334,6 +337,52 @@ describe("SessionChat sticky prompt bubble", () =>
 			{
 				afterWheel: [2370],
 				afterForeignScroll: [2370],
+			},
+		);
+	});
+
+	it("pins the turn's prompt instead in the Focus view, counting a ! command only after a finished reply", () =>
+	{
+		// Only the row being read passes the pinned line; its prompt sits above the scroller.
+		const read = (lines: SessionLine[]) =>
+		{
+			const {host} = renderTranscript(lines, "focus");
+			const pinned = host.querySelector("[data-pinned-prompt] [inert]")?.textContent;
+			const sticky = host.querySelector(".epitaxy-sticky-prompt-bubble");
+			cleanup();
+			host.remove();
+			return [pinned, sticky];
+		};
+		const bash = user(2, "<bash-input>fabricated --command</bash-input>");
+		const prompt = user(0, "Fabricated first prompt");
+		expect(
+			{
+				afterReply: read([prompt, assistant(1), bash, assistant(3)]),
+				afterPrompt: read([prompt, bash, assistant(3)]),
+				opening: read([bash, assistant(3)]),
+				command: read([
+					user(0, "<command-name>/fabricated</command-name><command-args>with words</command-args>"),
+					assistant(1),
+				]),
+				midTurn: read([
+					prompt,
+					user(
+						1,
+						"Fabricated aside",
+						{
+							absorbedPrompt: true,
+						},
+					),
+					assistant(2),
+				]),
+			},
+		).toStrictEqual(
+			{
+				afterReply: ["! fabricated --command", null],
+				afterPrompt: ["Fabricated first prompt", null],
+				opening: ["! fabricated --command", null],
+				command: ["/fabricated with words", null],
+				midTurn: ["Fabricated first prompt", null],
 			},
 		);
 	});

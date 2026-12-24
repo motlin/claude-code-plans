@@ -3559,6 +3559,9 @@ function SessionView({
 																										runningToolUseIds={
 																											runningToolUseIds
 																										}
+																										hasEarlier={
+																											hasUnloadedHistory
+																										}
 																										turnInProgress={
 																											workingMarkerState.status !==
 																											"idle"

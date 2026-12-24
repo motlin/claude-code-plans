@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {PinnedPromptOverlay, type PinnedPromptCandidate} from "../src/components/pinned-prompt-overlay";
 import {StickyPromptOverlay, type StickyPromptCandidate} from "../src/components/sticky-prompt-overlay";
+import {endFind, runFind} from "../src/lib/find-in-page/store";
 
 interface Box
 {
@@ -605,5 +607,365 @@ describe("StickyPromptOverlay (upstream $w)", () =>
 				newNode: true,
 			},
 		);
+	});
+});
+
+describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
+{
+	/** The copy's laid-out height: 20px gap, a 57px bubble, 20px fade. */
+	const COPY_HEIGHT = 97;
+	const PROMPTS: PinnedPromptCandidate[] = [
+		{
+			key: "line-0",
+			index: 0,
+			text: "first prompt",
+			opensTurn: true,
+		},
+		{
+			key: "line-3",
+			index: 3,
+			text: "second prompt",
+			opensTurn: true,
+		},
+	];
+	const READING_FIRST_REPLY: Array<[number, Box]> = [
+		[
+			0,
+			{
+				top: -100,
+				bottom: 10,
+			},
+		],
+		[
+			1,
+			{
+				top: 10,
+				bottom: 400,
+			},
+		],
+		[
+			3,
+			{
+				top: 400,
+				bottom: 500,
+			},
+		],
+	];
+	let touch = false;
+
+	beforeEach(() =>
+	{
+		frames = [];
+		touch = false;
+		vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+		vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+		vi.stubGlobal("cancelAnimationFrame", () => {});
+		vi.stubGlobal("matchMedia", (query: string) => (
+		{
+			matches: touch && query === "(pointer: coarse), (hover: none)",
+		}));
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(COPY_HEIGHT);
+	});
+	afterEach(() =>
+	{
+		endFind();
+		cleanup();
+		document.body.replaceChildren();
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	function renderPinned(boxes = new Map(READING_FIRST_REPLY), candidates = PROMPTS)
+	{
+		const made = makeScroller(boxes);
+		const {scroller, sync} = made;
+		scroller.style.lineHeight = "19px";
+		const region = document.createElement("div");
+		region.dataset["epitaxyTranscriptRegion"] = "";
+		const host = document.createElement("div");
+		region.append(scroller, host);
+		document.body.append(region);
+		const scrollToEntry = vi.fn<(index: number, behavior: ScrollBehavior) => void>();
+		const utils = render(
+			<PinnedPromptOverlay
+				candidates={candidates}
+				scroller={() => scroller}
+				scrollKey="fabricated-session"
+				scrollToEntry={scrollToEntry}
+			/>,
+			{
+				container: host,
+			},
+		);
+		const copy = () => host.querySelector<HTMLElement>("[data-pinned-prompt]");
+		const state = () => (
+		{
+			room: scroller.getAttribute("data-pinned-prompt-room"),
+			end: region.style.getPropertyValue("--epitaxy-sticky-prompt-end"),
+			visible: copy()?.style.visibility,
+			text: copy()?.querySelector("[inert]")?.textContent,
+		});
+		const scroll = (next: Array<[number, Box]> = []) =>
+		{
+			for (const [index, box] of next) boxes.set(index, box);
+			sync();
+			fireEvent.scroll(scroller);
+			flushFrames();
+			return state();
+		};
+		return {
+			...utils,
+			...made,
+			host,
+			scrollToEntry,
+			copy,
+			state,
+			scroll,
+		};
+	}
+
+	/** An element's own tag, without what is inside it. */
+	const shell = (element: Element) => element.outerHTML.replace(element.innerHTML, "");
+	const SHOWN =
+	{
+		room: "99",
+		end: "119px",
+		visible: "visible",
+		text: "first prompt",
+	};
+	const HIDDEN =
+	{
+		...SHOWN,
+		end: "",
+		visible: "",
+	};
+
+	it("pins the turn's prompt with upstream's markup, scrolls back to it, and cleans up", () =>
+	{
+		const {host, copy, scroller, scrollToEntry, scrollBy, state, unmount} = renderPinned();
+		const shown = state();
+		const root = copy()!;
+		const words = root.querySelector("[inert]")!;
+		const presentation = words.closest('[role="presentation"]')!;
+		const markup =
+		{
+			root: shell(root),
+			folded: words.getAttribute("data-folded"),
+			words: words.className,
+			presentation: shell(presentation),
+			bubble: words.parentElement?.parentElement?.getAttribute("data-cds"),
+		};
+		fireEvent.click(root.querySelector('span[role="presentation"]')!);
+		const keepsFocus = !fireEvent.mouseDown(presentation);
+		fireEvent.wheel(
+			presentation,
+			{
+				deltaY: 30,
+			},
+		);
+		unmount();
+		expect(
+			{
+				shown,
+				markup,
+				keepsFocus,
+				scrolled: scrollToEntry.mock.calls,
+				wheeled: scrollBy.mock.calls,
+				left: [
+					host.innerHTML,
+					scroller.hasAttribute("data-pinned-prompt-room"),
+					scroller.parentElement?.style.length,
+				],
+			},
+		).toStrictEqual(
+			{
+				shown: SHOWN,
+				markup:
+				{
+					root: '<div aria-hidden="true" data-find-omitted="" data-pinned-prompt="" class="pointer-events-none invisible absolute inset-x-0 top-0 select-none print:hidden" style="z-index: 10; visibility: visible;"></div>',
+					folded: "false",
+					words: expect.stringContaining(
+						"grid max-h-[3lh] min-w-0 grid-cols-1 gap-2 overflow-hidden text-prose",
+					),
+					presentation:
+						'<div role="presentation" class="pointer-events-auto" style="padding-top: 20px;"></div>',
+					bubble: "UserMessage",
+				},
+				keepsFocus: true,
+				scrolled: [[0, "smooth"]],
+				wheeled: [
+					[
+						{
+							top: 30,
+							left: 0,
+						},
+					],
+				],
+				left: ["", false, 0],
+			},
+		);
+	});
+
+	it("follows the scroll: the bubble hands off, the next prompt pushes the copy up, then takes its place", () =>
+	{
+		const {copy, scroll} = renderPinned();
+		const at = (next: Array<[number, Box]>) =>
+		{
+			const {visible, text} = scroll(next);
+			const ground = copy()?.querySelector<HTMLElement>(".inset-x-3");
+			return [visible, text, ground?.style.bottom];
+		};
+		const box = (top: number, bottom: number): Box => (
+		{
+			top,
+			bottom,
+		});
+		expect(
+			{
+				bubbleBelowBand: at([[0, box(-20, 90)]]),
+				bubbleUnderBand: at([[0, box(-40, 70)]]),
+				pushed: at([
+					[0, box(-400, -290)],
+					[1, box(-290, 60)],
+					[3, box(60, 160)],
+				]),
+				replaced: at([
+					[1, box(-390, -40)],
+					[3, box(-40, 60)],
+				]),
+			},
+		).toStrictEqual(
+			{
+				bubbleBelowBand: ["", "first prompt", "0px"],
+				bubbleUnderBand: ["visible", "first prompt", "0px"],
+				pushed: ["visible", "first prompt", "37px"],
+				replaced: ["visible", "second prompt", "0px"],
+			},
+		);
+	});
+
+	it("keeps no copy on touch, and stays out of the way of an approval card, Find and keyboard focus", () =>
+	{
+		const {scroller, scroll} = renderPinned();
+		touch = true;
+		const onTouch = scroll();
+		touch = false;
+
+		const card = document.createElement("div");
+		card.dataset["approvalCardRoot"] = "";
+		card.getBoundingClientRect = () => rect(100, 200);
+		scroller.append(card);
+		const underCard = scroll();
+		card.remove();
+
+		act(() =>
+		{
+			runFind("fabricated", true, true);
+		});
+		const finding = scroll();
+		act(endFind);
+		const found = scroll();
+
+		const landed = document.createElement("button");
+		landed.getBoundingClientRect = () => rect(20, 60);
+		vi.spyOn(landed, "matches").mockImplementation((selector) => selector === ":focus-visible");
+		scroller.append(landed);
+		act(() =>
+		{
+			landed.focus();
+		});
+		const focusLanded = scroll();
+		fireEvent.wheel(scroller);
+		fireEvent.scroll(scroller);
+		const scrolledOn = scroll();
+
+		expect(
+			{
+				onTouch,
+				underCard,
+				finding,
+				found,
+				focusLanded: focusLanded.visible,
+				scrolledOn: scrolledOn.visible,
+			},
+		).toStrictEqual(
+			{
+				onTouch:
+				{
+					...HIDDEN,
+					room: "0",
+				},
+				underCard: HIDDEN,
+				finding: HIDDEN,
+				found: SHOWN,
+				focusLanded: "",
+				scrolledOn: "visible",
+			},
+		);
+	});
+
+	it("skips a prompt that joined the turn, and shows nothing for a turn opened without words", () =>
+	{
+		const past = new Map<number, Box>([
+			[
+				0,
+				{
+					top: -500,
+					bottom: -400,
+				},
+			],
+			[
+				3,
+				{
+					top: -300,
+					bottom: -200,
+				},
+			],
+			[
+				4,
+				{
+					top: -200,
+					bottom: 900,
+				},
+			],
+		]);
+		const second = (change: Partial<PinnedPromptCandidate>) =>
+			PROMPTS.map((prompt) =>
+				prompt.index === 3
+					?
+						{
+							...prompt,
+							...change,
+						}
+					: prompt,
+			);
+		const joined = renderPinned(
+			past,
+			second(
+				{
+					opensTurn: false,
+				},
+			),
+		);
+		const joinedState = joined.state();
+		joined.unmount();
+		const wordless = renderPinned(
+			past,
+			second(
+				{
+					text: null,
+				},
+			),
+		);
+		expect([joinedState, wordless.state(), wordless.copy()]).toStrictEqual([
+			SHOWN,
+			{
+				room: "99",
+				end: "",
+				visible: undefined,
+				text: undefined,
+			},
+			null,
+		]);
 	});
 });

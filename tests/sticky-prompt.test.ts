@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {pinnedCopyVisible, pinnedPromptRoom, pinnedTurnPrompt} from "../src/lib/pinned-prompt";
+import {pinnedCopyVisible, pinnedPromptRoom, pinnedPromptText, pinnedTurnPrompt} from "../src/lib/pinned-prompt";
 import {STICKY_PROMPT_MAX_CHARS, STICKY_PROMPT_SCAN_CHARS, stickyPromptText} from "../src/lib/sticky-prompt";
 
 describe("stickyPromptText (upstream qw + Jw)", () =>
@@ -234,5 +234,16 @@ describe("the Focus view's pinned prompt (upstream c0b85942d Ga + Ha)", () =>
 				},
 			},
 		);
+	});
+
+	it("shows a prompt from its first prose on, without blank lines, up to 1200 characters", () =>
+	{
+		expect([
+			pinnedPromptText("  one\n\n \ntwo  "),
+			pinnedPromptText("```ts\ncode\n```\n\n```\nmore\n```\nthen words"),
+			pinnedPromptText("```\nonly code\n```"),
+			pinnedPromptText("a".repeat(1201)),
+			pinnedPromptText("  "),
+		]).toStrictEqual(["one\ntwo", "then words", "```\nonly code\n```", "a".repeat(1200), null]);
 	});
 });

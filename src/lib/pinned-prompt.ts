@@ -1,10 +1,25 @@
 /** Upstream `Ga`'s gap above the pinned prompt copy, and the height of the fade below it. */
-const PINNED_PROMPT_PAD = 20;
+export const PINNED_PROMPT_PAD = 20;
 
 /** Upstream `de`: the prompt's lines the copy leaves room for, padding included. */
 const ROOM_LINES = 4.142857142857142;
 /** Upstream `de`: the copy may cover at most this share of the usable height. */
 const MAX_COVERED_SHARE = 0.4;
+
+/** Upstream `Da`: the copy holds at most this many characters. */
+const MAX_COPY_CHARS = 1200;
+const LEADING_FENCES = /^(?:```[^\n]*\n[\s\S]*?\n```[^\S\n]*(?:\n\s*|$))+/;
+
+/**
+ * Upstream c0b85942d `Da`: a prompt as its pinned copy shows it, from its first prose on and without blank lines, or
+ * null when it has no words. A prompt that is all code shows the code.
+ */
+export function pinnedPromptText(text: string): string | null
+{
+	const trimmed = text.trim();
+	const prose = trimmed.replace(LEADING_FENCES, "") || trimmed;
+	return prose === "" ? null : prose.replace(/\n\s*\n/g, "\n").slice(0, MAX_COPY_CHARS);
+}
 
 /**
  * Upstream caf306320 `de`: the height reserved below the top gap for the pinned

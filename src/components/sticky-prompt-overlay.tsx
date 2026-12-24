@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState, type WheelEvent as ReactWheelEvent} from "react";
+import {firstPastLine} from "../lib/first-past-line";
 import {forwardWheel} from "../lib/forward-wheel";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 
@@ -14,18 +15,6 @@ export interface StickyPromptCandidate
 const STICKY_PROMPT_LINE_OFFSET = 24;
 /** Upstream `Kw`: within 8px of the bottom, nothing shows. */
 const STICKY_PROMPT_BOTTOM_SLACK = 8;
-
-/** Upstream `F_`: the first element whose bottom passes the line, else the last one. */
-function firstPastLine(elements: readonly Element[], line: number): Element | undefined
-{
-	let found: Element | undefined;
-	for (const element of elements)
-	{
-		found = element;
-		if (element.getBoundingClientRect().bottom > line) break;
-	}
-	return found;
-}
 
 /**
  * Upstream's `$w` detection walk: the latest prompt that has fully scrolled
