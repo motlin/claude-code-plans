@@ -10,6 +10,7 @@ import
 	serializeTerminalTabs,
 	type TerminalTabsAction,
 	type TerminalTabsState,
+	terminalTabLabel,
 	terminalTabsStorageKey,
 } from "../src/lib/terminal-tabs";
 
@@ -65,9 +66,9 @@ describe("reduceTerminalTabs", () =>
 		);
 	});
 
-	it("renames a tab to its trimmed title and ignores a blank name", () =>
+	it("keeps a trimmed custom name beside the automatic title, and a blank name goes back to it", () =>
 	{
-		const renamed = run(
+		const named = run(
 			[
 				{
 					type: "rename",
@@ -77,13 +78,73 @@ describe("reduceTerminalTabs", () =>
 				{
 					type: "rename",
 					id: "shell-3",
-					title: "   ",
+					title: "Shell 3x",
 				},
 			],
 			THREE_SHELLS,
 		);
+		const cleared = run(
+			[
+				{
+					type: "rename",
+					id: "shell-2",
+					title: "",
+				},
+			],
+			named,
+		);
 
-		expect(renamed.tabs.map((tab) => tab.title)).toStrictEqual(["Shell", "dev server", "Shell 3"]);
+		expect(
+			{
+				labels: named.tabs.map(terminalTabLabel),
+				cleared: cleared.tabs,
+			},
+		).toStrictEqual(
+			{
+				labels: ["Shell", "dev server", "Shell 3x"],
+				cleared: [
+					{
+						id: "shell-1",
+						ptyKey: "pty-alice-1",
+						title: "Shell",
+						closing: false,
+					},
+					{
+						id: "shell-2",
+						ptyKey: "pty-alice-2",
+						title: "Shell 2",
+						closing: false,
+					},
+					{
+						id: "shell-3",
+						ptyKey: "pty-alice-3",
+						title: "Shell 3",
+						name: "Shell 3x",
+						closing: false,
+					},
+				],
+			},
+		);
+		expect(
+			reduceTerminalTabs(
+				named,
+				{
+					type: "rename",
+					id: "shell-2",
+					title: " dev server ",
+				},
+			),
+		).toBe(named);
+		expect(
+			reduceTerminalTabs(
+				THREE_SHELLS,
+				{
+					type: "rename",
+					id: "shell-2",
+					title: "   ",
+				},
+			),
+		).toBe(THREE_SHELLS);
 	});
 
 	it("marks tabs closing, then removes them and selects the left neighbour", () =>
@@ -283,7 +344,7 @@ describe("reduceTerminalTabs", () =>
 		]);
 	});
 
-	it("restarts a tab on a new shell without changing its id, title or place", () =>
+	it("restarts a tab on a new shell without changing its id, title, name or place", () =>
 	{
 		const restarted = run(
 			[
@@ -305,7 +366,8 @@ describe("reduceTerminalTabs", () =>
 			{
 				id: "shell-2",
 				ptyKey: "pty-alice-9",
-				title: "tests",
+				title: "Shell 2",
+				name: "tests",
 				closing: false,
 			},
 		);
@@ -349,11 +411,16 @@ describe("closeGuard", () =>
 
 	it("asks before closing a terminal with a command still running", () =>
 	{
-		expect(closeGuard("close", [second], new Set(["pty-alice-2"]))).toStrictEqual(
+		const named =
+		{
+			...second,
+			name: "dev server",
+		};
+		expect(closeGuard("close", [named], new Set(["pty-alice-2"]))).toStrictEqual(
 			{
 				confirm: true,
 				title: "Close terminal?",
-				body: "A command is still running in Shell 2. Closing the terminal stops it.",
+				body: "A command is still running in dev server. Closing the terminal stops it.",
 				confirmLabel: "Close terminal",
 			},
 		);
@@ -429,7 +496,8 @@ describe("terminal tab persistence", () =>
 					{
 						id: "shell-1",
 						ptyKey: "pty-alice-1",
-						title: "logs",
+						title: "Shell",
+						name: "logs",
 						closing: false,
 					},
 					{

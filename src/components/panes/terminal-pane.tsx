@@ -23,6 +23,7 @@ import
 	closeGuard,
 	cycleTerminalTab,
 	type ShellTab,
+	terminalTabLabel,
 	type TerminalTabsAction,
 } from "../../lib/terminal-tabs";
 import {ConfirmDialog} from "../confirm-dialog";
@@ -664,7 +665,7 @@ export function TerminalPane({
 				...shellTabs.tabs.map((tab) => (
 				{
 					id: tab.id,
-					label: tab.title,
+					label: terminalTabLabel(tab),
 					icon: undefined,
 					detail: undefined,
 					preview: false,
@@ -802,7 +803,7 @@ export function TerminalPane({
 					hidden={active !== tab.id}
 					tabIndex={0}
 					data-owns-typing-and-pastes=""
-					aria-label={`${tab.title} terminal`}
+					aria-label={`${terminalTabLabel(tab)} terminal`}
 					data-terminal-focus={active === tab.id ? "" : undefined}
 					data-tile-focus-target={active === tab.id ? "" : undefined}
 					className={PANEL_CLASS}

@@ -1840,13 +1840,14 @@ describe("Shell tabs", () =>
 								z.looseObject(
 									{
 										title: z.string(),
+										name: z.string(),
 									},
 								),
 							),
 						},
 					)
 					.parse(JSON.parse(storage.getItem(terminalTabsStorageKey(SESSION_ID)) ?? "null"))
-					.tabs.map((tab) => tab.title),
+					.tabs.map((tab) => [tab.title, tab.name]),
 			},
 		).toStrictEqual(
 			{
@@ -1860,7 +1861,7 @@ describe("Shell tabs", () =>
 						selected: "true",
 					},
 				],
-				stored: ["dev server"],
+				stored: [["Shell", "dev server"]],
 			},
 		);
 	});

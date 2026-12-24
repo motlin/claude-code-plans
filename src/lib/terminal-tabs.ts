@@ -9,9 +9,17 @@ export interface ShellTab
 {
 	id: string;
 	ptyKey: string;
+	/** The automatic label, "Shell" or "Shell N". */
 	title: string;
+	/** The name given by Rename; absent while the automatic title shows. */
+	name?: string;
 	/** A close frame has been requested; the tab goes once the socket confirms. */
 	closing: boolean;
+}
+
+export function terminalTabLabel(tab: ShellTab): string
+{
+	return tab.name ?? tab.title;
 }
 
 export interface TerminalTabsState
@@ -126,19 +134,21 @@ export function reduceTerminalTabs(state: TerminalTabsState, action: TerminalTab
 			};
 		case "rename":
 		{
-			const title = action.title.trim();
-			if (title === "") return state;
+			const name = action.title.trim() || undefined;
+			const renamed = state.tabs.find((tab) => tab.id === action.id);
+			if (renamed === undefined || renamed.name === name) return state;
+			const {name: _previous, ...unnamed} = renamed;
+			const next: ShellTab =
+				name === undefined
+					? unnamed
+					:
+						{
+							...unnamed,
+							name,
+						};
 			return {
 				...state,
-				tabs: state.tabs.map((tab) =>
-					tab.id === action.id
-						?
-							{
-								...tab,
-								title,
-							}
-						: tab,
-				),
+				tabs: state.tabs.map((tab) => (tab === renamed ? next : tab)),
 			};
 		}
 		case "request-close":
@@ -233,7 +243,7 @@ export function closeGuard(
 		return {
 			confirm: true,
 			title: "Close terminal?",
-			body: `A command is still running in ${first.title}. Closing the terminal stops it.`,
+			body: `A command is still running in ${terminalTabLabel(first)}. Closing the terminal stops it.`,
 			confirmLabel: "Close terminal",
 		};
 	}
@@ -243,7 +253,7 @@ export function closeGuard(
 		title: `Close ${terminals}?`,
 		body:
 			busy.length === 1
-				? `A command is still running in ${first.title}. Closing the ${terminals} stops it.`
+				? `A command is still running in ${terminalTabLabel(first)}. Closing the ${terminals} stops it.`
 				: `Commands are still running in ${busy.length} terminals. Closing the ${terminals} stops them.`,
 		confirmLabel: `Close ${terminals}`,
 	};
@@ -264,6 +274,7 @@ const StoredTerminalTabsSchema = z
 							id: z.string().min(1),
 							ptyKey: z.string().min(1),
 							title: z.string().min(1),
+							name: z.string().min(1).exactOptional(),
 						},
 					)
 					.strict(),
@@ -281,11 +292,12 @@ export function serializeTerminalTabs(state: TerminalTabsState): string
 		{
 			tabs: state.tabs
 				.filter((tab) => !tab.closing)
-				.map(({id, ptyKey, title}) => (
+				.map(({id, ptyKey, title, name}) => (
 				{
 					id,
 					ptyKey,
 					title,
+					name,
 				})),
 			active: state.active,
 			opened: state.opened,

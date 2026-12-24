@@ -1,7 +1,7 @@
 import {ChevronDown, X} from "lucide-react";
 import {type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState} from "react";
 
-import {CLAUDE_TAB_ID, type ShellTab} from "../../lib/terminal-tabs";
+import {CLAUDE_TAB_ID, type ShellTab, terminalTabLabel} from "../../lib/terminal-tabs";
 import {InlineRenameInput} from "../inline-rename-input";
 import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "../ui/cds-button-disabled";
 import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
@@ -206,7 +206,7 @@ export function TerminalTabStrip({
 						<>
 							{renaming === tab.id ? (
 								<InlineRenameInput
-									value={tab.title}
+									value={terminalTabLabel(tab)}
 									ariaLabel="Rename terminal"
 									className="h-6 w-24 px-1.5"
 									onCommit={(title) =>
@@ -222,11 +222,11 @@ export function TerminalTabStrip({
 									}}
 								/>
 							) : (
-								tabButton(tab.id, tab.title, true)
+								tabButton(tab.id, terminalTabLabel(tab), true)
 							)}
 							<button
 								type="button"
-								aria-label={`Close ${tab.title}`}
+								aria-label={`Close ${terminalTabLabel(tab)}`}
 								disabled={tab.closing}
 								onClick={() =>
 								{
@@ -283,7 +283,7 @@ export function TerminalTabStrip({
 									onActivate(tab.id);
 								}}
 							>
-								{tab.title}
+								{terminalTabLabel(tab)}
 							</MenuItem>
 						))}
 					</MenuContent>
