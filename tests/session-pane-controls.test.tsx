@@ -2090,6 +2090,24 @@ describe("SessionPaneControls", () =>
 		{
 			void askSideChat(id, "Still thinking?");
 		});
+		const question = () =>
+			screen.getByRole<HTMLTextAreaElement>(
+				"textbox",
+				{
+					name: "Side chat question",
+				},
+			);
+		// The unsent question and its caret, which a remounted input keeps at the end.
+		const draft = () => [question().value, question().selectionStart];
+		fireEvent.change(
+			question(),
+			{
+				target:
+				{
+					value: "Half a thought",
+				},
+			},
+		);
 		await change(() =>
 		{
 			fireEvent.click(addButton() ?? document.body);
@@ -2101,6 +2119,7 @@ describe("SessionPaneControls", () =>
 		{
 			openSideChatWithContext(id, "an excerpt");
 		});
+		const draftAfterTab = draft();
 		await change(() =>
 		{
 			fireEvent.click(sidePanelToggle());
@@ -2115,6 +2134,7 @@ describe("SessionPaneControls", () =>
 		{
 			toggleSideChat(id);
 		});
+		const draftAfterHide = draft();
 		const closed = await change(() =>
 		{
 			fireEvent.keyDown(
@@ -2129,6 +2149,7 @@ describe("SessionPaneControls", () =>
 		{
 			openSideChat(id);
 		});
+		const draftAfterClose = draft();
 		const closedFromStore = await change(() =>
 		{
 			closeSideChat(id);
@@ -2146,6 +2167,7 @@ describe("SessionPaneControls", () =>
 				closed,
 				afterClose,
 				closedFromStore,
+				drafts: [draftAfterTab, draftAfterHide, draftAfterClose],
 			},
 		).toStrictEqual(
 			{
@@ -2177,6 +2199,11 @@ describe("SessionPaneControls", () =>
 				closed: [["links", "links", true]],
 				afterClose: false,
 				closedFromStore: [["links", "links", true]],
+				drafts: [
+					["Half a thought", 14],
+					["Half a thought", 14],
+					["", 0],
+				],
 			},
 		);
 	});

@@ -1,6 +1,6 @@
 import {useNavigate} from "@tanstack/react-router";
 import {ArrowUp, Check, Copy, ExternalLink, GitBranch, PanelRight, Square, Trash2, X} from "lucide-react";
-import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState} from "react";
+import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useRef} from "react";
 
 import {useBandEnter} from "../hooks/use-band-enter";
 import {useShortcutKeys} from "../hooks/use-shortcut";
@@ -17,6 +17,7 @@ import
 	removeSideChatExcerpt,
 	type SideChatEntry,
 	type SideChatExcerpt,
+	setSideChatDraft,
 	setSideChatMode,
 	stopEntry,
 	useSideChat,
@@ -104,13 +105,12 @@ export function SideChatPanel({
 	chrome?: PaneChrome;
 })
 {
-	const {entries, excerpts} = useSideChat(sessionId);
+	const {entries, excerpts, draft} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const listRef = useRef<HTMLOListElement>(null);
 	// The empty-state note fades in as upstream's epitaxy-band-enter when /clear brings it back.
 	const bandSlot = useBandEnter<HTMLDivElement>();
-	const [draft, setDraft] = useState("");
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
 	const pending = pendingEntry !== undefined;
 	const workingStatus = pendingEntry === undefined ? null : pendingEntry.stopping === true ? "Stopping…" : "Working";
@@ -119,6 +119,13 @@ export function SideChatPanel({
 	const shown = active && sidePanel?.shown !== false;
 	const pages = useMemo(() => sideChatPages(sessionId, workingStatus), [sessionId, workingStatus]);
 	usePublishPages("side-chat", pages);
+
+	// A new input holding a kept draft starts with its caret at the front; typing goes on from the end.
+	useEffect(() =>
+	{
+		const input = inputRef.current;
+		if (input !== null) input.setSelectionRange(input.value.length, input.value.length);
+	}, []);
 
 	// Opening, and each excerpt the transcript selection bar sends, lands focus in the input.
 	useEffect(() =>
@@ -137,12 +144,12 @@ export function SideChatPanel({
 		const question = draft.trim();
 		if (RESET_COMMAND.test(question))
 		{
-			setDraft("");
+			setSideChatDraft(sessionId, "");
 			clearSideChat(sessionId);
 			return;
 		}
 		if (question === "" || pending) return;
-		setDraft("");
+		setSideChatDraft(sessionId, "");
 		void askSideChat(sessionId, question);
 	}
 
@@ -225,7 +232,7 @@ export function SideChatPanel({
 					placeholder={entries.length > 0 ? "Follow up…" : "Ask a quick question…"}
 					onChange={(event) =>
 					{
-						setDraft(event.target.value);
+						setSideChatDraft(sessionId, event.target.value);
 					}}
 					onKeyDown={(event) =>
 					{

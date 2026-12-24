@@ -43,6 +43,8 @@ export interface SideChatSession
 	covered: boolean;
 	entries: readonly SideChatEntry[];
 	excerpts: readonly SideChatExcerpt[];
+	/** The unsent question, kept here because hiding the side panel unmounts the input. */
+	draft: string;
 }
 
 const NO_ANSWER_MESSAGE = "No answer yet. Send a message in the main chat first, then ask again.";
@@ -54,6 +56,7 @@ const EMPTY_SESSION: SideChatSession =
 	covered: false,
 	entries: [],
 	excerpts: [],
+	draft: "",
 };
 
 /**
@@ -152,6 +155,15 @@ export function removeSideChatExcerpt(sessionId: string, excerptId: number): voi
 	}));
 }
 
+export function setSideChatDraft(sessionId: string, draft: string): void
+{
+	update(sessionId, (session) => (
+	{
+		...session,
+		draft,
+	}));
+}
+
 /** The question as the fork sees it: its excerpts as `<!-- attach -->` blocks, then the question. */
 function entryPrompt({question, excerpts = []}: SideChatEntry): string
 {
@@ -168,7 +180,7 @@ function entryPrompt({question, excerpts = []}: SideChatEntry): string
 
 /**
  * Upstream's side chat is ephemeral: closing it stops any pending answer and
- * discards the thread and waiting excerpts, so the next open starts afresh.
+ * discards the thread, waiting excerpts and draft, so the next open starts afresh.
  * Only the mode survives. Dock/undock/popout go through `setSideChatMode`.
  */
 export function closeSideChat(sessionId: string): void
@@ -180,6 +192,7 @@ export function closeSideChat(sessionId: string): void
 		open: false,
 		entries: [],
 		excerpts: [],
+		draft: "",
 	}));
 }
 

@@ -25,6 +25,7 @@ import
 	openSideChat,
 	openSideChatWithContext,
 	resetSideChatStore,
+	setSideChatDraft,
 	setSideChatMode,
 } from "../src/lib/side-chat-store";
 
@@ -931,6 +932,7 @@ describe("closeSideChat", () =>
 		setSideChatMode(SESSION_ID, "docked");
 		await askSideChat(SESSION_ID, "What does load() do?");
 		openSideChatWithContext(SESSION_ID, "x");
+		setSideChatDraft(SESSION_ID, "And what does");
 
 		closeSideChat(SESSION_ID);
 
@@ -941,6 +943,7 @@ describe("closeSideChat", () =>
 				covered: false,
 				entries: [],
 				excerpts: [],
+				draft: "",
 			},
 		);
 	});
@@ -985,6 +988,7 @@ describe("closeSideChat", () =>
 					covered: false,
 					entries: [],
 					excerpts: [],
+					draft: "",
 				},
 			},
 		);
@@ -1089,6 +1093,7 @@ describe("handleBtwPrompt", () =>
 				covered: false,
 				entries: [],
 				excerpts: [],
+				draft: "",
 			},
 			[],
 		]);
