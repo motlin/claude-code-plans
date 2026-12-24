@@ -90,6 +90,11 @@ describe("ElicitationFormCard", () =>
 			{
 				label: container.querySelector("[data-approval-card-root]")?.getAttribute("aria-label"),
 				heading: container.querySelector("[data-approval-card-title]")?.textContent,
+				titleClass: container.querySelector("[data-card-title]")?.parentElement?.getAttribute("class"),
+				stopName: container.querySelector("[data-card-title]")?.hasAttribute("data-question-stop-name"),
+				messageAfterHeader:
+					container.querySelector("[data-approval-card-body] > :first-child + [data-elicitation-message]") !==
+					null,
 				message: container.querySelector("[data-elicitation-message]")?.textContent,
 				messageClass: container.querySelector("[data-elicitation-message]")?.getAttribute("class"),
 				formClass: form?.getAttribute("class"),
@@ -106,6 +111,9 @@ describe("ElicitationFormCard", () =>
 			{
 				label: "my-mcp-server requests your input",
 				heading: "my-mcp-server requests your input",
+				titleClass: "min-w-0 break-words text-body-semibold",
+				stopName: false,
+				messageAfterHeader: true,
 				message: "Please provide your credentials",
 				messageClass:
 					"text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]",

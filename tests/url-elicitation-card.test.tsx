@@ -81,6 +81,8 @@ describe("UrlElicitationCard", () =>
 				order: [...(body?.children ?? [])].map((child) => child.tagName),
 				title: body?.querySelector("[data-question-stop-name]")?.textContent,
 				titleStop: body?.querySelector("[data-approval-card-title]")?.getAttribute("data-question-stop-name"),
+				titleClass: body?.querySelector("[data-approval-card-title]")?.getAttribute("class"),
+				cardTitleStop: body?.querySelector("[data-card-title]")?.getAttribute("data-question-stop-name"),
 				link:
 				{
 					cds: link?.getAttribute("data-cds"),
@@ -116,7 +118,9 @@ describe("UrlElicitationCard", () =>
 				label: "docs wants to open a URL",
 				order: ["DIV", "DIV", "P"],
 				title: "docs wants to open a URL",
-				titleStop: "",
+				titleStop: null,
+				titleClass: "min-w-0 break-words text-body-semibold",
+				cardTitleStop: "",
 				link:
 				{
 					cds: "Card",

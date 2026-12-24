@@ -16,6 +16,7 @@ import {useOverflows} from "../hooks/use-overflows";
 import type {HerdrRefusalFallbackDialog, RefusalFallbackChoice} from "../lib/api/herdr";
 import type {ElicitationFocus} from "../lib/herdr/elicitation-keys";
 import {ApprovalActionButton} from "./approval-action-button";
+import {ApprovalCardHeader} from "./approval-card-header";
 import {ApprovalDockBackdrop} from "./approval-dock-parts";
 import {ApprovalStackGhosts} from "./approval-stack";
 import {ExternalTextLink} from "./external-text-link";
@@ -29,8 +30,6 @@ export {WaitingForInputNotice} from "./approval-dock-parts";
 
 /** Upstream's busyLabel on a held approval card's chosen action. */
 export const APPROVAL_SENDING_LABEL = "Sending…";
-
-export const APPROVAL_CARD_TITLE = "flex min-h-6 items-center text-body font-[580]";
 
 /**
  * Upstream's `@container (width <= 420px)` stack: the action row and its allow
@@ -493,15 +492,16 @@ export function UrlElicitationCard({
 			label={title}
 			body={
 				<>
-					<div className="text-primary min-h-6 shrink-0 flex items-center gap-1">
-						<span
-							data-approval-card-title
-							data-question-stop-name=""
-							className={`${APPROVAL_CARD_TITLE} min-w-0 break-words [unicode-bidi:plaintext]`}
-						>
-							{title}
-						</span>
-					</div>
+					<ApprovalCardHeader
+						inFlow={false}
+						titleNamesCard
+						titleProps={
+						{
+							"data-approval-card-title": "",
+						}}
+					>
+						{title}
+					</ApprovalCardHeader>
 					<div
 						data-cds="Card"
 						data-size="sm"
@@ -605,15 +605,14 @@ export function RefusalFallbackPromptCard({
 			label="Session paused"
 			body={
 				<>
-					<div className="text-primary min-h-6 shrink-0 flex items-center gap-1">
-						<span
-							data-approval-card-title
-							data-question-stop-name=""
-							className={`${APPROVAL_CARD_TITLE} min-w-0 flex-1 break-words`}
-						>
-							<span data-dialog-announce="">Session paused</span>
-						</span>
-						<span className="shrink-0 self-center">
+					<ApprovalCardHeader
+						inFlow={false}
+						titleNamesCard
+						titleProps={
+						{
+							"data-approval-card-title": "",
+						}}
+						trailing={
 							<DisabledReason reason={sent === null ? null : REFUSAL_SENDING_REASON}>
 								<button
 									type="button"
@@ -626,8 +625,10 @@ export function RefusalFallbackPromptCard({
 									<Icon name="X" />
 								</button>
 							</DisabledReason>
-						</span>
-					</div>
+						}
+					>
+						<span data-dialog-announce="">Session paused</span>
+					</ApprovalCardHeader>
 					<div data-refusal-body="" className="text-body text-secondary min-w-0 break-words">
 						<span data-dialog-announce="">
 							{REFUSAL_FALLBACK_COPY}

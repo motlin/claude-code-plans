@@ -16,7 +16,8 @@ import
 } from "../lib/elicitation-form";
 import {asRecord} from "../lib/narrow";
 import {ApprovalActionButton} from "./approval-action-button";
-import {APPROVAL_CARD_TITLE, ApprovalCardShell} from "./approval-card";
+import {ApprovalCardShell} from "./approval-card";
+import {ApprovalCardHeader} from "./approval-card-header";
 
 /*
  * Upstream's MCP elicitation form card (`rs` in cc32965c2, fields from
@@ -588,19 +589,23 @@ export function ElicitationFormCard({
 			onKeyDown={swallowEscape}
 			body={
 				<>
-					<div className="flex min-h-6 flex-col gap-[2px] text-primary">
-						<span data-approval-card-title className={`${APPROVAL_CARD_TITLE} min-w-0 break-words`}>
-							{title}
-						</span>
-						{shownMessage !== "" && (
-							<div
-								data-elicitation-message
-								className={`${MUTED} whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]`}
-							>
-								{shownMessage}
-							</div>
-						)}
-					</div>
+					<ApprovalCardHeader
+						inFlow={false}
+						titleProps={
+						{
+							"data-approval-card-title": "",
+						}}
+					>
+						{title}
+					</ApprovalCardHeader>
+					{shownMessage !== "" && (
+						<div
+							data-elicitation-message
+							className={`${MUTED} whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]`}
+						>
+							{shownMessage}
+						</div>
+					)}
 					<form
 						id={formId}
 						noValidate

@@ -51,6 +51,17 @@ describe("RefusalFallbackPromptCard", () =>
 		expect(
 			{
 				label: group.getAttribute("aria-label"),
+				titleClass: group.querySelector("[data-card-title]")?.parentElement?.getAttribute("class"),
+				stopName: group.querySelector("[data-card-title][data-question-stop-name]")?.textContent,
+				trailingClass: screen
+					.getByRole(
+						"button",
+						{
+							name: "Dismiss",
+						},
+					)
+					.closest("span.self-center")
+					?.getAttribute("class"),
 				buttons: buttons().map((button) => button.name),
 				text: group.querySelector("[data-refusal-body]")?.textContent,
 				link: [link.textContent, link.getAttribute("href"), link.getAttribute("target")],
@@ -59,6 +70,9 @@ describe("RefusalFallbackPromptCard", () =>
 		).toStrictEqual(
 			{
 				label: "Session paused",
+				titleClass: "min-w-0 break-words text-body-semibold",
+				stopName: "Session paused",
+				trailingClass: "shrink-0 self-center",
 				buttons: ["Dismiss", "Edit prompt and retry with Opus 4.7", "Switch to Sonnet 4.6"],
 				text: "This model's safeguards flagged this message. This sometimes happens with safe, normal conversations. Learn more(opens in new tab).Details: [cyber]",
 				link: ["Learn more(opens in new tab)", "https://support.claude.com/en/articles/8106465", "_blank"],
