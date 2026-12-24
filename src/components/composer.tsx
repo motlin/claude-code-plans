@@ -224,11 +224,11 @@ const PLACEHOLDER: Record<ComposerVariant, string> =
  */
 const EDITOR_CLASS = `block w-full resize-none overflow-y-auto bg-transparent py-1 pl-1 pointer-coarse:py-[3px] ${PROMPT_TEXT_CLASS} [field-sizing:content] focus:outline-none disabled:opacity-50`;
 
-/** The editor's 28px floor and its cap; the large composer's floor is COMPOSER_TALL_EDITOR_CLASS instead. */
+/** The editor's 28px floor and its cap, lower while a floating box holds a draft (`--box-text-cap`); the large composer's floor is COMPOSER_TALL_EDITOR_CLASS instead. */
 const EDITOR_STYLE =
 {
 	minHeight: "28px",
-	maxHeight: "min(24rem, 40svh)",
+	maxHeight: "min(24rem, var(--box-text-cap, 40svh))",
 };
 const LARGE_EDITOR_STYLE =
 {

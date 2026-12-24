@@ -15,10 +15,11 @@ export const SESSION_TILE_CLASS =
  * The session's sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript. It
  * caps at the scrollport's height (`useScrollGutterVar`), standing in for upstream's min-h-0 flex parent, so the dock
  * column below it can overflow and scroll. Floated over an expanded pane (`[data-box-over]`), it drops its own surface,
- * fade and bottom inset, as upstream's floating box-over-pane slot is transparent and its 20px foot is the inset.
+ * fade and bottom inset, as upstream's floating box-over-pane slot is transparent and its 20px foot is the inset, and
+ * its z-index, so the idle pill's face paints over it.
  */
 export const SESSION_FOOTER_CLASS =
-	"sticky bottom-0 z-10 shrink-0 flex max-h-(--session-scrollport-height) flex-col pb-[var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px))] bg-surface-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-b before:from-transparent before:to-surface-2 in-data-box-over:bg-transparent in-data-box-over:pb-0 in-data-box-over:before:hidden";
+	"sticky bottom-0 z-10 shrink-0 flex max-h-(--session-scrollport-height) flex-col pb-[var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px))] bg-surface-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-b before:from-transparent before:to-surface-2 in-data-box-over:z-auto in-data-box-over:bg-transparent in-data-box-over:pb-0 in-data-box-over:before:hidden";
 
 /**
  * The session dock's column, which the composer and its strips stack in. A docked approval card is the one child

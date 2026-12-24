@@ -2712,6 +2712,11 @@ function SessionView({
 	// Upstream's line under a plan-exit card in the page that watched the turn stays mounted with nothing in it.
 	const lineEmpty = underCard === "empty";
 	const lineWaits = workingLineWaits || underCard === "blocked";
+	// The floating box's face reads "Working…" while the working line does.
+	const boxBusy =
+		!lineWaits &&
+		!lineEmpty &&
+		(promptSending || (workingMarkerState.status !== "idle" && workingMarkerState.status !== "waiting"));
 	const workingLine = useCallback(
 		(inline: boolean, bare = false) => (
 			<WorkingMarker
@@ -3100,11 +3105,11 @@ function SessionView({
 										}
 										footer={
 											<>
-												<MovingMessageBox>
+												<MovingMessageBox busy={boxBusy}>
 													{/* Sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript */}
 													<div data-session-footer className={SESSION_FOOTER_CLASS}>
 														<div
-															className={`${SESSION_DOCK_WRAPPER_CLASS}${!chromeHidden && sessionDirectory ? " pt-2" : ""}`}
+															className={`${SESSION_DOCK_WRAPPER_CLASS}${!chromeHidden && sessionDirectory ? " pt-2 in-data-box-over:pt-0" : ""}`}
 														>
 															<ComposerNoticeProvider>
 																<SessionDock

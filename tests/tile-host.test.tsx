@@ -3,6 +3,7 @@
 import {readFileSync} from "node:fs";
 
 import {useEffect, useState} from "react";
+import {createPortal} from "react-dom";
 
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
@@ -1730,14 +1731,20 @@ describe("TileHost", () =>
 				render: () => <p>Files body</p>,
 			},
 		);
-		render(
+		const filesHost = (busy: boolean, card = false) => (
 			<TileHost sessionId="session-files" onExpandWithoutPane={vi.fn<() => void>()}>
 				<FilesOpener />
-				<MovingMessageBox>
-					<textarea aria-label="Prompt" data-tile-focus-target="" />
+				<MovingMessageBox busy={busy}>
+					<div data-testid="box-column">
+						{card && <div data-approval-card-root="" />}
+						<textarea aria-label="Prompt" data-tile-focus-target="" />
+						<button type="button">Stop</button>
+					</div>
+					{createPortal(<button type="button">Menu row</button>, document.body)}
 				</MovingMessageBox>
-			</TileHost>,
+			</TileHost>
 		);
+		const filesView = render(filesHost(false));
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -1748,6 +1755,95 @@ describe("TileHost", () =>
 		);
 		fireEvent.click(expandButton());
 		const filesClipBottom = prompt().closest("[data-box-slot]")?.parentElement?.style.bottom;
+		// Upstream's box states (caed25623 `_t`/`yt`): an idle box shrinks to a pill under its face.
+		const boxState = () =>
+		{
+			const over = prompt().closest("[data-box-over]");
+			const face = over?.querySelector("[data-box-face]");
+			return {
+				marks: ["rests", "idle", "holds"].filter((mark) => over?.hasAttribute(`data-box-${mark}`)),
+				face: face?.textContent,
+			};
+		};
+		const face = prompt().closest("[data-box-over]")?.querySelector("[data-box-face]");
+		const faceMarkup =
+		{
+			hidden: face?.getAttribute("aria-hidden"),
+			className: face?.className,
+			icon: face?.firstElementChild?.getAttribute("data-cds"),
+			label: face?.lastElementChild?.className,
+		};
+		const idleBox = boxState();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Stop",
+				},
+			),
+		);
+		const afterStop = boxState();
+		fireEvent.click(screen.getByTestId("box-column"));
+		const opened =
+		{
+			...boxState(),
+			focused: document.activeElement === prompt(),
+		};
+		// A menu the composer portals to the body still counts as inside the box.
+		act(() =>
+		{
+			screen
+				.getByRole(
+					"button",
+					{
+						name: "Menu row",
+					},
+				)
+				.focus();
+		});
+		const inMenu = boxState();
+		const setDraft = (value: string) =>
+		{
+			act(() =>
+			{
+				prompt().focus();
+			});
+			fireEvent.input(
+				prompt(),
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+			act(() =>
+			{
+				prompt().blur();
+			});
+		};
+		setDraft("draft");
+		const heldBox = boxState();
+		setDraft("");
+		const emptied = boxState();
+		filesView.rerender(filesHost(true));
+		const busyBox =
+		{
+			...boxState(),
+			mark: document.querySelector("[data-box-face]")?.firstElementChild?.getAttribute("data-cds"),
+		};
+		// A box that floats with a card already up never shrinks.
+		press(
+			{
+				key: "|",
+				code: "Backslash",
+				metaKey: true,
+				shiftKey: true,
+			},
+		);
+		filesView.rerender(filesHost(true, true));
+		fireEvent.click(expandButton());
+		const cardBox = boxState();
 		cleanup();
 		unregisterFiles();
 		vi.unstubAllGlobals();
@@ -1757,10 +1853,34 @@ describe("TileHost", () =>
 				mouse,
 				floated,
 				filesClipBottom,
+				faceMarkup,
+				boxStates:
+				{
+					idleBox,
+					afterStop,
+					opened,
+					inMenu,
+					heldBox,
+					emptied,
+					busyBox,
+					cardBox,
+				},
 				boxOverPaneRules: [
 					".box-over-pane { --box-gap: calc(var(--spacing) * 5); --box-pad: calc(var(--spacing) * 1.5); padding-inline: calc(var(--spacing) * 3); padding-bottom: var(--box-gap); }",
 					".box-over-pane [data-epitaxy-chat-column] { padding-inline: 0; }",
 					".box-over-pane [data-epitaxy-chat-column]:not([data-column-overflows]) { max-width: none; }",
+					"[data-box-over] { --pill: calc(var(--spacing) * 40); }",
+					"[data-box-over]:where(:not(:lang(en), :lang(zh))) { --pill: min(calc(var(--spacing) * 60), 100cqw); }",
+					"[data-box-over] [data-box-column] { margin-inline: auto; pointer-events: auto; }",
+					"[data-box-over][data-box-idle] [data-box-column] { box-sizing: content-box; display: grid; grid-auto-rows: max-content; grid-template-columns: calc(min(var(--max-content-width, 768px), 100cqw) - 2 * var(--box-pad, 0px)); place-content: end; width: calc(var(--pill) - var(--spacing) * 3); height: var(--cds-h-control); padding: calc(var(--spacing) * 1.5); overflow: clip; cursor: text; border-radius: 9999px; background-color: var(--color-surface-popover);",
+					'[data-box-idle] [data-box-column] > :not(:has([data-cds="ChatComposer"]), [data-cds="ChatComposer"]), [data-box-idle] [data-cds="ChatComposerChin"], [data-box-idle] [data-testid="composer-placeholder"], [data-box-idle] [data-cds="ChatComposer"] button:not([data-testid^="code-prompt-stop"]) { visibility: hidden; }',
+					"[data-box-face] { position: absolute; inset-inline: 0; bottom: var(--box-gap); z-index: 2; width: var(--pill); height: calc(var(--cds-h-control) + var(--spacing) * 3); margin-inline: auto; pointer-events: none; animation: box-face-in var(--cds-dur-sheet) both; }",
+					"@media (forced-colors: active) { [data-box-over] [data-box-column] { outline: 1px solid canvastext; } }",
+					'@media (prefers-reduced-motion: reduce) { [data-box-face] { animation: none; } } :root[data-reduce-motion="true"] [data-box-face] { animation: none; }',
+					"[data-box-idle] [data-composer-card] { padding: 0; background-color: transparent; box-shadow: none; }",
+					'[data-box-idle] [data-cds="ChatComposerChin"] > div { grid-template-rows: 0fr; }',
+					"[data-box-holds] { --box-text-cap: calc(25svh - 4rem); }",
+					"@keyframes box-face-in { 0%, 60% { opacity: 0; } }",
 				].map((rule) => boxOverPaneCss.includes(rule)),
 				docked,
 				keyboard: expandFromPrompt(),
@@ -1799,7 +1919,65 @@ describe("TileHost", () =>
 						"h-full scroll-py-2.5 overflow-y-auto [scrollbar-gutter:stable_both-edges] in-data-box-floats:pb-(--box-room) in-data-box-floats:scroll-pb-[var(--box-line-room,var(--box-room))]",
 				},
 				filesClipBottom: "0.75rem",
-				boxOverPaneRules: [true, true, true],
+				faceMarkup:
+				{
+					hidden: "true",
+					className:
+						"flex items-center gap-2.5 ps-3.5 pe-[calc(var(--cds-h-control)+--spacing(2))] text-body text-secondary",
+					icon: "Icon",
+					label: "truncate",
+				},
+				boxStates:
+				{
+					idleBox:
+					{
+						marks: ["rests", "idle"],
+						face: "Ask Claude",
+					},
+					afterStop:
+					{
+						marks: ["rests", "idle"],
+						face: "Ask Claude",
+					},
+					opened:
+					{
+						marks: [],
+						face: undefined,
+						focused: true,
+					},
+					inMenu:
+					{
+						marks: [],
+						face: undefined,
+					},
+					heldBox:
+					{
+						marks: ["holds"],
+						face: undefined,
+					},
+					emptied:
+					{
+						marks: ["rests", "idle"],
+						face: "Ask Claude",
+					},
+					busyBox:
+					{
+						marks: ["rests", "idle"],
+						face: "Working…",
+						mark: "WorkingMark",
+					},
+					cardBox:
+					{
+						marks: [],
+						face: undefined,
+					},
+				},
+				boxOverPaneRules: Array.from(
+					{
+						length: 15,
+					},
+					() => true,
+				),
 				docked:
 				{
 					same: true,

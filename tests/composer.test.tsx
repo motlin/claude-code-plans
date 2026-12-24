@@ -484,7 +484,7 @@ describe("Composer", () =>
 			},
 		).toStrictEqual(
 			{
-				maxHeight: "min(24rem, 40svh)",
+				maxHeight: "min(24rem, var(--box-text-cap, 40svh))",
 				minHeight: "28px",
 				rows: "1",
 			},

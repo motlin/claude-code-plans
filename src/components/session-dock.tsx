@@ -212,7 +212,12 @@ export function SessionDock({
 	// Upstream's chat column wraps the dock so a dock taller than its room scrolls instead of hiding the prompt.
 	return (
 		<div ref={dockRef} className={SESSION_DOCK_OVERFLOW_CLASS}>
-			<div ref={pinPromptInView} data-epitaxy-chat-column="" className={SESSION_DOCK_COLUMN_CLASS}>
+			<div
+				ref={pinPromptInView}
+				data-epitaxy-chat-column=""
+				data-box-column=""
+				className={SESSION_DOCK_COLUMN_CLASS}
+			>
 				{pill}
 				{children}
 			</div>

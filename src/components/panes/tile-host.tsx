@@ -11,7 +11,9 @@ import
 	useRef,
 	useState,
 	type CSSProperties,
+	type FocusEvent as ReactFocusEvent,
 	type KeyboardEvent as ReactKeyboardEvent,
+	type MouseEvent as ReactMouseEvent,
 	type PointerEvent as ReactPointerEvent,
 	type ReactNode,
 	type RefObject,
@@ -111,6 +113,8 @@ import
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
 import {Tooltip} from "../ui/tooltip";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
+import {FloatingBoxState} from "./floating-box-state";
+import {type FloatingBoxView, MessageBoxOverlay} from "./message-box-overlay";
 import {PaneLayoutPopover} from "./pane-layout-popover";
 import
 {
@@ -1782,11 +1786,7 @@ function TileSlot({
 						data-floats=""
 						className="epitaxy-chat-panel @container/tile-slot flex max-h-3/5 min-h-0 flex-col justify-end empty:hidden print:hidden box-over-pane pointer-events-none absolute inset-x-0 bottom-0"
 					>
-						<div
-							ref={host.messageBox.overlayRef}
-							data-box-over=""
-							className="pointer-events-auto contents"
-						/>
+						<MessageBoxOverlay dock={host.messageBox} />
 					</div>
 				</div>
 			)}
@@ -1920,11 +1920,78 @@ class MessageBoxDock
 	readonly hosts: TileContentHosts;
 	private home: Element | null = null;
 	private overlay: Element | null = null;
+	private floating: FloatingBoxState | null = null;
+	private view: FloatingBoxView =
+	{
+		phase: "rests",
+		busy: false,
+	};
+	private onView: ((view: FloatingBoxView) => void) | null = null;
 
 	constructor(doc: Document)
 	{
 		this.hosts = new TileContentHosts(doc);
 	}
+
+	readonly float = (onView: (view: FloatingBoxView) => void) =>
+	{
+		this.onView = onView;
+		const floating = new FloatingBoxState(this.host(), (phase) =>
+		{
+			this.show(
+				{
+					...this.view,
+					phase,
+				},
+			);
+		});
+		this.floating = floating;
+		onView(this.view);
+		return () =>
+		{
+			floating.dispose();
+			this.floating = null;
+			this.onView = null;
+		};
+	};
+
+	setBusy(busy: boolean): void
+	{
+		this.show(
+			{
+				...this.view,
+				busy,
+			},
+		);
+	}
+
+	private show(view: FloatingBoxView): void
+	{
+		if (view.phase === this.view.phase && view.busy === this.view.busy) return;
+		this.view = view;
+		this.onView?.(view);
+	}
+
+	/** Upstream's box handlers, on React's tree so that menus the composer portals to the body count as inside. */
+	readonly insideHandlers =
+	{
+		onPointerDownCapture: (event: ReactPointerEvent) =>
+		{
+			this.floating?.pointerDown(event.nativeEvent);
+		},
+		onFocusCapture: (event: ReactFocusEvent) =>
+		{
+			this.floating?.focus(event.nativeEvent);
+		},
+		onClickCapture: (event: ReactMouseEvent) =>
+		{
+			this.floating?.click(event.nativeEvent);
+		},
+		onBlurCapture: (event: ReactFocusEvent) =>
+		{
+			this.floating?.blur(event.nativeEvent);
+		},
+	};
 
 	host(): HTMLDivElement
 	{
@@ -1963,14 +2030,23 @@ class MessageBoxDock
 const MessageBoxContext = createContext<MessageBoxDock | null>(null);
 
 /** Upstream `data-moving-message-box`: wraps the composer so it floats over an expanded pane; inline outside a host. */
-export function MovingMessageBox({children}: {children: ReactNode}): ReactNode
+export function MovingMessageBox({busy = false, children}: {busy?: boolean; children: ReactNode}): ReactNode
 {
 	const dock = useContext(MessageBoxContext);
+	useLayoutEffect(() =>
+	{
+		dock?.setBusy(busy);
+	}, [dock, busy]);
 	if (dock === null) return children;
 	return (
 		<>
 			<div ref={dock.homeRef} style={CONTENTS_STYLE} data-moving-message-box="" />
-			{createPortal(children, dock.host())}
+			{createPortal(
+				<div style={CONTENTS_STYLE} {...dock.insideHandlers}>
+					{children}
+				</div>,
+				dock.host(),
+			)}
 		</>
 	);
 }
