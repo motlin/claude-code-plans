@@ -111,12 +111,23 @@ describe("sidebar group header flat-look CSS", () =>
 		);
 	});
 
-	it("parks the collapsed badge at the row end on a fine pointer and hides it while Group and sort or a trailing control shows", () =>
+	it("parks the collapsed badge at the row end on a fine pointer and hides all but the failed mark while Group and sort or a trailing control shows", () =>
 	{
 		const toggleBadge = "h3 > [data-group-toggle] > [data-group-badge]";
 		const isolation = `${BADGE_LABEL} h3 > [data-group-toggle]:has(> [data-group-badge]:not(:empty))`;
 		const park = `${BADGE_LABEL} ${toggleBadge}`;
-		const hidden = `${FLAT} [data-group-key][data-hover-within] [data-sidebar-group-label]:not([data-group-key]:not([data-hover-within]) [data-sidebar-group-label]):has(> [data-header-controls]) ${toggleBadge}, ${BADGE_LABEL}:has(:focus-visible) ${toggleBadge}, ${BADGE_LABEL}:has([data-popup-open]:not([data-held])) ${toggleBadge}, ${LABEL}:has(> [data-header-controls] > :not([data-header-reveal]):focus-within) ${toggleBadge}`;
+		/** The four header states that show Group and sort or a trailing control, each ending at `badge`. */
+		const shownControls = (badge: string): string =>
+			[
+				`${FLAT} [data-group-key][data-hover-within] [data-sidebar-group-label]:not([data-group-key]:not([data-hover-within]) [data-sidebar-group-label]):has(> [data-header-controls])`,
+				`${BADGE_LABEL}:has(:focus-visible)`,
+				`${BADGE_LABEL}:has([data-popup-open]:not([data-held]))`,
+				`${LABEL}:has(> [data-header-controls] > :not([data-header-reveal]):focus-within)`,
+			]
+				.map((label) => `${label} ${badge}`)
+				.join(", ");
+		const hidden = shownControls(`${toggleBadge}:not(:has(> [data-names-failed]))`);
+		const failed = shownControls(`${toggleBadge}:has(> [data-names-failed])`);
 		const fine = ["@media (hover: hover) and (pointer: fine)"];
 		expect(
 			{
@@ -124,13 +135,19 @@ describe("sidebar group header flat-look CSS", () =>
 					`${isolation} { isolation: auto; position: static; }`,
 					`${park} { width: var(--sb-row-ctl); height: var(--sb-row-h); pointer-events: none; margin-block: 0; position: absolute; inset-block: auto 0; inset-inline-end: var(--sb-row-ctl-inset, calc((var(--sb-row-h) - var(--sb-row-ctl)) / 2)); }`,
 					`${hidden} { opacity: 0; }`,
+					`${failed} { width: calc(var(--spacing) * 6); height: calc(var(--spacing) * 6); margin-block: calc(var(--spacing) * -1); pointer-events: inherit; position: static; }`,
 				]),
-				media: [enclosingAtRules(isolation), enclosingAtRules(park), enclosingAtRules(hidden)],
+				media: [
+					enclosingAtRules(isolation),
+					enclosingAtRules(park),
+					enclosingAtRules(hidden),
+					enclosingAtRules(failed),
+				],
 			},
 		).toStrictEqual(
 			{
 				missing: [],
-				media: [fine, fine, fine],
+				media: [fine, fine, fine, fine],
 			},
 		);
 	});

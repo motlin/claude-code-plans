@@ -7063,24 +7063,57 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 		)
 		h3
 		> [data-group-toggle]
-		> [data-group-badge],
+		> [data-group-badge]:not(:has(> [data-names-failed])),
 	[data-hub-rail]
 		[data-sidebar-group-label]:has(> [data-header-controls]):has(:focus-visible)
 		h3
 		> [data-group-toggle]
-		> [data-group-badge],
+		> [data-group-badge]:not(:has(> [data-names-failed])),
 	[data-hub-rail]
 		[data-sidebar-group-label]:has(> [data-header-controls]):has([data-popup-open]:not([data-held]))
 		h3
 		> [data-group-toggle]
-		> [data-group-badge],
+		> [data-group-badge]:not(:has(> [data-names-failed])),
 	[data-hub-rail]
 		[data-sidebar-group-label]:has(> [data-header-controls] > :not([data-header-reveal]):focus-within)
 		h3
 		> [data-group-toggle]
-		> [data-group-badge]
+		> [data-group-badge]:not(:has(> [data-names-failed]))
 	{
 		opacity: 0;
+	}
+
+	/* Upstream shared-styles-C86PuBNN `[data-group-badge]:has(>[data-names-failed])`: in the states that fade every
+	   other badge, the failed mark stays beside the caret as an inline 24px box that takes the pointer for its tooltip. */
+	[data-hub-rail]
+		[data-group-key][data-hover-within]
+		[data-sidebar-group-label]:not([data-group-key]:not([data-hover-within]) [data-sidebar-group-label]):has(
+			> [data-header-controls]
+		)
+		h3
+		> [data-group-toggle]
+		> [data-group-badge]:has(> [data-names-failed]),
+	[data-hub-rail]
+		[data-sidebar-group-label]:has(> [data-header-controls]):has(:focus-visible)
+		h3
+		> [data-group-toggle]
+		> [data-group-badge]:has(> [data-names-failed]),
+	[data-hub-rail]
+		[data-sidebar-group-label]:has(> [data-header-controls]):has([data-popup-open]:not([data-held]))
+		h3
+		> [data-group-toggle]
+		> [data-group-badge]:has(> [data-names-failed]),
+	[data-hub-rail]
+		[data-sidebar-group-label]:has(> [data-header-controls] > :not([data-header-reveal]):focus-within)
+		h3
+		> [data-group-toggle]
+		> [data-group-badge]:has(> [data-names-failed])
+	{
+		width: calc(var(--spacing) * 6);
+		height: calc(var(--spacing) * 6);
+		margin-block: calc(var(--spacing) * -1);
+		pointer-events: inherit;
+		position: static;
 	}
 }
 
