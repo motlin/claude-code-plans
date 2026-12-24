@@ -31,7 +31,9 @@ function recentSession(
 		unseen: boolean;
 		unseenError: true;
 		archived: boolean;
+		mtime: string;
 		gitBranch: string;
+		recap: string;
 		pr:
 		{
 			number: number;
@@ -626,7 +628,14 @@ describe("⌘K palette live search", () =>
 	{
 		const {dialog} = await openPalette([
 			recentSession("s-wait", "Waiting 0", "blocked"),
-			recentSession("s-run", "Waiting run", "working"),
+			recentSession(
+				"s-run",
+				"Waiting run",
+				"working",
+				{
+					mtime: new Date(Date.now() - 1000).toISOString(),
+				},
+			),
 			recentSession(
 				"s-branch",
 				"Unrelated branch title",
@@ -646,6 +655,14 @@ describe("⌘K palette live search", () =>
 						url: "https://github.com/example/project-a/pull/1657",
 						repository: "example/project-a",
 					},
+				},
+			),
+			recentSession(
+				"s-recap",
+				"Unrelated recap title",
+				"done",
+				{
+					recap: "Fixed the waiting indicator",
 				},
 			),
 		]);
@@ -725,7 +742,7 @@ describe("⌘K palette live search", () =>
 			},
 		);
 
-		// A branch or PR number finds its session before any server row arrives.
+		// A branch or PR number finds its session before any server row arrives, and a recap or typo match lists last.
 		const labelsFor = (query: string) =>
 		{
 			type(dialog, query);
@@ -735,11 +752,15 @@ describe("⌘K palette live search", () =>
 			{
 				branch: labelsFor("dup-mod"),
 				prNumber: labelsFor("#1657"),
+				recap: labelsFor("waiting"),
+				typo: labelsFor("wating 0"),
 			},
 		).toStrictEqual(
 			{
 				branch: ["Unrelated branch title"],
 				prNumber: ["Unrelated PR title"],
+				recap: ["Waiting 0", "Waiting run", "Unrelated recap title"],
+				typo: ["Waiting 0"],
 			},
 		);
 	});

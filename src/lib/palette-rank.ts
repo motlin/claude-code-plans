@@ -5,7 +5,8 @@ export const PALETTE_MAX_ORGANIC_ITEMS = 7;
 /** Upstream's `$d`: the cap for each of local and fetched rows under a filter predicate. */
 export const PALETTE_FILTERED_MAX_ITEMS = 25;
 
-export type PaletteRank = 0 | 1 | 2;
+/** Upstream's ranks: 0-2 from `paletteRank`, 3 for a fuzzy-only session row. */
+export type PaletteRank = 0 | 1 | 2 | 3;
 
 /** Upstream's `xd`: split on non letters/digits, else the whole query as one token. */
 export function paletteTokens(query: string): string[]
@@ -52,7 +53,7 @@ export function paletteWeaker(
 ): boolean
 {
 	if (rank === 0) return label.trim().toLowerCase() !== query.trim().toLowerCase();
-	if (rank === 2) return false;
+	if (rank !== 1) return false;
 	const text = prNumber !== undefined && tokens.includes(String(prNumber)) ? `${label} pr ${prNumber}` : label;
 	const normalized = text.toLowerCase();
 	return !tokens.every((token) =>
@@ -121,7 +122,7 @@ export function matchPaletteSession(
 			};
 }
 
-/** Upstream's `B` order: rank-0 actions, rank-0 rows, rank-1 actions, rank-1 rows, rank-2 actions, rank-2 rows. */
+/** Upstream's `B` order: rank-0 actions, rank-0 rows, rank-1 actions, rank-1 rows, rank-2 actions, rank-2 rows, fuzzy rows. */
 export function interleaveByRank<
 	A extends
 	{
@@ -133,7 +134,7 @@ export function interleaveByRank<
 	},
 >(actions: readonly A[], rows: readonly R[]): (A | R)[]
 {
-	const ranks: PaletteRank[] = [0, 1, 2];
+	const ranks: PaletteRank[] = [0, 1, 2, 3];
 	return ranks.flatMap((rank) => [
 		...actions.filter((action) => action.rank === rank),
 		...rows.filter((row) => row.rank === rank),

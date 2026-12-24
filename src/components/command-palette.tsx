@@ -207,6 +207,7 @@ import
 	paletteWeaker,
 	type PaletteRank,
 } from "../lib/palette-rank";
+import {matchLooseSessions} from "../lib/palette-session-fuzzy";
 import {phraseMatches, relativeBucket, titleMatches, type Snippet, type TextMatch} from "../lib/search-text";
 import {createSessionCommands} from "../lib/session-commands";
 import {PANE_PALETTE_COMMANDS, type PanePaletteCommandId, panePaletteActions} from "../lib/palette-pane-commands";
@@ -357,7 +358,7 @@ const KEEPS_SERVER_MATCHES =
 	file: true,
 } as const satisfies Record<UnifiedSearchItem["kind"], boolean>;
 
-/** One typed-search row: an instant title, PR, folder or branch match over recents, or a server hit. */
+/** One typed-search row: an instant title, PR, folder, branch or fuzzy match over recents, or a server hit. */
 interface SearchRow
 {
 	kind: SearchKind;
@@ -374,6 +375,8 @@ interface SearchRow
 	prNumber?: number;
 	/** The folder or branch that matched when the title did not (upstream `foundBy`). */
 	foundBy?: string;
+	/** Only the fuzzy pass matched, so the row sorts after every literal row (upstream `fuzzy`). */
+	fuzzy?: true;
 	href: string | undefined;
 	/** Replaces the relative-time meta, e.g. a routine's next run. */
 	meta?: string;
@@ -449,10 +452,18 @@ function labelMatches(title: string, query: string): TextMatch[]
 function instantRows(sessions: readonly SessionListItem[], query: string, markOf: MarkOf): SearchRow[]
 {
 	const queryTokens = paletteTokens(query);
+	const loose = new Set(matchLooseSessions(sessions, query));
 	const rows: SearchRow[] = [];
 	for (const session of sessions)
 	{
-		const match = matchPaletteSession(session, queryTokens);
+		const match =
+			matchPaletteSession(session, queryTokens) ??
+			(loose.has(session)
+				?
+					{
+						fuzzy: true as const,
+					}
+				: null);
 		if (match !== null)
 		{
 			rows.push(
@@ -3164,7 +3175,7 @@ function PalettePopup({
 		],
 		tokens.text,
 	);
-	// Upstream's `B`: actions and title rows interleave by rank bucket (0 prefix, 1 all tokens, 2 other).
+	// Upstream's `B`: actions and title rows interleave by rank bucket (0 prefix, 1 all tokens, 2 other, 3 fuzzy session).
 	// Upstream's untitled `{id:"actions"}` group only appears when actionsInResults or server search is off,
 	// which never happens in the local palette, so there is no split actions group here.
 	const queryTokens = paletteTokens(tokens.text);
@@ -3174,7 +3185,7 @@ function PalettePopup({
 	const orderedInstant = instant
 		.map((row) =>
 		{
-			const rank = rankOf(row.title, row.prNumber);
+			const rank = row.fuzzy === true ? 3 : rankOf(row.title, row.prNumber);
 			return {
 				row,
 				rank,

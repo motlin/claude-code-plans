@@ -9,6 +9,7 @@ import
 	paletteTokens,
 	paletteWeaker,
 } from "../src/lib/palette-rank";
+import {matchLooseSessions} from "../src/lib/palette-session-fuzzy";
 
 describe("paletteTokens", () =>
 {
@@ -165,6 +166,53 @@ describe("matchPaletteSession", () =>
 	});
 });
 
+describe("matchLooseSessions", () =>
+{
+	it("finds typos and recap text, tightens short queries, and requires the query's digits", () =>
+	{
+		const sessions = [
+			{
+				id: "title",
+				title: "Fix shortcuts",
+				projectName: "klass",
+			},
+			{
+				id: "recap",
+				title: "Unrelated",
+				projectName: "example",
+				gitBranch: "dup-mod-single-error",
+				recap: "Rewrote the telemetry exporter",
+				pr:
+				{
+					number: 1657,
+				},
+			},
+		];
+		const loose = (query: string) => matchLooseSessions(sessions, query).map((session) => session.id);
+		expect(
+			{
+				typo: loose("shortcts"),
+				recap: loose("telemetry"),
+				branchTypo: loose("dup-mod-singel"),
+				shortTypo: loose("fxx"),
+				prNumber: loose("1657"),
+				otherPrNumber: loose("1658"),
+				nothing: loose("zzzzqqqq"),
+			},
+		).toStrictEqual(
+			{
+				typo: ["title"],
+				recap: ["recap"],
+				branchTypo: ["recap"],
+				shortTypo: [],
+				prNumber: ["recap"],
+				otherPrNumber: [],
+				nothing: [],
+			},
+		);
+	});
+});
+
 describe("interleaveByRank", () =>
 {
 	it("orders actions before rows within each rank, keeping incoming order", () =>
@@ -191,6 +239,10 @@ describe("interleaveByRank", () =>
 				],
 				[
 					{
+						id: "r3",
+						rank: 3,
+					},
+					{
 						id: "r1",
 						rank: 1,
 					},
@@ -204,7 +256,7 @@ describe("interleaveByRank", () =>
 					},
 				],
 			).map((item) => item.id),
-		).toStrictEqual(["a0", "a0b", "r0", "a1", "r1", "a2", "r2"]);
+		).toStrictEqual(["a0", "a0b", "r0", "a1", "r1", "a2", "r2", "r3"]);
 	});
 });
 
