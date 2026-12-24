@@ -32,6 +32,7 @@ import
 	EMPTY_LIST_GROUP_LABELS,
 	nextPageCanHoldVisibleRows,
 	PINNED_GROUP_KEY,
+	RECENTS_GROUP_KEY,
 	projectOrderKey,
 	type ManualSectionGroups,
 	type RevealedRows,
@@ -448,7 +449,7 @@ export function SessionGroups({
 			<RecentsPlaceholder
 				groupBy={prefs.groupBy}
 				filterSlot={filterSlot}
-				collapsed={collapsedSet.has("recents")}
+				collapsed={collapsedSet.has(RECENTS_GROUP_KEY)}
 				described={settings.sessionListPrefs.showMetadata}
 			/>
 		);

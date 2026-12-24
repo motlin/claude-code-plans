@@ -37,7 +37,7 @@ import
 	markPendingLaunchStarted,
 	settlePendingLaunch,
 } from "../src/lib/pending-launch-store";
-import {PIN_STORAGE_KEY} from "../src/lib/pin-store";
+import {PIN_STORAGE_KEY, writePinState} from "../src/lib/pin-store";
 import {assign, createGroup} from "../src/lib/session-group-store";
 import {readProjectOrder} from "../src/lib/project-order-store";
 import {readFileSync} from "node:fs";
@@ -751,7 +751,8 @@ describe("sidebar SessionGroups", () =>
 	});
 
 	// Upstream `SH`/`sP`: a collapsed header is `data-rowless` and carries `[data-group-badge]` with the most urgent hidden state.
-	it("badges a collapsed header with its hidden rows' most urgent state, naming failed sessions, and marks it rowless", async () =>
+	// Upstream `tF`: a Status or Date bucket (`onlyBlocked`) marks only awaiting rows, and no header marks running ones.
+	it("badges a collapsed section with its hidden rows' most urgent state, naming failed sessions, and a Status bucket only when awaiting", async () =>
 	{
 		const failed = (id: string, title: string, minutesAgo: number, titleIsStandIn = false) => (
 		{
@@ -774,6 +775,14 @@ describe("sidebar SessionGroups", () =>
 			],
 			untitled: [failed("untitled-1", "folder-b", 14, true), failed("untitled-2", "folder-c", 15, true)],
 			awaiting: [failed("awaiting-1", "Fix login", 16), session("awaiting-2", "Blocked one", "blocked", 17)],
+			unread: [
+				{
+					...session("unread-1", "Section unread", "done", 18),
+					unseen: true,
+				},
+				session("unread-2", "Section working beside unread", "working", 19),
+			],
+			running: [session("running-1", "Section working", "working", 20)],
 		};
 		for (const [name, members] of Object.entries(sections))
 		{
@@ -789,7 +798,26 @@ describe("sidebar SessionGroups", () =>
 			},
 			session("d3", "Done read too", "done", 7),
 			session("w1", "Working one", "working", 1),
+			failed("f1", "Fix build", 8),
+			session("p1", "Pinned working", "working", 2),
+			{
+				...session("p2", "Pinned unread", "done", 9),
+				unseen: true,
+			},
 		];
+		const pin = (...pinnedIds: string[]) =>
+		{
+			act(() =>
+			{
+				writePinState(
+					{
+						pinnedIds,
+						pinnedOrder: pinnedIds,
+					},
+				);
+			});
+		};
+		pin("p1");
 		__unreadStoreTesting.reset();
 		syncUnseenFromSummaries(
 			rows.map(({id, unseen}) => (
@@ -798,7 +826,7 @@ describe("sidebar SessionGroups", () =>
 				unseen,
 			})),
 		);
-		const {container} = await renderGroups(rows);
+		const {container, setPrefs} = await renderGroups(rows);
 		const header = (key: string) =>
 		{
 			const label = container.querySelector(`[data-group-key="${key}"] > [data-sidebar-group-label]`);
@@ -829,44 +857,42 @@ describe("sidebar SessionGroups", () =>
 			},
 		);
 
-		fireEvent.click(
-			within(header("state-done")).getByRole(
-				"button",
-				{
-					name: /^Idle/,
-				},
-			),
-		);
-		fireEvent.click(
-			within(header("state-working")).getByRole(
-				"button",
-				{
-					name: /^Working/,
-				},
-			),
-		);
+		const collapse = (key: string) =>
+		{
+			fireEvent.click(header(key).querySelector("[data-group-toggle]")!);
+			return snapshot(key);
+		};
+		const unbadged =
+		{
+			rowless: "",
+			rowlessGap: true,
+			badgeClass: null,
+			badge: [],
+		};
+		const badged = (label: string) => (
+		{
+			...unbadged,
+			badgeClass: "-my-1 ms-auto flex size-6 shrink-0 items-center justify-center",
+			badge: [label],
+		});
+		const pinnedRunning = collapse("pinned");
+		pin("p1", "p2");
 
 		expect(
 			{
-				done: snapshot("state-done"),
-				working: snapshot("state-working"),
+				unread: collapse("state-done"),
+				running: collapse("state-working"),
+				failed: collapse("state-blocked"),
+				pinnedRunning,
+				pinnedUnread: snapshot("pinned"),
 			},
-		).toEqual(
+		).toStrictEqual(
 			{
-				done:
-				{
-					rowless: "",
-					rowlessGap: true,
-					badgeClass: "-my-1 ms-auto flex size-6 shrink-0 items-center justify-center",
-					badge: ["Unread response"],
-				},
-				working:
-				{
-					rowless: "",
-					rowlessGap: true,
-					badgeClass: "-my-1 ms-auto flex size-6 shrink-0 items-center justify-center",
-					badge: ["Running"],
-				},
+				unread: unbadged,
+				running: unbadged,
+				failed: unbadged,
+				pinnedRunning: unbadged,
+				pinnedUnread: badged("Unread response"),
 			},
 		);
 
@@ -906,6 +932,20 @@ describe("sidebar SessionGroups", () =>
 					direct: false,
 					class: "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center",
 					label: "Awaiting input",
+				},
+				unread:
+				{
+					names: null,
+					direct: false,
+					class: "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center",
+					label: "Unread response",
+				},
+				running:
+				{
+					names: null,
+					direct: undefined,
+					class: undefined,
+					label: undefined,
 				},
 			},
 		);
@@ -960,6 +1000,14 @@ describe("sidebar SessionGroups", () =>
 			[["“Fix login” failed", "left: 11px; top: 22px; width: 24px; height: 24px;"], null],
 			[null, null],
 		]);
+
+		setPrefs(
+			{
+				...DEFAULT_SESSION_LIST_PREFS,
+				groupBy: "none",
+			},
+		);
+		expect(collapse("recents")).toStrictEqual(badged("“Fix build” failed"));
 	});
 
 	it("marks a section data-hover-within while any of its rows is hovered, one section at a time, even with fizzy-lake parts off", async () =>
@@ -2693,7 +2741,7 @@ describe("sidebar SessionGroups", () =>
 					mark: "Something went wrong",
 					attention: null,
 				},
-				badge: ["“Failed one” failed"],
+				badge: [],
 				acked:
 				{
 					blocked: [],

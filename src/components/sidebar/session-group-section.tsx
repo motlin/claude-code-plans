@@ -43,6 +43,8 @@ import
 	customGroupIdOfKey,
 	customGroupLaunchTarget,
 	isProjectGroupKey,
+	PINNED_GROUP_KEY,
+	RECENTS_GROUP_KEY,
 	type SessionGroup,
 	type SessionListPrefs,
 	truncates,
@@ -216,11 +218,21 @@ function sectionNewSessionButton(
 }
 
 /**
- * Collapsed-header badge precedence, most urgent first: needs input, its error, unread, running.
- * Mirrors upstream's sU priorities (awaiting 0, error 1, ready 2, running 3), so an error only wins when no
- * hidden row is awaiting.
+ * Collapsed-header badge precedence for a manual section, Pinned and None's Recents, most urgent first.
+ * Upstream `il` always takes awaiting and error (`SG`) and takes ready with `keepUnread`; no header passes
+ * `keepWorking`, so a hidden running row never marks one.
  */
-const BADGE_KIND_RANK: readonly SessionStateKind[] = ["awaiting", "error", "ready", "running"];
+const BADGE_KIND_RANK: readonly SessionStateKind[] = ["awaiting", "error", "ready"];
+
+/** Every other header (Status, Date and Project) marks only awaiting rows (upstream `tF` `onlyBlocked:!O`). */
+const BUCKET_BADGE_KIND_RANK: readonly SessionStateKind[] = ["awaiting"];
+
+function badgeKindRank(groupKey: string): readonly SessionStateKind[]
+{
+	return customGroupIdOfKey(groupKey) !== null || groupKey === PINNED_GROUP_KEY || groupKey === RECENTS_GROUP_KEY
+		? BADGE_KIND_RANK
+		: BUCKET_BADGE_KIND_RANK;
+}
 
 /** The state a row's own icon shows. */
 function rowStateKind({session}: SidebarSessionRow, showPrStatus: boolean): SessionStateKind
@@ -239,7 +251,7 @@ function rowStateKind({session}: SidebarSessionRow, showPrStatus: boolean): Sess
 
 /**
  * The most urgent status among a collapsed section's hidden rows (nested family members included,
- * the open rows it still shows left out), or null when every hidden row is settled and read. An error
+ * the open rows it still shows left out), or null when none has a kind its header marks. An error
  * comes with the failed rows' titles in row order, null for an untitled one (upstream `iL`/`uX`).
  * Re-derived when the unread store changes.
  */
@@ -258,14 +270,15 @@ function useCollapsedBadge(
 	const getSnapshot = useCallback((): SessionStateKind | null =>
 	{
 		if (!collapsed) return null;
-		let best: number = BADGE_KIND_RANK.length;
+		const kinds = badgeKindRank(group.key);
+		let best: number = kinds.length;
 		for (const row of allRows(group))
 		{
 			if (openKeys.includes(row.sessionId)) continue;
-			const rank = BADGE_KIND_RANK.indexOf(rowStateKind(row, showPrStatus));
+			const rank = kinds.indexOf(rowStateKind(row, showPrStatus));
 			if (rank !== -1 && rank < best) best = rank;
 		}
-		return BADGE_KIND_RANK[best] ?? null;
+		return kinds[best] ?? null;
 	}, [collapsed, group, openKeys, showPrStatus]);
 	const kind = useSyncExternalStore(subscribeUnseenWork, getSnapshot, getSnapshot);
 	const failedTitles =

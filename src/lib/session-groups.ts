@@ -251,6 +251,9 @@ export function sessionRowComparator(sortBy: SessionSortBy, direction: SessionSo
 
 export const PINNED_GROUP_KEY = "pinned";
 
+/** None grouping's single section. */
+export const RECENTS_GROUP_KEY = "recents";
+
 /**
  * The sidebar Pinned section as a group: 20 slots, plus 20 per revealed Show more page. A pinned
  * family head's `nested` rows ride on its slot, as upstream's `Ag(slots, 20, …, {heldBy})`.
@@ -567,7 +570,7 @@ function groupResolved<Row extends SessionGroupRow>(
 		case "project":
 			return buildProjectGroups(rows, visible, prefs.showEmptyGroups, nested, revealed, projectOrder);
 		case "none":
-			return visible.length === 0 ? [] : [group("recents", "Recents", visible, revealed, nested)];
+			return visible.length === 0 ? [] : [group(RECENTS_GROUP_KEY, "Recents", visible, revealed, nested)];
 		default:
 			return assertNever(prefs.groupBy);
 	}
