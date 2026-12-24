@@ -80,9 +80,9 @@ function newestFailedSession(
 	for (const session of sessions)
 	{
 		if (session.project !== projectId || session.archived || session.erroredAt === undefined) continue;
-		// Upstream's folder scan (`gge`) skips a failed session whose trimmed title is blank.
+		// Upstream's folder scan (`gge`) skips a failed session whose trimmed title is blank; a stand-in is a blank title here.
 		const title = session.title.trim();
-		if (title === "") continue;
+		if (session.titleIsStandIn === true || title === "") continue;
 		const failedAt = Date.parse(session.erroredAt);
 		if (failed === null || failedAt > failed.failedAt)
 		{

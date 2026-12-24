@@ -515,7 +515,7 @@ describe("useHomeNextSteps", () =>
 			});
 		});
 
-		it("skips an errored session with a blank title, like upstream's folder scan", async () =>
+		it("skips an errored session with a blank or stand-in title, like upstream's folder scan", async () =>
 		{
 			vi.stubGlobal(
 				"fetch",
@@ -532,14 +532,24 @@ describe("useHomeNextSteps", () =>
 			);
 			const describeWithSubject = (candidate: NextStepCandidate) =>
 				`${candidate.id} ${candidate.subject} ${candidate.title} · ${candidate.detail}`;
+			const untitled = [
+				{
+					...errored("blank", "1999-12-31T00:00:02.000Z"),
+					title: "  ",
+				},
+				{
+					...errored("folder-stand-in", "1999-12-31T00:00:03.000Z"),
+					title: "example-repo",
+					titleIsStandIn: true as const,
+				},
+				{
+					...errored("untitled-stand-in", "1999-12-31T00:00:04.000Z"),
+					title: "Untitled",
+					titleIsStandIn: true as const,
+				},
+			];
 			const frames = await renderHook(
-				erroredClient([
-					errored("older", "1999-12-31T00:00:01.000Z"),
-					{
-						...errored("blank", "1999-12-31T00:00:02.000Z"),
-						title: "  ",
-					},
-				]),
+				erroredClient([errored("older", "1999-12-31T00:00:01.000Z"), ...untitled]),
 				describeWithSubject,
 			);
 			await waitFor(() =>
@@ -547,18 +557,10 @@ describe("useHomeNextSteps", () =>
 				expect(frames.at(-1)).toStrictEqual(["resume-session older Title older · Hit an error"]);
 			});
 			cleanup();
-			const blankOnly = await renderHook(
-				erroredClient([
-					{
-						...errored("blank", "1999-12-31T00:00:02.000Z"),
-						title: "  ",
-					},
-				]),
-				describeWithSubject,
-			);
+			const untitledOnly = await renderHook(erroredClient(untitled), describeWithSubject);
 			await waitFor(() =>
 			{
-				expect(blankOnly.at(-1)).toStrictEqual([]);
+				expect(untitledOnly.at(-1)).toStrictEqual([]);
 			});
 		});
 
