@@ -16,10 +16,12 @@ import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
+import {RoutineListResponse, routinesQueryOptions} from "../src/lib/api/routines";
 import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions} from "../src/lib/api/sessions";
 import {PIN_STORAGE_KEY, readPinState} from "../src/lib/pin-store";
 import {DEFAULT_SESSION_LIST_PREFS} from "../src/lib/session-groups";
 import type {SessionBucket} from "../src/lib/session-state";
+import {setRoutinesSectionShown} from "../src/lib/sidebar-sections";
 import {DEFAULT_SIDEBAR_STATE, readSidebarState, SIDEBAR_STORAGE_KEY} from "../src/lib/sidebar-store";
 import {installLocalStorage} from "./fake-storage";
 import {rowTitle} from "./sidebar-row-title";
@@ -73,7 +75,33 @@ function seedPins(pinnedIds: string[], pinnedOrder: string[] = []): void
 	);
 }
 
-async function renderGroups(sessions: unknown[], activeItemId: string | null = null)
+function routine(toolUseId: string, sessionId: string, overrides: object = {})
+{
+	return {
+		toolUseId,
+		recordUuid: `record-${toolUseId}`,
+		kind: "cron",
+		routineId: `id-${toolUseId}`,
+		name: `Routine ${toolUseId}`,
+		schedule: "0 9 * * *",
+		humanSchedule: "Every day at 9:00 AM",
+		delaySeconds: null,
+		runOnceAt: null,
+		recurring: true,
+		durable: false,
+		prompt: `Prompt ${toolUseId}`,
+		createdAt: Date.UTC(2001, 0, 1),
+		deletedAt: null,
+		sessionId,
+		projectId: `-projects-${sessionId}`,
+		sessionTitle: null,
+		status: "active",
+		nextRunAt: Date.UTC(2099, 0, 1),
+		...overrides,
+	};
+}
+
+async function renderGroups(sessions: unknown[], activeItemId: string | null = null, routines: unknown[] = [])
 {
 	const queryClient = new QueryClient(
 		{
@@ -103,6 +131,7 @@ async function renderGroups(sessions: unknown[], activeItemId: string | null = n
 			pageParams: [null],
 		},
 	);
+	queryClient.setQueryData(routinesQueryOptions.queryKey, RoutineListResponse.parse(routines));
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
@@ -138,9 +167,16 @@ async function renderGroups(sessions: unknown[], activeItemId: string | null = n
 			component: () => null,
 		},
 	);
+	const sourceRoute = createRoute(
+		{
+			getParentRoute: () => rootRoute,
+			path: "/session/$id/source/$uuid",
+			component: () => null,
+		},
+	);
 	const router = createRouter(
 		{
-			routeTree: rootRoute.addChildren([homeRoute, sessionRoute]),
+			routeTree: rootRoute.addChildren([homeRoute, sessionRoute, sourceRoute]),
 			history: createMemoryHistory(
 				{
 					initialEntries: ["/"],
@@ -154,7 +190,10 @@ async function renderGroups(sessions: unknown[], activeItemId: string | null = n
 	{
 		expect(result.container.querySelector("[data-group-toggle]")).toBeTruthy();
 	});
-	return result;
+	return {
+		...result,
+		router,
+	};
 }
 
 function pinnedSessions(count: number)
@@ -832,5 +871,197 @@ describe("sidebar Pinned families", () =>
 				more: "Show 2 more in Pinned",
 			},
 		);
+	});
+});
+
+function scheduledSection(container: HTMLElement): HTMLElement | null
+{
+	return container.querySelector('[data-testid="sidebar-scheduled"]');
+}
+
+function scheduledToggle(container: HTMLElement): HTMLElement
+{
+	const toggle = scheduledSection(container)?.querySelector<HTMLElement>("[data-group-toggle]");
+	if (!toggle) throw new Error("no Scheduled toggle");
+	return toggle;
+}
+
+function scheduledRowNames(container: HTMLElement): (string | null)[]
+{
+	return [...(scheduledSection(container)?.querySelectorAll("a [data-row-label]") ?? [])].map(
+		(label) => label.textContent,
+	);
+}
+
+describe("sidebar Scheduled section", () =>
+{
+	it("lists the active routines between Pinned and Recents once shown, collapsed until its header is clicked", async () =>
+	{
+		const {container, router} = await renderGroups(FIXTURE, null, [
+			routine("cron", "w1"),
+			routine(
+				"done",
+				"d1",
+				{
+					status: "completed",
+					nextRunAt: null,
+				},
+			),
+		]);
+		const whileHidden = scheduledSection(container);
+
+		act(() =>
+		{
+			setRoutinesSectionShown(true);
+		});
+		const section = scheduledSection(container);
+		const collapsed =
+		{
+			className: section?.className,
+			tabSection: section?.hasAttribute("data-tab-section"),
+			label: section?.querySelector("[data-group-name]")?.textContent,
+			expanded: scheduledToggle(container).getAttribute("aria-expanded"),
+			rowless: section?.querySelector("[data-sidebar-group-label]")?.hasAttribute("data-rowless"),
+			rows: scheduledRowNames(container),
+			afterPinned: pinnedSection(container).nextElementSibling === section,
+		};
+
+		fireEvent.click(scheduledToggle(container));
+		const link = section?.querySelector("a");
+		const tail = section?.querySelector("[data-routine-schedule]");
+		const expanded =
+		{
+			expanded: scheduledToggle(container).getAttribute("aria-expanded"),
+			rows: scheduledRowNames(container),
+			href: link?.getAttribute("href"),
+			tail: tail?.textContent,
+			tailClass: tail?.className,
+			mark: section?.querySelector('[data-row-decoration] [role="img"]')?.getAttribute("aria-label"),
+		};
+		if (!link) throw new Error("no routine link");
+		fireEvent.click(link);
+		await waitFor(() =>
+		{
+			expect(router.state.location.pathname).toBe("/session/w1/source/record-cron");
+		});
+
+		expect(
+			{
+				whileHidden,
+				collapsed,
+				expanded,
+			},
+		).toStrictEqual(
+			{
+				whileHidden: null,
+				collapsed:
+				{
+					className: "group/section flex flex-col gap-px",
+					tabSection: true,
+					label: "Scheduled",
+					expanded: "false",
+					rowless: true,
+					rows: [],
+					afterPinned: true,
+				},
+				expanded:
+				{
+					expanded: "true",
+					rows: ["Routine cron Running"],
+					href: "/session/w1/source/record-cron",
+					tail: "Every day at 9:00 AM",
+					tailClass:
+						"pointer-events-none flex items-center gap-1.5 group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 group-data-[menu-open=true]:opacity-0",
+					mark: "Running",
+				},
+			},
+		);
+	});
+
+	it("renders nothing while shown with no active routines", async () =>
+	{
+		setRoutinesSectionShown(true);
+		const {container} = await renderGroups(FIXTURE, null, [
+			routine(
+				"done",
+				"d1",
+				{
+					status: "completed",
+					nextRunAt: null,
+				},
+			),
+		]);
+
+		expect(scheduledSection(container)).toBeNull();
+	});
+
+	it("keeps the open session's routines listed while collapsed, and pages the rest by 20", async () =>
+	{
+		setRoutinesSectionShown(true);
+		const {container} = await renderGroups(FIXTURE, "w1", [
+			routine("open", "w1"),
+			...Array.from(
+				{
+					length: 21,
+				},
+				(_, index) => routine(`other-${index}`, "gone"),
+			),
+		]);
+		const collapsed = scheduledRowNames(container);
+
+		fireEvent.click(scheduledToggle(container));
+		const firstPage = scheduledRowNames(container).length;
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Show 2 more in Scheduled",
+				},
+			),
+		);
+		const allRows = scheduledRowNames(container).length;
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Show less in Scheduled",
+				},
+			),
+		);
+
+		expect(
+			{
+				collapsed,
+				firstPage,
+				allRows,
+				afterShowLess: scheduledRowNames(container).length,
+			},
+		).toStrictEqual(
+			{
+				collapsed: ["Routine open Running"],
+				firstPage: 20,
+				allRows: 22,
+				afterShowLess: 20,
+			},
+		);
+	});
+
+	it("folds with Collapse all from another section's header menu", async () =>
+	{
+		setRoutinesSectionShown(true);
+		const {container} = await renderGroups(FIXTURE, null, [routine("cron", "w1")]);
+		fireEvent.click(scheduledToggle(container));
+
+		await openRowMenu("Working");
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Collapse all",
+				},
+			),
+		);
+
+		expect(scheduledToggle(container).getAttribute("aria-expanded")).toBe("false");
 	});
 });

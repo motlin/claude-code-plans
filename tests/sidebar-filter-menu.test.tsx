@@ -21,6 +21,7 @@ import {SidebarHiddenContext} from "../src/components/sidebar/sidebar-hidden";
 import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions} from "../src/lib/api/sessions";
 import {DEFAULT_SESSION_LIST_PREFS, type SessionListPrefs} from "../src/lib/session-groups";
 import type {SessionBucket} from "../src/lib/session-state";
+import {readSidebarSections} from "../src/lib/sidebar-sections";
 import {FizzyLakeContext, FIZZY_LAKE_PARTS, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {findTruncatingLabel, shiftLabelForActiveMatch} from "../src/lib/find-in-page/label-shift";
 import {installLocalStorage} from "./fake-storage";
@@ -513,6 +514,7 @@ describe("sidebar Group and sort menu", () =>
 		expect(menuOutline(show)).toEqual([
 			"Metadata",
 			"---",
+			"Scheduled",
 			"Empty groups",
 			"PR status",
 			"---",
@@ -528,6 +530,33 @@ describe("sidebar Group and sort menu", () =>
 			"30d",
 			"All",
 		]);
+
+		const scheduled = within(show).getByRole(
+			"menuitemcheckbox",
+			{
+				name: "Scheduled",
+			},
+		);
+		const before = scheduled.getAttribute("aria-checked");
+		fireEvent.click(scheduled);
+		await flush();
+		expect(
+			{
+				before,
+				after: scheduled.getAttribute("aria-checked"),
+				shown: readSidebarSections().map(({id, shown}) => [id, shown]),
+			},
+		).toStrictEqual(
+			{
+				before: "false",
+				after: "true",
+				shown: [
+					["pinned", true],
+					["routines", true],
+					["sessions", true],
+				],
+			},
+		);
 	});
 
 	it("leads Show with upstream's Metadata checkbox, off by default, and keeps the menu open when it persists turning it on", async () =>

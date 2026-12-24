@@ -189,7 +189,7 @@ export function customGroupLaunchTarget(
  * Every sidebar section shows this many rows, and each Show more click reveals this many more
  * (upstream `yi = t==="code" ? 20 : void 0`, 2026-11-06; it was 5 when grouped on 2026-11-04).
  */
-const GROUP_PAGE_SIZE = 20;
+export const GROUP_PAGE_SIZE = 20;
 
 /**
  * Pinned shows this many slots and each Show more reveals this many more (upstream
@@ -308,6 +308,35 @@ const NO_NESTED: ReadonlyMap<string, never[]> = new Map();
  * Upstream `tQ`'s truncation: the first `pageSize` rows plus the rows revealed past them, unless
  * that would hide a single row (`eb`), in which case every row shows.
  */
+export function truncateRows<Row>(
+	rows: Row[],
+	pageSize: number,
+	extraRevealed: number,
+):
+{
+	shown: Row[];
+	hidden: Row[];
+	/** How many hidden rows the next Show more reveals. */
+	revealCount: number;
+	canShowLess: boolean;
+}
+{
+	const shown = truncates(rows.length, pageSize, extraRevealed) ? rows.slice(0, pageSize + extraRevealed) : rows;
+	const hidden = rows.slice(shown.length);
+	return {
+		shown,
+		hidden,
+		revealCount:
+			hidden.length === 0
+				? 0
+				: truncates(rows.length, pageSize, extraRevealed + pageSize)
+					? pageSize
+					: hidden.length,
+		canShowLess: extraRevealed > 0 && hidden.length === 0 && truncates(rows.length, pageSize, 0),
+	};
+}
+
+/** One section's rows, truncated to its page, with the family rows under each. */
 function group<Row extends SessionGroupRow>(
 	key: string,
 	label: string,
@@ -318,7 +347,7 @@ function group<Row extends SessionGroupRow>(
 ): SessionGroup<Row>
 {
 	const extraRevealed = revealed[key] ?? 0;
-	const shown = truncates(rows.length, pageSize, extraRevealed) ? rows.slice(0, pageSize + extraRevealed) : rows;
+	const {shown, hidden, revealCount, canShowLess} = truncateRows(rows, pageSize, extraRevealed);
 	const nested = new Map<string, Row[]>();
 	const headOf = new Map<string, string>();
 	for (const row of rows)
@@ -332,20 +361,14 @@ function group<Row extends SessionGroupRow>(
 		const children = allNested.get(row.sessionId);
 		if (children !== undefined) nested.set(row.sessionId, children);
 	}
-	const hidden = rows.slice(shown.length);
 	return {
 		key,
 		label,
 		rows: shown,
 		hiddenCount: hidden.length,
-		revealCount:
-			hidden.length === 0
-				? 0
-				: truncates(rows.length, pageSize, extraRevealed + pageSize)
-					? pageSize
-					: hidden.length,
+		revealCount,
 		hiddenRows: hidden.flatMap((row) => [row, ...(allNested.get(row.sessionId) ?? [])]),
-		canShowLess: extraRevealed > 0 && hidden.length === 0 && truncates(rows.length, pageSize, 0),
+		canShowLess,
 		nested,
 		allNested,
 		pageSize,

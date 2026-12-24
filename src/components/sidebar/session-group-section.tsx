@@ -83,6 +83,7 @@ import {UNTITLED_SESSION_TITLE} from "../../lib/session-stand-in-title";
 import {useSidebarSelection} from "./selection-context";
 import {JumpHint} from "./jump-hint";
 import type {SidebarSessionRow} from "./sidebar-session-row";
+import {useOverflowAnnouncement} from "./use-overflow-announcement";
 import {useSectionHold} from "./use-section-hold";
 import {ROVING_ITEM_PROPS} from "./use-roving-focus";
 import {SessionTitleSkeleton} from "./session-title-skeleton";
@@ -97,7 +98,11 @@ function allRows(group: SessionGroup<SidebarSessionRow>): SidebarSessionRow[]
 }
 
 /** A section's rows, stacked with the row gap. */
-const ROWS_CLASS = "flex flex-col gap-[var(--sb-row-stack-gap)]";
+export const ROWS_CLASS = "flex flex-col gap-[var(--sb-row-stack-gap)]";
+
+/** A foldable section's heading row. */
+export const SECTION_LABEL_CLASS =
+	"group/labelrow df-label-inset rounded-[var(--sb-radius)] data-[drop-hot]:bg-[var(--sb-hover)] mb-[var(--sb-row-stack-gap)] flex mt-[var(--sb-group-band-mt)] h-[var(--sb-group-band-h)] w-full items-center gap-[var(--sb-row-gap)] pt-[var(--sb-group-pt)] pr-[var(--sb-row-ctl-inset)] pb-[var(--sb-group-label-pb)] text-[length:var(--sb-group-font)] leading-4 [--sb-heading-ink:var(--color-ink-muted)] hover:[--sb-heading-ink:var(--color-secondary)] text-[color:var(--sb-heading-ink)]";
 
 export const ROW_CLASS =
 	"flex h-[var(--sb-row-h)] w-full shrink-0 items-center gap-[var(--sb-row-gap)] rounded-[var(--sb-radius)] px-[var(--sb-row-px)] text-left text-[length:var(--sb-row-font)] no-underline";
@@ -358,6 +363,56 @@ export interface SectionFetchMore
 	onFetch: (event: MouseEvent<HTMLElement>) => void;
 }
 
+/** A section heading's fold button (upstream `cE`): its name, an optional mark, the caret, then a badge at the end. */
+export function SectionToggle({
+	label,
+	expanded,
+	onToggle,
+	mark,
+	badge,
+}: {
+	label: string;
+	expanded: boolean;
+	onToggle: () => void;
+	/** After the name: the section's icon or color. */
+	mark?: ReactNode;
+	/** At the row end: what the collapsed section's hidden rows need. */
+	badge?: ReactNode;
+})
+{
+	return (
+		<h3 className="flex min-w-0 flex-1">
+			<button
+				type="button"
+				{...ROVING_ITEM_PROPS}
+				data-group-toggle
+				aria-expanded={expanded}
+				onClick={onToggle}
+				className="group/label -my-1 -ml-1 flex min-w-0 flex-1 items-center gap-1.25 rounded-[var(--sb-radius)] py-1 pl-1 text-left hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)]"
+			>
+				<span data-group-name className="min-w-0">
+					<FadeLabel text={label} />
+				</span>
+				{mark}
+				{/* Upstream `SH` (shared-18): the caret always stays visible (`data-group-caret="stays"`). */}
+				<Icon
+					name="CaretRightFilled"
+					customSize={14}
+					data-group-caret="stays"
+					style={
+					{
+						translate: "0 0.5px",
+					}}
+					className={`size-3.5 shrink-0 transition-transform duration-[60ms] motion-reduce:transition-none ${
+						expanded ? "rotate-90 " : ""
+					}group-data-[hover-within]/section:opacity-100 group-focus-visible/label:opacity-100 opacity-100`}
+				/>
+				{badge}
+			</button>
+		</h3>
+	);
+}
+
 /** A collapsible sidebar group: label row (caret on hover), session rows, "Show more" / "Show less". */
 export function GroupSection({
 	group: listedGroup,
@@ -530,43 +585,26 @@ export function GroupSection({
 		group.canShowLess && extraRevealed > showLessFloor && truncates(sortedKeys.length, pageSize, showLessFloor);
 	const showLessHeld = group.canShowLess && !showLessLive;
 	const toggle = (
-		<h3 className="flex min-w-0 flex-1">
-			<button
-				type="button"
-				{...ROVING_ITEM_PROPS}
-				data-group-toggle
-				aria-expanded={expanded}
-				onClick={() =>
-				{
-					toggleSidebarGroup(group.key);
-				}}
-				className="group/label -my-1 -ml-1 flex min-w-0 flex-1 items-center gap-1.25 rounded-[var(--sb-radius)] py-1 pl-1 text-left hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)]"
-			>
-				<span data-group-name className="min-w-0">
-					<FadeLabel text={group.label} />
-				</span>
-				{appearance !== undefined && (appearance.icon !== undefined || appearance.color !== undefined) && (
+		<SectionToggle
+			label={group.label}
+			expanded={expanded}
+			onToggle={() =>
+			{
+				toggleSidebarGroup(group.key);
+			}}
+			mark={
+				appearance !== undefined &&
+				(appearance.icon !== undefined || appearance.color !== undefined) && (
 					<span
 						data-group-mark
 						className="flex shrink-0 text-[color:var(--muted-as-secondary,var(--color-ink-muted))]"
 					>
 						<GroupAppearanceMark appearance={appearance} />
 					</span>
-				)}
-				{/* Upstream `SH` (shared-18): the caret always stays visible (`data-group-caret="stays"`). */}
-				<Icon
-					name="CaretRightFilled"
-					customSize={14}
-					data-group-caret="stays"
-					style={
-					{
-						translate: "0 0.5px",
-					}}
-					className={`size-3.5 shrink-0 transition-transform duration-[60ms] motion-reduce:transition-none ${
-						expanded ? "rotate-90 " : ""
-					}group-data-[hover-within]/section:opacity-100 group-focus-visible/label:opacity-100 opacity-100`}
-				/>
-				{badgeKind !== null && (
+				)
+			}
+			badge={
+				badgeKind !== null && (
 					<span data-group-badge className="-my-1 ms-auto flex size-6 shrink-0 items-center justify-center">
 						{badgeKind === "error" ? (
 							<FailedTitlesMark titles={failedTitles} />
@@ -583,9 +621,9 @@ export function GroupSection({
 							/>
 						)}
 					</span>
-				)}
-			</button>
-		</h3>
+				)
+			}
+		/>
 	);
 	return (
 		<div
@@ -608,7 +646,7 @@ export function GroupSection({
 				data-sidebar-group-label
 				data-drop-hot={dropHot ? "" : undefined}
 				data-rowless={expanded || openRows.length > 0 ? undefined : ""}
-				className="group/labelrow df-label-inset rounded-[var(--sb-radius)] data-[drop-hot]:bg-[var(--sb-hover)] mb-[var(--sb-row-stack-gap)] flex mt-[var(--sb-group-band-mt)] h-[var(--sb-group-band-h)] w-full items-center gap-[var(--sb-row-gap)] pt-[var(--sb-group-pt)] pr-[var(--sb-row-ctl-inset)] pb-[var(--sb-group-label-pb)] text-[length:var(--sb-group-font)] leading-4 [--sb-heading-ink:var(--color-ink-muted)] hover:[--sb-heading-ink:var(--color-secondary)] text-[color:var(--sb-heading-ink)]"
+				className={SECTION_LABEL_CLASS}
 			>
 				{customGroupId === null ? (
 					isProject ? (
@@ -755,12 +793,7 @@ export function GroupSection({
 							{fetchMore.loading ? "Loading…" : "Show more"}
 						</OverflowRow>
 					)}
-					{announcement !== null && (
-						<span className="sr-only" role="status">
-							{announcement.text}
-							{announcement.nonce % 2 === 1 ? "\u200B" : ""}
-						</span>
-					)}
+					{announcement}
 				</div>
 			) : (
 				<div data-group-rows hidden={!expanded} className={expanded ? "flex flex-col" : "hidden"}>
@@ -951,7 +984,7 @@ const ROW_TRAILING_CLASS =
  * whose label describes the button and is also the row's tooltip when it is an error.
  * `held` (the id for its sr-only reason) marks a Show less that would hide the open session.
  */
-function OverflowRow({
+export function OverflowRow({
 	rowKey,
 	ariaLabel,
 	onClick,
@@ -1022,50 +1055,6 @@ function OverflowRow({
 			)}
 		</div>
 	);
-}
-
-/**
- * Upstream `DN`'s announcement: each one bumps a nonce whose odd values append U+200B, so a repeated
- * message still changes and is re-announced, and it clears after 4s so the status span unmounts.
- */
-function useOverflowAnnouncement(): [
-	{
-		text: string;
-		nonce: number;
-	} | null,
-	(text: string) => void,
-]
-{
-	const [announcement, setAnnouncement] = useState<
-	{
-		text: string;
-		nonce: number;
-	} | null>(null);
-	const nonceRef = useRef(0);
-	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	useEffect(
-		() => () =>
-		{
-			clearTimeout(timerRef.current);
-		},
-		[],
-	);
-	const announce = useCallback((text: string) =>
-	{
-		nonceRef.current += 1;
-		setAnnouncement(
-			{
-				text,
-				nonce: nonceRef.current,
-			},
-		);
-		clearTimeout(timerRef.current);
-		timerRef.current = setTimeout(() =>
-		{
-			setAnnouncement(null);
-		}, 4000);
-	}, []);
-	return [announcement, announce];
 }
 
 /** Upstream `Ri`'s iconless row recipe with `u3`'s inset and `Yn`'s group gap, for the list-level Load more row. */
@@ -1611,10 +1600,10 @@ function SessionRowLink({
  * multi-selected row exactly like the open row, so both tint the shell and deepen to the selected-hover under the
  * pointer instead of stacking the hover fill under a selected fill.
  */
-const ROW_SHELL_CLASS =
+export const ROW_SHELL_CLASS =
 	"rounded-[var(--sb-radius)] hover:bg-[var(--sb-hover)] has-[:focus-visible]:bg-[var(--sb-hover)] data-[menu-open=true]:bg-[var(--sb-hover)] data-[context-menu-open=true]:bg-[var(--sb-hover)] has-[[data-row-main-button][data-selected=focused]]:bg-[var(--sb-session-selected)] hover:has-[[data-row-main-button][data-selected=focused]]:bg-[var(--selected-hover,var(--sb-session-selected))]";
 
-const ROW_MAIN_CLASS = `${ROW_CLASS} text-secondary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)] data-[selected=focused]:text-primary`;
+export const ROW_MAIN_CLASS = `${ROW_CLASS} text-secondary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_1px_var(--upstream-fill-accent),0_0_6px_0_color-mix(in_srgb,var(--upstream-fill-accent)_20%,transparent)] data-[selected=focused]:text-primary`;
 
 /**
  * Upstream's optimistic spawn row (`EY` while `rowKey in A_.pending`): a launch this tab started, drawn in Working

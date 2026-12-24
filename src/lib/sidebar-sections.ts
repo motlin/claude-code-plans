@@ -451,6 +451,17 @@ export function setSidebarSectionView(id: string, patch: SectionViewPatch): void
 	write(setSectionView(readSidebarSections(), id, patch));
 }
 
+/** Show or hide the Scheduled section, leaving its fold as it is (upstream `fx`). */
+export function setRoutinesSectionShown(shown: boolean): void
+{
+	setSidebarSectionView(
+		ROUTINES_ID,
+		{
+			shown,
+		},
+	);
+}
+
 function onStorage(event: StorageEvent): void
 {
 	if (event.key === null || event.key === SIDEBAR_SECTIONS_STORAGE_KEY)
@@ -481,4 +492,10 @@ function getServerSnapshot(): readonly SidebarSection[]
 export function useSidebarSections(): readonly SidebarSection[]
 {
 	return useSyncExternalStore(subscribe, readSidebarSections, getServerSnapshot);
+}
+
+/** Whether the Scheduled section is turned on (upstream `gf`). */
+export function useRoutinesSectionShown(): boolean
+{
+	return useSidebarSections().some((section) => section.kind === "routines" && section.shown);
 }

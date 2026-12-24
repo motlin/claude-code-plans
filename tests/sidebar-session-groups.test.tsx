@@ -5444,6 +5444,7 @@ describe("SessionGroups sections layout", () =>
 		);
 		const resetReason = document.getElementById(reset.getAttribute("aria-describedby") ?? "")?.textContent;
 		const groupBy = menuOutline(await openSubmenu(/^Group by/));
+		const show = menuOutline(await openSubmenu(/^Show/));
 
 		expect(
 			{
@@ -5451,6 +5452,7 @@ describe("SessionGroups sections layout", () =>
 				resetDisabled: reset.getAttribute("aria-disabled"),
 				resetReason,
 				groupBy,
+				show,
 			},
 		).toStrictEqual(
 			{
@@ -5467,6 +5469,7 @@ describe("SessionGroups sections layout", () =>
 				resetDisabled: "true",
 				resetReason: "Grouping and sorting are already at their defaults.",
 				groupBy: ["Date", "Status", "---", "None"],
+				show: ["Metadata", "---", "Scheduled"],
 			},
 		);
 	});

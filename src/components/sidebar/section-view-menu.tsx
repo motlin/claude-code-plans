@@ -17,8 +17,10 @@ import
 {
 	DEFAULT_SECTION_VIEW,
 	type SectionGroupBy,
+	setRoutinesSectionShown,
 	setSidebarSectionView,
 	type SidebarSection,
+	useRoutinesSectionShown,
 } from "../../lib/sidebar-sections";
 import
 {
@@ -333,6 +335,16 @@ export function NewSectionDialog({open, onOpenChange}: {open: boolean; onOpenCha
 	);
 }
 
+/** Upstream `gf`'s Scheduled row, in every section's Show submenu: whether the sidebar has a Scheduled section. */
+export function ScheduledSectionCheckbox()
+{
+	return (
+		<MenuCheckboxItem checked={useRoutinesSectionShown()} onCheckedChange={setRoutinesSectionShown}>
+			Scheduled
+		</MenuCheckboxItem>
+	);
+}
+
 /**
  * Upstream `P6`/`Rf`: a manual section's own Group and sort. Group by Date or Status splits the
  * section under its own headings; Sort by orders it; Show ▸ Metadata gives it two-line rows.
@@ -414,6 +426,8 @@ export function SectionViewMenu({
 							>
 								Metadata
 							</MenuCheckboxItem>
+							<MenuSeparator />
+							<ScheduledSectionCheckbox />
 						</MenuSubContent>
 					</MenuSub>
 					<GroupSortFooter

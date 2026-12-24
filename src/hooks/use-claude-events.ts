@@ -57,6 +57,7 @@ import type {StreamDrop} from "../lib/stream-drop";
 import type {ComposerServerState} from "../lib/composer-state";
 import type {Notification, NotificationsData} from "../lib/api/notifications";
 import {invalidateSessionIdentities} from "../lib/api/session-identity";
+import {routinesQueryOptions} from "../lib/api/routines";
 
 // ---------------------------------------------------------------------------
 // State types
@@ -893,6 +894,12 @@ function invalidateSessionLists(queryClient: QueryClient): void
 	void queryClient.invalidateQueries(
 		{
 			queryKey: sessionQueryKeys.recentLists(),
+		},
+	);
+	// The sidebar's Scheduled section stays mounted, and a session's activity starts, fires or ends its routines.
+	void queryClient.invalidateQueries(
+		{
+			queryKey: routinesQueryOptions.queryKey,
 		},
 	);
 	// Session pages read their summary from the default recent list (it carries every live

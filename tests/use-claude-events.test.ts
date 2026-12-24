@@ -26,6 +26,7 @@ import
 	type PlanSummaryPayload,
 	type SessionSummaryPayload,
 } from "../src/lib/hook-events";
+import {routinesQueryOptions} from "../src/lib/api/routines";
 import {sessionQueryKeys, transcriptQueryOptions, type TranscriptData} from "../src/lib/api/sessions";
 import type {LiveSubagentNode} from "../src/lib/live-subagent-store";
 
@@ -818,7 +819,7 @@ describe("applySessionRemoved", () =>
 
 describe("applySessionUpdated", () =>
 {
-	it("invalidates every registered session-list shape", () =>
+	it("invalidates every registered session-list shape and the routines", () =>
 	{
 		const queryClient = new QueryClient();
 		const groupedKey = sessionQueryKeys.grouped();
@@ -840,6 +841,8 @@ describe("applySessionUpdated", () =>
 			},
 		);
 
+		queryClient.setQueryData(routinesQueryOptions.queryKey, []);
+
 		applySessionUpdated(
 			queryClient,
 			makeSession(
@@ -855,7 +858,8 @@ describe("applySessionUpdated", () =>
 			queryClient.getQueryState(groupedKey)?.isInvalidated,
 			queryClient.getQueryState(recentKey)?.isInvalidated,
 			queryClient.getQueryState(recentInfiniteKey)?.isInvalidated,
-		]).toStrictEqual([true, true, true]);
+			queryClient.getQueryState(routinesQueryOptions.queryKey)?.isInvalidated,
+		]).toStrictEqual([true, true, true, true]);
 	});
 
 	it("refetches the default recent list that session pages read even while no list observes it", async () =>

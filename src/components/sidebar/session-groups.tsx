@@ -1,10 +1,11 @@
-import {keepPreviousData, useInfiniteQuery} from "@tanstack/react-query";
+import {keepPreviousData, useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactNode} from "react";
 
 import {Ungroup} from "lucide-react";
 
 import {type SidebarDrop, useSidebarDrag} from "../../hooks/use-sidebar-drag";
 import {useAnsweredSessionIds, withAnsweredHold} from "../../lib/answered-sessions";
+import {type Routine, routinesQueryOptions} from "../../lib/api/routines";
 import {recentSessionsInfiniteQueryOptions, type SessionListItem} from "../../lib/api/sessions";
 import {withAwaitingAck} from "../../lib/awaiting-ack-overlay";
 import {ackedAt, useAwaitingAckVersion} from "../../lib/awaiting-ack-store";
@@ -33,6 +34,7 @@ import
 	nextPageCanHoldVisibleRows,
 	PINNED_GROUP_KEY,
 	RECENTS_GROUP_KEY,
+	ROUTINES_GROUP_KEY,
 	projectOrderKey,
 	type ManualSectionGroups,
 	type RevealedRows,
@@ -48,6 +50,7 @@ import
 	moveSidebarSection,
 	readSidebarSections,
 	type SidebarSection,
+	useRoutinesSectionShown,
 	useSidebarSections,
 } from "../../lib/sidebar-sections";
 import {slotToIndex} from "../../lib/sidebar-drag";
@@ -85,13 +88,15 @@ import {SectionViewMenu} from "./section-view-menu";
 import type {ProjectReorder} from "./project-group-header";
 import {SORTABLE_FOLDER_SECTION_CLASS} from "./sortable-section-classes";
 import {type SectionActivator, SortableSection, SortableSections} from "./sortable-sections";
-import {PinnedSubList} from "./sublists";
+import {PinnedSubList, ScheduledSubList} from "./sublists";
 import {SidebarWhitespaceMenu, type WhitespaceScopes} from "./whitespace-context-menu";
 
+const NO_ROUTINES: Routine[] = [];
+
 /**
- * The sidebar session list in claude.ai/code's sections layout: Pinned, then the user's manual
- * sections (custom groups, each with its own Group and sort), each in a `df-sortable-section`, then
- * Recents grouped by the list's Group by. Collapsed groups persist in the sidebar store; "Show
+ * The sidebar session list in claude.ai/code's sections layout: Pinned, Scheduled when it is turned on
+ * and has active routines, then the user's manual sections (custom groups, each with its own Group and
+ * sort), each in a `df-sortable-section`, then Recents grouped by the list's Group by. Collapsed groups persist in the sidebar store; "Show
  * more" reveals a group's next 20 rows and "Show less" folds it back. The next feed page loads only
  * on a click, while it can still hold sessions inside Last activity: Date's last section and None's
  * Recents keep a count-0 Show more that fetches, and every other grouping ends the list with a
@@ -324,6 +329,17 @@ export function SessionGroups({
 	const {assignments, order} = useSessionGroups();
 	const sections = useSidebarSections();
 	const manualSections = useMemo(() => sections.filter((section) => section.kind === "manual"), [sections]);
+	const routinesShown = useRoutinesSectionShown();
+	const {data: routines = NO_ROUTINES, dataUpdatedAt: routinesUpdatedAt} = useQuery(
+		{
+			...routinesQueryOptions,
+			enabled: routinesShown,
+		},
+	);
+	const activeRoutines = useMemo(
+		() => (routinesShown ? routines.filter((routine) => routine.status === "active") : NO_ROUTINES),
+		[routinesShown, routines],
+	);
 	const projectOrder = useProjectOrder();
 	const built = useMemo(
 		() =>
@@ -563,7 +579,11 @@ export function SessionGroups({
 			/>
 		) : null;
 
-	const sectionKeys = [...manual.map((section) => section.group.key), ...groups.map((group) => group.key)];
+	const sectionKeys = [
+		...(activeRoutines.length > 0 ? [ROUTINES_GROUP_KEY] : []),
+		...manual.map((section) => section.group.key),
+		...groups.map((group) => group.key),
+	];
 	const projectOrderKeys = groups.flatMap((group) => projectOrderKey(group.key) ?? []);
 	const reorders = projectReorders(projectOrderKeys, projectOrder.length > 0);
 	const sectionById = new Map<string, SidebarSection>(manualSections.map((section) => [section.id, section]));
@@ -644,6 +664,15 @@ export function SessionGroups({
 								})}
 						dragRowProps={rowProps}
 					/>
+					{activeRoutines.length > 0 && (
+						<ScheduledSubList
+							routines={activeRoutines}
+							now={routinesUpdatedAt}
+							sessions={selectionApi.sessions}
+							expanded={!collapsed.has(ROUTINES_GROUP_KEY)}
+							activeItemId={activeItemId}
+						/>
+					)}
 					<div data-testid="sidebar-sections" className="contents">
 						<SortableSections sectionIds={manual.map((section) => section.id)} onMove={applySectionMove}>
 							{manual.map((section) =>
