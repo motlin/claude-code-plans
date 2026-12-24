@@ -78,7 +78,7 @@ export function TerminalTabStrip({
 	tabs: readonly ShellTab[];
 	active: string | null;
 	actions: TerminalTabActions;
-	/** A tab was chosen by pointer or menu: move focus into its terminal. */
+	/** A tab was chosen by pointer or menu, or a rename ended by key: move focus into its terminal. */
 	onActivate: (id: string) => void;
 })
 {
@@ -135,6 +135,13 @@ export function TerminalTabStrip({
 					width: tab.offsetWidth,
 				},
 			);
+	};
+
+	/** Enter and Escape go on to the selected tab's terminal, whichever tab was renamed. */
+	const endRenameByKey = () =>
+	{
+		setRenaming(null);
+		if (active !== null) onActivate(active);
 	};
 
 	const onMenuOpenChangeComplete = (open: boolean) =>
@@ -238,17 +245,14 @@ export function TerminalTabStrip({
 									bare
 									value={tab.name ?? ""}
 									ariaLabel="Rename terminal"
-									onCommit={(title) =>
+									onCommit={(title, settledBy) =>
 									{
 										if (title.trim() !== (tab.name ?? "")) actions.rename(tab.id, title);
-										refocus.current = tab.id;
-										setRenaming(null);
+										if (settledBy === "key") endRenameByKey();
+										// Focus is already where the person put it.
+										else setRenaming(null);
 									}}
-									onCancel={() =>
-									{
-										refocus.current = tab.id;
-										setRenaming(null);
-									}}
+									onCancel={endRenameByKey}
 								/>
 							</span>
 						) : (

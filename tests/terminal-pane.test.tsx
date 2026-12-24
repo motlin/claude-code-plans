@@ -1828,7 +1828,7 @@ describe("Shell tabs", () =>
 		);
 	});
 
-	it("renames a tab inside its own chrome from its own name, saves only a change, and brings the title back on a blank", async () =>
+	it("renames a tab inside its own chrome from its own name, saves only a change, brings the title back on a blank, and hands focus to the selected terminal", async () =>
 	{
 		await openWithShells(["pty-alice-1"]);
 		const openRename = async (name: string) =>
@@ -1851,6 +1851,15 @@ describe("Shell tabs", () =>
 					},
 				},
 			);
+		const nextFrame = async () =>
+			act(async () =>
+			{
+				await new Promise((resolve) =>
+				{
+					requestAnimationFrame(resolve);
+				});
+			});
+		// Enter and Escape focus the terminal in the next frame, which must not land on a field opened after them.
 		const press = async (input: HTMLInputElement, key: string, isComposing = false) =>
 		{
 			fireEvent.keyDown(
@@ -1860,7 +1869,7 @@ describe("Shell tabs", () =>
 					isComposing,
 				},
 			);
-			await flush();
+			await nextFrame();
 		};
 		const stored = () => storage.getItem(terminalTabsStorageKey(SESSION_ID));
 		const shellName = () => tabs().at(-1)?.name;
@@ -1925,7 +1934,44 @@ describe("Shell tabs", () =>
 		const hebrew = await openRename("Shell");
 		type(hebrew, "1 מסוף");
 		await press(hebrew, "Enter");
-		const hebrewDir = (await openRename("1 מסוף")).getAttribute("dir");
+		const hebrewField = await openRename("1 מסוף");
+		const hebrewDir = hebrewField.getAttribute("dir");
+
+		await press(hebrewField, "Escape");
+		const focusAfterEscape = document.activeElement?.id;
+
+		fireEvent.click(
+			screen.getByRole(
+				"tab",
+				{
+					name: "Claude",
+				},
+			),
+		);
+		await nextFrame();
+		const unselected = await openRename("1 מסוף");
+		type(unselected, "logs");
+		await press(unselected, "Enter");
+		const focusAfterEnterOnUnselected = document.activeElement?.id;
+
+		type(await openRename("logs"), "build");
+		act(() =>
+		{
+			screen
+				.getByRole(
+					"button",
+					{
+						name: "New terminal",
+					},
+				)
+				.focus();
+		});
+		await nextFrame();
+		const afterBlur =
+		{
+			name: shellName(),
+			focused: document.activeElement?.getAttribute("aria-label"),
+		};
 
 		expect(
 			{
@@ -1940,6 +1986,9 @@ describe("Shell tabs", () =>
 				afterUnchanged,
 				afterCleared,
 				hebrewDir,
+				focusAfterEscape,
+				focusAfterEnterOnUnselected,
+				afterBlur,
 			},
 		).toStrictEqual(
 			{
@@ -1998,6 +2047,13 @@ describe("Shell tabs", () =>
 				},
 				afterCleared: "Shell",
 				hebrewDir: "rtl",
+				focusAfterEscape: "terminal-pane-shell-1",
+				focusAfterEnterOnUnselected: "terminal-pane-claude",
+				afterBlur:
+				{
+					name: "build",
+					focused: "New terminal",
+				},
 			},
 		);
 	});

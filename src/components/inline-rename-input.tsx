@@ -9,6 +9,9 @@ const BARE_INPUT_CLASS = "w-full min-w-0 border-0 bg-transparent p-0 text-start 
 /** The text's first letter is right-to-left (Hebrew, Arabic and their presentation forms). */
 const STARTS_RIGHT_TO_LEFT = /^\P{L}*[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/u;
 
+/** How a rename settled: by Enter or Escape, or by focus leaving the field. */
+export type RenameSettledBy = "key" | "blur";
+
 /**
  * claude.ai/code's inline rename: an unbordered input in the title's own font
  * that opens with the whole text selected. Enter commits and Escape cancels;
@@ -26,7 +29,7 @@ export function InlineRenameInput({
 	bare = false,
 }: {
 	value: string;
-	onCommit: (value: string) => void;
+	onCommit: (value: string, settledBy: RenameSettledBy) => void;
 	onCancel: () => void;
 	className?: string;
 	ariaLabel?: string;
@@ -45,11 +48,11 @@ export function InlineRenameInput({
 
 	const baseClass = bare ? BARE_INPUT_CLASS : INPUT_CLASS;
 
-	const settle = (commit: boolean) =>
+	const settle = (commit: boolean, settledBy: RenameSettledBy) =>
 	{
 		if (settled.current) return;
 		settled.current = true;
-		if (commit) onCommit(ref.current?.value ?? value);
+		if (commit) onCommit(ref.current?.value ?? value, settledBy);
 		else onCancel();
 	};
 
@@ -74,17 +77,17 @@ export function InlineRenameInput({
 				if (event.key === "Enter")
 				{
 					event.preventDefault();
-					settle(true);
+					settle(true, "key");
 				}
 				else if (event.key === "Escape")
 				{
 					event.preventDefault();
-					settle(false);
+					settle(false, "key");
 				}
 			}}
 			onBlur={() =>
 			{
-				settle(!blurCancels);
+				settle(!blurCancels, "blur");
 			}}
 		/>
 	);

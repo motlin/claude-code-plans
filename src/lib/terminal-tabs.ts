@@ -128,6 +128,7 @@ export function reduceTerminalTabs(state: TerminalTabsState, action: TerminalTab
 			};
 		}
 		case "select":
+			if (state.active === action.id) return state;
 			return {
 				...state,
 				active: action.id,
