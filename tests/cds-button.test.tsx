@@ -1,9 +1,18 @@
+// @vitest-environment jsdom
+
 import {readFileSync} from "node:fs";
-
 import {Scanner} from "@tailwindcss/oxide";
-import {describe, expect, it} from "vite-plus/test";
+import {cleanup, fireEvent, render} from "@testing-library/react";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {CDS_GHOST_HOVER, cdsButtonClass} from "../src/components/ui/cds-button";
+import {CdsButton} from "../src/components/ui/button";
+import
+{
+	CDS_GHOST_HOVER,
+	type CdsButtonVariant,
+	cdsButtonClass,
+	cdsButtonPaintClass,
+} from "../src/components/ui/cds-button";
 import {compileAll, loadDesignSystem} from "./helpers/tailwind-design-system";
 
 const STACKS =
@@ -43,10 +52,11 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 				]),
 			),
 		);
-		const unscanned = (["secondary", "ghost", "primary"] as const).flatMap((variant) =>
-			cdsButtonClass(variant)
+		const unscanned = (["secondary", "ghost", "primary", "danger"] as const).flatMap((variant) =>
+			[cdsButtonClass(variant), cdsButtonPaintClass(variant, false), cdsButtonPaintClass(variant, true)]
+				.join(" ")
 				.split(" ")
-				.filter((name) => !scanned.has(name)),
+				.filter((name) => name !== "" && !scanned.has(name)),
 		);
 		expect(unscanned).toStrictEqual([]);
 	});
@@ -210,5 +220,338 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 			"stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-1-fill-button-layer",
 			"stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-transparent",
 		]);
+	});
+});
+
+afterEach(() =>
+{
+	cleanup();
+});
+
+type Shape =
+	| string
+	|
+	  {
+			tag: string;
+			attrs: Record<string, string>;
+			children: Shape[];
+	  };
+
+/** The rendered DOM without class attributes: tags, attributes and text, so structure is compared strictly. */
+function shape(node: Node): Shape
+{
+	if (!(node instanceof Element)) return node.textContent ?? "";
+	const attrs = Object.fromEntries(
+		[...node.attributes].filter((attr) => attr.name !== "class").map((attr) => [attr.name, attr.value]),
+	);
+	return {
+		tag: node.tagName.toLowerCase(),
+		attrs,
+		children: [...node.childNodes].map((child) => shape(child)),
+	};
+}
+
+function renderButton(element: React.ReactElement): HTMLButtonElement
+{
+	const {container} = render(element);
+	const button = container.firstElementChild;
+	if (!(button instanceof HTMLButtonElement)) throw new Error("CdsButton did not render a button");
+	return button;
+}
+
+const PAINT_LAYER = (inset: string) => `absolute -z-[1] rounded-[inherit] ${inset}`;
+
+describe("CdsButton (upstream tw)", () =>
+{
+	const paint = (children: Shape[] = []): Shape => (
+	{
+		tag: "span",
+		attrs:
+		{
+			"aria-hidden": "true",
+		},
+		children: [
+			{
+				tag: "span",
+				attrs:
+				{
+					"data-cds-part": "paint",
+				},
+				children,
+			},
+		],
+	});
+	const label = (children: Shape[]): Shape => (
+	{
+		tag: "span",
+		attrs: {},
+		children,
+	});
+
+	it("renders upstream's DOM for rest, iconOnly, busy, disabled and pressed", () =>
+	{
+		const icon = <svg data-testid="icon" />;
+		const shapes =
+		{
+			rest: shape(renderButton(<CdsButton>Save</CdsButton>)),
+			sized: shape(renderButton(<CdsButton size="xs">Save</CdsButton>)),
+			step: shape(renderButton(<CdsButton size="xxs">Save</CdsButton>)),
+			iconOnly: shape(renderButton(<CdsButton variant="ghost" iconOnly icon={icon} aria-label="Copy" />)),
+			withIcon: shape(
+				renderButton(
+					<CdsButton icon={icon} shortcut="enter">
+						Run
+					</CdsButton>,
+				),
+			),
+			busy: shape(
+				renderButton(
+					<CdsButton variant="primary" busy busyLabel="Sending…">
+						Send
+					</CdsButton>,
+				),
+			),
+			disabled: shape(renderButton(<CdsButton disabled>Save</CdsButton>)),
+			pressed: shape(renderButton(<CdsButton pressed>Bold</CdsButton>)),
+		};
+		const iconShape: Shape =
+		{
+			tag: "svg",
+			attrs:
+			{
+				"data-testid": "icon",
+			},
+			children: [],
+		};
+		expect(shapes.rest).toStrictEqual(
+			{
+				tag: "button",
+				attrs:
+				{
+					type: "button",
+					"data-cds": "Button",
+				},
+				children: [paint(), label(["Save"])],
+			},
+		);
+		expect(shapes.sized).toStrictEqual(
+			{
+				tag: "button",
+				attrs:
+				{
+					type: "button",
+					"data-cds": "Button",
+					"data-size": "xs",
+				},
+				children: [paint(), label(["Save"])],
+			},
+		);
+		expect(shapes.step).toStrictEqual(
+			{
+				tag: "button",
+				attrs:
+				{
+					type: "button",
+					"data-cds": "Button",
+					"data-step": "1",
+				},
+				children: [paint(), label(["Save"])],
+			},
+		);
+		expect(shapes.iconOnly).toStrictEqual(
+			{
+				tag: "button",
+				attrs:
+				{
+					type: "button",
+					"data-cds": "Button",
+					"data-cds-icon-only": "",
+					"data-cds-ghost": "",
+					"aria-label": "Copy",
+				},
+				children: [paint(), label([iconShape])],
+			},
+		);
+		const withIcon = shapes.withIcon as Exclude<Shape, string>;
+		expect(withIcon.attrs).toStrictEqual(
+			{
+				type: "button",
+				"data-cds": "Button",
+				"aria-keyshortcuts": "Enter",
+			},
+		);
+		expect((withIcon.children[1] as Exclude<Shape, string>).children.slice(0, 2)).toStrictEqual([
+			{
+				tag: "span",
+				attrs: {},
+				children: [iconShape],
+			},
+			"Run",
+		]);
+		expect(
+			((withIcon.children[1] as Exclude<Shape, string>).children[2] as Exclude<Shape, string>).attrs,
+		).toStrictEqual(
+			{
+				"data-cds": "Shortcut",
+				"data-variant": "keycap",
+				"aria-hidden": "true",
+			},
+		);
+		const busy = shapes.busy as Exclude<Shape, string>;
+		expect(busy.attrs).toStrictEqual(
+			{
+				type: "button",
+				"data-cds": "Button",
+				"aria-busy": "true",
+				"aria-disabled": "true",
+				"aria-label": "Sending…",
+			},
+		);
+		expect(busy.children.slice(0, 2)).toStrictEqual([paint(), label(["Send"])]);
+		expect((busy.children[2] as Exclude<Shape, string>).attrs).toStrictEqual(
+			{
+				"aria-hidden": "true",
+			},
+		);
+		expect(busy.children).toHaveLength(3);
+		expect(shapes.disabled).toStrictEqual(
+			{
+				tag: "button",
+				attrs:
+				{
+					type: "button",
+					"data-cds": "Button",
+					disabled: "",
+				},
+				children: [paint(), label(["Save"])],
+			},
+		);
+		expect(shapes.pressed).toStrictEqual(
+			{
+				tag: "button",
+				attrs:
+				{
+					type: "button",
+					"data-cds": "Button",
+					"aria-pressed": "true",
+				},
+				children: [paint(), label(["Bold"])],
+			},
+		);
+	});
+
+	it("paints through upstream's paint span: solid layers inset half a pixel, the label hides while busy, a pressed button drops the press-down paints", () =>
+	{
+		const layers = (["secondary", "ghost", "primary", "danger"] as const).map(
+			(variant) => renderButton(<CdsButton variant={variant}>Go</CdsButton>).firstElementChild?.className,
+		);
+		expect(layers).toStrictEqual([
+			PAINT_LAYER("inset-0"),
+			PAINT_LAYER("inset-0"),
+			PAINT_LAYER("inset-[0.5px] stacks:inset-0"),
+			PAINT_LAYER("inset-[0.5px] stacks:inset-0"),
+		]);
+		const button = renderButton(
+			<CdsButton variant="ghost" busy>
+				Go
+			</CdsButton>,
+		);
+		expect(button.children[1]?.className).toBe("inline-flex min-w-0 items-center gap-1 opacity-0");
+		// The root keeps upstream kl's group/btn and isolate and paints nothing itself: every fill is on the paint span.
+		const root = button.className.split(" ");
+		expect([root.includes("group/btn"), root.includes("isolate")]).toStrictEqual([true, true]);
+		expect(root.filter((name) => /(^|:)(bg|layers-\d)-/.test(name))).toStrictEqual([]);
+		const paintOf = (variant: CdsButtonVariant, pressed: boolean) =>
+			renderButton(
+				<CdsButton variant={variant} pressed={pressed}>
+					Go
+				</CdsButton>,
+			).querySelector("[data-cds-part=paint]")?.className;
+		expect(paintOf("ghost", false)).toBe(cdsButtonPaintClass("ghost", false));
+		expect(paintOf("ghost", true)).toBe(cdsButtonPaintClass("ghost", true));
+		expect(
+			cdsButtonPaintClass("ghost", false)
+				.split(" ")
+				.filter((name) => name.includes("active")),
+		).toStrictEqual([
+			"stacks:group-active/btn:bg-fill-button-ghost-hover",
+			"stacks:group-has-[:active]/btn:bg-fill-button-ghost-hover",
+			"stacks:group-active/btn:layers-1-fill-button-layer",
+			"stacks:group-has-[:active]/btn:layers-1-fill-button-layer",
+		]);
+		expect(
+			cdsButtonPaintClass("ghost", true)
+				.split(" ")
+				.filter((name) => name.includes("active")),
+		).toStrictEqual([]);
+	});
+
+	it("copies upstream's d9 and fizzy sT paints verbatim onto the paint span", async () =>
+	{
+		const every = [
+			...new Set(
+				(["secondary", "ghost", "primary", "danger"] as const).flatMap((variant) =>
+					cdsButtonPaintClass(variant, false).split(" "),
+				),
+			),
+		];
+		const compiled = await compileAll(every);
+		expect(Object.keys(compiled).filter((name) => compiled[name] === null)).toStrictEqual([]);
+		expect(cdsButtonPaintClass("secondary", true).split(" ")).toStrictEqual([
+			"absolute",
+			"inset-0",
+			"rounded-[inherit]",
+			"transition-[background-color,box-shadow,color]",
+			"stacks:transition-[box-shadow,color]",
+			"duration-[60ms]",
+			"ease-[cubic-bezier(.165,.84,.44,1)]",
+			"group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]",
+			"bg-fill-secondary",
+			"group-hover/btn:bg-fill-secondary-hover",
+			"group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-secondary-hover",
+			"group-aria-pressed/btn:bg-upstream-accent-pressed",
+			"group-hover/btn:group-aria-pressed/btn:bg-upstream-accent-pressed",
+			"shadow-field-drop",
+			"stacks:group-hover/btn:bg-fill-secondary",
+			"stacks:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-secondary",
+			"stacks:group-hover/btn:layers-1-fill-button-layer",
+			"stacks:group-[[aria-haspopup][aria-expanded=true]]/btn:layers-2-fill-button-layer",
+			"stacks:group-hover/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:layers-3-fill-button-layer",
+			"stacks:group-[:disabled:not([aria-busy])]/btn:bg-fill-disabled",
+			"stacks:group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-disabled",
+			"stacks:group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-none",
+			"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer",
+			"stacks:shadow-none",
+			"stacks:group-aria-pressed/btn:shadow-none",
+		]);
+	});
+
+	it("swallows clicks while busy and a held Enter or Space, like upstream's tw", () =>
+	{
+		const onClick = vi.fn<() => void>();
+		const busy = renderButton(
+			<CdsButton busy onClick={onClick}>
+				Go
+			</CdsButton>,
+		);
+		fireEvent.click(busy);
+		expect(onClick).not.toHaveBeenCalled();
+		cleanup();
+		const onKeyDown = vi.fn<(event: React.KeyboardEvent) => void>();
+		const button = renderButton(<CdsButton onKeyDown={onKeyDown}>Go</CdsButton>);
+		fireEvent.keyDown(
+			button,
+			{
+				key: "Enter",
+				repeat: true,
+			},
+		);
+		fireEvent.keyDown(
+			button,
+			{
+				key: "a",
+			},
+		);
+		expect(onKeyDown.mock.calls.map(([event]) => event.key)).toStrictEqual(["a"]);
 	});
 });
