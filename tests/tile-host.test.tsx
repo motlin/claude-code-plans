@@ -134,6 +134,22 @@ function separatorState()
 	};
 }
 
+function TerminalOpener()
+{
+	const host = usePaneHost();
+	return (
+		<button
+			type="button"
+			onClick={() =>
+			{
+				host.togglePane("terminal");
+			}}
+		>
+			Toggle terminal
+		</button>
+	);
+}
+
 function FilesOpener()
 {
 	const host = usePaneHost();
@@ -1826,6 +1842,79 @@ describe("TileHost", () =>
 		const heldBox = boxState();
 		setDraft("");
 		const emptied = boxState();
+		// Upstream's box tab (`yt`): the line handle under the box tucks it away, and remembers that per pane kind.
+		const boxTab = () =>
+			screen.getByRole(
+				"button",
+				{
+					name: "Message box",
+				},
+			);
+		const focusOn = (element: HTMLElement) =>
+		{
+			act(() =>
+			{
+				element.focus();
+			});
+		};
+		const tuckState = () =>
+		{
+			const active = document.activeElement;
+			return {
+				tucked: prompt().closest("[data-box-over]")?.hasAttribute("data-box-tucked"),
+				expanded: boxTab().getAttribute("aria-expanded"),
+				focus: active === boxTab() ? "tab" : active === prompt() ? "editor" : "elsewhere",
+				stored: localStorage.getItem("ccb.boxHidden.v1"),
+				lineRoom: prompt().closest<HTMLElement>("[data-box-floats]")?.style.getPropertyValue("--box-line-room"),
+			};
+		};
+		focusOn(boxTab());
+		const tabFocused =
+		{
+			...tuckState(),
+			marks: boxState().marks,
+			width: boxTab().classList.contains("w-18"),
+			line: boxTab().querySelector("[data-box-line]") !== null,
+			tooltip: screen.getByRole("tooltip").textContent,
+		};
+		fireEvent.click(boxTab());
+		const tucked = tuckState();
+		focusOn(prompt());
+		const tuckedEditorFocused = tuckState();
+		act(() =>
+		{
+			prompt().blur();
+		});
+		const tuckedEditorLeft = tuckState();
+		fireEvent.click(boxTab());
+		const untuckedByKey = tuckState();
+		fireEvent.click(boxTab());
+		// jsdom matches `:focus-visible` on any focus; a real pointer click does not.
+		const pointedTab = boxTab();
+		const matches = vi.spyOn(pointedTab, "matches").mockReturnValue(false);
+		fireEvent.click(pointedTab);
+		matches.mockRestore();
+		const untuckedByPointer = tuckState();
+		focusOn(boxTab());
+		fireEvent.keyDown(
+			boxTab(),
+			{
+				key: "a",
+				metaKey: true,
+			},
+		);
+		const shortcutOnTab = tuckState().focus;
+		fireEvent.keyDown(
+			boxTab(),
+			{
+				key: "a",
+			},
+		);
+		const typedOnTab = tuckState().focus;
+		act(() =>
+		{
+			prompt().blur();
+		});
 		filesView.rerender(filesHost(true));
 		const busyBox =
 		{
@@ -1843,9 +1932,51 @@ describe("TileHost", () =>
 		);
 		filesView.rerender(filesHost(true, true));
 		fireEvent.click(expandButton());
-		const cardBox = boxState();
+		const cardBox =
+		{
+			...boxState(),
+			tab: document.querySelector("[data-box-tab]"),
+		};
 		cleanup();
 		unregisterFiles();
+		// Upstream's `kt`: a terminal starts tucked, in a tile of its own or as the side panel's shown tab.
+		const terminalTucked = (["terminal", "launcher"] as const).map((tileKind) =>
+		{
+			const unregisterPanes = [...new Set(["terminal", tileKind] as const)].map((kind) =>
+				registerPane(
+					kind,
+					{
+						title: kind,
+						render: () => <p>Pane body</p>,
+					},
+				),
+			);
+			render(
+				<TileHost sessionId={`session-${tileKind}`} onExpandWithoutPane={vi.fn<() => void>()}>
+					<TerminalOpener />
+					<MovingMessageBox>
+						<textarea aria-label="Prompt" data-tile-focus-target="" />
+					</MovingMessageBox>
+				</TileHost>,
+			);
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Toggle terminal",
+					},
+				),
+			);
+			fireEvent.click(expandButton());
+			const state =
+			{
+				tile: prompt().closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
+				...tuckState(),
+			};
+			cleanup();
+			for (const unregisterPane of unregisterPanes) unregisterPane();
+			return state;
+		});
 		vi.unstubAllGlobals();
 
 		expect(
@@ -1865,18 +1996,38 @@ describe("TileHost", () =>
 					busyBox,
 					cardBox,
 				},
+				boxTab:
+				{
+					tabFocused,
+					tucked,
+					tuckedEditorFocused,
+					tuckedEditorLeft,
+					untuckedByKey,
+					untuckedByPointer,
+					shortcutOnTab,
+					typedOnTab,
+				},
+				terminalTucked,
 				boxOverPaneRules: [
 					".box-over-pane { --box-gap: calc(var(--spacing) * 5); --box-pad: calc(var(--spacing) * 1.5); padding-inline: calc(var(--spacing) * 3); padding-bottom: var(--box-gap); }",
 					".box-over-pane [data-epitaxy-chat-column] { padding-inline: 0; }",
 					".box-over-pane [data-epitaxy-chat-column]:not([data-column-overflows]) { max-width: none; }",
 					"[data-box-over] { --pill: calc(var(--spacing) * 40); }",
 					"[data-box-over]:where(:not(:lang(en), :lang(zh))) { --pill: min(calc(var(--spacing) * 60), 100cqw); }",
-					"[data-box-over] [data-box-column] { margin-inline: auto; pointer-events: auto; }",
+					"[data-box-over] [data-box-column] { margin-inline: auto; pointer-events: auto; transition: translate var(--cds-dur-sheet) var(--cds-ease-snap); }",
 					"[data-box-over][data-box-idle] [data-box-column] { box-sizing: content-box; display: grid; grid-auto-rows: max-content; grid-template-columns: calc(min(var(--max-content-width, 768px), 100cqw) - 2 * var(--box-pad, 0px)); place-content: end; width: calc(var(--pill) - var(--spacing) * 3); height: var(--cds-h-control); padding: calc(var(--spacing) * 1.5); overflow: clip; cursor: text; border-radius: 9999px; background-color: var(--color-surface-popover);",
 					'[data-box-idle] [data-box-column] > :not(:has([data-cds="ChatComposer"]), [data-cds="ChatComposer"]), [data-box-idle] [data-cds="ChatComposerChin"], [data-box-idle] [data-testid="composer-placeholder"], [data-box-idle] [data-cds="ChatComposer"] button:not([data-testid^="code-prompt-stop"]) { visibility: hidden; }',
-					"[data-box-face] { position: absolute; inset-inline: 0; bottom: var(--box-gap); z-index: 2; width: var(--pill); height: calc(var(--cds-h-control) + var(--spacing) * 3); margin-inline: auto; pointer-events: none; animation: box-face-in var(--cds-dur-sheet) both; }",
-					"@media (forced-colors: active) { [data-box-over] [data-box-column] { outline: 1px solid canvastext; } }",
-					'@media (prefers-reduced-motion: reduce) { [data-box-face] { animation: none; } } :root[data-reduce-motion="true"] [data-box-face] { animation: none; }',
+					"[data-box-face] { position: absolute; inset-inline: 0; bottom: var(--box-gap); z-index: 2; width: var(--pill); height: calc(var(--cds-h-control) + var(--spacing) * 3); margin-inline: auto; pointer-events: none; transition: translate var(--cds-dur-sheet) var(--cds-ease-snap); animation: box-face-in var(--cds-dur-sheet) both; }",
+					"@media (forced-colors: active) { [data-box-over] [data-box-column] { outline: 1px solid canvastext; } [data-box-line] { background-color: buttontext; } }",
+					'@media (prefers-reduced-motion: reduce) { [data-box-over] [data-box-column], [data-box-face], [data-box-line] { transition: none; animation: none; } } :root[data-reduce-motion="true"] :is([data-box-over] [data-box-column], [data-box-face], [data-box-line]) { transition: none; animation: none; }',
+					"[data-floats] [data-box-tucked] :is([data-box-column], [data-box-face]) { translate: 0 calc(100% + var(--box-gap) * 2); }",
+					"[data-box-tucked] [data-column-overflows] { pointer-events: none; }",
+					"[data-box-tab] { position: absolute; inset-inline: 0; bottom: 0; width: fit-content; margin-inline: auto; pointer-events: auto; }",
+					'[data-box-tab] [data-cds-part="paint"] { background: none !important; }',
+					"[data-box-line] { flex: none; width: calc(var(--spacing) * 9); height: var(--spacing); border-radius: 9999px; background-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-surface-popover); opacity: 0; transition: opacity var(--cds-dur-snap), scale var(--cds-dur-sheet) var(--cds-ease-snap); }",
+					"[data-box-tab]:hover [data-box-line] { scale: 1.3 1; }",
+					"[data-box-over]:hover [data-box-line], [data-box-tucked] [data-box-line], [data-box-tab]:focus-within [data-box-line] { opacity: 1; }",
+					"@media (hover: none) { [data-box-line] { opacity: 1; } }",
 					"[data-box-idle] [data-composer-card] { padding: 0; background-color: transparent; box-shadow: none; }",
 					'[data-box-idle] [data-cds="ChatComposerChin"] > div { grid-template-rows: 0fr; }',
 					"[data-box-holds] { --box-text-cap: calc(25svh - 4rem); }",
@@ -1970,11 +2121,78 @@ describe("TileHost", () =>
 					{
 						marks: [],
 						face: undefined,
+						tab: null,
 					},
 				},
+				boxTab:
+				{
+					tabFocused:
+					{
+						tucked: false,
+						expanded: "true",
+						focus: "tab",
+						stored: null,
+						lineRoom: "",
+						marks: ["rests", "idle"],
+						width: true,
+						line: true,
+						tooltip: "Message box",
+					},
+					tucked:
+					{
+						tucked: true,
+						expanded: "false",
+						focus: "tab",
+						stored: '{"files":true}',
+						lineRoom: "2rem",
+					},
+					tuckedEditorFocused:
+					{
+						tucked: false,
+						expanded: "true",
+						focus: "editor",
+						stored: '{"files":true}',
+						lineRoom: "",
+					},
+					tuckedEditorLeft:
+					{
+						tucked: true,
+						expanded: "false",
+						focus: "elsewhere",
+						stored: '{"files":true}',
+						lineRoom: "2rem",
+					},
+					untuckedByKey:
+					{
+						tucked: false,
+						expanded: "true",
+						focus: "tab",
+						stored: '{"files":false}',
+						lineRoom: "",
+					},
+					untuckedByPointer:
+					{
+						tucked: false,
+						expanded: "true",
+						focus: "editor",
+						stored: '{"files":false}',
+						lineRoom: "",
+					},
+					shortcutOnTab: "tab",
+					typedOnTab: "editor",
+				},
+				terminalTucked: ["terminal", "launcher"].map((tile) => (
+				{
+					tile,
+					tucked: true,
+					expanded: "false",
+					focus: "elsewhere",
+					stored: '{"files":false}',
+					lineRoom: "2rem",
+				})),
 				boxOverPaneRules: Array.from(
 					{
-						length: 15,
+						length: 23,
 					},
 					() => true,
 				),

@@ -1894,6 +1894,7 @@ html[data-interface-font="dyslexic"]
 	{
 		margin-inline: auto;
 		pointer-events: auto;
+		transition: translate var(--cds-dur-sheet) var(--cds-ease-snap);
 	}
 
 	[data-box-over][data-box-idle] [data-box-column]
@@ -1952,6 +1953,7 @@ html[data-interface-font="dyslexic"]
 		height: calc(var(--cds-h-control) + var(--spacing) * 3);
 		margin-inline: auto;
 		pointer-events: none;
+		transition: translate var(--cds-dur-sheet) var(--cds-ease-snap);
 		animation: box-face-in var(--cds-dur-sheet) both;
 	}
 
@@ -1964,24 +1966,94 @@ html[data-interface-font="dyslexic"]
 		}
 	}
 
+	/* Tucked, the column and its face slide off the pane's foot and leave the tab's line. */
+	[data-floats] [data-box-tucked] :is([data-box-column], [data-box-face])
+	{
+		translate: 0 calc(100% + var(--box-gap) * 2);
+	}
+
+	[data-box-tucked] [data-column-overflows]
+	{
+		pointer-events: none;
+	}
+
+	[data-box-tab]
+	{
+		position: absolute;
+		inset-inline: 0;
+		bottom: 0;
+		width: fit-content;
+		margin-inline: auto;
+		pointer-events: auto;
+	}
+
+	/* Only the line shows, so the button's hover and press paints, which outrank this rule, go too. */
+	[data-box-tab] [data-cds-part="paint"]
+	{
+		background: none !important;
+	}
+
+	[data-box-line]
+	{
+		flex: none;
+		width: calc(var(--spacing) * 9);
+		height: var(--spacing);
+		border-radius: 9999px;
+		background-color: var(--color-primary);
+		box-shadow: 0 0 0 1px var(--color-surface-popover);
+		opacity: 0;
+		transition:
+			opacity var(--cds-dur-snap),
+			scale var(--cds-dur-sheet) var(--cds-ease-snap);
+	}
+
+	[data-box-tab]:hover [data-box-line]
+	{
+		scale: 1.3 1;
+	}
+
+	[data-box-over]:hover [data-box-line],
+	[data-box-tucked] [data-box-line],
+	[data-box-tab]:focus-within [data-box-line]
+	{
+		opacity: 1;
+	}
+
+	@media (hover: none)
+	{
+		[data-box-line]
+		{
+			opacity: 1;
+		}
+	}
+
 	@media (forced-colors: active)
 	{
 		[data-box-over] [data-box-column]
 		{
 			outline: 1px solid canvastext;
 		}
+
+		[data-box-line]
+		{
+			background-color: buttontext;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce)
 	{
-		[data-box-face]
+		[data-box-over] [data-box-column],
+		[data-box-face],
+		[data-box-line]
 		{
+			transition: none;
 			animation: none;
 		}
 	}
 
-	:root[data-reduce-motion="true"] [data-box-face]
+	:root[data-reduce-motion="true"] :is([data-box-over] [data-box-column], [data-box-face], [data-box-line])
 	{
+		transition: none;
 		animation: none;
 	}
 

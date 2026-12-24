@@ -106,11 +106,23 @@ export class FloatingBoxState
 		const {target} = event;
 		if (this.phase() !== "rests" || !(target instanceof Element) || !this.host.contains(target)) return;
 		if (target.closest("button") !== null) return;
+		this.focusEditor();
+	}
+
+	focusEditor(): void
+	{
 		boxEditor(this.host)?.focus(
 			{
 				preventScroll: true,
 			},
 		);
+	}
+
+	/** Once the reader works the box's tab, what arrived in the box no longer keeps it from tucking. */
+	acknowledge(): void
+	{
+		this.given = false;
+		this.leave();
 	}
 
 	/** Focus that goes nowhere leaves the box, unless a press inside the box dropped it. */

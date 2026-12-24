@@ -1659,7 +1659,7 @@ function TileSlot({
 	const wrapEdge = wrapDropEdge(tileId, host.dropTarget);
 	const cellRef = useRef<HTMLDivElement | null>(null);
 	// Upstream's box-over-pane: the composer floats over the expanded pane instead of hiding with the chat.
-	const boxFloats = host.expanded === tileId && host.hidden.has("chat");
+	const boxFloats = isPaneKind(tileId) && host.expanded === tileId && host.hidden.has("chat");
 	// Upstream's shell ref: adopt the host on mount; the cleanup snapshots and parks it if it is still here.
 	const adopt = useCallback(
 		(cell: HTMLDivElement | null) =>
@@ -1786,7 +1786,7 @@ function TileSlot({
 						data-floats=""
 						className="epitaxy-chat-panel @container/tile-slot flex max-h-3/5 min-h-0 flex-col justify-end empty:hidden print:hidden box-over-pane pointer-events-none absolute inset-x-0 bottom-0"
 					>
-						<MessageBoxOverlay dock={host.messageBox} />
+						<MessageBoxOverlay dock={host.messageBox} tileKind={tileId} />
 					</div>
 				</div>
 			)}
@@ -1953,6 +1953,16 @@ class MessageBoxDock
 			this.floating = null;
 			this.onView = null;
 		};
+	};
+
+	readonly focusEditor = () =>
+	{
+		this.floating?.focusEditor();
+	};
+
+	readonly acknowledge = () =>
+	{
+		this.floating?.acknowledge();
 	};
 
 	setBusy(busy: boolean): void
