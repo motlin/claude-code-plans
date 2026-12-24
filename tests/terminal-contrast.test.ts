@@ -220,7 +220,7 @@ describe("installMinimumContrast", () =>
 		expect(drawn).toStrictEqual([grey]);
 	});
 
-	it("passes the renderer's extra arguments and overflow result through, and leaves text under the block cursor alone", () =>
+	it("passes the renderer's extra arguments and overflow result through, and floors text under the block cursor against the cursor colour", () =>
 	{
 		const calls: unknown[][] = [];
 		const line: ContrastCell[] = [];
@@ -233,7 +233,12 @@ describe("installMinimumContrast", () =>
 				selectionBackground: "#0099ff4d",
 				selectionForeground: "#1e1e1e",
 			},
-			isInSelection: (x: number) => x === 1,
+			frameCursor:
+			{
+				// How ghostty-web reports a cursor colour the app set (OSC 12).
+				fill: "rgb(255, 208, 20)",
+			},
+			isInSelection: (x: number) => x === 1 || x === 4,
 			renderCellText(c: ContrastCell, x: number, y: number, cursorColor?: string, row?: ContrastCell[]): boolean
 			{
 				calls.push(["text", c.fg_r === 0xee, x, y, cursorColor, row === line]);
@@ -250,7 +255,10 @@ describe("installMinimumContrast", () =>
 			renderer.renderCellText(pale, 1, 2, undefined, line),
 			renderer.renderCellText(pale, 2, 2, "#fafafa", line),
 			renderer.renderCellText(cell([0, 0, 0]), 3, 2, undefined, line),
+			renderer.renderCellText(pale, 4, 2, "#ffffff", line),
 		];
+		renderer.frameCursor.fill = "#0073e6";
+		spills.push(renderer.renderCellText(pale, 2, 2, "#ffffff", line));
 		renderer.renderCellBackground(pale, 0, 2, 34, 51);
 		renderer.renderCellBackground(pale, 1, 2, 34, 51);
 		expect(
@@ -260,12 +268,15 @@ describe("installMinimumContrast", () =>
 			},
 		).toStrictEqual(
 			{
-				spills: [true, true, true, true],
+				spills: [true, true, true, true, true, true],
 				calls: [
 					["text", false, 0, 2, undefined, true],
 					["text", true, 1, 2, undefined, true],
-					["text", true, 2, 2, "#fafafa", true],
+					["text", true, 2, 2, "rgb(84, 84, 84)", true],
 					["text", false, 3, 2, undefined, true],
+					// xterm's live WebGL reading for a white accent on #ffd014, selected or not.
+					["text", true, 4, 2, "rgb(87, 87, 87)", true],
+					["text", true, 2, 2, "#ffffff", true],
 					["background", 0, 2, 34, 51],
 					["background", 1, 2, 34, 51],
 				],
@@ -388,6 +399,8 @@ describe("installMinimumContrast", () =>
 			background: "#ffffff",
 			foreground: "#111111",
 			red: "#aa0000",
+			cursor: "#ffd014",
+			cursorAccent: "#ffffff",
 		};
 		const element = document.createElement("div");
 		document.body.append(element);
@@ -413,6 +426,10 @@ describe("installMinimumContrast", () =>
 		flip();
 		const more = lastColor(texts, "R");
 		const [red] = terminal.wasmTerm?.getLine(0) ?? [];
+		terminal.focus();
+		terminal.write("\b");
+		flip();
+		const underCursor = lastColor(texts, "R");
 		removeContrast();
 		terminal.dispose();
 		element.remove();
@@ -425,6 +442,7 @@ describe("installMinimumContrast", () =>
 				warnings: warn.mock.calls,
 				swapped,
 				more,
+				underCursor,
 			},
 		).toStrictEqual(
 			{
@@ -432,6 +450,7 @@ describe("installMinimumContrast", () =>
 				warnings: [],
 				swapped: css(4.5),
 				more: css(7),
+				underCursor: `rgb(${(ensureContrastRatio([0xff, 0xd0, 0x14], [255, 255, 255], 7) ?? []).join(", ")})`,
 			},
 		);
 	});

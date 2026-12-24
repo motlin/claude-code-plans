@@ -129,9 +129,10 @@ export interface ContrastCell
 
 /**
  * The slice of ghostty-web's `CanvasRenderer` the floor wraps. `palette`
- * (the theme's 16 ANSI colours) and `isInSelection` are private in
- * ghostty-web's types, so they are optional here: without them bold stays
- * the normal colour and selected text follows the theme.
+ * (the theme's 16 ANSI colours), `frameCursor` and `isInSelection` are
+ * private in ghostty-web's types, so they are optional here: without them
+ * bold stays the normal colour, text under the cursor keeps the accent and
+ * selected text follows the theme.
  */
 export interface ContrastRenderer
 {
@@ -142,6 +143,11 @@ export interface ContrastRenderer
 		selectionForeground?: string;
 	};
 	palette?: readonly string[];
+	/** The cursor of the frame being drawn; `fill` is a theme colour, or `rgb(r, g, b)` for one the app set. */
+	frameCursor?:
+	{
+		fill: string;
+	} | null;
 	isInSelection?(x: number, y: number): boolean;
 	/** `cursorColor` is set for text under the block cursor. Returns whether the glyph spills into the row below. */
 	renderCellText(cell: ContrastCell, x: number, y: number, cursorColor?: string, ...rest: unknown[]): unknown;
@@ -166,6 +172,23 @@ function brightBold(palette: readonly string[] | undefined, fg: Rgb): Rgb
 		}
 	}
 	return fg;
+}
+
+/** A cursor colour as RGB: a theme's hex colour, or the `rgb(r, g, b)` ghostty-web writes for the terminal's own. */
+function parseCursorColor(color: string): Rgb | undefined
+{
+	const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+	return match === null ? parseHexColor(color) : [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+/** The block cursor's text colour, moved to meet the ratio against the cursor's own colour. */
+function flooredCursorText(renderer: ContrastRenderer, cursorColor: string, ratio: number): string
+{
+	const text = parseCursorColor(cursorColor);
+	const fill = parseCursorColor(renderer.frameCursor?.fill ?? "");
+	if (text === undefined || fill === undefined) return cursorColor;
+	const floored = ensureContrastRatio(fill, text, ratio);
+	return floored === undefined ? cursorColor : `rgb(${floored[0]}, ${floored[1]}, ${floored[2]})`;
 }
 
 /** The alpha of `#rrggbbaa` / `#rgba` from 0 to 255, 255 for any other form. */
@@ -203,7 +226,8 @@ function selectionBehind(theme: ContrastRenderer["theme"]): Rgb | undefined
  * draw, so a change applies on the next render; 1 turns the floor off, and
  * faint text gets half the floor, like xterm's dim. Bold text in ANSI 0-7
  * is drawn in the bright colour first, as xterm does. Text under the block
- * cursor keeps the cursor's text colour.
+ * cursor is the theme's `cursorAccent`, floored against the cursor's colour,
+ * selected or not.
  *
  * ghostty paints every selected glyph in `theme.selectionForeground`, while
  * xterm keeps each cell's colours unless the theme names a selection
@@ -225,8 +249,14 @@ export function installMinimumContrast(
 	const renderCellText = renderer.renderCellText.bind(renderer);
 	renderer.renderCellText = (cell, x, y, cursorColor, ...rest) =>
 	{
-		const draw = (): unknown => renderCellText(cell, x, y, cursorColor, ...rest);
-		if (cursorColor !== undefined) return draw();
+		if (cursorColor !== undefined)
+		{
+			const shown = isExemptGlyph(cell.codepoint)
+				? cursorColor
+				: flooredCursorText(renderer, cursorColor, ratio());
+			return renderCellText(cell, x, y, shown, ...rest);
+		}
+		const draw = (): unknown => renderCellText(cell, x, y, undefined, ...rest);
 		const inverse = (cell.flags & INVERSE) !== 0;
 		const fg: Rgb = [cell.fg_r, cell.fg_g, cell.fg_b];
 		const bg: Rgb = [cell.bg_r, cell.bg_g, cell.bg_b];
