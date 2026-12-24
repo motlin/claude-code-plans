@@ -256,11 +256,14 @@ function FolderListing({folder}: {folder: BreadcrumbFolder})
 export function BreadcrumbFolderPopover({
 	folder,
 	segmentPath,
+	spoken,
 	className,
 	children,
 }: {
 	folder: BreadcrumbFolder;
 	segmentPath: string;
+	/** The accessible name when the visible label is only "…". */
+	spoken: string | undefined;
 	className: string;
 	children: ReactNode;
 })
@@ -274,6 +277,7 @@ export function BreadcrumbFolderPopover({
 				<PopoverTrigger
 					type="button"
 					data-breadcrumb-segment=""
+					aria-label={spoken}
 					aria-description={segmentPath}
 					className={className}
 				>

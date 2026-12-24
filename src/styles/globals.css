@@ -2066,6 +2066,22 @@ html[data-interface-font="dyslexic"]
 		animation: none;
 	}
 
+	/* Upstream's FileName: it shrinks with its row and ellipsizes, clipping sideways only. */
+	.cds-file-name
+	{
+		min-width: 0;
+		max-width: 100%;
+		text-decoration: inherit;
+		clip-path: inset(-0.25em 0);
+		direction: ltr;
+		overflow-x: clip;
+	}
+
+	.cds-file-name-text
+	{
+		overflow-x: clip;
+	}
+
 	/* Upstream's MorphSlot: the slot stacks its faces in one grid cell, clipping sideways only while it glides. */
 	.cds-row-label
 	{

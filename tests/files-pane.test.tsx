@@ -215,16 +215,18 @@ beforeEach(() =>
 	vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
 		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
 	);
-	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-		DOMRect.fromRect(
+	// Everything is 1200px wide except the breadcrumb's ruler, so every path fits its row.
+	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement)
+	{
+		return DOMRect.fromRect(
 			{
 				x: 0,
 				y: 0,
-				width: 1200,
+				width: this.closest("[aria-hidden].invisible") === null ? 1200 : 0,
 				height: 800,
 			},
-		),
-	);
+		);
+	});
 });
 
 afterEach(() =>

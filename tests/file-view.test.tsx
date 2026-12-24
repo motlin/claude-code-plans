@@ -6,11 +6,13 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FileTypeIconSetContext} from "../src/components/file-type-icon-set-context";
+import {cutBreadcrumb} from "../src/components/files/breadcrumb-cut";
 import {FileView} from "../src/components/files/file-view";
 import {ToastProvider} from "../src/components/toast";
 import {decodeFilePath, encodeFilePath} from "../src/lib/api/file";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {formatFileSize} from "../src/lib/file-preview";
+import {installWidthObservers} from "./helpers/width-observer";
 
 vi.mock("../src/lib/clipboard", () => (
 {
@@ -241,6 +243,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
@@ -789,6 +792,161 @@ describe("header slots", () =>
 		fireEvent.click(await findRow("Try again"));
 		await screen.findByText("1 more item not shown");
 		expect(rows(screen.getByRole("dialog"))).toHaveLength(200);
+		unmount();
+		lead.remove();
+	});
+
+	it("picks the middle run to cut from the measured widths", () =>
+	{
+		expect(
+			{
+				fits: cutBreadcrumb([50, 50, 50], 25, 149.5),
+				deep: cutBreadcrumb([104, 31, 45, 45, 35, 65, 95, 98, 77], 25, 374),
+				firstTooWide: cutBreadcrumb([200, 30, 30, 50], 25, 120),
+				runNoWiderThanEllipsis: cutBreadcrumb([20, 60], 25, 70),
+				onlyFile: cutBreadcrumb([90], 25, 40),
+			},
+		).toStrictEqual(
+			{
+				fits: null,
+				deep:
+				{
+					from: 2,
+					to: 7,
+				},
+				firstTooWide:
+				{
+					from: 0,
+					to: 2,
+				},
+				runNoWiderThanEllipsis:
+				{
+					from: 0,
+					to: 0,
+				},
+				onlyFile:
+				{
+					from: 0,
+					to: 0,
+				},
+			},
+		);
+	});
+
+	it("cuts the middle of a path wider than the row to one … segment that lists the first cut folder", async () =>
+	{
+		const labelWidths = new Map([
+			["…", 20],
+			["/", 5],
+			["company-kata", 99],
+			["src", 26],
+			["main", 40],
+			["java", 40],
+			["org", 30],
+			["eclipse", 60],
+			["collections", 90],
+			["companykata", 93],
+			["Order.java", 77],
+		]);
+		let available = 1000;
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
+		{
+			const width = this.matches("[data-file-breadcrumb]")
+				? available
+				: [...this.querySelectorAll("[data-text]")].reduce(
+						(sum, text) => sum + (labelWidths.get(text.getAttribute("data-text") ?? "") ?? Number.NaN),
+						0,
+					);
+			return new DOMRect(0, 0, width, 20);
+		});
+		const observers = installWidthObservers();
+		const lead = document.body.appendChild(document.createElement("span"));
+		const folder = "company-kata/src/main/java/org/eclipse/collections/companykata";
+		const path = `/repo/${folder}/Order.java`;
+		textFile(path, "class Order {}");
+		folderListing("company-kata/src/main", ["java/"]);
+		const {unmount} = renderView(
+			{
+				path,
+				cwd: "/repo",
+				sessionId: "alice",
+				onOpenFile: vi.fn<OnOpenFile>(),
+				headerSlots:
+				{
+					lead,
+					actions: null,
+				},
+			},
+		);
+		const resize = (width: number) =>
+		{
+			available = width;
+			act(() =>
+			{
+				observers.resize(width);
+			});
+		};
+		const shown = () => (
+		{
+			path: lead.querySelector("[data-file-breadcrumb]")?.textContent,
+			fileShrinks: [...lead.querySelectorAll("[data-breadcrumb-segment]")].at(-1)?.classList.contains("min-w-0"),
+		});
+		const wide = shown();
+		within(lead)
+			.getByRole(
+				"button",
+				{
+					name: "java",
+				},
+			)
+			.focus();
+		resize(374);
+		const cut = shown();
+		// The focused segment left the row, so focus moves to its first segment instead of the page.
+		await waitFor(() =>
+		{
+			expect(document.activeElement?.textContent).toBe("company-kata");
+		});
+		const ellipsis = within(lead).getByRole(
+			"button",
+			{
+				name: "main/java/org/eclipse/collections",
+			},
+		);
+		fireEvent.click(ellipsis);
+		const dialog = await screen.findByRole(
+			"dialog",
+			{
+				name: "Files in main",
+			},
+		);
+		await within(dialog).findByText("java");
+
+		expect(
+			{
+				wide,
+				cut,
+				ellipsis: ellipsis.textContent,
+				description: ellipsis.getAttribute("aria-description"),
+			},
+		).toStrictEqual(
+			{
+				wide:
+				{
+					path: `${folder}/Order.java`,
+					fileShrinks: false,
+				},
+				cut:
+				{
+					path: "company-kata/src/…/companykata/Order.java",
+					fileShrinks: true,
+				},
+				ellipsis: "…",
+				description: path,
+			},
+		);
+		resize(1000);
+		expect(shown()).toStrictEqual(wide);
 		unmount();
 		lead.remove();
 	});
