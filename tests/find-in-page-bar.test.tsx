@@ -633,7 +633,15 @@ describe("TerminalFindBar", () =>
 		const inputRef = createRef<HTMLInputElement>();
 		const stepRef = createRef<TerminalFindStep>();
 		const {container} = render(
-			<TerminalFindBar terminal={terminal} inputRef={inputRef} stepRef={stepRef} onClose={onClose} />,
+			<TerminalFindBar
+				terminal={terminal}
+				inputRef={inputRef}
+				stepRef={stepRef}
+				onCurrentMatchChange={() =>
+				{
+				}}
+				onClose={onClose}
+			/>,
 		);
 		const field = inputRef.current;
 		if (field === null) throw new Error("the terminal find bar has no input");

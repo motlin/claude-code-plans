@@ -17,6 +17,7 @@ import
 } from "../src/lib/terminal-prefs";
 import {createPromptMarks, type PromptMarkTerminal} from "../src/lib/terminal-prompt-marks";
 import {installLocalStorage} from "./fake-storage";
+import {findKey, findThemes, installFakeFind} from "./helpers/fake-terminal";
 
 const APPEARANCE: GhosttyAppearance =
 {
@@ -38,6 +39,7 @@ const ghosttyState = vi.hoisted(() => (
 	{
 		ready: true,
 		theme: null as ITheme | null,
+		finding: null as ITheme | null,
 		fontSize: null as number | null,
 	},
 	fontRequests: [] as string[],
@@ -48,6 +50,8 @@ const ghosttyState = vi.hoisted(() => (
 		keyHandler: ((event: KeyboardEvent) => boolean) | undefined;
 		written: string[];
 		focused: number;
+		/** The terminal itself. */
+		terminal: object;
 		options: object;
 		selection: string;
 		selectionListeners: Array<() => void>;
@@ -105,6 +109,7 @@ vi.mock("../src/components/load-ghostty", () => (
 						keyHandler: undefined,
 						written: [],
 						focused: 0,
+						terminal: this,
 						options: {},
 						selection: "",
 						selectionListeners: [],
@@ -282,6 +287,7 @@ beforeEach(() =>
 	{
 		ready: true,
 		theme: null,
+		finding: null,
 		fontSize: null,
 	};
 	ghosttyState.fontRequests = [];
@@ -586,8 +592,9 @@ describe("shell terminal prefs", () =>
 
 describe("shell terminal theme", () =>
 {
-	it("swaps the theme, and the font size once its font loads, into the open terminal, keeping the shell and the old colours while the next theme loads", async () =>
+	it("swaps the theme, and the font size once its font loads, into the open terminal, keeping the shell and the old colours while the next theme loads, and swaps in the finding variant while its find bar has a current match", async () =>
 	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Macintosh");
 		const {container, rerender} = renderShell();
 		await flush();
 		act(() =>
@@ -618,6 +625,7 @@ describe("shell terminal theme", () =>
 			{
 				ready: false,
 				theme: null,
+				finding: null,
 				fontSize: 15,
 			},
 		);
@@ -628,6 +636,13 @@ describe("shell terminal theme", () =>
 				{
 					background: "#ffffff",
 					red: "#aa0000",
+				},
+				finding:
+				{
+					background: "#ffffff",
+					red: "#aa0000",
+					selectionBackground: "#ff9632",
+					selectionForeground: "#000001",
 				},
 				fontSize: null,
 			},
@@ -640,6 +655,19 @@ describe("shell terminal theme", () =>
 		);
 		await flush();
 		const resized = snapshot();
+
+		receive(
+			{
+				type: "opened",
+				buffered: "",
+			},
+		);
+		installFakeFind(ghosttyState.terminals[0]?.terminal, ["alice"]);
+		act(() =>
+		{
+			ghosttyState.terminals[0]?.keyHandler?.(findKey());
+		});
+		const found = findThemes(container, () => snapshot().terminals[0]?.theme);
 		const resize =
 		{
 			type: "resize",
@@ -678,6 +706,25 @@ describe("shell terminal theme", () =>
 			],
 			background: "rgb(255, 255, 255)",
 		};
+		const enlarged =
+		{
+			...lightened,
+			terminals: [
+				{
+					theme: swapped,
+					fontSize: 15,
+					disposed: 0,
+				},
+			],
+			socketCalls: [resize, resize],
+			fontRequests: ["15px monospace"],
+		};
+		const finding =
+		{
+			...swapped,
+			selectionBackground: "#ff9632",
+			selectionForeground: "#000001",
+		};
 		expect(
 			{
 				opened,
@@ -685,6 +732,8 @@ describe("shell terminal theme", () =>
 				recoloured,
 				fontLoading,
 				resized,
+				found,
+				afterFind: snapshot(),
 			},
 		).toStrictEqual(
 			{
@@ -696,19 +745,16 @@ describe("shell terminal theme", () =>
 					...lightened,
 					fontRequests: ["15px monospace"],
 				},
-				resized:
+				resized: enlarged,
+				found:
 				{
-					...lightened,
-					terminals: [
-						{
-							theme: swapped,
-							fontSize: 15,
-							disposed: 0,
-						},
-					],
-					socketCalls: [resize, resize],
-					fontRequests: ["15px monospace"],
+					empty: swapped,
+					match: finding,
+					miss: swapped,
+					matchAgain: finding,
+					closed: swapped,
 				},
+				afterFind: enlarged,
 			},
 		);
 	});

@@ -6,7 +6,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {useTerminalTheme} from "../src/hooks/use-terminal-theme";
 import {type CodeThemeId, loadCodeTheme} from "../src/lib/code-themes";
-import {terminalBaseFromCodeTheme, terminalThemeFromCodeTheme} from "../src/lib/terminal-theme";
+import {terminalBaseFromCodeTheme, terminalFindingTheme, terminalThemeFromCodeTheme} from "../src/lib/terminal-theme";
 
 function stubStorage(entries: Record<string, string>): void
 {
@@ -23,8 +23,13 @@ function stubStorage(entries: Record<string, string>): void
 
 async function mapped(id: CodeThemeId, mode: "light" | "dark")
 {
-	const base = terminalBaseFromCodeTheme(await loadCodeTheme(mode === "dark" ? "claude-dark" : "claude-light"));
-	return terminalThemeFromCodeTheme(await loadCodeTheme(id), base);
+	const claude = await loadCodeTheme(mode === "dark" ? "claude-dark" : "claude-light");
+	const codeTheme = await loadCodeTheme(id);
+	const theme = terminalThemeFromCodeTheme(codeTheme, terminalBaseFromCodeTheme(claude));
+	return {
+		theme,
+		finding: terminalFindingTheme(theme, codeTheme.colors ?? {}, claude.colors ?? {}),
+	};
 }
 
 function wrapper({children}: {children: ReactNode})
@@ -62,7 +67,14 @@ describe("useTerminalTheme", () =>
 				{
 					ready: true,
 					mode: "light",
-					theme: expected,
+					...expected,
+					// min-light names no find colours, so these are Claude Light's.
+					finding:
+					{
+						...expected.theme,
+						selectionBackground: "#ffd5008c",
+						selectionForeground: "#000001",
+					},
 					fontSize: null,
 				},
 			);
@@ -92,7 +104,7 @@ describe("useTerminalTheme", () =>
 				{
 					ready: true,
 					mode: "light",
-					theme: light,
+					...light,
 					fontSize: null,
 				},
 			);
@@ -109,7 +121,7 @@ describe("useTerminalTheme", () =>
 				{
 					ready: true,
 					mode: "dark",
-					theme: dark,
+					...dark,
 					fontSize: null,
 				},
 			);
@@ -138,6 +150,7 @@ describe("useTerminalTheme", () =>
 					ready: true,
 					mode: "light",
 					theme: null,
+					finding: null,
 					fontSize: null,
 				},
 			);
@@ -167,6 +180,7 @@ describe("useTerminalTheme", () =>
 					ready: true,
 					mode: "light",
 					theme: null,
+					finding: null,
 					fontSize: 18,
 				},
 			);

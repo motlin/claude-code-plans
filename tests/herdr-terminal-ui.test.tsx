@@ -6,6 +6,7 @@ import {HerdrTerminal} from "../src/components/herdr-terminal";
 import type {GhosttyAppearance} from "../src/lib/server-fns";
 import {setTerminalCopyOnSelect} from "../src/lib/terminal-prefs";
 import {installLocalStorage} from "./fake-storage";
+import {findKey, findThemes, installFakeFind} from "./helpers/fake-terminal";
 
 const DEFAULT_APPEARANCE: GhosttyAppearance =
 {
@@ -96,11 +97,13 @@ const terminalThemeState = vi.hoisted(() => (
 	{
 		ready: true,
 		theme: null,
+		finding: null,
 		fontSize: null,
 	} as
 	{
 		ready: boolean;
 		theme: Record<string, string> | null;
+		finding: Record<string, string> | null;
 		fontSize: number | null;
 	},
 }));
@@ -170,6 +173,9 @@ vi.mock("ghostty-web", () => (
 			addon.terminal = this;
 		}
 		open()
+		{
+		}
+		focus()
 		{
 		}
 		reset()
@@ -266,6 +272,29 @@ function currentWebSocket(): FakeWebSocket
 	return webSocket;
 }
 
+/** An empty full frame on the current socket, which makes the terminal live. */
+function receiveFrame(): void
+{
+	currentWebSocket().dispatchEvent(
+		new MessageEvent(
+			"message",
+			{
+				data: JSON.stringify(
+					{
+						type: "terminal.frame",
+						seq: 1,
+						encoding: "ansi",
+						width: 80,
+						height: 24,
+						full: true,
+						bytes: "",
+					},
+				),
+			},
+		),
+	);
+}
+
 async function flushPendingWork(): Promise<void>
 {
 	await new Promise((resolve) =>
@@ -296,6 +325,7 @@ describe("live herdr terminal UI", () =>
 		{
 			ready: true,
 			theme: null,
+			finding: null,
 			fontSize: null,
 		};
 		vi.stubGlobal("ResizeObserver", FakeResizeObserver);
@@ -886,34 +916,8 @@ describe("live herdr terminal UI", () =>
 		});
 		act(() =>
 		{
-			currentWebSocket().dispatchEvent(
-				new MessageEvent(
-					"message",
-					{
-						data: JSON.stringify(
-							{
-								type: "terminal.frame",
-								seq: 1,
-								encoding: "ansi",
-								width: 80,
-								height: 24,
-								full: true,
-								bytes: "",
-							},
-						),
-					},
-				),
-			);
-			terminalState.keyHandlers[0]!(
-				new KeyboardEvent(
-					"keydown",
-					{
-						key: "f",
-						code: "KeyF",
-						metaKey: true,
-					},
-				),
-			);
+			receiveFrame();
+			terminalState.keyHandlers[0]!(findKey());
 		});
 		const bars = () => view.container.querySelectorAll("[data-terminal] ~ [data-terminal-find]").length;
 		const step = () =>
@@ -949,6 +953,7 @@ describe("live herdr terminal UI", () =>
 		{
 			ready: true,
 			theme: null,
+			finding: null,
 			fontSize: 18,
 		};
 
@@ -985,6 +990,7 @@ describe("live herdr terminal UI", () =>
 				foreground: "#24292e",
 				red: "#d73a49",
 			},
+			finding: null,
 			fontSize: null,
 		};
 
@@ -1024,13 +1030,15 @@ describe("live herdr terminal UI", () =>
 		);
 	});
 
-	it("waits for the code theme before building the terminal, then swaps a new theme, or the latest font size once its font loads, into it over the same socket", async () =>
+	it("waits for the code theme before building the terminal, then swaps a new theme, or the latest font size once its font loads, into it over the same socket, and the finding variant while its find bar has a current match", async () =>
 	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Macintosh");
 		const pane = () => <HerdrTerminal sessionId="session-test-100" variant="pane" interactive />;
 		terminalThemeState.value =
 		{
 			ready: false,
 			theme: null,
+			finding: null,
 			fontSize: null,
 		};
 		const view = render(pane());
@@ -1066,6 +1074,7 @@ describe("live herdr terminal UI", () =>
 					background: "#191919",
 					foreground: "#eaecf0",
 				},
+				finding: null,
 				fontSize: null,
 			},
 		);
@@ -1078,6 +1087,7 @@ describe("live herdr terminal UI", () =>
 			{
 				ready: false,
 				theme: null,
+				finding: null,
 				fontSize: null,
 			},
 		);
@@ -1086,10 +1096,17 @@ describe("live herdr terminal UI", () =>
 			background: "#ffffff",
 			foreground: "#14181f",
 		};
+		const finding =
+		{
+			...light,
+			selectionBackground: "#ff9632",
+			selectionForeground: "#000001",
+		};
 		const recoloured = show(
 			{
 				ready: true,
 				theme: light,
+				finding,
 				fontSize: null,
 			},
 		);
@@ -1108,6 +1125,7 @@ describe("live herdr terminal UI", () =>
 			{
 				ready: true,
 				theme: light,
+				finding,
 				fontSize: 18,
 			},
 		);
@@ -1115,6 +1133,7 @@ describe("live herdr terminal UI", () =>
 			{
 				ready: true,
 				theme: light,
+				finding,
 				fontSize: 15,
 			},
 		);
@@ -1125,6 +1144,14 @@ describe("live herdr terminal UI", () =>
 			await flushPendingWork();
 		}
 		const resized = snapshot();
+
+		installFakeFind(terminalState.terminals[0], ["alice"]);
+		act(() =>
+		{
+			receiveFrame();
+			terminalState.keyHandlers[0]!(findKey());
+		});
+		const found = findThemes(view.container, () => snapshot().terminals[0]?.theme);
 
 		const dark =
 		{
@@ -1162,6 +1189,27 @@ describe("live herdr terminal UI", () =>
 			`18px ${DEFAULT_APPEARANCE.fontFamily}`,
 			`15px ${DEFAULT_APPEARANCE.fontFamily}`,
 		];
+		const refitted =
+		{
+			...lightened,
+			terminals: [
+				{
+					theme: light,
+					fontSize: 15,
+					disposed: false,
+				},
+			],
+			sentMessages: [
+				JSON.stringify(
+					{
+						type: "resize",
+						cols: 70,
+						rows: 20,
+					},
+				),
+			],
+			fontRequests: swapFontRequests,
+		};
 		expect(
 			{
 				beforeReady,
@@ -1170,6 +1218,8 @@ describe("live herdr terminal UI", () =>
 				recoloured,
 				fontLoading,
 				resized,
+				found,
+				afterFind: snapshot(),
 			},
 		).toStrictEqual(
 			{
@@ -1190,27 +1240,16 @@ describe("live herdr terminal UI", () =>
 					...lightened,
 					fontRequests: swapFontRequests,
 				},
-				resized:
+				resized: refitted,
+				found:
 				{
-					...lightened,
-					terminals: [
-						{
-							theme: light,
-							fontSize: 15,
-							disposed: false,
-						},
-					],
-					sentMessages: [
-						JSON.stringify(
-							{
-								type: "resize",
-								cols: 70,
-								rows: 20,
-							},
-						),
-					],
-					fontRequests: swapFontRequests,
+					empty: light,
+					match: finding,
+					miss: light,
+					matchAgain: finding,
+					closed: light,
 				},
+				afterFind: refitted,
 			},
 		);
 	});

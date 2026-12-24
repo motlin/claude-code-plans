@@ -1,3 +1,4 @@
+import {fireEvent} from "@testing-library/react";
 import {expect} from "vite-plus/test";
 
 import type {TerminalFindTarget} from "../../src/lib/terminal-find";
@@ -203,4 +204,76 @@ export function fakeTerminal({
 		},
 	};
 	return term;
+}
+
+/** Gives a component test's own ghostty-web mock the buffer and selection of a {@link fakeTerminal} holding `lines`. */
+export function installFakeFind(terminal: object | undefined, lines: string[]): void
+{
+	if (terminal === undefined) throw new Error("no terminal to search");
+	Object.assign(
+		terminal,
+		fakeTerminal(
+			{
+				lines,
+			},
+		),
+		{
+			renderer:
+			{
+				render()
+				{
+				},
+			},
+		},
+	);
+}
+
+/** ⌘F, which opens a terminal's find bar on a Mac. */
+export function findKey(): KeyboardEvent
+{
+	return new KeyboardEvent(
+		"keydown",
+		{
+			key: "f",
+			code: "KeyF",
+			metaKey: true,
+		},
+	);
+}
+
+/** The terminal's theme at each step of a search for "alice" in its open find bar, up to closing the bar. */
+export function findThemes(container: HTMLElement, theme: () => unknown)
+{
+	const input = container.querySelector("[data-terminal-find] input");
+	if (input === null) throw new Error("the terminal find bar is not open");
+	const search = (value: string): unknown =>
+	{
+		fireEvent.change(
+			input,
+			{
+				target:
+				{
+					value,
+				},
+			},
+		);
+		return theme();
+	};
+	const empty = theme();
+	const match = search("alice");
+	const miss = search("bob");
+	const matchAgain = search("alice");
+	fireEvent.keyDown(
+		input,
+		{
+			key: "Escape",
+		},
+	);
+	return {
+		empty,
+		match,
+		miss,
+		matchAgain,
+		closed: theme(),
+	};
 }

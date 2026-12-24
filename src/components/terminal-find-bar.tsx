@@ -69,12 +69,15 @@ export function TerminalFindBar({
 	terminal,
 	inputRef,
 	stepRef,
+	onCurrentMatchChange,
 	onClose,
 }: {
 	terminal: FindableTerminal;
 	inputRef: RefObject<HTMLInputElement | null>;
 	/** Holds the bar's step while it is open, for the terminal's own key handler. */
 	stepRef: RefObject<TerminalFindStep | null>;
+	/** Told whether the last search has a current match, and `false` when the bar goes. */
+	onCurrentMatchChange: (hasCurrentMatch: boolean) => void;
 	onClose: () => void;
 })
 {
@@ -88,6 +91,16 @@ export function TerminalFindBar({
 		inputRef.current?.focus();
 		inputRef.current?.select();
 	}, [inputRef]);
+
+	const hasCurrentMatch = result.index >= 0;
+	useEffect(() =>
+	{
+		onCurrentMatchChange(hasCurrentMatch);
+		return () =>
+		{
+			onCurrentMatchChange(false);
+		};
+	}, [onCurrentMatchChange, hasCurrentMatch]);
 
 	const search = (nextQuery: string, nextOptions: FindOptions, mode: TerminalFindMode) =>
 	{

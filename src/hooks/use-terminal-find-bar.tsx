@@ -13,9 +13,12 @@ export function useTerminalFindBar(terminal: FindableTerminal | null):
 {
 	find: TerminalFindControls;
 	findBar: ReactNode;
+	/** The open bar has a current match, so the terminal takes its theme's finding variant. */
+	hasCurrentMatch: boolean;
 }
 {
 	const [open, setOpen] = useState(false);
+	const [hasCurrentMatch, setHasCurrentMatch] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const stepRef = useRef<TerminalFindStep>(null);
 	if (open && terminal === null) setOpen(false);
@@ -41,12 +44,14 @@ export function useTerminalFindBar(terminal: FindableTerminal | null):
 
 	return {
 		find,
+		hasCurrentMatch,
 		findBar:
 			open && terminal !== null ? (
 				<TerminalFindBar
 					terminal={terminal}
 					inputRef={inputRef}
 					stepRef={stepRef}
+					onCurrentMatchChange={setHasCurrentMatch}
 					onClose={() =>
 					{
 						setOpen(false);

@@ -84,12 +84,18 @@ export function HerdrTerminal({
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId ?? null);
 	const [openedTerminal, setOpenedTerminal] = useState<Terminal | null>(null);
 	const searchable = status !== "connecting" && status !== "error";
-	const {find, findBar} = useTerminalFindBar(searchable && !hidden ? openedTerminal : null);
+	const {find, findBar, hasCurrentMatch} = useTerminalFindBar(searchable && !hidden ? openedTerminal : null);
 	const terminalTheme = useTerminalTheme();
-	const {ready: themeReady, theme: codeTheme, fontSize: codeFontSize} = terminalTheme;
+	const {ready: themeReady, fontSize: codeFontSize} = terminalTheme;
+	const codeTheme = hasCurrentMatch ? terminalTheme.finding : terminalTheme.theme;
 	/** The last theme that finished loading, which stays on while the next one loads. */
-	const themeRef = useRef<TerminalThemeState | null>(null);
-	if (themeReady) themeRef.current = terminalTheme;
+	const themeRef = useRef<Pick<TerminalThemeState, "theme" | "fontSize"> | null>(null);
+	if (themeReady)
+		themeRef.current =
+		{
+			theme: codeTheme,
+			fontSize: codeFontSize,
+		};
 	const themeLoaded = themeRef.current !== null;
 	const applyThemeRef = useRef<(() => () => void) | null>(null);
 
@@ -367,7 +373,7 @@ export function HerdrTerminal({
 		};
 	}, [sessionId, paneId, interactive, selectionActions, find, themeLoaded]);
 
-	// Like upstream, a new theme or font size goes into the open terminal, which keeps its socket and selection.
+	// Like upstream, a new theme, its finding variant or a new font size goes into the open terminal, which keeps its socket and selection.
 	useEffect(() =>
 	{
 		return themeReady ? applyThemeRef.current?.() : undefined;

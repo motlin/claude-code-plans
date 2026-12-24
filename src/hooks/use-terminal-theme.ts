@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from "react";
 import {useSettings} from "../components/settings-context";
 import {useResolvedTheme} from "../components/theme-context";
 import {type CodeFontSize, type CodeThemeId, loadCodeTheme} from "../lib/code-themes";
-import {terminalBaseFromCodeTheme, terminalThemeFromCodeTheme} from "../lib/terminal-theme";
+import {terminalBaseFromCodeTheme, terminalFindingTheme, terminalThemeFromCodeTheme} from "../lib/terminal-theme";
 
 type Mode = "light" | "dark";
 
@@ -15,6 +15,8 @@ export interface TerminalThemeState
 	mode: Mode;
 	/** The code theme's terminal colours, or null to keep the Ghostty config's. */
 	theme: ITheme | null;
+	/** `theme` while the terminal's find bar has a current match; null whenever `theme` is. */
+	finding: ITheme | null;
 	/** Settings ▸ Code font size, which replaces the Ghostty font size; null keeps Ghostty's. */
 	fontSize: CodeFontSize | null;
 }
@@ -26,17 +28,28 @@ const CLAUDE_THEMES =
 	dark: "claude-dark",
 } as const satisfies Record<Mode, CodeThemeId>;
 
-const mappedThemes = new Map<string, Promise<ITheme>>();
+interface MappedTheme
+{
+	theme: ITheme;
+	finding: ITheme;
+}
 
-async function mappedTheme(mode: Mode, id: CodeThemeId): Promise<ITheme>
+const mappedThemes = new Map<string, Promise<MappedTheme>>();
+
+async function mappedTheme(mode: Mode, id: CodeThemeId): Promise<MappedTheme>
 {
 	const key = `${mode}:${id}`;
 	let pending = mappedThemes.get(key);
 	if (pending === undefined)
 	{
-		pending = Promise.all([loadCodeTheme(CLAUDE_THEMES[mode]), loadCodeTheme(id)]).then(([base, theme]) =>
-			terminalThemeFromCodeTheme(theme, terminalBaseFromCodeTheme(base)),
-		);
+		pending = Promise.all([loadCodeTheme(CLAUDE_THEMES[mode]), loadCodeTheme(id)]).then(([claude, codeTheme]) =>
+		{
+			const theme = terminalThemeFromCodeTheme(codeTheme, terminalBaseFromCodeTheme(claude));
+			return {
+				theme,
+				finding: terminalFindingTheme(theme, codeTheme.colors ?? {}, claude.colors ?? {}),
+			};
+		});
 		mappedThemes.set(key, pending);
 	}
 	return pending;
@@ -54,22 +67,24 @@ export function useTerminalTheme(): TerminalThemeState
 	const id: CodeThemeId = mode === "dark" ? settings.codeThemeDark : settings.codeThemeLight;
 	const followCodeTheme = settings.terminalAppearance === "code-theme";
 	const [loadedTheme, setLoadedTheme] = useState<
-	{
-		id: CodeThemeId;
-		theme: ITheme;
-	} | null>(null);
+		| (MappedTheme &
+		  {
+				id: CodeThemeId;
+		  })
+		| null
+	>(null);
 
 	useEffect(() =>
 	{
 		if (!loaded || !followCodeTheme) return undefined;
 		let cancelled = false;
-		void mappedTheme(mode, id).then((theme) =>
+		void mappedTheme(mode, id).then((mapped) =>
 		{
 			if (!cancelled)
 				setLoadedTheme(
 					{
 						id,
-						theme,
+						...mapped,
 					},
 				);
 		});
@@ -87,6 +102,7 @@ export function useTerminalTheme(): TerminalThemeState
 				ready: false,
 				mode,
 				theme: null,
+				finding: null,
 				fontSize,
 			};
 		if (!followCodeTheme)
@@ -94,6 +110,7 @@ export function useTerminalTheme(): TerminalThemeState
 				ready: true,
 				mode,
 				theme: null,
+				finding: null,
 				fontSize,
 			};
 		if (loadedTheme?.id !== id)
@@ -101,12 +118,14 @@ export function useTerminalTheme(): TerminalThemeState
 				ready: false,
 				mode,
 				theme: null,
+				finding: null,
 				fontSize,
 			};
 		return {
 			ready: true,
 			mode,
 			theme: loadedTheme.theme,
+			finding: loadedTheme.finding,
 			fontSize,
 		};
 	}, [loaded, followCodeTheme, loadedTheme, mode, id, fontSize]);

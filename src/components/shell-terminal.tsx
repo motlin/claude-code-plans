@@ -112,12 +112,20 @@ export function ShellTerminal({
 	} | null>(null);
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId);
 	const searchable = lifecycle.phase === "live" || lifecycle.phase === "reconnecting" || lifecycle.phase === "exited";
-	const {find, findBar} = useTerminalFindBar(searchable && !hidden ? (commandMarks?.terminal ?? null) : null);
+	const {find, findBar, hasCurrentMatch} = useTerminalFindBar(
+		searchable && !hidden ? (commandMarks?.terminal ?? null) : null,
+	);
 	const terminalTheme = useTerminalTheme();
-	const {ready: themeReady, mode, theme: codeTheme, fontSize: codeFontSize} = terminalTheme;
+	const {ready: themeReady, mode, fontSize: codeFontSize} = terminalTheme;
+	const codeTheme = hasCurrentMatch ? terminalTheme.finding : terminalTheme.theme;
 	/** The last theme that finished loading, which stays on while the next one loads. */
-	const themeRef = useRef<TerminalThemeState | null>(null);
-	if (themeReady) themeRef.current = terminalTheme;
+	const themeRef = useRef<Pick<TerminalThemeState, "theme" | "fontSize"> | null>(null);
+	if (themeReady)
+		themeRef.current =
+		{
+			theme: codeTheme,
+			fontSize: codeFontSize,
+		};
 	const themeLoaded = themeRef.current !== null;
 	const applyThemeRef = useRef<(() => () => void) | null>(null);
 
@@ -436,7 +444,7 @@ export function ShellTerminal({
 		};
 	}, [ptyKey, selectionActions, find, themeLoaded]);
 
-	// Like upstream, a new theme or font size goes into the open terminal, which keeps its shell, scrollback and selection.
+	// Like upstream, a new theme, its finding variant or a new font size goes into the open terminal, which keeps its shell, scrollback and selection.
 	useEffect(() =>
 	{
 		return themeReady ? applyThemeRef.current?.() : undefined;
