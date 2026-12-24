@@ -62,20 +62,6 @@ type ThemeModule = Promise<
 	default: ThemeRegistration;
 }>;
 
-type PierreTheme = (typeof import("@pierre/theme/pierre-light"))["default"];
-
-/**
- * Pierre's themes are deeply readonly, so Shiki's registration type rejects their `tokenColors`; their
- * `semanticTokenColors` (which Shiki never reads) also nest records where Shiki's type admits only strings.
- */
-function pierreTheme({semanticTokenColors: _semanticTokenColors, ...theme}: PierreTheme): ThemeRegistration
-{
-	return {
-		...theme,
-		tokenColors: [...theme.tokenColors],
-	};
-}
-
 const THEME_LOADERS: Record<CodeThemeId, () => ThemeModule> =
 {
 	"claude-light": async () =>
@@ -85,9 +71,9 @@ const THEME_LOADERS: Record<CodeThemeId, () => ThemeModule> =
 		})),
 	"github-light": async () => import("shiki/themes/github-light.mjs"),
 	"pierre-light": async () =>
-		import("@pierre/theme/pierre-light").then(({default: theme}) => (
+		import("./pierre-themes").then(async ({loadPierreLight}) => (
 		{
-			default: pierreTheme(theme),
+			default: await loadPierreLight(),
 		})),
 	"vscode-light": async () =>
 		import("./vscode-light-theme.json").then(({default: theme}) => (
@@ -113,9 +99,9 @@ const THEME_LOADERS: Record<CodeThemeId, () => ThemeModule> =
 	"github-dark": async () => import("shiki/themes/github-dark.mjs"),
 	"github-dark-dimmed": async () => import("shiki/themes/github-dark-dimmed.mjs"),
 	"pierre-dark": async () =>
-		import("@pierre/theme/pierre-dark").then(({default: theme}) => (
+		import("./pierre-themes").then(async ({loadPierreDark}) => (
 		{
-			default: pierreTheme(theme),
+			default: await loadPierreDark(),
 		})),
 	"vscode-dark": async () =>
 		import("./vscode-dark-theme.json").then(({default: theme}) => (

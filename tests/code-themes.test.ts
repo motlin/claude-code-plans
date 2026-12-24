@@ -12,6 +12,8 @@ import
 	loadCodeTheme,
 	type CodeThemeId,
 } from "../src/lib/code-themes";
+import pierreDark from "@pierre/theme/pierre-dark";
+import pierreLight from "@pierre/theme/pierre-light";
 import {bundledThemes, type ThemeRegistrationRaw} from "shiki";
 import {claudeDark} from "../src/lib/claude-dark-theme";
 import {claudeLight} from "../src/lib/claude-light-theme";
@@ -552,6 +554,62 @@ describe("code theme settings", () =>
 					),
 					rule("#d19a66", "support.constant.color"),
 				],
+			},
+		);
+
+		// Pierre's fill (cfe021943 `h()`) goes under the theme: its own colours win and its rules come last.
+		const filled = async (id: "pierre-light" | "pierre-dark") =>
+		{
+			const {colors: themeColors, tokenColors} = await loadCodeTheme(id);
+			return {
+				colors: themeColors,
+				tokenColors,
+			};
+		};
+		expect(
+			{
+				"pierre-light": await filled("pierre-light"),
+				"pierre-dark": await filled("pierre-dark"),
+			},
+		).toStrictEqual(
+			{
+				"pierre-light":
+				{
+					colors:
+					{
+						"editorBracketHighlight.foreground1": "#90720f",
+						"editorBracketHighlight.foreground2": "#d32a61",
+						"editorBracketHighlight.foreground3": "#0a80a1",
+						"editorBracketMatch.background": "#18a46c40",
+						"editorBracketMatch.border": "#18a46c",
+						"editor.selectionHighlightBackground": "#18a46c40",
+						"editor.findMatchBackground": "#97c4ff",
+						"editor.findMatchForeground": "#0a0a0a",
+						"editor.findMatchHighlightBackground": "#ffde80",
+						"editor.findMatchHighlightForeground": "#0a0a0a",
+						...pierreLight.colors,
+					},
+					tokenColors: [markup("bold"), markup("strikethrough"), ...pierreLight.tokenColors],
+				},
+				"pierre-dark":
+				{
+					colors:
+					{
+						"editorBracketHighlight.foreground1": "#ffd452",
+						"editorBracketHighlight.foreground2": "#ff678d",
+						"editorBracketHighlight.foreground3": "#08c0ef",
+						"editorBracketMatch.background": "#07c48040",
+						"editorBracketMatch.border": "#07c48099",
+						"editor.selectionHighlightBackground": "#07c48040",
+						"editor.findMatchBackground": "#97c4ff",
+						"editor.findMatchForeground": "#0a0a0a",
+						"editor.findMatchHighlightBackground": "#ffde8040",
+						"terminal.findMatchBackground": "#97c4ff80",
+						"terminal.findMatchForeground": "#fafafa",
+						...pierreDark.colors,
+					},
+					tokenColors: [markup("bold"), markup("strikethrough"), ...pierreDark.tokenColors],
+				},
 			},
 		);
 	});
