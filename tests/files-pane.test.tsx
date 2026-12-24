@@ -17,6 +17,7 @@ import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
 import {fileContentUrl} from "../src/lib/api/file";
 import {writeClipboardText} from "../src/lib/clipboard";
+import {collapseFoldersState} from "../src/lib/files-collapse-folders";
 import {requestFileOpen} from "../src/lib/file-open-requests";
 import {saveFileTabs, saveSidePanelTabs} from "../src/lib/pane-layout";
 import type {SessionFiles} from "../src/lib/session-files";
@@ -194,6 +195,25 @@ function filesPane(): HTMLElement
 	);
 }
 
+function collapseFolders(pane: HTMLElement):
+{
+	disabled: boolean;
+	reason: string | null | undefined;
+}
+{
+	const button = within(pane).getByRole<HTMLButtonElement>(
+		"button",
+		{
+			name: "Collapse all folders",
+		},
+	);
+	return {
+		disabled: button.disabled,
+		reason: button.closest("[data-cds-disabled-reason-wrapper]")?.querySelector("[data-cds-disabled-reason]")
+			?.textContent,
+	};
+}
+
 function filesOpen(): string | null
 {
 	return String(
@@ -302,6 +322,33 @@ describe("filesEmptyState", () =>
 			{
 				title,
 				detail,
+			},
+		);
+	});
+});
+
+describe("collapseFoldersState", () =>
+{
+	const open =
+	{
+		hasOpenFolder: true,
+	};
+	const closed =
+	{
+		hasOpenFolder: false,
+	};
+	it.each([
+		["tree shown, a folder open", true, open, false, "There are no open folders to collapse."],
+		["tree shown, no folder open", true, closed, true, "There are no open folders to collapse."],
+		["tree shown, none registered", true, null, true, "There is no file tree to collapse right now."],
+		["tree hidden, a folder open", false, open, true, "Show the file tree to collapse its folders."],
+		["tree hidden, none registered", false, null, true, "Show the file tree to collapse its folders."],
+	])("%s", (_name, treeShown, tree, disabled, disabledReason) =>
+	{
+		expect(collapseFoldersState(treeShown, tree)).toStrictEqual(
+			{
+				disabled,
+				disabledReason,
 			},
 		);
 	});
@@ -449,7 +496,7 @@ describe("Files pane header", () =>
 			{
 				rowOne: ["Expand", "Close", "Move Files"],
 				title: "Files",
-				rowTwo: ["Go to file or search", "Show file tree", "Files settings"],
+				rowTwo: ["Go to file or search", "Collapse all folders", "Show file tree", "Files settings"],
 				seatNodes: 0,
 				separator: [
 					"shrink-0",
@@ -464,7 +511,9 @@ describe("Files pane header", () =>
 				rowTwoToolbar: "Files controls",
 				lead: "flex min-w-0 flex-1 items-center ms-pad-md",
 				leadUnderTabStrip: "flex min-w-0 flex-1 items-center ms-2.25",
-				rowsUnderTabStrip: [["Go to file or search", "Show file tree", "Files settings"]],
+				rowsUnderTabStrip: [
+					["Go to file or search", "Collapse all folders", "Show file tree", "Files settings"],
+				],
 				titleUnderTabStrip: null,
 				breadcrumb:
 					"draggable-none flex min-w-0 items-center gap-1 self-stretch overflow-x-clip px-1.5 -mx-1.5 flex-1",
@@ -625,6 +674,7 @@ describe("Files pane header", () =>
 					"Download file",
 					"Copy file contents",
 					"Go to file or search",
+					"Collapse all folders",
 					"Show file tree",
 					"Files settings",
 				],
@@ -642,6 +692,8 @@ describe("Files pane header", () =>
 			},
 		);
 
+		const collapseAtRoot = collapseFolders(filesPane());
+
 		// A folder segment's menu filters the tree to that folder.
 		fireEvent.contextMenu(segments[1] ?? document.body);
 		fireEvent.click(
@@ -652,7 +704,102 @@ describe("Files pane header", () =>
 				},
 			),
 		);
-		expect(within(filesPane()).getByLabelText<HTMLInputElement>("Filter files").value).toBe("src/lib/");
+		const filter = within(filesPane()).getByLabelText<HTMLInputElement>("Filter files");
+		const filterInFolder = filter.value;
+		const collapseInFolder = collapseFolders(filesPane());
+		fireEvent.change(
+			filter,
+			{
+				target:
+				{
+					value: "src/lib/agent",
+				},
+			},
+		);
+		const collapseButton = within(filesPane()).getByRole(
+			"button",
+			{
+				name: "Collapse all folders",
+			},
+		);
+		const collapseTooltip = openTooltip(collapseButton).textContent;
+		act(() =>
+		{
+			collapseButton.focus();
+		});
+		fireEvent.click(collapseButton);
+		const collapsed =
+		{
+			filter: filter.value,
+			button: collapseFolders(filesPane()),
+			focusOnReason: document.activeElement === collapseButton.closest("[data-cds-disabled-reason-wrapper]"),
+		};
+		// "?" searches file contents in place of the tree, even with a "/" in the text.
+		fireEvent.change(
+			filter,
+			{
+				target:
+				{
+					value: "?a/b",
+				},
+			},
+		);
+		const collapseInContentSearch = collapseFolders(filesPane());
+		fireEvent.click(
+			within(filesPane()).getByRole(
+				"radio",
+				{
+					name: "Session",
+				},
+			),
+		);
+
+		expect(
+			{
+				collapseAtRoot,
+				filterInFolder,
+				collapseInFolder,
+				collapseTooltip,
+				collapsed,
+				collapseInContentSearch,
+				collapseInSessionMode: collapseFolders(filesPane()),
+			},
+		).toStrictEqual(
+			{
+				collapseAtRoot:
+				{
+					disabled: true,
+					reason: "There are no open folders to collapse.",
+				},
+				filterInFolder: "src/lib/",
+				collapseInFolder:
+				{
+					disabled: false,
+					reason: "",
+				},
+				collapseTooltip: "Collapse all folders",
+				collapsed:
+				{
+					filter: "agent",
+					button:
+					{
+						disabled: true,
+						reason: "There are no open folders to collapse.",
+					},
+					focusOnReason: true,
+				},
+				collapseInContentSearch:
+				{
+					disabled: true,
+					reason: "There is no file tree to collapse right now.",
+				},
+				collapseInSessionMode:
+				{
+					disabled: true,
+					reason: "There is no file tree to collapse right now.",
+				},
+			},
+		);
 	});
 
 	it("sets the pane title as upstream's name-step toolbar title (Hn titleTakesNameStep, file)", () =>
@@ -757,6 +904,7 @@ describe("Files pane header", () =>
 				.getAttribute("aria-pressed"),
 			treeClasses: [...(pane.querySelector("[data-files-tree]")?.classList ?? [])],
 			detail: within(pane).queryByText("Show the file tree to pick a file.") !== null,
+			collapse: collapseFolders(pane),
 		};
 		fireEvent.click(
 			within(pane).getByRole(
@@ -789,6 +937,11 @@ describe("Files pane header", () =>
 					pressed: "false",
 					treeClasses: ["hidden"],
 					detail: true,
+					collapse:
+					{
+						disabled: true,
+						reason: "Show the file tree to collapse its folders.",
+					},
 				},
 				filter: "agent",
 			},

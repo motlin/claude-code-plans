@@ -30,6 +30,12 @@ import
 	takePendingFolderReveal,
 } from "../../lib/file-open-requests";
 import type {FileRef} from "../../lib/file-refs";
+import
+{
+	COLLAPSE_FOLDERS_LABEL,
+	collapseFoldersState,
+	type FileTreeRegistration,
+} from "../../lib/files-collapse-folders";
 import {loadFileTabs, saveFileTabs} from "../../lib/pane-layout";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 import {isAnotherOverlayOpen} from "../../lib/overlay";
@@ -49,7 +55,7 @@ import {FileTypeIcon} from "../file-type-icon";
 import {FileColumnPositionSubmenu} from "../files/file-column-position-menu";
 import {useFileColumnOnRight} from "../files/file-column-side";
 import {FilesTree, FilesTreeColumn} from "../files/files-tree";
-import {FILES_BODY_CLASS} from "../files/files-tree-layout";
+import {FILES_BODY_CLASS, parseTreeQuery} from "../files/files-tree-layout";
 import {JumpTargetProvider, type JumpTargetWindow} from "../jump-target-context";
 import {useSettings} from "../settings-context";
 import
@@ -66,6 +72,8 @@ import
 	MenuSubTrigger,
 	MenuTrigger,
 } from "../ui/menu";
+import {CdsButton} from "../ui/button";
+import {DisabledReason} from "../ui/disabled-reason";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
@@ -109,6 +117,35 @@ function TreeToggle({ref, shown, onToggle}: {ref?: Ref<HTMLButtonElement>; shown
 				<PanelLeft aria-hidden="true" className="size-4" />
 			</button>
 		</Tooltip>
+	);
+}
+
+/** Upstream's `fE`: always mounted beside the tree toggle, saying why while there is nothing to collapse. */
+function CollapseFoldersButton({
+	disabled,
+	disabledReason,
+	onCollapse,
+}: {
+	disabled: boolean;
+	disabledReason: string;
+	onCollapse: () => void;
+})
+{
+	return (
+		<span role="presentation" className="contents">
+			<DisabledReason reason={disabled ? disabledReason : null} tabIndex={-1}>
+				<Tooltip content={COLLAPSE_FOLDERS_LABEL} openWhen={() => !disabled}>
+					<CdsButton
+						variant="ghost"
+						iconOnly
+						icon={<Icon name="Compact" size="sm" />}
+						aria-label={COLLAPSE_FOLDERS_LABEL}
+						disabled={disabled}
+						onClick={onCollapse}
+					/>
+				</Tooltip>
+			</DisabledReason>
+		</span>
 	);
 }
 
@@ -323,6 +360,7 @@ interface WorkspaceOrSessionListProps
 	cwd: string | undefined;
 	onAttachContext: AttachContextHandler | undefined;
 	onAsk: ((prompt: string) => void) | undefined;
+	onTreeChange: (tree: FileTreeRegistration | null) => void;
 }
 
 /**
@@ -344,6 +382,7 @@ function WorkspaceOrSessionList({
 	cwd,
 	onAttachContext,
 	onAsk,
+	onTreeChange,
 }: WorkspaceOrSessionListProps): ReactNode
 {
 	const {settings} = useSettings();
@@ -377,6 +416,7 @@ function WorkspaceOrSessionList({
 						cwd={cwd}
 						onAttachContext={onAttachContext}
 						onAsk={onAsk}
+						onTreeChange={onTreeChange}
 					/>
 				)}
 			</div>
@@ -751,6 +791,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	const [focusRequest, setFocusRequest] = useState(0);
 	const [mode, setMode] = useState<FilesListMode>("workspace");
 	const [query, setQuery] = useState("");
+	const [fileTree, setFileTree] = useState<FileTreeRegistration | null>(null);
 	const [fileTabs, dispatchTabs, tabsRestored] = useFileTabs(sessionId);
 	const editGuard = useEditGuard(fileTabs, dispatchTabs);
 	const dispatchFileTabs = editGuard.dispatch;
@@ -1097,6 +1138,14 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 								<Search aria-hidden="true" className="size-4" />
 							</button>
 						</Tooltip>
+						<CollapseFoldersButton
+							{...collapseFoldersState(treeIsShown, fileTree)}
+							onCollapse={() =>
+							{
+								// Back to the project root, keeping the typed search.
+								setQuery(parseTreeQuery(query).search);
+							}}
+						/>
 						<TreeToggle
 							ref={setTreeToggleButton}
 							shown={treePressed}
@@ -1173,6 +1222,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 							onModeChange={setMode}
 							query={query}
 							onQueryChange={setQuery}
+							onTreeChange={setFileTree}
 							filterRef={filterRef}
 							sessionList={sessionFilesList}
 							onOpenFile={(relPath, {pin, line, findQuery}) =>

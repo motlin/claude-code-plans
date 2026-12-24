@@ -19,6 +19,7 @@ import type {AttachContextHandler} from "../../lib/context-attach";
 import {CONTENT_SEARCH_MESSAGES, parseContentSearchQuery} from "../../lib/files-content-search";
 import {FileTypeIcon} from "../file-type-icon";
 import {useFileColumnOnRight} from "./file-column-side";
+import type {FileTreeRegistration} from "../../lib/files-collapse-folders";
 import {useSettings} from "../settings-context";
 import {clampFilesTreeWidth, FILES_TREE_NARROW_HIDDEN_CLASS, goUpTarget, parseTreeQuery} from "./files-tree-layout";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
@@ -182,6 +183,8 @@ interface FilesTreeProps
 	onAttachContext?: AttachContextHandler | undefined;
 	/** "Ask about this" on a content search match: puts a question in the chat input. */
 	onAsk?: ((prompt: string) => void) | undefined;
+	/** Reports the listed tree to the pane header, and null while there is none (upstream's `EO`). */
+	onTreeChange?: ((tree: FileTreeRegistration | null) => void) | undefined;
 }
 
 /**
@@ -201,6 +204,7 @@ export function FilesTree({
 	cwd,
 	onAttachContext,
 	onAsk,
+	onTreeChange,
 }: FilesTreeProps): ReactNode
 {
 	const {settings} = useSettings();
@@ -232,6 +236,21 @@ export function FilesTree({
 	// A drill-in or "Go up" changes only the folder, so it skips the typing debounce.
 	const requested = parseTreeQuery(parseTreeQuery(query).search === "" ? query : debouncedQuery);
 	const displayedDir = parseTreeQuery(query).dir;
+	const treeListed = contentQuery === null;
+	const hasOpenFolder = displayedDir !== "";
+	useEffect(() =>
+	{
+		if (!treeListed || onTreeChange === undefined) return undefined;
+		onTreeChange(
+			{
+				hasOpenFolder,
+			},
+		);
+		return () =>
+		{
+			onTreeChange(null);
+		};
+	}, [treeListed, hasOpenFolder, onTreeChange]);
 	const filesQuery = useQuery(
 		{
 			...sessionFilesQueryOptions(
