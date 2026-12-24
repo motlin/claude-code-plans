@@ -510,12 +510,12 @@ export default defineConfig(
 		{
 			// The per-file gzip table is hundreds of lines on every build; just perf-bundle ratchets the sizes that matter.
 			reportCompressedSize: false,
-			// In kB. Past Vite's 500 kB default sit single modules that cannot split further, each loaded on demand: shiki's
-			// emacs-lisp (790) and cpp (786) grammars, ghostty-web (637) and shiki's inlined onig wasm (622); the lazy
-			// markdown editor (756), already behind its own import(); and the home and session route chunks (session ~850 by the
-			// time teammate-name agent lookups landed; this ceiling grows with it), where more chunks would raise the browser.J1/J2 request
-			// ceilings. just perf-bundle ratchets the route sizes.
-			chunkSizeWarningLimit: 900,
+			// In kB. Past Vite's 500 kB default sit single modules that cannot split further, each loaded on demand:
+			// ghostty-web (1449, of which 1167 is its inlined wasm), shiki's emacs-lisp (790) and cpp (786) grammars and its
+			// inlined onig wasm (622); the lazy markdown editor (756), already behind its own import(); and the home and
+			// session route chunks, where more chunks would raise the browser.J1/J2 request ceilings. just perf-bundle
+			// ratchets the route sizes.
+			chunkSizeWarningLimit: 1500,
 			rolldownOptions:
 			{
 				onLog: quietDependencyDirectives,

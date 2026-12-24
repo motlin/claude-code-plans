@@ -3,7 +3,7 @@
  * from xterm.js's `minimumContrastRatio` that claude.ai/code's terminal sets
  * (4.5, or 7 while `prefers-contrast: more` matches). CLIs pick truecolor
  * greys for their own, usually dark, theme, so on a light terminal theme
- * those would otherwise draw light-on-light; ghostty-web 0.4 has no such
+ * those would otherwise draw light-on-light; ghostty-web has no such
  * option, so the renderer's per-cell text pass is wrapped instead.
  */
 
@@ -122,6 +122,8 @@ export interface ContrastCell
 	bg_r: number;
 	bg_g: number;
 	bg_b: number;
+	/** The cell has no background of its own, so the theme's shows. */
+	bg_use_theme?: boolean;
 	flags: number;
 }
 
@@ -141,8 +143,10 @@ export interface ContrastRenderer
 	};
 	palette?: readonly string[];
 	isInSelection?(x: number, y: number): boolean;
-	renderCellText(cell: ContrastCell, x: number, y: number): void;
-	renderCellBackground?(cell: ContrastCell, x: number, y: number): void;
+	/** `cursorColor` is set for text under the block cursor. Returns whether the glyph spills into the row below. */
+	renderCellText(cell: ContrastCell, x: number, y: number, cursorColor?: string, ...rest: unknown[]): unknown;
+	/** `rest` is the row band's device-pixel top and bottom. */
+	renderCellBackground?(cell: ContrastCell, x: number, y: number, ...rest: unknown[]): void;
 }
 
 /**
@@ -198,7 +202,8 @@ function selectionBehind(theme: ContrastRenderer["theme"]): Rgb | undefined
  * drawn adjusted, then restores the pooled cell. The ratio is read on every
  * draw, so a change applies on the next render; 1 turns the floor off, and
  * faint text gets half the floor, like xterm's dim. Bold text in ANSI 0-7
- * is drawn in the bright colour first, as xterm does.
+ * is drawn in the bright colour first, as xterm does. Text under the block
+ * cursor keeps the cursor's text colour.
  *
  * ghostty paints every selected glyph in `theme.selectionForeground`, while
  * xterm keeps each cell's colours unless the theme names a selection
@@ -218,8 +223,10 @@ export function installMinimumContrast(
 {
 	installOpaqueSelectionFill(renderer);
 	const renderCellText = renderer.renderCellText.bind(renderer);
-	renderer.renderCellText = (cell, x, y) =>
+	renderer.renderCellText = (cell, x, y, cursorColor, ...rest) =>
 	{
+		const draw = (): unknown => renderCellText(cell, x, y, cursorColor, ...rest);
+		if (cursorColor !== undefined) return draw();
 		const inverse = (cell.flags & INVERSE) !== 0;
 		const fg: Rgb = [cell.fg_r, cell.fg_g, cell.fg_b];
 		const bg: Rgb = [cell.bg_r, cell.bg_g, cell.bg_b];
@@ -228,14 +235,13 @@ export function installMinimumContrast(
 		const text = inverse || (cell.flags & BOLD) === 0 ? original : brightBold(renderer.palette, fg);
 		const selected = !namedSelectionForeground && renderer.isInSelection?.(x, y) === true;
 		const floor = ratio() / (cell.flags & FAINT ? 2 : 1);
-		const hasOwnBackground = inverse || bg[0] !== 0 || bg[1] !== 0 || bg[2] !== 0;
 		const behind = selected
 			? selectionBehind(renderer.theme)
 			: inverse
 				? fg
-				: hasOwnBackground
-					? bg
-					: parseHexColor(renderer.theme.background);
+				: cell.bg_use_theme === true
+					? parseHexColor(renderer.theme.background)
+					: bg;
 		const floored =
 			floor <= 1 || isExemptGlyph(cell.codepoint) || behind === undefined
 				? undefined
@@ -248,20 +254,15 @@ export function installMinimumContrast(
 			renderer.theme.selectionForeground = `rgb(${shown[0]}, ${shown[1]}, ${shown[2]})`;
 			try
 			{
-				renderCellText(cell, x, y);
+				return draw();
 			}
 			finally
 			{
 				if (selectionForeground === undefined) delete renderer.theme.selectionForeground;
 				else renderer.theme.selectionForeground = selectionForeground;
 			}
-			return;
 		}
-		if (shown === original)
-		{
-			renderCellText(cell, x, y);
-			return;
-		}
+		if (shown === original) return draw();
 		const writeText = (rgb: Rgb): void =>
 		{
 			if (inverse) [cell.bg_r, cell.bg_g, cell.bg_b] = rgb;
@@ -270,7 +271,7 @@ export function installMinimumContrast(
 		writeText(shown);
 		try
 		{
-			renderCellText(cell, x, y);
+			return draw();
 		}
 		finally
 		{
@@ -284,7 +285,7 @@ function installOpaqueSelectionFill(renderer: ContrastRenderer): void
 {
 	const renderCellBackground = renderer.renderCellBackground?.bind(renderer);
 	if (renderCellBackground === undefined) return;
-	renderer.renderCellBackground = (cell, x, y) =>
+	renderer.renderCellBackground = (cell, x, y, ...rest) =>
 	{
 		const {selectionBackground} = renderer.theme;
 		const opaque =
@@ -293,13 +294,13 @@ function installOpaqueSelectionFill(renderer: ContrastRenderer): void
 				: undefined;
 		if (selectionBackground === undefined || opaque === undefined)
 		{
-			renderCellBackground(cell, x, y);
+			renderCellBackground(cell, x, y, ...rest);
 			return;
 		}
 		renderer.theme.selectionBackground = `rgb(${opaque[0]}, ${opaque[1]}, ${opaque[2]})`;
 		try
 		{
-			renderCellBackground(cell, x, y);
+			renderCellBackground(cell, x, y, ...rest);
 		}
 		finally
 		{
@@ -346,8 +347,9 @@ export function installContrastFloor(
 
 /**
  * {@link installContrastFloor} on an opened terminal, redrawing every row on
- * a change. Selected text keeps its colours unless the terminal was built
- * with a theme that names a selection foreground.
+ * a change by reassigning the theme, as upstream does. Selected text keeps
+ * its colours unless the terminal was built with a theme that names a
+ * selection foreground.
  */
 export function installTerminalContrast(terminal: Terminal): () => void
 {
@@ -355,10 +357,10 @@ export function installTerminalContrast(terminal: Terminal): () => void
 		terminal.renderer,
 		() =>
 		{
-			if (terminal.renderer && terminal.wasmTerm)
+			terminal.options.theme =
 			{
-				terminal.renderer.render(terminal.wasmTerm, true, terminal.viewportY, terminal);
-			}
+				...terminal.options.theme,
+			};
 		},
 		terminal.options.theme.selectionForeground !== undefined,
 	);

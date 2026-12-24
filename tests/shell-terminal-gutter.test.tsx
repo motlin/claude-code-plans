@@ -57,6 +57,7 @@ vi.mock("../src/components/load-ghostty", () => (
 					cols = 80;
 					rows = 24;
 					viewportY = 0;
+					options = {};
 					renderer =
 					{
 						charHeight: 17,

@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+
+import {Ghostty, Terminal} from "ghostty-web";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {CodeThemeDarkSchema, CodeThemeLightSchema, loadCodeTheme} from "../src/lib/code-themes";
 import
@@ -6,6 +9,7 @@ import
 	ensureContrastRatio,
 	installContrastFloor,
 	installMinimumContrast,
+	installTerminalContrast,
 	minimumContrastRatio,
 	parseHexColor,
 	type ContrastCell,
@@ -36,6 +40,7 @@ const PALETTE_FIELDS = [
 	"foreground",
 ] as const;
 
+/** A cell; a black `bg` stands for the default background, which ghostty-web leaves to the theme. */
 function cell(fg: Rgb, bg: Rgb = [0, 0, 0], flags = 0): ContrastCell
 {
 	return {
@@ -45,10 +50,72 @@ function cell(fg: Rgb, bg: Rgb = [0, 0, 0], flags = 0): ContrastCell
 		bg_r: bg[0],
 		bg_g: bg[1],
 		bg_b: bg[2],
+		bg_use_theme: bg.every((channel) => channel === 0),
 		flags,
 		codepoint: 0x41,
 	};
 }
+
+/** Gives ghostty-web a 2D context jsdom lacks, recording the colour of every `fillText`. */
+function stubCanvas(
+	texts:
+	{
+		text: string;
+		color: string;
+	}[],
+): void
+{
+	const state: Record<string, unknown> =
+	{
+		fillStyle: "",
+		measureText: () => (
+		{
+			width: 8,
+			actualBoundingBoxAscent: 10,
+			actualBoundingBoxDescent: 3,
+			actualBoundingBoxLeft: 0,
+			actualBoundingBoxRight: 8,
+			fontBoundingBoxAscent: 12,
+			fontBoundingBoxDescent: 4,
+		}),
+		getImageData: (_x: number, _y: number, width: number, height: number) => (
+		{
+			data: new Uint8ClampedArray(width * height * 4),
+		}),
+		fillText: (text: string) =>
+			texts.push(
+				{
+					text,
+					color: String(state["fillStyle"]),
+				},
+			),
+	};
+	const context = new Proxy(
+		state,
+		{
+			get: (target, key) => Reflect.get(target, key) ?? (() => undefined),
+		},
+	);
+	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as unknown as null);
+}
+
+function lastColor(
+	texts:
+	{
+		text: string;
+		color: string;
+	}[],
+	text: string,
+): string | undefined
+{
+	return texts.findLast((each) => each.text === text)?.color;
+}
+
+afterEach(() =>
+{
+	vi.restoreAllMocks();
+	Reflect.deleteProperty(window, "matchMedia");
+});
 
 describe("minimumContrastRatio", () =>
 {
@@ -153,6 +220,74 @@ describe("installMinimumContrast", () =>
 		expect(drawn).toStrictEqual([grey]);
 	});
 
+	it("passes the renderer's extra arguments and overflow result through, and leaves text under the block cursor alone", () =>
+	{
+		const calls: unknown[][] = [];
+		const line: ContrastCell[] = [];
+		const pale = cell([0xee, 0xee, 0xee]);
+		const renderer =
+		{
+			theme:
+			{
+				background: "#ffffff",
+				selectionBackground: "#0099ff4d",
+				selectionForeground: "#1e1e1e",
+			},
+			isInSelection: (x: number) => x === 1,
+			renderCellText(c: ContrastCell, x: number, y: number, cursorColor?: string, row?: ContrastCell[]): boolean
+			{
+				calls.push(["text", c.fg_r === 0xee, x, y, cursorColor, row === line]);
+				return true;
+			},
+			renderCellBackground(_c: ContrastCell, x: number, y: number, top: number, bottom: number)
+			{
+				calls.push(["background", x, y, top, bottom]);
+			},
+		};
+		installMinimumContrast(renderer, () => 4.5);
+		const spills = [
+			renderer.renderCellText(pale, 0, 2, undefined, line),
+			renderer.renderCellText(pale, 1, 2, undefined, line),
+			renderer.renderCellText(pale, 2, 2, "#fafafa", line),
+			renderer.renderCellText(cell([0, 0, 0]), 3, 2, undefined, line),
+		];
+		renderer.renderCellBackground(pale, 0, 2, 34, 51);
+		renderer.renderCellBackground(pale, 1, 2, 34, 51);
+		expect(
+			{
+				spills,
+				calls,
+			},
+		).toStrictEqual(
+			{
+				spills: [true, true, true, true],
+				calls: [
+					["text", false, 0, 2, undefined, true],
+					["text", true, 1, 2, undefined, true],
+					["text", true, 2, 2, "#fafafa", true],
+					["text", false, 3, 2, undefined, true],
+					["background", 0, 2, 34, 51],
+					["background", 1, 2, 34, 51],
+				],
+			},
+		);
+	});
+
+	it("measures against an explicit black background, not the theme's", () =>
+	{
+		const {renderer, drawn} = fakeRenderer("#ffffff");
+		installMinimumContrast(renderer, () => 4.5);
+		renderer.renderCellText(
+			{
+				...cell([0xee, 0xee, 0xee]),
+				bg_use_theme: false,
+			},
+			0,
+			0,
+		);
+		expect(drawn).toStrictEqual([[0xee, 0xee, 0xee]]);
+	});
+
 	it("leaves box-drawing glyphs at their own colour", () =>
 	{
 		const {renderer, drawn} = fakeRenderer("#ffffff");
@@ -216,6 +351,107 @@ describe("installMinimumContrast", () =>
 				after: "#0099ff4d",
 			},
 		);
+	});
+
+	it("recolours a live ghostty-web terminal in place, and floors its text on every draw", async () =>
+	{
+		const texts:
+		{
+			text: string;
+			color: string;
+		}[] = [];
+		stubCanvas(texts);
+		let contrastMore = false;
+		let flip = (): void => undefined;
+		Object.defineProperty(
+			window,
+			"matchMedia",
+			{
+				configurable: true,
+				value: () => (
+				{
+					get matches()
+					{
+						return contrastMore;
+					},
+					addEventListener: (_type: string, listener: () => void) =>
+					{
+						flip = listener;
+					},
+					removeEventListener: () => undefined,
+				}),
+			},
+		);
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		const theme =
+		{
+			background: "#ffffff",
+			foreground: "#111111",
+			red: "#aa0000",
+		};
+		const element = document.createElement("div");
+		document.body.append(element);
+		const terminal = new Terminal(
+			{
+				ghostty: await Ghostty.load(),
+				cols: 10,
+				rows: 2,
+				theme,
+			},
+		);
+		terminal.open(element);
+		const removeContrast = installTerminalContrast(terminal);
+		terminal.write("\u001B[31mR");
+		texts.length = 0;
+		terminal.options.theme =
+		{
+			...theme,
+			red: "#00ff00",
+		};
+		const swapped = lastColor(texts, "R");
+		contrastMore = true;
+		flip();
+		const more = lastColor(texts, "R");
+		const [red] = terminal.wasmTerm?.getLine(0) ?? [];
+		removeContrast();
+		terminal.dispose();
+		element.remove();
+		const green: Rgb = [0, 255, 0];
+		const css = (ratio: number): string =>
+			`rgb(${(ensureContrastRatio([255, 255, 255], green, ratio) ?? green).join(", ")})`;
+		expect(
+			{
+				cell: red && [red.fg_r, red.fg_g, red.fg_b],
+				warnings: warn.mock.calls,
+				swapped,
+				more,
+			},
+		).toStrictEqual(
+			{
+				cell: green,
+				warnings: [],
+				swapped: css(4.5),
+				more: css(7),
+			},
+		);
+	});
+
+	it("reads a second same-size terminal's colours correctly in one wasm instance", async () =>
+	{
+		const ghostty = await Ghostty.load();
+		const colors = [1, 2].map(() =>
+		{
+			const terminal = ghostty.createTerminal(17, 1);
+			terminal.write("\u001B[31mR\u001B[32mG");
+			const line = (terminal.getLine(0) ?? []).slice(0, 2).map((each) => [each.fg_r, each.fg_g, each.fg_b]);
+			terminal.free();
+			return line;
+		});
+		const line = [
+			[0xcc, 0x66, 0x66],
+			[0xb5, 0xbd, 0x68],
+		];
+		expect(colors).toStrictEqual([line, line]);
 	});
 });
 

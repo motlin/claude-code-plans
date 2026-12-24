@@ -9,7 +9,6 @@ import
 {
 	attachTerminalSelection,
 	browserLinkOpener,
-	guardTerminalLinks,
 	handleTerminalSelectionKey,
 	openTerminalLink,
 	type SelectionActions,
@@ -111,8 +110,8 @@ export function installTerminalInput(
 		dispatchShortcutEvent(event);
 		return true;
 	});
-	guardTerminalLinks(terminal, (href) =>
+	terminal.options.onLinkActivate = (href) =>
 	{
 		openTerminalLink(href, browserLinkOpener);
-	});
+	};
 }

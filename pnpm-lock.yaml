@@ -257,8 +257,8 @@ importers:
         specifier: 7.0.0
         version: 7.0.0
       ghostty-web:
-        specifier: 0.4.0
-        version: 0.4.0
+        specifier: 0.4.0-next.56.g781e939
+        version: 0.4.0-next.56.g781e939
       jsonc-parser:
         specifier: 3.3.1
         version: 3.3.1
@@ -4534,8 +4534,8 @@ packages:
     resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}
     engines: {node: '>= 0.4'}
 
-  ghostty-web@0.4.0:
-    resolution: {integrity: sha512-0puDBik2qapbD/QQBW9o5ZHfXnZBqZWx/ctBiVtKZ6ZLds4NYb+wZuw1cRLXZk9zYovIQ908z3rvFhexAvc5Hg==}
+  ghostty-web@0.4.0-next.56.g781e939:
+    resolution: {integrity: sha512-9vhPuKxK2GnWIYDOvmPfGc2hTz8hwYhJkXh0bK9BoQwiopoRjnMo7/cGb8ZMLkFGrCIGDNK3lJkvt46i52SvUA==}
 
   glob-parent@5.1.2:
     resolution: {integrity: sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow==}
@@ -10332,7 +10332,7 @@ snapshots:
       dunder-proto: 1.0.1
       es-object-atoms: 1.1.2
 
-  ghostty-web@0.4.0: {}
+  ghostty-web@0.4.0-next.56.g781e939: {}
 
   glob-parent@5.1.2:
     dependencies:

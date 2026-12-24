@@ -30,6 +30,7 @@ function press(
 	let handler: ((event: KeyboardEvent) => boolean) | undefined;
 	const terminal =
 	{
+		options: {},
 		buffer:
 		{
 			active:

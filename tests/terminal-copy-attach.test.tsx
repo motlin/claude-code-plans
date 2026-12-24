@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, render, screen} from "@testing-library/react";
-import type {ILink, ILinkProvider} from "ghostty-web";
+import type {Terminal} from "ghostty-web";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {Composer} from "../src/components/composer";
+import {installTerminalInput} from "../src/components/terminal-input";
 import {formatContextAttachment, takeContextChips} from "../src/lib/context-attach";
 import
 {
 	attachTerminalSelection,
-	guardTerminalLinks,
 	handleTerminalSelectionKey,
 	openLinkPrompt,
 	type LinkOpener,
@@ -364,81 +364,39 @@ describe("terminal links", () =>
 		);
 	});
 
-	it("routes every provided link through the guard instead of opening it directly", () =>
+	it("hands ghostty-web's links to the confirm instead of opening them directly", () =>
 	{
-		const direct = vi.fn<ILink["activate"]>();
-		const invalidateCache = vi.fn<() => void>();
-		const link: ILink =
+		const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+		const open = vi.spyOn(window, "open").mockReturnValue(null);
+		const options:
 		{
-			text: "https://example.com/carol",
-			range:
+			onLinkActivate?: (url: string, event: MouseEvent) => void;
+		} = {};
+		installTerminalInput(
 			{
-				start:
-				{
-					x: 0,
-					y: 0,
-				},
-				end:
-				{
-					x: 24,
-					y: 0,
-				},
-			},
-			activate: direct,
-		};
-		const provider: ILinkProvider =
-		{
-			provideLinks: (_y, callback) =>
+				options,
+				attachCustomKeyEventHandler: () => undefined,
+			} as unknown as Terminal,
 			{
-				callback([link]);
+				copy: () => undefined,
+				attach: () => undefined,
 			},
-		};
-		const empty: ILinkProvider =
-		{
-			provideLinks: (_y, callback) =>
-			{
-				callback(undefined);
-			},
-		};
-		const terminal =
-		{
-			linkDetector:
-			{
-				providers: [provider, empty],
-				invalidateCache,
-			},
-		};
-		const activated: string[] = [];
-
-		const guarded = guardTerminalLinks(terminal, (href) => activated.push(href));
-		const provided: Array<ILink[] | undefined> = [];
-		for (const each of terminal.linkDetector.providers)
-		{
-			each.provideLinks(0, (links) => provided.push(links));
-		}
-		provided[0]?.[0]?.activate(new MouseEvent("click"));
-
+		);
+		options.onLinkActivate?.("https://example.com/carol", new MouseEvent("click"));
+		options.onLinkActivate?.("https://example.com/dave", new MouseEvent("click"));
 		expect(
 			{
-				guarded,
-				direct: direct.mock.calls,
-				activated,
-				invalidated: invalidateCache.mock.calls.length,
-				texts: provided.map((links) => links?.map((each) => each.text)),
+				prompts: confirm.mock.calls,
+				opens: open.mock.calls,
 			},
 		).toStrictEqual(
 			{
-				guarded: true,
-				direct: [],
-				activated: ["https://example.com/carol"],
-				invalidated: 1,
-				texts: [["https://example.com/carol"], undefined],
+				prompts: [
+					["Open link?\n\nHost: example.com\nhttps://example.com/carol"],
+					["Open link?\n\nHost: example.com\nhttps://example.com/dave"],
+				],
+				opens: [["https://example.com/dave", "_blank", "noopener,noreferrer"]],
 			},
 		);
-	});
-
-	it("reports when the terminal has no link detector to guard", () =>
-	{
-		expect(guardTerminalLinks({}, () => {})).toBe(false);
 	});
 });
