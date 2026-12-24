@@ -35,12 +35,45 @@ const DEFAULT_THRESHOLD = 0.2;
 const WINDOW = 32;
 const VALUE_CAP = 2000;
 
-/* Fold Latin/Greek/Cyrillic diacritics, straighten curly apostrophes, lowercase, and undo the Turkish dotted-I split. */
+/* Upstream's `X_` class (shared-140): the precomposed characters it folds to their NFD base, one for one. */
+const FOLDABLE =
+	/[\u00c0-\u024f\u0386\u0388-\u0390\u03aa-\u03b0\u03ca-\u03ce\u03d3\u03d4\u0400\u0401\u0403\u0407\u040c-\u040e\u0450\u0451\u0453\u0457\u045c-\u045e\u0476\u0477\u04c1\u04c2\u04d0-\u04d3\u04d6\u04d7\u04da-\u04df\u04e2-\u04e7\u04ea-\u04f5\u04f8\u04f9\u0622-\u0626\u06c0\u06c2\u06d3\u0929\u0931\u0934\u0958-\u095f\u09dc\u09dd\u09df\u0a33\u0a36\u0a59-\u0a5b\u0a5e\u0b5c\u0b5d\u1e00-\u1fff\u212b]/g;
+
+/* Upstream's `fi` memo, seeded with the Latin letters NFD does not decompose. */
+const FOLDED = new Map<string, string>([
+	["\u00D0", "d"],
+	["\u00F0", "d"],
+	["\u0110", "d"],
+	["\u0111", "d"],
+	["\u00D8", "o"],
+	["\u00F8", "o"],
+	["\u0126", "h"],
+	["\u0127", "h"],
+	["\u013F", "l"],
+	["\u0140", "l"],
+	["\u0141", "l"],
+	["\u0142", "l"],
+	["\u017F", "s"],
+]);
+
+/* Upstream's `Fk`: the first code unit of the NFD form, looked up in the seed map again, memoised. */
+function foldChar(char: string): string
+{
+	let folded = FOLDED.get(char);
+	if (folded === undefined)
+	{
+		const base = char.normalize("NFD")[0] ?? char;
+		folded = FOLDED.get(base) ?? base;
+		FOLDED.set(char, folded);
+	}
+	return folded;
+}
+
+/* Upstream's `uY`: fold the `X_` characters, straighten curly apostrophes, lowercase, undo the Turkish dotted-I split. */
 function foldPaletteText(text: string): string
 {
 	return text
-		.normalize("NFD")
-		.replace(/\p{Mn}+/gu, "")
+		.replace(FOLDABLE, foldChar)
 		.replace(/[\u2018\u2019]/g, "'")
 		.toLowerCase()
 		.replaceAll("i\u0307", "i");

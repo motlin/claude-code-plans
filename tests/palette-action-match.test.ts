@@ -44,17 +44,25 @@ describe("matchPaletteActions (upstream xf over descriptionLower .7 + hintsLower
 		);
 	});
 
-	it("keeps every action for a blank query and folds case and diacritics", () =>
+	it("keeps every action for a blank query and folds case, diacritics and curly apostrophes", () =>
 	{
+		const actions = [
+			...ACTIONS,
+			{
+				label: "Don\u2019t ask again",
+			},
+		];
 		expect(
 			{
 				blank: labels("  ").length,
 				folded: labels("APPÉARANCE"),
+				apostrophe: matchPaletteActions(actions, "don't").map((action) => action.label),
 			},
 		).toStrictEqual(
 			{
 				blank: ACTIONS.length,
 				folded: ["Settings → Appearance"],
+				apostrophe: ["Don\u2019t ask again"],
 			},
 		);
 	});
@@ -227,6 +235,42 @@ describe("createPaletteSearch (upstream c2b74c150 bitap scorer)", () =>
 						score: 0,
 					},
 				],
+			},
+		);
+	});
+
+	it("folds values and query like upstream's uY: one character for one, Latin/Greek/Cyrillic marks only", () =>
+	{
+		const ranges = (text: string, query: string) => one(text, query)[0]?.matches?.["d"] ?? null;
+		const whole = (end: number) => [
+			{
+				start: 0,
+				end,
+			},
+		];
+		expect(
+			{
+				lodz: ranges("Łódź", "lodz"),
+				daNang: ranges("Đà Nẵng", "da nang"),
+				soren: ranges("Søren", "soren"),
+				apostrophe: ranges("Don\u2019t", "don't"),
+				kanaKeepsDakuten: ranges("が", "か"),
+				hangulStaysComposed: ranges("한국어", "한국"),
+				devanagariKeepsVowelSign: ranges("कुछ", "कुछ"),
+				latin: ranges("APPÉARANCE", "appearance"),
+				dottedI: ranges("İstanbul", "istanbul"),
+			},
+		).toStrictEqual(
+			{
+				lodz: whole(4),
+				daNang: whole(7),
+				soren: whole(5),
+				apostrophe: whole(5),
+				kanaKeepsDakuten: null,
+				hangulStaysComposed: whole(2),
+				devanagariKeepsVowelSign: whole(3),
+				latin: whole(10),
+				dottedI: whole(8),
 			},
 		);
 	});
