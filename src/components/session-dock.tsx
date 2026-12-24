@@ -5,6 +5,7 @@ import {SESSION_DOCK_COLUMN_CLASS, SESSION_DOCK_OVERFLOW_CLASS} from "./dock-tok
 import {pinPromptInView} from "../lib/column-overflow";
 import
 {
+	FOCUS_RESTED_ATTR,
 	JUMP_CONTROL_MARGIN_PX,
 	observeTranscriptEnd,
 	TRANSCRIPT_END_SELECTOR,
@@ -31,6 +32,7 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: Re
 		};
 		const followingHost = () => sentinel?.closest(`[${TRANSCRIPT_FOLLOWING_ATTR}]`) ?? null;
 		const isFollowing = () => followingHost()?.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) === "true";
+		const isRested = () => followingHost()?.hasAttribute(FOCUS_RESTED_ATTR) === true;
 		// The transcript can mount after the dock, so look for its end sentinel again on each scroll.
 		const attach = () =>
 		{
@@ -48,6 +50,7 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: Re
 					sentinel: next,
 					overlay,
 					isFollowing,
+					isRested,
 					onChange: (state) =>
 					{
 						setAwayFromBottom(state.showJumpControl);
@@ -60,10 +63,11 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: Re
 				followChanges.observe(
 					host,
 					{
-						attributeFilter: [TRANSCRIPT_FOLLOWING_ATTR],
+						attributeFilter: [TRANSCRIPT_FOLLOWING_ATTR, FOCUS_RESTED_ATTR],
 					},
 				);
-			setAwayFromBottom(false);
+			// The observer reports only changes from here on.
+			setAwayFromBottom(isRested() && !isFollowing());
 			detach = () =>
 			{
 				end.disconnect();
@@ -75,7 +79,7 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: Re
 			attach();
 			if (sentinel !== null && canObserve) return;
 			const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-			setAwayFromBottom(distance > JUMP_CONTROL_MARGIN_PX && !isFollowing());
+			setAwayFromBottom((distance > JUMP_CONTROL_MARGIN_PX || isRested()) && !isFollowing());
 		}
 		check();
 		scroller.addEventListener(
@@ -156,8 +160,8 @@ const FADE = "transition-opacity duration-150";
  * composer. The circular 36px pill is upstream's translucent blurred button
  * (dark oklab(.243 0 0/.8), 0.5px white/10 border, 8px blur, a luminosity-
  * blended arrow) with no tooltip. It sits 20px above the dock, centered, and fades in once the transcript's end is
- * more than 200px below the dock and the transcript is not following the end. While a question waits it is upstream's 24px
- * "Needs your input" pill instead, which scrolls to the question's card.
+ * more than 200px below the dock, or the Focus view rests at an answer, and the transcript is not following the end.
+ * While a question waits it is upstream's 24px "Needs your input" pill instead, which scrolls to the question's card.
  */
 export function SessionDock({
 	anchorRef,

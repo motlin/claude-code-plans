@@ -104,6 +104,7 @@ describe("observeTranscriptEnd (upstream y0)", () =>
 				sentinel: document.createElement("div"),
 				overlay: overlayOfHeight(() => height),
 				isFollowing: () => false,
+				isRested: () => false,
 				onChange: () =>
 				{
 				},
@@ -143,6 +144,7 @@ describe("observeTranscriptEnd (upstream y0)", () =>
 				sentinel: document.createElement("div"),
 				overlay: null,
 				isFollowing: () => following,
+				isRested: () => false,
 				onChange: (state) =>
 				{
 					states.push(state);

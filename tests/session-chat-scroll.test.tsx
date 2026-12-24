@@ -1032,6 +1032,7 @@ describe("SessionChat initial scrolling", () =>
 			const outcome =
 			{
 				follows: scroller.hasAttribute("data-focus-follows-end"),
+				showsJump: scroller.querySelector("[data-focus-rested]") !== null,
 				scrollTop: scroller.scrollTop,
 			};
 			view.unmount();
@@ -1041,11 +1042,13 @@ describe("SessionChat initial scrolling", () =>
 		const followed = (distanceToEnd: number) => (
 		{
 			follows: true,
+			showsJump: false,
 			scrollTop: 1_000 + distanceToEnd,
 		});
 		const rested =
 		{
 			follows: false,
+			showsJump: true,
 			scrollTop: 1_000 + 520 - 119,
 		};
 		const nextPrompt = messages(5).slice(4);
@@ -1201,6 +1204,7 @@ describe("SessionChat initial scrolling", () =>
 				nearPrompt:
 				{
 					follows: false,
+					showsJump: true,
 					scrollTop: 1_000 + 520 - 80,
 				},
 				nearEnd: rested,
@@ -1220,6 +1224,7 @@ describe("SessionChat initial scrolling", () =>
 				scrolledAway:
 				{
 					follows: false,
+					showsJump: true,
 					scrollTop: 1_300,
 				},
 			},

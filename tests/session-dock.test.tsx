@@ -157,8 +157,42 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		);
 	});
 
-	it("waits until the end is 200px away and stays hidden while the transcript follows the end (upstream y0)", () =>
+	it("waits until the end is 200px away unless the Focus view rests, and stays hidden while the transcript follows the end (upstream y0, iX)", async () =>
 	{
+		class EndInViewIntersectionObserver
+		{
+			constructor(private readonly callback: IntersectionObserverCallback)
+			{
+			}
+
+			observe()
+			{
+				this.callback(
+					[
+						{
+							isIntersecting: true,
+						} as IntersectionObserverEntry,
+					],
+					this as unknown as IntersectionObserver,
+				);
+			}
+
+			disconnect()
+			{
+			}
+		}
+		class InertResizeObserver
+		{
+			observe()
+			{
+			}
+
+			disconnect()
+			{
+			}
+		}
+		vi.stubGlobal("IntersectionObserver", EndInViewIntersectionObserver);
+		vi.stubGlobal("ResizeObserver", InertResizeObserver);
 		const view = render(<DockInScroller />);
 		const scroller = screen.getByTestId("scroller");
 		const pill = screen.getByLabelText(
@@ -189,17 +223,49 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		transcript.innerHTML = '<div data-testid="transcript-end-sentinel"></div>';
 		scroller.prepend(transcript);
 		const following = visibleAt(250);
+		/** The dock hears of a rest from the attributes alone, without a scroll. */
+		const visibleWith = async (followsEnd: boolean, rests: boolean) =>
+		{
+			await act(async () =>
+			{
+				transcript.setAttribute("data-transcript-following", String(followsEnd));
+				transcript.toggleAttribute("data-focus-rested", rests);
+				await Promise.resolve();
+			});
+			return pillState(pill).visible;
+		};
+		const resting = await visibleWith(false, true);
+		const followingAgain = await visibleWith(true, false);
+		await visibleWith(false, true);
 		view.unmount();
+		const remounted = render(<DockInScroller />);
+		screen.getByTestId("scroller").prepend(transcript);
+		fireEvent.scroll(screen.getByTestId("scroller"));
+		const mountedAtRest = pillState(
+			screen.getByLabelText(
+				"Scroll to bottom",
+				{
+					selector: "button",
+				},
+			),
+		).visible;
+		remounted.unmount();
 
 		expect(
 			{
 				notFollowing,
 				following,
+				resting,
+				followingAgain,
+				mountedAtRest,
 			},
 		).toStrictEqual(
 			{
 				notFollowing: [false, true],
 				following: false,
+				resting: true,
+				followingAgain: false,
+				mountedAtRest: true,
 			},
 		);
 	});

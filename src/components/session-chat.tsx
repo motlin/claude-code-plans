@@ -252,7 +252,7 @@ import
 	secondaryPressKeepsFollow,
 	FOCUS_FOLLOWS_END_ATTR,
 } from "../lib/transcript-follow-pin";
-import {TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
+import {FOCUS_RESTED_ATTR, TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import
 {
 	jumpToMessage,
@@ -1134,7 +1134,11 @@ export const SessionChat = React.memo(function SessionChat({
 		const setFollowsEnd = (value: boolean) =>
 		{
 			followsEnd = value;
-			if (value) restedTop = undefined;
+			if (value)
+			{
+				restedTop = undefined;
+				container.removeAttribute(FOCUS_RESTED_ATTR);
+			}
 			const state = String(value);
 			if (container.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) !== state)
 				container.setAttribute(TRANSCRIPT_FOLLOWING_ATTR, state);
@@ -1248,6 +1252,7 @@ export const SessionChat = React.memo(function SessionChat({
 				cancelLayoutFollow();
 				scroller.scrollTop = scrollTop;
 				restedTop = scrollMetrics(scroller).scrollTop;
+				container.setAttribute(FOCUS_RESTED_ATTR, "");
 			},
 		};
 		const scrollReachesOwner = (target: EventTarget | null) =>
@@ -1380,6 +1385,7 @@ export const SessionChat = React.memo(function SessionChat({
 		return () =>
 		{
 			followPinRef.current = undefined;
+			container.removeAttribute(FOCUS_RESTED_ATTR);
 			abortRepin?.();
 			container.removeEventListener("pointerdown", onFeedPointerDown, true);
 			container.removeEventListener("keydown", onFeedKeyDown, true);

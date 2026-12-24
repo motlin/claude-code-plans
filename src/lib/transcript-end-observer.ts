@@ -10,6 +10,12 @@ export const TRANSCRIPT_END_SELECTOR = '[data-testid="transcript-end-sentinel"]'
 /** The transcript's follow state ("true" while it follows the end), read by the jump control outside it. */
 export const TRANSCRIPT_FOLLOWING_ATTR = "data-transcript-following";
 
+/**
+ * Set beside the follow state from when the Focus view rests at an answer until it follows the end again (upstream
+ * `iX`'s `F`). The jump control then shows however near the end is.
+ */
+export const FOCUS_RESTED_ATTR = "data-focus-rested";
+
 /** Upstream's fade margin: the end is more than 8px below the overlay top. */
 const BOTTOM_FADE_MARGIN_PX = 8;
 
@@ -23,11 +29,16 @@ export interface TranscriptEndState
 	showBottomFade: boolean;
 }
 
-function transcriptEndState(following: boolean, withinFade: boolean, withinJump: boolean): TranscriptEndState
+function transcriptEndState(
+	following: boolean,
+	rested: boolean,
+	withinFade: boolean,
+	withinJump: boolean,
+): TranscriptEndState
 {
 	return {
 		following,
-		showJumpControl: !following && !withinJump,
+		showJumpControl: !following && (rested || !withinJump),
 		showBottomFade: !following && !withinFade,
 	};
 }
@@ -37,12 +48,14 @@ export function observeTranscriptEnd({
 	sentinel,
 	overlay,
 	isFollowing,
+	isRested,
 	onChange,
 }: {
 	scroller: Element;
 	sentinel: Element;
 	overlay: Element | null;
 	isFollowing: () => boolean;
+	isRested: () => boolean;
 	onChange: (state: TranscriptEndState) => void;
 }):
 {
@@ -52,10 +65,10 @@ export function observeTranscriptEnd({
 {
 	let withinFade = true;
 	let withinJump = true;
-	let last = transcriptEndState(isFollowing(), withinFade, withinJump);
+	let last = transcriptEndState(isFollowing(), isRested(), withinFade, withinJump);
 	const refresh = () =>
 	{
-		const next = transcriptEndState(isFollowing(), withinFade, withinJump);
+		const next = transcriptEndState(isFollowing(), isRested(), withinFade, withinJump);
 		if (
 			next.following === last.following &&
 			next.showJumpControl === last.showJumpControl &&
