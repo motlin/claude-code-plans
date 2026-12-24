@@ -214,7 +214,13 @@ import {type AttachedImage, UserAttachments} from "./user-attachments";
 import {isEditableTarget} from "../lib/shortcuts/match";
 import {findScrollContainer} from "./scroll-container";
 import {usePromptJump} from "../hooks/use-prompt-jump";
-import {useFocusAnswerRest, type DrawnAnswerItem, type FollowPin} from "../hooks/use-focus-answer-rest";
+import
+{
+	REST_DRIFT_PIXELS,
+	useFocusAnswerRest,
+	type DrawnAnswerItem,
+	type FollowPin,
+} from "../hooks/use-focus-answer-rest";
 import {useStepCollapseFocusReturn} from "../hooks/use-step-collapse-focus-return";
 import {useLabelUnclip} from "../hooks/use-label-unclip";
 import {useOpenTextRow} from "../hooks/use-open-text-row";
@@ -561,8 +567,6 @@ const EMPTY_IMAGE_ROOTS: readonly string[] = [];
 const NO_SUBAGENTS: Subagent[] = [];
 const EMPTY_SLASH_COMMANDS: readonly SlashCommand[] = [];
 const END_FOLLOW_THRESHOLD_PIXELS = 32;
-/** Upstream `ga`: a rested view that moved less than this has not been scrolled. */
-const REST_DRIFT_PIXELS = 2;
 const TRANSCRIPT_FEED_SELECTOR = "[data-testid='virtualized-transcript']";
 
 /**
@@ -1124,6 +1128,8 @@ export const SessionChat = React.memo(function SessionChat({
 		let followsEnd = false;
 		/** Where the Focus view parked itself at an answer, which is no reader's return to the end. */
 		let restedTop: number | undefined;
+		/** Upstream `getLastHoldAt`: the last press or key on a row that released follow. */
+		let lastHoldAt = Number.NEGATIVE_INFINITY;
 		// The jump control outside the transcript reads this to stay hidden while the transcript follows the end.
 		const setFollowsEnd = (value: boolean) =>
 		{
@@ -1210,10 +1216,23 @@ export const SessionChat = React.memo(function SessionChat({
 			if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
 			resizeFrame = undefined;
 		};
+		const holdLayoutFollow = () =>
+		{
+			lastHoldAt = performance.now();
+			cancelLayoutFollow();
+		};
+		const followEnd = () =>
+		{
+			setFollowsEnd(true);
+			scrollToEnd();
+		};
 		followPinRef.current =
 		{
 			scroller,
+			scrollEventTarget,
 			isPinned: () => followsEnd,
+			lastHoldAt: () => lastHoldAt,
+			followEnd,
 			measure: () =>
 			{
 				const {scrollTop, scrollHeight, clientHeight} = scrollMetrics(scroller);
@@ -1291,7 +1310,7 @@ export const SessionChat = React.memo(function SessionChat({
 			if (!(event instanceof MouseEvent) || !feedTarget(event.target)) return;
 			if (followPress === "secondary")
 			{
-				if (!secondaryPressKeepsFollow(event)) cancelLayoutFollow();
+				if (!secondaryPressKeepsFollow(event)) holdLayoutFollow();
 				return;
 			}
 			if (!pressReleasesPin(event)) return;
@@ -1301,19 +1320,14 @@ export const SessionChat = React.memo(function SessionChat({
 					isPinned: () => followsEnd,
 					scroller,
 					scrollTop: () => scrollMetrics(scroller).scrollTop,
-					repin: () =>
-					{
-						setFollowsEnd(true);
-						scrollToEnd();
-					},
+					repin: followEnd,
 				},
 			);
-			cancelLayoutFollow();
+			holdLayoutFollow();
 		};
 		const onFeedKeyDown = (event: Event) =>
 		{
-			if (event instanceof KeyboardEvent && feedTarget(event.target) && keyReleasesPin(event))
-				cancelLayoutFollow();
+			if (event instanceof KeyboardEvent && feedTarget(event.target) && keyReleasesPin(event)) holdLayoutFollow();
 		};
 		container.addEventListener("pointerdown", onFeedPointerDown, true);
 		container.addEventListener("keydown", onFeedKeyDown, true);

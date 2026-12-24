@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {createRef} from "react";
 import {SessionChat} from "../src/components/session-chat";
+import {FOCUS_PLACE_KEPT_EVENT} from "../src/hooks/use-focus-answer-rest";
 import {TranscriptAfterRows} from "../src/components/transcript-after-rows";
 import {jumpToMessage, releaseEndFollow} from "../src/lib/jump-to-message";
 import {setScrollTop} from "../src/lib/scroll-setter";
@@ -932,6 +933,8 @@ describe("SessionChat initial scrolling", () =>
 				responding = true,
 				finishes = false,
 				beforeAnswer = () => undefined,
+				watching = true,
+				afterRest,
 			}:
 			{
 				distanceToEnd: number;
@@ -939,6 +942,11 @@ describe("SessionChat initial scrolling", () =>
 				responding?: boolean;
 				finishes?: boolean;
 				beforeAnswer?: (scroller: HTMLElement) => void;
+				watching?: boolean;
+				afterRest?: (
+					scroller: HTMLElement,
+					update: (lines: SessionLine[], turnInProgress: boolean, growth?: number) => Promise<void>,
+				) => Promise<void>;
 			},
 		) =>
 		{
@@ -1010,6 +1018,17 @@ describe("SessionChat initial scrolling", () =>
 			observerFor(scroller.firstElementChild!).resize();
 			flushAnimationFrames();
 			fireEvent.scroll(scroller);
+			const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(watching);
+			await afterRest?.(scroller, async (lines, turnInProgress, growth = 0) =>
+			{
+				scrollHeight += growth;
+				await act(async () =>
+				{
+					view.rerender(chat(lines, turnInProgress));
+					await Promise.resolve();
+				});
+			});
+			hasFocus.mockRestore();
 			const outcome =
 			{
 				follows: scroller.hasAttribute("data-focus-follows-end"),
@@ -1029,6 +1048,25 @@ describe("SessionChat initial scrolling", () =>
 			follows: false,
 			scrollTop: 1_000 + 520 - 119,
 		};
+		const nextPrompt = messages(5).slice(4);
+		/** Rests, does `first`, then sends another prompt. */
+		const promptAfter = async (
+			key: string,
+			watching: boolean,
+			first: (scroller: HTMLElement) => void = () => undefined,
+		) =>
+			answerLands(
+				key,
+				{
+					distanceToEnd: 600,
+					watching,
+					afterRest: async (scroller, update) =>
+					{
+						first(scroller);
+						await update([...answering, ...nextPrompt], true);
+					},
+				},
+			);
 
 		expect(
 			{
@@ -1094,6 +1132,67 @@ describe("SessionChat initial scrolling", () =>
 						},
 					},
 				),
+				awayPrompt: await promptAfter("away-prompt", false),
+				watchingPrompt: await promptAfter("watching-prompt", true),
+				awayCard: await answerLands(
+					"away-card",
+					{
+						distanceToEnd: 600,
+						watching: false,
+						afterRest: async (scroller) =>
+						{
+							await act(async () =>
+							{
+								const card = document.createElement("div");
+								card.setAttribute("data-approval-card-root", "");
+								scroller.append(card);
+								await Promise.resolve();
+							});
+						},
+					},
+				),
+				awayGrowth: await answerLands(
+					"away-growth",
+					{
+						distanceToEnd: 600,
+						watching: false,
+						afterRest: async (_scroller, update) =>
+						{
+							await update(answering, false);
+							await update(answering, true);
+							await update(answering, false, 50);
+						},
+					},
+				),
+				awayFinished: await answerLands(
+					"away-finished",
+					{
+						distanceToEnd: 600,
+						watching: false,
+						afterRest: async (_scroller, update) => update(answering, false, 50),
+					},
+				),
+				placeKept: await promptAfter("place-kept", false, (scroller) =>
+				{
+					scroller.dispatchEvent(new Event(FOCUS_PLACE_KEPT_EVENT));
+				}),
+				focusMoved: await promptAfter("focus-moved", false, (scroller) =>
+				{
+					fireEvent.focusIn(scroller.querySelector("[data-transcript-entry-index]")!);
+				}),
+				pressed: await promptAfter("pressed", false, (scroller) =>
+				{
+					fireEvent.pointerDown(scroller.querySelector("[data-transcript-prose]")!);
+				}),
+				selected: await promptAfter("selected", false, (scroller) =>
+				{
+					getSelection()!.selectAllChildren(scroller.querySelector("[data-transcript-prose]")!);
+				}),
+				scrolledAway: await promptAfter("scrolled-away", false, (scroller) =>
+				{
+					scroller.scrollTop = 1_300;
+					fireEvent.scroll(scroller);
+				}),
 			},
 		).toStrictEqual(
 			{
@@ -1109,6 +1208,20 @@ describe("SessionChat initial scrolling", () =>
 				neverResponding: followed(420),
 				workExpanded: followed(420),
 				cardDrawn: followed(420),
+				awayPrompt: followed(600),
+				watchingPrompt: rested,
+				awayCard: followed(600),
+				awayGrowth: followed(650),
+				awayFinished: rested,
+				placeKept: rested,
+				focusMoved: rested,
+				pressed: rested,
+				selected: rested,
+				scrolledAway:
+				{
+					follows: false,
+					scrollTop: 1_300,
+				},
 			},
 		);
 	});
