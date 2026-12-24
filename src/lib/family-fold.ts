@@ -80,6 +80,26 @@ export function displayedNested<Row extends FoldableRow>(
 	).kept;
 }
 
+/** Upstream `sP`: the families a collapsed section still shows, each open row, or a head with its open nested rows. */
+export function openFamilies<Row extends FoldableRow>(
+	rows: readonly Row[],
+	nested: ReadonlyMap<string, readonly Row[]>,
+	openKeys: readonly string[],
+):
+{
+	row: Row;
+	members: Row[];
+}[]
+{
+	return rows
+		.map((row) => (
+		{
+			row,
+			members: (nested.get(row.sessionId) ?? []).filter((child) => openKeys.includes(child.sessionId)),
+		}))
+		.filter(({row, members}) => openKeys.includes(row.sessionId) || members.length > 0);
+}
+
 export interface FoldOpenKeys
 {
 	keys: readonly string[];

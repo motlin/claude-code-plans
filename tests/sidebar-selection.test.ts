@@ -2,6 +2,7 @@
 
 import {describe, expect, it} from "vite-plus/test";
 
+import {adjacentRowAfterArchive} from "../src/lib/sidebar-adjacent-row";
 import
 {
 	clearsSelectionOnPress,
@@ -417,6 +418,31 @@ describe("clearsSelectionOnPress", () =>
 				dialog: false,
 				alertdialog: false,
 				svgInRow: false,
+			},
+		);
+	});
+});
+
+describe("adjacentRowAfterArchive", () =>
+{
+	it("takes the next row, else the nearest above, past skipped rows, and none for a lone or unlisted row", () =>
+	{
+		const none = () => false;
+		expect(
+			{
+				next: adjacentRowAfterArchive(["a", "b", "c"], "b", none),
+				nearestAbove: adjacentRowAfterArchive(["a", "b", "c"], "c", none),
+				pastSkipped: adjacentRowAfterArchive(["a", "b", "c"], "a", (id) => id === "b"),
+				lone: adjacentRowAfterArchive(["a"], "a", none),
+				unlisted: adjacentRowAfterArchive(["a"], "z", none),
+			},
+		).toStrictEqual(
+			{
+				next: "c",
+				nearestAbove: "b",
+				pastSkipped: "c",
+				lone: null,
+				unlisted: null,
 			},
 		);
 	});

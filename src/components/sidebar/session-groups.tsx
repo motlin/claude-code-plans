@@ -64,7 +64,14 @@ import
 } from "../../lib/sidebar-selection";
 import {clearFamilyHeads, publishFamilyHeads} from "../../lib/sidebar-family-heads-store";
 import {recordRecentsRowCount, rememberedRecentsRows, useSidebarState} from "../../lib/sidebar-store";
-import {displayedNested, type FamilyFoldState, FoldOpenKeysContext, useFoldOpenKeys} from "../../lib/family-fold";
+import
+{
+	displayedNested,
+	type FamilyFoldState,
+	FoldOpenKeysContext,
+	openFamilies,
+	useFoldOpenKeys,
+} from "../../lib/family-fold";
 import {assertNever} from "../../lib/assert-never";
 import {useSettings} from "../settings-context";
 import {useToast} from "../toast-context";
@@ -411,11 +418,17 @@ export function SessionGroups({
 			activeItemId,
 			selectedIds,
 			sessions: loadedSessions,
-			// Upstream reads the rows from the DOM, where a collapsed section keeps them, its open row in view.
-			listedIds:
+			onScreenIds:
 				split === undefined || built === undefined
 					? []
-					: displayedRowIds(split, built.manual, built.sessions, new Set(), familyFold),
+					: displayedRowIds(
+							split,
+							built.manual,
+							built.sessions,
+							collapsedSet,
+							familyFold,
+							activeItemId,
+						).filter((id) => !pendingLaunches.some((launch) => launch.key === id)),
 		},
 	);
 	const startLoad = useLoadMoreFocus(
@@ -903,6 +916,7 @@ const PIN_DROP_ZONE = "pin-drop";
 /**
  * Every session row the sidebar shows, in display order: Pinned, then each expanded
  * section's rows, each with its family's listed rows. ⇧-click ranges run over this.
+ * Given `openId`, a collapsed section also lists the open row it keeps in view, a nested one after its head.
  */
 function displayedRowIds(
 	split: SplitPinned<SidebarSessionRow>,
@@ -910,13 +924,17 @@ function displayedRowIds(
 	groups: readonly SessionGroup<SidebarSessionRow>[],
 	collapsed: ReadonlySet<string>,
 	familyFold: FamilyFoldState,
+	openId: string | null = null,
 ): string[]
 {
 	const manualGroups = manual.flatMap((section) =>
-	{
-		if (collapsed.has(section.group.key)) return [];
-		return section.subgroups ?? [section.group];
-	});
+		collapsed.has(section.group.key) ? [section.group] : (section.subgroups ?? [section.group]),
+	);
+	const openKeys = openId === null ? [] : [openId];
+	const keptInView = (rows: readonly SidebarSessionRow[], nested: ReadonlyMap<string, SidebarSessionRow[]>) =>
+		openFamilies(rows, nested, openKeys).flatMap(({row, members}) =>
+			[row, ...members].map((shown) => shown.sessionId),
+		);
 	const withFamilies = (rows: readonly SidebarSessionRow[], nested: ReadonlyMap<string, SidebarSessionRow[]>) =>
 		rows.flatMap((row) => [
 			row.sessionId,
@@ -924,10 +942,12 @@ function displayedRowIds(
 				(child) => child.sessionId,
 			),
 		]);
-	const pinned = collapsed.has(PINNED_GROUP_KEY) ? [] : pinnedRowIds(split, familyFold);
-	const sections = [...manualGroups, ...groups]
-		.filter((group) => !collapsed.has(group.key))
-		.flatMap((group) => withFamilies(group.rows, group.nested));
+	const pinned = collapsed.has(PINNED_GROUP_KEY)
+		? keptInView(split.pinned, split.nested)
+		: pinnedRowIds(split, familyFold);
+	const sections = [...manualGroups, ...groups].flatMap((group) =>
+		(collapsed.has(group.key) ? keptInView : withFamilies)(group.rows, group.nested),
+	);
 	return [...pinned, ...sections];
 }
 

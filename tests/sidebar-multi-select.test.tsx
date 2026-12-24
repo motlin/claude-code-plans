@@ -98,7 +98,10 @@ async function renderGroups({
 {
 	groupBy?: "none" | "state";
 	statusFilter?: "active" | "all";
-	sessions?: typeof FIXTURE;
+	sessions?: (ReturnType<typeof session> &
+	{
+		forkedFromSessionId?: string;
+	})[];
 	path?: string;
 	activeItemId?: string | null;
 } = {})
@@ -634,6 +637,22 @@ function focusTextarea(value: string): void
 	textarea.focus();
 }
 
+/** Collapses both custom groups after the open row's own section has expanded itself on load. */
+function collapseCustomGroups(): void
+{
+	act(() =>
+	{
+		setSidebarGroupsCollapsed(["custom-cg-a", "custom-cg-b"], true);
+	});
+}
+
+function shownRowKeys(container: HTMLElement): (string | null)[]
+{
+	return [...container.querySelectorAll("[data-row-key]")]
+		.filter((row) => row.querySelector("a[data-row-main-button]") !== null && row.closest("[hidden]") === null)
+		.map((row) => row.getAttribute("data-row-key"));
+}
+
 describe("⇧⌘⌫ on the open row", () =>
 {
 	const ARCHIVED_U1 = [
@@ -655,9 +674,9 @@ describe("⇧⌘⌫ on the open row", () =>
 		);
 	});
 
-	it("archives the open session once while the request runs, with an Undo toast, and ignores other modifiers", async () =>
+	it("archives the open session once while the request runs, with an Undo toast, opens the next row in its place, and ignores other modifiers", async () =>
 	{
-		await renderGroups(OPEN_U1);
+		const {router} = await renderGroups(OPEN_U1);
 		await pressArchiveKey(
 			{
 				ctrlKey: true,
@@ -669,7 +688,11 @@ describe("⇧⌘⌫ on the open row", () =>
 				altKey: true,
 			},
 		);
-		const otherModifiers = archiveCalls();
+		const otherModifiers =
+		{
+			calls: archiveCalls(),
+			path: router.state.location.pathname,
+		};
 		let resolve: (response: Response) => void = () => undefined;
 		fetchMock.mockImplementation(
 			async () =>
@@ -694,6 +717,8 @@ describe("⇧⌘⌫ on the open row", () =>
 			{
 				otherModifiers,
 				calls: archiveCalls(),
+				path: router.state.location.pathname,
+				historyLength: router.history.length,
 				prevented: event.defaultPrevented,
 				undo: screen.getAllByRole(
 					"button",
@@ -704,8 +729,14 @@ describe("⇧⌘⌫ on the open row", () =>
 			},
 		).toStrictEqual(
 			{
-				otherModifiers: [],
+				otherModifiers:
+				{
+					calls: [],
+					path: "/session/u1",
+				},
 				calls: ARCHIVED_U1,
+				path: "/session/u2",
+				historyLength: 1,
 				prevented: true,
 				undo: 1,
 			},
@@ -800,25 +831,82 @@ describe("⇧⌘⌫ on the open row", () =>
 		expect(archiveCalls()).toStrictEqual([]);
 	});
 
-	it("archives the open row a collapsed section still shows", async () =>
+	it("goes home when the archived row is the only one", async () =>
 	{
-		setSidebarGroupsCollapsed(["custom-cg-a"], true);
-		await renderGroups(
+		const {router} = await renderGroups(
+			{
+				...OPEN_U1,
+				sessions: FIXTURE.filter((row) => row.id === "u1"),
+			},
+		);
+
+		await pressArchiveKey();
+
+		expect(
+			{
+				calls: archiveCalls(),
+				path: router.state.location.pathname,
+			},
+		).toStrictEqual(
+			{
+				calls: ARCHIVED_U1,
+				path: "/",
+			},
+		);
+	});
+
+	it("archives the open row a collapsed section still shows, then opens the next row on screen, past collapsed ones", async () =>
+	{
+		const {container, router} = await renderGroups(
 			{
 				path: "/session/a1",
 				activeItemId: "a1",
 			},
 		);
-		expect(rowLink("Alpha one").closest("[hidden]")).toBeNull();
+		collapseCustomGroups();
+		expect(shownRowKeys(container)).toStrictEqual(["a1", "u1", "u2", "u3"]);
 
 		await pressArchiveKey();
 
-		expect(archiveCalls()).toStrictEqual([
+		expect(
 			{
-				url: "/api/sessions/a1/archived",
-				method: "PUT",
+				calls: archiveCalls(),
+				path: router.state.location.pathname,
 			},
-		]);
+		).toStrictEqual(
+			{
+				calls: [
+					{
+						url: "/api/sessions/a1/archived",
+						method: "PUT",
+					},
+				],
+				path: "/session/u1",
+			},
+		);
+	});
+
+	it("opens the family head a collapsed section shows with its open nested row", async () =>
+	{
+		const {container, router} = await renderGroups(
+			{
+				path: "/session/fork",
+				activeItemId: "fork",
+				sessions: [
+					...FIXTURE.filter((row) => row.id === "a1" || row.id === "b1"),
+					{
+						...session("fork", "Alpha fork", 2),
+						forkedFromSessionId: "a1",
+					},
+				],
+			},
+		);
+		collapseCustomGroups();
+		expect(shownRowKeys(container)).toStrictEqual(["a1", "fork"]);
+
+		await pressArchiveKey();
+
+		expect(router.state.location.pathname).toBe("/session/a1");
 	});
 });
 

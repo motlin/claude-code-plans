@@ -56,7 +56,7 @@ import {guardDoubleClicks, guardRowClicks} from "../../lib/sidebar-click-guard";
 import {revealThrough, withHeads} from "../../lib/sidebar-section-reveal";
 import {clearRevealRow, useRevealRow} from "./reveal-row-store";
 import {familyKey, toggleFamilyCollapsed, toggleSidebarGroup, useSidebarState} from "../../lib/sidebar-store";
-import {splitFoldedFamily, useFoldOpenKeysContext} from "../../lib/family-fold";
+import {openFamilies, splitFoldedFamily, useFoldOpenKeysContext} from "../../lib/family-fold";
 import {usePins} from "../../lib/pin-store";
 import {familyStubLabel, familyStubTally, type FamilyStubTally} from "./family-stub-label";
 import {SessionActionsMenu, SessionRowTitle} from "../session-actions-menu";
@@ -544,23 +544,8 @@ export function GroupSection({
 			?.focus();
 	}, [revealRequest, revealKey, group.rows]);
 	// Upstream `sP` (`Me`) + `kM`/`xc`: open rows stay visible under a collapsed header, an open nested row with its head.
-	const openFamilies = expanded
-		? []
-		: group.rows.flatMap((row) =>
-			{
-				const members = (group.nested.get(row.sessionId) ?? []).filter((child) =>
-					openKeys.includes(child.sessionId),
-				);
-				return openKeys.includes(row.sessionId) || members.length > 0
-					? [
-							{
-								row,
-								members,
-							},
-						]
-					: [];
-			});
-	const openRows = openFamilies.flatMap(({row, members}) => [row, ...members]);
+	const shownFamilies = expanded ? [] : openFamilies(group.rows, group.nested, openKeys);
+	const openRows = shownFamilies.flatMap(({row, members}) => [row, ...members]);
 	const {kind: badgeKind, failedTitles} = useCollapsedBadge(group, !expanded, openKeys);
 	const showMoreMark = useShowMoreMark(group);
 	useOpenRowAutoExpand(
@@ -835,7 +820,7 @@ export function GroupSection({
 			)}
 			{openRows.length > 0 && (
 				<div data-group-rows className={ROWS_CLASS}>
-					{openFamilies.map(({row, members}) => (
+					{shownFamilies.map(({row, members}) => (
 						<Fragment key={row.sessionId}>
 							<AwaitingHintRow blocked={row.bucket === "blocked"}>
 								{(awaitingHintId) => (
