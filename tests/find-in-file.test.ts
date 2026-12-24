@@ -6,8 +6,12 @@ import
 	findCounterText,
 	findMatches,
 	firstMatchFromLine,
+	foldCase,
 	lineOfMatch,
 	lineMatchOffsets,
+	scanFileFind,
+	scanPlainFind,
+	stepFileFind,
 	stepMatch,
 } from "../src/lib/find-in-file";
 
@@ -207,6 +211,189 @@ describe("fileFindMatcher", () =>
 	])("has no matcher for %s", (_name, query, options) =>
 	{
 		expect(fileFindMatcher(query, options)).toBeNull();
+	});
+});
+
+describe("scanFileFind", () =>
+{
+	const matchCase =
+	{
+		matchCase: true,
+		wholeWord: false,
+		regexp: false,
+	};
+	const regexp =
+	{
+		matchCase: false,
+		wholeWord: false,
+		regexp: true,
+	};
+
+	function matcherFor(query: string, options: typeof regexp)
+	{
+		const matcher = fileFindMatcher(query, options);
+		if (matcher === null) throw new Error(`No matcher for ${query}`);
+		return matcher;
+	}
+
+	/** A clock that reads each of `times` in turn, and throws once they run out. */
+	function clock(...times: number[])
+	{
+		return () =>
+		{
+			const time = times.shift();
+			if (time === undefined) throw new Error("The scan read the clock too often");
+			return time;
+		};
+	}
+
+	it.each([
+		["strips a carriage return", "a$", regexp, "a\r\nba\na", [1, 2, 3], false],
+		["lists a line once per match", "a", matchCase, "aa\nb\na\n", [1, 1, 3], false],
+		["skips and flags a long line", "a", regexp, `a\n${"a".repeat(1001)}\na`, [1, 3], true],
+		["does not count a carriage return as length", "a$", regexp, `${"a".repeat(1000)}\r\n`, [1], false],
+		["searches long lines without regexp", "b", matchCase, `${"a".repeat(1001)}b`, [1], false],
+	])("%s", (_name, query, options, content, lines, longLines) =>
+	{
+		expect(scanFileFind(content, matcherFor(query, options))).toStrictEqual(
+			{
+				lines,
+				longLines,
+				resume: null,
+			},
+		);
+	});
+
+	it("pauses a regexp scan after 250 ms and finishes from the resume point", () =>
+	{
+		const content = "a\r\nba\na";
+		const matcher = matcherFor("a", regexp);
+		const paused = scanFileFind(
+			content,
+			matcher,
+			{
+				now: clock(1000, 1000, 1249, 1250),
+			},
+		);
+		expect(paused).toStrictEqual(
+			{
+				lines: [1, 2],
+				longLines: false,
+				resume:
+				{
+					from: 6,
+					line: 3,
+				},
+			},
+		);
+		const finished = scanFileFind(
+			content,
+			matcher,
+			{
+				previous: paused,
+				now: clock(2000, 2000),
+			},
+		);
+		expect(
+			{
+				paused: paused.lines,
+				finished,
+			},
+		).toStrictEqual(
+			{
+				paused: [1, 2],
+				finished:
+				{
+					lines: [1, 2, 3],
+					longLines: false,
+					resume: null,
+				},
+			},
+		);
+	});
+
+	it("has no budget without regexp", () =>
+	{
+		expect(
+			scanFileFind(
+				"a\na",
+				matcherFor("a", matchCase),
+				{
+					now: clock(),
+				},
+			),
+		).toStrictEqual(
+			{
+				lines: [1, 2],
+				longLines: false,
+				resume: null,
+			},
+		);
+	});
+
+	it("stops at the match limit", () =>
+	{
+		expect(
+			scanFileFind(
+				"a\naaa\na",
+				matcherFor("a", regexp),
+				{
+					limit: 3,
+				},
+			),
+		).toStrictEqual(
+			{
+				lines: [1, 2, 2],
+				longLines: false,
+				resume: null,
+			},
+		);
+	});
+});
+
+describe("scanPlainFind", () =>
+{
+	it.each([
+		["ignores case", "Foo\n\nfoo FOO\r\nbar", "fOO", undefined, [1, 3, 3]],
+		["stops at the match limit", "aa\na\na", "a", 3, [1, 1, 2]],
+		["an empty query matches nothing", "a", "", undefined, []],
+		["a multi-line query matches nothing", "a\nb", "a\nb", undefined, []],
+	])("%s", (_name, content, query, limit, expected) =>
+	{
+		expect(scanPlainFind(foldCase(content), query, limit)).toStrictEqual(expected);
+	});
+});
+
+describe("stepFileFind", () =>
+{
+	it.each([
+		["next", 0, 3, false, 1, 1, false],
+		["next wraps at the last match", 2, 3, false, 1, 0, false],
+		["previous wraps at the first match", 0, 3, false, -1, 2, false],
+		["next with no current match", -1, 3, false, 1, 0, false],
+		["previous with no current match", -1, 3, false, -1, 2, false],
+		["no matches", -1, 0, false, 1, -1, false],
+		["next while paused before the last match", 1, 3, true, 1, 2, false],
+		["next while paused at the last match resumes", 2, 3, true, 1, 2, true],
+		["next while paused with no matches resumes", -1, 0, true, 1, -1, true],
+		["previous while paused never resumes", 2, 3, true, -1, 1, false],
+	])("%s", (_name, index, count, partial, direction, expectedIndex, resume) =>
+	{
+		expect(
+			stepFileFind(
+				{
+					index,
+					count,
+					partial,
+				},
+				direction as 1 | -1,
+			),
+		).toStrictEqual(
+			{
+				index: expectedIndex,
+				resume,
+			},
+		);
 	});
 });
 

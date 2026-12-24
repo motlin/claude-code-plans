@@ -31,6 +31,11 @@ export interface FindMatcher
 
 const REGEXP_LINE_LIMIT = 1000;
 
+/** How long a regexp scan runs before it pauses. */
+const REGEXP_SCAN_BUDGET_MS = 250;
+
+const FILE_MATCH_LIMIT = 1_000_000;
+
 const STARTS_WITH_WORD = /^[\p{L}\p{N}_]/u;
 const ENDS_WITH_WORD = /[\p{L}\p{N}_]\p{M}*$/u;
 
@@ -38,7 +43,7 @@ const ENDS_WITH_WORD = /[\p{L}\p{N}_]\p{M}*$/u;
  * Lowercase text without moving any offset: "İ" is the one letter whose lowercase
  * is longer, so it stays, and "Σ" folds the same at the end of a word as inside it.
  */
-function foldCase(text: string): string
+export function foldCase(text: string): string
 {
 	return text
 		.replaceAll("Σ", "σ")
@@ -82,6 +87,12 @@ function findPattern(query: string, options: FindOptions): RegExp | null
 	return new RegExp(`${before}(?:${source})${after}`, flags);
 }
 
+/** Regexp matchers skip long lines, where a pattern could backtrack for too long (upstream `Se`). */
+function skipsLine(isRegExp: boolean, line: string): boolean
+{
+	return isRegExp && line.length > REGEXP_LINE_LIMIT;
+}
+
 function lineMatcher(isRegExp: boolean, match: (line: string) => [number, number][]): FindMatcher
 {
 	return Object.assign(
@@ -109,11 +120,161 @@ export function fileFindMatcher(query: string, options: FindOptions): FindMatche
 	if (pattern === null) return null;
 	return lineMatcher(options.regexp, (line) =>
 	{
-		if (options.regexp && line.length > REGEXP_LINE_LIMIT) return [];
+		if (skipsLine(options.regexp, line)) return [];
 		return [...line.matchAll(pattern)]
 			.filter((match) => match[0] !== "")
 			.map((match) => [match.index, match.index + match[0].length]);
 	});
+}
+
+/** The matches a scan of a whole file has found so far. */
+export interface FileFindScan
+{
+	/** The one-based line of each match, so a line with two matches is listed twice. */
+	lines: number[];
+	/** A regexp scan skipped a line over `REGEXP_LINE_LIMIT`. */
+	longLines: boolean;
+	/** Where a paused scan continues, or `null` once the scan has finished. */
+	resume:
+	{
+		from: number;
+		line: number;
+	} | null;
+}
+
+const UNSTARTED_SCAN: FileFindScan =
+{
+	lines: [],
+	longLines: false,
+	resume:
+	{
+		from: 0,
+		line: 1,
+	},
+};
+
+/**
+ * Scan `content` line by line (upstream c5cf26fff `we`). A regexp scan pauses once
+ * its time budget runs out; pass the paused scan back as `previous` to continue it.
+ */
+export function scanFileFind(
+	content: string,
+	matcher: FindMatcher,
+	{
+		previous = UNSTARTED_SCAN,
+		now = () => performance.now(),
+		limit = FILE_MATCH_LIMIT,
+	}:
+	{
+		previous?: FileFindScan;
+		now?: () => number;
+		limit?: number;
+	} = {},
+): FileFindScan
+{
+	if (previous.resume === null) return previous;
+	const lines = [...previous.lines];
+	let {longLines} = previous;
+	let {from, line} = previous.resume;
+	const deadline = matcher.isRegExp ? now() + REGEXP_SCAN_BUDGET_MS : null;
+	while (from <= content.length && lines.length < limit)
+	{
+		if (deadline !== null && now() >= deadline)
+		{
+			return {
+				lines,
+				longLines,
+				resume:
+				{
+					from,
+					line,
+				},
+			};
+		}
+		const newline = content.indexOf("\n", from);
+		const end = newline === -1 ? content.length : newline;
+		const text = content.slice(from, end > from && content[end - 1] === "\r" ? end - 1 : end);
+		longLines ||= skipsLine(matcher.isRegExp, text);
+		const count = Math.min(matcher(text).length, limit - lines.length);
+		for (let match = 0; match < count; match++) lines.push(line);
+		from = end + 1;
+		line++;
+	}
+	return {
+		lines,
+		longLines,
+		resume: null,
+	};
+}
+
+/**
+ * The one-based line of each match with every option off (upstream `Te`): one
+ * unbudgeted scan. The caller folds the content with `foldCase`, so it can keep
+ * the folded text while the query changes.
+ */
+export function scanPlainFind(foldedContent: string, query: string, limit: number = FILE_MATCH_LIMIT): number[]
+{
+	const folded = foldCase(query);
+	if (folded === "" || folded.includes("\n")) return [];
+	const lines: number[] = [];
+	let line = 1;
+	let newline = foldedContent.indexOf("\n");
+	let start = foldedContent.indexOf(folded);
+	while (start !== -1 && lines.length < limit)
+	{
+		while (newline !== -1 && newline < start)
+		{
+			line++;
+			newline = foldedContent.indexOf("\n", newline + 1);
+		}
+		lines.push(line);
+		start = foldedContent.indexOf(folded, start + folded.length);
+	}
+	return lines;
+}
+
+/**
+ * The next (1) or previous (-1) match index (upstream `Xe`), where -1 is no current
+ * match. Stepping wraps, except that next on the last match of a paused scan stays
+ * put and asks the caller to `resume` the scan, then step again.
+ */
+export function stepFileFind(
+	{
+		index,
+		count,
+		partial,
+	}:
+	{
+		index: number;
+		count: number;
+		partial: boolean;
+	},
+	direction: 1 | -1,
+):
+{
+	index: number;
+	resume: boolean;
+}
+{
+	if (partial && direction === 1 && index >= count - 1)
+	{
+		return {
+			index,
+			resume: true,
+		};
+	}
+	if (count === 0)
+	{
+		return {
+			index,
+			resume: false,
+		};
+	}
+	const from = index < 0 && direction === -1 ? 0 : index;
+	return {
+		index: (from + direction + count) % count,
+		resume: false,
+	};
 }
 
 /** Every match of `query` in `text` with the default options. */
