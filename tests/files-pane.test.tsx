@@ -13,6 +13,7 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
+import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {requestFileOpen} from "../src/lib/file-open-requests";
@@ -224,8 +225,8 @@ beforeEach(() =>
 
 afterEach(() =>
 {
-	unregister();
 	cleanup();
+	unregister();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -375,6 +376,49 @@ describe("Files pane header", () =>
 		const secondRow = filesPane().querySelector("[data-files-header] + [role=presentation]");
 		const labelsIn = (element: Element | null | undefined) =>
 			[...(element?.querySelectorAll("button") ?? [])].map((button) => button.getAttribute("aria-label"));
+
+		render(
+			<SettingsProvider>
+				<TileHost
+					sessionId="files-tab"
+					onExpandWithoutPane={() =>
+					{
+					}}
+				>
+					<SessionPaneControls facts={{}} />
+				</TileHost>
+			</SettingsProvider>,
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			),
+		);
+		fireEvent.click(
+			within(
+				screen.getByRole(
+					"tabpanel",
+					{
+						name: "Open a view",
+					},
+				),
+			).getByRole(
+				"button",
+				{
+					name: /^Files/,
+				},
+			),
+		);
+		const filesTab = screen.getByRole(
+			"tabpanel",
+			{
+				name: "Files",
+			},
+		);
+
 		expect(
 			{
 				rowOne: labelsIn(header),
@@ -382,6 +426,7 @@ describe("Files pane header", () =>
 				rowTwo: labelsIn(secondRow),
 				rowTwoToolbar: secondRow?.querySelector(":scope > [role=toolbar]")?.getAttribute("aria-label"),
 				lead: secondRow?.querySelector("[data-files-breadcrumb]")?.parentElement?.className,
+				leadUnderTabStrip: filesTab.querySelector("[data-files-breadcrumb]")?.parentElement?.className,
 				breadcrumb: secondRow?.querySelector("[data-files-breadcrumb]")?.className,
 				rowTwoClasses: secondRow?.className.split(" "),
 			},
@@ -392,6 +437,7 @@ describe("Files pane header", () =>
 				rowTwo: ["Go to file or search", "Show file tree", "Files settings"],
 				rowTwoToolbar: "Files controls",
 				lead: "flex min-w-0 flex-1 items-center ms-pad-md",
+				leadUnderTabStrip: "flex min-w-0 flex-1 items-center ms-2.25",
 				breadcrumb:
 					"draggable-none flex min-w-0 items-center gap-1 self-stretch overflow-x-clip px-1.5 -mx-1.5 flex-1",
 				rowTwoClasses: [

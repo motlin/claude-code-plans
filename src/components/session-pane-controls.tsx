@@ -11,6 +11,7 @@ import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {usePaneHost, useSidePanel} from "./panes/pane-host-context";
+import {UnderTabStripContext} from "./panes/under-tab-strip-context";
 import {SessionRailToggle} from "./session-rail/session-rail-slot";
 import {sidePanelItems, type SidePanelFacts, SidePanelFactsSchema, type SidePanelItem} from "./side-panel-items";
 import {TITLEBAR_ICON_BUTTON_CLASS} from "./titlebar-classes";
@@ -654,7 +655,11 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 					<SidePanelLauncher facts={facts} actions={actions} />
 				</div>
 			) : (
-				active !== undefined && <SidePanelTabBody kind={panel.active} definition={active} />
+				active !== undefined && (
+					<UnderTabStripContext value={true}>
+						<SidePanelTabBody kind={panel.active} definition={active} />
+					</UnderTabStripContext>
+				)
 			)}
 		</>
 	);

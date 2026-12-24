@@ -1,6 +1,7 @@
 import {type ReactNode, type Ref, useContext} from "react";
 
 import {PaneCornersContext} from "./pane-corners-context";
+import {UnderTabStripContext} from "./under-tab-strip-context";
 import {TOOLBAR_ROVING_OPTIONS, useRovingToolbar} from "../../lib/use-roving-toolbar";
 
 /**
@@ -100,7 +101,7 @@ export function PaneHeaderRow({
 	actions: ReactNode;
 	/** The tile controls (Expand, Close), always last in row 1. */
 	controls?: ReactNode;
-	/** Row 2's lead, inside upstream's `ms-pad-md` lead box. */
+	/** Row 2's lead, inside upstream's lead box: `ms-2.25` under the side panel's tab strip, else `ms-pad-md`. */
 	secondRowLead?: ReactNode;
 	moveHandle: ReactNode;
 	rowRef?: Ref<HTMLDivElement>;
@@ -110,6 +111,7 @@ export function PaneHeaderRow({
 {
 	const twoRows = secondRowLead !== undefined;
 	const {topLeft, topRight} = useContext(PaneCornersContext);
+	const underTabStrip = useContext(UnderTabStripContext);
 	return (
 		<>
 			<div
@@ -146,7 +148,13 @@ export function PaneHeaderRow({
 				<div role="presentation" className={PANE_SECOND_ROW_CLASS}>
 					<PaneToolbar
 						label={label}
-						lead={<div className="flex min-w-0 flex-1 items-center ms-pad-md">{secondRowLead}</div>}
+						lead={
+							<div
+								className={`flex min-w-0 flex-1 items-center ${underTabStrip ? "ms-2.25" : "ms-pad-md"}`}
+							>
+								{secondRowLead}
+							</div>
+						}
 						actions={actions}
 					/>
 				</div>
