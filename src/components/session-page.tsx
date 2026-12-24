@@ -163,6 +163,7 @@ import
 	STALE_COMPACT_FLOOR,
 	decideStaleCompact,
 	lastEntryIsAssistantReply,
+	lastReplyId,
 	staleCompactSlot,
 	type StaleCompactAdvisory,
 } from "../lib/stale-compact";
@@ -2717,6 +2718,7 @@ function SessionView({
 		!lineWaits &&
 		!lineEmpty &&
 		(promptSending || (workingMarkerState.status !== "idle" && workingMarkerState.status !== "waiting"));
+	const boxReply = useMemo(() => lastReplyId(processed.lines), [processed.lines]);
 	const workingLine = useCallback(
 		(inline: boolean, bare = false) => (
 			<WorkingMarker
@@ -3105,7 +3107,7 @@ function SessionView({
 										}
 										footer={
 											<>
-												<MovingMessageBox busy={boxBusy}>
+												<MovingMessageBox busy={boxBusy} reply={boxReply}>
 													{/* Sticky footer: the composer dock, opaque to the viewport bottom with a fade over the transcript */}
 													<div data-session-footer className={SESSION_FOOTER_CLASS}>
 														<div

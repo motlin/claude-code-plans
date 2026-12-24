@@ -1951,6 +1951,7 @@ class MessageBoxDock
 	{
 		phase: "rests",
 		busy: false,
+		newReply: false,
 	};
 	private onView: ((view: FloatingBoxView) => void) | null = null;
 
@@ -1991,19 +1992,20 @@ class MessageBoxDock
 		this.floating?.acknowledge();
 	};
 
-	setBusy(busy: boolean): void
+	setTurn(turn: Pick<FloatingBoxView, "busy" | "newReply">): void
 	{
 		this.show(
 			{
 				...this.view,
-				busy,
+				...turn,
 			},
 		);
 	}
 
 	private show(view: FloatingBoxView): void
 	{
-		if (view.phase === this.view.phase && view.busy === this.view.busy) return;
+		const {phase, busy, newReply} = this.view;
+		if (view.phase === phase && view.busy === busy && view.newReply === newReply) return;
 		this.view = view;
 		this.onView?.(view);
 	}
@@ -2063,16 +2065,65 @@ class MessageBoxDock
 	}
 }
 
-const MessageBoxContext = createContext<MessageBoxDock | null>(null);
+interface MessageBoxHost
+{
+	dock: MessageBoxDock;
+	/** Null on Home, and until the session's saved layout tells whether its chat is hidden. */
+	sessionId: string | null;
+	/** An expanded pane covers the chat, so a reply that lands goes unseen. */
+	chatHidden: boolean;
+}
+
+const MessageBoxContext = createContext<MessageBoxHost | null>(null);
+
+/**
+ * Upstream `At`'s "New reply" note: whether a finished turn left a reply other than the one that was last when the
+ * chat went out of sight. Showing the chat forgets that session's reply; visiting another session does not.
+ */
+function useNewReply(host: MessageBoxHost | null, busy: boolean, reply: string | undefined): boolean
+{
+	const [lastSeen, setLastSeen] = useState<ReadonlyMap<string, string | undefined>>(new Map());
+	const sessionId = host?.sessionId ?? null;
+	if (host === null || sessionId === null) return false;
+	const seen = lastSeen.has(sessionId);
+	if (!host.chatHidden)
+	{
+		if (seen) setLastSeen(new Map([...lastSeen].filter(([id]) => id !== sessionId)));
+		return false;
+	}
+	if (!seen)
+	{
+		// An idle session with no reply is still loading its transcript.
+		if (busy || reply !== undefined) setLastSeen(new Map([...lastSeen, [sessionId, reply]]));
+		return false;
+	}
+	return !busy && reply !== undefined && reply !== lastSeen.get(sessionId);
+}
 
 /** Upstream `data-moving-message-box`: wraps the composer so it floats over an expanded pane; inline outside a host. */
-export function MovingMessageBox({busy = false, children}: {busy?: boolean; children: ReactNode}): ReactNode
+export function MovingMessageBox({
+	busy = false,
+	reply,
+	children,
+}: {
+	busy?: boolean;
+	/** The id of the session's last reply. */
+	reply?: string | undefined;
+	children: ReactNode;
+}): ReactNode
 {
-	const dock = useContext(MessageBoxContext);
+	const host = useContext(MessageBoxContext);
+	const dock = host?.dock ?? null;
+	const newReply = useNewReply(host, busy, reply);
 	useLayoutEffect(() =>
 	{
-		dock?.setBusy(busy);
-	}, [dock, busy]);
+		dock?.setTurn(
+			{
+				busy,
+				newReply,
+			},
+		);
+	}, [dock, busy, newReply]);
 	if (dock === null) return children;
 	return (
 		<>
@@ -2296,6 +2347,16 @@ export function TileHost({
 	const [contentHosts] = useState(() => new TileContentHosts(document));
 	const [messageBox] = useState(() => new MessageBoxDock(document));
 	const hidden = useMemo(() => hiddenWhileExpanded(layout.root, layout.expanded), [layout.root, layout.expanded]);
+	const chatHidden = hidden.has("chat");
+	const messageBoxHost = useMemo<MessageBoxHost>(
+		() => (
+		{
+			dock: messageBox,
+			sessionId: loaded ? sessionId : null,
+			chatHidden,
+		}),
+		[messageBox, loaded, sessionId, chatHidden],
+	);
 	// Upstream's solo layout keeps only the expanded tile and the kept (`q9`) tiles mounted.
 	const mountedTiles = useMemo(
 		() =>
@@ -2927,7 +2988,7 @@ export function TileHost({
 	return (
 		<PaneHostContext.Provider value={api}>
 			<SidePanelContext.Provider value={sidePanel}>
-				<MessageBoxContext.Provider value={messageBox}>
+				<MessageBoxContext.Provider value={messageBoxHost}>
 					<PaneExpandToggleContext.Provider value={toggleExpand}>
 						<ScrollFreezer
 							contentHosts={contentHosts}

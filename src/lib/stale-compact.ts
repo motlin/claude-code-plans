@@ -7,7 +7,7 @@
  * the tokens-in-line copy.
  */
 import {formatTokenCount} from "./composer-state";
-import type {SessionLine} from "./transcript";
+import type {MessageSessionLine, SessionLine} from "./transcript";
 
 /** Upstream `_a`. */
 export const STALE_COMPACT =
@@ -146,6 +146,24 @@ export function lastAssistantReplyEntry(lines: readonly SessionLine[]): SessionL
 {
 	const last = lines.findLast(isTranscriptEntry);
 	return last?.type === "assistant" && last.isApiErrorMessage !== true ? last : null;
+}
+
+/** What the CLI writes when a turn needs no answer; upstream draws nothing for it. */
+const FILLER_REPLY = "No response requested.";
+
+function isFillerReply(line: MessageSessionLine): boolean
+{
+	const content = line.message?.content;
+	return Array.isArray(content) && content.some((block) => block.type === "text" && block.text === FILLER_REPLY);
+}
+
+/** Upstream `Ct`: the last assistant entry's id, which tells the floating message box that a new reply landed. */
+export function lastReplyId(lines: readonly SessionLine[]): string | undefined
+{
+	const reply = lines.findLast(
+		(line): line is MessageSessionLine => line.type === "assistant" && !isFillerReply(line),
+	);
+	return reply?.uuid;
 }
 
 export function lastEntryIsAssistantReply(lines: readonly SessionLine[]): boolean

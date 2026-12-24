@@ -7,6 +7,7 @@ import
 	decideStaleCompact,
 	formatStaleAge,
 	lastEntryIsAssistantReply,
+	lastReplyId,
 	staleCompactLine,
 	staleCompactQualifies,
 	staleCompactSlot,
@@ -298,7 +299,40 @@ describe("staleCompactSlot (upstream Xu)", () =>
 
 	it("finds an assistant reply as the last entry", () =>
 	{
-		expect(lastEntryIsAssistantReply(processTranscript([user, assistant]).lines)).toBe(true);
+		const {lines} = processTranscript([user, assistant]);
+		expect(
+			{
+				isReply: lastEntryIsAssistantReply(lines),
+				replyId: lastReplyId(lines),
+			},
+		).toStrictEqual(
+			{
+				isReply: true,
+				replyId: "a-1",
+			},
+		);
+	});
+
+	it("keeps the last reply's id past the next prompt and the CLI's filler reply (upstream `Ct`)", () =>
+	{
+		const filler =
+		{
+			type: "assistant",
+			uuid: "a-2",
+			message:
+			{
+				role: "assistant",
+				model: "<synthetic>",
+				content: [
+					{
+						type: "text",
+						text: "No response requested.",
+					},
+				],
+			},
+		};
+		expect(lastReplyId(processTranscript([assistant, user, filler]).lines)).toBe("a-1");
+		expect(lastReplyId(processTranscript([user]).lines)).toBeUndefined();
 	});
 
 	it("rejects a user prompt as the last entry", () =>

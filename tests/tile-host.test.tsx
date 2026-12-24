@@ -1747,10 +1747,10 @@ describe("TileHost", () =>
 				render: () => <p>Files body</p>,
 			},
 		);
-		const filesHost = (busy: boolean, card = false) => (
-			<TileHost sessionId="session-files" onExpandWithoutPane={vi.fn<() => void>()}>
+		const filesHost = (busy: boolean, card = false, reply = "a1", sessionId = "session-files") => (
+			<TileHost sessionId={sessionId} onExpandWithoutPane={vi.fn<() => void>()}>
 				<FilesOpener />
-				<MovingMessageBox busy={busy}>
+				<MovingMessageBox busy={busy} reply={reply}>
 					<div data-testid="box-column">
 						{card && <div data-approval-card-root="" />}
 						<textarea aria-label="Prompt" data-tile-focus-target="" />
@@ -1915,12 +1915,35 @@ describe("TileHost", () =>
 		{
 			prompt().blur();
 		});
-		filesView.rerender(filesHost(true));
+		// Upstream's note (`At`): a reply that lands while the chat is hidden names the face and the tab once the turn ends.
+		const replyNote = () => (
+		{
+			face: boxState().face,
+			description: boxTab().getAttribute("aria-description"),
+			dot: document.querySelector("[data-box-tab] .absolute.start-full")?.firstElementChild?.className,
+		});
+		filesView.rerender(filesHost(true, false, "a2"));
 		const busyBox =
 		{
 			...boxState(),
 			mark: document.querySelector("[data-box-face]")?.firstElementChild?.getAttribute("data-cds"),
 		};
+		const replyWhileWorking = replyNote();
+		filesView.rerender(filesHost(false, false, "a2"));
+		const newReply = replyNote();
+		fireEvent.click(boxTab());
+		const newReplyTucked = replyNote();
+		fireEvent.click(boxTab());
+		act(() =>
+		{
+			prompt().blur();
+		});
+		filesView.rerender(filesHost(false, false, "b1", "session-other"));
+		filesView.rerender(filesHost(false, false, "a2"));
+		const newReplyAfterOtherSession = replyNote();
+		toggleShortcut();
+		fireEvent.click(expandButton());
+		const replySeen = replyNote();
 		// A box that floats with a card already up never shrinks.
 		press(
 			{
@@ -1995,6 +2018,14 @@ describe("TileHost", () =>
 					emptied,
 					busyBox,
 					cardBox,
+				},
+				replyNotes:
+				{
+					replyWhileWorking,
+					newReply,
+					newReplyTucked,
+					newReplyAfterOtherSession,
+					replySeen,
 				},
 				boxTab:
 				{
@@ -2123,6 +2154,39 @@ describe("TileHost", () =>
 						marks: [],
 						face: undefined,
 						tab: null,
+					},
+				},
+				replyNotes:
+				{
+					replyWhileWorking:
+					{
+						face: "Working…",
+						description: null,
+						dot: undefined,
+					},
+					newReply:
+					{
+						face: "New reply",
+						description: "New reply",
+						dot: undefined,
+					},
+					newReplyTucked:
+					{
+						face: "New reply",
+						description: "New reply",
+						dot: "size-1.5 rounded-full bg-fill-accent",
+					},
+					newReplyAfterOtherSession:
+					{
+						face: "New reply",
+						description: "New reply",
+						dot: undefined,
+					},
+					replySeen:
+					{
+						face: "Ask Claude",
+						description: null,
+						dot: undefined,
 					},
 				},
 				boxTab:

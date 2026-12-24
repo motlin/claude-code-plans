@@ -17,7 +17,12 @@ export interface FloatingBoxView
 	phase: FloatingBoxPhase;
 	/** The session is working on a turn. */
 	busy: boolean;
+	/** A reply landed while the chat was hidden. */
+	newReply: boolean;
 }
+
+/** Upstream's note, on the face and as the tab's description. */
+const NEW_REPLY_NOTE = "New reply";
 
 /** The part of the message box's dock the overlay needs. */
 interface FloatingBoxDock
@@ -42,6 +47,7 @@ export function MessageBoxOverlay({dock, tileKind}: {dock: FloatingBoxDock; tile
 	// A layout effect, so a resting box paints as the pill from its first frame.
 	useLayoutEffect(() => dock.float(setView), [dock]);
 	const rests = view?.phase === "rests";
+	const note = view?.newReply === true ? NEW_REPLY_NOTE : undefined;
 	const tucked = (rests || view?.phase === "holds") && isBoxHidden(stored, kind);
 	// Upstream: with the box out of the way, the pane's scroller only clears the line.
 	useLayoutEffect(() =>
@@ -65,10 +71,11 @@ export function MessageBoxOverlay({dock, tileKind}: {dock: FloatingBoxDock; tile
 			className="contents"
 		>
 			<div ref={dock.overlayRef} className="contents" />
-			{rests && <BoxFace busy={view.busy} />}
+			{rests && <BoxFace busy={view.busy} note={note} />}
 			{view !== null && view.phase !== "card" && (
 				<BoxTab
 					tucked={tucked}
+					note={note}
 					onToggle={() =>
 					{
 						setStored(saveBoxHidden(kind, !tucked));
@@ -82,7 +89,17 @@ export function MessageBoxOverlay({dock, tileKind}: {dock: FloatingBoxDock; tile
 }
 
 /** Upstream's `[data-box-tab]`: the line under the box that tucks it away and brings it back. */
-function BoxTab({tucked, onToggle, focusEditor}: {tucked: boolean; onToggle: () => void; focusEditor: () => void})
+function BoxTab({
+	tucked,
+	note,
+	onToggle,
+	focusEditor,
+}: {
+	tucked: boolean;
+	note: string | undefined;
+	onToggle: () => void;
+	focusEditor: () => void;
+})
 {
 	const toggle = (event: MouseEvent<HTMLButtonElement>) =>
 	{
@@ -110,9 +127,15 @@ function BoxTab({tucked, onToggle, focusEditor}: {tucked: boolean; onToggle: () 
 						icon={
 							<span className="relative flex items-center">
 								<span data-box-line="" />
+								{tucked && note !== undefined && (
+									<span className="absolute start-full ms-1.5 flex rounded-full bg-surface-popover p-px">
+										<span className="size-1.5 rounded-full bg-fill-accent" />
+									</span>
+								)}
 							</span>
 						}
 						aria-label="Message box"
+						aria-description={note}
 						aria-expanded={!tucked}
 						className="w-18"
 						onClick={toggle}
@@ -125,7 +148,7 @@ function BoxTab({tucked, onToggle, focusEditor}: {tucked: boolean; onToggle: () 
 }
 
 /** Upstream's `[data-box-face]`: the idle pill's icon and label, over the clipped composer. */
-function BoxFace({busy}: {busy: boolean})
+function BoxFace({busy, note}: {busy: boolean; note: string | undefined})
 {
 	const reduceMotion = useReducedMotion();
 	return (
@@ -139,7 +162,7 @@ function BoxFace({busy}: {busy: boolean})
 			) : (
 				<Icon name="Chats" />
 			)}
-			<span className="truncate">{busy ? "Working…" : "Ask Claude"}</span>
+			<span className="truncate">{note ?? (busy ? "Working…" : "Ask Claude")}</span>
 		</span>
 	);
 }
