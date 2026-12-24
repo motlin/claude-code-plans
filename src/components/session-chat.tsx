@@ -17,6 +17,7 @@ import React,
 	type Context,
 	type ReactNode,
 	type RefCallback,
+	type RefObject,
 } from "react";
 import {createPortal, flushSync} from "react-dom";
 import {Bot, FileWarning, GitBranch, Lock, Palette, Plug, Zap} from "lucide-react";
@@ -213,6 +214,7 @@ import {type AttachedImage, UserAttachments} from "./user-attachments";
 import {isEditableTarget} from "../lib/shortcuts/match";
 import {findScrollContainer} from "./scroll-container";
 import {usePromptJump} from "../hooks/use-prompt-jump";
+import {useFocusAnswerRest, type DrawnAnswerItem, type FollowPin} from "../hooks/use-focus-answer-rest";
 import {useStepCollapseFocusReturn} from "../hooks/use-step-collapse-focus-return";
 import {useLabelUnclip} from "../hooks/use-label-unclip";
 import {useOpenTextRow} from "../hooks/use-open-text-row";
@@ -559,6 +561,8 @@ const EMPTY_IMAGE_ROOTS: readonly string[] = [];
 const NO_SUBAGENTS: Subagent[] = [];
 const EMPTY_SLASH_COMMANDS: readonly SlashCommand[] = [];
 const END_FOLLOW_THRESHOLD_PIXELS = 32;
+/** Upstream `ga`: a rested view that moved less than this has not been scrolled. */
+const REST_DRIFT_PIXELS = 2;
 const TRANSCRIPT_FEED_SELECTOR = "[data-testid='virtualized-transcript']";
 
 /**
@@ -1104,6 +1108,7 @@ export const SessionChat = React.memo(function SessionChat({
 	);
 	useTranscriptSelectionAttach(sessionId, containerRef);
 	const clientRows = useClientRows(sessionId);
+	const followPinRef = useRef<FollowPin | undefined>(undefined);
 	const markFocusFollowsEndRef = useRef<((followsEnd: boolean) => void) | undefined>(undefined);
 
 	useEffect(() =>
@@ -1117,10 +1122,13 @@ export const SessionChat = React.memo(function SessionChat({
 		// A rerun (a new visit key on the mounted transcript) reattaches follow at the
 		// scrollport's current position without repeating the fresh-visit jump.
 		let followsEnd = false;
+		/** Where the Focus view parked itself at an answer, which is no reader's return to the end. */
+		let restedTop: number | undefined;
 		// The jump control outside the transcript reads this to stay hidden while the transcript follows the end.
 		const setFollowsEnd = (value: boolean) =>
 		{
 			followsEnd = value;
+			if (value) restedTop = undefined;
 			const state = String(value);
 			if (container.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) !== state)
 				container.setAttribute(TRANSCRIPT_FOLLOWING_ATTR, state);
@@ -1177,6 +1185,13 @@ export const SessionChat = React.memo(function SessionChat({
 		{
 			const {scrollHeight, scrollTop, clientHeight} = scrollMetrics(scroller);
 			if (clientHeight === 0) return;
+			if (restedTop !== undefined && Math.abs(scrollTop - restedTop) < REST_DRIFT_PIXELS)
+			{
+				previousHeight = scrollHeight;
+				previousClientHeight = clientHeight;
+				return;
+			}
+			restedTop = undefined;
 			const extentChanged = scrollHeight !== previousHeight || clientHeight !== previousClientHeight;
 			// A row shrink and footer growth can move the browser away from the new end
 			// without reader input. Retain follow through its subsequent measurement scrolls.
@@ -1194,6 +1209,27 @@ export const SessionChat = React.memo(function SessionChat({
 			pendingLayoutFollow = false;
 			if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
 			resizeFrame = undefined;
+		};
+		followPinRef.current =
+		{
+			scroller,
+			isPinned: () => followsEnd,
+			measure: () =>
+			{
+				const {scrollTop, scrollHeight, clientHeight} = scrollMetrics(scroller);
+				return {
+					top: scrollerViewport(scroller).top,
+					scrollTop,
+					scrollHeight,
+					distanceToEnd: scrollHeight - clientHeight - scrollTop,
+				};
+			},
+			restAt: (scrollTop) =>
+			{
+				cancelLayoutFollow();
+				scroller.scrollTop = scrollTop;
+				restedTop = scrollMetrics(scroller).scrollTop;
+			},
 		};
 		const scrollReachesOwner = (target: EventTarget | null) =>
 		{
@@ -1329,6 +1365,7 @@ export const SessionChat = React.memo(function SessionChat({
 		}
 		return () =>
 		{
+			followPinRef.current = undefined;
 			abortRepin?.();
 			container.removeEventListener("pointerdown", onFeedPointerDown, true);
 			container.removeEventListener("keydown", onFeedKeyDown, true);
@@ -1419,6 +1456,7 @@ export const SessionChat = React.memo(function SessionChat({
 																clientRows={clientRows}
 																renderClientRowCard={renderClientRowCard}
 																onLastRowUnderPrompt={onLastRowUnderPrompt}
+																followPinRef={followPinRef}
 															/>
 															{sessionLive && (
 																<WaitingPickupStatus
@@ -3199,8 +3237,10 @@ interface SessionListEntry
 	 * reply's own transcript row, in place of the prompt's turn gap.
 	 */
 	opensReply: boolean;
-	/** A Focus work row, whose folded prose in-app Find passes over like any tool body. */
-	focusFold?: true;
+	/** A Focus work row's folded entries, by key. In-app Find passes over their prose like any tool body. */
+	focusFold?: readonly string[];
+	/** A prompt waiting in the CLI's queue, which no turn has read yet. */
+	queued?: true;
 	element: React.ReactNode;
 }
 
@@ -4656,6 +4696,7 @@ function buildSessionListEntries(
 				key: queuedEntryId(line.lineIndex),
 				startRecordIndex: lastRecordIndex + (position + 1) / (waitingPrompts.length + 1),
 				isPrompt: false,
+				queued: true,
 				kind: "human",
 				element: (
 					<QueuedWaitingTurn
@@ -4778,7 +4819,7 @@ function withFocusFolds(
 				kind: "assistant_tool",
 				assistantSpan: entry.assistantSpan,
 				opensReply: entry.opensReply,
-				focusFold: true,
+				focusFold: folded.map((item) => item.key),
 				element: (
 					<FocusFoldRow
 						foldKey={key}
@@ -4939,7 +4980,7 @@ function entrySearchText(
 	};
 	return (entry) =>
 	{
-		if (entry.kind === "marker" || entry.focusFold === true) return "";
+		if (entry.kind === "marker" || entry.focusFold !== undefined) return "";
 		const parts: string[] = [];
 		for (let index = Math.ceil(entry.startRecordIndex); index <= entry.endRecordIndex; index++)
 		{
@@ -5016,6 +5057,54 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 	);
 });
 
+/** Upstream `ga`'s item list: what the live turn drew after its last prompt, and that prompt's entry. */
+function liveTurnItems(entries: readonly SessionListEntry[]):
+{
+	promptIndex: number;
+	items: DrawnAnswerItem[];
+}
+{
+	const promptIndex = entries.findLastIndex((entry) => entry.kind === "human" && entry.queued !== true);
+	const items = entries.slice(promptIndex + 1).flatMap((entry, offset): DrawnAnswerItem[] =>
+	{
+		if (entry.queued === true) return [];
+		// A Focus work row is itself an `assistant_tool` row.
+		const kind = entry.kind === "assistant_text" ? "words" : entry.kind === "marker" ? "other" : "work";
+		// A finished turn folds its work into one row; its parts keep their keys, so the turn still reads as the same.
+		return (entry.focusFold ?? [entry.key]).map((key) => (
+		{
+			key,
+			kind,
+			entryIndex: promptIndex + 1 + offset,
+		}));
+	});
+	return {
+		promptIndex,
+		items,
+	};
+}
+
+/** Upstream's `AnswerRest` slot: mounted only in the Focus view, it draws nothing. */
+function FocusAnswerRest({
+	entries,
+	responding,
+	pinRef,
+}: {
+	entries: readonly SessionListEntry[];
+	responding: boolean;
+	pinRef: RefObject<FollowPin | undefined>;
+})
+{
+	useFocusAnswerRest(
+		{
+			...liveTurnItems(entries),
+			responding,
+			pinRef,
+		},
+	);
+	return null;
+}
+
 /** Reads the tail alone, so its per-second ticks re-render only this slot. */
 function TranscriptTail(): React.ReactNode
 {
@@ -5031,6 +5120,8 @@ function VirtualizedSessionEntries({
 	scrollKey,
 	sessionId,
 	focusView,
+	turnInProgress,
+	followPinRef,
 	hasEarlier,
 }: {
 	entries: SessionListEntry[];
@@ -5044,6 +5135,8 @@ function VirtualizedSessionEntries({
 	sessionId: string;
 	/** The Focus view pins the turn's prompt where the other views show the sticky prompt bubble. */
 	focusView: boolean;
+	turnInProgress: boolean;
+	followPinRef: RefObject<FollowPin | undefined>;
 	hasEarlier: boolean;
 })
 {
@@ -5723,6 +5816,7 @@ function VirtualizedSessionEntries({
 				/>
 			</div>
 			{!tailInline && <TranscriptTail />}
+			{focusView && <FocusAnswerRest entries={entries} responding={turnInProgress} pinRef={followPinRef} />}
 			{overlayHost !== null &&
 				createPortal(
 					focusView ? (
@@ -5809,6 +5903,7 @@ function SessionLineList({
 	clientRows,
 	renderClientRowCard,
 	onLastRowUnderPrompt,
+	followPinRef,
 	...renderProps
 }: LineRenderProps &
 {
@@ -5825,6 +5920,7 @@ function SessionLineList({
 	clientRows: readonly ClientRow[];
 	renderClientRowCard: ((row: ClientRow) => React.ReactNode) | undefined;
 	onLastRowUnderPrompt: ((under: RowUnderPrompt | undefined) => void) | undefined;
+	followPinRef: RefObject<FollowPin | undefined>;
 })
 {
 	const mode = useContext(TranscriptModeContext);
@@ -5921,6 +6017,8 @@ function SessionLineList({
 									scrollKey={renderProps.sessionId}
 									sessionId={renderProps.sessionId}
 									focusView={mode === "focus"}
+									turnInProgress={turnInProgress}
+									followPinRef={followPinRef}
 									hasEarlier={hasEarlier}
 								/>
 							</AssistantSpanInteractions>

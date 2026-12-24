@@ -873,6 +873,246 @@ describe("SessionChat initial scrolling", () =>
 		]);
 	});
 
+	it("rests at the answer's first line in the Focus view when following would hide it under the pinned prompt (upstream ga)", async () =>
+	{
+		vi.stubGlobal("matchMedia", () => (
+		{
+			matches: false,
+			addEventListener: () => undefined,
+			removeEventListener: () => undefined,
+		}));
+		const prompt = messages(1);
+		const work: SessionLine =
+		{
+			type: "assistant",
+			uuid: "message-1",
+			lineIndex: 1,
+			message:
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "tool_use",
+						id: "toolu_test100",
+						name: "Bash",
+						input:
+						{
+							command: "echo fabricated",
+						},
+					},
+				],
+			},
+		};
+		const answer: SessionLine =
+		{
+			type: "assistant",
+			uuid: "message-2",
+			lineIndex: 2,
+			message:
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "text",
+						text: "Fabricated answer",
+					},
+				],
+			},
+		};
+		const working = [...prompt, work];
+		const answering = [...working, answer];
+		const toolResultMap = new Map();
+
+		/** The scroller is 600px tall; the answer lands 520 below its top, before the view follows. */
+		const answerLands = async (
+			key: string,
+			{
+				distanceToEnd,
+				promptTop = -400,
+				responding = true,
+				finishes = false,
+				beforeAnswer = () => undefined,
+			}:
+			{
+				distanceToEnd: number;
+				promptTop?: number;
+				responding?: boolean;
+				finishes?: boolean;
+				beforeAnswer?: (scroller: HTMLElement) => void;
+			},
+		) =>
+		{
+			const chat = (lines: SessionLine[], turnInProgress: boolean) => (
+				<div
+					data-testid="example-scroller"
+					data-pinned-prompt-room="99"
+					style={
+					{
+						overflowY: "auto",
+					}}
+				>
+					<SessionChat
+						sessionId={`session-${key}`}
+						initialScrollKey={`history-entry-${key}`}
+						lines={lines}
+						toolResultMap={toolResultMap}
+						transcriptMode="focus"
+						turnInProgress={turnInProgress}
+					/>
+				</div>
+			);
+			const view = render(chat(working, responding));
+			const scroller = view.getByTestId("example-scroller");
+			let scrollHeight = 1_600;
+			Object.defineProperties(
+				scroller,
+				{
+					scrollHeight:
+					{
+						get: () => scrollHeight,
+					},
+					clientHeight:
+					{
+						value: 600,
+					},
+					scrollTo:
+					{
+						value: ({top}: {top: number}) =>
+						{
+							scroller.scrollTop = Math.min(top, scrollHeight - 600);
+						},
+					},
+				},
+			);
+			vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
+			{
+				if (!scroller.contains(this) || this === scroller) return new DOMRect(0, 0, 800, 600);
+				const top = this.matches("[data-transcript-prose]")
+					? 520
+					: this.matches('[data-cds="UserMessage"] > div')
+						? promptTop
+						: 0;
+				return new DOMRect(0, 1_000 + top - scroller.scrollTop, 800, 50);
+			});
+			await act(async () =>
+			{
+				flushAnimationFrames();
+				await Promise.resolve();
+			});
+			beforeAnswer(scroller);
+			scrollHeight += distanceToEnd;
+			await act(async () =>
+			{
+				view.rerender(chat(answering, responding && !finishes));
+				await Promise.resolve();
+			});
+			// The row's growth scrolls a following view to the end, and the browser reports the scroll.
+			observerFor(scroller.firstElementChild!).resize();
+			flushAnimationFrames();
+			fireEvent.scroll(scroller);
+			const outcome =
+			{
+				follows: scroller.hasAttribute("data-focus-follows-end"),
+				scrollTop: scroller.scrollTop,
+			};
+			view.unmount();
+			vi.mocked(Element.prototype.getBoundingClientRect).mockRestore();
+			return outcome;
+		};
+		const followed = (distanceToEnd: number) => (
+		{
+			follows: true,
+			scrollTop: 1_000 + distanceToEnd,
+		});
+		const rested =
+		{
+			follows: false,
+			scrollTop: 1_000 + 520 - 119,
+		};
+
+		expect(
+			{
+				hidden: await answerLands(
+					"hidden",
+					{
+						distanceToEnd: 600,
+					},
+				),
+				hiddenAsTurnEnds: await answerLands(
+					"ends",
+					{
+						distanceToEnd: 420,
+						finishes: true,
+					},
+				),
+				nearPrompt: await answerLands(
+					"near-prompt",
+					{
+						distanceToEnd: 460,
+						promptTop: 460,
+					},
+				),
+				nearEnd: await answerLands(
+					"near-end",
+					{
+						distanceToEnd: 411,
+					},
+				),
+				fits: await answerLands(
+					"fits",
+					{
+						distanceToEnd: 100,
+					},
+				),
+				neverResponding: await answerLands(
+					"finished",
+					{
+						distanceToEnd: 420,
+						responding: false,
+					},
+				),
+				workExpanded: await answerLands(
+					"expanded",
+					{
+						distanceToEnd: 420,
+						beforeAnswer: (scroller) =>
+						{
+							scroller
+								.querySelector('[data-transcript-entry-index="1"] [data-cds-row-toggle]')!
+								.setAttribute("aria-expanded", "true");
+						},
+					},
+				),
+				cardDrawn: await answerLands(
+					"card",
+					{
+						distanceToEnd: 420,
+						beforeAnswer: (scroller) =>
+						{
+							scroller.append(document.createElement("div"));
+							scroller.lastElementChild!.setAttribute("data-approval-card-root", "");
+						},
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				hidden: rested,
+				hiddenAsTurnEnds: rested,
+				nearPrompt:
+				{
+					follows: false,
+					scrollTop: 1_000 + 520 - 80,
+				},
+				nearEnd: rested,
+				fits: followed(100),
+				neverResponding: followed(420),
+				workExpanded: followed(420),
+				cardDrawn: followed(420),
+			},
+		);
+	});
+
 	it("leaves a restored session entry at its saved scroll position", () =>
 	{
 		render(
