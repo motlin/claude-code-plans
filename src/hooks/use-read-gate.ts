@@ -51,7 +51,6 @@ export function useReadGate({
 	text,
 	inScroller = false,
 	hostClips = false,
-	topCover,
 	presentation,
 	onHeld,
 }: {
@@ -63,8 +62,6 @@ export function useReadGate({
 	inScroller?: boolean;
 	/** The card clips the watched element: its head must be seen too. */
 	hostClips?: boolean;
-	/** The sticky prompt's overlap of the transcript top; locally there is none yet. */
-	topCover?: () => number;
 	/** The approval presentation; a change re-kicks the gate. */
 	presentation?: "card" | "dock";
 	onHeld: ReadGateHeld;
@@ -110,23 +107,19 @@ export function useReadGate({
 				return;
 			}
 			latch.pass();
-			const cover = Math.max(0, topCover?.() ?? 0);
 			const endVisible = () =>
 				lineSeen(
 					element,
 					win,
 					inScroller ? endLineHeight(element, win, lineHeight || 0) : lineHeight || 0,
 					"last",
-					0,
-					cover,
 				);
 			const end = latch.seen(
 				"end",
 				() => element.scrollTop + element.clientHeight >= element.scrollHeight - SLACK && endVisible(),
 				endVisible,
 			);
-			const headVisible = () =>
-				lineSeen(element, win, lineHeight || 0, "first", inset(element, win, "first"), cover);
+			const headVisible = () => lineSeen(element, win, lineHeight || 0, "first", inset(element, win, "first"));
 			const head =
 				!hostClips || latch.seen("head", () => element.scrollTop <= SLACK && headVisible(), headVisible);
 			headUnseen = !head;
@@ -138,19 +131,13 @@ export function useReadGate({
 				{
 					box: rect,
 					ownScope: approvalScopeOf(element),
-					topCover: cover,
 				},
 			);
 			headPassed =
 				element.scrollTop > SLACK ||
 				firstLineTop < -SLACK ||
 				(clip !== null && clip.top > firstLineTop + SLACK);
-			const cardClip = visibleClip(
-				approvalCardOf(element) ?? element,
-				{
-					topCover: cover,
-				},
-			);
+			const cardClip = visibleClip(approvalCardOf(element) ?? element);
 			cardOnScreen =
 				cardClip === null || Math.min(cardClip.bottom, win.innerHeight) - Math.max(0, cardClip.top) > SLACK;
 			report(end && head ? (latch.waiting() ? "waiting" : "read") : "unread");
@@ -196,5 +183,5 @@ export function useReadGate({
 			latch.forget();
 			watch.stop();
 		};
-	}, [ref, watched, text, inScroller, hostClips, topCover, onHeld, kick]);
+	}, [ref, watched, text, inScroller, hostClips, onHeld, kick]);
 }
