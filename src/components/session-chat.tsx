@@ -149,6 +149,8 @@ import {TurnUndoSendContext} from "./turn-undo-send-context";
 import {HardBlockHostContext} from "./hard-block-host";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import type {TranscriptMode} from "../lib/transcript-mode";
+import {focusTurns, type FocusArrival, type FocusTurn} from "../lib/focus-view";
+import {FocusArrivals} from "./focus-arrivals";
 import {TranscriptModeContext} from "./transcript-mode-context";
 import {hmrPersist} from "../lib/hmr-persist";
 import {foldsIntoToolRun} from "../lib/hook-notice-copy";
@@ -324,6 +326,8 @@ export interface SessionChatProps
 	sessionLive?: boolean;
 	/** The transcript's trailing turn hasn't ended yet, so it draws no end-of-turn card. */
 	turnInProgress?: boolean;
+	/** The launching calls of background tasks still running, counted on the Focus view's work rows. */
+	runningToolUseIds?: ReadonlySet<string>;
 	/** An archived session, whose end-of-turn cards offer no Undo, as upstream. */
 	archived?: boolean;
 	/** Interrupts Claude so it reads the head waiting prompt next: the head row's Send now, busy until it settles. */
@@ -349,6 +353,7 @@ export interface SessionChatProps
 
 const NO_REWIND_CUTS: ReadonlyMap<string, readonly TranscriptCut[]> = new Map();
 const NO_REWOUND_UUIDS: ReadonlySet<string> = new Set();
+const NO_RUNNING_CALLS: ReadonlySet<string> = new Set();
 const NO_WORKFLOW_RUNS: readonly SessionWorkflowRun[] = [];
 
 /** Workflow runs are rare, so the card and its progress model load only when a transcript draws one. */
@@ -982,6 +987,7 @@ export const SessionChat = React.memo(function SessionChat({
 	queuedCallIds = EMPTY_QUEUED_IDS,
 	sessionLive = false,
 	turnInProgress = false,
+	runningToolUseIds = NO_RUNNING_CALLS,
 	archived = false,
 	onSendNow,
 	onFocusComposer,
@@ -1362,6 +1368,7 @@ export const SessionChat = React.memo(function SessionChat({
 																measurementKey={measurementKey}
 																measurementSource={measurementSource}
 																turnInProgress={turnInProgress}
+																runningToolUseIds={runningToolUseIds}
 																archived={archived}
 																rewindCuts={rewindCuts}
 																rewoundUuids={rewoundUuids}
@@ -3146,6 +3153,8 @@ interface SessionListEntry
 	 * reply's own transcript row, in place of the prompt's turn gap.
 	 */
 	opensReply: boolean;
+	/** A Focus work row, whose folded prose in-app Find passes over like any tool body. */
+	focusFold?: true;
 	element: React.ReactNode;
 }
 
@@ -3735,6 +3744,8 @@ function buildSessionListEntries(
 	verbose: boolean,
 	held: HeldAssistantFooter | null,
 	turnInProgress: boolean,
+	/** In the Focus view, the launching calls of background tasks still running; null in every other view. */
+	focusRunning: ReadonlySet<string> | null,
 	archived: boolean,
 	rewindMarkers:
 	{
@@ -4558,7 +4569,7 @@ function buildSessionListEntries(
 		return span !== undefined && next?.assistantSpan?.key === span.key ? (next.opensWithStatus ?? null) : null;
 	};
 	const finalRecordIndex = lines.at(-1)?.lineIndex ?? 0;
-	return entries.map(
+	const listed = entries.map(
 		({replyHead: _replyHead, prompt, leadsStatus, opensWithStatus: _opensWithStatus, ...entry}, index) =>
 		{
 			const followingStatus = leadsStatus === undefined ? null : precedesStatus(index);
@@ -4590,6 +4601,178 @@ function buildSessionListEntries(
 				),
 			};
 		},
+	);
+	if (focusRunning === null) return listed;
+	const turns = focusTurns(
+		lines,
+		renderProps.toolResultMap,
+		{
+			responding: turnInProgress,
+			runningToolUseIds: focusRunning,
+		},
+	);
+	// A tool run is known by its first call, since the notices it gathered may start the row.
+	const drawnLines = entries.map(
+		({replyHead, startRecordIndex}) => replyHead?.lineIndex ?? Math.ceil(startRecordIndex),
+	);
+	return withFocusFolds(listed, drawnLines, lines, turns);
+}
+
+/**
+ * The Focus view's rows: each finished turn's work collapses into one row where the work began, above the reply that
+ * closed it. `drawnLines` holds the line each entry stands for.
+ */
+function withFocusFolds(
+	entries: readonly SessionListEntry[],
+	drawnLines: readonly number[],
+	lines: readonly SessionLine[],
+	turns: readonly FocusTurn[],
+): SessionListEntry[]
+{
+	const turnByLine = new Map(
+		turns.flatMap((turn) =>
+			turn.folded.map((index) => [defined(lines[index], "a folded index is in range").lineIndex, turn] as const),
+		),
+	);
+	const turnOf = (index: number) => turnByLine.get(defined(drawnLines[index], "every entry stands for a line"));
+	const foldedEntries = new Map<FocusTurn, SessionListEntry[]>();
+	for (const [index, entry] of entries.entries())
+	{
+		const turn = turnOf(index);
+		if (turn !== undefined) foldedEntries.set(turn, [...(foldedEntries.get(turn) ?? []), entry]);
+	}
+	const rows = entries.flatMap((entry, index): SessionListEntry[] =>
+	{
+		const turn = turnOf(index);
+		if (turn === undefined) return [entry];
+		const folded = defined(foldedEntries.get(turn), "a folded entry was gathered under its turn");
+		if (folded[0] !== entry) return [];
+		const key = `focus-${entry.key}`;
+		return [
+			{
+				key,
+				startRecordIndex: entry.startRecordIndex,
+				endRecordIndex: entry.endRecordIndex,
+				isPrompt: false,
+				kind: "assistant_tool",
+				assistantSpan: entry.assistantSpan,
+				opensReply: entry.opensReply,
+				focusFold: true,
+				element: (
+					<FocusFoldRow
+						foldKey={key}
+						recordIndex={Math.ceil(entry.startRecordIndex)}
+						summary={defined(turn.summary, "a turn with folded work has a summary")}
+						arrivals={turn.arrivals}
+						entries={folded}
+						leading={entry.opensReply}
+					/>
+				),
+			},
+		];
+	});
+	// Each row takes the records folded away after it, so a jump to one lands on the row above it.
+	return rows.map((row, index) =>
+	{
+		const next = rows[index + 1];
+		return next === undefined
+			? row
+			:
+				{
+					...row,
+					endRecordIndex: Math.max(row.startRecordIndex, Math.ceil(next.startRecordIndex) - 1),
+				};
+	});
+}
+
+/** A finished turn's work in the Focus view: "Worked for 2m 13s · 1 failed", opening onto the rows it folded. */
+function FocusFoldRow({
+	foldKey,
+	recordIndex,
+	summary,
+	arrivals,
+	entries,
+	leading,
+}: {
+	foldKey: string;
+	recordIndex: number;
+	summary: NonNullable<FocusTurn["summary"]>;
+	arrivals: readonly FocusArrival[];
+	entries: readonly SessionListEntry[];
+	leading: boolean;
+})
+{
+	const [expanded, toggleExpanded] = useModeExpansion(foldKey);
+	const {rootRef} = useStepCollapseFocusReturn(expanded);
+	const restInk = useRestInk();
+	const ink = expanded
+		? "text-secondary"
+		: `${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary`;
+	return (
+		<div
+			data-record-index={recordIndex}
+			data-grouped-tool-row={arrivals.length === 0 ? "" : undefined}
+			className={`flex flex-col w-full gap-[var(--chat-item-gap)] ${TURN_GAP_CLASS}`}
+		>
+			<TurnHeading speaker="assistant" text="" />
+			<TurnStatusFrame leading={leading}>
+				<Collapsible.Root
+					ref={rootRef}
+					open={expanded}
+					onOpenChange={toggleExpanded}
+					data-tool-row=""
+					data-turn-status=""
+					data-focus-fold=""
+					data-find-omitted=""
+					className={TURN_STATUS_CLASS}
+				>
+					<Collapsible.Trigger
+						render={<button type="button" />}
+						data-cds-row=""
+						data-cds-row-toggle=""
+						className={`relative group/tool flex items-center ${TURN_STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
+					>
+						<span className={`inline-flex items-center min-w-0 ${ink}`}>
+							<CountedLine
+								segments={[
+									{
+										verb: summary.names,
+										rest: "",
+									},
+								]}
+								trailing={
+									summary.rest === ""
+										? null
+										:
+											{
+												rest: "",
+												outcomes: summary.rest,
+											}
+								}
+							/>
+						</span>
+						<span
+							className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_COMFORTABLE} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
+						>
+							<ChevronIcon expanded={expanded} size={12} />
+						</span>
+					</Collapsible.Trigger>
+					<Collapsible.Panel data-cds-row-panel="" className="flow-root">
+						<TurnStatusBodyPanel marked={false} leaving={false} cardClassName={TURN_STATUS_CELLS_CLASS}>
+							{entries.map((entry) => (
+								// The card's cells space the rows, so each drops the turn gap it carries in the feed.
+								<div key={entry.key} className="[--chat-turn-gap:0px]">
+									<AssistantSpanEntryContext.Provider value={entry}>
+										{entry.element}
+									</AssistantSpanEntryContext.Provider>
+								</div>
+							))}
+						</TurnStatusBodyPanel>
+					</Collapsible.Panel>
+				</Collapsible.Root>
+			</TurnStatusFrame>
+			{arrivals.length > 0 && <FocusArrivals arrivals={arrivals} />}
+		</div>
 	);
 }
 
@@ -4635,7 +4818,7 @@ function entrySearchText(
 	};
 	return (entry) =>
 	{
-		if (entry.kind === "marker") return "";
+		if (entry.kind === "marker" || entry.focusFold === true) return "";
 		const parts: string[] = [];
 		for (let index = Math.ceil(entry.startRecordIndex); index <= entry.endRecordIndex; index++)
 		{
@@ -5472,6 +5655,7 @@ function SessionLineList({
 	measurementKey,
 	measurementSource,
 	turnInProgress,
+	runningToolUseIds,
 	archived,
 	rewindCuts,
 	rewoundUuids,
@@ -5486,6 +5670,7 @@ function SessionLineList({
 	measurementKey: string;
 	measurementSource: object | undefined;
 	turnInProgress: boolean;
+	runningToolUseIds: ReadonlySet<string>;
 	archived: boolean;
 	rewindCuts: ReadonlyMap<string, readonly TranscriptCut[]>;
 	rewoundUuids: ReadonlySet<string>;
@@ -5494,7 +5679,8 @@ function SessionLineList({
 	onLastRowUnderPrompt: ((under: RowUnderPrompt | undefined) => void) | undefined;
 })
 {
-	const verbose = useContext(TranscriptModeContext) === "verbose";
+	const mode = useContext(TranscriptModeContext);
+	const verbose = mode === "verbose";
 	const [held, setHeld] = useState<HeldAssistantFooter | null>(null);
 	const [openCuts, setOpenCuts] = useState<ReadonlySet<string>>(() => new Set());
 	const rewind = useMemo(
@@ -5533,6 +5719,7 @@ function SessionLineList({
 					verbose,
 					verbose ? null : held,
 					turnInProgress,
+					mode === "focus" ? runningToolUseIds : null,
 					archived,
 					{
 						anchors: [...rewind.markersBefore.keys()].toSorted((a, b) => a - b),

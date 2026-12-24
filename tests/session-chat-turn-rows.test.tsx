@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import {cleanup, render} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
+import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
@@ -292,6 +293,190 @@ describe("SessionChat turn rows", () =>
 				perfRow: "assistant_text",
 			},
 		]);
+	});
+
+	it("keeps a finished turn's prompt and reply in Focus, its work folded under one row above what it left in git", () =>
+	{
+		vi.stubGlobal("innerHeight", 4000);
+		const at = (seconds: number) => new Date(Date.UTC(2030, 0, 1) + seconds * 1000).toISOString();
+		const assistant = (seconds: number, block: Record<string, unknown>) => (
+		{
+			type: "assistant",
+			uuid: `a-${seconds}`,
+			timestamp: at(seconds),
+			message:
+			{
+				role: "assistant",
+				content: [block],
+			},
+		});
+		const bash = (seconds: number, command: string, result: Record<string, unknown>, toolUseResult?: object) => [
+			assistant(
+				seconds,
+				{
+					type: "tool_use",
+					id: `toolu-${seconds}`,
+					name: "Bash",
+					input:
+					{
+						command,
+					},
+				},
+			),
+			{
+				type: "user",
+				uuid: `r-${seconds}`,
+				timestamp: at(seconds),
+				...(toolUseResult === undefined
+					? {}
+					:
+						{
+							toolUseResult,
+						}),
+				message:
+				{
+					role: "user",
+					content: [
+						{
+							type: "tool_result",
+							tool_use_id: `toolu-${seconds}`,
+							...result,
+						},
+					],
+				},
+			},
+		];
+		const {lines, toolResultMap} = processTranscript(
+			[
+				{
+					type: "user",
+					uuid: "u-focus",
+					timestamp: at(0),
+					message:
+					{
+						role: "user",
+						content: "Fabricated focus question",
+					},
+				},
+				...bash(
+					2,
+					"fabricated-broken",
+					{
+						content: "fabricated failure",
+						is_error: true,
+					},
+				),
+				assistant(
+					4,
+					{
+						type: "text",
+						text: "Fabricated narration",
+					},
+				),
+				...bash(
+					5,
+					"git commit",
+					{
+						content: "fabricated commit",
+					},
+					{
+						stdout: "",
+						stderr: "",
+						interrupted: false,
+						gitOperation:
+						{
+							commit:
+							{
+								sha: "a1b2c3d4e5f6",
+								kind: "committed",
+							},
+							pr:
+							{
+								number: 123,
+								action: "created",
+								url: "https://example.com/pull/123",
+							},
+						},
+					},
+				),
+				assistant(
+					133,
+					{
+						type: "text",
+						text: "Fabricated focus answer",
+					},
+				),
+			],
+			0,
+		);
+		const chat = (transcriptMode: TranscriptMode) => (
+			<SessionChat
+				sessionId="test-session"
+				lines={lines}
+				toolResultMap={toolResultMap}
+				transcriptMode={transcriptMode}
+				shouldScrollToEnd={false}
+			/>
+		);
+		const rows = () =>
+			screen.getAllByTestId("transcript-row").map((row) =>
+			{
+				const shown = row.cloneNode(true);
+				if (!(shown instanceof HTMLElement)) throw new Error("Expected a transcript row element.");
+				for (const hidden of shown.querySelectorAll(".sr-only, [data-message-actions]")) hidden.remove();
+				return shown.textContent.trim();
+			});
+		const {container, rerender} = render(chat("focus"));
+		const collapsed = rows();
+		const arrivals = container.querySelector("[data-focus-arrivals]");
+		const arrivalLink = screen.getByRole(
+			"link",
+			{
+				name: /#123/,
+			},
+		);
+		const foldButton = screen.getByRole(
+			"button",
+			{
+				name: /^Worked for 2m 13s/,
+			},
+		);
+		fireEvent.click(foldButton);
+		const expanded = rows();
+		rerender(chat("normal"));
+
+		expect(
+			{
+				collapsed,
+				arrivalClass: arrivals?.className,
+				arrivalHref: arrivalLink.getAttribute("href"),
+				expanded,
+				normal: rows(),
+			},
+		).toStrictEqual(
+			{
+				collapsed: [
+					"Fabricated focus question",
+					"Worked for 2m 13s · 1 failedCommitted a1b2c3dCreated PR #123",
+					"Fabricated focus answer",
+				],
+				arrivalClass:
+					"flex min-w-0 flex-col gap-xs text-body text-secondary empty:hidden -mt-2.5 -mb-0.5 ps-[var(--cds-assistant-message-text-inset,0px)]",
+				arrivalHref: "https://example.com/pull/123",
+				expanded: [
+					"Fabricated focus question",
+					"Worked for 2m 13s · 1 failedRunningfabricated-brokenFailedFabricated narration\nCreated PR#123Committed a1b2c3dCreated PR #123",
+					"Fabricated focus answer",
+				],
+				normal: [
+					"Fabricated focus question",
+					"Runningfabricated-brokenFailed",
+					"Fabricated narration",
+					"Created PR#123",
+					"Fabricated focus answer",
+				],
+			},
+		);
 	});
 
 	describe("ordinary prompt reply boundary", () =>

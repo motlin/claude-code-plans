@@ -46,6 +46,14 @@ export function clearJumpFlash(root: Element): void
 	for (const element of root.querySelectorAll(`.${HIGHLIGHT_CLASS}`)) element.classList.remove(HIGHLIGHT_CLASS);
 }
 
+/** The mounted transcript entry whose records include `recordIndex`. A Focus work row can fold hundreds of them. */
+function mountedEntryHolding(recordIndex: number): HTMLElement | undefined
+{
+	return Array.from(document.querySelectorAll<HTMLElement>("[data-perf-line][data-record-end-index]")).find(
+		({dataset}) => Number(dataset["perfLine"]) <= recordIndex && recordIndex <= Number(dataset["recordEndIndex"]),
+	);
+}
+
 /**
  * Scroll to the turn holding the record at `recordIndex` and flash it.
  *
@@ -56,8 +64,9 @@ export function clearJumpFlash(root: Element): void
  * record, bash output folds into the command above it, and tool_result records
  * render nothing at all -- so walk backwards a bounded distance to find the row
  * that swallowed it. A row whose transcript entry (`data-record-end-index`) ends
- * before the target did not swallow it, so the walk stops there and asks the
- * transcript to mount the target's entry instead. Returns false when nothing matched, which is also what a
+ * before the target did not swallow it, so the walk stops there. A mounted entry that
+ * holds the target from further back is flashed whole; otherwise the transcript is asked
+ * to mount the target's entry. Returns false when nothing matched, which is also what a
  * jump into a record the client has not paged in yet does, and is why the
  * caller must not treat false as "close enough".
  */
@@ -76,6 +85,9 @@ export function jumpToMessage(recordIndex: number): boolean
 		if (entryEnd !== undefined && Number(entryEnd) < recordIndex) break;
 		return flash(element);
 	}
+
+	const entry = mountedEntryHolding(recordIndex);
+	if (entry !== undefined) return flash(entry);
 
 	window.dispatchEvent(
 		new CustomEvent<number>(

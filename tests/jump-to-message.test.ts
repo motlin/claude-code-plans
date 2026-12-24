@@ -75,6 +75,29 @@ describe("jumpToMessage", () =>
 		expect(element.className).toBe("message-highlight");
 	});
 
+	it("lands on the mounted entry that folded the record away, however far back its row starts", () =>
+	{
+		const entry = document.createElement("div");
+		entry.scrollIntoView = vi.fn<Element["scrollIntoView"]>();
+		entry.dataset["perfLine"] = "10";
+		entry.dataset["recordEndIndex"] = "120";
+		document.body.appendChild(entry);
+
+		expect(
+			{
+				inside: jumpToMessage(100),
+				insideClass: entry.className,
+				beyond: jumpToMessage(121),
+			},
+		).toStrictEqual(
+			{
+				inside: true,
+				insideClass: "message-highlight",
+				beyond: false,
+			},
+		);
+	});
+
 	it("returns false when the nearest row is 51 preceding indices away", () =>
 	{
 		const {element, scrollIntoView} = addTurnRow(49);

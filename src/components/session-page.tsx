@@ -1037,6 +1037,7 @@ function SessionView({
 			),
 		[backgroundTasks],
 	);
+	const runningToolUseIds = useMemo(() => new Set(runningBackgroundLaunches.keys()), [runningBackgroundLaunches]);
 	useRegisterSubagentPane(
 		{
 			sessionId,
@@ -3555,6 +3556,9 @@ function SessionView({
 																													sessionSummaryState,
 																											},
 																										)}
+																										runningToolUseIds={
+																											runningToolUseIds
+																										}
 																										turnInProgress={
 																											workingMarkerState.status !==
 																											"idle"
