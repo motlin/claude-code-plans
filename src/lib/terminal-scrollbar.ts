@@ -22,6 +22,7 @@ export const TERMINAL_SCROLLBAR_SLIDER =
 } as const;
 
 const MINIMUM_SLIDER_PX = 20;
+const HIDE_AFTER_SCROLL_MS = 500;
 
 /** xterm's slider box within a lane `height` px tall; `viewportY` counts rows scrolled up from the bottom. */
 export function sliderMetrics({
@@ -63,7 +64,9 @@ function isGhosttyScrollbar(value: unknown): value is GhosttyScrollbar
 /**
  * Replaces an opened terminal's canvas scrollbar with a DOM lane shaped like xterm's, over the strip
  * `installTerminalFit` keeps free at the right of `element`, the terminal's positioned container. The lane keeps
- * its slider in step with the scrollback, and `globals.css` styles it. Returns the cleanup.
+ * its slider in step with the scrollback, and `globals.css` styles it. As in xterm, it shows while the pointer is
+ * over the terminal and briefly after a scroll, and dragging the slider or pressing the lane scrolls. Returns the
+ * cleanup.
  */
 export function installTerminalScrollbar(terminal: Terminal, element: HTMLElement): () => void
 {
@@ -89,25 +92,140 @@ export function installTerminalScrollbar(terminal: Terminal, element: HTMLElemen
 	lane.append(slider);
 	element.append(lane);
 
-	const update = (): void =>
+	let pointerOver = false;
+	let revealed = false;
+	let hideTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The slider as a drag found it, so the drag keeps its scale while output grows the scrollback. */
+	let drag:
+		|
+		  {
+				clientY: number;
+				sliderTop: number;
+				rowsPerPixel: number;
+		  }
+		| undefined;
+
+	const measure = ():
 	{
-		const {top, height} = sliderMetrics(
+		top: number;
+		height: number;
+		rowsPerPixel: number;
+	} =>
+	{
+		const scrollback = terminal.getScrollbackLength();
+		const height = element.clientHeight;
+		const metrics = sliderMetrics(
 			{
 				viewportY: terminal.viewportY,
-				scrollback: terminal.getScrollbackLength(),
+				scrollback,
 				rows: terminal.rows,
-				height: element.clientHeight,
+				height,
 			},
 		);
+		return {
+			...metrics,
+			rowsPerPixel: scrollback / (height - metrics.height),
+		};
+	};
+	const update = (): void =>
+	{
+		const {top, height} = measure();
 		slider.style.top = `${top}px`;
 		slider.style.height = `${height}px`;
+		const visible = revealed && terminal.getScrollbackLength() > 0;
+		lane.className = `scrollbar vertical ${visible ? "visible" : "invisible fade"}`;
 	};
+	const hide = (): void =>
+	{
+		if (pointerOver || drag) return;
+		revealed = false;
+		update();
+	};
+	const reveal = (): void =>
+	{
+		revealed = true;
+		update();
+		clearTimeout(hideTimer);
+		if (!pointerOver && !drag) hideTimer = setTimeout(hide, HIDE_AFTER_SCROLL_MS);
+	};
+	const scrollSliderTo = (top: number, rowsPerPixel: number): void =>
+	{
+		// scrollToLine counts rows up from the bottom, the slider down from the top.
+		terminal.scrollToLine(terminal.getScrollbackLength() - Math.round(top * rowsPerPixel));
+	};
+	const endDrag = (): void =>
+	{
+		if (!drag) return;
+		drag = undefined;
+		slider.classList.remove("active");
+		hide();
+	};
+
+	const listeners = new AbortController();
+	const {signal} = listeners;
+	element.addEventListener(
+		"mouseover",
+		() =>
+		{
+			pointerOver = true;
+			reveal();
+		},
+		{
+			signal,
+		},
+	);
+	element.addEventListener(
+		"mouseleave",
+		() =>
+		{
+			pointerOver = false;
+			hide();
+		},
+		{
+			signal,
+		},
+	);
+	lane.addEventListener("pointerdown", (event) =>
+	{
+		if (event.button !== 0) return;
+		// Also keeps the press's mouse events from the terminal, which would select text or report them to the app.
+		event.preventDefault();
+		if (event.target === lane)
+		{
+			const {height, rowsPerPixel} = measure();
+			scrollSliderTo(event.clientY - lane.getBoundingClientRect().top - height / 2, rowsPerPixel);
+		}
+		const {top, rowsPerPixel} = measure();
+		drag =
+		{
+			clientY: event.clientY,
+			sliderTop: top,
+			rowsPerPixel,
+		};
+		slider.classList.add("active");
+		lane.setPointerCapture(event.pointerId);
+		reveal();
+	});
+	lane.addEventListener("pointermove", (event) =>
+	{
+		if (drag) scrollSliderTo(drag.sliderTop + event.clientY - drag.clientY, drag.rowsPerPixel);
+	});
+	lane.addEventListener("pointerup", endDrag);
+	lane.addEventListener("pointercancel", endDrag);
+	// The terminal opens the link under a click.
+	lane.addEventListener("click", (event) =>
+	{
+		event.stopPropagation();
+	});
+
 	update();
 	// Output grows the scrollback without scrolling a terminal that is at the bottom, so renders count too.
-	const subscriptions = [terminal.onScroll(update), terminal.onResize(update), terminal.onRender(update)];
+	const subscriptions = [terminal.onScroll(reveal), terminal.onResize(update), terminal.onRender(update)];
 	return () =>
 	{
 		for (const subscription of subscriptions) subscription.dispose();
+		listeners.abort();
+		clearTimeout(hideTimer);
 		lane.remove();
 	};
 }

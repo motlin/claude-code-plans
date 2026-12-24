@@ -635,6 +635,166 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
+	it("shows the scrollbar lane under the pointer and for 500 ms after a scroll, and scrolls by dragging the slider or pressing the lane, like upstream", () =>
+	{
+		vi.useFakeTimers();
+		const element = document.createElement("div");
+		document.body.append(element);
+		Object.defineProperty(
+			element,
+			"clientHeight",
+			{
+				value: 400,
+			},
+		);
+		const captured: number[] = [];
+		Object.defineProperty(
+			HTMLElement.prototype,
+			"setPointerCapture",
+			{
+				configurable: true,
+				value: (pointerId: number) => captured.push(pointerId),
+			},
+		);
+		const nothing = () => (
+		{
+			dispose: () => undefined,
+		});
+		let scrollback = 0;
+		let scrolled = (): void => undefined;
+		const terminal =
+		{
+			viewportY: 0,
+			rows: 20,
+			getScrollbackLength: () => scrollback,
+			scrollToLine: (line: number) =>
+			{
+				terminal.viewportY = line;
+				scrolled();
+			},
+			onScroll: (listener: () => void) =>
+			{
+				scrolled = listener;
+				return nothing();
+			},
+			onResize: nothing,
+			onRender: nothing,
+		};
+		const removeScrollbar = installTerminalScrollbar(terminal as unknown as Terminal, element);
+		const lane = element.querySelector<HTMLElement>(".scrollbar")!;
+		const slider = lane.querySelector<HTMLElement>(".slider")!;
+		const mouse = (type: string): string =>
+		{
+			element.dispatchEvent(
+				new MouseEvent(
+					type,
+					{
+						bubbles: true,
+					},
+				),
+			);
+			return lane.className;
+		};
+		const pointer = (target: HTMLElement, type: string, clientY: number, button = 0) =>
+		{
+			const event = new PointerEvent(
+				type,
+				{
+					bubbles: true,
+					cancelable: true,
+					pointerId: 7,
+					button,
+					clientY,
+				},
+			);
+			target.dispatchEvent(event);
+			return [lane.className, slider.className, terminal.viewportY, event.defaultPrevented];
+		};
+		const after = (milliseconds: number): string =>
+		{
+			vi.advanceTimersByTime(milliseconds);
+			return lane.className;
+		};
+		const clicks = vi.fn<() => void>();
+		element.addEventListener("click", clicks);
+
+		const withoutScrollback = [mouse("mouseover"), mouse("mouseleave")];
+		scrollback = 760;
+		const hover = [mouse("mouseover"), after(5000), mouse("mouseleave")];
+		terminal.scrollToLine(100);
+		const scroll = [lane.className, after(400)];
+		terminal.scrollToLine(0);
+		scroll.push(after(499), after(1));
+		// The slider is 20px of the 400px lane, so each pixel is two rows. The pointer leaves in the middle of the drag.
+		mouse("mouseover");
+		const drag = [
+			pointer(slider, "pointerdown", 390, 2),
+			pointer(slider, "pointerdown", 390),
+			pointer(lane, "pointermove", 380),
+		];
+		mouse("mouseleave");
+		after(5000);
+		drag.push(
+			pointer(lane, "pointermove", 340),
+			pointer(lane, "pointerup", 340),
+			pointer(lane, "pointermove", 300),
+		);
+		// A press centres the slider on the pointer, then drags it.
+		mouse("mouseover");
+		const press = [
+			pointer(lane, "pointerdown", 100),
+			pointer(lane, "pointermove", 110),
+			pointer(lane, "pointercancel", 110),
+		];
+		lane.click();
+		mouse("mouseleave");
+		terminal.scrollToLine(0);
+		removeScrollbar();
+		const timersLeft = vi.getTimerCount();
+		mouse("mouseleave");
+		vi.useRealTimers();
+		Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+		element.remove();
+		const shown = "scrollbar vertical visible";
+		const hidden = "scrollbar vertical invisible fade";
+		expect(
+			{
+				withoutScrollback,
+				hover,
+				scroll,
+				drag,
+				press,
+				captured,
+				clicks: clicks.mock.calls,
+				timersLeft,
+				afterRemoval: lane.className,
+			},
+		).toStrictEqual(
+			{
+				withoutScrollback: [hidden, hidden],
+				hover: [shown, shown, hidden],
+				scroll: [shown, shown, shown, hidden],
+				drag: [
+					[shown, "slider", 0, false],
+					[shown, "slider active", 0, true],
+					[shown, "slider active", 20, false],
+					[shown, "slider active", 100, false],
+					[hidden, "slider", 100, false],
+					[hidden, "slider", 100, false],
+				],
+				press: [
+					[shown, "slider active", 580, true],
+					[shown, "slider active", 560, false],
+					[shown, "slider", 560, false],
+				],
+				captured: [7, 7],
+				clicks: [],
+				timersLeft: 0,
+				afterRemoval: shown,
+			},
+		);
+	});
+
 	it("reads a second same-size terminal's colours correctly in one wasm instance", async () =>
 	{
 		const ghostty = await Ghostty.load();
