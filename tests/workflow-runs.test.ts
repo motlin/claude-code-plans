@@ -1098,6 +1098,16 @@ describe("workflow schemas", () =>
 		).toBe(false);
 	});
 
+	it("accepts a launched journal event with inputSha256", () =>
+	{
+		const event =
+		{
+			type: "launched",
+			inputSha256: "0000000000000000000000000000000000000000000000000000000000000000",
+		};
+		expect(WorkflowJournalEventSchema.parse(event)).toStrictEqual(event);
+	});
+
 	it("accepts a result journal event with toolsUsed", () =>
 	{
 		const event =

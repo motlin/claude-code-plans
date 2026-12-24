@@ -744,6 +744,8 @@ export const UserRecordSchema = z
 			rowSource: RowSourceSchema.optional(),
 			permissionMode: z.string().optional(),
 			promptSource: PromptSourceSchema.optional(),
+			// Observed true alongside promptSource "suggestion_accepted", which already says the same.
+			acceptedSuggestion: z.boolean().optional(),
 			queuePriority: z.literal("later").optional(),
 			imagePasteIds: z.array(z.union([z.string(), z.number()])).optional(),
 			isMeta: z.boolean().optional(),
@@ -837,6 +839,8 @@ export const UserRecordSchema = z
 						// Validated-only with `messages` above (decided 2026-11-28): they only say whose (empty) list it was.
 						session: z.string().optional(),
 						link: z.string().optional(),
+						// Observed true: only automated notifications were marked read.
+						onlyAutomated: z.boolean().optional(),
 					},
 				)
 				.strict()
@@ -2174,6 +2178,8 @@ const InstructionsAttachmentPayload = z
 			removed: z.array(z.string()).optional(),
 			// Observed true: the attachment rendered beside tool results rather than as its own turn.
 			besideToolResults: z.boolean().optional(),
+			// Observed true with reason "hooks_invalidate": the instructions were re-sent unchanged in content.
+			sendAgain: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -2356,6 +2362,8 @@ const CriticalSystemReminderAttachmentPayload = z
 			// Reminder-wording flags, observed only true.
 			finishedAgents: z.boolean().optional(),
 			onlyAsSystemMessage: z.boolean().optional(),
+			// The "one of your commands was slow" reminder.
+			slowTurn: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -4164,6 +4172,8 @@ export const SessionRegistryFileSchema = z
 			bridgeSessionId: z.string().nullable().optional(),
 			/** `null` until the session has answered whether it asks for converted skills. */
 			asksForConvertedSkills: z.boolean().nullable().optional(),
+			/** Epoch ms the user last submitted a prompt in the session. */
+			promptedAt: z.number().optional(),
 		},
 	)
 	.strict();

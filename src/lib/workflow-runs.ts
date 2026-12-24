@@ -88,6 +88,8 @@ export const WorkflowJournalEventSchema = z.discriminatedUnion("type", [
 	z.strictObject(
 		{
 			type: z.literal("launched"),
+			/** Hex SHA-256 of the workflow's input, written by newer CLIs. */
+			inputSha256: z.string().optional(),
 		},
 	),
 	z.strictObject(

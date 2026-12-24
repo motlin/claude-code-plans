@@ -2034,6 +2034,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 				content: "hello",
 			},
 			promptSource: "suggestion_accepted",
+			acceptedSuggestion: true,
 			turnOrigin: "scheduled",
 			turnPosition:
 			{
@@ -2489,6 +2490,7 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 					changed: true,
 					reason: "session_start",
 					removed: ["/Users/test/project/AGENTS.md"],
+					sendAgain: true,
 				},
 			),
 			attachmentRecord(
@@ -2973,6 +2975,8 @@ describe("JsonlRecordSchema observed 2026-09 transcript fields", () =>
 				{
 					type: "critical_system_reminder",
 					content: "<remote-control-device-report/>",
+					onlyAsSystemMessage: true,
+					slowTurn: true,
 				},
 			),
 			attachmentRecord(
@@ -4130,6 +4134,13 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 				},
 				sandboxed: false,
 				toolResultScreened: false,
+				notificationsRead:
+				{
+					session: "00000000-0000-4000-8000-000000000001",
+					link: "session_test",
+					onlyAutomated: true,
+					messages: [],
+				},
 				permissionDecision:
 				{
 					decision: "accept",
@@ -5485,6 +5496,7 @@ describe("SessionRegistryFileSchema", () =>
 			updatedAt: 1790602944268,
 			statusUpdatedAt: 1790602944268,
 			bridgeSessionId: null,
+			promptedAt: 1790602944268,
 		};
 
 		expect(SessionRegistryFileSchema.parse(entry)).toStrictEqual(entry);
