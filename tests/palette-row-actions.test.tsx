@@ -2593,7 +2593,17 @@ describe("palette row actions card", () =>
 	{
 		const {dialog, input} = await openTabCard(
 			"Artifacts",
-			seedArtifacts(artifact("art-1", "Quarterly report"), artifact("art-2", "Release deck")),
+			seedArtifacts(
+				artifact("art-1", "Quarterly report"),
+				// Older, so the first row, whose card opens, is the one the search drops.
+				artifact(
+					"art-2",
+					"Release deck",
+					{
+						lastPublishedAt: Date.now() - 60_000,
+					},
+				),
+			),
 		);
 
 		fireEvent.change(
