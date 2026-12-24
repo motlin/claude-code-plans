@@ -1,17 +1,6 @@
-import {QueryClientContext} from "@tanstack/react-query";
-import
-{
-	cloneElement,
-	type CSSProperties,
-	type MouseEvent,
-	type ReactElement,
-	type SyntheticEvent,
-	useContext,
-	useRef,
-	useState,
-} from "react";
+import {cloneElement, type CSSProperties, type MouseEvent, type ReactElement, type SyntheticEvent} from "react";
 
-import {isFileRefGone} from "../lib/api/file-refs";
+import {usePathGoneCheck} from "../hooks/use-path-gone-check";
 import {attachContext} from "../lib/context-attach";
 import {useFileRefsCwd} from "./file-refs-context";
 import {FileActionsMenuItems} from "./files/file-actions-menu";
@@ -233,9 +222,8 @@ export interface ImageContextMenuProps
 export function ImageContextMenu({src, fileName, path, sessionId, disabled = false, children}: ImageContextMenuProps)
 {
 	const cwd = useFileRefsCwd();
-	const queryClient = useContext(QueryClientContext);
-	const [gone, setGone] = useState(false);
-	const goneCheck = useRef<Promise<boolean> | null>(null);
+	// Upstream `U` with reveal "checked": recheck the path as the menu opens.
+	const {gone, onOpenChange} = usePathGoneCheck(path);
 	const childOnContextMenu = children.props.onContextMenu;
 	const trigger = cloneElement(
 		children,
@@ -254,21 +242,7 @@ export function ImageContextMenu({src, fileName, path, sessionId, disabled = fal
 		},
 	);
 	return (
-		<ContextMenu
-			disabled={disabled}
-			onOpenChange={(open) =>
-			{
-				// Upstream `U` with reveal "checked": recheck the path as the menu opens.
-				if (!open || path === undefined || queryClient === undefined) return;
-				setGone(false);
-				const check = isFileRefGone(queryClient, path);
-				goneCheck.current = check;
-				void check.then((isGone) =>
-				{
-					if (goneCheck.current === check) setGone(isGone);
-				});
-			}}
-		>
+		<ContextMenu disabled={disabled} onOpenChange={onOpenChange}>
 			<ContextMenuTrigger render={trigger} />
 			<MenuContent
 				popupProps={

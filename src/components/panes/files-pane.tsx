@@ -1233,6 +1233,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 								sessionId={sessionId}
 								onOpenFile={openFile}
 								onAttachContext={attachToChat}
+								onRevealInTree={sessionId === undefined ? undefined : revealInTree}
 								onEditStart={() =>
 								{
 									dispatchTabs(

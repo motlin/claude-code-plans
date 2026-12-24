@@ -641,6 +641,18 @@ describe("Files pane header", () =>
 				downloads: 1,
 			},
 		);
+
+		// A folder segment's menu filters the tree to that folder.
+		fireEvent.contextMenu(segments[1] ?? document.body);
+		fireEvent.click(
+			await screen.findByRole(
+				"menuitem",
+				{
+					name: "Show in file tree",
+				},
+			),
+		);
+		expect(within(filesPane()).getByLabelText<HTMLInputElement>("Filter files").value).toBe("src/lib/");
 	});
 
 	it("sets the pane title as upstream's name-step toolbar title (Hn titleTakesNameStep, file)", () =>

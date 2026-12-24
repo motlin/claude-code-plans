@@ -78,7 +78,7 @@ export function CopySubmenu({path, cwd, absolutePath = true, relativePath}: Copy
 	);
 }
 
-type FileActionsSurface = "transcript" | "composer" | "attachment" | "file_browser";
+type FileActionsSurface = "transcript" | "composer" | "attachment" | "file_browser" | "file_breadcrumb";
 
 interface FileActionsMenuItemsProps
 {
@@ -93,6 +93,8 @@ interface FileActionsMenuItemsProps
 	attach?: boolean;
 	/** Lead with a separator, for rows rendered above the block. */
 	separatorBefore?: boolean;
+	/** False hides Open in ▸ and Show in Finder. */
+	openIn?: boolean;
 	/** The file is gone: hide Open in ▸ and Show in Finder. */
 	gone?: boolean;
 	onAttachContext?: AttachContextHandler | undefined;
@@ -172,6 +174,7 @@ export function FileActionsMenuItems({
 	surface,
 	attach = true,
 	separatorBefore = false,
+	openIn = true,
 	gone = false,
 	onAttachContext,
 	onOpenInFilesPane,
@@ -202,7 +205,7 @@ export function FileActionsMenuItems({
 				</MenuItem>
 			)}
 			<CopySubmenu path={path} cwd={cwd} />
-			{!gone && (
+			{openIn && !gone && (
 				<>
 					<MenuSeparator />
 					<OpenInSubmenu

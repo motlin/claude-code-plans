@@ -94,6 +94,8 @@ export interface FileViewProps
 	onOpenFile?: BreadcrumbFolder["onOpenFile"] | undefined;
 	/** Sends an "Attach as context" snippet to the chat input; without it the viewer offers none. */
 	onAttachContext?: AttachContextHandler | undefined;
+	/** Shows a file, or a folder with a trailing slash, in the Files tree; without it the header path offers none. */
+	onRevealInTree?: ((path: string) => void) | undefined;
 	/** Starting an edit of a plan or memory; the Files pane pins the tab. */
 	onEditStart?: (() => void) | undefined;
 	/** Whether the file has unsaved edits, for the pane's leave-tab guard. */
@@ -560,6 +562,7 @@ export function FileView({
 	sessionId,
 	onOpenFile,
 	onAttachContext,
+	onRevealInTree,
 	onEditStart,
 	onDirtyChange,
 	headerSlots,
@@ -929,6 +932,12 @@ export function FileView({
 								shownPath={displayPath(path, cwd)}
 								sessionId={sessionId}
 								onOpenFile={onOpenFile}
+								menuActions={
+								{
+									cwd,
+									onAttachContext,
+									onRevealInTree,
+								}}
 							/>,
 							headerSlots.lead,
 						)}

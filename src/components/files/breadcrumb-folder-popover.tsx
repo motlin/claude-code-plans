@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState} from "react";
+import {type ComponentProps, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState} from "react";
 
 import {type SessionFilesEntry, sessionFilesQueryOptions} from "../../lib/api/session-files";
 import {FileTypeIcon} from "../file-type-icon";
@@ -253,21 +253,20 @@ function FolderListing({folder}: {folder: BreadcrumbFolder})
  * Upstream's breadcrumb segment (`bv`): a button whose popover, "Files in {folder}", lists the segment's folder as a
  * compact tree. Its tooltip shows the segment's full path while the popover is closed. ArrowDown opens the popover and
  * ArrowLeft/ArrowRight move to the neighbouring segment; past either end the key is the row toolbar's, which also keeps
- * the row's one tab stop.
+ * the row's one tab stop. Other props, such as a context menu's, go to the button.
  */
 export function BreadcrumbFolderPopover({
 	folder,
 	segmentPath,
 	spoken,
-	className,
 	children,
-}: {
+	...triggerProps
+}: Omit<ComponentProps<typeof PopoverTrigger>, "onKeyDown"> &
+{
 	folder: BreadcrumbFolder;
 	segmentPath: string;
 	/** The accessible name when the visible label is only "…". */
 	spoken: string | undefined;
-	className: string;
-	children: ReactNode;
 })
 {
 	const [open, setOpen] = useState(false);
@@ -294,12 +293,12 @@ export function BreadcrumbFolderPopover({
 		<PopoverRoot open={open} onOpenChange={setOpen}>
 			<Tooltip content={segmentPath} triggerIsChild describeAnchor={false} suppressAfterPopup>
 				<PopoverTrigger
+					{...triggerProps}
 					type="button"
 					data-breadcrumb-segment=""
 					aria-label={spoken}
 					aria-description={segmentPath}
 					onKeyDown={onKeyDown}
-					className={className}
 				>
 					{children}
 				</PopoverTrigger>

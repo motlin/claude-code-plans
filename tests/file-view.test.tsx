@@ -59,6 +59,8 @@ type FakeResponse =
 };
 
 type OnOpenFile = NonNullable<Parameters<typeof FileView>[0]["onOpenFile"]>;
+type OnAttachContext = NonNullable<Parameters<typeof FileView>[0]["onAttachContext"]>;
+type OnRevealInTree = NonNullable<Parameters<typeof FileView>[0]["onRevealInTree"]>;
 
 /** The options of an open from rendered markdown. */
 const PREVIEW =
@@ -599,14 +601,20 @@ describe("breadcrumb", () =>
 
 describe("header slots", () =>
 {
+	const menuLabels = () =>
+		screen.queryAllByRole("menuitem").map((item) => item.firstElementChild?.textContent ?? item.textContent);
+
 	it("draws a path outside the cwd from its root, and nothing in the buttons slot for a missing file", async () =>
 	{
 		const lead = document.body.appendChild(document.createElement("span"));
 		const actions = document.body.appendChild(document.createElement("span"));
+		existingPaths.add("/home/alice");
 		const {unmount} = renderView(
 			{
 				path: "/home/alice/missing.ts",
 				cwd: "/home/alice/project",
+				onAttachContext: vi.fn<OnAttachContext>(),
+				onRevealInTree: vi.fn<OnRevealInTree>(),
 				headerSlots:
 				{
 					lead,
@@ -632,6 +640,13 @@ describe("header slots", () =>
 				buttons: 0,
 			},
 		);
+
+		// A folder outside the working directory has no editor, Finder or tree row to go to.
+		fireEvent.contextMenu(within(lead).getByText("alice"));
+		await waitFor(() =>
+		{
+			expect(menuLabels()).toStrictEqual(["Attach as context", "Copy"]);
+		});
 		unmount();
 		lead.remove();
 		actions.remove();
@@ -643,13 +658,18 @@ describe("header slots", () =>
 		textFile("/repo/src/lib/a.ts", "export const a = 1;");
 		folderListing("src/lib", ["nested/", "a.ts", "b.ts"]);
 		folderListing("src/lib/nested", ["c.ts"]);
+		existingPaths.add("/repo/src/lib");
 		const onOpenFile = vi.fn<OnOpenFile>();
+		const onAttachContext = vi.fn<OnAttachContext>();
+		const onRevealInTree = vi.fn<OnRevealInTree>();
 		const {unmount} = renderView(
 			{
 				path: "/repo/src/lib/a.ts",
 				cwd: "/repo",
 				sessionId: "alice",
 				onOpenFile,
+				onAttachContext,
+				onRevealInTree,
 				headerSlots:
 				{
 					lead,
@@ -836,6 +856,68 @@ describe("header slots", () =>
 				},
 			],
 		]);
+
+		// A right-click opens the segment's file actions; a file that is gone offers only what needs no file.
+		const clickMenuItem = async (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name,
+					},
+				),
+			);
+			await waitFor(() =>
+			{
+				expect(screen.queryByRole("menu")).toBeNull();
+			});
+		};
+		fireEvent.contextMenu(segment("lib"));
+		await screen.findByRole("menu");
+		const folderMenu = menuLabels();
+		const popoverWithMenu = screen.queryByRole("dialog");
+		await clickMenuItem("Show in file tree");
+		fireEvent.contextMenu(segment("lib"));
+		await screen.findByRole("menu");
+		await clickMenuItem("Attach as context");
+		fireEvent.contextMenu(segment("a.ts"));
+		await waitFor(() =>
+		{
+			expect(menuLabels()).toStrictEqual(["Attach as context", "Copy"]);
+		});
+		await clickMenuItem("Attach as context");
+		existingPaths.add("/repo/src/lib/a.ts");
+		fireEvent.contextMenu(segment("a.ts"));
+		await clickMenuItem("Show in file tree");
+		expect(
+			{
+				folderMenu,
+				popoverWithMenu,
+				revealed: onRevealInTree.mock.calls,
+				attached: onAttachContext.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				folderMenu: ["Attach as context", "Copy", "Open in", "Show in Finder", "Show in file tree"],
+				popoverWithMenu: null,
+				revealed: [["/repo/src/lib/"], ["/repo/src/lib/a.ts"]],
+				attached: [
+					[
+						{
+							kind: "file",
+							path: "src/lib/",
+						},
+					],
+					[
+						{
+							kind: "file",
+							path: "src/lib/a.ts",
+						},
+					],
+				],
+			},
+		);
 
 		responses.set(
 			"/api/sessions/alice/files?dir=src",

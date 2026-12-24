@@ -3,6 +3,7 @@ import {flushSync} from "react-dom";
 
 import {type BreadcrumbCut, cutBreadcrumb} from "./breadcrumb-cut";
 import {type BreadcrumbFolder, BreadcrumbFolderPopover} from "./breadcrumb-folder-popover";
+import {type BreadcrumbMenuActions, BreadcrumbSegmentMenu} from "./breadcrumb-segment-menu";
 
 const SEGMENT_CLASS =
 	"rounded-sm px-0.75 bg-transparent border-0 text-start cursor-default focus-visible:outline-hidden focus-visible:shadow-focus hover:bg-fill-ghost-hover aria-expanded:bg-fill-ghost-selected";
@@ -136,7 +137,7 @@ function segmentContent({label, spoken, isFile, folder}: Segment): ReactNode
 /**
  * Upstream's Files pane path (`h1`/`hu`): one segment per folder and one for the file. A segment inside the listable
  * working directory is a button opening its folder's popover (the file's own folder for the file); any other is plain
- * text. The visible row is absolutely positioned, so the invisible ruler under it, which holds no text nodes, sizes
+ * text. Either kind opens the path's file actions on a right-click. The visible row is absolutely positioned, so the invisible ruler under it, which holds no text nodes, sizes
  * the box and measures each segment. A path wider than the row loses its middle folders to one "…" segment.
  */
 export function PathBreadcrumb({
@@ -144,6 +145,7 @@ export function PathBreadcrumb({
 	shownPath,
 	sessionId,
 	onOpenFile,
+	menuActions,
 }: {
 	path: string;
 	/** Relative to the session's working directory, or absolute outside it. */
@@ -151,6 +153,7 @@ export function PathBreadcrumb({
 	/** The session whose working directory lists the folders. */
 	sessionId: string | undefined;
 	onOpenFile: BreadcrumbFolder["onOpenFile"] | undefined;
+	menuActions: BreadcrumbMenuActions;
 })
 {
 	const absolute = shownPath.startsWith("/");
@@ -212,20 +215,26 @@ export function PathBreadcrumb({
 						const content = segmentContent(segment);
 						return (
 							<Fragment key={`${segment.path}:${segment.label}`}>
-								{segment.folder === null ? (
-									<span title={segment.describedPath} className={`px-0.75 ${seatClass}`}>
-										{content}
-									</span>
-								) : (
-									<BreadcrumbFolderPopover
-										folder={segment.folder}
-										segmentPath={segment.describedPath}
-										spoken={segment.spoken}
-										className={`${SEGMENT_CLASS} ${seatClass}`}
-									>
-										{content}
-									</BreadcrumbFolderPopover>
-								)}
+								<BreadcrumbSegmentMenu
+									path={segment.path}
+									isDirectory={!segment.isFile}
+									actions={menuActions}
+								>
+									{segment.folder === null ? (
+										<span title={segment.describedPath} className={`px-0.75 ${seatClass}`}>
+											{content}
+										</span>
+									) : (
+										<BreadcrumbFolderPopover
+											folder={segment.folder}
+											segmentPath={segment.describedPath}
+											spoken={segment.spoken}
+											className={`${SEGMENT_CLASS} ${seatClass}`}
+										>
+											{content}
+										</BreadcrumbFolderPopover>
+									)}
+								</BreadcrumbSegmentMenu>
 								{!segment.isFile && (
 									<span aria-hidden="true" className="shrink-0 text-secondary">
 										/
