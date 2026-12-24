@@ -10,7 +10,15 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
 import type {PaneKind} from "../src/lib/pane-layout";
-import {overflowWindow, pickTab, showSidePanel} from "../src/lib/side-panel-tabs";
+import
+{
+	flattenStrip,
+	overflowWindow,
+	paneOfStripId,
+	type PanePages,
+	pickTab,
+	showSidePanel,
+} from "../src/lib/side-panel-tabs";
 import {installLocalStorage} from "./fake-storage";
 
 class FakeObserver
@@ -216,6 +224,88 @@ describe("side panel tabs", () =>
 					tabs: ["files"],
 					active: "files",
 					hidden: false,
+				},
+			},
+		);
+	});
+
+	it("puts a paged pane's pages in its place, after its own tab while no page is active", () =>
+	{
+		const tabs = [
+			{
+				id: "/r/a.ts",
+				label: "a.ts",
+			},
+			{
+				id: "/r/b.ts",
+				label: "b.ts",
+			},
+		];
+		const flatten = (pages: Omit<PanePages, "tabs"> & Partial<PanePages>) =>
+			flattenStrip(
+				["files", "changes", "launcher"],
+				{
+					files:
+					{
+						tabs,
+						...pages,
+					},
+				},
+			);
+
+		expect(
+			{
+				pageActive: flatten(
+					{
+						activeId: "/r/a.ts",
+						showPaneTab: false,
+					},
+				),
+				noPageActive: flatten(
+					{
+						activeId: null,
+						showPaneTab: false,
+					},
+				),
+				paneTabShown: flatten(
+					{
+						activeId: "/r/a.ts",
+						showPaneTab: true,
+					},
+				),
+				noPages: flatten(
+					{
+						tabs: [],
+						activeId: null,
+						showPaneTab: false,
+					},
+				),
+				unregistered: flattenStrip(["files", "changes"], {}),
+				terminalPage: paneOfStripId("term:3"),
+				sideChatPage: paneOfStripId("chat:side-chat:abc"),
+				paneTab: paneOfStripId("changes"),
+			},
+		).toStrictEqual(
+			{
+				pageActive: ["file:/r/a.ts", "file:/r/b.ts", "changes", "launcher"],
+				noPageActive: ["files", "file:/r/a.ts", "file:/r/b.ts", "changes", "launcher"],
+				paneTabShown: ["files", "file:/r/a.ts", "file:/r/b.ts", "changes", "launcher"],
+				noPages: ["files", "changes", "launcher"],
+				unregistered: ["files", "changes"],
+				terminalPage:
+				{
+					pane: "terminal",
+					page: "3",
+				},
+				sideChatPage:
+				{
+					pane: "side-chat",
+					page: "side-chat:abc",
+				},
+				paneTab:
+				{
+					pane: "changes",
+					page: null,
 				},
 			},
 		);

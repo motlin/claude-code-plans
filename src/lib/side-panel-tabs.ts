@@ -1,6 +1,6 @@
 import type {z} from "zod";
 
-import type {PaneKind, SidePanelTabsSchema} from "./pane-layout";
+import {type PaneKind, PaneKindSchema, type SidePanelTabsSchema} from "./pane-layout";
 
 /**
  * Upstream bcb2865eb1's side panel group: one tile whose strip holds pane tabs. `active` names the shown tab, or
@@ -93,6 +93,65 @@ export function showSidePanel(side: SidePanelTabs | null): SidePanelTabs
 				hidden: false,
 			}
 		: emptySidePanel();
+}
+
+/** The panes whose own tabs join the strip, and what their pages' strip ids start with (upstream's `It`). */
+const PANE_PAGE_PREFIX: Partial<Record<PaneKind, string>> =
+{
+	files: "file:",
+	terminal: "term:",
+	"side-chat": "chat:",
+};
+
+/** The tabs a paged pane publishes to the strip, in the pane's own order. */
+export interface PanePages
+{
+	tabs: ReadonlyArray<
+	{
+		id: string;
+		label: string;
+	}>;
+	activeId: string | null;
+	/** Keeps the pane's own tab ahead of its pages while one of them is active. */
+	showPaneTab: boolean;
+}
+
+/**
+ * The strip's ids with each paged pane's pages in the pane's place (upstream `Mg`, cd96f2f13). The pane's own tab
+ * goes first while no page is active or the pane asks for it, else only the pages show.
+ */
+export function flattenStrip(stripIds: readonly PaneKind[], pages: Partial<Record<PaneKind, PanePages>>): string[]
+{
+	return stripIds.flatMap((kind) =>
+	{
+		const prefix = PANE_PAGE_PREFIX[kind];
+		const paged = pages[kind];
+		if (prefix === undefined || paged === undefined || paged.tabs.length === 0) return [kind];
+		const ids = paged.tabs.map((tab) => `${prefix}${tab.id}`);
+		return paged.activeId === null || paged.showPaneTab ? [kind, ...ids] : ids;
+	});
+}
+
+/** The pane a strip id belongs to, and the page it names there; a pane's own tab names none. */
+export function paneOfStripId(id: string):
+{
+	pane: PaneKind;
+	page: string | null;
+}
+{
+	for (const pane of PaneKindSchema.options)
+	{
+		const prefix = PANE_PAGE_PREFIX[pane];
+		if (prefix !== undefined && id.startsWith(prefix))
+			return {
+				pane,
+				page: id.slice(prefix.length),
+			};
+	}
+	return {
+		pane: PaneKindSchema.parse(id),
+		page: null,
+	};
 }
 
 /**
