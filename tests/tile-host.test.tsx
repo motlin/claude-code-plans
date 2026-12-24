@@ -94,6 +94,24 @@ function renderHost(sessionId: string, onExpandWithoutPane = vi.fn<() => void>()
 	);
 }
 
+/** The expanded pane's toggle, upstream's c510245c9 face. */
+function showSessionToggleState()
+{
+	const button = screen.getByRole(
+		"button",
+		{
+			name: "Show session",
+		},
+	);
+	return {
+		label: button.getAttribute("aria-label"),
+		text: button.textContent.trim(),
+		keyshortcuts: button.getAttribute("aria-keyshortcuts"),
+		haspopup: button.getAttribute("aria-haspopup"),
+		iconFirst: button.firstChild === button.querySelector("[data-cds=Icon]"),
+	};
+}
+
 function openTestPane()
 {
 	fireEvent.click(
@@ -1174,7 +1192,7 @@ describe("TileHost", () =>
 				screen.queryByRole(
 					"button",
 					{
-						name: "Collapse",
+						name: "Show session",
 					},
 				) !== null,
 		};
@@ -1195,7 +1213,7 @@ describe("TileHost", () =>
 				screen.queryByRole(
 					"button",
 					{
-						name: "Collapse",
+						name: "Show session",
 					},
 				) !== null,
 		};
@@ -1268,16 +1286,28 @@ describe("TileHost", () =>
 			},
 		);
 		const haspopup = expand.getAttribute("aria-haspopup");
+		const keyshortcuts = expand.getAttribute("aria-keyshortcuts");
 		fireEvent.click(expand);
 
 		expect(
 			{
 				haspopup,
+				keyshortcuts,
+				toggle: showSessionToggleState(),
 				...expandedSlotState(),
 			},
 		).toStrictEqual(
 			{
 				haspopup: "dialog",
+				keyshortcuts: "Shift+Meta+\\",
+				toggle:
+				{
+					label: "Show session",
+					text: "Show session",
+					keyshortcuts: null,
+					haspopup: "dialog",
+					iconFirst: true,
+				},
 				fixed: false,
 				inset9: false,
 				z40: false,
@@ -1368,7 +1398,7 @@ describe("TileHost", () =>
 			files: document.querySelector<HTMLElement>("[data-tile-slot=files]")?.style.flex,
 			stack: hiddenColumn?.parentElement?.style.flex,
 		});
-		const toggle = (name: "Expand" | "Collapse") =>
+		const toggle = (name: "Expand" | "Show session") =>
 			fireEvent.click(
 				within(
 					screen.getByRole(
@@ -1392,7 +1422,7 @@ describe("TileHost", () =>
 			hidden: hiddenFlex(),
 			slot: expandedSlotState(),
 		};
-		toggle("Collapse");
+		toggle("Show session");
 		const collapsed = hiddenFlex();
 		unregisterFiles();
 		unregisterTasks();
@@ -1540,7 +1570,7 @@ describe("TileHost", () =>
 		reader.scrollTop = 300;
 		reader.scrollLeft = 100;
 
-		for (const toggle of ["Expand", "Collapse", "Expand", "Collapse"])
+		for (const toggle of ["Expand", "Show session", "Expand", "Show session"])
 		{
 			fireEvent.click(
 				screen.getByRole(
@@ -1631,7 +1661,7 @@ describe("TileHost", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -1724,7 +1754,7 @@ describe("TileHost", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -2292,17 +2322,17 @@ describe("TileHost", () =>
 				},
 				keyboard:
 				{
-					expanded: "pane:Collapse",
+					expanded: "pane:Show session",
 					collapsed: "chat:Prompt",
 				},
 				pointerCancels:
 				{
-					expanded: "pane:Collapse",
+					expanded: "pane:Show session",
 					collapsed: "pane:Expand",
 				},
 				typingCancels:
 				{
-					expanded: "pane:Collapse",
+					expanded: "pane:Show session",
 					collapsed: "pane:Expand",
 				},
 			},
@@ -2498,7 +2528,7 @@ describe("TileHost", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -2739,7 +2769,7 @@ describe("TileHost", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -4153,11 +4183,20 @@ describe("TileHost on a phone", () =>
 				separators: [],
 			},
 		);
+		expect(showSessionToggleState()).toStrictEqual(
+			{
+				label: "Show session",
+				text: "",
+				keyshortcuts: "Shift+Meta+\\",
+				haspopup: "dialog",
+				iconFirst: true,
+			},
+		);
 		fireEvent.click(
 			within(pane).getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -4610,7 +4649,7 @@ describe("TileHost corner handle", () =>
 			within(files).getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -4667,7 +4706,7 @@ describe("TileHost corner handle", () =>
 			within(tasksAgain).getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -5643,7 +5682,7 @@ describe("TileHost persistent content hosts (upstream c9bc99274 data-tile-host /
 			within(changes).getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -6336,7 +6375,7 @@ describe("TileHost wide title row (upstream shared-20 pv7 / xk Fp, cc43287c9 tFe
 				inert: row?.hasAttribute("inert"),
 			};
 		};
-		const toggle = (name: "Expand" | "Collapse") =>
+		const toggle = (name: "Expand" | "Show session") =>
 		{
 			fireEvent.click(
 				within(
@@ -6358,7 +6397,7 @@ describe("TileHost wide title row (upstream shared-20 pv7 / xk Fp, cc43287c9 tFe
 		expect(
 			{
 				expanded: toggle("Expand"),
-				collapsed: toggle("Collapse"),
+				collapsed: toggle("Show session"),
 			},
 		).toStrictEqual(
 			{

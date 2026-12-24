@@ -19,7 +19,7 @@ import {Icon, type IconName} from "../ui/icon";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../ui/popover";
 import {Shortcut} from "../ui/shortcut";
 import {Tooltip} from "../ui/tooltip";
-import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
+import {PANE_HEADER_ICON_BUTTON_CLASS, PANE_HEADER_TEXT_BUTTON_CLASS} from "./pane-classes";
 
 /** Upstream `Ot`: a non-mouse press held this long opens the popover. */
 const PANE_LAYOUT_LONG_PRESS_MS = 500;
@@ -202,6 +202,8 @@ function LayoutSection({label, children}: {label: string; children: ReactNode})
 export interface PaneLayoutPopoverProps
 {
 	isExpanded: boolean;
+	/** A phone keeps the expanded toggle icon-only. */
+	phone: boolean;
 	/** The ⇧⌘\\ chord in tooltip form and in `aria-keyshortcuts` form. */
 	shortcut: string;
 	ariaKeyShortcuts: string;
@@ -219,6 +221,7 @@ export interface PaneLayoutPopoverProps
  */
 export function PaneLayoutPopover({
 	isExpanded,
+	phone,
 	shortcut,
 	ariaKeyShortcuts,
 	triggerRef,
@@ -257,7 +260,9 @@ export function PaneLayoutPopover({
 		y: number;
 		timer: number;
 	} | null>(null);
-	const label = isExpanded ? "Collapse" : "Expand";
+	const label = isExpanded ? "Show session" : "Expand";
+	/** Upstream `c510245c9` `a`: the expanded toggle spells its label out beside the icon, and drops the shortcut. */
+	const worded = isExpanded && !phone;
 
 	function cancelLongPress()
 	{
@@ -374,7 +379,16 @@ export function PaneLayoutPopover({
 				setOpen(nextOpen);
 			}}
 		>
-			<Tooltip content={label} shortcut={shortcut} delay={700}>
+			<Tooltip
+				content={label}
+				{...(worded
+					? {}
+					:
+						{
+							shortcut,
+						})}
+				delay={700}
+			>
 				<PopoverTrigger
 					ref={triggerRef}
 					handle={handle}
@@ -382,7 +396,7 @@ export function PaneLayoutPopover({
 					type="button"
 					openOnHover
 					aria-label={label}
-					aria-keyshortcuts={ariaKeyShortcuts}
+					aria-keyshortcuts={worded ? undefined : ariaKeyShortcuts}
 					{...(open
 						?
 							{
@@ -426,9 +440,19 @@ export function PaneLayoutPopover({
 						cancelLongPress();
 						openFrom(contextMenuFromKeyboard(event) ? "keyboard" : "click");
 					}}
-					className={PANE_HEADER_ICON_BUTTON_CLASS}
+					className={worded ? PANE_HEADER_TEXT_BUTTON_CLASS : PANE_HEADER_ICON_BUTTON_CLASS}
 				>
-					<Icon name={isExpanded ? "Collapse" : "Expand"} size="sm" />
+					<Icon
+						name={isExpanded ? "Collapse" : "Expand"}
+						size="sm"
+						{...(worded
+							?
+								{
+									className: "-ms-1",
+								}
+							: {})}
+					/>
+					{worded ? label : null}
 				</PopoverTrigger>
 			</Tooltip>
 			<PopoverContent
@@ -486,7 +510,7 @@ export function PaneLayoutPopover({
 						className={LAYOUT_ROW_CLASS}
 					>
 						<Icon name={isExpanded ? "Collapse" : "Expand"} size="md" />
-						<span className="min-w-0 flex-1 truncate text-start">{label}</span>
+						<span className="min-w-0 flex-1 truncate text-start">{isExpanded ? "Collapse" : "Expand"}</span>
 						<Shortcut
 							keys={shortcut}
 							variant="text"

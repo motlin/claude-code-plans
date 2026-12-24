@@ -699,7 +699,7 @@ describe("plan pane", () =>
 					buttons: ["Expand", "Close", "Move Plan"],
 					empty: ["No plan yet", "Claude writes the plan here as it explores. Keep chatting."],
 				},
-				expanded: ["Collapse", "Close"],
+				expanded: ["Show session", "Close"],
 			},
 		);
 	});

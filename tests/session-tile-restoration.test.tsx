@@ -1132,7 +1132,7 @@ it.each([false, true])(
 			screen.getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);
@@ -1698,7 +1698,7 @@ it.each([false, true])("ignores hidden observations without reparenting the root
 		screen.getByRole(
 			"button",
 			{
-				name: "Collapse",
+				name: "Show session",
 			},
 		),
 	);
@@ -1770,7 +1770,7 @@ it.each(["source", "layout", "width"] as const)(
 			screen.getByRole(
 				"button",
 				{
-					name: "Collapse",
+					name: "Show session",
 				},
 			),
 		);

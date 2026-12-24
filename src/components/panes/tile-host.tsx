@@ -1128,6 +1128,7 @@ function PaneSurface({
 		<>
 			<PaneLayoutPopover
 				isExpanded={isExpanded}
+				phone={host.phone}
 				shortcut={expandKeys.keys}
 				ariaKeyShortcuts={expandKeys.ariaKeyShortcuts}
 				triggerRef={toggleRef}
