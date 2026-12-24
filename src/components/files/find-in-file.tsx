@@ -1,6 +1,6 @@
 import type {KeyboardEvent, RefObject} from "react";
 
-import {findCounterText} from "../../lib/find-in-file";
+import {findStatusText} from "../../lib/find-in-file";
 import {Icon} from "../ui/icon";
 
 /* Upstream's find bar buttons are plain buttons, not cds Buttons: disabled, they drop pointer events and fade to .4. */
@@ -67,7 +67,20 @@ export function FindBar({
 						aria-live="polite"
 						className="shrink-0 px-1 text-footnote whitespace-nowrap text-t6 tabular-nums"
 					>
-						{findCounterText(active, total)}
+						{findStatusText(
+							{
+								query,
+								invalid: false,
+								refused: false,
+								index: active,
+								count: total,
+								partial: false,
+								waiting: false,
+								longLines: false,
+								leftOut: null,
+							},
+							"en-US",
+						)}
 					</span>
 				)}
 				<button

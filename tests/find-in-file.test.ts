@@ -2,9 +2,10 @@ import {describe, expect, it} from "vite-plus/test";
 
 import
 {
+	type FindStatus,
 	fileFindMatcher,
-	findCounterText,
 	findMatches,
+	findStatusText,
 	firstMatchFromLine,
 	foldCase,
 	lineOfMatch,
@@ -475,15 +476,179 @@ describe("lineMatchOffsets", () =>
 	});
 });
 
-describe("findCounterText", () =>
+describe("findStatusText", () =>
 {
-	it.each([
-		[0, 0, "No results"],
-		[0, 3, "1 of 3"],
-		[2, 3, "3 of 3"],
-	])("active %i of %i → %j", (active, total, expected) =>
+	const thirdOfTwelve: FindStatus =
 	{
-		expect(findCounterText(active, total)).toBe(expected);
+		query: "needle",
+		invalid: false,
+		refused: false,
+		index: 2,
+		count: 12,
+		partial: false,
+		waiting: false,
+		longLines: false,
+		leftOut: null,
+	};
+	const noMatches: Partial<FindStatus> =
+	{
+		index: -1,
+		count: 0,
+	};
+	const everyFlag: Partial<FindStatus> =
+	{
+		partial: true,
+		waiting: true,
+		longLines: true,
+		leftOut: "Some matches left out",
+	};
+
+	it.each<[string, Partial<FindStatus>, string]>([
+		[
+			"an empty query wins over everything",
+			{
+				...everyFlag,
+				query: "",
+				invalid: true,
+				refused: true,
+			},
+			"",
+		],
+		[
+			"an invalid pattern wins over a refused one and over matches",
+			{
+				...everyFlag,
+				invalid: true,
+				refused: true,
+			},
+			"Invalid regular expression",
+		],
+		[
+			"a refused pattern wins over matches",
+			{
+				...everyFlag,
+				refused: true,
+			},
+			"Search took too long. Try a simpler pattern.",
+		],
+		["a current match", {}, "3 of 12"],
+		[
+			"no current match",
+			{
+				index: -1,
+			},
+			"0 of 12",
+		],
+		[
+			"grouped digits",
+			{
+				index: 1233,
+				count: 5678,
+			},
+			"1,234 of 5,678",
+		],
+		[
+			"a paused scan",
+			{
+				partial: true,
+			},
+			"3 of 12+",
+		],
+		[
+			"lines still waiting",
+			{
+				waiting: true,
+			},
+			"3 of 12+",
+		],
+		[
+			"skipped long lines",
+			{
+				longLines: true,
+			},
+			"3 of 12+",
+		],
+		[
+			"matches left out",
+			{
+				leftOut: "Some matches left out",
+			},
+			"3 of 12+",
+		],
+		[
+			"one match below the limit",
+			{
+				count: 999_999,
+			},
+			"3 of 999,999",
+		],
+		[
+			"the match limit",
+			{
+				count: 1_000_000,
+			},
+			"3 of 1,000,000+",
+		],
+		[
+			"no matches while waiting",
+			{
+				...everyFlag,
+				...noMatches,
+			},
+			"",
+		],
+		[
+			"no matches in a paused scan",
+			{
+				...everyFlag,
+				...noMatches,
+				waiting: false,
+			},
+			"Search paused. Select Next match to continue.",
+		],
+		[
+			"no matches outside long lines",
+			{
+				...everyFlag,
+				...noMatches,
+				waiting: false,
+				partial: false,
+			},
+			"Long lines not searched",
+		],
+		[
+			"no matches with some left out",
+			{
+				...noMatches,
+				leftOut: "Some matches left out",
+			},
+			"Some matches left out",
+		],
+		["no matches", noMatches, "No results"],
+	])("%s", (_name, status, expected) =>
+	{
+		expect(
+			findStatusText(
+				{
+					...thirdOfTwelve,
+					...status,
+				},
+				"en-US",
+			),
+		).toBe(expected);
+	});
+
+	it("groups digits for the locale", () =>
+	{
+		expect(
+			findStatusText(
+				{
+					...thirdOfTwelve,
+					count: 1_000_000,
+				},
+				"de-DE",
+			),
+		).toBe("3 of 1.000.000+");
 	});
 });
 

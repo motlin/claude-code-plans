@@ -338,10 +338,44 @@ export function lineMatchOffsets(
 	};
 }
 
-/** The find bar counter for the zero-based `active` match. */
-export function findCounterText(active: number, total: number): string
+/** Everything the find bar's status text depends on. */
+export interface FindStatus
 {
-	return total === 0 ? "No results" : `${active + 1} of ${total}`;
+	query: string;
+	/** The query is not a valid regular expression. */
+	invalid: boolean;
+	/** The pattern took too long, so the search gave up. */
+	refused: boolean;
+	/** The zero-based current match, or -1 when no match is current. */
+	index: number;
+	count: number;
+	/** The scan paused before the end of the file. */
+	partial: boolean;
+	/** Some lines still wait for the regexp worker. */
+	waiting: boolean;
+	/** A regexp scan skipped lines over `REGEXP_LINE_LIMIT`. */
+	longLines: boolean;
+	/** What to say with no matches when the search left something out, or `null` when it left nothing out. */
+	leftOut: string | null;
+}
+
+/** The find bar's status text (upstream c5cf26fff `rt`). A `+` marks a total that may be too low. */
+export function findStatusText(status: FindStatus, locale: string): string
+{
+	const {query, invalid, refused, index, count, partial, waiting, longLines, leftOut} = status;
+	if (query === "") return "";
+	if (invalid) return "Invalid regular expression";
+	if (refused) return "Search took too long. Try a simpler pattern.";
+	if (count > 0)
+	{
+		const numberFormat = new Intl.NumberFormat(locale);
+		const more = count >= FILE_MATCH_LIMIT || partial || waiting || longLines || leftOut !== null;
+		return `${numberFormat.format(index + 1)} of ${numberFormat.format(Math.min(count, FILE_MATCH_LIMIT))}${more ? "+" : ""}`;
+	}
+	if (waiting) return "";
+	if (partial) return "Search paused. Select Next match to continue.";
+	if (longLines) return "Long lines not searched";
+	return leftOut ?? "No results";
 }
 
 /** The next (1) or previous (-1) match index, wrapping around. */
