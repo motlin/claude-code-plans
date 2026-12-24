@@ -43,6 +43,7 @@ import
 	customGroupIdOfKey,
 	customGroupLaunchTarget,
 	isProjectGroupKey,
+	isStaleFailure,
 	PINNED_GROUP_KEY,
 	RECENTS_GROUP_KEY,
 	type SessionGroup,
@@ -249,6 +250,14 @@ function rowStateKind({session}: SidebarSessionRow, showPrStatus: boolean): Sess
 	);
 }
 
+/** The state a hidden row lends its heading: its own, but a stale failure counts only as unread or idle (upstream `_8`). */
+function hiddenRowStateKind(row: SidebarSessionRow, showPrStatus: boolean): SessionStateKind
+{
+	const kind = rowStateKind(row, showPrStatus);
+	if (kind !== "error" || !isStaleFailure(row, Date.now())) return kind;
+	return hasUnseenWork(row.sessionId) ? "ready" : "idle";
+}
+
 /**
  * The most urgent status among a collapsed section's hidden rows (nested family members included,
  * the open rows it still shows left out), or null when none has a kind its header marks. An error
@@ -275,7 +284,7 @@ function useCollapsedBadge(
 		for (const row of allRows(group))
 		{
 			if (openKeys.includes(row.sessionId)) continue;
-			const rank = kinds.indexOf(rowStateKind(row, showPrStatus));
+			const rank = kinds.indexOf(hiddenRowStateKind(row, showPrStatus));
 			if (rank !== -1 && rank < best) best = rank;
 		}
 		return kinds[best] ?? null;
@@ -284,7 +293,9 @@ function useCollapsedBadge(
 	const failedTitles =
 		kind === "error"
 			? allRows(group)
-					.filter((row) => !openKeys.includes(row.sessionId) && rowStateKind(row, showPrStatus) === "error")
+					.filter(
+						(row) => !openKeys.includes(row.sessionId) && hiddenRowStateKind(row, showPrStatus) === "error",
+					)
 					.map(({session}) => (session.titleIsStandIn === true ? null : session.title))
 			: [];
 	return {

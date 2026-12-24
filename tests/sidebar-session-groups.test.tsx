@@ -44,6 +44,7 @@ import {readFileSync} from "node:fs";
 import {rowTitle} from "./sidebar-row-title";
 
 const MINUTE = 60 * 1000;
+const DAY_IN_MINUTES = 24 * 60;
 // Pin mid-day: fixtures are minutes or days old under TZ=UTC, and on wall time the minutes-old ones fall into Yesterday just after midnight.
 const NOW = Date.parse("2026-06-15T12:00:00Z");
 vi.setSystemTime(NOW);
@@ -783,6 +784,12 @@ describe("sidebar SessionGroups", () =>
 				session("unread-2", "Section working beside unread", "working", 19),
 			],
 			running: [session("running-1", "Section working", "working", 20)],
+			// Upstream `yK`: a failure from before the last 7 local days (from 2026-06-09 00:00) no longer lights the mark.
+			stale: [failed("stale-1", "Fix old login", 8 * DAY_IN_MINUTES)],
+			recent: [
+				failed("recent-1", "Fix old logout", 6.5 * DAY_IN_MINUTES + 1),
+				failed("recent-2", "Fix logout", 6.5 * DAY_IN_MINUTES),
+			],
 		};
 		for (const [name, members] of Object.entries(sections))
 		{
@@ -826,7 +833,17 @@ describe("sidebar SessionGroups", () =>
 				unseen,
 			})),
 		);
-		const {container, setPrefs} = await renderGroups(rows);
+		const {container, setPrefs} = await renderGroups(
+			rows,
+			{
+				prefs:
+				{
+					...DEFAULT_SESSION_LIST_PREFS,
+					groupBy: "state",
+					activityDays: "all",
+				},
+			},
+		);
 		const header = (key: string) =>
 		{
 			const label = container.querySelector(`[data-group-key="${key}"] > [data-sidebar-group-label]`);
@@ -947,6 +964,14 @@ describe("sidebar SessionGroups", () =>
 					class: undefined,
 					label: undefined,
 				},
+				stale:
+				{
+					names: null,
+					direct: undefined,
+					class: undefined,
+					label: undefined,
+				},
+				recent: failedMark("“Fix logout” failed"),
 			},
 		);
 
@@ -975,6 +1000,7 @@ describe("sidebar SessionGroups", () =>
 		fireEvent.pointerLeave(mark);
 		const left = tooltipAfter(0);
 		vi.useRealTimers();
+		vi.setSystemTime(NOW);
 		expect([early, open, left]).toStrictEqual([null, "“Fix login” failed", null]);
 
 		// Upstream `c2`: keyboard focus on the heading's toggle opens the mark's tooltip at once; a mouse click's focus does not.

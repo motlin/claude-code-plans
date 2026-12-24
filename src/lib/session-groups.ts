@@ -375,6 +375,15 @@ function localDayOffset(dayStart: number, todayStart: number): number
 	return Math.round((todayStart - dayStart) / DAY_MS);
 }
 
+/**
+ * Whether a hidden row's failure is too old to mark the heading or Show more it sits behind: its last
+ * activity is before the last 7 local days, today included, so Date mode files it under Older (upstream `yK`).
+ */
+export function isStaleFailure({lastActivityAt}: Pick<SessionGroupRow, "lastActivityAt">, now: number): boolean
+{
+	return localDayOffset(startOfLocalDay(lastActivityAt), startOfLocalDay(now)) >= DATED_DAY_COUNT;
+}
+
 function dateGroupFor(
 	time: number,
 	todayStart: number,
