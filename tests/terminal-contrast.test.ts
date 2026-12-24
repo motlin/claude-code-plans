@@ -15,6 +15,7 @@ import
 	type ContrastCell,
 	type Rgb,
 } from "../src/lib/terminal-contrast";
+import {installTerminalCursorBlink} from "../src/lib/terminal-cursor-blink";
 import {terminalBaseFromCodeTheme, terminalThemeFromCodeTheme} from "../src/lib/terminal-theme";
 
 const CREAM: Rgb = [0xfa, 0xf9, 0xf5];
@@ -367,7 +368,7 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
-	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and outlines its cursor without blinking while unfocused", async () =>
+	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and blinks its cursor at upstream's pace only while focused", async () =>
 	{
 		const texts:
 		{
@@ -378,6 +379,12 @@ describe("installMinimumContrast", () =>
 		stubCanvas(texts, fills);
 		vi.stubGlobal("devicePixelRatio", 2);
 		const now = vi.spyOn(performance, "now").mockReturnValue(0);
+		const frames: FrameRequestCallback[] = [];
+		vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+		const drawFrames = (time: number): void =>
+		{
+			for (const callback of frames.splice(0)) callback(time);
+		};
 		let contrastMore = false;
 		let flip = (): void => undefined;
 		Object.defineProperty(
@@ -421,6 +428,7 @@ describe("installMinimumContrast", () =>
 		);
 		terminal.open(element);
 		const removeContrast = installTerminalContrast(terminal);
+		const removeBlink = installTerminalCursorBlink(terminal);
 		terminal.write("\u001B[31mR");
 		texts.length = 0;
 		terminal.options.theme =
@@ -445,10 +453,25 @@ describe("installMinimumContrast", () =>
 			flip();
 			return fills.filter(([color]) => color === cursorFill);
 		};
-		const focused = [drawCursor(0), drawCursor(600)];
+		const nextBlink = (): unknown => Reflect.get(terminal.renderer ?? {}, "nextCursorBlink");
+		const focused = [0, 599, 600, 1199, 1200, 1800].map(drawCursor);
+		const nextBlinks = [nextBlink()];
+		drawFrames(1800);
+		now.mockReturnValue(1900);
+		fills.length = 0;
+		terminal.input("x", true);
+		drawFrames(1900);
+		const onInput = fills.filter(([color]) => color === cursorFill);
+		const typed = [2499, 2500].map(drawCursor);
+		nextBlinks.push(nextBlink());
+		// What reduced motion sets.
+		terminal.options.cursorBlink = false;
+		const still = [2500, 3100].map(drawCursor);
+		terminal.options.cursorBlink = true;
 		terminal.blur();
-		const unfocused = [drawCursor(600), drawCursor(1200)];
+		const unfocused = [3700, 4300].map(drawCursor);
 		const besideOutline = lastColor(texts, "R");
+		removeBlink();
 		removeContrast();
 		terminal.dispose();
 		element.remove();
@@ -459,6 +482,7 @@ describe("installMinimumContrast", () =>
 			[cursorFill, 0, 2, 2, 12],
 			[cursorFill, 6, 2, 2, 12],
 		];
+		const block = [[cursorFill, 0, 0, 8, 16]];
 		const green: Rgb = [0, 255, 0];
 		const css = (ratio: number): string =>
 			`rgb(${(ensureContrastRatio([255, 255, 255], green, ratio) ?? green).join(", ")})`;
@@ -470,6 +494,10 @@ describe("installMinimumContrast", () =>
 				more,
 				underCursor,
 				focused,
+				nextBlinks,
+				onInput,
+				typed,
+				still,
 				unfocused,
 				besideOutline,
 			},
@@ -480,7 +508,11 @@ describe("installMinimumContrast", () =>
 				swapped: css(4.5),
 				more: css(7),
 				underCursor: `rgb(${(ensureContrastRatio([0xff, 0xd0, 0x14], [255, 255, 255], 7) ?? []).join(", ")})`,
-				focused: [[[cursorFill, 0, 0, 8, 16]], []],
+				focused: [block, block, [], [], block, []],
+				nextBlinks: [2400, 3100],
+				onInput: block,
+				typed: [block, []],
+				still: [block, block],
 				unfocused: [outline, outline],
 				besideOutline: css(7),
 			},

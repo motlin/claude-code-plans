@@ -6,6 +6,7 @@ import {useTerminalTheme} from "../hooks/use-terminal-theme";
 import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
+import {installTerminalCursorBlink} from "../lib/terminal-cursor-blink";
 import {followTerminalCursorPrefs, readTerminalPrefs, terminalCursorOptions} from "../lib/terminal-prefs";
 import {applyTerminalTheme} from "../lib/terminal-theme";
 import {TerminalPlaceholder} from "./terminal-placeholder";
@@ -115,6 +116,7 @@ export function HerdrTerminal({
 			terminal.loadAddon(fitAddon);
 			terminal.open(element);
 			const removeContrast = installTerminalContrast(terminal);
+			const removeCursorBlink = installTerminalCursorBlink(terminal);
 			const cursor = followTerminalCursorPrefs(terminal, () => interactive);
 			installTerminalInput(terminal, selectionActions, () => multipleTabsRef.current, undefined, openFind);
 			const copyOnSelect = installCopyOnSelect(terminal, element, selectionActions.copy);
@@ -299,6 +301,7 @@ export function HerdrTerminal({
 				setOpenedTerminal(null);
 				cursor.dispose();
 				copyOnSelect.dispose();
+				removeCursorBlink();
 				removeContrast();
 				terminal.dispose();
 			};

@@ -12,6 +12,7 @@ import {useTerminalTheme} from "../hooks/use-terminal-theme";
 import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
+import {installTerminalCursorBlink} from "../lib/terminal-cursor-blink";
 import
 {
 	followTerminalCursorPrefs,
@@ -160,6 +161,7 @@ export function ShellTerminal({
 			terminal.loadAddon(fitAddon);
 			terminal.open(element);
 			const removeContrast = installTerminalContrast(terminal);
+			const removeCursorBlink = installTerminalCursorBlink(terminal);
 			// Like upstream, an ended shell's cursor stops blinking.
 			const cursor = followTerminalCursorPrefs(terminal, () => terminalOverlay(state)?.kind !== "ended");
 			applyCursor = cursor.apply;
@@ -360,6 +362,7 @@ export function ShellTerminal({
 				marksResizeSubscription.dispose();
 				setCommandMarks(null);
 				socket?.close(1000, "shell view closed");
+				removeCursorBlink();
 				removeContrast();
 				terminal.dispose();
 			};
