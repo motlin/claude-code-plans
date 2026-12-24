@@ -14,7 +14,7 @@ export interface FindOptions
 	regexp: boolean;
 }
 
-const DEFAULT_FIND_OPTIONS: FindOptions =
+export const DEFAULT_FIND_OPTIONS: FindOptions =
 {
 	matchCase: false,
 	wholeWord: false,

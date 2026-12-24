@@ -161,6 +161,12 @@ export function bindingsFor(id: ShortcutId, isMac: boolean, isWindows = false): 
 	return platformBindings(getShortcut(id), isMac, isWindows);
 }
 
+/** Whether the event is one of the shortcut's bindings on the current platform. */
+export function matchesShortcut(event: ShortcutKeyEvent, id: ShortcutId): boolean
+{
+	return bindingsFor(id, isMacPlatform()).some((binding) => matchBinding(event, binding));
+}
+
 /** The definition's bindings that apply on the current platform, in registry order. */
 export function platformBindings(definition: ShortcutDefinition, isMac: boolean, isWindows = false): Binding[]
 {

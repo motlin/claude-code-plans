@@ -237,13 +237,55 @@ function cellAt(
 	throw new Error(`No terminal cell at offset ${offset} of the line on row ${row}`);
 }
 
-/** The earlier end of the terminal's selection. */
-function selectionStart(terminal: TerminalFindTarget): CellPoint | null
+/** The terminal's selection with its earlier end first; both ends are inclusive. */
+function orderedSelection(terminal: TerminalFindTarget):
+{
+	start: CellPoint;
+	end: CellPoint;
+} | null
 {
 	const selection = terminal.wasmTerm?.getSelectionRange() ?? null;
 	if (selection === null) return null;
 	const {start, end} = selection;
-	return end.y < start.y || (end.y === start.y && end.x < start.x) ? end : start;
+	return end.y < start.y || (end.y === start.y && end.x < start.x)
+		?
+			{
+				start: end,
+				end: start,
+			}
+		: selection;
+}
+
+/** The longest selection that prefills the find bar. */
+const PREFILL_LIMIT = 200;
+
+/**
+ * What a find bar opened over the selection searches for (upstream `Ue` and c5cf26fff `He`): a selection on
+ * one row that is itself a match with `options`, otherwise nothing.
+ */
+export function terminalFindPrefill(terminal: TerminalFindTarget, options: Omit<FindOptions, "regexp">): string
+{
+	const selection = orderedSelection(terminal);
+	if (selection === null || selection.start.y !== selection.end.y) return "";
+	const buffer = terminal.buffer.active;
+	const {start, end} = selection;
+	const line = terminalLogicalLines(buffer).findLast(({row}) => row <= start.y);
+	if (line === undefined) return "";
+	const from = textOffset(buffer, line, start);
+	const text = line.text.slice(
+		from,
+		textOffset(
+			buffer,
+			line,
+			{
+				x: end.x + 1,
+				y: end.y,
+			},
+		),
+	);
+	if (text.trim() === "" || text.length > PREFILL_LIMIT) return "";
+	const matches = terminalMatcher(text, options)?.(line.text) ?? [];
+	return matches.some(([matchStart]) => matchStart === from) ? text : "";
 }
 
 /** Where the selection sits among the matches: `index` is the first match at or after it. */
@@ -258,7 +300,7 @@ function anchorIndex(
 	here: boolean;
 }
 {
-	const anchor = selectionStart(terminal);
+	const anchor = orderedSelection(terminal)?.start ?? null;
 	const line = anchor === null ? undefined : lines.findLast(({row}) => row <= anchor.y);
 	if (anchor === null || line === undefined)
 	{

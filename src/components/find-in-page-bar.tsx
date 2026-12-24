@@ -18,8 +18,7 @@ import
 	subscribeFindProviders,
 	subscribeFindResults,
 } from "../lib/find-in-page/store";
-import {isMacPlatform, matchBinding, platformBindings} from "../lib/shortcuts/match";
-import {getShortcut} from "../lib/shortcuts/registry";
+import {matchesShortcut} from "../lib/shortcuts/match";
 import {cdsButtonClass} from "./ui/cds-button";
 import {CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
 import {Icon} from "./ui/icon";
@@ -57,11 +56,6 @@ function isModalOpen(): boolean
 		return true;
 	}
 	return false;
-}
-
-function matchesShortcut(event: KeyboardEvent, id: "find" | "find_next" | "find_prev"): boolean
-{
-	return platformBindings(getShortcut(id), isMacPlatform()).some((binding) => matchBinding(event, binding));
 }
 
 interface OpenState

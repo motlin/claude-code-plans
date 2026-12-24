@@ -3,7 +3,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {dispatchShortcutEvent} from "../hooks/use-shortcut";
 import {writeClipboardText} from "../lib/clipboard";
 import {terminalHandlesKey} from "../lib/herdr/terminal-keys";
-import {bindingsFor, isMacPlatform, matchBinding} from "../lib/shortcuts/match";
+import {isMacPlatform, matchesShortcut} from "../lib/shortcuts/match";
 import type {CommandScrollDirection} from "../lib/terminal-prompt-marks";
 import
 {
@@ -87,9 +87,8 @@ function handleCommandScrollKey(
  */
 function handleFindKey(event: KeyboardEvent, terminal: Terminal, onFind: () => void): boolean
 {
-	const isMac = isMacPlatform();
-	if (!bindingsFor("find", isMac).some((binding) => matchBinding(event, binding))) return false;
-	if (!isMac && terminal.buffer.active.type !== "normal") return false;
+	if (!matchesShortcut(event, "find")) return false;
+	if (!isMacPlatform() && terminal.buffer.active.type !== "normal") return false;
 	event.preventDefault();
 	if (!event.repeat) onFind();
 	return true;
