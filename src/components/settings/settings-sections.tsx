@@ -20,7 +20,6 @@ import
 	type Motion,
 	type NotificationSound,
 	type Settings,
-	type Verbosity,
 } from "../settings-context";
 import
 {
@@ -51,10 +50,13 @@ import
 	responseFontLabels,
 	terminalAppearanceLabels,
 	terminalHostSettingLabels,
+	transcriptModeLabels,
 } from "../../lib/schema-choices";
 import {TerminalHostSettingSchema} from "../../lib/terminal-host-setting";
 import {TerminalAppearanceSchema} from "../../lib/terminal-appearance";
+import {TRANSCRIPT_MODES} from "../../lib/transcript-mode";
 import type {TranscriptWidth} from "../../lib/transcript-width";
+import {useDefaultTranscriptView} from "../../hooks/use-session-transcript-mode";
 import
 {
 	NOTIFICATIONS_BLOCKED_COPY,
@@ -403,24 +405,11 @@ function NumberRow({label, description, settingKey, min, max}: NumberRowProps)
 	);
 }
 
-const VERBOSITY_OPTIONS: Array<
+const TRANSCRIPT_VIEW_OPTIONS = TRANSCRIPT_MODES.map((value) => (
 {
-	value: Verbosity;
-	label: string;
-}> = [
-	{
-		value: "normal",
-		label: "Normal",
-	},
-	{
-		value: "thinking",
-		label: "Thinking",
-	},
-	{
-		value: "verbose",
-		label: "Verbose",
-	},
-];
+	value,
+	label: transcriptModeLabels[value],
+}));
 
 const INTERFACE_FONT_OPTIONS = InterfaceFontSchema.options.map((value) => (
 {
@@ -617,7 +606,7 @@ function rowChrome(props: SettingRowChromeProps): ReactElement | undefined
 
 function AppearanceSection()
 {
-	const {settings, setVerbosity} = useSettings();
+	const [defaultView, setDefaultView] = useDefaultTranscriptView();
 
 	return (
 		<SettingsSection title="Appearance">
@@ -627,18 +616,22 @@ function AppearanceSection()
 				description="How much detail new sessions show."
 				labelAdornment={rowChrome(
 					{
-						modified: settings.verbosity !== DEFAULTS.verbosity,
+						modified: defaultView !== DEFAULTS.verbosity,
 						managed: false,
-						defaultLabel: optionDefaultLabel(VERBOSITY_OPTIONS, DEFAULTS.verbosity),
+						defaultLabel: optionDefaultLabel(TRANSCRIPT_VIEW_OPTIONS, DEFAULTS.verbosity),
 						labelText: "Default transcript view",
 						onReset: () =>
 						{
-							setVerbosity(DEFAULTS.verbosity);
+							setDefaultView(DEFAULTS.verbosity);
 						},
 					},
 				)}
 			>
-				<SegmentedControl value={settings.verbosity} options={VERBOSITY_OPTIONS} onValueChange={setVerbosity} />
+				<SegmentedControl
+					value={defaultView}
+					options={TRANSCRIPT_VIEW_OPTIONS}
+					onValueChange={setDefaultView}
+				/>
 			</SettingsRow>
 		</SettingsSection>
 	);
@@ -648,11 +641,11 @@ function CustomTranscriptViewNote()
 {
 	const {settings} = useSettings();
 	if (matchedVerbosityPreset(settings) !== null) return null;
-	const preset = VERBOSITY_OPTIONS.find((option) => option.value === settings.verbosity);
 
 	return (
 		<p role="status" className="py-3 text-body text-[var(--settings-muted)]">
-			Custom: these toggles differ from the {preset?.label} default transcript view (Code ▸ Appearance).
+			Custom: these toggles differ from the {transcriptModeLabels[settings.verbosity]} default transcript view
+			(Code ▸ Appearance).
 		</p>
 	);
 }

@@ -67,8 +67,26 @@ export interface SessionTranscriptMode
 }
 
 /**
+ * The view sessions without their own pick open in, and its setter. Focus is a flag over the
+ * verbosity default, so choosing it keeps the verbosity (and the content toggles) underneath.
+ */
+export function useDefaultTranscriptView(): readonly [TranscriptMode, (mode: TranscriptMode) => void]
+{
+	const {settings, setSetting, setVerbosity} = useSettings();
+	const setDefaultView = useCallback(
+		(mode: TranscriptMode) =>
+		{
+			if (mode !== "focus") setVerbosity(mode);
+			setSetting("defaultViewIsFocus", mode === "focus");
+		},
+		[setSetting, setVerbosity],
+	);
+	return [settings.defaultViewIsFocus ? "focus" : settings.verbosity, setDefaultView];
+}
+
+/**
  * The transcript view for one session: its own override if it has one, else the global
- * verbosity default. `flags` are meant for SessionChat only; other surfaces keep the globals.
+ * default. `flags` are meant for SessionChat only; other surfaces keep the globals.
  */
 function useSessionTranscriptMode(
 	sessionId: string,
@@ -80,8 +98,8 @@ function useSessionTranscriptMode(
 	} = {},
 ): SessionTranscriptMode
 {
-	const {settings, setVerbosity} = useSettings();
-	const defaultMode = settings.verbosity;
+	const {settings} = useSettings();
+	const [defaultMode, setDefaultView] = useDefaultTranscriptView();
 	const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 	const mode = resolveTranscriptMode(
 		{
@@ -125,12 +143,10 @@ function useSessionTranscriptMode(
 	const makeDefault = useCallback(
 		(next: TranscriptMode) =>
 		{
-			// The default is a verbosity preset, and Focus has none.
-			if (next === "focus") throw new Error("Focus cannot be the default transcript view");
-			setVerbosity(next);
+			setDefaultView(next);
 			update(setSessionMode(getSnapshot(), sessionId, next, next));
 		},
-		[sessionId, setVerbosity],
+		[sessionId, setDefaultView],
 	);
 	const cycle = useCallback(() =>
 	{
@@ -139,11 +155,11 @@ function useSessionTranscriptMode(
 				mode,
 				{
 					hasThinking,
-					defaultIsFocus: false,
+					defaultIsFocus: defaultMode === "focus",
 				},
 			),
 		);
-	}, [setMode, mode, hasThinking]);
+	}, [setMode, mode, hasThinking, defaultMode]);
 
 	return {
 		mode,

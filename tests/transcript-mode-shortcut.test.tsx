@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {useTranscriptModeShortcut} from "../src/hooks/use-session-transcript-mode";
 import {bindingsFor} from "../src/lib/shortcuts/match";
 import {SHORTCUTS} from "../src/lib/shortcuts/registry";
+import {TRANSCRIPT_MODES, type TranscriptMode} from "../src/lib/transcript-mode";
 
 class MemoryStorage implements Storage
 {
@@ -38,13 +39,29 @@ class MemoryStorage implements Storage
 
 function Probe({sessionId, hasThinking}: {sessionId: string; hasThinking: boolean})
 {
-	const {mode} = useTranscriptModeShortcut(
+	const {mode, makeDefault} = useTranscriptModeShortcut(
 		sessionId,
 		{
 			hasThinking,
 		},
 	);
-	return <output aria-label="transcript mode">{mode}</output>;
+	return (
+		<>
+			<output aria-label="transcript mode">{mode}</output>
+			{TRANSCRIPT_MODES.map((option) => (
+				<button
+					key={option}
+					type="button"
+					onClick={() =>
+					{
+						makeDefault(option);
+					}}
+				>
+					{`Make ${option} the default`}
+				</button>
+			))}
+		</>
+	);
 }
 
 function renderProbe(sessionId: string, hasThinking = true)
@@ -150,6 +167,57 @@ describe("⌃O transcript mode shortcut", () =>
 				prevented: [true, true, true],
 			},
 		);
+	});
+
+	it("starts in Focus and cycles back through it while Focus is the stored default", () =>
+	{
+		localStorage.setItem("ccp-default-view-is-focus", "true");
+		renderProbe("session-focus-default");
+		const modes = [currentMode()];
+		for (let i = 0; i < 4; i++)
+		{
+			pressCtrlO();
+			modes.push(currentMode());
+		}
+		expect(modes).toStrictEqual(["focus", "normal", "thinking", "verbose", "focus"]);
+	});
+
+	it("makes Focus the default without losing the verbosity underneath, and clears it for any other view", () =>
+	{
+		renderProbe("session-make-default");
+		const makeDefault = (mode: TranscriptMode) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: `Make ${mode} the default`,
+					},
+				),
+			);
+			return {
+				mode: currentMode(),
+				focus: localStorage.getItem("ccp-default-view-is-focus"),
+				verbosity: localStorage.getItem("ccp-verbosity"),
+			};
+		};
+		expect([makeDefault("thinking"), makeDefault("focus"), makeDefault("verbose")]).toStrictEqual([
+			{
+				mode: "thinking",
+				focus: "false",
+				verbosity: "thinking",
+			},
+			{
+				mode: "focus",
+				focus: "true",
+				verbosity: "thinking",
+			},
+			{
+				mode: "verbose",
+				focus: "false",
+				verbosity: "verbose",
+			},
+		]);
 	});
 
 	it("changes only the current session, so a second session keeps its own mode", () =>

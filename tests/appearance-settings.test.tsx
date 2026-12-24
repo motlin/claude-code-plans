@@ -923,11 +923,19 @@ describe("Appearance settings", () =>
 		);
 	});
 
-	it("writes the default transcript view to verbosity with the upstream description", async () =>
+	it("writes the default transcript view to verbosity, or to its own flag for Focus, with the upstream description", async () =>
 	{
 		await renderTab(<ClaudeCodeSettings />);
-
-		pick("Default transcript view", "Verbose");
+		const pickDefault = (label: string) =>
+		{
+			pick("Default transcript view", label);
+			return {
+				focus: localStorage.getItem("ccp-default-view-is-focus"),
+				verbosity: localStorage.getItem("ccp-verbosity"),
+				thinking: localStorage.getItem("ccp-show-thinking"),
+				checked: checked("Default transcript view"),
+			};
+		};
 
 		const row = screen.getByRole(
 			"group",
@@ -937,17 +945,32 @@ describe("Appearance settings", () =>
 		);
 		expect(
 			{
-				stored: localStorage.getItem("ccp-verbosity"),
-				thinking: localStorage.getItem("ccp-show-thinking"),
-				checked: checked("Default transcript view"),
+				picks: ["Thinking", "Focus", "Verbose"].map(pickDefault),
 				description: row.getAttribute("aria-describedby") === null ? null : row.textContent,
 			},
 		).toStrictEqual(
 			{
-				stored: "verbose",
-				thinking: "true",
-				checked: "Verbose",
-				description: "Default transcript viewHow much detail new sessions show.NormalThinkingVerbose",
+				picks: [
+					{
+						focus: "false",
+						verbosity: "thinking",
+						thinking: "true",
+						checked: "Thinking",
+					},
+					{
+						focus: "true",
+						verbosity: "thinking",
+						thinking: "true",
+						checked: "Focus",
+					},
+					{
+						focus: "false",
+						verbosity: "verbose",
+						thinking: "true",
+						checked: "Verbose",
+					},
+				],
+				description: "Default transcript viewHow much detail new sessions show.NormalFocusThinkingVerbose",
 			},
 		);
 	});

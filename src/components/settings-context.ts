@@ -130,6 +130,8 @@ export interface Settings
 	notificationSound: NotificationSound;
 
 	verbosity: Verbosity;
+	/** New sessions open in Focus (upstream `epitaxy-default-view-is-focus`). `verbosity` keeps the default underneath. */
+	defaultViewIsFocus: boolean;
 
 	linkCategoryRules: LinkCategoryRule[];
 
@@ -215,6 +217,7 @@ export const DEFAULTS: Settings =
 	notificationSound: "system",
 
 	verbosity: "normal",
+	defaultViewIsFocus: false,
 
 	linkCategoryRules: [],
 
@@ -277,6 +280,7 @@ export const STORAGE_KEYS: Record<keyof Settings, string> =
 	notifyPermissionRequests: "ccp-notify-permission-requests",
 	notificationSound: "ccp-notification-sound",
 	verbosity: "ccp-verbosity",
+	defaultViewIsFocus: "ccp-default-view-is-focus",
 	linkCategoryRules: "ccp-link-category-rules",
 	diffShowTree: "ccp-diff-show-tree",
 	diffGroupByFolder: "ccp-diff-group-by-folder",
@@ -493,6 +497,7 @@ const STORED_VALUE_READERS: {[K in keyof Settings]: StoredValueReader<Settings[K
 	notifyPermissionRequests: readBoolean,
 	notificationSound: readSchema(NotificationSoundSchema),
 	verbosity: readSchema(VerbositySchema),
+	defaultViewIsFocus: readBoolean,
 	linkCategoryRules: readJsonSchema(LINK_CATEGORY_RULES_SCHEMA),
 	diffShowTree: readBoolean,
 	diffGroupByFolder: readBoolean,

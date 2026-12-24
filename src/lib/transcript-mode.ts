@@ -4,7 +4,7 @@ import {objectKeys} from "./narrow";
 /**
  * Per-session transcript view (Normal / Focus / Thinking / Verbose), the model behind upstream
  * claude.ai/code's `transcriptModeBySession`. A session with no entry follows the default
- * (the global verbosity preset), so it tracks later changes to that default. Listed in menu order.
+ * (Focus, or the global verbosity preset), so it tracks later changes to that default. Listed in menu order.
  */
 export const TRANSCRIPT_MODES = ["normal", "focus", "thinking", "verbose"] as const;
 export const TranscriptModeSchema = z.enum(TRANSCRIPT_MODES);
