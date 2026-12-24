@@ -2,7 +2,7 @@ import type {Terminal} from "ghostty-web";
 import {useEffect, useRef, useState} from "react";
 import {createTerminalFrameConsumer} from "../lib/herdr/terminal-protocol";
 import {useTerminalFindBar} from "../hooks/use-terminal-find-bar";
-import {useTerminalTheme} from "../hooks/use-terminal-theme";
+import {type TerminalThemeState, useTerminalTheme} from "../hooks/use-terminal-theme";
 import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
@@ -85,12 +85,18 @@ export function HerdrTerminal({
 	const [openedTerminal, setOpenedTerminal] = useState<Terminal | null>(null);
 	const searchable = status !== "connecting" && status !== "error";
 	const {find, findBar} = useTerminalFindBar(searchable && !hidden ? openedTerminal : null);
-	const {ready: themeReady, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
+	const terminalTheme = useTerminalTheme();
+	const {ready: themeReady, theme: codeTheme, fontSize: codeFontSize} = terminalTheme;
+	/** The last theme that finished loading, which stays on while the next one loads. */
+	const themeRef = useRef<TerminalThemeState | null>(null);
+	if (themeReady) themeRef.current = terminalTheme;
+	const themeLoaded = themeRef.current !== null;
+	const applyThemeRef = useRef<(() => void) | null>(null);
 
 	useEffect(() =>
 	{
 		const element = container.current;
-		if (!element || !themeReady) return undefined;
+		if (!element || !themeLoaded) return undefined;
 
 		let disposed = false as boolean;
 		let teardown: (() => void) | null = null;
@@ -100,8 +106,16 @@ export function HerdrTerminal({
 		 * instantiating before a terminal can be constructed. Everything below runs
 		 * once that resolves, and is skipped outright if the view unmounted first.
 		 */
-		const start = (ghostty: typeof import("ghostty-web"), ghosttyAppearance: GhosttyAppearance): (() => void) =>
+		const start = (ghostty: typeof import("ghostty-web"), loadedAppearance: GhosttyAppearance): (() => void) =>
 		{
+			const themed = (): GhosttyAppearance =>
+				applyTerminalTheme(
+					loadedAppearance,
+					themeRef.current?.theme ?? null,
+					themeRef.current?.fontSize ?? null,
+				);
+			const ghosttyAppearance = themed();
+			setAppearance(ghosttyAppearance);
 			const terminal = new ghostty.Terminal(
 				{
 					convertEol: false,
@@ -259,35 +273,50 @@ export function HerdrTerminal({
 				});
 			};
 
+			/** Fits the grid to the view: an interactive socket is told the new size, an observer reconnects at it. */
+			const refit = (): void =>
+			{
+				fitAddon.fit();
+				if (terminal.cols === viewport.columns && terminal.rows === viewport.rows) return;
+				if (interactive)
+				{
+					viewport =
+					{
+						columns: terminal.cols,
+						rows: terminal.rows,
+					};
+					sendFrame(
+						{
+							type: "resize",
+							cols: viewport.columns,
+							rows: viewport.rows,
+						},
+					);
+					return;
+				}
+				socket?.close(1000, "observer viewport resized");
+				setStatus("reconnecting");
+				connect();
+			};
+
 			const resizeObserver = new ResizeObserver(() =>
 			{
 				if (stopped) return;
 				if (reconnectForResize) clearTimeout(reconnectForResize);
-				reconnectForResize = setTimeout(() =>
-				{
-					fitAddon.fit();
-					if (terminal.cols === viewport.columns && terminal.rows === viewport.rows) return;
-					if (interactive)
-					{
-						viewport =
-						{
-							columns: terminal.cols,
-							rows: terminal.rows,
-						};
-						sendFrame(
-							{
-								type: "resize",
-								cols: viewport.columns,
-								rows: viewport.rows,
-							},
-						);
-						return;
-					}
-					socket?.close(1000, "observer viewport resized");
-					setStatus("reconnecting");
-					connect();
-				}, 150);
+				reconnectForResize = setTimeout(refit, 150);
 			});
+
+			applyThemeRef.current = () =>
+			{
+				const next = themed();
+				terminal.options.theme = next.theme;
+				if (terminal.options.fontSize !== next.fontSize)
+				{
+					terminal.options.fontSize = next.fontSize;
+					if (!stopped) refit();
+				}
+				setAppearance(next);
+			};
 
 			resizeObserver.observe(element);
 			connect();
@@ -295,6 +324,7 @@ export function HerdrTerminal({
 			return () =>
 			{
 				stopped = true;
+				applyThemeRef.current = null;
 				if (retry) clearTimeout(retry);
 				if (reconnectForResize) clearTimeout(reconnectForResize);
 				resizeObserver.disconnect();
@@ -313,9 +343,7 @@ export function HerdrTerminal({
 		{
 			const loaded = await loadGhostty();
 			if (disposed) return;
-			const ghosttyAppearance = applyTerminalTheme(loaded.appearance, codeTheme, codeFontSize);
-			setAppearance(ghosttyAppearance);
-			teardown = start(loaded.ghostty, ghosttyAppearance);
+			teardown = start(loaded.ghostty, loaded.appearance);
 		})().catch((cause: unknown) =>
 		{
 			if (disposed) return;
@@ -328,7 +356,13 @@ export function HerdrTerminal({
 			disposed = true;
 			teardown?.();
 		};
-	}, [sessionId, paneId, interactive, selectionActions, find, themeReady, codeTheme, codeFontSize]);
+	}, [sessionId, paneId, interactive, selectionActions, find, themeLoaded]);
+
+	// Like upstream, a new theme or font size goes into the open terminal, which keeps its socket and selection.
+	useEffect(() =>
+	{
+		if (themeReady) applyThemeRef.current?.();
+	}, [themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>
 	{

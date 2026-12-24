@@ -37,6 +37,12 @@ const GHOSTTY_APPEARANCE: GhosttyAppearance =
 const terminalState = vi.hoisted(() => (
 {
 	constructorOptions: [] as unknown[],
+	/** Each terminal's current options, and whether it was disposed. */
+	terminals: [] as Array<
+	{
+		options: object;
+		disposed: boolean;
+	}>,
 	closeCalls: [] as unknown[][],
 	sentMessages: [] as string[],
 	socketUrls: [] as string[],
@@ -119,6 +125,7 @@ vi.mock("ghostty-web", () => (
 		cols = 80;
 		rows = 24;
 		options: object;
+		disposed = false;
 		constructor(options: object)
 		{
 			this.options =
@@ -126,6 +133,7 @@ vi.mock("ghostty-web", () => (
 				...options,
 			};
 			terminalState.constructorOptions.push(options);
+			terminalState.terminals.push(this);
 		}
 		onData(listener: (data: string) => void)
 		{
@@ -177,6 +185,7 @@ vi.mock("ghostty-web", () => (
 		}
 		dispose()
 		{
+			this.disposed = true;
 		}
 	},
 	FitAddon: class
@@ -271,6 +280,7 @@ describe("live herdr terminal UI", () =>
 	{
 		installLocalStorage();
 		terminalState.constructorOptions = [];
+		terminalState.terminals = [];
 		terminalState.closeCalls = [];
 		terminalState.sentMessages = [];
 		terminalState.selectionListeners = [];
@@ -1014,71 +1024,158 @@ describe("live herdr terminal UI", () =>
 		);
 	});
 
-	it("waits for the code theme before building the terminal, and rebuilds it when the theme changes", async () =>
+	it("waits for the code theme before building the terminal, then swaps a new theme or font size into it over the same socket", async () =>
 	{
+		const pane = () => <HerdrTerminal sessionId="session-test-100" variant="pane" interactive />;
 		terminalThemeState.value =
 		{
 			ready: false,
 			theme: null,
 			fontSize: null,
 		};
-		const view = render(<HerdrTerminal sessionId="session-test-100" />);
+		const view = render(pane());
 		releaseFonts();
 		await flushPendingWork();
-		const beforeReady = terminalState.constructorOptions.length;
-
-		terminalThemeState.value =
+		const snapshot = () => (
 		{
-			ready: true,
-			theme:
+			terminals: terminalState.terminals.map(({options, disposed}) => (
 			{
-				background: "#ffffff",
-			},
-			fontSize: null,
+				theme: Reflect.get(options, "theme"),
+				fontSize: Reflect.get(options, "fontSize"),
+				disposed,
+			})),
+			socketUrls: [...terminalState.socketUrls],
+			closeCalls: [...terminalState.closeCalls],
+			sentMessages: [...terminalState.sentMessages],
+			background: view.container.querySelector<HTMLElement>("[data-terminal]")?.style.backgroundColor,
+		});
+		const show = (value: typeof terminalThemeState.value) =>
+		{
+			terminalThemeState.value = value;
+			view.rerender(pane());
+			return snapshot();
 		};
-		view.rerender(<HerdrTerminal sessionId="session-test-100" />);
+		const beforeReady = snapshot();
+
+		show(
+			{
+				ready: true,
+				theme:
+				{
+					background: "#191919",
+					foreground: "#eaecf0",
+				},
+				fontSize: null,
+			},
+		);
 		await waitFor(() =>
 		{
 			expect(terminalState.socketUrls.length).toBe(1);
 		});
-
-		terminalThemeState.value =
-		{
-			ready: true,
-			theme:
+		const built = snapshot();
+		const loading = show(
 			{
-				background: "#000000",
+				ready: false,
+				theme: null,
+				fontSize: null,
 			},
-			fontSize: null,
-		};
-		view.rerender(<HerdrTerminal sessionId="session-test-100" />);
-		await waitFor(() =>
+		);
+		const light =
 		{
-			expect(terminalState.socketUrls.length).toBe(2);
-		});
+			background: "#ffffff",
+			foreground: "#14181f",
+		};
+		const recoloured = show(
+			{
+				ready: true,
+				theme: light,
+				fontSize: null,
+			},
+		);
+		terminalState.fitSize =
+		{
+			cols: 70,
+			rows: 20,
+		};
+		const resized = show(
+			{
+				ready: true,
+				theme: light,
+				fontSize: 15,
+			},
+		);
 
+		const dark =
+		{
+			terminals: [
+				{
+					theme:
+					{
+						background: "#191919",
+						foreground: "#eaecf0",
+					},
+					fontSize: 13,
+					disposed: false,
+				},
+			],
+			socketUrls: ["ws://localhost:3000/api/herdr/control?sessionId=session-test-100&columns=80&rows=24"],
+			closeCalls: [],
+			sentMessages: [],
+			background: "rgb(25, 25, 25)",
+		};
 		expect(
 			{
 				beforeReady,
-				backgrounds: terminalState.constructorOptions.map(
-					(options) =>
-						(
-							options as
-							{
-								theme:
-								{
-									background: string;
-								};
-							}
-						).theme.background,
-				),
-				closeCalls: terminalState.closeCalls,
+				built,
+				loading,
+				recoloured,
+				resized,
 			},
 		).toStrictEqual(
 			{
-				beforeReady: 0,
-				backgrounds: ["#ffffff", "#000000"],
-				closeCalls: [[1000, "terminal view closed"]],
+				beforeReady:
+				{
+					terminals: [],
+					socketUrls: [],
+					closeCalls: [],
+					sentMessages: [],
+					background: "",
+				},
+				built: dark,
+				loading: dark,
+				recoloured:
+				{
+					...dark,
+					terminals: [
+						{
+							theme: light,
+							fontSize: 13,
+							disposed: false,
+						},
+					],
+					background: "rgb(255, 255, 255)",
+				},
+				resized:
+				{
+					...dark,
+					terminals: [
+						{
+							theme: light,
+							fontSize: 15,
+							disposed: false,
+						},
+					],
+					sentMessages: [
+						JSON.stringify(
+							{
+								type: "resize",
+								cols: 70,
+								rows: 20,
+							},
+						),
+					],
+					background: "rgb(255, 255, 255)",
+				},
 			},
 		);
 	});
