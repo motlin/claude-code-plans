@@ -1,7 +1,7 @@
 import {useSyncExternalStore} from "react";
 
-const TERMINAL_CURSOR_STYLES = ["block", "bar", "underline"] as const;
-const TERMINAL_SCROLLBACK_CHOICES = [1000, 5000, 10_000] as const;
+export const TERMINAL_CURSOR_STYLES = ["block", "bar", "underline"] as const;
+export const TERMINAL_SCROLLBACK_CHOICES = [1000, 5000, 10_000] as const;
 
 export type TerminalCursorStyle = (typeof TERMINAL_CURSOR_STYLES)[number];
 export type TerminalScrollback = (typeof TERMINAL_SCROLLBACK_CHOICES)[number];

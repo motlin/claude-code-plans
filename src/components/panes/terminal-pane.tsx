@@ -3,7 +3,19 @@ import {useCallback, useContext, useEffect, useMemo, useRef, useState} from "rea
 import {z} from "zod";
 
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
+import {useReducedMotion} from "../../lib/reduced-motion";
 import {dispatchTerminalTabs, useShellTabs} from "../../lib/shell-tabs";
+import
+{
+	setTerminalCopyOnSelect,
+	setTerminalCursorBlink,
+	setTerminalCursorStyle,
+	setTerminalScrollback,
+	TERMINAL_CURSOR_STYLES,
+	TERMINAL_SCROLLBACK_CHOICES,
+	type TerminalCursorStyle,
+	useTerminalPrefs,
+} from "../../lib/terminal-prefs";
 import
 {
 	CLAUDE_TAB_ID,
@@ -16,7 +28,21 @@ import
 import {ConfirmDialog} from "../confirm-dialog";
 import {type ConnectionStatus, HerdrTerminal} from "../herdr-terminal";
 import {ShellTerminal} from "../shell-terminal";
-import {Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
+import
+{
+	Menu,
+	MenuCheckboxItem,
+	MenuContent,
+	MenuGroup,
+	MenuItem,
+	MenuRadioGroup,
+	MenuRadioItem,
+	MenuSeparator,
+	MenuSub,
+	MenuSubContent,
+	MenuSubTrigger,
+	MenuTrigger,
+} from "../ui/menu";
 import {Tooltip} from "../ui/tooltip";
 import type {PaneChrome} from "./pane-registry";
 import {PaneHeaderRow} from "./pane-header-row";
@@ -189,8 +215,69 @@ function terminalPopOutHref(sessionId: string): string
 	return `/terminals/${encodeURIComponent(sessionId)}`;
 }
 
+const CURSOR_STYLE_LABELS: Readonly<Record<TerminalCursorStyle, string>> =
+{
+	block: "Block",
+	bar: "Bar",
+	underline: "Underline",
+};
+
+const BLINK_REDUCED_MOTION_REASON =
+	"This isn’t available while reduced motion is on. To use it, turn off reduced motion in your system settings and set Motion to System in Settings → Appearance.";
+
+function scrollbackLabel(lines: number): string
+{
+	return `${lines.toLocaleString("en-US")} lines`;
+}
+
+/** Upstream's `terminal-view` menu group: the terminal prefs, kept per browser. */
+function TerminalViewItems()
+{
+	const prefs = useTerminalPrefs();
+	const reducedMotion = useReducedMotion();
+	return (
+		<MenuGroup>
+			<MenuSub>
+				<MenuSubTrigger value={CURSOR_STYLE_LABELS[prefs.cursorStyle]}>Cursor style</MenuSubTrigger>
+				<MenuSubContent>
+					<MenuRadioGroup value={prefs.cursorStyle} onValueChange={setTerminalCursorStyle}>
+						{TERMINAL_CURSOR_STYLES.map((style) => (
+							<MenuRadioItem key={style} value={style} closeOnClick>
+								{CURSOR_STYLE_LABELS[style]}
+							</MenuRadioItem>
+						))}
+					</MenuRadioGroup>
+				</MenuSubContent>
+			</MenuSub>
+			<MenuCheckboxItem
+				checked={prefs.cursorBlink}
+				onCheckedChange={setTerminalCursorBlink}
+				disabled={reducedMotion}
+				disabledReason={BLINK_REDUCED_MOTION_REASON}
+			>
+				Blink cursor
+			</MenuCheckboxItem>
+			<MenuCheckboxItem checked={prefs.copyOnSelect} onCheckedChange={setTerminalCopyOnSelect}>
+				Copy on select
+			</MenuCheckboxItem>
+			<MenuSub>
+				<MenuSubTrigger value={scrollbackLabel(prefs.scrollback)}>Scrollback</MenuSubTrigger>
+				<MenuSubContent>
+					<MenuRadioGroup value={prefs.scrollback} onValueChange={setTerminalScrollback}>
+						{TERMINAL_SCROLLBACK_CHOICES.map((lines) => (
+							<MenuRadioItem key={lines} value={lines} closeOnClick>
+								{scrollbackLabel(lines)}
+							</MenuRadioItem>
+						))}
+					</MenuRadioGroup>
+				</MenuSubContent>
+			</MenuSub>
+		</MenuGroup>
+	);
+}
+
 /**
- * Upstream's pane header menu: "Open in new window", plus locally "Open terminal
+ * Upstream's pane header menu: "Open in new window" and the terminal prefs, plus locally "Open terminal
  * here" (a herdr shell tab in the session's directory) when the page offers it.
  */
 function PaneHeaderMenu({
@@ -213,6 +300,8 @@ function PaneHeaderMenu({
 				{onOpenTerminalHere !== undefined && (
 					<MenuItem onSelect={onOpenTerminalHere}>Open terminal here</MenuItem>
 				)}
+				<MenuSeparator />
+				<TerminalViewItems />
 			</MenuContent>
 		</Menu>
 	);

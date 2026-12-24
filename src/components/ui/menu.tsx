@@ -7,6 +7,7 @@ import
 	type CSSProperties,
 	createContext,
 	lazy,
+	type ReactElement,
 	type ReactNode,
 	type RefObject,
 	Suspense,
@@ -759,6 +760,8 @@ export interface MenuCheckboxItemProps extends Omit<
 	 * instead of the trailing check.
 	 */
 	leadingCheck?: boolean;
+	/** Why the row is disabled; ignored while it is enabled. */
+	disabledReason?: string | undefined;
 	/** Muted trailing hint text after the label, such as upstream's filter count ("8+"). */
 	hint?: ReactNode;
 }
@@ -775,18 +778,37 @@ export function MenuCheckboxItem({
 	icon,
 	count,
 	leadingCheck = false,
+	disabledReason,
 	hint,
 	...props
 }: MenuCheckboxItemProps)
 {
 	const itemClass = useItemClass();
+	const reasonId = useId();
+	const reason = activeDisabledReason(props.disabled, disabledReason);
+	const describedBy =
+		reason === undefined
+			? {}
+			:
+				{
+					"aria-describedby": reasonId,
+				};
+	const withReason = (item: ReactElement) =>
+		reason === undefined ? (
+			item
+		) : (
+			<DisabledReasonRow reason={reason} reasonId={reasonId}>
+				{item}
+			</DisabledReasonRow>
+		);
 	const ariaKeyShortcuts = useAriaKeyShortcuts(accelerator, shortcut);
 	const showCount = count !== undefined && count > 0 && props.checked !== true;
 	if (leadingCheck)
 	{
-		return (
+		return withReason(
 			<BaseMenu.CheckboxItem
 				{...props}
+				{...describedBy}
 				closeOnClick={closeOnClick}
 				className={`${itemClass} ${ITEM_VARIANT_CLASS.default} group/cb`}
 			>
@@ -813,12 +835,13 @@ export function MenuCheckboxItem({
 						{hint}
 					</span>
 				)}
-			</BaseMenu.CheckboxItem>
+			</BaseMenu.CheckboxItem>,
 		);
 	}
-	return (
+	return withReason(
 		<BaseMenu.CheckboxItem
 			{...props}
+			{...describedBy}
 			closeOnClick={closeOnClick}
 			{...acceleratorProps(accelerator)}
 			{...(ariaKeyShortcuts
@@ -849,7 +872,7 @@ export function MenuCheckboxItem({
 					{CHECK_ICON}
 				</BaseMenu.CheckboxItemIndicator>
 			)}
-		</BaseMenu.CheckboxItem>
+		</BaseMenu.CheckboxItem>,
 	);
 }
 

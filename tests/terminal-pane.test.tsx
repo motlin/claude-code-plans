@@ -2260,8 +2260,156 @@ describe("Terminal pane header menu", () =>
 			},
 		).toStrictEqual(
 			{
-				items: ["Open in new window"],
+				items: ["Open in new window", "Cursor styleBlock", "Scrollback10,000 lines"],
 				opened: [[`/terminals/${SESSION_ID}`, "_blank", "noopener"]],
+			},
+		);
+	});
+
+	it("sets the terminal prefs from the cursor, copy and scrollback rows, holding Blink cursor under reduced motion", async () =>
+	{
+		renderSession(true);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Terminal",
+				},
+			),
+		);
+		const openMenu = async () =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "More options",
+					},
+				),
+			);
+			return screen.findByRole("menu");
+		};
+		const rows = (menu: HTMLElement) =>
+			[...menu.querySelectorAll('[role^="menuitem"]')].map((row) => [
+				row.textContent,
+				row.getAttribute("aria-checked"),
+				row.getAttribute("aria-disabled"),
+			]);
+		const pick = async (trigger: string, choice: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name: new RegExp(`^${trigger}`),
+					},
+				),
+			);
+			const row = await screen.findByRole(
+				"menuitemradio",
+				{
+					name: choice,
+				},
+			);
+			const choices = rows(row.closest<HTMLElement>('[role="menu"]')!);
+			fireEvent.click(row);
+			await waitFor(() =>
+			{
+				expect(screen.queryByRole("menu")).toBeNull();
+			});
+			return choices;
+		};
+
+		const menu = await openMenu();
+		const defaults = rows(menu);
+		fireEvent.click(
+			screen.getByRole(
+				"menuitemcheckbox",
+				{
+					name: "Copy on select",
+				},
+			),
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"menuitemcheckbox",
+				{
+					name: "Blink cursor",
+				},
+			),
+		);
+		const toggled = rows(menu);
+		fireEvent.click(
+			screen.getByRole(
+				"menuitemcheckbox",
+				{
+					name: "Blink cursor",
+				},
+			),
+		);
+		const scrollbackChoices = await pick("Scrollback", "1,000 lines");
+		await openMenu();
+		const styleChoices = await pick("Cursor style", "Bar");
+
+		act(() =>
+		{
+			document.documentElement.setAttribute("data-reduce-motion", "true");
+		});
+		const reduced = rows(await openMenu());
+		const blink = screen.getByRole(
+			"menuitemcheckbox",
+			{
+				name: "Blink cursor",
+			},
+		);
+
+		expect(
+			{
+				defaults,
+				toggled,
+				scrollbackChoices,
+				styleChoices,
+				reduced,
+				reason: document.getElementById(blink.getAttribute("aria-describedby") ?? "")?.textContent,
+				stored: ["cursor-style", "cursor-blink", "copy-on-select", "scrollback"].map((key) =>
+					localStorage.getItem(`epitaxy-terminal-${key}`),
+				),
+			},
+		).toStrictEqual(
+			{
+				defaults: [
+					["Open in new window", null, null],
+					["Cursor styleBlock", null, null],
+					["Blink cursor", "true", null],
+					["Copy on select", "false", null],
+					["Scrollback10,000 lines", null, null],
+				],
+				toggled: [
+					["Open in new window", null, null],
+					["Cursor styleBlock", null, null],
+					["Blink cursor", "false", null],
+					["Copy on select", "true", null],
+					["Scrollback10,000 lines", null, null],
+				],
+				scrollbackChoices: [
+					["1,000 lines", "false", null],
+					["5,000 lines", "false", null],
+					["10,000 lines", "true", null],
+				],
+				styleChoices: [
+					["Block", "true", null],
+					["Bar", "false", null],
+					["Underline", "false", null],
+				],
+				reduced: [
+					["Open in new window", null, null],
+					["Cursor styleBar", null, null],
+					["Blink cursor", "true", "true"],
+					["Copy on select", "true", null],
+					["Scrollback1,000 lines", null, null],
+				],
+				reason: "This isn’t available while reduced motion is on. To use it, turn off reduced motion in your system settings and set Motion to System in Settings → Appearance.",
+				stored: ['"bar"', "true", "true", "1000"],
 			},
 		);
 	});
@@ -2310,7 +2458,7 @@ describe("Terminal pane Open terminal here", () =>
 			},
 		).toStrictEqual(
 			{
-				items: ["Open in new window", "Open terminal here"],
+				items: ["Open in new window", "Open terminal here", "Cursor styleBlock", "Scrollback10,000 lines"],
 				calls: 1,
 				failure: "herdr is not running",
 			},
