@@ -973,11 +973,14 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 				controls={chrome.controls}
 				secondRowLead={
 					// Upstream portals the open file's breadcrumb here (files-pane-breadcrumb-row); local's breadcrumb still
-					// sits in the file view's subheader, so the target stays empty.
+					// sits in the file view's subheader, so the target holds only the marker that draws row 2's line while the
+					// tree is shown beside the file area, with or without an open file.
 					<span
 						data-files-breadcrumb=""
 						className="draggable-none flex min-w-0 items-center gap-1 self-stretch overflow-x-clip px-1.5 -mx-1.5 flex-1"
-					/>
+					>
+						{treeIsShown && treeFits && <i hidden data-second-header-line="" />}
+					</span>
 				}
 				moveHandle={chrome.moveHandle}
 			/>

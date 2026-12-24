@@ -10,6 +10,13 @@ import {TOOLBAR_ROVING_OPTIONS, useRovingToolbar} from "../../lib/use-roving-too
 const PANE_HEADER_TOOLBAR_CLASS =
 	"flex shrink-0 items-center gap-xs px-[var(--cds-toolbar-pad-block)] pt-[var(--cds-toolbar-pad-block,0.5rem)] pb-[calc(var(--cds-toolbar-pad-block,0.5rem)+var(--cds-toolbar-strip,0px))] outline-none";
 
+/**
+ * Upstream's second header row: a bottom line that stays transparent until the row carries or contains
+ * `data-second-header-line`.
+ */
+const PANE_SECOND_ROW_CLASS =
+	"relative shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:content-[''] after:border-transparent forced-colors:after:border-[color:CanvasText] data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))] has-data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))]";
+
 /** Upstream's pane Close control hook class (`epitaxy-pane-close-control`), which other upstream rules key off. */
 export const PANE_CLOSE_CONTROL_CLASS = "epitaxy-pane-close-control";
 
@@ -136,7 +143,7 @@ export function PaneHeaderRow({
 				{moveHandle}
 			</div>
 			{twoRows && (
-				<div role="presentation" className="relative shrink-0">
+				<div role="presentation" className={PANE_SECOND_ROW_CLASS}>
 					<PaneToolbar
 						label={label}
 						lead={<div className="flex min-w-0 flex-1 items-center ms-pad-md">{secondRowLead}</div>}

@@ -383,6 +383,7 @@ describe("Files pane header", () =>
 				rowTwoToolbar: secondRow?.querySelector(":scope > [role=toolbar]")?.getAttribute("aria-label"),
 				lead: secondRow?.querySelector("[data-files-breadcrumb]")?.parentElement?.className,
 				breadcrumb: secondRow?.querySelector("[data-files-breadcrumb]")?.className,
+				rowTwoClasses: secondRow?.className.split(" "),
 			},
 		).toStrictEqual(
 			{
@@ -393,6 +394,20 @@ describe("Files pane header", () =>
 				lead: "flex min-w-0 flex-1 items-center ms-pad-md",
 				breadcrumb:
 					"draggable-none flex min-w-0 items-center gap-1 self-stretch overflow-x-clip px-1.5 -mx-1.5 flex-1",
+				rowTwoClasses: [
+					"relative",
+					"shrink-0",
+					"after:pointer-events-none",
+					"after:absolute",
+					"after:inset-x-0",
+					"after:bottom-0",
+					"after:border-b",
+					"after:content-['']",
+					"after:border-transparent",
+					"forced-colors:after:border-[color:CanvasText]",
+					"data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))]",
+					"has-data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))]",
+				],
 			},
 		);
 	});
@@ -466,8 +481,11 @@ describe("Files pane header", () =>
 				name: "Show file tree",
 			},
 		);
+		const secondHeaderLine = () =>
+			pane.querySelector("[data-files-breadcrumb] > i[hidden][data-second-header-line]") !== null;
 		const before =
 		{
+			secondHeaderLine: secondHeaderLine(),
 			pressed: toggle.getAttribute("aria-pressed"),
 			keyshortcuts: toggle.getAttribute("aria-keyshortcuts"),
 			tree: pane.querySelector("[data-files-tree]:not(.hidden)") !== null,
@@ -485,6 +503,7 @@ describe("Files pane header", () =>
 		fireEvent.click(toggle);
 		const after =
 		{
+			secondHeaderLine: secondHeaderLine(),
 			pressed: within(pane)
 				.getByRole(
 					"button",
@@ -515,6 +534,7 @@ describe("Files pane header", () =>
 			{
 				before:
 				{
+					secondHeaderLine: true,
 					pressed: "true",
 					keyshortcuts: "Control+Shift+y",
 					tree: true,
@@ -522,6 +542,7 @@ describe("Files pane header", () =>
 				},
 				after:
 				{
+					secondHeaderLine: false,
 					pressed: "false",
 					treeClasses: ["hidden"],
 					detail: true,
