@@ -213,7 +213,6 @@ const ChangesScopeSchema = z.string().refine((value) => parseDiffScope(value) !=
 export const SidePanelTabsSchema = z.strictObject(
 	{
 		tabs: z.array(PaneKindSchema).readonly(),
-		launcher: z.boolean(),
 		active: PaneKindSchema,
 		hidden: z.boolean(),
 	},

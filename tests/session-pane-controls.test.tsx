@@ -10,7 +10,7 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
 import type {PaneKind} from "../src/lib/pane-layout";
-import {overflowWindow} from "../src/lib/side-panel-tabs";
+import {overflowWindow, pickTab, showSidePanel} from "../src/lib/side-panel-tabs";
 import {installLocalStorage} from "./fake-storage";
 
 class FakeObserver
@@ -187,6 +187,36 @@ describe("sidePanelItems", () =>
 				],
 				idleTasks: [["background-tasks", null]],
 				unregistered: [["links", null]],
+			},
+		);
+	});
+});
+
+describe("side panel tabs", () =>
+{
+	it("shows an empty panel with no tab in its strip, and a pick fills it", () =>
+	{
+		const empty = showSidePanel(null);
+
+		expect(
+			{
+				empty,
+				picked: pickTab(empty, "files"),
+			},
+		).toStrictEqual(
+			{
+				empty:
+				{
+					tabs: [],
+					active: "launcher",
+					hidden: false,
+				},
+				picked:
+				{
+					tabs: ["files"],
+					active: "files",
+					hidden: false,
+				},
 			},
 		);
 	});
@@ -499,7 +529,7 @@ function pick(label: string): void
 
 describe("SessionPaneControls", () =>
 {
-	it("opens the side panel on its launcher and closes it again from the toggle", async () =>
+	it("opens the side panel on its pane list with an empty strip and closes it again from the toggle", async () =>
 	{
 		registerKinds("changes", "files", "links", "background-tasks");
 		renderControls(
@@ -568,14 +598,8 @@ describe("SessionPaneControls", () =>
 					lastInPaneHeader: true,
 					focused: true,
 					regions: ["Side panel"],
-					tabs: [["Open a view", true]],
-					structure: [
-						{
-							box: ["presentation", "launcher"],
-							tab: ["0", "1", "1", "Press Delete or Backspace to close the tab."],
-							close: ["Close Open a view", "true", "-1"],
-						},
-					],
+					tabs: [],
+					structure: [],
 					add: "Open a view",
 					rows: [
 						["Changes", null],
@@ -595,7 +619,7 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("turns the launcher tab into the picked pane, keeps the tabs while the toggle hides the panel, and closes it with its last tab", async () =>
+	it("fills the empty panel with the picked pane, keeps the tabs while the toggle hides the panel, and closes it with its last tab", async () =>
 	{
 		registerKinds("links", "terminal");
 		renderControls();
@@ -623,7 +647,11 @@ describe("SessionPaneControls", () =>
 		await settle();
 		fireEvent.click(sidePanelToggle());
 		await settle();
-		const reshown = stripTabs();
+		const reshown =
+		{
+			tabs: stripTabs(),
+			structure: stripStructure(),
+		};
 		const add = addButton();
 		if (add === undefined) throw new Error("no + button");
 		fireEvent.click(add);
@@ -708,7 +736,17 @@ describe("SessionPaneControls", () =>
 					expanded: "false",
 					regions: [],
 				},
-				reshown: [["links", true]],
+				reshown:
+				{
+					tabs: [["links", true]],
+					structure: [
+						{
+							box: ["presentation", "links"],
+							tab: ["0", "1", "1", "Press Delete or Backspace to close the tab."],
+							close: ["Close links", "true", "-1"],
+						},
+					],
+				},
 				menu: ["Terminal"],
 				added:
 				{
@@ -742,7 +780,7 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("only focuses a pane that already has its own tile, closing the launcher tab, and opens a closed pane's toggle as a tab", async () =>
+	it("only focuses a pane that already has its own tile, closing the empty panel, and opens a closed pane's toggle as a tab", async () =>
 	{
 		registerKinds("links", "terminal");
 		renderControls();
@@ -992,7 +1030,7 @@ describe("SessionPaneControls", () =>
 		},
 	);
 
-	it("offers Side chat after Files and Expand chat last, each closing the launcher before it runs", async () =>
+	it("offers Side chat after Files and Expand chat last, each closing the empty panel before it runs", async () =>
 	{
 		registerKinds("changes", "files", "links");
 		const onOpenSideChat = vi.fn<() => void>();

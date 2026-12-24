@@ -97,15 +97,14 @@ import {usePhoneSheet} from "../../lib/use-phone-sheet";
 import {announce} from "../../lib/live-announcer";
 import
 {
-	addTab,
 	closeTab,
+	emptySidePanel,
 	hideSidePanel,
 	pickTab,
 	registeredTabs,
 	selectTab,
 	showSidePanel,
 	type SidePanelTabs,
-	withLauncherTab,
 } from "../../lib/side-panel-tabs";
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
 import {Tooltip} from "../ui/tooltip";
@@ -2450,7 +2449,7 @@ export function TileHost({
 	const side = useMemo(() =>
 	{
 		const kept = storedSide === null ? null : registeredTabs(storedSide, (kind) => definitions.has(kind));
-		if (sideShown) return kept ?? withLauncherTab(null);
+		if (sideShown) return kept ?? emptySidePanel();
 		return kept?.hidden === true ? kept : null;
 	}, [sideShown, storedSide, definitions]);
 	const setSide = useCallback(
@@ -2507,19 +2506,15 @@ export function TileHost({
 					showWith(pickTab(side, kind));
 					return;
 				}
-				// Upstream's launcher only focuses a pane that already has its own tile, and the launcher tab goes.
+				// Upstream's pane list only focuses a pane that already has its own tile, and an empty panel goes.
 				const rest = side === null ? null : closeTab(side, "launcher");
 				if (rest === null) closeWhole();
 				else setSide(rest);
 				update(openWithMemory(kind, fitWidth()));
 			},
-			addLauncherTab: () =>
-			{
-				showWith(withLauncherTab(side));
-			},
 			addTab: (kind) =>
 			{
-				showWith(addTab(side, kind));
+				showWith(pickTab(side, kind));
 			},
 			selectTab: (tab) =>
 			{

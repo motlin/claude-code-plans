@@ -5,7 +5,7 @@ import {useShortcutKeys} from "../hooks/use-shortcut";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {type PaneKind, PaneKindSchema} from "../lib/pane-layout";
 import type {ShortcutId} from "../lib/shortcuts/registry";
-import {overflowWindow, stripTabs, type SidePanelTabs} from "../lib/side-panel-tabs";
+import {overflowWindow, type SidePanelTabs} from "../lib/side-panel-tabs";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
@@ -62,7 +62,7 @@ function ShortcutHint({id}: {id: ShortcutId})
 	return <Shortcut keys={keys} variant="text" className="text-secondary" />;
 }
 
-/** The pane rows the session offers, upstream's `UP` item builder shared by the launcher tab and the + menu. */
+/** The pane rows the session offers, upstream's `UP` item builder shared by the empty panel and the + menu. */
 function usePanelItems(facts: SidePanelFacts): SidePanelItem[]
 {
 	const host = usePaneHost();
@@ -77,9 +77,9 @@ function usePanelItems(facts: SidePanelFacts): SidePanelItem[]
 }
 
 /**
- * Upstream's launcher tab body: a list of what the panel can show. Picking a
- * pane turns the launcher tab into it; Side chat and Expand chat close the
- * launcher tab first.
+ * Upstream's empty panel body: a list of what the panel can show. Picking a
+ * pane opens it as the first tab; Side chat and Expand chat close the empty
+ * panel first.
  */
 function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: LauncherActions})
 {
@@ -145,7 +145,7 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 	);
 }
 
-const LAUNCHER_TAB_LABEL = "Open a view";
+const ADD_VIEW_LABEL = "Open a view";
 
 const TAB_CLASS =
 	"flex grow h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary outline-none hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
@@ -280,8 +280,8 @@ const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => nu
 };
 
 /**
- * Upstream c3afa59a6's side panel strip: a tab per pane, the closable launcher tab ("Open a view", Globe) last,
- * then the + button whose menu (`vS`) lists the panes and Side chat not yet open ("Every view is open" at the cap).
+ * Upstream c3afa59a6's side panel strip: a tab per pane (none while the panel is empty), then the + button whose
+ * menu (`vS`) lists the panes and Side chat not yet open ("Every view is open" at the cap).
  * Each tab is upstream's vertical tab bar pill: a presentational `[data-vtb-id]` box holding the `role=tab` and an
  * X kept out of the tab order and the accessibility tree, so the tablist owns only tabs; Delete or Backspace
  * closes from the keyboard (the side chat strip's shape).
@@ -305,14 +305,14 @@ function SidePanelStrip({
 	const {onOpenSideChat} = actions;
 	const offersSideChat = onOpenSideChat !== undefined && !host.isOpen("side-chat");
 	const capped = closed.length === 0 && !offersSideChat;
-	const addLabel = capped ? "Every view is open" : LAUNCHER_TAB_LABEL;
+	const addLabel = capped ? "Every view is open" : ADD_VIEW_LABEL;
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
-	const strip = stripTabs(panel);
+	const strip = panel.tabs;
 	const stripKey = strip.join("\0");
-	const labelOf = (tab: PaneKind) => (tab === "launcher" ? LAUNCHER_TAB_LABEL : (definitions.get(tab)?.title ?? tab));
-	const glyphOf = (tab: PaneKind) => (tab === "launcher" ? ICON_GLYPHS.Globe : icons.get(tab));
+	const labelOf = (tab: PaneKind) => definitions.get(tab)?.title ?? tab;
+	const glyphOf = (tab: PaneKind) => icons.get(tab);
 	// Upstream's vtb overflow: the tabs past the strip's edge go invisible and into the More tabs menu, and the tabs
 	// left share the spare width up to the edge.
 	const [layout, setLayout] = useState<StripLayout>(NO_OVERFLOW);
@@ -386,7 +386,7 @@ function SidePanelStrip({
 				ref={listRef}
 				role="tablist"
 				aria-label="Side panel tabs"
-				className={`relative flex min-w-0 items-center gap-1 overflow-hidden ${leadFitClass(strip.length)}`}
+				className={`relative flex min-w-0 items-center gap-1 overflow-hidden empty:hidden ${leadFitClass(strip.length)}`}
 			>
 				{strip.map((tab, index) =>
 				{
@@ -537,7 +537,7 @@ function SidePanelStrip({
 					align="start"
 					popupProps={
 					{
-						"aria-label": LAUNCHER_TAB_LABEL,
+						"aria-label": ADD_VIEW_LABEL,
 					}}
 				>
 					{closed.map((item) =>
@@ -644,7 +644,7 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 			{panel.active === "launcher" ? (
 				<div
 					role="tabpanel"
-					aria-label={LAUNCHER_TAB_LABEL}
+					aria-label={ADD_VIEW_LABEL}
 					data-pane-body
 					className="flex min-h-0 flex-1 flex-col overflow-y-auto"
 				>
@@ -693,8 +693,8 @@ function useRegisterSidePanelLauncher(facts: SidePanelFacts, actions: LauncherAc
 
 /**
  * Upstream's `side-panel-toggle` (`dw`, unlit so it reports `aria-expanded`): `aria-expanded` and the click cover
- * the whole panel (upstream `toggleSidePanel`), which it hides keeping its tabs and shows again, on a fresh
- * launcher tab when it had none. Its glyph is the sidebar on the end side (`wt("end")`: SidebarRight;
+ * the whole panel (upstream `toggleSidePanel`), which it hides keeping its tabs and shows again, empty
+ * when it had none. Its glyph is the sidebar on the end side (`wt("end")`: SidebarRight;
  * local has no RTL). While the panel is open the toggle sits in the panel's own titlebar with `data-shuts-side-panel`,
  * so the session trail drops it.
  */

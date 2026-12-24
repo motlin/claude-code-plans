@@ -26,19 +26,17 @@ export function usePaneHost(): PaneHostApi
 }
 
 /**
- * Upstream bcb2865eb1's tabbed side panel: the `launcher` tile holds a strip of pane tabs and the launcher tab.
- * `panel` is null while the panel is closed or hidden.
+ * Upstream bcb2865eb1's tabbed side panel: the `launcher` tile holds a strip of pane tabs, or a pane
+ * list while it has none. `panel` is null while the panel is closed or hidden.
  */
 export interface SidePanelApi
 {
 	panel: SidePanelTabs | null;
-	/** Upstream `toggleSidePanel`: hides the shown panel keeping its tabs, or shows it (a fresh launcher when it had none). */
+	/** Upstream `toggleSidePanel`: hides the shown panel keeping its tabs, or shows it (empty when it had none). */
 	toggle: () => void;
-	/** Opens `kind` as a tab; a pane already open as its own tile takes focus instead, and the launcher tab closes. */
+	/** Opens `kind` as a tab; a pane already open as its own tile takes focus instead, and an empty panel closes. */
 	openTab: (kind: PaneKind) => void;
-	/** Upstream `addSidePanelLauncherTab`. */
-	addLauncherTab: () => void;
-	/** Opens `kind` as the shown tab, keeping the launcher tab; how a closed pane's toggle opens it. */
+	/** Opens `kind` as the shown tab; how a closed pane's toggle opens it. */
 	addTab: (kind: PaneKind) => void;
 	selectTab: (tab: PaneKind) => void;
 	/** Closing the last tab closes the panel. */
