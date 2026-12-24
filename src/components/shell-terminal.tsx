@@ -12,7 +12,13 @@ import {useTerminalTheme} from "../hooks/use-terminal-theme";
 import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
-import {followTerminalCursorPrefs, readTerminalPrefs, terminalCursorOptions} from "../lib/terminal-prefs";
+import
+{
+	followTerminalCursorPrefs,
+	readTerminalPrefs,
+	subscribeTerminalPrefs,
+	terminalCursorOptions,
+} from "../lib/terminal-prefs";
 import {applyTerminalTheme} from "../lib/terminal-theme";
 import
 {
@@ -139,13 +145,14 @@ export function ShellTerminal({
 
 		const start = (ghostty: typeof import("ghostty-web"), ghosttyAppearance: GhosttyAppearance): (() => void) =>
 		{
+			const prefs = readTerminalPrefs();
 			const terminal = new ghostty.Terminal(
 				{
 					convertEol: false,
-					...terminalCursorOptions(readTerminalPrefs(), isMotionReduced()),
+					...terminalCursorOptions(prefs, isMotionReduced()),
 					fontFamily: ghosttyAppearance.fontFamily,
 					fontSize: ghosttyAppearance.fontSize,
-					scrollback: 10_000,
+					scrollback: prefs.scrollback,
 					theme: ghosttyAppearance.theme,
 				},
 			);
@@ -161,6 +168,12 @@ export function ShellTerminal({
 				terminal.write(text);
 			};
 			const marks = createPromptMarks(terminal);
+			// ghostty trims the oldest rows at once when the limit drops.
+			const unsubscribeScrollback = subscribeTerminalPrefs(() =>
+			{
+				terminal.options.scrollback = readTerminalPrefs().scrollback;
+				marks.handleScrollbackLimit();
+			});
 			installTerminalInput(
 				terminal,
 				selectionActions,
@@ -338,6 +351,7 @@ export function ShellTerminal({
 				terminalWrite = null;
 				applyCursor = null;
 				cursor.dispose();
+				unsubscribeScrollback();
 				copyOnSelect.dispose();
 				if (retry) clearTimeout(retry);
 				if (resizeTimer) clearTimeout(resizeTimer);

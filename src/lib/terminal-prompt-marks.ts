@@ -66,6 +66,8 @@ export interface PromptMarks
 	reset(): void;
 	/** Call after the terminal resized: a column change reflows the buffer, so it drops every mark. */
 	handleResize(): void;
+	/** Call after the scrollback limit changed: lowering it trims the oldest rows without a write. */
+	handleScrollbackLimit(): void;
 	/** Upstream `scrollToCommand`: false when there are no marks, so the key falls through to the shell. */
 	scrollToCommand(direction: CommandScrollDirection): boolean;
 	readonly entries: ReadonlyArray<PromptMarkEntry>;
@@ -233,6 +235,8 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 		const scrollback = term.getScrollbackLength();
 		const cursorY = term.buffer.active.cursorY;
 		const moved = toggled || scrollback !== lastScrollback;
+		// Asked before the shift, so listeners hear about it dropping the last command too.
+		const hadEntries = entries.length > 0;
 		if (scrollback < lastScrollback)
 		{
 			const scrolled = Math.min(lineFeeds, Math.max(0, lineFeeds - (term.rows - 1 - lastCursorY)));
@@ -240,7 +244,7 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 		}
 		lastScrollback = scrollback;
 		lastCursorY = cursorY;
-		if (moved && entries.length > 0) notify();
+		if (moved && hadEntries) notify();
 	};
 
 	const writeBytes = (bytes: Uint8Array): void =>
@@ -308,6 +312,10 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 			if (!reflowed || entries.length === 0) return;
 			disposeAll();
 			notify();
+		},
+		handleScrollbackLimit()
+		{
+			afterWrite(0);
 		},
 		scrollToCommand(direction)
 		{

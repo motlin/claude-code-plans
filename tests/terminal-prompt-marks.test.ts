@@ -401,7 +401,7 @@ describe("createPromptMarks write", () =>
 		);
 	});
 
-	it("shifts rows by the scrollback ghostty prunes, dropping the commands pruned away", () =>
+	it("shifts rows by the scrollback ghostty prunes, or a lowered limit trims, dropping the commands pruned away", () =>
 	{
 		const term = fakeTerminal(
 			{
@@ -416,15 +416,28 @@ describe("createPromptMarks write", () =>
 			marks.write(encoder.encode("\u001B]133;A\u0007\u001B]133;B\u0007\u001B]133;C\u0007\u001B]133;D;0\u0007"));
 		}
 		marks.write(encoder.encode("out\n".repeat(70)));
+		const afterPrune = marks.entries.map((entry) => entry.row);
+		const seen: number[][] = [];
+		marks.subscribe(() =>
+		{
+			seen.push(marks.entries.map((entry) => entry.row));
+		});
+		for (const trimmed of [4, 0, 7])
+		{
+			term.scrollback -= trimmed;
+			marks.handleScrollbackLimit();
+		}
 		expect(
 			{
 				pruned: term.pruned,
-				rows: marks.entries.map((entry) => entry.row),
+				afterPrune,
+				seen,
 			},
 		).toStrictEqual(
 			{
 				pruned: 40,
-				rows: [10],
+				afterPrune: [10],
+				seen: [[6], []],
 			},
 		);
 	});

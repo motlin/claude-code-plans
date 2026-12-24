@@ -7,7 +7,13 @@ import {ShellTerminal} from "../src/components/shell-terminal";
 import {TerminalCommandMarks} from "../src/components/terminal-command-marks";
 import {encodeTerminalText} from "../src/lib/herdr/terminal-protocol";
 import type {GhosttyAppearance} from "../src/lib/server-fns";
-import {setTerminalCopyOnSelect, setTerminalCursorBlink, setTerminalCursorStyle} from "../src/lib/terminal-prefs";
+import
+{
+	setTerminalCopyOnSelect,
+	setTerminalCursorBlink,
+	setTerminalCursorStyle,
+	setTerminalScrollback,
+} from "../src/lib/terminal-prefs";
 import {createPromptMarks, type PromptMarkTerminal} from "../src/lib/terminal-prompt-marks";
 import {installLocalStorage} from "./fake-storage";
 
@@ -429,23 +435,25 @@ describe("shell terminal copy on select", () =>
 	});
 });
 
-describe("shell terminal cursor", () =>
+describe("shell terminal prefs", () =>
 {
-	it("opens with the stored cursor, follows changes live, and stops blinking while the shell is ended", async () =>
+	it("opens with the stored cursor and scrollback lines, follows changes live, and stops blinking while the shell is ended", async () =>
 	{
 		installLocalStorage();
 		setTerminalCursorStyle("bar");
+		setTerminalScrollback(5000);
 		const {getByRole, unmount} = renderShell();
 		await flush();
-		const cursor = () =>
+		const applied = () =>
 		{
 			const options = ghosttyState.terminals[0]?.options ?? {};
-			return [Reflect.get(options, "cursorStyle"), Reflect.get(options, "cursorBlink")];
+			return ["cursorStyle", "cursorBlink", "scrollback"].map((key) => Reflect.get(options, key));
 		};
-		const opened = cursor();
+		const opened = applied();
 		setTerminalCursorStyle("underline");
 		setTerminalCursorBlink(false);
-		const changed = cursor();
+		setTerminalScrollback(1000);
+		const changed = applied();
 		setTerminalCursorBlink(true);
 		receive(
 			{
@@ -454,9 +462,9 @@ describe("shell terminal cursor", () =>
 				signal: null,
 			},
 		);
-		const ended = cursor();
+		const ended = applied();
 		setTerminalCursorStyle("block");
-		const changedWhileEnded = cursor();
+		const changedWhileEnded = applied();
 		fireEvent.click(
 			getByRole(
 				"button",
@@ -465,9 +473,10 @@ describe("shell terminal cursor", () =>
 				},
 			),
 		);
-		const reconnected = cursor();
+		const reconnected = applied();
 		unmount();
 		setTerminalCursorStyle("bar");
+		setTerminalScrollback(10_000);
 		expect(
 			{
 				opened,
@@ -475,16 +484,16 @@ describe("shell terminal cursor", () =>
 				ended,
 				changedWhileEnded,
 				reconnected,
-				unmounted: cursor(),
+				unmounted: applied(),
 			},
 		).toStrictEqual(
 			{
-				opened: ["bar", true],
-				changed: ["underline", false],
-				ended: ["underline", false],
-				changedWhileEnded: ["block", false],
-				reconnected: ["block", true],
-				unmounted: ["block", true],
+				opened: ["bar", true, 5000],
+				changed: ["underline", false, 1000],
+				ended: ["underline", false, 1000],
+				changedWhileEnded: ["block", false, 1000],
+				reconnected: ["block", true, 1000],
+				unmounted: ["block", true, 1000],
 			},
 		);
 	});
