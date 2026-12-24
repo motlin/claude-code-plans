@@ -9,13 +9,14 @@ const BARE_INPUT_CLASS = "w-full min-w-0 border-0 bg-transparent p-0 text-start 
 /** The text's first letter is right-to-left (Hebrew, Arabic and their presentation forms). */
 const STARTS_RIGHT_TO_LEFT = /^\P{L}*[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/u;
 
-/** How a rename settled: by Enter or Escape, or by focus leaving the field. */
-export type RenameSettledBy = "key" | "blur";
+/** How a rename settled: by Enter or Escape, by focus leaving the field, or by the field going away. */
+export type RenameSettledBy = "key" | "blur" | "unmount";
 
 /**
  * claude.ai/code's inline rename: an unbordered input in the title's own font
  * that opens with the whole text selected. Enter commits and Escape cancels;
- * blur commits unless `blurCancels`. Only the first of those counts. `bare`
+ * blur commits unless `blurCancels`, and so does unmounting under
+ * `commitOnUnmount`. Only the first of those counts. `bare`
  * takes upstream's terminal tab field instead, which also follows the
  * direction of the text it opens with.
  */
@@ -26,6 +27,7 @@ export function InlineRenameInput({
 	className,
 	ariaLabel = "Rename",
 	blurCancels = false,
+	commitOnUnmount = false,
 	bare = false,
 }: {
 	value: string;
@@ -34,6 +36,7 @@ export function InlineRenameInput({
 	className?: string;
 	ariaLabel?: string;
 	blurCancels?: boolean;
+	commitOnUnmount?: boolean;
 	bare?: boolean;
 })
 {
@@ -55,6 +58,20 @@ export function InlineRenameInput({
 		if (commit) onCommit(ref.current?.value ?? value, settledBy);
 		else onCancel();
 	};
+
+	const settleOnUnmount = useRef<(() => void) | null>(null);
+	settleOnUnmount.current = () =>
+	{
+		if (commitOnUnmount) settle(true, "unmount");
+	};
+	// A layout effect's cleanup runs while the input is still attached to its ref.
+	useLayoutEffect(
+		() => () =>
+		{
+			settleOnUnmount.current?.();
+		},
+		[],
+	);
 
 	return (
 		<input

@@ -1828,7 +1828,7 @@ describe("Shell tabs", () =>
 		);
 	});
 
-	it("renames a tab inside its own chrome from its own name, saves only a change, brings the title back on a blank, hands focus to the selected terminal, and opens on a double-click of the selected tab", async () =>
+	it("renames a tab inside its own chrome from its own name, saves only a change, brings the title back on a blank, hands focus to the selected terminal, opens on a double-click of the selected tab, and saves once when its pane closes mid-edit", async () =>
 	{
 		await openWithShells(["pty-alice-1"]);
 		const openRename = async (name: string) =>
@@ -2023,6 +2023,37 @@ describe("Shell tabs", () =>
 			selected: await doubleClick("build", "mouse"),
 		};
 
+		// Closing the pane removes the field without a blur.
+		type(
+			screen.getByRole<HTMLInputElement>(
+				"textbox",
+				{
+					name: "Rename terminal",
+				},
+			),
+			"deploy",
+		);
+		const savesBeforeUnmount = tabSaves();
+		const togglePane = () =>
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Terminal",
+					},
+				),
+			);
+		togglePane();
+		const tabsWhileClosed = screen.queryAllByRole("tab").length;
+		const savesOnUnmount = tabSaves() - savesBeforeUnmount;
+		togglePane();
+		const afterUnmount =
+		{
+			tabsWhileClosed,
+			saves: savesOnUnmount,
+			name: shellName(),
+		};
+
 		expect(
 			{
 				unnamedValue,
@@ -2040,6 +2071,7 @@ describe("Shell tabs", () =>
 				focusAfterEnterOnUnselected,
 				afterBlur,
 				doubleClicked,
+				afterUnmount,
 			},
 		).toStrictEqual(
 			{
@@ -2128,6 +2160,12 @@ describe("Shell tabs", () =>
 						selected: undefined,
 						focused: "Rename terminal",
 					},
+				},
+				afterUnmount:
+				{
+					tabsWhileClosed: 0,
+					saves: 1,
+					name: "deploy",
 				},
 			},
 		);

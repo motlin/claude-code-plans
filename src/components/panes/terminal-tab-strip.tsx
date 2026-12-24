@@ -267,6 +267,7 @@ export function TerminalTabStrip({
 							>
 								<InlineRenameInput
 									bare
+									commitOnUnmount
 									value={tab.name ?? ""}
 									ariaLabel="Rename terminal"
 									onCommit={(title, settledBy) =>
