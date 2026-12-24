@@ -30,7 +30,7 @@ const SEPARATOR =
 
 describe("transcriptViewMenuItem", () =>
 {
-	it("offers Normal, Thinking and Verbose radios with the current mode checked", () =>
+	it("offers Normal, Focus, Thinking and Verbose radios with the current mode checked", () =>
 	{
 		expect(
 			transcriptViewMenuItem(
@@ -56,6 +56,13 @@ describe("transcriptViewMenuItem", () =>
 					{
 						kind: "item",
 						id: "transcript-mode",
+						label: "Focus",
+						transcriptMode: "focus",
+						checked: false,
+					},
+					{
+						kind: "item",
+						id: "transcript-mode",
 						label: "Thinking",
 						transcriptMode: "thinking",
 						checked: false,
@@ -72,12 +79,12 @@ describe("transcriptViewMenuItem", () =>
 		);
 	});
 
-	it("drops Thinking when the session has none", () =>
+	it("keeps Focus but drops Thinking when the session has none", () =>
 	{
 		const item = transcriptViewMenuItem(
 			{
-				mode: "verbose",
-				defaultMode: "verbose",
+				mode: "focus",
+				defaultMode: "normal",
 				hasThinking: false,
 			},
 		);
@@ -85,7 +92,7 @@ describe("transcriptViewMenuItem", () =>
 			item.submenu?.map((entry) =>
 				entry.kind === "item" ? `${entry.label}${entry.checked === true ? " ✓" : ""}` : "---",
 			),
-		).toStrictEqual(["Normal", "Verbose ✓"]);
+		).toStrictEqual(["Normal", "Focus ✓", "Verbose", "---", "Make Focus the default"]);
 	});
 
 	it("adds a separator and Make {Mode} the default when the mode differs from the default", () =>
@@ -97,7 +104,7 @@ describe("transcriptViewMenuItem", () =>
 				hasThinking: true,
 			},
 		);
-		expect(item.submenu?.slice(3)).toStrictEqual([
+		expect(item.submenu?.slice(4)).toStrictEqual([
 			SEPARATOR,
 			{
 				kind: "item",
@@ -182,11 +189,11 @@ describe("recordTranscriptViewPick", () =>
 		expect(
 			recordTranscriptViewPick(
 				{
-					verbose: "a",
+					focus: "a",
 				},
 				{
 					sessionId: "b",
-					mode: "verbose",
+					mode: "focus",
 					defaultMode: "normal",
 				},
 			),
@@ -194,7 +201,7 @@ describe("recordTranscriptViewPick", () =>
 			{
 				state:
 				{
-					verbose: true,
+					focus: true,
 				},
 				due: true,
 			},
@@ -517,7 +524,7 @@ describe("header Transcript view submenu", () =>
 			},
 		).toStrictEqual(
 			{
-				checked: ["Normal:true", "Thinking:false", "Verbose:false"],
+				checked: ["Normal:true", "Focus:false", "Thinking:false", "Verbose:false"],
 				after: "verbose/normal",
 			},
 		);

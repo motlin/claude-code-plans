@@ -943,6 +943,13 @@ describe("getSessionMenuItems", () =>
 					{
 						kind: "item",
 						id: "transcript-mode",
+						label: "Focus",
+						transcriptMode: "focus",
+						checked: false,
+					},
+					{
+						kind: "item",
+						id: "transcript-mode",
 						label: "Verbose",
 						transcriptMode: "verbose",
 						checked: false,
