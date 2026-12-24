@@ -31,6 +31,7 @@ function recentSession(
 		unseen: boolean;
 		unseenError: true;
 		archived: boolean;
+		gitBranch: string;
 		pr:
 		{
 			number: number;
@@ -626,6 +627,27 @@ describe("⌘K palette live search", () =>
 		const {dialog} = await openPalette([
 			recentSession("s-wait", "Waiting 0", "blocked"),
 			recentSession("s-run", "Waiting run", "working"),
+			recentSession(
+				"s-branch",
+				"Unrelated branch title",
+				"done",
+				{
+					gitBranch: "dup-mod-single-error",
+				},
+			),
+			recentSession(
+				"s-pr",
+				"Unrelated PR title",
+				"done",
+				{
+					pr:
+					{
+						number: 1657,
+						url: "https://github.com/example/project-a/pull/1657",
+						repository: "example/project-a",
+					},
+				},
+			),
 		]);
 
 		type(dialog, "Waiting");
@@ -700,6 +722,24 @@ describe("⌘K palette live search", () =>
 					},
 					meta: "Just now",
 				},
+			},
+		);
+
+		// A branch or PR number finds its session before any server row arrives.
+		const labelsFor = (query: string) =>
+		{
+			type(dialog, query);
+			return optionLabels(dialog);
+		};
+		expect(
+			{
+				branch: labelsFor("dup-mod"),
+				prNumber: labelsFor("#1657"),
+			},
+		).toStrictEqual(
+			{
+				branch: ["Unrelated branch title"],
+				prNumber: ["Unrelated PR title"],
 			},
 		);
 	});

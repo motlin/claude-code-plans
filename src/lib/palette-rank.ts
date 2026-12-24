@@ -16,17 +16,65 @@ export function paletteTokens(query: string): string[]
 	return tokens.length > 0 ? tokens : [normalized];
 }
 
+/** Upstream's `We`: every token is in the lowercased label, is the PR number, or is "pr" beside the PR number. */
+function tokensMatchLabel(normalizedLabel: string, tokens: readonly string[], prNumber: number | undefined): boolean
+{
+	const pr = prNumber === undefined ? undefined : String(prNumber);
+	return (
+		tokens.length > 0 &&
+		tokens.every(
+			(token) =>
+				normalizedLabel.includes(token) ||
+				token === pr ||
+				(pr !== undefined && token === "pr" && tokens.includes(pr)),
+		)
+	);
+}
+
 /** Upstream's `we`: 0 for a label prefix, 1 when every token is in the label (or names the PR), else 2. */
 export function paletteRank(label: string, query: string, tokens: readonly string[], prNumber?: number): PaletteRank
 {
 	const normalized = label.trim().toLowerCase();
 	if (normalized.startsWith(query.trim().toLowerCase())) return 0;
-	const pr = prNumber === undefined ? undefined : String(prNumber);
-	const allTokens = tokens.every(
-		(token) =>
-			normalized.includes(token) || token === pr || (pr !== undefined && token === "pr" && tokens.includes(pr)),
-	);
-	return tokens.length > 0 && allTokens ? 1 : 2;
+	return tokensMatchLabel(normalized, tokens, prNumber) ? 1 : 2;
+}
+
+/**
+ * Upstream's literal session pass (c170e20a8 `et`): the title or PR number first, else the folder or branch
+ * holding every token, returned as `foundBy`. `null` when nothing matches.
+ */
+export function matchPaletteSession(
+	session:
+	{
+		title: string;
+		projectName: string;
+		gitBranch?: string | undefined;
+		pr?:
+			|
+			  {
+					number: number;
+			  }
+			| undefined;
+	},
+	tokens: readonly string[],
+):
+{
+	foundBy?: string;
+} | null
+{
+	if (tokens.length === 0) return null;
+	if (tokensMatchLabel(session.title.toLowerCase(), tokens, session.pr?.number)) return {};
+	const foundBy = [session.projectName, session.gitBranch].find((name) =>
+	{
+		const normalized = name?.toLowerCase();
+		return normalized !== undefined && tokens.every((token) => normalized.includes(token));
+	});
+	return foundBy === undefined
+		? null
+		:
+			{
+				foundBy,
+			};
 }
 
 /** Upstream's `B` order: rank-0 actions, rank-0 rows, rank-1 actions, rank-1 rows, rank-2 actions, rank-2 rows. */

@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {capOrganic, interleaveByRank, paletteRank, paletteTokens} from "../src/lib/palette-rank";
+import {capOrganic, interleaveByRank, matchPaletteSession, paletteRank, paletteTokens} from "../src/lib/palette-rank";
 
 describe("paletteTokens", () =>
 {
@@ -27,6 +27,65 @@ describe("paletteRank", () =>
 			paletteRank("Fix bug", "pr 864", ["pr", "864"], 863),
 			paletteRank("  Jump to input", " JUMP ", ["jump"]),
 		]).toStrictEqual([1, 0, 2, 1, 1, 2, 0]);
+	});
+});
+
+describe("matchPaletteSession", () =>
+{
+	it("matches the title or PR number first, then the folder, then the branch", () =>
+	{
+		const session =
+		{
+			title: "Fix shortcuts",
+			projectName: "klass",
+			gitBranch: "dup-mod-single-error",
+			pr:
+			{
+				number: 1657,
+			},
+		};
+		const match = (query: string) => matchPaletteSession(session, paletteTokens(query));
+		expect(
+			{
+				title: match("fix-shortcuts"),
+				prNumber: match("1657"),
+				prWord: match("pr 1657"),
+				titleAndPr: match("shortcuts #1657"),
+				otherPr: match("pr 1658"),
+				folder: match("KLASS"),
+				branch: match("dup-mod"),
+				acrossFields: match("klass dup"),
+				nothing: match("nothing"),
+				empty: match(""),
+				bare: matchPaletteSession(
+					{
+						title: "Fix shortcuts",
+						projectName: "klass",
+					},
+					["pr"],
+				),
+			},
+		).toStrictEqual(
+			{
+				title: {},
+				prNumber: {},
+				prWord: {},
+				titleAndPr: {},
+				otherPr: null,
+				folder:
+				{
+					foundBy: "klass",
+				},
+				branch:
+				{
+					foundBy: "dup-mod-single-error",
+				},
+				acrossFields: null,
+				nothing: null,
+				empty: null,
+				bare: null,
+			},
+		);
 	});
 });
 

@@ -198,6 +198,7 @@ import
 {
 	capOrganic,
 	interleaveByRank,
+	matchPaletteSession,
 	PALETTE_FILTERED_MAX_ITEMS,
 	PALETTE_MAX_ORGANIC_ITEMS,
 	paletteRank,
@@ -354,7 +355,7 @@ const KEEPS_SERVER_MATCHES =
 	file: true,
 } as const satisfies Record<UnifiedSearchItem["kind"], boolean>;
 
-/** One typed-search row: an instant title match over recents, or a server hit. */
+/** One typed-search row: an instant title, PR, folder or branch match over recents, or a server hit. */
 interface SearchRow
 {
 	kind: SearchKind;
@@ -369,6 +370,8 @@ interface SearchRow
 	archived?: boolean;
 	/** The session's open PR, shown as upstream's "PR #N" secondary; known from the session list only. */
 	prNumber?: number;
+	/** The folder or branch that matched when the title did not (upstream `foundBy`). */
+	foundBy?: string;
 	href: string | undefined;
 	/** Replaces the relative-time meta, e.g. a routine's next run. */
 	meta?: string;
@@ -443,12 +446,19 @@ function labelMatches(title: string, query: string): TextMatch[]
 
 function instantRows(sessions: readonly SessionListItem[], query: string, markOf: MarkOf): SearchRow[]
 {
+	const queryTokens = paletteTokens(query);
 	const rows: SearchRow[] = [];
 	for (const session of sessions)
 	{
-		if (titleMatches(session.title, query) !== null)
+		const match = matchPaletteSession(session, queryTokens);
+		if (match !== null)
 		{
-			rows.push(sessionRow(session, labelMatches(session.title, query), markOf));
+			rows.push(
+				{
+					...sessionRow(session, labelMatches(session.title, query), markOf),
+					...match,
+				},
+			);
 		}
 	}
 	return rows;
