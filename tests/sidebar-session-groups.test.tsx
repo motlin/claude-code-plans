@@ -1398,8 +1398,8 @@ describe("sidebar SessionGroups", () =>
 		);
 	});
 
-	// Upstream `V$`: awaiting beats error, and neither unread nor running rows mark Show more.
-	it("marks the end of Show more with its hidden rows' most urgent state, naming failed sessions", async () =>
+	// Upstream `V$`: awaiting beats error, neither unread nor running rows mark Show more, and only an error passes a `hint`.
+	it("marks the end of Show more with its hidden rows' most urgent state, naming failed sessions there and in a tooltip", async () =>
 	{
 		const failed = (id: string, title: string, minutesAgo: number) => (
 		{
@@ -1468,12 +1468,52 @@ describe("sidebar SessionGroups", () =>
 					),
 				})),
 			};
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			const tooltipAfter = (ms: number) =>
+			{
+				act(() =>
+				{
+					vi.advanceTimersByTime(ms);
+				});
+				const tip = screen.queryByRole("tooltip");
+				return tip && [tip.textContent, tip.dataset["side"], tip.classList.contains("max-w-[320px]")];
+			};
+			fireEvent.pointerEnter(showMore);
+			const early = tooltipAfter(349);
+			const open = tooltipAfter(1);
+			// The second click of a double-click reveals nothing, so only the click itself can close the tooltip.
+			fireEvent.click(
+				showMore,
+				{
+					detail: 2,
+				},
+			);
+			const clicked = tooltipAfter(0);
+			fireEvent.pointerLeave(showMore);
+			fireEvent.focus(showMore);
+			const focused = tooltipAfter(0);
+			fireEvent.blur(showMore);
+			vi.useRealTimers();
+			vi.setSystemTime(NOW);
+			// Revealing the failed rows turns the row into Show less in place, so it keeps keyboard focus.
+			fireEvent.click(showMore);
+			const revealed = [showMore.isConnected, showMore.getAttribute("aria-label")];
 			cleanup();
-			return result;
+			return {
+				...result,
+				tooltip: [early, open, clicked, focused],
+				revealed,
+			};
 		};
-		const marked = (label: string) => (
+		const marked = (label: string, hint: string | null = null) => (
 		{
 			text: "Show more",
+			tooltip: [null, hint && [hint, "right", true], null, hint && [hint, "right", true]],
+			revealed: [true, "Show less in Recents"],
 			trailing: [
 				{
 					inShowMore: true,
@@ -1493,11 +1533,11 @@ describe("sidebar SessionGroups", () =>
 		).toStrictEqual(
 			{
 				awaiting: marked("Awaiting input"),
-				errored: marked("2 failed, including “Fix login”"),
+				errored: marked("2 failed, including “Fix login”", "2 failed, including “Fix login”"),
 				erroredAndAwaiting: marked("Awaiting input"),
 				unreadAndRunning:
 				{
-					text: "Show more",
+					...marked(""),
 					trailing: [],
 				},
 			},
@@ -1821,7 +1861,7 @@ describe("sidebar SessionGroups", () =>
 		fireEvent.click(showLess);
 		expect(rowTitlesIn(container, "state-done")).toHaveLength(47);
 
-		fireEvent.pointerEnter(showLess.parentElement ?? showLess);
+		fireEvent.pointerEnter(showLess);
 		const tooltip = await screen.findByRole("tooltip");
 		const tooltipClasses = tooltip.className.split(/\s+/);
 		expect(

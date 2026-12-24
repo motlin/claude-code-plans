@@ -940,7 +940,8 @@ export function StaticGroupLabel({
 
 /**
  * A group's muted "Show more" / "Show less" / "Loading…" row (upstream `rr`): double-clicks
- * and clicks while disabled or held are ignored, and `mark` puts a state icon at the row end.
+ * and clicks while disabled or held are ignored, and `mark` puts a state icon at the row end,
+ * whose label is also the row's tooltip when it is an error.
  * `held` (the id for its sr-only reason) marks a Show less that would hide the open session.
  */
 function OverflowRow({
@@ -987,28 +988,29 @@ function OverflowRow({
 			)}
 		</button>
 	);
-	// Upstream wraps the row in a `label:showmore:<groupKey>` drag-shiftable div, and a held row's button
-	// in a lazy 350ms inline-end disabled-reason tooltip (`JJ`) that stays open on click.
+	const hint = mark?.kind === "error" ? mark.label : undefined;
+	// Upstream wraps the row in a `label:showmore:<groupKey>` drag-shiftable div, and every row's button in a lazy
+	// 350ms inline-end tooltip (`JJ`): the held reason, which stays open on click, else the error mark's label.
+	// Always wrapped, so the button keeps focus when a click reveals the failed rows and the hint goes away.
 	return (
 		<div data-row-key={rowKey} className="df-drag-shiftable [overflow-anchor:none]">
-			{held === undefined ? (
-				button
-			) : (
-				<>
-					<Tooltip
-						content={HELD_REASON}
-						side="right"
-						variant="reason"
-						closeOnClick={false}
-						delay={350}
-						className="flex w-full"
-					>
-						{button}
-					</Tooltip>
-					<span id={held} hidden>
-						{HELD_REASON}
-					</span>
-				</>
+			<Tooltip
+				content={held === undefined ? hint : HELD_REASON}
+				closed={held === undefined && hint === undefined}
+				side="right"
+				variant={held === undefined ? undefined : "reason"}
+				multiline
+				closeOnClick={held === undefined}
+				describeAnchor={false}
+				delay={350}
+				triggerIsChild
+			>
+				{button}
+			</Tooltip>
+			{held !== undefined && (
+				<span id={held} hidden>
+					{HELD_REASON}
+				</span>
 			)}
 		</div>
 	);
