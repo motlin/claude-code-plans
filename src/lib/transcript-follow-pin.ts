@@ -20,6 +20,9 @@ const FOLLOW_EDITABLE_SELECTOR =
 /** Upstream `_9`'s narrower editable test for presses forwarded from rows carried outside the feed. */
 const FORWARDED_EDITABLE_SELECTOR = 'input,textarea,[contenteditable="true"]';
 
+/** Upstream `ua` (c0b85942d): set on the scroller while the Focus view follows the end. */
+export const FOCUS_FOLLOWS_END_ATTR = "data-focus-follows-end";
+
 /** Upstream `$De`. */
 export const FOLLOW_REPIN_DELAY_MS = 500;
 

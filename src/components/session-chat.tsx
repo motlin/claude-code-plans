@@ -242,6 +242,7 @@ import
 	keyReleasesPin,
 	pressReleasesPin,
 	secondaryPressKeepsFollow,
+	FOCUS_FOLLOWS_END_ATTR,
 } from "../lib/transcript-follow-pin";
 import {TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import
@@ -1103,6 +1104,7 @@ export const SessionChat = React.memo(function SessionChat({
 	);
 	useTranscriptSelectionAttach(sessionId, containerRef);
 	const clientRows = useClientRows(sessionId);
+	const markFocusFollowsEndRef = useRef<((followsEnd: boolean) => void) | undefined>(undefined);
 
 	useEffect(() =>
 	{
@@ -1122,6 +1124,7 @@ export const SessionChat = React.memo(function SessionChat({
 			const state = String(value);
 			if (container.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) !== state)
 				container.setAttribute(TRANSCRIPT_FOLLOWING_ATTR, state);
+			markFocusFollowsEndRef.current?.(value);
 		};
 		const jumpsToEnd = shouldScrollToEnd && !autoScrolledLocations.has(initialScrollKey);
 		// A fresh visit follows the newest message from mount (upstream's pin starts pinned), not from the jump two
@@ -1339,6 +1342,28 @@ export const SessionChat = React.memo(function SessionChat({
 			if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
 		};
 	}, [initialScrollKey, shouldScrollToEnd, scrollContentRef, followPress]);
+
+	// Apart from the follow effect, so entering or leaving the Focus view never re-derives follow from a scroll position
+	// its relayout just moved.
+	const focusView = transcriptMode === "focus";
+	useEffect(() =>
+	{
+		if (!focusView) return undefined;
+		const container = containerRef.current;
+		if (!container) throw new Error("Expected the session chat container to be mounted.");
+		const scroller = findScrollContainer(container);
+		const markFollowsEnd = (followsEnd: boolean) =>
+		{
+			scroller.toggleAttribute(FOCUS_FOLLOWS_END_ATTR, followsEnd);
+		};
+		markFollowsEnd(container.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) === "true");
+		markFocusFollowsEndRef.current = markFollowsEnd;
+		return () =>
+		{
+			markFocusFollowsEndRef.current = undefined;
+			scroller.removeAttribute(FOCUS_FOLLOWS_END_ATTR);
+		};
+	}, [focusView]);
 
 	return (
 		<TranscriptModeContext.Provider value={transcriptMode}>

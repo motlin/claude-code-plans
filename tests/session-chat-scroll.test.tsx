@@ -8,6 +8,7 @@ import {TranscriptAfterRows} from "../src/components/transcript-after-rows";
 import {jumpToMessage, releaseEndFollow} from "../src/lib/jump-to-message";
 import {setScrollTop} from "../src/lib/scroll-setter";
 import type {SessionLine} from "../src/lib/sessions";
+import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {SESSION_DOCK_COLUMN_CLASS} from "../src/components/dock-tokens";
 import {CHAT_LIST_COLUMN_CLASS} from "../src/lib/transcript-width";
 import {fakeSettings} from "./helpers/fake-settings";
@@ -227,22 +228,57 @@ describe("SessionChat column measure", () =>
 		]);
 	});
 
-	it("ends the feed with upstream's XOe end sentinel and marks the follow state on the transcript", () =>
+	it("ends the feed with upstream's XOe end sentinel and marks the follow state on the transcript, and on the scroller in the Focus view (upstream ua)", () =>
 	{
-		const view = render(
+		const lines = messages(2);
+		const toolResultMap = new Map();
+		const chat = (transcriptMode: TranscriptMode) => (
 			<SessionChat
 				sessionId="session-52"
 				initialScrollKey="history-entry-sentinel"
-				lines={messages(2)}
-				toolResultMap={new Map()}
-			/>,
+				lines={lines}
+				toolResultMap={toolResultMap}
+				transcriptMode={transcriptMode}
+			/>
 		);
+		const view = render(chat("normal"));
 		const container = view.container.firstElementChild!;
 		const following = () => container.getAttribute("data-transcript-following");
 		// A fresh visit follows from mount, before the jump lands, so nothing reads the opening frame as the top.
 		const beforeFirstScroll = following();
 		act(flushAnimationFrames);
 		const afterFirstScroll = following();
+		const scrollerMark = () => document.documentElement.getAttribute("data-focus-follows-end");
+		const markAfter = (step: () => void) =>
+		{
+			step();
+			return scrollerMark();
+		};
+		const focusFollowsEnd =
+		{
+			normalView: scrollerMark(),
+			enteredFocusView: markAfter(() =>
+			{
+				view.rerender(chat("focus"));
+			}),
+			wheeledUp: markAfter(() =>
+				fireEvent.wheel(
+					container,
+					{
+						deltaY: -10,
+					},
+				),
+			),
+			backAtEnd: markAfter(() => fireEvent.scroll(window)),
+			leftFocusView: markAfter(() =>
+			{
+				view.rerender(chat("normal"));
+			}),
+			reenteredFocusView: markAfter(() =>
+			{
+				view.rerender(chat("focus"));
+			}),
+		};
 		act(() =>
 		{
 			releaseEndFollow(document.documentElement);
@@ -262,6 +298,7 @@ describe("SessionChat column measure", () =>
 					style: sentinel.getAttribute("style"),
 				},
 				following: [beforeFirstScroll, afterFirstScroll, following()],
+				focusFollowsEnd,
 			},
 		).toStrictEqual(
 			{
@@ -275,8 +312,21 @@ describe("SessionChat column measure", () =>
 					style: null,
 				},
 				following: ["true", "true", "false"],
+				focusFollowsEnd:
+				{
+					normalView: null,
+					enteredFocusView: "",
+					wheeledUp: null,
+					backAtEnd: "",
+					leftFocusView: null,
+					reenteredFocusView: "",
+				},
 			},
 		);
+		fireEvent.scroll(window);
+		const markBeforeUnmount = scrollerMark();
+		view.unmount();
+		expect([markBeforeUnmount, scrollerMark()]).toStrictEqual(["", null]);
 	});
 });
 
