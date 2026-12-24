@@ -1399,7 +1399,8 @@ describe("sidebar SessionGroups", () =>
 	});
 
 	// Upstream `V$`: awaiting beats error, neither unread nor running rows mark Show more, and only an error passes a `hint`.
-	it("marks the end of Show more with its hidden rows' most urgent state, naming failed sessions there and in a tooltip", async () =>
+	// Upstream `yy` passes `marks:false` for a Date, Status or Project bucket, so its Show more never carries a mark.
+	it("marks the end of a manual section's, Pinned's or Recents' Show more with its hidden rows' most urgent state, naming failed sessions there and in a tooltip", async () =>
 	{
 		const failed = (id: string, title: string, minutesAgo: number) => (
 		{
@@ -1425,17 +1426,38 @@ describe("sidebar SessionGroups", () =>
 				failed("r21", "Fix old logout", 6.5 * DAY_IN_MINUTES + 1),
 			],
 		};
-		const showMoreMark = async (hidden: ReturnType<typeof session>[]) =>
+		const showMoreMark = async (
+			hidden: ReturnType<typeof session>[],
+			{
+				label = "Recents",
+				groupBy = "none",
+				shownBucket = "done",
+				place,
+			}:
+			{
+				label?: string;
+				groupBy?: SessionListPrefs["groupBy"];
+				shownBucket?: SessionBucket;
+				place?: (ids: string[]) => void;
+			} = {},
+		) =>
 		{
+			installLocalStorage();
 			const rows = [
 				...Array.from(
 					{
 						length: 20,
 					},
-					(_, index) => session(`r${index}`, `Row ${index}`, "done", index + 1),
+					(_, index) => session(`r${index}`, `Row ${index}`, shownBucket, index + 1),
 				),
 				...hidden,
-			];
+			].map((row) => (
+			{
+				...row,
+				project: "-projects-test",
+				projectName: "Test project",
+			}));
+			place?.(rows.map(({id}) => id));
 			__unreadStoreTesting.reset();
 			syncUnseenFromSummaries(
 				rows.map(({id, unseen}) => (
@@ -1444,13 +1466,13 @@ describe("sidebar SessionGroups", () =>
 					unseen,
 				})),
 			);
-			const {container} = await renderGroups(
+			await renderGroups(
 				rows,
 				{
 					prefs:
 					{
 						...DEFAULT_SESSION_LIST_PREFS,
-						groupBy: "none",
+						groupBy,
 						activityDays: "all",
 					},
 				},
@@ -1458,7 +1480,7 @@ describe("sidebar SessionGroups", () =>
 			const showMore = screen.getByRole(
 				"button",
 				{
-					name: "Show 2 more in Recents",
+					name: `Show 2 more in ${label}`,
 				},
 			);
 			const result =
@@ -1466,7 +1488,7 @@ describe("sidebar SessionGroups", () =>
 				text: showMore.textContent,
 				described: showMore.hasAttribute("aria-describedby"),
 				trailing: [
-					...container.querySelectorAll('[data-group-key="recents"] button[data-row] span.ms-auto'),
+					...showMore.closest("[data-group-key]")!.querySelectorAll("button[data-row] span.ms-auto"),
 				].map((trailing) => (
 				{
 					inShowMore: showMore.contains(trailing),
@@ -1518,20 +1540,20 @@ describe("sidebar SessionGroups", () =>
 				revealed,
 			};
 		};
-		const unmarked =
+		const unmarked = (section = "Recents") => (
 		{
 			text: "Show more",
 			described: false,
 			tooltip: [null, null, null, null],
-			revealed: [true, "Show less in Recents"],
+			revealed: [true, `Show less in ${section}`],
 			trailing: [],
-		};
-		const marked = (label: string, hint: string | null = null) => (
+		});
+		const marked = (label: string, hint: string | null = null, section = "Recents") => (
 		{
 			text: "Show more",
 			described: true,
 			tooltip: [null, hint && [hint, "right", true], null, hint && [hint, "right", true]],
-			revealed: [true, "Show less in Recents"],
+			revealed: [true, `Show less in ${section}`],
 			trailing: [
 				{
 					inShowMore: true,
@@ -1550,15 +1572,68 @@ describe("sidebar SessionGroups", () =>
 				unreadAndRunning: await showMoreMark(cases.unreadAndRunning),
 				stale: await showMoreMark(cases.stale),
 				recentAndStale: await showMoreMark(cases.recentAndStale),
+				manualSection: await showMoreMark(
+					cases.awaiting,
+					{
+						label: "Test section",
+						place: (ids) =>
+						{
+							const {id: groupId} = createGroup("Test section");
+							for (const id of ids) assign(id, groupId);
+						},
+					},
+				),
+				pinned: await showMoreMark(
+					cases.awaiting,
+					{
+						label: "Pinned",
+						place: (ids) =>
+						{
+							writePinState(
+								{
+									pinnedIds: ids,
+									pinnedOrder: ids,
+								},
+							);
+						},
+					},
+				),
+				date: await showMoreMark(
+					cases.awaiting,
+					{
+						label: "Today",
+						groupBy: "date",
+					},
+				),
+				status: await showMoreMark(
+					[session("r20", "Row 20", "blocked", 21), session("r21", "Row 21", "blocked", 22)],
+					{
+						label: "Needs input",
+						groupBy: "state",
+						shownBucket: "blocked",
+					},
+				),
+				project: await showMoreMark(
+					cases.awaiting,
+					{
+						label: "Test project",
+						groupBy: "project",
+					},
+				),
 			},
 		).toStrictEqual(
 			{
 				awaiting: marked("Awaiting input"),
 				errored: marked("2 failed, including “Fix login”", "2 failed, including “Fix login”"),
 				erroredAndAwaiting: marked("Awaiting input"),
-				unreadAndRunning: unmarked,
-				stale: unmarked,
+				unreadAndRunning: unmarked(),
+				stale: unmarked(),
 				recentAndStale: marked("“Fix logout” failed", "“Fix logout” failed"),
+				manualSection: marked("Awaiting input", null, "Test section"),
+				pinned: marked("Awaiting input", null, "Pinned"),
+				date: unmarked("Today"),
+				status: unmarked("Needs input"),
+				project: unmarked("Test project"),
 			},
 		);
 	});

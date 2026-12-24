@@ -233,6 +233,9 @@ const BUCKET_BADGE_KIND_RANK: readonly SessionStateKind[] = ["awaiting"];
 /** Show more takes neither `keepUnread` nor `keepWorking`, so unread and running rows never mark it (upstream `V$`). */
 const SHOW_MORE_KIND_RANK: readonly SessionStateKind[] = ["awaiting", "error"];
 
+/** A bucket's Show more has no mark (upstream `yy`: `marks:O&&(t||T?"status":"needsYou")`, `O` a manual section). */
+const BUCKET_SHOW_MORE_KIND_RANK: readonly SessionStateKind[] = [];
+
 /** Whether a section is a Status, Date or Project bucket rather than a manual section, Pinned or None's Recents. */
 function isBucket(groupKey: string): boolean
 {
@@ -246,7 +249,7 @@ function badgeKindRank(groupKey: string): readonly SessionStateKind[]
 
 function showMoreKindRank(groupKey: string): readonly SessionStateKind[]
 {
-	return isBucket(groupKey) ? BUCKET_BADGE_KIND_RANK : SHOW_MORE_KIND_RANK;
+	return isBucket(groupKey) ? BUCKET_SHOW_MORE_KIND_RANK : SHOW_MORE_KIND_RANK;
 }
 
 /** The state a row's own icon shows. */
@@ -334,7 +337,7 @@ interface ShowMoreMark
 	label: string;
 }
 
-/** Show more's mark for the rows it hides, or undefined without one (upstream `V$`). */
+/** Show more's mark for the rows it hides, or undefined without one, as in every bucket (upstream `V$`). */
 function useShowMoreMark(group: SessionGroup<SidebarSessionRow>): ShowMoreMark | undefined
 {
 	const {kind, failedTitles} = useHiddenRowsMark(group.hiddenRows, showMoreKindRank(group.key));
