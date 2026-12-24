@@ -4,9 +4,15 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {useTranscriptModeShortcut} from "../src/hooks/use-session-transcript-mode";
+import {announce} from "../src/lib/live-announcer";
 import {bindingsFor} from "../src/lib/shortcuts/match";
 import {SHORTCUTS} from "../src/lib/shortcuts/registry";
 import {TRANSCRIPT_MODES, type TranscriptMode} from "../src/lib/transcript-mode";
+
+vi.mock("../src/lib/live-announcer", () => (
+{
+	announce: vi.fn<(text: string, key: string) => void>(),
+}));
 
 class MemoryStorage implements Storage
 {
@@ -111,6 +117,7 @@ afterEach(() =>
 	cleanup();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
+	vi.mocked(announce).mockClear();
 });
 
 describe("⌃O transcript mode shortcut", () =>
@@ -169,7 +176,7 @@ describe("⌃O transcript mode shortcut", () =>
 		);
 	});
 
-	it("starts in Focus and cycles back through it while Focus is the stored default", () =>
+	it("starts in Focus and cycles back through it while Focus is the stored default, announcing each view", () =>
 	{
 		localStorage.setItem("ccp-default-view-is-focus", "true");
 		renderProbe("session-focus-default");
@@ -179,7 +186,22 @@ describe("⌃O transcript mode shortcut", () =>
 			pressCtrlO();
 			modes.push(currentMode());
 		}
-		expect(modes).toStrictEqual(["focus", "normal", "thinking", "verbose", "focus"]);
+		expect(
+			{
+				modes,
+				announcements: vi.mocked(announce).mock.calls,
+			},
+		).toStrictEqual(
+			{
+				modes: ["focus", "normal", "thinking", "verbose", "focus"],
+				announcements: [
+					["Transcript view: Normal", "transcript-view"],
+					["Transcript view: Thinking", "transcript-view"],
+					["Transcript view: Verbose", "transcript-view"],
+					["Transcript view: Focus", "transcript-view"],
+				],
+			},
+		);
 	});
 
 	it("makes Focus the default without losing the verbosity underneath, and clears it for any other view", () =>

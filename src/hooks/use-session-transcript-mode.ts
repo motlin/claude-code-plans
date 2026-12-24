@@ -1,6 +1,8 @@
 import {useCallback, useMemo, useSyncExternalStore} from "react";
 import {useShortcut} from "./use-shortcut";
 import {VERBOSITY_PRESETS, type Settings, useSettings} from "../components/settings-context";
+import {announce} from "../lib/live-announcer";
+import {transcriptModeLabels} from "../lib/schema-choices";
 import
 {
 	type TranscriptMode,
@@ -63,6 +65,7 @@ export interface SessionTranscriptMode
 	setMode: (mode: TranscriptMode) => void;
 	/** Makes `mode` the default view and drops this session's override. */
 	makeDefault: (mode: TranscriptMode) => void;
+	/** Moves to the next view in ⌃O order and announces it to screen readers. */
 	cycle: () => void;
 }
 
@@ -150,15 +153,15 @@ function useSessionTranscriptMode(
 	);
 	const cycle = useCallback(() =>
 	{
-		setMode(
-			nextTranscriptMode(
-				mode,
-				{
-					hasThinking,
-					defaultIsFocus: defaultMode === "focus",
-				},
-			),
+		const next = nextTranscriptMode(
+			mode,
+			{
+				hasThinking,
+				defaultIsFocus: defaultMode === "focus",
+			},
 		);
+		setMode(next);
+		announce(`Transcript view: ${transcriptModeLabels[next]}`, "transcript-view");
 	}, [setMode, mode, hasThinking, defaultMode]);
 
 	return {
