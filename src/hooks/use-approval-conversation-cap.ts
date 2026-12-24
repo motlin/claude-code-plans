@@ -18,8 +18,15 @@ const SCROLLER_RETRIES = 5;
  * (disconnect and remove both properties) and binds a new one, which measures and measures again whenever the
  * scroller, its child holding the card, the card's parent, or the card body resizes. Turning off or unmounting
  * disconnects and removes both properties from the card.
+ *
+ * `onLowView` hears each fit's view, roomy (true) or low (false). Only the first lookup can report low: once it is
+ * done, upstream reports every later fit as roomy, so a card never changes shape after it is drawn.
  */
-export function useApprovalConversationCap(ref: RefObject<HTMLElement | null>, on: boolean): void
+export function useApprovalConversationCap(
+	ref: RefObject<HTMLElement | null>,
+	on: boolean,
+	onLowView?: (roomy: boolean) => void,
+): void
 {
 	useLayoutEffect(() =>
 	{
@@ -30,9 +37,10 @@ export function useApprovalConversationCap(ref: RefObject<HTMLElement | null>, o
 		let tries = 0;
 		let bound: HTMLElement | null = null;
 		let stop: (() => void) | undefined;
+		let settled = false;
 		const bind = (scroller: HTMLElement) =>
 		{
-			const fitter = createConversationCapFitter(card, win, scroller);
+			const fitter = createConversationCapFitter(card, win, scroller, (roomy) => onLowView?.(settled || roomy));
 			fitter.measure();
 			// Without a ResizeObserver (jsdom) the fitter still measures once.
 			const Resize = maybe(win.ResizeObserver) ?? maybe(globalThis.ResizeObserver);
@@ -66,10 +74,11 @@ export function useApprovalConversationCap(ref: RefObject<HTMLElement | null>, o
 			}
 		};
 		resolve();
+		settled = true;
 		return () =>
 		{
 			if (frame !== undefined) win.cancelAnimationFrame(frame);
 			stop?.();
 		};
-	}, [ref, on]);
+	}, [ref, on, onLowView]);
 }

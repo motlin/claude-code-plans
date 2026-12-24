@@ -34,6 +34,7 @@ import
 	isIdleComposer,
 	onScreen,
 } from "../lib/dock-keys";
+import {SHORT_WINDOW_QUERY, useMediaQuery} from "../lib/use-phone-sheet";
 import {isInKeystrokeSink} from "../lib/shortcuts/match";
 import {storeLeadingAllow, useLeadingAllow} from "../lib/approval-leading-allow";
 import
@@ -334,8 +335,17 @@ export function PermissionCard({
 
 	// Upstream's title gate (`yw` + `hr`): an inline card's title band must be seen from its head to its end.
 	const titleRef = useRef<HTMLDivElement>(null);
-	// Docked, the title scrolls with the body (upstream's `Je`).
-	const inBodyTitle = presentation === "dock";
+	// Upstream's `Je`: the title scrolls with the body when docked, in a short window, or in a low conversation view.
+	// Both inline cases latch for the prompt's life (the session page keys the card by its prompt).
+	const shortWindow = useMediaQuery(SHORT_WINDOW_QUERY);
+	const [shortLatched, setShortLatched] = useState(false);
+	if (shortWindow && !shortLatched) setShortLatched(true);
+	const [firstViewRoomy, setFirstViewRoomy] = useState<boolean | null>(null);
+	const onLowView = useCallback((roomy: boolean) =>
+	{
+		setFirstViewRoomy((first) => first ?? roomy);
+	}, []);
+	const inBodyTitle = presentation === "dock" || shortLatched || firstViewRoomy === false;
 	const titleWatched = titleReadWatched(
 		{
 			title,
@@ -661,6 +671,7 @@ export function PermissionCard({
 			presentation={presentation}
 			inBodyTitle={inBodyTitle}
 			toolCard
+			onLowView={onLowView}
 			queueDepth={queueDepth}
 			enter={enter}
 			titleRef={titleRef}

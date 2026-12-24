@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
-import {describe, expect, it} from "vite-plus/test";
+import {renderHook} from "@testing-library/react";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {useApprovalConversationCap} from "../src/hooks/use-approval-conversation-cap";
 import
 {
 	APPROVAL_CAP_VAR,
@@ -592,5 +594,93 @@ describe("createConversationCapFitter (upstream c2d1aeb56 `K`)", () =>
 	it("formats the cap as upstream's `R`", () =>
 	{
 		expect(capValue(612, 187)).toBe("max(min(max(60vh, calc(22.5rem * var(--cds-rem-scale, 1))), 612px), 187px)");
+	});
+});
+
+describe("useApprovalConversationCap's low view (upstream c2d1aeb56 `Ee`'s onLowView)", () =>
+{
+	afterEach(() =>
+	{
+		vi.unstubAllGlobals();
+	});
+
+	/** Every value the hook reports for a card in a scroller `clientHeight` tall, `late` when only a retry frame finds it. */
+	function lowViews({
+		clientHeight,
+		innerHeight = 700,
+		late = false,
+	}: {
+		clientHeight: number;
+		innerHeight?: number;
+		late?: boolean;
+	})
+	{
+		const frames: FrameRequestCallback[] = [];
+		vi.stubGlobal("innerHeight", innerHeight);
+		vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+		vi.stubGlobal("cancelAnimationFrame", () => {});
+		const scroller = element(document.body);
+		setNumber(scroller, "clientHeight", clientHeight);
+		const card = element(scroller);
+		if (!late) scroller.style.overflowY = "auto";
+		const onLowView = vi.fn<(roomy: boolean) => void>();
+		const {unmount} = renderHook(() =>
+		{
+			useApprovalConversationCap(
+				{
+					current: card,
+				},
+				true,
+				onLowView,
+			);
+		});
+		scroller.style.overflowY = "auto";
+		for (const callback of frames.splice(0)) callback(0);
+		unmount();
+		scroller.remove();
+		return onLowView.mock.calls;
+	}
+
+	it("reports low only when the first fit on mount has at most 292px in a window over 320px tall", () =>
+	{
+		expect(
+			{
+				low: lowViews(
+					{
+						clientHeight: 292,
+					},
+				),
+				roomy: lowViews(
+					{
+						clientHeight: 293,
+					},
+				),
+				tinyWindow: lowViews(
+					{
+						clientHeight: 250,
+						innerHeight: 320,
+					},
+				),
+				unlaid: lowViews(
+					{
+						clientHeight: 0,
+					},
+				),
+				foundLate: lowViews(
+					{
+						clientHeight: 250,
+						late: true,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				low: [[false]],
+				roomy: [[true]],
+				tinyWindow: [[true]],
+				unlaid: [],
+				foundLate: [[true]],
+			},
+		);
 	});
 });

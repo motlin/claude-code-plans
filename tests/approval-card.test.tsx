@@ -842,7 +842,7 @@ describe("approval conversation cap (upstream c2d1aeb56 `q`)", () =>
 		);
 	}
 
-	it("fits an inline tool card to its scroller, re-measures on resize and clears both properties on unmount", () =>
+	it("fits an inline tool card to its scroller, re-measures on resize, keeps its first fit's title place and clears both properties on unmount", () =>
 	{
 		const view = render(card("card"));
 		const scroller = screen.getByTestId("scroller");
@@ -855,6 +855,11 @@ describe("approval conversation cap (upstream c2d1aeb56 `q`)", () =>
 		setClientHeight(scroller, 600);
 		FakeResizeObserver.fire();
 		const short = cap();
+		const titleInBody = () =>
+			document.querySelector("[data-approval-card-body] [data-testid=approval-title-region]") !== null;
+		setClientHeight(scroller, 250);
+		FakeResizeObserver.fire();
+		const roomyThenLow = titleInBody();
 		const fitters = FakeResizeObserver.fitters(scroller);
 		const observed = fitters
 			.flatMap(({observed}) => observed)
@@ -868,14 +873,28 @@ describe("approval conversation cap (upstream c2d1aeb56 `q`)", () =>
 							: "other",
 			);
 		view.unmount();
+		const afterUnmount = [cap(), root.style.getPropertyValue("--approval-conversation-end-reclaim")];
+		const disconnected = fitters.map((fitter) => fitter.disconnected);
+		// A second card whose very first fit is low.
+		const clientHeight = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(250);
+		render(card("card"));
+		const low = titleInBody();
+		clientHeight.mockReturnValue(800);
+		FakeResizeObserver.fire();
 		expect(
 			{
 				mounted,
 				tall,
 				short,
 				observed,
-				afterUnmount: [cap(), root.style.getPropertyValue("--approval-conversation-end-reclaim")],
-				disconnected: fitters.map(({disconnected}) => disconnected),
+				afterUnmount,
+				disconnected,
+				titleInBody:
+				{
+					roomyThenLow,
+					low,
+					lowThenRoomy: titleInBody(),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -886,6 +905,12 @@ describe("approval conversation cap (upstream c2d1aeb56 `q`)", () =>
 				observed: ["scroller", "column", "column", "body"],
 				afterUnmount: ["", ""],
 				disconnected: [true],
+				titleInBody:
+				{
+					roomyThenLow: false,
+					low: true,
+					lowThenRoomy: true,
+				},
 			},
 		);
 	});

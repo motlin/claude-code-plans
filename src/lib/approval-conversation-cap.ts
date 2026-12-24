@@ -6,7 +6,7 @@
  * tail space under it. Pure DOM; `hooks/use-approval-conversation-cap.ts` drives it. Left out: the closest
  * `[data-rocksteady-sizer]` content end and a `[data-end-hold-lowered]` ancestor's `--end-hold-room` (no local
  * surface); everything behind upstream's gated `commandPlace === "leads"` value floor (`we`/`[data-approval-value]`,
- * `data-scrolls-whole`, the low-view callback); and the `[data-approval-queue]` `data-above-card` toggle (`Q`).
+ * `data-scrolls-whole`, and its use of the low-view callback); and the `[data-approval-queue]` `data-above-card` toggle (`Q`).
  * Local adaptation: upstream's composer dock sits outside the transcript column and the scroller reserves it as
  * scroll-padding-bottom, but the local session page's composer footer (`[data-session-footer]`) is sticky inside the
  * scroller's column, so the fitter never counts it as a row after the card and subtracts its height from the room.
@@ -21,6 +21,10 @@ const GAP = 8;
 const RECLAIM_CAP = 40;
 /** Upstream `A`: the body never caps below this. */
 const BODY_FLOOR = 34;
+/** Upstream's low view: a conversation at most this tall moves the title into the card's body. */
+const LOW_VIEW = 292;
+/** Upstream reports no low view in a window this short, whose card isn't capped at all (`vh-max-320:max-h-none`). */
+const TINY_WINDOW = 320;
 /** Upstream `j` (`.epitaxy-approval-body`), the local body attribute. */
 export const APPROVAL_BODY_SELECTOR = "[data-approval-card-body]";
 /** The local session page's composer footer, sticky inside the scroller's column (upstream docks it outside). */
@@ -143,12 +147,14 @@ export interface ConversationCapFitter
 
 /**
  * Upstream `Te`'s measure: writes or removes the cap and the end reclaim on `card.style`. Two clipped measures in a
- * row under a cap make it stop capping for the fitter's lifetime.
+ * row under a cap make it stop capping for the fitter's lifetime. Each measure of a laid-out scroller reports whether
+ * its view is roomy (true) or low (false).
  */
 export function createConversationCapFitter(
 	card: HTMLElement,
 	win: Window,
 	scroller: HTMLElement,
+	onLowView?: (roomy: boolean) => void,
 ): ConversationCapFitter
 {
 	const flow = flowBox(card, win);
@@ -173,14 +179,12 @@ export function createConversationCapFitter(
 		const reclaim = lastVisible(flow, scroller, after, win)
 			? Math.min(RECLAIM_CAP, Math.max(0, roundDown(spare - GAP, reclaimNow)))
 			: 0;
-		const room = roundDown(
+		const view =
 			scroller.clientHeight -
-				px(scrollerStyle.scrollPaddingTop) -
-				px(scrollerStyle.scrollPaddingBottom) -
-				footerHeight(scroller, win) -
-				(spare - reclaim),
-			previousRoom,
-		);
+			px(scrollerStyle.scrollPaddingTop) -
+			px(scrollerStyle.scrollPaddingBottom) -
+			footerHeight(scroller, win);
+		const room = roundDown(view - (spare - reclaim), previousRoom);
 		previousRoom = room;
 		const body = card.querySelector(APPROVAL_BODY_SELECTOR);
 		const lastBottom = card.lastElementChild?.getBoundingClientRect().bottom ?? box.bottom;
@@ -199,6 +203,7 @@ export function createConversationCapFitter(
 		if (!gaveUp && room > 0 && atEnd && Number.isFinite(floor))
 			card.style.setProperty(APPROVAL_CAP_VAR, capValue(room, floor));
 		else card.style.removeProperty(APPROVAL_CAP_VAR);
+		if (view > 0) onLowView?.(view > LOW_VIEW || win.innerHeight <= TINY_WINDOW);
 	};
 	return {
 		column,

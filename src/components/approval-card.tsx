@@ -271,6 +271,7 @@ export function ApprovalCardShell({
 	presentation = "dock",
 	inBodyTitle = false,
 	toolCard = false,
+	onLowView,
 	queueDepth = 0,
 	enter = false,
 	compact = false,
@@ -310,6 +311,8 @@ export function ApprovalCardShell({
 	 * conversation's visible room and reclaims the tail space under it (`use-approval-conversation-cap.ts`).
 	 */
 	toolCard?: boolean;
+	/** Hears whether an inline `toolCard`'s conversation view is roomy (true) or low (false); keep it stable. */
+	onLowView?: (roomy: boolean) => void;
 	/** Upstream's `queueDepth`: requests pending behind this one. Only the dock draws them, as ghosts (`w`'s `V`). */
 	queueDepth?: number;
 	/** Upstream's 160ms enter fade for a live arrival; false marks the card `data-skip-approval-enter`. */
@@ -357,7 +360,7 @@ export function ApprovalCardShell({
 		},
 		[rootRef],
 	);
-	useApprovalConversationCap(root, inFlowTool);
+	useApprovalConversationCap(root, inFlowTool, onLowView);
 	const frame = inFlowTool
 		? IN_FLOW_TOOL_CARD_FRAME
 		: band

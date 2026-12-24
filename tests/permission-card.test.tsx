@@ -3500,6 +3500,60 @@ describe("PermissionCard", () =>
 		);
 	});
 
+	it("heads an inline card's body with its banded title in a window at most 420px tall, and keeps it there once the window grows", () =>
+	{
+		let short = true;
+		const listeners = new Set<() => void>();
+		vi.stubGlobal("matchMedia", (query: string) => (
+		{
+			matches: short && query === "(max-height: 420px)",
+			media: query,
+			addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+			removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+		}));
+		const {container} = renderCard();
+		const body = container.querySelector("[data-approval-card-body]")!;
+		const placement = () => (
+		{
+			regions: container.querySelectorAll("[data-testid=approval-title-region]").length,
+			region: [
+				body.firstElementChild?.getAttribute("data-testid"),
+				body.firstElementChild?.getAttribute("class"),
+			],
+			band: body.firstElementChild?.firstElementChild?.getAttribute("class"),
+			bodyMargins: [...body.classList].filter((name) => name.startsWith("-mt-")),
+		});
+		const inShortWindow = placement();
+		short = false;
+		act(() =>
+		{
+			for (const listener of listeners) listener();
+		});
+		const afterGrowing = placement();
+		vi.unstubAllGlobals();
+		const inBody =
+		{
+			regions: 1,
+			region: [
+				"approval-title-region",
+				"epitaxy-scroll-clamp scroll-fade-y focus-visible:outline-hidden focus-visible:shadow-focus shrink-0 overflow-y-auto not-last:-mb-[14px] -mx-pad-lg px-lg",
+			],
+			band: "-mx-pad-lg flex flex-col gap-xs px-lg bg-alpha-1 py-md",
+			bodyMargins: ["-mt-1"],
+		};
+		expect(
+			{
+				inShortWindow,
+				afterGrowing,
+			},
+		).toStrictEqual(
+			{
+				inShortWindow: inBody,
+				afterGrowing: inBody,
+			},
+		);
+	});
+
 	it("paints the docked card as upstream's dock root: a sidebar backdrop child, 12px gaps, no presentation attribute, and a permission title heading the body", () =>
 	{
 		const look = ["bg-surface-2", "shadow-[var(--approval-card-shadow)]", "bg-surface-popover"];
