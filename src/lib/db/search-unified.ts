@@ -2,15 +2,27 @@ import {randomUUID} from "node:crypto";
 import {basename, relative, sep} from "node:path";
 import {sql, type SQL} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
-import type {UnifiedSearchDate, UnifiedSearchItem, UnifiedSearchParams} from "../api/search";
+import type {UnifiedSearchDate, UnifiedSearchItem} from "../api/search";
+import type {UnifiedSearchParams} from "../api/search-params";
 import {toMdSlug} from "../md-slug";
 import type {Snippet, TextMatch} from "../search-text";
-import {searchMessageContentSessions, toFtsQuery, tokenizeFileSearchQuery} from "./queries";
+import {comparePaletteRows, matchPaletteSession, paletteRank, paletteTokens, paletteWeaker} from "../palette-rank";
+import {ownRepositoryPr, readOriginRepoName} from "../session-own-pr";
+import
+{
+	listPaletteSessionCandidates,
+	searchMessageContentSessions,
+	toFtsQuery,
+	tokenizeFileSearchQuery,
+	type PaletteSessionCandidate,
+} from "./queries";
 import type * as schema from "./schema";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
 
 const SNIPPET_TOKENS = 24;
+/** Upstream's ⌘K window (c170e20a8 `Y`): folders and branches match only the 50 newest unarchived and 50 newest archived sessions. */
+const PALETTE_NAME_WINDOW = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Sentinels
@@ -248,6 +260,100 @@ function searchSessions(
 	return items;
 }
 
+/** The session if upstream's literal pass matches it, without a foreign PR; folder and branch count only inside the window. */
+function matchCandidate(
+	candidate: PaletteSessionCandidate,
+	inWindow: boolean,
+	tokens: readonly string[],
+): PaletteSessionCandidate | null
+{
+	const match = matchPaletteSession(candidate, tokens);
+	if (match === null || (match.foundBy !== undefined && !inWindow)) return null;
+	// The origin read touches the disk, so only matched sessions pay for it. A foreign PR is not the session's own.
+	const {pr, cwd} = candidate;
+	if (pr === undefined || cwd === undefined || ownRepositoryPr(pr, readOriginRepoName(cwd)) !== null)
+	{
+		return candidate;
+	}
+	return matchCandidate(
+		{
+			...candidate,
+			pr: undefined,
+		},
+		inWindow,
+		tokens,
+	);
+}
+
+/** Upstream's literal ⌘K session pass over every session: titles and PR numbers, then folders and branches, in its rank order. */
+function searchPaletteSessions(db: IndexDb, params: UnifiedSearchParams, cutoff: number | null): UnifiedSearchItem[]
+{
+	const {query} = params;
+	const tokens = paletteTokens(query);
+	const windowCounts =
+	{
+		active: 0,
+		archived: 0,
+	};
+	return listPaletteSessionCandidates(db)
+		.flatMap((session) =>
+		{
+			const inWindow = ++windowCounts[session.archived ? "archived" : "active"] <= PALETTE_NAME_WINDOW;
+			if (params.project !== undefined && session.project !== params.project) return [];
+			if (cutoff !== null && session.mtimeMs < cutoff) return [];
+			if (params.archived === true && !session.archived) return [];
+			const candidate = matchCandidate(session, inWindow, tokens);
+			if (candidate === null) return [];
+			const rank = paletteRank(candidate.title, query, tokens, candidate.pr?.number);
+			return [
+				{
+					candidate,
+					rank,
+					weaker: paletteWeaker(candidate.title, query, tokens, rank, candidate.pr?.number),
+					archived: candidate.archived,
+					mtime: new Date(candidate.mtimeMs).toISOString(),
+				},
+			];
+		})
+		.toSorted((left, right) => left.rank - right.rank || comparePaletteRows(left, right))
+		.slice(0, params.limit)
+		.map(({candidate, mtime}) => (
+		{
+			kind: "session" as const,
+			id: candidate.id,
+			title: candidate.title,
+			titleMatches: substringMatches(candidate.title, tokens),
+			projectId: candidate.project,
+			projectName: candidate.projectName,
+			mtime,
+			archived: candidate.archived,
+			...(candidate.pr === undefined
+				? {}
+				:
+					{
+						prNumber: candidate.pr.number,
+					}),
+		}));
+}
+
+/** Puts the literal hits first, each with the snippet its full-text hit found. */
+function leadWithLiteralHits(
+	literal: readonly UnifiedSearchItem[],
+	fetched: readonly UnifiedSearchItem[],
+): UnifiedSearchItem[]
+{
+	const fetchedById = new Map(fetched.map((item) => [item.id, item]));
+	const literalIds = new Set(literal.map((item) => item.id));
+	return [
+		...literal.map((item) => (
+		{
+			...fetchedById.get(item.id),
+			...item,
+		})),
+		...fetched.filter((item) => !literalIds.has(item.id)),
+	];
+}
+
 function docHref(row: DocHitRow): string
 {
 	const slug = toMdSlug(basename(row.path));
@@ -375,7 +481,7 @@ function searchFiles(
 /**
  * Unified search over sessions (title FTS merged with transcript FTS, one item
  * per session with title hits first), plans and memories (`docs_fts`), and
- * indexed files.
+ * indexed files. A palette search leads with upstream's literal session matches.
  */
 export function searchUnifiedDb(db: IndexDb, params: UnifiedSearchParams, now: number): UnifiedSearchItem[]
 {
@@ -396,7 +502,12 @@ export function searchUnifiedDb(db: IndexDb, params: UnifiedSearchParams, now: n
 	const items: UnifiedSearchItem[] = [];
 	if (params.type === "all" || params.type === "sessions")
 	{
-		items.push(...searchSessions(db, ftsQuery, terms, params, cutoff, projectNames, sentinels));
+		const fetched = searchSessions(db, ftsQuery, terms, params, cutoff, projectNames, sentinels);
+		items.push(
+			...(params.palette === true
+				? leadWithLiteralHits(searchPaletteSessions(db, params, cutoff), fetched)
+				: fetched),
+		);
 	}
 	// Archiving applies to sessions only, so the Archived filter leaves no plan, memory or file hits.
 	if (params.archived === true) return items.slice(0, params.limit);

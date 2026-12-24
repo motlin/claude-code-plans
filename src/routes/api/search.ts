@@ -1,7 +1,8 @@
 import {createFileRoute} from "@tanstack/react-router";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {withMethodNotAllowed} from "../../lib/api/method-not-allowed";
-import {UnifiedSearchParamsSchema, UnifiedSearchResponse} from "../../lib/api/search";
+import {UnifiedSearchResponse} from "../../lib/api/search";
+import {UnifiedSearchParamsSchema} from "../../lib/api/search-params";
 import type * as schema from "../../lib/db/schema";
 import {searchUnifiedDb} from "../../lib/db/search-unified";
 

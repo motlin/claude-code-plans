@@ -301,6 +301,58 @@ export function getContextBriefProject(db: IndexDb, cwd: string): ContextBriefPr
 	return row ?? null;
 }
 
+export interface PaletteSessionCandidate
+{
+	id: string;
+	title: string;
+	project: string;
+	projectName: string;
+	mtimeMs: number;
+	archived: boolean;
+	gitBranch: string | undefined;
+	cwd: string | undefined;
+	pr: SessionPrLink | undefined;
+}
+
+/** Every main session, newest first, with only the fields ⌘K matches and shows. */
+export function listPaletteSessionCandidates(db: IndexDb): PaletteSessionCandidate[]
+{
+	const projectNames = getProjectNameMap(db);
+	const archivedIds = getArchivedSessionIds(db);
+	return db
+		.select(
+			{
+				id: schema.sessions.id,
+				projectId: schema.sessions.projectId,
+				title: schema.sessions.title,
+				customTitle: schema.sessions.customTitle,
+				cwd: schema.sessions.cwd,
+				gitBranch: schema.sessions.gitBranch,
+				mtimeMs: schema.sessions.mtimeMs,
+				prNumber: schema.sessions.prNumber,
+				prUrl: schema.sessions.prUrl,
+				prRepository: schema.sessions.prRepository,
+				remoteControl: sessionRemoteControlColumn,
+			},
+		)
+		.from(schema.sessions)
+		.where(eq(schema.sessions.isSidechain, 0))
+		.orderBy(desc(schema.sessions.mtimeMs), desc(schema.sessions.id))
+		.all()
+		.map((row) => (
+		{
+			id: row.id,
+			title: rowTitle(row, row.remoteControl).title,
+			project: row.projectId,
+			projectName: projectNames.get(row.projectId) ?? row.projectId,
+			mtimeMs: row.mtimeMs,
+			archived: archivedIds.has(row.id),
+			gitBranch: row.gitBranch ?? undefined,
+			cwd: row.cwd ?? undefined,
+			pr: sessionPrLink(row),
+		}));
+}
+
 /**
  * A flat, mtime-descending cursor into the sessions list. Pagination compares
  * on (mtimeMs, id) so ties on mtimeMs never drop or duplicate rows at a page

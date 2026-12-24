@@ -323,7 +323,7 @@ describe("⌘K palette live search", () =>
 		expect(optionLabels(dialog)).toStrictEqual(["Refactor auth module"]);
 
 		const request = await awaitRequest();
-		expect(request.url).toBe("/api/search?query=auth");
+		expect(request.url).toBe("/api/search?query=auth&palette=true");
 		request.resolve([
 			serverSession(
 				"sess-2",
@@ -816,7 +816,7 @@ describe("⌘K palette live search", () =>
 		);
 	});
 
-	it("marks server-only session hits from the session list, with its PR and archived state", async () =>
+	it("marks server session hits from the session list or the hit itself, with their PR and archived state", async () =>
 	{
 		const pr = (number: number) => (
 		{
@@ -867,6 +867,14 @@ describe("⌘K palette live search", () =>
 					state: "waiting",
 				},
 			),
+			serverSession(
+				"s6",
+				"Foxtrot",
+				{
+					archived: true,
+					prNumber: 77,
+				},
+			),
 		]);
 
 		await waitFor(() =>
@@ -890,6 +898,7 @@ describe("⌘K palette live search", () =>
 				s3: row("Charlie"),
 				s4: row("Delta"),
 				s5: row("Echo"),
+				s6: row("Foxtrot"),
 			},
 		).toStrictEqual(
 			{
@@ -927,6 +936,13 @@ describe("⌘K palette live search", () =>
 					dot: ACCENT_DOT,
 					meta: "Just now",
 					archived: false,
+				},
+				s6:
+				{
+					sr: undefined,
+					dot: undefined,
+					meta: "PR #77 · Just nowArchived",
+					archived: true,
 				},
 			},
 		);
@@ -1765,7 +1781,7 @@ describe("⌘K palette filters", () =>
 
 		type(dialog, "type:code auth");
 
-		expect((await awaitRequest()).url).toBe("/api/search?query=auth&type=sessions");
+		expect((await awaitRequest()).url).toBe("/api/search?query=auth&type=sessions&palette=true");
 	});
 
 	it("maps tokens onto the search request", async () =>
@@ -1774,7 +1790,7 @@ describe("⌘K palette filters", () =>
 
 		type(dialog, "date:week type:plans auth");
 
-		expect((await awaitRequest()).url).toBe("/api/search?query=auth&type=plans&date=week");
+		expect((await awaitRequest()).url).toBe("/api/search?query=auth&type=plans&date=week&palette=true");
 	});
 
 	it("centers upstream's No results for the query and announces it when the All search finds nothing", async () =>
@@ -2037,7 +2053,7 @@ describe("⌘K palette filters", () =>
 		);
 		type(dialog, "zzqxvq");
 		const request = await awaitRequest();
-		expect(request.url).toBe("/api/search?query=zzqxvq&type=sessions");
+		expect(request.url).toBe("/api/search?query=zzqxvq&type=sessions&palette=true");
 		request.resolve([]);
 
 		await within(dialog).findByText(
@@ -2063,7 +2079,7 @@ describe("⌘K palette filters", () =>
 		);
 		await waitFor(() =>
 		{
-			expect(pending.map((search) => search.url)).toContain("/api/search?query=zzqxvq");
+			expect(pending.map((search) => search.url)).toContain("/api/search?query=zzqxvq&palette=true");
 		});
 	});
 

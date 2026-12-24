@@ -165,7 +165,7 @@ const ENDPOINTS: Array<
 		module: "../../src/routes/api/usage",
 	},
 	{
-		path: `/api/search?query=${TYPED_QUERY}`,
+		path: `/api/search?query=${TYPED_QUERY}&palette=true`,
 		module: "../../src/routes/api/search",
 	},
 ];

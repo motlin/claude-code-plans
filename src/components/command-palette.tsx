@@ -681,13 +681,27 @@ function serverRow(
 	const session = item.kind === "session" ? sessionsById.get(item.id) : undefined;
 	if (session === undefined)
 	{
-		return item.state === "waiting"
-			?
-				{
-					...row,
-					mark: "awaiting",
-				}
-			: row;
+		return {
+			...row,
+			...(item.state === "waiting"
+				?
+					{
+						mark: "awaiting" as const,
+					}
+				: {}),
+			...(item.archived === undefined
+				? {}
+				:
+					{
+						archived: item.archived,
+					}),
+			...(item.prNumber === undefined
+				? {}
+				:
+					{
+						prNumber: item.prNumber,
+					}),
+		};
 	}
 	const mark = markOf(session)?.mark;
 	return {
@@ -1968,9 +1982,12 @@ function PalettePopup({
 	const serverSearch = useQuery(
 		{
 			...unifiedSearchQueryOptions(
-				debouncedParams ??
 				{
-					query: "",
+					...(debouncedParams ??
+					{
+						query: "",
+					}),
+					palette: true,
 				},
 			),
 			enabled: serverActive && debouncedParams !== null && debouncedParams.query !== "",

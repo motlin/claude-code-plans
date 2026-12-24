@@ -7,10 +7,10 @@ import
 {
 	UnifiedSearchDateSchema,
 	UnifiedSearchKindSchema,
-	UnifiedSearchParamsSchema,
 	UnifiedSearchResponse,
 	UnifiedSearchTypeSchema,
 } from "../src/lib/api/search";
+import {UnifiedSearchParamsSchema} from "../src/lib/api/search-params";
 import {SessionSummaryStateSchema} from "../src/lib/api/sessions";
 import
 {

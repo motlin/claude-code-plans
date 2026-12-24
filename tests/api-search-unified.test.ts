@@ -48,6 +48,8 @@ describe("unified search API", () =>
 			projectId?: string;
 			mtimeMs?: number;
 			content?: string;
+			gitBranch?: string;
+			prNumber?: number;
 		},
 	): void
 	{
@@ -63,6 +65,10 @@ describe("unified search API", () =>
 					createdAt: 0,
 					mtimeMs: options.mtimeMs ?? NOW - HOUR,
 					filePath: `/sessions/${id}.jsonl`,
+					gitBranch: options.gitBranch ?? null,
+					prNumber: options.prNumber ?? null,
+					prUrl: options.prNumber === undefined ? null : `https://example.com/pull/${options.prNumber}`,
+					prRepository: options.prNumber === undefined ? null : "example/alpha",
 				},
 			)
 			.run();
@@ -457,6 +463,129 @@ describe("unified search API", () =>
 			{
 				archived: ["s-archived"],
 				unfiltered: ["/projects/alpha/login.md", "s-active", "s-archived"],
+			},
+		);
+	});
+
+	it("leads a palette search with titles and PR numbers from every session, then folders and branches from the 50 newest", async () =>
+	{
+		const old = NOW - 90 * DAY;
+		seedSession(
+			"s-pr",
+			{
+				title: "Old pull request",
+				mtimeMs: old,
+				prNumber: 1657,
+			},
+		);
+		seedSession(
+			"s-title",
+			{
+				title: "Fix login-flow",
+				mtimeMs: old,
+			},
+		);
+		seedSession(
+			"s-content",
+			{
+				title: "Mentions it",
+				content: "login flow and widget and 1657",
+			},
+		);
+		seedSession(
+			"s-branch-archived",
+			{
+				title: "Archived branch",
+				mtimeMs: old,
+				gitBranch: "widget-archived",
+			},
+		);
+		db.index
+			.insert(schema.archivedSessions)
+			.values(
+				{
+					sessionId: "s-branch-archived",
+					archivedAt: 1,
+				},
+			)
+			.run();
+		// 48 fillers and s-content leave one place in the unarchived window.
+		for (let index = 0; index < 48; index += 1)
+		{
+			seedSession(
+				`s-filler-${index}`,
+				{
+					title: "Filler",
+				},
+			);
+		}
+		seedSession(
+			"s-branch-50th",
+			{
+				title: "Newer branch",
+				mtimeMs: NOW - 2 * DAY,
+				gitBranch: "widget-newer",
+			},
+		);
+		seedSession(
+			"s-branch-51st",
+			{
+				title: "Older branch",
+				mtimeMs: NOW - 3 * DAY,
+				projectId: "proj-b",
+				gitBranch: "widget-older",
+			},
+		);
+
+		const paletteIds = async (query: string) =>
+			(
+				await search(
+					{
+						query,
+						palette: "true",
+					},
+				)
+			).map((item) => item.id);
+		expect(
+			{
+				title: await paletteIds("login flow"),
+				prNumber: await paletteIds("#1657"),
+				branch: await paletteIds("widget"),
+				folderOutsideWindow: await paletteIds("beta"),
+				page: (
+					await search(
+						{
+							query: "widget",
+						},
+					)
+				).map((item) => item.id),
+			},
+		).toStrictEqual(
+			{
+				title: ["s-title", "s-content"],
+				prNumber: ["s-pr", "s-content"],
+				branch: ["s-branch-50th", "s-branch-archived", "s-content"],
+				folderOutsideWindow: [],
+				page: ["s-content"],
+			},
+		);
+		const [pullRequest] = await search(
+			{
+				query: "1657",
+				palette: "true",
+			},
+		);
+		expect(pullRequest).toStrictEqual(
+			{
+				kind: "session",
+				id: "s-pr",
+				title: "Old pull request",
+				titleMatches: [],
+				projectId: "proj-a",
+				projectName: "Alpha",
+				mtime: new Date(old).toISOString(),
+				archived: false,
+				prNumber: 1657,
 			},
 		);
 	});

@@ -1,5 +1,6 @@
 import {z} from "zod";
-import {UnifiedSearchDateSchema, type UnifiedSearchDate, type UnifiedSearchParams} from "./api/search";
+import {UnifiedSearchDateSchema, type UnifiedSearchDate} from "./api/search";
+import type {UnifiedSearchParams} from "./api/search-params";
 import {paletteFilterLabels, paletteTypeLabels, unifiedSearchDateLabels} from "./schema-choices";
 import {assertNever} from "./assert-never";
 import {paletteSearchable} from "./palette-quick-action";

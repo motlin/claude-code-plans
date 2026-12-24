@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {queryOptions} from "@tanstack/react-query";
 import {apiFetch} from "./client";
+import type {UnifiedSearchParams} from "./search-params";
 import {SessionSummaryStateSchema} from "./sessions";
 
 const FileSearchMatchSchema = z
@@ -82,28 +83,6 @@ export type UnifiedSearchDate = z.infer<typeof UnifiedSearchDateSchema>;
 
 export const UnifiedSearchKindSchema = z.enum(["session", "plan", "memory", "file"]);
 
-const UNIFIED_SEARCH_DEFAULT_LIMIT = 25;
-const UNIFIED_SEARCH_MAX_LIMIT = 100;
-
-/** Query-string parameters of `GET /api/search`. */
-export const UnifiedSearchParamsSchema = z
-	.object(
-		{
-			query: z.string().trim().default(""),
-			type: UnifiedSearchTypeSchema.default("all"),
-			project: z.string().trim().min(1).optional(),
-			date: UnifiedSearchDateSchema.optional(),
-			/** `archived=true` keeps only archived session hits, like upstream's Archived chip. */
-			archived: z
-				.literal("true")
-				.transform(() => true as const)
-				.optional(),
-			limit: z.coerce.number().int().min(1).max(UNIFIED_SEARCH_MAX_LIMIT).default(UNIFIED_SEARCH_DEFAULT_LIMIT),
-		},
-	)
-	.strict();
-export type UnifiedSearchParams = z.infer<typeof UnifiedSearchParamsSchema>;
-
 /** A half-open `[start, end)` range of UTF-16 code units. */
 const TextMatchSchema = z
 	.object(
@@ -136,6 +115,9 @@ const UnifiedSearchItemSchema = z
 			projectName: z.string(),
 			mtime: z.string(),
 			state: SessionSummaryStateSchema.optional(),
+			/** Set on the sessions a `palette=true` search leads with. */
+			archived: z.boolean().optional(),
+			prNumber: z.number().optional(),
 		},
 	)
 	.strict();
@@ -151,9 +133,9 @@ export const UnifiedSearchResponse = z
 
 /** `GET /api/search` params the palette and page send; `type` defaults to all and `limit` to 25. */
 export type UnifiedSearchRequest = Pick<UnifiedSearchParams, "query"> &
-	Partial<Pick<UnifiedSearchParams, "type" | "project" | "date" | "archived" | "limit">>;
+	Partial<Pick<UnifiedSearchParams, "type" | "project" | "date" | "archived" | "palette" | "limit">>;
 
-function unifiedSearchUrl({query, type, project, date, archived, limit}: UnifiedSearchRequest): string
+function unifiedSearchUrl({query, type, project, date, archived, palette, limit}: UnifiedSearchRequest): string
 {
 	const parameters = new URLSearchParams(
 		{
@@ -164,6 +146,7 @@ function unifiedSearchUrl({query, type, project, date, archived, limit}: Unified
 	if (project !== undefined) parameters.set("project", project);
 	if (date !== undefined) parameters.set("date", date);
 	if (archived === true) parameters.set("archived", "true");
+	if (palette === true) parameters.set("palette", "true");
 	if (limit !== undefined) parameters.set("limit", String(limit));
 	return `/api/search?${parameters.toString()}`;
 }
