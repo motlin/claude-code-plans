@@ -75,6 +75,76 @@ export function closeTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs | nu
 	};
 }
 
+/**
+ * Closes several tabs at once and shows `front`, or the last tab left when `front` was one of them. Null once no tab
+ * is left, which closes the panel.
+ */
+export function closeTabs(side: SidePanelTabs, closing: readonly PaneKind[], front: PaneKind): SidePanelTabs | null
+{
+	const tabs = side.tabs.filter((id) => !closing.includes(id));
+	const last = tabs.at(-1);
+	if (last === undefined) return null;
+	return {
+		...side,
+		tabs,
+		active: tabs.includes(front) ? front : last,
+	};
+}
+
+/** Moves a tab to `index` among the panel's tabs. */
+export function moveTab(side: SidePanelTabs, tab: PaneKind, index: number): SidePanelTabs
+{
+	return {
+		...side,
+		tabs: side.tabs.filter((id) => id !== tab).toSpliced(index, 0, tab),
+	};
+}
+
+/** The tab menu's rows that close more than their own tab. */
+export type CloseRow = "others" | "toRight" | "all";
+
+/**
+ * The strip ids a tab menu row closes (upstream's `um` and `dm`, cd96f2f13), none when the menu leaves the row out:
+ * only tabs that can close count, and Close all tabs needs two of them.
+ */
+export function closeRowTargets(
+	strip: readonly string[],
+	row: CloseRow,
+	id: string,
+	closable: (id: string) => boolean,
+): string[]
+{
+	const from = strip.indexOf(id);
+	const targets = strip.filter(
+		(tab, index) => closable(tab) && (row === "all" || (row === "others" ? index !== from : index > from)),
+	);
+	return row === "all" && targets.length < 2 ? [] : targets;
+}
+
+/**
+ * The strip index one step takes a tab to (upstream's `Bn`, cfe7c4b3b). Undefined at either end, and when the tab or
+ * the one it would pass is fixed or in the More tabs menu.
+ */
+export function stepTarget(
+	strip: readonly string[],
+	id: string,
+	step: -1 | 1,
+	{
+		hidden,
+		fixed,
+	}:
+	{
+		hidden: readonly string[];
+		fixed: (id: string) => boolean;
+	},
+): number | undefined
+{
+	const target = strip.indexOf(id) + step;
+	const neighbour = strip[target];
+	if (neighbour === undefined || [id, neighbour].some((tab) => fixed(tab) || hidden.includes(tab))) return undefined;
+	return target;
+}
+
 export function hideSidePanel(side: SidePanelTabs): SidePanelTabs
 {
 	return {

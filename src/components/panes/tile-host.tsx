@@ -98,8 +98,10 @@ import {announce} from "../../lib/live-announcer";
 import
 {
 	closeTab,
+	closeTabs,
 	emptySidePanel,
 	hideSidePanel,
+	moveTab,
 	pickTab,
 	registeredTabs,
 	selectTab,
@@ -2532,6 +2534,17 @@ export function TileHost({
 				const rest = closeTab(side, tab);
 				if (rest === null) closeWhole();
 				else setSide(rest);
+			},
+			closeTabs: (tabs, front) =>
+			{
+				if (side === null) return;
+				const rest = closeTabs(side, tabs, front);
+				if (rest === null) closeWhole();
+				else setSide(rest);
+			},
+			moveTab: (tab, index) =>
+			{
+				if (side !== null) setSide(moveTab(side, tab, index));
 			},
 		};
 	}, [side, sideShown, openKinds, setSide, update, fitWidth]);

@@ -359,11 +359,13 @@ describe("closeGuard", () =>
 		);
 	});
 
-	it("names one busy terminal and counts several when closing the others", () =>
+	it("names one busy terminal and counts several when closing the others or a set of them", () =>
 	{
 		expect([
 			closeGuard("close-others", [first, third], new Set(["pty-alice-3"])),
 			closeGuard("close-others", [first, third], new Set(["pty-alice-1", "pty-alice-3"])),
+			closeGuard("close-many", [first, third], new Set(["pty-alice-3"])),
+			closeGuard("close-many", [first, third], new Set(["pty-alice-1", "pty-alice-3"])),
 		]).toStrictEqual([
 			{
 				confirm: true,
@@ -376,6 +378,18 @@ describe("closeGuard", () =>
 				title: "Close other terminals?",
 				body: "Commands are still running in 2 terminals. Closing the other terminals stops them.",
 				confirmLabel: "Close other terminals",
+			},
+			{
+				confirm: true,
+				title: "Close terminals?",
+				body: "A command is still running in Shell 3. Closing the terminals stops it.",
+				confirmLabel: "Close terminals",
+			},
+			{
+				confirm: true,
+				title: "Close terminals?",
+				body: "Commands are still running in 2 terminals. Closing the terminals stops them.",
+				confirmLabel: "Close terminals",
 			},
 		]);
 	});

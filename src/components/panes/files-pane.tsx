@@ -464,7 +464,8 @@ function useEditGuard(
 	dispatchTabs: (action: FileTabsAction) => void,
 ):
 {
-	dispatch: (action: FileTabsAction) => void;
+	/** `onDeclined` runs if the person keeps editing instead. */
+	dispatch: (action: FileTabsAction, onDeclined?: () => void) => void;
 	reportDirty: (path: string, dirty: boolean) => void;
 	dialog: ReactNode;
 }
@@ -472,6 +473,7 @@ function useEditGuard(
 	const [guard, setGuard] = useState(EMPTY_EDIT_GUARD);
 	const guardRef = useRef(guard);
 	const tabsRef = useRef(tabs);
+	const declinedRef = useRef<(() => void) | undefined>(undefined);
 	useEffect(() =>
 	{
 		tabsRef.current = tabs;
@@ -488,8 +490,9 @@ function useEditGuard(
 		[dispatchTabs],
 	);
 	const dispatch = useCallback(
-		(action: FileTabsAction) =>
+		(action: FileTabsAction, onDeclined?: () => void) =>
 		{
+			declinedRef.current = onDeclined;
 			apply(
 				{
 					type: "request",
@@ -520,12 +523,13 @@ function useEditGuard(
 			open={guard.pending !== null}
 			onOpenChange={(open) =>
 			{
-				if (!open && guardRef.current.pending !== null)
-					apply(
-						{
-							type: "keepEditing",
-						},
-					);
+				if (open || guardRef.current.pending === null) return;
+				apply(
+					{
+						type: "keepEditing",
+					},
+				);
+				declinedRef.current?.();
 			}}
 			title="Discard unsaved changes?"
 			body={`Your edits to ${dirtyName} have not been saved. Leaving this tab discards them.`}
@@ -561,7 +565,7 @@ function usePublishFileTabs({
 	onRevealInTree,
 }: {
 	fileTabs: FileTabsState;
-	dispatch: (action: FileTabsAction) => void;
+	dispatch: (action: FileTabsAction, onDeclined?: () => void) => void;
 	cwd: string | undefined;
 	onAttachContext: AttachContextHandler | undefined;
 	onRevealInTree: (path: string) => void;
@@ -625,6 +629,17 @@ function usePublishFileTabs({
 								},
 							);
 						},
+						closeMany: (paths, show, onDeclined) =>
+						{
+							dispatch(
+								{
+									type: "close-many",
+									paths,
+									show,
+								},
+								onDeclined,
+							);
+						},
 						reorder: (path, delta) =>
 						{
 							dispatch(
@@ -647,7 +662,6 @@ function usePublishFileTabs({
 						renderTabMenuItems: (path, show) => (
 							<TabMenuItems
 								path={path}
-								preview={fileTabs.tabs.some((tab) => tab.path === path && tab.preview)}
 								cwd={cwd}
 								onAttachContext={
 									attaches ? (attachment) => latest.current.onAttachContext?.(attachment) : undefined

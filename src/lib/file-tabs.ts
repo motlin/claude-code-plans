@@ -40,6 +40,13 @@ export type FileTabsAction =
 	  }
 	|
 	  {
+			/** Closes `paths`, then shows `show`; null keeps the active tab, or its neighbour when it closed. */
+			type: "close-many";
+			paths: readonly string[];
+			show: string | null;
+	  }
+	|
+	  {
 			type: "move";
 			path: string;
 			delta: -1 | 1;
@@ -177,6 +184,20 @@ function close(state: FileTabsState, path: string): FileTabsState
 	};
 }
 
+function closeMany(state: FileTabsState, paths: readonly string[], show: string | null): FileTabsState
+{
+	// The active tab goes last, so its neighbour is a tab that stays.
+	const closing = paths.toSorted((a, b) => Number(a === state.active) - Number(b === state.active));
+	const closed = closing.reduce(close, state);
+	return show === null || indexOf(closed, show) < 0
+		? closed
+		:
+			{
+				...closed,
+				active: show,
+			};
+}
+
 function move(state: FileTabsState, path: string, delta: -1 | 1): FileTabsState
 {
 	const index = indexOf(state, path);
@@ -218,6 +239,8 @@ export function fileTabsReducer(state: FileTabsState, action: FileTabsAction, op
 		}
 		case "close":
 			return close(state, action.path);
+		case "close-many":
+			return closeMany(state, action.paths, action.show);
 		case "move":
 			return move(state, action.path, action.delta);
 		case "reveal":

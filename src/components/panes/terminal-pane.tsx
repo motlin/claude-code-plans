@@ -4,7 +4,15 @@ import {z} from "zod";
 
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {dispatchTerminalTabs, useShellTabs} from "../../lib/shell-tabs";
-import {CLAUDE_TAB_ID, type CloseGuard, closeGuard, cycleTerminalTab} from "../../lib/terminal-tabs";
+import
+{
+	CLAUDE_TAB_ID,
+	type CloseGuard,
+	closeGuard,
+	cycleTerminalTab,
+	type ShellTab,
+	type TerminalTabsAction,
+} from "../../lib/terminal-tabs";
 import {ConfirmDialog} from "../confirm-dialog";
 import {type ConnectionStatus, HerdrTerminal} from "../herdr-terminal";
 import {ShellTerminal} from "../shell-terminal";
@@ -139,6 +147,8 @@ interface PendingClose
 		}
 	>;
 	apply: () => void;
+	/** Runs if the person keeps the terminals. */
+	decline: () => void;
 }
 
 function isFocusInTerminalPane(): boolean
@@ -243,6 +253,8 @@ export function TerminalPane({
 	const [starting, setStarting] = useState(false);
 	const [error, setError] = useState("");
 	const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
+	// Confirming closes the dialog too, which must not count as declining.
+	const confirmedClose = useRef(false);
 	const shellTabs = useShellTabs(sessionId);
 	const autoStarted = useRef(false);
 	// Null in the pane's own tile; in the side panel the strip shows the terminal tabs.
@@ -421,28 +433,19 @@ export function TerminalPane({
 	);
 	const newTerminalKeys = useShortcutKeys("new_terminal");
 
-	const tabActions = useMemo<TerminalTabActions>(() =>
+	const tabActions = useMemo<TerminalTabActions & Pick<PublishedPages, "closeMany">>(() =>
 	{
-		const guardedClose = async (kind: "close" | "close-others", id: string) =>
+		const guardedClose = async (
+			kind: "close" | "close-others" | "close-many",
+			targets: readonly ShellTab[],
+			actions: readonly TerminalTabsAction[],
+			decline: () => void = noop,
+		) =>
 		{
-			const targets = shellTabs.tabs.filter((tab) => (kind === "close" ? tab.id === id : tab.id !== id));
 			if (targets.length === 0) return;
 			const apply = () =>
 			{
-				dispatchTerminalTabs(
-					sessionId,
-					kind === "close"
-						?
-							{
-								type: "request-close",
-								ids: [id],
-							}
-						:
-							{
-								type: "close-others",
-								id,
-							},
-				);
+				for (const action of actions) dispatchTerminalTabs(sessionId, action);
 			};
 			const guard = closeGuard(kind, targets, await busyShells(targets.map((tab) => tab.ptyKey)));
 			if (guard.confirm)
@@ -450,6 +453,7 @@ export function TerminalPane({
 					{
 						guard,
 						apply,
+						decline,
 					},
 				);
 			else apply();
@@ -466,8 +470,53 @@ export function TerminalPane({
 					},
 				);
 			},
-			close: (id) => void guardedClose("close", id),
-			closeOthers: (id) => void guardedClose("close-others", id),
+			close: (id) =>
+				void guardedClose(
+					"close",
+					shellTabs.tabs.filter((tab) => tab.id === id),
+					[
+						{
+							type: "request-close",
+							ids: [id],
+						},
+					],
+				),
+			closeOthers: (id) =>
+				void guardedClose(
+					"close-others",
+					shellTabs.tabs.filter((tab) => tab.id !== id),
+					[
+						{
+							type: "close-others",
+							id,
+						},
+					],
+				),
+			closeMany: (ids, show, onDeclined) =>
+			{
+				const targets = shellTabs.tabs.filter((tab) => ids.includes(tab.id));
+				// The strip closes the pane along with its last terminal, so no first shell may take its place.
+				if (targets.length === shellTabs.tabs.length) autoStarted.current = true;
+				void guardedClose(
+					targets.length === 1 ? "close" : "close-many",
+					targets,
+					[
+						{
+							type: "request-close",
+							ids,
+						},
+						...(show === null
+							? []
+							: [
+									{
+										type: "select" as const,
+										id: show,
+									},
+								]),
+					],
+					onDeclined,
+				);
+			},
 			move: (id, delta) =>
 			{
 				dispatchTerminalTabs(
@@ -536,6 +585,7 @@ export function TerminalPane({
 			showPaneTab: false,
 			activate,
 			close: tabActions.close,
+			closeMany: tabActions.closeMany,
 			reorder: tabActions.move,
 			rename: tabActions.rename,
 			...(shells
@@ -682,13 +732,20 @@ export function TerminalPane({
 				open={pendingClose !== null}
 				onOpenChange={(open) =>
 				{
-					if (!open) setPendingClose(null);
+					if (open) return;
+					if (!confirmedClose.current) pendingClose?.decline();
+					confirmedClose.current = false;
+					setPendingClose(null);
 				}}
 				title={pendingClose?.guard.title ?? ""}
 				body={pendingClose?.guard.body ?? ""}
 				confirmLabel={pendingClose?.guard.confirmLabel ?? "Close terminal"}
 				variant="danger"
-				onConfirm={() => pendingClose?.apply()}
+				onConfirm={() =>
+				{
+					confirmedClose.current = true;
+					pendingClose?.apply();
+				}}
 			/>
 		</>
 	);

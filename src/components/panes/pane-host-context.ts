@@ -41,6 +41,9 @@ export interface SidePanelApi
 	selectTab: (tab: PaneKind) => void;
 	/** Closing the last tab closes the panel. */
 	closeTab: (tab: PaneKind) => void;
+	/** Closes several tabs at once and shows `front`, if it is left. */
+	closeTabs: (tabs: readonly PaneKind[], front: PaneKind) => void;
+	moveTab: (tab: PaneKind, index: number) => void;
 }
 
 export const SidePanelContext = createContext<SidePanelApi | null>(null);

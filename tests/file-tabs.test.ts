@@ -69,6 +69,35 @@ describe("fileTabsReducer", () =>
 			["[c*]", "b"],
 		],
 		[
+			"closing several tabs shows the kept one, else the active tab's neighbour",
+			[
+				open("a", true),
+				open("b", true),
+				open("c", true),
+				open("d", true),
+				{
+					type: "close-many",
+					paths: ["d", "b"],
+					show: "a",
+				},
+			],
+			["[a]", "c"],
+		],
+		[
+			"closing several tabs leaves an active tab that stays",
+			[
+				open("a", true),
+				open("b", true),
+				open("c", true),
+				{
+					type: "close-many",
+					paths: ["a", "b"],
+					show: null,
+				},
+			],
+			["[c]"],
+		],
+		[
 			"a new tab opens right after the active one",
 			[
 				open("a", true),

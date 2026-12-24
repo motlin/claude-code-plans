@@ -117,8 +117,6 @@ function DownloadItem({path}: {path: string})
 interface TabMenuItemsProps
 {
 	path: string;
-	/** A preview (italic) tab offers Keep open. */
-	preview: boolean;
 	cwd: string | undefined;
 	onAttachContext: AttachContextHandler | undefined;
 	onRevealInTree: ((path: string) => void) | undefined;
@@ -129,7 +127,7 @@ interface TabMenuItemsProps
  * claude.ai/code's file tab menu. Find, Copy file contents, Download and
  * Reload appear only once the file's content has loaded.
  */
-export function TabMenuItems({path, preview, cwd, onAttachContext, onRevealInTree, dispatch}: TabMenuItemsProps)
+export function TabMenuItems({path, cwd, onAttachContext, onRevealInTree, dispatch}: TabMenuItemsProps)
 {
 	const queryClient = useQueryClient();
 	const file = useQuery(
@@ -159,9 +157,9 @@ export function TabMenuItems({path, preview, cwd, onAttachContext, onRevealInTre
 			>
 				Reveal in file tree
 			</MenuItem>
-			<MenuSeparator />
 			{data !== undefined && (
 				<>
+					<MenuSeparator />
 					<MenuItem
 						onSelect={() =>
 						{
@@ -189,9 +187,26 @@ export function TabMenuItems({path, preview, cwd, onAttachContext, onRevealInTre
 					>
 						Reload file
 					</MenuItem>
-					<MenuSeparator />
 				</>
 			)}
+		</>
+	);
+}
+
+interface TabCloseItemsProps
+{
+	path: string;
+	/** A preview (italic) tab offers Keep open. */
+	preview: boolean;
+	dispatch: (action: FileTabsAction) => void;
+}
+
+/** The Files pane's own strip ends its tab menu with these; the side panel's strip has close rows of its own. */
+export function TabCloseItems({path, preview, dispatch}: TabCloseItemsProps)
+{
+	return (
+		<>
+			<MenuSeparator />
 			{preview && (
 				<MenuItem
 					onSelect={() =>

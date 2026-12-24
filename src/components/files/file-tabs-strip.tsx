@@ -7,7 +7,7 @@ import {TOUCH_REVEAL} from "../../lib/touch-reveal";
 import {FileTypeIcon} from "../file-type-icon";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
 import {Tooltip} from "../ui/tooltip";
-import {TabMenuItems} from "./file-context-menu";
+import {TabCloseItems, TabMenuItems} from "./file-context-menu";
 import {fileBaseName, shownFolder} from "./mention-path";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 
@@ -135,12 +135,12 @@ export function FileTabsStrip({state, dispatch, cwd, onAttachContext, onRevealIn
 						<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
 							<TabMenuItems
 								path={tab.path}
-								preview={tab.preview}
 								cwd={cwd}
 								onAttachContext={onAttachContext}
 								onRevealInTree={onRevealInTree}
 								dispatch={dispatch}
 							/>
+							<TabCloseItems path={tab.path} preview={tab.preview} dispatch={dispatch} />
 						</MenuContent>
 					</ContextMenu>
 				);

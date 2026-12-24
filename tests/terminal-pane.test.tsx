@@ -1357,7 +1357,7 @@ describe("Shell tabs", () =>
 				within(menu).getByRole(
 					"menuitem",
 					{
-						name: "Rename tab",
+						name: "Rename",
 					},
 				),
 			);
@@ -1443,6 +1443,20 @@ describe("Shell tabs", () =>
 			{
 				expect(strip.querySelector('[data-vtb-id="term:shell-2"]')).toBeNull();
 			});
+			const closed = stripTabs();
+			await openTabMenu("dev");
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name: "Close other tabs",
+					},
+				),
+			);
+			await waitFor(() =>
+			{
+				expect(strip.querySelector('[data-vtb-id="term:shell-3"]')).toBeNull();
+			});
 
 			expect(
 				{
@@ -1460,7 +1474,8 @@ describe("Shell tabs", () =>
 					behind,
 					added,
 					asked,
-					closed: stripTabs(),
+					closed,
+					keptOnly: stripTabs(),
 				},
 			).toStrictEqual(
 				{
@@ -1480,7 +1495,16 @@ describe("Shell tabs", () =>
 						["term:shell-1", "true", "Shell", "Close Shell"],
 						["term:shell-2", "false", "Shell 2", "Close Shell 2"],
 					],
-					menuItems: ["Rename tab", "Close terminal", "Close other terminals"],
+					menuItems: [
+						"Close tab",
+						"Close other tabs",
+						"Close tabs to the right",
+						"Close all tabs",
+						"Rename",
+						"Close terminal",
+						"Close other terminals",
+						"Reorder",
+					],
 					closeWhileRenaming: null,
 					renamedAndMoved: [
 						["term:claude", "false", "Claude", null],
@@ -1506,6 +1530,10 @@ describe("Shell tabs", () =>
 						["term:shell-1", "false", "dev", "Close dev"],
 						["term:shell-3", "true", "Shell 3", "Close Shell 3"],
 						["files", "false", "Files", "Close Files"],
+					],
+					keptOnly: [
+						["term:claude", "false", "Claude", null],
+						["term:shell-1", "true", "dev", "Close dev"],
 					],
 				},
 			);

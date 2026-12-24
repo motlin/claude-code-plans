@@ -1,6 +1,7 @@
 import
 {
 	type ComponentProps,
+	Fragment,
 	type KeyboardEvent,
 	type ReactNode,
 	useCallback,
@@ -11,14 +12,28 @@ import
 	useRef,
 	useState,
 } from "react";
+import {flushSync} from "react-dom";
 import {X} from "lucide-react";
 
+import {useIsMac} from "../hooks/use-is-mac";
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
+import {announce} from "../lib/live-announcer";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../lib/native-context-menu";
 import type {PaneKind} from "../lib/pane-layout";
+import {isMotionReduced} from "../lib/reduced-motion";
 import type {ShortcutId} from "../lib/shortcuts/registry";
-import {flattenStrip, overflowWindow, paneOfStripId, shownStripId, type SidePanelTabs} from "../lib/side-panel-tabs";
+import
+{
+	type CloseRow,
+	closeRowTargets,
+	flattenStrip,
+	overflowWindow,
+	paneOfStripId,
+	shownStripId,
+	type SidePanelTabs,
+	stepTarget,
+} from "../lib/side-panel-tabs";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
@@ -32,7 +47,20 @@ import {sidePanelItems, type SidePanelFacts, SidePanelFactsSchema, type SidePane
 import {TITLEBAR_ICON_BUTTON_CLASS} from "./titlebar-classes";
 import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
-import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuTrigger} from "./ui/menu";
+import
+{
+	ContextMenu,
+	ContextMenuTrigger,
+	Menu,
+	MenuContent,
+	MenuItem,
+	MenuSeparator,
+	MenuSub,
+	MenuSubContent,
+	MenuSubTrigger,
+	MenuTrigger,
+} from "./ui/menu";
+import {inlineEndSide} from "./ui/menu-anchor";
 import {Separator} from "./ui/separator";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
@@ -330,47 +358,175 @@ const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => nu
 	End: (_index, count) => count - 1,
 };
 
-/** Upstream's strip-wide rename wording, whatever the page is. */
+/** The rename input's name, whatever the page is; the menu row reads just "Rename". */
 const RENAME_LABEL = "Rename tab";
 
-/** A page's right-click menu on its strip box: Rename, when the pane renames its tabs, then the page's own items. */
-function StripPageMenuBox({
-	menuItems,
-	renaming,
-	onRename,
-	...box
-}: ComponentProps<"div"> &
+const STEPS = [-1, 1] as const;
+
+type Step = (typeof STEPS)[number];
+
+/** A row of a tab's menu; `run` is undefined for a step that is not possible now, which is shown disabled. */
+interface TabMenuRow
 {
-	menuItems: ReactNode;
-	renaming: boolean;
+	label: string;
+	run: (() => void) | undefined;
+}
+
+interface TabMenu
+{
+	/** The tab's name, which names the menu too. */
+	label: string;
+	closeRows: readonly TabMenuRow[];
+	/** Starts the rename, when the tab can be renamed. */
 	onRename: (() => void) | undefined;
-})
+	pageItems: ReactNode;
+	/** Move left and Move right; empty when the tab can go neither way. */
+	stepRows: readonly TabMenuRow[];
+	/** The tab is being renamed, so a right-click belongs to its input. */
+	renaming: boolean;
+	onOpenChange: (open: boolean) => void;
+	/** Runs once the menu has finished closing. */
+	onClosed: () => void;
+}
+
+function hasMenu(menu: TabMenu): boolean
 {
-	const rename = useRenameAfterMenuClose(() => onRename?.());
 	return (
-		<ContextMenu
-			disabled={renaming || (menuItems === null && onRename === undefined)}
-			onOpenChangeComplete={rename.onOpenChangeComplete}
-		>
-			<ContextMenuTrigger {...box} />
-			<MenuContent finalFocus={rename.finalFocus} popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
-				{onRename !== undefined && <MenuItem onSelect={rename.requestRename}>{RENAME_LABEL}</MenuItem>}
-				{menuItems}
-			</MenuContent>
-		</ContextMenu>
+		!menu.renaming &&
+		(menu.closeRows.length > 0 ||
+			menu.onRename !== undefined ||
+			menu.pageItems !== null ||
+			menu.stepRows.length > 0)
 	);
 }
 
-/** A strip tab's presentational box; a page's has its right-click menu. */
+function menuItemsOf(rows: readonly TabMenuRow[]): ReactNode
+{
+	return rows.map(({label, run}) => (
+		<MenuItem key={label} disabled={run === undefined} onSelect={() => run?.()}>
+			{label}
+		</MenuItem>
+	));
+}
+
+/**
+ * A strip tab's presentational box and its menu, hung from the box as upstream's is (`Gr`, cfe7c4b3b): the close rows,
+ * then Rename with the page's own items, then Reorder.
+ */
 function StripTabBox({
 	menu,
 	...box
 }: ComponentProps<"div"> &
 {
-	menu: Pick<ComponentProps<typeof StripPageMenuBox>, "menuItems" | "renaming" | "onRename"> | undefined;
+	menu: TabMenu;
 })
 {
-	return menu === undefined ? <div {...box} /> : <StripPageMenuBox {...menu} {...box} />;
+	const boxRef = useRef<HTMLDivElement>(null);
+	const rename = useRenameAfterMenuClose(() => menu.onRename?.());
+	const sections = [
+		{
+			key: "close",
+			rows: menu.closeRows.length > 0 && menuItemsOf(menu.closeRows),
+		},
+		{
+			key: "own",
+			rows: (menu.onRename !== undefined || menu.pageItems !== null) && (
+				<>
+					{menu.onRename !== undefined && <MenuItem onSelect={rename.requestRename}>Rename</MenuItem>}
+					{menu.pageItems}
+				</>
+			),
+		},
+		{
+			key: "end",
+			rows: menu.stepRows.length > 0 && (
+				<MenuSub>
+					<MenuSubTrigger>Reorder</MenuSubTrigger>
+					<MenuSubContent>{menuItemsOf(menu.stepRows)}</MenuSubContent>
+				</MenuSub>
+			),
+		},
+	].filter(({rows}) => rows !== false);
+	return (
+		<ContextMenu
+			disabled={!hasMenu(menu)}
+			onOpenChange={menu.onOpenChange}
+			onOpenChangeComplete={(open) =>
+			{
+				rename.onOpenChangeComplete(open);
+				if (!open) menu.onClosed();
+			}}
+		>
+			<ContextMenuTrigger ref={boxRef} {...box} />
+			<MenuContent
+				anchor={boxRef}
+				sideOffset={4}
+				alignOffset={0}
+				finalFocus={rename.finalFocus}
+				popupProps={
+				{
+					...SUPPRESS_NATIVE_MENU_POPUP_PROPS,
+					"aria-label": menu.label,
+					"data-vtb-menu": "",
+				}}
+			>
+				{sections.map(({key, rows}, index) => (
+					<Fragment key={key}>
+						{index > 0 && <MenuSeparator />}
+						{rows}
+					</Fragment>
+				))}
+			</MenuContent>
+		</ContextMenu>
+	);
+}
+
+/** Opens a tab's menu from the keyboard or a tap, the way a right-click on it does. */
+function openTabMenu(tab: HTMLElement): void
+{
+	tab.dispatchEvent(
+		new MouseEvent(
+			"contextmenu",
+			{
+				bubbles: true,
+				cancelable: true,
+				button: -1,
+			},
+		),
+	);
+}
+
+/**
+ * Upstream's `Jn` (cfe7c4b3b): runs a move and slides each tab box from its old place to its new one. The element
+ * focused in the strip keeps focus, which its box loses when React moves it.
+ */
+function slideTabs(list: HTMLElement, move: () => void): void
+{
+	const boxes = [...list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]:not([data-vtb-hidden])")];
+	const before = boxes.map((box) => box.getBoundingClientRect().left);
+	const focused = list.querySelector<HTMLElement>(":focus");
+	flushSync(move);
+	focused?.focus(
+		{
+			preventScroll: true,
+		},
+	);
+	if (isMotionReduced(list.ownerDocument)) return;
+	boxes.forEach((box, index) =>
+	{
+		const from = (before[index] ?? 0) - box.getBoundingClientRect().left;
+		if (from === 0) return;
+		box.animate(
+			{
+				translate: [`${from}px`, "0px"],
+			},
+			{
+				duration: 200,
+				easing: "ease-out",
+				composite: "add",
+			},
+		);
+	});
 }
 
 /**
@@ -420,6 +576,7 @@ function SidePanelStrip({
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
+	const isMac = useIsMac();
 	const strip = flattenStrip(panel.tabs, pages);
 	const shownId = shownStripId(panel.active, pages);
 	const stripKey = strip.join("\0");
@@ -476,12 +633,6 @@ function SidePanelStrip({
 				detail: pageTab.detail,
 				preview: pageTab.preview,
 				menuItems: paged.renderTabMenuItems(page, showPane),
-				move: pinned
-					? undefined
-					: (delta: -1 | 1) =>
-						{
-							paged.reorder(page, delta);
-						},
 				keep:
 					keep === undefined
 						? undefined
@@ -523,6 +674,194 @@ function SidePanelStrip({
 		};
 	}, [stripKey, shownId, stretchKey, slack]);
 	const overflowed = strip.filter((tab) => hidden.includes(tab));
+	const closable = (id: string) => tabOf(id).close !== undefined;
+	/** The move one step makes, when it is possible: a page passes only its own pane's, a pane only a lone tab. */
+	const stepOf = (id: string, step: Step): (() => void) | undefined =>
+	{
+		const target = stepTarget(
+			strip,
+			id,
+			step,
+			{
+				hidden,
+				fixed: (tab) =>
+				{
+					const {pane, page} = paneOfStripId(tab);
+					return pages[pane]?.tabs.some((entry) => entry.id === page && entry.pinned === true) === true;
+				},
+			},
+		);
+		const neighbour = target === undefined ? undefined : strip[target];
+		if (neighbour === undefined) return undefined;
+		const {pane, page} = paneOfStripId(id);
+		const passed = paneOfStripId(neighbour);
+		const paged = pages[pane];
+		if (pane === passed.pane)
+		{
+			if (paged === undefined || page === null || passed.page === null) return undefined;
+			return () =>
+			{
+				paged.reorder(page, step);
+				if (paged.tabs.some((tab) => tab.id === page && tab.preview)) paged.keep?.(page);
+			};
+		}
+		const alone = (kind: PaneKind) => strip.filter((tab) => paneOfStripId(tab).pane === kind).length === 1;
+		if (!alone(pane) || !alone(passed.pane)) return undefined;
+		return () =>
+		{
+			side.moveTab(pane, panel.tabs.indexOf(passed.pane));
+		};
+	};
+	// A moved tab is announced once it has its new place and no menu is open, which would hide the announcer.
+	const [menuId, setMenuId] = useState<string | null>(null);
+	const openMenu = useRef<string | null>(null);
+	const moved = useRef<string | null>(null);
+	const sayMoved = () =>
+	{
+		const id = moved.current;
+		// A menu that closed its own tab went with it, and never says it closed.
+		if (id === null || (openMenu.current !== null && strip.includes(openMenu.current))) return;
+		moved.current = null;
+		announce(`Moved tab ${tabOf(id).label}, ${strip.indexOf(id) + 1} of ${strip.length}`, "side-panel-tab");
+	};
+	const moveStep = (id: string, move: () => void) =>
+	{
+		const list = listRef.current;
+		if (list === null) return;
+		moved.current = id;
+		slideTabs(list, move);
+	};
+	useEffect(() =>
+	{
+		sayMoved();
+	});
+	// Panes that close along with their last page, which a pane may close late (a shell first has to end) or not at all.
+	const leaving = useRef(new Set<PaneKind>());
+	useLayoutEffect(() =>
+	{
+		const emptied = [...leaving.current].filter((kind) => (pages[kind]?.tabs.length ?? 0) === 0);
+		if (emptied.length === 0) return;
+		for (const kind of emptied) leaving.current.delete(kind);
+		side.closeTabs(emptied, panel.active);
+	}, [pages, side, panel.active]);
+	/** Closes a menu row's tabs, and shows the tab whose menu it was if the shown one goes. */
+	const closeTargets = (targets: readonly string[], keptId: string | null) =>
+	{
+		const kept = keptId === null ? null : paneOfStripId(keptId);
+		const keptPages = kept?.page == null ? undefined : pages[kept.pane];
+		if (kept?.page != null && keptPages?.tabs.some((tab) => tab.id === kept.page && tab.preview) === true)
+			keptPages.keep?.(kept.page);
+		const shownGoes = targets.includes(shownId);
+		const closing = targets.map(paneOfStripId);
+		const closingPanes = new Set(closing.map(({pane}) => pane));
+		const whole: PaneKind[] = [];
+		for (const pane of closingPanes)
+		{
+			const paged = pages[pane];
+			if (paged === undefined || paged.tabs.length === 0)
+			{
+				whole.push(pane);
+				continue;
+			}
+			const own = closing.flatMap((id) => (id.pane === pane && id.page !== null ? [id.page] : []));
+			const left = paged.tabs.filter((tab) => !own.includes(tab.id));
+			const paneTabGoes = targets.includes(pane);
+			const paneTabStays = !paneTabGoes && strip.includes(pane);
+			if (left.length === 0 && !paneTabStays) leaving.current.add(pane);
+			const keptHere = kept?.pane === pane ? kept.page : null;
+			const activeGoes = shownGoes || (paged.activeId !== null && own.includes(paged.activeId));
+			paged.closeMany(
+				own,
+				// Without its own tab the pane has to show one of its pages.
+				(activeGoes ? keptHere : null) ?? (paneTabGoes ? (left[0]?.id ?? null) : null),
+				() =>
+				{
+					leaving.current.delete(pane);
+				},
+			);
+		}
+		if (shownGoes && kept?.page != null && !closingPanes.has(kept.pane)) keptPages?.activate(kept.page);
+		const front = shownGoes && kept !== null ? kept.pane : panel.active;
+		if (whole.length > 0 || front !== panel.active) side.closeTabs(whole, front);
+	};
+	const menuOf = (id: string): TabMenu =>
+	{
+		const {label, close, page} = tabOf(id);
+		const rtl = inlineEndSide() === "left";
+		const closeMany = (row: CloseRow, rowLabel: string): TabMenuRow[] =>
+		{
+			const targets = closeRowTargets(strip, row, id, closable);
+			return targets.length === 0
+				? []
+				: [
+						{
+							label: rowLabel,
+							run: () =>
+							{
+								closeTargets(targets, row === "all" ? null : id);
+							},
+						},
+					];
+		};
+		const stepRows = (rtl ? STEPS.toReversed() : STEPS).map((step, index) =>
+		{
+			const move = stepOf(id, step);
+			return {
+				label: index === 0 ? "Move left" : "Move right",
+				run:
+					move === undefined
+						? undefined
+						: () =>
+							{
+								moveStep(id, move);
+							},
+			};
+		});
+		return {
+			label,
+			closeRows: [
+				...(close === undefined
+					? []
+					: [
+							{
+								label: "Close tab",
+								run: close,
+							},
+						]),
+				...closeMany("others", "Close other tabs"),
+				...closeMany("toRight", rtl ? "Close tabs to the left" : "Close tabs to the right"),
+				...closeMany("all", "Close all tabs"),
+				...(page?.preview === true && page.keep !== undefined
+					? [
+							{
+								label: "Keep open",
+								run: page.keep,
+							},
+						]
+					: []),
+			],
+			onRename:
+				page?.rename === undefined
+					? undefined
+					: () =>
+						{
+							setRenaming(id);
+						},
+			pageItems: page?.menuItems ?? null,
+			stepRows: stepRows.some(({run}) => run !== undefined) ? stepRows : [],
+			renaming: page?.rename !== undefined && renaming === id,
+			onOpenChange: (open) =>
+			{
+				if (open) openMenu.current = id;
+				setMenuId(open ? id : null);
+			},
+			onClosed: () =>
+			{
+				openMenu.current = null;
+				sayMoved();
+			},
+		};
+	};
 	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off),
 	// unless leaving a page with unsaved edits opened its confirm.
 	const focusShownTab = (onlyIfUnfocused = false) =>
@@ -540,24 +879,30 @@ function SidePanelStrip({
 		});
 	};
 	// Upstream's vertical tab bar keys: arrows, Home and End walk the tabs; Delete or Backspace closes the focused one.
-	// ⌃⇧←/→ moves a page along its pane's own order.
-	const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number) =>
+	// ⌃⇧←/→ moves it one place, and Enter or Space on the shown tab opens its menu. macOS sends no `contextmenu` for the
+	// menu keys, so they open it here.
+	const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number, menu: TabMenu) =>
 	{
 		const id = strip[index];
 		if (id === undefined) return;
 		const tab = tabOf(id);
-		if (
-			tab.page?.move !== undefined &&
-			event.ctrlKey &&
-			event.shiftKey &&
-			(event.key === "ArrowLeft" || event.key === "ArrowRight")
-		)
+		if (event.ctrlKey && event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight"))
 		{
 			event.preventDefault();
-			tab.page.move(event.key === "ArrowLeft" ? -1 : 1);
+			const towardStart = (event.key === "ArrowLeft") === (inlineEndSide() === "right");
+			const move = stepOf(id, towardStart ? -1 : 1);
+			if (move !== undefined) moveStep(id, move);
 			return;
 		}
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		const menuKey = event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
+		const pressesShown = (event.key === "Enter" || event.key === " ") && id === shownId;
+		if (hasMenu(menu) && ((isMac && menuKey) || pressesShown))
+		{
+			event.preventDefault();
+			if (!event.repeat) openTabMenu(event.currentTarget);
+			return;
+		}
 		const target = TAB_KEY_STEPS[event.key]?.(index, strip.length);
 		if (target !== undefined)
 		{
@@ -596,11 +941,12 @@ function SidePanelStrip({
 					{
 						const tab = tabOf(id);
 						const {label, icon, page, close} = tab;
+						const menu = menuOf(id);
 						const rename = page?.rename;
 						const editing = rename !== undefined && renaming === id;
 						const hints = [
 							...(close === undefined ? [] : [hintId]),
-							...(page?.move === undefined ? [] : [`${hintId}-move`]),
+							...(menu.stepRows.length === 0 ? [] : [`${hintId}-move`]),
 						];
 						const endRename = () =>
 						{
@@ -609,6 +955,8 @@ function SidePanelStrip({
 							focusShownTab(true);
 						};
 						const selected = shownId === id;
+						// Pressing the shown tab opens its menu, so only that tab says it has one.
+						const opensMenu = selected && hasMenu(menu);
 						const tabHidden = hidden.includes(id);
 						const share = stretch.get(id);
 						const tabElement = (
@@ -619,11 +967,19 @@ function SidePanelStrip({
 								aria-posinset={index + 1}
 								aria-setsize={strip.length}
 								aria-describedby={hints.length === 0 ? undefined : hints.join(" ")}
-								onClick={tab.select}
+								aria-haspopup={opensMenu ? "menu" : undefined}
+								aria-expanded={opensMenu ? menuId === id : undefined}
+								onClick={(event) =>
+								{
+									const {nativeEvent} = event;
+									const tapped = "pointerType" in nativeEvent && nativeEvent.pointerType === "touch";
+									if (opensMenu && tapped) openTabMenu(event.currentTarget);
+									else tab.select();
+								}}
 								onDoubleClick={page?.keep}
 								onKeyDown={(event) =>
 								{
-									onTabKeyDown(event, index);
+									onTabKeyDown(event, index, menu);
 								}}
 								className={`${TAB_CLASS} ${page?.preview === true ? "italic" : ""}`}
 							>
@@ -654,22 +1010,7 @@ function SidePanelStrip({
 						return (
 							<StripTabBox
 								key={id}
-								menu={
-									page === null
-										? undefined
-										:
-											{
-												menuItems: page.menuItems,
-												renaming: editing,
-												onRename:
-													rename === undefined
-														? undefined
-														: () =>
-															{
-																setRenaming(id);
-															},
-											}
-								}
+								menu={menu}
 								role="presentation"
 								data-vtb-id={id}
 								data-selected={selected ? "true" : undefined}

@@ -179,6 +179,16 @@ describe("editGuardReducer", () =>
 			{
 				type: "deactivate",
 			},
+			{
+				type: "close-many",
+				paths: [README_PATH, PLAN_PATH],
+				show: null,
+			},
+			{
+				type: "close-many",
+				paths: [README_PATH],
+				show: null,
+			},
 		] as const;
 		expect(
 			actions.map((action) =>
@@ -228,6 +238,14 @@ describe("editGuardReducer", () =>
 			{
 				held: true,
 				forwarded: false,
+			},
+			{
+				held: true,
+				forwarded: false,
+			},
+			{
+				held: false,
+				forwarded: true,
 			},
 		]);
 	});

@@ -91,6 +91,10 @@ function leavesTab(tabs: FileTabsState, action: FileTabsAction, path: string): b
 			return tabs.active === path && action.path !== path;
 		case "close":
 			return action.path === path;
+		case "close-many":
+			return (
+				action.paths.includes(path) || (action.show !== null && tabs.active === path && action.show !== path)
+			);
 		case "deactivate":
 			return tabs.active === path;
 		case "pin":

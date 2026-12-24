@@ -1,23 +1,29 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {useMemo, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {usePaneHost} from "../src/components/panes/pane-host-context";
+import {type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
-import type {PaneKind} from "../src/lib/pane-layout";
+import {type PaneKind, saveSidePanelTabs} from "../src/lib/pane-layout";
 import
 {
+	closeRowTargets,
+	closeTabs,
 	flattenStrip,
+	moveTab,
 	overflowWindow,
 	paneOfStripId,
 	type PanePages,
 	pickTab,
 	showSidePanel,
+	stepTarget,
 } from "../src/lib/side-panel-tabs";
 import {installLocalStorage} from "./fake-storage";
 
@@ -307,6 +313,84 @@ describe("side panel tabs", () =>
 					pane: "changes",
 					page: null,
 				},
+			},
+		);
+	});
+
+	it("closes and steps tabs the way the tab menu's rows do", () =>
+	{
+		const side =
+		{
+			tabs: ["files", "changes", "terminal"] as PaneKind[],
+			active: "terminal" as PaneKind,
+			hidden: false,
+		};
+		const strip = ["term:claude", "files", "changes", "links"];
+		const closable = (id: string) => id !== "term:claude";
+		const free =
+		{
+			hidden: [],
+			fixed: (id: string) => id === "term:claude",
+		};
+
+		expect(
+			{
+				others: closeRowTargets(strip, "others", "files", closable),
+				toRight: closeRowTargets(strip, "toRight", "files", closable),
+				toRightOfLast: closeRowTargets(strip, "toRight", "links", closable),
+				all: closeRowTargets(strip, "all", "files", closable),
+				allOfOneClosable: closeRowTargets(["term:claude", "files"], "all", "files", closable),
+				othersClosed: closeTabs(side, ["files", "terminal"], "changes"),
+				shownStays: closeTabs(side, ["files"], "terminal"),
+				frontGone: closeTabs(side, ["terminal"], "terminal"),
+				allClosed: closeTabs(side, ["files", "changes", "terminal"], "files"),
+				moved: moveTab(side, "files", 1).tabs,
+				steps: strip.map((id) => [stepTarget(strip, id, -1, free), stepTarget(strip, id, 1, free)]),
+				intoOverflow: stepTarget(
+					strip,
+					"changes",
+					1,
+					{
+						...free,
+						hidden: ["links"],
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				others: ["changes", "links"],
+				toRight: ["changes", "links"],
+				toRightOfLast: [],
+				all: ["files", "changes", "links"],
+				// Close tab already covers a lone closable tab.
+				allOfOneClosable: [],
+				othersClosed:
+				{
+					tabs: ["changes"],
+					active: "changes",
+					hidden: false,
+				},
+				shownStays:
+				{
+					tabs: ["changes", "terminal"],
+					active: "terminal",
+					hidden: false,
+				},
+				frontGone:
+				{
+					tabs: ["files", "changes"],
+					active: "changes",
+					hidden: false,
+				},
+				allClosed: null,
+				moved: ["changes", "files", "terminal"],
+				steps: [
+					[undefined, undefined],
+					[undefined, 2],
+					[1, 3],
+					[2, undefined],
+				],
+				intoOverflow: undefined,
 			},
 		);
 	});
@@ -974,6 +1058,360 @@ describe("SessionPaneControls", () =>
 					expanded: "false",
 					regions: [],
 				},
+			},
+		);
+	});
+
+	const tabNamed = (name: string) =>
+		screen.getByRole(
+			"tab",
+			{
+				name,
+				// An open menu takes the strip out of the accessibility tree.
+				hidden: true,
+			},
+		);
+	const menuRows = () =>
+		[...screen.getByRole("menu").querySelectorAll("[role=menuitem], [role=separator]")].map((row) =>
+			row.getAttribute("role") === "separator" ? "─" : row.textContent,
+		);
+	const openTabMenu = async (name: string) =>
+	{
+		fireEvent.contextMenu(tabNamed(name));
+		await settle();
+		return menuRows();
+	};
+	const clickRow = async (name: string) =>
+	{
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name,
+				},
+			),
+		);
+		await settle();
+		await nextFrame();
+	};
+	const openReorder = async () =>
+	{
+		await clickRow("Reorder");
+		return ["Move left", "Move right"].map((name) =>
+			screen
+				.getByRole(
+					"menuitem",
+					{
+						name,
+					},
+				)
+				.getAttribute("aria-disabled"),
+		);
+	};
+	const showPanel = (tabs: PaneKind[], active: PaneKind) =>
+	{
+		saveSidePanelTabs(
+			"side-panel",
+			{
+				tabs,
+				active,
+				hidden: true,
+			},
+		);
+		renderControls();
+		fireEvent.click(sidePanelToggle());
+	};
+
+	it("gives each tab a menu that closes it, the others, those to its right or all, and moves it one place", async () =>
+	{
+		registerKinds("files", "changes", "terminal");
+		showPanel(["files", "changes", "terminal"], "changes");
+		await settle();
+		const aria = () =>
+			["files", "changes"].map((name) => [
+				tabNamed(name).getAttribute("aria-haspopup"),
+				tabNamed(name).getAttribute("aria-expanded"),
+			]);
+		const closedAria = aria();
+		// Enter on the shown tab, as ⇧F10 on a Mac, opens its menu from the keyboard.
+		fireEvent.keyDown(
+			tabNamed("changes"),
+			{
+				key: "Enter",
+			},
+		);
+		await settle();
+		const byEnter = menuRows();
+		const label = screen.getByRole("menu").getAttribute("aria-label");
+		const openAria = aria();
+		fireEvent.keyDown(
+			screen.getByRole("menu"),
+			{
+				key: "Escape",
+			},
+		);
+		await settle();
+		fireEvent.keyDown(
+			tabNamed("changes"),
+			{
+				key: "F10",
+				shiftKey: true,
+			},
+		);
+		await settle();
+		const byShiftF10 = menuRows();
+		const middleSteps = await openReorder();
+		await clickRow("Move right");
+		const moved =
+		{
+			tabs: stripTabs(),
+			announced: announced(),
+		};
+		const last = await openTabMenu("changes");
+		const lastSteps = await openReorder();
+		await clickRow("Move left");
+		document.documentElement.dir = "rtl";
+		const rtl = await openTabMenu("files");
+		const rtlSteps = await openReorder();
+		await clickRow("Move left");
+		document.documentElement.dir = "";
+		const movedRtl = stripTabs().map(([name]) => name);
+		fireEvent.keyDown(
+			tabNamed("changes"),
+			{
+				key: "ArrowRight",
+				ctrlKey: true,
+				shiftKey: true,
+			},
+		);
+		await settle();
+		const movedByKey =
+		{
+			tabs: stripTabs().map(([name]) => name),
+			announced: announced(),
+		};
+		// A menu that goes with its own tab leaves later moves announced.
+		await openTabMenu("terminal");
+		await clickRow("Close tab");
+		fireEvent.keyDown(
+			tabNamed("changes"),
+			{
+				key: "ArrowLeft",
+				ctrlKey: true,
+				shiftKey: true,
+			},
+		);
+		await settle();
+		const movedAfterClose = announced();
+		await openTabMenu("changes");
+		await clickRow("Close tabs to the right");
+		const closedToRight = stripTabs();
+		const alone = await openTabMenu("changes");
+		await clickRow("Close tab");
+
+		expect(
+			{
+				closedAria,
+				byEnter,
+				label,
+				openAria,
+				byShiftF10,
+				middleSteps,
+				moved,
+				last,
+				lastSteps,
+				rtl: rtl[2],
+				rtlSteps,
+				movedRtl,
+				movedByKey,
+				movedAfterClose,
+				closedToRight,
+				alone,
+				regions: regions(),
+			},
+		).toStrictEqual(
+			{
+				closedAria: [
+					[null, null],
+					["menu", "false"],
+				],
+				byEnter: ["Close tab", "Close other tabs", "Close tabs to the right", "Close all tabs", "─", "Reorder"],
+				label: "changes",
+				openAria: [
+					[null, null],
+					["menu", "true"],
+				],
+				byShiftF10: byEnter,
+				middleSteps: [null, null],
+				moved:
+				{
+					tabs: [
+						["files", false],
+						["terminal", false],
+						["changes", true],
+					],
+					announced: "Side panel shownMoved tab changes, 3 of 3",
+				},
+				last: ["Close tab", "Close other tabs", "Close all tabs", "─", "Reorder"],
+				lastSteps: [null, "true"],
+				rtl: "Close tabs to the left",
+				rtlSteps: [null, "true"],
+				movedRtl: ["changes", "files", "terminal"],
+				movedByKey:
+				{
+					tabs: ["files", "changes", "terminal"],
+					announced: "Side panel shownMoved tab changes, 2 of 3",
+				},
+				movedAfterClose: "Side panel shownMoved tab changes, 1 of 2",
+				closedToRight: [["changes", true]],
+				alone: ["Close tab"],
+				regions: [],
+			},
+		);
+	});
+
+	it("closes a pane with the last of its pages, shows the tab its menu kept, and keeps what the pane declines to close", async () =>
+	{
+		const kept: string[] = [];
+		let declines = false;
+		function PagedPane()
+		{
+			const [state, setState] = useState(
+				{
+					ids: ["a", "b"],
+					active: "a",
+				},
+			);
+			const pages = useMemo<PublishedPages>(
+				() => (
+				{
+					tabs: state.ids.map((id) => (
+					{
+						id,
+						label: id,
+						icon: undefined,
+						detail: undefined,
+						preview: id === "b",
+					})),
+					activeId: state.ids.length === 0 ? null : state.active,
+					showPaneTab: false,
+					activate: (id) =>
+					{
+						setState((previous) => (
+						{
+							...previous,
+							active: id,
+						}));
+					},
+					close: () =>
+					{
+					},
+					closeMany: (ids, show, onDeclined) =>
+					{
+						if (declines)
+						{
+							onDeclined();
+							return;
+						}
+						setState((previous) =>
+						{
+							const left = previous.ids.filter((id) => !ids.includes(id));
+							return {
+								ids: left,
+								active: show ?? left[0] ?? "",
+							};
+						});
+					},
+					reorder: () =>
+					{
+						setState((previous) => (
+						{
+							...previous,
+							ids: previous.ids.toReversed(),
+						}));
+					},
+					keep: (id) =>
+					{
+						kept.push(id);
+					},
+					renderTabMenuItems: () => null,
+				}),
+				[state],
+			);
+			usePublishPages("files", pages);
+			return <p>files body</p>;
+		}
+		unregisters.push(
+			registerPane(
+				"files",
+				{
+					title: "Files",
+					publishesPages: true,
+					render: () => <PagedPane />,
+				},
+			),
+		);
+		registerKinds("links");
+		showPanel(["files", "links"], "links");
+		await settle();
+		const previewMenu = await openTabMenu("b, preview");
+		const reorder = await openReorder();
+		await clickRow("Move left");
+		const moved = stripTabs();
+		await openTabMenu("a");
+		await clickRow("Close tabs to the right");
+		const keptPage = stripTabs();
+		cleanup();
+		installLocalStorage();
+		showPanel(["files", "links"], "links");
+		await settle();
+		declines = true;
+		await openTabMenu("links");
+		await clickRow("Close other tabs");
+		const declined = stripTabs();
+		declines = false;
+		await openTabMenu("links");
+		await clickRow("Close other tabs");
+
+		expect(
+			{
+				previewMenu,
+				reorder,
+				moved,
+				kept,
+				keptPage,
+				declined,
+				closed: stripTabs(),
+			},
+		).toStrictEqual(
+			{
+				previewMenu: [
+					"Close tab",
+					"Close other tabs",
+					"Close tabs to the right",
+					"Close all tabs",
+					"Keep open",
+					"─",
+					"Reorder",
+				],
+				// Past the pane's last page only its own pages reorder.
+				reorder: [null, "true"],
+				moved: [
+					["b, preview", false],
+					["a", false],
+					["links", true],
+				],
+				kept: ["b"],
+				keptPage: [
+					["b, preview", false],
+					["a", true],
+				],
+				declined: [
+					["a", false],
+					["b, preview", false],
+					["links", true],
+				],
+				closed: [["links", true]],
 			},
 		);
 	});

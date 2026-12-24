@@ -1624,7 +1624,16 @@ describe("Files pane tabs", () =>
 					["file:/repo/src/a.ts", "false", "a.ts"],
 					["links", "false", "Links"],
 				],
-				menu: ["Attach as context", "Copy", "Reveal in file tree", "Close file"],
+				menu: [
+					"Close tab",
+					"Close other tabs",
+					"Close tabs to the right",
+					"Close all tabs",
+					"Attach as context",
+					"Copy",
+					"Reveal in file tree",
+					"Reorder",
+				],
 				behind: [
 					["file:/repo/b.ts", "false", "b.ts"],
 					["file:/repo/src/a.ts", "false", "a.ts"],

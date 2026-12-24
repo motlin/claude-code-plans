@@ -217,7 +217,7 @@ export type CloseGuard =
  * them when there are several.
  */
 export function closeGuard(
-	kind: "close" | "close-others",
+	kind: "close" | "close-others" | "close-many",
 	targets: readonly ShellTab[],
 	busyPtyKeys: ReadonlySet<string>,
 ): CloseGuard
@@ -237,14 +237,15 @@ export function closeGuard(
 			confirmLabel: "Close terminal",
 		};
 	}
+	const terminals = kind === "close-others" ? "other terminals" : "terminals";
 	return {
 		confirm: true,
-		title: "Close other terminals?",
+		title: `Close ${terminals}?`,
 		body:
 			busy.length === 1
-				? `A command is still running in ${first.title}. Closing the other terminals stops it.`
-				: `Commands are still running in ${busy.length} terminals. Closing the other terminals stops them.`,
-		confirmLabel: "Close other terminals",
+				? `A command is still running in ${first.title}. Closing the ${terminals} stops it.`
+				: `Commands are still running in ${busy.length} terminals. Closing the ${terminals} stops them.`,
+		confirmLabel: `Close ${terminals}`,
 	};
 }
 

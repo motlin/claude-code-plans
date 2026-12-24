@@ -24,6 +24,11 @@ export interface PublishedPages extends PanePages
 	tabs: readonly PanePageTab[];
 	activate: (id: string) => void;
 	close: (id: string) => void;
+	/**
+	 * Closes several tabs with one question at most, then shows `show`; null leaves the pane its own choice.
+	 * `onDeclined` runs when the person answers no, which closes none of them.
+	 */
+	closeMany: (ids: readonly string[], show: string | null, onDeclined: () => void) => void;
 	/** Moves the tab one place along the pane's own order. */
 	reorder: (id: string, delta: -1 | 1) => void;
 	/** Keeps a preview tab open. */
@@ -39,7 +44,7 @@ export interface PublishedPages extends PanePages
 	};
 	/** The pane's own header controls, which the side panel's header shows while the pane is in front. */
 	headerActions?: ReactNode;
-	/** The tab's right-click menu; `show` brings the pane to the front for an item that acts inside it. */
+	/** The pane's own rows in the tab's menu, after the strip's close and Rename rows; `show` brings the pane to the front for an item that acts inside it. */
 	renderTabMenuItems: (id: string, show: () => void) => ReactNode;
 }
 
