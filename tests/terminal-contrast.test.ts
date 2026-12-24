@@ -368,7 +368,7 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
-	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and draws its cursor at upstream's size and pace", async () =>
+	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and draws its cursor at upstream's size and pace, in the app's style over the preference", async () =>
 	{
 		const texts:
 		{
@@ -475,9 +475,18 @@ describe("installMinimumContrast", () =>
 		const wideUnderline = drawCursor(3100);
 		terminal.write("\r");
 		const underline = drawCursor(3100);
+		// The app asks for a blinking bar (DECSCUSR), which outlasts a preference change until it lets go.
+		terminal.write("\u001B[5 q");
+		const appBar = [3100, 3699, 3700, 4300].map(drawCursor);
+		terminal.options.cursorStyle = "block";
+		const appBarOverPreference = drawCursor(4300);
+		terminal.write("\u001B[0 q");
+		const preferenceAgain = [4300, 4900].map(drawCursor);
 		terminal.options.cursorBlink = true;
+		terminal.write("\u001B[4 q");
+		const appSteadyUnderline = [4900, 5500].map(drawCursor);
 		terminal.blur();
-		const unfocused = [3700, 4300].map(drawCursor);
+		const unfocused = [5500, 6100].map(drawCursor);
 		const besideOutline = lastColor(texts, "R");
 		removeBlink();
 		removeContrast();
@@ -491,6 +500,7 @@ describe("installMinimumContrast", () =>
 			[cursorFill, 0, 14, 8, 2],
 		];
 		const block = [[cursorFill, 0, 0, 8, 16]];
+		const leftBar = [[cursorFill, 0, 0, 2, 16]];
 		const green: Rgb = [0, 255, 0];
 		const css = (ratio: number): string =>
 			`rgb(${(ensureContrastRatio([255, 255, 255], green, ratio) ?? green).join(", ")})`;
@@ -509,6 +519,10 @@ describe("installMinimumContrast", () =>
 				bar,
 				wideUnderline,
 				underline,
+				appBar,
+				appBarOverPreference,
+				preferenceAgain,
+				appSteadyUnderline,
 				unfocused,
 				besideOutline,
 			},
@@ -527,6 +541,10 @@ describe("installMinimumContrast", () =>
 				bar: [[cursorFill, 16, 0, 2, 16]],
 				wideUnderline: [[cursorFill, 16, 14, 16, 2]],
 				underline: [[cursorFill, 0, 14, 8, 2]],
+				appBar: [leftBar, leftBar, [], leftBar],
+				appBarOverPreference: leftBar,
+				preferenceAgain: [block, block],
+				appSteadyUnderline: [[[cursorFill, 0, 14, 8, 2]], [[cursorFill, 0, 14, 8, 2]]],
 				unfocused: [outline, outline],
 				besideOutline: css(7),
 			},
