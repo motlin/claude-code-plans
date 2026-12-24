@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {PinnedPromptOverlay, type PinnedPromptCandidate} from "../src/components/pinned-prompt-overlay";
 import {StickyPromptOverlay, type StickyPromptCandidate} from "../src/components/sticky-prompt-overlay";
+import {fetchEarlierTranscript} from "../src/lib/api/sessions";
 import {endFind, runFind} from "../src/lib/find-in-page/store";
+
+vi.mock("../src/lib/api/sessions", () => (
+{
+	fetchEarlierTranscript: vi.fn<typeof fetchEarlierTranscript>(),
+}));
 
 interface Box
 {
@@ -675,7 +682,15 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		vi.restoreAllMocks();
 	});
 
-	function renderPinned(boxes = new Map(READING_FIRST_REPLY), candidates = PROMPTS)
+	function renderPinned(
+		boxes = new Map(READING_FIRST_REPLY),
+		candidates = PROMPTS,
+		{sessionId, hasEarlier} =
+		{
+			sessionId: "fabricated-session",
+			hasEarlier: false,
+		},
+	)
 	{
 		const made = makeScroller(boxes);
 		const {scroller, sync} = made;
@@ -687,12 +702,17 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		document.body.append(region);
 		const scrollToEntry = vi.fn<(index: number, behavior: ScrollBehavior) => void>();
 		const utils = render(
-			<PinnedPromptOverlay
-				candidates={candidates}
-				scroller={() => scroller}
-				scrollKey="fabricated-session"
-				scrollToEntry={scrollToEntry}
-			/>,
+			<QueryClientProvider client={new QueryClient()}>
+				<PinnedPromptOverlay
+					candidates={candidates}
+					scroller={() => scroller}
+					scrollKey="fabricated-session"
+					sessionId={sessionId}
+					hasEarlier={hasEarlier}
+					oldestKey="line-1"
+					scrollToEntry={scrollToEntry}
+				/>
+			</QueryClientProvider>,
 			{
 				container: host,
 			},
@@ -967,5 +987,127 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 			},
 			null,
 		]);
+	});
+
+	it("loads earlier pages, ten at most, while the prompt of the turn being read is not loaded", async () =>
+	{
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
+		onTestFinished(() =>
+		{
+			vi.useRealTimers();
+		});
+		const fetchEarlier = vi.mocked(fetchEarlierTranscript);
+		const wait = async (milliseconds: number) => act(async () => vi.advanceTimersByTimeAsync(milliseconds));
+		const PAGE_LOAD_MS = 10;
+		const waitOutTheCap = async () =>
+		{
+			for (let page = 0; page < 12; page++)
+			{
+				await wait(120);
+				await wait(PAGE_LOAD_MS);
+			}
+			return fetchEarlier.mock.calls.length;
+		};
+		/** The reader is in a reply whose prompt, before row 1, is still on the server. */
+		const renderInReply = (sessionId: string, hasEarlier = true) =>
+		{
+			fetchEarlier.mockReset().mockImplementation(
+				async () =>
+					new Promise((resolve) =>
+					{
+						setTimeout(resolve, PAGE_LOAD_MS, "merged");
+					}),
+			);
+			return renderPinned(
+				new Map(READING_FIRST_REPLY.slice(1)),
+				PROMPTS.slice(1),
+				{
+					sessionId,
+					hasEarlier,
+				},
+			);
+		};
+
+		const paging = renderInReply("fabricated-paging");
+		await wait(119);
+		const early = fetchEarlier.mock.calls.length;
+		await wait(1);
+		const first = fetchEarlier.mock.calls.map(([, sessionId]) => sessionId);
+		await wait(PAGE_LOAD_MS);
+		const capped = await waitOutTheCap();
+		const box = (top: number, bottom: number): Box => (
+		{
+			top,
+			bottom,
+		});
+		paging.scroll([
+			[1, box(-900, -500)],
+			[3, box(-500, -400)],
+		]);
+		const pinnedAgain = await waitOutTheCap();
+		paging.scroll([
+			[1, box(10, 400)],
+			[3, box(400, 500)],
+		]);
+		const afterPin = await waitOutTheCap();
+		paging.unmount();
+
+		const failing = renderInReply("fabricated-failing");
+		fetchEarlier.mockRejectedValue(new Error("fabricated failure"));
+		const failed = await waitOutTheCap();
+		failing.unmount();
+
+		const dragging = renderInReply("fabricated-dragging");
+		fireEvent.mouseDown(dragging.scroller);
+		flushFrames();
+		const held = await waitOutTheCap();
+		fireEvent.mouseUp(window);
+		flushFrames();
+		await wait(120);
+		const released = fetchEarlier.mock.calls.length;
+		dragging.unmount();
+
+		const complete = renderInReply("fabricated-complete", false);
+		const nothingEarlier = await waitOutTheCap();
+		complete.unmount();
+
+		const above = renderInReply("fabricated-above");
+		above.scroll([
+			[1, box(-400, 0)],
+			[3, box(40, 140)],
+		]);
+		const atNextPrompt = await waitOutTheCap();
+
+		expect(
+			{
+				early,
+				first,
+				capped,
+				pinnedAgain,
+				afterPin,
+				failed,
+				held,
+				released,
+				nothingEarlier,
+				atNextPrompt,
+			},
+		).toStrictEqual(
+			{
+				early: 0,
+				first: ["fabricated-paging"],
+				capped: 10,
+				pinnedAgain: 10,
+				afterPin: 20,
+				failed: 1,
+				held: 0,
+				released: 1,
+				nothingEarlier: 0,
+				atNextPrompt: 0,
+			},
+		);
 	});
 });

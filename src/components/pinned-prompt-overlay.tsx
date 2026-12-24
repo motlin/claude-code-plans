@@ -1,5 +1,7 @@
+import {useQueryClient} from "@tanstack/react-query";
 import
 {
+	useEffect,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -8,6 +10,7 @@ import
 	type RefObject,
 	type WheelEvent as ReactWheelEvent,
 } from "react";
+import {fetchEarlierTranscript} from "../lib/api/sessions";
 import {isFindActive, subscribeFindActive} from "../lib/find-in-page/store";
 import {firstPastLine} from "../lib/first-past-line";
 import {forwardWheel} from "../lib/forward-wheel";
@@ -55,6 +58,12 @@ const EDITABLE =
 const SCROLL_KEYS = /^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/;
 /** A scroll this soon after a key, wheel or touch is the reader's own. */
 const READER_SCROLL_MS = 300;
+/** Upstream `Wa`: how long the turn's prompt stays missing before the page above is asked for. */
+const EARLIER_PAGE_DELAY_MS = 120;
+/** Upstream `Wa`: the most pages one search for a turn's prompt loads. */
+const MAX_EARLIER_PAGES = 10;
+/** Upstream `Ua`: the pages each session has loaded in search of the prompt of the turn being read. */
+const earlierPagesLoaded = new Map<string, number>();
 
 /** Upstream `Na`: the element overlaps the band between two viewport heights. */
 function overlapsBand(element: Element, top: number, bottom: number): boolean
@@ -76,6 +85,10 @@ function detect(
 ): Omit<Placement, "focusLanded"> &
 {
 	room: number;
+	/** The prompt that opened the turn being read is loaded, whether or not it has words to pin. */
+	foundPrompt: boolean;
+	/** There is room for the turn's prompt, but it lies before the loaded records. */
+	missesPrompt: boolean;
 }
 {
 	// The session header sits above the scroller, so nothing covers its top edge.
@@ -117,6 +130,8 @@ function detect(
 		key: pinnedPrompt?.text == null ? undefined : pinnedPrompt.key,
 		top,
 		room,
+		foundPrompt: pinned !== undefined,
+		missesPrompt: room > 0 && pinned === undefined && anchorIndex >= 0 && next !== anchorIndex,
 		isFree:
 			room > 0 &&
 			!findActive &&
@@ -160,22 +175,32 @@ export function PinnedPromptOverlay({
 	candidates,
 	scroller: getScroller,
 	scrollKey,
+	sessionId,
+	hasEarlier,
+	oldestKey,
 	scrollToEntry,
 }: {
 	candidates: readonly PinnedPromptCandidate[];
 	scroller: () => Element | null;
 	/** A new key re-runs detection from scratch. */
 	scrollKey: string;
+	sessionId: string;
+	/** Records before the loaded ones are still on the server. */
+	hasEarlier: boolean;
+	/** The first loaded entry, which changes as an earlier page lands. */
+	oldestKey: string | undefined;
 	scrollToEntry: (index: number, behavior: ScrollBehavior) => void;
 })
 {
 	const [pinnedKey, setPinnedKey] = useState<string>();
+	const [needsEarlier, setNeedsEarlier] = useState(false);
 	const findActive = useSyncExternalStore(subscribeFindActive, isFindActive, () => false);
 	const latest = useRef(
 		{
 			candidates,
 			findActive,
 			getScroller,
+			sessionId,
 		},
 	);
 	latest.current =
@@ -183,6 +208,7 @@ export function PinnedPromptOverlay({
 		candidates,
 		findActive,
 		getScroller,
+		sessionId,
 	};
 	const placeRef = useRef<Place | null>(null);
 	const measureRef = useRef<(() => void) | null>(null);
@@ -201,8 +227,16 @@ export function PinnedPromptOverlay({
 		{
 			cancelAnimationFrame(frame);
 			frame = 0;
-			if (scroller.offsetParent === null) return;
-			const {room, ...placement} = detect(scroller, latest.current.candidates, latest.current.findActive);
+			if (scroller.offsetParent === null)
+			{
+				setNeedsEarlier(false);
+				return;
+			}
+			const {room, foundPrompt, missesPrompt, ...placement} = detect(
+				scroller,
+				latest.current.candidates,
+				latest.current.findActive,
+			);
 			placeRef.current?.(
 				{
 					...placement,
@@ -213,6 +247,8 @@ export function PinnedPromptOverlay({
 			const end = placement.isFree && placement.key !== undefined ? `${PINNED_PROMPT_PAD + room}px` : "";
 			if (region.style.getPropertyValue(END_PROPERTY) !== end) region.style.setProperty(END_PROPERTY, end);
 			setPinnedKey(placement.key);
+			if (foundPrompt) earlierPagesLoaded.delete(latest.current.sessionId);
+			setNeedsEarlier(missesPrompt && !mouseDown && !document.hidden);
 		};
 		const schedule = () =>
 		{
@@ -301,6 +337,7 @@ export function PinnedPromptOverlay({
 			scroller.removeAttribute(ROOM_ATTR);
 			region.style.removeProperty(END_PROPERTY);
 			setPinnedKey(undefined);
+			setNeedsEarlier(false);
 		};
 	}, [scrollKey]);
 
@@ -312,7 +349,10 @@ export function PinnedPromptOverlay({
 		measureRef.current?.();
 	}, [findActive, lostPinned]);
 
-	if (pinned === undefined || pinnedText === null) return null;
+	if (pinned === undefined || pinnedText === null)
+	{
+		return needsEarlier && hasEarlier ? <EarlierPromptLoader sessionId={sessionId} oldestKey={oldestKey} /> : null;
+	}
 	return (
 		<PinnedPromptCopy
 			key={pinned.key}
@@ -327,6 +367,43 @@ export function PinnedPromptOverlay({
 			}}
 		/>
 	);
+}
+
+/**
+ * Upstream c0b85942d `Wa`: mounted while the prompt of the turn being read is not loaded, it silently pages back until
+ * the prompt turns up, a page fails, or it has loaded its fill.
+ */
+function EarlierPromptLoader({sessionId, oldestKey}: {sessionId: string; oldestKey: string | undefined})
+{
+	const queryClient = useQueryClient();
+	const [isLoading, setIsLoading] = useState(false);
+
+	useEffect(() =>
+	{
+		if (isLoading) return undefined;
+		const timer = setTimeout(() =>
+		{
+			const loaded = earlierPagesLoaded.get(sessionId) ?? 0;
+			if (loaded >= MAX_EARLIER_PAGES) return;
+			earlierPagesLoaded.set(sessionId, loaded + 1);
+			setIsLoading(true);
+			fetchEarlierTranscript(queryClient, sessionId)
+				.catch(() =>
+				{
+					earlierPagesLoaded.set(sessionId, MAX_EARLIER_PAGES);
+				})
+				.finally(() =>
+				{
+					setIsLoading(false);
+				});
+		}, EARLIER_PAGE_DELAY_MS);
+		return () =>
+		{
+			clearTimeout(timer);
+		};
+	}, [queryClient, sessionId, oldestKey, isLoading]);
+
+	return null;
 }
 
 /**

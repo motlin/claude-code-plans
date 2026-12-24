@@ -5004,6 +5004,7 @@ function VirtualizedSessionEntries({
 	measurementKey,
 	measurementSource,
 	scrollKey,
+	sessionId,
 	focusView,
 	hasEarlier,
 }: {
@@ -5015,6 +5016,7 @@ function VirtualizedSessionEntries({
 	measurementSource: object | undefined;
 	/** Upstream's transcript `scrollKey` (its session's transcript key): a new one re-runs the sticky prompt's detection. */
 	scrollKey: string;
+	sessionId: string;
 	/** The Focus view pins the turn's prompt where the other views show the sticky prompt bubble. */
 	focusView: boolean;
 	hasEarlier: boolean;
@@ -5704,6 +5706,9 @@ function VirtualizedSessionEntries({
 							candidates={pinnedCandidates}
 							scroller={overlayScroller}
 							scrollKey={scrollKey}
+							sessionId={sessionId}
+							hasEarlier={hasEarlier}
+							oldestKey={entries[0]?.key}
 							scrollToEntry={scrollToEntry}
 						/>
 					) : (
@@ -5889,6 +5894,7 @@ function SessionLineList({
 									measurementKey={measurementKey}
 									measurementSource={measurementSource}
 									scrollKey={renderProps.sessionId}
+									sessionId={renderProps.sessionId}
 									focusView={mode === "focus"}
 									hasEarlier={hasEarlier}
 								/>
