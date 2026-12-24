@@ -305,6 +305,7 @@ describe("CdsButton (upstream tw)", () =>
 		{
 			rest: shape(renderButton(<CdsButton>Save</CdsButton>)),
 			sized: shape(renderButton(<CdsButton size="xs">Save</CdsButton>)),
+			large: shape(renderButton(<CdsButton size="lg">Save</CdsButton>)),
 			step: shape(renderButton(<CdsButton size="xxs">Save</CdsButton>)),
 			iconOnly: shape(renderButton(<CdsButton variant="ghost" iconOnly icon={icon} aria-label="Copy" />)),
 			withIcon: shape(
@@ -355,6 +356,28 @@ describe("CdsButton (upstream tw)", () =>
 				},
 				children: [paint(), label(["Save"])],
 			},
+		);
+		expect(shapes.large).toStrictEqual(
+			{
+				tag: "button",
+				attrs:
+				{
+					type: "button",
+					"data-cds": "Button",
+					"data-size": "lg",
+				},
+				children: [paint(), label(["Save"])],
+			},
+		);
+		expect(renderButton(<CdsButton size="lg">Save</CdsButton>).className.split(" ")).toEqual(
+			expect.arrayContaining([
+				"min-h-10",
+				"px-4",
+				"py-[9px]",
+				"text-[15px]/[22px]",
+				"[--upstream-radius:0.625rem]",
+				"[&_svg]:size-5",
+			]),
 		);
 		expect(shapes.step).toStrictEqual(
 			{

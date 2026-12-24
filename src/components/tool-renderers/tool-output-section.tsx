@@ -6,16 +6,13 @@ import {FILE_LINK_CLASS} from "./file-link-class";
 import type {ResolvedToolOutput} from "../../lib/tool-output-resolve";
 import type {ToolOutputNote} from "../../lib/tool-output-shape";
 import * as Collapsible from "../ui/collapsible";
+import {Separator} from "../ui/separator";
 import {PlainText} from "./plain-text";
 import {ToolOutputBody} from "./tool-output-body";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 
 /** Upstream `un`'s trigger: a full-width, control-tall footnote row merged over the cds Collapsible trigger. */
 const FOLD_TRIGGER_CLASS = "flex min-h-control w-full text-footnote text-secondary";
-
-/** Upstream `NC`'s rule: a horizontal cds Separator, decorative to assistive tech. */
-const SEPARATOR_CLASS =
-	"shrink-0 bg-border forced-colors:bg-[color:CanvasText] h-px w-stretch in-data-[cds-popup]:bg-[color:var(--cds-border-line-muted,var(--cds-border))]";
 
 /** Upstream `Xx` / `NC`: an optional cds Separator rule, then a 6px (default density) stack led by a body-medium primary label. */
 export function LabelledSection({
@@ -30,16 +27,7 @@ export function LabelledSection({
 {
 	return (
 		<>
-			{rule && (
-				<div
-					data-orientation="horizontal"
-					role="separator"
-					aria-orientation="horizontal"
-					aria-hidden="true"
-					data-cds="Separator"
-					className={SEPARATOR_CLASS}
-				/>
-			)}
+			{rule && <Separator />}
 			<div className="flex flex-col gap-xs">
 				{label !== undefined && (
 					<div data-find-omitted="" className="text-body-medium text-primary">

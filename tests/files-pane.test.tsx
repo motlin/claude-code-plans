@@ -400,9 +400,9 @@ describe("Files pane header", () =>
 		fireEvent.click(
 			within(
 				screen.getByRole(
-					"tabpanel",
+					"list",
 					{
-						name: "Open a view",
+						name: "Open in the side panel",
 					},
 				),
 			).getByRole(

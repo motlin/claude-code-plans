@@ -53,8 +53,8 @@ export interface SidePanelItem
 	label: string;
 	icon: LucideIcon;
 	shortcut?: ShortcutId;
-	/** Running-count badge (Background tasks). */
-	badge?: number;
+	/** How many are running, the row's status text (Background tasks). */
+	running?: number;
 }
 
 interface SidePanelCandidate extends SidePanelItem
@@ -88,7 +88,7 @@ function candidates(facts: SidePanelFacts): SidePanelCandidate[]
 			...(running > 0
 				?
 					{
-						badge: running,
+						running,
 					}
 				: {}),
 		},

@@ -764,7 +764,7 @@ export interface MenuCheckboxItemProps extends Omit<
 }
 
 /** Upstream's compact `Counter`: a 16px pill in neutral fill with caption-medium muted digits. */
-export const COUNTER_CLASS =
+const COUNTER_CLASS =
 	"inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-alpha-1 px-[4.8px] text-caption font-medium text-secondary";
 
 export function MenuCheckboxItem({

@@ -1795,7 +1795,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 			const launcher = screen.getByRole(
 				"list",
 				{
-					name: "Side panel",
+					name: "Open in the side panel",
 				},
 			);
 

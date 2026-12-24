@@ -50,7 +50,9 @@ export const CDS_BUTTON_SM_SIZE = "h-5 px-1.5 text-[12px]/[17px] [--upstream-rad
  * Upstream's cds Button at the density control height and body text, its 20px button (padding 0 6px, 12/17, radius
  * 5): `size="xxs"` (`data-step="1"`, 5px at every density) or `size="sm"` as compact density draws it
  * (--cds-radius--sm 5px), or its `size="xs"` button, which spells the default classes and takes its height, radius,
- * body and pad from the `[data-size="xs"]` scale in globals.css (pair it with `data-size="xs"`).
+ * body and pad from the `[data-size="xs"]` scale in globals.css (pair it with `data-size="xs"`). `size="lg"` is its 40px button
+ * (padding 9px 16px, 15/22, radius 10, 20px icon) at every density; the pad is spelled out because the local
+ * `[data-size="lg"]` pad-md follows the density.
  */
 const CDS_BUTTON_SIZES =
 {
@@ -58,6 +60,7 @@ const CDS_BUTTON_SIZES =
 	sm: CDS_BUTTON_SM_SIZE,
 	xs: `h-control ${CDS_BUTTON_PAD} text-body`,
 	xxs: CDS_BUTTON_SM_SIZE,
+	lg: "min-h-10 px-4 py-[9px] text-[15px]/[22px] [--upstream-radius:0.625rem] [&_svg]:size-5",
 } as const;
 
 export type CdsButtonVariant = keyof typeof CDS_BUTTON_VARIANTS;

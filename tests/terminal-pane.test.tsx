@@ -319,7 +319,7 @@ describe("Terminal pane", () =>
 			screen.getByRole(
 				"list",
 				{
-					name: "Side panel",
+					name: "Open in the side panel",
 				},
 			),
 		)

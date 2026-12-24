@@ -20,7 +20,7 @@ export interface CdsButtonProps extends Omit<
 >
 {
 	variant?: CdsButtonVariant;
-	/** `xxs` is upstream's `data-step="1"`; `sm` and `xs` set `data-size`. */
+	/** `xxs` is upstream's `data-step="1"`; `lg`, `sm` and `xs` set `data-size`. */
 	size?: CdsButtonSize;
 	/** Drawn before the label, or alone when `iconOnly` (name the button with `aria-label`). */
 	icon?: ReactNode;

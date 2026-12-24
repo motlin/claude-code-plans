@@ -109,7 +109,7 @@ describe("sidePanelItems", () =>
 				isOpen: (kind) => open.includes(kind),
 				facts,
 			},
-		).map((item) => [item.kind, item.badge ?? null]);
+		).map((item) => [item.kind, item.running ?? null]);
 	}
 
 	it("lists upstream's rows first, then the local panes, each only when registered and applicable or open", () =>
@@ -610,9 +610,66 @@ function launcherRows(): Array<[string, string | null]>
 			.getAllByRole("button")
 			.map((row): [string, string | null] => [
 				row.querySelector(".truncate")?.textContent ?? "",
-				row.querySelector("[data-cds=Counter]")?.textContent ?? null,
+				row.querySelector(".tabular-nums")?.textContent ?? null,
 			]),
 	);
+}
+
+/** The empty panel's body: each wrapper's classes down to the column, then the column's groups and separators. */
+function launcherBody(): unknown
+{
+	const body = document.querySelector("[data-pane-body]");
+	const wrapper = body?.firstElementChild;
+	const grid = wrapper?.firstElementChild;
+	const column = grid?.firstElementChild;
+	return {
+		role: body?.getAttribute("role") ?? null,
+		wrappers: [wrapper, grid, column].map((element) => element?.className),
+		groups: [...(column?.children ?? [])].map((group) => [
+			group.getAttribute("role"),
+			group.getAttribute("aria-label"),
+			group.getAttribute("data-cds"),
+		]),
+	};
+}
+
+const ROW_BUTTON_CLASSES = ["col-start-1", "row-start-1", "w-full", "justify-start", "text-start"];
+const HINT_RESERVE_CLASSES = ["invisible", "shrink-0", "touch:hidden"];
+const HINT_OVERLAY_CLASSES = [
+	"pointer-events-none",
+	"col-start-1",
+	"row-start-1",
+	"me-2.5",
+	"justify-self-end",
+	"touch:hidden",
+];
+
+/** Which of `wanted` the element carries, in `wanted`'s order. */
+function carried(element: Element | null | undefined, wanted: readonly string[]): string[]
+{
+	return wanted.filter((name) => element?.classList.contains(name));
+}
+
+/** A pane list row's grid, its cds Button and its label, and where its shortcut's reserve and overlay sit. */
+function launcherRowShape(label: string): unknown
+{
+	const item = screen.getAllByRole("listitem").find((row) => row.querySelector(".truncate")?.textContent === label);
+	const button = item?.querySelector("button");
+	return {
+		item: item?.className,
+		button: [
+			button?.getAttribute("data-cds"),
+			button?.getAttribute("data-size"),
+			button?.hasAttribute("data-cds-ghost"),
+		],
+		buttonClasses: carried(button, ROW_BUTTON_CLASSES),
+		label: item?.querySelector(".truncate > *")?.className,
+		hints: [...(item?.querySelectorAll("[data-cds=Shortcut]") ?? [])].map((hint) =>
+			button?.contains(hint) === true
+				? ["reserve", hint.getAttribute("aria-hidden"), carried(hint, HINT_RESERVE_CLASSES)]
+				: ["overlay", hint.getAttribute("aria-hidden"), carried(hint, HINT_OVERLAY_CLASSES)],
+		),
+	};
 }
 
 function regions(): string[]
@@ -667,7 +724,10 @@ describe("SessionPaneControls", () =>
 			frame: stripFrame(),
 			structure: stripStructure(),
 			add: addButton()?.getAttribute("aria-label") ?? null,
+			body: launcherBody(),
 			rows: launcherRows(),
+			withShortcut: launcherRowShape("Files"),
+			withStatus: launcherRowShape("Background tasks"),
 			announced: announced(),
 		};
 		fireEvent.click(sidePanelToggle());
@@ -710,12 +770,41 @@ describe("SessionPaneControls", () =>
 					},
 					structure: [],
 					add: "Open a view",
+					body:
+					{
+						role: null,
+						wrappers: [
+							"flex h-full flex-col",
+							"grid h-full grid-cols-1 place-items-center overflow-auto p-6",
+							"flex w-70 max-w-full flex-col gap-1",
+						],
+						groups: [["list", "Open in the side panel", null]],
+					},
 					rows: [
 						["Changes", null],
 						["Files", null],
-						["Background tasks", "2"],
+						["Background tasks", "2 running"],
 						["Links", null],
 					],
+					withShortcut:
+					{
+						item: "grid min-w-0 grid-cols-1 items-center",
+						button: ["Button", "lg", true],
+						buttonClasses: ROW_BUTTON_CLASSES,
+						label: "font-normal",
+						hints: [
+							["reserve", "true", HINT_RESERVE_CLASSES],
+							["overlay", "true", HINT_OVERLAY_CLASSES],
+						],
+					},
+					withStatus:
+					{
+						item: "grid min-w-0 grid-cols-1 items-center",
+						button: ["Button", "lg", true],
+						buttonClasses: ROW_BUTTON_CLASSES,
+						label: "font-normal",
+						hints: [],
+					},
 					announced: "Side panel shown",
 				},
 				reclosed:
@@ -1154,6 +1243,7 @@ describe("SessionPaneControls", () =>
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		const rows = launcherRows();
+		const body = launcherBody();
 		const sideChatGlyph = screen
 			.getAllByRole("list")
 			.flatMap((list) => within(list).getAllByRole("button"))
@@ -1171,6 +1261,7 @@ describe("SessionPaneControls", () =>
 		expect(
 			{
 				rows,
+				body,
 				sideChatGlyph,
 				afterSideChat,
 				afterExpand: regions(),
@@ -1185,6 +1276,20 @@ describe("SessionPaneControls", () =>
 					["Links", null],
 					["Expand chat", null],
 				],
+				body:
+				{
+					role: null,
+					wrappers: [
+						"flex h-full flex-col",
+						"grid h-full grid-cols-1 place-items-center overflow-auto p-6",
+						"flex w-70 max-w-full flex-col gap-1",
+					],
+					groups: [
+						["list", "Open in the side panel", null],
+						["separator", null, "Separator"],
+						["list", null, null],
+					],
+				},
 				sideChatGlyph: true,
 				afterSideChat: [],
 				afterExpand: [],

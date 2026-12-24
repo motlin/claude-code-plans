@@ -1,4 +1,4 @@
-import {type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState} from "react";
+import {type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState} from "react";
 import {X} from "lucide-react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
@@ -15,13 +15,12 @@ import {UnderTabStripContext} from "./panes/under-tab-strip-context";
 import {SessionRailToggle} from "./session-rail/session-rail-slot";
 import {sidePanelItems, type SidePanelFacts, SidePanelFactsSchema, type SidePanelItem} from "./side-panel-items";
 import {TITLEBAR_ICON_BUTTON_CLASS} from "./titlebar-classes";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
-import {COUNTER_CLASS, Menu, MenuContent, MenuItem, MenuTrigger} from "./ui/menu";
+import {Menu, MenuContent, MenuItem, MenuTrigger} from "./ui/menu";
+import {Separator} from "./ui/separator";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
-
-const ROW_CLASS =
-	"flex w-full cursor-pointer items-center gap-xs rounded-[var(--upstream-radius)] px-2 py-1.5 text-start text-body text-primary hover:bg-fill-ghost-hover focus-visible:outline-hidden focus-visible:shadow-focus";
 
 interface LauncherActions
 {
@@ -31,36 +30,69 @@ interface LauncherActions
 	onExpandChat: (() => void) | undefined;
 }
 
+/**
+ * A row of the empty panel's list (upstream `P`): a full-width lg ghost cds Button on a one-cell grid. The visible
+ * shortcut hint overlays the row's end, and an invisible twin inside the button reserves its width.
+ */
 function LauncherRow({
 	label,
-	icon,
-	trailing,
+	icon: Glyph,
+	shortcut,
+	status,
 	onSelect,
 }: {
 	label: string;
-	icon?: SidePanelItem["icon"];
-	trailing?: ReactNode;
+	icon: SidePanelItem["icon"];
+	shortcut?: ShortcutId | undefined;
+	/** Footnote text after the label, e.g. "2 running". */
+	status?: string | undefined;
 	onSelect: () => void;
 })
 {
-	const Glyph = icon;
+	const name = (
+		<span dir="auto" className="block min-w-0 truncate">
+			<span className="font-normal">{label}</span>
+		</span>
+	);
 	return (
-		<li>
-			<button type="button" onClick={onSelect} className={ROW_CLASS}>
-				<span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
-					{Glyph !== undefined && <Glyph className="size-4 shrink-0 text-primary" />}
+		<li className="grid min-w-0 grid-cols-1 items-center">
+			<CdsButton
+				variant="ghost"
+				size="lg"
+				icon={<Glyph aria-hidden="true" />}
+				onClick={onSelect}
+				className="col-start-1 row-start-1 w-full justify-start text-start"
+			>
+				<span className="flex min-w-0 items-center gap-2">
+					{status === undefined ? (
+						name
+					) : (
+						<span
+							className={`-my-1 box-content flex h-lh min-w-0 flex-wrap items-baseline gap-2 overflow-clip py-1 ${shortcut === undefined ? "" : "not-touch:-me-1.5"}`}
+						>
+							{name}
+							<span className="shrink-0 text-footnote text-secondary tabular-nums">{status}</span>
+						</span>
+					)}
+					{shortcut !== undefined && (
+						<ShortcutHint id={shortcut} className="invisible shrink-0 touch:hidden" />
+					)}
 				</span>
-				<span className="min-w-0 flex-1 truncate">{label}</span>
-				{trailing}
-			</button>
+			</CdsButton>
+			{shortcut !== undefined && (
+				<ShortcutHint
+					id={shortcut}
+					className="pointer-events-none col-start-1 row-start-1 me-2.5 justify-self-end touch:hidden"
+				/>
+			)}
 		</li>
 	);
 }
 
-function ShortcutHint({id}: {id: ShortcutId})
+function ShortcutHint({id, className}: {id: ShortcutId; className: string})
 {
 	const {keys} = useShortcutKeys(id);
-	return <Shortcut keys={keys} variant="text" className="text-secondary" />;
+	return <Shortcut keys={keys} variant="text" hidden className={className} />;
 }
 
 /** The pane rows the session offers, upstream's `UP` item builder shared by the empty panel and the + menu. */
@@ -78,7 +110,7 @@ function usePanelItems(facts: SidePanelFacts): SidePanelItem[]
 }
 
 /**
- * Upstream's empty panel body: a list of what the panel can show. Picking a
+ * Upstream's empty panel body: a centered column listing what the panel can show. Picking a
  * pane opens it as the first tab; Side chat and Expand chat close the empty
  * panel first.
  */
@@ -97,17 +129,8 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 			key={item.kind}
 			label={item.label}
 			icon={item.icon}
-			trailing={
-				item.badge === undefined ? (
-					item.shortcut === undefined ? undefined : (
-						<ShortcutHint id={item.shortcut} />
-					)
-				) : (
-					<span data-cds="Counter" className={COUNTER_CLASS}>
-						{item.badge}
-					</span>
-				)
-			}
+			shortcut={item.shortcut}
+			status={item.running === undefined ? undefined : `${item.running} running`}
 			onSelect={() =>
 			{
 				side.openTab(item.kind);
@@ -120,28 +143,34 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 				key="side-chat"
 				label="Side chat"
 				icon={ICON_GLYPHS.Chats}
-				trailing={<ShortcutHint id="toggle_side_chat" />}
+				shortcut="toggle_side_chat"
 				onSelect={closeThen(onOpenSideChat)}
 			/>
 		);
 	// Upstream lists Side chat right after Changes and Files.
 	const mainCount = items.filter((item) => item.kind === "changes" || item.kind === "files").length;
 	return (
-		<div className="flex flex-col gap-2 p-2">
-			<ul aria-label="Side panel" className="flex flex-col">
-				{rows.slice(0, mainCount)}
-				{sideChat}
-				{rows.slice(mainCount)}
-			</ul>
-			{onExpandChat !== undefined && (
-				<ul aria-label="Chat" className="flex flex-col border-t border-border pt-2">
-					<LauncherRow
-						label="Expand chat"
-						trailing={<ShortcutHint id="expand_collapse_pane" />}
-						onSelect={closeThen(onExpandChat)}
-					/>
+		<div className="grid h-full grid-cols-1 place-items-center overflow-auto p-6">
+			<div className="flex w-70 max-w-full flex-col gap-1">
+				<ul role="list" aria-label="Open in the side panel" className="flex flex-col">
+					{rows.slice(0, mainCount)}
+					{sideChat}
+					{rows.slice(mainCount)}
 				</ul>
-			)}
+				{onExpandChat !== undefined && (
+					<>
+						<Separator />
+						<ul role="list" className="flex flex-col">
+							<LauncherRow
+								label="Expand chat"
+								icon={ICON_GLYPHS.Expand}
+								shortcut="expand_collapse_pane"
+								onSelect={closeThen(onExpandChat)}
+							/>
+						</ul>
+					</>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -646,13 +675,10 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 				moveHandle={chrome.moveHandle}
 			/>
 			{panel.active === "launcher" ? (
-				<div
-					role="tabpanel"
-					aria-label={ADD_VIEW_LABEL}
-					data-pane-body
-					className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-				>
-					<SidePanelLauncher facts={facts} actions={actions} />
+				<div data-pane-body className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[inherit]">
+					<div className="flex h-full flex-col">
+						<SidePanelLauncher facts={facts} actions={actions} />
+					</div>
 				</div>
 			) : (
 				active !== undefined && (
