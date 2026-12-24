@@ -279,6 +279,25 @@ describe("applyTileDrop (upstream cf53e1812 A)", () =>
 	});
 });
 
+describe("applyTileDrop with a tab torn out of its strip", () =>
+{
+	it("adds the tile, taking half of the pane it is inserted beside and never the chat's room", () =>
+	{
+		const insert = (stackPath: number[], index: number): TileDropTarget => (
+		{
+			kind: "insert",
+			stackPath,
+			index,
+		});
+		expect(
+			[insert([], 1), insert([1], 2)].map((target) => applyTileDrop(state(THREE), "terminal", target).root),
+		).toStrictEqual([
+			stack("row", [tile("chat", 2), tile("terminal", 0.5), stack("column", [tile("plan"), tile("files")], 0.5)]),
+			stack("row", [tile("chat", 2), stack("column", [tile("plan"), tile("files", 0.5), tile("terminal", 0.5)])]),
+		]);
+	});
+});
+
 describe("inMultiChildColumn (upstream cf53e1812 m)", () =>
 {
 	it.each([

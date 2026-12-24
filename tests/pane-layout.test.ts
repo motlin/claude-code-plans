@@ -1840,33 +1840,24 @@ describe("persistence", () =>
 			],
 			active: "a",
 		};
-		// The shape saved before 2026-12-24, with `launcher` and without `order`.
-		const old = (active: PaneKind) => (
+		// Tabs saved before 2026-12-24, with `launcher` and without `order` or `groups`, are dropped alone.
+		const kept =
 		{
 			...withSidePanel,
 			changesScope: "uncommitted",
 			fileTabs,
+		};
+		const old =
+		{
+			...kept,
 			sidePanel:
 			{
 				tabs: ["links", "terminal"],
 				launcher: true,
-				active,
+				active: "links",
 				hidden: false,
 			},
-		});
-		const read = (active: PaneKind) => (
-		{
-			...withSidePanel,
-			changesScope: "uncommitted",
-			fileTabs,
-			sidePanel:
-			{
-				tabs: ["links", "terminal"],
-				order: [],
-				active,
-				hidden: false,
-			},
-		});
+		};
 		storage.setItem(
 			PANE_LAYOUT_STORAGE_KEY,
 			JSON.stringify(
@@ -1877,8 +1868,7 @@ describe("persistence", () =>
 						...ONE_PANE,
 						extra: true,
 					},
-					oldOnPane: old("links"),
-					oldOnLauncher: old("launcher"),
+					old,
 				},
 			),
 		);
@@ -1887,19 +1877,23 @@ describe("persistence", () =>
 		expect(loadPaneLayout("stale", storage)).toEqual(defaultPaneLayout());
 		expect(
 			{
-				...loadPaneLayout("oldOnPane", storage),
-				changesScope: loadChangesScope("oldOnPane", storage),
-				fileTabs: loadFileTabs("oldOnPane", storage),
-				sidePanel: loadSidePanelTabs("oldOnPane", storage),
+				...loadPaneLayout("old", storage),
+				changesScope: loadChangesScope("old", storage),
+				fileTabs: loadFileTabs("old", storage),
+				sidePanel: loadSidePanelTabs("old", storage),
 			},
-		).toStrictEqual(read("links"));
+		).toStrictEqual(
+			{
+				...kept,
+				sidePanel: null,
+			},
+		);
 
 		savePaneLayout("s", ONE_PANE, storage);
 		expect(JSON.parse(storage.getItem(PANE_LAYOUT_STORAGE_KEY) ?? "null")).toEqual(
 			{
 				keep: THREE_PANES,
-				oldOnPane: read("links"),
-				oldOnLauncher: read("terminal"),
+				old: kept,
 				s: ONE_PANE,
 			},
 		);

@@ -1,14 +1,28 @@
 import type {z} from "zod";
 
-import {type PaneKind, PaneKindSchema, type SidePanelTabsSchema} from "./pane-layout";
+import
+{
+	closePane,
+	type PaneKind,
+	PaneKindSchema,
+	type PaneLayoutState,
+	renameTile,
+	type SidePanelTabsSchema,
+	type TileId,
+} from "./pane-layout";
 
 /**
- * Upstream bcb2865eb1's side panel group: one tile whose strip holds pane tabs. `active` names the shown tab, or
+ * Upstream bcb2865eb1's side panel: the main group is the `launcher` tile, whose strip holds pane tabs, and `groups`
+ * are the tabs torn out of it into tiles of their own. The main group has a tab whenever another group exists: the
+ * first group takes its tile over when its last tab goes, where upstream leaves the main group out. `active` names the shown tab, or
  * `"launcher"` while the panel is empty and lists what it can show. Upstream's strip gets no tab for that list
  * (checked live 2026-12-21). `hidden` marks a panel the Side panel toggle hid (upstream `toggleSidePanel`), which
  * keeps its tabs for the next show; a panel closed any other way is gone.
  */
 export type SidePanelTabs = z.infer<typeof SidePanelTabsSchema>;
+
+/** A group of tabs torn out of the main strip. Its tile keeps its name while its front changes, so nothing remounts. */
+export type SidePanelGroup = SidePanelTabs["groups"][number];
 
 /** Upstream `toggleSidePanel` with nothing open: an empty strip over the pane list. */
 export function emptySidePanel(): SidePanelTabs
@@ -18,48 +32,274 @@ export function emptySidePanel(): SidePanelTabs
 		order: [],
 		active: "launcher",
 		hidden: false,
+		groups: [],
 	};
 }
 
-/** The stored order without the panes that are no longer tabs, so one opened again goes last. */
-function orderFor(side: SidePanelTabs, tabs: readonly PaneKind[]): string[]
+/** The group torn out of the main strip that holds `tab`. */
+export function groupOf(side: SidePanelTabs, tab: string): SidePanelGroup | null
 {
-	return side.order.filter((id) => tabs.includes(paneOfStripId(id).pane));
+	return side.groups.find((group) => group.tabs.some((kind) => kind === tab)) ?? null;
 }
 
-/** Opens `kind` as a tab, after the ones already there, and shows it. */
-export function pickTab(side: SidePanelTabs | null, kind: PaneKind): SidePanelTabs
+/** Whether `tab` is in one of the panel's strips. */
+export function holdsTab(side: SidePanelTabs, tab: PaneKind): boolean
 {
-	const tabs = side?.tabs ?? [];
+	return side.tabs.includes(tab) || groupOf(side, tab) !== null;
+}
+
+/** The tile whose strip holds `tab`. */
+export function tileOfTab(side: SidePanelTabs, tab: PaneKind): PaneKind
+{
+	return groupOf(side, tab)?.tile ?? "launcher";
+}
+
+/** The panel as the strip in `tile` sees it: its own tabs and the one it shows. */
+export function stripIn(side: SidePanelTabs, tile: PaneKind): SidePanelTabs
+{
+	const group = side.groups.find((other) => other.tile === tile);
+	return group === undefined
+		? side
+		:
+			{
+				...side,
+				tabs: group.tabs,
+				active: group.front,
+			};
+}
+
+/** The stored order without the panes that are no longer tabs, so one opened again goes last. */
+function withOrder(side: SidePanelTabs): SidePanelTabs
+{
 	return {
-		tabs: tabs.includes(kind) ? tabs : [...tabs, kind],
-		order: side?.order ?? [],
-		active: kind,
+		...side,
+		order: side.order.filter((id) => holdsTab(side, paneOfStripId(id).pane)),
+	};
+}
+
+/** Adds `tab`, in no strip yet, after the others in the group that holds `at` (the main one without it) and shows it. */
+function attachTab(side: SidePanelTabs, tab: PaneKind, at: PaneKind | undefined): SidePanelTabs
+{
+	const into = at === undefined ? null : groupOf(side, at);
+	if (into === null)
+		return {
+			...side,
+			tabs: [...side.tabs, tab],
+			active: tab,
+		};
+	return {
+		...side,
+		groups: side.groups.map((group) =>
+			group === into
+				?
+					{
+						...group,
+						tabs: [...group.tabs, tab],
+						front: tab,
+					}
+				: group,
+		),
+	};
+}
+
+/** Opens `kind` as a tab, after the ones already in the strip that holds `at` (the main one without it), and shows it. */
+export function pickTab(side: SidePanelTabs | null, kind: PaneKind, at?: PaneKind): SidePanelTabs
+{
+	const panel = side ?? emptySidePanel();
+	return {
+		...(holdsTab(panel, kind) ? selectTab(panel, kind) : attachTab(panel, kind, at)),
 		hidden: false,
 	};
 }
 
 /**
- * The tabs whose panes are registered, as upstream's `Xn` keeps only tabs with a tile: a stored tab whose pane
- * the session no longer offers drops out, and the shown tab falls back to the last tab. With no tab left, a shown
- * panel is empty and a hidden one is gone.
+ * Takes `tab` out of its strip, whose shown tab hands over to the one after it, else the one before. A group goes with
+ * its last tab, and the first group takes over a main strip left empty.
  */
-export function registeredTabs(side: SidePanelTabs, has: (kind: PaneKind) => boolean): SidePanelTabs | null
+function withoutTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
 {
-	const tabs = side.tabs.filter((kind) => kind !== "launcher" && has(kind));
-	if (tabs.length === side.tabs.length) return side;
-	const last = tabs.at(-1);
-	if (last === undefined) return side.hidden ? null : emptySidePanel();
-	return {
-		...side,
-		tabs,
-		order: orderFor(side, tabs),
-		active: tabs.includes(side.active) ? side.active : last,
+	const strip = groupOf(side, tab);
+	const before = strip?.tabs ?? side.tabs;
+	const tabs = before.filter((id) => id !== tab);
+	const front = (shown: PaneKind) => (shown === tab ? (tabs[before.indexOf(tab)] ?? tabs.at(-1) ?? shown) : shown);
+	if (strip !== null)
+	{
+		const shown = front(strip.front);
+		return withOrder(
+			{
+				...side,
+				groups: side.groups.flatMap((group) =>
+					group === strip
+						? tabs.length === 0
+							? []
+							: [
+									{
+										tile: group.tile === tab ? shown : group.tile,
+										front: shown,
+										tabs,
+									},
+								]
+						: [group],
+				),
+			},
+		);
+	}
+	const [first, ...groups] = side.groups;
+	if (tabs.length === 0 && first !== undefined)
+		return withOrder(
+			{
+				...side,
+				tabs: first.tabs,
+				active: first.front,
+				groups,
+			},
+		);
+	return withOrder(
+		{
+			...side,
+			tabs,
+			active: front(side.active),
+		},
+	);
+}
+
+/** What taking `closing` out of their strips does to the layout's tiles, step for step with the tabs. */
+export function tilesWithout(
+	side: SidePanelTabs,
+	closing: readonly PaneKind[],
+): (state: PaneLayoutState) => PaneLayoutState
+{
+	return (state) =>
+	{
+		let panel = side;
+		let next = state;
+		for (const tab of closing)
+		{
+			const strip = groupOf(panel, tab);
+			const rest = withoutTab(panel, tab);
+			if (strip !== null)
+			{
+				const heir = strip.tabs.find((id) => id !== tab);
+				if (heir === undefined) next = closePane(next, strip.tile);
+				else if (strip.tile === tab) next = renameTile(next, tab, tileOfTab(rest, heir));
+			}
+			else if (panel.tabs.every((id) => id === tab))
+			{
+				next = closePane(next, "launcher");
+				const [first] = panel.groups;
+				if (first !== undefined) next = renameTile(next, first.tile, "launcher");
+			}
+			panel = rest;
+		}
+		return next;
 	};
 }
 
+/** Tears `tab` out into a group of its own (upstream `tileSidePanelTab`); a strip's only tab already has its tile. */
+export function tileTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
+{
+	if (!holdsTab(side, tab) || stripIn(side, tileOfTab(side, tab)).tabs.length === 1) return side;
+	const rest = withoutTab(side, tab);
+	return {
+		...rest,
+		order: side.order,
+		groups: [
+			...rest.groups,
+			{
+				tile: tab,
+				front: tab,
+				tabs: [tab],
+			},
+		],
+	};
+}
+
+/**
+ * Puts `tab` in the strip that holds `at`, or the main one without it, and shows it there (upstream
+ * `untileSidePanelPane`). A pane with a tile of its own outside the panel becomes a tab the same way.
+ */
+export function untileTab(side: SidePanelTabs, tab: PaneKind, at?: PaneKind): SidePanelTabs
+{
+	if (at !== undefined && !holdsTab(side, at)) throw new Error(`No side panel strip holds ${at}`);
+	const into = at === undefined ? "launcher" : tileOfTab(side, at);
+	if (holdsTab(side, tab) && tileOfTab(side, tab) === into) return selectTab(side, tab);
+	return {
+		...attachTab(holdsTab(side, tab) ? withoutTab(side, tab) : side, tab, at),
+		order: side.order,
+	};
+}
+
+/**
+ * The tile that takes focus over when `closed` goes and its tabs live on in the panel (upstream's `focusHeirOf`): the one
+ * its tab joined, else the one that kept its group's other tabs, else the main one. Null for any other tile.
+ */
+export function focusHeirOf(
+	previous: SidePanelTabs | null,
+	side: SidePanelTabs | null,
+	closed: TileId,
+): PaneKind | null
+{
+	if (side === null || side.hidden || closed === "chat") return null;
+	const group = previous?.groups.find((other) => other.tile === closed);
+	const heir = [closed, ...(group?.tabs ?? [])].find((tab) => holdsTab(side, tab));
+	if (heir !== undefined) return tileOfTab(side, heir);
+	return group === undefined ? null : "launcher";
+}
+
+/**
+ * The tabs whose panes are registered, as upstream's `Xn` keeps only tabs with a tile: a stored tab whose pane
+ * the session no longer offers drops out, and the shown tab falls back to the last tab. A group whose tile is not
+ * `placed` gives its tabs back to the main strip. With no tab left, a shown panel is empty and a hidden one is gone.
+ */
+export function registeredTabs(
+	side: SidePanelTabs,
+	has: (kind: PaneKind) => boolean,
+	placed: (tile: PaneKind) => boolean,
+): SidePanelTabs | null
+{
+	const isTab = (kind: PaneKind) => kind !== "launcher" && has(kind);
+	const isPlaced = (group: SidePanelGroup) => isTab(group.tile) && placed(group.tile);
+	if (side.tabs.every(isTab) && side.groups.every((group) => isPlaced(group) && group.tabs.every(isTab))) return side;
+	const groups = side.groups.filter(isPlaced).map((group) =>
+	{
+		const tabs = group.tabs.filter(isTab);
+		return {
+			...group,
+			tabs,
+			front: tabs.includes(group.front) ? group.front : (tabs.at(-1) ?? group.tile),
+		};
+	});
+	const loose = side.groups.filter((group) => !isPlaced(group)).flatMap((group) => group.tabs);
+	const tabs = [...side.tabs, ...loose].filter(isTab);
+	const last = tabs.at(-1);
+	if (last === undefined && groups.length === 0) return side.hidden ? null : emptySidePanel();
+	return withOrder(
+		{
+			...side,
+			tabs,
+			active: tabs.includes(side.active) ? side.active : (last ?? "launcher"),
+			groups,
+		},
+	);
+}
+
+/** Shows `tab` in the strip that holds it. */
 export function selectTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
 {
+	const strip = groupOf(side, tab);
+	if (strip !== null)
+		return {
+			...side,
+			groups: side.groups.map((group) =>
+				group === strip
+					?
+						{
+							...group,
+							front: tab,
+						}
+					: group,
+			),
+		};
 	if (!side.tabs.includes(tab)) return side;
 	return {
 		...side,
@@ -73,38 +313,28 @@ export function selectTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
  */
 export function closeTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs | null
 {
-	const index = side.tabs.indexOf(tab);
-	const tabs = side.tabs.filter((id) => id !== tab);
-	const last = tabs.at(-1);
-	if (last === undefined) return null;
-	return {
-		...side,
-		tabs,
-		order: orderFor(side, tabs),
-		active: side.active === tab ? (tabs[index] ?? last) : side.active,
-	};
+	const rest = withoutTab(side, tab);
+	return rest.tabs.length === 0 && rest.groups.length === 0 ? null : rest;
 }
 
 /**
- * Closes several tabs at once and shows `front`, or the last tab left when `front` was one of them. Null once no tab
- * is left, which closes the panel.
+ * Closes several tabs of one strip at once and shows `front`, or the strip's last tab left when `front` was one of them.
+ * Null once no tab is left, which closes the panel.
  */
 export function closeTabs(side: SidePanelTabs, closing: readonly PaneKind[], front: PaneKind): SidePanelTabs | null
 {
-	const tabs = side.tabs.filter((id) => !closing.includes(id));
-	const last = tabs.at(-1);
-	if (last === undefined) return null;
-	return {
-		...side,
-		tabs,
-		order: orderFor(side, tabs),
-		active: tabs.includes(front) ? front : last,
-	};
+	const strip = holdsTab(side, front) ? stripIn(side, tileOfTab(side, front)).tabs : side.tabs;
+	const shown =
+		strip.includes(front) && !closing.includes(front) ? front : strip.findLast((tab) => !closing.includes(tab));
+	const rest = closing.reduce(withoutTab, side);
+	if (rest.tabs.length === 0 && rest.groups.length === 0) return null;
+	return shown === undefined ? rest : selectTab(rest, shown);
 }
 
 /**
  * Stores the strip's new order after a move (upstream's `Bp`, cd96f2f13). A pane shown only by its pages keeps a place
- * of its own after the last of them, and one that publishes no pages now keeps the places its pages had.
+ * of its own after the last of them, and one that publishes no pages now keeps the places its pages had. The panes of
+ * the panel's other strips keep theirs.
  */
 export function orderStrip(side: SidePanelTabs, strip: readonly string[]): SidePanelTabs
 {
@@ -117,11 +347,53 @@ export function orderStrip(side: SidePanelTabs, strip: readonly string[]): SideP
 			return [...side.order.filter((stored) => stored !== pane && paneOfStripId(stored).pane === pane), id];
 		return strip.includes(pane) ? [id] : [id, pane];
 	});
+	const sorted = (tabs: readonly PaneKind[]) =>
+		tabs.every((tab) => panes.includes(tab)) ? tabs.toSorted((a, b) => panes.indexOf(a) - panes.indexOf(b)) : tabs;
 	return {
 		...side,
-		tabs: side.tabs.toSorted((a, b) => panes.indexOf(a) - panes.indexOf(b)),
-		order,
+		tabs: sorted(side.tabs),
+		order: [...order, ...side.order.filter((id) => !panes.includes(paneOfStripId(id).pane))],
+		groups: side.groups.map((group) => (
+		{
+			...group,
+			tabs: sorted(group.tabs),
+		})),
 	};
+}
+
+/** A strip a dragged tab can join, by the front `data-side-panel-strip` names, with its box widened to its tile. */
+export interface StripBox
+{
+	at: string;
+	left: number;
+	right: number;
+	top: number;
+	bottom: number;
+}
+
+/** How far past the strip it is over a dragged tab still counts as over it. */
+export const STRIP_SLOP_PX = 12;
+
+/** The strip under a dragged tab; the one it is over already (`held`) reaches a little further (upstream's slop). */
+export function stripAt(
+	strips: readonly StripBox[],
+	{
+		x,
+		y,
+	}:
+	{
+		x: number;
+		y: number;
+	},
+	held: string | null,
+): string | null
+{
+	const over = strips.find(({at, left, right, top, bottom}) =>
+	{
+		const slop = at === held ? STRIP_SLOP_PX : 0;
+		return x >= left - slop && x <= right + slop && y >= top - slop && y <= bottom + slop;
+	});
+	return over?.at ?? null;
 }
 
 /** A strip tab's laid box while a tab is dragged, in px from the list's left edge. */

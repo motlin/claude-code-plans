@@ -5,6 +5,7 @@ import
 	type KeyboardEvent,
 	type ReactNode,
 	useCallback,
+	useContext,
 	useEffect,
 	useId,
 	useLayoutEffect,
@@ -31,12 +32,13 @@ import
 	shownStripId,
 	type SidePanelTabs,
 	stepTarget,
+	stripIn,
 } from "../lib/side-panel-tabs";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
 import {PaneHeaderRow} from "./panes/pane-header-row";
-import {usePaneHost, useSidePanel} from "./panes/pane-host-context";
+import {SidePanelTileContext, usePaneHost, useSidePanel} from "./panes/pane-host-context";
 import {InlineRenameInput} from "./inline-rename-input";
 import {PanePagesContext, type PanePagesApi, type PublishedPages} from "./panes/pane-pages-context";
 import {UnderTabStripContext} from "./panes/under-tab-strip-context";
@@ -562,11 +564,14 @@ function openTabMenu(tab: HTMLElement): void
  * `data-side-panel-strip`; the tab bar inside it is the `tabs-row` container `leadFitClass` measures against.
  */
 function SidePanelStrip({
+	tile,
 	panel,
 	pages,
 	facts,
 	actions,
 }: {
+	/** The tile the strip heads: `launcher` for the main one, whose frame mark is empty. */
+	tile: PaneKind;
 	panel: SidePanelTabs;
 	pages: StripPages;
 	facts: SidePanelFacts;
@@ -782,6 +787,25 @@ function SidePanelStrip({
 			{
 				moveTo(id, strip.indexOf(target));
 			},
+			tearsOut: side.tearsOut,
+			dragTile: (press) =>
+			{
+				if (panel.tabs.length > 1) return false;
+				side.dragTile(tile, press);
+				return true;
+			},
+			tearOut: (id, start, point) =>
+			{
+				side.tearOut.move(
+					{
+						pane: paneOfStripId(id).pane,
+						label: tabOf(id).label,
+						start,
+					},
+					point,
+				);
+			},
+			endTearOut: side.tearOut.end,
 		},
 	);
 	useEffect(() =>
@@ -983,11 +1007,14 @@ function SidePanelStrip({
 		focusShownTab();
 	};
 	return (
-		<div data-side-panel-strip="" className="z-[1] flex items-center flex-1 min-w-0 -my-0.5">
+		<div
+			data-side-panel-strip={tile === "launcher" ? "" : panel.active}
+			className="z-[1] flex items-center flex-1 min-w-0 -my-0.5"
+		>
 			<div
 				ref={stripRef}
 				data-view-tab-bar=""
-				className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1 select-none"
+				className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1 select-none [[data-tab-drop]_&]:rounded-[var(--upstream-radius)] [[data-tab-drop]_&]:bg-fill-ghost-hover"
 			>
 				<div
 					ref={listRef}
@@ -1030,7 +1057,7 @@ function SidePanelStrip({
 								aria-expanded={opensMenu ? menuId === id : undefined}
 								onPointerDown={(event) =>
 								{
-									if (strip.length > 1 && !editing && !isFixed(id)) drag.start(id, event);
+									if (!editing) drag.start(id, event);
 								}}
 								onClick={(event) =>
 								{
@@ -1211,7 +1238,7 @@ function SidePanelStrip({
 								shortcut={item.shortcut}
 								onSelect={() =>
 								{
-									side.openTab(item.kind);
+									side.openTab(item.kind, tile === "launcher" ? undefined : panel.active);
 								}}
 							/>
 						))}
@@ -1336,20 +1363,21 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 					};
 		});
 	}, []);
-	const panel = side.panel;
-	if (panel === null) return null;
+	const tile = useContext(SidePanelTileContext);
+	if (side.panel === null) return null;
+	const panel = stripIn(side.panel, tile);
 	const active = panel.active === "launcher" ? undefined : definitions.get(panel.active);
 	return (
 		<>
 			<PaneHeaderRow
 				label="Side panel"
-				title={<SidePanelStrip panel={panel} pages={pages} facts={facts} actions={actions} />}
+				title={<SidePanelStrip tile={tile} panel={panel} pages={pages} facts={facts} actions={actions} />}
 				actions={
 					<>
 						{active?.headerActions}
 						{pages[panel.active]?.headerActions}
 						{chrome.controls}
-						<SidePanelToggle />
+						{side.toggleTile === tile && <SidePanelToggle />}
 					</>
 				}
 				moveHandle={chrome.moveHandle}

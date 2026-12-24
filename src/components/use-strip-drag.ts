@@ -10,7 +10,8 @@ import
 import {flushSync} from "react-dom";
 
 import {isMotionReduced} from "../lib/reduced-motion";
-import {dragOver} from "../lib/side-panel-tabs";
+import {dragOver, STRIP_SLOP_PX} from "../lib/side-panel-tabs";
+import type {Point, TilePress} from "./panes/use-tile-drag";
 
 /** How far the pointer goes along the strip before a press becomes a drag. */
 const DRAG_START_PX = 4;
@@ -66,6 +67,27 @@ interface StripDragHost
 	select: (id: string) => void;
 	/** Moves `id` to the place `target` has; runs inside the slide. */
 	drop: (id: string, target: string) => void;
+	/** Whether a tab can leave the strip now. */
+	tearsOut: boolean;
+	/** Drags the strip's tile when its tabs are all of one pane; false when there is a pane to tear out. */
+	dragTile: (press: TilePress) => boolean;
+	/** The tab is off the strip with the pointer at `point`, which another strip or a tile of its own may take. */
+	tearOut: (id: string, start: Point, point: Point) => void;
+	/** The tab came back to the strip, or was released off it with `commit`. */
+	endTearOut: (commit: boolean) => void;
+}
+
+/** How far a tab goes past its tile's sides before it leaves the strip (upstream's `tearOutRow`). */
+const TEAR_OUT_SIDE_PX = 40;
+
+/** Whether the pointer has taken a tab off the strip; one already `torn` off is back only once inside its row. */
+function isOffStrip(list: HTMLElement, {x, y}: Point, torn: boolean): boolean
+{
+	const strip = (list.closest("[data-side-panel-strip]") ?? list).getBoundingClientRect();
+	const tile = (list.closest("[data-tile-slot]") ?? list).getBoundingClientRect();
+	const slop = torn ? 0 : STRIP_SLOP_PX;
+	const side = torn ? 0 : TEAR_OUT_SIDE_PX;
+	return y < strip.top - slop || y > strip.bottom + slop || x < tile.left - side || x > tile.right + side;
 }
 
 export interface StripDrag
@@ -81,7 +103,8 @@ export interface StripDrag
 /**
  * Upstream's strip drag (`$n`, cfe7c4b3b): the pressed tab follows the pointer along the strip while the tabs it
  * passes slide out of its way, and the release gives it the place it is over. Escape, a lost pointer or a menu opening
- * puts it back. Tabs marked `data-vtb-fixed` and those in the More tabs menu are never passed.
+ * puts it back. Tabs marked `data-vtb-fixed` and those in the More tabs menu are never passed. A tab taken off the strip
+ * is torn out: the host shows where it would go, and the only tab of a strip takes its whole tile along.
  */
 export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: StripDragHost): StripDrag
 {
@@ -101,6 +124,7 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 		() => () =>
 		{
 			active.current?.detach();
+			latest.current.endTearOut(false);
 		},
 		[],
 	);
@@ -114,7 +138,7 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 			const box = tab.closest<HTMLElement>("[data-vtb-id]");
 			const list = listRef.current;
 			if (event.button !== 0 || event.ctrlKey || box === null || list === null) return;
-			const {pointerId, pointerType, clientX: startX} = event;
+			const {pointerId, pointerType, clientX: startX, clientY: startY} = event;
 			const doc = tab.ownerDocument;
 			const listening = new AbortController();
 			let drag:
@@ -122,6 +146,14 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 				grab: number;
 				over: string;
 			} | null = null;
+			let torn = false;
+			const rest = () =>
+			{
+				delete box.dataset["dragging"];
+				box.style.backgroundColor = "";
+				for (const other of list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]"))
+					other.style.transform = "";
+			};
 			const movable = () => [
 				...list.querySelectorAll<HTMLElement>(
 					":scope > [data-vtb-id]:not([data-vtb-hidden]):not([data-vtb-fixed])",
@@ -136,15 +168,18 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 			const finish = (commit: boolean) =>
 			{
 				detach();
+				if (torn)
+				{
+					torn = false;
+					latest.current.endTearOut(commit);
+					return;
+				}
 				if (drag === null) return;
 				const {over} = drag;
 				drag = null;
 				slideTabs(list, () =>
 				{
-					delete box.dataset["dragging"];
-					box.style.backgroundColor = "";
-					for (const other of list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]"))
-						other.style.transform = "";
+					rest();
 					if (!commit || !box.isConnected) return;
 					if (over !== id) latest.current.drop(id, over);
 					else if (latest.current.shownId !== id) latest.current.select(id);
@@ -152,10 +187,62 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 			};
 			const move = (moved: PointerEvent) =>
 			{
+				const point =
+				{
+					x: moved.clientX,
+					y: moved.clientY,
+				};
+				// A lone tab has no place to move to, so it leaves at once (upstream's `tearsOutAtOnce`).
+				const lone = list.querySelectorAll(":scope > [data-vtb-id]").length === 1;
+				const far = Math.hypot(point.x - startX, point.y - startY) >= DRAG_START_PX;
+				if (lone && !(far && latest.current.tearsOut)) return;
+				const off = latest.current.tearsOut && (lone || isOffStrip(list, point, torn));
+				if (drag === null && !torn)
+				{
+					if (!off && Math.abs(moved.clientX - startX) < DRAG_START_PX) return;
+					spent.current = true;
+				}
+				if (off)
+				{
+					const press =
+					{
+						button: 0,
+						pointerId,
+						clientX: startX,
+						clientY: startY,
+						currentTarget: tab,
+					};
+					if (!torn)
+					{
+						if (drag !== null) slideTabs(list, rest);
+						drag = null;
+						if (latest.current.dragTile(press))
+						{
+							detach();
+							return;
+						}
+						torn = true;
+						tab.setPointerCapture(pointerId);
+					}
+					latest.current.tearOut(
+						id,
+						{
+							x: startX,
+							y: startY,
+						},
+						point,
+					);
+					return;
+				}
+				if (torn)
+				{
+					torn = false;
+					latest.current.endTearOut(false);
+				}
+				// A fixed tab keeps its place in the strip, but leaves it with its pane.
+				if (box.dataset["vtbFixed"] !== undefined) return;
 				if (drag === null)
 				{
-					if (Math.abs(moved.clientX - startX) < DRAG_START_PX) return;
-					spent.current = true;
 					if (pointerType === "mouse" && latest.current.shownId !== id)
 					{
 						flushSync(() =>
@@ -225,7 +312,7 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 				"keydown",
 				(key) =>
 				{
-					if (drag === null || key.key !== "Escape") return;
+					if ((drag === null && !torn) || key.key !== "Escape") return;
 					key.preventDefault();
 					key.stopPropagation();
 					finish(false);

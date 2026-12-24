@@ -217,26 +217,21 @@ export const SidePanelTabsSchema = z.strictObject(
 		order: z.array(z.string()).readonly(),
 		active: PaneKindSchema,
 		hidden: z.boolean(),
+		/** The tabs torn out of the main strip into tiles of their own (upstream's `groups`), each with its own strip. */
+		groups: z
+			.array(
+				z.strictObject(
+					{
+						/** The group's tile in the layout, named by one of its tabs. */
+						tile: PaneKindSchema,
+						front: PaneKindSchema,
+						tabs: z.array(PaneKindSchema).min(1).readonly(),
+					},
+				),
+			)
+			.readonly(),
 	},
 );
-
-/**
- * The side panel tabs as read back from storage. Builds before 2026-12-24 also stored a `launcher` tab flag and no
- * `order`; the flag is ignored and the order starts empty, so those tabs do not cost the session its whole entry. Such
- * a panel could show its launcher tab beside other tabs, which now means an empty panel, so its last tab shows instead.
- */
-const StoredSidePanelTabsSchema = z
-	.object(
-		{
-			...SidePanelTabsSchema.shape,
-			order: SidePanelTabsSchema.shape.order.default([]),
-		},
-	)
-	.transform((side): z.infer<typeof SidePanelTabsSchema> => (
-	{
-		...side,
-		active: side.active === "launcher" ? (side.tabs.at(-1) ?? "launcher") : side.active,
-	}));
 
 const PaneLayoutEntrySchema = z
 	.strictObject(
@@ -245,7 +240,8 @@ const PaneLayoutEntrySchema = z
 			changesScope: ChangesScopeSchema.optional(),
 			fileTabs: FileTabsStateSchema.optional(),
 			subagentId: z.string().min(1).optional(),
-			sidePanel: StoredSidePanelTabsSchema.optional(),
+			// Tabs saved in an older shape are dropped, not migrated, and do not cost the session its whole entry.
+			sidePanel: SidePanelTabsSchema.optional().catch(undefined),
 		},
 	)
 	.superRefine(checkLayout);
@@ -1079,6 +1075,32 @@ export function focusNeighbour(root: StackNode, tileId: TileId, eligible: (id: T
 		}
 	}
 	return null;
+}
+
+/** Gives a side panel group's tile another name, in place (upstream's `Bt`, c03935b01). */
+export function renameTile(state: PaneLayoutState, from: PaneKind, to: PaneKind): PaneLayoutState
+{
+	const rename = (stack: StackNode): StackNode => (
+	{
+		...stack,
+		children: stack.children.map((child) =>
+			child.kind === "stack"
+				? rename(child)
+				: child.tileId === from
+					?
+						{
+							...child,
+							tileId: to,
+						}
+					: child,
+		),
+	});
+	return {
+		...state,
+		root: rename(state.root),
+		expanded: state.expanded === from ? to : state.expanded,
+		focused: state.focused === from ? to : state.focused,
+	};
 }
 
 export function focusPane(state: PaneLayoutState, tileId: TileId): PaneLayoutState

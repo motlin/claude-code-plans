@@ -52,6 +52,7 @@ import
 	minTileSize,
 	openPane,
 	overlayTile,
+	PaneKindSchema,
 	parseTileId,
 	rememberPaneFlex,
 	resizeDivider,
@@ -102,13 +103,21 @@ import
 	closeTab,
 	closeTabs,
 	emptySidePanel,
+	focusHeirOf,
+	groupOf,
 	hideSidePanel,
+	holdsTab,
 	orderStrip,
 	pickTab,
 	registeredTabs,
 	selectTab,
 	showSidePanel,
 	type SidePanelTabs,
+	stripIn,
+	tileOfTab,
+	tilesWithout,
+	tileTab,
+	untileTab,
 } from "../../lib/side-panel-tabs";
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
 import {Tooltip} from "../ui/tooltip";
@@ -122,13 +131,16 @@ import
 	PaneExpandToggleContext,
 	PaneHostContext,
 	SidePanelContext,
+	SidePanelTileContext,
 	type ChatPanelAttributes,
 	type PaneHostApi,
 	type SidePanelApi,
 } from "./pane-host-context";
 import {type PaneDefinition, usePaneDefinitions} from "./pane-registry";
 import {TileRowEndContext} from "./tile-row-end-context";
-import {TILE_DRAG_LIFT_PX, useTileDrag} from "./use-tile-drag";
+import type {StripDrop} from "./strip-drop";
+import {useTabTearOut} from "./use-tab-tear-out";
+import {TILE_DRAG_LIFT_PX, type TilePress, useTileDrag} from "./use-tile-drag";
 import {WideTitleRowContext, type WideTitleRowSlot} from "./wide-title-row-context";
 
 /** Upstream `--tiles-gap`, mirrored by the reducer's gap maths. */
@@ -232,6 +244,9 @@ interface InternalHost
 	/** The new-session home (no session): the lone chat tile keeps the home's own spacing, without the shell inset. */
 	draft: boolean;
 	definitions: ReadonlyMap<PaneKind, PaneDefinition>;
+	/** The tiles of the tabs torn out of the side panel's main strip, and the tab each shows. */
+	groupFronts: ReadonlyMap<TileId, PaneKind>;
+	closeTile: (tile: PaneKind) => void;
 	layout: PaneLayoutState;
 	update: (fn: LayoutUpdate) => void;
 	/** The perpendicular Move key waiting for Enter. */
@@ -249,7 +264,7 @@ interface InternalHost
 	dragging: TileId | null;
 	/** Upstream `dragVisualTileId`: the lifted tile, held until it settles; drives `data-tiles-moving`. */
 	movingTile: TileId | null;
-	startDrag: (tileId: TileId, event: ReactPointerEvent<HTMLElement>) => void;
+	startDrag: (tileId: TileId, press: TilePress) => void;
 	/** Each non-root stack's element by `stackRectKey`, which the drag measures. */
 	stackElements: Map<string, HTMLElement>;
 	expanded: PaneKind | null;
@@ -1062,7 +1077,18 @@ function TileDropIndicator({edge, outset}: {edge: DropEdge; outset: number})
 	);
 }
 
-function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: PaneDefinition; host: InternalHost})
+function PaneSurface({
+	kind,
+	surface,
+	definition,
+	host,
+}: {
+	kind: PaneKind;
+	/** The kind the pane is drawn as: `launcher` for a side panel group, whose tab bodies name their own panes. */
+	surface: PaneKind;
+	definition: PaneDefinition;
+	host: InternalHost;
+})
 {
 	const expandKeys = useShortcutKeys("expand_collapse_pane");
 	const closeKeys = useShortcutKeys("close_pane");
@@ -1125,7 +1151,7 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 					}}
 					onClick={() =>
 					{
-						host.update((state) => closePane(state, kind));
+						host.closeTile(kind);
 					}}
 					className={`${PANE_HEADER_ICON_BUTTON_CLASS} ${PANE_CLOSE_CONTROL_CLASS}`}
 				>
@@ -1146,16 +1172,16 @@ function PaneSurface({kind, definition, host}: {kind: PaneKind; definition: Pane
 	return (
 		<section
 			data-pane-root
-			data-pane-kind={kind}
+			data-pane-kind={surface}
 			data-perf-region="side_pane"
-			data-perf-screen={kind}
+			data-perf-screen={surface}
 			data-focus-region="pane"
 			aria-label={definition.title}
 			// Upstream's line-mode tiles are flat: no radius, no card shadow (measured at 386px and 1032px, 2026-10-30),
 			// and the in-flow expanded pane is flat too (cc43287c9, 2026-11-21). Every tile is upstream's Panel (shared-37
 			// `RI`, 2026-12-19), grounded on surface-1; only session tiles and dialogs swap to bg-page.
 			className="relative isolate flex h-full min-w-0 flex-col bg-surface-1"
-			style={codeSurfaceStyle(kind, codeThemeVars)}
+			style={codeSurfaceStyle(surface, codeThemeVars)}
 		>
 			<PaneCornersContext value={corners}>
 				{definition.header === "custom" ? (
@@ -2061,19 +2087,42 @@ export function MovingMessageBox({busy = false, children}: {busy?: boolean; chil
 	);
 }
 
+/** What a pane tile draws: its own pane, or for a side panel group the panel, named after the tab in `front`. */
+function paneIn(
+	tile: PaneKind,
+	front: PaneKind | undefined,
+	definitions: ReadonlyMap<PaneKind, PaneDefinition>,
+): PaneDefinition | undefined
+{
+	const panel = definitions.get("launcher");
+	if (front === undefined || panel === undefined) return definitions.get(tile);
+	return {
+		...panel,
+		title: definitions.get(front)?.title ?? panel.title,
+	};
+}
+
 /**
  * Upstream `Tt`: a tile's content, portalled into its persistent host in a display:contents wrapper. Focus and presses
  * inside the host reach the focused-tile state through the registry's host listeners.
  */
 function TileContent({tileId, host, chat}: {tileId: TileId; host: InternalHost; chat: ReactNode})
 {
-	const definition = isPaneKind(tileId) ? host.definitions.get(tileId) : undefined;
+	const front = host.groupFronts.get(tileId);
+	const definition = isPaneKind(tileId) ? paneIn(tileId, front, host.definitions) : undefined;
 	if (isPaneKind(tileId) && definition === undefined) return null;
 	return createPortal(
 		<div style={CONTENTS_STYLE}>
 			{isPaneKind(tileId) && definition !== undefined ? (
 				<TileRowEndContext value={host.expanded !== tileId && host.rowEnd.has(tileId)}>
-					<PaneSurface kind={tileId} definition={definition} host={host} />
+					<SidePanelTileContext value={front === undefined ? "launcher" : tileId}>
+						<PaneSurface
+							kind={tileId}
+							surface={front === undefined ? tileId : "launcher"}
+							definition={definition}
+							host={host}
+						/>
+					</SidePanelTileContext>
 				</TileRowEndContext>
 			) : (
 				<ChatTileContent host={host} chat={chat} />
@@ -2184,6 +2233,65 @@ export function TileHost({
 		onRequestedPaneHandled?.();
 	}, [requestedPane, loaded, definitions, update, onRequestedPaneHandled, fitWidth]);
 	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPaneKind), [layout.root]);
+
+	// Upstream bcb2865eb1's side panel group: the `launcher` tile's tabs, kept per session while the toggle hides it
+	// and stored beside the session's tile layout, so a reload brings the panel back with its tabs.
+	const [sideState, setSideState] = useState<
+	{
+		sessionId: string | null;
+		tabs: SidePanelTabs | null;
+	}>(
+		{
+			sessionId: null,
+			tabs: null,
+		},
+	);
+	useEffect(() =>
+	{
+		setSideState(
+			{
+				sessionId,
+				tabs: sessionId === null ? null : loadSidePanelTabs(sessionId),
+			},
+		);
+	}, [sessionId]);
+	const sideShown = openKinds.includes("launcher");
+	const storedSide = sideState.sessionId === sessionId ? sideState.tabs : null;
+	// A panel closed other than by the toggle (its Close button, ⌘\) loses its tabs.
+	const side = useMemo(() =>
+	{
+		const kept =
+			storedSide === null
+				? null
+				: registeredTabs(
+						storedSide,
+						(kind) => definitions.has(kind),
+						(tile) => !sideShown || openKinds.includes(tile),
+					);
+		if (sideShown) return kept ?? emptySidePanel();
+		return kept?.hidden === true ? kept : null;
+	}, [sideShown, storedSide, definitions, openKinds]);
+	const setSide = useCallback(
+		(tabs: SidePanelTabs | null) =>
+		{
+			setSideState(
+				{
+					sessionId,
+					tabs,
+				},
+			);
+			if (sessionId !== null) saveSidePanelTabs(sessionId, tabs);
+		},
+		[sessionId],
+	);
+	const sideTabOpen = useCallback(
+		(kind: PaneKind) => side !== null && kind !== "launcher" && holdsTab(side, kind),
+		[side],
+	);
+	const groupFronts = useMemo(
+		() => new Map(sideShown ? side?.groups.map(({tile, front}) => [tile, front]) : []),
+		[side, sideShown],
+	);
 
 	const [contentHosts] = useState(() => new TileContentHosts(document));
 	const [messageBox] = useState(() => new MessageBoxDock(document));
@@ -2347,6 +2455,7 @@ export function TileHost({
 		{
 			sessionId,
 			root: layout.root,
+			side,
 		},
 	);
 	// Upstream's retain effect: when the tile holding focus closes and focus fell to the body, hand focus to the nearest
@@ -2358,6 +2467,7 @@ export function TileHost({
 		{
 			sessionId,
 			root: layout.root,
+			side,
 		};
 		const closed = parseTileId(contentHosts.retain(liveTileIds));
 		if (closed === null || previous.sessionId !== sessionId) return;
@@ -2365,7 +2475,8 @@ export function TileHost({
 		const after = new Set(tileIdsOf(layout.root));
 		// Still in the layout while a pane is expanded: hidden or unmounted, not closed (the hide effect owns it).
 		if (!before.has(closed) || (layout.expanded !== null && after.has(closed))) return;
-		// Upstream's `focusHeirOf` (the tabbed side panel's new front tab) waits for side-panel-tabbed-mode.
+		const heir = focusHeirOf(previous.side, side, closed);
+		if (heir !== null && liveTileIds.has(heir) && !hidden.has(heir) && contentHosts.focusTile(heir)) return;
 		// A tile opened in the same update owns focus.
 		if ([...after].some((id) => !before.has(id))) return;
 		const eligible = (id: TileId) => liveTileIds.has(id) && !hidden.has(id);
@@ -2374,7 +2485,7 @@ export function TileHost({
 			focusNeighbour(previous.root, closed, (id) => eligible(id) && contentHosts.hasFocusTarget(id)) ?? nearest;
 		if (target === null || !eligible(target) || !contentHosts.focusTile(target)) return;
 		if (nearest !== null && nearest !== target) update((state) => focusPane(state, nearest));
-	}, [contentHosts, liveTileIds, sessionId, layout.root, layout.expanded, hidden, mountedTiles, update]);
+	}, [contentHosts, liveTileIds, sessionId, layout.root, layout.expanded, hidden, mountedTiles, update, side]);
 	const hiddenRef = useRef(hidden);
 	const focusReturnRef = useRef<FocusReturn | null>(null);
 	/** The tile focus sat in when ⇧⌘\ expanded a pane; read once by the hide effect. */
@@ -2445,14 +2556,115 @@ export function TileHost({
 		}));
 	}, []);
 	const [stackElements] = useState(() => new Map<string, HTMLElement>());
-	const drag = useTileDrag(rootRef, stackElements, layout, update);
-	const dropTarget = drag.target ?? keyboardPreview?.target ?? null;
+	/** Closes tabs of the side panel, and the tiles that go with the last tab of a strip. */
+	const closeSideTabs = useCallback(
+		(tabs: readonly PaneKind[], front: PaneKind) =>
+		{
+			if (side === null) return;
+			setSide(closeTabs(side, tabs, front));
+			update(tilesWithout(side, tabs));
+		},
+		[side, setSide, update],
+	);
+	/** Closes a tile: one of several side panel groups goes with its own tabs only. */
+	const closeTile = useCallback(
+		(tile: PaneKind) =>
+		{
+			if (sideShown && side !== null && side.groups.length > 0 && (tile === "launcher" || groupFronts.has(tile)))
+			{
+				const {tabs, active} = stripIn(side, tile);
+				closeSideTabs(tabs, active);
+			}
+			else update((state) => closePane(state, tile));
+		},
+		[side, sideShown, groupFronts, closeSideTabs, update],
+	);
+	/** Makes `tabs` tabs of the strip a drag was dropped on, in the place it was dropped. */
+	const joinStrip = useCallback(
+		(tabs: readonly PaneKind[], front: PaneKind, {at, before, ids}: StripDrop) =>
+		{
+			if (side === null) return;
+			const into = at === "" ? undefined : PaneKindSchema.parse(at);
+			const joined = tabs.reduce((panel, tab) => untileTab(panel, tab, into), side);
+			const strip = ids.toSpliced(before === null ? ids.length : ids.indexOf(before), 0, ...tabs);
+			setSide(selectTab(orderStrip(joined, strip), front));
+			update((state) =>
+			{
+				const outside = tabs.filter((tab) => !holdsTab(side, tab));
+				const left = tilesWithout(
+					side,
+					tabs.filter((tab) => holdsTab(side, tab)),
+				)(state);
+				return focusPane(
+					outside.reduce(
+						(next, tab) =>
+							closePane(
+								next,
+								tab,
+								{
+									unprompted: true,
+								},
+							),
+						left,
+					),
+					tileOfTab(joined, front),
+				);
+			});
+		},
+		[side, setSide, update],
+	);
+	const drag = useTileDrag(rootRef, stackElements, layout, update, (tile, drop) =>
+	{
+		const inPanel = side !== null && (tile === "launcher" || groupFronts.has(tile));
+		if (!inPanel) joinStrip([tile], tile, drop);
+		else if (tile !== "launcher" || side.tabs.length > 0)
+		{
+			const {tabs, active} = stripIn(side, tile);
+			joinStrip(tabs, active, drop);
+		}
+	});
+	const
+	{
+		target: tabTarget,
+		move: moveTornTab,
+		end: endTearOut,
+	} = useTabTearOut(
+		rootRef,
+		stackElements,
+		{
+			root: layout.root,
+			without: (tab) =>
+			{
+				if (side === null) throw new Error(`${tab} is not a side panel tab`);
+				const heir = groupOf(side, tab)?.tabs.find((other) => other !== tab);
+				return {
+					root: tilesWithout(side, [tab])(layout).root,
+					renamed: heir === undefined ? null : tileOfTab(tileTab(side, tab), heir),
+				};
+			},
+			stripOf: (tab) => (side === null ? "" : (groupOf(side, tab)?.front ?? "")),
+			place: (tab, target) =>
+			{
+				if (side === null) return;
+				setSide(tileTab(side, tab));
+				update((state) => applyTileDrop(tilesWithout(side, [tab])(state), tab, target));
+			},
+			join: (tab, drop) =>
+			{
+				joinStrip([tab], tab, drop);
+			},
+		},
+	);
+	const dropTarget = drag.target ?? tabTarget ?? keyboardPreview?.target ?? null;
+	const {start: startTileDrag} = drag;
 
 	const internal = useMemo<InternalHost>(
 		() => (
 		{
 			draft: sessionId === null,
 			definitions,
+			groupFronts,
+			closeTile,
 			layout,
 			update,
 			keyboardPreview,
@@ -2484,6 +2696,8 @@ export function TileHost({
 		[
 			sessionId,
 			definitions,
+			groupFronts,
+			closeTile,
 			layout,
 			update,
 			keyboardPreview,
@@ -2510,54 +2724,9 @@ export function TileHost({
 		],
 	);
 
-	// Upstream bcb2865eb1's side panel group: the `launcher` tile's tabs, kept per session while the toggle hides it
-	// and stored beside the session's tile layout, so a reload brings the panel back with its tabs.
-	const [sideState, setSideState] = useState<
-	{
-		sessionId: string | null;
-		tabs: SidePanelTabs | null;
-	}>(
-		{
-			sessionId: null,
-			tabs: null,
-		},
-	);
-	useEffect(() =>
-	{
-		setSideState(
-			{
-				sessionId,
-				tabs: sessionId === null ? null : loadSidePanelTabs(sessionId),
-			},
-		);
-	}, [sessionId]);
-	const sideShown = openKinds.includes("launcher");
-	const storedSide = sideState.sessionId === sessionId ? sideState.tabs : null;
-	// A panel closed other than by the toggle (its Close button, ⌘\) loses its tabs.
-	const side = useMemo(() =>
-	{
-		const kept = storedSide === null ? null : registeredTabs(storedSide, (kind) => definitions.has(kind));
-		if (sideShown) return kept ?? emptySidePanel();
-		return kept?.hidden === true ? kept : null;
-	}, [sideShown, storedSide, definitions]);
-	const setSide = useCallback(
-		(tabs: SidePanelTabs | null) =>
-		{
-			setSideState(
-				{
-					sessionId,
-					tabs,
-				},
-			);
-			if (sessionId !== null) saveSidePanelTabs(sessionId, tabs);
-		},
-		[sessionId],
-	);
-	const sideTabOpen = useCallback(
-		(kind: PaneKind) => side !== null && kind !== "launcher" && side.tabs.includes(kind),
-		[side],
-	);
-
+	const cornerTile = layout.expanded ?? topCornerTile(layout.root, "end");
+	const toggleTile =
+		cornerTile !== undefined && cornerTile !== "chat" && groupFronts.has(cornerTile) ? cornerTile : "launcher";
 	const sidePanel = useMemo<SidePanelApi>(() =>
 	{
 		const showWith = (tabs: SidePanelTabs) =>
@@ -2565,7 +2734,17 @@ export function TileHost({
 			setSide(tabs);
 			if (!sideShown)
 			{
-				update(openWithMemory("launcher", fitWidth()));
+				const widthPx = fitWidth();
+				// The tiles come back in the reverse of the order the toggle hid them, each beside the one it sat by.
+				update((state) =>
+					focusPane(
+						["launcher" as const, ...tabs.groups.map(({tile}) => tile).toReversed()].reduce(
+							(next, tile) => openWithMemory(tile, widthPx)(next),
+							state,
+						),
+						"launcher",
+					),
+				);
 				announce("Side panel shown", "side-panel");
 			}
 		};
@@ -2583,17 +2762,22 @@ export function TileHost({
 				if (sideShown && side !== null)
 				{
 					setSide(hideSidePanel(side));
-					update((state) => closePane(state, "launcher"));
+					update((state) =>
+						[...side.groups.map(({tile}) => tile), "launcher" as const].reduce(
+							(next, tile) => closePane(next, tile),
+							state,
+						),
+					);
 					announce("Side panel hidden", "side-panel");
 					return;
 				}
 				showWith(showSidePanel(side));
 			},
-			openTab: (kind) =>
+			openTab: (kind, at) =>
 			{
-				if (!openKinds.includes(kind))
+				if (sideTabOpen(kind) || !openKinds.includes(kind))
 				{
-					showWith(pickTab(side, kind));
+					showWith(pickTab(side, kind, at));
 					return;
 				}
 				// Upstream's pane list only focuses a pane that already has its own tile, and an empty panel goes.
@@ -2619,23 +2803,40 @@ export function TileHost({
 			closeTab: (tab) =>
 			{
 				if (side === null) return;
-				const rest = closeTab(side, tab);
-				if (rest === null) closeWhole();
-				else setSide(rest);
+				setSide(closeTab(side, tab));
+				update(tilesWithout(side, [tab]));
 			},
-			closeTabs: (tabs, front) =>
-			{
-				if (side === null) return;
-				const rest = closeTabs(side, tabs, front);
-				if (rest === null) closeWhole();
-				else setSide(rest);
-			},
+			closeTabs: closeSideTabs,
 			orderStrip: (strip) =>
 			{
 				if (side !== null) setSide(orderStrip(side, strip));
 			},
+			toggleTile,
+			tearsOut: layout.expanded === null,
+			tearOut:
+			{
+				move: moveTornTab,
+				end: endTearOut,
+			},
+			dragTile: startTileDrag,
 		};
-	}, [side, sideShown, sideState.sessionId, sessionId, sideTabOpen, openKinds, setSide, update, fitWidth]);
+	}, [
+		side,
+		sideShown,
+		sideState.sessionId,
+		sessionId,
+		sideTabOpen,
+		openKinds,
+		setSide,
+		update,
+		fitWidth,
+		closeSideTabs,
+		toggleTile,
+		layout.expanded,
+		moveTornTab,
+		endTearOut,
+		startTileDrag,
+	]);
 
 	const api = useMemo<PaneHostApi>(
 		() => (
@@ -2673,7 +2874,8 @@ export function TileHost({
 				if (sideTabOpen(kind))
 				{
 					// Upstream `toggleSidePane`: the shown tab closes, a tab behind another or in a hidden panel comes up.
-					if (sideShown && side?.active === kind) sidePanel.closeTab(kind);
+					if (sideShown && side !== null && stripIn(side, tileOfTab(side, kind)).active === kind)
+						sidePanel.closeTab(kind);
 					else sidePanel.selectTab(kind);
 					return;
 				}
@@ -2694,7 +2896,7 @@ export function TileHost({
 	{
 		if (!isPaneKind(layout.focused)) return false;
 		const focused = layout.focused;
-		update((state) => closePane(state, focused));
+		closeTile(focused);
 		return true;
 	});
 

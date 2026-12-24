@@ -37,7 +37,11 @@ import
 	type PanePages,
 	pickTab,
 	showSidePanel,
+	type SidePanelTabs,
 	stepTarget,
+	stripAt,
+	tileTab,
+	untileTab,
 } from "../src/lib/side-panel-tabs";
 import {installLocalStorage} from "./fake-storage";
 
@@ -241,6 +245,7 @@ describe("side panel tabs", () =>
 					order: [],
 					active: "launcher",
 					hidden: false,
+					groups: [],
 				},
 				picked:
 				{
@@ -248,6 +253,7 @@ describe("side panel tabs", () =>
 					order: [],
 					active: "files",
 					hidden: false,
+					groups: [],
 				},
 			},
 		);
@@ -365,6 +371,7 @@ describe("side panel tabs", () =>
 			order: ["file:a", "changes", "file:b", "files", "terminal"],
 			active: "terminal" as PaneKind,
 			hidden: false,
+			groups: [],
 		};
 		const boxes = ["a", "b", "c"].map((id, index) => (
 		{
@@ -422,6 +429,7 @@ describe("side panel tabs", () =>
 					order: ["changes"],
 					active: "changes",
 					hidden: false,
+					groups: [],
 				},
 				shownStays:
 				{
@@ -429,6 +437,7 @@ describe("side panel tabs", () =>
 					order: ["changes", "terminal"],
 					active: "terminal",
 					hidden: false,
+					groups: [],
 				},
 				frontGone:
 				{
@@ -436,6 +445,7 @@ describe("side panel tabs", () =>
 					order: ["file:a", "changes", "file:b", "files"],
 					active: "changes",
 					hidden: false,
+					groups: [],
 				},
 				allClosed: null,
 				moved:
@@ -444,6 +454,7 @@ describe("side panel tabs", () =>
 					order: ["changes", "file:b", "terminal", "file:a", "files"],
 					active: "terminal",
 					hidden: false,
+					groups: [],
 				},
 				movedUnpublished: ["terminal", "file:a", "file:b", "files", "changes"],
 				dragged: [
@@ -481,6 +492,131 @@ describe("side panel tabs", () =>
 					[2, undefined],
 				],
 				intoOverflow: undefined,
+			},
+		);
+	});
+});
+
+describe("side panel tab groups", () =>
+{
+	it("tears a tab out into its own group, joins it back, and lets the first group take over an emptied main one", () =>
+	{
+		const side: SidePanelTabs =
+		{
+			tabs: ["files", "changes", "terminal"],
+			order: [],
+			active: "terminal",
+			hidden: false,
+			groups: [],
+		};
+		const torn = tileTab(side, "terminal");
+		const joined = untileTab(torn, "files", "terminal");
+		const strips = ["", "terminal"].map((at, index) => (
+		{
+			at,
+			left: index * 101,
+			right: index * 101 + 100,
+			top: 0,
+			bottom: 28,
+		}));
+
+		expect(
+			{
+				torn,
+				tornAgain: tileTab(torn, "terminal"),
+				back: untileTab(torn, "terminal"),
+				joined,
+				// The tab that named the group's tile leaves, so the tile takes the next front's name.
+				renamed: closeTabs(joined, ["terminal"], "terminal")?.groups,
+				promoted: closeTabs(torn, ["files", "changes"], "changes"),
+				allClosed: closeTabs(torn, ["files", "changes", "terminal"], "changes"),
+				picked: pickTab(torn, "links", "terminal").groups,
+				// A move in one strip keeps the other group's stored order.
+				ordered: orderStrip(
+					{
+						...torn,
+						order: ["term:1", "terminal"],
+					},
+					["changes", "files"],
+				),
+				hits: [
+					[50, 35, null] as const,
+					// The strip the drag is over already keeps it 12px further.
+					[50, 35, ""] as const,
+					[150, 10, null] as const,
+				].map(([x, y, held]) =>
+					stripAt(
+						strips,
+						{
+							x,
+							y,
+						},
+						held,
+					),
+				),
+			},
+		).toStrictEqual(
+			{
+				torn:
+				{
+					tabs: ["files", "changes"],
+					order: [],
+					active: "changes",
+					hidden: false,
+					groups: [
+						{
+							tile: "terminal",
+							front: "terminal",
+							tabs: ["terminal"],
+						},
+					],
+				},
+				tornAgain: torn,
+				back: side,
+				joined:
+				{
+					tabs: ["changes"],
+					order: [],
+					active: "changes",
+					hidden: false,
+					groups: [
+						{
+							tile: "terminal",
+							front: "files",
+							tabs: ["terminal", "files"],
+						},
+					],
+				},
+				renamed: [
+					{
+						tile: "files",
+						front: "files",
+						tabs: ["files"],
+					},
+				],
+				promoted:
+				{
+					tabs: ["terminal"],
+					order: [],
+					active: "terminal",
+					hidden: false,
+					groups: [],
+				},
+				allClosed: null,
+				picked: [
+					{
+						tile: "terminal",
+						front: "links",
+						tabs: ["terminal", "links"],
+					},
+				],
+				ordered:
+				{
+					...torn,
+					tabs: ["changes", "files"],
+					order: ["changes", "files", "term:1", "terminal"],
+				},
+				hits: [null, "", "terminal"],
 			},
 		);
 	});
@@ -1207,6 +1343,7 @@ describe("SessionPaneControls", () =>
 				order: [],
 				active,
 				hidden: true,
+				groups: [],
 			},
 		);
 		renderControls();
@@ -1461,7 +1598,7 @@ describe("SessionPaneControls", () =>
 			return DOMRect.fromRect(
 				{
 					x: Math.max(place(this), 0) * 100,
-					width: 100,
+					width: place(this) === -1 ? 1000 : 100,
 					height: 32,
 				},
 			);
@@ -1643,6 +1780,7 @@ describe("SessionPaneControls", () =>
 						order: ["links", "file:a", "file:b", "files"],
 						active: "files",
 						hidden: false,
+						groups: [],
 					},
 				},
 				droppedPastPage: [
@@ -1676,6 +1814,214 @@ describe("SessionPaneControls", () =>
 					["links", true],
 				],
 				closed: [["links", true]],
+			},
+		);
+	});
+
+	it("tears a tab out into a tile with its own strip, keeps it through a hide, and joins it back when dropped on the strip", async () =>
+	{
+		registerKinds("links", "terminal", "files");
+		showPanel(["links", "terminal", "files"], "terminal");
+		await settle();
+		Object.assign(
+			HTMLElement.prototype,
+			{
+				animate: () =>
+				{
+				},
+				setPointerCapture: () =>
+				{
+				},
+			},
+		);
+		// The chat's 480px column, then the side column, whose tiles split the 800px height; each strip is 28px tall.
+		vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement)
+		{
+			const slot = this.closest<HTMLElement>("[data-tile-slot]");
+			const below = slot?.dataset["tileSlot"] === "terminal";
+			const split = document.querySelector('[data-tile-slot="terminal"]') !== null;
+			const top = below ? 400 : 0;
+			if (this.hasAttribute("data-vtb-id") || this.hasAttribute("data-side-panel-strip"))
+				return new DOMRect(480, top, 100, 28);
+			if (slot === null)
+				return this.dataset["tileStack"] === "column"
+					? new DOMRect(480, 0, 720, 800)
+					: new DOMRect(0, 0, 1200, 800);
+			return slot.dataset["tileSlot"] === "chat"
+				? new DOMRect(0, 0, 480, 800)
+				: new DOMRect(480, top, 720, split ? 400 : 800);
+		});
+		const pointer = (type: string, target: Element | Document, clientX: number, clientY: number, buttons = 1) =>
+		{
+			fireEvent(
+				target,
+				new PointerEvent(
+					type,
+					{
+						bubbles: true,
+						cancelable: true,
+						pointerId: 1,
+						pointerType: "mouse",
+						button: type === "pointermove" ? -1 : 0,
+						buttons,
+						clientX,
+						clientY,
+					},
+				),
+			);
+		};
+		const groups = () =>
+			[...document.querySelectorAll("[data-side-panel-strip]")].map((strip) => [
+				strip.getAttribute("data-side-panel-strip"),
+				[...strip.querySelectorAll("[data-vtb-id]")].map((box) => box.getAttribute("data-vtb-id")),
+				strip.closest("[data-pane-root]")?.querySelector("[data-side-panel-toggle]") !== null,
+			]);
+		const drag = async (name: string, from: [number, number], to: [number, number], release = true) =>
+		{
+			pointer("pointerdown", tabNamed(name), ...from);
+			pointer("pointermove", document, ...to);
+			const indicator = document
+				.querySelector("[data-tile-drop-indicator]")
+				?.getAttribute("data-tile-drop-indicator");
+			const joining = document.querySelector("[data-tab-drop]")?.getAttribute("data-side-panel-strip");
+			if (release) pointer("pointerup", document, ...to, 0);
+			else
+				fireEvent.keyDown(
+					document,
+					{
+						key: "Escape",
+					},
+				);
+			await settle();
+			return {
+				indicator,
+				joining,
+				groups: groups(),
+			};
+		};
+		const clickClose = async (name: string) =>
+		{
+			const close = document.querySelector(`button[aria-label="Close ${name}"]`);
+			if (close === null) throw new Error(`no close button for ${name}`);
+			fireEvent.click(close);
+			await settle();
+		};
+		const cancelled = await drag("terminal", [500, 10], [800, 780], false);
+		const torn = await drag("terminal", [500, 10], [800, 780]);
+		const stored = loadSidePanelTabs("side-panel");
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		const hidden = groups();
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		const reshown = groups();
+		const joined = await drag("terminal", [500, 410], [800, 10]);
+		await drag("terminal", [500, 10], [800, 780]);
+		tabNamed("terminal").focus();
+		fireEvent.keyDown(
+			tabNamed("terminal"),
+			{
+				key: "Delete",
+			},
+		);
+		await settle();
+		const groupClosed =
+		{
+			groups: groups(),
+			focusIn: document.activeElement?.closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
+		};
+		// The group's + button opens a pane in its own strip, and the group takes the main strip over when that empties.
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Toggle terminal",
+				},
+			),
+		);
+		await settle();
+		await drag("terminal", [500, 10], [800, 780]);
+		await clickClose("files");
+		const add = screen.getAllByRole(
+			"button",
+			{
+				name: "New tab",
+			},
+		)[1];
+		if (add === undefined) throw new Error("no + button in the group");
+		fireEvent.click(add);
+		await settle();
+		await clickRow("Files");
+		const added = groups();
+		await clickClose("links");
+		const promoted = groups();
+
+		expect(
+			{
+				cancelled,
+				torn,
+				stored,
+				hidden,
+				reshown,
+				joined,
+				groupClosed,
+				added,
+				promoted,
+				tabs: stripTabs(),
+			},
+		).toStrictEqual(
+			{
+				cancelled:
+				{
+					indicator: "bottom",
+					joining: undefined,
+					groups: [["", ["links", "terminal", "files"], true]],
+				},
+				torn:
+				{
+					indicator: "bottom",
+					joining: undefined,
+					groups: [
+						["", ["links", "files"], true],
+						["terminal", ["terminal"], false],
+					],
+				},
+				stored:
+				{
+					tabs: ["links", "files"],
+					order: [],
+					active: "files",
+					hidden: false,
+					groups: [
+						{
+							tile: "terminal",
+							front: "terminal",
+							tabs: ["terminal"],
+						},
+					],
+				},
+				hidden: [],
+				reshown: torn.groups,
+				joined:
+				{
+					indicator: undefined,
+					joining: "",
+					groups: [["", ["links", "files", "terminal"], true]],
+				},
+				groupClosed:
+				{
+					groups: [["", ["links", "files"], true]],
+					focusIn: "launcher",
+				},
+				added: [
+					["", ["links"], true],
+					["files", ["terminal", "files"], false],
+				],
+				promoted: [["", ["terminal", "files"], true]],
+				tabs: [
+					["terminal", false],
+					["files", true],
+				],
 			},
 		);
 	});

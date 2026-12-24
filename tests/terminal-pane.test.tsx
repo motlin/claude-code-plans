@@ -1599,6 +1599,7 @@ describe("Shell tabs", () =>
 					order: [],
 					active: "files",
 					hidden: true,
+					groups: [],
 				},
 			);
 			renderSession(

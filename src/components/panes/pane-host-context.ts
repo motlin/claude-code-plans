@@ -2,6 +2,8 @@ import {createContext, useContext} from "react";
 
 import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
 import type {SidePanelTabs} from "../../lib/side-panel-tabs";
+import type {TilePress} from "./use-tile-drag";
+import type {TabTearOut} from "./use-tab-tear-out";
 
 export interface PaneHostApi
 {
@@ -38,8 +40,11 @@ export interface SidePanelApi
 	keeps: (kind: PaneKind) => boolean;
 	/** Upstream `toggleSidePanel`: hides the shown panel keeping its tabs, or shows it (empty when it had none). */
 	toggle: () => void;
-	/** Opens `kind` as a tab; a pane already open as its own tile takes focus instead, and an empty panel closes. */
-	openTab: (kind: PaneKind) => void;
+	/**
+	 * Opens `kind` as a tab of the strip that holds `at`, or the main one; a pane already open as its own tile takes
+	 * focus instead, and an empty panel closes.
+	 */
+	openTab: (kind: PaneKind, at?: PaneKind) => void;
 	/** Opens `kind` as the shown tab; how a closed pane's toggle opens it. */
 	addTab: (kind: PaneKind) => void;
 	selectTab: (tab: PaneKind) => void;
@@ -49,7 +54,18 @@ export interface SidePanelApi
 	closeTabs: (tabs: readonly PaneKind[], front: PaneKind) => void;
 	/** Stores the strip's order after a move: the ids of every tab in it, a paged pane's pages included. */
 	orderStrip: (strip: readonly string[]) => void;
+	/** The tile whose header holds the Side panel toggle: the one in the top end corner, else the main one. */
+	toggleTile: PaneKind;
+	/** Whether a tab can be dragged off its strip, which an expanded pane rules out. */
+	tearsOut: boolean;
+	/** Carries a tab dragged off its strip, which joins another strip or gets a tile of its own. */
+	tearOut: Pick<TabTearOut, "move" | "end">;
+	/** Drags the tile of a strip with one pane, which has nothing to tear the pane out of. */
+	dragTile: (tile: PaneKind, press: TilePress) => void;
 }
+
+/** The side panel tile being drawn: `launcher` for the main strip, else a torn-out group's tile. */
+export const SidePanelTileContext = createContext<PaneKind>("launcher");
 
 export const SidePanelContext = createContext<SidePanelApi | null>(null);
 

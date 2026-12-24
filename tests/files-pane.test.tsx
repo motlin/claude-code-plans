@@ -1846,6 +1846,7 @@ describe("Files pane tabs", () =>
 				order: [],
 				active: "files",
 				hidden: true,
+				groups: [],
 			},
 		);
 		const unregisterFiles = registerPane(

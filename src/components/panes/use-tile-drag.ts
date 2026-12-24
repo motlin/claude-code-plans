@@ -1,15 +1,6 @@
-import
-{
-	useCallback,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-	type PointerEvent as ReactPointerEvent,
-	type RefObject,
-} from "react";
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from "react";
 
-import type {LayoutNode, PaneLayoutState, StackNode, TileId} from "../../lib/pane-layout";
+import type {LayoutNode, PaneKind, PaneLayoutState, StackNode, TileId} from "../../lib/pane-layout";
 import
 {
 	applyTileDrop,
@@ -19,6 +10,7 @@ import
 	type DropRect,
 	type TileDropTarget,
 } from "../../lib/tile-drop";
+import {findStripDrop, markStripDrop, type StripDrop} from "./strip-drop";
 
 /** Upstream line mode `dragLift`: the dragged tile's translateZ. */
 export const TILE_DRAG_LIFT_PX = 24;
@@ -30,7 +22,7 @@ const DRAG_Y = "--tile-drag-y";
 
 type LayoutUpdate = (state: PaneLayoutState) => PaneLayoutState;
 
-interface Point
+export interface Point
 {
 	x: number;
 	y: number;
@@ -49,7 +41,19 @@ interface ActiveDrag
 	startRoot: StackNode;
 	rearranged: boolean;
 	pending: TileDropTarget | null;
+	/** The side panel strip the pointer is over, which a release joins. */
+	joining: StripDrop | null;
 	detach: () => void;
+}
+
+/** The press a tile drag starts from; a React pointer event is one. */
+export interface TilePress
+{
+	button: number;
+	pointerId: number;
+	clientX: number;
+	clientY: number;
+	currentTarget: Element;
 }
 
 export interface TileDrag
@@ -60,7 +64,7 @@ export interface TileDrag
 	lifted: TileId | null;
 	/** Upstream `dropFeedback.target` for a pointer drag. */
 	target: TileDropTarget | null;
-	start: (tileId: TileId, event: ReactPointerEvent<HTMLElement>) => void;
+	start: (tileId: TileId, event: TilePress) => void;
 }
 
 function slotOf(root: HTMLElement, tileId: TileId): HTMLElement | null
@@ -68,12 +72,12 @@ function slotOf(root: HTMLElement, tileId: TileId): HTMLElement | null
 	return root.querySelector<HTMLElement>(`[data-tile-slot="${tileId}"]`);
 }
 
-/** Each tile's and stack's rect in tile-container space, the dragged tile's without its drag translation. */
-function measureRects(
+/** Each tile's and stack's rect in tile-container space, a dragged tile's without its drag translation. */
+export function measureRects(
 	rootElement: HTMLElement,
 	stackElements: ReadonlyMap<string, HTMLElement>,
 	root: StackNode,
-	drag: ActiveDrag,
+	drag: ActiveDrag | null,
 ): Map<string, DropRect>
 {
 	const container = rootElement.getBoundingClientRect();
@@ -96,7 +100,7 @@ function measureRects(
 	{
 		if (node.kind === "tile")
 		{
-			measure(node.tileId, slotOf(rootElement, node.tileId), node.tileId === drag.tileId ? drag.offset : still);
+			measure(node.tileId, slotOf(rootElement, node.tileId), node.tileId === drag?.tileId ? drag.offset : still);
 			return;
 		}
 		const key = stackRectKey(path);
@@ -126,6 +130,8 @@ export function useTileDrag(
 	stackElements: ReadonlyMap<string, HTMLElement>,
 	layout: PaneLayoutState,
 	update: (fn: LayoutUpdate) => void,
+	/** Puts a pane's tile in the side panel strip it was dropped on. */
+	join: (tileId: PaneKind, drop: StripDrop) => void,
 ): TileDrag
 {
 	const [dragging, setDragging] = useState<TileId | null>(null);
@@ -135,6 +141,7 @@ export function useTileDrag(
 		{
 			layout,
 			update,
+			join,
 		},
 	);
 	useLayoutEffect(() =>
@@ -143,6 +150,7 @@ export function useTileDrag(
 		{
 			layout,
 			update,
+			join,
 		};
 	});
 	const dragRef = useRef<ActiveDrag | null>(null);
@@ -194,7 +202,7 @@ export function useTileDrag(
 	);
 
 	const start = useCallback(
-		(tileId: TileId, event: ReactPointerEvent<HTMLElement>) =>
+		(tileId: TileId, event: TilePress) =>
 		{
 			const root = rootRef.current;
 			if (event.button !== 0 || dragRef.current !== null || root === null) return;
@@ -213,9 +221,12 @@ export function useTileDrag(
 				dragRef.current = null;
 				setDragging(null);
 				setTarget(null);
-				const {pending} = drag;
-				const landed = commit && pending !== null;
-				if (landed) latest.current.update((state) => applyTileDrop(state, drag.tileId, pending));
+				markStripDrop(root, null);
+				const {pending, joining} = drag;
+				const landed = commit && (pending !== null || joining !== null);
+				if (commit && joining !== null && drag.tileId !== "chat") latest.current.join(drag.tileId, joining);
+				else if (commit && pending !== null)
+					latest.current.update((state) => applyTileDrop(state, drag.tileId, pending));
 				else if (!commit && drag.rearranged)
 				{
 					latest.current.update((state) => (
@@ -263,6 +274,25 @@ export function useTileDrag(
 				};
 				element.style.setProperty(DRAG_X, `${drag.offset.x}px`);
 				element.style.setProperty(DRAG_Y, `${drag.offset.y}px`);
+				drag.joining =
+					drag.tileId === "chat"
+						? null
+						: findStripDrop(
+								current,
+								{
+									x: moveEvent.clientX,
+									y: moveEvent.clientY,
+								},
+								drag.joining?.at ?? null,
+								drag.tileId,
+							);
+				markStripDrop(current, drag.joining);
+				if (drag.joining !== null)
+				{
+					drag.pending = null;
+					setTarget(null);
+					return;
+				}
 				const resolution = resolveTileDrop(
 					layoutRoot,
 					drag.tileId,
@@ -330,6 +360,7 @@ export function useTileDrag(
 				startRoot: latest.current.layout.root,
 				rearranged: false,
 				pending: null,
+				joining: null,
 				detach: () =>
 				{
 					view.removeEventListener("pointermove", onMove);

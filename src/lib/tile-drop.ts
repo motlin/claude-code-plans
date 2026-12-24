@@ -363,25 +363,26 @@ function tile(tileId: TileId, flex: number): IdTile
 	};
 }
 
-/** Upstream `A`: moves `tileId` to `target`, returning `root` itself when it cannot. */
+/**
+ * Upstream `A`: moves `tileId` to `target`, returning `root` itself when it cannot. A tile not in `root` yet, a tab torn
+ * out of its strip, is added there; inserted beside a pane it takes half of that pane's share.
+ */
 function applyIdTarget(root: IdStack, tileId: TileId, target: IdTarget): IdStack
 {
 	const tree = cloneNode(root);
 	const path = tilePath(tree, tileId);
-	if (path === null) return root;
-	const parent = parentAt(tree, path);
-	const index = path.at(-1);
-	if (parent === null || index === undefined) return root;
-	const moved = parent.children[index];
-	if (moved === undefined) return root;
-	if (target.kind === "insert" && parent.id === target.stackId)
+	const parent = path === null ? null : parentAt(tree, path);
+	const index = path?.at(-1);
+	const moved = index === undefined ? undefined : parent?.children[index];
+	if (path !== null && moved === undefined) return root;
+	if (target.kind === "insert" && parent?.id === target.stackId && moved !== undefined)
 	{
 		const rest = parent.children.filter((_, at) => at !== index);
 		rest.splice(clamp(target.index, 0, rest.length), 0, moved);
 		parent.children = rest;
 		return asRoot(normalize(tree));
 	}
-	parent.children.splice(index, 1);
+	if (index !== undefined) parent?.children.splice(index, 1);
 	if (target.kind === "wrap")
 	{
 		const anchorPath = tilePath(tree, target.tileId);
@@ -421,8 +422,17 @@ function applyIdTarget(root: IdStack, tileId: TileId, target: IdTarget): IdStack
 		outer.children[at] = wrapped;
 		return asRoot(normalize(tree));
 	}
-	const shifted = into.id === parent.id && target.index > index ? target.index - 1 : target.index;
-	const placed = tile(tileId, target.kind === "split" || moved.kind !== "tile" ? 1 : moved.flex);
+	const shifted =
+		into.id === parent?.id && index !== undefined && target.index > index ? target.index - 1 : target.index;
+	const placed = tile(tileId, target.kind === "split" || moved?.kind !== "tile" ? 1 : moved.flex);
+	const beside = [into.children[shifted - 1], into.children[shifted]].find(
+		(node) => node !== undefined && !(node.kind === "tile" && node.tileId === "chat"),
+	);
+	if (moved === undefined && beside !== undefined)
+	{
+		beside.flex /= 2;
+		placed.flex = beside.flex;
+	}
 	into.children.splice(clamp(shifted, 0, into.children.length), 0, placed);
 	return asRoot(normalize(tree));
 }
