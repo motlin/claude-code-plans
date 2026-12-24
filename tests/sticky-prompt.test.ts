@@ -1,4 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
+import {pinnedCopyVisible, pinnedPromptRoom, pinnedTurnPrompt} from "../src/lib/pinned-prompt";
 import {STICKY_PROMPT_MAX_CHARS, STICKY_PROMPT_SCAN_CHARS, stickyPromptText} from "../src/lib/sticky-prompt";
 
 describe("stickyPromptText (upstream qw + Jw)", () =>
@@ -29,6 +30,208 @@ describe("stickyPromptText (upstream qw + Jw)", () =>
 				constants: [8992, 800],
 				hidesKey: false,
 				startsWith: true,
+			},
+		);
+	});
+});
+
+describe("the Focus view's pinned prompt (upstream c0b85942d Ga + Ha)", () =>
+{
+	it("reserves room, picks the turn's prompt, and hands off to the bubbles around it", () =>
+	{
+		const prompts = [0, 4, 9];
+		const turnAt = (anchorIndex: number, anchorBubblePartlyAbove: boolean, continuations: number[] = []) =>
+			pinnedTurnPrompt(
+				{
+					prompts,
+					anchorIndex,
+					anchorBubblePartlyAbove,
+					opensTurn: (index) => !continuations.includes(index),
+				},
+			);
+		const copy =
+		{
+			top: 100,
+			height: 80,
+			nextTop: Infinity,
+			bubbleEnd: -Infinity,
+			isFree: true,
+		};
+
+		expect(
+			{
+				room:
+				{
+					defaultDensity: pinnedPromptRoom(
+						{
+							lineHeight: 19,
+							usableHeight: 600,
+							coarse: false,
+						},
+					),
+					comfortable: pinnedPromptRoom(
+						{
+							lineHeight: 20,
+							usableHeight: 600,
+							coarse: false,
+						},
+					),
+					shortestPane: pinnedPromptRoom(
+						{
+							lineHeight: 19,
+							usableHeight: 298,
+							coarse: false,
+						},
+					),
+					tooShort: pinnedPromptRoom(
+						{
+							lineHeight: 19,
+							usableHeight: 297,
+							coarse: false,
+						},
+					),
+					touch: pinnedPromptRoom(
+						{
+							lineHeight: 19,
+							usableHeight: 600,
+							coarse: true,
+						},
+					),
+				},
+				turn:
+				{
+					insideTurn: turnAt(6, false),
+					atPromptBelowLine: turnAt(4, false),
+					atPromptPartlyAbove: turnAt(4, true),
+					afterContinuation: turnAt(6, false, [4]),
+					lastTurn: turnAt(12, false),
+					atFirstPrompt: turnAt(0, false),
+					noOpenerLoaded: turnAt(6, false, [0, 4]),
+				},
+				copy:
+				{
+					clear: pinnedCopyVisible(copy),
+					pushedPartly: pinnedCopyVisible(
+						{
+							...copy,
+							nextTop: 150,
+						},
+					),
+					pushedJustInside: pinnedCopyVisible(
+						{
+							...copy,
+							nextTop: 122,
+						},
+					),
+					pushedOut: pinnedCopyVisible(
+						{
+							...copy,
+							nextTop: 121,
+						},
+					),
+					bubbleJustUnder: pinnedCopyVisible(
+						{
+							...copy,
+							bubbleEnd: 161,
+						},
+					),
+					bubbleStillShowing: pinnedCopyVisible(
+						{
+							...copy,
+							bubbleEnd: 162,
+						},
+					),
+					notFree: pinnedCopyVisible(
+						{
+							...copy,
+							isFree: false,
+						},
+					),
+				},
+			},
+		).toStrictEqual(
+			{
+				room:
+				{
+					defaultDensity: 99,
+					comfortable: 103,
+					shortestPane: 99,
+					tooShort: 0,
+					touch: 0,
+				},
+				turn:
+				{
+					insideTurn:
+					{
+						pinned: 4,
+						next: 9,
+					},
+					atPromptBelowLine:
+					{
+						pinned: 0,
+						next: 4,
+					},
+					atPromptPartlyAbove:
+					{
+						pinned: 4,
+						next: 9,
+					},
+					afterContinuation:
+					{
+						pinned: 0,
+						next: 9,
+					},
+					lastTurn:
+					{
+						pinned: 9,
+					},
+					atFirstPrompt:
+					{
+						next: 0,
+					},
+					noOpenerLoaded:
+					{
+						next: 9,
+					},
+				},
+				copy:
+				{
+					clear:
+					{
+						visible: true,
+						shift: 0,
+					},
+					pushedPartly:
+					{
+						visible: true,
+						shift: -30,
+					},
+					pushedJustInside:
+					{
+						visible: true,
+						shift: -58,
+					},
+					pushedOut:
+					{
+						visible: false,
+						shift: -59,
+					},
+					bubbleJustUnder:
+					{
+						visible: true,
+						shift: 0,
+					},
+					bubbleStillShowing:
+					{
+						visible: false,
+						shift: 0,
+					},
+					notFree:
+					{
+						visible: false,
+						shift: 0,
+					},
+				},
 			},
 		);
 	});
