@@ -3,6 +3,15 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import
 {
+	type AnswerItem,
+	answerBoundary,
+	answerFits,
+	isNewBoundary,
+	restDecision,
+	restOffset,
+} from "../src/lib/focus-answer-rest";
+import
+{
 	armStillClickRepin,
 	FOLLOW_REPIN_DELAY_MS,
 	keyReleasesPin,
@@ -410,5 +419,256 @@ describe("armStillClickRepin (upstream k7)", () =>
 		);
 		vi.advanceTimersByTime(FOLLOW_REPIN_DELAY_MS);
 		expect(repin.mock.calls.length).toBe(0);
+	});
+});
+
+describe("the Focus view's answer rest (upstream c0b85942d ga)", () =>
+{
+	it("finds where the work turns into the answer, and rests there when following would hide its first line", () =>
+	{
+		const items = (...keys: string[]): AnswerItem[] =>
+			keys.map((key) => (
+			{
+				key,
+				kind: key.startsWith("work") ? "work" : key.startsWith("words") ? "words" : "other",
+			}));
+		const working = items("work1", "work2");
+		const answering = items("work1", "work2", "words1");
+		const held =
+		{
+			key: "words1",
+			text: "First line",
+		};
+
+		expect(
+			{
+				boundary:
+				{
+					afterWork: answerBoundary(items("work1", "work2", "words1", "words2")),
+					betweenSteps: answerBoundary(items("work1", "words1", "work2", "words2")),
+					noWork: answerBoundary(items("words1")),
+					afterOther: answerBoundary(items("work1", "other1", "words1")),
+					stillWorking: answerBoundary(working),
+					empty: answerBoundary([]),
+				},
+				isNew:
+				{
+					fresh: isNewBoundary(
+						{
+							previous: working,
+							next: answering,
+							boundary: 2,
+						},
+					),
+					seenAgain: isNewBoundary(
+						{
+							previous: answering,
+							next: answering,
+							boundary: 2,
+						},
+					),
+					noBoundary: isNewBoundary(
+						{
+							previous: working,
+							next: working,
+							boundary: -1,
+							held,
+						},
+					),
+					workNeverSeen: isNewBoundary(
+						{
+							previous: items("work1"),
+							next: answering,
+							boundary: 2,
+						},
+					),
+					wordsReplaced: isNewBoundary(
+						{
+							previous: answering,
+							next: items("work1", "work2", "words2"),
+							boundary: 2,
+						},
+					),
+					tailWorkGone: isNewBoundary(
+						{
+							previous: items("work1", "words1", "work2"),
+							next: items("work1", "words2"),
+							boundary: 1,
+						},
+					),
+					heldUnchanged: isNewBoundary(
+						{
+							previous: answering,
+							next: answering,
+							boundary: 2,
+							held,
+							currentText: "First line",
+						},
+					),
+					heldGrew: isNewBoundary(
+						{
+							previous: answering,
+							next: answering,
+							boundary: 2,
+							held,
+							currentText: "First line and more",
+						},
+					),
+					heldWithoutText: isNewBoundary(
+						{
+							previous: answering,
+							next: answering,
+							boundary: 2,
+							held:
+							{
+								key: "words1",
+							},
+							currentText: "First line",
+						},
+					),
+					heldElsewhere: isNewBoundary(
+						{
+							previous: answering,
+							next: answering,
+							boundary: 2,
+							held:
+							{
+								key: "words9",
+							},
+						},
+					),
+				},
+				fits:
+				{
+					wellBelowCopy: answerFits(
+						{
+							elementTop: 500,
+							usableTop: 0,
+							distanceToEnd: 300,
+							room: 99,
+						},
+					),
+					underCopy: answerFits(
+						{
+							elementTop: 500,
+							usableTop: 0,
+							distanceToEnd: 400,
+							room: 99,
+						},
+					),
+					justBelowCopy: answerFits(
+						{
+							elementTop: 468,
+							usableTop: 50,
+							distanceToEnd: 300,
+							room: 99,
+						},
+					),
+					justUnderCopy: answerFits(
+						{
+							elementTop: 467,
+							usableTop: 50,
+							distanceToEnd: 300,
+							room: 99,
+						},
+					),
+				},
+				decision:
+				{
+					fitsWhileResponding: restDecision(
+						{
+							fits: true,
+							responding: true,
+						},
+					),
+					fitsWhenFinished: restDecision(
+						{
+							fits: true,
+							responding: false,
+						},
+					),
+					hiddenWhileResponding: restDecision(
+						{
+							fits: false,
+							responding: true,
+						},
+					),
+					hiddenWhenFinished: restDecision(
+						{
+							fits: false,
+							responding: false,
+						},
+					),
+				},
+				offset:
+				{
+					nearPrompt: restOffset(
+						{
+							elementTopInRow: 40,
+							room: 99,
+							promptDistance: 60,
+						},
+					),
+					farFromPrompt: restOffset(
+						{
+							elementTopInRow: 40,
+							room: 99,
+							promptDistance: 500,
+						},
+					),
+					promptNotLoaded: restOffset(
+						{
+							elementTopInRow: 40,
+							room: 99,
+						},
+					),
+				},
+			},
+		).toStrictEqual(
+			{
+				boundary:
+				{
+					afterWork: 2,
+					betweenSteps: 3,
+					noWork: -1,
+					afterOther: -1,
+					stillWorking: -1,
+					empty: -1,
+				},
+				isNew:
+				{
+					fresh: true,
+					seenAgain: false,
+					noBoundary: false,
+					workNeverSeen: false,
+					wordsReplaced: false,
+					tailWorkGone: true,
+					heldUnchanged: true,
+					heldGrew: false,
+					heldWithoutText: true,
+					heldElsewhere: false,
+				},
+				fits:
+				{
+					wellBelowCopy: true,
+					underCopy: false,
+					justBelowCopy: true,
+					justUnderCopy: false,
+				},
+				decision:
+				{
+					fitsWhileResponding: "hold",
+					fitsWhenFinished: "follow",
+					hiddenWhileResponding: "rest",
+					hiddenWhenFinished: "rest",
+				},
+				offset:
+				{
+					nearPrompt: -40,
+					farFromPrompt: -79,
+					promptNotLoaded: -79,
+				},
+			},
+		);
 	});
 });
