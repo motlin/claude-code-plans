@@ -108,6 +108,7 @@ import
 	hideSidePanel,
 	holdsTab,
 	orderStrip,
+	paneShownIn,
 	pickTab,
 	registeredTabs,
 	selectTab,
@@ -132,6 +133,7 @@ import
 	PaneHostContext,
 	SidePanelContext,
 	SidePanelTileContext,
+	useSidePanel,
 	type ChatPanelAttributes,
 	type PaneHostApi,
 	type SidePanelApi,
@@ -1800,22 +1802,29 @@ function TileSlot({
 			{wrapEdge !== null && (
 				<TileDropIndicator edge={wrapEdge} outset={dropIndicatorOutset(host.layout.root, path, wrapEdge)} />
 			)}
-			{boxFloats && (
-				// Upstream's clip wrapper (c3afa59a6) sits 0.75rem up over its file pane, local Files.
-				<div
-					className="pointer-events-none absolute inset-0 z-10 overflow-clip"
-					style={tileId === "files" ? BOX_CLIP_OVER_FILES : undefined}
-				>
-					<div
-						ref={measureBoxRoom}
-						data-box-slot=""
-						data-floats=""
-						className="epitaxy-chat-panel @container/tile-slot flex max-h-3/5 min-h-0 flex-col justify-end empty:hidden print:hidden box-over-pane pointer-events-none absolute inset-x-0 bottom-0"
-					>
-						<MessageBoxOverlay dock={host.messageBox} tileKind={tileId} />
-					</div>
-				</div>
-			)}
+			{boxFloats && <FloatingBoxSlot dock={host.messageBox} tileKind={tileId} />}
+		</div>
+	);
+}
+
+/** Upstream's clip wrapper (c3afa59a6) and the slot the message box floats in, which follow the pane the tile shows. */
+function FloatingBoxSlot({dock, tileKind}: {dock: MessageBoxDock; tileKind: PaneKind})
+{
+	const kind = paneShownIn(useSidePanel().panel, tileKind);
+	return (
+		// The wrapper sits 0.75rem up over upstream's file pane, local Files.
+		<div
+			className="pointer-events-none absolute inset-0 z-10 overflow-clip"
+			style={kind === "files" ? BOX_CLIP_OVER_FILES : undefined}
+		>
+			<div
+				ref={measureBoxRoom}
+				data-box-slot=""
+				data-floats=""
+				className="epitaxy-chat-panel @container/tile-slot flex max-h-3/5 min-h-0 flex-col justify-end empty:hidden print:hidden box-over-pane pointer-events-none absolute inset-x-0 bottom-0"
+			>
+				<MessageBoxOverlay dock={dock} kind={kind} />
+			</div>
 		</div>
 	);
 }

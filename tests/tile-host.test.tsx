@@ -1962,10 +1962,17 @@ describe("TileHost", () =>
 		};
 		cleanup();
 		unregisterFiles();
-		// Upstream's `kt`: a terminal starts tucked, in a tile of its own or as the side panel's shown tab.
-		const terminalTucked = (["terminal", "launcher"] as const).map((tileKind) =>
+		// The box follows the pane the tile shows, in a tile of its own or as the side panel's shown tab: upstream's `kt`
+		// starts a terminal's tucked, and its clip offset is the file pane's.
+		const boxOverShownPane = (
+			[
+				["terminal", "terminal"],
+				["terminal", "launcher"],
+				["files", "launcher"],
+			] as const
+		).map(([pane, tileKind]) =>
 		{
-			const unregisterPanes = [...new Set(["terminal", tileKind] as const)].map((kind) =>
+			const unregisterPanes = [...new Set([pane, tileKind])].map((kind) =>
 				registerPane(
 					kind,
 					{
@@ -1975,8 +1982,9 @@ describe("TileHost", () =>
 				),
 			);
 			render(
-				<TileHost sessionId={`session-${tileKind}`} onExpandWithoutPane={vi.fn<() => void>()}>
+				<TileHost sessionId={`session-${pane}-${tileKind}`} onExpandWithoutPane={vi.fn<() => void>()}>
 					<TerminalOpener />
+					<FilesOpener />
 					<MovingMessageBox>
 						<textarea aria-label="Prompt" data-tile-focus-target="" />
 					</MovingMessageBox>
@@ -1986,7 +1994,7 @@ describe("TileHost", () =>
 				screen.getByRole(
 					"button",
 					{
-						name: "Toggle terminal",
+						name: `Toggle ${pane}`,
 					},
 				),
 			);
@@ -1994,6 +2002,7 @@ describe("TileHost", () =>
 			const state =
 			{
 				tile: prompt().closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
+				clipBottom: prompt().closest("[data-box-slot]")?.parentElement?.style.bottom,
 				...tuckState(),
 			};
 			cleanup();
@@ -2038,7 +2047,7 @@ describe("TileHost", () =>
 					shortcutOnTab,
 					typedOnTab,
 				},
-				terminalTucked,
+				boxOverShownPane,
 				boxOverPaneRules: [
 					".box-over-pane { --box-gap: calc(var(--spacing) * 5); --box-pad: calc(var(--spacing) * 1.5); padding-inline: calc(var(--spacing) * 3); padding-bottom: var(--box-gap); }",
 					".box-over-pane [data-epitaxy-chat-column] { padding-inline: 0; }",
@@ -2246,15 +2255,27 @@ describe("TileHost", () =>
 					shortcutOnTab: "tab",
 					typedOnTab: "editor",
 				},
-				terminalTucked: ["terminal", "launcher"].map((tile) => (
-				{
-					tile,
-					tucked: true,
-					expanded: "false",
-					focus: "elsewhere",
-					stored: '{"files":false}',
-					lineRoom: "2rem",
-				})),
+				boxOverShownPane: [
+					...["terminal", "launcher"].map((tile) => (
+					{
+						tile,
+						clipBottom: "",
+						tucked: true,
+						expanded: "false",
+						focus: "elsewhere",
+						stored: '{"files":false}',
+						lineRoom: "2rem",
+					})),
+					{
+						tile: "launcher",
+						clipBottom: "0.75rem",
+						tucked: false,
+						expanded: "true",
+						focus: "elsewhere",
+						stored: '{"files":false}',
+						lineRoom: "",
+					},
+				],
 				boxOverPaneRules: Array.from(
 					{
 						length: 24,

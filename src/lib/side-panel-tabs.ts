@@ -68,6 +68,14 @@ export function stripIn(side: SidePanelTabs, tile: PaneKind): SidePanelTabs
 			};
 }
 
+/** The pane `tile` shows: the front tab of a strip's tile, else the tile's own pane. */
+export function paneShownIn(side: SidePanelTabs | null, tile: PaneKind): PaneKind
+{
+	if (side === null) return tile;
+	const holdsStrip = tile === "launcher" || side.groups.some((group) => group.tile === tile);
+	return holdsStrip ? stripIn(side, tile).active : tile;
+}
+
 /** The stored order without the panes that are no longer tabs, so one opened again goes last. */
 function withOrder(side: SidePanelTabs): SidePanelTabs
 {

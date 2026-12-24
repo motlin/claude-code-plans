@@ -1,7 +1,6 @@
-import {type KeyboardEvent, type MouseEvent, useContext, useLayoutEffect, useRef, useState} from "react";
+import {type KeyboardEvent, type MouseEvent, useLayoutEffect, useRef, useState} from "react";
 
 import {type BoxHidden, isBoxHidden, loadBoxHidden, saveBoxHidden} from "../../lib/box-hidden-store";
-import {stripIn} from "../../lib/side-panel-tabs";
 import type {PaneKind} from "../../lib/pane-layout";
 import {useReducedMotion} from "../../lib/reduced-motion";
 import {workingLineActivity} from "../../lib/working-mark-activity";
@@ -10,7 +9,6 @@ import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {WorkingMark} from "../working-mark";
 import type {FloatingBoxPhase} from "./floating-box-state";
-import {SidePanelContext} from "./pane-host-context";
 
 export interface FloatingBoxView
 {
@@ -35,12 +33,8 @@ interface FloatingBoxDock
 }
 
 /** Upstream's `[data-box-over]`: the message box's cell over an expanded pane, with its state marks, face and tab. */
-export function MessageBoxOverlay({dock, tileKind}: {dock: FloatingBoxDock; tileKind: PaneKind})
+export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: PaneKind})
 {
-	const sidePanel = useContext(SidePanelContext)?.panel;
-	// The tabbed side panel's box follows the pane it shows.
-	const inPanel = tileKind === "launcher" || sidePanel?.groups.some((group) => group.tile === tileKind) === true;
-	const kind = inPanel && sidePanel != null ? stripIn(sidePanel, tileKind).active : tileKind;
 	const [stored, setStored] = useState<BoxHidden>(loadBoxHidden);
 	const overRef = useRef<HTMLDivElement>(null);
 	const [view, setView] = useState<FloatingBoxView | null>(null);
