@@ -132,6 +132,14 @@ export function flattenStrip(stripIds: readonly PaneKind[], pages: Partial<Recor
 	});
 }
 
+/** The strip id of the shown tab: the shown pane's active page, else the pane's own tab. */
+export function shownStripId(shown: PaneKind, pages: Partial<Record<PaneKind, PanePages>>): string
+{
+	const prefix = PANE_PAGE_PREFIX[shown];
+	const activeId = pages[shown]?.activeId ?? null;
+	return prefix === undefined || activeId === null ? shown : `${prefix}${activeId}`;
+}
+
 /** The pane a strip id belongs to, and the page it names there; a pane's own tab names none. */
 export function paneOfStripId(id: string):
 {
@@ -161,7 +169,8 @@ export function paneOfStripId(id: string):
  */
 export interface TabSpan
 {
-	id: PaneKind;
+	/** The tab's strip id. */
+	id: string;
 	start: number;
 	end: number;
 	own: number;
@@ -170,7 +179,7 @@ export interface TabSpan
 export interface OverflowInput
 {
 	spans: readonly TabSpan[];
-	active: PaneKind;
+	active: string;
 	/** The tablist's width. */
 	width: number;
 	/** The More tabs button's width plus the strip's gap while it is shown, which the list gets back without it. */
@@ -183,12 +192,12 @@ export interface OverflowLayout
 {
 	/** The laid scroll offset to set, along the start edge. */
 	scroll: number;
-	hidden: PaneKind[];
+	hidden: string[];
 	/** The spare px each tab left in the window gets, so the strip reaches its end with no gap. */
-	stretch: ReadonlyMap<PaneKind, number>;
+	stretch: ReadonlyMap<string, number>;
 }
 
-const NO_STRETCH: ReadonlyMap<PaneKind, number> = new Map();
+const NO_STRETCH: ReadonlyMap<string, number> = new Map();
 
 /**
  * Upstream's vtb overflow window (`q`, cfe7c4b3b, as the side panel strip runs it: no own widths, so no edge-tab cut).
@@ -231,7 +240,7 @@ export function overflowWindow({spans, active, width, overflowRoom, scrolled}: O
 	const before = (span: TabSpan) => span.end <= scroll + 1;
 	const left = spans.filter((span) => span.start >= scroll - 1 && !pastEnd(span));
 	const lastLeft = left.at(-1);
-	const stretch = new Map<PaneKind, number>();
+	const stretch = new Map<string, number>();
 	if (lastLeft !== undefined)
 	{
 		const next = spans[spans.indexOf(lastLeft) + 1];

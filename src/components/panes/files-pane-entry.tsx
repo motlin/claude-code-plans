@@ -25,6 +25,7 @@ export function useRegisterFilesPane({
 					title: "Files",
 					resetKey: sessionId,
 					header: "custom",
+					publishesPages: true,
 					render: (chrome) => (
 						<DeferredFilesPane
 							resetKey={sessionId}

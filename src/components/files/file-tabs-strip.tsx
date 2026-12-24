@@ -8,20 +8,8 @@ import {FileTypeIcon} from "../file-type-icon";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
 import {Tooltip} from "../ui/tooltip";
 import {TabMenuItems} from "./file-context-menu";
-import {mentionPath} from "./mention-path";
+import {fileBaseName, shownFolder} from "./mention-path";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
-
-function baseName(path: string): string
-{
-	return path.slice(path.lastIndexOf("/") + 1) || path;
-}
-
-/** The tab's folder as the tooltip shows it: relative inside the working directory, empty at its root. */
-function folderOf(path: string, cwd: string | undefined): string
-{
-	const shown = mentionPath(path, cwd);
-	return shown.slice(0, Math.max(0, shown.lastIndexOf("/")));
-}
 
 interface FileTabsStripProps
 {
@@ -36,7 +24,7 @@ interface FileTabsStripProps
 
 /**
  * The Files pane header's tab strip ("Open files"), replacing the "Files"
- * title once a file is open. Preview tabs are italic; a double-click pins.
+ * title once a file is open; in the side panel its strip shows these tabs instead. Preview tabs are italic; a double-click pins.
  * Delete/Backspace closes the focused tab and ⌃⇧←/→ reorders it.
  */
 export function FileTabsStrip({state, dispatch, cwd, onAttachContext, onRevealInTree}: FileTabsStripProps)
@@ -75,9 +63,9 @@ export function FileTabsStrip({state, dispatch, cwd, onAttachContext, onRevealIn
 		>
 			{state.tabs.map((tab) =>
 			{
-				const name = baseName(tab.path);
+				const name = fileBaseName(tab.path);
 				const active = tab.path === state.active;
-				const folder = folderOf(tab.path, cwd);
+				const folder = shownFolder(tab.path, cwd);
 				return (
 					<ContextMenu key={tab.path}>
 						<ContextMenuTrigger

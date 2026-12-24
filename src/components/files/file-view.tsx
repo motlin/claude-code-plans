@@ -8,6 +8,7 @@ import
 	type ReactNode,
 	type RefObject,
 	Suspense,
+	useContext,
 	useEffect,
 	useMemo,
 	useRef,
@@ -38,6 +39,7 @@ import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
 import {Tooltip} from "../ui/tooltip";
 import {useCopyToClipboard} from "./use-copy-to-clipboard";
 import {type SourceEditorMenuActions, ViewerMenuItems} from "./file-context-menu";
+import {PanePagesContext} from "../panes/pane-pages-context";
 import {mentionPath} from "./mention-path";
 import {FindBar} from "./find-in-file";
 import {clearFindHighlights, collectFindBlocks, paintFindHighlights} from "./find-highlights";
@@ -643,6 +645,8 @@ export function FileView({
 					onGoToLine: openGoToLine,
 				};
 
+	// A viewer kept mounted behind another side panel tab leaves the shortcut to the shown pane.
+	const behindTab = useContext(PanePagesContext)?.shown === false;
 	useShortcut(
 		"attach_selection",
 		() =>
@@ -653,7 +657,7 @@ export function FileView({
 			return true;
 		},
 		{
-			disabled: onAttachContext === undefined,
+			disabled: onAttachContext === undefined || behindTab,
 		},
 	);
 

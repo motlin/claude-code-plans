@@ -17,6 +17,7 @@ import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {requestFileOpen} from "../src/lib/file-open-requests";
+import {saveFileTabs, saveSidePanelTabs} from "../src/lib/pane-layout";
 import type {SessionFiles} from "../src/lib/session-files";
 import {TOUCH_REVEAL} from "../src/lib/touch-reveal";
 import {installLocalStorage} from "./fake-storage";
@@ -427,6 +428,9 @@ describe("Files pane header", () =>
 				rowTwoToolbar: secondRow?.querySelector(":scope > [role=toolbar]")?.getAttribute("aria-label"),
 				lead: secondRow?.querySelector("[data-files-breadcrumb]")?.parentElement?.className,
 				leadUnderTabStrip: filesTab.querySelector("[data-files-breadcrumb]")?.parentElement?.className,
+				// Under the strip, which is its first row, the pane draws only the second.
+				rowsUnderTabStrip: [...filesTab.querySelectorAll("[role=toolbar]")].map(labelsIn),
+				titleUnderTabStrip: filesTab.querySelector("[data-pane-title]"),
 				breadcrumb: secondRow?.querySelector("[data-files-breadcrumb]")?.className,
 				rowTwoClasses: secondRow?.className.split(" "),
 			},
@@ -438,6 +442,8 @@ describe("Files pane header", () =>
 				rowTwoToolbar: "Files controls",
 				lead: "flex min-w-0 flex-1 items-center ms-pad-md",
 				leadUnderTabStrip: "flex min-w-0 flex-1 items-center ms-2.25",
+				rowsUnderTabStrip: [["Go to file or search", "Show file tree", "Files settings"]],
+				titleUnderTabStrip: null,
 				breadcrumb:
 					"draggable-none flex min-w-0 items-center gap-1 self-stretch overflow-x-clip px-1.5 -mx-1.5 flex-1",
 				rowTwoClasses: [
@@ -1388,6 +1394,261 @@ describe("Files pane tabs", () =>
 			},
 		).toStrictEqual(expected);
 	});
+	it("publishes its file tabs to the side panel strip, which shows, keeps, moves and closes them, also from behind another tab", async () =>
+	{
+		localStorage.setItem("ccp-code-theme-light", "github-light");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<typeof fetch>(async () =>
+				Promise.resolve(
+					Response.json(
+						{},
+						{
+							status: 404,
+						},
+					),
+				),
+			),
+		);
+		saveFileTabs(
+			"files-strip",
+			{
+				tabs: [
+					{
+						path: "/repo/src/a.ts",
+						preview: false,
+					},
+					{
+						path: "/repo/b.ts",
+						preview: true,
+					},
+				],
+				active: "/repo/src/a.ts",
+			},
+		);
+		saveSidePanelTabs(
+			"files-strip",
+			{
+				tabs: ["files", "links"],
+				active: "files",
+				hidden: true,
+			},
+		);
+		const unregisterFiles = registerPane(
+			"files",
+			{
+				title: "Files",
+				header: "custom",
+				publishesPages: true,
+				render: (chrome) => (
+					<FilesPaneView
+						chrome={chrome}
+						sessionId="files-strip"
+						cwd="/repo"
+						sessionFiles={SESSION_FILES}
+						unscannedRecordCount={0}
+					/>
+				),
+			},
+		);
+		const unregisterLinks = registerPane(
+			"links",
+			{
+				title: "Links",
+				render: () => <p>links body</p>,
+			},
+		);
+		unregister = () =>
+		{
+			unregisterFiles();
+			unregisterLinks();
+		};
+		render(
+			<QueryClientProvider
+				client={
+					new QueryClient(
+						{
+							defaultOptions:
+							{
+								queries:
+								{
+									retry: false,
+								},
+							},
+						},
+					)
+				}
+			>
+				<ToastProvider>
+					<SettingsProvider>
+						<TileHost sessionId="files-strip">
+							<SessionPaneControls facts={{}} />
+						</TileHost>
+					</SettingsProvider>
+				</ToastProvider>
+			</QueryClientProvider>,
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			),
+		);
+		const strip = screen.getByRole(
+			"tablist",
+			{
+				name: "Side panel tabs",
+			},
+		);
+		const box = (id: string) =>
+		{
+			const found = strip.querySelector<HTMLElement>(`[data-vtb-id="${id}"]`);
+			if (found === null) throw new Error(`no strip tab ${id}`);
+			return found;
+		};
+		const tab = (id: string) => within(box(id)).getByRole("tab");
+		const tabs = () =>
+			[...strip.children].map((child) => [
+				child.getAttribute("data-vtb-id"),
+				child.querySelector("[role=tab]")?.getAttribute("aria-selected"),
+				child.querySelector("[data-vtb-label]")?.textContent,
+			]);
+		await waitFor(() => tab("file:/repo/b.ts"));
+		const opened = tabs();
+		const tablists = screen.getAllByRole("tablist").map((list) => list.getAttribute("aria-label"));
+		const icon = tab("file:/repo/b.ts").querySelector<HTMLElement>("[data-vtb-lead] [data-file-type-icon]");
+		const hints = (tab("file:/repo/b.ts").getAttribute("aria-describedby") ?? "")
+			.split(" ")
+			.map((id) => document.getElementById(id)?.textContent);
+		const tooltip = openTooltip(tab("file:/repo/src/a.ts")).textContent;
+
+		fireEvent.click(tab("file:/repo/b.ts"));
+		const activated = tabs();
+		fireEvent.doubleClick(tab("file:/repo/b.ts"));
+		const kept = tabs();
+		fireEvent.keyDown(
+			tab("file:/repo/src/a.ts"),
+			{
+				key: "ArrowRight",
+				ctrlKey: true,
+				shiftKey: true,
+			},
+		);
+		const moved = tabs();
+		fireEvent.contextMenu(tab("file:/repo/b.ts"));
+		const menu = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+		fireEvent.keyDown(
+			screen.getByRole("menu"),
+			{
+				key: "Escape",
+			},
+		);
+
+		fireEvent.click(tab("links"));
+		const behind = tabs();
+		fireEvent.keyDown(
+			tab("links"),
+			{
+				key: "Home",
+			},
+		);
+		const walked = tabs();
+		const panels = () => screen.getAllByRole("tabpanel").map((panel) => panel.getAttribute("aria-label"));
+		fireEvent.click(tab("links"));
+		const behindPanels = panels();
+		fireEvent.contextMenu(tab("file:/repo/b.ts"));
+		fireEvent.click(
+			await screen.findByRole(
+				"menuitem",
+				{
+					name: "Reveal in file tree",
+				},
+			),
+		);
+		const revealedPanels = panels();
+		fireEvent.keyDown(
+			tab("file:/repo/b.ts"),
+			{
+				key: "Delete",
+			},
+		);
+		const closedOne = tabs();
+		fireEvent.click(within(box("file:/repo/src/a.ts")).getByLabelText("Close a.ts"));
+
+		expect(
+			{
+				opened,
+				tablists,
+				icon: icon?.style.width,
+				hints,
+				tooltip,
+				activated,
+				kept,
+				moved,
+				menu,
+				behind,
+				walked,
+				behindPanels,
+				revealedPanels,
+				closedOne,
+				closedLast: tabs(),
+			},
+		).toStrictEqual(
+			{
+				opened: [
+					["file:/repo/src/a.ts", "true", "a.ts"],
+					["file:/repo/b.ts", "false", "b.ts, preview"],
+					["links", "false", "Links"],
+				],
+				tablists: ["Side panel tabs"],
+				icon: "20px",
+				hints: [
+					"Press Delete or Backspace to close the tab.",
+					"Press Control+Shift+Left Arrow or Right Arrow to move the tab.",
+				],
+				tooltip: "a.ts src",
+				activated: [
+					["file:/repo/src/a.ts", "false", "a.ts"],
+					["file:/repo/b.ts", "true", "b.ts, preview"],
+					["links", "false", "Links"],
+				],
+				kept: [
+					["file:/repo/src/a.ts", "false", "a.ts"],
+					["file:/repo/b.ts", "true", "b.ts"],
+					["links", "false", "Links"],
+				],
+				moved: [
+					["file:/repo/b.ts", "true", "b.ts"],
+					["file:/repo/src/a.ts", "false", "a.ts"],
+					["links", "false", "Links"],
+				],
+				menu: ["Attach as context", "Copy", "Reveal in file tree", "Close file"],
+				behind: [
+					["file:/repo/b.ts", "false", "b.ts"],
+					["file:/repo/src/a.ts", "false", "a.ts"],
+					["links", "true", "Links"],
+				],
+				behindPanels: ["Links"],
+				revealedPanels: ["Files"],
+				walked: [
+					["file:/repo/b.ts", "true", "b.ts"],
+					["file:/repo/src/a.ts", "false", "a.ts"],
+					["links", "false", "Links"],
+				],
+				closedOne: [
+					["file:/repo/src/a.ts", "true", "a.ts"],
+					["links", "false", "Links"],
+				],
+				closedLast: [
+					["files", "true", "Files"],
+					["links", "false", "Links"],
+				],
+			},
+		);
+	});
+
 	it("reveals an inactive tab's hover-only close button on touch", () =>
 	{
 		render(

@@ -1,23 +1,37 @@
-import {type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState} from "react";
+import
+{
+	type ComponentProps,
+	type KeyboardEvent,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {X} from "lucide-react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
-import {type PaneKind, PaneKindSchema} from "../lib/pane-layout";
+import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../lib/native-context-menu";
+import type {PaneKind} from "../lib/pane-layout";
 import type {ShortcutId} from "../lib/shortcuts/registry";
-import {overflowWindow, type SidePanelTabs} from "../lib/side-panel-tabs";
+import {flattenStrip, overflowWindow, paneOfStripId, shownStripId, type SidePanelTabs} from "../lib/side-panel-tabs";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {usePaneHost, useSidePanel} from "./panes/pane-host-context";
+import {PanePagesContext, type PanePagesApi, type PublishedPages} from "./panes/pane-pages-context";
 import {UnderTabStripContext} from "./panes/under-tab-strip-context";
 import {SessionRailToggle} from "./session-rail/session-rail-slot";
 import {sidePanelItems, type SidePanelFacts, SidePanelFactsSchema, type SidePanelItem} from "./side-panel-items";
 import {TITLEBAR_ICON_BUTTON_CLASS} from "./titlebar-classes";
 import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
-import {Menu, MenuContent, MenuItem, MenuTrigger} from "./ui/menu";
+import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuTrigger} from "./ui/menu";
 import {Separator} from "./ui/separator";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
@@ -182,6 +196,11 @@ const TAB_CLASS =
 
 const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
 
+const MOVE_HINT = "Press Control+Shift+Left Arrow or Right Arrow to move the tab.";
+
+/** The pages the side panel's paged panes publish now, by pane. */
+type StripPages = Partial<Record<PaneKind, PublishedPages>>;
+
 /** Upstream vtb's overflow trigger: an icon-only CaretDown labelled and tooltipped "More tabs". */
 const MORE_TABS_LABEL = "More tabs";
 
@@ -192,9 +211,9 @@ const MORE_TABS_LABEL = "More tabs";
  */
 interface StripLayout
 {
-	hidden: readonly PaneKind[];
+	hidden: readonly string[];
 	stretch: ReadonlyMap<
-		PaneKind,
+		string,
 		{
 			px: number;
 			minWidth: number;
@@ -228,20 +247,20 @@ function sameLayout(a: StripLayout, b: StripLayout): boolean
  * Upstream `q`'s measure: each tab's box from the list's start edge (the right edge in RTL, where the list scrolls
  * to negative offsets) without the stretch laid on it, then the overflow window, whose scroll lands on the list.
  */
-function measureStrip(list: HTMLElement, bar: HTMLElement | null, active: PaneKind): StripLayout
+function measureStrip(list: HTMLElement, bar: HTMLElement | null, active: string): StripLayout
 {
 	const rtl = getComputedStyle(list).direction === "rtl";
 	let laid = 0;
 	const spans = [...list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]")].flatMap((box) =>
 	{
-		const id = PaneKindSchema.safeParse(box.dataset["vtbId"]);
-		if (!id.success) return [];
+		const id = box.dataset["vtbId"];
+		if (id === undefined) return [];
 		const own = Number(box.dataset["vtbStretch"]) || 0;
 		const start = (rtl ? list.clientWidth - box.offsetLeft - box.offsetWidth : box.offsetLeft) - laid;
 		laid += own;
 		return [
 			{
-				id: id.data,
+				id,
 				start,
 				end: start + box.offsetWidth - own,
 				own,
@@ -309,9 +328,28 @@ const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => nu
 	End: (_index, count) => count - 1,
 };
 
+/** A strip tab's presentational box; with `menuItems`, a page's own right-click menu opens from it. */
+function StripTabBox({
+	menuItems,
+	...box
+}: ComponentProps<"div"> &
+{
+	menuItems: ReactNode;
+})
+{
+	if (menuItems === undefined) return <div {...box} />;
+	return (
+		<ContextMenu>
+			<ContextMenuTrigger {...box} />
+			<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>{menuItems}</MenuContent>
+		</ContextMenu>
+	);
+}
+
 /**
- * Upstream c3afa59a6's side panel strip: a tab per pane (none while the panel is empty), then the + button whose
- * menu (`vS`) lists the panes and Side chat not yet open ("Every view is open" at the cap).
+ * Upstream c3afa59a6's side panel strip: a tab per pane (none while the panel is empty), a paged pane's own tabs
+ * standing in for it, then the + button whose menu (`vS`) lists the panes and Side chat not yet open ("Every view is
+ * open" at the cap).
  * Each tab is upstream's vertical tab bar pill: a presentational `[data-vtb-id]` box holding the `role=tab` and an
  * X kept out of the tab order and the accessibility tree, so the tablist owns only tabs; Delete or Backspace
  * closes from the keyboard (the side chat strip's shape). The outer element is upstream's frame wrapper, marked
@@ -319,10 +357,12 @@ const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => nu
  */
 function SidePanelStrip({
 	panel,
+	pages,
 	facts,
 	actions,
 }: {
 	panel: SidePanelTabs;
+	pages: StripPages;
 	facts: SidePanelFacts;
 	actions: LauncherActions;
 })
@@ -340,10 +380,64 @@ function SidePanelStrip({
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
-	const strip = panel.tabs;
+	const strip = flattenStrip(panel.tabs, pages);
+	const shownId = shownStripId(panel.active, pages);
 	const stripKey = strip.join("\0");
-	const labelOf = (tab: PaneKind) => definitions.get(tab)?.title ?? tab;
-	const glyphOf = (tab: PaneKind) => icons.get(tab);
+	/** What a strip id shows and does: a pane's own tab, or a page of the pane that published it. */
+	const tabOf = (id: string) =>
+	{
+		const {pane, page} = paneOfStripId(id);
+		const paged = page === null ? undefined : pages[pane];
+		const pageTab = paged?.tabs.find((tab) => tab.id === page);
+		if (page === null || paged === undefined || pageTab === undefined)
+		{
+			const Glyph = icons.get(pane);
+			return {
+				label: definitions.get(pane)?.title ?? pane,
+				icon: Glyph === undefined ? undefined : <Glyph aria-hidden="true" className="size-4 shrink-0" />,
+				select: () =>
+				{
+					side.selectTab(pane);
+				},
+				close: () =>
+				{
+					side.closeTab(pane);
+				},
+				page: null,
+			};
+		}
+		const showPane = () =>
+		{
+			if (panel.active !== pane) side.selectTab(pane);
+		};
+		return {
+			label: pageTab.label,
+			icon: pageTab.icon,
+			select: () =>
+			{
+				showPane();
+				paged.activate(page);
+			},
+			close: () =>
+			{
+				paged.close(page);
+			},
+			page:
+			{
+				detail: pageTab.detail,
+				preview: pageTab.preview,
+				menuItems: paged.renderTabMenuItems(page, showPane),
+				move: (delta: -1 | 1) =>
+				{
+					paged.reorder(page, delta);
+				},
+				keep: () =>
+				{
+					paged.keep(page);
+				},
+			},
+		};
+	};
 	// Upstream's vtb overflow: the tabs past the strip's edge go invisible and into the More tabs menu, and the tabs
 	// left share the spare width up to the edge.
 	const [layout, setLayout] = useState<StripLayout>(NO_OVERFLOW);
@@ -355,7 +449,7 @@ function SidePanelStrip({
 		if (list === null) return undefined;
 		const measure = () =>
 		{
-			const next = measureStrip(list, stripRef.current, panel.active);
+			const next = measureStrip(list, stripRef.current, shownId);
 			setLayout((previous) => (sameLayout(previous, next) ? previous : next));
 		};
 		measure();
@@ -366,13 +460,15 @@ function SidePanelStrip({
 		{
 			observer?.disconnect();
 		};
-	}, [stripKey, panel.active, stretchKey, slack]);
+	}, [stripKey, shownId, stretchKey, slack]);
 	const overflowed = strip.filter((tab) => hidden.includes(tab));
-	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off).
+	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off),
+	// unless leaving a page with unsaved edits opened its confirm.
 	const focusShownTab = () =>
 	{
 		requestAnimationFrame(() =>
 		{
+			if (stripRef.current?.ownerDocument.querySelector("[role=alertdialog]") != null) return;
 			stripRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(
 				{
 					preventScroll: true,
@@ -381,28 +477,41 @@ function SidePanelStrip({
 		});
 	};
 	// Upstream's vertical tab bar keys: arrows, Home and End walk the tabs; Delete or Backspace closes the focused one.
+	// ⌃⇧←/→ moves a page along its pane's own order.
 	const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number) =>
 	{
+		const id = strip[index];
+		if (id === undefined) return;
+		const tab = tabOf(id);
+		if (
+			tab.page !== null &&
+			event.ctrlKey &&
+			event.shiftKey &&
+			(event.key === "ArrowLeft" || event.key === "ArrowRight")
+		)
+		{
+			event.preventDefault();
+			tab.page.move(event.key === "ArrowLeft" ? -1 : 1);
+			return;
+		}
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const target = TAB_KEY_STEPS[event.key]?.(index, strip.length);
-		const tab = strip[index];
-		if (tab === undefined) return;
 		if (target !== undefined)
 		{
 			event.preventDefault();
 			const next = strip[target];
-			if (next !== undefined) side.selectTab(next);
+			if (next !== undefined) tabOf(next).select();
 		}
 		else if (event.key === "Enter" || event.key === " ")
 		{
 			event.preventDefault();
-			side.selectTab(tab);
+			tab.select();
 		}
 		else if (event.key === "Delete" || event.key === "Backspace")
 		{
 			event.preventDefault();
 			if (event.repeat) return;
-			side.closeTab(tab);
+			tab.close();
 		}
 		else return;
 		focusShownTab();
@@ -420,18 +529,46 @@ function SidePanelStrip({
 					aria-label="Side panel tabs"
 					className={`relative flex min-w-0 items-center gap-1 overflow-hidden empty:hidden ${leadFitClass(strip.length)}`}
 				>
-					{strip.map((tab, index) =>
+					{strip.map((id, index) =>
 					{
-						const label = labelOf(tab);
-						const Glyph = glyphOf(tab);
-						const selected = panel.active === tab;
-						const tabHidden = hidden.includes(tab);
-						const share = stretch.get(tab);
-						return (
+						const tab = tabOf(id);
+						const {label, icon, page} = tab;
+						const selected = shownId === id;
+						const tabHidden = hidden.includes(id);
+						const share = stretch.get(id);
+						const tabElement = (
 							<div
-								key={tab}
+								role="tab"
+								tabIndex={selected ? 0 : -1}
+								aria-selected={selected}
+								aria-posinset={index + 1}
+								aria-setsize={strip.length}
+								aria-describedby={page === null ? hintId : `${hintId} ${hintId}-move`}
+								onClick={tab.select}
+								onDoubleClick={page?.keep}
+								onKeyDown={(event) =>
+								{
+									onTabKeyDown(event, index);
+								}}
+								className={`${TAB_CLASS} ${page?.preview === true ? "italic" : ""}`}
+							>
+								{icon !== undefined && (
+									<span data-vtb-lead="" className="flex shrink-0">
+										{icon}
+									</span>
+								)}
+								<span data-vtb-label="true" className="min-w-0 truncate">
+									{label}
+									{page?.preview === true && <span className="sr-only">, preview</span>}
+								</span>
+							</div>
+						);
+						return (
+							<StripTabBox
+								key={id}
+								menuItems={page?.menuItems}
 								role="presentation"
-								data-vtb-id={tab}
+								data-vtb-id={id}
 								data-selected={selected ? "true" : undefined}
 								data-vtb-hidden={tabHidden ? "" : undefined}
 								data-vtb-stretch={share?.px}
@@ -445,46 +582,29 @@ function SidePanelStrip({
 								}
 								className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
 							>
-								<div
-									role="tab"
-									tabIndex={selected ? 0 : -1}
-									aria-selected={selected}
-									aria-posinset={index + 1}
-									aria-setsize={strip.length}
-									aria-describedby={hintId}
-									onClick={() =>
-									{
-										side.selectTab(tab);
-									}}
-									onKeyDown={(event) =>
-									{
-										onTabKeyDown(event, index);
-									}}
-									className={TAB_CLASS}
-								>
-									{Glyph !== undefined && (
-										<span data-vtb-lead="" className="flex shrink-0">
-											<Glyph aria-hidden="true" className="size-4 shrink-0" />
-										</span>
-									)}
-									<span data-vtb-label="true" className="min-w-0 truncate">
-										{label}
-									</span>
-								</div>
+								{page === null ? (
+									tabElement
+								) : (
+									<Tooltip
+										content={label}
+										detail={page.detail}
+										side="bottom"
+										className="flex min-w-0 grow"
+									>
+										{tabElement}
+									</Tooltip>
+								)}
 								<button
 									type="button"
 									tabIndex={-1}
 									aria-hidden="true"
 									aria-label={`Close ${label}`}
-									onClick={() =>
-									{
-										side.closeTab(tab);
-									}}
+									onClick={tab.close}
 									className={PANE_HEADER_ICON_BUTTON_CLASS}
 								>
 									<X aria-hidden="true" className="size-3.5" />
 								</button>
-							</div>
+							</StripTabBox>
 						);
 					})}
 					{slack > 0 && (
@@ -508,29 +628,22 @@ function SidePanelStrip({
 								</MenuTrigger>
 							</Tooltip>
 							<MenuContent side="bottom" align="end">
-								{overflowed.map((tab) =>
+								{overflowed.map((id) =>
 								{
-									const Glyph = glyphOf(tab);
+									const tab = tabOf(id);
 									return (
 										<MenuItem
-											key={tab}
-											icon={
-												Glyph === undefined ? undefined : (
-													<Glyph aria-hidden="true" className="size-4" />
-												)
-											}
+											key={id}
+											icon={tab.icon}
 											aria-describedby={hintId}
-											onSelect={() =>
-											{
-												side.selectTab(tab);
-											}}
+											onSelect={tab.select}
 											onKeyDown={(event) =>
 											{
 												if (event.ctrlKey || event.metaKey || event.altKey) return;
 												if (event.key !== "Delete" && event.key !== "Backspace") return;
 												event.preventDefault();
 												event.stopPropagation();
-												if (!event.repeat) side.closeTab(tab);
+												if (!event.repeat) tab.close();
 											}}
 											trailing={
 												<span
@@ -539,7 +652,7 @@ function SidePanelStrip({
 													onClick={(event) =>
 													{
 														event.stopPropagation();
-														side.closeTab(tab);
+														tab.close();
 													}}
 													className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-fill-ghost-hover hover:text-primary"
 												>
@@ -547,7 +660,7 @@ function SidePanelStrip({
 												</span>
 											}
 										>
-											{labelOf(tab)}
+											{tab.label}
 										</MenuItem>
 									);
 								})}
@@ -557,6 +670,9 @@ function SidePanelStrip({
 				)}
 				<span id={hintId} className="sr-only">
 					{CLOSE_HINT}
+				</span>
+				<span id={`${hintId}-move`} hidden>
+					{MOVE_HINT}
 				</span>
 				<Menu>
 					<Tooltip content={addLabel} side="bottom">
@@ -604,26 +720,47 @@ function SidePanelStrip({
 }
 
 /**
- * The shown pane tab's body, framed the way the host frames a pane; a custom-header pane keeps its header without the
+ * A pane tab's body, framed the way the host frames a pane; a custom-header pane keeps its header without the
  * tile controls. It carries the pane's `data-pane-kind`, so focus inside it counts as focus in that pane (⌃` closes a
- * focused Terminal tab).
+ * focused Terminal tab). A pane that publishes pages keeps its body here, not displayed, behind another tab.
  */
-function SidePanelTabBody({kind, definition}: {kind: PaneKind; definition: PaneDefinition})
+function SidePanelTabBody({
+	kind,
+	definition,
+	shown,
+	register,
+}: {
+	kind: PaneKind;
+	definition: PaneDefinition;
+	shown: boolean;
+	register: PanePagesApi["register"];
+})
 {
+	const pagesApi = useMemo<PanePagesApi>(
+		() => (
+		{
+			register,
+			shown,
+		}),
+		[register, shown],
+	);
 	const body = (
-		<PaneCrashBoundary key={kind} resetKey={`${kind}:${definition.resetKey ?? ""}`}>
-			{definition.render(
-				{
-					moveHandle: null,
-					controls: null,
-				},
-			)}
-		</PaneCrashBoundary>
+		<PanePagesContext value={pagesApi}>
+			<PaneCrashBoundary resetKey={`${kind}:${definition.resetKey ?? ""}`}>
+				{definition.render(
+					{
+						moveHandle: null,
+						controls: null,
+					},
+				)}
+			</PaneCrashBoundary>
+		</PanePagesContext>
 	);
 	if (definition.header === "custom")
 		return (
 			<div
 				role="tabpanel"
+				hidden={!shown}
 				aria-label={definition.title}
 				data-pane-kind={kind}
 				className="flex min-h-0 flex-1 flex-col"
@@ -634,6 +771,7 @@ function SidePanelTabBody({kind, definition}: {kind: PaneKind; definition: PaneD
 	return (
 		<div
 			role="tabpanel"
+			hidden={!shown}
 			aria-label={definition.title}
 			data-pane-kind={kind}
 			data-pane-body
@@ -652,11 +790,26 @@ function SidePanelTabBody({kind, definition}: {kind: PaneKind; definition: PaneD
 	);
 }
 
-/** Upstream bcb2865eb1's side panel tile: the tab strip in the header row, then the shown tab. */
+/** Upstream bcb2865eb1's side panel tile: the tab strip in the header row, then the shown tab's pane. */
 function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: SidePanelFacts; actions: LauncherActions})
 {
 	const side = useSidePanel();
 	const definitions = usePaneDefinitions();
+	const [pages, setPages] = useState<StripPages>({});
+	const register = useCallback((kind: PaneKind, published: PublishedPages | null) =>
+	{
+		setPages((previous) =>
+		{
+			const {[kind]: _replaced, ...rest} = previous;
+			return published === null
+				? rest
+				:
+					{
+						...rest,
+						[kind]: published,
+					};
+		});
+	}, []);
 	const panel = side.panel;
 	if (panel === null) return null;
 	const active = panel.active === "launcher" ? undefined : definitions.get(panel.active);
@@ -664,7 +817,7 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 		<>
 			<PaneHeaderRow
 				label="Side panel"
-				title={<SidePanelStrip panel={panel} facts={facts} actions={actions} />}
+				title={<SidePanelStrip panel={panel} pages={pages} facts={facts} actions={actions} />}
 				actions={
 					<>
 						{active?.headerActions}
@@ -681,11 +834,23 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 					</div>
 				</div>
 			) : (
-				active !== undefined && (
-					<UnderTabStripContext value={true}>
-						<SidePanelTabBody kind={panel.active} definition={active} />
-					</UnderTabStripContext>
-				)
+				<UnderTabStripContext value={true}>
+					{panel.tabs.map((kind) =>
+					{
+						const definition = definitions.get(kind);
+						const shown = kind === panel.active;
+						if (definition === undefined || !(shown || definition.publishesPages === true)) return null;
+						return (
+							<SidePanelTabBody
+								key={kind}
+								kind={kind}
+								definition={definition}
+								shown={shown}
+								register={register}
+							/>
+						);
+					})}
+				</UnderTabStripContext>
 			)}
 		</>
 	);

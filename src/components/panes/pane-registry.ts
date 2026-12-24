@@ -30,6 +30,11 @@ export interface PaneDefinition
 	 * scroller there), so the host renders it straight into the pane body instead of inside the shared scroller.
 	 */
 	ownsScroll?: true;
+	/**
+	 * The pane publishes its own tabs to the side panel's strip through `PanePagesContext`, so its body stays mounted,
+	 * hidden, while another side panel tab is shown.
+	 */
+	publishesPages?: true;
 	render: (chrome: PaneChrome) => ReactNode;
 }
 

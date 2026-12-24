@@ -96,6 +96,7 @@ export function PaneHeaderRow({
 }: {
 	/** The pane's name; the toolbar is labelled "<label> controls". */
 	label: string;
+	/** Row 1's lead; undefined drops row 1, for a two-row pane whose row 1 is the side panel's strip. */
 	title: ReactNode;
 	/** The pane's own actions; in row 2 when there is a `secondRowLead`. */
 	actions: ReactNode;
@@ -114,36 +115,38 @@ export function PaneHeaderRow({
 	const underTabStrip = useContext(UnderTabStripContext);
 	return (
 		<>
-			<div
-				ref={rowRef}
-				data-pane-corner-row=""
-				{...(topLeft
-					?
-						{
-							"data-top-left": "true",
+			{title !== undefined && (
+				<div
+					ref={rowRef}
+					data-pane-corner-row=""
+					{...(topLeft
+						?
+							{
+								"data-top-left": "true",
+							}
+						: {})}
+					{...(topRight
+						?
+							{
+								"data-top-right": "true",
+							}
+						: {})}
+					{...rowAttributes}
+					className="relative shrink-0"
+				>
+					<PaneToolbar
+						label={label}
+						lead={<div className="z-[1] flex min-w-0 flex-1 items-center draggable-none">{title}</div>}
+						actions={
+							<>
+								{!twoRows && actions}
+								{controls}
+							</>
 						}
-					: {})}
-				{...(topRight
-					?
-						{
-							"data-top-right": "true",
-						}
-					: {})}
-				{...rowAttributes}
-				className="relative shrink-0"
-			>
-				<PaneToolbar
-					label={label}
-					lead={<div className="z-[1] flex min-w-0 flex-1 items-center draggable-none">{title}</div>}
-					actions={
-						<>
-							{!twoRows && actions}
-							{controls}
-						</>
-					}
-				/>
-				{moveHandle}
-			</div>
+					/>
+					{moveHandle}
+				</div>
+			)}
 			{twoRows && (
 				<div role="presentation" className={PANE_SECOND_ROW_CLASS}>
 					<PaneToolbar

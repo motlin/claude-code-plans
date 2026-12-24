@@ -12,6 +12,19 @@ export function mentionPath(path: string, cwd: string | undefined): string
 	return relativeToCwd(path, cwd) ?? path;
 }
 
+/** A path's last segment. */
+export function fileBaseName(path: string): string
+{
+	return path.slice(path.lastIndexOf("/") + 1) || path;
+}
+
+/** A file's folder as its tab's tooltip shows it: relative inside the working directory, empty at its root. */
+export function shownFolder(path: string, cwd: string | undefined): string
+{
+	const shown = mentionPath(path, cwd);
+	return shown.slice(0, Math.max(0, shown.lastIndexOf("/")));
+}
+
 /** The absolute path a mention points at, without a folder's trailing slash; null for a relative one with no cwd. */
 export function absoluteMentionPath(path: string, cwd: string | undefined): string | null
 {

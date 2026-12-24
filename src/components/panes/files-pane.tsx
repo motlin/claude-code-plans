@@ -6,8 +6,11 @@ import
 	type Ref,
 	type RefObject,
 	useCallback,
+	useContext,
 	useEffect,
 	useEffectEvent,
+	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -40,6 +43,9 @@ import {FileTypeIconSetContext, useActiveFileTypeIconSet} from "../file-type-ico
 import type {ContentMatchOpenOptions} from "../files/content-search-results";
 import {FileView} from "../files/file-view";
 import {FileTabsStrip} from "../files/file-tabs-strip";
+import {TabMenuItems} from "../files/file-context-menu";
+import {fileBaseName, shownFolder} from "../files/mention-path";
+import {FileTypeIcon} from "../file-type-icon";
 import {FileColumnPositionSubmenu} from "../files/file-column-position-menu";
 import {useFileColumnOnRight} from "../files/file-column-side";
 import {FilesTree, FilesTreeColumn} from "../files/files-tree";
@@ -66,6 +72,7 @@ import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {PaneHeaderRow, PaneNameTitle} from "./pane-header-row";
 import {consumePendingFilterFocus} from "./files-filter-focus";
 import {usePaneHost} from "./pane-host-context";
+import {PanePagesContext, type PublishedPages} from "./pane-pages-context";
 import type {PaneChrome} from "./pane-registry";
 import {filesEmptyState} from "./files-empty-state";
 import
@@ -542,6 +549,137 @@ function useEditGuard(
 	};
 }
 
+/**
+ * Publishes the open files to the side panel's strip while the pane is one of its tabs (upstream's `qc` pages object,
+ * c87036da5). The menu reads its handlers when used, so only a change to the tabs themselves publishes again.
+ */
+function usePublishFileTabs({
+	fileTabs,
+	dispatch,
+	cwd,
+	onAttachContext,
+	onRevealInTree,
+}: {
+	fileTabs: FileTabsState;
+	dispatch: (action: FileTabsAction) => void;
+	cwd: string | undefined;
+	onAttachContext: AttachContextHandler | undefined;
+	onRevealInTree: (path: string) => void;
+}): void
+{
+	const register = useContext(PanePagesContext)?.register;
+	const iconSet = useActiveFileTypeIconSet();
+	const latest = useRef(
+		{
+			onAttachContext,
+			onRevealInTree,
+		},
+	);
+	useLayoutEffect(() =>
+	{
+		latest.current =
+		{
+			onAttachContext,
+			onRevealInTree,
+		};
+	});
+	const attaches = onAttachContext !== undefined;
+	const pages = useMemo<PublishedPages | null>(
+		() =>
+			fileTabs.tabs.length === 0
+				? null
+				:
+					{
+						tabs: fileTabs.tabs.map((tab) =>
+						{
+							const label = fileBaseName(tab.path);
+							const folder = shownFolder(tab.path, cwd);
+							return {
+								id: tab.path,
+								label,
+								icon: (
+									<FileTypeIconSetContext value={iconSet}>
+										<FileTypeIcon fileName={label} size="md" className="text-primary" />
+									</FileTypeIconSetContext>
+								),
+								detail: folder === "" ? undefined : folder,
+								preview: tab.preview,
+							};
+						}),
+						activeId: fileTabs.active,
+						showPaneTab: false,
+						activate: (path) =>
+						{
+							dispatch(
+								{
+									type: "reveal",
+									path,
+								},
+							);
+						},
+						close: (path) =>
+						{
+							dispatch(
+								{
+									type: "close",
+									path,
+								},
+							);
+						},
+						reorder: (path, delta) =>
+						{
+							dispatch(
+								{
+									type: "move",
+									path,
+									delta,
+								},
+							);
+						},
+						keep: (path) =>
+						{
+							dispatch(
+								{
+									type: "pin",
+									path,
+								},
+							);
+						},
+						renderTabMenuItems: (path, show) => (
+							<TabMenuItems
+								path={path}
+								preview={fileTabs.tabs.some((tab) => tab.path === path && tab.preview)}
+								cwd={cwd}
+								onAttachContext={
+									attaches ? (attachment) => latest.current.onAttachContext?.(attachment) : undefined
+								}
+								onRevealInTree={(target) =>
+								{
+									show();
+									latest.current.onRevealInTree(target);
+								}}
+								dispatch={(action) =>
+								{
+									// Find in file reveals the tab first.
+									if (action.type === "reveal") show();
+									dispatch(action);
+								}}
+							/>
+						),
+					},
+		[fileTabs, dispatch, cwd, iconSet, attaches],
+	);
+	useLayoutEffect(() =>
+	{
+		if (register === undefined) return undefined;
+		register("files", pages);
+		return () =>
+		{
+			register("files", null);
+		};
+	}, [register, pages]);
+}
+
 function absoluteFromCwd(cwd: string, relPath: string): string
 {
 	return `${cwd.replace(/\/+$/, "")}/${relPath}`;
@@ -571,7 +709,8 @@ interface FilesPaneViewProps
 }
 
 /**
- * The Files pane surface, header included: row 1 "Files" (or the tab strip) · Expand · Close · Move,
+ * The Files pane surface, header included: row 1 "Files" (or the tab strip) · Expand · Close · Move, which the side
+ * panel's strip replaces,
  * row 2 the breadcrumb lead · Go to file or search · Show file tree · Files settings, over the
  * tree column (the workspace tree) and the viewer column.
  */
@@ -647,6 +786,8 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	const treePressed = fileShown ? canFit && treeOn : !hiddenEmpty;
 	const [treeToggleButton, setTreeToggleButton] = useState<HTMLButtonElement | null>(null);
 	const phone = usePhoneSheet();
+	// Null in the pane's own tile; in the side panel the strip shows the file tabs and stands in for row 1.
+	const panePages = useContext(PanePagesContext);
 	const coachMark = useCoachMarkSeen(FILES_TREE_COACH_MARK_KEY);
 	// Upstream's wk: a file open in a fitting pane with the tree hidden, off a phone and outside the PDF/Office viewers.
 	const coachMarkOpen =
@@ -654,6 +795,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		canFit &&
 		!treeOn &&
 		!phone &&
+		panePages?.shown !== false &&
 		!COACH_MARK_HIDDEN_PATH.test(openPath) &&
 		!coachMark.hidden &&
 		treeToggleButton !== null;
@@ -893,6 +1035,16 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		setFocusRequest((request) => request + 1);
 	}
 
+	usePublishFileTabs(
+		{
+			fileTabs,
+			dispatch: dispatchFileTabs,
+			cwd,
+			onAttachContext: attachToChat,
+			onRevealInTree: revealInTree,
+		},
+	);
+
 	return (
 		<FileTypeIconSetContext value={iconSet}>
 			<PaneHeaderRow
@@ -902,19 +1054,21 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 					"data-files-header": "",
 				}}
 				title={
-					<div className="relative flex min-w-0 flex-1 items-center gap-1">
-						{fileTabs.tabs.length === 0 ? (
-							<PaneNameTitle>Files</PaneNameTitle>
-						) : (
-							<FileTabsStrip
-								state={fileTabs}
-								dispatch={dispatchFileTabs}
-								cwd={cwd}
-								onAttachContext={attachToChat}
-								onRevealInTree={revealInTree}
-							/>
-						)}
-					</div>
+					panePages === null ? (
+						<div className="relative flex min-w-0 flex-1 items-center gap-1">
+							{fileTabs.tabs.length === 0 ? (
+								<PaneNameTitle>Files</PaneNameTitle>
+							) : (
+								<FileTabsStrip
+									state={fileTabs}
+									dispatch={dispatchFileTabs}
+									cwd={cwd}
+									onAttachContext={attachToChat}
+									onRevealInTree={revealInTree}
+								/>
+							)}
+						</div>
+					) : undefined
 				}
 				actions={
 					<>
