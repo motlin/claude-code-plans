@@ -716,7 +716,7 @@ interface FilesPaneViewProps
 /**
  * The Files pane surface, header included: row 1 "Files" (or the tab strip) · Expand · Close · Move, which the side
  * panel's strip replaces,
- * row 2 the breadcrumb lead · Go to file or search · Show file tree · Files settings, over the
+ * row 2 the open file's path · its buttons · Go to file or search · Show file tree · Files settings, over the
  * tree column (the workspace tree) and the viewer column.
  */
 export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRecordCount}: FilesPaneViewProps)
@@ -789,6 +789,9 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	const treeIsShown = fileShown ? treeFits : !hiddenEmpty;
 	const treeBesideFile = fileShown && treeOn;
 	const treePressed = fileShown ? canFit && treeOn : !hiddenEmpty;
+	// Row 2's targets for the open file's path and buttons, which FileView portals in.
+	const [breadcrumbSlot, setBreadcrumbSlot] = useState<HTMLSpanElement | null>(null);
+	const [fileButtonsSlot, setFileButtonsSlot] = useState<HTMLSpanElement | null>(null);
 	const [treeToggleButton, setTreeToggleButton] = useState<HTMLButtonElement | null>(null);
 	const phone = usePhoneSheet();
 	// Null in the pane's own tile; in the side panel the strip shows the file tabs and stands in for row 1.
@@ -1077,6 +1080,12 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 				}
 				actions={
 					<>
+						<span ref={setFileButtonsSlot} className="peer/file-buttons contents" />
+						<div
+							aria-hidden="true"
+							data-toolbar-separator=""
+							className="shrink-0 forced-colors:bg-[color:CanvasText] w-px bg-[color:var(--cds-border-line-muted,var(--cds-border))] h-4 self-auto mx-1 peer-empty/file-buttons:hidden"
+						/>
 						<Tooltip content="Go to file or search" shortcut={goToFileKeys.keys}>
 							<button
 								type="button"
@@ -1131,10 +1140,10 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 				}
 				controls={chrome.controls}
 				secondRowLead={
-					// Upstream portals the open file's breadcrumb here (files-pane-breadcrumb-row); local's breadcrumb still
-					// sits in the file view's subheader, so the target holds only the marker that draws row 2's line while the
-					// tree is shown beside the file area, with or without an open file.
+					// The open file's path is portaled in after the marker, which draws row 2's line while the tree is shown
+					// beside the file area, with or without an open file.
 					<span
+						ref={setBreadcrumbSlot}
 						data-files-breadcrumb=""
 						className="draggable-none flex min-w-0 items-center gap-1 self-stretch overflow-x-clip px-1.5 -mx-1.5 flex-1"
 					>
@@ -1216,6 +1225,11 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 								line={target?.line}
 								endLine={target?.endLine}
 								findQuery={target?.findQuery}
+								headerSlots={
+								{
+									lead: breadcrumbSlot,
+									actions: fileButtonsSlot,
+								}}
 								onOpenFile={(path) =>
 								{
 									openFile(

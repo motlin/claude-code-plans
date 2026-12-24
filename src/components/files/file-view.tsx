@@ -14,6 +14,7 @@ import
 	useRef,
 	useState,
 } from "react";
+import {createPortal} from "react-dom";
 
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {useHighlightedLines} from "../../hooks/use-shiki";
@@ -41,6 +42,8 @@ import {useCopyToClipboard} from "./use-copy-to-clipboard";
 import {type SourceEditorMenuActions, ViewerMenuItems} from "./file-context-menu";
 import {PanePagesContext} from "../panes/pane-pages-context";
 import {mentionPath} from "./mention-path";
+import {FileButtons} from "./file-buttons";
+import {PathBreadcrumb} from "./path-breadcrumb";
 import {FindBar} from "./find-in-file";
 import {clearFindHighlights, collectFindBlocks, paintFindHighlights} from "./find-highlights";
 import {useMarkdownEdit} from "./markdown-edit";
@@ -51,7 +54,7 @@ import type {FindHighlight, SourceEditorHandle} from "./source-editor";
 import {useSourceFileSave} from "./use-source-file-save";
 import {cdsButtonClass} from "../ui/cds-button";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
-import {BOX_ROOM_SCROLL_CLASS} from "../panes/pane-classes";
+import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 
 /**
  * Sibling `.md` links render under this prefix; a click handler resolves them
@@ -64,6 +67,13 @@ const VIEWER_HOST_STYLE: CSSProperties =
 {
 	contain: "size layout",
 };
+
+/** Where a host with its own header row draws the viewer's path and buttons; null until each element mounts. */
+export interface FileViewHeaderSlots
+{
+	lead: HTMLElement | null;
+	actions: HTMLElement | null;
+}
 
 export interface FileViewProps
 {
@@ -85,6 +95,8 @@ export interface FileViewProps
 	onEditStart?: (() => void) | undefined;
 	/** Whether the file has unsaved edits, for the pane's leave-tab guard. */
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
+	/** Without them (the full-page route) the viewer draws its own subheader. */
+	headerSlots?: FileViewHeaderSlots | undefined;
 }
 
 function displayPath(path: string, cwd: string | undefined): string
@@ -525,7 +537,8 @@ function useFindInFile({
 
 /**
  * The one file viewer, used by the Files pane and the full-page `/file/$`
- * route: a Copy path breadcrumb, rendered markdown with a View source toggle,
+ * route: the path and file buttons (in the host's header slots, or a subheader
+ * with a Copy path breadcrumb), rendered markdown with a View source toggle,
  * Shiki source with wrap and tab size from the Files ⋯ menu, images, and the
  * binary / too-large states.
  */
@@ -540,6 +553,7 @@ export function FileView({
 	onAttachContext,
 	onEditStart,
 	onDirtyChange,
+	headerSlots,
 }: FileViewProps)
 {
 	const {settings} = useSettings();
@@ -808,9 +822,74 @@ export function FileView({
 		);
 	};
 
-	const canToggleSource = markdown && file.data?.kind === "text" && !edit.editing;
+	const canToggleSource = markdown && content !== undefined;
 	// Upstream's manual mode (autosave off, or a lossy file): Cancel and Save replace the header buttons while dirty.
 	const manualDirty = editable && !sourceSave.autoSave && sourceSave.dirty;
+	// Nothing at all, not an empty wrapper, when there are no buttons: the pane's separator hides on `peer-empty`.
+	const buttons = (): ReactNode =>
+	{
+		if (manualDirty)
+		{
+			return (
+				<>
+					<button
+						type="button"
+						disabled={sourceSave.saving}
+						onMouseDown={(event) =>
+						{
+							event.preventDefault();
+						}}
+						onClick={sourceSave.discard}
+						className={cdsButtonClass("ghost")}
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						disabled={sourceSave.saving || sourceSave.error !== null}
+						onMouseDown={(event) =>
+						{
+							event.preventDefault();
+						}}
+						onClick={sourceSave.save}
+						className={cdsButtonClass("secondary")}
+					>
+						Save
+					</button>
+				</>
+			);
+		}
+		if (edit.editing) return edit.toolbar;
+		if (!isImage && content === undefined) return null;
+		return (
+			<>
+				{edit.editButton}
+				{canToggleSource && (
+					<Tooltip content={showSource ? "Preview" : "View source"}>
+						<button
+							type="button"
+							aria-label={showSource ? "Preview" : "View source"}
+							onClick={() =>
+							{
+								setShowSource((shown) => !shown);
+							}}
+							className={PANE_HEADER_ICON_BUTTON_CLASS}
+						>
+							{showSource ? (
+								<Eye aria-hidden="true" className="size-4" />
+							) : (
+								<Code aria-hidden="true" className="size-4" />
+							)}
+						</button>
+					</Tooltip>
+				)}
+				<FileButtons
+					path={path}
+					copyText={content === undefined ? undefined : () => editorRef.current?.getValue() ?? content}
+				/>
+			</>
+		);
+	};
 	const showLossyNotice = lossy && sourceMode && !(sourceSave.dirty && sourceSave.error !== null);
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- catches the editor and find shortcuts bubbling up from the focused pane content
@@ -822,58 +901,21 @@ export function FileView({
 				find.handlePaneKeyDown(event);
 			}}
 		>
-			<div className="flex h-8 shrink-0 items-center gap-1 px-3">
-				<Breadcrumb path={displayPath(path, cwd)} />
-				{manualDirty && (
-					<>
-						<button
-							type="button"
-							disabled={sourceSave.saving}
-							onMouseDown={(event) =>
-							{
-								event.preventDefault();
-							}}
-							onClick={sourceSave.discard}
-							className={cdsButtonClass("ghost")}
-						>
-							Cancel
-						</button>
-						<button
-							type="button"
-							disabled={sourceSave.saving || sourceSave.error !== null}
-							onMouseDown={(event) =>
-							{
-								event.preventDefault();
-							}}
-							onClick={sourceSave.save}
-							className={cdsButtonClass("secondary")}
-						>
-							Save
-						</button>
-					</>
-				)}
-				{!manualDirty && edit.editButton}
-				{!manualDirty && edit.toolbar}
-				{!manualDirty && canToggleSource && (
-					<Tooltip content={showSource ? "Preview" : "View source"}>
-						<button
-							type="button"
-							aria-label={showSource ? "Preview" : "View source"}
-							onClick={() =>
-							{
-								setShowSource((shown) => !shown);
-							}}
-							className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary"
-						>
-							{showSource ? (
-								<Eye aria-hidden="true" className="size-4" />
-							) : (
-								<Code aria-hidden="true" className="size-4" />
-							)}
-						</button>
-					</Tooltip>
-				)}
-			</div>
+			{headerSlots === undefined ? (
+				<div className="flex h-8 shrink-0 items-center gap-1 px-3">
+					<Breadcrumb path={displayPath(path, cwd)} />
+					{buttons()}
+				</div>
+			) : (
+				<>
+					{headerSlots.lead !== null &&
+						createPortal(
+							<PathBreadcrumb path={path} shownPath={displayPath(path, cwd)} />,
+							headerSlots.lead,
+						)}
+					{headerSlots.actions !== null && createPortal(buttons(), headerSlots.actions)}
+				</>
+			)}
 			{showLossyNotice && (
 				<div role="status" className="shrink-0 bg-alpha-2 px-md py-1.25 text-body text-primary">
 					{sourceSave.autoSavePref

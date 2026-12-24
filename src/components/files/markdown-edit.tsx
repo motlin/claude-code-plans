@@ -6,6 +6,7 @@ import {FileSaveError, loadEditableMarkdown, saveEditableMarkdown} from "../../l
 import type {EditableMarkdownTarget} from "../../lib/file-edit";
 import {isMacPlatform} from "../../lib/shortcuts/match";
 import {detachedSaveMessage, retryEtag, type SaveError} from "../../lib/source-save";
+import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {useToast} from "../toast-context";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "../ui/cds-button-disabled";
 import {Tooltip} from "../ui/tooltip";
@@ -321,7 +322,7 @@ export function useMarkdownEdit({
 					type="button"
 					aria-label="Edit"
 					onClick={() => void start()}
-					className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary"
+					className={PANE_HEADER_ICON_BUTTON_CLASS}
 				>
 					<Pencil aria-hidden="true" className="size-4" />
 				</button>

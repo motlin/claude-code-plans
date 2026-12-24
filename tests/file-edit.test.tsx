@@ -19,6 +19,7 @@ import {ToastProvider} from "../src/components/toast";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "../src/components/ui/cds-button-disabled";
 import {decodeFilePath} from "../src/lib/api/file";
 import {EMPTY_EDIT_GUARD, editGuardReducer, editableMarkdownTarget, mtimeEtag} from "../src/lib/file-edit";
+import {writeClipboardText} from "../src/lib/clipboard";
 import type {FileTabsState} from "../src/lib/file-tabs";
 import type {SessionFiles} from "../src/lib/session-files";
 import {Route as PlanDetailRoute} from "../src/routes/api/plans.$filename";
@@ -47,6 +48,13 @@ vi.mock("../src/components/markdown-editor", () => (
 				onChange(event.target.value);
 			}}
 		/>
+	),
+}));
+
+vi.mock("../src/lib/clipboard", () => (
+{
+	writeClipboardText: vi.fn<typeof import("../src/lib/clipboard").writeClipboardText>(async () =>
+		Promise.resolve(true),
 	),
 }));
 
@@ -1506,7 +1514,7 @@ async function idle(ms: number): Promise<void>
 
 function headerButtons(): string[]
 {
-	return [...document.querySelectorAll(".h-8 button")].map(
+	return [...document.querySelectorAll(".h-8 :is(button, a[href])")].map(
 		(button) => button.getAttribute("aria-label") ?? button.textContent,
 	);
 }
@@ -1554,6 +1562,23 @@ describe("FileView source editing", () =>
 		});
 		typeInSource(view, "// two\n");
 		const whileTyping = headerButtons();
+		const copy = screen.getByRole(
+			"button",
+			{
+				name: "Copy file contents",
+			},
+		);
+		vi.mocked(writeClipboardText).mockClear();
+		await act(async () =>
+		{
+			fireEvent.click(copy);
+			await Promise.resolve();
+		});
+		const copiedDraft =
+		{
+			calls: vi.mocked(writeClipboardText).mock.calls,
+			check: copy.querySelector(".lucide-check") !== null,
+		};
 		act(() =>
 		{
 			vi.advanceTimersByTime(999);
@@ -1565,6 +1590,7 @@ describe("FileView source editing", () =>
 			{
 				readOnly: content.getAttribute("aria-readonly"),
 				whileTyping,
+				copiedDraft,
 				putsBeforeIdle,
 				puts,
 				editStarts: onEditStart.mock.calls.length,
@@ -1573,7 +1599,12 @@ describe("FileView source editing", () =>
 		).toStrictEqual(
 			{
 				readOnly: null,
-				whileTyping: [`Copy path ${SOURCE_PATH}`],
+				whileTyping: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
+				copiedDraft:
+				{
+					calls: [["export const a = 1;\n// one\n// two\n"]],
+					check: true,
+				},
 				putsBeforeIdle: 0,
 				puts: [
 					{
@@ -1609,7 +1640,12 @@ describe("FileView source editing", () =>
 			},
 		);
 		await screen.findByText("First draft.");
-		expect(headerButtons()).toStrictEqual([`Copy path ${PLAN_PATH}`, "View source"]);
+		expect(headerButtons()).toStrictEqual([
+			`Copy path ${PLAN_PATH}`,
+			"View source",
+			"Download file",
+			"Copy file contents",
+		]);
 	});
 
 	it("manual mode shows ghost Cancel and secondary Save only while dirty; Save keeps editor focus", async () =>
@@ -1667,7 +1703,7 @@ describe("FileView source editing", () =>
 			},
 		).toStrictEqual(
 			{
-				clean: [`Copy path ${SOURCE_PATH}`],
+				clean: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
 				dirtyButtons: [`Copy path ${SOURCE_PATH}`, "Cancel", "Save"],
 				classes:
 				{
@@ -1683,7 +1719,7 @@ describe("FileView source editing", () =>
 						body: "export const a = 1;\n// draft\n",
 					},
 				],
-				after: [`Copy path ${SOURCE_PATH}`],
+				after: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
 				dirty: [true, false],
 			},
 		);
@@ -1716,7 +1752,7 @@ describe("FileView source editing", () =>
 		).toStrictEqual(
 			{
 				text: "export const a = 1;\n",
-				buttons: [`Copy path ${SOURCE_PATH}`],
+				buttons: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
 				puts: [],
 			},
 		);

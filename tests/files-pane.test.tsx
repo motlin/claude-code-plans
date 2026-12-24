@@ -15,6 +15,7 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
+import {fileContentUrl} from "../src/lib/api/file";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {requestFileOpen} from "../src/lib/file-open-requests";
 import {saveFileTabs, saveSidePanelTabs} from "../src/lib/pane-layout";
@@ -85,6 +86,8 @@ const SESSION_FILES =
 		other: 0,
 	},
 } satisfies SessionFiles;
+
+const FILE_BUTTONS_SEAT = '[class~="peer/file-buttons"]';
 
 class FakeObserver
 {
@@ -367,7 +370,7 @@ describe("Files pane shortcut", () =>
 
 describe("Files pane header", () =>
 {
-	it("lists the header controls in upstream order", () =>
+	it("lists the header controls in upstream order", async () =>
 	{
 		registerFilesPane();
 		renderSession();
@@ -376,7 +379,9 @@ describe("Files pane header", () =>
 		const header = filesPane().querySelector("[data-files-header]");
 		const secondRow = filesPane().querySelector("[data-files-header] + [role=presentation]");
 		const labelsIn = (element: Element | null | undefined) =>
-			[...(element?.querySelectorAll("button") ?? [])].map((button) => button.getAttribute("aria-label"));
+			[...(element?.querySelectorAll("button, a[href]") ?? [])].map(
+				(control) => control.getAttribute("aria-label") ?? control.textContent,
+			);
 
 		render(
 			<SettingsProvider>
@@ -425,6 +430,10 @@ describe("Files pane header", () =>
 				rowOne: labelsIn(header),
 				title: header?.querySelector("[data-pane-title]")?.textContent,
 				rowTwo: labelsIn(secondRow),
+				seatNodes: secondRow?.querySelector(FILE_BUTTONS_SEAT)?.childNodes.length,
+				separator: secondRow
+					?.querySelector(`${FILE_BUTTONS_SEAT} + [data-toolbar-separator]`)
+					?.className.split(" "),
 				rowTwoToolbar: secondRow?.querySelector(":scope > [role=toolbar]")?.getAttribute("aria-label"),
 				lead: secondRow?.querySelector("[data-files-breadcrumb]")?.parentElement?.className,
 				leadUnderTabStrip: filesTab.querySelector("[data-files-breadcrumb]")?.parentElement?.className,
@@ -439,6 +448,17 @@ describe("Files pane header", () =>
 				rowOne: ["Expand", "Close", "Move Files"],
 				title: "Files",
 				rowTwo: ["Go to file or search", "Show file tree", "Files settings"],
+				seatNodes: 0,
+				separator: [
+					"shrink-0",
+					"forced-colors:bg-[color:CanvasText]",
+					"w-px",
+					"bg-[color:var(--cds-border-line-muted,var(--cds-border))]",
+					"h-4",
+					"self-auto",
+					"mx-1",
+					"peer-empty/file-buttons:hidden",
+				],
 				rowTwoToolbar: "Files controls",
 				lead: "flex min-w-0 flex-1 items-center ms-pad-md",
 				leadUnderTabStrip: "flex min-w-0 flex-1 items-center ms-2.25",
@@ -460,6 +480,144 @@ describe("Files pane header", () =>
 					"data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))]",
 					"has-data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))]",
 				],
+			},
+		);
+
+		cleanup();
+		unregister();
+		const path = "/repo/src/lib/a.ts";
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<typeof fetch>(async (input) =>
+				Promise.resolve(
+					input === fileContentUrl(path)
+						? Response.json(
+								{
+									content: "export const a = 1;",
+									path,
+								},
+							)
+						: Response.json(
+								{},
+								{
+									status: 404,
+								},
+							),
+				),
+			),
+		);
+		saveFileTabs(
+			"files-header",
+			{
+				tabs: [
+					{
+						path,
+						preview: false,
+					},
+				],
+				active: path,
+			},
+		);
+		unregister = registerPane(
+			"files",
+			{
+				title: "Files",
+				header: "custom",
+				render: (chrome) => (
+					<FilesPaneView
+						chrome={chrome}
+						sessionId="files-header"
+						cwd="/repo"
+						sessionFiles={SESSION_FILES}
+						unscannedRecordCount={0}
+					/>
+				),
+			},
+		);
+		render(
+			<QueryClientProvider
+				client={
+					new QueryClient(
+						{
+							defaultOptions:
+							{
+								queries:
+								{
+									retry: false,
+								},
+							},
+						},
+					)
+				}
+			>
+				<ToastProvider>
+					<SettingsProvider>
+						<TileHost
+							sessionId="files-header"
+							onExpandWithoutPane={() =>
+							{
+							}}
+						>
+							<FilesPaneShortcut />
+						</TileHost>
+					</SettingsProvider>
+				</ToastProvider>
+			</QueryClientProvider>,
+		);
+		press(CMD_SHIFT_F);
+		await within(filesPane()).findByRole(
+			"link",
+			{
+				name: "Download file",
+			},
+		);
+		const openRow = filesPane().querySelector("[data-files-header] + [role=presentation]");
+		const segments = [
+			...(openRow?.querySelectorAll(
+				"[data-files-breadcrumb] [data-file-breadcrumb] button[data-breadcrumb-segment]",
+			) ?? []),
+		];
+		const segmentClass =
+			"rounded-sm px-0.75 bg-transparent border-0 text-start cursor-default focus-visible:outline-hidden focus-visible:shadow-focus hover:bg-fill-ghost-hover aria-expanded:bg-fill-ghost-selected";
+
+		expect(
+			{
+				controls: labelsIn(openRow),
+				segments: segments.map((segment) => [
+					segment.textContent,
+					segment.getAttribute("aria-description"),
+					segment.className,
+				]),
+				path: openRow?.querySelector("[data-file-breadcrumb]")?.textContent,
+				// The rest of the pane keeps no second path or buttons of its own.
+				copyPath: filesPane().querySelector('button[aria-label^="Copy path"]'),
+				downloads: within(filesPane()).getAllByRole(
+					"link",
+					{
+						name: "Download file",
+					},
+				).length,
+			},
+		).toStrictEqual(
+			{
+				controls: [
+					"src",
+					"lib",
+					"a.ts",
+					"Download file",
+					"Copy file contents",
+					"Go to file or search",
+					"Show file tree",
+					"Files settings",
+				],
+				segments: [
+					["src", "/repo/src", `${segmentClass} shrink-0 text-secondary`],
+					["lib", "/repo/src/lib", `${segmentClass} shrink-0 text-secondary`],
+					["a.ts", path, `${segmentClass} flex shrink-0`],
+				],
+				path: "src/lib/a.ts",
+				copyPath: null,
+				downloads: 1,
 			},
 		);
 	});

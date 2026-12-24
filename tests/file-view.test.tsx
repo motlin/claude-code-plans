@@ -541,6 +541,46 @@ describe("breadcrumb", () =>
 	});
 });
 
+describe("header slots", () =>
+{
+	it("draws a path outside the cwd from its root, and nothing in the buttons slot for a missing file", async () =>
+	{
+		const lead = document.body.appendChild(document.createElement("span"));
+		const actions = document.body.appendChild(document.createElement("span"));
+		const {unmount} = renderView(
+			{
+				path: "/home/alice/missing.ts",
+				cwd: "/home/alice/project",
+				headerSlots:
+				{
+					lead,
+					actions,
+				},
+			},
+		);
+		await screen.findByText("Couldn’t find this file");
+
+		expect(
+			{
+				path: lead.querySelector("[data-file-breadcrumb]")?.textContent,
+				descriptions: [...lead.querySelectorAll("[data-breadcrumb-segment]")].map((segment) =>
+					segment.getAttribute("aria-description"),
+				),
+				buttons: actions.childNodes.length,
+			},
+		).toStrictEqual(
+			{
+				path: "/home/alice/missing.ts",
+				descriptions: ["/home", "/home/alice", "/home/alice/missing.ts"],
+				buttons: 0,
+			},
+		);
+		unmount();
+		lead.remove();
+		actions.remove();
+	});
+});
+
 describe("images", () =>
 {
 	it("streams images from the file API without fetching them as text", () =>
@@ -567,12 +607,28 @@ describe("images", () =>
 						name: "View source",
 					},
 				),
+				download: screen
+					.getByRole(
+						"link",
+						{
+							name: "Download file",
+						},
+					)
+					.getAttribute("href"),
+				copy: screen.queryByRole(
+					"button",
+					{
+						name: "Copy file contents",
+					},
+				),
 			},
 		).toStrictEqual(
 			{
 				src: `/api/file/${encodeFilePath("/home/alice/pictures/bg.png")}`,
 				requests: [],
 				toggle: null,
+				download: `/api/file/${encodeFilePath("/home/alice/pictures/bg.png")}?download=1`,
+				copy: null,
 			},
 		);
 	});

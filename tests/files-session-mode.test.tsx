@@ -837,6 +837,8 @@ describe("Opening a session file", () =>
 						"button",
 						{
 							name: "agent.ts",
+							// Not the breadcrumb's segment of the same name.
+							current: true,
 						},
 					)
 					.getAttribute("aria-current"),
