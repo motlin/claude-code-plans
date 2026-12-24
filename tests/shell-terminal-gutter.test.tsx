@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type {ITheme} from "ghostty-web";
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -33,6 +34,12 @@ const ghosttyState = vi.hoisted(() => (
 {
 	pending: false,
 	mode: "dark",
+	theme:
+	{
+		ready: true,
+		theme: null as ITheme | null,
+		fontSize: null as number | null,
+	},
 	scrollbarsDisposed: 0,
 	terminals: [] as Array<
 	{
@@ -43,18 +50,19 @@ const ghosttyState = vi.hoisted(() => (
 		options: object;
 		selection: string;
 		selectionListeners: Array<() => void>;
+		disposed: number;
 	}>,
 	sockets: [] as EventTarget[],
+	/** Frames sent, and `close` for a close, by any socket. */
+	socketCalls: [] as unknown[],
 }));
 
 vi.mock("../src/hooks/use-terminal-theme", () => (
 {
 	useTerminalTheme: () => (
 	{
-		ready: true,
+		...ghosttyState.theme,
 		mode: ghosttyState.mode,
-		theme: null,
-		fontSize: null,
 	}),
 }));
 
@@ -94,6 +102,7 @@ vi.mock("../src/components/load-ghostty", () => (
 						options: {},
 						selection: "",
 						selectionListeners: [],
+						disposed: 0,
 					};
 					buffer =
 					{
@@ -205,6 +214,7 @@ vi.mock("../src/components/load-ghostty", () => (
 					}
 					dispose()
 					{
+						this.record.disposed++;
 					}
 				},
 				FitAddon: class
@@ -240,9 +250,11 @@ class FakeWebSocket extends EventTarget
 	}
 	close()
 	{
+		ghosttyState.socketCalls.push("close");
 	}
-	send()
+	send(data: string)
 	{
+		ghosttyState.socketCalls.push(JSON.parse(data));
 	}
 }
 
@@ -260,9 +272,16 @@ beforeEach(() =>
 {
 	ghosttyState.pending = false;
 	ghosttyState.mode = "dark";
+	ghosttyState.theme =
+	{
+		ready: true,
+		theme: null,
+		fontSize: null,
+	};
 	ghosttyState.scrollbarsDisposed = 0;
 	ghosttyState.terminals = [];
 	ghosttyState.sockets = [];
+	ghosttyState.socketCalls = [];
 	vi.stubGlobal("WebSocket", FakeWebSocket);
 	vi.stubGlobal("ResizeObserver", FakeResizeObserver);
 });
@@ -553,6 +572,126 @@ describe("shell terminal prefs", () =>
 				changedWhileEnded: ["block", false, 1000],
 				reconnected: ["block", true, 1000],
 				unmounted: ["block", true, 1000],
+			},
+		);
+	});
+});
+
+describe("shell terminal theme", () =>
+{
+	it("swaps the theme and font size into the open terminal, keeping the shell and the old colours while the next theme loads", async () =>
+	{
+		const {container, rerender} = renderShell();
+		await flush();
+		act(() =>
+		{
+			ghosttyState.sockets[0]?.dispatchEvent(new Event("open"));
+		});
+		const snapshot = () => (
+		{
+			terminals: ghosttyState.terminals.map(({options, disposed}) => (
+			{
+				theme: Reflect.get(options, "theme"),
+				fontSize: Reflect.get(options, "fontSize"),
+				disposed,
+			})),
+			sockets: ghosttyState.sockets.length,
+			socketCalls: [...ghosttyState.socketCalls],
+			background: container.querySelector<HTMLElement>("[data-terminal]")?.parentElement?.style.backgroundColor,
+		});
+		const show = (theme: typeof ghosttyState.theme) =>
+		{
+			ghosttyState.theme = theme;
+			rerender(shell());
+			return snapshot();
+		};
+		const opened = snapshot();
+		const loading = show(
+			{
+				ready: false,
+				theme: null,
+				fontSize: 15,
+			},
+		);
+		const recoloured = show(
+			{
+				ready: true,
+				theme:
+				{
+					background: "#ffffff",
+					red: "#aa0000",
+				},
+				fontSize: null,
+			},
+		);
+		const resized = show(
+			{
+				...ghosttyState.theme,
+				fontSize: 15,
+			},
+		);
+		const resize =
+		{
+			type: "resize",
+			cols: 80,
+			rows: 24,
+		};
+		const before =
+		{
+			terminals: [
+				{
+					theme: APPEARANCE.theme,
+					fontSize: 13,
+					disposed: 0,
+				},
+			],
+			sockets: 1,
+			socketCalls: [resize],
+			background: "rgb(17, 19, 24)",
+		};
+		const swapped =
+		{
+			background: "#ffffff",
+			foreground: "#e6e6e6",
+			red: "#aa0000",
+		};
+		expect(
+			{
+				opened,
+				loading,
+				recoloured,
+				resized,
+			},
+		).toStrictEqual(
+			{
+				opened: before,
+				loading: before,
+				recoloured:
+				{
+					terminals: [
+						{
+							theme: swapped,
+							fontSize: 13,
+							disposed: 0,
+						},
+					],
+					sockets: 1,
+					socketCalls: [resize],
+					background: "rgb(255, 255, 255)",
+				},
+				resized:
+				{
+					terminals: [
+						{
+							theme: swapped,
+							fontSize: 15,
+							disposed: 0,
+						},
+					],
+					sockets: 1,
+					socketCalls: [resize, resize],
+					background: "rgb(255, 255, 255)",
+				},
 			},
 		);
 	});

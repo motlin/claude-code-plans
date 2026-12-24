@@ -258,7 +258,7 @@ function selectionBehind(theme: ContrastRenderer["theme"]): Rgb | undefined
  *
  * ghostty paints every selected glyph in `theme.selectionForeground`, while
  * xterm keeps each cell's colours unless the theme names a selection
- * foreground. So unless `namedSelectionForeground`, a selected cell's text
+ * foreground. So unless `namedSelectionForeground()`, a selected cell's text
  * colour (floored against the drawn selection) becomes the theme's
  * selection foreground for that one draw.
  *
@@ -271,7 +271,7 @@ function selectionBehind(theme: ContrastRenderer["theme"]): Rgb | undefined
 export function installMinimumContrast(
 	renderer: ContrastRenderer,
 	ratio: () => number,
-	namedSelectionForeground = false,
+	namedSelectionForeground: () => boolean = () => false,
 ): void
 {
 	installOpaqueSelectionFill(renderer);
@@ -293,7 +293,7 @@ export function installMinimumContrast(
 		const original = inverse ? bg : fg;
 		// Under inverse the bold colour fills the background, which ghostty draws in another pass.
 		const text = inverse || (cell.flags & BOLD) === 0 ? original : brightBold(renderer.palette, fg);
-		const selected = !namedSelectionForeground && renderer.isInSelection?.(x, y) === true;
+		const selected = !namedSelectionForeground() && renderer.isInSelection?.(x, y) === true;
 		const floor = ratio() / (cell.flags & FAINT ? 2 : 1);
 		const behind = selected
 			? selectionBehind(renderer.theme)
@@ -430,7 +430,7 @@ const CONTRAST_MORE = "(prefers-contrast: more)";
 export function installContrastFloor(
 	renderer: unknown,
 	redraw: () => void,
-	namedSelectionForeground = false,
+	namedSelectionForeground: () => boolean = () => false,
 ): () => void
 {
 	if (!isContrastRenderer(renderer)) return () => undefined;
@@ -446,8 +446,7 @@ export function installContrastFloor(
 /**
  * {@link installContrastFloor} on an opened terminal, redrawing every row on
  * a change by reassigning the theme, as upstream does. Selected text keeps
- * its colours unless the terminal was built with a theme that names a
- * selection foreground.
+ * its colours unless the current theme names a selection foreground.
  */
 export function installTerminalContrast(terminal: Terminal): () => void
 {
@@ -460,6 +459,6 @@ export function installTerminalContrast(terminal: Terminal): () => void
 				...terminal.options.theme,
 			};
 		},
-		terminal.options.theme.selectionForeground !== undefined,
+		() => terminal.options.theme.selectionForeground !== undefined,
 	);
 }

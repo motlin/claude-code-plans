@@ -933,7 +933,11 @@ describe("installMinimumContrast bold and selection colours", () =>
 	it("leaves selected text to the theme's selection foreground when the theme names one", () =>
 	{
 		const {renderer, drawn} = fakeRenderer(true);
-		installMinimumContrast(renderer, () => 1, true);
+		installMinimumContrast(
+			renderer,
+			() => 1,
+			() => true,
+		);
 		renderer.renderCellText(cell(RED), 0, 0);
 		expect(drawn).toStrictEqual([
 			{
@@ -1021,7 +1025,7 @@ describe("installContrastFloor", () =>
 		expect(contrast.listeners.size).toBe(0);
 	});
 
-	it("passes a theme-named selection foreground through, so selected text follows the theme", () =>
+	it("passes a selection foreground through once the theme names one, so selected text follows the theme", () =>
 	{
 		stubContrastMore(false);
 		const drawn: string[] = [];
@@ -1038,23 +1042,16 @@ describe("installContrastFloor", () =>
 				drawn.push(renderer.theme.selectionForeground);
 			},
 		};
-		const keeps =
-		{
-			...renderer,
-			theme:
-			{
-				...renderer.theme,
-			},
-			renderCellText(_c: ContrastCell)
-			{
-				drawn.push(keeps.theme.selectionForeground);
-			},
-		};
-		installContrastFloor(renderer, () => undefined, true);
-		installContrastFloor(keeps, () => undefined);
+		let named = false;
+		installContrastFloor(
+			renderer,
+			() => undefined,
+			() => named,
+		);
 		renderer.renderCellText(cell([0xaa, 0, 0]));
-		keeps.renderCellText(cell([0xaa, 0, 0]));
-		expect(drawn).toStrictEqual(["#1e1e1e", "rgb(170, 0, 0)"]);
+		named = true;
+		renderer.renderCellText(cell([0xaa, 0, 0]));
+		expect(drawn).toStrictEqual(["rgb(170, 0, 0)", "#1e1e1e"]);
 	});
 
 	it("leaves a renderer without a text pass alone", () =>

@@ -8,7 +8,7 @@ import
 	type ShellClientFrame,
 } from "../lib/herdr/terminal-protocol";
 import {useTerminalFindBar} from "../hooks/use-terminal-find-bar";
-import {useTerminalTheme} from "../hooks/use-terminal-theme";
+import {type TerminalThemeState, useTerminalTheme} from "../hooks/use-terminal-theme";
 import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
@@ -113,12 +113,18 @@ export function ShellTerminal({
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId);
 	const searchable = lifecycle.phase === "live" || lifecycle.phase === "reconnecting" || lifecycle.phase === "exited";
 	const {find, findBar} = useTerminalFindBar(searchable && !hidden ? (commandMarks?.terminal ?? null) : null);
-	const {ready: themeReady, mode, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
+	const terminalTheme = useTerminalTheme();
+	const {ready: themeReady, mode, theme: codeTheme, fontSize: codeFontSize} = terminalTheme;
+	/** The last theme that finished loading, which stays on while the next one loads. */
+	const themeRef = useRef<TerminalThemeState | null>(null);
+	if (themeReady) themeRef.current = terminalTheme;
+	const themeLoaded = themeRef.current !== null;
+	const applyThemeRef = useRef<(() => void) | null>(null);
 
 	useEffect(() =>
 	{
 		const element = container.current;
-		if (!element || !themeReady) return undefined;
+		if (!element || !themeLoaded) return undefined;
 
 		let disposed = false;
 		let teardown: (() => void) | null = null;
@@ -146,8 +152,16 @@ export function ShellTerminal({
 		};
 		dispatchRef.current = dispatch;
 
-		const start = (ghostty: typeof import("ghostty-web"), ghosttyAppearance: GhosttyAppearance): (() => void) =>
+		const start = (ghostty: typeof import("ghostty-web"), loadedAppearance: GhosttyAppearance): (() => void) =>
 		{
+			const themed = (): GhosttyAppearance =>
+				applyTerminalTheme(
+					loadedAppearance,
+					themeRef.current?.theme ?? null,
+					themeRef.current?.fontSize ?? null,
+				);
+			const ghosttyAppearance = themed();
+			setAppearance(ghosttyAppearance);
 			const prefs = readTerminalPrefs();
 			const terminal = new ghostty.Terminal(
 				{
@@ -229,6 +243,18 @@ export function ShellTerminal({
 						rows: terminal.rows,
 					},
 				);
+			};
+
+			applyThemeRef.current = () =>
+			{
+				const next = themed();
+				terminal.options.theme = next.theme;
+				if (terminal.options.fontSize !== next.fontSize)
+				{
+					terminal.options.fontSize = next.fontSize;
+					sendSize();
+				}
+				setAppearance(next);
 			};
 
 			const connect = (): void =>
@@ -354,6 +380,7 @@ export function ShellTerminal({
 				stopped = true;
 				sendRef.current = null;
 				reconnectRef.current = null;
+				applyThemeRef.current = null;
 				terminalWrite = null;
 				applyCursor = null;
 				cursor.dispose();
@@ -377,14 +404,12 @@ export function ShellTerminal({
 			.then(({ghostty, appearance: loadedAppearance}) =>
 			{
 				if (disposed) return;
-				const ghosttyAppearance = applyTerminalTheme(loadedAppearance, codeTheme, codeFontSize);
-				setAppearance(ghosttyAppearance);
 				dispatch(
 					{
 						type: "loaded",
 					},
 				);
-				teardown = start(ghostty, ghosttyAppearance);
+				teardown = start(ghostty, loadedAppearance);
 			})
 			.catch(() =>
 			{
@@ -400,7 +425,13 @@ export function ShellTerminal({
 			disposed = true;
 			teardown?.();
 		};
-	}, [ptyKey, selectionActions, find, themeReady, codeTheme, codeFontSize]);
+	}, [ptyKey, selectionActions, find, themeLoaded]);
+
+	// Like upstream, a new theme or font size goes into the open terminal, which keeps its shell, scrollback and selection.
+	useEffect(() =>
+	{
+		if (themeReady) applyThemeRef.current?.();
+	}, [themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>
 	{
