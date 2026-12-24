@@ -4,15 +4,15 @@ import {blockEnd} from "./css-rule";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
-/** The body of the `@media query` block that holds sticky prompt rules, or null. */
-function media(query: string): string | null
+/** The body of the `@media query` block that mentions `rule`, or null. */
+function media(query: string, rule = ".epitaxy-sticky-prompt-"): string | null
 {
 	const heading = `\n@media ${query}\n{`;
 	for (let start = styles.indexOf(heading); start !== -1; start = styles.indexOf(heading, start + 1))
 	{
 		const open = styles.indexOf("{", start);
 		const body = styles.slice(open, blockEnd(styles, open) + 1);
-		if (body.includes(".epitaxy-sticky-prompt-")) return body;
+		if (body.includes(rule)) return body;
 	}
 	return null;
 }
@@ -125,5 +125,122 @@ describe("sticky prompt bubble CSS (upstream inline style c499e192a)", () =>
 			"outline-offset: -1px",
 			"outline: 1px solid CanvasText",
 		]);
+	});
+});
+
+describe("pinned prompt CSS (upstream inline styles c2f8fcbf8 and c6a70fa98)", () =>
+{
+	const solid = [
+		"--epitaxy-pinned-prompt-band: var(--epitaxy-pinned-prompt-surface)",
+		"--epitaxy-pinned-prompt-ground: none",
+		"--epitaxy-pinned-prompt-solid: initial",
+	];
+
+	it("frosts the band under the copy, and turns it solid when transparency is unwanted", () =>
+	{
+		expect(
+			{
+				root: declarations("[data-pinned-prompt]"),
+				ground: declarations("[data-pinned-prompt-ground]"),
+				fill: declarations("[data-pinned-prompt-fill]"),
+				osSolid: declarations(
+					"[data-pinned-prompt]",
+					media(
+						"(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)",
+						"[data-pinned-prompt]",
+					),
+					"\t",
+				),
+				rootSolid: declarations(
+					':is([data-cds-opaque-toolbars], [data-cds-contrast="more"], [data-engine-backdrop-on], [data-engine-glass])\n\t[data-pinned-prompt]',
+				),
+				fadeGround: declarations("[data-pinned-prompt] .page-fade-t-soft"),
+				fade: declarations("@utility page-fade-t-soft"),
+			},
+		).toStrictEqual(
+			{
+				root: [
+					"--epitaxy-pinned-prompt-surface: var(--epitaxy-transcript-surface, var(--color-surface-1))",
+					"--epitaxy-pinned-prompt-band: transparent",
+					"--epitaxy-pinned-prompt-ground: block",
+					"--epitaxy-pinned-prompt-solid: hidden",
+				],
+				ground: [
+					"-webkit-backdrop-filter: blur(8px)",
+					"backdrop-filter: blur(8px)",
+					"mask-image: linear-gradient(0deg, #0000, #0000000d 5px, #0000003b 10px, #0000009c 15px, #000 20px)",
+				],
+				fill: [
+					"background-color: var(--epitaxy-pinned-prompt-surface)",
+					"opacity: 0.7",
+					"will-change: opacity",
+					"mask-image: linear-gradient(0deg, #0000, #00000029 5px, #00000080 10px, #000000d6 15px, #000 20px)",
+				],
+				osSolid: solid,
+				rootSolid: solid,
+				fadeGround: ["--cds-ground: var(--epitaxy-pinned-prompt-surface)"],
+				fade: [
+					"background-image: linear-gradient(\n\t\tto bottom,\n\t\tvar(--cds-ground, var(--color-page)),\n\t\tcolor-mix(in srgb, var(--cds-ground, var(--color-page)) 84%, transparent) 25%,\n\t\tcolor-mix(in srgb, var(--cds-ground, var(--color-page)) 50%, transparent) 50%,\n\t\tcolor-mix(in srgb, var(--cds-ground, var(--color-page)) 16%, transparent) 75%,\n\t\ttransparent\n\t)",
+					"pointer-events: none",
+				],
+			},
+		);
+	});
+
+	it("lands articles below the copy while it has room, and hands its end to the feed but not to nested scrollers", () =>
+	{
+		const room = "[data-epitaxy-transcript-region] [data-pinned-prompt-room]";
+		const nested = ["", "-x", "-y"]
+			.flatMap((axis) => ["auto", "hidden", "scroll"].map((value) => `.overflow${axis}-${value}`))
+			.map((scroller) => `${room} ${scroller}`)
+			.join(",\n");
+		expect(
+			{
+				article: declarations(
+					'[data-epitaxy-transcript-region] [data-pinned-prompt-room]:not([data-pinned-prompt-room="0"]) [role="article"]',
+				),
+				end: declarations(room),
+				nestedEnd: declarations(nested),
+			},
+		).toStrictEqual(
+			{
+				article: ["scroll-margin-top: calc(3lh + 2 * var(--cds-pad-md) + 48px)"],
+				end: ["--epitaxy-pinned-prompt-end: var(--epitaxy-sticky-prompt-end, 0px)"],
+				nestedEnd: ["--epitaxy-pinned-prompt-end: 0px"],
+			},
+		);
+	});
+
+	it("paints the copy's parts from the band's properties, and fades a folded prompt's last line", () =>
+	{
+		const copy = `\n${readFileSync(new URL("../src/components/pinned-prompt.module.css", import.meta.url), "utf8")}`;
+		const part = (name: string) => declarations(`.${name}`, copy);
+		expect(
+			{
+				whileSolid: part("whileSolid"),
+				ground: part("ground"),
+				band: part("band"),
+				bubbleBacking: part("bubbleBacking"),
+				clip: part("clip"),
+				image: part("image"),
+				foldedWords: copy.includes(
+					'\n@media not (forced-colors: active)\n{\n\t.words[data-folded="true"]\n\t{\n\t\tmask-image: linear-gradient(#000 calc(100% - 1lh), #0000 calc(100% + 0.4lh));\n\t}\n}',
+				),
+				forcedFade: copy.includes(
+					"\n@media (forced-colors: active)\n{\n\t.fade\n\t{\n\t\tbackground: canvas;\n\t}\n}",
+				),
+			},
+		).toStrictEqual(
+			{
+				whileSolid: ["visibility: var(--epitaxy-pinned-prompt-solid)"],
+				ground: ["display: var(--epitaxy-pinned-prompt-ground)"],
+				band: ["background-color: var(--epitaxy-pinned-prompt-band)"],
+				bubbleBacking: ["background-color: var(--epitaxy-pinned-prompt-surface)"],
+				clip: ["clip-path: inset(0 calc(var(--spacing) * 3))"],
+				image: ["min-width: 2lh", "max-width: 6lh"],
+				foldedWords: true,
+				forcedFade: true,
+			},
+		);
 	});
 });

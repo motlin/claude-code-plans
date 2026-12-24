@@ -2340,6 +2340,20 @@ input.cds-input::-webkit-search-cancel-button
 	background-image: linear-gradient(var(--color-page), transparent);
 }
 
+/* Upstream `page-fade-t-soft` (c6a992d55, live 2026-11-21): the eased twin of page-fade-t, over the nearest `--cds-ground`. */
+@utility page-fade-t-soft
+{
+	background-image: linear-gradient(
+		to bottom,
+		var(--cds-ground, var(--color-page)),
+		color-mix(in srgb, var(--cds-ground, var(--color-page)) 84%, transparent) 25%,
+		color-mix(in srgb, var(--cds-ground, var(--color-page)) 50%, transparent) 50%,
+		color-mix(in srgb, var(--cds-ground, var(--color-page)) 16%, transparent) 75%,
+		transparent
+	);
+	pointer-events: none;
+}
+
 /* Upstream c6a992d55 page-header ground: under panels the sticky page header band is frosted (85% page colour + 12px
    backdrop blur) instead of an opaque bg-page slab, and falls back to opaque when transparency is unwanted or
    unsupported. `--cds-page-bg` (default surface-0) maps to the local `--color-page`. Upstream shares these rules with
@@ -7458,6 +7472,72 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 [data-reduce-motion="true"] .epitaxy-sticky-prompt-bubble
 {
 	animation: none;
+}
+
+/* Upstream's Focus view pinned prompt (c0b85942d, inline style c2f8fcbf8): the turn's prompt stays over the transcript's
+   top, on a frosted band whose last 20px fade out. Where transparency is unwanted the band is solid instead, with a
+   cover above it and a fade below. The copy's own parts are in src/components/pinned-prompt.module.css. */
+[data-pinned-prompt]
+{
+	--epitaxy-pinned-prompt-surface: var(--epitaxy-transcript-surface, var(--color-surface-1));
+	--epitaxy-pinned-prompt-band: transparent;
+	--epitaxy-pinned-prompt-ground: block;
+	--epitaxy-pinned-prompt-solid: hidden;
+}
+[data-pinned-prompt-ground]
+{
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+	mask-image: linear-gradient(0deg, #0000, #0000000d 5px, #0000003b 10px, #0000009c 15px, #000 20px);
+}
+[data-pinned-prompt-fill]
+{
+	background-color: var(--epitaxy-pinned-prompt-surface);
+	opacity: 0.7;
+	will-change: opacity;
+	mask-image: linear-gradient(0deg, #0000, #00000029 5px, #00000080 10px, #000000d6 15px, #000 20px);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)
+{
+	[data-pinned-prompt]
+	{
+		--epitaxy-pinned-prompt-band: var(--epitaxy-pinned-prompt-surface);
+		--epitaxy-pinned-prompt-ground: none;
+		--epitaxy-pinned-prompt-solid: initial;
+	}
+}
+:is([data-cds-opaque-toolbars], [data-cds-contrast="more"], [data-engine-backdrop-on], [data-engine-glass])
+	[data-pinned-prompt]
+{
+	--epitaxy-pinned-prompt-band: var(--epitaxy-pinned-prompt-surface);
+	--epitaxy-pinned-prompt-ground: none;
+	--epitaxy-pinned-prompt-solid: initial;
+}
+[data-pinned-prompt] .page-fade-t-soft
+{
+	--cds-ground: var(--epitaxy-pinned-prompt-surface);
+}
+/* While the copy has room, keyboard and find landings clear it. */
+[data-epitaxy-transcript-region] [data-pinned-prompt-room]:not([data-pinned-prompt-room="0"]) [role="article"]
+{
+	scroll-margin-top: calc(3lh + 2 * var(--cds-pad-md) + 48px);
+}
+[data-epitaxy-transcript-region] [data-pinned-prompt-room]
+{
+	--epitaxy-pinned-prompt-end: var(--epitaxy-sticky-prompt-end, 0px);
+}
+/* The copy covers only the transcript's own scroller, so content in a scroller nested inside it starts from 0. */
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-auto,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-hidden,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-scroll,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-x-auto,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-x-hidden,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-x-scroll,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-y-auto,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-y-hidden,
+[data-epitaxy-transcript-region] [data-pinned-prompt-room] .overflow-y-scroll
+{
+	--epitaxy-pinned-prompt-end: 0px;
 }
 
 /*
