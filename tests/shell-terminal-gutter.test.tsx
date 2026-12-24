@@ -32,6 +32,8 @@ const APPEARANCE: GhosttyAppearance =
 const ghosttyState = vi.hoisted(() => (
 {
 	pending: false,
+	mode: "dark",
+	scrollbarsDisposed: 0,
 	terminals: [] as Array<
 	{
 		scrollToLine: string[];
@@ -50,6 +52,7 @@ vi.mock("../src/hooks/use-terminal-theme", () => (
 	useTerminalTheme: () => (
 	{
 		ready: true,
+		mode: ghosttyState.mode,
 		theme: null,
 		fontSize: null,
 	}),
@@ -73,6 +76,13 @@ vi.mock("../src/components/load-ghostty", () => (
 					renderer =
 					{
 						charHeight: 17,
+					};
+					scrollbar =
+					{
+						dispose()
+						{
+							ghosttyState.scrollbarsDisposed++;
+						},
 					};
 					cursorY = 0;
 					record: (typeof ghosttyState.terminals)[number] =
@@ -159,6 +169,14 @@ vi.mock("../src/components/load-ghostty", () => (
 							},
 						};
 					}
+					onRender()
+					{
+						return {
+							dispose()
+							{
+							},
+						};
+					}
 					onScroll()
 					{
 						return {
@@ -191,6 +209,10 @@ vi.mock("../src/components/load-ghostty", () => (
 				},
 				FitAddon: class
 				{
+					proposeDimensions()
+					{
+						return undefined;
+					}
 					fit()
 					{
 					}
@@ -237,6 +259,8 @@ class FakeResizeObserver
 beforeEach(() =>
 {
 	ghosttyState.pending = false;
+	ghosttyState.mode = "dark";
+	ghosttyState.scrollbarsDisposed = 0;
 	ghosttyState.terminals = [];
 	ghosttyState.sockets = [];
 	vi.stubGlobal("WebSocket", FakeWebSocket);
@@ -302,25 +326,48 @@ function receive(frame: object): void
 
 describe("shell terminal gutter geometry", () =>
 {
-	it("pads the wrapper by pad-md above and below and puts the gutter on the left only, like upstream", () =>
+	it("pads the wrapper by pad-md above and below and puts the gutter on the left only, with a hidden scrollbar lane in the mode's colours in place of ghostty's, like upstream", async () =>
 	{
-		ghosttyState.pending = true;
-		const {container} = renderShell();
+		const {container, rerender, unmount} = renderShell();
+		await flush();
 		const surface = container.querySelector<HTMLElement>("[data-terminal]");
 		const wrapper = surface?.parentElement;
+		const sliderColours = () =>
+			["", "-hover", "-active"].map((state) =>
+				wrapper?.style.getPropertyValue(`--terminal-scrollbar-slider${state}`),
+			);
+		const dark = sliderColours();
+		ghosttyState.mode = "light";
+		rerender(shell());
+		const light = sliderColours();
+		const lanes = [...(surface?.children ?? [])].map((lane) => lane.outerHTML);
+		const {scrollbarsDisposed} = ghosttyState;
+		unmount();
 		expect(
 			{
 				gutter: wrapper?.style.getPropertyValue("--terminal-gutter"),
 				wrapperPadding: wrapper?.style.padding,
 				surfacePadding: surface?.style.cssText,
 				surfaceClasses: surface?.className.split(" "),
+				dark,
+				light,
+				lanes,
+				scrollbarsDisposed,
+				lanesAfterUnmount: surface?.childElementCount,
 			},
 		).toStrictEqual(
 			{
 				gutter: "var(--cds-pad-md)",
 				wrapperPadding: "var(--cds-pad-md) 0",
 				surfacePadding: "padding-left: var(--terminal-gutter);",
-				surfaceClasses: ["min-h-0", "flex-1", "overflow-hidden", "rounded-b-[inherit]"],
+				surfaceClasses: ["relative", "min-h-0", "flex-1", "overflow-hidden", "rounded-b-[inherit]"],
+				dark: ["rgba(255, 255, 255, 0.35)", "rgba(255, 255, 255, 0.5)", "rgba(255, 255, 255, 0.6)"],
+				light: ["rgba(11, 11, 11, 0.35)", "rgba(11, 11, 11, 0.5)", "rgba(11, 11, 11, 0.6)"],
+				lanes: [
+					'<div class="scrollbar vertical invisible fade" role="presentation" aria-hidden="true" style="position: absolute; width: 14px; right: 0px; top: 0px; height: 100%;"><div class="slider" style="top: 0px; height: 20px;"></div></div>',
+				],
+				scrollbarsDisposed: 1,
+				lanesAfterUnmount: 0,
 			},
 		);
 	});

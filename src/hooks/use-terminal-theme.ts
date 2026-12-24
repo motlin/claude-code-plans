@@ -5,17 +5,19 @@ import {useResolvedTheme} from "../components/theme-context";
 import {type CodeFontSize, type CodeThemeId, loadCodeTheme} from "../lib/code-themes";
 import {terminalBaseFromCodeTheme, terminalThemeFromCodeTheme} from "../lib/terminal-theme";
 
+type Mode = "light" | "dark";
+
 export interface TerminalThemeState
 {
 	/** False until the stored setting and, in code-theme mode, the theme module have loaded. */
 	ready: boolean;
+	/** The page's resolved light or dark mode, which the scrollbar's colours follow under any theme. */
+	mode: Mode;
 	/** The code theme's terminal colours, or null to keep the Ghostty config's. */
 	theme: ITheme | null;
 	/** Settings ▸ Code font size, which replaces the Ghostty font size; null keeps Ghostty's. */
 	fontSize: CodeFontSize | null;
 }
-
-type Mode = "light" | "dark";
 
 /** Upstream's `Ee` / `Te`: each mode's Claude theme, the base other themes merge over. */
 const CLAUDE_THEMES =
@@ -83,25 +85,29 @@ export function useTerminalTheme(): TerminalThemeState
 		if (!loaded)
 			return {
 				ready: false,
+				mode,
 				theme: null,
 				fontSize,
 			};
 		if (!followCodeTheme)
 			return {
 				ready: true,
+				mode,
 				theme: null,
 				fontSize,
 			};
 		if (loadedTheme?.id !== id)
 			return {
 				ready: false,
+				mode,
 				theme: null,
 				fontSize,
 			};
 		return {
 			ready: true,
+			mode,
 			theme: loadedTheme.theme,
 			fontSize,
 		};
-	}, [loaded, followCodeTheme, loadedTheme, id, fontSize]);
+	}, [loaded, followCodeTheme, loadedTheme, mode, id, fontSize]);
 }

@@ -7,6 +7,7 @@ import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
 import {installTerminalCursorBlink} from "../lib/terminal-cursor-blink";
+import {installTerminalFit} from "../lib/terminal-fit";
 import {followTerminalCursorPrefs, readTerminalPrefs, terminalCursorOptions} from "../lib/terminal-prefs";
 import {applyTerminalTheme} from "../lib/terminal-theme";
 import {TerminalPlaceholder} from "./terminal-placeholder";
@@ -114,6 +115,7 @@ export function HerdrTerminal({
 			);
 			const fitAddon = new ghostty.FitAddon();
 			terminal.loadAddon(fitAddon);
+			installTerminalFit(terminal, fitAddon);
 			terminal.open(element);
 			const removeContrast = installTerminalContrast(terminal);
 			const removeCursorBlink = installTerminalCursorBlink(terminal);

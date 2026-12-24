@@ -61,6 +61,7 @@ describe("useTerminalTheme", () =>
 			expect(result.current).toStrictEqual(
 				{
 					ready: true,
+					mode: "light",
 					theme: expected,
 					fontSize: null,
 				},
@@ -90,6 +91,7 @@ describe("useTerminalTheme", () =>
 			expect(result.current).toStrictEqual(
 				{
 					ready: true,
+					mode: "light",
 					theme: light,
 					fontSize: null,
 				},
@@ -106,6 +108,7 @@ describe("useTerminalTheme", () =>
 			expect(result.current).toStrictEqual(
 				{
 					ready: true,
+					mode: "dark",
 					theme: dark,
 					fontSize: null,
 				},
@@ -133,6 +136,7 @@ describe("useTerminalTheme", () =>
 			expect(result.current).toStrictEqual(
 				{
 					ready: true,
+					mode: "light",
 					theme: null,
 					fontSize: null,
 				},
@@ -161,6 +165,7 @@ describe("useTerminalTheme", () =>
 			expect(result.current).toStrictEqual(
 				{
 					ready: true,
+					mode: "light",
 					theme: null,
 					fontSize: 18,
 				},

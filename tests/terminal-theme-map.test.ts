@@ -3,6 +3,7 @@ import {claudeDark} from "../src/lib/claude-dark-theme";
 import {claudeLight} from "../src/lib/claude-light-theme";
 import {loadCodeTheme} from "../src/lib/code-themes";
 import type {GhosttyAppearance} from "../src/lib/server-fns";
+import {sliderMetrics, TERMINAL_SCROLLBAR_SLIDER} from "../src/lib/terminal-scrollbar";
 import
 {
 	applyTerminalTheme,
@@ -322,6 +323,75 @@ describe("terminalThemeFromCodeTheme", () =>
 	it("returns an empty theme when the code theme has no colours", () =>
 	{
 		expect(terminalThemeFromCodeTheme({})).toStrictEqual({});
+	});
+});
+
+describe("terminal scrollbar slider", () =>
+{
+	it("has upstream's colours for each mode, and xterm's size and position", () =>
+	{
+		const at = (viewportY: number, scrollback: number) =>
+			sliderMetrics(
+				{
+					viewportY,
+					scrollback,
+					rows: 24,
+					height: 392,
+				},
+			);
+		expect(
+			{
+				colours: TERMINAL_SCROLLBAR_SLIDER,
+				top: at(500, 500),
+				middle: at(125, 500),
+				bottom: at(0, 500),
+				proportional: at(0, 24),
+				noScrollback: at(0, 0),
+			},
+		).toStrictEqual(
+			{
+				colours:
+				{
+					light:
+					{
+						rest: "rgba(11, 11, 11, 0.35)",
+						hover: "rgba(11, 11, 11, 0.5)",
+						active: "rgba(11, 11, 11, 0.6)",
+					},
+					dark:
+					{
+						rest: "rgba(255, 255, 255, 0.35)",
+						hover: "rgba(255, 255, 255, 0.5)",
+						active: "rgba(255, 255, 255, 0.6)",
+					},
+				},
+				top:
+				{
+					top: 0,
+					height: 20,
+				},
+				middle:
+				{
+					top: 279,
+					height: 20,
+				},
+				bottom:
+				{
+					top: 372,
+					height: 20,
+				},
+				proportional:
+				{
+					top: 196,
+					height: 196,
+				},
+				noScrollback:
+				{
+					top: 0,
+					height: 392,
+				},
+			},
+		);
 	});
 });
 

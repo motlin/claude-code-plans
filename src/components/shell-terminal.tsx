@@ -20,6 +20,8 @@ import
 	subscribeTerminalPrefs,
 	terminalCursorOptions,
 } from "../lib/terminal-prefs";
+import {installTerminalFit} from "../lib/terminal-fit";
+import {installTerminalScrollbar, TERMINAL_SCROLLBAR_SLIDER} from "../lib/terminal-scrollbar";
 import {applyTerminalTheme} from "../lib/terminal-theme";
 import
 {
@@ -111,7 +113,7 @@ export function ShellTerminal({
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId);
 	const searchable = lifecycle.phase === "live" || lifecycle.phase === "reconnecting" || lifecycle.phase === "exited";
 	const {openFind, findBar} = useTerminalFindBar(searchable && !hidden ? (commandMarks?.terminal ?? null) : null);
-	const {ready: themeReady, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
+	const {ready: themeReady, mode, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
 
 	useEffect(() =>
 	{
@@ -159,7 +161,9 @@ export function ShellTerminal({
 			);
 			const fitAddon = new ghostty.FitAddon();
 			terminal.loadAddon(fitAddon);
+			installTerminalFit(terminal, fitAddon);
 			terminal.open(element);
+			const removeScrollbar = installTerminalScrollbar(terminal, element);
 			const removeContrast = installTerminalContrast(terminal);
 			const removeCursorBlink = installTerminalCursorBlink(terminal);
 			// Like upstream, an ended shell's cursor stops blinking.
@@ -364,6 +368,7 @@ export function ShellTerminal({
 				socket?.close(1000, "shell view closed");
 				removeCursorBlink();
 				removeContrast();
+				removeScrollbar();
 				terminal.dispose();
 			};
 		};
@@ -436,6 +441,7 @@ export function ShellTerminal({
 	};
 
 	const overlay = terminalOverlay(lifecycle);
+	const slider = TERMINAL_SCROLLBAR_SLIDER[mode];
 
 	return (
 		<div
@@ -444,6 +450,9 @@ export function ShellTerminal({
 			{
 				padding: `${SHELL_TERMINAL_GUTTER} 0`,
 				"--terminal-gutter": SHELL_TERMINAL_GUTTER,
+				"--terminal-scrollbar-slider": slider.rest,
+				"--terminal-scrollbar-slider-hover": slider.hover,
+				"--terminal-scrollbar-slider-active": slider.active,
 				...(appearance
 					?
 						{
@@ -455,7 +464,7 @@ export function ShellTerminal({
 			<div
 				ref={container}
 				data-terminal=""
-				className="min-h-0 flex-1 overflow-hidden rounded-b-[inherit]"
+				className="relative min-h-0 flex-1 overflow-hidden rounded-b-[inherit]"
 				style={
 				{
 					paddingLeft: "var(--terminal-gutter)",

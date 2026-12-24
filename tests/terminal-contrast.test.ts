@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {Ghostty, Terminal} from "ghostty-web";
+import {FitAddon, Ghostty, Terminal} from "ghostty-web";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {CodeThemeDarkSchema, CodeThemeLightSchema, loadCodeTheme} from "../src/lib/code-themes";
 import
@@ -16,6 +16,8 @@ import
 	type Rgb,
 } from "../src/lib/terminal-contrast";
 import {installTerminalCursorBlink} from "../src/lib/terminal-cursor-blink";
+import {installTerminalFit} from "../src/lib/terminal-fit";
+import {installTerminalScrollbar} from "../src/lib/terminal-scrollbar";
 import {terminalBaseFromCodeTheme, terminalThemeFromCodeTheme} from "../src/lib/terminal-theme";
 
 const CREAM: Rgb = [0xfa, 0xf9, 0xf5];
@@ -368,7 +370,7 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
-	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and draws its cursor at upstream's size and pace, in the app's style over the preference, while its row is on screen", async () =>
+	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and draws its cursor at upstream's size and pace, in the app's style over the preference, while its row is on screen, beside a DOM scrollbar in the 14px its fit leaves free", async () =>
 	{
 		const texts:
 		{
@@ -427,6 +429,24 @@ describe("installMinimumContrast", () =>
 			},
 		);
 		terminal.open(element);
+		Object.defineProperties(
+			element,
+			{
+				clientWidth:
+				{
+					value: 334,
+				},
+				clientHeight:
+				{
+					value: 100,
+				},
+			},
+		);
+		const fitAddon = new FitAddon();
+		terminal.loadAddon(fitAddon);
+		const ghosttyFit = fitAddon.proposeDimensions();
+		installTerminalFit(terminal, fitAddon);
+		const removeScrollbar = installTerminalScrollbar(terminal, element);
 		const removeContrast = installTerminalContrast(terminal);
 		const removeBlink = installTerminalCursorBlink(terminal);
 		terminal.write("\u001B[31mR");
@@ -496,6 +516,25 @@ describe("installMinimumContrast", () =>
 			terminal.scrollToLine(rows);
 			return drawCursor(6100);
 		});
+		const slider = element.querySelector<HTMLElement>(".scrollbar > .slider");
+		const sliderAt = [0, 1, 2].map((rows) =>
+		{
+			terminal.scrollToLine(rows);
+			return [slider?.style.top, slider?.style.height];
+		});
+		// Long enough after the scroll for ghostty's own scrollbar to have faded in.
+		drawCursor(6400);
+		const ghosttyScrollbar = fills.filter(([color]) => String(color).startsWith("rgba(128, 128, 128"));
+		terminal.scrollToLine(0);
+		terminal.write("\u001B[2;1H\n\n");
+		drawFrames(6400);
+		await Promise.resolve();
+		const sliderAfterOutput = slider?.style.height;
+		const fits = [fitAddon.proposeDimensions()];
+		terminal.options.scrollback = 0;
+		fits.push(fitAddon.proposeDimensions());
+		removeScrollbar();
+		const lanesLeft = element.querySelectorAll(".scrollbar").length;
 		removeBlink();
 		removeContrast();
 		terminal.dispose();
@@ -534,6 +573,12 @@ describe("installMinimumContrast", () =>
 				unfocused,
 				besideOutline,
 				scrolledBack,
+				sliderAt,
+				ghosttyScrollbar,
+				sliderAfterOutput,
+				lanesLeft,
+				ghosttyFit,
+				fits,
 			},
 		).toStrictEqual(
 			{
@@ -561,6 +606,30 @@ describe("installMinimumContrast", () =>
 					[[cursorFill, 0, 30, 8, 2]],
 					[],
 					[[cursorFill, 0, 30, 8, 2]],
+				],
+				sliderAt: [
+					["50px", "50px"],
+					["25px", "50px"],
+					["0px", "50px"],
+				],
+				ghosttyScrollbar: [],
+				sliderAfterOutput: "33px",
+				lanesLeft: 0,
+				ghosttyFit:
+				{
+					cols: 79,
+					rows: 12,
+				},
+				// 14px for the scrollbar, and nothing without scrollback.
+				fits: [
+					{
+						cols: 80,
+						rows: 12,
+					},
+					{
+						cols: 83,
+						rows: 12,
+					},
 				],
 			},
 		);

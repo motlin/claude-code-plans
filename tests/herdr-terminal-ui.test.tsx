@@ -187,6 +187,10 @@ vi.mock("ghostty-web", () => (
 					resize: (columns: number, rows: number) => void;
 			  }
 			| undefined;
+		proposeDimensions()
+		{
+			return undefined;
+		}
 		fit()
 		{
 			if (terminalState.fitSize)

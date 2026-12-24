@@ -4390,6 +4390,46 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 	position: absolute;
 }
 
+/* Shell tab scrollbar lane (terminal-scrollbar.ts): xterm's scrollable-element rules with upstream's slider
+   overrides. visibility stays on because Tailwind's .invisible would cut the fade-out short. */
+[data-terminal] .scrollbar
+{
+	cursor: default;
+	visibility: visible;
+}
+[data-terminal] .scrollbar.visible
+{
+	opacity: 1;
+	z-index: 11;
+	background: transparent;
+	transition: opacity 0.1s linear;
+}
+[data-terminal] .scrollbar.invisible
+{
+	opacity: 0;
+	pointer-events: none;
+}
+[data-terminal] .scrollbar.invisible.fade
+{
+	transition: opacity 0.8s linear;
+}
+[data-terminal] .scrollbar.vertical > .slider
+{
+	position: absolute;
+	border-radius: 3px;
+	width: 6px;
+	left: 6px;
+	background: var(--terminal-scrollbar-slider);
+}
+[data-terminal] .scrollbar.vertical > .slider:hover
+{
+	background: var(--terminal-scrollbar-slider-hover);
+}
+[data-terminal] .scrollbar.vertical > .slider.active
+{
+	background: var(--terminal-scrollbar-slider-active);
+}
+
 /* The terminal loading placeholder's caret, blinking like a terminal cursor. */
 .terminal-caret
 {
