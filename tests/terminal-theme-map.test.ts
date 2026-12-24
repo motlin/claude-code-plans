@@ -9,6 +9,7 @@ import
 	applyTerminalTheme,
 	DEFAULT_TERMINAL_APPEARANCE,
 	terminalBaseFromCodeTheme,
+	terminalFindingTheme,
 	terminalThemeFromCodeTheme,
 	TerminalAppearanceSchema,
 } from "../src/lib/terminal-theme";
@@ -323,6 +324,77 @@ describe("terminalThemeFromCodeTheme", () =>
 	it("returns an empty theme when the code theme has no colours", () =>
 	{
 		expect(terminalThemeFromCodeTheme({})).toStrictEqual({});
+	});
+
+	it("swaps the selection for the find-match colours in the finding variant, like upstream's z", () =>
+	{
+		const finding = (colors: Record<string, string>) =>
+			terminalFindingTheme(
+				{
+					background: "#191919",
+					selectionBackground: "#0099ff4d",
+					selectionForeground: "#ff0000",
+				},
+				colors,
+				{
+					"editor.findMatchBackground": "#ff9632",
+					"editor.findMatchForeground": "#000000",
+				},
+			);
+		const expected = (selectionBackground: string, selectionForeground: string) => (
+		{
+			background: "#191919",
+			selectionBackground,
+			selectionForeground,
+		});
+		expect(
+			{
+				own: finding(
+					{
+						"editor.findMatchBackground": "#FFD5008C",
+						"editor.findMatchForeground": "#111111",
+						"editor.foreground": "#24292e",
+					},
+				),
+				editorForeground: finding(
+					{
+						"editor.findMatchBackground": "#ffdf5d",
+						"editor.foreground": "#24292e",
+					},
+				),
+				claudeDefault: finding(
+					{
+						"editor.findMatchForeground": "#111111",
+						"editor.foreground": "#24292e",
+					},
+				),
+				terminalKeys: finding(
+					{
+						"terminal.findMatchBackground": "#e6adbd",
+						"terminal.findMatchForeground": "#4c4f69",
+						"editor.findMatchBackground": "#ffdf5d",
+						"editor.findMatchForeground": "#111111",
+					},
+				),
+				noForeground: finding(
+					{
+						"editor.findMatchBackground": "#ffdf5d",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				own: expected("#ffd5008c", "#111111"),
+				editorForeground: expected("#ffdf5d", "#24292e"),
+				claudeDefault: expected("#ff9632", "#000001"),
+				terminalKeys: expected("#e6adbd", "#4c4f69"),
+				noForeground:
+				{
+					background: "#191919",
+					selectionBackground: "#ffdf5d",
+				},
+			},
+		);
 	});
 });
 

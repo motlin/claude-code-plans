@@ -173,6 +173,34 @@ export function terminalThemeFromCodeTheme(theme: CodeThemeColors, base: ITheme 
 }
 
 /**
+ * The `theme` variant for a terminal whose find bar has a current match,
+ * which is drawn as the selection: upstream's `z`. The code theme's
+ * `terminal.findMatch*` colours win over its `editor.findMatch*` ones, and a
+ * theme that names no editor find background takes both editor colours from
+ * `claudeColors`, the Claude theme for the mode.
+ */
+export function terminalFindingTheme(
+	theme: ITheme,
+	colors: Record<string, string>,
+	claudeColors: Record<string, string>,
+): ITheme
+{
+	const editor = colors["editor.findMatchBackground"] ? colors : claudeColors;
+	const result: ITheme =
+	{
+		...theme,
+	};
+	const background = normalizeHex(colors["terminal.findMatchBackground"] ?? editor["editor.findMatchBackground"]);
+	if (background !== undefined) result.selectionBackground = background;
+	const foreground = opaqueHex(
+		colors["terminal.findMatchForeground"] ?? editor["editor.findMatchForeground"] ?? colors["editor.foreground"],
+	);
+	if (foreground === undefined) delete result.selectionForeground;
+	else result.selectionForeground = foreground;
+	return result;
+}
+
+/**
  * The appearance a terminal is built with: the Ghostty config as-is, or its
  * font with the code theme's colours, keeping Ghostty's background and
  * foreground when the code theme declares neither. A Settings ▸ Code font
