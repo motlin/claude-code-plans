@@ -1,4 +1,4 @@
-import type {FindMatcher, FindRange} from "../../lib/find-in-file";
+import {type FindMatcher, type FindRange, REGEXP_SCAN_BUDGET_MS, skipsLine} from "../../lib/find-in-file";
 
 /**
  * Text is searched per block so a match never spans two source rows or two
@@ -6,61 +6,137 @@ import type {FindMatcher, FindRange} from "../../lib/find-in-file";
  */
 const FIND_BLOCK_SELECTOR = '[role="row"], p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, dt, dd, figcaption';
 
-export interface FindBlock
+/** Text find leaves out; upstream skips a document's rail and its screen-reader-only headings. */
+const FIND_IGNORE_SELECTOR =
+	'[data-find-ignore], .epitaxy-document-rail, :is(h1, h2, h3, h4, h5, h6).sr-only:not([class*="not-sr-only"])';
+
+const DOCUMENT_MATCH_LIMIT = 10_000;
+
+/** The matches a scan of a rendered document has found so far. */
+export interface DocumentFindScan
 {
-	block: Element;
+	/** In document order. */
 	ranges: Range[];
+	/** A regexp scan skipped a block that is too long. */
+	longLines: boolean;
+	/** The matcher still `awaits` some blocks. */
+	waiting: boolean;
+	/** The scan stopped at `DOCUMENT_MATCH_LIMIT`. */
+	capped: boolean;
+	/** The block where a paused scan continues, or `null` once the scan has finished. */
+	resume: number | null;
 }
 
-/** DOM ranges of every match under `root`, grouped by block in document order. */
-export function collectFindBlocks(root: Element, matcher: FindMatcher | null): FindBlock[]
+const UNSTARTED_DOCUMENT_SCAN: DocumentFindScan =
 {
-	if (matcher === null) return [];
+	ranges: [],
+	longLines: false,
+	waiting: false,
+	capped: false,
+	resume: 0,
+};
+
+/** The searchable text under `root`, grouped by block in document order. */
+function findBlocks(root: Element): [Text, ...Text[]][]
+{
 	const walker = root.ownerDocument.createTreeWalker(
 		root,
 		NodeFilter.SHOW_TEXT,
 		{
 			acceptNode: (node) =>
-				node.parentElement?.closest("[data-find-ignore]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+				node.parentElement?.closest(FIND_IGNORE_SELECTOR) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
 		},
 	);
-	const groups:
-	{
-		block: Element;
-		nodes: [Text, ...Text[]];
-	}[] = [];
+	const blocks: [Text, ...Text[]][] = [];
+	let lastBlock: Element | null = null;
 	for (let text = walker.nextNode(); text !== null; text = walker.nextNode())
 	{
 		if (!(text instanceof Text)) continue;
 		const block = text.parentElement?.closest(FIND_BLOCK_SELECTOR) ?? root;
-		const last = groups.at(-1);
-		if (last?.block === block) last.nodes.push(text);
-		else
-			groups.push(
-				{
-					block,
-					nodes: [text],
-				},
-			);
+		if (block === lastBlock) blocks.at(-1)?.push(text);
+		else blocks.push([text]);
+		lastBlock = block;
 	}
-	return groups.flatMap(({block, nodes}) =>
+	return blocks;
+}
+
+/**
+ * Find every match in the rendered document under `root` (upstream shared-945 `fx`).
+ * Like `scanFileFind`, a regexp scan pauses once its time budget runs out; pass the
+ * paused scan back as `previous` to continue it.
+ */
+export function scanDocumentFind(
+	root: Element,
+	matcher: FindMatcher,
+	previous: DocumentFindScan = UNSTARTED_DOCUMENT_SCAN,
+): DocumentFindScan
+{
+	if (previous.resume === null) return previous;
+	const ranges = [...previous.ranges];
+	let {longLines, waiting} = previous;
+	const deadline = matcher.isRegExp ? performance.now() + REGEXP_SCAN_BUDGET_MS : null;
+	for (const [index, nodes] of findBlocks(root).entries())
 	{
-		const ranges = textRanges(nodes, (joined) =>
-			matcher(joined).map(([start, end]) => (
-			{
-				start,
-				end,
-			})),
-		);
-		return ranges.length === 0
-			? []
-			: [
-					{
-						block,
-						ranges,
-					},
-				];
-	});
+		if (index < previous.resume) continue;
+		if (deadline !== null && performance.now() >= deadline)
+		{
+			return {
+				ranges,
+				longLines,
+				waiting,
+				capped: false,
+				resume: index,
+			};
+		}
+		const found = textRanges(nodes, (joined) =>
+		{
+			longLines ||= skipsLine(matcher.isRegExp, joined);
+			waiting ||= matcher.awaits(joined);
+			return matcher(joined)
+				.slice(0, DOCUMENT_MATCH_LIMIT - ranges.length)
+				.map(([start, end]) => (
+				{
+					start,
+					end,
+				}));
+		});
+		for (const range of found) ranges.push(range);
+		if (ranges.length >= DOCUMENT_MATCH_LIMIT)
+		{
+			return {
+				ranges,
+				longLines,
+				waiting,
+				capped: true,
+				resume: null,
+			};
+		}
+	}
+	return {
+		ranges,
+		longLines,
+		waiting,
+		capped: false,
+		resume: null,
+	};
+}
+
+/** Center a match, opening every closed `<details>` that hides it (upstream shared-945 `at`). */
+export function revealFindRange(range: Range): void
+{
+	let child: Node = range.startContainer;
+	for (let parent = child.parentElement; parent !== null; parent = parent.parentElement)
+	{
+		if (parent instanceof HTMLDetailsElement && !(child instanceof Element && child.localName === "summary"))
+			parent.open = true;
+		child = parent;
+	}
+	range.startContainer.parentElement?.scrollIntoView(
+		{
+			block: "center",
+			inline: "nearest",
+		},
+	);
 }
 
 /**

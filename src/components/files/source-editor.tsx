@@ -27,6 +27,7 @@ import
 } from "react";
 
 import {type HashLineRange, useLineHash} from "../../hooks/use-line-hash";
+import type {LineSelection} from "../../lib/find-in-file";
 import {createAutoSave, type SaveReason} from "../../lib/source-save";
 import
 {
@@ -60,6 +61,8 @@ export interface SourceEditorHandle
 	selectAll(): void;
 	/** The main selection's text; empty when it is a caret. */
 	selectedText(): string;
+	/** The main selection when it stays within one line, or null for a caret. */
+	selectionInLine(): LineSelection | null;
 	/** The whole lines the main selection touches, or null for a caret. */
 	selectedLines():
 	{
@@ -434,6 +437,20 @@ export function SourceEditor(props: SourceEditorProps)
 				if (!state) return "";
 				const {from, to} = state.selection.main;
 				return state.sliceDoc(from, to);
+			},
+			selectionInLine: () =>
+			{
+				const state = viewRef.current?.state;
+				if (!state || state.selection.main.empty) return null;
+				const {from, to} = state.selection.main;
+				const line = state.doc.lineAt(from);
+				if (to > line.to) return null;
+				return {
+					line: line.number,
+					column: from - line.from,
+					text: state.sliceDoc(from, to),
+					lineText: line.text,
+				};
 			},
 			selectedLines: () =>
 			{

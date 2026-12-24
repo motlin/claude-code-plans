@@ -38,7 +38,7 @@ export interface FindMatcher
 const REGEXP_LINE_LIMIT = 1000;
 
 /** How long a regexp scan runs before it pauses. */
-const REGEXP_SCAN_BUDGET_MS = 250;
+export const REGEXP_SCAN_BUDGET_MS = 250;
 
 export const FILE_MATCH_LIMIT = 1_000_000;
 
@@ -337,6 +337,8 @@ export type FindAnchor =
 	  {
 			kind: "onOrAfter";
 			line: number;
+			/** Which of the line's own matches to take, zero-based; the first unless given. */
+			ordinal?: number;
 	  };
 
 /** The current match's index, or -1 when there is none or the scan has not reached it yet (upstream `Ge`). */
@@ -350,7 +352,47 @@ export function currentMatch(anchor: FindAnchor, {lines, waiting, resume}: FileF
 	const incomplete = resume !== null || waiting.length > 0;
 	if (incomplete && (lines.at(-1) ?? 0) < line) return -1;
 	const awaited = waiting.find((waitingLine) => waitingLine >= line);
-	return awaited !== undefined && matchLine !== undefined && awaited < matchLine ? -1 : index;
+	if (awaited !== undefined && matchLine !== undefined && awaited < matchLine) return -1;
+	const ordinalIndex = index + (anchor.ordinal ?? 0);
+	return matchLine === line && lines[ordinalIndex] === line ? ordinalIndex : index;
+}
+
+const PREFILL_LIMIT = 200;
+
+/** A selection within one line of a file. */
+export interface LineSelection
+{
+	/** The one-based line. */
+	line: number;
+	/** The selection's zero-based start in the line. */
+	column: number;
+	text: string;
+	lineText: string;
+}
+
+/**
+ * The query the find bar opens with for a selection, and which of its line's matches
+ * the selection is; `null` when the selection is not a match (upstream `He`).
+ */
+export function selectionFind(
+	{column, text, lineText}: LineSelection,
+	options: FindOptions,
+):
+{
+	query: string;
+	ordinal: number;
+} | null
+{
+	if (text.trim() === "" || text.length > PREFILL_LIMIT) return null;
+	const query = options.regexp ? escapeRegExp(text) : text;
+	const ordinal = (fileFindMatcher(query, options)?.(lineText) ?? []).findIndex(([start]) => start === column);
+	return ordinal === -1
+		? null
+		:
+			{
+				query,
+				ordinal,
+			};
 }
 
 /** Everything the find bar's status text depends on. */

@@ -704,7 +704,16 @@ describe("Files pane header", () =>
 				},
 			),
 		);
+		// The closed menu hands focus back on an animation frame, which would open the segment's tooltip later on.
+		await waitFor(() =>
+		{
+			expect(document.activeElement).toBe(segments[1]);
+		});
 		const filter = within(filesPane()).getByLabelText<HTMLInputElement>("Filter files");
+		act(() =>
+		{
+			filter.focus();
+		});
 		const filterInFolder = filter.value;
 		const collapseInFolder = collapseFolders(filesPane());
 		fireEvent.change(
@@ -749,6 +758,11 @@ describe("Files pane header", () =>
 				name: "Collapse all folders",
 			},
 		);
+		// The opened menu takes focus on an animation frame too, which closes the focused button's own tooltip.
+		await waitFor(() =>
+		{
+			expect(menuItem.closest("[role=menu]")?.contains(document.activeElement)).toBe(true);
+		});
 		const menuItemAtRoot =
 		{
 			disabled: menuItem.getAttribute("aria-disabled"),

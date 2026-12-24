@@ -12,13 +12,21 @@ import
 	nearestMatch,
 	scanFileFind,
 	scanPlainFind,
+	selectionFind,
 	stepFileFind,
 } from "../../lib/find-in-file";
 import {registerFindInFile} from "../../lib/find-in-file-request";
 import {sharedFindOptions, toggleFindOption} from "../../lib/find-options";
 import {matchesShortcut} from "../../lib/shortcuts/match";
 import {FindBar} from "./find-in-file";
-import {clearFindHighlights, collectFindBlocks, paintFindHighlights} from "./find-highlights";
+import
+{
+	clearFindHighlights,
+	type DocumentFindScan,
+	paintFindHighlights,
+	revealFindRange,
+	scanDocumentFind,
+} from "./find-highlights";
 import type {FindHighlight, SourceEditorHandle} from "./source-editor";
 
 const NO_MATCH: FindAnchor =
@@ -71,7 +79,8 @@ export function useFindInFile({
 	const [anchor, setAnchor] = useState<FindAnchor>(NO_MATCH);
 	/** Where the caret was at the last search or step; once it moves, stepping starts from it. */
 	const [steppedCaretLine, setSteppedCaretLine] = useState(caretLine);
-	const [domTotal, setDomTotal] = useState(0);
+	/** The rendered document's matches, or null in source view or without a query. */
+	const [documentScan, setDocumentScan] = useState<DocumentFindScan | null>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const openerRef = useRef<Element | null>(null);
 	const [scrollRequest, setScrollRequest] = useState(0);
@@ -139,36 +148,23 @@ export function useFindInFile({
 	} | null>(null);
 	const scan = continued?.from === firstScan ? continued.scan : firstScan;
 
-	const count = scan?.lines.length ?? domTotal;
+	const inDocument = open && scan === null;
+	const count = scan?.lines.length ?? documentScan?.ranges.length ?? 0;
 	const index =
 		scan === null ? (anchor.kind === "index" ? Math.min(anchor.index, count - 1) : 0) : currentMatch(anchor, scan);
 	const matchLine = scan?.lines[index];
 
-	const inDocument = scan === null;
 	useEffect(() =>
 	{
 		const root = viewerRef.current;
 		// The source editor draws its own matches from findHighlight.
-		if (!open || root === null || !inDocument) return undefined;
-		const apply = () =>
+		if (root === null || !inDocument || matcher === null) return undefined;
+		const rescan = () =>
 		{
-			const ranges = collectFindBlocks(root, matcher).flatMap((block) => block.ranges);
-			const activeRange = ranges[index] ?? null;
-			setDomTotal(ranges.length);
-			paintFindHighlights(ranges, activeRange);
-			if (scrolledRef.current !== scrollRequest && activeRange !== null)
-			{
-				scrolledRef.current = scrollRequest;
-				activeRange.startContainer.parentElement?.scrollIntoView(
-					{
-						block: "center",
-						inline: "nearest",
-					},
-				);
-			}
+			setDocumentScan(scanDocumentFind(root, matcher));
 		};
-		apply();
-		const observer = new MutationObserver(apply);
+		rescan();
+		const observer = new MutationObserver(rescan);
 		observer.observe(
 			root,
 			{
@@ -180,9 +176,22 @@ export function useFindInFile({
 		return () =>
 		{
 			observer.disconnect();
-			clearFindHighlights();
+			setDocumentScan(null);
 		};
-	}, [viewerRef, open, matcher, index, inDocument, scrollRequest]);
+	}, [viewerRef, matcher, inDocument]);
+
+	useEffect(() =>
+	{
+		if (documentScan === null) return undefined;
+		const activeRange = documentScan.ranges[index] ?? null;
+		paintFindHighlights(documentScan.ranges, activeRange);
+		if (scrolledRef.current !== scrollRequest && activeRange !== null && matcher?.isUnanswered !== true)
+		{
+			scrolledRef.current = scrollRequest;
+			revealFindRange(activeRange);
+		}
+		return clearFindHighlights;
+	}, [documentScan, index, matcher, scrollRequest]);
 
 	useEffect(() =>
 	{
@@ -196,11 +205,32 @@ export function useFindInFile({
 		if (!open)
 		{
 			openerRef.current = document.activeElement;
-			setOptions(sharedFindOptions());
+			const nextOptions = sharedFindOptions();
+			setOptions(nextOptions);
 			setOpen(true);
+			// A draft's line may differ from the searched file's.
+			const selection = editorRef.current?.selectionInLine() ?? null;
+			const searchedLine = selection === null ? undefined : content?.split("\n")[selection.line - 1];
+			if (selection !== null && searchedLine?.replace(/\r$/, "") === selection.lineText)
+			{
+				const prefill = selectionFind(selection, nextOptions);
+				if (prefill !== null)
+				{
+					setQuery(prefill.query);
+					setAnchor(
+						{
+							kind: "onOrAfter",
+							line: selection.line,
+							ordinal: prefill.ordinal,
+						},
+					);
+					setSteppedCaretLine(selection.line);
+					setScrollRequest((request) => request + 1);
+				}
+			}
 		}
 		setFocusRequest((request) => request + 1);
-	}, [open]);
+	}, [open, editorRef, content]);
 
 	useEffect(() => registerFindInFile(path, openBar), [path, openBar]);
 
@@ -271,6 +301,27 @@ export function useFindInFile({
 	const step = (direction: 1 | -1) =>
 	{
 		const fromCaret = scan !== null && caretLine !== steppedCaretLine && matchLine !== caretLine;
+		const root = viewerRef.current;
+		if (
+			direction === 1 &&
+			documentScan !== null &&
+			documentScan.resume !== null &&
+			matcher !== null &&
+			root !== null &&
+			index >= count - 1
+		)
+		{
+			const continuedScan = scanDocumentFind(root, matcher, documentScan);
+			setDocumentScan(continuedScan);
+			if (continuedScan.ranges.length > count)
+				moveTo(
+					{
+						kind: "index",
+						index: index + 1,
+					},
+				);
+			return;
+		}
 		let current = scan ?? EMPTY_SCAN;
 		const isPastEnd = ({lines}: FileFindScan) =>
 			fromCaret ? (lines.at(-1) ?? 0) < caretLine : index >= lines.length - 1;
@@ -346,9 +397,12 @@ export function useFindInFile({
 					refused: matcher?.isRefused === true,
 					index,
 					count,
-					partial: scan !== null && scan.resume !== null,
-					waiting: scan === null ? matcher?.isUnanswered === true : scan.waiting.length > 0,
-					longLines: scan?.longLines === true,
+					partial:
+						scan === null
+							? documentScan !== null && (documentScan.resume !== null || documentScan.capped)
+							: scan.resume !== null,
+					waiting: scan === null ? documentScan?.waiting === true : scan.waiting.length > 0,
+					longLines: (scan ?? documentScan)?.longLines === true,
 					leftOut: null,
 				}}
 				onQueryChange={changeQuery}

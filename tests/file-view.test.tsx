@@ -1907,6 +1907,87 @@ describe("find in file", () =>
 		);
 	});
 
+	it("prefills a one-line selection as the current match, and marks what the regexp matches", async () =>
+	{
+		textFile(SOURCE, `foo\nabc axc\nfoo a.c foo\n${"x".repeat(201)}`);
+		renderView(
+			{
+				path: SOURCE,
+			},
+		);
+		await sourceLoaded();
+		const openOn = (line: number, from: number, to: number) =>
+		{
+			const start = editorView().state.doc.line(line).from;
+			act(() =>
+			{
+				editorView().dispatch(
+					{
+						selection:
+						{
+							anchor: start + from,
+							head: start + to,
+						},
+					},
+				);
+			});
+			openFind();
+			return [findInput().value, counter()];
+		};
+		const close = () => fireEvent.click(barButton("Close find bar"));
+		const marks = () =>
+			[...document.querySelectorAll(".cm-epitaxyFindMatch")].map((mark) => [
+				mark.textContent,
+				mark.classList.contains("cm-epitaxyFindMatch-active"),
+			]);
+
+		const secondOnLine = openOn(3, 8, 11);
+		fireEvent.click(barButton("Previous match"));
+		const stepped = counter();
+		close();
+		const tooLong = openOn(4, 0, 201);
+		close();
+		const longest = openOn(4, 0, 200);
+		close();
+		const twoLines = openOn(1, 0, 7);
+		close();
+		const blank = openOn(2, 3, 4);
+		fireEvent.click(barButton("Use regular expression"));
+		close();
+		const escaped = openOn(3, 4, 7);
+		find("a.c");
+		const regexpMarks = marks();
+		fireEvent.click(barButton("Use regular expression"));
+
+		expect(
+			{
+				secondOnLine,
+				stepped,
+				tooLong,
+				longest,
+				twoLines,
+				blank,
+				escaped,
+				regexpMarks,
+			},
+		).toStrictEqual(
+			{
+				secondOnLine: ["foo", "3 of 3"],
+				stepped: "2 of 3",
+				tooLong: ["", ""],
+				longest: ["x".repeat(200), "1 of 1"],
+				twoLines: ["", ""],
+				blank: ["", ""],
+				escaped: ["a\\.c", "1 of 1"],
+				regexpMarks: [
+					["abc", false],
+					["axc", false],
+					["a.c", true],
+				],
+			},
+		);
+	});
+
 	it("pauses a slow regexp scan and continues it from Next match", async () =>
 	{
 		textFile(SOURCE, "hay\nhay\nhay\nneedle");
@@ -1924,17 +2005,47 @@ describe("find in file", () =>
 		const paused = [counter(), barButton("Previous match").disabled, barButton("Next match").disabled];
 		fireEvent.click(barButton("Next match"));
 		const continued = counter();
+		cleanup();
+
+		vi.mocked(performance.now).mockRestore();
+		textFile(README, `needle\n\nneedle\n\n${"x".repeat(1001)}`);
+		renderView(
+			{
+				path: README,
+			},
+		);
+		await screen.findAllByText("needle");
+		openFind();
+		clock = 0;
+		vi.spyOn(performance, "now").mockImplementation(() => (clock += 100));
+		find("n.+e");
+		const renderedPaused = counter();
+		fireEvent.click(barButton("Next match"));
+		const renderedContinued = counter();
+		vi.mocked(performance.now).mockRestore();
+		find("n.+l");
+		const renderedLongLine = counter();
+		find("x+");
+		const renderedOnlyLongLine = counter();
 		fireEvent.click(barButton("Use regular expression"));
 
 		expect(
 			{
 				paused,
 				continued,
+				renderedPaused,
+				renderedContinued,
+				renderedLongLine,
+				renderedOnlyLongLine,
 			},
 		).toStrictEqual(
 			{
 				paused: ["Search paused. Select Next match to continue.", true, false],
 				continued: "1 of 1",
+				renderedPaused: "1 of 1+",
+				renderedContinued: "2 of 2+",
+				renderedLongLine: "1 of 2+",
+				renderedOnlyLongLine: "Long lines not searched",
 			},
 		);
 	});
@@ -2210,15 +2321,39 @@ describe("find in file", () =>
 			},
 		);
 
+		const one = counter();
+
+		// Rendered markdown has no raw HTML, so the test adds what upstream's documents can hold.
+		viewer().insertAdjacentHTML(
+			"beforeend",
+			`<h2 class="sr-only">carol</h2>
+			<nav class="epitaxy-document-rail">carol</nav>
+			<details id="other"><summary>Other</summary><p>dave</p></details>
+			<details id="outer"><summary>carol</summary><details id="inner"><p>carol</p></details></details>
+			<p>${"z".repeat(10_001)}</p>`,
+		);
+		const openDetails = () => [...viewer().querySelectorAll("details[open]")].map((details) => details.id);
+		find("carol");
+		const summary = [counter(), openDetails()];
+		fireEvent.click(barButton("Next match"));
+		const folded = [counter(), openDetails()];
+		find("z");
+
 		expect(
 			{
 				all,
-				one: counter(),
+				one,
+				summary,
+				folded,
+				capped: counter(),
 			},
 		).toStrictEqual(
 			{
 				all: "1 of 3",
 				one: "1 of 1",
+				summary: ["1 of 2", []],
+				folded: ["2 of 2", ["outer", "inner"]],
+				capped: "1 of 10,000+",
 			},
 		);
 	});
