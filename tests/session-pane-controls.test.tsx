@@ -10,8 +10,21 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
+import {SideChat} from "../src/components/side-chat";
+import {preloadSideChatPanel} from "../src/components/side-chat-panel-module";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
+import {ToastProvider} from "../src/components/toast";
 import {loadSidePanelTabs, type PaneKind, saveSidePanelTabs} from "../src/lib/pane-layout";
+import
+{
+	askSideChat,
+	closeSideChat,
+	getSideChat,
+	openSideChat,
+	openSideChatWithContext,
+	resetSideChatStore,
+	toggleSideChat,
+} from "../src/lib/side-chat-store";
 import
 {
 	closeRowTargets,
@@ -1917,7 +1930,7 @@ describe("SessionPaneControls", () =>
 		},
 	);
 
-	it("offers Side chat after Files and Expand chat last, each closing the empty panel before it runs", async () =>
+	it("offers Side chat after Files and Expand chat last, each closing the empty panel before it runs, and shows an open side chat as a page tab", async () =>
 	{
 		registerKinds("changes", "files", "links");
 		const onOpenSideChat = vi.fn<() => void>();
@@ -2005,6 +2018,165 @@ describe("SessionPaneControls", () =>
 				afterSideChat: [],
 				afterExpand: [],
 				calls: [1, 1],
+			},
+		);
+
+		cleanup();
+		installLocalStorage();
+		resetSideChatStore();
+		await preloadSideChatPanel();
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				async () =>
+					new Promise<Response>(() =>
+					{
+						// Never answers, so the side chat stays working.
+					}),
+			),
+		);
+		const id = "side-panel";
+		const strip = () =>
+			[...document.querySelectorAll<HTMLElement>("[data-vtb-id]")].map((box) => [
+				box.dataset["vtbId"],
+				box.querySelector("[data-vtb-label]")?.textContent,
+				box.dataset["selected"] === "true",
+			]);
+		const change = async (run: () => void) =>
+		{
+			act(run);
+			await settle();
+			await nextFrame();
+			return strip();
+		};
+		render(
+			<SettingsProvider>
+				<ToastProvider>
+					<TileHost sessionId={id}>
+						<SessionPaneControls
+							facts={{}}
+							onOpenSideChat={() =>
+							{
+								openSideChat(id);
+							}}
+						/>
+						<SideChat sessionId={id} messageCount={7} />
+					</TileHost>
+				</ToastProvider>
+			</SettingsProvider>,
+		);
+		await settle();
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		pick("Side chat");
+		await settle();
+		await nextFrame();
+		const opened =
+		{
+			strip: strip(),
+			regions: regions(),
+			tablists: screen.getAllByRole("tablist").map((list) => list.getAttribute("aria-label")),
+			icon: document.querySelector("[data-vtb-lead] svg")?.classList.contains("lucide-messages-square"),
+			question: document.activeElement?.getAttribute("aria-label"),
+			menu: await openTabMenu("Side chat"),
+		};
+		fireEvent.keyDown(
+			screen.getByRole("menu"),
+			{
+				key: "Escape",
+			},
+		);
+		const working = await change(() =>
+		{
+			void askSideChat(id, "Still thinking?");
+		});
+		await change(() =>
+		{
+			fireEvent.click(addButton() ?? document.body);
+		});
+		await clickRow("Links");
+		const behind = strip();
+		// An excerpt, and the shortcut, bring a covered side chat to the front; hiding the panel keeps its thread.
+		const excerpted = await change(() =>
+		{
+			openSideChatWithContext(id, "an excerpt");
+		});
+		await change(() =>
+		{
+			fireEvent.click(sidePanelToggle());
+		});
+		const hidden =
+		{
+			regions: regions(),
+			open: getSideChat(id).open,
+			questions: getSideChat(id).entries.map(({question}) => question),
+		};
+		const toggled = await change(() =>
+		{
+			toggleSideChat(id);
+		});
+		const closed = await change(() =>
+		{
+			fireEvent.keyDown(
+				tabNamed("Side chat, Working"),
+				{
+					key: "Delete",
+				},
+			);
+		});
+		const afterClose = getSideChat(id).open;
+		await change(() =>
+		{
+			openSideChat(id);
+		});
+		const closedFromStore = await change(() =>
+		{
+			closeSideChat(id);
+		});
+
+		const chat = "chat:side-chat:side-panel";
+		expect(
+			{
+				opened,
+				working,
+				behind,
+				excerpted,
+				hidden,
+				toggled,
+				closed,
+				afterClose,
+				closedFromStore,
+			},
+		).toStrictEqual(
+			{
+				opened:
+				{
+					strip: [[chat, "Side chat", true]],
+					regions: ["Side panel", "Notifications"],
+					tablists: ["Side panel tabs"],
+					icon: true,
+					question: "Side chat question",
+					menu: ["Close tab", "─", "Undock side chat", "Open in new window"],
+				},
+				working: [[chat, "Side chat, Working", true]],
+				behind: [
+					[chat, "Side chat, Working", false],
+					["links", "links", true],
+				],
+				excerpted: [
+					[chat, "Side chat, Working", true],
+					["links", "links", false],
+				],
+				hidden:
+				{
+					regions: ["Notifications"],
+					open: true,
+					questions: ["Still thinking?"],
+				},
+				toggled: excerpted,
+				closed: [["links", "links", true]],
+				afterClose: false,
+				closedFromStore: [["links", "links", true]],
 			},
 		);
 	});

@@ -1,11 +1,12 @@
 import {useNavigate} from "@tanstack/react-router";
 import {ArrowUp, Check, Copy, ExternalLink, GitBranch, PanelRight, Square, Trash2, X} from "lucide-react";
-import {type KeyboardEvent, type ReactNode, useEffect, useRef, useState} from "react";
+import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState} from "react";
 
 import {useBandEnter} from "../hooks/use-band-enter";
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {insertAtCaret} from "../hooks/use-type-to-focus";
 import {writeClipboardText} from "../lib/clipboard";
+import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {isButtonish, isEditableTarget, isInModalLayer} from "../lib/shortcuts/match";
 import
 {
@@ -26,8 +27,9 @@ import {ExcerptQuote} from "./excerpt-quote";
 import {MessageExcerptTiles} from "./message-excerpt-tiles";
 import {NoticeBanner} from "./notice-banner";
 import {PaneHeaderRow} from "./panes/pane-header-row";
+import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
-import {SideChatTabStrip} from "./side-chat-tab-strip";
+import {SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
 import {useToast} from "./toast-context";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
@@ -45,6 +47,44 @@ export type SideChatVariant = "floating" | "docked" | "popout";
 const RESET_COMMAND = /^\/(?:clear|reset|new)(?:\s|$)/i;
 
 const EMPTY_NOTE = "Claude sees this session. Nothing here is added to it.";
+
+/** The docked side chat as upstream's one session page (`chat:side-chat:<id>`) of the side panel's strip. */
+function sideChatPages(sessionId: string, status: SideChatStatus | null): PublishedPages
+{
+	const id = `side-chat:${sessionId}`;
+	const close = () =>
+	{
+		closeSideChat(sessionId);
+	};
+	return {
+		tabs: [
+			{
+				id,
+				label: "Side chat",
+				icon: <ICON_GLYPHS.Chats aria-hidden="true" className="size-4 shrink-0" />,
+				detail: undefined,
+				preview: false,
+				...(status === null
+					? {}
+					:
+						{
+							status,
+						}),
+			},
+		],
+		activeId: id,
+		showPaneTab: false,
+		// The page is always the pane's active one, and the only one, so there is nothing to switch or reorder.
+		activate: () => undefined,
+		reorder: () => undefined,
+		close,
+		closeMany: (ids) =>
+		{
+			if (ids.includes(id)) close();
+		},
+		renderTabMenuItems: () => <SideChatDockItems sessionId={sessionId} />,
+	};
+}
 
 /** The side chat's header, context strip, Q/A thread and input, shared by every variant. */
 export function SideChatPanel({
@@ -75,18 +115,22 @@ export function SideChatPanel({
 	const pending = pendingEntry !== undefined;
 	const workingStatus = pendingEntry === undefined ? null : pendingEntry.stopping === true ? "Stopping…" : "Working";
 	const lastEntry = entries.at(-1);
+	const sidePanel = useContext(PanePagesContext);
+	const shown = active && sidePanel?.shown !== false;
+	const pages = useMemo(() => sideChatPages(sessionId, workingStatus), [sessionId, workingStatus]);
+	usePublishPages("side-chat", pages);
 
 	// Opening, and each excerpt the transcript selection bar sends, lands focus in the input.
 	useEffect(() =>
 	{
-		if (active) inputRef.current?.focus();
-	}, [active, excerpts.length]);
+		if (shown) inputRef.current?.focus();
+	}, [shown, excerpts.length]);
 
 	useEffect(() =>
 	{
 		const list = listRef.current;
 		if (list !== null) list.scrollTop = list.scrollHeight;
-	}, [lastEntry?.answer, entries.length]);
+	}, [lastEntry?.answer, entries.length, shown]);
 
 	function send()
 	{
@@ -228,12 +272,14 @@ export function SideChatPanel({
 	{
 		return (
 			<div className="flex min-h-0 flex-1 flex-col">
-				<PaneHeaderRow
-					label="Side chat"
-					title={<SideChatTabStrip sessionId={sessionId} status={workingStatus} />}
-					actions={chrome?.controls}
-					moveHandle={chrome?.moveHandle}
-				/>
+				{sidePanel === null && (
+					<PaneHeaderRow
+						label="Side chat"
+						title={<SideChatTabStrip sessionId={sessionId} status={workingStatus} />}
+						actions={chrome?.controls}
+						moveHandle={chrome?.moveHandle}
+					/>
+				)}
 				<div
 					tabIndex={-1}
 					role="group"

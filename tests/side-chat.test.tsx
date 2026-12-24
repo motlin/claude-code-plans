@@ -100,6 +100,10 @@ function renderShortcutProbe(available: boolean)
 			<div data-pane-root="" data-pane-kind="terminal">
 				<button type="button">Pane control</button>
 			</div>
+			<div data-pane-root="" data-pane-kind="launcher">
+				<button type="button">Side panel control</button>
+				<div data-pane-kind="side-chat" />
+			</div>
 		</ToastProvider>,
 	);
 }
@@ -934,6 +938,7 @@ describe("closeSideChat", () =>
 			{
 				open: false,
 				mode: "docked",
+				covered: false,
 				entries: [],
 				excerpts: [],
 			},
@@ -977,6 +982,7 @@ describe("closeSideChat", () =>
 				{
 					open: false,
 					mode: "docked",
+					covered: false,
 					entries: [],
 					excerpts: [],
 				},
@@ -1000,6 +1006,15 @@ describe("useSideChatShortcut", () =>
 			.focus();
 		const event = pressToggle();
 		expect([event.defaultPrevented, getSideChat(SESSION_ID).open]).toEqual([true, true]);
+		// The side panel showing the side chat is no secondary pane.
+		screen
+			.getByRole(
+				"button",
+				{
+					name: "Side panel control",
+				},
+			)
+			.focus();
 		pressToggle();
 		expect(getSideChat(SESSION_ID).open).toBe(false);
 	});
@@ -1071,6 +1086,7 @@ describe("handleBtwPrompt", () =>
 			{
 				open: true,
 				mode: "docked",
+				covered: false,
 				entries: [],
 				excerpts: [],
 			},

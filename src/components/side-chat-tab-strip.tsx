@@ -52,12 +52,40 @@ const END_SLACK_STYLE =
 
 const CLOSE_HINT = "Press Delete or Backspace to close the side chat. A working side chat is stopped first.";
 
+export type SideChatStatus = "Working" | "Stopping…";
+
+/** The tab menu's local extras, which move the side chat out of its dock. */
+export function SideChatDockItems({sessionId}: {sessionId: string})
+{
+	return (
+		<>
+			<MenuItem
+				onSelect={() =>
+				{
+					setSideChatMode(sessionId, "floating");
+				}}
+			>
+				Undock side chat
+			</MenuItem>
+			<MenuItem
+				onSelect={() =>
+				{
+					setSideChatMode(sessionId, "popout");
+				}}
+			>
+				Open in new window
+			</MenuItem>
+		</>
+	);
+}
+
 /**
  * Upstream's docked side chat header strip (c9bd7af9c `NL` over the shared vertical tab bar): one solo, selected,
  * icon-less "Side chat" tab that is closable anyway. The X, Delete/Backspace, a middle click and the tab menu's Close
- * all close (and so discard) the side chat. The menu also carries the local Undock / Open in new window extras.
+ * all close (and so discard) the side chat. The menu also carries the local Undock / Open in new window extras. Only a
+ * side chat in a tile of its own draws it; in the side panel its tab is a page of the panel's strip.
  */
-export function SideChatTabStrip({sessionId, status}: {sessionId: string; status: "Working" | "Stopping…" | null})
+export function SideChatTabStrip({sessionId, status}: {sessionId: string; status: SideChatStatus | null})
 {
 	const hintId = useId();
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -153,22 +181,7 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 						</ContextMenuTrigger>
 						{/* Upstream anchors the tab menu to the tab box's bottom-start corner, not the pointer. */}
 						<MenuContent anchor={tabBoxRef} side="bottom" align="start" sideOffset={0} alignOffset={0}>
-							<MenuItem
-								onSelect={() =>
-								{
-									setSideChatMode(sessionId, "floating");
-								}}
-							>
-								Undock side chat
-							</MenuItem>
-							<MenuItem
-								onSelect={() =>
-								{
-									setSideChatMode(sessionId, "popout");
-								}}
-							>
-								Open in new window
-							</MenuItem>
+							<SideChatDockItems sessionId={sessionId} />
 							<MenuSeparator />
 							<MenuItem onSelect={close}>Close side chat</MenuItem>
 						</MenuContent>

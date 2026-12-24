@@ -39,6 +39,8 @@ export interface SideChatSession
 {
 	open: boolean;
 	mode: SideChatMode;
+	/** Docked in the side panel but out of sight: behind another tab, or in a panel the toggle hid. */
+	covered: boolean;
 	entries: readonly SideChatEntry[];
 	excerpts: readonly SideChatExcerpt[];
 }
@@ -49,6 +51,7 @@ const EMPTY_SESSION: SideChatSession =
 {
 	open: false,
 	mode: "docked",
+	covered: false,
 	entries: [],
 	excerpts: [],
 };
@@ -109,12 +112,14 @@ export function useSideChat(sessionId: string): SideChatSession
 	);
 }
 
+/** Opens the side chat, or brings a covered one into sight: its dock answers `covered` being cleared. */
 export function openSideChat(sessionId: string): void
 {
 	update(sessionId, (session) => (
 	{
 		...session,
 		open: true,
+		covered: false,
 	}));
 }
 
@@ -133,6 +138,7 @@ export function openSideChatWithContext(sessionId: string, text: string): void
 	{
 		...session,
 		open: true,
+		covered: false,
 		excerpts: [...session.excerpts, excerpt],
 	}));
 }
@@ -177,12 +183,24 @@ export function closeSideChat(sessionId: string): void
 	}));
 }
 
+/** Hides the side chat in sight; a closed or covered one comes up. */
 export function toggleSideChat(sessionId: string): void
 {
 	update(sessionId, (session) => (
 	{
 		...session,
-		open: !session.open,
+		open: !session.open || session.covered,
+		covered: false,
+	}));
+}
+
+/** Set by the dock as the side chat's side panel tab goes out of sight and comes back. */
+export function setSideChatCovered(sessionId: string, covered: boolean): void
+{
+	update(sessionId, (session) => (
+	{
+		...session,
+		covered,
 	}));
 }
 

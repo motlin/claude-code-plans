@@ -2576,6 +2576,8 @@ export function TileHost({
 		};
 		return {
 			panel: sideShown ? side : null,
+			loaded: sideState.sessionId === sessionId,
+			keeps: sideTabOpen,
 			toggle: () =>
 			{
 				if (sideShown && side !== null)
@@ -2633,7 +2635,7 @@ export function TileHost({
 				if (side !== null) setSide(orderStrip(side, strip));
 			},
 		};
-	}, [side, sideShown, openKinds, setSide, update, fitWidth]);
+	}, [side, sideShown, sideState.sessionId, sessionId, sideTabOpen, openKinds, setSide, update, fitWidth]);
 
 	const api = useMemo<PaneHostApi>(
 		() => (

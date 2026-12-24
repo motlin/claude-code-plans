@@ -67,7 +67,7 @@ import {slideTabs, useStripDrag} from "./use-strip-drag";
 
 interface LauncherActions
 {
-	/** Opens the side chat (⌘;), which docks as its own pane. */
+	/** Opens the side chat (⌘;), which docks as a tab of the panel. */
 	onOpenSideChat: (() => void) | undefined;
 	/** Hides the header and footer, the local-only row View options used to hold. */
 	onExpandChat: (() => void) | undefined;
@@ -656,6 +656,7 @@ function SidePanelStrip({
 				name: pageTab.name,
 				detail: pageTab.detail,
 				preview: pageTab.preview,
+				status: pageTab.status,
 				menuItems: paged.renderTabMenuItems(page, showPane),
 				keep:
 					keep === undefined
@@ -1066,6 +1067,7 @@ function SidePanelStrip({
 									<span data-vtb-label="true" className="min-w-0 truncate">
 										{label}
 										{page?.preview === true && <span className="sr-only">, preview</span>}
+										{page?.status !== undefined && <span className="sr-only">, {page.status}</span>}
 									</span>
 								)}
 							</div>

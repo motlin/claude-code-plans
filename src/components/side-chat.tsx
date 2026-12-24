@@ -1,10 +1,10 @@
-import {useEffect, useRef, useState} from "react";
+import {useContext, useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 
-import {closeSideChat, setSideChatMode, useSideChat} from "../lib/side-chat-store";
+import {closeSideChat, setSideChatCovered, setSideChatMode, useSideChat} from "../lib/side-chat-store";
 import {deferredComponent} from "./deferred-component";
 import {registerPane} from "./panes/pane-registry";
-import {useOptionalPaneHost} from "./panes/pane-host-context";
+import {SidePanelContext, useOptionalPaneHost} from "./panes/pane-host-context";
 import {sideChatPanel} from "./side-chat-panel-module";
 import {useToast} from "./toast-context";
 import {ViewportPortal} from "./viewport-portal";
@@ -20,8 +20,8 @@ const POPOUT_BLOCKED_MESSAGE = "Couldn’t open a new window. Allow pop-ups for 
 /**
  * claude.ai/code's side chat for quick questions about this session. Each
  * question runs as an ephemeral fork, so nothing is added to the session
- * itself. It docks as the `side-chat` pane when a pane host is present (the
- * default, like upstream Code web), shows as a floating card, or pops out to
+ * itself. It docks as the `side-chat` pane, a side panel tab, when a pane host
+ * is present (the default, like upstream Code web), shows as a floating card, or pops out to
  * its own window; the Q/A thread lives
  * in the side chat store, so it survives every switch.
  */
@@ -75,12 +75,16 @@ export function SideChat({sessionId, messageCount}: {sessionId: string; messageC
 /**
  * Registers the `side-chat` pane kind while a pane host is present, and keeps
  * the pane open exactly while the side chat is open and docked: docking opens
- * it, undocking or closing the side chat closes it, and closing the pane from
- * the host (⌘\) closes the side chat.
+ * it as a side panel tab (a tile of its own where there is no side panel),
+ * undocking or closing the side chat closes it, and closing the pane from the
+ * host (⌘\) closes the side chat. Hiding the side panel keeps its tab, so it
+ * keeps the side chat; asking for one out of sight brings its tab up.
  */
 function useDockedSideChat(sessionId: string, messageCount: number, docked: boolean): void
 {
 	const host = useOptionalPaneHost();
+	const side = useContext(SidePanelContext);
+	const {covered} = useSideChat(sessionId);
 	const hasHost = host !== null;
 
 	useEffect(() =>
@@ -91,6 +95,7 @@ function useDockedSideChat(sessionId: string, messageCount: number, docked: bool
 			{
 				title: "Side chat",
 				header: "custom",
+				publishesPages: true,
 				render: (chrome) => (
 					<SideChatPanel
 						sessionId={sessionId}
@@ -105,26 +110,40 @@ function useDockedSideChat(sessionId: string, messageCount: number, docked: bool
 		);
 	}, [hasHost, sessionId, messageCount]);
 
-	const paneOpen = host?.isOpen("side-chat") ?? false;
+	const kept = side?.keeps("side-chat") === true;
+	const paneOpen = kept || host?.isOpen("side-chat") === true;
+	const outOfSight = kept && side.panel?.active !== "side-chat";
+	const loaded = side?.loaded === true;
 	const wasPaneOpen = useRef(paneOpen);
 	// A close this hook asked for (undock, pop out) is not the host closing the side chat, even when the side
 	// chat docks again before the pane reports closed, as a blocked pop-out does.
 	const closingPane = useRef(false);
 	useEffect(() =>
 	{
-		if (host === null) return;
+		if (host === null || !loaded) return;
 		const paneClosed = wasPaneOpen.current && !paneOpen;
 		const closedByHost = paneClosed && !closingPane.current;
 		if (paneClosed) closingPane.current = false;
 		wasPaneOpen.current = paneOpen;
 		if (closedByHost && docked) closeSideChat(sessionId);
-		else if (docked && !paneOpen) host.openPane("side-chat");
+		else if (docked && !paneOpen) host.togglePane("side-chat");
 		else if (!docked && paneOpen)
 		{
 			closingPane.current = true;
 			host.closePane("side-chat");
 		}
-	}, [host, paneOpen, docked, sessionId]);
+	}, [host, loaded, paneOpen, docked, sessionId]);
+
+	const wasCovered = useRef(covered);
+	useEffect(() =>
+	{
+		if (host === null || !loaded) return;
+		const asked = wasCovered.current && !covered;
+		wasCovered.current = covered;
+		const nowCovered = docked && outOfSight;
+		if (asked && nowCovered) host.openPane("side-chat");
+		else if (covered !== nowCovered) setSideChatCovered(sessionId, nowCovered);
+	}, [host, loaded, covered, docked, outOfSight, sessionId]);
 }
 
 /** Copies the page's stylesheets and theme onto a pop-out window's document. */

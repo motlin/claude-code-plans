@@ -32,10 +32,14 @@ const SECONDARY_PANE_MESSAGE = "Side chat is only available in the primary pane.
 
 /**
  * Whether keyboard focus sits inside a tile-host pane rather than the main
- * chat. The docked side chat's own pane does not count.
+ * chat. The pane showing the docked side chat, its own or the side panel, does not count.
  */
 function focusInSecondaryPane(): boolean
 {
 	const pane = document.activeElement?.closest<HTMLElement>("[data-pane-root]");
-	return pane != null && pane.dataset["paneKind"] !== "side-chat";
+	return (
+		pane != null &&
+		pane.dataset["paneKind"] !== "side-chat" &&
+		pane.querySelector('[data-pane-kind="side-chat"]:not([hidden])') === null
+	);
 }

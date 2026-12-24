@@ -32,6 +32,10 @@ export function usePaneHost(): PaneHostApi
 export interface SidePanelApi
 {
 	panel: SidePanelTabs | null;
+	/** Whether the session's stored tabs have loaded; before that `keeps` knows none and a pane must not be opened. */
+	loaded: boolean;
+	/** Whether `kind` is one of the panel's tabs, which it stays while the toggle hides the panel. */
+	keeps: (kind: PaneKind) => boolean;
 	/** Upstream `toggleSidePanel`: hides the shown panel keeping its tabs, or shows it (empty when it had none). */
 	toggle: () => void;
 	/** Opens `kind` as a tab; a pane already open as its own tile takes focus instead, and an empty panel closes. */

@@ -16,6 +16,8 @@ export interface PanePageTab
 	detail: string | undefined;
 	/** A preview tab, which the next open replaces: italic until it is kept. */
 	preview: boolean;
+	/** What the tab is doing, e.g. "Working", for screen readers after the label. */
+	status?: string;
 	/** A tab the pane keeps first, such as the terminal's Claude: it cannot be closed, moved or renamed. */
 	pinned?: true;
 }
