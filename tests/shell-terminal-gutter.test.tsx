@@ -7,7 +7,7 @@ import {ShellTerminal} from "../src/components/shell-terminal";
 import {TerminalCommandMarks} from "../src/components/terminal-command-marks";
 import {encodeTerminalText} from "../src/lib/herdr/terminal-protocol";
 import type {GhosttyAppearance} from "../src/lib/server-fns";
-import {setTerminalCursorBlink, setTerminalCursorStyle} from "../src/lib/terminal-prefs";
+import {setTerminalCopyOnSelect, setTerminalCursorBlink, setTerminalCursorStyle} from "../src/lib/terminal-prefs";
 import {createPromptMarks, type PromptMarkTerminal} from "../src/lib/terminal-prompt-marks";
 import {installLocalStorage} from "./fake-storage";
 
@@ -33,6 +33,8 @@ const ghosttyState = vi.hoisted(() => (
 		written: string[];
 		focused: number;
 		options: object;
+		selection: string;
+		selectionListeners: Array<() => void>;
 	}>,
 	sockets: [] as EventTarget[],
 }));
@@ -74,6 +76,8 @@ vi.mock("../src/components/load-ghostty", () => (
 						written: [],
 						focused: 0,
 						options: {},
+						selection: "",
+						selectionListeners: [],
 					};
 					buffer =
 					{
@@ -103,7 +107,20 @@ vi.mock("../src/components/load-ghostty", () => (
 					}
 					hasSelection()
 					{
-						return false;
+						return this.record.selection !== "";
+					}
+					getSelection()
+					{
+						return this.record.selection;
+					}
+					onSelectionChange(listener: () => void)
+					{
+						this.record.selectionListeners.push(listener);
+						return {
+							dispose()
+							{
+							},
+						};
 					}
 					getScrollbackLength()
 					{
@@ -366,6 +383,49 @@ describe("shell terminal command marks", () =>
 		expect(
 			[...container.querySelectorAll<HTMLElement>(".xterm-decoration")].map((mark) => mark.style.top),
 		).toStrictEqual(["17px"]);
+	});
+});
+
+describe("shell terminal copy on select", () =>
+{
+	it("copies a dragged selection only while the pref is on", async () =>
+	{
+		installLocalStorage();
+		const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+		vi.stubGlobal(
+			"navigator",
+			{
+				userAgent: "",
+				clipboard:
+				{
+					writeText,
+				},
+			},
+		);
+		const {container} = renderShell();
+		await flush();
+		const terminal = ghosttyState.terminals[0]!;
+		const release = () =>
+		{
+			for (const listener of terminal.selectionListeners) listener();
+		};
+		const drag = (text: string) =>
+		{
+			terminal.selection = text;
+			document.addEventListener(
+				"mouseup",
+				release,
+				{
+					once: true,
+				},
+			);
+			fireEvent.mouseDown(container.querySelector("[data-terminal]")!);
+			fireEvent.mouseUp(document.body);
+		};
+		drag("alice  ");
+		setTerminalCopyOnSelect(true);
+		drag("bob  ");
+		expect(writeText.mock.calls).toStrictEqual([["bob"]]);
 	});
 });
 

@@ -10,7 +10,7 @@ import {followTerminalCursorPrefs, readTerminalPrefs, terminalCursorOptions} fro
 import {applyTerminalTheme} from "../lib/terminal-theme";
 import {TerminalPlaceholder} from "./terminal-placeholder";
 import {TerminalSelectionStatus} from "./terminal-selection-status";
-import {installTerminalInput, useTerminalSelectionActions} from "./terminal-input";
+import {installCopyOnSelect, installTerminalInput, useTerminalSelectionActions} from "./terminal-input";
 import {createOscFilter} from "../lib/terminal-osc-filter";
 import {loadGhostty} from "./load-ghostty";
 
@@ -117,6 +117,7 @@ export function HerdrTerminal({
 			const removeContrast = installTerminalContrast(terminal);
 			const cursor = followTerminalCursorPrefs(terminal, () => interactive);
 			installTerminalInput(terminal, selectionActions, () => multipleTabsRef.current, undefined, openFind);
+			const copyOnSelect = installCopyOnSelect(terminal, element, selectionActions.copy);
 			setOpenedTerminal(terminal);
 
 			let socket: WebSocket | null = null;
@@ -297,6 +298,7 @@ export function HerdrTerminal({
 				socket?.close(1000, "terminal view closed");
 				setOpenedTerminal(null);
 				cursor.dispose();
+				copyOnSelect.dispose();
 				removeContrast();
 				terminal.dispose();
 			};

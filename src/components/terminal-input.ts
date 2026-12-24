@@ -1,9 +1,10 @@
-import type {Terminal} from "ghostty-web";
+import type {IDisposable, Terminal} from "ghostty-web";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {dispatchShortcutEvent} from "../hooks/use-shortcut";
 import {writeClipboardText} from "../lib/clipboard";
 import {terminalHandlesKey} from "../lib/herdr/terminal-keys";
 import {isMacPlatform, matchesShortcut} from "../lib/shortcuts/match";
+import {readTerminalPrefs} from "../lib/terminal-prefs";
 import type {CommandScrollDirection} from "../lib/terminal-prompt-marks";
 import
 {
@@ -11,8 +12,10 @@ import
 	browserLinkOpener,
 	handleTerminalSelectionKey,
 	openTerminalLink,
+	type SelectableTerminal,
 	type SelectionActions,
 	TERMINAL_ATTACHED_MESSAGE,
+	trimTerminalSelection,
 } from "../lib/terminal-selection";
 
 const ANNOUNCEMENT_MS = 3000;
@@ -92,6 +95,65 @@ function handleFindKey(event: KeyboardEvent, terminal: Terminal, onFind: () => v
 	event.preventDefault();
 	if (!event.repeat) onFind();
 	return true;
+}
+
+type CopyOnSelectTerminal = SelectableTerminal &
+	Pick<Terminal, "onSelectionChange"> &
+	{
+		options: Pick<Terminal["options"], "copyOnSelect">;
+	};
+
+/**
+ * Upstream's Copy on select: a plain left drag copies its trimmed selection on release while the pref is on.
+ * Ghostty's own copy, on by default and untrimmed, is turned off. A selection that changes outside that
+ * mouse release (Select all, or one made by code) is never copied.
+ */
+export function installCopyOnSelect(
+	terminal: CopyOnSelectTerminal,
+	element: HTMLElement,
+	copy: SelectionActions["copy"],
+): IDisposable
+{
+	terminal.options.copyOnSelect = false;
+	let release: MouseEvent | null = null;
+	const onMouseUp = (event: MouseEvent): void =>
+	{
+		release = event;
+	};
+	const disarm = (): void =>
+	{
+		document.removeEventListener("mouseup", onMouseUp, true);
+	};
+	const onMouseDown = (event: MouseEvent): void =>
+	{
+		disarm();
+		if (event.button !== 0 || event.ctrlKey) return;
+		document.addEventListener(
+			"mouseup",
+			onMouseUp,
+			{
+				capture: true,
+				once: true,
+			},
+		);
+	};
+	element.addEventListener("mousedown", onMouseDown, true);
+	const selection = terminal.onSelectionChange(() =>
+	{
+		// The phase returns to NONE once the release has finished dispatching.
+		if (release === null || release.eventPhase === Event.NONE) return;
+		if (!readTerminalPrefs().copyOnSelect || !terminal.hasSelection()) return;
+		const text = trimTerminalSelection(terminal.getSelection());
+		if (text !== "") copy(text);
+	});
+	return {
+		dispose: () =>
+		{
+			disarm();
+			element.removeEventListener("mousedown", onMouseDown, true);
+			selection.dispose();
+		},
+	};
 }
 
 /**

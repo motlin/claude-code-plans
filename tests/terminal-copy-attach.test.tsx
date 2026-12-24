@@ -5,7 +5,7 @@ import type {Terminal} from "ghostty-web";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {Composer} from "../src/components/composer";
-import {installTerminalInput} from "../src/components/terminal-input";
+import {installCopyOnSelect, installTerminalInput} from "../src/components/terminal-input";
 import {formatContextAttachment, takeContextChips} from "../src/lib/context-attach";
 import
 {
@@ -17,6 +17,7 @@ import
 	TERMINAL_ATTACHED_MESSAGE,
 	trimTerminalSelection,
 } from "../src/lib/terminal-selection";
+import {setTerminalCopyOnSelect} from "../src/lib/terminal-prefs";
 import {installLocalStorage} from "./fake-storage";
 
 beforeEach(() =>
@@ -212,6 +213,142 @@ describe("handleTerminalSelectionKey", () =>
 				attached: [],
 			},
 		]);
+	});
+});
+
+describe("installCopyOnSelect", () =>
+{
+	it("copies a plain left drag's trimmed selection while the pref is on, and nothing else", () =>
+	{
+		const element = document.createElement("div");
+		document.body.append(element);
+		const listeners = new Set<() => void>();
+		const selectionChanged = () =>
+		{
+			for (const listener of listeners) listener();
+		};
+		// Ghostty reports a finished drag from its own mouseup listener on the document.
+		document.addEventListener("mouseup", selectionChanged);
+		let selection = "";
+		const options =
+		{
+			copyOnSelect: true,
+		};
+		const copied: string[] = [];
+		const subscription = installCopyOnSelect(
+			{
+				options,
+				hasSelection: () => selection !== "",
+				getSelection: () => selection,
+				onSelectionChange: (listener: () => void) =>
+				{
+					listeners.add(listener);
+					return {
+						dispose: () => listeners.delete(listener),
+					};
+				},
+			},
+			element,
+			(text) => copied.push(text),
+		);
+		const mouse = (target: EventTarget, type: string, init: MouseEventInit = {}) =>
+			target.dispatchEvent(
+				new MouseEvent(
+					type,
+					{
+						bubbles: true,
+						...init,
+					},
+				),
+			);
+		const drag = (text: string, init: MouseEventInit = {}) =>
+		{
+			copied.length = 0;
+			selection = text;
+			mouse(element, "mousedown", init);
+			mouse(document.body, "mouseup", init);
+			return [...copied];
+		};
+
+		const off = drag("alice  \n\n");
+		setTerminalCopyOnSelect(true);
+		const on = drag("alice  \n\n");
+		const blank = drag("   ");
+		const none = drag("");
+		const rightButton = drag(
+			"alice",
+			{
+				button: 2,
+			},
+		);
+		const controlClick = drag(
+			"alice",
+			{
+				ctrlKey: true,
+			},
+		);
+		// Select all, or a selection made by code, changes it with no mouse release under way.
+		selection = "alice";
+		selectionChanged();
+		const programmatic = [...copied];
+		mouse(document.body, "mouseup");
+		const releasedElsewhere = [...copied];
+		mouse(element, "mousedown");
+		mouse(
+			element,
+			"mousedown",
+			{
+				button: 2,
+			},
+		);
+		mouse(document.body, "mouseup");
+		const interrupted = [...copied];
+		setTerminalCopyOnSelect(false);
+		const offAgain = drag("alice");
+		setTerminalCopyOnSelect(true);
+		mouse(element, "mousedown");
+		subscription.dispose();
+		mouse(document.body, "mouseup");
+		const disposed = drag("alice");
+
+		document.removeEventListener("mouseup", selectionChanged);
+		element.remove();
+		expect(
+			{
+				options,
+				off,
+				on,
+				blank,
+				none,
+				rightButton,
+				controlClick,
+				programmatic,
+				releasedElsewhere,
+				interrupted,
+				offAgain,
+				disposed,
+				listeners: listeners.size,
+			},
+		).toStrictEqual(
+			{
+				options:
+				{
+					copyOnSelect: false,
+				},
+				off: [],
+				on: ["alice"],
+				blank: [],
+				none: [],
+				rightButton: [],
+				controlClick: [],
+				programmatic: [],
+				releasedElsewhere: [],
+				interrupted: [],
+				offAgain: [],
+				disposed: [],
+				listeners: 0,
+			},
+		);
 	});
 });
 

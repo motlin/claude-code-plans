@@ -32,7 +32,7 @@ import {TerminalCommandMarks} from "./terminal-command-marks";
 import {TerminalPlaceholder} from "./terminal-placeholder";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "./ui/cds-button-disabled";
 import {TerminalSelectionStatus} from "./terminal-selection-status";
-import {installTerminalInput, useTerminalSelectionActions} from "./terminal-input";
+import {installCopyOnSelect, installTerminalInput, useTerminalSelectionActions} from "./terminal-input";
 
 /** Upstream's ShellTerminal `contentPadding` (`SC`): pad-md above and below, and the left gutter for command marks. */
 const SHELL_TERMINAL_GUTTER = "var(--cds-pad-md)";
@@ -168,6 +168,7 @@ export function ShellTerminal({
 				(direction) => marks.scrollToCommand(direction),
 				openFind,
 			);
+			const copyOnSelect = installCopyOnSelect(terminal, element, selectionActions.copy);
 			const marksResizeSubscription = terminal.onResize(() =>
 			{
 				marks.handleResize();
@@ -337,6 +338,7 @@ export function ShellTerminal({
 				terminalWrite = null;
 				applyCursor = null;
 				cursor.dispose();
+				copyOnSelect.dispose();
 				if (retry) clearTimeout(retry);
 				if (resizeTimer) clearTimeout(resizeTimer);
 				resizeObserver.disconnect();

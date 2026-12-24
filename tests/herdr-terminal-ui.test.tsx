@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import {act, render, screen, waitFor} from "@testing-library/react";
+import {act, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {HerdrTerminal} from "../src/components/herdr-terminal";
 import type {GhosttyAppearance} from "../src/lib/server-fns";
+import {setTerminalCopyOnSelect} from "../src/lib/terminal-prefs";
 import {installLocalStorage} from "./fake-storage";
 
 const DEFAULT_APPEARANCE: GhosttyAppearance =
@@ -41,6 +42,7 @@ const terminalState = vi.hoisted(() => (
 	socketUrls: [] as string[],
 	webSockets: [] as EventTarget[],
 	dataListeners: [] as Array<(data: string) => void>,
+	selectionListeners: [] as Array<() => void>,
 	keyHandlers: [] as Array<(event: KeyboardEvent) => boolean>,
 	fitSize: null as
 	{
@@ -128,6 +130,23 @@ vi.mock("ghostty-web", () => (
 		onData(listener: (data: string) => void)
 		{
 			terminalState.dataListeners.push(listener);
+			return {
+				dispose()
+				{
+				},
+			};
+		}
+		hasSelection()
+		{
+			return true;
+		}
+		getSelection()
+		{
+			return "alice  ";
+		}
+		onSelectionChange(listener: () => void)
+		{
+			terminalState.selectionListeners.push(listener);
 			return {
 				dispose()
 				{
@@ -250,6 +269,7 @@ describe("live herdr terminal UI", () =>
 		terminalState.constructorOptions = [];
 		terminalState.closeCalls = [];
 		terminalState.sentMessages = [];
+		terminalState.selectionListeners = [];
 		terminalState.socketUrls = [];
 		terminalState.webSockets = [];
 		terminalState.dataListeners = [];
@@ -551,6 +571,54 @@ describe("live herdr terminal UI", () =>
 			{
 				terminals: 1,
 				errors: 0,
+			},
+		);
+	});
+
+	it("copies a dragged selection only while Copy on select is on", async () =>
+	{
+		const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+		vi.stubGlobal(
+			"navigator",
+			{
+				userAgent: "",
+				clipboard:
+				{
+					writeText,
+				},
+			},
+		);
+		const {container} = render(<HerdrTerminal sessionId="session-test-100" variant="pane" />);
+		releaseFonts();
+		await waitFor(() =>
+		{
+			expect(terminalState.selectionListeners.length).toBe(1);
+		});
+		const drag = () =>
+		{
+			document.addEventListener(
+				"mouseup",
+				() => terminalState.selectionListeners[0]?.(),
+				{
+					once: true,
+				},
+			);
+			fireEvent.mouseDown(container.querySelector("[data-terminal]")!);
+			fireEvent.mouseUp(document.body);
+			return writeText.mock.calls.length;
+		};
+		const off = drag();
+		setTerminalCopyOnSelect(true);
+		drag();
+		expect(
+			{
+				off,
+				copied: writeText.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				off: 0,
+				copied: [["alice"]],
 			},
 		);
 	});
