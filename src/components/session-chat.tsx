@@ -149,7 +149,8 @@ import {TurnUndoSendContext} from "./turn-undo-send-context";
 import {HardBlockHostContext} from "./hard-block-host";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import type {TranscriptMode} from "../lib/transcript-mode";
-import {focusTurns, type FocusArrival, type FocusTurn} from "../lib/focus-view";
+import {focusSpokenText} from "../lib/speech-text";
+import {focusReplies, focusTurns, type FocusArrival, type FocusTurn} from "../lib/focus-view";
 import {FocusArrivals} from "./focus-arrivals";
 import {TranscriptModeContext} from "./transcript-mode-context";
 import {hmrPersist} from "../lib/hmr-persist";
@@ -624,6 +625,8 @@ interface AssistantDisplaySpan
 	endpoint: MessageSessionLine;
 	anchorLineIndex: number;
 	text: string;
+	/** What Read aloud speaks in the Focus view; absent in every other view, which speaks `text`. */
+	spokenText?: string;
 	/** The copy text ends with a chapter title's newline, so the next item joins it without a blank line. */
 	endsWithChapter?: boolean;
 }
@@ -679,9 +682,12 @@ function collectAssistantDisplaySpans(
 	renderProps: LineRenderProps,
 	skipSet: ReadonlySet<number>,
 	compactionStatuses: ReadonlySet<number>,
+	/** In the Focus view, the finished turns' replies; null in every other view. */
+	replies: ReadonlySet<SessionLine> | null,
 ): Map<number, AssistantDisplaySpan>
 {
 	const byLine = new Map<number, AssistantDisplaySpan>();
+	const spanLines = new Map<AssistantDisplaySpan, MessageSessionLine[]>();
 	let current: AssistantDisplaySpan | undefined;
 	for (const [index, line] of lines.entries())
 	{
@@ -739,15 +745,21 @@ function collectAssistantDisplaySpans(
 				anchorLineIndex: line.lineIndex,
 				text,
 			};
+			spanLines.set(current, [line]);
 		}
 		else
 		{
+			spanLines.get(current)?.push(line);
 			current.endpoint = line;
 			current.anchorLineIndex = line.lineIndex;
 			if (text !== "") current.text = joinSpanText(current.text, text, current.endsWithChapter === true);
 		}
 		if (text !== "") current.endsWithChapter = chapter?.kind === "heading";
 		byLine.set(line.lineIndex, current);
+	}
+	if (replies !== null)
+	{
+		for (const [span, members] of spanLines) span.spokenText = focusSpokenText(members, replies, span.text);
 	}
 	return byLine;
 }
@@ -912,6 +924,7 @@ function AssistantDisplaySpanFooter({span}: {span: AssistantDisplaySpan})
 				<AssistantMessageActions
 					message={messageRef(displayed.endpoint, displayed.sourceSessionId)}
 					text={displayed.text}
+					spokenText={displayed.spokenText}
 					timestamp={displayed.endpoint.timestamp}
 					details={assistantTurnDetails(
 						displayed.endpoint,
@@ -3833,7 +3846,13 @@ function buildSessionListEntries(
 		: new Set(compactBoundariesBySummary(lines).keys());
 	const displaySpans = verbose
 		? undefined
-		: collectAssistantDisplaySpans(lines, renderProps, skipSet, compactionStatuses);
+		: collectAssistantDisplaySpans(
+				lines,
+				renderProps,
+				skipSet,
+				compactionStatuses,
+				focusRunning === null ? null : focusReplies(lines, renderProps.toolResultMap, turnInProgress),
+			);
 	const sameSpan = (first: SessionLine, next: SessionLine) =>
 		verbose ||
 		(getSourceSessionId(first, renderProps.sessionId) === getSourceSessionId(next, renderProps.sessionId) &&

@@ -51,6 +51,8 @@ export interface MessageActionsProps
 	message: TranscriptMessageRef | undefined;
 	/** The message's text as written, which Copy copies. */
 	text: string;
+	/** What Read aloud speaks when it differs from the copy text: in the Focus view, the reply alone. */
+	spokenText?: string | undefined;
 	/** Context shown by the turn heading when it differs from the authored copy text. */
 	contextText?: string;
 	timestamp?: string | undefined;
@@ -580,6 +582,7 @@ export function QuoteCopyAction({quote, onCopied}: {quote: string; onCopied: () 
 export function AssistantMessageActions({
 	message,
 	text,
+	spokenText = text,
 	timestamp,
 	details,
 	hovered,
@@ -599,7 +602,7 @@ export function AssistantMessageActions({
 			<CopyAction text={text} getHtml={getHtml} first />
 			<ForkAction message={message} />
 			<PinAction message={message} />
-			<ReadAloudAction text={text} />
+			<ReadAloudAction text={spokenText} />
 			<MessageTime timestamp={timestamp} details={details} inner="left" />
 		</ActionBar>
 	);

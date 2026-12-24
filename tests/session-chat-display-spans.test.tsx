@@ -9,6 +9,7 @@ import {TranscriptActionsContext, type TranscriptActions} from "../src/component
 import {writeClipboardText} from "../src/lib/clipboard";
 import {messageText} from "../src/lib/transcript-action-targets";
 import {processTranscript} from "../src/lib/transcript";
+import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {fakeSettings} from "./helpers/fake-settings";
 
 vi.mock("../src/components/settings-context", () => (
@@ -1232,7 +1233,7 @@ describe("assistant display-span actions", () =>
 			},
 		);
 	});
-	it("keeps repeated authored text and excludes thinking, tools, and reminders from speech", () =>
+	it("keeps repeated authored text and excludes thinking, tools, and reminders from speech, which in Focus is the reply alone", () =>
 	{
 		const records = [
 			text("example-first", "Example repeated."),
@@ -1262,25 +1263,28 @@ describe("assistant display-span actions", () =>
 			...command("example-command"),
 			text("example-last", "Example repeated."),
 		];
-		const view = render(
+		const mode = (transcriptMode: TranscriptMode) =>
 			chat(
 				records,
 				{
 					showThinking: true,
-					transcriptMode: "thinking",
+					transcriptMode,
 				},
-			),
-		);
+			);
+		const view = render(mode("thinking"));
 		fireEvent.click(button(footers(view.container)[0]!, "Read aloud"));
+		view.unmount();
+		const focusView = render(mode("focus"));
+		fireEvent.click(button(footers(focusView.container)[0]!, "Read aloud"));
 		expect(
 			{
-				footers: footers(view.container).map(anchor),
+				footers: footers(focusView.container).map(anchor),
 				speech: speak.mock.calls.map(([utterance]) => utterance.text),
 			},
 		).toStrictEqual(
 			{
 				footers: ["5"],
-				speech: ["Example repeated.\n\nExample repeated."],
+				speech: ["Example repeated.\n\nExample repeated.", "Example repeated."],
 			},
 		);
 	});

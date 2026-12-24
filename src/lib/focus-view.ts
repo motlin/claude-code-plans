@@ -433,6 +433,27 @@ function visibleReplies(items: readonly TurnItem[], closing: TurnItem): Readonly
 	return visible;
 }
 
+/**
+ * Upstream `replyItemsOf` (`Ei`): the lines that are finished turns' replies, which is all Read aloud speaks in Focus.
+ * As upstream, a short update that folded into a later turn still counts.
+ */
+export function focusReplies(
+	lines: readonly SessionLine[],
+	toolResultMap: ReadonlyMap<string, ToolResultInfo>,
+	responding: boolean,
+): ReadonlySet<SessionLine>
+{
+	return new Set(
+		draftTurns(lines, toolResultMap, responding).flatMap(({items, closing}) =>
+			closing === undefined
+				? []
+				: Array.from(visibleReplies(items, closing), ({index}) =>
+						defined(lines[index], "a reply's index is in range"),
+					),
+		),
+	);
+}
+
 /** Upstream `Gi`: what a call tried to do, so a later call that did it makes an earlier failure good. */
 function attemptKeys({name, input}: TurnCall): string[]
 {
