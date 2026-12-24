@@ -368,7 +368,7 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
-	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and draws its cursor at upstream's size and pace, in the app's style over the preference", async () =>
+	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and draws its cursor at upstream's size and pace, in the app's style over the preference, while its row is on screen", async () =>
 	{
 		const texts:
 		{
@@ -488,6 +488,14 @@ describe("installMinimumContrast", () =>
 		terminal.blur();
 		const unfocused = [5500, 6100].map(drawCursor);
 		const besideOutline = lastColor(texts, "R");
+		terminal.focus();
+		// Two rows into the scrollback, then the cursor on the top row of the two-row screen.
+		terminal.write("\r\n\n\n\u001B[H");
+		const scrolledBack = [0, 1, 2, 1].map((rows) =>
+		{
+			terminal.scrollToLine(rows);
+			return drawCursor(6100);
+		});
 		removeBlink();
 		removeContrast();
 		terminal.dispose();
@@ -525,6 +533,7 @@ describe("installMinimumContrast", () =>
 				appSteadyUnderline,
 				unfocused,
 				besideOutline,
+				scrolledBack,
 			},
 		).toStrictEqual(
 			{
@@ -547,6 +556,12 @@ describe("installMinimumContrast", () =>
 				appSteadyUnderline: [[[cursorFill, 0, 14, 8, 2]], [[cursorFill, 0, 14, 8, 2]]],
 				unfocused: [outline, outline],
 				besideOutline: css(7),
+				scrolledBack: [
+					[[cursorFill, 0, 14, 8, 2]],
+					[[cursorFill, 0, 30, 8, 2]],
+					[],
+					[[cursorFill, 0, 30, 8, 2]],
+				],
 			},
 		);
 	});
