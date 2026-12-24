@@ -4,6 +4,7 @@ import {dispatchShortcutEvent} from "../hooks/use-shortcut";
 import {writeClipboardText} from "../lib/clipboard";
 import {terminalHandlesKey} from "../lib/herdr/terminal-keys";
 import {isMacPlatform, matchesShortcut} from "../lib/shortcuts/match";
+import {type TerminalFindStep, terminalFindStepMode} from "../lib/terminal-find";
 import {readTerminalPrefs} from "../lib/terminal-prefs";
 import type {CommandScrollDirection} from "../lib/terminal-prompt-marks";
 import
@@ -84,16 +85,28 @@ function handleCommandScrollKey(
 	return scrollToCommand(event.code === "ArrowUp" ? "previous" : "next");
 }
 
-/**
- * Upstream's ⌘F (Ctrl+F off the Mac) in a terminal. Off the Mac a full-screen program on the alternate screen
- * keeps the key. The page's own ⌘F stands down because the event is prevented.
- */
-function handleFindKey(event: KeyboardEvent, terminal: Terminal, onFind: () => void): boolean
+/** One terminal's find bar, as its key handler sees it. */
+export interface TerminalFindControls
 {
-	if (!matchesShortcut(event, "find")) return false;
+	open: () => void;
+	/** False while the bar is closed, which leaves the key to the terminal. */
+	step: (...args: Parameters<TerminalFindStep>) => boolean;
+}
+
+/**
+ * Upstream's find keys in a terminal: ⌘F (Ctrl+F off the Mac) opens the bar, and ⌘G / ⇧⌘G (Ctrl+G and F3 off
+ * the Mac) step it while it is open. Off the Mac a full-screen program on the alternate screen keeps them. The
+ * page's own find bar stands down because the event is prevented.
+ */
+function handleFindKey(event: KeyboardEvent, terminal: Terminal, find: TerminalFindControls): boolean
+{
+	const opens = matchesShortcut(event, "find");
+	const mode = terminalFindStepMode(event);
+	if (!opens && mode === null) return false;
 	if (!isMacPlatform() && terminal.buffer.active.type !== "normal") return false;
+	if (mode !== null && !find.step(mode)) return false;
 	event.preventDefault();
-	if (!event.repeat) onFind();
+	if (opens && !event.repeat) find.open();
 	return true;
 }
 
@@ -167,14 +180,14 @@ export function installTerminalInput(
 	actions: SelectionActions,
 	hasMultipleTabs: () => boolean = () => false,
 	scrollToCommand?: (direction: CommandScrollDirection) => boolean,
-	onFind?: () => void,
+	find?: TerminalFindControls,
 ): void
 {
 	terminal.attachCustomKeyEventHandler((event) =>
 	{
 		if (handleTerminalSelectionKey(event, terminal, actions)) return true;
 		if (scrollToCommand && handleCommandScrollKey(event, terminal, scrollToCommand)) return true;
-		if (onFind && handleFindKey(event, terminal, onFind)) return true;
+		if (find && handleFindKey(event, terminal, find)) return true;
 		if (
 			terminalHandlesKey(
 				event,

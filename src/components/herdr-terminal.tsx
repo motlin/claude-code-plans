@@ -84,7 +84,7 @@ export function HerdrTerminal({
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId ?? null);
 	const [openedTerminal, setOpenedTerminal] = useState<Terminal | null>(null);
 	const searchable = status !== "connecting" && status !== "error";
-	const {openFind, findBar} = useTerminalFindBar(searchable && !hidden ? openedTerminal : null);
+	const {find, findBar} = useTerminalFindBar(searchable && !hidden ? openedTerminal : null);
 	const {ready: themeReady, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
 
 	useEffect(() =>
@@ -120,7 +120,7 @@ export function HerdrTerminal({
 			const removeContrast = installTerminalContrast(terminal);
 			const removeCursorBlink = installTerminalCursorBlink(terminal);
 			const cursor = followTerminalCursorPrefs(terminal, () => interactive);
-			installTerminalInput(terminal, selectionActions, () => multipleTabsRef.current, undefined, openFind);
+			installTerminalInput(terminal, selectionActions, () => multipleTabsRef.current, undefined, find);
 			const copyOnSelect = installCopyOnSelect(terminal, element, selectionActions.copy);
 			setOpenedTerminal(terminal);
 
@@ -328,7 +328,7 @@ export function HerdrTerminal({
 			disposed = true;
 			teardown?.();
 		};
-	}, [sessionId, paneId, interactive, selectionActions, openFind, themeReady, codeTheme, codeFontSize]);
+	}, [sessionId, paneId, interactive, selectionActions, find, themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>
 	{

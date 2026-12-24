@@ -1,4 +1,5 @@
 import {FILE_MATCH_LIMIT, fileFindMatcher, type FindMatcher, type FindOptions} from "./find-in-file";
+import {matchesShortcut} from "./shortcuts/match";
 
 /**
  * Upstream's terminal find engine (c6bf19e8f `va` and its helpers), ported from xterm to ghostty-web. It
@@ -79,6 +80,16 @@ export interface TerminalLogicalLine
 
 /** Which match becomes current; `none` leaves the selection alone. */
 export type TerminalFindMode = "newest" | "here" | "next" | "previous" | "none";
+
+/** Moves an open find bar to a neighbouring match. */
+export type TerminalFindStep = (mode: "next" | "previous") => void;
+
+/** Which way a key steps an open find bar (c5cf26fff `De`): ⌘G and ⇧⌘G, or Ctrl+G and F3 off the Mac. */
+export function terminalFindStepMode(event: KeyboardEvent): Parameters<TerminalFindStep>[0] | null
+{
+	if (matchesShortcut(event, "find_next")) return "next";
+	return matchesShortcut(event, "find_prev") ? "previous" : null;
+}
 
 export interface TerminalFindResult
 {

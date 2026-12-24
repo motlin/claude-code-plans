@@ -10,6 +10,7 @@ import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {CDS_ICON_ONLY_DISABLED} from "../src/components/ui/cds-button-disabled";
 import {registerTruncatingLabel} from "../src/lib/find-in-page/label-shift";
 import {endFind, registerFindProvider} from "../src/lib/find-in-page/store";
+import type {TerminalFindStep} from "../src/lib/terminal-find";
 import {fakeTerminal} from "./helpers/fake-terminal";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
@@ -630,7 +631,10 @@ describe("TerminalFindBar", () =>
 		);
 		const onClose = vi.fn<() => void>();
 		const inputRef = createRef<HTMLInputElement>();
-		const {container} = render(<TerminalFindBar terminal={terminal} inputRef={inputRef} onClose={onClose} />);
+		const stepRef = createRef<TerminalFindStep>();
+		const {container} = render(
+			<TerminalFindBar terminal={terminal} inputRef={inputRef} stepRef={stepRef} onClose={onClose} />,
+		);
 		const field = inputRef.current;
 		if (field === null) throw new Error("the terminal find bar has no input");
 		const button = (label: string): HTMLButtonElement =>
@@ -644,6 +648,7 @@ describe("TerminalFindBar", () =>
 			fake,
 			field,
 			onClose,
+			stepRef,
 			button,
 			says: () => container.querySelector("[aria-live]")?.textContent,
 			query: (value: string) =>
@@ -892,6 +897,76 @@ describe("TerminalFindBar", () =>
 				shared: "true",
 				restored: "false",
 				untouched: [],
+			},
+		);
+	});
+
+	it("steps on ⌘G and ⇧⌘G from anywhere in its pane, before the page's find bar, unless the terminal took the key", () =>
+	{
+		const {container, field, fake, stepRef, says, query} = open();
+		const reachedPage: boolean[] = [];
+		const onPageKey = (event: KeyboardEvent) => reachedPage.push(event.defaultPrevented);
+		window.addEventListener("keydown", onPageKey);
+		const takeKey = (event: Event) =>
+		{
+			event.preventDefault();
+		};
+		const press = (target: Element, shiftKey = false) =>
+		{
+			fireEvent.keyDown(
+				target,
+				{
+					key: "g",
+					code: "KeyG",
+					metaKey: true,
+					shiftKey,
+				},
+			);
+			return says();
+		};
+		const empty = [press(field), fake.calls.length];
+		query("foo");
+		const steps =
+		{
+			typed: says(),
+			inBar: press(field),
+			inBarShift: press(field, true),
+			inPane: press(container),
+			outside: press(document.body),
+		};
+		field.addEventListener("keydown", takeKey);
+		const taken = press(field);
+		window.removeEventListener("keydown", onPageKey);
+		act(() =>
+		{
+			stepRef.current?.("next");
+		});
+		const fromTerminal = says();
+		cleanup();
+		expect(
+			{
+				empty,
+				steps,
+				taken,
+				fromTerminal,
+				reachedPage,
+				unmounted: stepRef.current,
+			},
+		).toStrictEqual(
+			{
+				empty: ["", 0],
+				steps:
+				{
+					typed: "3 of 3",
+					inBar: "1 of 3",
+					inBarShift: "3 of 3",
+					inPane: "1 of 3",
+					outside: "1 of 3",
+				},
+				taken: "1 of 3",
+				fromTerminal: "2 of 3",
+				reachedPage: [true, true, true, true, false, true],
+				unmounted: null,
 			},
 		);
 	});

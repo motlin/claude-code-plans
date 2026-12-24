@@ -560,7 +560,7 @@ describe("shell terminal prefs", () =>
 
 describe("shell terminal find", () =>
 {
-	it("opens a bar per terminal on ⌘F, and closes it on Escape, when the tab hides, or when the shell fails", async () =>
+	it("opens a bar per terminal on ⌘F, whose ⌘G steps only that bar, and closes it on Escape, when the tab hides, or when the shell fails", async () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Macintosh");
 		const terminals = (hidden: boolean) => (
@@ -585,21 +585,28 @@ describe("shell terminal find", () =>
 				);
 			}
 		};
-		const find = (index: number) =>
+		/** Whether the terminal's key handler claimed ⌘ with `key`. */
+		const press = (index: number, key: "f" | "g") =>
 		{
+			let claimed: boolean | undefined;
 			act(() =>
 			{
-				ghosttyState.terminals[index]?.keyHandler?.(
+				claimed = ghosttyState.terminals[index]?.keyHandler?.(
 					new KeyboardEvent(
 						"keydown",
 						{
-							code: "KeyF",
-							key: "f",
+							code: `Key${key.toUpperCase()}`,
+							key,
 							metaKey: true,
 						},
 					),
 				);
 			});
+			return claimed;
+		};
+		const find = (index: number) =>
+		{
+			press(index, "f");
 		};
 		/** Whether each terminal's own root holds an open bar. */
 		const bars = () =>
@@ -620,8 +627,10 @@ describe("shell terminal find", () =>
 			);
 		});
 		const connected = bars();
+		const stepClosed = press(0, "g");
 		find(0);
 		const first = bars();
+		const stepOpen = [press(0, "g"), press(1, "g")];
 		const focused = document.activeElement === input() && input()?.getAttribute("aria-label");
 		input()?.blur();
 		find(0);
@@ -653,7 +662,9 @@ describe("shell terminal find", () =>
 			{
 				connecting,
 				connected,
+				stepClosed,
 				first,
+				stepOpen,
 				focused,
 				refocused,
 				both,
@@ -668,7 +679,9 @@ describe("shell terminal find", () =>
 			{
 				connecting: [false, false],
 				connected: [false, false],
+				stepClosed: false,
 				first: [true, false],
+				stepOpen: [true, false],
 				focused: "Find in terminal",
 				refocused: true,
 				both: [true, true],

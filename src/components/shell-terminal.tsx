@@ -112,7 +112,7 @@ export function ShellTerminal({
 	} | null>(null);
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId);
 	const searchable = lifecycle.phase === "live" || lifecycle.phase === "reconnecting" || lifecycle.phase === "exited";
-	const {openFind, findBar} = useTerminalFindBar(searchable && !hidden ? (commandMarks?.terminal ?? null) : null);
+	const {find, findBar} = useTerminalFindBar(searchable && !hidden ? (commandMarks?.terminal ?? null) : null);
 	const {ready: themeReady, mode, theme: codeTheme, fontSize: codeFontSize} = useTerminalTheme();
 
 	useEffect(() =>
@@ -185,7 +185,7 @@ export function ShellTerminal({
 				selectionActions,
 				() => multipleTabsRef.current,
 				(direction) => marks.scrollToCommand(direction),
-				openFind,
+				find,
 			);
 			const copyOnSelect = installCopyOnSelect(terminal, element, selectionActions.copy);
 			const marksResizeSubscription = terminal.onResize(() =>
@@ -400,7 +400,7 @@ export function ShellTerminal({
 			disposed = true;
 			teardown?.();
 		};
-	}, [ptyKey, selectionActions, openFind, themeReady, codeTheme, codeFontSize]);
+	}, [ptyKey, selectionActions, find, themeReady, codeTheme, codeFontSize]);
 
 	useEffect(() =>
 	{

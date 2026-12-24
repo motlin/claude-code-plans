@@ -30,7 +30,7 @@ afterEach(() =>
 	vi.restoreAllMocks();
 });
 
-/** Sends one keydown through an installed terminal key handler that can open the find bar. */
+/** Sends one keydown through an installed terminal key handler that can open the find bar, and step it while `barOpen`. */
 function pressWithFind(
 	userAgent: string,
 	type: "normal" | "alternate",
@@ -38,6 +38,7 @@ function pressWithFind(
 	{
 		repeat?: boolean;
 	},
+	barOpen = false,
 )
 {
 	vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
@@ -62,7 +63,14 @@ function pressWithFind(
 		},
 		() => false,
 		undefined,
-		() => calls.push("find"),
+		{
+			open: () => calls.push("find"),
+			step: (mode) =>
+			{
+				if (barOpen) calls.push(mode);
+				return barOpen;
+			},
+		},
 	);
 	const claimed = handlers[0]?.(
 		{
@@ -131,6 +139,75 @@ describe("terminal key passthrough", () =>
 				macControl: passed,
 				linux: opened,
 				linuxAlternate: passed,
+			},
+		);
+	});
+
+	it("steps an open find bar on ⌘G and ⇧⌘G on a Mac, and on Ctrl+G and F3 elsewhere only on the normal screen", () =>
+	{
+		const g =
+		{
+			key: "g",
+			code: "KeyG",
+		};
+		const f3 =
+		{
+			key: "F3",
+			code: "F3",
+		};
+		const pressed = (userAgent: string, type: "normal" | "alternate", init: KeyInit, barOpen = true) =>
+			[false, true].map((shiftKey) =>
+				pressWithFind(
+					userAgent,
+					type,
+					{
+						...init,
+						shiftKey,
+					},
+					barOpen,
+				),
+			);
+		const command =
+		{
+			...g,
+			metaKey: true,
+		};
+		const control =
+		{
+			...g,
+			ctrlKey: true,
+		};
+		const stepped = ["next", "previous"].map((mode) => (
+		{
+			claimed: true,
+			calls: [mode, "preventDefault"],
+		}));
+		const passed = [false, true].map(() => (
+		{
+			claimed: false,
+			calls: [],
+		}));
+		expect(
+			{
+				mac: pressed("Macintosh", "normal", command),
+				macAlternate: pressed("Macintosh", "alternate", command),
+				macF3: pressed("Macintosh", "normal", f3),
+				macClosed: pressed("Macintosh", "normal", command, false),
+				linux: pressed("Linux", "normal", control),
+				linuxF3: pressed("Linux", "normal", f3),
+				linuxAlternate: pressed("Linux", "alternate", control),
+				linuxClosed: pressed("Linux", "normal", f3, false),
+			},
+		).toStrictEqual(
+			{
+				mac: stepped,
+				macAlternate: stepped,
+				macF3: passed,
+				macClosed: passed,
+				linux: stepped,
+				linuxF3: stepped,
+				linuxAlternate: passed,
+				linuxClosed: passed,
 			},
 		);
 	});

@@ -865,7 +865,7 @@ describe("live herdr terminal UI", () =>
 		);
 	});
 
-	it("opens the find bar over its terminal on ⌘F while the tab shows", async () =>
+	it("opens the find bar over its terminal on ⌘F while the tab shows, and claims ⌘G only while it is open", async () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Macintosh");
 		const view = render(<HerdrTerminal sessionId="session-test-100" variant="pane" interactive />);
@@ -906,9 +906,30 @@ describe("live herdr terminal UI", () =>
 			);
 		});
 		const bars = () => view.container.querySelectorAll("[data-terminal] ~ [data-terminal-find]").length;
-		const open = bars();
+		const step = () =>
+			terminalState.keyHandlers[0]!(
+				new KeyboardEvent(
+					"keydown",
+					{
+						key: "g",
+						code: "KeyG",
+						metaKey: true,
+					},
+				),
+			);
+		const open = [bars(), step()];
 		view.rerender(<HerdrTerminal sessionId="session-test-100" variant="pane" interactive hidden />);
-		expect([open, bars()]).toStrictEqual([1, 0]);
+		expect(
+			{
+				open,
+				hidden: [bars(), step()],
+			},
+		).toStrictEqual(
+			{
+				open: [1, true],
+				hidden: [0, false],
+			},
+		);
 	});
 
 	it("sizes the terminal font from Settings ▸ Code font size over the Ghostty size", async () =>

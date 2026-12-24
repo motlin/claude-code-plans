@@ -1,6 +1,15 @@
 /** Upstream's "Find in terminal…" bar (c6bf19e8f `co`). See .llm/upstream-sync/features/terminal-find-bar.md. */
 
-import {type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useState} from "react";
+import
+{
+	type KeyboardEvent as ReactKeyboardEvent,
+	type MouseEvent,
+	type RefObject,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	useState,
+} from "react";
 
 import {type FindOptions, findStatusText} from "../lib/find-in-file";
 import {sharedFindOptions, toggleFindOption} from "../lib/find-options";
@@ -10,6 +19,8 @@ import
 	runTerminalFind,
 	terminalFindPrefill,
 	type TerminalFindMode,
+	type TerminalFindStep,
+	terminalFindStepMode,
 	type TerminalFindTarget,
 	terminalMatcher,
 } from "../lib/terminal-find";
@@ -57,10 +68,13 @@ function keepFocusInBar(event: MouseEvent)
 export function TerminalFindBar({
 	terminal,
 	inputRef,
+	stepRef,
 	onClose,
 }: {
 	terminal: FindableTerminal;
 	inputRef: RefObject<HTMLInputElement | null>;
+	/** Holds the bar's step while it is open, for the terminal's own key handler. */
+	stepRef: RefObject<TerminalFindStep | null>;
 	onClose: () => void;
 })
 {
@@ -79,10 +93,31 @@ export function TerminalFindBar({
 	{
 		setResult(runTerminalFind(terminal, terminalMatcher(nextQuery, nextOptions), mode));
 	};
-	const step = (mode: "next" | "previous") =>
+	const step: TerminalFindStep = (mode) =>
 	{
-		search(query, options, mode);
+		if (query !== "") search(query, options, mode);
 	};
+	useImperativeHandle(stepRef, () => step);
+
+	// Upstream `Oe`: the step keys work from anywhere in the terminal's pane, the bar's parent.
+	const rootRef = useRef<HTMLDivElement>(null);
+	useEffect(() =>
+	{
+		const pane = rootRef.current?.parentElement;
+		const onKeyDown = (event: KeyboardEvent) =>
+		{
+			if (event.defaultPrevented) return;
+			const mode = terminalFindStepMode(event);
+			if (mode === null) return;
+			event.preventDefault();
+			stepRef.current?.(mode);
+		};
+		pane?.addEventListener("keydown", onKeyDown);
+		return () =>
+		{
+			pane?.removeEventListener("keydown", onKeyDown);
+		};
+	}, [stepRef]);
 	const toggle = (option: keyof FindOptions) =>
 	{
 		const next = toggleFindOption(options, option);
@@ -90,7 +125,7 @@ export function TerminalFindBar({
 		search(query, next, query === "" ? "none" : "here");
 	};
 
-	const handleBarKeyDown = (event: KeyboardEvent) =>
+	const handleBarKeyDown = (event: ReactKeyboardEvent) =>
 	{
 		if (event.key === "Escape" && !event.nativeEvent.isComposing)
 		{
@@ -109,6 +144,7 @@ export function TerminalFindBar({
 
 	return (
 		<div
+			ref={rootRef}
 			role="presentation"
 			data-terminal-find=""
 			data-escape-owner=""
@@ -144,7 +180,7 @@ export function TerminalFindBar({
 							{
 								if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
 								event.preventDefault();
-								if (query !== "") step(event.shiftKey ? "next" : "previous");
+								step(event.shiftKey ? "next" : "previous");
 							}}
 							slotEnd={
 								<span role="group" aria-label="Search options" className="flex items-center gap-xs">
