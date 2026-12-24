@@ -197,12 +197,14 @@ import {paletteFilterLabels, paletteTypeLabels} from "../lib/schema-choices";
 import
 {
 	capOrganic,
+	comparePaletteRows,
 	interleaveByRank,
 	matchPaletteSession,
 	PALETTE_FILTERED_MAX_ITEMS,
 	PALETTE_MAX_ORGANIC_ITEMS,
 	paletteRank,
 	paletteTokens,
+	paletteWeaker,
 	type PaletteRank,
 } from "../lib/palette-rank";
 import {phraseMatches, relativeBucket, titleMatches, type Snippet, type TextMatch} from "../lib/search-text";
@@ -3169,17 +3171,30 @@ function PalettePopup({
 	// Upstream's `Z`: the trimmed, lowercased query every non-conversation row label highlights as one phrase.
 	const lowerQuery = tokens.text.toLowerCase();
 	const rankOf = (label: string, prNumber?: number) => paletteRank(label, tokens.text, queryTokens, prNumber);
+	const orderedInstant = instant
+		.map((row) =>
+		{
+			const rank = rankOf(row.title, row.prNumber);
+			return {
+				row,
+				rank,
+				weaker: paletteWeaker(row.title, tokens.text, queryTokens, rank, row.prNumber),
+				archived: row.archived === true,
+				mtime: row.mtime,
+			};
+		})
+		.toSorted(comparePaletteRows);
 	const typedOrder = interleaveByRank<TypedPaletteItem, TypedPaletteItem>(
 		matchedTyped.map(({label, typed}) => (
 		{
 			...typed,
 			rank: rankOf(label),
 		})),
-		instant.map((row) => (
+		orderedInstant.map(({row, rank}) => (
 		{
 			kind: "row" as const,
 			row,
-			rank: rankOf(row.title, row.prNumber),
+			rank,
 		})),
 	);
 	// Upstream's `Zn = K==="search" ? 25 : 7` organic cap and `Ne = xe.slice(0, max(0, m − Ae − Te))`: fetched rows

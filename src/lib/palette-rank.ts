@@ -39,6 +39,50 @@ export function paletteRank(label: string, query: string, tokens: readonly strin
 	return tokensMatchLabel(normalized, tokens, prNumber) ? 1 : 2;
 }
 
+/** Upstream's `ns`: the two characters around a hit's start when it falls inside a word (a camelCase hump does not). */
+const INSIDE_WORD = /^(?:\p{LC}\p{Ll}|\p{Lu}\p{Lu}|\p{N}\p{N})/u;
+
+/** Upstream's `rs`: a prefix label that is not the whole query, or a token found only inside words, sorts later in its rank. */
+export function paletteWeaker(
+	label: string,
+	query: string,
+	tokens: readonly string[],
+	rank: PaletteRank,
+	prNumber?: number,
+): boolean
+{
+	if (rank === 0) return label.trim().toLowerCase() !== query.trim().toLowerCase();
+	if (rank === 2) return false;
+	const text = prNumber !== undefined && tokens.includes(String(prNumber)) ? `${label} pr ${prNumber}` : label;
+	const normalized = text.toLowerCase();
+	return !tokens.every((token) =>
+	{
+		let index = normalized.indexOf(token);
+		while (index > 0 && INSIDE_WORD.test(text.slice(index - 1, index + 1)))
+		{
+			index = normalized.indexOf(token, index + 1);
+		}
+		return index !== -1;
+	});
+}
+
+interface PaletteRowOrder
+{
+	weaker: boolean;
+	archived: boolean;
+	mtime: string;
+}
+
+/** Upstream's `Ic` order inside one rank: stronger matches first, then unarchived, then newest. */
+export function comparePaletteRows(left: PaletteRowOrder, right: PaletteRowOrder): number
+{
+	return (
+		Number(left.weaker) - Number(right.weaker) ||
+		Number(left.archived) - Number(right.archived) ||
+		Date.parse(right.mtime) - Date.parse(left.mtime)
+	);
+}
+
 /**
  * Upstream's literal session pass (c170e20a8 `et`): the title or PR number first, else the folder or branch
  * holding every token, returned as `foundBy`. `null` when nothing matches.

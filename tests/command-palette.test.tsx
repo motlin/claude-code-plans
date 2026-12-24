@@ -8546,7 +8546,23 @@ describe("CommandPalette filter values", () =>
 	it("interleaves actions and title rows by upstream's rank buckets", async () =>
 	{
 		const dialog = await openPalette([
+			recentSession(
+				"s-inside-word",
+				"Fix keyshortcuts",
+				"done",
+				{
+					mtime: new Date(2000).toISOString(),
+				},
+			),
 			recentSession("s-1", "Fix shortcuts"),
+			recentSession(
+				"s-newer",
+				"Newer shortcuts",
+				"done",
+				{
+					mtime: new Date(1000).toISOString(),
+				},
+			),
 			recentSession("s-2", "Shortcuts cleanup"),
 			recentSession("s-3", "Keyboard layout"),
 		]);
@@ -8556,6 +8572,7 @@ describe("CommandPalette filter values", () =>
 		typeQuery(dialog, "keyboard");
 
 		// Rank 0 is a label prefix, rank 1 every token in the label; actions lead each rank.
+		// Inside a rank, rows matched only inside a word come last, then newest first.
 		expect(
 			{
 				shortcuts,
@@ -8563,7 +8580,13 @@ describe("CommandPalette filter values", () =>
 			},
 		).toStrictEqual(
 			{
-				shortcuts: ["Shortcuts cleanup", "Keyboard shortcuts", "Fix shortcuts"],
+				shortcuts: [
+					"Shortcuts cleanup",
+					"Keyboard shortcuts",
+					"Newer shortcuts",
+					"Fix shortcuts",
+					"Fix keyshortcuts",
+				],
 				keyboard: ["Keyboard shortcuts", "Keyboard layout"],
 			},
 		);

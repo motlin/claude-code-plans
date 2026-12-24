@@ -1,5 +1,14 @@
 import {describe, expect, it} from "vite-plus/test";
-import {capOrganic, interleaveByRank, matchPaletteSession, paletteRank, paletteTokens} from "../src/lib/palette-rank";
+import
+{
+	capOrganic,
+	comparePaletteRows,
+	interleaveByRank,
+	matchPaletteSession,
+	paletteRank,
+	paletteTokens,
+	paletteWeaker,
+} from "../src/lib/palette-rank";
 
 describe("paletteTokens", () =>
 {
@@ -27,6 +36,73 @@ describe("paletteRank", () =>
 			paletteRank("Fix bug", "pr 864", ["pr", "864"], 863),
 			paletteRank("  Jump to input", " JUMP ", ["jump"]),
 		]).toStrictEqual([1, 0, 2, 1, 1, 2, 0]);
+	});
+});
+
+describe("paletteWeaker", () =>
+{
+	it("marks inexact prefix labels and matches found only inside a word", () =>
+	{
+		const weaker = (label: string, query: string, prNumber?: number) =>
+		{
+			const tokens = paletteTokens(query);
+			const rank = paletteRank(label, query, tokens, prNumber);
+			return [rank, paletteWeaker(label, query, tokens, rank, prNumber)];
+		};
+		expect(
+			{
+				exact: weaker("Shortcuts", "shortcuts"),
+				prefix: weaker("Shortcuts cleanup", "shortcuts"),
+				wordStart: weaker("Fix shortcuts", "short"),
+				insideWord: weaker("Fix keyshortcuts", "short"),
+				laterWordStart: weaker("Fix keyshortcuts and shortcuts", "short"),
+				camelHump: weaker("fixShortcuts", "short"),
+				insideNumber: weaker("Fix 11657", "1657"),
+				prNumber: weaker("Fix 11657", "pr 1657", 1657),
+				oneTokenInsideWord: weaker("Fix keyshortcuts", "fix short"),
+				withoutPr: weaker("Fix isundefined", "undefined"),
+				otherMatch: weaker("Fix shortcuts", "klass"),
+			},
+		).toStrictEqual(
+			{
+				exact: [0, false],
+				prefix: [0, true],
+				wordStart: [1, false],
+				insideWord: [1, true],
+				laterWordStart: [1, false],
+				camelHump: [1, false],
+				insideNumber: [1, true],
+				prNumber: [1, false],
+				oneTokenInsideWord: [1, true],
+				withoutPr: [1, true],
+				otherMatch: [2, false],
+			},
+		);
+	});
+});
+
+describe("comparePaletteRows", () =>
+{
+	it("orders by weaker, then archived, then newest", () =>
+	{
+		const row = (id: string, weaker: boolean, archived: boolean, time: number) => (
+		{
+			id,
+			weaker,
+			archived,
+			mtime: new Date(time).toISOString(),
+		});
+		expect(
+			[
+				row("weaker archived", true, true, 4000),
+				row("weaker", true, false, 3000),
+				row("archived", false, true, 2000),
+				row("older", false, false, 0),
+				row("newer", false, false, 1000),
+			]
+				.toSorted(comparePaletteRows)
+				.map(({id}) => id),
+		).toStrictEqual(["newer", "older", "archived", "weaker", "weaker archived"]);
 	});
 });
 
