@@ -1,4 +1,4 @@
-import {type FindRange, findMatches} from "../../lib/find-in-file";
+import type {FindMatcher, FindRange} from "../../lib/find-in-file";
 
 /**
  * Text is searched per block so a match never spans two source rows or two
@@ -12,10 +12,10 @@ export interface FindBlock
 	ranges: Range[];
 }
 
-/** DOM ranges of every `query` match under `root`, grouped by block in document order. */
-export function collectFindBlocks(root: Element, query: string): FindBlock[]
+/** DOM ranges of every match under `root`, grouped by block in document order. */
+export function collectFindBlocks(root: Element, matcher: FindMatcher | null): FindBlock[]
 {
-	if (query === "") return [];
+	if (matcher === null) return [];
 	const walker = root.ownerDocument.createTreeWalker(
 		root,
 		NodeFilter.SHOW_TEXT,
@@ -45,7 +45,13 @@ export function collectFindBlocks(root: Element, query: string): FindBlock[]
 	}
 	return groups.flatMap(({block, nodes}) =>
 	{
-		const ranges = textRanges(nodes, (joined) => findMatches(joined, query));
+		const ranges = textRanges(nodes, (joined) =>
+			matcher(joined).map(([start, end]) => (
+			{
+				start,
+				end,
+			})),
+		);
 		return ranges.length === 0
 			? []
 			: [

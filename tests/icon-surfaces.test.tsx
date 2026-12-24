@@ -8,6 +8,7 @@ import {afterEach, describe, expect, it} from "vite-plus/test";
 import {FindBar} from "../src/components/files/find-in-file";
 import {SearchRowContents} from "../src/components/sidebar/sidebar-search-field";
 import {DensityProvider} from "../src/components/ui/density";
+import {DEFAULT_FIND_OPTIONS} from "../src/lib/find-in-file";
 
 afterEach(cleanup);
 
@@ -20,12 +21,6 @@ function glyph(svg: SVGElement | null | undefined)
 	};
 }
 
-const SM =
-{
-	cds: "Icon",
-	stroke: "1.875",
-	fontSize: "calc(1rem * var(--cds-rem-scale, 1))",
-};
 const MD =
 {
 	cds: "Icon",
@@ -35,14 +30,27 @@ const MD =
 
 describe("surfaces drawn with the cds Icon", () =>
 {
-	it("draws the find bar's CaretUp, CaretDown and X at sm (16px, 1.25px stroke)", () =>
+	it("draws the find bar's ArrowUp, ArrowDown and X at the cds Button's auto size (20px)", () =>
 	{
 		render(
 			<FindBar
 				inputRef={createRef<HTMLInputElement>()}
-				query="alice"
-				active={0}
-				total={2}
+				options={DEFAULT_FIND_OPTIONS}
+				status={
+				{
+					query: "alice",
+					invalid: false,
+					refused: false,
+					index: 0,
+					count: 2,
+					partial: false,
+					waiting: false,
+					longLines: false,
+					leftOut: null,
+				}}
+				onToggleOption={() =>
+				{
+				}}
 				onQueryChange={() =>
 				{
 				}}
@@ -67,7 +75,7 @@ describe("surfaces drawn with the cds Icon", () =>
 						.querySelector("svg"),
 				),
 			),
-		).toStrictEqual([SM, SM, SM]);
+		).toStrictEqual([MD, MD, MD]);
 	});
 
 	it("draws the sidebar Search row's glyph at the comfortable sidebar's auto size (20px)", () =>

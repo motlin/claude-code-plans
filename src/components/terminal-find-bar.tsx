@@ -11,7 +11,7 @@ import
 	useState,
 } from "react";
 
-import {type FindOptions, findStatusText} from "../lib/find-in-file";
+import type {FindOptions} from "../lib/find-in-file";
 import {sharedFindOptions, toggleFindOption} from "../lib/find-options";
 import {matchesShortcut} from "../lib/shortcuts/match";
 import
@@ -24,9 +24,7 @@ import
 	type TerminalFindTarget,
 	terminalMatcher,
 } from "../lib/terminal-find";
-import {CdsButton} from "./ui/button";
-import {Icon} from "./ui/icon";
-import {Field, TextInput} from "./ui/text-input";
+import {FindField} from "./find-field";
 
 export interface FindableTerminal extends TerminalFindTarget
 {
@@ -36,26 +34,8 @@ export interface FindableTerminal extends TerminalFindTarget
 /** A cds Surface at `elevation:"panel"`, placed in the terminal's top right corner. */
 const BAR_CLASS =
 	"rounded-card bg-surface-2 shadow-panel-sm-cds forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] absolute top-2 right-5 w-100 max-w-[calc(100%-2.5rem)] p-xs";
-const STATUS_CLASS =
-	"text-footnote text-secondary tabular-nums flex min-h-control items-center max-w-[calc(100cqw-10rem-3*var(--cds-h-control)-17px)] @max-[23.5rem]:max-w-none @max-[23.5rem]:min-w-0 @max-[23.5rem]:flex-1 @max-[12rem]:order-last @max-[12rem]:min-h-[1lh] @max-[12rem]:basis-full";
 /** Upstream's layer inside the terminal pane. */
 const BAR_Z_INDEX = 13;
-
-/** Upstream `et` without its regexp button, which the terminal does not offer. */
-const OPTION_BUTTONS = [
-	{
-		option: "matchCase",
-		label: "Match case",
-		glyph: "Aa",
-		className: "text-caption",
-	},
-	{
-		option: "wholeWord",
-		label: "Match whole word",
-		glyph: "ab",
-		className: "text-caption underline",
-	},
-] as const;
 
 /** Upstream `so`: a click on a bar button leaves the caret in the input. */
 function keepFocusInBar(event: MouseEvent)
@@ -176,99 +156,38 @@ export function TerminalFindBar({
 				}}
 			>
 				<div className="flex gap-1 @container flex-wrap justify-end items-start">
-					<Field className="min-w-0 grow basis-40 @max-[23.5rem]:basis-full">
-						<TextInput
-							ref={inputRef}
-							aria-label="Find in terminal"
-							placeholder="Find in terminal…"
-							spellCheck={false}
-							autoComplete="off"
-							value={query}
-							onChange={(event) =>
-							{
-								setQuery(event.target.value);
-								search(event.target.value, options, "newest");
-							}}
-							onKeyDown={(event) =>
-							{
-								if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-								event.preventDefault();
-								step(event.shiftKey ? "next" : "previous");
-							}}
-							slotEnd={
-								<span role="group" aria-label="Search options" className="flex items-center gap-xs">
-									{OPTION_BUTTONS.map(({option, label, glyph, className}) => (
-										<CdsButton
-											key={option}
-											size="xs"
-											variant="ghost"
-											iconOnly
-											pressed={options[option]}
-											aria-label={label}
-											icon={
-												<span aria-hidden="true" dir="ltr" className={className}>
-													{glyph}
-												</span>
-											}
-											onMouseDown={keepFocusInBar}
-											onClick={() =>
-											{
-												toggle(option);
-											}}
-										/>
-									))}
-								</span>
-							}
-						/>
-					</Field>
-					<span aria-live="polite" className={STATUS_CLASS}>
-						{findStatusText(
-							{
-								query,
-								invalid: false,
-								refused: false,
-								index: result.index,
-								count: result.count,
-								partial: false,
-								waiting: false,
-								longLines: false,
-								leftOut: null,
-							},
-							"en-US",
-						)}
-					</span>
-					<CdsButton
-						variant="ghost"
-						iconOnly
-						aria-label="Previous match"
-						icon={<Icon name="ArrowUp" />}
-						disabled={query === ""}
-						onMouseDown={keepFocusInBar}
-						onClick={() =>
+					<FindField
+						label="Find in terminal"
+						placeholder="Find in terminal…"
+						inputRef={inputRef}
+						options={options}
+						offersRegExp={false}
+						status={
 						{
-							step("previous");
+							query,
+							invalid: false,
+							refused: false,
+							index: result.index,
+							count: result.count,
+							partial: false,
+							waiting: false,
+							longLines: false,
+							leftOut: null,
 						}}
-					/>
-					<CdsButton
-						variant="ghost"
-						iconOnly
-						aria-label="Next match"
-						icon={<Icon name="ArrowDown" />}
-						disabled={query === ""}
-						onMouseDown={keepFocusInBar}
-						onClick={() =>
+						canAlwaysStep={query !== ""}
+						enterSteps={-1}
+						onQueryChange={(next) =>
 						{
-							step("next");
+							setQuery(next);
+							search(next, options, "newest");
 						}}
-					/>
-					<CdsButton
-						variant="ghost"
-						iconOnly
-						aria-label="Close find bar"
-						shortcut="esc"
-						icon={<Icon name="X" />}
-						onMouseDown={keepFocusInBar}
-						onClick={onClose}
+						onToggleOption={toggle}
+						onStep={(direction) =>
+						{
+							step(direction === 1 ? "next" : "previous");
+						}}
+						onClose={onClose}
+						onButtonMouseDown={keepFocusInBar}
 					/>
 				</div>
 			</div>

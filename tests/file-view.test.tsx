@@ -132,7 +132,7 @@ function stubFetch(): void
 	);
 }
 
-function renderView(props: Parameters<typeof FileView>[0])
+function renderView(props: Parameters<typeof FileView>[0], container?: HTMLElement)
 {
 	const queryClient = new QueryClient(
 		{
@@ -153,6 +153,12 @@ function renderView(props: Parameters<typeof FileView>[0])
 				</FileTypeIconSetContext>
 			</ToastProvider>
 		</QueryClientProvider>,
+		container === undefined
+			? {}
+			:
+				{
+					container,
+				},
 	);
 }
 
@@ -1594,7 +1600,7 @@ describe("find in file", () =>
 
 	function counter(): string | null | undefined
 	{
-		return document.querySelector("[data-find-counter]")?.textContent;
+		return document.querySelector("[role=search] [aria-live=polite]")?.textContent;
 	}
 
 	it("opens on ⌘F inside the pane, counts source matches whatever their case and steps with Enter / ⇧Enter", async () =>
@@ -1691,7 +1697,7 @@ describe("find in file", () =>
 					);
 					return {
 						disabled: step.disabled,
-						look: step.className.split(" ").filter((c) => c.includes("disabled")),
+						reason: step.parentElement?.querySelector("[data-cds-disabled-reason]")?.textContent,
 					};
 				}),
 			},
@@ -1710,19 +1716,286 @@ describe("find in file", () =>
 				afterPreviousWrap: "3 of 3",
 				uppercase: "1 of 3",
 				missing: "No results",
-				// Upstream's find bar steppers: `disabled:pointer-events-none disabled:opacity-40`.
 				missingStep: [
 					{
 						disabled: true,
-						look: ["disabled:pointer-events-none", "disabled:opacity-40"],
+						reason: "No matches to go to",
 					},
 					{
 						disabled: true,
-						look: ["disabled:pointer-events-none", "disabled:opacity-40"],
+						reason: "No matches to go to",
 					},
 				],
 			},
 		);
+	});
+
+	function openFind(): void
+	{
+		fireEvent.keyDown(
+			viewer(),
+			{
+				key: "f",
+				ctrlKey: true,
+			},
+		);
+	}
+
+	function find(value: string): void
+	{
+		fireEvent.change(
+			findInput(),
+			{
+				target:
+				{
+					value,
+				},
+			},
+		);
+	}
+
+	function barButton(name: string): HTMLButtonElement
+	{
+		return screen.getByRole<HTMLButtonElement>(
+			"button",
+			{
+				name,
+			},
+		);
+	}
+
+	function activeLine(): number
+	{
+		return editorView().state.doc.lineAt(
+			editorView().posAtDOM(document.querySelector(".cm-epitaxyFindMatch-active")!),
+		).number;
+	}
+
+	it("draws upstream's bar in place of the go to line bar", async () =>
+	{
+		textFile(SOURCE, "alice");
+		renderView(
+			{
+				path: SOURCE,
+			},
+		);
+		await sourceLoaded();
+		fireEvent.keyDown(
+			document.querySelector(".cm-content")!,
+			{
+				key: "g",
+				code: "KeyG",
+				keyCode: 71,
+				ctrlKey: true,
+			},
+		);
+		const goToLineBefore = screen.queryByLabelText("Go to line") !== null;
+		openFind();
+		const root = document.querySelector("[role=search]");
+		const toolbar = root?.firstElementChild;
+		const field = root?.querySelector("[data-cds=Field]");
+		const row = field?.parentElement;
+		const options = root?.querySelector("[data-cds-end-slot] > [role=group]");
+
+		expect(
+			{
+				goToLine: [goToLineBefore, screen.queryByLabelText("Go to line") !== null],
+				root: [root?.getAttribute("data-pane-editor"), root?.className],
+				toolbar: [toolbar?.getAttribute("role"), toolbar?.getAttribute("aria-label")],
+				row: row?.className,
+				field: [field?.className, field?.hasAttribute("data-invalid")],
+				options: [options?.tagName, options?.getAttribute("aria-label"), options?.className],
+				toggles: [...(options?.children ?? [])].map((toggle) => [
+					toggle.getAttribute("aria-label"),
+					toggle.getAttribute("data-size"),
+					toggle.getAttribute("aria-pressed"),
+					toggle.querySelector("[dir=ltr]")?.className,
+					toggle.textContent,
+				]),
+				status: [row?.children[1]?.className, counter()],
+				steps: ["Previous match", "Next match"].map((name) => [
+					barButton(name).disabled,
+					barButton(name).parentElement?.querySelector("[data-cds-disabled-reason]")?.textContent,
+				]),
+				close: barButton("Close find bar").getAttribute("aria-keyshortcuts"),
+				mouseDownPrevented: ["Match case", "Close find bar"].map(
+					(name) => !fireEvent.mouseDown(barButton(name)),
+				),
+			},
+		).toStrictEqual(
+			{
+				goToLine: [true, false],
+				root: ["true", "epitaxy-panel-subheader shrink-0 bg-alpha-1"],
+				toolbar: ["toolbar", "Find controls"],
+				row: "flex min-w-0 flex-1 items-center gap-[4px] min-h-control @container flex-wrap justify-end items-start",
+				field: ["flex flex-col gap-xs font-sans min-w-0 grow basis-40 @max-[23.5rem]:basis-full", false],
+				options: ["SPAN", "Search options", "flex items-center gap-xs"],
+				toggles: [
+					["Match case", "xs", "false", "text-caption", "Aa"],
+					["Match whole word", "xs", "false", "text-caption underline", "ab"],
+					["Use regular expression", "xs", "false", "text-caption", ".*"],
+				],
+				status: [
+					"text-footnote text-secondary tabular-nums flex min-h-control items-center max-w-[calc(100cqw-10rem-3*var(--cds-h-control)-17px)] @max-[23.5rem]:max-w-none @max-[23.5rem]:min-w-0 @max-[23.5rem]:flex-1 @max-[12rem]:order-last @max-[12rem]:min-h-[1lh] @max-[12rem]:basis-full",
+					"",
+				],
+				steps: [
+					[true, "Type to find"],
+					[true, "Type to find"],
+				],
+				close: "Escape",
+				mouseDownPrevented: [true, true],
+			},
+		);
+	});
+
+	it("searches with the options, keeps the match's line on a toggle, and shares them with the next file", async () =>
+	{
+		textFile(SOURCE, "alice\nAlice\nalice\nAlice");
+		const first = renderView(
+			{
+				path: SOURCE,
+			},
+		);
+		await sourceLoaded();
+		openFind();
+		find("Alice");
+		fireEvent.click(barButton("Next match"));
+		const before = [counter(), activeLine()];
+		fireEvent.click(barButton("Match case"));
+		const exact = [counter(), activeLine()];
+		fireEvent.click(barButton("Use regular expression"));
+		find("(");
+		const invalid = [
+			counter(),
+			document.querySelector("[role=search] [data-cds=Field]")?.hasAttribute("data-invalid"),
+		];
+		fireEvent.click(barButton("Use regular expression"));
+		first.unmount();
+
+		textFile(README, "Bob met bob.");
+		renderView(
+			{
+				path: README,
+			},
+		);
+		await screen.findByText("Bob met bob.");
+		openFind();
+		find("bob");
+		const pressed = barButton("Match case").getAttribute("aria-pressed");
+		const rendered = counter();
+		fireEvent.click(barButton("Match case"));
+
+		expect(
+			{
+				before,
+				exact,
+				invalid,
+				pressed,
+				rendered,
+				renderedAnyCase: counter(),
+			},
+		).toStrictEqual(
+			{
+				before: ["2 of 4", 2],
+				exact: ["1 of 2", 2],
+				invalid: ["Invalid regular expression", true],
+				pressed: "true",
+				rendered: "1 of 1",
+				renderedAnyCase: "1 of 2",
+			},
+		);
+	});
+
+	it("pauses a slow regexp scan and continues it from Next match", async () =>
+	{
+		textFile(SOURCE, "hay\nhay\nhay\nneedle");
+		renderView(
+			{
+				path: SOURCE,
+			},
+		);
+		await sourceLoaded();
+		openFind();
+		fireEvent.click(barButton("Use regular expression"));
+		let clock = 0;
+		vi.spyOn(performance, "now").mockImplementation(() => (clock += 100));
+		find("n.+e");
+		const paused = [counter(), barButton("Previous match").disabled, barButton("Next match").disabled];
+		fireEvent.click(barButton("Next match"));
+		const continued = counter();
+		fireEvent.click(barButton("Use regular expression"));
+
+		expect(
+			{
+				paused,
+				continued,
+			},
+		).toStrictEqual(
+			{
+				paused: ["Search paused. Select Next match to continue.", true, false],
+				continued: "1 of 1",
+			},
+		);
+	});
+
+	it("steps from the caret once it moves, and closes on Escape in the editor with the focus left there", async () =>
+	{
+		textFile(SOURCE, "alice\nbob\nalice\nbob\nalice");
+		const pane = document.createElement("div");
+		pane.dataset["paneRoot"] = "";
+		document.body.append(pane);
+		renderView(
+			{
+				path: SOURCE,
+			},
+			pane,
+		);
+		await sourceLoaded();
+		openFind();
+		find("alice");
+		const start = counter();
+		act(() =>
+		{
+			editorView().dispatch(
+				{
+					selection:
+					{
+						anchor: editorView().state.doc.line(4).from,
+					},
+				},
+			);
+			editorView().focus();
+		});
+		fireEvent.click(barButton("Previous match"));
+		const fromCaret = counter();
+		fireEvent.click(barButton("Next match"));
+		const next = counter();
+		fireEvent.keyDown(
+			document.querySelector(".cm-content")!,
+			{
+				key: "Escape",
+			},
+		);
+
+		expect(
+			{
+				start,
+				fromCaret,
+				next,
+				bar: document.querySelector("[role=search]"),
+				editorFocused: editorView().hasFocus,
+			},
+		).toStrictEqual(
+			{
+				start: "1 of 3",
+				fromCaret: "2 of 3",
+				next: "3 of 3",
+				bar: null,
+				editorFocused: true,
+			},
+		);
+		pane.remove();
 	});
 
 	it("closes on Escape and with the Close find bar button", async () =>

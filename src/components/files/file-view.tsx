@@ -3,13 +3,10 @@ import {Code, Eye, FileX} from "lucide-react";
 import
 {
 	type CSSProperties,
-	type KeyboardEvent,
 	type MouseEvent,
 	type ReactNode,
-	type RefObject,
 	Suspense,
 	useContext,
-	useEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -23,12 +20,9 @@ import {ApiResponseError} from "../../lib/api/client";
 import {fileContentUrl, fileViewQueryOptions} from "../../lib/api/file";
 import type {AttachContextHandler, ContextAttachment} from "../../lib/context-attach";
 import {formatFileSize, imageContentType, isMarkdownPath, normalizeFileTabSize} from "../../lib/file-preview";
-import {firstMatchFromLine, lineMatchOffsets, stepMatch} from "../../lib/find-in-file";
 import {editableMarkdownTarget} from "../../lib/file-edit";
-import {registerFindInFile} from "../../lib/find-in-file-request";
 import {fileRefTexts} from "../../lib/client-markdown";
 import {fromMdSlug} from "../../lib/md-slug";
-import {isMacPlatform} from "../../lib/shortcuts/match";
 import {useResolvedFileRefs} from "../use-resolved-file-refs";
 import {FileTypeIcon} from "../file-type-icon";
 import {FileViewer} from "../file-viewer";
@@ -45,13 +39,12 @@ import {mentionPath} from "./mention-path";
 import {FileButtons} from "./file-buttons";
 import type {BreadcrumbFolder} from "./breadcrumb-folder-popover";
 import {PathBreadcrumb} from "./path-breadcrumb";
-import {FindBar} from "./find-in-file";
-import {clearFindHighlights, collectFindBlocks, paintFindHighlights} from "./find-highlights";
 import {useMarkdownEdit} from "./markdown-edit";
 import {SaveErrorBanner} from "./save-error-banner";
 import {GoToLineBar} from "./go-to-line-bar";
 import {LazySourceEditor} from "./lazy-source-editor";
-import type {FindHighlight, SourceEditorHandle} from "./source-editor";
+import {useFindInFile} from "./use-find-in-file";
+import type {SourceEditorHandle} from "./source-editor";
 import {useSourceFileSave} from "./use-source-file-save";
 import {cdsButtonClass} from "../ui/cds-button";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
@@ -340,211 +333,6 @@ function errorTitle(error: unknown): string
 	return "Can’t read this file";
 }
 
-function isFindShortcut(event: KeyboardEvent): boolean
-{
-	const mod = isMacPlatform() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-	return mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f";
-}
-
-/**
- * Find in file: a ⌘F bar claimed only while focus is inside the pane. Source
- * view counts matches from the file text, since virtualized rows may not be
- * mounted, and numbers the mounted rows' ranges from each line's offset;
- * rendered markdown counts what is in the DOM.
- */
-function useFindInFile({
-	path,
-	viewerRef,
-	editorRef,
-	content,
-	sourceMode,
-	line,
-	findQuery,
-}: {
-	path: string;
-	viewerRef: RefObject<HTMLDivElement | null>;
-	editorRef: RefObject<SourceEditorHandle | null>;
-	content: string | undefined;
-	sourceMode: boolean;
-	line: number | undefined;
-	findQuery: string | undefined;
-})
-{
-	const [open, setOpen] = useState(false);
-	const [query, setQuery] = useState("");
-	const [activeState, setActiveState] = useState(0);
-	const [anchorLine, setAnchorLine] = useState<number | null>(null);
-	const [domTotal, setDomTotal] = useState(0);
-	const inputRef = useRef<HTMLInputElement>(null);
-	const [scrollRequest, setScrollRequest] = useState(0);
-	const scrolledRef = useRef(0);
-	const [focusRequest, setFocusRequest] = useState(0);
-
-	// A content search hit opens the bar prefilled, on the match at its line.
-	const [seenTarget, setSeenTarget] = useState<
-	{
-		findQuery?: string;
-		line?: number;
-	}>({});
-	if (seenTarget.findQuery !== findQuery || seenTarget.line !== line)
-	{
-		setSeenTarget(
-			{
-				...(findQuery === undefined
-					? {}
-					:
-						{
-							findQuery,
-						}),
-				...(line === undefined
-					? {}
-					:
-						{
-							line,
-						}),
-			},
-		);
-		if (findQuery !== undefined && findQuery !== "")
-		{
-			setOpen(true);
-			setQuery(findQuery);
-			setActiveState(0);
-			setAnchorLine(line ?? null);
-			setScrollRequest((request) => request + 1);
-		}
-	}
-
-	const sourceMatches = useMemo(
-		() => (open && sourceMode && content !== undefined ? lineMatchOffsets(content, query) : null),
-		[open, sourceMode, content, query],
-	);
-	const total = sourceMatches?.total ?? domTotal;
-	const anchored =
-		sourceMatches !== null && anchorLine !== null ? firstMatchFromLine(sourceMatches, anchorLine) : activeState;
-	const active = total === 0 ? 0 : Math.min(anchored, total - 1);
-
-	useEffect(() =>
-	{
-		const root = viewerRef.current;
-		// The source editor draws its own matches from findHighlight.
-		if (!open || root === null || sourceMatches !== null) return undefined;
-		const apply = () =>
-		{
-			const ranges = collectFindBlocks(root, query).flatMap((block) => block.ranges);
-			const activeRange = ranges[active] ?? null;
-			setDomTotal(ranges.length);
-			paintFindHighlights(ranges, activeRange);
-			if (scrolledRef.current !== scrollRequest && activeRange !== null)
-			{
-				scrolledRef.current = scrollRequest;
-				activeRange.startContainer.parentElement?.scrollIntoView(
-					{
-						block: "center",
-						inline: "nearest",
-					},
-				);
-			}
-		};
-		apply();
-		const observer = new MutationObserver(apply);
-		observer.observe(
-			root,
-			{
-				childList: true,
-				subtree: true,
-				characterData: true,
-			},
-		);
-		return () =>
-		{
-			observer.disconnect();
-			clearFindHighlights();
-		};
-	}, [viewerRef, open, query, active, sourceMatches, scrollRequest]);
-
-	useEffect(() =>
-	{
-		if (focusRequest === 0) return;
-		inputRef.current?.focus();
-		inputRef.current?.select();
-	}, [focusRequest]);
-
-	const openBar = () =>
-	{
-		setOpen(true);
-		setFocusRequest((request) => request + 1);
-	};
-
-	useEffect(
-		() =>
-			registerFindInFile(path, () =>
-			{
-				setOpen(true);
-				setFocusRequest((request) => request + 1);
-			}),
-		[path],
-	);
-
-	const close = () =>
-	{
-		setOpen(false);
-		if (editorRef.current === null)
-			viewerRef.current?.focus(
-				{
-					preventScroll: true,
-				},
-			);
-		else editorRef.current.focus();
-	};
-
-	const changeQuery = (next: string) =>
-	{
-		setQuery(next);
-		setActiveState(0);
-		setAnchorLine(null);
-		setScrollRequest((request) => request + 1);
-	};
-
-	const step = (direction: 1 | -1) =>
-	{
-		setActiveState(stepMatch(active, total, direction));
-		setAnchorLine(null);
-		setScrollRequest((request) => request + 1);
-	};
-
-	const handlePaneKeyDown = (event: KeyboardEvent) =>
-	{
-		if (!isFindShortcut(event)) return;
-		event.preventDefault();
-		event.stopPropagation();
-		openBar();
-	};
-
-	return {
-		handlePaneKeyDown,
-		findHighlight:
-			sourceMatches === null
-				? null
-				: (
-					{
-						query,
-						active,
-						nonce: scrollRequest,
-					} satisfies FindHighlight),
-		bar: open ? (
-			<FindBar
-				inputRef={inputRef}
-				query={query}
-				active={active}
-				total={total}
-				onQueryChange={changeQuery}
-				onStep={step}
-				onClose={close}
-			/>
-		) : null,
-	};
-}
-
 /**
  * The one file viewer, used by the Files pane and the full-page `/file/$`
  * route: the path and file buttons (in the host's header slots, or a subheader
@@ -638,10 +426,13 @@ export function FileView({
 			editorRef,
 			content,
 			sourceMode,
+			caretLine: caret.line,
 			line,
 			findQuery,
 		},
 	);
+	// Upstream's find bar takes the go to line bar's place.
+	if (find.bar !== null && goToLine !== null) setGoToLine(null);
 
 	const openGoToLine = () =>
 	{
@@ -952,7 +743,6 @@ export function FileView({
 				</div>
 			)}
 			<div className="relative flex min-h-0 flex-1 flex-col">
-				{find.bar}
 				{edit.banner}
 				{editable && sourceMode && sourceSave.dirty && sourceSave.error !== null && (
 					<SaveErrorBanner
@@ -963,6 +753,8 @@ export function FileView({
 						onRetry={sourceSave.retry}
 					/>
 				)}
+				{/* Outside the scroller, which find also searches. */}
+				{!sourceMode && find.bar}
 				<ContextMenu>
 					<ContextMenuTrigger
 						render={<div ref={viewerRef} />}
@@ -986,6 +778,7 @@ export function FileView({
 						}}
 					>
 						{/* Upstream inserts the bar directly above .epitaxy-diff inside the [tabindex=-1] column. */}
+						{sourceMode && find.bar}
 						{sourceMode && goToLine !== null && (
 							<GoToLineBar
 								caret={caret}

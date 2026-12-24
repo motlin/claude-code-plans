@@ -12,7 +12,7 @@ import
 import {Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate} from "@codemirror/view";
 import type {ThemedToken} from "@shikijs/core";
 
-import {findMatches} from "../../lib/find-in-file";
+import type {FindMatcher} from "../../lib/find-in-file";
 import {shikiMarks} from "../../lib/shiki-cm-marks";
 
 /** Upstream's code theme (`ͼ3w`, overridden by `ͼo`) and File editor decorations, in local tokens. */
@@ -378,24 +378,23 @@ export const jumpRangeExtension: Extension = jumpField;
 
 export interface FindHighlight
 {
-	query: string;
-	/** Zero-based index of the active match, counted line by line like `lineMatchOffsets`. */
+	matcher: FindMatcher;
+	/** Zero-based index of the active match, counted line by line like `scanFileFind`, or -1 for none. */
 	active: number;
 	/** Changes whenever the active match should scroll into view. */
 	nonce: number;
 }
 
-/** Every match of `query` in `doc`, matched per line so the order agrees with `lineMatchOffsets`. */
+/** Every match in `doc`, matched per line so the order agrees with `scanFileFind`. */
 export function findRanges(
 	doc: Text,
-	query: string,
+	matcher: FindMatcher,
 ):
 {
 	from: number;
 	to: number;
 }[]
 {
-	if (query === "") return [];
 	const ranges:
 	{
 		from: number;
@@ -404,12 +403,12 @@ export function findRanges(
 	for (let number = 1; number <= doc.lines; number += 1)
 	{
 		const line = doc.line(number);
-		for (const match of findMatches(line.text, query))
+		for (const [start, end] of matcher(line.text))
 		{
 			ranges.push(
 				{
-					from: line.from + match.start,
-					to: line.from + match.end,
+					from: line.from + start,
+					to: line.from + end,
 				},
 			);
 		}
@@ -434,7 +433,7 @@ function findDecorations(state: EditorState, highlight: FindHighlight | null): D
 {
 	if (highlight === null) return Decoration.none;
 	const builder = new RangeSetBuilder<Decoration>();
-	findRanges(state.doc, highlight.query).forEach((range, index) =>
+	findRanges(state.doc, highlight.matcher).forEach((range, index) =>
 	{
 		builder.add(range.from, range.to, index === highlight.active ? activeFindMark : findMark);
 	});

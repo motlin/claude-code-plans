@@ -6,6 +6,7 @@ import type {ThemedToken} from "@shikijs/core";
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {createRef} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {DEFAULT_FIND_OPTIONS, fileFindMatcher} from "../src/lib/find-in-file";
 import {SourceEditor, type SourceEditorHandle, type SourceEditorProps} from "../src/components/files/source-editor";
 import {sourceEditorThemeSpec} from "../src/components/files/source-editor-extensions";
 import type {SaveReason} from "../src/lib/source-save";
@@ -698,7 +699,7 @@ describe("SourceEditor find highlights", () =>
 				readOnly
 				findHighlight={
 				{
-					query: "ab",
+					matcher: fileFindMatcher("ab", DEFAULT_FIND_OPTIONS)!,
 					active: 0,
 					nonce: 1,
 				}}
@@ -711,7 +712,7 @@ describe("SourceEditor find highlights", () =>
 				readOnly
 				findHighlight={
 				{
-					query: "ab",
+					matcher: fileFindMatcher("ab", DEFAULT_FIND_OPTIONS)!,
 					active: 1,
 					nonce: 2,
 				}}

@@ -1,123 +1,82 @@
-import type {KeyboardEvent, RefObject} from "react";
+import {type RefObject, useEffect, useRef} from "react";
 
-import {findStatusText} from "../../lib/find-in-file";
-import {Icon} from "../ui/icon";
+import type {FindOptions, FindStatus} from "../../lib/find-in-file";
+import {FindField} from "../find-field";
+import {PANE_SUBHEADER_CLASS, PANE_TOOLBAR_CLASS} from "./pane-subheader";
 
-/* Upstream's find bar buttons are plain buttons, not cds Buttons: disabled, they drop pointer events and fade to .4. */
-const BAR_BUTTON =
-	"flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r3 text-secondary hover:bg-fill-ghost-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40";
+/** Focus is in another bar of the pane that closes on Escape itself. */
+function escapeOwnedElsewhere(pane: Element, bar: Element): boolean
+{
+	const owner = document.activeElement?.closest("[data-pane-editor], [data-escape-owner]") ?? null;
+	return owner !== null && owner !== bar && pane.contains(owner);
+}
 
+/** Upstream's "Find in file" bar (c5cf26fff `it`): a subheader above the file. Escape closes it from anywhere in the pane. */
 export function FindBar({
 	inputRef,
-	query,
-	active,
-	total,
+	options,
+	status,
 	onQueryChange,
+	onToggleOption,
 	onStep,
 	onClose,
 }: {
 	inputRef: RefObject<HTMLInputElement | null>;
-	query: string;
-	active: number;
-	total: number;
+	options: FindOptions;
+	status: FindStatus;
 	onQueryChange: (query: string) => void;
+	onToggleOption: (option: keyof FindOptions) => void;
 	onStep: (direction: 1 | -1) => void;
 	onClose: () => void;
 })
 {
-	const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) =>
+	const barRef = useRef<HTMLDivElement>(null);
+	useEffect(() =>
 	{
-		if (event.key === "Enter")
+		const bar = barRef.current;
+		if (bar === null) return undefined;
+		const pane = bar.closest("[data-pane-root]") ?? bar;
+		const onKeyDown = (event: Event) =>
 		{
-			event.preventDefault();
-			onStep(event.shiftKey ? -1 : 1);
-		}
-		else if (event.key === "Escape")
-		{
+			if (!(event instanceof KeyboardEvent) || event.key !== "Escape") return;
+			// oxlint-disable-next-line typescript/no-deprecated -- Safari reports IME keydowns only as keyCode 229, as upstream checks
+			if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+			if (!(event.target instanceof Node && bar.contains(event.target)) && escapeOwnedElsewhere(pane, bar))
+				return;
 			event.preventDefault();
 			event.stopPropagation();
 			onClose();
-		}
-	};
+		};
+		pane.addEventListener("keydown", onKeyDown);
+		return () =>
+		{
+			pane.removeEventListener("keydown", onKeyDown);
+		};
+	}, [onClose]);
+
 	return (
-		// A zero-height sticky row keeps the bar in view whether the viewer or the page scrolls.
-		<div className="sticky top-1 z-10 flex h-0 justify-end px-3">
-			<div
-				role="search"
-				className="flex h-fit items-center gap-0.5 rounded-r5 border border-strong bg-surface-1 p-0.5 shadow-[var(--menu-shadow)]"
-			>
-				<input
-					ref={inputRef}
-					type="text"
-					aria-label="Find in file"
-					placeholder="Find in file…"
-					spellCheck={false}
-					autoComplete="off"
-					value={query}
-					onChange={(event) =>
-					{
-						onQueryChange(event.target.value);
-					}}
-					onKeyDown={handleKeyDown}
-					className="h-6 w-44 bg-transparent px-1.5 text-xs text-primary outline-none placeholder:text-t6"
-				/>
-				{query !== "" && (
-					<span
-						data-find-counter=""
-						aria-live="polite"
-						className="shrink-0 px-1 text-footnote whitespace-nowrap text-t6 tabular-nums"
-					>
-						{findStatusText(
+		<div ref={barRef} role="search" data-pane-editor="true" className={PANE_SUBHEADER_CLASS}>
+			<div role="toolbar" aria-label="Find controls" data-cds="Toolbar" className={PANE_TOOLBAR_CLASS}>
+				<div className="flex min-w-0 flex-1 items-center gap-1 self-stretch">
+					<div className="flex min-w-0 flex-1 items-center gap-[4px] min-h-control @container flex-wrap justify-end items-start">
+						<FindField
+							label="Find in file"
+							placeholder="Find in file…"
+							inputRef={inputRef}
+							options={options}
+							status={status}
+							givesReasons
+							onQueryChange={onQueryChange}
+							onToggleOption={onToggleOption}
+							onStep={onStep}
+							onClose={onClose}
+							onButtonMouseDown={(event) =>
 							{
-								query,
-								invalid: false,
-								refused: false,
-								index: active,
-								count: total,
-								partial: false,
-								waiting: false,
-								longLines: false,
-								leftOut: null,
-							},
-							"en-US",
-						)}
-					</span>
-				)}
-				<button
-					type="button"
-					aria-label="Previous match"
-					title="Previous match (⇧Enter)"
-					disabled={total === 0}
-					onClick={() =>
-					{
-						onStep(-1);
-					}}
-					className={BAR_BUTTON}
-				>
-					<Icon name="CaretUp" size="sm" />
-				</button>
-				<button
-					type="button"
-					aria-label="Next match"
-					title="Next match (Enter)"
-					disabled={total === 0}
-					onClick={() =>
-					{
-						onStep(1);
-					}}
-					className={BAR_BUTTON}
-				>
-					<Icon name="CaretDown" size="sm" />
-				</button>
-				<button
-					type="button"
-					aria-label="Close find bar"
-					title="Close find bar"
-					onClick={onClose}
-					className={BAR_BUTTON}
-				>
-					<Icon name="X" size="sm" />
-				</button>
+								event.preventDefault();
+							}}
+						/>
+					</div>
+				</div>
 			</div>
 		</div>
 	);

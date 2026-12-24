@@ -579,14 +579,14 @@ export function SourceEditor(props: SourceEditorProps)
 			);
 	}, [jumpTo, line, endLine]);
 
-	const findQuery = findHighlight?.query;
+	const findMatcher = findHighlight?.matcher;
 	const findActive = findHighlight?.active;
 	const findNonce = findHighlight?.nonce;
 	useEffect(() =>
 	{
 		const view = viewRef.current;
 		if (!view) return;
-		if (findQuery === undefined || findActive === undefined || findNonce === undefined)
+		if (findMatcher === undefined || findActive === undefined || findNonce === undefined)
 		{
 			view.dispatch(
 				{
@@ -595,13 +595,13 @@ export function SourceEditor(props: SourceEditorProps)
 			);
 			return;
 		}
-		const target = findRanges(view.state.doc, findQuery)[findActive];
+		const target = findRanges(view.state.doc, findMatcher)[findActive];
 		view.dispatch(
 			{
 				effects: [
 					setFindHighlight.of(
 						{
-							query: findQuery,
+							matcher: findMatcher,
 							active: findActive,
 							nonce: findNonce,
 						},
@@ -619,7 +619,7 @@ export function SourceEditor(props: SourceEditorProps)
 				],
 			},
 		);
-	}, [findQuery, findActive, findNonce]);
+	}, [findMatcher, findActive, findNonce]);
 
 	useEffect(() =>
 	{

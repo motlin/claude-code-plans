@@ -2,96 +2,17 @@ import {describe, expect, it} from "vite-plus/test";
 
 import
 {
+	currentMatch,
+	type FindAnchor,
 	type FindStatus,
 	fileFindMatcher,
-	findMatches,
 	findStatusText,
-	firstMatchFromLine,
 	foldCase,
-	lineOfMatch,
-	lineMatchOffsets,
+	nearestMatch,
 	scanFileFind,
 	scanPlainFind,
 	stepFileFind,
-	stepMatch,
 } from "../src/lib/find-in-file";
-
-describe("findMatches", () =>
-{
-	it("returns no ranges for an empty query", () =>
-	{
-		expect(findMatches("anything", "")).toStrictEqual([]);
-	});
-
-	it("returns the exact range of every non-overlapping match", () =>
-	{
-		expect(findMatches("aaaa needle aaaa", "aa")).toStrictEqual([
-			{
-				start: 0,
-				end: 2,
-			},
-			{
-				start: 2,
-				end: 4,
-			},
-			{
-				start: 12,
-				end: 14,
-			},
-			{
-				start: 14,
-				end: 16,
-			},
-		]);
-	});
-
-	it("ignores case when the query is all lowercase", () =>
-	{
-		expect(findMatches("Foo foo FOO", "foo")).toStrictEqual([
-			{
-				start: 0,
-				end: 3,
-			},
-			{
-				start: 4,
-				end: 7,
-			},
-			{
-				start: 8,
-				end: 11,
-			},
-		]);
-	});
-
-	it("ignores case even when the query has an uppercase letter", () =>
-	{
-		expect(findMatches("a foo FOO", "Foo")).toStrictEqual([
-			{
-				start: 2,
-				end: 5,
-			},
-			{
-				start: 6,
-				end: 9,
-			},
-		]);
-	});
-
-	it("treats regex metacharacters literally", () =>
-	{
-		expect(findMatches("a.b axb (a.b)", "(a.b)")).toStrictEqual([
-			{
-				start: 8,
-				end: 13,
-			},
-		]);
-	});
-
-	it("returns no ranges when nothing matches", () =>
-	{
-		expect(findMatches("haystack", "needle")).toStrictEqual([]);
-	});
-});
 
 describe("fileFindMatcher", () =>
 {
@@ -137,6 +58,17 @@ describe("fileFindMatcher", () =>
 			[
 				[0, 2],
 				[3, 5],
+			],
+		],
+		["plain search takes regexp characters literally", "(a.b)", none, "a.b axb (a.b)", [[8, 13]]],
+		[
+			"matches do not overlap",
+			"aa",
+			none,
+			"aaaaa",
+			[
+				[0, 2],
+				[2, 4],
 			],
 		],
 		["match case is exact", "Foo", matchCase, "a foo Foo", [[6, 9]]],
@@ -463,19 +395,6 @@ describe("stepFileFind", () =>
 	});
 });
 
-describe("lineMatchOffsets", () =>
-{
-	it("gives each line the global index of its first match", () =>
-	{
-		expect(lineMatchOffsets("foo foo\nbar\nfoo", "foo")).toStrictEqual(
-			{
-				offsets: [0, 2, 2],
-				total: 3,
-			},
-		);
-	});
-});
-
 describe("findStatusText", () =>
 {
 	const thirdOfTwelve: FindStatus =
@@ -652,49 +571,85 @@ describe("findStatusText", () =>
 	});
 });
 
-describe("stepMatch", () =>
+describe("nearestMatch", () =>
 {
 	it.each([
-		[0, 3, 1, 1],
-		[2, 3, 1, 0],
-		[0, 3, -1, 2],
-		[0, 0, 1, 0],
-	])("from %i of %i by %i → %i", (active, total, direction, expected) =>
+		["the first match on the line", [1, 3, 3, 5], 3, 1, 1],
+		["the next line with a match", [1, 3, 3, 5], 4, 1, 3],
+		["wraps past the last match", [1, 3], 4, 1, 0],
+		["the last match on the line going back", [1, 3, 3, 5], 3, -1, 2],
+		["the previous line with a match", [1, 3, 5], 4, -1, 1],
+		["wraps before the first match", [2, 3], 1, -1, 1],
+		["no matches", [], 1, 1, -1],
+	])("%s", (_name, lines, line, direction, expected) =>
 	{
-		expect(stepMatch(active, total, direction as 1 | -1)).toBe(expected);
+		expect(nearestMatch(lines, line, direction as 1 | -1)).toBe(expected);
 	});
 });
 
-describe("lineOfMatch", () =>
+describe("currentMatch", () =>
 {
-	it.each([
-		[0, 1],
-		[1, 1],
-		[2, 3],
-	])("match %i sits on line %i", (index, expected) =>
+	const onOrAfter = (line: number): FindAnchor => (
 	{
-		expect(lineOfMatch([0, 2, 2], index)).toBe(expected);
+		kind: "onOrAfter",
+		line,
 	});
-});
+	const exact = (line: number): FindAnchor => (
+	{
+		kind: "exact",
+		line,
+	});
+	const paused =
+	{
+		from: 10,
+		line: 6,
+	};
 
-describe("firstMatchFromLine", () =>
-{
 	it.each([
-		[1, 0],
-		[2, 2],
-		[3, 2],
-		[4, 0],
-		[9, 0],
-	])("line %i → match %i", (line, expected) =>
-	{
-		expect(
-			firstMatchFromLine(
-				{
-					offsets: [0, 2, 2, 3],
-					total: 3,
-				},
-				line,
-			),
-		).toBe(expected);
-	});
+		[
+			"an index past the last match is the last one",
+			{
+				kind: "index",
+				index: 9,
+			},
+			[1, 3],
+			[],
+			null,
+			1,
+		],
+		[
+			"an index with no matches is none",
+			{
+				kind: "index",
+				index: 0,
+			},
+			[],
+			[],
+			null,
+			-1,
+		],
+		["exact finds the line's first match", exact(3), [1, 3, 3], [], null, 1],
+		["exact is none on a line without a match", exact(2), [1, 3], [], null, -1],
+		["onOrAfter takes the next line with a match", onOrAfter(2), [1, 3], [], null, 1],
+		["onOrAfter wraps once the scan is done", onOrAfter(4), [1, 3], [], null, 0],
+		["onOrAfter is none while a paused scan may still reach it", onOrAfter(4), [1, 3], [], paused, -1],
+		["onOrAfter is none while an earlier line is awaited", onOrAfter(2), [1, 5], [3], null, -1],
+		["onOrAfter ignores awaited lines after its match", onOrAfter(2), [1, 3], [5], null, 1],
+	] as [string, FindAnchor, number[], number[], typeof paused | null, number][])(
+		"%s",
+		(_name, anchor, lines, waiting, resume, expected) =>
+		{
+			expect(
+				currentMatch(
+					anchor,
+					{
+						lines,
+						longLines: false,
+						waiting,
+						resume,
+					},
+				),
+			).toBe(expected);
+		},
+	);
 });

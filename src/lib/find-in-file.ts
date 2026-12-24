@@ -300,42 +300,57 @@ export function stepFileFind(
 	};
 }
 
-/** Every match of `query` in `text` with the default options. */
-export function findMatches(text: string, query: string): FindRange[]
+/**
+ * The index of the first match on or after `line` (1), or the last on or before it
+ * (-1), wrapping around; -1 with no matches (upstream `Ee`). `lines` is in order.
+ */
+export function nearestMatch(lines: readonly number[], line: number, direction: 1 | -1): number
 {
-	const matcher = fileFindMatcher(query, DEFAULT_FIND_OPTIONS);
-	if (matcher === null) return [];
-	return matcher(text).map(([start, end]) => (
+	if (lines.length === 0) return -1;
+	let low = 0;
+	let high = lines.length;
+	while (low < high)
 	{
-		start,
-		end,
-	}));
+		const middle = (low + high) >>> 1;
+		const value = lines[middle] ?? 0;
+		if (direction === 1 ? value < line : value <= line) low = middle + 1;
+		else high = middle;
+	}
+	if (direction === 1) return low < lines.length ? low : 0;
+	return low > 0 ? low - 1 : lines.length - 1;
 }
 
-/**
- * The global index of each line's first match, so a mounted source row can
- * number its matches without the rest of the file being in the DOM.
- */
-export function lineMatchOffsets(
-	content: string,
-	query: string,
-):
+/** What makes a match the current one, so it survives a rescan. */
+export type FindAnchor =
+	|
+	  {
+			kind: "index";
+			index: number;
+	  }
+	|
+	  {
+			/** The first match on the line, and no match when the line has none. */
+			kind: "exact";
+			line: number;
+	  }
+	|
+	  {
+			kind: "onOrAfter";
+			line: number;
+	  };
+
+/** The current match's index, or -1 when there is none or the scan has not reached it yet (upstream `Ge`). */
+export function currentMatch(anchor: FindAnchor, {lines, waiting, resume}: FileFindScan): number
 {
-	offsets: number[];
-	total: number;
-}
-{
-	const offsets: number[] = [];
-	let total = 0;
-	for (const line of content.split("\n"))
-	{
-		offsets.push(total);
-		total += findMatches(line, query).length;
-	}
-	return {
-		offsets,
-		total,
-	};
+	if (anchor.kind === "index") return Math.min(anchor.index, lines.length - 1);
+	const {line} = anchor;
+	const index = nearestMatch(lines, line, 1);
+	const matchLine = lines[index];
+	if (anchor.kind === "exact") return matchLine === line ? index : -1;
+	const incomplete = resume !== null || waiting.length > 0;
+	if (incomplete && (lines.at(-1) ?? 0) < line) return -1;
+	const awaited = waiting.find((waitingLine) => waitingLine >= line);
+	return awaited !== undefined && matchLine !== undefined && awaited < matchLine ? -1 : index;
 }
 
 /** Everything the find bar's status text depends on. */
@@ -376,42 +391,4 @@ export function findStatusText(status: FindStatus, locale: string): string
 	if (partial) return "Search paused. Select Next match to continue.";
 	if (longLines) return "Long lines not searched";
 	return leftOut ?? "No results";
-}
-
-/** The next (1) or previous (-1) match index, wrapping around. */
-export function stepMatch(active: number, total: number, direction: 1 | -1): number
-{
-	if (total === 0) return 0;
-	return (active + direction + total) % total;
-}
-
-/** The one-based line holding match `index`, given `lineMatchOffsets` offsets. */
-export function lineOfMatch(offsets: readonly number[], index: number): number
-{
-	let low = 0;
-	let high = offsets.length - 1;
-	while (low < high)
-	{
-		const middle = Math.ceil((low + high) / 2);
-		if ((offsets[middle] ?? 0) <= index) low = middle;
-		else high = middle - 1;
-	}
-	return low + 1;
-}
-
-/** The first match on or after one-based `line`, wrapping to the first match. */
-export function firstMatchFromLine(
-	{
-		offsets,
-		total,
-	}:
-	{
-		offsets: readonly number[];
-		total: number;
-	},
-	line: number,
-): number
-{
-	const offset = offsets[line - 1];
-	return offset === undefined || offset >= total ? 0 : offset;
 }
