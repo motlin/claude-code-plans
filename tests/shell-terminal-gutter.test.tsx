@@ -437,23 +437,29 @@ describe("shell terminal copy on select", () =>
 
 describe("shell terminal prefs", () =>
 {
-	it("opens with the stored cursor and scrollback lines, follows changes live, and stops blinking while the shell is ended", async () =>
+	it("opens with the stored cursor and scrollback lines, follows changes live in the terminal and its loading caret, and stops blinking while the shell is ended", async () =>
 	{
 		installLocalStorage();
 		setTerminalCursorStyle("bar");
 		setTerminalScrollback(5000);
-		const {getByRole, unmount} = renderShell();
+		const {container, getByRole, unmount} = renderShell();
 		await flush();
 		const applied = () =>
 		{
 			const options = ghosttyState.terminals[0]?.options ?? {};
 			return ["cursorStyle", "cursorBlink", "scrollback"].map((key) => Reflect.get(options, key));
 		};
+		const loadingCaret = () => container.querySelector('[data-testid="terminal-pane-placeholder"]')?.innerHTML;
 		const opened = applied();
-		setTerminalCursorStyle("underline");
-		setTerminalCursorBlink(false);
-		setTerminalScrollback(1000);
+		const openedCaret = loadingCaret();
+		act(() =>
+		{
+			setTerminalCursorStyle("underline");
+			setTerminalCursorBlink(false);
+			setTerminalScrollback(1000);
+		});
 		const changed = applied();
+		const changedCaret = loadingCaret();
 		setTerminalCursorBlink(true);
 		receive(
 			{
@@ -480,7 +486,9 @@ describe("shell terminal prefs", () =>
 		expect(
 			{
 				opened,
+				openedCaret,
 				changed,
+				changedCaret,
 				ended,
 				changedWhileEnded,
 				reconnected,
@@ -489,7 +497,11 @@ describe("shell terminal prefs", () =>
 		).toStrictEqual(
 			{
 				opened: ["bar", true, 5000],
+				openedCaret:
+					'<span aria-hidden="true" data-blink="true" data-cursor-style="bar" dir="ltr" class="pointer-events-none flex h-[1lh] w-[1ch] items-end opacity-50" style="line-height: normal; font-family: monospace; font-size: 13px;"><span class="bg-[var(--color-primary)] h-full w-px terminal-caret" style="background-color: rgb(230, 230, 230);"></span></span>',
 				changed: ["underline", false, 1000],
+				changedCaret:
+					'<span aria-hidden="true" data-blink="false" data-cursor-style="underline" dir="ltr" class="pointer-events-none flex h-[1lh] w-[1ch] items-end opacity-50" style="line-height: normal; font-family: monospace; font-size: 13px;"><span class="bg-[var(--color-primary)] h-px w-full" style="background-color: rgb(230, 230, 230);"></span></span>',
 				ended: ["underline", false, 1000],
 				changedWhileEnded: ["block", false, 1000],
 				reconnected: ["block", true, 1000],
