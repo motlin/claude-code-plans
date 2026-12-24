@@ -65,6 +65,18 @@ function anchorClass(className: string | undefined): string
 	return ownDisplay ? `relative ${className}` : `relative inline-flex ${className}`;
 }
 
+/** The fixed box a portalled tip is placed against, matching the element's viewport rect. */
+function boxOver(element: Element): CSSProperties
+{
+	const {left, top, width, height} = element.getBoundingClientRect();
+	return {
+		left,
+		top,
+		width,
+		height,
+	};
+}
+
 /**
  * Keeps at most one tooltip under it open, as Base UI's delay group does: a nested trigger's tip (a StackedMeter
  * segment) replaces its parent's (the whole meter) instead of drawing over it.
@@ -285,6 +297,13 @@ export function Tooltip({
 		[],
 	);
 
+	// A forced-open tip skips `show`, which measures the anchor for a hovered one.
+	useLayoutEffect(() =>
+	{
+		const anchor = anchorRef.current;
+		if (forceOpen && portal && anchor !== null) setAnchorBox(boxOver(placeOver?.(anchor) ?? anchor));
+	}, [forceOpen, portal, placeOver]);
+
 	useLayoutEffect(() =>
 	{
 		const anchor = anchorRef.current;
@@ -378,18 +397,7 @@ export function Tooltip({
 		const reveal = () =>
 		{
 			if (anchor !== null && popupOpen(anchor)) return;
-			if (portal && anchor !== null)
-			{
-				const {left, top, width, height} = (placeOver?.(anchor) ?? anchor).getBoundingClientRect();
-				setAnchorBox(
-					{
-						left,
-						top,
-						width,
-						height,
-					},
-				);
-			}
+			if (portal && anchor !== null) setAnchorBox(boxOver(placeOver?.(anchor) ?? anchor));
 			if (byFocus) setOpenedByFocus(true);
 			group?.claim(groupHide);
 			setHovered(true);

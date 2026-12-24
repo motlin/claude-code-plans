@@ -936,6 +936,30 @@ describe("sidebar SessionGroups", () =>
 		const left = tooltipAfter(0);
 		vi.useRealTimers();
 		expect([early, open, left]).toStrictEqual([null, "“Fix login” failed", null]);
+
+		// Upstream `c2`: keyboard focus on the heading's toggle opens the mark's tooltip at once; a mouse click's focus does not.
+		const toggle = mark.closest("button")!;
+		vi.spyOn(mark, "getBoundingClientRect").mockReturnValue(new DOMRect(11, 22, 24, 24));
+		const focusTooltip = (focusVisible: boolean) =>
+		{
+			const matches = vi
+				.spyOn(toggle, "matches")
+				.mockImplementation((selector) => selector === ":focus-visible" && focusVisible);
+			const tooltip = () =>
+			{
+				const tip = screen.queryByRole("tooltip");
+				return tip && [tip.textContent, tip.parentElement?.getAttribute("style")];
+			};
+			fireEvent.focus(toggle);
+			const focused = tooltip();
+			fireEvent.blur(toggle);
+			matches.mockRestore();
+			return [focused, tooltip()];
+		};
+		expect([focusTooltip(true), focusTooltip(false)]).toStrictEqual([
+			[["“Fix login” failed", "left: 11px; top: 22px; width: 24px; height: 24px;"], null],
+			[null, null],
+		]);
 	});
 
 	it("marks a section data-hover-within while any of its rows is hovered, one section at a time, even with fizzy-lake parts off", async () =>
