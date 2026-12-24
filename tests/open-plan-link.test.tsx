@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 describe("OpenPlanLink", () =>
 {
-	it("is upstream's footnote TextLink span with role=button, opened by click, Enter and Space", () =>
+	it("is upstream's body-size TextLink span with role=button, opened by click, Enter and Space", () =>
 	{
 		const onOpen = vi.fn<() => void>();
 		render(<OpenPlanLink onOpen={onOpen} />);
@@ -46,7 +46,7 @@ describe("OpenPlanLink", () =>
 			},
 		).toStrictEqual(
 			{
-				outer: '<span role="button" tabindex="0" data-cds="TextLink" class="cds-reset text-link inline cursor-pointer text-footnote">Open plan</span>',
+				outer: '<span role="button" tabindex="0" data-cds="TextLink" class="cds-reset text-link inline cursor-pointer text-body">Open plan</span>',
 				calls: 3,
 			},
 		);

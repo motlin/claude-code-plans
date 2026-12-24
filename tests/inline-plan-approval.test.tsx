@@ -250,6 +250,12 @@ describe("dockedHookPlan", () =>
 
 describe("InlinePlanApproval", () =>
 {
+	/** The header's subtitle, the title row's next sibling. */
+	function headerSubtitle(): Element | null
+	{
+		return document.querySelector("[data-card-title]")?.parentElement?.parentElement?.nextElementSibling ?? null;
+	}
+
 	it("passes its presentation to the actions: docked, Revise… shows esc and Accept ⇧⌘⏎, and the wrapper leaves the sticky place to the trailing slot", async () =>
 	{
 		const names = async (presentation: "card" | "dock") =>
@@ -304,39 +310,60 @@ describe("InlinePlanApproval", () =>
 		const card = wrapper?.querySelector<HTMLElement>("[data-approval-presentation=card]");
 		const band = card?.querySelector("[data-testid=approval-title-region] > div");
 		const titleRow = band?.firstElementChild;
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Open plan",
-				},
-			),
+		const cardTitle = titleRow?.querySelector("[data-card-title]");
+		const subtitle = headerSubtitle();
+		const link = screen.getByRole(
+			"button",
+			{
+				name: "Open plan",
+			},
 		);
+		fireEvent.click(link);
+		const inline =
+		{
+			wrapper: wrapper?.className,
+			rootHas: ["!pt-0", "overflow-clip", "gap-3", "max-h-none"].filter((c) => card?.classList.contains(c)),
+			rootLacks: ["gap-[24px]", "epitaxy-tool-card-in-flow", "max-h-[60vh]", "vh-max-420:max-h-none"].filter(
+				(c) => card?.classList.contains(c),
+			),
+			band: band?.className,
+			titleRow: titleRow?.className,
+			titleColumn: titleRow?.firstElementChild?.className,
+			title: cardTitle?.parentElement?.className,
+			stopName: [
+				titleRow?.querySelector("[data-question-stop-name]")?.className,
+				titleRow?.querySelector("[data-question-stop-name]")?.textContent,
+			],
+			subtitle: [subtitle?.className, subtitle?.firstElementChild?.className, subtitle?.textContent],
+			openPlan: link.className,
+			trailing: [titleRow?.lastElementChild?.className, titleRow?.lastElementChild?.textContent],
+			actions: [
+				...(card?.querySelectorAll("[data-approval-card-actions] [data-plan-approval] button") ?? []),
+			].map((button) => button.textContent),
+			opened: [...openPane.mock.calls],
+		};
+		view.unmount();
+		const docked = render(
+			<PaneHostContext.Provider value={host}>
+				<InlinePlanApproval
+					toolUseId="toolu_plan_1"
+					planText={"\n# Plan: X\n\nbody"}
+					plan={PLAN}
+					presentation="dock"
+				/>
+			</PaneHostContext.Provider>,
+		);
+		await act(async () => Promise.resolve());
+		const dockedTitle = docked.container.querySelector("[data-card-title]");
 
 		expect(
 			{
-				wrapper: wrapper?.className,
-				rootHas: ["!pt-0", "overflow-clip", "gap-3", "max-h-none"].filter((c) => card?.classList.contains(c)),
-				rootLacks: ["gap-[24px]", "epitaxy-tool-card-in-flow", "max-h-[60vh]", "vh-max-420:max-h-none"].filter(
-					(c) => card?.classList.contains(c),
-				),
-				band: band?.className,
-				titleRow: titleRow?.className,
-				titleColumn: titleRow?.firstElementChild?.className,
-				stopName: [
-					titleRow?.querySelector("[data-question-stop-name]")?.className,
-					titleRow?.querySelector("[data-question-stop-name]")?.textContent,
-				],
-				subtitle: [
-					titleRow?.querySelector(".text-ink-muted")?.className,
-					titleRow?.querySelector(".text-ink-muted .line-clamp-2")?.className,
-					titleRow?.querySelector(".text-ink-muted")?.textContent,
-				],
-				trailing: [titleRow?.lastElementChild?.className, titleRow?.lastElementChild?.textContent],
-				actions: [
-					...(card?.querySelectorAll("[data-approval-card-actions] [data-plan-approval] button") ?? []),
-				].map((button) => button.textContent),
-				opened: openPane.mock.calls,
+				...inline,
+				docked:
+				{
+					title: dockedTitle?.parentElement?.className,
+					inBody: dockedTitle?.closest("[data-approval-card-body]"),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -344,10 +371,16 @@ describe("InlinePlanApproval", () =>
 				rootHas: ["!pt-0", "overflow-clip", "gap-3", "max-h-none"],
 				rootLacks: [],
 				band: "-mx-pad-lg flex flex-col gap-xs px-lg bg-alpha-1 py-md",
-				titleRow: "flex min-h-6 shrink-0 items-center gap-1 text-primary",
-				titleColumn: "flex min-w-0 flex-1 flex-col gap-[2px]",
-				stopName: ["min-w-0 break-words text-body", "Claude proposed a plan"],
-				subtitle: ["text-body text-ink-muted", "line-clamp-2 break-words [unicode-bidi:plaintext]", "Plan: X"],
+				titleRow: "text-primary min-h-[24px] shrink-0 flex items-center gap-1",
+				titleColumn: "flex flex-col gap-0.5 min-w-0 flex-1 text-body",
+				title: "min-w-0 break-words text-body",
+				stopName: ["block", "Claude proposed a plan"],
+				subtitle: [
+					"text-secondary empty:hidden",
+					"line-clamp-2 break-words [unicode-bidi:plaintext]",
+					"Plan: X",
+				],
+				openPlan: "cds-reset text-link inline cursor-pointer text-body",
 				trailing: ["shrink-0 self-center", "Open plan"],
 				actions: ["Reject", "Revise…", "Accept", "Accept and use auto modeCtrl\u00a0⏎Enter"],
 				opened: [
@@ -359,6 +392,11 @@ describe("InlinePlanApproval", () =>
 					],
 					["plan"],
 				],
+				docked:
+				{
+					title: "min-w-0 break-words text-body-semibold",
+					inBody: null,
+				},
 			},
 		);
 	});
@@ -376,7 +414,7 @@ describe("InlinePlanApproval", () =>
 		expect(
 			{
 				title: document.querySelector("[data-question-stop-name]")?.textContent,
-				subtitle: document.querySelector("[data-testid=approval-title-region] .text-ink-muted")?.textContent,
+				subtitle: headerSubtitle()?.textContent,
 				openPlan: screen.queryByRole(
 					"button",
 					{
@@ -437,7 +475,7 @@ describe("InlinePlanApproval", () =>
 						name: "Open plan",
 					},
 				),
-				subtitle: document.querySelector("[data-testid=approval-title-region] .text-ink-muted"),
+				subtitle: headerSubtitle(),
 			},
 		).toStrictEqual(
 			{

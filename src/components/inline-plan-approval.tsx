@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useReadGate} from "../hooks/use-read-gate";
 import {ApprovalCardShell} from "./approval-card";
+import {ApprovalCardHeader} from "./approval-card-header";
 import {OpenPlanLink} from "./open-plan-link";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import {PlanApprovalCard} from "./plan-approval-card";
@@ -97,26 +98,24 @@ export function InlinePlanApproval({
 				roam={false}
 				enter={enter}
 				title={
-					<div className="flex min-h-6 shrink-0 items-center gap-1 text-primary">
-						<span className="flex min-w-0 flex-1 flex-col gap-[2px]">
-							<span className="flex min-w-0 items-start gap-1.5">
-								<span data-question-stop-name="" className="min-w-0 break-words text-body">
-									{proposed === undefined ? PLAN_LEAVE_TITLE : PLAN_PROPOSED_TITLE}
-								</span>
-							</span>
-							{subtitle !== null && <div className="text-body text-ink-muted">{subtitle}</div>}
-						</span>
-						{host !== null && proposed !== undefined && (
-							<span className="shrink-0 self-center">
+					<ApprovalCardHeader
+						inFlow={presentation === "card"}
+						titleNamesCard
+						subtitle={subtitle}
+						trailing={
+							host !== null &&
+							proposed !== undefined && (
 								<OpenPlanLink
 									onOpen={() =>
 									{
 										host.openPane("plan");
 									}}
 								/>
-							</span>
-						)}
-					</div>
+							)
+						}
+					>
+						{proposed === undefined ? PLAN_LEAVE_TITLE : PLAN_PROPOSED_TITLE}
+					</ApprovalCardHeader>
 				}
 				bodyRef={bodyRef}
 				body={
