@@ -12,7 +12,7 @@ import
 	loadCodeTheme,
 	type CodeThemeId,
 } from "../src/lib/code-themes";
-import type {ThemeRegistrationRaw} from "shiki";
+import {bundledThemes, type ThemeRegistrationRaw} from "shiki";
 import {claudeDark} from "../src/lib/claude-dark-theme";
 import {claudeLight} from "../src/lib/claude-light-theme";
 import {codeThemeDarkLabels, codeThemeLightLabels} from "../src/lib/schema-choices";
@@ -362,7 +362,7 @@ describe("code theme settings", () =>
 		).toStrictEqual(expected);
 	});
 
-	it("completes themes with upstream completeCodeTheme's terminal colours", async () =>
+	it("completes themes with upstream completeCodeTheme's colours and token rules", async () =>
 	{
 		const colors = async (id: CodeThemeId, keys: readonly string[]) =>
 		{
@@ -379,8 +379,24 @@ describe("code theme settings", () =>
 				"min-light": await colors("min-light", ["terminal.ansiBlue"]),
 				"min-dark": await colors("min-dark", ["editor.foreground", "terminal.ansiBrightWhite"]),
 				"slack-dark": await colors("slack-dark", ["terminal.ansiBlack"]),
-				"catppuccin-latte": await colors("catppuccin-latte", ["terminalCursor.foreground"]),
-				"rose-pine-dawn": await colors("rose-pine-dawn", ["terminalCursor.background"]),
+				"catppuccin-latte": await colors("catppuccin-latte", [
+					"terminalCursor.foreground",
+					"editor.findMatchBackground",
+					"editor.findMatchForeground",
+					"terminal.findMatchForeground",
+				]),
+				"rose-pine-dawn": await colors("rose-pine-dawn", [
+					"terminalCursor.background",
+					"editor.findMatchBorder",
+				]),
+				"github-dark-dimmed": await colors("github-dark-dimmed", [
+					"editor.background",
+					"editor.selectionBackground",
+					"editor.findMatchHighlightBackground",
+					"terminal.ansiBlack",
+				]),
+				"slack-ochin": await colors("slack-ochin", ["editorBracketHighlight.foreground1"]),
+				"vscode-dark": await colors("vscode-dark", ["editorBracketHighlight.foreground1"]),
 			},
 		).toStrictEqual(
 			{
@@ -406,11 +422,136 @@ describe("code theme settings", () =>
 				"catppuccin-latte":
 				{
 					"terminalCursor.foreground": "#4c4f69",
+					"editor.findMatchBackground": "#8839ef",
+					"editor.findMatchForeground": "#eff1f5",
+					"terminal.findMatchForeground": "#4c4f69",
 				},
 				"rose-pine-dawn":
 				{
 					"terminalCursor.background": "#faf4ed",
+					"editor.findMatchBorder": "#575279",
 				},
+				"github-dark-dimmed":
+				{
+					"editor.background": "#212830",
+					"editor.selectionBackground": "#4184e466",
+					"editor.findMatchHighlightBackground": "#eac55f33",
+					"terminal.ansiBlack": "#656c76",
+				},
+				"slack-ochin":
+				{
+					"editorBracketHighlight.foreground1": "#924205",
+				},
+				"vscode-dark":
+				{
+					"editorBracketHighlight.foreground1": "#FFD700",
+				},
+			},
+		);
+
+		const dimmedFindHighlight = "editor.findMatchHighlightForeground";
+		const {default: dimmedBase} = await bundledThemes["github-dark-dimmed"]();
+		expect(await colors("github-dark-dimmed", [dimmedFindHighlight])).toStrictEqual(
+			{
+				[dimmedFindHighlight]: dimmedBase.colors?.[dimmedFindHighlight],
+			},
+		);
+
+		const appended = async (id: CodeThemeId & keyof typeof bundledThemes) =>
+		{
+			const {default: base} = await bundledThemes[id]();
+			const theme = await loadCodeTheme(id);
+			return theme.tokenColors?.slice(base.tokenColors?.length);
+		};
+		const embedded = [
+			"punctuation.section.embedded.begin.tsx",
+			"punctuation.section.embedded.begin.js",
+			"punctuation.section.embedded.end.tsx",
+			"punctuation.section.embedded.end.js",
+		];
+		const rule = (foreground: string, ...scope: string[]) => (
+		{
+			scope,
+			settings:
+			{
+				foreground,
+			},
+		});
+		const markup = (fontStyle: string) => (
+		{
+			scope: `markup.${fontStyle}`,
+			settings:
+			{
+				fontStyle,
+			},
+		});
+		const {bg, fg} = await loadCodeTheme("ayu-dark");
+		expect(
+			{
+				ayuDark:
+				{
+					bg,
+					fg,
+				},
+				"github-light": await appended("github-light"),
+				"ayu-dark": await appended("ayu-dark"),
+				"min-light": await appended("min-light"),
+				monokai: await appended("monokai"),
+				"one-dark-pro": await appended("one-dark-pro"),
+			},
+		).toStrictEqual(
+			{
+				ayuDark:
+				{
+					bg: "#10141c",
+					fg: "#bfbdb6",
+				},
+				"github-light": [rule("#d73a49", ...embedded)],
+				"ayu-dark": [rule("#d2a6ff", "meta.diff", "meta.diff.header"), markup("strikethrough")],
+				"min-light": [
+					markup("strikethrough"),
+					rule("#757575", "comment", "string.quoted.docstring.multi"),
+					rule("#22863a", "markup.inserted.diff"),
+					rule(
+						"#d32f2f",
+						"markup.deleted.diff",
+						"constant.other.reference.link.markdown",
+						...embedded,
+						"source.json invalid.illegal",
+					),
+					rule("#6f42c1", "punctuation.definition.list.begin.markdown"),
+					rule(
+						"#1976d2",
+						"variable.language.self",
+						"variable.language.special.self",
+						"variable.other.enummember",
+						"constant.other.caps",
+						"constant.character.entity",
+						"constant.other.color",
+					),
+				],
+				monokai: [],
+				"one-dark-pro": [
+					rule("#c678dd", "keyword.operator.wordlike", "keyword.operator.wordlike keyword.operator"),
+					rule("#e5c07b", "markup.changed.git-commit"),
+					rule("#98c379", "markup.inserted.git-commit"),
+					rule(
+						"#e06c75",
+						"markup.deleted.git-commit",
+						"invalid.deprecated.line-too-long.git-commit",
+						"invalid.illegal.line-too-long.git-commit",
+					),
+					markup("strikethrough"),
+					markup("bold"),
+					rule("#56b6c2", "support.type.exception"),
+					rule(
+						"#e5c07b",
+						"support.type.graphql",
+						"support.type.builtin.graphql",
+						"support.type.enum.graphql",
+					),
+					rule("#d19a66", "support.constant.color"),
+				],
 			},
 		);
 	});

@@ -1,6 +1,5 @@
 import type {HighlighterCore, ThemeRegistration} from "@shikijs/core";
 import {z} from "zod";
-import {completeCodeTheme} from "./code-theme-completions";
 
 /*
  * Settings ▸ Appearance ▸ Code, as on claude.ai/code: 11 light and
@@ -143,12 +142,26 @@ const THEME_LOADERS: Record<CodeThemeId, () => ThemeModule> =
 	"slack-dark": async () => import("shiki/themes/slack-dark.mjs"),
 };
 
-/** Imports a theme's module on demand, completed as upstream's are and registered under its settings id. */
+/**
+ * Imports a theme's module on demand, completed as upstream's are and registered under its settings id.
+ * The completions are their own chunk, as upstream's are, and the Claude themes (the defaults) never load it.
+ */
 export async function loadCodeTheme(id: CodeThemeId): Promise<ThemeRegistration>
 {
-	const module = await THEME_LOADERS[id]();
+	if (id === "claude-light" || id === "claude-dark")
+	{
+		const {default: theme} = await THEME_LOADERS[id]();
+		return {
+			...theme,
+			name: id,
+		};
+	}
+	const [{default: theme}, {completeCodeTheme}] = await Promise.all([
+		THEME_LOADERS[id](),
+		import("./code-theme-completions"),
+	]);
 	return {
-		...completeCodeTheme(id, module.default),
+		...completeCodeTheme(id, theme),
 		name: id,
 	};
 }
