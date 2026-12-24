@@ -1,3 +1,4 @@
+import {globSync, readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
 import {CommandMatcher} from "../src/lib/command-matcher";
 import
@@ -53,6 +54,13 @@ const HOME_ITEMS: readonly SlashCommand[] = [
 
 describe("CommandMatcher (upstream qn on fuse.js 7.0.0)", () =>
 {
+	it("is the only module on Fuse, since upstream's palette matcher dropped it", () =>
+	{
+		expect(
+			globSync("src/**/*.{ts,tsx}").filter((path) => readFileSync(path, "utf8").includes('"fuse.js"')),
+		).toStrictEqual(["src/lib/command-matcher.ts"]);
+	});
+
 	it("ranks the local built-ins as upstream's matcher does", () =>
 	{
 		const queries = ["re", "co", "cl", "mdel", "plna", "rent", "sum", "s"] as const;

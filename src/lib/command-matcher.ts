@@ -1,6 +1,7 @@
 /**
  * Upstream's `CommandMatcher` (`qn` in the Claude Code resident module, the CLI's own `/` matcher) ported field for
  * field onto the same Fuse.js 7.0.0. Find it in new builds by the literal `threshold:.3`.
+ * Upstream's palette matcher dropped Fuse on 2026-12-19 (`c2b74c150`); the CLI matcher did not.
  */
 import Fuse from "fuse.js";
 
