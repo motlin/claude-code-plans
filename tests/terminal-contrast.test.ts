@@ -368,7 +368,7 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
-	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and blinks its cursor at upstream's pace only while focused", async () =>
+	it("recolours a live ghostty-web terminal in place, floors its text on every draw, and draws its cursor at upstream's size and pace", async () =>
 	{
 		const texts:
 		{
@@ -467,6 +467,14 @@ describe("installMinimumContrast", () =>
 		// What reduced motion sets.
 		terminal.options.cursorBlink = false;
 		const still = [2500, 3100].map(drawCursor);
+		// Onto a wide character in the third column, then back to the R.
+		terminal.write("\u001B[3G漢\u001B[2D");
+		terminal.options.cursorStyle = "bar";
+		const bar = drawCursor(3100);
+		terminal.options.cursorStyle = "underline";
+		const wideUnderline = drawCursor(3100);
+		terminal.write("\r");
+		const underline = drawCursor(3100);
 		terminal.options.cursorBlink = true;
 		terminal.blur();
 		const unfocused = [3700, 4300].map(drawCursor);
@@ -478,9 +486,9 @@ describe("installMinimumContrast", () =>
 		// 1 CSS px is 2 device px here, on the edges of an 8x16 cell.
 		const outline = [
 			[cursorFill, 0, 0, 8, 2],
-			[cursorFill, 0, 14, 8, 2],
 			[cursorFill, 0, 2, 2, 12],
 			[cursorFill, 6, 2, 2, 12],
+			[cursorFill, 0, 14, 8, 2],
 		];
 		const block = [[cursorFill, 0, 0, 8, 16]];
 		const green: Rgb = [0, 255, 0];
@@ -498,6 +506,9 @@ describe("installMinimumContrast", () =>
 				onInput,
 				typed,
 				still,
+				bar,
+				wideUnderline,
+				underline,
 				unfocused,
 				besideOutline,
 			},
@@ -513,6 +524,9 @@ describe("installMinimumContrast", () =>
 				onInput: block,
 				typed: [block, []],
 				still: [block, block],
+				bar: [[cursorFill, 16, 0, 2, 16]],
+				wideUnderline: [[cursorFill, 16, 14, 16, 2]],
+				underline: [[cursorFill, 0, 14, 8, 2]],
 				unfocused: [outline, outline],
 				besideOutline: css(7),
 			},

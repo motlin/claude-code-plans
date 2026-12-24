@@ -130,10 +130,10 @@ export interface ContrastCell
 /**
  * The slice of ghostty-web's `CanvasRenderer` the floor wraps. `palette`
  * (the theme's 16 ANSI colours), `frameCursor`, `isInSelection` and the
- * cursor pass (`renderCursor`, `cell`, `devicePixelRatio`) are private in
- * ghostty-web's types, so they are optional here: without them bold stays
+ * cursor pass (`renderCursor`, `ctx`, `cell`, `devicePixelRatio`) are private
+ * in ghostty-web's types, so they are optional here: without them bold stays
  * the normal colour, text under the cursor keeps the accent, selected text
- * follows the theme and the unfocused outline keeps ghostty's thickness.
+ * follows the theme and the cursor keeps ghostty's shape.
  */
 export interface ContrastRenderer
 {
@@ -153,21 +153,33 @@ export interface ContrastRenderer
 	/** The measured cell, in device pixels. */
 	cell?:
 	{
-		cursorThickness: number;
+		width: number;
+	};
+	/** Untransformed, so in device pixels, during the cursor pass. */
+	ctx?:
+	{
+		fillStyle: unknown;
+		fillRect(x: number, y: number, width: number, height: number): void;
 	};
 	isInSelection?(x: number, y: number): boolean;
 	/** `cursorColor` is set for text under the block cursor. Returns whether the glyph spills into the row below. */
 	renderCellText(cell: ContrastCell, x: number, y: number, cursorColor?: string, ...rest: unknown[]): unknown;
 	/** `rest` is the row band's device-pixel top and bottom. */
 	renderCellBackground?(cell: ContrastCell, x: number, y: number, ...rest: unknown[]): void;
-	/** `style` is `block_hollow` while the terminal is unfocused, whatever its own cursor style. */
-	renderCursor?(
-		cursor:
-		{
-			style: string;
-		},
-		...rest: unknown[]
-	): void;
+	/** `top` and `bottom` are the row band's, in device pixels. */
+	renderCursor?(cursor: FrameCursor, top: number, bottom: number): void;
+}
+
+/** The cursor ghostty-web draws in a frame. */
+interface FrameCursor
+{
+	/** The leading cell's column. */
+	x: number;
+	/** 2 on a wide character. */
+	cols: number;
+	/** `block_hollow` while the terminal is unfocused, whatever its own cursor style. */
+	style: "block" | "block_hollow" | "bar" | "underline";
+	fill: string;
 }
 
 /**
@@ -254,7 +266,7 @@ function selectionBehind(theme: ContrastRenderer["theme"]): Rgb | undefined
  * which canvas compositing rounds differently from xterm's opaque blend, so
  * the background pass fills it with that blend instead.
  *
- * The outline cursor of an unfocused terminal is drawn at xterm's thickness.
+ * The bar, underline and unfocused outline cursors are drawn as xterm does.
  */
 export function installMinimumContrast(
 	renderer: ContrastRenderer,
@@ -263,7 +275,7 @@ export function installMinimumContrast(
 ): void
 {
 	installOpaqueSelectionFill(renderer);
-	installCursorOutline(renderer);
+	installThinCursors(renderer);
 	const renderCellText = renderer.renderCellText.bind(renderer);
 	renderer.renderCellText = (cell, x, y, cursorColor, ...rest) =>
 	{
@@ -328,29 +340,41 @@ export function installMinimumContrast(
 	};
 }
 
-/** Draws the unfocused cursor's outline 1 CSS pixel thick, as xterm does; ghostty's is 1 device pixel. */
-function installCursorOutline(renderer: ContrastRenderer): void
+/**
+ * Draws the bar, underline and unfocused outline cursors 1 CSS pixel thick on the cell's edges, as
+ * xterm does. ghostty's are 1 device pixel, its bar straddles the cell's left edge and its underline
+ * sits at the font's underline position.
+ */
+function installThinCursors(renderer: ContrastRenderer): void
 {
 	const renderCursor = renderer.renderCursor?.bind(renderer);
 	if (renderCursor === undefined) return;
-	renderer.renderCursor = (cursor, ...rest) =>
+	renderer.renderCursor = (cursor, top, bottom) =>
 	{
-		const {cell, devicePixelRatio} = renderer;
-		if (cursor.style !== "block_hollow" || cell === undefined || devicePixelRatio === undefined)
+		const {cell, ctx, devicePixelRatio} = renderer;
+		if (cursor.style === "block" || cell === undefined || ctx === undefined || devicePixelRatio === undefined)
 		{
-			renderCursor(cursor, ...rest);
+			renderCursor(cursor, top, bottom);
 			return;
 		}
-		const {cursorThickness} = cell;
-		cell.cursorThickness = devicePixelRatio;
-		try
+		const thickness = Math.max(1, Math.round(devicePixelRatio));
+		const left = cursor.x * cell.width;
+		const width = cursor.cols * cell.width;
+		ctx.fillStyle = cursor.fill;
+		if (cursor.style === "bar")
 		{
-			renderCursor(cursor, ...rest);
+			ctx.fillRect(left, top, thickness, bottom - top);
+			return;
 		}
-		finally
+		if (cursor.style === "block_hollow")
 		{
-			cell.cursorThickness = cursorThickness;
+			// The sides stop short of the corners, which a translucent colour would paint twice.
+			const sideHeight = bottom - top - 2 * thickness;
+			ctx.fillRect(left, top, width, thickness);
+			ctx.fillRect(left, top + thickness, thickness, sideHeight);
+			ctx.fillRect(left + width - thickness, top + thickness, thickness, sideHeight);
 		}
+		ctx.fillRect(left, bottom - thickness, width, thickness);
 	};
 }
 
