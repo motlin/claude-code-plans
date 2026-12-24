@@ -20,7 +20,9 @@ import
 	isNodeHidden,
 	TILES_KEPT_WHILE_EXPANDED,
 	loadChangesScope,
+	loadFileTabs,
 	loadPaneLayout,
+	loadSidePanelTabs,
 	loadSubagentPaneAgent,
 	minTileSize,
 	movePaneToEdge,
@@ -1824,9 +1826,47 @@ describe("persistence", () =>
 		);
 	});
 
-	it("drops only an invalid entry, keeping every other session's layout", () =>
+	it("drops only an invalid entry, keeping every other session's layout and one saved with the old side panel tabs", () =>
 	{
 		const storage = new MemoryStorage();
+		const withSidePanel = layout([tile("chat", 2), tile("files", 1), tile("launcher", 1)], "chat");
+		const fileTabs =
+		{
+			tabs: [
+				{
+					path: "a",
+					preview: false,
+				},
+			],
+			active: "a",
+		};
+		// The shape saved before 2026-12-24, with `launcher` and without `order`.
+		const old = (active: PaneKind) => (
+		{
+			...withSidePanel,
+			changesScope: "uncommitted",
+			fileTabs,
+			sidePanel:
+			{
+				tabs: ["links", "terminal"],
+				launcher: true,
+				active,
+				hidden: false,
+			},
+		});
+		const read = (active: PaneKind) => (
+		{
+			...withSidePanel,
+			changesScope: "uncommitted",
+			fileTabs,
+			sidePanel:
+			{
+				tabs: ["links", "terminal"],
+				order: [],
+				active,
+				hidden: false,
+			},
+		});
 		storage.setItem(
 			PANE_LAYOUT_STORAGE_KEY,
 			JSON.stringify(
@@ -1837,17 +1877,29 @@ describe("persistence", () =>
 						...ONE_PANE,
 						extra: true,
 					},
+					oldOnPane: old("links"),
+					oldOnLauncher: old("launcher"),
 				},
 			),
 		);
 
 		expect(loadPaneLayout("keep", storage)).toEqual(THREE_PANES);
 		expect(loadPaneLayout("stale", storage)).toEqual(defaultPaneLayout());
+		expect(
+			{
+				...loadPaneLayout("oldOnPane", storage),
+				changesScope: loadChangesScope("oldOnPane", storage),
+				fileTabs: loadFileTabs("oldOnPane", storage),
+				sidePanel: loadSidePanelTabs("oldOnPane", storage),
+			},
+		).toStrictEqual(read("links"));
 
 		savePaneLayout("s", ONE_PANE, storage);
 		expect(JSON.parse(storage.getItem(PANE_LAYOUT_STORAGE_KEY) ?? "null")).toEqual(
 			{
 				keep: THREE_PANES,
+				oldOnPane: read("links"),
+				oldOnLauncher: read("terminal"),
 				s: ONE_PANE,
 			},
 		);

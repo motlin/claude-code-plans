@@ -220,6 +220,24 @@ export const SidePanelTabsSchema = z.strictObject(
 	},
 );
 
+/**
+ * The side panel tabs as read back from storage. Builds before 2026-12-24 also stored a `launcher` tab flag and no
+ * `order`; the flag is ignored and the order starts empty, so those tabs do not cost the session its whole entry. Such
+ * a panel could show its launcher tab beside other tabs, which now means an empty panel, so its last tab shows instead.
+ */
+const StoredSidePanelTabsSchema = z
+	.object(
+		{
+			...SidePanelTabsSchema.shape,
+			order: SidePanelTabsSchema.shape.order.default([]),
+		},
+	)
+	.transform((side): z.infer<typeof SidePanelTabsSchema> => (
+	{
+		...side,
+		active: side.active === "launcher" ? (side.tabs.at(-1) ?? "launcher") : side.active,
+	}));
+
 const PaneLayoutEntrySchema = z
 	.strictObject(
 		{
@@ -227,7 +245,7 @@ const PaneLayoutEntrySchema = z
 			changesScope: ChangesScopeSchema.optional(),
 			fileTabs: FileTabsStateSchema.optional(),
 			subagentId: z.string().min(1).optional(),
-			sidePanel: SidePanelTabsSchema.optional(),
+			sidePanel: StoredSidePanelTabsSchema.optional(),
 		},
 	)
 	.superRefine(checkLayout);
