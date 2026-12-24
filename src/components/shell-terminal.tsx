@@ -9,8 +9,10 @@ import
 } from "../lib/herdr/terminal-protocol";
 import {useTerminalFindBar} from "../hooks/use-terminal-find-bar";
 import {useTerminalTheme} from "../hooks/use-terminal-theme";
+import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
+import {followTerminalCursorPrefs, readTerminalPrefs, terminalCursorOptions} from "../lib/terminal-prefs";
 import {applyTerminalTheme} from "../lib/terminal-theme";
 import
 {
@@ -112,6 +114,7 @@ export function ShellTerminal({
 		let disposed = false;
 		let teardown: (() => void) | null = null;
 		let terminalWrite: ((text: string) => void) | null = null;
+		let applyCursor: (() => void) | null = null;
 		let state = restartingRef.current
 			? reduceTerminalLifecycle(
 					INITIAL_TERMINAL_LIFECYCLE,
@@ -129,6 +132,7 @@ export function ShellTerminal({
 			const step = reduceTerminalLifecycle(state, event);
 			state = step.state;
 			setLifecycle(state);
+			applyCursor?.();
 			if (step.link !== null) terminalWrite?.(formatLinkMessage(step.link, window.location.host));
 		};
 		dispatchRef.current = dispatch;
@@ -138,7 +142,7 @@ export function ShellTerminal({
 			const terminal = new ghostty.Terminal(
 				{
 					convertEol: false,
-					cursorBlink: true,
+					...terminalCursorOptions(readTerminalPrefs(), isMotionReduced()),
 					fontFamily: ghosttyAppearance.fontFamily,
 					fontSize: ghosttyAppearance.fontSize,
 					scrollback: 10_000,
@@ -149,6 +153,9 @@ export function ShellTerminal({
 			terminal.loadAddon(fitAddon);
 			terminal.open(element);
 			const removeContrast = installTerminalContrast(terminal);
+			// Like upstream, an ended shell's cursor stops blinking.
+			const cursor = followTerminalCursorPrefs(terminal, () => terminalOverlay(state)?.kind !== "ended");
+			applyCursor = cursor.apply;
 			terminalWrite = (text) =>
 			{
 				terminal.write(text);
@@ -328,6 +335,8 @@ export function ShellTerminal({
 				sendRef.current = null;
 				reconnectRef.current = null;
 				terminalWrite = null;
+				applyCursor = null;
+				cursor.dispose();
 				if (retry) clearTimeout(retry);
 				if (resizeTimer) clearTimeout(resizeTimer);
 				resizeObserver.disconnect();

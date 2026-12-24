@@ -3,8 +3,10 @@ import {useEffect, useRef, useState} from "react";
 import {createTerminalFrameConsumer} from "../lib/herdr/terminal-protocol";
 import {useTerminalFindBar} from "../hooks/use-terminal-find-bar";
 import {useTerminalTheme} from "../hooks/use-terminal-theme";
+import {isMotionReduced} from "../lib/reduced-motion";
 import type {GhosttyAppearance} from "../lib/server-fns";
 import {installTerminalContrast} from "../lib/terminal-contrast";
+import {followTerminalCursorPrefs, readTerminalPrefs, terminalCursorOptions} from "../lib/terminal-prefs";
 import {applyTerminalTheme} from "../lib/terminal-theme";
 import {TerminalPlaceholder} from "./terminal-placeholder";
 import {TerminalSelectionStatus} from "./terminal-selection-status";
@@ -101,7 +103,7 @@ export function HerdrTerminal({
 			const terminal = new ghostty.Terminal(
 				{
 					convertEol: false,
-					cursorBlink: false,
+					...terminalCursorOptions(readTerminalPrefs(), isMotionReduced() || !interactive),
 					disableStdin: !interactive,
 					fontFamily: ghosttyAppearance.fontFamily,
 					fontSize: ghosttyAppearance.fontSize,
@@ -113,6 +115,7 @@ export function HerdrTerminal({
 			terminal.loadAddon(fitAddon);
 			terminal.open(element);
 			const removeContrast = installTerminalContrast(terminal);
+			const cursor = followTerminalCursorPrefs(terminal, () => interactive);
 			installTerminalInput(terminal, selectionActions, () => multipleTabsRef.current, undefined, openFind);
 			setOpenedTerminal(terminal);
 
@@ -293,6 +296,7 @@ export function HerdrTerminal({
 				dataSubscription?.dispose();
 				socket?.close(1000, "terminal view closed");
 				setOpenedTerminal(null);
+				cursor.dispose();
 				removeContrast();
 				terminal.dispose();
 			};

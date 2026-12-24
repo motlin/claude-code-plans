@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from "react";
+import {isMotionReduced, subscribeReducedMotion} from "./reduced-motion";
 
 export const TERMINAL_CURSOR_STYLES = ["block", "bar", "underline"] as const;
 export const TERMINAL_SCROLLBACK_CHOICES = [1000, 5000, 10_000] as const;
@@ -134,6 +135,63 @@ export function subscribeTerminalPrefs(listener: () => void): () => void
 	{
 		listeners.delete(listener);
 		if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+	};
+}
+
+type TerminalCursorOptions =
+{
+	cursorStyle?: TerminalCursorStyle;
+	cursorBlink?: boolean;
+};
+
+/** The part of a ghostty Terminal the cursor prefs set; its options re-apply live when assigned. */
+type CursorTerminal =
+{
+	options: TerminalCursorOptions;
+};
+
+/** The cursor a terminal should show: the stored style, blinking unless reduced motion holds it off. */
+export function terminalCursorOptions(prefs: TerminalPrefs, reducedMotion: boolean): Required<TerminalCursorOptions>
+{
+	return {
+		cursorStyle: prefs.cursorStyle,
+		cursorBlink: prefs.cursorBlink && !reducedMotion,
+	};
+}
+
+export function applyTerminalCursorPrefs(terminal: CursorTerminal, prefs: TerminalPrefs, reducedMotion: boolean): void
+{
+	Object.assign(terminal.options, terminalCursorOptions(prefs, reducedMotion));
+}
+
+/**
+ * Applies the cursor prefs to an open terminal now and whenever they or the reduced-motion state
+ * change. `blinkAllowed` is false while the terminal takes no input (an ended shell, a read-only
+ * view); call `apply` when its answer changes.
+ */
+export function followTerminalCursorPrefs(
+	terminal: CursorTerminal,
+	blinkAllowed: () => boolean,
+):
+{
+	apply: () => void;
+	dispose: () => void;
+}
+{
+	const apply = (): void =>
+	{
+		applyTerminalCursorPrefs(terminal, readTerminalPrefs(), isMotionReduced() || !blinkAllowed());
+	};
+	const unsubscribePrefs = subscribeTerminalPrefs(apply);
+	const unsubscribeMotion = subscribeReducedMotion(apply);
+	apply();
+	return {
+		apply,
+		dispose: () =>
+		{
+			unsubscribePrefs();
+			unsubscribeMotion();
+		},
 	};
 }
 

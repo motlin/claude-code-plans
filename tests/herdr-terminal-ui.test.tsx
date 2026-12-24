@@ -4,6 +4,7 @@ import {act, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {HerdrTerminal} from "../src/components/herdr-terminal";
 import type {GhosttyAppearance} from "../src/lib/server-fns";
+import {installLocalStorage} from "./fake-storage";
 
 const DEFAULT_APPEARANCE: GhosttyAppearance =
 {
@@ -245,6 +246,7 @@ describe("live herdr terminal UI", () =>
 {
 	beforeEach(() =>
 	{
+		installLocalStorage();
 		terminalState.constructorOptions = [];
 		terminalState.closeCalls = [];
 		terminalState.sentMessages = [];
@@ -328,6 +330,7 @@ describe("live herdr terminal UI", () =>
 					{
 						convertEol: false,
 						cursorBlink: false,
+						cursorStyle: "block",
 						disableStdin: true,
 						fontFamily: GHOSTTY_APPEARANCE.fontFamily,
 						fontSize: 16,
@@ -365,6 +368,7 @@ describe("live herdr terminal UI", () =>
 					{
 						convertEol: false,
 						cursorBlink: false,
+						cursorStyle: "block",
 						disableStdin: true,
 						fontFamily: DEFAULT_APPEARANCE.fontFamily,
 						fontSize: 13,
@@ -559,6 +563,9 @@ describe("live herdr terminal UI", () =>
 		{
 			expect(terminalState.socketUrls.length).toBe(1);
 		});
+
+		// Taking input, it blinks like a shell; the read-only view never does.
+		expect(terminalState.constructorOptions[0]).toHaveProperty("cursorBlink", true);
 
 		act(() =>
 		{
@@ -853,6 +860,7 @@ describe("live herdr terminal UI", () =>
 			{
 				convertEol: false,
 				cursorBlink: false,
+				cursorStyle: "block",
 				disableStdin: true,
 				fontFamily: GHOSTTY_APPEARANCE.fontFamily,
 				fontSize: 18,
@@ -895,6 +903,7 @@ describe("live herdr terminal UI", () =>
 					{
 						convertEol: false,
 						cursorBlink: false,
+						cursorStyle: "block",
 						disableStdin: true,
 						fontFamily: GHOSTTY_APPEARANCE.fontFamily,
 						fontSize: 16,

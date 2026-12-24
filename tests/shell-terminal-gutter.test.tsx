@@ -7,7 +7,9 @@ import {ShellTerminal} from "../src/components/shell-terminal";
 import {TerminalCommandMarks} from "../src/components/terminal-command-marks";
 import {encodeTerminalText} from "../src/lib/herdr/terminal-protocol";
 import type {GhosttyAppearance} from "../src/lib/server-fns";
+import {setTerminalCursorBlink, setTerminalCursorStyle} from "../src/lib/terminal-prefs";
 import {createPromptMarks, type PromptMarkTerminal} from "../src/lib/terminal-prompt-marks";
+import {installLocalStorage} from "./fake-storage";
 
 const APPEARANCE: GhosttyAppearance =
 {
@@ -30,6 +32,7 @@ const ghosttyState = vi.hoisted(() => (
 		keyHandler: ((event: KeyboardEvent) => boolean) | undefined;
 		written: string[];
 		focused: number;
+		options: object;
 	}>,
 	sockets: [] as EventTarget[],
 }));
@@ -58,7 +61,7 @@ vi.mock("../src/components/load-ghostty", () => (
 					cols = 80;
 					rows = 24;
 					viewportY = 0;
-					options = {};
+					options: object;
 					renderer =
 					{
 						charHeight: 17,
@@ -70,6 +73,7 @@ vi.mock("../src/components/load-ghostty", () => (
 						keyHandler: undefined,
 						written: [],
 						focused: 0,
+						options: {},
 					};
 					buffer =
 					{
@@ -81,8 +85,13 @@ vi.mock("../src/components/load-ghostty", () => (
 							cursorY: 0,
 						},
 					};
-					constructor()
+					constructor(options: object)
 					{
+						this.options =
+						{
+							...options,
+						};
+						this.record.options = this.options;
 						ghosttyState.terminals.push(this.record);
 					}
 					focus()
@@ -357,6 +366,67 @@ describe("shell terminal command marks", () =>
 		expect(
 			[...container.querySelectorAll<HTMLElement>(".xterm-decoration")].map((mark) => mark.style.top),
 		).toStrictEqual(["17px"]);
+	});
+});
+
+describe("shell terminal cursor", () =>
+{
+	it("opens with the stored cursor, follows changes live, and stops blinking while the shell is ended", async () =>
+	{
+		installLocalStorage();
+		setTerminalCursorStyle("bar");
+		const {getByRole, unmount} = renderShell();
+		await flush();
+		const cursor = () =>
+		{
+			const options = ghosttyState.terminals[0]?.options ?? {};
+			return [Reflect.get(options, "cursorStyle"), Reflect.get(options, "cursorBlink")];
+		};
+		const opened = cursor();
+		setTerminalCursorStyle("underline");
+		setTerminalCursorBlink(false);
+		const changed = cursor();
+		setTerminalCursorBlink(true);
+		receive(
+			{
+				type: "exit",
+				exitCode: 0,
+				signal: null,
+			},
+		);
+		const ended = cursor();
+		setTerminalCursorStyle("block");
+		const changedWhileEnded = cursor();
+		fireEvent.click(
+			getByRole(
+				"button",
+				{
+					name: "Reconnect",
+				},
+			),
+		);
+		const reconnected = cursor();
+		unmount();
+		setTerminalCursorStyle("bar");
+		expect(
+			{
+				opened,
+				changed,
+				ended,
+				changedWhileEnded,
+				reconnected,
+				unmounted: cursor(),
+			},
+		).toStrictEqual(
+			{
+				opened: ["bar", true],
+				changed: ["underline", false],
+				ended: ["underline", false],
+				changedWhileEnded: ["block", false],
+				reconnected: ["block", true],
+				unmounted: ["block", true],
+			},
+		);
 	});
 });
 
