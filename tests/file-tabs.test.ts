@@ -189,6 +189,20 @@ describe("fileTabsReducer", () =>
 			["[b]", "a"],
 		],
 		[
+			"move takes a tab several places at once",
+			[
+				open("a", true),
+				open("b", true),
+				open("c", true),
+				{
+					type: "move",
+					path: "a",
+					delta: 2,
+				},
+			],
+			["b", "[c]", "a"],
+		],
+		[
 			"move left past the start is a no-op",
 			[
 				open("a", true),

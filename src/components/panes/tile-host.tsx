@@ -101,7 +101,7 @@ import
 	closeTabs,
 	emptySidePanel,
 	hideSidePanel,
-	moveTab,
+	orderStrip,
 	pickTab,
 	registeredTabs,
 	selectTab,
@@ -2542,9 +2542,9 @@ export function TileHost({
 				if (rest === null) closeWhole();
 				else setSide(rest);
 			},
-			moveTab: (tab, index) =>
+			orderStrip: (strip) =>
 			{
-				if (side !== null) setSide(moveTab(side, tab, index));
+				if (side !== null) setSide(orderStrip(side, strip));
 			},
 		};
 	}, [side, sideShown, openKinds, setSide, update, fitWidth]);

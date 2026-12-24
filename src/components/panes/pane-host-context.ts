@@ -43,7 +43,8 @@ export interface SidePanelApi
 	closeTab: (tab: PaneKind) => void;
 	/** Closes several tabs at once and shows `front`, if it is left. */
 	closeTabs: (tabs: readonly PaneKind[], front: PaneKind) => void;
-	moveTab: (tab: PaneKind, index: number) => void;
+	/** Stores the strip's order after a move: the ids of every tab in it, a paged pane's pages included. */
+	orderStrip: (strip: readonly string[]) => void;
 }
 
 export const SidePanelContext = createContext<SidePanelApi | null>(null);

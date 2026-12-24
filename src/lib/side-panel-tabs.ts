@@ -15,9 +15,16 @@ export function emptySidePanel(): SidePanelTabs
 {
 	return {
 		tabs: [],
+		order: [],
 		active: "launcher",
 		hidden: false,
 	};
+}
+
+/** The stored order without the panes that are no longer tabs, so one opened again goes last. */
+function orderFor(side: SidePanelTabs, tabs: readonly PaneKind[]): string[]
+{
+	return side.order.filter((id) => tabs.includes(paneOfStripId(id).pane));
 }
 
 /** Opens `kind` as a tab, after the ones already there, and shows it. */
@@ -26,6 +33,7 @@ export function pickTab(side: SidePanelTabs | null, kind: PaneKind): SidePanelTa
 	const tabs = side?.tabs ?? [];
 	return {
 		tabs: tabs.includes(kind) ? tabs : [...tabs, kind],
+		order: side?.order ?? [],
 		active: kind,
 		hidden: false,
 	};
@@ -45,6 +53,7 @@ export function registeredTabs(side: SidePanelTabs, has: (kind: PaneKind) => boo
 	return {
 		...side,
 		tabs,
+		order: orderFor(side, tabs),
 		active: tabs.includes(side.active) ? side.active : last,
 	};
 }
@@ -71,6 +80,7 @@ export function closeTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs | nu
 	return {
 		...side,
 		tabs,
+		order: orderFor(side, tabs),
 		active: side.active === tab ? (tabs[index] ?? last) : side.active,
 	};
 }
@@ -87,16 +97,77 @@ export function closeTabs(side: SidePanelTabs, closing: readonly PaneKind[], fro
 	return {
 		...side,
 		tabs,
+		order: orderFor(side, tabs),
 		active: tabs.includes(front) ? front : last,
 	};
 }
 
-/** Moves a tab to `index` among the panel's tabs. */
-export function moveTab(side: SidePanelTabs, tab: PaneKind, index: number): SidePanelTabs
+/**
+ * Stores the strip's new order after a move (upstream's `Bp`, cd96f2f13). A pane shown only by its pages keeps a place
+ * of its own after the last of them, and one that publishes no pages now keeps the places its pages had.
+ */
+export function orderStrip(side: SidePanelTabs, strip: readonly string[]): SidePanelTabs
 {
+	const panes = strip.map((id) => paneOfStripId(id).pane);
+	const order = strip.flatMap((id, index) =>
+	{
+		const pane = paneOfStripId(id).pane;
+		if (panes.lastIndexOf(pane) !== index) return [id];
+		if (panes.indexOf(pane) === index && id === pane)
+			return [...side.order.filter((stored) => stored !== pane && paneOfStripId(stored).pane === pane), id];
+		return strip.includes(pane) ? [id] : [id, pane];
+	});
 	return {
 		...side,
-		tabs: side.tabs.filter((id) => id !== tab).toSpliced(index, 0, tab),
+		tabs: side.tabs.toSorted((a, b) => panes.indexOf(a) - panes.indexOf(b)),
+		order,
+	};
+}
+
+/** A strip tab's laid box while a tab is dragged, in px from the list's left edge. */
+export interface TabBox
+{
+	id: string;
+	left: number;
+	width: number;
+}
+
+/**
+ * Where a dragged tab is and which tab's place it would take (upstream's `Zn`, cfe7c4b3b): the tabs between make room
+ * by its width and the gap. A tab gives way once the dragged one covers 5/8 of it, or 3/8 for the one it is `over`
+ * already, so a small move back does not undo it. `left` is held between the first and the last box.
+ */
+export function dragOver(
+	boxes: readonly TabBox[],
+	dragged: string,
+	left: number,
+	gap: number,
+	over: string,
+):
+{
+	left: number;
+	over: string;
+	/** The px each box moves, in the boxes' order. */
+	shifts: number[];
+}
+{
+	const own = boxes.find((box) => box.id === dragged);
+	if (own === undefined) throw new Error(`The dragged tab ${dragged} is not in the strip`);
+	let target = own;
+	const shifts = boxes.map((box) =>
+	{
+		if (box === own) return 0;
+		const covered = box.left > own.left ? left + own.width - box.left : box.left + box.width - left;
+		if (covered < box.width * (box.id === over ? 0.375 : 0.625)) return 0;
+		if (Math.abs(box.left - own.left) > Math.abs(target.left - own.left)) target = box;
+		return Math.sign(own.left - box.left) * (own.width + gap);
+	});
+	const first = Math.min(...boxes.map((box) => box.left));
+	const last = Math.max(...boxes.map((box) => box.left + box.width - own.width));
+	return {
+		left: Math.min(last, Math.max(first, left)),
+		over: target.id,
+		shifts,
 	};
 }
 
@@ -187,12 +258,32 @@ export interface PanePages
 }
 
 /**
- * The strip's ids with each paged pane's pages in the pane's place (upstream `Mg`, cd96f2f13). The pane's own tab
- * goes first while no page is active or the pane asks for it, else only the pages show.
+ * The place of a strip id in the stored order (upstream's `vs`, c03935b01): a page the order misses goes after its
+ * pane's last page there, anything else it misses goes last.
  */
-export function flattenStrip(stripIds: readonly PaneKind[], pages: Partial<Record<PaneKind, PanePages>>): string[]
+function placeInOrder(id: string, order: readonly string[]): number
 {
-	return stripIds.flatMap((kind) =>
+	const stored = order.indexOf(id);
+	if (stored !== -1) return stored;
+	const {pane, page} = paneOfStripId(id);
+	if (page === null) return order.length;
+	const lastPage = order.findLastIndex((other) => other !== pane && paneOfStripId(other).pane === pane);
+	const after = lastPage === -1 ? order.indexOf(pane) : lastPage;
+	return after === -1 ? order.length : after + 0.5;
+}
+
+/**
+ * The strip's ids in the stored `order`, with each paged pane's pages in the pane's place until a move puts them
+ * elsewhere (upstream `Mg`, cd96f2f13). The pane's own tab shows while no page is active or the pane asks for it, else
+ * only the pages do. The places a pane's pages hold are filled in the pane's own order (upstream's `Hp`).
+ */
+export function flattenStrip(
+	stripIds: readonly PaneKind[],
+	order: readonly string[],
+	pages: Partial<Record<PaneKind, PanePages>>,
+): string[]
+{
+	const flat = stripIds.flatMap((kind) =>
 	{
 		const prefix = PANE_PAGE_PREFIX[kind];
 		const paged = pages[kind];
@@ -200,6 +291,20 @@ export function flattenStrip(stripIds: readonly PaneKind[], pages: Partial<Recor
 		const ids = paged.tabs.map((tab) => `${prefix}${tab.id}`);
 		return paged.activeId === null || paged.showPaneTab ? [kind, ...ids] : ids;
 	});
+	const pagesOf = (pane: PaneKind) =>
+		flat.filter((id) =>
+		{
+			const at = paneOfStripId(id);
+			return at.pane === pane && at.page !== null;
+		});
+	const left = new Map(stripIds.map((kind) => [kind, pagesOf(kind)]));
+	return flat
+		.toSorted((a, b) => placeInOrder(a, order) - placeInOrder(b, order))
+		.map((id) =>
+		{
+			const {pane, page} = paneOfStripId(id);
+			return page === null ? id : (left.get(pane)?.shift() ?? id);
+		});
 }
 
 /** The strip id of the shown tab: the shown pane's active page, else the pane's own tab. */

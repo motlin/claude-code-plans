@@ -20,7 +20,7 @@ export interface TerminalTabActions
 	rename: (id: string, title: string) => void;
 	close: (id: string) => void;
 	closeOthers: (id: string) => void;
-	move: (id: string, delta: -1 | 1) => void;
+	move: (id: string, delta: number) => void;
 }
 
 /** A terminal tab's close rows, in its own strip's menu and the side panel strip's; Claude is never closed itself. */

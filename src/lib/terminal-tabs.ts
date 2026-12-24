@@ -66,7 +66,7 @@ export type TerminalTabsAction =
 	  {
 			type: "move";
 			id: string;
-			delta: -1 | 1;
+			delta: number;
 	  }
 	|
 	  {

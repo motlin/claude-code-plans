@@ -11,13 +11,14 @@ import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
-import {type PaneKind, saveSidePanelTabs} from "../src/lib/pane-layout";
+import {loadSidePanelTabs, type PaneKind, saveSidePanelTabs} from "../src/lib/pane-layout";
 import
 {
 	closeRowTargets,
 	closeTabs,
+	dragOver,
 	flattenStrip,
-	moveTab,
+	orderStrip,
 	overflowWindow,
 	paneOfStripId,
 	type PanePages,
@@ -85,6 +86,8 @@ afterEach(() =>
 {
 	for (const unregister of unregisters.splice(0)) unregister();
 	cleanup();
+	// Not in jsdom; the drag case adds them.
+	for (const api of ["animate", "setPointerCapture"]) Reflect.deleteProperty(HTMLElement.prototype, api);
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -222,12 +225,14 @@ describe("side panel tabs", () =>
 				empty:
 				{
 					tabs: [],
+					order: [],
 					active: "launcher",
 					hidden: false,
 				},
 				picked:
 				{
 					tabs: ["files"],
+					order: [],
 					active: "files",
 					hidden: false,
 				},
@@ -250,6 +255,7 @@ describe("side panel tabs", () =>
 		const flatten = (pages: Omit<PanePages, "tabs"> & Partial<PanePages>) =>
 			flattenStrip(
 				["files", "changes", "launcher"],
+				[],
 				{
 					files:
 					{
@@ -286,7 +292,27 @@ describe("side panel tabs", () =>
 						showPaneTab: false,
 					},
 				),
-				unregistered: flattenStrip(["files", "changes"], {}),
+				unregistered: flattenStrip(["files", "changes"], [], {}),
+				// A stored order lays pages among other panes' tabs, in their own pane's order; a page it misses follows
+				// that pane's last one, and a pane it misses goes last.
+				ordered: flattenStrip(
+					["files", "changes", "links"],
+					["file:/r/b.ts", "changes", "file:/r/a.ts", "files"],
+					{
+						files:
+						{
+							tabs: [
+								...tabs,
+								{
+									id: "/r/c.ts",
+									label: "c.ts",
+								},
+							],
+							activeId: "/r/a.ts",
+							showPaneTab: false,
+						},
+					},
+				),
 				terminalPage: paneOfStripId("term:3"),
 				sideChatPage: paneOfStripId("chat:side-chat:abc"),
 				paneTab: paneOfStripId("changes"),
@@ -298,6 +324,7 @@ describe("side panel tabs", () =>
 				paneTabShown: ["files", "file:/r/a.ts", "file:/r/b.ts", "changes", "launcher"],
 				noPages: ["files", "changes", "launcher"],
 				unregistered: ["files", "changes"],
+				ordered: ["file:/r/a.ts", "changes", "file:/r/b.ts", "file:/r/c.ts", "links"],
 				terminalPage:
 				{
 					pane: "terminal",
@@ -322,9 +349,16 @@ describe("side panel tabs", () =>
 		const side =
 		{
 			tabs: ["files", "changes", "terminal"] as PaneKind[],
+			order: ["file:a", "changes", "file:b", "files", "terminal"],
 			active: "terminal" as PaneKind,
 			hidden: false,
 		};
+		const boxes = ["a", "b", "c"].map((id, index) => (
+		{
+			id,
+			left: index * 104,
+			width: 100,
+		}));
 		const strip = ["term:claude", "files", "changes", "links"];
 		const closable = (id: string) => id !== "term:claude";
 		const free =
@@ -344,7 +378,12 @@ describe("side panel tabs", () =>
 				shownStays: closeTabs(side, ["files"], "terminal"),
 				frontGone: closeTabs(side, ["terminal"], "terminal"),
 				allClosed: closeTabs(side, ["files", "changes", "terminal"], "files"),
-				moved: moveTab(side, "files", 1).tabs,
+				moved: orderStrip(side, ["changes", "file:b", "terminal", "file:a"]),
+				// A pane that publishes no pages now keeps the places its pages had.
+				movedUnpublished: orderStrip(side, ["terminal", "files", "changes"]).order,
+				dragged: [30, 70, 500, -20].map((left) => dragOver(boxes, "a", left, 4, "a")),
+				// A tab already passed gives way later than one not passed yet.
+				draggedBack: dragOver(boxes, "a", 50, 4, "b"),
 				steps: strip.map((id) => [stepTarget(strip, id, -1, free), stepTarget(strip, id, 1, free)]),
 				intoOverflow: stepTarget(
 					strip,
@@ -367,23 +406,61 @@ describe("side panel tabs", () =>
 				othersClosed:
 				{
 					tabs: ["changes"],
+					order: ["changes"],
 					active: "changes",
 					hidden: false,
 				},
 				shownStays:
 				{
 					tabs: ["changes", "terminal"],
+					order: ["changes", "terminal"],
 					active: "terminal",
 					hidden: false,
 				},
 				frontGone:
 				{
 					tabs: ["files", "changes"],
+					order: ["file:a", "changes", "file:b", "files"],
 					active: "changes",
 					hidden: false,
 				},
 				allClosed: null,
-				moved: ["changes", "files", "terminal"],
+				moved:
+				{
+					tabs: ["changes", "files", "terminal"],
+					order: ["changes", "file:b", "terminal", "file:a", "files"],
+					active: "terminal",
+					hidden: false,
+				},
+				movedUnpublished: ["terminal", "file:a", "file:b", "files", "changes"],
+				dragged: [
+					{
+						left: 30,
+						over: "a",
+						shifts: [0, 0, 0],
+					},
+					{
+						left: 70,
+						over: "b",
+						shifts: [0, -104, 0],
+					},
+					{
+						left: 208,
+						over: "c",
+						shifts: [0, -104, -104],
+					},
+					{
+						left: 0,
+						over: "a",
+						shifts: [0, 0, 0],
+					},
+				],
+				draggedBack:
+				{
+					left: 50,
+					over: "b",
+					shifts: [0, -104, 0],
+				},
 				steps: [
 					[undefined, undefined],
 					[undefined, 2],
@@ -1114,6 +1191,7 @@ describe("SessionPaneControls", () =>
 			"side-panel",
 			{
 				tabs,
+				order: [],
 				active,
 				hidden: true,
 			},
@@ -1270,7 +1348,7 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("closes a pane with the last of its pages, shows the tab its menu kept, and keeps what the pane declines to close", async () =>
+	it("moves a page past other panes by key and drag, closes a pane with the last of its pages, shows the tab its menu kept, and keeps what the pane declines to close", async () =>
 	{
 		const kept: string[] = [];
 		let declines = false;
@@ -1322,12 +1400,14 @@ describe("SessionPaneControls", () =>
 							};
 						});
 					},
-					reorder: () =>
+					reorder: (id, delta) =>
 					{
 						setState((previous) => (
 						{
 							...previous,
-							ids: previous.ids.toReversed(),
+							ids: previous.ids
+								.filter((other) => other !== id)
+								.toSpliced(previous.ids.indexOf(id) + delta, 0, id),
 						}));
 					},
 					keep: (id) =>
@@ -1354,6 +1434,117 @@ describe("SessionPaneControls", () =>
 		registerKinds("links");
 		showPanel(["files", "links"], "links");
 		await settle();
+		// jsdom lays nothing out, so each tab box is 100px wide after the one before it.
+		const place = (element: HTMLElement) =>
+			element.dataset["vtbId"] === undefined ? -1 : [...(element.parentElement?.children ?? [])].indexOf(element);
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+		vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement)
+		{
+			return Math.max(place(this), 0) * 100;
+		});
+		vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement)
+		{
+			return DOMRect.fromRect(
+				{
+					x: Math.max(place(this), 0) * 100,
+					width: 100,
+					height: 32,
+				},
+			);
+		});
+		const slides = vi.fn<(keyframes: unknown) => void>();
+		Object.assign(
+			HTMLElement.prototype,
+			{
+				animate: slides,
+				setPointerCapture: () =>
+				{
+				},
+			},
+		);
+		const pointer = (type: string, target: Element | Document, clientX: number, buttons = 1) =>
+		{
+			fireEvent(
+				target,
+				new PointerEvent(
+					type,
+					{
+						bubbles: true,
+						cancelable: true,
+						pointerId: 1,
+						pointerType: "mouse",
+						button: type === "pointermove" ? -1 : 0,
+						buttons,
+						clientX,
+					},
+				),
+			);
+		};
+		const boxes = () =>
+			[...document.querySelectorAll<HTMLElement>("[data-vtb-id]")].map((box) => [
+				box.dataset["vtbId"],
+				box.style.transform,
+				box.dataset["dragging"],
+			]);
+		fireEvent.keyDown(
+			tabNamed("b, preview"),
+			{
+				key: "ArrowRight",
+				ctrlKey: true,
+				shiftKey: true,
+			},
+		);
+		await settle();
+		const steppedPast =
+		{
+			tabs: stripTabs().map(([name]) => name),
+			announced: announced(),
+			kept: kept.splice(0),
+			slides: slides.mock.calls.map(([keyframes]) => keyframes),
+		};
+		pointer("pointerdown", tabNamed("a"), 50);
+		pointer("pointermove", document, 52);
+		const still = boxes();
+		pointer("pointermove", document, 130);
+		const dragging = boxes();
+		fireEvent.keyDown(
+			document,
+			{
+				key: "Escape",
+			},
+		);
+		pointer("pointerup", document, 130, 0);
+		const cancelled =
+		{
+			boxes: boxes(),
+			tabs: stripTabs(),
+		};
+		pointer("pointerdown", tabNamed("a"), 50);
+		pointer("pointermove", document, 130);
+		pointer("pointerup", document, 130, 0);
+		await settle();
+		const dropped =
+		{
+			boxes: boxes(),
+			announced: announced(),
+			stored: loadSidePanelTabs("side-panel"),
+		};
+		// Dropped past its own pane's page, it moves there in the pane too.
+		pointer("pointerdown", tabNamed("a"), 150);
+		pointer("pointermove", document, 260);
+		pointer("pointerup", document, 260, 0);
+		await settle();
+		const droppedPastPage = stripTabs();
+		// Back to where the menu steps start.
+		pointer("pointerdown", tabNamed("links"), 50);
+		pointer("pointermove", document, 260);
+		pointer("pointerup", document, 260, 0);
+		await openTabMenu("a");
+		await openReorder();
+		await clickRow("Move left");
+		fireEvent.click(tabNamed("links"));
+		kept.length = 0;
 		const previewMenu = await openTabMenu("b, preview");
 		const reorder = await openReorder();
 		await clickRow("Move left");
@@ -1375,6 +1566,12 @@ describe("SessionPaneControls", () =>
 
 		expect(
 			{
+				steppedPast,
+				still,
+				dragging,
+				cancelled,
+				dropped,
+				droppedPastPage,
 				previewMenu,
 				reorder,
 				moved,
@@ -1385,6 +1582,61 @@ describe("SessionPaneControls", () =>
 			},
 		).toStrictEqual(
 			{
+				steppedPast:
+				{
+					tabs: ["a", "links", "b, preview"],
+					announced: "Side panel shownMoved tab b, 3 of 3",
+					kept: ["b"],
+					slides: [
+						{
+							translate: ["-100px", "0px"],
+						},
+						{
+							translate: ["100px", "0px"],
+						},
+					],
+				},
+				still: [
+					["file:a", "", undefined],
+					["links", "", undefined],
+					["file:b", "", undefined],
+				],
+				dragging: [
+					["file:a", "translateX(80px)", "true"],
+					["links", "translateX(-100px)", undefined],
+					["file:b", "translateX(0px)", undefined],
+				],
+				// The drag showed the tab it took; Escape puts it back in its place.
+				cancelled:
+				{
+					boxes: still,
+					tabs: [
+						["a", true],
+						["links", false],
+						["b, preview", false],
+					],
+				},
+				dropped:
+				{
+					boxes: [
+						["links", "", undefined],
+						["file:a", "", undefined],
+						["file:b", "", undefined],
+					],
+					announced: "Side panel shownMoved tab a, 2 of 3",
+					stored:
+					{
+						tabs: ["links", "files"],
+						order: ["links", "file:a", "file:b", "files"],
+						active: "files",
+						hidden: false,
+					},
+				},
+				droppedPastPage: [
+					["links", false],
+					["b, preview", false],
+					["a", true],
+				],
 				previewMenu: [
 					"Close tab",
 					"Close other tabs",
@@ -1394,8 +1646,7 @@ describe("SessionPaneControls", () =>
 					"─",
 					"Reorder",
 				],
-				// Past the pane's last page only its own pages reorder.
-				reorder: [null, "true"],
+				reorder: [null, null],
 				moved: [
 					["b, preview", false],
 					["a", false],

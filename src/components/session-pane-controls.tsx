@@ -12,7 +12,6 @@ import
 	useRef,
 	useState,
 } from "react";
-import {flushSync} from "react-dom";
 import {X} from "lucide-react";
 
 import {useIsMac} from "../hooks/use-is-mac";
@@ -21,7 +20,6 @@ import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {announce} from "../lib/live-announcer";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../lib/native-context-menu";
 import type {PaneKind} from "../lib/pane-layout";
-import {isMotionReduced} from "../lib/reduced-motion";
 import type {ShortcutId} from "../lib/shortcuts/registry";
 import
 {
@@ -65,6 +63,7 @@ import {Separator} from "./ui/separator";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
 import {useRenameAfterMenuClose} from "./use-rename-after-menu-close";
+import {slideTabs, useStripDrag} from "./use-strip-drag";
 
 interface LauncherActions
 {
@@ -497,39 +496,6 @@ function openTabMenu(tab: HTMLElement): void
 }
 
 /**
- * Upstream's `Jn` (cfe7c4b3b): runs a move and slides each tab box from its old place to its new one. The element
- * focused in the strip keeps focus, which its box loses when React moves it.
- */
-function slideTabs(list: HTMLElement, move: () => void): void
-{
-	const boxes = [...list.querySelectorAll<HTMLElement>(":scope > [data-vtb-id]:not([data-vtb-hidden])")];
-	const before = boxes.map((box) => box.getBoundingClientRect().left);
-	const focused = list.querySelector<HTMLElement>(":focus");
-	flushSync(move);
-	focused?.focus(
-		{
-			preventScroll: true,
-		},
-	);
-	if (isMotionReduced(list.ownerDocument)) return;
-	boxes.forEach((box, index) =>
-	{
-		const from = (before[index] ?? 0) - box.getBoundingClientRect().left;
-		if (from === 0) return;
-		box.animate(
-			{
-				translate: [`${from}px`, "0px"],
-			},
-			{
-				duration: 200,
-				easing: "ease-out",
-				composite: "add",
-			},
-		);
-	});
-}
-
-/**
  * Upstream c3afa59a6's side panel strip: a tab per pane (none while the panel is empty), a paged pane's own tabs
  * standing in for it, then the + button whose menu (`vS`) lists the panes and Side chat not yet open ("Every view is
  * open" at the cap).
@@ -577,7 +543,7 @@ function SidePanelStrip({
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 	const isMac = useIsMac();
-	const strip = flattenStrip(panel.tabs, pages);
+	const strip = flattenStrip(panel.tabs, panel.order, pages);
 	const shownId = shownStripId(panel.active, pages);
 	const stripKey = strip.join("\0");
 	const [renaming, setRenaming] = useState<string | null>(null);
@@ -675,7 +641,12 @@ function SidePanelStrip({
 	}, [stripKey, shownId, stretchKey, slack]);
 	const overflowed = strip.filter((tab) => hidden.includes(tab));
 	const closable = (id: string) => tabOf(id).close !== undefined;
-	/** The move one step makes, when it is possible: a page passes only its own pane's, a pane only a lone tab. */
+	const isFixed = (id: string) =>
+	{
+		const {pane, page} = paneOfStripId(id);
+		return pages[pane]?.tabs.some((entry) => entry.id === page && entry.pinned === true) === true;
+	};
+	/** The move one step makes, when it is possible. */
 	const stepOf = (id: string, step: Step): (() => void) | undefined =>
 	{
 		const target = stepTarget(
@@ -684,53 +655,76 @@ function SidePanelStrip({
 			step,
 			{
 				hidden,
-				fixed: (tab) =>
-				{
-					const {pane, page} = paneOfStripId(tab);
-					return pages[pane]?.tabs.some((entry) => entry.id === page && entry.pinned === true) === true;
-				},
+				fixed: isFixed,
 			},
 		);
-		const neighbour = target === undefined ? undefined : strip[target];
-		if (neighbour === undefined) return undefined;
-		const {pane, page} = paneOfStripId(id);
-		const passed = paneOfStripId(neighbour);
-		const paged = pages[pane];
-		if (pane === passed.pane)
-		{
-			if (paged === undefined || page === null || passed.page === null) return undefined;
-			return () =>
-			{
-				paged.reorder(page, step);
-				if (paged.tabs.some((tab) => tab.id === page && tab.preview)) paged.keep?.(page);
-			};
-		}
-		const alone = (kind: PaneKind) => strip.filter((tab) => paneOfStripId(tab).pane === kind).length === 1;
-		if (!alone(pane) || !alone(passed.pane)) return undefined;
+		if (target === undefined) return undefined;
 		return () =>
 		{
-			side.moveTab(pane, panel.tabs.indexOf(passed.pane));
+			moveTo(id, target);
 		};
+	};
+	/** Upstream's `onReorder`: the page moves in its pane too, a preview is kept, and the strip's order is stored. */
+	const moveTo = (id: string, index: number) =>
+	{
+		const {pane, page} = paneOfStripId(id);
+		const paged = pages[pane];
+		const next = strip.filter((tab) => tab !== id).toSpliced(index, 0, id);
+		moved.current =
+		{
+			id,
+			from: strip.indexOf(id),
+		};
+		if (page !== null && paged !== undefined)
+		{
+			const own = next.flatMap((tab) =>
+			{
+				const at = paneOfStripId(tab);
+				return at.pane === pane && at.page !== null ? [at.page] : [];
+			});
+			const delta = own.indexOf(page) - paged.tabs.findIndex((tab) => tab.id === page);
+			if (delta !== 0) paged.reorder(page, delta);
+			if (paged.tabs.some((tab) => tab.id === page && tab.preview)) paged.keep?.(page);
+		}
+		side.orderStrip(next);
 	};
 	// A moved tab is announced once it has its new place and no menu is open, which would hide the announcer.
 	const [menuId, setMenuId] = useState<string | null>(null);
 	const openMenu = useRef<string | null>(null);
-	const moved = useRef<string | null>(null);
+	const moved = useRef<
+	{
+		id: string;
+		from: number;
+	} | null>(null);
 	const sayMoved = () =>
 	{
-		const id = moved.current;
+		// The strip takes its new order before the pane publishes its pages in theirs, so wait for the place to change.
+		if (moved.current === null || strip.indexOf(moved.current.id) === moved.current.from) return;
+		const {id} = moved.current;
 		// A menu that closed its own tab went with it, and never says it closed.
-		if (id === null || (openMenu.current !== null && strip.includes(openMenu.current))) return;
+		if (openMenu.current !== null && strip.includes(openMenu.current)) return;
 		moved.current = null;
 		announce(`Moved tab ${tabOf(id).label}, ${strip.indexOf(id) + 1} of ${strip.length}`, "side-panel-tab");
 	};
-	const moveStep = (id: string, move: () => void) =>
+	const moveStep = (move: () => void) =>
 	{
 		const list = listRef.current;
-		if (list === null) return;
-		moved.current = id;
-		slideTabs(list, move);
+		if (list !== null) slideTabs(list, move);
 	};
+	const drag = useStripDrag(
+		listRef,
+		{
+			shownId,
+			select: (id) =>
+			{
+				tabOf(id).select();
+			},
+			drop: (id, target) =>
+			{
+				moveTo(id, strip.indexOf(target));
+			},
+		},
+	);
 	useEffect(() =>
 	{
 		sayMoved();
@@ -813,7 +807,7 @@ function SidePanelStrip({
 						? undefined
 						: () =>
 							{
-								moveStep(id, move);
+								moveStep(move);
 							},
 			};
 		});
@@ -852,7 +846,12 @@ function SidePanelStrip({
 			renaming: page?.rename !== undefined && renaming === id,
 			onOpenChange: (open) =>
 			{
-				if (open) openMenu.current = id;
+				if (open)
+				{
+					openMenu.current = id;
+					// A touch held on a tab opens its menu, so the press is no drag.
+					drag.cancel();
+				}
 				setMenuId(open ? id : null);
 			},
 			onClosed: () =>
@@ -891,7 +890,7 @@ function SidePanelStrip({
 			event.preventDefault();
 			const towardStart = (event.key === "ArrowLeft") === (inlineEndSide() === "right");
 			const move = stepOf(id, towardStart ? -1 : 1);
-			if (move !== undefined) moveStep(id, move);
+			if (move !== undefined) moveStep(move);
 			return;
 		}
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -929,13 +928,13 @@ function SidePanelStrip({
 			<div
 				ref={stripRef}
 				data-view-tab-bar=""
-				className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1"
+				className="@container/tabs-row flex min-w-0 flex-1 items-center gap-1 select-none"
 			>
 				<div
 					ref={listRef}
 					role="tablist"
 					aria-label="Side panel tabs"
-					className={`relative flex min-w-0 items-center gap-1 overflow-hidden empty:hidden ${leadFitClass(strip.length)}`}
+					className={`relative flex min-w-0 items-center gap-1 overflow-hidden empty:hidden ${renaming === null ? "touch-none" : ""} ${leadFitClass(strip.length)}`}
 				>
 					{strip.map((id, index) =>
 					{
@@ -969,8 +968,13 @@ function SidePanelStrip({
 								aria-describedby={hints.length === 0 ? undefined : hints.join(" ")}
 								aria-haspopup={opensMenu ? "menu" : undefined}
 								aria-expanded={opensMenu ? menuId === id : undefined}
+								onPointerDown={(event) =>
+								{
+									if (strip.length > 1 && !editing && !isFixed(id)) drag.start(id, event);
+								}}
 								onClick={(event) =>
 								{
+									if (drag.endsDrag(event)) return;
 									const {nativeEvent} = event;
 									const tapped = "pointerType" in nativeEvent && nativeEvent.pointerType === "touch";
 									if (opensMenu && tapped) openTabMenu(event.currentTarget);
@@ -1015,6 +1019,7 @@ function SidePanelStrip({
 								data-vtb-id={id}
 								data-selected={selected ? "true" : undefined}
 								data-vtb-hidden={tabHidden ? "" : undefined}
+								data-vtb-fixed={isFixed(id) ? "" : undefined}
 								data-vtb-stretch={share?.px}
 								style={
 									share === undefined
@@ -1024,7 +1029,7 @@ function SidePanelStrip({
 												minWidth: share.minWidth,
 											}
 								}
-								className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
+								className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
 							>
 								{page === null ? (
 									tabElement

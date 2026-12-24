@@ -1568,6 +1568,7 @@ describe("Shell tabs", () =>
 				SESSION_ID,
 				{
 					tabs: ["files", "terminal"],
+					order: [],
 					active: "files",
 					hidden: true,
 				},

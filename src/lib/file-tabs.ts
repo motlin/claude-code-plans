@@ -49,7 +49,7 @@ export type FileTabsAction =
 	  {
 			type: "move";
 			path: string;
-			delta: -1 | 1;
+			delta: number;
 	  }
 	|
 	  {
@@ -198,19 +198,15 @@ function closeMany(state: FileTabsState, paths: readonly string[], show: string 
 			};
 }
 
-function move(state: FileTabsState, path: string, delta: -1 | 1): FileTabsState
+function move(state: FileTabsState, path: string, delta: number): FileTabsState
 {
 	const index = indexOf(state, path);
 	const target = index + delta;
 	const tab = state.tabs[index];
-	const neighbour = state.tabs[target];
-	if (tab === undefined || neighbour === undefined) return state;
-	const tabs = [...state.tabs];
-	tabs[index] = neighbour;
-	tabs[target] = tab;
+	if (tab === undefined || state.tabs[target] === undefined) return state;
 	return {
 		...state,
-		tabs,
+		tabs: state.tabs.toSpliced(index, 1).toSpliced(target, 0, tab),
 	};
 }
 

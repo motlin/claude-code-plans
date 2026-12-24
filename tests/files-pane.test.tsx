@@ -1430,6 +1430,7 @@ describe("Files pane tabs", () =>
 			"files-strip",
 			{
 				tabs: ["files", "links"],
+				order: [],
 				active: "files",
 				hidden: true,
 			},

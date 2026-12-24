@@ -213,6 +213,8 @@ const ChangesScopeSchema = z.string().refine((value) => parseDiffScope(value) !=
 export const SidePanelTabsSchema = z.strictObject(
 	{
 		tabs: z.array(PaneKindSchema).readonly(),
+		/** The strip's ids as last ordered (upstream's `order`), pages and panes alike; empty until a tab is moved. */
+		order: z.array(z.string()).readonly(),
 		active: PaneKindSchema,
 		hidden: z.boolean(),
 	},

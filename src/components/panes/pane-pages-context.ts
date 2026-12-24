@@ -29,8 +29,8 @@ export interface PublishedPages extends PanePages
 	 * `onDeclined` runs when the person answers no, which closes none of them.
 	 */
 	closeMany: (ids: readonly string[], show: string | null, onDeclined: () => void) => void;
-	/** Moves the tab one place along the pane's own order. */
-	reorder: (id: string, delta: -1 | 1) => void;
+	/** Moves the tab `delta` places along the pane's own order. */
+	reorder: (id: string, delta: number) => void;
 	/** Keeps a preview tab open. */
 	keep?: (id: string) => void;
 	/** Renames the tab, in place in the strip. */
