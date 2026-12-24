@@ -125,6 +125,8 @@ function useSessionTranscriptMode(
 	const makeDefault = useCallback(
 		(next: TranscriptMode) =>
 		{
+			// The default is a verbosity preset, and Focus has none.
+			if (next === "focus") throw new Error("Focus cannot be the default transcript view");
 			setVerbosity(next);
 			update(setSessionMode(getSnapshot(), sessionId, next, next));
 		},
@@ -137,6 +139,7 @@ function useSessionTranscriptMode(
 				mode,
 				{
 					hasThinking,
+					defaultIsFocus: false,
 				},
 			),
 		);

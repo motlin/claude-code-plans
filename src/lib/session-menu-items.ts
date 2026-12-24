@@ -384,20 +384,21 @@ export function getBulkSessionMenuItems({
 
 /**
  * Upstream's "Transcript view ▸": Normal · Thinking (only when the session has some) ·
- * Verbose as radios, then "Make {Mode} the default" when the session differs from it.
+ * Verbose as radios, then "Make {Mode} the default" when the session differs from it. Focus is left out while
+ * SessionChat still draws it like Normal.
  */
 export function transcriptViewMenuItem({mode, defaultMode, hasThinking}: TranscriptViewState): SessionMenuItem
 {
-	const entries: SessionMenuEntry[] = TRANSCRIPT_MODES.filter((option) => hasThinking || option !== "thinking").map(
-		(option) => (
-		{
-			kind: "item",
-			id: "transcript-mode",
-			label: transcriptModeLabels[option],
-			transcriptMode: option,
-			checked: option === mode,
-		}),
-	);
+	const entries: SessionMenuEntry[] = TRANSCRIPT_MODES.filter(
+		(option) => option !== "focus" && (hasThinking || option !== "thinking"),
+	).map((option) => (
+	{
+		kind: "item",
+		id: "transcript-mode",
+		label: transcriptModeLabels[option],
+		transcriptMode: option,
+		checked: option === mode,
+	}));
 	if (mode !== defaultMode)
 	{
 		entries.push(

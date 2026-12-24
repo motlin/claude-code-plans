@@ -1700,6 +1700,7 @@ const recentKindLabels =
 export const transcriptModeLabels =
 {
 	normal: "Normal",
+	focus: "Focus",
 	thinking: "Thinking",
 	verbose: "Verbose",
 } satisfies Record<TranscriptMode, string>;

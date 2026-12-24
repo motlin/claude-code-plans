@@ -2,9 +2,11 @@ import {describe, expect, it} from "vite-plus/test";
 import {DEFAULTS, VERBOSITY_PRESETS} from "../src/components/settings-context";
 import
 {
+	TRANSCRIPT_CYCLE_ORDER,
 	TRANSCRIPT_MODES,
 	TRANSCRIPT_MODE_MAX_OVERRIDES,
 	TRANSCRIPT_MODE_STORAGE_KEY,
+	type TranscriptMode,
 	type TranscriptModeOverrides,
 	loadTranscriptModeOverrides,
 	nextTranscriptMode,
@@ -53,60 +55,75 @@ function storageWith(raw: string): MemoryStorage
 
 describe("transcript-mode", () =>
 {
-	it("lists the three upstream modes in cycle order", () =>
+	it("lists the upstream modes in menu order and in cycle order", () =>
 	{
-		expect(TRANSCRIPT_MODES).toEqual(["normal", "thinking", "verbose"]);
+		expect(
+			{
+				menu: TRANSCRIPT_MODES,
+				cycle: TRANSCRIPT_CYCLE_ORDER,
+			},
+		).toStrictEqual(
+			{
+				menu: ["normal", "focus", "thinking", "verbose"],
+				cycle: ["focus", "normal", "thinking", "verbose"],
+			},
+		);
 	});
 
-	describe("nextTranscriptMode", () =>
+	it("cycles past Thinking without thinking, and through Focus only from Focus or when it is the default", () =>
 	{
-		it("cycles Normal -> Thinking -> Verbose -> Normal when the session has thinking", () =>
-		{
-			expect([
-				nextTranscriptMode(
-					"normal",
-					{
-						hasThinking: true,
-					},
-				),
-				nextTranscriptMode(
-					"thinking",
-					{
-						hasThinking: true,
-					},
-				),
-				nextTranscriptMode(
-					"verbose",
-					{
-						hasThinking: true,
-					},
-				),
-			]).toEqual(["thinking", "verbose", "normal"]);
-		});
-
-		it("toggles Normal <-> Verbose when the session has no thinking", () =>
-		{
-			expect([
-				nextTranscriptMode(
-					"normal",
-					{
-						hasThinking: false,
-					},
-				),
-				nextTranscriptMode(
-					"thinking",
-					{
-						hasThinking: false,
-					},
-				),
-				nextTranscriptMode(
-					"verbose",
-					{
-						hasThinking: false,
-					},
-				),
-			]).toEqual(["verbose", "verbose", "normal"]);
-		});
+		const cycleFrom = (hasThinking: boolean, defaultIsFocus: boolean) =>
+			Object.fromEntries(
+				TRANSCRIPT_MODES.map((mode) => [
+					mode,
+					nextTranscriptMode(
+						mode,
+						{
+							hasThinking,
+							defaultIsFocus,
+						},
+					),
+				]),
+			);
+		expect(
+			{
+				thinking: cycleFrom(true, false),
+				noThinking: cycleFrom(false, false),
+				thinkingFocusDefault: cycleFrom(true, true),
+				noThinkingFocusDefault: cycleFrom(false, true),
+			},
+		).toStrictEqual(
+			{
+				thinking:
+				{
+					normal: "thinking",
+					focus: "normal",
+					thinking: "verbose",
+					verbose: "normal",
+				},
+				noThinking:
+				{
+					normal: "verbose",
+					focus: "normal",
+					thinking: "verbose",
+					verbose: "normal",
+				},
+				thinkingFocusDefault:
+				{
+					normal: "thinking",
+					focus: "normal",
+					thinking: "verbose",
+					verbose: "focus",
+				},
+				noThinkingFocusDefault:
+				{
+					normal: "verbose",
+					focus: "normal",
+					thinking: "verbose",
+					verbose: "focus",
+				},
+			},
+		);
 	});
 
 	describe("resolveTranscriptMode", () =>
@@ -276,14 +293,16 @@ describe("transcript-mode", () =>
 				{
 					a: "verbose",
 					b: "thinking",
+					c: "focus",
 				},
 				storage,
 			);
-			expect(storage.getItem(TRANSCRIPT_MODE_STORAGE_KEY)).toBe('{"a":"verbose","b":"thinking"}');
+			expect(storage.getItem(TRANSCRIPT_MODE_STORAGE_KEY)).toBe('{"a":"verbose","b":"thinking","c":"focus"}');
 			expect(loadTranscriptModeOverrides(storage)).toEqual(
 				{
 					a: "verbose",
 					b: "thinking",
+					c: "focus",
 				},
 			);
 		});
@@ -353,18 +372,20 @@ describe("transcript-mode", () =>
 			);
 		});
 
-		it("uses the preset flags when the session overrides the default", () =>
+		it("uses the preset flags when the session overrides the default, and Normal's for Focus", () =>
 		{
-			expect(
+			const flagsOf = (mode: TranscriptMode, defaultMode: TranscriptMode) =>
 				transcriptModeFlags(
 					{
-						mode: "verbose",
-						defaultMode: "normal",
+						mode,
+						defaultMode,
 						settings: custom,
 						presets: VERBOSITY_PRESETS,
 					},
-				),
-			).toEqual(VERBOSITY_PRESETS.verbose);
+				);
+			expect([flagsOf("verbose", "normal"), flagsOf("focus", "normal"), flagsOf("focus", "focus")]).toStrictEqual(
+				[VERBOSITY_PRESETS.verbose, VERBOSITY_PRESETS.normal, VERBOSITY_PRESETS.normal],
+			);
 		});
 	});
 

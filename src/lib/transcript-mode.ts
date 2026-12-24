@@ -2,13 +2,21 @@ import {z} from "zod";
 import {objectKeys} from "./narrow";
 
 /**
- * Per-session transcript view (Normal / Thinking / Verbose), the model behind upstream
+ * Per-session transcript view (Normal / Focus / Thinking / Verbose), the model behind upstream
  * claude.ai/code's `transcriptModeBySession`. A session with no entry follows the default
- * (the global verbosity preset), so it tracks later changes to that default.
+ * (the global verbosity preset), so it tracks later changes to that default. Listed in menu order.
  */
-export const TRANSCRIPT_MODES = ["normal", "thinking", "verbose"] as const;
+export const TRANSCRIPT_MODES = ["normal", "focus", "thinking", "verbose"] as const;
 export const TranscriptModeSchema = z.enum(TRANSCRIPT_MODES);
 export type TranscriptMode = z.infer<typeof TranscriptModeSchema>;
+
+/** The order ⌃O steps through the views, which differs from the menu's. */
+export const TRANSCRIPT_CYCLE_ORDER = [
+	"focus",
+	"normal",
+	"thinking",
+	"verbose",
+] as const satisfies readonly TranscriptMode[];
 
 export const TRANSCRIPT_MODE_STORAGE_KEY = "ccp-transcript-mode-by-session";
 export const TRANSCRIPT_MODE_MAX_OVERRIDES = 100;
@@ -19,9 +27,18 @@ export type TranscriptModeOverrides = Readonly<Record<string, TranscriptMode>>;
 // Upstream removed its "summary" view; stored summary entries fall back to the default.
 const StoredOverridesSchema = z.record(z.string().min(1), z.union([TranscriptModeSchema, z.literal("summary")]));
 
-function coerce(mode: TranscriptMode, hasThinking: boolean): TranscriptMode
+interface ViewAvailability
 {
-	return mode === "thinking" && !hasThinking ? "normal" : mode;
+	hasThinking: boolean;
+	focusAvailable: boolean;
+}
+
+/** A view the session does not offer falls back to Normal. */
+function coerce(mode: TranscriptMode, {hasThinking, focusAvailable}: ViewAvailability): TranscriptMode
+{
+	if (mode === "thinking" && !hasThinking) return "normal";
+	if (mode === "focus" && !focusAvailable) return "normal";
+	return mode;
 }
 
 export function resolveTranscriptMode({
@@ -36,22 +53,36 @@ export function resolveTranscriptMode({
 	hasThinking: boolean;
 }): TranscriptMode
 {
-	return coerce(overrides[sessionId] ?? defaultMode, hasThinking);
+	return coerce(
+		overrides[sessionId] ?? defaultMode,
+		{
+			hasThinking,
+			focusAvailable: true,
+		},
+	);
 }
 
+/** The view ⌃O moves to. Focus is a stop only when it is the default or the current view, as upstream does. */
 export function nextTranscriptMode(
 	current: TranscriptMode,
 	{
 		hasThinking,
+		defaultIsFocus,
 	}:
 	{
 		hasThinking: boolean;
+		defaultIsFocus: boolean;
 	},
 ): TranscriptMode
 {
-	const index = TRANSCRIPT_MODES.indexOf(coerce(current, hasThinking));
-	const next = TRANSCRIPT_MODES[(index + 1) % TRANSCRIPT_MODES.length] ?? "normal";
-	return hasThinking || next !== "thinking" ? next : "verbose";
+	const availability: ViewAvailability =
+	{
+		hasThinking,
+		focusAvailable: defaultIsFocus || current === "focus",
+	};
+	const stops = TRANSCRIPT_CYCLE_ORDER.filter((mode) => coerce(mode, availability) === mode);
+	const index = stops.findIndex((mode) => mode === coerce(current, availability));
+	return stops[(index + 1) % stops.length] ?? "normal";
 }
 
 function capOverrides(entries: Array<[string, TranscriptMode]>): TranscriptModeOverrides
@@ -127,6 +158,7 @@ export function saveTranscriptModeOverrides(
 /**
  * The content flags a session renders with. A session on the default mode keeps the
  * global toggles (which may be customised beyond the preset); an override uses its preset.
+ * Focus restructures the transcript instead of filtering it, so it always uses Normal's preset.
  */
 export function transcriptModeFlags<Flags extends object>({
 	mode,
@@ -137,11 +169,11 @@ export function transcriptModeFlags<Flags extends object>({
 	mode: TranscriptMode;
 	defaultMode: TranscriptMode;
 	settings: Flags;
-	presets: Readonly<Record<TranscriptMode, Readonly<Partial<Flags>>>>;
+	presets: Readonly<Record<Exclude<TranscriptMode, "focus">, Readonly<Partial<Flags>>>>;
 }): Partial<Flags>
 {
-	const preset = presets[mode];
-	if (mode !== defaultMode)
+	const preset = presets[mode === "focus" ? "normal" : mode];
+	if (mode === "focus" || mode !== defaultMode)
 		return {
 			...preset,
 		};
