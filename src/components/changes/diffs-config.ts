@@ -3,18 +3,31 @@ import type {VirtualFileMetrics} from "@pierre/diffs";
 import type {CSSProperties} from "react";
 import {claudeDark} from "../../lib/claude-dark-theme";
 import {claudeLight} from "../../lib/claude-light-theme";
-import {type CodeFontSize, codeRowLeadingPx, loadCodeTheme} from "../../lib/code-themes";
+import
+{
+	type CodeFontSize,
+	CodeThemeDarkSchema,
+	CodeThemeLightSchema,
+	codeRowLeadingPx,
+	loadCodeTheme,
+} from "../../lib/code-themes";
 import type {Density} from "../ui/density-context";
 import {DIFF_WORD_STYLE, tokenClampHostStyle} from "./diff-rails";
 
 // Register our claude.ai code themes with the library's shared highlighter so
 // every @pierre/diffs view (Changes pane, inline tool diffs) highlights with the
-// same Shiki themes as the transcript. Importing this module performs it. The
-// VS Code pair isn't bundled with Shiki either, so it loads on first use.
+// same Shiki themes as the transcript. Importing this module performs it. Every
+// other theme loads on first use, completed as code blocks have it; the library's
+// own catalog would serve the bare Shiki theme.
 registerCustomTheme("claude-light", async () => Promise.resolve(claudeLight));
 registerCustomTheme("claude-dark", async () => Promise.resolve(claudeDark));
-registerCustomTheme("vscode-light", async () => loadCodeTheme("vscode-light"));
-registerCustomTheme("vscode-dark", async () => loadCodeTheme("vscode-dark"));
+for (const id of [...CodeThemeLightSchema.options, ...CodeThemeDarkSchema.options])
+{
+	if (id !== "claude-light" && id !== "claude-dark")
+	{
+		registerCustomTheme(id, async () => loadCodeTheme(id));
+	}
+}
 
 /**
  * The `--diffs-*` variables upstream's Changes pane sets on its CodeView (ca7ba268c `_a`/`va`),

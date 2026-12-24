@@ -578,11 +578,18 @@ describe("code theme settings", () =>
 		);
 	});
 
-	it("registers the upstream-only themes with @pierre/diffs", async () =>
+	it("registers the upstream-only and completed themes with @pierre/diffs", async () =>
 	{
 		// Importing the config module performs the registrations.
 		await import("../src/components/changes/diffs-config");
-		const ids = ["claude-light", "claude-dark", "vscode-light", "vscode-dark"] as const;
+		const ids = [
+			"claude-light",
+			"claude-dark",
+			"vscode-light",
+			"vscode-dark",
+			"one-dark-pro",
+			"github-dark-dimmed",
+		] as const;
 		const resolved = await Promise.all(
 			ids.map(async (id) =>
 			{
@@ -615,7 +622,26 @@ describe("code theme settings", () =>
 				type: "dark",
 				bg: "#121314",
 			},
+			{
+				id: "one-dark-pro",
+				type: "dark",
+				bg: "#282c34",
+			},
+			{
+				id: "github-dark-dimmed",
+				type: "dark",
+				bg: "#212830",
+			},
 		]);
+		expect((await resolveTheme("one-dark-pro")).textmate?.settings).toContainEqual(
+			{
+				scope: ["keyword.operator.wordlike", "keyword.operator.wordlike keyword.operator"],
+				settings:
+				{
+					foreground: "#c678dd",
+				},
+			},
+		);
 	});
 });
 
