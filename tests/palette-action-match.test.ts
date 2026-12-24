@@ -94,6 +94,58 @@ describe("matchPaletteActions (upstream xf over descriptionLower .7 + hintsLower
 			},
 		);
 	});
+
+	it("applies upstream's qe rules: digit runs must appear, Hangul composes, long prompts match by substring", () =>
+	{
+		const prompt = "please rename the current session and open its settings afterwards";
+		const pullRequest = "https://github.com/example-owner/example-repository/pull/12";
+		const actions = [
+			"Rename session 2",
+			"Rename session",
+			"한국어 설정",
+			"가방",
+			"과일",
+			`Prompt: ${prompt}`,
+			pullRequest,
+		].map((label) => (
+		{
+			label,
+		}));
+		const queries =
+		{
+			digit: "rename 2",
+			finalConsonantPending: "한구",
+			initialJamo: "ㅎ",
+			lastTokenPending: "한국어 서",
+			earlierTokenPending: "하 설정",
+			consonantMovesToNextSyllable: "갑",
+			vowelExtends: "고",
+			longSubstringTokens: "settings open session current rename please afterwards its",
+			longTypo: prompt.replace("session", "sesion"),
+			longPullRequestTypo: pullRequest.replace("repository", "repositry"),
+		};
+		expect(
+			Object.fromEntries(
+				Object.entries(queries).map(([name, query]) => [
+					name,
+					matchPaletteActions(actions, query).map((action) => action.label),
+				]),
+			),
+		).toStrictEqual(
+			{
+				digit: ["Rename session 2"],
+				finalConsonantPending: ["한국어 설정"],
+				initialJamo: ["한국어 설정"],
+				lastTokenPending: ["한국어 설정"],
+				earlierTokenPending: [],
+				consonantMovesToNextSyllable: ["가방"],
+				vowelExtends: ["과일"],
+				longSubstringTokens: [`Prompt: ${prompt}`],
+				longTypo: [],
+				longPullRequestTypo: [pullRequest],
+			},
+		);
+	});
 });
 
 describe("createPaletteSearch (upstream c2b74c150 bitap scorer)", () =>

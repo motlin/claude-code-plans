@@ -1,11 +1,11 @@
 /**
  * Upstream's typed-action matcher. The palette body (`c55826209`) searches the actions with
  * `[{name:"descriptionLower",weight:.7},{name:"hintsLower",weight:.3}]` through upstream's in-house bitap scorer
- * (`c2b74c150`, 2026-12-19), ported as `createPaletteSearch`: threshold .2, values and query folded, and rows whose
- * label match starts at 0 listed first. One matcher serves every action row: registry actions, navigation and session
+ * (`c2b74c150`, 2026-12-19) and its shared hook, ported as `createPaletteFilter`: threshold .2, values and query
+ * folded, rows whose label match starts at 0 listed first, and the hook's digit, Hangul and long-prompt rules. One matcher serves every action row: registry actions, navigation and session
  * commands alike.
  */
-import {createPaletteSearch} from "./palette-matcher";
+import {createPaletteFilter} from "./palette-matcher";
 
 export interface PaletteActionText
 {
@@ -44,7 +44,5 @@ export function matchPaletteActions<T extends PaletteActionText>(items: readonly
 		descriptionLower: item.label.toLowerCase(),
 		hintsLower: (item.keywords ?? []).map((keyword) => keyword.toLowerCase()),
 	}));
-	return createPaletteSearch(haystacks, KEYS)
-		.search(query)
-		.map((result) => result.item.item);
+	return createPaletteFilter(haystacks, KEYS)(query).map((result) => result.item.item);
 }

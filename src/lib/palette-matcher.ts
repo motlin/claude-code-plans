@@ -5,6 +5,8 @@
  * `ignoreLocation`; the wrapper then lists items whose first key has a match starting at 0 ahead of the rest.
  */
 
+import {PALETTE_SEARCH_MAX_CHARS} from "./palette-quick-action";
+
 export interface PaletteMatchRange
 {
 	start: number;
@@ -299,5 +301,169 @@ export function createPaletteSearch<T>(
 			}
 			return [...lead, ...rest];
 		},
+	};
+}
+
+const TRAILING_HANGUL = /[\u3131-\u314E\uAC00-\uD7A3]$/;
+const HANGUL_BASE = 44032;
+const INITIALS =
+	"\u3131\u3132\u3134\u3137\u3138\u3139\u3141\u3142\u3143\u3145\u3146\u3147\u3148\u3149\u314A\u314B\u314C\u314D\u314E";
+/* Upstream's `x`: each final consonant's jamo, clusters spelled as two, by final index (0 is "no final"). */
+const FINALS =
+	" \u3131 \u3132 \u3131\u3145 \u3134 \u3134\u3148 \u3134\u314E \u3137 \u3139 \u3139\u3131 \u3139\u3141 \u3139\u3142 \u3139\u3145 \u3139\u314C \u3139\u314D \u3139\u314E \u3141 \u3142 \u3142\u3145 \u3145 \u3146 \u3147 \u3148 \u314A \u314B \u314C \u314D \u314E".split(
+		" ",
+	);
+/* Upstream's `S`: how many following vowels a vowel can still grow into (ㅗ → ㅘㅙㅚ, ㅜ → ㅝㅞㅟ, ㅡ → ㅢ). */
+const VOWEL_EXTENSIONS = new Map([
+	[8, 3],
+	[13, 3],
+	[18, 1],
+]);
+const SYLLABLES_PER_VOWEL = FINALS.length;
+const SYLLABLES_PER_INITIAL = 21 * SYLLABLES_PER_VOWEL;
+
+/* Upstream's `E`: the composed syllable's index at `position`, or -1. */
+function syllableAt(text: string, position: number): number
+{
+	const index = text.charCodeAt(position) - HANGUL_BASE;
+	return index >= 0 && index < INITIALS.length * SYLLABLES_PER_INITIAL ? index : -1;
+}
+
+type SyllableMatcher = (text: string, position: number) => boolean;
+
+function initialMatcher(jamo: string): SyllableMatcher
+{
+	const initial = INITIALS.indexOf(jamo);
+	return (text, position) =>
+	{
+		const syllable = syllableAt(text, position);
+		return syllable !== -1 && Math.floor(syllable / SYLLABLES_PER_INITIAL) === initial;
+	};
+}
+
+/* Upstream's `D`: matches the syllables that `char`, the one still being composed, can become. */
+function composingMatcher(char: string): SyllableMatcher
+{
+	const typed = syllableAt(char, 0);
+	if (typed === -1) return initialMatcher(char);
+	const final = typed % SYLLABLES_PER_VOWEL;
+	if (final === 0)
+	{
+		const vowel = Math.floor((typed % SYLLABLES_PER_INITIAL) / SYLLABLES_PER_VOWEL);
+		const end = typed + (1 + (VOWEL_EXTENSIONS.get(vowel) ?? 0)) * SYLLABLES_PER_VOWEL;
+		return (text, position) =>
+		{
+			const syllable = syllableAt(text, position);
+			return syllable >= typed && syllable < end;
+		};
+	}
+	const jamo = FINALS[final] ?? "";
+	const open = typed - final;
+	/* The last consonant may turn out to start the next syllable: 갑 on the way to 가방. */
+	const withoutLast = open + FINALS.indexOf(jamo.slice(0, -1));
+	const startsNext = initialMatcher(jamo.slice(-1));
+	return (text, position) =>
+	{
+		const syllable = syllableAt(text, position);
+		return (
+			(syllable >= open &&
+				syllable < open + SYLLABLES_PER_VOWEL &&
+				FINALS[syllable - open]?.startsWith(jamo) === true) ||
+			(syllable === withoutLast && startsNext(text, position + 1))
+		);
+	};
+}
+
+/* Upstream's `A`: every token is in `text`, where the last one's final syllable may still be composing. */
+function hangulTokensMatch(tokens: readonly string[], text: string): boolean
+{
+	return tokens.every((rawToken, index) =>
+	{
+		const token = foldPaletteText(rawToken);
+		if (text.includes(token)) return true;
+		if (index !== tokens.length - 1 || !TRAILING_HANGUL.test(token)) return false;
+		const head = token.slice(0, -1);
+		const matches = composingMatcher(token.slice(-1));
+		for (let at = text.indexOf(head); at !== -1 && at < text.length; at = text.indexOf(head, at + 1))
+			if (matches(text, at + head.length)) return true;
+		return false;
+	});
+}
+
+/* Upstream's `cce791111` `e`: whether the query is a pull or merge request link, with or without its scheme. */
+function isPullRequestLink(query: string): boolean
+{
+	if (query.length > 2048) return false;
+	const text = query.trim().toLowerCase();
+	if (/\s/.test(text)) return false;
+	const url = URL.parse(/^https?:\/\//.test(text) ? text : `https://${text}`);
+	return (
+		url !== null &&
+		url.host.includes(".") &&
+		/^(?:\/(?:v2|repos)(?!.*\/-\/))?(?:(?:\/[\w.-]+){2}\/(?:pull|cr)|(?:\/[\w.-]+){2,}\/-\/merge_requests)\/\d{1,12}(?:\/|$)/.test(
+			url.pathname,
+		)
+	);
+}
+
+/**
+ * Upstream's shared `qe` hook (`c170e20a8`): the bitap search, minus rows lacking one of the query's digit runs. A
+ * query ending in Hangul also appends, at score 0, rows its last syllable can still compose into. A long prompt that
+ * is not a pull request link skips the bitap search and lists only the rows containing all its words or its whole text.
+ */
+export function createPaletteFilter<T>(
+	items: readonly T[],
+	keys: readonly PaletteSearchKey<T>[],
+	options:
+	{
+		threshold?: number;
+	} = {},
+): (query: string) => PaletteSearchResult<T>[]
+{
+	const palette = createPaletteSearch(items, keys, options);
+	const valuesOf = (item: T): string[] =>
+		keys.flatMap((key) => item[typeof key === "string" ? key : key.name] ?? []).map(String);
+	return (query) =>
+	{
+		const long = query.trim().length > PALETTE_SEARCH_MAX_CHARS && !isPullRequestLink(query);
+		const digitRuns = query.match(/\d+/g) ?? [];
+		const found = long
+			? []
+			: palette.search(query).filter(({item}) =>
+				{
+					if (digitRuns.length === 0) return true;
+					const values = valuesOf(item);
+					return digitRuns.every((run) => values.some((value) => value.includes(run)));
+				});
+		if (!long && !TRAILING_HANGUL.test(query)) return found;
+
+		const words = query
+			.trim()
+			.toLowerCase()
+			.split(/[^\p{L}\p{N}]+/u)
+			.filter(Boolean);
+		const tokens = words.length > 0 ? words : [query];
+		const composing = TRAILING_HANGUL.test(tokens.at(-1) ?? "");
+		const foundItems = new Set(found.map(({item}) => item));
+		const appended = items.filter((item) =>
+		{
+			if (foundItems.has(item)) return false;
+			const values = valuesOf(item);
+			const first = foldPaletteText(values[0] ?? "");
+			return (
+				(composing && hangulTokensMatch(tokens, first)) ||
+				(long &&
+					(tokens.every((token) => first.includes(foldPaletteText(token))) ||
+						values.some((value) => value.includes(query))))
+			);
+		});
+		return [
+			...found,
+			...appended.map((item) => (
+			{
+				item,
+				score: 0,
+			})),
+		];
 	};
 }
