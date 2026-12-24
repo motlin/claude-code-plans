@@ -477,6 +477,11 @@ function instantRows(sessions: readonly SessionListItem[], query: string, markOf
 	return rows;
 }
 
+function isFuzzyRow(item: TypedPaletteItem): boolean
+{
+	return item.kind === "row" && item.row.fuzzy === true;
+}
+
 /** Apply the `repo:`/`project:` and `date:` tokens to cached recents, like the server does to hits. */
 function filterSessions(
 	sessions: readonly SessionListItem[],
@@ -2032,12 +2037,12 @@ function PalettePopup({
 		markOf,
 	]);
 
-	const instant = useMemo(
+	const instantMatches = useMemo(
 		() => (!searchesSessions || tokens.text === "" ? [] : instantRows(visibleSessions, tokens.text, markOf)),
 		[searchesSessions, visibleSessions, tokens.text, markOf],
 	);
 
-	// Instant rows keep their position; server rows append, minus what is already shown.
+	// Literal instant rows keep their position; server rows append, minus what is already shown.
 	const sessionsById = useMemo(
 		() => new Map(searchedSessions.map((session) => [session.id, session])),
 		[searchedSessions],
@@ -2048,7 +2053,7 @@ function PalettePopup({
 		{
 			return [];
 		}
-		const shown = new Set(instant.map(rowKey));
+		const shown = new Set(instantMatches.filter((row) => row.fuzzy !== true).map(rowKey));
 		return serverSearch.data.items
 			.filter((item) => item.id !== currentSessionId || item.kind !== "session")
 			.map((item) => serverRow(item, tokens.text, sessionsById, markOf))
@@ -2058,12 +2063,19 @@ function PalettePopup({
 		serverSearch.data,
 		debouncedQuery,
 		trimmedQuery,
-		instant,
+		instantMatches,
 		currentSessionId,
 		tokens.text,
 		sessionsById,
 		markOf,
 	]);
+	// Local-only: a server hit replaces the same session's fuzzy-only row, because its snippet shows the real match.
+	// Upstream keeps the fuzzy row and drops its content hit.
+	const instant = useMemo(() =>
+	{
+		const fetched = new Set(serverRows.map(rowKey));
+		return instantMatches.filter((row) => !fetched.has(rowKey(row)));
+	}, [instantMatches, serverRows]);
 
 	// Sessions the → card can act on: recents carry archive/bucket state, server hits do not.
 	const cardSessions = useMemo(() =>
@@ -3209,7 +3221,8 @@ function PalettePopup({
 		})),
 	);
 	// Upstream's `Zn = K==="search" ? 25 : 7` organic cap and `Ne = xe.slice(0, max(0, m − Ae − Te))`: fetched rows
-	// fill only what typed actions and title rows leave. A filter predicate uses `$d=25` for local and fetched alike.
+	// fill only what typed actions and title rows leave. Local-only: fuzzy-only rows fill what fetched rows leave, since
+	// upstream's content hits sit outside the cap and local ones do not. A filter predicate uses `$d=25` for local and fetched alike.
 	// When the queryOnly "Show archived" row lands, it passes as uncounted here yet still counts in resultCount.
 	const capFiltered = filtered || chips.length > 0 || actionsOnly || bangQuery;
 	const capped =
@@ -3225,7 +3238,7 @@ function PalettePopup({
 						kept: typedOrder.slice(0, PALETTE_FILTERED_MAX_ITEMS),
 						fetched: serverRows.slice(0, PALETTE_FILTERED_MAX_ITEMS),
 					}
-				: capOrganic(typedOrder, serverRows, PALETTE_MAX_ORGANIC_ITEMS, () => false);
+				: capOrganic(typedOrder, serverRows, PALETTE_MAX_ORGANIC_ITEMS, () => false, isFuzzyRow);
 	const {kept: typedItems, fetched: fetchedRows} = capped;
 	const resultCount =
 		(listing?.length ?? 0) + typedItems.length + fetchedRows.length + inlineHints.length + inlineSuggestions.length;

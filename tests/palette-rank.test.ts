@@ -266,7 +266,7 @@ describe("capOrganic", () =>
 
 	it("lets fetched rows fill only the remainder", () =>
 	{
-		expect(capOrganic(["a1", "a2", "a3"], ["f1", "f2", "f3", "f4", "f5"], 7, never)).toStrictEqual(
+		expect(capOrganic(["a1", "a2", "a3"], ["f1", "f2", "f3", "f4", "f5"], 7, never, never)).toStrictEqual(
 			{
 				kept: ["a1", "a2", "a3"],
 				fetched: ["f1", "f2", "f3", "f4"],
@@ -277,7 +277,7 @@ describe("capOrganic", () =>
 	it("stops the ordered walk at the cap and leaves no room for fetched rows", () =>
 	{
 		const ordered = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"];
-		expect(capOrganic(ordered, ["f1"], 7, never)).toStrictEqual(
+		expect(capOrganic(ordered, ["f1"], 7, never, never)).toStrictEqual(
 			{
 				kept: ["r1", "r2", "r3", "r4", "r5", "r6", "r7"],
 				fetched: [],
@@ -285,10 +285,34 @@ describe("capOrganic", () =>
 		);
 	});
 
+	it("fills the cap with yielding items only after fetched rows", () =>
+	{
+		const yields = (item: string) => item.startsWith("z");
+		expect(
+			{
+				crowded: capOrganic(["a1", "z1", "z2"], ["f1", "f2"], 3, never, yields),
+				roomy: capOrganic(["a1", "z1", "z2"], ["f1"], 3, never, yields),
+			},
+		).toStrictEqual(
+			{
+				crowded:
+				{
+					kept: ["a1"],
+					fetched: ["f1", "f2"],
+				},
+				roomy:
+				{
+					kept: ["a1", "z1"],
+					fetched: ["f1"],
+				},
+			},
+		);
+	});
+
 	it("keeps uncounted items past the cap", () =>
 	{
 		const ordered = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "q"];
-		expect(capOrganic(ordered, [], 7, (item) => item === "q")).toStrictEqual(
+		expect(capOrganic(ordered, [], 7, (item) => item === "q", never)).toStrictEqual(
 			{
 				kept: ordered,
 				fetched: [],

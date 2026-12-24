@@ -143,13 +143,15 @@ export function interleaveByRank<
 
 /**
  * Upstream's `B` walk + `Ne = xe.slice(0, max(0, m − Ae − Te))`: keep `cap` counted items, then let fetched rows
- * fill the remainder. Uncounted (queryOnly) items are always kept.
+ * fill the remainder. Uncounted (queryOnly) items are always kept. Local-only: yielding items (fuzzy-only rows, which
+ * sort last) take only the slots that fetched rows leave.
  */
 export function capOrganic<T, F>(
 	ordered: readonly T[],
 	fetched: readonly F[],
 	cap: number,
 	uncounted: (item: T) => boolean,
+	yielding: (item: T) => boolean,
 ):
 {
 	kept: T[];
@@ -160,6 +162,7 @@ export function capOrganic<T, F>(
 	let counted = 0;
 	for (const item of ordered)
 	{
+		if (yielding(item)) continue;
 		if (uncounted(item))
 		{
 			kept.push(item);
@@ -170,8 +173,9 @@ export function capOrganic<T, F>(
 			counted++;
 		}
 	}
+	const keptFetched = fetched.slice(0, cap - counted);
 	return {
-		kept,
-		fetched: fetched.slice(0, Math.max(0, cap - counted)),
+		kept: [...kept, ...ordered.filter(yielding).slice(0, cap - counted - keptFetched.length)],
+		fetched: keptFetched,
 	};
 }

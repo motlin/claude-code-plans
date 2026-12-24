@@ -547,11 +547,21 @@ describe("⌘K palette live search", () =>
 		);
 	});
 
-	it("quotes content snippets beside the title", async () =>
+	it("quotes content snippets beside the title, replacing a fuzzy-only instant row", async () =>
 	{
-		const {dialog} = await openPalette([]);
+		const {dialog} = await openPalette([
+			recentSession(
+				"sess-3",
+				"Cache layer",
+				"done",
+				{
+					recap: "Reworked the hashing notes",
+				},
+			),
+		]);
 
 		type(dialog, "hashing");
+		expect(optionLabels(dialog)).toStrictEqual(["Cache layer"]);
 		(await awaitRequest()).resolve([
 			serverSession(
 				"sess-3",
@@ -573,7 +583,7 @@ describe("⌘K palette live search", () =>
 
 		await waitFor(() =>
 		{
-			expect(optionLabels(dialog)).toContain("Cache layer");
+			expect(optionLabels(dialog)).toStrictEqual(["Cache layer", "See all results for “hashing”"]);
 		});
 		const snippet = option(dialog, "Cache layer").querySelector("[data-palette-snippet]");
 		expect(
@@ -1159,9 +1169,27 @@ describe("⌘K palette live search", () =>
 			recentSession("s-1", "Jump fix 1"),
 			recentSession("s-2", "Jump fix 2"),
 			recentSession("s-3", "Jump fix 3"),
+			recentSession(
+				"s-fuzzy",
+				"Unrelated recap title",
+				"done",
+				{
+					recap: "Planned the jump",
+				},
+			),
 		]);
 
 		type(dialog, "jump");
+		// The fuzzy-only row holds the last slot until server rows need it.
+		expect(optionLabels(dialog)).toStrictEqual([
+			"Jump to navigation",
+			"Jump to input",
+			"Jump to main content",
+			"Jump fix 1",
+			"Jump fix 2",
+			"Jump fix 3",
+			"Unrelated recap title",
+		]);
 		(await awaitRequest()).resolve(
 			Array.from(
 				{
