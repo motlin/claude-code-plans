@@ -259,6 +259,7 @@ describe("scanFileFind", () =>
 			{
 				lines,
 				longLines,
+				waiting: [],
 				resume: null,
 			},
 		);
@@ -279,6 +280,7 @@ describe("scanFileFind", () =>
 			{
 				lines: [1, 2],
 				longLines: false,
+				waiting: [],
 				resume:
 				{
 					from: 6,
@@ -306,6 +308,7 @@ describe("scanFileFind", () =>
 				{
 					lines: [1, 2, 3],
 					longLines: false,
+					waiting: [],
 					resume: null,
 				},
 			},
@@ -326,7 +329,62 @@ describe("scanFileFind", () =>
 			{
 				lines: [1, 2],
 				longLines: false,
+				waiting: [],
 				resume: null,
+			},
+		);
+	});
+
+	it("lists each line the matcher still awaits, and carries the list past a pause", () =>
+	{
+		const answered = matcherFor("a", regexp);
+		const matcher = Object.assign(
+			(line: string) => answered(line),
+			answered,
+			{
+				awaits: (line: string) => line.startsWith("b"),
+			},
+		);
+		const paused = scanFileFind(
+			"b\na\nb2",
+			matcher,
+			{
+				now: clock(1000, 1000, 1000, 1250),
+			},
+		);
+		const finished = scanFileFind(
+			"b\na\nb2",
+			matcher,
+			{
+				previous: paused,
+				now: clock(2000, 2000),
+			},
+		);
+		expect(
+			{
+				paused,
+				finished,
+			},
+		).toStrictEqual(
+			{
+				paused:
+				{
+					lines: [2],
+					longLines: false,
+					waiting: [1],
+					resume:
+					{
+						from: 4,
+						line: 3,
+					},
+				},
+				finished:
+				{
+					lines: [2],
+					longLines: false,
+					waiting: [1, 3],
+					resume: null,
+				},
 			},
 		);
 	});
@@ -345,6 +403,7 @@ describe("scanFileFind", () =>
 			{
 				lines: [1, 2, 2],
 				longLines: false,
+				waiting: [],
 				resume: null,
 			},
 		);
@@ -367,17 +426,22 @@ describe("scanPlainFind", () =>
 describe("stepFileFind", () =>
 {
 	it.each([
-		["next", 0, 3, false, 1, 1, false],
-		["next wraps at the last match", 2, 3, false, 1, 0, false],
-		["previous wraps at the first match", 0, 3, false, -1, 2, false],
-		["next with no current match", -1, 3, false, 1, 0, false],
-		["previous with no current match", -1, 3, false, -1, 2, false],
-		["no matches", -1, 0, false, 1, -1, false],
-		["next while paused before the last match", 1, 3, true, 1, 2, false],
-		["next while paused at the last match resumes", 2, 3, true, 1, 2, true],
-		["next while paused with no matches resumes", -1, 0, true, 1, -1, true],
-		["previous while paused never resumes", 2, 3, true, -1, 1, false],
-	])("%s", (_name, index, count, partial, direction, expectedIndex, resume) =>
+		["next", 0, 3, false, false, 1, 1, false],
+		["next wraps at the last match", 2, 3, false, false, 1, 0, false],
+		["previous wraps at the first match", 0, 3, false, false, -1, 2, false],
+		["next with no current match", -1, 3, false, false, 1, 0, false],
+		["previous with no current match", -1, 3, false, false, -1, 2, false],
+		["no matches", -1, 0, false, false, 1, -1, false],
+		["next while paused before the last match", 1, 3, true, false, 1, 2, false],
+		["next while paused at the last match resumes", 2, 3, true, false, 1, 2, true],
+		["next while paused with no matches resumes", -1, 0, true, false, 1, -1, true],
+		["previous while paused never resumes", 2, 3, true, false, -1, 1, false],
+		["next while waiting before the last match", 1, 3, false, true, 1, 2, false],
+		["next while waiting at the last match stays put", 2, 3, false, true, 1, 2, false],
+		["next while waiting with no matches stays put", -1, 0, false, true, 1, -1, false],
+		["next while paused and waiting at the last match resumes", 2, 3, true, true, 1, 2, true],
+		["previous while waiting wraps at the first match", 0, 3, false, true, -1, 2, false],
+	])("%s", (_name, index, count, partial, waiting, direction, expectedIndex, resume) =>
 	{
 		expect(
 			stepFileFind(
@@ -385,6 +449,7 @@ describe("stepFileFind", () =>
 					index,
 					count,
 					partial,
+					waiting,
 				},
 				direction as 1 | -1,
 			),

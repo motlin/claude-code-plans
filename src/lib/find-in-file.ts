@@ -27,6 +27,12 @@ export interface FindMatcher
 	(line: string): [number, number][];
 	/** The query ran as a regular expression, which skips lines over `REGEXP_LINE_LIMIT`. */
 	isRegExp: boolean;
+	/** The pattern took too long, so nothing matches. */
+	isRefused: boolean;
+	/** No line has an answer for this query yet. */
+	isUnanswered: boolean;
+	/** The line's matches are not known yet, so the matcher returns none for now. */
+	awaits: (line: string) => boolean;
 }
 
 const REGEXP_LINE_LIMIT = 1000;
@@ -34,7 +40,7 @@ const REGEXP_LINE_LIMIT = 1000;
 /** How long a regexp scan runs before it pauses. */
 const REGEXP_SCAN_BUDGET_MS = 250;
 
-const FILE_MATCH_LIMIT = 1_000_000;
+export const FILE_MATCH_LIMIT = 1_000_000;
 
 const STARTS_WITH_WORD = /^[\p{L}\p{N}_]/u;
 const ENDS_WITH_WORD = /[\p{L}\p{N}_]\p{M}*$/u;
@@ -75,7 +81,7 @@ function compilePattern(source: string, flags: string): RegExp | null
 }
 
 /** The pattern for a whole-word or regexp query, or `null` when the regexp is invalid (upstream `b`). */
-function findPattern(query: string, options: FindOptions): RegExp | null
+export function findPattern(query: string, options: FindOptions): RegExp | null
 {
 	const source = options.regexp ? query : escapeRegExp(query);
 	const flags = options.matchCase ? "gu" : "giu";
@@ -88,9 +94,17 @@ function findPattern(query: string, options: FindOptions): RegExp | null
 }
 
 /** Regexp matchers skip long lines, where a pattern could backtrack for too long (upstream `Se`). */
-function skipsLine(isRegExp: boolean, line: string): boolean
+export function skipsLine(isRegExp: boolean, line: string): boolean
 {
 	return isRegExp && line.length > REGEXP_LINE_LIMIT;
+}
+
+/** Every match of `pattern`, which has the `g` and `u` flags; a zero-length match does not count. */
+export function patternMatches(pattern: RegExp, line: string): [number, number][]
+{
+	return [...line.matchAll(pattern)]
+		.filter((match) => match[0] !== "")
+		.map((match) => [match.index, match.index + match[0].length]);
 }
 
 function lineMatcher(isRegExp: boolean, match: (line: string) => [number, number][]): FindMatcher
@@ -99,6 +113,9 @@ function lineMatcher(isRegExp: boolean, match: (line: string) => [number, number
 		match,
 		{
 			isRegExp,
+			isRefused: false,
+			isUnanswered: false,
+			awaits: () => false,
 		},
 	);
 }
@@ -119,12 +136,8 @@ export function fileFindMatcher(query: string, options: FindOptions): FindMatche
 	const pattern = findPattern(query, options);
 	if (pattern === null) return null;
 	return lineMatcher(options.regexp, (line) =>
-	{
-		if (skipsLine(options.regexp, line)) return [];
-		return [...line.matchAll(pattern)]
-			.filter((match) => match[0] !== "")
-			.map((match) => [match.index, match.index + match[0].length]);
-	});
+		skipsLine(options.regexp, line) ? [] : patternMatches(pattern, line),
+	);
 }
 
 /** The matches a scan of a whole file has found so far. */
@@ -134,6 +147,8 @@ export interface FileFindScan
 	lines: number[];
 	/** A regexp scan skipped a line over `REGEXP_LINE_LIMIT`. */
 	longLines: boolean;
+	/** The one-based lines the matcher still `awaits`. */
+	waiting: number[];
 	/** Where a paused scan continues, or `null` once the scan has finished. */
 	resume:
 	{
@@ -146,6 +161,7 @@ const UNSTARTED_SCAN: FileFindScan =
 {
 	lines: [],
 	longLines: false,
+	waiting: [],
 	resume:
 	{
 		from: 0,
@@ -174,6 +190,7 @@ export function scanFileFind(
 {
 	if (previous.resume === null) return previous;
 	const lines = [...previous.lines];
+	const waiting = [...previous.waiting];
 	let {longLines} = previous;
 	let {from, line} = previous.resume;
 	const deadline = matcher.isRegExp ? now() + REGEXP_SCAN_BUDGET_MS : null;
@@ -184,6 +201,7 @@ export function scanFileFind(
 			return {
 				lines,
 				longLines,
+				waiting,
 				resume:
 				{
 					from,
@@ -195,6 +213,7 @@ export function scanFileFind(
 		const end = newline === -1 ? content.length : newline;
 		const text = content.slice(from, end > from && content[end - 1] === "\r" ? end - 1 : end);
 		longLines ||= skipsLine(matcher.isRegExp, text);
+		if (matcher.awaits(text)) waiting.push(line);
 		const count = Math.min(matcher(text).length, limit - lines.length);
 		for (let match = 0; match < count; match++) lines.push(line);
 		from = end + 1;
@@ -203,6 +222,7 @@ export function scanFileFind(
 	return {
 		lines,
 		longLines,
+		waiting,
 		resume: null,
 	};
 }
@@ -236,18 +256,21 @@ export function scanPlainFind(foldedContent: string, query: string, limit: numbe
 /**
  * The next (1) or previous (-1) match index (upstream `Xe`), where -1 is no current
  * match. Stepping wraps, except that next on the last match of a paused scan stays
- * put and asks the caller to `resume` the scan, then step again.
+ * put and asks the caller to `resume` the scan, then step again. While lines are
+ * `waiting` for the regexp worker, next on the last match just stays put.
  */
 export function stepFileFind(
 	{
 		index,
 		count,
 		partial,
+		waiting,
 	}:
 	{
 		index: number;
 		count: number;
 		partial: boolean;
+		waiting: boolean;
 	},
 	direction: 1 | -1,
 ):
@@ -263,7 +286,7 @@ export function stepFileFind(
 			resume: true,
 		};
 	}
-	if (count === 0)
+	if (count === 0 || (waiting && direction === 1 && index >= count - 1))
 	{
 		return {
 			index,
