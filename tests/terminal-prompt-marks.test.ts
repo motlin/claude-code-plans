@@ -401,6 +401,55 @@ describe("createPromptMarks write", () =>
 		);
 	});
 
+	it.each([
+		{
+			name: "wrapped lines",
+			output: `${"x".repeat(25)}\n`.repeat(15),
+		},
+		{
+			name: "one long line",
+			output: "x".repeat(450),
+		},
+		{
+			name: "a line continued across writes",
+			output: "x".repeat(35),
+			repeat: 12,
+		},
+		{
+			name: "a line whose start is pruned too",
+			output: "x".repeat(2_000),
+			pruned: 200,
+			rows: [],
+		},
+	])(
+		"counts soft-wrapped rows when ghostty prunes scrollback: $name",
+		({output, repeat = 1, pruned = 40, rows = [10]}) =>
+		{
+			const term = fakeTerminal(
+				{
+					cols: 10,
+					cap: 60,
+					page: 40,
+				},
+			);
+			const marks = createPromptMarks(term);
+			marks.write(encoder.encode("\n".repeat(50)));
+			marks.write(encoder.encode("\u001B]133;A\u0007\u001B]133;B\u0007\u001B]133;C\u0007"));
+			for (let index = 0; index < repeat; index++) marks.write(encoder.encode(output));
+			expect(
+				{
+					pruned: term.pruned,
+					rows: marks.entries.map((entry) => entry.row),
+				},
+			).toStrictEqual(
+				{
+					pruned,
+					rows,
+				},
+			);
+		},
+	);
+
 	it("shifts rows by the scrollback ghostty prunes, or a lowered limit trims, dropping the commands pruned away", () =>
 	{
 		const term = fakeTerminal(

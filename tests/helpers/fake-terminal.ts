@@ -24,6 +24,9 @@ export type FakeTerminal = PromptMarkTerminal &
 		selection: FakeSelection;
 	};
 
+/** The escape sequences the tests write, which take up no cells: OSC strings and CSI. */
+// oxlint-disable-next-line no-control-regex -- terminal escape sequences start with ESC
+const ESCAPES = /\u001B(?:\][^\u0007]*\u0007|\[[\d;?]*[a-zA-Z])/g;
 const WIDE = /\p{Script=Han}/u;
 
 /** A row's cells as ghostty reports them: a wide character has a spacer of width 0, and an unwritten cell no text. */
@@ -59,8 +62,8 @@ function fakeCells(text: string, cols: number)
 }
 
 /**
- * A ghostty-web stand-in. Its `write` moves the cursor down a row per line feed, scrolling into the scrollback
- * at the bottom, and prunes `page` rows at once when the scrollback passes `cap`, as ghostty-vt does.
+ * A ghostty-web stand-in. Its `write` moves the cursor down a row per line feed (which also returns it to column 0)
+ * and per soft wrap at `cols`, scrolling into the scrollback at the bottom, and prunes `page` rows at once when the scrollback passes `cap`, as ghostty-vt does.
  */
 export function fakeTerminal({
 	rows = 24,
@@ -78,6 +81,20 @@ export function fakeTerminal({
 	page?: number;
 } = {}): FakeTerminal
 {
+	let column = 0;
+	const nextRow = (wrapped: boolean): void =>
+	{
+		column = 0;
+		if (term.cursorY < term.rows - 1) term.cursorY++;
+		else term.scrollback++;
+		const row = term.scrollback + term.cursorY;
+		if (wrapped) term.wrapped.add(row);
+		else term.wrapped.delete(row);
+		if (term.scrollback <= cap) return;
+		term.scrollback -= page;
+		term.pruned += page;
+		term.wrapped = new Set([...term.wrapped].map((each) => each - page).filter((each) => each >= 0));
+	};
 	const term: FakeTerminal =
 	{
 		rows,
@@ -174,6 +191,8 @@ export function fakeTerminal({
 			{
 				term.scrollback = 0;
 				term.cursorY = 0;
+				term.wrapped.clear();
+				column = 0;
 				return;
 			}
 			if (text === "\u001B[?1049h")
@@ -186,20 +205,16 @@ export function fakeTerminal({
 				term.type = "normal";
 				return;
 			}
-			for (const char of text)
+			if (term.type !== "normal") return;
+			for (const char of text.replace(ESCAPES, ""))
 			{
-				if (char !== "\n" || term.type !== "normal") continue;
-				if (term.cursorY < term.rows - 1)
+				if (char === "\n")
 				{
-					term.cursorY++;
+					nextRow(false);
 					continue;
 				}
-				term.scrollback++;
-				if (term.scrollback > cap)
-				{
-					term.scrollback -= page;
-					term.pruned += page;
-				}
+				if (column === term.cols) nextRow(true);
+				column++;
 			}
 		},
 	};

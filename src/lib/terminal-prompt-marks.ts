@@ -11,10 +11,10 @@ import {createPromptMarkSplitter} from "./terminal-osc-filter";
 const LINE_FEED = 0x0a;
 /**
  * ghostty-vt prunes scrollback a whole page at a time (59 rows at 800 columns, more when narrower). Writing at
- * most this many line feeds per call means every prune shows up as the scrollback shrinking, so it is never
- * hidden inside one write that also grew it.
+ * most this many rows per call, counting soft wraps, means every prune shows up as the scrollback shrinking, so
+ * it is never hidden inside one write that also grew it.
  */
-const MAX_LINE_FEEDS_PER_WRITE = 32;
+const MAX_ROWS_PER_WRITE = 32;
 const EXIT_CODE = /^-?\d{1,10}$/;
 
 export type CommandScrollDirection = "previous" | "next";
@@ -89,13 +89,6 @@ interface Entry
 	exitCode: number | undefined;
 }
 
-function countLineFeeds(bytes: Uint8Array, start: number, end: number): number
-{
-	let count = 0;
-	for (let index = start; index < end; index++) if (bytes[index] === LINE_FEED) count++;
-	return count;
-}
-
 export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 {
 	let split = createPromptMarkSplitter();
@@ -106,6 +99,7 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 	let running: Entry | undefined;
 	let lastScrollback = term.getScrollbackLength();
 	let lastCursorY = term.buffer.active.cursorY;
+	let lastWrapDepth = 0;
 	let lastCols = term.cols;
 	let lastType = term.buffer.active.type;
 
@@ -114,6 +108,38 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 		for (const listener of listeners) listener();
 	};
 	const cursorRow = (): number => term.getScrollbackLength() + term.buffer.active.cursorY;
+	const isWrapped = (row: number): boolean => term.buffer.active.getLine(row)?.isWrapped ?? false;
+	/**
+	 * Rows between the cursor and the first row of its soft-wrapped line, after the cursor moved down `advanced`
+	 * rows. The walk stops at the row the cursor came from, whose depth is known, so a huge line stays cheap.
+	 */
+	const wrapDepth = (advanced: number): number =>
+	{
+		const bottom = cursorRow();
+		if (advanced === Infinity) return bottom;
+		const previous = advanced < 0 ? 0 : bottom - advanced;
+		let row = bottom;
+		while (row > previous && isWrapped(row)) row--;
+		const known = advanced >= 0 && row === previous && isWrapped(row) ? lastWrapDepth : 0;
+		return bottom - row + known;
+	};
+	/**
+	 * Rows the cursor moved down in a write that pruned scrollback, soft wraps included: the walk back up past
+	 * `lineFeeds` lines to the start of the line the cursor was on, less how far into that line it already was.
+	 * Infinity when that start was pruned, which takes every mark above it too.
+	 */
+	const rowsAdvanced = (lineFeeds: number): number =>
+	{
+		const bottom = cursorRow();
+		let remaining = lineFeeds;
+		for (let row = bottom; row >= 0; row--)
+		{
+			if (isWrapped(row)) continue;
+			if (remaining === 0) return bottom - row - lastWrapDepth;
+			remaining--;
+		}
+		return Infinity;
+	};
 	const removeEntry = (entry: Entry): void =>
 	{
 		const index = entries.indexOf(entry);
@@ -237,13 +263,16 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 		const moved = toggled || scrollback !== lastScrollback;
 		// Asked before the shift, so listeners hear about it dropping the last command too.
 		const hadEntries = entries.length > 0;
+		let advanced = cursorRow() - lastScrollback - lastCursorY;
 		if (scrollback < lastScrollback)
 		{
-			const scrolled = Math.min(lineFeeds, Math.max(0, lineFeeds - (term.rows - 1 - lastCursorY)));
+			advanced = rowsAdvanced(lineFeeds);
+			const scrolled = Math.max(0, advanced - (term.rows - 1 - lastCursorY));
 			shift(lastScrollback - scrollback + scrolled);
 		}
 		lastScrollback = scrollback;
 		lastCursorY = cursorY;
+		lastWrapDepth = wrapDepth(advanced);
 		if (moved && hadEntries) notify();
 	};
 
@@ -254,13 +283,23 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 		{
 			let end = start;
 			let lineFeeds = 0;
-			while (end < bytes.length && lineFeeds < MAX_LINE_FEEDS_PER_WRITE)
+			let rows = 0;
+			// A character is never wider than its bytes, so a line wraps at most once per `cols` bytes.
+			let lineBytes = 0;
+			while (end < bytes.length && rows < MAX_ROWS_PER_WRITE)
 			{
-				if (bytes[end] === LINE_FEED) lineFeeds++;
+				const lineFeed = bytes[end] === LINE_FEED;
+				if (lineFeed) lineFeeds++;
+				lineBytes++;
+				if (lineFeed || lineBytes === term.cols)
+				{
+					rows++;
+					lineBytes = 0;
+				}
 				end++;
 			}
 			term.write(start === 0 && end === bytes.length ? bytes : bytes.subarray(start, end));
-			afterWrite(countLineFeeds(bytes, start, end));
+			afterWrite(lineFeeds);
 			start = end;
 		}
 	};
@@ -272,6 +311,7 @@ export function createPromptMarks(term: PromptMarkTerminal): PromptMarks
 		if (lastType !== "normal") return;
 		lastScrollback = term.getScrollbackLength();
 		lastCursorY = term.buffer.active.cursorY;
+		lastWrapDepth = wrapDepth(-1);
 	};
 
 	return {
