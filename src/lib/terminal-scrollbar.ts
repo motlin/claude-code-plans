@@ -65,8 +65,8 @@ function isGhosttyScrollbar(value: unknown): value is GhosttyScrollbar
  * Replaces an opened terminal's canvas scrollbar with a DOM lane shaped like xterm's, over the strip
  * `installTerminalFit` keeps free at the right of `element`, the terminal's positioned container. The lane keeps
  * its slider in step with the scrollback, and `globals.css` styles it. As in xterm, it shows while the pointer is
- * over the terminal and briefly after a scroll, and dragging the slider or pressing the lane scrolls. Returns the
- * cleanup.
+ * over the terminal and briefly after a scroll or output that grows the scrollback, and dragging the slider or
+ * pressing the lane scrolls. Returns the cleanup.
  */
 export function installTerminalScrollbar(terminal: Terminal, element: HTMLElement): () => void
 {
@@ -148,6 +148,19 @@ export function installTerminalScrollbar(terminal: Terminal, element: HTMLElemen
 		clearTimeout(hideTimer);
 		if (!pointerOver && !drag) hideTimer = setTimeout(hide, HIDE_AFTER_SCROLL_MS);
 	};
+	let renderedScrollback = terminal.getScrollbackLength();
+	/** Output at the bottom grows the scrollback without an `onScroll`, and xterm reveals its scrollbar for it. */
+	const updateOnRender = (): void =>
+	{
+		const scrollback = terminal.getScrollbackLength();
+		if (scrollback === renderedScrollback)
+		{
+			update();
+			return;
+		}
+		renderedScrollback = scrollback;
+		reveal();
+	};
 	const scrollSliderTo = (top: number, rowsPerPixel: number): void =>
 	{
 		// scrollToLine counts rows up from the bottom, the slider down from the top.
@@ -187,14 +200,15 @@ export function installTerminalScrollbar(terminal: Terminal, element: HTMLElemen
 	);
 	lane.addEventListener("pointerdown", (event) =>
 	{
-		if (event.button !== 0) return;
-		// Also keeps the press's mouse events from the terminal, which would select text or report them to the app.
-		event.preventDefault();
+		// As in xterm, any button jumps, but only the primary one drags.
 		if (event.target === lane)
 		{
 			const {height, rowsPerPixel} = measure();
 			scrollSliderTo(event.clientY - lane.getBoundingClientRect().top - height / 2, rowsPerPixel);
 		}
+		if (event.button !== 0) return;
+		// Also keeps the press's mouse events from the terminal, which would select text or report them to the app.
+		event.preventDefault();
 		const {top, rowsPerPixel} = measure();
 		drag =
 		{
@@ -219,8 +233,7 @@ export function installTerminalScrollbar(terminal: Terminal, element: HTMLElemen
 	});
 
 	update();
-	// Output grows the scrollback without scrolling a terminal that is at the bottom, so renders count too.
-	const subscriptions = [terminal.onScroll(reveal), terminal.onResize(update), terminal.onRender(update)];
+	const subscriptions = [terminal.onScroll(reveal), terminal.onResize(update), terminal.onRender(updateOnRender)];
 	return () =>
 	{
 		for (const subscription of subscriptions) subscription.dispose();

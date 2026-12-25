@@ -635,7 +635,7 @@ describe("installMinimumContrast", () =>
 		);
 	});
 
-	it("shows the scrollbar lane under the pointer and for 500 ms after a scroll, and scrolls by dragging the slider or pressing the lane, like upstream", () =>
+	it("shows the scrollbar lane under the pointer and for 500 ms after a scroll or output that grows the scrollback, and scrolls by dragging the slider or pressing the lane, like upstream", () =>
 	{
 		vi.useFakeTimers();
 		const element = document.createElement("div");
@@ -662,6 +662,7 @@ describe("installMinimumContrast", () =>
 		});
 		let scrollback = 0;
 		let scrolled = (): void => undefined;
+		let rendered = (): void => undefined;
 		const terminal =
 		{
 			viewportY: 0,
@@ -678,7 +679,11 @@ describe("installMinimumContrast", () =>
 				return nothing();
 			},
 			onResize: nothing,
-			onRender: nothing,
+			onRender: (listener: () => void) =>
+			{
+				rendered = listener;
+				return nothing();
+			},
 		};
 		const removeScrollbar = installTerminalScrollbar(terminal as unknown as Terminal, element);
 		const lane = element.querySelector<HTMLElement>(".scrollbar")!;
@@ -720,6 +725,11 @@ describe("installMinimumContrast", () =>
 
 		const withoutScrollback = [mouse("mouseover"), mouse("mouseleave")];
 		scrollback = 760;
+		rendered();
+		const output = [lane.className, after(499), after(1)];
+		// A render that leaves the scrollback alone.
+		rendered();
+		output.push(lane.className);
 		const hover = [mouse("mouseover"), after(5000), mouse("mouseleave")];
 		terminal.scrollToLine(100);
 		const scroll = [lane.className, after(400)];
@@ -739,9 +749,11 @@ describe("installMinimumContrast", () =>
 			pointer(lane, "pointerup", 340),
 			pointer(lane, "pointermove", 300),
 		);
-		// A press centres the slider on the pointer, then drags it.
+		// A press centres the slider on the pointer, then drags it. Other buttons only jump.
 		mouse("mouseover");
 		const press = [
+			pointer(lane, "pointerdown", 200, 2),
+			pointer(lane, "pointermove", 210),
 			pointer(lane, "pointerdown", 100),
 			pointer(lane, "pointermove", 110),
 			pointer(lane, "pointercancel", 110),
@@ -760,6 +772,7 @@ describe("installMinimumContrast", () =>
 		expect(
 			{
 				withoutScrollback,
+				output,
 				hover,
 				scroll,
 				drag,
@@ -772,6 +785,7 @@ describe("installMinimumContrast", () =>
 		).toStrictEqual(
 			{
 				withoutScrollback: [hidden, hidden],
+				output: [shown, shown, hidden, hidden],
 				hover: [shown, shown, hidden],
 				scroll: [shown, shown, shown, hidden],
 				drag: [
@@ -783,6 +797,8 @@ describe("installMinimumContrast", () =>
 					[hidden, "slider", 100, false],
 				],
 				press: [
+					[shown, "slider", 380, false],
+					[shown, "slider", 380, false],
 					[shown, "slider active", 580, true],
 					[shown, "slider active", 560, false],
 					[shown, "slider", 560, false],
