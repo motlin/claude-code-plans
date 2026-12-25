@@ -1123,7 +1123,7 @@ describe("dispatchHookEvent", () =>
 			{
 				...baseEvent,
 				hook_event_name: "PostCompact",
-				reason: "manual",
+				trigger: "manual",
 			},
 			{
 				...baseEvent,
@@ -1241,7 +1241,7 @@ describe("dispatchHookEvent", () =>
 			{
 				...baseEvent,
 				hook_event_name: "PostCompact",
-				reason: "auto",
+				trigger: "auto",
 			},
 			{
 				...baseEvent,
@@ -2096,7 +2096,7 @@ describe("dispatchHookEvent", () =>
 		);
 	});
 
-	it("PostCompact broadcasts SESSION_COMPACTED with reason and tokensRemoved", async () =>
+	it("PostCompact broadcasts SESSION_COMPACTED with the trigger", async () =>
 	{
 		const broadcasts: Broadcast[] = [];
 		const {store, touchedCalls} = makeStore();
@@ -2108,8 +2108,8 @@ describe("dispatchHookEvent", () =>
 					session_id: "abc-123",
 					transcript_path: "/tmp/abc-123.jsonl",
 					cwd: "/tmp",
-					reason: "auto",
-					tokens_removed: 5000,
+					trigger: "auto",
+					compact_summary: "Example summary.",
 				},
 				db: db.index,
 				store,
@@ -2132,13 +2132,12 @@ describe("dispatchHookEvent", () =>
 		expect(compacted.data).toStrictEqual(
 			{
 				sessionId: "abc-123",
-				reason: "auto",
-				tokensRemoved: 5000,
+				trigger: "auto",
 			},
 		);
 	});
 
-	it("PostCompact broadcasts SESSION_COMPACTED with undefined fields when optional fields absent", async () =>
+	it("PostCompact broadcasts SESSION_COMPACTED with an undefined trigger when the hook sends none", async () =>
 	{
 		const broadcasts: Broadcast[] = [];
 		const {store} = makeStore();
@@ -2171,8 +2170,7 @@ describe("dispatchHookEvent", () =>
 		expect(compacted.data).toStrictEqual(
 			{
 				sessionId: "abc-123",
-				reason: undefined,
-				tokensRemoved: undefined,
+				trigger: undefined,
 			},
 		);
 	});
@@ -5046,13 +5044,13 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 			await sentAfterPrompt("manual-compact", [
 				{
 					hook_event_name: "PostCompact",
-					reason: "manual",
+					trigger: "manual",
 				},
 			]);
 			await sentAfterPrompt("auto-compact", [
 				{
 					hook_event_name: "PostCompact",
-					reason: "auto",
+					trigger: "auto",
 				},
 			]);
 

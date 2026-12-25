@@ -585,7 +585,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				case DOMAIN_EVENTS.SESSION_COMPACTED:
 				{
 					const sessionId = data["sessionId"];
-					if (typeof sessionId === "string" && data["reason"] === "manual")
+					if (typeof sessionId === "string" && data["trigger"] === "manual")
 					{
 						publishSessionState(sessionId, "idle");
 					}

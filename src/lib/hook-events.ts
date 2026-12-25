@@ -411,15 +411,12 @@ export interface SessionCompactingPayload
 /**
  * Payload broadcast when a `PostCompact` hook fires. Symmetric with
  * `SessionCompactingPayload` — lets the UI clear the in-progress compacting
- * indicator that the prior `PreCompact` set. `reason` mirrors the
- * `PreCompact.trigger` vocabulary; `tokensRemoved` is the count Claude Code
- * reports for how much context the compaction freed.
+ * indicator that the prior `PreCompact` set.
  */
 export interface SessionCompactedPayload
 {
 	sessionId: string;
-	reason: "manual" | "auto" | undefined;
-	tokensRemoved: number | undefined;
+	trigger: "manual" | "auto" | undefined;
 }
 
 /**
@@ -1451,9 +1448,8 @@ const PreCompactHookEvent = z.strictObject(
  * Symmetric with `PreCompact` — fires after Claude Code finishes compacting
  * the session transcript. The viewer broadcasts a `SESSION_COMPACTED` domain
  * event so the UI can clear the in-progress compacting indicator that the
- * prior `PreCompact` set. `reason` mirrors `PreCompact.trigger`;
- * `tokens_removed` is the count Claude Code reports for how much context the
- * compaction freed.
+ * prior `PreCompact` set. `compact_summary` is the summary the compaction
+ * generated.
  */
 const PostCompactHookEvent = z.strictObject(
 	{
@@ -1461,8 +1457,6 @@ const PostCompactHookEvent = z.strictObject(
 		hook_event_name: z.literal("PostCompact"),
 		trigger: z.enum(["manual", "auto"]).optional(),
 		compact_summary: z.string().optional(),
-		reason: z.enum(["manual", "auto"]).optional(),
-		tokens_removed: z.number().optional(),
 	},
 );
 

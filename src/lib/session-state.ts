@@ -88,7 +88,7 @@ export function stateForEvent(event: HookEvent): ActivityState | null
 		case "PreCompact":
 			return event.trigger === "manual" ? "working" : null;
 		case "PostCompact":
-			return event.reason === "manual" ? "idle" : null;
+			return event.trigger === "manual" ? "idle" : null;
 		case "Stop":
 		case "StopFailure":
 		case "SessionEnd":

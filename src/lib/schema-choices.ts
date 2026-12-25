@@ -2104,7 +2104,6 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	"HookEventEnvelope.<SessionStart>.source": sessionStartSourceLabels,
 	"HookEventEnvelope.<UserPromptSubmit>.source": userPromptSourceLabels,
 	"HookEventEnvelope.<PreCompact>.trigger": compactTriggerLabels,
-	"HookEventEnvelope.<PostCompact>.reason": compactTriggerLabels,
 	"HookEventEnvelope.<PostCompact>.trigger": compactTriggerLabels,
 	"HookEventEnvelope.<InstructionsLoaded>.load_reason": instructionsLoadReasonLabels,
 	"HookEventEnvelope.<ConfigChange>.config_source": configChangeSourceLabels,

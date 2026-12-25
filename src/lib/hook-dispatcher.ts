@@ -1403,8 +1403,7 @@ export async function dispatchHookEvent({
 				DOMAIN_EVENTS.SESSION_COMPACTED,
 				{
 					sessionId: event.session_id,
-					reason: event.reason,
-					tokensRemoved: event.tokens_removed,
+					trigger: event.trigger,
 				} satisfies SessionCompactedPayload,
 			);
 			// A manual /compact ends idle with no Stop to say so.

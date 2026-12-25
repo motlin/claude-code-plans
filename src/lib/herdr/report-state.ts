@@ -120,7 +120,7 @@ export function stateForHerdrHookEvent(event: HookEvent): HerdrHookState | null
 					}
 				: null;
 		case "PostCompact":
-			return event.reason === "manual"
+			return event.trigger === "manual"
 				?
 					{
 						state: "idle",

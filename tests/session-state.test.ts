@@ -186,7 +186,7 @@ const STATE_CASES = [
 		{
 			...BASE_EVENT,
 			hook_event_name: "PostCompact",
-			reason: "manual",
+			trigger: "manual",
 		},
 		expected: "idle",
 	},
@@ -196,12 +196,12 @@ const STATE_CASES = [
 		{
 			...BASE_EVENT,
 			hook_event_name: "PostCompact",
-			reason: "auto",
+			trigger: "auto",
 		},
 		expected: null,
 	},
 	{
-		name: "PostCompact without reason carries no state",
+		name: "PostCompact without trigger carries no state",
 		event:
 		{
 			...BASE_EVENT,

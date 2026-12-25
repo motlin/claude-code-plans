@@ -1139,24 +1139,6 @@ describe("HookEventEnvelope", () =>
 		expect(result.success).toBe(true);
 	});
 
-	it("parses PostCompact event with reason and tokens_removed", () =>
-	{
-		const result = HookEventEnvelope.safeParse(
-			{
-				...baseEnvelope,
-				hook_event_name: "PostCompact",
-				reason: "auto",
-				tokens_removed: 5000,
-			},
-		);
-		expect(result.success).toBe(true);
-		if (result.success && result.data.hook_event_name === "PostCompact")
-		{
-			expect(result.data.reason).toBe("auto");
-			expect(result.data.tokens_removed).toBe(5000);
-		}
-	});
-
 	it("parses PostCompact event with trigger and compact_summary", () =>
 	{
 		const payload =
@@ -1186,7 +1168,7 @@ describe("HookEventEnvelope", () =>
 			{
 				...baseEnvelope,
 				hook_event_name: "PostCompact",
-				reason: "manual",
+				trigger: "manual",
 				surprise: "field",
 			},
 		);

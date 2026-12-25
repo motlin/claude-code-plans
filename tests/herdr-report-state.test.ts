@@ -241,7 +241,7 @@ describe("herdr hook-state reporting", () =>
 			{
 				...baseEvent,
 				hook_event_name: "PostCompact",
-				reason: "manual",
+				trigger: "manual",
 			},
 			{
 				...baseEvent,
