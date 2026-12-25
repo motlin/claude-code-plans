@@ -34,6 +34,7 @@ import
 	stepTarget,
 	stripIn,
 } from "../lib/side-panel-tabs";
+import {requestFilesFocus} from "./panes/files-filter-focus";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
@@ -212,6 +213,13 @@ function usePanelItems(facts: SidePanelFacts): SidePanelItem[]
 	);
 }
 
+/** Opens a pane picked from the empty panel or the + menu; Files comes up on its list with the filter focused. */
+function pickPane(side: ReturnType<typeof useSidePanel>, kind: PaneKind, at?: PaneKind): void
+{
+	if (kind === "files") requestFilesFocus("list");
+	side.openTab(kind, at);
+}
+
 /**
  * Upstream's empty panel body: a centered column listing what the panel can show. Picking a
  * pane opens it as the first tab; Side chat and Expand chat close the empty
@@ -236,7 +244,7 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 			status={item.running === undefined ? undefined : `${item.running} running`}
 			onSelect={() =>
 			{
-				side.openTab(item.kind);
+				pickPane(side, item.kind);
 			}}
 		/>
 	));
@@ -1352,7 +1360,7 @@ function SidePanelStrip({
 								shortcut={item.shortcut}
 								onSelect={() =>
 								{
-									side.openTab(item.kind, tile === "launcher" ? undefined : panel.active);
+									pickPane(side, item.kind, tile === "launcher" ? undefined : panel.active);
 								}}
 							/>
 						))}

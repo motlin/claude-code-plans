@@ -85,7 +85,7 @@ import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {PaneHeaderRow, PaneNameTitle} from "./pane-header-row";
-import {consumePendingFilterFocus} from "./files-filter-focus";
+import {consumeFilesFocus, subscribeFilesFocus} from "./files-filter-focus";
 import {usePaneFilePublisher, usePaneHost} from "./pane-host-context";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./pane-pages-context";
 import type {PaneChrome} from "./pane-registry";
@@ -523,6 +523,8 @@ function useEditGuard(
 	/** `onDeclined` runs if the person keeps editing instead. */
 	dispatch: (action: FileTabsAction, onDeclined?: () => void) => void;
 	reportDirty: (path: string, dirty: boolean) => void;
+	/** The open file with unsaved edits, if any. */
+	dirtyPath: string | null;
 	dialog: ReactNode;
 }
 {
@@ -605,6 +607,7 @@ function useEditGuard(
 	return {
 		dispatch,
 		reportDirty,
+		dirtyPath: guard.dirtyPath,
 		dialog,
 	};
 }
@@ -1021,20 +1024,38 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		},
 	);
 
-	// ⇧⌘F opened the pane: once the stored tabs are back, reveal the tree and focus its filter, as upstream's
-	// focusFilesTreeFilter does at open. Before the first measurement it assumes the pane fits; see the replay above.
-	const pendingFilterFocusRef = useRef(false);
+	const answerFilesFocus = useEffectEvent((): void =>
+	{
+		const request = consumeFilesFocus();
+		if (request === null) return;
+		if (request === "filter")
+		{
+			// Upstream's focusFilesTreeFilter. Before the first measurement it assumes the pane fits; see the replay above.
+			replayFilterFocusRef.current = measuredRef.current ? null : openPath;
+			goToFileOrSearch();
+			return;
+		}
+		// Upstream's `whileOpen`: the list takes over the pane, unless that would leave unsaved edits.
+		setHiddenWhileEmpty(false);
+		coachMark.markSeen();
+		if (fileShown && editGuard.dirtyPath === openPath)
+		{
+			setTreePeek(true);
+			return;
+		}
+		if (fileShown) showTreeOverTabs();
+		setFocusRequest((count) => count + 1);
+	});
+	// A request made while the pane was closed waits for the stored tabs, so a restored file doesn't cover the tree.
 	useEffect(() =>
 	{
-		pendingFilterFocusRef.current = consumePendingFilterFocus();
-	}, []);
-	useEffect(() =>
-	{
-		if (!tabsRestored || !pendingFilterFocusRef.current) return;
-		pendingFilterFocusRef.current = false;
-		replayFilterFocusRef.current = measuredRef.current ? null : openPath;
-		goToFileOrSearch();
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- once, when the stored tabs land; the ref guards re-runs
+		if (!tabsRestored) return undefined;
+		const answer = () =>
+		{
+			answerFilesFocus();
+		};
+		answer();
+		return subscribeFilesFocus(answer);
 	}, [tabsRestored]);
 
 	const goToFileKeys = useShortcutKeys("go_to_file_in_changes");

@@ -4,7 +4,7 @@ import {assertNever} from "../../lib/assert-never";
 import type {PanePaletteCommandId} from "../../lib/palette-pane-commands";
 import {clearPanePaletteState, publishPanePaletteState} from "../../lib/palette-pane-commands-store";
 import {toggleSideChat, useSideChat} from "../../lib/side-chat-store";
-import {setPendingFilterFocus} from "./files-filter-focus";
+import {requestFilesFocus} from "./files-filter-focus";
 import {usePaneExpandToggle, usePaneHost} from "./pane-host-context";
 import {openNewTerminal, requestTerminalFocus} from "./pending-terminal-focus";
 
@@ -54,7 +54,7 @@ export function PalettePaneCommandsPublisher({
 					host.togglePane("changes");
 					return;
 				case "toggle_files_pane":
-					setPendingFilterFocus(!filesShown);
+					if (!filesShown) requestFilesFocus("filter");
 					host.togglePane("files");
 					return;
 				case "toggle_side_chat":

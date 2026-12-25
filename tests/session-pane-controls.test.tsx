@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
-import {useMemo, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {consumeFilesFocus} from "../src/components/panes/files-filter-focus";
 import {usePaneHost} from "../src/components/panes/pane-host-context";
 import {type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
@@ -79,6 +80,18 @@ function registerKinds(...kinds: PaneKind[]): void
 			),
 		);
 	}
+}
+
+/** Stands in for the Files pane: takes the focus request on mount, as the real one does. */
+function FilterStandIn({requests}: {requests: Array<string | null>})
+{
+	const ref = useRef<HTMLInputElement>(null);
+	useEffect(() =>
+	{
+		requests.push(consumeFilesFocus());
+		ref.current?.focus();
+	}, [requests]);
+	return <input ref={ref} aria-label="Filter files" />;
 }
 
 beforeEach(() =>
@@ -1152,6 +1165,7 @@ describe("SessionPaneControls", () =>
 			regions: regions(),
 			tabs: stripTabs(),
 			body: screen.queryByText("links pane body") !== null,
+			filesFocus: consumeFilesFocus(),
 		};
 		fireEvent.click(sidePanelToggle());
 		await settle();
@@ -1226,6 +1240,52 @@ describe("SessionPaneControls", () =>
 		cleanup();
 		renderControls();
 		await settle();
+		const closedLast =
+		{
+			expanded: sidePanelToggle().getAttribute("aria-expanded"),
+			regions: regions(),
+		};
+
+		// Files asks for its list and keeps the focus it takes, from the pane list and from the + menu.
+		const requests: Array<string | null> = [];
+		unregisters.push(
+			registerPane(
+				"files",
+				{
+					title: "files",
+					render: () => <FilterStandIn requests={requests} />,
+				},
+			),
+		);
+		const focusedLabel = () => document.activeElement?.getAttribute("aria-label");
+		cleanup();
+		renderControls();
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		pick("Files");
+		await settle();
+		await nextFrame();
+		const focusedFromList = focusedLabel();
+		fireEvent.click(screen.getByLabelText("Close files"));
+		await settle();
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		pick("Links");
+		await settle();
+		const addAgain = addButton();
+		if (addAgain === undefined) throw new Error("no + button");
+		fireEvent.click(addAgain);
+		await settle();
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Files",
+				},
+			),
+		);
+		await settle();
+		await nextFrame();
 
 		expect(
 			{
@@ -1236,10 +1296,12 @@ describe("SessionPaneControls", () =>
 				added,
 				reloaded,
 				afterClose,
-				closedLast:
+				closedLast,
+				files:
 				{
-					expanded: sidePanelToggle().getAttribute("aria-expanded"),
-					regions: regions(),
+					requests,
+					focused: [focusedFromList, focusedLabel()],
+					tabs: stripTabs(),
 				},
 			},
 		).toStrictEqual(
@@ -1250,6 +1312,7 @@ describe("SessionPaneControls", () =>
 					regions: ["Side panel"],
 					tabs: [["links", true]],
 					body: true,
+					filesFocus: null,
 				},
 				hidden:
 				{
@@ -1296,6 +1359,15 @@ describe("SessionPaneControls", () =>
 				{
 					expanded: "false",
 					regions: [],
+				},
+				files:
+				{
+					requests: ["list", "list"],
+					focused: ["Filter files", "Filter files"],
+					tabs: [
+						["links", false],
+						["files", true],
+					],
 				},
 			},
 		);

@@ -10,6 +10,7 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FileView} from "../src/components/files/file-view";
+import {requestFilesFocus} from "../src/components/panes/files-filter-focus";
 import {FilesPaneView} from "../src/components/panes/files-pane";
 import {FilesPaneShortcut} from "../src/components/panes/files-pane-shortcut";
 import {registerPane} from "../src/components/panes/pane-registry";
@@ -2203,7 +2204,7 @@ describe("Files pane editing", () =>
 		);
 	});
 
-	it("leaving a dirty tab asks first; Keep editing stays and Discard leaves", async () =>
+	it("a list request beside a dirty tab leaves it open; leaving it asks first; Keep editing stays and Discard leaves", async () =>
 	{
 		const pane = await openPane();
 		const editor = await openPlanAndEdit(pane);
@@ -2217,6 +2218,18 @@ describe("Files pane editing", () =>
 			},
 		);
 		await flush();
+		act(() =>
+		{
+			editor.focus();
+			requestFilesFocus("list");
+		});
+		await flush();
+		const listed =
+		{
+			tabs: tabs(pane),
+			dialog: screen.queryByRole("alertdialog"),
+			editorFocused: document.activeElement === editor,
+		};
 		fireEvent.click(
 			within(pane).getByRole(
 				"button",
@@ -2268,12 +2281,25 @@ describe("Files pane editing", () =>
 
 		expect(
 			{
+				listed,
 				text,
 				kept,
 				left: tabs(pane),
 			},
 		).toStrictEqual(
 			{
+				listed:
+				{
+					tabs: [
+						{
+							name: "alpha-plan.md",
+							italic: false,
+							selected: true,
+						},
+					],
+					dialog: null,
+					editorFocused: true,
+				},
 				text: "Discard unsaved changes?Your edits to alpha-plan.md have not been saved. Leaving this tab discards them.Keep editingDiscard",
 				kept:
 				{
