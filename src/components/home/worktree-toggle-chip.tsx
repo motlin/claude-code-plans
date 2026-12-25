@@ -78,11 +78,7 @@ function EnvironmentToggleChip({
 		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- upstream's presentation row: the switch inside it is the keyboard control, the row only refocuses after a pointer toggle
 		<span role="presentation" onClick={handleClick} className={CHIP_CLASS}>
 			{/* Collapsed, the label is screen-reader text, so the tip names the chip and adds the description. */}
-			<Tooltip
-				content={iconOnly ? label : description}
-				detail={iconOnly ? description : undefined}
-				triggerIsChild
-			>
+			<Tooltip content={iconOnly ? label : description} detail={iconOnly ? description : undefined}>
 				<Switch
 					size="xxs"
 					className="hit-row-main"

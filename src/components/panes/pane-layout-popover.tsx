@@ -166,7 +166,7 @@ interface LayoutButtonProps
 function LayoutButton({label, icon, active, onClick}: LayoutButtonProps)
 {
 	return (
-		<Tooltip content={label} side="top" triggerIsChild>
+		<Tooltip content={label} side="top">
 			<button
 				type="button"
 				aria-label={label}

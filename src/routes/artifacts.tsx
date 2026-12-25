@@ -1333,8 +1333,8 @@ function GalleryMark({artifact}: {artifact: ArtifactSummary})
 function RelativeTime({ms, now}: {ms: number; now: Date})
 {
 	return (
-		<Tooltip content={formatArtifactTooltip(ms)} className="pointer-events-auto">
-			<time data-cds="RelativeTime" dateTime={new Date(ms).toISOString()}>
+		<Tooltip content={formatArtifactTooltip(ms)}>
+			<time data-cds="RelativeTime" dateTime={new Date(ms).toISOString()} className="pointer-events-auto">
 				{formatArtifactRelative(ms, now)}
 			</time>
 		</Tooltip>
@@ -1349,8 +1349,12 @@ function PrivacyAndDate({artifact, now}: {artifact: ArtifactSummary; now: Date})
 		<>
 			{artifact.audience === "owner" && (
 				<>
-					<Tooltip content="Private" className="pointer-events-auto shrink-0">
-						<span role="img" aria-label="Private" className="flex shrink-0 items-center">
+					<Tooltip content="Private">
+						<span
+							role="img"
+							aria-label="Private"
+							className="pointer-events-auto flex shrink-0 items-center"
+						>
 							<Lock aria-hidden="true" className="size-3.5" />
 						</span>
 					</Tooltip>

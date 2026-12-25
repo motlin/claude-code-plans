@@ -1039,7 +1039,6 @@ export function OverflowRow({
 				closeOnClick={held === undefined}
 				describeAnchor={false}
 				delay={350}
-				triggerIsChild
 			>
 				{button}
 			</Tooltip>

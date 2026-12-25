@@ -291,7 +291,7 @@ export function BreadcrumbFolderPopover({
 	const folderPath = `${folder.base}${folder.dir}`.replace(/\/$/, "");
 	return (
 		<PopoverRoot open={open} onOpenChange={setOpen}>
-			<Tooltip content={segmentPath} triggerIsChild describeAnchor={false} suppressAfterPopup>
+			<Tooltip content={segmentPath} describeAnchor={false} suppressAfterPopup>
 				<PopoverTrigger
 					{...triggerProps}
 					type="button"

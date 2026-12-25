@@ -71,11 +71,7 @@ export function PrTailGlyph({state, entries}: {state: GitPrState; entries: reado
 	{
 		if (touch) return glyph;
 		return (
-			<Tooltip
-				content={`Pull request · ${GIT_PR_STATE_LABELS[state]}`}
-				delay={ROW_MARK_TOOLTIP_DELAY_MS}
-				triggerIsChild
-			>
+			<Tooltip content={`Pull request · ${GIT_PR_STATE_LABELS[state]}`} delay={ROW_MARK_TOOLTIP_DELAY_MS}>
 				{glyph}
 			</Tooltip>
 		);
@@ -131,8 +127,7 @@ export function ErrorGlyph()
 /**
  * Upstream claude.ai/code session row icon: a 6px cds Pulse for awaiting and ready, a blinking
  * muted one while running, an `ErrorGlyph` for an error, and a hollow ring for idle. A PR never takes this
- * slot; it draws as a `PrTailGlyph`. The glyph takes a Tooltip's trigger props, so a `triggerIsChild` Tooltip anchors
- * on it.
+ * slot; it draws as a `PrTailGlyph`. The glyph takes a Tooltip's trigger props, so a Tooltip anchors on it.
  */
 export function SessionStateIcon({
 	kind,

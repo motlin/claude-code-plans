@@ -834,8 +834,7 @@ describe("SessionUsageCard attribution", () =>
 		const name = screen.getByText("github");
 		const row = name.closest('[class~="gap-1.25"]');
 		const label = row?.firstElementChild;
-		const anchor = label?.firstElementChild;
-		const trigger = anchor?.firstElementChild;
+		const trigger = label?.firstElementChild;
 		const meter = row?.children[1]?.firstElementChild;
 		const header = screen.getByText("What’s contributing (this session)");
 
@@ -854,8 +853,7 @@ describe("SessionUsageCard attribution", () =>
 				{
 					className: row?.className,
 					label: label?.className,
-					anchor: anchor?.className,
-					trigger: trigger?.className,
+					trigger: [trigger?.tagName, trigger?.className],
 					name: [name.className, name.getAttribute("dir")],
 					srCategory: [name.nextElementSibling?.className, name.nextElementSibling?.textContent],
 					shownCategory: [
@@ -900,8 +898,7 @@ describe("SessionUsageCard attribution", () =>
 				{
 					className: "flex items-center gap-1.25",
 					label: "flex items-center gap-x-1 flex-1 min-w-0 max-sm:flex-wrap @max-[320px]:flex-wrap",
-					anchor: "relative inline-flex min-w-0 text-primary",
-					trigger: "min-w-0 cursor-help text-start",
+					trigger: ["BUTTON", "min-w-0 cursor-help text-start text-primary"],
 					name: [
 						"-mb-1 block pb-1 truncate max-sm:whitespace-normal max-sm:wrap-anywhere @max-[320px]:whitespace-normal @max-[320px]:wrap-anywhere [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]",
 						"auto",

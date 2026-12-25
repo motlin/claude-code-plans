@@ -390,16 +390,24 @@ describe("CommandPalette shell", () =>
 	{
 		const dialog = await openPalette();
 
-		const tooltip = hoverTooltip(
-			within(dialog).getByRole(
-				"button",
-				{
-					name: "Close",
-				},
-			),
+		const close = within(dialog).getByRole(
+			"button",
+			{
+				name: "Close",
+			},
 		);
 
-		expect(tooltip?.textContent).toBe("Close");
+		expect(
+			{
+				parent: close.parentElement?.className.split(" ").slice(0, 4),
+				tooltip: hoverTooltip(close)?.textContent,
+			},
+		).toStrictEqual(
+			{
+				parent: ["relative", "flex", "items-center", "gap-2"],
+				tooltip: "Close",
+			},
+		);
 	});
 
 	it("opens on ⌘K with a focused Search combobox textarea", async () =>

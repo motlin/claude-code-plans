@@ -104,7 +104,7 @@ export function GoToLineBar({caret, onGo, onClose, focusRequest = 0}: GoToLineBa
 						</span>
 					</div>
 				</div>
-				<Tooltip content="Close" shortcut="esc" triggerIsChild>
+				<Tooltip content="Close" shortcut="esc">
 					<button
 						type="button"
 						data-cds="Button"

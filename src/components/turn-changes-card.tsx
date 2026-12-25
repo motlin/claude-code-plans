@@ -149,7 +149,6 @@ function UndoButton({
 	return (
 		<Tooltip
 			content={sendsPrompt ? "Ask Claude to undo this turn\u2019s file changes" : "Undo this turn's file changes"}
-			className="shrink-0"
 		>
 			<button
 				type="button"
@@ -224,7 +223,7 @@ function ArtifactLeadRow({page, artifact}: {page: TurnArtifactPage; artifact: Se
 			</button>
 			<span className={ARTIFACT_TRAILING_CLASS}>
 				<span className="pointer-events-auto flex items-center gap-1">
-					<Tooltip content={`Open artifact ${label}`} className="shrink-0">
+					<Tooltip content={`Open artifact ${label}`}>
 						<button
 							type="button"
 							aria-label={`Open artifact ${label}`}

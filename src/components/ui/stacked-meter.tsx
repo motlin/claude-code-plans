@@ -433,7 +433,7 @@ export function StackedMeter({
 			const dotClass = "absolute inset-y-0 start-0 rounded-full forced-color-adjust-none";
 			if (!hasRows) return <div className={dotClass} style={dotStyle} />;
 			return (
-				<Tooltip triggerIsChild content={tips[layout.index] ?? ""} maxWidth="max-w-none">
+				<Tooltip content={tips[layout.index] ?? ""} maxWidth="max-w-none">
 					<div className={dotClass} style={dotStyle} />
 				</Tooltip>
 			);
@@ -458,7 +458,7 @@ export function StackedMeter({
 			);
 			if (!hasRows) return div;
 			return (
-				<Tooltip key={series.id} triggerIsChild content={tips[segment.index] ?? ""} maxWidth="max-w-none">
+				<Tooltip key={series.id} content={tips[segment.index] ?? ""} maxWidth="max-w-none">
 					{div}
 				</Tooltip>
 			);
@@ -544,7 +544,7 @@ export function StackedMeter({
 	);
 	if (!hasRows || lgReadout) return meter;
 	const tipped = (
-		<Tooltip triggerIsChild multiline maxWidth="max-w-none" content={wholeTip}>
+		<Tooltip multiline maxWidth="max-w-none" content={wholeTip}>
 			{meter}
 		</Tooltip>
 	);

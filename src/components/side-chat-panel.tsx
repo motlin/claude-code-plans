@@ -260,15 +260,18 @@ export function SideChatPanel({
 					</Tooltip>
 				) : (
 					<Tooltip content="Send" shortcut="enter">
-						<button
-							type="button"
-							aria-label="Send"
-							className={ICON_BUTTON_CLASS}
-							disabled={draft.trim() === ""}
-							onClick={send}
-						>
-							<ArrowUp className="size-4" aria-hidden="true" />
-						</button>
+						{/* Upstream's flex trigger, which still gets the pointer over the disabled button. */}
+						<div className="flex">
+							<button
+								type="button"
+								aria-label="Send"
+								className={ICON_BUTTON_CLASS}
+								disabled={draft.trim() === ""}
+								onClick={send}
+							>
+								<ArrowUp className="size-4" aria-hidden="true" />
+							</button>
+						</div>
 					</Tooltip>
 				)}
 			</div>

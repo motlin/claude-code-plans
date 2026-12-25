@@ -38,7 +38,7 @@ export function ApprovalActionButton({
 	busyLabel?: string;
 	/** Classes after the cds Button's own, like upstream Button's `className`. */
 	className?: string | undefined;
-	/** A Tooltip `triggerIsChild` anchors on the button itself. */
+	/** A Tooltip anchors on the button itself. */
 	ref?: Ref<HTMLButtonElement>;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type" | "aria-busy" | "aria-disabled">)
 {

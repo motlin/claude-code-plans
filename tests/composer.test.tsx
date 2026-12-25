@@ -20,6 +20,7 @@ import
 	submitComposer,
 } from "../src/lib/context-attach";
 import {ruleStart} from "./css-rule";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 afterEach(() =>
 {
@@ -573,7 +574,8 @@ describe("Composer", () =>
 			},
 		);
 
-		fireEvent.pointerEnter(send);
+		// The tooltip describes its own flex trigger, so the button keeps just the hint.
+		fireEvent.pointerEnter(send.closest("[data-base-ui-tooltip-trigger]")!);
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);
@@ -591,7 +593,7 @@ describe("Composer", () =>
 		).toStrictEqual(
 			{
 				tooltip: "SendEnter",
-				descriptionCount: 2,
+				descriptionCount: 1,
 				hintKept: true,
 			},
 		);
@@ -2374,21 +2376,52 @@ describe("Composer", () =>
 					prevented,
 					focused: document.activeElement === textbox(),
 					tabIndex: face.tabIndex,
-					tooltipTrigger: face.hasAttribute("data-base-ui-tooltip-trigger"),
+					tooltipTrigger: tooltipTrigger(face),
 				};
 			}
-			const {unmount} = render(
+			/** The tooltip's trigger around a face: upstream's own flex box, which takes the pointer a disabled face lets through. */
+			function tooltipTrigger(face: HTMLElement)
+			{
+				const trigger = face.closest("[data-base-ui-tooltip-trigger]");
+				return `${trigger?.tagName}.${trigger?.className}`;
+			}
+			const onSend = (prompt: string) =>
+			{
+				activated.push(prompt);
+			};
+			const {rerender, unmount} = render(
 				ui(
 					{
-						onSend: (prompt) =>
-						{
-							activated.push(prompt);
-						},
+						onSend,
 					},
 				),
 			);
 			type("hi");
 			const sendPress = press("code-prompt-send");
+			rerender(
+				ui(
+					{
+						onSend,
+						disabled: true,
+					},
+				),
+			);
+			const blockedSend = screen.getByTestId("code-prompt-send");
+			const blockedTrigger = blockedSend.closest("[data-base-ui-tooltip-trigger]")!;
+			const blocked =
+			{
+				disabled: blockedSend.hasAttribute("disabled"),
+				tooltipTrigger: tooltipTrigger(blockedSend),
+				tooltip: openTooltip(blockedTrigger).textContent,
+			};
+			fireEvent.pointerLeave(blockedTrigger);
+			rerender(
+				ui(
+					{
+						onSend,
+					},
+				),
+			);
 			fireEvent.click(screen.getByTestId("code-prompt-send"));
 			unmount();
 			const running = render(
@@ -2428,10 +2461,11 @@ describe("Composer", () =>
 				prevented: true,
 				focused: true,
 				tabIndex: 0,
-				tooltipTrigger: true,
+				tooltipTrigger: "DIV.flex",
 			};
 			expect(
 				{
+					blocked,
 					sendPress,
 					stopPress,
 					nestedPress,
@@ -2439,6 +2473,12 @@ describe("Composer", () =>
 				},
 			).toStrictEqual(
 				{
+					blocked:
+					{
+						disabled: true,
+						tooltipTrigger: "DIV.flex",
+						tooltip: "SendEnter",
+					},
 					sendPress: kept,
 					stopPress: kept,
 					nestedPress: kept,

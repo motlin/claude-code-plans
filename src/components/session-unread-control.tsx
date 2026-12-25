@@ -41,11 +41,7 @@ export function SessionRowStatusDot({session, tabIndex}: {session: SessionListIt
 	const icon = <SessionStateIcon kind={kind} />;
 	if (readState === "working" || readState === "awaiting")
 	{
-		return (
-			<Tooltip content={readState === "awaiting" ? "Awaiting input" : "Running"} triggerIsChild>
-				{icon}
-			</Tooltip>
-		);
+		return <Tooltip content={readState === "awaiting" ? "Awaiting input" : "Running"}>{icon}</Tooltip>;
 	}
 	if (readState === "read") return icon;
 

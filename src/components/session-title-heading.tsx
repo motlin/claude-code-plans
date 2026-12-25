@@ -49,7 +49,7 @@ export function SessionTitleButton({
 		</button>
 	);
 	return (
-		<Tooltip content="Rename" side="bottom" triggerIsChild>
+		<Tooltip content="Rename" side="bottom">
 			{trigger === undefined ? button : trigger(button)}
 		</Tooltip>
 	);

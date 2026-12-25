@@ -761,8 +761,8 @@ function ShareRowView({row, tagged}: {row: ShareRow; tagged: boolean})
 	return (
 		<div className="flex items-center gap-1.25">
 			<span className="flex items-center gap-x-1 flex-1 min-w-0 max-sm:flex-wrap @max-[320px]:flex-wrap">
-				<Tooltip content={row.tip} multiline className="min-w-0 text-primary">
-					<button type="button" className="min-w-0 cursor-help text-start">
+				<Tooltip content={row.tip} multiline>
+					<button type="button" className="min-w-0 cursor-help text-start text-primary">
 						<span id={nameId} dir="auto" className={SHARE_NAME_CLASS}>
 							{row.display}
 						</span>

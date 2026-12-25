@@ -2079,6 +2079,7 @@ describe("artifacts route", () =>
 			{
 				text: tooltip?.firstChild?.textContent,
 				keys: tooltip?.querySelector("[data-cds='Shortcut']")?.textContent ?? null,
+				takesPointer: element.classList.contains("pointer-events-auto"),
 			};
 			fireEvent.pointerLeave(element);
 			return summary;
@@ -2121,18 +2122,22 @@ describe("artifacts route", () =>
 			{
 				text: "Search your artifacts",
 				keys: "⌘CommandF",
+				takesPointer: false,
 			},
 			{
 				text: "Grid view",
 				keys: null,
+				takesPointer: false,
 			},
 			{
 				text: "Filter and sort",
 				keys: null,
+				takesPointer: false,
 			},
 			{
 				text: "Private",
 				keys: null,
+				takesPointer: true,
 			},
 		]);
 	});
@@ -2157,11 +2162,15 @@ describe("artifacts route", () =>
 		expect(
 			{
 				cds: time.dataset["cds"],
+				className: time.className,
+				inMeta: time.parentElement?.hasAttribute("data-artifact-meta"),
 				tooltip: tooltip.textContent,
 			},
 		).toStrictEqual(
 			{
 				cds: "RelativeTime",
+				className: "pointer-events-auto",
+				inMeta: true,
 				tooltip: formatArtifactTooltip(localMs(2026, 8, 26, 15)),
 			},
 		);

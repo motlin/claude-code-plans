@@ -2681,6 +2681,7 @@ describe("TurnChangesCard Undo", () =>
 				disabledLook: [...undo.classList].filter((name) => name.includes("disabled")),
 				mouseDownPrevented: !mouseDown,
 				tooltip: screen.queryByRole("tooltip")?.textContent,
+				wrapped: undo.parentElement?.classList.contains("inline-flex"),
 			};
 		}
 		finally
@@ -2705,6 +2706,7 @@ describe("TurnChangesCard Undo", () =>
 				disabledLook: CDS_BUTTON_DISABLED.split(" "),
 				mouseDownPrevented: true,
 				tooltip: "Ask Claude to undo this turn\u2019s file changes",
+				wrapped: false,
 			},
 		);
 	});
@@ -2726,6 +2728,7 @@ describe("TurnChangesCard Undo", () =>
 				disabledLook: CDS_BUTTON_DISABLED.split(" "),
 				mouseDownPrevented: true,
 				tooltip: "Ask Claude to undo this turn\u2019s file changes",
+				wrapped: false,
 			},
 		);
 	});
@@ -3607,12 +3610,14 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 			{
 				text: button.textContent,
 				cls: button.className,
+				parent: button.parentElement?.className,
 				calls: open.mock.calls,
 			},
 		).toStrictEqual(
 			{
 				text: "Open",
 				cls: `${cdsButtonClass("secondary", "xxs")} shrink-0`,
+				parent: "pointer-events-auto flex items-center gap-1",
 				calls: [[URL, "_blank", "noopener,noreferrer"]],
 			},
 		);

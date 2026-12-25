@@ -46,6 +46,7 @@ import {SessionRailToggle} from "./session-rail/session-rail-slot";
 import {sidePanelItems, type SidePanelFacts, SidePanelFactsSchema, type SidePanelItem} from "./side-panel-items";
 import {TITLEBAR_ICON_BUTTON_CLASS} from "./titlebar-classes";
 import {CdsButton} from "./ui/button";
+import {DisabledReason} from "./ui/disabled-reason";
 import {Icon} from "./ui/icon";
 import
 {
@@ -600,7 +601,6 @@ function SidePanelStrip({
 				];
 	});
 	const capped = closed.length === 0 && !offersSideChat && creates.length === 0;
-	const addLabel = capped ? "Every view is open" : NEW_TAB_LABEL;
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -1217,11 +1217,18 @@ function SidePanelStrip({
 					{MOVE_HINT}
 				</span>
 				<Menu>
-					<Tooltip content={addLabel} side="bottom">
-						<MenuTrigger aria-label={addLabel} disabled={capped} className={PANE_HEADER_ICON_BUTTON_CLASS}>
-							<Icon name="Add" size="auto" />
-						</MenuTrigger>
-					</Tooltip>
+					{/* Upstream's tab bar: at the cap the + stays "New tab" and a disabled-reason wrapper says why. */}
+					<DisabledReason reason={capped ? "Every view is open" : null} side="bottom">
+						<Tooltip content={NEW_TAB_LABEL} side="bottom" openWhen={() => !capped}>
+							<MenuTrigger
+								aria-label={NEW_TAB_LABEL}
+								disabled={capped}
+								className={PANE_HEADER_ICON_BUTTON_CLASS}
+							>
+								<Icon name="Add" size="auto" />
+							</MenuTrigger>
+						</Tooltip>
+					</DisabledReason>
 					<MenuContent
 						side="bottom"
 						align="start"

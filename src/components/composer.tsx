@@ -1,6 +1,5 @@
 import
 {
-	cloneElement,
 	type CSSProperties,
 	type MouseEvent as ReactMouseEvent,
 	memo,
@@ -186,7 +185,6 @@ import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option
 import {Icon} from "./ui/icon";
 import {Spinner} from "./ui/spinner";
 import {Tooltip} from "./ui/tooltip";
-import {mergeRefs, mergeTriggerProps, type TooltipTriggerProps} from "./ui/tooltip-trigger-props";
 import {startComposerKeystrokeJourney, startComposerSubmitJourneys} from "../lib/perf/field-journeys";
 import {SESSION_COMPOSER_PLACEHOLDER} from "../lib/composer-pending-gate";
 import
@@ -784,8 +782,7 @@ const EnvironmentBar = memo(function EnvironmentBar({
 
 /**
  * Upstream's send-cell face wrapper (`td`): a `display: contents` span around one face button that hands keyboard
- * focus to the prompt editor when the face stops being usable, unless `stays` says to keep it put. A Tooltip's trigger
- * props are merged into the face button's own.
+ * focus to the prompt editor when the face stops being usable, unless `stays` says to keep it put.
  */
 function SendFaceHandoff({
 	usable,
@@ -793,32 +790,21 @@ function SendFaceHandoff({
 	editorRef,
 	editorDisabled,
 	children,
-	ref: triggerRef,
-	...trigger
-}: TooltipTriggerProps &
-{
+}: {
 	usable: boolean;
 	stays?: () => boolean;
 	editorRef: React.RefObject<HTMLTextAreaElement | null>;
 	editorDisabled: boolean;
-	children: ReactElement<TooltipTriggerProps>;
+	children: ReactElement;
 })
 {
 	const ref = useRef<HTMLSpanElement>(null);
-	const ownRef = children.props.ref;
-	const faceRef = useMemo(() => mergeRefs(ownRef, triggerRef), [ownRef, triggerRef]);
 	useFaceFocusHandoff(ref, usable, (face) =>
 		stays?.() === true ? null : handoffTarget(editorRef.current, face, editorDisabled),
 	);
 	return (
 		<span ref={ref} className="contents">
-			{cloneElement(
-				children,
-				{
-					...mergeTriggerProps(children.props, trigger),
-					ref: faceRef,
-				},
-			)}
+			{children}
 		</span>
 	);
 }
@@ -1003,30 +989,29 @@ const SendSlot = memo(function SendSlot({
 						shortcut: cmdEnterKeys,
 					}
 				: undefined));
+	/* Upstream wraps each face in a flex trigger, so the tip still opens over a disabled Send. */
 	const send = (
 		<Tooltip content="Send" shortcut="enter" secondary={secondary}>
-			<SendFaceHandoff
-				usable={canSend}
-				editorRef={editorRef}
-				editorDisabled={editorDisabled}
-				aria-describedby={deliveryHint ? hintId : undefined}
-			>
-				<button
-					type="button"
-					aria-label="Send"
-					data-testid="code-prompt-send"
-					onMouseDown={keepEditorFocus}
-					onClick={(event) =>
-					{
-						if (Date.now() - stopClickAtRef.current < STOP_TAP_GUARD_MS) return;
-						onSubmit(event);
-					}}
-					disabled={!canSend}
-					className={ICON_BUTTON_CLASS}
-				>
-					<Icon name="ArrowReturn" size="auto" />
-				</button>
-			</SendFaceHandoff>
+			<div className="flex">
+				<SendFaceHandoff usable={canSend} editorRef={editorRef} editorDisabled={editorDisabled}>
+					<button
+						type="button"
+						aria-label="Send"
+						aria-describedby={deliveryHint ? hintId : undefined}
+						data-testid="code-prompt-send"
+						onMouseDown={keepEditorFocus}
+						onClick={(event) =>
+						{
+							if (Date.now() - stopClickAtRef.current < STOP_TAP_GUARD_MS) return;
+							onSubmit(event);
+						}}
+						disabled={!canSend}
+						className={ICON_BUTTON_CLASS}
+					>
+						<Icon name="ArrowReturn" size="auto" />
+					</button>
+				</SendFaceHandoff>
+			</div>
 		</Tooltip>
 	);
 	const stop = () =>
@@ -1138,35 +1123,37 @@ const SendSlot = memo(function SendSlot({
 			nested={
 				nestedStop !== undefined && (
 					<Tooltip content={nestedStop.label}>
-						<button
-							type="button"
-							aria-label={nestedStop.stopping ? nestedStop.stoppingLabel : nestedStop.label}
-							data-testid="code-prompt-stop-nested"
-							onMouseDown={keepEditorFocus}
-							onClick={() =>
-							{
-								if (nestedStop.stopping || Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS)
-									return;
-								nestedStop.onStop();
-							}}
-							className={`relative ${ICON_BUTTON_CLASS}`}
-							{...(nestedStop.stopping
-								?
-									{
-										"aria-busy": "true",
-										"aria-disabled": "true",
-									}
-								: {})}
-						>
-							<span className={nestedStop.stopping ? "opacity-0" : undefined}>
-								<Icon name="StopFilled" />
-							</span>
-							{nestedStop.stopping && (
-								<span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-									<Spinner size="sm" tone="current" />
+						<div className="flex">
+							<button
+								type="button"
+								aria-label={nestedStop.stopping ? nestedStop.stoppingLabel : nestedStop.label}
+								data-testid="code-prompt-stop-nested"
+								onMouseDown={keepEditorFocus}
+								onClick={() =>
+								{
+									if (nestedStop.stopping || Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS)
+										return;
+									nestedStop.onStop();
+								}}
+								className={`relative ${ICON_BUTTON_CLASS}`}
+								{...(nestedStop.stopping
+									?
+										{
+											"aria-busy": "true",
+											"aria-disabled": "true",
+										}
+									: {})}
+							>
+								<span className={nestedStop.stopping ? "opacity-0" : undefined}>
+									<Icon name="StopFilled" />
 								</span>
-							)}
-						</button>
+								{nestedStop.stopping && (
+									<span aria-hidden="true" className="absolute inset-0 grid place-items-center">
+										<Spinner size="sm" tone="current" />
+									</span>
+								)}
+							</button>
+						</div>
 					</Tooltip>
 				)
 			}
@@ -1180,25 +1167,27 @@ const SendSlot = memo(function SendSlot({
 								shortcut: "escape",
 							})}
 				>
-					<SendFaceHandoff
-						key="own"
-						usable={stopShown}
-						stays={stopStays}
-						editorRef={editorRef}
-						editorDisabled={editorDisabled}
-					>
-						<button
-							type="button"
-							aria-label="Stop"
-							aria-keyshortcuts={isStreaming ? undefined : "Escape"}
-							data-testid="code-prompt-stop"
-							onMouseDown={keepEditorFocus}
-							onClick={isStreaming ? cancel : stop}
-							className={ICON_BUTTON_CLASS}
+					<div className="flex">
+						<SendFaceHandoff
+							key="own"
+							usable={stopShown}
+							stays={stopStays}
+							editorRef={editorRef}
+							editorDisabled={editorDisabled}
 						>
-							<Icon name="StopFilled" />
-						</button>
-					</SendFaceHandoff>
+							<button
+								type="button"
+								aria-label="Stop"
+								aria-keyshortcuts={isStreaming ? undefined : "Escape"}
+								data-testid="code-prompt-stop"
+								onMouseDown={keepEditorFocus}
+								onClick={isStreaming ? cancel : stop}
+								className={ICON_BUTTON_CLASS}
+							>
+								<Icon name="StopFilled" />
+							</button>
+						</SendFaceHandoff>
+					</div>
 				</Tooltip>
 			}
 			send={send}

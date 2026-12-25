@@ -30,7 +30,7 @@ const KNOB_CLASS =
 	xxs: `block size-[calc(var(--cds-switch-h)-4px)] ${KNOB_TAIL} data-[checked]:translate-x-[calc(var(--cds-switch-h)*0.8)] rtl:data-[checked]:-translate-x-[calc(var(--cds-switch-h)*0.8)]`,
 } as const;
 
-/** The button also takes a Tooltip's trigger props, so a `triggerIsChild` Tooltip anchors on the switch itself. */
+/** The button also takes a Tooltip's trigger props, so a Tooltip anchors on the switch itself. */
 export interface SwitchProps extends TooltipTriggerProps<HTMLButtonElement>
 {
 	id?: string | undefined;

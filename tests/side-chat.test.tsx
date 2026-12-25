@@ -28,6 +28,7 @@ import
 	setSideChatDraft,
 	setSideChatMode,
 } from "../src/lib/side-chat-store";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -240,6 +241,27 @@ describe("SideChat", () =>
 		});
 		expect(aside().hasAttribute("data-open")).toBe(true);
 		expect(screen.getByText("Sees 12 messages from main chat · read-only")).toBeTruthy();
+		// The empty question's Send is disabled and lets the pointer through to upstream's flex trigger around it.
+		const send = screen.getByRole(
+			"button",
+			{
+				name: "Send",
+			},
+		);
+		const trigger = send.closest("[data-base-ui-tooltip-trigger]")!;
+		expect(
+			{
+				disabled: send.hasAttribute("disabled"),
+				trigger: `${trigger.tagName}.${trigger.className}`,
+				tooltip: openTooltip(trigger).firstChild?.textContent,
+			},
+		).toStrictEqual(
+			{
+				disabled: true,
+				trigger: "DIV.flex",
+				tooltip: "Send",
+			},
+		);
 
 		fireEvent.click(
 			screen.getByRole(

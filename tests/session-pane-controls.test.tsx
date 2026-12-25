@@ -44,6 +44,7 @@ import
 	untileTab,
 } from "../src/lib/side-panel-tabs";
 import {installLocalStorage} from "./fake-storage";
+import {hoverTooltip} from "./helpers/tooltip-hover";
 
 class FakeObserver
 {
@@ -875,6 +876,16 @@ function addButton(): HTMLElement | undefined
 	return screen.queryAllByRole("button").find((button) => button.getAttribute("aria-haspopup") === "menu");
 }
 
+/** The tip over the disabled-reason wrapper around the + button, which takes the pointer the disabled button lets through. */
+function addReason(): string | null
+{
+	const wrapper = addButton()?.closest("[data-cds-disabled-reason-wrapper]");
+	if (wrapper === null || wrapper === undefined) return null;
+	const reason = hoverTooltip(wrapper)?.textContent ?? null;
+	fireEvent.pointerLeave(wrapper);
+	return reason;
+}
+
 function announced(): string
 {
 	return document.getElementById("live-announcer")?.textContent ?? "";
@@ -1179,6 +1190,7 @@ describe("SessionPaneControls", () =>
 			tabs: stripTabs(),
 			add: addButton()?.getAttribute("aria-label") ?? null,
 			addDisabled: addButton()?.hasAttribute("disabled") ?? null,
+			addReason: addReason(),
 			body: screen.queryByText("terminal pane body") !== null,
 		};
 		// A reload restores the panel with its tabs, as upstream's `sidePanelBySession` does.
@@ -1262,8 +1274,9 @@ describe("SessionPaneControls", () =>
 						["links", false],
 						["terminal", true],
 					],
-					add: "Every view is open",
+					add: "New tab",
 					addDisabled: true,
+					addReason: "Every view is open",
 					body: true,
 				},
 				reloaded:

@@ -38,7 +38,7 @@ export function FailedTitlesMark({titles}: {titles: readonly (string | null)[]})
 
 	return (
 		<span ref={ref} data-names-failed className="flex">
-			<Tooltip content={label} delay={ROW_MARK_TOOLTIP_DELAY_MS} forceOpen={focusVisible} triggerIsChild>
+			<Tooltip content={label} delay={ROW_MARK_TOOLTIP_DELAY_MS} forceOpen={focusVisible}>
 				<span role="img" aria-label={label} className={`${STATE_ICON_CLASS} size-6`}>
 					<ErrorGlyph />
 				</span>

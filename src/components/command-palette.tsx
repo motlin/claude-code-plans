@@ -3499,7 +3499,7 @@ function PalettePopup({
 									</span>
 								)}
 								{!compose && (
-									<Tooltip content="Close" side="bottom" className="shrink-0">
+									<Tooltip content="Close" side="bottom">
 										<Dialog.Close
 											aria-label="Close"
 											className={`${ICON_BUTTON_BASE_CLASS} size-7 rounded-r6 text-primary hover:bg-fill-ghost-hover`}

@@ -980,7 +980,6 @@ function MoveHandle({tileId, title, host}: {tileId: TileId; title: string; host:
 		<Tooltip
 			content={preview === null ? "Move" : label}
 			side="bottom"
-			triggerIsChild
 			{...(preview === null
 				? {}
 				:

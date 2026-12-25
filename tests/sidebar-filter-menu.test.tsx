@@ -1430,10 +1430,12 @@ describe("sidebar Group and sort shared menu (held re-anchor)", () =>
 					idMatches: span.querySelector(triggerSelector)?.id === span.dataset["groupSortTrigger"],
 					scrollMarginBlock: span.style.scrollMarginBlock,
 					className: span.className,
+					triggerInSpan: span.querySelector(triggerSelector)?.parentElement === span,
 				})),
 				menus: document.querySelectorAll('[role="menu"]').length,
 				open: openTriggers(),
 				touchNone: second.className.split(" ").includes("aria-expanded:touch-none"),
+				margin: second.classList.contains("-my-1"),
 			},
 		).toStrictEqual(
 			{
@@ -1442,16 +1444,19 @@ describe("sidebar Group and sort shared menu (held re-anchor)", () =>
 						idMatches: true,
 						scrollMarginBlock: "8px",
 						className: "flex",
+						triggerInSpan: true,
 					},
 					{
 						idMatches: true,
 						scrollMarginBlock: "8px",
 						className: "flex",
+						triggerInSpan: true,
 					},
 				],
 				menus: 1,
 				open: [second],
 				touchNone: true,
+				margin: true,
 			},
 		);
 		expect(menuOutline(screen.getByRole("menu"))).toEqual([

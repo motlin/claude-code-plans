@@ -2141,6 +2141,7 @@ describe("Files pane tabs", () =>
 				folderMuted: tooltip.querySelector("[data-tooltip-detail]")?.textContent,
 				descriptions,
 				title: tab.getAttribute("title"),
+				parentRole: tab.parentElement?.getAttribute("role"),
 			},
 		).toStrictEqual(
 			{
@@ -2151,6 +2152,7 @@ describe("Files pane tabs", () =>
 					"Press Control+Shift+Left Arrow or Right Arrow to move the file",
 				],
 				title: null,
+				parentRole: "presentation",
 			},
 		);
 	});

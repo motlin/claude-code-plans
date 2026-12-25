@@ -38,15 +38,15 @@ export function GroupNewSessionButton({
 			// The list keeps one roving tab stop; ArrowRight from the group toggle reaches the header controls.
 			tabIndex={-1}
 			onClick={onClick}
-			className="relative flex size-6 shrink-0 items-center justify-center rounded-r5 text-[color:var(--sb-heading-ink,var(--color-secondary))] hover:text-primary hover:bg-[var(--sb-hover)] hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
+			className="relative -my-1 flex size-6 shrink-0 items-center justify-center rounded-r5 text-[color:var(--sb-heading-ink,var(--color-secondary))] hover:text-primary hover:bg-[var(--sb-hover)] hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
 		>
 			<Plus aria-hidden="true" className="size-4" />
 		</button>
 	);
 
-	if (target === undefined) return <span className="-my-1 flex shrink-0">{button}</span>;
+	if (target === undefined) return button;
 	return (
-		<Tooltip content={place} detail={`Added to ${groupLabel}`} stacked side="right" className="-my-1 shrink-0">
+		<Tooltip content={place} detail={`Added to ${groupLabel}`} stacked side="right">
 			{button}
 		</Tooltip>
 	);

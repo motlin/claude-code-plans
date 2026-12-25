@@ -58,7 +58,7 @@ function TippedAction({label, tip, onClick}: {label: string; tip: string; onClic
 	const tipId = useId();
 	return (
 		<>
-			<Tooltip content={tip} triggerIsChild>
+			<Tooltip content={tip}>
 				<ApprovalActionButton variant="secondary" aria-describedby={tipId} onClick={onClick}>
 					{label}
 				</ApprovalActionButton>

@@ -72,12 +72,7 @@ export function FileTabsStrip({state, dispatch, cwd, onAttachContext, onRevealIn
 							role="presentation"
 							className={`group/tab relative flex h-6 min-w-0 shrink basis-[192px] items-center ${active ? "text-primary" : "text-secondary"}`}
 						>
-							<Tooltip
-								content={name}
-								detail={folder === "" ? undefined : folder}
-								side="bottom"
-								className="min-w-0 flex-1"
-							>
+							<Tooltip content={name} detail={folder === "" ? undefined : folder} side="bottom">
 								<button
 									type="button"
 									role="tab"
