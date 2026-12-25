@@ -357,6 +357,14 @@ const VIEW_TABS: ReadonlyArray<
 	},
 ];
 
+/** Upstream c230724a2 `ia`: a tab's id is the tabs' id plus its upstream value, where Yours is "mine". */
+const TAB_ID_SUFFIXES: Record<ArtifactView, string> =
+{
+	all: "all",
+	yours: "mine",
+	shared: "shared",
+};
+
 /** Upstream's EmptyState copy per tab (bundle `Rr` for Shared, `Lr` for Yours; Lr's "New artifact" CTA is cloud-only). */
 const EMPTY_STATE_COPY: Record<
 	ArtifactView,
@@ -423,6 +431,8 @@ function ArtifactsPage()
 	const urlSort = sortFromSearch(params);
 	const sort: ArtifactSort = urlSort ?? storedSort ?? "opened";
 	const listTopRef = useRef<HTMLDivElement>(null);
+	const tabsId = useId();
+	const panelId = useId();
 	const navigate = useNavigate();
 	const [layout, setLayout] = useState<ArtifactsLayout>("grid");
 	const [searchOpen, setSearchOpen] = useState(false);
@@ -555,7 +565,13 @@ function ArtifactsPage()
 					>
 						<Tabs.List activateOnFocus={false} aria-label="Artifacts" className={CDS_TAB_LIST_CLASS}>
 							{VIEW_TABS.map((tab) => (
-								<Tabs.Tab key={tab.view} value={tab.view} className={CDS_TAB_CLASS}>
+								<Tabs.Tab
+									key={tab.view}
+									id={`${tabsId}-${TAB_ID_SUFFIXES[tab.view]}`}
+									aria-controls={panelId}
+									value={tab.view}
+									className={CDS_TAB_CLASS}
+								>
 									{tab.label}
 								</Tabs.Tab>
 							))}
@@ -635,7 +651,14 @@ function ArtifactsPage()
 				    the hero always shows here, so the listing wrapper below is always the target. */}
 				<div className={LIST_SCROLL_MARGIN_CLASS} />
 				<MakeSomethingNew />
-				<div ref={listTopRef} className={`flex flex-col ${LIST_SCROLL_MARGIN_CLASS}`}>
+				{/* Upstream cabf52553 `pe`: a plain div, since Base UI's Tabs.Panel would add a tab stop. */}
+				<div
+					ref={listTopRef}
+					id={panelId}
+					role="tabpanel"
+					aria-labelledby={`${tabsId}-${TAB_ID_SUFFIXES[view]}`}
+					className={`flex flex-col ${LIST_SCROLL_MARGIN_CLASS}`}
+				>
 					{inView.length === 0 && (artifacts.length === 0 || !searching) ? (
 						<ArtifactsEmptyState view={view} />
 					) : visible.length === 0 ? (

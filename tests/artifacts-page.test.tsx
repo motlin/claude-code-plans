@@ -2533,26 +2533,70 @@ describe("artifacts route", () =>
 		);
 	});
 
-	it("opens on the tab named by ?tab=", async () =>
+	it("opens on the tab named by ?tab=, whose tabpanel is the listing and follows a tab change", async () =>
 	{
 		await renderArtifactsPage("/artifacts?tab=shared", seedMixedGallery);
+		const tabpanelState = () =>
+		{
+			const tabs = screen.getAllByRole("tab");
+			const selected = screen.getByRole(
+				"tab",
+				{
+					selected: true,
+				},
+			);
+			const panel = screen.getByRole("tabpanel");
+			return {
+				selected: selected.textContent,
+				tabIds: tabs.map((tab) => tab.id.slice(tab.id.lastIndexOf("-"))),
+				controlsPanel: tabs.map((tab) => panel.id !== "" && tab.getAttribute("aria-controls") === panel.id),
+				labelledBySelected: panel.getAttribute("aria-labelledby") === selected.id,
+				tabIndex: panel.getAttribute("tabindex"),
+				followsHero: panel.previousElementSibling?.getAttribute("data-make-something-new"),
+				holdsEveryRow: galleryRows().every((row) => panel.contains(row)),
+			};
+		};
+		const shared =
+		{
+			selected: "Shared with you",
+			tabIds: ["-all", "-mine", "-shared"],
+			controlsPanel: [true, true, true],
+			labelledBySelected: true,
+			tabIndex: null,
+			followsHero: "true",
+			holdsEveryRow: true,
+		};
 
 		expect(
 			{
-				selected: screen.getByRole(
-					"tab",
-					{
-						selected: true,
-					},
-				).textContent,
+				...tabpanelState(),
 				rows: galleryRows().length,
 			},
 		).toStrictEqual(
 			{
-				selected: "Shared with you",
+				...shared,
 				rows: 8,
 			},
 		);
+
+		fireEvent.click(
+			screen.getByRole(
+				"tab",
+				{
+					name: "All",
+				},
+			),
+		);
+
+		await waitFor(() =>
+		{
+			expect(tabpanelState()).toStrictEqual(
+				{
+					...shared,
+					selected: "All",
+				},
+			);
+		});
 	});
 
 	it("still opens the tab named by the legacy ?view= param", async () =>
