@@ -3326,7 +3326,11 @@ export function Composer({
 		bashMode: boolean;
 		nav: HistoryNavigator;
 	} | null>(null);
-	const historyNav = historyWalk?.draftKey === draftKey && historyWalk.bashMode === bashMode ? historyWalk.nav : null;
+	// Its `fingerprint` check also drops the walk once anything else, such as an attached mention, changed the text.
+	const historyNav =
+		historyWalk?.draftKey === draftKey && historyWalk.bashMode === bashMode && historyWalk.nav.text === prompt
+			? historyWalk.nav
+			: null;
 	// The last emoticon conversion, while Backspace can still revert it; any other edit clears it.
 	const lastEmoticonRef = useRef<
 	{

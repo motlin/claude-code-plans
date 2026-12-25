@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
 import type {QueuedPrompt} from "../src/lib/composer-queue";
+import {attachContext, prefillComposer} from "../src/lib/context-attach";
 import {isJumpGatedFocus} from "../src/lib/sidebar-jump-hints";
 import type {SlashCommand} from "../src/lib/slash-commands";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
@@ -135,7 +136,7 @@ describe("Composer prompt history", () =>
 		expect(isJumpGatedFocus(textarea)).toBe(false);
 	});
 
-	it("restores the draft on Escape", () =>
+	it("restores the draft on Escape, unless the app added text to the recalled prompt", () =>
 	{
 		const textarea = renderComposer();
 		type(textarea, "my draft");
@@ -167,6 +168,44 @@ describe("Composer prompt history", () =>
 			{
 				walked: "plant tomatoes",
 				restored: "my draft",
+			},
+		);
+
+		const escapeAfter = (add: () => void) =>
+		{
+			type(textarea, "my draft");
+			fireEvent.keyDown(
+				textarea,
+				{
+					key: "ArrowUp",
+				},
+			);
+			act(add);
+			fireEvent.keyDown(
+				textarea,
+				{
+					key: "Escape",
+				},
+			);
+			return textarea.value;
+		};
+		expect(
+			{
+				mention: escapeAfter(() =>
+					attachContext(
+						"session-alice",
+						{
+							kind: "file",
+							path: "README.md",
+						},
+					),
+				),
+				prefill: escapeAfter(() => prefillComposer("session-alice", " daily")),
+			},
+		).toStrictEqual(
+			{
+				mention: "water the basil @README.md ",
+				prefill: "water the basil daily",
 			},
 		);
 	});
