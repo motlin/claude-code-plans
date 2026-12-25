@@ -1,7 +1,8 @@
 import {X} from "lucide-react";
-import type {ReactNode} from "react";
+import {type ReactNode, useId} from "react";
 
 import type {ErrorIconKind} from "../lib/api-error-category";
+import {ErrorCardHeadlineIdContext} from "./error-card-headline-context";
 import {Icon, type IconName} from "./ui/icon";
 
 const ERROR_ICON_NAMES =
@@ -40,7 +41,7 @@ interface ErrorCardShellProps
 	data?: Record<`data-${string}`, string>;
 	/** Appends upstream's " Learn more" link to the hint. */
 	learnMoreUrl?: string;
-	/** A screen-reader-only live status in the hint row, e.g. the hint a recovery press swapped in. */
+	/** A screen-reader-only live status on the card root, before the header, e.g. the hint a recovery press swapped in. */
 	status?: string;
 	/** Upstream's options row after the hint, e.g. choice buttons; an empty row is hidden. */
 	options?: ReactNode;
@@ -80,6 +81,7 @@ export function ErrorCardShell({
 	children,
 }: ErrorCardShellProps)
 {
+	const headlineId = useId();
 	return (
 		<div
 			{...data}
@@ -96,11 +98,18 @@ export function ErrorCardShell({
 					{`${headline} ${typeof hint === "string" ? hint : ""}`}
 				</span>
 			)}
+			{status !== undefined && (
+				<span role="status" aria-live="polite" className="sr-only">
+					{status}
+				</span>
+			)}
 			<div className="flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size">
 				<span className="flex h-[1lh] shrink-0 items-center">
 					<ErrorIcon icon={icon} />
 				</span>
-				<span className="min-w-0 grow text-body-medium text-primary break-words">{headline}</span>
+				<span id={headlineId} className="min-w-0 grow text-body-medium text-primary break-words">
+					{headline}
+				</span>
 				{onDismiss !== undefined && (
 					<span className="-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0">
 						<button
@@ -141,13 +150,8 @@ export function ErrorCardShell({
 					<div className="flex flex-wrap items-center gap-1 empty:hidden">{options}</div>
 				)}
 				{note !== undefined && <span className="text-footnote text-secondary empty:hidden">{note}</span>}
-				{status !== undefined && (
-					<span role="status" className="sr-only">
-						{status}
-					</span>
-				)}
 			</div>
-			{children}
+			<ErrorCardHeadlineIdContext value={headlineId}>{children}</ErrorCardHeadlineIdContext>
 		</div>
 	);
 }

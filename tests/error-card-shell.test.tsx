@@ -19,7 +19,7 @@ afterEach(cleanup);
 
 describe("ErrorCardShell", () =>
 {
-	it("draws upstream's literal card: sr-only alert, warning header with Dismiss, hint row", () =>
+	it("draws upstream's literal card: sr-only alert, sr-only status, warning header with Dismiss, hint row", () =>
 	{
 		const {container} = render(
 			<ErrorCardShell
@@ -27,13 +27,14 @@ describe("ErrorCardShell", () =>
 				hint={HINT}
 				icon="warning"
 				announce="alert"
+				status="Trying again"
 				onDismiss={() =>
 				{
 				}}
 			/>,
 		);
 		const root = container.firstElementChild;
-		const [alert, header, hintRow] = [...(root?.children ?? [])];
+		const [alert, status, header, hintRow] = [...(root?.children ?? [])];
 		const [iconSlot, headline, dismissSlot] = [...(header?.children ?? [])];
 		const icon = iconSlot?.firstElementChild;
 		const dismiss = dismissSlot?.firstElementChild;
@@ -49,6 +50,14 @@ describe("ErrorCardShell", () =>
 					role: alert?.getAttribute("role"),
 					text: alert?.textContent,
 				},
+				status:
+				{
+					tag: status?.tagName,
+					className: status?.className,
+					role: status?.getAttribute("role"),
+					live: status?.getAttribute("aria-live"),
+					text: status?.textContent,
+				},
 				header: header?.className,
 				iconSlot: iconSlot?.className,
 				icon:
@@ -61,6 +70,7 @@ describe("ErrorCardShell", () =>
 					tag: headline?.tagName,
 					className: headline?.className,
 					text: headline?.textContent,
+					hasId: headline?.id !== "",
 				},
 				dismissSlot: dismissSlot?.className,
 				dismiss:
@@ -82,13 +92,21 @@ describe("ErrorCardShell", () =>
 		).toStrictEqual(
 			{
 				root: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col py-lg vh-max-420:py-sm overflow-clip rounded-card select-text",
-				childCount: 3,
+				childCount: 4,
 				alert:
 				{
 					tag: "SPAN",
 					className: "sr-only",
 					role: "alert",
 					text: `${HEADLINE} ${HINT}`,
+				},
+				status:
+				{
+					tag: "SPAN",
+					className: "sr-only",
+					role: "status",
+					live: "polite",
+					text: "Trying again",
 				},
 				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
 				iconSlot: "flex h-[1lh] shrink-0 items-center",
@@ -103,6 +121,7 @@ describe("ErrorCardShell", () =>
 					tag: "SPAN",
 					className: "min-w-0 grow text-body-medium text-primary break-words",
 					text: HEADLINE,
+					hasId: true,
 				},
 				dismissSlot: "-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0",
 				dismiss:

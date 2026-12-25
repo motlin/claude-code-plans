@@ -201,7 +201,7 @@ describe("ApiErrorCard", () =>
 				trigger:
 				{
 					text: "View details",
-					label: "text-current-control",
+					label: "text-primary",
 					className:
 						"cds-reset group/clp inline-flex w-fit items-center gap-1.5 border-0 select-none outline-none focus-visible:outline-hidden font-sans font-control-regular transition-shadow duration-[60ms] focus-visible:shadow-focus rounded data-[disabled]:opacity-40 data-[disabled]:pointer-events-none shrink-0 whitespace-nowrap text-footnote text-secondary hover:text-primary",
 					expanded: "false",
@@ -263,7 +263,7 @@ describe("ApiErrorCard", () =>
 				box: "relative flex flex-col gap-xs rounded-card bg-alpha-1 py-sm ps-md text-footnote text-secondary min-h-[calc(var(--cds-h-control)+--spacing(2))] pe-[calc(var(--cds-h-control)+--spacing(1)+var(--cds-pad-sm))]",
 				facts:
 				{
-					className: "flex flex-col text-ink-muted break-all select-text",
+					className: "flex flex-col text-secondary break-all select-text",
 					lines: [
 						"Status: 529",
 						"Request ID: req_011CfHarGaksRjzuQwv2aEni",
@@ -1045,7 +1045,9 @@ describe("ApiErrorCard recovery actions", () =>
 		variant: string | null;
 	}[]
 	{
-		return [...(group?.querySelectorAll(":scope > button, :scope > * > button") ?? [])].map((button) => (
+		return [
+			...(group?.querySelectorAll(":scope > [role=group] > button, :scope > [role=group] > * > button") ?? []),
+		].map((button) => (
 		{
 			text: button.textContent,
 			variant: button.getAttribute("data-approval-variant"),
@@ -1074,7 +1076,7 @@ describe("ApiErrorCard recovery actions", () =>
 
 		expect(
 			{
-				hint: card?.children[1]?.textContent,
+				hint: card?.children[2]?.textContent,
 				rowClass: group?.parentElement?.className,
 				rowFirst: group?.parentElement?.firstElementChild?.textContent,
 				groupClass: group?.className,
@@ -1131,7 +1133,7 @@ describe("ApiErrorCard recovery actions", () =>
 			{
 				calls: onRetry.mock.calls,
 				group: actionGroup(card) ?? null,
-				hint: card?.children[1]?.querySelector("span:not(.sr-only)")?.textContent,
+				hint: card?.children[2]?.textContent,
 				status: card?.querySelector("[role=status].sr-only")?.textContent,
 			},
 		).toStrictEqual(
@@ -1172,7 +1174,7 @@ describe("ApiErrorCard recovery actions", () =>
 			{
 				calls: onRetry.mock.calls,
 				retry: button().isConnected,
-				hint: card?.children[1]?.querySelector("span:not(.sr-only)")?.textContent,
+				hint: card?.children[2]?.textContent,
 			},
 		).toStrictEqual(
 			{
@@ -1222,7 +1224,13 @@ describe("ApiErrorCard recovery actions", () =>
 		const group = actionGroup(card);
 		const before =
 		{
-			headline: card?.children[0]?.textContent,
+			headline: card?.children[1]?.textContent,
+			group: getByRole(
+				"group",
+				{
+					name: "Your context window is full",
+				},
+			).className,
 			rowChildren: group?.parentElement?.children.length,
 			buttons: buttons(group),
 		};
@@ -1246,6 +1254,7 @@ describe("ApiErrorCard recovery actions", () =>
 				before:
 				{
 					headline: "Your context window is full",
+					group: "contents",
 					rowChildren: 1,
 					buttons: [
 						{
@@ -1256,6 +1265,7 @@ describe("ApiErrorCard recovery actions", () =>
 				},
 				calls: [[]],
 				after: [
+					"sr-only",
 					"flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
 					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				],
@@ -1272,7 +1282,7 @@ describe("ApiErrorCard recovery actions", () =>
 			const card = container.querySelector("[data-api-error-card]");
 			const result =
 			{
-				hint: card?.children[1]?.querySelector("span:not(.sr-only)")?.textContent,
+				hint: card?.children[2]?.textContent,
 				labels: [...(actionGroup(card)?.querySelectorAll("button") ?? [])].map(
 					(button) => button.getAttribute("aria-label") ?? button.textContent,
 				),

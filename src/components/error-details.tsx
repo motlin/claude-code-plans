@@ -1,7 +1,8 @@
 import {Check, Copy} from "lucide-react";
-import {type ReactNode, useState} from "react";
+import {type ReactNode, use, useState} from "react";
 
 import {writeClipboardText} from "../lib/clipboard";
+import {ErrorCardHeadlineIdContext} from "./error-card-headline-context";
 import * as Collapsible from "./ui/collapsible";
 import {useTimedFlag} from "../hooks/use-timed-flag";
 
@@ -60,7 +61,7 @@ export function ErrorDetails({
 	details: ErrorDetailsContent | undefined;
 	/** In the card the row and panel carry the card's padding; the marker's sit flush with `pt-sm`. */
 	inCard: boolean;
-	/** Upstream's action group, pushed to the row's trailing edge. */
+	/** Upstream's action group, named by the card's headline and pushed to the row's trailing edge. */
 	actions?: ReactNode;
 	/** Upstream's send-rejected card opens its details by default; the API error cards start folded. */
 	defaultOpen?: boolean;
@@ -68,6 +69,7 @@ export function ErrorDetails({
 {
 	const {body, raw, status, errorType, errorCode, requestId, messageId} = details ?? {};
 	const [open, setOpen] = useState(defaultOpen);
+	const headlineId = use(ErrorCardHeadlineIdContext);
 	const facts =
 		status === undefined && requestId === undefined
 			? []
@@ -89,7 +91,7 @@ export function ErrorDetails({
 						caretPosition="end"
 						className="shrink-0 whitespace-nowrap text-footnote text-secondary hover:text-primary"
 					>
-						<span className="text-current-control">View details</span>
+						<span className="text-primary">View details</span>
 					</Collapsible.Trigger>
 				)}
 				{actions !== undefined && (
@@ -97,7 +99,9 @@ export function ErrorDetails({
 						data-api-error-actions=""
 						className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-sm"
 					>
-						{actions}
+						<span role="group" aria-labelledby={headlineId} className="contents">
+							{actions}
+						</span>
 					</div>
 				)}
 			</div>
@@ -109,7 +113,7 @@ export function ErrorDetails({
 								<span className="whitespace-pre-wrap break-words select-text">{body}</span>
 							)}
 							{facts.length > 0 && (
-								<div className="flex flex-col text-ink-muted break-all select-text">
+								<div className="flex flex-col text-secondary break-all select-text">
 									{facts.map((fact) => (
 										<span key={fact}>{fact}</span>
 									))}

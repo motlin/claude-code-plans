@@ -53,7 +53,7 @@ describe("SendRejectedCard", () =>
 		expect(buttonNames()).toEqual(["Dismiss", "View details", "Try again", "Copy details"]);
 	});
 
-	it("draws View details as upstream's end-caret cds fold: text-current-control label, then the CaretDownSmall caret", () =>
+	it("draws View details as upstream's end-caret cds fold: text-primary label, then the CaretDownSmall caret", () =>
 	{
 		renderCard();
 		const toggle = screen.getByRole(
@@ -83,7 +83,7 @@ describe("SendRejectedCard", () =>
 				children: [
 					{
 						tag: "SPAN",
-						className: "text-current-control",
+						className: "text-primary",
 						icon: null,
 						text: "View details",
 					},
@@ -242,14 +242,26 @@ describe("SendRejectedCard", () =>
 	it("right-aligns a wrapping actions group so Try again drops under View details on a phone", () =>
 	{
 		renderCard();
-		const actions = screen.getByRole(
-			"button",
+		const group = screen.getByRole(
+			"group",
 			{
-				name: "Try again",
+				name: "Something went wrong",
 			},
-		).parentElement;
+		);
 
-		expect(actions?.className).toEqual("ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-sm");
+		expect(
+			{
+				group: group.className,
+				buttons: [...group.children].map((child) => child.textContent),
+				actions: group.parentElement?.className,
+			},
+		).toStrictEqual(
+			{
+				group: "contents",
+				buttons: ["Try again"],
+				actions: "ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-sm",
+			},
+		);
 	});
 
 	it("gates the details panel's height animation and the caret's rotation under reduced motion", () =>
