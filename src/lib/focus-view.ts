@@ -50,6 +50,8 @@ export interface FocusTurn
 		rest: string;
 	};
 	arrivals: FocusArrival[];
+	/** The turn's last line, which the arrivals follow while nothing has folded. */
+	arrivalsAfter?: number;
 }
 
 export interface FocusTurnsOptions
@@ -681,6 +683,7 @@ function focusTurn(parts: readonly TurnDraft[], draft: TurnDraft, runningToolUse
 	});
 	// A task event with no work beside it keeps its own row, since it has no steps or time to sum up.
 	const folded = work.every(({task}) => task) ? [] : work;
+	const arrivals = arrivalsOf(parts.flatMap(({items}) => items.flatMap(({calls}) => calls)));
 	return {
 		...(span.promptIndex === undefined
 			? {}
@@ -701,13 +704,19 @@ function focusTurn(parts: readonly TurnDraft[], draft: TurnDraft, runningToolUse
 				{
 					summary: summarize(parts, folded, closing?.at, runningToolUseIds),
 				}),
-		arrivals: arrivalsOf(parts.flatMap(({items}) => items.flatMap(({calls}) => calls))),
+		arrivals,
+		...(folded.length > 0 || arrivals.length === 0
+			? {}
+			:
+				{
+					arrivalsAfter: defined(draft.items.at(-1), "a turn with arrivals has a call").index,
+				}),
 	};
 }
 
 /**
  * The fold of every turn in the lines `SessionChat` draws. A finished turn keeps its prompt and closing reply and
- * folds the work between them; a live turn folds nothing. A short update that a later reply replaced folds into that
+ * folds the work between them; a live turn folds nothing, and lists its arrivals after its last line. A short update that a later reply replaced folds into that
  * reply's turn, so the two make one work row.
  */
 export function focusTurns(

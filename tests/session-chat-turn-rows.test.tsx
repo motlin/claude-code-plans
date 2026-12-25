@@ -295,9 +295,19 @@ describe("SessionChat turn rows", () =>
 		]);
 	});
 
-	it("keeps a finished turn's prompt and reply in Focus, its work folded under one row above what it left in git", () =>
+	it("lists what a turn left in git in Focus, under a live turn's last row and then under the finished turn's one work row", () =>
 	{
 		vi.stubGlobal("innerHeight", 4000);
+		vi.stubGlobal("matchMedia", () => (
+		{
+			matches: false,
+			addEventListener: () =>
+			{
+			},
+			removeEventListener: () =>
+			{
+			},
+		}));
 		const at = (seconds: number) => new Date(Date.UTC(2030, 0, 1) + seconds * 1000).toISOString();
 		const assistant = (seconds: number, block: Record<string, unknown>) => (
 		{
@@ -436,12 +446,13 @@ describe("SessionChat turn rows", () =>
 			],
 			0,
 		);
-		const chat = (transcriptMode: TranscriptMode) => (
+		const chat = (transcriptMode: TranscriptMode, shownLines = lines, turnInProgress = false) => (
 			<SessionChat
 				sessionId="test-session"
-				lines={lines}
+				lines={shownLines}
 				toolResultMap={toolResultMap}
 				transcriptMode={transcriptMode}
+				turnInProgress={turnInProgress}
 				shouldScrollToEnd={false}
 			/>
 		);
@@ -453,7 +464,10 @@ describe("SessionChat turn rows", () =>
 				for (const hidden of shown.querySelectorAll(".sr-only, [data-message-actions]")) hidden.remove();
 				return shown.textContent.trim();
 			});
-		const {container, rerender} = render(chat("focus"));
+		const workLines = lines.slice(0, -1);
+		const {container, rerender} = render(chat("focus", workLines, true));
+		const live = rows();
+		rerender(chat("focus"));
 		const collapsed = rows();
 		const arrivals = container.querySelector("[data-focus-arrivals]");
 		const arrivalLink = screen.getByRole(
@@ -474,6 +488,7 @@ describe("SessionChat turn rows", () =>
 
 		expect(
 			{
+				live,
 				collapsed,
 				arrivalClass: arrivals?.className,
 				arrivalHref: arrivalLink.getAttribute("href"),
@@ -482,6 +497,14 @@ describe("SessionChat turn rows", () =>
 			},
 		).toStrictEqual(
 			{
+				live: [
+					"Fabricated focus question",
+					"Runningfabricated-brokenFailed",
+					"Fabricated narration",
+					"Created PR#123",
+					"Fabricated second narration",
+					"Reopened PR#124Committed a1b2c3dCreated PR #123Reopened PR #124",
+				],
 				collapsed: [
 					"Fabricated focus question",
 					"Worked for 2m 13s · 1 failedCommitted a1b2c3dCreated PR #123Reopened PR #124",

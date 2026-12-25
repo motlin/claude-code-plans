@@ -3306,6 +3306,8 @@ interface SessionListEntry
 	opensReply: boolean;
 	/** A Focus work row's folded entries, by key. In-app Find passes over their prose like any tool body. */
 	focusFold?: readonly string[];
+	/** What the turn this row ends has left in git so far, in the Focus view, while its work has no work row. */
+	focusArrivals?: readonly FocusArrival[];
 	/** A prompt waiting in the CLI's queue, which no turn has read yet. */
 	queued?: true;
 	element: React.ReactNode;
@@ -4879,7 +4881,8 @@ function buildSessionListEntries(
 
 /**
  * The Focus view's rows: each finished turn's work collapses into one row where the work began, above the reply that
- * closed it. `drawnLines` holds the line each entry stands for.
+ * closed it. A turn with nothing folded, as while it runs, lists what it left in git under its last row instead.
+ * `drawnLines` holds the line each entry stands for.
  */
 function withFocusFolds(
 	entries: readonly SessionListEntry[],
@@ -4894,6 +4897,18 @@ function withFocusFolds(
 		),
 	);
 	const turnOf = (index: number) => turnByLine.get(defined(drawnLines[index], "every entry stands for a line"));
+	const arrivalsByEntry = new Map(
+		turns.flatMap(({arrivals, arrivalsAfter}) =>
+		{
+			if (arrivalsAfter === undefined) return [];
+			const {lineIndex} = defined(lines[arrivalsAfter], "a turn's last line is in range");
+			const last = entries.findLastIndex(
+				(entry, index) =>
+					entry.queued !== true && defined(drawnLines[index], "every entry stands for a line") <= lineIndex,
+			);
+			return [[last, arrivals] as const];
+		}),
+	);
 	const foldedEntries = new Map<FocusTurn, SessionListEntry[]>();
 	for (const [index, entry] of entries.entries())
 	{
@@ -4903,7 +4918,19 @@ function withFocusFolds(
 	const rows = entries.flatMap((entry, index): SessionListEntry[] =>
 	{
 		const turn = turnOf(index);
-		if (turn === undefined) return [entry];
+		if (turn === undefined)
+		{
+			const arrivals = arrivalsByEntry.get(index);
+			return [
+				arrivals === undefined
+					? entry
+					:
+						{
+							...entry,
+							focusArrivals: arrivals,
+						},
+			];
+		}
 		const folded = defined(foldedEntries.get(turn), "a folded entry was gathered under its turn");
 		if (folded[0] !== entry) return [];
 		const key = `focus-${entry.key}`;
@@ -5149,6 +5176,13 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 						resetOn={`${entry.startRecordIndex}:${entry.endRecordIndex}`}
 					>
 						<FocusRunningRowContext.Provider value={runs}>{entry.element}</FocusRunningRowContext.Provider>
+						{entry.focusArrivals !== undefined && (
+							// Outside the element, so the row keeps its state when the first arrival lands. It takes back
+							// the turn gap the element ends with, to sit where the finished turn's list does.
+							<div className="-mt-[var(--chat-turn-gap)] flex flex-col pt-[var(--chat-item-gap)] pb-[var(--chat-turn-gap)]">
+								<FocusArrivals arrivals={entry.focusArrivals} />
+							</div>
+						)}
 					</TranscriptRowBoundary>
 				</TranscriptLastRowContext.Provider>
 			</AssistantSpanEntryContext.Provider>
