@@ -2,6 +2,7 @@ import {useSyncExternalStore} from "react";
 import {z} from "zod";
 
 import {composePrompt} from "./context-attach";
+import {offerSessionUndo} from "./session-undo";
 import {buildSideChatPrompt, sideChatBranchTitle, type SideChatMessage} from "./side-chat";
 
 /** `stopped` ended without a settled answer, by Stop or a failed request; `error` is an API error in place of an answer. */
@@ -88,6 +89,7 @@ const inFlight = new Map<
 >();
 let nextEntryId = 1;
 let nextExcerptId = 1;
+let nextCloseId = 1;
 
 function emit(): void
 {
@@ -235,10 +237,25 @@ function entryPrompt({question, excerpts = []}: SideChatEntry): string
  * Upstream's side chat is ephemeral: closing it stops any pending answer and
  * discards the thread, waiting excerpts, draft and name, so the next open starts afresh.
  * Only the mode survives. Dock/undock/popout go through `setSideChatMode`.
+ * Undo is offered unless all it could bring back is a waiting excerpt.
  */
 export function closeSideChat(sessionId: string): void
 {
-	for (const entry of getSideChat(sessionId).entries) void stopEntry(sessionId, entry.id);
+	const closed = getSideChat(sessionId);
+	if (closed.entries.length > 0 || closed.name !== undefined || closed.draft.trim() !== "")
+	{
+		offerSessionUndo(
+			{
+				kind: "close_side_chat",
+				sessionIds: [`side-chat-close:${nextCloseId++}`],
+				restore: () =>
+				{
+					restoreSideChat(sessionId, closed);
+				},
+			},
+		);
+	}
+	for (const entry of closed.entries) void stopEntry(sessionId, entry.id);
 	update(sessionId, ({name: _name, ...session}) => (
 	{
 		...session,
@@ -249,6 +266,34 @@ export function closeSideChat(sessionId: string): void
 		draft: "",
 		error: null,
 	}));
+}
+
+/** Reopens a closed side chat, ahead of whatever was started in its place; its stopped answer stays stopped. */
+function restoreSideChat(sessionId: string, closed: SideChatSession): void
+{
+	const entries = closed.entries.map(({branching: _branching, ...entry}) =>
+		entry.status === "pending" ? interrupt(entry) : entry,
+	);
+	update(sessionId, (session) =>
+	{
+		const waiting = new Set(session.excerpts.map(({text}) => text));
+		const name = session.name ?? closed.name;
+		return {
+			...session,
+			open: true,
+			covered: false,
+			focusAsked: true,
+			entries: [...entries, ...session.entries],
+			excerpts: [...closed.excerpts.filter(({text}) => !waiting.has(text)), ...session.excerpts],
+			draft: [closed.draft, session.draft].filter((draft) => draft.trim() !== "").join("\n\n"),
+			...(name === undefined
+				? {}
+				:
+					{
+						name,
+					}),
+		};
+	});
 }
 
 /** Hides the side chat in sight; a closed or covered one comes up. */
@@ -453,11 +498,7 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 	{
 		if (abort.signal.aborted)
 		{
-			updateEntry(sessionId, entryId, (entry) => (
-			{
-				...finish(entry, entry.answer === "" ? "stopped" : "done"),
-				interrupted: true,
-			}));
+			updateEntry(sessionId, entryId, interrupt);
 		}
 		else
 		{
@@ -590,6 +631,15 @@ function finish(entry: SideChatEntry, status: SideChatEntryStatus): SideChatEntr
 	return {
 		...rest,
 		status,
+	};
+}
+
+/** Settles an answer the user stopped, keeping the part that had arrived. */
+function interrupt(entry: SideChatEntry): SideChatEntry
+{
+	return {
+		...finish(entry, entry.answer === "" ? "stopped" : "done"),
+		interrupted: true,
 	};
 }
 

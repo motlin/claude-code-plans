@@ -4,7 +4,7 @@ import {isEditableTarget, isInKeystrokeSink, isInModalLayer, isMacPlatform} from
 import
 {
 	dismissSessionUndo,
-	SESSION_UNDO_WINDOW_MS,
+	SESSION_UNDO_DURATION_MS,
 	sessionUndoNotice,
 	sessionUndoTitle,
 	subscribeSessionUndo,
@@ -47,7 +47,7 @@ export function SessionUndoHost(): null
 				kind: "success",
 				message: sessionUndoTitle(notice),
 				uniqueKey: UNDO_TOAST_KEY,
-				durationMs: SESSION_UNDO_WINDOW_MS,
+				durationMs: SESSION_UNDO_DURATION_MS[notice.kind],
 				signal: controller.signal,
 				onClose: dismissSessionUndo,
 				action:

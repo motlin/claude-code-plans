@@ -21,6 +21,7 @@ import
 {
 	askSideChat,
 	branchSideChatEntry,
+	clearSideChat,
 	closeSideChat,
 	getSideChat,
 	openSideChat,
@@ -30,6 +31,7 @@ import
 	setSideChatDraft,
 	setSideChatMode,
 } from "../src/lib/side-chat-store";
+import {sessionUndoNotice, undoSessions} from "../src/lib/session-undo";
 import {getContextChips, registerComposer, removeContextChip} from "../src/lib/context-attach";
 import {openTooltip} from "./helpers/tooltip-hover";
 import {installWidthObservers} from "./helpers/width-observer";
@@ -1664,7 +1666,7 @@ describe("openSideChatWithContext", () =>
 
 describe("closeSideChat", () =>
 {
-	it("discards the thread and pending excerpts but keeps the mode, like upstream", async () =>
+	it("discards the thread and pending excerpts but keeps the mode, and Undo brings them back, like upstream", async () =>
 	{
 		vi.stubGlobal(
 			"fetch",
@@ -1676,6 +1678,7 @@ describe("closeSideChat", () =>
 		openSideChatWithContext(SESSION_ID, "x");
 		setSideChatDraft(SESSION_ID, "And what does");
 		renameSideChat(SESSION_ID, "Naming");
+		const before = getSideChat(SESSION_ID);
 
 		closeSideChat(SESSION_ID);
 
@@ -1691,9 +1694,173 @@ describe("closeSideChat", () =>
 				error: null,
 			},
 		);
+		expect(sessionUndoNotice()).toStrictEqual(
+			{
+				kind: "close_side_chat",
+				count: 1,
+			},
+		);
+
+		await undoSessions();
+		expect(getSideChat(SESSION_ID)).toStrictEqual(
+			{
+				...before,
+				focusAsked: true,
+			},
+		);
+		expect(sessionUndoNotice()).toBeNull();
 	});
 
-	it("aborts an in-flight answer", async () =>
+	it("joins every closed side chat with the one started since, oldest first", async () =>
+	{
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Promise.resolve(ndjsonResponse([textDelta("An answer.")]))),
+		);
+		const fill = async (label: string, name: string) =>
+		{
+			await askSideChat(SESSION_ID, `${label} question`);
+			openSideChatWithContext(SESSION_ID, "shared excerpt");
+			openSideChatWithContext(SESSION_ID, `${label} excerpt`);
+			setSideChatDraft(SESSION_ID, `${label} draft`);
+			renameSideChat(SESSION_ID, name);
+		};
+		await fill("first", "First");
+		closeSideChat(SESSION_ID);
+		await fill("second", "Second");
+		closeSideChat(SESSION_ID);
+		const notice = sessionUndoNotice();
+		await fill("third", "");
+
+		await undoSessions();
+
+		const {entries, excerpts, draft, name} = getSideChat(SESSION_ID);
+		expect(
+			{
+				notice,
+				questions: entries.map(({question}) => question),
+				excerpts: excerpts.map(({text}) => text),
+				draft,
+				name,
+			},
+		).toStrictEqual(
+			{
+				notice:
+				{
+					kind: "close_side_chat",
+					count: 2,
+				},
+				questions: ["first question", "second question", "third question"],
+				excerpts: ["first excerpt", "second excerpt", "shared excerpt", "third excerpt"],
+				draft: "first draft\n\nsecond draft\n\nthird draft",
+				name: "Second",
+			},
+		);
+	});
+
+	it("offers no Undo for an empty side chat, a lone excerpt, a blank draft, or /clear", async () =>
+	{
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Promise.resolve(ndjsonResponse([textDelta("An answer.")]))),
+		);
+		openSideChat(SESSION_ID);
+		closeSideChat(SESSION_ID);
+		const empty = sessionUndoNotice();
+		openSideChatWithContext(SESSION_ID, "x");
+		setSideChatDraft(SESSION_ID, "  ");
+		closeSideChat(SESSION_ID);
+		const excerptOnly = sessionUndoNotice();
+		await askSideChat(SESSION_ID, "What does load() do?");
+		clearSideChat(SESSION_ID);
+		const cleared = sessionUndoNotice();
+
+		expect([empty, excerptOnly, cleared]).toStrictEqual([null, null, null]);
+	});
+
+	it("keeps the Undo toast up until Undo, which refills and focuses the box, or Dismiss", async () =>
+	{
+		vi.useFakeTimers();
+		onTestFinished(() =>
+		{
+			vi.useRealTimers();
+		});
+		renderSideChat();
+		const prompt = () =>
+			screen.getByRole<HTMLTextAreaElement>(
+				"textbox",
+				{
+					name: "Side chat prompt",
+				},
+			);
+		const press = async (button: HTMLElement) =>
+		{
+			await act(async () =>
+			{
+				fireEvent.click(button);
+				await Promise.resolve();
+			});
+		};
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+		fireEvent.change(
+			prompt(),
+			{
+				target:
+				{
+					value: "And what does",
+				},
+			},
+		);
+
+		await press(screen.getByLabelText("Close side chat"));
+		act(() =>
+		{
+			vi.advanceTimersByTime(25_000);
+		});
+		const shown = screen.queryByText("Closed 1 side chat") !== null;
+		await press(screen.getByText("Undo"));
+		const undone =
+		{
+			open: aside().hasAttribute("data-open"),
+			draft: prompt().value,
+			focused: document.activeElement === prompt(),
+			toast: screen.queryByText("Closed 1 side chat"),
+		};
+
+		await press(screen.getByLabelText("Close side chat"));
+		await press(screen.getByLabelText("Dismiss"));
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+
+		expect(
+			{
+				shown,
+				undone,
+				draftAfterDismiss: prompt().value,
+				notice: sessionUndoNotice(),
+			},
+		).toStrictEqual(
+			{
+				shown: true,
+				undone:
+				{
+					open: true,
+					draft: "And what does",
+					focused: true,
+					toast: null,
+				},
+				draftAfterDismiss: "",
+				notice: null,
+			},
+		);
+	});
+
+	it("aborts an in-flight answer, which Undo brings back as stopped", async () =>
 	{
 		const signals: AbortSignal[] = [];
 		vi.stubGlobal(
@@ -1737,6 +1904,28 @@ describe("closeSideChat", () =>
 					draft: "",
 					error: null,
 				},
+			},
+		);
+
+		await undoSessions();
+		expect(
+			{
+				entries: getSideChat(SESSION_ID).entries,
+				requests: signals.length,
+			},
+		).toStrictEqual(
+			{
+				entries: [
+					{
+						id: expect.any(Number),
+						question: "Where is config?",
+						answer: "",
+						status: "stopped",
+						startedAt: expect.any(Number),
+						interrupted: true,
+					},
+				],
+				requests: 1,
 			},
 		);
 	});
