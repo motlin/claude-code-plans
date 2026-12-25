@@ -86,10 +86,8 @@ function dependencies(
 		}),
 		observe: (observation) => observations.push(observation),
 		reportedStates: new Map(),
-		reportGenerations: new Map(),
 		sentSequences: new Map(),
 		transientFailureLoggedAt: new Map(),
-		sleep: async () => Promise.resolve(),
 		now: () => 946_684_800_000,
 	};
 }
@@ -1436,62 +1434,19 @@ describe("transient herdr report failures", () =>
 	{
 		ok: false,
 		code: "timeout",
-		message: "herdr request timed out",
+		message: "herdr request timed out (read, after 5001 ms)",
 	} as const;
 	const epipe =
 	{
 		ok: false,
 		code: "connect-failed",
-		message: "write EPIPE",
+		message: "write EPIPE (write, after 6200 ms)",
 	} as const;
 
-	it.each([
-		["a timeout", timeout],
-		["a broken socket", epipe],
-	])("retries once after %s and stays quiet when the retry succeeds", async (_label, failure) =>
+	it("sends each report once and logs a transient failure at most once per pane per minute", async () =>
 	{
 		const observations: HerdrReportObservation[] = [];
-		const client = flakyReportClient([failure]);
-		const sleeps: number[] = [];
-		const hookDependencies =
-		{
-			...dependencies(client.request, observations),
-			sleep: async (ms: number) =>
-			{
-				sleeps.push(ms);
-				return Promise.resolve();
-			},
-		};
-
-		reportHookStateToHerdr(stop, entry(), hookDependencies);
-		await settleDetachedReport();
-
-		expect(
-			{
-				observations,
-				reports: client.reports,
-				sleeps,
-			},
-		).toStrictEqual(
-			{
-				observations: [
-					{
-						outcome: "verified",
-						method: "pane.report_agent",
-						paneId: "w100:p100",
-						message: "pane.get confirmed write",
-					},
-				],
-				reports: ["idle", "idle"],
-				sleeps: [250],
-			},
-		);
-	});
-
-	it("logs once when the retry also times out, at most once per pane per minute", async () =>
-	{
-		const observations: HerdrReportObservation[] = [];
-		const client = flakyReportClient([timeout, timeout, timeout, timeout, timeout, timeout]);
+		const client = flakyReportClient([epipe, timeout, timeout]);
 		let now = 946_684_800_000;
 		const hookDependencies =
 		{
@@ -1507,49 +1462,7 @@ describe("transient herdr report failures", () =>
 		now += 30_000;
 		reportHookStateToHerdr(stop, entry(), hookDependencies);
 		await settleDetachedReport();
-
-		const failure: HerdrReportObservation =
-		{
-			outcome: "request-error",
-			method: "pane.report_agent",
-			paneId: "w100:p100",
-			message: "timeout: herdr request timed out",
-		};
-		expect(
-			{
-				observations,
-				reports: client.reports,
-			},
-		).toStrictEqual(
-			{
-				observations: [failure, failure],
-				reports: ["idle", "idle", "working", "working", "idle", "idle"],
-			},
-		);
-	});
-
-	it("drops a timed-out report instead of retrying when a newer report for the session has queued", async () =>
-	{
-		const observations: HerdrReportObservation[] = [];
-		const client = flakyReportClient([timeout]);
-		let wake: () => void = () =>
-		{
-		};
-		const hookDependencies =
-		{
-			...dependencies(client.request, observations),
-			sleep: async () =>
-				new Promise<void>((resolve) =>
-				{
-					wake = resolve;
-				}),
-		};
-
-		reportHookStateToHerdr(prompt, entry(), hookDependencies);
-		await settleDetachedReport();
-		reportHookStateToHerdr(stop, entry(), hookDependencies);
-		await settleDetachedReport();
-		wake();
+		reportHookStateToHerdr(idlePrompt, entry(), hookDependencies);
 		await settleDetachedReport();
 
 		expect(
@@ -1561,13 +1474,26 @@ describe("transient herdr report failures", () =>
 			{
 				observations: [
 					{
+						outcome: "request-error",
+						method: "pane.report_agent",
+						paneId: "w100:p100",
+						message: "connect-failed: write EPIPE (write, after 6200 ms)",
+					},
+					{
+						outcome: "request-error",
+						method: "pane.report_agent",
+						paneId: "w100:p100",
+						message: "timeout: herdr request timed out (read, after 5001 ms)",
+					},
+					{
 						outcome: "verified",
 						method: "pane.report_agent",
 						paneId: "w100:p100",
 						message: "pane.get confirmed write",
 					},
 				],
-				reports: ["working", "idle"],
+				// The idle prompt reports the state the lost Stop did not deliver.
+				reports: ["idle", "working", "idle", "idle"],
 			},
 		);
 	});

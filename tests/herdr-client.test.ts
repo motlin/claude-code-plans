@@ -420,7 +420,7 @@ describe("herdrRequest", () =>
 		);
 	});
 
-	it("returns connect-failed when the socket is absent", async () =>
+	it("returns connect-failed and names the connect step when the socket is absent", async () =>
 	{
 		const result = await herdrRequest(
 			{
@@ -430,15 +430,19 @@ describe("herdrRequest", () =>
 			},
 		);
 		if (result.ok) throw new Error("expected the request to fail");
-		const {message, ...stableResult} = result;
 
-		expect(stableResult).toStrictEqual(
+		expect(
+			{
+				...result,
+				message: result.message.replace(/\d+ ms/, "N ms"),
+			},
+		).toStrictEqual(
 			{
 				ok: false,
 				code: "connect-failed",
+				message: `connect ENOENT ${socketPath} (connect, after N ms)`,
 			},
 		);
-		expect(typeof message).toBe("string");
 	});
 
 	it("returns bad-response for malformed JSON", async () =>
@@ -472,6 +476,51 @@ describe("herdrRequest", () =>
 			socket.once("data", () => socket.end());
 		});
 
+		const result = await herdrRequest(
+			{
+				id: "request-100",
+				method: "ping",
+				params: {},
+			},
+		);
+		if (result.ok) throw new Error("expected the request to fail");
+
+		expect(
+			{
+				...result,
+				message: result.message.replace(/\d+ ms/, "N ms"),
+			},
+		).toStrictEqual(
+			{
+				ok: false,
+				code: "closed",
+				message: "herdr closed without a response (read, after N ms)",
+			},
+		);
+	});
+
+	it("reads a response that arrived while this process stalled past the timeout", async () =>
+	{
+		await listen((socket) =>
+		{
+			socket.once("data", () =>
+			{
+				socket.end(
+					`${JSON.stringify(
+						{
+							id: "response-100",
+							result:
+							{
+								type: "ok",
+							},
+						},
+					)}\n`,
+				);
+				// The response is in the socket; hold the event loop until the client's timer is overdue.
+				Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
+			});
+		});
+
 		await expect(
 			herdrRequest(
 				{
@@ -479,17 +528,20 @@ describe("herdrRequest", () =>
 					method: "ping",
 					params: {},
 				},
+				100,
 			),
 		).resolves.toStrictEqual(
 			{
-				ok: false,
-				code: "closed",
-				message: "herdr closed without a response",
+				ok: true,
+				value:
+				{
+					type: "ok",
+				},
 			},
 		);
 	});
 
-	it("destroys the connection after a timeout", async () =>
+	it("destroys the connection after a timeout and says which step ran out and how long it took", async () =>
 	{
 		let connectionClosed: Promise<void> | undefined;
 		await listen((socket) =>
@@ -502,20 +554,26 @@ describe("herdrRequest", () =>
 			socket.resume();
 		});
 
-		await expect(
-			herdrRequest(
-				{
-					id: "request-100",
-					method: "ping",
-					params: {},
-				},
-				10,
-			),
-		).resolves.toStrictEqual(
+		const result = await herdrRequest(
+			{
+				id: "request-100",
+				method: "ping",
+				params: {},
+			},
+			50,
+		);
+		if (result.ok) throw new Error("expected the request to fail");
+
+		expect(
+			{
+				...result,
+				message: result.message.replace(/\d+ ms/, "N ms"),
+			},
+		).toStrictEqual(
 			{
 				ok: false,
 				code: "timeout",
-				message: "herdr request timed out",
+				message: "herdr request timed out (read, after N ms)",
 			},
 		);
 		await connectionClosed;

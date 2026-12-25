@@ -15,6 +15,9 @@ export type HerdrResult<T> =
 			message: string;
 	  };
 
+/** How far a request got: opening the socket, sending the request line, or waiting for the response line. */
+type RequestStep = "connect" | "write" | "read";
+
 const MAXIMUM_REQUEST_BYTES = 1024 * 1024;
 
 function failure(code: string, message: string): HerdrResult<never>
@@ -120,6 +123,9 @@ function parseResponse(line: string): HerdrResult<unknown>
  *
  * Without an explicit `socketPath`, the request goes to the server that owns
  * the qualified pane, tab or workspace id in its params (see `servers.ts`).
+ *
+ * A transport failure's message ends with the step it happened in and how long
+ * the request had taken. A time well past `timeoutMs` means this process stalled.
  */
 export async function herdrRequest(
 	request: object,
@@ -141,6 +147,8 @@ export async function herdrRequest(
 
 	return new Promise((resolve) =>
 	{
+		const startedAt = performance.now();
+		let step: RequestStep = "connect";
 		let buffer = "";
 		let settled = false;
 		let socket: Socket | undefined;
@@ -162,9 +170,19 @@ export async function herdrRequest(
 			resolve(result);
 		};
 
+		const failTransport = (code: string, message: string) =>
+		{
+			const elapsedMs = Math.round(performance.now() - startedAt);
+			finish(failure(code, `${message} (${step}, after ${elapsedMs} ms)`));
+		};
+
 		const onConnect = () =>
 		{
-			socket?.write(serializedRequest.value);
+			step = "write";
+			socket?.write(serializedRequest.value, (error) =>
+			{
+				if (!error) step = "read";
+			});
 		};
 		// setEncoding("utf8") below makes chunks strings decoded by a streaming decoder, so a
 		// multibyte character split across chunk boundaries arrives intact.
@@ -177,11 +195,11 @@ export async function herdrRequest(
 		};
 		const onError = (error: Error) =>
 		{
-			finish(failure("connect-failed", error.message));
+			failTransport("connect-failed", error.message);
 		};
 		const onClose = () =>
 		{
-			finish(failure("closed", "herdr closed without a response"));
+			failTransport("closed", "herdr closed without a response");
 		};
 
 		try
@@ -194,12 +212,17 @@ export async function herdrRequest(
 			socket.on("close", onClose);
 			timeout = setTimeout(() =>
 			{
-				finish(failure("timeout", "herdr request timed out"));
+				// After a stall of this process, overdue timers run before waiting socket data is read. Let one
+				// poll of the sockets pass first, so a response that already arrived is not taken for a timeout.
+				setImmediate(() =>
+				{
+					failTransport("timeout", "herdr request timed out");
+				});
 			}, timeoutMs);
 		}
 		catch (error)
 		{
-			finish(failure("connect-failed", errorMessage(error)));
+			failTransport("connect-failed", errorMessage(error));
 		}
 	});
 }

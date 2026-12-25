@@ -40,13 +40,10 @@ export interface HerdrHookStateDependencies
 	observe: (observation: HerdrReportObservation) => void;
 	/** The last state reported per session, in hook arrival order. */
 	reportedStates: Map<string, HerdrReportedState>;
-	/** Bumped per session for each report started, so a stale retry can see it was superseded. */
-	reportGenerations: Map<string, number>;
 	/** The newest sequence sent per pane, so a readback can see that a later write overtook it. */
 	sentSequences: Map<string, number>;
 	/** When a transient failure was last observed per pane, to log at most once a minute. */
 	transientFailureLoggedAt: Map<string, number>;
-	sleep: (ms: number) => Promise<void>;
 	now: () => number;
 }
 
@@ -62,7 +59,6 @@ const STATE_LABELS: Record<HerdrReportedState, string> =
 };
 /** herdr caps a metadata title at this many characters before storing it. */
 const TITLE_MAX_CHARACTERS = 80;
-const RETRY_DELAY_MS = 250;
 const TRANSIENT_LOG_INTERVAL_MS = 60_000;
 
 /** Build source-global sequence numbers that remain increasing across clock stalls and rewinds. */
@@ -222,20 +218,14 @@ const defaultDependencies: HerdrHookStateDependencies =
 	nextSequence: createHerdrSequence(),
 	observe: logHerdrReportObservation,
 	reportedStates: new Map(),
-	reportGenerations: new Map(),
 	sentSequences: new Map(),
 	transientFailureLoggedAt: new Map(),
-	sleep: async (ms) =>
-		new Promise((resolve) =>
-		{
-			setTimeout(resolve, ms);
-		}),
 	now: Date.now,
 };
 
 /**
- * A request that lost a race with host load rather than one herdr rejected. Each
- * herdrRequest opens a fresh connection, so retrying never reuses the dead socket.
+ * A request that broke in transport rather than one herdr rejected. herdr drops a connection whose request
+ * line is slow to arrive, so a stall of this process shows up as a broken socket as well as a timeout.
  */
 function isTransientFailure(observation: HerdrReportObservation): boolean
 {
@@ -531,56 +521,35 @@ async function sendHookState(
 	await verifyPane(paneId, "pane.report_agent", report, dependencies, requestId, sequence);
 }
 
-/**
- * Send one report, retrying once on a fresh connection after a transient failure.
- * A retry is dropped when a newer report for the session started meanwhile, and a
- * failed retry is logged at most once per pane per minute.
- */
-async function sendHookStateWithRetry(
-	event: HookEvent,
-	entry: ActiveSessionEntry | null,
+/** Pass an observation on, except a transient failure of a pane that already logged one within the last minute. */
+function observeRateLimited(
+	observation: HerdrReportObservation,
+	sessionId: string,
 	dependencies: HerdrHookStateDependencies,
-	generation: number,
-): Promise<void>
+): void
 {
-	/** Run one attempt, forwarding settled observations and returning a transient failure. */
-	const attempt = async (): Promise<HerdrReportObservation | null> =>
+	if (isTransientFailure(observation))
 	{
-		let transient: HerdrReportObservation | null = null;
-		await sendHookState(
-			event,
-			entry,
-			{
-				...dependencies,
-				observe: (observation) =>
-				{
-					if (isTransientFailure(observation)) transient = observation;
-					else dependencies.observe(observation);
-				},
-			},
-		);
-		return transient;
-	};
-
-	if ((await attempt()) === null) return;
-	await dependencies.sleep(RETRY_DELAY_MS);
-	if (dependencies.reportGenerations.get(event.session_id) !== generation) return;
-	const failure = await attempt();
-	if (failure === null) return;
-
-	const key = failure.paneId ?? event.session_id;
-	const now = dependencies.now();
-	const lastLogged = dependencies.transientFailureLoggedAt.get(key);
-	if (lastLogged !== undefined && now - lastLogged < TRANSIENT_LOG_INTERVAL_MS) return;
-	for (const [loggedKey, loggedAt] of dependencies.transientFailureLoggedAt)
-	{
-		if (now - loggedAt >= TRANSIENT_LOG_INTERVAL_MS) dependencies.transientFailureLoggedAt.delete(loggedKey);
+		const key = observation.paneId ?? sessionId;
+		const now = dependencies.now();
+		for (const [loggedKey, loggedAt] of dependencies.transientFailureLoggedAt)
+		{
+			if (now - loggedAt >= TRANSIENT_LOG_INTERVAL_MS) dependencies.transientFailureLoggedAt.delete(loggedKey);
+		}
+		if (dependencies.transientFailureLoggedAt.has(key)) return;
+		dependencies.transientFailureLoggedAt.set(key, now);
 	}
-	dependencies.transientFailureLoggedAt.set(key, now);
-	dependencies.observe(failure);
+	dependencies.observe(observation);
 }
 
-/** Start a detached state report; transport failures are observed without rejecting the hook. */
+/**
+ * Start a detached state report; transport failures are observed without rejecting the hook.
+ *
+ * Each report is sent once. The session's next hook event reports the state again, and after a lost Stop the
+ * idle-prompt notification does. Nothing follows a lost SessionEnd: a pane whose agent only ccp reported keeps
+ * its last state until another report for the pane or until it closes. A pane whose session another source owns
+ * loses nothing, because clearing authority changes only what ccp reported as the agent, never the metadata.
+ */
 export function reportHookStateToHerdr(
 	event: HookEvent,
 	entry: ActiveSessionEntry | null,
@@ -599,9 +568,18 @@ export function reportHookStateToHerdr(
 		if (!overridesReportedState(event, dependencies.reportedStates.get(event.session_id))) return;
 		dependencies.reportedStates.set(event.session_id, report.state);
 	}
-	const generation = (dependencies.reportGenerations.get(event.session_id) ?? 0) + 1;
-	dependencies.reportGenerations.set(event.session_id, generation);
-	void sendHookStateWithRetry(event, entry, dependencies, generation).catch((error: unknown) =>
+	const observe = (observation: HerdrReportObservation): void =>
+	{
+		observeRateLimited(observation, event.session_id, dependencies);
+	};
+	void sendHookState(
+		event,
+		entry,
+		{
+			...dependencies,
+			observe,
+		},
+	).catch((error: unknown) =>
 	{
 		dependencies.observe(
 			{
