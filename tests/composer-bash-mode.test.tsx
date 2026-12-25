@@ -801,6 +801,86 @@ describe("Composer bash mode with a live pane", () =>
 		);
 	});
 
+	it("takes an attached file as a mention without a toast, then refuses to run it", async () =>
+	{
+		const onShellCommand = vi.fn<(command: string) => Promise<boolean>>().mockResolvedValue(true);
+		const {textarea, handlers} = renderComposer(
+			{
+				onShellCommand,
+			},
+		);
+		const state = () => (
+		{
+			value: textarea.value,
+			bashMode: composerRoot().getAttribute("data-bash-mode"),
+			chips: screen.queryAllByTestId("composer-mention-chip").map((chip) => chip.dataset["path"]),
+			commands: [...onShellCommand.mock.calls],
+			toasts: [...handlers.toast.mock.calls],
+		});
+		pressBang(textarea);
+		fireEvent.change(
+			textarea,
+			{
+				target:
+				{
+					value: "cat",
+				},
+			},
+		);
+		act(() =>
+		{
+			attachContext(
+				"session-alice",
+				{
+					kind: "file",
+					path: "README.md",
+				},
+			);
+		});
+		const attached = state();
+		fireEvent.keyDown(
+			textarea,
+			{
+				key: "Enter",
+			},
+		);
+		await flush();
+
+		const mentioned =
+		{
+			value: "cat @README.md ",
+			bashMode: "true",
+			chips: ["README.md"],
+			commands: [],
+		};
+		expect(
+			{
+				attached,
+				afterEnter: state(),
+			},
+		).toStrictEqual(
+			{
+				attached:
+				{
+					...mentioned,
+					toasts: [],
+				},
+				afterEnter:
+				{
+					...mentioned,
+					toasts: [
+						[
+							{
+								kind: "error",
+								message: SHELL_PLAIN_TEXT_REFUSAL,
+							},
+						],
+					],
+				},
+			},
+		);
+	});
+
 	it("runs a hand-typed @ that was never accepted as a mention", async () =>
 	{
 		const onShellCommand = vi.fn<(command: string) => Promise<boolean>>().mockResolvedValue(true);

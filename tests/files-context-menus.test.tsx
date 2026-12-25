@@ -1235,7 +1235,8 @@ describe("composer attach requests", () =>
 				"alice-session",
 				{
 					kind: "file",
-					path: "src/alice.ts",
+					path: "/uploads/fake-uuid.ts",
+					name: "alice.ts",
 				},
 			);
 			attachContext(
@@ -1266,7 +1267,7 @@ describe("composer attach requests", () =>
 				name: "Attached context",
 			},
 		);
-		const chips = Array.from(strip.querySelectorAll("li")).map((chip) => chip.textContent);
+		const chips = Array.from(strip.querySelectorAll("li")).map((chip) => chip.getAttribute("data-chip-label"));
 		const sendEnabled = !screen.getByRole<HTMLButtonElement>(
 			"button",
 			{
@@ -1319,7 +1320,7 @@ describe("composer attach requests", () =>
 				prompt: "",
 				sent: [
 					[
-						"@src/alice.ts\n\n@src/agent.ts#L2-3\n```typescript\nconst bob = 2;\nconst carol = 3;\n```\n\nExplain",
+						"@/uploads/fake-uuid.ts\n\n@src/agent.ts#L2-3\n```typescript\nconst bob = 2;\nconst carol = 3;\n```\n\nExplain",
 						{},
 					],
 				],

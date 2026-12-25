@@ -503,6 +503,119 @@ describe("attachContext", () =>
 		);
 	});
 
+	it("inserts a whole file or folder as a mention, keeping uploads, excerpts and handles without insertMention as chips", () =>
+	{
+		const tiles: ContextAttachment[] = [
+			{
+				kind: "file",
+				path: "/uploads/fake-uuid.txt",
+				name: "alice.txt",
+			},
+			{
+				kind: "file",
+				path: "alice.ts",
+				range:
+				{
+					start: 1,
+					end: 2,
+				},
+			},
+			{
+				kind: "file",
+				path: "alice.ts",
+				text: "alice",
+			},
+			{
+				kind: "selection",
+				path: "alice.ts",
+				text: "alice",
+			},
+			{
+				kind: "terminal",
+				text: "bob",
+			},
+			{
+				kind: "image",
+				path: "/uploads/fake-uuid.png",
+			},
+			{
+				kind: "excerpt",
+				text: "carol",
+			},
+		];
+		const folder: ContextAttachment =
+		{
+			kind: "file",
+			path: "docs/",
+		};
+		const calls: string[] = [];
+		const plainHandle =
+		{
+			insertText: (text: string) => calls.push(`insertText ${text}`),
+			focus: () => calls.push("focus"),
+		};
+		const chips = () => getContextChips(SESSION).map(({id: _id, ...rest}) => rest);
+
+		const stop = registerComposer(
+			SESSION,
+			{
+				...plainHandle,
+				insertMention: (path) => calls.push(`insertMention ${path}`),
+			},
+		);
+		const mention =
+		{
+			delivered: attachContext(SESSION, folder),
+			calls: calls.splice(0),
+			chips: chips(),
+		};
+		const tiled =
+		{
+			delivered: tiles.map((tile) => attachContext(SESSION, tile)),
+			calls: calls.splice(0),
+			chips: chips(),
+		};
+		stop();
+		takeContextChips(SESSION);
+		const stopPlain = registerComposer(SESSION, plainHandle);
+		const withoutInsertMention =
+		{
+			delivered: attachContext(SESSION, folder),
+			calls: calls.splice(0),
+			chips: chips(),
+		};
+		stopPlain();
+
+		expect(
+			{
+				mention,
+				tiled,
+				withoutInsertMention,
+			},
+		).toStrictEqual(
+			{
+				mention:
+				{
+					delivered: true,
+					calls: ["insertMention docs/"],
+					chips: [],
+				},
+				tiled:
+				{
+					delivered: tiles.map(() => true),
+					calls: tiles.map(() => "focus"),
+					chips: tiles,
+				},
+				withoutInsertMention:
+				{
+					delivered: true,
+					calls: ["focus"],
+					chips: [folder],
+				},
+			},
+		);
+	});
+
 	it("queues chips in attach order, removes one, and empties on take", () =>
 	{
 		const focused: string[] = [];

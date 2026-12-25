@@ -12,8 +12,8 @@ import {mergeRefill} from "./send-rejection";
  * selection becomes an `@path` mention, `@path#L<a>-<b>` for lines, followed
  * by a fenced excerpt when text was selected; terminal output is fenced alone.
  * The Files, Changes and Terminal panes attach through `attachContext`, which
- * queues a removable chip in the session's composer; chips serialize ahead of
- * the prompt on send.
+ * mentions a whole file inline in the session's composer and queues a removable
+ * chip for the rest; chips serialize ahead of the prompt on send.
  */
 
 export interface LineRange
@@ -363,11 +363,16 @@ export function prefillEmptyVerdict(
 	return "write";
 }
 
-/** A mounted composer: text requests land in its prompt, attachments as chips. */
+/** A mounted composer: text requests and whole files land in its prompt, other attachments as chips. */
 export interface ComposerHandle
 {
 	insertText: (text: string) => void;
 	focus: () => void;
+	/**
+	 * Adds a whole file, or a folder ending in "/", as an inline mention at the end of the draft and focuses.
+	 * Absent where the composer has no inline mentions, so the file becomes a chip.
+	 */
+	insertMention?: (path: string) => void;
 	/** Replaces the prompt text and focuses; absent, with getText, where no send can be rejected. */
 	setText?: (text: string) => void;
 	getText?: () => string;
@@ -790,12 +795,27 @@ export function getContextChips(sessionId: string): readonly ContextChip[]
 	return chips.get(sessionId) ?? NO_CHIPS;
 }
 
+/** The path of a whole file or folder, which upstream mentions inline; undefined for an upload or an excerpt. */
+function wholeFilePath({kind, path, name, range, text, file, status}: ContextAttachment): string | undefined
+{
+	const details = [name, range, text, file, status];
+	return kind === "file" && details.every((detail) => detail === undefined) ? path : undefined;
+}
+
 /**
- * Adds a context chip to the session's composer and focuses it; false, adding
- * nothing, when no composer is mounted for the session.
+ * Adds a whole file to the session's composer as an inline mention, or anything
+ * else as a context chip, and focuses it; false, adding nothing, when no
+ * composer is mounted for the session.
  */
 export function attachContext(sessionId: string, attachment: ContextAttachment): boolean
 {
+	const path = wholeFilePath(attachment);
+	if (path !== undefined)
+	{
+		const inserts = mounted(sessionId).flatMap(({insertMention}) => insertMention ?? []);
+		for (const insertMention of inserts) insertMention(path);
+		if (inserts.length > 0) return true;
+	}
 	return addChip(sessionId, attachment) !== undefined;
 }
 

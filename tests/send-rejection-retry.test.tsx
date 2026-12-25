@@ -328,7 +328,8 @@ describe("send-rejected with attachment tiles", () =>
 				"s1",
 				{
 					kind: "file",
-					path: "alice.ts",
+					path: "/uploads/fake-uuid.ts",
+					name: "alice.ts",
 				},
 			);
 		});
@@ -380,7 +381,8 @@ describe("send-rejected with attachment tiles", () =>
 				chips: [
 					{
 						kind: "file",
-						path: "alice.ts",
+						path: "/uploads/fake-uuid.ts",
+						name: "alice.ts",
 					},
 				],
 				alert: "Something went wrong Your message didn’t send. Check the error details before sending it again.",
@@ -398,7 +400,8 @@ describe("send-rejected with attachment tiles", () =>
 				"s1",
 				{
 					kind: "file",
-					path: "alice.ts",
+					path: "/uploads/fake-uuid.ts",
+					name: "alice.ts",
 				},
 			);
 		});

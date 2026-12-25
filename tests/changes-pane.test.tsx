@@ -1589,6 +1589,7 @@ index 3333333..0000000
 
 	it("gives a tree folder row the folder menu: no Open file, VS Code, and a trailing-slash attach", async () =>
 	{
+		const mentions: string[] = [];
 		const stopComposer = registerComposer(
 			SESSION,
 			{
@@ -1597,6 +1598,10 @@ index 3333333..0000000
 				},
 				focus: () =>
 				{
+				},
+				insertMention: (path) =>
+				{
+					mentions.push(path);
 				},
 			},
 		);
@@ -1635,18 +1640,15 @@ index 3333333..0000000
 			{
 				rows,
 				openIn,
-				attached: takeContextChips(SESSION).map(({id: _id, ...chip}) => chip),
+				mentions,
+				chips: takeContextChips(SESSION),
 			},
 		).toStrictEqual(
 			{
 				rows: ["Attach as context", "Copy", "─", "Open in", "Show in Finder"],
 				openIn: ["VS Code"],
-				attached: [
-					{
-						kind: "file",
-						path: "src/",
-					},
-				],
+				mentions: ["src/"],
+				chips: [],
 			},
 		);
 	});

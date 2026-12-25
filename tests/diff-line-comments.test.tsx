@@ -1224,17 +1224,6 @@ describe("Changes pane right-click menu", () =>
 
 	it("attaches the file as a cwd-relative mention from the file menu", async () =>
 	{
-		const stop = registerComposer(
-			SESSION,
-			{
-				insertText: () =>
-				{
-				},
-				focus: () =>
-				{
-				},
-			},
-		);
 		const {container} = renderPane();
 		rightClickHeader(container);
 		fireEvent.click(
@@ -1245,14 +1234,23 @@ describe("Changes pane right-click menu", () =>
 				},
 			),
 		);
-		stop();
 
-		expect(takeContextChips(SESSION).map(({id: _id, ...chip}) => chip)).toStrictEqual([
+		expect(
 			{
-				kind: "file",
-				path: "src/greet.ts",
+				prompt: screen.getByRole<HTMLTextAreaElement>(
+					"textbox",
+					{
+						name: "Prompt",
+					},
+				).value,
+				chips: takeContextChips(SESSION),
 			},
-		]);
+		).toStrictEqual(
+			{
+				prompt: "@src/greet.ts ",
+				chips: [],
+			},
+		);
 	});
 
 	it("says to open the chat input when the file can't be attached", async () =>
@@ -1309,17 +1307,6 @@ describe("Changes pane right-click menu", () =>
 
 	it("omits Add comment off a line, keeps Copy disabled, and attaches the file (upstream c44d00c7f)", async () =>
 	{
-		const stop = registerComposer(
-			SESSION,
-			{
-				insertText: () =>
-				{
-				},
-				focus: () =>
-				{
-				},
-			},
-		);
 		const {container} = renderPane();
 		// The diff body outside any line row, as on an "N unmodified lines" expander.
 		const body = await waitFor(() =>
@@ -1350,26 +1337,27 @@ describe("Changes pane right-click menu", () =>
 				},
 			),
 		);
-		stop();
 
 		expect(
 			{
 				rows,
 				popupPrevented,
 				copyDisabled,
-				chips: takeContextChips(SESSION).map(({id: _id, ...chip}) => chip),
+				prompt: screen.getByRole<HTMLTextAreaElement>(
+					"textbox",
+					{
+						name: "Prompt",
+					},
+				).value,
+				chips: takeContextChips(SESSION),
 			},
 		).toStrictEqual(
 			{
 				rows: ["Attach as context", "─", "Copy"],
 				popupPrevented: true,
 				copyDisabled: "true",
-				chips: [
-					{
-						kind: "file",
-						path: "src/greet.ts",
-					},
-				],
+				prompt: "@src/greet.ts ",
+				chips: [],
 			},
 		);
 	});

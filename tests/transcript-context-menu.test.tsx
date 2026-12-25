@@ -1671,11 +1671,13 @@ describe("transcript file ref menus", () =>
 
 	it("attaches the prose file ref to the composer by its cwd-relative path", async () =>
 	{
+		const insertMention = vi.fn<NonNullable<ComposerHandle["insertMention"]>>();
 		const unregister = registerComposer(
 			"test-session",
 			{
 				insertText: vi.fn<ComposerHandle["insertText"]>(),
 				focus: vi.fn<ComposerHandle["focus"]>(),
+				insertMention,
 			},
 		);
 		const container = renderChat(withFileRefs("/repo"), FILE_RECORDS);
@@ -1684,12 +1686,17 @@ describe("transcript file ref menus", () =>
 		const chips = getContextChips("test-session").map(({id: _id, ...chip}) => chip);
 		unregister();
 
-		expect(chips).toStrictEqual([
+		expect(
 			{
-				kind: "file",
-				path: "src/app.ts",
+				mentions: insertMention.mock.calls,
+				chips,
 			},
-		]);
+		).toStrictEqual(
+			{
+				mentions: [["src/app.ts"]],
+				chips: [],
+			},
+		);
 	});
 
 	it("opens the file actions menu, not the tool menu, on a tool row's file path", async () =>

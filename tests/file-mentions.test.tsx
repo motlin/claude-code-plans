@@ -6,6 +6,7 @@ import {Composer} from "../src/components/composer";
 import {preloadFileTypeIcons} from "../src/components/file-type-icons-loader";
 import {ToastProvider} from "../src/components/toast";
 import type {SessionFilesResponse} from "../src/lib/api/session-files";
+import {attachContext} from "../src/lib/context-attach";
 import
 {
 	appendFileMention,
@@ -1679,6 +1680,97 @@ describe("Composer accepted @ mention chips", () =>
 			{
 				afterTyping: ["src/lib/index.ts"],
 				afterEditInside: [],
+			},
+		);
+	});
+
+	it("appends attached files and folders as chips after the draft, with no tray tile", async () =>
+	{
+		const {textarea} = setup();
+		const attach = (...paths: string[]) =>
+		{
+			act(() =>
+			{
+				for (const path of paths)
+				{
+					attachContext(
+						"session-alice",
+						{
+							kind: "file",
+							path,
+						},
+					);
+				}
+			});
+			return {
+				value: textarea.value,
+				chips: chips().map(({path, directory, title}) => (
+				{
+					path,
+					directory,
+					title,
+				})),
+				caret: [textarea.selectionStart, textarea.selectionEnd],
+				focused: document.activeElement === textarea,
+				tray: screen.queryByRole(
+					"list",
+					{
+						name: "Attached context",
+					},
+				),
+			};
+		};
+		const file = (path: string) => (
+		{
+			path,
+			directory: undefined,
+			title: path,
+		});
+		const docs =
+		{
+			path: "docs",
+			directory: "",
+			title: "docs/",
+		};
+		const attached = (value: string, expectedChips: object[]) => (
+		{
+			value,
+			chips: expectedChips,
+			caret: [value.length, value.length],
+			focused: true,
+			tray: null,
+		});
+
+		await type(textarea, "hello world");
+		textarea.setSelectionRange(2, 2);
+		fireEvent.select(textarea);
+		const first = attach("README.md");
+		const folder = attach("docs/");
+		const again = attach("README.md");
+		await acceptIndex(textarea);
+		const batch = attach("alice.ts", "bob.ts");
+
+		expect(
+			{
+				first,
+				folder,
+				again,
+				batch,
+			},
+		).toStrictEqual(
+			{
+				first: attached("hello world @README.md ", [file("README.md")]),
+				folder: attached("hello world @README.md @docs/ ", [file("README.md"), docs]),
+				again: attached("hello world @README.md @docs/ @README.md ", [
+					file("README.md"),
+					docs,
+					file("README.md"),
+				]),
+				batch: attached("open @src/lib/index.ts @alice.ts @bob.ts ", [
+					file("src/lib/index.ts"),
+					file("alice.ts"),
+					file("bob.ts"),
+				]),
 			},
 		);
 	});

@@ -70,6 +70,7 @@ import {takeQueuedDiffComments, useDiffComments} from "../lib/diff-comments";
 import {splitDroppedItems} from "../lib/drop-items";
 import
 {
+	appendFileMention,
 	fileMentionMenuPosition,
 	fileMentionTrigger,
 	insertFileMention,
@@ -1679,6 +1680,34 @@ export function Composer({
 						textareaRef.current?.focus();
 					},
 					focus: () => textareaRef.current?.focus(),
+					// Upstream's `av` takes a mention in bash mode too; Enter then refuses to run it.
+					insertMention: (path) =>
+					{
+						const before = promptRef.current;
+						const {text, start, end} = appendFileMention(before, path);
+						setMentionState((previous) => (
+						{
+							draftKey,
+							text,
+							mentions: [
+								...(previous?.draftKey === draftKey && previous.text === before
+									? previous.mentions
+									: NO_MENTIONS),
+								{
+									kind: "file",
+									relPath: path.replace(/\/$/, ""),
+									isDirectory: path.endsWith("/"),
+									start,
+									end,
+								},
+							],
+						}));
+						promptRef.current = text;
+						pendingCaretRef.current = text.length;
+						setCaret(text.length);
+						setPrompt(text);
+						textareaRef.current?.focus();
+					},
 					setText: (text) =>
 					{
 						promptRef.current = text;
