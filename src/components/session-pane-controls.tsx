@@ -608,7 +608,27 @@ function SidePanelStrip({
 	const strip = flattenStrip(panel.tabs, panel.order, pages);
 	const shownId = shownStripId(panel.active, pages);
 	const stripKey = strip.join("\0");
-	const [renaming, setRenaming] = useState<string | null>(null);
+	/** The tab being renamed, and its own width beforehand, without a stretch: the field keeps at least that much. */
+	const [renaming, setRenaming] = useState<
+	{
+		id: string;
+		width: number;
+	} | null>(null);
+	const pointerType = useRef("");
+	/** The tab a double-click would rename: the shown tab, when a press other than a touch began on it. */
+	const renamesOnDoubleClick = useRef<string | null>(null);
+	const startRename = (id: string) =>
+	{
+		const box = listRef.current?.querySelector<HTMLElement>(`[data-vtb-id="${CSS.escape(id)}"]`);
+		// The tab can close while its menu does.
+		if (box)
+			setRenaming(
+				{
+					id,
+					width: box.offsetWidth - (stretch.get(id)?.px ?? 0),
+				},
+			);
+	};
 	const paneIcon = (pane: PaneKind) =>
 	{
 		const Glyph = icons.get(pane);
@@ -634,6 +654,7 @@ function SidePanelStrip({
 					side.closeTab(pane);
 				},
 				page: null,
+				reselect: undefined,
 			};
 		}
 		const showPane = () =>
@@ -641,7 +662,7 @@ function SidePanelStrip({
 			if (panel.active !== pane) side.selectTab(pane);
 		};
 		const pinned = pageTab.pinned === true;
-		const {keep, rename} = paged;
+		const {keep, rename, reselect} = paged;
 		return {
 			label: pageTab.label,
 			icon: pageTab.icon ?? paneIcon(pane),
@@ -656,6 +677,13 @@ function SidePanelStrip({
 					{
 						paged.close(page);
 					},
+			reselect:
+				reselect === undefined
+					? undefined
+					: () =>
+						{
+							reselect(page);
+						},
 			page:
 			{
 				name: pageTab.name,
@@ -946,11 +974,11 @@ function SidePanelStrip({
 					? undefined
 					: () =>
 						{
-							setRenaming(id);
+							startRename(id);
 						},
 			pageItems: page?.menuItems ?? null,
 			stepRows: stepRows.some(({run}) => run !== undefined) ? stepRows : [],
-			renaming: page?.rename !== undefined && renaming === id,
+			renaming: page?.rename !== undefined && renaming?.id === id,
 			onOpenChange: (open) =>
 			{
 				if (open)
@@ -970,19 +998,25 @@ function SidePanelStrip({
 	};
 	// Hands focus to the strip's shown tab once the render that selected it lands (upstream `KN`'s rAF hand-off),
 	// unless leaving a page with unsaved edits opened its confirm.
-	const focusShownTab = (onlyIfUnfocused = false) =>
+	const focusShownTab = (afterFocus?: () => void) =>
 	{
 		requestAnimationFrame(() =>
 		{
 			const doc = stripRef.current?.ownerDocument;
-			if (onlyIfUnfocused && doc?.activeElement !== doc?.body) return;
 			if (doc?.querySelector("[role=alertdialog]") != null) return;
 			stripRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(
 				{
 					preventScroll: true,
 				},
 			);
+			afterFocus?.();
 		});
+	};
+	/** Enter and Escape go on to the shown tab, whichever tab was renamed, and from there into its page if that takes focus. */
+	const endRenameByKey = () =>
+	{
+		setRenaming(null);
+		focusShownTab(tabOf(shownId).reselect);
 	};
 	// Upstream's vertical tab bar keys: arrows, Home and End walk the tabs; Delete or Backspace closes the focused one.
 	// ⌃⇧←/→ moves it one place, and Enter or Space on the shown tab opens its menu. macOS sends no `contextmenu` for the
@@ -1052,23 +1086,18 @@ function SidePanelStrip({
 						const {label, icon, page, close} = tab;
 						const menu = menuOf(id);
 						const rename = page?.rename;
-						const editing = rename !== undefined && renaming === id;
+						const editing = rename !== undefined && renaming?.id === id;
 						const ownName = page?.name ?? "";
 						const hints = [
 							...(close === undefined ? [] : [hintId]),
 							...(menu.stepRows.length === 0 ? [] : [`${hintId}-move`]),
 						];
-						const endRename = () =>
-						{
-							setRenaming(null);
-							// Enter and Escape leave focus nowhere; a click elsewhere, which commits too, keeps it.
-							focusShownTab(true);
-						};
 						const selected = shownId === id;
 						// Pressing the shown tab opens its menu, so only that tab says it has one.
 						const opensMenu = selected && hasMenu(menu);
 						const tabHidden = hidden.includes(id);
 						const share = stretch.get(id);
+						const minWidth = editing ? renaming.width + (share?.px ?? 0) : share?.minWidth;
 						const tabElement = (
 							<div
 								role="tab"
@@ -1081,7 +1110,16 @@ function SidePanelStrip({
 								aria-expanded={opensMenu ? menuId === id : undefined}
 								onPointerDown={(event) =>
 								{
+									pointerType.current = event.pointerType;
 									if (!editing) drag.start(id, event);
+								}}
+								onMouseDown={(event) =>
+								{
+									// The second press of a double-click finds the tab shown by the first.
+									if (event.detail >= 2) return;
+									const renames =
+										rename !== undefined && !editing && selected && pointerType.current !== "touch";
+									renamesOnDoubleClick.current = renames ? id : null;
 								}}
 								onClick={(event) =>
 								{
@@ -1091,12 +1129,33 @@ function SidePanelStrip({
 									if (opensMenu && tapped) openTabMenu(event.currentTarget);
 									else tab.select();
 								}}
-								onDoubleClick={page?.keep}
+								onDoubleClick={() =>
+								{
+									if (renamesOnDoubleClick.current !== id || page?.preview === true)
+									{
+										page?.keep?.();
+										return;
+									}
+									// The clicks focus the terminal in the next frame, which would blur a field opened before it.
+									requestAnimationFrame(() =>
+									{
+										startRename(id);
+									});
+								}}
 								onKeyDown={(event) =>
 								{
 									onTabKeyDown(event, index, menu);
 								}}
 								className={`${TAB_CLASS} ${page?.preview === true ? "italic" : ""}`}
+								// The field also fills the room of the hidden X, past the tab's own cap.
+								style={
+									editing
+										?
+											{
+												maxWidth: "none",
+											}
+										: undefined
+								}
 							>
 								{icon !== undefined && (
 									<span data-vtb-lead="" className="flex shrink-0">
@@ -1105,14 +1164,18 @@ function SidePanelStrip({
 								)}
 								{editing ? (
 									<InlineRenameInput
+										bare
+										commitOnUnmount
 										value={ownName}
 										ariaLabel={RENAME_LABEL}
-										onCommit={(name) =>
+										onCommit={(name, settledBy) =>
 										{
 											if (name.trim() !== ownName) rename(name);
-											endRename();
+											if (settledBy === "key") endRenameByKey();
+											// Focus is already where the person put it.
+											else setRenaming(null);
 										}}
-										onCancel={endRename}
+										onCancel={endRenameByKey}
 									/>
 								) : (
 									<span data-vtb-label="true" className="min-w-0 truncate">
@@ -1130,18 +1193,20 @@ function SidePanelStrip({
 								role="presentation"
 								data-vtb-id={id}
 								data-selected={selected ? "true" : undefined}
+								data-vtb-editing={editing ? "" : undefined}
+								data-cds-rename-box={editing ? "" : undefined}
 								data-vtb-hidden={tabHidden ? "" : undefined}
 								data-vtb-fixed={isFixed(id) ? "" : undefined}
 								data-vtb-stretch={share?.px}
 								style={
-									share === undefined
+									minWidth === undefined
 										? undefined
 										:
 											{
-												minWidth: share.minWidth,
+												minWidth,
 											}
 								}
-								className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm has-[:focus-visible]:shadow-focus ${tabHidden ? "invisible" : ""}`}
+								className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm ${editing ? "" : "has-[:focus-visible]:shadow-focus"} ${tabHidden ? "invisible" : ""}`}
 							>
 								{page === null ? (
 									tabElement

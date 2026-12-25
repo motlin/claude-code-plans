@@ -1238,7 +1238,7 @@ describe("Shell tabs", () =>
 		);
 	});
 
-	it("publishes Claude and its shells to the side panel strip, which adds, renames, moves and closes them, also from behind another tab", async () =>
+	it("publishes Claude and its shells to the side panel strip, which adds, renames (as its own strip does), moves and closes them, also from behind another tab", async () =>
 	{
 		const unregister = registerPane(
 			"files",
@@ -1289,12 +1289,14 @@ describe("Shell tabs", () =>
 				},
 			);
 			pressOn(document.body, CTRL_BACKQUOTE);
-			const strip = screen.getByRole(
-				"tablist",
-				{
-					name: "Side panel tabs",
-				},
-			);
+			const sidePanelStrip = () =>
+				screen.getByRole(
+					"tablist",
+					{
+						name: "Side panel tabs",
+					},
+				);
+			let strip = sidePanelStrip();
 			const box = (id: string) =>
 			{
 				const found = strip.querySelector<HTMLElement>(`[data-vtb-id="${id}"]`);
@@ -1373,40 +1375,157 @@ describe("Shell tabs", () =>
 					},
 				);
 			};
-			const pressEnter = async (input: HTMLInputElement) =>
+			const press = async (input: HTMLInputElement, key: string, focused: string) =>
 			{
 				fireEvent.keyDown(
 					input,
 					{
-						key: "Enter",
+						key,
 					},
 				);
 				await waitFor(() =>
 				{
-					expect(document.activeElement).toBe(tab("term:shell-1"));
+					expect(focusedPanel()).toBe(focused);
 				});
 			};
-			const unnamedField = await startRename(menu);
-			const unnamedValue = unnamedField.value;
-			const closeWhileRenaming = box("term:shell-1").querySelector("button");
-			await pressEnter(unnamedField);
-			const unnamedSaves = tabSaves();
-			const field = await startRename(await openTabMenu("Shell"));
-			fireEvent.change(
-				field,
-				{
-					target:
+			const type = (input: HTMLInputElement, value: string) =>
+				fireEvent.change(
+					input,
 					{
-						value: "dev",
+						target:
+						{
+							value,
+						},
 					},
+				);
+			Object.defineProperty(
+				box("term:shell-1"),
+				"offsetWidth",
+				{
+					configurable: true,
+					value: 57,
 				},
 			);
-			await pressEnter(field);
+			const unnamedField = await startRename(menu);
+			Reflect.deleteProperty(box("term:shell-1"), "offsetWidth");
+			const unnamedValue = unnamedField.value;
+			const editing =
+			{
+				editing: box("term:shell-1").dataset["vtbEditing"],
+				renameBox: box("term:shell-1").dataset["cdsRenameBox"],
+				minWidth: box("term:shell-1").style.minWidth,
+				inputClass: unnamedField.className,
+				close: box("term:shell-1").querySelector("button"),
+			};
+			await press(unnamedField, "Enter", "Shell terminal");
+			const afterEditing =
+			{
+				editing: box("term:shell-1").dataset["vtbEditing"],
+				renameBox: box("term:shell-1").dataset["cdsRenameBox"],
+				minWidth: box("term:shell-1").style.minWidth,
+			};
+			const unnamedSaves = tabSaves();
+			const field = await startRename(await openTabMenu("Shell"));
+			type(field, "dev");
+			await press(field, "Enter", "dev terminal");
 			const namedField = await startRename(await openTabMenu("dev"));
 			const namedValue = namedField.value;
-			await pressEnter(namedField);
+			await press(namedField, "Escape", "dev terminal");
 			const namedSaves = tabSaves();
+
+			const nextFrame = async () =>
+				act(async () =>
+				{
+					await new Promise((resolve) =>
+					{
+						requestAnimationFrame(resolve);
+					});
+				});
+			const doubleClick = async (id: string, pointerType: "mouse" | "touch") =>
+			{
+				for (const detail of [1, 2])
+				{
+					fireEvent.pointerDown(
+						tab(id),
+						{
+							pointerType,
+						},
+					);
+					fireEvent.mouseDown(
+						tab(id),
+						{
+							detail,
+						},
+					);
+					fireEvent.pointerUp(tab(id));
+					fireEvent.click(
+						tab(id),
+						{
+							detail,
+						},
+					);
+				}
+				fireEvent.doubleClick(
+					tab(id),
+					{
+						detail: 2,
+					},
+				);
+				await nextFrame();
+				return focusedPanel();
+			};
+			const doubleClicked =
+			{
+				claude: await doubleClick("term:claude", "mouse"),
+				unselected: await doubleClick("term:shell-1", "mouse"),
+				touch: await doubleClick("term:shell-1", "touch"),
+				selected: await doubleClick("term:shell-1", "mouse"),
+			};
+			const renameField = () =>
+				screen.getByRole<HTMLInputElement>(
+					"textbox",
+					{
+						name: "Rename tab",
+					},
+				);
+			type(renameField(), "blurred");
+			act(() =>
+			{
+				screen
+					.getByRole(
+						"button",
+						{
+							name: "New tab",
+						},
+					)
+					.focus();
+			});
+			await nextFrame();
+			const afterBlur = [stripTabs()[1]?.[2], focusedPanel()];
+
+			// Hiding the panel removes the field without a blur.
+			await doubleClick("term:shell-1", "mouse");
+			type(renameField(), "dev");
+			const savesBeforeUnmount = tabSaves();
+			const togglePanel = () =>
+				fireEvent.click(
+					screen.getByRole(
+						"button",
+						{
+							name: "Side panel",
+						},
+					),
+				);
+			togglePanel();
+			const unmounted =
+			{
+				shown: screen.queryAllByRole("tab").length,
+				saves: tabSaves() - savesBeforeUnmount,
+			};
+			togglePanel();
+			await flush();
 			saves.mockRestore();
+			strip = sidePanelStrip();
 			fireEvent.keyDown(
 				tab("term:shell-1"),
 				{
@@ -1426,6 +1545,17 @@ describe("Shell tabs", () =>
 				),
 			);
 			const behind = stripTabs();
+			const behindField = await startRename(await openTabMenu("dev"));
+			fireEvent.keyDown(
+				behindField,
+				{
+					key: "Enter",
+				},
+			);
+			await waitFor(() =>
+			{
+				expect(document.activeElement).toBe(tab("files"));
+			});
 			fireEvent.click(
 				screen.getByRole(
 					"button",
@@ -1493,7 +1623,11 @@ describe("Shell tabs", () =>
 					unnamedSaves,
 					namedValue,
 					namedSaves,
-					closeWhileRenaming,
+					editing,
+					afterEditing,
+					doubleClicked,
+					afterBlur,
+					unmounted,
 					renamedAndMoved,
 					behind,
 					added,
@@ -1531,7 +1665,34 @@ describe("Shell tabs", () =>
 					unnamedSaves: 0,
 					namedValue: "dev",
 					namedSaves: 1,
-					closeWhileRenaming: null,
+					editing:
+					{
+						editing: "",
+						renameBox: "",
+						minWidth: "57px",
+						inputClass:
+							"w-full min-w-0 border-0 bg-transparent p-0 text-start text-body text-primary outline-none",
+						close: null,
+					},
+					afterEditing:
+					{
+						editing: undefined,
+						renameBox: undefined,
+						minWidth: "",
+					},
+					doubleClicked:
+					{
+						claude: "Claude terminal",
+						unselected: "dev terminal",
+						touch: "dev terminal",
+						selected: "Rename tab",
+					},
+					afterBlur: ["blurred", "New tab"],
+					unmounted:
+					{
+						shown: 0,
+						saves: 1,
+					},
 					renamedAndMoved: [
 						["term:claude", "false", "Claude", null],
 						["term:shell-2", "false", "Shell 2", "Close Shell 2"],

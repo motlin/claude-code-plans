@@ -27,6 +27,8 @@ export interface PublishedPages extends PanePages
 {
 	tabs: readonly PanePageTab[];
 	activate: (id: string) => void;
+	/** Moves focus from the shown tab into its page, after a rename ended by key; without it focus stays on the tab. */
+	reselect?: (id: string) => void;
 	close: (id: string) => void;
 	/**
 	 * Closes several tabs with one question at most, then shows `show`; null leaves the pane its own choice.

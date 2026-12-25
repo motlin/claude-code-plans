@@ -680,6 +680,7 @@ export function TerminalPane({
 			activeId: active,
 			showPaneTab: false,
 			activate,
+			reselect: activate,
 			close: tabActions.close,
 			closeMany: tabActions.closeMany,
 			reorder: tabActions.move,
