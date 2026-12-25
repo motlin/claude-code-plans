@@ -9,7 +9,7 @@ import {BackgroundTasksList} from "../src/components/panes/background-tasks-pane
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
 import type {BackgroundTask, BackgroundTaskGroups} from "../src/lib/background-tasks";
-import {requestBackgroundTaskFocus, setTaskRowsOpen} from "../src/lib/background-task-focus";
+import {openTaskRows, requestBackgroundTaskFocus, setTaskRowsOpen} from "../src/lib/background-task-focus";
 import {iconFontSize} from "../src/lib/icon-sizes";
 import {defaultPaneLayout} from "../src/lib/pane-layout";
 import {takePendingSubagentFocus} from "../src/lib/subagent-focus-requests";
@@ -439,7 +439,7 @@ describe("BackgroundTasksList", () =>
 		);
 	});
 
-	it("draws an agent's own tasks as a family: its row, then a toggle summing them over their nested rows", () =>
+	it("draws an agent's own tasks as a family: its row, then a toggle summing them over their nested rows, the settled ones folded away while it runs", () =>
 	{
 		const sessionId = "5e5510a0-0000-4000-8000-0000000fab3a";
 		const groups: BackgroundTaskGroups =
@@ -471,24 +471,34 @@ describe("BackgroundTasksList", () =>
 						startedAt: "2000-01-01T00:00:02.000Z",
 					},
 				),
+				task(
+					{
+						id: "bfab1build",
+						parentTaskId: "agent-1",
+						description: "Build the fabricated app",
+						status: "completed",
+						startedAt: "2000-01-01T00:00:03.000Z",
+					},
+				),
 			],
 		};
 		render(<BackgroundTasksList groups={groups} sessionId={sessionId} />);
-		const family = screen.getByRole(
-			"group",
-			{
-				name: "Review the fabricated diff",
-			},
-		);
+		const family = () =>
+			screen.getByRole(
+				"group",
+				{
+					name: "Review the fabricated diff",
+				},
+			);
 		const toggle = screen.getByRole(
 			"button",
 			{
-				name: "2 tasks · 1 failed",
+				name: "3 tasks · 1 failed",
 			},
 		);
-		const pieces = () => [...family.querySelectorAll("[data-task-piece]")].map((piece) => piece.className);
+		const pieces = () => [...family().querySelectorAll("[data-task-piece]")].map((piece) => piece.className);
 		const nestedRows = () =>
-			[...family.querySelectorAll<HTMLElement>("[data-task-id]")].map((wrapper) =>
+			[...family().querySelectorAll<HTMLElement>("[data-task-id]")].map((wrapper) =>
 			{
 				const line = wrapper.querySelector<HTMLElement>("[data-task-line]");
 				return {
@@ -512,27 +522,64 @@ describe("BackgroundTasksList", () =>
 		fireEvent.click(toggle);
 		const rows = nestedRows();
 		const openedPieces = pieces();
+		const finishedFold = () =>
+			screen.getByRole(
+				"button",
+				{
+					name: "1 finished",
+				},
+			);
+		const foldFacts = () =>
+		{
+			const fold = finishedFold();
+			return {
+				expanded: fold.getAttribute("aria-expanded"),
+				className: fold.className,
+				label: fold.firstElementChild?.className,
+				caret: caretGlyph(fold.querySelector("[data-task-caret]")),
+				line: fold.parentElement?.className,
+				step: fold.parentElement?.style.getPropertyValue("--task-step"),
+			};
+		};
+		const foldClosed = foldFacts();
+		fireEvent.click(finishedFold());
+		const openInStore = [...openTaskRows(sessionId)];
 		cleanup();
-		setTaskRowsOpen(sessionId, ["agent-1"], false);
+		render(<BackgroundTasksList groups={groups} sessionId={sessionId} />);
+		const remounted =
+		{
+			fold: foldFacts(),
+			rows: nestedRows(),
+		};
+		cleanup();
+		setTaskRowsOpen(sessionId, ["agent-1", "agent-1/finished"], false);
 		vi.stubGlobal("requestAnimationFrame", () => 0);
 		vi.stubGlobal("cancelAnimationFrame", () => undefined);
 		requestBackgroundTaskFocus(
 			sessionId,
 			{
-				taskId: "bfab1lint",
+				taskId: "bfab1build",
 				finished: true,
 			},
 		);
 		render(<BackgroundTasksList groups={groups} sessionId={sessionId} />);
 
-		const nested = (id: string) => (
+		const nested = (id: string, step: string) => (
 		{
 			id,
 			root: "flex min-w-0 flex-col",
 			line: "group/row relative flex h-9 min-w-0 items-center px-1.5 scroll-mb-24",
-			step: "1",
+			step,
 			label: "flex min-w-0 flex-1 items-center gap-1 text-start",
 		});
+		const fold =
+		{
+			className:
+				"flex h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start text-footnote text-muted-as-secondary cursor-pointer hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden active:bg-alpha-2 not-touch:group-has-[[data-task-stop]:hover]/row:bg-fill-ghost-hover",
+			label: "flex min-w-0 flex-1 items-center gap-1 text-start",
+			line: "group/row relative flex h-9 min-w-0 items-center px-1.5",
+			step: "1",
+		};
 		const familyPieces = [
 			"relative flex min-w-0 flex-col rounded-t-[10px] bg-fill-card",
 			"relative flex min-w-0 flex-col rounded-b-[10px] bg-fill-card",
@@ -542,6 +589,9 @@ describe("BackgroundTasksList", () =>
 				closed,
 				rows,
 				openedPieces,
+				foldClosed,
+				openInStore,
+				remounted,
 				focusRequestOpens: cards(),
 			},
 		).toStrictEqual(
@@ -555,12 +605,33 @@ describe("BackgroundTasksList", () =>
 					pieces: familyPieces,
 					rows: [],
 				},
-				rows: [nested("bfab1serve"), nested("bfab1lint")],
+				rows: [nested("bfab1serve", "1"), nested("bfab1lint", "1")],
 				openedPieces: familyPieces,
+				foldClosed:
+				{
+					...fold,
+					expanded: "false",
+					caret: CLOSED_CARET,
+				},
+				openInStore: [
+					["agent-1", true],
+					["agent-1/finished", true],
+				],
+				remounted:
+				{
+					fold:
+					{
+						...fold,
+						expanded: "true",
+						caret: OPEN_CARET,
+					},
+					rows: [nested("bfab1serve", "1"), nested("bfab1lint", "1"), nested("bfab1build", "2")],
+				},
 				focusRequestOpens: [
 					"Review the fabricated diff",
 					"Serve the fabricated app",
 					"Lint the fabricated app",
+					"Build the fabricated app",
 				],
 			},
 		);

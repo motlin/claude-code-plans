@@ -37,6 +37,8 @@ import
 import
 {
 	familyTasks,
+	finishedFoldKey,
+	foldChildren,
 	type TaskFamily,
 	type TaskFamilyGroups,
 	taskFamilyGroups,
@@ -74,8 +76,6 @@ const PIECE =
 const ROW = "group/row relative flex h-11 min-w-0 items-center px-1.5 scroll-mb-24";
 /** Upstream `RC.inner`: a nested task's row, no taller than its opener. */
 const NESTED_ROW = "group/row relative flex h-9 min-w-0 items-center px-1.5 scroll-mb-24";
-/** Upstream's row around a family's toggle, which grows when its counts wrap. */
-const FAMILY_TOGGLE_ROW = "group/row relative flex h-auto min-h-9 min-w-0 items-center px-1.5";
 /** Upstream's list item around each task: the first one clears the sticky heading when scrolled to. */
 const LIST_ITEM = "first:scroll-mt-7";
 /** Upstream `zC`: the opener's box, at the row's `--task-step` indent. */
@@ -86,10 +86,27 @@ const NESTED_TEXT = "text-footnote text-muted-as-secondary";
 /** Upstream `VC`: the opener's hover, focus and press paint, only when it is a button. */
 const OPENER_ACTION =
 	"cursor-pointer hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden active:bg-alpha-2 not-touch:group-has-[[data-task-stop]:hover]/row:bg-fill-ghost-hover";
-/** Upstream `zC` + `tw` + `VC`: a family's toggle, an opener that grows with its text. */
-const FAMILY_TOGGLE = `flex h-auto min-h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 py-1 text-start ${NESTED_TEXT} ${OPENER_ACTION}`;
 /** Upstream `GC` + `ew`: the title line, medium weight in the Running section. */
 const LABEL = "flex min-w-0 flex-1 items-center gap-1 text-start";
+/**
+ * Upstream's toggles inside a family, `zC` + `tw` + `VC` in a row. The family's own grows when its counts wrap; its
+ * "N finished" fold (`Cw`) stays one line.
+ */
+const FAMILY_TOGGLE =
+{
+	wrapping:
+	{
+		row: "group/row relative flex h-auto min-h-9 min-w-0 items-center px-1.5",
+		button: `flex h-auto min-h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 py-1 text-start ${NESTED_TEXT} ${OPENER_ACTION}`,
+		label: "flex min-w-0 flex-1 items-start gap-1 text-start",
+	},
+	line:
+	{
+		row: "group/row relative flex h-9 min-w-0 items-center px-1.5",
+		button: `${OPENER} ${NESTED_TEXT} ${OPENER_ACTION}`,
+		label: LABEL,
+	},
+} as const;
 /** Upstream `WC` + `nw`: the disclosure caret's box. */
 const CARET = "flex h-[1lh] w-4 shrink-0 items-center justify-center text-ink-muted";
 /** Upstream's cds Collapsible caret motion: a 60ms turn, none under reduced motion. */
@@ -347,6 +364,46 @@ function useTaskStatus(task: BackgroundTask)
 	return backgroundTaskStatus(task, now);
 }
 
+/** A caret and its text in a row of a family's piece, showing and hiding the rows after it. */
+function FamilyDisclosure({
+	layout,
+	step,
+	open,
+	onToggle,
+	children,
+}: {
+	layout: keyof typeof FAMILY_TOGGLE;
+	step: number;
+	open: boolean;
+	onToggle: () => void;
+	children: ReactNode;
+})
+{
+	const classes = FAMILY_TOGGLE[layout];
+	return (
+		<div
+			className={classes.row}
+			style={
+			{
+				"--task-step": step,
+			}}
+		>
+			<button
+				type="button"
+				data-task-opener=""
+				aria-expanded={open}
+				onClick={onToggle}
+				className={classes.button}
+			>
+				<span className={classes.label}>
+					<Caret open={open} />
+					{children}
+				</span>
+			</button>
+		</div>
+	);
+}
+
 /**
  * Upstream's family toggle: how many tasks the agent launched, how many of them run (left out while the agent itself
  * runs) and how many failed.
@@ -357,56 +414,51 @@ function FamilyToggle({family, open, onToggle}: {family: TaskFamily; open: boole
 	const running = family.children.filter((task) => task.status === "running").length;
 	const failed = family.children.filter((task) => task.status === "failed").length;
 	return (
-		<div
-			className={FAMILY_TOGGLE_ROW}
-			style={
-			{
-				"--task-step": 0,
-			}}
-		>
-			<button type="button" data-task-opener="" aria-expanded={open} onClick={onToggle} className={FAMILY_TOGGLE}>
-				<span className="flex min-w-0 flex-1 items-start gap-1 text-start">
-					<Caret open={open} />
-					<span className="min-w-0">
-						{count === 1 ? "1 task" : `${count} tasks`}
-						{family.task.status !== "running" && running > 0 && ` · ${running} running`}
-						{failed > 0 && (
-							<>
-								{" · "}
-								<span className="text-danger">{`${failed} failed`}</span>
-							</>
-						)}
-					</span>
-				</span>
-			</button>
-		</div>
+		<FamilyDisclosure layout="wrapping" step={0} open={open} onToggle={onToggle}>
+			<span className="min-w-0">
+				{count === 1 ? "1 task" : `${count} tasks`}
+				{family.task.status !== "running" && running > 0 && ` · ${running} running`}
+				{failed > 0 && (
+					<>
+						{" · "}
+						<span className="text-danger">{`${failed} failed`}</span>
+					</>
+				)}
+			</span>
+		</FamilyDisclosure>
 	);
 }
 
 /**
  * Upstream's task row `_L`: a rounded fill-card piece around a 44px row whose 36px opener holds the caret, the title
  * and the trailing status; an open row shows its detail inside the piece. A family's head never opens itself: a second
- * piece holds the toggle for its detail and its nested rows, which draw no piece of their own.
+ * piece holds the toggle for its detail and its nested rows, which draw no piece of their own. While the family runs,
+ * its finished rows sit one step further in, behind an "N finished" toggle.
  */
 function BackgroundTaskRow({
 	family,
-	nested,
+	step,
 	renderNested,
 	sessionId,
 	inRunning,
 	expanded,
 	onToggle,
+	finishedExpanded,
+	onToggleFinished,
 	stop,
 	stopping,
 }: {
 	family: TaskFamily;
-	/** Whether the row is drawn inside another task's family. */
-	nested: boolean;
-	renderNested: (task: BackgroundTask) => ReactElement;
+	/** The row's indent; past 0, it is drawn inside another task's family. */
+	step: number;
+	renderNested: (task: BackgroundTask, step: number) => ReactElement;
 	sessionId: string | undefined;
 	inRunning: boolean;
 	expanded: boolean;
 	onToggle: () => void;
+	/** Whether a live family's "N finished" fold is open. */
+	finishedExpanded: boolean;
+	onToggleFinished: () => void;
 	/** Upstream's `onStop`; null when the session can't take writes. */
 	stop: BackgroundTaskStop | null;
 	stopping: boolean;
@@ -418,7 +470,8 @@ function BackgroundTaskRow({
 	const isHead = children.length > 0;
 	const expandable = !isHead && isExpandable(task);
 	const linksTranscript = !expandable && task.kind === "agent" && sessionId !== undefined;
-	const step = nested ? 1 : 0;
+	const nested = step > 0;
+	const {shown, folded} = foldChildren(family);
 	const openerClass = `${OPENER} ${nested ? NESTED_TEXT : "text-body"}`;
 	const labelInk = `${inRunning || task.status === "running" ? "text-body-medium" : "text-body"} text-primary`;
 	const taskStatus = useTaskStatus(task);
@@ -552,7 +605,18 @@ function BackgroundTaskRow({
 				<div data-task-piece="" className={PIECE.last}>
 					<FamilyToggle family={family} open={expanded} onToggle={onToggle} />
 					{expanded && !linksTranscript && isExpandable(task) && detail}
-					{expanded && children.map(renderNested)}
+					{expanded && shown.map((child) => renderNested(child, step + 1))}
+					{expanded && folded.length > 0 && (
+						<FamilyDisclosure
+							layout="line"
+							step={step + 1}
+							open={finishedExpanded}
+							onToggle={onToggleFinished}
+						>
+							{`${folded.length} finished`}
+						</FamilyDisclosure>
+					)}
+					{expanded && finishedExpanded && folded.map((child) => renderNested(child, step + 2))}
 				</div>
 			)}
 		</div>
@@ -623,10 +687,12 @@ function TaskCards({
 		setRevealFrom(null);
 	}, [revealFrom]);
 
-	const renderTask = (family: TaskFamily, nested: boolean): ReactElement =>
+	const renderTask = (family: TaskFamily, step: number): ReactElement =>
 	{
 		const {task} = family;
 		const expanded = openRows.get(task.id) === true;
+		const foldKey = finishedFoldKey(task.id);
+		const finishedExpanded = openRows.get(foldKey) === true;
 		return (
 			<div key={task.id} data-task-id={task.id} className="contents">
 				{task.kind === "workflow" ? (
@@ -634,14 +700,14 @@ function TaskCards({
 				) : (
 					<BackgroundTaskRow
 						family={family}
-						nested={nested}
-						renderNested={(child) =>
+						step={step}
+						renderNested={(child, childStep) =>
 							renderTask(
 								{
 									task: child,
 									children: [],
 								},
-								true,
+								childStep,
 							)
 						}
 						sessionId={sessionId}
@@ -650,6 +716,11 @@ function TaskCards({
 						onToggle={() =>
 						{
 							setRowOpen(task.id, !expanded);
+						}}
+						finishedExpanded={finishedExpanded}
+						onToggleFinished={() =>
+						{
+							setRowOpen(foldKey, !finishedExpanded);
 						}}
 						stop={stop}
 						stopping={stoppingIds.has(task.id)}
@@ -665,7 +736,7 @@ function TaskCards({
 			<div role="list" className={`@container flex flex-col ${GAP_XS}`}>
 				{shown.map((family) => (
 					<div key={family.task.id} role="listitem" className={LIST_ITEM}>
-						{renderTask(family, false)}
+						{renderTask(family, 0)}
 					</div>
 				))}
 			</div>
@@ -737,8 +808,8 @@ function usePaneViewState(sessionId: string | undefined)
 }
 
 /**
- * Upstream's tasks-pane focus: a requested task (and the family it nests in, and, when finished, the
- * Finished section) opens, then after the commit, in a frame, the row scrolls
+ * Upstream's tasks-pane focus: a requested task (and the family and "N finished" fold it nests in, and, when
+ * finished, the Finished section) opens, then after the commit, in a frame, the row scrolls
  * to the top of the pane. Keyboard focus stays where it was.
  */
 function useTaskFocusRequests(
@@ -762,8 +833,14 @@ function useTaskFocusRequests(
 			if (taskId === undefined) return;
 			const {running, finished} = familiesRef.current;
 			const holdsTask = (family: TaskFamily) => familyTasks(family).some((task) => task.id === taskId);
-			const head = [...running, ...finished].find(holdsTask)?.task.id ?? taskId;
-			setTaskRowsOpen(sessionId, [head, taskId], true);
+			const family = [...running, ...finished].find(holdsTask);
+			const holders =
+				family === undefined
+					? []
+					: foldChildren(family).folded.some((task) => task.id === taskId)
+						? [family.task.id, finishedFoldKey(family.task.id)]
+						: [family.task.id];
+			setTaskRowsOpen(sessionId, [...holders, taskId], true);
 			if (finished.some(holdsTask)) setFinishedExpanded(sessionId, true);
 			setScrollTarget(
 				{

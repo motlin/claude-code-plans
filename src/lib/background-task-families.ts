@@ -38,10 +38,41 @@ function endedAt(family: TaskFamily): number | null
 	return ends.length === 0 ? null : Math.max(...ends);
 }
 
+/** Upstream `Ew`: a running or failed child comes first in its family and never folds away. */
+function leads(task: BackgroundTask): boolean
+{
+	return task.status === "running" || task.status === "failed";
+}
+
+/** The key a family's "N finished" fold keeps its open state under, among the pane's open rows. */
+export function finishedFoldKey(taskId: string): string
+{
+	return `${taskId}/finished`;
+}
+
+/** Upstream `ww`: the children a family draws directly, and those a live family folds behind "N finished". */
+export function foldChildren(family: TaskFamily):
+{
+	readonly shown: readonly BackgroundTask[];
+	readonly folded: readonly BackgroundTask[];
+}
+{
+	if (!isLive(family))
+	{
+		return {
+			shown: family.children,
+			folded: [],
+		};
+	}
+	return {
+		shown: family.children.filter(leads),
+		folded: family.children.filter((task) => !leads(task)),
+	};
+}
+
 /** Upstream `Ew` + `aw`: running and failed children by start, then the rest, newest settled first. */
 function orderChildren(children: readonly BackgroundTask[]): readonly BackgroundTask[]
 {
-	const leads = (task: BackgroundTask) => task.status === "running" || task.status === "failed";
 	return [
 		...children.filter(leads).toSorted(byTime(1, (task) => epoch(task.startedAt))),
 		...children.filter((task) => !leads(task)).toSorted(byTime(-1, (task) => epoch(task.completedAt))),
