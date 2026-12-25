@@ -1,4 +1,4 @@
-import type {CSSProperties, ReactNode} from "react";
+import {type AnimationEvent, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useState} from "react";
 
 /**
  * Upstream's cds Skeleton: a tinted block with a shimmer sweep and an sr-only
@@ -45,34 +45,80 @@ export function Skeleton({
 	);
 }
 
+/** Upstream's `cds-placeholder-reveal`: the fade-in of a held group itself, not an animation of one of its bars. */
+function isReveal(event: AnimationEvent<HTMLElement>): boolean
+{
+	return event.animationName === "placeholder-reveal" && event.target === event.currentTarget;
+}
+
 /**
  * Upstream's cds SkeletonGroup. The default is decorative (`$n`): no role or label, its children hidden from
- * assistive tech. `status` is upstream's labelled group: the group itself is the `role=status` region with an empty
- * sr-only `data-skeleton-label` span, and only its bars are hidden.
- * `hold="delayed"` fades the group in after `--placeholder-reveal-delay` (0.5s); `"none"` shows it at once.
+ * assistive tech. `status` is upstream's labelled group: the group itself is the `role=status` region, its sr-only
+ * `data-skeleton-label` span stays empty until the group shows, and only its bars are hidden.
+ * `hold="delayed"` fades the group in after `--placeholder-reveal-delay` (0.5s) and counts as shown once that fade
+ * starts; `"none"` shows it at once. `onShown` runs when the group shows, `onHidden` when a shown group unmounts.
  */
 export function SkeletonGroup({
 	hold,
 	holdReason,
 	status = false,
+	label = "Loading",
+	onShown,
+	onHidden,
 	children,
 }: {
 	hold: "delayed" | "none";
 	holdReason?: string;
 	status?: boolean;
+	label?: string;
+	onShown?: () => void;
+	onHidden?: () => void;
 	children: ReactNode;
 })
 {
+	const [revealed, setRevealed] = useState(false);
+	const [settled, setSettled] = useState(false);
+	const shown = hold === "none" || revealed;
+	const reportShown = useEffectEvent(() => onShown?.());
+	const reportHidden = useEffectEvent(() => onHidden?.());
+	useEffect(() =>
+	{
+		if (!shown) return undefined;
+		reportShown();
+		return () => reportHidden();
+	}, [shown]);
 	return (
 		<div
 			data-cds="SkeletonGroup"
 			data-motion="wave"
 			data-hold={hold}
 			data-hold-reason={holdReason}
+			data-shown={shown ? "" : undefined}
+			data-settled={settled ? "" : undefined}
 			role={status ? "status" : undefined}
 			aria-hidden={status ? undefined : "true"}
+			style={
+				settled
+					?
+						{
+							["--cds-skel-settled" as string]: "100000ms",
+						}
+					: undefined
+			}
+			onAnimationStart={(event) =>
+			{
+				if (isReveal(event)) setRevealed(true);
+			}}
+			onAnimationEnd={(event) =>
+			{
+				if (isReveal(event)) setSettled(true);
+			}}
 		>
-			{status ? <span className="sr-only" data-skeleton-label="true" /> : null}
+			{status ? (
+				<span className="sr-only" data-skeleton-label="true">
+					{shown ? label : ""}
+				</span>
+			) : null}
 			<div aria-hidden="true" className="contents">
 				{children}
 			</div>

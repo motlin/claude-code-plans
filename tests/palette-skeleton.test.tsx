@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
 import {cleanup, fireEvent, render} from "@testing-library/react";
+import type {ComponentProps} from "react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {PaletteEmptyViewSkeleton} from "../src/components/palette-skeleton";
+import {Skeleton, SkeletonGroup} from "../src/components/ui/skeleton";
 
 afterEach(() =>
 {
@@ -10,13 +12,13 @@ afterEach(() =>
 });
 
 /**
- * jsdom has no AnimationEvent, so React listens for the prefixed `webkitAnimationStart` and fireEvent drops
+ * jsdom has no AnimationEvent, so React listens for the prefixed `webkitAnimation*` events and fireEvent drops
  * `animationName`; build the event by hand.
  */
-function animationStart(target: Element, animationName: string)
+function fireAnimation(type: "webkitAnimationStart" | "webkitAnimationEnd", target: Element, animationName: string)
 {
 	const event = new Event(
-		"webkitAnimationStart",
+		type,
 		{
 			bubbles: true,
 		},
@@ -29,6 +31,16 @@ function animationStart(target: Element, animationName: string)
 		},
 	);
 	fireEvent(target, event);
+}
+
+function animationStart(target: Element, animationName: string)
+{
+	fireAnimation("webkitAnimationStart", target, animationName);
+}
+
+function animationEnd(target: Element, animationName: string)
+{
+	fireAnimation("webkitAnimationEnd", target, animationName);
 }
 
 /** A wrapper child as `title:<width>`, `row:<width>` or `gap`. */
@@ -187,6 +199,154 @@ describe("PaletteEmptyViewSkeleton", () =>
 				wrapper: "true:contents",
 				children: CHILDREN,
 				bars: BARS,
+			},
+		);
+	});
+});
+
+describe("SkeletonGroup", () =>
+{
+	function renderGroup(props: Omit<ComponentProps<typeof SkeletonGroup>, "children" | "onShown" | "onHidden">)
+	{
+		const calls: string[] = [];
+		const {container, unmount} = render(
+			<SkeletonGroup {...props} onShown={() => calls.push("shown")} onHidden={() => calls.push("hidden")}>
+				<Skeleton decorative className="h-4" />
+			</SkeletonGroup>,
+		);
+		const group = container.firstElementChild as HTMLElement;
+		const state = () => (
+		{
+			role: group.getAttribute("role"),
+			ariaHidden: group.getAttribute("aria-hidden"),
+			label: group.querySelector("[data-skeleton-label]")?.textContent ?? null,
+			shown: group.getAttribute("data-shown"),
+			settled: group.getAttribute("data-settled"),
+			style: group.style.cssText,
+			calls: [...calls],
+		});
+		return {
+			group,
+			state,
+			calls,
+			unmount,
+		};
+	}
+
+	it("labels and marks a delayed status group as its reveal starts, settles it at the end and reports both ends of its life", () =>
+	{
+		const {group, state, calls, unmount} = renderGroup(
+			{
+				hold: "delayed",
+				status: true,
+			},
+		);
+		const held = state();
+		// A bar's own animation, or another animation on the group, is not the reveal.
+		const bar = group.querySelector("[data-cds='Skeleton']")!;
+		animationStart(bar, "placeholder-reveal");
+		animationEnd(bar, "placeholder-reveal");
+		animationStart(group, "skeleton-breathe");
+		animationEnd(group, "skeleton-breathe");
+		const unrelated = state();
+		animationStart(group, "placeholder-reveal");
+		const shown = state();
+		animationEnd(group, "placeholder-reveal");
+		const settled = state();
+		unmount();
+
+		const base =
+		{
+			role: "status",
+			ariaHidden: null,
+			label: "",
+			shown: null,
+			settled: null,
+			style: "",
+			calls: [],
+		};
+		const revealed =
+		{
+			...base,
+			label: "Loading",
+			shown: "",
+			calls: ["shown"],
+		};
+		expect(
+			{
+				held,
+				unrelated,
+				shown,
+				settled,
+				calls,
+			},
+		).toStrictEqual(
+			{
+				held: base,
+				unrelated: base,
+				shown: revealed,
+				settled:
+				{
+					...revealed,
+					settled: "",
+					style: "--cds-skel-settled: 100000ms;",
+				},
+				calls: ["shown", "hidden"],
+			},
+		);
+	});
+
+	it("shows an unheld group on first render, under its own label or as decoration, and never reports a group hidden before its reveal", () =>
+	{
+		const status = renderGroup(
+			{
+				hold: "none",
+				status: true,
+				label: "Loading files",
+			},
+		);
+		const decorative = renderGroup(
+			{
+				hold: "none",
+			},
+		);
+		const held = renderGroup(
+			{
+				hold: "delayed",
+			},
+		);
+		held.unmount();
+
+		const shown =
+		{
+			shown: "",
+			settled: null,
+			style: "",
+			calls: ["shown"],
+		};
+		expect(
+			{
+				status: status.state(),
+				decorative: decorative.state(),
+				heldCalls: held.calls,
+			},
+		).toStrictEqual(
+			{
+				status:
+				{
+					...shown,
+					role: "status",
+					ariaHidden: null,
+					label: "Loading files",
+				},
+				decorative:
+				{
+					...shown,
+					role: null,
+					ariaHidden: "true",
+					label: null,
+				},
+				heldCalls: [],
 			},
 		);
 	});
