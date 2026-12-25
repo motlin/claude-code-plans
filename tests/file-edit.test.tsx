@@ -6,8 +6,18 @@ import {join} from "node:path";
 
 import {EditorView} from "@codemirror/view";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import
+{
+	createBrowserHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import type {ReactElement} from "react";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 import {FileView} from "../src/components/files/file-view";
 import {requestFilesFocus} from "../src/components/panes/files-filter-focus";
@@ -21,8 +31,16 @@ import {ToastProvider} from "../src/components/toast";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "../src/components/ui/cds-button-disabled";
 import {decodeFilePath} from "../src/lib/api/file";
 import {SettingsResponse} from "../src/lib/api/settings";
-import {EMPTY_EDIT_GUARD, editGuardReducer, editableMarkdownTarget, mtimeEtag} from "../src/lib/file-edit";
+import
+{
+	EMPTY_EDIT_GUARD,
+	editGuardReducer,
+	editableMarkdownTarget,
+	leavesSessionPage,
+	mtimeEtag,
+} from "../src/lib/file-edit";
 import {writeClipboardText} from "../src/lib/clipboard";
+import {requestFileOpen} from "../src/lib/file-open-requests";
 import {keepEditingFocus} from "../src/lib/keep-editing-focus";
 import type {FileTabsState} from "../src/lib/file-tabs";
 import type {SessionFiles} from "../src/lib/session-files";
@@ -429,6 +447,83 @@ describe("editGuardReducer", () =>
 					pending: null,
 				},
 				same: EMPTY_EDIT_GUARD,
+			},
+		);
+	});
+});
+
+describe("leavesSessionPage", () =>
+{
+	it("asks only for a push or a step back that takes the panes of the session off the page", () =>
+	{
+		const page = (routeId: string, id?: string, search: object = {}) => (
+		{
+			routeId,
+			params:
+				id === undefined
+					? {}
+					:
+						{
+							id,
+						},
+			search,
+		});
+		const resolveSessionId = (routeId: string) =>
+			routeId === "session_alias" ? "s1" : routeId.startsWith("session_") ? null : routeId;
+		const session = (id: string, search?: object) => page("/session/$id", id, search);
+		const actions = (next: ReturnType<typeof page>, current = session("s1")) =>
+			(["PUSH", "BACK", "REPLACE", "FORWARD", "GO"] as const).filter((action) =>
+				leavesSessionPage(
+					{
+						action,
+						current,
+						next,
+						sessionId: "s1",
+						resolveSessionId,
+					},
+				),
+			);
+		expect(
+			{
+				otherSession: actions(session("s2")),
+				home: actions(page("/")),
+				subagents: actions(page("/session/$id_/subagents", "s1")),
+				source: actions(page("/session/$id_/source/$uuid", "s1")),
+				terminalView: actions(
+					session(
+						"s1",
+						{
+							view: "terminal",
+						},
+					),
+				),
+				unresolvedAlias: actions(session("session_unknown")),
+				terminalPane: actions(
+					session(
+						"s1",
+						{
+							pane: "terminal",
+						},
+					),
+				),
+				resolvedAlias: actions(session("session_alias")),
+				sameUnresolvedId: actions(session("session_unknown"), session("session_unknown")),
+				fromAnotherSession: actions(page("/"), session("s2")),
+				fromAnotherPage: actions(session("s2"), page("/")),
+			},
+		).toStrictEqual(
+			{
+				otherSession: ["PUSH", "BACK"],
+				home: ["PUSH", "BACK"],
+				subagents: ["PUSH", "BACK"],
+				source: ["PUSH", "BACK"],
+				terminalView: ["PUSH", "BACK"],
+				unresolvedAlias: ["PUSH", "BACK"],
+				terminalPane: [],
+				resolvedAlias: [],
+				sameUnresolvedId: [],
+				fromAnotherSession: [],
+				fromAnotherPage: [],
 			},
 		);
 	});
@@ -2279,7 +2374,11 @@ describe("Files pane editing", () =>
 	});
 
 	/** `pagesApi` stands in for the side panel's strip, which takes the file tabs out of the pane. */
-	async function openPane(pagesApi: PanePagesApi | null = null): Promise<HTMLElement>
+	async function openPane(
+		pagesApi: PanePagesApi | null = null,
+		sessionId?: string,
+		inRouter: (page: ReactElement) => ReactElement = (page) => page,
+	): Promise<HTMLElement>
 	{
 		unregister = registerPane(
 			"files",
@@ -2288,7 +2387,17 @@ describe("Files pane editing", () =>
 				header: "custom",
 				render: (chrome) => (
 					<PanePagesContext value={pagesApi}>
-						<FilesPaneView chrome={chrome} sessionFiles={SESSION_FILES} unscannedRecordCount={0} />
+						<FilesPaneView
+							chrome={chrome}
+							sessionFiles={SESSION_FILES}
+							unscannedRecordCount={0}
+							{...(sessionId === undefined
+								? {}
+								:
+									{
+										sessionId,
+									})}
+						/>
 					</PanePagesContext>
 				),
 			},
@@ -2308,18 +2417,22 @@ describe("Files pane editing", () =>
 			<QueryClientProvider client={queryClient}>
 				<SettingsProvider>
 					<ToastProvider>
-						<TileHost
-							sessionId="file-edit"
-							onExpandWithoutPane={() =>
-							{
-							}}
-						>
-							<FilesPaneShortcut />
-						</TileHost>
+						{inRouter(
+							<TileHost
+								sessionId="file-edit"
+								onExpandWithoutPane={() =>
+								{
+								}}
+							>
+								<FilesPaneShortcut />
+							</TileHost>,
+						)}
 					</ToastProvider>
 				</SettingsProvider>
 			</QueryClientProvider>,
 		);
+		// A router draws its first page after it loads.
+		await flush();
 		act(() =>
 		{
 			document.body.dispatchEvent(
@@ -2813,6 +2926,137 @@ describe("Files pane editing", () =>
 					paneOpen: false,
 					dialog: null,
 				},
+			},
+		);
+	});
+
+	it("asks before another session's page replaces a pane with unsaved edits; Discard goes there", async () =>
+	{
+		window.history.replaceState(null, "", "/session/file-edit");
+		const history = createBrowserHistory();
+		onTestFinished(() =>
+		{
+			history.destroy();
+			window.history.replaceState(null, "", "/");
+		});
+		await openPane(null, "file-edit", (page) =>
+		{
+			const rootRoute = createRootRoute(
+				{
+					component: Outlet,
+				},
+			);
+			const sessionRoute = createRoute(
+				{
+					getParentRoute: () => rootRoute,
+					path: "/session/$id",
+					component: function SessionRoute()
+					{
+						return sessionRoute.useParams().id === "file-edit" ? page : <div>Another session</div>;
+					},
+				},
+			);
+			return (
+				<RouterProvider
+					router={
+						createRouter(
+							{
+								routeTree: rootRoute.addChildren([sessionRoute]),
+								history,
+							},
+						) as never
+					}
+				/>
+			);
+		});
+		act(() =>
+		{
+			requestFileOpen(
+				"file-edit",
+				{
+					path: PLAN_PATH,
+				},
+			);
+		});
+		const editor = await startEditing();
+		editor.focus();
+		const go = async () =>
+		{
+			act(() =>
+			{
+				history.push("/session/s2");
+			});
+			await flush();
+		};
+		const answer = async (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+			await flush();
+		};
+		const state = () => (
+		{
+			path: history.location.pathname,
+			dialogs: screen.queryAllByRole("alertdialog").map((dialog) => dialog.textContent),
+			text: editor.isConnected ? editor.value : null,
+		});
+		fireEvent.change(
+			editor,
+			{
+				target:
+				{
+					value: "unsaved",
+				},
+			},
+		);
+		await flush();
+		await go();
+		const asked = state();
+		await answer("Keep editing");
+		const kept =
+		{
+			...state(),
+			editorFocused: document.activeElement === editor,
+		};
+		await go();
+		await answer("Discard");
+		expect(
+			{
+				asked,
+				kept,
+				discarded: state(),
+				puts,
+			},
+		).toStrictEqual(
+			{
+				asked:
+				{
+					path: "/session/file-edit",
+					dialogs: [
+						"Discard unsaved changes?Your edits to alpha-plan.md have not been saved. Leaving this session discards them.Keep editingDiscard",
+					],
+					text: "unsaved",
+				},
+				kept:
+				{
+					path: "/session/file-edit",
+					dialogs: [],
+					text: "unsaved",
+					editorFocused: true,
+				},
+				discarded:
+				{
+					path: "/session/s2",
+					dialogs: [],
+					text: null,
+				},
+				puts: [],
 			},
 		);
 	});

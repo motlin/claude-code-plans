@@ -67,7 +67,8 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	onCancel,
 }: {
 	open: boolean;
-	onOpenChange: (open: boolean) => void;
+	/** `details` tell how the dialog closed, except after a confirm. */
+	onOpenChange: (open: boolean, details?: AlertDialog.Root.ChangeEventDetails) => void;
 	title: ReactNode;
 	body?: ReactNode;
 	/** Block content below the body, such as a list of affected items. */

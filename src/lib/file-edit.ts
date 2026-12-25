@@ -214,3 +214,57 @@ export function editGuardReducer(
 			return assertNever(event);
 	}
 }
+
+/** The part of a matched route that tells which page it shows. */
+interface PageMatch
+{
+	routeId: string;
+	params: object;
+	search: object;
+}
+
+/** The session id in the URL of a page that shows the session's panes; its other pages and terminal view don't. */
+function sessionPageRouteId({routeId, params, search}: PageMatch): string | null
+{
+	if (routeId !== "/session/$id" || ("view" in search && search.view === "terminal")) return null;
+	return "id" in params && typeof params.id === "string" ? params.id : null;
+}
+
+/**
+ * Whether `page`, the one the router is on, is still the session's own while its panes are mounted. The URL may
+ * already show another session as they unmount. An alias that no longer resolves is the one they were opened under.
+ */
+export function staysOnSessionPage(
+	page: PageMatch,
+	sessionId: string,
+	resolveSessionId: (routeId: string) => string | null,
+): boolean
+{
+	const routeId = sessionPageRouteId(page);
+	return routeId !== null && (resolveSessionId(routeId) ?? sessionId) === sessionId;
+}
+
+/**
+ * Whether a navigation unmounts the session's panes and must ask about unsaved edits first (upstream c9b26d7c4 `V`):
+ * only a push or a step back does. Upstream compares session ids alone, but local pages under the same id replace the
+ * panes too.
+ */
+export function leavesSessionPage({
+	action,
+	current,
+	next,
+	sessionId,
+	resolveSessionId,
+}: {
+	action: "PUSH" | "REPLACE" | "FORWARD" | "BACK" | "GO";
+	current: PageMatch;
+	next: PageMatch;
+	sessionId: string;
+	resolveSessionId: (routeId: string) => string | null;
+}): boolean
+{
+	if (action !== "PUSH" && action !== "BACK") return false;
+	if (!staysOnSessionPage(current, sessionId, resolveSessionId)) return false;
+	const nextId = sessionPageRouteId(next);
+	return nextId === null || (nextId !== sessionPageRouteId(current) && resolveSessionId(nextId) !== sessionId);
+}

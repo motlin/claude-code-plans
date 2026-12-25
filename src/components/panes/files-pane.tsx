@@ -53,6 +53,7 @@ import {FILE_TAB_SIZES, normalizeFileTabSize} from "../../lib/file-preview";
 import {CoachMark} from "../coach-mark";
 import {useCoachMarkSeen} from "../../hooks/use-coach-mark-seen";
 import {ConfirmDialog} from "../confirm-dialog";
+import {LeaveSessionGuard} from "../leave-session-guard";
 import {FileTypeIconSetContext, useActiveFileTypeIconSet} from "../file-type-icon-set-context";
 import type {ContentMatchOpenOptions} from "../files/content-search-results";
 import {FileView} from "../files/file-view";
@@ -585,9 +586,11 @@ interface HeldIntent
 
 /**
  * Wraps the tab dispatch with the unsaved-changes guard: an action that would
- * leave or close the tab being edited waits on "Discard unsaved changes?", as does any close of the pane.
+ * leave or close the tab being edited waits on "Discard unsaved changes?", as does any close of the pane
+ * and any navigation away from the session.
  */
 function useEditGuard(
+	sessionId: string | undefined,
 	tabs: FileTabsState,
 	dispatchTabs: (action: FileTabsAction) => void,
 	viewerRef: RefObject<HTMLElement | null>,
@@ -735,11 +738,32 @@ function useEditGuard(
 			}}
 		/>
 	);
+	const leaveGuard = sessionId !== undefined && guard.dirtyPath !== null && (
+		<LeaveSessionGuard
+			sessionId={sessionId}
+			name={dirtyName}
+			suppressed={guard.pending !== null}
+			viewerRef={viewerRef}
+			onDiscard={() =>
+			{
+				apply(
+					{
+						type: "discard",
+					},
+				);
+			}}
+		/>
+	);
 	return {
 		dispatch,
 		reportDirty,
 		guard,
-		dialog,
+		dialog: (
+			<>
+				{dialog}
+				{leaveGuard}
+			</>
+		),
 	};
 }
 
@@ -991,7 +1015,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		openEmptyTab,
 		closeEmptyTab,
 	} = useFileTabs(sessionId);
-	const editGuard = useEditGuard(fileTabs, dispatchTabs, viewerRef);
+	const editGuard = useEditGuard(sessionId, fileTabs, dispatchTabs, viewerRef);
 	const dispatchFileTabs = editGuard.dispatch;
 	const openPath = fileTabs.active;
 	const dirty = openPath !== null && editGuard.guard.dirtyPath === openPath;
