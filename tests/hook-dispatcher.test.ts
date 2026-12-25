@@ -4939,6 +4939,7 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 		it("each hook that ends the turn sends one session:updated, with the final state", async () =>
 		{
 			const sentByEnding: Record<string, unknown[]> = {};
+			const questionsByEnding: Record<string, unknown[]> = {};
 			async function sentAfterPrompt(ending: string, eventsAfterPrompt: Array<Record<string, unknown>>)
 			{
 				clearAllNotifications();
@@ -4982,6 +4983,17 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 							asks: session.pendingPermissionAsks?.length ?? 0,
 						};
 					});
+				questionsByEnding[ending] = timeline
+					.filter((b) => b.type === DOMAIN_EVENTS.SESSION_PENDING_QUESTION_CHANGED)
+					.map(
+						(b) =>
+							(
+								b.data["pendingQuestion"] as
+								{
+									toolUseId: string;
+								} | null
+							)?.toolUseId ?? null,
+					);
 			}
 			const permissionRequest =
 			{
@@ -4998,13 +5010,15 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 					hook_event_name: "Stop",
 				},
 			]);
+			const askQuestion =
+			{
+				hook_event_name: "PreToolUse",
+				tool_name: "AskUserQuestion",
+				tool_input: questionInput,
+				tool_use_id: "toolu_610",
+			};
 			await sentAfterPrompt("stop-with-question", [
-				{
-					hook_event_name: "PreToolUse",
-					tool_name: "AskUserQuestion",
-					tool_input: questionInput,
-					tool_use_id: "toolu_610",
-				},
+				askQuestion,
 				{
 					hook_event_name: "Stop",
 				},
@@ -5017,6 +5031,13 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 			]);
 			await sentAfterPrompt("stop-failure-with-ask", [
 				permissionRequest,
+				{
+					hook_event_name: "StopFailure",
+					error: "rate_limit",
+				},
+			]);
+			await sentAfterPrompt("stop-failure-with-question", [
+				askQuestion,
 				{
 					hook_event_name: "StopFailure",
 					error: "rate_limit",
@@ -5067,8 +5088,20 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 					"stop-with-question": [working, waiting, idleUnseen],
 					"stop-failure": [working, idle],
 					"stop-failure-with-ask": [working, workingWithAsk, idle],
+					"stop-failure-with-question": [working, waiting, idle],
 					"manual-compact": [working, idle],
 					"auto-compact": [working],
+				},
+			);
+			expect(questionsByEnding).toStrictEqual(
+				{
+					"stop-with-ask": [],
+					"stop-with-question": ["toolu_610", null],
+					"stop-failure": [],
+					"stop-failure-with-ask": [],
+					"stop-failure-with-question": ["toolu_610", null],
+					"manual-compact": [],
+					"auto-compact": [],
 				},
 			);
 			clearAllNotifications();

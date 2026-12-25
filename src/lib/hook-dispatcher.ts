@@ -255,6 +255,7 @@ function resolvesPendingQuestion(event: HookEvent): boolean
 				sameToolCall(event, getPendingQuestion(event.session_id)?.toolUseId)
 			);
 		case "Stop":
+		case "StopFailure":
 		case "SessionEnd":
 		case "SessionStart":
 		case "UserPromptSubmit":
