@@ -3,10 +3,55 @@ import type {ReviewBundle} from "../api/reviews";
 import type {RoutineKind} from "../routines";
 
 // Bump for an indexed-data change that leaves the DDL alone; DDL edits change
-// INDEX_SCHEMA_FINGERPRINT in connection.ts and rebuild by themselves. A database
-// at any other version or fingerprint is wiped (user-state tables included) and
-// rebuilt; there are no migrations.
+// INDEX_SCHEMA_FINGERPRINT in connection.ts and rebuild by themselves. In a
+// database at any other version or fingerprint the "rebuilt" INDEX_DB_TABLES are
+// dropped and reindexed; there are no migrations.
 export const SCHEMA_VERSION = "1";
+
+/**
+ * Where each index.db table's rows come from. "rebuilt" rows are reindexed from
+ * files, so a schema change drops them. "user-state" rows exist only here, so a
+ * schema change keeps them unless that table's own definition changed.
+ */
+export const INDEX_DB_TABLES: Readonly<Record<string, "rebuilt" | "user-state">> =
+{
+	artifact_events: "rebuilt",
+	artifacts: "rebuilt",
+	docs_content: "rebuilt",
+	docs_fts: "rebuilt",
+	file_content: "rebuilt",
+	file_content_fts: "rebuilt",
+	indexed_files: "rebuilt",
+	memories: "rebuilt",
+	message_content: "rebuilt",
+	message_content_fts: "rebuilt",
+	// Schema stamps, finished-reindex flags and transcript bridge ids: all describe the rebuilt rows.
+	metadata: "rebuilt",
+	plan_sessions: "rebuilt",
+	plans: "rebuilt",
+	projects: "rebuilt",
+	routines: "rebuilt",
+	session_mcp_tools: "rebuilt",
+	session_messages: "rebuilt",
+	session_resource_scans: "rebuilt",
+	sessions: "rebuilt",
+	sessions_fts: "rebuilt",
+	sessions_search: "rebuilt",
+	subagents: "rebuilt",
+	tasks: "rebuilt",
+	usage_daily: "rebuilt",
+
+	archived_sessions: "user-state",
+	detached_sessions: "user-state",
+	herdr_terminal_view_states: "user-state",
+	home_dismissals: "user-state",
+	// Counts and sample bodies of live hook posts, which no file records.
+	hook_schema_drift: "user-state",
+	permission_mode_acks: "user-state",
+	reviews: "user-state",
+	session_view_states: "user-state",
+	unarchived_sessions: "user-state",
+};
 
 export const metadata = sqliteTable(
 	"metadata",

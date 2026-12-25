@@ -5,7 +5,8 @@ import {fileURLToPath} from "node:url";
 import Database from "better-sqlite3";
 import {eq, sql} from "drizzle-orm";
 import {afterEach, describe, expect, it} from "vite-plus/test";
-import {INDEX_SCHEMA_FINGERPRINT, openAppDb} from "../src/lib/db/connection";
+import {z} from "zod";
+import {INDEX_SCHEMA_FINGERPRINT, openAppDb, openTestDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 
 describe("openAppDb", () =>
@@ -155,104 +156,199 @@ describe("openAppDb", () =>
 		);
 	});
 
-	it.each(["38", "37", "2", "0"])(
-		"wipes a database at schema version %s, durable tables included, and recreates it at version 1",
-		(staleVersion) =>
-		{
-			const cacheDir = mkdtempSync(join(tmpdir(), "open-app-db-test-"));
-			tempDirs.push(cacheDir);
-			const original = openAppDb(
-				{
-					cacheDir,
-				},
-			);
-			original.index
-				.insert(schema.projects)
-				.values(
-					{
-						id: "project-test-100",
-						name: "Alice fixture project",
-						updatedAt: 1_000,
-					},
-				)
-				.run();
-			original.index
-				.insert(schema.sessionViewStates)
-				.values(
-					{
-						sessionId: "session-test-100",
-						lastViewedMessageIndex: 10,
-						reviewTargetMessageIndex: 20,
-						updatedAt: 2_000,
-					},
-				)
-				.run();
-			original.index
-				.insert(schema.archivedSessions)
-				.values(
-					{
-						sessionId: "session-test-100",
-						archivedAt: 3_000,
-					},
-				)
-				.run();
-			original.index
-				.insert(schema.homeDismissals)
-				.values(
-					{
-						sessionId: "session-test-100",
-						dismissedAt: 4_000,
-					},
-				)
-				.run();
-			original.close();
-			const sqlite = new Database(join(cacheDir, "index.db"));
-			sqlite.exec("CREATE TABLE starred_sessions (session_id TEXT PRIMARY KEY, starred_at INTEGER NOT NULL)");
-			sqlite.exec("INSERT INTO starred_sessions VALUES ('session-test-100', 1000)");
-			sqlite.prepare("UPDATE metadata SET value = ? WHERE key = 'schema_version'").run(staleVersion);
-			sqlite.close();
+	const USER_STATE_TABLES = [
+		"archived_sessions",
+		"detached_sessions",
+		"herdr_terminal_view_states",
+		"home_dismissals",
+		"hook_schema_drift",
+		"permission_mode_acks",
+		"reviews",
+		"session_view_states",
+		"unarchived_sessions",
+	];
 
-			const reopened = openAppDb(
-				{
-					cacheDir,
-				},
-			);
-			const state =
-			{
-				projects: reopened.index.select().from(schema.projects).all(),
-				sessionViewStates: reopened.index.select().from(schema.sessionViewStates).all(),
-				archivedSessions: reopened.index.select().from(schema.archivedSessions).all(),
-				homeDismissals: reopened.index.select().from(schema.homeDismissals).all(),
-				starredSessionsTable: reopened.index.all(
-					sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'starred_sessions'`,
+	it("sorts every index.db table into rebuilt from files or user state", () =>
+	{
+		const db = openTestDb();
+		const tables = z
+			.array(
+				z.strictObject(
+					{
+						name: z.string(),
+					},
 				),
-				version: reopened.index
-					.select(
-						{
-							value: schema.metadata.value,
-						},
-					)
-					.from(schema.metadata)
-					.where(eq(schema.metadata.key, "schema_version"))
-					.get(),
-			};
-			reopened.close();
+			)
+			.parse(
+				db.index.all(
+					sql`SELECT name FROM pragma_table_list WHERE schema = 'main' AND type IN ('table', 'virtual') AND name NOT LIKE 'sqlite_%'`,
+				),
+			)
+			.map((table) => table.name);
+		db.close();
 
-			expect(state).toStrictEqual(
-				{
-					projects: [],
-					sessionViewStates: [],
-					archivedSessions: [],
-					homeDismissals: [],
-					starredSessionsTable: [],
-					version:
+		expect(
+			{
+				sorted: Object.keys(schema.INDEX_DB_TABLES).toSorted(),
+				userState: Object.entries(schema.INDEX_DB_TABLES)
+					.filter(([, source]) => source === "user-state")
+					.map(([name]) => name)
+					.toSorted(),
+			},
+		).toStrictEqual(
+			{
+				sorted: tables.toSorted(),
+				userState: USER_STATE_TABLES,
+			},
+		);
+	});
+
+	/** One row per user-state table, each column filled from its type, so a new column or table needs no fixture. */
+	function fillUserState(sqlite: Database.Database): void
+	{
+		for (const table of USER_STATE_TABLES)
+		{
+			sqlite.exec(
+				`INSERT INTO ${table} VALUES (${sqlite
+					.prepare("SELECT type FROM pragma_table_info(?)")
+					.pluck()
+					.all(table)
+					.map((type) => (type === "INTEGER" ? "100" : "'test-100'"))
+					.join(", ")})`,
+			);
+		}
+	}
+
+	function readUserState(sqlite: Database.Database): Record<string, unknown[]>
+	{
+		return Object.fromEntries(
+			USER_STATE_TABLES.map((table) => [table, sqlite.prepare(`SELECT * FROM ${table}`).all()]),
+		);
+	}
+
+	it.each([
+		["schema_version", "38"],
+		["schema_version", "0"],
+		["schema_fingerprint", "stale-fingerprint"],
+	])("rebuilds the index tables and keeps every user-state row when %s is %s", (key, staleValue) =>
+	{
+		const cacheDir = mkdtempSync(join(tmpdir(), "open-app-db-test-"));
+		tempDirs.push(cacheDir);
+		openAppDb(
+			{
+				cacheDir,
+			},
+		).close();
+		const stale = new Database(join(cacheDir, "index.db"));
+		fillUserState(stale);
+		const userState = readUserState(stale);
+		stale.exec(`DROP TABLE projects;
+			CREATE TABLE projects (id TEXT PRIMARY KEY, old_name TEXT NOT NULL);
+			INSERT INTO projects VALUES ('project-test-100', 'Alice fixture project');
+			INSERT INTO indexed_files VALUES ('/test/alice.jsonl', 100, 100, 100);
+			INSERT INTO metadata VALUES ('test_reindex', '1');
+			INSERT INTO message_content(session_id, message_index, content) VALUES ('session-test-100', 0, 'Alice');
+			CREATE TABLE starred_sessions (session_id TEXT PRIMARY KEY, starred_at INTEGER NOT NULL);
+			INSERT INTO starred_sessions VALUES ('session-test-100', 1000);`);
+		stale.prepare("UPDATE metadata SET value = ? WHERE key = ?").run(staleValue, key);
+		stale.close();
+
+		openAppDb(
+			{
+				cacheDir,
+			},
+		).close();
+		const reopened = new Database(join(cacheDir, "index.db"));
+		const state =
+		{
+			userState: readUserState(reopened),
+			projectColumns: reopened.prepare("SELECT name FROM pragma_table_info('projects')").pluck().all(),
+			projects: reopened.prepare("SELECT * FROM projects").all(),
+			indexedFiles: reopened.prepare("SELECT * FROM indexed_files").all(),
+			messageMatches: reopened
+				.prepare("SELECT * FROM message_content_fts WHERE message_content_fts MATCH 'alice'")
+				.all(),
+			starredSessionsTable: reopened
+				.prepare("SELECT name FROM sqlite_master WHERE name = 'starred_sessions'")
+				.all(),
+			metadata: reopened.prepare("SELECT key, value FROM metadata ORDER BY key").all(),
+		};
+		reopened.close();
+
+		expect(state).toStrictEqual(
+			{
+				userState,
+				projectColumns: ["id", "name", "project_path", "updated_at"],
+				projects: [],
+				indexedFiles: [],
+				messageMatches: [],
+				starredSessionsTable: [],
+				metadata: [
 					{
+						key: "schema_fingerprint",
+						value: INDEX_SCHEMA_FINGERPRINT,
+					},
+					{
+						key: "schema_version",
 						value: "1",
 					},
+				],
+			},
+		);
+	});
+
+	it("drops only the user-state table whose own definition changed, and recreates changed user-state indexes", () =>
+	{
+		const cacheDir = mkdtempSync(join(tmpdir(), "open-app-db-test-"));
+		tempDirs.push(cacheDir);
+		openAppDb(
+			{
+				cacheDir,
+			},
+		).close();
+		const stale = new Database(join(cacheDir, "index.db"));
+		fillUserState(stale);
+		const userState = readUserState(stale);
+		stale.exec(`DROP TABLE home_dismissals;
+			CREATE TABLE home_dismissals (session_id TEXT PRIMARY KEY, old_dismissed_at INTEGER NOT NULL);
+			INSERT INTO home_dismissals VALUES ('session-test-100', 1000);
+			DROP INDEX herdr_terminal_view_states_session_idx;
+			CREATE INDEX herdr_terminal_view_states_session_idx ON herdr_terminal_view_states(viewed);
+			UPDATE metadata SET value = 'stale-fingerprint' WHERE key = 'schema_fingerprint';`);
+		stale.close();
+
+		openAppDb(
+			{
+				cacheDir,
+			},
+		).close();
+		const reopened = new Database(join(cacheDir, "index.db"));
+		const state =
+		{
+			userState: readUserState(reopened),
+			homeDismissalColumns: reopened
+				.prepare("SELECT name FROM pragma_table_info('home_dismissals')")
+				.pluck()
+				.all(),
+			herdrIndexColumns: reopened
+				.prepare("SELECT name FROM pragma_index_info('herdr_terminal_view_states_session_idx')")
+				.pluck()
+				.all(),
+		};
+		reopened.close();
+
+		expect(state).toStrictEqual(
+			{
+				userState:
+				{
+					...userState,
+					home_dismissals: [],
 				},
-			);
-		},
-	);
+				homeDismissalColumns: ["session_id", "dismissed_at"],
+				herdrIndexColumns: ["session_id"],
+			},
+		);
+	});
 
 	function oldShapeIndexDb(fingerprint: string | null): string
 	{

@@ -6,7 +6,7 @@ Verified against the implementation of the 2026-08-05 upstream-handover plan. Th
 
 - Indexed plan tasks: **54 complete, 0 deferred, 0 skipped**.
 - Section totals: §8 **5/5**, §9 **18/18**, §10 **14/14**, §11 **17/17**.
-- Schema version: the completed work added or changed indexed data for anchored cwd resolution, durable viewed state, file-content FTS, and review bundles, and bumped the index schema version accordingly. The version chain has since been squashed back to a single `SCHEMA_VERSION` "1"; any other version wipes and rebuilds the index database.
+- Schema version: the completed work added or changed indexed data for anchored cwd resolution, durable viewed state, file-content FTS, and review bundles, and bumped the index schema version accordingly. The version chain has since been squashed back to a single `SCHEMA_VERSION` "1"; any other version rebuilds the index tables and keeps the user-state tables (`INDEX_DB_TABLES` in `src/lib/db/schema.ts`).
 - Final audit repair: the §11.4/§11.5 primitives existed, but the active-session UI had not consumed them. The active API now carries creation time, activity state, and approval age; the full-page and sidebar lists apply urgency or stable-creation ordering and pass warm/hot approval age to the status dot. Settings exposes the sort choice.
 
 “Complete” below means the module exists, the described behavior is wired to a consumer, and the suggested automated test exists (or the item specified only a build/manual check, noted as such).
