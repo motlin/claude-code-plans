@@ -30,7 +30,7 @@ export type SplitItem =
 
 export interface SplitDropdownButtonProps
 {
-	variant?: "primary" | "secondary" | "ghost" | "danger";
+	variant?: "primary" | "brand" | "secondary" | "ghost" | "danger";
 	/** `control` is upstream's cds Button scale on the density tokens (h-control, text-body, the button pad). */
 	size?: "default" | "sm" | "touch" | "control";
 	label?: ReactNode;
@@ -97,7 +97,7 @@ const SOLID_SEAM_DISABLED_CLASS =
 const SECONDARY_RING_CLASS =
 	"after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--color-fill-secondary-ring)] stacks:shadow-none stacks:after:shadow-none";
 
-type JoinedVariant = "primary" | "secondary" | "danger";
+type JoinedVariant = "primary" | "brand" | "secondary" | "danger";
 
 /* Upstream's `ho` seam: a 1px strip in the segment fill with a half-height line. */
 const JOINED_LOOKS: Record<
@@ -117,6 +117,13 @@ const JOINED_LOOKS: Record<
 		seam: `relative ${SEAM_BASE_CLASS} bg-fill-primary ${SEAM_FADE_CLASS} ${SOLID_SEAM_DISABLED_CLASS}`,
 		line: "absolute inset-x-0 inset-y-1/4 bg-on-primary opacity-25",
 	},
+	brand:
+	{
+		root: "",
+		fill: `bg-fill-brand text-on-brand font-control hover:bg-fill-brand-hover aria-expanded:bg-fill-brand-hover ${CDS_BUTTON_DISABLED_FILL}`,
+		seam: `relative ${SEAM_BASE_CLASS} bg-fill-brand ${SEAM_FADE_CLASS} ${SOLID_SEAM_DISABLED_CLASS}`,
+		line: "absolute inset-x-0 inset-y-1/4 bg-on-brand opacity-25",
+	},
 	secondary:
 	{
 		root: `shadow-field-drop ${SECONDARY_RING_CLASS}`,
@@ -132,6 +139,10 @@ const JOINED_LOOKS: Record<
 		line: "absolute inset-x-0 inset-y-1/4 bg-on-danger opacity-25",
 	},
 };
+
+/* With no label both joined halves are squares, as upstream's icon-only cds Buttons are. */
+const JOINED_ICON_PRIMARY_CLASS = "size-[var(--split-h)] justify-center";
+const JOINED_ICON_CARET_WIDTH_CLASS = "w-[var(--split-h)]";
 
 /*
  * Upstream's ghost split: a transparent pair whose group ring lights on hover, while open or while pressed
@@ -171,6 +182,7 @@ const SLOT_DISABLED_FILL = "stacks:peer-[:disabled:not([aria-busy])]/slot:bg-fil
 const STATUS_SLOT_FILLS: Record<NonNullable<SplitDropdownButtonProps["variant"]>, string> =
 {
 	primary: `bg-fill-primary peer-hover/slot:bg-fill-primary-hover ${SLOT_DISABLED_FILL}`,
+	brand: `bg-fill-brand peer-hover/slot:bg-fill-brand-hover ${SLOT_DISABLED_FILL}`,
 	secondary: `bg-fill-secondary peer-hover/slot:bg-fill-secondary-hover ${SLOT_DISABLED_FILL}`,
 	danger: `bg-fill-danger peer-hover/slot:bg-fill-danger-hover ${SLOT_DISABLED_FILL}`,
 	ghost: "peer-hover/slot:bg-fill-ghost-hover",
@@ -381,8 +393,9 @@ export function SplitDropdownButton({
 		? joinClasses(
 				BUTTON_CLASS,
 				"inline-flex items-center",
-				scale.height,
-				hasStatus ? `${scale.padX.replace("px-", "ps-")} pe-1` : scale.padX,
+				iconOnly
+					? JOINED_ICON_PRIMARY_CLASS
+					: joinClasses(scale.height, hasStatus ? `${scale.padX.replace("px-", "ps-")} pe-1` : scale.padX),
 				scale.text,
 				scale.radius,
 				"rounded-e-none min-w-0 shrink",
@@ -414,7 +427,7 @@ export function SplitDropdownButton({
 				BUTTON_CLASS,
 				"inline-flex items-center justify-center",
 				scale.height,
-				scale.caretW,
+				iconOnly ? JOINED_ICON_CARET_WIDTH_CLASS : scale.caretW,
 				"px-1",
 				scale.radius,
 				"rounded-s-none",

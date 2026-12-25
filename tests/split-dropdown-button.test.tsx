@@ -1017,6 +1017,60 @@ describe("SplitDropdownButton", () =>
 					caretIcon: ["size-4"],
 				},
 			);
+
+			cleanup();
+			renderSplit(
+				{
+					variant: "brand",
+					size: "touch",
+					label: undefined,
+					icon: <svg />,
+					"aria-label": "Always allow",
+				},
+			);
+
+			const seam = group().children[1];
+			const fill = [
+				"bg-fill-brand",
+				"text-on-brand",
+				"hover:bg-fill-brand-hover",
+				"aria-expanded:bg-fill-brand-hover",
+			];
+			const boxClasses = (element: Element | null | undefined) =>
+				[...(element?.classList ?? [])].filter((name) =>
+					/^(size-|h-|w-|px-|justify-|rounded-|(hover:|aria-expanded:)?bg-|text-(on-|ink-)|opacity-\d)/.test(
+						name,
+					),
+				);
+			expect(
+				{
+					h: group().style.getPropertyValue("--split-h"),
+					root: boxClasses(group()),
+					primary: boxClasses(primary()),
+					seam: boxClasses(seam),
+					line: boxClasses(seam?.querySelector("[data-seam-line]")),
+					caret: boxClasses(caret()),
+					caretIcon: boxClasses(caret().querySelector("svg")),
+				},
+			).toStrictEqual(
+				{
+					h: "28px",
+					root: ["w-fit", "rounded-r6"],
+					primary: ["size-[var(--split-h)]", "justify-center", "rounded-r6", "rounded-e-none", ...fill],
+					seam: ["w-px", "bg-fill-brand"],
+					line: ["bg-on-brand", "opacity-25"],
+					caret: [
+						"justify-center",
+						"h-7",
+						"w-[var(--split-h)]",
+						"px-1",
+						"rounded-r6",
+						"rounded-s-none",
+						...fill,
+					],
+					caretIcon: ["size-4"],
+				},
+			);
 		});
 
 		it("gives the sm ghost its 5px radius and 12/17 label text", () =>
