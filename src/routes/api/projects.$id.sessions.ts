@@ -28,12 +28,14 @@ export const Route = createFileRoute("/api/projects/$id/sessions")(
 							await import("../../lib/db/queries");
 						const {toSessionSummaryPayload} = await import("../../lib/session-summary");
 						const {getSessionTerminalHosts} = await import("../../lib/session-terminal-hosts");
+						const {autoArchiveHoldLookup} = await import("../../lib/auto-archive-keep");
 						const {getUnseenSessionIds} = await import("../../lib/db/viewed-state");
 
 						const {index} = getDb();
 						const unseenIds = getUnseenSessionIds(index);
 						const archivedIds = getArchivedSessionIds(index);
 						const terminalHosts = getSessionTerminalHosts();
+						const autoArchiveHold = autoArchiveHoldLookup(index);
 						const sessions = listSessionsForProjectFromDb(
 							index,
 							params.id,
@@ -47,6 +49,7 @@ export const Route = createFileRoute("/api/projects/$id/sessions")(
 									unseen: unseenIds.has(s.id),
 									archived: archivedIds.has(s.id),
 									terminalHost: terminalHosts.get(s.id) ?? null,
+									autoArchiveHold,
 								},
 							),
 						);

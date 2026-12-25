@@ -22,6 +22,7 @@ import {SessionUsageStatsSchema} from "../session-usage-stats";
 import {ApiRequestLogSchema} from "../api-request-log";
 import {ApiRequestMessagesSchema} from "../api-request-messages";
 import {ClaudeChapterEntrySchema} from "../session-chapters";
+import {AutoArchiveHoldSchema} from "../auto-archive-hold";
 import {GoalStatusRowSchema} from "../session-goal";
 import type {SessionStatusFilter} from "../session-groups";
 
@@ -66,6 +67,8 @@ const SessionListItemSchema = z.object(
 		remoteControlState: RemoteControlStateSchema.optional(),
 		/** The terminal host the session runs in (`herdr`, `herdr · <session>`, `tmux · <session>`); absent for Local. */
 		terminalHost: z.string().optional(),
+		/** What keeps the session although it is due for auto-archiving; absent when it isn't due or nothing does. */
+		autoArchiveHold: AutoArchiveHoldSchema.optional(),
 		state: SessionSummaryStateSchema,
 		/** Blocked on a tool permission prompt; the session page docks the permission card from it. */
 		awaitingPermission: z.literal(true).optional(),
@@ -150,6 +153,8 @@ export const SessionDetailResponse = z
 			canonicalRoutePending: z.literal(true).optional(),
 			imageRoots: z.array(z.string()),
 			archived: z.boolean(),
+			/** What keeps the session although it is due for auto-archiving, drawn as the transcript's closing line. */
+			autoArchiveHold: AutoArchiveHoldSchema.optional(),
 			summary: z.string().nullable(),
 			projectPath: z.string().nullable(),
 			gitBranch: z.string().nullable(),

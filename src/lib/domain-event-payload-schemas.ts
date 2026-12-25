@@ -1,5 +1,6 @@
 import {PersistentAllowKindSchema, PersistentAllowSaveSchema} from "./permission-suggestions";
 import {z} from "zod";
+import {AutoArchiveHoldSchema} from "./auto-archive-hold";
 import {SessionSummaryStateSchema} from "./api/sessions";
 import type
 {
@@ -57,6 +58,7 @@ export const SessionSummaryPayloadSchema: z.ZodType<SessionSummaryPayload> = z
 			remoteControl: z.literal(true).exactOptional(),
 			remoteControlState: RemoteControlStateSchema.exactOptional(),
 			terminalHost: z.string().exactOptional(),
+			autoArchiveHold: AutoArchiveHoldSchema.exactOptional(),
 			state: SessionSummaryStateSchema,
 			awaitingPermission: z.literal(true).exactOptional(),
 			dialogOpenAt: z.number().exactOptional(),

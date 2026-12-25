@@ -2,6 +2,7 @@ import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {secondaryAiTitle} from "./ai-title";
 import {eq, getTableColumns} from "drizzle-orm";
 import * as schema from "./db/schema";
+import {autoArchiveHoldLookup, type AutoArchiveHoldLookup} from "./auto-archive-keep";
 import {getActiveSessionEntry, type ActiveSessionEntry} from "./active-session-store";
 import {getPendingApprovalsForProject} from "./db/pending-approvals-cache";
 import {sessionRemoteControlColumn} from "./db/bridge-session-index";
@@ -59,6 +60,8 @@ interface SessionSummaryOptions
 	prStatus?: PrStatus | null;
 	/** The row's terminal host label, null for Local; defaults to the in-memory pane tables. List callers pass one lookup for every row. */
 	terminalHost?: string | null;
+	/** Finds what keeps a due session from auto-archiving (`autoArchiveHoldLookup`), one lookup for every row; without it no hold is reported. */
+	autoArchiveHold?: AutoArchiveHoldLookup;
 	now?: number;
 }
 
@@ -80,6 +83,7 @@ export function toSessionSummaryPayload(
 		registrySession = getRegistrySessionState(entry.id),
 		prStatus = lookupSessionPrStatus(entry),
 		terminalHost = getSessionTerminalHosts().get(entry.id) ?? null,
+		autoArchiveHold,
 		now = Date.now(),
 	} = options;
 	const pendingApproval = getPendingApprovalsForProject(entry.project).find(
@@ -148,6 +152,7 @@ export function toSessionSummaryPayload(
 	// Beside a generated title the CLI's AI title is only an older name.
 	const aiTitle = generatedTitle === null ? secondaryAiTitle(title, entry.aiTitle) : null;
 	const remoteControl = registryRemoteControl(registrySession);
+	const hold = archived ? undefined : autoArchiveHold?.(entry.id, entry.mtime.getTime());
 	return {
 		id: entry.id,
 		title,
@@ -224,6 +229,12 @@ export function toSessionSummaryPayload(
 			:
 				{
 					terminalHost,
+				}),
+		...(hold === undefined
+			? {}
+			:
+				{
+					autoArchiveHold: hold,
 				}),
 		state: pendingInput || awaitingPermission ? "waiting" : main.state,
 		...(awaitingPermission
@@ -399,6 +410,7 @@ export function buildSessionSummaryPayloadFromDb(
 			unseen: isSessionUnseen(db, sessionId),
 			archived: isSessionArchived(db, sessionId),
 			activeSession: activeSessionLookup(sessionId),
+			autoArchiveHold: autoArchiveHoldLookup(db),
 			...options,
 		},
 	);

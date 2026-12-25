@@ -2072,7 +2072,7 @@ function SessionView({
 		closingLine(
 			{
 				sessionNotice: undefined,
-				autoArchiveHold: undefined,
+				autoArchiveHold: data.autoArchiveHold,
 				// The slot decides whether the advisory below is computed, so there is none yet.
 				staleCompact: null,
 				lastEntryIsAssistant: lastEntryIsAssistantReply(processed.lines),
@@ -2123,6 +2123,14 @@ function SessionView({
 						focusComposer: focusSessionComposer,
 					},
 		[staleCompactShown, staleCompactEpisode, compactStaleSession, focusSessionComposer],
+	);
+	const {line: closing} = closingLine(
+		{
+			sessionNotice: undefined,
+			autoArchiveHold: data.autoArchiveHold,
+			staleCompact: staleCompactShown,
+			lastEntryIsAssistant: lastEntryIsAssistantReply(processed.lines),
+		},
 	);
 	// The rail Context card's Compact session (upstream `oo`): herdr's gate stands in for upstream's `reach`.
 	const compactSendPending = liveHerdrPrompt.state.isPending;
@@ -3651,7 +3659,16 @@ function SessionView({
 																											errorRecovery,
 																										})}
 																										staleCompact={
-																											staleCompact
+																											closing ===
+																											"staleCompact"
+																												? staleCompact
+																												: undefined
+																										}
+																										autoArchiveHold={
+																											closing ===
+																											"autoArchiveHold"
+																												? data.autoArchiveHold
+																												: undefined
 																										}
 																										renderClientRowCard={
 																											renderClientRowCard

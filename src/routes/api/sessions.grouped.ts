@@ -23,6 +23,7 @@ export const Route = createFileRoute("/api/sessions/grouped")(
 						const {listSessionGroupsFromDb, getArchivedSessionIds} = await import("../../lib/db/queries");
 						const {toSessionSummaryPayload} = await import("../../lib/session-summary");
 						const {getSessionTerminalHosts} = await import("../../lib/session-terminal-hosts");
+						const {autoArchiveHoldLookup} = await import("../../lib/auto-archive-keep");
 						const {getUnseenSessionIds} = await import("../../lib/db/viewed-state");
 
 						const url = new URL(request.url);
@@ -47,6 +48,7 @@ export const Route = createFileRoute("/api/sessions/grouped")(
 						const unseenIds = getUnseenSessionIds(index);
 						const archivedIds = getArchivedSessionIds(index);
 						const terminalHosts = getSessionTerminalHosts();
+						const autoArchiveHold = autoArchiveHoldLookup(index);
 						const serialized = groups.map((g) => (
 						{
 							project: g.project,
@@ -59,6 +61,7 @@ export const Route = createFileRoute("/api/sessions/grouped")(
 										unseen: unseenIds.has(s.id),
 										archived: archivedIds.has(s.id),
 										terminalHost: terminalHosts.get(s.id) ?? null,
+										autoArchiveHold,
 									},
 								),
 							),

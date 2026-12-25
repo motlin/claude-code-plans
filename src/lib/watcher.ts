@@ -3,6 +3,8 @@ import {artifactsMaybePublished} from "./artifact-thumbnail-warm";
 import {canonicalPath} from "./canonical-path";
 import {stat} from "node:fs/promises";
 import {basename, dirname, join, resolve} from "node:path";
+import {isDeepStrictEqual} from "node:util";
+import {autoArchiveHoldLookup} from "./auto-archive-keep";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {awaitInitialIndexScan, awaitInitialScan, getDb} from "./db";
 import {trackActivity, trackActivitySync} from "./perf/event-loop-stalls";
@@ -347,6 +349,7 @@ function sessionSummariesEqual(a: SessionSummaryPayload, b: SessionSummaryPayloa
 		a.remoteControl === b.remoteControl &&
 		a.remoteControlState === b.remoteControlState &&
 		a.terminalHost === b.terminalHost &&
+		isDeepStrictEqual(a.autoArchiveHold, b.autoArchiveHold) &&
 		a.state === b.state &&
 		a.unseen === b.unseen &&
 		a.blockedSince === b.blockedSince
@@ -394,6 +397,7 @@ function readSessionSnapshot(index: IndexDb, projectId: string): Map<string, Ses
 	const unseenIds = getUnseenSessionIds(index);
 	const archivedIds = getArchivedSessionIds(index);
 	const terminalHosts = getSessionTerminalHosts();
+	const autoArchiveHold = autoArchiveHoldLookup(index);
 	const snapshot = new Map<string, SessionSummaryPayload>();
 	for (const row of rows)
 	{
@@ -405,6 +409,7 @@ function readSessionSnapshot(index: IndexDb, projectId: string): Map<string, Ses
 					unseen: unseenIds.has(row.id),
 					archived: archivedIds.has(row.id),
 					terminalHost: terminalHosts.get(row.id) ?? null,
+					autoArchiveHold,
 				},
 			),
 		);

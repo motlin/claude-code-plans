@@ -141,6 +141,8 @@ import {assistantTurnDetails, userTurnDetails} from "../lib/turn-metadata";
 import {TurnChangesCard} from "./turn-changes-card";
 import {TurnMarkCarrier} from "./turn-mark-outlet";
 import {useMarkClaim, useSayWords} from "./turn-mark-context";
+import {AutoArchiveHoldLine} from "./auto-archive-hold-line";
+import type {AutoArchiveHold} from "../lib/auto-archive-hold";
 import {StaleCompactBand, type StaleCompactBandProps} from "./stale-compact-band";
 import {lastAssistantReplyEntry} from "../lib/stale-compact";
 import {collectTurnChanges, lastTurnChangesAnchor, type TurnChanges} from "../lib/turn-changes";
@@ -324,6 +326,8 @@ export interface SessionChatProps
 	errorRecovery?: ApiErrorRecovery;
 	/** The stale-session compact line, shown under the last assistant reply when that reply is the last entry. */
 	staleCompact?: StaleCompactBandProps | undefined;
+	/** What keeps this due session from auto-archiving, shown under the last assistant reply or, when something follows it, below the transcript. */
+	autoArchiveHold?: AutoArchiveHold | undefined;
 	initialScrollKey?: string;
 	/** Stable raw transcript payload identity; changed content makes retained geometry unsafe. */
 	measurementSource?: object;
@@ -1045,6 +1049,7 @@ export const SessionChat = React.memo(function SessionChat({
 	onFocusComposer,
 	errorRecovery,
 	staleCompact,
+	autoArchiveHold,
 	sideChatAvailable = false,
 	rewindCuts = NO_REWIND_CUTS,
 	rewoundUuids = NO_REWOUND_UUIDS,
@@ -1110,17 +1115,21 @@ export const SessionChat = React.memo(function SessionChat({
 		}),
 		[fullErrorLine, errorRecovery, blockedLine, reloginAt],
 	);
-	const staleCompactEntry = useMemo(() => lastAssistantReplyEntry(lines), [lines]);
-	const staleCompactTail = useMemo(
-		() =>
-			staleCompact === undefined
-				? null
-				:
-					{
-						line: staleCompactEntry,
-						band: staleCompact,
-					},
-		[staleCompactEntry, staleCompact],
+	const closingEntry = useMemo(() => lastAssistantReplyEntry(lines), [lines]);
+	const closingTail = useMemo(
+		() => (
+		{
+			line: closingEntry,
+			content:
+				autoArchiveHold === undefined ? (
+					staleCompact === undefined ? null : (
+						<StaleCompactBand {...staleCompact} />
+					)
+				) : (
+					<AutoArchiveHoldLine hold={autoArchiveHold} />
+				),
+		}),
+		[closingEntry, autoArchiveHold, staleCompact],
 	);
 	const listedLines = useMemo(() => withQueuedPromptsAtTail(lines, sessionLive), [lines, sessionLive]);
 	const waitingIds = useMemo(() => queuedEntryIds(listedLines), [listedLines]);
@@ -1483,7 +1492,7 @@ export const SessionChat = React.memo(function SessionChat({
 										<ReviewCardsContext.Provider value={reviewCards}>
 											<CompactBoundaryContext.Provider value={compactBoundaries}>
 												<LastErrorLineContext.Provider value={lastError}>
-													<StaleCompactTailContext.Provider value={staleCompactTail}>
+													<ClosingLineContext.Provider value={closingTail}>
 														<div
 															ref={containerRef}
 															className={`${CHAT_LIST_COLUMN_CLASS} pt-4 pb-4 text-body transcript-text`}
@@ -1527,6 +1536,9 @@ export const SessionChat = React.memo(function SessionChat({
 																onLastRowUnderPrompt={onLastRowUnderPrompt}
 																followPinRef={followPinRef}
 															/>
+															{closingEntry === null && autoArchiveHold !== undefined && (
+																<AutoArchiveHoldLine hold={autoArchiveHold} />
+															)}
 															{sessionLive && (
 																<WaitingPickupStatus
 																	key={`pickup-${sessionId}`}
@@ -1539,7 +1551,7 @@ export const SessionChat = React.memo(function SessionChat({
 																sideChatAvailable={sideChatAvailable}
 															/>
 														</div>
-													</StaleCompactTailContext.Provider>
+													</ClosingLineContext.Provider>
 												</LastErrorLineContext.Provider>
 											</CompactBoundaryContext.Provider>
 										</ReviewCardsContext.Provider>
@@ -1763,7 +1775,7 @@ function LineEntry({
 			nextLine,
 		},
 	);
-	const staleCompactTail = useContext(StaleCompactTailContext);
+	const closingTail = useContext(ClosingLineContext);
 
 	const isAssistant = line.type === "assistant";
 	const wrapperClassName = [
@@ -1790,9 +1802,7 @@ function LineEntry({
 			{turnChanges && (
 				<TurnChangesCard sessionId={renderProps.sessionId} changes={turnChanges} undoable={undoable} />
 			)}
-			{staleCompactTail !== null && staleCompactTail.line === line && (
-				<StaleCompactBand {...staleCompactTail.band} />
-			)}
+			{closingTail.line === line && closingTail.content}
 			{isAssistant &&
 				(footer === undefined ? (
 					<AssistantTurnActions line={line} sessionId={renderProps.sessionId} />
@@ -6902,12 +6912,17 @@ function StopHookMarker({line}: {line: MessageSessionLine})
  * that prompt has no full card. It carries the live session's recovery
  * handlers for that card.
  */
-/** Upstream `Xu`'s staleCompact closing line: the band and the last entry it may close (an assistant reply). */
-const StaleCompactTailContext = createContext<
+/** Upstream `Xu`'s closing line and the last entry it closes, null when that entry isn't an assistant reply. */
+const ClosingLineContext = createContext<
 {
 	line: SessionLine | null;
-	band: StaleCompactBandProps;
-} | null>(null);
+	content: React.ReactNode;
+}>(
+	{
+		line: null,
+		content: null,
+	},
+);
 
 const LastErrorLineContext = createContext<
 {

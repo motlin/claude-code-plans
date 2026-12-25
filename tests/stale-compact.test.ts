@@ -306,6 +306,24 @@ describe("closingLine (upstream jo)", () =>
 			},
 		],
 		[
+			"the compact line beats a pinned nested session's hold",
+			{
+				sessionNotice: undefined,
+				autoArchiveHold:
+				{
+					reason: "live_children",
+					detail: "pinned",
+				},
+				staleCompact: advisory,
+				lastEntryIsAssistant: true,
+			},
+			{
+				line: "staleCompact",
+				staleCompactSlot: true,
+				sessionNoticeSlot: false,
+			},
+		],
+		[
 			"the compact line beats a pinned hold",
 			{
 				sessionNotice: undefined,

@@ -4,6 +4,7 @@ import {cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import type {StaleCompactBandProps} from "../src/components/stale-compact-band";
+import type {AutoArchiveHold} from "../src/lib/auto-archive-hold";
 import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
@@ -97,7 +98,12 @@ const BAND: StaleCompactBandProps =
 	},
 };
 
-function renderChat(records: unknown[], staleCompact: StaleCompactBandProps | undefined, verbose = false)
+function renderChat(
+	records: unknown[],
+	staleCompact: StaleCompactBandProps | undefined,
+	verbose = false,
+	autoArchiveHold?: AutoArchiveHold,
+)
 {
 	const {lines, toolResultMap} = processTranscript(records);
 	return render(
@@ -113,6 +119,12 @@ function renderChat(records: unknown[], staleCompact: StaleCompactBandProps | un
 				:
 					{
 						staleCompact,
+					})}
+			{...(autoArchiveHold === undefined
+				? {}
+				:
+					{
+						autoArchiveHold,
 					})}
 		/>,
 	).container;
@@ -172,5 +184,119 @@ describe("SessionChat stale-compact line", () =>
 	it("renders nothing without an advisory", () =>
 	{
 		expect(bands(renderChat(TWO_TURNS, undefined))).toStrictEqual([]);
+	});
+});
+
+describe("SessionChat auto-archive hold line", () =>
+{
+	const holdLines = (container: HTMLElement) =>
+		Array.from(container.querySelectorAll("[role=status][aria-live=polite][data-find-omitted]"));
+
+	it.each<[AutoArchiveHold, string]>([
+		[
+			{
+				reason: "running",
+			},
+			"This session will be archived automatically when Claude finishes working.",
+		],
+		[
+			{
+				reason: "pinned",
+			},
+			"This session is pinned, so it won’t be archived automatically.",
+		],
+		[
+			{
+				reason: "losable_work",
+				detail: "background_task",
+				count: 2,
+			},
+			"This session will be archived automatically when its background task finishes.",
+		],
+		[
+			{
+				reason: "losable_work",
+				detail: "loop",
+			},
+			"This session will be archived automatically when its scheduled loop ends.",
+		],
+		[
+			{
+				reason: "losable_work",
+				detail: "live_pane",
+			},
+			"This session still has live work, so it isn’t being archived automatically yet.",
+		],
+		[
+			{
+				reason: "live_children",
+			},
+			"This session will be archived automatically once its nested sessions are archived.",
+		],
+		[
+			{
+				reason: "live_children",
+				detail: "pinned",
+			},
+			"A nested session is pinned, so this session won’t be archived automatically.",
+		],
+		[
+			{
+				reason: "on_screen",
+			},
+			"This session will be archived automatically after you leave it.",
+		],
+		[
+			{
+				reason: "awaiting_input",
+			},
+			"Claude is waiting for your reply, so automatic archiving is paused.",
+		],
+	])("draws %o under the last reply", (hold, copy) =>
+	{
+		const container = renderChat(TWO_TURNS, undefined, false, hold);
+		const lines = holdLines(container);
+		expect(
+			lines.map((line) => (
+			{
+				tag: line.tagName,
+				text: line.textContent,
+				className: line.className,
+				inLastReply:
+					line.closest("[data-record-index]") ===
+					Array.from(container.querySelectorAll("[data-record-index]")).at(-1),
+			})),
+		).toStrictEqual([
+			{
+				tag: "DIV",
+				text: copy,
+				className: "max-w-full text-footnote min-w-0 text-secondary",
+				inLastReply: true,
+			},
+		]);
+	});
+
+	it("draws below the transcript when the user's message is the last entry", () =>
+	{
+		const container = renderChat(
+			[...TWO_TURNS, user("u-3", "Third fabricated prompt", "2026-11-09T08:02:00.000Z")],
+			undefined,
+			false,
+			{
+				reason: "pinned",
+			},
+		);
+		expect(
+			holdLines(container).map((line) => (
+			{
+				text: line.textContent,
+				inRecord: line.closest("[data-record-index]") !== null,
+			})),
+		).toStrictEqual([
+			{
+				text: "This session is pinned, so it won’t be archived automatically.",
+				inRecord: false,
+			},
+		]);
 	});
 });

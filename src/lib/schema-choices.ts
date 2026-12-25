@@ -111,6 +111,7 @@ import type
 import type {SectionGroupBySchema, SidebarSectionKindSchema} from "./sidebar-sections";
 import type {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-details";
 import type {GhPrReviewDecisionSchema, GhPrStateSchema, GhPrStatusCacheStateSchema} from "./pr-status";
+import type {AutoArchiveHold} from "./auto-archive-hold";
 import type {SessionMenuItemIdSchema} from "./session-menu-items";
 import type {CustomizeDetailTab, CustomizeSection, CustomizeView, SettingsTab} from "./settings-hash";
 import type {MessageProcessedLine, ProcessedLine} from "./transcript";
@@ -1764,6 +1765,32 @@ const contextAttachmentKindLabels =
 	"saved-draft": "Saved draft",
 } satisfies Record<z.infer<typeof ContextAttachmentKindSchema>, string>;
 
+/** What keeps a due session from auto-archiving (src/lib/auto-archive-hold.ts, which words each one). */
+const autoArchiveHoldReasons =
+{
+	running: true,
+	pinned: true,
+	losable_work: true,
+	live_children: true,
+	on_screen: true,
+	awaiting_input: true,
+} satisfies Record<AutoArchiveHold["reason"], true>;
+
+const autoArchiveLosableWorkDetails =
+{
+	background_task: true,
+	loop: true,
+	live_pane: true,
+} satisfies Record<
+	Extract<
+		AutoArchiveHold,
+		{
+			reason: "losable_work";
+		}
+	>["detail"],
+	true
+>;
+
 /** Sidebar row drag release outcomes (src/lib/pinned-sessions.ts). */
 const pinDropOutcomeLabels =
 {
@@ -2127,6 +2154,8 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	GroupIconSchema: groupIconLabels,
 	GroupColorSchema: groupColorLabels,
 	PinDropOutcomeSchema: pinDropOutcomeLabels,
+	AutoArchiveHoldSchema: autoArchiveHoldReasons,
+	"AutoArchiveHoldSchema.<losable_work>": autoArchiveLosableWorkDetails,
 	ContextAttachmentKindSchema: contextAttachmentKindLabels,
 	PendingApprovalToolNameSchema: pendingApprovalToolNameLabels,
 	ArtifactActionSchema: artifactActionLabels,

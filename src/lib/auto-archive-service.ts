@@ -1,107 +1,36 @@
-import {readFileSync, renameSync, statSync, writeFileSync} from "node:fs";
-import {join} from "node:path";
-import {getActiveSessionEntries} from "./active-session-store";
+import {isDeepStrictEqual} from "node:util";
+import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {scanActiveSessions} from "./active-sessions";
-import {collectKeepSources, createAutoArchiveRunner, createKeepRegistry, type KeepReport} from "./auto-archive";
+import {createAutoArchiveRunner, type KeepReport} from "./auto-archive";
+import {autoArchiveHoldLookup, currentKeepSources, fileMtimeMs, keepRegistry} from "./auto-archive-keep";
 import {readAutoArchiveInactiveDays} from "./config";
 import {getDb} from "./db";
-import {getCacheDir} from "./db/connection";
-import {hmrPersist} from "./hmr-persist";
-import {applySessionArchiveAction} from "./session-archive";
-import {getRegistrySessionStates} from "./session-registry-store";
-import {resolveMainState, type SessionSummaryState} from "./session-state";
-import {getSessionTerminalHosts} from "./session-terminal-hosts";
+import type * as schema from "./db/schema";
+import {applySessionArchiveAction, broadcastSessionUpdated} from "./session-archive";
 import {broadcastTyped} from "./sse-broadcast";
+
+type IndexDb = BetterSQLite3Database<typeof schema>;
 
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 /** The startup sweep waits for open browsers to reconnect and report their open sessions. */
 const STARTUP_DELAY_MS = 5 * 60 * 1000;
-/** Browsers re-report every few minutes; an open session stays kept this long after the last report. */
-const OPEN_LEASE_MS = 30 * 60 * 1000;
 
-function keepFile(): string
+/** Record a tab's report, then tell every open page about each session whose auto-archive hold it changed. */
+export function reportKeptSessions(
+	report: KeepReport,
+	db: IndexDb = getDb().index,
+	broadcast: (type: string, data: Record<string, unknown>) => void = broadcastTyped,
+): void
 {
-	return join(getCacheDir(), "auto-archive-keep.json");
-}
-
-const keepRegistry = hmrPersist("autoArchiveKeepRegistry", () =>
-	createKeepRegistry(
-		{
-			now: Date.now,
-			openLeaseMs: OPEN_LEASE_MS,
-			load: () =>
-			{
-				try
-				{
-					return JSON.parse(readFileSync(keepFile(), "utf8")) as unknown;
-				}
-				catch
-				{
-					return null;
-				}
-			},
-			save: (data) =>
-			{
-				const file = keepFile();
-				const temp = `${file}.${process.pid}.tmp`;
-				try
-				{
-					writeFileSync(temp, JSON.stringify(data));
-					renameSync(temp, file);
-				}
-				catch (err)
-				{
-					console.error("Failed to save auto-archive keep list:", err);
-				}
-			},
-		},
-	),
-);
-
-export function reportKeptSessions(report: KeepReport): void
-{
+	const before = keepRegistry.kept();
+	const holdBefore = autoArchiveHoldLookup(db);
+	const candidates = new Set([...before.pinnedIds, ...before.openIds, ...report.pinnedIds, ...report.openIds]);
+	const holdsBefore = new Map([...candidates].map((id) => [id, holdBefore(id)]));
 	keepRegistry.report(report);
-}
-
-/** Every session the sweeper must leave alone: anything live, waiting, in a terminal pane, pinned or open. */
-async function collectKeep(): Promise<ReturnType<typeof collectKeepSources>>
-{
-	const scanned = await scanActiveSessions();
-	const hookEntries = getActiveSessionEntries();
-	const hooks = new Map(hookEntries.map((entry) => [entry.sessionId, entry]));
-	const registry = new Map(getRegistrySessionStates().map((live) => [live.sessionId, live]));
-	const states = new Map<string, SessionSummaryState>();
-	for (const sessionId of [...hooks.keys(), ...registry.keys()])
+	const holdAfter = autoArchiveHoldLookup(db);
+	for (const [sessionId, hold] of holdsBefore)
 	{
-		const main = resolveMainState(
-			{
-				hook: hooks.get(sessionId) ?? null,
-				registry: registry.get(sessionId) ?? null,
-			},
-		);
-		states.set(sessionId, main.state);
-	}
-	// The scan also knows open approvals, but it skips sessions whose project directory it can't find.
-	for (const session of scanned) states.set(session.sessionId, session.state);
-	return collectKeepSources(
-		{
-			...keepRegistry.kept(),
-			states,
-			hookEntries,
-			paneIds: new Set(getSessionTerminalHosts().keys()),
-		},
-	);
-}
-
-function fileMtimeMs(filePath: string): number | null
-{
-	try
-	{
-		return statSync(filePath).mtimeMs;
-	}
-	catch
-	{
-		return null;
+		if (!isDeepStrictEqual(hold, holdAfter(sessionId))) broadcastSessionUpdated(db, sessionId, broadcast);
 	}
 }
 
@@ -114,7 +43,7 @@ function getRunner(): ReturnType<typeof createAutoArchiveRunner>
 			db: getDb().index,
 			now: Date.now,
 			readDays: () => readAutoArchiveInactiveDays(),
-			collectKeepIds: async () => new Set((await collectKeep()).keys()),
+			collectKeepIds: async () => new Set(currentKeepSources(await scanActiveSessions()).keys()),
 			fileMtimeMs,
 			archive: (sessionId) =>
 			{

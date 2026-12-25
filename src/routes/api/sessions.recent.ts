@@ -42,6 +42,7 @@ export const Route = createFileRoute("/api/sessions/recent")(
 						const {listRecentSessionsFromDb, getArchivedSessionIds} = await import("../../lib/db/queries");
 						const {toSessionSummaryPayload} = await import("../../lib/session-summary");
 						const {getSessionTerminalHosts} = await import("../../lib/session-terminal-hosts");
+						const {autoArchiveHoldLookup} = await import("../../lib/auto-archive-keep");
 						const {getUnseenSessionIds} = await import("../../lib/db/viewed-state");
 						const {getRegistrySessionStates} = await import("../../lib/session-registry-store");
 
@@ -77,6 +78,7 @@ export const Route = createFileRoute("/api/sessions/recent")(
 						const unseenIds = getUnseenSessionIds(index);
 						const archivedIds = getArchivedSessionIds(index);
 						const terminalHosts = getSessionTerminalHosts();
+						const autoArchiveHold = autoArchiveHoldLookup(index);
 						const sessions = page.sessions.map((s) =>
 							toSessionSummaryPayload(
 								s,
@@ -84,6 +86,7 @@ export const Route = createFileRoute("/api/sessions/recent")(
 									unseen: unseenIds.has(s.id),
 									archived: archivedIds.has(s.id),
 									terminalHost: terminalHosts.get(s.id) ?? null,
+									autoArchiveHold,
 								},
 							),
 						);

@@ -10,10 +10,10 @@ import
 	createKeepRegistry,
 	DAY_MS,
 	sweepInactiveSessions,
-	type AutoArchiveHold,
 	type AutoArchiveRunnerDeps,
 	type KeepFacts,
 } from "../src/lib/auto-archive";
+import type {AutoArchiveHold} from "../src/lib/auto-archive-hold";
 import {AutoArchiveDaysSchema, autoArchiveDayOptions} from "../src/lib/auto-archive-options";
 import
 {
@@ -629,6 +629,69 @@ describe("autoArchiveHold", () =>
 		seed(
 			{
 				due: 30,
+			},
+		);
+
+		expect(
+			autoArchiveHold(
+				db.index,
+				"due",
+				{
+					now: NOW,
+					days: 7,
+					keep: collectKeepSources(
+						{
+							...NO_FACTS,
+							...facts,
+						},
+					),
+					fileMtimeMs: () => null,
+				},
+			),
+		).toStrictEqual(expected);
+	});
+
+	it.each<[string, Partial<KeepFacts>, AutoArchiveHold]>([
+		[
+			"an unpinned nested session, over an open tab",
+			{
+				openIds: ids,
+			},
+			{
+				reason: "live_children",
+			},
+		],
+		[
+			"a pinned nested session",
+			{
+				pinnedIds: new Set(["nested"]),
+			},
+			{
+				reason: "live_children",
+				detail: "pinned",
+			},
+		],
+		[
+			"its own pin before its nested session",
+			{
+				pinnedIds: ids,
+			},
+			{
+				reason: "pinned",
+			},
+		],
+	])("names why a due head with a nested session is kept: %s", (_name, facts, expected) =>
+	{
+		seed(
+			{
+				due: 30,
+				nested: 1,
+			},
+			{
+				forkedFrom:
+				{
+					nested: "due",
+				},
 			},
 		);
 

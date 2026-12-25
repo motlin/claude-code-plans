@@ -6,7 +6,7 @@
  * Local has no experiment, so it always takes upstream's treatment arm: the 300k absolute floor and
  * the tokens-in-line copy.
  */
-import type {AutoArchiveHold} from "./auto-archive";
+import {isLosableHold, type AutoArchiveHold} from "./auto-archive-hold";
 import {formatTokenCount} from "./composer-state";
 import type {MessageSessionLine, SessionLine} from "./transcript";
 
@@ -151,12 +151,6 @@ export interface ClosingLine
 	readonly sessionNoticeSlot: boolean;
 }
 
-/** Upstream `So`: a hold that ends by itself. Local has no exempt or nested-session reasons, so only a pin is not. */
-function isLosableHold(reason: AutoArchiveHold["reason"]): boolean
-{
-	return reason !== "pinned";
-}
-
 /** Upstream `jo`: at most one closing line draws under the last reply, and this picks it. */
 export function closingLine({
 	sessionNotice,
@@ -166,7 +160,7 @@ export function closingLine({
 }: ClosingLineInput): ClosingLine
 {
 	const urgentNotice = sessionNotice?.urgent === true;
-	const losableHold = autoArchiveHold !== undefined && isLosableHold(autoArchiveHold.reason);
+	const losableHold = autoArchiveHold !== undefined && isLosableHold(autoArchiveHold);
 	const compact = staleCompact !== null && lastEntryIsAssistant;
 	let line: ClosingLine["line"];
 	if (urgentNotice) line = "sessionNotice";

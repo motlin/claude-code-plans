@@ -2,6 +2,7 @@ import {and, eq, isNotNull, isNull, lt, notInArray, or} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {z} from "zod";
 import type {ActiveSessionEntry} from "./active-session-store";
+import type {AutoArchiveHold} from "./auto-archive-hold";
 import * as schema from "./db/schema";
 import {isLiveSessionState, isRunningBackgroundTask, type SessionSummaryState} from "./session-state";
 
@@ -25,45 +26,65 @@ export interface SweepOptions extends DueOptions
 	archive: (sessionId: string) => void;
 }
 
-/**
- * Every main-thread session (or just `sessionId`) whose last activity (newest JSONL write or
- * unarchive) is older than `days` days, except already archived ones and those with a session still
- * nested under them (an unarchived fork that wasn't detached). Oldest JSONL activity first.
- */
-function dueSessionIds(db: IndexDb, {now, days, fileMtimeMs}: DueOptions, sessionId?: string): string[]
+/** Unarchived forks that still nest under the session they came from, or just those under `headId`. */
+function nestedSessions(
+	db: IndexDb,
+	headId?: string,
+):
 {
-	if (days <= 0) return [];
-	const cutoff = now - days * DAY_MS;
-	const archivedIds = db
+	id: string;
+	headId: string | null;
+}[]
+{
+	return db
+		.select(
+			{
+				id: schema.sessions.id,
+				headId: schema.sessions.forkedFromSessionId,
+			},
+		)
+		.from(schema.sessions)
+		.where(
+			and(
+				headId === undefined
+					? isNotNull(schema.sessions.forkedFromSessionId)
+					: eq(schema.sessions.forkedFromSessionId, headId),
+				eq(schema.sessions.isSidechain, 0),
+				notInArray(schema.sessions.id, archivedIds(db)),
+				notInArray(
+					schema.sessions.id,
+					db
+						.select(
+							{
+								sessionId: schema.detachedSessions.sessionId,
+							},
+						)
+						.from(schema.detachedSessions),
+				),
+			),
+		)
+		.all();
+}
+
+function archivedIds(db: IndexDb)
+{
+	return db
 		.select(
 			{
 				sessionId: schema.archivedSessions.sessionId,
 			},
 		)
 		.from(schema.archivedSessions);
-	const detachedIds = db
-		.select(
-			{
-				sessionId: schema.detachedSessions.sessionId,
-			},
-		)
-		.from(schema.detachedSessions);
-	const idsWithNestedSessions = db
-		.select(
-			{
-				sessionId: schema.sessions.forkedFromSessionId,
-			},
-		)
-		.from(schema.sessions)
-		.where(
-			and(
-				// A NULL in the list would make NOT IN match nothing.
-				isNotNull(schema.sessions.forkedFromSessionId),
-				eq(schema.sessions.isSidechain, 0),
-				notInArray(schema.sessions.id, archivedIds),
-				notInArray(schema.sessions.id, detachedIds),
-			),
-		);
+}
+
+/**
+ * Every main-thread session (or just `sessionId`) whose last activity (newest JSONL write or
+ * unarchive) is older than `days` days, except already archived ones. Oldest JSONL activity first.
+ */
+function dueSessionIds(db: IndexDb, {now, days, fileMtimeMs}: DueOptions, sessionId?: string): string[]
+{
+	if (days <= 0) return [];
+	const cutoff = now - days * DAY_MS;
 	return db
 		.select(
 			{
@@ -78,8 +99,7 @@ function dueSessionIds(db: IndexDb, {now, days, fileMtimeMs}: DueOptions, sessio
 				lt(schema.sessions.mtimeMs, cutoff),
 				or(isNull(schema.unarchivedSessions.unarchivedAt), lt(schema.unarchivedSessions.unarchivedAt, cutoff)),
 				eq(schema.sessions.isSidechain, 0),
-				notInArray(schema.sessions.id, archivedIds),
-				notInArray(schema.sessions.id, idsWithNestedSessions),
+				notInArray(schema.sessions.id, archivedIds(db)),
 				sessionId === undefined ? undefined : eq(schema.sessions.id, sessionId),
 			),
 		)
@@ -93,10 +113,14 @@ function dueSessionIds(db: IndexDb, {now, days, fileMtimeMs}: DueOptions, sessio
 		.map(({id}) => id);
 }
 
-/** Archive every due session that nothing keeps. Returns the archived ids, oldest JSONL activity first. */
+/**
+ * Archive every due session that nothing keeps and that has no session still nested under it.
+ * Returns the archived ids, oldest JSONL activity first.
+ */
 export function sweepInactiveSessions(db: IndexDb, {keepIds, archive, ...due}: SweepOptions): string[]
 {
-	const archived = dueSessionIds(db, due).filter((id) => !keepIds.has(id));
+	const heads = new Set(nestedSessions(db).map(({headId}) => headId));
+	const archived = dueSessionIds(db, due).filter((id) => !keepIds.has(id) && !heads.has(id));
 	for (const id of archived) archive(id);
 	return archived;
 }
@@ -114,7 +138,7 @@ export interface KeepFacts
 }
 
 /** What keeps one session. */
-interface KeepSources
+export interface KeepSources
 {
 	pinned: boolean;
 	open: boolean;
@@ -154,24 +178,6 @@ export function collectKeepSources({
 	);
 }
 
-/** Why a due session is kept, in upstream's `autoArchiveHold` vocabulary; `live_pane` is local-only. */
-export type AutoArchiveHold =
-	|
-	  {
-			reason: "running" | "pinned" | "on_screen" | "awaiting_input";
-	  }
-	|
-	  {
-			reason: "losable_work";
-			detail: "background_task";
-			count: number;
-	  }
-	|
-	  {
-			reason: "losable_work";
-			detail: "loop" | "live_pane";
-	  };
-
 export interface HoldOptions extends DueOptions
 {
 	keep: ReadonlyMap<string, KeepSources>;
@@ -179,8 +185,9 @@ export interface HoldOptions extends DueOptions
 
 /**
  * Why the sweep leaves `sessionId` alone although it is due, or undefined when it isn't due or
- * nothing keeps it. Several sources pick one reason in upstream's enum order. A waiting session's
- * live process is the wait itself, so it doesn't also count as losable work.
+ * nothing keeps it. Several sources pick one reason in the order the Claude desktop app checks them,
+ * where an open session reads as on screen even while it waits for a reply. A waiting session's live
+ * process is the wait itself, so it doesn't also count as losable work.
  */
 export function autoArchiveHold(
 	db: IndexDb,
@@ -188,35 +195,55 @@ export function autoArchiveHold(
 	{keep, ...due}: HoldOptions,
 ): AutoArchiveHold | undefined
 {
+	if (dueSessionIds(db, due, sessionId).length === 0) return undefined;
 	const sources = keep.get(sessionId);
-	if (sources === undefined || dueSessionIds(db, due, sessionId).length === 0) return undefined;
-	if (sources.state === "working")
+	const state = sources?.state ?? "ended";
+	if (state === "working")
 		return {
 			reason: "running",
 		};
-	if (sources.pinned)
+	if (sources?.pinned === true)
 		return {
 			reason: "pinned",
 		};
-	if (sources.runningBackgroundTasks > 0)
+	if (sources !== undefined && sources.runningBackgroundTasks > 0)
 		return {
 			reason: "losable_work",
 			detail: "background_task",
 			count: sources.runningBackgroundTasks,
 		};
-	if (sources.hasCrons)
+	if (sources?.hasCrons === true)
 		return {
 			reason: "losable_work",
 			detail: "loop",
 		};
-	if (sources.state !== "waiting" && (sources.inPane || isLiveSessionState(sources.state)))
+	if (state !== "waiting" && (sources?.inPane === true || isLiveSessionState(state)))
 		return {
 			reason: "losable_work",
 			detail: "live_pane",
 		};
-	return {
-		reason: sources.open ? "on_screen" : "awaiting_input",
-	};
+	const nested = nestedSessions(db, sessionId);
+	if (nested.length > 0)
+		return nested.some(({id}) => keep.get(id)?.pinned === true)
+			?
+				{
+					reason: "live_children",
+					detail: "pinned",
+				}
+			:
+				{
+					reason: "live_children",
+				};
+	if (sources?.open === true)
+		return {
+			reason: "on_screen",
+		};
+	return state === "waiting"
+		?
+			{
+				reason: "awaiting_input",
+			}
+		: undefined;
 }
 
 export interface AutoArchiveRunnerDeps

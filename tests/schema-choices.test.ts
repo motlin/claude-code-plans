@@ -33,6 +33,7 @@ import
 	ArtifactToolResultSchema,
 	ArtifactUserScopeSchema,
 } from "../src/lib/artifact-schemas";
+import {AutoArchiveHoldSchema} from "../src/lib/auto-archive-hold";
 import {ChangedFileKindSchema} from "../src/lib/changed-file-kind";
 import {CodeThemeDarkSchema, CodeThemeLightSchema} from "../src/lib/code-themes";
 import {InterfaceFontSchema, ResponseFontSchema} from "../src/lib/appearance";
@@ -236,6 +237,7 @@ const ROOTS: ReadonlyArray<readonly [string, unknown]> = [
 	["EffortLevelSchema", EffortLevelSchema],
 	["LiveOptionChangeSchema", LiveOptionChangeSchema],
 	["PinDropOutcomeSchema", PinDropOutcomeSchema],
+	["AutoArchiveHoldSchema", AutoArchiveHoldSchema],
 	["ContextAttachmentKindSchema", ContextAttachmentKindSchema],
 	["PendingApprovalToolNameSchema", PendingApprovalToolNameSchema],
 	["UnifiedSearchParamsSchema", UnifiedSearchParamsSchema],

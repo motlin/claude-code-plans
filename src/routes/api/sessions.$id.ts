@@ -225,6 +225,10 @@ export const Route = createFileRoute("/api/sessions/$id")(
 							viewedState: getSessionViewedState(index, id, getCurrentSessionMessageIndex(index, id)),
 						};
 
+						const {autoArchiveHoldLookup} = await import("../../lib/auto-archive-keep");
+						const autoArchiveHold = autoArchiveHoldLookup(index)(id, sessionRow.mtimeMs);
+						if (autoArchiveHold !== undefined) detail.autoArchiveHold = autoArchiveHold;
+
 						// Beside a generated title the CLI's AI title is only an older name.
 						const aiTitle =
 							shownGeneratedTitle(titledSession) === null

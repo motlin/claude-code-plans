@@ -1,4 +1,4 @@
-import {writeFileSync, mkdirSync, rmSync} from "node:fs";
+import {writeFileSync, mkdirSync, rmSync, utimesSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
@@ -20,6 +20,9 @@ import {addNotification, clearAllNotifications} from "../src/lib/notifications-s
 import {clearSessionRegistry, refreshSessionRegistry} from "../src/lib/session-registry-store";
 import {startTurnVerdictWorker} from "../src/lib/turn-verdict";
 import {startSessionTitleWorker} from "../src/lib/session-title-generator";
+import {currentKeepSources} from "../src/lib/auto-archive-keep";
+import {reportKeptSessions} from "../src/lib/auto-archive-service";
+import {updateAutoArchiveInactiveDays} from "../src/lib/config";
 
 const testDir = join(tmpdir(), "claude-session-summary-test-" + process.pid);
 const PROJECT_ID = "-tmp-test-alice-project";
@@ -44,6 +47,8 @@ beforeEach(async () =>
 			recursive: true,
 		},
 	);
+	vi.stubEnv("XDG_CONFIG_HOME", join(testDir, "config"));
+	vi.stubEnv("XDG_CACHE_HOME", join(testDir, "cache"));
 	db = openTestDb();
 	clearLiveSubagents();
 	for (const entry of getActiveSessionEntries())
@@ -60,6 +65,7 @@ afterEach(() =>
 		markSessionEnded(entry.sessionId);
 	}
 	clearLiveSubagents();
+	vi.unstubAllEnvs();
 	db.close();
 	rmSync(
 		testDir,
@@ -163,6 +169,155 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 				blockedSince: null,
 			},
 		);
+	});
+
+	describe("autoArchiveHold", () =>
+	{
+		const DUE_MS = 946_598_400_000;
+		const broadcasts: string[] = [];
+		const report = (pinnedIds: string[], openIds: string[]) =>
+		{
+			reportKeptSessions(
+				{
+					browserId: "test-browser",
+					tabId: "test-tab",
+					pinnedIds,
+					openIds,
+				},
+				db.index,
+				(type) =>
+				{
+					broadcasts.push(type);
+				},
+			);
+		};
+		const hold = () => buildSessionSummaryPayloadFromDb(db.index, "session-test-100")?.autoArchiveHold;
+		const touch = (mtimeMs: number) =>
+		{
+			utimesSync(join(testDir, PROJECT_ID, "session-test-100.jsonl"), mtimeMs / 1000, mtimeMs / 1000);
+		};
+
+		beforeEach(async () =>
+		{
+			await indexSession();
+			mkdirSync(
+				join(testDir, "cache", "claude-code-plans"),
+				{
+					recursive: true,
+				},
+			);
+			await updateAutoArchiveInactiveDays(7);
+			touch(DUE_MS);
+			broadcasts.length = 0;
+		});
+
+		afterEach(() =>
+		{
+			report([], []);
+		});
+
+		it("carries what keeps a due session, and nothing for a fresh one", () =>
+		{
+			const unkept = hold();
+			report(["session-test-100"], []);
+			const pinned = hold();
+			touch(Date.now());
+			const fresh = hold();
+			touch(DUE_MS);
+			report([], ["session-test-100"]);
+			const open = hold();
+
+			expect(
+				{
+					unkept,
+					pinned,
+					fresh,
+					open,
+				},
+			).toStrictEqual(
+				{
+					unkept: undefined,
+					pinned:
+					{
+						reason: "pinned",
+					},
+					fresh: undefined,
+					open:
+					{
+						reason: "on_screen",
+					},
+				},
+			);
+		});
+
+		it("tells open pages when a due session's pin or open tab changes, and only then", () =>
+		{
+			const counts: number[] = [];
+			const reportAndCount = (pinnedIds: string[], openIds: string[]) =>
+			{
+				report(pinnedIds, openIds);
+				counts.push(broadcasts.length);
+			};
+			reportAndCount([], ["session-test-100"]);
+			reportAndCount([], ["session-test-100"]);
+			reportAndCount(["session-test-100"], []);
+			reportAndCount([], []);
+			touch(Date.now());
+			reportAndCount([], ["session-test-100"]);
+
+			expect(
+				{
+					counts,
+					types: [...new Set(broadcasts)],
+				},
+			).toStrictEqual(
+				{
+					counts: [1, 1, 2, 3, 3],
+					types: ["session:updated"],
+				},
+			);
+		});
+
+		it("reads the live hook store, and lets the activity scan overrule its state", () =>
+		{
+			markSessionActive(
+				"session-test-100",
+				{
+					cwd: PROJECT_PATH,
+				},
+			);
+			setSessionState("session-test-100", "waiting");
+
+			expect(
+				{
+					hold: hold(),
+					live: currentKeepSources().get("session-test-100"),
+					scanned: currentKeepSources([
+						{
+							sessionId: "session-test-100",
+							state: "working",
+						},
+					]).get("session-test-100")?.state,
+				},
+			).toStrictEqual(
+				{
+					hold:
+					{
+						reason: "awaiting_input",
+					},
+					live:
+					{
+						pinned: false,
+						open: false,
+						state: "waiting",
+						runningBackgroundTasks: 0,
+						hasCrons: false,
+						inPane: false,
+					},
+					scanned: "working",
+				},
+			);
+		});
 	});
 
 	it("carries the CLI's AI title alongside a /rename title", async () =>
