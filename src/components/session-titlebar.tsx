@@ -210,10 +210,19 @@ function OriginPill({
 export type ProjectMenuSession = Pick<SessionDetailData, "projectPath" | "cwd" | "gitBranch" | "pr">;
 
 /**
- * The project menu's items: the composer branch strip's project button, and the header menu's
- * Project submenu, which keeps them reachable while the strip is hidden.
+ * The project menu's items: the composer branch strip's project button, the session chin's folder, and the header
+ * menu's Project submenu, which keeps them reachable while the strip is hidden.
  */
-function ProjectMenuItems({sessionId, session}: {sessionId: string; session: ProjectMenuSession})
+export function ProjectMenuItems({
+	sessionId,
+	session,
+	withBranch = true,
+}: {
+	sessionId: string;
+	session: ProjectMenuSession;
+	/** False leaves out "Copy branch name", for the session chin, whose branch is its own fact. */
+	withBranch?: boolean;
+})
 {
 	const toast = useToast();
 	const path = session.projectPath ?? session.cwd;
@@ -244,7 +253,9 @@ function ProjectMenuItems({sessionId, session}: {sessionId: string; session: Pro
 				</MenuItem>
 			)}
 			{path !== null && <MenuItem onSelect={() => void copy(path, "Path")}>Copy path</MenuItem>}
-			{branch !== null && <MenuItem onSelect={() => void copy(branch, "Branch name")}>Copy branch name</MenuItem>}
+			{withBranch && branch !== null && (
+				<MenuItem onSelect={() => void copy(branch, "Branch name")}>Copy branch name</MenuItem>
+			)}
 			{repository !== null && (
 				<MenuItem onSelect={() => window.open(repository, "_blank", "noopener,noreferrer")}>
 					Open repository on GitHub

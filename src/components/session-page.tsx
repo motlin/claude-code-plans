@@ -53,8 +53,8 @@ import {useLimitAutoResume} from "../hooks/use-limit-auto-resume";
 import {useRespondingHere} from "../hooks/use-responding-here";
 import {ArchivedComposerNote} from "./archived-composer-note";
 import {Composer, type ComposerRewindState} from "./composer";
-import {ComposerRowFacts} from "./composer-row-facts";
-import {composerRowFacts} from "../lib/composer-row-facts";
+import {SessionRowFacts} from "./session-row-facts";
+import {useNewSessionInProject} from "../hooks/use-new-session-in-project";
 import {terminalHostLabel} from "../lib/session-environment";
 import type {UsageRingContext} from "./usage-popover-context";
 import {formatSendTime} from "../lib/timestamp-format";
@@ -172,7 +172,6 @@ import
 } from "../lib/stale-compact";
 import {useStaleCompactIdle} from "../hooks/use-stale-compact-idle";
 import type {StaleCompactBandProps} from "./stale-compact-band";
-import {requestHomeComposerFocus, requestHomeLaunchFolder} from "../lib/home-composer-focus";
 import {WorkingMarker} from "./working-marker";
 import {useWorkingMarkerState} from "./use-working-marker-state";
 import {usePermissionAnswer} from "./use-permission-answer";
@@ -1095,23 +1094,10 @@ function SessionView({
 	);
 	const chinPane = herdr.panes.find((pane) => pane.sessionId === sessionId);
 	const hostLabel = chinPane === undefined ? null : terminalHostLabel(chinPane);
-	const {projectName, projectPath, cwd, gitBranch} = data;
 	// Memoized, so typing doesn't redraw the chin.
 	const rowFacts = useMemo(
-		() => (
-			<ComposerRowFacts
-				facts={composerRowFacts(
-					{
-						projectName,
-						projectPath,
-						cwd,
-						gitBranch,
-						hostLabel,
-					},
-				)}
-			/>
-		),
-		[projectName, projectPath, cwd, gitBranch, hostLabel],
+		() => <SessionRowFacts sessionId={sessionId} session={data} hostLabel={hostLabel} />,
+		[sessionId, data, hostLabel],
 	);
 	// Upstream's `/status`: a client-only user row and Session info card after the newest line, live on every render.
 	const turnActive = workingMarkerState.status !== "idle";
@@ -2342,15 +2328,11 @@ function SessionView({
 		[sessionId, refusalFallback, cardHeld, refusalNewSession, refusalEditRetry],
 	);
 	const sessionProjectId = data.projectId;
+	const newSessionInProject = useNewSessionInProject();
 	const coldResumeNewSession = useCallback(() =>
 	{
-		requestHomeLaunchFolder(sessionProjectId);
-		void navigate(
-			{
-				to: "/",
-			},
-		).then(requestHomeComposerFocus);
-	}, [navigate, sessionProjectId]);
+		newSessionInProject(sessionProjectId);
+	}, [newSessionInProject, sessionProjectId]);
 	// The usage card's Compact this session: the rail's send and gate, without the rail's context-percent floor.
 	const usageCardCompact = compactActionState(
 		{

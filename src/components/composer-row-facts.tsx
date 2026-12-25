@@ -1,6 +1,7 @@
 import type {ReactNode} from "react";
 
 import type {ComposerRowFacts as Facts} from "../lib/composer-row-facts";
+import {useAfterMenuClose} from "./sidebar/use-after-menu-close";
 import
 {
 	PLACE_CHIP_LABEL_CLASS,
@@ -18,6 +19,9 @@ import {Icon, type IconName} from "./ui/icon";
 import {Menu, MenuContent, MenuTrigger} from "./ui/menu";
 import {Tooltip} from "./ui/tooltip";
 
+/** A fact's menu rows. `later` holds an action that moves focus itself until the menu has closed. */
+type RowFactMenu = (later: ReturnType<typeof useAfterMenuClose>["later"]) => ReactNode;
+
 /** Whether a fact's words are cut short, or hidden down to the icon by a narrow row. */
 function wordsClipped(button: HTMLElement): boolean
 {
@@ -30,14 +34,14 @@ function wordsClipped(button: HTMLElement): boolean
 	);
 }
 
-/** One fact of the session chin: a ghost button opening `children` as its menu, or plain text when it offers nothing. */
+/** One fact of the session chin: a ghost button opening its menu, or plain text when it offers nothing. */
 function RowFact({
 	fact,
 	name,
 	icon,
 	label,
 	widthClass,
-	children,
+	menu,
 }: {
 	/** The end of upstream's `composer-row-*` test id. */
 	fact: "folder" | "environment" | "branch";
@@ -46,12 +50,13 @@ function RowFact({
 	label: string;
 	/** When the words narrow or hide. */
 	widthClass: string;
-	children?: ReactNode;
+	menu: RowFactMenu | undefined;
 })
 {
+	const {later, menuProps, contentProps} = useAfterMenuClose();
 	const testId = `composer-row-${fact}`;
 	const words = <span className={PLACE_CHIP_LABEL_CLASS}>{label}</span>;
-	if (children === undefined)
+	if (menu === undefined)
 	{
 		return (
 			<span data-testid={testId} title={label} className={ROW_FACT_PLAIN_CLASS}>
@@ -63,7 +68,7 @@ function RowFact({
 		);
 	}
 	return (
-		<Menu>
+		<Menu {...menuProps}>
 			<Tooltip content={label} side="top" openWhen={wordsClipped} suppressAfterPopup>
 				<MenuTrigger
 					data-cds="Button"
@@ -77,8 +82,8 @@ function RowFact({
 					<span className={`${ROW_FACT_BUTTON_WORDS_CLASS} ${widthClass}`}>{words}</span>
 				</MenuTrigger>
 			</Tooltip>
-			<MenuContent side="top" align="start">
-				{children}
+			<MenuContent side="top" align="start" {...contentProps}>
+				{menu(later)}
 			</MenuContent>
 		</Menu>
 	);
@@ -93,9 +98,9 @@ export function ComposerRowFacts({
 	/** Each fact's menu rows; a fact without them is plain text. */
 	menus?:
 	{
-		folder?: ReactNode;
-		place?: ReactNode;
-		branch?: ReactNode;
+		folder?: RowFactMenu | undefined;
+		place?: RowFactMenu | undefined;
+		branch?: RowFactMenu | undefined;
 	};
 })
 {
@@ -108,9 +113,8 @@ export function ComposerRowFacts({
 					icon="Folder"
 					label={folder.label}
 					widthClass={ROW_FACT_NAMED_WIDTH_CLASS}
-				>
-					{menus?.folder}
-				</RowFact>
+					menu={menus?.folder}
+				/>
 			)}
 			<RowFact
 				fact="environment"
@@ -122,9 +126,8 @@ export function ComposerRowFacts({
 						? ROW_FACT_PLACE_BESIDE_BRANCH_WIDTH_CLASS
 						: ROW_FACT_PLACE_WIDTH_CLASS
 				}
-			>
-				{menus?.place}
-			</RowFact>
+				menu={menus?.place}
+			/>
 			{branch !== null && (
 				<RowFact
 					fact="branch"
@@ -132,9 +135,8 @@ export function ComposerRowFacts({
 					icon="GitBranch"
 					label={branch.label}
 					widthClass={branch.madeUp ? ROW_FACT_MADE_UP_BRANCH_CLASS : ROW_FACT_NAMED_WIDTH_CLASS}
-				>
-					{menus?.branch}
-				</RowFact>
+					menu={menus?.branch}
+				/>
 			)}
 		</div>
 	);

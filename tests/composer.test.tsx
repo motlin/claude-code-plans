@@ -751,7 +751,7 @@ describe("Composer", () =>
 					toFake: ["Date"],
 				},
 			);
-			const sessionComposer = (madeUp: boolean, menu?: ReactNode) => (
+			const sessionComposer = (madeUp: boolean, menu?: () => ReactNode) => (
 				<Composer
 					variant="session"
 					draftKey="session-alice"
@@ -902,7 +902,7 @@ describe("Composer", () =>
 			);
 
 			// With menus each fact is a button; a branch name Claude made up keeps only its icon.
-			rerender(sessionComposer(true, <span>Menu</span>));
+			rerender(sessionComposer(true, () => <span>Menu</span>));
 			expect(rowFacts()).toStrictEqual([
 				[
 					"BUTTON",

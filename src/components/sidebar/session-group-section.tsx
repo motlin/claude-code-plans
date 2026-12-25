@@ -23,6 +23,7 @@ import
 
 import {projectsQueryOptions} from "../../lib/api/projects";
 import {requestHomeComposerFocus, requestHomeLaunchFolder} from "../../lib/home-composer-focus";
+import {useNewSessionInProject} from "../../hooks/use-new-session-in-project";
 import type {SidebarDragRowProps} from "../../hooks/use-sidebar-drag";
 import {startSessionSwitchJourney} from "../../lib/perf/field-journeys";
 import {prEntries, type PrEntry} from "../../lib/pr-entries";
@@ -140,7 +141,7 @@ export function HeaderControls({filterSlot, trailing}: {filterSlot: ReactNode; t
  */
 function useProjectNewSession(group: SessionGroup<SidebarSessionRow>, isProject: boolean): (() => void) | null
 {
-	const navigate = useNavigate();
+	const newSessionInProject = useNewSessionInProject();
 	const {data: projects} = useQuery(
 		{
 			...projectsQueryOptions(),
@@ -152,13 +153,7 @@ function useProjectNewSession(group: SessionGroup<SidebarSessionRow>, isProject:
 	if (!isProject || typeof project?.projectPath !== "string") return null;
 	return () =>
 	{
-		setPendingLaunchGroup(null);
-		requestHomeLaunchFolder(project.id);
-		void navigate(
-			{
-				to: "/",
-			},
-		).then(requestHomeComposerFocus);
+		newSessionInProject(project.id);
 	};
 }
 
