@@ -449,7 +449,20 @@ async function drainQueue(): Promise<void>
 	}
 }
 
-/** Load the stored titles and start titling requested sessions; `onTitle` rebroadcasts a session whose title changed. */
+/**
+ * Load the stored titles that every view shows. The server calls this before it answers a request, long before the
+ * worker starts, so a restart never shows pane names first.
+ */
+export function loadStoredSessionTitles(summariesDb: SummariesDb): void
+{
+	state.titles.clear();
+	for (const row of summariesDb.select().from(schema.generatedTitles).all())
+	{
+		state.titles.set(row.sessionId, toStored(row));
+	}
+}
+
+/** Start titling requested sessions; `onTitle` rebroadcasts a session whose title changed. */
 export function startSessionTitleWorker({
 	summariesDb,
 	projectsDir,
@@ -460,10 +473,6 @@ export function startSessionTitleWorker({
 	runModel?: RunModel;
 }): () => void
 {
-	for (const row of summariesDb.select().from(schema.generatedTitles).all())
-	{
-		state.titles.set(row.sessionId, toStored(row));
-	}
 	const controller = new AbortController();
 	state.worker =
 	{

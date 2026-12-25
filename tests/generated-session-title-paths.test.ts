@@ -4,7 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {indexJsonlFile, indexSessionsIndex} from "../src/lib/db/indexer";
-import {startSessionTitleWorker} from "../src/lib/session-title-generator";
+import {loadStoredSessionTitles} from "../src/lib/session-title-generator";
 import {Route as projectSessionsRoute} from "../src/routes/api/projects.$id.sessions";
 import {Route as sessionDetailRoute} from "../src/routes/api/sessions.$id";
 import {Route as sessionsLookupRoute} from "../src/routes/api/sessions.lookup";
@@ -14,6 +14,7 @@ import {Route as sessionTitlesRoute} from "../src/routes/api/sessions.titles";
  * A Remote Control bridged session named only by its pane name shows the title generated from its conversation on
  * every path that names it (sidebar list, pins lookup, palette titles, project page, session header), not only the
  * session list payload. A session that is not bridged keeps its indexed title even with a stored generated title.
+ * The stored titles show without the title worker, which the server starts only after its initial scan.
  */
 
 type ApiHandler = (context: {
@@ -181,21 +182,6 @@ afterEach(() =>
 	);
 });
 
-/** Load the stored titles the way the server does. */
-function startTitles(): () => void
-{
-	return startSessionTitleWorker(
-		{
-			summariesDb: db.summaries,
-			projectsDir,
-			runModel: async () => Promise.reject(new Error("The stored titles are current")),
-			onTitle: () =>
-			{
-			},
-		},
-	);
-}
-
 async function getJson(
 	Route: unknown,
 	url: string,
@@ -245,90 +231,83 @@ describe("a pane-named bridged session's generated title", () =>
 {
 	it("names the session on every list, lookup and title path, and leaves a local session alone", async () =>
 	{
-		const stop = startTitles();
-		try
+		loadStoredSessionTitles(db.summaries);
+		const ids = `${BRIDGED},${LOCAL}`;
+		const lookup = (await getJson(sessionsLookupRoute, `/api/sessions/lookup?ids=${ids}`)) as Array<
 		{
-			const ids = `${BRIDGED},${LOCAL}`;
-			const lookup = (await getJson(sessionsLookupRoute, `/api/sessions/lookup?ids=${ids}`)) as Array<
+			id: string;
+			title: string;
+		}>;
+		const titles = (await getJson(sessionTitlesRoute, `/api/sessions/titles?ids=${ids}`)) as
+		{
+			titles: Record<string, string>;
+		};
+		const project = (await getJson(
+			projectSessionsRoute,
+			`/api/projects/${projectId}/sessions`,
 			{
-				id: string;
-				title: string;
-			}>;
-			const titles = (await getJson(sessionTitlesRoute, `/api/sessions/titles?ids=${ids}`)) as
+				id: projectId,
+			},
+		)) as Array<
+		{
+			id: string;
+			title: string;
+		}>;
+		const bridgedDetail = (await getJson(
+			sessionDetailRoute,
+			`/api/sessions/${BRIDGED}`,
 			{
-				titles: Record<string, string>;
-			};
-			const project = (await getJson(
-				projectSessionsRoute,
-				`/api/projects/${projectId}/sessions`,
-				{
-					id: projectId,
-				},
-			)) as Array<
+				id: BRIDGED,
+			},
+		)) as
+		{
+			title: string;
+		};
+		const localDetail = (await getJson(
+			sessionDetailRoute,
+			`/api/sessions/${LOCAL}`,
 			{
-				id: string;
-				title: string;
-			}>;
-			const bridgedDetail = (await getJson(
-				sessionDetailRoute,
-				`/api/sessions/${BRIDGED}`,
-				{
-					id: BRIDGED,
-				},
-			)) as
-			{
-				title: string;
-			};
-			const localDetail = (await getJson(
-				sessionDetailRoute,
-				`/api/sessions/${LOCAL}`,
-				{
-					id: LOCAL,
-				},
-			)) as
-			{
-				title: string;
-			};
+				id: LOCAL,
+			},
+		)) as
+		{
+			title: string;
+		};
 
-			expect(
+		expect(
+			{
+				lookup: titlesById(lookup),
+				titles: titles.titles,
+				project: titlesById(project),
+				detail:
 				{
-					lookup: titlesById(lookup),
-					titles: titles.titles,
-					project: titlesById(project),
-					detail:
-					{
-						[BRIDGED]: bridgedDetail.title,
-						[LOCAL]: localDetail.title,
-					},
+					[BRIDGED]: bridgedDetail.title,
+					[LOCAL]: localDetail.title,
 				},
-			).toStrictEqual(
+			},
+		).toStrictEqual(
+			{
+				lookup:
 				{
-					lookup:
-					{
-						[BRIDGED]: GENERATED,
-						[LOCAL]: "do-all",
-					},
-					titles:
-					{
-						[BRIDGED]: GENERATED,
-						[LOCAL]: "do-all",
-					},
-					project:
-					{
-						[BRIDGED]: GENERATED,
-						[LOCAL]: "do-all",
-					},
-					detail:
-					{
-						[BRIDGED]: GENERATED,
-						[LOCAL]: "do-all",
-					},
+					[BRIDGED]: GENERATED,
+					[LOCAL]: "do-all",
 				},
-			);
-		}
-		finally
-		{
-			stop();
-		}
+				titles:
+				{
+					[BRIDGED]: GENERATED,
+					[LOCAL]: "do-all",
+				},
+				project:
+				{
+					[BRIDGED]: GENERATED,
+					[LOCAL]: "do-all",
+				},
+				detail:
+				{
+					[BRIDGED]: GENERATED,
+					[LOCAL]: "do-all",
+				},
+			},
+		);
 	});
 });

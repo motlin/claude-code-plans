@@ -28,7 +28,7 @@ import
 import {startSweep, stopSweep} from "./lib/active-session-store";
 import {startAutoArchive, stopAutoArchive} from "./lib/auto-archive-service";
 import {startTurnVerdictWorker} from "./lib/turn-verdict";
-import {startSessionTitleWorker} from "./lib/session-title-generator";
+import {loadStoredSessionTitles, startSessionTitleWorker} from "./lib/session-title-generator";
 import {SESSION_REGISTRY_DIR} from "./lib/session-registry";
 import {startSessionRegistryMonitor, stopSessionRegistryMonitor} from "./lib/session-registry-store";
 import {persistBridgePushedTitlesTo} from "./lib/bridge-pushed-title-store";
@@ -140,7 +140,9 @@ void (async () =>
 		if (stopped()) return;
 		await trackActivity("startup open database", async () =>
 		{
-			const {index} = await initDb();
+			const {index, summaries} = await initDb();
+			// Before the snapshots below, which hold displayed titles, and before the first list is served.
+			loadStoredSessionTitles(summaries);
 			// Before any request is answered, so every later change to a row a page has read is broadcast.
 			seedSessionSnapshots(index);
 		});

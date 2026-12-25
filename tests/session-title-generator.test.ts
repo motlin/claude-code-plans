@@ -11,6 +11,7 @@ import
 	generatedTitleSources,
 	generateSessionTitle,
 	isPaneNameTitle,
+	loadStoredSessionTitles,
 	parseGeneratedTitle,
 	requestSessionTitle,
 	startSessionTitleWorker,
@@ -981,6 +982,7 @@ describe("session title worker", () =>
 			)
 			.run();
 		const model = stubModel("Klass pull request 910");
+		loadStoredSessionTitles(db.summaries);
 		const stop = startSessionTitleWorker(
 			{
 				summariesDb: db.summaries,

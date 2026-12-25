@@ -33,4 +33,20 @@ describe("server startup order", () =>
 			},
 		);
 	});
+
+	it("loads the stored session titles before any request is answered", () =>
+	{
+		const load = at("loadStoredSessionTitles(");
+		expect(
+			{
+				afterDb: load > at("await initDb()"),
+				beforeRequests: load < at("\t\tmarkDatabasesOpened();"),
+			},
+		).toStrictEqual(
+			{
+				afterDb: true,
+				beforeRequests: true,
+			},
+		);
+	});
 });
