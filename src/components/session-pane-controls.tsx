@@ -728,17 +728,12 @@ function SidePanelStrip({
 			moveTo(id, target);
 		};
 	};
-	/** Upstream's `onReorder`: the page moves in its pane too, a preview is kept, and the strip's order is stored. */
-	const moveTo = (id: string, index: number) =>
+	/** The strip with `id` at `index`, which moves a page in its pane too. */
+	const placeAt = (id: string, index: number): string[] =>
 	{
 		const {pane, page} = paneOfStripId(id);
 		const paged = pages[pane];
 		const next = strip.filter((tab) => tab !== id).toSpliced(index, 0, id);
-		moved.current =
-		{
-			id,
-			from: strip.indexOf(id),
-		};
 		if (page !== null && paged !== undefined)
 		{
 			const own = next.flatMap((tab) =>
@@ -748,9 +743,38 @@ function SidePanelStrip({
 			});
 			const delta = own.indexOf(page) - paged.tabs.findIndex((tab) => tab.id === page);
 			if (delta !== 0) paged.reorder(page, delta);
-			if (paged.tabs.some((tab) => tab.id === page && tab.preview)) paged.keep?.(page);
 		}
+		return next;
+	};
+	/** Upstream's `onReorder`: the tab moves and is announced, a preview is kept, and the strip's order is stored. */
+	const moveTo = (id: string, index: number) =>
+	{
+		const {page} = tabOf(id);
+		moved.current =
+		{
+			id,
+			from: strip.indexOf(id),
+		};
+		const next = placeAt(id, index);
+		if (page?.preview === true) page.keep?.();
 		side.orderStrip(next);
+	};
+	/**
+	 * A pick in the More tabs menu (upstream's `onReorder` with "pick"): the tab takes the last place in view and shows,
+	 * with nothing announced and a preview left one. A fixed tab only shows.
+	 */
+	const pickHidden = (id: string) =>
+	{
+		const last = strip.findLastIndex((tab) => !isFixed(tab) && !hidden.includes(tab));
+		if (last === -1 || isFixed(id))
+		{
+			tabOf(id).select();
+			return;
+		}
+		moved.current = null;
+		const {pane, page} = paneOfStripId(id);
+		side.orderStrip(placeAt(id, strip.indexOf(id) < last ? last - 1 : last), pane);
+		if (page !== null) pages[pane]?.activate(page);
 	};
 	// A moved tab is announced once it has its new place and no menu is open, which would hide the announcer.
 	const [menuId, setMenuId] = useState<string | null>(null);
@@ -1176,7 +1200,10 @@ function SidePanelStrip({
 											key={id}
 											icon={tab.icon}
 											aria-describedby={close === undefined ? undefined : hintId}
-											onSelect={tab.select}
+											onSelect={() =>
+											{
+												pickHidden(id);
+											}}
 											onKeyDown={(event) =>
 											{
 												if (event.ctrlKey || event.metaKey || event.altKey) return;

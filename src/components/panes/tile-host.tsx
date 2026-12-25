@@ -2877,9 +2877,11 @@ export function TileHost({
 				update(tilesWithout(side, [tab]));
 			},
 			closeTabs: closeSideTabs,
-			orderStrip: (strip) =>
+			orderStrip: (strip, front) =>
 			{
-				if (side !== null) setSide(orderStrip(side, strip));
+				if (side === null) return;
+				const ordered = orderStrip(side, strip);
+				setSide(front === undefined ? ordered : selectTab(ordered, front));
 			},
 			toggleTile,
 			tearsOut: layout.expanded === null,

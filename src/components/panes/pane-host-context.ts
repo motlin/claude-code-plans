@@ -52,8 +52,11 @@ export interface SidePanelApi
 	closeTab: (tab: PaneKind) => void;
 	/** Closes several tabs at once and shows `front`, if it is left. */
 	closeTabs: (tabs: readonly PaneKind[], front: PaneKind) => void;
-	/** Stores the strip's order after a move: the ids of every tab in it, a paged pane's pages included. */
-	orderStrip: (strip: readonly string[]) => void;
+	/**
+	 * Stores the strip's order after a move: the ids of every tab in it, a paged pane's pages included. Shows `front` in
+	 * the same step, since a `selectTab` right after would still start from the old order.
+	 */
+	orderStrip: (strip: readonly string[], front?: PaneKind) => void;
 	/** The tile whose header holds the Side panel toggle: the one in the top end corner, else the main one. */
 	toggleTile: PaneKind;
 	/** Whether a tab can be dragged off its strip, which an expanded pane rules out. */

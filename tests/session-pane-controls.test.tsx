@@ -2132,10 +2132,59 @@ describe("SessionPaneControls", () =>
 	});
 
 	it.each(["ltr", "rtl"] as const)(
-		"moves the tabs that do not fit the strip into upstream's More tabs menu, keeping the shown tab in view and sharing the spare width (%s)",
+		"moves the tabs that do not fit the strip into upstream's More tabs menu, keeping the shown tab in view and sharing the spare width, and moves a picked one to the last place in view (%s)",
 		async (direction) =>
 		{
-			registerKinds("links", "terminal", "files");
+			registerKinds("links", "terminal");
+			const kept: string[] = [];
+			function PreviewPane()
+			{
+				const [active, setActive] = useState("a");
+				const pages = useMemo<PublishedPages>(
+					() => (
+					{
+						tabs: [
+							{
+								id: "a",
+								label: "a",
+								icon: undefined,
+								detail: undefined,
+								preview: true,
+							},
+						],
+						activeId: active,
+						showPaneTab: false,
+						activate: setActive,
+						close: () =>
+						{
+						},
+						closeMany: () =>
+						{
+						},
+						reorder: () =>
+						{
+						},
+						keep: (id) =>
+						{
+							kept.push(id);
+						},
+						renderTabMenuItems: () => null,
+					}),
+					[active],
+				);
+				usePublishPages("files", pages);
+				return <p>files body</p>;
+			}
+			unregisters.push(
+				registerPane(
+					"files",
+					{
+						title: "files",
+						publishesPages: true,
+						render: () => <PreviewPane />,
+					},
+				),
+			);
 			// Upstream's vtb geometry: 120px pills 4px apart in a 260px tablist, so only two of three fit; a tab's
 			// stretch widens it, and an RTL list lays the tabs out from its right edge.
 			const widthOf = (box: Element) => 120 + (Number(box.getAttribute("data-vtb-stretch")) || 0);
@@ -2227,6 +2276,24 @@ describe("SessionPaneControls", () =>
 				tabs: stripTabs(),
 				hidden: hiddenTabs(),
 				stretched: stretched(),
+				stored: loadSidePanelTabs("side-panel"),
+			};
+			await openMore();
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name: "a",
+					},
+				),
+			);
+			await settle();
+			const pickedPreview =
+			{
+				tabs: stripTabs(),
+				hidden: hiddenTabs(),
+				kept,
+				announced: announced(),
 			};
 			const [row] = await openMore();
 			if (row === undefined) throw new Error("no More tabs row");
@@ -2242,6 +2309,7 @@ describe("SessionPaneControls", () =>
 				{
 					atEnd,
 					picked,
+					pickedPreview,
 					closed:
 					{
 						tabs: stripTabs(),
@@ -2257,28 +2325,47 @@ describe("SessionPaneControls", () =>
 						hidden: ["links"],
 						stretched: [
 							["terminal", "8", "128px"],
-							["files", "8", "128px"],
+							["file:a", "8", "128px"],
 						],
 						menu: ["links"],
 					},
 					picked:
 					{
 						tabs: [
-							["links", true],
 							["terminal", false],
-							["files", false],
+							["links", true],
+							["a, preview", false],
 						],
-						hidden: ["files"],
+						hidden: ["file:a"],
 						stretched: [
-							["links", "8", "128px"],
 							["terminal", "8", "128px"],
+							["links", "8", "128px"],
 						],
+						stored:
+						{
+							tabs: ["terminal", "links", "files"],
+							order: ["terminal", "links", "file:a", "files"],
+							active: "links",
+							hidden: false,
+							groups: [],
+						},
+					},
+					pickedPreview:
+					{
+						tabs: [
+							["terminal", false],
+							["a, preview", true],
+							["links", false],
+						],
+						hidden: ["links"],
+						kept: [],
+						announced: "Side panel shown",
 					},
 					closed:
 					{
 						tabs: [
-							["links", true],
 							["terminal", false],
+							["a, preview", true],
 						],
 						hidden: [],
 						stretched: [],
