@@ -488,7 +488,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		);
 	});
 
-	it("paints the dock opaque to the viewport bottom with a top fade over the transcript", async () =>
+	it("paints the dock opaque to the viewport bottom with no fade over the transcript, as upstream's docked column", async () =>
 	{
 		vi.stubGlobal("EventSource", TestEventSource);
 		vi.stubGlobal("localStorage", new FakeStorage());
@@ -503,17 +503,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 
 		expect(
 			[...(footer?.classList ?? [])].filter((token) => token.startsWith("bg-") || token.startsWith("before:")),
-		).toStrictEqual([
-			"bg-surface-2",
-			"before:pointer-events-none",
-			"before:absolute",
-			"before:inset-x-0",
-			"before:bottom-full",
-			"before:h-8",
-			"before:bg-linear-to-b",
-			"before:from-transparent",
-			"before:to-surface-2",
-		]);
+		).toStrictEqual(["bg-surface-2"]);
 	});
 });
 
