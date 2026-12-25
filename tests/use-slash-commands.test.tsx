@@ -91,7 +91,17 @@ describe("useSlashCommands", () =>
 		];
 		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(responses.shift() ?? Response.json(LOADED)));
 		vi.stubGlobal("fetch", fetchMock);
-		const queryClient = new QueryClient();
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						retry: false,
+					},
+				},
+			},
+		);
 		render(
 			<QueryClientProvider client={queryClient}>
 				<Harness />

@@ -222,7 +222,7 @@ describe("shared session identity", () =>
 		);
 	});
 
-	it("retries indexing-pending responses twice and then stops", async () =>
+	it("leaves an indexing-pending response to the indexing catch-up, asking only once", async () =>
 	{
 		vi.useFakeTimers();
 		const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () =>
@@ -242,20 +242,16 @@ describe("shared session identity", () =>
 				wrapper: Wrapper,
 			},
 		);
-		await act(async () => vi.advanceTimersByTimeAsync(6001));
-		const requestsAfterRetries = fetch.mock.calls.length;
 		await act(async () => vi.advanceTimersByTimeAsync(30_000));
 		expect(
 			{
 				local: result.current,
-				requestsAfterRetries,
-				requestsAfterWaiting: fetch.mock.calls.length,
+				requests: fetch.mock.calls.length,
 			},
 		).toStrictEqual(
 			{
 				local: null,
-				requestsAfterRetries: 3,
-				requestsAfterWaiting: 3,
+				requests: 1,
 			},
 		);
 	});
@@ -308,7 +304,7 @@ describe("indexing completion catch-up", () =>
 		expect(screen.getByRole("status").textContent).toBe(ALICE);
 	});
 
-	it("retries an unseen indexing transition once, even when every status sample is already ready", async () =>
+	it("asks again once after an unseen indexing transition, even when every status sample is already ready", async () =>
 	{
 		vi.useFakeTimers();
 		const fetch = vi.fn<(url: string) => Promise<Response>>().mockImplementation(async (url: string) =>
@@ -347,8 +343,8 @@ describe("indexing completion catch-up", () =>
 			},
 		).toStrictEqual(
 			{
-				afterCatchUp: 6,
-				afterWaiting: 6,
+				afterCatchUp: 2,
+				afterWaiting: 2,
 				identity: "Unresolved",
 			},
 		);

@@ -88,6 +88,7 @@ import
 	useReviewFindingsState,
 } from "../../lib/review-findings-store";
 import {CoachMark} from "../coach-mark";
+import {useEventStreamStatus} from "../../hooks/use-claude-events";
 import {useCoachMarkSeen} from "../../hooks/use-coach-mark-seen";
 import {OpenInSubmenu, ShowInFinderItem} from "../files/file-actions-menu";
 import {FileColumnPositionSubmenu} from "../files/file-column-position-menu";
@@ -1308,7 +1309,7 @@ export interface ChangesPaneViewProps
 	/** Undefined while loading or after an error; `failure` says which. */
 	diff: SessionDiffResponse | undefined;
 	scopes: SessionDiffScopesResponse | undefined;
-	/** Set once a load has failed: still auto-retrying, or settled with a Try again action. */
+	/** Set once a load has failed: `retrying` while the server is away, since its return refetches; else Try again. */
 	failure?:
 	{
 		retrying: boolean;
@@ -2540,11 +2541,12 @@ export function ChangesPane({
 	const queryClient = useQueryClient();
 	const review = useReviewFindings(sessionId, scope, diffQuery.data);
 	const responding = useContext(SessionRespondingContext);
+	const streamDown = useEventStreamStatus() !== null;
 	const failure =
-		diffQuery.data === undefined && (diffQuery.isError || diffQuery.failureCount > 0)
+		diffQuery.data === undefined && diffQuery.isError
 			?
 				{
-					retrying: !diffQuery.isError,
+					retrying: streamDown,
 					onRetry: () => void diffQuery.refetch(),
 				}
 			: undefined;

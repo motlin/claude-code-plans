@@ -41,6 +41,7 @@ import
 	applyPlanChanged,
 	applyPlanRemoved,
 	applyReconnected,
+	refetchFailedQueries,
 	applySessionActivity,
 	applySessionAdded,
 	applySessionLinesAppended,
@@ -165,6 +166,16 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 		return () =>
 		{
 			statuslineListenersRef.current.delete(listener);
+		};
+	}, []);
+
+	const streamConnectListenersRef = useRef(new Set<() => void>());
+	const subscribeStreamConnects = useCallback((listener: () => void) =>
+	{
+		streamConnectListenersRef.current.add(listener);
+		return () =>
+		{
+			streamConnectListenersRef.current.delete(listener);
 		};
 	}, []);
 
@@ -1021,6 +1032,9 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				onStatus: (status) =>
 				{
 					streamDropStore.set(nextStreamDrop(streamDropStore.get(), status));
+					if (status !== "connected") return;
+					refetchFailedQueries(queryClient);
+					for (const listener of streamConnectListenersRef.current) listener();
 				},
 			},
 		);
@@ -1034,6 +1048,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 			subscribeSessionStates,
 			subscribeReviewOffers,
 			subscribeSessionRemovals,
+			subscribeStreamConnects,
 			dismissHookSchemaDrift,
 		}),
 		[
@@ -1042,6 +1057,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 			subscribeSessionStates,
 			subscribeReviewOffers,
 			subscribeSessionRemovals,
+			subscribeStreamConnects,
 			dismissHookSchemaDrift,
 		],
 	);

@@ -67,9 +67,7 @@ export function getCachedCanonicalSessionRouteId(queryClient: QueryClient, sessi
 	return canonical;
 }
 
-/** How long a 503 identity lookup (the index still building) waits before each of its two retries. */
-export const SESSION_IDENTITY_RETRY_DELAY_MS = 3000;
-
+/** A 503 means the index is still building; `IndexingBanner` asks again once it is ready. */
 export const sessionIdentityQueryOptions = (routeId: string) =>
 	queryOptions(
 		{
@@ -84,9 +82,6 @@ export const sessionIdentityQueryOptions = (routeId: string) =>
 				),
 			staleTime: Infinity,
 			gcTime: Infinity,
-			retry: (failureCount, error) =>
-				error instanceof ApiResponseError && error.status === 503 && failureCount < 2,
-			retryDelay: SESSION_IDENTITY_RETRY_DELAY_MS,
 		},
 	);
 

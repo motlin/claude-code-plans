@@ -28,6 +28,7 @@ export function stubClaudeEvents(
 		subscribeSessionStates: NEVER_NOTIFIES,
 		subscribeReviewOffers: NEVER_NOTIFIES,
 		subscribeSessionRemovals: NEVER_NOTIFIES,
+		subscribeStreamConnects: NEVER_NOTIFIES,
 		dismissHookSchemaDrift: () => undefined,
 		...context,
 	};

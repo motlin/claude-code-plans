@@ -1,5 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore} from "react";
 import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
+import {useRouter} from "@tanstack/react-router";
 import {z} from "zod";
 import {DOMAIN_EVENTS, SSE_EVENTS} from "../lib/event-names";
 import type
@@ -633,6 +634,8 @@ export interface ClaudeEventsContextValue
 	subscribeSessionStates: (listener: (session: SessionStateObservation) => void) => () => void;
 	subscribeReviewOffers: (listener: (sessionId: string) => void) => () => void;
 	subscribeSessionRemovals: (listener: (sessionId: string) => void) => () => void;
+	/** Runs each time the event stream connects, the first time included. */
+	subscribeStreamConnects: (listener: () => void) => () => void;
 	dismissHookSchemaDrift: (hookEventName: string) => void;
 }
 
@@ -756,6 +759,26 @@ export function useSubscribeSessionRemovals(): ClaudeEventsContextValue["subscri
 }
 
 const NO_ACTIVE_SESSIONS: ReadonlyMap<string, ActiveSessionInfo> = new Map();
+
+/**
+ * Load the page again when the event stream connects, if `error` came from a failed query: a page whose loader or
+ * suspense query failed has no mounted query left for `refetchFailedQueries` to refetch. A render crash stays.
+ */
+export function useReloadFailedPage(error: unknown): void
+{
+	const router = useRouter();
+	const queryClient = useQueryClient();
+	const subscribe = useClaudeEventsContext()?.subscribeStreamConnects;
+	useEffect(
+		() =>
+			subscribe?.(() =>
+			{
+				const queries = queryClient.getQueryCache().getAll();
+				if (queries.some((query) => query.state.error === error)) void router.invalidate();
+			}),
+		[subscribe, queryClient, router, error],
+	);
+}
 
 /** Sessions seen starting over SSE, or none when rendered outside a ClaudeEventsProvider. */
 export function useActiveSessionsIfAvailable(): ReadonlyMap<string, ActiveSessionInfo>
@@ -1561,6 +1584,23 @@ export function applyReconnected(queryClient: QueryClient): void
 	void queryClient.invalidateQueries(
 		{
 			queryKey: ["pending-question"],
+		},
+	);
+}
+
+/**
+ * Failed queries are not retried. Whatever took a request down (a server restart) took the event stream down too, so
+ * the stream connecting is when to ask again, whether or not it had ever connected before the failure.
+ */
+export function refetchFailedQueries(queryClient: QueryClient): void
+{
+	void queryClient.refetchQueries(
+		{
+			type: "active",
+			predicate: (query) => query.state.status === "error",
+		},
+		{
+			cancelRefetch: false,
 		},
 	);
 }

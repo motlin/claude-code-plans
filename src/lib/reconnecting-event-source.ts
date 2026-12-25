@@ -101,12 +101,13 @@ export function openReconnectingEventSource(url: string, options: ReconnectingEv
 		{
 			attempt = 0;
 			wakes = 0;
-			setStatus("connected");
+			// Before the status, so a query the catch-up refetches is not also refetched as a failed one.
 			if (hadError)
 			{
 				hadError = false;
 				options.onReconnected();
 			}
+			setStatus("connected");
 		});
 	};
 

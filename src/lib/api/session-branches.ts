@@ -22,7 +22,5 @@ export const sessionBranchesQueryOptions = (id: string) =>
 			queryFn: async () => apiFetch(`/api/sessions/${encodeURIComponent(id)}/branches`, SessionBranchesSchema),
 			// Read again on every open: branches change outside the app.
 			staleTime: 0,
-			// The menu says at once when git fails; opening it again asks again.
-			retry: false,
 		},
 	);

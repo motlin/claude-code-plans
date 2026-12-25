@@ -12,8 +12,6 @@ export function composerServerStateQueryOptions(sessionId: string)
 			queryKey: [...COMPOSER_SERVER_STATE_KEY, sessionId] as const,
 			queryFn: async () =>
 				apiFetch(`/api/sessions/${encodeURIComponent(sessionId)}/composer-state`, ComposerServerStateResponse),
-			// The next statusline event refetches it.
-			retry: false,
 		},
 	);
 }

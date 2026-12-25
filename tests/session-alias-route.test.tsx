@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {noop, QueryClient, QueryClientProvider, timeoutManager} from "@tanstack/react-query";
+import {noop, QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import
 {
 	createMemoryHistory,
@@ -18,12 +18,7 @@ import {actAndSettle} from "./act-and-settle";
 import {StrictMode, useEffect, type ReactNode} from "react";
 import {afterEach, expect, it, vi} from "vite-plus/test";
 import {useMainScrollRestoration, type MainScrollRestorationSnapshot} from "../src/hooks/use-main-scroll-restoration";
-import
-{
-	invalidateSessionIdentities,
-	SESSION_IDENTITY_RETRY_DELAY_MS,
-	sessionIdentityQueryOptions,
-} from "../src/lib/api/session-identity";
+import {invalidateSessionIdentities, sessionIdentityQueryOptions} from "../src/lib/api/session-identity";
 import {sessionScrollKey} from "../src/lib/session-route-location";
 import {AttentionBadgeBridge} from "../src/components/attention-badge-bridge";
 import {sessionDetailQueryOptions, type SessionDetailData} from "../src/lib/api/sessions";
@@ -32,23 +27,6 @@ import {SessionChat} from "../src/components/session-chat";
 import {SessionRouteIdentity} from "../src/components/session-route-identity";
 import {renderedPageTitle} from "./rendered-page-title";
 import {fakeSettings} from "./helpers/fake-settings";
-
-// The 503 case still makes all three lookups, without sleeping through the real retry delay between them.
-timeoutManager.setTimeoutProvider(
-	{
-		setTimeout: (callback, delay) =>
-			globalThis.setTimeout(callback, delay === SESSION_IDENTITY_RETRY_DELAY_MS ? 0 : delay),
-		clearTimeout: (id) =>
-		{
-			globalThis.clearTimeout(id);
-		},
-		setInterval: (callback, delay) => globalThis.setInterval(callback, delay),
-		clearInterval: (id) =>
-		{
-			globalThis.clearInterval(id);
-		},
-	},
-);
 
 const ALIAS = "session_alice_100";
 const ALICE = "local-alice-100";
@@ -666,7 +644,7 @@ it.each([409, 503])("shows an honest %s lookup error and supports manual retry",
 				status === 409
 					? "This session link has more than one local session."
 					: "Sessions are still being indexed. Try again shortly.",
-			failedRequests: status === 503 ? 3 : 1,
+			failedRequests: 1,
 			owner: ALICE,
 			owners: new Set([ALICE]),
 		},

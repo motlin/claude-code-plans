@@ -1,51 +1,68 @@
-import {describe, expect, it} from "vite-plus/test";
-import {ApiResponseError} from "../src/lib/api/client";
-import {shouldRetryQuery} from "../src/lib/query-retry";
+import {QueryObserver} from "@tanstack/react-query";
+import {afterEach, expect, it, vi} from "vite-plus/test";
+import {fileViewQueryOptions} from "../src/lib/api/file";
 import {getRouter} from "../src/router";
 
-function apiError(status: number): ApiResponseError
+afterEach(() =>
 {
-	return new ApiResponseError(
-		"/api/count",
-		new Response(
-			null,
-			{
-				status,
-			},
-		),
-	);
-}
+	vi.unstubAllGlobals();
+});
 
-function retriesBeforeGivingUp(error: unknown): number
+it("the app's query client reports a file's 404 and a restarting server's 503 at once, after one request each", async () =>
 {
-	let failureCount = 0;
-	while (shouldRetryQuery(failureCount, error)) failureCount++;
-	return failureCount;
-}
-
-describe("shouldRetryQuery", () =>
-{
-	it("keeps retrying a 503 while the dev server restarts, and gives other failures the usual three retries", () =>
+	const requests: string[] = [];
+	vi.stubGlobal("fetch", async (input: string) =>
 	{
-		expect(
-			{
-				unavailable: retriesBeforeGivingUp(apiError(503)),
-				serverError: retriesBeforeGivingUp(apiError(500)),
-				networkError: retriesBeforeGivingUp(new TypeError("Failed to fetch")),
-			},
-		).toStrictEqual(
-			{
-				unavailable: 10,
-				serverError: 3,
-				networkError: 3,
-			},
+		requests.push(input);
+		return Promise.resolve(
+			new Response(
+				null,
+				{
+					status: requests.length === 1 ? 404 : 503,
+				},
+			),
 		);
 	});
-
-	it("is the app query client's default retry policy", () =>
+	const queryClient = getRouter().options.context.queryClient;
+	const results = [];
+	for (const path of ["/home/alice/gone.ts", "/home/alice/restarting.ts"])
 	{
-		const queryClient = getRouter().options.context.queryClient;
+		const options = fileViewQueryOptions(path);
+		const unsubscribe = new QueryObserver(queryClient, options).subscribe(() => undefined);
+		// One turn of the event loop settles the stubbed request; a retry would still be waiting out its delay.
+		await new Promise((resolve) =>
+		{
+			setTimeout(resolve, 0);
+		});
+		const state = queryClient.getQueryState(options.queryKey);
+		results.push(
+			{
+				status: state?.status,
+				error: state?.error?.message,
+			},
+		);
+		unsubscribe();
+	}
+	queryClient.clear();
 
-		expect(queryClient.getDefaultOptions().queries?.retry).toBe(shouldRetryQuery);
-	});
+	expect(
+		{
+			requests: requests.length,
+			results,
+		},
+	).toStrictEqual(
+		{
+			requests: 2,
+			results: [
+				{
+					status: "error",
+					error: expect.stringMatching(/ -> 404 $/),
+				},
+				{
+					status: "error",
+					error: expect.stringMatching(/ -> 503 $/),
+				},
+			],
+		},
+	);
 });

@@ -20,6 +20,5 @@ export const usagePeriodQueryOptions = queryOptions(
 		queryKey: ["usage-period"] as const,
 		queryFn: async () => apiFetch("/api/usage-period", PeriodUsageSchema),
 		staleTime: 300_000,
-		retry: false,
 	},
 );

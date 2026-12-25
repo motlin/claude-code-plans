@@ -41,6 +41,7 @@ async function renderFacts(githubUrl: string | null, projectPath: string | null 
 				queries:
 				{
 					staleTime: Infinity,
+					retry: false,
 				},
 			},
 		},

@@ -24,7 +24,6 @@ export function UrlElicitationDock({
 		{
 			queryKey: ["herdr-elicitation-dialog", sessionId, card.key] as const,
 			queryFn: async () => fetchHerdrElicitationDialog(sessionId, fetcher),
-			retry: false,
 		},
 	);
 	const dialogFocus = dialog.isPending ? undefined : dialog.data?.kind === "url" ? dialog.data.focus : null;

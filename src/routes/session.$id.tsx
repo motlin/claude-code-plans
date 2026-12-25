@@ -52,7 +52,7 @@ export const Route = createFileRoute("/session/$id")(
 				{
 					const options = sessionIdentityQueryOptions(sessionId);
 					const identity = queryClient.getQueryState(options.queryKey);
-					// A title refresh must not restart a terminal failure's automatic retries.
+					// A title refresh must not repeat a failed lookup.
 					if (identity?.status === "error")
 						return {
 							title: sessionIdentityFailure(identity.error).title,

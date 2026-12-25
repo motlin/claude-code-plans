@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider, useQuery} from "@tanstack/react-query";
-import {act, cleanup, render, waitFor} from "@testing-library/react";
+import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {useEffect, type ReactNode} from "react";
 import {useSubscribeSessionRemovals, useSubscribeSessionStates} from "../src/hooks/use-claude-events";
@@ -1115,6 +1115,80 @@ describe("ClaudeEventsProvider SSE stream refused while the dev server restarts"
 			},
 		);
 	});
+
+	it.each(["before the stream first connects", "while the stream is down"])(
+		"refetches only the mounted queries that failed, once, when they failed %s",
+		async (when) =>
+		{
+			let serverUp = false;
+			const requests: string[] = [];
+			function Probe({name, fails}: {name: string; fails: boolean}): ReactNode
+			{
+				const {status} = useQuery(
+					{
+						queryKey: ["probe", name],
+						queryFn: async () =>
+						{
+							requests.push(name);
+							if (fails && !serverUp) throw new Error("503");
+							return Promise.resolve(name);
+						},
+						staleTime: Infinity,
+					},
+				);
+				return <output aria-label={name}>{status}</output>;
+			}
+			const {client, eventSource} = renderProvider(
+				<>
+					<Probe name="failed" fails />
+					<Probe name="loaded" fails={false} />
+				</>,
+			);
+			const statuses = () => screen.getAllByRole("status").map((probe) => probe.textContent);
+			await act(async () =>
+				vi.waitFor(() =>
+				{
+					expect(client.isFetching()).toBe(0);
+				}),
+			);
+			const failed = statuses();
+
+			serverUp = true;
+			if (when === "while the stream is down")
+			{
+				act(() =>
+				{
+					eventSource.fail();
+					vi.advanceTimersByTime(1250);
+				});
+			}
+			const whileDown = [...requests];
+			await act(async () =>
+			{
+				TestEventSource.current!.dispatchEvent(new Event("open"));
+				await vi.waitFor(() =>
+				{
+					expect(client.isFetching()).toBe(0);
+				});
+			});
+
+			expect(
+				{
+					failed,
+					whileDown,
+					requests,
+					recovered: statuses(),
+				},
+			).toStrictEqual(
+				{
+					failed: ["error", "success"],
+					whileDown: ["failed", "loaded"],
+					requests: ["failed", "loaded", "failed"],
+					recovered: ["success", "success"],
+				},
+			);
+		},
+	);
 });
 
 describe("ClaudeEventsProvider transcript rewritten", () =>

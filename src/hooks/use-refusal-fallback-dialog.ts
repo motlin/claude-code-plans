@@ -21,7 +21,6 @@ export function useRefusalFallbackDialog(
 			queryKey: [REFUSAL_FALLBACK_QUERY_KEY, sessionId, dialogOpenAt] as const,
 			queryFn: async () => fetchHerdrRefusalFallbackDialog(sessionId, fetcher),
 			enabled: dialogOpenAt !== null,
-			retry: false,
 		},
 	);
 	return dialogOpenAt === null ? null : (dialog.data ?? null);

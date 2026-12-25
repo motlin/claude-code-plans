@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {createMemoryHistory, createRootRoute, createRouter, RouterProvider} from "@tanstack/react-router";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {ApiResponseError} from "../src/lib/api/client";
 import {CRASH_RELOAD_STUCK_MS} from "../src/components/route-crash-screen";
 import {DefaultErrorComponent} from "../src/routes/__root";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
 const staleChunk = vi.hoisted(() => (
 {
@@ -73,11 +75,106 @@ async function renderError(error: Error)
 		},
 	);
 	await router.load();
-	return render(<RouterProvider router={router} />);
+	return render(
+		<QueryClientProvider client={new QueryClient()}>
+			<RouterProvider router={router} />
+		</QueryClientProvider>,
+	);
 }
 
 describe("DefaultErrorComponent", () =>
 {
+	beforeEach(() =>
+	{
+		stubClaudeEvents();
+	});
+
+	it("loads the page again when the event stream connects after a failed request, but not after a render crash", async () =>
+	{
+		const listeners = new Set<() => void>();
+		stubClaudeEvents(
+			{},
+			{
+				subscribeStreamConnects: (listener) =>
+				{
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+			},
+		);
+		const connect = async () =>
+			act(async () =>
+			{
+				for (const listener of listeners) listener();
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 0);
+				});
+			});
+		let serverUp = false;
+		let loads = 0;
+		let crashes = true;
+		const queryClient = new QueryClient();
+		const router = createRouter(
+			{
+				routeTree: createRootRoute(
+					{
+						loader: async () =>
+						{
+							loads++;
+							return queryClient.query(
+								{
+									queryKey: ["page"],
+									queryFn: async () =>
+									{
+										if (!serverUp) throw new Error("503");
+										return Promise.resolve("Loaded page");
+									},
+									staleTime: "static",
+								},
+							);
+						},
+						component: function Page()
+						{
+							if (crashes) throw new Error("render crash");
+							return <p>Loaded page</p>;
+						},
+						errorComponent: DefaultErrorComponent,
+					},
+				),
+				history: createMemoryHistory(),
+			},
+		);
+		await router.load();
+		render(
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>,
+		);
+		const heading = () => screen.queryByRole("heading")?.textContent;
+		const failed = [heading(), loads];
+		serverUp = true;
+		await connect();
+		const crashed = [heading(), loads];
+		crashes = false;
+		await connect();
+		const stillCrashed = [heading(), loads];
+
+		expect(
+			{
+				failed,
+				crashed,
+				stillCrashed,
+			},
+		).toStrictEqual(
+			{
+				failed: ["This page ran into a problem", 1],
+				crashed: ["This page ran into a problem", 2],
+				stillCrashed: ["This page ran into a problem", 2],
+			},
+		);
+	});
+
 	it("renders API 404 errors as upstream's not-found page with Go back home and the request detail", async () =>
 	{
 		await renderError(

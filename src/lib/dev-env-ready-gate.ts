@@ -6,7 +6,7 @@
 //
 // The entries announce themselves over their environment's hot channel once loaded. Until every environment has,
 // requests wait here on the host instead of reaching the worker, and any still waiting after the timeout get a
-// quiet 503 with Retry-After that the client's retries and SSE reconnect back off on.
+// quiet 503 with Retry-After that the client's SSE reconnect backs off on.
 //
 // WebSocket upgrades skip dispatchFetch: nitro hands them to its env runner's upgrade(), which proxies them to the
 // worker as soon as the worker listens. The worker's upgrade handler silently drops any upgrade that arrives before

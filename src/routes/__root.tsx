@@ -43,6 +43,7 @@ import {ClaudeEventsProvider} from "../components/claude-events-provider";
 import {DesktopNotificationBridge} from "../components/desktop-notification-bridge";
 import {AttentionBadgeBridge} from "../components/attention-badge-bridge";
 import {WorkingCopyReviewBanner} from "../components/working-copy-review-banner";
+import {useReloadFailedPage} from "../hooks/use-claude-events";
 import {useCapabilities} from "../hooks/use-capabilities";
 import {approvalsQueryOptions} from "../lib/api/approvals";
 import {notificationsQueryOptions} from "../lib/api/notifications";
@@ -299,6 +300,7 @@ function RootErrorComponent({error, reset}: ErrorComponentProps)
 
 export function DefaultErrorComponent({error}: ErrorComponentProps)
 {
+	useReloadFailedPage(error);
 	const staleChunk = isStaleChunkError(error);
 	// A React.lazy chunk from the previous deploy; Vite's preload errors are handled before they reach here.
 	const [reloading, setReloading] = useState(staleChunk);

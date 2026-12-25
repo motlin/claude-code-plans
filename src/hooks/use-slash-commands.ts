@@ -46,7 +46,6 @@ export function useSlashCommands(
 		{
 			...slashCommandsQueryOptions(cwd),
 			enabled,
-			retry: false,
 		},
 	);
 	const withSession = useSessionCommands(session, twinCtx ?? DEFAULT_TWIN_CONTEXT);

@@ -2,7 +2,6 @@ import {createRouter} from "@tanstack/react-router";
 import {QueryClient} from "@tanstack/react-query";
 import {setupRouterSsrQueryIntegration} from "@tanstack/react-router-ssr-query";
 import {routeTree} from "./routeTree.gen";
-import {shouldRetryQuery} from "./lib/query-retry";
 import {DefaultErrorComponent} from "./routes/__root";
 import {installStaleChunkReload} from "./lib/stale-chunk-reload";
 import {trackHardLoadLocation} from "./lib/hard-load-location";
@@ -19,7 +18,8 @@ export function getRouter()
 				queries:
 				{
 					refetchOnWindowFocus: false,
-					retry: shouldRetryQuery,
+					// A failure shows at once; the event stream connecting refetches it (refetchFailedQueries).
+					retry: false,
 				},
 			},
 		},

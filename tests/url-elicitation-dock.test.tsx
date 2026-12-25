@@ -102,7 +102,21 @@ describe("UrlElicitationDock", () =>
 			),
 		);
 		render(
-			<QueryClientProvider client={new QueryClient()}>
+			<QueryClientProvider
+				client={
+					new QueryClient(
+						{
+							defaultOptions:
+							{
+								queries:
+								{
+									retry: false,
+								},
+							},
+						},
+					)
+				}
+			>
 				<UrlElicitationDock sessionId="session-1" card={CARD} fetcher={fetcher} />
 			</QueryClientProvider>,
 		);
