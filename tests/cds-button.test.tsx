@@ -62,7 +62,7 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 				]),
 			),
 		);
-		const unscanned = (["secondary", "ghost", "primary", "danger"] as const).flatMap((variant) =>
+		const unscanned = (["secondary", "ghost", "primary", "danger", "brand"] as const).flatMap((variant) =>
 			[cdsButtonClass(variant), cdsButtonPaintClass(variant, false), cdsButtonPaintClass(variant, true)]
 				.join(" ")
 				.split(" ")
@@ -475,12 +475,13 @@ describe("CdsButton (upstream tw)", () =>
 
 	it("paints through upstream's paint span: solid layers inset half a pixel, the label hides while busy, a pressed button drops the press-down paints", () =>
 	{
-		const layers = (["secondary", "ghost", "primary", "danger"] as const).map(
+		const layers = (["secondary", "ghost", "primary", "danger", "brand"] as const).map(
 			(variant) => renderButton(<CdsButton variant={variant}>Go</CdsButton>).firstElementChild?.className,
 		);
 		expect(layers).toStrictEqual([
 			PAINT_LAYER("inset-0"),
 			PAINT_LAYER("inset-0"),
+			PAINT_LAYER("inset-[0.5px] stacks:inset-0"),
 			PAINT_LAYER("inset-[0.5px] stacks:inset-0"),
 			PAINT_LAYER("inset-[0.5px] stacks:inset-0"),
 		]);
@@ -523,13 +524,20 @@ describe("CdsButton (upstream tw)", () =>
 	{
 		const every = [
 			...new Set(
-				(["secondary", "ghost", "primary", "danger"] as const).flatMap((variant) =>
+				(["secondary", "ghost", "primary", "danger", "brand"] as const).flatMap((variant) =>
 					cdsButtonPaintClass(variant, false).split(" "),
 				),
 			),
 		];
 		const compiled = await compileAll(every);
 		expect(Object.keys(compiled).filter((name) => compiled[name] === null)).toStrictEqual([]);
+		// An icon-only brand button swaps the rest fill's variable, so the hover fill still wins.
+		expect(cdsButtonPaintClass("brand", false).split(" ").slice(8, 12)).toStrictEqual([
+			"bg-fill-brand",
+			"group-data-cds-icon-only/btn:[--upstream-fill-brand:var(--upstream-fill-brand-icon-only)]",
+			"group-hover/btn:bg-fill-brand-hover",
+			"group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-brand-hover",
+		]);
 		expect(cdsButtonPaintClass("secondary", true).split(" ")).toStrictEqual([
 			"absolute",
 			"inset-0",

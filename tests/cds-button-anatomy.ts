@@ -22,18 +22,19 @@ export function cdsButtonAnatomy(button: Element)
 	};
 }
 
-/** The `cdsButtonAnatomy` of a `CdsButton` at rest or disabled, with a text label. */
+/** The `cdsButtonAnatomy` of a `CdsButton` at rest or disabled, with a text label, or none when icon-only. */
 export function restingCdsButton(
 	variant: CdsButtonVariant,
 	label: string,
 	size: CdsButtonSize = "default",
 	className?: string,
+	iconOnly = false,
 ): ReturnType<typeof cdsButtonAnatomy>
 {
 	return {
 		cds: "Button",
 		type: "button",
-		root: cdsButtonRootClass(variant, size, false, className),
+		root: cdsButtonRootClass(variant, size, iconOnly, className),
 		layer: cdsButtonPaintLayerClass(variant),
 		paint: cdsButtonPaintClass(variant, false),
 		label,

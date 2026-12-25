@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {LABEL_HOLD_DEFAULT_MS} from "../src/hooks/use-held-label";
 import {TURN_STATUS_SETTLE_MS} from "../src/lib/turn-status-hold";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {Composer} from "../src/components/composer";
 import {WorkingMarker} from "../src/components/working-marker";
 import {useWorkingMarkerState} from "../src/components/use-working-marker-state";
@@ -213,7 +214,7 @@ describe("Composer stop slot", () =>
 		);
 	});
 
-	it("draws Send as upstream's mirrored ArrowReturn Icon at the scope's auto size", () =>
+	it("draws Send as upstream's filled brand button with an ArrowUp Icon at the scope's auto size", () =>
 	{
 		render(
 			<Composer
@@ -238,16 +239,19 @@ describe("Composer stop slot", () =>
 				},
 			},
 		);
-		const icon = screen
-			.getByRole(
-				"button",
-				{
-					name: "Send",
-				},
-			)
-			.querySelector("svg");
+		const button = screen.getByRole(
+			"button",
+			{
+				name: "Send",
+			},
+		);
+		const icon = button.querySelector("svg");
 		expect(
 			{
+				button: cdsButtonAnatomy(button),
+				iconOnly: button.getAttribute("data-cds-icon-only"),
+				variant: button.getAttribute("data-cds-variant"),
+				glyph: icon?.classList.contains("lucide-arrow-up"),
 				cds: icon?.getAttribute("data-cds"),
 				mirror: icon?.getAttribute("data-cds-mirror"),
 				stroke: icon?.getAttribute("stroke-width"),
@@ -255,8 +259,12 @@ describe("Composer stop slot", () =>
 			},
 		).toStrictEqual(
 			{
+				button: restingCdsButton("brand", "", "default", "[--cds-h-control:var(--cds-h-control--sm)]", true),
+				iconOnly: "",
+				variant: "brand",
+				glyph: true,
 				cds: "Icon",
-				mirror: "",
+				mirror: null,
 				stroke: "1.5",
 				fontSize: "calc(1.25rem * var(--cds-rem-scale, 1))",
 			},

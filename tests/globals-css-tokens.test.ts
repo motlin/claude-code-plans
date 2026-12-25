@@ -235,21 +235,35 @@ describe("compose field paint tokens (upstream --cds-fill-field / shadow-panel-s
 	});
 });
 
-describe("brand fill tokens (upstream --cds-fill-brand / -hover, the ⌘K Compose Send)", () =>
+describe("brand fill tokens (upstream --cds-fill-brand / -hover / -icon-only and --cds-on-brand, the brand Sends)", () =>
 {
 	it("maps the theme utilities onto the upstream variables", () =>
 	{
-		expect(tokens(block("@theme inline"), ["--color-fill-brand", "--color-fill-brand-hover"])).toStrictEqual(
+		expect(
+			tokens(block("@theme inline"), [
+				"--color-fill-brand",
+				"--color-fill-brand-hover",
+				"--color-fill-brand-icon-only",
+				"--color-on-brand",
+			]),
+		).toStrictEqual(
 			{
 				"--color-fill-brand": "var(--upstream-fill-brand)",
 				"--color-fill-brand-hover": "var(--upstream-fill-brand-hover)",
+				"--color-fill-brand-icon-only": "var(--upstream-fill-brand-icon-only)",
+				"--color-on-brand": "var(--upstream-on-brand)",
 			},
 		);
 	});
 
 	it("uses the same clay values in light and dark", () =>
 	{
-		const names = ["--upstream-fill-brand", "--upstream-fill-brand-hover"] as const;
+		const names = [
+			"--upstream-fill-brand",
+			"--upstream-fill-brand-hover",
+			"--upstream-fill-brand-icon-only",
+			"--upstream-on-brand",
+		] as const;
 		expect(
 			{
 				light: tokens(block(":root"), names),
@@ -261,11 +275,15 @@ describe("brand fill tokens (upstream --cds-fill-brand / -hover, the ⌘K Compos
 				{
 					"--upstream-fill-brand": "#ba5b3c",
 					"--upstream-fill-brand-hover": "#d97757",
+					"--upstream-fill-brand-icon-only": "#c6613f",
+					"--upstream-on-brand": "#fff",
 				},
 				dark:
 				{
 					"--upstream-fill-brand": "#ba5b3c",
 					"--upstream-fill-brand-hover": "#d97757",
+					"--upstream-fill-brand-icon-only": "#c6613f",
+					"--upstream-on-brand": "#fff",
 				},
 			},
 		);

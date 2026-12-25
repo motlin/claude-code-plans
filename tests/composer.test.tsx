@@ -234,7 +234,7 @@ describe("Composer", () =>
 				card: ["gap-y-2"],
 				editorRow: ["pr-[32px]", "pl-[32px]", "pointer-coarse:pr-[53px]"],
 				add: ["rounded-r6"],
-				send: ["rounded-r6"],
+				send: ["gap-1.5", "rounded-[var(--upstream-radius)]"],
 				sendSlot: ["pl-2"],
 			},
 		);

@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
 import {BoxFileLabelContext} from "../src/components/panes/pane-host-context";
+import {cdsButtonPaintClass} from "../src/components/ui/cds-button";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 import {FILE_MENTION_DEBOUNCE_MS} from "../src/lib/file-mentions";
 import {composerDraftStorageKey} from "../src/lib/composer-draft-store";
@@ -321,7 +322,7 @@ describe("Composer bash mode with a live pane", () =>
 		);
 	});
 
-	it("keeps bash mode on Backspace while the command has text", () =>
+	it("keeps bash mode on Backspace while the command has text, with a primary Send", () =>
 	{
 		const {textarea} = renderComposer(
 			{
@@ -345,15 +346,26 @@ describe("Composer bash mode with a live pane", () =>
 			},
 		);
 
+		const send = screen.getByRole(
+			"button",
+			{
+				name: "Send",
+			},
+		);
+
 		expect(
 			{
 				notCancelled,
 				bashMode: bashState(textarea).bashMode,
+				variant: send.getAttribute("data-cds-variant"),
+				paint: send.querySelector("[data-cds-part=paint]")?.className,
 			},
 		).toStrictEqual(
 			{
 				notCancelled: true,
 				bashMode: true,
+				variant: "primary",
+				paint: cdsButtonPaintClass("primary", false),
 			},
 		);
 	});

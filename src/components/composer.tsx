@@ -185,6 +185,7 @@ import {fileMentionOptionId, mentionPopupId} from "./file-mention-option-id";
 import {emojiOptionId} from "./emoji-option-id";
 import {preloadComposerSurfaces, useComposerSurfaces} from "./composer-surfaces-entry";
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 import {Spinner} from "./ui/spinner";
 import {Tooltip} from "./ui/tooltip";
@@ -890,6 +891,7 @@ const SendSlot = memo(function SendSlot({
 	onSubmit,
 	hasContent,
 	canSend,
+	bashMode,
 	deliveryHint,
 	hintId,
 	forkLabel,
@@ -909,6 +911,8 @@ const SendSlot = memo(function SendSlot({
 	/** Whether there is anything to send; Send is hidden behind a spacer until there is. */
 	hasContent: boolean;
 	canSend: boolean;
+	/** Whether Send runs a shell command instead of sending to Claude. */
+	bashMode: boolean;
 	deliveryHint: string | undefined;
 	hintId: string;
 	/** The Send tooltip's fork row, when the composer can fork. */
@@ -995,13 +999,20 @@ const SendSlot = memo(function SendSlot({
 						shortcut: cmdEnterKeys,
 					}
 				: undefined));
-	/* Upstream wraps each face in a flex trigger, so the tip still opens over a disabled Send. */
+	const sendVariant = canSend ? (bashMode ? "primary" : "brand") : "ghost";
+	/*
+	 * Upstream wraps each face in a flex trigger, so the tip still opens over a disabled Send. Send stays 28px on
+	 * touch, like the Stop it cross-fades with.
+	 */
 	const send = (
 		<Tooltip content="Send" shortcut="enter" secondary={secondary}>
 			<div className="flex">
 				<SendFaceHandoff usable={canSend} editorRef={editorRef} editorDisabled={editorDisabled}>
-					<button
-						type="button"
+					<CdsButton
+						variant={sendVariant}
+						data-cds-variant={sendVariant}
+						iconOnly
+						icon={<Icon name="ArrowUp" size="auto" />}
 						aria-label="Send"
 						aria-describedby={deliveryHint ? hintId : undefined}
 						data-testid="code-prompt-send"
@@ -1012,10 +1023,8 @@ const SendSlot = memo(function SendSlot({
 							onSubmit(event);
 						}}
 						disabled={!canSend}
-						className={ICON_BUTTON_CLASS}
-					>
-						<Icon name="ArrowReturn" size="auto" />
-					</button>
+						className="[--cds-h-control:var(--cds-h-control--sm)]"
+					/>
 				</SendFaceHandoff>
 			</div>
 		</Tooltip>
@@ -1095,7 +1104,7 @@ const SendSlot = memo(function SendSlot({
 			size="touch"
 			icon={
 				<Icon
-					name="ArrowReturn"
+					name="ArrowUp"
 					size="auto"
 					{...(canSend
 						? {}
@@ -1222,7 +1231,7 @@ const SendSlot = memo(function SendSlot({
 					<SplitDropdownButton
 						variant="ghost"
 						size="touch"
-						icon={<Icon name="ArrowReturn" size="auto" />}
+						icon={<Icon name="ArrowUp" size="auto" />}
 						aria-label="Send"
 						menuLabel="More send options"
 						items={SPACER_SPLIT_ITEMS}
@@ -4391,6 +4400,7 @@ export function Composer({
 						onSubmit={submit}
 						hasContent={hasContent}
 						canSend={canSend}
+						bashMode={bashMode}
 						deliveryHint={deliveryHint}
 						hintId={hintId}
 						forkLabel={onFork === undefined ? undefined : forkLabel}

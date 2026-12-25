@@ -38,6 +38,8 @@ const CDS_BUTTON_VARIANTS =
 	/** The local destructive confirm: the danger menu fill on the primary's geometry and weight. */
 	danger: `bg-[var(--menu-danger-fill)] font-control text-[var(--menu-on-danger)] [--shortcut-cap-ink:currentColor] hover:opacity-90 ${CDS_BUTTON_DISABLED_FILL}`,
 	primary: `bg-fill-primary font-control text-on-primary [--shortcut-cap-ink:currentColor] hover:bg-fill-primary-hover [&[aria-haspopup][aria-expanded=true]]:bg-fill-primary-hover stacks:active:bg-fill-primary-hover stacks:active:layers-1-fill-primary-layer stacks:[&[aria-haspopup][aria-expanded=true]]:bg-none ${CDS_BUTTON_DISABLED_FILL} ${CDS_BUTTON_DISABLED_OPEN_FILL}`,
+	/** Pressing a brand button adds no paint. An icon-only one swaps in its own rest fill. */
+	brand: `bg-fill-brand data-cds-icon-only:[--upstream-fill-brand:var(--upstream-fill-brand-icon-only)] font-control text-on-brand [--shortcut-cap-ink:currentColor] hover:bg-fill-brand-hover [&[aria-haspopup][aria-expanded=true]]:bg-fill-brand-hover ${CDS_BUTTON_DISABLED_FILL} ${CDS_BUTTON_DISABLED_OPEN_FILL}`,
 } as const;
 
 /** Upstream's cds Button inline pad: pad-md, capped by --cds-button-pad-max (9px under fizzy panels). */
@@ -66,7 +68,7 @@ const CDS_BUTTON_SIZES =
 export type CdsButtonVariant = keyof typeof CDS_BUTTON_VARIANTS;
 export type CdsButtonSize = keyof typeof CDS_BUTTON_SIZES;
 
-/** Classes for upstream's ghost, filled secondary or black primary cds Button (or the red danger confirm), at the control height (or sm/xs). */
+/** Classes for upstream's ghost, filled secondary, black primary or orange brand cds Button (or the red danger confirm), at the control height (or sm/xs). */
 export function cdsButtonClass(variant: CdsButtonVariant, size: CdsButtonSize = "default"): string
 {
 	return `${CDS_BUTTON_BASE} ${CDS_BUTTON_SIZES[size]} ${CDS_BUTTON_VARIANTS[variant]}`;
@@ -89,6 +91,7 @@ const CDS_BUTTON_INK =
 	ghost: "font-control-regular text-primary aria-pressed:text-upstream-accent",
 	danger: "font-control text-[var(--menu-on-danger)] [--shortcut-cap-ink:currentColor] hover:opacity-90",
 	primary: "font-control text-on-primary [--shortcut-cap-ink:currentColor]",
+	brand: "font-control text-on-brand [--shortcut-cap-ink:currentColor]",
 } as const satisfies Record<CdsButtonVariant, string>;
 
 /** Upstream `iconOnly`: a square at the control height with no inline pad. */
@@ -141,6 +144,14 @@ const CDS_PAINT_VARIANTS =
 			"stacks:group-active/btn:bg-fill-primary-hover stacks:group-has-[:active]/btn:bg-fill-primary-hover stacks:group-active/btn:layers-1-fill-primary-layer stacks:group-has-[:active]/btn:layers-1-fill-primary-layer stacks:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-none",
 		tail: "",
 	},
+	/** Pressing adds nothing; an icon-only button swaps the rest fill's variable, so the hover fill still wins. */
+	brand:
+	{
+		d9: "bg-fill-brand group-data-cds-icon-only/btn:[--upstream-fill-brand:var(--upstream-fill-brand-icon-only)] group-hover/btn:bg-fill-brand-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-brand-hover",
+		after: "stacks:group-[:disabled:not([aria-busy])]/btn:bg-fill-disabled",
+		pressDown: "",
+		tail: "",
+	},
 } as const satisfies Record<
 	CdsButtonVariant,
 	{
@@ -163,7 +174,7 @@ export function cdsButtonPaintClass(variant: CdsButtonVariant, pressed: boolean)
 /** Upstream `VX`: the aria-hidden paint layer; a solid fill sits half a pixel in, except under fizzy colour (`CI`). */
 export function cdsButtonPaintLayerClass(variant: CdsButtonVariant): string
 {
-	return variant === "primary" || variant === "danger"
+	return variant === "primary" || variant === "danger" || variant === "brand"
 		? "absolute -z-[1] rounded-[inherit] inset-[0.5px] stacks:inset-0"
 		: "absolute -z-[1] rounded-[inherit] inset-0";
 }
