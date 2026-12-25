@@ -23,16 +23,8 @@ export interface TerminalTabActions
 	move: (id: string, delta: number) => void;
 }
 
-/** A terminal tab's close rows, in its own strip's menu and the side panel strip's; Claude is never closed itself. */
-export function TerminalCloseItems({
-	id,
-	tabs,
-	actions,
-}: {
-	id: string;
-	tabs: readonly ShellTab[];
-	actions: TerminalTabActions;
-})
+/** A terminal tab's close rows; Claude is never closed itself. */
+function TerminalCloseItems({id, tabs, actions}: {id: string; tabs: readonly ShellTab[]; actions: TerminalTabActions})
 {
 	return (
 		<>

@@ -48,7 +48,7 @@ import {Tooltip} from "../ui/tooltip";
 import type {PaneChrome} from "./pane-registry";
 import {PaneHeaderRow} from "./pane-header-row";
 import {consumePendingNewTerminal, consumePendingTerminalFocus, subscribeNewTerminal} from "./pending-terminal-focus";
-import {GHOST_ICON_BUTTON, type TerminalTabActions, TerminalCloseItems, TerminalTabStrip} from "./terminal-tab-strip";
+import {GHOST_ICON_BUTTON, type TerminalTabActions, TerminalTabStrip} from "./terminal-tab-strip";
 import {useOptionalPaneHost} from "./pane-host-context";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./pane-pages-context";
 
@@ -701,10 +701,8 @@ export function TerminalPane({
 					<PaneHeaderMenu sessionId={sessionId} onOpenTerminalHere={openTerminalHere} />
 				</>
 			),
-			renderTabMenuItems: (id) =>
-				id === CLAUDE_TAB_ID && shellTabs.tabs.length === 0 ? null : (
-					<TerminalCloseItems id={id} tabs={shellTabs.tabs} actions={tabActions} />
-				),
+			// The strip's own close rows cover the shells, as upstream's terminal pages leave them to it.
+			renderTabMenuItems: () => null,
 		}),
 		[
 			showClaude,

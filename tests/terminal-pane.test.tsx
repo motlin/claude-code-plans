@@ -1525,8 +1525,6 @@ describe("Shell tabs", () =>
 						"Close tabs to the right",
 						"Close all tabs",
 						"Rename",
-						"Close terminal",
-						"Close other terminals",
 						"Reorder",
 					],
 					unnamedValue: "",
