@@ -4,6 +4,7 @@ import
 	Fragment,
 	type KeyboardEvent,
 	type ReactNode,
+	type RefObject,
 	useCallback,
 	useContext,
 	useEffect,
@@ -33,6 +34,7 @@ import
 	type SidePanelTabs,
 	stepTarget,
 	stripIn,
+	tileOfTab,
 } from "../lib/side-panel-tabs";
 import {requestFilesFocus} from "./panes/files-filter-focus";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
@@ -297,6 +299,9 @@ const MOVE_HINT = "Press Control+Shift+Left Arrow or Right Arrow to move the tab
 
 /** The pages the side panel's paged panes publish now, by pane. */
 type StripPages = Partial<Record<PaneKind, PublishedPages>>;
+
+/** The pages published in every strip of the panel, read at pick time: a + menu can pick a pane another strip holds. */
+type PanelPages = RefObject<StripPages>;
 
 /** Upstream vtb's overflow trigger: an icon-only CaretDown labelled and tooltipped "More tabs". */
 const MORE_TABS_LABEL = "More tabs";
@@ -576,6 +581,7 @@ function SidePanelStrip({
 	tile,
 	panel,
 	pages,
+	panelPages,
 	facts,
 	actions,
 }: {
@@ -583,6 +589,7 @@ function SidePanelStrip({
 	tile: PaneKind;
 	panel: SidePanelTabs;
 	pages: StripPages;
+	panelPages: PanelPages;
 	facts: SidePanelFacts;
 	actions: LauncherActions;
 })
@@ -904,14 +911,19 @@ function SidePanelStrip({
 		for (const kind of emptied) leaving.current.delete(kind);
 		side.closeTabs(emptied, panel.active);
 	}, [pages, side, panel.active]);
-	/** Picks a pane from the + menu; Files' own tab, which its shown page gives way to, goes last in the strip. */
+	/** Picks a pane from the + menu; Files' own tab, which its shown page gives way to, goes last in the strip that holds Files. */
 	const pickOffered = (kind: PaneKind) =>
 	{
-		if (kind === "files" && pages.files?.canOpenPaneTab === true && !strip.includes("files"))
+		if (kind === "files" && side.panel !== null && panelPages.current.files?.canOpenPaneTab === true)
 		{
-			requestFilesFocus("list");
-			side.orderStrip([...strip, "files"], "files");
-			return;
+			const holder = stripIn(side.panel, tileOfTab(side.panel, "files"));
+			const filesStrip = flattenStrip(holder.tabs, holder.order, panelPages.current);
+			if (!filesStrip.includes("files"))
+			{
+				requestFilesFocus("list");
+				side.orderStrip([...filesStrip, "files"], "files");
+				return;
+			}
 		}
 		pickPane(side, kind, tile === "launcher" ? undefined : panel.active);
 	};
@@ -1506,25 +1518,40 @@ function SidePanelTabBody({
 }
 
 /** Upstream bcb2865eb1's side panel tile: the tab strip in the header row, then the shown tab's pane. */
-function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: SidePanelFacts; actions: LauncherActions})
+function SidePanelTile({
+	chrome,
+	panelPages,
+	facts,
+	actions,
+}: {
+	chrome: PaneChrome;
+	panelPages: PanelPages;
+	facts: SidePanelFacts;
+	actions: LauncherActions;
+})
 {
 	const side = useSidePanel();
 	const definitions = usePaneDefinitions();
 	const [pages, setPages] = useState<StripPages>({});
-	const register = useCallback((kind: PaneKind, published: PublishedPages | null) =>
-	{
-		setPages((previous) =>
+	const register = useCallback(
+		(kind: PaneKind, published: PublishedPages | null) =>
 		{
-			const {[kind]: _replaced, ...rest} = previous;
-			return published === null
-				? rest
-				:
-					{
-						...rest,
-						[kind]: published,
-					};
-		});
-	}, []);
+			const withPublished = (previous: StripPages): StripPages =>
+			{
+				const {[kind]: _replaced, ...rest} = previous;
+				return published === null
+					? rest
+					:
+						{
+							...rest,
+							[kind]: published,
+						};
+			};
+			setPages(withPublished);
+			panelPages.current = withPublished(panelPages.current);
+		},
+		[panelPages],
+	);
 	const tile = useContext(SidePanelTileContext);
 	if (side.panel === null) return null;
 	const panel = stripIn(side.panel, tile);
@@ -1533,7 +1560,16 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 		<>
 			<PaneHeaderRow
 				label="Side panel"
-				title={<SidePanelStrip tile={tile} panel={panel} pages={pages} facts={facts} actions={actions} />}
+				title={
+					<SidePanelStrip
+						tile={tile}
+						panel={panel}
+						pages={pages}
+						panelPages={panelPages}
+						facts={facts}
+						actions={actions}
+					/>
+				}
 				actions={
 					<>
 						{active?.headerActions}
@@ -1581,6 +1617,7 @@ function SidePanelTile({chrome, facts, actions}: {chrome: PaneChrome; facts: Sid
 function useRegisterSidePanelLauncher(facts: SidePanelFacts, actions: LauncherActions): void
 {
 	const latest = useRef(actions);
+	const panelPages = useRef<StripPages>({});
 	useLayoutEffect(() =>
 	{
 		latest.current = actions;
@@ -1601,7 +1638,14 @@ function useRegisterSidePanelLauncher(facts: SidePanelFacts, actions: LauncherAc
 			{
 				title: "Side panel",
 				header: "custom",
-				render: (chrome) => <SidePanelTile chrome={chrome} facts={stableFacts} actions={stableActions} />,
+				render: (chrome) => (
+					<SidePanelTile
+						chrome={chrome}
+						panelPages={panelPages}
+						facts={stableFacts}
+						actions={stableActions}
+					/>
+				),
 			},
 		);
 	}, [factsKey, hasSideChat, hasExpandChat]);

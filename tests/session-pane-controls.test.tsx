@@ -38,6 +38,7 @@ import
 	type PanePages,
 	pickTab,
 	showSidePanel,
+	type SidePanelGroup,
 	type SidePanelTabs,
 	stepTarget,
 	stripAt,
@@ -1515,7 +1516,7 @@ describe("SessionPaneControls", () =>
 				.getAttribute("aria-disabled"),
 		);
 	};
-	const showPanel = (tabs: PaneKind[], active: PaneKind, order: string[] = []) =>
+	const showPanel = (tabs: PaneKind[], active: PaneKind, order: string[] = [], groups: SidePanelGroup[] = []) =>
 	{
 		saveSidePanelTabs(
 			"side-panel",
@@ -1524,7 +1525,7 @@ describe("SessionPaneControls", () =>
 				order,
 				active,
 				hidden: true,
-				groups: [],
+				groups,
 			},
 		);
 		renderControls();
@@ -1971,11 +1972,12 @@ describe("SessionPaneControls", () =>
 			run: () => Promise<void>,
 			front: "files" | "links" = "files",
 			tabs: ("files" | "links")[] = ["files", "links"],
+			groups: SidePanelGroup[] = [],
 		) =>
 		{
 			cleanup();
 			installLocalStorage();
-			showPanel(tabs, front, order);
+			showPanel(tabs, front, order, groups);
 			await settle();
 			paneCalls.length = 0;
 			const before = stripTabs();
@@ -2049,6 +2051,17 @@ describe("SessionPaneControls", () =>
 			],
 			order: ["file:a", "file:b", "links", "files"],
 		};
+		const filesLastInOwnStrip =
+		{
+			tabs: [
+				["links", true],
+				["a", false],
+				["b, preview", false],
+				["changes", false],
+				["Files", true],
+			],
+			order: ["file:a", "file:b", "changes", "files"],
+		};
 		const pickedWithEdits: unknown[] = [];
 		await callsOverPages(
 			[],
@@ -2072,6 +2085,25 @@ describe("SessionPaneControls", () =>
 				picks.push(loadSidePanelTabs("side-panel"));
 			},
 			"links",
+		);
+		registerKinds("changes");
+		// Files, showing a file, shares a torn-out strip with Changes, and the + menu is the main strip's.
+		const pickedFromOtherStrip: unknown[] = [];
+		await callsOverPages(
+			[],
+			async () =>
+			{
+				pickedFromOtherStrip.push(await pickFiles(), await pickFiles());
+			},
+			"links",
+			["links"],
+			[
+				{
+					tile: "files",
+					front: "changes",
+					tabs: ["files", "changes"],
+				},
+			],
 		);
 		addsPaneTab = false;
 		closesPaneTab = false;
@@ -2120,6 +2152,7 @@ describe("SessionPaneControls", () =>
 				pickedWithEdits,
 				picks,
 				picked,
+				pickedFromOtherStrip,
 				oneOfTwoClosed,
 				lastPageClosed,
 				lastTabClosed,
@@ -2317,6 +2350,7 @@ describe("SessionPaneControls", () =>
 						["links", true],
 					],
 				},
+				pickedFromOtherStrip: [filesLastInOwnStrip, filesLastInOwnStrip],
 				oneOfTwoClosed:
 				{
 					before: [
