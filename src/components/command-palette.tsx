@@ -254,6 +254,7 @@ import {useFileDropTarget} from "./composer-drop-scrim";
 import {DROP_SCRIM_Z_INDEX, DropOverlay} from "./drop-overlay";
 import {collectDroppedFiles, entriesFromDataTransfer} from "../lib/drop-collect";
 import {useToast} from "./toast-context";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 import {Pulse} from "./ui/pulse";
 import {Shortcut, WIDE_KEYCAP_CLASS} from "./ui/shortcut";
@@ -3566,27 +3567,21 @@ function PalettePopup({
 												</button>
 											</Tooltip>
 											<Tooltip content="Send" side="top">
-												<button
-													type="button"
+												<CdsButton
+													variant="brand"
+													iconOnly
+													icon={<Icon name="ArrowUp" />}
 													aria-label="Send"
-													aria-busy={launching ? true : undefined}
+													data-palette-send=""
+													busy={launching}
 													disabled={startStep !== "idle"}
 													onMouseDown={(event) =>
 													{
 														event.preventDefault();
 													}}
 													onClick={onSend}
-													className={`${ICON_BUTTON_CLASS} me-0.5 rounded-r6 bg-fill-brand text-white hover:bg-fill-brand-hover`}
-												>
-													{launching ? (
-														<LoaderCircle
-															aria-hidden="true"
-															className="size-4 animate-spin"
-														/>
-													) : (
-														<Icon name="ArrowReturn" />
-													)}
-												</button>
+													className="me-0.5 [--cds-h-control:var(--cds-h-control--sm)]"
+												/>
 											</Tooltip>
 										</div>
 									</>

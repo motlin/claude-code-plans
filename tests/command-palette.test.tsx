@@ -2882,7 +2882,11 @@ describe("CommandPalette shell", () =>
 				rowParentIsInputRow: row?.parentElement === inputRow,
 				fileInputParentIsInputRow: dialog.querySelector("input[type=file]")?.parentElement === inputRow,
 				wrapper: dialog.querySelector(".pr-1\\.5.flex-col") !== null,
-				sendRadius: [send.classList.contains("rounded-r6"), send.classList.contains("rounded-r7")],
+				// The cds Button's own radius, 8px by default.
+				sendRadius: [
+					send.classList.contains("rounded-[var(--upstream-radius)]"),
+					send.classList.contains("rounded-r7"),
+				],
 				paperclipRadius: [
 					paperclip.classList.contains("rounded-r6"),
 					paperclip.classList.contains("rounded-r7"),
@@ -3556,7 +3560,7 @@ describe("CommandPalette shell", () =>
 		);
 	});
 
-	it("paints Send as upstream's enabled brand ↵ button, even with no text", async () =>
+	it("paints Send as upstream's enabled brand ↑ button, even with no text", async () =>
 	{
 		const dialog = await openPalette();
 		fireEvent.keyDown(
@@ -3605,10 +3609,18 @@ describe("CommandPalette shell", () =>
 		expect(
 			{
 				disabled: send.disabled,
-				classes: ["bg-fill-brand", "hover:bg-fill-brand-hover", "rounded-r6", "me-0.5", "text-white"].filter(
+				paletteSend: send.dataset["paletteSend"],
+				iconOnly: send.dataset["cdsIconOnly"],
+				classes: ["[--cds-h-control:var(--cds-h-control--sm)]", "me-0.5", "text-on-brand", "text-white"].filter(
 					(name) => send.classList.contains(name),
 				),
-				icon: send.querySelector("svg")?.classList.contains("lucide-corner-down-left"),
+				// The icon-only brand fill: the paint span swaps the rest fill's variable, so the hover fill still wins.
+				paint: [
+					"bg-fill-brand",
+					"group-data-cds-icon-only/btn:[--upstream-fill-brand:var(--upstream-fill-brand-icon-only)]",
+					"group-hover/btn:bg-fill-brand-hover",
+				].filter((name) => send.querySelector("[data-cds-part=paint]")?.classList.contains(name)),
+				icon: send.querySelector("svg")?.classList.contains("lucide-arrow-up"),
 				// Upstream's compose-mode glyphs are md Icons: 20px at a 1.25px stroke.
 				glyphs: [
 					send,
@@ -3629,7 +3641,14 @@ describe("CommandPalette shell", () =>
 		).toStrictEqual(
 			{
 				disabled: false,
-				classes: ["bg-fill-brand", "hover:bg-fill-brand-hover", "rounded-r6", "me-0.5", "text-white"],
+				paletteSend: "",
+				iconOnly: "",
+				classes: ["[--cds-h-control:var(--cds-h-control--sm)]", "me-0.5", "text-on-brand"],
+				paint: [
+					"bg-fill-brand",
+					"group-data-cds-icon-only/btn:[--upstream-fill-brand:var(--upstream-fill-brand-icon-only)]",
+					"group-hover/btn:bg-fill-brand-hover",
+				],
 				icon: true,
 				glyphs: [
 					["Icon", "1.5", "calc(1.25rem * var(--cds-rem-scale, 1))"],
