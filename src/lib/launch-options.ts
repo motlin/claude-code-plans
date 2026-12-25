@@ -124,6 +124,13 @@ const MODE_DESCRIPTIONS =
 	bypassPermissions: "Runs even dangerous commands without asking",
 } satisfies Record<LaunchPermissionMode, string>;
 
+/** Every mode a session can report, by full name: `dontAsk` has no menu row, but a session can start in it. */
+export const MODE_LABELS: Readonly<Record<string, string>> =
+{
+	...launchPermissionModeLabels,
+	dontAsk: "Don't ask",
+};
+
 /** Chin trigger text; upstream shortens only Bypass permissions. */
 export function modeTriggerLabel(mode: LaunchPermissionMode): string
 {
@@ -212,6 +219,65 @@ export function offeredModes(bypassPermissionsAllowed: boolean, autoLockNote: st
 	return modeMenuItems(bypassPermissionsAllowed, undefined, autoLockNote)
 		.filter((item) => item.disabled !== true)
 		.map((item) => item.id);
+}
+
+/** The chip naming a mode other than Auto, after the model picker. */
+export interface ModeChip
+{
+	label: string;
+	/** Why the mode is drawn in warning ink. */
+	warning?: string;
+	/** The mode the chip's X returns to; absent when there is no X. */
+	resting?:
+	{
+		mode: LaunchPermissionMode;
+		label: string;
+	};
+}
+
+/**
+ * Upstream's `QF`: the chip for the session's `mode`, or null for Auto and for a mode not known yet. Upstream rests on
+ * Manual where Auto has no row at all; a local menu always has one, so a locked Auto leaves the chip without an X.
+ */
+export function modeChip({
+	mode,
+	bypassPermissionsAllowed,
+	badges,
+	autoLockNote,
+}: {
+	mode: string | null;
+	bypassPermissionsAllowed: boolean;
+	badges: ModeBadgeSettings | undefined;
+	autoLockNote: string | null;
+}): ModeChip | null
+{
+	if (mode === null || mode === "auto") return null;
+	const auto = modeMenuItems(
+		bypassPermissionsAllowed,
+		{
+			...badges,
+			current: mode,
+		},
+		autoLockNote,
+	).find((item) => item.id === "auto" && item.disabled !== true);
+	const chip: ModeChip =
+	{
+		label: MODE_LABELS[mode] ?? mode,
+	};
+	if (mode === "bypassPermissions") chip.warning = "Claude can modify or delete files without asking";
+	else if (mode === "default" && auto?.badge === "recommended")
+	{
+		chip.warning = "Claude asks before making changes. Auto is recommended.";
+	}
+	if (auto !== undefined)
+	{
+		chip.resting =
+		{
+			mode: auto.id,
+			label: auto.label,
+		};
+	}
+	return chip;
 }
 
 /** Why Bypass permissions isn't offered: settings haven't turned it on, or a policy turns it off. */

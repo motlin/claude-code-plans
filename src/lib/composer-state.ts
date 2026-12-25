@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {type Statusline, StatuslineSchema} from "./api/statusline";
-import {type BypassUnavailable, defaultEffortFor, resolveLaunchModel} from "./launch-options";
+import {type BypassUnavailable, defaultEffortFor, MODE_LABELS, resolveLaunchModel} from "./launch-options";
 import {formatModelName, SYNTHETIC_MODEL} from "./model-name";
 import type {AvailableModels} from "./model-restrictions";
 import {formatResetCaption, type UsageSummary} from "./usage";
@@ -12,16 +12,6 @@ import type {FastModeBlocked} from "./session-fast-mode";
  * The composer chin's readouts (mode · model · effort · usage ring), resolved
  * from local state the way claude.ai/code shows them for a session.
  */
-
-export const MODE_LABELS: Record<string, string> =
-{
-	auto: "Auto",
-	default: "Manual",
-	acceptEdits: "Accept edits",
-	plan: "Plan",
-	bypassPermissions: "Bypass permissions",
-	dontAsk: "Don't ask",
-};
 
 export const EFFORT_LABELS: Record<string, string> =
 {

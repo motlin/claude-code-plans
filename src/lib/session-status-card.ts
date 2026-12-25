@@ -1,5 +1,5 @@
-import {EFFORT_LABELS, MODE_LABELS} from "./composer-state";
-import {modelLabel} from "./launch-options";
+import {EFFORT_LABELS} from "./composer-state";
+import {MODE_LABELS, modelLabel} from "./launch-options";
 import {mcpStatusSummary} from "./mcp-status-summary";
 import {formatRelativeTimestamp} from "./timestamp-format";
 

@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {modeMenuItems} from "../src/lib/launch-options";
+import {modeChip, modeMenuItems} from "../src/lib/launch-options";
 
 /** Each row's id with its badge, or none. */
 function badges(...args: Parameters<typeof modeMenuItems>)
@@ -214,6 +214,150 @@ describe("modeMenuItems badges (upstream's ar/or over the permission rows)", () 
 					description: note,
 					warning: false,
 					disabled: true,
+				},
+			},
+		);
+	});
+});
+
+describe("modeChip (upstream's QF)", () =>
+{
+	it("names any known mode but Auto, warns for Bypass and for Manual under a recommended Auto, and rests on Auto only when it is offered", () =>
+	{
+		const badges =
+		{
+			defaultMode: null,
+			recommendAuto: true,
+		};
+		const open =
+		{
+			bypassPermissionsAllowed: false,
+			badges,
+			autoLockNote: null,
+		};
+		const locked =
+		{
+			...open,
+			autoLockNote: "Requires Claude 4.6 or newer",
+		};
+		const resting =
+		{
+			mode: "auto",
+			label: "Auto",
+		};
+		expect(
+			{
+				unknown: modeChip(
+					{
+						...open,
+						mode: null,
+					},
+				),
+				auto: modeChip(
+					{
+						...open,
+						mode: "auto",
+					},
+				),
+				bypass: modeChip(
+					{
+						...open,
+						mode: "bypassPermissions",
+						bypassPermissionsAllowed: true,
+					},
+				),
+				bypassNotOffered: modeChip(
+					{
+						...open,
+						mode: "bypassPermissions",
+					},
+				),
+				manual: modeChip(
+					{
+						...open,
+						mode: "default",
+					},
+				),
+				manualNotRecommended: modeChip(
+					{
+						...open,
+						mode: "default",
+						badges:
+						{
+							...badges,
+							recommendAuto: false,
+						},
+					},
+				),
+				plan: modeChip(
+					{
+						...open,
+						mode: "plan",
+					},
+				),
+				dontAsk: modeChip(
+					{
+						...open,
+						mode: "dontAsk",
+					},
+				),
+				manualLocked: modeChip(
+					{
+						...locked,
+						mode: "default",
+					},
+				),
+				planLocked: modeChip(
+					{
+						...locked,
+						mode: "plan",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				unknown: null,
+				auto: null,
+				bypass:
+				{
+					label: "Bypass permissions",
+					warning: "Claude can modify or delete files without asking",
+					resting,
+				},
+				bypassNotOffered:
+				{
+					label: "Bypass permissions",
+					warning: "Claude can modify or delete files without asking",
+					resting,
+				},
+				manual:
+				{
+					label: "Manual",
+					warning: "Claude asks before making changes. Auto is recommended.",
+					resting,
+				},
+				manualNotRecommended:
+				{
+					label: "Manual",
+					resting,
+				},
+				plan:
+				{
+					label: "Plan",
+					resting,
+				},
+				dontAsk:
+				{
+					label: "Don't ask",
+					resting,
+				},
+				manualLocked:
+				{
+					label: "Manual",
+				},
+				planLocked:
+				{
+					label: "Plan",
 				},
 			},
 		);

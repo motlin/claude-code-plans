@@ -1,7 +1,7 @@
 import {Dialog} from "@base-ui/react/dialog";
 import {type ReactNode, type RefObject, useEffect, useRef, useState} from "react";
 
-import {MODE_LABELS} from "../../lib/composer-state";
+import {MODE_LABELS} from "../../lib/launch-options";
 import {ExternalTextLink} from "../external-text-link";
 import {cdsButtonClass} from "../ui/cds-button";
 import {DensityScope} from "../ui/density";
