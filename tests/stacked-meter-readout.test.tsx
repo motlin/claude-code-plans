@@ -195,7 +195,10 @@ describe("StackedMeter lg readout", () =>
 	it("has no tooltips at lg", async () =>
 	{
 		const root = renderMeter();
-		fireEvent.focus(root);
+		act(() =>
+		{
+			root.focus();
+		});
 		await act(async () => {});
 		expect(screen.queryAllByRole("tooltip")).toStrictEqual([]);
 	});

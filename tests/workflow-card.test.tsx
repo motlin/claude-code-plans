@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import
 {
@@ -714,7 +714,10 @@ describe("settled Workflow row", () =>
 		const row = launchRow(container);
 		const status = row.querySelector<HTMLElement>('[id$="-outcome"]');
 		if (status === null) throw new Error("no Failed status");
-		fireEvent.focus(status);
+		act(() =>
+		{
+			status.focus();
+		});
 		const tooltip = await screen.findByRole("tooltip");
 
 		expect(

@@ -822,7 +822,10 @@ describe("SessionTitlebar title and chevron", () =>
 		);
 
 		// Upstream `Y$` → `Wi`: the button itself is the title ContextMenu's trigger and carries `data-title-menu-trigger`.
-		fireEvent.focus(title);
+		act(() =>
+		{
+			title.focus();
+		});
 		const renameTip = (await screen.findByRole("tooltip")).textContent;
 		fireEvent.blur(title);
 		fireEvent.contextMenu(heading);

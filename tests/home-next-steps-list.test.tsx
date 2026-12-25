@@ -820,7 +820,10 @@ describe("NextStepsList", () =>
 			);
 
 			fireEvent.pointerEnter(rest);
-			fireEvent.focus(rest);
+			act(() =>
+			{
+				rest.focus();
+			});
 			act(() =>
 			{
 				vi.advanceTimersByTime(300);

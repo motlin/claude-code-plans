@@ -1209,7 +1209,10 @@ describe("FilesTreeColumn resize", () =>
 		try
 		{
 			fireEvent.pointerEnter(separator());
-			fireEvent.focus(separator());
+			act(() =>
+			{
+				separator().focus();
+			});
 			act(() =>
 			{
 				vi.advanceTimersByTime(600);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {AttachedContextChips} from "../src/components/attached-context-chips";
@@ -364,7 +364,10 @@ describe("Saved draft dialog", () =>
 				comments={[]}
 			/>,
 		);
-		fireEvent.focus(pillBody(container));
+		act(() =>
+		{
+			pillBody(container).focus();
+		});
 		const detail = screen.getByRole("tooltip").lastElementChild?.textContent;
 		const remove = container.querySelector("button.epitaxy-pill-remove");
 		const {textarea, save} = await openDialog(container);

@@ -2539,7 +2539,10 @@ describe("AttachedContextChips quote rows", () =>
 		const badge = container.querySelector<HTMLElement>("[data-cds=Badge]");
 		if (badge === null) throw new Error("no With reply badge");
 		const hint = document.getElementById(badge.getAttribute("aria-describedby") ?? "");
-		fireEvent.focus(badge);
+		act(() =>
+		{
+			badge.focus();
+		});
 		expect(
 			{
 				role: badge.getAttribute("role"),
@@ -2613,7 +2616,10 @@ describe("AttachedContextChips quote rows", () =>
 		if (card === null || link === null || quote === null) throw new Error("no reply Card");
 		vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(404, 511, 722, 40));
 		vi.spyOn(quote, "getBoundingClientRect").mockReturnValue(new DOMRect(442, 520, 592, 22));
-		fireEvent.focus(link);
+		act(() =>
+		{
+			link.focus();
+		});
 		const tip = screen.getByRole("tooltip");
 		const box = tip.parentElement;
 		expect(
@@ -2865,7 +2871,10 @@ describe("Saved draft pill", () =>
 	it("shows Saved draft over Click to edit. in its tooltip on keyboard focus", () =>
 	{
 		const {container} = renderChips([DRAFT]);
-		fireEvent.focus(pill(container).body);
+		act(() =>
+		{
+			pill(container).body.focus();
+		});
 		const tip = screen.getByRole("tooltip");
 		expect(
 			{

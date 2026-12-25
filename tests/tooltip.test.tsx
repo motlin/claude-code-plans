@@ -160,7 +160,10 @@ describe("<Tooltip> over a popup trigger", () =>
 			const button = screen.getByRole("button");
 
 			fireEvent.pointerEnter(button);
-			fireEvent.focus(button);
+			act(() =>
+			{
+				button.focus();
+			});
 			act(() =>
 			{
 				vi.advanceTimersByTime(300);
@@ -274,7 +277,10 @@ describe('<Tooltip variant="reason">', () =>
 			</Tooltip>,
 		);
 
-		fireEvent.focus(screen.getByRole("button"));
+		act(() =>
+		{
+			screen.getByRole("button").focus();
+		});
 
 		expect(screen.getByRole("tooltip").textContent).toBe("Choose an option or skip this question");
 	});
@@ -294,7 +300,10 @@ describe('<Tooltip variant="reason">', () =>
 				key: "Tab",
 			},
 		);
-		fireEvent.focus(screen.getByRole("button"));
+		act(() =>
+		{
+			screen.getByRole("button").focus();
+		});
 
 		const tooltip = screen.getByRole("tooltip");
 		expect(
@@ -322,7 +331,7 @@ describe('<Tooltip variant="reason">', () =>
 		expect(openTooltip().dataset["instant"]).toBeUndefined();
 	});
 
-	it("does not open on focus that follows a pointer press, as upstream's focus-visible gate", () =>
+	it("opens on focus only when the focus is visible, as upstream's focus-visible gate", () =>
 	{
 		vi.useFakeTimers();
 		render(
@@ -331,15 +340,34 @@ describe('<Tooltip variant="reason">', () =>
 			</Tooltip>,
 		);
 		const button = screen.getByRole("button");
+		const tips = () => screen.queryAllByRole("tooltip").map((tip) => tip.textContent);
 
-		fireEvent.pointerDown(button);
-		fireEvent.focus(button);
+		// jsdom matches `:focus-visible` on any focus; focus a mouse click moves here from elsewhere does not.
+		const matches = vi.spyOn(button, "matches").mockReturnValue(false);
 		act(() =>
 		{
+			button.focus();
 			vi.advanceTimersByTime(300);
 		});
+		const movedByMouse = tips();
+		matches.mockRestore();
+		act(() =>
+		{
+			button.blur();
+			button.focus();
+		});
 
-		expect(screen.queryByRole("tooltip")).toBeNull();
+		expect(
+			{
+				movedByMouse,
+				movedByKeyboard: tips(),
+			},
+		).toStrictEqual(
+			{
+				movedByMouse: [],
+				movedByKeyboard: ["Copy"],
+			},
+		);
 	});
 
 	it("keeps the 300ms delay on pointer hover after a pointer press", () =>
@@ -789,11 +817,11 @@ describe("tooltip group", () =>
 		render(
 			<TooltipGroup>
 				<Tooltip content="Whole meter" className="block">
-					<div data-testid="outer">
+					<button type="button" data-testid="outer">
 						<Tooltip content="One segment">
 							<span data-testid="inner" />
 						</Tooltip>
-					</div>
+					</button>
 				</Tooltip>
 			</TooltipGroup>,
 		);
@@ -805,7 +833,10 @@ describe("tooltip group", () =>
 		});
 		const nested = screen.getAllByRole("tooltip").map((tip) => tip.textContent);
 		fireEvent.pointerLeave(screen.getByTestId("inner"));
-		fireEvent.focus(screen.getByTestId("outer"));
+		act(() =>
+		{
+			screen.getByTestId("outer").focus();
+		});
 		expect(
 			{
 				nested,

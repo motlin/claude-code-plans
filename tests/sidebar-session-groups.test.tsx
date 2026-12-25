@@ -1017,7 +1017,10 @@ describe("sidebar SessionGroups", () =>
 				const tip = screen.queryByRole("tooltip");
 				return tip && [tip.textContent, tip.parentElement?.getAttribute("style")];
 			};
-			fireEvent.focus(toggle);
+			act(() =>
+			{
+				toggle.focus();
+			});
 			const focused = tooltip();
 			fireEvent.blur(toggle);
 			matches.mockRestore();
@@ -1526,7 +1529,10 @@ describe("sidebar SessionGroups", () =>
 			);
 			const clicked = tooltipAfter(0);
 			fireEvent.pointerLeave(showMore);
-			fireEvent.focus(showMore);
+			act(() =>
+			{
+				showMore.focus();
+			});
 			const focused = tooltipAfter(0);
 			fireEvent.blur(showMore);
 			vi.useRealTimers();

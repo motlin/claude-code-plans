@@ -2671,7 +2671,10 @@ describe("TurnChangesCard Undo", () =>
 				},
 			);
 			const mouseDown = fireEvent.mouseDown(undo);
-			fireEvent.focus(undo);
+			act(() =>
+			{
+				undo.focus();
+			});
 			act(() =>
 			{
 				vi.advanceTimersByTime(400);

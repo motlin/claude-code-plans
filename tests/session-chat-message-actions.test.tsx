@@ -86,12 +86,12 @@ function barControls(container: HTMLElement): string[][]
 	);
 }
 
-/** Focus a bar's time and return the tooltip it opens. */
+/** Hover a bar's time and return the tooltip it opens. */
 function timeTooltip(container: HTMLElement, barIndex: number): string | null
 {
 	const bar = container.querySelectorAll("[data-message-actions]")[barIndex]!;
 	const time = bar.querySelector("time")!;
-	fireEvent.focus(time);
+	fireEvent.pointerEnter(time);
 	act(() =>
 	{
 		vi.advanceTimersByTime(300);

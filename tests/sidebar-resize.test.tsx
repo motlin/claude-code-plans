@@ -222,7 +222,10 @@ describe("sidebar resize handle", () =>
 			},
 		);
 		fireEvent.pointerEnter(handle);
-		fireEvent.focus(handle);
+		act(() =>
+		{
+			handle.focus();
+		});
 		act(() =>
 		{
 			vi.advanceTimersByTime(1000);

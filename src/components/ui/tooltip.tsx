@@ -2,6 +2,7 @@ import
 {
 	cloneElement,
 	type CSSProperties,
+	type FocusEvent,
 	Fragment,
 	type PointerEvent,
 	type ReactElement,
@@ -123,7 +124,7 @@ function popupOpen(anchor: HTMLElement): boolean
 
 /**
  * Minimal claude.ai/code tooltip: always dark, side top (titlebar controls use
- * bottom), offset 4, 300ms hover delay (keyboard focus opens at once, marked `data-instant="focus"`), with an optional text-variant shortcut
+ * bottom), offset 4, 300ms hover delay (visible focus opens at once, marked `data-instant="focus"`), with an optional text-variant shortcut
  * after the label. Once open it is measured and, when it would leave the viewport, flipped to the opposite side
  * and shifted to stay 8px inside the edges.
  */
@@ -289,11 +290,6 @@ export function Tooltip({
 	const [cursorY, setCursorY] = useState<number | undefined>(undefined);
 	const [trackedTop, setTrackedTop] = useState<number | undefined>(undefined);
 	const suppressed = useRef(false);
-	/**
-	 * A pointer press on the anchor that hasn't been followed by blur: the focus it brings is not keyboard focus, so
-	 * it leaves the tip to the hover delay (upstream's Base UI `:focus-visible` gate).
-	 */
-	const pointerPressed = useRef(false);
 
 	useEffect(
 		() => () =>
@@ -551,19 +547,12 @@ export function Tooltip({
 			displaced.current = false;
 			leave();
 		},
-		onPointerDown: () =>
+		onFocus: (event: FocusEvent<HTMLElement>) =>
 		{
-			pointerPressed.current = true;
+			// Upstream's Base UI gate: focus from a mouse click, here or moved from elsewhere, leaves the tip to the hover delay.
+			if (event.target.matches(":focus-visible")) show(0, true);
 		},
-		onFocus: () =>
-		{
-			if (!pointerPressed.current) show(0, true);
-		},
-		onBlur: () =>
-		{
-			pointerPressed.current = false;
-			leave();
-		},
+		onBlur: leave,
 		onClick: closeOnClick
 			? hide
 			: openOnClick

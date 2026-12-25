@@ -3615,14 +3615,17 @@ describe("Context card breakdown", () =>
 		{
 			await renderCards(INPUTS);
 
-			fireEvent.focus(
-				within(body()).getByRole(
-					"img",
-					{
-						name: /^Context window/,
-					},
-				),
-			);
+			act(() =>
+			{
+				within(body())
+					.getByRole(
+						"img",
+						{
+							name: /^Context window/,
+						},
+					)
+					.focus();
+			});
 			expect(tooltips()).toStrictEqual([LINES.join("\n")]);
 		});
 

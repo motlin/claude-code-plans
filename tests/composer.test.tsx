@@ -1590,7 +1590,10 @@ describe("Composer", () =>
 
 			fireEvent.click(ring);
 			fireEvent.pointerEnter(ring);
-			fireEvent.focus(ring);
+			act(() =>
+			{
+				ring.focus();
+			});
 			act(() =>
 			{
 				vi.advanceTimersByTime(400);

@@ -13,7 +13,6 @@ export type TooltipTriggerProps<E extends HTMLElement = HTMLElement> =
 	onPointerEnter?: (event: PointerEvent<E>) => void;
 	onPointerMove?: (event: PointerEvent<E>) => void;
 	onPointerLeave?: (event: PointerEvent<E>) => void;
-	onPointerDown?: (event: PointerEvent<E>) => void;
 	onFocus?: (event: FocusEvent<E>) => void;
 	onBlur?: (event: FocusEvent<E>) => void;
 	onClick?: ((event: MouseEvent<E>) => void) | undefined;
@@ -75,7 +74,6 @@ export function mergeTriggerProps(
 		onPointerEnter: chain(own.onPointerEnter, trigger.onPointerEnter),
 		onPointerMove: chain(own.onPointerMove, trigger.onPointerMove),
 		onPointerLeave: chain(own.onPointerLeave, trigger.onPointerLeave),
-		onPointerDown: chain(own.onPointerDown, trigger.onPointerDown),
 		onFocus: chain(own.onFocus, trigger.onFocus),
 		onBlur: chain(own.onBlur, trigger.onBlur),
 		onClick: chain(own.onClick, trigger.onClick),

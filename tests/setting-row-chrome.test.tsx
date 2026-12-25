@@ -218,7 +218,10 @@ describe("SettingRowChrome", () =>
 			const button = screen.getByRole("button");
 			act(() =>
 			{
-				fireEvent.focus(button);
+				act(() =>
+				{
+					button.focus();
+				});
 				vi.advanceTimersByTime(1000);
 			});
 			expect(screen.getByRole("tooltip").textContent).toBe("Changed from the default (Narrow).");

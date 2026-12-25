@@ -364,14 +364,20 @@ describe("StackedMeter tooltips", () =>
 				</Meter>
 			</TooltipGroup>,
 		);
-		fireEvent.focus(meter(container));
+		act(() =>
+		{
+			meter(container).focus();
+		});
 		const meterTips = tooltips();
 		// Upstream's multiline box `qg`: a flex column with 6px padding, here with the meter's no-cap, line-keeping override.
 		const meterBox = screen
 			.getByRole("tooltip")
 			.className.split(" ")
 			.filter((c) => /^(flex|inline-flex|flex-col|items-|gap-|min-h-|max-w-|whitespace-|py-)/.test(c));
-		fireEvent.focus(screen.getByRole("button"));
+		act(() =>
+		{
+			screen.getByRole("button").focus();
+		});
 		expect(
 			{
 				meterTips,
@@ -438,7 +444,10 @@ describe("StackedMeter tooltips", () =>
 				<Meter />
 			</div>,
 		);
-		fireEvent.focus(meter(container));
+		act(() =>
+		{
+			meter(container).focus();
+		});
 		const tip = screen.getByRole("tooltip");
 		expect(
 			{
@@ -476,7 +485,10 @@ describe("StackedMeter tooltips", () =>
 				/>
 			</StackedMeterGroup>,
 		);
-		fireEvent.focus(meter(container));
+		act(() =>
+		{
+			meter(container).focus();
+		});
 		expect([...screen.getByRole("tooltip").querySelectorAll("bdi")].map((bdi) => bdi.textContent)).toStrictEqual([
 			"שלום",
 			"10",

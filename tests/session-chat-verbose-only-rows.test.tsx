@@ -249,13 +249,13 @@ function renderMode(mode: TranscriptMode): HTMLElement
 	return renderRecords(RECORDS, mode);
 }
 
-/** Focus the assistant bar's time and return the tooltip it opens. */
+/** Hover the assistant bar's time and return the tooltip it opens. */
 function assistantTimeTooltip(container: HTMLElement): string
 {
 	const bars = container.querySelectorAll("[data-message-actions]");
 	const bar = bars[bars.length - 1]!;
 	const time = bar.querySelector("time")!;
-	fireEvent.focus(time);
+	fireEvent.pointerEnter(time);
 	act(() =>
 	{
 		vi.advanceTimersByTime(300);

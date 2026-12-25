@@ -2297,7 +2297,10 @@ describe("pointer-forked receipt mark (user-row-read-receipt T1)", () =>
 	{
 		stubPointer(false);
 		const container = readByClaude();
-		fireEvent.focus(button(container, "Read by Claude"));
+		act(() =>
+		{
+			button(container, "Read by Claude").focus();
+		});
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);

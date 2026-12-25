@@ -277,14 +277,17 @@ describe("<Tooltip>", () =>
 			</Tooltip>,
 		);
 
-		fireEvent.focus(
-			screen.getByRole(
-				"button",
-				{
-					name: "Show chrome",
-				},
-			),
-		);
+		act(() =>
+		{
+			screen
+				.getByRole(
+					"button",
+					{
+						name: "Show chrome",
+					},
+				)
+				.focus();
+		});
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);

@@ -173,7 +173,10 @@ describe("<DisabledReason>", () =>
 	{
 		const {container} = render(<DisabledReason reason={undefined}>{control(false)}</DisabledReason>);
 
-		fireEvent.focus(wrapperOf(container));
+		act(() =>
+		{
+			wrapperOf(container).focus();
+		});
 
 		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
