@@ -12,8 +12,9 @@ import {useToast} from "../toast-context";
 
 /**
  * Upstream `TC`: ⇧⌘⌫ archives the open session's sidebar row and opens the adjacent one, or home, once a family
- * head's nested-sessions prompt is answered. It lets the key through while a focused field holds text, rows are
- * multi-selected, an earlier press is still archiving, or the row is pinned, archived or not on screen.
+ * head's nested-sessions prompt and the question about unsaved file edits are answered. It lets the key through while
+ * a focused field holds text, rows are multi-selected, an earlier press is still archiving, or the row is pinned,
+ * archived or not on screen.
  */
 export function useSelectedRowArchiveKey({
 	activeItemId,
@@ -49,24 +50,33 @@ export function useSelectedRowArchiveKey({
 					activeItemId,
 					(id) => ids.includes(id) || sessions.get(id)?.archived === true,
 				);
-				void navigate(
-					adjacent === null
-						?
-							{
-								to: "/",
-								replace: true,
-							}
-						:
-							{
-								to: "/session/$id",
-								params:
+				const leave = () =>
+				{
+					void navigate(
+						adjacent === null
+							?
 								{
-									id: adjacent,
+									to: "/",
+									replace: true,
+								}
+							:
+								{
+									to: "/session/$id",
+									params:
+									{
+										id: adjacent,
+									},
+									replace: true,
 								},
-								replace: true,
-							},
+					);
+				};
+				await archiveSessions(
+					ids,
+					{
+						...ARCHIVE_IN_ORDER,
+						onStart: leave,
+					},
 				);
-				await archiveSessions(ids, ARCHIVE_IN_ORDER);
 			};
 			void archiveAndLeave().finally(() =>
 			{

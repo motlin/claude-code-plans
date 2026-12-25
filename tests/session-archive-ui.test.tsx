@@ -12,7 +12,7 @@ import
 } from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import type {ReactNode} from "react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 import {ArchivedComposerNote} from "../src/components/archived-composer-note";
 import {NestedSessionsConfirm} from "../src/components/nested-sessions-confirm";
@@ -30,6 +30,7 @@ import
 import {PIN_STORAGE_KEY, pin} from "../src/lib/pin-store";
 import {DEFAULT_SESSION_LIST_PREFS, type SessionStatusFilter} from "../src/lib/session-groups";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
+import {registerUnsavedWork} from "../src/lib/unsaved-session-work";
 import {rowTitle} from "./sidebar-row-title";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
@@ -778,10 +779,35 @@ describe("⌥⌘A on the session page", () =>
 		);
 	}
 
-	it("archives the session and toasts with Undo", async () =>
+	it("asks about unsaved edits, then archives the session and toasts with Undo", async () =>
 	{
+		const ask = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+		onTestFinished(
+			registerUnsavedWork(
+				{
+					sessionId: SESSION_ID,
+					ask,
+				},
+			),
+		);
 		await renderWithRouter(
 			<SessionTitleHeading sessionId={SESSION_ID} title="Fix the flaky test" archived={false} />,
+		);
+
+		pressArchiveChord();
+		await flush();
+		expect(
+			{
+				asked: ask.mock.calls.length,
+				calls: archiveCalls(),
+				toasts: toastTexts(),
+			},
+		).toStrictEqual(
+			{
+				asked: 1,
+				calls: [],
+				toasts: [],
+			},
 		);
 
 		pressArchiveChord();

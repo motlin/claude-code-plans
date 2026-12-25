@@ -17,6 +17,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {LeaveSessionGuard} from "../src/components/leave-session-guard";
 import {askedWithFocusRing} from "../src/lib/keep-editing-focus";
+import {withUnsavedWorkConfirmed} from "../src/lib/unsaved-session-work";
 
 // jsdom does not track whether focus came from the pointer or the keyboard.
 vi.mock("../src/lib/keep-editing-focus", async (importOriginal) => (
@@ -27,6 +28,8 @@ vi.mock("../src/lib/keep-editing-focus", async (importOriginal) => (
 
 const QUESTION =
 	"Discard unsaved changes?Your edits to alpha-plan.md have not been saved. Leaving this session discards them.Keep editingDiscard";
+const ARCHIVE_QUESTION =
+	"Discard unsaved changes?Your edits to alpha-plan.md haven’t been saved. Archiving discards them.Keep editingDiscard";
 
 let history: RouterHistory;
 let setGuard: (guard: "asks" | "suppressed" | "unmounted") => void;
@@ -301,6 +304,112 @@ describe("LeaveSessionGuard", () =>
 					dialog: null,
 					discards: 0,
 				},
+			},
+		);
+	});
+
+	it("asks before an archive too, which may then leave the page, and keeps guarding edits that stay on it", async () =>
+	{
+		await openSession();
+		const archive = vi.fn<() => Promise<void>>(async () =>
+		{
+			history.push("/");
+			// Still running while the router checks its blockers; `settle` would overlap the caller's `act`.
+			await new Promise((resolve) =>
+			{
+				setTimeout(resolve, 5);
+			});
+		});
+		const ask = async (run: () => Promise<void> = archive) =>
+		{
+			void withUnsavedWorkConfirmed(["s1"], run);
+			await settle();
+			return {
+				...state(),
+				archives: archive.mock.calls.length,
+			};
+		};
+		const answered = async (name: string) =>
+		{
+			await answer(name);
+			return {
+				...state(),
+				archives: archive.mock.calls.length,
+				focused: document.activeElement?.getAttribute("aria-label") ?? null,
+			};
+		};
+		const asked = await ask();
+		const kept = await answered("Keep editing");
+		// An archive that leaves the page open.
+		await ask(async () => Promise.resolve());
+		const stayed = await answered("Discard");
+		history.push("/");
+		await settle();
+		const leaving = state();
+		await answer("Keep editing");
+		await ask();
+		expect(
+			{
+				asked,
+				kept,
+				stayed,
+				leaving,
+				left: await answered("Discard"),
+			},
+		).toStrictEqual(
+			{
+				asked:
+				{
+					...ASKING,
+					dialog: ARCHIVE_QUESTION,
+					archives: 0,
+				},
+				kept:
+				{
+					...KEPT,
+					archives: 0,
+					focused: "Editor",
+				},
+				stayed:
+				{
+					...KEPT,
+					archives: 0,
+					focused: "Editor",
+				},
+				leaving: ASKING,
+				left:
+				{
+					path: "/",
+					dialog: null,
+					discards: 0,
+					archives: 1,
+					focused: null,
+				},
+			},
+		);
+	});
+
+	it("goes on with the archive when it unmounts while asking, as when the save succeeds", async () =>
+	{
+		await openSession();
+		const archive = vi.fn<() => Promise<void>>(async () => Promise.resolve());
+		void withUnsavedWorkConfirmed(["s1"], archive);
+		await settle();
+		const asked = archive.mock.calls.length;
+		act(() =>
+		{
+			setGuard("unmounted");
+		});
+		await settle();
+		expect(
+			{
+				...state(),
+				archives: [asked, archive.mock.calls.length],
+			},
+		).toStrictEqual(
+			{
+				...KEPT,
+				archives: [0, 1],
 			},
 		);
 	});

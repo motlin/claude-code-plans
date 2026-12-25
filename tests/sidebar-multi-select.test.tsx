@@ -11,7 +11,7 @@ import
 	RouterProvider,
 } from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 import {NestedSessionsConfirm} from "../src/components/nested-sessions-confirm";
 import {SessionGroups} from "../src/components/sidebar/session-groups";
@@ -23,6 +23,7 @@ import {readSidebarState, setSidebarGroupsCollapsed} from "../src/lib/sidebar-st
 import {SESSION_GROUP_STORAGE_KEY, readSessionGroupState} from "../src/lib/session-group-store";
 import {DEFAULT_SESSION_LIST_PREFS, PINNED_GROUP_KEY} from "../src/lib/session-groups";
 import {__unreadStoreTesting, hasUnseenWork, isExplicitUnread} from "../src/lib/unread-store";
+import {registerUnsavedWork} from "../src/lib/unsaved-session-work";
 import {installLocalStorage} from "./fake-storage";
 import {rowTitle} from "./sidebar-row-title";
 
@@ -741,6 +742,57 @@ describe("⇧⌘⌫ on the open row", () =>
 				historyLength: 1,
 				prevented: true,
 				undo: 1,
+			},
+		);
+	});
+
+	it("asks once about unsaved edits before it leaves the session, staying put on Keep editing", async () =>
+	{
+		const {router} = await renderGroups(OPEN_U1);
+		const state = () => (
+		{
+			calls: archiveCalls(),
+			path: router.state.location.pathname,
+		});
+		const asked: ReturnType<typeof state>[] = [];
+		let discard = false;
+		onTestFinished(
+			registerUnsavedWork(
+				{
+					sessionId: "u1",
+					ask: async () =>
+					{
+						asked.push(state());
+						return Promise.resolve(discard);
+					},
+				},
+			),
+		);
+		await pressArchiveKey();
+		const kept = state();
+		discard = true;
+		await pressArchiveKey();
+
+		const untouched =
+		{
+			calls: [],
+			path: "/session/u1",
+		};
+		expect(
+			{
+				asked,
+				kept,
+				discarded: state(),
+			},
+		).toStrictEqual(
+			{
+				asked: [untouched, untouched],
+				kept: untouched,
+				discarded:
+				{
+					calls: ARCHIVED_U1,
+					path: "/session/u2",
+				},
 			},
 		);
 	});

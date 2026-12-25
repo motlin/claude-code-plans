@@ -10,6 +10,7 @@ import {askNestedArchive} from "../lib/nested-archive-prompt";
 import {resolveFamilies} from "../lib/session-families";
 import {confirmSessionName} from "../lib/session-stand-in-title";
 import {offerSessionUndo} from "../lib/session-undo";
+import {withUnsavedWorkConfirmed} from "../lib/unsaved-session-work";
 
 const ARCHIVE_FAILED_MESSAGE = "Couldn’t archive this session. Try again.";
 const UNARCHIVE_FAILED_MESSAGE = "Couldn’t unarchive this session. Try again.";
@@ -98,6 +99,8 @@ export interface ArchiveSessionsOptions
 	concurrency?: number;
 	/** The undo entry's label for the archived count; unset shows "Archived N sessions". */
 	label?: (count: number) => string;
+	/** Runs just before the first request, once any unsaved file edits may go: the place to navigate away. */
+	onStart?: () => void;
 }
 
 /** One request at a time, so a family's head is archived only after its nested sessions. */
@@ -147,7 +150,8 @@ async function settlePooled<Item>(
 
 /**
  * Archive several sessions at once, like a group header's "Archive all", and offer one session-undo entry
- * ("Archived N sessions" · Undo ⌘Z) that unarchives them all. Resolves once every request has settled.
+ * ("Archived N sessions" · Undo ⌘Z) that unarchives them all. Asks first about a session's unsaved file edits;
+ * "Keep editing" archives nothing. Resolves once every request has settled.
  */
 export function useArchiveSessions(): (
 	sessionIds: readonly string[],
@@ -157,10 +161,10 @@ export function useArchiveSessions(): (
 	const qc = useQueryClient();
 	const toast = useToast();
 
-	return useCallback(
-		async (sessionIds: readonly string[], options: ArchiveSessionsOptions = {}) =>
+	const archive = useCallback(
+		async (sessionIds: readonly string[], options: ArchiveSessionsOptions) =>
 		{
-			if (sessionIds.length === 0) return;
+			options.onStart?.();
 			const results = await settlePooled(sessionIds, options.concurrency ?? sessionIds.length, async (id) =>
 				requestSessionArchived(qc, id, true),
 			);
@@ -204,6 +208,14 @@ export function useArchiveSessions(): (
 			);
 		},
 		[qc, toast],
+	);
+	return useCallback(
+		async (sessionIds: readonly string[], options: ArchiveSessionsOptions = {}) =>
+		{
+			if (sessionIds.length === 0) return;
+			await withUnsavedWorkConfirmed(sessionIds, async () => archive(sessionIds, options));
+		},
+		[archive],
 	);
 }
 
