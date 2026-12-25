@@ -422,7 +422,7 @@ describe("Menu", () =>
 				<Menu defaultOpen>
 					<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
 					<MenuContent density="comfortable">
-						<MenuRadioGroup value="auto" label="Permissions · this session">
+						<MenuRadioGroup value="auto" label="Permission mode · this session">
 							<MenuRadioItem value="auto" description="Claude handles permission decisions">
 								Auto
 							</MenuRadioItem>
@@ -464,7 +464,7 @@ describe("Menu", () =>
 				check: "calc(1.25rem * var(--cds-rem-scale, 1))",
 				label:
 				{
-					text: "Permissions · this session",
+					text: "Permission mode · this session",
 					hidden: "true",
 					inGroup: true,
 					className: "px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-[var(--menu-muted)]",

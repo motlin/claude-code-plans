@@ -91,6 +91,9 @@ interface ModeMenuRowsProps
 	bypassUnavailable?: BypassUnavailable | null | undefined;
 }
 
+/** Upstream's home bar Mode header: body size and secondary ink, where the other menu headers are muted footnotes. */
+const BAR_MODE_HEADER_CLASS = "px-2 comfortable:px-2.5 py-1 text-body font-medium text-secondary";
+
 export function ModeMenu({
 	open,
 	onOpenChange,
@@ -107,7 +110,7 @@ export function ModeMenu({
 }: ControlledMenuProps &
 	ModeMenuRowsProps &
 	{
-		/** Upstream's new-session bar reads "Permissions · this session" with no digit keycaps; chins read "Mode". */
+		/** Upstream's new-session bar heads the menu "Permission mode · this session"; chins read "Permission mode". */
 		surface: ChinSurface;
 		currentLabel: string;
 		/** The consent workspace key (`consentWorkspaceKey`), or "" before a folder is known. */
@@ -123,7 +126,7 @@ export function ModeMenu({
 	return (
 		<>
 			<Menu open={open} onOpenChange={onOpenChange}>
-				<Tooltip content={bar ? "Permissions" : "Mode"} shortcut={modeKeys} side="top" suppressAfterPopup>
+				<Tooltip content="Permission mode" shortcut={modeKeys} side="top" suppressAfterPopup>
 					<MenuTrigger
 						data-cds="Button"
 						data-chin-mode=""
@@ -131,7 +134,7 @@ export function ModeMenu({
 						{...(bar
 							?
 								{
-									"aria-label": `Permissions: ${currentLabel}`,
+									"aria-label": `Permission mode: ${currentLabel}`,
 								}
 							: {})}
 					>
@@ -147,7 +150,8 @@ export function ModeMenu({
 				</Tooltip>
 				<MenuContent side="top" align="end" maxWidthClass="max-w-96" finalFocus={finalFocus}>
 					<MenuRadioGroup
-						label={bar ? "Permissions · this session" : "Mode"}
+						label={bar ? "Permission mode · this session" : "Permission mode"}
+						labelClassName={bar ? BAR_MODE_HEADER_CLASS : MENU_HEADER_CLASS}
 						value={current}
 						onValueChange={(value: string) =>
 						{
@@ -160,7 +164,7 @@ export function ModeMenu({
 						}}
 					>
 						<ModeMenuRows
-							numbered={!bar}
+							numbered
 							current={current}
 							bypassPermissionsAllowed={bypassPermissionsAllowed}
 							badges={badges}

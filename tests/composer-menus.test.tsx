@@ -1154,51 +1154,55 @@ describe("Composer home bar permissions menu", () =>
 		return text;
 	}
 
-	it("labels the home bar menu Permissions · this session with no digit keycaps", async () =>
+	it("labels the home bar menu Permission mode · this session with a digit keycap on every row", async () =>
 	{
 		renderHomeComposer();
 
 		openModeMenu();
 		const menu = await screen.findByRole("menu");
+		const label = menu.querySelector("[data-menu-label]");
 
 		expect(
 			{
-				labelText: within(menu).queryByText("Permissions · this session")?.textContent ?? null,
-				accelerators: menu.querySelectorAll("[data-accelerator]").length,
+				label: [label?.textContent, label?.className],
+				accelerators: modeRows(menu).accelerators,
 				rows: radioRows(menu),
-				// Upstream's Permissions popup does not opt in: a right-click inside keeps the browser menu.
+				// Upstream's Permission mode popup does not opt in: a right-click inside keeps the browser menu.
 				browserMenuKept: [menu, within(menu).getAllByRole("menuitemradio")[0]!].map((target) =>
 					fireEvent.contextMenu(target),
 				),
 			},
 		).toStrictEqual(
 			{
-				labelText: "Permissions · this session",
-				accelerators: 0,
+				label: [
+					"Permission mode · this session",
+					"px-2 comfortable:px-2.5 py-1 text-body font-medium text-secondary",
+				],
+				accelerators: ["1", "2", "3", "4"],
 				browserMenuKept: [true, true],
 				rows: [
 					{
 						label: "Auto",
 						description: "Runs what it judges lower-risk, blocks the rest, rarely asks",
-						key: null,
+						key: "1",
 						checked: "false",
 					},
 					{
 						label: "Manual",
 						description: "Asks before edits and most commands",
-						key: null,
+						key: "2",
 						checked: "true",
 					},
 					{
 						label: "Accept edits",
 						description: "Edits and deletes project files without asking",
-						key: null,
+						key: "3",
 						checked: "false",
 					},
 					{
 						label: "Plan",
 						description: "Explores and presents a plan before editing",
-						key: null,
+						key: "4",
 						checked: "false",
 					},
 				],
@@ -1206,7 +1210,7 @@ describe("Composer home bar permissions menu", () =>
 		);
 	});
 
-	it("names the home bar trigger Permissions: {mode} with the Permissions ⌥⌘M tooltip", () =>
+	it("names the home bar trigger Permission mode: {mode} with the Permission mode ⌥⌘M tooltip", () =>
 	{
 		vi.useFakeTimers();
 		try
@@ -1222,9 +1226,9 @@ describe("Composer home bar permissions menu", () =>
 				},
 			).toStrictEqual(
 				{
-					name: "Permissions: Manual",
+					name: "Permission mode: Manual",
 					text: "Manual",
-					tooltip: "Permissions⌥Option⌘CommandM",
+					tooltip: "Permission mode⌥Option⌘CommandM",
 				},
 			);
 		}
@@ -1234,7 +1238,7 @@ describe("Composer home bar permissions menu", () =>
 		}
 	});
 
-	it("keeps the session chin menu labelled Mode with digits and no aria-label", async () =>
+	it("labels the session chin menu Permission mode with digits and no aria-label", async () =>
 	{
 		renderComposer();
 
@@ -1243,16 +1247,14 @@ describe("Composer home bar permissions menu", () =>
 
 		expect(
 			{
-				mode: within(menu).queryByText("Mode")?.textContent ?? null,
-				permissions: within(menu).queryByText("Permissions · this session"),
-				accelerators: menu.querySelectorAll("[data-accelerator]").length,
+				label: menu.querySelector("[data-menu-label]")?.textContent,
+				accelerators: modeRows(menu).accelerators,
 				ariaLabel: document.querySelector("[data-chin-mode]")?.getAttribute("aria-label") ?? null,
 			},
 		).toStrictEqual(
 			{
-				mode: "Mode",
-				permissions: null,
-				accelerators: 4,
+				label: "Permission mode",
+				accelerators: ["1", "2", "3", "4"],
 				ariaLabel: null,
 			},
 		);
@@ -4319,7 +4321,7 @@ describe("Composer chin tooltips and contrast", () =>
 		return text;
 	}
 
-	it("shows upstream's Add and Mode ⌥⌘M tooltips, and none on the model + effort trigger", () =>
+	it("shows upstream's Add and Permission mode ⌥⌘M tooltips, and none on the model + effort trigger", () =>
 	{
 		vi.useFakeTimers();
 		try
@@ -4349,7 +4351,7 @@ describe("Composer chin tooltips and contrast", () =>
 			expect(tooltips).toStrictEqual(
 				{
 					add: "Add",
-					mode: "Mode⌥Option⌘CommandM",
+					mode: "Permission mode⌥Option⌘CommandM",
 					model: null,
 				},
 			);
@@ -4373,9 +4375,9 @@ describe("Composer chin tooltips and contrast", () =>
 			tooltip: "Add",
 		},
 		{
-			name: "Mode",
+			name: "Permission mode",
 			trigger: () => document.querySelector<HTMLElement>("[data-chin-mode]") ?? document.body,
-			tooltip: "Mode⌥Option⌘CommandM",
+			tooltip: "Permission mode⌥Option⌘CommandM",
 		},
 	])("keeps the $name tooltip closed when focus returns from its closed menu", async ({trigger, tooltip}) =>
 	{
@@ -4695,12 +4697,12 @@ describe("Composer chin tooltips and contrast", () =>
 		}
 	});
 
-	it("heads the Mode menu with upstream's 500-weight footnote label, inside the group it names", async () =>
+	it("heads the Permission mode menu with upstream's 500-weight footnote label, inside the group it names", async () =>
 	{
 		renderComposer();
 		openModeMenu();
 		const menu = await screen.findByRole("menu");
-		const label = within(menu).getByText("Mode");
+		const label = within(menu).getByText("Permission mode");
 
 		const group = within(menu).getByRole("group");
 
