@@ -3355,7 +3355,7 @@ function isOrdinaryPromptLine(line: SessionLine, renderProps: LineRenderProps): 
 	);
 }
 
-/** Upstream `qw`: only the user's own typed prompts with text are sticky prompt candidates. */
+/** Upstream `qw`: only the user's own typed prompts with text are sticky prompt candidates, a slash command as typed. */
 function stickyTextEntry(
 	line: SessionLine,
 	renderProps: LineRenderProps,
@@ -3365,7 +3365,7 @@ function stickyTextEntry(
 }
 {
 	if (line.type !== "user" || !isOrdinaryPromptLine(line, renderProps)) return {};
-	const text = stickyPromptText(messageText(line));
+	const text = stickyPromptText(typedCommandText(line) ?? messageText(line));
 	return text === null
 		? {}
 		:
@@ -3389,13 +3389,7 @@ function pinnedPromptEntry(
 		return {
 			pinnedPrompt:
 			{
-				readText: () =>
-				{
-					const {name, rest} = typedCommand(line);
-					return pinnedPromptText(
-						name === "" ? cleanPromptText(getUserContentText(line)) : `/${name} ${rest}`,
-					);
-				},
+				readText: () => pinnedPromptText(typedCommandText(line) ?? cleanPromptText(getUserContentText(line))),
 				opensTurn: line.absorbedPrompt === true ? "never" : "always",
 			},
 		};
@@ -7549,6 +7543,14 @@ function typedCommand(line: MessageSessionLine):
 		name: (typed?.name ?? command?.name ?? "").replace(/^\//, ""),
 		rest: typed?.rest ?? command?.args ?? "",
 	};
+}
+
+/** A slash command prompt as typed, or null for a prompt that is not one. */
+function typedCommandText(line: MessageSessionLine): string | null
+{
+	const {name, rest} = typedCommand(line);
+	if (name === "") return null;
+	return rest === "" ? `/${name}` : `/${name} ${rest}`;
 }
 
 function CommandEntry({line, sessionId}: {line: MessageSessionLine; sessionId: string})

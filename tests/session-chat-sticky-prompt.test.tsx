@@ -276,6 +276,34 @@ describe("SessionChat sticky prompt bubble", () =>
 		);
 	});
 
+	it("shows a slash command with its arguments", () =>
+	{
+		const read = (content: string) =>
+		{
+			const {host} = renderTranscript([user(0, content), assistant(1)]);
+			const text = host.querySelector(".epitaxy-sticky-prompt-bubble")?.textContent;
+			cleanup();
+			host.remove();
+			return text;
+		};
+		const name = "<command-name>/fabricated</command-name>";
+		const message = "<command-message>fabricated</command-message>";
+		const words = "<command-args>with words</command-args>";
+		expect(
+			{
+				withArguments: read(`${message}\n${name}\n${words}`),
+				withoutMessage: read(`${name}${words}`),
+				bare: read(`${name}\n${message}\n<command-args></command-args>`),
+			},
+		).toStrictEqual(
+			{
+				withArguments: "/fabricated with words",
+				withoutMessage: "/fabricated with words",
+				bare: "/fabricated",
+			},
+		);
+	});
+
 	it("jumps straight there under reduced motion", async () =>
 	{
 		document.documentElement.setAttribute("data-reduce-motion", "true");
