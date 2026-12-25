@@ -169,11 +169,63 @@ class FakeObserver
 	}
 }
 
+class RecordingIntersectionObserver
+{
+	static readonly instances = new Set<RecordingIntersectionObserver>();
+	readonly targets = new Set<Element>();
+	readonly callback: IntersectionObserverCallback;
+	constructor(callback: IntersectionObserverCallback)
+	{
+		this.callback = callback;
+		RecordingIntersectionObserver.instances.add(this);
+	}
+	observe(target: Element)
+	{
+		this.targets.add(target);
+	}
+	unobserve(target: Element)
+	{
+		this.targets.delete(target);
+	}
+	disconnect()
+	{
+		this.targets.clear();
+	}
+	takeRecords()
+	{
+		return [];
+	}
+}
+
+/** Reports a file root's intersection to every observer still watching it. */
+function intersectFile(path: string, isIntersecting: boolean)
+{
+	const root = document.querySelector(`[data-diff-file-path="${path}"]`);
+	if (root === null) throw new Error(`No file root for ${path}`);
+	act(() =>
+	{
+		for (const observer of RecordingIntersectionObserver.instances)
+		{
+			if (!observer.targets.has(root)) continue;
+			observer.callback(
+				[
+					{
+						target: root,
+						isIntersecting,
+					} as unknown as IntersectionObserverEntry,
+				],
+				observer as unknown as IntersectionObserver,
+			);
+		}
+	});
+}
+
 beforeEach(() =>
 {
 	installLocalStorage();
+	RecordingIntersectionObserver.instances.clear();
 	vi.stubGlobal("ResizeObserver", FakeObserver);
-	vi.stubGlobal("IntersectionObserver", FakeObserver);
+	vi.stubGlobal("IntersectionObserver", RecordingIntersectionObserver);
 });
 
 afterEach(() =>
@@ -3258,6 +3310,7 @@ index 1111111..2222222 100644
 				)}
 			</QueryClientProvider>,
 		);
+		intersectFile("src/a.ts", true);
 		const {queryKey} = sessionDiffFileQueryOptions(SESSION, "branch", "src/a.ts");
 		await waitFor(() =>
 		{
@@ -3278,6 +3331,72 @@ index 1111111..2222222 100644
 				disabled: false,
 				loadingText: null,
 				errorText: null,
+			},
+		);
+	});
+
+	it("fetches an expanded lazy file's patch once, when its file root first nears the viewport", async () =>
+	{
+		const fetched: (string | null)[] = [];
+		vi.stubGlobal("fetch", async (input: string) =>
+		{
+			fetched.push(new URL(input, "http://localhost").searchParams.get("file"));
+			return Promise.resolve(
+				Response.json(
+					{
+						scope: "branch",
+						root: "/repo",
+						file: B,
+					},
+				),
+			);
+		});
+		const queryClient = new QueryClient();
+		const pane = () => (
+			<QueryClientProvider client={queryClient}>
+				{element(
+					{
+						fetchContext:
+						{
+							sessionId: SESSION,
+							scope: "branch",
+						},
+					},
+					[A, B].map((file) => (
+					{
+						...file,
+						patch: null,
+					})),
+				)}
+			</QueryClientProvider>
+		);
+		const view = render(pane());
+		const beforeSeen = [...fetched];
+
+		intersectFile("src/b.ts", true);
+		await waitFor(() =>
+		{
+			expect(separatorCount("src/b.ts")).toBeGreaterThan(0);
+		});
+		const afterSeen = [...fetched];
+
+		for (const isIntersecting of [false, true])
+		{
+			intersectFile("src/b.ts", isIntersecting);
+			view.rerender(pane());
+		}
+
+		expect(
+			{
+				beforeSeen,
+				afterSeen,
+				afterLeaving: fetched,
+			},
+		).toStrictEqual(
+			{
+				beforeSeen: [],
+				afterSeen: ["src/b.ts"],
+				afterLeaving: ["src/b.ts"],
 			},
 		);
 	});

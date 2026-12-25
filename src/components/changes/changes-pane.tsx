@@ -7,6 +7,8 @@ import
 {
 	type ReactNode,
 	type RefObject,
+	createContext,
+	use,
 	useCallback,
 	useContext,
 	useEffect,
@@ -16,6 +18,7 @@ import
 	useState,
 } from "react";
 
+import {useSeenOnce} from "../../hooks/use-seen-once";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {replaceReviewFindings, reviewQueryOptions} from "../../lib/api/reviews";
 import
@@ -695,6 +698,27 @@ function wholeFileDiffProps(whole: WholeFileProps, patch: string)
 	};
 }
 
+const DiffFileRootContext = createContext<RefObject<HTMLDivElement | null> | null>(null);
+
+/** Upstream's `[data-diff-file-path]` file root, which the scroll-to-line loop and the lazy patch gate measure. */
+function DiffFileRoot({
+	path,
+	onPointerDownCapture,
+	children,
+}: {
+	path: string;
+	onPointerDownCapture: (() => void) | undefined;
+	children: ReactNode;
+})
+{
+	const rootRef = useRef<HTMLDivElement>(null);
+	return (
+		<div ref={rootRef} data-diff-file-path={path} onPointerDownCapture={onPointerDownCapture}>
+			<DiffFileRootContext value={rootRef}>{children}</DiffFileRootContext>
+		</div>
+	);
+}
+
 function LazyDiffFile({
 	file,
 	fetchContext,
@@ -725,6 +749,15 @@ function LazyDiffFile({
 	whole: WholeFileProps;
 })
 {
+	const rootRef = use(DiffFileRootContext);
+	if (rootRef === null) throw new Error("LazyDiffFile must be rendered inside DiffFileRoot");
+	// Upstream `Tp`: the patch waits until the file root is within 200px of view.
+	const seen = useSeenOnce(
+		rootRef,
+		{
+			rootMargin: "200px",
+		},
+	);
 	const query = useQuery(
 		{
 			...sessionDiffFileQueryOptions(
@@ -735,7 +768,7 @@ function LazyDiffFile({
 					hideWhitespace: fetchContext.hideWhitespace === true,
 				},
 			),
-			enabled: !collapsed,
+			enabled: !collapsed && seen,
 		},
 	);
 	const patch = query.data?.file.patch;
@@ -2132,11 +2165,10 @@ export function ChangesPaneView({
 											}
 										/>
 									);
-									// Upstream's `[data-diff-file-path]` file root: the scroll-to-line loop runs inside it.
 									return (
-										<div
+										<DiffFileRoot
 											key={file.path}
-											data-diff-file-path={file.path}
+											path={file.path}
 											// Upstream `clearHighlight`: a press in this file drops a revealed comment's highlight.
 											onPointerDownCapture={
 												sessionId === undefined
@@ -2158,7 +2190,7 @@ export function ChangesPaneView({
 													{changesFile}
 												</DiffContextMenu>
 											)}
-										</div>
+										</DiffFileRoot>
 									);
 								})}
 								{unavailableCount > 0 && (
