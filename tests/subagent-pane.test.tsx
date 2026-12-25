@@ -353,36 +353,70 @@ describe("Subagent pane", () =>
 			},
 		);
 	});
-	it("focuses the agent an Agent row requests while the pane is already open", () =>
+	// A launched agent's task id has no `agent-` prefix; its subagent's index id, from the file name, has it.
+	it("focuses the agent a Background tasks row requests while the pane is already open", () =>
 	{
 		renderPane();
 		const before = within(header()).getByRole("heading").textContent;
 		act(() =>
 		{
-			requestSubagentFocus(SESSION_ID, "agent-b2");
+			requestSubagentFocus(SESSION_ID, "b2");
 		});
 
 		expect(
 			{
 				before,
 				after: within(header()).getByRole("heading").textContent,
+				activity: within(pane()).queryByText("No activity yet")?.tagName,
 				saved: loadSubagentPaneAgent(SESSION_ID),
 			},
 		).toEqual(
 			{
 				before: "Subagents",
 				after: "Plan the follow-up",
-				saved: "agent-b2",
+				activity: "P",
+				saved: "b2",
 			},
 		);
 	});
 
-	it("opens on the requested agent when the request arrives before the pane mounts", () =>
+	it("opens on the agent requested before the pane mounts, or saved in the layout, whichever form its id has", () =>
 	{
-		requestSubagentFocus(SESSION_ID, "agent-a1");
-		renderPane();
+		const opened = (focus: typeof requestSubagentFocus, agentId: string) =>
+		{
+			focus(SESSION_ID, agentId);
+			renderPane();
+			const facts =
+			{
+				title: within(header()).getByRole("heading").textContent,
+				prompt: within(pane()).queryByText(PROMPT)?.textContent,
+				activity: within(pane()).queryByText("No activity yet")?.tagName,
+			};
+			cleanup();
+			return facts;
+		};
+		const transcript =
+		{
+			title: "Audit pane registrations",
+			prompt: PROMPT,
+			activity: "P",
+		};
 
-		expect(within(header()).getByRole("heading").textContent).toBe("Audit pane registrations");
+		expect(
+			{
+				requestedTaskId: opened(requestSubagentFocus, "a1"),
+				requestedIndexId: opened(requestSubagentFocus, "agent-a1"),
+				savedTaskId: opened(saveSubagentPaneAgent, "a1"),
+				savedIndexId: opened(saveSubagentPaneAgent, "agent-a1"),
+			},
+		).toStrictEqual(
+			{
+				requestedTaskId: transcript,
+				requestedIndexId: transcript,
+				savedTaskId: transcript,
+				savedIndexId: transcript,
+			},
+		);
 	});
 	// Upstream's agent pane renders the same TurnStatus transcript as the main chat, so a
 	// failed row reads "Reading … Failed", never the classic danger "Failed to read".

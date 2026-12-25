@@ -372,7 +372,7 @@ describe("BackgroundTasksList", () =>
 				status: '<span class="sr-only" role="status"></span>',
 				root: "flex min-w-[220px] flex-col gap-8 px-p8 py-p8",
 				sections: ["flex flex-col gap-g6", "flex flex-col gap-g6"],
-				lists: ["@container flex flex-col gap-g6"],
+				lists: [""],
 			},
 		);
 	});
@@ -1313,12 +1313,14 @@ describe("BackgroundTasksList list limit", () =>
 		render(<BackgroundTasksList groups={groups} />);
 		const before = rowCount();
 		const toggle = showMore();
+		const toggleLine = toggle?.parentElement?.className;
 
 		if (toggle !== null) fireEvent.click(toggle);
 
 		expect(
 			{
 				before,
+				toggleLine,
 				expanded: toggle?.getAttribute("aria-expanded"),
 				after: rowCount(),
 				less: screen
@@ -1334,6 +1336,7 @@ describe("BackgroundTasksList list limit", () =>
 		).toStrictEqual(
 			{
 				before: 10,
+				toggleLine: "ps-xs pt-xs text-footnote text-muted-as-secondary",
 				expanded: "false",
 				after: 105,
 				less: "true",
@@ -1392,7 +1395,7 @@ describe("BackgroundTasksList list limit", () =>
 			{
 				ids,
 				lastBeforeToggle:
-					showMore()?.previousElementSibling?.lastElementChild?.firstElementChild?.getAttribute(
+					showMore()?.parentElement?.previousElementSibling?.lastElementChild?.firstElementChild?.getAttribute(
 						"data-task-id",
 					),
 			},

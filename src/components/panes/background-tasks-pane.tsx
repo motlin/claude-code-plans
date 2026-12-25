@@ -85,7 +85,7 @@ const LIST_ITEM = "first:scroll-mt-7";
 /** Upstream `zC`: the opener's box, at the row's `--task-step` indent. */
 const OPENER =
 	"flex h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start";
-/** Upstream `tw`: the ink of a nested row and of a family's toggle. */
+/** Upstream `tw`: the ink of a nested row, a family's toggle and a section's "Show more" line. */
 const NESTED_TEXT = "text-footnote text-muted-as-secondary";
 /** Upstream `VC`: the opener's hover, focus and press paint, only when it is a button. */
 const OPENER_ACTION =
@@ -819,7 +819,7 @@ function TaskCards({
 	};
 
 	return (
-		<div ref={listRef} data-task-list="" className={`@container flex flex-col ${GAP_XS}`}>
+		<div ref={listRef} data-task-list="">
 			<div role="list" className={`@container flex flex-col ${GAP_XS}`}>
 				{shown.map((family) => (
 					<div key={family.task.id} role="listitem" className={LIST_ITEM}>
@@ -827,7 +827,7 @@ function TaskCards({
 					</div>
 				))}
 			</div>
-			{toggle}
+			{toggle !== null && <div className={`ps-xs pt-xs ${NESTED_TEXT}`}>{toggle}</div>}
 		</div>
 	);
 }

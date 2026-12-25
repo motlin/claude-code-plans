@@ -3,6 +3,7 @@ import {ChevronLeft} from "lucide-react";
 import {useCallback, useEffect, useMemo, useState} from "react";
 
 import {transcriptQueryOptions} from "../../lib/api/sessions";
+import {unprefixedAgentId} from "../../lib/background-tasks";
 import {formatModelName} from "../../lib/model-name";
 import {loadSubagentPaneAgent, saveSubagentPaneAgent} from "../../lib/pane-layout";
 import {onSubagentFocusRequest, takePendingSubagentFocus} from "../../lib/subagent-focus-requests";
@@ -108,7 +109,9 @@ export function SubagentPane({sessionId, subagents, prompts, chrome}: SubagentPa
 		},
 		[sessionId],
 	);
-	const agent = subagents.find((candidate) => candidate.id === agentId);
+	// A launched agent's task id lacks the `agent-` prefix its index id has; requests and saved layouts hold either.
+	const focusedId = agentId === null ? null : unprefixedAgentId(agentId);
+	const agent = subagents.find((candidate) => unprefixedAgentId(candidate.id) === focusedId);
 	const prompt = agent === undefined ? undefined : prompts.get(agent.id);
 	const model = agent === undefined ? null : formatModelName(agent.model);
 
