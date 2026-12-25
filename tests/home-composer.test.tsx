@@ -738,7 +738,7 @@ describe("HomeComposer", () =>
 		);
 	});
 
-	it("hides Send until the prompt has text", async () =>
+	it("disables Send until the prompt has text", async () =>
 	{
 		await renderApp();
 		const send = () =>
@@ -768,8 +768,8 @@ describe("HomeComposer", () =>
 			},
 		).toStrictEqual(
 			{
-				before: null,
-				whitespace: null,
+				before: true,
+				whitespace: true,
 				after: false,
 			},
 		);

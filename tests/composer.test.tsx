@@ -287,7 +287,7 @@ describe("Composer", () =>
 		);
 	});
 
-	it("hides Send behind an aria-hidden spacer while the prompt is blank and shows it once text is typed", () =>
+	it("keeps a disabled Send while the prompt is blank and enables it once text is typed", () =>
 	{
 		const {container} = render(
 			<Composer
@@ -351,13 +351,13 @@ describe("Composer", () =>
 			{
 				before:
 				{
-					send: null,
-					spacer: 1,
+					send: true,
+					spacer: 0,
 				},
 				whitespace:
 				{
-					send: null,
-					spacer: 1,
+					send: true,
+					spacer: 0,
 				},
 				after:
 				{
@@ -1261,7 +1261,10 @@ describe("Composer", () =>
 					card: pick(card, ["rounded-composer", "p-2", "rounded-card", "p-2.5"]),
 					add: pick(add, ["size-7", "h-[var(--cmp-chin-control-h,1.5rem)]", "w-6"]),
 					addSlot: pick(add.closest("[data-composer-add]"), ["min-h-7"]),
-					spacer: pick(document.querySelector("[data-send-spacer] > span"), ["size-7"]),
+					send: pick(screen.getByTestId("code-prompt-send"), [
+						"[--cds-h-control:var(--cds-h-control--sm)]",
+						"size-7",
+					]),
 					editor:
 					{
 						padding: pick(textarea, ["py-1", "pl-1"]),
@@ -1293,7 +1296,7 @@ describe("Composer", () =>
 					card: ["rounded-composer", "p-2"],
 					add: ["size-7"],
 					addSlot: ["min-h-7"],
-					spacer: ["size-7"],
+					send: ["[--cds-h-control:var(--cds-h-control--sm)]"],
 					editor:
 					{
 						padding: ["py-1", "pl-1"],

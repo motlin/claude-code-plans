@@ -581,8 +581,28 @@ describe("Composer touch send-cell spacer", () =>
 		cds: "SplitDropdownButton",
 		slot: "absolute right-0 bottom-0 grid min-h-7 items-center justify-items-end pl-2",
 	};
+	const DISABLED_SEND =
+	{
+		testId: "code-prompt-send",
+		disabled: true,
+		variant: "ghost",
+	};
+	function sendState()
+	{
+		const send = screen.getByRole<HTMLButtonElement>(
+			"button",
+			{
+				name: "Send",
+			},
+		);
+		return {
+			testId: send.dataset["testid"],
+			disabled: send.disabled,
+			variant: send.dataset["cdsVariant"],
+		};
+	}
 
-	it("reserves the split width with an inert split on an idle, empty coarse composer", () =>
+	it("lays a disabled Send over the inert split spacer on an idle, empty coarse composer", () =>
 	{
 		stubPointer(true);
 		const {container} = render(
@@ -598,12 +618,7 @@ describe("Composer touch send-cell spacer", () =>
 		expect(
 			{
 				spacer: spacerShape(container),
-				send: screen.queryByRole(
-					"button",
-					{
-						name: "Send",
-					},
-				),
+				send: sendState(),
 				group: screen.queryByRole(
 					"group",
 					{
@@ -622,7 +637,7 @@ describe("Composer touch send-cell spacer", () =>
 		).toStrictEqual(
 			{
 				spacer: coarseSpacer,
-				send: null,
+				send: DISABLED_SEND,
 				group: null,
 				textarea: true,
 			},
@@ -684,7 +699,7 @@ describe("Composer touch send-cell spacer", () =>
 		expect(spacerShape(view.container)).toStrictEqual(coarseSpacer);
 	});
 
-	it("keeps the 28px spacer on a fine pointer", () =>
+	it("shows a disabled Send and no spacer on an idle, empty fine-pointer composer", () =>
 	{
 		stubPointer(false);
 		const {container} = render(
@@ -696,17 +711,16 @@ describe("Composer touch send-cell spacer", () =>
 				}}
 			/>,
 		);
-		const spacer = container.querySelector("[data-send-spacer]");
 
 		expect(
 			{
-				children: [...(spacer?.children ?? [])].map((child) => child.outerHTML),
-				split: container.querySelector("[data-send-spacer] [data-cds=SplitDropdownButton]"),
+				send: sendState(),
+				spacer: container.querySelector("[data-send-spacer]"),
 			},
 		).toStrictEqual(
 			{
-				children: ['<span class="size-7"></span>'],
-				split: null,
+				send: DISABLED_SEND,
+				spacer: null,
 			},
 		);
 	});

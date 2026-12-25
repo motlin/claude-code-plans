@@ -696,11 +696,6 @@ const BASH_ROW_PADDING_CLASS = "pr-[80px]! pointer-coarse:pr-[101px]!";
 /** The placeholder and painted overlays stop short of the pill too. */
 const BASH_OVERLAY_CLASS = "right-[80px]! pointer-coarse:right-[101px]!";
 
-/**
- * The card's trailing Send / Stop button. Memoized on stable props, so a keystroke re-renders it only when
- * `hasContent` or `canSend` flips. Like upstream's `code-prompt-send-cell`, an empty composer holds only an
- * invisible, inert spacer the size of the button, so Send appears with the first text without reflowing the box.
- */
 const SEND_FACE_CLASS = "col-start-1 row-start-1 flex cursor-default items-center justify-end";
 /** Upstream's incoming send-cell face (`Kd`): fades in after the outgoing one has started to leave. */
 const SEND_FACE_ENTER_CLASS = "motion-safe:animate-[cds-fade-in_0.12s_ease-out_0.08s_backwards]";
@@ -879,8 +874,8 @@ function SendCrossfade({
 
 /**
  * The card's trailing Send / Stop button. Memoized on stable props, so a keystroke re-renders it only when
- * `hasContent` or `canSend` flips. Like upstream's `code-prompt-send-cell`, an empty idle composer holds only an
- * invisible, inert spacer the size of the button, so Send appears with the first text without reflowing the box.
+ * `hasContent` or `canSend` flips. An empty idle composer keeps a grey, disabled Send, as upstream's
+ * `code-prompt-send-cell` does when it has no voice button to put there.
  * While the session works, Stop holds the cell until there is a draft, then cross-fades to Send.
  */
 const SendSlot = memo(function SendSlot({
@@ -908,7 +903,7 @@ const SendSlot = memo(function SendSlot({
 	onCancel: (() => void) | undefined;
 	/** Receives the Send click, so the send journey is timed from it. */
 	onSubmit: (event: React.MouseEvent) => void;
-	/** Whether there is anything to send; Send is hidden behind a spacer until there is. */
+	/** Whether there is anything to send; until there is, Send is disabled and a working session shows Stop. */
 	hasContent: boolean;
 	canSend: boolean;
 	/** Whether Send runs a shell command instead of sending to Claude. */
@@ -1207,9 +1202,9 @@ const SendSlot = memo(function SendSlot({
 			}
 			send={send}
 		/>
-	) : hasContent ? (
+	) : (
 		send
-	) : null;
+	);
 	const hint = deliveryHint && (
 		<span id={hintId} className="sr-only">
 			{deliveryHint}
@@ -1238,11 +1233,9 @@ const SendSlot = memo(function SendSlot({
 						onPrimaryClick={noop}
 					/>
 				</div>
-				{face !== null && (
-					<div data-send-face-slot className="col-start-1 row-start-1 flex">
-						{face}
-					</div>
-				)}
+				<div data-send-face-slot className="col-start-1 row-start-1 flex">
+					{face}
+				</div>
 				{hint}
 			</div>
 		);
@@ -1253,11 +1246,7 @@ const SendSlot = memo(function SendSlot({
 			data-testid="code-prompt-send-cell"
 			className="absolute right-0 bottom-0 flex min-h-7 items-center pl-2"
 		>
-			{face ?? (
-				<div data-send-spacer aria-hidden="true" inert className="invisible flex">
-					<span className="size-7" />
-				</div>
-			)}
+			{face}
 			{hint}
 		</div>
 	);
