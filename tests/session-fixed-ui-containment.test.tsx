@@ -313,7 +313,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 		);
 	});
 
-	it("pads the sticky composer footer above the phone home-indicator inset", async () =>
+	it("pads the sticky composer footer above the phone home-indicator inset, and keeps the chin's overhang out of the scroll range so the message box holds still when the transcript scrolls to its end", async () =>
 	{
 		vi.stubGlobal("EventSource", TestEventSource);
 		vi.stubGlobal("localStorage", new FakeStorage());
@@ -328,9 +328,13 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 
 		expect(
 			footers.map((footer) =>
-				[...footer.classList].filter((token) => token.startsWith("sticky") || token.startsWith("pb-")),
+				[...footer.classList].filter(
+					(token) => token.startsWith("sticky") || token.startsWith("contain") || token.startsWith("pb-"),
+				),
 			),
-		).toStrictEqual([["sticky", "pb-[var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px))]"]]);
+		).toStrictEqual([
+			["sticky", "contain-layout", "pb-[var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px))]"],
+		]);
 	});
 
 	it("keeps transcript and dock gutters inside the tile without root padding compensation", async () =>
