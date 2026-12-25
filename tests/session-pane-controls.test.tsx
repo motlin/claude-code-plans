@@ -1286,6 +1286,51 @@ describe("SessionPaneControls", () =>
 		);
 		await settle();
 		await nextFrame();
+		const focusedFromMenu = focusedLabel();
+		const filesAdded =
+		{
+			requests: requests.splice(0),
+			tabs: stripTabs(),
+		};
+
+		// The + menu keeps Files while it is open, leading back to its list, so the button never reaches the cap.
+		const openAddMenu = async () =>
+		{
+			const button = addButton();
+			if (button === undefined) throw new Error("no + button");
+			const disabled = button.hasAttribute("disabled");
+			fireEvent.click(button);
+			await settle();
+			return {
+				disabled,
+				rows: screen.getAllByRole("menuitem").map((item) => item.textContent),
+			};
+		};
+		const pickAdd = async (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name,
+					},
+				),
+			);
+			await settle();
+			await nextFrame();
+			// The Files stand-in takes the request when its tab shows again.
+			return {
+				tabs: stripTabs(),
+				requests: requests.splice(0),
+			};
+		};
+		const whileFilesOpen =
+		{
+			menu: await openAddMenu(),
+			pickedTerminal: await pickAdd("Terminal"),
+			menuWithEveryViewOpen: await openAddMenu(),
+			pickedFiles: await pickAdd("Files"),
+		};
 
 		expect(
 			{
@@ -1299,10 +1344,10 @@ describe("SessionPaneControls", () =>
 				closedLast,
 				files:
 				{
-					requests,
-					focused: [focusedFromList, focusedLabel()],
-					tabs: stripTabs(),
+					...filesAdded,
+					focused: [focusedFromList, focusedFromMenu],
 				},
+				whileFilesOpen,
 			},
 		).toStrictEqual(
 			{
@@ -1368,6 +1413,37 @@ describe("SessionPaneControls", () =>
 						["links", false],
 						["files", true],
 					],
+				},
+				whileFilesOpen:
+				{
+					menu:
+					{
+						disabled: false,
+						rows: ["Files⇧Shift⌘CommandF", "Terminal⌃Control`"],
+					},
+					pickedTerminal:
+					{
+						tabs: [
+							["links", false],
+							["files", false],
+							["terminal", true],
+						],
+						requests: [],
+					},
+					menuWithEveryViewOpen:
+					{
+						disabled: false,
+						rows: ["Files⇧Shift⌘CommandF"],
+					},
+					pickedFiles:
+					{
+						tabs: [
+							["links", false],
+							["files", true],
+							["terminal", false],
+						],
+						requests: ["list"],
+					},
 				},
 			},
 		);

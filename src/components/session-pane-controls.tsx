@@ -565,8 +565,8 @@ function openTabMenu(tab: HTMLElement): void
 
 /**
  * Upstream c3afa59a6's side panel strip: a tab per pane (none while the panel is empty), a paged pane's own tabs
- * standing in for it, then the + button whose menu (`vS`) lists the panes and Side chat not yet open ("Every view is
- * open" at the cap).
+ * standing in for it, then the + button whose menu (`vS`) lists Files and the panes and Side chat not yet
+ * open ("Every view is open" at the cap).
  * Each tab is upstream's vertical tab bar pill: a presentational `[data-vtb-id]` box holding the `role=tab` and an
  * X kept out of the tab order and the accessibility tree, so the tablist owns only tabs; Delete or Backspace
  * closes from the keyboard (the side chat strip's shape). The outer element is upstream's frame wrapper, marked
@@ -592,7 +592,8 @@ function SidePanelStrip({
 	const definitions = usePaneDefinitions();
 	const items = usePanelItems(facts);
 	const icons = new Map(items.map((item) => [item.kind, item.icon]));
-	const closed = items.filter((item) => !host.isOpen(item.kind));
+	// Files stays while it is open, as upstream's does: picking it leads back to its list and filter.
+	const offered = items.filter((item) => item.kind === "files" || !host.isOpen(item.kind));
 	const {onOpenSideChat} = actions;
 	const offersSideChat = onOpenSideChat !== undefined && !host.isOpen("side-chat");
 	// An open pane's own "New …" entry (upstream's `shellMenu`), which shows the pane and adds a tab to it.
@@ -608,7 +609,7 @@ function SidePanelStrip({
 					},
 				];
 	});
-	const capped = closed.length === 0 && !offersSideChat && creates.length === 0;
+	const capped = offered.length === 0 && !offersSideChat && creates.length === 0;
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -1352,7 +1353,7 @@ function SidePanelStrip({
 							"aria-label": NEW_TAB_LABEL,
 						}}
 					>
-						{closed.map((item) => (
+						{offered.map((item) => (
 							<AddMenuItem
 								key={item.kind}
 								label={item.label}
@@ -1364,7 +1365,7 @@ function SidePanelStrip({
 								}}
 							/>
 						))}
-						{closed.length > 0 && offersSideChat && <MenuSeparator />}
+						{offered.length > 0 && offersSideChat && <MenuSeparator />}
 						{offersSideChat && (
 							<AddMenuItem
 								label="Side chat"
