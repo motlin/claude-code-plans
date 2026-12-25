@@ -6,6 +6,7 @@ import {createRecursiveWatcher} from "../../src/lib/recursive-watch";
 import
 {
 	formatStall,
+	startServerStallLog,
 	startStallMonitor,
 	trackActivity,
 	trackActivitySync,
@@ -31,6 +32,7 @@ async function sleep(ms: number): Promise<void>
 }
 
 const INTERVAL_MS = 50;
+const TEST_TIMESTAMP = Date.UTC(2000, 0, 1);
 
 /**
  * Drives the monitor's interval and clock by hand, so a test's stalls are exactly the ones it makes. On the real clock
@@ -41,6 +43,8 @@ function fakeEventLoop():
 	block: (ms: number) => void;
 	wait: (ms: number) => void;
 	idle: (ms: number) => void;
+	suspend: (ms: number) => void;
+	readWakeTime: () => number | null;
 }
 {
 	vi.useFakeTimers(
@@ -50,7 +54,9 @@ function fakeEventLoop():
 	);
 	let nowMs = 0;
 	let cpuMs = 0;
+	let wakeTime: number | null = null;
 	vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+	vi.spyOn(Date, "now").mockImplementation(() => TEST_TIMESTAMP + nowMs);
 	vi.spyOn(process, "threadCpuUsage").mockImplementation(() => (
 	{
 		user: cpuMs * 1000,
@@ -77,6 +83,13 @@ function fakeEventLoop():
 				vi.advanceTimersByTime(INTERVAL_MS);
 			}
 		},
+		/** The computer sleeps: time passes with nothing running, and the system records when it woke. */
+		suspend: (ms) =>
+		{
+			nowMs += ms;
+			wakeTime = TEST_TIMESTAMP + nowMs;
+		},
+		readWakeTime: () => wakeTime,
 	};
 }
 
@@ -91,7 +104,7 @@ describe("startStallMonitor", () =>
 		vi.useRealTimers();
 	});
 
-	function monitor(thresholdMs: number): EventLoopStall[]
+	function monitor(loop: ReturnType<typeof fakeEventLoop>, thresholdMs: number): EventLoopStall[]
 	{
 		const stalls: EventLoopStall[] = [];
 		stops.push(
@@ -99,6 +112,7 @@ describe("startStallMonitor", () =>
 				{
 					thresholdMs,
 					intervalMs: INTERVAL_MS,
+					readWakeTime: loop.readWakeTime,
 					onStall: (stall) => stalls.push(stall),
 				},
 			),
@@ -109,7 +123,7 @@ describe("startStallMonitor", () =>
 	it("reports a stall longer than the threshold with the activity that was running", async () =>
 	{
 		const loop = fakeEventLoop();
-		const stalls = monitor(200);
+		const stalls = monitor(loop, 200);
 		loop.idle(50);
 
 		await trackActivity("GET /api/slow", async () =>
@@ -121,6 +135,7 @@ describe("startStallMonitor", () =>
 
 		expect(stalls).toStrictEqual([
 			{
+				startedAt: TEST_TIMESTAMP + 50,
 				durationMs: 400,
 				cpuMs: 400,
 				activities: ["GET /api/slow"],
@@ -131,7 +146,7 @@ describe("startStallMonitor", () =>
 	it("leaves out activities that ended before the stalled window", async () =>
 	{
 		const loop = fakeEventLoop();
-		const stalls = monitor(200);
+		const stalls = monitor(loop, 200);
 		await trackActivity("GET /api/early", () => undefined);
 		loop.idle(150);
 
@@ -143,6 +158,7 @@ describe("startStallMonitor", () =>
 
 		expect(stalls).toStrictEqual([
 			{
+				startedAt: TEST_TIMESTAMP + 150,
 				durationMs: 400,
 				cpuMs: 400,
 				activities: ["scan jsonl /a.jsonl"],
@@ -153,7 +169,7 @@ describe("startStallMonitor", () =>
 	it("restores the outer activity when a nested one ends and clears both once they end", async () =>
 	{
 		const loop = fakeEventLoop();
-		const stalls = monitor(200);
+		const stalls = monitor(loop, 200);
 		loop.idle(50);
 
 		await trackActivity("index /a.jsonl", async () =>
@@ -171,11 +187,13 @@ describe("startStallMonitor", () =>
 
 		expect(stalls).toStrictEqual([
 			{
+				startedAt: TEST_TIMESTAMP + 150,
 				durationMs: 400,
 				cpuMs: 400,
 				activities: ["index /a.jsonl"],
 			},
 			{
+				startedAt: TEST_TIMESTAMP + 650,
 				durationMs: 400,
 				cpuMs: 400,
 				activities: ["GET /api/sessions/recent"],
@@ -194,7 +212,7 @@ describe("startStallMonitor", () =>
 			const settled = await Promise.race([waited.then(() => "settled"), sleep(2000).then(() => "pending")]);
 
 			const loop = fakeEventLoop();
-			const stalls = monitor(200);
+			const stalls = monitor(loop, 200);
 			loop.idle(50);
 			trackActivitySync("GET /api/sessions/recent", () =>
 			{
@@ -212,6 +230,7 @@ describe("startStallMonitor", () =>
 					settled: "settled",
 					stalls: [
 						{
+							startedAt: TEST_TIMESTAMP + 50,
 							durationMs: 400,
 							cpuMs: 400,
 							activities: ["GET /api/sessions/recent"],
@@ -232,22 +251,41 @@ describe("startStallMonitor", () =>
 		}
 	});
 
-	it("ignores delays under the threshold", () =>
+	it("ignores delays under the threshold and a computer sleep, but not a stall after the wake", () =>
 	{
 		const loop = fakeEventLoop();
-		const stalls = monitor(200);
+		const stalls = monitor(loop, 200);
 		loop.idle(50);
 
 		loop.block(150);
 		loop.idle(100);
-
+		trackActivitySync("GET /api/asleep", () =>
+		{
+			loop.suspend(60_000);
+		});
+		loop.idle(100);
 		expect(stalls).toStrictEqual([]);
+
+		trackActivitySync("GET /api/awake", () =>
+		{
+			loop.block(400);
+		});
+		loop.idle(100);
+
+		expect(stalls).toStrictEqual([
+			{
+				startedAt: TEST_TIMESTAMP + 60_400,
+				durationMs: 400,
+				cpuMs: 400,
+				activities: ["GET /api/awake"],
+			},
+		]);
 	});
 
 	it("measures how much of a stall the thread spent on the CPU", () =>
 	{
 		const loop = fakeEventLoop();
-		const stalls = monitor(200);
+		const stalls = monitor(loop, 200);
 		loop.idle(50);
 
 		trackActivitySync("on-cpu", () =>
@@ -264,11 +302,13 @@ describe("startStallMonitor", () =>
 
 		expect(stalls).toStrictEqual([
 			{
+				startedAt: TEST_TIMESTAMP + 50,
 				durationMs: 400,
 				cpuMs: 400,
 				activities: ["on-cpu"],
 			},
 			{
+				startedAt: TEST_TIMESTAMP + 550,
 				durationMs: 400,
 				cpuMs: 50,
 				activities: ["off-cpu"],
@@ -283,6 +323,7 @@ describe("startStallMonitor", () =>
 			{
 				thresholdMs: 100,
 				intervalMs: 50,
+				readWakeTime: () => null,
 				onStall: (stall) => stalls.push(stall),
 			},
 		);
@@ -293,6 +334,49 @@ describe("startStallMonitor", () =>
 		await sleep(120);
 
 		expect(stalls).toStrictEqual([]);
+	});
+});
+
+describe("startServerStallLog", () =>
+{
+	it.each([
+		[
+			"development",
+			true,
+			[
+				"[event-loop] 2000-01-01T00:00:00.500Z blocked for 900 ms (cpu 900 ms) during: GET /api/900",
+				"[event-loop] 2000-01-01T00:00:01.500Z blocked for 1400 ms (cpu 1400 ms) during: GET /api/1400",
+			],
+		],
+		[
+			"production",
+			false,
+			["[event-loop] 2000-01-01T00:00:01.500Z blocked for 1400 ms (cpu 1400 ms) during: GET /api/1400"],
+		],
+	])("logs the stalls past the %s threshold", (_, isDevelopment, lines) =>
+	{
+		const loop = fakeEventLoop();
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const stop = startServerStallLog(isDevelopment);
+		try
+		{
+			for (const ms of [400, 900, 1400])
+			{
+				trackActivitySync(`GET /api/${ms}`, () =>
+				{
+					loop.block(ms);
+				});
+				loop.idle(100);
+			}
+
+			expect(warn.mock.calls).toStrictEqual(lines.map((line) => [line]));
+		}
+		finally
+		{
+			stop();
+			vi.restoreAllMocks();
+			vi.useRealTimers();
+		}
 	});
 });
 
@@ -330,6 +414,7 @@ describe("trackActivitySync", () =>
 			{
 				thresholdMs: 200,
 				intervalMs: INTERVAL_MS,
+				readWakeTime: loop.readWakeTime,
 				onStall: (stall) => stalls.push(stall),
 			},
 		);
@@ -354,6 +439,7 @@ describe("trackActivitySync", () =>
 					value: 7,
 					stalls: [
 						{
+							startedAt: TEST_TIMESTAMP + 50,
 							durationMs: 400,
 							cpuMs: 400,
 							activities: ["session diff -repo"],
@@ -381,6 +467,7 @@ describe("withActivityTracking", () =>
 			},
 		);
 		const now = vi.spyOn(performance, "now").mockReturnValue(0);
+		vi.spyOn(Date, "now").mockReturnValue(TEST_TIMESTAMP);
 		const cpu = vi.spyOn(process, "threadCpuUsage").mockReturnValue(
 			{
 				user: 0,
@@ -392,6 +479,7 @@ describe("withActivityTracking", () =>
 			{
 				thresholdMs: 200,
 				intervalMs: 50,
+				readWakeTime: () => null,
 				onStall: (stall) => stalls.push(stall),
 			},
 		);
@@ -423,6 +511,7 @@ describe("withActivityTracking", () =>
 					body: "ok",
 					stalls: [
 						{
+							startedAt: TEST_TIMESTAMP,
 							durationMs: 350,
 							cpuMs: 400,
 							activities: ["GET /api/sessions/abc"],
@@ -447,6 +536,7 @@ describe("formatStall", () =>
 		expect([
 			formatStall(
 				{
+					startedAt: TEST_TIMESTAMP + 1500,
 					durationMs: 1234.4,
 					cpuMs: 1201.2,
 					activities: ["GET /api/sessions/abc", "scan jsonl /a.jsonl"],
@@ -454,14 +544,15 @@ describe("formatStall", () =>
 			),
 			formatStall(
 				{
+					startedAt: TEST_TIMESTAMP,
 					durationMs: 600,
 					cpuMs: 580,
 					activities: [],
 				},
 			),
 		]).toStrictEqual([
-			"[event-loop] blocked for 1234 ms (cpu 1201 ms) during: GET /api/sessions/abc, scan jsonl /a.jsonl",
-			"[event-loop] blocked for 600 ms (cpu 580 ms) during: no tracked activity",
+			"[event-loop] 2000-01-01T00:00:01.500Z blocked for 1234 ms (cpu 1201 ms) during: GET /api/sessions/abc, scan jsonl /a.jsonl",
+			"[event-loop] 2000-01-01T00:00:00.000Z blocked for 600 ms (cpu 580 ms) during: no tracked activity",
 		]);
 	});
 
@@ -470,13 +561,14 @@ describe("formatStall", () =>
 		expect(
 			formatStall(
 				{
+					startedAt: TEST_TIMESTAMP,
 					durationMs: 20405,
 					cpuMs: 312,
 					activities: [],
 				},
 			),
 		).toBe(
-			"[event-loop] blocked for 20405 ms (cpu 312 ms, off-CPU: blocking syscall, lock wait or busy machine) during: no tracked activity",
+			"[event-loop] 2000-01-01T00:00:00.000Z blocked for 20405 ms (cpu 312 ms, off-CPU: blocking syscall, lock wait or busy machine) during: no tracked activity",
 		);
 	});
 });

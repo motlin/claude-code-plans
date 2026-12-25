@@ -4,7 +4,7 @@ import {homedir} from "node:os";
 import {join} from "node:path";
 import {withHeadBodyCancel} from "./lib/head-request";
 import {withServerTiming} from "./lib/perf/server-timing";
-import {formatStall, startStallMonitor, trackActivity, withActivityTracking} from "./lib/perf/event-loop-stalls";
+import {startServerStallLog, trackActivity, withActivityTracking} from "./lib/perf/event-loop-stalls";
 import
 {
 	broadcastScannedSessions,
@@ -74,19 +74,7 @@ let stopHerdrEventBridge: (() => void) | null = null;
 let stopTurnVerdictWorker: (() => void) | null = null;
 let stopSessionTitleWorker: (() => void) | null = null;
 
-// In dev, log every event-loop stall longer than this with the requests and scan steps that ran during it.
-const EVENT_LOOP_STALL_LOG_MS = 500;
-let stopStallMonitor: (() => void) | null = import.meta.env.DEV
-	? startStallMonitor(
-			{
-				thresholdMs: EVENT_LOOP_STALL_LOG_MS,
-				onStall: (stall) =>
-				{
-					console.warn(formatStall(stall));
-				},
-			},
-		)
-	: null;
+let stopStallLog: (() => void) | null = startServerStallLog(import.meta.env.DEV);
 
 // Nothing opens the databases until the previous instance has released them
 // and initDb() runs below; requests wait for that instead of failing.
@@ -122,8 +110,8 @@ void (async () =>
 		stopPrStatusService();
 		// Closing stdin lets each headless CLI finish and exit; a restarted server cannot re-adopt them.
 		getHeadlessRegistry().closeAll();
-		stopStallMonitor?.();
-		stopStallMonitor = null;
+		stopStallLog?.();
+		stopStallLog = null;
 		await closeWatcher();
 		await shutdownDb();
 	}).catch((err: unknown) =>

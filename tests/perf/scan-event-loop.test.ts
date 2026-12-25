@@ -145,6 +145,7 @@ describe("fullScan and the event loop", () =>
 		const stopMonitor = startStallMonitor(
 			{
 				thresholdMs: SLICE_BUDGET_MS,
+				readWakeTime: () => null,
 				onStall: (stall) => stalls.push(stall),
 			},
 		);

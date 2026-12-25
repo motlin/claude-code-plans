@@ -29,6 +29,16 @@ export interface SleepDetector
 }
 
 /**
+ * When the computer woke, if it slept between two moments in epoch ms, or null if it did not. A frozen process looks
+ * the same as a sleep to its timers; only the computer's own wake time tells them apart.
+ */
+export function wakeTimeBetween(readWakeTime: () => number | null, start: number, end: number): number | null
+{
+	const wakeAt = readWakeTime();
+	return wakeAt === null || wakeAt <= start || wakeAt > end ? null : wakeAt;
+}
+
+/**
  * Notices that the computer slept by comparing the clock with the previous tick of an interval, which cannot fire
  * during sleep. A frozen process misses ticks too, so a long gap counts only when the computer's own wake time falls
  * inside it. A sleep that interrupted no working session is not reported.
@@ -52,8 +62,8 @@ export function createSleepDetector({
 		lastTick = now();
 		workingAtLastTick = workingSessionIds();
 		if (lastTick - suspendedAt <= gapMs || sessionIds.length === 0) return;
-		const wakeAt = readWakeTime();
-		if (wakeAt === null || wakeAt <= suspendedAt || wakeAt > lastTick) return;
+		const wakeAt = wakeTimeBetween(readWakeTime, suspendedAt, lastTick);
+		if (wakeAt === null) return;
 		onWake(
 			{
 				suspendedAt,

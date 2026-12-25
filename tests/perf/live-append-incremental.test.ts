@@ -494,6 +494,7 @@ describe(`live append to a ${SHAPE.name} transcript`, () =>
 		const stopMonitor = startStallMonitor(
 			{
 				thresholdMs: STALL_BUDGET_MS,
+				readWakeTime: () => null,
 				onStall: (stall) => stalls.push(stall),
 			},
 		);

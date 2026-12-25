@@ -98,6 +98,7 @@ describe("file content indexing and the event loop", () =>
 			{
 				thresholdMs: 0,
 				intervalMs: 5,
+				readWakeTime: () => null,
 				onStall: (stall) =>
 				{
 					longestStallCpuMs = Math.max(longestStallCpuMs, stall.cpuMs);
