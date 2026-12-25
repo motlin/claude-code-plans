@@ -336,219 +336,130 @@ describe("ImageViewer zoom and pan", () =>
 		).toStrictEqual(["Zoom image: Attached image"]);
 	});
 
-	it("zooms to the natural-size scale anchored at the click and restores on a second click", () =>
+	it("zooms to the natural-size scale anchored at the click, or 2x if that is larger, keeps it through a resize, restores on a second click and closes on Escape while zoomed", () =>
 	{
 		layOut();
 		const {viewer, onClose} = open(0);
-		const img = slides(viewer)[0]!.querySelector("img")!;
+		const click = (clientX: number, clientY: number) =>
+		{
+			fireEvent.click(
+				slides(viewer)[0]!.querySelector("img")!,
+				{
+					clientX,
+					clientY,
+					detail: 1,
+				},
+			);
+			return zoomOf(viewer);
+		};
 		const before = zoomOf(viewer);
-		fireEvent.click(
-			img,
+		const after = click(310, 160);
+		fireEvent(window, new Event("resize"));
+		const resized = zoomOf(viewer);
+		const restored = click(310, 160);
+		vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(400);
+		const alreadyNatural = click(500, 300);
+		const closedByClicks = onClose.mock.calls.length;
+		fireEvent.keyDown(
+			viewer,
 			{
-				clientX: 310,
-				clientY: 160,
-				detail: 1,
-			},
-		);
-		const after = zoomOf(viewer);
-		fireEvent.click(
-			img,
-			{
-				clientX: 310,
-				clientY: 160,
-				detail: 1,
+				key: "Escape",
 			},
 		);
 		expect(
 			{
 				before,
 				after,
-				restored: zoomOf(viewer),
-				closed: onClose.mock.calls.length,
+				resized,
+				restored,
+				alreadyNatural,
+				closed: [closedByClicks, onClose.mock.calls.length],
 			},
 		).toStrictEqual(
 			{
 				before: UNZOOMED,
 				after: zoomed("570px", "420px", "4"),
+				resized: zoomed("570px", "420px", "4"),
 				restored: UNZOOMED,
-				closed: 0,
+				alreadyNatural: zoomed("0px", "0px", "2"),
+				closed: [0, 1],
 			},
 		);
 	});
 
-	it("zooms to at least 2x when the image is already shown at natural size", () =>
-	{
-		layOut();
-		vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(400);
-		const {viewer} = open(0);
-		fireEvent.click(
-			slides(viewer)[0]!.querySelector("img")!,
-			{
-				clientX: 500,
-				clientY: 300,
-				detail: 1,
-			},
-		);
-		expect(zoomOf(viewer)).toStrictEqual(zoomed("0px", "0px", "2"));
-	});
-
-	it("pans a zoomed image by a drag without unzooming", () =>
+	it("pans a zoomed image by a drag up to the pan limit without unzooming, but still unzooms on the click after a drag of under 4px", () =>
 	{
 		layOut();
 		const {viewer} = open(0);
 		const img = slides(viewer)[0]!.querySelector("img")!;
-		fireEvent.click(
-			img,
-			{
-				clientX: 500,
-				clientY: 300,
-				detail: 1,
-			},
-		);
-		fireEvent.pointerDown(
-			img,
-			{
-				pointerId: 1,
-				button: 0,
-				isPrimary: true,
-				clientX: 400,
-				clientY: 250,
-			},
-		);
-		fireEvent.pointerMove(
-			img,
-			{
-				pointerId: 1,
-				buttons: 1,
-				clientX: 440,
-				clientY: 270,
-			},
-		);
-		fireEvent.pointerUp(
-			img,
+		const clickAt = (clientX: number, clientY: number) =>
+		{
+			fireEvent.click(
+				img,
+				{
+					clientX,
+					clientY,
+					detail: 1,
+				},
+			);
+			return zoomOf(viewer);
+		};
+		/** Zooms in at the centre, drags from (400, 250), then clicks where the drag ended, as a browser does. */
+		const drag = (clientX: number, clientY: number) =>
+		{
+			clickAt(500, 300);
+			fireEvent.pointerDown(
+				img,
+				{
+					pointerId: 1,
+					button: 0,
+					isPrimary: true,
+					clientX: 400,
+					clientY: 250,
+				},
+			);
+			const end =
 			{
 				pointerId: 1,
 				buttons: 1,
-				clientX: 440,
-				clientY: 270,
-			},
-		);
-		fireEvent.click(
-			img,
-			{
-				clientX: 440,
-				clientY: 270,
-				detail: 1,
-			},
-		);
-		expect(zoomOf(viewer)).toStrictEqual(zoomed("40px", "20px", "4"));
-	});
-
-	it("still unzooms on the click after a drag of under 4px", () =>
-	{
-		layOut();
-		const {viewer} = open(0);
-		const img = slides(viewer)[0]!.querySelector("img")!;
-		fireEvent.click(
-			img,
-			{
-				clientX: 500,
-				clientY: 300,
-				detail: 1,
-			},
-		);
-		fireEvent.pointerDown(
-			img,
-			{
-				pointerId: 1,
-				button: 0,
-				isPrimary: true,
-				clientX: 400,
-				clientY: 250,
-			},
-		);
-		fireEvent.pointerMove(
-			img,
-			{
-				pointerId: 1,
-				buttons: 1,
-				clientX: 402,
-				clientY: 252,
-			},
-		);
-		fireEvent.pointerUp(
-			img,
-			{
-				pointerId: 1,
-				buttons: 1,
-				clientX: 402,
-				clientY: 252,
-			},
-		);
-		const afterTinyMove = zoomOf(viewer);
-		fireEvent.click(
-			img,
-			{
-				clientX: 402,
-				clientY: 252,
-				detail: 1,
-			},
-		);
+				clientX,
+				clientY,
+			};
+			fireEvent.pointerMove(img, end);
+			fireEvent.pointerUp(img, end);
+			return {
+				dragged: zoomOf(viewer),
+				clicked: clickAt(clientX, clientY),
+			};
+		};
+		const tiny = drag(402, 252);
+		const short = drag(440, 270);
+		clickAt(440, 270);
 		expect(
 			{
-				afterTinyMove,
-				afterClick: zoomOf(viewer),
+				tiny,
+				short,
+				far: drag(2400, -1750),
 			},
 		).toStrictEqual(
 			{
-				afterTinyMove: zoomed("2px", "2px", "4"),
-				afterClick: UNZOOMED,
+				tiny:
+				{
+					dragged: zoomed("2px", "2px", "4"),
+					clicked: UNZOOMED,
+				},
+				short:
+				{
+					dragged: zoomed("40px", "20px", "4"),
+					clicked: zoomed("40px", "20px", "4"),
+				},
+				far:
+				{
+					dragged: zoomed("600px", "-480px", "4"),
+					clicked: zoomed("600px", "-480px", "4"),
+				},
 			},
 		);
-	});
-
-	it("clamps a pan at the pan limit", () =>
-	{
-		layOut();
-		const {viewer} = open(0);
-		const img = slides(viewer)[0]!.querySelector("img")!;
-		fireEvent.click(
-			img,
-			{
-				clientX: 500,
-				clientY: 300,
-				detail: 1,
-			},
-		);
-		fireEvent.pointerDown(
-			img,
-			{
-				pointerId: 1,
-				button: 0,
-				isPrimary: true,
-				clientX: 400,
-				clientY: 250,
-			},
-		);
-		fireEvent.pointerMove(
-			img,
-			{
-				pointerId: 1,
-				buttons: 1,
-				clientX: 2400,
-				clientY: -1750,
-			},
-		);
-		fireEvent.pointerUp(
-			img,
-			{
-				pointerId: 1,
-				buttons: 1,
-				clientX: 2400,
-				clientY: -1750,
-			},
-		);
-		expect(zoomOf(viewer)).toStrictEqual(zoomed("600px", "-480px", "4"));
 	});
 
 	it("resets zoom and pan when navigating", () =>
@@ -594,43 +505,6 @@ describe("ImageViewer zoom and pan", () =>
 		);
 	});
 
-	it("keeps the zoom when the window resizes", () =>
-	{
-		layOut();
-		const {viewer} = open(0);
-		fireEvent.click(
-			slides(viewer)[0]!.querySelector("img")!,
-			{
-				clientX: 310,
-				clientY: 160,
-				detail: 1,
-			},
-		);
-		fireEvent(window, new Event("resize"));
-		expect(zoomOf(viewer)).toStrictEqual(zoomed("570px", "420px", "4"));
-	});
-
-	it("closes on Escape even while zoomed", () =>
-	{
-		layOut();
-		const {viewer, onClose} = open(0);
-		fireEvent.click(
-			slides(viewer)[0]!.querySelector("img")!,
-			{
-				clientX: 500,
-				clientY: 300,
-				detail: 1,
-			},
-		);
-		fireEvent.keyDown(
-			viewer,
-			{
-				key: "Escape",
-			},
-		);
-		expect(onClose.mock.calls.length).toBe(1);
-	});
-
 	it("unzooms instead of closing on a backdrop click, and hides the neighbours while zoomed", () =>
 	{
 		layOut();
@@ -660,11 +534,22 @@ describe("ImageViewer zoom and pan", () =>
 		);
 	});
 
-	it("toggles a centred zoom with Enter and Space on the slide", () =>
+	it("toggles a centred zoom with Enter and Space on the slide, and has no + / - / 0 or double-click binding", () =>
 	{
 		layOut();
 		const {viewer} = open(0);
 		const slide = zoomTarget();
+		for (const key of ["+", "=", "-", "0"])
+		{
+			fireEvent.keyDown(
+				slide,
+				{
+					key,
+				},
+			);
+		}
+		fireEvent.doubleClick(slides(viewer)[0]!.querySelector("img")!);
+		const unbound = zoomOf(viewer);
 		fireEvent.keyDown(
 			slide,
 			{
@@ -687,32 +572,19 @@ describe("ImageViewer zoom and pan", () =>
 		);
 		expect(
 			{
+				unbound,
 				entered,
 				spaced,
 				again: zoomOf(viewer),
 			},
 		).toStrictEqual(
 			{
+				unbound: UNZOOMED,
 				entered: zoomed("0px", "0px", "4"),
 				spaced: UNZOOMED,
 				again: zoomed("0px", "0px", "4"),
 			},
 		);
-	});
-
-	it("has no + / - / 0 or double-click zoom bindings", () =>
-	{
-		layOut();
-		const {viewer} = open(0);
-		for (const key of ["+", "=", "-", "0"])
-			fireEvent.keyDown(
-				zoomTarget(),
-				{
-					key,
-				},
-			);
-		fireEvent.doubleClick(slides(viewer)[0]!.querySelector("img")!);
-		expect(zoomOf(viewer)).toStrictEqual(UNZOOMED);
 	});
 
 	it("pinch-zooms with ctrl+wheel anchored at the cursor, each step within 0.8x to 1.25x, down to fit", () =>
@@ -1246,89 +1118,45 @@ describe("ImageViewer", () =>
 		);
 	});
 
-	it("announces the position politely and atomically", () =>
+	it("moves with the arrow keys, Home and End, stopping at the ends, announces each position politely and atomically, and closes on Escape", () =>
 	{
-		const {viewer} = open(1);
+		const {viewer, onClose} = open(1);
 		const label = viewer.querySelector("[aria-live]")!;
+		const press = (key: string) =>
+		{
+			fireEvent.keyDown(
+				viewer,
+				{
+					key,
+				},
+			);
+			return label.textContent;
+		};
 		expect(
 			{
-				text: label.textContent,
+				start: label.textContent,
 				live: label.getAttribute("aria-live"),
 				atomic: label.getAttribute("aria-atomic"),
+				presses: ["ArrowLeft", "ArrowLeft", "ArrowRight", "End", "Home"].map((key) => [key, press(key)]),
+				closedByMoves: onClose.mock.calls.length,
+				escape: [press("Escape"), onClose.mock.calls.length],
 			},
 		).toStrictEqual(
 			{
-				text: "2 of 3",
+				start: "2 of 3",
 				live: "polite",
 				atomic: "true",
+				presses: [
+					["ArrowLeft", "1 of 3"],
+					["ArrowLeft", "1 of 3"],
+					["ArrowRight", "2 of 3"],
+					["End", "3 of 3"],
+					["Home", "1 of 3"],
+				],
+				closedByMoves: 0,
+				escape: ["1 of 3", 1],
 			},
 		);
-	});
-
-	it("moves right with ArrowRight", () =>
-	{
-		const {viewer} = open(0);
-		fireEvent.keyDown(
-			viewer,
-			{
-				key: "ArrowRight",
-			},
-		);
-		expect(count(viewer)).toBe("2 of 3");
-	});
-
-	it("moves left with ArrowLeft and stops at the first image", () =>
-	{
-		const {viewer} = open(1);
-		fireEvent.keyDown(
-			viewer,
-			{
-				key: "ArrowLeft",
-			},
-		);
-		fireEvent.keyDown(
-			viewer,
-			{
-				key: "ArrowLeft",
-			},
-		);
-		expect(count(viewer)).toBe("1 of 3");
-	});
-
-	it("jumps to the last image with End", () =>
-	{
-		const {viewer} = open(0);
-		fireEvent.keyDown(
-			viewer,
-			{
-				key: "End",
-			},
-		);
-		expect(count(viewer)).toBe("3 of 3");
-	});
-
-	it("jumps to the first image with Home", () =>
-	{
-		const {viewer} = open(2);
-		fireEvent.keyDown(
-			viewer,
-			{
-				key: "Home",
-			},
-		);
-		expect(count(viewer)).toBe("1 of 3");
-	});
-
-	it("closes on Escape", () =>
-	{
-		const {viewer, onClose} = open(0);
-		fireEvent.keyDown(
-			viewer,
-			{
-				key: "Escape",
-			},
-		);
-		expect(onClose.mock.calls.length).toBe(1);
 	});
 
 	it("closes on a backdrop click but not on the active image, the pager or the rest of the footer band", () =>
@@ -1613,11 +1441,12 @@ describe("ImageViewer failed image and menu key", () =>
 
 describe("ImageViewer captions", () =>
 {
-	it("renders the caption row for a single captioned image, with no pager", () =>
+	it("renders the caption row for a single captioned image, with no pager, and stays open on a click in it", () =>
 	{
-		const {viewer} = open(0, IMAGES.slice(0, 1), ["Read"]);
+		const {viewer, onClose} = open(0, IMAGES.slice(0, 1), ["Read"]);
 		const bdi = viewer.querySelector("bdi");
 		const row = bdi?.parentElement?.parentElement;
+		fireEvent.click(bdi!);
 		expect(
 			{
 				row: row?.className,
@@ -1628,6 +1457,7 @@ describe("ImageViewer captions", () =>
 				descriptions: descriptions(viewer),
 				pager: viewer.querySelector("[aria-live]"),
 				popup: viewer.getAttribute("class"),
+				closed: onClose.mock.calls.length,
 			},
 		).toStrictEqual(
 			{
@@ -1639,6 +1469,7 @@ describe("ImageViewer captions", () =>
 				title: "Read",
 				descriptions: ["Read"],
 				pager: null,
+				closed: 0,
 			},
 		);
 	});
@@ -1690,13 +1521,6 @@ describe("ImageViewer captions", () =>
 				count: "3 of 3",
 			},
 		);
-	});
-
-	it("keeps pager clicks inside the caption row from closing the viewer", () =>
-	{
-		const {viewer, onClose} = open(0, IMAGES.slice(0, 1), ["Read"]);
-		fireEvent.click(viewer.querySelector("bdi")!);
-		expect(onClose).not.toHaveBeenCalled();
 	});
 });
 

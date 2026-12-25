@@ -43,6 +43,7 @@ import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {preloadSessionPageChunks} from "./session-page-chunks";
 import {installLocalStorage} from "./fake-storage";
 import {findWaitingCard} from "../src/lib/question-landing";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -472,6 +473,7 @@ describe("subagents placement", () =>
 			),
 		);
 		await flush();
+		await showLazyChunks();
 		const link = await screen.findByRole(
 			"link",
 			{

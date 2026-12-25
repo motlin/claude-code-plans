@@ -19,6 +19,8 @@ import type {ComposerState} from "../src/lib/composer-state";
 import type {LiveLaunchControls} from "../src/hooks/use-live-launch-options";
 import type {BypassUnavailable, LaunchOptions, ModeBadgeSettings} from "../src/lib/launch-options";
 import {settingsHash} from "../src/lib/settings-hash";
+import {showLazyChunks} from "./helpers/lazy-chunks";
+import {hoverSubmenu} from "./helpers/submenu-hover";
 
 const navigate = vi.hoisted(() => vi.fn<ReturnType<typeof useNavigate>>());
 vi.mock("@tanstack/react-router", async (importOriginal) => (
@@ -820,10 +822,15 @@ describe("Composer mode menu consent guard", () =>
 		{
 			expect(screen.queryByRole("alertdialog")).toBeNull();
 		});
-		await waitFor(() =>
-		{
-			expect(posts).toHaveLength(1);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(posts).toHaveLength(1);
+			},
+			{
+				interval: 1,
+			},
+		);
 		sendPrompt("Continue Erin's test");
 		const after = readout();
 		const bypassChip = modeChipParts();
@@ -1010,10 +1017,15 @@ describe("Composer mode menu consent guard", () =>
 				},
 			),
 		);
-		await waitFor(() =>
-		{
-			expect(posts).toHaveLength(1);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(posts).toHaveLength(1);
+			},
+			{
+				interval: 1,
+			},
+		);
 		const confirmed = readout();
 		cleanup();
 
@@ -1737,20 +1749,7 @@ describe("Composer model menu", () =>
 				name: /More models/,
 			},
 		);
-		fireEvent.pointerEnter(
-			subTrigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseEnter(subTrigger);
-		fireEvent.pointerMove(
-			subTrigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseMove(subTrigger);
+		hoverSubmenu(subTrigger);
 		await waitFor(() =>
 		{
 			expect(screen.getAllByRole("menu")).toHaveLength(2);
@@ -1813,20 +1812,7 @@ describe("Composer model menu", () =>
 				name: /More models/,
 			},
 		);
-		fireEvent.pointerEnter(
-			subTrigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseEnter(subTrigger);
-		fireEvent.pointerMove(
-			subTrigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseMove(subTrigger);
+		hoverSubmenu(subTrigger);
 		await waitFor(() =>
 		{
 			expect(screen.getAllByRole("menu")).toHaveLength(2);
@@ -1924,20 +1910,7 @@ describe("Composer model menu catalog rows (upstream's host transform)", () =>
 				name: /More models/,
 			},
 		);
-		fireEvent.pointerEnter(
-			subTrigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseEnter(subTrigger);
-		fireEvent.pointerMove(
-			subTrigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseMove(subTrigger);
+		hoverSubmenu(subTrigger);
 		await waitFor(() =>
 		{
 			expect(screen.getAllByRole("menu")).toHaveLength(2);
@@ -6161,6 +6134,7 @@ describe("Composer model menu on a coarse pointer under 640px", () =>
 				},
 			),
 		);
+		await showLazyChunks();
 		const sheet = await screen.findByRole("menu");
 		expect(
 			{

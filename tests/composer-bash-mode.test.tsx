@@ -682,6 +682,11 @@ describe("Composer bash mode with a live pane", () =>
 			},
 		);
 		const slashListboxes = screen.queryAllByRole("listbox").length;
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
 		fireEvent.change(
 			textarea,
 			{
@@ -693,11 +698,10 @@ describe("Composer bash mode with a live pane", () =>
 		);
 		await act(async () =>
 		{
-			await new Promise((resolve) =>
-			{
-				setTimeout(resolve, FILE_MENTION_DEBOUNCE_MS + 50);
-			});
+			await vi.advanceTimersByTimeAsync(FILE_MENTION_DEBOUNCE_MS);
 		});
+		vi.useRealTimers();
+		await flush();
 		const options = screen
 			.queryByRole(
 				"listbox",

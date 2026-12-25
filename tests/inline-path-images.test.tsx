@@ -11,6 +11,7 @@ import type {SessionLine} from "../src/lib/sessions";
 import {stubSettings} from "./helpers/fake-settings";
 import {brText} from "./helpers/br-text";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 stubSettings(
 	{
@@ -424,6 +425,7 @@ describe("SessionChat integration", () =>
 			pasted,
 		]);
 		fireEvent.click(container.querySelectorAll("[data-attachment-tile] [role=button]")[0]!);
+		await showLazyChunks();
 		const viewer = await screen.findByRole(
 			"dialog",
 			{

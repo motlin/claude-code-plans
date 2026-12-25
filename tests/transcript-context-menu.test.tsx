@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {act, cleanup, createEvent, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, createEvent, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import type {ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
@@ -18,6 +18,7 @@ import type {FileRef} from "../src/lib/file-refs";
 import {type ComposerHandle, getContextChips, registerComposer, takeContextChips} from "../src/lib/context-attach";
 import {processTranscript} from "../src/lib/transcript";
 import {fakeSettings} from "./helpers/fake-settings";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 vi.mock("../src/components/settings-context", () => (
 {
@@ -350,7 +351,7 @@ describe("transcript context menus", () =>
 		const menu = openMenuOn(find(container, "code", "npm test"));
 		const rows = menuRows(menu);
 		clickItem(menu, "Copy code");
-		await vi.waitFor(() =>
+		await waitFor(() =>
 		{
 			expect(writeClipboardText).toHaveBeenCalled();
 		});
@@ -391,7 +392,7 @@ describe("transcript context menus", () =>
 		const menu = openMenuOn(find(container, ".markdown-codeblock pre code"));
 		const rows = menuRows(menu);
 		clickItem(menu, "Copy code block");
-		await vi.waitFor(() =>
+		await waitFor(() =>
 		{
 			expect(writeClipboardText).toHaveBeenCalled();
 		});
@@ -460,7 +461,8 @@ describe("transcript context menus", () =>
 		];
 		const container = renderChat(undefined, records);
 		fireEvent.click(find(container, '[data-tool-row] [role="button"]'));
-		await vi.waitFor(() =>
+		await showLazyChunks();
+		await waitFor(() =>
 		{
 			find(container, "[data-tool-row] .markdown-codeblock pre");
 		});
@@ -490,7 +492,7 @@ describe("transcript context menus", () =>
 		const menu = openMenuOn(find(container, "a[href]", "the docs"));
 		const rows = menuRows(menu);
 		clickItem(menu, "Copy link");
-		await vi.waitFor(() =>
+		await waitFor(() =>
 		{
 			expect(writeClipboardText).toHaveBeenCalled();
 		});
@@ -513,7 +515,7 @@ describe("transcript context menus", () =>
 		const container = renderChat();
 		clickItem(openMenuOn(find(container, "strong", "details")), "Copy message");
 		clickItem(openMenuOn(find(container, "strong", "details")), "Copy message as Markdown");
-		await vi.waitFor(() =>
+		await waitFor(() =>
 		{
 			expect(writeClipboardText).toHaveBeenCalledTimes(2);
 		});
@@ -1077,7 +1079,7 @@ describe("transcript context menu with a text selection", () =>
 		if (paragraph === null) throw new Error("no paragraph");
 		selectText(paragraph, 0, 4);
 		clickItem(openMenuOn(find(container, "strong", "details")), "Copy");
-		await vi.waitFor(() =>
+		await waitFor(() =>
 		{
 			expect(writeClipboardText).toHaveBeenCalled();
 		});
@@ -1576,6 +1578,7 @@ describe("transcript context menu on a coarse pointer under 640px", () =>
 			},
 		);
 		// The sheet presentation is its own lazily loaded chunk.
+		await showLazyChunks();
 		const menu = (await screen.findAllByRole("menu")).at(-1);
 		const rows = menu?.querySelectorAll("[role=menuitem]");
 		const positioner = menu?.parentElement;
@@ -1744,7 +1747,7 @@ describe("transcript file ref menus", () =>
 
 	async function findFileRef(container: HTMLElement, selector: string): Promise<Element>
 	{
-		return vi.waitFor(() => find(container, selector));
+		return waitFor(() => find(container, selector));
 	}
 
 	/** Right-click a file ref and wait for its menu, which opens once the existence check answers. */
@@ -1757,7 +1760,7 @@ describe("transcript file ref menus", () =>
 				clientY: 10,
 			},
 		);
-		return vi.waitFor(() =>
+		return waitFor(() =>
 		{
 			const menu = screen.getAllByRole("menu").at(-1);
 			if (menu === undefined) throw new Error("no menu open");
@@ -1765,30 +1768,7 @@ describe("transcript file ref menus", () =>
 		});
 	}
 
-	it("opens only the file actions menu on a prose file ref, at the default menu width", async () =>
-	{
-		const container = renderChat(withFileRefs("/repo"), FILE_RECORDS);
-		const ref = await findFileRef(container, ".prose-link[data-file-ref]");
-		const menu = await openFileMenuOn(ref);
-
-		expect(
-			{
-				rows: menuRows(menu),
-				path: ref.getAttribute("data-file-path"),
-				line: ref.getAttribute("data-file-line"),
-				wide: menu.classList.contains("w-[222.9px]"),
-			},
-		).toStrictEqual(
-			{
-				rows: FILE_ROWS,
-				path: "/repo/src/app.ts",
-				line: "12",
-				wide: false,
-			},
-		);
-	});
-
-	it("attaches the prose file ref to the composer by its cwd-relative path", async () =>
+	it("opens only the file actions menu on a prose file ref, at the default menu width, and attaches the ref to the composer by its cwd-relative path", async () =>
 	{
 		const insertMention = vi.fn<NonNullable<ComposerHandle["insertMention"]>>();
 		const unregister = registerComposer(
@@ -1800,18 +1780,34 @@ describe("transcript file ref menus", () =>
 			},
 		);
 		const container = renderChat(withFileRefs("/repo"), FILE_RECORDS);
-		const menu = await openFileMenuOn(await findFileRef(container, ".prose-link[data-file-ref]"));
+		const ref = await findFileRef(container, ".prose-link[data-file-ref]");
+		const menu = await openFileMenuOn(ref);
+		const opened =
+		{
+			rows: menuRows(menu),
+			path: ref.getAttribute("data-file-path"),
+			line: ref.getAttribute("data-file-line"),
+			wide: menu.classList.contains("w-[222.9px]"),
+		};
 		clickItem(menu, "Attach as context");
 		const chips = getContextChips("test-session").map(({id: _id, ...chip}) => chip);
 		unregister();
 
 		expect(
 			{
+				opened,
 				mentions: insertMention.mock.calls,
 				chips,
 			},
 		).toStrictEqual(
 			{
+				opened:
+				{
+					rows: FILE_ROWS,
+					path: "/repo/src/app.ts",
+					line: "12",
+					wide: false,
+				},
 				mentions: [["src/app.ts"]],
 				chips: [],
 			},
@@ -1871,7 +1867,7 @@ describe("transcript file ref menus", () =>
 		const container = renderChat(withFileRefs("/repo"), FILE_RECORDS);
 		const menu = await openFileMenuOn(await findFileRef(container, ".prose-link[data-file-ref]"));
 		fireEvent.click(find(menu, '[role="menuitem"]', "Open in"));
-		const submenu = await vi.waitFor(() =>
+		const submenu = await waitFor(() =>
 		{
 			const open = screen.getAllByRole("menu").at(-1);
 			if (open === undefined || open === menu) throw new Error("Open in ▸ not open");
@@ -1879,7 +1875,7 @@ describe("transcript file ref menus", () =>
 		});
 		const openInRows = menuRows(submenu);
 		fireEvent.click(find(submenu, '[role="menuitem"]', "Default app"));
-		await vi.waitFor(() =>
+		await waitFor(() =>
 		{
 			expect(opened).toHaveLength(1);
 		});
@@ -2021,7 +2017,7 @@ describe("transcript file ref menus", () =>
 			vi.useRealTimers();
 		}
 		answer();
-		await vi.waitFor(
+		await waitFor(
 			() =>
 			{
 				expect(menuRows(screen.getByRole("menu"))).toStrictEqual(["Attach as context", "Copy"]);
@@ -2061,7 +2057,7 @@ describe("transcript file ref menus", () =>
 		const menu = openMenuOn(ref);
 		const rows = menuRows(menu);
 		clickItem(menu, "Copy path");
-		await vi.waitFor(() =>
+		await waitFor(() =>
 		{
 			expect(writeClipboardText).toHaveBeenCalled();
 		});

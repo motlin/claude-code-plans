@@ -20,6 +20,8 @@ import {preloadFileTypeIcons} from "../src/components/file-type-icons-loader";
 import {UserPlainText} from "../src/components/user-plain-text";
 import {markFileRefMissing} from "../src/lib/missing-file-refs";
 import {installLocalStorage} from "./fake-storage";
+import {showLazyChunks} from "./helpers/lazy-chunks";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 const EXISTING = [
 	"/repo/.mise/config.toml",
@@ -326,6 +328,7 @@ describe("ProseMarkdown file refs", () =>
 			),
 		);
 
+		await showLazyChunks();
 		const wrapper = await waitFor(() =>
 		{
 			const found = container.querySelector<HTMLElement>("[data-cds-disabled-reason-wrapper]");
@@ -346,8 +349,7 @@ describe("ProseMarkdown file refs", () =>
 		);
 
 		fireEvent.click(wrapper);
-		fireEvent.pointerOver(wrapper.querySelector("code")!);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = openTooltip(wrapper.querySelector("code")!);
 		expect(
 			{
 				text: tooltip.textContent,
@@ -791,6 +793,7 @@ function userRow(
 
 async function userLink(container: HTMLElement): Promise<HTMLElement>
 {
+	await showLazyChunks();
 	return waitFor(() =>
 	{
 		const found = container.querySelector<HTMLElement>("bdi > span[role=button]");
@@ -910,6 +913,7 @@ describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 	{
 		const open = vi.fn<(ref: FileRef) => void>();
 		const container = userRow("notes in `/tmp/outside/notes.txt`", open);
+		await showLazyChunks();
 		const wrapper = await waitFor(() =>
 		{
 			const found = container.querySelector<HTMLElement>("bdi > [data-cds-disabled-reason-wrapper]");
@@ -922,8 +926,7 @@ describe("UserPlainText code-span file links (upstream U > Ir)", () =>
 			`<bdi dir="ltr"><span tabindex="0" data-cds-disabled-reason-wrapper="" aria-describedby="${reasonId}" class="outline-none [&amp;[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&amp;[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus"><code class="cds-inline-code [overflow-wrap:anywhere]">/tmp/outside/notes.txt</code><span id="${reasonId}" hidden="" data-cds-disabled-reason="">${OUTSIDE_REASON}</span></span></bdi>`,
 		]);
 
-		fireEvent.pointerOver(wrapper.querySelector("code")!);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = openTooltip(wrapper.querySelector("code")!);
 		expect(
 			{
 				text: tooltip.textContent,

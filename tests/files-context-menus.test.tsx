@@ -33,6 +33,7 @@ import {type FileTabsAction, type FileTabsState, fileTabsReducer} from "../src/l
 import {handleRevealInFinder} from "../src/lib/open-in-finder";
 import {installLocalStorage} from "./fake-storage";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -597,6 +598,9 @@ describe("tab context menu", () =>
 	)
 	{
 		render(wrap(<Harness onRevealInTree={onRevealInTree} />));
+		// The first settle loads the pane and answers its file request, the second shows the editor chunk that asks for.
+		await showLazyChunks();
+		await showLazyChunks();
 		await waitFor(() =>
 		{
 			if (document.querySelectorAll(".cm-line").length < 3) throw new Error("not loaded");

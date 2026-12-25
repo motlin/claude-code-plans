@@ -29,6 +29,7 @@ import {getSessionMenuItems, type SessionMenuEntry} from "../src/lib/session-men
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {installLocalStorage} from "./fake-storage";
 import {preloadSessionPageChunks} from "./session-page-chunks";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 // SessionPage's composer starts these chunk loads on mount; finish them up front so none lands after teardown.
 beforeAll(async () =>
@@ -1109,6 +1110,7 @@ describe("session header menu on a coarse pointer under 640px", () =>
 			),
 		);
 		// The sheet presentation is its own lazily loaded chunk.
+		await showLazyChunks();
 		const menu = (await screen.findAllByRole("menu")).at(-1);
 		if (menu === undefined) throw new Error("no menu");
 		return menu;

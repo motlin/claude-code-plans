@@ -624,10 +624,15 @@ describe("session title worker", () =>
 			},
 			NOW,
 		);
-		await vi.waitFor(() =>
-		{
-			expect(generatedTitleSources(sentinelId, "klass")).not.toStrictEqual({});
-		});
+		await vi.waitFor(
+			() =>
+			{
+				expect(generatedTitleSources(sentinelId, "klass")).not.toStrictEqual({});
+			},
+			{
+				interval: 1,
+			},
+		);
 	}
 
 	it("titles a requested session, reports it, and serves the title only for that custom title", async () =>
@@ -811,10 +816,15 @@ describe("session title worker", () =>
 		try
 		{
 			requestSessionTitle(REQUEST, NOW);
-			await vi.waitFor(() =>
-			{
-				expect(consoleError).toHaveBeenCalledOnce();
-			});
+			await vi.waitFor(
+				() =>
+				{
+					expect(consoleError).toHaveBeenCalledOnce();
+				},
+				{
+					interval: 1,
+				},
+			);
 			requestSessionTitle(
 				{
 					...REQUEST,
@@ -835,10 +845,15 @@ describe("session title worker", () =>
 				},
 				NOW + ONE_DAY_MS,
 			);
-			await vi.waitFor(() =>
-			{
-				expect(generatedTitleSources(SESSION_ID, "klass")).not.toStrictEqual({});
-			});
+			await vi.waitFor(
+				() =>
+				{
+					expect(generatedTitleSources(SESSION_ID, "klass")).not.toStrictEqual({});
+				},
+				{
+					interval: 1,
+				},
+			);
 
 			expect(
 				{
@@ -906,10 +921,15 @@ describe("session title worker", () =>
 				},
 				NOW + ONE_DAY_MS,
 			);
-			await vi.waitFor(() =>
-			{
-				expect(generatedTitleSources(SESSION_ID, "klass")).not.toStrictEqual({});
-			});
+			await vi.waitFor(
+				() =>
+				{
+					expect(generatedTitleSources(SESSION_ID, "klass")).not.toStrictEqual({});
+				},
+				{
+					interval: 1,
+				},
+			);
 
 			expect(
 				{
@@ -990,10 +1010,15 @@ describe("session title worker", () =>
 				},
 				NOW,
 			);
-			await vi.waitFor(() =>
-			{
-				expect(generatedTitleSources(SESSION_ID, "klass")).not.toStrictEqual({});
-			});
+			await vi.waitFor(
+				() =>
+				{
+					expect(generatedTitleSources(SESSION_ID, "klass")).not.toStrictEqual({});
+				},
+				{
+					interval: 1,
+				},
+			);
 
 			expect(
 				{

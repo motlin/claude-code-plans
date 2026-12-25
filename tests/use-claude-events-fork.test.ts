@@ -155,10 +155,15 @@ function observedClient(data: TranscriptData):
 
 async function settle(queryClient: QueryClient): Promise<void>
 {
-	await vi.waitFor(() =>
-	{
-		expect(queryClient.isFetching()).toBe(0);
-	});
+	await vi.waitFor(
+		() =>
+		{
+			expect(queryClient.isFetching()).toBe(0);
+		},
+		{
+			interval: 1,
+		},
+	);
 }
 
 describe("applySessionLinesAppended on a live fork", () =>

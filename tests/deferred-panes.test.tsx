@@ -13,6 +13,7 @@ import type {BackgroundTaskGroups} from "../src/lib/background-tasks";
 import type {PaneKind} from "../src/lib/pane-layout";
 import type {SessionFiles} from "../src/lib/session-files";
 import type {SessionLine} from "../src/lib/transcript";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 const harness = vi.hoisted(() =>
 {
@@ -210,6 +211,7 @@ describe("deferred Files, Links, Terminal and Background tasks panes", () =>
 		{
 			harness.finish();
 		});
+		await showLazyChunks();
 		await screen.findByText("Files of session-alice");
 		await screen.findByText("Links of session-alice");
 		await screen.findByText("Terminal of session-alice");

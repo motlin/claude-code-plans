@@ -27,6 +27,7 @@ import type {SessionFiles} from "../src/lib/session-files";
 import {Route as PlanDetailRoute} from "../src/routes/api/plans.$filename";
 import {Route as MemoryDetailRoute} from "../src/routes/api/projects.$id.memories.$filename";
 import {installLocalStorage} from "./fake-storage";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 const mockedHome = vi.hoisted(() => (
 {
@@ -899,6 +900,7 @@ async function startEditing(): Promise<HTMLTextAreaElement>
 			},
 		),
 	);
+	await showLazyChunks();
 	return await screen.findByRole(
 		"textbox",
 		{
@@ -1483,6 +1485,8 @@ class FakeObserver
 /** The mounted source editor, once the lazy CodeMirror chunk has replaced the static fallback. */
 async function sourceView(): Promise<EditorView>
 {
+	await flush();
+	await showLazyChunks();
 	let view: EditorView | null = null;
 	await waitFor(() =>
 	{

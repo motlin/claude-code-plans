@@ -46,6 +46,9 @@ import {attachContext, getContextChips, removeContextChip} from "../src/lib/cont
 import {createGroup, deleteGroup, readSessionGroupState, setPendingLaunchGroup} from "../src/lib/session-group-store";
 import {installLocalStorage} from "./fake-storage";
 import {openTooltip} from "./helpers/tooltip-hover";
+import {showLazyChunks} from "./helpers/lazy-chunks";
+import {FILE_MENTION_DEBOUNCE_MS} from "../src/lib/file-mentions";
+import {hoverSubmenu} from "./helpers/submenu-hover";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
@@ -851,6 +854,46 @@ describe("HomeComposer", () =>
 	{
 		const IT_S_FILES = "/api/home/files?cwd=%2Fusers%2Fdev%2Fit%27s&markIgnored=1";
 
+		/** Runs `change`, then lets the file query's debounce pass on a fake clock. */
+		function pastMentionDebounce(change: () => void): void
+		{
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			try
+			{
+				change();
+				act(() =>
+				{
+					vi.advanceTimersByTime(FILE_MENTION_DEBOUNCE_MS);
+				});
+			}
+			finally
+			{
+				vi.useRealTimers();
+			}
+		}
+
+		async function typeBareMention(): Promise<HTMLElement>
+		{
+			const textarea = await typePrompt("");
+			pastMentionDebounce(() =>
+			{
+				fireEvent.change(
+					textarea,
+					{
+						target:
+						{
+							value: "@",
+						},
+					},
+				);
+			});
+			return textarea;
+		}
+
 		async function findMentionRows(): Promise<(string | null)[]>
 		{
 			const listbox = await screen.findByRole("listbox");
@@ -862,7 +905,7 @@ describe("HomeComposer", () =>
 		it("lists the chosen folder's files for a bare @", async () =>
 		{
 			await renderApp();
-			await typePrompt("@");
+			await typeBareMention();
 
 			expect(
 				{
@@ -880,7 +923,7 @@ describe("HomeComposer", () =>
 		it("inserts the accepted folder and launches with the @path in the prompt and the folder as cwd", async () =>
 		{
 			await renderApp();
-			const textarea = await typePrompt("@");
+			const textarea = await typeBareMention();
 			await findMentionRows();
 			fireEvent.keyDown(
 				textarea,
@@ -923,7 +966,7 @@ describe("HomeComposer", () =>
 		it("re-queries the newly chosen folder while @ is open", async () =>
 		{
 			await renderApp();
-			await typePrompt("@");
+			await typeBareMention();
 			await findMentionRows();
 			fireEvent.click(
 				screen.getByRole(
@@ -933,14 +976,16 @@ describe("HomeComposer", () =>
 					},
 				),
 			);
-			fireEvent.click(
-				await screen.findByRole(
-					"option",
-					{
-						name: "newest",
-					},
-				),
+			const newest = await screen.findByRole(
+				"option",
+				{
+					name: "newest",
+				},
 			);
+			pastMentionDebounce(() =>
+			{
+				fireEvent.click(newest);
+			});
 
 			await waitFor(() =>
 			{
@@ -955,14 +1000,7 @@ describe("HomeComposer", () =>
 		{
 			projectsData = [];
 			await renderApp();
-			await typePrompt("@");
-			await act(async () =>
-			{
-				await new Promise((resolve) =>
-				{
-					setTimeout(resolve, 300);
-				});
-			});
+			await typeBareMention();
 
 			expect(
 				{
@@ -2852,6 +2890,7 @@ describe("HomeComposer", () =>
 					},
 				);
 			});
+			await showLazyChunks();
 			const dialog = await screen.findByRole("alertdialog");
 			const keep = within(dialog).getByRole(
 				"button",
@@ -3275,20 +3314,7 @@ describe("HomeComposer", () =>
 							name: /More models/,
 						},
 					);
-					fireEvent.pointerEnter(
-						subTrigger,
-						{
-							pointerType: "mouse",
-						},
-					);
-					fireEvent.mouseEnter(subTrigger);
-					fireEvent.pointerMove(
-						subTrigger,
-						{
-							pointerType: "mouse",
-						},
-					);
-					fireEvent.mouseMove(subTrigger);
+					hoverSubmenu(subTrigger);
 					await waitFor(() =>
 					{
 						expect(screen.getAllByRole("menu")).toHaveLength(2);

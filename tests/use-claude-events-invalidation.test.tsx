@@ -1180,10 +1180,15 @@ describe("ClaudeEventsProvider SSE stream refused while the dev server restarts"
 			);
 			const statuses = () => screen.getAllByRole("status").map((probe) => probe.textContent);
 			await act(async () =>
-				vi.waitFor(() =>
-				{
-					expect(client.isFetching()).toBe(0);
-				}),
+				vi.waitFor(
+					() =>
+					{
+						expect(client.isFetching()).toBe(0);
+					},
+					{
+						interval: 1,
+					},
+				),
 			);
 			const failed = statuses();
 
@@ -1200,10 +1205,15 @@ describe("ClaudeEventsProvider SSE stream refused while the dev server restarts"
 			await act(async () =>
 			{
 				TestEventSource.current!.dispatchEvent(new Event("open"));
-				await vi.waitFor(() =>
-				{
-					expect(client.isFetching()).toBe(0);
-				});
+				await vi.waitFor(
+					() =>
+					{
+						expect(client.isFetching()).toBe(0);
+					},
+					{
+						interval: 1,
+					},
+				);
 			});
 
 			expect(

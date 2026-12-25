@@ -145,10 +145,15 @@ function fakeEndpoint(
 		/** Answer the index-th POST once it has been sent (writes go out on a microtask). */
 		async reply(index: number, reply: "ok" | "conflict" | "fail")
 		{
-			await waitFor(() =>
-			{
-				expect(pending.length).toBeGreaterThan(index);
-			});
+			await waitFor(
+				() =>
+				{
+					expect(pending.length).toBeGreaterThan(index);
+				},
+				{
+					interval: 1,
+				},
+			);
 			await act(async () =>
 			{
 				pending[index]?.(reply);
@@ -576,32 +581,52 @@ describe("Claude Code settings ▸ Sessions", () =>
 				wrapper: ({children}) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
 			},
 		);
-		await waitFor(() =>
-		{
-			expect(composerState.current?.settingsBypassUnavailable).toBe("settings");
-		});
+		await waitFor(
+			() =>
+			{
+				expect(composerState.current?.settingsBypassUnavailable).toBe("settings");
+			},
+			{
+				interval: 1,
+			},
+		);
 		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
 		fireEvent.click(switchIn("allow-bypass-permissions-mode").element);
 		expect(switchIn("allow-bypass-permissions-mode").checked).toBe("true");
 		await endpoint.reply(0, "ok");
-		await waitFor(() =>
-		{
-			expect(switchIn("allow-bypass-permissions-mode").checked).toBe("true");
-			expect(composerState.current?.settingsBypassUnavailable).toBeNull();
-		});
+		await waitFor(
+			() =>
+			{
+				expect(switchIn("allow-bypass-permissions-mode").checked).toBe("true");
+				expect(composerState.current?.settingsBypassUnavailable).toBeNull();
+			},
+			{
+				interval: 1,
+			},
+		);
 
 		fireEvent.click(switchIn("allow-bypass-permissions-mode").element);
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
-		await waitFor(() =>
-		{
-			expect(switchIn("allow-bypass-permissions-mode").checked).toBe("false");
-			expect(composerState.current?.settingsBypassUnavailable).toBe("settings");
-		});
+		await waitFor(
+			() =>
+			{
+				expect(switchIn("allow-bypass-permissions-mode").checked).toBe("false");
+				expect(composerState.current?.settingsBypassUnavailable).toBe("settings");
+			},
+			{
+				interval: 1,
+			},
+		);
 
 		fireEvent.click(switchIn("dynamic-workflows").element);
 		await endpoint.reply(2, "ok");
@@ -690,10 +715,15 @@ describe("Claude Code settings ▸ Sessions", () =>
 			expect(switchIn("dynamic-workflows").checked).toBe("false");
 		});
 		fireEvent.click(switchIn("dynamic-workflows").element);
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
 
 		expect(endpoint.posts).toStrictEqual([
@@ -732,10 +762,15 @@ describe("Claude Code settings ▸ Sessions", () =>
 			expect(switchIn("switch-models-local").checked).toBe("false");
 		});
 		fireEvent.click(switchIn("switch-models-local").element);
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
 		await waitFor(() =>
 		{
@@ -812,10 +847,15 @@ describe("Claude Code settings ▸ Sessions", () =>
 			expect(switchIn("local-sandbox").checked).toBe("true");
 		});
 		fireEvent.click(switchIn("local-sandbox").element);
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
 
 		expect(endpoint.posts).toStrictEqual([
@@ -894,10 +934,15 @@ describe("Claude Code settings ▸ Sessions", () =>
 		fireEvent.click(switchIn("dynamic-workflows").element);
 		expect(switchIn("dynamic-workflows").checked).toBe("true");
 		await endpoint.reply(0, "fail");
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
 
 		await waitFor(() =>
@@ -1019,10 +1064,15 @@ describe("Claude Code settings ▸ Sessions", () =>
 			expect(switchIn("strict-sandbox-mode").checked).toBe("true");
 		});
 		fireEvent.click(switchIn("strict-sandbox-mode").element);
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
 
 		expect(endpoint.posts).toStrictEqual([
@@ -1301,10 +1351,15 @@ describe("Claude Code settings ▸ Remote Control", () =>
 			expect(switchIn("connect-new-sessions-to-remote-control").checked).toBe("true");
 		});
 		fireEvent.click(switchIn("connect-new-sessions-to-remote-control").element);
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
 		await waitFor(() =>
 		{
@@ -1514,10 +1569,15 @@ describe("Claude Code settings ▸ Sessions ▸ Output style", () =>
 			expect(trigger().textContent).toBe("Explanatory");
 		});
 		pick("Default");
-		await waitFor(() =>
-		{
-			expect(endpoint.posts).toHaveLength(2);
-		});
+		await waitFor(
+			() =>
+			{
+				expect(endpoint.posts).toHaveLength(2);
+			},
+			{
+				interval: 1,
+			},
+		);
 		await endpoint.reply(1, "ok");
 		await waitFor(() =>
 		{

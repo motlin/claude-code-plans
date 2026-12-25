@@ -13,6 +13,7 @@ import {ToastProvider} from "../src/components/toast";
 import {TranscriptMessageMenu} from "../src/components/transcript-context-menu";
 import {type AttachedImage, UserAttachments} from "../src/components/user-attachments";
 import {type ComposerHandle, registerComposer} from "../src/lib/context-attach";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 const PNG = "data:image/png;base64,ZmFrZQ==";
 
@@ -325,6 +326,7 @@ describe("image viewer menus", () =>
 	{
 		inUserTurn(<UserAttachments images={[PASTED, REFERENCED]} sessionId="test-session" />);
 		fireEvent.click(tile(0));
+		await showLazyChunks();
 		return screen.findByRole(
 			"dialog",
 			{

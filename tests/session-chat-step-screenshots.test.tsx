@@ -6,6 +6,7 @@ import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 stubSettings(
 	{
@@ -481,6 +482,7 @@ describe("tool-row screenshot viewer", () =>
 		zoom: string | null | undefined;
 	}>
 	{
+		await showLazyChunks();
 		const dialog = await screen.findByRole(
 			"dialog",
 			{

@@ -28,6 +28,7 @@ import {DensityOverride} from "../src/components/ui/density";
 import {CompactScope, PanelsOff} from "./fizzy-lake-off";
 import {type Density} from "../src/components/ui/density-context";
 import {hoverTooltip} from "./helpers/tooltip-hover";
+import {hoverSubmenu} from "./helpers/submenu-hover";
 
 /* The sheet presentation is a lazy chunk; load it up front so sheet tests render synchronously, as on a phone. */
 beforeAll(async () =>
@@ -616,27 +617,7 @@ describe("Menu", () =>
 			},
 		);
 
-		fireEvent.pointerEnter(
-			trigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseEnter(trigger);
-		fireEvent.pointerMove(
-			trigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseMove(trigger);
-		await act(async () =>
-		{
-			await new Promise((resolve) =>
-			{
-				setTimeout(resolve, 250);
-			});
-		});
+		hoverSubmenu(trigger);
 
 		expect(
 			{
@@ -3090,27 +3071,7 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 				name: /Status/,
 			},
 		);
-		fireEvent.pointerEnter(
-			trigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseEnter(trigger);
-		fireEvent.pointerMove(
-			trigger,
-			{
-				pointerType: "mouse",
-			},
-		);
-		fireEvent.mouseMove(trigger);
-		await act(async () =>
-		{
-			await new Promise((resolve) =>
-			{
-				setTimeout(resolve, 250);
-			});
-		});
+		hoverSubmenu(trigger);
 		expect(
 			{
 				menus: document.querySelectorAll("[role=menu]").length,

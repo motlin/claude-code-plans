@@ -9,6 +9,7 @@ import {ToastProvider} from "../src/components/toast";
 import {cdsButtonClass} from "../src/components/ui/cds-button";
 import type {AutoDefaultOffer, AutoDefaultOfferBody} from "../src/lib/api/auto-default-offer";
 import {composerDefaultsQueryOptions} from "../src/lib/api/composer-defaults";
+import {showLazyChunks} from "./helpers/lazy-chunks";
 
 const BODY =
 	"Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing, runs the ones it assesses as lower-risk, and blocks the rest.";
@@ -144,6 +145,7 @@ describe("AutoDefaultOfferDialogs: the notice", () =>
 				offer: NOTICE,
 			},
 		);
+		await showLazyChunks();
 		const dialog = await screen.findByRole("alertdialog");
 		await waitFor(() =>
 		{
@@ -315,6 +317,7 @@ describe("AutoDefaultOfferDialogs: the nudge", () =>
 				},
 			},
 		);
+		await showLazyChunks();
 		const dialog = await screen.findByRole("alertdialog");
 		await waitFor(() =>
 		{
