@@ -725,6 +725,7 @@ describe("header slots", () =>
 			);
 
 		// Each press reports whether the segment handled the key, and where focus went.
+		// Focus alone lists the segment's folder ahead of its popover.
 		const press = (name: string, init: KeyboardEventInit) =>
 		{
 			act(() =>
@@ -783,6 +784,15 @@ describe("header slots", () =>
 				modified: [false, "src"],
 				otherKey: [false, "src"],
 			},
+		);
+
+		const listingRequests = () =>
+			vi
+				.mocked(fetch)
+				.mock.calls.map(([input]) => String(input))
+				.filter((url) => url.startsWith("/api/sessions/"));
+		expect(new Set(listingRequests())).toStrictEqual(
+			new Set(["/api/sessions/alice/files?dir=src", "/api/sessions/alice/files?dir=src%2Flib"]),
 		);
 
 		act(() =>
@@ -847,6 +857,78 @@ describe("header slots", () =>
 				],
 			},
 		);
+
+		// Each key reports whether the row handled it, the focused row, and that row's expansion. Real key presses are
+		// separate tasks, so the popover's deferred focus-out check runs between them.
+		const rowKey = async (key: string, init: KeyboardEventInit = {}) =>
+		{
+			const handled = !fireEvent.keyDown(
+				document.activeElement!,
+				{
+					key,
+					...init,
+				},
+			);
+			await act(async () => Promise.resolve());
+			const row = document.activeElement;
+			return [key, handled, row?.textContent, row?.getAttribute("aria-expanded")];
+		};
+		act(() =>
+		{
+			current.focus();
+		});
+		expect([
+			await rowKey("ArrowDown"),
+			await rowKey("ArrowDown"),
+			await rowKey("Home"),
+			await rowKey("ArrowUp"),
+			await rowKey("ArrowRight"),
+			await rowKey("ArrowRight"),
+			await rowKey("ArrowLeft"),
+			await rowKey("End"),
+			await rowKey("N"),
+			await rowKey("z"),
+			await rowKey(" "),
+			await rowKey(
+				"b",
+				{
+					metaKey: true,
+				},
+			),
+			await rowKey("ArrowLeft"),
+			await rowKey("ArrowLeft"),
+			await rowKey("ArrowRight"),
+		]).toStrictEqual([
+			["ArrowDown", true, "b.ts", null],
+			["ArrowDown", true, "b.ts", null],
+			["Home", true, "nested", "true"],
+			["ArrowUp", true, "nested", "true"],
+			["ArrowRight", true, "c.ts", null],
+			["ArrowRight", true, "c.ts", null],
+			["ArrowLeft", true, "nested", "true"],
+			["End", true, "b.ts", null],
+			["N", true, "nested", "true"],
+			["z", true, "nested", "true"],
+			[" ", false, "nested", "true"],
+			["b", false, "nested", "true"],
+			["ArrowLeft", true, "nested", "false"],
+			["ArrowLeft", true, "nested", "false"],
+			["ArrowRight", true, "nested", "true"],
+		]);
+
+		// Only a clipped file name gets a tooltip.
+		await rowKey("b");
+		const fittingTooltip = screen.queryByRole("tooltip");
+		await rowKey("Home");
+		Object.defineProperty(
+			within(dialog).getByText("b.ts"),
+			"scrollWidth",
+			{
+				value: 300,
+			},
+		);
+		await rowKey("b");
+		expect([fittingTooltip, screen.getByRole("tooltip").textContent]).toStrictEqual([null, "b.ts"]);
 
 		// A pointer click previews the file; Enter on a row, a click with no detail, pins it.
 		fireEvent.click(

@@ -1,4 +1,4 @@
-import {useQuery} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {type ComponentProps, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState} from "react";
 
 import {type SessionFilesEntry, sessionFilesQueryOptions} from "../../lib/api/session-files";
@@ -6,6 +6,7 @@ import {FileTypeIcon} from "../file-type-icon";
 import {RetryButton} from "../retry-button";
 import {useSettings} from "../settings-context";
 import {DisclosureCaret} from "../ui/disclosure-caret";
+import {inlineEndSide} from "../ui/menu-anchor";
 import {POPOVER_SCROLL_BODY_CLASS, PopoverContent, PopoverRoot, PopoverTrigger} from "../ui/popover";
 import {FORCED_COLORS_BORDER_CLASS} from "../ui/popover-surface";
 import {Skeleton, SkeletonGroup} from "../ui/skeleton";
@@ -52,25 +53,115 @@ export interface BreadcrumbFolder
 	) => void;
 }
 
-function useFolderListing({sessionId, dir}: BreadcrumbFolder)
+function useFolderQueryOptions({sessionId, dir}: BreadcrumbFolder)
 {
 	const {settings} = useSettings();
-	const query = useQuery(
-		sessionFilesQueryOptions(
-			sessionId,
-			{
-				dir,
-				query: "",
-				hideIgnored: settings.filesHideIgnored,
-			},
-		),
+	return sessionFilesQueryOptions(
+		sessionId,
+		{
+			dir,
+			query: "",
+			hideIgnored: settings.filesHideIgnored,
+		},
 	);
+}
+
+/** Lists the folder ahead of its popover. As upstream, a folder that failed to list waits for the popover's own fetch. */
+function usePrefetchFolder(folder: BreadcrumbFolder): () => void
+{
+	const queryClient = useQueryClient();
+	const options = useFolderQueryOptions(folder);
+	return () =>
+	{
+		if (queryClient.getQueryState(options.queryKey)?.status === "error") return;
+		// The popover shows a failed listing itself.
+		queryClient.query(options).catch(() => {});
+	};
+}
+
+function useFolderListing(folder: BreadcrumbFolder)
+{
+	const query = useQuery(useFolderQueryOptions(folder));
 	const entries = query.data?.kind === "listing" ? query.data.entries : undefined;
 	return {
 		query,
 		entries,
 		failed: query.isError || (query.data !== undefined && entries === undefined),
 	};
+}
+
+const rowDepth = (row: HTMLElement) => Number(row.dataset["folderTreeRow"]);
+
+/** The row a key moves focus to; undefined when it moves nowhere. */
+function rowForKey(key: string, rows: readonly HTMLElement[], row: HTMLElement): HTMLElement | undefined
+{
+	const index = rows.indexOf(row);
+	const next = rows[index + 1];
+	switch (key)
+	{
+		case "ArrowDown":
+			return next;
+		case "ArrowUp":
+			return rows[index - 1];
+		case "Home":
+			return rows[0];
+		case "End":
+			return rows.at(-1);
+		case "ArrowRight":
+			return next !== undefined && rowDepth(next) > rowDepth(row) ? next : undefined;
+		case "ArrowLeft":
+			return rows.slice(0, index).findLast((candidate) => rowDepth(candidate) < rowDepth(row));
+		default:
+		{
+			const letter = key.toLowerCase();
+			return [...rows.slice(index + 1), ...rows.slice(0, index + 1)].find((candidate) =>
+				candidate.querySelector("bdi")?.textContent.toLowerCase().startsWith(letter),
+			);
+		}
+	}
+}
+
+const ROW_KEYS: ReadonlySet<string> = new Set(["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft"]);
+const MIRRORED_KEYS: Readonly<Record<string, string>> =
+{
+	ArrowLeft: "ArrowRight",
+	ArrowRight: "ArrowLeft",
+};
+
+/**
+ * Upstream's compact tree keys (`N`): Up/Down/Home/End move, Right expands a folder or enters it, Left collapses it or
+ * goes to the parent, and a character jumps to the next name it starts. Right-to-left pages swap Left and Right.
+ */
+function onRowKeyDown(event: KeyboardEvent<HTMLButtonElement>): void
+{
+	if (event.altKey || event.ctrlKey || event.metaKey) return;
+	const typed = event.key.length === 1 && event.key !== " ";
+	if (!typed && !ROW_KEYS.has(event.key)) return;
+	event.preventDefault();
+	const row = event.currentTarget;
+	const key = inlineEndSide() === "left" ? (MIRRORED_KEYS[event.key] ?? event.key) : event.key;
+	const expanded = row.getAttribute("aria-expanded");
+	if ((key === "ArrowRight" && expanded === "false") || (key === "ArrowLeft" && expanded === "true"))
+	{
+		row.click();
+		return;
+	}
+	const tree = row.closest("[data-folder-tree]");
+	if (tree === null) throw new Error("folder tree row outside its tree");
+	const target = rowForKey(key, [...tree.querySelectorAll<HTMLElement>("[data-folder-tree-row]")], row);
+	target?.focus();
+	target?.scrollIntoView(
+		{
+			block: "nearest",
+		},
+	);
+}
+
+/** Whether a file row's name is clipped, the only case its full-name tooltip opens. */
+function nameClipped(row: HTMLElement): boolean
+{
+	const name = row.querySelector("bdi");
+	return name !== null && name.scrollWidth > name.clientWidth;
 }
 
 function FolderRow({folder, name, depth}: {folder: BreadcrumbFolder; name: string; depth: number})
@@ -87,6 +178,7 @@ function FolderRow({folder, name, depth}: {folder: BreadcrumbFolder; name: strin
 				{
 					setExpanded(!expanded);
 				}}
+				onKeyDown={onRowKeyDown}
 				className={IDLE_ROW_CLASS}
 				style={indent(depth)}
 			>
@@ -144,28 +236,38 @@ function EntryRows({
 				const path = `${folder.base}${entry.relPath}`;
 				const current = path === folder.currentPath;
 				return (
-					<button
+					<Tooltip
 						key={entry.relPath}
-						type="button"
-						data-folder-tree-row={depth}
-						aria-current={current ? "true" : undefined}
-						onClick={(event) =>
-						{
-							folder.onOpenFile(
-								path,
-								{
-									pin: event.detail === 0,
-								},
-							);
-						}}
-						className={current ? CURRENT_ROW_CLASS : IDLE_ROW_CLASS}
-						style={indent(depth)}
+						content={entry.name}
+						openWhen={nameClipped}
+						side={inlineEndSide()}
+						multiline
+						maxWidth="max-w-[320px] [overflow-wrap:anywhere]"
+						describeAnchor={false}
 					>
-						<span className="shrink-0 text-primary">
-							<FileTypeIcon fileName={entry.name} size="sm" />
-						</span>
-						<bdi className="truncate">{entry.name}</bdi>
-					</button>
+						<button
+							type="button"
+							data-folder-tree-row={depth}
+							aria-current={current ? "true" : undefined}
+							onClick={(event) =>
+							{
+								folder.onOpenFile(
+									path,
+									{
+										pin: event.detail === 0,
+									},
+								);
+							}}
+							onKeyDown={onRowKeyDown}
+							className={current ? CURRENT_ROW_CLASS : IDLE_ROW_CLASS}
+							style={indent(depth)}
+						>
+							<span className="shrink-0 text-primary">
+								<FileTypeIcon fileName={entry.name} size="sm" />
+							</span>
+							<bdi className="truncate">{entry.name}</bdi>
+						</button>
+					</Tooltip>
 				);
 			})}
 			{hidden > 0 && (
@@ -253,7 +355,8 @@ function FolderListing({folder}: {folder: BreadcrumbFolder})
  * Upstream's breadcrumb segment (`bv`): a button whose popover, "Files in {folder}", lists the segment's folder as a
  * compact tree. Its tooltip shows the segment's full path while the popover is closed. ArrowDown opens the popover and
  * ArrowLeft/ArrowRight move to the neighbouring segment; past either end the key is the row toolbar's, which also keeps
- * the row's one tab stop. Other props, such as a context menu's, go to the button.
+ * the row's one tab stop. Hovering or focusing the segment lists its folder early. Other props, such as a context
+ * menu's, go to the button.
  */
 export function BreadcrumbFolderPopover({
 	folder,
@@ -261,7 +364,7 @@ export function BreadcrumbFolderPopover({
 	spoken,
 	children,
 	...triggerProps
-}: Omit<ComponentProps<typeof PopoverTrigger>, "onKeyDown"> &
+}: Omit<ComponentProps<typeof PopoverTrigger>, "onKeyDown" | "onFocus" | "onPointerEnter"> &
 {
 	folder: BreadcrumbFolder;
 	segmentPath: string;
@@ -271,6 +374,7 @@ export function BreadcrumbFolderPopover({
 {
 	const [open, setOpen] = useState(false);
 	const popupRef = useRef<HTMLDivElement>(null);
+	const prefetchFolder = usePrefetchFolder(folder);
 	const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) =>
 	{
 		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -299,6 +403,8 @@ export function BreadcrumbFolderPopover({
 					aria-label={spoken}
 					aria-description={segmentPath}
 					onKeyDown={onKeyDown}
+					onFocus={prefetchFolder}
+					onPointerEnter={prefetchFolder}
 				>
 					{children}
 				</PopoverTrigger>
