@@ -204,6 +204,13 @@ if (typeof window !== "undefined")
 	{
 		resetRevealRow();
 	});
+	// Which long messages the reader expanded is kept at module level for the page's life, so a message a test expands
+	// would start open in a later test that draws the same session. Forget them, as a fresh page starts without any.
+	const {resetMessageFolds} = await import("../src/components/message-fold-store");
+	afterEach(() =>
+	{
+		resetMessageFolds();
+	});
 	// A file column's hide-on-click and the Focus view's running row arm a window capture listener that swallows
 	// multi-clicks for 500ms of performance.now(), so in a shared-dom worker the real-clock deadline one file armed
 	// outlasts a later file's fake clock and swallows its double-clicks. Drop it, as leaving the page would.

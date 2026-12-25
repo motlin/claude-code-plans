@@ -1,7 +1,13 @@
 import type React from "react";
 import {useCallback, useContext, useId, useLayoutEffect, useRef, useState} from "react";
 import {defined} from "../lib/defined";
-import {type MessageFold, MessageFoldStoreContext} from "./message-fold-store-context";
+import
+{
+	type MessageFold,
+	MessageFoldSessionContext,
+	rememberedMessageFold,
+	rememberMessageFold,
+} from "./message-fold-store";
 import {findScrollContainer} from "./scroll-container";
 import {TranscriptModeContext} from "./transcript-mode-context";
 import {CdsButton} from "./ui/button";
@@ -109,7 +115,7 @@ function holdToggle(toggle: HTMLElement): () => void
  * Upstream's UserMessage body: `div#id.ground-next.cds-message-foldable` (the clamp added while folded) > the quotes
  * that lead the message, then `div.cds-user-message-body`; after the fold a "Message collapsed" note for screen readers
  * while folded, and the Show more button, a flex item of the bubble. Null `children` is a message of only quotes, which
- * folds without cutting them. The transcript remembers the fold under `foldKey`, and Verbose never folds.
+ * folds without cutting them. The page remembers the fold under the session and `foldKey`, and Verbose never folds.
  */
 export function TruncatedContent({
 	foldKey,
@@ -125,10 +131,10 @@ export function TruncatedContent({
 	const foldRef = useRef<HTMLDivElement>(null);
 	const holdToggleRef = useRef<(() => void) | null>(null);
 	const foldable = useContext(TranscriptModeContext) !== "verbose";
-	const store = useContext(MessageFoldStoreContext);
+	const sessionId = useContext(MessageFoldSessionContext);
 	const [fold, setFold] = useState<MessageFold>(
 		() =>
-			(foldKey === undefined ? undefined : store?.get(foldKey)) ??
+			(sessionId === null || foldKey === undefined ? undefined : rememberedMessageFold(sessionId, foldKey)) ??
 			{
 				overflows: false,
 				expanded: false,
@@ -151,8 +157,8 @@ export function TruncatedContent({
 
 	useLayoutEffect(() =>
 	{
-		if (foldKey !== undefined) store?.set(foldKey, fold);
-	}, [store, foldKey, fold]);
+		if (sessionId !== null && foldKey !== undefined) rememberMessageFold(sessionId, foldKey, fold);
+	}, [sessionId, foldKey, fold]);
 
 	useLayoutEffect(() =>
 	{

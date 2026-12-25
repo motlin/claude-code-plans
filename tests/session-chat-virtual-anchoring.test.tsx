@@ -271,7 +271,7 @@ async function settle(main: HTMLElement)
 	throw new Error("Transcript geometry did not settle within 30 batches.");
 }
 
-function chat(windowLines: SessionLine[])
+function chat(windowLines: SessionLine[], sessionId = "example-virtual-anchoring")
 {
 	return (
 		<main
@@ -282,7 +282,7 @@ function chat(windowLines: SessionLine[])
 			data-testid="main"
 		>
 			<SessionChat
-				sessionId="example-virtual-anchoring"
+				sessionId={sessionId}
 				shouldScrollToEnd={false}
 				lines={windowLines}
 				toolResultMap={new Map()}
@@ -305,9 +305,9 @@ function paintedMessages(): Array<
 	}));
 }
 
-async function mountChat(windowLines = lines): Promise<HTMLElement>
+async function mountChat(windowLines = lines, sessionId?: string): Promise<HTMLElement>
 {
-	render(chat(windowLines));
+	render(chat(windowLines, sessionId));
 	const main = screen.getByTestId("main");
 	Object.defineProperty(
 		main,
@@ -577,7 +577,7 @@ function withLongPromptAt(index: number): SessionLine[]
 	);
 }
 
-it("remembers an expanded prompt while the window unmounts its row", async () =>
+it("remembers an expanded prompt while the window unmounts its row and after leaving the session, but not in a fork", async () =>
 {
 	const main = await mountChat(withLongPromptAt(0));
 	fireEvent.click(screen.getByTestId("user-message-show-more"));
@@ -587,16 +587,28 @@ it("remembers an expanded prompt while the window unmounts its row", async () =>
 	const away = screen.queryByTestId("user-message-show-more");
 	scrollTo(main, 0);
 	await settle(main);
+	const toggleText = () => screen.getByTestId("user-message-show-more").textContent;
+	const back = toggleText();
+	cleanup();
+	// A fork copies its parent's message uuids.
+	await mountChat(withLongPromptAt(0), "example-fork");
+	const fork = toggleText();
+	cleanup();
+	await mountChat(withLongPromptAt(0));
 
 	expect(
 		{
 			away,
-			back: screen.getByTestId("user-message-show-more").textContent,
+			back,
+			fork,
+			reopened: toggleText(),
 		},
 	).toStrictEqual(
 		{
 			away: null,
 			back: "Show less",
+			fork: "Show more",
+			reopened: "Show less",
 		},
 	);
 });

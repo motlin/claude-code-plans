@@ -14,7 +14,7 @@ export function PromptBubbleBody({
 	derived,
 	nonInteractive = false,
 }: {
-	/** What the transcript remembers the fold under; a prompt still sending has none. */
+	/** What the page remembers the fold under, within its session; a prompt still sending has none. */
 	foldKey?: string | undefined;
 	replyQuote: string | null;
 	pieces: readonly PromptPiece[];

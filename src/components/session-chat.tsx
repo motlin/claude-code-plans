@@ -36,7 +36,7 @@ import {PLAN_NOT_APPROVED} from "../lib/exit-plan-mode";
 import {parseToolRejection} from "../lib/tool-rejection";
 import type {AttachSnippet} from "../lib/attach-markers";
 import {cleanPromptParts, type PromptPiece, type SentFile} from "../lib/prompt-parts";
-import {type MessageFold, MessageFoldStoreContext} from "./message-fold-store-context";
+import {MessageFoldSessionContext} from "./message-fold-store";
 import {PromptBubbleBody} from "./prompt-bubble-body";
 import type {DiffAnnotation} from "../lib/diff-annotation-markers";
 import
@@ -6133,10 +6133,9 @@ function SessionLineList({
 	const heldImagesCall = heldImagesCallId(lines, renderProps, verbose, turnInProgress);
 	const liveThinking = liveThinkingKey(lines, renderProps, verbose, turnInProgress);
 	const [expansionStore] = useState(() => new Map<string, ExpansionToggle>());
-	const [foldStore] = useState(() => new Map<string, MessageFold>());
 	return (
 		<ExpansionStoreContext.Provider value={expansionStore}>
-			<MessageFoldStoreContext value={foldStore}>
+			<MessageFoldSessionContext value={renderProps.sessionId}>
 				<LiveThinkingContext.Provider value={liveThinking}>
 					<HeldImagesCallContext.Provider value={heldImagesCall}>
 						{/* Upstream c1c1ec7b9 provides `findEnabled` to the transcript, which registers the find provider. */}
@@ -6162,7 +6161,7 @@ function SessionLineList({
 						</FindEnabledContext>
 					</HeldImagesCallContext.Provider>
 				</LiveThinkingContext.Provider>
-			</MessageFoldStoreContext>
+			</MessageFoldSessionContext>
 		</ExpansionStoreContext.Provider>
 	);
 }
