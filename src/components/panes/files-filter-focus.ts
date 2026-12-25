@@ -1,11 +1,14 @@
-/** `"filter"` shows the tree beside an open file; `"list"` gives the pane over to it. Both focus the filter. */
-export type FilesFocusRequest = "filter" | "list";
+/**
+ * `"list"` gives the pane over to the tree and focuses its filter. `"shortcut"` and `"palette"` focus the filter only
+ * when no file is open or the tree is already shown; otherwise `"shortcut"` focuses the open file and `"palette"` nothing.
+ */
+export type FilesFocusRequest = "shortcut" | "palette" | "list";
 
 /** Set by whatever opens the Files pane or asks for its list, consumed by the pane that is open or mounts next. */
 let pendingRequest: FilesFocusRequest | null = null;
 const listeners = new Set<() => void>();
 
-/** Asks the Files pane to show its tree and focus the filter, now if it is open, else once it mounts. */
+/** Asks the Files pane to take focus by the request's rule, now if it is open, else once it mounts. */
 export function requestFilesFocus(request: FilesFocusRequest): void
 {
 	pendingRequest = request;

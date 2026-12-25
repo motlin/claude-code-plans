@@ -54,7 +54,7 @@ export function PalettePaneCommandsPublisher({
 					host.togglePane("changes");
 					return;
 				case "toggle_files_pane":
-					if (!filesShown) requestFilesFocus("filter");
+					if (!filesShown) requestFilesFocus("palette");
 					host.togglePane("files");
 					return;
 				case "toggle_side_chat":

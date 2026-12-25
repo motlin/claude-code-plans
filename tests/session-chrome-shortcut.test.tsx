@@ -2,7 +2,7 @@
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createMemoryHistory, createRootRoute, createRouter, RouterProvider} from "@tanstack/react-router";
-import {act, cleanup, render, screen} from "@testing-library/react";
+import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 import {ClaudeEventsProvider} from "../src/components/claude-events-provider";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
@@ -285,6 +285,11 @@ describe("session page chrome toggle shortcut", () =>
 					},
 				) !== null,
 		};
+		// ⌘⇧F closes the pane only from inside it, so wait for its chunk to load and take focus.
+		await waitFor(() =>
+		{
+			expect(document.activeElement?.getAttribute("aria-label")).toBe("Filter files");
+		});
 		press(
 			{
 				key: "f",

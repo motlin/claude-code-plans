@@ -5,6 +5,7 @@ import
 	type CSSProperties,
 	type MouseEvent,
 	type ReactNode,
+	type RefObject,
 	Suspense,
 	useContext,
 	useMemo,
@@ -107,6 +108,8 @@ export interface FileViewProps
 	onEditStart?: (() => void) | undefined;
 	/** Whether the file has unsaved edits, for the pane's leave-tab guard. */
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
+	/** The focusable element around the file's content, for a host that moves focus to it. */
+	viewerRef?: RefObject<HTMLDivElement | null> | undefined;
 	/** Without them (the full-page route) the viewer draws its own subheader. */
 	headerSlots?: FileViewHeaderSlots | undefined;
 }
@@ -367,6 +370,7 @@ export function FileView({
 	onRevealInTree,
 	onEditStart,
 	onDirtyChange,
+	viewerRef: hostViewerRef,
 	headerSlots,
 }: FileViewProps)
 {
@@ -381,7 +385,8 @@ export function FileView({
 			enabled: !isImage,
 		},
 	);
-	const viewerRef = useRef<HTMLDivElement>(null);
+	const ownViewerRef = useRef<HTMLDivElement>(null);
+	const viewerRef = hostViewerRef ?? ownViewerRef;
 	const editorRef = useRef<SourceEditorHandle>(null);
 	const [menuSelection, setMenuSelection] = useState<ContextAttachment | null>(null);
 	const [menuEditorText, setMenuEditorText] = useState<string | null>(null);

@@ -86,6 +86,7 @@ import {Tooltip} from "../ui/tooltip";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {PaneHeaderRow, PaneNameTitle} from "./pane-header-row";
 import {consumeFilesFocus, subscribeFilesFocus} from "./files-filter-focus";
+import {useFilesTreeShown} from "./files-tree-shown";
 import {usePaneFilePublisher, usePaneHost} from "./pane-host-context";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./pane-pages-context";
 import type {PaneChrome} from "./pane-registry";
@@ -798,7 +799,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	const iconSet = useActiveFileTypeIconSet();
 	// Upstream's filesTreeShown, false outside a pop-out; filesTreePeek is the transient tree beside a file opened
 	// from the tree column or revealed in it, cleared by any explicit show or hide.
-	const [treeShown, setTreeShown] = useState(false);
+	const [treeShown, setTreeShown] = useFilesTreeShown(sessionId ?? "");
 	const [treePeek, setTreePeek] = useState(false);
 	const treeOn = treeShown || treePeek;
 	// Upstream's filesTreeHiddenWhileEmpty: the toggle's hide while no tab is open, reset by any open.
@@ -807,12 +808,12 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	const [treeReturnPath, setTreeReturnPath] = useState<string | null>(null);
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const measuredRef = useRef(false);
-	// The file beside which a filter focus peeked the tree before the first measurement, assuming the pane fit.
+	// The file beside which the shown tree's filter took focus before the first measurement, assuming the pane fit.
 	const replayFilterFocusRef = useRef<string | null>(null);
 	const canFit = useFilesTreeCanFit(bodyRef, (fits) =>
 	{
 		measuredRef.current = true;
-		// Upstream's first-measure replay: a filter focus that peeked the tree beside a file, in a pane too narrow
+		// Upstream's first-measure replay: a filter focus in the tree shown beside a file, in a pane too narrow
 		// for it, swaps the file for the full-width tree instead.
 		if (!fits && openPath !== null && openPath === replayFilterFocusRef.current && treeOn)
 		{
@@ -822,6 +823,8 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		replayFilterFocusRef.current = null;
 	});
 	const [focusRequest, setFocusRequest] = useState(0);
+	const [viewerFocusRequest, setViewerFocusRequest] = useState(0);
+	const viewerRef = useRef<HTMLDivElement>(null);
 	const [mode, setMode] = useState<FilesListMode>("workspace");
 	const [query, setQuery] = useState("");
 	const [fileTree, setFileTree] = useState<FileTreeRegistration | null>(null);
@@ -1028,8 +1031,14 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	{
 		const request = consumeFilesFocus();
 		if (request === null) return;
-		if (request === "filter")
+		if (request !== "list")
 		{
+			// With a file open and its tree hidden, ⇧⌘F focuses the file and the palette moves no focus.
+			if (fileShown && !treeFits)
+			{
+				if (request === "shortcut") setViewerFocusRequest((count) => count + 1);
+				return;
+			}
 			// Upstream's focusFilesTreeFilter. Before the first measurement it assumes the pane fits; see the replay above.
 			replayFilterFocusRef.current = measuredRef.current ? null : openPath;
 			goToFileOrSearch();
@@ -1079,6 +1088,16 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		filterRef.current?.focus();
 		filterRef.current?.select();
 	}, [focusRequest]);
+
+	useEffect(() =>
+	{
+		if (viewerFocusRequest === 0) return;
+		viewerRef.current?.focus(
+			{
+				preventScroll: true,
+			},
+		);
+	}, [viewerFocusRequest]);
 
 	const attachToChat: AttachContextHandler | undefined =
 		sessionId === undefined
@@ -1331,6 +1350,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 						) : (
 							<FileView
 								key={openPath}
+								viewerRef={viewerRef}
 								path={openPath}
 								cwd={cwd}
 								line={target?.line}

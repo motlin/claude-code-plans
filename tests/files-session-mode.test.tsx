@@ -14,6 +14,7 @@ import
 	sessionFileLabel,
 } from "../src/components/panes/session-file-sources";
 import {PanePagesContext, type PanePagesApi, type PublishedPages} from "../src/components/panes/pane-pages-context";
+import {resetFilesTreeShown} from "../src/components/panes/files-tree-shown";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -373,6 +374,7 @@ function sourceItems(): Array<[string, string | null]>
 beforeEach(() =>
 {
 	installLocalStorage();
+	resetFilesTreeShown();
 	listing = ROOT_LISTING;
 	fileContents = new Map();
 	fileRequests = [];
@@ -1248,6 +1250,10 @@ describe("File tabs", () =>
 			},
 		);
 		const restored = tabStrip(reopened);
+		act(() =>
+		{
+			filterInput(reopened).focus();
+		});
 		pressFilesShortcut();
 		await flush();
 		cleanup();
@@ -1647,6 +1653,13 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 		);
 	}
 
+	/** Hides the peeking tree, then shows it for good, which the session remembers. */
+	function showTreeForSession(pane: HTMLElement): void
+	{
+		clickToggle(pane);
+		clickToggle(pane);
+	}
+
 	it("a file opened from the no-file tree column peeks the tree beside it; the toggle hides it and the next open peeks again", async () =>
 	{
 		const pane = await openPane();
@@ -1808,128 +1821,35 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 		);
 	});
 
-	it("replays a pending filter focus on a narrow first measure: the restored file gives way to the full-width tree", async () =>
-	{
-		const observers = installWidthObservers();
-		const first = await openPane();
-		fireEvent.doubleClick(await treeFile(first, "agent.ts"));
-		await flush();
-		cleanup();
-		unregister();
-		requestFilesFocus("filter");
-		const pane = await openPane(
-			{
-				toggle: false,
-			},
-		);
-		act(() =>
+	it.each(["shortcut", "palette"] as const)(
+		"replays a pending %s focus on a narrow first measure: the restored file whose tree was shown gives way to the full-width tree",
+		async (request) =>
 		{
-			observers.resize(360);
-		});
-		await flush();
-
-		expect(
-			{
-				state: treeState(pane),
-				focused: document.activeElement?.getAttribute("aria-label"),
-			},
-		).toStrictEqual(
-			{
-				state:
+			const observers = installWidthObservers();
+			const first = await openPane();
+			fireEvent.doubleClick(await treeFile(first, "agent.ts"));
+			await flush();
+			showTreeForSession(first);
+			cleanup();
+			unregister();
+			requestFilesFocus(request);
+			const pane = await openPane(
 				{
-					tree: "fill",
-					toggle: ["Show file tree", "true"],
-					viewer: false,
+					toggle: false,
 				},
-				focused: "Filter files",
-			},
-		);
-	});
-
-	it("a pending filter focus in a pane that fits peeks the tree beside the restored file, and a list request replaces the file with it, mounted or not", async () =>
-	{
-		const observers = installWidthObservers();
-		const first = await openPane();
-		fireEvent.doubleClick(await treeFile(first, "agent.ts"));
-		await flush();
-		cleanup();
-		unregister();
-		requestFilesFocus("filter");
-		const pane = await openPane(
+			);
+			act(() =>
 			{
-				toggle: false,
-			},
-		);
-		act(() =>
-		{
-			observers.resize(500);
-		});
-		await waitForViewer(pane);
+				observers.resize(360);
+			});
+			await flush();
 
-		const focusState = () => (
-		{
-			state: treeState(pane),
-			focused: document.activeElement?.getAttribute("aria-label"),
-		});
-		const filter = focusState();
-		act(() =>
-		{
-			filterInput(pane).blur();
-			requestFilesFocus("list");
-		});
-		await flush();
-		const listMounted = focusState();
-		fireEvent.doubleClick(await treeFile(pane, "agent.ts"));
-		await flush();
-		cleanup();
-		unregister();
-		requestFilesFocus("list");
-		const reopened = await openPane(
-			{
-				toggle: false,
-			},
-		);
-		act(() =>
-		{
-			observers.resize(360);
-		});
-		await flush();
-
-		expect(
-			{
-				filter,
-				listMounted,
-				listOnMount:
+			expect(
 				{
-					state: treeState(reopened),
+					state: treeState(pane),
 					focused: document.activeElement?.getAttribute("aria-label"),
 				},
-				left: consumeFilesFocus(),
-			},
-		).toStrictEqual(
-			{
-				filter:
-				{
-					state:
-					{
-						tree: "beside",
-						toggle: ["Show file tree", "true"],
-						viewer: true,
-					},
-					focused: "Filter files",
-				},
-				// With no file, a pane that fits keeps the tree a column beside the empty state; a narrow one fills with it.
-				listMounted:
-				{
-					state:
-					{
-						tree: "beside",
-						toggle: ["Show file tree", "true"],
-						viewer: false,
-					},
-					focused: "Filter files",
-				},
-				listOnMount:
+			).toStrictEqual(
 				{
 					state:
 					{
@@ -1939,8 +1859,175 @@ describe("Files tree peek, coach mark and first-measure replay", () =>
 					},
 					focused: "Filter files",
 				},
+			);
+		},
+	);
+
+	it.each([
+		["shortcut", "viewer"],
+		["palette", "body"],
+	] as const)(
+		"a %s request beside a restored file with the tree hidden keeps it hidden and leaves focus on the %s, mounted or not",
+		async (request, focused) =>
+		{
+			const first = await openPane();
+			fireEvent.doubleClick(await treeFile(first, "agent.ts"));
+			await flush();
+			cleanup();
+			unregister();
+			requestFilesFocus(request);
+			const pane = await openPane(
+				{
+					toggle: false,
+				},
+			);
+			await waitForViewer(pane);
+			const focusState = () =>
+			{
+				const active = document.activeElement;
+				return {
+					state: treeState(pane),
+					focused:
+						active === document.body
+							? "body"
+							: active?.matches('[data-files-preview] [role="group"][tabindex="-1"]') === true
+								? "viewer"
+								: active?.outerHTML,
+					left: consumeFilesFocus(),
+				};
+			};
+			const onMount = focusState();
+			act(() =>
+			{
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+				requestFilesFocus(request);
+			});
+			const mounted = focusState();
+
+			const expected =
+			{
+				state:
+				{
+					tree: "hidden",
+					toggle: ["Show file tree", "false"],
+					viewer: true,
+				},
+				focused,
 				left: null,
-			},
-		);
-	});
+			};
+			expect(
+				{
+					onMount,
+					mounted,
+				},
+			).toStrictEqual(
+				{
+					onMount: expected,
+					mounted: expected,
+				},
+			);
+		},
+	);
+
+	it.each(["shortcut", "palette"] as const)(
+		"a pending %s focus in a pane that fits focuses the filter of the tree shown beside the restored file, and a list request replaces the file with it, mounted or not",
+		async (request) =>
+		{
+			const observers = installWidthObservers();
+			const first = await openPane();
+			fireEvent.doubleClick(await treeFile(first, "agent.ts"));
+			await flush();
+			showTreeForSession(first);
+			cleanup();
+			unregister();
+			requestFilesFocus(request);
+			const pane = await openPane(
+				{
+					toggle: false,
+				},
+			);
+			act(() =>
+			{
+				observers.resize(500);
+			});
+			await waitForViewer(pane);
+
+			const focusState = () => (
+			{
+				state: treeState(pane),
+				focused: document.activeElement?.getAttribute("aria-label"),
+			});
+			const filter = focusState();
+			act(() =>
+			{
+				filterInput(pane).blur();
+				requestFilesFocus("list");
+			});
+			await flush();
+			const listMounted = focusState();
+			fireEvent.doubleClick(await treeFile(pane, "agent.ts"));
+			await flush();
+			cleanup();
+			unregister();
+			requestFilesFocus("list");
+			const reopened = await openPane(
+				{
+					toggle: false,
+				},
+			);
+			act(() =>
+			{
+				observers.resize(360);
+			});
+			await flush();
+
+			expect(
+				{
+					filter,
+					listMounted,
+					listOnMount:
+					{
+						state: treeState(reopened),
+						focused: document.activeElement?.getAttribute("aria-label"),
+					},
+					left: consumeFilesFocus(),
+				},
+			).toStrictEqual(
+				{
+					filter:
+					{
+						state:
+						{
+							tree: "beside",
+							toggle: ["Show file tree", "true"],
+							viewer: true,
+						},
+						focused: "Filter files",
+					},
+					// With no file, a pane that fits keeps the tree a column beside the empty state; a narrow one fills with it.
+					listMounted:
+					{
+						state:
+						{
+							tree: "beside",
+							toggle: ["Show file tree", "true"],
+							viewer: false,
+						},
+						focused: "Filter files",
+					},
+					listOnMount:
+					{
+						state:
+						{
+							tree: "fill",
+							toggle: ["Show file tree", "true"],
+							viewer: false,
+						},
+						focused: "Filter files",
+					},
+					left: null,
+				},
+			);
+		},
+	);
 });

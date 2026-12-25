@@ -9,6 +9,7 @@ import {filesEmptyState} from "../src/components/panes/files-empty-state";
 import {FileTypeIconSetContext} from "../src/components/file-type-icon-set-context";
 import {FilesPaneView} from "../src/components/panes/files-pane";
 import {FilesPaneShortcut} from "../src/components/panes/files-pane-shortcut";
+import {resetFilesTreeShown} from "../src/components/panes/files-tree-shown";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -229,6 +230,7 @@ function filesOpen(): string | null
 beforeEach(() =>
 {
 	installLocalStorage();
+	resetFilesTreeShown();
 	vi.mocked(writeClipboardText).mockReset();
 	vi.stubGlobal("ResizeObserver", FakeObserver);
 	vi.stubGlobal("IntersectionObserver", FakeObserver);
@@ -356,7 +358,7 @@ describe("collapseFoldersState", () =>
 
 describe("Files pane shortcut", () =>
 {
-	it("⇧⌘F toggles the pane, focuses the filter, and never toggles chromeHidden", () =>
+	it("⇧⌘F opens the pane on its filter, brings focus back from elsewhere, closes it from inside, and never toggles chromeHidden", () =>
 	{
 		registerFilesPane();
 		const onExpandWithoutPane = vi.fn<() => void>();
@@ -366,6 +368,14 @@ describe("Files pane shortcut", () =>
 		const opened = press(CMD_SHIFT_F);
 		const afterOpen = filesOpen();
 		const focusedLabel = document.activeElement?.getAttribute("aria-label");
+		act(() =>
+		{
+			if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+		});
+		const focusElsewhere = document.activeElement === document.body;
+		const refocused = press(CMD_SHIFT_F);
+		const afterRefocus = filesOpen();
+		const refocusedLabel = document.activeElement?.getAttribute("aria-label");
 		const closed = press(CMD_SHIFT_F);
 
 		expect(
@@ -373,6 +383,9 @@ describe("Files pane shortcut", () =>
 				before,
 				afterOpen,
 				focusedLabel,
+				focusElsewhere,
+				afterRefocus,
+				refocusedLabel,
 				afterClose: filesOpen(),
 				paneAfterClose: screen.queryByRole(
 					"region",
@@ -380,7 +393,7 @@ describe("Files pane shortcut", () =>
 						name: "Files",
 					},
 				),
-				prevented: [opened.defaultPrevented, closed.defaultPrevented],
+				prevented: [opened.defaultPrevented, refocused.defaultPrevented, closed.defaultPrevented],
 				chromeToggles: onExpandWithoutPane.mock.calls.length,
 			},
 		).toStrictEqual(
@@ -388,10 +401,92 @@ describe("Files pane shortcut", () =>
 				before: "false",
 				afterOpen: "true",
 				focusedLabel: "Filter files",
+				focusElsewhere: true,
+				afterRefocus: "true",
+				refocusedLabel: "Filter files",
 				afterClose: "false",
 				paneAfterClose: null,
-				prevented: [true, true],
+				prevented: [true, true, true],
 				chromeToggles: 0,
+			},
+		);
+	});
+
+	it("⇧⌘F brings Files up from behind another side panel tab on its filter, then closes it", () =>
+	{
+		saveSidePanelTabs(
+			"files-pane",
+			{
+				tabs: ["files", "links"],
+				order: [],
+				active: "links",
+				hidden: true,
+				groups: [],
+			},
+		);
+		registerFilesPane();
+		const unregisterFiles = unregister;
+		const unregisterLinks = registerPane(
+			"links",
+			{
+				title: "Links",
+				render: () => <p>links body</p>,
+			},
+		);
+		unregister = () =>
+		{
+			unregisterFiles();
+			unregisterLinks();
+		};
+		render(
+			<SettingsProvider>
+				<TileHost sessionId="files-pane">
+					<SessionPaneControls facts={{}} />
+					<FilesPaneShortcut />
+				</TileHost>
+			</SettingsProvider>,
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			),
+		);
+		const state = () => (
+		{
+			panels: screen.getAllByRole("tabpanel").map((panel) => panel.getAttribute("aria-label")),
+			filterFocused: document.activeElement?.getAttribute("aria-label") === "Filter files",
+		});
+		const behind = state();
+		press(CMD_SHIFT_F);
+		const shown = state();
+		press(CMD_SHIFT_F);
+
+		expect(
+			{
+				behind,
+				shown,
+				closed: state(),
+			},
+		).toStrictEqual(
+			{
+				behind:
+				{
+					panels: ["Links"],
+					filterFocused: false,
+				},
+				shown:
+				{
+					panels: ["Files"],
+					filterFocused: true,
+				},
+				closed:
+				{
+					panels: ["Links"],
+					filterFocused: false,
+				},
 			},
 		);
 	});
@@ -692,6 +787,15 @@ describe("Files pane header", () =>
 			},
 		);
 
+		// ⇧⌘F leaves the tree hidden beside the stored file.
+		fireEvent.click(
+			within(filesPane()).getByRole(
+				"button",
+				{
+					name: "Show file tree",
+				},
+			),
+		);
 		const collapseAtRoot = collapseFolders(filesPane());
 
 		// A folder segment's menu filters the tree to that folder.
