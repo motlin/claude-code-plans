@@ -57,17 +57,16 @@ export function SessionRowFacts({
 	hostLabel,
 }: {
 	sessionId: string;
-	session: Pick<SessionDetailData, "projectId" | "projectName"> & ProjectMenuSession;
+	session: Pick<SessionDetailData, "projectId"> & ProjectMenuSession;
 	/** The terminal host the session runs in, or null without a live pane. */
 	hostLabel: string | null;
 })
 {
 	const lastInserted = useRef<string>(undefined);
 	const newSessionInProject = useNewSessionInProject();
-	const {projectId, projectName, projectPath, cwd, gitBranch} = session;
+	const {projectId, projectPath, cwd, gitBranch} = session;
 	const facts = composerRowFacts(
 		{
-			projectName,
 			projectPath,
 			cwd,
 			gitBranch,

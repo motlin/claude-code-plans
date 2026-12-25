@@ -5,7 +5,6 @@ it("names the folder, place and branch it knows, and marks a branch name Claude 
 {
 	const known =
 	{
-		projectName: "example",
 		projectPath: "/tmp/test/example",
 		cwd: "/tmp/test/example",
 		gitBranch: "user/topic",

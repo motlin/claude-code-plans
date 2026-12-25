@@ -289,7 +289,7 @@ describe("session page composer directory", () =>
 		).toStrictEqual(
 			{
 				composer: true,
-				facts: ["example", "herdr", "user/topic"],
+				facts: ["factorio.school", "herdr", "user/topic"],
 			},
 		);
 	});

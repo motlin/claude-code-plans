@@ -76,7 +76,6 @@ async function renderFacts(githubUrl: string | null, projectPath: string | null 
 								session={
 								{
 									projectId: PROJECT_ID,
-									projectName: "example",
 									projectPath,
 									cwd: PROJECT_PATH,
 									gitBranch: "user/topic a",

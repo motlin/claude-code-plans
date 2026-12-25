@@ -145,6 +145,7 @@ export const ICON_GLYPHS =
 	Globe,
 	Image,
 	Info,
+	Laptop,
 	LockShield: ShieldLock,
 	MapPin,
 	Note: StickyNote,

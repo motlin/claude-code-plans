@@ -286,8 +286,8 @@ async function renderTitlebar(
 		paneToggles?: ReactNode;
 		fizzyLake?: readonly FizzyLakePart[];
 		titlePending?: boolean;
-		/** The session runs as one of the app's headless sessions. */
-		headless?: boolean;
+		/** The host of the session's live pane; none without it. */
+		paneHost?: "herdr" | "headless";
 	} = {},
 )
 {
@@ -313,14 +313,15 @@ async function renderTitlebar(
 		herdrPanesQueryOptions.queryKey,
 		{
 			panes:
-				slots.headless === true
-					? [
+				slots.paneHost === undefined
+					? []
+					: [
 							{
-								host: "headless",
-								paneId: `headless:${SESSION_ID}`,
-								terminalId: `headless:${SESSION_ID}`,
-								workspaceId: "headless",
-								tabId: `headless:${SESSION_ID}`,
+								host: slots.paneHost,
+								paneId: `${slots.paneHost}:${SESSION_ID}`,
+								terminalId: `${slots.paneHost}:${SESSION_ID}`,
+								workspaceId: slots.paneHost,
+								tabId: `${slots.paneHost}:${SESSION_ID}`,
 								focused: false,
 								cwd: data.cwd,
 								foregroundCwd: data.cwd,
@@ -342,8 +343,7 @@ async function renderTitlebar(
 									viewedAnywhere: true,
 								},
 							},
-						]
-					: [],
+						],
 			writesEnabled: false,
 		},
 	);
@@ -556,18 +556,70 @@ describe("SessionTitlebar layout", () =>
 		);
 	});
 
-	it("draws no environment glyph, as upstream's titlebar shows one only on a new-session draft", async () =>
+	it("names where the session runs before the title, with the name as its tooltip", async () =>
 	{
-		await renderTitlebar(baseDetail);
-
-		expect(
-			screen.queryByRole(
-				"button",
+		const cases: Array<[SessionDetailData, Parameters<typeof renderTitlebar>[1]]> = [
+			[baseDetail, {}],
+			[
+				baseDetail,
 				{
-					name: "Environment",
+					paneHost: "herdr",
 				},
-			),
-		).toBeNull();
+			],
+			[
+				{
+					...baseDetail,
+					cwd: `${PROJECT_PATH}/.claude/worktrees/topic`,
+				},
+				{},
+			],
+			[
+				{
+					...baseDetail,
+					projectPath: null,
+					cwd: null,
+				},
+				{},
+			],
+			[
+				baseDetail,
+				{
+					titlePending: true,
+				},
+			],
+		];
+		const read = [];
+		for (const [data, slots] of cases)
+		{
+			const titlebar = await renderTitlebar(data, slots);
+			const glyph = screen.getByRole("img");
+			const title = titlebar.querySelector("h2");
+			if (title === null) throw new Error("titlebar title missing");
+			read.push(
+				{
+					name: glyph.getAttribute("aria-label"),
+					tooltip: hoverTooltip(glyph)?.textContent,
+					beforeTitle: Boolean(glyph.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING),
+					slot: glyph.closest("[data-origin-box]")?.className,
+				},
+			);
+			cleanup();
+		}
+
+		const named = (name: string) => (
+		{
+			name,
+			tooltip: name,
+			beforeTitle: true,
+			slot: "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5",
+		});
+		expect(read).toStrictEqual([
+			named("Local · avalonlogs"),
+			named("herdr · avalonlogs"),
+			named("Local · avalonlogs"),
+			named("Local"),
+			named("Local · avalonlogs"),
+		]);
 	});
 
 	it("leaves out the back pill and optional badges for a plain CLI session", async () =>
@@ -701,7 +753,7 @@ describe("SessionTitlebar title and chevron", () =>
 		return result;
 	}
 
-	it("sizes the title and chevron as upstream's flush 24px controls, the title padded and bled by pad-md", async () =>
+	it("sizes the title and chevron as upstream's flush 24px controls, the title padded and bled by 5px so its fill clears the environment icon", async () =>
 	{
 		await renderTitlebar(baseDetail);
 		const title = screen.getByRole(
@@ -726,7 +778,7 @@ describe("SessionTitlebar title and chevron", () =>
 			},
 		).toStrictEqual(
 			{
-				title: ["-mx-2", "h-6", "rounded-r5", "px-2"],
+				title: ["-mx-[5px]", "h-6", "rounded-r5", "px-[5px]"],
 				chevron: ["size-6", "rounded-r5", "text-primary"],
 			},
 		);
@@ -1032,60 +1084,61 @@ describe("SessionTitlebar title and chevron", () =>
 			},
 		).toStrictEqual(
 			{
-				title: [
-					"comfortable:-mx-3",
-					"comfortable:h-[var(--cds-h-control)]",
-					"comfortable:px-3",
-					"comfortable:rounded-r6",
-				],
+				title: ["comfortable:h-[var(--cds-h-control)]", "comfortable:rounded-r6"],
 				chevron: ["comfortable:rounded-r6", "comfortable:size-7"],
 			},
 		);
 	});
 
-	it("leads with upstream's 7px spacer at every width so the title text clears the chat card edge, landing at x=48 at 390", async () =>
+	it("leads with the environment icon's 28px slot, landing the title text at x=75 and its fill clear of the icon at 390", async () =>
 	{
 		const titlebar = await renderTitlebar(baseDetail);
-		const lead = titlebar.querySelector("[data-titlebar-lead]");
-		const spacer = lead?.firstElementChild;
-		if (!(spacer instanceof HTMLElement)) throw new Error("titlebar lead spacer missing");
+		const slot = titlebar.querySelector("[data-titlebar-lead]")?.firstElementChild;
+		const icon = slot?.querySelector("svg");
 		const title = screen.getByRole(
 			"button",
 			{
 				name: `${TITLE}, rename session`,
 			},
 		);
-		const clearance = topLeftClearance("phone")?.start ?? 0;
-		const cardInset = 9;
-		const rowStart = cardInset + (clearance - cardInset);
-		const spacerWidth = Number(
-			/^w-\[(\d+)px\]$/.exec([...spacer.classList].find((name) => name.startsWith("w-")) ?? "")?.[1],
-		);
-		const buttonX = rowStart + spacerWidth + (title.classList.contains("-mx-2") ? -8 : 0);
+		const rowStart = topLeftClearance("phone")?.start ?? 0;
+		const controlHeight = 28;
+		const slotGap = slot?.classList.contains("me-1.5") ? 6 : 0;
+		const buttonX = rowStart + controlHeight + slotGap + (title.classList.contains("-mx-[5px]") ? -5 : 0);
 
 		expect(
 			{
-				spacer:
+				slot:
 				{
-					tag: spacer.tagName,
-					hidden: spacer.getAttribute("aria-hidden"),
-					className: spacer.className,
+					tag: slot?.tagName,
+					originBox: slot?.getAttribute("data-origin-box"),
+					className: slot?.className,
+				},
+				icon:
+				{
+					className: icon?.getAttribute("class"),
+					fontSize: icon?.style.fontSize,
 				},
 				rowStart,
 				buttonX,
-				textX: buttonX + (title.classList.contains("px-2") ? 8 : 0),
+				textX: buttonX + (title.classList.contains("px-[5px]") ? 5 : 0),
 			},
 		).toStrictEqual(
 			{
-				spacer:
+				slot:
 				{
 					tag: "SPAN",
-					hidden: "true",
-					className: "w-[7px] shrink-0",
+					originBox: "",
+					className: "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5",
+				},
+				icon:
+				{
+					className: "lucide lucide-laptop text-primary",
+					fontSize: "calc(1.25rem * var(--cds-rem-scale, 1))",
 				},
 				rowStart: 41,
-				buttonX: 40,
-				textX: 48,
+				buttonX: 70,
+				textX: 75,
 			},
 		);
 	});
@@ -1717,7 +1770,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 		const titlebar = await renderTitlebar(
 			baseDetail,
 			{
-				headless: true,
+				paneHost: "headless",
 			},
 		);
 

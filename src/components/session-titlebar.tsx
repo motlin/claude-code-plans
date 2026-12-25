@@ -21,6 +21,7 @@ import {forkDisabledReason} from "../lib/session-fork";
 import {getSessionMenuItems, type SessionMenuSession} from "../lib/session-menu-items";
 import {ArchivedBadge} from "./archived-badge";
 import {SessionCostPill} from "./session-cost-pill";
+import {SessionOriginGlyph} from "./session-origin-glyph";
 import {MenuEntries, SESSION_MENU_CAPABILITIES, type TranscriptViewActions} from "./session-actions-menu";
 import {useRenameAfterMenuClose} from "./use-rename-after-menu-close";
 import {useSessionMenuRunner} from "./use-session-menu-runner";
@@ -57,7 +58,7 @@ const NewOutputStyleDialog = lazy(async () =>
 );
 
 const TITLE_CLASS =
-	"-mx-2 h-6 min-w-0 cursor-text truncate rounded-r5 border-0 bg-transparent px-2 text-left text-body font-control-regular text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:-mx-3 comfortable:h-[var(--cds-h-control)] comfortable:px-3 comfortable:rounded-r6";
+	"-mx-[5px] h-6 min-w-0 cursor-text truncate rounded-r5 border-0 bg-transparent px-[5px] text-left text-body font-control-regular text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:h-[var(--cds-h-control)] comfortable:rounded-r6";
 
 /*
  * Upstream `Y2`'s geometry (`Am`/`Qn`): under panels the root carries the cds Toolbar component classes (globals.css)
@@ -449,7 +450,7 @@ function titleMenuTrigger(button: ReactElement): ReactElement
 }
 
 /**
- * claude.ai/code's 32px session titlebar. Lead: the parent-session back pill
+ * claude.ai/code's 32px session titlebar. Lead: the environment icon, the parent-session back pill
  * (subagent transcripts only), the rename title button (right-click opens the header menu at the pointer), the chevron header
  * menu and the origin pills (local badges), which collapse
  * to icons once the title truncates. Trail: the pane toggles, which never fold
@@ -554,8 +555,7 @@ export function SessionTitlebar({
 						: {})}
 					className={`group/lead flex min-w-0 items-center ${panels ? CONTROL_ROW_CLASS : ""}`}
 				>
-					{/* Upstream's lead spacer at every width, max(0px, 1rem - tiles-padding - tiles-border): 7px, so the title text clears the chat card edge (x=48 at 390). */}
-					<span aria-hidden className="w-[7px] shrink-0" />
+					<SessionOriginGlyph sessionId={sessionId} data={data} />
 					<div className="flex min-w-0 items-center gap-1.5">
 						{data.parentSessionId !== undefined && (
 							<Link
