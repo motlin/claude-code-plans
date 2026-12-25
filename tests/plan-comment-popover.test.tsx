@@ -2,7 +2,7 @@
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {SessionPlanPane} from "../src/components/panes/plan-pane";
 import {addPlanComment, clearPlanComments, getPlanComments} from "../src/lib/plan-comments";
@@ -24,7 +24,14 @@ const MODEL: SessionPlanModel =
 	editsPlanFile: false,
 };
 
-function renderPane(commentsEnabled = true)
+function mountPane(
+	model: SessionPlanModel,
+	commentsEnabled = true,
+):
+{
+	pane: HTMLElement;
+	rerender: (next: SessionPlanModel) => void;
+}
 {
 	const queryClient = new QueryClient(
 		{
@@ -37,17 +44,29 @@ function renderPane(commentsEnabled = true)
 			},
 		},
 	);
-	render(
+	const ui = (shown: SessionPlanModel) => (
 		<QueryClientProvider client={queryClient}>
 			<SessionPlanPane
 				sessionId={SESSION}
 				planFilename={undefined}
-				model={MODEL}
+				model={shown}
 				commentsEnabled={commentsEnabled}
 			/>
-		</QueryClientProvider>,
+		</QueryClientProvider>
 	);
-	return screen.getByTestId("session-plan-pane");
+	const {rerender} = render(ui(model));
+	return {
+		pane: screen.getByTestId("session-plan-pane"),
+		rerender: (next) =>
+		{
+			rerender(ui(next));
+		},
+	};
+}
+
+function renderPane(commentsEnabled = true): HTMLElement
+{
+	return mountPane(MODEL, commentsEnabled).pane;
 }
 
 function textOf(root: HTMLElement, text: string): Text
@@ -493,5 +512,199 @@ describe("plan selection comment popover", () =>
 				},
 			).value,
 		).toBe("  ");
+	});
+
+	describe("when the plan is rewritten under an open popover", () =>
+	{
+		const CUPS = "Brew one cup.\n\nBrew two cups.";
+		let highlights = new Map<string, Set<AbstractRange>>();
+
+		beforeEach(() =>
+		{
+			highlights = new Map();
+			vi.stubGlobal(
+				"Highlight",
+				class extends Set<AbstractRange>
+				{
+					constructor(...ranges: AbstractRange[])
+					{
+						super(ranges);
+					}
+				},
+			);
+			Object.defineProperty(
+				CSS,
+				"highlights",
+				{
+					configurable: true,
+					value: highlights,
+				},
+			);
+			vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+			{
+				callback(0);
+				return 0;
+			});
+			vi.stubGlobal("innerWidth", 1200);
+			vi.stubGlobal("innerHeight", 800);
+			vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1200, 800));
+			Object.defineProperty(
+				Range.prototype,
+				"getClientRects",
+				{
+					configurable: true,
+					value: () => [new DOMRect(300, 400, 200, 20)],
+				},
+			);
+		});
+
+		afterEach(() =>
+		{
+			cleanup();
+			vi.unstubAllGlobals();
+			vi.restoreAllMocks();
+			Reflect.deleteProperty(CSS, "highlights");
+			Reflect.deleteProperty(Range.prototype, "getClientRects");
+		});
+
+		function planOf(content: string): SessionPlanModel
+		{
+			return {
+				...MODEL,
+				content,
+			};
+		}
+
+		function draftBox(): HTMLTextAreaElement
+		{
+			return screen.getByRole<HTMLTextAreaElement>(
+				"textbox",
+				{
+					name: "Plan comment",
+				},
+			);
+		}
+
+		function state()
+		{
+			return {
+				highlighted: Array.from(highlights.get("plan-selection") ?? [], (range) => (
+				{
+					text: range instanceof Range ? range.toString() : null,
+					paragraph: range.startContainer.parentElement?.closest("p")?.textContent,
+				})),
+				style: dialog()?.getAttribute("style"),
+				draft: draftBox().value,
+			};
+		}
+
+		const BESIDE_TEXT = "transform: translate(400px, 428px) translateX(-50%);";
+		const CENTRED = "transform: translate(600px, 428px) translateX(-50%);";
+
+		it.each([
+			{
+				change: "a paragraph added at the end",
+				content: `${CUPS}\n\nPour it.`,
+				highlighted: [
+					{
+						text: "Brew",
+						paragraph: "Brew two cups.",
+					},
+				],
+				style: BESIDE_TEXT,
+			},
+			{
+				change: "a paragraph added at the start",
+				content: `Warm the pot.\n\n${CUPS}`,
+				highlighted: [
+					{
+						text: "Brew",
+						paragraph: "Brew one cup.",
+					},
+				],
+				style: BESIDE_TEXT,
+			},
+			{
+				change: "the text gone",
+				content: "Pour it.",
+				highlighted: [
+					{
+						text: "",
+						paragraph: undefined,
+					},
+				],
+				style: CENTRED,
+			},
+		])("keeps the draft on a new comment with $change", ({content, highlighted, style}) =>
+		{
+			const {pane, rerender} = mountPane(planOf(CUPS));
+			dragSelect(textOf(pane, "Brew two"), 0, 4);
+			fireEvent.change(
+				draftBox(),
+				{
+					target:
+					{
+						value: "draft",
+					},
+				},
+			);
+			rerender(planOf(content));
+			fireEvent.scroll(window);
+
+			expect(state()).toStrictEqual(
+				{
+					highlighted,
+					style,
+					draft: "draft",
+				},
+			);
+		});
+
+		it("keeps an edited comment beside its own text, unpainted", () =>
+		{
+			// "Brew one cup." and the newline between the paragraphs precede it.
+			addPlanComment(
+				SESSION,
+				{
+					selectedText: "Brew",
+					startOffset: 14,
+					endOffset: 18,
+					comment: "Use the big pot",
+				},
+			);
+			const {pane, rerender} = mountPane(planOf(CUPS));
+			const mark = pane.querySelector('mark [role="button"]');
+			if (mark === null) throw new Error("no mark");
+			fireEvent.click(mark);
+			const measured: (string | null | undefined)[] = [];
+			Object.defineProperty(
+				Range.prototype,
+				"getClientRects",
+				{
+					configurable: true,
+					value(this: Range)
+					{
+						measured.push(this.startContainer.parentElement?.closest("p")?.textContent);
+						return [new DOMRect(300, 400, 200, 20)];
+					},
+				},
+			);
+			rerender(planOf(`${CUPS}\n\nPour it.`));
+			fireEvent.scroll(window);
+
+			expect(
+				{
+					...state(),
+					measuredBeside: [...new Set(measured)],
+				},
+			).toStrictEqual(
+				{
+					highlighted: [],
+					style: BESIDE_TEXT,
+					draft: "Use the big pot",
+					measuredBeside: ["Brew two cups."],
+				},
+			);
+		});
 	});
 });

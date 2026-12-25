@@ -1,9 +1,11 @@
 import {type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 
+import {findTextRange} from "../../lib/find-text-range";
 import
 {
 	flattenOffsets,
 	PLAN_COMMENT_ID_ATTR,
+	rangeFromOffsets,
 	unwrapPlanCommentMarks,
 	wrapPlanCommentMarks,
 } from "../../lib/plan-comment-offsets";
@@ -56,6 +58,14 @@ function markOf(target: EventTarget | null): HTMLElement | null
 function markButton(root: Element, id: string): HTMLElement | null
 {
 	return root.querySelector<HTMLElement>(`mark[${PLAN_COMMENT_ID_ATTR}="${id}"] > span`);
+}
+
+/** The text's stored place while the plan still reads the same there, else its first match, as upstream finds it. */
+function findPlanText(root: Element, text: string, start: number, end: number): Range | null
+{
+	const stored = rangeFromOffsets(root, start, end);
+	if (stored !== null && flattenOffsets(root, stored)?.text === text) return stored;
+	return findTextRange(root, text, "text");
 }
 
 type OpenPopover =
@@ -285,11 +295,14 @@ export function PlanCommentsLayer({
 	const root = rootRef.current;
 	if (open === null || root === null) return null;
 	const editing = open.mode === "editing" ? open.comment : null;
+	const [start, end] =
+		open.mode === "editing" ? [open.comment.startOffset, open.comment.endOffset] : [open.start, open.end];
 	return (
 		<PlanCommentPopover
 			key={editing === null ? `selection:${open.mode === "selection" ? open.start : 0}` : editing.id}
 			range={open.range}
 			selectedText={open.mode === "editing" ? open.comment.selectedText : open.text}
+			reanchor={(text) => findPlanText(root, text, start, end)}
 			boundary={root.closest<HTMLElement>("[data-plan-scroll]") ?? root}
 			initialValue={opened}
 			value={draft}

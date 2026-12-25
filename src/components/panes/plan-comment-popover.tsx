@@ -9,6 +9,7 @@ export function PlanCommentPopover(
 		SelectionCommentCardProps,
 		| "range"
 		| "selectedText"
+		| "reanchor"
 		| "boundary"
 		| "initialValue"
 		| "value"
