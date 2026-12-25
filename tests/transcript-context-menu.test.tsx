@@ -149,6 +149,29 @@ const RECORDS: unknown[] = [
 	},
 ];
 
+/** A prompt of only a PDF: no text, so its menu is the tool menu. */
+const PDF_ONLY_RECORDS: unknown[] = [
+	{
+		type: "user",
+		uuid: "user-1",
+		message:
+		{
+			role: "user",
+			content: [
+				{
+					type: "document",
+					source:
+					{
+						type: "base64",
+						media_type: "application/pdf",
+						data: "AA==",
+					},
+				},
+			],
+		},
+	},
+];
+
 function renderChat(wrapper?: (children: ReactNode) => ReactNode, records: unknown[] = RECORDS): HTMLElement
 {
 	const {lines, toolResultMap} = processTranscript(records);
@@ -614,23 +637,94 @@ describe("transcript context menus", () =>
 		cleanup();
 		const assistantRows = menuRows(openMenuOn(find(renderChat(bare), "strong", "details")));
 		cleanup();
-		const toolRows = menuRows(openMenuOn(find(renderChat(bare), "[data-tool-row]")));
 
 		expect(
 			{
 				userRows,
 				userWidth,
 				assistantRows,
-				toolRows,
 			},
 		).toStrictEqual(
 			{
 				userRows: ["Copy message", "Copy message as Markdown", "---", "Attach message as context"],
 				userWidth: ["w-[222.9px]"],
 				assistantRows: ["Copy message", "Copy message as Markdown", "---", "Attach message as context"],
-				toolRows: [],
 			},
 		);
+	});
+
+	it("leaves the right-click and long press to the browser where the tool menu would have no rows", () =>
+	{
+		const bare = (chat: ReactNode) => (
+			<TranscriptActionsContext.Provider value={NO_ACTIONS}>{chat}</TranscriptActionsContext.Provider>
+		);
+		const press = (element: Element) =>
+		{
+			const prevented = dispatchPrevented(element, "contextmenu");
+			fireEvent.touchStart(
+				element,
+				{
+					touches: [
+						{
+							clientX: 5,
+							clientY: 5,
+						},
+					],
+				},
+			);
+			act(() =>
+			{
+				vi.advanceTimersByTime(600);
+			});
+			return {
+				prevented,
+				menus: screen.queryAllByRole("menu").length,
+			};
+		};
+		vi.useFakeTimers();
+		try
+		{
+			const toolRow = press(find(renderChat(bare), "[data-tool-row]"));
+			cleanup();
+			const fileOnlyPrompt = press(find(renderChat(bare, PDF_ONLY_RECORDS), "[data-transcript-message-menu]"));
+			cleanup();
+			const selectedToolRow = find(renderChat(bare), "[data-tool-row]");
+			window.getSelection()?.selectAllChildren(selectedToolRow);
+			const firstSelectionRow = menuRows(openMenuOn(selectedToolRow))[0];
+			window.getSelection()?.removeAllRanges();
+			cleanup();
+			const pinnablePrompt = menuRows(
+				openMenuOn(find(renderChat(undefined, PDF_ONLY_RECORDS), "[data-transcript-message-menu]")),
+			);
+
+			expect(
+				{
+					toolRow,
+					fileOnlyPrompt,
+					firstSelectionRow,
+					pinnablePrompt,
+				},
+			).toStrictEqual(
+				{
+					toolRow:
+					{
+						prevented: false,
+						menus: 0,
+					},
+					fileOnlyPrompt:
+					{
+						prevented: false,
+						menus: 0,
+					},
+					firstSelectionRow: "Copy",
+					pinnablePrompt: ["Pin as chapter", "---", "Fork from here / Starts a new session, keeps this one"],
+				},
+			);
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
 	});
 
 	it("hides Rewind while the pane works, leaving Fork enabled at the Fork row's width", () =>

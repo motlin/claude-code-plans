@@ -243,6 +243,12 @@ function showsFork(actions: TranscriptActions): boolean
 	return actions.forkFrom !== undefined || actions.forkDisabledReason !== undefined;
 }
 
+/** Only the tool menu can be empty: over no selection its sole rows are Pin and Fork. */
+function hasNoRows(target: TranscriptMenuTarget, selectionText: string | null, actions: TranscriptActions): boolean
+{
+	return target.kind === "tool" && selectionText === null && actions.pinChapter === undefined && !showsFork(actions);
+}
+
 /** The width of the menu's widest row: Rewind (user only), then Fork, then Attach selection. */
 function menuWidth(speaker: Speaker, actions: TranscriptActions, selection: boolean): string
 {
@@ -338,13 +344,18 @@ export function TranscriptMessageMenu({
 				onTouchStart={(event) =>
 				{
 					const touch = event.touches[0];
+					const touchTarget = resolveMenuTarget(
+						event.target instanceof Element ? event.target : null,
+						fallback,
+					);
 					if (
-						event.touches.length === 1 &&
-						touch !== undefined &&
-						touchOnTextOrSelection(event.currentTarget, touch.clientX, touch.clientY)
+						hasNoRows(touchTarget, snapshotSelection(event.currentTarget), actions) ||
+						(event.touches.length === 1 &&
+							touch !== undefined &&
+							touchOnTextOrSelection(event.currentTarget, touch.clientX, touch.clientY))
 					)
 					{
-						// Upstream opens its long-press menu only off text and the selection.
+						// Upstream opens its long-press menu only off text and the selection; an empty menu never opens.
 						event.preventBaseUIHandler();
 					}
 				}}
@@ -364,7 +375,8 @@ export function TranscriptMessageMenu({
 						event.target instanceof Element ? event.target : null,
 						fallback,
 					);
-					if (wantsNativeContextMenu(event))
+					const nextSelectionText = snapshotSelection(event.currentTarget);
+					if (wantsNativeContextMenu(event) || hasNoRows(nextTarget, nextSelectionText, actions))
 					{
 						event.preventBaseUIHandler();
 						// Keep Base UI's document listener (and any outer menu) from preventing the native menu.
@@ -373,7 +385,7 @@ export function TranscriptMessageMenu({
 					}
 					setTarget(nextTarget);
 					setImage(resolveMenuImage(event.target instanceof Element ? event.target : null));
-					setSelectionText(snapshotSelection(event.currentTarget));
+					setSelectionText(nextSelectionText);
 					setGone(false);
 					goneCheck.current = null;
 					if (nextTarget.kind === "file" && queryClient !== undefined)
