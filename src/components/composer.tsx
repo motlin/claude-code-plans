@@ -185,7 +185,7 @@ import {preloadComposerSurfaces, useComposerSurfaces} from "./composer-surfaces-
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
 import {Icon} from "./ui/icon";
 import {Spinner} from "./ui/spinner";
-import {Tooltip} from "./ui/tooltip";
+import {Tooltip, type TooltipTriggerProps} from "./ui/tooltip";
 import {startComposerKeystrokeJourney, startComposerSubmitJourneys} from "../lib/perf/field-journeys";
 import {SESSION_COMPOSER_PLACEHOLDER} from "../lib/composer-pending-gate";
 import
@@ -781,16 +781,10 @@ const EnvironmentBar = memo(function EnvironmentBar({
 	);
 });
 
-/** The props a Tooltip puts on its trigger, which the handoff wrapper passes on to the face button. */
-interface TooltipTriggerProps
-{
-	"aria-describedby"?: string | undefined;
-	"data-popup-open"?: string | undefined;
-}
-
 /**
  * Upstream's send-cell face wrapper (`td`): a `display: contents` span around one face button that hands keyboard
- * focus to the prompt editor when the face stops being usable, unless `stays` says to keep it put.
+ * focus to the prompt editor when the face stops being usable, unless `stays` says to keep it put. A Tooltip's trigger
+ * props pass on to the face button.
  */
 function SendFaceHandoff({
 	usable,

@@ -236,7 +236,7 @@ export function Tooltip({
 	 */
 	triggerIsChild?: boolean;
 	className?: string;
-	children: ReactElement<TriggerChildProps>;
+	children: ReactElement<TooltipTriggerProps>;
 })
 {
 	const secondaryRows: readonly TooltipRow[] =
@@ -296,6 +296,14 @@ export function Tooltip({
 		},
 		[],
 	);
+
+	useLayoutEffect(() =>
+	{
+		if (import.meta.env.DEV && triggerIsChild && anchorRef.current === null)
+		{
+			throw new Error("Tooltip trigger child must forward its ref and trigger props");
+		}
+	}, [triggerIsChild]);
 
 	// A forced-open tip skips `show`, which measures the anchor for a hovered one.
 	useLayoutEffect(() =>
@@ -560,7 +568,7 @@ export function Tooltip({
 				: undefined,
 	};
 	const describe = open && describeAnchor && variant !== "reason";
-	const childProps: Partial<TriggerChildProps> =
+	const childProps: Partial<TooltipTriggerProps> =
 	{
 		...(describe
 			?
@@ -626,19 +634,19 @@ type TriggerHandlers =
 };
 
 /** The props Tooltip sets on its child: always the description and open mark, and every trigger prop for `triggerIsChild`. */
-type TriggerChildProps =
+export type TooltipTriggerProps<E extends HTMLElement = HTMLElement> =
 {
-	"aria-describedby"?: string;
-	"data-popup-open"?: string;
+	"aria-describedby"?: string | undefined;
+	"data-popup-open"?: string | undefined;
 	"data-base-ui-tooltip-trigger"?: string;
-	ref?: Ref<HTMLElement>;
-	onPointerEnter?: (event: PointerEvent<HTMLElement>) => void;
-	onPointerMove?: (event: PointerEvent<HTMLElement>) => void;
-	onPointerLeave?: (event: PointerEvent<HTMLElement>) => void;
-	onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
-	onFocus?: (event: FocusEvent<HTMLElement>) => void;
-	onBlur?: (event: FocusEvent<HTMLElement>) => void;
-	onClick?: (event: MouseEvent<HTMLElement>) => void;
+	ref?: Ref<E>;
+	onPointerEnter?: (event: PointerEvent<E>) => void;
+	onPointerMove?: (event: PointerEvent<E>) => void;
+	onPointerLeave?: (event: PointerEvent<E>) => void;
+	onPointerDown?: (event: PointerEvent<E>) => void;
+	onFocus?: (event: FocusEvent<E>) => void;
+	onBlur?: (event: FocusEvent<E>) => void;
+	onClick?: (event: MouseEvent<E>) => void;
 };
 
 /** One ref callback that sets both the child's own ref (a StackedMeter root's measuring ref) and the tooltip's anchor ref. */
@@ -665,7 +673,7 @@ function chain<E>(own: ((event: E) => void) | undefined, mine: ((event: E) => vo
 }
 
 /** The child's own trigger handlers composed with the tooltip's. */
-function composeHandlers(own: TriggerChildProps, handlers: TriggerHandlers): TriggerChildProps
+function composeHandlers(own: TooltipTriggerProps, handlers: TriggerHandlers): TooltipTriggerProps
 {
 	return {
 		onPointerEnter: chain(own.onPointerEnter, handlers.onPointerEnter),

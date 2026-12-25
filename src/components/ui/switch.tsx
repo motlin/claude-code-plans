@@ -1,7 +1,7 @@
 import type {ComponentProps} from "react";
 
 import {DisabledReason} from "./disabled-reason";
-import type {Tooltip} from "./tooltip";
+import type {Tooltip, TooltipTriggerProps} from "./tooltip";
 
 /*
  * Upstream's cds `Switch size=xs` as a standalone control (the rail's Remote
@@ -29,7 +29,8 @@ const KNOB_CLASS =
 	xxs: `block size-[calc(var(--cds-switch-h)-4px)] ${KNOB_TAIL} data-[checked]:translate-x-[calc(var(--cds-switch-h)*0.8)] rtl:data-[checked]:-translate-x-[calc(var(--cds-switch-h)*0.8)]`,
 } as const;
 
-export interface SwitchProps
+/** The button also takes a Tooltip's trigger props, so a `triggerIsChild` Tooltip anchors on the switch itself. */
+export interface SwitchProps extends TooltipTriggerProps<HTMLButtonElement>
 {
 	id?: string | undefined;
 	checked: boolean;
@@ -38,7 +39,6 @@ export interface SwitchProps
 	/** Appended to the track's classes (the Worktree chip's `hit-row-main`). */
 	className?: string | undefined;
 	"aria-labelledby"?: string | undefined;
-	"aria-describedby"?: string | undefined;
 	"data-testid"?: string | undefined;
 	/** Upstream's pending switch: `aria-busy` and `aria-disabled`, still focusable, its toggles ignored. */
 	busy?: boolean | undefined;
@@ -69,6 +69,8 @@ export function Switch({
 	"aria-label": ariaLabel,
 	disabledReason,
 	disabledReasonSide,
+	onClick,
+	...trigger
 }: SwitchProps)
 {
 	const state = checked
@@ -82,6 +84,7 @@ export function Switch({
 			};
 	const track = (
 		<button
+			{...trigger}
 			{...(id === undefined
 				? {}
 				:
@@ -137,9 +140,10 @@ export function Switch({
 					})}
 			data-size={size}
 			{...state}
-			onClick={() =>
+			onClick={(event) =>
 			{
 				if (!busy) onCheckedChange?.(!checked);
+				onClick?.(event);
 			}}
 			onKeyDown={(event) =>
 			{

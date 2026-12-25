@@ -170,16 +170,17 @@ describe("PrTailGlyph", () =>
 				vi.advanceTimersByTime(1);
 			});
 			const at500 = screen.getByRole("tooltip").textContent;
-			if (tail.parentElement === null) throw new Error("no anchor");
-			fireEvent.pointerLeave(tail.parentElement);
+			fireEvent.pointerLeave(tail);
 			expect(
 				{
+					parentIsSlot: tail.parentElement === container,
 					at499,
 					at500,
 					afterLeave: screen.queryByRole("tooltip"),
 				},
 			).toStrictEqual(
 				{
+					parentIsSlot: true,
 					at499: null,
 					at500: "Pull request · Draft",
 					afterLeave: null,

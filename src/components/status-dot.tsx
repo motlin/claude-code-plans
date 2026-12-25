@@ -19,7 +19,7 @@ import {useMediaQuery} from "../lib/use-phone-sheet";
 import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
 import {PrListCard} from "./sidebar/pr-list-card";
 import {Pulse} from "./ui/pulse";
-import {Tooltip} from "./ui/tooltip";
+import {Tooltip, type TooltipTriggerProps} from "./ui/tooltip";
 import {ROW_MARK_TOOLTIP_DELAY_MS} from "./ui/tooltip-classes";
 
 /** The box every session state glyph is centred in. */
@@ -70,7 +70,11 @@ export function PrTailGlyph({state, entries}: {state: GitPrState; entries: reado
 	{
 		if (touch) return glyph;
 		return (
-			<Tooltip content={`Pull request · ${GIT_PR_STATE_LABELS[state]}`} delay={ROW_MARK_TOOLTIP_DELAY_MS}>
+			<Tooltip
+				content={`Pull request · ${GIT_PR_STATE_LABELS[state]}`}
+				delay={ROW_MARK_TOOLTIP_DELAY_MS}
+				triggerIsChild
+			>
 				{glyph}
 			</Tooltip>
 		);
@@ -126,34 +130,27 @@ export function ErrorGlyph()
 /**
  * Upstream claude.ai/code session row icon: a 6px cds Pulse for awaiting and ready, a blinking
  * muted one while running, an `ErrorGlyph` for an error, and a hollow ring for idle. A PR never takes this
- * slot; it draws as a `PrTailGlyph`.
+ * slot; it draws as a `PrTailGlyph`. The glyph takes a Tooltip's trigger props, so a `triggerIsChild` Tooltip anchors
+ * on it.
  */
 export function SessionStateIcon({
 	kind,
 	label,
 	live = true,
-	"aria-describedby": describedBy,
-}: {
+	...trigger
+}: TooltipTriggerProps<HTMLSpanElement> &
+{
 	kind: SessionStateKind;
 	label?: string;
 	/** Upstream's `announce:false` mark is a plain `role=img`; a live one is a `role=status` region. */
 	live?: boolean;
-	/** Set by a wrapping Tooltip so the glyph is described by its tooltip. */
-	"aria-describedby"?: string;
 })
 {
-	const describedByProps =
-		describedBy === undefined
-			? {}
-			:
-				{
-					"aria-describedby": describedBy,
-				};
 	const ariaLabel = label ?? sessionStateKindLabels[kind];
 	if (kind === "idle")
 	{
 		return (
-			<span role="img" aria-label={ariaLabel} className={STATE_ICON_CLASS} {...describedByProps}>
+			<span role="img" aria-label={ariaLabel} className={STATE_ICON_CLASS} {...trigger}>
 				<span
 					aria-hidden="true"
 					className="block size-[6px] rounded-full border border-current text-ink-muted opacity-50"
@@ -163,7 +160,7 @@ export function SessionStateIcon({
 	}
 
 	return (
-		<span role={live ? "status" : "img"} aria-label={ariaLabel} className={STATE_ICON_CLASS} {...describedByProps}>
+		<span role={live ? "status" : "img"} aria-label={ariaLabel} className={STATE_ICON_CLASS} {...trigger}>
 			{kind === "error" ? <ErrorGlyph /> : <StatusPulse kind={kind} />}
 		</span>
 	);

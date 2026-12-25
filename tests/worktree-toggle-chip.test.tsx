@@ -192,6 +192,7 @@ describe("WorktreeToggleChip", () =>
 		[
 			false,
 			{
+				toggleParentIsChip: true,
 				label: "pointer-events-none text-muted-as-secondary",
 				name: "Worktree",
 				tooltip: "Work in an isolated copy of the repository",
@@ -201,6 +202,7 @@ describe("WorktreeToggleChip", () =>
 		[
 			true,
 			{
+				toggleParentIsChip: true,
 				label: "sr-only",
 				name: "Worktree",
 				tooltip: "Worktree Work in an isolated copy of the repository",
@@ -210,14 +212,14 @@ describe("WorktreeToggleChip", () =>
 	])("with the bar icon-only %s, labels and tooltips the switch as upstream does", (iconOnly, expected) =>
 	{
 		vi.useFakeTimers();
-		const {toggle} = renderChip(
+		const {container, toggle} = renderChip(
 			{
 				iconOnly,
 			},
 		);
 		const label = document.getElementById(toggle.getAttribute("aria-labelledby") ?? "");
 		fireEvent.pointerEnter(
-			toggle.parentElement!,
+			toggle,
 			{
 				pointerType: "mouse",
 			},
@@ -230,6 +232,7 @@ describe("WorktreeToggleChip", () =>
 
 		expect(
 			{
+				toggleParentIsChip: toggle.parentElement === container.firstElementChild,
 				label: label?.className,
 				name: label?.textContent,
 				tooltip: tooltip.textContent,

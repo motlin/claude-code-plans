@@ -145,27 +145,38 @@ describe("<Tooltip> box", () =>
 
 describe("<Tooltip> over a popup trigger", () =>
 {
-	it("stays closed on hover and focus while its trigger's popup is open", () =>
-	{
-		vi.useFakeTimers();
-		render(
-			<Tooltip content="Usage">
-				<button type="button" aria-expanded="true">
-					Ring
-				</button>
-			</Tooltip>,
-		);
-		const button = screen.getByRole("button");
-
-		fireEvent.pointerEnter(button);
-		fireEvent.focus(button);
-		act(() =>
+	it.each([false, true])(
+		"stays closed on hover and focus while its trigger's popup is open, triggerIsChild %s",
+		(triggerIsChild) =>
 		{
-			vi.advanceTimersByTime(300);
-		});
+			vi.useFakeTimers();
+			render(
+				<Tooltip content="Usage" triggerIsChild={triggerIsChild}>
+					<button type="button" aria-expanded="true">
+						Ring
+					</button>
+				</Tooltip>,
+			);
+			const button = screen.getByRole("button");
 
-		expect(screen.queryByRole("tooltip")).toBeNull();
-	});
+			fireEvent.pointerEnter(button);
+			fireEvent.focus(button);
+			act(() =>
+			{
+				vi.advanceTimersByTime(300);
+			});
+
+			expect(
+				{
+					tips: screen.queryAllByRole("tooltip").length,
+				},
+			).toStrictEqual(
+				{
+					tips: 0,
+				},
+			);
+		},
+	);
 
 	it("closes when its trigger's popup opens while it is showing", async () =>
 	{
@@ -615,6 +626,22 @@ describe("<Tooltip> anchor display", () =>
 	it("keeps inline-flex when the caller's display class is only under a variant", () =>
 	{
 		expect(anchorClasses("md:hidden")).toStrictEqual(["relative", "inline-flex", "md:hidden"]);
+	});
+
+	it("throws in dev when a triggerIsChild child drops the ref", () =>
+	{
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		function NoRef(props: {"aria-describedby"?: string})
+		{
+			return <span aria-describedby={props["aria-describedby"]}>x</span>;
+		}
+		expect(() =>
+			render(
+				<Tooltip triggerIsChild content="Tip">
+					<NoRef />
+				</Tooltip>,
+			),
+		).toThrow(new Error("Tooltip trigger child must forward its ref and trigger props"));
 	});
 });
 

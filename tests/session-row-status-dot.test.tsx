@@ -65,7 +65,7 @@ describe("SessionRowStatusDot glyph", () =>
 		["working", "Running"],
 	] as const)("shows a top tooltip on a %s row's glyph", (bucket, text) =>
 	{
-		render(<SessionRowStatusDot session={listItem(bucket)} />);
+		const {container} = render(<SessionRowStatusDot session={listItem(bucket)} />);
 		const glyph = screen.getByRole(
 			"status",
 			{
@@ -78,10 +78,12 @@ describe("SessionRowStatusDot glyph", () =>
 				button: screen.queryByRole("button"),
 				hover: hoverTooltip(glyph),
 				side: screen.getByRole("tooltip").className.includes("bottom-full"),
+				glyphParentIsSlot: glyph.parentElement === container,
 			},
 		).toStrictEqual(
 			{
 				button: null,
+				glyphParentIsSlot: true,
 				hover:
 				{
 					text,
