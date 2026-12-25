@@ -122,8 +122,7 @@ describe("Composer", () =>
 					"left-1",
 					"right-0",
 					"left-[32px]",
-					"right-[32px]",
-					"pointer-coarse:right-[53px]",
+					"right-[calc(32px+var(--send-beside,0px))]",
 					"overflow-hidden",
 					"pointer-events-none",
 					"text-entry-floored",
@@ -232,7 +231,7 @@ describe("Composer", () =>
 		).toStrictEqual(
 			{
 				card: ["gap-y-2"],
-				editorRow: ["pr-[32px]", "pl-[32px]", "pointer-coarse:pr-[53px]"],
+				editorRow: ["pr-[calc(32px+var(--send-beside,0px))]", "pl-[32px]"],
 				add: ["rounded-r6"],
 				send: ["gap-1.5", "rounded-[var(--upstream-radius)]"],
 				sendSlot: ["pl-2"],
@@ -352,17 +351,17 @@ describe("Composer", () =>
 				before:
 				{
 					send: true,
-					spacer: 0,
+					spacer: 1,
 				},
 				whitespace:
 				{
 					send: true,
-					spacer: 0,
+					spacer: 1,
 				},
 				after:
 				{
 					send: false,
-					spacer: 0,
+					spacer: 1,
 				},
 			},
 		);

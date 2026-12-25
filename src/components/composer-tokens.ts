@@ -9,9 +9,10 @@ export const COMPOSER_CARD_CLASS =
 
 /**
  * The editor row: the text clears the absolute 28px Add and Send by upstream's cluster gap (8px,
- * `pe-2` / `ps-2`), counting the editor's own 4px start pad.
+ * `pe-2` / `ps-2`), counting the editor's own 4px start pad. `--send-beside` is the extra width the send cell
+ * takes while a touch composer shows Send beside Stop.
  */
-export const COMPOSER_EDITOR_ROW_CLASS = "relative pr-[32px] pl-[32px]";
+export const COMPOSER_EDITOR_ROW_CLASS = "relative pr-[calc(32px+var(--send-beside,0px))] pl-[32px]";
 
 /**
  * Upstream's large composer row (`data-composer-size="lg"` on the home draft): the editor fills the card's width, its

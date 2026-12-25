@@ -519,7 +519,7 @@ describe("composer sizes", () =>
 		).toStrictEqual(
 			{
 				card: ["gap-y-2"],
-				editorRow: ["pr-[32px]", "pl-[32px]"],
+				editorRow: ["pr-[calc(32px+var(--send-beside,0px))]", "pl-[32px]"],
 				add: ["rounded-r6"],
 				chinTrigger: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]"],
 				envRow: ["gap-x-1", "gap-y-1.5", "[&_button]:rounded-r6"],

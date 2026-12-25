@@ -115,6 +115,11 @@ async function openMenu()
 	return screen.getByRole("menu");
 }
 
+function clickStop()
+{
+	fireEvent.click(screen.getByTestId("code-prompt-stop"));
+}
+
 function menuEntries(menu: HTMLElement)
 {
 	return [...menu.querySelectorAll('[role="menuitem"], [role="separator"]')]
@@ -124,42 +129,69 @@ function menuEntries(menu: HTMLElement)
 
 describe("Composer touch split Send while working", () =>
 {
-	it("shows the Send split group instead of Stop with a draft on a coarse pointer", () =>
+	it("keeps the same Stop button and puts the Send split group to its right with a draft on a coarse pointer", () =>
 	{
-		renderWorking(true);
+		const {textarea} = renderWorking(true);
+		const type = (value: string) =>
+			fireEvent.change(
+				textarea,
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+		type("");
+		const emptyStop = screen.getByTestId("code-prompt-stop");
+		const emptyBeside = screen.getByTestId("code-prompt-send-cell").dataset["sendBeside"];
+		type("A");
+		const stop = screen.getByTestId("code-prompt-stop");
 		const group = screen.getByRole(
 			"group",
 			{
 				name: "Send",
 			},
 		);
+		const send = screen.getByRole(
+			"button",
+			{
+				name: "Send",
+			},
+		);
+		const wrapper = group.parentElement;
 
+		expect(stop).toBe(emptyStop);
 		expect(
 			{
+				emptyBeside,
+				beside: screen.getByTestId("code-prompt-send-cell").dataset["sendBeside"],
+				room: textarea.parentElement?.className.split(" ").filter((name) => name.includes("data-send-beside")),
+				wrapper: wrapper?.className,
+				order: [...(wrapper?.children ?? [])].map((child) =>
+					child.contains(stop) ? "stop" : child === group ? "group" : "other",
+				),
 				cds: group.getAttribute("data-cds"),
 				buttons: [...group.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
-				keyshortcuts: screen
-					.getByRole(
-						"button",
-						{
-							name: "Send",
-						},
-					)
-					.getAttribute("aria-keyshortcuts"),
-				stop: screen.queryByRole(
-					"button",
-					{
-						name: "Stop",
-						hidden: true,
-					},
-				),
+				brand: send.classList.contains("bg-fill-brand"),
+				arrow: send.querySelector("svg")?.classList.contains("lucide-arrow-up"),
+				keyshortcuts: send.getAttribute("aria-keyshortcuts"),
 			},
 		).toStrictEqual(
 			{
+				emptyBeside: undefined,
+				beside: "split",
+				room: [
+					"has-[[data-send-beside=split]]:[--send-beside:65px]",
+					"has-[[data-send-beside=plain]]:[--send-beside:36px]",
+				],
+				wrapper: "flex items-center gap-xs",
+				order: ["stop", "group"],
 				cds: "SplitDropdownButton",
 				buttons: ["Send", "More send options"],
+				brand: true,
+				arrow: true,
 				keyshortcuts: "Enter",
-				stop: null,
 			},
 		);
 	});
@@ -189,12 +221,12 @@ describe("Composer touch split Send while working", () =>
 		);
 	});
 
-	it("lists Queue for later, a separator and Stop in the caret menu", async () =>
+	it("lists only Queue for later in the caret menu", async () =>
 	{
 		renderWorking(true);
 		const menu = await openMenu();
 
-		expect(menuEntries(menu)).toStrictEqual(["Queue for later", "---", "Stop"]);
+		expect(menuEntries(menu)).toStrictEqual(["Queue for later"]);
 	});
 
 	it("queues the draft from Queue for later and refocuses the cleared editor", async () =>
@@ -228,47 +260,10 @@ describe("Composer touch split Send while working", () =>
 		);
 	});
 
-	it("stops from the menu without clearing the draft, leaving focus on the body", async () =>
+	it("swaps the split to the plain Send face right after Stop, keeping the draft", async () =>
 	{
 		const {handlers, textarea} = renderWorking(true);
-		await openMenu();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Stop",
-				},
-			),
-		);
-		await flush();
-
-		expect(
-			{
-				stops: handlers.onStop.mock.calls.length,
-				draft: textarea.value,
-				focused: document.activeElement === document.body,
-			},
-		).toStrictEqual(
-			{
-				stops: 1,
-				draft: "Alice's note",
-				focused: true,
-			},
-		);
-	});
-
-	it("swaps the split to the plain Send face right after a menu Stop, keeping the draft", async () =>
-	{
-		const {handlers, textarea} = renderWorking(true);
-		await openMenu();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Stop",
-				},
-			),
-		);
+		clickStop();
 		await flush();
 
 		expect(
@@ -298,7 +293,7 @@ describe("Composer touch split Send while working", () =>
 		);
 	});
 
-	it("ignores a plain Send tap within 500ms of a menu Stop, then sends", async () =>
+	it("ignores a plain Send tap within 500ms of Stop, then sends", async () =>
 	{
 		vi.useFakeTimers(
 			{
@@ -307,15 +302,7 @@ describe("Composer touch split Send while working", () =>
 		);
 		vi.setSystemTime(10_000);
 		const {handlers} = renderWorking(true);
-		await openMenu();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Stop",
-				},
-			),
-		);
+		clickStop();
 		await flush();
 		fireEvent.click(
 			screen.getByRole(
@@ -352,15 +339,7 @@ describe("Composer touch split Send while working", () =>
 	it("brings the split back when the next turn hands over a new Stop", async () =>
 	{
 		const {view, element} = renderWorking(true);
-		await openMenu();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Stop",
-				},
-			),
-		);
+		clickStop();
 		await flush();
 		view.rerender(
 			element(
@@ -385,15 +364,7 @@ describe("Composer touch split Send while working", () =>
 	it("brings the split back after the turn ends and a new one starts with the same Stop", async () =>
 	{
 		const {view, element, handlers} = renderWorking(true);
-		await openMenu();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Stop",
-				},
-			),
-		);
+		clickStop();
 		await flush();
 		view.rerender(
 			<Composer
@@ -420,7 +391,7 @@ describe("Composer touch split Send while working", () =>
 		).toBe("SplitDropdownButton");
 	});
 
-	it("holds the primary while sending is disabled, keeping the menu usable", async () =>
+	it("sends nothing from the split while sending is disabled, keeping Stop usable", async () =>
 	{
 		const {handlers, view, textarea} = renderWorking(true);
 		view.rerender(
@@ -442,20 +413,11 @@ describe("Composer touch split Send while working", () =>
 		fireEvent.click(primary);
 		const menu = await openMenu();
 		const entries = menuEntries(menu);
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Stop",
-				},
-			),
-		);
+		clickStop();
 		await flush();
 
 		expect(
 			{
-				ariaDisabled: primary.getAttribute("aria-disabled"),
-				icon: primary.querySelector("svg")?.getAttribute("class")?.includes("opacity-40"),
 				sent: handlers.onSend.mock.calls,
 				entries,
 				stops: handlers.onStop.mock.calls.length,
@@ -463,22 +425,46 @@ describe("Composer touch split Send while working", () =>
 			},
 		).toStrictEqual(
 			{
-				ariaDisabled: "true",
-				icon: true,
 				sent: [],
-				entries: ["Queue for later", "---", "Stop"],
+				entries: ["Queue for later"],
 				stops: 1,
 				draft: "Alice's note",
 			},
 		);
 	});
 
-	it("offers only Stop when the session has no queue-for-later lane", async () =>
+	it("puts a plain Send beside Stop when the session has no queue-for-later lane", () =>
 	{
-		renderWorking(true, false);
-		const menu = await openMenu();
+		const {handlers} = renderWorking(true, false);
+		const send = screen.getByTestId("code-prompt-send");
+		const shown =
+		{
+			beside: screen.getByTestId("code-prompt-send-cell").dataset["sendBeside"],
+			group: screen.queryByRole(
+				"group",
+				{
+					name: "Send",
+				},
+			),
+			stop: screen.getByTestId("code-prompt-stop").getAttribute("aria-label"),
+			variant: send.dataset["cdsVariant"],
+		};
+		fireEvent.click(send);
 
-		expect(menuEntries(menu)).toStrictEqual(["Stop"]);
+		expect(
+			{
+				...shown,
+				sent: handlers.onSend.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				beside: "plain",
+				group: null,
+				stop: "Stop",
+				variant: "brand",
+				sent: [["Alice's note"]],
+			},
+		);
 	});
 
 	it("closes the menu with the split when the turn ends", async () =>
@@ -569,16 +555,16 @@ describe("Composer touch send-cell spacer", () =>
 			inert: spacer?.hasAttribute("inert") ?? null,
 			hidden: spacer?.getAttribute("aria-hidden") ?? null,
 			classes: spacer?.className ?? null,
-			cds: spacer?.firstElementChild?.getAttribute("data-cds") ?? null,
+			child: spacer?.firstElementChild?.outerHTML ?? null,
 			slot: spacer?.parentElement?.className ?? null,
 		};
 	}
-	const coarseSpacer =
+	const oneControlSpacer =
 	{
 		inert: true,
 		hidden: "true",
 		classes: "invisible col-start-1 row-start-1 flex",
-		cds: "SplitDropdownButton",
+		child: '<span class="size-7"></span>',
 		slot: "absolute right-0 bottom-0 grid min-h-7 items-center justify-items-end pl-2",
 	};
 	const DISABLED_SEND =
@@ -602,7 +588,7 @@ describe("Composer touch send-cell spacer", () =>
 		};
 	}
 
-	it("lays a disabled Send over the inert split spacer on an idle, empty coarse composer", () =>
+	it("lays a disabled Send over the one-control spacer on an idle, empty coarse composer", () =>
 	{
 		stubPointer(true);
 		const {container} = render(
@@ -625,26 +611,26 @@ describe("Composer touch send-cell spacer", () =>
 						name: "Send",
 					},
 				),
-				textarea: screen
+				coarseInsets: screen
 					.getByRole(
 						"textbox",
 						{
 							name: "Prompt",
 						},
 					)
-					.parentElement?.className.includes("pointer-coarse:pr-[53px]"),
+					.parentElement?.className.includes("pointer-coarse:pr-"),
 			},
 		).toStrictEqual(
 			{
-				spacer: coarseSpacer,
+				spacer: oneControlSpacer,
 				send: DISABLED_SEND,
 				group: null,
-				textarea: true,
+				coarseInsets: false,
 			},
 		);
 	});
 
-	it("keeps the split spacer under the visible Send on an idle coarse composer with a draft", () =>
+	it("keeps the one-control spacer under the visible Send on an idle coarse composer with a draft", () =>
 	{
 		stubPointer(true);
 		const {container} = render(
@@ -685,21 +671,21 @@ describe("Composer touch send-cell spacer", () =>
 			},
 		).toStrictEqual(
 			{
-				spacer: coarseSpacer,
+				spacer: oneControlSpacer,
 				sendTestId: "code-prompt-send",
 				face: "col-start-1 row-start-1 flex",
 			},
 		);
 	});
 
-	it("keeps the split spacer while working with a draft on a coarse pointer", () =>
+	it("keeps the one-control spacer while working with a draft on a coarse pointer", () =>
 	{
 		const {view} = renderWorking(true);
 
-		expect(spacerShape(view.container)).toStrictEqual(coarseSpacer);
+		expect(spacerShape(view.container)).toStrictEqual(oneControlSpacer);
 	});
 
-	it("shows a disabled Send and no spacer on an idle, empty fine-pointer composer", () =>
+	it("lays a disabled Send over the same spacer on an idle, empty fine-pointer composer", () =>
 	{
 		stubPointer(false);
 		const {container} = render(
@@ -715,12 +701,12 @@ describe("Composer touch send-cell spacer", () =>
 		expect(
 			{
 				send: sendState(),
-				spacer: container.querySelector("[data-send-spacer]"),
+				spacer: spacerShape(container),
 			},
 		).toStrictEqual(
 			{
 				send: DISABLED_SEND,
-				spacer: null,
+				spacer: oneControlSpacer,
 			},
 		);
 	});

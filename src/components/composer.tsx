@@ -207,7 +207,7 @@ import {handoffTarget, pickUpHandoff, useFaceFocusHandoff} from "../lib/face-foc
 import {showsWorkingPlaceholder, workingPlaceholders} from "../lib/working-placeholder";
 import {useBashHighlight} from "../hooks/use-bash-highlight";
 import {useIsOverflowing} from "../hooks/use-is-overflowing";
-import {type SplitItem, SplitDropdownButton} from "./ui/split-dropdown-button";
+import {SplitDropdownButton} from "./ui/split-dropdown-button";
 import {useFileDropTarget} from "./composer-drop-scrim";
 import {ChatFileDropContext} from "./chat-file-drop-context";
 import {ComposerSkillChip} from "./composer-skill-chip";
@@ -240,10 +240,10 @@ const LARGE_EDITOR_STYLE =
 };
 
 /** Overlays ghost text after the prompt, lined up with the textarea's text (and its coarse-pointer floor). */
-const GHOST_OVERLAY_CLASS = `pointer-events-none absolute inset-y-0 right-[32px] overflow-hidden py-1 pl-1 pointer-coarse:py-[3px] ${PROMPT_TEXT_CLASS} break-words whitespace-pre-wrap text-entry-floored`;
+const GHOST_OVERLAY_CLASS = `pointer-events-none absolute inset-y-0 right-[calc(32px+var(--send-beside,0px))] overflow-hidden py-1 pl-1 pointer-coarse:py-[3px] ${PROMPT_TEXT_CLASS} break-words whitespace-pre-wrap text-entry-floored`;
 
-/** Paints the whole prompt over a transparent textarea, so it also follows the coarse-pointer send gutter. */
-const PAINTED_OVERLAY_CLASS = `${GHOST_OVERLAY_CLASS} left-[32px] pointer-coarse:right-[53px]`;
+/** Paints the whole prompt over a transparent textarea. */
+const PAINTED_OVERLAY_CLASS = `${GHOST_OVERLAY_CLASS} left-[32px]`;
 
 /**
  * Upstream's composer placeholder (shared-9 `absolute inset-0 pointer-events-none overflow-hidden`): an overlay,
@@ -266,8 +266,7 @@ function largeOverlay(className: string, large: boolean): string
 {
 	if (!large) return className;
 	return className
-		.replace("inset-y-0 right-[32px]", "top-0 bottom-[30px] right-0")
-		.replace(" pointer-coarse:right-[53px]", "")
+		.replace("inset-y-0 right-[calc(32px+var(--send-beside,0px))]", "top-0 bottom-[30px] right-0")
 		.replace("left-[32px]", "left-1");
 }
 
@@ -687,14 +686,17 @@ const CHAT_STATUS = "Chat mode";
 /** Upstream's Badge `variant:"pro" size:"sm"` pill in the actions' trailing slot. */
 const BASH_PILL_CLASS =
 	"inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full px-2 align-middle font-sans text-caption font-medium bg-[var(--pro-tint)] text-[var(--text-pro)]";
-/** Sits just left of the send cell (28px, or the 49px touch split, after its 8px leading gap). */
-const BASH_PILL_SLOT_CLASS = "absolute bottom-0 right-[36px] pointer-coarse:right-[57px] flex min-h-7 items-center";
+/** Sits just left of the send cell (28px after its 8px leading gap, plus any Send beside Stop). */
+const BASH_PILL_SLOT_CLASS = "absolute bottom-0 right-[calc(36px+var(--send-beside,0px))] flex min-h-7 items-center";
 /** Upstream `ed`: the host card's ring while in bash mode (`inset-ring-pro` = `--cds-border-pro`). */
 const BASH_CARD_CLASS = "inset-ring-1 inset-ring-[var(--border-pro)]";
 /** Room for the pill beside the send cell, so the command never runs under it. */
-const BASH_ROW_PADDING_CLASS = "pr-[80px]! pointer-coarse:pr-[101px]!";
+const BASH_ROW_PADDING_CLASS = "pr-[calc(80px+var(--send-beside,0px))]!";
 /** The placeholder and painted overlays stop short of the pill too. */
-const BASH_OVERLAY_CLASS = "right-[80px]! pointer-coarse:right-[101px]!";
+const BASH_OVERLAY_CLASS = "right-[calc(80px+var(--send-beside,0px))]!";
+/** Room for the touch cell's Send beside Stop: the 8px gap plus the 57px split or the 28px plain Send. */
+const SEND_BESIDE_ROOM_CLASS =
+	"has-[[data-send-beside=split]]:[--send-beside:65px] has-[[data-send-beside=plain]]:[--send-beside:36px]";
 
 const SEND_FACE_CLASS = "col-start-1 row-start-1 flex cursor-default items-center justify-end";
 /** Upstream's incoming send-cell face (`Kd`): fades in after the outgoing one has started to leave. */
@@ -708,24 +710,11 @@ type SendFace = "stop" | "nested" | "send";
 
 /** Upstream's `od`: a plain Send tap this soon after a Stop click is the same finger landing twice. */
 const STOP_TAP_GUARD_MS = 500;
-const noop = () => undefined;
 /** Upstream's face `onMouseDown` (`Sl`): a mouse press on Send or Stop leaves focus in the editor. */
 const keepEditorFocus = (event: ReactMouseEvent) =>
 {
 	event.preventDefault();
 };
-/* The coarse spacer's inert split never opens, but its menu holds the working items so it measures the same. */
-const SPACER_SPLIT_ITEMS: SplitItem[] = [
-	{
-		label: "Queue for later",
-		onSelect: noop,
-	},
-	{
-		label: "Stop",
-		separatorBefore: true,
-		onSelect: noop,
-	},
-];
 
 /** Which lane a touch split submit goes to: Send (a steer while working) or the menu's Queue for later. */
 type TouchSubmitLane = "send" | "later";
@@ -876,7 +865,8 @@ function SendCrossfade({
  * The card's trailing Send / Stop button. Memoized on stable props, so a keystroke re-renders it only when
  * `hasContent` or `canSend` flips. An empty idle composer keeps a grey, disabled Send, as upstream's
  * `code-prompt-send-cell` does when it has no voice button to put there.
- * While the session works, Stop holds the cell until there is a draft, then cross-fades to Send.
+ * While the session works, Stop holds the cell until there is a draft, then cross-fades to Send. On a coarse pointer
+ * Stop stays, and Send appears to its right.
  */
 const SendSlot = memo(function SendSlot({
 	isStreaming,
@@ -916,7 +906,7 @@ const SendSlot = memo(function SendSlot({
 	sendAndStay: boolean;
 	/** The working Send tooltip's "Queue for later" row, when ⌘⏎ queues. */
 	queueForLater: boolean;
-	/** The coarse-pointer split's primary Send and its "Queue for later" item. */
+	/** The touch split's primary Send and its "Queue for later" item. */
 	onTouchSubmit: (lane: TouchSubmitLane) => void;
 	/** The prompt editor, which takes focus back when the split's menu closes or a face hands off. */
 	editorRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -1024,56 +1014,51 @@ const SendSlot = memo(function SendSlot({
 			</div>
 		</Tooltip>
 	);
-	const stop = () =>
-	{
-		if (Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS) return;
-		stopClickAtRef.current = Date.now();
-		stopAskedAtRef.current = Date.now();
-		onStop?.();
-	};
-	const cancel = () =>
-	{
-		stopAskedAtRef.current = Date.now();
-		onCancel?.();
-	};
-	/* Upstream leaves focus on the body after a menu Stop, so the soft keyboard stays down; other closes refocus the editor. */
-	const stopFromMenuRef = useRef(false);
 	/*
-	 * Upstream drops `showStop` the moment the menu's Stop is tapped, so the split gives way to the plain Send
-	 * face with the draft kept. Locally the turn stays working until the pane goes idle, so latch the Stop this
-	 * split handed out; a new Stop (the next turn) or none (the turn ended) clears it.
+	 * Upstream drops `showStop` the moment Stop is tapped, so with a draft the cell gives way to the plain Send
+	 * face with the draft kept. Locally the turn stays working until the pane goes idle, so latch the Stop that
+	 * was clicked; a new Stop (the next turn) or none (the turn ended) clears it.
 	 */
 	const [stopAskedOf, setStopAskedOf] = useState<
 	{
 		stop: () => void;
 	} | null>(null);
 	if (stopAskedOf !== null && stopAskedOf.stop !== onStop) setStopAskedOf(null);
-	const menuStop = () =>
+	const stop = () =>
 	{
-		stopFromMenuRef.current = true;
-		if (onStop !== undefined)
+		if (Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS) return;
+		stopClickAtRef.current = Date.now();
+		stopAskedAtRef.current = Date.now();
+		if (onStop === undefined) return;
+		if (hasContent)
 			setStopAskedOf(
 				{
 					stop: onStop,
 				},
 			);
-		stop();
+		onStop();
 	};
-	const splitFinalFocus = useCallback(() =>
+	const cancel = () =>
 	{
-		if (!stopFromMenuRef.current) return editorRef.current;
-		stopFromMenuRef.current = false;
-		return false;
-	}, [editorRef]);
-	/*
-	 * Upstream's touch split (`ue = showStop && !R && isCoarsePointer`): working with a draft on a coarse
-	 * pointer, the cell is a ghost split whose primary steers and whose menu queues or stops.
-	 */
-	const touchSplit = coarse && !isStreaming && onStop !== undefined && hasContent && stopAskedOf === null;
-	/* Upstream's `Te`: the own Stop face holds the cell (working with no draft, or a streamed turn). */
-	const stopShown = !touchSplit && nested === undefined && working && (isStreaming || !hasContent);
-	const splitItems: SplitItem[] = queueForLater
-		? [
+		stopAskedAtRef.current = Date.now();
+		onCancel?.();
+	};
+	/* Upstream's `B`: working with a draft on a coarse pointer, Send sits beside Stop instead of replacing it. */
+	const beside = coarse && !isStreaming && onStop !== undefined && hasContent && stopAskedOf === null;
+	/* Upstream's `U`: the own Stop face holds the cell (working with no draft, a streamed turn, or beside Send). */
+	const stopShown = nested === undefined && working && (isStreaming || !hasContent || beside);
+	const besideSend = queueForLater ? (
+		<SplitDropdownButton
+			variant="brand"
+			size="touch"
+			icon={<Icon name="ArrowUp" size="sm" />}
+			aria-label="Send"
+			aria-keyshortcuts="Enter"
+			tooltip
+			menuLabel="More send options"
+			side="top"
+			align="end"
+			items={[
 				{
 					label: "Queue for later",
 					onSelect: () =>
@@ -1081,172 +1066,124 @@ const SendSlot = memo(function SendSlot({
 						onTouchSubmit("later");
 					},
 				},
-				{
-					label: "Stop",
-					separatorBefore: true,
-					onSelect: menuStop,
-				},
-			]
-		: [
-				{
-					label: "Stop",
-					onSelect: menuStop,
-				},
-			];
-	const face = touchSplit ? (
-		<SplitDropdownButton
-			variant="ghost"
-			size="touch"
-			icon={
-				<Icon
-					name="ArrowUp"
-					size="auto"
-					{...(canSend
-						? {}
-						:
-							{
-								className: "opacity-40",
-							})}
-				/>
-			}
-			aria-label="Send"
-			aria-keyshortcuts="Enter"
-			menuLabel="More send options"
-			side="top"
-			align="end"
-			items={splitItems}
-			finalFocus={splitFinalFocus}
-			{...(canSend
-				? {}
-				:
-					{
-						"aria-disabled": true,
-					})}
+			]}
+			finalFocus={editorRef}
 			onPrimaryClick={() =>
 			{
-				if (canSend) onTouchSubmit("send");
+				onTouchSubmit("send");
 			}}
-		/>
-	) : working || nestedStop !== undefined ? (
-		<SendCrossfade
-			face={nested === undefined ? (stopShown ? "stop" : "send") : "nested"}
-			nested={
-				nestedStop !== undefined && (
-					<Tooltip content={nestedStop.label}>
-						<div className="flex">
-							<button
-								type="button"
-								aria-label={nestedStop.stopping ? nestedStop.stoppingLabel : nestedStop.label}
-								data-testid="code-prompt-stop-nested"
-								onMouseDown={keepEditorFocus}
-								onClick={() =>
-								{
-									if (nestedStop.stopping || Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS)
-										return;
-									nestedStop.onStop();
-								}}
-								className={`relative ${ICON_BUTTON_CLASS}`}
-								{...(nestedStop.stopping
-									?
-										{
-											"aria-busy": "true",
-											"aria-disabled": "true",
-										}
-									: {})}
-							>
-								<span className={nestedStop.stopping ? "opacity-0" : undefined}>
-									<Icon name="StopFilled" />
-								</span>
-								{nestedStop.stopping && (
-									<span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-										<Spinner size="sm" tone="current" />
-									</span>
-								)}
-							</button>
-						</div>
-					</Tooltip>
-				)
-			}
-			stop={
-				<Tooltip
-					content="Stop"
-					{...(isStreaming
-						? {}
-						:
-							{
-								shortcut: "escape",
-							})}
-				>
-					<div className="flex">
-						<SendFaceHandoff
-							key="own"
-							usable={stopShown}
-							stays={stopStays}
-							editorRef={editorRef}
-							editorDisabled={editorDisabled}
-						>
-							<button
-								type="button"
-								aria-label="Stop"
-								aria-keyshortcuts={isStreaming ? undefined : "Escape"}
-								data-testid="code-prompt-stop"
-								onMouseDown={keepEditorFocus}
-								onClick={isStreaming ? cancel : stop}
-								className={ICON_BUTTON_CLASS}
-							>
-								<Icon name="StopFilled" />
-							</button>
-						</SendFaceHandoff>
-					</div>
-				</Tooltip>
-			}
-			send={send}
 		/>
 	) : (
 		send
 	);
+	const face =
+		working || nestedStop !== undefined ? (
+			<SendCrossfade
+				face={nested === undefined ? (stopShown ? "stop" : "send") : "nested"}
+				nested={
+					nestedStop !== undefined && (
+						<Tooltip content={nestedStop.label}>
+							<div className="flex">
+								<button
+									type="button"
+									aria-label={nestedStop.stopping ? nestedStop.stoppingLabel : nestedStop.label}
+									data-testid="code-prompt-stop-nested"
+									onMouseDown={keepEditorFocus}
+									onClick={() =>
+									{
+										if (
+											nestedStop.stopping ||
+											Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS
+										)
+											return;
+										nestedStop.onStop();
+									}}
+									className={`relative ${ICON_BUTTON_CLASS}`}
+									{...(nestedStop.stopping
+										?
+											{
+												"aria-busy": "true",
+												"aria-disabled": "true",
+											}
+										: {})}
+								>
+									<span className={nestedStop.stopping ? "opacity-0" : undefined}>
+										<Icon name="StopFilled" />
+									</span>
+									{nestedStop.stopping && (
+										<span aria-hidden="true" className="absolute inset-0 grid place-items-center">
+											<Spinner size="sm" tone="current" />
+										</span>
+									)}
+								</button>
+							</div>
+						</Tooltip>
+					)
+				}
+				stop={
+					<Tooltip
+						content="Stop"
+						{...(isStreaming
+							? {}
+							:
+								{
+									shortcut: "escape",
+								})}
+					>
+						<div className="flex">
+							<SendFaceHandoff
+								key="own"
+								usable={stopShown}
+								stays={stopStays}
+								editorRef={editorRef}
+								editorDisabled={editorDisabled}
+							>
+								<button
+									type="button"
+									aria-label="Stop"
+									aria-keyshortcuts={isStreaming ? undefined : "Escape"}
+									data-testid="code-prompt-stop"
+									onMouseDown={keepEditorFocus}
+									onClick={isStreaming ? cancel : stop}
+									className={ICON_BUTTON_CLASS}
+								>
+									<Icon name="StopFilled" />
+								</button>
+							</SendFaceHandoff>
+						</div>
+					</Tooltip>
+				}
+				send={send}
+			/>
+		) : (
+			send
+		);
 	const hint = deliveryHint && (
 		<span id={hintId} className="sr-only">
 			{deliveryHint}
 		</span>
 	);
-	/*
-	 * Upstream's coarse send cell (`ku`/`Au`): an invisible, inert copy of the split always reserves its width,
-	 * and the visible face overlays it end-aligned, so the box never reflows when the split appears.
-	 */
-	if (coarse)
-	{
-		return (
-			<div
-				ref={cellRef}
-				data-testid="code-prompt-send-cell"
-				className="absolute right-0 bottom-0 grid min-h-7 items-center justify-items-end pl-2"
-			>
-				<div data-send-spacer aria-hidden="true" inert className="invisible col-start-1 row-start-1 flex">
-					<SplitDropdownButton
-						variant="ghost"
-						size="touch"
-						icon={<Icon name="ArrowUp" size="auto" />}
-						aria-label="Send"
-						menuLabel="More send options"
-						items={SPACER_SPLIT_ITEMS}
-						onPrimaryClick={noop}
-					/>
-				</div>
-				<div data-send-face-slot className="col-start-1 row-start-1 flex">
-					{face}
-				</div>
-				{hint}
-			</div>
-		);
-	}
+	/* Upstream's send cell: an inert spacer one control wide, with the visible face laid over it, end-aligned. */
 	return (
 		<div
 			ref={cellRef}
 			data-testid="code-prompt-send-cell"
-			className="absolute right-0 bottom-0 flex min-h-7 items-center pl-2"
+			data-send-beside={beside ? (queueForLater ? "split" : "plain") : undefined}
+			className="absolute right-0 bottom-0 grid min-h-7 items-center justify-items-end pl-2"
 		>
-			{face}
+			<div data-send-spacer aria-hidden="true" inert className="invisible col-start-1 row-start-1 flex">
+				<span className="size-7" />
+			</div>
+			<div data-send-face-slot className="col-start-1 row-start-1 flex">
+				{coarse ? (
+					<div className="flex items-center gap-xs">
+						{face}
+						{beside && besideSend}
+					</div>
+				) : (
+					face
+				)}
+			</div>
 			{hint}
 		</div>
 	);
@@ -4061,7 +3998,7 @@ export function Composer({
 					className={
 						large
 							? COMPOSER_EDITOR_ROW_LG_CLASS
-							: `${COMPOSER_EDITOR_ROW_CLASS} ${bashMode ? BASH_ROW_PADDING_CLASS : "pointer-coarse:pr-[53px]"}`
+							: `${COMPOSER_EDITOR_ROW_CLASS} ${SEND_BESIDE_ROOM_CLASS}${bashMode ? ` ${BASH_ROW_PADDING_CLASS}` : ""}`
 					}
 				>
 					<div data-composer-add="" className="absolute left-0 bottom-0 flex min-h-7 items-center">
@@ -4238,7 +4175,7 @@ export function Composer({
 						</div>
 					)}
 					{slashOpen && query === "" && (
-						<div aria-hidden="true" className={largeOverlay(`${GHOST_OVERLAY_CLASS} left-[32px]`, large)}>
+						<div aria-hidden="true" className={largeOverlay(PAINTED_OVERLAY_CLASS, large)}>
 							<span className="invisible">{prompt}</span>
 							<span
 								data-testid="slash-filter-placeholder"

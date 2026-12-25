@@ -606,7 +606,7 @@ describe("Composer bash mode with a live pane", () =>
 		);
 	});
 
-	it("reduces the touch Send menu to Stop in bash mode", async () =>
+	it("puts a plain primary Send beside Stop on touch in bash mode", () =>
 	{
 		const {textarea} = renderComposer(
 			{
@@ -625,20 +625,27 @@ describe("Composer bash mode with a live pane", () =>
 				},
 			},
 		);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "More send options",
-				},
-			),
-		);
-		await flush();
-		const entries = [...screen.getByRole("menu").querySelectorAll('[role="menuitem"], [role="separator"]')]
-			.filter((node) => node.closest("[data-cds-sheet-control]") === null)
-			.map((node) => (node.getAttribute("role") === "separator" ? "---" : node.textContent));
 
-		expect(entries).toStrictEqual(["Stop"]);
+		expect(
+			{
+				beside: screen.getByTestId("code-prompt-send-cell").dataset["sendBeside"],
+				stop: screen.getByTestId("code-prompt-stop").getAttribute("aria-label"),
+				send: screen.getByTestId("code-prompt-send").dataset["cdsVariant"],
+				caret: screen.queryByRole(
+					"button",
+					{
+						name: "More send options",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				beside: "plain",
+				stop: "Stop",
+				send: "primary",
+				caret: null,
+			},
+		);
 	});
 
 	it("opens @ file mentions in bash mode and inserts upstream's mention chip, but never the / menu", async () =>
