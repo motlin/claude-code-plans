@@ -807,30 +807,24 @@ function LazyDiffFile({
 			/>
 		);
 	}
+	// Upstream `Pd`: a file waiting on its patch, or whose fetch failed, keeps a live header and draws no body.
 	return (
-		<div>
-			<DiffFileHeader
-				path={file.path}
-				prevPath={file.oldPath}
-				additions={file.additions}
-				deletions={file.deletions}
-				collapsed={collapsed}
-				onToggle={() =>
-				{
-					onCollapsedChange(!collapsed);
-				}}
-				onOpenFile={onOpenFile}
-				menu={headerMenu}
-				showMenuButton={menuButton}
-				mark={mark}
-				{...fileFacts(file, null)}
-			/>
-			{!collapsed && (
-				<p className="px-3 py-2 text-footnote text-ink-muted">
-					{query.isError ? "Couldn't load this file's diff." : "Loading diff…"}
-				</p>
-			)}
-		</div>
+		<DiffFileHeader
+			path={file.path}
+			prevPath={file.oldPath}
+			additions={file.additions}
+			deletions={file.deletions}
+			collapsed={collapsed}
+			onToggle={() =>
+			{
+				onCollapsedChange(!collapsed);
+			}}
+			onOpenFile={onOpenFile}
+			menu={headerMenu}
+			showMenuButton={menuButton}
+			mark={mark}
+			{...fileFacts(file, null)}
+		/>
 	);
 }
 

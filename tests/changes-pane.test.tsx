@@ -3216,6 +3216,72 @@ index 1111111..2222222 100644
 		);
 	});
 
+	it.each([
+		{
+			status: "pending",
+			fetchPatch: async () => new Promise<never>(() => {}),
+		},
+		{
+			status: "error",
+			fetchPatch: async () => Promise.reject(new Error("Fake patch failure")),
+		},
+	])("draws only a live header for a lazy file whose patch is $status", async ({status, fetchPatch}) =>
+	{
+		vi.stubGlobal("fetch", fetchPatch);
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						retry: false,
+					},
+				},
+			},
+		);
+		render(
+			<QueryClientProvider client={queryClient}>
+				{element(
+					{
+						fetchContext:
+						{
+							sessionId: SESSION,
+							scope: "branch",
+						},
+					},
+					[
+						{
+							...A,
+							patch: null,
+						},
+					],
+				)}
+			</QueryClientProvider>,
+		);
+		const {queryKey} = sessionDiffFileQueryOptions(SESSION, "branch", "src/a.ts");
+		await waitFor(() =>
+		{
+			expect(queryClient.getQueryState(queryKey)?.status).toBe(status);
+		});
+
+		const toggle = headerButton("src/a.ts");
+		expect(
+			{
+				expanded: toggle.getAttribute("aria-expanded"),
+				disabled: toggle.hasAttribute("disabled"),
+				loadingText: screen.queryByText("Loading diff…"),
+				errorText: screen.queryByText("Couldn't load this file's diff."),
+			},
+		).toStrictEqual(
+			{
+				expanded: "true",
+				disabled: false,
+				loadingText: null,
+				errorText: null,
+			},
+		);
+	});
+
 	it("expands a collapsed file when Show whole file is chosen, and forgets every toggle on a new scope", async () =>
 	{
 		const load = loader();
