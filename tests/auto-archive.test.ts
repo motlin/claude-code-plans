@@ -4,11 +4,15 @@ import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import
 {
+	autoArchiveHold,
+	collectKeepSources,
 	createAutoArchiveRunner,
 	createKeepRegistry,
 	DAY_MS,
 	sweepInactiveSessions,
+	type AutoArchiveHold,
 	type AutoArchiveRunnerDeps,
+	type KeepFacts,
 } from "../src/lib/auto-archive";
 import {AutoArchiveDaysSchema, autoArchiveDayOptions} from "../src/lib/auto-archive-options";
 import
@@ -477,6 +481,230 @@ describe("sweepInactiveSessions", () =>
 	});
 });
 
+describe("autoArchiveHold", () =>
+{
+	const NO_FACTS: KeepFacts =
+	{
+		pinnedIds: new Set(),
+		openIds: new Set(),
+		states: new Map(),
+		hookEntries: [],
+		paneIds: new Set(),
+	};
+	const ids = new Set(["due"]);
+	const state = (value: "idle" | "working" | "waiting") => new Map([["due", value]]);
+	const task = (id: string, status: string) => (
+	{
+		id,
+		type: "shell",
+		status,
+		description: `Task ${id}`,
+	});
+	const hookEntry = (tasks: ReturnType<typeof task>[], cronIds: string[]) => (
+	{
+		sessionId: "due",
+		backgroundTasks: tasks,
+		sessionCrons:
+		{
+			crons: cronIds.map((id) => (
+			{
+				id,
+				schedule: "0 9 * * *",
+				recurring: true,
+				prompt: `Prompt ${id}`,
+			})),
+			reportedAt: 1_000,
+		},
+	});
+	const twoTasks = hookEntry([task("task-1", "running"), task("task-2", "running"), task("task-3", "completed")], []);
+
+	it.each<[string, Partial<KeepFacts>, AutoArchiveHold | undefined]>([
+		["nothing keeps it", {}, undefined],
+		[
+			"pinned",
+			{
+				pinnedIds: ids,
+			},
+			{
+				reason: "pinned",
+			},
+		],
+		[
+			"pinned and open with background tasks",
+			{
+				pinnedIds: ids,
+				openIds: ids,
+				hookEntries: [twoTasks],
+			},
+			{
+				reason: "pinned",
+			},
+		],
+		[
+			"open only",
+			{
+				openIds: ids,
+			},
+			{
+				reason: "on_screen",
+			},
+		],
+		[
+			"waiting in a live pane",
+			{
+				states: state("waiting"),
+				paneIds: ids,
+			},
+			{
+				reason: "awaiting_input",
+			},
+		],
+		[
+			"waiting and open",
+			{
+				states: state("waiting"),
+				openIds: ids,
+			},
+			{
+				reason: "on_screen",
+			},
+		],
+		[
+			"working and pinned",
+			{
+				states: state("working"),
+				pinnedIds: ids,
+			},
+			{
+				reason: "running",
+			},
+		],
+		[
+			"two running background tasks and an open tab",
+			{
+				states: state("idle"),
+				openIds: ids,
+				hookEntries: [twoTasks],
+			},
+			{
+				reason: "losable_work",
+				detail: "background_task",
+				count: 2,
+			},
+		],
+		[
+			"a scheduled loop in a live pane",
+			{
+				states: state("idle"),
+				hookEntries: [hookEntry([], ["cron-1"])],
+				paneIds: ids,
+			},
+			{
+				reason: "losable_work",
+				detail: "loop",
+			},
+		],
+		[
+			"live pane only",
+			{
+				paneIds: ids,
+			},
+			{
+				reason: "losable_work",
+				detail: "live_pane",
+			},
+		],
+		[
+			"idle live process outside any known pane",
+			{
+				states: state("idle"),
+			},
+			{
+				reason: "losable_work",
+				detail: "live_pane",
+			},
+		],
+	])("names why a due session is kept: %s", (_name, facts, expected) =>
+	{
+		seed(
+			{
+				due: 30,
+			},
+		);
+
+		expect(
+			autoArchiveHold(
+				db.index,
+				"due",
+				{
+					now: NOW,
+					days: 7,
+					keep: collectKeepSources(
+						{
+							...NO_FACTS,
+							...facts,
+						},
+					),
+					fileMtimeMs: () => null,
+				},
+			),
+		).toStrictEqual(expected);
+	});
+
+	it("holds only the asked-for session, and only while it is due", () =>
+	{
+		seed(
+			{
+				due: 30,
+				fresh: 1,
+				archived: 30,
+				touched: 30,
+			},
+		);
+		setSessionArchived(db.index, "archived", true, NOW);
+		const keep = collectKeepSources(
+			{
+				...NO_FACTS,
+				pinnedIds: new Set(["due", "fresh", "archived", "touched", "unindexed"]),
+			},
+		);
+		const hold = (sessionId: string, days = 7) =>
+			autoArchiveHold(
+				db.index,
+				sessionId,
+				{
+					now: NOW,
+					days,
+					keep,
+					fileMtimeMs: (path) => (path === "/fixtures/touched.jsonl" ? NOW : null),
+				},
+			);
+
+		expect(
+			{
+				due: hold("due"),
+				never: hold("due", 0),
+				fresh: hold("fresh"),
+				archived: hold("archived"),
+				touched: hold("touched"),
+				unindexed: hold("unindexed"),
+			},
+		).toStrictEqual(
+			{
+				due:
+				{
+					reason: "pinned",
+				},
+				never: undefined,
+				fresh: undefined,
+				archived: undefined,
+				touched: undefined,
+				unindexed: undefined,
+			},
+		);
+	});
+});
+
 describe("createAutoArchiveRunner", () =>
 {
 	function deps(overrides: Partial<AutoArchiveRunnerDeps>): AutoArchiveRunnerDeps &
@@ -687,18 +915,26 @@ describe("createKeepRegistry", () =>
 		registry.report(report("browser-a", "tab-1", ["pin-a"], ["open-1"]));
 		registry.report(report("browser-a", "tab-2", ["pin-a"], ["open-2"]));
 		registry.report(report("browser-b", "tab-1", ["pin-b"], []));
-		const fresh = registry.keptIds();
+		const fresh = registry.kept();
 		now += 1_001;
 
 		expect(
 			{
 				fresh,
-				later: registry.keptIds(),
+				later: registry.kept(),
 			},
 		).toStrictEqual(
 			{
-				fresh: new Set(["pin-a", "open-1", "open-2", "pin-b"]),
-				later: new Set(["pin-a", "pin-b"]),
+				fresh:
+				{
+					pinnedIds: new Set(["pin-a", "pin-b"]),
+					openIds: new Set(["open-1", "open-2"]),
+				},
+				later:
+				{
+					pinnedIds: new Set(["pin-a", "pin-b"]),
+					openIds: new Set(),
+				},
 			},
 		);
 	});
@@ -714,7 +950,12 @@ describe("createKeepRegistry", () =>
 		registry.report(report("browser-a", "tab-1", ["pin-a", "pin-b"], ["open-a"]));
 		registry.report(report("browser-a", "tab-1", ["pin-b"], []));
 
-		expect(registry.keptIds()).toStrictEqual(new Set(["pin-b"]));
+		expect(registry.kept()).toStrictEqual(
+			{
+				pinnedIds: new Set(["pin-b"]),
+				openIds: new Set(),
+			},
+		);
 	});
 
 	it("persists the reports, so pins and still-leased open sessions survive a restart", () =>
@@ -742,14 +983,14 @@ describe("createKeepRegistry", () =>
 				load: () => saved,
 			},
 		);
-		const withinLease = reloaded.keptIds();
+		const withinLease = reloaded.kept();
 		now = NOW + 3_001;
 
 		expect(
 			{
 				saved,
 				withinLease,
-				afterLease: reloaded.keptIds(),
+				afterLease: reloaded.kept(),
 			},
 		).toStrictEqual(
 			{
@@ -768,8 +1009,16 @@ describe("createKeepRegistry", () =>
 						},
 					},
 				},
-				withinLease: new Set(["pin-a", "open-a"]),
-				afterLease: new Set(["pin-a"]),
+				withinLease:
+				{
+					pinnedIds: new Set(["pin-a"]),
+					openIds: new Set(["open-a"]),
+				},
+				afterLease:
+				{
+					pinnedIds: new Set(["pin-a"]),
+					openIds: new Set(),
+				},
 			},
 		);
 	});
@@ -788,6 +1037,11 @@ describe("createKeepRegistry", () =>
 			},
 		);
 
-		expect(registry.keptIds()).toStrictEqual(new Set());
+		expect(registry.kept()).toStrictEqual(
+			{
+				pinnedIds: new Set(),
+				openIds: new Set(),
+			},
+		);
 	});
 });

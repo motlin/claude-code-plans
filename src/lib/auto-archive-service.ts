@@ -2,13 +2,14 @@ import {readFileSync, renameSync, statSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {getActiveSessionEntries} from "./active-session-store";
 import {scanActiveSessions} from "./active-sessions";
-import {createAutoArchiveRunner, createKeepRegistry, type KeepReport} from "./auto-archive";
+import {collectKeepSources, createAutoArchiveRunner, createKeepRegistry, type KeepReport} from "./auto-archive";
 import {readAutoArchiveInactiveDays} from "./config";
 import {getDb} from "./db";
 import {getCacheDir} from "./db/connection";
 import {hmrPersist} from "./hmr-persist";
 import {applySessionArchiveAction} from "./session-archive";
 import {getRegistrySessionStates} from "./session-registry-store";
+import {resolveMainState, type SessionSummaryState} from "./session-state";
 import {getSessionTerminalHosts} from "./session-terminal-hosts";
 import {broadcastTyped} from "./sse-broadcast";
 
@@ -63,14 +64,33 @@ export function reportKeptSessions(report: KeepReport): void
 }
 
 /** Every session the sweeper must leave alone: anything live, waiting, in a terminal pane, pinned or open. */
-async function collectKeepIds(): Promise<ReadonlySet<string>>
+async function collectKeep(): Promise<ReturnType<typeof collectKeepSources>>
 {
-	const kept = new Set<string>(keepRegistry.keptIds());
-	for (const session of await scanActiveSessions()) kept.add(session.sessionId);
-	for (const entry of getActiveSessionEntries()) kept.add(entry.sessionId);
-	for (const live of getRegistrySessionStates()) kept.add(live.sessionId);
-	for (const sessionId of getSessionTerminalHosts().keys()) kept.add(sessionId);
-	return kept;
+	const scanned = await scanActiveSessions();
+	const hookEntries = getActiveSessionEntries();
+	const hooks = new Map(hookEntries.map((entry) => [entry.sessionId, entry]));
+	const registry = new Map(getRegistrySessionStates().map((live) => [live.sessionId, live]));
+	const states = new Map<string, SessionSummaryState>();
+	for (const sessionId of [...hooks.keys(), ...registry.keys()])
+	{
+		const main = resolveMainState(
+			{
+				hook: hooks.get(sessionId) ?? null,
+				registry: registry.get(sessionId) ?? null,
+			},
+		);
+		states.set(sessionId, main.state);
+	}
+	// The scan also knows open approvals, but it skips sessions whose project directory it can't find.
+	for (const session of scanned) states.set(session.sessionId, session.state);
+	return collectKeepSources(
+		{
+			...keepRegistry.kept(),
+			states,
+			hookEntries,
+			paneIds: new Set(getSessionTerminalHosts().keys()),
+		},
+	);
 }
 
 function fileMtimeMs(filePath: string): number | null
@@ -94,7 +114,7 @@ function getRunner(): ReturnType<typeof createAutoArchiveRunner>
 			db: getDb().index,
 			now: Date.now,
 			readDays: () => readAutoArchiveInactiveDays(),
-			collectKeepIds,
+			collectKeepIds: async () => new Set((await collectKeep()).keys()),
 			fileMtimeMs,
 			archive: (sessionId) =>
 			{
