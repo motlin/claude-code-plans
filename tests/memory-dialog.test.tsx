@@ -34,6 +34,7 @@ let files: Map<
 	{
 		content: string;
 		writable: boolean;
+		etag?: string;
 	}
 >;
 let puts:
@@ -131,8 +132,8 @@ beforeEach(() =>
 			return Promise.resolve(
 				Response.json(
 					{
-						...file,
 						etag: ETAG,
+						...file,
 					},
 				),
 			);
@@ -195,6 +196,7 @@ function renderDialog(
 	);
 	return {
 		onClose,
+		queryClient,
 	};
 }
 
@@ -547,9 +549,9 @@ describe("MemoryDialog editor", () =>
 		);
 	});
 
-	it("shows the conflict banner after a failed save and guards leaving the file", async () =>
+	it("shows the conflict banner after a failed save, whose Discard takes the newer file, and guards leaving the file", async () =>
 	{
-		putReplies.push(() =>
+		const conflict = () =>
 			Response.json(
 				{
 					reason: "conflict",
@@ -558,10 +560,31 @@ describe("MemoryDialog editor", () =>
 				{
 					status: 409,
 				},
+			);
+		putReplies.push(conflict, conflict);
+		const {queryClient} = renderDialog();
+		const view = await editorView();
+		await typeAndAutosave(view, "more\n");
+		files.set(
+			USER_FILE,
+			{
+				content: "# Theirs\n",
+				writable: true,
+				etag: '"9"',
+			},
+		);
+		await act(async () => queryClient.invalidateQueries());
+		await flush();
+		const kept = view.state.sliceDoc();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Discard",
+				},
 			),
 		);
-		renderDialog();
-		const view = await editorView();
+		const discarded = view.state.sliceDoc();
 		await typeAndAutosave(view, "more\n");
 		const alert = document.querySelector<HTMLElement>("[data-save-error]");
 		const banner =
@@ -604,11 +627,28 @@ describe("MemoryDialog editor", () =>
 		});
 		expect(
 			{
+				kept,
+				discarded,
+				puts,
 				banner,
 				guarded,
 			},
 		).toStrictEqual(
 			{
+				kept: "# User\nmore\n",
+				discarded: "# Theirs\n",
+				puts: [
+					{
+						path: USER_FILE,
+						ifMatch: ETAG,
+						body: "# User\nmore\n",
+					},
+					{
+						path: USER_FILE,
+						ifMatch: '"9"',
+						body: "# Theirs\nmore\n",
+					},
+				],
 				banner:
 				{
 					text: "This file changed on disk since you started editing.",

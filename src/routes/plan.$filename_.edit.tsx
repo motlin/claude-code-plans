@@ -1,13 +1,12 @@
 import {pageTitle} from "../lib/route-title";
 import {createFileRoute, Link, useNavigate} from "@tanstack/react-router";
-import {useSuspenseQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {z} from "zod";
+import {useSuspenseQuery} from "@tanstack/react-query";
 import {planQueryOptions} from "../lib/api/plans";
-import {apiFetch} from "../lib/api/client";
 import {useMarkdownDraft} from "../hooks/use-markdown-draft";
 import {fromMdSlug} from "../lib/md-slug";
+import {SaveErrorBanner} from "../components/files/save-error-banner";
 import {LeavePageGuard} from "../components/leave-session-guard";
-import {lazy, Suspense, useCallback, useRef, useState} from "react";
+import {lazy, Suspense, useRef} from "react";
 
 const MarkdownEditor = lazy(async () =>
 	import("../components/markdown-editor").then((m) => (
@@ -16,15 +15,11 @@ const MarkdownEditor = lazy(async () =>
 	})),
 );
 
-const PlanSaveResponse = z.object(
-	{
-		title: z.string(),
-	},
-);
-
 export const Route = createFileRoute("/plan/$filename_/edit")(
 	{
 		component: PlanEditPage,
+		// Another file starts its own draft, so unsaved text is never saved to it.
+		remountDeps: ({params}) => params,
 		loader: async ({context: {queryClient}, params}) =>
 			queryClient.query(
 				{
@@ -43,83 +38,35 @@ function PlanEditPage()
 {
 	const {filename: slug} = Route.useParams();
 	const {data} = useSuspenseQuery(planQueryOptions(slug));
-	const queryClient = useQueryClient();
-
-	const initialMarkdown = data?.markdown ?? "";
-	const editorRef = useRef<HTMLDivElement>(null);
-	const [feedback, setFeedback] = useState<string | null>(null);
-
-	const navigate = useNavigate();
-
-	const saveMutation = useMutation(
+	const draft = useMarkdownDraft(
 		{
-			mutationFn: async (markdown: string) =>
-				apiFetch(
-					`/api/plans/${encodeURIComponent(slug)}`,
-					PlanSaveResponse,
-					{
-						method: "PUT",
-						headers:
-						{
-							"Content-Type": "text/plain",
-						},
-						body: markdown,
-					},
-				),
-			onSuccess: () =>
+			file: data,
+			target:
 			{
-				void queryClient.invalidateQueries(
-					{
-						queryKey: ["plans"],
-					},
-				);
-				void queryClient.invalidateQueries(
-					{
-						queryKey: ["plans", slug],
-					},
-				);
+				kind: "plan",
+				url: `/api/plans/${encodeURIComponent(slug)}`,
 			},
+			invalidates: ["plans"],
 		},
 	);
+	const editorRef = useRef<HTMLDivElement>(null);
+	const navigate = useNavigate();
 
-	const draft = useMarkdownDraft(initialMarkdown, saveMutation.mutateAsync);
-
-	const handleSave = useCallback(async () =>
+	const handlePreview = async () =>
 	{
-		setFeedback(null);
-		try
-		{
-			await draft.save();
-			setFeedback("Saved");
-		}
-		catch
-		{
-			setFeedback("Failed to save");
-		}
-	}, [draft]);
-
-	const handlePreview = useCallback(async () =>
-	{
-		try
-		{
-			await draft.save();
-			void navigate(
+		if (!(await draft.save())) return;
+		void navigate(
+			{
+				to: "/plan/$filename",
+				params:
 				{
-					to: "/plan/$filename",
-					params:
-					{
-						filename: slug,
-					},
+					filename: slug,
 				},
-			);
-		}
-		catch
-		{
-			setFeedback("Failed to save");
-		}
-	}, [draft, navigate, slug]);
+			},
+		);
+	};
 
-	if (!data)
+	if (draft.missing)
 	{
 		return (
 			<div>
@@ -130,8 +77,6 @@ function PlanEditPage()
 			</div>
 		);
 	}
-
-	const saving = saveMutation.isPending;
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -153,22 +98,27 @@ function PlanEditPage()
 					type="button"
 					onClick={() =>
 					{
-						void handleSave();
+						void draft.save();
 					}}
-					disabled={saving}
+					disabled={draft.saving || draft.error !== null}
 					className="rounded bg-accent-100 px-3 py-1 text-sm text-on-primary hover:bg-accent-100/90 disabled:opacity-50"
 				>
-					{saving ? "Saving..." : "Save"}
+					{draft.saving ? "Saving..." : "Save"}
 				</button>
-				{feedback && (
-					<span className={`text-sm ${feedback === "Saved" ? "text-success-000" : "text-danger-000"}`}>
-						{feedback}
-					</span>
-				)}
+				{draft.saved && draft.error === null && <span className="text-sm text-success-000">Saved</span>}
 			</div>
+			{draft.error !== null && (
+				<SaveErrorBanner
+					error={draft.error}
+					busy={draft.saving}
+					inPaneHeaderLine={false}
+					onDiscard={draft.discard}
+					onRetry={() => void draft.retry()}
+				/>
+			)}
 			<div ref={editorRef}>
 				<Suspense fallback={<div className="text-t6 text-sm">Loading editor...</div>}>
-					<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={draft.change} />
+					<MarkdownEditor key={draft.editorKey} markdown={draft.initial} onChange={draft.change} />
 				</Suspense>
 			</div>
 			{draft.dirty && <LeavePageGuard name={fromMdSlug(slug)} viewerRef={editorRef} onDiscard={draft.discard} />}

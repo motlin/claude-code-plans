@@ -77,41 +77,6 @@ export const MemoryDeleteResponse = z.object(
 	},
 );
 
-export const useSaveMemory = (project: string, slug: string) =>
-{
-	const qc = useQueryClient();
-	return useMutation(
-		{
-			mutationFn: async (content: string) =>
-				apiFetch(
-					`/api/projects/${encodeURIComponent(project)}/memories/${encodeURIComponent(slug)}`,
-					MemorySaveResponse,
-					{
-						method: "PUT",
-						headers:
-						{
-							"Content-Type": "text/plain",
-						},
-						body: content,
-					},
-				),
-			onSuccess: () =>
-			{
-				void qc.invalidateQueries(
-					{
-						queryKey: ["projects", project, "memories"],
-					},
-				);
-				void qc.invalidateQueries(
-					{
-						queryKey: ["projects", project, "memories", slug],
-					},
-				);
-			},
-		},
-	);
-};
-
 export const useRemoveMemory = (project: string, slug: string) =>
 {
 	const qc = useQueryClient();

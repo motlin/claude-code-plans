@@ -1,11 +1,12 @@
 import {pageTitle} from "../lib/route-title";
 import {createFileRoute, Link, useNavigate} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {memoryDetailQueryOptions, useSaveMemory} from "../lib/api/memories";
+import {memoryDetailQueryOptions} from "../lib/api/memories";
 import {useMarkdownDraft} from "../hooks/use-markdown-draft";
 import {fromMdSlug} from "../lib/md-slug";
+import {SaveErrorBanner} from "../components/files/save-error-banner";
 import {LeavePageGuard} from "../components/leave-session-guard";
-import {lazy, Suspense, useCallback, useRef, useState} from "react";
+import {lazy, Suspense, useRef} from "react";
 
 const MarkdownEditor = lazy(async () =>
 	import("../components/markdown-editor").then((m) => (
@@ -17,6 +18,8 @@ const MarkdownEditor = lazy(async () =>
 export const Route = createFileRoute("/memory/$project/$filename_/edit")(
 	{
 		component: MemoryEditPage,
+		// Another file starts its own draft, so unsaved text is never saved to it.
+		remountDeps: ({params}) => params,
 		loader: async ({context: {queryClient}, params}) =>
 			queryClient.query(
 				{
@@ -35,41 +38,23 @@ function MemoryEditPage()
 {
 	const {project, filename: slug} = Route.useParams();
 	const {data} = useSuspenseQuery(memoryDetailQueryOptions(project, slug));
-	const saveMutation = useSaveMemory(project, slug);
-	const saving = saveMutation.isPending;
-
-	const initialMarkdown = data?.markdown ?? "";
-	const draft = useMarkdownDraft(initialMarkdown, saveMutation.mutateAsync);
+	const draft = useMarkdownDraft(
+		{
+			file: data,
+			target:
+			{
+				kind: "memory",
+				url: `/api/projects/${encodeURIComponent(project)}/memories/${encodeURIComponent(slug)}`,
+			},
+			invalidates: ["projects", project, "memories"],
+		},
+	);
 	const editorRef = useRef<HTMLDivElement>(null);
-	const [feedback, setFeedback] = useState<string | null>(null);
-
 	const navigate = useNavigate();
 
-	const handleSave = useCallback(async () =>
+	const handlePreview = async () =>
 	{
-		setFeedback(null);
-		try
-		{
-			await draft.save();
-			setFeedback("Saved");
-		}
-		catch
-		{
-			setFeedback("Failed to save");
-		}
-	}, [draft]);
-
-	const handlePreview = useCallback(async () =>
-	{
-		try
-		{
-			await draft.save();
-		}
-		catch
-		{
-			setFeedback("Failed to save");
-			return;
-		}
+		if (!(await draft.save())) return;
 		void navigate(
 			{
 				to: "/memory/$project/$filename",
@@ -80,9 +65,9 @@ function MemoryEditPage()
 				},
 			},
 		);
-	}, [draft, navigate, project, slug]);
+	};
 
-	if (!data)
+	if (draft.missing)
 	{
 		return (
 			<div>
@@ -110,27 +95,32 @@ function MemoryEditPage()
 				>
 					Preview
 				</button>
-				<span className="text-xs text-t6">{data.projectName}</span>
+				<span className="text-xs text-t6">{data?.projectName}</span>
 				<button
 					type="button"
 					onClick={() =>
 					{
-						void handleSave();
+						void draft.save();
 					}}
-					disabled={saving}
+					disabled={draft.saving || draft.error !== null}
 					className="rounded bg-accent-100 px-3 py-1 text-sm text-on-primary hover:bg-accent-100/90 disabled:opacity-50"
 				>
-					{saving ? "Saving..." : "Save"}
+					{draft.saving ? "Saving..." : "Save"}
 				</button>
-				{feedback && (
-					<span className={`text-sm ${feedback === "Saved" ? "text-success-000" : "text-danger-000"}`}>
-						{feedback}
-					</span>
-				)}
+				{draft.saved && draft.error === null && <span className="text-sm text-success-000">Saved</span>}
 			</div>
+			{draft.error !== null && (
+				<SaveErrorBanner
+					error={draft.error}
+					busy={draft.saving}
+					inPaneHeaderLine={false}
+					onDiscard={draft.discard}
+					onRetry={() => void draft.retry()}
+				/>
+			)}
 			<div ref={editorRef}>
 				<Suspense fallback={<div className="text-t6 text-sm">Loading editor...</div>}>
-					<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={draft.change} />
+					<MarkdownEditor key={draft.editorKey} markdown={draft.initial} onChange={draft.change} />
 				</Suspense>
 			</div>
 			{draft.dirty && <LeavePageGuard name={fromMdSlug(slug)} viewerRef={editorRef} onDiscard={draft.discard} />}

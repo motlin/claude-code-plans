@@ -103,6 +103,7 @@ export function useSourceFileSave({
 		{
 			path,
 			queryKey,
+			file,
 			onEditStart,
 			onDirtyChange,
 			write,
@@ -114,6 +115,7 @@ export function useSourceFileSave({
 		{
 			path,
 			queryKey,
+			file,
 			onEditStart,
 			onDirtyChange,
 			write,
@@ -249,9 +251,10 @@ export function useSourceFileSave({
 		setError(flipped);
 	}, [error, fileEtag]);
 
-	/** Upstream `cS`: back to the disk contents, clearing the error. */
+	/** Upstream `cS`: back to the disk contents, as last read even if that was under the draft, clearing the error. */
 	const discard = useCallback(() =>
 	{
+		disk.current = latest.current.file ?? disk.current;
 		editorRef.current?.reset(disk.current?.content ?? "");
 		errorRef.current = null;
 		setError(null);
