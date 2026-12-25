@@ -210,6 +210,26 @@ function openMenuOn(element: Element): HTMLElement
 	return menu;
 }
 
+/** A long press that sends touch events only, as iOS Safari's does. Needs fake timers. */
+function longPress(element: Element): void
+{
+	fireEvent.touchStart(
+		element,
+		{
+			touches: [
+				{
+					clientX: 5,
+					clientY: 5,
+				},
+			],
+		},
+	);
+	act(() =>
+	{
+		vi.advanceTimersByTime(600);
+	});
+}
+
 /** The menu's rows top to bottom; "---" for separators, "title / description" for two-line items. */
 function menuRows(menu: HTMLElement): string[]
 {
@@ -661,21 +681,7 @@ describe("transcript context menus", () =>
 		const press = (element: Element) =>
 		{
 			const prevented = dispatchPrevented(element, "contextmenu");
-			fireEvent.touchStart(
-				element,
-				{
-					touches: [
-						{
-							clientX: 5,
-							clientY: 5,
-						},
-					],
-				},
-			);
-			act(() =>
-			{
-				vi.advanceTimersByTime(600);
-			});
+			longPress(element);
 			return {
 				prevented,
 				menus: screen.queryAllByRole("menu").length,
@@ -690,7 +696,7 @@ describe("transcript context menus", () =>
 			cleanup();
 			const selectedToolRow = find(renderChat(bare), "[data-tool-row]");
 			window.getSelection()?.selectAllChildren(selectedToolRow);
-			const firstSelectionRow = menuRows(openMenuOn(selectedToolRow))[0];
+			const selectionRows = menuRows(openMenuOn(selectedToolRow));
 			window.getSelection()?.removeAllRanges();
 			cleanup();
 			const pinnablePrompt = menuRows(
@@ -701,7 +707,7 @@ describe("transcript context menus", () =>
 				{
 					toolRow,
 					fileOnlyPrompt,
-					firstSelectionRow,
+					selectionRows,
 					pinnablePrompt,
 				},
 			).toStrictEqual(
@@ -716,8 +722,41 @@ describe("transcript context menus", () =>
 						prevented: false,
 						menus: 0,
 					},
-					firstSelectionRow: "Copy",
+					selectionRows: ["Copy"],
 					pinnablePrompt: ["Pin as chapter", "---", "Fork from here / Starts a new session, keeps this one"],
+				},
+			);
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
+	});
+
+	it("opens the pressed element's rows on a long press that sends no contextmenu event", () =>
+	{
+		vi.useFakeTimers();
+		try
+		{
+			const longPressRows = (selector: string, text?: string) =>
+			{
+				longPress(find(renderChat(), selector, text));
+				const rows = menuRows(screen.getByRole("menu"));
+				cleanup();
+				return rows;
+			};
+
+			expect(
+				{
+					toolRow: longPressRows("[data-tool-row]"),
+					prose: longPressRows("strong", "details"),
+					link: longPressRows("a[href]"),
+				},
+			).toStrictEqual(
+				{
+					toolRow: ["Pin as chapter", "---", "Fork from here / Starts a new session, keeps this one"],
+					prose: ASSISTANT_ROWS,
+					link: ["Open in default browser", "Copy link", "---", ...ASSISTANT_ROWS],
 				},
 			);
 		}
@@ -1484,21 +1523,7 @@ describe("native context menu over a text selection (upstream PS/Qx)", () =>
 			{
 				Reflect.deleteProperty(MouseEvent.prototype, "pointerType");
 			}
-			fireEvent.touchStart(
-				strong,
-				{
-					touches: [
-						{
-							clientX: 5,
-							clientY: 5,
-						},
-					],
-				},
-			);
-			act(() =>
-			{
-				vi.advanceTimersByTime(600);
-			});
+			longPress(strong);
 
 			expect(
 				{
@@ -2105,7 +2130,7 @@ describe("portaled content", () =>
 		};
 	}
 
-	it("leaves a right-click inside a React portal to the browser menu (upstream yw)", () =>
+	it("leaves a right-click or long press inside a React portal to the browser menu (upstream yw)", () =>
 	{
 		renderTurn();
 
@@ -2115,6 +2140,16 @@ describe("portaled content", () =>
 				menus: 0,
 			},
 		);
+		vi.useFakeTimers();
+		try
+		{
+			longPress(screen.getByTestId("portal"));
+			expect(screen.queryAllByRole("menu")).toStrictEqual([]);
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
 	});
 
 	it("opens no transcript menu over a right-click a nested handler already prevented", () =>

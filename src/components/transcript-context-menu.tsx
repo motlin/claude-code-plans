@@ -305,6 +305,25 @@ export function TranscriptMessageMenu({
 	const [gone, setGone] = useState(false);
 	const goneCheck = useRef<Promise<boolean> | null>(null);
 	const fallback = markdown === "" ? "tool" : "prose";
+	/** Points the menu at the pressed element, before it opens. */
+	const aimMenu = (element: Element | null, nextTarget: TranscriptMenuTarget, nextSelectionText: string | null) =>
+	{
+		setTarget(nextTarget);
+		setImage(resolveMenuImage(element));
+		setSelectionText(nextSelectionText);
+		setKeyboardArticle(null);
+		setGone(false);
+		goneCheck.current = null;
+		if (nextTarget.kind === "file" && queryClient !== undefined)
+		{
+			const check = isFileRefGone(queryClient, nextTarget.path);
+			goneCheck.current = check;
+			void check.then((isGone) =>
+			{
+				if (goneCheck.current === check) setGone(isGone);
+			});
+		}
+	};
 	return (
 		<ContextMenu
 			open={open}
@@ -343,21 +362,29 @@ export function TranscriptMessageMenu({
 				render={render}
 				onTouchStart={(event) =>
 				{
+					// A touch that bubbled out of a React portal isn't on this turn.
+					if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target))
+					{
+						event.preventBaseUIHandler();
+						return;
+					}
 					const touch = event.touches[0];
-					const touchTarget = resolveMenuTarget(
-						event.target instanceof Element ? event.target : null,
-						fallback,
-					);
+					// Base UI cancels the long press on a second finger.
+					if (event.touches.length !== 1 || touch === undefined) return;
+					const element = event.target instanceof Element ? event.target : null;
+					const nextTarget = resolveMenuTarget(element, fallback);
+					const nextSelectionText = snapshotSelection(event.currentTarget);
 					if (
-						hasNoRows(touchTarget, snapshotSelection(event.currentTarget), actions) ||
-						(event.touches.length === 1 &&
-							touch !== undefined &&
-							touchOnTextOrSelection(event.currentTarget, touch.clientX, touch.clientY))
+						hasNoRows(nextTarget, nextSelectionText, actions) ||
+						touchOnTextOrSelection(event.currentTarget, touch.clientX, touch.clientY)
 					)
 					{
 						// Upstream opens its long-press menu only off text and the selection; an empty menu never opens.
 						event.preventBaseUIHandler();
+						return;
 					}
+					// iOS Safari sends no `contextmenu` for a long press, so the touch has to aim the menu.
+					aimMenu(element, nextTarget, nextSelectionText);
 				}}
 				onContextMenu={(event) =>
 				{
@@ -371,10 +398,8 @@ export function TranscriptMessageMenu({
 						event.preventBaseUIHandler();
 						return;
 					}
-					const nextTarget = resolveMenuTarget(
-						event.target instanceof Element ? event.target : null,
-						fallback,
-					);
+					const element = event.target instanceof Element ? event.target : null;
+					const nextTarget = resolveMenuTarget(element, fallback);
 					const nextSelectionText = snapshotSelection(event.currentTarget);
 					if (wantsNativeContextMenu(event) || hasNoRows(nextTarget, nextSelectionText, actions))
 					{
@@ -383,20 +408,7 @@ export function TranscriptMessageMenu({
 						event.stopPropagation();
 						return;
 					}
-					setTarget(nextTarget);
-					setImage(resolveMenuImage(event.target instanceof Element ? event.target : null));
-					setSelectionText(nextSelectionText);
-					setGone(false);
-					goneCheck.current = null;
-					if (nextTarget.kind === "file" && queryClient !== undefined)
-					{
-						const check = isFileRefGone(queryClient, nextTarget.path);
-						goneCheck.current = check;
-						void check.then((isGone) =>
-						{
-							if (goneCheck.current === check) setGone(isGone);
-						});
-					}
+					aimMenu(element, nextTarget, nextSelectionText);
 					const article = event.currentTarget.closest<HTMLElement>("[data-transcript-entry-index]");
 					setKeyboardArticle(
 						event.button === 0 &&
@@ -591,12 +603,8 @@ function TranscriptMenuItems({
 		// Upstream `se`: the code row closes its own group before the tool menu's Pin.
 		return (
 			<>
-				{selectionText !== null && (
-					<>
-						{copySelection(selectionText)}
-						<MenuSeparator />
-					</>
-				)}
+				{selectionText !== null && copySelection(selectionText)}
+				{selectionText !== null && (copyCodeBlock !== false || pin !== false || showFork) && <MenuSeparator />}
 				{copyCodeBlock}
 				{copyCodeBlock !== false && (pin !== false || showFork) && <MenuSeparator />}
 				{pin}
