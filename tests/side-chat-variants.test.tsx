@@ -140,6 +140,24 @@ function menuOutline(menu: HTMLElement): (string | null)[]
 	);
 }
 
+/** The label of the control ArrowRight focuses from the toolbar button `label`, in any window's document. */
+function arrowRightFrom(doc: Document, label: string): string | null | undefined
+{
+	const button = doc.querySelector<HTMLElement>(`[role="toolbar"] button[aria-label="${label}"]`);
+	if (button === null) throw new Error(`No ${label} button`);
+	act(() =>
+	{
+		button.focus();
+	});
+	fireEvent.keyDown(
+		button,
+		{
+			key: "ArrowRight",
+		},
+	);
+	return doc.activeElement?.getAttribute("aria-label");
+}
+
 /** The text of each question and answer row under `surface`. */
 function historyRows(surface: HTMLElement): string[]
 {
@@ -171,7 +189,7 @@ async function askOneQuestion()
 
 const HISTORY = [
 	"You said: What does load() do?What does load() do?",
-	"Claude responded: It loads the config.It loads the config.\nCopyBranch",
+	"Claude responded: It loads the config.It loads the config.\n",
 ];
 
 beforeEach(() =>
@@ -365,6 +383,7 @@ describe("SideChat variants", () =>
 			history: historyRows(popup.document.body),
 			openCalls: open.mock.calls.length,
 			marked: popup.document.body.querySelector('[data-side-session-pane=""]') !== null,
+			arrowRightFromCopy: arrowRightFrom(popup.document, "Copy"),
 		};
 
 		act(() =>
@@ -389,6 +408,7 @@ describe("SideChat variants", () =>
 					history: HISTORY,
 					openCalls: 1,
 					marked: true,
+					arrowRightFromCopy: "Branch to new chat",
 				},
 				returned:
 				{
@@ -531,7 +551,7 @@ describe("SideChat variants", () =>
 		const copy = within(pane).getByRole(
 			"button",
 			{
-				name: "Copy answer",
+				name: "Copy",
 			},
 		);
 		copy.focus();

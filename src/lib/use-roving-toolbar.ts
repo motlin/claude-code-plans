@@ -279,9 +279,15 @@ function handedBack(lost: Element, heir: Element): boolean
 	return heir.hasAttribute(REASON_WRAPPER) && heir.contains(lost);
 }
 
-function asElement(target: EventTarget | null): HTMLElement | null
+/** The window a node lives in: a toolbar in the side chat's pop-out has that window's own DOM classes. */
+function viewOf(node: Node): Window & typeof globalThis
 {
-	return target instanceof HTMLElement ? target : null;
+	return node.ownerDocument?.defaultView ?? window;
+}
+
+function asElement(root: HTMLElement, target: EventTarget | null): HTMLElement | null
+{
+	return target instanceof viewOf(root).HTMLElement ? target : null;
 }
 
 type Rest =
@@ -436,7 +442,7 @@ class Roving
 		else
 		{
 			const lost = stop !== null && !items.includes(stop);
-			const active = asElement(doc.activeElement);
+			const active = asElement(root, doc.activeElement);
 			const prev = this.items;
 			const standIn = this.standIn?.to === stop ? this.standIn : null;
 			const fieldStays = standIn !== null && root.contains(standIn.field);
@@ -561,7 +567,7 @@ class Roving
 			this.hiddenLeading = new WeakSet();
 		}
 		attached.add(root);
-		const listeners = new AbortController();
+		const listeners = new (viewOf(root).AbortController)();
 		this.listeners = listeners;
 		const {signal} = listeners;
 		root.addEventListener(
@@ -589,13 +595,13 @@ class Roving
 			"focusout",
 			(event) =>
 			{
-				const next = asElement(event.relatedTarget);
+				const next = asElement(root, event.relatedTarget);
 				if (next !== null)
 				{
 					this.focusInside = root.contains(next);
 					return;
 				}
-				const left = asElement(event.target);
+				const left = asElement(root, event.target);
 				queueMicrotask(() =>
 				{
 					if (this.root !== root) return;
@@ -667,7 +673,7 @@ class Roving
 	{
 		const root = this.root;
 		if (root === null) return;
-		const target = asElement(event.target);
+		const target = asElement(root, event.target);
 		if (target === null || target === this.stop) return;
 		const items = this.list(root);
 		if (items.includes(target)) this.assign(items, target);
@@ -685,9 +691,9 @@ class Roving
 	}) =>
 	{
 		const root = this.root;
-		const target = asElement(event.target);
+		if (root === null) return;
+		const target = asElement(root, event.target);
 		if (
-			root === null ||
 			target === null ||
 			event.defaultPrevented ||
 			event.altKey ||

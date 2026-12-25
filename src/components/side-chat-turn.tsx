@@ -1,20 +1,17 @@
 import {useNavigate} from "@tanstack/react-router";
-import {Check, Copy, GitBranch} from "lucide-react";
+import {type RefObject, useRef} from "react";
 
-import {useTimedFlag} from "../hooks/use-timed-flag";
-import {writeClipboardText} from "../lib/clipboard";
+import {attachContext, useHasComposer} from "../lib/context-attach";
 import {excerptName} from "../lib/excerpt-name";
 import {branchSideChatEntry, type SideChatEntry} from "../lib/side-chat-store";
 import {MarkdownArticle} from "./markdown-article";
+import {SideChatAnswerActions} from "./message-actions";
 import {UserPromptText} from "./slash-command-chip";
 import {useToast} from "./toast-context";
 import {TruncatedContent} from "./truncated-content";
 import {TurnHeading} from "./turn-heading";
 import {USER_MESSAGE_CLASS} from "./user-bubble";
 import {UserBubbleBox} from "./user-bubble-box";
-
-const ANSWER_ACTION_CLASS =
-	"flex items-center gap-1 rounded-r5 px-1.5 py-0.5 text-caption text-t6 transition-colors hover:bg-fill-ghost-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40";
 
 function pendingLabel(entry: SideChatEntry): string
 {
@@ -71,19 +68,22 @@ function SideChatQuestion({entry}: {entry: SideChatEntry})
 	);
 }
 
-function SideChatAnswerActions({sessionId, entry}: {sessionId: string; entry: SideChatEntry})
+/** A settled answer's toolbar, bound to the side chat store and the session's composer. */
+function AnswerActions({
+	sessionId,
+	entry,
+	last,
+	proseRef,
+}: {
+	sessionId: string;
+	entry: SideChatEntry;
+	last: boolean;
+	proseRef: RefObject<HTMLDivElement | null>;
+})
 {
 	const navigate = useNavigate();
 	const toast = useToast();
-	const [copied, showCopied] = useTimedFlag(1500);
-
-	async function copy()
-	{
-		if (await writeClipboardText(entry.answer))
-		{
-			showCopied();
-		}
-	}
+	const composerMounted = useHasComposer(sessionId);
 
 	async function branch()
 	{
@@ -122,43 +122,50 @@ function SideChatAnswerActions({sessionId, entry}: {sessionId: string; entry: Si
 		}
 	}
 
+	function addToPrompt()
+	{
+		const attached = attachContext(
+			sessionId,
+			{
+				kind: "excerpt",
+				text: entry.answer,
+			},
+		);
+		if (!attached) return;
+		toast(
+			{
+				kind: "success",
+				message: "Attached as context.",
+			},
+		);
+	}
+
 	return (
-		<div className="flex items-center gap-1">
-			{entry.branching === true ? (
-				<span className="px-1.5 text-caption text-t6">Forking session…</span>
-			) : (
-				<>
-					<button
-						type="button"
-						aria-label="Copy answer"
-						className={ANSWER_ACTION_CLASS}
-						onClick={() => void copy()}
-					>
-						{copied ? (
-							<Check className="size-3" aria-hidden="true" />
-						) : (
-							<Copy className="size-3" aria-hidden="true" />
-						)}
-						{copied ? "Copied" : "Copy"}
-					</button>
-					<button
-						type="button"
-						aria-label="Branch to new chat"
-						className={ANSWER_ACTION_CLASS}
-						onClick={() => void branch()}
-					>
-						<GitBranch className="size-3" aria-hidden="true" />
-						Branch
-					</button>
-				</>
-			)}
-		</div>
+		<SideChatAnswerActions
+			text={entry.answer}
+			// The article's own wrapper carries only a CSS-module class, which means nothing pasted elsewhere.
+			getHtml={() => proseRef.current?.querySelector("article")?.innerHTML.trim()}
+			alwaysVisible={last}
+			branching={entry.branching === true}
+			onAddToPrompt={composerMounted ? addToPrompt : undefined}
+			onBranch={() => void branch()}
+		/>
 	);
 }
 
 /** One question and its answer, as upstream's user and assistant turns of the side chat's message column. */
-export function SideChatTurn({sessionId, entry}: {sessionId: string; entry: SideChatEntry})
+export function SideChatTurn({
+	sessionId,
+	entry,
+	last,
+}: {
+	sessionId: string;
+	entry: SideChatEntry;
+	/** The thread's last turn, whose answer toolbar always shows. */
+	last: boolean;
+})
 {
+	const proseRef = useRef<HTMLDivElement>(null);
 	const entryKey = `${sessionId}:${entry.id}`;
 	return (
 		<>
@@ -176,11 +183,16 @@ export function SideChatTurn({sessionId, entry}: {sessionId: string; entry: Side
 					>
 						<TurnHeading speaker="assistant" text={entry.answer} />
 						<div className="flex min-w-0 flex-col gap-5">
-							<div className="[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] [overflow-wrap:anywhere]">
+							<div
+								ref={proseRef}
+								className="[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] [overflow-wrap:anywhere]"
+							>
 								<MarkdownArticle markdown={entry.answer} typographer reply />
 							</div>
 						</div>
-						{entry.status === "done" && <SideChatAnswerActions sessionId={sessionId} entry={entry} />}
+						{entry.status === "done" && (
+							<AnswerActions sessionId={sessionId} entry={entry} last={last} proseRef={proseRef} />
+						)}
 					</div>
 				</div>
 			)}

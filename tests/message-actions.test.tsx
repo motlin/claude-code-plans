@@ -10,6 +10,7 @@ import
 {
 	AssistantMessageActions,
 	QuoteCopyAction,
+	SideChatAnswerActions,
 	StepActions,
 	UserMessageActions,
 	WaitingMessageActions,
@@ -778,6 +779,72 @@ function readAloudState(container: HTMLElement)
 		pressed: control.getAttribute("aria-pressed"),
 	};
 }
+
+describe("SideChatAnswerActions", () =>
+{
+	it("lists Copy, Add to main prompt and Branch to new chat in a bar only alwaysVisible keeps shown, and swaps Branch for a disabled Forking session… while it runs", () =>
+	{
+		const onAddToPrompt = vi.fn<() => void>();
+		const onBranch = vi.fn<() => void>();
+		const actions = (alwaysVisible: boolean, branching: boolean) => (
+			<SideChatAnswerActions
+				text="Hello"
+				getHtml={() => "<p>Hello</p>"}
+				alwaysVisible={alwaysVisible}
+				branching={branching}
+				onAddToPrompt={onAddToPrompt}
+				onBranch={onBranch}
+			/>
+		);
+		const describeBar = (container: HTMLElement) =>
+		{
+			const classes = bar(container).className.split(" ");
+			return {
+				order: controlOrder(container),
+				disabled: [...bar(container).querySelectorAll("button")].map(({disabled}) => disabled),
+				alwaysVisible: bar(container).getAttribute("data-always-visible"),
+				layout: ["-ms-[6px]", "mt-xs", "opacity-0", "data-always-visible:opacity-100"].filter((name) =>
+					classes.includes(name),
+				),
+			};
+		};
+		const {container, rerender} = render(actions(false, false));
+		const earlier = describeBar(container);
+		for (const label of ["Copy", "Add to main prompt", "Branch to new chat"])
+			fireEvent.click(button(container, label));
+		rerender(actions(true, true));
+
+		expect(
+			{
+				earlier,
+				lastBranching: describeBar(container),
+				copied: vi.mocked(writeClipboardText).mock.calls,
+				added: onAddToPrompt.mock.calls.length,
+				branched: onBranch.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				earlier:
+				{
+					order: ["Copy", "Add to main prompt", "Branch to new chat"],
+					disabled: [false, false, false],
+					alwaysVisible: null,
+					layout: ["-ms-[6px]", "opacity-0", "data-always-visible:opacity-100"],
+				},
+				lastBranching:
+				{
+					order: ["Copy", "Add to main prompt", "Forking session…"],
+					disabled: [false, false, true],
+					alwaysVisible: "",
+					layout: ["-ms-[6px]", "opacity-0", "data-always-visible:opacity-100"],
+				},
+				copied: [["Hello", "<p>Hello</p>"]],
+				added: 1,
+				branched: 1,
+			},
+		);
+	});
+});
 
 describe("UserMessageActions", () =>
 {

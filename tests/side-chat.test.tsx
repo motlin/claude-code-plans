@@ -30,6 +30,7 @@ import
 	setSideChatDraft,
 	setSideChatMode,
 } from "../src/lib/side-chat-store";
+import {getContextChips, registerComposer, removeContextChip} from "../src/lib/context-attach";
 import {openTooltip} from "./helpers/tooltip-hover";
 import {installWidthObservers} from "./helpers/width-observer";
 
@@ -81,6 +82,23 @@ function renderSideChat(messageCount = 12)
 			<SideChat sessionId={SESSION_ID} messageCount={messageCount} />
 		</ToastProvider>,
 	);
+}
+
+async function readBlob(blob: Blob): Promise<string>
+{
+	return new Promise((resolve, reject) =>
+	{
+		const reader = new FileReader();
+		reader.addEventListener("load", () =>
+		{
+			resolve(String(reader.result));
+		});
+		reader.addEventListener("error", () =>
+		{
+			reject(new Error("Could not read the copied blob"));
+		});
+		reader.readAsText(blob);
+	});
 }
 
 function aside(): HTMLElement
@@ -550,7 +568,7 @@ describe("SideChat", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Copy answer",
+					name: "Copy",
 				},
 			),
 		).toBeTruthy();
@@ -593,6 +611,163 @@ describe("SideChat", () =>
 			"STRONG",
 			"CODE",
 		]);
+	});
+
+	it("gives each answer a toolbar, always visible on the last one only, that copies its prose and adds it to a mounted composer", async () =>
+	{
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn<typeof fetch>()
+				.mockResolvedValueOnce(ndjsonResponse([textDelta("First answer.")]))
+				.mockResolvedValueOnce(ndjsonResponse([textDelta("Second **answer**.")])),
+		);
+		const write = vi.fn<
+			(
+				items:
+				{
+					parts: Record<string, Blob>;
+				}[],
+			) => Promise<void>
+		>(async () => Promise.resolve());
+		vi.stubGlobal(
+			"ClipboardItem",
+			class
+			{
+				constructor(readonly parts: Record<string, Blob>)
+				{
+				}
+			},
+		);
+		Object.defineProperty(
+			navigator,
+			"clipboard",
+			{
+				configurable: true,
+				value:
+				{
+					write,
+				},
+			},
+		);
+		renderSideChat();
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+		await act(async () => askSideChat(SESSION_ID, "First?"));
+		await act(async () => askSideChat(SESSION_ID, "Second?"));
+		const toolbars = () =>
+			within(aside())
+				.getAllByRole(
+					"toolbar",
+					{
+						name: "Message actions",
+					},
+				)
+				.map((toolbar) => (
+				{
+					labels: [...toolbar.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+					alwaysVisible: toolbar.hasAttribute("data-always-visible"),
+				}));
+		const withoutComposer = toolbars();
+
+		const focus = vi.fn<() => void>();
+		let unregister = () =>
+		{
+		};
+		act(() =>
+		{
+			unregister = registerComposer(
+				SESSION_ID,
+				{
+					insertText: () => undefined,
+					focus,
+				},
+			);
+		});
+		const withComposer = toolbars();
+		fireEvent.click(
+			within(aside())
+				.getAllByRole(
+					"button",
+					{
+						name: "Add to main prompt",
+					},
+				)
+				.at(-1)!,
+		);
+		const chips = getContextChips(SESSION_ID);
+		const toast = await screen.findByText("Attached as context.");
+		await act(async () =>
+		{
+			fireEvent.click(
+				within(aside())
+					.getAllByRole(
+						"button",
+						{
+							name: "Copy",
+						},
+					)
+					.at(-1)!,
+			);
+			await Promise.resolve();
+		});
+		const copied = await Promise.all(
+			Object.entries(write.mock.calls[0]![0][0]!.parts).map(async ([type, blob]) => [type, await readBlob(blob)]),
+		);
+		act(() =>
+		{
+			for (const chip of chips) removeContextChip(SESSION_ID, chip.id);
+			unregister();
+		});
+		Reflect.deleteProperty(navigator, "clipboard");
+
+		expect(
+			{
+				withoutComposer,
+				withComposer,
+				chips: chips.map(({id: _id, ...chip}) => chip),
+				focused: focus.mock.calls.length,
+				toast: toast.textContent,
+				copied,
+			},
+		).toStrictEqual(
+			{
+				withoutComposer: [
+					{
+						labels: ["Copy", "Branch to new chat"],
+						alwaysVisible: false,
+					},
+					{
+						labels: ["Copy", "Branch to new chat"],
+						alwaysVisible: true,
+					},
+				],
+				withComposer: [
+					{
+						labels: ["Copy", "Add to main prompt", "Branch to new chat"],
+						alwaysVisible: false,
+					},
+					{
+						labels: ["Copy", "Add to main prompt", "Branch to new chat"],
+						alwaysVisible: true,
+					},
+				],
+				chips: [
+					{
+						kind: "excerpt",
+						text: "Second **answer**.",
+					},
+				],
+				focused: 1,
+				toast: "Attached as context.",
+				copied: [
+					["text/plain", "Second **answer**."],
+					["text/html", "<p>Second <strong>answer</strong>.</p>"],
+				],
+			},
+		);
 	});
 
 	it("sends earlier Q/A pairs with a follow-up", async () =>

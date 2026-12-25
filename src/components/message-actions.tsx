@@ -23,6 +23,7 @@ import {formatMessageTime, formatRelativeTimestamp, formatTimestamp} from "../li
 import {type TranscriptMessageRef, TranscriptActionsContext} from "./transcript-actions-context";
 import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
 import {DisabledReason} from "./ui/disabled-reason";
+import {Icon} from "./ui/icon";
 import {InfoTip} from "./ui/info-tip";
 import {Spinner} from "./ui/spinner";
 import {MESSAGE_ACTIONS_RING, XS_BAR_SIZE_NOWRAP} from "./ui/toolbar-focus-ring";
@@ -96,6 +97,7 @@ const BAR_CLASS = [
 	// Upstream's `.group/message-row:focus-within` reveal: focus anywhere in the row (or the span) shows the bar.
 	"group-focus-within/msg:opacity-100 group-focus-within/msg:pointer-events-auto",
 	"data-focused:opacity-100 data-focused:pointer-events-auto",
+	"data-always-visible:opacity-100 data-always-visible:pointer-events-auto",
 	// An open popover inside the bar (the read receipt's) keeps it shown, as upstream's :has([data-popup-open]) rule does.
 	"has-[[data-popup-open]]:opacity-100 has-[[data-popup-open]]:pointer-events-auto",
 	// Upstream reveals by opacity only (no scale): out in 60ms with no delay, hover in over 120ms after
@@ -453,6 +455,7 @@ function ActionBar({
 	label,
 	hovered,
 	focused,
+	alwaysVisible = false,
 	testId,
 }: {
 	className: string;
@@ -460,6 +463,8 @@ function ActionBar({
 	label: string;
 	hovered?: boolean | undefined;
 	focused?: boolean | undefined;
+	/** Keeps the bar shown at rest, as upstream does under a side chat's last answer. */
+	alwaysVisible?: boolean;
 	/** Upstream's `message-actions` (assistant) or `user-message-actions` (user). */
 	testId: string;
 })
@@ -512,6 +517,7 @@ function ActionBar({
 				data-size="xs"
 				data-hovered={hovered ? "" : undefined}
 				data-focused={focused ? "" : undefined}
+				data-always-visible={alwaysVisible ? "" : undefined}
 				{...(revealed
 					?
 						{
@@ -619,6 +625,52 @@ export function AssistantMessageActions({
 			<PinAction message={message} titleText={replyText} />
 			<ReadAloudAction text={actionText} />
 			<MessageTime timestamp={timestamp} details={details} inner="left" />
+		</ActionBar>
+	);
+}
+
+/**
+ * The toolbar under a side chat answer: upstream's Copy and Add to main prompt, then the local extra
+ * Branch to new chat. The answer column's gap-xs sets it under the prose.
+ */
+export function SideChatAnswerActions({
+	text,
+	getHtml,
+	alwaysVisible,
+	branching,
+	onAddToPrompt,
+	onBranch,
+}: {
+	text: string;
+	getHtml: () => string | undefined;
+	/** The thread's last answer, whose bar shows at rest. */
+	alwaysVisible: boolean;
+	/** The answer is being forked into a new session. */
+	branching: boolean;
+	/** Attaches the answer to the main composer; undefined, hiding the button, when the session has none. */
+	onAddToPrompt: (() => void) | undefined;
+	onBranch: () => void;
+})
+{
+	return (
+		<ActionBar
+			className={`${BAR_CLASS} -ms-[6px]`}
+			label={`Show message actions for ${assistantHeading(text)}`}
+			alwaysVisible={alwaysVisible}
+			testId="message-actions"
+		>
+			<CopyAction text={text} getHtml={getHtml} first />
+			{onAddToPrompt !== undefined && (
+				<ActionButton label="Add to main prompt" onClick={onAddToPrompt}>
+					<Icon name="ChatAdd" size="sm" />
+				</ActionButton>
+			)}
+			<ActionButton
+				label={branching ? "Forking session…" : "Branch to new chat"}
+				onClick={branching ? undefined : onBranch}
+			>
+				{branching ? <Spinner size="sm" /> : <Icon name="GitBranch" size="sm" />}
+			</ActionButton>
 		</ActionBar>
 	);
 }

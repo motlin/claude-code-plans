@@ -191,7 +191,7 @@ export function SideChatPanel({
 					className={`flex w-full flex-col gap-[var(--chat-turn-gap)] outline-none pt-md pb-6 ${variant === "docked" ? "px-6" : "px-3"}`}
 				>
 					{entries.map((entry) => (
-						<SideChatTurn key={entry.id} sessionId={sessionId} entry={entry} />
+						<SideChatTurn key={entry.id} sessionId={sessionId} entry={entry} last={entry === lastEntry} />
 					))}
 				</div>
 			</div>
