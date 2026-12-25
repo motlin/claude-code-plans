@@ -3,8 +3,9 @@ import {useCallback, useState} from "react";
 
 import {useToast} from "../components/toast-context";
 import {toGroupRow} from "../components/sidebar/sidebar-session-row";
-import {cachedRecentSessions, requestSessionArchived} from "../lib/api/sessions";
+import {cachedRecentSessions, requestSessionArchived, requestSessionDetached} from "../lib/api/sessions";
 import {assertNever} from "../lib/assert-never";
+import {detachFailedMessage} from "../lib/nested-archive-copy";
 import {askNestedArchive} from "../lib/nested-archive-prompt";
 import {resolveFamilies} from "../lib/session-families";
 import {confirmSessionName} from "../lib/session-stand-in-title";
@@ -216,9 +217,14 @@ export function useArchiveSessions(): (
 
 /**
  * The sessions archiving `sessionId` should archive, in order. A family head with unarchived nested sessions asks
- * first: the whole family (nested sessions before the head) or only the head. Null when the user cancels.
+ * first: the whole family (nested sessions before the head) or only the head, once every nested session has moved to
+ * the top level. Null when there is nothing to archive: the user cancelled, or a nested session couldn't be moved.
  */
-export async function chooseSessionsToArchive(qc: QueryClient, sessionId: string): Promise<readonly string[] | null>
+export async function chooseSessionsToArchive(
+	qc: QueryClient,
+	sessionId: string,
+	toast: ReturnType<typeof useToast>,
+): Promise<readonly string[] | null>
 {
 	const family = resolveFamilies(cachedRecentSessions(qc).map((session) => toGroupRow(session))).find(
 		({head}) => head.sessionId === sessionId,
@@ -237,7 +243,20 @@ export async function chooseSessionsToArchive(qc: QueryClient, sessionId: string
 		case "all":
 			return [...nested.map((row) => row.sessionId), sessionId];
 		case "only":
-			return [sessionId];
+		{
+			const detaches = await Promise.allSettled(
+				nested.map(async (row) => requestSessionDetached(qc, row.sessionId)),
+			);
+			const failedCount = detaches.filter(({status}) => status === "rejected").length;
+			if (failedCount === 0) return [sessionId];
+			toast(
+				{
+					kind: "error",
+					message: detachFailedMessage(failedCount),
+				},
+			);
+			return null;
+		}
 		case null:
 			return null;
 		default:
@@ -265,7 +284,7 @@ export function useSessionArchive(sessionId: string): (archived: boolean) => voi
 				void unarchiveOnce(qc, sessionId, toast);
 				return;
 			}
-			void chooseSessionsToArchive(qc, sessionId).then(async (ids) =>
+			void chooseSessionsToArchive(qc, sessionId, toast).then(async (ids) =>
 				ids === null ? undefined : archiveSessions(ids, ARCHIVE_IN_ORDER),
 			);
 		},

@@ -25,6 +25,13 @@ export function nestedArchiveDescription({title, nestedCount, workingCount}: Nes
 	return `${family} ${working}`;
 }
 
+/** Upstream `d8suG8`, counting only the nested sessions that couldn't be detached. */
+export function detachFailedMessage(failedCount: number): string
+{
+	const nested = failedCount === 1 ? "a nested session" : `${failedCount} nested sessions`;
+	return `Couldn’t move ${nested} to the top level, so the session wasn’t archived. Try again.`;
+}
+
 /** Upstream `+ghh1m`, counting the head with its nested sessions. */
 export function archiveFamilyLabel(nestedCount: number): string
 {

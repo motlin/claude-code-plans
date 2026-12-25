@@ -8,6 +8,7 @@ import type {SessionListItem} from "../../lib/api/sessions";
 import {usePins} from "../../lib/pin-store";
 import {isFilledField} from "../../lib/shortcuts/match";
 import {adjacentRowAfterArchive} from "../../lib/sidebar-adjacent-row";
+import {useToast} from "../toast-context";
 
 /**
  * Upstream `TC`: ⇧⌘⌫ archives the open session's sidebar row and opens the adjacent one, or home, once a family
@@ -28,6 +29,7 @@ export function useSelectedRowArchiveKey({
 }): void
 {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const archiveSessions = useArchiveSessions();
 	const navigate = useNavigate();
 	const {isPinned} = usePins();
@@ -40,7 +42,7 @@ export function useSelectedRowArchiveKey({
 			archiving.current = true;
 			const archiveAndLeave = async () =>
 			{
-				const ids = await chooseSessionsToArchive(queryClient, activeItemId);
+				const ids = await chooseSessionsToArchive(queryClient, activeItemId, toast);
 				if (ids === null) return;
 				const adjacent = adjacentRowAfterArchive(
 					onScreenIds,

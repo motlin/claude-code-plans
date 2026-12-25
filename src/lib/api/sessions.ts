@@ -1254,6 +1254,24 @@ export async function requestSessionArchived(qc: QueryClient, sessionId: string,
 			method: archived ? "PUT" : "DELETE",
 		},
 	);
+	refetchSessionLists(qc);
+}
+
+/** Move a nested session to the top level for good, then refetch every list and the session's detail. */
+export async function requestSessionDetached(qc: QueryClient, sessionId: string): Promise<void>
+{
+	await apiFetch(
+		`/api/sessions/${encodeURIComponent(sessionId)}/detached`,
+		DetachedMutationResponse,
+		{
+			method: "PUT",
+		},
+	);
+	refetchSessionLists(qc);
+}
+
+function refetchSessionLists(qc: QueryClient): void
+{
 	for (const queryKey of [
 		sessionQueryKeys.all(),
 		sessionQueryKeys.recentLists(),

@@ -329,6 +329,39 @@ describe("archive in the session row menu", () =>
 				.map(([url]) => url.split("/")[3] ?? "");
 		}
 
+		/** Every PUT so far, in order, as "id/route". */
+		function puts(): string[]
+		{
+			return fetchMock.mock.calls
+				.filter(([, init]) => init?.method === "PUT")
+				.map(([url]) => url.replace("/api/sessions/", ""));
+		}
+
+		/** Answers archive and detach requests, failing the detach of every session in `failing`. */
+		function serveDetach(failing: readonly string[]): void
+		{
+			fetchMock.mockImplementation(async (url) =>
+			{
+				const [, , , id = "", action = ""] = url.split("/");
+				return Promise.resolve(
+					action === "detached" && failing.includes(id)
+						? Response.json(
+								{
+									error: "boom",
+								},
+								{
+									status: 500,
+								},
+							)
+						: Response.json(
+								{
+									[action]: true,
+								},
+							),
+				);
+			});
+		}
+
 		/** Archives `session` from its row menu and reads the dialog this opens, or null. */
 		async function archiveFromMenu(session: SessionListItem, listed: SessionListItem[])
 		{
@@ -400,8 +433,9 @@ describe("archive in the session row menu", () =>
 			);
 		});
 
-		it("asks about one working nested session of an untitled head, and Archive this session archives only the head", async () =>
+		it("asks about one working nested session of an untitled head, and Archive this session detaches it, then archives only the head", async () =>
 		{
+			serveDetach([]);
 			const head: SessionListItem =
 			{
 				...HEAD,
@@ -424,12 +458,13 @@ describe("archive in the session row menu", () =>
 					},
 				),
 			]);
-			const archived = await choose("Archive this session");
+			await choose("Archive this session");
 
 			expect(
 				{
 					dialog,
-					archived,
+					puts: puts(),
+					toasts: toastTexts(),
 				},
 			).toStrictEqual(
 				{
@@ -442,7 +477,36 @@ describe("archive in the session row menu", () =>
 						focused: "Archive this session",
 						archived: [],
 					},
-					archived: ["h1"],
+					puts: ["c1/detached", "h1/archived"],
+					toasts: ["Archived 1 sessionUndo"],
+				},
+			);
+		});
+
+		it.each([
+			{
+				failing: ["c2"],
+				toast: "Couldn’t move a nested session to the top level, so the session wasn’t archived. Try again.",
+			},
+			{
+				failing: ["c1", "c2"],
+				toast: "Couldn’t move 2 nested sessions to the top level, so the session wasn’t archived. Try again.",
+			},
+		])("keeps the head when detaching $failing fails", async ({failing, toast}) =>
+		{
+			serveDetach(failing);
+			await archiveFromMenu(HEAD, [HEAD, fork("c1"), fork("c2")]);
+			await choose("Archive this session");
+
+			expect(
+				{
+					puts: puts(),
+					toasts: toastTexts(),
+				},
+			).toStrictEqual(
+				{
+					puts: ["c1/detached", "c2/detached"],
+					toasts: [toast],
 				},
 			);
 		});
