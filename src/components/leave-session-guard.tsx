@@ -8,18 +8,35 @@ import {askedWithFocusRing, keepEditingFocus} from "../lib/keep-editing-focus";
 import {mayLeave, registerUnsavedWork} from "../lib/unsaved-session-work";
 import {ConfirmDialog} from "./confirm-dialog";
 
-interface LeaveSessionGuardProps
+interface LeavePageGuardProps
 {
-	/** The session's UUID; its page may be open under an alias. */
-	sessionId: string;
 	/** The file with unsaved edits. */
 	name: string;
-	/** Hides the question while the file's own "Leaving this tab" question is open. */
-	suppressed: boolean;
 	/** Holds the editor that "Keep editing" returns to. */
 	viewerRef: RefObject<HTMLElement | null>;
 	/** Drops the edits, just before the navigation goes ahead. */
 	onDiscard: () => void;
+}
+
+interface LeaveSessionGuardProps extends LeavePageGuardProps
+{
+	/** The session's UUID; its page may be open under an alias. */
+	sessionId: string;
+	/** Hides the question while the file's own "Leaving this tab" question is open. */
+	suppressed: boolean;
+}
+
+interface LeaveGuardProps extends LeavePageGuardProps
+{
+	/** The session whose archive drops the edits too, if any. */
+	sessionId: string | null;
+	suppressed: boolean;
+	/** What the question says the edits are lost by leaving. */
+	place: "session" | "page";
+	/** Whether a navigation takes the editor off the page. */
+	leaves: ShouldBlockFn;
+	/** Whether the router is still on the editor's page. */
+	stays: () => boolean;
 }
 
 /**
@@ -37,14 +54,55 @@ export function LeaveSessionGuard(props: LeaveSessionGuardProps)
 	return (router as typeof router | null | undefined) ? <RoutedLeaveSessionGuard {...props} /> : null;
 }
 
-function RoutedLeaveSessionGuard({sessionId, name, suppressed, viewerRef, onDiscard}: LeaveSessionGuardProps)
+function RoutedLeaveSessionGuard(props: LeaveSessionGuardProps)
 {
+	const {sessionId} = props;
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const resolveSessionId = useCallback(
 		(routeId: string) => getCachedSessionIdentity(queryClient, routeId),
 		[queryClient],
 	);
+	const leaves = useCallback<ShouldBlockFn>(
+		({action, current, next}) =>
+			!mayLeave(sessionId) &&
+			leavesSessionPage(
+				{
+					action,
+					current,
+					next,
+					sessionId,
+					resolveSessionId,
+				},
+			),
+		[sessionId, resolveSessionId],
+	);
+	const stays = useCallback(() =>
+	{
+		const page = router.state.matches.at(-1);
+		return page !== undefined && staysOnSessionPage(page, sessionId, resolveSessionId);
+	}, [router, sessionId, resolveSessionId]);
+	return <LeaveGuard {...props} place="session" leaves={leaves} stays={stays} />;
+}
+
+/**
+ * The same question for an edit page that belongs to no session. A change of search or hash keeps the page, and so asks
+ * nothing.
+ */
+export function LeavePageGuard(props: LeavePageGuardProps)
+{
+	const router = useRouter();
+	const [pathname] = useState(() => router.state.location.pathname);
+	const leaves = useCallback<ShouldBlockFn>(
+		({action, next}) => (action === "PUSH" || action === "BACK") && next.pathname !== pathname,
+		[pathname],
+	);
+	const stays = useCallback(() => router.state.location.pathname === pathname, [router, pathname]);
+	return <LeaveGuard {...props} sessionId={null} suppressed={false} place="page" leaves={leaves} stays={stays} />;
+}
+
+function LeaveGuard({sessionId, name, suppressed, viewerRef, onDiscard, place, leaves, stays}: LeaveGuardProps)
+{
 	/** The held navigation, until its first answer. */
 	const heldRef = useRef<
 	{
@@ -66,27 +124,17 @@ function RoutedLeaveSessionGuard({sessionId, name, suppressed, viewerRef, onDisc
 		focusAfterCloseRef.current = null;
 	}, []);
 	const shouldBlockFn = useCallback<ShouldBlockFn>(
-		({action, current, next}) =>
+		async (navigation) =>
 		{
-			const leaves =
-				!mayLeave(sessionId) &&
-				leavesSessionPage(
-					{
-						action,
-						current,
-						next,
-						sessionId,
-						resolveSessionId,
-					},
-				);
-			if (leaves)
+			const blocks = await leaves(navigation);
+			if (blocks)
 			{
 				noteAsker();
 				if (archiveAnswerRef.current === null) setArchiveCopy(false);
 			}
-			return leaves;
+			return blocks;
 		},
-		[sessionId, resolveSessionId, noteAsker],
+		[leaves, noteAsker],
 	);
 	const blocker = useBlocker(
 		{
@@ -112,27 +160,27 @@ function RoutedLeaveSessionGuard({sessionId, name, suppressed, viewerRef, onDisc
 		setArchiveAsks(false);
 		answer?.(discard);
 	}, []);
-	useEffect(
-		() =>
-			registerUnsavedWork(
+	useEffect(() =>
+	{
+		if (sessionId === null) return undefined;
+		return registerUnsavedWork(
+			{
+				sessionId,
+				ask: async () =>
 				{
-					sessionId,
-					ask: async () =>
+					noteAsker();
+					// A newer archive replaces the one that asks.
+					answerArchive(false);
+					setArchiveAsks(true);
+					setArchiveCopy(true);
+					return new Promise((resolve) =>
 					{
-						noteAsker();
-						// A newer archive replaces the one that asks.
-						answerArchive(false);
-						setArchiveAsks(true);
-						setArchiveCopy(true);
-						return new Promise((resolve) =>
-						{
-							archiveAnswerRef.current = resolve;
-						});
-					},
+						archiveAnswerRef.current = resolve;
+					});
 				},
-			),
-		[sessionId, noteAsker, answerArchive],
-	);
+			},
+		);
+	}, [sessionId, noteAsker, answerArchive]);
 	useEffect(
 		() => () =>
 		{
@@ -145,11 +193,10 @@ function RoutedLeaveSessionGuard({sessionId, name, suppressed, viewerRef, onDisc
 		{
 			const held = takeHeld();
 			if (held === null) return;
-			const page = router.state.matches.at(-1);
-			if (page !== undefined && staysOnSessionPage(page, sessionId, resolveSessionId)) held.proceed();
+			if (stays()) held.proceed();
 			else held.reset();
 		},
-		[router, sessionId, resolveSessionId, takeHeld],
+		[stays, takeHeld],
 	);
 
 	return (
@@ -172,7 +219,7 @@ function RoutedLeaveSessionGuard({sessionId, name, suppressed, viewerRef, onDisc
 			body={
 				archiveCopy
 					? `Your edits to ${name} haven’t been saved. Archiving discards them.`
-					: `Your edits to ${name} have not been saved. Leaving this session discards them.`
+					: `Your edits to ${name} have not been saved. Leaving this ${place} discards them.`
 			}
 			cancelLabel="Keep editing"
 			confirmLabel="Discard"

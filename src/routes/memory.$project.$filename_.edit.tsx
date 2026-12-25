@@ -4,7 +4,8 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {memoryDetailQueryOptions, useSaveMemory} from "../lib/api/memories";
 import {useMarkdownDraft} from "../hooks/use-markdown-draft";
 import {fromMdSlug} from "../lib/md-slug";
-import {lazy, Suspense, useCallback, useState} from "react";
+import {LeavePageGuard} from "../components/leave-session-guard";
+import {lazy, Suspense, useCallback, useRef, useState} from "react";
 
 const MarkdownEditor = lazy(async () =>
 	import("../components/markdown-editor").then((m) => (
@@ -39,6 +40,7 @@ function MemoryEditPage()
 
 	const initialMarkdown = data?.markdown ?? "";
 	const draft = useMarkdownDraft(initialMarkdown, saveMutation.mutateAsync);
+	const editorRef = useRef<HTMLDivElement>(null);
 	const [feedback, setFeedback] = useState<string | null>(null);
 
 	const navigate = useNavigate();
@@ -126,9 +128,12 @@ function MemoryEditPage()
 					</span>
 				)}
 			</div>
-			<Suspense fallback={<div className="text-t6 text-sm">Loading editor...</div>}>
-				<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={draft.change} />
-			</Suspense>
+			<div ref={editorRef}>
+				<Suspense fallback={<div className="text-t6 text-sm">Loading editor...</div>}>
+					<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={draft.change} />
+				</Suspense>
+			</div>
+			{draft.dirty && <LeavePageGuard name={fromMdSlug(slug)} viewerRef={editorRef} onDiscard={draft.discard} />}
 		</div>
 	);
 }

@@ -1,7 +1,9 @@
 import {pageTitle} from "../lib/route-title";
 import {noop} from "@tanstack/react-query";
 import {createFileRoute, useNavigate} from "@tanstack/react-router";
+import {useRef, useState} from "react";
 import {FileView} from "../components/files/file-view";
+import {LeavePageGuard} from "../components/leave-session-guard";
 import {decodeFilePath, encodeFilePath, fileViewQueryOptions} from "../lib/api/file";
 import {imageContentType} from "../lib/file-preview";
 
@@ -32,6 +34,8 @@ function FileViewerPage()
 	const {_splat: pathToken = ""} = Route.useParams();
 	const navigate = useNavigate();
 	const path = decodeFilePath(pathToken);
+	const viewerRef = useRef<HTMLDivElement>(null);
+	const [dirty, setDirty] = useState(false);
 
 	if (path === null)
 	{
@@ -43,6 +47,8 @@ function FileViewerPage()
 				key={path}
 				path={path}
 				hashNavigation
+				viewerRef={viewerRef}
+				onDirtyChange={setDirty}
 				onOpenFile={(sibling) =>
 					void navigate(
 						{
@@ -55,6 +61,16 @@ function FileViewerPage()
 					)
 				}
 			/>
+			{dirty && (
+				<LeavePageGuard
+					name={path.slice(path.lastIndexOf("/") + 1)}
+					viewerRef={viewerRef}
+					onDiscard={() =>
+					{
+						setDirty(false);
+					}}
+				/>
+			)}
 		</main>
 	);
 }
