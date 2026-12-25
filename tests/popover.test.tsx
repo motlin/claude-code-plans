@@ -74,7 +74,7 @@ describe("PopoverContent under a fine pointer", () =>
 			{
 				popupClass: "w-[360px] rounded-r7 p-3",
 				body: "Body",
-				positionerClass: "z-[130]",
+				positionerClass: "z-[120]",
 				side: "top",
 				align: "end",
 				presentation: null,
@@ -270,7 +270,7 @@ describe("PopoverContent under a coarse pointer", () =>
 				},
 				positioner:
 				{
-					class: "z-[130] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-[var(--menu-bg)]",
+					class: "z-[120] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-[var(--menu-bg)]",
 					position: "fixed",
 					inset: "auto 0px 0px",
 					transform: "none",

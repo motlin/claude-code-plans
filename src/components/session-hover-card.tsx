@@ -18,6 +18,7 @@ import {CLOSE_DELAY_MS, COLLISION_PADDING, POPUP_CLASS, SESSION_HOVER_CARD} from
 import {PrCardContext} from "./pr-card-context";
 import {RowHoverCardContext} from "./row-hover-card-context";
 import {AwaitingBodySkeleton} from "./session-awaiting-skeleton";
+import {useLayerClass} from "./ui/layer-depth";
 
 type PositionerProps = ComponentProps<typeof PreviewCard.Positioner>;
 
@@ -60,6 +61,7 @@ export function SessionHoverCard({
 	children,
 }: Readonly<SessionHoverCardProps>)
 {
+	const layer = useLayerClass("popover");
 	const titleId = useId();
 	const [open, setOpen] = useState(false);
 	const [prCardOpen, setPrCardOpen] = useState(false);
@@ -109,7 +111,7 @@ export function SessionHoverCard({
 						align={align}
 						collisionPadding={COLLISION_PADDING}
 						data-cds-portal=""
-						className="z-[100]"
+						className={layer}
 					>
 						<BlockedPopupContext.Provider value={titleId}>
 							<Suspense

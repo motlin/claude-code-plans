@@ -11,6 +11,7 @@ import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 import {Select} from "./ui/select";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
+import {useLayerClass} from "./ui/layer-depth";
 
 /** Upstream's `ece`: the quote card shows the prompt's first 600 characters. */
 const QUOTE_LIMIT = 600;
@@ -53,6 +54,7 @@ function fileCount(count: number): string
  */
 export function RewindConfirm({text, preview, conversation, onClose, onConfirm}: RewindConfirmProps)
 {
+	const layer = useLayerClass("modal");
 	const [choice, setChoice] = useState<RewindChoice>(conversation ? "both" : "code");
 	const [running, setRunning] = useState(false);
 	const cancelRef = useRef<HTMLButtonElement>(null);
@@ -80,10 +82,12 @@ export function RewindConfirm({text, preview, conversation, onClose, onConfirm}:
 			}}
 		>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+				<Dialog.Backdrop
+					className={`fixed inset-0 ${layer} bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+				/>
 				<DialogPopup
 					initialFocus={cancelRef}
-					className={`${DIALOG_NESTED_SCRIM_BLUR_CLASS} epitaxy-root fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col break-words ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+					className={`${DIALOG_NESTED_SCRIM_BLUR_CLASS} epitaxy-root fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col break-words ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
 					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
 						<DialogHeader

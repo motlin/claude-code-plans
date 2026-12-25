@@ -20,6 +20,7 @@ import {loadedPopoverSheet, preloadPopoverSheet} from "./popover-sheet-loader";
 import {useSheetPresentation} from "./sheet-presentation";
 import {overlayAttrs} from "../../lib/overlay";
 import {registerPopupOpener} from "../../lib/overlay-focus";
+import {useLayerClass} from "./layer-depth";
 
 interface PopoverSheet
 {
@@ -179,6 +180,7 @@ export function PopoverContent({
 	ariaLabel,
 }: PopoverContentProps)
 {
+	const layer = useLayerClass("popover");
 	const {sheet, treeId, dismiss} = useContext(PopoverSheetContext);
 	const popupRefCallback = useCallback(
 		(popup: HTMLDivElement | null) =>
@@ -209,7 +211,7 @@ export function PopoverContent({
 				align={align}
 				sideOffset={sideOffset}
 				data-side-offset={sideOffset}
-				className="z-[130]"
+				className={layer}
 			>
 				<BasePopover.Popup
 					data-cds="Popover"

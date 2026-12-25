@@ -30,9 +30,8 @@ import
 	LABEL_CLASS,
 	menuHintClass,
 	MenuKindContext,
+	useMenuLayer,
 	MenuLgContext,
-	PORTAL_CLASS,
-	POSITIONER_CLASS,
 	SHEET_SIZING,
 	type SheetSize,
 	SheetDismissContext,
@@ -412,6 +411,7 @@ export function MenuContent({
 			? resolvedCollisionAvoidance.fallbackAxisSide
 			: undefined;
 	const kind = useContext(MenuKindContext);
+	const layer = useMenuLayer();
 	/* Upstream's cds ContextMenu anchors a zero-size rect at the pointer +2px; Base UI's anchor is the pointer itself. */
 	const atPointer = kind === "ContextMenu" && !nested;
 	const sideOffset = sideOffsetProp ?? (atPointer ? CONTEXT_MENU_POINTER_OFFSET : 4);
@@ -438,9 +438,9 @@ export function MenuContent({
 	const popupClass = `${POPUP_CLASS} ${maxWidthClass} ${sizing.popup} ${sizing.text}`;
 	return (
 		<MenuLgContext.Provider value={sheet}>
-			<BaseMenu.Portal className={PORTAL_CLASS}>
+			<BaseMenu.Portal className={layer.portalClass}>
 				<BaseMenu.Positioner
-					className={POSITIONER_CLASS}
+					className={layer.positionerClass}
 					side={side}
 					align={align}
 					sideOffset={sideOffset}

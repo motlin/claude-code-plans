@@ -24,14 +24,14 @@ export function layerZ(kind: OverlayKind, depth = 0): number
 	return (depth + 1) * LAYER_BASE_STEP + OVERLAY_BANDS[kind];
 }
 
-/** Top-level `layerZ` values as literal classes, because Tailwind cannot see computed names. */
+/** `layerZ` at depths 0 to 3 as literal classes, because Tailwind cannot see computed names. */
 export const LAYER_CLASS =
 {
-	modal: "z-[140]",
-	tooltip: "z-[130]",
-	contextmenu: "z-[130]",
-	popover: "z-[120]",
-	menu: "z-[120]",
-	combobox: "z-[120]",
-	coachmark: "z-[110]",
-} as const satisfies Record<OverlayKind, string>;
+	modal: ["z-[140]", "z-[240]", "z-[340]", "z-[440]"],
+	tooltip: ["z-[130]", "z-[230]", "z-[330]", "z-[430]"],
+	contextmenu: ["z-[130]", "z-[230]", "z-[330]", "z-[430]"],
+	popover: ["z-[120]", "z-[220]", "z-[320]", "z-[420]"],
+	menu: ["z-[120]", "z-[220]", "z-[320]", "z-[420]"],
+	combobox: ["z-[120]", "z-[220]", "z-[320]", "z-[420]"],
+	coachmark: ["z-[110]", "z-[210]", "z-[310]", "z-[410]"],
+} as const satisfies Record<OverlayKind, readonly string[]>;

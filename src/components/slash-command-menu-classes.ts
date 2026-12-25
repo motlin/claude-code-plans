@@ -1,3 +1,5 @@
+import {LAYER_CLASS} from "../lib/overlay-layers";
+
 /*
  * The slash popup's rows are `h-control` (28px), not the generic menu's 32px touch rows, so this keeps its own map.
  * Heights feed the virtualizer: a section header is `py-1` plus one footnote line per `whitespace-pre-line` line, a
@@ -16,8 +18,7 @@ export const SLASH_CLASSES =
 	headerLineHeight: 17,
 } as const;
 
-export const POPUP_SURFACE_CLASS =
-	"z-[130] flex min-w-60 max-w-[min(32rem,calc(100vw-16px))] flex-col bg-[var(--menu-bg)] text-primary shadow-[var(--menu-shadow)] select-none";
+export const POPUP_SURFACE_CLASS = `${LAYER_CLASS.menu[0]} flex min-w-60 max-w-[min(32rem,calc(100vw-16px))] flex-col bg-[var(--menu-bg)] text-primary shadow-[var(--menu-shadow)] select-none`;
 
 /*
  * Upstream's positioner caps: `maxHeightCap` 384 with the grouped menu's gate off; with it on (`fixedWidth` 260) the

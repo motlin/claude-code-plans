@@ -6,6 +6,10 @@ import {useState} from "react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {ConfirmDialog} from "../src/components/confirm-dialog";
+import {Menu, MenuContent, MenuItem} from "../src/components/ui/menu";
+import {PopoverContent, PopoverRoot} from "../src/components/ui/popover";
+import {Select} from "../src/components/ui/select";
+import {Tooltip} from "../src/components/ui/tooltip";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {PanelsOff} from "./fizzy-lake-off";
 
@@ -340,5 +344,120 @@ describe("ConfirmDialog", () =>
 		expect(
 			["bg-backdrop", "backdrop-blur-[2px]"].filter((name) => backdrop?.classList.contains(name) === true),
 		).toStrictEqual(["bg-backdrop", "backdrop-blur-[2px]"]);
+	});
+
+	it("draws its overlays one layer above itself, and a nested dialog's another layer up", async () =>
+	{
+		const noop = () =>
+		{
+		};
+		const layerOf = (element: Element | null | undefined) =>
+			element?.className.split(" ").filter((name) => name.startsWith("z-")) ?? null;
+		const tooltipLayer = async (name: string) =>
+		{
+			fireEvent.pointerEnter(screen.getByText(name));
+			const layer = layerOf((await screen.findByRole("tooltip")).parentElement);
+			fireEvent.pointerLeave(screen.getByText(name));
+			await waitFor(() =>
+			{
+				expect(screen.queryByRole("tooltip")).toBeNull();
+			});
+			return layer;
+		};
+		const {rerender} = render(
+			<ConfirmDialog open onOpenChange={noop} title="Outer" confirmLabel="Go" onConfirm={noop}>
+				<Tooltip content="Outer tip">
+					<span>outer anchor</span>
+				</Tooltip>
+				<Select
+					ariaLabel="Scope"
+					value="one"
+					onChange={noop}
+					items={[
+						{
+							value: "one",
+							label: "One",
+						},
+					]}
+				/>
+			</ConfirmDialog>,
+		);
+		const outer = await screen.findByRole("alertdialog");
+		const outerLayers =
+		{
+			backdrop: layerOf(outer.parentElement?.querySelector(":scope > .bg-backdrop")),
+			popup: layerOf(outer),
+			tooltip: await tooltipLayer("outer anchor"),
+		};
+		fireEvent.click(screen.getByLabelText("Scope"));
+		const select = layerOf((await screen.findByRole("listbox")).closest("[data-side]:not([data-cds])"));
+
+		rerender(
+			<ConfirmDialog open onOpenChange={noop} title="Outer" confirmLabel="Go" onConfirm={noop}>
+				<PopoverRoot open>
+					<PopoverContent ariaLabel="Details">Popover body</PopoverContent>
+				</PopoverRoot>
+				<Menu open>
+					<MenuContent>
+						<MenuItem>Row</MenuItem>
+					</MenuContent>
+				</Menu>
+			</ConfirmDialog>,
+		);
+		const menu = (await screen.findByRole("menu")).parentElement;
+		const popover = screen.getByText("Popover body").parentElement;
+		const anchored =
+		{
+			menu: layerOf(menu),
+			menuPortal: menu?.parentElement?.className,
+			popover: layerOf(popover),
+		};
+
+		rerender(
+			<ConfirmDialog open onOpenChange={noop} title="Outer" confirmLabel="Go" onConfirm={noop}>
+				<ConfirmDialog open onOpenChange={noop} title="Inner" confirmLabel="Go" onConfirm={noop}>
+					<Tooltip content="Inner tip">
+						<span>inner anchor</span>
+					</Tooltip>
+				</ConfirmDialog>
+			</ConfirmDialog>,
+		);
+		const inner = (await screen.findByText("Inner")).closest("[role=alertdialog]");
+
+		expect(
+			{
+				outer: outerLayers,
+				select,
+				anchored,
+				inner:
+				{
+					backdrop: layerOf(inner?.parentElement?.querySelector(":scope > .bg-backdrop")),
+					popup: layerOf(inner),
+					tooltip: await tooltipLayer("inner anchor"),
+				},
+			},
+		).toStrictEqual(
+			{
+				outer:
+				{
+					backdrop: ["z-[140]"],
+					popup: ["z-[140]"],
+					tooltip: ["z-[230]"],
+				},
+				select: ["z-[220]"],
+				anchored:
+				{
+					menu: ["z-[220]"],
+					menuPortal: "[&>[data-base-ui-inert]]:z-[220]",
+					popover: ["z-[220]"],
+				},
+				inner:
+				{
+					backdrop: ["z-[240]"],
+					popup: ["z-[240]"],
+					tooltip: ["z-[330]"],
+				},
+			},
+		);
 	});
 });

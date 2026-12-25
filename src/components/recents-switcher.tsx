@@ -26,6 +26,7 @@ import
 	switchModifier,
 } from "../lib/recents-switcher-keys";
 import {isInKeystrokeSink} from "../lib/shortcuts/match";
+import {useLayerClass} from "./ui/layer-depth";
 
 /** Upstream's codeSession `</>` and project glyphs. */
 const KIND_ICONS =
@@ -52,6 +53,7 @@ function rowId(index: number): string
  */
 export function RecentsSwitcher()
 {
+	const layer = useLayerClass("modal");
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const pathname = useRouterState(
@@ -213,12 +215,12 @@ export function RecentsSwitcher()
 			}}
 		>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px]" />
+				<Dialog.Backdrop className={`fixed inset-0 ${layer} bg-backdrop backdrop-blur-[2px]`} />
 				<DialogPopup
 					unstyled
 					data-command-palette=""
 					initialFocus={listboxRef}
-					className="fixed left-1/2 z-50 w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 overflow-hidden rounded-[calc(var(--radius-composer)+0.375rem)] border-[0.5px] border-strong bg-surface-3 shadow-2xl outline-none md:w-[calc(100vw-5rem)]"
+					className={`fixed left-1/2 ${layer} w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 overflow-hidden rounded-[calc(var(--radius-composer)+0.375rem)] border-[0.5px] border-strong bg-surface-3 shadow-2xl outline-none md:w-[calc(100vw-5rem)]`}
 					style={
 					{
 						top: "max(1rem, min(25vh, calc(50vh - 220px)))",

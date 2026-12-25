@@ -2632,7 +2632,7 @@ describe("AttachedContextChips quote rows", () =>
 			{
 				side: "top",
 				box: [
-					["fixed", "pointer-events-none", "z-[140]"],
+					["fixed", "pointer-events-none", "z-[130]"],
 					"left: 442px; top: 520px; width: 592px; height: 22px;",
 				],
 				content: "The build step runs vitest first and then the typecheck.",

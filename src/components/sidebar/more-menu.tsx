@@ -15,6 +15,7 @@ import {Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger} from "../ui/men
 import {navItems, type NavItem} from "./navigation";
 import type {Section} from "./types";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "../ui/dialog-classes";
+import {useLayerClass} from "../ui/layer-depth";
 
 export interface NavBadge
 {
@@ -132,6 +133,7 @@ function EditSidebarDialog({
 	visibleNavSections: readonly NavSection[];
 })
 {
+	const layer = useLayerClass("modal");
 	const setPinned = useSetNavSectionPinned();
 	const visible = new Set(visibleNavSections);
 	const panels = useFizzyLake("panels");
@@ -143,10 +145,12 @@ function EditSidebarDialog({
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+				<Dialog.Backdrop
+					className={`fixed inset-0 ${layer} bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+				/>
 				<DialogPopup
 					initialFocus={doneRef}
-					className={`${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+					className={`${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
 					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
 						<DialogHeader

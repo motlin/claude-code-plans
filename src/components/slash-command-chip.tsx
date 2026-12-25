@@ -6,6 +6,7 @@ import {splitLeadingSlashCommand} from "../lib/slash-commands";
 import {SLASH_COMMAND_CARD_CLASS, SlashCommandCardBody} from "./slash-command-card";
 import {SlashCommandsContext} from "./slash-commands-context";
 import {UserPlainText} from "./user-plain-text";
+import {useLayerClass} from "./ui/layer-depth";
 
 const CHIP_CLASS =
 	"group relative inline-flex items-baseline rounded-r5 text-upstream-accent cursor-pointer align-baseline";
@@ -29,6 +30,7 @@ const HIGHLIGHT_CLASS =
  */
 function SlashCommandChip({name}: {name: string})
 {
+	const layer = useLayerClass("popover");
 	const commands = useContext(SlashCommandsContext);
 	const description = commands.find((command) => command.name === name)?.description;
 	const look = useFizzyLake("color") ? "fizzy" : "base";
@@ -54,7 +56,7 @@ function SlashCommandChip({name}: {name: string})
 				</span>
 			</PreviewCard.Trigger>
 			<PreviewCard.Portal>
-				<PreviewCard.Positioner side="top" align="start" sideOffset={6} className="z-[130]">
+				<PreviewCard.Positioner side="top" align="start" sideOffset={6} className={layer}>
 					<PreviewCard.Popup data-slash-command-card="" className={SLASH_COMMAND_CARD_CLASS}>
 						<SlashCommandCardBody name={name} description={description} />
 					</PreviewCard.Popup>

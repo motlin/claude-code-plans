@@ -13,6 +13,7 @@ import {useDialogPad} from "./ui/dialog-pad";
 import {DialogHeader} from "./ui/dialog-header";
 import {DialogPopup} from "./ui/dialog-popup";
 import {Skeleton} from "./ui/skeleton";
+import {useLayerClass} from "./ui/layer-depth";
 
 /**
  * The ⌘/ modal's shell (upstream `jh`, outside its lazy chunk): the backdrop, the popup, its scroller and the
@@ -28,6 +29,7 @@ export function KeyboardShortcutsDialogFrame({
 	children: ReactNode;
 })
 {
+	const layer = useLayerClass("modal");
 	const isOpen = useSyncExternalStore(
 		subscribeKeyboardShortcutsOpen,
 		getKeyboardShortcutsOpen,
@@ -37,7 +39,9 @@ export function KeyboardShortcutsDialogFrame({
 	return (
 		<Dialog.Root open={isOpen} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+				<Dialog.Backdrop
+					className={`fixed inset-0 ${layer} bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+				/>
 				<DialogPopup
 					{...(initialFocus === undefined
 						? {}
@@ -47,7 +51,7 @@ export function KeyboardShortcutsDialogFrame({
 							})}
 					tabIndex={-1}
 					data-perf-overlay="keyboard_shortcuts_dialog"
-					className={`fixed top-1/2 left-1/2 z-50 flex h-dvh max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[520px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale,filter] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100`}
+					className={`fixed top-1/2 left-1/2 ${layer} flex h-dvh max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[520px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale,filter] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100`}
 				>
 					<div
 						className={`isolate flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y rounded-[inherit] p-4 ${ring} [scroll-timeline:--sc-dialog-scroll_block] [:where([data-cds-tall-window])_&]:scroll-pt-[56px] panels-fine:[:where([data-cds-tall-window])_&]:scroll-pt-[52px]`}

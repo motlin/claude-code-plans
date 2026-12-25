@@ -37,6 +37,7 @@ import
 	SESSION_HOVER_CARD,
 } from "./session-hover-card-classes";
 import {SessionStateIcon} from "./status-dot";
+import {useLayerClass} from "./ui/layer-depth";
 
 export type {SessionLinkChipState} from "../lib/session-link-href";
 
@@ -218,6 +219,7 @@ function ChipHoverCard({
 	disabled: boolean;
 })
 {
+	const layer = useLayerClass("popover");
 	const [open, setOpen] = useState(false);
 	return (
 		<PreviewCard.Root open={open && !disabled} onOpenChange={setOpen}>
@@ -228,7 +230,7 @@ function ChipHoverCard({
 					sideOffset={6}
 					collisionPadding={COLLISION_PADDING}
 					data-cds-portal=""
-					className="z-[100]"
+					className={layer}
 				>
 					<PreviewCard.Popup data-session-chip-card="" className={`${POPUP_CLASS} ${CHIP_CARD_WIDTH}`}>
 						<ChipStatusCard target={target} refs={refs} />

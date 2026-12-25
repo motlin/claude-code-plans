@@ -1,6 +1,8 @@
 import {createContext, type KeyboardEvent, type RefObject, useContext} from "react";
 
 import {ICON_SLOT_CLASS, ICON_SLOT_FIRST_LINE_CLASS} from "../../lib/icon-sizes";
+import {LayerDepthContext, useLayerClass} from "./layer-depth";
+import {layerZ, type OverlayKind} from "../../lib/overlay-layers";
 
 /* The pieces of the menu primitive that both the anchored popup (./menu) and the lazy sheet (./menu-sheet) use. */
 
@@ -72,13 +74,46 @@ export function useMenuSizing()
 	return useContext(MenuLgContext) ? SHEET_SIZING : MENU_CLASSES;
 }
 
-export const POSITIONER_CLASS = "z-[130] outline-none";
+/** The band each menu kind draws in. */
+const MENU_BAND =
+{
+	Menu: "menu",
+	ContextMenu: "contextmenu",
+} as const satisfies Record<MenuKind, OverlayKind>;
 
 /**
  * Base UI's backdrop (a modal or context menu's fixed inset-0 sibling of the positioner) takes the positioner's
- * stacking, as upstream's does, so an outside click over a z-50 dialog lands on it and shuts only the menu.
+ * stacking, as upstream's does, so an outside click over a dialog lands on it and shuts only the menu.
+ * Literals per layer depth, so Tailwind's scanner emits them.
  */
-export const PORTAL_CLASS = "[&>[data-base-ui-inert]]:z-[130]";
+const PORTAL_CLASS =
+{
+	Menu: [
+		"[&>[data-base-ui-inert]]:z-[120]",
+		"[&>[data-base-ui-inert]]:z-[220]",
+		"[&>[data-base-ui-inert]]:z-[320]",
+		"[&>[data-base-ui-inert]]:z-[420]",
+	],
+	ContextMenu: [
+		"[&>[data-base-ui-inert]]:z-[130]",
+		"[&>[data-base-ui-inert]]:z-[230]",
+		"[&>[data-base-ui-inert]]:z-[330]",
+		"[&>[data-base-ui-inert]]:z-[430]",
+	],
+} as const satisfies Record<MenuKind, readonly string[]>;
+
+/** The enclosing menu's stacking: its portal and positioner classes, and the z-index of a sheet level drilled over it. */
+export function useMenuLayer()
+{
+	const kind = useContext(MenuKindContext);
+	const depth = useContext(LayerDepthContext);
+	const band = MENU_BAND[kind];
+	return {
+		portalClass: PORTAL_CLASS[kind][depth],
+		positionerClass: `${useLayerClass(band)} outline-none`,
+		nestedZ: layerZ(band, depth + 1),
+	};
+}
 
 /** One sheet level's link to its tree: the shared tree id, and how a submenu marks this level drilled. */
 export interface SheetLevel

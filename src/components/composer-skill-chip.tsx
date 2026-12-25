@@ -3,6 +3,7 @@ import {type MouseEvent, useLayoutEffect, useRef, useState} from "react";
 
 import {useFizzyLake} from "../lib/fizzy-lake";
 import {SLASH_COMMAND_CARD_CLASS, SlashCommandCardBody} from "./slash-command-card";
+import {useLayerClass} from "./ui/layer-depth";
 
 /** Upstream `pn`'s trigger; the only part of the pointer-transparent overlay that takes the mouse. */
 const TRIGGER_CLASS = "inline-flex relative pointer-events-auto";
@@ -50,6 +51,7 @@ export function ComposerSkillChip({
 	onPress: (event: MouseEvent<HTMLSpanElement>) => void;
 })
 {
+	const layer = useLayerClass("popover");
 	const [cardOpen, setCardOpen] = useState(false);
 	const look = useFizzyLake("color") ? "fizzy" : "base";
 	const chipRef = useRef<HTMLSpanElement>(null);
@@ -104,7 +106,7 @@ export function ComposerSkillChip({
 						</span>
 					</PreviewCard.Trigger>
 					<PreviewCard.Portal>
-						<PreviewCard.Positioner side="top" align="start" sideOffset={6} className="z-[130]">
+						<PreviewCard.Positioner side="top" align="start" sideOffset={6} className={layer}>
 							<PreviewCard.Popup data-slash-command-card="" className={SLASH_COMMAND_CARD_CLASS}>
 								<SlashCommandCardBody name={name} description={description} />
 							</PreviewCard.Popup>

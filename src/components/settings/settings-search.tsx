@@ -30,6 +30,7 @@ import {Icon} from "../ui/icon";
 import {SHEET_BODY_CLASS} from "../ui/popover-sheet";
 import {CUSTOMIZE_SECTION_ICONS, SETTINGS_TAB_ICONS} from "./settings-tab-icons";
 import {overlayAttrs} from "../../lib/overlay";
+import {useLayerClass} from "../ui/layer-depth";
 
 /**
  * `label` with the query's first word-start (else first) occurrence in the accent color. Like upstream,
@@ -207,6 +208,7 @@ export function SettingsSearch({
 	inputRef?: RefObject<HTMLInputElement | null>;
 })
 {
+	const layer = useLayerClass("popover");
 	const [query, setQuery] = useState("");
 	const [expanded, setExpanded] = useState<ReadonlySet<SettingsSearchSection>>(() => new Set());
 	const [announcement, setAnnouncement] = useState("");
@@ -421,7 +423,7 @@ export function SettingsSearch({
 				</div>
 			</Popover.Trigger>
 			<Popover.Portal>
-				<Popover.Positioner anchor={anchorRef} side="bottom" align="start" sideOffset={4} className="z-[60]">
+				<Popover.Positioner anchor={anchorRef} side="bottom" align="start" sideOffset={4} className={layer}>
 					<Popover.Popup
 						id={listId}
 						data-cds="Popover"

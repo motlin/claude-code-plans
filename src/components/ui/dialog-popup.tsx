@@ -1,9 +1,10 @@
 import {AlertDialog} from "@base-ui/react/alert-dialog";
 import {Dialog} from "@base-ui/react/dialog";
-import {type ComponentProps, type Ref, type RefObject, useCallback} from "react";
+import {type ComponentProps, type ReactNode, type Ref, type RefObject, useCallback, useContext} from "react";
 
 import {useTallWindowRef} from "./dialog-band";
 import {useDialogPad} from "./dialog-pad";
+import {LayerDepthContext} from "./layer-depth";
 import {useDialogFinalFocus} from "./use-dialog-final-focus";
 import {overlayAttrs} from "../../lib/overlay";
 
@@ -43,6 +44,7 @@ export function DialogPopup({
 	restoreFocus,
 	unstyled = false,
 	className,
+	children,
 	...props
 }: DialogPopupProps)
 {
@@ -78,7 +80,9 @@ export function DialogPopup({
 			className={unstyled ? className : withPageBg(className)}
 			ref={mergedRef}
 			finalFocus={finalFocus ?? gatedFinalFocus}
-		/>
+		>
+			<NextLayer>{children}</NextLayer>
+		</Dialog.Popup>
 	);
 }
 
@@ -105,6 +109,7 @@ export function AlertDialogPopup({
 	finalFocus,
 	focusAfterClose,
 	triggerRef,
+	children,
 	...props
 }: ComponentProps<typeof AlertDialog.Popup> & Omit<PopupFocusProps, "modal" | "restoreFocus">)
 {
@@ -131,8 +136,17 @@ export function AlertDialogPopup({
 		[focusAfterClose, usualFinalFocus],
 	);
 	return (
-		<AlertDialog.Popup {...overlayAttrs} {...props} ref={mergedRef} finalFocus={finalFocus ?? chosenFinalFocus} />
+		<AlertDialog.Popup {...overlayAttrs} {...props} ref={mergedRef} finalFocus={finalFocus ?? chosenFinalFocus}>
+			<NextLayer>{children}</NextLayer>
+		</AlertDialog.Popup>
 	);
+}
+
+/** Upstream's re-provided `s6`: overlays opened from inside the dialog stack one layer above it. */
+function NextLayer({children}: {children: ReactNode})
+{
+	const depth = useContext(LayerDepthContext) + 1;
+	return <LayerDepthContext.Provider value={depth}>{children}</LayerDepthContext.Provider>;
 }
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null)

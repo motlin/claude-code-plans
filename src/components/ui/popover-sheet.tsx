@@ -6,6 +6,7 @@ import {useCloseWatcher} from "../../lib/use-close-watcher";
 import {SHEET_TALL_HEIGHT, SHEET_TEXT_ENTRY, SheetDragContext, useSheetDrag} from "./menu-sheet-drag";
 import {overlayAttrs} from "../../lib/overlay";
 import {registerPopupOpener} from "../../lib/overlay-focus";
+import {useLayerClass} from "./layer-depth";
 
 /* Upstream's gM: `duration-sheet ease-out`, which compute to 0.3s and the phone-sheet curve. */
 const SHEET_MOTION = "duration-[300ms] ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none";
@@ -15,7 +16,7 @@ const SHEET_SCRIM_CLASS = `draggable-none fixed inset-0 bg-backdrop transition-o
 
 /** Upstream's Xd: paints the sheet surface below the positioner so overscroll never shows the page. */
 const SHEET_POSITIONER_CLASS =
-	"z-[130] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-[var(--menu-bg)]";
+	"after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-[var(--menu-bg)]";
 
 /** Upstream's zA: pinned full-width to the bottom edge, ignoring the trigger. */
 const SHEET_POSITIONER_STYLE =
@@ -403,6 +404,7 @@ export function PopoverSheetContent({
 	dismiss: () => void;
 })
 {
+	const layer = useLayerClass("popover");
 	const [popup, setPopupState] = useState<HTMLDivElement | null>(null);
 	const [detent, setDetent] = useState<SheetDetent>("default");
 	const [floor, setFloor] = useState<SheetFloor>("content");
@@ -443,7 +445,7 @@ export function PopoverSheetContent({
 					className={SHEET_SCRIM_CLASS}
 				/>
 				<BasePopover.Positioner
-					className={SHEET_POSITIONER_CLASS}
+					className={`${layer} ${SHEET_POSITIONER_CLASS}`}
 					style={sheetPositionerStyle(keyboard)}
 					collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
 					disableAnchorTracking

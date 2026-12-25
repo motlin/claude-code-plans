@@ -6,6 +6,7 @@ import {textareaCaretRect} from "../lib/textarea-caret";
 import {emojiOptionId} from "./emoji-option-id";
 import {useItemClass} from "./ui/menu-internals";
 import {ViewportPortal} from "./viewport-portal";
+import {layerZ} from "../lib/overlay-layers";
 
 /**
  * Upstream's popup Surface class minus the cds reset (local has no `cds-reset`/`draggable-none` utilities); it starts
@@ -21,11 +22,8 @@ const LIST_CLASS =
 /** Upstream `NJ` default variant: local's menu row recipe (28px on a fine pointer). */
 const ROW_VARIANT_CLASS = "text-primary data-[highlighted]:bg-fill-ghost-hover";
 
-/**
- * Local composer popups (`/` and `@`) layer at 130 so they clear the composer's own stacked chrome; upstream's base-layer
- * 60 would sit under them, so the emoji popup shares their layer.
- */
-const POPUP_Z_INDEX = 130;
+/** The composer's `/` and `@` popups' layer, which clears its stacked chrome; upstream's base-layer 60 would sit under it. */
+const POPUP_Z_INDEX = layerZ("menu");
 
 /**
  * The claude.ai/code `:shortcode` emoji popup (emoji-suggestion `G`): up to eight `:name:` rows, fixed to the viewport

@@ -683,7 +683,7 @@ describe("Composer slash commands", () =>
 					"text-balance",
 					"shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)]",
 					"dark:shadow-panel-sm-cds",
-					"z-[130]",
+					"z-[120]",
 					"transition-[opacity,scale]",
 					"duration-150",
 					"motion-reduce:transition-none",
@@ -1953,7 +1953,7 @@ describe("Composer slash commands", () =>
 					"shadow-[var(--menu-shadow)]",
 					"text-primary",
 					"w-max",
-					"z-[130]",
+					"z-[120]",
 				],
 				scroller: [
 					"min-h-0",

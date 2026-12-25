@@ -14,6 +14,7 @@ import {PathBreak} from "../ui/path-break";
 import {POPUP_SEARCH_CLASS} from "../ui/popup-list-classes";
 import {Tooltip} from "../ui/tooltip";
 import {EnvironmentBarIconOnlyContext} from "../use-environment-bar-icon-only";
+import {useLayerClass} from "../ui/layer-depth";
 
 /*
  * The home composer's folder picker, copied from claude.ai/code's repository
@@ -90,6 +91,7 @@ function keepFocusInPopup(popup: HTMLElement | null): boolean
 
 export function ProjectPicker({projects, selected, onSelect, triggerRef}: ProjectPickerProps)
 {
+	const layer = useLayerClass("popover");
 	const baseId = useId();
 	const popupRef = useRef<HTMLDivElement>(null);
 	const listboxId = `${baseId}-listbox`;
@@ -263,7 +265,7 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 				</Popover.Trigger>
 			</Tooltip>
 			<Popover.Portal>
-				<Popover.Positioner side="top" align="start" sideOffset={6} className="z-[130] outline-none">
+				<Popover.Positioner side="top" align="start" sideOffset={6} className={`${layer} outline-none`}>
 					<Popover.Popup
 						{...overlayAttrs}
 						ref={popupRef}

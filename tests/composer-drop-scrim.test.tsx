@@ -7,7 +7,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {type FileDropPriority, useFileDropTarget} from "../src/components/composer-drop-scrim";
 import {ComposerDropScrim} from "../src/components/composer-drop-scrim-overlay";
 import {ICON_SIZE_TABLE, iconFontSize} from "../src/lib/icon-sizes";
-import {ESCAPE_Z} from "../src/lib/overlay-layers";
+import {ESCAPE_Z, LAYER_CLASS} from "../src/lib/overlay-layers";
 
 const onFileDrop = vi.fn<(files: readonly File[]) => void>();
 
@@ -184,25 +184,57 @@ describe("page-wide drop scrim", () =>
 
 	it("stacks above every other local overlay", () =>
 	{
-		// Upstream's toast viewport (`W_`) shares the 9000 tier, and the focus-landing ring's pseudo-element stacks inside its own context rather than over the page.
-		const values = globSync("src/**/*.{ts,tsx,css}")
-			.filter((path) => path !== "src/components/toast.tsx")
-			.flatMap((path) =>
-				[...readFileSync(path, "utf8").matchAll(/(?:z-\[|zIndex:\s*|z-index:\s*|Z_INDEX = )(\d+)/g)].map(
-					([, value]) => Number(value),
-				),
-			)
-			.filter((value) => value !== 2147483647);
+		const sources = globSync("src/**/*.{ts,tsx,css}")
+			.toSorted()
+			.map((path) => (
+			{
+				path,
+				source: readFileSync(path, "utf8"),
+			}));
+		const bands = new Set(
+			Object.values(LAYER_CLASS)
+				.flat()
+				.map((name) => Number(name.slice("z-[".length, -1))),
+		);
+		const offBand = sources.flatMap(({path, source}) =>
+			[...source.matchAll(/(?:z-\[|zIndex:\s*|z-index:\s*|Z_INDEX = )(\d+)/g)]
+				.map(([, value]) => Number(value))
+				.filter((value) => value >= 100 && !bands.has(value))
+				.map((value) => `${path}: ${value}`),
+		);
+		const atFifty = sources.flatMap(({path, source}) =>
+			Array.from(source.matchAll(/[\w:-]*\bz-50\b/g), ([name]) => `${path}: ${name}`),
+		);
 
 		expect(
 			{
 				scrim: ESCAPE_Z,
-				above: Math.max(...values) < ESCAPE_Z,
+				above: Math.max(...bands) < ESCAPE_Z,
+				offBand,
+				atFifty,
 			},
 		).toStrictEqual(
 			{
 				scrim: 9000,
 				above: true,
+				offBand: [
+					// Stacks toasts inside their own viewport.
+					"src/components/toast.tsx: 100",
+					// Sticks inside the dialog's own stacking context.
+					"src/components/ui/dialog-header.tsx: 1000",
+					// The focus-landing rings: one inside its region's own context, two over main.
+					"src/styles/globals.css: 2147483647",
+					"src/styles/globals.css: 100",
+					"src/styles/globals.css: 100",
+				],
+				// None is a dialog backdrop or popup, which take the modal band.
+				atFifty: [
+					"src/components/panes/use-tab-tear-out.ts: z-50",
+					"src/components/sidebar/Sidebar.tsx: z-50",
+					"src/components/slash-command-menu.tsx: z-50",
+					"src/components/ui/dialog-classes.ts: after:z-50",
+					"src/components/ui/tooltip-classes.ts: z-50",
+				],
 			},
 		);
 	});

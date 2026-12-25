@@ -47,6 +47,7 @@ import {placeTooltip, type TooltipAlign, type TooltipPlacement} from "./tooltip-
 import {TooltipGroupContext, type TooltipGroupValue} from "./tooltip-group-context";
 import {TooltipPortalContext} from "./tooltip-portal-context";
 import {mergeRefs, mergeTriggerProps, type TooltipTriggerProps} from "./tooltip-trigger-props";
+import {useLayerClass} from "./layer-depth";
 
 /** The side classes' 4px gap widened to upstream's `sideOffset 8` (the @ mention row path tip). */
 function widenOffset(sideClass: string): string
@@ -252,6 +253,7 @@ export function Tooltip({
 	children: ReactElement<TooltipTriggerProps>;
 })
 {
+	const layer = useLayerClass("tooltip");
 	const secondaryRows: readonly TooltipRow[] =
 		secondary === undefined ? [] : "content" in secondary ? [secondary] : secondary;
 	const secondaryKey = secondaryRows.map((row) => `${row.content}\u0000${row.shortcut}`).join("\u0001");
@@ -604,7 +606,7 @@ export function Tooltip({
 		open &&
 		(portal ? (
 			<ViewportPortal>
-				<span className="pointer-events-none fixed z-[140]" style={anchorBox}>
+				<span className={`pointer-events-none fixed ${layer}`} style={anchorBox}>
 					{tipElement}
 				</span>
 			</ViewportPortal>

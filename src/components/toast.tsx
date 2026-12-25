@@ -32,6 +32,7 @@ import
 	type ToastOptions,
 	type ToastVariant,
 } from "./toast-context";
+import {ESCAPE_Z} from "../lib/overlay-layers";
 
 interface ToastEntry extends ToastOptions
 {
@@ -178,7 +179,6 @@ const VIEWPORT_CLASS =
 	"pointer-events-none fixed right-4 bottom-4 flex w-[360px] max-w-[calc(100vw-2rem)] flex-col-reverse gap-md [&:where(:root[dir=rtl]_:dir(rtl))]:right-auto [&:where(:root[dir=rtl]_:dir(rtl))]:left-4";
 
 /** Upstream's toast layer: above every portalled menu and dialog, the image viewer included. */
-const VIEWPORT_Z_INDEX = 9000;
 
 /** Base UI `Toast.Viewport` as upstream styles it. */
 const REGION_CLASS = "pointer-events-auto relative outline-none focus-visible:outline-hidden";
@@ -445,7 +445,7 @@ export function ToastProvider({
 					data-position="bottom-right"
 					style={
 					{
-						zIndex: VIEWPORT_Z_INDEX,
+						zIndex: ESCAPE_Z,
 					}}
 					className={VIEWPORT_CLASS}
 				>

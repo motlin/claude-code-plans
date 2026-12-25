@@ -10,6 +10,7 @@ import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
 import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
+import {useLayerClass} from "./ui/layer-depth";
 
 /* Upstream cds `Lf` (Dialog.Description) with the dialog's `mb-4`. */
 const DESCRIPTION_CLASS = "mb-4 text-body font-normal text-secondary break-words";
@@ -61,6 +62,7 @@ export function NewOutputStyleDialog({
 	onCreated: (name: string) => void;
 })
 {
+	const layer = useLayerClass("modal");
 	const descriptionRef = useRef<HTMLTextAreaElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
 	const nameId = useId();
@@ -169,10 +171,12 @@ export function NewOutputStyleDialog({
 			}}
 		>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+				<Dialog.Backdrop
+					className={`fixed inset-0 ${layer} bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+				/>
 				<DialogPopup
 					initialFocus={descriptionRef}
-					className={`fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+					className={`fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
 					<div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${pad.p} ${bandBody}`}>
 						<DialogHeader title="New output style" />

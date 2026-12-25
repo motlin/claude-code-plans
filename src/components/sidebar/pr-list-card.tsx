@@ -7,6 +7,7 @@ import {PrDiffStat} from "../diff-stat";
 import {usePrCardContext} from "../pr-card-context";
 import {COLLISION_PADDING, POPUP_CLASS} from "../session-hover-card-classes";
 import {Icon, type IconName} from "../ui/icon";
+import {useLayerClass} from "../ui/layer-depth";
 
 /** Upstream `Xs`: each entry state's icon and git colour (approved reads as opened, changes requested as closed). */
 const STATE_LOOKS =
@@ -145,6 +146,7 @@ interface PrListCardProps
  */
 export function PrListCard({entries, keyboardOnly = false, pastTheSlot = false, children}: PrListCardProps)
 {
+	const layer = useLayerClass("popover");
 	const {rowCardOpen, menuOpen, onPrCardOpenChange} = usePrCardContext();
 	const rtl = useDirection() === "rtl";
 	const [open, setOpen] = useState(false);
@@ -228,7 +230,7 @@ export function PrListCard({entries, keyboardOnly = false, pastTheSlot = false, 
 							}
 						: {})}
 					data-cds-portal=""
-					className="z-[100]"
+					className={layer}
 				>
 					<PreviewCard.Popup
 						ref={popupRef}

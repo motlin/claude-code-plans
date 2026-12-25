@@ -6,6 +6,7 @@ import type {ToolResultImage} from "../lib/session-utils";
 import {FailedImageNotice} from "./failed-image-notice";
 import {ImageContextMenu} from "./image-context-menu";
 import {Icon} from "./ui/icon";
+import {useLayerClass} from "./ui/layer-depth";
 
 const ImageViewer = lazy(async () =>
 	import("./image-viewer").then((module) => (
@@ -222,6 +223,7 @@ interface ThumbnailProps
  */
 function Thumbnail({shot, caption, descriptionId, groupIndex, total, lazy, viewerOpen, onOpen}: ThumbnailProps)
 {
+	const layer = useLayerClass("popover");
 	const [previewOpen, setPreviewOpen] = useState(false);
 	const src = imageSrc(shot);
 	const {failed, ref, onError} = useImageFailed(src);
@@ -283,7 +285,7 @@ function Thumbnail({shot, caption, descriptionId, groupIndex, total, lazy, viewe
 				</PreviewCard.Trigger>
 			</ImageContextMenu>
 			<PreviewCard.Portal>
-				<PreviewCard.Positioner side="top" align="end" className="pointer-events-none z-[100]">
+				<PreviewCard.Positioner side="top" align="end" className={`pointer-events-none ${layer}`}>
 					<PreviewCard.Popup data-screenshot-preview="" className={PREVIEW_POPUP_CLASS}>
 						<div className="overflow-hidden rounded-[inherit]">
 							<img

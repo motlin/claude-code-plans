@@ -1,5 +1,6 @@
 import {Popover} from "@base-ui/react/popover";
 import type {ReactNode} from "react";
+import {useLayerClass} from "./layer-depth";
 
 const DEFAULT_DELAY_MS = 300;
 
@@ -32,6 +33,7 @@ export function InfoTip({
 	tabIndex?: number;
 })
 {
+	const layer = useLayerClass("popover");
 	return (
 		<Popover.Root>
 			<Popover.Trigger
@@ -51,7 +53,7 @@ export function InfoTip({
 				{icon}
 			</Popover.Trigger>
 			<Popover.Portal>
-				<Popover.Positioner side={side} align="center" sideOffset={6} className="z-[120]">
+				<Popover.Positioner side={side} align="center" sideOffset={6} className={layer}>
 					<Popover.Popup aria-label={ariaLabel} className={INFO_TIP_POPUP_CLASS}>
 						<span className="block px-2 py-1.5 min-w-0 break-words">{content}</span>
 					</Popover.Popup>

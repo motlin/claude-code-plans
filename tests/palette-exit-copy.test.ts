@@ -120,7 +120,7 @@ function removeMadeCopies()
 function mountPalette(rows = 2)
 {
 	const portal = document.createElement("div");
-	portal.innerHTML = `<div class="fixed inset-0 z-50 bg-backdrop draggable-none" data-open="" role="presentation"></div><div id="popup" role="dialog" aria-modal="true" data-open="" data-command-palette="" class="fixed draggable-none" tabindex="-1"><div class="flex flex-col overflow-y-auto">${Array.from(
+	portal.innerHTML = `<div class="fixed inset-0 z-[140] bg-backdrop draggable-none" data-open="" role="presentation"></div><div id="popup" role="dialog" aria-modal="true" data-open="" data-command-palette="" class="fixed draggable-none" tabindex="-1"><div class="flex flex-col overflow-y-auto">${Array.from(
 		{
 			length: rows,
 		},
@@ -443,8 +443,8 @@ describe("makePaletteExitCopy (upstream km)", () =>
 		).toStrictEqual(
 			{
 				html: [
-					`<div class="fixed inset-0 z-50 pointer-events-none" data-palette-exit-copy="" aria-hidden="true" inert="" style="pointer-events: none;">` +
-						`<div class="fixed inset-0 z-50 bg-backdrop" style="animation: none; transition: none; opacity: 1;"></div>` +
+					`<div class="fixed inset-0 z-[140] pointer-events-none" data-palette-exit-copy="" aria-hidden="true" inert="" style="pointer-events: none;">` +
+						`<div class="fixed inset-0 z-[140] bg-backdrop" style="animation: none; transition: none; opacity: 1;"></div>` +
 						`<div class="fixed">` +
 						`<div class="flex flex-col overflow-y-auto" style="animation: none; transition: none;">` +
 						`<div style="animation: none; transition: none;">row 0</div><div style="animation: none; transition: none;">row 1</div>` +
@@ -639,7 +639,7 @@ describe("scrim hand-off to the next overlay (upstream km's k loop)", () =>
 			},
 		).toStrictEqual(
 			{
-				children: [["fixed inset-0 z-50 bg-backdrop"], ["fixed"]],
+				children: [["fixed inset-0 z-[140] bg-backdrop"], ["fixed"]],
 				order: true,
 			},
 		);

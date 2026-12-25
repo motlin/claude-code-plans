@@ -27,7 +27,7 @@ import
 	LABEL_CLASS,
 	MenuKindContext,
 	MenuLgContext,
-	POSITIONER_CLASS,
+	useMenuLayer,
 	MENU_CLASSES,
 	SHEET_SIZING,
 	type SheetSize,
@@ -56,7 +56,8 @@ const SHEET_MOTION = "duration-[300ms] ease-[cubic-bezier(0.165,0.84,0.44,1)] mo
 const SHEET_SCRIM_CLASS = `draggable-none fixed inset-0 bg-backdrop transition-opacity ${SHEET_MOTION} data-[starting-style]:opacity-0 data-[ending-style]:opacity-0`;
 
 /** Upstream's Xd: paints the sheet surface below the positioner so overscroll never shows the page. */
-const SHEET_POSITIONER_CLASS = `${POSITIONER_CLASS} after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-surface-3`;
+const SHEET_POSITIONER_CLASS =
+	"after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-surface-3";
 
 /** Upstream's zA: pinned full-width to the bottom edge, ignoring the trigger. */
 const SHEET_POSITIONER_STYLE =
@@ -100,12 +101,6 @@ const SHEET_NESTED_POPUP_CLASS = `${SHEET_LEVEL_CLASS} bg-transparent shadow-non
 
 /** Upstream's tl: a drilled level's positioner, clipped at the sheet's top edge and stacked over the root. */
 const SHEET_NESTED_POSITIONER_CLASS = "[clip-path:inset(0_0_-200vh_0)]";
-
-const SHEET_NESTED_POSITIONER_STYLE =
-{
-	...SHEET_POSITIONER_STYLE,
-	zIndex: 220,
-} as const;
 
 /** Upstream's Bt/q: a drilled level's title bar, painted above its rows. */
 const SHEET_HEADER_CLASS = "order-first flex min-h-10 shrink-0 touch-none items-center gap-1.5 px-1 pb-1 select-none";
@@ -448,6 +443,7 @@ function popupStyle(
 export function RootSheetContent({children, className, finalFocus, popupProps, cds, size = "lg"}: SheetContentProps)
 {
 	const kind = useContext(MenuKindContext);
+	const {positionerClass} = useMenuLayer();
 	const rootTreeId = useContext(SheetTreeIdContext);
 	const ownTreeId = useId();
 	const treeId = rootTreeId ?? ownTreeId;
@@ -489,7 +485,7 @@ export function RootSheetContent({children, className, finalFocus, popupProps, c
 								className={SHEET_SCRIM_CLASS}
 							/>
 							<BaseMenu.Positioner
-								className={SHEET_POSITIONER_CLASS}
+								className={`${positionerClass} ${SHEET_POSITIONER_CLASS}`}
 								style={SHEET_POSITIONER_STYLE}
 								collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
 								disableAnchorTracking
@@ -552,6 +548,7 @@ export function NestedSheetContent({
 })
 {
 	const kind = useContext(MenuKindContext);
+	const {nestedZ} = useMenuLayer();
 	const {level, attributes} = useSheetLevel(treeId);
 	const detent = useContext(SheetDragContext)?.detent ?? "default";
 	const frame = useContext(SheetFrameContext);
@@ -569,7 +566,11 @@ export function NestedSheetContent({
 			<BaseMenu.Portal>
 				<BaseMenu.Positioner
 					className={SHEET_NESTED_POSITIONER_CLASS}
-					style={SHEET_NESTED_POSITIONER_STYLE}
+					style={
+					{
+						...SHEET_POSITIONER_STYLE,
+						zIndex: nestedZ,
+					}}
 					collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
 					disableAnchorTracking
 				>

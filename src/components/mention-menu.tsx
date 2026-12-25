@@ -8,9 +8,9 @@ import {Icon} from "./ui/icon";
 import {MENU_HEADER_CLASS} from "./ui/menu";
 import {Skeleton, SkeletonGroup} from "./ui/skeleton";
 import {Tooltip} from "./ui/tooltip";
+import {LAYER_CLASS} from "../lib/overlay-layers";
 
-const POPUP_CLASS =
-	"absolute z-[130] flex max-h-[min(24rem,calc(100svh-2rem))] max-w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-r7 bg-[var(--menu-bg)] text-body text-primary shadow-[var(--menu-shadow)] select-none";
+const POPUP_CLASS = `absolute ${LAYER_CLASS.menu[0]} flex max-h-[min(24rem,calc(100svh-2rem))] max-w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-r7 bg-[var(--menu-bg)] text-body text-primary shadow-[var(--menu-shadow)] select-none`;
 
 /** The cds menu gutter: on the listbox, or on the hint block while a hint shows. */
 const GUTTER_CLASS = "p-1";

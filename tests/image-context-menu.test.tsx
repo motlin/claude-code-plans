@@ -399,7 +399,7 @@ describe("image viewer menus", () =>
 						rows: ["Copy image", "Save image"],
 					},
 				],
-				backdropPortalClass: "[&>[data-base-ui-inert]]:z-[130]",
+				backdropPortalClass: "[&>[data-base-ui-inert]]:z-[230]",
 				afterOutsideClick: [],
 				viewerOpen: true,
 			},

@@ -253,7 +253,7 @@ describe("StepScreenshotStrip preview card", () =>
 		expect(card?.className).toBe(
 			"flex flex-col gap-1 overflow-hidden rounded-r7 bg-surface-3 p-0 shadow-[var(--menu-shadow)] outline-none w-[min(20rem,100vw-2rem)]",
 		);
-		expect(card?.parentElement?.className).toBe("pointer-events-none z-[100]");
+		expect(card?.parentElement?.className).toBe("pointer-events-none z-[120]");
 		expect(card?.parentElement?.getAttribute("data-side")).toBe("top");
 		expect(card?.parentElement?.getAttribute("data-align")).toBe("end");
 		expect(card?.innerHTML).toBe(

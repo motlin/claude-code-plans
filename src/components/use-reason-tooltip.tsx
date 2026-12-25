@@ -3,6 +3,7 @@ import {DISABLED_REASON_ATTR, DISABLED_REASON_WRAPPER_ATTR} from "../lib/file-re
 import {useShrinkwrap} from "../hooks/use-shrinkwrap";
 import {OPEN_DELAY_MS, REASON_TOOLTIP_CLASS, SIDE_CLASS} from "./ui/tooltip-classes";
 import {ViewportPortal} from "./viewport-portal";
+import {useLayerClass} from "./ui/layer-depth";
 
 /** Whether a pointer event's other end (`relatedTarget`) lies outside `wrapper`, so the pointer crossed its edge. */
 function crossesEdge(wrapper: HTMLElement, other: EventTarget | null): boolean
@@ -29,6 +30,7 @@ interface OpenReason
  */
 export function useReasonTooltip()
 {
+	const layer = useLayerClass("tooltip");
 	const [reason, setReason] = useState<OpenReason | null>(null);
 	/* Upstream's DisabledReasonTooltip renders through the cds Tooltip popup, which hugs its balanced lines. */
 	const fitTip = useShrinkwrap(
@@ -101,7 +103,7 @@ export function useReasonTooltip()
 	const tooltip =
 		reason === null ? null : (
 			<ViewportPortal>
-				<span className="pointer-events-none fixed z-[140]" style={reason.anchor}>
+				<span className={`pointer-events-none fixed ${layer}`} style={reason.anchor}>
 					<span
 						ref={fitTip}
 						role="tooltip"

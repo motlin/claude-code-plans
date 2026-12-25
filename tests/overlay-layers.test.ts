@@ -1,5 +1,5 @@
 import {expect, it} from "vite-plus/test";
-import {LAYER_CLASS, layerZ} from "../src/lib/overlay-layers";
+import {LAYER_CLASS, layerZ, type OverlayKind} from "../src/lib/overlay-layers";
 
 it("stacks each overlay kind at upstream's band, one step higher per layer", () =>
 {
@@ -30,17 +30,18 @@ it("stacks each overlay kind at upstream's band, one step higher per layer", () 
 	);
 });
 
-it("spells each kind's top-level z-index as a literal Tailwind class", () =>
+it("spells each kind's z-index at every depth as a literal Tailwind class", () =>
 {
+	const literals = (kind: OverlayKind) => [0, 1, 2, 3].map((depth) => `z-[${layerZ(kind, depth)}]`);
 	expect(LAYER_CLASS).toStrictEqual(
 		{
-			modal: `z-[${layerZ("modal")}]`,
-			tooltip: `z-[${layerZ("tooltip")}]`,
-			contextmenu: `z-[${layerZ("contextmenu")}]`,
-			popover: `z-[${layerZ("popover")}]`,
-			menu: `z-[${layerZ("menu")}]`,
-			combobox: `z-[${layerZ("combobox")}]`,
-			coachmark: `z-[${layerZ("coachmark")}]`,
+			modal: literals("modal"),
+			tooltip: literals("tooltip"),
+			contextmenu: literals("contextmenu"),
+			popover: literals("popover"),
+			menu: literals("menu"),
+			combobox: literals("combobox"),
+			coachmark: literals("coachmark"),
 		},
 	);
 });

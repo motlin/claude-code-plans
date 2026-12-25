@@ -16,6 +16,7 @@ import {SlashLoadingBars} from "./slash-command-menu-frame";
 import {TOOLTIP_CLASS} from "./ui/tooltip-classes";
 import {placeRowTooltip} from "./ui/tooltip-placement";
 import {Icon} from "./ui/icon";
+import {LAYER_CLASS} from "../lib/overlay-layers";
 
 /* Upstream's nested submenu `re`: the same popup, `right-start` 8px past the trigger and 4px above it, capped at 384. */
 const NESTED_POPUP_CLASS = `absolute w-max max-h-96 ${POPUP_SURFACE_CLASS}`;
@@ -32,8 +33,8 @@ const ROW_SWITCH_KNOB_CLASS =
 
 const ROW_CLASS = "flex w-full cursor-pointer outline-none data-[highlighted]:bg-fill-ghost-hover";
 
-/* Upstream's shared tooltip box in the slash popup's z-130 positioner, fading and scaling over `duration-snap`. */
-const ROW_TOOLTIP_CLASS = `${TOOLTIP_CLASS.replace("z-50", "z-[130]")} text-balance transition-[opacity,scale] duration-150 motion-reduce:transition-none`;
+/* Upstream's shared tooltip box in the slash popup's own positioner, fading and scaling over `duration-snap`. */
+const ROW_TOOLTIP_CLASS = `${TOOLTIP_CLASS.replace("z-50", LAYER_CLASS.menu[0])} text-balance transition-[opacity,scale] duration-150 motion-reduce:transition-none`;
 
 /* Upstream's tooltip detail line under a plugin skill's description, in the dark tooltip's secondary ink. */
 const TOOLTIP_DETAIL_CLASS = "block break-words text-[11px]/[14px] text-[var(--tooltip-description-ink)]";

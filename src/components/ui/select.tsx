@@ -3,6 +3,7 @@ import {Check, ChevronDown} from "lucide-react";
 import {useId} from "react";
 
 import {POPUP_LIST_GUTTER_CLASS, POPUP_LIST_SCROLL_CLASS, POPUP_LISTBOX_CLASS} from "./popup-list-classes";
+import {useLayerClass} from "./layer-depth";
 
 /*
  * Upstream's cds Select: its Combobox (`u5`) in `mode:"select"` with `searchable:false`, a labelled
@@ -75,6 +76,7 @@ export function Select<T extends string>({
 	placeholder,
 }: SelectProps<T>)
 {
+	const layer = useLayerClass("combobox");
 	const triggerId = useId();
 	const control = (
 		<BaseSelect.Root
@@ -100,7 +102,7 @@ export function Select<T extends string>({
 			</div>
 			<BaseSelect.Portal>
 				<BaseSelect.Positioner
-					className="z-[130] outline-none"
+					className={`${layer} outline-none`}
 					side="bottom"
 					align="start"
 					sideOffset={4}

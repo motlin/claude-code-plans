@@ -48,6 +48,7 @@ import {useDialogPad} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 import {DisabledReason} from "./ui/disabled-reason";
 import {useOpenInDefaultApp} from "./use-open-in-default-app";
+import {useLayerClass} from "./ui/layer-depth";
 
 /** Upstream `Ne`: the file view follows the selection once it has settled this long. */
 const FILE_VIEW_SETTLE_MS = 120;
@@ -116,6 +117,7 @@ export function MemoryDialog({
 	onClose: () => void;
 })
 {
+	const layer = useLayerClass("modal");
 	const toast = useContext(ToastContext);
 	const paneHost = useOptionalPaneHost();
 	const openInDefaultApp = useOpenInDefaultApp();
@@ -372,11 +374,13 @@ export function MemoryDialog({
 			}}
 		>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+				<Dialog.Backdrop
+					className={`fixed inset-0 ${layer} bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
+				/>
 				<DialogPopup
 					initialFocus={listRef}
 					aria-label="Memory"
-					className={`${POPUP_CLASS} z-50`}
+					className={`${POPUP_CLASS} ${layer}`}
 					onKeyDown={onKeyDown}
 				>
 					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${bandBody}`}>

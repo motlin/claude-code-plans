@@ -7,6 +7,7 @@ import {DIALOG_FOOTER_BETWEEN_CLASS, DIALOG_FOOTER_CLASS} from "./ui/dialog-pad"
 import {CdsButton} from "./ui/button";
 import type {CdsButtonVariant} from "./ui/cds-button";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
+import {useLayerClass} from "./ui/layer-depth";
 
 /** Upstream shared-frame `kV`: the dialog's width per size. */
 const SIZE_CLASS =
@@ -15,7 +16,7 @@ const SIZE_CLASS =
 	md: "max-w-[520px]",
 } as const;
 
-const POPUP_BASE_CLASS = `${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`;
+const POPUP_BASE_CLASS = `${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`;
 
 /*
  * Upstream shared-frame ConfirmationDialog under fizzy-lake panels. Comfortable tokens:
@@ -123,8 +124,9 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 		};
 	}, [open, confirmArmDelayMs]);
 	const panels = useFizzyLake("panels");
+	const layer = useLayerClass("modal");
 	const ownDocument = useContext(PortalDocumentContext);
-	const popupClass = `${POPUP_BASE_CLASS} ${SIZE_CLASS[size]}`;
+	const popupClass = `${POPUP_BASE_CLASS} ${layer} ${SIZE_CLASS[size]}`;
 	const description = bodyLive ? <span role="status">{body}</span> : body;
 	const confirmButton = (
 		<CdsButton
@@ -183,7 +185,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 				{/* Upstream force-renders the backdrop (Base UI drops nested ones) and clears it before a nested popup, whose parent's scrim dims instead. */}
 				<AlertDialog.Backdrop
 					forceRender
-					className="fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none"
+					className={`fixed inset-0 ${layer} bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none`}
 				/>
 				<AlertDialogPopup
 					initialFocus={initialFocus === "confirm" ? confirmRef : cancelRef}
