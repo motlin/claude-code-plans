@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {PermissionModeConsentDialog} from "../src/components/permission-mode-consent-dialog";
 import type {ConsentMode} from "../src/lib/permission-mode-consent";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const REGION_CLASS =
 	"scroll-fade-y focus-visible:outline-hidden -mx-pad-xl -mb-pad-md flex min-h-9 flex-col overflow-y-auto px-xl pb-md scroll-fade-size-2 supports-[min-height:calc-size(auto,size)]:min-h-[calc-size(min-content,min(size,2.25rem))] focus-visible:shadow-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fill-accent focus-visible:-outline-offset-2 focus-visible:scroll-fade-hide-top focus-visible:scroll-fade-hide-bottom";
@@ -121,11 +122,7 @@ describe("PermissionModeConsentDialog", () =>
 					link.getAttribute("target"),
 					link.getAttribute("rel"),
 				],
-				confirm:
-				{
-					danger: confirm.className.includes("menu-danger"),
-					primary: confirm.className.includes("bg-fill-primary"),
-				},
+				confirm: cdsButtonAnatomy(confirm),
 				focused: document.activeElement?.textContent,
 			},
 		).toStrictEqual(
@@ -158,11 +155,7 @@ describe("PermissionModeConsentDialog", () =>
 					"_blank",
 					"noopener",
 				],
-				confirm:
-				{
-					danger: false,
-					primary: true,
-				},
+				confirm: restingCdsButton("primary", "Bypass permissions"),
 				focused: "Cancel",
 			},
 		);
@@ -180,7 +173,9 @@ describe("PermissionModeConsentDialog", () =>
 		const path = pathBlock(dialog);
 		const details = region(dialog);
 		const tabbables = [...dialog.querySelectorAll<HTMLElement>("a[href], button, [tabindex='0']")].map(
-			(element) => element.getAttribute("aria-label") ?? element.firstChild?.textContent,
+			(element) =>
+				element.getAttribute("aria-label") ??
+				(element instanceof HTMLButtonElement ? element : element.firstChild)?.textContent,
 		);
 
 		expect(

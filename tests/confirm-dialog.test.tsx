@@ -6,7 +6,7 @@ import {useState} from "react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {ConfirmDialog} from "../src/components/confirm-dialog";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {PanelsOff} from "./fizzy-lake-off";
 
 afterEach(cleanup);
@@ -26,6 +26,16 @@ function dialog()
 			{
 			}}
 		/>
+	);
+}
+
+function footerButton(name: string): HTMLElement
+{
+	return screen.getByRole(
+		"button",
+		{
+			name,
+		},
 	);
 }
 
@@ -123,18 +133,8 @@ describe("ConfirmDialog", () =>
 			footer: footer?.getAttribute("data-cds-part") ?? null,
 			// The comfortable scope is what turns h-control into 28px (pad capped at 9px) under panels on a fine pointer.
 			density: footer?.closest("[data-density]")?.getAttribute("data-density") ?? null,
-			cancel: screen.getByRole(
-				"button",
-				{
-					name: "Cancel",
-				},
-			).className,
-			confirm: screen.getByRole(
-				"button",
-				{
-					name: "Delete",
-				},
-			).className,
+			cancel: cdsButtonAnatomy(footerButton("Cancel")),
+			confirm: cdsButtonAnatomy(footerButton("Delete")),
 		};
 		unmount();
 		render(
@@ -151,14 +151,8 @@ describe("ConfirmDialog", () =>
 				}}
 			/>,
 		);
-		const danger = (
-			await screen.findByRole(
-				"button",
-				{
-					name: "Remove",
-				},
-			)
-		).className;
+		await screen.findByRole("alertdialog");
+		const danger = cdsButtonAnatomy(footerButton("Remove"));
 
 		expect(
 			{
@@ -171,10 +165,10 @@ describe("ConfirmDialog", () =>
 				{
 					footer: "dialog-footer",
 					density: "comfortable",
-					cancel: cdsButtonClass("secondary"),
-					confirm: cdsButtonClass("primary"),
+					cancel: restingCdsButton("secondary", "Cancel"),
+					confirm: restingCdsButton("primary", "Delete"),
 				},
-				danger: cdsButtonClass("danger"),
+				danger: restingCdsButton("danger", "Remove"),
 			},
 		);
 	});

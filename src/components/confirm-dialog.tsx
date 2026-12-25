@@ -4,7 +4,8 @@ import {AlertDialogPopup} from "./ui/dialog-popup";
 import {useFizzyLake} from "../lib/fizzy-lake";
 import {DensityScope} from "./ui/density";
 import {DIALOG_FOOTER_CLASS} from "./ui/dialog-pad";
-import {type CdsButtonVariant, cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
+import type {CdsButtonVariant} from "./ui/cds-button";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 
 /** Upstream shared-frame `kV`: the dialog's width per size. */
@@ -115,17 +116,12 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 			{details !== undefined && <div className="mt-2 min-h-0 overflow-y-auto">{details}</div>}
 			{children}
 			<div data-cds-part="dialog-footer" className={DIALOG_FOOTER_CLASS}>
-				<AlertDialog.Close
-					ref={cancelRef}
-					type="button"
-					onClick={onCancel}
-					className={cdsButtonClass("secondary")}
-				>
+				<AlertDialog.Close ref={cancelRef} type="button" onClick={onCancel} render={<CdsButton />}>
 					{cancelLabel}
 				</AlertDialog.Close>
-				<button
+				<CdsButton
 					ref={confirmRef}
-					type="button"
+					variant={variant}
 					data-initial-focus={initialFocus === "confirm" ? "" : undefined}
 					disabled={confirmDisabled}
 					onClick={() =>
@@ -134,10 +130,9 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 						onConfirm();
 						onOpenChange(false);
 					}}
-					className={cdsButtonClass(variant)}
 				>
 					{confirmLabel}
-				</button>
+				</CdsButton>
 			</div>
 		</>
 	);
