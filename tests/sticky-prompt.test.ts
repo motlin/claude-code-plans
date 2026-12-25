@@ -301,4 +301,46 @@ describe("the Focus view's pinned prompt (upstream c0b85942d Ga + Ha)", () =>
 			},
 		);
 	});
+
+	it("quotes a prompt that is only excerpts, a reply or diff comments, and drops them beside typed words", () =>
+	{
+		const excerpt = (text: string) => `<!-- attach: Fabricated -->\n> ${text}\n\n`;
+		const comment = (line: number, code: string, body: string) =>
+			`In \`src/fake.ts\` at line ${line}:\n\`\`\`ts\n${code}\n\`\`\`\n${body}\n\n\n`;
+		const paste = '<pasted_content id="1a2b">\npasted one\n</pasted_content id="1a2b">';
+		const quotes = (...lines: string[]) => (
+		{
+			kind: "quotes",
+			lines,
+		});
+		const prose = (text: string) => (
+		{
+			kind: "prose",
+			text,
+			pastes: null,
+		});
+		expect(
+			{
+				firstThree: pinnedPromptContent(
+					excerpt("one") + excerpt("two") + comment(1, "code", "three") + comment(2, "code", "four"),
+				),
+				commentFallbacks: pinnedPromptContent(comment(1, "code only", "") + comment(2, " ", "")),
+				reply: pinnedPromptContent(`<!-- reply -->\n> replied to\n\n${excerpt("one")}`),
+				capped: pinnedPromptContent(excerpt("a".repeat(1201))),
+				surrogateAtCap: pinnedPromptContent(excerpt(`${"a".repeat(1199)}😀`)),
+				typedToo: pinnedPromptContent(`${excerpt("one")}typed words`),
+				pasteThenExcerpt: pinnedPromptContent(`${paste}\n\n${excerpt("one")}`),
+			},
+		).toStrictEqual(
+			{
+				firstThree: quotes("one", "two", "three"),
+				commentFallbacks: quotes("code only", "src/fake.ts"),
+				reply: quotes("replied to", "one"),
+				capped: quotes(`${"a".repeat(1200)}…`),
+				surrogateAtCap: quotes(`${"a".repeat(1199)}…`),
+				typedToo: prose("typed words"),
+				pasteThenExcerpt: prose("pasted one"),
+			},
+		);
+	});
 });

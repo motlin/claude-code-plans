@@ -26,6 +26,7 @@ import
 import {TOUCH_QUERY} from "../lib/touch-reveal";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {CARD_BODY_CLASS, CARD_CLASS} from "./attachment-tile-classes";
+import {MessageReplyQuote} from "./message-reply-quote";
 import styles from "./pinned-prompt.module.css";
 import {UserPromptText} from "./slash-command-chip";
 import {USER_BUBBLE_CLASS, USER_MESSAGE_CLASS} from "./user-bubble";
@@ -463,6 +464,13 @@ function PinnedWords({content}: {content: PinnedPromptContent})
 {
 	if (content.kind === "answer") return <p className={`${NAMES_CLASS} text-secondary`}>{content.text}</p>;
 	if (content.kind === "attachments") return <PinnedAttachments images={content.images} />;
+	if (content.kind === "quotes")
+	{
+		return content.lines.map((line, index) => (
+			// oxlint-disable-next-line react/no-array-index-key -- quotes have no identity beyond their order in the prompt
+			<MessageReplyQuote key={index} text={line} />
+		));
+	}
 	return (
 		<>
 			<UserPromptText text={content.text} leading derived={false} nonInteractive />
@@ -506,6 +514,12 @@ function PinnedShell({kind, children}: {kind: PinnedPromptContent["kind"]; child
 	);
 }
 
+function contentWords(content: PinnedPromptContent): string
+{
+	if (content.kind === "attachments") return "";
+	return content.kind === "quotes" ? content.lines.join("\n") : content.text;
+}
+
 /**
  * Upstream c0b85942d `Ha`: the copy, up to three lines of the prompt in its own bubble. Every frame places it straight
  * on the DOM. It is a visual repeat, so the accessibility tree, find, selection and print all pass over it.
@@ -528,7 +542,7 @@ function PinnedPromptCopy({
 {
 	const [folded, setFolded] = useState(false);
 	// The transcript rebuilds `content` as it grows, but a prompt's words only change with an edit, its pictures never.
-	const words = content.kind === "attachments" ? "" : content.text;
+	const words = contentWords(content);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const groundRef = useRef<HTMLDivElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);

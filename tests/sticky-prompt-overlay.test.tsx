@@ -1016,7 +1016,7 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		]);
 	});
 
-	it("shows a prompt's pastes, answer or pictures the way upstream does", () =>
+	it("shows a prompt's pastes, quotes, answer or pictures the way upstream does", () =>
 	{
 		const words = (content: PinnedPromptCandidate["content"], act?: (inert: Element) => void) =>
 		{
@@ -1052,9 +1052,17 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 			],
 		} as const;
 		const secondary = "text-prose whitespace-pre-wrap [overflow-wrap:anywhere] text-pretty";
+		const quote =
+			"min-w-0 border-s-2 border-strong ps-sm text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere]";
 		expect(
 			{
 				pastes: words(prose("typed words", "pasted words")).parts.at(-1),
+				quotes: words(
+					{
+						kind: "quotes",
+						lines: ["first quote", "second quote"],
+					},
+				),
 				answer: words(
 					{
 						kind: "answer",
@@ -1077,6 +1085,16 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		).toStrictEqual(
 			{
 				pastes: ["-mt-2 text-secondary", "pasted words"],
+				quotes:
+				{
+					shell: "UserMessage",
+					backed: true,
+					parts: [
+						[quote, "first quote"],
+						[quote, "second quote"],
+					],
+					pictures: [],
+				},
 				answer:
 				{
 					shell: "Card",

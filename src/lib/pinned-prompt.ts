@@ -1,6 +1,6 @@
 import {cleanPromptParts} from "./prompt-parts";
 import {findSecrets} from "./secret-mask";
-import {cleanPromptText, pastedContents, stripHarnessTags} from "./session-utils";
+import {pastedContents, stripHarnessTags} from "./session-utils";
 
 /** Upstream `Ga`'s gap above the pinned prompt copy, and the height of the fade below it. */
 export const PINNED_PROMPT_PAD = 20;
@@ -12,6 +12,8 @@ const MAX_COVERED_SHARE = 0.4;
 
 /** Upstream `Da`: the copy holds at most this many characters. */
 const MAX_COPY_CHARS = 1200;
+/** Upstream `Da`: a prompt without words of its own shows at most this many quotes. */
+const MAX_QUOTES = 3;
 const LEADING_FENCES = /^(?:```[^\n]*\n[\s\S]*?\n```[^\S\n]*(?:\n\s*|$))+/;
 
 /**
@@ -33,6 +35,12 @@ export type PinnedPromptContent =
 			kind: "prose";
 			text: string;
 			pastes: string | null;
+	  }
+	/** What a prompt without words of its own carried: the reply it answers, its excerpts and its diff comments. */
+	|
+	  {
+			kind: "quotes";
+			lines: readonly string[];
 	  }
 	/** What the person did on a card, in place of the message its button sent. */
 	|
@@ -64,6 +72,36 @@ const CARD_ANSWERS: ReadonlyMap<string, string> = new Map([
 		"Asked Claude to move the session back",
 	],
 ]);
+
+type PromptParts = ReturnType<typeof cleanPromptParts>;
+
+/** The prompt's text without the excerpts and diff comments sent with it, which upstream's `un` filters out. */
+function promptWords({pieces}: PromptParts): string
+{
+	return pieces.map(({text}) => text).join("\n");
+}
+
+/** Upstream c23c27819 `Ma`: caps a quote without splitting a surrogate pair. */
+function capQuote(text: string): string
+{
+	if (text.length <= MAX_COPY_CHARS) return text;
+	const last = text.charCodeAt(MAX_COPY_CHARS - 1);
+	const end = last >= 0xd800 && last <= 0xdbff ? MAX_COPY_CHARS - 1 : MAX_COPY_CHARS;
+	return `${text.slice(0, end)}…`;
+}
+
+/** Upstream c0b85942d `Da`'s fallback over c48e10e72 `y`: the reply quote, then the excerpts, then the comments. */
+function promptQuotes({replyQuote, snippets, annotations}: PromptParts): string[]
+{
+	return [
+		replyQuote ?? "",
+		...snippets.map(({text}) => text),
+		...annotations.map(({body, code, filePath}) => body.trim() || code.trim() || filePath),
+	]
+		.filter((text) => text.trim() !== "")
+		.slice(0, MAX_QUOTES)
+		.map(capQuote);
+}
 
 function leavesFenceOpen(text: string): boolean
 {
@@ -112,11 +150,13 @@ function splitPastes(text: string):
 		typed: typed + after,
 		pastes: pastes.join("\n"),
 	};
-	const typedProse = split.typed.replaceAll(/```[^\n]*\n[\s\S]*?\n```/g, "").trim();
+	const typedProse = promptWords(cleanPromptParts(split.typed))
+		.replaceAll(/```[^\n]*\n[\s\S]*?\n```/g, "")
+		.trim();
 	return typedProse === "" || leavesFenceOpen(split.pastes) || findSecrets(text).length > 0 ? null : split;
 }
 
-/** What the pinned copy shows for a prompt's text as the CLI wrote it, or null when it has no words. */
+/** What the pinned copy shows for a prompt's text as the CLI wrote it, or null when it has no words or quotes. */
 export function pinnedPromptContent(raw: string): PinnedPromptContent | null
 {
 	const answer = CARD_ANSWERS.get(raw.trim());
@@ -126,14 +166,21 @@ export function pinnedPromptContent(raw: string): PinnedPromptContent | null
 			text: answer,
 		};
 	const split = splitPastes(stripHarnessTags(raw).trim());
-	const text = pinnedPromptText(cleanPromptText(split?.typed ?? raw));
-	return text === null
+	const parts = cleanPromptParts(split?.typed ?? raw);
+	const text = pinnedPromptText(promptWords(parts));
+	if (text !== null)
+		return {
+			kind: "prose",
+			text,
+			pastes: split === null ? null : pinnedPromptText(split.pastes),
+		};
+	const lines = promptQuotes(parts);
+	return lines.length === 0
 		? null
 		:
 			{
-				kind: "prose",
-				text,
-				pastes: split === null ? null : pinnedPromptText(split.pastes),
+				kind: "quotes",
+				lines,
 			};
 }
 
