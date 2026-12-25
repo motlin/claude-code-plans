@@ -1,3 +1,5 @@
+import {leadingDiffCommentsEnd} from "./diff-annotation-markers";
+
 /** A context snippet a sent prompt carried as an `<!-- attach -->` quote block. */
 export interface AttachSnippet
 {
@@ -163,11 +165,11 @@ function parseNumberedReply(text: string):
 	}
 }
 
-/** Where the file mentions `composePrompt` puts ahead of a numbered reply lead end. */
-function fileMentionsEnd(text: string): number
+/** Where a numbered reply lead can start: after the diff comments, then file mentions, `composePrompt` puts first. */
+function numberedLeadStart(text: string): number
 {
-	let end = 0;
-	FILE_MENTION_RE.lastIndex = 0;
+	let end = leadingDiffCommentsEnd(text);
+	FILE_MENTION_RE.lastIndex = end;
 	while (FILE_MENTION_RE.test(text)) end = FILE_MENTION_RE.lastIndex;
 	return end;
 }
@@ -175,7 +177,7 @@ function fileMentionsEnd(text: string): number
 /**
  * Upstream's reply segmenting (`V` for a single `<!-- reply -->` lead, `it` over `F` for `<!-- reply N -->`):
  * the first block's quote becomes the bubble's reply quote, later quotes stay inline between their bodies.
- * File mentions ahead of a numbered lead become the first text part.
+ * Diff comments and file mentions ahead of a numbered lead become the first text part.
  * Text parts are untrimmed and may still hold `<!-- attach -->` blocks. Null when the prompt has no reply lead.
  */
 export function parseReplyLead(text: string): ReplyLead | null
@@ -189,12 +191,12 @@ export function parseReplyLead(text: string): ReplyLead | null
 			parts: textParts(text.slice(single[0].length)),
 		};
 	}
-	const mentionsEnd = fileMentionsEnd(text);
-	const replies = text.slice(mentionsEnd);
+	const leadStart = numberedLeadStart(text);
+	const replies = text.slice(leadStart);
 	const numbered = parseNumberedReply(replies);
 	if (numbered === null) return null;
 	let replyQuote: string | null = null;
-	const parts = textParts(text.slice(0, mentionsEnd));
+	const parts = textParts(text.slice(0, leadStart));
 	numbered.blocks.forEach((block, index) =>
 	{
 		if (block.quote !== "")

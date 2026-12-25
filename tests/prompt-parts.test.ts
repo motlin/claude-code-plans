@@ -1,5 +1,12 @@
 import {describe, expect, it} from "vite-plus/test";
-import {composePrompt, type ContextAttachment} from "../src/lib/context-attach";
+import
+{
+	composePrompt,
+	type ContextAttachment,
+	type ContextAttachmentKind,
+	ContextAttachmentKindSchema,
+	type ReviewComment,
+} from "../src/lib/context-attach";
 import {cleanPromptParts} from "../src/lib/prompt-parts";
 
 function text(value: string)
@@ -209,5 +216,187 @@ describe("cleanPromptParts sent files", () =>
 				pieces: replyParts,
 			},
 		]);
+	});
+
+	describe("reads the reply lead beside everything composePrompt sends with it", () =>
+	{
+		const comments: ReviewComment[] = [
+			{
+				path: "src/bob.ts",
+				line: 3,
+				snippet: "x\n\n\n```\n<!-- reply 1 -->\n> y",
+				lang: "ts",
+				text: "fix this\n\nand that",
+			},
+			{
+				path: "src/carol.ts",
+				side: "deletions",
+				line: 5,
+				endLine: 7,
+				snippet: "old",
+				text: "<!-- reply 1 -->\n> z",
+			},
+		];
+		const annotations = [
+			{
+				filePath: "src/bob.ts",
+				startLine: 3,
+				endLine: undefined,
+				oldSide: false,
+				code: "x\n\n\n```\n<!-- reply 1 -->\n> y",
+				lang: "ts",
+				body: "fix this\n\nand that",
+			},
+			{
+				filePath: "src/carol.ts",
+				startLine: 5,
+				endLine: 7,
+				oldSide: true,
+				code: "old",
+				lang: "text",
+				body: "<!-- reply 1 -->\n> z",
+			},
+		];
+		/** Each kind's chip, and how it draws: text ahead of the reply, text after it, or an excerpt tile. */
+		const kinds: Record<
+			ContextAttachmentKind,
+			{
+				chip: Omit<ContextAttachment, "kind">;
+				ahead?: string;
+				after?: string;
+				excerpt?: string;
+			}
+		> =
+		{
+			file:
+			{
+				chip:
+				{
+					path: "b.ts",
+				},
+				ahead: "@b.ts",
+			},
+			selection:
+			{
+				chip:
+				{
+					path: "b.ts",
+					range:
+					{
+						start: 1,
+						end: 3,
+					},
+					text: "code",
+				},
+				after: "@b.ts#L1-3\n```\ncode\n```",
+			},
+			terminal:
+			{
+				chip:
+				{
+					text: "output",
+				},
+				after: "```\noutput\n```",
+			},
+			image:
+			{
+				chip:
+				{
+					path: "/tmp/alice/crab.png",
+				},
+				after: "/tmp/alice/crab.png",
+			},
+			message:
+			{
+				chip:
+				{
+					text: "message",
+				},
+				after: "```\nmessage\n```",
+			},
+			excerpt:
+			{
+				chip:
+				{
+					text: "excerpt",
+				},
+				excerpt: "excerpt",
+			},
+			"pasted-text":
+			{
+				chip:
+				{
+					text: "pasted",
+				},
+				after: "pasted",
+			},
+			"saved-draft":
+			{
+				chip:
+				{
+					text: "draft",
+				},
+				after: "draft",
+			},
+		};
+		const rows = [undefined, ...ContextAttachmentKindSchema.options].flatMap((kind) =>
+			[false, true].flatMap((withFile) =>
+				[false, true].map((withComments) => (
+				{
+					kind,
+					withFile,
+					withComments,
+				})),
+			),
+		);
+
+		it.each(rows)("$kind, file mention $withFile, diff comments $withComments", ({kind, withFile, withComments}) =>
+		{
+			const row = kind === undefined ? undefined : kinds[kind];
+			const context: ContextAttachment[] = [
+				{
+					kind: "excerpt",
+					text: "q1",
+					comment: "c1",
+				},
+			];
+			if (withFile)
+				context.push(
+					{
+						kind: "file",
+						path: "a.ts",
+					},
+				);
+			if (kind !== undefined && row !== undefined)
+				context.push(
+					{
+						kind,
+						...row.chip,
+					},
+				);
+			const ahead = [withFile ? "@a.ts" : undefined, row?.ahead].filter((part) => part !== undefined);
+			const after = [row?.after, "p"].filter((part) => part !== undefined);
+
+			expect(cleanPromptParts(composePrompt("p", context, withComments ? comments : []))).toStrictEqual(
+				{
+					replyQuote: "q1",
+					snippets:
+						row?.excerpt === undefined
+							? []
+							: [
+									{
+										text: row.excerpt,
+									},
+								],
+					annotations: withComments ? annotations : [],
+					files: [],
+					pieces: [
+						...(ahead.length === 0 ? [] : [text(ahead.join("\n\n"))]),
+						text("c1"),
+						text(after.join("\n\n")),
+					],
+				},
+			);
+		});
 	});
 });

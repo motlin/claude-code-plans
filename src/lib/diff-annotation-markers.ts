@@ -26,6 +26,13 @@ const FENCE_RE = /^(`{3,})(\S*)\n([\s\S]*?)\n\1[ \t]*$/gm;
 const HEADER_RE =
 	/(?:^|\n)In `([^`\n]+)` at lines? (\d+)(?:-(\d+))?( \(before changes\))?(?: — review comment from [@＠]\S+)?:$/;
 
+/** Local, not upstream: a comment's header line, with the fenced snippet `composePrompt` puts under it. */
+const COMMENT_START_RE =
+	/In `[^`\n]+` at lines? \d+(?:-\d+)?(?: \(before changes\))?:\n(?:(`{3,})[^\n]*\n[\s\S]*?\n\1\n)?/y;
+
+/** Where a comment's body ends: the `\n\n\n` after the last comment, or the blank line before the next one. */
+const COMMENT_END_RE = /\n\n(?:\n+|(?=In `[^`\n]+` at lines? \d+(?:-\d+)?(?: \(before changes\))?:\n))/g;
+
 /** Upstream `ne`: a header anywhere, which keeps a following suggestion fence from attaching to the previous one. */
 const ANY_HEADER_RE = /^In `[^`\n]+` at lines? \d+/m;
 
@@ -39,6 +46,21 @@ type Item =
 	  {
 			kind: "annotation";
 	  } & DiffAnnotation);
+
+/** Where the diff comments `composePrompt` puts ahead of the rest of a prompt end; 0 when it starts with none. */
+export function leadingDiffCommentsEnd(prompt: string): number
+{
+	let end = 0;
+	for (;;)
+	{
+		COMMENT_START_RE.lastIndex = end;
+		if (!COMMENT_START_RE.test(prompt)) return end;
+		// The snippet's own newline can be the first of the three that end a comment with no body.
+		COMMENT_END_RE.lastIndex = COMMENT_START_RE.lastIndex - 1;
+		if (!COMMENT_END_RE.test(prompt)) return end;
+		end = COMMENT_END_RE.lastIndex;
+	}
+}
 
 export function parseDiffAnnotations(prompt: string):
 {
