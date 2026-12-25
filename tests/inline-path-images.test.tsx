@@ -5,8 +5,10 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {inlinePathImages} from "../src/components/inline-path-images";
 import {extractInlineImagePaths, isPathInsideAllowedImageRoot} from "../src/components/inline-image-paths";
 import {SessionChat} from "../src/components/session-chat";
+import type {SentFile} from "../src/lib/prompt-parts";
 import type {SessionLine} from "../src/lib/sessions";
 import {stubSettings} from "./helpers/fake-settings";
+import {brText} from "./helpers/br-text";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
 stubSettings(
@@ -17,6 +19,29 @@ stubSettings(
 stubClaudeEvents();
 
 const ALLOWED_ROOT = "/tmp/test/images";
+
+const SENT_FILES: SentFile[] = [
+	{
+		path: `${ALLOWED_ROOT}/alice shot.PNG`,
+		fileName: "alice shot.PNG",
+		isDirectory: false,
+	},
+	{
+		path: "/tmp/test/outside/bob.png",
+		fileName: "bob.png",
+		isDirectory: false,
+	},
+	{
+		path: `${ALLOWED_ROOT}/notes.txt`,
+		fileName: "notes.txt",
+		isDirectory: false,
+	},
+	{
+		path: `${ALLOWED_ROOT}/album.png/`,
+		fileName: "album.png",
+		isDirectory: true,
+	},
+];
 
 class FakeResizeObserver
 {
@@ -66,12 +91,16 @@ describe("inline path extraction", () =>
 		expect(
 			{
 				extractedPaths: extractInlineImagePaths(text),
-				images: inlinePathImages(text, [ALLOWED_ROOT]),
+				images: inlinePathImages(text, [], [ALLOWED_ROOT]),
 			},
 		).toStrictEqual(
 			{
 				extractedPaths: [],
-				images: [],
+				images:
+				{
+					images: [],
+					undrawnFiles: [],
+				},
 			},
 		);
 	});
@@ -106,27 +135,39 @@ describe("client-side image root filtering", () =>
 		]);
 	});
 
-	it("attaches only allowed paths, once each, with encoded byte URLs", () =>
+	it("attaches only allowed paths, once each, with encoded byte URLs, and hands back the sent files it does not draw", () =>
 	{
 		expect(
 			inlinePathImages(
 				"Open /tmp/test/images/alice+detail.png, @/tmp/test/images/bob.gif, /tmp/test/images/alice+detail.png again, and /tmp/test/outside/charlie.webp",
+				SENT_FILES,
 				[ALLOWED_ROOT],
 			),
-		).toStrictEqual([
+		).toStrictEqual(
 			{
-				key: "path:/tmp/test/images/alice+detail.png",
-				src: "/api/image?path=%2Ftmp%2Ftest%2Fimages%2Falice%2Bdetail.png",
-				label: "Referenced file /tmp/test/images/alice+detail.png",
-				path: "/tmp/test/images/alice+detail.png",
+				images: [
+					{
+						key: "path:/tmp/test/images/alice shot.PNG",
+						src: "/api/image?path=%2Ftmp%2Ftest%2Fimages%2Falice%20shot.PNG",
+						label: "Referenced file /tmp/test/images/alice shot.PNG",
+						path: "/tmp/test/images/alice shot.PNG",
+					},
+					{
+						key: "path:/tmp/test/images/alice+detail.png",
+						src: "/api/image?path=%2Ftmp%2Ftest%2Fimages%2Falice%2Bdetail.png",
+						label: "Referenced file /tmp/test/images/alice+detail.png",
+						path: "/tmp/test/images/alice+detail.png",
+					},
+					{
+						key: "path:/tmp/test/images/bob.gif",
+						src: "/api/image?path=%2Ftmp%2Ftest%2Fimages%2Fbob.gif",
+						label: "Referenced file /tmp/test/images/bob.gif",
+						path: "/tmp/test/images/bob.gif",
+					},
+				],
+				undrawnFiles: SENT_FILES.slice(1),
 			},
-			{
-				key: "path:/tmp/test/images/bob.gif",
-				src: "/api/image?path=%2Ftmp%2Ftest%2Fimages%2Fbob.gif",
-				label: "Referenced file /tmp/test/images/bob.gif",
-				path: "/tmp/test/images/bob.gif",
-			},
-		]);
+		);
 	});
 });
 
@@ -229,6 +270,29 @@ describe("SessionChat integration", () =>
 					},
 				],
 				allImages: 2,
+			},
+		);
+	});
+
+	it("draws a leading quoted image path and keeps every leading token in the bubble", () =>
+	{
+		const prompt = `@"${ALLOWED_ROOT}/alice shot.png" @"src/bob.ts"\nhi`;
+		const container = chatWith([
+			{
+				type: "text",
+				text: prompt,
+			},
+		]);
+
+		expect(
+			{
+				images: [...container.querySelectorAll("img")].map((image) => image.getAttribute("src")),
+				bubble: brText(container.querySelector(".user-message-bubble")),
+			},
+		).toStrictEqual(
+			{
+				images: ["/api/image?path=%2Ftmp%2Ftest%2Fimages%2Falice%20shot.png"],
+				bubble: prompt,
 			},
 		);
 	});

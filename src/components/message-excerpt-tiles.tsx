@@ -121,14 +121,14 @@ export function MessageQuoteTiles({
  */
 export function PendingPromptBody({prompt, pending}: {prompt: string; pending: boolean})
 {
-	const {replyQuote, snippets, annotations, pieces} = cleanPromptParts(prompt);
+	const {replyQuote, snippets, annotations, piecesWithFileTokens} = cleanPromptParts(prompt);
 	return (
 		<>
 			<MessageQuoteTiles snippets={snippets} annotations={annotations} pending={pending} />
-			{(replyQuote !== null || pieces.length > 0) && (
+			{(replyQuote !== null || piecesWithFileTokens.length > 0) && (
 				<UserBubbleBox>
 					{replyQuote !== null && <MessageReplyQuote text={replyQuote} />}
-					{pieces.map((piece, index) =>
+					{piecesWithFileTokens.map((piece, index) =>
 						piece.kind === "quote" ? (
 							// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
 							<MessageReplyQuote key={index} text={piece.text} />

@@ -35,7 +35,7 @@ import {isWithdrawnQuestion, OUTCOME_LABEL, questionOutcomeNote, type AskedCall}
 import {PLAN_NOT_APPROVED} from "../lib/exit-plan-mode";
 import {parseToolRejection} from "../lib/tool-rejection";
 import type {AttachSnippet} from "../lib/attach-markers";
-import {cleanPromptParts} from "../lib/prompt-parts";
+import {cleanPromptParts, type SentFile} from "../lib/prompt-parts";
 import {MessageReplyQuote} from "./message-reply-quote";
 import type {DiffAnnotation} from "../lib/diff-annotation-markers";
 import
@@ -7553,20 +7553,30 @@ function renderUserContentBlocks(
 	const annotations: DiffAnnotation[] = [];
 	const replyQuotes: string[] = [];
 	const inlineImageText: string[] = [];
+	const sentFiles: SentFile[] = [];
 	for (const [i, block] of blocks.entries())
 	{
 		if (block.type === "text" && typeof block.text === "string")
 		{
 			if (typeof content !== "string" && block.text.includes("<local-command-caveat>")) continue;
-			const {replyQuote, snippets, annotations: blockAnnotations, pieces} = cleanPromptParts(block.text);
+			const
+			{
+				replyQuote,
+				snippets,
+				annotations: blockAnnotations,
+				files,
+				pieces,
+				piecesWithFileTokens,
+			} = cleanPromptParts(block.text);
+			sentFiles.push(...files);
+			inlineImageText.push(...pieces.filter(({kind}) => kind === "text").map(({text}) => text));
 			excerpts.push(...snippets);
 			annotations.push(...blockAnnotations);
 			if (replyQuote !== null) replyQuotes.push(replyQuote);
-			if (pieces.length === 0) continue;
-			const blockNodes = pieces.map((piece, p) =>
+			if (piecesWithFileTokens.length === 0) continue;
+			const blockNodes = piecesWithFileTokens.map((piece, p) =>
 			{
 				if (piece.kind === "quote") return <MessageReplyQuote key={`text-${i}-${p}`} text={piece.text} />;
-				inlineImageText.push(piece.text);
 				return (
 					<TruncatedContent key={`text-${i}-${p}`}>
 						<UserPromptText
@@ -7620,7 +7630,7 @@ function renderUserContentBlocks(
 		}
 		// tool_result blocks are intentionally skipped in user rendering
 	}
-	if (inlineImageText.length > 0) images.push(...inlinePathImages(inlineImageText.join("\n"), allowedImageRoots));
+	images.push(...inlinePathImages(inlineImageText.join("\n"), sentFiles, allowedImageRoots).images);
 	if (replyQuotes.length > 0)
 		textNodes.unshift(<MessageReplyQuote key="reply-quote" text={replyQuotes.join("\n\n")} />);
 	return {
