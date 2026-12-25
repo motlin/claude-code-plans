@@ -36,6 +36,7 @@ function task(id: string, status: BackgroundTask["status"] = "running"): Backgro
 		summary: null,
 		outputFile: null,
 		startedAt: null,
+		stopsAt: null,
 		completedAt: null,
 		durationMs: null,
 	};

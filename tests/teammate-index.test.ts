@@ -357,6 +357,7 @@ describe("teammate indexing", () =>
 						summary: null,
 						outputFile: null,
 						startedAt: "2026-10-14T00:05:00.000Z",
+						stopsAt: null,
 						completedAt: null,
 						durationMs: null,
 					},

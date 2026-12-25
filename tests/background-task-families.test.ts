@@ -17,6 +17,7 @@ function task(id: string, overrides: Partial<BackgroundTask> = {}): BackgroundTa
 		summary: null,
 		outputFile: null,
 		startedAt: null,
+		stopsAt: null,
 		completedAt: null,
 		durationMs: null,
 		...overrides,

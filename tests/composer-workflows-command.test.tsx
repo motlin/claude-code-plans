@@ -44,6 +44,7 @@ function task(overrides: Partial<BackgroundTask> & Pick<BackgroundTask, "id">): 
 		summary: null,
 		outputFile: null,
 		startedAt: null,
+		stopsAt: null,
 		completedAt: null,
 		durationMs: null,
 		...overrides,

@@ -197,6 +197,7 @@ function task(overrides: Partial<BackgroundTask> & Pick<BackgroundTask, "id">): 
 		summary: null,
 		outputFile: null,
 		startedAt: null,
+		stopsAt: null,
 		completedAt: null,
 		durationMs: null,
 		...overrides,
@@ -228,6 +229,7 @@ const WATCH_TASK = task(
 		output: "lint pass",
 		summary: 'Monitor event: "Fabricated PR #42 CI checks"',
 		startedAt: "2026-09-28T10:01:00.000Z",
+		stopsAt: Date.parse("2026-09-28T10:01:01.000Z") + 1800000,
 	},
 );
 
@@ -273,6 +275,71 @@ describe("extractBackgroundTasks", () =>
 			{
 				running: [WATCH_TASK],
 				finished: [],
+			},
+		);
+
+		const stopsAt = (toolName: string, result: JsonValue, resultTimestamp: string | undefined) =>
+			extractBackgroundTasks(
+				[
+					toolUse(
+						"toolu_limit",
+						toolName,
+						{
+							command: "./watch.sh",
+							run_in_background: true,
+						},
+						"2026-09-28T10:01:00.000Z",
+					),
+					{
+						...toolResult("toolu_limit", "Started", result, "2026-09-28T10:01:01.000Z"),
+						timestamp: resultTimestamp,
+					},
+				],
+				{
+					sessionActive: true,
+				},
+			).running.map((running) => running.stopsAt);
+		const at = "2026-09-28T10:01:01.000Z";
+		expect(
+			{
+				noTimeout: stopsAt(
+					"Monitor",
+					{
+						taskId: "bfab1limit",
+					},
+					at,
+				),
+				zeroTimeout: stopsAt(
+					"Monitor",
+					{
+						taskId: "bfab1limit",
+						timeoutMs: 0,
+					},
+					at,
+				),
+				backgroundBash: stopsAt(
+					"Bash",
+					{
+						backgroundTaskId: "bfab1limit",
+						timeoutMs: 1000,
+					},
+					at,
+				),
+				undatedResult: stopsAt(
+					"Monitor",
+					{
+						taskId: "bfab1limit",
+						timeoutMs: 1000,
+					},
+					undefined,
+				),
+			},
+		).toStrictEqual(
+			{
+				noTimeout: [null],
+				zeroTimeout: [null],
+				backgroundBash: [null],
+				undatedResult: [Date.parse("2026-09-28T10:01:01.000Z")],
 			},
 		);
 	});
@@ -785,6 +852,7 @@ describe("extractBackgroundTasks", () =>
 			summary: status === "completed" ? `Workflow "${name}" completed` : null,
 			outputFile: null,
 			startedAt: at,
+			stopsAt: null,
 			completedAt,
 			durationMs: null,
 		});

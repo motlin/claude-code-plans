@@ -115,6 +115,7 @@ export const SidechainTasksSchema = z.array(
 			summary: z.string().nullable(),
 			outputFile: z.string().nullable(),
 			startedAt: z.string().nullable(),
+			stopsAt: z.number().nullable(),
 			completedAt: z.string().nullable(),
 			durationMs: z.number().nullable(),
 		},

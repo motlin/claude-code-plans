@@ -189,6 +189,7 @@ describe("turnPlanState and turnPlanBox (upstream Qr task path and FS)", () =>
 				summary: null,
 				outputFile: null,
 				startedAt: null,
+				stopsAt: null,
 				completedAt: null,
 				durationMs: null,
 			};

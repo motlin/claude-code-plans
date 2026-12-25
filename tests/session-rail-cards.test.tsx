@@ -146,6 +146,7 @@ const FULL: SessionRailInputs =
 				summary: null,
 				outputFile: null,
 				startedAt: null,
+				stopsAt: null,
 				completedAt: null,
 				durationMs: null,
 			},
@@ -163,6 +164,7 @@ const FULL: SessionRailInputs =
 				summary: null,
 				outputFile: null,
 				startedAt: null,
+				stopsAt: null,
 				completedAt: null,
 				durationMs: null,
 			},
@@ -2613,6 +2615,7 @@ describe("Background tasks card", () =>
 			summary: null,
 			outputFile: null,
 			startedAt,
+			stopsAt: null,
 			completedAt: null,
 			durationMs: null,
 		};

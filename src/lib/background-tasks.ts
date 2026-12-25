@@ -33,6 +33,8 @@ export interface BackgroundTask
 	outputFile: string | null;
 	/** When the launching tool_use was written, for the rail's elapsed time; null when unknown. */
 	startedAt: string | null;
+	/** When a Monitor's time limit ends it, in epoch ms; null for a task without one. */
+	stopsAt: number | null;
 	/** When the record that settled the task (its notification, or the stop call's result) was written. */
 	completedAt: string | null;
 	/** How long the task ran, from its notification's `<duration_ms>`. */
@@ -144,6 +146,12 @@ export function backgroundTaskStatus(task: BackgroundTask, now: number): Backgro
 	if ((task.kind === "bash" || task.kind === "monitor") && started !== null && completed !== null)
 		return duration(completed - started);
 	return null;
+}
+
+/** When a Monitor stops, as upstream derives it (`c62da1b56` `monitorLimitByTaskId`); null without a positive limit. */
+function monitorDeadline(timeoutMs: unknown, startedAt: number | null): number | null
+{
+	return typeof timeoutMs === "number" && timeoutMs > 0 && startedAt !== null ? startedAt + timeoutMs : null;
 }
 
 /** A timestamp's epoch ms, or null when it is missing or unreadable. */
@@ -599,6 +607,7 @@ export function extractBackgroundTasks(
 							summary: null,
 							outputFile: null,
 							startedAt: timestamp,
+							stopsAt: null,
 							completedAt: null,
 							durationMs: null,
 						},
@@ -668,6 +677,7 @@ export function extractBackgroundTasks(
 						summary: null,
 						outputFile: null,
 						startedAt: agent.startedAt,
+						stopsAt: null,
 						completedAt: null,
 						durationMs: null,
 					},
@@ -697,6 +707,7 @@ export function extractBackgroundTasks(
 							summary: null,
 							outputFile: null,
 							startedAt: agent.startedAt,
+							stopsAt: null,
 							completedAt: null,
 							durationMs: null,
 						},
@@ -723,6 +734,13 @@ export function extractBackgroundTasks(
 				}
 				const outputFile = LAUNCH_OUTPUT_FILE.exec(text)?.[1];
 				if (outputFile !== undefined) launched.task.outputFile = outputFile;
+				if (launched.task.kind === "monitor")
+				{
+					launched.task.stopsAt = monitorDeadline(
+						result?.["timeoutMs"],
+						epoch(timestamp) ?? epoch(launched.task.startedAt),
+					);
+				}
 				continue;
 			}
 
@@ -793,6 +811,7 @@ export function extractBackgroundTasks(
 				completedAt: null,
 				durationMs: null,
 				startedAt: null,
+				stopsAt: null,
 			},
 		);
 	}
@@ -828,6 +847,7 @@ export function extractBackgroundTasks(
 				completedAt: null,
 				durationMs: null,
 				startedAt: teammate.startedAt,
+				stopsAt: null,
 			},
 		);
 	}
@@ -854,6 +874,7 @@ export function extractBackgroundTasks(
 				completedAt: null,
 				durationMs: null,
 				startedAt: null,
+				stopsAt: null,
 			},
 		);
 	}
@@ -877,6 +898,7 @@ export function extractBackgroundTasks(
 				completedAt: null,
 				durationMs: null,
 				startedAt: null,
+				stopsAt: null,
 			},
 		);
 	}
