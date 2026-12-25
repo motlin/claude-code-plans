@@ -23,6 +23,8 @@ export interface DeferredPaneOptions
 	unrecoverable?: (reload: () => void) => ReactNode;
 	/** Upstream's lazy `options.failed`: the ErrorView copy for this pane in place of `Couldn’t load this.` */
 	failed?: string;
+	/** Called for each pointer press outside the pane while its module loads. */
+	onPressElsewhere?: () => void;
 }
 
 /** A deferred pane, plus the module download it shares with idle and intent warm-ups. */
@@ -45,7 +47,7 @@ function reportChunkError(error: unknown)
 export function deferredPane<P extends object>(
 	title: string,
 	load: () => Promise<ComponentType<P>>,
-	{unrecoverable, failed}: DeferredPaneOptions = {},
+	{unrecoverable, failed, onPressElsewhere}: DeferredPaneOptions = {},
 ): DeferredPaneComponent<P>
 {
 	let pending: Promise<ComponentType<P>> | undefined;
@@ -109,7 +111,7 @@ export function deferredPane<P extends object>(
 				<Suspense
 					fallback={
 						<DeferredPaneStatus title={title} chrome={chrome}>
-							<DeferredPaneLoading title={title} />
+							<DeferredPaneLoading title={title} onPressElsewhere={onPressElsewhere} />
 						</DeferredPaneStatus>
 					}
 				>

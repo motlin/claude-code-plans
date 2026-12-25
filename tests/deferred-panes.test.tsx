@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import type {JumpTargetWindow} from "../src/components/jump-target-context";
 import {useRegisterBackgroundTasksPane} from "../src/components/panes/background-tasks-pane-entry";
+import {consumeFilesFocus, requestFilesFocus} from "../src/components/panes/files-filter-focus";
 import {useRegisterFilesPane} from "../src/components/panes/files-pane-entry";
 import {useRegisterLinksPane} from "../src/components/panes/links-pane-entry";
 import {useRegisterTerminalPane} from "../src/components/panes/terminal-pane-entry";
@@ -126,7 +127,7 @@ function Panes({shown}: {shown: PaneKind[]})
 	return (
 		<>
 			{shown.map((kind) => (
-				<section key={kind} aria-label={definitions.get(kind)?.title}>
+				<section key={kind} data-pane-root aria-label={definitions.get(kind)?.title}>
 					{definitions.get(kind)?.render(
 						{
 							moveHandle: <button type="button">Move</button>,
@@ -139,14 +140,27 @@ function Panes({shown}: {shown: PaneKind[]})
 	);
 }
 
-function paneText(name: string)
+function paneRegion(name: string)
 {
 	return screen.getByRole(
 		"region",
 		{
 			name,
 		},
-	).textContent;
+	);
+}
+
+function paneText(name: string)
+{
+	return paneRegion(name).textContent;
+}
+
+/** The "list" request left pending after a press in the named pane. */
+function filesFocusAfterPressIn(name: string)
+{
+	requestFilesFocus("list");
+	fireEvent.pointerDown(paneRegion(name));
+	return consumeFilesFocus();
 }
 
 afterEach(() =>
@@ -156,7 +170,7 @@ afterEach(() =>
 
 describe("deferred Files, Links, Terminal and Background tasks panes", () =>
 {
-	it("register immediately, load their renderers only when shown, and keep the Files and Terminal headers while loading", async () =>
+	it("register immediately, load their renderers only when shown, keep the Files and Terminal headers while loading, and drop a Files focus request on a press elsewhere only until Files loads", async () =>
 	{
 		const view = render(<Panes shown={[]} />);
 		const registered =
@@ -187,6 +201,11 @@ describe("deferred Files, Links, Terminal and Background tasks panes", () =>
 				titleClasses: row?.querySelector("[data-pane-title]")?.className.split(" "),
 			};
 		});
+		const loadingPresses =
+		{
+			inside: filesFocusAfterPressIn("Files"),
+			elsewhere: filesFocusAfterPressIn("Links"),
+		};
 		act(() =>
 		{
 			harness.finish();
@@ -200,6 +219,8 @@ describe("deferred Files, Links, Terminal and Background tasks panes", () =>
 				registered,
 				loading,
 				loadingFrames,
+				loadingPresses,
+				loadedPressElsewhere: filesFocusAfterPressIn("Links"),
 				loaded:
 				{
 					files: paneText("Files"),
@@ -252,6 +273,12 @@ describe("deferred Files, Links, Terminal and Background tasks panes", () =>
 						],
 					},
 				],
+				loadingPresses:
+				{
+					inside: "list",
+					elsewhere: null,
+				},
+				loadedPressElsewhere: "list",
 				loaded:
 				{
 					files: "Files of session-alice",

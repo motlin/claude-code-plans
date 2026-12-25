@@ -1,9 +1,20 @@
 import {useEffect} from "react";
 import {deferredPane} from "./deferred-pane";
+import {consumeFilesFocus} from "./files-filter-focus";
 import type {FilesPaneProps} from "./files-pane";
 import {registerPane} from "./pane-registry";
 
-const DeferredFilesPane = deferredPane("Files", async () => import("./files-pane").then((module) => module.FilesPane));
+const DeferredFilesPane = deferredPane(
+	"Files",
+	async () => import("./files-pane").then((module) => module.FilesPane),
+	{
+		// Upstream's `C1`: a press elsewhere before the pane loads drops the request, so the pane doesn't take focus late.
+		onPressElsewhere: () =>
+		{
+			consumeFilesFocus();
+		},
+	},
+);
 
 /** Downloads the Files pane renderer ahead of its first show. */
 export const preloadFilesPane = DeferredFilesPane.preload;

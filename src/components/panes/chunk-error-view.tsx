@@ -1,4 +1,4 @@
-import type {ReactNode} from "react";
+import {useEffect, useRef, type ReactNode} from "react";
 
 import {currentChunkErrorState} from "../../lib/chunk-error-state";
 import {browserStaleChunkDeps} from "../../lib/stale-chunk-reload";
@@ -52,8 +52,38 @@ export function DeferredChunkFailure({
 	);
 }
 
-/** A deferred pane's loading line, also kept invisibly under its ErrorView so the box keeps its size. */
-export function DeferredPaneLoading({title}: {title: string})
+/**
+ * A deferred pane's loading line, also kept invisibly under its ErrorView so the box keeps its size. While mounted it
+ * reports each pointer press in its own document that lands outside its pane.
+ */
+export function DeferredPaneLoading({
+	title,
+	onPressElsewhere,
+}: {
+	title: string;
+	onPressElsewhere?: (() => void) | undefined;
+})
 {
-	return <p role="status">Loading {title.toLowerCase()}…</p>;
+	const loadingRef = useRef<HTMLParagraphElement>(null);
+	useEffect(() =>
+	{
+		const loading = loadingRef.current;
+		if (loading === null || onPressElsewhere === undefined) return undefined;
+		const {ownerDocument} = loading;
+		const onPointerDown = (event: PointerEvent) =>
+		{
+			const pane = loading.closest("[data-pane-root]");
+			if (pane === null || !event.composedPath().includes(pane)) onPressElsewhere();
+		};
+		ownerDocument.addEventListener("pointerdown", onPointerDown, true);
+		return () =>
+		{
+			ownerDocument.removeEventListener("pointerdown", onPointerDown, true);
+		};
+	}, [onPressElsewhere]);
+	return (
+		<p ref={loadingRef} role="status">
+			Loading {title.toLowerCase()}…
+		</p>
+	);
 }
