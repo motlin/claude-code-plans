@@ -28,7 +28,7 @@ class FakeResizeObserver
 	}
 }
 
-function user(lineIndex: number, content: string, extra: Partial<SessionLine> = {}): SessionLine
+function user(lineIndex: number, content: string | object[], extra: Partial<SessionLine> = {}): SessionLine
 {
 	return {
 		type: "user",
@@ -369,25 +369,40 @@ describe("SessionChat sticky prompt bubble", () =>
 		);
 	});
 
-	it("pins the turn's prompt instead in the Focus view, counting a ! command only after a finished reply", () =>
+	it("pins the turn's prompt instead in the Focus view, counting a ! command only once it has output after a finished reply", () =>
 	{
 		// Only the row being read passes the pinned line; its prompt sits above the scroller.
 		const read = (lines: SessionLine[]) =>
 		{
 			const {host} = renderTranscript(lines, "focus");
-			const pinned = host.querySelector("[data-pinned-prompt] [inert]")?.textContent;
+			const words = host.querySelector("[data-pinned-prompt] [inert]");
+			const pinned = words?.querySelector("img")?.getAttribute("src") ?? words?.textContent;
 			const sticky = host.querySelector(".epitaxy-sticky-prompt-bubble");
 			cleanup();
 			host.remove();
 			return [pinned, sticky];
 		};
 		const bash = user(2, "<bash-input>fabricated --command</bash-input>");
+		const output = user(3, "<bash-stdout>fabricated output</bash-stdout><bash-stderr></bash-stderr>");
+		const picture = user(0, [
+			{
+				type: "image",
+				source:
+				{
+					type: "base64",
+					media_type: "image/png",
+					data: "AA0=",
+				},
+			},
+		]);
 		const prompt = user(0, "Fabricated first prompt");
 		expect(
 			{
-				afterReply: read([prompt, assistant(1), bash, assistant(3)]),
-				afterPrompt: read([prompt, bash, assistant(3)]),
-				opening: read([bash, assistant(3)]),
+				afterReply: read([prompt, assistant(1), bash, output, assistant(4)]),
+				afterPrompt: read([prompt, bash, output, assistant(4)]),
+				opening: read([bash, output, assistant(4)]),
+				noOutput: read([prompt, assistant(1), bash, assistant(4)]),
+				picture: read([picture, assistant(1)]),
 				command: read([
 					user(0, "<command-name>/fabricated</command-name><command-args>with words</command-args>"),
 					assistant(1),
@@ -409,6 +424,8 @@ describe("SessionChat sticky prompt bubble", () =>
 				afterReply: ["! fabricated --command", null],
 				afterPrompt: ["Fabricated first prompt", null],
 				opening: ["! fabricated --command", null],
+				noOutput: ["Fabricated first prompt", null],
+				picture: ["data:image/png;base64,AA0=", null],
 				command: ["/fabricated with words", null],
 				midTurn: ["Fabricated first prompt", null],
 			},

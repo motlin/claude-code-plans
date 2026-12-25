@@ -1,5 +1,12 @@
 import {describe, expect, it} from "vite-plus/test";
-import {pinnedCopyVisible, pinnedPromptRoom, pinnedPromptText, pinnedTurnPrompt} from "../src/lib/pinned-prompt";
+import
+{
+	pinnedCopyVisible,
+	pinnedPromptContent,
+	pinnedPromptRoom,
+	pinnedPromptText,
+	pinnedTurnPrompt,
+} from "../src/lib/pinned-prompt";
 import {STICKY_PROMPT_MAX_CHARS, STICKY_PROMPT_SCAN_CHARS, stickyPromptText} from "../src/lib/sticky-prompt";
 
 describe("stickyPromptText (upstream qw + Jw)", () =>
@@ -245,5 +252,53 @@ describe("the Focus view's pinned prompt (upstream c0b85942d Ga + Ha)", () =>
 			pinnedPromptText("a".repeat(1201)),
 			pinnedPromptText("  "),
 		]).toStrictEqual(["one\ntwo", "then words", "```\nonly code\n```", "a".repeat(1200), null]);
+	});
+
+	it("leads with the words typed after a paste, and names what a card's button sent", () =>
+	{
+		const paste = (text: string) => `<pasted_content id="1a2b">\n${text}\n</pasted_content id="1a2b">`;
+		const prose = (text: string, pastes: string | null = null) => (
+		{
+			kind: "prose",
+			text,
+			pastes,
+		});
+		const answer = (text: string) => (
+		{
+			kind: "answer",
+			text,
+		});
+		const read = (text: string) => pinnedPromptContent(text);
+		expect(
+			{
+				pasteFirst: read(`\n${paste("pasted one")}\n\nthen words`),
+				between: read(`before\n${paste("pasted one")}\nbetween\n${paste("pasted two")}\n`),
+				pasteLast: read(`words\n${paste("pasted one")}\n`),
+				pasteAlone: read(paste("pasted one")),
+				codeAfter: read(`${paste("pasted one")}\n\n\`\`\`\ncode\n\`\`\``),
+				quotedPaste: read(`compare "\n${paste("pasted one")}\n" with this`),
+				openFence: read(`${paste("```")}\nthen words`),
+				reminder: read(`${paste("pasted one")}\n<system-reminder>fabricated</system-reminder>`),
+				secret: read(`${paste("ghp_000000000000000000000000000000000000")}\nthen words`),
+				connector: read("[On the connector card, the user chose: Don't use a connector]"),
+				signedIn: read("[The user signed in from the card] Retry the step that needed it."),
+				blank: read(" "),
+			},
+		).toStrictEqual(
+			{
+				pasteFirst: prose("then words", "pasted one"),
+				between: prose("before\nbetween", "pasted one\npasted two"),
+				pasteLast: prose("words\npasted one"),
+				pasteAlone: prose("pasted one"),
+				codeAfter: prose("pasted one\n```\ncode\n```"),
+				quotedPaste: prose('compare "\npasted one\n" with this'),
+				openFence: prose("```\nthen words"),
+				reminder: prose("pasted one"),
+				secret: prose("ghp_000000000000000000000000000000000000\nthen words"),
+				connector: answer("Answered Claude’s question"),
+				signedIn: answer("Signed in"),
+				blank: null,
+			},
+		);
 	});
 });

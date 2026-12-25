@@ -62,6 +62,22 @@ const PASTED_CONTENT_RE = /(^|\n)<pasted_content id="([^"\n]*)">\n(?:([\s\S]*?)\
 /** Keep the paste's text, and the line break before its opening tag, in place of the wrapper. */
 const PASTED_CONTENT_TEXT = "$1$3";
 
+/** Where each pasted_content wrapper sits in the prompt, and the text it wraps. */
+export function pastedContents(text: string): Array<
+{
+	start: number;
+	end: number;
+	paste: string;
+}>
+{
+	return [...text.matchAll(PASTED_CONTENT_RE)].map(({0: wrapper, 1: lineBreak = "", 3: paste = "", index}) => (
+	{
+		start: index + lineBreak.length,
+		end: index + wrapper.length,
+		paste,
+	}));
+}
+
 /** The prompt with each pasted_content wrapper replaced by the text it wraps. */
 export function unwrapPastedContent(text: string): string
 {

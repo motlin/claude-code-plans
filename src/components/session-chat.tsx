@@ -237,7 +237,7 @@ import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {glideScrollTo} from "../lib/glide-scroll";
 import {isMotionReduced} from "../lib/reduced-motion";
 import {stickyPromptText} from "../lib/sticky-prompt";
-import {pinnedPromptText} from "../lib/pinned-prompt";
+import {pinnedPromptContent, pinnedPromptText, type PinnedPromptContent} from "../lib/pinned-prompt";
 import {PinnedPromptOverlay, type PinnedPromptCandidate} from "./pinned-prompt-overlay";
 import {StickyPromptOverlay, type StickyPromptCandidate} from "./sticky-prompt-overlay";
 import {TranscriptOverlayHostContext} from "./transcript-overlay-host-context";
@@ -3298,9 +3298,9 @@ interface SessionListEntry
 
 interface PinnedPrompt
 {
-	/** What the pinned copy shows; null when the prompt has no words. Read only in Focus, so no other view pays for it. */
-	readText: () => string | null;
-	/** A `!` command opens a turn only when Claude had finished; a prompt sent mid-turn never does. */
+	/** What the pinned copy shows; null when the prompt is blank. Read only in Focus, so no other view pays for it. */
+	readContent: () => PinnedPromptContent | null;
+	/** A `!` command opens a turn once it has output, if Claude had finished; a prompt sent mid-turn never does. */
 	opensTurn: "always" | "afterReply" | "never";
 }
 
@@ -3374,9 +3374,41 @@ function stickyTextEntry(
 			};
 }
 
+/** What the Focus view's pinned copy shows for an ordinary prompt: its words, or else its attachments. */
+function pinnedContentOf(line: MessageSessionLine): PinnedPromptContent | null
+{
+	const command = typedCommandText(line);
+	if (command !== null) return typedContent(command);
+	const words = pinnedPromptContent(getUserContentText(line));
+	const content = line.message?.content;
+	if (words !== null || !Array.isArray(content)) return words;
+	const images = content.flatMap((block) => (block.type === "image" ? [imageBlockSource(block)] : []));
+	return images.length === 0 && !hasDocumentBlock(line)
+		? null
+		:
+			{
+				kind: "attachments",
+				images,
+			};
+}
+
+function typedContent(typed: string): PinnedPromptContent | null
+{
+	const text = pinnedPromptText(typed);
+	return text === null
+		? null
+		:
+			{
+				kind: "prose",
+				text,
+				pastes: null,
+			};
+}
+
 /** Upstream c0b85942d `xa`/`Da`: the prompts the Focus view's pinned copy considers, and what it shows for each. */
 function pinnedPromptEntry(
 	line: SessionLine,
+	nextLine: SessionLine | undefined,
 	renderProps: LineRenderProps,
 ):
 {
@@ -3389,20 +3421,24 @@ function pinnedPromptEntry(
 		return {
 			pinnedPrompt:
 			{
-				readText: () => pinnedPromptText(typedCommandText(line) ?? cleanPromptText(getUserContentText(line))),
+				readContent: () => pinnedContentOf(line),
 				opensTurn: line.absorbedPrompt === true ? "never" : "always",
 			},
 		};
 	}
-	const command = classifyUserContent(line) === "bash" ? extractBash(line, undefined).command : "";
+	if (classifyUserContent(line) !== "bash") return {};
+	const {command, stdout} = extractBash(
+		line,
+		nextLine?.type === "user" && hasBashOutput(nextLine) ? nextLine : undefined,
+	);
 	return command === ""
 		? {}
 		:
 			{
 				pinnedPrompt:
 				{
-					readText: () => pinnedPromptText(`! ${command}`),
-					opensTurn: "afterReply",
+					readContent: () => typedContent(`! ${command}`),
+					opensTurn: stdout === undefined ? "never" : "afterReply",
 				},
 			};
 }
@@ -3415,12 +3451,12 @@ function pinnedPromptCandidates(entries: readonly SessionListEntry[], hasEarlier
 	{
 		if (kind.startsWith("assistant")) replied = kind === "assistant_text";
 		if (pinnedPrompt === undefined) return [];
-		const {readText, opensTurn} = pinnedPrompt;
+		const {readContent, opensTurn} = pinnedPrompt;
 		const candidate =
 		{
 			key,
 			index,
-			text: readText(),
+			content: readContent(),
 			opensTurn: opensTurn === "always" || (opensTurn === "afterReply" && replied),
 		};
 		if (opensTurn === "always") replied = false;
@@ -4704,7 +4740,7 @@ function buildSessionListEntries(
 						}
 					: {}),
 				...stickyTextEntry(line, renderProps),
-				...pinnedPromptEntry(line, renderProps),
+				...pinnedPromptEntry(line, nextLine, renderProps),
 				...(!verbose &&
 				(isProseOnlyAssistantLine(line) ||
 					isHookSystemMessageLine(line) ||
@@ -6442,6 +6478,18 @@ function getUserContentText(line: MessageSessionLine): string
 	return parts.join("\n").trim();
 }
 
+function imageBlockSource({
+	source,
+}: Extract<
+	SessionContentBlock,
+	{
+		type: "image";
+	}
+>): string
+{
+	return `data:${source.media_type};base64,${source.data}`;
+}
+
 function hasDocumentBlock(line: MessageSessionLine): boolean
 {
 	const content = line.message?.content;
@@ -7487,7 +7535,7 @@ function renderUserContentBlocks(
 			images.push(
 				{
 					key: `img-${i}`,
-					src: `data:${block.source.media_type};base64,${block.source.data}`,
+					src: imageBlockSource(block),
 					label: "Attached image",
 				},
 			);
@@ -8116,7 +8164,7 @@ function ContentBlock({
 		return (
 			<div className="relative inline-block">
 				<img
-					src={`data:${block.source.media_type};base64,${block.source.data}`}
+					src={imageBlockSource(block)}
 					alt="Attachment"
 					className="max-w-full max-h-96 rounded-lg border border-border shadow-sm"
 				/>

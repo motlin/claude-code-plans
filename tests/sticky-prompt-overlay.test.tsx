@@ -622,17 +622,23 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 {
 	/** The copy's laid-out height: 20px gap, a 57px bubble, 20px fade. */
 	const COPY_HEIGHT = 97;
+	const prose = (text: string, pastes: string | null = null): PinnedPromptCandidate["content"] => (
+	{
+		kind: "prose",
+		text,
+		pastes,
+	});
 	const PROMPTS: PinnedPromptCandidate[] = [
 		{
 			key: "line-0",
 			index: 0,
-			text: "first prompt",
+			content: prose("first prompt"),
 			opensTurn: true,
 		},
 		{
 			key: "line-3",
 			index: 3,
-			text: "second prompt",
+			content: prose("second prompt"),
 			opensTurn: true,
 		},
 	];
@@ -994,7 +1000,7 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 			past,
 			second(
 				{
-					text: null,
+					content: null,
 				},
 			),
 		);
@@ -1008,6 +1014,93 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 			},
 			null,
 		]);
+	});
+
+	it("shows a prompt's pastes, answer or pictures the way upstream does", () =>
+	{
+		const words = (content: PinnedPromptCandidate["content"], act?: (inert: Element) => void) =>
+		{
+			const {copy, unmount} = renderPinned(
+				undefined,
+				PROMPTS.map((prompt) => (
+				{
+					...prompt,
+					content,
+				})),
+			);
+			const root = copy()!;
+			const inert = root.querySelector("[inert]")!;
+			act?.(inert);
+			const seen =
+			{
+				shell: root.querySelector("[data-cds]")?.getAttribute("data-cds"),
+				backed: root.querySelector(".-z-1") !== null,
+				parts: [...inert.children].map((part) => [part.className, part.textContent]),
+				pictures: [...inert.querySelectorAll("img")].map((image) => image.getAttribute("src")),
+			};
+			unmount();
+			return seen;
+		};
+		const pictures =
+		{
+			kind: "attachments",
+			images: [
+				"data:image/png;base64,AA0=",
+				"data:image/png;base64,AA1=",
+				"data:image/png;base64,AA2=",
+				"data:image/png;base64,AA3=",
+			],
+		} as const;
+		const secondary = "text-prose whitespace-pre-wrap [overflow-wrap:anywhere] text-pretty";
+		expect(
+			{
+				pastes: words(prose("typed words", "pasted words")).parts.at(-1),
+				answer: words(
+					{
+						kind: "answer",
+						text: "Signed in",
+					},
+				),
+				pictures: words(pictures),
+				broken: words(pictures, (inert) =>
+				{
+					for (let round = 0; round < 2; round++)
+						for (const image of inert.querySelectorAll("img")) fireEvent.error(image);
+				}),
+				nameless: words(
+					{
+						kind: "attachments",
+						images: [],
+					},
+				).parts,
+			},
+		).toStrictEqual(
+			{
+				pastes: ["-mt-2 text-secondary", "pasted words"],
+				answer:
+				{
+					shell: "Card",
+					backed: false,
+					parts: [[`${secondary} text-secondary`, "Signed in"]],
+					pictures: [],
+				},
+				pictures:
+				{
+					shell: "UserMessage",
+					backed: true,
+					parts: [["flex h-[3lh] gap-sm", ""]],
+					pictures: pictures.images.slice(0, 3),
+				},
+				broken:
+				{
+					shell: "UserMessage",
+					backed: true,
+					parts: [[secondary, "[Image], [Image], [Image], [Image]"]],
+					pictures: [],
+				},
+				nameless: [[secondary, "…"]],
+			},
+		);
 	});
 
 	it("loads earlier pages, ten at most, while the prompt of the turn being read is not loaded", async () =>

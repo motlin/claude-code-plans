@@ -1,3 +1,7 @@
+import {cleanPromptParts} from "./prompt-parts";
+import {findSecrets} from "./secret-mask";
+import {cleanPromptText, pastedContents, stripHarnessTags} from "./session-utils";
+
 /** Upstream `Ga`'s gap above the pinned prompt copy, and the height of the fade below it. */
 export const PINNED_PROMPT_PAD = 20;
 
@@ -19,6 +23,118 @@ export function pinnedPromptText(text: string): string | null
 	const trimmed = text.trim();
 	const prose = trimmed.replace(LEADING_FENCES, "") || trimmed;
 	return prose === "" ? null : prose.replace(/\n\s*\n/g, "\n").slice(0, MAX_COPY_CHARS);
+}
+
+/** What the pinned copy shows for a prompt. */
+export type PinnedPromptContent =
+	/** The prompt's words, and the pastes it opened with, which follow them in the secondary ink. */
+	|
+	  {
+			kind: "prose";
+			text: string;
+			pastes: string | null;
+	  }
+	/** What the person did on a card, in place of the message its button sent. */
+	|
+	  {
+			kind: "answer";
+			text: string;
+	  }
+	/** The image sources of a prompt with nothing but attachments. */
+	|
+	  {
+			kind: "attachments";
+			images: readonly string[];
+	  };
+
+/**
+ * Upstream c953d5854 `j` + c1916c2b8 `u`: the messages a card's button sends, and what the copy says instead. Upstream
+ * also knows a few with a name, number or port inside, which are not listed here.
+ */
+const CARD_ANSWERS: ReadonlyMap<string, string> = new Map([
+	["[On the connector card, the user chose: Don't use a connector]", "Answered Claude\u2019s question"],
+	["[The user signed in from the card] Retry the step that needed it.", "Signed in"],
+	["[The user connected the connector from the card] Use it for this task.", "Connected"],
+	[
+		"A check-in that you had scheduled in this session didn't run, because the app was closed. Do it now. If it was part of a loop, schedule the next one as before.",
+		"Asked Claude to run a missed check-in",
+	],
+	[
+		'Move this session back to the main checkout: call ExitWorktree with action "keep" (leave the worktree and its branch on disk).',
+		"Asked Claude to move the session back",
+	],
+]);
+
+function leavesFenceOpen(text: string): boolean
+{
+	return text.split("```").length % 2 === 0;
+}
+
+/**
+ * Upstream c0b85942d `Ha`: the words typed around a prompt's pastes, apart from the pastes, or null when the prompt
+ * reads best in its own order: nothing typed follows a paste, or a paste is part of a sentence, quote or code block.
+ */
+function splitPastes(text: string):
+{
+	typed: string;
+	pastes: string;
+} | null
+{
+	const wrappers = pastedContents(text);
+	if (wrappers.length === 0) return null;
+	const {replyQuote, snippets, annotations, pieces} = cleanPromptParts(text);
+	const hasQuotes =
+		replyQuote !== null ||
+		snippets.length > 0 ||
+		annotations.length > 0 ||
+		pieces.some(({kind}) => kind === "quote");
+	const pastes: string[] = [];
+	let typed = "";
+	let end = 0;
+	let typedBetween = false;
+	for (const wrapper of wrappers)
+	{
+		const before = text.slice(end, wrapper.start).trim();
+		const lead = typed + before;
+		const belongsToLead =
+			lead !== "" &&
+			(hasQuotes || leavesFenceOpen(lead) || /[`~"']$/.test(before) || leavesFenceOpen(wrapper.paste));
+		if (belongsToLead) continue;
+		typedBetween ||= pastes.length > 0 && before !== "";
+		if (before !== "") typed += `${before}\n`;
+		pastes.push(wrapper.paste);
+		end = wrapper.end;
+	}
+	const after = text.slice(end).trimStart();
+	if (pastes.length === 0 || (after === "" && !typedBetween)) return null;
+	const split =
+	{
+		typed: typed + after,
+		pastes: pastes.join("\n"),
+	};
+	const typedProse = split.typed.replaceAll(/```[^\n]*\n[\s\S]*?\n```/g, "").trim();
+	return typedProse === "" || leavesFenceOpen(split.pastes) || findSecrets(text).length > 0 ? null : split;
+}
+
+/** What the pinned copy shows for a prompt's text as the CLI wrote it, or null when it has no words. */
+export function pinnedPromptContent(raw: string): PinnedPromptContent | null
+{
+	const answer = CARD_ANSWERS.get(raw.trim());
+	if (answer !== undefined)
+		return {
+			kind: "answer",
+			text: answer,
+		};
+	const split = splitPastes(stripHarnessTags(raw).trim());
+	const text = pinnedPromptText(cleanPromptText(split?.typed ?? raw));
+	return text === null
+		? null
+		:
+			{
+				kind: "prose",
+				text,
+				pastes: split === null ? null : pinnedPromptText(split.pastes),
+			};
 }
 
 /**

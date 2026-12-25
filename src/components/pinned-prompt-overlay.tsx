@@ -7,6 +7,7 @@ import
 	useState,
 	useSyncExternalStore,
 	type MouseEvent as ReactMouseEvent,
+	type ReactNode,
 	type RefObject,
 	type WheelEvent as ReactWheelEvent,
 } from "react";
@@ -14,9 +15,17 @@ import {fetchEarlierTranscript} from "../lib/api/sessions";
 import {isFindActive, subscribeFindActive} from "../lib/find-in-page/store";
 import {firstPastLine} from "../lib/first-past-line";
 import {forwardWheel} from "../lib/forward-wheel";
-import {PINNED_PROMPT_PAD, pinnedCopyVisible, pinnedPromptRoom, pinnedTurnPrompt} from "../lib/pinned-prompt";
+import
+{
+	PINNED_PROMPT_PAD,
+	pinnedCopyVisible,
+	pinnedPromptRoom,
+	pinnedTurnPrompt,
+	type PinnedPromptContent,
+} from "../lib/pinned-prompt";
 import {TOUCH_QUERY} from "../lib/touch-reveal";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
+import {CARD_BODY_CLASS, CARD_CLASS} from "./attachment-tile-classes";
 import styles from "./pinned-prompt.module.css";
 import {UserPromptText} from "./slash-command-chip";
 import {USER_BUBBLE_CLASS, USER_MESSAGE_CLASS} from "./user-bubble";
@@ -26,8 +35,8 @@ export interface PinnedPromptCandidate
 {
 	key: string;
 	index: number;
-	/** What the copy says, or null for a prompt with no words, whose turn pins nothing. */
-	text: string | null;
+	/** What the copy shows, or null for a blank prompt, whose turn pins nothing. */
+	content: PinnedPromptContent | null;
 	/** False for a prompt that joined a turn already under way: the prompt that opened it stays pinned. */
 	opensTurn: boolean;
 }
@@ -85,7 +94,7 @@ function detect(
 ): Omit<Placement, "focusLanded"> &
 {
 	room: number;
-	/** The prompt that opened the turn being read is loaded, whether or not it has words to pin. */
+	/** The prompt that opened the turn being read is loaded, whether or not it has anything to pin. */
 	foundPrompt: boolean;
 	/** There is room for the turn's prompt, but it lies before the loaded records. */
 	missesPrompt: boolean;
@@ -127,7 +136,7 @@ function detect(
 			: rowIndex(row) === next,
 	);
 	return {
-		key: pinnedPrompt?.text == null ? undefined : pinnedPrompt.key,
+		key: pinnedPrompt?.content == null ? undefined : pinnedPrompt.key,
 		top,
 		room,
 		foundPrompt: pinned !== undefined,
@@ -342,14 +351,14 @@ export function PinnedPromptOverlay({
 	}, [scrollKey]);
 
 	const pinned = candidates.find(({key}) => key === pinnedKey);
-	const pinnedText = pinned?.text ?? null;
-	const lostPinned = pinnedKey !== undefined && pinnedText === null;
+	const pinnedContent = pinned?.content ?? null;
+	const lostPinned = pinnedKey !== undefined && pinnedContent === null;
 	useLayoutEffect(() =>
 	{
 		measureRef.current?.();
 	}, [findActive, lostPinned]);
 
-	if (pinned === undefined || pinnedText === null)
+	if (pinned === undefined || pinnedContent === null)
 	{
 		return needsEarlier && hasEarlier ? <EarlierPromptLoader sessionId={sessionId} oldestKey={oldestKey} /> : null;
 	}
@@ -357,7 +366,7 @@ export function PinnedPromptOverlay({
 		<PinnedPromptCopy
 			key={pinned.key}
 			promptKey={pinned.key}
-			text={pinnedText}
+			content={pinnedContent}
 			placeRef={placeRef}
 			measureRef={measureRef}
 			scroller={getScroller}
@@ -406,20 +415,111 @@ function EarlierPromptLoader({sessionId, oldestKey}: {sessionId: string; oldestK
 	return null;
 }
 
+const NAMES_CLASS = "text-prose whitespace-pre-wrap [overflow-wrap:anywhere] text-pretty";
+/** Upstream `Ba`: the copy shows at most this many pictures. */
+const MAX_IMAGES = 3;
+const NAME_LIST = new Intl.ListFormat(
+	"en",
+	{
+		type: "unit",
+	},
+);
+
+/**
+ * Upstream c0b85942d `Ba`: a prompt with only attachments as its first pictures, or as their names once none of them
+ * load. The transcript keeps no name for a pasted picture, and nothing at all to call a document by.
+ */
+function PinnedAttachments({images}: {images: readonly string[]})
+{
+	const [failed, setFailed] = useState<readonly number[]>([]);
+	const shown = [...images.entries()].filter(([index]) => !failed.includes(index)).slice(0, MAX_IMAGES);
+	if (shown.length === 0)
+	{
+		return (
+			<p dir="auto" className={NAMES_CLASS}>
+				{NAME_LIST.format(images.map(() => "[Image]")) || "…"}
+			</p>
+		);
+	}
+	return (
+		<div className="flex h-[3lh] gap-sm">
+			{shown.map(([index, src]) => (
+				<img
+					key={index}
+					alt=""
+					src={src}
+					className={`${styles["image"]} h-full w-auto rounded border object-cover`}
+					onError={() =>
+					{
+						setFailed((before) => [...before, index]);
+					}}
+				/>
+			))}
+		</div>
+	);
+}
+
+function PinnedWords({content}: {content: PinnedPromptContent})
+{
+	if (content.kind === "answer") return <p className={`${NAMES_CLASS} text-secondary`}>{content.text}</p>;
+	if (content.kind === "attachments") return <PinnedAttachments images={content.images} />;
+	return (
+		<>
+			<UserPromptText text={content.text} leading derived={false} nonInteractive />
+			{content.pastes !== null && (
+				<div className="-mt-2 text-secondary">
+					<UserPromptText text={content.pastes} leading={false} derived={false} nonInteractive />
+				</div>
+			)}
+		</>
+	);
+}
+
+/** Upstream `at` and `La`: the user's own bubble, or for a card's answer a small outlined card. */
+function PinnedShell({kind, children}: {kind: PinnedPromptContent["kind"]; children: ReactNode})
+{
+	if (kind === "answer")
+	{
+		return (
+			<div className="mx-px">
+				<div data-cds="Card" data-size="xs" className={CARD_CLASS}>
+					<span
+						aria-hidden="true"
+						className="cds-card-fill pointer-events-none absolute inset-0 -z-[1] m-0 rounded-[inherit] bg-surface-1"
+					/>
+					<div data-cds-card-body="" className={CARD_BODY_CLASS}>
+						<div data-size="base" className="flex gap-sm text-primary">
+							{children}
+						</div>
+					</div>
+				</div>
+			</div>
+		);
+	}
+	return (
+		<div data-cds="UserMessage" className={USER_MESSAGE_CLASS}>
+			<div className={USER_BUBBLE_CLASS}>
+				{children}
+				<span className={`${styles["bubbleBacking"]} absolute inset-0 -z-1 rounded-card`} />
+			</div>
+		</div>
+	);
+}
+
 /**
  * Upstream c0b85942d `Ha`: the copy, up to three lines of the prompt in its own bubble. Every frame places it straight
  * on the DOM. It is a visual repeat, so the accessibility tree, find, selection and print all pass over it.
  */
 function PinnedPromptCopy({
 	promptKey,
-	text,
+	content,
 	placeRef,
 	measureRef,
 	scroller: getScroller,
 	onOpen,
 }: {
 	promptKey: string;
-	text: string;
+	content: PinnedPromptContent;
 	placeRef: RefObject<Place | null>;
 	measureRef: RefObject<(() => void) | null>;
 	scroller: () => Element | null;
@@ -427,6 +527,8 @@ function PinnedPromptCopy({
 })
 {
 	const [folded, setFolded] = useState(false);
+	// The transcript rebuilds `content` as it grows, but a prompt's words only change with an edit, its pictures never.
+	const words = content.kind === "attachments" ? "" : content.text;
 	const rootRef = useRef<HTMLDivElement>(null);
 	const groundRef = useRef<HTMLDivElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
@@ -436,14 +538,9 @@ function PinnedPromptCopy({
 
 	useLayoutEffect(() =>
 	{
-		const [root, ground, content, words] = [
-			rootRef.current,
-			groundRef.current,
-			contentRef.current,
-			wordsRef.current,
-		];
+		const [root, ground, placed, box] = [rootRef.current, groundRef.current, contentRef.current, wordsRef.current];
 		const scroller = getScrollerRef.current();
-		if (!root || !ground || !content || !words || !(scroller instanceof HTMLElement)) return undefined;
+		if (!root || !ground || !placed || !box || !(scroller instanceof HTMLElement)) return undefined;
 		let height = 0;
 		const place: Place = ({key, focusLanded, ...placement}) =>
 		{
@@ -456,25 +553,25 @@ function PinnedPromptCopy({
 			);
 			const shown = visible && !coversFocus(scroller, placement.top, placement.top + height, focusLanded);
 			ground.style.bottom = `${-shift}px`;
-			content.style.translate = `0 ${shift}px`;
+			placed.style.translate = `0 ${shift}px`;
 			root.style.visibility = shown ? "visible" : "";
 		};
 		const resize = () =>
 		{
 			height = root.offsetHeight;
-			setFolded(words.scrollHeight > words.clientHeight + 1);
+			setFolded(box.scrollHeight > box.clientHeight + 1);
 			measureRef.current?.();
 		};
 		placeRef.current = place;
 		resize();
 		const observer = new ResizeObserver(resize);
-		for (const element of [root, ...words.children]) observer.observe(element);
+		for (const element of [root, ...box.children]) observer.observe(element);
 		return () =>
 		{
 			observer.disconnect();
 			placeRef.current = null;
 		};
-	}, [promptKey, text, placeRef, measureRef]);
+	}, [promptKey, words, placeRef, measureRef]);
 
 	const onWheel = (event: ReactWheelEvent<HTMLDivElement>) =>
 	{
@@ -515,24 +612,17 @@ function PinnedPromptCopy({
 							onMouseDown={keepFocus}
 							onWheel={onWheel}
 						>
-							<div data-cds="UserMessage" className={USER_MESSAGE_CLASS}>
-								<div className={USER_BUBBLE_CLASS}>
-									<div
-										ref={wordsRef}
-										inert
-										data-folded={folded}
-										className={`${styles["words"]} grid max-h-[3lh] min-w-0 grid-cols-1 gap-2 overflow-hidden text-prose`}
-									>
-										<UserPromptText text={text} leading derived={false} nonInteractive />
-									</div>
-									<span className={`${styles["bubbleBacking"]} absolute inset-0 -z-1 rounded-card`} />
-									<span
-										role="presentation"
-										className="absolute inset-0 rounded-card"
-										onClick={onOpen}
-									/>
+							<PinnedShell kind={content.kind}>
+								<div
+									ref={wordsRef}
+									inert
+									data-folded={folded}
+									className={`${styles["words"]} grid max-h-[3lh] min-w-0 grid-cols-1 gap-2 overflow-hidden text-prose`}
+								>
+									<PinnedWords content={content} />
 								</div>
-							</div>
+								<span role="presentation" className="absolute inset-0 rounded-card" onClick={onOpen} />
+							</PinnedShell>
 						</div>
 					</div>
 					<div
