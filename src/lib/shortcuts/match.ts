@@ -168,6 +168,13 @@ export function isInModalLayer(element: Element | null): boolean
 	return layer !== null && layer.getAttribute("aria-modal") !== "false";
 }
 
+/** Upstream's `M1`: the element sits under `[inert]` or behind a modal it isn't inside. */
+export function isUnderModal(element: Element): boolean
+{
+	if (element.closest("[inert]") !== null) return true;
+	return [...element.ownerDocument.querySelectorAll('[aria-modal="true"]')].some((modal) => !modal.contains(element));
+}
+
 export function bindingsFor(id: ShortcutId, isMac: boolean, isWindows = false): Binding[]
 {
 	return platformBindings(getShortcut(id), isMac, isWindows);

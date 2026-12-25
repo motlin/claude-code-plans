@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 
+import {undoDepth} from "@codemirror/commands";
 import {EditorView} from "@codemirror/view";
 import {foldCode} from "@codemirror/language";
 import type {ThemedToken} from "@shikijs/core";
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {createRef} from "react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {DEFAULT_FIND_OPTIONS, fileFindMatcher} from "../src/lib/find-in-file";
 import {SourceEditor, type SourceEditorHandle, type SourceEditorProps} from "../src/components/files/source-editor";
 import {sourceEditorThemeSpec} from "../src/components/files/source-editor-extensions";
 import type {SaveReason} from "../src/lib/source-save";
+import {pressEditorKey} from "./helpers/editor-key";
 
 afterEach(() =>
 {
@@ -133,17 +135,6 @@ describe("SourceEditor read-only", () =>
 		]);
 	});
 });
-
-/** CodeMirror's Mod is Meta on macOS and Ctrl elsewhere. */
-function modS(): KeyboardEventInit
-{
-	const mac = navigator.platform.includes("Mac");
-	return {
-		key: "s",
-		ctrlKey: !mac,
-		metaKey: mac,
-	};
-}
 
 function viewOf(container: HTMLElement): EditorView
 {
@@ -309,9 +300,9 @@ describe("SourceEditor editing", () =>
 				autoSave: true,
 			},
 		);
-		fireEvent.keyDown(container.querySelector(".cm-content")!, modS());
+		pressEditorKey(container.querySelector(".cm-content")!, "s");
 		rerender(<SourceEditor value="disk" ariaLabel="notes.md" readOnly {...handlers} />);
-		fireEvent.keyDown(container.querySelector(".cm-content")!, modS());
+		pressEditorKey(container.querySelector(".cm-content")!, "s");
 		expect(calls).toStrictEqual([["save", "disk", "explicit"]]);
 	});
 
@@ -373,20 +364,172 @@ describe("SourceEditor editing", () =>
 		expect(calls).toStrictEqual([["escape"], ["change", true], ["escape"]]);
 	});
 
-	it("keeps a dirty draft when the disk value changes, and replaces a clean one", () =>
+	it("undoes and redoes edits, saves an undo past a save, and leaves a read-only file alone", () =>
 	{
-		const {view, calls, rerender, handlers, container} = renderEditor();
+		const {view, calls, rerender, handlers} = renderEditor(
+			{
+				autoSave: true,
+			},
+		);
+		const texts: string[] = [];
+		const press = (shiftKey: boolean) =>
+		{
+			pressEditorKey(view.contentDOM, "z", shiftKey);
+			texts.push(view.state.doc.toString());
+		};
+		type(view, "!");
+		press(false);
+		press(true);
+		vi.advanceTimersByTime(1000);
+		rerender(<SourceEditor value="disk!" autoSave ariaLabel="notes.md" {...handlers} />);
+		press(false);
+		vi.advanceTimersByTime(1000);
+		rerender(<SourceEditor value="disk" readOnly ariaLabel="notes.md" {...handlers} />);
+		press(true);
+		rerender(<SourceEditor value="disk2" readOnly ariaLabel="notes.md" {...handlers} />);
+		press(false);
+		expect(
+			{
+				texts,
+				calls,
+			},
+		).toStrictEqual(
+			{
+				texts: ["disk", "disk!", "disk", "disk", "disk2"],
+				calls: [
+					["change", true],
+					["change", false],
+					["change", true],
+					["save", "disk!", "idle"],
+					["change", true],
+					["save", "disk", "idle"],
+					["change", false],
+				],
+			},
+		);
+	});
+
+	it("ignores the browser's Undo while a text field has focus, a modal is open or the editor is hidden", () =>
+	{
+		const {view} = renderEditor();
+		const {contentDOM} = view;
+		const input = document.body.appendChild(document.createElement("input"));
+		const modal = document.createElement("div");
+		modal.setAttribute("aria-modal", "true");
+		onTestFinished(() =>
+		{
+			input.remove();
+			modal.remove();
+		});
+		const send = (inputType: string) =>
+		{
+			const allowed = contentDOM.dispatchEvent(
+				new InputEvent(
+					"beforeinput",
+					{
+						inputType,
+						bubbles: true,
+						cancelable: true,
+					},
+				),
+			);
+			return [view.state.doc.toString(), allowed];
+		};
+		type(view, "!");
+		input.focus();
+		const fieldFocused = send("historyUndo");
+		input.blur();
+		document.body.append(modal);
+		const modalOpen = send("historyUndo");
+		modal.remove();
+		// jsdom lacks checkVisibility; a hidden Files pane waits mounted in a `visibility: hidden` holder.
+		contentDOM.checkVisibility = (options) => options?.visibilityProperty !== true;
+		const hidden = send("historyUndo");
+		contentDOM.checkVisibility = () => true;
+		const nothingFocused = send("historyUndo");
+		input.focus();
+		const redoFieldFocused = send("historyRedo");
+		contentDOM.focus();
+		expect(
+			{
+				fieldFocused,
+				modalOpen,
+				hidden,
+				nothingFocused,
+				redoFieldFocused,
+				editorFocused: send("historyRedo"),
+			},
+		).toStrictEqual(
+			{
+				fieldFocused: ["disk!", false],
+				modalOpen: ["disk!", false],
+				hidden: ["disk!", false],
+				nothingFocused: ["disk", false],
+				redoFieldFocused: ["disk", false],
+				editorFocused: ["disk!", false],
+			},
+		);
+	});
+
+	it("keeps a dirty draft and its undo history when the disk value changes, and replaces a clean one and forgets its history", () =>
+	{
+		const {view, calls, rerender, handlers} = renderEditor();
 		type(view, "!");
 		rerender(<SourceEditor value="disk2" ariaLabel="notes.md" {...handlers} />);
-		expect(view.state.doc.toString()).toBe("disk!");
+		const kept = view.state.doc.toString();
+		pressEditorKey(view.contentDOM, "z");
+		const undone = view.state.doc.toString();
 		const clean = render(<SourceEditor value="a" ariaLabel="b.md" {...handlers} />);
-		clean.rerender(<SourceEditor value="b" ariaLabel="b.md" {...handlers} />);
-		expect(viewOf(clean.container).state.doc.toString()).toBe("b");
-		expect(container.querySelector(".cm-content")).not.toBeNull();
-		expect(calls).toStrictEqual([
-			["change", true],
-			["change", false],
-		]);
+		const cleanView = viewOf(clean.container);
+		// The last change also switches the line endings, which takes a dispatch of its own.
+		const replaced = ["b", "c\r\nd"].map((value) =>
+		{
+			// Two steps, the first of which undo could put back into the new contents.
+			const last = cleanView.state.doc.sliceString(cleanView.state.doc.length - 1);
+			cleanView.dispatch(
+				{
+					changes:
+					{
+						from: cleanView.state.doc.length - 1,
+						to: cleanView.state.doc.length,
+					},
+				},
+			);
+			vi.advanceTimersByTime(1000);
+			type(cleanView, last);
+			const depthBefore = undoDepth(cleanView.state);
+			clean.rerender(<SourceEditor value={value} ariaLabel="b.md" {...handlers} />);
+			const depthAfter = undoDepth(cleanView.state);
+			pressEditorKey(cleanView.contentDOM, "z");
+			return [depthBefore, depthAfter, cleanView.state.sliceDoc()];
+		});
+		expect(
+			{
+				kept,
+				undone,
+				replaced,
+				calls,
+			},
+		).toStrictEqual(
+			{
+				kept: "disk!",
+				undone: "disk",
+				replaced: [
+					[2, 0, "b"],
+					[2, 0, "c\r\nd"],
+				],
+				calls: [
+					["change", true],
+					["change", true],
+					["change", true],
+					["change", false],
+					["change", false],
+					["change", true],
+					["change", false],
+					["change", false],
+				],
+			},
+		);
 	});
 
 	it("never takes its own save for a disk change, but takes a later return to that text as one", () =>
@@ -606,7 +749,7 @@ describe("SourceEditor editing", () =>
 		]);
 	});
 
-	it("exposes reset and getValue through its ref", () =>
+	it("exposes reset, which ⌘Z takes back, and getValue through its ref", () =>
 	{
 		const ref = createRef<SourceEditorHandle>();
 		const {view, calls} = renderEditor(
@@ -617,11 +760,15 @@ describe("SourceEditor editing", () =>
 		type(view, "!");
 		expect(ref.current!.getValue()).toBe("disk!");
 		ref.current!.reset("disk");
-		expect([ref.current!.getValue(), calls]).toStrictEqual([
+		const reset = ref.current!.getValue();
+		pressEditorKey(view.contentDOM, "z");
+		expect([reset, ref.current!.getValue(), calls]).toStrictEqual([
 			"disk",
+			"disk!",
 			[
 				["change", true],
 				["change", false],
+				["change", true],
 			],
 		]);
 	});

@@ -50,6 +50,7 @@ import {Route as SettingsRoute} from "../src/routes/api/settings";
 import {Route as SettingsFileRoute} from "../src/routes/api/settings.$filename";
 import {Route as MemoryDetailRoute} from "../src/routes/api/projects.$id.memories.$filename";
 import {installLocalStorage} from "./fake-storage";
+import {pressEditorKey} from "./helpers/editor-key";
 import {showLazyChunks} from "./helpers/lazy-chunks";
 
 const mockedHome = vi.hoisted(() => (
@@ -1221,6 +1222,7 @@ async function startEditing(): Promise<HTMLTextAreaElement>
 	);
 }
 
+/** ⌘S in the Markdown editor; the CodeMirror source editor takes `pressEditorKey(contentDOM, "s")`. */
 function pressSave(target: Element): void
 {
 	fireEvent.keyDown(
@@ -2013,8 +2015,9 @@ describe("FileView source editing", () =>
 		);
 	});
 
-	it("writes nothing for an untouched CRLF or mixed file on blur, Mod-s or unmount", async () =>
+	it("writes nothing for an untouched CRLF or mixed file on ⌘S or blur, and an edited one on ⌘S", async () =>
 	{
+		const untouched: number[] = [];
 		for (const text of ["a\r\nb\r\n", "a\r\nb\r\nc\nd"])
 		{
 			fileContents.set(SOURCE_PATH, text);
@@ -2023,18 +2026,26 @@ describe("FileView source editing", () =>
 					path: SOURCE_PATH,
 				},
 			);
-			const {contentDOM} = await sourceView();
-			fireEvent.keyDown(
-				contentDOM,
-				{
-					key: "s",
-					metaKey: true,
-				},
-			);
-			fireEvent.blur(contentDOM);
+			const view = await sourceView();
+			pressEditorKey(view.contentDOM, "s");
+			fireEvent.blur(view.contentDOM);
+			untouched.push(puts.length);
+			typeInSource(view, "!");
+			pressEditorKey(view.contentDOM, "s");
+			await flush();
 			unmount();
 		}
-		expect(puts).toStrictEqual([]);
+		expect(
+			{
+				untouched,
+				bodies: puts.map((put) => put.body),
+			},
+		).toStrictEqual(
+			{
+				untouched: [0, 1],
+				bodies: ["a\r\nb\r\n!", "a\r\nb\r\nc\r\nd!"],
+			},
+		);
 	});
 
 	it("keeps an unwritable file read-only", async () =>
@@ -2144,12 +2155,14 @@ describe("FileView source editing", () =>
 		);
 	});
 
-	it("manual mode Cancel restores the disk text and hides both buttons", async () =>
+	it("manual mode Cancel restores the disk text and hides both buttons; ⌘Z brings the draft and the guards back", async () =>
 	{
 		localStorage.setItem("epitaxy-thimble", "false");
+		const onDirtyChange = vi.fn<(dirty: boolean) => void>();
 		renderView(
 			{
 				path: SOURCE_PATH,
+				onDirtyChange,
 			},
 		);
 		const view = await sourceView();
@@ -2162,16 +2175,39 @@ describe("FileView source editing", () =>
 				},
 			),
 		);
+		const state = () => (
+		{
+			text: view.state.doc.toString(),
+			buttons: headerButtons(),
+			unloadAsks: unloadAsks(),
+		});
+		const cancelled = state();
+		act(() =>
+		{
+			pressEditorKey(view.contentDOM, "z");
+		});
 		expect(
 			{
-				text: view.state.doc.toString(),
-				buttons: headerButtons(),
+				cancelled,
+				undone: state(),
+				dirty: onDirtyChange.mock.calls.map(([dirty]) => dirty),
 				puts,
 			},
 		).toStrictEqual(
 			{
-				text: "export const a = 1;\n",
-				buttons: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
+				cancelled:
+				{
+					text: "export const a = 1;\n",
+					buttons: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
+					unloadAsks: false,
+				},
+				undone:
+				{
+					text: "export const a = 1;\n// draft\n",
+					buttons: [`Copy path ${SOURCE_PATH}`, "Cancel", "Save"],
+					unloadAsks: true,
+				},
+				dirty: [true, false, true],
 				puts: [],
 			},
 		);
@@ -2205,7 +2241,7 @@ describe("FileView source editing", () =>
 		);
 		typeInSource(view, "// two\n");
 		await idle(1000);
-		pressSave(view.contentDOM);
+		pressEditorKey(view.contentDOM, "s");
 		await flush();
 		const putsWhileShown = puts.length;
 		clickBannerButton("Override");

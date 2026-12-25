@@ -1,6 +1,6 @@
-import {defaultKeymap, selectAll} from "@codemirror/commands";
+import {defaultKeymap, history, historyKeymap, isolateHistory, redo, selectAll} from "@codemirror/commands";
 import {bracketMatching, foldKeymap} from "@codemirror/language";
-import {Annotation, Compartment, EditorState, type Extension, Prec} from "@codemirror/state";
+import {Annotation, Compartment, EditorState, type Extension, Prec, Transaction} from "@codemirror/state";
 import
 {
 	crosshairCursor,
@@ -29,6 +29,7 @@ import
 import {type HashLineRange, useLineHash} from "../../hooks/use-line-hash";
 import type {LineSelection} from "../../lib/find-in-file";
 import {lineBreakOf, sameExceptLineBreaks, splitByteOrderMark, withLineBreak} from "../../lib/line-endings";
+import {isEditableTarget, isUnderModal} from "../../lib/shortcuts/match";
 import {type AutoSave, createAutoSave, type SaveReason} from "../../lib/source-save";
 import
 {
@@ -52,7 +53,7 @@ export type {FindHighlight} from "./source-editor-extensions";
 
 export interface SourceEditorHandle
 {
-	/** Replace the document with `text` (the disk contents) and report it clean. */
+	/** Replace the document with `text` (the disk contents) and report it clean. Undo brings the old text back. */
 	reset(text: string): void;
 	/** A write of this editor's text began: the document counts as dirty until {@link saveEnd}, whatever it holds. */
 	saveStart(): void;
@@ -155,6 +156,46 @@ function lineSeparatorExtension(lineBreak: string): Extension
 /** Marks document changes made from the disk contents, which are not edits. */
 const fromDisk = Annotation.define<boolean>();
 
+/** Upstream `Ou`. */
+const editorKeymap = keymap.of([
+	...defaultKeymap,
+	...foldKeymap,
+	...historyKeymap,
+	{
+		key: "Mod-Shift-z",
+		run: redo,
+		preventDefault: true,
+	},
+]);
+
+/**
+ * Upstream `ku`: the browser's Edit menu sends Undo to the last edited field, even when the person has moved on to
+ * another one, a modal covers the editor or its pane is hidden.
+ */
+const nativeUndoGuard = Prec.highest(
+	EditorView.domEventHandlers(
+		{
+			beforeinput: ({inputType}, {contentDOM}) =>
+			{
+				if (inputType !== "historyUndo" && inputType !== "historyRedo") return false;
+				const {activeElement} = contentDOM.ownerDocument;
+				if (activeElement === contentDOM) return false;
+				return (
+					isEditableTarget(activeElement) ||
+					isUnderModal(contentDOM) ||
+					// jsdom lacks checkVisibility.
+					(typeof contentDOM.checkVisibility === "function" &&
+						!contentDOM.checkVisibility(
+							{
+								visibilityProperty: true,
+							},
+						))
+				);
+			},
+		},
+	),
+);
+
 /** Upstream `jp`: an edit that leaves a byte order mark first in the document, such as a paste, also deletes it. */
 const dropByteOrderMark = EditorState.transactionFilter.of((transaction) =>
 	transaction.docChanged &&
@@ -230,6 +271,7 @@ export function SourceEditor(props: SourceEditorProps)
 	const viewRef = useRef<EditorView | null>(null);
 	const compartments = useRef(
 		{
+			history: new Compartment(),
 			lineSeparator: new Compartment(),
 			readOnly: new Compartment(),
 			wrap: new Compartment(),
@@ -279,8 +321,9 @@ export function SourceEditor(props: SourceEditorProps)
 		[textOf],
 	);
 
+	/** `"undoable"` makes the replacement one undo step of its own; `"forgetHistory"` leaves nothing to undo. */
 	const replaceFromDisk = useCallback(
-		(view: EditorView, text: string) =>
+		(view: EditorView, text: string, undo: "undoable" | "forgetHistory") =>
 		{
 			const {body} = splitByteOrderMark(text);
 			const lineBreak = lineBreakOf(body);
@@ -301,9 +344,24 @@ export function SourceEditor(props: SourceEditorProps)
 						to: view.state.doc.length,
 						insert: withLineBreak(body, lineBreak),
 					},
-					annotations: fromDisk.of(true),
+					annotations: [
+						fromDisk.of(true),
+						undo === "undoable" ? isolateHistory.of("full") : Transaction.addToHistory.of(false),
+					],
 				},
 			);
+			if (undo === "forgetHistory")
+			{
+				// Two dispatches: going straight to a new history() keeps the old one's steps.
+				for (const extension of [[], history()])
+				{
+					view.dispatch(
+						{
+							effects: compartments.history.reconfigure(extension),
+						},
+					);
+				}
+			}
 			latest.current.onChange?.(false);
 		},
 		[compartments],
@@ -334,6 +392,8 @@ export function SourceEditor(props: SourceEditorProps)
 					{
 						doc: withLineBreak(body, lineBreak),
 						extensions: [
+							compartments.history.of(history()),
+							nativeUndoGuard,
 							compartments.lineSeparator.of(lineSeparatorExtension(lineBreak)),
 							EditorView.clipboardInputFilter.of((text, state) => withLineBreak(text, state.lineBreak)),
 							dropByteOrderMark,
@@ -388,7 +448,7 @@ export function SourceEditor(props: SourceEditorProps)
 							crosshairCursor(),
 							bracketMatching(),
 							compartments.brackets.of(bracketPairColors(initial.language)),
-							keymap.of([...defaultKeymap, ...foldKeymap]),
+							editorKeymap,
 							compartments.attributes.of(contentAttributes(initial.ariaLabel, initial.language)),
 							sourceEditorTheme,
 							shikiExtension,
@@ -468,7 +528,7 @@ export function SourceEditor(props: SourceEditorProps)
 			reset: (text) =>
 			{
 				const view = viewRef.current;
-				if (view) replaceFromDisk(view, text);
+				if (view) replaceFromDisk(view, text, "undoable");
 			},
 			saveStart: () =>
 			{
@@ -561,7 +621,7 @@ export function SourceEditor(props: SourceEditorProps)
 		const view = viewRef.current;
 		if (!view || value === previous || saveUnsettled.current) return;
 		if (sameExceptLineBreaks(view.state.sliceDoc(), splitByteOrderMark(previous).body))
-			replaceFromDisk(view, value);
+			replaceFromDisk(view, value, "forgetHistory");
 	}, [value, replaceFromDisk]);
 
 	useEffect(() =>

@@ -7,6 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {MemoryDialog, type MemoryDialogLoad} from "../src/components/memory-dialog";
 import {ToastProvider} from "../src/components/toast";
+import {pressEditorKey} from "./helpers/editor-key";
 
 const HOME = "/Users/alice";
 const CWD = "/Users/alice/proj";
@@ -549,7 +550,7 @@ describe("MemoryDialog editor", () =>
 		);
 	});
 
-	it("shows the conflict banner after a failed save, whose Discard takes the newer file, and guards leaving the file", async () =>
+	it("shows the conflict banner after a failed save, whose Discard takes the newer file and ⌘Z brings the draft back, and guards leaving the file", async () =>
 	{
 		const conflict = () =>
 			Response.json(
@@ -585,6 +586,20 @@ describe("MemoryDialog editor", () =>
 			),
 		);
 		const discarded = view.state.sliceDoc();
+		// Faked so that the undo's autosave never runs.
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
+		const [undone, redone] = [false, true].map((shiftKey) =>
+		{
+			act(() =>
+			{
+				pressEditorKey(view.contentDOM, "z", shiftKey);
+			});
+			return view.state.sliceDoc();
+		});
 		await typeAndAutosave(view, "more\n");
 		const alert = document.querySelector<HTMLElement>("[data-save-error]");
 		const banner =
@@ -629,6 +644,8 @@ describe("MemoryDialog editor", () =>
 			{
 				kept,
 				discarded,
+				undone,
+				redone,
 				puts,
 				banner,
 				guarded,
@@ -637,6 +654,8 @@ describe("MemoryDialog editor", () =>
 			{
 				kept: "# User\nmore\n",
 				discarded: "# Theirs\n",
+				undone: "# User\nmore\n",
+				redone: "# Theirs\n",
 				puts: [
 					{
 						path: USER_FILE,

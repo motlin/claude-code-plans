@@ -44,7 +44,7 @@ import
 	onScreen,
 } from "../lib/dock-keys";
 import {SHORT_WINDOW_QUERY, useMediaQuery} from "../lib/use-phone-sheet";
-import {isInKeystrokeSink} from "../lib/shortcuts/match";
+import {isInKeystrokeSink, isUnderModal} from "../lib/shortcuts/match";
 import {type ApprovalLeadingAllow, storeLeadingAllow, useLeadingAllow} from "../lib/approval-leading-allow";
 import
 {
@@ -1090,13 +1090,6 @@ function targetKeepsDigit(target: Element, card: HTMLElement): boolean
 	return target instanceof HTMLTextAreaElement && !isIdleComposer(target);
 }
 
-/** Upstream's `M1`: the card sits under `[inert]` or behind a modal it isn't inside. */
-function cardUnderModal(card: HTMLElement): boolean
-{
-	if (card.closest("[inert]") !== null) return true;
-	return [...document.querySelectorAll('[aria-modal="true"]')].some((modal) => !modal.contains(card));
-}
-
 function popupOpenOutside(card: HTMLElement): boolean
 {
 	return [...document.querySelectorAll<HTMLElement>(DIGIT_POPUP_SELECTOR)].some(
@@ -1178,7 +1171,7 @@ function usePermissionDigitKeys(
 			const entry = entriesRef.current[index];
 			if (entry === undefined) return;
 			const now = performance.now();
-			if (cardUnderModal(card))
+			if (isUnderModal(card))
 			{
 				armedAtRef.current = now;
 				return;
