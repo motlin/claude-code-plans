@@ -1,6 +1,9 @@
 import type React from "react";
-import {useCallback, useId, useLayoutEffect, useRef, useState} from "react";
+import {useCallback, useContext, useId, useLayoutEffect, useRef, useState} from "react";
 import {defined} from "../lib/defined";
+import {type MessageFold, MessageFoldStoreContext} from "./message-fold-store-context";
+import {findScrollContainer} from "./scroll-container";
+import {TranscriptModeContext} from "./transcript-mode-context";
 import {CdsButton} from "./ui/button";
 
 /** Upstream folds a bubble whose content is taller than this. */
@@ -88,37 +91,79 @@ function demoteControls(root: HTMLElement, onFocusInside: () => void): () => voi
 }
 
 /**
+ * Notes where `toggle` is on screen before its message folds; the returned function scrolls it back there after. A
+ * transcript at its end needs no scroll: the browser has already clamped it by what the fold took away.
+ */
+function holdToggle(toggle: HTMLElement): () => void
+{
+	const scroller = findScrollContainer(toggle);
+	const {top} = toggle.getBoundingClientRect();
+	return () =>
+	{
+		const rise = top - toggle.getBoundingClientRect().top;
+		if (rise > 0.5) scroller.scrollTop -= rise;
+	};
+}
+
+/**
  * Upstream's UserMessage body: `div#id.ground-next.cds-message-foldable` (the clamp added while folded) > the quotes
  * that lead the message, then `div.cds-user-message-body`; after the fold a "Message collapsed" note for screen readers
  * while folded, and the Show more button, a flex item of the bubble. Null `children` is a message of only quotes, which
- * folds without cutting them.
+ * folds without cutting them. The transcript remembers the fold under `foldKey`, and Verbose never folds.
  */
-export function TruncatedContent({quotes = null, children}: {quotes?: React.ReactNode; children: React.ReactNode})
+export function TruncatedContent({
+	foldKey,
+	quotes = null,
+	children,
+}: {
+	foldKey?: string | undefined;
+	quotes?: React.ReactNode;
+	children: React.ReactNode;
+})
 {
 	const id = useId();
 	const foldRef = useRef<HTMLDivElement>(null);
-	const [{overflows, expanded}, setFold] = useState(
-		{
-			overflows: false,
-			expanded: false,
-		},
+	const holdToggleRef = useRef<(() => void) | null>(null);
+	const foldable = useContext(TranscriptModeContext) !== "verbose";
+	const store = useContext(MessageFoldStoreContext);
+	const [fold, setFold] = useState<MessageFold>(
+		() =>
+			(foldKey === undefined ? undefined : store?.get(foldKey)) ??
+			{
+				overflows: false,
+				expanded: false,
+			},
 	);
+	const {expanded} = fold;
+	const overflows = foldable && fold.overflows;
 	const folded = overflows && !expanded;
 	const hasQuotes = quotes !== null;
 	const hasBody = children !== null;
 
 	const expand = useCallback(() =>
 	{
-		setFold((fold) => (
+		setFold((current) => (
 		{
-			...fold,
+			...current,
 			expanded: true,
 		}));
 	}, []);
 
+	useLayoutEffect(() =>
+	{
+		if (foldKey !== undefined) store?.set(foldKey, fold);
+	}, [store, foldKey, fold]);
+
+	useLayoutEffect(() =>
+	{
+		holdToggleRef.current?.();
+		holdToggleRef.current = null;
+	}, [expanded]);
+
 	const bodyRef = useCallback(
 		(body: HTMLDivElement) =>
 		{
+			if (!foldable) return undefined;
 			// The fold's own ref attaches after its children's.
 			const root = defined(body.parentElement, "the message body has no fold around it");
 			const measure = () =>
@@ -126,10 +171,10 @@ export function TruncatedContent({quotes = null, children}: {quotes?: React.Reac
 				const height = uncutHeight(root, hasQuotes ? root : body);
 				// A hidden body has no height, which says nothing about its content.
 				if (height === 0) return;
-				setFold((fold) =>
+				setFold((current) =>
 				{
-					const nextOverflows = height > FOLD_THRESHOLD_PX - (fold.overflows ? FOLD_SLACK_PX : 0);
-					if (nextOverflows === fold.overflows) return fold;
+					const nextOverflows = height > FOLD_THRESHOLD_PX - (current.overflows ? FOLD_SLACK_PX : 0);
+					if (nextOverflows === current.overflows) return current;
 					return {
 						overflows: nextOverflows,
 						expanded: false,
@@ -144,7 +189,7 @@ export function TruncatedContent({quotes = null, children}: {quotes?: React.Reac
 				observer.disconnect();
 			};
 		},
-		[hasQuotes],
+		[hasQuotes, foldable],
 	);
 
 	useLayoutEffect(() =>
@@ -193,12 +238,13 @@ export function TruncatedContent({quotes = null, children}: {quotes?: React.Reac
 					aria-controls={id}
 					data-testid="user-message-show-more"
 					data-find-omitted=""
-					onClick={() =>
+					onClick={(event) =>
 					{
-						setFold((fold) => (
+						holdToggleRef.current = expanded ? holdToggle(event.currentTarget) : null;
+						setFold((current) => (
 						{
-							...fold,
-							expanded: !fold.expanded,
+							...current,
+							expanded: !current.expanded,
 						}));
 					}}
 					className="self-start -ms-pad-md print:hidden"

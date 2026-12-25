@@ -40,6 +40,7 @@ const nativeScrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scro
 const LONG_PROMPT = "Fabricated long prompt";
 const LONG_PROMPT_FULL_HEIGHT = 1266;
 const LONG_PROMPT_CLAMPED_HEIGHT = 274;
+const TOGGLE_HEIGHT = 24;
 /**
  * Whether each mounted row draws the long prompt. Rows are keyed by entry, so a row element always draws the same
  * message, and its text is read once rather than on every scrollTop and getBoundingClientRect the virtualizer makes.
@@ -374,6 +375,12 @@ beforeEach(() =>
 			const {top, height} = rowBox(this);
 			return new DOMRect(0, top, 800, height);
 		}
+		// The Show more toggle ends its row.
+		if (this.getAttribute("data-testid") === "user-message-show-more")
+		{
+			const {top, height} = rowBox(this.closest<HTMLElement>("[data-transcript-entry-index]")!);
+			return new DOMRect(0, top + height - TOGGLE_HEIGHT, 80, TOGGLE_HEIGHT);
+		}
 		return new DOMRect();
 	});
 });
@@ -550,6 +557,136 @@ it("keeps the reader's rows in place across repeated earlier pages while scrolli
 	}
 
 	expect(moves.map(({moved}) => moved)).toStrictEqual([100, 100, 100, 100]);
+});
+
+/** The transcript with message `index` replaced by the long prompt. */
+function withLongPromptAt(index: number): SessionLine[]
+{
+	return lines.with(
+		index,
+		{
+			type: "user",
+			uuid: `example-message-${index}`,
+			lineIndex: index,
+			message:
+			{
+				role: "user",
+				content: LONG_PROMPT,
+			},
+		},
+	);
+}
+
+it("remembers an expanded prompt while the window unmounts its row", async () =>
+{
+	const main = await mountChat(withLongPromptAt(0));
+	fireEvent.click(screen.getByTestId("user-message-show-more"));
+	await settle(main);
+	scrollTo(main, 5000);
+	await settle(main);
+	const away = screen.queryByTestId("user-message-show-more");
+	scrollTo(main, 0);
+	await settle(main);
+
+	expect(
+		{
+			away,
+			back: screen.getByTestId("user-message-show-more").textContent,
+		},
+	).toStrictEqual(
+		{
+			away: null,
+			back: "Show less",
+		},
+	);
+});
+
+// Each row holds a prompt and its answer, so the prompt's starts at 600 and, expanded, ends at 1866. Stopping past it first makes a row below it the held one.
+it.each([
+	{
+		from: "above",
+		stops: [1500],
+	},
+	{
+		from: "below",
+		stops: [2000, 1500],
+	},
+])("keeps the toggle where it is on collapse, reached from $from", async ({stops}) =>
+{
+	const main = await mountChat(withLongPromptAt(20));
+	scrollTo(main, 500);
+	await settle(main);
+	fireEvent.click(screen.getByTestId("user-message-show-more"));
+	await settle(main);
+	for (const stop of stops)
+	{
+		scrollTo(main, stop);
+		await settle(main);
+	}
+	const place = () => (
+	{
+		scrollTop: main.scrollTop,
+		toggleTop: screen.getByTestId("user-message-show-more").getBoundingClientRect().top,
+	});
+	const before = place();
+	fireEvent.click(screen.getByTestId("user-message-show-more"));
+	const collapsed = place();
+	await settle(main);
+
+	const held =
+	{
+		scrollTop: 1500 - (LONG_PROMPT_FULL_HEIGHT - LONG_PROMPT_CLAMPED_HEIGHT),
+		toggleTop: before.toggleTop,
+	};
+	expect(
+		{
+			before,
+			collapsed,
+			settled: place(),
+		},
+	).toStrictEqual(
+		{
+			before:
+			{
+				scrollTop: 1500,
+				toggleTop: 1866 - TOGGLE_HEIGHT - 1500,
+			},
+			collapsed: held,
+			settled: held,
+		},
+	);
+});
+
+it("leaves a transcript at its end there on collapse", async () =>
+{
+	const main = await mountChat(withLongPromptAt(118));
+	const end = () => contentHeight() - VIEWPORT_HEIGHT;
+	for (const label of ["Show more", "Show less"])
+	{
+		// Rows measured on the way down move the end.
+		for (let pass = 0; pass < 3; pass++)
+		{
+			scrollTo(main, end());
+			await settle(main);
+		}
+		const button = screen.getByTestId("user-message-show-more");
+		expect(button.textContent).toBe(label);
+		fireEvent.click(button);
+	}
+	const collapsed = main.scrollTop - end();
+	await settle(main);
+
+	expect(
+		{
+			collapsed,
+			settled: main.scrollTop - end(),
+		},
+	).toStrictEqual(
+		{
+			collapsed: 0,
+			settled: 0,
+		},
+	);
 });
 
 it("lets the reader scroll up past a long prompt whose clamp lands after it mounts", async () =>

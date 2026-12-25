@@ -2689,6 +2689,7 @@ describe("SessionPage dock composition", () =>
 
 		it("stops gating the composer and working line once the answer is sending, holding a typed prompt instead of a second key stream", async () =>
 		{
+			vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(400);
 			const fetchMock = vi.fn<typeof fetch>(async () => new Promise<Response>(() => {}));
 			vi.stubGlobal("fetch", fetchMock);
 			const card = await renderWaitingQuestion(
@@ -2738,6 +2739,20 @@ describe("SessionPage dock composition", () =>
 			);
 			await flush();
 
+			// The page's own rows below the transcript follow its view too: Verbose never folds a long one.
+			const heldFold = () => screen.getByText("hi").closest("[data-cds-folded]") !== null;
+			const foldedInNormal = heldFold();
+			fireEvent.keyDown(
+				textarea,
+				{
+					key: "o",
+					code: "KeyO",
+					ctrlKey: true,
+				},
+			);
+			await flush();
+			const foldedInVerbose = heldFold();
+
 			const posts = (path: string) =>
 				fetchMock.mock.calls
 					.filter(([input]) => String(input) === path)
@@ -2747,6 +2762,8 @@ describe("SessionPage dock composition", () =>
 					questionPosts: posts("/api/herdr/question"),
 					promptPosts: posts("/api/herdr/prompt"),
 					heldSteer: screen.queryAllByText("hi").length,
+					foldedInNormal,
+					foldedInVerbose,
 					workingLine: document.querySelector(
 						'[data-testid="code-working-line"] [data-cds="TurnStatus"][data-state="busy"]',
 					)?.textContent,
@@ -2766,6 +2783,8 @@ describe("SessionPage dock composition", () =>
 					],
 					promptPosts: [],
 					heldSteer: 1,
+					foldedInNormal: true,
+					foldedInVerbose: false,
 					// The answered session is working again at once; this fixture's turn has no reply yet.
 					workingLine: "Waiting for Clauderunning",
 				},

@@ -5,6 +5,7 @@ import {act, cleanup, fireEvent, render, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
+import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {blockEnd, ruleStart, withoutComments} from "./css-rule";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
@@ -80,7 +81,7 @@ afterEach(() =>
 	Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
 });
 
-function renderPrompt(content: string): HTMLElement
+function promptChat(content: string, transcriptMode: TranscriptMode)
 {
 	const {lines, toolResultMap} = processTranscript([
 		{
@@ -93,7 +94,7 @@ function renderPrompt(content: string): HTMLElement
 			},
 		},
 	]);
-	return render(
+	return (
 		<SessionChat
 			sessionId="test-session"
 			lines={lines}
@@ -101,9 +102,14 @@ function renderPrompt(content: string): HTMLElement
 			showCompactSummaries={true}
 			showTranscriptOnly={true}
 			shouldScrollToEnd={false}
-			transcriptMode="normal"
-		/>,
-	).container;
+			transcriptMode={transcriptMode}
+		/>
+	);
+}
+
+function renderPrompt(content: string): HTMLElement
+{
+	return render(promptChat(content, "normal")).container;
 }
 
 /** Give the message body a new height and report it to the observers. */
@@ -238,6 +244,45 @@ describe("SessionChat long-bubble Show more toggle", () =>
 				body: UNFOLDED_BODY,
 				notes: [],
 				toggles: [],
+			},
+		);
+	});
+
+	it("never folds in Verbose, and comes back to the other views as the reader left it", () =>
+	{
+		scrollHeight = 400;
+		const {container, rerender} = render(promptChat("a long prompt", "verbose"));
+		const verbose = fold(container);
+		rerender(promptChat("a long prompt", "normal"));
+		const normal = fold(container);
+		fireEvent.click(within(container).getByTestId("user-message-show-more"));
+		rerender(promptChat("a long prompt", "verbose"));
+		const verboseAgain = fold(container);
+		rerender(promptChat("a long prompt", "normal"));
+
+		const unfolded =
+		{
+			body: UNFOLDED_BODY,
+			notes: [],
+			toggles: [],
+		};
+		expect(
+			{
+				verbose,
+				normal,
+				verboseAgain,
+				normalAgain: fold(container),
+			},
+		).toStrictEqual(
+			{
+				verbose: unfolded,
+				normal: FOLDED,
+				verboseAgain: unfolded,
+				normalAgain:
+				{
+					...unfolded,
+					toggles: [toggle("Show less", "true")],
+				},
 			},
 		);
 	});

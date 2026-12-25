@@ -36,6 +36,7 @@ import {PLAN_NOT_APPROVED} from "../lib/exit-plan-mode";
 import {parseToolRejection} from "../lib/tool-rejection";
 import type {AttachSnippet} from "../lib/attach-markers";
 import {cleanPromptParts, type PromptPiece, type SentFile} from "../lib/prompt-parts";
+import {type MessageFold, MessageFoldStoreContext} from "./message-fold-store-context";
 import {PromptBubbleBody} from "./prompt-bubble-body";
 import type {DiffAnnotation} from "../lib/diff-annotation-markers";
 import
@@ -5916,8 +5917,11 @@ function VirtualizedSessionEntries({
 				className="relative [&_[role=article]]:[scroll-margin-top:calc(max(var(--epitaxy-top-fade-height,0px),var(--fade-top,0px))+8px)] [&_[role=article]]:[scroll-margin-bottom:calc(max(var(--epitaxy-bottom-fade-height,0px)-var(--epitaxy-foot-reserve,0px),0px)+8px)]"
 				onClickCapture={(event) =>
 				{
-					if (event.target instanceof Element && event.target.closest("[aria-expanded],summary"))
-						reusableRef.current = false;
+					if (!(event.target instanceof Element) || !event.target.closest("[aria-expanded],summary")) return;
+					reusableRef.current = false;
+					// Hold the first row painted after the toggle. The row held before may lie below the toggled one, and
+					// putting it back would move the toggle, or repeat the scroll a folding message makes itself.
+					scrollAnchorRef.current = null;
 				}}
 			>
 				<p id={feedHintId} className="sr-only select-none">
@@ -6148,33 +6152,36 @@ function SessionLineList({
 	const heldImagesCall = heldImagesCallId(lines, renderProps, verbose, turnInProgress);
 	const liveThinking = liveThinkingKey(lines, renderProps, verbose, turnInProgress);
 	const [expansionStore] = useState(() => new Map<string, ExpansionToggle>());
+	const [foldStore] = useState(() => new Map<string, MessageFold>());
 	return (
 		<ExpansionStoreContext.Provider value={expansionStore}>
-			<LiveThinkingContext.Provider value={liveThinking}>
-				<HeldImagesCallContext.Provider value={heldImagesCall}>
-					{/* Upstream c1c1ec7b9 provides `findEnabled` to the transcript, which registers the find provider. */}
-					<FindEnabledContext value>
-						<MermaidSourceStoreContext value={mermaidSources}>
-							<AssistantSpanInteractions held={held} setHeld={setHeld}>
-								<VirtualizedSessionEntries
-									key={measurementSource === undefined ? undefined : measurementKey}
-									entries={entries}
-									searchTextFor={searchTextFor}
-									shouldScrollToEnd={shouldScrollToEnd}
-									measurementKey={measurementKey}
-									measurementSource={measurementSource}
-									scrollKey={renderProps.sessionId}
-									sessionId={renderProps.sessionId}
-									focusView={mode === "focus"}
-									turnInProgress={turnInProgress}
-									followPinRef={followPinRef}
-									hasEarlier={hasEarlier}
-								/>
-							</AssistantSpanInteractions>
-						</MermaidSourceStoreContext>
-					</FindEnabledContext>
-				</HeldImagesCallContext.Provider>
-			</LiveThinkingContext.Provider>
+			<MessageFoldStoreContext value={foldStore}>
+				<LiveThinkingContext.Provider value={liveThinking}>
+					<HeldImagesCallContext.Provider value={heldImagesCall}>
+						{/* Upstream c1c1ec7b9 provides `findEnabled` to the transcript, which registers the find provider. */}
+						<FindEnabledContext value>
+							<MermaidSourceStoreContext value={mermaidSources}>
+								<AssistantSpanInteractions held={held} setHeld={setHeld}>
+									<VirtualizedSessionEntries
+										key={measurementSource === undefined ? undefined : measurementKey}
+										entries={entries}
+										searchTextFor={searchTextFor}
+										shouldScrollToEnd={shouldScrollToEnd}
+										measurementKey={measurementKey}
+										measurementSource={measurementSource}
+										scrollKey={renderProps.sessionId}
+										sessionId={renderProps.sessionId}
+										focusView={mode === "focus"}
+										turnInProgress={turnInProgress}
+										followPinRef={followPinRef}
+										hasEarlier={hasEarlier}
+									/>
+								</AssistantSpanInteractions>
+							</MermaidSourceStoreContext>
+						</FindEnabledContext>
+					</HeldImagesCallContext.Provider>
+				</LiveThinkingContext.Provider>
+			</MessageFoldStoreContext>
 		</ExpansionStoreContext.Provider>
 	);
 }
@@ -7499,7 +7506,7 @@ function SubagentPromptEntry({line, sessionId}: {line: MessageSessionLine; sessi
 					</span>
 				</div>
 				<div className="text-body text-primary">
-					<TruncatedContent>
+					<TruncatedContent foldKey={line.uuid}>
 						<MarkdownArticle markdown={textBlocks.join("\n\n")} />
 					</TruncatedContent>
 				</div>
@@ -7550,7 +7557,7 @@ function PromptBubble({
 	if (replyQuote === null && pieces.length === 0) return null;
 	return (
 		<UserBubbleBox className={className}>
-			<PromptBubbleBody replyQuote={replyQuote} pieces={pieces} derived={derived} />
+			<PromptBubbleBody foldKey={line.uuid} replyQuote={replyQuote} pieces={pieces} derived={derived} />
 			<DebugLink sessionId={sessionId} uuid={line.uuid} className="absolute top-1 right-1" />
 		</UserBubbleBox>
 	);
@@ -7680,7 +7687,7 @@ function CommandEntry({line, sessionId}: {line: MessageSessionLine; sessionId: s
 		<UserTurn text={typed} turnKey={line.uuid}>
 			<UserMessageColumn turnKey={line.uuid} className={USER_MESSAGE_CLASS}>
 				<UserBubbleBox>
-					<TruncatedContent>
+					<TruncatedContent foldKey={line.uuid}>
 						<SlashCommandText name={name} rest={rest} />
 					</TruncatedContent>
 					<DebugLink sessionId={sessionId} uuid={line.uuid} className="absolute top-1 right-1" />

@@ -8,11 +8,14 @@ import {TruncatedContent} from "./truncated-content";
  * later reply quotes in place between the text runs.
  */
 export function PromptBubbleBody({
+	foldKey,
 	replyQuote,
 	pieces,
 	derived,
 	nonInteractive = false,
 }: {
+	/** What the transcript remembers the fold under; a prompt still sending has none. */
+	foldKey?: string | undefined;
 	replyQuote: string | null;
 	pieces: readonly PromptPiece[];
 	derived: boolean;
@@ -35,7 +38,10 @@ export function PromptBubbleBody({
 		),
 	);
 	return (
-		<TruncatedContent quotes={replyQuote === null ? null : <MessageReplyQuote text={replyQuote} />}>
+		<TruncatedContent
+			foldKey={foldKey}
+			quotes={replyQuote === null ? null : <MessageReplyQuote text={replyQuote} />}
+		>
 			{nodes.length > 1 ? <div className="flex flex-col gap-1.25">{nodes}</div> : (nodes[0] ?? null)}
 		</TruncatedContent>
 	);

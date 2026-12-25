@@ -59,6 +59,7 @@ import {terminalHostLabel} from "../lib/session-environment";
 import type {UsageRingContext} from "./usage-popover-context";
 import {formatSendTime} from "../lib/timestamp-format";
 import {FailedUserRow, HeldUserRow, SendingUserRow} from "./pending-user-row";
+import {TranscriptModeContext} from "./transcript-mode-context";
 import {StreamingMessage} from "./streaming-message";
 import {HeldSteerTurns, OptimisticWaitingTurn, ParkedWaitingTurns} from "./waiting-user-turn";
 import {SessionHookContext} from "./session-hook-context";
@@ -3662,69 +3663,75 @@ function SessionView({
 												/>
 											)}
 
-											{liveHerdrPrompt.failedSends.map((failed) => (
-												<FailedUserRow
-													key={failed.id}
-													prompt={failed.prompt}
-													sentAt={formatSendTime(failed.sentAt)}
-													onRetry={() =>
-													{
-														retryFailedSend(failed.id);
-													}}
-													onDiscard={() =>
-													{
-														discardFailedSend(failed.id);
-													}}
-													onFocusComposer={focusSessionComposer}
-												/>
-											))}
-											{liveHerdrPrompt.state.phase === "sending" && (
-												<SendingUserRow prompt={liveHerdrPrompt.state.prompt} />
-											)}
-											{liveHerdrPrompt.state.phase === "held" && (
-												<HeldUserRow
-													prompt={liveHerdrPrompt.state.prompt}
-													reconnecting={herdrReconnecting}
-													onWithdraw={liveHerdrPrompt.withdraw}
-												/>
-											)}
-											{liveHerdrPrompt.state.phase === "sent" && (
-												<OptimisticWaitingTurn
-													prompt={liveHerdrPrompt.state.prompt}
-													onSendNow={
-														workingMarkerState.status === "idle"
-															? undefined
-															: requestSendNowInterrupt
-													}
-													onFocusComposer={focusSessionComposer}
-												/>
-											)}
+											{/* The sent and waiting prompts follow the transcript's view: none folds in Verbose. */}
+											<TranscriptModeContext value={transcriptMode}>
+												{liveHerdrPrompt.failedSends.map((failed) => (
+													<FailedUserRow
+														key={failed.id}
+														prompt={failed.prompt}
+														sentAt={formatSendTime(failed.sentAt)}
+														onRetry={() =>
+														{
+															retryFailedSend(failed.id);
+														}}
+														onDiscard={() =>
+														{
+															discardFailedSend(failed.id);
+														}}
+														onFocusComposer={focusSessionComposer}
+													/>
+												))}
+												{liveHerdrPrompt.state.phase === "sending" && (
+													<SendingUserRow prompt={liveHerdrPrompt.state.prompt} />
+												)}
+												{liveHerdrPrompt.state.phase === "held" && (
+													<HeldUserRow
+														prompt={liveHerdrPrompt.state.prompt}
+														reconnecting={herdrReconnecting}
+														onWithdraw={liveHerdrPrompt.withdraw}
+													/>
+												)}
+												{liveHerdrPrompt.state.phase === "sent" && (
+													<OptimisticWaitingTurn
+														prompt={liveHerdrPrompt.state.prompt}
+														onSendNow={
+															workingMarkerState.status === "idle"
+																? undefined
+																: requestSendNowInterrupt
+														}
+														onFocusComposer={focusSessionComposer}
+													/>
+												)}
 
-											{promptBehavior.usesHerdr && (
-												<HeldSteerTurns
-													items={steeredPrompts(queuedPrompts)}
-													head={
-														liveHerdrPrompt.state.prompt === "" &&
-														!(
-															sessionProcessLive(
-																{
-																	hookActive: isActive,
-																	summaryState: sessionSummaryState,
-																},
-															) &&
-															processed.lines.some(
-																(line) => line.type === "queued-prompt",
+												{promptBehavior.usesHerdr && (
+													<HeldSteerTurns
+														items={steeredPrompts(queuedPrompts)}
+														head={
+															liveHerdrPrompt.state.prompt === "" &&
+															!(
+																sessionProcessLive(
+																	{
+																		hookActive: isActive,
+																		summaryState: sessionSummaryState,
+																	},
+																) &&
+																processed.lines.some(
+																	(line) => line.type === "queued-prompt",
+																)
 															)
-														)
-													}
-													onSendNow={composerQueue.sendNow}
-													onCancel={cancelHeldPrompt}
-													onFocusComposer={focusSessionComposer}
-												/>
-											)}
-											{parkedInTranscript && (
-												<ParkedWaitingTurns items={parkedItems} onCancel={cancelHeldPrompt} />
-											)}
+														}
+														onSendNow={composerQueue.sendNow}
+														onCancel={cancelHeldPrompt}
+														onFocusComposer={focusSessionComposer}
+													/>
+												)}
+												{parkedInTranscript && (
+													<ParkedWaitingTurns
+														items={parkedItems}
+														onCancel={cancelHeldPrompt}
+													/>
+												)}
+											</TranscriptModeContext>
 
 											{/* Upstream's after-rows block (`w8`): the sticky approval cards, the tail turn and the tail chrome */}
 											<TranscriptAfterRows
