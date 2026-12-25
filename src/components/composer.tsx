@@ -406,6 +406,8 @@ interface ComposerProps
 	chin?: ComposerState | undefined;
 	/** The session's context breakdown and compact action for the usage ring's context-mode popover. */
 	usageContext?: UsageRingContext | undefined;
+	/** Session only: the folder, place and branch at the start of the chin, memoized by the caller. */
+	rowFacts?: ReactNode;
 	/**
 	 * Home only: the place controls that lead upstream's environment bar, which
 	 * replaces the chin row and wraps them onto their own row below 460px.
@@ -1278,6 +1280,7 @@ export function Composer({
 	deliveryHint,
 	chin,
 	usageContext,
+	rowFacts,
 	environment,
 	worktreeToggle,
 	slashCommands = NO_COMMANDS,
@@ -4370,6 +4373,7 @@ export function Composer({
 						surface="chin"
 						pickRef={chinPickRef}
 						usageContext={usageContext}
+						rowFacts={rowFacts}
 					/>
 				) : (
 					<ComposerChinFrame />

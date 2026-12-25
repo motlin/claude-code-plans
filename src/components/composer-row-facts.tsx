@@ -1,0 +1,141 @@
+import type {ReactNode} from "react";
+
+import type {ComposerRowFacts as Facts} from "../lib/composer-row-facts";
+import
+{
+	PLACE_CHIP_LABEL_CLASS,
+	ROW_FACT_BUTTON_CLASS,
+	ROW_FACT_BUTTON_WORDS_CLASS,
+	ROW_FACT_MADE_UP_BRANCH_CLASS,
+	ROW_FACT_NAMED_WIDTH_CLASS,
+	ROW_FACT_PLACE_BESIDE_BRANCH_WIDTH_CLASS,
+	ROW_FACT_PLACE_WIDTH_CLASS,
+	ROW_FACT_PLAIN_CLASS,
+	ROW_FACT_PLAIN_WORDS_CLASS,
+	ROW_FACTS_CLASS,
+} from "./composer-tokens";
+import {Icon, type IconName} from "./ui/icon";
+import {Menu, MenuContent, MenuTrigger} from "./ui/menu";
+import {Tooltip} from "./ui/tooltip";
+
+/** Whether a fact's words are cut short, or hidden down to the icon by a narrow row. */
+function wordsClipped(button: HTMLElement): boolean
+{
+	const words = button.lastElementChild;
+	const label = words?.firstElementChild;
+	return [words, label].some(
+		(element) =>
+			element instanceof HTMLElement &&
+			(element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight),
+	);
+}
+
+/** One fact of the session chin: a ghost button opening `children` as its menu, or plain text when it offers nothing. */
+function RowFact({
+	fact,
+	name,
+	icon,
+	label,
+	widthClass,
+	children,
+}: {
+	/** The end of upstream's `composer-row-*` test id. */
+	fact: "folder" | "environment" | "branch";
+	name: string;
+	icon: IconName;
+	label: string;
+	/** When the words narrow or hide. */
+	widthClass: string;
+	children?: ReactNode;
+})
+{
+	const testId = `composer-row-${fact}`;
+	const words = <span className={PLACE_CHIP_LABEL_CLASS}>{label}</span>;
+	if (children === undefined)
+	{
+		return (
+			<span data-testid={testId} title={label} className={ROW_FACT_PLAIN_CLASS}>
+				<span className="-mx-1 flex shrink-0">
+					<Icon name={icon} size="sm" />
+				</span>
+				<span className={`${ROW_FACT_PLAIN_WORDS_CLASS} ${widthClass}`}>{words}</span>
+			</span>
+		);
+	}
+	return (
+		<Menu>
+			<Tooltip content={label} side="top" openWhen={wordsClipped} suppressAfterPopup>
+				<MenuTrigger
+					data-cds="Button"
+					data-testid={testId}
+					aria-label={`${name}: ${label}`}
+					className={ROW_FACT_BUTTON_CLASS}
+				>
+					<span className="-ms-1 inline-flex">
+						<Icon name={icon} size="sm" className="-me-1" />
+					</span>
+					<span className={`${ROW_FACT_BUTTON_WORDS_CLASS} ${widthClass}`}>{words}</span>
+				</MenuTrigger>
+			</Tooltip>
+			<MenuContent side="top" align="start">
+				{children}
+			</MenuContent>
+		</Menu>
+	);
+}
+
+/** Upstream's `composer-row-facts`: the session's folder, place and branch at the start of its chin. */
+export function ComposerRowFacts({
+	facts: {folder, place, branch},
+	menus,
+}: {
+	facts: Facts;
+	/** Each fact's menu rows; a fact without them is plain text. */
+	menus?:
+	{
+		folder?: ReactNode;
+		place?: ReactNode;
+		branch?: ReactNode;
+	};
+})
+{
+	return (
+		<div data-testid="composer-row-facts" className={ROW_FACTS_CLASS}>
+			{folder !== null && (
+				<RowFact
+					fact="folder"
+					name="Folder"
+					icon="Folder"
+					label={folder.label}
+					widthClass={ROW_FACT_NAMED_WIDTH_CLASS}
+				>
+					{menus?.folder}
+				</RowFact>
+			)}
+			<RowFact
+				fact="environment"
+				name="Environment"
+				icon="Computer"
+				label={place.label}
+				widthClass={
+					branch !== null && !branch.madeUp
+						? ROW_FACT_PLACE_BESIDE_BRANCH_WIDTH_CLASS
+						: ROW_FACT_PLACE_WIDTH_CLASS
+				}
+			>
+				{menus?.place}
+			</RowFact>
+			{branch !== null && (
+				<RowFact
+					fact="branch"
+					name="Branch"
+					icon="GitBranch"
+					label={branch.label}
+					widthClass={branch.madeUp ? ROW_FACT_MADE_UP_BRANCH_CLASS : ROW_FACT_NAMED_WIDTH_CLASS}
+				>
+					{menus?.branch}
+				</RowFact>
+			)}
+		</div>
+	);
+}

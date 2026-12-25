@@ -4,6 +4,7 @@ import
 {
 	lazy,
 	memo,
+	type ReactNode,
 	type Ref,
 	type RefObject,
 	Suspense,
@@ -558,10 +559,11 @@ function effortText(effort: string): string
 }
 
 /**
- * The claude.ai/code composer chin: an empty leading slot, then the trailing model + effort picker, a chip naming any
- * permission mode but Auto and the 14px usage ring, in that order on both the session chin and the new-session bar.
- * Model and effort open a menu whose choices apply to the live pane or the next fork or launch. The mode menu's trigger
- * is always tucked out of sight: ⌥⌘M and /permissions open it, and the + menu holds the same rows.
+ * The claude.ai/code composer chin: an empty leading slot, the session's folder, place and branch, then the trailing
+ * model + effort picker, a chip naming any permission mode but Auto and the 14px usage ring. The new-session bar draws
+ * only that trailing group, in the same order. Model and effort open a menu whose choices apply to the live pane or the
+ * next fork or launch. The mode menu's trigger is always tucked out of sight: ⌥⌘M and /permissions open it, and the
+ * + menu holds the same rows.
  */
 export const ComposerChin = memo(function ComposerChin({
 	state,
@@ -569,6 +571,7 @@ export const ComposerChin = memo(function ComposerChin({
 	surface,
 	pickRef,
 	usageContext,
+	rowFacts,
 	pickersRef,
 	modeChipRef,
 }: {
@@ -582,6 +585,8 @@ export const ComposerChin = memo(function ComposerChin({
 	modeChipRef?: RefObject<HTMLDivElement | null> | undefined;
 	/** The session's context breakdown and compact action for the usage ring's context-mode popover. */
 	usageContext?: UsageRingContext | undefined;
+	/** The session chin's folder, place and branch; the bar never draws them. */
+	rowFacts?: ReactNode;
 })
 {
 	const ringRef = useRef<UsageRingHandle>(null);
@@ -806,7 +811,11 @@ export const ComposerChin = memo(function ComposerChin({
 							</span>
 						</div>
 					}
-				/>
+				>
+					{rowFacts}
+					{/* Upstream's marker after the facts, which their narrow-row rules read. */}
+					{rowFacts !== undefined && chipShown && <span hidden data-mode-chip="" />}
+				</ComposerChinFrame>
 			) : (
 				/* The new-session bar's pickers group; it has no live region. */
 				<div ref={pickersRef} className={ENVIRONMENT_PICKERS_CLASS}>

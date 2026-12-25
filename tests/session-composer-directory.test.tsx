@@ -261,20 +261,37 @@ afterEach(() =>
 
 describe("session page composer directory", () =>
 {
-	it("shows the composer from the recorded cwd when the project path did not resolve", async () =>
+	it("shows the composer from the recorded cwd when the project path did not resolve, over its folder, terminal host and branch", async () =>
 	{
 		stubBrowserGlobals();
 
-		await renderSession();
+		await renderSession(
+			{
+				gitBranch: "user/topic",
+			},
+			{
+				panes: [LIVE_PANE],
+				writesEnabled: false,
+			},
+		);
 
 		expect(
-			screen.queryByRole(
-				"textbox",
-				{
-					name: "Prompt",
-				},
-			) !== null,
-		).toBe(true);
+			{
+				composer:
+					screen.queryByRole(
+						"textbox",
+						{
+							name: "Prompt",
+						},
+					) !== null,
+				facts: Array.from(screen.getByTestId("composer-row-facts").children, (fact) => fact.textContent),
+			},
+		).toStrictEqual(
+			{
+				composer: true,
+				facts: ["example", "herdr", "user/topic"],
+			},
+		);
 	});
 });
 

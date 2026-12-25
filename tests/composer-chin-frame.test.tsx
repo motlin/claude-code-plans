@@ -88,7 +88,7 @@ describe("ComposerChinFrame", () =>
 		);
 	});
 
-	it("spreads leading and trailing slots apart, centres an empty row, and gives a leading-less row upstream's narrow-container pads", () =>
+	it("spreads leading and trailing slots apart with bare children between them, centres an empty row, and gives a leading-less row upstream's narrow-container pads", () =>
 	{
 		const rows = (
 			[
@@ -98,6 +98,7 @@ describe("ComposerChinFrame", () =>
 					<button key="trailing" type="button">
 						Mode
 					</button>,
+					<span key="facts" className="facts" />,
 				],
 				[
 					"trailing only",
@@ -105,12 +106,17 @@ describe("ComposerChinFrame", () =>
 					<button key="trailing" type="button">
 						Mode
 					</button>,
+					undefined,
 				],
-				["empty", undefined, undefined],
+				["empty", undefined, undefined, undefined],
 			] as const
-		).map(([name, leading, trailing]) =>
+		).map(([name, leading, trailing, children]) =>
 		{
-			const {unmount} = render(<ComposerChinFrame leading={leading} trailing={trailing} />);
+			const {unmount} = render(
+				<ComposerChinFrame leading={leading} trailing={trailing}>
+					{children}
+				</ComposerChinFrame>,
+			);
 			const {row} = frameParts();
 			const result =
 			{
@@ -133,6 +139,10 @@ describe("ComposerChinFrame", () =>
 				slots: [
 					{
 						className: "flex items-center self-start",
+						part: null,
+					},
+					{
+						className: "facts",
 						part: null,
 					},
 					{

@@ -2,10 +2,12 @@
 
 import {readFileSync} from "node:fs";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import type {ReactNode} from "react";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
 import {COMPOSER_CHIN_FRAME_CLASS, COMPOSER_CHIN_ROW_CLASS} from "../src/components/composer-tokens";
+import {ComposerRowFacts} from "../src/components/composer-row-facts";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 import {customizeMcpServersQueryOptions} from "../src/lib/api/customize";
 import {POPOVER_SCROLL_BODY_CLASS} from "../src/components/ui/popover";
@@ -20,7 +22,7 @@ import
 	submitComposer,
 } from "../src/lib/context-attach";
 import {ruleStart} from "./css-rule";
-import {openTooltip} from "./helpers/tooltip-hover";
+import {hoverTooltip, openTooltip} from "./helpers/tooltip-hover";
 
 afterEach(() =>
 {
@@ -741,7 +743,7 @@ describe("Composer", () =>
 			},
 		};
 
-		it("shows the model + effort picker, then the mode chip and the usage ring over the tucked mode trigger, all in upstream's trailing grid", () =>
+		it("shows the folder, place and branch, the model + effort picker, then the mode chip and the usage ring over the tucked mode trigger, all in upstream's trailing grid", () =>
 		{
 			vi.useFakeTimers(
 				{
@@ -749,7 +751,7 @@ describe("Composer", () =>
 					toFake: ["Date"],
 				},
 			);
-			render(
+			const sessionComposer = (madeUp: boolean, menu?: ReactNode) => (
 				<Composer
 					variant="session"
 					draftKey="session-alice"
@@ -757,14 +759,50 @@ describe("Composer", () =>
 					{
 					}}
 					chin={CHIN}
-				/>,
+					rowFacts={
+						<ComposerRowFacts
+							facts={
+							{
+								folder:
+								{
+									label: "example",
+								},
+								place:
+								{
+									label: "Example Terminal",
+								},
+								branch:
+								{
+									label: "user/topic",
+									madeUp,
+								},
+							}}
+							menus={
+							{
+								folder: menu,
+								place: menu,
+								branch: menu,
+							}}
+						/>
+					}
+				/>
 			);
+			const rowFacts = () =>
+				Array.from(screen.getByTestId("composer-row-facts").children, (fact) => [
+					fact.tagName,
+					fact.getAttribute("data-testid"),
+					fact.getAttribute("aria-label"),
+					fact.getAttribute("title"),
+					fact.lastElementChild?.className,
+					fact.textContent,
+				]);
+			const {rerender} = render(sessionComposer(false));
 			const chin = document.querySelector('[data-cds="ChatComposerChin"]');
 			const labels = Array.from(
 				chin?.querySelectorAll("[aria-label], [data-chin-mode], [data-testid=composer-mode-chip]") ?? [],
 			).map((element) => element.getAttribute("aria-label") ?? element.textContent);
 			const row = chin?.querySelector(":scope > div > div > [data-chin-row]");
-			const [leading, trailing] = Array.from(row?.children ?? []);
+			const [leading, facts, chipMarker, trailing] = Array.from(row?.children ?? []);
 			const grid = trailing?.firstElementChild;
 			const ring = screen.getByRole(
 				"button",
@@ -783,6 +821,9 @@ describe("Composer", () =>
 						className: leading?.className,
 						children: Array.from(leading?.children ?? [], (child) => child.outerHTML),
 					},
+					facts: [facts?.getAttribute("data-testid"), facts?.className],
+					plainFacts: rowFacts(),
+					chipMarker: chipMarker?.outerHTML,
 					trailing: trailing?.className,
 					controls: Array.from(row?.querySelectorAll("button") ?? [], (button) =>
 						button.getAttribute("data-cds"),
@@ -812,6 +853,37 @@ describe("Composer", () =>
 						className: "flex items-center self-start",
 						children: ['<span aria-hidden="true" class="block h-6 in-data-box-over:hidden"></span>'],
 					},
+					facts: [
+						"composer-row-facts",
+						"group/facts flex max-w-max grow-[1000] basis-0 items-center gap-1 @max-[30rem]:has-[~[data-mode-chip]]:gap-0 ms-0.5 touch:ms-1 in-data-box-over:pointer-events-none in-data-box-over:invisible in-data-box-over:absolute in-data-box-over:flex in-data-box-over:w-6",
+					],
+					plainFacts: [
+						[
+							"SPAN",
+							"composer-row-folder",
+							null,
+							"example",
+							"relative flex max-w-48 overflow-hidden @max-lg:max-w-32 @max-sm:sr-only @max-[30rem]:group-has-[~[data-mode-chip]]/facts:sr-only",
+							"example",
+						],
+						[
+							"SPAN",
+							"composer-row-environment",
+							null,
+							"Example Terminal",
+							"relative flex max-w-48 overflow-hidden @max-lg:sr-only",
+							"Example Terminal",
+						],
+						[
+							"SPAN",
+							"composer-row-branch",
+							null,
+							"user/topic",
+							"relative flex max-w-48 overflow-hidden @max-lg:max-w-32 @max-sm:sr-only @max-[30rem]:group-has-[~[data-mode-chip]]/facts:sr-only",
+							"user/topic",
+						],
+					],
+					chipMarker: '<span hidden="" data-mode-chip=""></span>',
 					trailing:
 						"ms-auto flex min-w-0 items-center gap-1 ps-2 [--upstream-text-body:calc(0.8125rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))]",
 					controls: ["ModelSelector", "Button", "Button"],
@@ -828,6 +900,42 @@ describe("Composer", () =>
 					ringWrapper: true,
 				},
 			);
+
+			// With menus each fact is a button; a branch name Claude made up keeps only its icon.
+			rerender(sessionComposer(true, <span>Menu</span>));
+			expect(rowFacts()).toStrictEqual([
+				[
+					"BUTTON",
+					"composer-row-folder",
+					"Folder: example",
+					null,
+					"ms-1.5 flex min-w-0 max-w-48 items-center gap-xs @max-lg:max-w-32 @max-sm:sr-only @max-[30rem]:group-has-[~[data-mode-chip]]/facts:sr-only",
+					"example",
+				],
+				[
+					"BUTTON",
+					"composer-row-environment",
+					"Environment: Example Terminal",
+					null,
+					"ms-1.5 flex min-w-0 max-w-48 items-center gap-xs @max-[25rem]:sr-only @max-lg:group-has-[~[data-mode-chip]]/facts:sr-only",
+					"Example Terminal",
+				],
+				[
+					"BUTTON",
+					"composer-row-branch",
+					"Branch: user/topic",
+					null,
+					"ms-1.5 flex min-w-0 max-w-48 items-center gap-xs sr-only!",
+					"user/topic",
+				],
+			]);
+
+			// The full name shows on hover only once its words are cut short.
+			const folder = screen.getByTestId("composer-row-folder");
+			const whole = hoverTooltip(folder);
+			fireEvent.pointerLeave(folder);
+			vi.spyOn(folder.lastElementChild!, "scrollWidth", "get").mockReturnValue(200);
+			expect([whole, openTooltip(folder).textContent]).toStrictEqual([null, "example"]);
 		});
 
 		it("lays the home bar's pickers out as upstream's: model, mode chip, tucked permissions, ring", () =>

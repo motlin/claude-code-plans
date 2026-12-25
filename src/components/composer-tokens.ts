@@ -200,3 +200,28 @@ export const PLACE_CHIP_LABEL_WRAPPER_CLASS = "flex min-w-0 max-w-64 items-cente
  */
 export const PLACE_CHIP_LABEL_CLASS =
 	"line-clamp-1 min-w-[5ch] text-start break-all whitespace-normal supports-[min-width:calc-size(auto,size)]:min-w-[calc-size(max-content,min(size,5ch))]";
+
+/**
+ * Upstream's `composer-row-facts` group between the chin's leading spacer and its pickers. A `data-mode-chip` marker
+ * after it tightens the row, and under a floated box it is an invisible 24px slot.
+ */
+export const ROW_FACTS_CLASS =
+	"group/facts flex max-w-max grow-[1000] basis-0 items-center gap-1 @max-[30rem]:has-[~[data-mode-chip]]:gap-0 ms-0.5 touch:ms-1 in-data-box-over:pointer-events-none in-data-box-over:invisible in-data-box-over:absolute in-data-box-over:flex in-data-box-over:w-6";
+
+/** A fact with a menu: the chin's ghost trigger, start-aligned. */
+export const ROW_FACT_BUTTON_CLASS = `group/btn ${CHIN_TRIGGER_CLASS} shrink text-start`;
+export const ROW_FACT_BUTTON_WORDS_CLASS = "ms-1.5 flex min-w-0 max-w-48 items-center gap-xs";
+
+/** A fact with nothing to offer: plain secondary text in the trigger's box. */
+export const ROW_FACT_PLAIN_CLASS =
+	"inline-flex h-[var(--cmp-chin-control-h,1.5rem)] shrink cursor-default items-center gap-2.5 px-[var(--cmp-chin-control-px,0.375rem)] text-body font-control-regular text-secondary";
+export const ROW_FACT_PLAIN_WORDS_CLASS = "relative flex max-w-48 overflow-hidden";
+
+/** The folder's and branch's words: at most 8rem in a chin below 32rem, icon only below 24rem (30rem beside a mode chip). */
+export const ROW_FACT_NAMED_WIDTH_CLASS =
+	"@max-lg:max-w-32 @max-sm:sr-only @max-[30rem]:group-has-[~[data-mode-chip]]/facts:sr-only";
+/** The place's words give way to a real branch name first. */
+export const ROW_FACT_PLACE_BESIDE_BRANCH_WIDTH_CLASS = "@max-lg:sr-only";
+export const ROW_FACT_PLACE_WIDTH_CLASS = "@max-[25rem]:sr-only @max-lg:group-has-[~[data-mode-chip]]/facts:sr-only";
+/** A branch name Claude made up never shows its words. */
+export const ROW_FACT_MADE_UP_BRANCH_CLASS = "sr-only!";
