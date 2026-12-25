@@ -5,6 +5,8 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import type {useNavigate} from "@tanstack/react-router";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
+import {ModeMenu, ModeMenuRows} from "../src/components/composer-launch-menus";
+import {Menu, MenuContent, MenuRadioGroup, MenuTrigger} from "../src/components/ui/menu";
 import {OPEN_DELAY_MS} from "../src/components/ui/tooltip-classes";
 import {CompactScope} from "./fizzy-lake-off";
 import {hoverTooltip, openTooltip} from "./helpers/tooltip-hover";
@@ -167,6 +169,24 @@ function radioRows(menu: HTMLElement)
 		}));
 }
 
+/** Each Mode row's `[role, name, aria-checked, aria-disabled]`, the name without its digit, plus the digits shown. */
+function modeRows(menu: HTMLElement)
+{
+	return {
+		rows: within(menu)
+			.getAllByRole("menuitemradio")
+			.map((item) => [
+				item.getAttribute("role"),
+				item.firstElementChild?.textContent,
+				item.getAttribute("aria-checked"),
+				item.getAttribute("aria-disabled"),
+			]),
+		accelerators: [...menu.querySelectorAll("[data-accelerator]")].map((item) =>
+			item.getAttribute("data-accelerator"),
+		),
+	};
+}
+
 /** Upstream's two-line row bottom pad: (h-control − body size − footnote leading + footnote size) / 2. */
 const TWO_LINE_PB =
 	"pb-[calc((var(--cds-h-control)-var(--upstream-text-body)-var(--upstream-leading-footnote)+var(--upstream-text-footnote))/2)]";
@@ -187,7 +207,7 @@ afterEach(() =>
 
 describe("Composer mode menu", () =>
 {
-	it("opens on ⌥⌘M with the upstream local-session items and digit keycaps", async () =>
+	it("opens on ⌥⌘M with the upstream local-session items and digit keycaps, whose rows also render unnumbered", async () =>
 	{
 		renderComposer();
 
@@ -220,6 +240,76 @@ describe("Composer mode menu", () =>
 				checked: "false",
 			},
 		]);
+
+		cleanup();
+
+		const rowProps =
+		{
+			current: "default",
+			bypassPermissionsAllowed: true,
+			badges:
+			{
+				defaultMode: "plan",
+				recommendAuto: true,
+			},
+			autoLockNote: "Auto needs a newer test model",
+		};
+		render(
+			<ModeMenu
+				{...rowProps}
+				open
+				onOpenChange={() =>
+				{
+				}}
+				currentLabel="Manual"
+				workspace=""
+				onSelect={() =>
+				{
+				}}
+				surface="chin"
+			/>,
+		);
+		const numbered = modeRows(await screen.findByRole("menu"));
+		cleanup();
+
+		render(
+			<Menu open>
+				<MenuTrigger>Open</MenuTrigger>
+				<MenuContent>
+					<MenuRadioGroup value="default">
+						<ModeMenuRows {...rowProps} numbered={false} />
+					</MenuRadioGroup>
+				</MenuContent>
+			</Menu>,
+		);
+		const unnumbered = modeRows(await screen.findByRole("menu"));
+
+		const rows = [
+			["menuitemradio", "ManualAsks before edits and most commands", "true", null],
+			["menuitemradio", "Accept editsEdits and deletes project files without asking", "false", null],
+			["menuitemradio", "Plan DefaultExplores and presents a plan before editing", "false", null],
+			["menuitemradio", "Bypass permissionsRuns even dangerous commands without asking", "false", null],
+			["menuitemradio", "AutoAuto needs a newer test model", "false", "true"],
+		];
+		expect(
+			{
+				numbered,
+				unnumbered,
+			},
+		).toStrictEqual(
+			{
+				numbered:
+				{
+					rows,
+					accelerators: ["1", "2", "3", "4"],
+				},
+				unnumbered:
+				{
+					rows,
+					accelerators: [],
+				},
+			},
+		);
 	});
 
 	it("renders upstream's two-line rows: label over a wrapping description, trailing pinned to the first line", async () =>

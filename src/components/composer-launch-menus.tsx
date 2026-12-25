@@ -77,6 +77,16 @@ interface ControlledMenuProps
 	onOpenChange: (open: boolean) => void;
 }
 
+interface ModeMenuRowsProps
+{
+	current: string;
+	bypassPermissionsAllowed: boolean;
+	/** The settings default and Recommended gate behind upstream's Default / Recommended row badges. */
+	badges?: ModeBadgeSettings | undefined;
+	/** Why the picked model can't run Auto (`autoModeLockNote`): its row moves last, disabled, with this tooltip. */
+	autoLockNote?: string | null | undefined;
+}
+
 export function ModeMenu({
 	open,
 	onOpenChange,
@@ -84,25 +94,20 @@ export function ModeMenu({
 	currentLabel,
 	bypassPermissionsAllowed,
 	badges,
-	autoLockNote = null,
+	autoLockNote,
 	workspace,
 	onSelect,
 	surface,
 }: ControlledMenuProps &
-{
-	/** Upstream's new-session bar reads "Permissions · this session" with no digit keycaps; chins read "Mode". */
-	surface: ChinSurface;
-	current: string;
-	currentLabel: string;
-	bypassPermissionsAllowed: boolean;
-	/** The settings default and Recommended gate behind upstream's Default / Recommended row badges. */
-	badges?: ModeBadgeSettings | undefined;
-	/** Why the picked model can't run Auto (`autoModeLockNote`): its row moves last, disabled, with this tooltip. */
-	autoLockNote?: string | null | undefined;
-	/** The consent workspace key (`consentWorkspaceKey`), or "" before a folder is known. */
-	workspace: string;
-	onSelect: (mode: LaunchPermissionMode) => void;
-})
+	ModeMenuRowsProps &
+	{
+		/** Upstream's new-session bar reads "Permissions · this session" with no digit keycaps; chins read "Mode". */
+		surface: ChinSurface;
+		currentLabel: string;
+		/** The consent workspace key (`consentWorkspaceKey`), or "" before a folder is known. */
+		workspace: string;
+		onSelect: (mode: LaunchPermissionMode) => void;
+	})
 {
 	const {guard, gate} = usePermissionModeGuard(workspace);
 	const modeKeys = useShortcutKeys("open_mode_menu").keys;
@@ -146,42 +151,67 @@ export function ModeMenu({
 							});
 						}}
 					>
-						{modeMenuItems(
-							bypassPermissionsAllowed,
-							{
-								...badges,
-								current,
-							},
-							autoLockNote,
-						).map((item, index) => (
-							<MenuRadioItem
-								key={item.id}
-								value={item.id}
-								{...(item.disabled === true
-									?
-										{
-											disabled: true,
-										}
-									: {})}
-								{...(bar || item.disabled === true
-									? {}
-									:
-										{
-											accelerator: String(index + 1),
-										})}
-								closeOnClick
-								data-variant={item.warning ? "warning" : "default"}
-								description={item.description}
-							>
-								<ModeRowLabel item={item} />
-							</MenuRadioItem>
-						))}
+						<ModeMenuRows
+							numbered={!bar}
+							current={current}
+							bypassPermissionsAllowed={bypassPermissionsAllowed}
+							badges={badges}
+							autoLockNote={autoLockNote}
+						/>
 					</MenuRadioGroup>
 				</MenuContent>
 			</Menu>
 			{gate}
 		</>
 	);
+}
+
+/**
+ * The Mode rows alone, for a caller's `MenuRadioGroup`. The caller also owns the consent guard: a dialog mounted
+ * inside a submenu would unmount when the menu closes.
+ */
+export function ModeMenuRows({
+	numbered,
+	current,
+	bypassPermissionsAllowed,
+	badges,
+	autoLockNote = null,
+}: ModeMenuRowsProps &
+{
+	/** Give each enabled row its digit keycap. */
+	numbered: boolean;
+})
+{
+	return modeMenuItems(
+		bypassPermissionsAllowed,
+		{
+			...badges,
+			current,
+		},
+		autoLockNote,
+	).map((item, index) => (
+		<MenuRadioItem
+			key={item.id}
+			value={item.id}
+			{...(item.disabled === true
+				?
+					{
+						disabled: true,
+					}
+				: {})}
+			{...(numbered && item.disabled !== true
+				?
+					{
+						accelerator: String(index + 1),
+					}
+				: {})}
+			closeOnClick
+			data-variant={item.warning ? "warning" : "default"}
+			description={item.description}
+		>
+			<ModeRowLabel item={item} />
+		</MenuRadioItem>
+	));
 }
 
 /** Upstream's neutral xxs cds Badge (`cr`): 16px tall, 10px/13px, 4px inline padding and radius. */
