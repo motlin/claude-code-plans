@@ -790,11 +790,101 @@ function taskListMarkup(state: StateCore): void
 	}
 }
 
+/** An ordered list's own item tokens, and whether it sits straight inside another list's item. */
+interface OrderedList
+{
+	list: Token;
+	items: Token[];
+	nested: boolean;
+}
+
+/** Every ordered list in the document; a quote between two lists ends the nesting, as upstream counts it. */
+function orderedLists(tokens: readonly Token[]): OrderedList[]
+{
+	const ordered: OrderedList[] = [];
+	const containers: Array<
+	{
+		isList: boolean;
+		items: Token[];
+	}> = [];
+	for (const token of tokens)
+	{
+		switch (token.type)
+		{
+			case "ordered_list_open":
+			case "bullet_list_open":
+			case "blockquote_open":
+			{
+				const items: Token[] = [];
+				if (token.type === "ordered_list_open")
+					ordered.push(
+						{
+							list: token,
+							items,
+							nested: containers.at(-1)?.isList === true,
+						},
+					);
+				containers.push(
+					{
+						isList: token.type !== "blockquote_open",
+						items,
+					},
+				);
+				break;
+			}
+			case "ordered_list_close":
+			case "bullet_list_close":
+			case "blockquote_close":
+				containers.pop();
+				break;
+			case "list_item_open":
+				defined(containers.at(-1), "list item's list").items.push(token);
+				break;
+			default:
+				break;
+		}
+	}
+	return ordered;
+}
+
+/**
+ * Upstream's `writtenListNumbers`: a list numbered 3, 7, 9 keeps those numbers, and one with a zero-padded number keeps
+ * every number's spelling. A list that counts up by one, or repeats 1 throughout, is left to the browser. A nested list
+ * drops its letters for decimals when its numbers are kept or run past z, and numbers over three digits push their items in.
+ */
+function writtenListNumbers(state: StateCore): void
+{
+	for (const {list, items, nested} of orderedLists(state.tokens))
+	{
+		const written = items.map((item) => item.info);
+		const numbers = written.map(Number);
+		const first = defined(numbers[0], "ordered list's first number");
+		const last = first + numbers.length - 1;
+		const padded = written.some((number) => number.length > 1 && number.startsWith("0"));
+		const counted =
+			numbers.every((number) => number === 1) || numbers.every((number, index) => number === first + index);
+		const kept = padded || !counted;
+		const digits = kept ? Math.max(...written.map((number) => number.length)) : String(last).length;
+
+		if (nested && (kept || last > 26)) list.attrSet("style", "list-style-type:decimal");
+		for (const item of items)
+		{
+			if (kept) item.attrSet("value", String(Number(item.info)));
+			const styles: string[] = [];
+			// A task item shows its checkbox in place of a number.
+			if (padded && item.attrGet("class") !== "task-list-item") styles.push(`list-style-type:"${item.info}. "`);
+			if (digits > 3) styles.push(`margin-inline-start:${digits - 3}ch`);
+			if (styles.length > 0) item.attrSet("style", styles.join(";"));
+		}
+	}
+}
+
 /** The plugins and renderer overrides every cached instance shares. */
 function applyPlugins(instance: MarkdownIt): void
 {
 	instance.use(taskLists);
 	instance.core.ruler.after("github-task-lists", "task_list_markup", taskListMarkup);
+	instance.core.ruler.after("task_list_markup", "written_list_numbers", writtenListNumbers);
 	instance.use(footnote);
 	instance.inline.ruler.before("link", "wikilink", wikiLink);
 	instance.core.ruler.push(ARTIFACT_LINK_TOKEN, artifactLinks);

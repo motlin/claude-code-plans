@@ -108,7 +108,7 @@ describe("renderMarkdownToHtml", () =>
 		);
 	});
 
-	it("renders task lists with upstream's list role and checkbox name, and no space between checkbox and text", () =>
+	it("renders lists with upstream's task markup and the numbers they were written with", () =>
 	{
 		const checkbox = '<input aria-label="done" class="task-list-item-checkbox" disabled="" type="checkbox">';
 		const ticked =
@@ -130,6 +130,59 @@ describe("renderMarkdownToHtml", () =>
 					`<ul class="contains-task-list" role="list">\n<li class="task-list-item">\n<p>${checkbox}open</p>\n</li>\n` +
 					`<li class="task-list-item">\n<p>${ticked}done</p>\n</li>\n</ul>\n`,
 				plain: "<ul>\n<li>item</li>\n</ul>\n",
+			},
+		);
+
+		const listTags = (markdown: string) => renderMarkdownToHtml(markdown).match(/<[ou]l.*?>|<li.*?>/g);
+		const alphabet = Array.from(
+			{
+				length: 27,
+			},
+			(_, index) => `   ${index + 1}. x`,
+		).join("\n");
+		expect(
+			{
+				counted: listTags("1. a\n2. b\n3. c"),
+				countedFromThree: listTags("3. a\n4. b"),
+				repeatedOnes: listTags("1. a\n1. b"),
+				skipping: listTags("3. a\n7. b\n9. c"),
+				parenthesized: listTags("2) a\n1) b"),
+				padded: listTags("01. a\n02. b\n03. [ ] c"),
+				wide: listTags("9999. a\n10000. b"),
+				nestedCounted: listTags("- a\n  1. b\n  2. c"),
+				nestedSkipping: listTags("1. a\n\n   3. b\n   7. c\n2. d"),
+				nestedPastZ: listTags(`1. a\n${alphabet}`)?.slice(0, 4),
+				quotedSkipping: listTags("- > 3. a\n  > 7. b"),
+			},
+		).toStrictEqual(
+			{
+				counted: ["<ol>", "<li>", "<li>", "<li>"],
+				countedFromThree: ['<ol start="3">', "<li>", "<li>"],
+				repeatedOnes: ["<ol>", "<li>", "<li>"],
+				skipping: ['<ol start="3">', '<li value="3">', '<li value="7">', '<li value="9">'],
+				parenthesized: ['<ol start="2">', '<li value="2">', '<li value="1">'],
+				padded: [
+					'<ol class="contains-task-list" role="list">',
+					'<li value="1" style="list-style-type:&quot;01. &quot;">',
+					'<li value="2" style="list-style-type:&quot;02. &quot;">',
+					'<li class="task-list-item" value="3">',
+				],
+				wide: [
+					'<ol start="9999">',
+					'<li style="margin-inline-start:2ch">',
+					'<li style="margin-inline-start:2ch">',
+				],
+				nestedCounted: ["<ul>", "<li>", "<ol>", "<li>", "<li>"],
+				nestedSkipping: [
+					"<ol>",
+					"<li>",
+					'<ol start="3" style="list-style-type:decimal">',
+					'<li value="3">',
+					'<li value="7">',
+					"<li>",
+				],
+				nestedPastZ: ["<ol>", "<li>", '<ol style="list-style-type:decimal">', "<li>"],
+				quotedSkipping: ["<ul>", "<li>", '<ol start="3">', '<li value="3">', '<li value="7">'],
 			},
 		);
 	});
