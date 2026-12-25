@@ -2,6 +2,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {Pencil} from "lucide-react";
 import {type KeyboardEvent, type ReactNode, Suspense, useEffect, useRef, useState} from "react";
 
+import {useUnloadGuard} from "../../hooks/use-unload-guard";
 import {FileSaveError, loadEditableMarkdown, saveEditableMarkdown} from "../../lib/api/file-edit";
 import type {EditableMarkdownTarget} from "../../lib/file-edit";
 import {isMacPlatform} from "../../lib/shortcuts/match";
@@ -83,6 +84,7 @@ export function useMarkdownEdit({
 	const toast = useToast();
 	const name = baseName(path);
 	const dirty = state.phase === "editing" && state.draft !== state.saved;
+	useUnloadGuard(dirty);
 
 	// A save that settles after its editor went away (unmount, or Cancel) toasts instead of showing the banner.
 	const mounted = useRef(true);

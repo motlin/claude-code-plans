@@ -1026,6 +1026,19 @@ function pressSave(target: Element): void
 	);
 }
 
+/** Whether reloading or closing the tab now would ask "Leave site?". */
+function unloadAsks(): boolean
+{
+	const event = new Event(
+		"beforeunload",
+		{
+			cancelable: true,
+		},
+	);
+	window.dispatchEvent(event);
+	return event.defaultPrevented;
+}
+
 describe("FileView editing", () =>
 {
 	beforeEach(() =>
@@ -1067,6 +1080,7 @@ describe("FileView editing", () =>
 		await screen.findByText("First draft.");
 		const editor = await startEditing();
 		const startedWith = editor.value;
+		const unloadAsked = [unloadAsks()];
 		fireEvent.change(
 			editor,
 			{
@@ -1076,18 +1090,21 @@ describe("FileView editing", () =>
 				},
 			},
 		);
+		unloadAsked.push(unloadAsks());
 		pressSave(editor);
 		await waitFor(() =>
 		{
 			expect(puts).toHaveLength(1);
 		});
 		await flush();
+		unloadAsked.push(unloadAsks());
 
 		expect(
 			{
 				startedWith,
 				editStarts: onEditStart.mock.calls.length,
 				dirty: onDirtyChange.mock.calls.map(([dirty]) => dirty),
+				unloadAsked,
 				puts,
 				stillEditing:
 					screen.queryByRole(
@@ -1102,6 +1119,7 @@ describe("FileView editing", () =>
 				startedWith: "# Alpha plan\n\nFirst draft.\n",
 				editStarts: 1,
 				dirty: [true, false],
+				unloadAsked: [false, true, false],
 				puts: [
 					{
 						url: "/api/plans/alpha-plan",
@@ -1714,6 +1732,7 @@ describe("FileView source editing", () =>
 		);
 		const view = await sourceView();
 		const content = view.contentDOM;
+		const unloadAsked = [unloadAsks()];
 		vi.useFakeTimers(
 			{
 				toFake: ["setTimeout", "clearTimeout"],
@@ -1726,6 +1745,7 @@ describe("FileView source editing", () =>
 		});
 		typeInSource(view, "// two\n");
 		const whileTyping = headerButtons();
+		unloadAsked.push(unloadAsks());
 		const copy = screen.getByRole(
 			"button",
 			{
@@ -1749,6 +1769,7 @@ describe("FileView source editing", () =>
 		});
 		const putsBeforeIdle = puts.length;
 		await idle(1);
+		unloadAsked.push(unloadAsks());
 
 		expect(
 			{
@@ -1759,6 +1780,7 @@ describe("FileView source editing", () =>
 				puts,
 				editStarts: onEditStart.mock.calls.length,
 				dirty: onDirtyChange.mock.calls.map(([dirty]) => dirty),
+				unloadAsked,
 			},
 		).toStrictEqual(
 			{
@@ -1779,6 +1801,7 @@ describe("FileView source editing", () =>
 				],
 				editStarts: 1,
 				dirty: [],
+				unloadAsked: [false, false, false],
 			},
 		);
 	});
@@ -1967,6 +1990,7 @@ describe("FileView source editing", () =>
 		await idle(1000);
 		const shown = banner();
 		const armed = onDirtyChange.mock.calls.map(([dirty]) => dirty);
+		const unloadAsked = [unloadAsks()];
 		vi.useFakeTimers(
 			{
 				toFake: ["setTimeout", "clearTimeout"],
@@ -1983,10 +2007,12 @@ describe("FileView source editing", () =>
 			expect(puts).toHaveLength(2);
 		});
 		await flush();
+		unloadAsked.push(unloadAsks());
 		expect(
 			{
 				shown,
 				armed,
+				unloadAsked,
 				putsWhileShown,
 				puts: puts.map((put) => [put.ifMatch, put.body]),
 				after: banner(),
@@ -2002,6 +2028,7 @@ describe("FileView source editing", () =>
 					buttons: ["Discard", "Override"],
 				},
 				armed: [true],
+				unloadAsked: [true, false],
 				putsWhileShown: 1,
 				puts: [
 					[SOURCE_ETAG, "export const a = 1;\n// one\n"],

@@ -1,6 +1,7 @@
 import {type QueryKey, useQueryClient} from "@tanstack/react-query";
 import {type RefObject, useCallback, useEffect, useMemo, useRef, useState} from "react";
 
+import {useUnloadGuard} from "../../hooks/use-unload-guard";
 import {FileSaveError, saveFileText} from "../../lib/api/file-edit";
 import
 {
@@ -259,6 +260,7 @@ export function useSourceFileSave({
 	}, [editorRef]);
 
 	const reported = editable && reportsDirty(dirty, autoSave, error);
+	useUnloadGuard(reported);
 	const reportedRef = useRef(false);
 	useEffect(() =>
 	{
