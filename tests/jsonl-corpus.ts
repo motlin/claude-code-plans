@@ -3,7 +3,7 @@ import {readdir, stat} from "node:fs/promises";
 import {join} from "node:path";
 import {createInterface} from "node:readline";
 import {z} from "zod";
-import {GitOperationSchema, JsonlRecordSchema} from "../src/lib/schemas";
+import {BashEditDiffSchema, GitOperationSchema, JsonlRecordSchema} from "../src/lib/schemas";
 
 /**
  * Enumeration and selection of the on-disk JSONL corpus under `~/.claude/projects`.
@@ -90,25 +90,30 @@ export interface FileValidation
 
 /**
  * `UserRecordSchema` types `toolUseResult` as plain JSON because its shape
- * depends on the tool, so the git operation the app reads out of a Bash result
- * is checked here. `z.looseObject` ignores the result's other keys, and a
- * record whose `toolUseResult` is not an object has no git operation.
+ * depends on the tool, so the git operation and edit diff the app reads out of a
+ * Bash result are checked here. `z.looseObject` ignores the result's other keys,
+ * and a record whose `toolUseResult` is not an object has neither.
  */
-const GitOperationRecordSchema = z.looseObject(
+const BashResultRecordSchema = z.looseObject(
 	{
 		toolUseResult: z.looseObject(
 			{
-				gitOperation: GitOperationSchema,
+				gitOperation: GitOperationSchema.optional(),
+				bashEditDiff: BashEditDiffSchema.optional(),
 			},
 		),
 	},
 );
 
-function hasGitOperation(record: z.infer<typeof JsonlRecordSchema>): boolean
+function hasBashResultDetails(record: z.infer<typeof JsonlRecordSchema>): boolean
 {
 	if (record.type !== "user") return false;
 	const {toolUseResult} = record;
-	return typeof toolUseResult === "object" && toolUseResult !== null && "gitOperation" in toolUseResult;
+	return (
+		typeof toolUseResult === "object" &&
+		toolUseResult !== null &&
+		("gitOperation" in toolUseResult || "bashEditDiff" in toolUseResult)
+	);
 }
 
 /**
@@ -161,7 +166,7 @@ export async function validateJsonlFile(file: JsonlFile, tailBytes: number | und
 		parsedLines++;
 		const record = JsonlRecordSchema.safeParse(parsed);
 		const result =
-			record.success && hasGitOperation(record.data) ? GitOperationRecordSchema.safeParse(parsed) : record;
+			record.success && hasBashResultDetails(record.data) ? BashResultRecordSchema.safeParse(parsed) : record;
 		if (result.success) continue;
 
 		const {recordIssues, toolInputIssues} = partitionIssues(result.error.issues);

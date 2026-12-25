@@ -351,6 +351,11 @@ export const BashEditDiffSchema = z
 			unavailable: z.boolean().optional(),
 			shared: z.boolean().optional(),
 			skipped: z.boolean().optional(),
+			// Observed 2026-12-24: `screened` only as true, the other two as absolute paths.
+			// Validated-only (decided 2026-12-24): upstream's saved bundles never read `bashEditDiff`.
+			screened: z.boolean().optional(),
+			createdFiles: z.array(z.string()).optional(),
+			deletedFiles: z.array(z.string()).optional(),
 		},
 	)
 	.strict();

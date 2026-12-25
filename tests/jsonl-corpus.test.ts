@@ -279,7 +279,7 @@ describe("validateJsonlFile", () =>
 		},
 	);
 
-	const pullRequestResult = (pr: Record<string, unknown>) =>
+	const bashResult = (toolUseResult: Record<string, unknown>) =>
 		JSON.stringify(
 			{
 				type: "user",
@@ -297,16 +297,32 @@ describe("validateJsonlFile", () =>
 					role: "user",
 					content: [],
 				},
-				toolUseResult:
+				toolUseResult,
+			},
+		);
+
+	const pullRequestResult = (pr: Record<string, unknown>) =>
+		bashResult(
+			{
+				gitOperation:
 				{
-					gitOperation:
+					pr:
 					{
-						pr:
-						{
-							number: 1,
-							...pr,
-						},
+						number: 1,
+						...pr,
 					},
+				},
+			},
+		);
+
+	const editDiffResult = (keys: Record<string, unknown>) =>
+		bashResult(
+			{
+				bashEditDiff:
+				{
+					files: [],
+					moreFiles: 0,
+					...keys,
 				},
 			},
 		);
@@ -348,7 +364,7 @@ describe("validateJsonlFile", () =>
 		);
 	});
 
-	it("reports drift inside a Bash result's git operation, which the record schema leaves as plain JSON", async () =>
+	it("reports drift inside a Bash result's git operation and edit diff, which the record schema leaves as plain JSON", async () =>
 	{
 		const known = [
 			{
@@ -370,12 +386,25 @@ describe("validateJsonlFile", () =>
 				action: "no-such-action",
 			},
 		);
-		const file = await writeCorpusFile(`${[...known, unknown].join("\n")}\n`);
+		const knownDiff = editDiffResult(
+			{
+				screened: true,
+				createdFiles: ["/tmp/test/created.ts"],
+				deletedFiles: ["/tmp/test/deleted.ts"],
+			},
+		);
+		const unknownDiff = editDiffResult(
+			{
+				noSuchKey: true,
+			},
+		);
+		const file = await writeCorpusFile(`${[...known, unknown, knownDiff, unknownDiff].join("\n")}\n`);
 
 		const {failures} = await validateJsonlFile(file, undefined);
 
 		expect(failures).toStrictEqual([
 			`project/session.jsonl:5\n  toolUseResult.gitOperation.pr.action: Invalid option: expected one of ${GitPrActionSchema.options.map((action) => `"${action}"`).join("|")}`,
+			'project/session.jsonl:7\n  toolUseResult.bashEditDiff: Unrecognized key: "noSuchKey"',
 		]);
 	});
 
