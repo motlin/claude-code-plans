@@ -12,10 +12,14 @@ export interface SideChatEntry
 	question: string;
 	answer: string;
 	status: SideChatEntryStatus;
+	/** When the question was asked, in epoch milliseconds; the working line's clock counts from here. */
+	startedAt: number;
 	error?: string;
 	/** Live tool label while pending, e.g. "Reading config.ts". */
 	activity?: string;
 	stopping?: boolean;
+	/** The user stopped the answer, whether or not some of it had arrived. */
+	interrupted?: boolean;
 	/** Set while "Branch to new chat" forks the session. */
 	branching?: boolean;
 	/** Transcript excerpts sent ahead of the question as `<!-- attach -->` blocks. */
@@ -298,6 +302,7 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 		question: trimmed,
 		answer: "",
 		status: "pending",
+		startedAt: Date.now(),
 	};
 	if (excerpts.length > 0) entry.excerpts = excerpts;
 	update(sessionId, (session) => (
@@ -390,11 +395,13 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 	}
 	catch (err)
 	{
-		if (err instanceof Error && err.name === "AbortError")
+		if (abort.signal.aborted)
 		{
-			updateEntry(sessionId, entryId, (entry) =>
-				entry.answer === "" ? finish(entry, "error", "Stopped.") : finish(entry, "done"),
-			);
+			updateEntry(sessionId, entryId, (entry) => (
+			{
+				...(entry.answer === "" ? finish(entry, "error", "Stopped.") : finish(entry, "done")),
+				interrupted: true,
+			}));
 		}
 		else
 		{

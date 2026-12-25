@@ -26,7 +26,7 @@ import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
 import {SIDE_CHAT_LABEL, SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
-import {SideChatTurn} from "./side-chat-turn";
+import {SideChatTurn, SideChatWorkingLine} from "./side-chat-turn";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
 
@@ -182,7 +182,21 @@ export function SideChatPanel({
 	}
 
 	const thread =
-		entries.length > 0 ? (
+		lastEntry === undefined ? (
+			variant === "docked" ? (
+				<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-md pb-sm">
+					<div role="note" className="w-full band-enter mt-auto shrink-0">
+						<NoticeBanner>
+							<span aria-atomic="true" className="select-text">
+								{EMPTY_NOTE}
+							</span>
+						</NoticeBanner>
+					</div>
+				</div>
+			) : (
+				variant === "popout" && <div className="flex-1" />
+			)
+		) : (
 			<div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
 				<div
 					role="group"
@@ -193,20 +207,9 @@ export function SideChatPanel({
 					{entries.map((entry) => (
 						<SideChatTurn key={entry.id} sessionId={sessionId} entry={entry} last={entry === lastEntry} />
 					))}
+					<SideChatWorkingLine entry={lastEntry} />
 				</div>
 			</div>
-		) : variant === "docked" ? (
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-md pb-sm">
-				<div role="note" className="w-full band-enter mt-auto shrink-0">
-					<NoticeBanner>
-						<span aria-atomic="true" className="select-text">
-							{EMPTY_NOTE}
-						</span>
-					</NoticeBanner>
-				</div>
-			</div>
-		) : (
-			variant === "popout" && <div className="flex-1" />
 		);
 
 	const composer = (

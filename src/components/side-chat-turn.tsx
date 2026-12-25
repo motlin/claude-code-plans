@@ -1,9 +1,11 @@
 import {useNavigate} from "@tanstack/react-router";
-import {type RefObject, useRef} from "react";
+import {type RefObject, useRef, useState} from "react";
 
+import {useNow} from "../hooks/use-now";
 import {attachContext, useHasComposer} from "../lib/context-attach";
 import {excerptName} from "../lib/excerpt-name";
 import {branchSideChatEntry, type SideChatEntry} from "../lib/side-chat-store";
+import type {WorkingMarkerState} from "../lib/working-marker";
 import {MarkdownArticle} from "./markdown-article";
 import {SideChatAnswerActions} from "./message-actions";
 import {UserPromptText} from "./slash-command-chip";
@@ -12,12 +14,7 @@ import {TruncatedContent} from "./truncated-content";
 import {TurnHeading} from "./turn-heading";
 import {USER_MESSAGE_CLASS} from "./user-bubble";
 import {UserBubbleBox} from "./user-bubble-box";
-
-function pendingLabel(entry: SideChatEntry): string
-{
-	if (entry.stopping === true) return "Stopping…";
-	return entry.activity ?? "Thinking…";
-}
+import {WorkingMarker} from "./working-marker";
 
 /** Upstream's MessageAttachments.Quote block variant: an excerpt sent with the question, quoted inside its bubble. */
 function QuestionExcerpt({text}: {text: string})
@@ -196,20 +193,61 @@ export function SideChatTurn({
 					</div>
 				</div>
 			)}
-			{entry.status === "pending" && (
-				<div className="flex items-center gap-2 text-caption text-t6">
-					<span
-						className="inline-block size-1.5 animate-pulse rounded-full bg-accent-100"
-						aria-hidden="true"
-					/>
-					{pendingLabel(entry)}
-				</div>
-			)}
 			{entry.status === "error" && entry.error !== undefined && (
 				<p role="alert" className="text-caption text-danger-000">
 					{entry.error}
 				</p>
 			)}
 		</>
+	);
+}
+
+function workingLineState(entry: SideChatEntry, now: number): WorkingMarkerState
+{
+	if (entry.status !== "pending")
+		return {
+			status: "idle",
+		};
+	if (entry.stopping === true)
+		return {
+			status: "stopping",
+		};
+	return {
+		status: "working",
+		label: "Working…",
+		thinking: false,
+		// Upstream's side chat line never says "Waiting for Claude…": it shows only the mark and the clock.
+		replied: true,
+		turnStartedAt: entry.startedAt,
+		elapsedSeconds: Math.max(0, Math.floor((now - entry.startedAt) / 1000)),
+	};
+}
+
+function workingLineStatus(entry: SideChatEntry): string
+{
+	if (entry.status === "pending") return entry.stopping === true ? "Stopping…" : (entry.activity ?? "Thinking…");
+	if (entry.interrupted === true) return "Side chat: Claude’s response was interrupted.";
+	return entry.status === "done" ? "Side chat: Claude finished the response" : "";
+}
+
+/**
+ * Upstream's side chat working line, the last child of the message column: the shared code working line for the eye,
+ * and its words only for a screen reader. How a turn ended is announced only when it was seen pending here.
+ */
+export function SideChatWorkingLine({entry}: {entry: SideChatEntry})
+{
+	const pending = entry.status === "pending";
+	const now = useNow(pending);
+	const [watchedId, setWatchedId] = useState<number | null>(null);
+	if (pending && watchedId !== entry.id) setWatchedId(entry.id);
+	return (
+		<div>
+			<span role="status" className="sr-only">
+				{pending || watchedId === entry.id ? workingLineStatus(entry) : ""}
+			</span>
+			<div aria-hidden="true">
+				<WorkingMarker bare state={workingLineState(entry, now)} />
+			</div>
+		</div>
 	);
 }

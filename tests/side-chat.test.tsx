@@ -101,6 +101,22 @@ async function readBlob(blob: Blob): Promise<string>
 	});
 }
 
+/** The thread's working line: whether it works, and the words its status speaks. */
+function workingLine()
+{
+	const thread = within(aside()).getByRole(
+		"group",
+		{
+			name: "Chat messages",
+		},
+	);
+	return {
+		working: within(thread).getByTestId("code-working-line").getAttribute("data-turn-working"),
+		// Each answer's toolbar has a status of its own; the working line comes after them all.
+		status: within(thread).getAllByRole("status").at(-1)?.textContent,
+	};
+}
+
 function aside(): HTMLElement
 {
 	const element = document.querySelector<HTMLElement>('aside[aria-label="Side chat"]');
@@ -375,6 +391,7 @@ describe("SideChat", () =>
 			open: getSideChat(SESSION_ID).open,
 			aborted: signals.map((signal) => signal.aborted),
 			statuses: getSideChat(SESSION_ID).entries.map((entry) => entry.status),
+			line: workingLine(),
 		};
 
 		fireEvent.keyDown(
@@ -402,6 +419,11 @@ describe("SideChat", () =>
 					open: true,
 					aborted: [true],
 					statuses: ["error"],
+					line:
+					{
+						working: "false",
+						status: "Side chat: Claude’s response was interrupted.",
+					},
 				},
 				open: false,
 			},
@@ -839,8 +861,20 @@ describe("SideChat", () =>
 
 		await act(async () => askSideChat(SESSION_ID, "Anything?"));
 
-		expect(within(aside()).getByRole("alert").textContent).toBe(
-			"Could not determine project directory for session",
+		expect(
+			{
+				alert: within(aside()).getByRole("alert").textContent,
+				line: workingLine(),
+			},
+		).toStrictEqual(
+			{
+				alert: "Could not determine project directory for session",
+				line:
+				{
+					working: "false",
+					status: "",
+				},
+			},
 		);
 	});
 
@@ -897,6 +931,7 @@ describe("SideChat", () =>
 					);
 					finish = () =>
 					{
+						controller.enqueue(encoder.encode(`${JSON.stringify(textDelta("In src/config.ts."))}\n`));
 						controller.close();
 					};
 				},
@@ -915,7 +950,7 @@ describe("SideChat", () =>
 				),
 			),
 		);
-		renderSideChat();
+		const {unmount} = renderSideChat();
 		act(() =>
 		{
 			openSideChat(SESSION_ID);
@@ -928,11 +963,41 @@ describe("SideChat", () =>
 		});
 
 		await screen.findByText("Reading config.ts");
+		const reading = workingLine();
 		await act(async () =>
 		{
 			finish();
 			await pending;
 		});
+		const answered = workingLine();
+		unmount();
+		renderSideChat();
+
+		expect(
+			{
+				reading,
+				answered,
+				remounted: workingLine(),
+			},
+		).toStrictEqual(
+			{
+				reading:
+				{
+					working: "true",
+					status: "Reading config.ts",
+				},
+				answered:
+				{
+					working: "false",
+					status: "Side chat: Claude finished the response",
+				},
+				remounted:
+				{
+					working: "false",
+					status: "",
+				},
+			},
+		);
 	});
 
 	it("branches an answer into a titled fork, under the name the side chat was given, and navigates to it", async () =>
