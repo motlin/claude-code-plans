@@ -425,7 +425,7 @@ describe("file content FTS", () =>
 			},
 		).toStrictEqual(
 			{
-				activities: ["file-content stale paths"],
+				activities: ["file-content indexed paths", "file-content stale paths"],
 				indexedPaths: [],
 				rows: [],
 			},

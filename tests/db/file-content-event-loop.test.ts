@@ -5,6 +5,7 @@ import {sql} from "drizzle-orm";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import {openTestDb, type AppDb} from "../../src/lib/db/connection";
 import {replaceDb} from "../../src/lib/db";
+import {findStaleFileContentPaths} from "../../src/lib/db/indexer";
 import {startStallMonitor} from "../../src/lib/perf/event-loop-stalls";
 import {__testing as watcherTesting} from "../../src/lib/watcher";
 import {initEmptyRepository, runGit} from "../git-fixture";
@@ -26,6 +27,28 @@ function fileText(fileIndex: number, generation: number): string
 		words.push(`term${(fileIndex * 7919 + wordIndex * 104_729 + generation) % 50_000}`);
 	}
 	return `generation${generation} file${fileIndex}\n${words.join(" ")}\n`;
+}
+
+/** A root set that counts its lookups, grouped by the event-loop turn they ran in. */
+class CountingRootSet extends Set<string>
+{
+	readonly lookupsByTurn: number[] = [];
+	private turnOpen = false;
+
+	override has(path: string): boolean
+	{
+		if (!this.turnOpen)
+		{
+			this.turnOpen = true;
+			this.lookupsByTurn.push(0);
+			setImmediate(() =>
+			{
+				this.turnOpen = false;
+			});
+		}
+		this.lookupsByTurn[this.lookupsByTurn.length - 1]! += 1;
+		return super.has(path);
+	}
 }
 
 describe("file content indexing and the event loop", () =>
@@ -146,4 +169,42 @@ describe("file content indexing and the event loop", () =>
 			},
 		);
 	}, 60_000);
+
+	it.each([1, 100])("checks indexed paths for staleness in short slices with %i roots", async (rootCount) =>
+	{
+		const roots = new CountingRootSet(
+			Array.from(
+				{
+					length: rootCount,
+				},
+				(_, rootIndex) => `/repositories/repository-${rootIndex}`,
+			),
+		);
+		// Every path takes three lookups: the file, its directory, then its root or the filesystem root.
+		const currentPaths = Array.from(
+			{
+				length: 2498,
+			},
+			(_, fileIndex) => `/repositories/repository-${fileIndex % rootCount}/src/file-${fileIndex}.txt`,
+		);
+		const deletedPath = "/repositories/repository-0/src/deleted.txt";
+		const outsidePath = "/repositories-old/file.txt";
+		const discoveredPaths = new Set(currentPaths);
+
+		const stalePaths = await findStaleFileContentPaths([deletedPath, ...currentPaths, outsidePath], roots, (path) =>
+			discoveredPaths.has(path),
+		);
+
+		expect(
+			{
+				lookupsByTurn: roots.lookupsByTurn,
+				stalePaths,
+			},
+		).toStrictEqual(
+			{
+				lookupsByTurn: [3000, 3000, 1500],
+				stalePaths: [deletedPath, outsidePath],
+			},
+		);
+	});
 });

@@ -1,7 +1,8 @@
 import {lstat, readdir, readFile, realpath, stat} from "node:fs/promises";
 import {createReadStream, existsSync, readdirSync, realpathSync, type Stats} from "node:fs";
-import {join, basename, extname, isAbsolute, relative, resolve, sep} from "node:path";
+import {join, basename, dirname, extname, isAbsolute, relative, resolve, sep} from "node:path";
 import {canonicalPath} from "../canonical-path";
+import {yieldToEventLoop} from "../cooperative-queue";
 import {createLineReader} from "../line-reader";
 import {eq, ne, notInArray, type SQL, sql} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
@@ -71,6 +72,7 @@ const PLAN_PATH_RE = /\.claude\/plans\/([^/]+\.md)$/;
 const TURN_END_SUBTYPES: ReadonlySet<unknown> = new Set(["turn_duration", "stop_hook_summary", "away_summary"]);
 const FILE_CONTENT_CACHE_PREFIX = "file-content:";
 const FILE_CONTENT_CLEANUP_BATCH_SIZE = 100;
+const FILE_CONTENT_STALE_CHECK_BATCH_SIZE = 1000;
 export const FILE_CONTENT_SIZE_CAP_BYTES = 5 * 1024 * 1024;
 const resolvedProjectsDirectories = new Map<string, string>();
 
@@ -238,6 +240,19 @@ export function isPathInsideFileContentRoots(filePath: string, roots: readonly s
 			(relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
 		);
 	});
+}
+
+/**
+ * The root holding `path`, found by walking its ancestors so the cost tracks depth, not root count. `roots` must hold
+ * resolved paths.
+ */
+export function fileContentRootForPath(path: string, roots: ReadonlySet<string>): string | undefined
+{
+	for (let current = resolve(path); ; current = dirname(current))
+	{
+		if (roots.has(current)) return current;
+		if (dirname(current) === current) return undefined;
+	}
 }
 
 /** Resolve and cache the canonical projects root for the lifetime of the process. */
@@ -413,6 +428,34 @@ function pathContainsIgnoredDirectory(path: string, ignoredDirNames: ReadonlySet
 	return path.split(sep).some((segment) => ignoredDirNames.has(segment));
 }
 
+/**
+ * The indexed paths that no root holds any more, or that `isCurrent` rejects. The index holds tens of thousands of
+ * paths, so they are checked in chunks with an event-loop turn between them.
+ */
+export async function findStaleFileContentPaths(
+	indexedPaths: readonly string[],
+	roots: ReadonlySet<string>,
+	isCurrent: (path: string) => boolean,
+	signal?: AbortSignal,
+): Promise<string[]>
+{
+	const stalePaths: string[] = [];
+	for (let offset = 0; offset < indexedPaths.length; offset += FILE_CONTENT_STALE_CHECK_BATCH_SIZE)
+	{
+		signal?.throwIfAborted();
+		const batch = indexedPaths.slice(offset, offset + FILE_CONTENT_STALE_CHECK_BATCH_SIZE);
+		trackActivitySync("file-content stale paths", () =>
+		{
+			for (const path of batch)
+			{
+				if (fileContentRootForPath(path, roots) === undefined || !isCurrent(path)) stalePaths.push(path);
+			}
+		});
+		await yieldToEventLoop();
+	}
+	return stalePaths;
+}
+
 /** Discover configured roots once at startup and reconcile their FTS rows. */
 export async function scanFileContentRoots(
 	db: IndexDb,
@@ -486,18 +529,19 @@ export async function scanFileContentRoots(
 		}
 	}
 
-	const stalePaths = trackActivitySync("file-content stale paths", () =>
+	const indexedPaths = trackActivitySync("file-content indexed paths", () =>
 		db
 			.all<
 			{
 				path: string;
 			}>(sql`SELECT path FROM file_content`)
-			.map((indexedPath) => indexedPath.path)
-			.filter(
-				(indexedPath) =>
-					!isPathInsideFileContentRoots(indexedPath, roots) ||
-					(scanComplete && !discoveredPaths.has(indexedPath)),
-			),
+			.map((indexedPath) => indexedPath.path),
+	);
+	const stalePaths = await findStaleFileContentPaths(
+		indexedPaths,
+		new Set(roots.map((root) => resolve(root))),
+		(path) => !scanComplete || discoveredPaths.has(path),
+		signal,
 	);
 	for (let offset = 0; offset < stalePaths.length; offset += FILE_CONTENT_CLEANUP_BATCH_SIZE)
 	{
@@ -514,10 +558,7 @@ export async function scanFileContentRoots(
 					.run();
 			}
 		});
-		await new Promise<void>((resolveYield) =>
-		{
-			setImmediate(resolveYield);
-		});
+		await yieldToEventLoop();
 	}
 }
 

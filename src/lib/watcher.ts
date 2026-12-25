@@ -14,6 +14,7 @@ import
 	deleteFileContent,
 	deleteMemoryFile,
 	deleteTaskFile,
+	fileContentRootForPath,
 	pruneDeletedTranscript,
 	deletePlan,
 	indexFile,
@@ -320,7 +321,7 @@ export function shouldIgnoreWatch(path: string, stats?: Stats): boolean
 	if (gitIndexWatchPaths.has(resolve(path))) return false;
 	if (ignoredDirPattern.test(path)) return true;
 	if (stats && !stats.isFile() && !stats.isDirectory()) return true;
-	if (stats?.isFile() && fileContentRootForPath(path) !== undefined)
+	if (stats?.isFile() && fileContentRootForPath(path, fileContentRootSet) !== undefined)
 	{
 		return !isFileContentIndexable(path);
 	}
@@ -935,16 +936,6 @@ function handleFileContentUnlink(db: IndexDb, path: string): void
 	deleteFileContent(db, path);
 }
 
-/** The file-content root holding `path`, found by walking its ancestors so the cost tracks depth, not root count. */
-function fileContentRootForPath(path: string): string | undefined
-{
-	for (let current = resolve(path); ; current = dirname(current))
-	{
-		if (fileContentRootSet.has(current)) return current;
-		if (dirname(current) === current) return undefined;
-	}
-}
-
 function setFileContentRoots(roots: readonly string[]): void
 {
 	fileContentRoots = roots.map((root) => resolve(root));
@@ -1122,7 +1113,7 @@ async function handleFileChange(path: string): Promise<void>
 		}
 		return;
 	}
-	const fileContentRoot = fileContentRootForPath(path);
+	const fileContentRoot = fileContentRootForPath(path, fileContentRootSet);
 	if (fileContentRoot && trackedFileIndex.has(fileContentRoot, path))
 	{
 		await awaitInitialScan();
