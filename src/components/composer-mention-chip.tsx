@@ -1,7 +1,8 @@
-import type {MouseEvent, ReactNode, RefObject} from "react";
+import type {MouseEvent, RefObject} from "react";
 
 import {FileActionsMenuItems} from "./files/file-actions-menu";
 import {absoluteMentionPath} from "./files/mention-path";
+import {MentionGlyphText} from "./mention-glyph";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} from "./ui/menu";
 
 /**
@@ -19,8 +20,8 @@ const HIGHLIGHT_SELECTED_CLASS = `${HIGHLIGHT_BASE_CLASS} bg-upstream-accent-pre
 
 /**
  * An accepted `@` file mention, painted in the composer's mirror overlay over its `@relPath`
- * textarea text. Upstream's chip shows the basename and a file-type icon; a textarea can only
- * restyle the characters it holds, so this one shows `@relPath` in accent.
+ * textarea text. Upstream's chip shows the basename after its glyph; a textarea can only restyle
+ * the characters it holds, so this one shows `relPath` in accent with the glyph in place of the `@`.
  */
 export function ComposerMentionChip({
 	relPath,
@@ -31,7 +32,8 @@ export function ComposerMentionChip({
 	onDelete,
 	editorRef,
 	cwd,
-	children,
+	text,
+	bashMode,
 }: {
 	/** A file's path, or a session mention's title. */
 	relPath: string;
@@ -43,7 +45,10 @@ export function ComposerMentionChip({
 	onDelete: () => void;
 	editorRef: RefObject<HTMLTextAreaElement | null>;
 	cwd: string | undefined;
-	children: ReactNode;
+	/** The mention as the textarea holds it: `@` first, quotes included. */
+	text: string;
+	/** Bash mode's mono `@` is too narrow for a glyph, so the chip keeps its plain text. */
+	bashMode: boolean;
 })
 {
 	const path = sessionId === undefined ? absoluteMentionPath(relPath, cwd) : null;
@@ -78,7 +83,11 @@ export function ComposerMentionChip({
 				<span aria-hidden="true" className={selected ? HIGHLIGHT_SELECTED_CLASS : HIGHLIGHT_CLASS} />
 				{/* Upstream's renderedText keeps a directory's trailing slash. */}
 				<span title={isDirectory ? `${relPath}/` : relPath} className="relative [&::selection]:bg-transparent">
-					{children}
+					{sessionId === undefined && !bashMode ? (
+						<MentionGlyphText text={text} target={relPath} folder={isDirectory} />
+					) : (
+						text
+					)}
 				</span>
 			</ContextMenuTrigger>
 			<MenuContent density="compact" finalFocus={editorRef}>

@@ -208,7 +208,7 @@ import {type SplitItem, SplitDropdownButton} from "./ui/split-dropdown-button";
 import {useFileDropTarget} from "./composer-drop-scrim";
 import {ChatFileDropContext} from "./chat-file-drop-context";
 import {ComposerSkillChip} from "./composer-skill-chip";
-import {type MentionChipActions, paintMentions} from "./composer-mention-paint";
+import {type MentionChipContext, paintMentions} from "./composer-mention-paint";
 
 type ComposerVariant = "session" | "home";
 
@@ -3796,10 +3796,11 @@ export function Composer({
 		setPrompt(next);
 	}
 
-	const mentionChipActions: MentionChipActions =
+	const mentionChipContext: MentionChipContext =
 	{
 		editorRef: textareaRef,
 		cwd: mentionCwd,
+		bashMode,
 		onPress: (target) =>
 		{
 			const textarea = textareaRef.current;
@@ -4146,7 +4147,7 @@ export function Composer({
 											mention.start,
 											[mention],
 											selectedMention,
-											mentionChipActions,
+											mentionChipContext,
 										)
 									}
 								/>
@@ -4177,7 +4178,7 @@ export function Composer({
 												chipLength,
 												mentions,
 												selectedMention,
-												mentionChipActions,
+												mentionChipContext,
 											)}
 										</span>
 									) : (
@@ -4188,7 +4189,7 @@ export function Composer({
 													chipLength,
 													mentions,
 													selectedMention,
-													mentionChipActions,
+													mentionChipContext,
 												)}
 											</span>
 											<span
@@ -4207,7 +4208,7 @@ export function Composer({
 												chipLength + restLine.length,
 												mentions,
 												selectedMention,
-												mentionChipActions,
+												mentionChipContext,
 											)}
 										</>
 									)}

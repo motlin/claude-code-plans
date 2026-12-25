@@ -1521,6 +1521,40 @@ describe("Composer @ file mentions", () =>
 	});
 });
 
+/** The glyph a chip draws over its hidden `@`; null when the label is plain text. */
+function chipGlyph(chip: HTMLElement)
+{
+	const anchor = chip.lastElementChild?.firstElementChild ?? null;
+	if (anchor === null) return null;
+	const [glyph, at] = anchor.children;
+	return {
+		anchorClass: anchor.className,
+		tag: glyph?.tagName,
+		hidden: glyph?.getAttribute("aria-hidden"),
+		className: glyph?.getAttribute("class"),
+		at:
+		{
+			text: at?.textContent,
+			className: at?.className,
+		},
+	};
+}
+
+function drawnGlyph(className: string)
+{
+	return {
+		anchorClass: "relative",
+		tag: "svg",
+		hidden: "true",
+		className: `${className} absolute inset-y-0 start-1/2 my-auto -translate-x-1/2`,
+		at:
+		{
+			text: "@",
+			className: "opacity-0",
+		},
+	};
+}
+
 function chips()
 {
 	return screen.queryAllByTestId("composer-mention-chip").map((chip) => (
@@ -1529,6 +1563,7 @@ function chips()
 		directory: chip.dataset["directory"],
 		text: chip.textContent,
 		title: chip.lastElementChild?.getAttribute("title"),
+		glyph: chipGlyph(chip),
 	}));
 }
 
@@ -1575,6 +1610,7 @@ describe("Composer accepted @ mention chips", () =>
 					title: label?.getAttribute("title"),
 					className: label?.className,
 				},
+				glyph: chipGlyph(chip),
 			},
 		).toStrictEqual(
 			{
@@ -1598,6 +1634,7 @@ describe("Composer accepted @ mention chips", () =>
 					title: "src/lib/index.ts",
 					className: "relative [&::selection]:bg-transparent",
 				},
+				glyph: drawnGlyph("lucide lucide-code-xml lucide-code-2 shrink-0"),
 			},
 		);
 	});
@@ -1639,6 +1676,7 @@ describe("Composer accepted @ mention chips", () =>
 						directory: "",
 						text: "@src/",
 						title: "src/",
+						glyph: drawnGlyph("lucide lucide-folder"),
 					},
 				],
 				sent: [
@@ -1784,6 +1822,32 @@ describe("Composer accepted @ mention chips", () =>
 				]),
 			},
 		);
+	});
+
+	it("draws a quoted mention's glyph over its @, keeping the quotes", () =>
+	{
+		setup();
+
+		act(() =>
+		{
+			attachContext(
+				"session-alice",
+				{
+					kind: "file",
+					path: "alice notes/",
+				},
+			);
+		});
+
+		expect(chips()).toStrictEqual([
+			{
+				path: "alice notes",
+				directory: "",
+				text: '@"alice notes/"',
+				title: "alice notes/",
+				glyph: drawnGlyph("lucide lucide-folder"),
+			},
+		]);
 	});
 
 	it("clears every chip on send", async () =>
@@ -3072,6 +3136,7 @@ describe("Composer mention providers", () =>
 			session: chip.dataset["sessionId"],
 			path: chip.dataset["path"],
 			text: chip.textContent,
+			glyph: chipGlyph(chip),
 		};
 		fireEvent.keyDown(
 			textarea,
@@ -3095,6 +3160,7 @@ describe("Composer mention providers", () =>
 					session: "session-bob",
 					path: undefined,
 					text: "@[Fix bug]",
+					glyph: null,
 				},
 				sent: ["see @[Fix bug]"],
 				onSent: [

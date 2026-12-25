@@ -3,8 +3,8 @@ import type {ReactNode, RefObject} from "react";
 import type {AcceptedMention} from "../lib/composer-mentions";
 import {ComposerMentionChip} from "./composer-mention-chip";
 
-/** What a chip does with the pointer: a left press selects it, its menu's Delete removes it. */
-export interface MentionChipActions
+/** What the composer gives every chip: a left press selects it, its menu's Delete removes it. */
+export interface MentionChipContext
 {
 	onPress: (mention: AcceptedMention) => void;
 	onDelete: (mention: AcceptedMention) => void;
@@ -12,6 +12,7 @@ export interface MentionChipActions
 	editorRef: RefObject<HTMLTextAreaElement | null>;
 	/** The session's working directory; without it the menu holds only Delete. */
 	cwd: string | undefined;
+	bashMode: boolean;
 }
 
 /**
@@ -23,7 +24,7 @@ export function paintMentions(
 	offset: number,
 	mentions: readonly AcceptedMention[],
 	selected: AcceptedMention | undefined,
-	actions: MentionChipActions,
+	context: MentionChipContext,
 ): ReactNode[]
 {
 	const end = offset + text.length;
@@ -53,17 +54,17 @@ export function paintMentions(
 				selected={mention === selected}
 				onPress={() =>
 				{
-					actions.onPress(mention);
+					context.onPress(mention);
 				}}
 				onDelete={() =>
 				{
-					actions.onDelete(mention);
+					context.onDelete(mention);
 				}}
-				editorRef={actions.editorRef}
-				cwd={mention.kind === "file" ? actions.cwd : undefined}
-			>
-				{text.slice(mention.start - offset, mention.end - offset)}
-			</ComposerMentionChip>,
+				editorRef={context.editorRef}
+				cwd={mention.kind === "file" ? context.cwd : undefined}
+				text={text.slice(mention.start - offset, mention.end - offset)}
+				bashMode={context.bashMode}
+			/>,
 		);
 		cursor = mention.end;
 	}

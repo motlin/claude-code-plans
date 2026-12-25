@@ -3,8 +3,7 @@ import {type ReactNode, useCallback, useContext, useRef} from "react";
 import {type FileRef, parseMentionPath} from "../lib/file-refs";
 import {BlockedFileRef} from "./blocked-file-ref";
 import {FileRefsContext} from "./file-refs-context";
-import {LazyFileTypeIcon} from "./lazy-file-type-icon";
-import {Icon} from "./ui/icon";
+import {MentionGlyphText} from "./mention-glyph";
 import {type FileRefButtonProps, useUserCodeFileRef, useUserFolderRef} from "./use-file-ref-link";
 import {useFocusSlot} from "./use-focus-slot";
 
@@ -25,15 +24,6 @@ const MENTION_FALLBACK_CHIP_CLASS =
 /** The cds disabled-reason wrapper's class (`Br`) merged with `blockedClassName` `N`. */
 const MENTION_BLOCKED_WRAPPER_CLASS = `rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus ${CHIP_BOX}`;
 
-/** Upstream `L`: the glyph centred over the hidden `@`. */
-const MENTION_ICON_CLASS = "absolute inset-y-0 start-1/2 my-auto -translate-x-1/2";
-
-const ICON_STYLE =
-{
-	width: "16px",
-	height: "16px",
-};
-
 interface UserFileMentionChipProps
 {
 	/** The mention as written, `@` first, quotes included. */
@@ -43,27 +33,6 @@ interface UserFileMentionChipProps
 	folder: boolean;
 	/** Upstream's `nonInteractive` (queued or pending prompts): the fallback chip, never a link. */
 	nonInteractive: boolean;
-}
-
-/**
- * Upstream `R`'s content: the mention isolated left-to-right, its `@` kept in the DOM but invisible (so copy
- * keeps `@path`) with the file or folder glyph drawn over it.
- */
-function MentionContent({text, target, folder}: {text: string; target: string; folder: boolean})
-{
-	return (
-		<bdi dir="ltr">
-			<span className="relative ms-0.25 me-1">
-				{folder ? (
-					<Icon name="Folder" size="sm" className={MENTION_ICON_CLASS} style={ICON_STYLE} />
-				) : (
-					<LazyFileTypeIcon fileName={target} size="sm" className={MENTION_ICON_CLASS} />
-				)}
-				<span className="opacity-0">{text[0]}</span>
-			</span>
-			{text.slice(1)}
-		</bdi>
-	);
 }
 
 function FallbackChip({children}: {children: ReactNode})
@@ -146,7 +115,12 @@ function LinkedFolderMentionChip({target, children}: {target: string; children: 
 export function UserFileMentionChip({text, target, folder, nonInteractive}: UserFileMentionChipProps)
 {
 	const context = useContext(FileRefsContext);
-	const content = <MentionContent text={text} target={target} folder={folder} />;
+	// Upstream `R`'s content: the mention isolated left-to-right.
+	const content = (
+		<bdi dir="ltr">
+			<MentionGlyphText text={text} target={target} folder={folder} anchorClassName="relative ms-0.25 me-1" />
+		</bdi>
+	);
 	if (nonInteractive || context === null) return <FallbackChip>{content}</FallbackChip>;
 	if (folder) return <LinkedFolderMentionChip target={target}>{content}</LinkedFolderMentionChip>;
 	return (

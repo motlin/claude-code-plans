@@ -813,7 +813,11 @@ describe("Composer bash mode with a live pane", () =>
 		{
 			value: textarea.value,
 			bashMode: composerRoot().getAttribute("data-bash-mode"),
-			chips: screen.queryAllByTestId("composer-mention-chip").map((chip) => chip.dataset["path"]),
+			chips: screen.queryAllByTestId("composer-mention-chip").map((chip) => (
+			{
+				path: chip.dataset["path"],
+				label: chip.lastElementChild?.innerHTML,
+			})),
 			commands: [...onShellCommand.mock.calls],
 			toasts: [...handlers.toast.mock.calls],
 		});
@@ -850,7 +854,13 @@ describe("Composer bash mode with a live pane", () =>
 		{
 			value: "cat @README.md ",
 			bashMode: "true",
-			chips: ["README.md"],
+			// No glyph: the mono `@` is too narrow for one.
+			chips: [
+				{
+					path: "README.md",
+					label: "@README.md",
+				},
+			],
 			commands: [],
 		};
 		expect(
