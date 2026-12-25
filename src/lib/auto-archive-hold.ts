@@ -65,10 +65,9 @@ export function isLosableHold(hold: AutoArchiveHold): boolean
 
 const LOSABLE_WORK_COPY =
 {
-	background_task: "This session will be archived automatically when its background task finishes.",
 	loop: "This session will be archived automatically when its scheduled loop ends.",
 	live_pane: "This session still has live work, so it isn’t being archived automatically yet.",
-} satisfies Record<z.infer<typeof LosableWorkHoldSchema>["detail"], string>;
+} satisfies Record<Exclude<z.infer<typeof LosableWorkHoldSchema>["detail"], "background_task">, string>;
 
 /** Upstream `$Se`/`eCe`'s sentences. Local keeps a waiting session with no one-day cap, so that one drops "for up to a day". */
 export function autoArchiveHoldCopy(hold: AutoArchiveHold): string
@@ -80,7 +79,10 @@ export function autoArchiveHoldCopy(hold: AutoArchiveHold): string
 		case "pinned":
 			return "This session is pinned, so it won’t be archived automatically.";
 		case "losable_work":
-			return LOSABLE_WORK_COPY[hold.detail];
+			if (hold.detail !== "background_task") return LOSABLE_WORK_COPY[hold.detail];
+			return hold.count === 1
+				? "This session will be archived automatically when its background task finishes."
+				: `This session will be archived automatically when its ${hold.count} background tasks finish.`;
 		case "live_children":
 			return hold.detail === "pinned"
 				? "A nested session is pinned, so this session won’t be archived automatically."

@@ -143,6 +143,7 @@ import {TurnMarkCarrier} from "./turn-mark-outlet";
 import {useMarkClaim, useSayWords} from "./turn-mark-context";
 import {AutoArchiveHoldLine} from "./auto-archive-hold-line";
 import type {AutoArchiveHold} from "../lib/auto-archive-hold";
+import type {SessionTaskStop} from "../hooks/use-background-task-stop";
 import {StaleCompactBand, type StaleCompactBandProps} from "./stale-compact-band";
 import {lastAssistantReplyEntry} from "../lib/stale-compact";
 import {collectTurnChanges, lastTurnChangesAnchor, type TurnChanges} from "../lib/turn-changes";
@@ -328,6 +329,8 @@ export interface SessionChatProps
 	staleCompact?: StaleCompactBandProps | undefined;
 	/** What keeps this due session from auto-archiving, shown under the last assistant reply or, when something follows it, below the transcript. */
 	autoArchiveHold?: AutoArchiveHold | undefined;
+	/** Stops the session's background tasks from the auto-archive line; null when no live pane can. */
+	taskStop?: SessionTaskStop | null;
 	initialScrollKey?: string;
 	/** Stable raw transcript payload identity; changed content makes retained geometry unsafe. */
 	measurementSource?: object;
@@ -1050,6 +1053,7 @@ export const SessionChat = React.memo(function SessionChat({
 	errorRecovery,
 	staleCompact,
 	autoArchiveHold,
+	taskStop = null,
 	sideChatAvailable = false,
 	rewindCuts = NO_REWIND_CUTS,
 	rewoundUuids = NO_REWOUND_UUIDS,
@@ -1126,10 +1130,10 @@ export const SessionChat = React.memo(function SessionChat({
 						<StaleCompactBand {...staleCompact} />
 					)
 				) : (
-					<AutoArchiveHoldLine hold={autoArchiveHold} />
+					<AutoArchiveHoldLine sessionId={sessionId} hold={autoArchiveHold} taskStop={taskStop} />
 				),
 		}),
-		[closingEntry, autoArchiveHold, staleCompact],
+		[closingEntry, autoArchiveHold, sessionId, taskStop, staleCompact],
 	);
 	const listedLines = useMemo(() => withQueuedPromptsAtTail(lines, sessionLive), [lines, sessionLive]);
 	const waitingIds = useMemo(() => queuedEntryIds(listedLines), [listedLines]);
@@ -1537,7 +1541,11 @@ export const SessionChat = React.memo(function SessionChat({
 																followPinRef={followPinRef}
 															/>
 															{closingEntry === null && autoArchiveHold !== undefined && (
-																<AutoArchiveHoldLine hold={autoArchiveHold} />
+																<AutoArchiveHoldLine
+																	sessionId={sessionId}
+																	hold={autoArchiveHold}
+																	taskStop={taskStop}
+																/>
 															)}
 															{sessionLive && (
 																<WaitingPickupStatus

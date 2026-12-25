@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 
-import {cleanup, render} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import type {StaleCompactBandProps} from "../src/components/stale-compact-band";
+import {ToastProvider} from "../src/components/toast";
+import type {SessionTaskStop} from "../src/hooks/use-background-task-stop";
 import type {AutoArchiveHold} from "../src/lib/auto-archive-hold";
 import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
@@ -103,30 +106,36 @@ function renderChat(
 	staleCompact: StaleCompactBandProps | undefined,
 	verbose = false,
 	autoArchiveHold?: AutoArchiveHold,
+	taskStop: SessionTaskStop | null = null,
 )
 {
 	const {lines, toolResultMap} = processTranscript(records);
 	return render(
-		<SessionChat
-			sessionId="test-session"
-			lines={lines}
-			toolResultMap={toolResultMap}
-			showTranscriptOnly={true}
-			shouldScrollToEnd={false}
-			transcriptMode={verbose ? "verbose" : "normal"}
-			{...(staleCompact === undefined
-				? {}
-				:
-					{
-						staleCompact,
-					})}
-			{...(autoArchiveHold === undefined
-				? {}
-				:
-					{
-						autoArchiveHold,
-					})}
-		/>,
+		<QueryClientProvider client={new QueryClient()}>
+			<ToastProvider>
+				<SessionChat
+					sessionId="test-session"
+					lines={lines}
+					toolResultMap={toolResultMap}
+					showTranscriptOnly={true}
+					shouldScrollToEnd={false}
+					transcriptMode={verbose ? "verbose" : "normal"}
+					{...(staleCompact === undefined
+						? {}
+						:
+							{
+								staleCompact,
+							})}
+					{...(autoArchiveHold === undefined
+						? {}
+						:
+							{
+								autoArchiveHold,
+							})}
+					taskStop={taskStop}
+				/>
+			</ToastProvider>
+		</QueryClientProvider>,
 	).container;
 }
 
@@ -208,14 +217,6 @@ describe("SessionChat auto-archive hold line", () =>
 		[
 			{
 				reason: "losable_work",
-				detail: "background_task",
-				count: 2,
-			},
-			"This session will be archived automatically when its background task finishes.",
-		],
-		[
-			{
-				reason: "losable_work",
 				detail: "loop",
 			},
 			"This session will be archived automatically when its scheduled loop ends.",
@@ -274,6 +275,160 @@ describe("SessionChat auto-archive hold line", () =>
 				inLastReply: true,
 			},
 		]);
+	});
+
+	const taskHold = (count: number): AutoArchiveHold => (
+	{
+		reason: "losable_work",
+		detail: "background_task",
+		count,
+	});
+
+	function taskHoldLine(container: HTMLElement)
+	{
+		const sentence = container.querySelector("[role=status][aria-live=polite][aria-atomic=true]")!;
+		const line = sentence.parentElement!;
+		const button = line.querySelector("button");
+		return {
+			className: line.className,
+			findOmitted: line.hasAttribute("data-find-omitted"),
+			sentence: sentence.textContent,
+			button:
+				button === null
+					? null
+					:
+						{
+							text: button.textContent,
+							describedBySentence: button.getAttribute("aria-describedby") === sentence.id,
+							shrinks: !button.classList.contains("shrink-0"),
+							disabled: button.disabled,
+						},
+		};
+	}
+
+	it.each([
+		[1, "This session will be archived automatically when its background task finishes.", "Stop task and archive"],
+		[
+			2,
+			"This session will be archived automatically when its 2 background tasks finish.",
+			"Stop tasks and archive",
+		],
+	])("offers to stop %i background task(s) and archive only with a live pane", (count, sentence, label) =>
+	{
+		const line =
+		{
+			className: "flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5 text-footnote",
+			findOmitted: true,
+			sentence,
+		};
+		const control: SessionTaskStop =
+		{
+			stop: () =>
+			{
+			},
+			stopAll: async () => Promise.resolve(true),
+		};
+		const live = taskHoldLine(renderChat(TWO_TURNS, undefined, false, taskHold(count), control));
+		cleanup();
+		const paneless = taskHoldLine(renderChat(TWO_TURNS, undefined, false, taskHold(count)));
+		expect(
+			{
+				live,
+				paneless,
+			},
+		).toStrictEqual(
+			{
+				live:
+				{
+					...line,
+					button:
+					{
+						text: label,
+						describedBySentence: true,
+						shrinks: false,
+						disabled: false,
+					},
+				},
+				paneless:
+				{
+					...line,
+					button: null,
+				},
+			},
+		);
+	});
+
+	it.each([
+		[true, ["stop tasks", "PUT /api/sessions/test-session/archived"]],
+		[false, ["stop tasks"]],
+	])("archives after the tasks stop, and only then (stopped %s)", async (stopped, expected) =>
+	{
+		const calls: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async (input, init) =>
+			{
+				if (input.endsWith("/archived")) calls.push(`${init?.method} ${input}`);
+				return Promise.resolve(
+					Response.json(
+						{
+							archived: true,
+						},
+					),
+				);
+			}),
+		);
+		let finish: (stopped: boolean) => void = () =>
+		{
+		};
+		const container = renderChat(
+			TWO_TURNS,
+			undefined,
+			false,
+			taskHold(2),
+			{
+				stop: () =>
+				{
+				},
+				stopAll: async () =>
+				{
+					calls.push("stop tasks");
+					return new Promise<boolean>((resolve) =>
+					{
+						finish = resolve;
+					});
+				},
+			},
+		);
+		const button = () => container.querySelector<HTMLButtonElement>("button[aria-describedby]")!;
+		fireEvent.click(button());
+		const whileStopping =
+		{
+			calls: [...calls],
+			disabled: button().disabled,
+		};
+		await act(async () =>
+		{
+			finish(stopped);
+			await Promise.resolve();
+		});
+		expect(
+			{
+				whileStopping,
+				calls,
+				disabledAfter: button().disabled,
+			},
+		).toStrictEqual(
+			{
+				whileStopping:
+				{
+					calls: ["stop tasks"],
+					disabled: true,
+				},
+				calls: expected,
+				disabledAfter: false,
+			},
+		);
 	});
 
 	it("draws below the transcript when the user's message is the last entry", () =>

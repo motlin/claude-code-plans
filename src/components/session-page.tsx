@@ -3670,6 +3670,9 @@ function SessionView({
 																												? data.autoArchiveHold
 																												: undefined
 																										}
+																										taskStop={
+																											backgroundTaskStop
+																										}
 																										renderClientRowCard={
 																											renderClientRowCard
 																										}

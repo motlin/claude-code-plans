@@ -239,6 +239,87 @@ describe("useBackgroundTaskStop", () =>
 		);
 	});
 
+	it("stops every task one at a time, and reports all stopped once the transcript shows each one gone", async () =>
+	{
+		const stop = vi.fn<StopFn>(async () => Promise.resolve());
+		const {view, props} = setup(stop);
+		const stopped = vi.fn<(stopped: boolean) => void>();
+		const sent = () => stop.mock.calls.map(([, target]) => target.id);
+		act(() =>
+		{
+			void view.result.current.control?.stopAll().then(stopped);
+		});
+		await settle();
+		const first = sent();
+		view.rerender(
+			{
+				...props,
+				running: [task("b")],
+			},
+		);
+		await settle();
+		const second =
+		{
+			sent: sent(),
+			stopped: stopped.mock.calls,
+		};
+		expect(second).toStrictEqual(
+			{
+				sent: ["a", "b"],
+				stopped: [],
+			},
+		);
+		view.rerender(
+			{
+				...props,
+				running: [],
+			},
+		);
+		await settle();
+		expect(
+			{
+				first,
+				stopped: stopped.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				first: ["a"],
+				stopped: [[true]],
+			},
+		);
+	});
+
+	it("ends a stop of every task at the first one that fails, with one toast", async () =>
+	{
+		const stop = vi.fn<StopFn>(async () => Promise.reject(new Error("Fabricated refusal")));
+		const {view, toasts} = setup(stop);
+		const stopped = vi.fn<(stopped: boolean) => void>();
+		act(() =>
+		{
+			void view.result.current.control?.stopAll().then(stopped);
+		});
+		await settle();
+		expect(
+			{
+				sent: stop.mock.calls.map(([, target]) => target.id),
+				stopped: stopped.mock.calls,
+				toasts,
+			},
+		).toStrictEqual(
+			{
+				sent: ["a"],
+				stopped: [[false]],
+				toasts: [
+					{
+						kind: "error",
+						message: FAILED,
+						description: "Fabricated refusal",
+					},
+				],
+			},
+		);
+	});
+
 	it("keeps each session's stopping set apart", () =>
 	{
 		const stop = vi.fn<StopFn>(async () => new Promise<void>(() => {}));

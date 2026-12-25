@@ -14,6 +14,9 @@ interface Stopping
 {
 	phase: "sending" | "confirming";
 	timer: ReturnType<typeof setTimeout> | null;
+	/** Whether the task stopped, once that is known; a second press shares it. */
+	stopped: Promise<boolean>;
+	settle: (stopped: boolean) => void;
 }
 
 /**
@@ -40,13 +43,14 @@ function setStopping(sessionId: string, taskId: string, entry: Stopping): void
 	changed(sessionId);
 }
 
-function clearStopping(sessionId: string, taskId: string): void
+function clearStopping(sessionId: string, taskId: string, stopped: boolean): void
 {
 	const entry = stopping.get(sessionId)?.get(taskId);
 	if (entry === undefined) return;
 	if (entry.timer !== null) clearTimeout(entry.timer);
 	stopping.get(sessionId)?.delete(taskId);
 	changed(sessionId);
+	entry.settle(stopped);
 }
 
 /** Test seam: forget every stop in flight. */
@@ -82,6 +86,16 @@ export interface BackgroundTaskStop
 	stop: (task: BackgroundTask) => void;
 }
 
+/** The session's own stop control, which the per-row Stops only need part of. */
+export interface SessionTaskStop extends BackgroundTaskStop
+{
+	/**
+	 * Stops every running task one at a time, since they share one terminal dialog. Resolves true once the
+	 * transcript shows none of them running, or false at the first stop that fails (and toasts).
+	 */
+	stopAll: () => Promise<boolean>;
+}
+
 export interface BackgroundTaskStopOptions
 {
 	sessionId: string;
@@ -106,29 +120,37 @@ export function useBackgroundTaskStop({
 	running,
 	toast,
 	stop = stopHerdrBackgroundTask,
-}: BackgroundTaskStopOptions): BackgroundTaskStop | null
+}: BackgroundTaskStopOptions): SessionTaskStop | null
 {
-	const runningIds = useMemo(() => new Set(running.map((task) => task.id)), [running]);
-	const runningRef = useRef(runningIds);
+	const runningById = useMemo(() => new Map(running.map((task) => [task.id, task])), [running]);
+	const runningRef = useRef(runningById);
 	useEffect(() =>
 	{
-		runningRef.current = runningIds;
+		runningRef.current = runningById;
 		for (const [taskId, entry] of stopping.get(sessionId) ?? [])
 		{
-			if (entry.phase === "confirming" && !runningIds.has(taskId)) clearStopping(sessionId, taskId);
+			if (entry.phase === "confirming" && !runningById.has(taskId)) clearStopping(sessionId, taskId, true);
 		}
-	}, [runningIds, sessionId]);
+	}, [runningById, sessionId]);
 
-	const onStop = useCallback(
-		(task: BackgroundTask) =>
+	const stopTask = useCallback(
+		async (task: BackgroundTask): Promise<boolean> =>
 		{
-			if (stopping.get(sessionId)?.has(task.id) === true) return;
+			const inFlight = stopping.get(sessionId)?.get(task.id);
+			if (inFlight !== undefined) return inFlight.stopped;
+			let settle!: (stopped: boolean) => void;
+			const stopped = new Promise<boolean>((resolve) =>
+			{
+				settle = resolve;
+			});
 			setStopping(
 				sessionId,
 				task.id,
 				{
 					phase: "sending",
 					timer: null,
+					stopped,
+					settle,
 				},
 			);
 			stop(
@@ -145,12 +167,12 @@ export function useBackgroundTaskStop({
 					if (stopping.get(sessionId)?.has(task.id) !== true) return;
 					if (!runningRef.current.has(task.id))
 					{
-						clearStopping(sessionId, task.id);
+						clearStopping(sessionId, task.id, true);
 						return;
 					}
 					const timer = setTimeout(() =>
 					{
-						clearStopping(sessionId, task.id);
+						clearStopping(sessionId, task.id, false);
 						toast(
 							{
 								kind: "error",
@@ -164,12 +186,14 @@ export function useBackgroundTaskStop({
 						{
 							phase: "confirming",
 							timer,
+							stopped,
+							settle,
 						},
 					);
 				},
 				(error: unknown) =>
 				{
-					clearStopping(sessionId, task.id);
+					clearStopping(sessionId, task.id, false);
 					toast(
 						{
 							kind: "error",
@@ -179,9 +203,28 @@ export function useBackgroundTaskStop({
 					);
 				},
 			);
+			return stopped;
 		},
 		[sessionId, stop, toast],
 	);
+
+	const onStop = useCallback(
+		(task: BackgroundTask) =>
+		{
+			void stopTask(task);
+		},
+		[stopTask],
+	);
+
+	const onStopAll = useCallback(async () =>
+	{
+		for (const task of runningRef.current.values())
+		{
+			// A task may finish by itself while an earlier one stops.
+			if (runningRef.current.has(task.id) && !(await stopTask(task))) return false;
+		}
+		return true;
+	}, [stopTask]);
 
 	return useMemo(
 		() =>
@@ -189,8 +232,9 @@ export function useBackgroundTaskStop({
 				?
 					{
 						stop: onStop,
+						stopAll: onStopAll,
 					}
 				: null,
-		[enabled, onStop],
+		[enabled, onStop, onStopAll],
 	);
 }
