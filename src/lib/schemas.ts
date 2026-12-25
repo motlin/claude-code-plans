@@ -404,6 +404,8 @@ const BaseRecordFields =
 	attributionAgent: z.string().optional(),
 	// Validated-only: observed always true; meaning undocumented.
 	dataFlowOn: z.boolean().optional(),
+	// Observed always true, on every record of a session started from inside another Claude Code session (CLI 2.1.358).
+	nestedSession: z.boolean().optional(),
 	// Validated-only: written on every record after a fork, usually null; parentUuid already threads the chat.
 	logicalParentUuid: z.string().nullable().optional(),
 	// Written on subagent transcripts: the tools the agent may call (["*"] for all) and the ones withheld from it.

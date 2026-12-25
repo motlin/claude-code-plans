@@ -1131,7 +1131,7 @@ describe("JsonlRecordSchema", () =>
 		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
 	});
 
-	it("parses subagent assistant records carrying the attributing agent type", () =>
+	it("parses subagent assistant records carrying the attributing agent type and the nested session marker", () =>
 	{
 		const record =
 		{
@@ -1140,6 +1140,7 @@ describe("JsonlRecordSchema", () =>
 			isSidechain: true,
 			agentId: "abd1368f74dfe3095",
 			attributionAgent: "markdown-tasks:do-task",
+			nestedSession: true,
 			message:
 			{
 				role: "assistant",
