@@ -20,6 +20,7 @@ import
 	launchSettledAt,
 	readPendingLaunches,
 } from "../src/lib/pending-launch-store";
+import {clearAutoModeSpawnNotices, readAutoModeSpawnNotice} from "../src/lib/auto-mode-spawn-notice";
 import {Composer} from "../src/components/composer";
 import {COMPOSER_EDITOR_ROW_LG_CLASS, COMPOSER_TALL_EDITOR_CLASS} from "../src/components/composer-tokens";
 import {HOME_RECENT_LIMIT} from "../src/components/home/home-composer";
@@ -386,6 +387,7 @@ describe("HomeComposer", () =>
 		TestEventSource.current = null;
 		setPendingLaunchGroup(null);
 		__pendingLaunchTesting.reset();
+		clearAutoModeSpawnNotices();
 		installLocalStorage();
 		vi.stubGlobal("EventSource", TestEventSource);
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
@@ -2052,6 +2054,7 @@ describe("HomeComposer", () =>
 				pending: readPendingLaunches(),
 				settled: launchSettledAt("new-session") !== undefined,
 				mode: launchedMode("new-session"),
+				autoNotice: readAutoModeSpawnNotice("new-session"),
 				launchedByFocus,
 				views: localStorage.getItem("ccp-transcript-mode-by-session"),
 			},
@@ -2060,6 +2063,7 @@ describe("HomeComposer", () =>
 				pending: [],
 				settled: true,
 				mode: "plan",
+				autoNotice: null,
 				launchedByFocus: 0,
 				views: JSON.stringify(
 					{
@@ -2122,7 +2126,7 @@ describe("HomeComposer", () =>
 		);
 	});
 
-	it("adds a session sent with ⌘⏎ to the pending custom group by herdr's id", async () =>
+	it("adds a session sent with ⌘⏎ to the pending custom group by herdr's id, owing its transcript the Auto default notice", async () =>
 	{
 		launchResponse = async () =>
 			Promise.resolve(
@@ -2135,7 +2139,25 @@ describe("HomeComposer", () =>
 					},
 				),
 			);
-		await renderApp();
+		await renderApp(
+			"/",
+			"claude-opus-4-8[1m]",
+			(queryClient) =>
+			{
+				queryClient.setQueryData(
+					autoDefaultOfferQueryOptions.queryKey,
+					{
+						noticeEligible: true,
+						nudgeMode: null,
+					},
+				);
+			},
+			false,
+			{
+				defaultMode: null,
+				cliFallbackMode: "auto",
+			},
+		);
 		const work = createGroup("Work");
 		setPendingLaunchGroup(work.id);
 		const textarea = await typePrompt("fix the flaky test");
@@ -2157,9 +2179,10 @@ describe("HomeComposer", () =>
 				},
 			);
 		});
+		expect(readAutoModeSpawnNotice("stay-session")).toBe("fallback_notice");
 	});
 
-	it("navigates to the new session after a plain Enter send", async () =>
+	it("navigates to the new session after a plain Enter send, owing its transcript the Auto default notice", async () =>
 	{
 		launchResponse = async () =>
 			Promise.resolve(
@@ -2172,7 +2195,25 @@ describe("HomeComposer", () =>
 					},
 				),
 			);
-		const {router, eventSource} = await renderApp();
+		const {router, eventSource} = await renderApp(
+			"/",
+			"claude-opus-4-8[1m]",
+			(queryClient) =>
+			{
+				queryClient.setQueryData(
+					autoDefaultOfferQueryOptions.queryKey,
+					{
+						noticeEligible: true,
+						nudgeMode: null,
+					},
+				);
+			},
+			false,
+			{
+				defaultMode: null,
+				cliFallbackMode: "auto",
+			},
+		);
 		const textarea = await typePrompt("fix the flaky test");
 
 		fireEvent.keyDown(
@@ -2202,6 +2243,7 @@ describe("HomeComposer", () =>
 		{
 			expect(router.state.location.pathname).toBe("/session/new-session");
 		});
+		expect(readAutoModeSpawnNotice("new-session")).toBe("fallback_notice");
 	});
 
 	it("sends with ⌘⏎ and stays home with a cleared prompt and a success toast", async () =>

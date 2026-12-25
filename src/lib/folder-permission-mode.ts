@@ -243,7 +243,7 @@ function cliStartMode(
 /**
  * A new draft's mode in `cwd`: the user default, else the folder memory, else the project default, else the mode the
  * CLI starts in with no flag (`cliFallbackMode`), clamped to the modes on offer. `launchFlag` is set when the CLI
- * wouldn't start in that mode by itself.
+ * wouldn't start in that mode by itself, and `source` names what chose it.
  */
 export function draftPermissionMode({
 	cwd,
@@ -263,6 +263,7 @@ export function draftPermissionMode({
 {
 	mode: string;
 	launchFlag: LaunchPermissionMode | undefined;
+	source: DraftBaseModeSource;
 }
 {
 	const base = resolveDraftBaseMode(
@@ -279,11 +280,13 @@ export function draftPermissionMode({
 		return {
 			mode: base.mode,
 			launchFlag: undefined,
+			source: base.source,
 		};
 	const mode = clampToAvailable(known.data, available);
 	const cliOwn = cliStartMode(userSettingsDefault, repoSettingsDefault, cliFallbackMode);
 	return {
 		mode,
 		launchFlag: mode === cliOwn ? undefined : mode,
+		source: base.source,
 	};
 }

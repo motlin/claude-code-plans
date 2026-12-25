@@ -22,6 +22,8 @@ export interface HomeDraftMode
 	defaults: ComposerDefaults | undefined;
 	folderDefaults: ComposerDefaults | undefined;
 	bypassPermissionsAllowed: boolean;
+	/** A draft with no pick, no folder memory and no project default starts in Auto. */
+	autoModeIsDefault: boolean;
 	/** Both settings reads have loaded (upstream's `permission.settled`). */
 	settled: boolean;
 	/** Why the draft's model can't run Auto (`autoModeLockNote`), or null. */
@@ -74,6 +76,7 @@ export function useHomeDraftMode(
 		defaults,
 		folderDefaults,
 		bypassPermissionsAllowed,
+		autoModeIsDefault: (defaults?.defaultMode ?? cliFallbackMode) === "auto",
 		settled: defaults !== undefined && folderDefaults !== undefined,
 		autoLockNote,
 		available,

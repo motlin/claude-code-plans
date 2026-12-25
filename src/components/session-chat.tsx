@@ -28,6 +28,7 @@ import {Phrases} from "./ui/phrases";
 import {firstStrongDir} from "../lib/text-direction";
 import {formatModelName} from "../lib/model-name";
 import {useClientRows, type ClientRow} from "../lib/client-rows-store";
+import {useAutoModeSpawnNotice} from "../lib/auto-mode-spawn-notice";
 import {artifactWatchNoticeLeads, contextRefreshReasonLabel, contextRefreshSubjectLabels} from "../lib/schema-choices";
 import {useAskUserQuestionContext} from "./ask-user-question-context";
 import {orphansOpenQuestions} from "../lib/question-answer-route";
@@ -297,6 +298,7 @@ import {WorkingMark} from "./working-mark";
 import {DeferredApiRequestDisclosure} from "./api-request-disclosure-entry";
 import {MessageBlockedCard} from "./message-blocked-card";
 import {ReinviteTipSlot} from "./reinvite-tip-provider";
+import {DeferredAutoModeDefaultNotice} from "./session-dock-extras-entry";
 import {StepScreenshotStrip, StepScreenshots} from "./step-screenshot-strip";
 import {StepDiffStat} from "./step-diff-stat";
 import {Tooltip} from "./ui/tooltip";
@@ -6132,7 +6134,9 @@ function SessionLineList({
 					onToggle={toggleCut}
 				/>
 			));
-	const entries = withClientRows(
+	// `entry_warning` draws nothing: upstream's copy for it has not been captured.
+	const autoDefaultNotice = useAutoModeSpawnNotice(renderProps.sessionId) === "fallback_notice" && !hasEarlier;
+	const listedEntries = withClientRows(
 		withRewoundRowsGreyed(
 			withPinnedChapterHeadings(
 				buildSessionListEntries(
@@ -6158,6 +6162,7 @@ function SessionLineList({
 		clientRows,
 		renderClientRowCard,
 	);
+	const entries = autoDefaultNotice ? withAutoDefaultNotice(listedEntries, renderProps.sessionId) : listedEntries;
 	const lastRowUnderPrompt = rowUnderPrompt(entries.at(-1));
 	useEffect(() =>
 	{
@@ -7260,6 +7265,43 @@ function withClientRows(
 		spliced.push(entry, ...clientRowEntries(rowsAfter.get(index), entry.endRecordIndex, renderCard));
 	}
 	return spliced;
+}
+
+/**
+ * Upstream `TA`: the Auto default notice right after a new session's first real entry. Ahead of the reply, it is the
+ * reply's first row and takes over its opening margin.
+ */
+function withAutoDefaultNotice(entries: SessionListEntry[], sessionId: string): SessionListEntry[]
+{
+	const anchorIndex = entries.findIndex((entry) => entry.kind !== "marker" && entry.queued !== true);
+	const anchor = entries[anchorIndex];
+	if (anchor === undefined) return entries;
+	const [next, ...later] = entries.slice(anchorIndex + 1);
+	return [
+		...entries.slice(0, anchorIndex + 1),
+		{
+			key: `auto-mode-notice-${sessionId}`,
+			startRecordIndex: anchor.endRecordIndex,
+			endRecordIndex: anchor.endRecordIndex,
+			isPrompt: false,
+			kind: "marker",
+			opensReply: next?.opensReply ?? false,
+			element: (
+				<div data-find-omitted="" className={TURN_GAP_CLASS}>
+					<DeferredAutoModeDefaultNotice sessionId={sessionId} />
+				</div>
+			),
+		},
+		...(next === undefined
+			? []
+			: [
+					{
+						...next,
+						opensReply: false,
+					},
+				]),
+		...later,
+	];
 }
 
 function clientRowEntries(

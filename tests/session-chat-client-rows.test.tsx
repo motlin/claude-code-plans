@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {act, cleanup, fireEvent, render, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
+import {preloadSessionDockExtras} from "../src/components/session-dock-extras-entry";
+import {autoDefaultOfferQueryOptions} from "../src/lib/api/auto-default-offer";
+import {clearAutoModeSpawnNotices, rememberAutoModeSpawnNotice} from "../src/lib/auto-mode-spawn-notice";
 import {appendClientRow, clearClientRows, type ClientRow} from "../src/lib/client-rows-store";
 import {processTranscript} from "../src/lib/transcript";
 import {fakeSettings} from "./helpers/fake-settings";
@@ -71,6 +75,7 @@ afterEach(() =>
 {
 	cleanup();
 	clearClientRows();
+	clearAutoModeSpawnNotices();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
@@ -376,5 +381,144 @@ describe("SessionChat client rows (/status and /usage)", () =>
 		});
 
 		expect(rowTexts(container)).toEqual(["user: First prompt", "reply: First reply", "user: Second prompt"]);
+	});
+});
+
+describe("SessionChat Auto mode spawn notice", () =>
+{
+	const NOTICE_TEXT = "Auto mode is now Claude Code's default permission mode.";
+
+	it("draws the default notice after the first entry of a session launched here, and marks it seen once", async () =>
+	{
+		const posts: unknown[] = [];
+		const stored =
+		{
+			noticeEligible: false,
+			nudgeMode: null,
+		};
+		vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+		{
+			posts.push([url, init?.method, JSON.parse(String(init?.body))]);
+			return Promise.resolve(Response.json(stored));
+		});
+		await preloadSessionDockExtras();
+		const queryClient = new QueryClient();
+		const page = (records: unknown[]) => (
+			<QueryClientProvider client={queryClient}>{chat(records)}</QueryClientProvider>
+		);
+		const rows = (container: HTMLElement) =>
+			[...container.querySelectorAll('[data-testid="transcript-row"]')].map((row) => (
+			{
+				text:
+					row.querySelector(".text-body-semibold")?.textContent ??
+					row.querySelector(".user-message-bubble, p")?.textContent,
+				opensReply: row.hasAttribute("data-reply-boundary"),
+			}));
+
+		rememberAutoModeSpawnNotice(SESSION, "fallback_notice");
+		const first = render(page([]));
+		const empty = rows(first.container);
+		first.rerender(page(THREE_LINES.slice(0, 1)));
+		const promptOnly = rows(first.container);
+		first.rerender(page(THREE_LINES));
+		const replied = rows(first.container);
+		const notice = first.container.querySelector(".text-body-semibold")?.parentElement;
+		const link = notice?.querySelector("a");
+		const drawn =
+		{
+			className: notice?.className,
+			children: [...(notice?.children ?? [])].map((child) => [
+				child.tagName,
+				child.className,
+				child.firstChild?.textContent,
+			]),
+			link: [link?.getAttribute("href"), link?.getAttribute("target"), link?.getAttribute("rel")],
+		};
+		first.unmount();
+		const second = render(page(THREE_LINES));
+		const remounted = rows(second.container);
+		await waitFor(() =>
+		{
+			expect(queryClient.getQueryData(autoDefaultOfferQueryOptions.queryKey)).toStrictEqual(stored);
+		});
+		second.unmount();
+
+		rememberAutoModeSpawnNotice(SESSION, "entry_warning");
+		const entryWarning = rows(render(page(THREE_LINES)).container);
+
+		const plain = [
+			{
+				text: "First prompt",
+				opensReply: false,
+			},
+			{
+				text: "First reply",
+				opensReply: true,
+			},
+			{
+				text: "Second prompt",
+				opensReply: false,
+			},
+		];
+		const noticed = [
+			plain[0],
+			{
+				text: NOTICE_TEXT,
+				opensReply: true,
+			},
+			{
+				text: "First reply",
+				opensReply: false,
+			},
+			plain[2],
+		];
+		expect(
+			{
+				empty,
+				promptOnly,
+				replied,
+				drawn,
+				remounted,
+				entryWarning,
+				posts,
+			},
+		).toStrictEqual(
+			{
+				empty: [],
+				promptOnly: [
+					plain[0],
+					{
+						text: NOTICE_TEXT,
+						opensReply: false,
+					},
+				],
+				replied: noticed,
+				drawn:
+				{
+					className: "flex flex-col gap-0.5",
+					children: [
+						["SPAN", "text-body-semibold text-primary", NOTICE_TEXT],
+						[
+							"SPAN",
+							"text-body text-secondary",
+							"Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing, runs the ones it assesses as lower-risk, and blocks the rest.",
+						],
+						["A", "text-body text-secondary", "code.claude.com/docs/en/permission-modes"],
+					],
+					link: ["https://code.claude.com/docs/en/permission-modes", "_blank", "noopener"],
+				},
+				remounted: noticed,
+				entryWarning: plain,
+				posts: [
+					[
+						"/api/auto-default-offer",
+						"POST",
+						{
+							surface: "notice",
+						},
+					],
+				],
+			},
+		);
 	});
 });

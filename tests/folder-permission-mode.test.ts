@@ -322,30 +322,37 @@ describe("folder permission mode memory", () =>
 			{
 				mode: "auto",
 				launchFlag: undefined,
+				source: "fallback",
 			},
 			{
 				mode: "default",
 				launchFlag: "default",
+				source: "folder_pick",
 			},
 			{
 				mode: "auto",
 				launchFlag: "auto",
+				source: "repo_settings_default_mode",
 			},
 			{
 				mode: "default",
 				launchFlag: undefined,
+				source: "fallback",
 			},
 			{
 				mode: "auto",
 				launchFlag: "auto",
+				source: "settings_default_mode",
 			},
 			{
 				mode: "auto",
 				launchFlag: undefined,
+				source: "settings_default_mode",
 			},
 			{
 				mode: "acceptEdits",
 				launchFlag: "acceptEdits",
+				source: "folder_pick",
 			},
 		]);
 	});

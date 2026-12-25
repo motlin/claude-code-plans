@@ -1,4 +1,4 @@
-import {useQuery} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useOpenPluginsPage} from "../customize/open-customize";
 import {useNavigate} from "@tanstack/react-router";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
@@ -24,6 +24,13 @@ import {buildLaunchFlags, type LaunchOptions, LaunchPermissionModeSchema} from "
 import {clampToAvailable, folderChoice, folderModeKey} from "../../lib/folder-permission-mode";
 import {launchPermissionModeLabels} from "../../lib/schema-choices";
 import {autoDefaultOfferQueryOptions} from "../../lib/api/auto-default-offer";
+import {permissionModeConsentQueryOptions} from "../../lib/api/permission-mode-consent";
+import
+{
+	type AutoModeSpawnNotice,
+	autoModeSpawnNotice,
+	rememberAutoModeSpawnNotice,
+} from "../../lib/auto-mode-spawn-notice";
 import {autoModeSetupQueryOptions} from "../../lib/api/auto-mode-setup";
 import type {TryAutoCoachOffer} from "../../lib/try-auto-coach";
 import
@@ -93,6 +100,7 @@ export function HomeComposer({
 {
 	const navigate = useNavigate();
 	const toast = useToast();
+	const queryClient = useQueryClient();
 	// Upstream's `/usage` on the home draft opens Settings › Usage instead of starting a session.
 	const openSettings = useOpenSettings();
 	const usageCommand = useMemo(
@@ -142,6 +150,8 @@ export function HomeComposer({
 				key: string;
 				/** The draft's permission mode, which the session's composer holds until it reports its own. */
 				mode: string;
+				/** The Auto notice the session's transcript owes, decided before the launch. */
+				autoNotice: AutoModeSpawnNotice | null;
 		  })
 		| null
 	>(null);
@@ -218,6 +228,7 @@ export function HomeComposer({
 		defaults,
 		folderDefaults,
 		bypassPermissionsAllowed,
+		autoModeIsDefault,
 		settled,
 		autoLockNote,
 		available,
@@ -321,6 +332,7 @@ export function HomeComposer({
 		setPendingLaunch(null);
 		settlePendingLaunch(pendingLaunch.key, id);
 		rememberLaunchedMode(id, pendingLaunch.mode);
+		rememberAutoModeSpawnNotice(id, pendingLaunch.autoNotice);
 		assignLaunchedSession(id);
 		applyFocusPick(id);
 		void navigate(
@@ -429,6 +441,19 @@ export function HomeComposer({
 					}
 				: {}),
 		};
+		const mode = permissionMode ?? draftMode.mode;
+		// Decided before the request: the CLI marks both notices seen in its own config about a second after it starts.
+		const autoNotice = autoModeSpawnNotice(
+			{
+				mode,
+				explicitPick: launchOptions.permissionMode !== undefined || draftMode.source === "folder_pick",
+				fallback: launchOptions.permissionMode === undefined && draftMode.source === "fallback",
+				autoModeIsDefault,
+				noticeEligible: autoDefaultOffer?.noticeEligible === true,
+				entryWarningSeen:
+					queryClient.getQueryData(permissionModeConsentQueryOptions.queryKey)?.autoConsented !== false,
+			},
+		);
 		const since = Date.now();
 		loadSendRejectedCard().catch(() => {});
 		// A new start clears the last failure's card, as upstream does.
@@ -451,6 +476,7 @@ export function HomeComposer({
 			worktree.endDraft();
 			setSelectedAgent(undefined);
 			markPendingLaunchStarted(key, sessionId);
+			if (sessionId !== null) rememberAutoModeSpawnNotice(sessionId, autoNotice);
 			if (stay)
 			{
 				applyFocusPick(sessionId);
@@ -472,7 +498,8 @@ export function HomeComposer({
 						sessionId,
 						worktree: worktree.useWorktree,
 						key,
-						mode: permissionMode ?? draftMode.mode,
+						mode,
+						autoNotice,
 					},
 				);
 			}
