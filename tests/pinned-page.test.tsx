@@ -13,12 +13,15 @@ import
 import {act, cleanup, fireEvent, render, renderHook, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {useRevealRow} from "../src/components/sidebar/reveal-row-store";
+import {SessionGroups} from "../src/components/sidebar/session-groups";
+import {ToastProvider} from "../src/components/toast";
 import {PinnedSessionsPage} from "../src/components/pinned-sessions-page";
 import {Route as PinnedRoute} from "../src/routes/pinned";
 import {Route as StarredRoute} from "../src/routes/starred";
 import type {SessionListItem} from "../src/lib/api/sessions";
 import {movePin, pin, readPinState} from "../src/lib/pin-store";
 import {installLocalStorage} from "./fake-storage";
+import {seedHiddenSection, seedSidebarWithoutRows} from "./helpers/hidden-section";
 import {TOUCH_REVEAL} from "../src/lib/touch-reveal";
 
 function session(id: string, title: string, mtime: string): SessionListItem
@@ -52,7 +55,13 @@ const fetchMock = vi.fn<(url: string) => Promise<Response>>(async (url: string) 
 	return Promise.resolve(Response.json(SESSIONS.filter((s) => ids.includes(s.id))));
 });
 
-async function renderPage()
+/** `sidebar` also draws the session list, loaded without any of the pinned rows. */
+async function renderPage({
+	sidebar = false,
+}:
+{
+	sidebar?: boolean;
+} = {})
 {
 	const queryClient = new QueryClient(
 		{
@@ -65,11 +74,15 @@ async function renderPage()
 			},
 		},
 	);
+	if (sidebar) seedSidebarWithoutRows(queryClient);
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
 				<QueryClientProvider client={queryClient}>
-					<Outlet />
+					<ToastProvider>
+						{sidebar && <SessionGroups activeItemId={null} />}
+						<Outlet />
+					</ToastProvider>
 				</QueryClientProvider>
 			),
 		},
@@ -174,12 +187,17 @@ describe("PinnedSessionsPage", () =>
 		expect(unpin.className.includes(TOUCH_REVEAL)).toBe(true);
 	});
 
-	it("unpins from the hover button, asks the sidebar to reveal the row, and follows other tabs", async () =>
+	it("unpins from the hover button, names the hidden section an unloaded row went to at once, and follows other tabs", async () =>
 	{
 		const reveal = renderHook(() => useRevealRow());
+		seedHiddenSection("session-alice");
 		pin("session-alice");
 		pin("session-bob");
-		await renderPage();
+		await renderPage(
+			{
+				sidebar: true,
+			},
+		);
 		await waitFor(() =>
 		{
 			expect(titles()).toStrictEqual(["Alice session", "Bob session"]);
@@ -201,6 +219,13 @@ describe("PinnedSessionsPage", () =>
 		{
 			pins: readPinState(),
 			reveal: reveal.result.current,
+			toasts: screen.queryAllByRole(
+				"dialog",
+				{
+					name: "Moved to hidden section “Hidden B”",
+					hidden: true,
+				},
+			).length,
 		};
 
 		const otherTab = JSON.stringify(
@@ -234,11 +259,8 @@ describe("PinnedSessionsPage", () =>
 					pinnedIds: ["session-bob"],
 					pinnedOrder: [],
 				},
-				reveal:
-				{
-					id: "session-alice",
-					focus: false,
-				},
+				reveal: null,
+				toasts: 1,
 			},
 		);
 	});

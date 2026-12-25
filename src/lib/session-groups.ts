@@ -111,7 +111,7 @@ export interface ManualSections
 const CUSTOM_GROUP_KEY_PREFIX = "custom-";
 
 /** A manual section's group key; its collapse state is kept under it. */
-function customGroupKey(groupId: string): string
+export function customGroupKey(groupId: string): string
 {
 	return `${CUSTOM_GROUP_KEY_PREFIX}${groupId}`;
 }

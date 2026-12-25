@@ -10,7 +10,7 @@ import
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import {useState, type ReactNode} from "react";
@@ -42,7 +42,7 @@ import {assign, createGroup} from "../src/lib/session-group-store";
 import {readProjectOrder} from "../src/lib/project-order-store";
 import {readFileSync} from "node:fs";
 import {rowTitle} from "./sidebar-row-title";
-import {requestRevealRow} from "../src/components/sidebar/reveal-row-store";
+import {requestRevealRow, useRevealRow} from "../src/components/sidebar/reveal-row-store";
 
 const MINUTE = 60 * 1000;
 const DAY_IN_MINUTES = 24 * 60;
@@ -5622,6 +5622,15 @@ describe("SessionGroups sections layout", () =>
 			"To show the section, check it under Group and sort → Show.",
 		);
 
+		const hiddenSectionToasts = () =>
+			screen.getAllByRole(
+				"dialog",
+				{
+					name: "Moved to hidden section “B”",
+					hidden: true,
+				},
+			).length;
+
 		// Unpinning a session that lives in B sends it back there, off screen, so the same toast says so.
 		act(() =>
 		{
@@ -5650,18 +5659,70 @@ describe("SessionGroups sections layout", () =>
 		expect(
 			{
 				row: screen.queryByText("Working one"),
-				toasts: screen.getAllByRole(
-					"dialog",
-					{
-						name: "Moved to hidden section “B”",
-						hidden: true,
-					},
-				).length,
+				toasts: hiddenSectionToasts(),
 			},
 		).toStrictEqual(
 			{
 				row: null,
 				toasts: 2,
+			},
+		);
+
+		// Rows the feed has not loaded: one filed in B gets the toast at once, and any other request is dropped,
+		// so neither waits for its row to load.
+		const reveal = renderHook(() => useRevealRow());
+		act(() =>
+		{
+			assign("unloaded-b", "cg-b");
+			requestRevealRow("unloaded-b");
+		});
+		const inHidden =
+		{
+			request: reveal.result.current,
+			toasts: hiddenSectionToasts(),
+		};
+		act(() =>
+		{
+			requestRevealRow("unloaded-recent");
+		});
+		const inRecents =
+		{
+			request: reveal.result.current,
+			toasts: hiddenSectionToasts(),
+		};
+		// While a session in B keeps it on screen, there is no hidden section to name.
+		setActiveItemId("w1");
+		act(() =>
+		{
+			requestRevealRow("unloaded-b");
+		});
+		expect(
+			{
+				inHidden,
+				inRecents,
+				onScreen:
+				{
+					request: reveal.result.current,
+					toasts: hiddenSectionToasts(),
+				},
+			},
+		).toStrictEqual(
+			{
+				inHidden:
+				{
+					request: null,
+					toasts: 3,
+				},
+				inRecents:
+				{
+					request: null,
+					toasts: 3,
+				},
+				onScreen:
+				{
+					request: null,
+					toasts: 3,
+				},
 			},
 		);
 	});
@@ -6022,10 +6083,10 @@ describe("sidebar Recents placeholder rows", () =>
 		expect(container.querySelectorAll('[data-testid="sidebar-rows-skeleton"] > [data-row]').length).toBe(21);
 	});
 
-	it("draws upstream's 3-row sidebar-column-placeholder when no Recents count is remembered", async () =>
+	it("draws upstream's 3-row sidebar-column-placeholder when no Recents count is remembered, and drops a reveal request for a row the finished load lacks", async () =>
 	{
 		holdFeed();
-		const {container} = await renderGroups(
+		const {container, queryClient} = await renderGroups(
 			[],
 			{
 				unseeded: true,
@@ -6053,6 +6114,42 @@ describe("sidebar Recents placeholder rows", () =>
 				section: null,
 			},
 		);
+
+		const reveal = renderHook(() => useRevealRow()?.id);
+		act(() =>
+		{
+			requestRevealRow("unloaded");
+		});
+		const loading = reveal.result.current;
+		act(() =>
+		{
+			queryClient.setQueryData(
+				recentSessionsInfiniteQueryOptions().queryKey,
+				{
+					pages: [
+						{
+							sessions: [],
+							nextCursor: null,
+						},
+					],
+					pageParams: [null],
+				},
+			);
+		});
+		await waitFor(() =>
+		{
+			expect(
+				{
+					loading,
+					loaded: reveal.result.current,
+				},
+			).toStrictEqual(
+				{
+					loading: "unloaded",
+					loaded: undefined,
+				},
+			);
+		});
 	});
 
 	it("keeps the flat list's Recents header over its placeholder rows, and only the header while Recents is collapsed", async () =>

@@ -15,6 +15,7 @@ import {cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {CommandPalette, PALETTE_RECENT_LIMIT} from "../src/components/command-palette";
 import {SessionTitleHeading} from "../src/components/session-title-heading";
+import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {ToastProvider} from "../src/components/toast";
 import {useCommandPalette} from "../src/hooks/use-command-palette";
 import
@@ -36,6 +37,7 @@ import {resetSideChatStore} from "../src/lib/side-chat-store";
 import {publishFamilyHeads, resetFamilyHeadsStore} from "../src/lib/sidebar-family-heads-store";
 import {readSidebarState, setFamiliesCollapsed} from "../src/lib/sidebar-store";
 import {installLocalStorage} from "./fake-storage";
+import {seedHiddenSection, seedSidebarWithoutRows} from "./helpers/hidden-section";
 import {byLabel} from "./helpers/palette-label";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
@@ -86,7 +88,17 @@ function SessionRoute()
 	return <SessionTitleHeading sessionId={id ?? ""} title={TITLE} archived={false} />;
 }
 
-async function openPalette(initialPath: string, sessionDetail: SessionDetailData = detail())
+/** `sidebar` also draws the session list, loaded without the open session's row. */
+async function openPalette(
+	initialPath: string,
+	sessionDetail: SessionDetailData = detail(),
+	{
+		sidebar = false,
+	}:
+	{
+		sidebar?: boolean;
+	} = {},
+)
 {
 	const queryClient = new QueryClient(
 		{
@@ -107,12 +119,14 @@ async function openPalette(initialPath: string, sessionDetail: SessionDetailData
 		},
 	);
 	queryClient.setQueryData(sessionDetailQueryOptions("sess-1").queryKey, sessionDetail);
+	if (sidebar) seedSidebarWithoutRows(queryClient);
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						<Harness />
+						{sidebar && <SessionGroups activeItemId={null} />}
 						<Outlet />
 					</ToastProvider>
 				</QueryClientProvider>
@@ -498,10 +512,17 @@ describe("palette contextual session commands", () =>
 		]);
 	});
 
-	it("unpins a session pinned in this browser and asks the sidebar to reveal it", async () =>
+	it("unpins a session pinned in this browser and names the hidden section it went to, though its row is not loaded", async () =>
 	{
+		seedHiddenSection("sess-1");
 		pin("sess-1");
-		const {dialog, input} = await openPalette("/session/sess-1");
+		const {dialog, input} = await openPalette(
+			"/session/sess-1",
+			detail(),
+			{
+				sidebar: true,
+			},
+		);
 
 		fireEvent.change(
 			input,
@@ -522,6 +543,13 @@ describe("palette contextual session commands", () =>
 				{
 					pins: readPinState(),
 					reveal: reveal.result.current,
+					toasts: screen.queryAllByRole(
+						"dialog",
+						{
+							name: "Moved to hidden section “Hidden B”",
+							hidden: true,
+						},
+					).length,
 				},
 			).toStrictEqual(
 				{
@@ -530,11 +558,8 @@ describe("palette contextual session commands", () =>
 						pinnedIds: [],
 						pinnedOrder: [],
 					},
-					reveal:
-					{
-						id: "sess-1",
-						focus: false,
-					},
+					reveal: null,
+					toasts: 1,
 				},
 			);
 		});

@@ -372,7 +372,17 @@ export function SessionGroups({
 		() => dropHiddenSections(allBuilt, manualSections, activeItemId),
 		[allBuilt, manualSections, activeItemId],
 	);
-	useHiddenSectionLanding(offScreen);
+	useHiddenSectionLanding(
+		{
+			split,
+			built,
+			sections: manualSections,
+			assignments,
+			temporaryKeys,
+			offScreen,
+			loaded: isError || (data !== undefined && !isPlaceholderData),
+		},
+	);
 	// Upstream `_u`: a hidden section that comes back starts folded, and unfolding it lasts only while it stays.
 	const [unfoldedTemporary, setUnfoldedTemporary] = useState<readonly string[]>([]);
 	if (unfoldedTemporary.some((key) => !temporaryKeys.has(key)))
