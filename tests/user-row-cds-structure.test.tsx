@@ -275,8 +275,7 @@ describe("user bubble body (upstream UserMessage bubble > div#id > cds-user-mess
 		).toEqual(
 			{
 				bubbleClipped: false,
-				bodyClass:
-					"ground-next cds-message-foldable max-h-[16rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-3rem),transparent)]",
+				bodyClass: "ground-next cds-message-foldable cds-message-folded overflow-hidden",
 				showMore: ["Show more"],
 			},
 		);

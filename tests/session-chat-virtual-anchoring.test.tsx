@@ -39,7 +39,7 @@ const nativeScrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scro
 /** A long prompt paints at its full height until TruncatedContent's clamp lands in a follow-up render. */
 const LONG_PROMPT = "Fabricated long prompt";
 const LONG_PROMPT_FULL_HEIGHT = 1266;
-const LONG_PROMPT_CLAMPED_HEIGHT = 326;
+const LONG_PROMPT_CLAMPED_HEIGHT = 274;
 /**
  * Whether each mounted row draws the long prompt. Rows are keyed by entry, so a row element always draws the same
  * message, and its text is read once rather than on every scrollTop and getBoundingClientRect the virtualizer makes.
@@ -54,7 +54,7 @@ function rowHeight(row: HTMLElement): number
 		longPromptRows.set(row, longPrompt);
 	}
 	if (!longPrompt) return ROW_HEIGHT;
-	return row.querySelector(".max-h-\\[16rem\\]") ? LONG_PROMPT_CLAMPED_HEIGHT : LONG_PROMPT_FULL_HEIGHT;
+	return row.querySelector("[data-cds-folded]") ? LONG_PROMPT_CLAMPED_HEIGHT : LONG_PROMPT_FULL_HEIGHT;
 }
 
 interface Layout

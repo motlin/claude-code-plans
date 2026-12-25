@@ -7762,6 +7762,27 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 	--cds-text-wrap-style: balance;
 	text-wrap-style: balance;
 }
+/*
+ * Upstream's folded user message (truncated-content.tsx): the last 3rem fade out, unless the content has become
+ * shorter than the clamp, which pushes both stops past the end. Print shows the whole message.
+ */
+.cds-message-folded
+{
+	mask-image: linear-gradient(
+		to bottom,
+		black calc(100% - 3rem + max(0px, var(--user-message-clamp) - 100% - 2px) * 999),
+		transparent calc(100% + max(0px, var(--user-message-clamp) - 100% - 2px) * 999)
+	);
+}
+@media print
+{
+	.cds-message-folded
+	{
+		mask-image: none;
+		max-height: none !important;
+		overflow: visible !important;
+	}
+}
 /* Upstream's .cds-message-bubble: an outline so the user bubble stays visible when forced colors drop its fill. */
 @media (forced-colors: active)
 {
