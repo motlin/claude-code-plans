@@ -13,6 +13,7 @@ import {SideChat} from "../src/components/side-chat";
 import {preloadSideChatPanel} from "../src/components/side-chat-panel-module";
 import {ToastProvider} from "../src/components/toast";
 import {askSideChat, getSideChat, openSideChat, resetSideChatStore, setSideChatMode} from "../src/lib/side-chat-store";
+import {installWidthObservers} from "./helpers/width-observer";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -139,6 +140,12 @@ function menuOutline(menu: HTMLElement): (string | null)[]
 	);
 }
 
+/** The text of each question and answer row under `surface`. */
+function historyRows(surface: HTMLElement): string[]
+{
+	return [...surface.querySelectorAll("[data-entry-key]")].map((row) => row.textContent);
+}
+
 /** Where the Q/A history is visible: floating card, docked pane, or neither. */
 function snapshot()
 {
@@ -149,12 +156,7 @@ function snapshot()
 		mode: getSideChat(SESSION_ID).mode,
 		floating: floating !== null,
 		docked: docked !== null,
-		history:
-			surface === null
-				? []
-				: within(surface)
-						.queryAllByRole("listitem")
-						.map((item) => item.textContent),
+		history: surface === null ? [] : historyRows(surface),
 	};
 }
 
@@ -167,12 +169,16 @@ async function askOneQuestion()
 	await act(async () => askSideChat(SESSION_ID, "What does load() do?"));
 }
 
-const HISTORY = ["What does load() do?It loads the config.\nCopyBranch"];
+const HISTORY = [
+	"You said: What does load() do?What does load() do?",
+	"Claude responded: It loads the config.It loads the config.\nCopyBranch",
+];
 
 beforeEach(() =>
 {
 	resetSideChatStore();
 	vi.stubGlobal("localStorage", new FakeStorage());
+	installWidthObservers();
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
 		DOMRect.fromRect(
 			{
@@ -356,9 +362,7 @@ describe("SideChat variants", () =>
 			mode: getSideChat(SESSION_ID).mode,
 			floating: floatingCard() !== null,
 			docked: dockedPane() !== null,
-			history: within(popup.document.body)
-				.queryAllByRole("listitem")
-				.map((item) => item.textContent),
+			history: historyRows(popup.document.body),
 			openCalls: open.mock.calls.length,
 			marked: popup.document.body.querySelector('[data-side-session-pane=""]') !== null,
 		};

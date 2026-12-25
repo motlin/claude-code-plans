@@ -1,22 +1,18 @@
-import {useNavigate} from "@tanstack/react-router";
-import {ArrowUp, Check, Copy, ExternalLink, GitBranch, PanelRight, Square, Trash2, X} from "lucide-react";
+import {ArrowUp, ExternalLink, PanelRight, Square, Trash2, X} from "lucide-react";
 import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useRef} from "react";
 
 import {useBandEnter} from "../hooks/use-band-enter";
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {insertAtCaret} from "../hooks/use-type-to-focus";
-import {writeClipboardText} from "../lib/clipboard";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {isButtonish, isEditableTarget, isInModalLayer} from "../lib/shortcuts/match";
 import
 {
 	askSideChat,
-	branchSideChatEntry,
 	clearSideChat,
 	closeSideChat,
 	removeSideChatExcerpt,
 	renameSideChat,
-	type SideChatEntry,
 	type SideChatExcerpt,
 	setSideChatDraft,
 	setSideChatMode,
@@ -24,24 +20,18 @@ import
 	useSideChat,
 } from "../lib/side-chat-store";
 import {CARD_BODY_CLASS, CARD_CLASS, CARD_FILL_CLASS, TILE_CLASS, TILE_REMOVE_CLASS} from "./attachment-tile-classes";
-import {MarkdownArticle} from "./markdown-article";
 import {ExcerptQuote} from "./excerpt-quote";
-import {MessageExcerptTiles} from "./message-excerpt-tiles";
 import {NoticeBanner} from "./notice-banner";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
 import {SIDE_CHAT_LABEL, SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
-import {useToast} from "./toast-context";
+import {SideChatTurn} from "./side-chat-turn";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
-import {useTimedFlag} from "../hooks/use-timed-flag";
 
 const ICON_BUTTON_CLASS =
 	"flex size-6 shrink-0 items-center justify-center rounded-r5 text-t6 transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40";
-
-const ANSWER_ACTION_CLASS =
-	"flex items-center gap-1 rounded-r5 px-1.5 py-0.5 text-caption text-t6 transition-colors hover:bg-fill-ghost-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40";
 
 export type SideChatVariant = "floating" | "docked" | "popout";
 
@@ -119,7 +109,7 @@ export function SideChatPanel({
 	const {entries, excerpts, draft, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
-	const listRef = useRef<HTMLOListElement>(null);
+	const scrollerRef = useRef<HTMLDivElement>(null);
 	// The empty-state note fades in as upstream's epitaxy-band-enter when /clear brings it back.
 	const bandSlot = useBandEnter<HTMLDivElement>();
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
@@ -146,8 +136,8 @@ export function SideChatPanel({
 
 	useEffect(() =>
 	{
-		const list = listRef.current;
-		if (list !== null) list.scrollTop = list.scrollHeight;
+		const scroller = scrollerRef.current;
+		if (scroller !== null) scroller.scrollTop = scroller.scrollHeight;
 	}, [lastEntry?.answer, entries.length, shown]);
 
 	function send()
@@ -193,18 +183,18 @@ export function SideChatPanel({
 
 	const thread =
 		entries.length > 0 ? (
-			<ol
-				ref={listRef}
-				className={
-					variant === "docked"
-						? "flex-1 min-h-0 overflow-y-auto flex flex-col gap-[var(--chat-turn-gap)] px-lg pt-md pb-[24px]"
-						: "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3"
-				}
-			>
-				{entries.map((entry) => (
-					<SideChatItem key={entry.id} sessionId={sessionId} entry={entry} />
-				))}
-			</ol>
+			<div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+				<div
+					role="group"
+					aria-label="Chat messages"
+					tabIndex={-1}
+					className={`flex w-full flex-col gap-[var(--chat-turn-gap)] outline-none pt-md pb-6 ${variant === "docked" ? "px-6" : "px-3"}`}
+				>
+					{entries.map((entry) => (
+						<SideChatTurn key={entry.id} sessionId={sessionId} entry={entry} />
+					))}
+				</div>
+			</div>
 		) : variant === "docked" ? (
 			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-md pb-sm">
 				<div role="note" className="w-full band-enter mt-auto shrink-0">
@@ -430,128 +420,5 @@ function HeaderButton({
 				{children}
 			</button>
 		</Tooltip>
-	);
-}
-
-function pendingLabel(entry: SideChatEntry): string
-{
-	if (entry.stopping === true) return "Stopping…";
-	return entry.activity ?? "Thinking…";
-}
-
-function SideChatItem({sessionId, entry}: {sessionId: string; entry: SideChatEntry})
-{
-	const navigate = useNavigate();
-	const toast = useToast();
-	const [copied, showCopied] = useTimedFlag(1500);
-
-	async function copy()
-	{
-		if (await writeClipboardText(entry.answer))
-		{
-			showCopied();
-		}
-	}
-
-	async function branch()
-	{
-		try
-		{
-			const forkedId = await branchSideChatEntry(sessionId, entry.id);
-			if (forkedId === null)
-			{
-				toast(
-					{
-						kind: "error",
-						message: "Couldn’t branch to a new chat.",
-					},
-				);
-				return;
-			}
-			void navigate(
-				{
-					to: "/session/$id",
-					params:
-					{
-						id: forkedId,
-					},
-				},
-			);
-		}
-		catch (err)
-		{
-			toast(
-				{
-					kind: "error",
-					message: "Couldn’t branch to a new chat.",
-					description: err instanceof Error ? err.message : String(err),
-				},
-			);
-		}
-	}
-
-	return (
-		<li className="flex flex-col gap-1.5">
-			<MessageExcerptTiles
-				snippets={(entry.excerpts ?? []).map((text) => (
-				{
-					text,
-				}))}
-			/>
-			<div className="self-end max-w-[85%] rounded-r7 bg-user-msg-bg px-3 py-1.5 text-body whitespace-pre-wrap break-words text-user-msg-text">
-				{entry.question}
-			</div>
-			{entry.answer !== "" && (
-				<div className="min-w-0 text-body break-words text-primary">
-					<MarkdownArticle markdown={entry.answer} typographer />
-				</div>
-			)}
-			{entry.status === "pending" && (
-				<div className="flex items-center gap-2 text-caption text-t6">
-					<span
-						className="inline-block size-1.5 animate-pulse rounded-full bg-accent-100"
-						aria-hidden="true"
-					/>
-					{pendingLabel(entry)}
-				</div>
-			)}
-			{entry.status === "error" && entry.error !== undefined && (
-				<p role="alert" className="text-caption text-danger-000">
-					{entry.error}
-				</p>
-			)}
-			{entry.status === "done" && (
-				<div className="flex items-center gap-1">
-					{entry.branching === true ? (
-						<span className="px-1.5 text-caption text-t6">Forking session…</span>
-					) : (
-						<>
-							<button
-								type="button"
-								aria-label="Copy answer"
-								className={ANSWER_ACTION_CLASS}
-								onClick={() => void copy()}
-							>
-								{copied ? (
-									<Check className="size-3" aria-hidden="true" />
-								) : (
-									<Copy className="size-3" aria-hidden="true" />
-								)}
-								{copied ? "Copied" : "Copy"}
-							</button>
-							<button
-								type="button"
-								aria-label="Branch to new chat"
-								className={ANSWER_ACTION_CLASS}
-								onClick={() => void branch()}
-							>
-								<GitBranch className="size-3" aria-hidden="true" />
-								Branch
-							</button>
-						</>
-					)}
-				</div>
-			)}
-		</li>
 	);
 }

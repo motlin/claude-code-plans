@@ -133,7 +133,7 @@ import {useTurnStatusPanelLeaving} from "./use-turn-status-panel-leaving";
 import {MessageQuoteTiles} from "./message-excerpt-tiles";
 import {defined} from "../lib/defined";
 import {narrationProse} from "../lib/thinking-narration";
-import {assistantHeading, messageSearchText, messageText, userHeading} from "../lib/transcript-action-targets";
+import {messageSearchText, messageText} from "../lib/transcript-action-targets";
 import {rowUnderPrompt, type RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {WaitingPickupStatus, WaitingUserTurn} from "./waiting-user-turn";
 import {usePickupSettling} from "../lib/pickup-settling";
@@ -162,6 +162,7 @@ import
 } from "../lib/focus-view";
 import {FocusArrivals} from "./focus-arrivals";
 import {TranscriptModeContext} from "./transcript-mode-context";
+import {TurnHeading} from "./turn-heading";
 import {hmrPersist} from "../lib/hmr-persist";
 import {foldsIntoToolRun} from "../lib/hook-notice-copy";
 import type {MessageSessionLine, SessionLine, SessionContentBlock, ToolResultInfo} from "../lib/sessions";
@@ -1621,26 +1622,6 @@ const TURN_GAP_CLASS =
 
 /** Upstream's 20px row margin between consecutive user rows, such as prompts queued mid-turn. */
 const USER_ROW_GAP_CLASS = "pb-[var(--chat-user-row-gap)] empty:pb-0";
-
-/**
- * Upstream claude.ai/code opens every turn wrapper with a visually hidden
- * heading quoting the turn ("You said: ..." / "Claude responded: ..."), giving
- * screen readers a heading list to navigate the transcript turn by turn. It is
- * hidden from sight and from text selection, so copying a turn never picks it up.
- * Code's config sets `turnHeadingLevel: 3`; the marker keeps it out of in-app Find and
- * the roving announcement. Both speakers share one shape: upstream puts `data-transcript-words`
- * on the roving region, never the heading.
- */
-function TurnHeading({speaker, text}: {speaker: "user" | "assistant"; text: string})
-{
-	const heading = speaker === "user" ? userHeading(text) : assistantHeading(text);
-	if (heading === null) return null;
-	return (
-		<h3 data-find-omitted="" className="sr-only select-none">
-			{heading}
-		</h3>
-	);
-}
 
 /**
  * The row wrapper every user-side entry shares, heading included, so a new

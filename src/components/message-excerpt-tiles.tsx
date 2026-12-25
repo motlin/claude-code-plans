@@ -1,6 +1,7 @@
 import type {AttachSnippet} from "../lib/attach-markers";
 import type {DiffAnnotation} from "../lib/diff-annotation-markers";
 import {diffCommentWhere} from "../lib/diff-comments";
+import {excerptName} from "../lib/excerpt-name";
 import {cleanPromptParts, type SentFile} from "../lib/prompt-parts";
 import {CARD_CLASS, CARD_FILL_CLASS, SENT_CARD_BODY_CLASS} from "./attachment-tile-classes";
 import {ExcerptQuote, HintBadge} from "./excerpt-quote";
@@ -24,15 +25,6 @@ const NO_FILES: readonly SentFile[] = [];
  */
 const PENDING_PULSE_CLASS =
 	"animate-pulse motion-reduce:animate-none motion-reduce:opacity-60 motion-reduce:contrast-more:opacity-80";
-
-const NAME_MAX_CHARS = 60;
-
-/** Upstream `Oi`: an unlabelled excerpt's accessible name, its first non-empty line capped at 60 chars. */
-function excerptName(text: string): string
-{
-	const line = (text.split("\n").find((each) => each.trim() !== "") ?? text).trim();
-	return line.length > NAME_MAX_CHARS ? `${line.slice(0, NAME_MAX_CHARS - 1)}…` : line;
-}
 
 /** Upstream's MessageAttachments.Quote as a sent tile: an sr-only name over the quote and its badge. */
 function QuoteTile({name, text, badge, hint}: {name: string; text: string; badge: string; hint: string | undefined})
@@ -135,6 +127,3 @@ export function PendingPromptBody({prompt, pending}: {prompt: string; pending: b
 		</>
 	);
 }
-
-/** The excerpt-only row, for callers that carry no diff comments. */
-export const MessageExcerptTiles = MessageQuoteTiles;

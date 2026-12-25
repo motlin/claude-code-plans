@@ -233,6 +233,7 @@ const ALLOWLIST: Record<string, string> =
 	"epitaxy-approval-read-hint": HOOK,
 	"epitaxy-chat-panel": "upstream's chat panel class, which the session outline's gutter variants select on",
 	"epitaxy-side-chat": HOOK,
+	"epitaxy-user-turn": HOOK,
 	"epitaxy-code-card": HOOK,
 	"epitaxy-diff": HOOK,
 	"epitaxy-panel-subheader": HOOK,

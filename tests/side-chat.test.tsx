@@ -31,6 +31,7 @@ import
 	setSideChatMode,
 } from "../src/lib/side-chat-store";
 import {openTooltip} from "./helpers/tooltip-hover";
+import {installWidthObservers} from "./helpers/width-observer";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -132,12 +133,14 @@ beforeEach(() =>
 {
 	resetSideChatStore();
 	navigate.mockReset();
+	installWidthObservers();
 });
 
 afterEach(() =>
 {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 describe("parseBtwCommand", () =>
@@ -870,10 +873,11 @@ describe("SideChat", () =>
 
 describe("openSideChatWithContext", () =>
 {
-	it("opens the side chat with an Excerpt tile, focuses the input, and quotes the excerpt ahead of the next question", async () =>
+	it("opens the side chat with an Excerpt tile, focuses the input, and draws the sent question as one folding bubble led by the quote", async () =>
 	{
 		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(ndjsonResponse([textDelta("Crabs.")])));
 		vi.stubGlobal("fetch", fetchMock);
+		vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
 		renderSideChat();
 
 		act(() =>
@@ -916,7 +920,7 @@ describe("openSideChatWithContext", () =>
 			{
 				target:
 				{
-					value: "What are these?",
+					value: "What does `molt()` do?",
 				},
 			},
 		);
@@ -928,13 +932,35 @@ describe("openSideChatWithContext", () =>
 		);
 		await screen.findByText("Crabs.");
 
+		const thread = within(aside()).getByRole(
+			"group",
+			{
+				name: "Chat messages",
+			},
+		);
 		expect(
 			{
 				body: JSON.parse(fetchMock.mock.calls[0]![1]!.body as string) as unknown,
 				pendingExcerpts: getSideChat(SESSION_ID).excerpts,
-				sentTiles: [...aside().querySelectorAll('[data-cds="MessageAttachmentsQuote"] blockquote')].map(
-					(tile) => tile.textContent,
+				headings: [...thread.querySelectorAll("h3")].map((heading) => heading.textContent),
+				bubbles: [...thread.querySelectorAll('[data-cds="UserMessage"]')].map((message) => (
+				{
+					excerptLabels: [...message.querySelectorAll('[data-cds="MessageAttachmentsQuote"] > .sr-only')].map(
+						(label) => label.textContent,
+					),
+					quotes: [...message.querySelectorAll(".user-message-bubble blockquote")].map(
+						(quote) => quote.textContent,
+					),
+					code: [...message.querySelectorAll(".user-message-bubble code")].map((code) => code.textContent),
+					buttons: [...message.querySelectorAll(".user-message-bubble > button")].map(
+						(button) => button.textContent,
+					),
+				})),
+				answers: [...thread.querySelectorAll('[data-cds="AssistantMessage"] article')].map((answer) =>
+					answer.textContent.trim(),
 				),
+				listItems: within(aside()).queryAllByRole("listitem").length,
+				tiles: aside().querySelectorAll('[data-cds="MessageAttachments"], [data-cds="Badge"]').length,
 			},
 		).toStrictEqual(
 			{
@@ -942,10 +968,21 @@ describe("openSideChatWithContext", () =>
 				{
 					sessionId: SESSION_ID,
 					messages: [],
-					question: "<!-- attach -->\n> Hermit crabs\n> live in shells\n\nWhat are these?",
+					question: "<!-- attach -->\n> Hermit crabs\n> live in shells\n\nWhat does `molt()` do?",
 				},
 				pendingExcerpts: [],
-				sentTiles: ["Hermit crabs live in shells"],
+				headings: ["You said: What does `molt()` do?", "Claude responded: Crabs."],
+				bubbles: [
+					{
+						excerptLabels: ["Excerpt, Hermit crabs"],
+						quotes: ["Hermit crabs\nlive in shells"],
+						code: ["molt()"],
+						buttons: ["Show more"],
+					},
+				],
+				answers: ["Crabs."],
+				listItems: 0,
+				tiles: 0,
 			},
 		);
 	});
