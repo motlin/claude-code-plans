@@ -529,6 +529,10 @@ describe("mergeClassNames", () =>
 				empty: mergeClassNames("a b", undefined),
 				layout: mergeClassNames("inline-flex w-fit items-center", "flex min-h-control w-full"),
 				gap: mergeClassNames("gap-1.5 items-center", "gap-x-2 gap-1.5"),
+				height: mergeClassNames(
+					"h-[var(--panel-height)] duration-200 data-[starting-style]:h-0",
+					"min-h-0 h-auto duration-0 data-[starting-style]:h-auto",
+				),
 			},
 		).toStrictEqual(
 			{
@@ -542,6 +546,7 @@ describe("mergeClassNames", () =>
 				empty: "a b",
 				layout: "items-center flex min-h-control w-full",
 				gap: "items-center gap-x-2 gap-1.5",
+				height: "min-h-0 h-auto duration-0 data-[starting-style]:h-auto",
 			},
 		);
 	});

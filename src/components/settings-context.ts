@@ -145,6 +145,8 @@ export interface Settings
 	diffHideWhitespace: boolean;
 	/** The Changes pane's file list width in pixels, clamped to 160–640 where it is used. */
 	diffTreeWidth: number;
+	/** Whether the Commits list under the Changes pane's file list is folded to its header. */
+	diffCommitsCollapsed: boolean;
 	/** The Files tree and Changes file list side; "auto" puts them on the right in a row-end tile. */
 	fileColumnPosition: FileColumnPosition;
 
@@ -229,6 +231,7 @@ export const DEFAULTS: Settings =
 	diffWordDiff: true,
 	diffHideWhitespace: false,
 	diffTreeWidth: 240,
+	diffCommitsCollapsed: false,
 	fileColumnPosition: "auto",
 
 	filesHideIgnored: false,
@@ -290,6 +293,7 @@ export const STORAGE_KEYS: Record<keyof Settings, string> =
 	diffWordDiff: "ccp-diff-word-diff",
 	diffHideWhitespace: "ccp-diff-hide-whitespace",
 	diffTreeWidth: "ccp-diff-tree-width",
+	diffCommitsCollapsed: "ccp-diff-commits-collapsed",
 	fileColumnPosition: "ccp-file-column-position",
 	filesHideIgnored: "ccp-files-hide-ignored",
 	filesPreviewTabs: "ccp-files-preview-tabs",
@@ -507,6 +511,7 @@ const STORED_VALUE_READERS: {[K in keyof Settings]: StoredValueReader<Settings[K
 	diffWordDiff: readBoolean,
 	diffHideWhitespace: readBoolean,
 	diffTreeWidth: readNumber,
+	diffCommitsCollapsed: readBoolean,
 	fileColumnPosition: readSchema(FileColumnPositionSchema),
 	filesHideIgnored: readBoolean,
 	filesPreviewTabs: readBoolean,

@@ -600,7 +600,7 @@ describe("ChangedFilesSidebar", () =>
 		);
 	});
 
-	it("lists All changes and each commit, selecting and copying commits", () =>
+	it("lists All changes and each commit, selecting and copying commits, under a header that folds the list and stays folded", () =>
 	{
 		const props = renderSidebar();
 		const toolbar = screen.getByRole(
@@ -658,6 +658,94 @@ describe("ChangedFilesSidebar", () =>
 				selected: [["07bc05d1111111111111111111111111111111111"], [null]],
 				copied: [["07bc05d1111111111111111111111111111111111"]],
 				time: "2026-09-14T20:29:26.000Z",
+			},
+		);
+
+		function commitsHeader()
+		{
+			const header = screen.getByRole(
+				"button",
+				{
+					name: /^Commits/,
+				},
+			);
+			return {
+				content: [...header.querySelectorAll("span")].map((span) => span.textContent),
+				expanded: header.getAttribute("aria-expanded"),
+				focused: document.activeElement === header,
+				toolbars: screen.queryAllByRole(
+					"toolbar",
+					{
+						name: "Commits",
+					},
+				).length,
+				stored: storage.getItem(settingStorageKey("diffCommitsCollapsed")),
+			};
+		}
+
+		const open = commitsHeader();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: /^Commits/,
+				},
+			),
+		);
+		const folded = commitsHeader();
+		props.unmount();
+		renderSidebar();
+		const remounted = commitsHeader();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: /^Commits/,
+				},
+			),
+		);
+
+		expect(
+			{
+				open,
+				folded,
+				remounted,
+				reopened: commitsHeader(),
+			},
+		).toEqual(
+			{
+				open:
+				{
+					content: ["Commits", "1"],
+					expanded: "true",
+					focused: false,
+					toolbars: 1,
+					stored: null,
+				},
+				folded:
+				{
+					content: ["Commits", "1"],
+					expanded: "false",
+					focused: true,
+					toolbars: 0,
+					stored: "true",
+				},
+				remounted:
+				{
+					content: ["Commits", "1"],
+					expanded: "false",
+					focused: false,
+					toolbars: 0,
+					stored: "true",
+				},
+				reopened:
+				{
+					content: ["Commits", "1"],
+					expanded: "true",
+					focused: false,
+					toolbars: 1,
+					stored: "false",
+				},
 			},
 		);
 	});

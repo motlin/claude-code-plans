@@ -1,5 +1,5 @@
 import {ChevronRight, Copy} from "lucide-react";
-import {type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, useState} from "react";
+import {type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, useRef, useState} from "react";
 
 import {clampFileColumnWidth, useFileColumnResize} from "../../hooks/use-file-column-resize";
 import {formatRelativeTimeFromIso} from "../../lib/relative-time";
@@ -7,6 +7,8 @@ import {changedFileKindLabels} from "../../lib/schema-choices";
 import {useFileColumnOnRight} from "../files/file-column-side";
 import {FileTypeIcon} from "../file-type-icon";
 import {FILE_TYPE_ICON_SIZE_PX} from "../file-type-icon-size";
+import * as Collapsible from "../ui/collapsible";
+import {COLLAPSIBLE_CARET_CLASS} from "../ui/collapsible-classes";
 import {Icon} from "../ui/icon";
 import {Pulse} from "../ui/pulse";
 import {useTreeFileMark} from "./diff-marks-context";
@@ -319,6 +321,10 @@ export interface ChangedFileCommit
 	date: string;
 }
 
+/** Upstream's Commits panel: it scrolls, and folds without the Collapsible panel's height animation. */
+const COMMITS_PANEL_CLASS =
+	"min-h-0 overflow-y-auto h-auto transition-none duration-0 data-[starting-style]:h-auto data-[starting-style]:overflow-y-auto data-[ending-style]:h-auto data-[ending-style]:overflow-y-auto data-[animating]:overflow-y-auto";
+
 function CommitList({
 	commits,
 	selectedCommitSha,
@@ -331,74 +337,121 @@ function CommitList({
 	onCopyCommitSha: (sha: string) => void;
 })
 {
+	const {settings, setSetting} = useSettings();
+	const triggerRef = useRef<HTMLButtonElement>(null);
 	const rowClass =
 		"w-full cursor-pointer rounded-r5 px-1 py-[6px] text-left text-body text-primary outline-none hover:bg-fill-ghost-hover focus-visible:bg-fill-ghost-hover aria-pressed:bg-fill-control";
 	return (
-		<div className="max-h-[40%] shrink-0 overflow-y-auto border-t border-border px-1">
-			<div
-				role="toolbar"
-				aria-orientation="vertical"
-				aria-label="Commits"
-				tabIndex={0}
-				onKeyDown={(event) =>
+		<div className="flex max-h-[40%] shrink-0 flex-col border-t border-border">
+			<Collapsible.Root
+				open={!settings.diffCommitsCollapsed}
+				onOpenChange={(open) =>
 				{
-					moveRowFocus(event, "[data-commit-row]");
-				}}
-				className="flex flex-col gap-[2px] py-2 outline-none"
-			>
-				<button
-					type="button"
-					data-commit-row
-					tabIndex={-1}
-					aria-pressed={selectedCommitSha === null}
-					onClick={() =>
+					if (!open)
 					{
-						onSelectCommit(null);
-					}}
-					className={rowClass}
-				>
-					All changes
-				</button>
-				{commits.map((commit) => (
-					<div key={commit.sha} className="group relative">
-						<button
-							type="button"
-							data-commit-row="commit"
-							tabIndex={-1}
-							aria-pressed={selectedCommitSha === commit.sha}
-							title={commit.subject}
-							onClick={() =>
+						triggerRef.current?.focus(
 							{
-								onSelectCommit(commit.sha);
+								preventScroll: true,
+							},
+						);
+					}
+					setSetting("diffCommitsCollapsed", !open);
+				}}
+				className="flex min-h-0 flex-col"
+			>
+				<div className="shrink-0 px-xs py-1.25">
+					<div className="rounded hover:bg-fill-ghost-hover">
+						<Collapsible.Trigger
+							ref={triggerRef}
+							hideCaret
+							style={
+							{
+								paddingInlineStart: 8,
+								paddingInlineEnd: 8,
 							}}
-							className={`flex flex-col items-start gap-[2px] pr-7 ${rowClass}`}
+							className="flex items-center gap-1 h-control text-body text-start w-full select-none focus-visible:outline-hidden hide-focus-ring text-secondary-control"
 						>
-							<span className="block w-full min-w-0 truncate">{commit.subject}</span>
-							<span className="flex w-full min-w-0 items-center gap-1 text-footnote text-ink-muted">
-								<span className="shrink-0 font-mono">{commit.shortSha}</span>
-								<span aria-hidden="true">·</span>
-								<span className="min-w-0 truncate">{commit.author}</span>
-								<span aria-hidden="true">·</span>
-								<time dateTime={commit.date} className="shrink-0">
-									{formatRelativeTimeFromIso(commit.date)}
-								</time>
+							<Icon
+								name="CaretDownSmall"
+								size="sm"
+								className={`${COLLAPSIBLE_CARET_CLASS} text-muted-as-secondary`}
+							/>
+							<span className="min-w-0 flex-1 truncate">Commits</span>
+							<span className="shrink-0 text-footnote tabular-nums text-muted">
+								{commits.length.toLocaleString()}
 							</span>
-						</button>
-						<button
-							type="button"
-							aria-label="Copy commit SHA"
-							title="Copy commit SHA"
-							onClick={() =>
-							{
-								onCopyCommitSha(commit.sha);
-							}}
-							className="absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-r5 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100 hover:bg-fill-ghost-hover hover:text-primary focus-visible:opacity-100"
-						>
-							<Copy aria-hidden="true" className="size-3" />
-						</button>
+						</Collapsible.Trigger>
 					</div>
-				))}
-			</div>
+				</div>
+				<Collapsible.Panel className={COMMITS_PANEL_CLASS}>
+					<div className="px-xs">
+						<div
+							role="toolbar"
+							aria-orientation="vertical"
+							aria-label="Commits"
+							tabIndex={0}
+							onKeyDown={(event) =>
+							{
+								moveRowFocus(event, "[data-commit-row]");
+							}}
+							className="flex flex-col gap-[2px] py-2 outline-none"
+						>
+							<button
+								type="button"
+								data-commit-row
+								tabIndex={-1}
+								aria-pressed={selectedCommitSha === null}
+								onClick={() =>
+								{
+									onSelectCommit(null);
+								}}
+								className={rowClass}
+							>
+								All changes
+							</button>
+							{commits.map((commit) => (
+								<div key={commit.sha} className="group relative">
+									<button
+										type="button"
+										data-commit-row="commit"
+										tabIndex={-1}
+										aria-pressed={selectedCommitSha === commit.sha}
+										title={commit.subject}
+										onClick={() =>
+										{
+											onSelectCommit(commit.sha);
+										}}
+										className={`flex flex-col items-start gap-[2px] pr-7 ${rowClass}`}
+									>
+										<span className="block w-full min-w-0 truncate">{commit.subject}</span>
+										<span className="flex w-full min-w-0 items-center gap-1 text-footnote text-ink-muted">
+											<span className="shrink-0 font-mono">{commit.shortSha}</span>
+											<span aria-hidden="true">·</span>
+											<span className="min-w-0 truncate">{commit.author}</span>
+											<span aria-hidden="true">·</span>
+											<time dateTime={commit.date} className="shrink-0">
+												{formatRelativeTimeFromIso(commit.date)}
+											</time>
+										</span>
+									</button>
+									<button
+										type="button"
+										aria-label="Copy commit SHA"
+										title="Copy commit SHA"
+										onClick={() =>
+										{
+											onCopyCommitSha(commit.sha);
+										}}
+										className="absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-r5 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100 hover:bg-fill-ghost-hover hover:text-primary focus-visible:opacity-100"
+									>
+										<Copy aria-hidden="true" className="size-3" />
+									</button>
+								</div>
+							))}
+						</div>
+					</div>
+				</Collapsible.Panel>
+			</Collapsible.Root>
 		</div>
 	);
 }
