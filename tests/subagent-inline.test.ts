@@ -93,38 +93,71 @@ describe("buildSubagentLookup + resolveSubagentInfo (inline)", () =>
 		expect(call.subagentInfo?.status).toBe("done");
 	});
 
-	it("carries the model the resolved agent ran on onto the inline decoration", () =>
+	it("carries the model and tool activity of the resolved agent onto the inline decoration", () =>
 	{
-		const lookup = buildSubagentLookup([
-			makeAgent(
+		function inlineInfo(activity: Partial<Subagent>)
+		{
+			return buildClientToolCall(
+				agentBlock(
+					"tu-1",
+					{
+						subagent_type: "Explore",
+						description: "Find the thing",
+					},
+				),
+				"src-uuid",
+				resultMap(
+					{
+						"tu-1": "agentId: abc123\nDone.",
+					},
+				),
+				undefined,
+				buildSubagentLookup([
+					makeAgent(
+						{
+							id: "agent-abc123",
+							agentType: "Explore",
+							description: "Find the thing",
+							model: "claude-haiku-4-5-20251001",
+							...activity,
+						},
+					),
+				]),
+			).subagentInfo;
+		}
+
+		const withoutActivity =
+		{
+			agentId: "agent-abc123",
+			agentType: "Explore",
+			slug: null,
+			description: "Find the thing",
+			model: "claude-haiku-4-5-20251001",
+			startedAt: null,
+			finishedAt: null,
+			status: "running",
+		};
+		expect([
+			inlineInfo(
 				{
-					id: "agent-abc123",
-					agentType: "Explore",
-					description: "Find the thing",
-					model: "claude-haiku-4-5-20251001",
+					toolCallCount: 3,
+					latestToolName: "Read",
 				},
 			),
+			inlineInfo(
+				{
+					toolCallCount: 0,
+					latestToolName: null,
+				},
+			),
+		]).toStrictEqual([
+			{
+				...withoutActivity,
+				toolCallCount: 3,
+				latestToolName: "Read",
+			},
+			withoutActivity,
 		]);
-
-		const call = buildClientToolCall(
-			agentBlock(
-				"tu-1",
-				{
-					subagent_type: "Explore",
-					description: "Find the thing",
-				},
-			),
-			"src-uuid",
-			resultMap(
-				{
-					"tu-1": "agentId: abc123\nDone.",
-				},
-			),
-			undefined,
-			lookup,
-		);
-
-		expect(call.subagentInfo?.model).toStrictEqual("claude-haiku-4-5-20251001");
 	});
 
 	it("falls back to (agentType, description) when the result has no agentId", () =>

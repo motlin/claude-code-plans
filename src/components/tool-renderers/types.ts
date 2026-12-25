@@ -35,6 +35,10 @@ export interface SubagentInlineInfo
 	parallelGroupSize?: number | undefined;
 	/** The slow foreground commands the agent ran, which upstream tracks as tasks; see `SLOW_COMMAND_MS`. */
 	slowCommands?: readonly SlowCommand[] | undefined;
+	/** How many tool calls the agent has made; absent before its first. */
+	toolCallCount?: number | undefined;
+	/** The name of the agent's newest tool call; absent before its first. */
+	latestToolName?: string | undefined;
 }
 
 /**
@@ -173,6 +177,11 @@ export function buildSubagentLookup(agents: Subagent[]): SubagentLookup
 			status: statusForAgent(node.agent),
 		};
 		if (node.agent.slowCommands !== undefined) entry.slowCommands = node.agent.slowCommands;
+		if (node.agent.toolCallCount && node.agent.latestToolName)
+		{
+			entry.toolCallCount = node.agent.toolCallCount;
+			entry.latestToolName = node.agent.latestToolName;
+		}
 		if (parallelKey !== undefined) entry.parallelGroupKey = parallelKey;
 		if (parallelSize !== undefined) entry.parallelGroupSize = parallelSize;
 		byBareId.set(bareId, entry);
