@@ -17,7 +17,8 @@ import {type SessionMcpStatus, sessionMcpStatusQueryOptions} from "../src/lib/ap
 import {toConnectorSlug} from "../src/lib/customize/mcp-tool-permissions";
 import type {ComposerState} from "../src/lib/composer-state";
 import type {LiveLaunchControls} from "../src/hooks/use-live-launch-options";
-import type {LaunchOptions, ModeBadgeSettings} from "../src/lib/launch-options";
+import type {BypassUnavailable, LaunchOptions, ModeBadgeSettings} from "../src/lib/launch-options";
+import {settingsHash} from "../src/lib/settings-hash";
 
 const navigate = vi.hoisted(() => vi.fn<ReturnType<typeof useNavigate>>());
 vi.mock("@tanstack/react-router", async (importOriginal) => (
@@ -57,6 +58,7 @@ function renderComposer(
 	extra:
 	{
 		bypassPermissionsAllowed?: boolean;
+		bypassUnavailable?: BypassUnavailable;
 		live?: LiveLaunchControls;
 		chin?: ComposerState;
 		modeBadges?: ModeBadgeSettings;
@@ -201,6 +203,43 @@ function modeRows(menu: HTMLElement)
 		),
 	};
 }
+
+/** Every row and separator in order, as `[role, text, aria-disabled]`; the text ends in the row's digit, if it has one. */
+function menuEntries(menu: HTMLElement)
+{
+	return [...menu.querySelectorAll("[role=menuitemradio], [role=separator], [role=menuitem]")].map((item) => [
+		item.getAttribute("role"),
+		item.textContent,
+		item.getAttribute("aria-disabled"),
+	]);
+}
+
+/** The local-session Mode rows as `menuEntries` lists them. */
+function offeredModeEntries(numbered: boolean)
+{
+	return [
+		"Auto RecommendedRuns what it judges lower-risk, blocks the rest, rarely asks",
+		"ManualAsks before edits and most commands",
+		"Accept editsEdits and deletes project files without asking",
+		"PlanExplores and presents a plan before editing",
+	].map((text, index) => ["menuitemradio", numbered ? `${text}${index + 1}` : text, null]);
+}
+
+const ALLOW_BYPASS_ENTRIES = [
+	["separator", "", null],
+	["menuitem", "Allow bypass permissions in Settings", null],
+];
+const BLOCKED_BYPASS_ENTRY = ["menuitemradio", "Bypass permissionsDisabled by your organization", "true"];
+
+const OPEN_BYPASS_SETTING =
+{
+	to: ".",
+	search: true,
+	params: true,
+	hash: settingsHash("claude-code", "allow-bypass-permissions-mode"),
+	resetScroll: false,
+	hashScrollIntoView: false,
+};
 
 /** Upstream's two-line row bottom pad: (h-control − body size − footnote leading + footnote size) / 2. */
 const TWO_LINE_PB =
@@ -532,7 +571,43 @@ describe("Composer mode menu", () =>
 	{
 		renderComposer();
 		openModeMenu();
-		const withoutBypass = radioRows(await screen.findByRole("menu")).map((row) => row.label);
+		const withoutReason = menuEntries(await screen.findByRole("menu"));
+		cleanup();
+
+		renderComposer(
+			{
+				bypassUnavailable: "organization",
+			},
+		);
+		openModeMenu();
+		const organization = menuEntries(await screen.findByRole("menu"));
+		cleanup();
+
+		navigate.mockClear();
+		const onSend = renderComposer(
+			{
+				bypassUnavailable: "settings",
+			},
+		);
+		openModeMenu();
+		const settingsMenu = await screen.findByRole("menu");
+		const settings = menuEntries(settingsMenu);
+		fireEvent.click(
+			within(settingsMenu).getByRole(
+				"menuitem",
+				{
+					name: "Allow bypass permissions in Settings",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		const navigations = navigate.mock.calls;
+		const chip = modeChipParts()?.text;
+		sendPrompt("Continue Alice's test");
+		const sent = onSend.mock.calls;
 		cleanup();
 
 		renderComposer(
@@ -550,12 +625,22 @@ describe("Composer mode menu", () =>
 
 		expect(
 			{
-				withoutBypass,
+				withoutReason,
+				organization,
+				settings,
+				navigations,
+				chip,
+				sent,
 				variant: bypass.getAttribute("data-variant"),
 			},
 		).toStrictEqual(
 			{
-				withoutBypass: ["Auto", "Manual", "Accept edits", "Plan"],
+				withoutReason: offeredModeEntries(true),
+				organization: [...offeredModeEntries(true), BLOCKED_BYPASS_ENTRY],
+				settings: [...offeredModeEntries(true), ...ALLOW_BYPASS_ENTRIES],
+				navigations: [[OPEN_BYPASS_SETTING]],
+				chip: "Manual",
+				sent: [["Continue Alice's test", {}]],
 				variant: "warning",
 			},
 		);
@@ -5449,11 +5534,17 @@ describe("Composer + menu Connectors submenu", () =>
 	{
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
-		async function openPermissionMode(chin: ComposerState)
+		async function openPermissionMode(chin: ComposerState, bypassUnavailable?: BypassUnavailable)
 		{
 			render(
 				<QueryClientProvider client={queryClient}>
-					<Composer variant="session" draftKey="session-alice" onSend={vi.fn<OnSend>()} chin={chin} />
+					<Composer
+						variant="session"
+						draftKey="session-alice"
+						onSend={vi.fn<OnSend>()}
+						chin={chin}
+						bypassUnavailable={bypassUnavailable}
+					/>
 				</QueryClientProvider>,
 			);
 			fireEvent.click(
@@ -5488,13 +5579,11 @@ describe("Composer + menu Connectors submenu", () =>
 					title: row.querySelector("[data-menu-sub-label]")?.textContent,
 					popup: row.getAttribute("aria-haspopup"),
 					hint: row.querySelector("[data-menu-value]")?.textContent,
-					rows: within(submenu)
+					rows: menuEntries(submenu),
+					checked: within(submenu)
 						.getAllByRole("menuitemradio")
-						.map((item) => [
-							item.getAttribute("role"),
-							item.querySelector("[data-menu-item-label]")?.textContent,
-							item.getAttribute("aria-checked"),
-						]),
+						.filter((item) => item.getAttribute("aria-checked") === "true")
+						.map((item) => item.querySelector("[data-menu-item-label]")?.textContent),
 					headers: submenu.querySelectorAll("[data-menu-label]").length,
 					digits: submenu.querySelectorAll("[data-accelerator]").length,
 				},
@@ -5531,16 +5620,31 @@ describe("Composer + menu Connectors submenu", () =>
 			},
 		);
 
-		const facts = (hint: string, checked: string | null) => (
+		cleanup();
+		const organization = await openPermissionMode(CHIN, "organization");
+		cleanup();
+		navigate.mockClear();
+		const settings = await openPermissionMode(CHIN, "settings");
+		fireEvent.click(
+			within(settings.submenu).getByRole(
+				"menuitem",
+				{
+					name: "Allow bypass permissions in Settings",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryAllByRole("menu")).toStrictEqual([]);
+		});
+
+		const facts = (hint: string, checked: string[], extraRows: Array<Array<string | null>> = []) => (
 		{
 			title: "Permission mode",
 			popup: "menu",
 			hint,
-			rows: ["Auto", "Manual", "Accept edits", "Plan"].map((label) => [
-				"menuitemradio",
-				label,
-				String(label === checked),
-			]),
+			rows: [...offeredModeEntries(false), ...extraRows],
+			checked,
 			headers: 0,
 			digits: 0,
 		});
@@ -5549,16 +5653,24 @@ describe("Composer + menu Connectors submenu", () =>
 				manual: manual.facts,
 				picked,
 				bypassNotAllowed: bypass.facts,
+				organization: organization.facts,
+				settings: settings.facts,
+				navigations: navigate.mock.calls,
+				chipAfterSettings: modeChipParts()?.text,
 			},
 		).toStrictEqual(
 			{
-				manual: facts("Manual", "Manual"),
+				manual: facts("Manual", ["Manual"]),
 				picked:
 				{
 					chip: "Plan",
 					focused: "Prompt",
 				},
-				bypassNotAllowed: facts("Bypass permissions", null),
+				bypassNotAllowed: facts("Bypass permissions", []),
+				organization: facts("Manual", ["Manual"], [BLOCKED_BYPASS_ENTRY]),
+				settings: facts("Manual", ["Manual"], ALLOW_BYPASS_ENTRIES),
+				navigations: [[OPEN_BYPASS_SETTING]],
+				chipAfterSettings: "Manual",
 			},
 		);
 	});

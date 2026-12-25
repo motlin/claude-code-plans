@@ -5,6 +5,7 @@ import {useShortcutKeys} from "../hooks/use-shortcut";
 
 import
 {
+	type BypassUnavailable,
 	type EffortLevel,
 	type EffortOption,
 	EffortLevelSchema,
@@ -23,7 +24,7 @@ import
 	primaryModelMenuValue,
 } from "../lib/launch-options";
 import {formatModelName} from "../lib/model-name";
-import {effortLevelShortLabels} from "../lib/schema-choices";
+import {effortLevelShortLabels, launchPermissionModeLabels} from "../lib/schema-choices";
 import type {FastModeBlocked} from "../lib/session-fast-mode";
 import
 {
@@ -52,6 +53,7 @@ import
 	MenuSubTrigger,
 	MenuTrigger,
 } from "./ui/menu";
+import {useOpenSettings} from "./settings/open-settings";
 import {Tooltip} from "./ui/tooltip";
 import {usePermissionModeGuard} from "./use-permission-mode-guard";
 
@@ -85,6 +87,8 @@ interface ModeMenuRowsProps
 	badges?: ModeBadgeSettings | undefined;
 	/** Why the picked model can't run Auto (`autoModeLockNote`): its row moves last, disabled, with this tooltip. */
 	autoLockNote?: string | null | undefined;
+	/** Why Bypass permissions isn't offered (`bypassUnavailable`): the last row says so. Null while that loads. */
+	bypassUnavailable?: BypassUnavailable | null | undefined;
 }
 
 export function ModeMenu({
@@ -95,6 +99,7 @@ export function ModeMenu({
 	bypassPermissionsAllowed,
 	badges,
 	autoLockNote,
+	bypassUnavailable,
 	workspace,
 	onSelect,
 	surface,
@@ -160,6 +165,7 @@ export function ModeMenu({
 							bypassPermissionsAllowed={bypassPermissionsAllowed}
 							badges={badges}
 							autoLockNote={autoLockNote}
+							bypassUnavailable={bypassUnavailable}
 						/>
 					</MenuRadioGroup>
 				</MenuContent>
@@ -179,13 +185,14 @@ export function ModeMenuRows({
 	bypassPermissionsAllowed,
 	badges,
 	autoLockNote = null,
+	bypassUnavailable = null,
 }: ModeMenuRowsProps &
 {
 	/** Give each enabled row its digit keycap. */
 	numbered: boolean;
 })
 {
-	return modeMenuItems(
+	const rows = modeMenuItems(
 		bypassPermissionsAllowed,
 		{
 			...badges,
@@ -215,6 +222,36 @@ export function ModeMenuRows({
 			<ModeRowLabel item={item} />
 		</MenuRadioItem>
 	));
+	return (
+		<>
+			{rows}
+			{bypassUnavailable === "organization" && (
+				<MenuRadioItem value="bypassPermissions" disabled description="Disabled by your organization">
+					<span data-menu-item-label="">{launchPermissionModeLabels.bypassPermissions}</span>
+				</MenuRadioItem>
+			)}
+			{bypassUnavailable === "settings" && <AllowBypassRow />}
+		</>
+	);
+}
+
+/** Upstream's row for a Bypass permissions that Settings hasn't turned on: it opens that setting and picks no mode. */
+function AllowBypassRow()
+{
+	const openSettings = useOpenSettings();
+	return (
+		<>
+			<MenuSeparator />
+			<MenuItem
+				onSelect={() =>
+				{
+					openSettings("claude-code", "allow-bypass-permissions-mode");
+				}}
+			>
+				<span className="hyphens-auto break-words whitespace-normal">Allow bypass permissions in Settings</span>
+			</MenuItem>
+		</>
+	);
 }
 
 /** Upstream's neutral xxs cds Badge (`cr`): 16px tall, 10px/13px, 4px inline padding and radius. */

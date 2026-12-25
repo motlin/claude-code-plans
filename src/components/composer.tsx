@@ -124,6 +124,7 @@ import
 	MORE_MODELS,
 	modelLabel,
 	PRIMARY_MODELS,
+	type BypassUnavailable,
 	type ModeBadgeSettings,
 } from "../lib/launch-options";
 import
@@ -428,6 +429,8 @@ interface ComposerProps
 	slashEnvironment?: SlashEnvironment | undefined;
 	/** Settings allow launching in Bypass permissions mode. */
 	bypassPermissionsAllowed?: boolean | undefined;
+	/** Why settings don't offer Bypass permissions, or null when they do or while they load. */
+	bypassUnavailable?: BypassUnavailable | null | undefined;
 	/** What the Mode menu's Default / Recommended badges read. */
 	modeBadges?: ModeBadgeSettings | undefined;
 	/** The home draft's Auto lock for its picked model (`ChinLaunchControls.autoLockNote`). */
@@ -1285,6 +1288,7 @@ export function Composer({
 	slashRemoteControl = null,
 	slashEnvironment,
 	bypassPermissionsAllowed = false,
+	bypassUnavailable = null,
 	modeBadges,
 	autoLockNote,
 	permissionCwd,
@@ -3609,6 +3613,7 @@ export function Composer({
 							finalFocus: textareaRef,
 						},
 			bypassPermissionsAllowed,
+			bypassUnavailable,
 			modeBadges,
 			autoLockNote,
 			permissionWorkspace: consentWorkspaceKey(permissionCwd),
@@ -3624,6 +3629,7 @@ export function Composer({
 		openMenu,
 		modelFlyout,
 		bypassPermissionsAllowed,
+		bypassUnavailable,
 		modeBadges,
 		autoLockNote,
 		permissionCwd,

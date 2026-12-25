@@ -601,6 +601,7 @@ export function HomeComposer({
 				promptHistory={promptHistory?.prompts}
 				subscribePrefill={onHomeComposerPrefillRequest}
 				bypassPermissionsAllowed={bypassPermissionsAllowed}
+				bypassUnavailable={defaults?.bypassUnavailable ?? null}
 				modeBadges={modeBadges}
 				autoLockNote={autoLockNote}
 				permissionCwd={project?.projectPath}

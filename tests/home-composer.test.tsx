@@ -3327,10 +3327,13 @@ describe("HomeComposer", () =>
 				const demotedReadout = modeReadout();
 				const toast = (await findToast()).textContent;
 				openModeMenu();
-				const rows = within(await screen.findByRole("menu")).getAllByRole("menuitemradio");
-				const autoRow = rows.at(-1)!;
-				const menuRows = rows.map((row) => [
-					row.querySelector("[data-menu-item-label]")?.textContent,
+				const modeMenu = await screen.findByRole("menu");
+				const autoRow = within(modeMenu).getAllByRole("menuitemradio").at(-1)!;
+				const menuRows = Array.from(
+					modeMenu.querySelectorAll("[role=menuitemradio], [role=separator], [role=menuitem]"),
+				).map((row) => [
+					row.getAttribute("role"),
+					row.querySelector("[data-menu-item-label]")?.textContent ?? row.textContent,
 					row.getAttribute("aria-checked"),
 					row.getAttribute("aria-disabled") ?? "false",
 				]);
@@ -3385,10 +3388,12 @@ describe("HomeComposer", () =>
 						demotedReadout: "Accept edits",
 						toast: DEMOTED,
 						menuRows: [
-							["Manual", "false", "false"],
-							["Accept edits", "true", "false"],
-							["Plan", "false", "false"],
-							["Auto", "false", "true"],
+							["menuitemradio", "Manual", "false", "false"],
+							["menuitemradio", "Accept edits", "true", "false"],
+							["menuitemradio", "Plan", "false", "false"],
+							["menuitemradio", "Auto", "false", "true"],
+							["separator", "", null, "false"],
+							["menuitem", "Allow bypass permissions in Settings", null, "false"],
 						],
 						reason: "Requires Claude 4.6 or newer",
 						describedBy: false,

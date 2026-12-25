@@ -1330,6 +1330,7 @@ function SessionView({
 		},
 	);
 	const bypassPermissionsAllowed = composerServerState?.settingsBypassPermissionsAllowed ?? false;
+	const bypassUnavailable = composerServerState?.settingsBypassUnavailable ?? null;
 	const liveModes = useMemo(
 		() => modeMenuItems(bypassPermissionsAllowed).map((item) => item.id),
 		[bypassPermissionsAllowed],
@@ -3374,6 +3375,9 @@ function SessionView({
 																					}
 																					bypassPermissionsAllowed={
 																						bypassPermissionsAllowed
+																					}
+																					bypassUnavailable={
+																						bypassUnavailable
 																					}
 																					modeBadges={modeBadges}
 																					permissionCwd={sessionDirectory}

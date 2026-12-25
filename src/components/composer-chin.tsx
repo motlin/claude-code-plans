@@ -38,6 +38,7 @@ import
 	type EffortLevel,
 	EffortLevelSchema,
 	effortOptionsFor,
+	type BypassUnavailable,
 	fastModeSupported,
 	type LaunchOptions,
 	type LaunchPermissionMode,
@@ -478,6 +479,7 @@ export const ComposerAddMenu = memo(function ComposerAddMenu({
 									bypassPermissionsAllowed={launch.bypassPermissionsAllowed}
 									badges={launch.modeBadges}
 									autoLockNote={launch.autoLockNote}
+									bypassUnavailable={launch.bypassUnavailable}
 								/>
 							</MenuRadioGroup>
 						</MenuSubContent>
@@ -501,6 +503,8 @@ export interface ChinLaunchControls
 	openMenu: ChinMenu | null;
 	onOpenMenuChange: (menu: ChinMenu | null) => void;
 	bypassPermissionsAllowed: boolean;
+	/** Why Bypass permissions isn't offered, or null when it is or while that loads. */
+	bypassUnavailable: BypassUnavailable | null;
 	/** What the Mode menu's Default / Recommended badges read. */
 	modeBadges?: ModeBadgeSettings | undefined;
 	/** The home draft's Auto lock for its picked model (`autoModeLockNote`); a pick of Auto shows clamped while set. */
@@ -742,6 +746,7 @@ export const ComposerChin = memo(function ComposerChin({
 			bypassPermissionsAllowed={launch.bypassPermissionsAllowed}
 			badges={launch.modeBadges}
 			autoLockNote={autoLockNote}
+			bypassUnavailable={launch.bypassUnavailable}
 			workspace={launch.permissionWorkspace}
 			onSelect={(permissionMode) =>
 			{
