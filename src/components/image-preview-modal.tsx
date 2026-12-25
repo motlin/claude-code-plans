@@ -4,6 +4,7 @@ import {useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Mouse
 import {flushSync} from "react-dom";
 
 import {DialogPopup} from "./ui/dialog-popup";
+import {useLayerClass} from "./ui/layer-depth";
 import {morph, setMorphName} from "../lib/image-viewer-morph";
 import {PHONE_SHEET_QUERY, useMediaQuery} from "../lib/use-phone-sheet";
 
@@ -93,6 +94,7 @@ export function ImagePreviewModal({
 	onClose: () => void;
 })
 {
+	const layer = useLayerClass("modal");
 	const narrow = useMediaQuery(PHONE_SHEET_QUERY);
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const imgRef = useRef<HTMLImageElement>(null);
@@ -218,7 +220,7 @@ export function ImagePreviewModal({
 			}}
 		>
 			<Dialog.Portal>
-				<div className="pointer-events-auto relative z-[140]">
+				<div className={`pointer-events-auto relative ${layer}`}>
 					<Dialog.Backdrop
 						data-image-preview-backdrop=""
 						className="fixed inset-0 bg-transparent backdrop-blur-none"

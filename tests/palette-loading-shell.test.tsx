@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library
 import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {DeferredCommandPalette} from "../src/components/command-palette-entry";
+import {ConfirmDialog} from "../src/components/confirm-dialog";
 import type {PaletteMode} from "../src/hooks/use-command-palette";
 import {appendPaletteKey, readPaletteKeys} from "../src/lib/palette-keystroke-buffer";
 import {paletteLoadingShown} from "../src/lib/palette-loading";
@@ -97,6 +98,53 @@ describe("palette loading shell (upstream eager shell + v8)", () =>
 				field: true,
 				bars: 3,
 				shown: true,
+			},
+		);
+	});
+
+	it("opens over a dialog nested in another", async () =>
+	{
+		const noop = () =>
+		{
+		};
+		const page = (open: boolean) => (
+			<>
+				<ConfirmDialog open onOpenChange={noop} title="Outer" confirmLabel="Go" onConfirm={noop}>
+					<ConfirmDialog open onOpenChange={noop} title="Inner" confirmLabel="Go" onConfirm={noop} />
+				</ConfirmDialog>
+				<DeferredCommandPalette open={open} mode="search" onOpenChange={noop} />
+			</>
+		);
+		const {rerender} = render(page(false));
+		const inner = (await screen.findByText("Inner")).closest("[role=alertdialog]");
+		await act(async () =>
+		{
+			rerender(page(true));
+			await Promise.resolve();
+		});
+		const popup = await screen.findByRole(
+			"dialog",
+			{
+				name: "Search",
+			},
+		);
+		const layerOf = (element: Element | null | undefined) =>
+			element?.className.split(" ").filter((name) => name.startsWith("z-"));
+
+		expect(
+			{
+				inner: layerOf(inner),
+				backdrop: layerOf(popup.parentElement?.querySelector(":scope > .bg-backdrop")),
+				popup: layerOf(popup),
+				drawnAfterInner:
+					inner !== null && (inner.compareDocumentPosition(popup) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+			},
+		).toStrictEqual(
+			{
+				inner: ["z-[240]"],
+				backdrop: ["z-[240]"],
+				popup: ["z-[240]"],
+				drawnAfterInner: true,
 			},
 		);
 	});

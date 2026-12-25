@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {AttachedContextChips} from "../src/components/attached-context-chips";
+import {LayerDepthContext} from "../src/components/ui/layer-depth";
 import
 {
 	attachContext,
@@ -126,7 +127,11 @@ describe("Saved draft dialog", () =>
 {
 	it("opens upstream's 3xl Saved draft editor, focused, with Save disabled until the first edit", async () =>
 	{
-		const {container} = render(<LiveChips />);
+		const {container} = render(
+			<LayerDepthContext value={2}>
+				<LiveChips />
+			</LayerDepthContext>,
+		);
 		const {dialog, textarea, save} = await openDialog(container);
 		const box = textarea.parentElement;
 		const footer = save.parentElement;
@@ -135,6 +140,7 @@ describe("Saved draft dialog", () =>
 		edit(textarea, `${TEXT}!`);
 		expect(
 			{
+				layer: dialog.parentElement?.className,
 				cds: dialog.getAttribute("data-cds"),
 				wide: dialog.className.split(" ").includes("max-w-[1152px]"),
 				title: dialog.querySelector("h2")?.textContent,
@@ -148,6 +154,7 @@ describe("Saved draft dialog", () =>
 			},
 		).toStrictEqual(
 			{
+				layer: "pointer-events-auto relative z-[340]",
 				cds: "Dialog",
 				wide: true,
 				title: "Saved draft",

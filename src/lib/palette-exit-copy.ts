@@ -5,7 +5,6 @@
  * backdrop instead of fading over the page.
  */
 import {isAnotherOverlayOpen} from "./overlay";
-import {LAYER_CLASS} from "./overlay-layers";
 import {takeOverlayOpeningNote} from "./overlay-open-note";
 import {isMotionReduced} from "./reduced-motion";
 
@@ -19,9 +18,14 @@ const HANDOFF_SLACK_MS = 400;
 
 /**
  * Local stand-in for upstream's cloned `[data-cds-portal]` layer: Base UI portals the palette's backdrop and popup to
- * `document.body` as siblings in the modal band, so the copy gets a fresh full-screen layer at the same stacking level.
+ * `document.body` as siblings in the modal band, so the copy gets a fresh full-screen layer on the palette's own
+ * z-index class.
  */
-const COPY_LAYER_CLASS = `fixed inset-0 ${LAYER_CLASS.modal[0]} pointer-events-none`;
+function copyLayerClass(layerClass: string): string
+{
+	return `fixed inset-0 ${layerClass} pointer-events-none`;
+}
+
 /** The local recede scales the card inside the popup rather than the popup itself (upstream `--cp-recede-scale`). */
 const RECEDE_CARD_SELECTOR = "[data-palette-recede-card]";
 
@@ -233,7 +237,7 @@ function incomingBackdrops(doc: Document, scrim: Element | null, livePortal: Ele
  * Upstream `km`: snapshots the live popup (still open) into an inert copy appended to `document.body`, or returns
  * `null` when no exit should play (reduced motion, receded or mid-animation, too large, zero-size).
  */
-export function makePaletteExitCopy(popup: HTMLElement): PaletteExitCopy | null
+export function makePaletteExitCopy(popup: HTMLElement, layerClass: string): PaletteExitCopy | null
 {
 	const note = takeOverlayOpeningNote();
 	const doc = popup.ownerDocument;
@@ -259,7 +263,7 @@ export function makePaletteExitCopy(popup: HTMLElement): PaletteExitCopy | null
 	const newLayer = () =>
 	{
 		const layer = doc.createElement("div");
-		layer.className = COPY_LAYER_CLASS;
+		layer.className = copyLayerClass(layerClass);
 		layer.setAttribute(PALETTE_EXIT_COPY_ATTR, "");
 		layer.setAttribute("aria-hidden", "true");
 		layer.setAttribute("inert", "");

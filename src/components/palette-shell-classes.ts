@@ -1,7 +1,5 @@
 import type {CSSProperties} from "react";
 
-import {LAYER_CLASS} from "../lib/overlay-layers";
-
 /**
  * Upstream's header/list divider: the 1px `--cds-toolbar-line` border under fizzy-lake panels, else a 0.5px fill
  * (live 2026-11-28: 1px upstream, which with the 21px Compose Tab hint makes the card 574.4px).
@@ -24,12 +22,14 @@ export const PALETTE_RADIUS = "rounded-[calc(var(--radius-composer)+0.375rem)]";
  * Upstream `m8`'s backdrop drops its transition on the closing frame (`data-[ending-style]:transition-none`): the
  * palette's exit copy (`palette-exit-copy`) draws the fade instead.
  */
-const BACKDROP_BASE = `fixed inset-0 ${LAYER_CLASS.modal[0]} bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[ending-style]:transition-none motion-reduce:transition-none`;
+const BACKDROP_BASE =
+	"fixed inset-0 bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[ending-style]:transition-none motion-reduce:transition-none";
 
-/** The palette backdrop; `handoff` (the loading shell was showing) skips the fade-in so the swap doesn't flash. */
-export function paletteBackdropClass(handoff: boolean): string
+/** The palette backdrop on its `layer` class; `handoff` (the loading shell was showing) skips the fade-in so the swap doesn't flash. */
+export function paletteBackdropClass(layer: string, handoff: boolean): string
 {
-	return handoff ? BACKDROP_BASE : `${BACKDROP_BASE} data-[starting-style]:opacity-0`;
+	const base = `${BACKDROP_BASE} ${layer}`;
+	return handoff ? base : `${base} data-[starting-style]:opacity-0`;
 }
 
 /**
@@ -37,7 +37,13 @@ export function paletteBackdropClass(handoff: boolean): string
  * (sm) or 25vh (lg), so the card never jumps while the module, results or filters load. It hides on the closing
  * frame (`data-[ending-style]:hidden`); the exit copy draws the fade.
  */
-export const PALETTE_POPUP_CLASS = `fixed left-1/2 ${LAYER_CLASS.modal[0]} -translate-x-1/2 top-[var(--cp-top)] w-[calc(100vw-2rem)] md:w-[calc(100vw-5rem)] max-w-2xl data-[ending-style]:hidden outline-none [--cp-inset:0px] [--cp-clearance:0px] [--cp-top:1rem] sm:[--cp-cap:15vh] lg:[--cp-cap:25vh] sm:[--cp-top:max(var(--cp-clearance),min(var(--cp-cap),max(calc(var(--cp-inset)+2rem),calc((100vh-var(--cp-settled-h)+var(--cp-inset))/2))))] ${PALETTE_RADIUS}`;
+const POPUP_BASE = `fixed left-1/2 -translate-x-1/2 top-[var(--cp-top)] w-[calc(100vw-2rem)] md:w-[calc(100vw-5rem)] max-w-2xl data-[ending-style]:hidden outline-none [--cp-inset:0px] [--cp-clearance:0px] [--cp-top:1rem] sm:[--cp-cap:15vh] lg:[--cp-cap:25vh] sm:[--cp-top:max(var(--cp-clearance),min(var(--cp-cap),max(calc(var(--cp-inset)+2rem),calc((100vh-var(--cp-settled-h)+var(--cp-inset))/2))))] ${PALETTE_RADIUS}`;
+
+/** The palette popup on its `layer` class. */
+export function palettePopupClass(layer: string): string
+{
+	return `${POPUP_BASE} ${layer}`;
+}
 
 /** Upstream `g7`: the settled height the balanced top centres on. */
 export const PALETTE_POPUP_STYLE =

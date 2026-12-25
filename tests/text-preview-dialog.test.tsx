@@ -3,6 +3,7 @@
 import {cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {TextPreviewDialog} from "../src/components/text-preview-dialog";
+import {LayerDepthContext} from "../src/components/ui/layer-depth";
 import {TEXT_PREVIEW_LIMIT, textPreviewStats} from "../src/lib/text-preview";
 import {PanelsOff} from "./fizzy-lake-off";
 
@@ -24,7 +25,9 @@ describe("TextPreviewDialog", () =>
 	{
 		render(
 			<PanelsOff>
-				<TextPreviewDialog open title="Excerpt" text={"a\nb"} variant="excerpt" onClose={noop} />
+				<LayerDepthContext value={2}>
+					<TextPreviewDialog open title="Excerpt" text={"a\nb"} variant="excerpt" onClose={noop} />
+				</LayerDepthContext>
 			</PanelsOff>,
 		);
 		const dialog = await screen.findByRole("dialog");
@@ -46,6 +49,7 @@ describe("TextPreviewDialog", () =>
 		const quote = body?.querySelector("blockquote") ?? null;
 		expect(
 			{
+				layer: dialog.parentElement?.className,
 				popup: classes(dialog).filter((name) =>
 					["max-w-[520px]", "rounded-dialog", "bg-surface-popover", "shadow-panel-lg"].includes(name),
 				),
@@ -67,6 +71,7 @@ describe("TextPreviewDialog", () =>
 			},
 		).toStrictEqual(
 			{
+				layer: "pointer-events-auto relative z-[340]",
 				popup: ["bg-surface-popover", "max-w-[520px]", "rounded-dialog", "shadow-panel-lg"],
 				scroll: [
 					"break-words",

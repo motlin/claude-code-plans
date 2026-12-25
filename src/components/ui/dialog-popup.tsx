@@ -4,7 +4,7 @@ import {type ComponentProps, type ReactNode, type Ref, type RefObject, useCallba
 
 import {useTallWindowRef} from "./dialog-band";
 import {useDialogPad} from "./dialog-pad";
-import {LayerDepthContext} from "./layer-depth";
+import {LayerDepthContext, useOpenDialogDepth} from "./layer-depth";
 import {useDialogFinalFocus} from "./use-dialog-final-focus";
 import {overlayAttrs} from "../../lib/overlay";
 
@@ -145,8 +145,9 @@ export function AlertDialogPopup({
 /** Upstream's re-provided `s6`: overlays opened from inside the dialog stack one layer above it. */
 function NextLayer({children}: {children: ReactNode})
 {
-	const depth = useContext(LayerDepthContext) + 1;
-	return <LayerDepthContext.Provider value={depth}>{children}</LayerDepthContext.Provider>;
+	const depth = useContext(LayerDepthContext);
+	useOpenDialogDepth(depth);
+	return <LayerDepthContext.Provider value={depth + 1}>{children}</LayerDepthContext.Provider>;
 }
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null)

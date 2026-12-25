@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ImagePreviewModal} from "../src/components/image-preview-modal";
+import {LayerDepthContext} from "../src/components/ui/layer-depth";
 import {PALETTE_OVERLAY_SELECTOR} from "../src/lib/palette-close-hold";
 
 const POPUP = "fixed inset-0 grid place-items-center p-4 sm:p-10 bg-black/62.5 outline-none";
@@ -92,7 +93,11 @@ function Harness({origin = null, onClose}: {origin?: HTMLElement | null; onClose
 function openModal(origin: HTMLElement | null = null)
 {
 	const onClose = vi.fn<() => void>();
-	render(<Harness origin={origin} onClose={onClose} />);
+	render(
+		<LayerDepthContext value={2}>
+			<Harness origin={origin} onClose={onClose} />
+		</LayerDepthContext>,
+	);
 	return {
 		dialog: screen.getByRole("dialog"),
 		onClose,
@@ -134,6 +139,7 @@ describe("ImagePreviewModal structure", () =>
 		const backdrop = document.querySelector<HTMLElement>("[data-image-preview-backdrop]")!;
 		expect(
 			{
+				layer: dialog.parentElement?.className,
 				popup: dialog.getAttribute("class"),
 				closesPalette: dialog.matches(PALETTE_OVERLAY_SELECTOR),
 				backdrop: backdrop.getAttribute("class"),
@@ -162,6 +168,7 @@ describe("ImagePreviewModal structure", () =>
 			},
 		).toStrictEqual(
 			{
+				layer: "pointer-events-auto relative z-[340]",
 				popup: POPUP,
 				closesPalette: true,
 				backdrop: "fixed inset-0 bg-transparent backdrop-blur-none",

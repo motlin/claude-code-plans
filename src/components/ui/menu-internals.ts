@@ -93,12 +93,14 @@ const PORTAL_CLASS =
 		"[&>[data-base-ui-inert]]:z-[220]",
 		"[&>[data-base-ui-inert]]:z-[320]",
 		"[&>[data-base-ui-inert]]:z-[420]",
+		"[&>[data-base-ui-inert]]:z-[520]",
 	],
 	ContextMenu: [
 		"[&>[data-base-ui-inert]]:z-[130]",
 		"[&>[data-base-ui-inert]]:z-[230]",
 		"[&>[data-base-ui-inert]]:z-[330]",
 		"[&>[data-base-ui-inert]]:z-[430]",
+		"[&>[data-base-ui-inert]]:z-[530]",
 	],
 } as const satisfies Record<MenuKind, readonly string[]>;
 

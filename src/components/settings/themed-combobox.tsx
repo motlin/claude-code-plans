@@ -9,11 +9,12 @@ import {POPUP_LIST_GUTTER_CLASS, POPUP_LIST_SCROLL_CLASS, POPUP_LISTBOX_CLASS} f
  * holds a filter input over a listbox with a check on the current option.
  * Typing narrows the options and clears the active option until an arrow
  * key moves onto a match; Enter selects the active option and closes. Selection applies immediately (no Save),
- * and choosing the current value is ignored (upstream `U`'s onChange guard). In the field look Escape is left
- * to bubble so, as upstream, it also closes the surrounding Settings dialog. A short list (Code font size) drops
+ * and choosing the current value is ignored (upstream `U`'s onChange guard). Escape in the open popup or on its
+ * trigger closes only the popup and refocuses the trigger (upstream `dz`), so the surrounding Settings dialog takes
+ * the next one. The popup is aligned to the trigger's end edge (every upstream settings Combobox passes
+ * `align:"end"`), so one wider than its trigger grows into the dialog. A short list (Code font size) drops
  * the filter (`filterable={false}`): the listbox itself takes focus and the arrow keys. The `ghost` variant is
- * upstream's borderless fizzy `type` trigger (cebb16f99 `U` over `E8`), whose popup is w-56 and aligned to the
- * trigger's end edge; its Escape closes only the popup and refocuses the trigger. A ghost `className` replaces the
+ * upstream's borderless fizzy `type` trigger (cebb16f99 `U` over `E8`), whose popup is w-56. A ghost `className` replaces the
  * root's default `shrink-0` (Response and Interface font pass upstream Gt/Ht's `min-w-0 shrink`), and `popupClassName` replaces
  * the ghost popup's `w-56`.
  */
@@ -112,6 +113,14 @@ export function ThemedCombobox<T extends string>({
 		triggerRef.current?.focus();
 	};
 
+	const closeOnEscape = (event: KeyboardEvent<HTMLElement>) =>
+	{
+		event.preventDefault();
+		event.stopPropagation();
+		setOpen(false);
+		triggerRef.current?.focus();
+	};
+
 	const handleListKeyDown = (event: KeyboardEvent<HTMLElement>) =>
 	{
 		switch (event.key)
@@ -129,13 +138,7 @@ export function ThemedCombobox<T extends string>({
 				choose(filtered[activeIndex]);
 				break;
 			case "Escape":
-				if (ghost)
-				{
-					event.preventDefault();
-					event.stopPropagation();
-				}
-				setOpen(false);
-				if (ghost || !filterable) triggerRef.current?.focus();
+				closeOnEscape(event);
 				break;
 			default:
 				break;
@@ -178,6 +181,7 @@ export function ThemedCombobox<T extends string>({
 						event.preventDefault();
 						openPopup();
 					}
+					else if (event.key === "Escape" && open) closeOnEscape(event);
 				}}
 				className={
 					ghost
@@ -205,7 +209,7 @@ export function ThemedCombobox<T extends string>({
 			</button>
 			{open ? (
 				<div
-					className={`absolute top-full z-[140] mt-1 flex max-h-72 flex-col rounded-card bg-[var(--menu-bg)] shadow-[var(--menu-shadow)] ${ghost ? `end-0 ${popupClassName}` : "left-0 w-full min-w-[12rem]"}`}
+					className={`absolute top-full z-[140] mt-1 flex max-h-72 flex-col rounded-card bg-[var(--menu-bg)] shadow-[var(--menu-shadow)] end-0 ${ghost ? popupClassName : "w-full min-w-[12rem]"}`}
 				>
 					{filterable ? (
 						<div className="border-b border-subtle p-1">

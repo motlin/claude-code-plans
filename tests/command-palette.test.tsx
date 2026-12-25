@@ -1669,6 +1669,8 @@ describe("CommandPalette shell", () =>
 				expect(
 					{
 						layers: layers.length,
+						layerClass: layers[0]?.className,
+						palette: ["fixed", "z-[140]"].filter((name) => dialog.classList.contains(name)),
 						layerChildren: layers.map((layer) => layer.childElementCount),
 						panelIsCopy:
 							panel?.hasAttribute("data-command-palette") === false &&
@@ -1679,6 +1681,8 @@ describe("CommandPalette shell", () =>
 				).toStrictEqual(
 					{
 						layers: 1,
+						layerClass: "fixed inset-0 z-[140] pointer-events-none",
+						palette: ["fixed", "z-[140]"],
 						layerChildren: [2],
 						panelIsCopy: true,
 						hidden: "true",

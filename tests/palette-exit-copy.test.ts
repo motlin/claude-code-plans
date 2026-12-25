@@ -106,7 +106,7 @@ const madeCopies: PaletteExitCopy[] = [];
 
 function makeCopy(popup: HTMLElement): PaletteExitCopy | null
 {
-	const copy = makePaletteExitCopy(popup);
+	const copy = makePaletteExitCopy(popup, "z-[240]");
 	if (copy !== null) madeCopies.push(copy);
 	return copy;
 }
@@ -443,7 +443,7 @@ describe("makePaletteExitCopy (upstream km)", () =>
 		).toStrictEqual(
 			{
 				html: [
-					`<div class="fixed inset-0 z-[140] pointer-events-none" data-palette-exit-copy="" aria-hidden="true" inert="" style="pointer-events: none;">` +
+					`<div class="fixed inset-0 z-[240] pointer-events-none" data-palette-exit-copy="" aria-hidden="true" inert="" style="pointer-events: none;">` +
 						`<div class="fixed inset-0 z-[140] bg-backdrop" style="animation: none; transition: none; opacity: 1;"></div>` +
 						`<div class="fixed">` +
 						`<div class="flex flex-col overflow-y-auto" style="animation: none; transition: none;">` +

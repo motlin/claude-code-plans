@@ -9,6 +9,7 @@ import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
 import {useDialogPad} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
+import {useLayerClass} from "./ui/layer-depth";
 
 /**
  * Upstream's Saved draft editor (cc4a5adb7 `jr` + `Ar`): a 3xl dialog holding the text in a monospace box
@@ -35,6 +36,7 @@ export function SavedDraftDialog({
 	finalFocus: () => HTMLElement | boolean;
 })
 {
+	const layer = useLayerClass("modal");
 	const [open, setOpen] = useState(true);
 	const [value, setValue] = useState(text);
 	const [dirty, setDirty] = useState(false);
@@ -93,7 +95,7 @@ export function SavedDraftDialog({
 			}}
 		>
 			<Dialog.Portal>
-				<div className="pointer-events-auto relative z-[140]">
+				<div className={`pointer-events-auto relative ${layer}`}>
 					<Dialog.Backdrop className="fixed inset-0 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
 					<DialogPopup
 						initialFocus={textareaRef}

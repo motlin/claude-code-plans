@@ -1,11 +1,12 @@
 import {DialogPopup} from "./ui/dialog-popup";
+import {useLayerClass} from "./ui/layer-depth";
 import
 {
 	PALETTE_DIVIDER_CLASS,
-	PALETTE_POPUP_CLASS,
 	PALETTE_POPUP_STYLE,
 	PALETTE_RADIUS,
 	paletteBackdropClass,
+	palettePopupClass,
 } from "./palette-shell-classes";
 import {isSessionRouteAlias} from "../lib/session-route-alias";
 import {useAnsweredSessionIds, withAnsweredHolds} from "../lib/answered-sessions";
@@ -1369,6 +1370,7 @@ export function CommandPalette({
 	composeAvailable = true,
 }: CommandPaletteProps)
 {
+	const layer = useLayerClass("modal");
 	const [uncontrolledMode, setUncontrolledMode] = useState<PaletteMode>("search");
 	const mode = controlledMode ?? uncontrolledMode;
 	const setMode = onModeChange ?? setUncontrolledMode;
@@ -1397,7 +1399,7 @@ export function CommandPalette({
 					/>
 				</Dialog.Portal>
 			</Dialog.Root>
-			<PaletteExitSnapshot open={open} popupRef={popupRef} />
+			<PaletteExitSnapshot open={open} popupRef={popupRef} layer={layer} />
 		</>
 	);
 }
@@ -1410,6 +1412,8 @@ class PaletteExitSnapshot extends Component<
 {
 	open: boolean;
 	popupRef: RefObject<HTMLDivElement | null>;
+	/** The palette's z-index class, which its copy keeps. */
+	layer: string;
 }>
 {
 	private copy: PaletteExitCopy | null = null;
@@ -1425,7 +1429,7 @@ class PaletteExitSnapshot extends Component<
 		if (!previous.open || this.props.open || popup === null) return null;
 		try
 		{
-			return makePaletteExitCopy(popup);
+			return makePaletteExitCopy(popup, this.props.layer);
 		}
 		catch
 		{
@@ -1573,8 +1577,9 @@ function PaletteFileDropZone({
  */
 function PaletteBackdrop()
 {
+	const layer = useLayerClass("modal");
 	const [handoff] = useState(paletteLoadingShown);
-	return <Dialog.Backdrop className={paletteBackdropClass(handoff)} />;
+	return <Dialog.Backdrop className={paletteBackdropClass(layer, handoff)} />;
 }
 
 /** Mounted only while open, so the query resets on every open like upstream. */
@@ -1598,6 +1603,7 @@ function PalettePopup({
 	composeAvailable: boolean;
 })
 {
+	const layer = useLayerClass("modal");
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const openPluginsPage = useOpenPluginsPage();
@@ -3395,7 +3401,7 @@ function PalettePopup({
 				data-perf-overlay="command_palette"
 				initialFocus={inputRef}
 				restoreFocus={restoreFocus}
-				className={PALETTE_POPUP_CLASS}
+				className={palettePopupClass(layer)}
 				style={PALETTE_POPUP_STYLE}
 				onKeyDownCapture={trackEnterAhead}
 				onPointerDownCapture={() =>

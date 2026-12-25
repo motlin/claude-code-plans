@@ -8,6 +8,7 @@ import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
 import {useDialogPad} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
+import {useLayerClass} from "./ui/layer-depth";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 
 /**
@@ -34,6 +35,7 @@ export function TextPreviewDialog({
 	finalFocus?: () => HTMLElement | boolean;
 })
 {
+	const layer = useLayerClass("modal");
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const shown = text.slice(0, TEXT_PREVIEW_LIMIT);
 	const {size: sizeLabel, lines} = textPreviewStats(shown, size);
@@ -50,7 +52,7 @@ export function TextPreviewDialog({
 			}}
 		>
 			<Dialog.Portal container={ownDocument?.body}>
-				<div className="pointer-events-auto relative z-[140]">
+				<div className={`pointer-events-auto relative ${layer}`}>
 					<Dialog.Backdrop className="fixed inset-0 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
 					<DialogPopup
 						initialFocus={closeRef}

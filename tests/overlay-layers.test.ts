@@ -32,7 +32,7 @@ it("stacks each overlay kind at upstream's band, one step higher per layer", () 
 
 it("spells each kind's z-index at every depth as a literal Tailwind class", () =>
 {
-	const literals = (kind: OverlayKind) => [0, 1, 2, 3].map((depth) => `z-[${layerZ(kind, depth)}]`);
+	const literals = (kind: OverlayKind) => [0, 1, 2, 3, 4].map((depth) => `z-[${layerZ(kind, depth)}]`);
 	expect(LAYER_CLASS).toStrictEqual(
 		{
 			modal: literals("modal"),

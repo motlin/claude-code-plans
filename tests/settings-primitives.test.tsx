@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import {Dialog} from "@base-ui/react/dialog";
 import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
@@ -1309,7 +1310,7 @@ describe("ThemedCombobox", () =>
 		);
 	});
 
-	it("labels the filter input like the combobox, with no placeholder", () =>
+	it("labels the filter input like the combobox, with no placeholder, in a popup aligned to the trigger's end edge", () =>
 	{
 		render(<ControlledCombobox />);
 		fireEvent.click(
@@ -1321,16 +1322,19 @@ describe("ThemedCombobox", () =>
 			),
 		);
 		const search = screen.getByRole("searchbox");
+		const popup = search.parentElement?.parentElement;
 
 		expect(
 			{
 				label: search.getAttribute("aria-label"),
 				placeholder: search.getAttribute("placeholder"),
+				popup: popup?.className.split(" ").filter((name) => /^(?:start|end|left|right|w|min-w)-/.test(name)),
 			},
 		).toStrictEqual(
 			{
 				label: "Light code theme",
 				placeholder: null,
+				popup: ["end-0", "w-full", "min-w-[12rem]"],
 			},
 		);
 	});
@@ -1533,64 +1537,100 @@ describe("ThemedCombobox", () =>
 		);
 	});
 
-	it("closes only the ghost popup on Escape, refocusing the trigger without reaching the dialog", () =>
-	{
-		const dialogKeys: string[] = [];
-		render(
-			// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- stands in for the Settings dialog's Escape handler
-			<div
-				onKeyDown={(event) =>
-				{
-					dialogKeys.push(event.key);
-				}}
-			>
-				<ThemedCombobox
-					aria-label="Light code theme"
-					variant="ghost"
-					filterable={false}
-					value="claude-light"
-					onValueChange={() =>
+	it.each([
+		{
+			variant: "ghost",
+			filterable: false,
+			focus: "listbox",
+		},
+		{
+			variant: "field",
+			filterable: false,
+			focus: "listbox",
+		},
+		{
+			variant: "field",
+			filterable: true,
+			focus: "searchbox",
+		},
+		{
+			variant: "field",
+			filterable: true,
+			focus: "combobox",
+		},
+	] as const)(
+		"closes only the $variant popup on Escape in its $focus, refocusing the trigger; the next Escape closes the dialog",
+		({variant, filterable, focus}) =>
+		{
+			const dialogChanges: boolean[] = [];
+			render(
+				<Dialog.Root
+					open
+					onOpenChange={(open) =>
 					{
+						dialogChanges.push(open);
 					}}
-					options={THEME_OPTIONS}
-				/>
-			</div>,
-		);
-		const trigger = screen.getByRole(
-			"combobox",
+				>
+					<Dialog.Portal>
+						<Dialog.Popup>
+							<ThemedCombobox
+								aria-label="Light code theme"
+								variant={variant}
+								filterable={filterable}
+								value="claude-light"
+								onValueChange={() =>
+								{
+								}}
+								options={THEME_OPTIONS}
+							/>
+						</Dialog.Popup>
+					</Dialog.Portal>
+				</Dialog.Root>,
+			);
+			const trigger = screen.getByRole("combobox");
+			const pressEscape = (element: HTMLElement) =>
 			{
-				name: "Light code theme",
-			},
-		);
-		fireEvent.click(trigger);
-		fireEvent.keyDown(
-			screen.getByRole(
-				"listbox",
-				{
-					name: "Light code theme",
-				},
-			),
-			{
-				key: "Escape",
-			},
-		);
+				element.focus();
+				fireEvent.keyDown(
+					element,
+					{
+						key: "Escape",
+					},
+				);
+				return {
+					listbox: screen.queryByRole("listbox"),
+					expanded: trigger.getAttribute("aria-expanded"),
+					focused: document.activeElement === trigger,
+					dialogChanges: [...dialogChanges],
+				};
+			};
+			fireEvent.click(trigger);
 
-		expect(
-			{
-				listbox: screen.queryByRole("listbox"),
-				expanded: trigger.getAttribute("aria-expanded"),
-				focused: document.activeElement === trigger,
-				dialogKeys,
-			},
-		).toStrictEqual(
-			{
-				listbox: null,
-				expanded: "false",
-				focused: true,
-				dialogKeys: [],
-			},
-		);
-	});
+			expect(
+				{
+					first: pressEscape(screen.getByRole(focus)),
+					second: pressEscape(trigger),
+				},
+			).toStrictEqual(
+				{
+					first:
+					{
+						listbox: null,
+						expanded: "false",
+						focused: true,
+						dialogChanges: [],
+					},
+					second:
+					{
+						listbox: null,
+						expanded: "false",
+						focused: true,
+						dialogChanges: [false],
+					},
+				},
+			);
+		},
+	);
 
 	it("ignores choosing the current value, like upstream's onChange guard", () =>
 	{

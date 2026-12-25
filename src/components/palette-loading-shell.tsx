@@ -1,8 +1,9 @@
 import {Dialog} from "@base-ui/react/dialog";
 import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {PaletteLoadingSkeleton} from "./palette-loading-skeleton";
-import {PALETTE_POPUP_CLASS, PALETTE_POPUP_STYLE, PALETTE_RADIUS, paletteBackdropClass} from "./palette-shell-classes";
+import {PALETTE_POPUP_STYLE, PALETTE_RADIUS, paletteBackdropClass, palettePopupClass} from "./palette-shell-classes";
 import {DialogPopup} from "./ui/dialog-popup";
+import {useLayerClass} from "./ui/layer-depth";
 import type {PaletteMode} from "../hooks/use-command-palette";
 import {appendPaletteKey, backspacePaletteKey, clearPaletteKeys} from "../lib/palette-keystroke-buffer";
 import {isPhoneViewport, paletteLoadingVariant, setPaletteLoadingShown} from "../lib/palette-loading";
@@ -40,6 +41,7 @@ export function PaletteLoadingShell({
 	mode: PaletteMode;
 })
 {
+	const layer = useLayerClass("modal");
 	const popupRef = useRef<HTMLDivElement>(null);
 	// Upstream reads the phone test once, at mount.
 	const [phone] = useState(isPhoneViewport);
@@ -76,14 +78,14 @@ export function PaletteLoadingShell({
 			}}
 		>
 			<Dialog.Portal>
-				<Dialog.Backdrop className={paletteBackdropClass(false)} />
+				<Dialog.Backdrop className={paletteBackdropClass(layer, false)} />
 				<DialogPopup
 					unstyled
 					ref={popupRef}
 					data-command-palette=""
 					data-palette-loading-shell=""
 					initialFocus={popupRef}
-					className={PALETTE_POPUP_CLASS}
+					className={palettePopupClass(layer)}
 					style={PALETTE_POPUP_STYLE}
 				>
 					<Dialog.Title className="sr-only">Search</Dialog.Title>
