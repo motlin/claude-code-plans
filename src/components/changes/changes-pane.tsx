@@ -841,6 +841,7 @@ function LazyDiffFile({
 		);
 	}
 	// Upstream `Pd`: a file waiting on its patch, or whose fetch failed, keeps a live header and draws no body.
+	// Its place is the header alone, too: `Pd` has no hunks, so upstream's list estimates 32px whatever the line count.
 	return (
 		<DiffFileHeader
 			path={file.path}

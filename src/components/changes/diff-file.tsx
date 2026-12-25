@@ -1,4 +1,4 @@
-import {getSingularPatch} from "@pierre/diffs";
+import {VirtualizedFileDiff, getSingularPatch} from "@pierre/diffs";
 import type {FileDiffLoadedFiles, FileDiffMetadata, GetHoveredLineResult, SelectedLineRange} from "@pierre/diffs";
 import {FileDiff, GutterUtilitySlotStyles} from "@pierre/diffs/react";
 import type {FileDiffOptions} from "@pierre/diffs/react";
@@ -612,6 +612,22 @@ function DiffFileHeaderRow({
 const loadedFiles = new WeakMap<FileDiffMetadata, Promise<FileDiffLoadedFiles>>();
 
 /**
+ * Holds a file's place at pierre's own estimated height while its first draw waits for the highlighter, so no file
+ * below counts as near the viewport. Upstream's CodeView (ca7ba268c) places every file by that estimate before drawing.
+ */
+function reserveHeightUntilDrawn(
+	node: HTMLElement,
+	instance: Parameters<NonNullable<FileDiffOptions<ReactNode, undefined>["onPostRender"]>>[1],
+	phase: "mount" | "update" | "unmount",
+): void
+{
+	if (!(instance instanceof VirtualizedFileDiff)) return;
+	const drawn =
+		phase === "unmount" || node.shadowRoot?.querySelector("[data-diffs-header], [data-error-wrapper]") != null;
+	node.style.minHeight = drawn ? "" : `${instance.getVirtualizedHeight()}px`;
+}
+
+/**
  * One file of the Changes pane, rendered by `@pierre/diffs` (upstream
  * claude.ai/code's diff library) with the pane's options: classic `+`/`-`
  * indicators, wrapped lines, line-info hunk separators, and our own header
@@ -808,6 +824,7 @@ export function DiffFile({
 			// lines" relabel (c91a5e4a6 o), then `Bn(e, fileDiff)` (c91a5e4a6 g), ending with the occurrence repaint `Ol(e)`.
 			onPostRender: (node, instance, phase) =>
 			{
+				reserveHeightUntilDrawn(node, instance, phase);
 				drawRails(node, instance, phase);
 				if (phase === "unmount") return;
 				if (fileDiff.isPartial) relabelTrailingSeparator(node, SHOW_MORE_LINES);

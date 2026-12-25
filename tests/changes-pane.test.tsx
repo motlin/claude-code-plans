@@ -4,6 +4,7 @@ import type {ComponentProps} from "react";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {disposeHighlighter} from "@pierre/diffs";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ChangesPane, ChangesPaneView} from "../src/components/changes/changes-pane";
 import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
@@ -3397,6 +3398,95 @@ index 1111111..2222222 100644
 				beforeSeen: [],
 				afterSeen: ["src/b.ts"],
 				afterLeaving: ["src/b.ts"],
+			},
+		);
+	});
+
+	it("reserves a known patch's estimated height until its body draws, and nothing under an unfetched file", async () =>
+	{
+		// Without a loaded highlighter, pierre's first draw is empty until the theme arrives.
+		await disposeHighlighter();
+		const queryClient = new QueryClient();
+		const addedLines = Array.from(
+			{
+				length: 600,
+			},
+			(_, index) => `+fake line ${index + 1}`,
+		).join("\n");
+		render(
+			<QueryClientProvider client={queryClient}>
+				{element(
+					{
+						fetchContext:
+						{
+							sessionId: SESSION,
+							scope: "branch",
+						},
+					},
+					[
+						{
+							...A,
+							status: "added",
+							additions: 600,
+							deletions: 0,
+							patchLineCount: 606,
+							patch: `diff --git a/src/a.ts b/src/a.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/a.ts
+@@ -0,0 +1,600 @@
+${addedLines}
+`,
+						},
+						{
+							...B,
+							additions: 2200,
+							deletions: 0,
+							patchLineCount: 2206,
+							patch: null,
+						},
+					],
+				)}
+			</QueryClientProvider>,
+		);
+		const reserved = () =>
+			Object.fromEntries(
+				["src/a.ts", "src/b.ts"].map((path) => [
+					path,
+					[...document.querySelectorAll<HTMLElement>(`[data-diff-file-path="${path}"] diffs-container`)].map(
+						(host) => host.style.minHeight,
+					),
+				]),
+			);
+		const atFirstDraw = reserved();
+		await waitFor(() =>
+		{
+			expect(
+				document
+					.querySelector('[data-diff-file-path="src/a.ts"] diffs-container')
+					?.shadowRoot?.querySelector("[data-diffs-header]"),
+			).toBeInstanceOf(HTMLElement);
+		});
+
+		expect(
+			{
+				atFirstDraw,
+				onceDrawn: reserved(),
+			},
+		).toStrictEqual(
+			{
+				// The 32px header, 600 rows of 20px and 8px below them.
+				atFirstDraw:
+				{
+					"src/a.ts": ["12040px"],
+					"src/b.ts": [],
+				},
+				onceDrawn:
+				{
+					"src/a.ts": [""],
+					"src/b.ts": [],
+				},
 			},
 		);
 	});
