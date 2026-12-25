@@ -915,6 +915,55 @@ describe("SystemRecordSchema", () =>
 		expect(SystemRecordSchema.parse(record)).toStrictEqual(record);
 	});
 
+	it("parses a hook-blocked record's hookSource and promptHookNotice, with and without a quoted prompt", () =>
+	{
+		const record =
+		{
+			type: "system",
+			subtype: "informational",
+			level: "warning",
+			preventContinuation: true,
+			content: "Blocked by hook: test reason",
+			promptSubmitEnding:
+			{
+				ending:
+				{
+					kind: "blocked_by_hook",
+					reason: "test reason",
+					hookSource: "plugin:test-plugin",
+				},
+				promptKept: false,
+			},
+			promptHookNotice:
+			{
+				kind: "blocked",
+				event: "UserPromptSubmit",
+				reasonAt: 1,
+				reasonEnd: 2,
+				promptAt: 3,
+				contentLength: 4,
+			},
+			uuid: "u",
+			timestamp: "t",
+		};
+		const withoutPrompt =
+		{
+			...record,
+			promptHookNotice:
+			{
+				kind: "blocked",
+				event: "UserPromptSubmit",
+				reasonAt: 1,
+				contentLength: 4,
+			},
+		};
+
+		expect([record, withoutPrompt].map((item) => SystemRecordSchema.parse(item))).toStrictEqual([
+			record,
+			withoutPrompt,
+		]);
+	});
+
 	it("parses a no_verdict promptSubmitEnding", () =>
 	{
 		const record =

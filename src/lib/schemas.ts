@@ -2961,6 +2961,8 @@ export const PromptSubmitEndingSchema = z
 						{
 							kind: z.literal("blocked_by_hook"),
 							reason: z.string().optional(),
+							// Where the hook came from, e.g. "plugin:<name>" (CLI 2.1.358).
+							hookSource: z.string().optional(),
 						},
 					)
 					.strict(),
@@ -2974,6 +2976,24 @@ export const PromptSubmitEndingSchema = z
 					.strict(),
 			]),
 			promptKept: z.boolean(),
+		},
+	)
+	.strict();
+
+/**
+ * How a blocked or stopped prompt's notice lays out the record's `content`, in UTF-16 code units (CLI 2.1.358).
+ * `reasonEnd` and `promptAt` are absent when the notice doesn't quote the prompt; the offsets hold only while
+ * `content` is `contentLength` long.
+ */
+export const PromptHookNoticeSchema = z
+	.object(
+		{
+			kind: z.string(),
+			event: z.string(),
+			reasonAt: z.number(),
+			reasonEnd: z.number().optional(),
+			promptAt: z.number().optional(),
+			contentLength: z.number(),
 		},
 	)
 	.strict();
@@ -2999,6 +3019,7 @@ export const SystemRecordSchema = z
 			preventContinuation: z.boolean().optional(),
 			stopReason: z.string().optional(),
 			promptSubmitEnding: PromptSubmitEndingSchema.optional(),
+			promptHookNotice: PromptHookNoticeSchema.optional(),
 			hasOutput: z.boolean().optional(),
 			error: z.union([z.string(), z.record(z.string(), JsonValueSchema)]).optional(),
 			messageCount: z.number().optional(),
