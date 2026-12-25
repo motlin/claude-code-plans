@@ -1,9 +1,10 @@
+import {isDeepStrictEqual} from "node:util";
 import type {ActiveSessionEntry} from "../active-session-store";
 import {isSubagentScopedEvent, type HookEvent} from "../hook-events";
 import type {HerdrResult} from "./client";
 import {herdrRequest} from "./client";
 import {herdrWritesEnabled, resolveHerdrPromptTarget} from "./prompt";
-import type {HerdrRequester} from "./panes";
+import type {HerdrRequester, HerdrWirePane} from "./panes";
 import {HerdrPaneInfoResultSchema} from "./schema";
 import {nonEmpty} from "../non-empty";
 
@@ -17,7 +18,7 @@ export interface HerdrHookState
 
 export interface HerdrReportObservation
 {
-	outcome: "verified" | "metadata-fallback" | "request-error" | "verification-error";
+	outcome: "verified" | "superseded" | "metadata-fallback" | "request-error" | "verification-error";
 	method: "pane.report_agent" | "pane.report_metadata" | "pane.clear_agent_authority";
 	paneId: string | null;
 	message: string;
@@ -41,6 +42,8 @@ export interface HerdrHookStateDependencies
 	reportedStates: Map<string, HerdrReportedState>;
 	/** Bumped per session for each report started, so a stale retry can see it was superseded. */
 	reportGenerations: Map<string, number>;
+	/** The newest sequence sent per pane, so a readback can see that a later write overtook it. */
+	sentSequences: Map<string, number>;
 	/** When a transient failure was last observed per pane, to log at most once a minute. */
 	transientFailureLoggedAt: Map<string, number>;
 	sleep: (ms: number) => Promise<void>;
@@ -49,6 +52,16 @@ export interface HerdrHookStateDependencies
 
 const SOURCE = "ccp";
 const AGENT = "claude";
+const DISPLAY_AGENT = "Claude (ccp)";
+const STATE_LABELS: Record<HerdrReportedState, string> =
+{
+	idle: "idle (ccp)",
+	working: "working (ccp)",
+	blocked: "blocked (ccp)",
+	unknown: "unknown (ccp)",
+};
+/** herdr caps a metadata title at this many characters before storing it. */
+const TITLE_MAX_CHARACTERS = 80;
 const RETRY_DELAY_MS = 250;
 const TRANSIENT_LOG_INTERVAL_MS = 60_000;
 
@@ -195,7 +208,7 @@ function isClosedPane(observation: HerdrReportObservation): boolean
 
 export function logHerdrReportObservation(observation: HerdrReportObservation): void
 {
-	if (observation.outcome === "verified" || observation.outcome === "metadata-fallback") return;
+	if (observation.outcome !== "request-error" && observation.outcome !== "verification-error") return;
 	if (isUnattachedSession(observation)) return;
 	if (isClosedPane(observation)) return;
 	console.error("herdr hook-state report failed", observation);
@@ -210,6 +223,7 @@ const defaultDependencies: HerdrHookStateDependencies =
 	observe: logHerdrReportObservation,
 	reportedStates: new Map(),
 	reportGenerations: new Map(),
+	sentSequences: new Map(),
 	transientFailureLoggedAt: new Map(),
 	sleep: async (ms) =>
 		new Promise((resolve) =>
@@ -252,12 +266,42 @@ function observeRequestError(
 	);
 }
 
+function metadataTitle(report: HerdrHookState): string
+{
+	return Array.from(report.message).slice(0, TITLE_MAX_CHARACTERS).join("");
+}
+
+/** Describe each display-metadata field where the pane differs from the report. */
+function metadataDifferences(pane: HerdrWirePane, report: HerdrHookState): string[]
+{
+	const fields: Array<[name: string, expected: unknown, actual: unknown]> = [
+		["title", metadataTitle(report), pane.title],
+		["display_agent", DISPLAY_AGENT, pane.display_agent],
+		["state_labels", STATE_LABELS, pane.state_labels],
+		["tokens.ccp_state", report.state, pane.tokens?.["ccp_state"]],
+	];
+	return fields
+		.filter(([, expected, actual]) => !isDeepStrictEqual(actual, expected))
+		.map(
+			([name, expected, actual]) =>
+				`${name} expected ${JSON.stringify(expected)}, actual ${JSON.stringify(actual)}`,
+		);
+}
+
+/** Record a write just before it goes out. Reports can leave out of order, and herdr keeps the highest sequence. */
+function recordSentSequence(paneId: string, sequence: HerdrSequence, dependencies: HerdrHookStateDependencies): void
+{
+	const newest = dependencies.sentSequences.get(paneId) ?? sequence.value;
+	dependencies.sentSequences.set(paneId, Math.max(newest, sequence.value));
+}
+
 async function verifyPane(
 	paneId: string,
 	method: HerdrReportObservation["method"],
 	expectedState: HerdrHookState | null,
 	dependencies: HerdrHookStateDependencies,
 	requestId: string,
+	sequence: HerdrSequence,
 ): Promise<void>
 {
 	const response = await dependencies.request(
@@ -290,67 +334,43 @@ async function verifyPane(
 		return;
 	}
 
+	/** A mismatch means nothing once a newer write went out: that write's own readback checks the pane. */
+	const observeMismatch = (message: string): void =>
+	{
+		const superseded = (dependencies.sentSequences.get(paneId) ?? sequence.value) > sequence.value;
+		dependencies.observe(
+			{
+				outcome: superseded ? "superseded" : "verification-error",
+				method,
+				paneId,
+				message: superseded ? "a newer report for the pane went out before the readback" : message,
+			},
+		);
+	};
+
 	const pane = parsed.data.pane;
 	if (method === "pane.report_agent" && expectedState)
 	{
 		if (pane.agent_status !== expectedState.state || pane.agent !== AGENT || pane.agent_session != null)
 		{
-			dependencies.observe(
-				{
-					outcome: "verification-error",
-					method,
-					paneId,
-					message: `readback did not confirm ${AGENT}/${expectedState.state} without an owner`,
-				},
-			);
+			observeMismatch(`readback did not confirm ${AGENT}/${expectedState.state} without an owner`);
 			return;
 		}
 	}
 
 	if (method === "pane.report_metadata" && expectedState)
 	{
-		const expectedLabels =
+		const differences = metadataDifferences(pane, expectedState);
+		if (differences.length > 0)
 		{
-			idle: "idle (ccp)",
-			working: "working (ccp)",
-			blocked: "blocked (ccp)",
-			unknown: "unknown (ccp)",
-		};
-		const labels = pane.state_labels;
-		if (
-			pane.title !== expectedState.message ||
-			pane.display_agent !== "Claude (ccp)" ||
-			labels == null ||
-			Object.keys(labels).length !== Object.keys(expectedLabels).length ||
-			labels["idle"] !== expectedLabels.idle ||
-			labels["working"] !== expectedLabels.working ||
-			labels["blocked"] !== expectedLabels.blocked ||
-			labels["unknown"] !== expectedLabels.unknown ||
-			pane.tokens?.["ccp_state"] !== expectedState.state
-		)
-		{
-			dependencies.observe(
-				{
-					outcome: "verification-error",
-					method,
-					paneId,
-					message: "readback did not confirm ccp display metadata",
-				},
-			);
+			observeMismatch(`readback did not confirm ccp display metadata: ${differences.join("; ")}`);
 			return;
 		}
 	}
 
 	if (method === "pane.clear_agent_authority" && pane.agent_session?.source === SOURCE)
 	{
-		dependencies.observe(
-			{
-				outcome: "verification-error",
-				method,
-				paneId,
-				message: "readback still shows a ccp-owned agent session",
-			},
-		);
+		observeMismatch("readback still shows a ccp-owned agent session");
 		return;
 	}
 
@@ -425,6 +445,7 @@ async function sendHookState(
 	}
 
 	const requestId = `ccp:${sequence.timestamp}:${sequence.ordinal}`;
+	recordSentSequence(paneId, sequence, dependencies);
 	if (event.hook_event_name === "SessionEnd")
 	{
 		const response = await dependencies.request(
@@ -444,7 +465,7 @@ async function sendHookState(
 			observeRequestError(dependencies, "pane.clear_agent_authority", paneId, response);
 			return;
 		}
-		await verifyPane(paneId, "pane.clear_agent_authority", null, dependencies, requestId);
+		await verifyPane(paneId, "pane.clear_agent_authority", null, dependencies, requestId, sequence);
 		return;
 	}
 
@@ -467,15 +488,9 @@ async function sendHookState(
 				{
 					pane_id: paneId,
 					source: SOURCE,
-					title: report.message,
-					display_agent: "Claude (ccp)",
-					state_labels:
-					{
-						idle: "idle (ccp)",
-						working: "working (ccp)",
-						blocked: "blocked (ccp)",
-						unknown: "unknown (ccp)",
-					},
+					title: metadataTitle(report),
+					display_agent: DISPLAY_AGENT,
+					state_labels: STATE_LABELS,
 					tokens:
 					{
 						ccp_state: report.state,
@@ -489,7 +504,7 @@ async function sendHookState(
 			observeRequestError(dependencies, "pane.report_metadata", paneId, response);
 			return;
 		}
-		await verifyPane(paneId, "pane.report_metadata", report, dependencies, requestId);
+		await verifyPane(paneId, "pane.report_metadata", report, dependencies, requestId, sequence);
 		return;
 	}
 
@@ -513,7 +528,7 @@ async function sendHookState(
 		observeRequestError(dependencies, "pane.report_agent", paneId, response);
 		return;
 	}
-	await verifyPane(paneId, "pane.report_agent", report, dependencies, requestId);
+	await verifyPane(paneId, "pane.report_agent", report, dependencies, requestId, sequence);
 }
 
 /**

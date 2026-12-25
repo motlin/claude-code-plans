@@ -87,6 +87,7 @@ function dependencies(
 		observe: (observation) => observations.push(observation),
 		reportedStates: new Map(),
 		reportGenerations: new Map(),
+		sentSequences: new Map(),
 		transientFailureLoggedAt: new Map(),
 		sleep: async () => Promise.resolve(),
 		now: () => 946_684_800_000,
@@ -1081,6 +1082,195 @@ describe("herdr hook-state reporting", () =>
 	});
 });
 
+describe("herdr display-metadata readback", () =>
+{
+	const prompt: HookEvent =
+	{
+		...baseEvent,
+		hook_event_name: "UserPromptSubmit",
+		prompt: "Test prompt",
+	};
+	const stop: HookEvent =
+	{
+		...baseEvent,
+		hook_event_name: "Stop",
+	};
+	const fallback: HerdrReportObservation =
+	{
+		outcome: "metadata-fallback",
+		method: "pane.report_metadata",
+		paneId: "w100:p100",
+		message: "agent session is owned by herdr:claude",
+	};
+	const verified: HerdrReportObservation =
+	{
+		outcome: "verified",
+		method: "pane.report_metadata",
+		paneId: "w100:p100",
+		message: "pane.get confirmed write",
+	};
+
+	/** A fake herdr pane owned by another source, which stores metadata as herdr does: newest seq wins, titles cap at 80. */
+	function ownedPaneClient({
+		acceptsMetadata = true,
+		beforeRequest = async () => Promise.resolve(),
+	}:
+	{
+		acceptsMetadata?: boolean;
+		beforeRequest?: (id: string) => Promise<void>;
+	} = {}): HerdrHookStateDependencies["request"]
+	{
+		let settledSequence = -1;
+		let metadata: Record<string, unknown> = {};
+		return async (requestValue) =>
+		{
+			const request = requestValue as
+			{
+				id: string;
+				method: string;
+				params:
+				{
+					title: string;
+					display_agent: string;
+					state_labels: Record<string, string>;
+					tokens: Record<string, string>;
+					seq: number;
+				};
+			};
+			await beforeRequest(request.id);
+			if (request.method === "pane.get")
+			{
+				return {
+					ok: true,
+					value: paneInfo(
+						{
+							agent_session:
+							{
+								source: "herdr:claude",
+								agent: "claude",
+								kind: "id",
+								value: "session-test-200",
+							},
+							...metadata,
+						},
+					),
+				};
+			}
+			if (acceptsMetadata && request.params.seq > settledSequence)
+			{
+				settledSequence = request.params.seq;
+				metadata =
+				{
+					title: request.params.title.slice(0, 80),
+					display_agent: request.params.display_agent,
+					state_labels: request.params.state_labels,
+					tokens: request.params.tokens,
+				};
+			}
+			return {
+				ok: true,
+				value:
+				{
+					type: "ok",
+				},
+			};
+		};
+	}
+
+	it("does not fail a readback that a newer report for the pane overtook", async () =>
+	{
+		let releaseFirstReadback: () => void = () =>
+		{
+		};
+		const firstReadback = new Promise<void>((resolve) =>
+		{
+			releaseFirstReadback = resolve;
+		});
+		const observations: HerdrReportObservation[] = [];
+		const hookDependencies = dependencies(
+			ownedPaneClient(
+				{
+					beforeRequest: async (id) =>
+					{
+						if (id === "ccp:946684800000:0:verify") await firstReadback;
+					},
+				},
+			),
+			observations,
+		);
+		hookDependencies.nextSequence = createHerdrSequence(() => 946_684_800_000);
+
+		reportHookStateToHerdr(prompt, entry(), hookDependencies);
+		await settleDetachedReport();
+		reportHookStateToHerdr(stop, entry(), hookDependencies);
+		await settleDetachedReport();
+		releaseFirstReadback();
+		await settleDetachedReport();
+
+		expect(observations).toStrictEqual([
+			fallback,
+			fallback,
+			verified,
+			{
+				outcome: "superseded",
+				method: "pane.report_metadata",
+				paneId: "w100:p100",
+				message: "a newer report for the pane went out before the readback",
+			},
+		]);
+	});
+
+	it("names each field that differs when the newest report did not take", async () =>
+	{
+		const observations: HerdrReportObservation[] = [];
+		const hookDependencies = dependencies(
+			ownedPaneClient(
+				{
+					acceptsMetadata: false,
+				},
+			),
+			observations,
+		);
+
+		reportHookStateToHerdr(stop, entry(), hookDependencies);
+		await settleDetachedReport();
+
+		expect(observations).toStrictEqual([
+			fallback,
+			{
+				outcome: "verification-error",
+				method: "pane.report_metadata",
+				paneId: "w100:p100",
+				message:
+					"readback did not confirm ccp display metadata: " +
+					'title expected "ready", actual undefined; ' +
+					'display_agent expected "Claude (ccp)", actual undefined; ' +
+					'state_labels expected {"idle":"idle (ccp)","working":"working (ccp)","blocked":"blocked (ccp)","unknown":"unknown (ccp)"}, actual undefined; ' +
+					'tokens.ccp_state expected "idle", actual undefined',
+			},
+		]);
+	});
+
+	it("confirms a title longer than the 80 characters herdr stores", async () =>
+	{
+		const observations: HerdrReportObservation[] = [];
+
+		reportHookStateToHerdr(
+			{
+				...baseEvent,
+				hook_event_name: "PreToolUse",
+				tool_name: `mcp__test__${"x".repeat(100)}`,
+				tool_input: {},
+			},
+			entry(),
+			dependencies(ownedPaneClient(), observations),
+		);
+		await settleDetachedReport();
+
+		expect(observations).toStrictEqual([fallback, verified]);
+	});
+});
+
 describe("logHerdrReportObservation", () =>
 {
 	it("stays quiet for a session that is not attached to herdr but logs other request errors", () =>
@@ -1119,7 +1309,7 @@ describe("logHerdrReportObservation", () =>
 		}
 	});
 
-	it("stays quiet when the target pane has already closed but logs other errors for that pane", () =>
+	it("stays quiet when the target pane has already closed or a newer report overtook the readback but logs other errors for that pane", () =>
 	{
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 		try
@@ -1136,6 +1326,13 @@ describe("logHerdrReportObservation", () =>
 				...clearClosedPane,
 				method: "pane.report_agent",
 			};
+			const superseded: HerdrReportObservation =
+			{
+				outcome: "superseded",
+				method: "pane.report_metadata",
+				paneId: "w3K:p3",
+				message: "a newer report for the pane went out before the readback",
+			};
 			const verifyFailed: HerdrReportObservation =
 			{
 				outcome: "request-error",
@@ -1145,6 +1342,7 @@ describe("logHerdrReportObservation", () =>
 			};
 			logHerdrReportObservation(clearClosedPane);
 			logHerdrReportObservation(reportClosedPane);
+			logHerdrReportObservation(superseded);
 			logHerdrReportObservation(verifyFailed);
 
 			expect(consoleError.mock.calls).toStrictEqual([["herdr hook-state report failed", verifyFailed]]);
