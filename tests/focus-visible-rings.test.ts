@@ -357,8 +357,8 @@ describe("upstream focus shadow tokens", () =>
 					"inset 0 0 0 1px var(--ground), var(--focus-shadow-danger-ring)",
 				],
 				dangerRing: [
-					"0 0 0 1px #dc3c3d, 0 0 6px 1px #fad6d6",
-					"0 0 0 1px #dc3c3d, 0 0 6px 1px rgb(142 38 38 / 0.6)",
+					"0 0 0 1px #dc3c3d, 0 0 6px 1px color-mix(in srgb, #dc3c3d 12%, transparent)",
+					"0 0 0 1px #dc3c3d, 0 0 6px 1px rgb(164 37 40 / 0.6)",
 				],
 				utility: ["var(--focus-shadow-danger)"],
 			},
@@ -469,7 +469,10 @@ describe("upstream field-fill paint", () =>
 					"0 0 0 1px #257de0, 0 0 6px 1px color-mix(in srgb, #257de0 12%, transparent)",
 					"var(--focus-shadow)",
 				],
-				danger: ["0 0 0 1px #dc3c3d, 0 0 6px 1px #fad6d6", "var(--focus-shadow-danger)"],
+				danger: [
+					"0 0 0 1px #dc3c3d, 0 0 6px 1px color-mix(in srgb, #dc3c3d 12%, transparent)",
+					"var(--focus-shadow-danger)",
+				],
 			},
 		);
 	});
