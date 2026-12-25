@@ -996,6 +996,8 @@ describe("DB-backed subagents", () =>
 					description: "Inspect test files",
 					startedAt: "1999-12-31T00:00:05.000Z",
 					finishedAt: null,
+					toolCallCount: 3,
+					latestToolName: "Grep",
 					filePath: "/tmp/test/agent-child.jsonl",
 					mtimeMs: 1_000,
 				},
@@ -1016,6 +1018,8 @@ describe("DB-backed subagents", () =>
 				model: null,
 				startedAt: "1999-12-31T00:00:05.000Z",
 				finishedAt: null,
+				toolCallCount: 3,
+				latestToolName: "Grep",
 			},
 		]);
 	});

@@ -44,6 +44,10 @@ export interface Subagent
 	pendingCommand?: string | null | undefined;
 	/** The agent's last turn ended and nothing has woken it since; an idle teammate is not a running task upstream. */
 	idle?: boolean | undefined;
+	/** How many tool calls the agent has made; absent before its first. */
+	toolCallCount?: number | undefined;
+	/** The name of the agent's newest tool call; absent before its first. */
+	latestToolName?: string | null | undefined;
 	/** The workflow run (`wf_…`) this agent ran in. */
 	workflowRunId?: string | null | undefined;
 	/** The agent's workflow phase title. */
@@ -130,6 +134,13 @@ export function toClientSubagent(row: DbSubagent): Subagent
 					idle: true as const,
 				}
 			: {}),
+		...(row.toolCallCount === undefined || row.latestToolName == null
+			? {}
+			:
+				{
+					toolCallCount: row.toolCallCount,
+					latestToolName: row.latestToolName,
+				}),
 		...(row.workflowRunId == null
 			? {}
 			:

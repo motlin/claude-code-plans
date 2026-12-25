@@ -1008,7 +1008,7 @@ export async function processJsonlAppend(
 	}
 
 	const {linkedPlans, subagentsChangedFor} = await indexSilently(path, dirs.projectsDir, db, dirs.plansDir);
-	// A teammate's command started or ended: tabs refetch the subagents the running-tasks count reads.
+	// A subagent's command, idleness or tool activity changed: tabs refetch the subagents they show.
 	if (subagentsChangedFor !== undefined)
 	{
 		broadcast(

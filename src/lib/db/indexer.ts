@@ -1507,6 +1507,29 @@ class IdleCollector
 	}
 }
 
+const CONTAINER_TOOL_RE = /^mcp__container__(Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|PowerShell)$/;
+
+/** How many tool calls an agent has made and the newest one's name, which a running Agent row shows. */
+class ToolActivityCollector
+{
+	toolCallCount = 0;
+	latestToolName: string | null = null;
+
+	add(obj: unknown): void
+	{
+		if (stringField(obj, "type") !== "assistant") return;
+		const content = asRecord(asRecord(obj)?.["message"])?.["content"];
+		if (!Array.isArray(content)) return;
+		for (const block of content)
+		{
+			const name = stringField(block, "name");
+			if (stringField(block, "type") !== "tool_use" || name === null) continue;
+			this.toolCallCount += 1;
+			this.latestToolName = CONTAINER_TOOL_RE.exec(name)?.[1] ?? name;
+		}
+	}
+}
+
 /** Everything indexSubagentFile derives from a subagent transcript, folded one line at a time. */
 class SubagentIndexState
 {
@@ -1519,6 +1542,7 @@ class SubagentIndexState
 	readonly slowCommands = new SlowCommandCollector();
 	readonly pendingCommands = new PendingCommandCollector();
 	readonly idleness = new IdleCollector();
+	readonly toolActivity = new ToolActivityCollector();
 	readonly subagentLinks = new SubagentLinkCollector();
 
 	add(line: string): void
@@ -1548,6 +1572,7 @@ class SubagentIndexState
 		this.slowCommands.add(obj);
 		this.pendingCommands.add(obj);
 		this.idleness.add(obj);
+		this.toolActivity.add(obj);
 		this.subagentLinks.add(obj);
 	}
 }
@@ -1566,7 +1591,7 @@ export function createSubagentIndexCache(): SubagentIndexCache
 /** The cache the watcher keeps for the subagent transcripts being written right now. */
 export const liveSubagentIndexCache = createSubagentIndexCache();
 
-/** Index one subagent transcript; true when its pending command or idleness changed, which the running-tasks count reads. */
+/** Index one subagent transcript; true when its pending command, idleness or tool activity changed, which open tabs show. */
 export async function indexSubagentFile(
 	db: IndexDb,
 	filePath: string,
@@ -1691,11 +1716,14 @@ async function persistSubagentIndexState(
 	const slowCommandsJson = JSON.stringify(slowCommands.commands());
 	const pendingCommand = state.pendingCommands.latest();
 	const idle = state.idleness.idle();
+	const {toolCallCount, latestToolName} = state.toolActivity;
 	const previous = db
 		.select(
 			{
 				pendingCommand: schema.subagents.pendingCommand,
 				idle: schema.subagents.idle,
+				toolCallCount: schema.subagents.toolCallCount,
+				latestToolName: schema.subagents.latestToolName,
 			},
 		)
 		.from(schema.subagents)
@@ -1720,6 +1748,8 @@ async function persistSubagentIndexState(
 				name: teammateName,
 				pendingCommand,
 				idle,
+				toolCallCount,
+				latestToolName,
 				workflowRunId,
 				workflowPhase,
 				workflowPhaseIndex,
@@ -1737,6 +1767,8 @@ async function persistSubagentIndexState(
 					name: teammateName,
 					pendingCommand,
 					idle,
+					toolCallCount,
+					latestToolName,
 					projectId: project,
 					agentType: agentType ?? attributionAgent,
 					attributionAgent,
@@ -1790,7 +1822,12 @@ async function persistSubagentIndexState(
 			},
 		)
 		.run();
-	return (previous?.pendingCommand ?? null) !== pendingCommand || (previous?.idle ?? false) !== idle;
+	return (
+		(previous?.pendingCommand ?? null) !== pendingCommand ||
+		(previous?.idle ?? false) !== idle ||
+		(previous?.toolCallCount ?? 0) !== toolCallCount ||
+		(previous?.latestToolName ?? null) !== latestToolName
+	);
 }
 
 const AGENT_ID_RE = /agentId:\s*(\S+)/;

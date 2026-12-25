@@ -294,6 +294,10 @@ export const subagents = sqliteTable(
 		)
 			.notNull()
 			.default(false),
+		/** How many tool calls the agent has made. */
+		toolCallCount: integer("tool_call_count").notNull().default(0),
+		/** The name of the agent's newest tool call, null before its first. */
+		latestToolName: text("latest_tool_name"),
 		/** The workflow run (`wf_…`) this agent ran in, from its `subagents/workflows/<runId>/` directory. */
 		workflowRunId: text("workflow_run_id"),
 		/** The workflow phase title: meta `workflowPhase`, else the journal `started.phase`, else the run JSON `phaseTitle`. */

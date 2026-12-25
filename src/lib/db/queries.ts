@@ -979,6 +979,10 @@ export interface DbSubagent
 	pendingCommand?: string | null;
 	/** The agent's last turn ended and nothing has woken it since. */
 	idle?: boolean;
+	/** How many tool calls the agent has made. */
+	toolCallCount?: number;
+	/** The name of the agent's newest tool call, null before its first. */
+	latestToolName?: string | null;
 	/** The workflow run (`wf_…`) this agent ran in. */
 	workflowRunId?: string | null;
 	/** The agent's workflow phase title. */

@@ -171,7 +171,7 @@ describe("teammate indexing", () =>
 		expect(getSubagentsForSession(db.index, sessionId).length).toBe(2);
 	});
 
-	it("keeps a teammate's in-flight foreground Bash as its pending command until the result lands, telling tabs each time it changes", async () =>
+	it("indexes a teammate's in-flight foreground Bash and its tool activity, telling tabs each time either changes", async () =>
 	{
 		const path = writeTeammate(
 			"agrammar-fix-5",
@@ -225,6 +225,35 @@ describe("teammate indexing", () =>
 				],
 			},
 		};
+		const assistantRecord = (uuid: string, content: unknown[]) => (
+		{
+			type: "assistant",
+			uuid,
+			isSidechain: true,
+			agentId: "agrammar-fix-5",
+			sessionId,
+			timestamp: "2026-10-14T00:05:00.000Z",
+			message:
+			{
+				role: "assistant",
+				content,
+			},
+		});
+		const toolUse = (id: string, name: string) => (
+		{
+			type: "tool_use",
+			id,
+			name,
+			input: {},
+		});
+		const textOnly = assistantRecord("g-text", [
+			{
+				type: "text",
+				text: "Looking.",
+			},
+		]);
+		const readAndGrep = assistantRecord("g-read", [toolUse("toolu_read", "Read"), toolUse("toolu_grep", "Grep")]);
+		const containerBash = assistantRecord("g-container", [toolUse("toolu_container", "mcp__container__Bash")]);
 		const offsets = new Map<string, number>();
 		const broadcasts: string[] = [];
 		const append = async (records: unknown[]) =>
@@ -246,26 +275,55 @@ describe("teammate indexing", () =>
 					plansDir: "",
 				},
 			);
-			return getSubagentsForSession(db.index, sessionId)[0]?.pendingCommand ?? null;
+			const row = getSubagentsForSession(db.index, sessionId)[0]!;
+			return {
+				pendingCommand: row.pendingCommand,
+				toolCallCount: row.toolCallCount,
+				latestToolName: row.latestToolName,
+				broadcasts: broadcasts.splice(0),
+			};
 		};
 
-		const running = await append([call]);
-		const finished = await append([call, result]);
-
-		expect(
+		expect([
+			await append([textOnly]),
+			await append([textOnly, readAndGrep]),
+			await append([textOnly, readAndGrep, containerBash]),
+			await append([textOnly, readAndGrep, containerBash, call]),
+			await append([textOnly, readAndGrep, containerBash, call, result]),
+		]).toStrictEqual([
 			{
-				running,
-				finished,
-				broadcasts,
+				pendingCommand: null,
+				toolCallCount: 0,
+				latestToolName: null,
+				broadcasts: [],
 			},
-		).toStrictEqual(
 			{
-				running: "Run alternating corpus compile benchmarks",
-				finished: null,
-				broadcasts: [sessionId, sessionId],
+				pendingCommand: null,
+				toolCallCount: 2,
+				latestToolName: "Grep",
+				broadcasts: [sessionId],
 			},
-		);
+			{
+				pendingCommand: null,
+				toolCallCount: 3,
+				latestToolName: "Bash",
+				broadcasts: [sessionId],
+			},
+			{
+				pendingCommand: "Run alternating corpus compile benchmarks",
+				toolCallCount: 4,
+				latestToolName: "Bash",
+				broadcasts: [sessionId],
+			},
+			{
+				pendingCommand: null,
+				toolCallCount: 4,
+				latestToolName: "Bash",
+				broadcasts: [sessionId],
+			},
+		]);
 	});
+
 	it("marks a teammate idle once its last turn ends, and mid-turn again when a message wakes it, telling tabs each time it changes", async () =>
 	{
 		const path = writeTeammate("auta-a-1", "uta-a", "Upstream task A", "2026-10-13T09:00:00.000Z");

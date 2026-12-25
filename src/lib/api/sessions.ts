@@ -1151,6 +1151,8 @@ const SessionSubagentSchema = z.object(
 		stopped: z.literal(true).optional(),
 		pendingCommand: z.string().nullish(),
 		idle: z.boolean().optional(),
+		toolCallCount: z.number().optional(),
+		latestToolName: z.string().nullish(),
 		workflowRunId: z.string().nullish(),
 		workflowPhase: z.string().nullish(),
 		workflowPhaseIndex: z.number().nullish(),

@@ -194,6 +194,8 @@ CREATE TABLE IF NOT EXISTS subagents (
   name TEXT,
   pending_command TEXT,
   idle INTEGER NOT NULL DEFAULT 0,
+  tool_call_count INTEGER NOT NULL DEFAULT 0,
+  latest_tool_name TEXT,
   workflow_run_id TEXT,
   workflow_phase TEXT,
   workflow_phase_index INTEGER,
