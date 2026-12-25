@@ -90,7 +90,8 @@ export async function handleMemoryFilePut(
 	const {rejectCrossSite} = await import("../../lib/same-origin-guard");
 	const crossSite = rejectCrossSite(request);
 	if (crossSite !== null) return crossSite;
-	const {deniedResponse, rejectStaleWrite, savedFileHeaders} = await import("../../lib/file-edit-server");
+	const {deniedResponse, readRequestText, rejectStaleWrite, savedFileHeaders} =
+		await import("../../lib/file-edit-server");
 	const path = requestedPath(request);
 	if (path === null || !SESSION_ID_PATTERN.test(sessionId)) return deniedResponse();
 	const {writableMemoryFile} = await import("../../lib/memory-file-write");
@@ -100,8 +101,7 @@ export async function handleMemoryFilePut(
 	const {writeFileAtomically} = await import("../../lib/session-file-write");
 	try
 	{
-		// `request.text()` would drop a leading byte order mark.
-		await writeFileAtomically(path, Buffer.from(await request.arrayBuffer()).toString("utf8"));
+		await writeFileAtomically(path, await readRequestText(request));
 	}
 	catch
 	{

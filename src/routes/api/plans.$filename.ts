@@ -103,7 +103,7 @@ export const Route = createFileRoute("/api/plans/$filename")(
 						const {writePlan} = await import("../../lib/plans");
 						const {extractTitleFromContent} = await import("../../lib/markdown-utils");
 						const {resolveMarkdownFilePath} = await import("../../lib/markdown-file-path");
-						const {deniedResponse, rejectStaleWrite, savedFileHeaders} =
+						const {deniedResponse, readRequestText, rejectStaleWrite, savedFileHeaders} =
 							await import("../../lib/file-edit-server");
 
 						const plansDir = join(homedir(), ".claude", "plans");
@@ -113,7 +113,7 @@ export const Route = createFileRoute("/api/plans/$filename")(
 						const conflict = await rejectStaleWrite(request, filePath);
 						if (conflict) return conflict;
 
-						const markdown = await request.text();
+						const markdown = await readRequestText(request);
 						const ok = await writePlan(plansDir, filename, markdown);
 						if (!ok)
 						{

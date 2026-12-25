@@ -20,6 +20,7 @@ import
 	CodeToggle,
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
+import {withFormatOf} from "../lib/line-endings";
 
 interface Props
 {
@@ -27,6 +28,7 @@ interface Props
 	onChange: (markdown: string) => void;
 }
 
+/** MDXEditor writes LF and no byte order mark; `onChange` gets the text with those of `markdown` put back. */
 export function MarkdownEditor({markdown, onChange}: Props)
 {
 	return (
@@ -35,7 +37,7 @@ export function MarkdownEditor({markdown, onChange}: Props)
 				markdown={markdown}
 				onChange={(next, initialMarkdownNormalize) =>
 				{
-					if (!initialMarkdownNormalize) onChange(next);
+					if (!initialMarkdownNormalize) onChange(withFormatOf(markdown, next));
 				}}
 				plugins={[
 					headingsPlugin(),

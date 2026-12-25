@@ -34,6 +34,18 @@ export function splitByteOrderMark(text: string):
 	};
 }
 
+/**
+ * `edited` with the byte order mark and line break of `original`, for an editor that drops them. A text that differs
+ * from `original` only in those is `original` itself, so it does not count as an edit.
+ */
+export function withFormatOf(original: string, edited: string): string
+{
+	const {byteOrderMark, body} = splitByteOrderMark(original);
+	const text = splitByteOrderMark(edited).body;
+	if (sameExceptLineBreaks(text, body)) return original;
+	return byteOrderMark + withLineBreak(text, lineBreakOf(body));
+}
+
 /** Upstream `Gp` and `dD`. */
 export function sameExceptLineBreaks(a: string, b: string): boolean
 {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
@@ -20,11 +20,14 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "../src/components/ui/cds-button-disabled";
 import {decodeFilePath} from "../src/lib/api/file";
+import {SettingsResponse} from "../src/lib/api/settings";
 import {EMPTY_EDIT_GUARD, editGuardReducer, editableMarkdownTarget, mtimeEtag} from "../src/lib/file-edit";
 import {writeClipboardText} from "../src/lib/clipboard";
 import type {FileTabsState} from "../src/lib/file-tabs";
 import type {SessionFiles} from "../src/lib/session-files";
 import {Route as PlanDetailRoute} from "../src/routes/api/plans.$filename";
+import {Route as SettingsRoute} from "../src/routes/api/settings";
+import {Route as SettingsFileRoute} from "../src/routes/api/settings.$filename";
 import {Route as MemoryDetailRoute} from "../src/routes/api/projects.$id.memories.$filename";
 import {installLocalStorage} from "./fake-storage";
 import {showLazyChunks} from "./helpers/lazy-chunks";
@@ -40,19 +43,7 @@ vi.mock("node:os", async () => (
 	homedir: () => mockedHome.path,
 }));
 
-vi.mock("../src/components/markdown-editor", () => (
-{
-	MarkdownEditor: ({markdown, onChange}: {markdown: string; onChange: (markdown: string) => void}) => (
-		<textarea
-			aria-label="Markdown editor"
-			defaultValue={markdown}
-			onChange={(event) =>
-			{
-				onChange(event.target.value);
-			}}
-		/>
-	),
-}));
+vi.mock("@mdxeditor/editor", async () => import("./helpers/fake-mdx-editor"));
 
 vi.mock("../src/lib/clipboard", () => (
 {
@@ -355,7 +346,7 @@ describe("editGuardReducer", () =>
 
 describe("save API disk-conflict check", () =>
 {
-	type PutHandler = (context: {
+	type RouteHandler = (context: {
 		params:
 		{
 			filename: string;
@@ -364,7 +355,7 @@ describe("save API disk-conflict check", () =>
 		request: Request;
 	}) => Promise<Response>;
 
-	function putHandler(route: unknown): PutHandler
+	function serverHandlers(route: unknown): Record<"GET" | "PUT", RouteHandler>
 	{
 		return (
 			route as
@@ -373,14 +364,16 @@ describe("save API disk-conflict check", () =>
 				{
 					server:
 					{
-						handlers:
-						{
-							PUT: PutHandler;
-						};
+						handlers: Record<"GET" | "PUT", RouteHandler>;
 					};
 				};
 			}
-		).options.server.handlers.PUT;
+		).options.server.handlers;
+	}
+
+	function putHandler(route: unknown): RouteHandler
+	{
+		return serverHandlers(route).PUT;
 	}
 
 	let fixture: string;
@@ -555,7 +548,7 @@ describe("save API disk-conflict check", () =>
 		);
 	});
 
-	it("saves a plan when If-Match matches, and returns the new ETag", async () =>
+	it("saves a plan byte for byte when If-Match matches, and returns the new ETag", async () =>
 	{
 		const response = await putHandler(PlanDetailRoute)(
 			{
@@ -563,7 +556,7 @@ describe("save API disk-conflict check", () =>
 				{
 					filename: "alpha",
 				},
-				request: put("# Mine\n", mtimeEtag(statSync(planFile).mtime)),
+				request: put("\uFEFF# Mine\r\n", mtimeEtag(statSync(planFile).mtime)),
 			},
 		);
 		expect(
@@ -576,7 +569,7 @@ describe("save API disk-conflict check", () =>
 			{
 				status: 200,
 				etag: mtimeEtag(statSync(planFile).mtime),
-				disk: "# Mine\n",
+				disk: "\uFEFF# Mine\r\n",
 			},
 		);
 	});
@@ -613,7 +606,7 @@ describe("save API disk-conflict check", () =>
 		const current = await handler(
 			{
 				params,
-				request: put("# Fresh\n", mtimeEtag(statSync(memoryFile).mtime)),
+				request: put("\uFEFF# Fresh\r\n", mtimeEtag(statSync(memoryFile).mtime)),
 			},
 		);
 		expect(
@@ -625,8 +618,89 @@ describe("save API disk-conflict check", () =>
 		).toStrictEqual(
 			{
 				stale: [409, "# Notes\n"],
-				current: [200, "# Fresh\n"],
+				current: [200, "\uFEFF# Fresh\r\n"],
 				etag: mtimeEtag(statSync(memoryFile).mtime),
+			},
+		);
+	});
+
+	it("keeps a settings file's byte order mark and CRLF, and leaves the file alone when nothing changed", async () =>
+	{
+		const settingsFile = join(fixture, ".claude", "settings.json");
+		const disk = '\uFEFF{\r\n  "model": "opus"\r\n}\r\n';
+		writeFileSync(settingsFile, disk);
+		utimesSync(settingsFile, new Date(1000), new Date(1000));
+		const loaded = await serverHandlers(SettingsRoute).GET(
+			{
+				params:
+				{
+					filename: "",
+				},
+				request: new Request("http://localhost/api/settings"),
+			},
+		);
+		const [file] = SettingsResponse.parse(await loaded.json());
+		const save = async (filename: string, body: string) =>
+			(
+				await putHandler(SettingsFileRoute)(
+					{
+						params:
+						{
+							filename,
+						},
+						request: put(body),
+					},
+				)
+			).status;
+
+		const untouched =
+		{
+			status: await save("settings.json", file!.content),
+			mtimeMs: statSync(settingsFile).mtimeMs,
+			disk: readFileSync(settingsFile, "utf8"),
+		};
+		const edited =
+		{
+			status: await save("settings.json", '{"model":"haiku"}'),
+			disk: readFileSync(settingsFile, "utf8"),
+		};
+		const created =
+		{
+			status: await save("settings.local.json", '\uFEFF{"model":"haiku"}'),
+			disk: readFileSync(join(fixture, ".claude", "settings.local.json"), "utf8"),
+		};
+		expect(
+			{
+				file,
+				untouched,
+				edited,
+				created,
+			},
+		).toStrictEqual(
+			{
+				file:
+				{
+					filename: "settings.json",
+					path: settingsFile,
+					exists: true,
+					content: '{\n  "model": "opus"\n}',
+				},
+				untouched:
+				{
+					status: 200,
+					mtimeMs: 1000,
+					disk,
+				},
+				edited:
+				{
+					status: 200,
+					disk: '\uFEFF{\r\n  "model": "haiku"\r\n}\r\n',
+				},
+				created:
+				{
+					status: 200,
+					disk: '\uFEFF{\n  "model": "haiku"\n}\n',
+				},
 			},
 		);
 	});
@@ -1005,6 +1079,51 @@ describe("FileView editing", () =>
 					},
 				],
 				stillEditing: true,
+			},
+		);
+	});
+
+	it("keeps a plan's byte order mark and CRLF, and stays clean when the text is typed back", async () =>
+	{
+		fileContents.set(PLAN_PATH, "\uFEFF# Alpha plan\r\n\r\nFirst draft.\r\n");
+		const onDirtyChange = vi.fn<(dirty: boolean) => void>();
+		renderView(
+			{
+				path: PLAN_PATH,
+				onDirtyChange,
+			},
+		);
+		const editor = await startEditing();
+		const type = (value: string) =>
+			fireEvent.change(
+				editor,
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+		type("# Alpha plan\n\nSecond draft.\n");
+		type("# Alpha plan\n\nFirst draft.\n");
+		pressSave(editor);
+		await flush();
+		const untouched = [...puts];
+		type("# Alpha plan\n\nThird draft.\n");
+		pressSave(editor);
+		await flush();
+
+		expect(
+			{
+				untouched,
+				bodies: puts.map((put) => put.body),
+				dirty: onDirtyChange.mock.calls.map(([dirty]) => dirty),
+			},
+		).toStrictEqual(
+			{
+				untouched: [],
+				bodies: ["\uFEFF# Alpha plan\r\n\r\nThird draft.\r\n"],
+				dirty: [true, false, true, false],
 			},
 		);
 	});

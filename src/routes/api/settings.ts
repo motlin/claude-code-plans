@@ -1,6 +1,7 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {withMethodNotAllowed} from "../../lib/api/method-not-allowed";
 import {SettingsResponse} from "../../lib/api/settings";
+import {splitByteOrderMark} from "../../lib/line-endings";
 import {type FileVersion, filesEtag, notModifiedResponse, validatorHeaders} from "../../lib/conditional-get";
 
 const SETTINGS_FILENAMES = ["settings.json", "settings.local.json"] as const;
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/api/settings")(
 							try
 							{
 								const raw = await readFile(filePath, "utf-8");
-								const pretty = JSON.stringify(JSON.parse(raw), null, 2);
+								const pretty = JSON.stringify(JSON.parse(splitByteOrderMark(raw).body), null, 2);
 								results.push(
 									{
 										filename,

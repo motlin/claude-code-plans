@@ -4,7 +4,8 @@ import {useSuspenseQuery, useMutation, useQueryClient} from "@tanstack/react-que
 import {z} from "zod";
 import {planQueryOptions} from "../lib/api/plans";
 import {apiFetch} from "../lib/api/client";
-import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react";
+import {useMarkdownDraft} from "../hooks/use-markdown-draft";
+import {lazy, Suspense, useCallback, useState} from "react";
 
 const MarkdownEditor = lazy(async () =>
 	import("../components/markdown-editor").then((m) => (
@@ -43,19 +44,7 @@ function PlanEditPage()
 	const queryClient = useQueryClient();
 
 	const initialMarkdown = data?.markdown ?? "";
-	const draftRef = useRef(initialMarkdown);
-
-	useEffect(() =>
-	{
-		draftRef.current = initialMarkdown;
-	}, [initialMarkdown]);
-
 	const [feedback, setFeedback] = useState<string | null>(null);
-
-	const handleChange = useCallback((value: string) =>
-	{
-		draftRef.current = value;
-	}, []);
 
 	const navigate = useNavigate();
 
@@ -90,25 +79,27 @@ function PlanEditPage()
 		},
 	);
 
+	const draft = useMarkdownDraft(initialMarkdown, saveMutation.mutateAsync);
+
 	const handleSave = useCallback(async () =>
 	{
 		setFeedback(null);
 		try
 		{
-			await saveMutation.mutateAsync(draftRef.current);
+			await draft.save();
 			setFeedback("Saved");
 		}
 		catch
 		{
 			setFeedback("Failed to save");
 		}
-	}, [saveMutation]);
+	}, [draft]);
 
 	const handlePreview = useCallback(async () =>
 	{
 		try
 		{
-			await saveMutation.mutateAsync(draftRef.current);
+			await draft.save();
 			void navigate(
 				{
 					to: "/plan/$filename",
@@ -123,7 +114,7 @@ function PlanEditPage()
 		{
 			setFeedback("Failed to save");
 		}
-	}, [saveMutation, navigate, slug]);
+	}, [draft, navigate, slug]);
 
 	if (!data)
 	{
@@ -173,7 +164,7 @@ function PlanEditPage()
 				)}
 			</div>
 			<Suspense fallback={<div className="text-t6 text-sm">Loading editor...</div>}>
-				<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={handleChange} />
+				<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={draft.change} />
 			</Suspense>
 		</div>
 	);

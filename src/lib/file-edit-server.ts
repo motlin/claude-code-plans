@@ -58,6 +58,12 @@ export async function rejectStaleWrite(request: Request, filePath: string): Prom
 	);
 }
 
+/** The request body as sent; `request.text()` would drop a leading byte order mark. */
+export async function readRequestText(request: Request): Promise<string>
+{
+	return Buffer.from(await request.arrayBuffer()).toString("utf8");
+}
+
 /** A 403 for a save the server will not make (upstream's `Denied` write status). */
 export function deniedResponse(): Response
 {

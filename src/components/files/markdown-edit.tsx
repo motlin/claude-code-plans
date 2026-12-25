@@ -175,8 +175,8 @@ export function useMarkdownEdit({
 	const save = async (mode: "explicit" | "retry") =>
 	{
 		if (target === null || state.phase !== "editing" || state.saving) return;
-		const {draft, etag, error} = state;
-		if (mode === "explicit" && error !== null) return;
+		const {draft, saved, etag, error} = state;
+		if (mode === "explicit" && (error !== null || draft === saved)) return;
 		const ifMatch = mode === "retry" && error !== null ? retryEtag(error) : etag;
 		const session = editSession.current;
 		const attached = () => mounted.current && editSession.current === session;

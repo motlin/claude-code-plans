@@ -2,6 +2,8 @@ import {createFileRoute} from "@tanstack/react-router";
 import {withMethodNotAllowed} from "../../lib/api/method-not-allowed";
 import {z} from "zod";
 import {SettingsSaveResponse} from "../../lib/api/settings";
+import {splitByteOrderMark, withFormatOf} from "../../lib/line-endings";
+import {errnoCode} from "../../lib/narrow";
 import {rejectCrossSite} from "../../lib/same-origin-guard";
 
 const SETTINGS_FILENAMES = ["settings.json", "settings.local.json"] as const;
@@ -37,12 +39,13 @@ export const Route = createFileRoute("/api/settings/$filename")(
 							);
 						}
 						const filename = filenameParse.data;
-						const content = await request.text();
+						const {readRequestText} = await import("../../lib/file-edit-server");
+						const content = await readRequestText(request);
 
 						let parsed: unknown;
 						try
 						{
-							parsed = JSON.parse(content);
+							parsed = JSON.parse(splitByteOrderMark(content).body);
 						}
 						catch
 						{
@@ -65,11 +68,16 @@ export const Route = createFileRoute("/api/settings/$filename")(
 
 						const {homedir} = await import("node:os");
 						const {join} = await import("node:path");
-						const {writeFile, mkdir} = await import("node:fs/promises");
+						const {mkdir, readFile, writeFile} = await import("node:fs/promises");
 						const claudeHome = join(homedir(), ".claude");
 
-						const pretty = JSON.stringify(parsed, null, 2) + "\n";
 						const filePath = join(claudeHome, filename);
+						const disk = await readFile(filePath, "utf-8").catch((error: unknown) =>
+						{
+							if (errnoCode(error) === "ENOENT") return null;
+							throw error;
+						});
+						const text = withFormatOf(disk ?? content, JSON.stringify(parsed, null, 2) + "\n");
 
 						await mkdir(
 							claudeHome,
@@ -77,7 +85,7 @@ export const Route = createFileRoute("/api/settings/$filename")(
 								recursive: true,
 							},
 						);
-						await writeFile(filePath, pretty, "utf-8");
+						if (text !== disk) await writeFile(filePath, text, "utf-8");
 
 						return Response.json(
 							SettingsSaveResponse.parse(

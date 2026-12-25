@@ -2,8 +2,9 @@ import {pageTitle} from "../lib/route-title";
 import {createFileRoute, Link, useNavigate} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {memoryDetailQueryOptions, useSaveMemory} from "../lib/api/memories";
+import {useMarkdownDraft} from "../hooks/use-markdown-draft";
 import {fromMdSlug} from "../lib/md-slug";
-import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react";
+import {lazy, Suspense, useCallback, useState} from "react";
 
 const MarkdownEditor = lazy(async () =>
 	import("../components/markdown-editor").then((m) => (
@@ -37,60 +38,47 @@ function MemoryEditPage()
 	const saving = saveMutation.isPending;
 
 	const initialMarkdown = data?.markdown ?? "";
-	const draftRef = useRef(initialMarkdown);
-
-	useEffect(() =>
-	{
-		draftRef.current = initialMarkdown;
-	}, [initialMarkdown]);
-
+	const draft = useMarkdownDraft(initialMarkdown, saveMutation.mutateAsync);
 	const [feedback, setFeedback] = useState<string | null>(null);
 
-	const handleChange = useCallback((value: string) =>
-	{
-		draftRef.current = value;
-	}, []);
-
 	const navigate = useNavigate();
-
-	const doSave = useCallback(async () =>
-	{
-		try
-		{
-			return await saveMutation.mutateAsync(draftRef.current);
-		}
-		catch
-		{
-			return {
-				ok: false,
-			};
-		}
-	}, [saveMutation]);
 
 	const handleSave = useCallback(async () =>
 	{
 		setFeedback(null);
-		const result = await doSave();
-		setFeedback(result.ok ? "Saved" : "Failed to save");
-	}, [doSave]);
+		try
+		{
+			await draft.save();
+			setFeedback("Saved");
+		}
+		catch
+		{
+			setFeedback("Failed to save");
+		}
+	}, [draft]);
 
 	const handlePreview = useCallback(async () =>
 	{
-		const result = await doSave();
-		if (result.ok)
+		try
 		{
-			void navigate(
-				{
-					to: "/memory/$project/$filename",
-					params:
-					{
-						project,
-						filename: slug,
-					},
-				},
-			);
+			await draft.save();
 		}
-	}, [doSave, navigate, project, slug]);
+		catch
+		{
+			setFeedback("Failed to save");
+			return;
+		}
+		void navigate(
+			{
+				to: "/memory/$project/$filename",
+				params:
+				{
+					project,
+					filename: slug,
+				},
+			},
+		);
+	}, [draft, navigate, project, slug]);
 
 	if (!data)
 	{
@@ -139,7 +127,7 @@ function MemoryEditPage()
 				)}
 			</div>
 			<Suspense fallback={<div className="text-t6 text-sm">Loading editor...</div>}>
-				<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={handleChange} />
+				<MarkdownEditor key={initialMarkdown} markdown={initialMarkdown} onChange={draft.change} />
 			</Suspense>
 		</div>
 	);

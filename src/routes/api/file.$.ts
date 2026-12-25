@@ -180,7 +180,8 @@ export async function handleFileWrite(
 	const {resolveConfiguredFileRoots} = await import("../../lib/config");
 	const {realpathOfExistingPrefix, writableWorkspacePath, writeFileAtomically} =
 		await import("../../lib/session-file-write");
-	const {deniedResponse, rejectStaleWrite, savedFileHeaders} = await import("../../lib/file-edit-server");
+	const {deniedResponse, readRequestText, rejectStaleWrite, savedFileHeaders} =
+		await import("../../lib/file-edit-server");
 	const roots = await resolveConfiguredFileRoots(configPath, defaultRoots);
 	if (!(await writableWorkspacePath(requestedPath, roots))) return deniedResponse();
 	// Write through a symlink inside the roots rather than replacing the link.
@@ -189,8 +190,7 @@ export async function handleFileWrite(
 	if (stale !== null) return stale;
 	try
 	{
-		// `request.text()` would drop a leading byte order mark.
-		await writeFileAtomically(target, Buffer.from(await request.arrayBuffer()).toString("utf8"));
+		await writeFileAtomically(target, await readRequestText(request));
 	}
 	catch
 	{
