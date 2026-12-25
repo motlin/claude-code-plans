@@ -22,6 +22,7 @@ import
 	RecentsGroupBySubmenu,
 	ScheduledSectionCheckbox,
 	SortBySubmenu,
+	ViewAllSessionsItem,
 } from "./section-view-menu";
 import type {FrozenAnchor} from "./frozen-anchor";
 import {GroupSortMenuHost, GroupSortTriggerSlot} from "./group-sort-menu-host";
@@ -200,7 +201,7 @@ function SessionFilterMenuContent({
 					);
 				}}
 				onNewSection={onNewSection}
-				statusFilter={prefs.statusFilter}
+				viewAll={<ViewAllSessionsItem statusFilter={prefs.statusFilter} />}
 			/>
 		</MenuContent>
 	);

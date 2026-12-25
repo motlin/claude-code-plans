@@ -1,6 +1,6 @@
 import {useInfiniteQuery} from "@tanstack/react-query";
 import {useNavigate} from "@tanstack/react-router";
-import {Fragment, useState} from "react";
+import {Fragment, type ReactNode, useState} from "react";
 import {SlidersVertical} from "lucide-react";
 
 import {recentSessionsInfiniteQueryOptions} from "../../lib/api/sessions";
@@ -47,6 +47,9 @@ import {Tooltip} from "../ui/tooltip";
 const AT_DEFAULTS_REASON = "Grouping and sorting are already at their defaults.";
 /** Upstream `GN`'s reason on View all while there is nothing to view. */
 const NOTHING_TO_VIEW_REASON = "There are no other sessions to view.";
+
+/** Upstream `Y.noMetadata`: the reason on the Scheduled section's Show ▸ Metadata. */
+const NO_METADATA_REASON = "Metadata is shown for sessions only.";
 
 /** Upstream's Last updated and Date created, then Name. */
 const SORT_BY_ORDER = ["activity", "created", "name"] as const satisfies readonly SessionListPrefs["sortBy"][];
@@ -267,7 +270,7 @@ export function GroupSortTrigger({
  * Upstream `GN` View all: it opens the Sessions page, waits with "Loading…" while the list loads, and
  * is disabled with a reason while there are no sessions at all.
  */
-function ViewAllItem({statusFilter}: {statusFilter: SessionListPrefs["statusFilter"]})
+export function ViewAllSessionsItem({statusFilter}: {statusFilter: SessionListPrefs["statusFilter"]})
 {
 	const navigate = useNavigate();
 	// Shares the list's query cache, so this adds no request.
@@ -296,17 +299,37 @@ function ViewAllItem({statusFilter}: {statusFilter: SessionListPrefs["statusFilt
 	);
 }
 
+/** View all on the Scheduled section: it opens the Scheduled page. */
+function ViewAllScheduledItem()
+{
+	const navigate = useNavigate();
+	return (
+		<MenuItem
+			onSelect={() =>
+				void navigate(
+					{
+						to: "/routines",
+					},
+				)
+			}
+		>
+			View all
+		</MenuItem>
+	);
+}
+
 /** Upstream `tz`: ─ New section ─ Reset to defaults (disabled at defaults, with its reason) and View all. */
 export function GroupSortFooter({
 	atDefaults,
 	onReset,
 	onNewSection,
-	statusFilter,
+	viewAll,
 }: {
 	atDefaults: boolean;
 	onReset: () => void;
 	onNewSection: () => void;
-	statusFilter: SessionListPrefs["statusFilter"];
+	/** The menu's last item, which opens the section's full page. */
+	viewAll: ReactNode;
 })
 {
 	return (
@@ -317,7 +340,7 @@ export function GroupSortFooter({
 			<MenuItem disabled={atDefaults} disabledReason={AT_DEFAULTS_REASON} onSelect={onReset}>
 				Reset to defaults
 			</MenuItem>
-			<ViewAllItem statusFilter={statusFilter} />
+			{viewAll}
 		</Fragment>
 	);
 }
@@ -390,8 +413,8 @@ export function ManualSectionCheckboxes({own}: {own?: SidebarSection})
 }
 
 /**
- * Upstream `P6`/`Rf`: a manual section's own Group and sort. Group by Date or Status splits the
- * section under its own headings; Sort by orders it; Show ▸ Metadata gives it two-line rows.
+ * Upstream `P6`/`Rf`: a manual section's or Scheduled's own Group and sort. Group by Date or Status splits
+ * the section under its own headings; Sort by orders it; Show ▸ Metadata gives a manual section two-line rows.
  */
 export function SectionViewMenu({
 	section,
@@ -455,6 +478,8 @@ export function SectionViewMenu({
 						<MenuSubContent>
 							<MenuCheckboxItem
 								checked={section.show.metadata}
+								disabled={section.kind === "routines"}
+								disabledReason={NO_METADATA_REASON}
 								onCheckedChange={(checked) =>
 								{
 									setSidebarSectionView(
@@ -492,7 +517,13 @@ export function SectionViewMenu({
 						{
 							setNewSectionOpen(true);
 						}}
-						statusFilter={statusFilter}
+						viewAll={
+							section.kind === "routines" ? (
+								<ViewAllScheduledItem />
+							) : (
+								<ViewAllSessionsItem statusFilter={statusFilter} />
+							)
+						}
 					/>
 				</MenuContent>
 			</Menu>

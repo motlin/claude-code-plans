@@ -10,7 +10,7 @@ import
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 
 import {SessionGroups} from "../src/components/sidebar/session-groups";
@@ -175,9 +175,16 @@ async function renderGroups(sessions: unknown[], activeItemId: string | null = n
 			component: () => null,
 		},
 	);
+	const routinesRoute = createRoute(
+		{
+			getParentRoute: () => rootRoute,
+			path: "/routines",
+			component: () => null,
+		},
+	);
 	const router = createRouter(
 		{
-			routeTree: rootRoute.addChildren([homeRoute, sessionRoute, sourceRoute]),
+			routeTree: rootRoute.addChildren([homeRoute, sessionRoute, sourceRoute, routinesRoute]),
 			history: createMemoryHistory(
 				{
 					initialEntries: ["/"],
@@ -937,6 +944,9 @@ describe("sidebar Scheduled section", () =>
 			href: link?.getAttribute("href"),
 			tail: tail?.textContent,
 			tailClass: tail?.className,
+			// A running session's row has no menu, so hovering it must not hide the schedule or the mark.
+			menuButton: section?.querySelector('[aria-label^="More options for"]'),
+			hoverHidesMark: section?.querySelector("[data-row-decoration]")?.closest(".group\\/session-row"),
 			mark: section?.querySelector('[data-row-decoration] [role="img"]')?.getAttribute("aria-label"),
 		};
 		if (!link) throw new Error("no routine link");
@@ -971,8 +981,9 @@ describe("sidebar Scheduled section", () =>
 					rows: ["Routine cron Running"],
 					href: "/session/w1/source/record-cron",
 					tail: "Every day at 9:00 AM",
-					tailClass:
-						"pointer-events-none flex items-center gap-1.5 group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 group-data-[menu-open=true]:opacity-0",
+					tailClass: "pointer-events-none flex items-center gap-1.5",
+					menuButton: null,
+					hoverHidesMark: null,
 					mark: "Running",
 				},
 			},
@@ -1156,6 +1167,220 @@ describe("sidebar Scheduled section", () =>
 				firstPage: 20,
 				allRows: 22,
 				afterShowLess: 20,
+			},
+		);
+	});
+
+	it("marks a finished row's session read or unread from the row's menu button and right-click menu", async () =>
+	{
+		const persisted: string[] = [];
+		__unreadStoreTesting.reset();
+		__unreadStoreTesting.setPersist(async (sessionId, action) =>
+			Promise.resolve(persisted.push(`${action} ${sessionId}`)),
+		);
+		syncUnseenFromSummaries(FIXTURE);
+		setRoutinesSectionShown(true);
+		const {container} = await renderGroups(FIXTURE, null, [routine("cron", "r1"), routine("unloaded", "gone")]);
+		fireEvent.click(scheduledToggle(container));
+
+		const menuButtons = [
+			...(scheduledSection(container)?.querySelectorAll('[aria-label^="More options for"]') ?? []),
+		];
+		const row = menuButtons[0]?.closest("[data-row]");
+		fireEvent.click(menuButtons[0]!);
+		const fromButton = menuItemNames(await waitFor(() => screen.getByRole("menu")));
+		const whileOpen = row?.getAttribute("data-menu-open");
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Mark as read",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		const fromRightClick = menuItemNames(await openRowMenu("Routine cron"));
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Mark as unread",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(persisted).toHaveLength(2);
+		});
+
+		expect(
+			{
+				labels: menuButtons.map((button) => button.getAttribute("aria-label")),
+				fromButton,
+				whileOpen,
+				fromRightClick,
+				persisted,
+				tailClass: row?.querySelector("[data-routine-schedule]")?.className,
+			},
+		).toStrictEqual(
+			{
+				labels: ["More options for Routine cron"],
+				fromButton: ["Mark as read"],
+				whileOpen: "true",
+				fromRightClick: ["Mark as unread"],
+				persisted: ["reviewed r1", "unreviewed r1"],
+				tailClass:
+					"pointer-events-none flex items-center gap-1.5 group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 group-data-[menu-open=true]:opacity-0",
+			},
+		);
+	});
+
+	it("sorts, groups and hides itself from its own Group and sort menu", async () =>
+	{
+		setRoutinesSectionShown(true);
+		const {container, router} = await renderGroups(FIXTURE, null, [
+			routine("b", "d2"),
+			routine("c", "w1"),
+			routine("a", "d1"),
+		]);
+		fireEvent.click(scheduledToggle(container));
+		const rows = () =>
+			[...(scheduledSection(container)?.querySelectorAll("[data-group-name], a [data-row-label]") ?? [])].map(
+				(label) => label.textContent,
+			);
+		const openMenu = async () =>
+		{
+			fireEvent.click(
+				within(scheduledSection(container)!).getByRole(
+					"button",
+					{
+						name: "Group and sort",
+					},
+				),
+			);
+			return await waitFor(() => screen.getByRole("menu"));
+		};
+		const itemsOf = (menu: HTMLElement) =>
+			[...menu.querySelectorAll('[role^="menuitem"]')].map((item) => item.textContent.trim());
+		const openSubmenu = async (name: RegExp) =>
+		{
+			const trigger = screen.getByRole(
+				"menuitem",
+				{
+					name,
+				},
+			);
+			act(() =>
+			{
+				trigger.focus();
+			});
+			fireEvent.keyDown(
+				trigger,
+				{
+					key: "ArrowRight",
+				},
+			);
+			return await waitFor(() =>
+			{
+				const submenu = screen.getAllByRole("menu").at(-1);
+				if (submenu === undefined || screen.getAllByRole("menu").length < 2) throw new Error("no submenu");
+				return submenu;
+			});
+		};
+		const choose = (menu: HTMLElement, name: string) =>
+		{
+			fireEvent.click(
+				within(menu).getByRole(
+					"menuitemradio",
+					{
+						name,
+					},
+				),
+			);
+		};
+		const closeSubmenu = async (menu: HTMLElement) =>
+		{
+			fireEvent.keyDown(
+				menu,
+				{
+					key: "ArrowLeft",
+				},
+			);
+			await waitFor(() =>
+			{
+				expect(screen.getAllByRole("menu")).toHaveLength(1);
+			});
+		};
+
+		const byActivity = rows();
+		const top = itemsOf(await openMenu());
+		const sortBy = await openSubmenu(/^Sort by/);
+		choose(sortBy, "Name");
+		const byName = rows();
+		await closeSubmenu(sortBy);
+		const groupBy = await openSubmenu(/^Group by/);
+		choose(groupBy, "Status");
+		const byStatus = rows();
+		await closeSubmenu(groupBy);
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "View all",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(router.state.location.pathname).toBe("/routines");
+		});
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		await openMenu();
+		const show = await openSubmenu(/^Show/);
+		const metadata = within(show).getByRole(
+			"menuitemcheckbox",
+			{
+				name: "Metadata",
+			},
+		);
+		const showItems = itemsOf(show);
+		const metadataReason = document.getElementById(metadata.getAttribute("aria-describedby") ?? "")?.textContent;
+		fireEvent.click(
+			within(show).getByRole(
+				"menuitemcheckbox",
+				{
+					name: "Scheduled",
+				},
+			),
+		);
+
+		expect(
+			{
+				byActivity,
+				top,
+				byName,
+				byStatus,
+				showItems,
+				metadataDisabled: metadata.getAttribute("aria-disabled"),
+				metadataReason,
+				section: scheduledSection(container),
+			},
+		).toStrictEqual(
+			{
+				byActivity: ["Scheduled", "Routine c Running", "Routine a", "Routine b"],
+				top: ["Group byNone", "Sort byLast updated", "Show", "New section", "Reset to defaults", "View all"],
+				byName: ["Scheduled", "Routine a", "Routine b", "Routine c Running"],
+				byStatus: ["Scheduled", "Working", "Routine c Running", "Idle", "Routine a", "Routine b"],
+				showItems: ["Metadata", "Scheduled"],
+				metadataDisabled: "true",
+				metadataReason: "Metadata is shown for sessions only.",
+				section: null,
 			},
 		);
 	});

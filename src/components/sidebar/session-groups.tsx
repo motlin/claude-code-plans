@@ -50,7 +50,6 @@ import
 	moveSidebarSection,
 	readSidebarSections,
 	type SidebarSection,
-	useRoutinesSectionShown,
 	useSidebarSections,
 } from "../../lib/sidebar-sections";
 import {slotToIndex} from "../../lib/sidebar-drag";
@@ -338,7 +337,8 @@ export function SessionGroups({
 	const {assignments, order} = useSessionGroups();
 	const sections = useSidebarSections();
 	const manualSections = useMemo(() => sections.filter((section) => section.kind === "manual"), [sections]);
-	const routinesShown = useRoutinesSectionShown();
+	const routinesSection = sections.find((section) => section.kind === "routines" && section.shown);
+	const routinesShown = routinesSection !== undefined;
 	const {data: routines = NO_ROUTINES, dataUpdatedAt: routinesUpdatedAt} = useQuery(
 		{
 			...routinesQueryOptions,
@@ -710,12 +710,14 @@ export function SessionGroups({
 								})}
 						dragRowProps={rowProps}
 					/>
-					{activeRoutines.length > 0 && (
+					{routinesSection !== undefined && activeRoutines.length > 0 && (
 						<ScheduledSubList
+							section={routinesSection}
+							statusFilter={prefs.statusFilter}
 							routines={activeRoutines}
 							now={routinesUpdatedAt}
 							sessions={selectionApi.sessions}
-							expanded={!collapsed.has(ROUTINES_GROUP_KEY)}
+							collapsedKeys={collapsed}
 							sectionKeys={sectionKeys}
 							activeItemId={activeItemId}
 						/>

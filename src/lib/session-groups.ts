@@ -308,7 +308,7 @@ const NO_NESTED: ReadonlyMap<string, never[]> = new Map();
  * Upstream `tQ`'s truncation: the first `pageSize` rows plus the rows revealed past them, unless
  * that would hide a single row (`eb`), in which case every row shows.
  */
-export function truncateRows<Row>(
+function truncateRows<Row>(
 	rows: Row[],
 	pageSize: number,
 	extraRevealed: number,
@@ -627,6 +627,50 @@ export function buildGroups<Row extends SessionGroupRow>(
 	return groupResolved(rows, resolveRows(rows, prefs, now), prefs, now, revealed, projectOrder);
 }
 
+/** A section's own date or status headings (upstream `v8`), or null when it lists its rows flat. */
+function sectionHeadings<Row extends SessionGroupRow>(
+	section: Pick<SidebarSection, "id" | "groupBy">,
+	resolved: ResolvedRows<Row>,
+	now: number,
+	revealed: RevealedRows,
+): SessionGroup<Row>[] | null
+{
+	const prefix = `section:${section.id}:`;
+	if (section.groupBy === "date")
+	{
+		return buildDateGroups(resolved.visible, now, revealed, resolved.nested, prefix);
+	}
+	return section.groupBy === "status" ? stateGroups(resolved, revealed, prefix) : null;
+}
+
+/** The Scheduled section's rows (upstream `d3`) in its own Sort by, as one group and under its own headings. */
+export function buildScheduledSection<Row extends SessionGroupRow>(
+	rows: readonly Row[],
+	section: Pick<SidebarSection, "id" | "groupBy" | "sortBy" | "sortDirection">,
+	now: number,
+	revealed: RevealedRows,
+):
+{
+	group: SessionGroup<Row>;
+	subgroups: SessionGroup<Row>[] | null;
+}
+{
+	const visible = rows.toSorted(sessionRowComparator(section.sortBy, section.sortDirection));
+	return {
+		group: group(ROUTINES_GROUP_KEY, "Scheduled", visible, revealed),
+		subgroups: sectionHeadings(
+			section,
+			{
+				visible,
+				familyBucket: new Map(visible.map((row) => [row.sessionId, row.bucket])),
+				nested: NO_NESTED,
+			},
+			now,
+			revealed,
+		),
+	};
+}
+
 /** One manual section: all its rows as one group, and its own date or status headings when it groups. */
 export interface ManualSectionGroups<Row extends SessionGroupRow>
 {
@@ -689,21 +733,18 @@ export function buildSidebarSections<Row extends SessionGroupRow>(
 			.filter((row) => sectionOf(row.sessionId) === section.id)
 			.toSorted(sessionRowComparator(section.sortBy, section.sortDirection))
 			.toSorted((first, second) => rank(first) - rank(second));
-		const prefix = `section:${section.id}:`;
-		const own =
-		{
-			...resolved,
-			visible: heads,
-		};
 		return {
 			id: section.id,
 			group: group(customGroupKey(section.id), section.name, heads, revealed, resolved.nested),
-			subgroups:
-				section.groupBy === "date"
-					? buildDateGroups(heads, now, revealed, resolved.nested, prefix)
-					: section.groupBy === "status"
-						? stateGroups(own, revealed, prefix)
-						: null,
+			subgroups: sectionHeadings(
+				section,
+				{
+					...resolved,
+					visible: heads,
+				},
+				now,
+				revealed,
+			),
 		};
 	});
 	return {

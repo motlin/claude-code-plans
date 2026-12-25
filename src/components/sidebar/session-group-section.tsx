@@ -116,7 +116,7 @@ const DESCRIBED_ROW_CLASS =
  * or keyboard focus (always on touch, and while its menu is open), then a folder or manual section's
  * own +. Upstream's hub-rail sidebar puts no generic New session + on any header: the New nav row has it.
  */
-function HeaderControls({filterSlot, trailing}: {filterSlot: ReactNode; trailing?: ReactNode})
+export function HeaderControls({filterSlot, trailing}: {filterSlot: ReactNode; trailing?: ReactNode})
 {
 	const hasFilter = filterSlot !== undefined && filterSlot !== null;
 	if (!hasFilter && trailing === undefined) return null;

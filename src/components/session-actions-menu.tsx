@@ -43,7 +43,6 @@ import {placePin} from "../lib/pinned-sessions";
 import {useSidebarSections} from "../lib/sidebar-sections";
 import {familyKey, toggleFamilyCollapsed, useSidebarState} from "../lib/sidebar-store";
 import {hasUnseenWork, markSeen, markUnseen, subscribeUnseenWork} from "../lib/unread-store";
-import {setSidebarMenuOpen} from "../lib/sidebar-menu-open";
 import {InlineRenameInput} from "./inline-rename-input";
 import {NewGroupDialog} from "./new-group-dialog";
 import {usePrCardContext} from "./pr-card-context";
@@ -71,6 +70,7 @@ import
 import {ContextMenuArea} from "./context-menu-area";
 import {useLazyMenuTrigger} from "./use-lazy-menu-trigger";
 import {useSessionMenuRunner} from "./use-session-menu-runner";
+import {useSidebarMenuOpenWhile} from "./use-sidebar-menu-open-while";
 import {useRenameAfterMenuClose} from "./use-rename-after-menu-close";
 import type {SessionMenuRun} from "./use-session-menu-runner";
 
@@ -563,29 +563,8 @@ function RowMenuBody({
 	return <SessionMenuBody session={session} pinnedRow={pinnedRow} familyHead={familyHead} />;
 }
 
-/**
- * Upstream `AG`: a row's menu, context menu or dialog holds the sidebar's `overflowMenuOpen` while open, and
- * releases it when it closes or the row unmounts with it open.
- */
-function useSidebarMenuOpenWhile(open: boolean): void
-{
-	const reported = useRef(false);
-	useEffect(() =>
-	{
-		if (open === reported.current) return;
-		reported.current = open;
-		setSidebarMenuOpen(open);
-	}, [open]);
-	useEffect(
-		() => () =>
-		{
-			if (reported.current) setSidebarMenuOpen(false);
-		},
-		[],
-	);
-}
-
-const KEBAB_CLASS =
+/** A sidebar row's menu button, shown while its `group/session-row` is hovered or focused. */
+export const ROW_KEBAB_CLASS =
 	"df-touch-reveal absolute top-1/2 right-[var(--sb-row-ctl-inset)] flex size-[var(--sb-row-ctl,24px)] -translate-y-1/2 items-center justify-center rounded-r5 text-secondary hover:text-primary aria-expanded:text-primary opacity-0 focus-visible:opacity-100 hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus group-hover/session-row:opacity-100 group-has-[:focus-visible]/session-row:opacity-100 data-[popup-open]:opacity-100 data-[popup-open]:bg-fill-ghost-hover";
 
 /**
@@ -720,7 +699,7 @@ export function SessionActionsMenu({
 				{
 					tabIndex: kebabTabIndex,
 				}),
-		className: KEBAB_CLASS,
+		className: ROW_KEBAB_CLASS,
 	};
 	const kebabIcon = <Ellipsis aria-hidden="true" className="size-4" />;
 	const kebab = lazyKebab.mounted ? (
