@@ -2494,17 +2494,43 @@ describe("SessionPaneControls", () =>
 			toggleSideChat(id);
 		});
 		const draftAfterHide = draft();
+		const menuBeforeRename = await openTabMenu("Side chat, Working");
+		await clickRow("Rename");
+		const renameField = await screen.findByRole<HTMLInputElement>(
+			"textbox",
+			{
+				name: "Rename tab",
+			},
+		);
+		const renamed = await change(() =>
+		{
+			fireEvent.change(
+				renameField,
+				{
+					target:
+					{
+						value: " Naming ",
+					},
+				},
+			);
+			fireEvent.keyDown(
+				renameField,
+				{
+					key: "Enter",
+				},
+			);
+		});
 		const closed = await change(() =>
 		{
 			fireEvent.keyDown(
-				tabNamed("Side chat, Working"),
+				tabNamed("Naming, Working"),
 				{
 					key: "Delete",
 				},
 			);
 		});
 		const afterClose = getSideChat(id).open;
-		await change(() =>
+		const reopened = await change(() =>
 		{
 			openSideChat(id);
 		});
@@ -2523,8 +2549,11 @@ describe("SessionPaneControls", () =>
 				excerpted,
 				hidden,
 				toggled,
+				menuBeforeRename,
+				renamed,
 				closed,
 				afterClose,
+				reopened,
 				closedFromStore,
 				drafts: [draftAfterTab, draftAfterHide, draftAfterClose],
 			},
@@ -2537,7 +2566,7 @@ describe("SessionPaneControls", () =>
 					tablists: ["Side panel tabs"],
 					icon: true,
 					question: "Side chat question",
-					menu: ["Close tab", "─", "Undock side chat", "Open in new window"],
+					menu: ["Close tab", "─", "Rename", "Undock side chat", "Open in new window"],
 				},
 				working: [[chat, "Side chat, Working", true]],
 				behind: [
@@ -2555,8 +2584,28 @@ describe("SessionPaneControls", () =>
 					questions: ["Still thinking?"],
 				},
 				toggled: excerpted,
+				menuBeforeRename: [
+					"Close tab",
+					"Close other tabs",
+					"Close tabs to the right",
+					"Close all tabs",
+					"─",
+					"Rename",
+					"Undock side chat",
+					"Open in new window",
+					"─",
+					"Reorder",
+				],
+				renamed: [
+					[chat, "Naming, Working", true],
+					["links", "links", false],
+				],
 				closed: [["links", "links", true]],
 				afterClose: false,
+				reopened: [
+					["links", "links", false],
+					[chat, "Side chat", true],
+				],
 				closedFromStore: [["links", "links", true]],
 				drafts: [
 					["Half a thought", 14],

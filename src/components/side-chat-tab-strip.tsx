@@ -52,6 +52,9 @@ const END_SLACK_STYLE =
 
 const CLOSE_HINT = "Press Delete or Backspace to close the side chat. A working side chat is stopped first.";
 
+/** What the side chat's tab reads until it is renamed. */
+export const SIDE_CHAT_LABEL = "Side chat";
+
 export type SideChatStatus = "Working" | "Stopping…";
 
 /** The tab menu's local extras, which move the side chat out of its dock. */
@@ -85,7 +88,15 @@ export function SideChatDockItems({sessionId}: {sessionId: string})
  * all close (and so discard) the side chat. The menu also carries the local Undock / Open in new window extras. Only a
  * side chat in a tile of its own draws it; in the side panel its tab is a page of the panel's strip.
  */
-export function SideChatTabStrip({sessionId, status}: {sessionId: string; status: SideChatStatus | null})
+export function SideChatTabStrip({
+	sessionId,
+	name,
+	status,
+}: {
+	sessionId: string;
+	name: string | undefined;
+	status: SideChatStatus | null;
+})
 {
 	const hintId = useId();
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -162,7 +173,7 @@ export function SideChatTabStrip({sessionId, status}: {sessionId: string; status
 									className={TAB_LABEL_CLASS}
 								>
 									<span className="text-start whitespace-nowrap">
-										Side chat
+										{name ?? SIDE_CHAT_LABEL}
 										{status !== null && <span className="sr-only">, {status}</span>}
 									</span>
 								</span>

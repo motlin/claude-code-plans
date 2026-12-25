@@ -15,6 +15,7 @@ import
 	clearSideChat,
 	closeSideChat,
 	removeSideChatExcerpt,
+	renameSideChat,
 	type SideChatEntry,
 	type SideChatExcerpt,
 	setSideChatDraft,
@@ -30,7 +31,7 @@ import {NoticeBanner} from "./notice-banner";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
-import {SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
+import {SIDE_CHAT_LABEL, SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
 import {useToast} from "./toast-context";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
@@ -50,7 +51,7 @@ const RESET_COMMAND = /^\/(?:clear|reset|new)(?:\s|$)/i;
 const EMPTY_NOTE = "Claude sees this session. Nothing here is added to it.";
 
 /** The docked side chat as upstream's one session page (`chat:side-chat:<id>`) of the side panel's strip. */
-function sideChatPages(sessionId: string, status: SideChatStatus | null): PublishedPages
+function sideChatPages(sessionId: string, name: string | undefined, status: SideChatStatus | null): PublishedPages
 {
 	const id = `side-chat:${sessionId}`;
 	const close = () =>
@@ -61,10 +62,16 @@ function sideChatPages(sessionId: string, status: SideChatStatus | null): Publis
 		tabs: [
 			{
 				id,
-				label: "Side chat",
+				label: name ?? SIDE_CHAT_LABEL,
 				icon: <ICON_GLYPHS.Chats aria-hidden="true" className="size-4 shrink-0" />,
 				detail: undefined,
 				preview: false,
+				...(name === undefined
+					? {}
+					:
+						{
+							name,
+						}),
 				...(status === null
 					? {}
 					:
@@ -82,6 +89,10 @@ function sideChatPages(sessionId: string, status: SideChatStatus | null): Publis
 		closeMany: (ids) =>
 		{
 			if (ids.includes(id)) close();
+		},
+		rename: (_id, newName) =>
+		{
+			renameSideChat(sessionId, newName);
 		},
 		renderTabMenuItems: () => <SideChatDockItems sessionId={sessionId} />,
 	};
@@ -105,7 +116,7 @@ export function SideChatPanel({
 	chrome?: PaneChrome;
 })
 {
-	const {entries, excerpts, draft} = useSideChat(sessionId);
+	const {entries, excerpts, draft, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const listRef = useRef<HTMLOListElement>(null);
@@ -117,7 +128,7 @@ export function SideChatPanel({
 	const lastEntry = entries.at(-1);
 	const sidePanel = useContext(PanePagesContext);
 	const shown = active && sidePanel?.shown !== false;
-	const pages = useMemo(() => sideChatPages(sessionId, workingStatus), [sessionId, workingStatus]);
+	const pages = useMemo(() => sideChatPages(sessionId, name, workingStatus), [sessionId, name, workingStatus]);
 	usePublishPages("side-chat", pages);
 
 	// A new input holding a kept draft starts with its caret at the front; typing goes on from the end.
@@ -285,7 +296,7 @@ export function SideChatPanel({
 				{sidePanel === null && (
 					<PaneHeaderRow
 						label="Side chat"
-						title={<SideChatTabStrip sessionId={sessionId} status={workingStatus} />}
+						title={<SideChatTabStrip sessionId={sessionId} name={name} status={workingStatus} />}
 						actions={chrome?.controls}
 						moveHandle={chrome?.moveHandle}
 					/>

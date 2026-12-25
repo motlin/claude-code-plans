@@ -20,10 +20,12 @@ import {parseBtwCommand, sideChatBranchTitle} from "../src/lib/side-chat";
 import
 {
 	askSideChat,
+	branchSideChatEntry,
 	closeSideChat,
 	getSideChat,
 	openSideChat,
 	openSideChatWithContext,
+	renameSideChat,
 	resetSideChatStore,
 	setSideChatDraft,
 	setSideChatMode,
@@ -755,7 +757,7 @@ describe("SideChat", () =>
 		});
 	});
 
-	it("branches an answer into a titled fork and navigates to it", async () =>
+	it("branches an answer into a titled fork, under the name the side chat was given, and navigates to it", async () =>
 	{
 		const fetchMock = vi
 			.fn<(url: string, init: RequestInit) => Promise<Response>>()
@@ -834,6 +836,33 @@ describe("SideChat", () =>
 						id: "session-fork-200",
 					},
 				},
+			],
+		]);
+
+		fetchMock
+			.mockResolvedValueOnce(
+				ndjsonResponse([
+					{
+						type: "result",
+						is_error: false,
+						session_id: "session-fork-201",
+					},
+				]),
+			)
+			.mockResolvedValueOnce(Response.json({}));
+		await act(async () =>
+		{
+			renameSideChat(SESSION_ID, " Naming ");
+			await branchSideChatEntry(SESSION_ID, getSideChat(SESSION_ID).entries[0]!.id);
+		});
+		expect(fetchMock.mock.calls.slice(4).map(([url, init]) => [url, init.body])).toEqual([
+			[
+				"/api/sessions/session-fork-201/title",
+				JSON.stringify(
+					{
+						title: "Naming",
+					},
+				),
 			],
 		]);
 	});
@@ -955,6 +984,7 @@ describe("closeSideChat", () =>
 		await askSideChat(SESSION_ID, "What does load() do?");
 		openSideChatWithContext(SESSION_ID, "x");
 		setSideChatDraft(SESSION_ID, "And what does");
+		renameSideChat(SESSION_ID, "Naming");
 
 		closeSideChat(SESSION_ID);
 

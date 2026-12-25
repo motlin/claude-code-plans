@@ -45,6 +45,8 @@ export interface SideChatSession
 	excerpts: readonly SideChatExcerpt[];
 	/** The unsent question, kept here because hiding the side panel unmounts the input. */
 	draft: string;
+	/** The name given by Rename; absent while the tab reads "Side chat". */
+	name?: string;
 }
 
 const NO_ANSWER_MESSAGE = "No answer yet. Send a message in the main chat first, then ask again.";
@@ -164,6 +166,21 @@ export function setSideChatDraft(sessionId: string, draft: string): void
 	}));
 }
 
+/** Names the side chat's tab, and the sessions branched from it; a blank name brings the automatic ones back. */
+export function renameSideChat(sessionId: string, name: string): void
+{
+	const trimmed = name.trim();
+	update(sessionId, ({name: _previous, ...unnamed}) =>
+		trimmed === ""
+			? unnamed
+			:
+				{
+					...unnamed,
+					name: trimmed,
+				},
+	);
+}
+
 /** The question as the fork sees it: its excerpts as `<!-- attach -->` blocks, then the question. */
 function entryPrompt({question, excerpts = []}: SideChatEntry): string
 {
@@ -180,13 +197,13 @@ function entryPrompt({question, excerpts = []}: SideChatEntry): string
 
 /**
  * Upstream's side chat is ephemeral: closing it stops any pending answer and
- * discards the thread, waiting excerpts and draft, so the next open starts afresh.
+ * discards the thread, waiting excerpts, draft and name, so the next open starts afresh.
  * Only the mode survives. Dock/undock/popout go through `setSideChatMode`.
  */
 export function closeSideChat(sessionId: string): void
 {
 	for (const entry of getSideChat(sessionId).entries) void stopEntry(sessionId, entry.id);
-	update(sessionId, (session) => (
+	update(sessionId, ({name: _name, ...session}) => (
 	{
 		...session,
 		open: false,
@@ -430,12 +447,13 @@ export async function stopEntry(sessionId: string, entryId: number): Promise<voi
 /**
  * "Branch to new chat": replay the side question as a real forked session via
  * `/api/chat` (the same `--fork-session` call without
- * `--no-session-persistence`), title the fork `btw: <question>` and resolve
- * with its id. Resolves null when the fork never reported a session id.
+ * `--no-session-persistence`), title the fork with the side chat's name, or
+ * `btw: <question>` without one, and resolve with its id. Resolves null when the fork never reported a session id.
  */
 export async function branchSideChatEntry(sessionId: string, entryId: number): Promise<string | null>
 {
-	const entry = getSideChat(sessionId).entries.find((e) => e.id === entryId);
+	const {entries, name} = getSideChat(sessionId);
+	const entry = entries.find((e) => e.id === entryId);
 	if (entry === undefined) return null;
 	updateEntry(sessionId, entryId, (e) => (
 	{
@@ -484,7 +502,7 @@ export async function branchSideChatEntry(sessionId: string, entryId: number): P
 				},
 				body: JSON.stringify(
 					{
-						title: sideChatBranchTitle(entry.question),
+						title: name ?? sideChatBranchTitle(entry.question),
 					},
 				),
 			},
