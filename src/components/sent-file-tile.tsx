@@ -9,7 +9,7 @@ import {FileRefsContext} from "./file-refs-context";
 import {AttachmentFileContextMenu} from "./files/attachment-file-context-menu";
 import {absoluteMentionPath, mentionPath} from "./files/mention-path";
 import {Tooltip} from "./ui/tooltip";
-import {fileRefActivationProps, useCheckedOpen, useDefaultAppOpen} from "./use-file-ref-link";
+import {fileRefActivationProps, useDefaultAppOpen} from "./use-file-ref-link";
 
 /** Upstream's compact MessageAttachments tile root: as wide as its content, 64px high at every density. */
 const TILE_CLASS =
@@ -163,22 +163,22 @@ function FolderCaption({folder, label}: {folder: string; label: string})
 	);
 }
 
-/** The tile's CardLink: click opens the file in the Files pane, ⌘/Ctrl-click with its default app inside the cwd. */
+/**
+ * The tile's CardLink: click opens the file in the Files pane, ⌘/Ctrl-click with its default app inside the cwd.
+ * Like upstream's "filePaneOnly" open, a click never checks the file first: the pane says when it is gone.
+ */
 function FileCardLink({
 	path,
-	sessionId,
 	open,
 	describedBy,
 	children,
 }: {
 	path: string;
-	sessionId: string;
 	open: (ref: FileRef) => void;
 	describedBy: string | undefined;
 	children: ReactNode;
 })
 {
-	const checkedOpen = useCheckedOpen(sessionId, open);
 	const openDefaultApp = useDefaultAppOpen();
 	return (
 		<span
@@ -186,7 +186,10 @@ function FileCardLink({
 				{
 					path,
 				},
-				(ref, element) => void checkedOpen(ref, element),
+				(ref) =>
+				{
+					open(ref);
+				},
 				openDefaultApp,
 			)}
 			data-cds="CardLink"
@@ -263,7 +266,6 @@ export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentF
 							) : (
 								<FileCardLink
 									path={openPath}
-									sessionId={context.sessionId}
 									open={context.open}
 									describedBy={badge === "" ? undefined : badgeId}
 								>

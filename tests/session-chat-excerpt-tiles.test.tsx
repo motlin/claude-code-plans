@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {FileRefsProvider} from "../src/components/file-refs-context";
 import {PendingPromptBody} from "../src/components/message-excerpt-tiles";
 import {SessionChat} from "../src/components/session-chat";
+import {ToastProvider} from "../src/components/toast";
 import type {FileRef} from "../src/lib/file-refs";
 import {processTranscript} from "../src/lib/transcript";
 import {LIVE_PROMPT, LONG_BODY} from "./diff-annotation-fixtures";
@@ -643,8 +644,9 @@ describe("sent file tiles", () =>
 		]);
 	});
 
-	it("opens a file tile in the Files pane, or with its default app on a ⌘-click inside the cwd, but no folder", async () =>
+	it("opens a file tile in the Files pane, or with its default app on a ⌘-click inside the cwd, even when it is gone, but no folder", async () =>
 	{
+		const GONE = "/tmp/alice/src/gone.ts";
 		const requests: unknown[] = [];
 		vi.stubGlobal(
 			"fetch",
@@ -659,11 +661,24 @@ describe("sent file tiles", () =>
 					return Promise.resolve(
 						Response.json(
 							{
-								statuses: Object.fromEntries((body.paths ?? []).map((path) => [path, "exists"])),
+								statuses: Object.fromEntries(
+									(body.paths ?? []).map((path) => [path, path === GONE ? "missing" : "exists"]),
+								),
 							},
 						),
 					);
 				requests.push([url, body]);
+				if (body.path === GONE)
+					return Promise.resolve(
+						Response.json(
+							{
+								error: "File not found",
+							},
+							{
+								status: 404,
+							},
+						),
+					);
 				return Promise.resolve(
 					Response.json(
 						{
@@ -683,14 +698,20 @@ describe("sent file tiles", () =>
 		};
 		const {container} = render(
 			<QueryClientProvider client={new QueryClient()}>
-				<FileRefsProvider value={refs}>
-					<PendingPromptBody prompt={'@"src/a.ts" @"/tmp/bob/b.ts" @"docs/"'} pending={false} />
-				</FileRefsProvider>
+				<ToastProvider>
+					<FileRefsProvider value={refs}>
+						<PendingPromptBody
+							prompt={'@"src/a.ts" @"/tmp/bob/b.ts" @"src/gone.ts" @"docs/"'}
+							pending={false}
+						/>
+					</FileRefsProvider>
+				</ToastProvider>
 			</QueryClientProvider>,
 		);
 		const links = Array.from(container.querySelectorAll<HTMLElement>("[data-cds=CardLink]"));
-		const [inside, outside] = links;
-		if (inside === undefined || outside === undefined) throw new Error("no CardLink on the file tiles");
+		const [inside, outside, gone] = links;
+		if (inside === undefined || outside === undefined || gone === undefined)
+			throw new Error("no CardLink on the file tiles");
 
 		expect(
 			{
@@ -720,8 +741,14 @@ describe("sent file tiles", () =>
 						name: "/tmp/bob/b.ts",
 						describedBy: "TS",
 					},
+					{
+						role: "button",
+						tabIndex: 0,
+						name: "src/gone.ts",
+						describedBy: "TS",
+					},
 				],
-				hoverFills: [true, true, false],
+				hoverFills: [true, true, true, false],
 			},
 		);
 
@@ -743,6 +770,8 @@ describe("sent file tiles", () =>
 			() => fireEvent.click(outside, metaKey),
 			press("Enter"),
 			press(" "),
+			() => fireEvent.click(gone),
+			() => fireEvent.click(gone, metaKey),
 		])
 		{
 			open.mockClear();
@@ -785,7 +814,23 @@ describe("sent file tiles", () =>
 			inPane("/tmp/bob/b.ts"),
 			inPane("/tmp/alice/src/a.ts"),
 			inPane("/tmp/alice/src/a.ts"),
+			// The Files pane then says "Couldn’t find this file".
+			inPane(GONE),
+			{
+				opened: [],
+				requests: [
+					[
+						"/api/open-file",
+						{
+							path: GONE,
+						},
+					],
+				],
+			},
 		]);
+		expect((await screen.findByText("Couldn’t open this file with the default app.")).textContent).toBe(
+			"Couldn’t open this file with the default app.",
+		);
 	});
 
 	it("keeps the end of a name that is cut, and shows the whole name above and the whole path below", () =>
