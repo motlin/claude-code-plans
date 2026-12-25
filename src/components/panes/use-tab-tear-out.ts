@@ -1,13 +1,16 @@
 import {type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
+import {flushSync} from "react-dom";
 
 import type {PaneKind, StackNode} from "../../lib/pane-layout";
 import {resolveTileDrop, type TileDropTarget} from "../../lib/tile-drop";
-import {findStripDrop, markStripDrop, type StripDrop} from "./strip-drop";
+import {findStripDrop, isHeldAtCollapse, markStripDrop, type StripDrop} from "./strip-drop";
 import {measureRects, type Point} from "./use-tile-drag";
 
 interface TearOutHost
 {
 	root: StackNode;
+	/** Collapses the expanded pane; null when none is expanded. */
+	collapse: (() => void) | null;
 	/** The layout `tab` leaves behind, and the name its old tile has there. */
 	without: (tab: PaneKind) =>
 	{
@@ -45,6 +48,8 @@ interface Torn
 	ghost: HTMLElement;
 	target: TileDropTarget | null;
 	drop: StripDrop | null;
+	/** Where the tab was when it collapsed the expanded pane, until it is well past there. */
+	collapsedAt: Point | null;
 }
 
 /** The label that follows the pointer while its tab is off the strip (upstream's `hold`). */
@@ -62,7 +67,8 @@ function createGhost(doc: Document, label: string): HTMLElement
 
 /**
  * Upstream's tab tear-out (c3afa59a6): a tab dragged off its strip joins another strip when released over it, and gets a
- * tile of its own when released beside a tile. The tab stays in its strip until the release.
+ * tile of its own when released beside a tile. The tab stays in its strip until the release. An expanded pane collapses
+ * first, so there are tiles to go beside.
  */
 export function useTabTearOut(
 	rootRef: RefObject<HTMLDivElement | null>,
@@ -113,11 +119,20 @@ export function useTabTearOut(
 				ghost: createGhost(root.ownerDocument, tab.label),
 				target: null,
 				drop: null,
+				collapsedAt: null,
 			};
 			const torn = tornRef.current;
 			torn.ghost.style.transform = `translate(${point.x + 12}px, ${point.y + 12}px)`;
 			const over = findStripDrop(root, point, torn.drop?.at ?? null, null);
-			torn.drop = over !== null && over.at !== latest.current.stripOf(tab.pane) ? over : null;
+			const {collapse, stripOf} = latest.current;
+			if (collapse !== null && over?.at !== stripOf(tab.pane))
+			{
+				torn.collapsedAt = point;
+				flushSync(collapse);
+			}
+			if (isHeldAtCollapse(torn.collapsedAt, point)) return;
+			torn.collapsedAt = null;
+			torn.drop = over !== null && over.at !== stripOf(tab.pane) ? over : null;
 			markStripDrop(root, torn.drop);
 			torn.target = null;
 			let shown: TileDropTarget | null = null;

@@ -67,10 +67,10 @@ interface StripDragHost
 	select: (id: string) => void;
 	/** Moves `id` to the place `target` has; runs inside the slide. */
 	drop: (id: string, target: string) => void;
-	/** Whether a tab can leave the strip now. */
-	tearsOut: boolean;
+	/** Whether a pane covers the tiles, which a tab leaving the strip collapses. */
+	expanded: boolean;
 	/** Drags the strip's tile when its tabs are all of one pane; false when there is a pane to tear out. */
-	dragTile: (press: TilePress) => boolean;
+	dragTile: (press: TilePress, point: Point) => boolean;
 	/** The tab is off the strip with the pointer at `point`, which another strip or a tile of its own may take. */
 	tearOut: (id: string, start: Point, point: Point) => void;
 	/** The tab came back to the strip, or was released off it with `commit`. */
@@ -192,11 +192,13 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 					x: moved.clientX,
 					y: moved.clientY,
 				};
-				// A lone tab has no place to move to, so it leaves at once (upstream's `tearsOutAtOnce`).
+				// A lone tab has no place to move to, so it leaves at once (upstream's `tearsOutAtOnce`), except that an
+				// expanded pane stays so until the tab is off its strip.
 				const lone = list.querySelectorAll(":scope > [data-vtb-id]").length === 1;
 				const far = Math.hypot(point.x - startX, point.y - startY) >= DRAG_START_PX;
-				if (lone && !(far && latest.current.tearsOut)) return;
-				const off = latest.current.tearsOut && (lone || isOffStrip(list, point, torn));
+				const outside = isOffStrip(list, point, torn);
+				if (lone && !(far && (outside || !latest.current.expanded))) return;
+				const off = lone || outside;
 				if (drag === null && !torn)
 				{
 					if (!off && Math.abs(moved.clientX - startX) < DRAG_START_PX) return;
@@ -216,7 +218,7 @@ export function useStripDrag(listRef: RefObject<HTMLElement | null>, host: Strip
 					{
 						if (drag !== null) slideTabs(list, rest);
 						drag = null;
-						if (latest.current.dragTile(press))
+						if (latest.current.dragTile(press, point))
 						{
 							detach();
 							return;

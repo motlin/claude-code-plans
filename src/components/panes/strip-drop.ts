@@ -11,6 +11,26 @@ export interface StripDrop
 	ids: string[];
 }
 
+/** How far a drag that collapsed the expanded pane goes on before it has a place to go: the tiles just came back. */
+const COLLAPSE_HOLD_PX = 24;
+
+/** Whether a drag at `point` is still held where it collapsed the expanded pane, null when it collapsed none. */
+export function isHeldAtCollapse(
+	collapsedAt:
+	{
+		x: number;
+		y: number;
+	} | null,
+	point:
+	{
+		x: number;
+		y: number;
+	},
+): boolean
+{
+	return collapsedAt !== null && Math.hypot(point.x - collapsedAt.x, point.y - collapsedAt.y) < COLLAPSE_HOLD_PX;
+}
+
 const STRIP_SELECTOR = "[data-side-panel-strip]";
 const MARK = "data-tab-drop";
 

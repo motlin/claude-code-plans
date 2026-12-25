@@ -10,7 +10,7 @@ import
 	type DropRect,
 	type TileDropTarget,
 } from "../../lib/tile-drop";
-import {findStripDrop, markStripDrop, type StripDrop} from "./strip-drop";
+import {findStripDrop, isHeldAtCollapse, markStripDrop, type StripDrop} from "./strip-drop";
 
 /** Upstream line mode `dragLift`: the dragged tile's translateZ. */
 export const TILE_DRAG_LIFT_PX = 24;
@@ -43,6 +43,8 @@ interface ActiveDrag
 	pending: TileDropTarget | null;
 	/** The side panel strip the pointer is over, which a release joins. */
 	joining: StripDrop | null;
+	/** Where the drag collapsed the expanded pane, until the pointer is well past there. */
+	collapsedAt: Point | null;
 	detach: () => void;
 }
 
@@ -64,7 +66,8 @@ export interface TileDrag
 	lifted: TileId | null;
 	/** Upstream `dropFeedback.target` for a pointer drag. */
 	target: TileDropTarget | null;
-	start: (tileId: TileId, event: TilePress) => void;
+	/** `collapsedAt` is where the pointer is when the drag is about to collapse the expanded pane. */
+	start: (tileId: TileId, event: TilePress, collapsedAt?: Point) => void;
 }
 
 function slotOf(root: HTMLElement, tileId: TileId): HTMLElement | null
@@ -202,7 +205,7 @@ export function useTileDrag(
 	);
 
 	const start = useCallback(
-		(tileId: TileId, event: TilePress) =>
+		(tileId: TileId, event: TilePress, collapsedAt?: Point) =>
 		{
 			const root = rootRef.current;
 			if (event.button !== 0 || dragRef.current !== null || root === null) return;
@@ -274,18 +277,17 @@ export function useTileDrag(
 				};
 				element.style.setProperty(DRAG_X, `${drag.offset.x}px`);
 				element.style.setProperty(DRAG_Y, `${drag.offset.y}px`);
+				const pointer =
+				{
+					x: moveEvent.clientX,
+					y: moveEvent.clientY,
+				};
+				if (isHeldAtCollapse(drag.collapsedAt, pointer)) return;
+				drag.collapsedAt = null;
 				drag.joining =
 					drag.tileId === "chat"
 						? null
-						: findStripDrop(
-								current,
-								{
-									x: moveEvent.clientX,
-									y: moveEvent.clientY,
-								},
-								drag.joining?.at ?? null,
-								drag.tileId,
-							);
+						: findStripDrop(current, pointer, drag.joining?.at ?? null, drag.tileId);
 				markStripDrop(current, drag.joining);
 				if (drag.joining !== null)
 				{
@@ -361,6 +363,7 @@ export function useTileDrag(
 				rearranged: false,
 				pending: null,
 				joining: null,
+				collapsedAt: collapsedAt ?? null,
 				detach: () =>
 				{
 					view.removeEventListener("pointermove", onMove);

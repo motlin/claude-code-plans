@@ -1929,6 +1929,60 @@ describe("SessionPaneControls", () =>
 		await settle();
 		const reshown = groups();
 		const joined = await drag("terminal", [500, 410], [800, 10]);
+		// A tab leaving the strip of an expanded pane collapses it, and has no place to go until it is 24px further on.
+		const expandedPane = () =>
+			document.querySelector("[data-pane-expanded]")?.closest("[data-tile-slot]")?.getAttribute("data-tile-slot");
+		const expandThenDrag = async (name: string, from: [number, number], path: Array<[number, number]>) =>
+		{
+			tabNamed(name).focus();
+			fireEvent.keyDown(
+				tabNamed(name),
+				{
+					key: "\\",
+					code: "Backslash",
+					metaKey: true,
+					shiftKey: true,
+				},
+			);
+			await settle();
+			const steps: unknown[] = [expandedPane()];
+			pointer("pointerdown", tabNamed(name), ...from);
+			for (const point of path)
+			{
+				pointer("pointermove", document, ...point);
+				steps.push([
+					expandedPane(),
+					document.querySelector("[data-tile-drop-indicator]")?.getAttribute("data-tile-drop-indicator"),
+					document.querySelector("[data-tab-drop]")?.getAttribute("data-side-panel-strip"),
+				]);
+			}
+			pointer("pointerup", document, ...(path.at(-1) ?? from), 0);
+			await settle();
+			return {
+				steps,
+				groups: groups(),
+			};
+		};
+		const releasedAtCollapse = await expandThenDrag("terminal", [500, 10], [[800, 780]]);
+		const tornFromExpanded = await expandThenDrag(
+			"terminal",
+			[500, 10],
+			[
+				[800, 760],
+				[800, 770],
+				[800, 790],
+			],
+		);
+		const loneFromExpanded = await expandThenDrag(
+			"terminal",
+			[500, 410],
+			[
+				[520, 412],
+				[800, 20],
+				[800, 10],
+				[830, 10],
+			],
+		);
 		await drag("terminal", [500, 10], [800, 780]);
 		tabNamed("terminal").focus();
 		fireEvent.keyDown(
@@ -1977,6 +2031,9 @@ describe("SessionPaneControls", () =>
 				hidden,
 				reshown,
 				joined,
+				releasedAtCollapse,
+				tornFromExpanded,
+				loneFromExpanded,
 				groupClosed,
 				added,
 				promoted,
@@ -2019,6 +2076,33 @@ describe("SessionPaneControls", () =>
 				{
 					indicator: undefined,
 					joining: "",
+					groups: [["", ["links", "files", "terminal"], true]],
+				},
+				releasedAtCollapse:
+				{
+					steps: ["launcher", [undefined, undefined, undefined]],
+					groups: [["", ["links", "files", "terminal"], true]],
+				},
+				tornFromExpanded:
+				{
+					steps: [
+						"launcher",
+						[undefined, undefined, undefined],
+						[undefined, undefined, undefined],
+						[undefined, "bottom", undefined],
+					],
+					groups: torn.groups,
+				},
+				// The only tab of its strip takes its whole tile along, once it is off the strip.
+				loneFromExpanded:
+				{
+					steps: [
+						"terminal",
+						["terminal", undefined, undefined],
+						[undefined, undefined, undefined],
+						[undefined, undefined, undefined],
+						[undefined, undefined, ""],
+					],
 					groups: [["", ["links", "files", "terminal"], true]],
 				},
 				groupClosed:

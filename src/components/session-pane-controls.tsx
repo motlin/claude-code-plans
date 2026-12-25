@@ -839,11 +839,11 @@ function SidePanelStrip({
 			{
 				moveTo(id, strip.indexOf(target));
 			},
-			tearsOut: side.tearsOut,
-			dragTile: (press) =>
+			expanded: side.expanded,
+			dragTile: (press, point) =>
 			{
 				if (panel.tabs.length > 1) return false;
-				side.dragTile(tile, press);
+				side.dragTile(tile, press, point);
 				return true;
 			},
 			tearOut: (id, start, point) =>

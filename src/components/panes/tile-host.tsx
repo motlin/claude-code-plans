@@ -18,7 +18,7 @@ import
 	type ReactNode,
 	type RefObject,
 } from "react";
-import {createPortal} from "react-dom";
+import {createPortal, flushSync} from "react-dom";
 import {X} from "lucide-react";
 
 import {useCodeThemeVars} from "../../hooks/use-code-theme-background";
@@ -2717,6 +2717,7 @@ export function TileHost({
 		stackElements,
 		{
 			root: layout.root,
+			collapse: layout.expanded === null ? null : collapse,
 			without: (tab) =>
 			{
 				if (side === null) throw new Error(`${tab} is not a side panel tab`);
@@ -2898,13 +2899,23 @@ export function TileHost({
 				setSide(front === undefined ? ordered : selectTab(ordered, front));
 			},
 			toggleTile,
-			tearsOut: layout.expanded === null,
+			expanded: layout.expanded !== null,
 			tearOut:
 			{
 				move: moveTornTab,
 				end: endTearOut,
 			},
-			dragTile: startTileDrag,
+			dragTile: (tile, press, point) =>
+			{
+				if (layout.expanded === null)
+				{
+					startTileDrag(tile, press);
+					return;
+				}
+				// The drag starts from the expanded box, so the tile stays under the pointer as it shrinks.
+				startTileDrag(tile, press, point);
+				flushSync(collapse);
+			},
 		};
 	}, [
 		side,
@@ -2922,6 +2933,7 @@ export function TileHost({
 		moveTornTab,
 		endTearOut,
 		startTileDrag,
+		collapse,
 	]);
 
 	const api = useMemo<PaneHostApi>(

@@ -2,7 +2,7 @@ import {createContext, useCallback, useContext, useEffect, useSyncExternalStore}
 
 import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
 import type {SidePanelTabs} from "../../lib/side-panel-tabs";
-import type {TilePress} from "./use-tile-drag";
+import type {Point, TilePress} from "./use-tile-drag";
 import type {TabTearOut} from "./use-tab-tear-out";
 
 export interface PaneHostApi
@@ -59,12 +59,12 @@ export interface SidePanelApi
 	orderStrip: (strip: readonly string[], front?: PaneKind) => void;
 	/** The tile whose header holds the Side panel toggle: the one in the top end corner, else the main one. */
 	toggleTile: PaneKind;
-	/** Whether a tab can be dragged off its strip, which an expanded pane rules out. */
-	tearsOut: boolean;
+	/** Whether a pane covers the tiles; a tab dragged off its strip collapses it first. */
+	expanded: boolean;
 	/** Carries a tab dragged off its strip, which joins another strip or gets a tile of its own. */
 	tearOut: Pick<TabTearOut, "move" | "end">;
 	/** Drags the tile of a strip with one pane, which has nothing to tear the pane out of. */
-	dragTile: (tile: PaneKind, press: TilePress) => void;
+	dragTile: (tile: PaneKind, press: TilePress, point: Point) => void;
 }
 
 /** The side panel tile being drawn: `launcher` for the main strip, else a torn-out group's tile. */
