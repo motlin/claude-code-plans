@@ -1896,6 +1896,7 @@ html[data-interface-font="dyslexic"]
 		margin-inline: auto;
 		width: 100%;
 		max-width: var(--max-content-width, 768px);
+		transform-origin: bottom;
 		pointer-events: auto;
 		border-radius: calc(var(--upstream-radius-composer) + var(--spacing));
 		background-color: var(--color-surface-popover);

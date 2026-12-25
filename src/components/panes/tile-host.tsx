@@ -124,6 +124,7 @@ import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row
 import {Tooltip} from "../ui/tooltip";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {boxFileLabel} from "./box-file-label";
+import {morphBoxColumn} from "./box-morph";
 import {FloatingBoxState} from "./floating-box-state";
 import {type FloatingBoxView, MessageBoxOverlay} from "./message-box-overlay";
 import {PaneLayoutPopover} from "./pane-layout-popover";
@@ -1987,9 +1988,12 @@ class MessageBoxDock
 			);
 		});
 		this.floating = floating;
+		const column = this.host().querySelector<HTMLElement>("[data-box-column]");
+		const stopMorph = column === null || typeof ResizeObserver === "undefined" ? undefined : morphBoxColumn(column);
 		onView(this.view);
 		return () =>
 		{
+			stopMorph?.();
 			floating.dispose();
 			this.floating = null;
 			this.onView = null;

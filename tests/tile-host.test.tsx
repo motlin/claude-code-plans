@@ -185,6 +185,33 @@ function PublishingFilesPane({onPublisher}: {onPublisher: (publish: (path: strin
 	return <p>Files body</p>;
 }
 
+/** The animations one morph of the floating box's column starts, from `scale` and `radius` to its own shape. */
+function boxMorph(scale: string, radius: string, ownRadius: string)
+{
+	const options =
+	{
+		duration: 300,
+		easing: "ease-snap",
+	};
+	const hidden =
+	{
+		opacity: [0, 0],
+		offset: [0, 0.6],
+	};
+	return [
+		[
+			"column",
+			{
+				scale: [scale, "1"],
+				borderRadius: [radius, ownRadius],
+			},
+			options,
+		],
+		["textarea", hidden, options],
+		["button", hidden, options],
+	];
+}
+
 /** The composer's stand-in, showing the placeholder the floating box gives it. */
 function LabelledPrompt()
 {
@@ -1698,6 +1725,7 @@ describe("TileHost", () =>
 			target: Element;
 			options: ResizeObserverOptions | undefined;
 			disconnected: boolean;
+			notify: () => void;
 		}[] = [];
 		vi.stubGlobal(
 			"ResizeObserver",
@@ -1708,6 +1736,10 @@ describe("TileHost", () =>
 					target: document.body,
 					options: undefined,
 					disconnected: false,
+					notify: () =>
+					{
+						this.callback([], this);
+					},
 				};
 				constructor(private readonly callback: ResizeObserverCallback)
 				{
@@ -1812,7 +1844,7 @@ describe("TileHost", () =>
 			<TileHost sessionId={sessionId} onExpandWithoutPane={vi.fn<() => void>()}>
 				<FilesOpener />
 				<MovingMessageBox busy={busy} reply={reply}>
-					<div data-testid="box-column">
+					<div data-testid="box-column" data-box-column="">
 						{card && <div data-approval-card-root="" />}
 						<LabelledPrompt />
 						<button type="button">Stop</button>
@@ -1880,6 +1912,74 @@ describe("TileHost", () =>
 		{
 			...boxState(),
 			focused: document.activeElement === prompt(),
+		};
+		// Upstream's `ht` morph: a column that changes width grows from its old shape, its children hidden until 60%.
+		const boxColumn = screen.getByTestId("box-column");
+		const morphs: unknown[] = [];
+		for (const element of [boxColumn, ...boxColumn.children])
+		{
+			const name = element === boxColumn ? "column" : element.tagName.toLowerCase();
+			Object.defineProperty(
+				element,
+				"animate",
+				{
+					value: (keyframes: unknown, options: unknown) =>
+					{
+						morphs.push([name, keyframes, options]);
+						return {
+							cancel: () => morphs.push([name, "cancel"]),
+						};
+					},
+				},
+			);
+		}
+		boxColumn.style.setProperty("--cds-dur-sheet", "0.3s");
+		boxColumn.style.setProperty("--cds-ease-snap", "ease-snap");
+		const morphTo = (width: number, height: number, radius: string, clientWidth: number) =>
+		{
+			boxColumn.style.borderTopLeftRadius = radius;
+			for (const [name, value] of Object.entries(
+				{
+					offsetWidth: width,
+					offsetHeight: height,
+					offsetParent:
+					{
+						clientWidth,
+					},
+				},
+			))
+				Object.defineProperty(
+					boxColumn,
+					name,
+					{
+						configurable: true,
+						value,
+					},
+				);
+			for (const observer of boxSlotObservers) if (observer.target === boxColumn) observer.notify();
+			return morphs.splice(0);
+		};
+		const boxMorphs =
+		{
+			firstMeasure: morphTo(200, 40, "9999px", 1000),
+			opens: morphTo(800, 80, "16px", 1000),
+			taller: morphTo(800, 160, "16px", 1000),
+			paneResized: morphTo(400, 160, "16px", 500),
+			shrinks: morphTo(200, 40, "9999px", 500),
+			reducedMotion: (() =>
+			{
+				document.documentElement.setAttribute("data-reduce-motion", "true");
+				const reduced = morphTo(400, 80, "16px", 500);
+				document.documentElement.removeAttribute("data-reduce-motion");
+				return reduced;
+			})(),
+			observed: boxSlotObservers
+				.filter((observer) => observer.target === boxColumn)
+				.map(({options, disconnected}) => (
+				{
+					options,
+					disconnected,
+				})),
 		};
 		// A menu the composer portals to the body still counts as inside the box.
 		act(() =>
@@ -2103,6 +2203,7 @@ describe("TileHost", () =>
 				filesClipBottom,
 				faceMarkup,
 				fileLabels,
+				boxMorphs,
 				boxStates:
 				{
 					idleBox,
@@ -2140,7 +2241,7 @@ describe("TileHost", () =>
 					"[data-box-over] { --pill: calc(var(--spacing) * 40); }",
 					"[data-box-over]:where(:not(:lang(en), :lang(zh))) { --pill: min(calc(var(--spacing) * 60), 100cqw); }",
 					"[data-box-wide] { --pill: min(calc(var(--spacing) * 72), 100cqw); }",
-					"[data-box-over] [data-box-column] { margin-inline: auto; width: 100%; max-width: var(--max-content-width, 768px); pointer-events: auto; border-radius: calc(var(--upstream-radius-composer) + var(--spacing)); background-color: var(--color-surface-popover); box-shadow: inset 0 0 0 var(--ring-inner) var(--color-border), 0 0 0 var(--ring-outer) var(--color-border), var(--shadow-popover); transition: translate var(--cds-dur-sheet) var(--cds-ease-snap); }",
+					"[data-box-over] [data-box-column] { margin-inline: auto; width: 100%; max-width: var(--max-content-width, 768px); transform-origin: bottom; pointer-events: auto; border-radius: calc(var(--upstream-radius-composer) + var(--spacing)); background-color: var(--color-surface-popover); box-shadow: inset 0 0 0 var(--ring-inner) var(--color-border), 0 0 0 var(--ring-outer) var(--color-border), var(--shadow-popover); transition: translate var(--cds-dur-sheet) var(--cds-ease-snap); }",
 					"[data-box-over]:not([data-box-idle]) [data-box-column] { padding: var(--box-pad); }",
 					'[data-box-over] [data-cds-part="composer-card"] { background-color: transparent; box-shadow: none; transition: none; }',
 					"[data-box-over][data-box-idle] [data-box-column] { box-sizing: content-box; display: grid; grid-auto-rows: max-content; grid-template-columns: calc(min(var(--max-content-width, 768px), 100cqw) - 2 * var(--box-pad, 0px)); place-content: end; width: calc(var(--pill) - var(--spacing) * 3); height: var(--cds-h-control); padding: calc(var(--spacing) * 1.5); overflow: clip; cursor: text; border-radius: 9999px; }",
@@ -2233,6 +2334,33 @@ describe("TileHost", () =>
 						wide: "",
 					},
 				],
+				boxMorphs:
+				{
+					firstMeasure: [],
+					opens: boxMorph("0.25 0.5", "80px / 40px", "16px"),
+					taller: [],
+					paneResized: [],
+					shrinks: [
+						["column", "cancel"],
+						["textarea", "cancel"],
+						["button", "cancel"],
+						...boxMorph("2 4", "8px / 4px", "20px"),
+					],
+					reducedMotion: [
+						["column", "cancel"],
+						["textarea", "cancel"],
+						["button", "cancel"],
+					],
+					observed: [
+						{
+							options:
+							{
+								box: "border-box",
+							},
+							disconnected: false,
+						},
+					],
+				},
 				boxStates:
 				{
 					idleBox:
