@@ -881,14 +881,15 @@ export function PermissionCard({
 /**
  * Upstream's approval hotkeys (`Jl`) on window in the capture phase. They act with focus in the card,
  * on the page body or in the idle composer, and yield to IME, popups and other fields, and while the card is
- * off-screen. ⌘⏎ also yields to alt. Within a second of the window regaining focus, or while focus has left the window
- * with no pointerdown since, ⌘⏎ and ⇧⌘⏎ are swallowed, ahead of the arm grace and the draft yield; Esc still denies.
+ * off-screen. ⌘⏎ also yields to alt. Within a second of the window regaining focus, or with focus outside the card while
+ * the window was left with no pointerdown since, ⌘⏎ and ⇧⌘⏎ are swallowed, ahead of the arm grace and the draft yield;
+ * Esc still denies.
  * ⌘⏎ then yields to a composer draft. A repeat is swallowed with no action. Within the 400ms arm grace, counted from
  * when the card painted or was re-enabled, ⌘⏎ and ⇧⌘⏎ fall through untouched; Esc has no grace.
  * With focus outside the card, both are swallowed while the decision row is obscured and for 400ms after it comes back.
  * An unpainted card's allow does nothing, and a chord within 400ms of its option turning live is swallowed, the
- * window sliding to the press. ⇧⌘⏎ needs a persistent option and focus in the card or the composer, and is refused
- * on a card focus landed on (upstream's landing keys, installed ahead of this listener).
+ * window sliding to the press. ⇧⌘⏎ needs a persistent option, a window not left, and focus in the card or the
+ * composer, and is refused on a card focus landed on (upstream's landing keys, installed ahead of this listener).
  */
 function usePermissionHotkeys(
 	cardRootRef: RefObject<HTMLDivElement | null>,
@@ -978,13 +979,14 @@ function usePermissionHotkeys(
 				return;
 			}
 			if (!approvalHotkeyFocusAllowed(card) || !onScreen(card)) return;
-			if (decision !== "deny" && (justRefocused(window) || !windowFocused(window)))
+			const active = document.activeElement;
+			const focusInCard = card.contains(active);
+			if (decision !== "deny" && (justRefocused(window) || (!focusInCard && !windowFocused(window))))
 			{
 				event.preventDefault();
 				event.stopPropagation();
 				return;
 			}
-			const active = document.activeElement;
 			if (decision === "allow" && isIdleComposer(active) && active.value !== "") return;
 			const now = performance.now();
 			// Upstream's `O.current` branch: a chord inside the grace is left to the page, not consumed.
@@ -999,7 +1001,7 @@ function usePermissionHotkeys(
 			}
 			const row = decisionRowRef.current;
 			if (
-				!card.contains(active) &&
+				!focusInCard &&
 				((row !== null && decisionRowObscured(row)) || now - rowShownAtRef.current < APPROVAL_ARM_GRACE_MS)
 			)
 			{
@@ -1011,7 +1013,13 @@ function usePermissionHotkeys(
 				liveAt.current = Math.max(liveAt.current, now);
 				return;
 			}
-			if (decision === "always" && !(persistent && (card.contains(active) || isIdleComposer(active)))) return;
+			if (
+				decision === "always" &&
+				!(persistent && windowFocused(window) && (focusInCard || isIdleComposer(active)))
+			)
+			{
+				return;
+			}
 			if (held)
 			{
 				onHeldAttempt();

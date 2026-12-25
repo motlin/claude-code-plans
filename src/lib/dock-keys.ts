@@ -1,3 +1,5 @@
+import {visibleClip} from "./read-gate";
+
 /**
  * True when a bare key (digit, Esc) should act on a docked card: nothing else is being
  * typed into, apart from the composer while it is still empty.
@@ -50,12 +52,12 @@ export function elementOffscreen(card: HTMLElement): boolean
 	return !onScreen(card);
 }
 
-/** How far outside the viewport a decision row may sit and still count as fully inside it. */
+/** How much of a decision row may be cut off on either axis while it still counts as fully shown. */
 const DECISION_ROW_TOLERANCE_PX = 0.5;
 
 /**
- * After upstream's `EF`: the card's decision row is hidden, not fully inside the viewport, or covered at its centre
- * (upstream probes its four corners instead).
+ * Upstream's `EF`: the card's decision row is hidden, cut off by the viewport or a clipping ancestor, or covered at
+ * any of its four corners (probed 1px in). A row with no box is not obscured.
  */
 export function decisionRowObscured(row: HTMLElement): boolean
 {
@@ -71,17 +73,23 @@ export function decisionRowObscured(row: HTMLElement): boolean
 		return true;
 	}
 	const rect = row.getBoundingClientRect();
-	if (
-		rect.top < -DECISION_ROW_TOLERANCE_PX ||
-		rect.left < -DECISION_ROW_TOLERANCE_PX ||
-		rect.bottom > window.innerHeight + DECISION_ROW_TOLERANCE_PX ||
-		rect.right > window.innerWidth + DECISION_ROW_TOLERANCE_PX
-	)
+	const clip = visibleClip(
+		row,
+		{
+			box: rect,
+		},
+	);
+	if (clip === null) return false;
+	const shownHeight = Math.min(clip.bottom, window.innerHeight) - Math.max(0, clip.top);
+	const shownWidth = Math.min(clip.right, window.innerWidth) - Math.max(0, clip.left);
+	if (shownHeight < rect.height - DECISION_ROW_TOLERANCE_PX || shownWidth < rect.width - DECISION_ROW_TOLERANCE_PX)
 	{
 		return true;
 	}
 	return (
 		typeof document.elementFromPoint === "function" &&
-		!row.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+		[rect.top + 1, rect.bottom - 1].some((y) =>
+			[rect.left + 1, rect.right - 1].some((x) => !row.contains(document.elementFromPoint(x, y))),
+		)
 	);
 }

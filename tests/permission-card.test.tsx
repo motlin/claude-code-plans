@@ -5623,7 +5623,7 @@ describe("PermissionCard", () =>
 			);
 		});
 
-		it("consumes ⌘⏎ and ⇧⌘⏎ for a second after the window regains focus and until a left window is clicked; Esc denies", () =>
+		it("consumes ⌘⏎ and ⇧⌘⏎ for a second after the window regains focus and until a left window is clicked, but lets ⌘⏎ act in the card of a left window; Esc denies", () =>
 		{
 			const windowEvent = (type: "focus" | "blur" | "pointerdown") => () =>
 			{
@@ -5665,8 +5665,14 @@ describe("PermissionCard", () =>
 				"refocused with a draft": [draft, wait(400), windowEvent("focus")],
 				left: [wait(400), windowEvent("blur")],
 				"left, then clicked": [wait(400), windowEvent("blur"), wait(1), windowEvent("pointerdown")],
+				"left, focus in the card": [wait(400), windowEvent("blur")],
+				"500ms after refocus, focus in the card": [wait(400), windowEvent("focus"), wait(500)],
 			};
-			const press = (steps: readonly (() => void)[], focus: "body" | "composer", init: KeyboardEventInit) =>
+			const press = (
+				steps: readonly (() => void)[],
+				focus: "body" | "composer" | "card",
+				init: KeyboardEventInit,
+			) =>
 			{
 				const {onDecision, unmount} = renderCard(
 					{
@@ -5682,6 +5688,12 @@ describe("PermissionCard", () =>
 							name: "Prompt",
 						},
 					),
+					card: screen.getByRole(
+						"button",
+						{
+							name: /^Deny/,
+						},
+					),
 				}[focus];
 				target.focus();
 				for (const step of steps) step();
@@ -5691,13 +5703,15 @@ describe("PermissionCard", () =>
 				resetLandingWindow(window);
 				return [prevented, ...calls];
 			};
+			const focusFor = (name: string, otherwise: "body" | "composer") =>
+				name.endsWith("focus in the card") ? "card" : otherwise;
 			const outcomes = Object.fromEntries(
 				Object.entries(scenarios).map(([name, steps]) => [
 					name,
 					{
 						allow: press(
 							steps,
-							name === "refocused with a draft" ? "composer" : "body",
+							focusFor(name, name === "refocused with a draft" ? "composer" : "body"),
 							{
 								key: "Enter",
 								metaKey: true,
@@ -5705,7 +5719,7 @@ describe("PermissionCard", () =>
 						),
 						always: press(
 							steps,
-							"composer",
+							focusFor(name, "composer"),
 							{
 								key: "Enter",
 								metaKey: true,
@@ -5714,7 +5728,7 @@ describe("PermissionCard", () =>
 						),
 						deny: press(
 							steps,
-							"body",
+							focusFor(name, "body"),
 							{
 								key: "Escape",
 							},
@@ -5742,6 +5756,13 @@ describe("PermissionCard", () =>
 					"refocused with a draft": consumed,
 					left: consumed,
 					"left, then clicked": acts,
+					"left, focus in the card":
+					{
+						allow: [true, "allow"],
+						always: [true],
+						deny: [true, "deny"],
+					},
+					"500ms after refocus, focus in the card": consumed,
 				},
 			);
 		});
