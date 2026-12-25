@@ -1482,7 +1482,7 @@ describe("Files pane narrower than 400px", () =>
 		);
 	});
 
-	it("keeps the empty Files tab beside a shown file until a file opened from it, its close or the pane's takes it", async () =>
+	it("keeps the empty Files tab, which a list request adds, beside a shown file until a file opened from it, its close or the pane's takes it", async () =>
 	{
 		const observers = installWidthObservers();
 		fileContents.set(AGENT, "export const agent = 1;\n");
@@ -1561,6 +1561,17 @@ describe("Files pane narrower than 400px", () =>
 		pane = await remount(true);
 		await perform(() => publishedPages?.closePaneTab?.());
 		const paneTabClosed = shown(pane);
+		resize(observers, 360);
+		await perform(() =>
+		{
+			requestFilesFocus("list");
+		});
+		const listed =
+		{
+			...shown(pane),
+			treeFills: state(pane).tree?.includes("flex-1"),
+			focused: document.activeElement?.getAttribute("aria-label"),
+		};
 		pane = await remount(true);
 		clickToggle(pane);
 		act(() =>
@@ -1625,6 +1636,7 @@ describe("Files pane narrower than 400px", () =>
 				opened,
 				usedUp,
 				paneTabClosed,
+				listed,
 				reopened,
 			},
 		).toStrictEqual(
@@ -1647,6 +1659,16 @@ describe("Files pane narrower than 400px", () =>
 				},
 				usedUp: readOnlyShown,
 				paneTabClosed: readOnlyShown,
+				listed:
+				{
+					...readOnlyShown,
+					activeId: null,
+					showPaneTab: true,
+					treePressed: "true",
+					note: [],
+					treeFills: true,
+					focused: "Filter files",
+				},
 				reopened:
 				{
 					tabs: ["agent.ts"],

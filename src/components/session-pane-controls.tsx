@@ -659,12 +659,17 @@ function SidePanelStrip({
 					side.selectTab(pane);
 					paged?.openPaneTab?.();
 				},
-				close:
-					(paged !== undefined && paged.tabs.length > 0 ? paged.closePaneTab : undefined) ??
-					(() =>
+				close: () =>
+				{
+					if (paged === undefined || paged.tabs.length === 0 || paged.closePaneTab === undefined)
 					{
 						side.closeTab(pane);
-					}),
+						return;
+					}
+					// The pane's next page goes beside its others, not where this tab was.
+					side.orderStrip(strip.filter((tab) => tab !== pane));
+					paged.closePaneTab();
+				},
 				page: null,
 				reselect: undefined,
 			};
@@ -885,6 +890,17 @@ function SidePanelStrip({
 		for (const kind of emptied) leaving.current.delete(kind);
 		side.closeTabs(emptied, panel.active);
 	}, [pages, side, panel.active]);
+	/** Picks a pane from the + menu; Files' own tab, which its shown page gives way to, goes last in the strip. */
+	const pickOffered = (kind: PaneKind) =>
+	{
+		if (kind === "files" && pages.files?.canOpenPaneTab === true && !strip.includes("files"))
+		{
+			requestFilesFocus("list");
+			side.orderStrip([...strip, "files"], "files");
+			return;
+		}
+		pickPane(side, kind, tile === "launcher" ? undefined : panel.active);
+	};
 	/** Closes a menu row's tabs, and shows the tab whose menu it was if the shown one goes. */
 	const closeTargets = (targets: readonly string[], keptId: string | null) =>
 	{
@@ -896,6 +912,7 @@ function SidePanelStrip({
 		const closing = targets.map(paneOfStripId);
 		const closingPanes = new Set(closing.map(({pane}) => pane));
 		const whole: PaneKind[] = [];
+		const uncovered: PaneKind[] = [];
 		for (const pane of closingPanes)
 		{
 			const paged = pages[pane];
@@ -914,6 +931,7 @@ function SidePanelStrip({
 				// Upstream's `kf`: the pane shows the page its own tab covered, not the one whose menu it was.
 				if (own.length > 0) paged.closeMany(own, null, () => {});
 				paged.closePaneTab();
+				uncovered.push(pane);
 				continue;
 			}
 			const keptHere = kept?.pane === pane ? kept.page : null;
@@ -930,7 +948,13 @@ function SidePanelStrip({
 		}
 		if (shownGoes && kept?.page != null && !closingPanes.has(kept.pane)) keptPages?.activate(kept.page);
 		const front = shownGoes && kept !== null ? kept.pane : panel.active;
-		if (whole.length > 0 || front !== panel.active) side.closeTabs(whole, front);
+		if (uncovered.length > 0)
+			side.closeTabs(
+				whole,
+				front,
+				strip.filter((id) => !uncovered.some((pane) => pane === id)),
+			);
+		else if (whole.length > 0 || front !== panel.active) side.closeTabs(whole, front);
 	};
 	const menuOf = (id: string): TabMenu =>
 	{
@@ -1362,7 +1386,7 @@ function SidePanelStrip({
 								shortcut={item.shortcut}
 								onSelect={() =>
 								{
-									pickPane(side, item.kind, tile === "launcher" ? undefined : panel.active);
+									pickOffered(item.kind);
 								}}
 							/>
 						))}

@@ -13,6 +13,7 @@ import {FileView} from "../src/components/files/file-view";
 import {requestFilesFocus} from "../src/components/panes/files-filter-focus";
 import {FilesPaneView} from "../src/components/panes/files-pane";
 import {FilesPaneShortcut} from "../src/components/panes/files-pane-shortcut";
+import {PanePagesContext, type PanePagesApi, type PublishedPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -1961,7 +1962,8 @@ describe("Files pane editing", () =>
 		vi.restoreAllMocks();
 	});
 
-	async function openPane(): Promise<HTMLElement>
+	/** `pagesApi` stands in for the side panel's strip, which takes the file tabs out of the pane. */
+	async function openPane(pagesApi: PanePagesApi | null = null): Promise<HTMLElement>
 	{
 		unregister = registerPane(
 			"files",
@@ -1969,7 +1971,9 @@ describe("Files pane editing", () =>
 				title: "Files",
 				header: "custom",
 				render: (chrome) => (
-					<FilesPaneView chrome={chrome} sessionFiles={SESSION_FILES} unscannedRecordCount={0} />
+					<PanePagesContext value={pagesApi}>
+						<FilesPaneView chrome={chrome} sessionFiles={SESSION_FILES} unscannedRecordCount={0} />
+					</PanePagesContext>
 				),
 			},
 		);
@@ -2313,6 +2317,137 @@ describe("Files pane editing", () =>
 					editor: true,
 				},
 				left: [],
+			},
+		);
+	});
+
+	it("with unsaved edits, the empty Files tab asks before it takes over, and a list request adds none", async () =>
+	{
+		let published: PublishedPages | null = null;
+		const pages = (): PublishedPages =>
+		{
+			if (published === null) throw new Error("no published pages");
+			return published;
+		};
+		const pane = await openPane(
+			{
+				register: (_kind, next) =>
+				{
+					published = next;
+				},
+				shown: true,
+			},
+		);
+		const perform = async (run: () => void) =>
+		{
+			act(run);
+			await flush();
+		};
+		const strip = () => (
+		{
+			activeId: pages().activeId,
+			showPaneTab: pages().showPaneTab,
+			canOpenPaneTab: pages().canOpenPaneTab,
+			dialog: screen.queryByRole("alertdialog") !== null,
+		});
+		const requestList = async () =>
+			perform(() =>
+			{
+				requestFilesFocus("list");
+			});
+		fireEvent.click(
+			within(pane).getByRole(
+				"button",
+				{
+					name: PLAN_PATH,
+				},
+			),
+		);
+		await flush();
+		const clean = strip();
+		await requestList();
+		const listed = strip();
+		await perform(() =>
+		{
+			pages().activate(PLAN_PATH);
+		});
+		fireEvent.click(
+			await within(pane).findByRole(
+				"button",
+				{
+					name: "Edit",
+				},
+			),
+		);
+		fireEvent.change(
+			await within(pane).findByRole(
+				"textbox",
+				{
+					name: "Markdown editor",
+				},
+			),
+			{
+				target:
+				{
+					value: "unsaved",
+				},
+			},
+		);
+		await flush();
+		await perform(() => pages().openPaneTab?.());
+		const asked = strip();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Keep editing",
+				},
+			),
+		);
+		await flush();
+		const kept = strip();
+		await perform(() => pages().closePaneTab?.());
+		await requestList();
+
+		const editing =
+		{
+			activeId: PLAN_PATH,
+			showPaneTab: true,
+			canOpenPaneTab: false,
+			dialog: false,
+		};
+		expect(
+			{
+				clean,
+				listed,
+				asked,
+				kept,
+				listedWithEdits: strip(),
+			},
+		).toStrictEqual(
+			{
+				clean:
+				{
+					...editing,
+					showPaneTab: false,
+					canOpenPaneTab: true,
+				},
+				listed:
+				{
+					...editing,
+					activeId: null,
+				},
+				asked:
+				{
+					...editing,
+					dialog: true,
+				},
+				kept: editing,
+				listedWithEdits:
+				{
+					...editing,
+					showPaneTab: false,
+				},
 			},
 		);
 	});

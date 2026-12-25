@@ -42,6 +42,8 @@ export interface PublishedPages extends PanePages
 	closePaneTab?: () => void;
 	/** Shows the pane's own tab in place of the shown page, once the pane is in front; absent when no page is covered. */
 	openPaneTab?: () => void;
+	/** Picking the pane from the + menu now puts its own tab in place of the shown page, so the strip adds it last. */
+	canOpenPaneTab?: boolean;
 	/** Moves the tab `delta` places along the pane's own order. */
 	reorder: (id: string, delta: number) => void;
 	/** Keeps a preview tab open. */

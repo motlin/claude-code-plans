@@ -538,8 +538,8 @@ export interface PanePages
 }
 
 /**
- * The place of a strip id in the stored order (upstream's `vs`, c03935b01): a page the order misses goes after its
- * pane's last page there, anything else it misses goes last.
+ * The place of a strip id in the stored order (upstream's `vs`, c03935b01): a page the order misses takes the
+ * place its pane's own tab has there, else goes after the pane's last page; anything else it misses goes last.
  */
 function placeInOrder(id: string, order: readonly string[]): number
 {
@@ -547,9 +547,10 @@ function placeInOrder(id: string, order: readonly string[]): number
 	if (stored !== -1) return stored;
 	const {pane, page} = paneOfStripId(id);
 	if (page === null) return order.length;
-	const lastPage = order.findLastIndex((other) => other !== pane && paneOfStripId(other).pane === pane);
-	const after = lastPage === -1 ? order.indexOf(pane) : lastPage;
-	return after === -1 ? order.length : after + 0.5;
+	const own = order.indexOf(pane);
+	if (own !== -1) return own - 0.5;
+	const lastPage = order.findLastIndex((other) => paneOfStripId(other).pane === pane);
+	return lastPage === -1 ? order.length : lastPage + 0.5;
 }
 
 /**

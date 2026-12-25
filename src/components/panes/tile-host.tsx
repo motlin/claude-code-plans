@@ -2646,10 +2646,10 @@ export function TileHost({
 	const [stackElements] = useState(() => new Map<string, HTMLElement>());
 	/** Closes tabs of the side panel, and the tiles that go with the last tab of a strip. */
 	const closeSideTabs = useCallback(
-		(tabs: readonly PaneKind[], front: PaneKind) =>
+		(tabs: readonly PaneKind[], front: PaneKind, strip?: readonly string[]) =>
 		{
 			if (side === null) return;
-			setSide(closeTabs(side, tabs, front));
+			setSide(closeTabs(strip === undefined ? side : orderStrip(side, strip), tabs, front));
 			update(tilesWithout(side, tabs));
 		},
 		[side, setSide, update],

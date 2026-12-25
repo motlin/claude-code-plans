@@ -4,7 +4,7 @@ import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/
 import {useEffect, useMemo, useRef, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {consumeFilesFocus} from "../src/components/panes/files-filter-focus";
+import {consumeFilesFocus, subscribeFilesFocus} from "../src/components/panes/files-filter-focus";
 import {usePaneHost} from "../src/components/panes/pane-host-context";
 import {type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
@@ -346,6 +346,25 @@ describe("side panel tabs", () =>
 						},
 					},
 				),
+				// The pane's own tab leaves its place to the file opened from it.
+				paneTabUsedUp: flattenStrip(
+					["files", "changes"],
+					["file:/r/a.ts", "changes", "files"],
+					{
+						files:
+						{
+							tabs: [
+								...tabs.slice(0, 1),
+								{
+									id: "/r/c.ts",
+									label: "c.ts",
+								},
+							],
+							activeId: "/r/c.ts",
+							showPaneTab: false,
+						},
+					},
+				),
 				terminalPage: paneOfStripId("term:3"),
 				sideChatPage: paneOfStripId("chat:side-chat:abc"),
 				paneTab: paneOfStripId("changes"),
@@ -358,6 +377,7 @@ describe("side panel tabs", () =>
 				noPages: ["files", "changes", "launcher"],
 				unregistered: ["files", "changes"],
 				ordered: ["file:/r/a.ts", "changes", "file:/r/b.ts", "file:/r/c.ts", "links"],
+				paneTabUsedUp: ["file:/r/a.ts", "changes", "file:/r/c.ts"],
 				terminalPage:
 				{
 					pane: "terminal",
@@ -1659,13 +1679,14 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("moves a page past other panes by key and drag, closes a pane with the last of its pages, shows the tab its menu kept, keeps what the pane declines to close, and leaves its own tab's X to a pane that covers a page with it", async () =>
+	it("moves a page past other panes by key and drag, closes a pane with the last of its pages, shows the tab its menu kept, keeps what the pane declines to close, leaves its own tab's X to a pane that covers a page with it, and adds Files' own tab last from the + menu", async () =>
 	{
 		const kept: string[] = [];
 		let declines = false;
 		let startActive: string | null = "a";
 		let closesPaneTab = false;
 		let opensPaneTab = false;
+		let addsPaneTab = false;
 		const paneCalls: unknown[] = [];
 		function PagedPane()
 		{
@@ -1678,6 +1699,21 @@ describe("SessionPaneControls", () =>
 					ids: ["a", "b"],
 					active: startActive,
 				},
+			);
+			useEffect(
+				() =>
+					subscribeFilesFocus(() =>
+					{
+						const request = consumeFilesFocus();
+						if (!addsPaneTab) return;
+						paneCalls.push(request);
+						setState((previous) => (
+						{
+							...previous,
+							active: null,
+						}));
+					}),
+				[],
 			);
 			const pages = useMemo<PublishedPages>(
 				() => (
@@ -1692,6 +1728,7 @@ describe("SessionPaneControls", () =>
 					})),
 					activeId: state.ids.length === 0 ? null : state.active,
 					showPaneTab: opensPaneTab,
+					canOpenPaneTab: addsPaneTab && state.active !== null,
 					activate: (id) =>
 					{
 						setState((previous) => (
@@ -1961,6 +1998,61 @@ describe("SessionPaneControls", () =>
 			},
 			"links",
 		);
+		opensPaneTab = false;
+		const pickFiles = async () =>
+		{
+			const button = addButton();
+			if (button === undefined) throw new Error("no + button");
+			fireEvent.click(button);
+			await settle();
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name: "Files",
+					},
+				),
+			);
+			await settle();
+			return {
+				tabs: stripTabs(),
+				order: loadSidePanelTabs("side-panel")?.order,
+			};
+		};
+		const filesLast =
+		{
+			tabs: [
+				["a", false],
+				["b, preview", false],
+				["links", false],
+				["Files", true],
+			],
+			order: ["file:a", "file:b", "links", "files"],
+		};
+		const pickedWithEdits: unknown[] = [];
+		await callsOverPages(
+			[],
+			async () =>
+			{
+				pickedWithEdits.push(await pickFiles());
+			},
+			"links",
+		);
+		addsPaneTab = true;
+		const picks: unknown[] = [];
+		const picked = await callsOverPages(
+			[],
+			async () =>
+			{
+				picks.push(await pickFiles(), await pickFiles());
+				await clickPaneTabClose();
+				picks.push(loadSidePanelTabs("side-panel")?.order);
+				await pickFiles();
+				await closeToRightOf("links")();
+				picks.push(loadSidePanelTabs("side-panel"));
+			},
+			"links",
+		);
 
 		expect(
 			{
@@ -1982,6 +2074,9 @@ describe("SessionPaneControls", () =>
 				paneTabToRight,
 				paneTabAndPageToRight,
 				paneTabOpened,
+				pickedWithEdits,
+				picks,
+				picked,
 			},
 		).toStrictEqual(
 			{
@@ -2132,6 +2227,44 @@ describe("SessionPaneControls", () =>
 						["a", false],
 						["b, preview", false],
 						["links", false],
+					],
+				},
+				// Unsaved edits keep the file shown, so there is no tab to place.
+				pickedWithEdits: [
+					{
+						tabs: [
+							["a", true],
+							["b, preview", false],
+							["links", false],
+						],
+						order: [],
+					},
+				],
+				picks: [
+					filesLast,
+					filesLast,
+					// Without its tab, Files keeps a place beside its pages for the next file.
+					["file:a", "file:b", "files", "links"],
+					{
+						tabs: ["files", "links"],
+						order: ["file:a", "file:b", "files", "links"],
+						active: "links",
+						hidden: false,
+						groups: [],
+					},
+				],
+				picked:
+				{
+					before: [
+						["a", false],
+						["b, preview", false],
+						["links", true],
+					],
+					calls: ["list", "list", "closePaneTab", "list", "closePaneTab"],
+					after: [
+						["a", false],
+						["b, preview", false],
+						["links", true],
 					],
 				},
 			},

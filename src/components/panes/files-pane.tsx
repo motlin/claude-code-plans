@@ -450,6 +450,7 @@ interface FileTabsStore
 	restored: boolean;
 	/** Upstream's emptyFilesTab: the pane's own "Files" tab stays beside the open files. */
 	emptyTab: boolean;
+	openEmptyTab: () => void;
 	closeEmptyTab: () => void;
 }
 
@@ -536,18 +537,26 @@ function useFileTabs(sessionId: string | undefined): FileTabsStore
 		},
 		[previewTabs],
 	);
-	const closeEmptyTab = useCallback(() =>
+	const setEmptyTab = useCallback((emptyTab: boolean) =>
 	{
 		setEntry((prev) =>
-			prev.emptyTab
-				?
+			prev.emptyTab === emptyTab
+				? prev
+				:
 					{
 						...prev,
-						emptyTab: false,
-					}
-				: prev,
+						emptyTab,
+					},
 		);
 	}, []);
+	const openEmptyTab = useCallback(() =>
+	{
+		setEmptyTab(true);
+	}, [setEmptyTab]);
+	const closeEmptyTab = useCallback(() =>
+	{
+		setEmptyTab(false);
+	}, [setEmptyTab]);
 
 	const restored = entry.key === key;
 	return {
@@ -555,6 +564,7 @@ function useFileTabs(sessionId: string | undefined): FileTabsStore
 		dispatch,
 		restored,
 		emptyTab: restored && entry.emptyTab,
+		openEmptyTab,
 		closeEmptyTab,
 	};
 }
@@ -671,6 +681,7 @@ function usePublishFileTabs({
 	treeReturnPath,
 	emptyTab,
 	closeEmptyTab,
+	dirty,
 	showTreeOverTabs,
 	onAttachContext,
 	onRevealInTree,
@@ -683,6 +694,8 @@ function usePublishFileTabs({
 	/** The pane's own tab stays beside the open files. */
 	emptyTab: boolean;
 	closeEmptyTab: () => void;
+	/** The shown file has unsaved edits, which keep it shown when Files is picked. */
+	dirty: boolean;
 	showTreeOverTabs: () => void;
 	onAttachContext: AttachContextHandler | undefined;
 	onRevealInTree: (path: string) => void;
@@ -732,6 +745,7 @@ function usePublishFileTabs({
 						}),
 						activeId: fileTabs.active,
 						showPaneTab: emptyTab,
+						canOpenPaneTab: fileTabs.active !== null && !dirty,
 						...(emptyTab && fileTabs.active !== null
 							?
 								{
@@ -820,7 +834,7 @@ function usePublishFileTabs({
 							/>
 						),
 					},
-		[fileTabs, dispatch, cwd, iconSet, attaches, emptyTab, closeEmptyTab],
+		[fileTabs, dispatch, cwd, iconSet, attaches, emptyTab, closeEmptyTab, dirty],
 	);
 	usePublishPages("files", pages);
 }
@@ -900,11 +914,13 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		dispatch: dispatchTabs,
 		restored: tabsRestored,
 		emptyTab,
+		openEmptyTab,
 		closeEmptyTab,
 	} = useFileTabs(sessionId);
 	const editGuard = useEditGuard(fileTabs, dispatchTabs);
 	const dispatchFileTabs = editGuard.dispatch;
 	const openPath = fileTabs.active;
+	const dirty = openPath !== null && editGuard.dirtyPath === openPath;
 	const publishFile = usePaneFilePublisher("files");
 	useEffect(() =>
 	{
@@ -1121,11 +1137,12 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		// Upstream's `whileOpen`: the list takes over the pane, unless that would leave unsaved edits.
 		setHiddenWhileEmpty(false);
 		coachMark.markSeen();
-		if (fileShown && editGuard.dirtyPath === openPath)
+		if (dirty)
 		{
 			setTreePeek(true);
 			return;
 		}
+		openEmptyTab();
 		if (fileShown) showTreeOverTabs();
 		setFocusRequest((count) => count + 1);
 	});
@@ -1241,6 +1258,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 			treeReturnPath,
 			emptyTab,
 			closeEmptyTab,
+			dirty,
 			showTreeOverTabs,
 			onAttachContext: attachToChat,
 			onRevealInTree: revealInTree,
