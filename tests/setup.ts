@@ -1,4 +1,5 @@
 import {afterAll, afterEach, beforeAll, vi} from "vite-plus/test";
+import {consumeFilesFocus} from "../src/components/panes/files-filter-focus";
 import {resetAnsweredApprovals} from "../src/lib/answered-approvals";
 import {resetAnsweredSessions} from "../src/lib/answered-sessions";
 import {resetBackgroundTaskViews} from "../src/lib/background-task-focus";
@@ -68,7 +69,8 @@ if (typeof navigator !== "undefined" && typeof navigator.sendBeacon !== "functio
 }
 
 // The answer stores keep holds, marks and drafts at module level, as do the Background tasks pane's view state, the ⌘K
-// thumbs that loaded, the terminal-marked flag, the unread marks, the perf tracker's queue and the server's request hold
+// thumbs that loaded, the terminal-marked flag, the unread marks, the perf tracker's queue, the Files pane's pending
+// focus request (left over, it covers the file the next file's pane opens with the tree) and the server's request hold
 // (on globalThis), and a shared pool runs every file in one module graph, so a test that answers a card would leak into
 // the next file (a leaked request hold makes a later expectRequestHold() a no-op). Reset them after every
 // test, after Testing Library's unmount below (after-hooks run in reverse registration order), as a fresh page would.
@@ -83,6 +85,7 @@ afterEach(() =>
 	resetTerminalCommandsMarked();
 	__unreadStoreTesting.reset();
 	resetDefaultJourneyTracker();
+	consumeFilesFocus();
 	resetRequestHold();
 });
 

@@ -44,7 +44,7 @@ import
 } from "../lib/dock-keys";
 import {SHORT_WINDOW_QUERY, useMediaQuery} from "../lib/use-phone-sheet";
 import {isInKeystrokeSink} from "../lib/shortcuts/match";
-import {storeLeadingAllow, useLeadingAllow} from "../lib/approval-leading-allow";
+import {type ApprovalLeadingAllow, storeLeadingAllow, useLeadingAllow} from "../lib/approval-leading-allow";
 import
 {
 	type DetailReadGate,
@@ -126,13 +126,20 @@ interface GateRead
 	fits?: boolean;
 }
 
+/** The lead an ask had when its card painted. */
+interface PaintedLead
+{
+	askKey: string;
+	lead: ApprovalLeadingAllow;
+}
+
 /**
  * The tool-permission card, drawn inline as claude.ai/code's approvals:
  * "Allow Claude to <action> <meta>?" in a tinted title band, the detail block, and [Deny] then the allow
  * group [Allow once ⌘⏎]. When the CLI's dialog offers a persistent option, the allow group is a
  * primary split button that leads with upstream's stored preference: the persistent option ("Always allow",
  * with no scope tip, as upstream's web card) with Allow once in the menu, or the reverse. Picking the
- * non-leading option from the menu makes it the lead for the next card. The body then lists what
+ * non-leading option from the menu makes it the lead for cards not painted yet. The body then lists what
  * "Always allow" adds, as upstream's web saves block.
  * Upstream's keys (Esc deny, ⌘⏎ allow once, ⇧⌘⏎ the persistent option) and digits 1 (Deny) and 2 (Allow once; 3 when
  * a persistent option is offered, whose own digit 2 does nothing), with no keycaps inline.
@@ -337,7 +344,19 @@ export function PermissionCard({
 	const [onceLedAsk, setOnceLedAsk] = useState<string | null>(null);
 	if (presentation === "card" && painted && persistentAllow === null && onceLedAsk !== askKey) setOnceLedAsk(askKey);
 	const storedLead = useLeadingAllow();
-	const lead = onceLedAsk === askKey ? "once" : storedLead;
+	// Upstream's frozen lead (`ji`): once painted, an ask keeps the lead it had, so a pick on another card never swaps it.
+	const [paintedLead, setPaintedLead] = useState<PaintedLead | null>(null);
+	if (painted && paintedLead?.askKey !== askKey)
+	{
+		setPaintedLead(
+			{
+				askKey,
+				lead: storedLead,
+			},
+		);
+	}
+	const frozenLead = paintedLead?.askKey === askKey ? paintedLead.lead : storedLead;
+	const lead = onceLedAsk === askKey ? "once" : frozenLead;
 	// Upstream's `ui`: picking the non-leading option from the menu makes it the lead.
 	const allowOnceFromMenu = () =>
 	{

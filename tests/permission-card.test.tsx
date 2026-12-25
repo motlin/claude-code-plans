@@ -9,7 +9,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {BackgroundTasksOpenerProvider} from "../src/components/background-tasks-opener-context";
 import {ApprovalCardShell, WaitingForInputNotice} from "../src/components/approval-card";
 import {PermissionCard, TITLE_READ_HINT, TITLE_UP_HINT} from "../src/components/permission-card";
-import {APPROVAL_LEADING_ALLOW_KEY} from "../src/lib/approval-leading-allow";
+import {APPROVAL_LEADING_ALLOW_KEY, storeLeadingAllow} from "../src/lib/approval-leading-allow";
 import {clearLanding, recordLanding, resetLandingWindow} from "../src/lib/approval-slot-landing";
 import {isAnsweredHeld, releaseAnswered} from "../src/lib/answered-sessions";
 import {clearApprovalAnswered, isApprovalAnswered, useApprovalAnswered} from "../src/lib/answered-approvals";
@@ -4259,6 +4259,54 @@ describe("PermissionCard", () =>
 				},
 			);
 		});
+
+		it.each(["card", "dock"] as const)(
+			"follows a lead stored elsewhere until the %s paints, then only with the next ask",
+			(presentation) =>
+			{
+				const {container, rerenderAsk} = renderCard(
+					{
+						presentation,
+						persistentAllow: "always",
+						answerKey: "ask-1",
+						painted: false,
+					},
+				);
+				const primary = () => container.querySelector("[data-approval-primary]")?.textContent;
+				const storeElsewhere = (lead: "once" | "always") =>
+				{
+					act(() =>
+					{
+						storeLeadingAllow(lead);
+					});
+					return primary();
+				};
+				const onceBeforePaint = storeElsewhere("once");
+				const alwaysBeforePaint = storeElsewhere("always");
+				paint();
+				const onceAfterPaint = storeElsewhere("once");
+				rerenderAsk(
+					{
+						answerKey: "ask-2",
+					},
+				);
+				expect(
+					{
+						onceBeforePaint,
+						alwaysBeforePaint,
+						onceAfterPaint,
+						nextAsk: primary(),
+					},
+				).toStrictEqual(
+					{
+						onceBeforePaint: "Allow once",
+						alwaysBeforePaint: "Always allow",
+						onceAfterPaint: "Always allow",
+						nextAsk: "Allow once",
+					},
+				);
+			},
+		);
 
 		it("leads with Always allow for an unknown stored value", () =>
 		{

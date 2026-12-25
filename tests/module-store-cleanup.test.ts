@@ -2,6 +2,7 @@
 
 import {describe, expect, it} from "vite-plus/test";
 
+import {consumeFilesFocus, requestFilesFocus} from "../src/components/panes/files-filter-focus";
 import {acknowledgeApproval, isApprovalAnswered, markApprovalAnswered} from "../src/lib/answered-approvals";
 import {holdAnswered, isAnsweredHeld} from "../src/lib/answered-sessions";
 import
@@ -31,7 +32,7 @@ const STATE =
 // The tests in this file run in either order: the one that arms the stores and the one that expects them empty.
 describe("module-level stores reset after every test, as a fresh module would start", () =>
 {
-	it("arms holds, marks, acknowledgements, drafts, sent and seen cards without cleaning up", () =>
+	it("arms holds, marks, acknowledgements, drafts, sent and seen cards, and a Files focus request without cleaning up", () =>
 	{
 		holdAnswered("s-leak", "toolu_leak");
 		markApprovalAnswered("s-leak", "toolu_marked");
@@ -39,6 +40,7 @@ describe("module-level stores reset after every test, as a fresh module would st
 		writeQuestionCardState("card-leak", STATE);
 		markQuestionCardSent("card-leak-sent", STATE, "s-leak");
 		markQuestionCardSeen("card-leak");
+		requestFilesFocus("list");
 
 		expect(isAnsweredHeld("s-leak")).toStrictEqual(true);
 	});
@@ -53,6 +55,7 @@ describe("module-level stores reset after every test, as a fresh module would st
 				draft: readQuestionCardState("card-leak", 1),
 				sent: isQuestionCardSent("card-leak-sent"),
 				seen: wasQuestionCardSeen("card-leak"),
+				filesFocus: consumeFilesFocus(),
 			},
 		).toStrictEqual(
 			{
@@ -62,6 +65,7 @@ describe("module-level stores reset after every test, as a fresh module would st
 				draft: null,
 				sent: false,
 				seen: false,
+				filesFocus: null,
 			},
 		);
 	});
