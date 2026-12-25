@@ -10,6 +10,7 @@ import type
 	PendingApprovalPayload,
 	PlanSummaryPayload,
 	SessionSummaryPayload,
+	SessionTranscriptTailsPayload,
 } from "./hook-events";
 import type {LiveSubagentNode} from "./live-subagent-store";
 import {JsonValueSchema} from "./json-value-schema";
@@ -191,3 +192,16 @@ export const SessionElicitationChangedPayloadSchema = z.strictObject(
 	},
 );
 export type SessionElicitationChangedPayload = z.infer<typeof SessionElicitationChangedPayloadSchema>;
+
+export const SessionTranscriptTailsPayloadSchema: z.ZodType<SessionTranscriptTailsPayload> = z.strictObject(
+	{
+		tails: z.array(
+			z.strictObject(
+				{
+					sessionId: z.string(),
+					byteOffset: z.int().nonnegative(),
+				},
+			),
+		),
+	},
+);

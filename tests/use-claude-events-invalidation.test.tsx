@@ -498,6 +498,8 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 				{
 					sessionId: "session-bob",
+					startByteOffset: 0,
+					nextByteOffset: 100,
 					lines: [
 						{
 							type: "bridge-session",
@@ -709,6 +711,8 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 					DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 					{
 						sessionId: "s1",
+						startByteOffset: 0,
+						nextByteOffset: 100,
 						lines,
 					},
 				);
@@ -762,6 +766,8 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 				{
 					sessionId: "session-b",
+					startByteOffset: 0,
+					nextByteOffset: 100,
 					lines: [
 						{
 							type: "assistant",
@@ -802,6 +808,8 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 				{
 					sessionId: "session-new",
+					startByteOffset: 0,
+					nextByteOffset: 100,
 					lines: [
 						{
 							type: "user",
@@ -868,6 +876,8 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 				{
 					sessionId: "session-paged",
+					startByteOffset: 0,
+					nextByteOffset: 100,
 					lines: [],
 				},
 			);
@@ -875,6 +885,8 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 				{
 					sessionId: "session-grouped",
+					startByteOffset: 0,
+					nextByteOffset: 100,
 					lines: [],
 				},
 			);
@@ -911,6 +923,8 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 				{
 					sessionId: "session-unknown",
+					startByteOffset: 0,
+					nextByteOffset: 100,
 					lines: [],
 				},
 			);
@@ -1047,5 +1061,26 @@ describe("ClaudeEventsProvider transcript rewritten", () =>
 		{
 			expect(client.getQueryData(sessionQueryKeys.transcript("session-r"))).toStrictEqual(fresh);
 		});
+
+		// A window that ends before the file does was never sent some lines; one that reaches the end was.
+		const stale = (byteOffset: number) =>
+		{
+			act(() =>
+			{
+				eventSource.emit(
+					DOMAIN_EVENTS.SESSION_TRANSCRIPT_TAILS,
+					{
+						tails: [
+							{
+								sessionId: "session-r",
+								byteOffset,
+							},
+						],
+					},
+				);
+			});
+			return client.getQueryState(sessionQueryKeys.transcript("session-r"))?.isInvalidated;
+		};
+		expect([stale(fresh.byteOffset), stale(fresh.byteOffset + 1)]).toStrictEqual([false, true]);
 	});
 });

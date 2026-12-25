@@ -25,7 +25,8 @@ import {persistPendingPlansTo} from "./lib/pending-plan-store";
 import {persistPendingQuestionsTo} from "./lib/pending-question-store";
 import {startNotificationsSweep, stopNotificationsSweep} from "./lib/notifications-store";
 import {startLiveSubagentSweep, stopLiveSubagentSweep} from "./lib/live-subagent-store";
-import {DOMAIN_EVENTS, type SubagentStoppedPayload} from "./lib/hook-events";
+import {DOMAIN_EVENTS, type SessionTranscriptTailsPayload, type SubagentStoppedPayload} from "./lib/hook-events";
+import {indexedTranscriptTails} from "./lib/jsonl-append-reader";
 import {broadcastTyped} from "./lib/sse-broadcast";
 import {getCacheDir} from "./lib/db/connection";
 import {enableArtifactThumbnailWarming} from "./lib/artifact-thumbnail-warm";
@@ -240,6 +241,16 @@ void (async () =>
 	// Everything below starts synchronously, so a shutdown hook that runs later stops it.
 	if (stopped()) return;
 
+	const tails = indexedTranscriptTails(getDb().index, performance.timeOrigin);
+	if (tails.length > 0)
+	{
+		broadcastTyped(
+			DOMAIN_EVENTS.SESSION_TRANSCRIPT_TAILS,
+			{
+				tails,
+			} satisfies SessionTranscriptTailsPayload,
+		);
+	}
 	startSweep();
 	startNotificationsSweep();
 	// Screenshot newly published HTML artifacts for their gallery covers while their sources still exist.

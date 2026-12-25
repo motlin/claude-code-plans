@@ -35,6 +35,8 @@ import
 	startSessionRegistryMonitor,
 	stopSessionRegistryMonitor,
 } from "../src/lib/session-registry-store";
+import {indexedTranscriptTails} from "../src/lib/jsonl-append-reader";
+import {MAX_JSONL_REPLAY_BYTES} from "../src/lib/jsonl-resume-offset";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import {indexFile} from "../src/lib/db/indexer";
 import * as schema from "../src/lib/db/schema";
@@ -1196,6 +1198,8 @@ describe("processJsonlAppend", () =>
 			{
 				sessionId: "sess-append",
 				lines: [firstLine, planLine],
+				startByteOffset: 0,
+				nextByteOffset: statSync(jsonlPath).size,
 				writtenAt: Math.trunc(statSync(jsonlPath).mtimeMs),
 			},
 		);
@@ -1233,6 +1237,8 @@ describe("processJsonlAppend", () =>
 			{
 				sessionId: "sess-append",
 				lines: [secondLine],
+				startByteOffset: Buffer.byteLength(jsonl(firstLine, planLine)),
+				nextByteOffset: statSync(jsonlPath).size,
 				writtenAt: Math.trunc(statSync(jsonlPath).mtimeMs),
 			},
 		);
@@ -1307,10 +1313,102 @@ describe("processJsonlAppend", () =>
 				{
 					sessionId: "sess-restart",
 					lines: [appended],
+					startByteOffset: Buffer.byteLength(jsonl(...history)),
+					nextByteOffset: statSync(jsonlPath).size,
 					writtenAt: Math.trunc(statSync(jsonlPath).mtimeMs),
 				},
 			},
 		]);
+	});
+
+	it("after a restart, tells clients where the first read of a long unindexed transcript resumed, past lines it never sent", async () =>
+	{
+		const projectDir = join(testDir, "-Users-alice-projects-gap");
+		mkdirSync(
+			projectDir,
+			{
+				recursive: true,
+			},
+		);
+		const line = (uuid: string, content: string) => (
+		{
+			type: "user",
+			sessionId: "sess-gap",
+			uuid,
+			message:
+			{
+				role: "user",
+				content,
+			},
+		});
+		const jsonlPath = join(projectDir, "sess-gap.jsonl");
+		writeFileSync(
+			jsonlPath,
+			jsonl(line("history", "x".repeat(MAX_JSONL_REPLAY_BYTES)), line("missed", "Written before the watcher")),
+		);
+		const offsets = new Map<string, number>();
+		const broadcasts: CapturedBroadcast[] = [];
+		const append = async (): Promise<void> =>
+			processJsonlAppend(
+				db.index,
+				jsonlPath,
+				offsets,
+				(type, data) =>
+					broadcasts.push(
+						{
+							type,
+							data,
+						},
+					),
+				{
+					projectsDir: testDir,
+					plansDir: "",
+				},
+			);
+		const resumedAt = statSync(jsonlPath).size;
+		await append();
+		const live = line("live", "First live turn");
+		appendFileSync(jsonlPath, jsonl(live));
+		await append();
+
+		expect(
+			broadcasts.filter(
+				(b) =>
+					b.type === DOMAIN_EVENTS.SESSION_LINES_APPENDED ||
+					b.type === DOMAIN_EVENTS.SESSION_TRANSCRIPT_TAILS,
+			),
+		).toStrictEqual([
+			{
+				type: DOMAIN_EVENTS.SESSION_TRANSCRIPT_TAILS,
+				data:
+				{
+					tails: [
+						{
+							sessionId: "sess-gap",
+							byteOffset: resumedAt,
+						},
+					],
+				},
+			},
+			{
+				type: DOMAIN_EVENTS.SESSION_LINES_APPENDED,
+				data:
+				{
+					sessionId: "sess-gap",
+					lines: [live],
+					startByteOffset: resumedAt,
+					nextByteOffset: statSync(jsonlPath).size,
+					writtenAt: Math.trunc(statSync(jsonlPath).mtimeMs),
+				},
+			},
+		]);
+		expect(indexedTranscriptTails(db.index, statSync(jsonlPath).mtimeMs - 1)).toStrictEqual([
+			{
+				sessionId: "sess-gap",
+				byteOffset: statSync(jsonlPath).size,
+			},
+		]);
+		expect(indexedTranscriptTails(db.index, statSync(jsonlPath).mtimeMs + 1)).toStrictEqual([]);
 	});
 
 	it("after the transcript is rewritten shorter, broadcasts the lines appended to the rewrite", async () =>
@@ -1368,6 +1466,8 @@ describe("processJsonlAppend", () =>
 				{
 					sessionId: "sess-rewrite",
 					lines: [appended],
+					startByteOffset: Buffer.byteLength(jsonl(seeded)),
+					nextByteOffset: statSync(jsonlPath).size,
 					writtenAt: Math.trunc(statSync(jsonlPath).mtimeMs),
 				},
 			},

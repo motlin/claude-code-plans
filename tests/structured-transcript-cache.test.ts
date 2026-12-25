@@ -168,6 +168,21 @@ describe("readStructuredTranscript chain cache", () =>
 		expect(page.precedingMessageCount).toBe(4);
 	});
 
+	it("ends where the append reader would: before a last line still being written, past one that only lacks its break", () =>
+	{
+		const complete = toJsonl(linear(2));
+		const last = JSON.stringify(linear(3)[2]);
+		const offsets = [last.slice(0, 10), last, `${last}\n`].map((tail) =>
+		{
+			writeFileSync(filePath, complete + tail);
+			return readStructuredTranscript(db.index, SESSION_ID).byteOffset;
+		});
+
+		const start = Buffer.byteLength(complete);
+		const end = start + Buffer.byteLength(last) + 1;
+		expect(offsets).toStrictEqual([start, end, end]);
+	});
+
 	it("reads only the served window's bytes once the file is cached", () =>
 	{
 		const records = linear(10);

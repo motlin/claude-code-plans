@@ -39,6 +39,7 @@ export const TRANSCRIPT_WINDOW_MAX_RECORDS = 400;
 export interface StructuredTranscript
 {
 	records: Record<string, unknown>[];
+	/** Where the lines read so far end: a last line still being written is left for the append that completes it. */
 	byteOffset: number;
 	/** Index of `records[0]` within the session's full JSONL record list. */
 	startIndex: number;
@@ -97,6 +98,16 @@ const EMPTY_TRANSCRIPT: StructuredTranscript =
 	chapters: [],
 	goalRows: [],
 };
+
+/**
+ * The offset `readNewJsonlLines` would stop at in this file: a last line without its line break counts as read, break
+ * included, once it parses, and as not yet written until then.
+ */
+function readByteOffset(index: TranscriptFileIndex): number
+{
+	if (!index.partialTail) return index.size;
+	return index.skeletons.at(-1) === undefined ? index.consumed : index.size + 1;
+}
 
 /**
  * Walk backwards from `end` while the window still fits both budgets. Always
@@ -235,7 +246,7 @@ function readWindow(
 
 		return {
 			records,
-			byteOffset: index.size,
+			byteOffset: readByteOffset(index),
 			startIndex,
 			precedingMessageCount: index.countableBefore[startIndex] ?? 0,
 			hiddenUuids,

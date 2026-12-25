@@ -1,4 +1,5 @@
-import {describe, expect, it} from "vite-plus/test";
+import {describe, expect, it, onTestFinished} from "vite-plus/test";
+import {sharedJsonlOffsets} from "../src/lib/jsonl-append-reader";
 import {sseClientCount} from "../src/lib/sse-broadcast";
 import {Route as EventsRoute} from "../src/routes/api/events";
 
@@ -22,6 +23,11 @@ describe("GET /api/events?snapshot", () =>
 	it("answers with the events a fresh stream sends on connect, as JSON, without joining the stream", async () =>
 	{
 		const before = sseClientCount();
+		sharedJsonlOffsets.set("/Users/alice/.claude/projects/-app/session-100.jsonl", 100);
+		onTestFinished(() =>
+		{
+			sharedJsonlOffsets.clear();
+		});
 
 		const response = await handler(
 			{
@@ -42,6 +48,10 @@ describe("GET /api/events?snapshot", () =>
 					{
 						type: "subagents:snapshot",
 						data: '{"subagents":[]}',
+					},
+					{
+						type: "session:transcript-tails",
+						data: '{"tails":[{"sessionId":"session-100","byteOffset":100}]}',
 					},
 				],
 				clients: before,

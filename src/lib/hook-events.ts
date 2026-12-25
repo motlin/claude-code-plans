@@ -199,6 +199,9 @@ export interface SessionLinesAppendedPayload
 {
 	sessionId: string;
 	lines: Record<string, JsonValue>[];
+	/** The byte range of the JSONL file `lines` were read from, so a client can tell it holds everything before them. */
+	startByteOffset: number;
+	nextByteOffset: number;
 	/** The JSONL file's mtime after the read, in integer epoch ms: where field journey F6 starts. */
 	writtenAt: number;
 }
@@ -207,9 +210,24 @@ export const SessionLinesAppendedPayloadSchema: z.ZodType<SessionLinesAppendedPa
 	{
 		sessionId: z.string(),
 		lines: z.array(z.record(z.string(), TypedJsonValueSchema)),
+		startByteOffset: z.int().nonnegative(),
+		nextByteOffset: z.int().nonnegative(),
 		writtenAt: z.int().nonnegative(),
 	},
 );
+
+/** How far one transcript reaches on disk; `sessionId` names a session or a subagent. */
+export interface TranscriptTail
+{
+	sessionId: string;
+	byteOffset: number;
+}
+
+/** Payload telling clients where transcripts end, so one that holds less notices the lines it was never sent. */
+export interface SessionTranscriptTailsPayload
+{
+	tails: TranscriptTail[];
+}
 
 /** Payload broadcast when a session's JSONL was rewritten below the append offset, so held rows may be gone. */
 export interface SessionTranscriptRewrittenPayload

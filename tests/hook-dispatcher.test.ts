@@ -3548,6 +3548,8 @@ describe("dispatchHookEvent", () =>
 					{
 						sessionId,
 						lines: [JSON.parse(line1), JSON.parse(line2)],
+						startByteOffset: 0,
+						nextByteOffset: statSync(transcriptPath).size,
 						writtenAt: Math.trunc(statSync(transcriptPath).mtimeMs),
 					},
 				},
@@ -3668,6 +3670,8 @@ describe("dispatchHookEvent", () =>
 					{
 						sessionId,
 						lines: [appended],
+						startByteOffset: Buffer.byteLength(history.map((line) => line + "\n").join("")),
+						nextByteOffset: statSync(transcriptPath).size,
 						writtenAt: Math.trunc(statSync(transcriptPath).mtimeMs),
 					},
 				},

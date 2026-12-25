@@ -45,6 +45,8 @@ describe("SessionLinesAppendedPayloadSchema", () =>
 				},
 			},
 		],
+		startByteOffset: 100,
+		nextByteOffset: 200,
 		writtenAt: 1_790_000_000_123,
 	};
 

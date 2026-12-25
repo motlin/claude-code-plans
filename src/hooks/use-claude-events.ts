@@ -1242,6 +1242,7 @@ function mergeAppendedLines(
 	queryClient: QueryClient,
 	queryKey: ReturnType<typeof sessionQueryKeys.transcript>,
 	lines: Record<string, unknown>[],
+	nextByteOffset: number,
 ): void
 {
 	queryClient.setQueryData<TranscriptData>(queryKey, (old) =>
@@ -1254,7 +1255,7 @@ function mergeAppendedLines(
 			old,
 			{
 				records: lines,
-				byteOffset: old.byteOffset,
+				byteOffset: nextByteOffset,
 				startIndex,
 				precedingMessageCount: old.precedingMessageCount,
 				// Only the server knows the whole file's chain, so an append hides
@@ -1274,6 +1275,101 @@ function mergeAppendedLines(
 	});
 }
 
+/** Per session, the events waiting for a transcript read in flight, which may or may not hold their lines. */
+const heldEvents = new Map<string, (() => void)[]>();
+
+/** Start holding a session's events, taking over those an older read still holds. Returns the token for `releaseEvents`. */
+function holdEvents(sessionId: string): (() => void)[]
+{
+	const held = [...(heldEvents.get(sessionId) ?? [])];
+	heldEvents.set(sessionId, held);
+	return held;
+}
+
+/** Apply the held events in order, unless a newer read took them over. Their offsets drop what the read returned. */
+function releaseEvents(sessionId: string, held: (() => void)[]): void
+{
+	if (heldEvents.get(sessionId) !== held) return;
+	heldEvents.delete(sessionId);
+	for (const apply of held) apply();
+}
+
+/**
+ * The cached transcript an event applies to, or undefined when there is none or a read of it is in flight; then `apply`
+ * runs once the read lands.
+ */
+function transcriptForEvent(queryClient: QueryClient, sessionId: string, apply: () => void): TranscriptData | undefined
+{
+	const held = heldEvents.get(sessionId);
+	if (held !== undefined)
+	{
+		held.push(apply);
+		return undefined;
+	}
+	const queryKey = sessionQueryKeys.transcript(sessionId);
+	const cached = queryClient.getQueryData<TranscriptData>(queryKey);
+	if (cached === undefined && queryClient.getQueryState(queryKey)?.fetchStatus === "fetching")
+	{
+		const waiting = holdEvents(sessionId);
+		waiting.push(apply);
+		const release = (): void =>
+		{
+			releaseEvents(sessionId, waiting);
+		};
+		queryClient
+			.getQueryCache()
+			.find(
+				{
+					queryKey,
+				},
+			)
+			?.promise?.then(release, release);
+	}
+	return cached;
+}
+
+/**
+ * Re-read the transcript tail because the cached window misses lines. The read starts now, so it holds everything the
+ * event that revealed the gap spoke of; events that arrive meanwhile are held and applied to its result.
+ */
+async function catchUpTranscript(queryClient: QueryClient, sessionId: string): Promise<void>
+{
+	const held = holdEvents(sessionId);
+	await queryClient.invalidateQueries(
+		{
+			queryKey: sessionQueryKeys.transcript(sessionId),
+		},
+	);
+	releaseEvents(sessionId, held);
+}
+
+/** The whole-session inventories were scanned from the JSONL as it stood, so new lines make them stale. */
+function invalidateTranscriptScans(queryClient: QueryClient, sessionId: string): void
+{
+	void queryClient.invalidateQueries(
+		{
+			queryKey: sessionQueryKeys.resources(sessionId),
+		},
+	);
+	void queryClient.invalidateQueries(
+		{
+			queryKey: sessionQueryKeys.apiRequests(sessionId),
+		},
+	);
+}
+
+/** Apply one SESSION_TRANSCRIPT_TAILS entry: the file reaches `byteOffset`, so a window that ends earlier missed lines. */
+export function applySessionTranscriptTail(queryClient: QueryClient, sessionId: string, byteOffset: number): void
+{
+	const cached = transcriptForEvent(queryClient, sessionId, () =>
+	{
+		applySessionTranscriptTail(queryClient, sessionId, byteOffset);
+	});
+	if (cached === undefined || byteOffset <= cached.byteOffset) return;
+	void catchUpTranscript(queryClient, sessionId);
+	invalidateTranscriptScans(queryClient, sessionId);
+}
+
 /**
  * Apply SESSION_LINES_APPENDED: append raw JSONL records to the transcript
  * cache. The component's useMemo on processTranscript() recomputes
@@ -1284,35 +1380,39 @@ function mergeAppendedLines(
  * chain hides, including rows on pages the cache never loaded. The tail is
  * refetched instead, and `transcriptQueryOptions` replaces the cached pages
  * when its `chainVersion` changed.
+ *
+ * Lines are merged only where the cached window ends. An append the window
+ * already holds is dropped; one that starts anywhere else means lines in
+ * between never arrived (the server's first read after a restart), so the tail
+ * is refetched and null returned.
  */
 export function applySessionLinesAppended(
 	queryClient: QueryClient,
 	sessionId: string,
-	payload: Pick<SessionLinesAppendedPayload, "sessionId" | "lines">,
+	payload: Pick<SessionLinesAppendedPayload, "sessionId" | "lines" | "startByteOffset" | "nextByteOffset">,
 ): number | null
 {
 	const queryKey = sessionQueryKeys.transcript(sessionId);
-	const cached = queryClient.getQueryData<TranscriptData>(queryKey);
-
-	if (!cached) return null;
-	// A replacement tail is on its way and already holds these lines; merging them into the stale window would key
-	// them past rows the CLI removed.
-	if (rewritingSessions.has(sessionId)) return null;
-
-	if (payload.lines.length === 0) return null;
+	const cached = transcriptForEvent(queryClient, sessionId, () =>
+	{
+		applySessionLinesAppended(queryClient, sessionId, payload);
+	});
+	if (cached === undefined || payload.nextByteOffset <= cached.byteOffset) return null;
+	if (payload.startByteOffset !== cached.byteOffset)
+	{
+		void catchUpTranscript(queryClient, sessionId);
+		invalidateTranscriptScans(queryClient, sessionId);
+		return null;
+	}
 	const firstLine = transcriptEndIndex(cached);
 
 	if (appendForksChain(cached, payload.lines))
 	{
-		void queryClient.invalidateQueries(
-			{
-				queryKey,
-			},
-		);
+		void catchUpTranscript(queryClient, sessionId);
 	}
 	else
 	{
-		mergeAppendedLines(queryClient, queryKey, payload.lines);
+		mergeAppendedLines(queryClient, queryKey, payload.lines, payload.nextByteOffset);
 	}
 
 	// The whole-session file and link inventory was scanned from the JSONL as it
@@ -1335,33 +1435,30 @@ export function applySessionLinesAppended(
 	return firstLine;
 }
 
-/** Each session's newest in-flight `applySessionTranscriptRewritten` fetch, so only the latest one writes. */
-const rewritingSessions = new Map<string, symbol>();
-
 /**
  * Apply SESSION_TRANSCRIPT_REWRITTEN: the CLI removed or rewrote JSONL lines
  * below the append offset (a retracted streaming attempt, a compaction), so
  * the cached window may hold rows that are gone and its indices no longer
  * match the file. Like upstream's `transcript_loaded` re-snapshot, fetch the
  * tail and replace the cache with it outright; earlier pages are dropped and
- * scrolling back refetches them. Appends that arrive meanwhile are skipped,
- * since the fetched tail includes them. Nothing is fetched when no transcript
- * is cached.
+ * scrolling back refetches them. Appends that arrive meanwhile are held and
+ * applied to the fetched tail if it ends before them. Nothing is fetched when
+ * no transcript is cached.
  */
 export async function applySessionTranscriptRewritten(queryClient: QueryClient, sessionId: string): Promise<void>
 {
 	if (queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript(sessionId)) === undefined) return;
-	const token = Symbol(sessionId);
-	rewritingSessions.set(sessionId, token);
+	// Also the token: an overlapping rewrite takes the held events over, and then only that one writes.
+	const held = holdEvents(sessionId);
 	try
 	{
 		const fresh = await fetchTranscriptTail(sessionId);
-		if (rewritingSessions.get(sessionId) === token) replaceTranscriptData(queryClient, sessionId, fresh);
+		if (heldEvents.get(sessionId) === held) replaceTranscriptData(queryClient, sessionId, fresh);
 	}
 	catch
 	{
 		// The replacement failed: refetch the usual way rather than keep a window with removed rows.
-		if (rewritingSessions.get(sessionId) === token)
+		if (heldEvents.get(sessionId) === held)
 		{
 			void queryClient.invalidateQueries(
 				{
@@ -1372,18 +1469,9 @@ export async function applySessionTranscriptRewritten(queryClient: QueryClient, 
 	}
 	finally
 	{
-		if (rewritingSessions.get(sessionId) === token) rewritingSessions.delete(sessionId);
+		releaseEvents(sessionId, held);
 	}
-	void queryClient.invalidateQueries(
-		{
-			queryKey: sessionQueryKeys.resources(sessionId),
-		},
-	);
-	void queryClient.invalidateQueries(
-		{
-			queryKey: sessionQueryKeys.apiRequests(sessionId),
-		},
-	);
+	invalidateTranscriptScans(queryClient, sessionId);
 }
 
 /**

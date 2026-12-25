@@ -9,6 +9,7 @@ import
 	PendingApprovalPayloadSchema,
 	PlanSummaryPayloadSchema,
 	SessionSummaryPayloadSchema,
+	SessionTranscriptTailsPayloadSchema,
 } from "../lib/domain-event-payload-schemas";
 import {asRecord} from "../lib/narrow";
 import {herdrConnectionQueryOptions} from "../lib/api/herdr-connection";
@@ -44,6 +45,7 @@ import
 	applySessionLinesAppended,
 	applySessionRemoved,
 	applySessionTranscriptRewritten,
+	applySessionTranscriptTail,
 	applySessionUpdated,
 	applyTaskChanged,
 	claudeEventsReducer,
@@ -72,6 +74,7 @@ const DOMAIN_EVENT_TYPES = [
 	DOMAIN_EVENTS.SESSION_ENDED,
 	DOMAIN_EVENTS.SESSION_LINES_APPENDED,
 	DOMAIN_EVENTS.SESSION_TRANSCRIPT_REWRITTEN,
+	DOMAIN_EVENTS.SESSION_TRANSCRIPT_TAILS,
 	DOMAIN_EVENTS.SESSION_PROMPT_SUBMITTED,
 	DOMAIN_EVENTS.SESSION_HOOK_CONTEXT_CHANGED,
 	DOMAIN_EVENTS.SESSION_TOOL_PENDING,
@@ -370,12 +373,22 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				{
 					const sessionId = data["sessionId"];
 					const lines = data["lines"];
-					if (typeof sessionId === "string" && Array.isArray(lines) && isJsonObjectArray(lines))
+					const startByteOffset = data["startByteOffset"];
+					const nextByteOffset = data["nextByteOffset"];
+					if (
+						typeof sessionId === "string" &&
+						Array.isArray(lines) &&
+						isJsonObjectArray(lines) &&
+						typeof startByteOffset === "number" &&
+						typeof nextByteOffset === "number"
+					)
 					{
 						const appended =
 						{
 							sessionId,
 							lines,
+							startByteOffset,
+							nextByteOffset,
 							...(typeof data["writtenAt"] === "number"
 								?
 									{
@@ -415,6 +428,15 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				{
 					const sessionId = data["sessionId"];
 					if (typeof sessionId === "string") void applySessionTranscriptRewritten(queryClient, sessionId);
+					break;
+				}
+				case DOMAIN_EVENTS.SESSION_TRANSCRIPT_TAILS:
+				{
+					const tails = SessionTranscriptTailsPayloadSchema.safeParse(data).data?.tails ?? [];
+					for (const {sessionId, byteOffset} of tails)
+					{
+						applySessionTranscriptTail(queryClient, sessionId, byteOffset);
+					}
 					break;
 				}
 				case DOMAIN_EVENTS.SESSION_PROMPT_SUBMITTED:

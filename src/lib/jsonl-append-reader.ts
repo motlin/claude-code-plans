@@ -1,10 +1,19 @@
+import {and, gte, like} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
-import type * as schema from "./db/schema";
+import * as schema from "./db/schema";
 import {hmrPersist} from "./hmr-persist";
 import {jsonlOffsetWitness, jsonlReadOffset, type JsonlOffsetWitness} from "./jsonl-resume-offset";
 import {stat} from "node:fs/promises";
+import {basename} from "node:path";
 import {DOMAIN_EVENTS} from "./event-names";
-import type {JsonValue, SessionLinesAppendedPayload, SessionTranscriptRewrittenPayload} from "./hook-events";
+import type
+{
+	JsonValue,
+	SessionLinesAppendedPayload,
+	SessionTranscriptRewrittenPayload,
+	SessionTranscriptTailsPayload,
+	TranscriptTail,
+} from "./hook-events";
 import {recentlyBroadcast} from "./update-dedupe";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
@@ -29,7 +38,11 @@ const offsetWitnesses = new WeakMap<Map<string, number>, Map<string, JsonlOffset
 export interface AppendedJsonlLines
 {
 	lines: Record<string, JsonValue>[];
+	/** Where the read started; lines before it that no earlier read returned were never sent to anyone. */
+	startByteOffset: number;
 	nextByteOffset: number;
+	/** This map had no offset for the path, so the read started at the resume offset and may have skipped lines. */
+	resumed: boolean;
 	/**
 	 * The file was rewritten below the stored offset (lines removed or replaced), so the read resumed at its end and
 	 * `lines` holds only what follows there: a client holding earlier rows must re-read the transcript.
@@ -88,6 +101,8 @@ async function readFromOffset(db: IndexDb, path: string, offsets: Map<string, nu
 	else witnesses.set(path, witness);
 	return {
 		...result,
+		startByteOffset: start.offset,
+		resumed: offset === undefined,
 		rewritten: start.rewritten,
 	};
 }
@@ -95,7 +110,9 @@ async function readFromOffset(db: IndexDb, path: string, offsets: Map<string, nu
 /**
  * Broadcast one read's result for `sessionId`: `session:transcript-rewritten` when the file was rewritten below the
  * offset (without the lines read in that pass, since the client re-reads the tail, which holds them), otherwise
- * `session:lines-appended` with the new lines. Deduped across the watcher and the hook dispatcher, which both read.
+ * `session:lines-appended` with the new lines. A read without lines that resumed or moved past blank ones sends where
+ * it ended instead, so a client that holds less notices even if nothing more is ever written. Deduped across the
+ * watcher and the hook dispatcher, which both read.
  */
 export async function broadcastAppendedJsonl(
 	path: string,
@@ -120,7 +137,24 @@ export async function broadcastAppendedJsonl(
 		}
 		return;
 	}
-	if (read.lines.length === 0) return;
+	if (read.lines.length === 0)
+	{
+		if (read.resumed || read.nextByteOffset > read.startByteOffset)
+		{
+			broadcast(
+				DOMAIN_EVENTS.SESSION_TRANSCRIPT_TAILS,
+				{
+					tails: [
+						{
+							sessionId,
+							byteOffset: read.nextByteOffset,
+						},
+					],
+				} satisfies SessionTranscriptTailsPayload,
+			);
+		}
+		return;
+	}
 	const key = `${DOMAIN_EVENTS.SESSION_LINES_APPENDED}:${sessionId}:${read.nextByteOffset}`;
 	if (recentlyBroadcast(key, dedupeTtlMs)) return;
 	const {jsonlWrittenAt} = await import("./sessions");
@@ -129,7 +163,42 @@ export async function broadcastAppendedJsonl(
 		{
 			sessionId,
 			lines: read.lines,
+			startByteOffset: read.startByteOffset,
+			nextByteOffset: read.nextByteOffset,
 			writtenAt: await jsonlWrittenAt(path),
 		} satisfies SessionLinesAppendedPayload,
 	);
+}
+
+/** Where every transcript this process has read ends, for a stream that opens after some of their lines were sent. */
+export function sentTranscriptTails(): TranscriptTail[]
+{
+	return [...sharedJsonlOffsets].map(([path, byteOffset]) => transcriptTail(path, byteOffset));
+}
+
+/**
+ * Where the transcripts written since `sinceMs` end, as the index last saw them. Sent once the startup scan is done:
+ * a line written before the watcher started raises no file event, so a page opened meanwhile would never hear of it.
+ */
+export function indexedTranscriptTails(db: IndexDb, sinceMs: number): TranscriptTail[]
+{
+	return db
+		.select(
+			{
+				path: schema.indexedFiles.path,
+				sizeBytes: schema.indexedFiles.sizeBytes,
+			},
+		)
+		.from(schema.indexedFiles)
+		.where(and(gte(schema.indexedFiles.mtimeMs, Math.floor(sinceMs)), like(schema.indexedFiles.path, "%.jsonl")))
+		.all()
+		.map(({path, sizeBytes}) => transcriptTail(path, sizeBytes));
+}
+
+function transcriptTail(path: string, byteOffset: number): TranscriptTail
+{
+	return {
+		sessionId: basename(path, ".jsonl"),
+		byteOffset,
+	};
 }

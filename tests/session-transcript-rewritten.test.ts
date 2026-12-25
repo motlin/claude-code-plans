@@ -1,6 +1,11 @@
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {QueryClient, QueryObserver} from "@tanstack/react-query";
-import {applySessionLinesAppended, applySessionTranscriptRewritten} from "../src/hooks/use-claude-events";
+import
+{
+	applySessionLinesAppended,
+	applySessionTranscriptRewritten,
+	applySessionTranscriptTail,
+} from "../src/hooks/use-claude-events";
 import
 {
 	sessionQueryKeys,
@@ -156,6 +161,8 @@ describe("applySessionTranscriptRewritten", () =>
 			SESSION,
 			{
 				sessionId: SESSION,
+				startByteOffset: 1005,
+				nextByteOffset: 1006,
 				lines: [row(6)],
 			},
 		);
@@ -175,6 +182,8 @@ describe("applySessionTranscriptRewritten", () =>
 				SESSION,
 				{
 					sessionId: SESSION,
+					startByteOffset: 1006,
+					nextByteOffset: 1007,
 					lines: [row(7)],
 				},
 			),
@@ -200,5 +209,114 @@ describe("applySessionTranscriptRewritten", () =>
 				cached: undefined,
 			},
 		);
+	});
+});
+
+describe("lines the server wrote but never sent", () =>
+{
+	function appended(startByteOffset: number, ...indices: number[])
+	{
+		return {
+			sessionId: SESSION,
+			lines: rows(...indices),
+			startByteOffset,
+			nextByteOffset: startByteOffset + indices.length,
+		};
+	}
+
+	/** Fetches answered by hand, each with the transcript the server holds when it responds. */
+	function deferredFetches(): ((data: TranscriptData) => void)[]
+	{
+		const responders: ((data: TranscriptData) => void)[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(
+			async () =>
+				new Promise<Response>((resolve) =>
+				{
+					responders.push((data) =>
+					{
+						resolve(jsonResponse(data));
+					});
+				}),
+		);
+		return responders;
+	}
+
+	async function requests(responders: readonly unknown[], count: number): Promise<void>
+	{
+		await vi.waitFor(() =>
+		{
+			expect(responders.length).toBe(count);
+		});
+	}
+
+	it("refetches the tail once for an append past the cached end, then applies the appends that arrived meanwhile", async () =>
+	{
+		const responders = deferredFetches();
+		const {queryClient, unsubscribe} = observedClient(transcript(rows(0, 1), 0));
+		const cached = () => queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript(SESSION));
+
+		// Rows 2 and 3 were never sent.
+		expect(applySessionLinesAppended(queryClient, SESSION, appended(1004, 4))).toBeNull();
+		expect(applySessionLinesAppended(queryClient, SESSION, appended(1005, 5))).toBeNull();
+		expect(cached()).toStrictEqual(transcript(rows(0, 1), 0));
+
+		await requests(responders, 1);
+		responders[0]!(transcript(rows(0, 1, 2, 3, 4), 0));
+		await vi.waitFor(() =>
+		{
+			expect(cached()).toStrictEqual(transcript(rows(0, 1, 2, 3, 4, 5), 0));
+		});
+		expect(applySessionLinesAppended(queryClient, SESSION, appended(1006, 6))).toBe(6);
+
+		// Already held, and an append that starts inside what is held.
+		expect(applySessionLinesAppended(queryClient, SESSION, appended(1004, 4))).toBeNull();
+		expect(responders.length).toBe(1);
+		applySessionLinesAppended(queryClient, SESSION, appended(1006, 6, 7));
+		await requests(responders, 2);
+		responders[1]!(transcript(rows(0, 1, 2, 3, 4, 5, 6, 7), 0));
+		await vi.waitFor(() =>
+		{
+			expect(cached()).toStrictEqual(transcript(rows(0, 1, 2, 3, 4, 5, 6, 7), 0));
+		});
+		unsubscribe();
+	});
+
+	it("refetches the tail when the server reports an end past the cached one, and not when it is held", async () =>
+	{
+		const responders = deferredFetches();
+		const {queryClient, unsubscribe} = observedClient(transcript(rows(0, 1), 0));
+
+		applySessionTranscriptTail(queryClient, SESSION, 1002);
+		expect(queryClient.isFetching()).toBe(0);
+		applySessionTranscriptTail(queryClient, SESSION, 1003);
+		await requests(responders, 1);
+		responders[0]!(transcript(rows(0, 1, 2), 0));
+		await vi.waitFor(() =>
+		{
+			expect(queryClient.getQueryData(sessionQueryKeys.transcript(SESSION))).toStrictEqual(
+				transcript(rows(0, 1, 2), 0),
+			);
+		});
+		unsubscribe();
+	});
+
+	it("applies an append that arrives while the first transcript read is in flight", async () =>
+	{
+		const responders = deferredFetches();
+		const queryClient = new QueryClient();
+		const unsubscribe = new QueryObserver(queryClient, transcriptQueryOptions(SESSION)).subscribe(() => undefined);
+		await requests(responders, 1);
+
+		expect(applySessionLinesAppended(queryClient, SESSION, appended(1002, 2))).toBeNull();
+		responders[0]!(transcript(rows(0, 1), 0));
+
+		await vi.waitFor(() =>
+		{
+			expect(queryClient.getQueryData(sessionQueryKeys.transcript(SESSION))).toStrictEqual(
+				transcript(rows(0, 1, 2), 0),
+			);
+		});
+		expect(responders.length).toBe(1);
+		unsubscribe();
 	});
 });

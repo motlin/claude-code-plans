@@ -245,6 +245,7 @@ export type TranscriptCut = z.infer<typeof TranscriptCutSchema>;
 export const TranscriptResponse = z.object(
 	{
 		records: z.array(TranscriptRecordSchema),
+		/** Where the held lines end in the JSONL file; an append starting anywhere else means lines were missed. */
 		byteOffset: z.number(),
 		/** Index of `records[0]` within the session's full JSONL record list. */
 		startIndex: z.number(),
@@ -284,7 +285,8 @@ export function transcriptEndIndex(transcript: TranscriptData): number
 /**
  * Merge two windows into one, keyed by each record's index in the JSONL so an
  * earlier page lands ahead of the tail it was paged back from. `primary` wins
- * every conflict and supplies `byteOffset`.
+ * every conflict. `byteOffset` comes from the window that ends last, since a
+ * refetch can land after appends that are newer than it.
  *
  * Only the contiguous run ending at the newest record survives: if a refetch
  * returns a tail that starts past where the cached window ended, the records in
@@ -325,6 +327,12 @@ export function mergeTranscriptData(primary: TranscriptData, secondary: Transcri
 		records.push(record);
 	}
 
+	const primaryEnd = transcriptEndIndex(primary);
+	const secondaryEnd = transcriptEndIndex(secondary);
+	const byteOffset =
+		primaryEnd === secondaryEnd
+			? Math.max(primary.byteOffset, secondary.byteOffset)
+			: (primaryEnd > secondaryEnd ? primary : secondary).byteOffset;
 	const startIndex = contiguous[0] ?? primary.startIndex;
 	// The surviving run always begins at one of the two windows' first records,
 	// and that window is the one that knows how many messages precede it.
@@ -337,7 +345,7 @@ export function mergeTranscriptData(primary: TranscriptData, secondary: Transcri
 	}
 	return {
 		records,
-		byteOffset: primary.byteOffset,
+		byteOffset,
 		startIndex,
 		precedingMessageCount: origin.precedingMessageCount,
 		hiddenUuids: [...new Set([...primary.hiddenUuids, ...secondary.hiddenUuids])],

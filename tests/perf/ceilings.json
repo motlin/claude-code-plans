@@ -873,11 +873,11 @@
 	},
 	"server.liveAppend.large-long.20.sse.payloadBytes":
 	{
-		"ceiling": 4836,
+		"ceiling": 4889,
 		"unit": "bytes",
 		"tolerance": 0,
-		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2); kept at the pinned large-tier offset from typical: +69 bytes (4768 to 4837).",
-		"raisedAt": "2026-11-03"
+		"reason": "session:lines-appended carries the byte range its lines came from (startByteOffset, nextByteOffset), so a page can tell lines were never sent and refetch: +53 bytes (4836 to 4889).",
+		"raisedAt": "2026-12-25"
 	},
 	"server.liveAppend.large-wide.1.jsonl.fullScans":
 	{
@@ -911,11 +911,11 @@
 	},
 	"server.liveAppend.large-wide.20.sse.payloadBytes":
 	{
-		"ceiling": 4897,
+		"ceiling": 4950,
 		"unit": "bytes",
 		"tolerance": 0,
-		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2); kept at the pinned large-tier offset from typical: +69 bytes (4828 to 4897).",
-		"raisedAt": "2026-11-03"
+		"reason": "session:lines-appended carries the byte range its lines came from (startByteOffset, nextByteOffset), so a page can tell lines were never sent and refetch: +53 bytes (4897 to 4950).",
+		"raisedAt": "2026-12-25"
 	},
 	"server.liveAppend.small.1.jsonl.fullScans":
 	{
@@ -949,11 +949,11 @@
 	},
 	"server.liveAppend.small.20.sse.payloadBytes":
 	{
-		"ceiling": 4700,
+		"ceiling": 4749,
 		"unit": "bytes",
 		"tolerance": 0,
-		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2): +69 bytes (4631 to 4700).",
-		"raisedAt": "2026-11-03"
+		"reason": "session:lines-appended carries the byte range its lines came from (startByteOffset, nextByteOffset), so a page can tell lines were never sent and refetch: +49 bytes (4700 to 4749).",
+		"raisedAt": "2026-12-25"
 	},
 	"server.liveAppend.typical.1.jsonl.fullScans":
 	{
@@ -987,11 +987,11 @@
 	},
 	"server.liveAppend.typical.20.sse.payloadBytes":
 	{
-		"ceiling": 4735,
+		"ceiling": 4786,
 		"unit": "bytes",
 		"tolerance": 0,
-		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2): +69 bytes (4667 to 4736).",
-		"raisedAt": "2026-11-03"
+		"reason": "session:lines-appended carries the byte range its lines came from (startByteOffset, nextByteOffset), so a page can tell lines were never sent and refetch: +51 bytes (4735 to 4786).",
+		"raisedAt": "2026-12-25"
 	},
 	"server.liveAppendMulti.jsonl.bytesRead":
 	{
@@ -1007,11 +1007,11 @@
 	},
 	"server.liveAppendMulti.sse.deliveredBytes":
 	{
-		"ceiling": 20292,
+		"ceiling": 21027,
 		"unit": "bytes",
 		"tolerance": 0,
-		"reason": "Session list items carry lastUserMessage (the first line of the newest typed prompt, capped at 200 chars) for the described sidebar row's message (sidebar-row-metadata-line T2): +1020 bytes (19272 to 20292).",
-		"raisedAt": "2026-11-03"
+		"reason": "session:lines-appended carries the byte range its lines came from (startByteOffset, nextByteOffset), so a page can tell lines were never sent and refetch: +735 bytes (20292 to 21027).",
+		"raisedAt": "2026-12-25"
 	},
 	"server.search.miss.sql.count":
 	{

@@ -64,8 +64,8 @@ export const LARGE_TIER_OFFSETS: Record<string, Record<LargeShapeName, number>> 
 	},
 	"server.liveAppend.typical.20.sse.payloadBytes":
 	{
-		"large-long": 101,
-		"large-wide": 162,
+		"large-long": 103,
+		"large-wide": 164,
 	},
 	"server.sessionOpen.typical.detail.jsonl.fullScans":
 	{

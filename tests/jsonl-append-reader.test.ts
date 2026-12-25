@@ -84,11 +84,14 @@ describe("readAppendedJsonlLines", () =>
 	it("reads a plain append without reporting a rewrite", async () =>
 	{
 		await readAppendedJsonlLines(db.index, path, offsets);
+		const before = statSync(path).size;
 		appendFileSync(path, jsonl(record("u-5"), record("u-6")));
 
 		expect(await readAppendedJsonlLines(db.index, path, offsets)).toStrictEqual(
 			{
 				lines: [record("u-5"), record("u-6")],
+				startByteOffset: before,
+				resumed: false,
 				nextByteOffset: statSync(path).size,
 				rewritten: false,
 			},
@@ -106,7 +109,9 @@ describe("readAppendedJsonlLines", () =>
 		expect(await readAppendedJsonlLines(db.index, path, offsets)).toStrictEqual(
 			{
 				lines: [],
+				startByteOffset: statSync(path).size,
 				nextByteOffset: statSync(path).size,
+				resumed: false,
 				rewritten: true,
 			},
 		);
@@ -128,7 +133,9 @@ describe("readAppendedJsonlLines", () =>
 		expect(await readAppendedJsonlLines(db.index, path, offsets)).toStrictEqual(
 			{
 				lines: [],
+				startByteOffset: statSync(path).size,
 				nextByteOffset: statSync(path).size,
+				resumed: false,
 				rewritten: true,
 			},
 		);
@@ -142,7 +149,9 @@ describe("readAppendedJsonlLines", () =>
 		expect(await readAppendedJsonlLines(db.index, path, offsets)).toStrictEqual(
 			{
 				lines: [],
+				startByteOffset: statSync(path).size,
 				nextByteOffset: statSync(path).size,
+				resumed: false,
 				rewritten: true,
 			},
 		);
@@ -164,7 +173,9 @@ describe("readAppendedJsonlLines", () =>
 		expect(await readAppendedJsonlLines(db.index, path, offsets)).toStrictEqual(
 			{
 				lines: [],
+				startByteOffset: statSync(path).size,
 				nextByteOffset: statSync(path).size,
+				resumed: false,
 				rewritten: true,
 			},
 		);
@@ -177,6 +188,8 @@ describe("readAppendedJsonlLines", () =>
 		expect(await readAppendedJsonlLines(db.index, path, offsets)).toStrictEqual(
 			{
 				lines: [record("u-0"), record("u-1"), record("u-2"), record("u-4")],
+				startByteOffset: 0,
+				resumed: true,
 				nextByteOffset: statSync(path).size,
 				rewritten: false,
 			},
@@ -192,6 +205,8 @@ describe("readAppendedJsonlLines", () =>
 		expect(await readAppendedJsonlLines(db.index, path, offsets)).toStrictEqual(
 			{
 				lines: [record("u-0"), record("u-1"), record("u-2"), record("u-4")],
+				startByteOffset: 0,
+				resumed: true,
 				nextByteOffset: statSync(path).size,
 				rewritten: false,
 			},

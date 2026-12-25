@@ -12,7 +12,7 @@ import
 	RouterProvider,
 } from "@tanstack/react-router";
 import {cleanup} from "@testing-library/react";
-import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync} from "node:fs";
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {basename, join} from "node:path";
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
@@ -290,6 +290,7 @@ let otherSessionId: string;
 let offScreenSessionIds: string[];
 /** The last chained record of each transcript, which an appended line continues. */
 const lastRecords = new Map<string, Record<string, unknown>>();
+const transcriptSizes = new Map<string, number>();
 
 async function handlerFor(module: string): Promise<ApiHandler>
 {
@@ -355,6 +356,7 @@ beforeAll(async () =>
 		utimesSync(file, FIXTURE_MTIME, FIXTURE_MTIME);
 		files.push(file);
 		lastRecords.set(basename(cached, ".jsonl"), lastChainedRecord(file));
+		transcriptSizes.set(basename(cached, ".jsonl"), statSync(file).size);
 	}
 	[openSessionId, otherSessionId] = (await seedFixtureDb(db, files)) as [string, string];
 
@@ -369,6 +371,7 @@ beforeAll(async () =>
 		utimesSync(file, FIXTURE_MTIME, FIXTURE_MTIME);
 		multiFiles.push(file);
 		lastRecords.set(basename(cached, ".jsonl"), lastChainedRecord(file));
+		transcriptSizes.set(basename(cached, ".jsonl"), statSync(file).size);
 	}
 	offScreenSessionIds = [otherSessionId, ...(await seedFixtureDb(db, multiFiles))];
 	multiFixtures = await serveFixtures();
@@ -596,6 +599,19 @@ function appendedLine(sessionId: string): Record<string, unknown>
 	};
 }
 
+/** `session:lines-appended` for that line, starting where the session's transcript ends. */
+function appendedEvent(sessionId: string): Record<string, unknown>
+{
+	const line = appendedLine(sessionId);
+	const startByteOffset = transcriptSizes.get(sessionId)!;
+	return {
+		sessionId,
+		lines: [line],
+		startByteOffset,
+		nextByteOffset: startByteOffset + Buffer.byteLength(JSON.stringify(line)) + 1,
+	};
+}
+
 /** The open session's summary as the recent list serves it, which is what the server broadcasts on an update. */
 function openSessionSummary(): unknown
 {
@@ -694,13 +710,7 @@ const CASES: Array<
 		appendsToOpen: true,
 		deliver: (eventSource) =>
 		{
-			eventSource.emit(
-				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
-				{
-					sessionId: openSessionId,
-					lines: [appendedLine(openSessionId)],
-				},
-			);
+			eventSource.emit(DOMAIN_EVENTS.SESSION_LINES_APPENDED, appendedEvent(openSessionId));
 		},
 	},
 	{
@@ -708,13 +718,7 @@ const CASES: Array<
 		appendsToOpen: false,
 		deliver: (eventSource) =>
 		{
-			eventSource.emit(
-				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
-				{
-					sessionId: otherSessionId,
-					lines: [appendedLine(otherSessionId)],
-				},
-			);
+			eventSource.emit(DOMAIN_EVENTS.SESSION_LINES_APPENDED, appendedEvent(otherSessionId));
 		},
 	},
 	{
@@ -789,13 +793,7 @@ describe("client lab: four agents appending off screen with a session open", () 
 		{
 			for (const sessionId of offScreenSessionIds)
 			{
-				eventSource.emit(
-					DOMAIN_EVENTS.SESSION_LINES_APPENDED,
-					{
-						sessionId,
-						lines: [appendedLine(sessionId)],
-					},
-				);
+				eventSource.emit(DOMAIN_EVENTS.SESSION_LINES_APPENDED, appendedEvent(sessionId));
 			}
 		}, multiFixtures);
 

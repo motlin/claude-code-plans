@@ -1590,6 +1590,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 0,
+				nextByteOffset: 100,
 				lines: [
 					{
 						type: "assistant",
@@ -1655,6 +1657,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 100,
+				nextByteOffset: 200,
 				lines: [newRecord],
 			},
 		);
@@ -1663,7 +1667,7 @@ describe("applySessionLinesAppended", () =>
 		expect(cached).toStrictEqual(
 			{
 				records: [existingRecord, newRecord],
-				byteOffset: 100,
+				byteOffset: 200,
 				startIndex: 0,
 				precedingMessageCount: 0,
 				hiddenUuids: [],
@@ -1716,6 +1720,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 0,
+				nextByteOffset: 100,
 				lines: [
 					{
 						type: "user",
@@ -1795,6 +1801,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 0,
+				nextByteOffset: 100,
 				lines: [
 					{
 						type: "attachment",
@@ -1846,6 +1854,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 0,
+				nextByteOffset: 100,
 				lines: [
 					{
 						type: "user",
@@ -1866,6 +1876,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 100,
+				nextByteOffset: 200,
 				lines: [
 					{
 						type: "api-request",
@@ -1892,6 +1904,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 50,
+				nextByteOffset: 50,
 				lines: [],
 			},
 		);
@@ -1932,6 +1946,8 @@ describe("applySessionLinesAppended", () =>
 			"sess-1",
 			{
 				sessionId: "sess-1",
+				startByteOffset: 50,
+				nextByteOffset: 100,
 				lines: records,
 			},
 		);
@@ -1940,7 +1956,7 @@ describe("applySessionLinesAppended", () =>
 		expect(cached).toStrictEqual(
 			{
 				records,
-				byteOffset: 50,
+				byteOffset: 100,
 				startIndex: 0,
 				precedingMessageCount: 0,
 				hiddenUuids: [],
@@ -2012,6 +2028,8 @@ describe("applySessionLinesAppended", () =>
 			"session-test-100",
 			{
 				sessionId: "session-test-100",
+				startByteOffset: 100,
+				nextByteOffset: 200,
 				lines: [appendedRecord],
 			},
 		);
@@ -2021,7 +2039,7 @@ describe("applySessionLinesAppended", () =>
 		expect(queryClient.getQueryData<TranscriptData>(queryKey)).toStrictEqual(
 			{
 				records: [existingRecord, appendedRecord],
-				byteOffset: 100,
+				byteOffset: 200,
 				startIndex: 0,
 				precedingMessageCount: 0,
 				hiddenUuids: [],
@@ -2087,6 +2105,8 @@ describe("applySessionLinesAppended", () =>
 			"session-test-100",
 			{
 				sessionId: "session-test-100",
+				startByteOffset: 100,
+				nextByteOffset: 200,
 				lines: [appendedRecord],
 			},
 		);

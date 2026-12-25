@@ -195,6 +195,8 @@ describe("applySessionLinesAppended on a live fork", () =>
 			SESSION,
 			{
 				sessionId: SESSION,
+				startByteOffset: 4000,
+				nextByteOffset: 4400,
 				lines: [p3],
 			},
 		);
@@ -218,6 +220,8 @@ describe("applySessionLinesAppended on a live fork", () =>
 			SESSION,
 			{
 				sessionId: SESSION,
+				startByteOffset: 4000,
+				nextByteOffset: 4400,
 				lines: [p3],
 			},
 		);
@@ -228,6 +232,7 @@ describe("applySessionLinesAppended on a live fork", () =>
 			{
 				...twoPages,
 				records: [p1, a1, p2, a2, p3],
+				byteOffset: 4400,
 			},
 		);
 		unsubscribe();
@@ -266,6 +271,8 @@ describe("applySessionLinesAppended on a live fork", () =>
 			SESSION,
 			{
 				sessionId: SESSION,
+				startByteOffset: 4000,
+				nextByteOffset: 4400,
 				lines: [result1, result2],
 			},
 		);
@@ -276,6 +283,7 @@ describe("applySessionLinesAppended on a live fork", () =>
 			{
 				...cached,
 				records: [p1, a1, p2, a2, split1, split2, result1, result2],
+				byteOffset: 4400,
 			},
 		);
 		unsubscribe();
@@ -321,6 +329,8 @@ describe("applySessionLinesAppended on a live fork", () =>
 			SESSION,
 			{
 				sessionId: SESSION,
+				startByteOffset: 4000,
+				nextByteOffset: 4400,
 				lines: [retry],
 			},
 		);
@@ -354,6 +364,8 @@ describe("applySessionLinesAppended on a live fork", () =>
 			SESSION,
 			{
 				sessionId: SESSION,
+				startByteOffset: 4000,
+				nextByteOffset: 4400,
 				lines: [p3],
 			},
 		);
