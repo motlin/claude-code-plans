@@ -7,8 +7,6 @@ import
 {
 	type ReactNode,
 	type RefObject,
-	createContext,
-	use,
 	useCallback,
 	useContext,
 	useEffect,
@@ -18,7 +16,8 @@ import
 	useState,
 } from "react";
 
-import {useSeenOnce} from "../../hooks/use-seen-once";
+import {useDiffFetchScheduler} from "../../hooks/use-diff-fetch-scheduler";
+import {useInView} from "../../hooks/use-in-view";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {replaceReviewFindings, reviewQueryOptions} from "../../lib/api/reviews";
 import
@@ -26,6 +25,8 @@ import
 	type SessionDiffFile,
 	type SessionDiffResponse,
 	type SessionDiffScopesResponse,
+	fetchSessionDiffFile,
+	fetchSessionDiffFileLines,
 	formatDiffScope,
 	parseDiffScope,
 	resolveAbsoluteDiffPath,
@@ -47,6 +48,7 @@ import
 } from "../../lib/changes-review";
 import {CHANGES_SCOPE_REQUEST_EVENT} from "../../lib/changes-scope-request";
 import {codeRowLeadingPx} from "../../lib/code-themes";
+import type {FetchSchedulerView} from "../../lib/diff-fetch-scheduler";
 import {type DiffLineAnchor, startScrollToLine} from "../../lib/diff-scroll-to-line";
 import
 {
@@ -641,6 +643,20 @@ export interface DiffFetchContext
 	sessionId: string;
 	scope: string;
 	hideWhitespace?: boolean;
+	/** Limits and orders the per-file fetches (upstream's `fetchScheduler`). */
+	scheduler: FetchSchedulerView;
+}
+
+/** Upstream `Ca`'s `contentHash`: identifies a file's change without its patch. */
+function fileContentKey(file: SessionDiffFile): string
+{
+	return `${file.status}:${file.additions}:${file.deletions}:${file.oldPath ?? ""}`;
+}
+
+/** Upstream `Ss`: what the scheduler knows a file by, for its patch and its lines alike. */
+function fetchKey(file: SessionDiffFile): string
+{
+	return `${file.path}\0${fileContentKey(file)}`;
 }
 
 /** One file's lazy full-file context (upstream CodeView's `loadDiffFiles` and per-item `expandUnchanged`). */
@@ -698,23 +714,46 @@ function wholeFileDiffProps(whole: WholeFileProps, patch: string)
 	};
 }
 
-const DiffFileRootContext = createContext<RefObject<HTMLDivElement | null> | null>(null);
-
-/** Upstream's `[data-diff-file-path]` file root, which the scroll-to-line loop and the lazy patch gate measure. */
+/**
+ * Upstream's `[data-diff-file-path]` file root, which the scroll-to-line loop measures. While the file is expanded and
+ * within 200px of view (upstream `Tp`), the scheduler may start its fetches.
+ */
 function DiffFileRoot({
 	path,
+	scheduler,
+	fileKey,
+	collapsed,
 	onPointerDownCapture,
 	children,
 }: {
 	path: string;
+	scheduler: FetchSchedulerView | undefined;
+	fileKey: string;
+	collapsed: boolean;
 	onPointerDownCapture: (() => void) | undefined;
 	children: ReactNode;
 })
 {
 	const rootRef = useRef<HTMLDivElement>(null);
+	const inView = useInView(
+		rootRef,
+		{
+			rootMargin: "200px",
+		},
+	);
+	const visible = inView && !collapsed;
+	useEffect(() =>
+	{
+		if (!visible || scheduler === undefined) return undefined;
+		scheduler.setVisible(fileKey, true);
+		return () =>
+		{
+			scheduler.setVisible(fileKey, false);
+		};
+	}, [scheduler, fileKey, visible]);
 	return (
 		<div ref={rootRef} data-diff-file-path={path} onPointerDownCapture={onPointerDownCapture}>
-			<DiffFileRootContext value={rootRef}>{children}</DiffFileRootContext>
+			{children}
 		</div>
 	);
 }
@@ -749,27 +788,29 @@ function LazyDiffFile({
 	whole: WholeFileProps;
 })
 {
-	const rootRef = use(DiffFileRootContext);
-	if (rootRef === null) throw new Error("LazyDiffFile must be rendered inside DiffFileRoot");
-	// Upstream `Tp`: the patch waits until the file root is within 200px of view.
-	const seen = useSeenOnce(
-		rootRef,
-		{
-			rootMargin: "200px",
-		},
-	);
+	const {sessionId, scope, hideWhitespace = false, scheduler} = fetchContext;
 	const query = useQuery(
 		{
 			...sessionDiffFileQueryOptions(
-				fetchContext.sessionId,
-				fetchContext.scope,
+				sessionId,
+				scope,
 				file.path,
 				{
-					hideWhitespace: fetchContext.hideWhitespace === true,
-					contentKey: `${file.status}:${file.additions}:${file.deletions}:${file.oldPath ?? ""}`,
+					hideWhitespace,
+					contentKey: fileContentKey(file),
 				},
 			),
-			enabled: !collapsed && seen,
+			// The scheduler holds the fetch until the file is near view or asked for.
+			queryFn: async ({signal}) =>
+				scheduler.schedule(
+					{
+						fileKey: fetchKey(file),
+						kind: "patch",
+						signal,
+					},
+					async () => fetchSessionDiffFile(sessionId, scope, file.path, hideWhitespace),
+				),
+			enabled: !collapsed,
 		},
 	);
 	const patch = query.data?.file.patch;
@@ -2148,6 +2189,7 @@ export function ChangesPaneView({
 														top: header.getBoundingClientRect().top,
 													};
 												}
+												if (!collapsed) fetchContext?.scheduler.prioritize(fetchKey(file));
 												setCollapsedOverrides((previous) => (
 												{
 													...previous,
@@ -2182,6 +2224,9 @@ export function ChangesPaneView({
 										<DiffFileRoot
 											key={file.path}
 											path={file.path}
+											scheduler={fetchContext?.scheduler}
+											fileKey={fetchKey(file)}
+											collapsed={isCollapsed(file)}
 											// Upstream `clearHighlight`: a press in this file drops a revealed comment's highlight.
 											onPointerDownCapture={
 												sessionId === undefined
@@ -2600,6 +2645,7 @@ export function ChangesPane({
 	const detail = useQuery(sessionDetailQueryOptions(sessionId)).data;
 	const toast = useToast();
 	const queryClient = useQueryClient();
+	const scheduler = useDiffFetchScheduler(sessionId);
 	const review = useReviewFindings(sessionId, scope, diffQuery.data);
 	const responding = useContext(SessionRespondingContext);
 	const streamDown = useEventStreamStatus() !== null;
@@ -2663,21 +2709,35 @@ export function ChangesPane({
 				sessionId,
 				scope: diffQuery.data?.scope ?? scope,
 				hideWhitespace,
+				scheduler,
 			}}
 			loadFileSides={async (file, patch) =>
 			{
-				// Upstream `td`: one cached read per file and patch (`ed`).
 				const servedScope = diffQuery.data?.scope ?? scope;
+				const fileKey = fetchKey(file);
+				scheduler.prioritize(fileKey);
+				// Upstream `td`: one cached read per file and patch (`ed`).
 				return queryClient.query(
-					sessionDiffFileLinesQueryOptions(
-						sessionId,
-						servedScope,
-						file.path,
-						{
-							contentKey: patchFingerprint(patch) ?? patch,
-							status: file.status,
-						},
-					),
+					{
+						...sessionDiffFileLinesQueryOptions(
+							sessionId,
+							servedScope,
+							file.path,
+							{
+								contentKey: patchFingerprint(patch) ?? patch,
+								status: file.status,
+							},
+						),
+						queryFn: async ({signal}) =>
+							scheduler.schedule(
+								{
+									fileKey,
+									kind: "lines",
+									signal,
+								},
+								async () => fetchSessionDiffFileLines(sessionId, servedScope, file.path),
+							),
+					},
 				);
 			}}
 			scope={scope}

@@ -24,6 +24,7 @@ import
 	type SessionDiffResponse,
 	type SessionDiffScopesResponse,
 } from "../src/lib/api/session-diff";
+import {type FetchSchedulerView, createFetchScheduler} from "../src/lib/diff-fetch-scheduler";
 import type {FileRef} from "../src/lib/file-refs";
 import {onFileOpenRequest} from "../src/lib/file-open-requests";
 import {registerComposer, takeContextChips} from "../src/lib/context-attach";
@@ -2496,6 +2497,12 @@ index 1111111..2222222 100644
 		resolved: false,
 	};
 
+	let scheduler: FetchSchedulerView;
+	beforeEach(() =>
+	{
+		scheduler = createFetchScheduler().attach();
+	});
+
 	afterEach(() =>
 	{
 		clearDiffComments(SESSION);
@@ -2548,7 +2555,11 @@ index 1111111..2222222 100644
 							? {}
 							:
 								{
-									fetchContext,
+									fetchContext:
+									{
+										...fetchContext,
+										scheduler,
+									},
 								})}
 						{...(load === undefined
 							? {}
@@ -3554,6 +3565,137 @@ index 1111111..2222222 100644
 				beforeSeen: [],
 				afterSeen: ["src/b.ts"],
 				afterLeaving: ["src/b.ts"],
+			},
+		);
+	});
+
+	it("runs four of the pane's patch and line fetches at once, starting an expanded file ahead of the visible ones", async () =>
+	{
+		const files = ["1", "2", "3", "4", "5", "6", "7"].map((name) => fileAt(`src/${name}.ts`));
+		const started: string[] = [];
+		const responses = new Map<string, (response: Response) => void>();
+		vi.stubGlobal("fetch", async (input: string) =>
+		{
+			const parameters = new URL(input, "http://localhost").searchParams;
+			const path = parameters.get("file");
+			if (path === null) return new Promise<never>(() => {});
+			const name = `${path} ${parameters.has("lines") ? "lines" : "patch"}`;
+			started.push(name);
+			return new Promise<Response>((resolve) =>
+			{
+				responses.set(name, resolve);
+			});
+		});
+		const respond = async (name: string, body: object) =>
+		{
+			await act(async () =>
+			{
+				responses.get(name)?.(Response.json(body));
+				await new Promise((resolve) =>
+				{
+					setImmediate(resolve);
+				});
+			});
+		};
+		const respondPatch = async (file: SessionDiffFile) =>
+			respond(
+				`${file.path} patch`,
+				{
+					scope: "branch",
+					root: "/repo",
+					file,
+				},
+			);
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						staleTime: Infinity,
+					},
+				},
+			},
+		);
+		queryClient.setQueryData(
+			sessionDiffQueryOptions(
+				SESSION,
+				"branch",
+				{
+					hideWhitespace: DEFAULTS.diffHideWhitespace,
+				},
+			).queryKey,
+			diffOf(
+				files.map((file) => (
+				{
+					...file,
+					patch: null,
+				})),
+			),
+		);
+		queryClient.setQueryData(sessionDiffScopesQueryOptions(SESSION).queryKey, SCOPES);
+		render(
+			<QueryClientProvider client={queryClient}>
+				<SettingsProvider>
+					<ToastProvider>
+						<ChangesPane
+							sessionId={SESSION}
+							cwd="/repo"
+							chrome={
+							{
+								moveHandle: null,
+								controls: null,
+							}}
+						/>
+					</ToastProvider>
+				</SettingsProvider>
+			</QueryClientProvider>,
+		);
+		for (const file of files.slice(0, 6)) intersectFile(file.path, true);
+		const whenVisible = [...started];
+
+		const [first, second, third] = files;
+		if (first === undefined || second === undefined || third === undefined) throw new Error("Too few files");
+		await respondPatch(first);
+		const afterFirst = [...started];
+
+		// The seventh file is off screen: folding and expanding it asks for it.
+		fireEvent.click(headerButton("src/7.ts"));
+		fireEvent.click(headerButton("src/7.ts"));
+		await respondPatch(second);
+		const afterExpanding = [...started];
+
+		await chooseMenuItem("src/1.ts", "Show whole file");
+		await respondPatch(third);
+
+		expect(
+			{
+				whenVisible,
+				afterFirst,
+				afterExpanding,
+				afterShowWhole: started,
+			},
+		).toStrictEqual(
+			{
+				whenVisible: ["src/1.ts patch", "src/2.ts patch", "src/3.ts patch", "src/4.ts patch"],
+				afterFirst: ["src/1.ts patch", "src/2.ts patch", "src/3.ts patch", "src/4.ts patch", "src/5.ts patch"],
+				afterExpanding: [
+					"src/1.ts patch",
+					"src/2.ts patch",
+					"src/3.ts patch",
+					"src/4.ts patch",
+					"src/5.ts patch",
+					"src/7.ts patch",
+				],
+				afterShowWhole: [
+					"src/1.ts patch",
+					"src/2.ts patch",
+					"src/3.ts patch",
+					"src/4.ts patch",
+					"src/5.ts patch",
+					"src/7.ts patch",
+					"src/1.ts lines",
+				],
 			},
 		);
 	});

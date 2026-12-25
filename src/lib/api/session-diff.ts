@@ -177,6 +177,12 @@ export const sessionDiffQueryOptions = (sessionId: string, scope: string, flags:
 	);
 };
 
+export const fetchSessionDiffFile = async (sessionId: string, scope: string, path: string, hideWhitespace: boolean) =>
+	apiFetch(diffUrl(sessionId, scope, hideWhitespace, path), SessionDiffFileResponseSchema);
+
+export const fetchSessionDiffFileLines = async (sessionId: string, scope: string, path: string) =>
+	apiFetch(diffUrl(sessionId, scope, false, path, true), SessionDiffFileLinesResponseSchema);
+
 /** Upstream `ld`: how long a fetched patch is reused before a remount fetches it again. */
 const FILE_PATCH_STALE_TIME = 30_000;
 
@@ -199,8 +205,7 @@ export const sessionDiffFileQueryOptions = (
 	queryOptions(
 		{
 			queryKey: sessionDiffQueryKeys.file(sessionId, scope, hideWhitespace, path, contentKey),
-			queryFn: async () =>
-				apiFetch(diffUrl(sessionId, scope, hideWhitespace, path), SessionDiffFileResponseSchema),
+			queryFn: async () => fetchSessionDiffFile(sessionId, scope, path, hideWhitespace),
 			staleTime: (query) => (query.state.data?.file.patch === null ? 0 : FILE_PATCH_STALE_TIME),
 			placeholderData: (previous, previousQuery) =>
 			{
@@ -244,8 +249,7 @@ export const sessionDiffFileLinesQueryOptions = (
 	queryOptions(
 		{
 			queryKey: sessionDiffQueryKeys.lines(sessionId, scope, path, contentKey),
-			queryFn: async () =>
-				apiFetch(diffUrl(sessionId, scope, false, path, true), SessionDiffFileLinesResponseSchema),
+			queryFn: async () => fetchSessionDiffFileLines(sessionId, scope, path),
 			gcTime: FILE_LINES_GC_TIME,
 			staleTime: (query) => fileLinesStaleTime(query.state.data, status),
 		},
