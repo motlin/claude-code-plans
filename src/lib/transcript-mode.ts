@@ -90,16 +90,15 @@ function capOverrides(entries: Array<[string, TranscriptMode]>): TranscriptModeO
 	return Object.fromEntries(entries.slice(-TRANSCRIPT_MODE_MAX_OVERRIDES));
 }
 
-/** Moves the session to the most-recent end, or drops it when `mode` is the default. */
+/** Records the session's pick at the most-recent end, even when it equals the default, so it outlives a default change. */
 export function setSessionMode(
 	overrides: TranscriptModeOverrides,
 	sessionId: string,
 	mode: TranscriptMode,
-	defaultMode: TranscriptMode,
 ): TranscriptModeOverrides
 {
 	const entries = Object.entries(overrides).filter(([id]) => id !== sessionId);
-	if (mode !== defaultMode) entries.push([sessionId, mode]);
+	entries.push([sessionId, mode]);
 	return capOverrides(entries);
 }
 

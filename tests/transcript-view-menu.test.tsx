@@ -530,7 +530,7 @@ describe("header Transcript view submenu", () =>
 		);
 	});
 
-	it("makes the session's mode the default, clears its override and toasts", async () =>
+	it("makes the session's mode the default, keeps its own pick and toasts", async () =>
 	{
 		await renderHarness("menu-default-a");
 		await pick("Thinking");
@@ -548,13 +548,13 @@ describe("header Transcript view submenu", () =>
 		expect(
 			{
 				state: state(),
-				override: overrides["menu-default-a"] ?? null,
+				override: overrides["menu-default-a"],
 				toast: screen.getByText("Thinking is now the default view.").textContent,
 			},
 		).toStrictEqual(
 			{
 				state: "thinking/thinking",
-				override: null,
+				override: "thinking",
 				toast: "Thinking is now the default view.",
 			},
 		);

@@ -188,7 +188,7 @@ describe("transcript-mode", () =>
 
 		it("keeps sessions isolated from each other", () =>
 		{
-			const next = setSessionMode(overrides, "c", "thinking", "normal");
+			const next = setSessionMode(overrides, "c", "thinking");
 			expect([
 				resolveTranscriptMode(
 					{
@@ -235,7 +235,7 @@ describe("transcript-mode", () =>
 				a: "verbose",
 				b: "thinking",
 			};
-			const next = setSessionMode(overrides, "a", "thinking", "normal");
+			const next = setSessionMode(overrides, "a", "thinking");
 			expect(Object.entries(next)).toEqual([
 				["b", "thinking"],
 				["a", "thinking"],
@@ -248,23 +248,23 @@ describe("transcript-mode", () =>
 			);
 		});
 
-		it("deletes the entry when the mode equals the default", () =>
+		it("keeps the entry when the mode equals the default, moving it to the most recent end", () =>
 		{
 			expect(
-				setSessionMode(
-					{
-						a: "verbose",
-						b: "thinking",
-					},
-					"a",
-					"normal",
-					"normal",
+				Object.entries(
+					setSessionMode(
+						{
+							a: "verbose",
+							b: "thinking",
+						},
+						"a",
+						"normal",
+					),
 				),
-			).toEqual(
-				{
-					b: "thinking",
-				},
-			);
+			).toStrictEqual([
+				["b", "thinking"],
+				["a", "normal"],
+			]);
 		});
 
 		it("caps the overrides at 100, evicting the least recently set", () =>
@@ -272,10 +272,10 @@ describe("transcript-mode", () =>
 			let overrides: TranscriptModeOverrides = {};
 			for (let index = 0; index < TRANSCRIPT_MODE_MAX_OVERRIDES; index++)
 			{
-				overrides = setSessionMode(overrides, `s${index}`, "verbose", "normal");
+				overrides = setSessionMode(overrides, `s${index}`, "verbose");
 			}
-			overrides = setSessionMode(overrides, "s0", "thinking", "normal");
-			overrides = setSessionMode(overrides, "new", "verbose", "normal");
+			overrides = setSessionMode(overrides, "s0", "thinking");
+			overrides = setSessionMode(overrides, "new", "verbose");
 			const keys = Object.keys(overrides);
 			expect(TRANSCRIPT_MODE_MAX_OVERRIDES).toBe(100);
 			expect(keys.length).toBe(100);

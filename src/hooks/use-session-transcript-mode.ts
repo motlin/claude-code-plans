@@ -68,7 +68,7 @@ export interface SessionTranscriptMode
 	hasThinking: boolean;
 	flags: TranscriptFlags;
 	setMode: (mode: TranscriptMode) => void;
-	/** Makes `mode` the default view and drops this session's override. */
+	/** Makes `mode` the default view, leaving every session's own pick alone. */
 	makeDefault: (mode: TranscriptMode) => void;
 	/** Moves to the next view in ⌃O order and announces it to screen readers. */
 	cycle: () => void;
@@ -109,7 +109,7 @@ function useSessionTranscriptMode(
 ): SessionTranscriptMode
 {
 	const {settings} = useSettings();
-	const [defaultMode, setDefaultView] = useDefaultTranscriptView();
+	const [defaultMode, makeDefault] = useDefaultTranscriptView();
 	const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 	const mode = resolveTranscriptMode(
 		{
@@ -148,17 +148,9 @@ function useSessionTranscriptMode(
 		{
 			if (next !== "focus") viewBeforeFocus.delete(sessionId);
 			else if (mode !== "focus") viewBeforeFocus.set(sessionId, mode);
-			update(setSessionMode(getSnapshot(), sessionId, next, defaultMode));
+			update(setSessionMode(getSnapshot(), sessionId, next));
 		},
-		[sessionId, mode, defaultMode],
-	);
-	const makeDefault = useCallback(
-		(next: TranscriptMode) =>
-		{
-			setDefaultView(next);
-			update(setSessionMode(getSnapshot(), sessionId, next, next));
-		},
-		[sessionId, setDefaultView],
+		[sessionId, mode],
 	);
 	const cycle = useCallback(() =>
 	{
@@ -227,7 +219,7 @@ export function useDraftFocusView():
 				const inFocus = draftInFocus;
 				draftInFocus = undefined;
 				if (sessionId === null || inFocus === undefined) return;
-				update(setSessionMode(getSnapshot(), sessionId, inFocus ? "focus" : verbosity, defaultMode));
+				update(setSessionMode(getSnapshot(), sessionId, inFocus ? "focus" : verbosity));
 			},
 		}),
 		[defaultMode, verbosity],

@@ -99,6 +99,23 @@ function currentMode(): string | null
 	return screen.getByLabelText("transcript mode").textContent;
 }
 
+function makeDefaultAndRead(mode: TranscriptMode)
+{
+	fireEvent.click(
+		screen.getByRole(
+			"button",
+			{
+				name: `Make ${mode} the default`,
+			},
+		),
+	);
+	return {
+		mode: currentMode(),
+		focus: localStorage.getItem("ccp-default-view-is-focus"),
+		verbosity: localStorage.getItem("ccp-verbosity"),
+	};
+}
+
 function pressCtrlO(init: KeyboardEventInit = {}): KeyboardEvent
 {
 	const event = new KeyboardEvent(
@@ -227,23 +244,11 @@ describe("⌃O transcript mode shortcut", () =>
 	it("makes Focus the default without losing the verbosity underneath, and clears it for any other view", () =>
 	{
 		renderProbe("session-make-default");
-		const makeDefault = (mode: TranscriptMode) =>
-		{
-			fireEvent.click(
-				screen.getByRole(
-					"button",
-					{
-						name: `Make ${mode} the default`,
-					},
-				),
-			);
-			return {
-				mode: currentMode(),
-				focus: localStorage.getItem("ccp-default-view-is-focus"),
-				verbosity: localStorage.getItem("ccp-verbosity"),
-			};
-		};
-		expect([makeDefault("thinking"), makeDefault("focus"), makeDefault("verbose")]).toStrictEqual([
+		expect([
+			makeDefaultAndRead("thinking"),
+			makeDefaultAndRead("focus"),
+			makeDefaultAndRead("verbose"),
+		]).toStrictEqual([
 			{
 				mode: "thinking",
 				focus: "false",
@@ -292,6 +297,42 @@ describe("⌃O transcript mode shortcut", () =>
 				secondInitial: "normal",
 				secondAfter: "verbose",
 				firstRevisited: "thinking",
+			},
+		);
+	});
+
+	it("keeps a pick that equals the default when the default moves away from it", () =>
+	{
+		const picked = renderProbe("session-default-pick");
+		const pickedModes = [currentMode()];
+		for (let i = 0; i < 3; i++)
+		{
+			pressCtrlO();
+			pickedModes.push(currentMode());
+		}
+		makeDefaultAndRead("normal");
+		picked.unmount();
+
+		const untouched = renderProbe("session-no-pick");
+		const untouchedModes = [currentMode(), makeDefaultAndRead("verbose").mode];
+		untouched.unmount();
+
+		const pickedAgain = renderProbe("session-default-pick");
+		pickedModes.push(currentMode());
+		pickedAgain.unmount();
+
+		renderProbe("session-no-pick");
+		untouchedModes.push(currentMode());
+
+		expect(
+			{
+				pickedModes,
+				untouchedModes,
+			},
+		).toStrictEqual(
+			{
+				pickedModes: ["normal", "thinking", "verbose", "normal", "normal"],
+				untouchedModes: ["normal", "verbose", "verbose"],
 			},
 		);
 	});
