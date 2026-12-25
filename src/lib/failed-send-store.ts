@@ -78,6 +78,16 @@ function writeFailedSends(sessionId: string, sends: readonly FailedSend[]): void
 	for (const listener of listeners) listener();
 }
 
+/** A send's Not delivered row, stamped at its first attempt. `crypto.randomUUID` is missing on a plain-http page. */
+export function newFailedSend(prompt: string): FailedSend
+{
+	return {
+		id: `failed-${crypto.getRandomValues(new Uint32Array(4)).join("-")}`,
+		prompt,
+		sentAt: new Date().toISOString(),
+	};
+}
+
 /** Upstream `markPendingFailed`: the send stays as a "Not delivered" row; a retried id keeps its place. */
 export function addFailedSend(sessionId: string, send: FailedSend): void
 {

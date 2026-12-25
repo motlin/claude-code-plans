@@ -16,7 +16,7 @@ import
 	takeContextChips,
 	type RejectedRefill,
 } from "../src/lib/context-attach";
-import {resetFailedSendCache} from "../src/lib/failed-send-store";
+import {readFailedSends, resetFailedSendCache} from "../src/lib/failed-send-store";
 
 afterEach(() =>
 {
@@ -534,6 +534,310 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 					["session-alice", "Alice's prompt", {}],
 				],
 				state: SENT,
+			},
+		);
+	});
+
+	const IDLE =
+	{
+		phase: "idle",
+		isPending: false,
+		prompt: "",
+		rejection: null,
+	};
+	const noPane = () => new HerdrRequestError("no live pane", 502, "pane-not-found");
+
+	/** The hook on one page that moves between sessions, with every state it rendered per session. */
+	function renderSessions(postPrompt: PostPrompt)
+	{
+		const rendered:
+		{
+			sessionId: string;
+			phase: string;
+		}[] = [];
+		const hook = renderHook(
+			({sessionId, livePaneKey}: {sessionId: string; livePaneKey: string}) =>
+			{
+				const live = useLiveHerdrPrompt(sessionId, 100, [], postPrompt, undefined, true, livePaneKey);
+				rendered.push(
+					{
+						sessionId,
+						phase: live.state.phase,
+					},
+				);
+				return live;
+			},
+			{
+				initialProps:
+				{
+					sessionId: "session-alice",
+					livePaneKey: "pane-1@3",
+				},
+			},
+		);
+		return {
+			hook,
+			show: async (sessionId: string, livePaneKey: string) =>
+				act(async () =>
+				{
+					hook.rerender(
+						{
+							sessionId,
+							livePaneKey,
+						},
+					);
+					await Promise.resolve();
+				}),
+			view: () => (
+			{
+				state: hook.result.current.state,
+				failed: hook.result.current.failedSends.map(({prompt}) => prompt),
+			}),
+			/** The phases session Bob's page ever rendered. */
+			bobPhases: () => [
+				...new Set(rendered.filter(({sessionId}) => sessionId === "session-bob").map(({phase}) => phase)),
+			],
+		};
+	}
+
+	it.each(["before", "after"])(
+		"keeps a message with the session it was written for when the page leaves %s the refusal",
+		async (left) =>
+		{
+			let refuse: (error: Error) => void = () =>
+			{
+			};
+			const postPrompt = vi
+				.fn<PostPrompt>()
+				.mockImplementationOnce(
+					async () =>
+						new Promise<void>((_resolve, reject) =>
+						{
+							refuse = reject;
+						}),
+				)
+				.mockResolvedValue(undefined);
+			const {hook, show, view, bobPhases} = renderSessions(postPrompt);
+			let delivery: Promise<DeliveryResult> | undefined;
+			act(() =>
+			{
+				delivery = hook.result.current.send("Alice's prompt");
+			});
+			const answer = async () =>
+				act(async () =>
+				{
+					refuse(noPane());
+					await delivery;
+				});
+
+			if (left === "after") await answer();
+			await show("session-bob", "pane-2@7");
+			if (left === "before") await answer();
+			await show("session-bob", "pane-2@8");
+			const bob = view();
+			await show("session-alice", "pane-1@4");
+			const alice = view();
+			await act(async () =>
+			{
+				await hook.result.current.retryFailedSend(hook.result.current.failedSends[0]?.id ?? "");
+			});
+
+			expect(
+				{
+					delivery: await delivery,
+					bob,
+					bobPhases: bobPhases(),
+					alice,
+					retried: view(),
+					calls: postPrompt.mock.calls,
+				},
+			).toStrictEqual(
+				{
+					delivery: "failed",
+					bob:
+					{
+						state: IDLE,
+						failed: [],
+					},
+					bobPhases: ["idle"],
+					alice:
+					{
+						state: IDLE,
+						failed: ["Alice's prompt"],
+					},
+					retried:
+					{
+						state: SENT,
+						failed: [],
+					},
+					calls: [
+						["session-alice", "Alice's prompt", {}],
+						["session-alice", "Alice's prompt", {}],
+					],
+				},
+			);
+		},
+	);
+
+	it("keeps a message sent for the last session after the page moved on with that session", async () =>
+	{
+		const {hook, show, view, bobPhases} = renderSessions(vi.fn<PostPrompt>().mockRejectedValue(noPane()));
+		// An action that awaits an interrupt first still holds the send of the session it started in.
+		const sendForAlice = hook.result.current.send;
+		await show("session-bob", "pane-2@7");
+		await act(async () =>
+		{
+			await sendForAlice("Alice's prompt");
+		});
+		await show("session-bob", "pane-2@8");
+		const bob = view();
+		await show("session-alice", "pane-1@4");
+
+		expect(
+			{
+				bob,
+				bobPhases: bobPhases(),
+				alice: view(),
+				bobFailed: readFailedSends("session-bob"),
+			},
+		).toStrictEqual(
+			{
+				bob:
+				{
+					state: IDLE,
+					failed: [],
+				},
+				bobPhases: ["idle"],
+				alice:
+				{
+					state: IDLE,
+					failed: ["Alice's prompt"],
+				},
+				bobFailed: [],
+			},
+		);
+	});
+
+	it("keeps a held message as a Not delivered row when another one's Retry takes its place", async () =>
+	{
+		const postPrompt = vi
+			.fn<PostPrompt>()
+			.mockRejectedValueOnce(new HerdrRequestError("boom", 502, "herdr_error"))
+			.mockRejectedValue(noPane());
+		const {hook, view} = renderSessions(postPrompt);
+		await act(async () =>
+		{
+			await hook.result.current.send("Alice's first prompt");
+			await hook.result.current.send("Alice's prompt");
+		});
+		await act(async () =>
+		{
+			await hook.result.current.retryFailedSend(hook.result.current.failedSends[0]?.id ?? "");
+		});
+
+		expect(view()).toStrictEqual(
+			{
+				state:
+				{
+					...HELD,
+					prompt: "Alice's first prompt",
+				},
+				failed: ["Alice's prompt"],
+			},
+		);
+	});
+
+	it("keeps a held message as a Not delivered row when the page closes", async () =>
+	{
+		const {hook} = renderSessions(vi.fn<PostPrompt>().mockRejectedValue(noPane()));
+		await act(async () =>
+		{
+			await hook.result.current.send("Alice's prompt");
+		});
+		const whileOpen = readFailedSends("session-alice");
+		hook.unmount();
+
+		expect(
+			{
+				whileOpen,
+				closed: readFailedSends("session-alice").map(({prompt}) => prompt),
+			},
+		).toStrictEqual(
+			{
+				whileOpen: [],
+				closed: ["Alice's prompt"],
+			},
+		);
+	});
+
+	it.each([
+		{
+			answer: "delivered",
+			settle: async () => Promise.resolve(),
+			failed: [],
+		},
+		{
+			answer: "not ready",
+			settle: async () => Promise.reject(new HerdrRequestError("busy", 409, "agent_not_ready")),
+			failed: [],
+		},
+		{
+			answer: "refused",
+			settle: async () => Promise.reject(new HerdrRequestError("boom", 502, "herdr_error")),
+			failed: ["Alice's prompt"],
+		},
+	])("leaves the next session's own send alone when the last session's is $answer", async ({settle, failed}) =>
+	{
+		let answer: () => void = () =>
+		{
+		};
+		const postPrompt = vi
+			.fn<PostPrompt>()
+			.mockImplementationOnce(async () =>
+			{
+				await new Promise<void>((resolve) =>
+				{
+					answer = resolve;
+				});
+				return settle();
+			})
+			// Bob's send stays in flight.
+			.mockImplementationOnce(async () => new Promise<void>(() => {}));
+		const {hook, show, view} = renderSessions(postPrompt);
+		let delivery: Promise<DeliveryResult> | undefined;
+		act(() =>
+		{
+			delivery = hook.result.current.send("Alice's prompt");
+		});
+		await show("session-bob", "pane-2@7");
+		act(() =>
+		{
+			// The same text, so only the session tells the two sends apart.
+			void hook.result.current.send("Alice's prompt");
+		});
+		await act(async () =>
+		{
+			answer();
+			await delivery;
+		});
+
+		expect(
+			{
+				bob: view(),
+				aliceFailed: readFailedSends("session-alice").map(({prompt}) => prompt),
+			},
+		).toStrictEqual(
+			{
+				bob:
+				{
+					state:
+					{
+						...SENT,
+						phase: "sending",
+					},
+					failed: [],
+				},
+				aliceFailed: failed,
 			},
 		);
 	});
