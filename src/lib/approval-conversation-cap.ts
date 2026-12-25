@@ -36,12 +36,11 @@ function isStickyFooter(element: Element, style: CSSStyleDeclaration): boolean
 	return style.position === "sticky" && element.hasAttribute(SESSION_FOOTER_ATTRIBUTE);
 }
 
-/** The height of the sticky composer footer in the scroller, 0 without one. */
-function footerHeight(scroller: Element, win: Window): number
+/** The sticky composer footer in the scroller, null without one. */
+export function stickyFooterOf(scroller: Element, win: Window): Element | null
 {
 	const footer = scroller.querySelector(`[${SESSION_FOOTER_ATTRIBUTE}]`);
-	if (footer === null || !isStickyFooter(footer, win.getComputedStyle(footer))) return 0;
-	return footer.getBoundingClientRect().height;
+	return footer !== null && isStickyFooter(footer, win.getComputedStyle(footer)) ? footer : null;
 }
 
 /** Upstream `R`. */
@@ -64,7 +63,7 @@ function roundUp(value: number, previous: number): number
 }
 
 /** Upstream shared-0 `ve`: a CSS length in px, 0 for `auto`, empty or anything unparsable. */
-function px(value: string): number
+export function px(value: string): number
 {
 	return Number.parseFloat(value) || 0;
 }
@@ -183,7 +182,7 @@ export function createConversationCapFitter(
 			scroller.clientHeight -
 			px(scrollerStyle.scrollPaddingTop) -
 			px(scrollerStyle.scrollPaddingBottom) -
-			footerHeight(scroller, win);
+			(stickyFooterOf(scroller, win)?.getBoundingClientRect().height ?? 0);
 		const room = roundDown(view - (spare - reclaim), previousRoom);
 		previousRoom = room;
 		const body = card.querySelector(APPROVAL_BODY_SELECTOR);

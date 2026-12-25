@@ -10,13 +10,17 @@ import
 } from "react";
 import {createPortal} from "react-dom";
 
+import {px, stickyFooterOf} from "../lib/approval-conversation-cap";
 import {findTextRange} from "../lib/find-text-range";
 import {CommentEditor} from "./comment-editor";
+import {findScrollContainer} from "./scroll-container";
 import {FORCED_COLORS_BORDER_CLASS} from "./ui/popover-surface";
 
 const CARD_WIDTH = 320;
 const GAP = 8;
 const MARGIN = 8;
+/** Upstream `K`'s room over the composer dock: the 36px scroll-to-bottom pill and its 20px gap. */
+const DOCK_CLEARANCE = 56;
 /** Upstream's wait between two searches for lost text. */
 const REANCHOR_WAIT_MS = 250;
 /** Panes that are mounted but not shown. */
@@ -77,35 +81,73 @@ function clampX(centre: number, bounds: DOMRect): number
 	return minX > maxX ? (minX + maxX) / 2 : Math.min(Math.max(centre, minX), maxX);
 }
 
-function clampY(y: number, height: number): number
+/** The card's vertical limits, already inset by the margin. */
+interface VerticalLimits
 {
-	return Math.min(Math.max(y, MARGIN), window.innerHeight - height - MARGIN);
+	top: number;
+	bottom: number;
+}
+
+/** The element whose box shows the pane: the boundary when it scrolls itself, else the scroller around it. */
+function paneScroller(boundary: HTMLElement): Element
+{
+	const {overflowY} = getComputedStyle(boundary);
+	return overflowY === "auto" || overflowY === "scroll" ? boundary : findScrollContainer(boundary);
+}
+
+/**
+ * Upstream `T`: the part of the pane nothing covers. The local title bar sits above the scroller, so the scroller's top
+ * already clears it. The composer dock is a sticky footer inside the scroller, and a message box floating over a pane
+ * is the scroller's bottom scroll padding.
+ */
+function verticalLimits(boundary: HTMLElement): VerticalLimits
+{
+	const scroller = paneScroller(boundary);
+	if (scroller === document.scrollingElement || scroller === document.documentElement)
+		return {
+			top: MARGIN,
+			bottom: window.innerHeight - MARGIN,
+		};
+	const {top, bottom} = scroller.getBoundingClientRect();
+	const {scrollPaddingTop, scrollPaddingBottom} = getComputedStyle(scroller);
+	const dock = stickyFooterOf(scroller, window);
+	const docked = dock === null ? 0 : dock.getBoundingClientRect().height + DOCK_CLEARANCE;
+	return {
+		top: Math.max(top + px(scrollPaddingTop), 0) + MARGIN,
+		bottom: Math.min(bottom - px(scrollPaddingBottom) - docked, window.innerHeight) - MARGIN,
+	};
+}
+
+/** In a pane too short for the card the bottom limit wins, but the card's top edge never leaves the window. */
+function clampY(y: number, height: number, limits: VerticalLimits): number
+{
+	return Math.max(Math.min(Math.max(y, limits.top), limits.bottom - height), MARGIN);
 }
 
 /** Without text to sit beside: centred between the pane's visible edges, at the height the card last had. */
-function placeWithoutText(bounds: DOMRect, height: number, lastY: number): Position
+function placeWithoutText(bounds: DOMRect, limits: VerticalLimits, height: number, lastY: number): Position
 {
 	return {
 		x: (Math.max(bounds.left, 0) + Math.min(bounds.right, window.innerWidth)) / 2,
-		y: clampY(lastY, height),
+		y: clampY(lastY, height, limits),
 	};
 }
 
 /**
  * The plan popover's placement: centred 8px under the selection's last line, flipped above its first line
- * when there is no room below, clamped to the pane horizontally and to the viewport vertically.
+ * when there is no room below, clamped to the pane's visible part.
  */
-function placeBelow(range: Range, bounds: DOMRect, height: number): Position | null
+function placeBelow(range: Range, bounds: DOMRect, limits: VerticalLimits, height: number): Position | null
 {
 	const rects = lineRects(range);
 	const first = rects?.[0];
 	const last = rects?.at(-1);
 	if (first === undefined || last === undefined) return null;
 	const below = last.bottom + GAP;
-	const y = below + height + MARGIN <= window.innerHeight ? below : first.top - GAP - height;
+	const y = below + height <= limits.bottom ? below : first.top - GAP - height;
 	return {
 		x: clampX((last.left + last.right) / 2, bounds),
-		y: clampY(y, height),
+		y: clampY(y, height, limits),
 	};
 }
 
@@ -116,6 +158,7 @@ function placeBelow(range: Range, bounds: DOMRect, height: number): Position | n
 function placeAbove(
 	range: Range,
 	bounds: DOMRect,
+	limits: VerticalLimits,
 	height: number,
 	held: Side | null,
 ):
@@ -131,10 +174,8 @@ function placeAbove(
 	let side = held;
 	if (side === null)
 	{
-		const visibleTop = Math.max(bounds.top, 0) + MARGIN;
-		const visibleBottom = Math.min(bounds.bottom, window.innerHeight) - MARGIN;
-		const aboveFits = first.top - GAP - height >= visibleTop;
-		const belowFits = last.bottom + GAP + height <= visibleBottom;
+		const aboveFits = first.top - GAP - height >= limits.top;
+		const belowFits = last.bottom + GAP + height <= limits.bottom;
 		side = aboveFits || !belowFits ? "above" : "below";
 	}
 	const anchor = side === "above" ? first : last;
@@ -142,7 +183,7 @@ function placeAbove(
 		position:
 		{
 			x: clampX(anchor.left + anchor.width / 2, bounds),
-			y: clampY(side === "above" ? anchor.top - GAP - height : anchor.bottom + GAP, height),
+			y: clampY(side === "above" ? anchor.top - GAP - height : anchor.bottom + GAP, height, limits),
 		},
 		side,
 	};
@@ -156,7 +197,7 @@ export interface SelectionCommentCardProps
 	selectedText: string;
 	/** Finds the text again once `range` is lost; by default the first match inside the range's common ancestor. */
 	reanchor?: ((selectedText: string) => Range | null) | undefined;
-	/** The pane root, whose rect clamps the card horizontally. */
+	/** The pane root: its rect clamps the card horizontally, its scroller's visible part vertically. */
 	boundary: HTMLElement;
 	/** The comment's text when opened; an outside press closes the card while the draft still matches it. */
 	initialValue?: string;
@@ -271,13 +312,14 @@ export function SelectionCommentCard({
 	{
 		const height = dialogRef.current?.offsetHeight ?? 0;
 		const bounds = boundary.getBoundingClientRect();
+		const limits = verticalLimits(boundary);
 		let placed: Position | null = null;
 		if (!isLost(current))
 		{
-			if (side === "below") placed = placeBelow(current, bounds, height);
+			if (side === "below") placed = placeBelow(current, bounds, limits, height);
 			else
 			{
-				const above = placeAbove(current, bounds, height, heldSide.current);
+				const above = placeAbove(current, bounds, limits, height, heldSide.current);
 				if (above !== null) heldSide.current = above.side;
 				placed = above?.position ?? null;
 			}
@@ -289,7 +331,7 @@ export function SelectionCommentCard({
 			return;
 		}
 		const paneHidden = boundary.closest(HIDDEN_PANE_SELECTOR) !== null;
-		setPosition(paneHidden ? null : placeWithoutText(bounds, height, lastY.current));
+		setPosition(paneHidden ? null : placeWithoutText(bounds, limits, height, lastY.current));
 	}, [current, boundary, side]);
 
 	useLayoutEffect(() =>
@@ -357,8 +399,9 @@ export function SelectionCommentCard({
 		window.addEventListener("scroll", schedule, true);
 		window.addEventListener("resize", schedule);
 		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
-		observer?.observe(boundary);
-		if (dialogRef.current !== null) observer?.observe(dialogRef.current);
+		const scroller = paneScroller(boundary);
+		for (const element of [boundary, scroller, stickyFooterOf(scroller, window), dialogRef.current])
+			if (element !== null) observer?.observe(element);
 		return () =>
 		{
 			cancelAnimationFrame(frame);

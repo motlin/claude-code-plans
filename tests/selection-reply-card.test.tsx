@@ -150,6 +150,88 @@ function mountedRange():
 	};
 }
 
+/** Puts the boundary in a session scroller from 50px to 750px, over a sticky composer dock of the given height. */
+function insideSessionScroller(
+	content: HTMLElement,
+	dockHeight: number,
+):
+{
+	setDockHeight: (height: number) => void;
+}
+{
+	let height = dockHeight;
+	const scroller = document.createElement("div");
+	scroller.style.overflowY = "auto";
+	scroller.getBoundingClientRect = () =>
+		domRect(
+			{
+				left: 0,
+				top: 50,
+				width: 1200,
+				height: 700,
+			},
+		);
+	const dock = document.createElement("div");
+	dock.setAttribute("data-session-footer", "");
+	dock.style.position = "sticky";
+	dock.getBoundingClientRect = () =>
+		domRect(
+			{
+				left: 0,
+				top: 750 - height,
+				width: 1200,
+				height,
+			},
+		);
+	document.body.append(scroller);
+	scroller.append(content, dock);
+	const resized = new Set<() => void>();
+	vi.stubGlobal(
+		"ResizeObserver",
+		class
+		{
+			readonly #callback: () => void;
+
+			constructor(callback: () => void)
+			{
+				this.#callback = callback;
+			}
+
+			observe(target: Element)
+			{
+				if (target === dock) resized.add(this.#callback);
+			}
+
+			disconnect()
+			{
+				resized.delete(this.#callback);
+			}
+		},
+	);
+	return {
+		setDockHeight: (next) =>
+		{
+			height = next;
+			act(() =>
+			{
+				for (const notify of resized) notify();
+			});
+		},
+	};
+}
+
+function lineAt(top: number): Rect[]
+{
+	return [
+		{
+			left: 300,
+			top,
+			width: 200,
+			height: 20,
+		},
+	];
+}
+
 /** Lets the mutation observer report, then moves the clock. */
 async function advance(milliseconds: number): Promise<void>
 {
@@ -428,6 +510,91 @@ describe("selection comment card, reply mode", () =>
 					opacity: "0",
 					pointerEvents: "none",
 				},
+			},
+		);
+	});
+
+	it("stays between the title bar and the composer dock, and keeps its top edge in view when there is no room", () =>
+	{
+		const {paragraph, ...anchor} = mountedRange();
+		const {setDockHeight} = insideSessionScroller(anchor.boundary, 100);
+		// Moving the boundary collapsed the range.
+		anchor.range.selectNodeContents(paragraph);
+		render(<ReplyCard {...anchor} />);
+		const scrollTextTo = (top: number) =>
+		{
+			lineRects = lineAt(top);
+			fireEvent.scroll(window);
+			return placement();
+		};
+		const underTitleBar = scrollTextTo(60);
+		const overDock = scrollTextTo(740);
+		paragraph.replaceChildren("Octopus");
+		fireEvent.scroll(window);
+		const lost = placement();
+		setDockHeight(300);
+		const tallerDock = placement();
+		setDockHeight(690);
+
+		expect(
+			{
+				underTitleBar,
+				overDock,
+				lost,
+				tallerDock,
+				noRoom: placement(),
+			},
+		).toStrictEqual(
+			{
+				underTitleBar: placedAt(400, 50 + 8),
+				// The dock's top, the 56px its scroll-to-bottom pill takes, and the 8px inset.
+				overDock: placedAt(400, 750 - 100 - 56 - 8 - CARD_HEIGHT),
+				lost: placedAt(600, 750 - 100 - 56 - 8 - CARD_HEIGHT),
+				tallerDock: placedAt(600, 750 - 300 - 56 - 8 - CARD_HEIGHT),
+				noRoom: placedAt(600, 8),
+			},
+		);
+	});
+
+	it("stays inside a pane that scrolls itself, above the message box floating over its foot", () =>
+	{
+		const {paragraph: _paragraph, ...anchor} = mountedRange();
+		anchor.boundary.style.overflowY = "auto";
+		anchor.boundary.getBoundingClientRect = () =>
+			domRect(
+				{
+					left: 0,
+					top: 100,
+					width: 1200,
+					height: 400,
+				},
+			);
+		lineRects = lineAt(460);
+		render(<ReplyCard {...anchor} side="below" />);
+		const flipped = placement();
+		const scrollTextTo = (top: number) =>
+		{
+			lineRects = lineAt(top);
+			fireEvent.scroll(window);
+			return placement();
+		};
+		const above = scrollTextTo(20);
+		const under = scrollTextTo(700);
+		anchor.boundary.style.setProperty("scroll-padding-bottom", "92px");
+
+		expect(
+			{
+				flipped,
+				above,
+				under,
+				underFloatingBox: scrollTextTo(700),
+			},
+		).toStrictEqual(
+			{
+				flipped: placedAt(400, 460 - 8 - CARD_HEIGHT),
+				above: placedAt(400, 100 + 8),
+				under: placedAt(400, 500 - 8 - CARD_HEIGHT),
+				underFloatingBox: placedAt(400, 500 - 92 - 8 - CARD_HEIGHT),
 			},
 		);
 	});
