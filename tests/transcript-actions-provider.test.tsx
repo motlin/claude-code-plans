@@ -7,6 +7,7 @@ import {AssistantMessageActions, UserMessageActions} from "../src/components/mes
 import {ToastProvider} from "../src/components/toast";
 import {TranscriptActionsProvider} from "../src/components/transcript-actions-provider";
 import {readSessionChapters} from "../src/lib/chapter-store";
+import {getSideChat, resetSideChatStore} from "../src/lib/side-chat-store";
 import {processTranscript} from "../src/lib/transcript";
 import {installLocalStorage} from "./fake-storage";
 
@@ -57,6 +58,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	resetSideChatStore();
 	vi.restoreAllMocks();
 });
 
@@ -67,6 +69,7 @@ function renderTranscript(
 	rewind: (uuid: string) => void = () =>
 	{
 	},
+	replyText = "The repo is ready.",
 )
 {
 	return render(
@@ -86,7 +89,7 @@ function renderTranscript(
 							sessionId: SESSION_ID,
 							uuid: "reply-1",
 						}}
-						text="The repo is ready."
+						text={replyText}
 						details={[]}
 					/>
 				</div>
@@ -229,6 +232,27 @@ describe("TranscriptActionsProvider", () =>
 					hidden: [],
 					userChapters: [],
 				},
+			},
+		);
+	});
+
+	it("opens the session's side chat with the whole answer waiting, uncut", () =>
+	{
+		const answer = "Example words. ".repeat(200).trim();
+		const container = renderTranscript(undefined, false, false, undefined, answer);
+
+		fireEvent.click(turnButton(container, "reply-1", "Ask in side chat"));
+
+		const {open, excerpts} = getSideChat(SESSION_ID);
+		expect(
+			{
+				open,
+				excerpts: excerpts.map((excerpt) => excerpt.text),
+			},
+		).toStrictEqual(
+			{
+				open: true,
+				excerpts: [answer],
 			},
 		);
 	});

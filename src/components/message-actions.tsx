@@ -33,11 +33,11 @@ import {useTimedFlag} from "../hooks/use-timed-flag";
 
 /*
  * claude.ai/code's hover toolbars under a transcript turn. Assistant turns get
- * [Copy][Fork from here][Pin as chapter][Read aloud] then the time, left-aligned;
- * user turns get the time then [Copy][Rewind to here][Fork from here],
- * right-aligned. Fork, Pin and Rewind share their handlers with the right-click
- * menu through TranscriptActionsContext, and stay disabled without one. Per-turn
- * stats and origin captions live in the time's tooltip, never inline.
+ * [Copy][Fork from here][Pin as chapter][Read aloud][Ask in side chat] then the
+ * time, left-aligned; user turns get the time then [Copy][Rewind to here][Fork
+ * from here], right-aligned. Fork, Pin and Rewind share their handlers with the
+ * right-click menu through TranscriptActionsContext, and stay disabled without
+ * one; Ask in side chat is left out instead. Per-turn stats and origin captions live in the time's tooltip, never inline.
  *
  * The bar fades in on hover or focus-within. It is upstream's roving toolbar: one
  * tab stop (Copy, then the last focused item) that stays in the tab order while
@@ -68,6 +68,8 @@ export interface MessageActionsProps
 	readByClaude?: boolean;
 	/** The user row just replaced a waiting row Claude read, so its time fades in (upstream `settling`). */
 	settling?: boolean;
+	/** Claude is still writing this answer, so it can't be asked about in the side chat yet. */
+	live?: boolean | undefined;
 	/** Reads the turn's rendered prose as HTML for Copy's text/html flavour; absent or undefined copies text only. */
 	getHtml?: (() => string | undefined) | undefined;
 }
@@ -598,6 +600,24 @@ export function QuoteCopyAction({quote, onCopied}: {quote: string; onCopied: () 
 	);
 }
 
+/** Opens the side chat with the whole answer waiting as an excerpt; left out, never disabled, when it can't. */
+function AskInSideChatAction({text}: {text: string})
+{
+	const {askInSideChat} = useContext(TranscriptActionsContext);
+	if (askInSideChat === undefined || text === "") return null;
+	return (
+		<ActionButton
+			label="Ask in side chat"
+			onClick={() =>
+			{
+				askInSideChat(text);
+			}}
+		>
+			<Icon name="Chats" size="sm" />
+		</ActionButton>
+	);
+}
+
 export function AssistantMessageActions({
 	message,
 	text,
@@ -606,6 +626,7 @@ export function AssistantMessageActions({
 	details,
 	hovered,
 	focused,
+	live = false,
 	getHtml,
 }: MessageActionsProps)
 {
@@ -623,6 +644,7 @@ export function AssistantMessageActions({
 			<ForkAction message={message} />
 			<PinAction message={message} titleText={replyText} />
 			<ReadAloudAction text={actionText} />
+			{!live && <AskInSideChatAction text={actionText.trim()} />}
 			<MessageTime timestamp={timestamp} details={details} inner="left" />
 		</ActionBar>
 	);

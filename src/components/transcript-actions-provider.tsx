@@ -2,6 +2,7 @@ import {type ReactNode, useEffect, useMemo, useRef} from "react";
 
 import {toggleUserChapterAt} from "../lib/chapter-store";
 import {FORK_NO_DIRECTORY_REASON} from "../lib/session-fork";
+import {openSideChatWithContext} from "../lib/side-chat-store";
 import type {SessionLine} from "../lib/transcript";
 import {chapterFor, forkPointFor} from "../lib/transcript-action-targets";
 import
@@ -34,7 +35,7 @@ const REWIND_WORKING_REASON = "Rewind is unavailable while Claude is working";
 /**
  * The one implementation behind a turn's Fork from here, Pin as chapter and
  * Rewind to here, whether pressed on the hover toolbar or picked from the
- * right-click menu. Rewind hands the prompt to the session's rewind request
+ * right-click menu, and behind the toolbar's Ask in side chat. Rewind hands the prompt to the session's rewind request
  * (the "Rewind to this message?" confirm and the live CLI's rewind).
  */
 export function TranscriptActionsProvider({
@@ -89,6 +90,10 @@ export function TranscriptActionsProvider({
 			}
 			latest.current.rewind(message.uuid);
 		};
+		const askInSideChat = (text: string) =>
+		{
+			openSideChatWithContext(sessionId, text);
+		};
 		const rewindActions = archived
 			?
 				{
@@ -107,6 +112,7 @@ export function TranscriptActionsProvider({
 		if (!canFork)
 			return {
 				pinChapter,
+				askInSideChat,
 				...rewindActions,
 				forkDisabledReason: FORK_NO_DIRECTORY_REASON,
 			};
@@ -131,6 +137,7 @@ export function TranscriptActionsProvider({
 		};
 		return {
 			pinChapter,
+			askInSideChat,
 			...rewindActions,
 			forkFrom,
 		};

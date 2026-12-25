@@ -75,10 +75,12 @@ const VOICE =
 };
 const forkFrom = vi.fn<NonNullable<TranscriptActions["forkFrom"]>>();
 const pinChapter = vi.fn<NonNullable<TranscriptActions["pinChapter"]>>();
+const askInSideChat = vi.fn<NonNullable<TranscriptActions["askInSideChat"]>>();
 const transcriptActions: TranscriptActions =
 {
 	forkFrom,
 	pinChapter,
+	askInSideChat,
 };
 const speak = vi.fn<SpeechSynthesis["speak"]>();
 const cancel = vi.fn<SpeechSynthesis["cancel"]>();
@@ -1135,7 +1137,7 @@ describe("assistant display-span actions", () =>
 	});
 
 	it.each(["normal", "thinking", "verbose"] as const)(
-		"recognizes plain notifications before prompt classification in %s mode",
+		"recognizes plain notifications before prompt classification in %s mode, and offers Ask in side chat once an answer is finished",
 		(transcriptMode) =>
 		{
 			const records = [
@@ -1153,18 +1155,27 @@ describe("assistant display-span actions", () =>
 				},
 				text("example-next", "Example next answer."),
 			];
-			const view = render(
+			const draw = (turnInProgress: boolean) =>
 				chat(
 					records,
 					{
 						transcriptMode,
+						turnInProgress,
 					},
-				),
-			);
+				);
+			const askable = () =>
+				Array.from(view.container.querySelectorAll("[data-message-actions]"))
+					.filter((bar) => bar.querySelector('button[aria-label="Pin as chapter"]') !== null)
+					.map((bar) => bar.querySelector('button[aria-label="Ask in side chat"]') !== null);
+			const view = render(draw(true));
+			const askableWhileWorking = askable();
+			view.rerender(draw(false));
 			expect(
 				{
 					footers: footers(view.container).map(anchor),
 					actionCount: view.container.querySelectorAll("[data-message-actions]").length,
+					askableWhileWorking,
+					askable: askable(),
 				},
 			).toStrictEqual(
 				transcriptMode === "verbose"
@@ -1172,11 +1183,15 @@ describe("assistant display-span actions", () =>
 						{
 							footers: [],
 							actionCount: 5,
+							askableWhileWorking: [true, true, false],
+							askable: [true, true, true],
 						}
 					:
 						{
 							footers: ["2", "4"],
 							actionCount: 3,
+							askableWhileWorking: [true, false],
+							askable: [true, true],
 						},
 			);
 		},

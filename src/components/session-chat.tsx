@@ -628,7 +628,7 @@ function messageRef(line: MessageSessionLine, fallbackSessionId: string): Transc
 	};
 }
 
-function AssistantTurnActions({line, sessionId}: {line: MessageSessionLine; sessionId: string})
+function AssistantTurnActions({line, sessionId, live}: {line: MessageSessionLine; sessionId: string; live: boolean})
 {
 	const verbose = useContext(TranscriptModeContext) === "verbose";
 	return (
@@ -643,6 +643,7 @@ function AssistantTurnActions({line, sessionId}: {line: MessageSessionLine; sess
 						verbose,
 					},
 				)}
+				live={live}
 			/>
 		</TailActionsPortal>
 	);
@@ -659,6 +660,8 @@ interface AssistantDisplaySpan
 	reply?: FocusReply;
 	/** The copy text ends with a chapter title's newline, so the next item joins it without a blank line. */
 	endsWithChapter?: boolean;
+	/** No prompt has followed the span, so Claude may still be adding to it. */
+	open?: boolean;
 }
 
 /** Whether the line asks an AskUserQuestion that has no answer yet. */
@@ -706,6 +709,15 @@ function withOrphanedQuestions(
 	return orphaned ?? toolResultMap;
 }
 
+/** Injected notifications may look like plain user prompts, but do not start a new span. */
+function isInjectedNotice(lines: readonly SessionLine[], index: number, subagentLookup: SubagentLookup): boolean
+{
+	return (
+		taskNotificationOf(defined(lines[index], "session line index is in range")) !== null ||
+		foldablePeerMessage(lines, index, subagentLookup) !== null
+	);
+}
+
 /** Rendered assistant contributions, not API request/usage boundaries. */
 function collectAssistantDisplaySpans(
 	lines: readonly SessionLine[],
@@ -724,11 +736,7 @@ function collectAssistantDisplaySpans(
 		const sourceSessionId = getSourceSessionId(line, renderProps.sessionId);
 		if (current !== undefined && sourceSessionId !== current.sourceSessionId) current = undefined;
 		if (skipSet.has(index) || !isLineVisible(line, renderProps, false)) continue;
-		// Injected notifications may look like plain user prompts, but do not start a new span.
-		if (
-			taskNotificationOf(line) !== null ||
-			foldablePeerMessage(lines, index, renderProps.subagentLookup) !== null
-		)
+		if (isInjectedNotice(lines, index, renderProps.subagentLookup))
 		{
 			if (current !== undefined)
 			{
@@ -787,6 +795,7 @@ function collectAssistantDisplaySpans(
 		if (text !== "") current.endsWithChapter = chapter?.kind === "heading";
 		byLine.set(line.lineIndex, current);
 	}
+	if (current !== undefined) current.open = true;
 	if (replies !== null)
 	{
 		for (const [span, members] of spanLines)
@@ -919,7 +928,7 @@ function spanProseHtml(footer: HTMLElement | null, span: AssistantDisplaySpan): 
 }
 
 /** Every member has a slot, so a focused footer can remain at its former endpoint. */
-function AssistantDisplaySpanFooter({span}: {span: AssistantDisplaySpan})
+function AssistantDisplaySpanFooter({span, turnInProgress}: {span: AssistantDisplaySpan; turnInProgress: boolean})
 {
 	const interaction = useProvidedContext(AssistantSpanInteractionContext, "AssistantSpanInteractionContext");
 	const entry = useProvidedContext(AssistantSpanEntryContext, "AssistantSpanEntryContext");
@@ -978,6 +987,7 @@ function AssistantDisplaySpanFooter({span}: {span: AssistantDisplaySpan})
 					)}
 					hovered={interaction.hoveredKey === span.key}
 					focused={interaction.focusedKey === span.key}
+					live={turnInProgress && span.open === true}
 					getHtml={() => spanProseHtml(footerRef.current, displayed)}
 				/>
 			</div>
@@ -1748,6 +1758,7 @@ function LineEntry({
 	turnChanges,
 	undoable = false,
 	footer,
+	live = false,
 	precedesReply = false,
 	precedesStatus = null,
 	precedesPrompt = false,
@@ -1769,6 +1780,8 @@ function LineEntry({
 	undoable?: boolean;
 	/** Undefined preserves Verbose record actions; null suppresses a non-endpoint footer. */
 	footer?: React.ReactNode;
+	/** The record belongs to the answer Claude is still writing, which Verbose's record actions need to know. */
+	live?: boolean;
 })
 {
 	const content = renderSessionMessage(
@@ -1808,7 +1821,7 @@ function LineEntry({
 			{closingTail.line === line && closingTail.content}
 			{isAssistant &&
 				(footer === undefined ? (
-					<AssistantTurnActions line={line} sessionId={renderProps.sessionId} />
+					<AssistantTurnActions line={line} sessionId={renderProps.sessionId} live={live} />
 				) : (
 					footer
 				))}
@@ -4114,8 +4127,19 @@ function buildSessionListEntries(
 		const span = displaySpans?.get(line.lineIndex);
 		// A turn still waiting on its question has no actions yet upstream.
 		if (span === undefined || asksPendingQuestion(line, renderProps.toolResultMap)) return null;
-		return <AssistantDisplaySpanFooter span={span} />;
+		return <AssistantDisplaySpanFooter span={span} turnInProgress={turnInProgress} />;
 	};
+	/** In Verbose, which has no spans, the prompt the running answer follows. */
+	const livePromptIndex =
+		verbose && turnInProgress
+			? lines.findLastIndex(
+					(line, index) =>
+						isPromptLine(line) &&
+						!skipSet.has(index) &&
+						isLineVisible(line, renderProps, verbose) &&
+						!isInjectedNotice(lines, index, renderProps.subagentLookup),
+				)
+			: lines.length;
 	const turnChangesByLine = collectTurnChanges(
 		lines,
 		renderProps.toolResultMap,
@@ -4691,7 +4715,11 @@ function buildSessionListEntries(
 									durationMs: null,
 								},
 							]}
-							footer={span === undefined ? null : <AssistantDisplaySpanFooter span={span} />}
+							footer={
+								span === undefined ? null : (
+									<AssistantDisplaySpanFooter span={span} turnInProgress={turnInProgress} />
+								)
+							}
 						/>
 					),
 				},
@@ -4704,6 +4732,7 @@ function buildSessionListEntries(
 		prevVisibleType = line.type;
 
 		const nextLine = lines[i + 1];
+		const live = i > livePromptIndex;
 		const renderLine = (
 			precedesReply: boolean,
 			precedesStatus: OpeningStatus | null = null,
@@ -4715,6 +4744,7 @@ function buildSessionListEntries(
 				turnChanges={turnChangesByLine.get(line.lineIndex)}
 				undoable={line.lineIndex === undoAnchor}
 				footer={footerFor(line)}
+				live={live}
 				precedesReply={precedesReply}
 				precedesStatus={precedesStatus}
 				precedesPrompt={precedesPrompt}

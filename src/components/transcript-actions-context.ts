@@ -19,6 +19,8 @@ export interface TranscriptActions
 	rewindHidden?: boolean;
 	/** Why Fork from here is unavailable right now, shown by its disabled-reason wrapper. */
 	forkDisabledReason?: string;
+	/** Opens the side chat with this text waiting as an excerpt; absent leaves the button out. */
+	askInSideChat?: (text: string) => void;
 }
 
 export const TranscriptActionsContext = createContext<TranscriptActions>({});

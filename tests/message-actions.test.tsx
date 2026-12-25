@@ -114,6 +114,69 @@ describe("AssistantMessageActions", () =>
 		);
 	});
 
+	it("offers Ask in side chat before the time only on a finished answer with text, and hands it the text Copy writes", () =>
+	{
+		const askInSideChat = vi.fn<NonNullable<TranscriptActions["askInSideChat"]>>();
+		const barWith = (props: {text: string; replyText?: string; live?: boolean}) =>
+		{
+			const {container} = render(
+				withActions(
+					{
+						askInSideChat,
+					},
+					<AssistantMessageActions message={MESSAGE} timestamp={TIMESTAMP} details={[]} {...props} />,
+				),
+			);
+			return container;
+		};
+		const finished = barWith(
+			{
+				text: "\n Hello \n",
+			},
+		);
+		const focusReply = barWith(
+			{
+				text: "Working on it. Hello",
+				replyText: " Hello reply ",
+			},
+		);
+		const blank = barWith(
+			{
+				text: " \n",
+			},
+		);
+		const live = barWith(
+			{
+				text: "Hello",
+				live: true,
+			},
+		);
+		fireEvent.click(button(finished, "Ask in side chat"));
+		fireEvent.click(button(focusReply, "Ask in side chat"));
+
+		expect(
+			{
+				finished: controlOrder(finished),
+				blank: controlOrder(blank),
+				live: controlOrder(live),
+				asked: askInSideChat.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				finished: ["Copy", "Fork from here", "Pin as chapter", "Read aloud", "Ask in side chat", "time"],
+				blank: [
+					"Copy: This message has no text to copy.",
+					"Fork from here",
+					"Pin as chapter",
+					"Read aloud",
+					"time",
+				],
+				live: ["Copy", "Fork from here", "Pin as chapter", "Read aloud", "time"],
+				asked: [["Hello"], ["Hello reply"]],
+			},
+		);
+	});
+
 	it("leaves the unportaled bar, its reveal button, time and copy status findable, as upstream marks only the tail slot", () =>
 	{
 		const {container} = render(
