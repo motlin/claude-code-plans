@@ -1,4 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
+import {composePrompt, type ContextAttachment} from "../src/lib/context-attach";
 import {cleanPromptParts} from "../src/lib/prompt-parts";
 
 function text(value: string)
@@ -130,6 +131,82 @@ describe("cleanPromptParts sent files", () =>
 				],
 				snippets: 0,
 				annotations: 0,
+			},
+		]);
+	});
+
+	it("reads the reply lead that follows the file mentions a prompt starts with", () =>
+	{
+		const reply = (quote: string, comment: string): ContextAttachment => (
+		{
+			kind: "excerpt",
+			text: quote,
+			comment,
+		});
+		const composed = composePrompt(
+			"p",
+			[
+				reply("q1", "c1"),
+				{
+					kind: "file",
+					path: "/tmp/alice/a b.ts",
+				},
+				{
+					kind: "file",
+					path: "b.ts",
+					range:
+					{
+						start: 1,
+						end: 3,
+					},
+					text: "x\n\n```\n<!-- reply 1 -->\n> y",
+				},
+				reply("q2", "c2"),
+			],
+			[],
+		);
+		const replyParts = [
+			text("c1"),
+			{
+				kind: "quote",
+				text: "q2",
+			},
+			text("c2"),
+			text("p"),
+		];
+
+		expect(
+			[composed, `@"a.ts" @"docs/"\n${composePrompt("p", [reply("q1", "c1"), reply("q2", "c2")], [])}`].map(
+				cleanPromptParts,
+			),
+		).toStrictEqual([
+			{
+				replyQuote: "q1",
+				snippets: [],
+				annotations: [],
+				files: [],
+				pieces: [
+					text("@/tmp/alice/a b.ts\n\n@b.ts#L1-3\n````\nx\n\n```\n<!-- reply 1 -->\n> y\n````"),
+					...replyParts,
+				],
+			},
+			{
+				replyQuote: "q1",
+				snippets: [],
+				annotations: [],
+				files: [
+					{
+						path: "a.ts",
+						fileName: "a.ts",
+						isDirectory: false,
+					},
+					{
+						path: "docs/",
+						fileName: "docs",
+						isDirectory: true,
+					},
+				],
+				pieces: replyParts,
 			},
 		]);
 	});

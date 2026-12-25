@@ -77,6 +77,8 @@ export interface ReplyLead
 const SINGLE_REPLY_RE = /^<!-- reply -->\n((?:>(?: |$).*\n?)+)\n*/;
 /** Upstream's `we`: the `<!-- reply N -->` lead of a staged multi-reply prompt. */
 const NUMBERED_REPLY_RE = /^<!-- reply ([1-9][0-9]?) -->\n(?=> |>$)/;
+/** Local, not upstream: a line of file mentions, with the fenced excerpt `composePrompt` puts under a selection's. */
+const FILE_MENTION_RE = /@[^\n]+\n(?:(`{3,})[^\n]*\n[\s\S]*?\n\1\n)?\n*/y;
 /** Upstream's `N`: a sticky run of quote lines. */
 const QUOTE_RUN_RE = /(?:>(?: |$).*\n?)+/y;
 /** Upstream's `P`: where a later block's `<!-- reply -->` marker begins. */
@@ -161,9 +163,19 @@ function parseNumberedReply(text: string):
 	}
 }
 
+/** Where the file mentions `composePrompt` puts ahead of a numbered reply lead end. */
+function fileMentionsEnd(text: string): number
+{
+	let end = 0;
+	FILE_MENTION_RE.lastIndex = 0;
+	while (FILE_MENTION_RE.test(text)) end = FILE_MENTION_RE.lastIndex;
+	return end;
+}
+
 /**
  * Upstream's reply segmenting (`V` for a single `<!-- reply -->` lead, `it` over `F` for `<!-- reply N -->`):
  * the first block's quote becomes the bubble's reply quote, later quotes stay inline between their bodies.
+ * File mentions ahead of a numbered lead become the first text part.
  * Text parts are untrimmed and may still hold `<!-- attach -->` blocks. Null when the prompt has no reply lead.
  */
 export function parseReplyLead(text: string): ReplyLead | null
@@ -177,11 +189,12 @@ export function parseReplyLead(text: string): ReplyLead | null
 			parts: textParts(text.slice(single[0].length)),
 		};
 	}
-	if (!text.startsWith("<!-- reply")) return null;
-	const numbered = parseNumberedReply(text);
+	const mentionsEnd = fileMentionsEnd(text);
+	const replies = text.slice(mentionsEnd);
+	const numbered = parseNumberedReply(replies);
 	if (numbered === null) return null;
 	let replyQuote: string | null = null;
-	const parts: ReplyPart[] = [];
+	const parts = textParts(text.slice(0, mentionsEnd));
 	numbered.blocks.forEach((block, index) =>
 	{
 		if (block.quote !== "")
@@ -195,9 +208,9 @@ export function parseReplyLead(text: string): ReplyLead | null
 					},
 				);
 		}
-		parts.push(...textParts(text.slice(block.bodyStart, block.bodyEnd)));
+		parts.push(...textParts(replies.slice(block.bodyStart, block.bodyEnd)));
 	});
-	parts.push(...textParts(text.slice(numbered.restStart)));
+	parts.push(...textParts(replies.slice(numbered.restStart)));
 	return {
 		replyQuote,
 		parts,

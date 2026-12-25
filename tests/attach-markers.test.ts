@@ -172,6 +172,8 @@ describe("parseReplyLead", () =>
 			parseReplyLead("<!-- reply -->\nno quote"),
 			parseReplyLead("<!-- reply 0 -->\n> q\n\nc"),
 			parseReplyLead("&lt;!-- reply -->\n> q\n\nc"),
-		]).toStrictEqual([null, null, null, null]);
+			parseReplyLead("@a.ts\nhello\n\n<!-- reply 1 -->\n> q\n\nc"),
+			parseReplyLead("@a.ts\n\n<!-- reply -->\n> q\n\nc"),
+		]).toStrictEqual([null, null, null, null, null, null]);
 	});
 });
