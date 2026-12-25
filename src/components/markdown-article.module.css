@@ -696,17 +696,16 @@
 
 /* Upstream's prose weights (c6a992d55): headings take semibold (`--_prose-role:
    var(--_prose-heading-weight, var(--cds-font-weight-semibold,580))`; the 520 `--cds-font-weight-header` token is
-   not read by prose), and `:where(.prose) strong {font-weight:var(--cds-font-weight-bold,600)}` with th taking the
-   same bold label weight. Their wght axis comes from the held semibold axis in the prose axis block below. Like
-   upstream's `:where(.prose) strong`, a strong or b with a font-* utility keeps the utility's weight. Upstream's Windows/Linux `--cds-reply-weight-floor` has no macOS meaning and is left out. */
+   not read by prose) and th takes the bold label weight. Strong and b get their weight from the prose axis block
+   below, so bold inside a heading can inherit the heading's. Upstream's Windows/Linux `--cds-reply-weight-floor`
+   has no macOS meaning and is left out. */
 .markdown[data-prose-tables="flat"]:not(:global([data-prose-tables="flat"] :is([data-cds], [data-tool-row])) *)
 	:is(h1, h2, h3, h4, h5, h6)
 {
 	font-weight: 580;
 }
 
-.markdown[data-prose-tables="flat"]:not(:global([data-prose-tables="flat"] :is([data-cds], [data-tool-row])) *)
-	:is(th, strong:where(:not([class*="font"])), b:where(:not([class*="font"])))
+.markdown[data-prose-tables="flat"]:not(:global([data-prose-tables="flat"] :is([data-cds], [data-tool-row])) *) th
 {
 	font-weight: 600;
 }
@@ -1138,8 +1137,11 @@
 	font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 }
 
-.markdown :is(h1, h2, h3, h4, h5, h6) :is(strong, b)
+/* Upstream's prose `h1 strong,h1 b,…{font-weight:inherit;…}`: bold in a heading looks like the heading. A strong or
+   b with a font-* utility keeps the utility's weight. */
+.markdown :is(h1, h2, h3, h4, h5, h6) :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"])))
 {
+	font-weight: inherit;
 	--cds-font-axis-wght: inherit;
 	font-variation-settings: inherit;
 }
@@ -1194,7 +1196,7 @@
    `html[data-cds-fizzy-lake~=type]:not([data-atkinson-font],[data-dyslexic-font]):not([data-reply-face=interface])
    .prose:not([data-prose-font]) { --cds-font-weight-header: initial; --cds-font-axis-wght-header: initial }`.
    Live prose (2026-11-21) no longer reads that token, so the reset only lands headings on the same semibold 580;
-   th and strong stay at the flat reply prose bold 600 above. Deliberately left out:
+   th and body strong stay at bold 600 above. Deliberately left out:
    the Windows/Linux `--cds-reply-weight-floor` rules (no local OS meaning) and the System-font role weight and
    axis reset (rule 3), since local prose has no role weights to reset. */
 :global(html[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]):not([data-reply-face="interface"]))

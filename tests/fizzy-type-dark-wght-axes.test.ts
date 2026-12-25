@@ -297,7 +297,7 @@ describe("markdown prose axes (T3)", () =>
 		{
 			root: ".markdown",
 			headings: ".markdown :is(h1, h2, h3, h4, h5, h6)",
-			headingBold: ".markdown :is(h1, h2, h3, h4, h5, h6) :is(strong, b)",
+			headingBold: `.markdown :is(h1, h2, h3, h4, h5, h6) :is(${bare("strong")}, ${bare("b")})`,
 			held: `.markdown :is(th, ${bare("strong")}, ${bare("b")})`,
 			label: ".markdown :is(th, tbody > tr > td:first-child > strong)",
 			bold: `.markdown :is(${bare("strong")}, ${bare("b")}, dt, summary)`,
@@ -328,6 +328,7 @@ describe("markdown prose axes (T3)", () =>
 				headings: axis("var(--_prose-heading-axis-wght, var(--cds-font-axis-wght-semibold,))"),
 				headingBold:
 				{
+					"font-weight": "inherit",
 					"--cds-font-axis-wght": "inherit",
 					"font-variation-settings": "inherit",
 				},
@@ -368,6 +369,20 @@ describe("markdown prose axes (T3)", () =>
 				},
 			},
 		);
+	});
+
+	it("weighs bold in two rules only, body 600 then heading inherit, so no stronger rule outranks the heading's weight", () =>
+	{
+		const bold = ':is(strong:where(:not([class*="font"])), b:where(:not([class*="font"]))';
+		expect(
+			markdown
+				.filter((rule) => /\bstrong\b/.test(rule.selector) && !/\bcode\b/.test(rule.selector))
+				.filter((rule) => rule.declarations["font-weight"] !== undefined)
+				.map((rule) => [rule.selector, rule.declarations["font-weight"]]),
+		).toStrictEqual([
+			[`.markdown ${bold}, dt, summary)`, "var(--cds-font-weight-bold, 600)"],
+			[`.markdown :is(h1, h2, h3, h4, h5, h6) ${bold})`, "inherit"],
+		]);
 	});
 
 	it("resets the held axis after the rule that sets it, so dt and summary bold keep the plain bold axis", () =>
