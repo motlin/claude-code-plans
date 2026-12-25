@@ -4,6 +4,8 @@
 // `just perf-report` splits p75 by. Samples from a tab that was ever hidden are dropped: hidden tabs throttle rAF and
 // timers, so their wall-clock numbers are meaningless.
 
+import {buildSha} from "../build-sha";
+
 /**
  * Anchor selectors for journey ends. Transcript rows carry upstream's `[data-testid=transcript-row]` with a per-type
  * `data-perf-row` (human, assistant_text, assistant_tool, assistant_thinking, assistant, marker); the "Initialized
@@ -685,8 +687,6 @@ export function createJourneyTracker(environment: JourneyEnvironment): JourneyTr
 	};
 }
 
-declare const __CCB_BUILD_SHA__: string | undefined;
-
 /** Whether the browser window still exists: test environments tear it down while frames and timers are pending. */
 function hasWindow(): boolean
 {
@@ -717,7 +717,7 @@ export function browserEnvironment(): JourneyEnvironment
 			hasWindow() && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
 		viewportWidth: () => (hasWindow() ? window.innerWidth : 0),
 		hardwareConcurrency: navigator.hardwareConcurrency,
-		buildSha: typeof __CCB_BUILD_SHA__ === "string" ? __CCB_BUILD_SHA__ : "unknown",
+		buildSha: buildSha(),
 		mode: import.meta.env.DEV ? "dev" : "prod",
 		requestAnimationFrame: (callback) =>
 			hasWindow() ? window.requestAnimationFrame(whileWindowExists(callback)) : 0,

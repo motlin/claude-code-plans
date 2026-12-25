@@ -66,7 +66,8 @@ import
 // SSE event types we subscribe to
 // ---------------------------------------------------------------------------
 
-const LIFECYCLE_EVENT_TYPES = [SSE_EVENTS.SESSION_START, SSE_EVENTS.SESSION_END] as const;
+/** The events only the reducer reads. */
+const REDUCER_EVENT_TYPES = [SSE_EVENTS.SESSION_START, SSE_EVENTS.SESSION_END, SSE_EVENTS.SERVER_BUILD] as const;
 // The connection event carries its own state, so it updates that query instead of refetching the pane read models.
 const HERDR_EVENT_TYPES = Object.values(HERDR_EVENTS).filter((type) => type !== HERDR_EVENTS.CONNECTION_CHANGED);
 
@@ -307,7 +308,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 			}
 		}
 
-		function handleLifecycleEvent(e: Event)
+		function handleReducerEvent(e: Event)
 		{
 			dispatch(
 				{
@@ -1011,9 +1012,9 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 			{
 				attach(es)
 				{
-					for (const eventType of LIFECYCLE_EVENT_TYPES)
+					for (const eventType of REDUCER_EVENT_TYPES)
 					{
-						es.addEventListener(eventType, handleLifecycleEvent);
+						es.addEventListener(eventType, handleReducerEvent);
 					}
 					for (const eventType of DOMAIN_EVENT_TYPES)
 					{

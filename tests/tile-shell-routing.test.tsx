@@ -92,6 +92,10 @@ vi.mock("../src/components/new-session-shortcut", () => (
 {
 	NewSessionShortcut: () => null,
 }));
+vi.mock("../src/components/client-health-source", () => (
+{
+	ClientHealthSource: () => null,
+}));
 vi.mock("../src/components/fork-navigator", () => (
 {
 	ForkNavigator: () => null,

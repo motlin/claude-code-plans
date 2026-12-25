@@ -243,6 +243,12 @@ export interface SessionTranscriptTailsPayload
 	tails: TranscriptTail[];
 }
 
+/** Payload naming the commit the server was built from, "unknown" when its build couldn't tell. */
+export interface ServerBuildPayload
+{
+	buildSha: string;
+}
+
 /** Payload broadcast when a session's JSONL was rewritten below the append offset, so held rows may be gone. */
 export interface SessionTranscriptRewrittenPayload
 {

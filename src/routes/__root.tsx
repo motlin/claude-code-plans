@@ -25,6 +25,7 @@ import {isStaleChunkError, reloadForStaleChunk} from "../lib/stale-chunk-reload"
 import {getShellChinLabels} from "../lib/shell-chin-store";
 import {ChunkPrefetch} from "../components/chunk-prefetch";
 import {WaitingSessionPrefetch} from "../components/waiting-session-prefetch";
+import {ClientHealthSource} from "../components/client-health-source";
 import {AutoArchiveKeepReporter} from "../components/auto-archive-keep-reporter";
 import {DeferredCommandPalette} from "../components/command-palette-entry";
 import {DeferredSettingsDialog} from "../components/settings/settings-dialog-entry";
@@ -272,6 +273,7 @@ function RootLayout({
 			<ChunkPrefetch />
 			<WaitingSessionPrefetch />
 			<AutoArchiveKeepReporter />
+			<ClientHealthSource />
 		</>
 	);
 }

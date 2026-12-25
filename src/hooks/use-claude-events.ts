@@ -47,6 +47,7 @@ import
 	HookBackgroundTaskPayloadSchema,
 	HookSessionCronPayloadSchema,
 	LiveSubagentNodeSchema,
+	ServerBuildPayloadSchema,
 } from "../lib/domain-event-payload-schemas";
 import {toMdSlug} from "../lib/md-slug";
 import {outsideProvider} from "../lib/outside-provider";
@@ -126,6 +127,8 @@ export interface ClaudeEventsState
 	runningSubagents: Map<string, SubagentStartedPayload>;
 	/** Live and recently-ended nodes received from the server's HMR store. */
 	liveSubagents: Map<string, LiveSubagentNode>;
+	/** The commit the connected server was built from, null until the stream says. */
+	serverBuildSha: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,6 +184,7 @@ export function emptyClaudeEventsState(): ClaudeEventsState
 		notifications: new Map(),
 		runningSubagents: new Map(),
 		liveSubagents: new Map(),
+		serverBuildSha: null,
 	};
 }
 
@@ -251,6 +255,16 @@ export function claudeEventsReducer(state: ClaudeEventsState, action: ClaudeEven
 			...state,
 			hookSchemaDrifts,
 			dismissedDrifts,
+		};
+	}
+
+	if (action.eventType === SSE_EVENTS.SERVER_BUILD)
+	{
+		const serverBuildSha = ServerBuildPayloadSchema.safeParse(action.data).data?.buildSha;
+		if (serverBuildSha === undefined || serverBuildSha === state.serverBuildSha) return state;
+		return {
+			...state,
+			serverBuildSha,
 		};
 	}
 

@@ -4,13 +4,15 @@ import {QueryClient, QueryClientProvider, useQuery} from "@tanstack/react-query"
 import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {useEffect, type ReactNode} from "react";
+import {ClientHealthSource} from "../src/components/client-health-source";
 import {HookSchemaDriftBanner} from "../src/components/hook-schema-drift-banner";
 import {useSubscribeSessionRemovals, useSubscribeSessionStates} from "../src/hooks/use-claude-events";
 import {browserStaleChunkDeps, reloadForStaleChunk, STALE_CHUNK_RELOAD_KEY} from "../src/lib/stale-chunk-reload";
 import {ClaudeEventsProvider} from "../src/components/claude-events-provider";
+import {ToastProvider} from "../src/components/toast";
 import {sessionQueryKeys, transcriptQueryOptions, type TranscriptData} from "../src/lib/api/sessions";
 import {herdrConnectionQueryOptions} from "../src/lib/api/herdr-connection";
-import {DOMAIN_EVENTS, HERDR_EVENTS, type SessionSummaryPayload} from "../src/lib/hook-events";
+import {DOMAIN_EVENTS, HERDR_EVENTS, SSE_EVENTS, type SessionSummaryPayload} from "../src/lib/hook-events";
 
 class TestEventSource extends EventTarget
 {
@@ -1145,6 +1147,46 @@ describe("ClaudeEventsProvider SSE stream refused while the dev server restarts"
 				handledAfterReopen: true,
 			},
 		);
+	});
+
+	it("offers a reload once the stream reports a build other than the tab's", () =>
+	{
+		vi.stubGlobal("__CCB_BUILD_SHA__", "abc1234");
+		const {eventSource} = renderProvider(
+			<ToastProvider>
+				<ClientHealthSource />
+			</ToastProvider>,
+		);
+		const titleAfter = (data: Record<string, unknown>) =>
+		{
+			act(() =>
+			{
+				eventSource.emit(SSE_EVENTS.SERVER_BUILD, data);
+			});
+			return document.querySelector("[data-pinned] .font-medium")?.textContent;
+		};
+
+		expect(
+			[
+				{
+					buildSha: "abc1234",
+				},
+				{
+					buildSha: "def5678",
+				},
+				{
+					buildSha: 100,
+				},
+				{
+					buildSha: "abc1234",
+				},
+			].map(titleAfter),
+		).toStrictEqual([
+			undefined,
+			"A new version of Claude Code Browser is available.",
+			"A new version of Claude Code Browser is available.",
+			undefined,
+		]);
 	});
 
 	it("reloads the page once the stream connects when a chunk failed while the server was down", async () =>

@@ -1,4 +1,4 @@
-import {describe, expect, it, onTestFinished} from "vite-plus/test";
+import {describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {sharedJsonlOffsets} from "../src/lib/jsonl-append-reader";
 import {sseClientCount} from "../src/lib/sse-broadcast";
 import {Route as EventsRoute} from "../src/routes/api/events";
@@ -23,6 +23,7 @@ describe("GET /api/events?snapshot", () =>
 	it("answers with the events a fresh stream sends on connect, as JSON, without joining the stream", async () =>
 	{
 		const before = sseClientCount();
+		vi.stubGlobal("__CCB_BUILD_SHA__", "abc1234");
 		sharedJsonlOffsets.set("/Users/alice/.claude/projects/-app/session-100.jsonl", 100);
 		onTestFinished(() =>
 		{
@@ -45,6 +46,10 @@ describe("GET /api/events?snapshot", () =>
 			{
 				contentType: "application/json",
 				body: [
+					{
+						type: "server:build",
+						data: '{"buildSha":"abc1234"}',
+					},
 					{
 						type: "subagents:snapshot",
 						data: '{"subagents":[]}',

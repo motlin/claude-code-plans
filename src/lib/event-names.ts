@@ -17,6 +17,8 @@ export const SSE_EVENTS =
 	WORKTREE_REMOVED: "worktree:removed",
 	STATUSLINE_UPDATED: "statusline:updated",
 	CONTENT_UPDATED: "content:updated",
+	/** The commit the server was built from, sent on every connect: a tab from another build offers a reload. */
+	SERVER_BUILD: "server:build",
 } as const;
 
 /** Events emitted by the process-wide herdr subscription bridge. */

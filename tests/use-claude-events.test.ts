@@ -92,6 +92,7 @@ function makeInitialState(): ClaudeEventsState
 		notifications: new Map(),
 		runningSubagents: new Map(),
 		liveSubagents: new Map(),
+		serverBuildSha: null,
 	};
 }
 

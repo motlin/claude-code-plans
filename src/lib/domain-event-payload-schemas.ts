@@ -9,6 +9,7 @@ import type
 	NotificationEntryPayload,
 	PendingApprovalPayload,
 	PlanSummaryPayload,
+	ServerBuildPayload,
 	SessionSummaryPayload,
 	SessionTranscriptTailsPayload,
 	SessionsChangedPayload,
@@ -220,5 +221,11 @@ export const SessionTranscriptTailsPayloadSchema: z.ZodType<SessionTranscriptTai
 				},
 			),
 		),
+	},
+);
+
+export const ServerBuildPayloadSchema: z.ZodType<ServerBuildPayload> = z.strictObject(
+	{
+		buildSha: z.string(),
 	},
 );
