@@ -618,6 +618,40 @@ export const recentSessionsInfiniteQueryOptions = (
 		},
 	);
 
+/** Every session in a cached recent list, paged or not, of any status filter; one row per session. */
+export function cachedRecentSessions(queryClient: QueryClient): SessionListItem[]
+{
+	type RecentListData =
+		|
+		  {
+				sessions: SessionListItem[];
+		  }
+		|
+		  {
+				pages: Array<
+				{
+					sessions: SessionListItem[];
+				}>;
+		  };
+	const byId = new Map<string, SessionListItem>();
+	for (const [, data] of queryClient.getQueriesData<RecentListData>(
+		{
+			queryKey: sessionQueryKeys.recentLists(),
+		},
+	))
+	{
+		if (data === undefined) continue;
+		for (const page of "pages" in data ? data.pages : [data])
+		{
+			for (const session of page.sessions)
+			{
+				if (!byId.has(session.id)) byId.set(session.id, session);
+			}
+		}
+	}
+	return [...byId.values()];
+}
+
 export const groupedSessionsQueryOptions = (perProject: number = SESSION_GROUP_PAGE_SIZE) =>
 	queryOptions(
 		{

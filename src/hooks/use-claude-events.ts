@@ -34,6 +34,7 @@ import
 	type ActiveSessionListItem,
 	type ProjectSessionGroup,
 	type SessionListItem,
+	cachedRecentSessions,
 	recentSessionsInfiniteQueryOptions,
 	replaceTranscriptData,
 	sessionOpenInQueryOptions,
@@ -1608,32 +1609,8 @@ export function refetchFailedQueries(queryClient: QueryClient): void
 /** The cached list row for a session from any recent, infinite recent or grouped session list. */
 function findCachedSessionListItem(queryClient: QueryClient, sessionId: string): SessionListItem | undefined
 {
-	type RecentListData =
-		|
-		  {
-				sessions: SessionListItem[];
-		  }
-		|
-		  {
-				pages: Array<
-				{
-					sessions: SessionListItem[];
-				}>;
-		  };
-	for (const [, data] of queryClient.getQueriesData<RecentListData>(
-		{
-			queryKey: sessionQueryKeys.recentLists(),
-		},
-	))
-	{
-		if (data === undefined) continue;
-		const pages = "pages" in data ? data.pages : [data];
-		for (const page of pages)
-		{
-			const found = page.sessions.find((session) => session.id === sessionId);
-			if (found) return found;
-		}
-	}
+	const recent = cachedRecentSessions(queryClient).find((session) => session.id === sessionId);
+	if (recent) return recent;
 	for (const [, groups] of queryClient.getQueriesData<ProjectSessionGroup[]>(
 		{
 			queryKey: sessionQueryKeys.groupedLists(),

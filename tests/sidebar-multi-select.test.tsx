@@ -13,6 +13,7 @@ import
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {NestedSessionsConfirm} from "../src/components/nested-sessions-confirm";
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {isPeekMenuOpen} from "../src/components/sidebar/peek-menu-open";
 import {ToastProvider} from "../src/components/toast";
@@ -148,6 +149,7 @@ async function renderGroups({
 								statusFilter,
 							}}
 						/>
+						<NestedSessionsConfirm />
 						<main data-testid="outside">
 							<button type="button">x</button>
 						</main>
@@ -884,6 +886,50 @@ describe("⇧⌘⌫ on the open row", () =>
 				path: "/session/u1",
 			},
 		);
+	});
+
+	it("asks before archiving a family head, staying put on Cancel and opening the next surviving row after Archive all", async () =>
+	{
+		const {router} = await renderGroups(
+			{
+				...OPEN_U1,
+				sessions: [
+					...FIXTURE,
+					{
+						...session("fork", "Loose fork", 2),
+						forkedFromSessionId: "u1",
+					},
+				],
+			},
+		);
+		const choose = async (name: string) =>
+		{
+			await pressArchiveKey();
+			fireEvent.click(
+				await screen.findByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+			await flush();
+			return {
+				calls: archiveCalls().map(({url}) => url),
+				path: router.state.location.pathname,
+			};
+		};
+
+		expect([await choose("Cancel"), await choose("Archive 2 sessions")]).toStrictEqual([
+			{
+				calls: [],
+				path: "/session/u1",
+			},
+			{
+				calls: ["/api/sessions/fork/archived", "/api/sessions/u1/archived"],
+				path: "/session/u2",
+			},
+		]);
 	});
 
 	it("opens the family head a collapsed section shows with its open nested row", async () =>

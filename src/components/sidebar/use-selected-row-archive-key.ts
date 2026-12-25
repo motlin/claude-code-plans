@@ -1,7 +1,8 @@
+import {useQueryClient} from "@tanstack/react-query";
 import {useNavigate} from "@tanstack/react-router";
 import {useRef} from "react";
 
-import {useArchiveSessions} from "../../hooks/use-session-archive";
+import {ARCHIVE_IN_ORDER, chooseSessionsToArchive, useArchiveSessions} from "../../hooks/use-session-archive";
 import {useShortcut} from "../../hooks/use-shortcut";
 import type {SessionListItem} from "../../lib/api/sessions";
 import {usePins} from "../../lib/pin-store";
@@ -9,9 +10,9 @@ import {isFilledField} from "../../lib/shortcuts/match";
 import {adjacentRowAfterArchive} from "../../lib/sidebar-adjacent-row";
 
 /**
- * Upstream `TC`: ⇧⌘⌫ archives the open session's sidebar row and opens the adjacent one, or home. It lets the key
- * through while a focused field holds text, rows are multi-selected, an earlier press is still archiving, or the row
- * is pinned, archived or not on screen.
+ * Upstream `TC`: ⇧⌘⌫ archives the open session's sidebar row and opens the adjacent one, or home, once a family
+ * head's nested-sessions prompt is answered. It lets the key through while a focused field holds text, rows are
+ * multi-selected, an earlier press is still archiving, or the row is pinned, archived or not on screen.
  */
 export function useSelectedRowArchiveKey({
 	activeItemId,
@@ -26,6 +27,7 @@ export function useSelectedRowArchiveKey({
 	onScreenIds: readonly string[];
 }): void
 {
+	const queryClient = useQueryClient();
 	const archiveSessions = useArchiveSessions();
 	const navigate = useNavigate();
 	const {isPinned} = usePins();
@@ -36,32 +38,38 @@ export function useSelectedRowArchiveKey({
 		{
 			if (activeItemId === null || archiving.current || isFilledField(document.activeElement)) return false;
 			archiving.current = true;
-			void archiveSessions([activeItemId]).finally(() =>
+			const archiveAndLeave = async () =>
+			{
+				const ids = await chooseSessionsToArchive(queryClient, activeItemId);
+				if (ids === null) return;
+				const adjacent = adjacentRowAfterArchive(
+					onScreenIds,
+					activeItemId,
+					(id) => ids.includes(id) || sessions.get(id)?.archived === true,
+				);
+				void navigate(
+					adjacent === null
+						?
+							{
+								to: "/",
+								replace: true,
+							}
+						:
+							{
+								to: "/session/$id",
+								params:
+								{
+									id: adjacent,
+								},
+								replace: true,
+							},
+				);
+				await archiveSessions(ids, ARCHIVE_IN_ORDER);
+			};
+			void archiveAndLeave().finally(() =>
 			{
 				archiving.current = false;
 			});
-			const adjacent = adjacentRowAfterArchive(
-				onScreenIds,
-				activeItemId,
-				(id) => sessions.get(id)?.archived === true,
-			);
-			void navigate(
-				adjacent === null
-					?
-						{
-							to: "/",
-							replace: true,
-						}
-					:
-						{
-							to: "/session/$id",
-							params:
-							{
-								id: adjacent,
-							},
-							replace: true,
-						},
-			);
 			return true;
 		},
 		{

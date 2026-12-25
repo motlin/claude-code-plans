@@ -2,7 +2,12 @@ import {type QueryClient, useQueryClient} from "@tanstack/react-query";
 import {useCallback, useState} from "react";
 
 import {useToast} from "../components/toast-context";
-import {requestSessionArchived} from "../lib/api/sessions";
+import {toGroupRow} from "../components/sidebar/sidebar-session-row";
+import {cachedRecentSessions, requestSessionArchived} from "../lib/api/sessions";
+import {assertNever} from "../lib/assert-never";
+import {askNestedArchive} from "../lib/nested-archive-prompt";
+import {resolveFamilies} from "../lib/session-families";
+import {confirmSessionName} from "../lib/session-stand-in-title";
 
 const ARCHIVE_FAILED_MESSAGE = "Couldn’t archive this session. Try again.";
 const UNARCHIVE_FAILED_MESSAGE = "Couldn’t unarchive this session. Try again.";
@@ -50,66 +55,6 @@ async function unarchiveOnce(qc: QueryClient, sessionId: string, toast: ReturnTy
 }
 
 /**
- * Archive or unarchive one session. Archiving toasts "Archived 1 session" with
- * [Undo]; unarchiving toasts "Session unarchived" once per in-flight request (the Undo itself stays quiet); neither the request nor the Undo depends on the caller staying
- * mounted, so a row menu that closes on select can still finish the job.
- */
-export function useSessionArchive(sessionId: string): (archived: boolean) => void
-{
-	const qc = useQueryClient();
-	const toast = useToast();
-
-	return useCallback(
-		(archived: boolean) =>
-		{
-			const unarchive = () =>
-			{
-				requestSessionArchived(qc, sessionId, false).catch(() =>
-				{
-					toast(
-						{
-							kind: "error",
-							message: UNARCHIVE_FAILED_MESSAGE,
-						},
-					);
-				});
-			};
-			if (!archived)
-			{
-				void unarchiveOnce(qc, sessionId, toast);
-				return;
-			}
-			requestSessionArchived(qc, sessionId, true).then(
-				() =>
-				{
-					toast(
-						{
-							kind: "success",
-							message: "Archived 1 session",
-							action:
-							{
-								label: "Undo",
-								onAction: unarchive,
-							},
-						},
-					);
-				},
-				() =>
-				{
-					toast(
-						{
-							kind: "error",
-							message: ARCHIVE_FAILED_MESSAGE,
-						},
-					);
-				},
-			);
-		},
-		[qc, sessionId, toast],
-	);
-}
-
-/**
  * Upstream's archived-note Unarchive: `pending` stays true while the request runs, success
  * toasts "Session unarchived" for 3s, and failure toasts the unarchive error.
  */
@@ -153,6 +98,12 @@ export interface ArchiveSessionsOptions
 	durationMs?: number;
 	uniqueKey?: string;
 }
+
+/** One request at a time, so a family's head is archived only after its nested sessions. */
+export const ARCHIVE_IN_ORDER: ArchiveSessionsOptions =
+{
+	concurrency: 1,
+};
 
 /** Runs `task` over `items`, `limit` at a time, settling like Promise.allSettled. */
 async function settlePooled<Item>(
@@ -260,5 +211,64 @@ export function useArchiveSessions(): (
 			);
 		},
 		[qc, toast],
+	);
+}
+
+/**
+ * The sessions archiving `sessionId` should archive, in order. A family head with unarchived nested sessions asks
+ * first: the whole family (nested sessions before the head) or only the head. Null when the user cancels.
+ */
+export async function chooseSessionsToArchive(qc: QueryClient, sessionId: string): Promise<readonly string[] | null>
+{
+	const family = resolveFamilies(cachedRecentSessions(qc).map((session) => toGroupRow(session))).find(
+		({head}) => head.sessionId === sessionId,
+	);
+	const nested = family?.children.filter((row) => !row.archived) ?? [];
+	if (family === undefined || nested.length === 0) return [sessionId];
+	const choice = await askNestedArchive(
+		{
+			title: confirmSessionName(family.head.session),
+			nestedCount: nested.length,
+			workingCount: nested.filter((row) => row.bucket === "working").length,
+		},
+	);
+	switch (choice)
+	{
+		case "all":
+			return [...nested.map((row) => row.sessionId), sessionId];
+		case "only":
+			return [sessionId];
+		case null:
+			return null;
+		default:
+			return assertNever(choice);
+	}
+}
+
+/**
+ * Archive or unarchive one session. Archiving a family head asks about its nested sessions, then toasts
+ * "Archived N sessions" with [Undo]; unarchiving toasts "Session unarchived" once per in-flight request (the Undo
+ * itself stays quiet). Nothing here depends on the caller staying mounted, so a row menu that closes on select can
+ * still finish the job.
+ */
+export function useSessionArchive(sessionId: string): (archived: boolean) => void
+{
+	const qc = useQueryClient();
+	const toast = useToast();
+	const archiveSessions = useArchiveSessions();
+
+	return useCallback(
+		(archived: boolean) =>
+		{
+			if (!archived)
+			{
+				void unarchiveOnce(qc, sessionId, toast);
+				return;
+			}
+			void chooseSessionsToArchive(qc, sessionId).then(async (ids) =>
+				ids === null ? undefined : archiveSessions(ids, ARCHIVE_IN_ORDER),
+			);
+		},
+		[qc, sessionId, toast, archiveSessions],
 	);
 }

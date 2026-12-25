@@ -32,6 +32,7 @@ import {DeferredKeyboardShortcutsDialog} from "../components/keyboard-shortcuts-
 import {FindInPage} from "../components/find-in-page-bar";
 import {RecentsSwitcher} from "../components/recents-switcher";
 import {NewSessionShortcut} from "../components/new-session-shortcut";
+import {NestedSessionsConfirm} from "../components/nested-sessions-confirm";
 import {ForkNavigator} from "../components/fork-navigator";
 import {useCommandPalette} from "../hooks/use-command-palette";
 import {useFocusRegionShortcuts} from "../hooks/use-focus-regions";
@@ -266,6 +267,7 @@ function RootLayout({
 			<RecentsSwitcher />
 			<NewSessionShortcut />
 			<ForkNavigator />
+			<NestedSessionsConfirm />
 			<DeferredSettingsDialog />
 			<ChunkPrefetch />
 			<WaitingSessionPrefetch />

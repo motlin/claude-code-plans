@@ -38,7 +38,13 @@ export function sessionDisplayTitle(title: string, id: string, cwd: string | nul
  * The name for every confirmation sentence that names the session being acted on, as upstream's `K` → `Z$`: a real
  * title, else the folder stand-in, else null for the unnamed "This session…" copy. Never "Untitled".
  */
-export function confirmSessionName({title, titleIsStandIn}: SessionDisplayTitle): string | null
+export function confirmSessionName({
+	title,
+	titleIsStandIn,
+}: {
+	title: string;
+	titleIsStandIn?: true | undefined;
+}): string | null
 {
 	if (titleIsStandIn && title === UNTITLED_SESSION_TITLE) return null;
 	return title.trim() || null;

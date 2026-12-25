@@ -15,6 +15,7 @@ import type {ReactNode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ArchivedComposerNote} from "../src/components/archived-composer-note";
+import {NestedSessionsConfirm} from "../src/components/nested-sessions-confirm";
 import {SessionActionsMenu} from "../src/components/session-actions-menu";
 import {SessionTitleHeading} from "../src/components/session-title-heading";
 import {SessionGroups} from "../src/components/sidebar/session-groups";
@@ -123,6 +124,7 @@ async function renderWithRouter(content: ReactNode, queryClient: QueryClient = n
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						{content}
+						<NestedSessionsConfirm />
 						<Outlet />
 					</ToastProvider>
 				</QueryClientProvider>
@@ -159,12 +161,27 @@ async function renderWithRouter(content: ReactNode, queryClient: QueryClient = n
 	return result;
 }
 
-async function openRowMenu(session: SessionListItem): Promise<HTMLElement>
+/** Opens the row menu of `session`, with `listed` as the sidebar's cached session list. */
+async function openRowMenu(session: SessionListItem, listed: SessionListItem[] = [session]): Promise<HTMLElement>
 {
+	const queryClient = newQueryClient();
+	queryClient.setQueryData(
+		recentSessionsInfiniteQueryOptions().queryKey,
+		{
+			pages: [
+				{
+					sessions: listed,
+					nextCursor: null,
+				},
+			],
+			pageParams: [null],
+		},
+	);
 	await renderWithRouter(
 		<SessionActionsMenu session={session}>
 			<a href={`/session/${session.id}`}>Row title</a>
 		</SessionActionsMenu>,
+		queryClient,
 	);
 	fireEvent.contextMenu(
 		screen.getByText("Row title"),
@@ -252,6 +269,7 @@ describe("archive in the session row menu", () =>
 		{
 			expect(toastTexts()).toEqual(["Archived 1 sessionUndo"]);
 		});
+		expect(screen.queryByRole("alertdialog")).toBe(null);
 		expect(archiveCalls()).toEqual([
 			{
 				url: ARCHIVED_URL,
@@ -283,6 +301,193 @@ describe("archive in the session row menu", () =>
 		await waitFor(() =>
 		{
 			expect(toastTexts()).toEqual([]);
+		});
+	});
+
+	describe("on a family head", () =>
+	{
+		const HEAD = listItem(
+			{
+				id: "h1",
+				title: "Head one",
+			},
+		);
+		const fork = (id: string, overrides: Partial<SessionListItem> = {}) =>
+			listItem(
+				{
+					id,
+					title: `Fork ${id}`,
+					forkedFromSessionId: "h1",
+					...overrides,
+				},
+			);
+
+		function archivedIds(): string[]
+		{
+			return fetchMock.mock.calls
+				.filter(([url, init]) => url.endsWith("/archived") && init?.method === "PUT")
+				.map(([url]) => url.split("/")[3] ?? "");
+		}
+
+		/** Archives `session` from its row menu and reads the dialog this opens, or null. */
+		async function archiveFromMenu(session: SessionListItem, listed: SessionListItem[])
+		{
+			const menu = await openRowMenu(session, listed);
+			fireEvent.keyDown(
+				menu,
+				{
+					key: "a",
+				},
+			);
+			await flush();
+			await flush();
+			const dialog = screen.queryByRole("alertdialog");
+			if (dialog === null) return null;
+			const describedBy = dialog.getAttribute("aria-describedby") ?? "";
+			const labelledBy = dialog.getAttribute("aria-labelledby") ?? "";
+			return {
+				title: document.getElementById(labelledBy)?.textContent,
+				description: document.getElementById(describedBy)?.textContent,
+				buttons: [...dialog.querySelectorAll("button")].map((button) => button.textContent),
+				focused: document.activeElement?.textContent,
+				archived: archivedIds(),
+			};
+		}
+
+		async function choose(name: string): Promise<string[]>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+			await flush();
+			await waitFor(() =>
+			{
+				expect(screen.queryByRole("alertdialog")).toBe(null);
+			});
+			return archivedIds();
+		}
+
+		it("asks about two nested sessions, and Archive all archives them before the head", async () =>
+		{
+			const dialog = await archiveFromMenu(HEAD, [HEAD, fork("c1"), fork("c2")]);
+			const archived = await choose("Archive all 3 sessions");
+
+			expect(
+				{
+					dialog,
+					archived,
+					toasts: toastTexts(),
+				},
+			).toStrictEqual(
+				{
+					dialog:
+					{
+						title: "Archive session?",
+						description:
+							"“Head one” has 2 nested sessions. Archive only this session and the nested ones move to the top level.",
+						buttons: ["Cancel", "Archive all 3 sessions", "Archive this session"],
+						focused: "Archive this session",
+						archived: [],
+					},
+					archived: ["c1", "c2", "h1"],
+					toasts: ["Archived 3 sessionsUndo"],
+				},
+			);
+		});
+
+		it("asks about one working nested session of an untitled head, and Archive this session archives only the head", async () =>
+		{
+			const head: SessionListItem =
+			{
+				...HEAD,
+				title: "Untitled",
+				titleIsStandIn: true,
+			};
+			const dialog = await archiveFromMenu(head, [
+				head,
+				fork(
+					"c1",
+					{
+						state: "working",
+						bucket: "working",
+					},
+				),
+				fork(
+					"c2",
+					{
+						archived: true,
+					},
+				),
+			]);
+			const archived = await choose("Archive this session");
+
+			expect(
+				{
+					dialog,
+					archived,
+				},
+			).toStrictEqual(
+				{
+					dialog:
+					{
+						title: "Archive session?",
+						description:
+							"This session has a nested session. Archive only this session and the nested one moves to the top level. A nested session is still working and stops if you archive it too.",
+						buttons: ["Cancel", "Archive 2 sessions", "Archive this session"],
+						focused: "Archive this session",
+						archived: [],
+					},
+					archived: ["h1"],
+				},
+			);
+		});
+
+		it("archives nothing on Cancel", async () =>
+		{
+			await archiveFromMenu(HEAD, [HEAD, fork("c1")]);
+
+			expect(await choose("Cancel")).toStrictEqual([]);
+		});
+
+		it("does not ask for a nested row, or a head whose forks are archived or detached", async () =>
+		{
+			const nested = fork("c1");
+			const nestedDialog = await archiveFromMenu(nested, [HEAD, nested]);
+			cleanup();
+			const headDialog = await archiveFromMenu(HEAD, [
+				HEAD,
+				fork(
+					"c2",
+					{
+						archived: true,
+					},
+				),
+				fork(
+					"c3",
+					{
+						detachedFromParentAt: "2000-01-01T00:00:00.000Z",
+					},
+				),
+			]);
+
+			expect(
+				{
+					nestedDialog,
+					headDialog,
+					archived: archivedIds(),
+				},
+			).toStrictEqual(
+				{
+					nestedDialog: null,
+					headDialog: null,
+					archived: ["c1", "h1"],
+				},
+			);
 		});
 	});
 

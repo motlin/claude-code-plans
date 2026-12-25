@@ -86,3 +86,6 @@ export function useDialogPad({
 
 /** Upstream `RQ` (Dialog.Footer): `mt-pad-lg` (16px comfortable), not gated on panels. */
 export const DIALOG_FOOTER_CLASS = "mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end";
+
+/** Upstream Dialog.Footer `align="between"`: Cancel at the start, the other actions together at the end. */
+export const DIALOG_FOOTER_BETWEEN_CLASS = "mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between";

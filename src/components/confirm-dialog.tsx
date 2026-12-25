@@ -3,7 +3,7 @@ import {memo, type ReactNode, useEffect, useRef} from "react";
 import {AlertDialogPopup} from "./ui/dialog-popup";
 import {useFizzyLake} from "../lib/fizzy-lake";
 import {DensityScope} from "./ui/density";
-import {DIALOG_FOOTER_CLASS} from "./ui/dialog-pad";
+import {DIALOG_FOOTER_BETWEEN_CLASS, DIALOG_FOOTER_CLASS} from "./ui/dialog-pad";
 import {CdsButton} from "./ui/button";
 import type {CdsButtonVariant} from "./ui/cds-button";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
@@ -60,6 +60,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	bodyLive = false,
 	initialFocus = "cancel",
 	confirmArmDelayMs = 0,
+	alternative,
 	onConfirm,
 	onCancel,
 }: {
@@ -87,6 +88,12 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	 * double click on the item that opened it can't confirm.
 	 */
 	confirmArmDelayMs?: number;
+	/** A second way to go ahead, drawn before the confirm button; Cancel then sits alone at the footer's start. */
+	alternative?:
+	{
+		label: string;
+		onSelect: () => void;
+	};
 	onConfirm: () => void;
 	/** Runs only when the cancel button itself is clicked, not on Escape or a backdrop click. */
 	onCancel?: () => void;
@@ -111,28 +118,54 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	const panels = useFizzyLake("panels");
 	const popupClass = `${POPUP_BASE_CLASS} ${SIZE_CLASS[size]}`;
 	const description = bodyLive ? <span role="status">{body}</span> : body;
+	const confirmButton = (
+		<CdsButton
+			ref={confirmRef}
+			variant={variant}
+			data-initial-focus={initialFocus === "confirm" ? "" : undefined}
+			disabled={confirmDisabled}
+			onClick={() =>
+			{
+				if (!armedRef.current) return;
+				onConfirm();
+				onOpenChange(false);
+			}}
+		>
+			{confirmLabel}
+		</CdsButton>
+	);
 	const rest = (
 		<>
 			{details !== undefined && <div className="mt-2 min-h-0 overflow-y-auto">{details}</div>}
 			{children}
-			<div data-cds-part="dialog-footer" className={DIALOG_FOOTER_CLASS}>
-				<AlertDialog.Close ref={cancelRef} type="button" onClick={onCancel} render={<CdsButton />}>
+			<div
+				data-cds-part="dialog-footer"
+				className={alternative === undefined ? DIALOG_FOOTER_CLASS : DIALOG_FOOTER_BETWEEN_CLASS}
+			>
+				<AlertDialog.Close
+					ref={cancelRef}
+					type="button"
+					onClick={onCancel}
+					render={<CdsButton variant={alternative === undefined ? "secondary" : "ghost"} />}
+				>
 					{cancelLabel}
 				</AlertDialog.Close>
-				<CdsButton
-					ref={confirmRef}
-					variant={variant}
-					data-initial-focus={initialFocus === "confirm" ? "" : undefined}
-					disabled={confirmDisabled}
-					onClick={() =>
-					{
-						if (!armedRef.current) return;
-						onConfirm();
-						onOpenChange(false);
-					}}
-				>
-					{confirmLabel}
-				</CdsButton>
+				{alternative === undefined ? (
+					confirmButton
+				) : (
+					<div className="flex flex-col-reverse gap-2 sm:flex-row">
+						<CdsButton
+							onClick={() =>
+							{
+								alternative.onSelect();
+								onOpenChange(false);
+							}}
+						>
+							{alternative.label}
+						</CdsButton>
+						{confirmButton}
+					</div>
+				)}
 			</div>
 		</>
 	);
