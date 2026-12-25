@@ -898,15 +898,7 @@ export const sessionUsageStatsQueryOptions = (id: string) =>
  * What one `fetchEarlierTranscript` call came to, named after upstream's
  * load-earlier outcome notes (`cef1e6037` `fetchEarlierTranscript`).
  */
-export type EarlierTranscriptOutcome =
-	| "merged"
-	| "nothing_above"
-	| "cursor_recovered"
-	| "cursor_lost"
-	| "discarded_in_flight";
-
-/** Retries after the first lost cursor before paging gives up (upstream `ra`). */
-const EARLIER_CURSOR_RETRIES = 3;
+export type EarlierTranscriptOutcome = "merged" | "nothing_above" | "cursor_lost" | "discarded_in_flight";
 
 /**
  * Pages already on the wire, keyed by session and by the cursor they were
@@ -985,74 +977,66 @@ function landedAnchors(queryClient: QueryClient): Map<string, string>
 }
 
 /**
- * The uuid to page before: the window's first cursor row, unless a page
- * before that row (or before a later one) already landed, in which case
- * asking again would serve the rows the window holds. Then the earliest
- * uuid the file carries anchors the request instead, cursor row or not; the
- * server resolves any line's uuid. Undefined when nothing can anchor a page
- * the window doesn't already hold.
+ * The uuid to page before: the first cursor row among the rows no page was
+ * asked before yet, else the first uuid of any kind there, since the server
+ * resolves any line's uuid. Undefined when those rows are all metadata lines
+ * without one.
  */
-function earlierAnchor(queryClient: QueryClient, sessionId: string, records: readonly Record<string, unknown>[])
+function earlierAnchor(
+	queryClient: QueryClient,
+	sessionId: string,
+	records: readonly Record<string, unknown>[],
+): string | undefined
 {
-	const earliest = records.map(uuidOf).find((uuid) => uuid !== undefined && !uuid.startsWith("client-"));
-	const cursor = cursorUuid(records);
-	if (cursor === undefined) return records.map(uuidOf).find((uuid) => uuid !== undefined);
 	const landed = landedAnchors(queryClient).get(sessionId);
-	if (landed === undefined) return cursor;
-	const landedAt = records.findIndex((record) => uuidOf(record) === landed);
-	if (landedAt === -1 || records.findIndex((record) => uuidOf(record) === cursor) < landedAt) return cursor;
-	return earliest === landed ? undefined : earliest;
+	const landedAt = landed === undefined ? -1 : records.findIndex((record) => uuidOf(record) === landed);
+	const unasked = landedAt === -1 ? records : records.slice(0, landedAt);
+	return cursorUuid(unasked) ?? unasked.map(uuidOf).find((uuid) => uuid !== undefined && !uuid.startsWith("client-"));
 }
 
 /**
- * The page before `cursor`, retrying with the next cursor row the client holds
- * while the server no longer has the one asked for. `page` is undefined once
- * the cursor is lost for good; `anchor` is the uuid the page ends before.
+ * The page before `anchor`, or before record `startIndex` when the window has
+ * no uuid to ask by or the file no longer has that one. `anchor` comes back
+ * undefined when the page was cut by index.
  */
 async function fetchPageBefore(
 	sessionId: string,
-	held: readonly Record<string, unknown>[],
-	cursor: string,
+	anchor: string | undefined,
+	startIndex: number,
 ): Promise<
 {
-	page: TranscriptData | undefined;
-	anchor: string;
-	retries: number;
+	page: TranscriptData;
+	anchor: string | undefined;
 }>
 {
-	let anchor = cursor;
-	for (let retries = 0; ; retries += 1)
+	const url = `/api/sessions/${encodeURIComponent(sessionId)}/transcript`;
+	if (anchor !== undefined)
 	{
-		const page = await apiFetchOptional(
-			`/api/sessions/${encodeURIComponent(sessionId)}/transcript?beforeUuid=${encodeURIComponent(anchor)}`,
-			TranscriptResponse,
-		);
-		const next =
-			page === null && retries < EARLIER_CURSOR_RETRIES
-				? cursorUuid(held, held.findIndex((record) => uuidOf(record) === anchor) + 1)
-				: undefined;
-		if (next === undefined)
+		const page = await apiFetchOptional(`${url}?beforeUuid=${encodeURIComponent(anchor)}`, TranscriptResponse);
+		if (page !== null)
 		{
 			return {
-				page: page ?? undefined,
+				page,
 				anchor,
-				retries,
 			};
 		}
-		anchor = next;
 	}
+	return {
+		page: await apiFetch(`${url}?before=${startIndex}`, TranscriptResponse),
+		anchor: undefined,
+	};
 }
 
 /**
  * Pull the page of records immediately before the cached window and splice it
  * in, so scrolling back through a long session keeps walking towards its first
  * message. The page is asked for by the uuid of the window's first cursor row,
- * which the server resolves against the file as it is now; a uuid the file no
- * longer has is retried with the next cursor row, up to three times, and then
- * paging stops for this window (`hasEarlierTranscript` goes false). A no-op
- * once there is nothing earlier to reach. Callers that overlap on the same page
- * share one request; each landed page moves the window, so the next call is a
- * fresh request for the page before it.
+ * which the server resolves against the file as it is now, or by the window's
+ * record index when no uuid can name it. Paging stops for this window
+ * (`hasEarlierTranscript` goes false) only when the file holds no page ending
+ * at that index. A no-op once there is nothing earlier to reach. Callers that
+ * overlap on the same page share one request; each landed page moves the
+ * window, so the next call is a fresh request for the page before it.
  */
 export async function fetchEarlierTranscript(
 	queryClient: QueryClient,
@@ -1069,21 +1053,25 @@ export async function fetchEarlierTranscript(
 	};
 
 	const cursor = earlierAnchor(queryClient, sessionId, cached.records);
-	if (cursor === undefined) return markLost();
 
 	const inFlight = inFlightEarlierPages(queryClient);
-	const key = `${sessionId}:${cursor}`;
+	const key = `${sessionId}:${cursor ?? `#${cached.startIndex}`}`;
 	const existing = inFlight.get(key);
 	if (existing) return existing;
 
-	const request = fetchPageBefore(sessionId, cached.records, cursor)
-		.then(({page, anchor, retries}): EarlierTranscriptOutcome | "moved" | "page-newer" =>
+	const request = fetchPageBefore(sessionId, cursor, cached.startIndex)
+		.then(({page, anchor}): EarlierTranscriptOutcome | "moved" | "page-newer" =>
 		{
-			if (page === undefined) return markLost();
 			const current = queryClient.getQueryData<TranscriptData>(queryKey);
-			const anchorAt = current?.records.findIndex((record) => uuidOf(record) === anchor) ?? -1;
-			if (!current || current.chainVersion !== cached.chainVersion || anchorAt === -1) return "moved";
+			if (!current || current.chainVersion !== cached.chainVersion) return "moved";
+			if (anchor === undefined && current.startIndex !== cached.startIndex) return "moved";
+			const anchorAt =
+				anchor === undefined ? 0 : current.records.findIndex((record) => uuidOf(record) === anchor);
+			if (anchorAt === -1) return "moved";
 			if (page.chainVersion !== cached.chainVersion) return "page-newer";
+			// The file is shorter than the window's index, or the line before it doesn't parse.
+			if (anchor === undefined && (page.records.length === 0 || transcriptEndIndex(page) !== cached.startIndex))
+				return markLost();
 			// The page ends just before the anchor's line as the file is now, so the
 			// window is re-keyed from there: rows the cache held ahead of the anchor
 			// are either on the page again or gone from the file.
@@ -1096,9 +1084,8 @@ export async function fetchEarlierTranscript(
 					page.records.length === 0 ? page.precedingMessageCount : current.precedingMessageCount,
 			};
 			queryClient.setQueryData<TranscriptData>(queryKey, mergeTranscriptData(rebased, page));
-			landedAnchors(queryClient).set(sessionId, anchor);
-			if (page.records.length === 0) return "nothing_above";
-			return retries > 0 ? "cursor_recovered" : "merged";
+			if (cursor !== undefined) landedAnchors(queryClient).set(sessionId, cursor);
+			return page.records.length === 0 ? "nothing_above" : "merged";
 		})
 		.finally(() =>
 		{

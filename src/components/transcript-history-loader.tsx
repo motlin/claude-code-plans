@@ -71,7 +71,7 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 		{
 			const outcome = await fetchEarlierTranscript(queryClient, sessionId);
 			setError("");
-			if (outcome === "merged" || outcome === "nothing_above" || outcome === "cursor_recovered")
+			if (outcome === "merged" || outcome === "nothing_above")
 			{
 				setLandedPages((count) => count + 1);
 			}

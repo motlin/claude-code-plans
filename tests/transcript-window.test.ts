@@ -2,6 +2,7 @@ import {describe, expect, it, vi, afterEach} from "vite-plus/test";
 import {QueryClient} from "@tanstack/react-query";
 import
 {
+	fetchAllEarlierTranscript,
 	fetchEarlierTranscript,
 	hasEarlierTranscript,
 	mergeTranscriptData,
@@ -559,6 +560,20 @@ describe("fetchEarlierTranscript lost cursors", () =>
 		found: false,
 	};
 
+	/** A file cut down to its first 4 records: it has none of the window's uuids, and any index page ends at record 4. */
+	function mockShrunkFile()
+	{
+		return vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input) =>
+				Promise.resolve(
+					new URL(String(input)).searchParams.has("beforeUuid")
+						? jsonResponse(NOT_FOUND, 404)
+						: jsonResponse(window_(0, 4)),
+				),
+			);
+	}
+
 	it("pages before the window's first cursor row by uuid", async () =>
 	{
 		const queryClient = new QueryClient();
@@ -582,7 +597,7 @@ describe("fetchEarlierTranscript lost cursors", () =>
 		);
 	});
 
-	it("retries with the next held cursor row after a lost one and keeps the page", async () =>
+	it("asks by record index when the file no longer has the cursor uuid", async () =>
 	{
 		const queryClient = new QueryClient();
 		const queryKey = sessionQueryKeys.transcript("sess-1");
@@ -594,7 +609,6 @@ describe("fetchEarlierTranscript lost cursors", () =>
 
 		const outcome = await fetchEarlierTranscript(queryClient, "sess-1");
 
-		// u-10 is gone from the file: the page lands ahead of u-11, and u-10 goes with it.
 		expect(
 			{
 				outcome,
@@ -603,30 +617,19 @@ describe("fetchEarlierTranscript lost cursors", () =>
 			},
 		).toStrictEqual(
 			{
-				outcome: "cursor_recovered",
-				paths: [
-					"/api/sessions/sess-1/transcript?beforeUuid=u-10",
-					"/api/sessions/sess-1/transcript?beforeUuid=u-11",
-				],
-				window: window_(
-					8,
-					4,
-					{
-						records: [record(8), record(9), record(11), record(12)],
-					},
-				),
+				outcome: "merged",
+				paths: ["/api/sessions/sess-1/transcript?beforeUuid=u-10", "/api/sessions/sess-1/transcript?before=10"],
+				window: window_(8, 5),
 			},
 		);
 	});
 
-	it("gives up after three retries, leaving the window as it was", async () =>
+	it("loses the cursor when the file no longer reaches the window, leaving the window as it was", async () =>
 	{
 		const queryClient = new QueryClient();
 		const queryKey = sessionQueryKeys.transcript("sess-1");
 		queryClient.setQueryData(queryKey, window_(10, 5));
-		const fetchSpy = vi
-			.spyOn(globalThis, "fetch")
-			.mockImplementation(async () => Promise.resolve(jsonResponse(NOT_FOUND, 404)));
+		const fetchSpy = mockShrunkFile();
 
 		const outcome = await fetchEarlierTranscript(queryClient, "sess-1");
 		const again = await fetchEarlierTranscript(queryClient, "sess-1");
@@ -643,12 +646,7 @@ describe("fetchEarlierTranscript lost cursors", () =>
 			{
 				outcome: "cursor_lost",
 				again: undefined,
-				paths: [
-					"/api/sessions/sess-1/transcript?beforeUuid=u-10",
-					"/api/sessions/sess-1/transcript?beforeUuid=u-11",
-					"/api/sessions/sess-1/transcript?beforeUuid=u-12",
-					"/api/sessions/sess-1/transcript?beforeUuid=u-13",
-				],
+				paths: ["/api/sessions/sess-1/transcript?beforeUuid=u-10", "/api/sessions/sess-1/transcript?before=10"],
 				window: window_(10, 5),
 				hasEarlier: false,
 			},
@@ -659,7 +657,7 @@ describe("fetchEarlierTranscript lost cursors", () =>
 	{
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(sessionQueryKeys.transcript("sess-1"), window_(10, 1));
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => Promise.resolve(jsonResponse(NOT_FOUND, 404)));
+		mockShrunkFile();
 
 		await fetchEarlierTranscript(queryClient, "sess-1");
 
@@ -855,6 +853,62 @@ describe("fetchEarlierTranscript lost cursors", () =>
 						records: [record(6), ...noCursorPage.records, record(10), record(11)],
 					},
 				),
+			},
+		);
+	});
+
+	it("pages by record index to the start of the file through pages that hold no uuid", async () =>
+	{
+		// Each line over the byte budget is a page of its own, and metadata lines
+		// carry no uuid, so nothing in the window can name the next page.
+		const queryClient = new QueryClient();
+		const queryKey = sessionQueryKeys.transcript("sess-1");
+		const file = Array.from(
+			{
+				length: 6,
+			},
+			(_, index) =>
+				index === 0 || index === 5
+					? record(index)
+					:
+						{
+							type: "last-prompt",
+							lastPrompt: `p${index}`,
+						},
+		);
+		const slice = (start: number, end: number) =>
+			window_(
+				start,
+				0,
+				{
+					records: file.slice(start, end),
+				},
+			);
+		queryClient.setQueryData(queryKey, slice(5, 6));
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+		{
+			const before = new URL(String(input)).searchParams.get("before");
+			const end = before === null ? beforeIndex(input) : Number(before);
+			return Promise.resolve(jsonResponse(slice(end - 1, end)));
+		});
+
+		await fetchAllEarlierTranscript(queryClient, "sess-1");
+
+		expect(
+			{
+				paths: requestedPaths(fetchSpy),
+				window: queryClient.getQueryData<TranscriptData>(queryKey),
+			},
+		).toStrictEqual(
+			{
+				paths: [
+					"/api/sessions/sess-1/transcript?beforeUuid=u-5",
+					"/api/sessions/sess-1/transcript?before=4",
+					"/api/sessions/sess-1/transcript?before=3",
+					"/api/sessions/sess-1/transcript?before=2",
+					"/api/sessions/sess-1/transcript?before=1",
+				],
+				window: slice(0, 6),
 			},
 		);
 	});

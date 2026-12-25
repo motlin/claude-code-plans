@@ -568,22 +568,31 @@ describe("TranscriptHistoryLoader", () =>
 
 	it("goes away without an error once the window's cursor is lost, and comes back for a new chain", async () =>
 	{
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+		// The file was cut down to nothing: it has neither the window's uuid nor its record index.
+		const emptied: TranscriptData =
+		{
+			records: [],
+			byteOffset: 0,
+			startIndex: 0,
+			precedingMessageCount: 0,
+			hiddenUuids: [],
+			cuts: [],
+			chainVersion: TAIL.chainVersion,
+			chapters: [],
+			goalRows: [],
+		};
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
 			Promise.resolve(
-				new Response(
-					JSON.stringify(
-						{
-							found: false,
-						},
-					),
-					{
-						status: 404,
-						headers:
-						{
-							"Content-Type": "application/json",
-						},
-					},
-				),
+				new URL(String(input), "http://localhost").searchParams.has("beforeUuid")
+					? Response.json(
+							{
+								found: false,
+							},
+							{
+								status: 404,
+							},
+						)
+					: Response.json(emptied),
 			),
 		);
 		const {rerenderWithWindow} = renderLoader(
@@ -616,7 +625,7 @@ describe("TranscriptHistoryLoader", () =>
 			},
 		).toStrictEqual(
 			{
-				// u-2 and u-3 are the only cursor rows held: one request, one retry, then upstream stops quietly.
+				// One request by uuid, one by record index, then upstream stops quietly.
 				lost:
 				{
 					fetches: 2,
