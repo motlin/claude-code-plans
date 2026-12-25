@@ -31,6 +31,7 @@ import {CdsButton} from "./ui/button";
 import {DialogPopup} from "./ui/dialog-popup";
 import {Icon} from "./ui/icon";
 import {flyImageViewer} from "../lib/image-viewer-flight";
+import {watchSlideSwipe} from "../lib/slide-swipe";
 import {nativeTitle} from "../lib/visible-text";
 import {ImageContextMenu} from "./image-context-menu";
 import type {AttachedImage} from "./user-attachments";
@@ -39,6 +40,8 @@ import type {AttachedImage} from "./user-attachments";
 const RENDERED_NEIGHBOURS = 2;
 
 const SLIDE = "image-viewer-slide absolute inset-0 m-auto flex flex-col items-center justify-center";
+/** Only a swipe moves the slides with a transition; every other way of changing image is instant. */
+const SWIPED_SLIDE = `${SLIDE} motion-safe:transition motion-safe:duration-sheet`;
 
 /** A press on the zoomed picture: where it and the image started, and whether it has moved far enough to be a pan. */
 interface Pan
@@ -120,10 +123,11 @@ function wheelUnit(event: WheelEvent, popup: HTMLElement): number
 	return event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : popup.clientHeight;
 }
 
-function slideClass(active: boolean, zoomed: boolean): string
+function slideClass(active: boolean, zoomed: boolean, swiped: boolean): string
 {
-	if (active) return `${SLIDE} ${zoomed ? "[&_img]:cursor-zoom-out" : "[&_img]:cursor-zoom-in"}`;
-	return `${SLIDE} ${zoomed ? "invisible" : "cursor-interactive opacity-40 hover:opacity-70"}`;
+	const slide = swiped ? SWIPED_SLIDE : SLIDE;
+	if (active) return `${slide} ${zoomed ? "[&_img]:cursor-zoom-out" : "[&_img]:cursor-zoom-in"}`;
+	return `${slide} ${zoomed ? "invisible" : "cursor-interactive opacity-40 hover:opacity-70"}`;
 }
 
 /** The size variables' modifiers (`.image-viewer*` in globals.css): several images, a footer, captions beside a pager. */
@@ -327,6 +331,8 @@ export function ImageViewer({
 		setZoom(UNZOOMED);
 	}
 	const zoomed = zoom.scale > 1;
+	/** Whether a swipe made the last change of image. */
+	const [swiped, setSwiped] = useState(false);
 	const flightEnds = useEffectEvent(() => (
 	{
 		picture: activeImgRef.current,
@@ -474,11 +480,27 @@ export function ImageViewer({
 	const caption = captions?.[index];
 	const several = images.length > 1;
 	/** Unzooms even when already on that image: Home on the first, End on the last. */
-	const goTo = (target: number) =>
+	const goTo = (target: number, bySwipe = false) =>
 	{
+		setSwiped(bySwipe);
 		setZoom(UNZOOMED);
 		onIndexChange(Math.min(Math.max(target, 0), images.length - 1));
 	};
+	const onSwipe = useEffectEvent((direction: "left" | "right") =>
+	{
+		goTo(index + (direction === "left" ? 1 : -1), true);
+	});
+	useEffect(() =>
+	{
+		const strip = stripRef.current;
+		// The image menu portals beside the popup, into the dialog's portal.
+		const portal = popup?.parentElement;
+		if (strip === null || portal === null || portal === undefined || !several || zoomed) return undefined;
+		return watchSlideSwipe(strip, portal, (direction) =>
+		{
+			onSwipe(direction);
+		});
+	}, [popup, several, zoomed]);
 	const onKeyDown = (event: KeyboardEvent) =>
 	{
 		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -556,9 +578,9 @@ export function ImageViewer({
 									{
 										if (active) return;
 										event.stopPropagation();
-										onIndexChange(slideIndex);
+										goTo(slideIndex);
 									}}
-									className={slideClass(active, zoomed)}
+									className={slideClass(active, zoomed, swiped)}
 									style={
 									{
 										translate: `calc(${slideIndex - index} * (100% + 2rem))`,
@@ -618,7 +640,7 @@ export function ImageViewer({
 											inert={index === 0}
 											onPress={() =>
 											{
-												onIndexChange(index - 1);
+												goTo(index - 1);
 											}}
 										/>
 										<span
@@ -633,7 +655,7 @@ export function ImageViewer({
 											inert={index === images.length - 1}
 											onPress={() =>
 											{
-												onIndexChange(index + 1);
+												goTo(index + 1);
 											}}
 										/>
 									</div>

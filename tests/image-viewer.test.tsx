@@ -1053,6 +1053,93 @@ describe("ImageViewer", () =>
 		);
 	});
 
+	it("swipes between several unzoomed images on touch, animating only the slides a swipe moves", () =>
+	{
+		layOut();
+		const {viewer} = open(0);
+		const swipeLeft = () =>
+		{
+			const strip = viewer.querySelector("[data-viewer-strip]")!;
+			const touch = (clientX: number) => (
+			{
+				pointerId: 1,
+				pointerType: "touch",
+				isPrimary: true,
+				clientX,
+				clientY: 300,
+			});
+			fireEvent.pointerDown(strip, touch(500));
+			fireEvent.pointerMove(strip, touch(440));
+			fireEvent.pointerUp(strip, touch(440));
+		};
+		const state = () => (
+		{
+			count: count(viewer),
+			touchAction: viewer.style.touchAction,
+			slides: slides(viewer).map((slide) => slide.getAttribute("class")),
+		});
+		const click = () =>
+			fireEvent.click(
+				slides(viewer)[0]!.querySelector("img")!,
+				{
+					detail: 1,
+				},
+			);
+		click();
+		swipeLeft();
+		const whileZoomed = state();
+		click();
+		fireEvent.contextMenu(zoomTarget());
+		swipeLeft();
+		const underMenu = count(viewer);
+		fireEvent.keyDown(
+			screen.getByRole("menu"),
+			{
+				key: "Escape",
+			},
+		);
+		swipeLeft();
+		const swiped = state();
+		fireEvent.keyDown(
+			viewer,
+			{
+				key: "ArrowRight",
+			},
+		);
+		const animated = (className: string) =>
+			className.replace(SLIDE, `${SLIDE} motion-safe:transition motion-safe:duration-sheet`);
+		expect(
+			{
+				whileZoomed,
+				underMenu,
+				swiped,
+				afterKey: state(),
+			},
+		).toStrictEqual(
+			{
+				whileZoomed:
+				{
+					count: "1 of 3",
+					touchAction: "",
+					slides: [ZOOMED_SLIDE, HIDDEN_SLIDE, HIDDEN_SLIDE],
+				},
+				underMenu: "1 of 3",
+				swiped:
+				{
+					count: "2 of 3",
+					touchAction: "pan-y pinch-zoom",
+					slides: [NEIGHBOUR_SLIDE, ACTIVE_SLIDE, NEIGHBOUR_SLIDE].map(animated),
+				},
+				afterKey:
+				{
+					count: "3 of 3",
+					touchAction: "pan-y pinch-zoom",
+					slides: [NEIGHBOUR_SLIDE, NEIGHBOUR_SLIDE, ACTIVE_SLIDE],
+				},
+			},
+		);
+	});
+
 	it("selects a neighbour when it is clicked, without closing", () =>
 	{
 		const {viewer, onClose} = open(0);
@@ -1268,7 +1355,7 @@ describe("ImageViewer", () =>
 		);
 	});
 
-	it("draws no footer, pager or bottom gradient for a single uncaptioned image", () =>
+	it("draws no footer, pager or bottom gradient, and takes no swipes, for a single uncaptioned image", () =>
 	{
 		const {viewer} = open(0, IMAGES.slice(0, 1));
 		expect(
@@ -1276,10 +1363,12 @@ describe("ImageViewer", () =>
 				children: [...viewer.children].map((child) => child.tagName),
 				bands: bands(viewer),
 				popup: viewer.getAttribute("class"),
+				touchAction: viewer.style.touchAction,
 			},
 		).toStrictEqual(
 			{
 				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer",
+				touchAction: "",
 				children: ["H2", "DIV", "DIV"],
 				bands: [HEADER_BAND],
 			},
