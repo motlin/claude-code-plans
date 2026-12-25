@@ -43,8 +43,15 @@ export function useLiveHerdrPrompt(
 		}),
 		[stored],
 	);
-	/** Backoff retries since the prompt was first held; the next retry waits twice as long as the last. */
-	const [heldRetries, setHeldRetries] = useState(0);
+	const lastPaneRef = useRef(
+		{
+			hasLivePane,
+			livePaneKey,
+		},
+	);
+	/** Pane changes seen so far, and how many had been seen at the latest send. */
+	const paneChangesRef = useRef(0);
+	const sentPaneChangesRef = useRef(0);
 	/** The panes a held prompt was sent with, which every re-send of it carries. */
 	const heldContextRef = useRef<PromptContext>({});
 	const pendingRecordCountRef = useRef<number | null>(null);
@@ -56,7 +63,6 @@ export function useLiveHerdrPrompt(
 	useEffect(() =>
 	{
 		pendingRecordCountRef.current = null;
-		setHeldRetries(0);
 		// Upstream's local draft seed: a draft still equal to its failedSend re-records the rejection with the fallback copy.
 		const failedSend = readFailedSend(sessionId);
 		setState(
@@ -106,6 +112,7 @@ export function useLiveHerdrPrompt(
 		): Promise<DeliveryResult> =>
 		{
 			pendingRecordCountRef.current = transcriptRecordCount;
+			sentPaneChangesRef.current = paneChangesRef.current;
 			setState(
 				{
 					phase: "sending",
@@ -116,7 +123,6 @@ export function useLiveHerdrPrompt(
 			try
 			{
 				await postPrompt(sessionId, prompt, options);
-				setHeldRetries(0);
 				setState((current) =>
 					current.phase === "sending" && current.prompt === prompt
 						?
@@ -131,7 +137,6 @@ export function useLiveHerdrPrompt(
 			catch (error)
 			{
 				pendingRecordCountRef.current = null;
-				if (!isNoLivePane(error)) setHeldRetries(0);
 				if (isAgentNotReady(error))
 				{
 					setState(EMPTY_LIVE_HERDR_PROMPT_STATE);
@@ -207,41 +212,34 @@ export function useLiveHerdrPrompt(
 
 	const sendRef = useRef(send);
 	sendRef.current = send;
-	const hadLivePaneRef = useRef(hasLivePane);
-	const lastLivePaneKeyRef = useRef(livePaneKey);
+	/**
+	 * Only a pane change re-sends a held prompt: the server answers no-live-pane once its pane table has
+	 * dropped the pane, so the pane coming back is a change. Comparing with the count at Send also catches a
+	 * change that landed before the refusal did. A session whose pane list reads the same before and after
+	 * (the pane left and returned between two reads) gives no change; that prompt stays in its held row,
+	 * where Withdraw takes it back.
+	 */
 	useEffect(() =>
 	{
-		const gained = hasLivePane && !hadLivePaneRef.current;
-		const paneChanged = livePaneKey !== lastLivePaneKeyRef.current;
-		hadLivePaneRef.current = hasLivePane;
-		lastLivePaneKeyRef.current = livePaneKey;
-		if (hasLivePane && (gained || paneChanged) && stored.phase === "held")
+		const last = lastPaneRef.current;
+		if (last.hasLivePane !== hasLivePane || last.livePaneKey !== livePaneKey)
+		{
+			lastPaneRef.current =
+			{
+				hasLivePane,
+				livePaneKey,
+			};
+			paneChangesRef.current += 1;
+		}
+		if (stored.phase === "held" && hasLivePane && paneChangesRef.current !== sentPaneChangesRef.current)
 			void sendRef.current(stored.prompt, heldContextRef.current);
 	}, [hasLivePane, livePaneKey, stored.phase, stored.prompt]);
-
-	// herdr can say pane-not-found while the pane table still lists one, so a held prompt also retries on a backoff.
-	useEffect(() =>
-	{
-		if (stored.phase !== "held" || !hasLivePane) return undefined;
-		const delay = Math.min(HELD_RETRY_BASE_MS * 2 ** heldRetries, HELD_RETRY_MAX_MS);
-		const prompt = stored.prompt;
-		const timer = setTimeout(() =>
-		{
-			setHeldRetries((count) => count + 1);
-			void sendRef.current(prompt, heldContextRef.current);
-		}, delay);
-		return () =>
-		{
-			clearTimeout(timer);
-		};
-	}, [hasLivePane, heldRetries, stored.phase, stored.prompt]);
 
 	/** Upstream `onRecallHeld`: the held row goes and its text returns to the composer above the draft. */
 	const withdraw = useCallback(() =>
 	{
 		// A composer that refuses it (a command in bash mode) leaves the held row in place.
 		if (stored.phase !== "held" || !takeBackSend(sessionId, stored.prompt)) return;
-		setHeldRetries(0);
 		setState(EMPTY_LIVE_HERDR_PROMPT_STATE);
 	}, [sessionId, stored.phase, stored.prompt]);
 
@@ -336,10 +334,6 @@ function promptText(
 		.flatMap((block) => (block.type === "text" && typeof block.text === "string" ? [block.text] : []))
 		.join("\n");
 }
-
-/** First retry of a held prompt whose pane looks live; each further retry doubles, up to the cap. */
-const HELD_RETRY_BASE_MS = 2000;
-const HELD_RETRY_MAX_MS = 30_000;
 
 /** Upstream `MjKIej4fmp`, for a rejection with no error text. */
 const SEND_FAILED_MESSAGE = "Send failed";

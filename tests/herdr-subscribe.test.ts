@@ -5,8 +5,10 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createInterface, type Interface as ReadlineInterface} from "node:readline";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import type {ActiveSessionEntry} from "../src/lib/active-session-store";
 import {HERDR_EVENTS} from "../src/lib/hook-events";
 import {createHerdrPaneTable, type HerdrPaneState} from "../src/lib/herdr/pane-table";
+import {linkHerdrPanes} from "../src/lib/herdr/panes";
 import type {PaneRevision} from "../src/lib/herdr/pane-differ";
 import {__testing} from "../src/lib/herdr/subscribe";
 
@@ -98,6 +100,25 @@ function paneState(panes: PaneRevision[]): HerdrPaneState
 type BridgeDependencies = Parameters<typeof __testing.createBridge>[0];
 type Tracker = BridgeDependencies["viewedStateTracker"];
 
+/** Hook entries linking one session to each of the two panes `linkHerdrPanes` is given. */
+const ENTRIES = ["w1:p1", "w1:p2"].map((herdrPane): ActiveSessionEntry => (
+{
+	sessionId: `session-${herdrPane}`,
+	state: "idle",
+	cwd: "/tmp/test/project",
+	model: "claude-test-model",
+	startedAt: 0,
+	lastActivity: 0,
+	claudeEnv: {},
+	tmuxPane: "",
+	tmuxServerSocket: "",
+	herdrPane,
+	herdrWorkspace: "w1",
+	herdrSocketPath: "",
+	lastSubagentActivityAt: null,
+	backgroundTasks: [],
+}));
+
 async function flushPromises(): Promise<void>
 {
 	for (let index = 0; index < 20; index += 1) await Promise.resolve();
@@ -138,7 +159,7 @@ describe("herdr event bridge", () =>
 			return probeAttempts <= expectedBackoffs.length ? unavailable() : available();
 		});
 
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe,
 				connect: () =>
@@ -224,7 +245,7 @@ describe("herdr event bridge", () =>
 			clearTimeout(timer);
 		});
 
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe,
 				connect: () => new FakeSocket() as unknown as Socket,
@@ -282,7 +303,7 @@ describe("herdr event bridge", () =>
 		const broadcasts: Broadcast[] = [];
 		const getPanes = vi.fn<BridgeDependencies["getPanes"]>(async () => Promise.resolve([]));
 		const tracker = viewedStateTracker();
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -514,7 +535,7 @@ describe("herdr event bridge", () =>
 		const sockets: FakeSocket[] = [];
 		const lineReaders: FakeLineReader[] = [];
 		const scheduledDelays: number[] = [];
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -592,7 +613,7 @@ describe("herdr event bridge", () =>
 		const sockets: FakeSocket[] = [];
 		const scheduledDelays: number[] = [];
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -679,7 +700,7 @@ describe("herdr event bridge", () =>
 		const sockets: FakeSocket[] = [];
 		const lineReaders: FakeLineReader[] = [];
 		const getPanes = vi.fn<BridgeDependencies["getPanes"]>(async () => Promise.resolve([]));
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -768,7 +789,7 @@ describe("herdr event bridge", () =>
 				},
 			},
 		};
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -863,12 +884,189 @@ describe("herdr event bridge", () =>
 		stop();
 	});
 
+	it("drops a listed pane herdr calls not found, broadcasting once, and announces it again when herdr lists it again", async () =>
+	{
+		const sockets: FakeSocket[] = [];
+		const lineReaders: FakeLineReader[] = [];
+		const broadcasts: Broadcast[] = [];
+		const paneTable = createHerdrPaneTable();
+		const kept = wirePane("w1:p1", 1);
+		const flaky = wirePane("w1:p2", 3);
+		let listed: HerdrPaneState["panes"] | null = [kept, flaky];
+		const getSnapshot = vi.fn<BridgeDependencies["getSnapshot"]>(async () =>
+			Promise.resolve(
+				listed === null
+					? null
+					:
+						{
+							workspaces: [],
+							panes: listed,
+						},
+			),
+		);
+		const bridge = __testing.createBridge(
+			{
+				probe: available,
+				connect: () =>
+				{
+					const socket = new FakeSocket();
+					sockets.push(socket);
+					return socket as unknown as Socket;
+				},
+				createLineReader: () =>
+				{
+					const lineReader = new FakeLineReader();
+					lineReaders.push(lineReader);
+					return lineReader as unknown as ReadlineInterface;
+				},
+				getSnapshot,
+				getPanes: async () => Promise.resolve(linkHerdrPanes(paneTable.current()!, ENTRIES, () => new Set())),
+				paneTable,
+				broadcast: (type, data) =>
+					broadcasts.push(
+						{
+							type,
+							data,
+						},
+					),
+				schedule: setTimeout,
+				cancel: clearTimeout,
+				viewedStateTracker: viewedStateTracker(),
+				setReconnecting: () =>
+				{
+				},
+			},
+		);
+		const replayedCreate =
+		{
+			event: "pane_created",
+			data:
+			{
+				pane: flaky,
+			},
+		};
+		/** The pane ids of each broadcast since the last call. */
+		const announced = () =>
+			broadcasts.splice(0).map(({type, data}) => (
+			{
+				type,
+				panes: (
+					data["panes"] as
+					{
+						paneId: string;
+					}[]
+				).map(({paneId}) => paneId),
+			}));
+		const tablePanes = () => paneTable.current()?.panes ?? null;
+		await flushPromises();
+		sockets[0]!.emit("connect");
+		await flushPromises();
+		const initial = announced();
+
+		const stillListed =
+		{
+			gone: await bridge.isPaneGone("w1:p2"),
+			announced: announced(),
+		};
+		listed = [kept];
+		const dropped =
+		{
+			gone: [await bridge.isPaneGone("w1:p2"), await bridge.isPaneGone("w1:p2")],
+			announced: announced(),
+			table: tablePanes(),
+		};
+		// A replayed create of a pane herdr still does not list brings nothing back.
+		lineReaders[0]!.send(replayedCreate);
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		const replayed =
+		{
+			announced: announced(),
+			table: tablePanes(),
+		};
+		listed = [kept, flaky];
+		lineReaders[0]!.send(replayedCreate);
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		const returned =
+		{
+			announced: announced(),
+			table: tablePanes(),
+		};
+		// Once back, the pane's replays are quiet again.
+		const snapshotCalls = getSnapshot.mock.calls.length;
+		lineReaders[0]!.send(replayedCreate);
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		const replaySnapshotCalls = getSnapshot.mock.calls.length - snapshotCalls;
+		// Without a snapshot nothing is confirmed gone, and a lost herdr is not asked.
+		sockets[0]!.emit("error", new Error("herdr went away"));
+		listed = null;
+		const whileLost = await bridge.isPaneGone("w1:p2");
+		bridge.stop();
+
+		expect(
+			{
+				initial,
+				stillListed,
+				dropped,
+				replayed,
+				returned,
+				replaySnapshotCalls,
+				whileLost,
+				lostSnapshotCalls: getSnapshot.mock.calls.length - snapshotCalls,
+				socketCount: sockets.length,
+			},
+		).toStrictEqual(
+			{
+				initial: [
+					{
+						type: HERDR_EVENTS.PANES_SNAPSHOT,
+						panes: ["w1:p1", "w1:p2"],
+					},
+				],
+				stillListed:
+				{
+					gone: false,
+					announced: [],
+				},
+				dropped:
+				{
+					gone: [true, true],
+					announced: [
+						{
+							type: HERDR_EVENTS.PANES_SNAPSHOT,
+							panes: ["w1:p1"],
+						},
+					],
+					table: [kept],
+				},
+				replayed:
+				{
+					announced: [],
+					table: [kept],
+				},
+				returned:
+				{
+					announced: [
+						{
+							type: HERDR_EVENTS.PANES_SNAPSHOT,
+							panes: ["w1:p1", "w1:p2"],
+						},
+					],
+					table: [kept, flaky],
+				},
+				replaySnapshotCalls: 0,
+				whileLost: false,
+				lostSnapshotCalls: 0,
+				socketCount: 1,
+			},
+		);
+	});
+
 	it("deduplicates pane_updated by revision", async () =>
 	{
 		const sockets: FakeSocket[] = [];
 		const lineReaders: FakeLineReader[] = [];
 		const broadcasts: Broadcast[] = [];
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -986,7 +1184,7 @@ describe("herdr event bridge", () =>
 			agent_status: "unknown",
 		});
 		const snapshots = [tab("shell"), tab("build"), tab("build")];
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -1127,7 +1325,7 @@ describe("herdr event bridge", () =>
 		};
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 		const getPanes = vi.fn<BridgeDependencies["getPanes"]>(async () => Promise.resolve([]));
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -1227,7 +1425,7 @@ describe("herdr event bridge", () =>
 		const getSnapshot = vi.fn<BridgeDependencies["getSnapshot"]>(async () =>
 			Promise.resolve(snapshots.shift() ?? null),
 		);
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -1355,7 +1553,7 @@ describe("herdr event bridge", () =>
 			workspace_id: "wM@later",
 			tab_id: "wM:t1@later",
 		};
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				session: "later",
 				probe: available,
@@ -1443,7 +1641,7 @@ describe("herdr event bridge", () =>
 		const scheduledDelays: number[] = [];
 		const reconnecting: boolean[] = [];
 		let snapshotCalls = 0;
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -1542,7 +1740,7 @@ describe("herdr event bridge", () =>
 		const sockets: FakeSocket[] = [];
 		const lineReaders: FakeLineReader[] = [];
 		const reconnecting: boolean[] = [];
-		const stop = __testing.createBridge(
+		const {stop} = __testing.createBridge(
 			{
 				probe: available,
 				connect: () =>
@@ -1812,7 +2010,7 @@ describe("herdr event bridge over a real socket", () =>
 		const reconnecting: boolean[] = [];
 		const subscribed = new Promise<void>((resolve) =>
 		{
-			const stop = __testing.createBridge(
+			const {stop} = __testing.createBridge(
 				{
 					probe: async () =>
 						Promise.resolve(

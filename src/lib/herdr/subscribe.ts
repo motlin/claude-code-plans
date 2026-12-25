@@ -20,6 +20,7 @@ import {herdrReconnectState} from "./reconnect-state";
 import {herdrRequest} from "./client";
 import {splitHerdrId} from "./herdr-id";
 import {createHerdrPaneDiffer, extractPaneRevision} from "./pane-differ";
+import {registerPaneGoneCheck, type PaneGoneCheck} from "./pane-gone";
 import {herdrPaneTables, type HerdrPaneState, type HerdrPaneTable} from "./pane-table";
 import {getHerdrPanes, type HerdrPaneLink} from "./panes";
 import {HerdrSessionSnapshotResultSchema} from "./schema";
@@ -254,7 +255,14 @@ function isSubscriptionStarted(message: Record<string, unknown>): boolean
 	return isRecord(result) && result["type"] === "subscription_started";
 }
 
-function createBridge(dependencies: BridgeDependencies): () => void
+interface HerdrBridge
+{
+	stop: () => void;
+	/** Settle herdr's not-found answer for a pane the table may still list. */
+	isPaneGone: PaneGoneCheck;
+}
+
+function createBridge(dependencies: BridgeDependencies): HerdrBridge
 {
 	let stopped = false;
 	// stop() can run while an await is pending; reading through a call keeps flow narrowing from pinning the flag.
@@ -278,6 +286,9 @@ function createBridge(dependencies: BridgeDependencies): () => void
 	// the bridge must remember what it has already announced across reconnects
 	// or each replay triggers a reconnect that triggers the next replay.
 	const paneDiffer = createHerdrPaneDiffer();
+	// Panes herdr called not found and its snapshot omits. The differ still knows them, so it takes their
+	// return for a replay; for these a replay asks the snapshot, which alone decides whether they are back.
+	const gonePanes = new Set<string>();
 	const {paneTable} = dependencies;
 	const session = dependencies.session ?? null;
 	// The tabs last seen in a snapshot; the first snapshot records them without announcing.
@@ -320,6 +331,7 @@ function createBridge(dependencies: BridgeDependencies): () => void
 		else
 		{
 			paneTable.seed(snapshot);
+			for (const pane of snapshot.panes) gonePanes.delete(pane.pane_id);
 			announceTabChanges(snapshot);
 		}
 		return snapshot;
@@ -393,6 +405,18 @@ function createBridge(dependencies: BridgeDependencies): () => void
 			resyncTimer = null;
 			void runResync(true);
 		}, CHANGE_HINT_RESYNC_DELAY_MS);
+	};
+
+	const isPaneGone: PaneGoneCheck = async (paneId) =>
+	{
+		// While herdr is lost no push would keep a reseeded table current; the resubscribe reseeds it.
+		if (stopped || lostHerdr) return false;
+		const snapshot = await reseedPaneTable();
+		if (snapshot === null) return false;
+		const gone = !snapshot.panes.some((pane) => pane.pane_id === paneId);
+		if (gone) gonePanes.add(paneId);
+		await runResync(false);
+		return gone;
 	};
 
 	const connect = (paneIds: string[]): void =>
@@ -502,7 +526,11 @@ function createBridge(dependencies: BridgeDependencies): () => void
 						pushedEvent === "pane_created"
 							? paneDiffer.recordCreated(pane)
 							: paneDiffer.recordClosed(pane.paneId);
-					if (!changed) return;
+					if (!changed)
+					{
+						if (pushedEvent === "pane_created" && gonePanes.has(pane.paneId)) scheduleHintResync();
+						return;
+					}
 					paneTable.apply(pushedEvent, data);
 					dependencies.broadcast(sseEvent, data);
 					// Reconnect to rebuild the pane-scoped agent-status subscriptions.
@@ -520,7 +548,11 @@ function createBridge(dependencies: BridgeDependencies): () => void
 			if (pushedEvent === "pane_updated")
 			{
 				const pane = extractPaneRevision(data);
-				if (pane && !paneDiffer.recordUpdated(pane)) return;
+				if (pane && !paneDiffer.recordUpdated(pane))
+				{
+					if (gonePanes.has(pane.paneId)) scheduleHintResync();
+					return;
+				}
 			}
 
 			paneTable.apply(pushedEvent, data);
@@ -622,7 +654,7 @@ function createBridge(dependencies: BridgeDependencies): () => void
 
 	void probeAndOpenSubscription();
 
-	return () =>
+	const stop = (): void =>
 	{
 		if (stopped) return;
 		stopped = true;
@@ -643,6 +675,11 @@ function createBridge(dependencies: BridgeDependencies): () => void
 		resyncTimer = null;
 		lineReader = null;
 		socket = null;
+	};
+
+	return {
+		stop,
+		isPaneGone,
 	};
 }
 
@@ -733,10 +770,12 @@ const defaultManagerDependencies: BridgeManagerDependencies =
 	isLive: async (server) => (await probeHerdrSocket(server.socketPath)).available,
 	startBridge: (server) =>
 	{
-		const stopBridge = createBridge(bridgeDependenciesFor(server));
+		const bridge = createBridge(bridgeDependenciesFor(server));
+		const unregisterPaneGoneCheck = registerPaneGoneCheck(server.socketPath, bridge.isPaneGone);
 		return () =>
 		{
-			stopBridge();
+			unregisterPaneGoneCheck();
+			bridge.stop();
 			herdrPaneTables.remove(server.socketPath);
 		};
 	},

@@ -5,6 +5,7 @@ import {forgetPanesInView, rememberPanesInView} from "../panes-in-view-store";
 import {getPendingQuestion} from "../pending-question-store";
 import {rejectCrossSite} from "../same-origin-guard";
 import {herdrRequest, type HerdrResult} from "./client";
+import {isHerdrPaneGone, type PaneGoneCheck} from "./pane-gone";
 import {herdrPaneTable, type HerdrPaneReader} from "./pane-table";
 import {readHerdrPaneState, type HerdrRequester} from "./panes";
 import {qualifiedEntryHerdrPane} from "./servers";
@@ -49,6 +50,7 @@ export interface HerdrPromptDependencies
 	resolveTarget: (sessionId: string) => Promise<HerdrResult<HerdrPromptTarget>>;
 	request: HerdrRequester;
 	createRequestId: () => string;
+	isPaneGone: PaneGoneCheck;
 	midTurn: HerdrMidTurnDependencies;
 }
 
@@ -149,6 +151,18 @@ function herdrFailure(code: string, message: string): Response
 	);
 }
 
+/** herdr's answers for a pane that closed, or that no longer runs an agent. */
+const NOT_FOUND_CODES: ReadonlySet<string> = new Set(["agent_not_found", "pane_not_found"]);
+
+/**
+ * The code to answer for a failed write to `paneId`. `pane-not-found` makes the composer hold the prompt until
+ * its pane comes back, so it is answered only once the pane table has dropped the pane and its return is an event.
+ */
+async function writeFailureCode(paneId: string, code: string, isPaneGone: PaneGoneCheck): Promise<string>
+{
+	return NOT_FOUND_CODES.has(code) && (await isPaneGone(paneId)) ? "pane-not-found" : code;
+}
+
 const MID_TURN_ENTER_PAUSE_MS = 80;
 
 export const defaultHerdrPromptDependencies: HerdrPromptDependencies =
@@ -158,6 +172,7 @@ export const defaultHerdrPromptDependencies: HerdrPromptDependencies =
 	resolveTarget: async (sessionId) => resolveHerdrPromptTarget(sessionId),
 	request: herdrRequest,
 	createRequestId: () => `ccp:prompt:${crypto.randomUUID()}`,
+	isPaneGone: isHerdrPaneGone,
 	midTurn:
 	{
 		ready: (sessionId) => midTurnPromptReady(getActiveSessionEntry(sessionId), getPendingQuestion(sessionId)),
@@ -182,6 +197,7 @@ async function typeMidTurnPrompt(
 	sessionId: string,
 	prompt: string,
 	midTurn: HerdrMidTurnDependencies,
+	isPaneGone: PaneGoneCheck,
 ): Promise<HerdrResult<null>>
 {
 	const target = await midTurn.resolveTarget(sessionId);
@@ -200,7 +216,7 @@ async function typeMidTurnPrompt(
 			},
 		},
 	);
-	if (!typed.ok) return typed;
+	if (!typed.ok) return failure(await writeFailureCode(paneId, typed.code, isPaneGone), typed.message);
 	await midTurn.pause();
 	if (!midTurn.ready(sessionId)) return MID_TURN_NOT_READY;
 	const entered = await midTurn.request(
@@ -220,7 +236,7 @@ async function typeMidTurnPrompt(
 				ok: true,
 				value: null,
 			}
-		: entered;
+		: failure(await writeFailureCode(paneId, entered.code, isPaneGone), entered.message);
 }
 
 async function sendPrompt(
@@ -230,7 +246,7 @@ async function sendPrompt(
 {
 	if (midTurn === true && prompt.trim() !== "" && dependencies.midTurn.ready(sessionId))
 	{
-		const typed = await typeMidTurnPrompt(sessionId, prompt, dependencies.midTurn);
+		const typed = await typeMidTurnPrompt(sessionId, prompt, dependencies.midTurn, dependencies.isPaneGone);
 		return typed.ok
 			? Response.json(
 					{
@@ -254,7 +270,11 @@ async function sendPrompt(
 			},
 		},
 	);
-	if (!response.ok) return herdrFailure(response.code, response.message);
+	if (!response.ok)
+	{
+		const code = await writeFailureCode(target.value.paneId, response.code, dependencies.isPaneGone);
+		return herdrFailure(code, response.message);
+	}
 
 	return Response.json(
 		{

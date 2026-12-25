@@ -13,6 +13,7 @@ import
 	type HerdrMidTurnDependencies,
 	type HerdrPromptDependencies,
 } from "../src/lib/herdr/prompt";
+import {isHerdrPaneGone, registerPaneGoneCheck} from "../src/lib/herdr/pane-gone";
 import {createHerdrPaneTable, type HerdrPaneState} from "../src/lib/herdr/pane-table";
 import type {HerdrRequester} from "../src/lib/herdr/panes";
 import {panesInViewReminder} from "../src/lib/panes-in-view";
@@ -133,6 +134,7 @@ function dependencies(overrides: Partial<HerdrPromptDependencies> = {}): HerdrPr
 				},
 			),
 		createRequestId: () => "ccp:prompt:test-100",
+		isPaneGone: async () => Promise.reject(new Error("only a not-found answer asks whether the pane is gone")),
 		midTurn: midTurnDependencies(),
 		...overrides,
 	};
@@ -595,6 +597,119 @@ describe("herdr prompt write handler", () =>
 					code,
 				},
 				status,
+			},
+		);
+	});
+
+	it.each([
+		{
+			herdrCode: "agent_not_found",
+			midTurn: false,
+			gone: true,
+			code: "pane-not-found",
+			paneId: "w100:p100",
+		},
+		{
+			herdrCode: "pane_not_found",
+			midTurn: true,
+			gone: true,
+			code: "pane-not-found",
+			paneId: "w100:p200",
+		},
+		{
+			herdrCode: "agent_not_found",
+			midTurn: false,
+			gone: false,
+			code: "agent_not_found",
+			paneId: "w100:p100",
+		},
+	])(
+		"answers $code when herdr says $herdrCode and the pane being gone is $gone",
+		async ({herdrCode, midTurn, gone, code, paneId}) =>
+		{
+			const asked: string[] = [];
+			const refuse: HerdrRequester = async () =>
+				Promise.resolve(
+					{
+						ok: false,
+						code: herdrCode,
+						message: "Fabricated not-found reason",
+					},
+				);
+
+			const response = await handleHerdrPrompt(
+				request(
+					{
+						sessionId: "session-test-100",
+						prompt: "Alice's prompt",
+						midTurn,
+					},
+				),
+				dependencies(
+					{
+						request: refuse,
+						isPaneGone: async (goneId) =>
+						{
+							asked.push(goneId);
+							return Promise.resolve(gone);
+						},
+						midTurn: midTurnDependencies(
+							{
+								ready: () => true,
+								request: refuse,
+							},
+						),
+					},
+				),
+			);
+
+			expect(
+				{
+					response: await describeResponse(response),
+					asked,
+				},
+			).toStrictEqual(
+				{
+					response:
+					{
+						body:
+						{
+							error: "Fabricated not-found reason",
+							code,
+						},
+						status: 502,
+					},
+					asked: [paneId],
+				},
+			);
+		},
+	);
+
+	it("asks the bridge of the herdr server that owns the pane whether it is gone", async () =>
+	{
+		const asked: string[] = [];
+		const unregister = registerPaneGoneCheck("/tmp/test/herdr.sock", async (paneId) =>
+		{
+			asked.push(paneId);
+			return Promise.resolve(true);
+		});
+		const owned = await isHerdrPaneGone("w100:p100@/tmp/test/herdr.sock");
+		const otherServer = await isHerdrPaneGone("w100:p100@/tmp/test/other.sock");
+		unregister();
+
+		expect(
+			{
+				owned,
+				otherServer,
+				afterUnregister: await isHerdrPaneGone("w100:p100@/tmp/test/herdr.sock"),
+				asked,
+			},
+		).toStrictEqual(
+			{
+				owned: true,
+				otherServer: false,
+				afterUnregister: false,
+				asked: ["w100:p100@/tmp/test/herdr.sock"],
 			},
 		);
 	});

@@ -331,14 +331,28 @@ describe("useLiveHerdrPrompt held for the terminal", () =>
 
 describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 {
+	const HELD =
+	{
+		phase: "held",
+		isPending: true,
+		prompt: "Alice's prompt",
+		rejection: null,
+	};
+	const SENT =
+	{
+		...HELD,
+		phase: "sent",
+	};
+
 	function renderLiveHeld(postPrompt: PostPrompt)
 	{
 		return renderHook(
-			({livePaneKey}: {livePaneKey: string}) =>
-				useLiveHerdrPrompt("session-alice", 100, [], postPrompt, undefined, true, livePaneKey),
+			({hasLivePane, livePaneKey}: {hasLivePane: boolean; livePaneKey: string}) =>
+				useLiveHerdrPrompt("session-alice", 100, [], postPrompt, undefined, hasLivePane, livePaneKey),
 			{
 				initialProps:
 				{
+					hasLivePane: true,
 					livePaneKey: "pane-1@3",
 				},
 			},
@@ -362,6 +376,7 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 		{
 			rerender(
 				{
+					hasLivePane: true,
 					livePaneKey: "pane-1@4",
 				},
 			);
@@ -371,6 +386,7 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 		{
 			rerender(
 				{
+					hasLivePane: true,
 					livePaneKey: "pane-1@4",
 				},
 			);
@@ -406,7 +422,7 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 		);
 	});
 
-	it("retries on a doubling backoff while held, re-holding on the same 502 codes", async () =>
+	it("re-sends nothing however long it waits, then once when the pane goes and comes back", async () =>
 	{
 		vi.useFakeTimers();
 		try
@@ -414,65 +430,49 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 			const postPrompt = vi
 				.fn<PostPrompt>()
 				.mockRejectedValueOnce(new HerdrRequestError("no live pane", 502, "pane-not-found"))
-				.mockRejectedValueOnce(new HerdrRequestError("no live pane", 502, "session-not-found"))
 				.mockResolvedValue(undefined);
-			const {result} = renderLiveHeld(postPrompt);
+			const {result, rerender} = renderLiveHeld(postPrompt);
+			const showPane = async (hasLivePane: boolean, livePaneKey: string) =>
+				act(async () =>
+				{
+					rerender(
+						{
+							hasLivePane,
+							livePaneKey,
+						},
+					);
+					await vi.advanceTimersByTimeAsync(3_600_000);
+				});
 
 			await act(async () =>
 			{
 				await result.current.send("Alice's prompt");
+				await vi.advanceTimersByTimeAsync(3_600_000);
 			});
-			await act(async () =>
-			{
-				await vi.advanceTimersByTimeAsync(1999);
-			});
-			const beforeFirstRetry = postPrompt.mock.calls.length;
-			await act(async () =>
-			{
-				await vi.advanceTimersByTimeAsync(1);
-			});
-			const reheld = result.current.state;
-			await act(async () =>
-			{
-				await vi.advanceTimersByTimeAsync(3999);
-			});
-			const beforeSecondRetry = postPrompt.mock.calls.length;
-			await act(async () =>
-			{
-				await vi.advanceTimersByTimeAsync(1);
-			});
-			await act(async () =>
-			{
-				await vi.advanceTimersByTimeAsync(60_000);
-			});
+			const whileListed = postPrompt.mock.calls.length;
+			await showPane(false, "");
+			const whileGone = postPrompt.mock.calls.length;
+			const held = result.current.state;
+			await showPane(true, "pane-1@3");
 
 			expect(
 				{
-					beforeFirstRetry,
-					reheld,
-					beforeSecondRetry,
-					calls: postPrompt.mock.calls.length,
+					whileListed,
+					whileGone,
+					held,
+					calls: postPrompt.mock.calls,
 					state: result.current.state,
 				},
 			).toStrictEqual(
 				{
-					beforeFirstRetry: 1,
-					reheld:
-					{
-						phase: "held",
-						isPending: true,
-						prompt: "Alice's prompt",
-						rejection: null,
-					},
-					beforeSecondRetry: 2,
-					calls: 3,
-					state:
-					{
-						phase: "sent",
-						isPending: true,
-						prompt: "Alice's prompt",
-						rejection: null,
-					},
+					whileListed: 1,
+					whileGone: 1,
+					held: HELD,
+					calls: [
+						["session-alice", "Alice's prompt", {}],
+						["session-alice", "Alice's prompt", {}],
+					],
+					state: SENT,
 				},
 			);
 		}
@@ -480,5 +480,61 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 		{
 			vi.useRealTimers();
 		}
+	});
+
+	it("re-sends once when the pane went and came back before the refusal arrived", async () =>
+	{
+		let refuse: (error: Error) => void = () =>
+		{
+		};
+		const postPrompt = vi
+			.fn<PostPrompt>()
+			.mockImplementationOnce(
+				async () =>
+					new Promise<void>((_resolve, reject) =>
+					{
+						refuse = reject;
+					}),
+			)
+			.mockResolvedValue(undefined);
+		const {result, rerender} = renderLiveHeld(postPrompt);
+
+		let delivery: Promise<DeliveryResult> | undefined;
+		act(() =>
+		{
+			delivery = result.current.send("Alice's prompt");
+		});
+		rerender(
+			{
+				hasLivePane: false,
+				livePaneKey: "",
+			},
+		);
+		rerender(
+			{
+				hasLivePane: true,
+				livePaneKey: "pane-1@3",
+			},
+		);
+		await act(async () =>
+		{
+			refuse(new HerdrRequestError("no live pane", 502, "pane-not-found"));
+			await delivery;
+		});
+
+		expect(
+			{
+				calls: postPrompt.mock.calls,
+				state: result.current.state,
+			},
+		).toStrictEqual(
+			{
+				calls: [
+					["session-alice", "Alice's prompt", {}],
+					["session-alice", "Alice's prompt", {}],
+				],
+				state: SENT,
+			},
+		);
 	});
 });
