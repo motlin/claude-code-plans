@@ -370,11 +370,6 @@ const SESSION_PANE_CHUNKS = [
 	preloadApiRequestDisclosure,
 ];
 
-function SessionChrome({children}: {children: React.ReactNode})
-{
-	return <div className="h-full overflow-auto">{children}</div>;
-}
-
 /**
  * Upstream `rg` (through `ig`): a line in the tail chrome drawn as its own AssistantMessage row, the `hug` class on its
  * inset wrapper. Being an own row lets the chrome's `_strip` rule clear --under-prompt on every row after the first.
@@ -604,11 +599,7 @@ export function SessionPage({
 	const subagents = subagentsQuery.data;
 	const herdr = herdrQuery.data;
 	if (!data || !transcript || !subagents || !herdr)
-		return (
-			<SessionChrome>
-				<SessionSkeleton title={cachedSessionSummary(queryClient, sessionId)?.title} />
-			</SessionChrome>
-		);
+		return <SessionSkeleton title={cachedSessionSummary(queryClient, sessionId)?.title} />;
 
 	return (
 		<SessionView

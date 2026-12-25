@@ -2,12 +2,43 @@
 
 import {cleanup, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
+import {SESSION_TILE_CLASS} from "../src/components/dock-tokens";
 import {SessionSkeleton} from "../src/components/session-skeleton";
 
 afterEach(cleanup);
 
+const HEADER_ROW_CLASS =
+	"flex items-center sm:mx-2 pt-[var(--cds-toolbar-pad-block,0.25rem)] mb-[calc(1.5rem-var(--cds-h-control)-var(--cds-toolbar-pad-block,0.25rem))] ps-[var(--tile-title-start,0px)] [--session-header-end:1rem] sm:[--session-header-end:0.75rem] pe-[var(--session-header-end)]";
+const HEADER_SLOT_CLASS = "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5";
+
 describe("SessionSkeleton", () =>
 {
+	it("fills the loaded session's tiles viewport and chat slot, so the route shell drops its inset while the session loads too", () =>
+	{
+		const {container} = render(<SessionSkeleton footer={<p>Fabricated composer</p>} />);
+		const viewport = container.firstElementChild!;
+		const slot = viewport.firstElementChild!;
+		const tile = slot.firstElementChild!;
+
+		expect(
+			{
+				viewport: [viewport.hasAttribute("data-tiles-viewport"), viewport.className],
+				slot: [slot.getAttribute("data-tile-slot"), slot.className],
+				tile: [tile.hasAttribute("data-session-tile"), tile.className],
+				skeletonBox: screen.getByTestId("session-skeleton").parentElement === tile.firstElementChild,
+				footer: tile.lastElementChild?.textContent,
+			},
+		).toStrictEqual(
+			{
+				viewport: [true, "h-full"],
+				slot: ["chat", "@container/tile-slot h-full sm:bg-page sm:pb-2"],
+				tile: [true, SESSION_TILE_CLASS],
+				skeletonBox: true,
+				footer: "Fabricated composer",
+			},
+		);
+	});
+
 	it("draws upstream's pending session where the session will paint: the header dot and bar in the header slot, then a user bubble and three paragraph groups in the gutter-inset chat column, with no cards", () =>
 	{
 		const {container} = render(<SessionSkeleton />);
@@ -28,13 +59,10 @@ describe("SessionSkeleton", () =>
 		).toStrictEqual(
 			{
 				bordered: 0,
-				headerRow: "flex items-center gap-[7px] px-[7px] pt-[6px]",
-				header: [
-					"size-[18px] shrink-0 rounded-full animate-pulse bg-fill-ghost-hover",
-					"h-[18px] w-[190px] animate-pulse rounded bg-fill-ghost-hover",
-				],
+				headerRow: HEADER_ROW_CLASS,
+				header: [HEADER_SLOT_CLASS, "h-[18px] w-[190px] animate-pulse rounded bg-fill-ghost-hover"],
 				scroller: "overflow-y-auto [scrollbar-gutter:stable_both-edges]",
-				columnClassName: "chat-column chat-list-column mt-[56px] flex flex-col",
+				columnClassName: "chat-column chat-list-column mt-[65px] flex flex-col",
 				bubble: ["h-8 w-[288px] max-w-full self-end rounded-r7 animate-pulse bg-fill-ghost-hover"],
 				groups: [
 					["w-[95%]", "w-[99%]", "w-[91%]", "w-[57%]"],
@@ -75,12 +103,11 @@ describe("SessionSkeleton", () =>
 			},
 		).toStrictEqual(
 			{
-				headerRow:
-					"flex items-center pt-[var(--cds-toolbar-pad-block,0.25rem)] mb-[calc(1.5rem-var(--cds-h-control)-var(--cds-toolbar-pad-block,0.25rem))] ps-[var(--tile-title-start,0px)] [--session-header-end:1rem] sm:[--session-header-end:0.75rem] pe-[var(--session-header-end)]",
+				headerRow: HEADER_ROW_CLASS,
 				slot:
 				{
 					tag: "SPAN",
-					className: "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5",
+					className: HEADER_SLOT_CLASS,
 				},
 				icon:
 				{

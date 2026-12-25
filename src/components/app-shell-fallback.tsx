@@ -46,13 +46,7 @@ import
 	USAGE_RING_CLASS,
 	USAGE_RING_WRAPPER_CLASS,
 } from "./composer-tokens";
-import
-{
-	SESSION_DOCK_COLUMN_CLASS,
-	SESSION_DOCK_WRAPPER_CLASS,
-	SESSION_FOOTER_CLASS,
-	SESSION_TILE_CLASS,
-} from "./dock-tokens";
+import {SESSION_DOCK_COLUMN_CLASS, SESSION_DOCK_WRAPPER_CLASS, SESSION_FOOTER_CLASS} from "./dock-tokens";
 import {fallbackShellFor} from "./fallback-shell";
 
 const NAV_ROW_CLASS =
@@ -425,18 +419,17 @@ export function AppShellFallback({
 					// The loaded session's tile shell, chat tile and footer, so the composer lands where it hydrates.
 					<div data-route-tile-shell="session">
 						<div className="min-h-0 flex-1">
-							<div data-session-tile className={SESSION_TILE_CLASS}>
-								<div className="min-h-0 flex-1 overflow-hidden">
-									<SessionSkeleton />
-								</div>
-								<div className={SESSION_FOOTER_CLASS}>
-									<div className={`${SESSION_DOCK_WRAPPER_CLASS} pt-2`}>
-										<div className={SESSION_DOCK_COLUMN_CLASS}>
-											<FallbackComposer placeholder="Type / for commands" chin={labels} />
+							<SessionSkeleton
+								footer={
+									<div className={SESSION_FOOTER_CLASS}>
+										<div className={`${SESSION_DOCK_WRAPPER_CLASS} pt-2`}>
+											<div className={SESSION_DOCK_COLUMN_CLASS}>
+												<FallbackComposer placeholder="Type / for commands" chin={labels} />
+											</div>
 										</div>
 									</div>
-								</div>
-							</div>
+								}
+							/>
 						</div>
 					</div>
 				)}

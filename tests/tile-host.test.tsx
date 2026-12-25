@@ -4675,7 +4675,7 @@ describe("TileHost on a phone", () =>
 	{
 		const styles = readFileSync("src/styles/globals.css", "utf8").replaceAll(/\s+/g, " ");
 		const tileFrame = readFileSync("src/components/session-tile-frame.tsx", "utf8");
-		const fallback = readFileSync("src/components/app-shell-fallback.tsx", "utf8");
+		const skeleton = readFileSync("src/components/session-skeleton.tsx", "utf8");
 
 		expect(
 			{
@@ -4683,13 +4683,13 @@ describe("TileHost on a phone", () =>
 					'[data-route-tile-shell="session"]:has([data-tiles-viewport]) [data-session-tile] { border-radius: 0; box-shadow: none; }',
 				),
 				frameMarked: tileFrame.includes("data-session-tile"),
-				fallbackMarked: fallback.includes("data-session-tile"),
+				skeletonMarked: skeleton.includes("data-session-tile"),
 			},
 		).toStrictEqual(
 			{
 				rule: true,
 				frameMarked: true,
-				fallbackMarked: true,
+				skeletonMarked: true,
 			},
 		);
 	});

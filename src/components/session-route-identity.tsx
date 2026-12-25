@@ -126,12 +126,7 @@ export function SessionRouteIdentity({
 				: children(sessionId, initialRouteId, entryKey, scrollRestoration);
 		if (!alias) return renderResolved(routeId);
 		if (owner !== null) return renderResolved(owner);
-		if (!identity?.isError)
-			return (
-				<div className="h-full overflow-auto">
-					<SessionSkeleton />
-				</div>
-			);
+		if (!identity?.isError) return <SessionSkeleton />;
 		if (identity.error instanceof ApiResponseError && identity.error.status === 404) return <SessionNotFound />;
 		return (
 			<SessionUnavailable
