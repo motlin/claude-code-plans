@@ -4174,7 +4174,7 @@ export const SessionRegistryFileSchema = z
 			bridgeSessionId: z.string().nullable().optional(),
 			/** `null` until the session has answered whether it asks for converted skills. */
 			asksForConvertedSkills: z.boolean().nullable().optional(),
-			/** Epoch ms the user last submitted a prompt in the session. */
+			/** Epoch ms the user last submitted a prompt in the session. Validated-only (decided 2026-12-24): upstream orders and dates sessions by their last event, not their last prompt. */
 			promptedAt: z.number().optional(),
 		},
 	)
