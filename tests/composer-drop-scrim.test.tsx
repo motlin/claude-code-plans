@@ -184,9 +184,13 @@ describe("page-wide drop scrim", () =>
 
 	it("stacks above every other local overlay", () =>
 	{
-		// The scrim and the palette drop zone's shared constant; upstream's find bar (`ht`), which shares the 9000 tier; and the focus-landing ring's
+		// The scrim and the palette drop zone's shared constant; upstream's find bar (`ht`) and toast viewport (`W_`), which share the 9000 tier; and the focus-landing ring's
 		// pseudo-element, which stacks inside its own context rather than over the page.
-		const peers = new Set(["src/components/drop-overlay.tsx", "src/components/find-in-page-bar.tsx"]);
+		const peers = new Set([
+			"src/components/drop-overlay.tsx",
+			"src/components/find-in-page-bar.tsx",
+			"src/components/toast.tsx",
+		]);
 		const values = globSync("src/**/*.{ts,tsx,css}")
 			.filter((path) => !peers.has(path))
 			.flatMap((path) =>

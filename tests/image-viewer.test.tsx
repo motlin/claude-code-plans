@@ -5,6 +5,7 @@ import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ImageViewer} from "../src/components/image-viewer";
 import {ToastProvider} from "../src/components/toast";
+import {useToast} from "../src/components/toast-context";
 import {PALETTE_OVERLAY_SELECTOR} from "../src/lib/palette-close-hold";
 import type {AttachedImage} from "../src/components/user-attachments";
 import {cdsButtonRootClass} from "../src/components/ui/cds-button";
@@ -1351,6 +1352,127 @@ describe("ImageViewer", () =>
 			{
 				beforeBackdrop: 0,
 				after: 1,
+			},
+		);
+	});
+
+	it("shows a toast above the viewer, whose card and buttons can be pressed without closing it", async () =>
+	{
+		const onClose = vi.fn<() => void>();
+		const onAction = vi.fn<() => void>();
+		let showToast: ReturnType<typeof useToast> | undefined;
+		function ToastHandle()
+		{
+			showToast = useToast();
+			return null;
+		}
+		render(
+			<ToastProvider>
+				<ToastHandle />
+				<Harness images={IMAGES} initial={0} onClose={onClose} />
+			</ToastProvider>,
+		);
+		const picture = zoomTarget();
+		await act(async () =>
+		{
+			await new Promise((resolve) =>
+			{
+				requestAnimationFrame(resolve);
+			});
+		});
+		picture.focus();
+		const show = (message: string) =>
+		{
+			act(() =>
+			{
+				showToast!(
+					{
+						message,
+						kind: "success",
+						action:
+						{
+							label: "Undo",
+							onAction,
+						},
+					},
+				);
+			});
+			return document.querySelector<HTMLElement>("[data-toast]")!;
+		};
+		const press = (element: HTMLElement) =>
+		{
+			fireEvent.pointerDown(
+				element,
+				{
+					button: 0,
+					pointerType: "mouse",
+				},
+			);
+			fireEvent.mouseDown(element);
+			act(() =>
+			{
+				element.focus();
+			});
+			fireEvent.pointerUp(element);
+			fireEvent.mouseUp(element);
+			fireEvent.click(
+				element,
+				{
+					detail: 1,
+				},
+			);
+		};
+		const first = show("First toast");
+		const viewport = first.closest<HTMLElement>("[data-cds=Toast]")!;
+		const layers =
+		{
+			toast: viewport.style.zIndex,
+			hidden: first.closest("[inert], [aria-hidden=true]"),
+		};
+		press(first);
+		const cardKeepsFocus = document.activeElement === first;
+		press(first.querySelector<HTMLElement>("[data-cds=Button]")!);
+		const afterAction =
+		{
+			actions: onAction.mock.calls.length,
+			toasts: document.querySelectorAll("[data-toast]").length,
+			focusBack: document.activeElement === picture,
+		};
+		press(show("Second toast").querySelector<HTMLElement>("button[aria-label=Dismiss]")!);
+		expect(
+			{
+				layers,
+				cardKeepsFocus,
+				afterAction,
+				afterDismiss:
+				{
+					actions: onAction.mock.calls.length,
+					toasts: document.querySelectorAll("[data-toast]").length,
+					focusBack: document.activeElement === picture,
+				},
+				closes: onClose.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				layers:
+				{
+					toast: "9000",
+					hidden: null,
+				},
+				cardKeepsFocus: true,
+				afterAction:
+				{
+					actions: 1,
+					toasts: 0,
+					focusBack: true,
+				},
+				afterDismiss:
+				{
+					actions: 1,
+					toasts: 0,
+					focusBack: true,
+				},
+				closes: 0,
 			},
 		);
 	});
