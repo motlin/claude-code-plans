@@ -2639,6 +2639,8 @@ export const CompactMetadataSchema = z
 						.strict(),
 				)
 				.optional(),
+			// Per artifact file read before compaction: the artifact's UUID, the file path and a content hash.
+			preCompactFilesSeen: z.array(z.tuple([z.string(), z.string(), z.string()])).optional(),
 			cumulativeDroppedTokens: z.number().optional(),
 			preservedSegment: z
 				.object(

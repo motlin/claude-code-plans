@@ -736,6 +736,7 @@ describe("SystemRecordSchema", () =>
 				durationMs: 270,
 				precomputed: true,
 				preCompactOrganizations: ["ebd7baee-3a2c-46e1-af14-6a59738c0e21"],
+				preCompactFilesSeen: [["example-artifact", "index.html", "example-hash"]],
 			},
 		};
 
