@@ -19,8 +19,11 @@ import {Icon, type IconName} from "./ui/icon";
 import {Menu, MenuContent, MenuTrigger} from "./ui/menu";
 import {Tooltip} from "./ui/tooltip";
 
-/** A fact's menu rows. `later` holds an action that moves focus itself until the menu has closed. */
-type RowFactMenu = (later: ReturnType<typeof useAfterMenuClose>["later"]) => ReactNode;
+/**
+ * A fact's menu rows. `later` holds an action that moves focus itself until the menu has closed; `leaveFocus` keeps
+ * focus where an action has just put it.
+ */
+type RowFactMenu = (focus: Pick<ReturnType<typeof useAfterMenuClose>, "later" | "leaveFocus">) => ReactNode;
 
 /** Whether a fact's words are cut short, or hidden down to the icon by a narrow row. */
 function wordsClipped(button: HTMLElement): boolean
@@ -53,7 +56,7 @@ function RowFact({
 	menu: RowFactMenu | undefined;
 })
 {
-	const {later, menuProps, contentProps} = useAfterMenuClose();
+	const {later, leaveFocus, menuProps, contentProps} = useAfterMenuClose();
 	const testId = `composer-row-${fact}`;
 	const words = <span className={PLACE_CHIP_LABEL_CLASS}>{label}</span>;
 	if (menu === undefined)
@@ -83,7 +86,12 @@ function RowFact({
 				</MenuTrigger>
 			</Tooltip>
 			<MenuContent side="top" align="start" {...contentProps}>
-				{menu(later)}
+				{menu(
+					{
+						later,
+						leaveFocus,
+					},
+				)}
 			</MenuContent>
 		</Menu>
 	);

@@ -1300,8 +1300,11 @@ export function MenuSubContent({
 	side,
 	align = "start",
 	sideOffset = 2,
+	header,
 }: {
 	children: ReactNode;
+	/** Pinned above the scroller, as on `MenuContent`. */
+	header?: MenuContentProps["header"];
 	className?: string;
 	/** Replaces the default `max-w-[320px]` cap. */
 	maxWidthClass?: string;
@@ -1321,6 +1324,7 @@ export function MenuSubContent({
 			align={align}
 			sideOffset={sideOffset}
 			alignOffset={0}
+			header={header}
 			{...(maxWidthClass === undefined
 				? {}
 				:

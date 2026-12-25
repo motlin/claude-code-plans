@@ -12,6 +12,7 @@ import {overlayAttrs} from "../../lib/overlay";
 import {useDensity} from "../ui/density-context";
 import {MENU_HEADER_CLASS} from "../ui/menu";
 import {PathBreak} from "../ui/path-break";
+import {POPUP_SEARCH_CLASS} from "../ui/popup-list-classes";
 import {Tooltip} from "../ui/tooltip";
 import {EnvironmentBarIconOnlyContext} from "../use-environment-bar-icon-only";
 
@@ -29,13 +30,6 @@ import {EnvironmentBarIconOnlyContext} from "../use-environment-bar-icon-only";
 
 const POPUP_CLASS =
 	"flex h-[360px] max-h-[var(--available-height)] w-[320px] max-w-[calc(100vw-32px)] flex-col rounded-r7 bg-[var(--menu-bg)] p-1 text-body font-normal text-primary shadow-[var(--menu-shadow)] outline-none";
-
-/**
- * Upstream's cds Select search (shared-frame `aO`): a full-width field bled over the popup's menu gutter with a
- * bottom rule; `--cds-border` is local `border-border` and `text-muted` is local `text-ink-muted`.
- */
-const SEARCH_CLASS =
-	"-mx-[var(--cds-menu-gutter,0.25rem)] -mt-[var(--cds-menu-gutter,0.25rem)] mb-1 block w-[calc(100%+2*var(--cds-menu-gutter,0.25rem))] shrink-0 cds-reset bg-transparent border-0 border-b border-b-border outline-none focus-visible:outline-hidden px-[calc(var(--cds-pad-md)+var(--cds-menu-gutter,0.25rem))] py-2 text-body font-normal text-primary placeholder:text-ink-muted";
 
 /** Upstream's recent-folder count for the menu with no query. */
 const FOLDER_MENU_RECENT_LIMIT = 8;
@@ -301,7 +295,7 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 								setActiveIndex(0);
 							}}
 							onKeyDown={handleKeyDown}
-							className={SEARCH_CLASS}
+							className={POPUP_SEARCH_CLASS}
 						/>
 						<div
 							id={listboxId}

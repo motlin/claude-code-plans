@@ -38,8 +38,9 @@ export async function sessionBranchesResponse(
 	const run = async (args: string[]): Promise<string> => exec("git", [...SAFE_GIT_CONFIG, ...args], options);
 	try
 	{
+		// Not `refname:short`, which prints `heads/x` when a tag is also named `x`.
 		const [refs, current] = await Promise.all([
-			run(["for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads"]),
+			run(["for-each-ref", "--sort=-committerdate", "--format=%(refname:lstrip=2)", "refs/heads"]),
 			run(["branch", "--show-current"]),
 		]);
 		return branchesJson(parseSessionBranches(refs, current));

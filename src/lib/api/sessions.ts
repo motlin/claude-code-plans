@@ -515,6 +515,7 @@ export const sessionQueryKeys =
 	mcpStatus: (id: string) => [...SESSION_QUERY_ROOT, id, "mcp-status"] as const,
 	statusInfo: (id: string) => [...SESSION_QUERY_ROOT, id, "status-info"] as const,
 	usageStats: (id: string) => [...SESSION_QUERY_ROOT, id, "usage-stats"] as const,
+	branches: (id: string) => [...SESSION_QUERY_ROOT, id, "branches"] as const,
 	artifacts: (id: string) => [...SESSION_QUERY_ROOT, id, "artifacts"] as const,
 	subagents: (id: string) => [...SESSION_QUERY_ROOT, id, "subagents"] as const,
 	workflows: (id: string) => [...SESSION_QUERY_ROOT, id, "workflows"] as const,

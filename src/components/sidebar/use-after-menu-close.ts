@@ -16,6 +16,11 @@ export function useAfterMenuClose()
 			afterClose.current = action;
 			keepFocus.current = true;
 		},
+		/** For an action that has already moved focus, while the menu was still open. */
+		leaveFocus: () =>
+		{
+			keepFocus.current = true;
+		},
 		menuProps:
 		{
 			onOpenChangeComplete: (open: boolean) =>

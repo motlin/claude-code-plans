@@ -1138,6 +1138,13 @@ export function prefillEmptyComposer(
 	);
 }
 
+/** Upstream's `composerHoldsDraft`: whether the session's composer has text of its own, not `replaceable`, or a command. */
+export function composerHoldsDraft(sessionId: string, replaceable: string | undefined): boolean
+{
+	const draft = (getComposerText(sessionId) ?? "").trim();
+	return composerInBashMode(sessionId) || (draft !== "" && draft !== replaceable?.trim());
+}
+
 const composerListeners = new Set<() => void>();
 
 function notifyComposers(): void

@@ -1,22 +1,43 @@
 import {useQuery} from "@tanstack/react-query";
+import {type ComponentProps, useRef} from "react";
 
 import {useNewSessionInProject} from "../hooks/use-new-session-in-project";
 import {type SessionDetailData, sessionOpenInQueryOptions} from "../lib/api/sessions";
 import {composerRowFacts} from "../lib/composer-row-facts";
+import {useHasComposer} from "../lib/context-attach";
 import {gitHubBranchUrl} from "../lib/git-branch";
 import {ComposerRowFacts} from "./composer-row-facts";
 import {copyWithToast} from "./copy-with-toast";
+import {deferredComponent} from "./deferred-component";
 import {ProjectMenuItems, type ProjectMenuSession} from "./session-titlebar";
+import {switchBranchMenu} from "./switch-branch-menu-module";
 import {useToast} from "./toast-context";
 import {MenuItem} from "./ui/menu";
 
+const SwitchBranchMenu = deferredComponent(
+	switchBranchMenu,
+	"SwitchBranchMenu",
+	{
+		loading: () => <MenuItem disabled>Switch branch</MenuItem>,
+	},
+);
+
 /** The branch fact's rows. */
-function BranchMenuItems({sessionId, branch}: {sessionId: string; branch: string})
+function BranchMenuItems({
+	sessionId,
+	branch,
+	...switchBranch
+}: ComponentProps<typeof SwitchBranchMenu> &
 {
+	branch: string;
+})
+{
+	const hasComposer = useHasComposer(sessionId);
 	const toast = useToast();
 	const githubUrl = useQuery(sessionOpenInQueryOptions(sessionId)).data?.githubUrl ?? null;
 	return (
 		<>
+			{hasComposer && <SwitchBranchMenu sessionId={sessionId} {...switchBranch} />}
 			<MenuItem onSelect={() => void copyWithToast(toast, branch, "Branch name")}>Copy branch name</MenuItem>
 			{githubUrl !== null && (
 				<MenuItem
@@ -41,6 +62,7 @@ export function SessionRowFacts({
 	hostLabel: string | null;
 })
 {
+	const lastInserted = useRef<string>(undefined);
 	const newSessionInProject = useNewSessionInProject();
 	const {projectId, projectName, projectPath, cwd, gitBranch} = session;
 	const facts = composerRowFacts(
@@ -63,7 +85,7 @@ export function SessionRowFacts({
 				place:
 					projectPath === null
 						? undefined
-						: (later) => (
+						: ({later}) => (
 								<MenuItem
 									onSelect={later(() =>
 									{
@@ -74,7 +96,16 @@ export function SessionRowFacts({
 								</MenuItem>
 							),
 				branch:
-					branch === null ? undefined : () => <BranchMenuItems sessionId={sessionId} branch={branch.label} />,
+					branch === null
+						? undefined
+						: ({leaveFocus}) => (
+								<BranchMenuItems
+									sessionId={sessionId}
+									branch={branch.label}
+									lastInserted={lastInserted}
+									leaveFocus={leaveFocus}
+								/>
+							),
 			}}
 		/>
 	);

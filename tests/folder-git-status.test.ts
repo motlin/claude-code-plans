@@ -259,6 +259,8 @@ describe("folderStatusResponse", () =>
 		git(origin, "commit", "-q", "-m", "init");
 		git(tempDir, "clone", "-q", origin, work);
 		git(work, "switch", "-q", "-c", "feat/x");
+		// A tag sharing a branch's name must not turn the branch into `heads/main`.
+		git(work, "tag", "main");
 		writeFileSync(join(work, "README"), "changed");
 		writeFileSync(join(work, "new-1.txt"), "a");
 		writeFileSync(join(work, "new-2.txt"), "b");
@@ -381,7 +383,7 @@ describe("sessionBranchesResponse", () =>
 							"core.fsmonitor=false",
 							"for-each-ref",
 							"--sort=-committerdate",
-							"--format=%(refname:short)",
+							"--format=%(refname:lstrip=2)",
 							"refs/heads",
 						],
 					},
