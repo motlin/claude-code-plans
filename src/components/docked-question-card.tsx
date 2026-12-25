@@ -453,6 +453,7 @@ export function DockedQuestionCard({
 			tabIndex={-1}
 			aria-labelledby={titleId}
 			data-approval-card-root=""
+			data-fixed-code-size=""
 			data-focus-region="question"
 			{...(collapsed
 				?

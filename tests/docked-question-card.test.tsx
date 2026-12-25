@@ -138,6 +138,7 @@ describe("DockedQuestionCard root, as upstream's c9ed5627b panel-inactive card",
 				presentation: group.getAttribute("data-approval-presentation"),
 				region: group.getAttribute("data-focus-region"),
 				cardRoot: group.hasAttribute("data-approval-card-root"),
+				fixed: group.getAttribute("data-fixed-code-size"),
 			},
 		).toStrictEqual(
 			{
@@ -146,6 +147,7 @@ describe("DockedQuestionCard root, as upstream's c9ed5627b panel-inactive card",
 				presentation: null,
 				region: "question",
 				cardRoot: true,
+				fixed: "",
 			},
 		);
 	});

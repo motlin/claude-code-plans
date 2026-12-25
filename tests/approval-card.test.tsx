@@ -106,12 +106,17 @@ describe("approval card chrome", () =>
 	// Upstream's cds host shell `Re` (shared-40, 2026-11-10) marks every un-themed approval card root. The approval
 	// host `J` (c2d1aeb56) never passes `themed`, and the permission, plan (`Ud`), form (`Nd`) and url (`Fd`)
 	// elicitation cards all draw through it; only the AskUserQuestion card (`epitaxy-question-card`) is themed.
-	it("marks the permission, plan and elicitation card roots with upstream's data-approval-prompt, and not the question card", async () =>
+	// Every root, the question card's included, holds its code at the default size (data-fixed-code-size).
+	it("marks the permission, plan and elicitation card roots with upstream's data-approval-prompt, and not the question card, and fixes every root's code size", async () =>
 	{
-		const {root} = permissionChrome();
+		const marksOf = (root: Element | null | undefined) => (
+		{
+			prompt: root?.getAttribute("data-approval-prompt"),
+			fixed: root?.getAttribute("data-fixed-code-size"),
+		});
+		const markOf = (container: HTMLElement) => marksOf(container.querySelector("[data-approval-card-root]"));
+		const permission = marksOf(permissionChrome().root);
 		cleanup();
-		const markOf = (container: HTMLElement) =>
-			container.querySelector("[data-approval-card-root]")?.getAttribute("data-approval-prompt") ?? null;
 		const plan = render(
 			<InlinePlanApproval
 				toolUseId="toolu_plan_1"
@@ -173,38 +178,49 @@ describe("approval card chrome", () =>
 			).container,
 		);
 		cleanup();
-		const question = render(
-			<QuestionCard
-				questions={[
+		const question = markOf(
+			render(
+				<QuestionCard
+					questions={[
+						{
+							question: "Pick one?",
+							options: [
+								{
+									label: "Yes",
+								},
+							],
+						},
+					]}
+					onSubmit={async () =>
 					{
-						question: "Pick one?",
-						options: [
-							{
-								label: "Yes",
-							},
-						],
-					},
-				]}
-				onSubmit={async () =>
-				{
-				}}
-			/>,
-		).container.querySelector("[data-approval-card-root]");
+					}}
+				/>,
+			).container,
+		);
+		const marked =
+		{
+			prompt: "",
+			fixed: "",
+		};
 		expect(
 			{
-				permission: root?.getAttribute("data-approval-prompt"),
+				permission,
 				plan: planMark,
 				form,
 				url,
-				question: question?.hasAttribute("data-approval-prompt"),
+				question,
 			},
 		).toStrictEqual(
 			{
-				permission: "",
-				plan: "",
-				form: "",
-				url: "",
-				question: false,
+				permission: marked,
+				plan: marked,
+				form: marked,
+				url: marked,
+				question:
+				{
+					prompt: null,
+					fixed: "",
+				},
 			},
 		);
 	});

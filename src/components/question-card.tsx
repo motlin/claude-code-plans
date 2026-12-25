@@ -506,6 +506,7 @@ function InlineQuestionCard({
 			// Upstream's `xt` (2026-11-10) names the card `u9` of the masked name; the header paints the raw text itself.
 			aria-label={revealSpoofing(questionName(rawQuestion))}
 			data-approval-card-root=""
+			data-fixed-code-size=""
 			data-focus-region="question"
 			data-approval-presentation="card"
 			onClick={(event) =>
