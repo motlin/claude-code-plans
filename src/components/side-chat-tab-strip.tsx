@@ -1,6 +1,6 @@
 import {type KeyboardEvent, type MouseEvent, useId, useRef, useState} from "react";
 
-import {closeSideChat, setSideChatMode} from "../lib/side-chat-store";
+import {setSideChatMode} from "../lib/side-chat-store";
 import {Icon} from "./ui/icon";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} from "./ui/menu";
 
@@ -85,27 +85,24 @@ export function SideChatDockItems({sessionId}: {sessionId: string})
 /**
  * Upstream's docked side chat header strip (c9bd7af9c `NL` over the shared vertical tab bar): one solo, selected,
  * icon-less "Side chat" tab that is closable anyway. The X, Delete/Backspace, a middle click and the tab menu's Close
- * all close (and so discard) the side chat. The menu also carries the local Undock / Open in new window extras. Only a
- * side chat in a tile of its own draws it; in the side panel its tab is a page of the panel's strip.
+ * all ask `onClose` to close (and so discard) the side chat. The menu also carries the local Undock / Open in new window
+ * extras. Only a side chat in a tile of its own draws it; in the side panel its tab is a page of the panel's strip.
  */
 export function SideChatTabStrip({
 	sessionId,
 	name,
 	status,
+	onClose,
 }: {
 	sessionId: string;
 	name: string | undefined;
 	status: SideChatStatus | null;
+	onClose: () => void;
 })
 {
 	const hintId = useId();
 	const [menuOpen, setMenuOpen] = useState(false);
 	const tabBoxRef = useRef<HTMLDivElement>(null);
-
-	function close()
-	{
-		closeSideChat(sessionId);
-	}
 
 	function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>)
 	{
@@ -113,7 +110,7 @@ export function SideChatTabStrip({
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		event.preventDefault();
 		if (event.repeat) return;
-		close();
+		onClose();
 	}
 
 	function onBoxMouseDown(event: MouseEvent<HTMLDivElement>)
@@ -125,7 +122,7 @@ export function SideChatTabStrip({
 	{
 		if (event.button !== 1) return;
 		event.preventDefault();
-		close();
+		onClose();
 	}
 
 	const popupOpen = menuOpen ? "" : undefined;
@@ -185,7 +182,7 @@ export function SideChatTabStrip({
 								aria-label="Close side chat"
 								data-size="xs"
 								className={TAB_CLOSE_CLASS}
-								onClick={close}
+								onClick={onClose}
 							>
 								<Icon name="X" size="sm" />
 							</button>
@@ -194,7 +191,7 @@ export function SideChatTabStrip({
 						<MenuContent anchor={tabBoxRef} side="bottom" align="start" sideOffset={0} alignOffset={0}>
 							<SideChatDockItems sessionId={sessionId} />
 							<MenuSeparator />
-							<MenuItem onSelect={close}>Close side chat</MenuItem>
+							<MenuItem onSelect={onClose}>Close side chat</MenuItem>
 						</MenuContent>
 					</ContextMenu>
 					<span

@@ -1,7 +1,8 @@
 import {AlertDialog} from "@base-ui/react/alert-dialog";
-import {memo, type ReactNode, useEffect, useRef} from "react";
+import {type ComponentProps, memo, type ReactNode, useContext, useEffect, useRef} from "react";
 import {AlertDialogPopup} from "./ui/dialog-popup";
 import {useFizzyLake} from "../lib/fizzy-lake";
+import {PortalDocumentContext} from "./portal-document-context";
 import {DIALOG_FOOTER_BETWEEN_CLASS, DIALOG_FOOTER_CLASS} from "./ui/dialog-pad";
 import {CdsButton} from "./ui/button";
 import type {CdsButtonVariant} from "./ui/cds-button";
@@ -58,6 +59,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	confirmDisabled = false,
 	bodyLive = false,
 	initialFocus = "cancel",
+	finalFocus,
 	confirmArmDelayMs = 0,
 	alternative,
 	onConfirm,
@@ -82,6 +84,8 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	bodyLive?: boolean;
 	/** Upstream ConfirmationDialog `initialFocus`: which button takes focus on open. */
 	initialFocus?: "cancel" | "confirm";
+	/** Where focus goes on close; defaults to what held it when the dialog opened. */
+	finalFocus?: ComponentProps<typeof AlertDialogPopup>["finalFocus"];
 	/**
 	 * Upstream's consent dialog: a confirm click this soon after opening does nothing and keeps the dialog open, so a
 	 * double click on the item that opened it can't confirm.
@@ -115,6 +119,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 		};
 	}, [open, confirmArmDelayMs]);
 	const panels = useFizzyLake("panels");
+	const ownDocument = useContext(PortalDocumentContext);
 	const popupClass = `${POPUP_BASE_CLASS} ${SIZE_CLASS[size]}`;
 	const description = bodyLive ? <span role="status">{body}</span> : body;
 	const confirmButton = (
@@ -170,7 +175,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	);
 	return (
 		<AlertDialog.Root open={open} onOpenChange={onOpenChange}>
-			<AlertDialog.Portal>
+			<AlertDialog.Portal container={ownDocument?.body}>
 				{/* Upstream force-renders the backdrop (Base UI drops nested ones) and clears it before a nested popup, whose parent's scrim dims instead. */}
 				<AlertDialog.Backdrop
 					forceRender
@@ -178,6 +183,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 				/>
 				<AlertDialogPopup
 					initialFocus={initialFocus === "confirm" ? confirmRef : cancelRef}
+					finalFocus={finalFocus}
 					data-cds="ConfirmationDialog"
 					data-cds-fizzy={panels ? "" : undefined}
 					className={panels ? `${popupClass} ${PANELS_PAD_XL_CLASS}` : `${popupClass} p-6`}

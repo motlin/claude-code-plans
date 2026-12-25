@@ -1,5 +1,5 @@
 import {ExternalLink, PanelRight, Trash2, X} from "lucide-react";
-import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useRef} from "react";
+import {type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {useSideChatScroll} from "../hooks/use-side-chat-scroll";
@@ -12,12 +12,14 @@ import
 	askSideChatFocus,
 	clearSideChat,
 	closeSideChat,
+	getSideChat,
 	renameSideChat,
 	setSideChatMode,
 	stopEntry,
 	useSideChat,
 } from "../lib/side-chat-store";
 import {viewOf} from "../lib/view-of";
+import {ConfirmDialog} from "./confirm-dialog";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
@@ -32,14 +34,79 @@ const ICON_BUTTON_CLASS =
 
 export type SideChatVariant = "floating" | "docked" | "popout";
 
+interface PendingClose
+{
+	onDeclined: () => void;
+}
+
+/** Closes the side chat, asking first while an answer is still being written. */
+type RequestClose = (onDeclined?: () => void) => void;
+
+/** `dialog` renders the question `requestClose` asks; answering no returns focus to the question box. */
+function useGuardedClose(
+	sessionId: string,
+	variant: SideChatVariant,
+	questionBox: () => HTMLElement | true,
+):
+{
+	requestClose: RequestClose;
+	dialog: ReactNode;
+}
+{
+	const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
+	const confirmed = useRef(false);
+	const requestClose = useCallback<RequestClose>(
+		(onDeclined = () => undefined) =>
+		{
+			if (getSideChat(sessionId).entries.some((entry) => entry.status === "pending"))
+				setPendingClose(
+					{
+						onDeclined,
+					},
+				);
+			else closeSideChat(sessionId);
+		},
+		[sessionId],
+	);
+	// Only the docked side chat has a tab to close.
+	const docked = variant === "docked";
+	const dialog = (
+		<ConfirmDialog
+			open={pendingClose !== null}
+			onOpenChange={(open) =>
+			{
+				if (open) return;
+				if (!confirmed.current) pendingClose?.onDeclined();
+				confirmed.current = false;
+				setPendingClose(null);
+			}}
+			title={docked ? "Close 1 tab?" : "Close side chat?"}
+			body="This stops a side chat that is still working."
+			confirmLabel={docked ? "Close tab" : "Close side chat"}
+			variant="danger"
+			finalFocus={questionBox}
+			onConfirm={() =>
+			{
+				confirmed.current = true;
+				closeSideChat(sessionId);
+			}}
+		/>
+	);
+	return {
+		requestClose,
+		dialog,
+	};
+}
+
 /** The docked side chat as upstream's one session page (`chat:side-chat:<id>`) of the side panel's strip. */
-function sideChatPages(sessionId: string, name: string | undefined, status: SideChatStatus | null): PublishedPages
+function sideChatPages(
+	sessionId: string,
+	name: string | undefined,
+	status: SideChatStatus | null,
+	requestClose: RequestClose,
+): PublishedPages
 {
 	const id = `side-chat:${sessionId}`;
-	const close = () =>
-	{
-		closeSideChat(sessionId);
-	};
 	return {
 		tabs: [
 			{
@@ -70,10 +137,13 @@ function sideChatPages(sessionId: string, name: string | undefined, status: Side
 			askSideChatFocus(sessionId);
 		},
 		reorder: () => undefined,
-		close,
-		closeMany: (ids) =>
+		close: () =>
 		{
-			if (ids.includes(id)) close();
+			requestClose();
+		},
+		closeMany: (ids, _show, onDeclined) =>
+		{
+			if (ids.includes(id)) requestClose(onDeclined);
 		},
 		rename: (_id, newName) =>
 		{
@@ -109,7 +179,14 @@ export function SideChatPanel({
 	const lastEntry = entries.at(-1);
 	const sidePanel = useContext(PanePagesContext);
 	const shown = active && sidePanel?.shown !== false;
-	const pages = useMemo(() => sideChatPages(sessionId, name, workingStatus), [sessionId, name, workingStatus]);
+	// Behind another tab the question box can't take focus, so it goes back to what held it.
+	const {requestClose, dialog} = useGuardedClose(sessionId, variant, () =>
+		shown ? (inputRef.current ?? true) : true,
+	);
+	const pages = useMemo(
+		() => sideChatPages(sessionId, name, workingStatus, requestClose),
+		[sessionId, name, workingStatus, requestClose],
+	);
 	usePublishPages("side-chat", pages);
 
 	// A new input holding a kept draft starts with its caret at the front; typing goes on from the end.
@@ -207,7 +284,17 @@ export function SideChatPanel({
 				{sidePanel === null && (
 					<PaneHeaderRow
 						label="Side chat"
-						title={<SideChatTabStrip sessionId={sessionId} name={name} status={workingStatus} />}
+						title={
+							<SideChatTabStrip
+								sessionId={sessionId}
+								name={name}
+								status={workingStatus}
+								onClose={() =>
+								{
+									requestClose();
+								}}
+							/>
+						}
 						actions={chrome?.controls}
 						moveHandle={chrome?.moveHandle}
 					/>
@@ -224,6 +311,7 @@ export function SideChatPanel({
 					{thread}
 					{composer}
 				</div>
+				{dialog}
 			</div>
 		);
 	}
@@ -271,7 +359,7 @@ export function SideChatPanel({
 					ariaKeyShortcuts={variant === "popout" ? undefined : shortcut.ariaKeyShortcuts}
 					onClick={() =>
 					{
-						closeSideChat(sessionId);
+						requestClose();
 					}}
 				>
 					<X className="size-4" aria-hidden="true" />
@@ -282,6 +370,7 @@ export function SideChatPanel({
 			</p>
 			{thread}
 			{composer}
+			{dialog}
 		</div>
 	);
 }

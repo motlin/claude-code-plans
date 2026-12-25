@@ -3320,15 +3320,38 @@ describe("SessionPaneControls", () =>
 				},
 			);
 		});
-		const closed = await change(() =>
-		{
-			fireEvent.keyDown(
-				tabNamed("Naming, Working"),
-				{
-					key: "Delete",
-				},
-			);
-		});
+		// Closing a side chat that is still working asks first; Cancel leaves its tab as it was.
+		const closeQuestion = () => screen.queryByRole("alertdialog")?.textContent;
+		const answerCloseQuestion = async (name: string) =>
+			change(() =>
+			{
+				fireEvent.click(
+					screen.getByRole(
+						"button",
+						{
+							name,
+						},
+					),
+				);
+			});
+		const pressDelete = async () =>
+			change(() =>
+			{
+				fireEvent.keyDown(
+					tabNamed("Naming, Working"),
+					{
+						key: "Delete",
+					},
+				);
+			});
+		const asked = [await pressDelete(), closeQuestion()];
+		const cancelled = [await answerCloseQuestion("Cancel"), closeQuestion(), focused()];
+		await openTabMenu("links");
+		await clickRow("Close other tabs");
+		const askedByOthers = closeQuestion();
+		const cancelledOthers = await answerCloseQuestion("Cancel");
+		await pressDelete();
+		const closed = await answerCloseQuestion("Close tab");
 		const afterClose = getSideChat(id).open;
 		const reopened = await change(() =>
 		{
@@ -3351,6 +3374,7 @@ describe("SessionPaneControls", () =>
 		});
 
 		const chat = "chat:side-chat:side-panel";
+		const CLOSE_QUESTION = "Close 1 tab?This stops a side chat that is still working.CancelClose tab";
 		expect(
 			{
 				opened,
@@ -3361,6 +3385,10 @@ describe("SessionPaneControls", () =>
 				toggled,
 				menuBeforeRename,
 				renamed,
+				asked,
+				cancelled,
+				askedByOthers,
+				cancelledOthers,
 				closed,
 				afterClose,
 				reopened,
@@ -3411,6 +3439,13 @@ describe("SessionPaneControls", () =>
 				renamed: [
 					[chat, "Naming, Working", true],
 					["links", "links", false],
+				],
+				asked: [renamed, CLOSE_QUESTION],
+				cancelled: [renamed, undefined, "Side chat prompt"],
+				askedByOthers: CLOSE_QUESTION,
+				cancelledOthers: [
+					[chat, "Naming, Working", false],
+					["links", "links", true],
 				],
 				closed: [["links", "links", true]],
 				afterClose: false,

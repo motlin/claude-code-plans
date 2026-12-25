@@ -316,6 +316,64 @@ function snapshot()
 	};
 }
 
+/** Asks a question that is never answered; `aborted` tells whether its request was, and `answer` ends it. */
+function askPendingQuestion()
+{
+	let signal: AbortSignal | null | undefined;
+	let resolve: (response: Response) => void = () => undefined;
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(
+			async (_url: string, init: RequestInit) =>
+				new Promise<Response>((settle) =>
+				{
+					signal = init.signal;
+					resolve = settle;
+				}),
+		),
+	);
+	act(() =>
+	{
+		void askSideChat(SESSION_ID, "Still thinking?");
+	});
+	return {
+		aborted: () => signal?.aborted,
+		answer: async () =>
+			act(async () =>
+			{
+				resolve(ndjsonResponse("Done thinking."));
+				await vi.waitFor(() =>
+				{
+					expect(getSideChat(SESSION_ID).entries[0]?.status).toBe("done");
+				});
+			}),
+	};
+}
+
+/** What the close question says in `doc`, and the state of the side chat behind it. */
+function closeQuestion(doc: Document = document)
+{
+	return {
+		text: doc.querySelector('[role="alertdialog"]')?.textContent,
+		open: getSideChat(SESSION_ID).open,
+		entries: getSideChat(SESSION_ID).entries.map(({status}) => status),
+	};
+}
+
+function answerCloseQuestion(name: string, doc: Document = document): void
+{
+	const dialog = doc.querySelector<HTMLElement>('[role="alertdialog"]');
+	if (dialog === null) throw new Error("No close question");
+	fireEvent.click(
+		within(dialog).getByRole(
+			"button",
+			{
+				name,
+			},
+		),
+	);
+}
+
 async function askOneQuestion()
 {
 	vi.stubGlobal(
@@ -932,6 +990,173 @@ describe("SideChat variants", () =>
 				labelChildren: 1,
 			},
 		);
+	});
+
+	it("asks before closing a docked side chat that is still working, from the X, a middle click and the tab menu", async () =>
+	{
+		openDocked();
+		const request = askPendingQuestion();
+		const pressX = () =>
+		{
+			fireEvent.click(within(sideChatTabBox()).getByLabelText("Close side chat"));
+		};
+		const cancel = async () =>
+		{
+			const asked = closeQuestion();
+			answerCloseQuestion("Cancel");
+			await waitFor(() =>
+			{
+				expect(document.activeElement?.getAttribute("aria-label")).toBe("Side chat prompt");
+			});
+			return {
+				asked,
+				cancelled: closeQuestion(),
+				aborted: request.aborted(),
+			};
+		};
+
+		pressX();
+		const byX = await cancel();
+		fireEvent(
+			sideChatTabBox(),
+			new MouseEvent(
+				"auxclick",
+				{
+					button: 1,
+					bubbles: true,
+				},
+			),
+		);
+		const byMiddleClick = await cancel();
+		fireEvent.contextMenu(sideChatTab());
+		fireEvent.click(
+			await screen.findByRole(
+				"menuitem",
+				{
+					name: "Close side chat",
+				},
+			),
+		);
+		const byMenu = await cancel();
+		pressX();
+		answerCloseQuestion("Close tab");
+
+		const declined =
+		{
+			asked:
+			{
+				text: "Close 1 tab?This stops a side chat that is still working.CancelClose tab",
+				open: true,
+				entries: ["pending"],
+			},
+			cancelled:
+			{
+				text: undefined,
+				open: true,
+				entries: ["pending"],
+			},
+			aborted: false,
+		};
+		expect(
+			{
+				byX,
+				byMiddleClick,
+				byMenu,
+				confirmed: closeQuestion(),
+				aborted: request.aborted(),
+			},
+		).toStrictEqual(
+			{
+				byX: declined,
+				byMiddleClick: declined,
+				byMenu: declined,
+				confirmed:
+				{
+					text: undefined,
+					open: false,
+					entries: [],
+				},
+				aborted: true,
+			},
+		);
+	});
+
+	it("asks in the floating card and in the pop-out's own window, and still closes once the answer has ended", async () =>
+	{
+		const frame = document.createElement("iframe");
+		document.body.append(frame);
+		const popup = frame.contentWindow;
+		if (popup === null) throw new Error("iframe has no window");
+		vi.spyOn(popup, "close").mockImplementation(() => undefined);
+		vi.stubGlobal(
+			"open",
+			vi.fn(() => popup),
+		);
+		renderInHost();
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+			setSideChatMode(SESSION_ID, "popout");
+		});
+		const request = askPendingQuestion();
+		fireEvent.click(within(popup.document.body).getByLabelText("Close side chat"));
+		const popout =
+		{
+			popup: closeQuestion(popup.document),
+			main: closeQuestion().text,
+		};
+		answerCloseQuestion("Cancel", popup.document);
+		await waitFor(() =>
+		{
+			expect(popup.document.activeElement?.getAttribute("aria-label")).toBe("Side chat prompt");
+		});
+
+		act(() =>
+		{
+			setSideChatMode(SESSION_ID, "floating");
+		});
+		fireEvent.click(screen.getByLabelText("Close side chat"));
+		const floating = closeQuestion();
+		await request.answer();
+		const answered = closeQuestion();
+		answerCloseQuestion("Close side chat");
+
+		const text = "Close side chat?This stops a side chat that is still working.CancelClose side chat";
+		expect(
+			{
+				popout,
+				floating,
+				answered,
+				closed: getSideChat(SESSION_ID).open,
+			},
+		).toStrictEqual(
+			{
+				popout:
+				{
+					popup:
+					{
+						text,
+						open: true,
+						entries: ["pending"],
+					},
+					main: undefined,
+				},
+				floating:
+				{
+					text,
+					open: true,
+					entries: ["pending"],
+				},
+				answered:
+				{
+					text,
+					open: true,
+					entries: ["done"],
+				},
+				closed: false,
+			},
+		);
+		frame.remove();
 	});
 
 	it.each(["Delete", "Backspace"])("closes the side chat with %s on the focused tab", (key) =>
