@@ -291,7 +291,7 @@ describe("titleNeedsGeneration", () =>
 		);
 	});
 
-	it("asks again for an untitled session, but after a failed attempt only once the message count changes", () =>
+	it("asks again for an untitled session, but after a model failure only once it has moved on, and after an empty conversation on any change", () =>
 	{
 		const untitled =
 		{
@@ -303,6 +303,11 @@ describe("titleNeedsGeneration", () =>
 			...untitled,
 			failedAtMessageCount: 40,
 		};
+		const empty =
+		{
+			...untitled,
+			emptyAtMessageCount: 40,
+		};
 		const current =
 		{
 			customTitle: "klass",
@@ -313,11 +318,25 @@ describe("titleNeedsGeneration", () =>
 			customTitle: "klass",
 			messageCount: 41,
 		};
+		const movedOn =
+		{
+			customTitle: "klass",
+			messageCount: 40 + TITLE_REGENERATE_MESSAGES,
+		};
 		expect(
 			{
 				untitled: titleNeedsGeneration(untitled, current),
 				failedSameCount: titleNeedsGeneration(failed, current),
-				failedMoreMessages: titleNeedsGeneration(failed, moreMessages),
+				failedFewNew: titleNeedsGeneration(
+					failed,
+					{
+						customTitle: "klass",
+						messageCount: 40 + TITLE_REGENERATE_MESSAGES - 1,
+					},
+				),
+				failedMovedOn: titleNeedsGeneration(failed, movedOn),
+				emptySameCount: titleNeedsGeneration(empty, current),
+				emptyMoreMessages: titleNeedsGeneration(empty, moreMessages),
 				failedRenamed: titleNeedsGeneration(
 					failed,
 					{
@@ -338,7 +357,10 @@ describe("titleNeedsGeneration", () =>
 			{
 				untitled: true,
 				failedSameCount: false,
-				failedMoreMessages: true,
+				failedFewNew: false,
+				failedMovedOn: true,
+				emptySameCount: false,
+				emptyMoreMessages: true,
 				failedRenamed: true,
 				titledFailedSameCount: false,
 			},
@@ -766,7 +788,7 @@ describe("session title worker", () =>
 		consoleError.mockRestore();
 	});
 
-	it("asks again after a failed title only once the message count changes, however long it has been", async () =>
+	it("asks again after a failed title only once the conversation has moved on, however long it has been", async () =>
 	{
 		writeTranscript([PANE_NAME, PROMPT, REPLY]);
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -793,7 +815,13 @@ describe("session title worker", () =>
 			{
 				expect(consoleError).toHaveBeenCalledOnce();
 			});
-			requestSessionTitle(REQUEST, NOW + ONE_DAY_MS);
+			requestSessionTitle(
+				{
+					...REQUEST,
+					messageCount: REQUEST.messageCount + TITLE_REGENERATE_MESSAGES - 1,
+				},
+				NOW + ONE_DAY_MS,
+			);
 			await drained("sentinel-1");
 			const afterFailure =
 			{
@@ -803,7 +831,7 @@ describe("session title worker", () =>
 			requestSessionTitle(
 				{
 					...REQUEST,
-					messageCount: 3,
+					messageCount: REQUEST.messageCount + TITLE_REGENERATE_MESSAGES,
 				},
 				NOW + ONE_DAY_MS,
 			);

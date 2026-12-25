@@ -40,8 +40,10 @@ export interface StoredSessionTitle
 	title: string | null;
 	/** The session's message count when the row was written. */
 	messageCount: number;
-	/** In memory only: the last attempt gave no title at this message count, so wait for the count to change. */
+	/** In memory only: the last attempt failed at this message count, so wait for TITLE_REGENERATE_MESSAGES more. */
 	failedAtMessageCount?: number;
+	/** In memory only: there was no conversation to title at this message count, so wait for the count to change. */
+	emptyAtMessageCount?: number;
 }
 
 /** The transcript has nothing to title yet; not a model failure, so it is not logged. */
@@ -55,7 +57,8 @@ class NoConversationError extends Error
 
 /**
  * Whether the session needs a (new) title: never judged, renamed since, pane-named but still untitled, or moved on by
- * TITLE_REGENERATE_MESSAGES. After an attempt that gave no title it waits for the message count to change instead.
+ * TITLE_REGENERATE_MESSAGES since the stored title or the last failed attempt. When there was no conversation to title,
+ * which asks no model, it waits only for the message count to change.
  */
 export function titleNeedsGeneration(
 	stored: StoredSessionTitle | undefined,
@@ -68,8 +71,9 @@ export function titleNeedsGeneration(
 {
 	if (stored === undefined || stored.customTitle !== current.customTitle) return true;
 	if (!stored.paneNamed) return false;
-	if (stored.failedAtMessageCount !== undefined) return current.messageCount !== stored.failedAtMessageCount;
-	return stored.title === null || current.messageCount - stored.messageCount >= TITLE_REGENERATE_MESSAGES;
+	if (stored.emptyAtMessageCount !== undefined) return current.messageCount !== stored.emptyAtMessageCount;
+	if (stored.title === null && stored.failedAtMessageCount === undefined) return true;
+	return current.messageCount - (stored.failedAtMessageCount ?? stored.messageCount) >= TITLE_REGENERATE_MESSAGES;
 }
 
 function promptText(content: unknown): string | null
@@ -394,7 +398,8 @@ async function drainQueue(): Promise<void>
 			catch (err)
 			{
 				if (worker.stopped.aborted) continue;
-				// A failed attempt keeps the previous title and waits for a new message, so reads do not requeue it every time.
+				// A failed attempt keeps the previous title and waits for new messages, so reads do not requeue it every time.
+				const noConversation = err instanceof NoConversationError;
 				const previous = state.titles.get(sessionId);
 				const same = previous?.customTitle === customTitle;
 				state.titles.set(
@@ -407,10 +412,18 @@ async function drainQueue(): Promise<void>
 						cwdBasename: previous?.cwdBasename ?? null,
 						title: same ? previous.title : null,
 						messageCount: same ? previous.messageCount : messageCount,
-						failedAtMessageCount: messageCount,
+						...(noConversation
+							?
+								{
+									emptyAtMessageCount: messageCount,
+								}
+							:
+								{
+									failedAtMessageCount: messageCount,
+								}),
 					},
 				);
-				if (!(err instanceof NoConversationError))
+				if (!noConversation)
 				{
 					console.error(`Session title failed for ${sessionId}: ${errorLine(err)}`);
 				}
