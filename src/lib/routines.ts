@@ -45,6 +45,21 @@ export interface ExtractedRoutine
 	deletedAt: number | null;
 }
 
+/** A session's running loop or scheduled prompt, in the shape of upstream's desktop-only `session.loops`. */
+export const SessionLoopSchema = z.strictObject(
+	{
+		/** The CronCreate job id, which CronDelete takes. */
+		id: z.string(),
+		cron: z.string(),
+		humanSchedule: z.string().nullable(),
+		recurring: z.boolean(),
+		prompt: z.string(),
+		/** Null when a one-time prompt's time has passed but the session still lists it. */
+		nextRunAt: z.number().nullable(),
+	},
+);
+type SessionLoop = z.infer<typeof SessionLoopSchema>;
+
 const CronCreateResultSchema = z.strictObject(
 	{
 		id: z.string(),
@@ -469,6 +484,33 @@ export function routineStatus(
 		return listed ? "active" : "completed";
 	}
 	return routineNextRunAt(routine, now) === null ? "completed" : "active";
+}
+
+/** One session's active crons, oldest first. A cron without a job id is left out: nothing could cancel it. */
+export function sessionLoops(
+	routines: readonly ExtractedRoutine[],
+	live: LiveSessionRoutines | undefined,
+	now: number,
+): SessionLoop[]
+{
+	return routines
+		.toSorted((a, b) => a.createdAt - b.createdAt)
+		.flatMap((routine): SessionLoop[] =>
+		{
+			const {kind, routineId, schedule, humanSchedule, recurring, prompt} = routine;
+			if (kind !== "cron" || routineId === null || schedule === null) return [];
+			if (routineStatus(routine, live, now) !== "active") return [];
+			return [
+				{
+					id: routineId,
+					cron: schedule,
+					humanSchedule,
+					recurring,
+					prompt,
+					nextRunAt: routineNextRunAt(routine, now),
+				},
+			];
+		});
 }
 
 // ---------------------------------------------------------------------------

@@ -539,6 +539,7 @@ export const sessionQueryKeys =
 	branches: (id: string) => [...SESSION_QUERY_ROOT, id, "branches"] as const,
 	artifacts: (id: string) => [...SESSION_QUERY_ROOT, id, "artifacts"] as const,
 	subagents: (id: string) => [...SESSION_QUERY_ROOT, id, "subagents"] as const,
+	loops: (id: string) => [...SESSION_QUERY_ROOT, id, "loops"] as const,
 	workflows: (id: string) => [...SESSION_QUERY_ROOT, id, "workflows"] as const,
 	contextBreakdown: (id: string) => [...SESSION_QUERY_ROOT, id, "context-breakdown"] as const,
 	openIn: (id: string) => [...SESSION_QUERY_ROOT, id, "open-in"] as const,

@@ -55,18 +55,20 @@ export function deleteRoutinesForSessions(db: IndexDb, sessionIds: readonly stri
 }
 
 /**
- * Every indexed routine, newest first, with its Active/Completed status and next
- * run resolved against the sessions that are running right now.
+ * Every indexed routine, or one session's, newest first, with its Active/Completed
+ * status and next run resolved against the sessions that are running right now.
  */
 export function getRoutines(
 	db: IndexDb,
 	{
 		now,
 		liveSessions,
+		sessionId,
 	}:
 	{
 		now: number;
 		liveSessions: ReadonlyMap<string, LiveSessionRoutines>;
+		sessionId?: string;
 	},
 ): Routine[]
 {
@@ -79,6 +81,7 @@ export function getRoutines(
 		)
 		.from(schema.routines)
 		.leftJoin(schema.sessions, eq(schema.sessions.id, schema.routines.sessionId))
+		.where(sessionId === undefined ? undefined : eq(schema.routines.sessionId, sessionId))
 		.orderBy(desc(schema.routines.createdAt), desc(schema.routines.toolUseId))
 		.all();
 

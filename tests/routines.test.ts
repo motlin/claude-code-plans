@@ -1,9 +1,10 @@
+import {QueryClient} from "@tanstack/react-query";
 import {mkdirSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import type {Routine} from "../src/lib/api/routines";
+import {sessionLoopsQueryOptions, type Routine} from "../src/lib/api/routines";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import {indexJsonlFile} from "../src/lib/db/indexer";
 import {getRoutines} from "../src/lib/db/routine-index";
@@ -21,6 +22,7 @@ import
 	routineHref,
 	routineNextRunAt,
 	routineStatus,
+	sessionLoops,
 	sortRoutines,
 	type ExtractedRoutine,
 } from "../src/lib/routines";
@@ -544,6 +546,85 @@ describe("routineStatus", () =>
 	});
 });
 
+describe("sessionLoops", () =>
+{
+	it("lists the active crons that have a job id, oldest first", () =>
+	{
+		const now = new Date(2026, 8, 29, 10, 2).getTime();
+		const routines = [
+			extracted(
+				{
+					toolUseId: "toolu_once",
+					routineId: "once0001",
+					schedule: "30 10 29 9 *",
+					humanSchedule: "30 10 29 9 *",
+					recurring: false,
+					prompt: "Check the deploy",
+					createdAt: now - 1000,
+				},
+			),
+			extracted({}),
+			extracted(
+				{
+					toolUseId: "toolu_deleted",
+					routineId: "deleted1",
+					deletedAt: now - 1000,
+				},
+			),
+			extracted(
+				{
+					toolUseId: "toolu_no_id",
+					routineId: null,
+				},
+			),
+			extracted(
+				{
+					toolUseId: "toolu_wakeup",
+					kind: "wakeup",
+					routineId: null,
+					schedule: null,
+					humanSchedule: null,
+					recurring: false,
+					runOnceAt: now + 60_000,
+				},
+			),
+			extracted(
+				{
+					toolUseId: "toolu_cloud",
+					kind: "cloud",
+					routineId: "trig_1",
+				},
+			),
+		];
+		const live =
+		{
+			sessionCrons: null,
+			sessionCronsAt: null,
+		};
+		expect([sessionLoops(routines, live, now), sessionLoops(routines, undefined, now)]).toStrictEqual([
+			[
+				{
+					id: "abc12345",
+					cron: "*/5 * * * *",
+					humanSchedule: "Every 5 minutes",
+					recurring: true,
+					prompt: "Poll the PR",
+					nextRunAt: new Date(2026, 8, 29, 10, 5).getTime(),
+				},
+				{
+					id: "once0001",
+					cron: "30 10 29 9 *",
+					humanSchedule: "30 10 29 9 *",
+					recurring: false,
+					prompt: "Check the deploy",
+					nextRunAt: new Date(2026, 8, 29, 10, 30).getTime(),
+				},
+			],
+			[],
+		]);
+	});
+});
+
 describe("routineNextRunAt", () =>
 {
 	it("uses the cron for recurring routines and the fixed time for one-time routines", () =>
@@ -905,6 +986,10 @@ describe("routine index", () =>
 
 	afterEach(() =>
 	{
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+		vi.doUnmock("../src/lib/db");
+		vi.doUnmock("../src/lib/active-session-store");
 		db.close();
 		rmSync(
 			testDir,
@@ -987,5 +1072,104 @@ describe("routine index", () =>
 		writeFileSync(filePath, JSON.stringify(lines[0]) + "\n");
 		await indexJsonlFile(db.index, filePath, projectId);
 		expect(db.index.select().from(schema.routines).all()).toStrictEqual([]);
+	});
+
+	it("serves one session's loops to its query, leaving out other sessions'", async () =>
+	{
+		const otherSessionId = "session-routines-b";
+		for (const [id, call] of [
+			[sessionId, recurringCron],
+			[otherSessionId, oneShotCron],
+		] as const)
+		{
+			const filePath = join(testDir, projectId, `${id}.jsonl`);
+			writeFileSync(
+				filePath,
+				callRecords(call)
+					.map((record) => JSON.stringify(record))
+					.join("\n") + "\n",
+			);
+			await indexJsonlFile(db.index, filePath, projectId);
+		}
+		const live =
+		{
+			sessionCrons: null,
+			sessionCronsAt: null,
+		};
+		vi.doMock("../src/lib/db", () => (
+		{
+			getDb: () => db,
+		}));
+		vi.doMock("../src/lib/active-session-store", () => (
+		{
+			liveSessionRoutines: () =>
+				new Map([
+					[sessionId, live],
+					[otherSessionId, live],
+				]),
+		}));
+		vi.useFakeTimers(
+			{
+				toFake: ["Date"],
+				now: new Date(2026, 8, 16, 12, 2),
+			},
+		);
+		const {Route} = await import("../src/routes/api/sessions.$id.loops");
+		const {handlers} = (
+			Route as unknown as
+			{
+				options:
+				{
+					server:
+					{
+						handlers:
+						{
+							GET: (context: {
+								params:
+								{
+									id: string;
+								};
+							}) => Promise<Response>;
+						};
+					};
+				};
+			}
+		).options.server;
+		const requests: string[] = [];
+		vi.stubGlobal("fetch", async (url: string) =>
+		{
+			requests.push(new URL(url, "http://localhost").pathname);
+			return handlers.GET(
+				{
+					params:
+					{
+						id: sessionId,
+					},
+				},
+			);
+		});
+
+		const loops = await new QueryClient().query(sessionLoopsQueryOptions(sessionId));
+
+		expect(
+			{
+				requests,
+				loops,
+			},
+		).toStrictEqual(
+			{
+				requests: [`/api/sessions/${sessionId}/loops`],
+				loops: [
+					{
+						id: "4e4825bd",
+						cron: "*/5 * * * *",
+						humanSchedule: "Every 5 minutes",
+						recurring: true,
+						prompt: "Check draft PR #12.",
+						nextRunAt: new Date(2026, 8, 16, 12, 5).getTime(),
+					},
+				],
+			},
+		);
 	});
 });

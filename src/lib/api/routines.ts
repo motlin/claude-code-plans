@@ -1,7 +1,8 @@
 import {queryOptions} from "@tanstack/react-query";
 import {z} from "zod";
-import {RoutineKindSchema, RoutineStatusSchema} from "../routines";
+import {RoutineKindSchema, RoutineStatusSchema, SessionLoopSchema} from "../routines";
 import {apiFetch} from "./client";
+import {sessionQueryKeys} from "./sessions";
 
 const RoutineSchema = z.strictObject(
 	{
@@ -46,3 +47,22 @@ export const routinesQueryOptions = queryOptions(
 		staleTime: 30_000,
 	},
 );
+
+export const SessionLoopListResponse = z.array(SessionLoopSchema);
+
+/** Keyed under the session detail so a session refresh also refetches its loops. */
+export const sessionLoopsQueryOptions = (sessionId: string) =>
+	queryOptions(
+		{
+			queryKey: sessionQueryKeys.loops(sessionId),
+			queryFn: async ({signal}) =>
+				apiFetch(
+					`/api/sessions/${encodeURIComponent(sessionId)}/loops`,
+					SessionLoopListResponse,
+					{
+						signal,
+					},
+				),
+			staleTime: 30_000,
+		},
+	);
