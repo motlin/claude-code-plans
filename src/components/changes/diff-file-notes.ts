@@ -108,3 +108,28 @@ export function headerNotes(facts: DiffFileFacts): DiffFileHeaderNote[]
 		);
 	return notes;
 }
+
+/** Upstream `Is.stalePath`: wraps the folded tooltip text when the viewed mark is stale. */
+const STALE_TOOLTIP = "{path} (changed since you viewed it)";
+
+export interface HeaderTooltipInput
+{
+	path: string;
+	prevPath?: string | undefined;
+	facts: DiffFileFacts;
+	/** The file changed after it was marked viewed. */
+	stale?: boolean | undefined;
+}
+
+/** The name tooltip: the path (or the rename), with each note's template folded over it in order, stale last. */
+export function headerTooltip({path, prevPath, facts, stale}: HeaderTooltipInput): string
+{
+	const renamed = prevPath !== undefined && prevPath !== path;
+	const templates = headerNotes(facts).map((note) => note.tooltip);
+	if (stale === true) templates.push(STALE_TOOLTIP);
+	return templates.reduce(
+		// A replacer function, because a path such as `$&.ts` would be read as a replacement pattern.
+		(text, template) => template.replace("{path}", () => text),
+		renamed ? `${prevPath} → ${path}` : path,
+	);
+}
