@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FailedUserRow, HeldUserRow, SendingUserRow} from "../src/components/pending-user-row";
+import {installWidthObservers} from "./helpers/width-observer";
 import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, REPLY_PROMPT, replyBubble, STRIP_CLASS} from "./pending-attachments";
 
 describe("pending rows with composed attachments", () =>
@@ -87,9 +88,15 @@ describe("pending rows with composed attachments", () =>
 	});
 });
 
+beforeEach(() =>
+{
+	installWidthObservers();
+});
+
 afterEach(() =>
 {
 	cleanup();
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {readFileSync} from "node:fs";
-import {cleanup, fireEvent, render, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
@@ -16,16 +16,28 @@ stubSettings(
 );
 stubClaudeEvents();
 
+/** The callbacks watching each observed element, run by `resizeBody`. */
+const resizeCallbacks = new Map<Element, Set<() => void>>();
+
 class FakeResizeObserver
 {
-	observe()
+	readonly #callback: () => void;
+	constructor(callback: () => void)
 	{
+		this.#callback = callback;
 	}
-	unobserve()
+	observe(target: Element)
 	{
+		const callbacks = resizeCallbacks.get(target) ?? new Set();
+		resizeCallbacks.set(target, callbacks.add(this.#callback));
+	}
+	unobserve(target: Element)
+	{
+		resizeCallbacks.get(target)?.delete(this.#callback);
 	}
 	disconnect()
 	{
+		for (const callbacks of resizeCallbacks.values()) callbacks.delete(this.#callback);
 	}
 	takeRecords()
 	{
@@ -61,6 +73,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	resizeCallbacks.clear();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
@@ -91,6 +104,17 @@ function renderPrompt(content: string): HTMLElement
 			transcriptMode="normal"
 		/>,
 	).container;
+}
+
+/** Give the message body a new height and report it to the observers. */
+function resizeBody(container: HTMLElement, height: number): void
+{
+	scrollHeight = height;
+	act(() =>
+	{
+		for (const callback of resizeCallbacks.get(container.querySelector(".cds-user-message-body")!) ?? [])
+			callback();
+	});
 }
 
 /** The fold, its screen reader note and its toggle, with the generated id reduced to whether the toggle points at it. */
@@ -214,6 +238,108 @@ describe("SessionChat long-bubble Show more toggle", () =>
 				body: UNFOLDED_BODY,
 				notes: [],
 				toggles: [],
+			},
+		);
+	});
+
+	it("measures again when the body's size changes, with 3px of slack once it overflows", () =>
+	{
+		scrollHeight = 300;
+		const container = renderPrompt("a growing prompt");
+		const heights = [301, 298, 0, 297, 298, 301];
+		const labels = heights.map((height) =>
+		{
+			resizeBody(container, height);
+			return fold(container).toggles.map(({text}) => text);
+		});
+		fireEvent.click(within(container).getByTestId("user-message-show-more"));
+		const expanded = fold(container).toggles.map(({text}) => text);
+		// Fitting again forgets the expansion, so the next overflow folds.
+		resizeBody(container, 200);
+		resizeBody(container, 400);
+
+		expect(
+			{
+				labels,
+				expanded,
+				regrown: fold(container),
+			},
+		).toStrictEqual(
+			{
+				labels: [["Show more"], ["Show more"], ["Show more"], [], [], ["Show more"]],
+				expanded: ["Show less"],
+				regrown: FOLDED,
+			},
+		);
+	});
+
+	it("keeps controls hidden by the fold out of the tab order, and gives each its tabindex back", async () =>
+	{
+		scrollHeight = 400;
+		const container = renderPrompt("see https://example.com/fabricated");
+		const link = within(container).getByRole("link");
+		const added = document.createElement("div");
+		added.tabIndex = 0;
+		const alreadyOut = document.createElement("button");
+		alreadyOut.tabIndex = -1;
+		const tabIndexes = () => [link, added, alreadyOut].map((element) => element.getAttribute("tabindex"));
+		const button = within(container).getByTestId("user-message-show-more");
+		await act(async () =>
+		{
+			container.querySelector(".cds-user-message-body")!.append(added, alreadyOut);
+			// The MutationObserver reports in a microtask.
+			await Promise.resolve();
+		});
+		const folded = tabIndexes();
+		fireEvent.click(button);
+		const expanded = tabIndexes();
+		fireEvent.click(button);
+
+		expect(
+			{
+				folded,
+				expanded,
+				refolded: tabIndexes(),
+			},
+		).toStrictEqual(
+			{
+				folded: ["-1", "-1", "-1"],
+				expanded: [null, "0", "-1"],
+				refolded: ["-1", "-1", "-1"],
+			},
+		);
+	});
+
+	it("opens the fold for visible keyboard focus inside it, and for focus already inside when it lands", () =>
+	{
+		scrollHeight = 400;
+		const container = renderPrompt("see https://example.com/fabricated");
+		const link = within(container).getByRole("link");
+		const labels = () => fold(container).toggles.map(({text}) => text);
+		const focusVisible = vi.spyOn(link, "matches").mockReturnValue(false);
+		fireEvent.focus(link);
+		const pointerFocus = labels();
+		focusVisible.mockImplementation((selector) => selector === ":focus-visible");
+		fireEvent.focus(link);
+		const keyboardFocus = labels();
+		focusVisible.mockRestore();
+		resizeBody(container, 200);
+		link.focus();
+		resizeBody(container, 400);
+
+		expect(
+			{
+				pointerFocus,
+				keyboardFocus,
+				focusedBeforeFold: labels(),
+				tabIndex: link.getAttribute("tabindex"),
+			},
+		).toStrictEqual(
+			{
+				pointerFocus: ["Show more"],
+				keyboardFocus: ["Show less"],
+				focusedBeforeFold: ["Show less"],
+				tabIndex: null,
 			},
 		);
 	});

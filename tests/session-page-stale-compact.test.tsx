@@ -28,6 +28,7 @@ import {resetColdResumeStore} from "../src/lib/cold-resume-notice";
 import {usageQueryOptions} from "../src/lib/api/usage";
 import {ToastProvider} from "../src/components/toast";
 import {SettingsProvider} from "../src/components/settings-provider";
+import {installWidthObservers} from "./helpers/width-observer";
 
 // session-chat pulls in HMR-persisted module state that jsdom cannot evaluate; the stand-in renders the band and the API error card's Compact.
 vi.mock("../src/components/session-chat", () => (
@@ -369,6 +370,7 @@ beforeEach(() =>
 {
 	resetColdResumeStore();
 	stubBrowserGlobals();
+	installWidthObservers();
 	vi.spyOn(document, "hasFocus").mockReturnValue(true);
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
-import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import
 {
@@ -12,11 +12,18 @@ import
 	WaitingUserTurn,
 } from "../src/components/waiting-user-turn";
 import {PanelsOff} from "./fizzy-lake-off";
+import {installWidthObservers} from "./helpers/width-observer";
 import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, REPLY_PROMPT, replyBubble} from "./pending-attachments";
+
+beforeEach(() =>
+{
+	installWidthObservers();
+});
 
 afterEach(() =>
 {
 	cleanup();
+	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 });
 
