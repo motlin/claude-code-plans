@@ -2,6 +2,7 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 
 import {fileContentUrl, fileViewQueryOptions} from "../../lib/api/file";
 import type {AttachContextHandler, ContextAttachment} from "../../lib/context-attach";
+import {canMentionPath} from "../../lib/file-mentions";
 import type {FileTabsAction} from "../../lib/file-tabs";
 import {requestFindInFile} from "../../lib/find-in-file-request";
 import {CopySubmenu, FileActionsMenuItems, OpenInSubmenu, ShowInFinderItem} from "./file-actions-menu";
@@ -20,8 +21,11 @@ interface SharedItemsProps
 	/** Absolute path of the file or folder. */
 	path: string;
 	cwd: string | undefined;
-	/** What "Attach as context" attaches; the item is hidden without `onAttachContext`. */
-	attachment: () => ContextAttachment;
+	/**
+	 * What "Attach as context" attaches; the item is hidden without `onAttachContext`, and for a whole file whose
+	 * path can't be mentioned.
+	 */
+	attachment: ContextAttachment;
 	onAttachContext: AttachContextHandler | undefined;
 	/** Show ⇧⌘L beside "Attach as context", where the shortcut applies. */
 	attachShortcut?: string | undefined;
@@ -32,13 +36,14 @@ interface SharedItemsProps
 /** Attach as context · Copy ▸ {Absolute path?, Relative path, Filename}. */
 function SharedItems({path, cwd, attachment, onAttachContext, attachShortcut, absolutePath = true}: SharedItemsProps)
 {
+	const attachable = attachment.kind !== "file" || (attachment.path !== undefined && canMentionPath(attachment.path));
 	return (
 		<>
-			{onAttachContext !== undefined && (
+			{onAttachContext !== undefined && attachable && (
 				<MenuItem
 					onSelect={() =>
 					{
-						onAttachContext(attachment());
+						onAttachContext(attachment);
 					}}
 					{...(attachShortcut === undefined
 						? {}
@@ -142,11 +147,11 @@ export function TabMenuItems({path, cwd, onAttachContext, onRevealInTree, dispat
 			<SharedItems
 				path={path}
 				cwd={cwd}
-				attachment={() => (
+				attachment={
 				{
 					kind: "file",
 					path: mentionPath(path, cwd),
-				})}
+				}}
 				onAttachContext={onAttachContext}
 				absolutePath={false}
 			/>
@@ -285,7 +290,7 @@ interface ViewerMenuItemsProps
 	content: string | undefined;
 	/** The line VS Code opens at. */
 	line: number;
-	attachment: () => ContextAttachment;
+	attachment: ContextAttachment;
 	onAttachContext: AttachContextHandler | undefined;
 	attachShortcut: string;
 	/** Present when the source editor is the target. */

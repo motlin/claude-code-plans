@@ -10,6 +10,7 @@ import {attachContext} from "../src/lib/context-attach";
 import
 {
 	appendFileMention,
+	canMentionPath,
 	FILE_MENTION_DEBOUNCE_MS,
 	fileMentionMenuPosition,
 	fileMentionTrigger,
@@ -363,6 +364,36 @@ describe("appendFileMention", () =>
 				end,
 			},
 		);
+	});
+});
+
+describe("canMentionPath", () =>
+{
+	it.each([
+		['a"b.ts', false],
+		["a#b.ts", false],
+		["a\u00a0b.ts", false],
+		["x@[y].ts", false],
+		["a @b.ts", false],
+		["a\u3001@b.ts", false],
+		[" a.ts", false],
+		["a.ts ", false],
+		["a /", false],
+		["notes (agent)", false],
+		["src/.", false],
+		["src/..", false],
+		["../", false],
+		["/", false],
+		["", false],
+		["a b.ts", true],
+		["a@b.ts", true],
+		["page(1)", true],
+		["docs/", true],
+		[".claude/", true],
+		["../a.ts", true],
+	])("%j → %j", (path, expected) =>
+	{
+		expect(canMentionPath(path)).toBe(expected);
 	});
 });
 

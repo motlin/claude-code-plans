@@ -1,5 +1,6 @@
 import {revealFileInFinder} from "../../lib/api/file";
 import type {AttachContextHandler} from "../../lib/context-attach";
+import {canMentionPath} from "../../lib/file-mentions";
 import {vscodeFolderUrl} from "../../lib/session-open-in";
 import {useToast} from "../toast-context";
 import {MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger} from "../ui/menu";
@@ -182,6 +183,7 @@ export function FileActionsMenuItems({
 }: FileActionsMenuItemsProps)
 {
 	const relPath = relativeToCwd(path, cwd);
+	const mention = `${mentionPath(path, cwd)}${isDirectory ? "/" : ""}`;
 	const showFilesPane =
 		onOpenInFilesPane !== undefined && surface === "transcript" && FILES_PANE_EXTENSION.test(path);
 	const showDefaultApp =
@@ -189,14 +191,14 @@ export function FileActionsMenuItems({
 	return (
 		<>
 			{separatorBefore && <MenuSeparator />}
-			{attach && onAttachContext !== undefined && (
+			{attach && onAttachContext !== undefined && canMentionPath(mention) && (
 				<MenuItem
 					onSelect={() =>
 					{
 						onAttachContext(
 							{
 								kind: "file",
-								path: `${mentionPath(path, cwd)}${isDirectory ? "/" : ""}`,
+								path: mention,
 							},
 						);
 					}}

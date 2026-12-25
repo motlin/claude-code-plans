@@ -5,11 +5,12 @@ import {type ComponentProps} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FileActionsMenuItems} from "../src/components/files/file-actions-menu";
+import {ViewerMenuItems} from "../src/components/files/file-context-menu";
 import {isEditableText} from "../src/components/files/file-extensions";
 import {ToastProvider} from "../src/components/toast";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../src/components/ui/menu";
 import {writeClipboardText} from "../src/lib/clipboard";
-import type {AttachContextHandler} from "../src/lib/context-attach";
+import type {AttachContextHandler, ContextAttachment} from "../src/lib/context-attach";
 
 vi.mock("../src/lib/clipboard", () => (
 {
@@ -283,6 +284,18 @@ describe("FileActionsMenuItems", () =>
 		expect(await openedRows()).toStrictEqual(["Copy", "─", "Open in", "Show in Finder"]);
 	});
 
+	it("a path that can't be mentioned has no Attach as context", async () =>
+	{
+		renderMenu(
+			{
+				path: `${CWD}/a#b.ts`,
+				onAttachContext: vi.fn<AttachContextHandler>(),
+			},
+		);
+
+		expect(await openedRows()).toStrictEqual(["Copy", "─", "Open in", "Show in Finder"]);
+	});
+
 	it("gone hides Open in ▸ and Show in Finder", async () =>
 	{
 		renderMenu(
@@ -401,5 +414,51 @@ describe("FileActionsMenuItems", () =>
 				],
 			]);
 		});
+	});
+});
+
+describe("ViewerMenuItems", () =>
+{
+	it.each<[string, ContextAttachment, string[]]>([
+		[
+			"hides Attach as context for a whole file that can't be mentioned",
+			{
+				kind: "file",
+				path: "a#b.ts",
+			},
+			["Copy", "Copy file contents"],
+		],
+		[
+			"keeps Attach as context for a selection in that file",
+			{
+				kind: "selection",
+				path: "a#b.ts",
+				text: "const alice = 1;",
+			},
+			["Attach as context", "Copy", "Copy file contents"],
+		],
+	])("%s", async (_name, attachment, leadingRows) =>
+	{
+		render(
+			<ToastProvider>
+				<ContextMenu>
+					<ContextMenuTrigger>target</ContextMenuTrigger>
+					<MenuContent>
+						<ViewerMenuItems
+							path={`${CWD}/a#b.ts`}
+							cwd={CWD}
+							content="const alice = 1;"
+							line={1}
+							attachment={attachment}
+							onAttachContext={vi.fn<AttachContextHandler>()}
+							attachShortcut="cmd+shift+l"
+						/>
+					</MenuContent>
+				</ContextMenu>
+			</ToastProvider>,
+		);
+		fireEvent.contextMenu(screen.getByText("target"));
+
+		expect(await openedRows()).toStrictEqual([...leadingRows, "Download file", "─", "Open in", "Show in Finder"]);
 	});
 });

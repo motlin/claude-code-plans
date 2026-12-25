@@ -809,7 +809,7 @@ export function FileView({
 							cwd={cwd}
 							content={content}
 							line={line ?? 1}
-							attachment={() =>
+							attachment={
 								menuSelection ??
 								{
 									kind: "file",

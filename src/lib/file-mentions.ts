@@ -115,10 +115,34 @@ export function fileMentionMenuPosition({
 const QUOTED_MENTION_PATH = /\s|^agent-|^\[|[^A-Za-z0-9_]$/;
 const DRIVE_LETTER = /^[A-Za-z]:(?=[\\/])/;
 
+/** Characters that would end or break the mention: `"`, `#`, a no-break space, or an `@` that starts another one. */
+const BROKEN_MENTION_PATH = /["#\u00a0]|[\s\u3001\u3002\uff01\uff1f]@|@\[/;
+/** An empty, `.` or `..` last segment. */
+const DOT_SEGMENT_END = /(?:^|\/)\.{0,2}$/;
+
+/** A path without a folder's trailing slash. */
+function withoutTrailingSlash(path: string): string
+{
+	return path.replace(/\/$/, "");
+}
+
+/** Whether a path (a folder's ends in `/`) can be written as a mention; upstream offers no attach row for the rest. */
+export function canMentionPath(path: string): boolean
+{
+	const bare = withoutTrailingSlash(path);
+	return (
+		!BROKEN_MENTION_PATH.test(bare) &&
+		!DOT_SEGMENT_END.test(bare) &&
+		path === path.trim() &&
+		bare === bare.trim() &&
+		!path.endsWith(" (agent)")
+	);
+}
+
 /** `@path`, quoted as `@"path"` when upstream quotes it. A folder's trailing slash alone never forces quotes. */
 function mentionToken(path: string): string
 {
-	const bare = path.replace(/\/$/, "");
+	const bare = withoutTrailingSlash(path);
 	const quoted = QUOTED_MENTION_PATH.test(bare) || bare.replace(DRIVE_LETTER, "").includes(":");
 	return quoted ? `@"${path}"` : `@${path}`;
 }
