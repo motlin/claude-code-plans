@@ -88,6 +88,12 @@ export function isNoTerminalHost(error: unknown): boolean
 	return error.code === "connect-failed" || (error.status === 403 && error.code === undefined);
 }
 
+/** The launch's folder does not exist, so its shell command would fail too. */
+export function isFolderNotFound(error: unknown): error is HerdrRequestError
+{
+	return error instanceof HerdrRequestError && error.code === "folder-not-found";
+}
+
 /** The server holds no permission prompt for the session: the card answered is already gone. */
 export function isPermissionNotPending(error: unknown): boolean
 {

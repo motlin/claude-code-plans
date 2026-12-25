@@ -191,6 +191,20 @@ async function launchClaudeInHerdr(
 	};
 }
 
+/** The answer to every launch whose folder does not exist. */
+export function folderNotFoundResponse(cwd: string): Response
+{
+	return Response.json(
+		{
+			error: `Folder does not exist: ${cwd}`,
+			code: "folder-not-found",
+		},
+		{
+			status: 400,
+		},
+	);
+}
+
 export async function handleHerdrLaunch(
 	request: Request,
 	dependencies: HerdrLaunchDependencies = defaultHerdrLaunchDependencies,
@@ -229,15 +243,7 @@ export async function handleHerdrLaunch(
 	// Checked here because herdr opens the home folder in place of a missing one.
 	if (!(await dependencies.isDirectory(cwd)))
 	{
-		return Response.json(
-			{
-				error: `Folder does not exist: ${cwd}`,
-				code: "folder-not-found",
-			},
-			{
-				status: 400,
-			},
-		);
+		return folderNotFoundResponse(cwd);
 	}
 
 	const launchClaude = dependencies.launchClaude ?? launchClaudeInHerdr;

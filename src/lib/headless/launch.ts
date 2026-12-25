@@ -1,7 +1,8 @@
 import {homedir} from "node:os";
 
 import {terminalWritesEnabled} from "../config";
-import {HerdrLaunchRequestSchema} from "../herdr/launch";
+import {folderNotFoundResponse, HerdrLaunchRequestSchema} from "../herdr/launch";
+import {isDirectory} from "../is-directory";
 import {rejectCrossSite} from "../same-origin-guard";
 import {getHeadlessRegistry, type HeadlessLaunch} from "./registry";
 
@@ -10,6 +11,7 @@ export interface HeadlessLaunchDependencies
 	rejectRequest: (request: Request) => Response | null;
 	writesEnabled: () => boolean;
 	homeDir: () => string;
+	isDirectory: (path: string) => Promise<boolean>;
 	launch: (launch: HeadlessLaunch) =>
 	{
 		sessionId: string;
@@ -21,6 +23,7 @@ const defaultHeadlessLaunchDependencies: HeadlessLaunchDependencies =
 	rejectRequest: rejectCrossSite,
 	writesEnabled: terminalWritesEnabled,
 	homeDir: homedir,
+	isDirectory,
 	launch: (launch) => getHeadlessRegistry().launch(launch),
 };
 
@@ -56,6 +59,7 @@ export async function handleHeadlessLaunch(
 			},
 		);
 	const {cwd = dependencies.homeDir(), prompt, args} = parsed.data;
+	if (!(await dependencies.isDirectory(cwd))) return folderNotFoundResponse(cwd);
 	const {sessionId} = dependencies.launch(
 		{
 			cwd,

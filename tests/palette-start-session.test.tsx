@@ -355,6 +355,11 @@ async function pickProject(dialog: HTMLElement, input: HTMLElement, name: string
 	{
 		expect(headings(dialog)).toStrictEqual(["Choose a project"]);
 	});
+	clickProject(dialog, name);
+}
+
+function clickProject(dialog: HTMLElement, name: string)
+{
 	const row = [...dialog.querySelectorAll<HTMLElement>("[cmdk-item]")].find(
 		(item) => item.querySelector("[data-palette-label]")?.textContent === name,
 	);
@@ -978,8 +983,20 @@ describe("⌘K palette: start a new session", () =>
 		]);
 	});
 
-	it("launches Compose attachments as chips ahead of the prompt", async () =>
+	it("returns to the project picker when the folder is missing, keeping the Compose prompt and attachments for the next pick", async () =>
 	{
+		launchResponse = async () =>
+			Promise.resolve(
+				Response.json(
+					{
+						error: "Folder does not exist: /users/dev/older",
+						code: "folder-not-found",
+					},
+					{
+						status: 400,
+					},
+				),
+			);
 		const {dialog, input} = await openPalette();
 		fireEvent.keyDown(
 			input,
@@ -1041,22 +1058,45 @@ describe("⌘K palette: start a new session", () =>
 		{
 			expect(headings(dialog)).toStrictEqual(["Choose a project"]);
 		});
-		const row = [...dialog.querySelectorAll<HTMLElement>("[cmdk-item]")].find(
-			(item) => item.querySelector("[data-palette-label]")?.textContent === "older",
-		);
-		if (row === undefined) throw new Error("No project row older");
-		fireEvent.click(row);
+		clickProject(dialog, "older");
 
 		await waitFor(() =>
 		{
-			expect(launchCalls.length).toBe(1);
+			expect(document.querySelector("[data-toast]")?.textContent).toContain(
+				"Folder does not exist: /users/dev/older",
+			);
 		});
-		expect(launchBody(launchCalls[0])).toStrictEqual(
+		expect(
 			{
-				cwd: "/users/dev/older",
-				prompt: "@/cache/attachments/uuid.txt\n\nsummarize this",
+				headings: headings(dialog),
+				pending: readPendingLaunches(),
+				clipboard: writeText.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				headings: ["Choose a project"],
+				pending: [],
+				clipboard: [],
 			},
 		);
+
+		clickProject(dialog, "newest");
+
+		await waitFor(() =>
+		{
+			expect(launchCalls.length).toBe(2);
+		});
+		const prompt = "@/cache/attachments/uuid.txt\n\nsummarize this";
+		expect(launchCalls.map(launchBody)).toStrictEqual([
+			{
+				cwd: "/users/dev/older",
+				prompt,
+			},
+			{
+				cwd: "/users/dev/newest",
+				prompt,
+			},
+		]);
 	});
 
 	it("disables Compose's Search Tab view hint while launching", async () =>

@@ -95,7 +95,7 @@ import {artifactsQueryOptions, type ArtifactSummary} from "../lib/api/artifacts"
 import {isTypeMediaIconWord, resolveArtifactMark, TYPE_MEDIA_ICONS} from "../lib/artifact-mark";
 import {ArtifactGlyph, ArtifactMark} from "./artifact-mark";
 import {encodeFilePath} from "../lib/api/file";
-import {launchHerdrSession} from "../lib/api/herdr";
+import {isFolderNotFound, launchHerdrSession} from "../lib/api/herdr";
 import
 {
 	addPendingLaunch,
@@ -2434,7 +2434,12 @@ function PalettePopup({
 		const launch =
 		{
 			cwd: project.projectPath,
-			prompt: composePrompt(startPrompt, takeContextChips(COMPOSE_DRAFT_KEY), []),
+			// The attachments stay until the palette closes, so a missing folder can be swapped for another project.
+			prompt: composePrompt(
+				startPrompt,
+				composeChips.filter((chip) => chip.status !== "pending"),
+				[],
+			),
 		};
 		const since = Date.now();
 		reportSendHold(true);
@@ -2462,9 +2467,21 @@ function PalettePopup({
 				},
 			);
 		}
-		catch
+		catch (error)
 		{
 			clearPendingLaunch(key);
+			if (isFolderNotFound(error))
+			{
+				toast(
+					{
+						kind: "error",
+						message: error.message,
+					},
+				);
+				reportSendHold(false);
+				openStartPicker();
+				return;
+			}
 			const copied = await writeClipboardText(buildClaudeCopyCommand(launch));
 			toast(
 				copied

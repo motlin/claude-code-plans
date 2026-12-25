@@ -2353,9 +2353,9 @@ describe("HomeComposer", () =>
 			for (const chip of getContextChips("home")) removeContextChip("home", chip.id);
 		});
 
-		async function sendAndFail(prompt = "fix the flaky test")
+		async function sendAndFail(prompt = "fix the flaky test", response = failedLaunch)
 		{
-			launchResponse = failedLaunch;
+			launchResponse = response;
 			await renderApp();
 			await typePrompt(prompt);
 			fireEvent.click(
@@ -2372,36 +2372,61 @@ describe("HomeComposer", () =>
 			});
 		}
 
-		it("puts the prompt back and shows the start-failed card above the composer without a toast or clipboard write", async () =>
-		{
-			await sendAndFail();
+		it.each([
+			{
+				name: "herdr times out",
+				response: failedLaunch,
+				message: "herdr agent.start timed out",
+			},
+			{
+				name: "the folder is missing",
+				response: async () =>
+					Promise.resolve(
+						Response.json(
+							{
+								error: "Folder does not exist: /users/dev/it's",
+								code: "folder-not-found",
+							},
+							{
+								status: 400,
+							},
+						),
+					),
+				message: "Folder does not exist: /users/dev/it's",
+			},
+		])(
+			"puts the prompt back and shows the start-failed card above the composer without a toast or clipboard write when $name",
+			async ({response, message}) =>
+			{
+				await sendAndFail("fix the flaky test", response);
 
-			const shown = card();
-			expect(
-				{
-					value: textarea().value,
-					startFailed: shown?.hasAttribute("data-start-failed"),
-					alert: shown?.querySelector("[role=alert]")?.textContent,
-					message: shown?.querySelector("[data-api-error-details] .whitespace-pre-wrap")?.textContent,
-					nextHoldsComposer:
-						shown?.parentElement?.nextElementSibling?.nextElementSibling?.nextElementSibling?.querySelector(
-							"[data-composer-card]",
-						) !== null,
-					toast: document.querySelectorAll("[data-toast]").length,
-					clipboard: writeText.mock.calls,
-				},
-			).toStrictEqual(
-				{
-					value: "fix the flaky test",
-					startFailed: true,
-					alert: "Something went wrong Try sending your message again. If it keeps failing, the error details show why.",
-					message: "herdr agent.start timed out",
-					nextHoldsComposer: true,
-					toast: 0,
-					clipboard: [],
-				},
-			);
-		});
+				const shown = card();
+				expect(
+					{
+						value: textarea().value,
+						startFailed: shown?.hasAttribute("data-start-failed"),
+						alert: shown?.querySelector("[role=alert]")?.textContent,
+						message: shown?.querySelector("[data-api-error-details] .whitespace-pre-wrap")?.textContent,
+						nextHoldsComposer:
+							shown?.parentElement?.nextElementSibling?.nextElementSibling?.nextElementSibling?.querySelector(
+								"[data-composer-card]",
+							) !== null,
+						toast: document.querySelectorAll("[data-toast]").length,
+						clipboard: writeText.mock.calls,
+					},
+				).toStrictEqual(
+					{
+						value: "fix the flaky test",
+						startFailed: true,
+						alert: "Something went wrong Try sending your message again. If it keeps failing, the error details show why.",
+						message,
+						nextHoldsComposer: true,
+						toast: 0,
+						clipboard: [],
+					},
+				);
+			},
+		);
 
 		it("relaunches the unchanged prompt from Try again, clearing the card while the launch is pending", async () =>
 		{

@@ -3,12 +3,16 @@ import {describe, expect, it} from "vite-plus/test";
 import {handleHeadlessLaunch, type HeadlessLaunchDependencies} from "../src/lib/headless/launch";
 import type {HeadlessLaunch} from "../src/lib/headless/registry";
 
-function dependencies(launches: HeadlessLaunch[], writesEnabled = true): HeadlessLaunchDependencies
+function dependencies(
+	launches: HeadlessLaunch[],
+	overrides: Partial<HeadlessLaunchDependencies> = {},
+): HeadlessLaunchDependencies
 {
 	return {
 		rejectRequest: () => null,
-		writesEnabled: () => writesEnabled,
+		writesEnabled: () => true,
 		homeDir: () => "/Users/alice",
+		isDirectory: async () => Promise.resolve(true),
 		launch: (launch) =>
 		{
 			launches.push(launch);
@@ -16,6 +20,7 @@ function dependencies(launches: HeadlessLaunch[], writesEnabled = true): Headles
 				sessionId: "headless-session-alice",
 			};
 		},
+		...overrides,
 	};
 }
 
@@ -85,27 +90,56 @@ describe("handleHeadlessLaunch", () =>
 		]);
 	});
 
-	it("refuses while Live terminal input is off and launches nothing", async () =>
+	it.each([
+		{
+			name: "while Live terminal input is off",
+			body:
+			{
+				prompt: "Say pong",
+			},
+			overrides:
+			{
+				writesEnabled: () => false,
+			},
+			status: 403,
+			answer:
+			{
+				error: "Live terminal input is off",
+			},
+		},
+		{
+			name: "when the requested folder does not exist",
+			body:
+			{
+				cwd: "/fixture/missing",
+			},
+			overrides:
+			{
+				isDirectory: async (path: string) => Promise.resolve(path !== "/fixture/missing"),
+			},
+			status: 400,
+			answer:
+			{
+				error: "Folder does not exist: /fixture/missing",
+				code: "folder-not-found",
+			},
+		},
+	])("refuses $name and launches nothing", async ({body, overrides, status, answer}) =>
 	{
 		const launches: HeadlessLaunch[] = [];
 
-		const response = await handleHeadlessLaunch(
-			post(
-				{
-					prompt: "Say pong",
-				},
-			),
-			dependencies(launches, false),
-		);
+		const response = await handleHeadlessLaunch(post(body), dependencies(launches, overrides));
 
 		expect(
 			{
 				status: response.status,
+				body: await response.json(),
 				launches,
 			},
 		).toStrictEqual(
 			{
-				status: 403,
+				status,
+				body: answer,
 				launches: [],
 			},
 		);
