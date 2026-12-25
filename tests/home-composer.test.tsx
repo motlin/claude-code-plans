@@ -13,7 +13,13 @@ import
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import type {ReactElement} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {__pendingLaunchTesting, launchSettledAt, readPendingLaunches} from "../src/lib/pending-launch-store";
+import
+{
+	__pendingLaunchTesting,
+	launchedMode,
+	launchSettledAt,
+	readPendingLaunches,
+} from "../src/lib/pending-launch-store";
 import {Composer} from "../src/components/composer";
 import {COMPOSER_EDITOR_ROW_LG_CLASS, COMPOSER_TALL_EDITOR_CLASS} from "../src/components/composer-tokens";
 import {HOME_RECENT_LIMIT} from "../src/components/home/home-composer";
@@ -1951,6 +1957,15 @@ describe("HomeComposer", () =>
 			},
 		);
 		const launchedByFocus = launchCalls.length;
+		openModeMenu();
+		fireEvent.click(
+			within(await screen.findByRole("menu")).getByRole(
+				"menuitemradio",
+				{
+					name: /^Plan/,
+				},
+			),
+		);
 		await typePrompt("fix the flaky test");
 		fireEvent.click(
 			screen.getByRole(
@@ -1998,6 +2013,7 @@ describe("HomeComposer", () =>
 			{
 				pending: readPendingLaunches(),
 				settled: launchSettledAt("new-session") !== undefined,
+				mode: launchedMode("new-session"),
 				launchedByFocus,
 				views: localStorage.getItem("ccp-transcript-mode-by-session"),
 			},
@@ -2005,6 +2021,7 @@ describe("HomeComposer", () =>
 			{
 				pending: [],
 				settled: true,
+				mode: "plan",
 				launchedByFocus: 0,
 				views: JSON.stringify(
 					{

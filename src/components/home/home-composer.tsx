@@ -40,6 +40,7 @@ import
 	addPendingLaunch,
 	clearPendingLaunch,
 	markPendingLaunchStarted,
+	rememberLaunchedMode,
 	settlePendingLaunch,
 } from "../../lib/pending-launch-store";
 import {Composer} from "../composer";
@@ -139,6 +140,8 @@ export function HomeComposer({
 				worktree: boolean;
 				/** The sidebar's skeleton row for this launch (pending-launch store). */
 				key: string;
+				/** The draft's permission mode, which the session's composer holds until it reports its own. */
+				mode: string;
 		  })
 		| null
 	>(null);
@@ -269,6 +272,7 @@ export function HomeComposer({
 							{
 								hookPermissionMode: null,
 								jsonlPermissionMode: null,
+								launchedMode: null,
 								settingsDefaultMode: draftMode.mode,
 								statuslineModel: null,
 								statuslineModelId: null,
@@ -316,6 +320,7 @@ export function HomeComposer({
 		if (id === null) return;
 		setPendingLaunch(null);
 		settlePendingLaunch(pendingLaunch.key, id);
+		rememberLaunchedMode(id, pendingLaunch.mode);
 		assignLaunchedSession(id);
 		applyFocusPick(id);
 		void navigate(
@@ -467,6 +472,7 @@ export function HomeComposer({
 						sessionId,
 						worktree: worktree.useWorktree,
 						key,
+						mode: permissionMode ?? draftMode.mode,
 					},
 				);
 			}
@@ -502,6 +508,7 @@ export function HomeComposer({
 						sessionId: error.sessionId,
 						worktree: worktree.useWorktree,
 						key,
+						mode: permissionMode ?? draftMode.mode,
 					},
 				);
 			}

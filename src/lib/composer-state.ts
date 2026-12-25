@@ -33,6 +33,8 @@ export interface ComposerStateSources
 	/** `permission_mode` from the latest hook event; `""` means the turn context was cleared. */
 	hookPermissionMode: string | null | undefined;
 	jsonlPermissionMode: string | null;
+	/** The mode this tab launched the session in, shown until the session reports its own. */
+	launchedMode: string | null;
 	settingsDefaultMode: string | null;
 	/** The statusline's `model.display_name`. */
 	statuslineModel: string | null;
@@ -92,9 +94,15 @@ export interface ComposerUsage
 	scoped?: ScopedMeter[];
 }
 
+export interface ComposerMode extends ComposerLabelled
+{
+	/** The launched mode, held until the session reports its own (upstream's `enB`): its chip has no X. */
+	held?: true;
+}
+
 export interface ComposerState
 {
-	mode: ComposerLabelled | null;
+	mode: ComposerMode | null;
 	/** Trigger text, e.g. "Opus 5.5". */
 	model: string;
 	/** The id behind `model`; the Model menu checks its row. */
@@ -201,11 +209,9 @@ function resolveComposerUsage(sources: ComposerStateSources, modelId: string): C
  */
 export function resolveComposerState(sources: ComposerStateSources): ComposerState
 {
-	const modeId =
-		nonEmpty(sources.hookPermissionMode) ??
-		nonEmpty(sources.jsonlPermissionMode) ??
-		nonEmpty(sources.settingsDefaultMode) ??
-		null;
+	const reportedMode = nonEmpty(sources.hookPermissionMode) ?? nonEmpty(sources.jsonlPermissionMode);
+	const heldMode = reportedMode === undefined ? nonEmpty(sources.launchedMode) : undefined;
+	const modeId = reportedMode ?? heldMode ?? nonEmpty(sources.settingsDefaultMode) ?? null;
 	const modelId =
 		nonEmpty(sources.statuslineModelId) ??
 		nonEmpty(sources.lastAssistantModel) ??
@@ -223,6 +229,12 @@ export function resolveComposerState(sources: ComposerStateSources): ComposerSta
 					{
 						id: modeId,
 						label: MODE_LABELS[modeId] ?? modeId,
+						...(heldMode === undefined
+							? {}
+							:
+								{
+									held: true,
+								}),
 					},
 		model: nonEmpty(sources.statuslineModel) ?? formatModelName(modelId) ?? modelId,
 		modelId,

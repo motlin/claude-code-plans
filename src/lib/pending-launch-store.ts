@@ -37,6 +37,8 @@ let entries: readonly PendingLaunchEntry[] = [];
 const giveUpTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** When each launched session's launch settled, for its row's first-title reveal. */
 const settledAt = new Map<string, number>();
+/** The permission mode each session this tab opened from home was launched in. */
+const launchedModes = new Map<string, string>();
 const listeners = new Set<() => void>();
 
 function publish(next: readonly PendingLaunchEntry[]): void
@@ -118,6 +120,18 @@ export function readPendingLaunches(): readonly PendingLaunchEntry[]
 export function launchSettledAt(sessionId: string): number | undefined
 {
 	return settledAt.get(sessionId);
+}
+
+/** Home is opening the session it launched in `mode`: its composer shows that mode until the session reports one. */
+export function rememberLaunchedMode(sessionId: string, mode: string): void
+{
+	launchedModes.set(sessionId, mode);
+}
+
+/** The mode this tab launched `sessionId` in, or null for any other session. */
+export function launchedMode(sessionId: string): string | null
+{
+	return launchedModes.get(sessionId) ?? null;
 }
 
 export function subscribePendingLaunches(listener: () => void): () => void
@@ -236,5 +250,6 @@ export const __pendingLaunchTesting =
 		giveUpTimers.clear();
 		entries = [];
 		settledAt.clear();
+		launchedModes.clear();
 	},
 };

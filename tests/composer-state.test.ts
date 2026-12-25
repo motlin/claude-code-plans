@@ -78,6 +78,7 @@ const EMPTY_SOURCES: ComposerStateSources =
 {
 	hookPermissionMode: null,
 	jsonlPermissionMode: null,
+	launchedMode: null,
 	settingsDefaultMode: null,
 	statuslineModel: null,
 	statuslineModelId: null,
@@ -277,18 +278,45 @@ describe("resolveComposerState precedence", () =>
 			settings: null,
 			expected: null,
 		},
-	])("mode: hook=$hook jsonl=$jsonl settings=$settings", ({hook, jsonl, settings, expected}) =>
-	{
-		const state = resolveComposerState(
+		{
+			hook: null,
+			jsonl: null,
+			launched: "plan",
+			settings: "auto",
+			expected:
 			{
-				...EMPTY_SOURCES,
-				hookPermissionMode: hook,
-				jsonlPermissionMode: jsonl,
-				settingsDefaultMode: settings,
+				id: "plan",
+				label: "Plan",
+				held: true,
 			},
-		);
-		expect(state.mode).toStrictEqual(expected);
-	});
+		},
+		{
+			hook: null,
+			jsonl: "acceptEdits",
+			launched: "plan",
+			settings: "auto",
+			expected:
+			{
+				id: "acceptEdits",
+				label: "Accept edits",
+			},
+		},
+	])(
+		"mode: hook=$hook jsonl=$jsonl launched=$launched settings=$settings",
+		({hook, jsonl, launched = null, settings, expected}) =>
+		{
+			const state = resolveComposerState(
+				{
+					...EMPTY_SOURCES,
+					hookPermissionMode: hook,
+					jsonlPermissionMode: jsonl,
+					launchedMode: launched,
+					settingsDefaultMode: settings,
+				},
+			);
+			expect(state.mode).toStrictEqual(expected);
+		},
+	);
 
 	it.each([
 		{
@@ -2287,6 +2315,7 @@ describe("withAccountLimits", () =>
 			{
 				hookPermissionMode: null,
 				jsonlPermissionMode: null,
+				launchedMode: null,
 				settingsDefaultMode: null,
 				statuslineModel: null,
 				statuslineModelId: "claude-fable-1",

@@ -790,7 +790,7 @@ describe("Composer mode menu consent guard", () =>
 
 	const readout = () => document.querySelector("[data-chin-mode]")?.textContent;
 
-	it("asks before the first Bypass in a folder, stores the ack on confirm, then applies the pick, which the chip names and its X undoes", async () =>
+	it("asks before the first Bypass in a folder, stores the ack on confirm, then applies the pick, which the chip names and its X undoes, though a launch's held chip has no X", async () =>
 	{
 		const {onSend, posts} = renderGuarded(
 			{
@@ -841,10 +841,34 @@ describe("Composer mode menu consent guard", () =>
 			expect(modeChipParts()).toBeNull();
 		});
 		const focused = document.activeElement?.getAttribute("aria-label");
+		const announced = document.querySelector('[data-announce-key="code-permission-mode"]')?.textContent;
 		sendPrompt("Continue Erin's test on Auto");
+		cleanup();
+
+		renderComposer(
+			{
+				chin:
+				{
+					...CHIN,
+					mode:
+					{
+						id: "default",
+						label: "Manual",
+						held: true,
+					},
+				},
+				modeBadges:
+				{
+					defaultMode: null,
+					recommendAuto: true,
+				},
+			},
+		);
+		const heldChip = modeChipParts();
 
 		expect(
 			{
+				heldChip,
 				text,
 				before,
 				chip,
@@ -852,12 +876,20 @@ describe("Composer mode menu consent guard", () =>
 				bypassChip,
 				seat,
 				focused,
-				announced: document.querySelector('[data-announce-key="code-permission-mode"]')?.textContent,
+				announced,
 				posts,
 				calls: onSend.mock.calls,
 			},
 		).toStrictEqual(
 			{
+				heldChip:
+				{
+					text: "Manual",
+					name: "cursor-default truncate ps-md text-body font-control-regular text-primary pe-md",
+					title: "Permission mode: Manual",
+					description: "Permission mode: Manual",
+					button: null,
+				},
 				text: BYPASS_DIALOG_TEXT,
 				before: "Manual",
 				chip:

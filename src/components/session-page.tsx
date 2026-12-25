@@ -235,6 +235,7 @@ import
 	resolveComposerState,
 	withComposerAccountLimits,
 } from "../lib/composer-state";
+import {launchedMode} from "../lib/pending-launch-store";
 import {useSessionViewedState} from "../hooks/use-session-viewed-state";
 import {usePendingMessageJump} from "../hooks/use-pending-message-jump";
 import {useChapterJump} from "../hooks/use-chapter-jump";
@@ -1069,6 +1070,7 @@ function SessionView({
 					{
 						hookPermissionMode: hookContext?.permissionMode,
 						jsonlPermissionMode: lastPermissionModeFromRecords(transcript.records),
+						launchedMode: launchedMode(sessionId),
 						settingsDefaultMode: composerServerState?.settingsDefaultMode ?? null,
 						statuslineModel: composerServerState?.statusline?.model?.display_name ?? null,
 						statuslineModelId: composerServerState?.statusline?.model?.id ?? null,
@@ -1086,7 +1088,7 @@ function SessionView({
 				),
 				accountUsage,
 			),
-		[hookContext?.permissionMode, transcript.records, composerServerState, accountUsage],
+		[sessionId, hookContext?.permissionMode, transcript.records, composerServerState, accountUsage],
 	);
 	// Upstream's `/status`: a client-only user row and Session info card after the newest line, live on every render.
 	const turnActive = workingMarkerState.status !== "idle";

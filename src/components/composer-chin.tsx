@@ -760,7 +760,8 @@ export const ComposerChin = memo(function ComposerChin({
 		{
 			mode,
 			bypassPermissionsAllowed: launch.bypassPermissionsAllowed,
-			badges: launch.modeBadges,
+			// A held mode's chip is only the name, as before the badge settings load.
+			badges: modePick === undefined && state.mode?.held === true ? undefined : launch.modeBadges,
 			autoLockNote,
 		},
 	);

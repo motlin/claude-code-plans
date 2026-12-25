@@ -14,6 +14,7 @@ export function resolveShellChinLabels(defaults: ComposerDefaults | null): Shell
 		{
 			hookPermissionMode: null,
 			jsonlPermissionMode: null,
+			launchedMode: null,
 			settingsDefaultMode: defaults?.defaultMode ?? defaults?.cliFallbackMode ?? null,
 			statuslineModel: null,
 			statuslineModelId: null,
