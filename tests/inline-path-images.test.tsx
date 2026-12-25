@@ -274,25 +274,28 @@ describe("SessionChat integration", () =>
 		);
 	});
 
-	it("draws a leading quoted image path and keeps every leading token in the bubble", () =>
+	it("draws a leading quoted image path as an image only, and the other leading files as tiles", () =>
 	{
-		const prompt = `@"${ALLOWED_ROOT}/alice shot.png" @"src/bob.ts"\nhi`;
 		const container = chatWith([
 			{
 				type: "text",
-				text: prompt,
+				text: `@"${ALLOWED_ROOT}/alice shot.png" @"src/bob.ts"\nhi`,
 			},
 		]);
 
 		expect(
 			{
 				images: [...container.querySelectorAll("img")].map((image) => image.getAttribute("src")),
+				files: [...container.querySelectorAll("[data-cds=MessageAttachmentsFile] .sr-only")].map(
+					(name) => name.textContent,
+				),
 				bubble: brText(container.querySelector(".user-message-bubble")),
 			},
 		).toStrictEqual(
 			{
 				images: ["/api/image?path=%2Ftmp%2Ftest%2Fimages%2Falice%20shot.png"],
-				bubble: prompt,
+				files: ["src/bob.ts"],
+				bubble: "hi",
 			},
 		);
 	});

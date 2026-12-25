@@ -119,10 +119,10 @@ const CARD_ANSWERS: ReadonlyMap<string, string> = new Map([
 
 type PromptParts = ReturnType<typeof cleanPromptParts>;
 
-/** The prompt's text without the excerpts and diff comments sent with it, which upstream's `un` filters out. */
-function promptWords({piecesWithFileTokens}: PromptParts): string
+/** The prompt's text without the files, excerpts and diff comments sent with it, which upstream's `un` filters out. */
+function promptWords({pieces}: PromptParts): string
 {
-	return piecesWithFileTokens.map(({text}) => text).join("\n");
+	return pieces.map(({text}) => text).join("\n");
 }
 
 /** Upstream c23c27819 `Ma`: caps a quote without splitting a surrogate pair. */
@@ -214,7 +214,7 @@ export function pinnedPromptContent(raw: string): PinnedPromptContent | null
 		};
 	const split = splitPastes(stripHarnessTags(raw).trim());
 	const parts = cleanPromptParts(split?.typed ?? raw);
-	const pieces = pinnedPieces(parts.piecesWithFileTokens);
+	const pieces = pinnedPieces(parts.pieces);
 	if (pieces.length > 0)
 		return {
 			kind: "prose",

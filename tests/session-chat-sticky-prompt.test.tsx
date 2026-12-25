@@ -403,6 +403,8 @@ describe("SessionChat sticky prompt bubble", () =>
 				opening: read([bash, output, assistant(4)]),
 				noOutput: read([prompt, assistant(1), bash, assistant(4)]),
 				picture: read([picture, assistant(1)]),
+				file: read([user(0, '@"a.ts"'), assistant(1)]),
+				fileAndWords: read([user(0, '@"a.ts"\nFabricated words'), assistant(1)]),
 				command: read([
 					user(0, "<command-name>/fabricated</command-name><command-args>with words</command-args>"),
 					assistant(1),
@@ -426,6 +428,8 @@ describe("SessionChat sticky prompt bubble", () =>
 				opening: ["! fabricated --command", null],
 				noOutput: ["Fabricated first prompt", null],
 				picture: ["data:image/png;base64,AA0=", null],
+				file: ["…", null],
+				fileAndWords: ["Fabricated words", null],
 				command: ["/fabricated with words", null],
 				midTurn: ["Fabricated first prompt", null],
 			},

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {FileRefsProvider} from "../src/components/file-refs-context";
+import {PendingPromptBody} from "../src/components/message-excerpt-tiles";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
 import {LIVE_PROMPT, LONG_BODY} from "./diff-annotation-fixtures";
@@ -459,5 +461,229 @@ describe("SessionChat excerpt quote tile shell", () =>
 				},
 			},
 		);
+	});
+});
+
+const FILE_OUTLINE = "M5.5.5h27a5 5 0 0 1 5 5v37a5 5 0 0 1-5 5h-27a5 5 0 0 1-5-5v-37a5 5 0 0 1 5-5Z";
+const FOLDER_OUTLINE =
+	"M5.5 8.5h7.1c1.2 0 1.9.5 2.6 1.4l.9 1.2c.7.9 1.4 1.4 2.6 1.4h13.8a5 5 0 0 1 5 5v17a5 5 0 0 1-5 5h-27a5 5 0 0 1-5-5v-21a5 5 0 0 1 5-5Z";
+const TEXT_SKETCH = "M6 7h26v2H6zM6 12h21v2H6zM6 17h25v2H6zM6 22h16v2H6zM6 27h23v2H6z";
+const CODE_SKETCH = "M6 7h13v2H6zM10 12h17v2H10zM10 17h11v2H10zM14 22h14v2H14zM14 27h9v2H14z";
+
+function fileTiles(container: HTMLElement)
+{
+	return Array.from(
+		container.querySelectorAll(
+			"[data-cds=MessageAttachments] > [data-cds=MessageAttachmentsFile][data-variant=compact]",
+		),
+		(tile) =>
+		{
+			const badge = tile.querySelector("[data-cds=Badge]");
+			return {
+				spoken: Array.from(tile.querySelectorAll(".sr-only"), (name) => name.textContent),
+				drawn: tile.querySelector("[data-file-tile-name]")?.textContent,
+				badge: badge?.textContent ?? null,
+				badgeHidden: badge?.className.includes("[&>span]:opacity-0") ?? null,
+				line2: tile.querySelector("[data-file-tile-caption]")?.textContent,
+				paths: Array.from(tile.querySelectorAll("path"), (path) => path.getAttribute("d")),
+				buttons: tile.querySelectorAll("[role=button]").length,
+			};
+		},
+	);
+}
+
+describe("sent file tiles", () =>
+{
+	const FILES_PROMPT = '@"src/lib/deep/alice.ts" @"docs/" @"README"\nhi';
+
+	it("draws the files a prompt starts with as tiles above the bubble, sent or still sending", () =>
+	{
+		const tiles = [
+			{
+				spoken: ["src/lib/deep/alice.ts"],
+				drawn: "alice",
+				badge: "TS",
+				badgeHidden: false,
+				line2: "src/lib/deep",
+				paths: [FILE_OUTLINE, CODE_SKETCH],
+				buttons: 0,
+			},
+			{
+				spoken: ["docs/"],
+				drawn: "docs",
+				badge: "Folder",
+				badgeHidden: true,
+				line2: "Folder",
+				paths: [FOLDER_OUTLINE],
+				buttons: 0,
+			},
+			{
+				spoken: ["README"],
+				drawn: "README",
+				badge: null,
+				badgeHidden: null,
+				line2: "File",
+				paths: [FILE_OUTLINE, TEXT_SKETCH],
+				buttons: 0,
+			},
+		];
+		const describeRow = (container: HTMLElement) =>
+		{
+			const row = container.querySelector("[data-cds=MessageAttachments]");
+			const bubble = container.querySelector(".user-message-bubble");
+			return {
+				rows: container.querySelectorAll("[data-cds=MessageAttachments]").length,
+				tiles: fileTiles(container),
+				pulses: row?.classList.contains("animate-pulse"),
+				beforeBubble:
+					row !== null && bubble !== null
+						? (row.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+						: false,
+				bubble: bubble?.textContent,
+			};
+		};
+
+		expect(
+			[
+				renderRecords([prompt(FILES_PROMPT)]),
+				render(<PendingPromptBody prompt={FILES_PROMPT} pending />).container,
+			].map(describeRow),
+		).toStrictEqual(
+			[false, true].map((pulses) => (
+			{
+				rows: 1,
+				tiles,
+				pulses,
+				beforeBubble: true,
+				bubble: "hi",
+			})),
+		);
+	});
+
+	it("puts files before excerpts, and draws no bubble when no text is left", () =>
+	{
+		const files = '<!-- attach -->\n> Hermit crabs\n\n@"a.ts"';
+		const row =
+		{
+			kinds: ["MessageAttachmentsFile", "MessageAttachmentsQuote"],
+			bubble: null,
+		};
+
+		expect(
+			[
+				renderRecords([prompt(files)]),
+				render(<PendingPromptBody prompt={files} pending={false} />).container,
+			].map((container) => (
+			{
+				kinds: Array.from(container.querySelector("[data-cds=MessageAttachments]")?.children ?? [], (tile) =>
+					tile.getAttribute("data-cds"),
+				),
+				bubble: container.querySelector(".user-message-bubble"),
+			})),
+		).toStrictEqual([row, row]);
+	});
+
+	it("labels a file by its path from the session root or home, and an uploaded one by its name", () =>
+	{
+		const paths = [
+			"/tmp/alice/one/two/three/four/a.test.ts",
+			"/Users/alice/notes/data.parquet",
+			"/Users/alice/.cache/claude-code-plans/attachments/upload.pdf",
+			"b.zzz",
+			"c.unknown",
+			"src/lib/",
+		];
+		const refs =
+		{
+			sessionId: "test-session",
+			cwd: "/tmp/alice",
+			sessionPaths: [],
+			open: vi.fn<() => void>(),
+		};
+		const {container} = render(
+			<FileRefsProvider value={refs}>
+				<PendingPromptBody prompt={paths.map((path) => `@"${path}"`).join(" ")} pending={false} />
+			</FileRefsProvider>,
+		);
+
+		expect(
+			fileTiles(container).map(({spoken, drawn, badge, badgeHidden, line2, paths: [, sketch]}) => [
+				spoken,
+				drawn,
+				badge,
+				badgeHidden,
+				line2,
+				sketch,
+			]),
+		).toStrictEqual([
+			[["one/two/three/four/a.test.ts"], "a.test.ts", "TS", false, "…/three/four", CODE_SKETCH],
+			[
+				["~/notes/data.parquet"],
+				"data.parquet",
+				"PARQUET",
+				true,
+				"~/notes",
+				"M6 7h26v5H6zM6 17h26v1H6zM6 22h26v1H6zM6 27h26v1H6zM6 7h1v21H6zM15 7h1v21h-1zM23 7h1v21h-1zM31 7h1v21h-1z",
+			],
+			[
+				["upload.pdf", "~/.cache/claude-code-plans/attachments/upload.pdf"],
+				"upload",
+				"PDF",
+				false,
+				"File",
+				"M6 7h15v3H6zM6 14h26v2H6zM6 19h26v2H6zM6 24h17v2H6z",
+			],
+			[["b.zzz"], "b", "ZZZ", false, "File", undefined],
+			[["c.unknown"], "c.unknown", "UNKNOWN", true, "File", TEXT_SKETCH],
+			[["src/lib/"], "lib", "Folder", true, "src", undefined],
+		]);
+	});
+
+	it("keeps the end of a name that is cut, and shows the whole name above and the whole path below", () =>
+	{
+		vi.useFakeTimers();
+		try
+		{
+			// Every text box reads as cut: 400px of text in jsdom's 0px box.
+			vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(400);
+			const {container} = render(
+				<PendingPromptBody prompt={'@"one/two/three/four/a-long-name.config.ts"'} pending={false} />,
+			);
+			const name = container.querySelector("[data-file-tile-name]");
+			const tooltipOf = (selector: string) =>
+			{
+				const trigger = container.querySelector(selector)?.closest("[data-base-ui-tooltip-trigger]");
+				if (!trigger) throw new Error(`no tooltip trigger for ${selector}`);
+				fireEvent.pointerEnter(trigger);
+				act(() =>
+				{
+					vi.advanceTimersByTime(1000);
+				});
+				const tip = screen.getByRole("tooltip");
+				const shown = [tip.getAttribute("data-side"), tip.textContent];
+				fireEvent.pointerLeave(trigger);
+				return shown;
+			};
+
+			expect(
+				{
+					fades: name?.hasAttribute("data-cds-fades"),
+					end: name?.nextElementSibling?.getAttribute("data-end"),
+					name: tooltipOf("[data-file-tile-name]"),
+					folder: tooltipOf("[data-file-tile-caption]"),
+				},
+			).toStrictEqual(
+				{
+					fades: true,
+					end: ".config.ts",
+					name: ["top", "a-long-name.config.ts"],
+					folder: ["bottom", "one/two/three/four/a-long-name.config.ts"],
+				},
+			);
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
 	});
 });

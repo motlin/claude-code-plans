@@ -2088,6 +2088,26 @@ html[data-interface-font="dyslexic"]
 		overflow-x: clip;
 	}
 
+	/* A cut name fades out into its end, which upstream draws after it ("a-very-long-sa….config.ts"). */
+	.cds-file-name-text[data-cds-fades]
+	{
+		text-overflow: clip;
+		mask: linear-gradient(270deg, #0000, #000 0.25em) border-box no-clip;
+	}
+
+	.cds-file-name-drawn
+	{
+		pointer-events: none;
+		text-overflow: ellipsis;
+		min-width: 0;
+		overflow-x: clip;
+	}
+
+	.cds-file-name-drawn::after
+	{
+		content: "\2026" attr(data-end);
+	}
+
 	/* Upstream's MorphSlot: the slot stacks its faces in one grid cell, clipping sideways only while it glides. */
 	.cds-row-label
 	{

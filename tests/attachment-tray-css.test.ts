@@ -67,3 +67,17 @@ describe("composer attachment tray CSS", () =>
 		).toStrictEqual([]);
 	});
 });
+
+describe("sent file tile CSS", () =>
+{
+	it("fades a cut file name into the end drawn after it", () =>
+	{
+		expect(
+			missing([
+				".cds-file-name-text[data-cds-fades] { text-overflow: clip; mask: linear-gradient(270deg, #0000, #000 0.25em) border-box no-clip; }",
+				".cds-file-name-drawn { pointer-events: none; text-overflow: ellipsis; min-width: 0; overflow-x: clip; }",
+				'.cds-file-name-drawn::after { content: "\\2026" attr(data-end); }',
+			]),
+		).toStrictEqual([]);
+	});
+});

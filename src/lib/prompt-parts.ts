@@ -60,8 +60,6 @@ export function cleanPromptParts(text: string):
 	annotations: DiffAnnotation[];
 	files: SentFile[];
 	pieces: PromptPiece[];
-	/** The pieces with the files' tokens still in the text, for callers that draw no tile for a file. */
-	piecesWithFileTokens: PromptPiece[];
 }
 {
 	const cleaned = cleanPromptText(text);
@@ -75,14 +73,12 @@ export function cleanPromptParts(text: string):
 	const snippets: AttachSnippet[] = [];
 	const annotations: DiffAnnotation[] = [];
 	const pieces: PromptPiece[] = [];
-	const piecesWithFileTokens: PromptPiece[] = [];
 	let files: SentFile[] | null = null;
 	for (const run of runs)
 	{
 		if (run.kind === "quote")
 		{
 			pieces.push(run);
-			piecesWithFileTokens.push(run);
 			continue;
 		}
 		const attached = parseAttachSnippets(run.text);
@@ -90,12 +86,6 @@ export function cleanPromptParts(text: string):
 		snippets.push(...attached.snippets);
 		annotations.push(...parsed.annotations);
 		if (!parsed.rest) continue;
-		piecesWithFileTokens.push(
-			{
-				kind: "text",
-				text: parsed.rest,
-			},
-		);
 		let words = parsed.rest;
 		if (files === null)
 		{
@@ -117,6 +107,5 @@ export function cleanPromptParts(text: string):
 		annotations,
 		files: files ?? [],
 		pieces,
-		piecesWithFileTokens,
 	};
 }

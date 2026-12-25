@@ -16,6 +16,10 @@ export const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-
 export const TILE_REMOVE_CLASS =
 	"absolute -end-2 -top-2 z-[1] inline-flex size-5 cursor-pointer items-center justify-center rounded-full bg-surface-3 text-secondary shadow-card-ring hover:text-primary outline-none focus-visible:shadow-focus before:absolute before:-inset-0.5 before:content-[''] opacity-0 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100 group-has-[:focus-visible]/tile:opacity-100 touch:opacity-100";
 
+/** Upstream's cds Card body at its default `p-lg`, which the xs card size scales. */
+export const SENT_CARD_BODY_CLASS =
+	"cds-card-body flex min-h-0 flex-1 flex-col self-stretch [gap:inherit] [align-items:inherit] [justify-content:inherit] rounded-[inherit] p-lg";
+
 /**
  * Upstream's xs Badge in an xs Card, with the fizzy stacks outline-badge paint (9px radius, 1px badge-line border,
  * transparent fill, 14px leading): the [data-size=xs] scope maps h-control-nested to 18px and pad-sm to 6px

@@ -35,7 +35,6 @@ describe("cleanPromptParts sent files", () =>
 					},
 				],
 				pieces: [text("Please look")],
-				piecesWithFileTokens: [text('@"src/a b.ts" @"docs/"\nPlease look')],
 			},
 			{
 				replyQuote: null,
@@ -49,7 +48,6 @@ describe("cleanPromptParts sent files", () =>
 					},
 				],
 				pieces: [],
-				piecesWithFileTokens: [text('@"README.md"')],
 			},
 			{
 				replyQuote: null,
@@ -63,7 +61,6 @@ describe("cleanPromptParts sent files", () =>
 					},
 				],
 				pieces: [text('@"a.ts" hi')],
-				piecesWithFileTokens: [text('@"C:\\alice\\"\n\n@"a.ts" hi')],
 			},
 		]);
 	});
@@ -80,7 +77,6 @@ describe("cleanPromptParts sent files", () =>
 				annotations: [],
 				files: [],
 				pieces: [text(prompt)],
-				piecesWithFileTokens: [text(prompt)],
 			})),
 		);
 	});
