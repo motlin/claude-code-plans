@@ -6,6 +6,7 @@
  * Local has no experiment, so it always takes upstream's treatment arm: the 300k absolute floor and
  * the tokens-in-line copy.
  */
+import type {AutoArchiveHold} from "./auto-archive";
 import {formatTokenCount} from "./composer-state";
 import type {MessageSessionLine, SessionLine} from "./transcript";
 
@@ -127,10 +128,57 @@ export function decideStaleCompact(input: StaleCompactInput): StaleCompactAdviso
 	};
 }
 
-/** Upstream `Xu`'s `staleCompactSlot`, with no urgent notice or auto-archive hold locally. */
-export function staleCompactSlot({lastEntryIsAssistant}: {lastEntryIsAssistant: boolean}): boolean
+export interface ClosingLineInput
 {
-	return lastEntryIsAssistant;
+	readonly sessionNotice:
+		|
+		  {
+				readonly urgent: boolean;
+		  }
+		| undefined;
+	readonly autoArchiveHold: AutoArchiveHold | undefined;
+	readonly staleCompact: StaleCompactAdvisory | null;
+	readonly lastEntryIsAssistant: boolean;
+}
+
+export interface ClosingLine
+{
+	/** The one source that draws, or undefined when none does. */
+	readonly line: "sessionNotice" | "autoArchiveHold" | "staleCompact" | undefined;
+	/** Whether a stale-compact advisory could draw, so its producer only runs when it could show. */
+	readonly staleCompactSlot: boolean;
+	/** Whether a non-urgent session notice could draw. */
+	readonly sessionNoticeSlot: boolean;
+}
+
+/** Upstream `So`: a hold that ends by itself. Local has no exempt or nested-session reasons, so only a pin is not. */
+function isLosableHold(reason: AutoArchiveHold["reason"]): boolean
+{
+	return reason !== "pinned";
+}
+
+/** Upstream `jo`: at most one closing line draws under the last reply, and this picks it. */
+export function closingLine({
+	sessionNotice,
+	autoArchiveHold,
+	staleCompact,
+	lastEntryIsAssistant,
+}: ClosingLineInput): ClosingLine
+{
+	const urgentNotice = sessionNotice?.urgent === true;
+	const losableHold = autoArchiveHold !== undefined && isLosableHold(autoArchiveHold.reason);
+	const compact = staleCompact !== null && lastEntryIsAssistant;
+	let line: ClosingLine["line"];
+	if (urgentNotice) line = "sessionNotice";
+	else if (losableHold) line = "autoArchiveHold";
+	else if (compact) line = "staleCompact";
+	else if (sessionNotice !== undefined) line = "sessionNotice";
+	else if (autoArchiveHold !== undefined) line = "autoArchiveHold";
+	return {
+		line,
+		staleCompactSlot: lastEntryIsAssistant && !urgentNotice && !losableHold,
+		sessionNoticeSlot: !urgentNotice && !losableHold && !compact,
+	};
 }
 
 function isTranscriptEntry(line: SessionLine): boolean

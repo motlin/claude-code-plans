@@ -4,13 +4,15 @@ import
 {
 	STALE_COMPACT,
 	STALE_COMPACT_FLOOR,
+	type ClosingLine,
+	type ClosingLineInput,
+	closingLine,
 	decideStaleCompact,
 	formatStaleAge,
 	lastEntryIsAssistantReply,
 	lastReplyId,
 	staleCompactLine,
 	staleCompactQualifies,
-	staleCompactSlot,
 	staleCompactWhy,
 } from "../src/lib/stale-compact";
 import {processTranscript} from "../src/lib/transcript";
@@ -251,24 +253,129 @@ describe("decideStaleCompact", () =>
 	});
 });
 
-describe("staleCompactSlot (upstream Xu)", () =>
+describe("closingLine (upstream jo)", () =>
 {
-	it("is open only when the last entry is the assistant's", () =>
+	const advisory =
 	{
-		expect(
-			staleCompactSlot(
+		anchor: 0,
+		ageMinutes: 70,
+		contextTokens: 412_000,
+		tokensInLine: true,
+	} as const;
+
+	it.each<[string, ClosingLineInput, ClosingLine]>([
+		[
+			"an urgent notice beats a losable hold and the compact line",
+			{
+				sessionNotice:
 				{
-					lastEntryIsAssistant: true,
+					urgent: true,
 				},
-			),
-		).toBe(true);
-		expect(
-			staleCompactSlot(
+				autoArchiveHold:
 				{
-					lastEntryIsAssistant: false,
+					reason: "losable_work",
+					detail: "background_task",
+					count: 1,
 				},
-			),
-		).toBe(false);
+				staleCompact: advisory,
+				lastEntryIsAssistant: true,
+			},
+			{
+				line: "sessionNotice",
+				staleCompactSlot: false,
+				sessionNoticeSlot: false,
+			},
+		],
+		[
+			"a losable hold beats the compact line",
+			{
+				sessionNotice: undefined,
+				autoArchiveHold:
+				{
+					reason: "losable_work",
+					detail: "background_task",
+					count: 1,
+				},
+				staleCompact: advisory,
+				lastEntryIsAssistant: true,
+			},
+			{
+				line: "autoArchiveHold",
+				staleCompactSlot: false,
+				sessionNoticeSlot: false,
+			},
+		],
+		[
+			"the compact line beats a pinned hold",
+			{
+				sessionNotice: undefined,
+				autoArchiveHold:
+				{
+					reason: "pinned",
+				},
+				staleCompact: advisory,
+				lastEntryIsAssistant: true,
+			},
+			{
+				line: "staleCompact",
+				staleCompactSlot: true,
+				sessionNoticeSlot: false,
+			},
+		],
+		[
+			"the compact line has no place after a user entry",
+			{
+				sessionNotice: undefined,
+				autoArchiveHold: undefined,
+				staleCompact: advisory,
+				lastEntryIsAssistant: false,
+			},
+			{
+				line: undefined,
+				staleCompactSlot: false,
+				sessionNoticeSlot: true,
+			},
+		],
+		[
+			"a non-urgent notice beats a pinned hold",
+			{
+				sessionNotice:
+				{
+					urgent: false,
+				},
+				autoArchiveHold:
+				{
+					reason: "pinned",
+				},
+				staleCompact: null,
+				lastEntryIsAssistant: true,
+			},
+			{
+				line: "sessionNotice",
+				staleCompactSlot: true,
+				sessionNoticeSlot: true,
+			},
+		],
+		[
+			"a pinned hold draws when nothing else does",
+			{
+				sessionNotice: undefined,
+				autoArchiveHold:
+				{
+					reason: "pinned",
+				},
+				staleCompact: null,
+				lastEntryIsAssistant: true,
+			},
+			{
+				line: "autoArchiveHold",
+				staleCompactSlot: true,
+				sessionNoticeSlot: true,
+			},
+		],
+	])("%s", (_name, input, expected) =>
+	{
+		expect(closingLine(input)).toStrictEqual(expected);
 	});
 
 	const user =

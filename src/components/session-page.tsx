@@ -165,10 +165,10 @@ import {newestRecordMs, usageWindowSpent} from "../lib/cold-resume-notice";
 import
 {
 	STALE_COMPACT_FLOOR,
+	closingLine,
 	decideStaleCompact,
 	lastEntryIsAssistantReply,
 	lastReplyId,
-	staleCompactSlot,
 	type StaleCompactAdvisory,
 } from "../lib/stale-compact";
 import {useStaleCompactIdle} from "../hooks/use-stale-compact-idle";
@@ -2069,11 +2069,15 @@ function SessionView({
 		!data.archived &&
 		!chromeHidden &&
 		!coldResumeHolds &&
-		staleCompactSlot(
+		closingLine(
 			{
+				sessionNotice: undefined,
+				autoArchiveHold: undefined,
+				// The slot decides whether the advisory below is computed, so there is none yet.
+				staleCompact: null,
 				lastEntryIsAssistant: lastEntryIsAssistantReply(processed.lines),
 			},
-		);
+		).staleCompactSlot;
 	const staleCompactAdvisory =
 		staleCompactIdle === null || staleCompactIdle.anchor !== coldResumeLastRecordMs
 			? null
