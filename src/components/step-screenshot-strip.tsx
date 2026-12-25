@@ -1,5 +1,5 @@
 import {PreviewCard} from "@base-ui/react/preview-card";
-import {lazy, type MouseEvent, type ReactNode, Suspense, useId, useState} from "react";
+import {lazy, type MouseEvent, type ReactNode, Suspense, useId, useRef, useState} from "react";
 
 import type {ToolResultImage} from "../lib/session-utils";
 import {ImageContextMenu} from "./image-context-menu";
@@ -19,35 +19,35 @@ function imageSrc(image: ToolResultImage): string
 interface Viewing
 {
 	index: number;
-	origin: HTMLElement;
 	/** The row holding the opener, whose toggle takes focus if the opener is gone on close. */
 	row: Element | null;
 }
 
 /**
  * The lightbox over a set of screenshots (upstream `cu`): every image, opened
- * at the clicked one with the clicked button as the morph origin, each slide
- * captioned with its step label ("Screenshot" when it has none). If focus fell
- * to the body by the time it closes, the nearest row toggle takes it (`a8`).
+ * at the clicked one and flying between each image and its thumbnail
+ * (`originEl`), each slide captioned with its step label ("Screenshot" when it
+ * has none). If focus fell to the body by the time it closes, the nearest row
+ * toggle takes it (`a8`).
  */
 function useScreenshotViewer(
 	images: readonly ToolResultImage[],
 	captions: readonly (string | undefined)[],
+	originEl: (index: number) => HTMLImageElement | null,
 ):
 {
 	viewerOpen: boolean;
-	open: (index: number, origin: HTMLElement) => void;
+	open: (index: number, opener: HTMLElement) => void;
 	viewer: ReactNode;
 }
 {
 	const [viewing, setViewing] = useState<Viewing | null>(null);
-	const open = (index: number, origin: HTMLElement) =>
+	const open = (index: number, opener: HTMLElement) =>
 	{
 		setViewing(
 			{
 				index,
-				origin,
-				row: origin.closest("[data-turn-status]"),
+				row: opener.closest("[data-turn-status]"),
 			},
 		);
 	};
@@ -63,7 +63,7 @@ function useScreenshotViewer(
 					}))}
 					captions={captions}
 					index={viewing.index}
-					origin={viewing.origin}
+					originEl={originEl}
 					fallbackFocus={() =>
 						viewing.row?.isConnected === true
 							? viewing.row.querySelector<HTMLElement>("button[aria-expanded]")
@@ -132,9 +132,14 @@ export function StepScreenshotStrip({
 }: StepScreenshotStripProps)
 {
 	const id = useId();
-	const viewer = useScreenshotViewer(shots, captions);
+	const thumbsRef = useRef<HTMLDivElement>(null);
 	const count = shots.length;
 	const firstVisible = Math.max(0, count - VISIBLE_SHOTS);
+	const viewer = useScreenshotViewer(
+		shots,
+		captions,
+		(index) => thumbsRef.current?.querySelectorAll("img")[index - firstVisible] ?? null,
+	);
 	const lastIndex = count - 1;
 
 	return (
@@ -149,7 +154,7 @@ export function StepScreenshotStrip({
 					+{lastIndex}
 				</span>
 			)}
-			<div className="flex h-6 items-center gap-1">
+			<div ref={thumbsRef} className="flex h-6 items-center gap-1">
 				{shots.slice(firstVisible).map((shot, offset) =>
 				{
 					const index = firstVisible + offset;
@@ -166,9 +171,9 @@ export function StepScreenshotStrip({
 								total={total}
 								lazy={lazy}
 								viewerOpen={viewerOpen || viewer.viewerOpen}
-								onOpen={(index, origin) =>
+								onOpen={(index, opener) =>
 								{
-									viewer.open(index - from, origin);
+									viewer.open(index - from, opener);
 									onOpen?.(index);
 								}}
 							/>
@@ -201,7 +206,7 @@ interface ThumbnailProps
 	total: number;
 	lazy: boolean;
 	viewerOpen: boolean;
-	onOpen: (index: number, origin: HTMLElement) => void;
+	onOpen: (index: number, opener: HTMLElement) => void;
 }
 
 /**
@@ -295,9 +300,18 @@ export interface StepScreenshotsProps
  */
 export function StepScreenshots({images, padTop = true, captions}: StepScreenshotsProps)
 {
-	const viewer = useScreenshotViewer(images, captions);
+	const cardsRef = useRef<HTMLDivElement>(null);
+	const viewer = useScreenshotViewer(
+		images,
+		captions,
+		(index) => cardsRef.current?.querySelectorAll("img")[index] ?? null,
+	);
 	return (
-		<div data-step-screenshots="" className={`flex flex-col items-start gap-1${padTop ? " pt-p8" : ""}`}>
+		<div
+			ref={cardsRef}
+			data-step-screenshots=""
+			className={`flex flex-col items-start gap-1${padTop ? " pt-p8" : ""}`}
+		>
 			{images.map((image, index) => (
 				<ImageContextMenu key={index} src={imageSrc(image)}>
 					<button

@@ -1385,9 +1385,17 @@ describe("ImageViewer captions", () =>
 	});
 });
 
-const MORPH = "image-viewer-morph";
+const TILE_RECTS = [
+	new DOMRect(10, 20, 100, 50),
+	new DOMRect(120, 20, 60, 50),
+	// Scrolled out above the window.
+	new DOMRect(10, -90, 100, 50),
+];
+const PICTURE_RECT = new DOMRect(300, 150, 400, 300);
 
-function OriginHarness({origin, onClose}: {origin: HTMLElement; onClose: () => void})
+const tiles: HTMLImageElement[] = [];
+
+function TileHarness({onClose}: {onClose: () => void})
 {
 	const [shown, setShown] = useState(true);
 	const [index, setIndex] = useState(0);
@@ -1396,7 +1404,7 @@ function OriginHarness({origin, onClose}: {origin: HTMLElement; onClose: () => v
 		<ImageViewer
 			images={IMAGES}
 			index={index}
-			origin={origin}
+			originEl={(index) => tiles[index] ?? null}
 			onIndexChange={setIndex}
 			onClose={() =>
 			{
@@ -1407,15 +1415,35 @@ function OriginHarness({origin, onClose}: {origin: HTMLElement; onClose: () => v
 	);
 }
 
-const origins: HTMLElement[] = [];
-
-function makeOrigin(): HTMLElement
+/** One focusable tile image per picture, and a laid-out window for the flight to measure. */
+function makeTiles()
 {
-	const origin = document.createElement("span");
-	origins.push(origin);
-	origin.tabIndex = 0;
-	document.body.append(origin);
-	return origin;
+	for (const image of IMAGES)
+	{
+		const tile = document.createElement("img");
+		tile.src = image.src;
+		tile.tabIndex = 0;
+		tiles.push(tile);
+		document.body.append(tile);
+	}
+	vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
+	{
+		const tile = tiles.findIndex((candidate) => candidate === this);
+		if (tile !== -1) return TILE_RECTS[tile]!;
+		return this.closest("[data-viewer-slide]") !== null && this.tagName === "IMG" ? PICTURE_RECT : new DOMRect();
+	});
+	return tiles;
+}
+
+/** What an animation ran on: the dialog, a tile, the picture, or a node the flight added to the body. */
+function animatedName(element: Element): string
+{
+	const tile = tiles.findIndex((candidate) => candidate === element);
+	if (tile !== -1) return `tile ${tile}`;
+	if (element.getAttribute("role") === "dialog") return "dialog";
+	if (element.closest("[data-viewer-slide]") !== null) return "picture";
+	return element.tagName === "IMG" ? `clone of ${element.getAttribute("src")}` : "backdrop";
 }
 
 function stubMotion(reduce: boolean)
@@ -1427,45 +1455,166 @@ function stubMotion(reduce: boolean)
 		addEventListener: () => undefined,
 		removeEventListener: () => undefined,
 	}));
-	const updates: (() => void)[] = [];
-	const start = vi.fn<
-		(update: () => void) =>
-		{
-			finished: Promise<void>;
-			ready: Promise<void>;
-			updateCallbackDone: Promise<void>;
-		}
-	>((update) =>
+	const calls:
 	{
-		updates.push(update);
-		return {
-			finished: Promise.resolve(),
-			ready: Promise.resolve(),
-			updateCallbackDone: Promise.resolve(),
-		};
-	});
+		on: string;
+		keyframes: unknown;
+		options: unknown;
+	}[] = [];
+	const cancelled: string[] = [];
+	const running:
+	{
+		onfinish: (() => void) | null;
+	}[] = [];
 	Object.defineProperty(
-		document,
-		"startViewTransition",
+		Element.prototype,
+		"animate",
 		{
 			configurable: true,
-			value: start,
+			value(this: Element, keyframes: unknown, options: unknown)
+			{
+				const on = animatedName(this);
+				calls.push(
+					{
+						on,
+						keyframes,
+						options,
+					},
+				);
+				const animation =
+				{
+					onfinish: null,
+					cancel: () =>
+					{
+						cancelled.push(on);
+					},
+				};
+				running.push(animation);
+				return animation;
+			},
 		},
 	);
 	return {
-		start,
-		updates,
+		calls,
+		cancelled,
+		finish: () =>
+		{
+			for (const animation of running.splice(0)) animation.onfinish?.();
+		},
 	};
 }
 
-describe("ImageViewer focus and morph", () =>
+/** The nodes the flight added to the body. */
+function flightNodes()
 {
-	afterEach(() =>
+	return [...document.body.querySelectorAll<HTMLElement>(":scope > .fixed")].map((node) => (
 	{
+		className: node.className,
+		hidden: node.getAttribute("aria-hidden"),
+		alt: node.getAttribute("alt"),
+		zIndex: node.style.zIndex,
+	}));
+}
+
+async function close()
+{
+	fireEvent.click(
+		screen.getByRole(
+			"button",
+			{
+				name: "Close",
+			},
+		),
+	);
+	await act(async () => Promise.resolve());
+}
+
+function box(rect: DOMRect)
+{
+	return {
+		left: `${rect.left}px`,
+		top: `${rect.top}px`,
+		width: `${rect.width}px`,
+		height: `${rect.height}px`,
+		objectPosition: "50% 50%",
+	};
+}
+
+const HELD =
+{
+	opacity: [0, 0],
+};
+const FLIGHT_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+const CLONE =
+{
+	className: "pointer-events-none fixed max-w-none rounded-md object-cover",
+	hidden: "true",
+	alt: "",
+	zIndex: "2147483000",
+};
+const BACKDROP =
+{
+	className: "pointer-events-none fixed inset-0",
+	hidden: "true",
+	alt: null,
+	zIndex: "2147483000",
+};
+const DIALOG_FADE_IN =
+{
+	on: "dialog",
+	keyframes:
+	{
+		opacity: [0, 1],
+	},
+	options:
+	{
+		duration: 350,
+		easing: "ease",
+		fill: "backwards",
+	},
+};
+const BACKDROP_FADE_OUT =
+{
+	on: "backdrop",
+	keyframes: [
+		{
+			opacity: 0,
+		},
+	],
+	options:
+	{
+		duration: 250,
+		easing: "ease",
+		fill: "both",
+	},
+};
+
+function flight(src: string, from: object, to: object, duration: number)
+{
+	return {
+		on: `clone of ${src}`,
+		keyframes: [from, to],
+		options:
+		{
+			duration,
+			easing: FLIGHT_EASING,
+			fill: "both",
+		},
+	};
+}
+
+describe("ImageViewer focus and flight", () =>
+{
+	afterEach(async () =>
+	{
+		// Unmounting plays the close, a microtask later: let it use this test's stubs.
+		cleanup();
+		await act(async () => Promise.resolve());
 		vi.unstubAllGlobals();
-		Reflect.deleteProperty(document, "startViewTransition");
+		Reflect.deleteProperty(Element.prototype, "animate");
 		document.documentElement.removeAttribute("data-reduce-motion");
-		for (const origin of origins.splice(0)) origin.remove();
+		for (const tile of tiles.splice(0)) tile.remove();
+		for (const node of document.body.querySelectorAll(":scope > .fixed")) node.remove();
 	});
 
 	it("focuses the active picture button after ArrowRight when focus was on body", () =>
@@ -1495,210 +1644,201 @@ describe("ImageViewer focus and morph", () =>
 		expect(document.activeElement).toBe(next);
 	});
 
-	it("hides the origin tile while open and restores it and its focus on close", () =>
-	{
-		const origin = makeOrigin();
-		origin.focus();
-		const onClose = vi.fn<() => void>();
-		render(<OriginHarness origin={origin} onClose={onClose} />);
-		const whileOpen = origin.style.visibility;
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Close",
-				},
-			),
-		);
-		expect(
-			{
-				whileOpen,
-				afterClose: origin.style.visibility,
-				closed: onClose.mock.calls.length,
-				focused: document.activeElement === origin,
-			},
-		).toStrictEqual(
-			{
-				whileOpen: "hidden",
-				afterClose: "",
-				closed: 1,
-				focused: true,
-			},
-		);
-	});
-
-	it("starts no view transition under prefers-reduced-motion", () =>
-	{
-		const {start} = stubMotion(true);
-		const origin = makeOrigin();
-		render(<OriginHarness origin={origin} onClose={() => undefined} />);
-		const whileOpen = origin.style.visibility;
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Close",
-				},
-			),
-		);
-		expect(
-			{
-				calls: start.mock.calls.length,
-				whileOpen,
-				afterClose: origin.style.visibility,
-			},
-		).toStrictEqual(
-			{
-				calls: 0,
-				whileOpen: "hidden",
-				afterClose: "",
-			},
-		);
-	});
-
-	it("starts no view transition under html[data-reduce-motion=true] with no OS preference", () =>
-	{
-		const {start} = stubMotion(false);
-		document.documentElement.setAttribute("data-reduce-motion", "true");
-		const origin = makeOrigin();
-		render(<OriginHarness origin={origin} onClose={() => undefined} />);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Close",
-				},
-			),
-		);
-		expect(
-			{
-				calls: start.mock.calls.length,
-				afterClose: origin.style.visibility,
-			},
-		).toStrictEqual(
-			{
-				calls: 0,
-				afterClose: "",
-			},
-		);
-	});
-
-	it("morphs from the origin to the active image on open and back on close", () =>
-	{
-		const {start, updates} = stubMotion(false);
-		const origin = makeOrigin();
-		const onClose = vi.fn<() => void>();
-		render(<OriginHarness origin={origin} onClose={onClose} />);
-		const viewer = screen.getByRole(
-			"dialog",
-			{
-				name: "Image preview",
-			},
-		);
-		const img = slides(viewer)[0]!.querySelector("img")!;
-		const beforeOpen =
+	it.each([
 		{
-			origin: origin.style.viewTransitionName,
-			visibility: origin.style.visibility,
-		};
-		act(() =>
-		{
-			updates[0]!();
-		});
-		const afterOpen =
-		{
-			origin: origin.style.viewTransitionName,
-			visibility: origin.style.visibility,
-			img: img.style.viewTransitionName,
-		};
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Close",
-				},
-			),
-		);
-		const beforeClose =
-		{
-			img: img.style.viewTransitionName,
-			closed: onClose.mock.calls.length,
-		};
-		act(() =>
-		{
-			updates[1]!();
-		});
-		expect(
+			opened: "by mouse",
+			focusVisible: false,
+			options:
 			{
-				calls: start.mock.calls.length,
-				beforeOpen,
-				afterOpen,
-				beforeClose,
-				afterClose:
+				preventScroll: true,
+				focusVisible: false,
+			},
+		},
+		{
+			opened: "from the keyboard",
+			focusVisible: true,
+			options:
+			{
+				preventScroll: true,
+			},
+		},
+	])(
+		"returns focus to a tile opened $opened, with no ring the opener did not have",
+		async ({focusVisible, options}) =>
+		{
+			const [tile] = makeTiles();
+			tile!.focus();
+			// jsdom decides :focus-visible from earlier tests' events, so pin it.
+			const matches = tile!.matches.bind(tile);
+			vi.spyOn(tile!, "matches").mockImplementation((selector) =>
+				selector === ":focus-visible" ? focusVisible : matches(selector),
+			);
+			const focus = vi.spyOn(tile!, "focus");
+			const onClose = vi.fn<() => void>();
+			render(<TileHarness onClose={onClose} />);
+			await close();
+			expect(
 				{
-					origin: origin.style.viewTransitionName,
-					visibility: origin.style.visibility,
 					closed: onClose.mock.calls.length,
+					focused: document.activeElement === tile,
+					focusCalls: focus.mock.calls,
 				},
+			).toStrictEqual(
+				{
+					closed: 1,
+					focused: true,
+					focusCalls: [[options]],
+				},
+			);
+		},
+	);
+
+	it.each([
+		{
+			by: "prefers-reduced-motion",
+			os: true,
+			attribute: "false",
+		},
+		{
+			by: "html[data-reduce-motion=true] with no OS preference",
+			os: false,
+			attribute: "true",
+		},
+	])("animates nothing under $by", async ({os, attribute}) =>
+	{
+		makeTiles();
+		const {calls} = stubMotion(os);
+		document.documentElement.setAttribute("data-reduce-motion", attribute);
+		render(<TileHarness onClose={() => undefined} />);
+		await close();
+		expect(
+			{
+				calls,
+				nodes: flightNodes(),
 			},
 		).toStrictEqual(
 			{
-				calls: 2,
-				beforeOpen:
-				{
-					origin: MORPH,
-					visibility: "",
-				},
-				afterOpen:
-				{
-					origin: "",
-					visibility: "hidden",
-					img: MORPH,
-				},
-				beforeClose:
-				{
-					img: MORPH,
-					closed: 0,
-				},
-				afterClose:
-				{
-					origin: MORPH,
-					visibility: "",
-					closed: 1,
-				},
+				calls: [],
+				nodes: [],
 			},
 		);
 	});
 
-	it("crossfades without naming anything when there is no origin", () =>
+	it("flies a clone from the tile to the picture on open, and back to the shown image's tile on close", async () =>
 	{
-		const {start, updates} = stubMotion(false);
-		render(<Harness images={IMAGES} initial={0} onClose={() => undefined} />);
-		const viewer = screen.getByRole(
-			"dialog",
+		makeTiles();
+		const {calls, cancelled, finish} = stubMotion(false);
+		render(<TileHarness onClose={() => undefined} />);
+		const opening =
+		{
+			calls: calls.splice(0),
+			nodes: flightNodes(),
+		};
+		finish();
+		const landed = flightNodes();
+		fireEvent.keyDown(
+			screen.getByRole("dialog"),
 			{
-				name: "Image preview",
+				key: "ArrowRight",
 			},
 		);
-		const opacityBeforeUpdate = viewer.style.opacity;
-		act(() =>
+		const whileOpen = [...cancelled];
+		await close();
+		const closing =
 		{
-			updates[0]!();
-		});
+			calls: calls.splice(0),
+			nodes: flightNodes(),
+			cancelled,
+		};
+		finish();
 		expect(
 			{
-				opacityBeforeUpdate,
-				opacityAfterUpdate: viewer.style.opacity,
-				calls: start.mock.calls.length,
-				img: slides(viewer)[0]!.querySelector("img")!.style.viewTransitionName,
+				opening,
+				landed,
+				whileOpen,
+				closing,
+				closed: flightNodes(),
 			},
 		).toStrictEqual(
 			{
-				opacityBeforeUpdate: "0",
-				opacityAfterUpdate: "",
-				calls: 1,
-				img: "",
+				opening:
+				{
+					calls: [
+						DIALOG_FADE_IN,
+						flight("/a.png", box(TILE_RECTS[0]!), box(PICTURE_RECT), 350),
+						{
+							on: "picture",
+							keyframes: HELD,
+							options: 350,
+						},
+						{
+							on: "tile 0",
+							keyframes: HELD,
+							options:
+							{
+								fill: "both",
+							},
+						},
+					],
+					nodes: [CLONE],
+				},
+				landed: [],
+				whileOpen: [],
+				closing:
+				{
+					calls: [
+						BACKDROP_FADE_OUT,
+						flight("/b.png", box(PICTURE_RECT), box(TILE_RECTS[1]!), 250),
+						{
+							on: "tile 1",
+							keyframes: HELD,
+							options: 250,
+						},
+					],
+					nodes: [BACKDROP, CLONE],
+					cancelled: ["tile 0"],
+				},
+				closed: [],
 			},
 		);
+	});
+
+	it("fades the picture in place on close when its tile is out of the window", async () =>
+	{
+		makeTiles();
+		const {calls} = stubMotion(false);
+		render(<TileHarness onClose={() => undefined} />);
+		fireEvent.keyDown(
+			screen.getByRole("dialog"),
+			{
+				key: "End",
+			},
+		);
+		calls.length = 0;
+		await close();
+		expect(calls).toStrictEqual([
+			BACKDROP_FADE_OUT,
+			flight(
+				"/c.png",
+				box(PICTURE_RECT),
+				{
+					...box(PICTURE_RECT),
+					opacity: 0,
+				},
+				250,
+			),
+			{
+				on: "tile 2",
+				keyframes: HELD,
+				options: 250,
+			},
+		]);
+	});
+
+	it("only fades the dialog in when there is no tile", () =>
+	{
+		const {calls} = stubMotion(false);
+		open(0);
+		expect(calls).toStrictEqual([DIALOG_FADE_IN]);
 	});
 });

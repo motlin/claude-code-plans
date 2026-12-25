@@ -1,4 +1,4 @@
-import {lazy, Suspense, useState, type SyntheticEvent} from "react";
+import {lazy, Suspense, useRef, useState, type SyntheticEvent} from "react";
 
 import {ImageContextMenu} from "./image-context-menu";
 
@@ -30,7 +30,8 @@ function hideFailedTile(event: SyntheticEvent<HTMLImageElement>): void
 /**
  * Upstream's attachments strip above a user bubble: natural-size image tiles,
  * right-aligned and wrapping, two or more halving to 240px wide. A tile opens
- * the image viewer, morphing out of (and back into) that tile.
+ * the image viewer, its image flying out of that tile and, on close, back to the
+ * tile of the image then showing.
  */
 export function UserAttachments({
 	images,
@@ -42,15 +43,14 @@ export function UserAttachments({
 })
 {
 	const [viewing, setViewing] = useState<number | null>(null);
-	const [origin, setOrigin] = useState<HTMLElement | null>(null);
+	const stripRef = useRef<HTMLDivElement>(null);
 	if (images.length === 0) return null;
 	return (
-		<div data-attachments="" className="attachment-strip">
+		<div ref={stripRef} data-attachments="" className="attachment-strip">
 			{images.map((image, index) =>
 			{
-				const open = (event: SyntheticEvent<HTMLElement>) =>
+				const open = () =>
 				{
-					setOrigin(event.currentTarget);
 					setViewing(index);
 				};
 				return (
@@ -66,7 +66,7 @@ export function UserAttachments({
 									if (event.key === "Enter" || event.key === " ")
 									{
 										event.preventDefault();
-										open(event);
+										open();
 									}
 								}}
 								className="attachment-media cursor-zoom-in"
@@ -83,7 +83,10 @@ export function UserAttachments({
 						images={images}
 						index={viewing}
 						sessionId={sessionId}
-						origin={origin}
+						originEl={(index) =>
+							stripRef.current?.querySelectorAll<HTMLImageElement>("[data-attachment-tile] img")[index] ??
+							null
+						}
 						onIndexChange={setViewing}
 						onClose={() =>
 						{

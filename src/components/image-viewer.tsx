@@ -28,7 +28,7 @@ import
 import {CdsButton} from "./ui/button";
 import {DialogPopup} from "./ui/dialog-popup";
 import {Icon} from "./ui/icon";
-import {morph, setMorphName} from "../lib/image-viewer-morph";
+import {flyImageViewer} from "../lib/image-viewer-flight";
 import {nativeTitle} from "../lib/visible-text";
 import {ImageContextMenu} from "./image-context-menu";
 import type {AttachedImage} from "./user-attachments";
@@ -174,7 +174,7 @@ function PagerButton({
 export function ImageViewer({
 	images,
 	index,
-	origin = null,
+	originEl,
 	captions,
 	fallbackFocus,
 	sessionId,
@@ -183,8 +183,8 @@ export function ImageViewer({
 }: {
 	images: readonly AttachedImage[];
 	index: number;
-	/** The thumbnail that opened the viewer: the open/close morph's other end. */
-	origin?: HTMLElement | null;
+	/** The thumbnail showing an image, if there is one: the other end of the open and close flights. */
+	originEl?: (index: number) => HTMLImageElement | null;
 	/**
 	 * Per-slide captions (upstream's `renderAttribution`): the footer then
 	 * always renders, the active slide's caption at its start, even for one image.
@@ -202,8 +202,9 @@ export function ImageViewer({
 	const activeImgRef = useRef<HTMLImageElement>(null);
 	const activeButtonRef = useRef<HTMLDivElement>(null);
 	const [returnFocus] = useState(focusedElement);
+	// Opened by mouse: Escape would otherwise leave a focus ring on the tile that never had one.
+	const [returnQuietly] = useState(() => returnFocus?.matches(":focus-visible") === false);
 	const [openIndex] = useState(index);
-	const openedRef = useRef(false);
 	const focusedIndexRef = useRef(index);
 	const panRef = useRef<Pan | null>(null);
 	const [popup, setPopup] = useState<HTMLDivElement | null>(null);
@@ -215,35 +216,12 @@ export function ImageViewer({
 		setZoom(UNZOOMED);
 	}
 	const zoomed = zoom.scale > 1;
-	useLayoutEffect(() =>
+	const flightEnds = useEffectEvent(() => (
 	{
-		if (popup === null || openedRef.current) return;
-		openedRef.current = true;
-		const img = origin === null ? null : activeImgRef.current;
-		setMorphName(origin, true);
-		// Transparent rather than hidden, so the dialog's initial focus still lands while the snapshot is taken.
-		popup.style.opacity = "0";
-		morph(
-			() =>
-			{
-				setMorphName(origin, false);
-				if (origin !== null) origin.style.visibility = "hidden";
-				popup.style.opacity = "";
-				setMorphName(img, true);
-			},
-			() =>
-			{
-				setMorphName(img, false);
-			},
-		);
-	}, [popup, origin]);
-	useEffect(
-		() => () =>
-		{
-			if (origin !== null) origin.style.visibility = "";
-		},
-		[origin],
-	);
+		picture: activeImgRef.current,
+		thumbnail: originEl?.(index) ?? null,
+	}));
+	useLayoutEffect(() => (popup === null ? undefined : flyImageViewer(popup, () => flightEnds())), [popup]);
 	useEffect(() =>
 	{
 		if (focusedIndexRef.current === index) return;
@@ -260,34 +238,24 @@ export function ImageViewer({
 	}, [index]);
 	const requestClose = () =>
 	{
-		const morphBack = origin !== null && index === openIndex;
-		setMorphName(activeImgRef.current, morphBack);
-		morph(
-			() =>
+		flushSync(onClose);
+		returnFocus?.focus(
 			{
-				flushSync(onClose);
-				if (origin !== null)
-				{
-					origin.style.visibility = "";
-					setMorphName(origin, morphBack);
-				}
-				returnFocus?.focus(
-					{
-						preventScroll: true,
-					},
-				);
-				if (fallbackFocus !== undefined && focusLost())
-					fallbackFocus()?.focus(
+				preventScroll: true,
+				...(returnQuietly
+					?
 						{
-							preventScroll: true,
-						},
-					);
-			},
-			() =>
-			{
-				setMorphName(origin, false);
+							focusVisible: false,
+						}
+					: {}),
 			},
 		);
+		if (fallbackFocus !== undefined && focusLost())
+			fallbackFocus()?.focus(
+				{
+					preventScroll: true,
+				},
+			);
 	};
 	const panBy = (dx: number, dy: number, from?: Zoom) =>
 	{
