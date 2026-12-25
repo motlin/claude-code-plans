@@ -117,11 +117,11 @@ export interface ModeBadgeSettings
 
 const MODE_DESCRIPTIONS =
 {
-	auto: "Claude handles permission decisions",
-	default: "Always ask before making changes",
-	acceptEdits: "Automatically accept all file edits",
-	plan: "Create a plan before making changes",
-	bypassPermissions: "Accepts all permissions",
+	auto: "Runs what it judges lower-risk, blocks the rest, rarely asks",
+	default: "Asks before edits and most commands",
+	acceptEdits: "Edits and deletes project files without asking",
+	plan: "Explores and presents a plan before editing",
+	bypassPermissions: "Runs even dangerous commands without asking",
 } satisfies Record<LaunchPermissionMode, string>;
 
 /** Chin trigger text; upstream shortens only Bypass permissions. */

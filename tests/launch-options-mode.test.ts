@@ -141,7 +141,7 @@ describe("modeMenuItems badges (upstream's ar/or over the permission rows)", () 
 	{
 		expect(
 			modeMenuItems(
-				false,
+				true,
 				{
 					defaultMode: "plan",
 					current: "auto",
@@ -151,27 +151,33 @@ describe("modeMenuItems badges (upstream's ar/or over the permission rows)", () 
 			{
 				id: "auto",
 				label: "Auto",
-				description: "Claude handles permission decisions",
+				description: "Runs what it judges lower-risk, blocks the rest, rarely asks",
 				warning: false,
 			},
 			{
 				id: "default",
 				label: "Manual",
-				description: "Always ask before making changes",
+				description: "Asks before edits and most commands",
 				warning: false,
 			},
 			{
 				id: "acceptEdits",
 				label: "Accept edits",
-				description: "Automatically accept all file edits",
+				description: "Edits and deletes project files without asking",
 				warning: false,
 			},
 			{
 				id: "plan",
 				label: "Plan",
-				description: "Create a plan before making changes",
+				description: "Explores and presents a plan before editing",
 				warning: false,
 				badge: "default",
+			},
+			{
+				id: "bypassPermissions",
+				label: "Bypass permissions",
+				description: "Runs even dangerous commands without asking",
+				warning: true,
 			},
 		]);
 	});

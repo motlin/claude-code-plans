@@ -197,25 +197,25 @@ describe("Composer mode menu", () =>
 		expect(radioRows(menu)).toStrictEqual([
 			{
 				label: "Auto",
-				description: "Claude handles permission decisions",
+				description: "Runs what it judges lower-risk, blocks the rest, rarely asks",
 				key: "1",
 				checked: "false",
 			},
 			{
 				label: "Manual",
-				description: "Always ask before making changes",
+				description: "Asks before edits and most commands",
 				key: "2",
 				checked: "true",
 			},
 			{
 				label: "Accept edits",
-				description: "Automatically accept all file edits",
+				description: "Edits and deletes project files without asking",
 				key: "3",
 				checked: "false",
 			},
 			{
 				label: "Plan",
-				description: "Create a plan before making changes",
+				description: "Explores and presents a plan before editing",
 				key: "4",
 				checked: "false",
 			},
@@ -255,11 +255,15 @@ describe("Composer mode menu", () =>
 			{
 				rows,
 				fixedWidth: popup?.classList.contains("w-[280px]"),
+				upstreamCap: popup?.classList.contains("max-w-96"),
+				sharedCap: popup?.classList.contains("max-w-[320px]"),
 			},
 		).toStrictEqual(
 			{
 				rows: [row, row, row, row],
 				fixedWidth: false,
+				upstreamCap: true,
+				sharedCap: false,
 			},
 		);
 	});
@@ -398,10 +402,17 @@ describe("Composer mode menu", () =>
 			},
 		).toStrictEqual(
 			{
-				onAuto: [badgeRow("Auto", "default", "1", "Claude handles permission decisions")],
+				onAuto: [
+					badgeRow("Auto", "default", "1", "Runs what it judges lower-risk, blocks the rest, rarely asks"),
+				],
 				onManual: [
-					badgeRow("Auto", "recommended", "1", "Claude handles permission decisions"),
-					badgeRow("Accept edits", "default", "3", "Automatically accept all file edits"),
+					badgeRow(
+						"Auto",
+						"recommended",
+						"1",
+						"Runs what it judges lower-risk, blocks the rest, rarely asks",
+					),
+					badgeRow("Accept edits", "default", "3", "Edits and deletes project files without asking"),
 				],
 				readout: "Accept edits",
 			},
@@ -912,25 +923,25 @@ describe("Composer home bar permissions menu", () =>
 				rows: [
 					{
 						label: "Auto",
-						description: "Claude handles permission decisions",
+						description: "Runs what it judges lower-risk, blocks the rest, rarely asks",
 						key: null,
 						checked: "false",
 					},
 					{
 						label: "Manual",
-						description: "Always ask before making changes",
+						description: "Asks before edits and most commands",
 						key: null,
 						checked: "true",
 					},
 					{
 						label: "Accept edits",
-						description: "Automatically accept all file edits",
+						description: "Edits and deletes project files without asking",
 						key: null,
 						checked: "false",
 					},
 					{
 						label: "Plan",
-						description: "Create a plan before making changes",
+						description: "Explores and presents a plan before editing",
 						key: null,
 						checked: "false",
 					},

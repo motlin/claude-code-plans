@@ -132,7 +132,7 @@ export function ModeMenu({
 						)}
 					</MenuTrigger>
 				</Tooltip>
-				<MenuContent side="top">
+				<MenuContent side="top" maxWidthClass="max-w-96">
 					<MenuRadioGroup
 						label={bar ? "Permissions · this session" : "Mode"}
 						value={current}
