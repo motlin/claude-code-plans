@@ -1,12 +1,6 @@
 import {type ReactNode, useCallback, useMemo, useRef} from "react";
 
-import
-{
-	popTaskAgent,
-	pushTaskAgent,
-	requestBackgroundTaskFocus,
-	setFinishedExpanded,
-} from "../lib/background-task-focus";
+import {pushTaskAgent, requestBackgroundTaskFocus, setFinishedExpanded} from "../lib/background-task-focus";
 import {requestSubagentFocus} from "../lib/subagent-focus-requests";
 import {usePaneHost} from "./panes/pane-host-context";
 import {SubagentOpenerProvider} from "./subagent-opener-context";
@@ -29,8 +23,8 @@ export function SessionSubagentOpener({sessionId, children}: {sessionId: string;
 
 /**
  * Lets a session page's background task rows open the `background-tasks` pane,
- * in the order of upstream's `openTask`: expand Finished, then push an agent's
- * transcript into the pane, else focus the task, else just open the pane.
+ * like upstream's `openTask`: expand Finished, then open the pane at an agent's
+ * transcript, else at the task, else on its list.
  */
 export function SessionBackgroundTasksOpener({
 	sessionId,
@@ -54,26 +48,19 @@ export function SessionBackgroundTasksOpener({
 				const openPane = openPaneRef.current;
 				const finished = focus?.finished === true;
 				if (finished) setFinishedExpanded(sessionId, true);
-				if (focus?.agent === undefined)
+				if (focus?.agent === undefined && focus?.taskId !== undefined)
 				{
-					// Upstream `setSidePane` drops the pane's pushed view.
-					popTaskAgent(sessionId);
-					if (focus?.taskId !== undefined)
-					{
-						requestBackgroundTaskFocus(
-							sessionId,
-							{
-								taskId: focus.taskId,
-								finished,
-							},
-						);
-					}
-				}
-				else
-				{
-					pushTaskAgent(sessionId, focus.agent);
+					requestBackgroundTaskFocus(
+						sessionId,
+						{
+							taskId: focus.taskId,
+							finished,
+						},
+					);
 				}
 				openPane("background-tasks");
+				// Last, since opening the pane drops the transcript it held.
+				if (focus?.agent !== undefined) pushTaskAgent(sessionId, focus.agent);
 			},
 			running,
 		}),

@@ -98,7 +98,7 @@ describe("SessionBackgroundTasksOpener", () =>
 		);
 	});
 
-	it("pushes an agent task's transcript into the pane, replacing a pushed one, until an open without an agent", () =>
+	it("pushes an agent task's transcript into the pane, replacing a pushed one", () =>
 	{
 		const {opener, openPane} = renderOpener("s-agent");
 		opener.open(
@@ -126,17 +126,15 @@ describe("SessionBackgroundTasksOpener", () =>
 			pending: takePendingBackgroundTaskFocus("s-agent"),
 			subagent: takePendingSubagentFocus("s-agent"),
 		};
-		opener.open();
 		expect(
 			{
 				calls: openPane.mock.calls,
 				...facts,
 				pushed,
-				afterPlainOpen: pushedTaskAgent("s-agent"),
 			},
 		).toStrictEqual(
 			{
-				calls: [["background-tasks"], ["background-tasks"], ["background-tasks"]],
+				calls: [["background-tasks"], ["background-tasks"]],
 				finished: undefined,
 				pending: null,
 				subagent: null,
@@ -145,7 +143,6 @@ describe("SessionBackgroundTasksOpener", () =>
 					id: "a2",
 					description: "Second agent",
 				},
-				afterPlainOpen: null,
 			},
 		);
 	});

@@ -63,8 +63,8 @@ export interface TaskAgent
 
 /*
  * Per-session pane view state, in memory only like upstream's
- * `finishedExpandedBySession` and `openTaskRowsBySession`: it outlives the pane
- * closing, and a reload resets it.
+ * `finishedExpandedBySession` and `openTaskRowsBySession`: a reload resets it.
+ * All but the pushed agent outlives the pane closing.
  */
 const EMPTY_ROWS: ReadonlyMap<string, TaskRowOpen> = new Map();
 const finishedBySession = new Map<string, boolean>();
@@ -123,7 +123,7 @@ export function pushTaskAgent(sessionId: string, agent: TaskAgent): void
 	notifyView();
 }
 
-/** Upstream `popPaneView("tasks")`: back to the list. */
+/** Upstream `popPaneView("tasks")`: back to the list. `<TileHost>` also calls it when the pane closes or opens plainly. */
 export function popTaskAgent(sessionId: string): void
 {
 	if (pushedAgentBySession.delete(sessionId)) notifyView();

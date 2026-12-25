@@ -23,6 +23,7 @@ import {X} from "lucide-react";
 
 import {useCodeThemeVars} from "../../hooks/use-code-theme-background";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
+import {popTaskAgent} from "../../lib/background-task-focus";
 import {FIZZY_LAKE_PANELS} from "../../lib/fizzy-lake";
 import {codeSurfaceStyle} from "./code-surface";
 import {PaneChromeHeader} from "./deferred-pane-status";
@@ -2405,12 +2406,29 @@ export function TileHost({
 		update(collapsePane);
 	}, [layout.expanded, update]);
 
+	/**
+	 * Upstream's `closeSidePane` and `setSidePane` both drop the pane's `paneViewStacks` entry: closing a pane, or opening
+	 * it without naming a view, returns it to its own content. Hiding the side panel, switching tabs and moving the pane
+	 * keep the view.
+	 */
+	const dropPushedViews = useCallback(
+		(kinds: readonly PaneKind[]) =>
+		{
+			if (sessionId !== null && kinds.includes("background-tasks")) popTaskAgent(sessionId);
+		},
+		[sessionId],
+	);
+
 	useEffect(() =>
 	{
 		if (requestedPane === undefined || !loaded) return;
-		if (definitions.has(requestedPane)) update(openWithMemory(requestedPane, fitWidth()));
+		if (definitions.has(requestedPane))
+		{
+			dropPushedViews([requestedPane]);
+			update(openWithMemory(requestedPane, fitWidth()));
+		}
 		onRequestedPaneHandled?.();
-	}, [requestedPane, loaded, definitions, update, onRequestedPaneHandled, fitWidth]);
+	}, [requestedPane, loaded, definitions, dropPushedViews, update, onRequestedPaneHandled, fitWidth]);
 	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPaneKind), [layout.root]);
 
 	const sideShown = openKinds.includes("launcher");
@@ -2810,15 +2828,26 @@ export function TileHost({
 		},
 		[contentHosts, update],
 	);
+	/** Asks the guards of the panes about to close. False when one holds the close, which then runs `proceed` itself. */
+	const beginClose = useCallback(
+		(kinds: readonly PaneKind[], proceed: () => void): boolean =>
+		{
+			if (closeGuards.hold(kinds, proceed)) return false;
+			dropPushedViews(kinds);
+			return true;
+		},
+		[closeGuards, dropPushedViews],
+	);
 	/** Closes tabs of the side panel, and the tiles that go with the last tab of a strip. */
 	const closeSideTabs = useCallback(
 		(tabs: readonly PaneKind[], front: PaneKind, strip?: readonly string[]) =>
 		{
 			if (side === null) return;
+			dropPushedViews(tabs);
 			setSide(closeTabs(strip === undefined ? side : orderStrip(side, strip), tabs, front));
 			removeTabTiles(side, tabs);
 		},
-		[side, setSide, removeTabTiles],
+		[side, setSide, removeTabTiles, dropPushedViews],
 	);
 	/** Closes a tile, unless one of its panes holds it: one of several side panel groups goes with its own tabs only. */
 	const closeTile = useCallback(
@@ -2828,11 +2857,11 @@ export function TileHost({
 				sideShown && side !== null && (tile === "launcher" || groupFronts.has(tile))
 					? stripIn(side, tile)
 					: null;
-			if (closeGuards.hold(strip?.tabs ?? [tile], () => closesRef.current?.closeTile(tile))) return;
+			if (!beginClose(strip?.tabs ?? [tile], () => closesRef.current?.closeTile(tile))) return;
 			if (strip !== null && strip.groups.length > 0) closeSideTabs(strip.tabs, strip.active);
 			else update((state) => closePane(state, tile));
 		},
-		[side, sideShown, groupFronts, closeGuards, closeSideTabs, update],
+		[side, sideShown, groupFronts, beginClose, closeSideTabs, update],
 	);
 	/** Gives `tab` a tile of its own at `target`, unless its pane holds the move, which remounts it. */
 	const placeTab = useCallback(
@@ -3064,7 +3093,7 @@ export function TileHost({
 			},
 			closeTab: (tab) =>
 			{
-				if (side === null || closeGuards.hold([tab], () => closesRef.current?.closeTab(tab))) return;
+				if (side === null || !beginClose([tab], () => closesRef.current?.closeTab(tab))) return;
 				setSide(closeTab(side, tab));
 				removeTabTiles(side, [tab]);
 			},
@@ -3105,7 +3134,7 @@ export function TileHost({
 		setSide,
 		update,
 		fitWidth,
-		closeGuards,
+		beginClose,
 		closeSideTabs,
 		removeTabTiles,
 		toggleTile,
@@ -3125,6 +3154,7 @@ export function TileHost({
 			// Upstream fits only user-initiated opens; an unprompted one may draw as an overlay instead.
 			openPane: (kind, options) =>
 			{
+				dropPushedViews([kind]);
 				// A pane that is a side panel tab shows there instead of opening a tile of its own.
 				if (sideTabOpen(kind))
 				{
@@ -3141,7 +3171,7 @@ export function TileHost({
 						? [...side.tabs, ...side.groups.flatMap(({tabs}) => tabs)]
 						: [kind],
 				);
-				if (closeGuards.hold(closing, () => closesRef.current?.closePane(...kinds))) return;
+				if (!beginClose(closing, () => closesRef.current?.closePane(...kinds))) return;
 				for (const kind of kinds)
 				{
 					if (sideTabOpen(kind)) sidePanel.closeTab(kind);
@@ -3171,12 +3201,24 @@ export function TileHost({
 				}
 				// While another pane is expanded, the toggle only collapses that one.
 				const closes = openKinds.includes(kind) && (layout.expanded === null || layout.expanded === kind);
-				if (closes && closeGuards.hold([kind], () => closesRef.current?.closePane(kind))) return;
+				if (closes && !beginClose([kind], () => closesRef.current?.closePane(kind))) return;
 				const widthPx = fitWidth();
 				update((state) => togglePane(state, kind, openWithMemory(kind, widthPx)));
 			},
 		}),
-		[layout, openKinds, update, fitWidth, sideShown, sideTabOpen, sidePanel, side, definitions, closeGuards],
+		[
+			layout,
+			openKinds,
+			update,
+			fitWidth,
+			sideShown,
+			sideTabOpen,
+			sidePanel,
+			side,
+			definitions,
+			beginClose,
+			dropPushedViews,
+		],
 	);
 	useLayoutEffect(() =>
 	{

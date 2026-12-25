@@ -5,17 +5,28 @@ import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/
 import {useContext, useEffect, useMemo, useRef, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {useBackgroundTasksOpener} from "../src/components/background-tasks-opener-context";
+import
+{
+	preloadBackgroundTasksPane,
+	useRegisterBackgroundTasksPane,
+} from "../src/components/panes/background-tasks-pane-entry";
 import {consumeFilesFocus, subscribeFilesFocus} from "../src/components/panes/files-filter-focus";
 import {type PaneHostApi, usePaneCloseGuard, usePaneHost} from "../src/components/panes/pane-host-context";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
+import {RunningTasksControl} from "../src/components/running-tasks-control";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {SideChat} from "../src/components/side-chat";
 import {preloadSideChatPanel} from "../src/components/side-chat-panel-module";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
+import {SessionBackgroundTasksOpener} from "../src/components/subagent-opener";
 import {ToastProvider} from "../src/components/toast";
+import {sessionQueryKeys} from "../src/lib/api/sessions";
+import {pushedTaskAgent} from "../src/lib/background-task-focus";
+import type {BackgroundTaskGroups} from "../src/lib/background-tasks";
 import {loadSidePanelTabs, type PaneKind, saveSidePanelTabs} from "../src/lib/pane-layout";
 import
 {
@@ -901,6 +912,39 @@ function TogglePane({kind}: {kind: PaneKind})
 			}}
 		>
 			{`Toggle ${kind}`}
+		</button>
+	);
+}
+
+const NO_TASKS: BackgroundTaskGroups =
+{
+	running: [],
+	finished: [],
+};
+const NO_PROMPTS: ReadonlyMap<string, string> = new Map();
+
+/** Registers the real Background tasks pane, and opens it at an agent's transcript as a transcript row does. */
+function AgentOpener()
+{
+	useRegisterBackgroundTasksPane("side-panel", NO_TASKS, [], NO_PROMPTS);
+	const opener = useBackgroundTasksOpener();
+	return (
+		<button
+			type="button"
+			onClick={() =>
+			{
+				opener?.open(
+					{
+						agent:
+						{
+							id: "a1",
+							description: "Review the fabricated diff",
+						},
+					},
+				);
+			}}
+		>
+			Open agent
 		</button>
 	);
 }
@@ -3472,6 +3516,203 @@ describe("SessionPaneControls", () =>
 						tabs: [],
 					},
 				],
+			},
+		);
+	});
+
+	it("drops the Background tasks pane's agent transcript on every close and plain open, and keeps it while the panel is hidden or another tab shows", async () =>
+	{
+		registerKinds("terminal");
+		await preloadBackgroundTasksPane();
+		const client = new QueryClient();
+		client.setQueryData(
+			sessionQueryKeys.transcript("agent-a1"),
+			{
+				records: [],
+				byteOffset: 0,
+				startIndex: 0,
+				precedingMessageCount: 0,
+				hiddenUuids: [],
+				cuts: [],
+				chainVersion: "v1",
+				chapters: [],
+				goalRows: [],
+			},
+		);
+		const host = (requestedPane?: PaneKind) => (
+			<QueryClientProvider client={client}>
+				<SettingsProvider>
+					<TileHost sessionId="side-panel" requestedPane={requestedPane}>
+						<SessionPaneControls facts={{}} />
+						<RunningTasksControl count={1} />
+						<TogglePane kind="background-tasks" />
+						<TogglePane kind="terminal" />
+						<SessionBackgroundTasksOpener sessionId="side-panel" running={new Map()}>
+							<AgentOpener />
+						</SessionBackgroundTasksOpener>
+					</TileHost>
+				</SettingsProvider>
+			</QueryClientProvider>
+		);
+		const {rerender} = render(host());
+		await settle();
+		/** Where the pane shows, its header title and Back button, and the agent it holds. */
+		const facts = () =>
+		{
+			const pane = document.querySelector("[data-pane-kind=background-tasks]");
+			return {
+				regions: regions(),
+				tabs: stripTabs(),
+				title: pane?.querySelector("[data-pane-title]")?.textContent ?? null,
+				back: pane?.querySelector("[aria-label=Back]") != null,
+				agent: pushedTaskAgent("side-panel")?.description ?? null,
+			};
+		};
+		const press = async (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+			await settle();
+			return facts();
+		};
+		const requestPane = async () =>
+		{
+			rerender(host("background-tasks"));
+			await settle();
+			rerender(host());
+			await settle();
+			return facts();
+		};
+		const steps =
+		{
+			tile: await press("Open agent"),
+			tileOpenedPlainly: await press("1 running task"),
+			tileAgain: await press("Open agent"),
+			tileRequested: await requestPane(),
+			tileOnceMore: await press("Open agent"),
+			tileClosed: await press("Close"),
+			tabReopened: await press("Toggle background-tasks"),
+			tab: await press("Open agent"),
+			tabBehind: await press("Toggle terminal"),
+			tabInFront: await press("Toggle background-tasks"),
+			panelHidden: await press("Side panel"),
+			panelShown: await press("Side panel"),
+			tabOpenedPlainly: await press("1 running task"),
+			tabAgain: await press("Open agent"),
+			tabToggledClosed: await press("Toggle background-tasks"),
+		};
+		const closedTab = async () =>
+		{
+			await press("Toggle background-tasks");
+			await press("Open agent");
+			await pressClosePane();
+			return facts();
+		};
+		const closedPanel = async () =>
+		{
+			await press("Toggle background-tasks");
+			await press("Open agent");
+			return press("Close");
+		};
+		const agent = "Review the fabricated diff";
+		const terminalTab: [string, boolean] = ["terminal", true];
+		const closed =
+		{
+			regions: [],
+			tabs: [],
+			title: null,
+			back: false,
+			agent: null,
+		};
+		const listTile =
+		{
+			...closed,
+			regions: ["Background tasks"],
+			title: "Background tasks",
+		};
+		const agentTile =
+		{
+			regions: [agent],
+			tabs: [],
+			title: agent,
+			back: true,
+			agent,
+		};
+		const agentTab =
+		{
+			...agentTile,
+			regions: ["Side panel"],
+			tabs: [
+				[agent, true],
+				["terminal", false],
+			],
+		};
+		const terminalLeft =
+		{
+			...closed,
+			regions: ["Side panel"],
+			tabs: [terminalTab],
+		};
+
+		expect(
+			{
+				...steps,
+				tabClosed: await closedTab(),
+				panelClosed: await closedPanel(),
+			},
+		).toStrictEqual(
+			{
+				tile: agentTile,
+				tileOpenedPlainly: listTile,
+				tileAgain: agentTile,
+				tileRequested: listTile,
+				tileOnceMore: agentTile,
+				tileClosed: closed,
+				tabReopened:
+				{
+					...closed,
+					regions: ["Side panel"],
+					tabs: [["Background tasks", true]],
+				},
+				tab:
+				{
+					...agentTab,
+					tabs: [[agent, true]],
+				},
+				// Another tab in front unmounts the pane but is not a close, and neither is hiding the panel.
+				tabBehind:
+				{
+					...agentTab,
+					tabs: [[agent, false], terminalTab],
+					title: null,
+					back: false,
+				},
+				tabInFront: agentTab,
+				panelHidden:
+				{
+					...closed,
+					agent,
+				},
+				panelShown: agentTab,
+				tabOpenedPlainly:
+				{
+					...closed,
+					regions: ["Side panel"],
+					tabs: [
+						["Background tasks", true],
+						["terminal", false],
+					],
+				},
+				tabAgain: agentTab,
+				tabToggledClosed: terminalLeft,
+				tabClosed: terminalLeft,
+				panelClosed: closed,
 			},
 		);
 	});
