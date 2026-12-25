@@ -1,0 +1,28 @@
+/**
+ * Line endings of an edited file, as upstream's File editor (`cbd02b8f2`) handles them: a document
+ * has one line break, and texts that differ only in their line breaks count as the same.
+ */
+
+const LINE_BREAK = /\r\n|\r|\n/g;
+
+/** Upstream `Ii`. */
+export function withLineBreak(text: string, lineBreak: string): string
+{
+	return text.replace(LINE_BREAK, lineBreak);
+}
+
+/** Upstream `Ga`: CRLF when more than half of the breaks are CRLF or a lone CR. */
+export function lineBreakOf(text: string): "\n" | "\r\n"
+{
+	const breaks = text.match(LINE_BREAK) ?? [];
+	const withCarriageReturn = breaks.filter((lineBreak) => lineBreak !== "\n");
+	return withCarriageReturn.length > breaks.length / 2 ? "\r\n" : "\n";
+}
+
+/** Upstream `Gp` and `dD`. */
+export function sameExceptLineBreaks(a: string, b: string): boolean
+{
+	if (a === b) return true;
+	if (!a.includes("\r") && !b.includes("\r")) return false;
+	return withLineBreak(a, "\n") === withLineBreak(b, "\n");
+}

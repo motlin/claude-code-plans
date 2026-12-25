@@ -1633,6 +1633,30 @@ describe("FileView source editing", () =>
 		);
 	});
 
+	it("writes nothing for an untouched CRLF or mixed file on blur, Mod-s or unmount", async () =>
+	{
+		for (const text of ["a\r\nb\r\n", "a\r\nb\r\nc\nd"])
+		{
+			fileContents.set(SOURCE_PATH, text);
+			const {unmount} = renderView(
+				{
+					path: SOURCE_PATH,
+				},
+			);
+			const {contentDOM} = await sourceView();
+			fireEvent.keyDown(
+				contentDOM,
+				{
+					key: "s",
+					metaKey: true,
+				},
+			);
+			fireEvent.blur(contentDOM);
+			unmount();
+		}
+		expect(puts).toStrictEqual([]);
+	});
+
 	it("keeps an unwritable file read-only", async () =>
 	{
 		writablePaths.clear();

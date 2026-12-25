@@ -28,6 +28,7 @@ import
 
 import {type HashLineRange, useLineHash} from "../../hooks/use-line-hash";
 import type {LineSelection} from "../../lib/find-in-file";
+import {lineBreakOf, sameExceptLineBreaks, withLineBreak} from "../../lib/line-endings";
 import {createAutoSave, type SaveReason} from "../../lib/source-save";
 import
 {
@@ -63,7 +64,7 @@ export interface SourceEditorHandle
 	selectedText(): string;
 	/** The main selection when it stays within one line, or null for a caret. */
 	selectionInLine(): LineSelection | null;
-	/** The whole lines the main selection touches, or null for a caret. */
+	/** The whole lines the main selection touches, joined with LF, or null for a caret. */
 	selectedLines():
 	{
 		start: number;
@@ -74,7 +75,7 @@ export interface SourceEditorHandle
 
 export interface SourceEditorProps
 {
-	/** The disk contents; the editor is dirty while its document differs from this. */
+	/** The disk contents; the editor is dirty while its document differs from this by more than line breaks. */
 	value: string;
 	readOnly?: boolean;
 	ariaLabel?: string;
@@ -140,6 +141,12 @@ function readOnlyExtension(readOnly: boolean): Extension
 		: [EditorState.readOnly.of(false), drawSelection()];
 }
 
+/** CodeMirror joins lines with LF unless told otherwise. */
+function lineSeparatorExtension(lineBreak: string): Extension
+{
+	return lineBreak === "\r\n" ? EditorState.lineSeparator.of(lineBreak) : [];
+}
+
 /** Marks document changes made from the disk contents, which are not edits. */
 const fromDisk = Annotation.define<boolean>();
 
@@ -199,6 +206,7 @@ export function SourceEditor(props: SourceEditorProps)
 	const viewRef = useRef<EditorView | null>(null);
 	const compartments = useRef(
 		{
+			lineSeparator: new Compartment(),
 			readOnly: new Compartment(),
 			wrap: new Compartment(),
 			tabSize: new Compartment(),
@@ -232,11 +240,40 @@ export function SourceEditor(props: SourceEditorProps)
 		latest.current = props;
 	});
 
+	const replaceFromDisk = useCallback(
+		(view: EditorView, text: string) =>
+		{
+			const lineBreak = lineBreakOf(text);
+			// A dispatch of its own: CodeMirror splits inserted text with the separator from before the transaction.
+			if (lineBreak !== view.state.lineBreak)
+			{
+				view.dispatch(
+					{
+						effects: compartments.lineSeparator.reconfigure(lineSeparatorExtension(lineBreak)),
+					},
+				);
+			}
+			view.dispatch(
+				{
+					changes:
+					{
+						from: 0,
+						to: view.state.doc.length,
+						insert: withLineBreak(text, lineBreak),
+					},
+					annotations: fromDisk.of(true),
+				},
+			);
+			latest.current.onChange?.(false);
+		},
+		[compartments],
+	);
+
 	useEffect(() =>
 	{
 		const parent = hostRef.current;
 		if (!parent) return undefined;
-		const isDirty = (view: EditorView) => view.state.doc.toString() !== disk.current;
+		const isDirty = (view: EditorView) => !sameExceptLineBreaks(view.state.sliceDoc(), disk.current);
 		const auto = createAutoSave(
 			{
 				save: (reason) =>
@@ -244,18 +281,20 @@ export function SourceEditor(props: SourceEditorProps)
 					const view = viewRef.current;
 					if (!view) return;
 					const {autoSave = false, onSave} = latest.current;
-					if (reason === "explicit" || (autoSave && isDirty(view)))
-						onSave?.(view.state.doc.toString(), reason);
+					if (reason === "explicit" || (autoSave && isDirty(view))) onSave?.(view.state.sliceDoc(), reason);
 				},
 			},
 		);
+		const lineBreak = lineBreakOf(initial.value);
 		const view = new EditorView(
 			{
 				parent,
 				state: EditorState.create(
 					{
-						doc: initial.value,
+						doc: withLineBreak(initial.value, lineBreak),
 						extensions: [
+							compartments.lineSeparator.of(lineSeparatorExtension(lineBreak)),
+							EditorView.clipboardInputFilter.of((text, state) => withLineBreak(text, state.lineBreak)),
 							Prec.high(
 								keymap.of([
 									{
@@ -386,21 +425,9 @@ export function SourceEditor(props: SourceEditorProps)
 			reset: (text) =>
 			{
 				const view = viewRef.current;
-				if (!view) return;
-				view.dispatch(
-					{
-						changes:
-						{
-							from: 0,
-							to: view.state.doc.length,
-							insert: text,
-						},
-						annotations: fromDisk.of(true),
-					},
-				);
-				latest.current.onChange?.(false);
+				if (view) replaceFromDisk(view, text);
 			},
-			getValue: () => viewRef.current?.state.doc.toString(),
+			getValue: () => viewRef.current?.state.sliceDoc(),
 			focus: () => viewRef.current?.focus(),
 			hasFocus: () => viewRef.current?.hasFocus ?? false,
 			goTo: (target, column = 1) =>
@@ -461,11 +488,11 @@ export function SourceEditor(props: SourceEditorProps)
 				return {
 					start: first.number,
 					end: last.number,
-					text: state.sliceDoc(first.from, last.to),
+					text: state.doc.sliceString(first.from, last.to, "\n"),
 				};
 			},
 		}),
-		[],
+		[replaceFromDisk],
 	);
 
 	// Upstream `Zr`: new disk contents replace a clean document and leave a dirty draft alone.
@@ -475,21 +502,8 @@ export function SourceEditor(props: SourceEditorProps)
 		disk.current = value;
 		const view = viewRef.current;
 		if (!view || value === previous) return;
-		const text = view.state.doc.toString();
-		if (text !== previous) return;
-		view.dispatch(
-			{
-				changes:
-				{
-					from: 0,
-					to: view.state.doc.length,
-					insert: value,
-				},
-				annotations: fromDisk.of(true),
-			},
-		);
-		latest.current.onChange?.(false);
-	}, [value]);
+		if (sameExceptLineBreaks(view.state.sliceDoc(), previous)) replaceFromDisk(view, value);
+	}, [value, replaceFromDisk]);
 
 	useEffect(() =>
 	{

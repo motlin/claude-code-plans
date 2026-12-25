@@ -389,6 +389,115 @@ describe("SourceEditor editing", () =>
 		]);
 	});
 
+	it("keeps the file's line endings: untouched text is never saved and an edit saves in the main line break", () =>
+	{
+		const saved = ["a\r\nb\r\n", "a\r\nb\r\nc\nd", "a\nb\nc\r\nd", "a\rb\r"].map((value) =>
+		{
+			const untouched = renderEditor(
+				{
+					value,
+					autoSave: true,
+				},
+			);
+			fireEvent.blur(untouched.view.contentDOM);
+			untouched.unmount();
+			const edited = renderEditor(
+				{
+					value,
+					autoSave: true,
+				},
+			);
+			type(edited.view, "!");
+			fireEvent.blur(edited.view.contentDOM);
+			return {
+				untouched: untouched.calls,
+				edited: edited.calls,
+			};
+		});
+		expect(saved).toStrictEqual(
+			["a\r\nb\r\n!", "a\r\nb\r\nc\r\nd!", "a\nb\nc\nd!", "a\r\nb\r\n!"].map((text) => (
+			{
+				untouched: [["change", false]],
+				edited: [
+					["change", true],
+					["save", text, "blur"],
+				],
+			})),
+		);
+	});
+
+	it("follows the line break of new disk contents and of reset", () =>
+	{
+		const ref = createRef<SourceEditorHandle>();
+		const {view, rerender, handlers} = renderEditor(
+			{
+				ref,
+				value: "a\nb",
+			},
+		);
+		const current = () => [ref.current!.getValue(), view.state.doc.lines];
+		const seen = ["a\r\nz", "a\nz"].map((value) =>
+		{
+			rerender(<SourceEditor ref={ref} value={value} ariaLabel="notes.md" {...handlers} />);
+			return current();
+		});
+		ref.current!.reset("q\r\nr\r\n");
+		expect([...seen, current()]).toStrictEqual([
+			["a\r\nz", 2],
+			["a\nz", 2],
+			["q\r\nr\r\n", 3],
+		]);
+	});
+
+	it("pastes LF text into a CRLF file as real lines", () =>
+	{
+		const ref = createRef<SourceEditorHandle>();
+		const {view} = renderEditor(
+			{
+				ref,
+				value: "a\r\nb",
+			},
+		);
+		fireEvent.paste(
+			view.contentDOM,
+			{
+				clipboardData:
+				{
+					getData: () => "p\nq\n",
+				},
+			},
+		);
+		expect([ref.current!.getValue(), view.state.doc.lines]).toStrictEqual(["p\r\nq\r\na\r\nb", 4]);
+	});
+
+	it("selects CRLF text with the file's line break, but gives whole lines for the chat in LF", () =>
+	{
+		const ref = createRef<SourceEditorHandle>();
+		const {view} = renderEditor(
+			{
+				ref,
+				value: "a\r\nb\r\nc",
+			},
+		);
+		view.dispatch(
+			{
+				selection:
+				{
+					anchor: 0,
+					head: 3,
+				},
+			},
+		);
+		expect([ref.current!.selectedText(), ref.current!.selectedLines()]).toStrictEqual([
+			"a\r\nb",
+			{
+				start: 1,
+				end: 2,
+				text: "a\nb",
+			},
+		]);
+	});
+
 	it("exposes reset and getValue through its ref", () =>
 	{
 		const ref = createRef<SourceEditorHandle>();

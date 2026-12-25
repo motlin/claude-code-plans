@@ -1,4 +1,5 @@
 import {assertNever} from "./assert-never";
+import {sameExceptLineBreaks} from "./line-endings";
 
 /**
  * Save state machine and autosave scheduler shared by the editable source views (Files
@@ -286,14 +287,14 @@ export interface SourceSaver
 
 export interface SaveQueue
 {
-	/** Write `text` now, or after the write in flight settles; skipped when it equals the disk text. */
+	/** Write `text` now, or after the write in flight settles; skipped when it equals the disk text but for line breaks. */
 	save(text: string, reason: SaveReason): void;
 }
 
 /**
  * Upstream `gS`'s write queue: a save while a write is in flight keeps only the latest text and
- * writes it once that write settles, and a text equal to the disk contents is never written. A
- * rejected write drops the queue (upstream stops saving while an error shows).
+ * writes it once that write settles, and a text equal to the disk contents, line breaks aside, is
+ * never written. A rejected write drops the queue (upstream stops saving while an error shows).
  */
 export function createSaveQueue({
 	write,
@@ -312,7 +313,7 @@ export function createSaveQueue({
 
 	const start = (text: string, reason: SaveReason) =>
 	{
-		if (text === diskText()) return;
+		if (sameExceptLineBreaks(text, diskText())) return;
 		inFlight = true;
 		write(text, reason).then(
 			() =>
