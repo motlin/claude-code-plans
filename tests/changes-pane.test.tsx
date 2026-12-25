@@ -9,6 +9,7 @@ import {ChangesPane, ChangesPaneView} from "../src/components/changes/changes-pa
 import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
 import {GoToFile} from "../src/components/changes/go-to-file";
 import {isLargeDiff, LARGE_DIFF_MAX_FILES, LARGE_DIFF_MAX_LINES} from "../src/components/changes/large-diff";
+import {PaneFilesContext, createPaneFiles} from "../src/components/panes/pane-host-context";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {DEFAULTS} from "../src/components/settings-context";
 import {ToastProvider} from "../src/components/toast";
@@ -2198,6 +2199,103 @@ describe("ChangesPaneView viewed marks (upstream mm/gs/Ms/Is/vp)", () =>
 			{
 				scrolled: [140, 200, 140],
 				other: "false",
+			},
+		);
+	});
+
+	it("publishes upstream's file in view (shared-944 d1): the jumped-to file, else the first or second unfolded one", async () =>
+	{
+		const paneFiles = createPaneFiles();
+		const view = render(
+			<PaneFilesContext value={paneFiles}>
+				<SettingsProvider>
+					<ToastProvider>
+						<ChangesPaneView {...paneProps([GREET_FILE, OTHER_FILE])} />
+					</ToastProvider>
+				</SettingsProvider>
+			</PaneFilesContext>,
+		);
+		await waitFor(() =>
+		{
+			expect(expanded("src/other.ts")).toBe("true");
+		});
+		const scroller = document.querySelector("[data-diff-file-path]")?.closest(".overflow-y-auto");
+		if (!(scroller instanceof HTMLElement)) throw new Error("No diff scroller");
+		scroller.style.overflowY = "auto";
+		vi.spyOn(scroller, "scrollHeight", "get").mockReturnValue(2000);
+		vi.spyOn(scroller, "clientHeight", "get").mockReturnValue(400);
+		// The files' scroller shows 100-500px; each file spans its [top, bottom] from the scroller's top.
+		let spans: Record<string, readonly [number, number]> = {};
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
+		{
+			if (this === scroller) return new DOMRect(0, 100, 300, 400);
+			const [top, bottom] = spans[this.getAttribute("data-diff-file-path") ?? ""] ?? [0, 0];
+			return new DOMRect(0, 100 + top, 300, bottom - top);
+		});
+		const inViewAt = (greet: readonly [number, number], other: readonly [number, number]) =>
+		{
+			spans =
+			{
+				"src/greet.ts": greet,
+				"src/other.ts": other,
+			};
+			fireEvent.scroll(scroller);
+			return paneFiles.get("changes");
+		};
+		const seen: Record<string, string | null> = {};
+		try
+		{
+			seen["17px above, less left than the second"] = inViewAt([-17, 100], [100, 900]);
+			seen["16px above"] = inViewAt([-16, 100], [100, 900]);
+			seen["17px above, more left than the second"] = inViewAt([-17, 300], [300, 900]);
+			seen["scrolled past"] = inViewAt([-500, 0], [0, 900]);
+			Element.prototype.scrollIntoView = vi.fn<Element["scrollIntoView"]>();
+			spans =
+			{
+				"src/greet.ts": [0, 300],
+				"src/other.ts": [300, 900],
+			};
+			Object.defineProperty(
+				HTMLElement.prototype,
+				"offsetParent",
+				{
+					configurable: true,
+					get: () => document.body,
+				},
+			);
+			act(() =>
+			{
+				scrollToDiffLine(SESSION, "src/other.ts");
+			});
+			seen["jumped to the second"] = paneFiles.get("changes");
+			seen["jumped-to file off screen"] = inViewAt([0, 400], [400, 900]);
+			inViewAt([0, 300], [300, 900]);
+			fireEvent.click(headerButton("src/other.ts"));
+			seen["jumped-to file folded"] = paneFiles.get("changes");
+			fireEvent.click(headerButton("src/greet.ts"));
+			seen["all folded"] = paneFiles.get("changes");
+			fireEvent.click(headerButton("src/greet.ts"));
+			seen["unfolded again"] = paneFiles.get("changes");
+			view.unmount();
+			seen["unmounted"] = paneFiles.get("changes");
+		}
+		finally
+		{
+			Reflect.deleteProperty(HTMLElement.prototype, "offsetParent");
+			vi.restoreAllMocks();
+		}
+		expect(seen).toStrictEqual(
+			{
+				"17px above, less left than the second": "src/other.ts",
+				"16px above": "src/greet.ts",
+				"17px above, more left than the second": "src/greet.ts",
+				"scrolled past": "src/other.ts",
+				"jumped to the second": "src/other.ts",
+				"jumped-to file off screen": "src/greet.ts",
+				"jumped-to file folded": "src/greet.ts",
+				"all folded": null,
+				"unfolded again": "src/greet.ts",
+				unmounted: null,
 			},
 		);
 	});

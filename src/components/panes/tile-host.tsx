@@ -123,16 +123,21 @@ import
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
 import {Tooltip} from "../ui/tooltip";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
+import {boxFileLabel} from "./box-file-label";
 import {FloatingBoxState} from "./floating-box-state";
 import {type FloatingBoxView, MessageBoxOverlay} from "./message-box-overlay";
 import {PaneLayoutPopover} from "./pane-layout-popover";
 import
 {
+	BoxFileLabelContext,
 	ChatPanelContext,
 	PaneExpandToggleContext,
+	PaneFilesContext,
 	PaneHostContext,
 	SidePanelContext,
 	SidePanelTileContext,
+	createPaneFiles,
+	usePaneFile,
 	useSidePanel,
 	type ChatPanelAttributes,
 	type PaneHostApi,
@@ -2081,6 +2086,8 @@ interface MessageBoxHost
 	sessionId: string | null;
 	/** An expanded pane covers the chat, so a reply that lands goes unseen. */
 	chatHidden: boolean;
+	/** The pane the box floats over, or null while the chat shows. */
+	floatsOver: PaneKind | null;
 }
 
 const MessageBoxContext = createContext<MessageBoxHost | null>(null);
@@ -2124,6 +2131,7 @@ export function MovingMessageBox({
 	const host = useContext(MessageBoxContext);
 	const dock = host?.dock ?? null;
 	const newReply = useNewReply(host, busy, reply);
+	const file = usePaneFile(host?.floatsOver ?? null);
 	useLayoutEffect(() =>
 	{
 		dock?.setTurn(
@@ -2139,7 +2147,9 @@ export function MovingMessageBox({
 			<div ref={dock.homeRef} style={CONTENTS_STYLE} data-moving-message-box="" />
 			{createPortal(
 				<div style={CONTENTS_STYLE} {...dock.insideHandlers}>
-					{children}
+					<BoxFileLabelContext value={file === null ? undefined : boxFileLabel(file)}>
+						{children}
+					</BoxFileLabelContext>
 				</div>,
 				dock.host(),
 			)}
@@ -2355,16 +2365,20 @@ export function TileHost({
 
 	const [contentHosts] = useState(() => new TileContentHosts(document));
 	const [messageBox] = useState(() => new MessageBoxDock(document));
+	const [paneFiles] = useState(() => createPaneFiles());
 	const hidden = useMemo(() => hiddenWhileExpanded(layout.root, layout.expanded), [layout.root, layout.expanded]);
 	const chatHidden = hidden.has("chat");
+	const floatsOver =
+		chatHidden && layout.expanded !== null ? paneShownIn(sideShown ? side : null, layout.expanded) : null;
 	const messageBoxHost = useMemo<MessageBoxHost>(
 		() => (
 		{
 			dock: messageBox,
 			sessionId: loaded ? sessionId : null,
 			chatHidden,
+			floatsOver,
 		}),
-		[messageBox, loaded, sessionId, chatHidden],
+		[messageBox, loaded, sessionId, chatHidden, floatsOver],
 	);
 	// Upstream's solo layout keeps only the expanded tile and the kept (`q9`) tiles mounted.
 	const mountedTiles = useMemo(
@@ -2999,49 +3013,51 @@ export function TileHost({
 	return (
 		<PaneHostContext.Provider value={api}>
 			<SidePanelContext.Provider value={sidePanel}>
-				<MessageBoxContext.Provider value={messageBoxHost}>
-					<PaneExpandToggleContext.Provider value={toggleExpand}>
-						<ScrollFreezer
-							contentHosts={contentHosts}
-							structureKey={structureKey(layout.root)}
-							liveTileIds={liveTileIds}
-						/>
-						{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
-						<div
-							{...(under === null
-								? {}
-								:
-									{
-										"data-under-wide-title-row": under,
-									})}
-							className="relative h-full w-full"
-						>
-							<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
-							{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
+				<PaneFilesContext value={paneFiles}>
+					<MessageBoxContext.Provider value={messageBoxHost}>
+						<PaneExpandToggleContext.Provider value={toggleExpand}>
+							<ScrollFreezer
+								contentHosts={contentHosts}
+								structureKey={structureKey(layout.root)}
+								liveTileIds={liveTileIds}
+							/>
+							{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
+							<div
+								{...(under === null
+									? {}
+									:
+										{
+											"data-under-wide-title-row": under,
+										})}
+								className="relative h-full w-full"
+							>
+								<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
+								{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
 					    shift itself for the trail's code-clear-of-overlay rule, and is the lifted-start-row container under
 					    which the trail drops its start pad at 12rem. */}
-							{wideVariant !== null && (
-								<div
-									ref={setRowEl}
-									data-wide-title-row=""
-									{...(drawn === null
-										? {}
-										:
-											{
-												"data-pane-overlay": "",
-											})}
-									className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
-									style={wideRowStyle(hidden.has("chat"), drawn)}
-									inert={hidden.has("chat")}
-								/>
-							)}
-						</div>
-						<MoveStatus host={internal} />
-						{mountedTiles.map((tileId) => (
-							<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
-						))}
-					</PaneExpandToggleContext.Provider>
-				</MessageBoxContext.Provider>
+								{wideVariant !== null && (
+									<div
+										ref={setRowEl}
+										data-wide-title-row=""
+										{...(drawn === null
+											? {}
+											:
+												{
+													"data-pane-overlay": "",
+												})}
+										className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
+										style={wideRowStyle(hidden.has("chat"), drawn)}
+										inert={hidden.has("chat")}
+									/>
+								)}
+							</div>
+							<MoveStatus host={internal} />
+							{mountedTiles.map((tileId) => (
+								<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
+							))}
+						</PaneExpandToggleContext.Provider>
+					</MessageBoxContext.Provider>
+				</PaneFilesContext>
 			</SidePanelContext.Provider>
 		</PaneHostContext.Provider>
 	);

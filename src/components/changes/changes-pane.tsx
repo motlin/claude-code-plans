@@ -95,6 +95,7 @@ import {mentionPath} from "../files/mention-path";
 import {FileTypeIconSetContext, useActiveFileTypeIconSet} from "../file-type-icon-set-context";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {PANE_BUTTON_TITLE_ROW_CLASS, PaneHeaderRow} from "../panes/pane-header-row";
+import {usePaneFilePublisher} from "../panes/pane-host-context";
 import type {PaneChrome} from "../panes/pane-registry";
 import {type Settings, useSettings} from "../settings-context";
 import
@@ -1095,6 +1096,41 @@ function fileInView(scroller: EventTarget): string | null
 	return inView;
 }
 
+/** Upstream `d1`: a first file further above the viewport's top than this gives way to a second that shows more. */
+const FILE_LEFT_BEHIND_PX = 16;
+
+/**
+ * Upstream's diff `fileInView` (shared-944 `d1`), which the floating message box names: the file last jumped to while it
+ * is on screen, else the first unfolded file on screen, or the second once the first is mostly scrolled away. Before
+ * the diff has a scroller it is the file last jumped to.
+ */
+function openFileInView(
+	body: HTMLElement | null,
+	jumpedTo: string | null,
+	folded: ReadonlyMap<string, boolean>,
+): string | null
+{
+	const roots = [...(body?.querySelectorAll<HTMLElement>("[data-diff-file-path]") ?? [])];
+	const scroller = roots[0] === undefined ? null : scrollParent(roots[0]);
+	if (scroller === null) return roots.length === 0 ? null : jumpedTo;
+	const view = scroller.getBoundingClientRect();
+	const open = roots
+		.map((root) => (
+		{
+			path: root.dataset["diffFilePath"] ?? null,
+			box: root.getBoundingClientRect(),
+		}))
+		.filter(({path, box}) => box.bottom > view.top && box.top < view.bottom && path !== null && !folded.get(path));
+	if (jumpedTo !== null && open.some(({path}) => path === jumpedTo)) return jumpedTo;
+	const [first, second] = open;
+	if (first === undefined) return null;
+	const leftBehind =
+		second !== undefined &&
+		first.box.top - view.top < -FILE_LEFT_BEHIND_PX &&
+		first.box.bottom - view.top < view.bottom - second.box.top;
+	return leftBehind ? second.path : first.path;
+}
+
 /** The gutter-commented line's text and language from the file's patch, sent as the comment's snippet. */
 function commentSnippet(
 	file: SessionDiffFile,
@@ -1470,6 +1506,16 @@ export function ChangesPaneView({
 	const renderedCollapse = useRef<ReadonlyMap<string, boolean>>(new Map());
 	renderedCollapse.current = new Map(files.map((file) => [file.path, isCollapsed(file)]));
 
+	/** The file last picked in the file list or reached by a scroll target, for {@link openFileInView}. */
+	const jumpedTo = useRef<string | null>(null);
+	const publishFile = usePaneFilePublisher("changes");
+	const publishFileInView = () =>
+	{
+		publishFile(openFileInView(bodyRef.current, jumpedTo.current, renderedCollapse.current));
+	};
+	// After every render, since any of them can fold, add or resize files.
+	useEffect(publishFileInView);
+
 	/** Upstream CodeView's held anchor (`ht`): the header's top before a collapse toggle, restored after it. */
 	const heldAnchor = useRef<
 	{
@@ -1747,6 +1793,7 @@ export function ChangesPaneView({
 		clearDiffScrollTarget(sessionId);
 		const file = files.find((candidate) => candidate.path === scrollTarget.filePath);
 		if (file === undefined) return;
+		jumpedTo.current = file.path;
 		setActivePath(file.path);
 		setCollapsedOverrides((previous) => (
 		{
@@ -1790,6 +1837,7 @@ export function ChangesPaneView({
 
 	function selectFile(path: string)
 	{
+		jumpedTo.current = path;
 		setActivePath(path);
 		setCollapsedOverrides((previous) => (
 		{
@@ -1886,6 +1934,7 @@ export function ChangesPaneView({
 						{
 							const inView = fileInView(event.target);
 							if (inView !== null) setActivePath(inView);
+							publishFileInView();
 						}}
 						className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
 					>

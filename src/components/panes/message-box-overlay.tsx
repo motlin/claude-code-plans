@@ -8,7 +8,9 @@ import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {WorkingMark} from "../working-mark";
+import {boxFaceLabel} from "./box-file-label";
 import type {FloatingBoxPhase} from "./floating-box-state";
+import {isFilePaneKind, usePaneFile} from "./pane-host-context";
 
 export interface FloatingBoxView
 {
@@ -40,6 +42,7 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 	const [view, setView] = useState<FloatingBoxView | null>(null);
 	// A layout effect, so a resting box paints as the pill from its first frame.
 	useLayoutEffect(() => dock.float(setView), [dock]);
+	const label = boxFaceLabel(usePaneFile(kind));
 	const rests = view?.phase === "rests";
 	const note = view?.newReply === true ? NEW_REPLY_NOTE : undefined;
 	const tucked = (rests || view?.phase === "holds") && isBoxHidden(stored, kind);
@@ -58,6 +61,7 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 		<div
 			ref={overRef}
 			data-box-over=""
+			data-box-wide={isFilePaneKind(kind) ? "" : undefined}
 			data-box-rests={rests ? "" : undefined}
 			data-box-idle={rests ? "" : undefined}
 			data-box-holds={view?.phase === "holds" ? "" : undefined}
@@ -65,7 +69,7 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 			className="contents"
 		>
 			<div ref={dock.overlayRef} className="contents" />
-			{rests && <BoxFace busy={view.busy} note={note} />}
+			{rests && <BoxFace busy={view.busy} note={note} label={label} />}
 			{view !== null && view.phase !== "card" && (
 				<BoxTab
 					tucked={tucked}
@@ -148,7 +152,7 @@ function BoxTab({
 }
 
 /** Upstream's `[data-box-face]`: the idle pill's icon and label, over the clipped composer. */
-function BoxFace({busy, note}: {busy: boolean; note: string | undefined})
+function BoxFace({busy, note, label}: {busy: boolean; note: string | undefined; label: string})
 {
 	const reduceMotion = useReducedMotion();
 	return (
@@ -162,7 +166,7 @@ function BoxFace({busy, note}: {busy: boolean; note: string | undefined})
 			) : (
 				<Icon name="Chats" />
 			)}
-			<span className="truncate">{note ?? (busy ? "Working…" : "Ask Claude")}</span>
+			<span className="truncate">{note ?? (busy ? "Working…" : label)}</span>
 		</span>
 	);
 }

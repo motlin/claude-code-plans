@@ -3,6 +3,7 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
+import {BoxFileLabelContext} from "../src/components/panes/pane-host-context";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 import {FILE_MENTION_DEBOUNCE_MS} from "../src/lib/file-mentions";
 import {composerDraftStorageKey} from "../src/lib/composer-draft-store";
@@ -111,6 +112,7 @@ interface RenderOptions
 	bashHistory?: readonly string[];
 	disabled?: boolean;
 	mentionSessionId?: string | undefined;
+	boxFileLabel?: string | undefined;
 }
 
 function renderComposer({
@@ -123,6 +125,7 @@ function renderComposer({
 	bashHistory,
 	disabled = false,
 	mentionSessionId,
+	boxFileLabel,
 }: RenderOptions = {})
 {
 	stubPointer(coarse);
@@ -135,22 +138,24 @@ function renderComposer({
 	};
 	render(
 		<ToastContext.Provider value={handlers.toast}>
-			<Composer
-				variant={variant}
-				draftKey={variant === "home" ? "home" : "session-alice"}
-				onSend={(prompt) =>
-				{
-					handlers.onSend(prompt);
-				}}
-				onStop={working ? handlers.onStop : undefined}
-				onQueueForLater={working ? handlers.onQueueForLater : undefined}
-				onShellCommand={onShellCommand}
-				subscribePrefill={subscribePrefill}
-				promptHistory={promptHistory}
-				bashHistory={bashHistory}
-				disabled={disabled}
-				mentionSessionId={mentionSessionId}
-			/>
+			<BoxFileLabelContext value={boxFileLabel}>
+				<Composer
+					variant={variant}
+					draftKey={variant === "home" ? "home" : "session-alice"}
+					onSend={(prompt) =>
+					{
+						handlers.onSend(prompt);
+					}}
+					onStop={working ? handlers.onStop : undefined}
+					onQueueForLater={working ? handlers.onQueueForLater : undefined}
+					onShellCommand={onShellCommand}
+					subscribePrefill={subscribePrefill}
+					promptHistory={promptHistory}
+					bashHistory={bashHistory}
+					disabled={disabled}
+					mentionSessionId={mentionSessionId}
+				/>
+			</BoxFileLabelContext>
 		</ToastContext.Provider>,
 	);
 	const textarea = screen.getByRole<HTMLTextAreaElement>(
@@ -1821,6 +1826,40 @@ describe("Composer bash mode compact placeholder", () =>
 
 	it("switches to upstream's compact text, with the full text as title, when the full one overflows", () =>
 	{
+		// Over an expanded file the box names it in the chat placeholder only, "Type / for commands" being the compact form.
+		const label = "Ask Claude about justfile";
+		const labelled = [231, 232].map((width) =>
+		{
+			stubProbeWidths(width, 231);
+			const {textarea: boxed} = renderComposer(
+				{
+					onShellCommand: ALLOW,
+					boxFileLabel: label,
+				},
+			);
+			const chat = bashState(boxed);
+			pressBang(boxed);
+			const bash = bashState(boxed).placeholder;
+			cleanup();
+			return {
+				placeholder: chat.placeholder,
+				description: chat.description,
+				bash,
+			};
+		});
+		expect(labelled).toStrictEqual([
+			{
+				placeholder: label,
+				description: null,
+				bash: BASH_PLACEHOLDER,
+			},
+			{
+				placeholder: CHAT_PLACEHOLDER,
+				description: null,
+				bash: "Run, send output to Claude",
+			},
+		]);
+
 		stubProbeWidths(232, 231);
 		const {textarea} = renderComposer(
 			{

@@ -1,4 +1,4 @@
-import {createContext, useContext} from "react";
+import {createContext, useCallback, useContext, useEffect, useSyncExternalStore} from "react";
 
 import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
 import type {SidePanelTabs} from "../../lib/side-panel-tabs";
@@ -95,6 +95,87 @@ export function useOptionalPaneHost(): PaneHostApi | null
 {
 	return useContext(PaneHostContext);
 }
+
+/** The panes that show a file, upstream's `file` and `diff`. */
+export type FilePaneKind = "files" | "changes";
+
+export function isFilePaneKind(kind: PaneKind): kind is FilePaneKind
+{
+	return kind === "files" || kind === "changes";
+}
+
+/** The file each pane shows, outside React state so that a diff scrolling past files re-renders only what names them. */
+export interface PaneFiles
+{
+	subscribe: (listener: () => void) => () => void;
+	get: (kind: FilePaneKind) => string | null;
+	publish: (kind: FilePaneKind, path: string | null) => void;
+}
+
+export function createPaneFiles(): PaneFiles
+{
+	const paths = new Map<FilePaneKind, string | null>();
+	const listeners = new Set<() => void>();
+	const get = (kind: FilePaneKind) => paths.get(kind) ?? null;
+	return {
+		subscribe: (listener) =>
+		{
+			listeners.add(listener);
+			return () =>
+			{
+				listeners.delete(listener);
+			};
+		},
+		get,
+		publish: (kind, path) =>
+		{
+			if (get(kind) === path) return;
+			paths.set(kind, path);
+			for (const listener of listeners) listener();
+		},
+	};
+}
+
+/** Provided by `<TileHost>`. */
+export const PaneFilesContext = createContext<PaneFiles | null>(null);
+
+/** Tells the host which file the pane shows, until the pane unmounts; does nothing outside a `<TileHost>`. */
+export function usePaneFilePublisher(kind: FilePaneKind): (path: string | null) => void
+{
+	const paneFiles = useContext(PaneFilesContext);
+	useEffect(
+		() => () =>
+		{
+			paneFiles?.publish(kind, null);
+		},
+		[paneFiles, kind],
+	);
+	return useCallback(
+		(path: string | null) =>
+		{
+			paneFiles?.publish(kind, path);
+		},
+		[paneFiles, kind],
+	);
+}
+
+const subscribeToNothing = () => () =>
+{
+};
+
+/** The path of the file `kind` shows, or null for a pane that shows none. */
+export function usePaneFile(kind: PaneKind | null): string | null
+{
+	const paneFiles = useContext(PaneFilesContext);
+	return useSyncExternalStore(
+		paneFiles?.subscribe ?? subscribeToNothing,
+		() => (paneFiles !== null && kind !== null && isFilePaneKind(kind) ? paneFiles.get(kind) : null),
+		() => null,
+	);
+}
+
+/** Upstream `At`'s placeholder context: "Ask Claude about {file}" while the message box floats over a file. */
+export const BoxFileLabelContext = createContext<string | undefined>(undefined);
 
 /** Upstream's `data-chat-beside-pane` on `.epitaxy-chat-panel`, present while a line-mode tile sits beside the chat. */
 export interface ChatPanelAttributes

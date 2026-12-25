@@ -79,7 +79,7 @@ import {Tooltip} from "../ui/tooltip";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {PaneHeaderRow, PaneNameTitle} from "./pane-header-row";
 import {consumePendingFilterFocus} from "./files-filter-focus";
-import {usePaneHost} from "./pane-host-context";
+import {usePaneFilePublisher, usePaneHost} from "./pane-host-context";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./pane-pages-context";
 import type {PaneChrome} from "./pane-registry";
 import {filesEmptyState} from "./files-empty-state";
@@ -805,6 +805,11 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	const editGuard = useEditGuard(fileTabs, dispatchTabs);
 	const dispatchFileTabs = editGuard.dispatch;
 	const openPath = fileTabs.active;
+	const publishFile = usePaneFilePublisher("files");
+	useEffect(() =>
+	{
+		publishFile(openPath);
+	}, [publishFile, openPath]);
 	const pinnedRelPaths = new Set(
 		fileTabs.tabs.flatMap((tab) =>
 		{

@@ -2,7 +2,7 @@
 
 import {readFileSync} from "node:fs";
 
-import {useEffect, useState} from "react";
+import {useContext, useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
@@ -10,7 +10,13 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ChatFileDropZone} from "../src/components/chat-file-drop-zone";
 import {registerPane} from "../src/components/panes/pane-registry";
-import {useChatPanelAttributes, usePaneHost} from "../src/components/panes/pane-host-context";
+import
+{
+	BoxFileLabelContext,
+	useChatPanelAttributes,
+	usePaneFilePublisher,
+	usePaneHost,
+} from "../src/components/panes/pane-host-context";
 import {MovingMessageBox, TileHost} from "../src/components/panes/tile-host";
 import {useTileRowEnd} from "../src/components/panes/tile-row-end-context";
 import {LiftedHeader} from "../src/components/panes/wide-title-row";
@@ -166,6 +172,23 @@ function TerminalOpener()
 			Toggle terminal
 		</button>
 	);
+}
+
+/** A Files pane whose open file the test sets through `onPublisher`'s callback. */
+function PublishingFilesPane({onPublisher}: {onPublisher: (publish: (path: string | null) => void) => void})
+{
+	const publish = usePaneFilePublisher("files");
+	useEffect(() =>
+	{
+		onPublisher(publish);
+	}, [onPublisher, publish]);
+	return <p>Files body</p>;
+}
+
+/** The composer's stand-in, showing the placeholder the floating box gives it. */
+function LabelledPrompt()
+{
+	return <textarea aria-label="Prompt" data-tile-focus-target="" placeholder={useContext(BoxFileLabelContext)} />;
 }
 
 function FilesOpener()
@@ -1769,12 +1792,20 @@ describe("TileHost", () =>
 				.map((observer) => observer.disconnected),
 		};
 		cleanup();
+		let publishFile: (path: string | null) => void = () =>
+		{
+			throw new Error("No Files pane has rendered");
+		};
+		const keepPublisher = (publish: (path: string | null) => void) =>
+		{
+			publishFile = publish;
+		};
 		// Upstream's clip wrapper sits 0.75rem up over the file pane (style bottom: kind==="file"), local Files.
 		const unregisterFiles = registerPane(
 			"files",
 			{
 				title: "Files",
-				render: () => <p>Files body</p>,
+				render: () => <PublishingFilesPane onPublisher={keepPublisher} />,
 			},
 		);
 		const filesHost = (busy: boolean, card = false, reply = "a1", sessionId = "session-files") => (
@@ -1783,7 +1814,7 @@ describe("TileHost", () =>
 				<MovingMessageBox busy={busy} reply={reply}>
 					<div data-testid="box-column">
 						{card && <div data-approval-card-root="" />}
-						<textarea aria-label="Prompt" data-tile-focus-target="" />
+						<LabelledPrompt />
 						<button type="button">Stop</button>
 					</div>
 					{createPortal(<button type="button">Menu row</button>, document.body)}
@@ -1820,6 +1851,21 @@ describe("TileHost", () =>
 			label: face?.lastElementChild?.className,
 		};
 		const idleBox = boxState();
+		// Upstream `St`: the box names the file its pane shows, a long name on its own, in a pill that is wide either way.
+		const fileLabel = () => (
+		{
+			face: boxState().face,
+			placeholder: prompt().getAttribute("placeholder"),
+			wide: prompt().closest("[data-box-over]")?.getAttribute("data-box-wide"),
+		});
+		const fileLabels = ["justfile", "tile-host.test.tsx", "twelve-chars", "thirteen-char", null].map((name) =>
+		{
+			act(() =>
+			{
+				publishFile(name === null ? null : `/repo/${name}`);
+			});
+			return fileLabel();
+		});
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -2007,7 +2053,8 @@ describe("TileHost", () =>
 					kind,
 					{
 						title: kind,
-						render: () => <p>Pane body</p>,
+						render: () =>
+							pane === "files" ? <PublishingFilesPane onPublisher={keepPublisher} /> : <p>Pane body</p>,
 					},
 				),
 			);
@@ -2016,7 +2063,7 @@ describe("TileHost", () =>
 					<TerminalOpener />
 					<FilesOpener />
 					<MovingMessageBox>
-						<textarea aria-label="Prompt" data-tile-focus-target="" />
+						<LabelledPrompt />
 					</MovingMessageBox>
 				</TileHost>,
 			);
@@ -2028,9 +2075,17 @@ describe("TileHost", () =>
 					},
 				),
 			);
+			if (pane === "files")
+				act(() =>
+				{
+					publishFile("/repo/justfile");
+				});
+			const chatShownPlaceholder = prompt().getAttribute("placeholder");
 			fireEvent.click(expandButton());
 			const state =
 			{
+				chatShownPlaceholder,
+				...fileLabel(),
 				tile: prompt().closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
 				clipBottom: prompt().closest("[data-box-slot]")?.parentElement?.style.bottom,
 				...tuckState(),
@@ -2047,6 +2102,7 @@ describe("TileHost", () =>
 				floated,
 				filesClipBottom,
 				faceMarkup,
+				fileLabels,
 				boxStates:
 				{
 					idleBox,
@@ -2083,6 +2139,7 @@ describe("TileHost", () =>
 					".box-over-pane [data-epitaxy-chat-column] { padding-inline: 0; }",
 					"[data-box-over] { --pill: calc(var(--spacing) * 40); }",
 					"[data-box-over]:where(:not(:lang(en), :lang(zh))) { --pill: min(calc(var(--spacing) * 60), 100cqw); }",
+					"[data-box-wide] { --pill: min(calc(var(--spacing) * 72), 100cqw); }",
 					"[data-box-over] [data-box-column] { margin-inline: auto; width: 100%; max-width: var(--max-content-width, 768px); pointer-events: auto; border-radius: calc(var(--upstream-radius-composer) + var(--spacing)); background-color: var(--color-surface-popover); box-shadow: inset 0 0 0 var(--ring-inner) var(--color-border), 0 0 0 var(--ring-outer) var(--color-border), var(--shadow-popover); transition: translate var(--cds-dur-sheet) var(--cds-ease-snap); }",
 					"[data-box-over]:not([data-box-idle]) [data-box-column] { padding: var(--box-pad); }",
 					'[data-box-over] [data-cds-part="composer-card"] { background-color: transparent; box-shadow: none; transition: none; }',
@@ -2149,6 +2206,33 @@ describe("TileHost", () =>
 					icon: "Icon",
 					label: "truncate",
 				},
+				fileLabels: [
+					{
+						face: "Ask Claude about justfile",
+						placeholder: "Ask Claude about justfile",
+						wide: "",
+					},
+					{
+						face: "tile-host.test.tsx",
+						placeholder: "Ask Claude about tile-host.test.tsx",
+						wide: "",
+					},
+					{
+						face: "Ask Claude about twelve-chars",
+						placeholder: "Ask Claude about twelve-chars",
+						wide: "",
+					},
+					{
+						face: "thirteen-char",
+						placeholder: "Ask Claude about thirteen-char",
+						wide: "",
+					},
+					{
+						face: "Ask Claude",
+						placeholder: null,
+						wide: "",
+					},
+				],
 				boxStates:
 				{
 					idleBox:
@@ -2288,6 +2372,10 @@ describe("TileHost", () =>
 				boxOverShownPane: [
 					...["terminal", "launcher"].map((tile) => (
 					{
+						chatShownPlaceholder: null,
+						face: "Ask Claude",
+						placeholder: null,
+						wide: null,
 						tile,
 						clipBottom: "",
 						tucked: true,
@@ -2297,6 +2385,10 @@ describe("TileHost", () =>
 						lineRoom: "2rem",
 					})),
 					{
+						chatShownPlaceholder: null,
+						face: "Ask Claude about justfile",
+						placeholder: "Ask Claude about justfile",
+						wide: "",
 						tile: "launcher",
 						clipBottom: "0.75rem",
 						tucked: false,
@@ -2308,7 +2400,7 @@ describe("TileHost", () =>
 				],
 				boxOverPaneRules: Array.from(
 					{
-						length: 24,
+						length: 25,
 					},
 					() => true,
 				),

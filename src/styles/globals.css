@@ -1886,6 +1886,11 @@ html[data-interface-font="dyslexic"]
 		--pill: min(calc(var(--spacing) * 60), 100cqw);
 	}
 
+	[data-box-wide]
+	{
+		--pill: min(calc(var(--spacing) * 72), 100cqw);
+	}
+
 	[data-box-over] [data-box-column]
 	{
 		margin-inline: auto;

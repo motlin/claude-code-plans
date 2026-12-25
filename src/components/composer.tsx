@@ -196,7 +196,7 @@ import
 	shellCommandUnavailableMessage,
 } from "../lib/composer-shell-command";
 import {useCoarsePointer, usePhoneSheet} from "../lib/use-phone-sheet";
-import {type PaneHostApi, useOptionalPaneHost} from "./panes/pane-host-context";
+import {BoxFileLabelContext, type PaneHostApi, useOptionalPaneHost} from "./panes/pane-host-context";
 import {focusHeldByField, focusHeldByOverlay, isCoarsePointer, refocusEmptiedEditor} from "../lib/editor-refocus-guard";
 import {handoffTarget, pickUpHandoff, useFaceFocusHandoff} from "../lib/face-focus-handoff";
 import {showsWorkingPlaceholder, workingPlaceholders} from "../lib/working-placeholder";
@@ -2008,6 +2008,8 @@ export function Composer({
 	// Upstream's placeholder pair: bash mode has a compact form and its full hint as `aria-description`; the working
 	// hint is the compact queue hint at every width (it only ellipsises), described by the spoken full hint.
 	const working = workingPlaceholders(isMac);
+	// Upstream `lo`: over an expanded file the box's label stands in for the default placeholder only.
+	const boxFileLabel = useContext(BoxFileLabelContext);
 	const hint = bashMode
 		?
 			{
@@ -2022,7 +2024,14 @@ export function Composer({
 					compact: working.compact,
 					description: working.spoken,
 				}
-			: undefined;
+			: variant === "session" && boxFileLabel !== undefined
+				?
+					{
+						full: boxFileLabel,
+						compact: SESSION_COMPOSER_PLACEHOLDER,
+						description: undefined,
+					}
+				: undefined;
 	const fullPlaceholder = hint?.full ?? PLACEHOLDER[variant];
 	// Upstream's fit probe: the compact text shows once the full one overflows one line.
 	const [fitProbe, setFitProbe] = useState<HTMLDivElement | null>(null);
