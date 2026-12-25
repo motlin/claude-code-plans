@@ -150,8 +150,15 @@ import {TurnUndoSendContext} from "./turn-undo-send-context";
 import {HardBlockHostContext} from "./hard-block-host";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import type {TranscriptMode} from "../lib/transcript-mode";
-import {focusSpokenText} from "../lib/speech-text";
-import {focusReplies, focusTurns, type FocusArrival, type FocusTurn} from "../lib/focus-view";
+import
+{
+	focusReplies,
+	focusReplyOf,
+	focusTurns,
+	type FocusArrival,
+	type FocusReply,
+	type FocusTurn,
+} from "../lib/focus-view";
 import {FocusArrivals} from "./focus-arrivals";
 import {TranscriptModeContext} from "./transcript-mode-context";
 import {hmrPersist} from "../lib/hmr-persist";
@@ -640,8 +647,8 @@ interface AssistantDisplaySpan
 	endpoint: MessageSessionLine;
 	anchorLineIndex: number;
 	text: string;
-	/** What Read aloud speaks in the Focus view; absent in every other view, which speaks `text`. */
-	spokenText?: string;
+	/** In the Focus view, the finished turns' replies, which the footer's actions use instead of `text`. */
+	reply?: FocusReply;
 	/** The copy text ends with a chapter title's newline, so the next item joins it without a blank line. */
 	endsWithChapter?: boolean;
 }
@@ -774,7 +781,11 @@ function collectAssistantDisplaySpans(
 	}
 	if (replies !== null)
 	{
-		for (const [span, members] of spanLines) span.spokenText = focusSpokenText(members, replies, span.text);
+		for (const [span, members] of spanLines)
+		{
+			const reply = focusReplyOf(members, replies);
+			if (reply !== undefined) span.reply = reply;
+		}
 	}
 	return byLine;
 }
@@ -871,17 +882,24 @@ function AssistantSpanInteractions({
 /**
  * The rendered prose of a display span's members, for Copy's text/html flavour: the transcript list's rows that
  * belong to the span and start at or before its (possibly held) endpoint, read at click time. Undefined when no
- * prose is mounted, so Copy writes text only.
+ * prose is mounted, so Copy writes text only. In the Focus view only the reply's prose counts, and a reply still
+ * folded away also means text only.
  */
 function spanProseHtml(footer: HTMLElement | null, span: AssistantDisplaySpan): string | undefined
 {
 	const list = footer?.closest("[data-transcript-entry-index]")?.parentElement;
 	if (list === null || list === undefined) return undefined;
 	const rows = list.querySelectorAll<HTMLElement>(`[data-assistant-span="${CSS.escape(span.key)}"]`);
-	const prose = Array.from(rows)
+	const mounted = Array.from(rows)
 		.filter((row) => Number(row.dataset["perfLine"]) <= span.anchorLineIndex)
 		.flatMap((row) => Array.from(row.querySelectorAll("[data-transcript-prose]")));
+	const {reply} = span;
+	const recordIndexOf = (element: Element) =>
+		Number(element.closest<HTMLElement>("[data-record-index]")?.dataset["recordIndex"]);
+	const prose =
+		reply === undefined ? mounted : mounted.filter((element) => reply.lineIndices.has(recordIndexOf(element)));
 	if (prose.length === 0) return undefined;
+	if (reply !== undefined && new Set(prose.map(recordIndexOf)).size < reply.lineIndices.size) return undefined;
 	return prose
 		.map((element) =>
 		{
@@ -942,7 +960,7 @@ function AssistantDisplaySpanFooter({span}: {span: AssistantDisplaySpan})
 				<AssistantMessageActions
 					message={messageRef(displayed.endpoint, displayed.sourceSessionId)}
 					text={displayed.text}
-					spokenText={displayed.spokenText}
+					replyText={displayed.reply?.text}
 					timestamp={displayed.endpoint.timestamp}
 					details={assistantTurnDetails(
 						displayed.endpoint,

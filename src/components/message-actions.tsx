@@ -51,8 +51,8 @@ export interface MessageActionsProps
 	message: TranscriptMessageRef | undefined;
 	/** The message's text as written, which Copy copies. */
 	text: string;
-	/** What Read aloud speaks when it differs from the copy text: in the Focus view, the reply alone. */
-	spokenText?: string | undefined;
+	/** In the Focus view, the reply alone: what Copy, Read aloud and the pin title use instead of `text`. */
+	replyText?: string | undefined;
 	/** Context shown by the turn heading when it differs from the authored copy text. */
 	contextText?: string;
 	timestamp?: string | undefined;
@@ -318,16 +318,30 @@ function ForkAction({message}: {message: TranscriptMessageRef | undefined})
 	);
 }
 
-function PinAction({message}: {message: TranscriptMessageRef | undefined})
+function PinAction({
+	message,
+	titleText,
+}: {
+	message: TranscriptMessageRef | undefined;
+	/** What the chapter is titled from when that is not the message's own text. */
+	titleText: string | undefined;
+})
 {
 	const {pinChapter} = useContext(TranscriptActionsContext);
 	const {userChapters} = useSessionChapters(message?.sessionId ?? "");
 	const pinned = message !== undefined && userChapters.some((chapter) => chapter.afterId === message.uuid);
+	const pin =
+		pinChapter === undefined || titleText === undefined
+			? pinChapter
+			: (target: TranscriptMessageRef) =>
+				{
+					pinChapter(target, titleText);
+				};
 	return (
 		<ActionButton
 			label={pinned ? "Unpin chapter" : "Pin as chapter"}
 			pressed={pinned}
-			onClick={bound(pinChapter, message)}
+			onClick={bound(pin, message)}
 		>
 			{/* Upstream swaps Pin for PinFilled when pressed: the outline filled with currentColor. */}
 			<Pin aria-hidden="true" className={ICON_CLASS} fill={pinned ? "currentColor" : "none"} />
@@ -582,7 +596,7 @@ export function QuoteCopyAction({quote, onCopied}: {quote: string; onCopied: () 
 export function AssistantMessageActions({
 	message,
 	text,
-	spokenText = text,
+	replyText,
 	timestamp,
 	details,
 	hovered,
@@ -590,6 +604,7 @@ export function AssistantMessageActions({
 	getHtml,
 }: MessageActionsProps)
 {
+	const actionText = replyText ?? text;
 	return (
 		<ActionBar
 			// Upstream sets the toolbar its column's gap-xs (6px compact, 8px comfortable) under the last prose block, its left edge 2px left of the text.
@@ -599,10 +614,10 @@ export function AssistantMessageActions({
 			focused={focused}
 			testId="message-actions"
 		>
-			<CopyAction text={text} getHtml={getHtml} first />
+			<CopyAction text={actionText} getHtml={getHtml} first />
 			<ForkAction message={message} />
-			<PinAction message={message} />
-			<ReadAloudAction text={spokenText} />
+			<PinAction message={message} titleText={replyText} />
+			<ReadAloudAction text={actionText} />
 			<MessageTime timestamp={timestamp} details={details} inner="left" />
 		</ActionBar>
 	);

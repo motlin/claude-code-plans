@@ -96,6 +96,7 @@ describe("chapterFor", () =>
 				reply: chapterFor(lines, "reply-1"),
 				prompt: chapterFor(lines, "prompt-2"),
 				tools: chapterFor(lines, "tools-1"),
+				titled: chapterFor(lines, "tools-1", "Example **reply**.\n\nExample detail."),
 				unknown: chapterFor(lines, "not-loaded"),
 			},
 		).toStrictEqual(
@@ -116,6 +117,12 @@ describe("chapterFor", () =>
 				{
 					afterId: "tools-1",
 					title: "Tool calls",
+					recordIndex: 13,
+				},
+				titled:
+				{
+					afterId: "tools-1",
+					title: "Example reply.",
 					recordIndex: 13,
 				},
 				unknown: null,

@@ -1233,7 +1233,7 @@ describe("assistant display-span actions", () =>
 			},
 		);
 	});
-	it("keeps repeated authored text and excludes thinking, tools, and reminders from speech, which in Focus is the reply alone", () =>
+	it("keeps repeated authored text and excludes thinking, tools, and reminders from Copy, the pin title and speech, which in Focus use the reply alone", async () =>
 	{
 		const records = [
 			text("example-first", "Example repeated."),
@@ -1272,18 +1272,44 @@ describe("assistant display-span actions", () =>
 				},
 			);
 		const view = render(mode("thinking"));
-		fireEvent.click(button(footers(view.container)[0]!, "Read aloud"));
+		const press = (container: HTMLElement) =>
+		{
+			const footer = footers(container)[0]!;
+			for (const label of ["Copy", "Pin as chapter", "Read aloud"]) fireEvent.click(button(footer, label));
+		};
+		press(view.container);
+		await act(async () => {});
 		view.unmount();
 		const focusView = render(mode("focus"));
-		fireEvent.click(button(footers(focusView.container)[0]!, "Read aloud"));
+		// The open fold mounts the narration's prose, which Copy's HTML must leave out too.
+		fireEvent.click(focusView.container.querySelector("[data-focus-fold] button")!);
+		const prose = Array.from(focusView.container.querySelectorAll("[data-transcript-prose]"), (element) =>
+			element.textContent.trim(),
+		);
+		press(focusView.container);
+		await act(async () => {});
+		const pinned =
+		{
+			sessionId: "example-main",
+			uuid: "example-last",
+		};
 		expect(
 			{
 				footers: footers(focusView.container).map(anchor),
+				prose,
+				copy: vi.mocked(writeClipboardText).mock.calls,
+				pin: pinChapter.mock.calls,
 				speech: speak.mock.calls.map(([utterance]) => utterance.text),
 			},
 		).toStrictEqual(
 			{
 				footers: ["5"],
+				prose: ["Example repeated.", "Example repeated."],
+				copy: [
+					["Example repeated.\n\nExample repeated.", "<p>Example repeated.</p>\n<p>Example repeated.</p>"],
+					["Example repeated.", "<p>Example repeated.</p>"],
+				],
+				pin: [[pinned], [pinned, "Example repeated."]],
 				speech: ["Example repeated.\n\nExample repeated.", "Example repeated."],
 			},
 		);

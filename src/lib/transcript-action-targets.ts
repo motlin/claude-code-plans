@@ -95,12 +95,16 @@ export function chapterTitle(text: string): string
 	return line.length > CHAPTER_TITLE_LIMIT ? `${title}…` : title;
 }
 
-/** The chapter a "Pin as chapter" on this message would add, or null when the page does not hold it. */
-export function chapterFor(lines: readonly SessionLine[], uuid: string): ChapterPin | null
+/**
+ * The chapter a "Pin as chapter" on this message would add, titled from `titleText` when given instead of the
+ * message's own text, or null when the page does not hold it.
+ */
+export function chapterFor(lines: readonly SessionLine[], uuid: string, titleText?: string): ChapterPin | null
 {
 	const line = findMessage(lines, uuid);
 	if (line === undefined) return null;
-	const text = line.type === "assistant" ? markdownToPlainText(messageText(line)) : messageText(line);
+	const source = titleText ?? messageText(line);
+	const text = line.type === "assistant" ? markdownToPlainText(source) : source;
 	const title = chapterTitle(text);
 	return {
 		afterId: uuid,

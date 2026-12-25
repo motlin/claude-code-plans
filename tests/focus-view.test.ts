@@ -1,8 +1,8 @@
 import {describe, expect, it} from "vite-plus/test";
-import {focusTurns, type FocusTurn} from "../src/lib/focus-view";
+import {focusReplies, focusReplyOf, focusTurns, type FocusTurn} from "../src/lib/focus-view";
 import type {GitOperation} from "../src/lib/schemas";
 import type {ToolResultInfo} from "../src/lib/sessions";
-import type {SessionLine} from "../src/lib/transcript";
+import type {MessageSessionLine, SessionLine} from "../src/lib/transcript";
 
 type Outcome = Partial<ToolResultInfo> | "pending";
 
@@ -679,5 +679,33 @@ describe("focusTurns", () =>
 				arrivals: [],
 			},
 		]);
+	});
+});
+
+describe("focusReplyOf", () =>
+{
+	it("takes only a finished turn's closing reply, and nothing from a turn still running", () =>
+	{
+		const {lines, results} = new Transcript()
+			.text(0, "Example narration.")
+			.bash(1, "example")
+			.text(2, "Example **answer**.");
+		const members = lines.filter((line): line is MessageSessionLine => line.type === "assistant");
+		const reply = (responding: boolean) => focusReplyOf(members, focusReplies(lines, results, responding));
+		expect(
+			{
+				finished: reply(false),
+				running: reply(true),
+			},
+		).toStrictEqual(
+			{
+				finished:
+				{
+					text: "Example **answer**.",
+					lineIndices: new Set([2]),
+				},
+				running: undefined,
+			},
+		);
 	});
 });

@@ -1,6 +1,3 @@
-import type {MessageSessionLine, SessionLine} from "./transcript";
-import {messageText} from "./transcript-action-targets";
-
 /**
  * Markdown as upstream prepares it for Read aloud: code blocks become
  * "(code block)", markers are dropped, links and images keep their text, table
@@ -19,18 +16,4 @@ export function speechText(markdown: string): string
 		.replace(/\|/g, " ")
 		.replace(/\n{3,}/g, "\n\n")
 		.trim();
-}
-
-/**
- * The markdown Read aloud speaks for a display span in Focus: its finished turns' replies, or its whole
- * `spanText` while no turn in it has finished.
- */
-export function focusSpokenText(
-	spanLines: readonly MessageSessionLine[],
-	replies: ReadonlySet<SessionLine>,
-	spanText: string,
-): string
-{
-	const finished = spanLines.filter((line) => replies.has(line));
-	return finished.length === 0 ? spanText : finished.map((line) => messageText(line)).join("\n\n");
 }

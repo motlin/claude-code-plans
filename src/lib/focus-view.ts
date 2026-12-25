@@ -434,7 +434,7 @@ function visibleReplies(items: readonly TurnItem[], closing: TurnItem): Readonly
 }
 
 /**
- * Upstream `replyItemsOf` (`Ei`): the lines that are finished turns' replies, which is all Read aloud speaks in Focus.
+ * Upstream `replyItemsOf` (`Ei`): the lines that are finished turns' replies, which is all the footer's actions use in Focus.
  * As upstream, a short update that folded into a later turn still counts.
  */
 export function focusReplies(
@@ -452,6 +452,28 @@ export function focusReplies(
 					),
 		),
 	);
+}
+
+/** What a display span's Copy, Pin as chapter and Read aloud use in Focus. */
+export interface FocusReply
+{
+	text: string;
+	/** The `lineIndex` of each line the text came from. */
+	lineIndices: ReadonlySet<number>;
+}
+
+/** The finished turns' replies in a display span, or undefined while no turn in it has finished. */
+export function focusReplyOf(
+	spanLines: readonly MessageSessionLine[],
+	replies: ReadonlySet<SessionLine>,
+): FocusReply | undefined
+{
+	const finished = spanLines.filter((line) => replies.has(line));
+	if (finished.length === 0) return undefined;
+	return {
+		text: finished.map((line) => messageText(line)).join("\n\n"),
+		lineIndices: new Set(finished.map((line) => line.lineIndex)),
+	};
 }
 
 /** Upstream `Gi`: what a call tried to do, so a later call that did it makes an earlier failure good. */

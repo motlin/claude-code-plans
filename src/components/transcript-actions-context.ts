@@ -9,7 +9,8 @@ export interface TranscriptMessageRef
 /** Per-message transcript actions; an absent action disables its toolbar button and omits its context-menu row. */
 export interface TranscriptActions
 {
-	pinChapter?: (message: TranscriptMessageRef) => void;
+	/** `titleText` replaces the message's own text as what the chapter is titled from. */
+	pinChapter?: (message: TranscriptMessageRef, titleText?: string) => void;
 	forkFrom?: (message: TranscriptMessageRef) => void;
 	rewindTo?: (message: TranscriptMessageRef) => void;
 	/** Why Rewind is unavailable right now (upstream: "Rewind is unavailable while Claude is working"). */

@@ -69,9 +69,9 @@ export function TranscriptActionsProvider({
 
 	const actions = useMemo<TranscriptActions>(() =>
 	{
-		const pinChapter = (message: TranscriptMessageRef) =>
+		const pinChapter = (message: TranscriptMessageRef, titleText?: string) =>
 		{
-			const chapter = chapterFor(latest.current.lines, message.uuid);
+			const chapter = chapterFor(latest.current.lines, message.uuid, titleText);
 			if (chapter !== null)
 				toggleUserChapterAt(message.sessionId, chapter.afterId, chapter.title, chapter.recordIndex);
 		};
