@@ -191,6 +191,14 @@ function sessionEndpoints(id: string): Array<
 			},
 		},
 		{
+			path: `/api/sessions/${id}/open-in`,
+			module: "../../src/routes/api/sessions.$id.open-in",
+			params:
+			{
+				id,
+			},
+		},
+		{
 			path: `/api/sessions/${id}/statusline`,
 			module: "../../src/routes/api/sessions.$id.statusline",
 			params:

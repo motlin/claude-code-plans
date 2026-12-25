@@ -503,11 +503,11 @@
 	},
 	"client.sessionOpen.small.fetches":
 	{
-		"ceiling": 14,
+		"ceiling": 15,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "raised from 13 (2026-11-17): the session composer's Mode menu reads GET /api/composer-defaults?cwd= for the session folder's user/managed/project defaultMode behind its Default and Recommended badges (settings-model-select-default-badge T2/T3), one request per session opened. Before that: The session page fetches the ccb-context-mirror mod's context breakdown (/api/sessions/$id/context-breakdown) for the rail's Context card, one request per session opened.",
-		"raisedAt": "2026-11-17"
+		"reason": "raised from 14 (2026-12-25): the titlebar's environment icon reads GET /api/sessions/$id/open-in for the session's Remote Control state (titlebar-origin-glyph-menu T3), which its name and accent fill show before its menu opens, one request per session opened. Before that, raised from 13 (2026-11-17): the session composer's Mode menu reads GET /api/composer-defaults?cwd= for the session folder's user/managed/project defaultMode behind its Default and Recommended badges (settings-model-select-default-badge T2/T3), one request per session opened. Before that: The session page fetches the ccb-context-mirror mod's context breakdown (/api/sessions/$id/context-breakdown) for the rail's Context card, one request per session opened.",
+		"raisedAt": "2026-12-25"
 	},
 	"client.sessionOpen.small.mountedRows":
 	{
@@ -517,10 +517,10 @@
 	},
 	"client.sessionOpen.small.mutations":
 	{
-		"ceiling": 55,
+		"ceiling": 58,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "raised from 51 (2026-12-25): the composer names a session's Manual mode in a chip (permission-mode-plus-menu-submenu T2), which stays plain until the folder's badge settings load, then gains its warning title, warning ink, description and Switch to Auto button, 4 more mutations on every open. Before that, raised from 49 (2026-12-20): user bubbles render upstream's data-balanced and the balance policy (src/hooks/use-bubble-balance.ts) drops it from a bubble that does not measure three lines or fewer; jsdom reports no line height, so the lab's bubbles each lose the attribute, 2 more attribute mutations on every open. Before that, lowered to 49 (2026-12-20): the tail turn (transcript-tail-slot + transcript-tail-actions) is always mounted with the after-rows block, so a finished turn's actions and idle line land there in the first render instead of moving later, 1 fewer mutation on every open. Before that, raised from 49 (2026-12-20): the composer footer now lives in its own movable host (MovingMessageBox), appended into its chat-tile cell on mount so it can float over an expanded pane without remounting, 1 more mutation on every open. Before that, lowered to 49 (2026-12-20): the titlebar trail swapped Changes, Files and View options for the Side panel toggle and no longer folds. Before that, raised from 50 (2026-11-24): the session scrollport now publishes its visible height as --session-scrollport-height (useScrollGutterVar), the cap on the sticky composer footer that lets the dock column overflow and pin its prompt like upstream's min-h-0 chat column, 1 more style mutation on every open. Before that, raised from 49 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), set once on the opened session's row, 1 more attribute mutation on every open. Before that, raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
+		"reason": "raised from 55 (2026-12-25): the titlebar's environment icon now fetches /api/sessions/$id/open-in on open (titlebar-origin-glyph-menu T3); with that response landing among the others the composer renders once more, and React rewrites its file input's name, type and name, 3 more attribute mutations with the same commit counts. Before that, raised from 51 (2026-12-25): the composer names a session's Manual mode in a chip (permission-mode-plus-menu-submenu T2), which stays plain until the folder's badge settings load, then gains its warning title, warning ink, description and Switch to Auto button, 4 more mutations on every open. Before that, raised from 49 (2026-12-20): user bubbles render upstream's data-balanced and the balance policy (src/hooks/use-bubble-balance.ts) drops it from a bubble that does not measure three lines or fewer; jsdom reports no line height, so the lab's bubbles each lose the attribute, 2 more attribute mutations on every open. Before that, lowered to 49 (2026-12-20): the tail turn (transcript-tail-slot + transcript-tail-actions) is always mounted with the after-rows block, so a finished turn's actions and idle line land there in the first render instead of moving later, 1 fewer mutation on every open. Before that, raised from 49 (2026-12-20): the composer footer now lives in its own movable host (MovingMessageBox), appended into its chat-tile cell on mount so it can float over an expanded pane without remounting, 1 more mutation on every open. Before that, lowered to 49 (2026-12-20): the titlebar trail swapped Changes, Files and View options for the Side panel toggle and no longer folds. Before that, raised from 50 (2026-11-24): the session scrollport now publishes its visible height as --session-scrollport-height (useScrollGutterVar), the cap on the sticky composer footer that lets the dock column overflow and pin its prompt like upstream's min-h-0 chat column, 1 more style mutation on every open. Before that, raised from 49 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), set once on the opened session's row, 1 more attribute mutation on every open. Before that, raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
 		"raisedAt": "2026-12-25"
 	},
 	"client.sessionOpen.typical.commits":
@@ -545,11 +545,11 @@
 	},
 	"client.sessionOpen.typical.fetches":
 	{
-		"ceiling": 15,
+		"ceiling": 16,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "raised from 14 (2026-11-17): the session composer's Mode menu reads GET /api/composer-defaults?cwd= for the session folder's user/managed/project defaultMode behind its Default and Recommended badges (settings-model-select-default-badge T2/T3), one request per session opened. Before that: A collapsed tool group whose last segment names its one file links that file in the header's meta slot (group-label-file-meta-slot), so the session page's batched POST /api/file-refs existence check now runs on open; one request per session opened.",
-		"raisedAt": "2026-11-17"
+		"reason": "raised from 15 (2026-12-25): the titlebar's environment icon reads GET /api/sessions/$id/open-in for the session's Remote Control state (titlebar-origin-glyph-menu T3), which its name and accent fill show before its menu opens, one request per session opened. Before that, raised from 14 (2026-11-17): the session composer's Mode menu reads GET /api/composer-defaults?cwd= for the session folder's user/managed/project defaultMode behind its Default and Recommended badges (settings-model-select-default-badge T2/T3), one request per session opened. Before that: A collapsed tool group whose last segment names its one file links that file in the header's meta slot (group-label-file-meta-slot), so the session page's batched POST /api/file-refs existence check now runs on open; one request per session opened.",
+		"raisedAt": "2026-12-25"
 	},
 	"client.sessionOpen.typical.mountedRows":
 	{
@@ -559,10 +559,10 @@
 	},
 	"client.sessionOpen.typical.mutations":
 	{
-		"ceiling": 55,
+		"ceiling": 58,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "raised from 51 (2026-12-25): the composer names a session's Manual mode in a chip (permission-mode-plus-menu-submenu T2), which stays plain until the folder's badge settings load, then gains its warning title, warning ink, description and Switch to Auto button, 4 more mutations on every open. Before that, raised from 49 (2026-12-20): user bubbles render upstream's data-balanced and the balance policy (src/hooks/use-bubble-balance.ts) drops it from a bubble that does not measure three lines or fewer; jsdom reports no line height, so the lab's bubbles each lose the attribute, 2 more attribute mutations on every open. Before that, lowered to 49 (2026-12-20): the tail turn (transcript-tail-slot + transcript-tail-actions) is always mounted with the after-rows block, so a finished turn's actions and idle line land there in the first render instead of moving later, 1 fewer mutation on every open. Before that, raised from 49 (2026-12-20): the composer footer now lives in its own movable host (MovingMessageBox), appended into its chat-tile cell on mount so it can float over an expanded pane without remounting, 1 more mutation on every open. Before that, lowered to 49 (2026-12-20): the titlebar trail swapped Changes, Files and View options for the Side panel toggle and no longer folds. Before that, raised from 50 (2026-11-24): the session scrollport now publishes its visible height as --session-scrollport-height (useScrollGutterVar), the cap on the sticky composer footer that lets the dock column overflow and pin its prompt like upstream's min-h-0 chat column, 1 more style mutation on every open. Before that, raised from 49 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), set once on the opened session's row, 1 more attribute mutation on every open. Before that, raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
+		"reason": "raised from 55 (2026-12-25): the titlebar's environment icon now fetches /api/sessions/$id/open-in on open (titlebar-origin-glyph-menu T3); with that response landing among the others the composer renders once more, and React rewrites its file input's name, type and name, 3 more attribute mutations with the same commit counts. Before that, raised from 51 (2026-12-25): the composer names a session's Manual mode in a chip (permission-mode-plus-menu-submenu T2), which stays plain until the folder's badge settings load, then gains its warning title, warning ink, description and Switch to Auto button, 4 more mutations on every open. Before that, raised from 49 (2026-12-20): user bubbles render upstream's data-balanced and the balance policy (src/hooks/use-bubble-balance.ts) drops it from a bubble that does not measure three lines or fewer; jsdom reports no line height, so the lab's bubbles each lose the attribute, 2 more attribute mutations on every open. Before that, lowered to 49 (2026-12-20): the tail turn (transcript-tail-slot + transcript-tail-actions) is always mounted with the after-rows block, so a finished turn's actions and idle line land there in the first render instead of moving later, 1 fewer mutation on every open. Before that, raised from 49 (2026-12-20): the composer footer now lives in its own movable host (MovingMessageBox), appended into its chat-tile cell on mount so it can float over an expanded pane without remounting, 1 more mutation on every open. Before that, lowered to 49 (2026-12-20): the titlebar trail swapped Changes, Files and View options for the Side panel toggle and no longer folds. Before that, raised from 50 (2026-11-24): the session scrollport now publishes its visible height as --session-scrollport-height (useScrollGutterVar), the cap on the sticky composer footer that lets the dock column overflow and pin its prompt like upstream's min-h-0 chat column, 1 more style mutation on every open. Before that, raised from 49 (2026-11-24): the sidebar row shell now carries upstream's data-selected=\"focused\" beside its link (sidebar-multi-selected-row-data-selected T1, so multi-selected rows are marked like the open row), set once on the opened session's row, 1 more attribute mutation on every open. Before that, raised from 48 (2026-11-19): the transcript container now carries data-transcript-following, set once the fresh visit snaps to the end, so the jump pill outside the transcript stays hidden while it follows the end (transcript-end-and-step-navigates-marks T2), 1 more attribute mutation on every open. Before that, raised from 46 (2026-11-17): the approval cluster host (short-viewport-approval-dock T3) appends its portal host into the inline approval slot on mount, and the composer dock gains the empty [data-approval-dock] slot, 2 more mutations on every open.",
 		"raisedAt": "2026-12-25"
 	},
 	"client.sessionSwitch.small.commits":
@@ -585,11 +585,11 @@
 	},
 	"client.sessionSwitch.small.fetches":
 	{
-		"ceiling": 10,
+		"ceiling": 11,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "The session page fetches the ccb-context-mirror mod's context breakdown (/api/sessions/$id/context-breakdown) for the rail's Context card, one request per session opened.",
-		"raisedAt": "2026-10-11"
+		"reason": "raised from 10 (2026-12-25): the titlebar's environment icon reads GET /api/sessions/$id/open-in for the session's Remote Control state (titlebar-origin-glyph-menu T3), which its name and accent fill show before its menu opens, one request per session opened. Before that: The session page fetches the ccb-context-mirror mod's context breakdown (/api/sessions/$id/context-breakdown) for the rail's Context card, one request per session opened.",
+		"raisedAt": "2026-12-25"
 	},
 	"client.sessionSwitch.small.hoverPrefetch.fetches":
 	{
@@ -631,11 +631,11 @@
 	},
 	"client.sessionSwitch.typical.fetches":
 	{
-		"ceiling": 11,
+		"ceiling": 12,
 		"unit": "count",
 		"tolerance": 0,
-		"reason": "A collapsed tool group whose last segment names its one file links that file in the header's meta slot (group-label-file-meta-slot), so the session page's batched POST /api/file-refs existence check now runs on open; one request per session opened.",
-		"raisedAt": "2026-11-09"
+		"reason": "raised from 11 (2026-12-25): the titlebar's environment icon reads GET /api/sessions/$id/open-in for the session's Remote Control state (titlebar-origin-glyph-menu T3), which its name and accent fill show before its menu opens, one request per session opened. Before that: A collapsed tool group whose last segment names its one file links that file in the header's meta slot (group-label-file-meta-slot), so the session page's batched POST /api/file-refs existence check now runs on open; one request per session opened.",
+		"raisedAt": "2026-12-25"
 	},
 	"client.sessionSwitch.typical.hoverPrefetch.fetches":
 	{

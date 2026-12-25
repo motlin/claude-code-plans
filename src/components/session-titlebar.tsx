@@ -418,6 +418,8 @@ export interface SessionTitlebarProps
 	transcriptView?: SessionHeaderTranscriptView;
 	/** The session's first title has not arrived: show upstream's non-interactive title preview (`isTitleLoading`). */
 	titlePending?: boolean;
+	/** Whether the environment icon's menu can switch Remote Control now: a live pane takes writes and no turn runs. */
+	canToggleRemoteControl?: boolean;
 }
 
 /** Upstream `Y$` → `Wi`: the title button itself is the title ContextMenu's trigger, marked `data-title-menu-trigger`. */
@@ -442,6 +444,7 @@ export function SessionTitlebar({
 	summary = null,
 	transcriptView,
 	titlePending = false,
+	canToggleRemoteControl = false,
 }: SessionTitlebarProps)
 {
 	const rename = useSessionRename(sessionId, data.title, data.titleIsStandIn === true);
@@ -532,7 +535,11 @@ export function SessionTitlebar({
 						: {})}
 					className={`group/lead flex min-w-0 items-center ${panels ? CONTROL_ROW_CLASS : ""}`}
 				>
-					<SessionOriginGlyph sessionId={sessionId} data={data} />
+					<SessionOriginGlyph
+						sessionId={sessionId}
+						data={data}
+						canToggleRemoteControl={canToggleRemoteControl}
+					/>
 					<div className="flex min-w-0 items-center gap-1.5">
 						{data.parentSessionId !== undefined && (
 							<Link

@@ -25,6 +25,7 @@ import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib
 import {topLeftClearance} from "../src/lib/top-left-clearance";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import {sessionOpenInQueryOptions, type SessionDetailData} from "../src/lib/api/sessions";
+import type {RemoteControl} from "../src/lib/session-environment";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {ruleDeclarations} from "./markdown-css";
 import {hoverTooltip} from "./helpers/tooltip-hover";
@@ -281,6 +282,9 @@ async function flush()
 /** The path the last {@link renderTitlebar}'s router is at. */
 let currentPathname: () => string;
 
+/** Sets the Remote Control state the last {@link renderTitlebar}'s session reports. */
+let reportRemoteControl: (remoteControl: RemoteControl) => void;
+
 async function renderTitlebar(
 	data: SessionDetailData,
 	slots:
@@ -292,6 +296,8 @@ async function renderTitlebar(
 		/** The host of the session's live pane; none without it. */
 		paneHost?: "herdr" | "headless";
 		githubUrl?: string;
+		remoteControl?: RemoteControl;
+		canToggleRemoteControl?: boolean;
 	} = {},
 )
 {
@@ -356,16 +362,29 @@ async function renderTitlebar(
 		{
 			cwd: data.cwd,
 			bridgeSessionId: null,
-			remoteControl: null,
+			remoteControl: slots.remoteControl ?? null,
 			remoteHistory: null,
 			githubUrl: slots.githubUrl ?? null,
 		},
 	);
+	reportRemoteControl = (remoteControl) =>
+	{
+		queryClient.setQueryData(sessionOpenInQueryOptions(SESSION_ID).queryKey, (openIn) =>
+			openIn === undefined
+				? undefined
+				:
+					{
+						...openIn,
+						remoteControl,
+					},
+		);
+	};
 	const content: ReactNode = (
 		<SessionTitlebar
 			sessionId={SESSION_ID}
 			data={data}
 			isActive={false}
+			canToggleRemoteControl={slots.canToggleRemoteControl ?? false}
 			{...(slots.withSlots
 				?
 					{
@@ -779,6 +798,193 @@ describe("SessionTitlebar layout", () =>
 						pathname: `/terminals/${SESSION_ID}`,
 					},
 				],
+			},
+		);
+	});
+
+	it("shows Remote Control on the icon while it is on, and switches it from the menu's last group", async () =>
+	{
+		const url = "https://claude.ai/code/session_test";
+		const on: RemoteControl =
+		{
+			state: "on",
+			url,
+		};
+		const off: RemoteControl =
+		{
+			state: "off",
+			url: null,
+		};
+		const icon = () => screen.getByTestId("session-origin-gutter");
+		const read = () =>
+		{
+			const toggle = screen.queryByRole("menuitemcheckbox");
+			const button = icon();
+			return {
+				name: button.getAttribute("aria-label"),
+				pressed: button.getAttribute("aria-pressed"),
+				accent: ["bg-upstream-accent-pressed", "text-upstream-accent"].map((token) =>
+					button.classList.contains(token),
+				),
+				group: [
+					...(screen
+						.queryByRole("menu")
+						?.querySelectorAll(
+							'[role="separator"], [role="separator"] ~ [role^="menuitem"], [role="separator"] ~ * [role^="menuitem"]',
+						) ?? []),
+				].map((row) =>
+					row.getAttribute("role") === "separator"
+						? "---"
+						: row.querySelector("[data-menu-item-title]")?.textContent,
+				),
+				toggle:
+					toggle === null
+						? null
+						:
+							{
+								checked: toggle.getAttribute("aria-checked"),
+								disabled: toggle.getAttribute("aria-disabled") === "true",
+							},
+			};
+		};
+		const openWith = async (remoteControl: RemoteControl | undefined, canToggleRemoteControl: boolean) =>
+		{
+			cleanup();
+			await renderTitlebar(
+				baseDetail,
+				{
+					canToggleRemoteControl,
+					...(remoteControl === undefined
+						? {}
+						:
+							{
+								remoteControl,
+							}),
+				},
+			);
+			fireEvent.click(icon());
+			await flush();
+			return read();
+		};
+		const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+		Object.defineProperty(
+			navigator,
+			"clipboard",
+			{
+				value:
+				{
+					writeText,
+				},
+				configurable: true,
+			},
+		);
+		const open = vi.spyOn(window, "open").mockReturnValue(null);
+
+		const unknown = await openWith(undefined, true);
+		const locked = await openWith(off, false);
+		await openWith(on, true);
+		fireEvent.click(screen.getByText("Open in claude.ai"));
+		await flush();
+		const whileOn = await openWith(on, true);
+		fireEvent.click(screen.getByText("Copy link"));
+		await flush();
+		const whileOff = await openWith(off, true);
+		fetchMock.mockClear();
+		fireEvent.click(screen.getByRole("menuitemcheckbox"));
+		await flush();
+		fireEvent.click(screen.getByRole("menuitemcheckbox"));
+		await flush();
+		const connecting = read();
+		act(() =>
+		{
+			reportRemoteControl(on);
+		});
+		await flush();
+		const connected = read();
+
+		const offIcon =
+		{
+			name: "Local · avalonlogs",
+			pressed: null,
+			accent: [false, false],
+		};
+		const shownOn =
+		{
+			name: "Local · Remote Control · avalonlogs",
+			pressed: "true",
+			accent: [true, true],
+			group: ["---", "Remote Control", "Open in claude.ai", "Copy link"],
+			toggle:
+			{
+				checked: "true",
+				disabled: false,
+			},
+		};
+		expect(
+			{
+				unknown,
+				locked,
+				whileOn,
+				whileOff,
+				connecting,
+				connected,
+				requests: fetchMock.mock.calls.map(([input, init]) => [input, init?.body]),
+				opened: open.mock.calls,
+				copied: writeText.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				unknown:
+				{
+					...offIcon,
+					group: [],
+					toggle: null,
+				},
+				locked:
+				{
+					...offIcon,
+					group: ["---", "Remote Control"],
+					toggle:
+					{
+						checked: "false",
+						disabled: true,
+					},
+				},
+				whileOn: shownOn,
+				whileOff:
+				{
+					...offIcon,
+					group: ["---", "Remote Control"],
+					toggle:
+					{
+						checked: "false",
+						disabled: false,
+					},
+				},
+				connecting:
+				{
+					...offIcon,
+					group: ["---", "Remote Control"],
+					toggle:
+					{
+						checked: "true",
+						disabled: true,
+					},
+				},
+				connected: shownOn,
+				requests: [
+					[
+						"/api/herdr/remote-control",
+						JSON.stringify(
+							{
+								sessionId: SESSION_ID,
+								on: true,
+							},
+						),
+					],
+				],
+				opened: [[url, "_blank", "noopener,noreferrer"]],
+				copied: [[url]],
 			},
 		);
 	});
@@ -1321,7 +1527,7 @@ describe("SessionTitlebar title and chevron", () =>
 				},
 				icon:
 				{
-					className: "lucide lucide-laptop text-primary",
+					className: "lucide lucide-laptop",
 					fontSize: "calc(1.25rem * var(--cds-rem-scale, 1))",
 				},
 				rowStart: 41,

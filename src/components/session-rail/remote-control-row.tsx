@@ -3,10 +3,9 @@ import {useId} from "react";
 
 import {toggleRemoteControl} from "../../lib/api/herdr";
 import {useRemoteControlToggle} from "../../hooks/use-remote-control-toggle";
-import {writeClipboardText} from "../../lib/clipboard";
 import type {RemoteControlState} from "../../lib/session-state";
-import {useToast} from "../toast-context";
-import {Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
+import {RemoteControlLinkItems} from "../remote-control-link-items";
+import {Menu, MenuContent, MenuTrigger} from "../ui/menu";
 import {useMenuOpensOnContextMenu} from "../ui/use-menu-opens-on-context-menu";
 import {Skeleton} from "../ui/skeleton";
 import {Spinner} from "../ui/spinner";
@@ -78,7 +77,6 @@ export function RemoteControlRow({
 }: RemoteControlRowProps)
 {
 	const switchId = useId();
-	const toast = useToast();
 	const {rootProps: menuRootProps, onContextMenu: openMenuOnContextMenu} = useMenuOpensOnContextMenu();
 	const optionsUrl = state === "on" ? url : null;
 	return (
@@ -114,32 +112,7 @@ export function RemoteControlRow({
 							</MenuTrigger>
 						</Tooltip>
 						<MenuContent side="bottom" align="end">
-							<MenuItem
-								onSelect={() =>
-								{
-									window.open(optionsUrl, "_blank", "noopener,noreferrer");
-								}}
-							>
-								Open in claude.ai
-							</MenuItem>
-							<MenuItem
-								onSelect={() =>
-								{
-									// Upstream `Mv` stays silent when the copy fails.
-									void writeClipboardText(optionsUrl).then((copied) =>
-									{
-										if (copied)
-											toast(
-												{
-													kind: "success",
-													message: "Link copied",
-												},
-											);
-									});
-								}}
-							>
-								Copy link
-							</MenuItem>
+							<RemoteControlLinkItems url={optionsUrl} />
 						</MenuContent>
 					</Menu>
 				</span>

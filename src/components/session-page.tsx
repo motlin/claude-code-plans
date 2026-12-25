@@ -1282,10 +1282,11 @@ function SessionView({
 		[toast],
 	);
 	const promptBehavior = getSessionPromptBehavior(sessionId, isActive, herdr);
+	const canToggleRemoteControl = promptBehavior.hasLivePane && herdr.writesEnabled;
 	const slashRemoteControl = useSlashRemoteControl(
 		{
 			sessionId,
-			canToggle: promptBehavior.hasLivePane && herdr.writesEnabled,
+			canToggle: canToggleRemoteControl,
 			working: workingMarkerState.status !== "idle",
 		},
 	);
@@ -2991,7 +2992,7 @@ function SessionView({
 												},
 											),
 											working: workingMarkerState.status !== "idle",
-											canToggleRemoteControl: promptBehavior.hasLivePane && herdr.writesEnabled,
+											canToggleRemoteControl,
 											usage: composerChin.usage,
 											breakdown: contextBreakdown,
 											engineVersion,
@@ -3051,6 +3052,9 @@ function SessionView({
 																summary={aiSummary}
 																transcriptView={transcriptView}
 																titlePending={sessionTitlePending(data, isActive)}
+																canToggleRemoteControl={
+																	canToggleRemoteControl && !turnActive
+																}
 																paneToggles={
 																	<SessionPaneControls
 																		railAvailable
