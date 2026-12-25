@@ -27,21 +27,17 @@ export function TerminalSession({sessionId}: {sessionId: string})
 {
 	const detail = useQuery(sessionDetailQueryOptions(sessionId));
 	const transcript = useQuery(transcriptQueryOptions(sessionId));
+	const loaded = transcript.data?.unindexed ? undefined : transcript.data;
 	const isActive = useIsSessionActive(sessionId);
 	const exit = useExitTerminalView();
 	const missing =
-		detail.data === null ||
-		detail.isError ||
-		transcript.isError ||
-		(transcript.data?.records.length === 0 && !isActive);
+		detail.data === null || detail.isError || transcript.isError || (loaded?.records.length === 0 && !isActive);
 	useEffect(() =>
 	{
 		if (missing) exit();
 	}, [missing, exit]);
-	if (missing || transcript.data === undefined) return <TerminalHold />;
-	return (
-		<TerminalSessionView key={sessionId} sessionId={sessionId} transcript={transcript.data} isActive={isActive} />
-	);
+	if (missing || loaded === undefined) return <TerminalHold />;
+	return <TerminalSessionView key={sessionId} sessionId={sessionId} transcript={loaded} isActive={isActive} />;
 }
 
 function TerminalSessionView({

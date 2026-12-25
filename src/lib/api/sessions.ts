@@ -244,6 +244,8 @@ export type TranscriptCut = z.infer<typeof TranscriptCutSchema>;
 
 export const TranscriptResponse = z.object(
 	{
+		/** The index didn't know the session yet: the window is empty until a transcript-tails event says to read again. */
+		unindexed: z.literal(true).optional(),
 		records: z.array(TranscriptRecordSchema),
 		/** Where the held lines end in the JSONL file; an append starting anywhere else means lines were missed. */
 		byteOffset: z.number(),
@@ -780,6 +782,8 @@ export const transcriptQueryOptions = (id: string) =>
 				if (typeof newData === "object" && newData !== null && transcriptReplacements.has(newData))
 					return refreshed;
 				const cached = TranscriptResponse.parse(oldData);
+				// The index is being rebuilt and hasn't reached this session again; what is loaded still stands.
+				if (refreshed.unindexed) return cached;
 				// The chain forked or switched branch since the cached pages were
 				// served, so their hidden rows are stale: start again from the tail
 				// and let scrolling back fetch earlier pages anew (upstream

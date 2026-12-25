@@ -33,6 +33,7 @@ import {bridgePushedTitle} from "../bridge-pushed-title-store";
 import {extractTitleFromContent} from "../markdown-utils.server";
 import {listTrackedFiles} from "../git-tracked";
 import {trackActivity} from "../perf/event-loop-stalls";
+import {announceTranscriptIndexed} from "../awaited-transcripts";
 import * as schema from "./schema";
 import {ArtifactEventCollector, deleteArtifactEventsForSessions, replaceArtifactEvents} from "./artifact-index";
 import {SlowCommandCollector} from "../slow-commands";
@@ -621,6 +622,8 @@ export async function indexSessionsIndex(db: IndexDb, projectDir: string, projec
 				},
 			)
 			.run();
+		// The row names the transcript's file, so it can be read from here on; its length isn't known yet.
+		announceTranscriptIndexed(entry.sessionId, 0);
 	}
 
 	// Update indexed_files
@@ -1445,6 +1448,7 @@ async function persistSessionIndexState(
 			},
 		)
 		.run();
+	announceTranscriptIndexed(sessionId, fileStat.size);
 	return newlyLinkedPlans;
 }
 
@@ -1822,6 +1826,7 @@ async function persistSubagentIndexState(
 			},
 		)
 		.run();
+	announceTranscriptIndexed(agentFilename, fileStat.size);
 	return (
 		(previous?.pendingCommand ?? null) !== pendingCommand ||
 		(previous?.idle ?? false) !== idle ||

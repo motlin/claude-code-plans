@@ -600,7 +600,7 @@ export function SessionPage({
 	const transcript = transcriptQuery.data;
 	const subagents = subagentsQuery.data;
 	const herdr = herdrQuery.data;
-	if (!data || !transcript || !subagents || !herdr)
+	if (!data || !transcript || transcript.unindexed || !subagents || !herdr)
 		return <SessionSkeleton title={cachedSessionSummary(queryClient, sessionId)?.title} />;
 
 	return (

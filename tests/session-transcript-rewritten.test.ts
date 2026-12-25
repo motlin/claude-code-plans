@@ -325,6 +325,49 @@ describe("lines the server wrote but never sent", () =>
 		unsubscribe();
 	});
 
+	it("refetches a transcript read before its session was indexed, and keeps loaded rows when a rebuild unindexes it", async () =>
+	{
+		const responders = deferredFetches();
+		const unindexed: TranscriptData =
+		{
+			...transcript([], 0),
+			byteOffset: 0,
+			unindexed: true,
+		};
+		const {queryClient, unsubscribe} = observedClient(unindexed);
+		const cached = () => queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript(SESSION));
+
+		// The index can know a session before it knows its transcript's length.
+		applySessionTranscriptTail(queryClient, SESSION, 0);
+		await requests(responders, 1);
+		responders[0]!(transcript(rows(0, 1), 0));
+		await vi.waitFor(
+			() =>
+			{
+				expect(cached()).toStrictEqual(transcript(rows(0, 1), 0));
+			},
+			{
+				interval: 1,
+			},
+		);
+
+		const refetched = queryClient.invalidateQueries(
+			{
+				queryKey: sessionQueryKeys.transcript(SESSION),
+			},
+		);
+		await requests(responders, 2);
+		responders[1]!(
+			{
+				...unindexed,
+				chainVersion: "v-none",
+			},
+		);
+		await refetched;
+		expect(cached()).toStrictEqual(transcript(rows(0, 1), 0));
+		unsubscribe();
+	});
+
 	it("fills a gap wider than the tail window page by page, keeping what is loaded, and starts over from the tail when the file no longer holds it", async () =>
 	{
 		const requested: string[] = [];

@@ -56,6 +56,7 @@ export const Route = createFileRoute("/api/sessions/$id/transcript")(
 						const {getDb} = await import("../../lib/db");
 						const {readStructuredTranscript, readStructuredTranscriptBefore} =
 							await import("../../lib/structured-transcript");
+						const {awaitTranscriptIndexed} = await import("../../lib/awaited-transcripts");
 						const {index} = getDb();
 						const {searchParams} = new URL(request.url);
 						const beforeUuid = searchParams.get("beforeUuid");
@@ -87,15 +88,16 @@ export const Route = createFileRoute("/api/sessions/$id/transcript")(
 							return transcriptResponse(page);
 						}
 						const before = parseBefore(searchParams.get("before"));
-						return transcriptResponse(
-							readStructuredTranscript(
-								index,
-								params.id,
-								{
-									before,
-								},
-							),
+						const transcript = readStructuredTranscript(
+							index,
+							params.id,
+							{
+								before,
+							},
 						);
+						// No await since the read, or the session could be indexed unnoticed in between.
+						if (transcript.unindexed) awaitTranscriptIndexed(params.id);
+						return transcriptResponse(transcript);
 					},
 				},
 			),

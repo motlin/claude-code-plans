@@ -1431,7 +1431,7 @@ export function applySessionTranscriptTail(queryClient: QueryClient, sessionId: 
 	{
 		applySessionTranscriptTail(queryClient, sessionId, byteOffset);
 	});
-	if (cached === undefined || byteOffset <= cached.byteOffset) return;
+	if (cached === undefined || (byteOffset <= cached.byteOffset && !cached.unindexed)) return;
 	void catchUpTranscript(queryClient, sessionId);
 	invalidateTranscriptScans(queryClient, sessionId);
 }

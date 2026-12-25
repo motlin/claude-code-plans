@@ -9,6 +9,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-p
 import {SessionPage} from "../src/components/session-page";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {VERBOSITY_PRESETS, writeStoredValue} from "../src/components/settings-context";
+import {applySessionTranscriptTail} from "../src/hooks/use-claude-events";
 import {objectKeys} from "../src/lib/narrow";
 import {processTranscript} from "../src/lib/transcript";
 import {ToastProvider} from "../src/components/toast";
@@ -21,6 +22,7 @@ import
 	sessionSubagentsQueryOptions,
 	transcriptQueryOptions,
 	type SessionDetailData,
+	type TranscriptData,
 } from "../src/lib/api/sessions";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {preloadSessionPageChunks} from "./session-page-chunks";
@@ -153,7 +155,7 @@ function newQueryClient(): QueryClient
 	return queryClient;
 }
 
-async function renderInRouter(queryClient: QueryClient, content: ReactNode)
+async function renderInRouter(queryClient: QueryClient, content: ReactNode, landmark = "session-titlebar")
 {
 	const rootRoute = createRootRoute(
 		{
@@ -180,7 +182,7 @@ async function renderInRouter(queryClient: QueryClient, content: ReactNode)
 	);
 	await router.load();
 	render(<RouterProvider router={router} />);
-	await screen.findByTestId("session-titlebar");
+	await screen.findByTestId(landmark);
 	await flush();
 }
 
@@ -395,6 +397,71 @@ describe("processTranscript with the served active chain", () =>
 			{
 				lines: [448, 449, 450, 451],
 				cuts: 0,
+			},
+		);
+	});
+});
+
+describe("session page opened before its session is indexed", () =>
+{
+	it("shows the loading skeleton, then the messages once the server says they are indexed", async () =>
+	{
+		const queryClient = newQueryClient();
+		const transcript: TranscriptData =
+		{
+			records: [],
+			hiddenUuids: [],
+			cuts: [],
+			byteOffset: 0,
+			startIndex: 0,
+			precedingMessageCount: 0,
+			chainVersion: "v1",
+			chapters: [],
+			goalRows: [],
+		};
+		queryClient.setQueryData(sessionDetailQueryOptions(SESSION_ID).queryKey, detail);
+		queryClient.setQueryData(
+			transcriptQueryOptions(SESSION_ID).queryKey,
+			{
+				...transcript,
+				unindexed: true,
+			},
+		);
+		queryClient.setQueryData(sessionSubagentsQueryOptions(SESSION_ID).queryKey, []);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL) =>
+				String(input) === `/api/sessions/${SESSION_ID}/transcript`
+					? Response.json(
+							{
+								...transcript,
+								records: records.slice(0, 2),
+								byteOffset: 100,
+							},
+						)
+					: new Promise<Response>(() => {}),
+			),
+		);
+		await renderInRouter(queryClient, <SessionPage sessionId={SESSION_ID} />, "session-skeleton");
+		const titlebarsBefore = screen.queryAllByTestId("session-titlebar").length;
+
+		act(() =>
+		{
+			applySessionTranscriptTail(queryClient, SESSION_ID, 100);
+		});
+		await screen.findByText("Fabricated prompt: do chapter 1");
+
+		expect(
+			{
+				titlebarsBefore,
+				skeletonsAfter: screen.queryAllByTestId("session-skeleton").length,
+				replies: screen.getAllByText("Fabricated reply: chapter 1 is done.").length,
+			},
+		).toStrictEqual(
+			{
+				titlebarsBefore: 0,
+				skeletonsAfter: 0,
+				replies: 1,
 			},
 		);
 	});

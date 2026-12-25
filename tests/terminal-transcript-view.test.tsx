@@ -470,8 +470,20 @@ describe("TerminalSession", () =>
 		);
 	});
 
-	it("leaves for the normal view when the session is not found", async () =>
+	it("leaves for the normal view when the session is not found, but holds while it is not indexed yet", async () =>
 	{
+		const unindexed = await renderInRouter(
+			seeded(
+				undefined,
+				{
+					...transcript([]),
+					unindexed: true,
+				},
+			),
+		);
+		expect(unindexed.router.history.location.search).toBe("?pane=terminal&view=terminal");
+		unindexed.unmount();
+
 		const {router} = await renderInRouter(seeded(null, undefined));
 		expect(router.history.location.search).toBe("?pane=terminal");
 	});

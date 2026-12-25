@@ -1,8 +1,11 @@
-import {mkdirSync, rmSync, writeFileSync} from "node:fs";
+import {mkdirSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
+import {addClient, removeClient} from "../src/lib/sse-broadcast";
+import {connectEvents} from "../src/lib/sse-connect-events";
 import {Route} from "../src/routes/api/sessions.$id";
+import {Route as TranscriptRoute} from "../src/routes/api/sessions.$id.transcript";
 
 /**
  * `/api/sessions/$id` while the first full index is still running. A session
@@ -15,6 +18,7 @@ type ApiHandler = (context: {
 	{
 		id: string;
 	};
+	request: Request;
 }) => Response | Promise<Response>;
 
 // The route's module graph loads once, at file import, where no test or hook timeout applies: a cold import on a
@@ -103,8 +107,13 @@ afterEach(() =>
 async function getDetail(id: string, indexing: boolean): Promise<unknown>
 {
 	state.indexing = indexing;
+	return get(Route, id);
+}
+
+async function get(route: unknown, id: string): Promise<unknown>
+{
 	const handlers = (
-		Route as unknown as
+		route as
 		{
 			options:
 			{
@@ -121,10 +130,12 @@ async function getDetail(id: string, indexing: boolean): Promise<unknown>
 			{
 				id,
 			},
+			request: new Request(`http://localhost/api/sessions/${id}`),
 		},
 	);
 	return response.json();
 }
+
 describe("GET /api/sessions/$id during the first index build", () =>
 {
 	it("finds a session whose transcript is on disk but not indexed yet", async () =>
@@ -147,6 +158,73 @@ describe("GET /api/sessions/$id during the first index build", () =>
 			{
 				title: "Fix the flaky sync test",
 				projectId,
+			},
+		);
+	});
+
+	it("tells tabs that read a transcript before its session was indexed once the session is", async () =>
+	{
+		const sent: string[] = [];
+		const decoder = new TextDecoder();
+		const client =
+		{
+			desiredSize: 1,
+			enqueue: (chunk: Uint8Array) => sent.push(decoder.decode(chunk)),
+		} as unknown as ReadableStreamDefaultController;
+		addClient(client);
+		onTestFinished(() =>
+		{
+			removeClient(client);
+		});
+		const read = async () =>
+		{
+			const {records, unindexed} = (await get(TranscriptRoute, sessionId)) as
+			{
+				records:
+				{
+					uuid: string;
+				}[];
+				unindexed?: boolean;
+			};
+			return {
+				uuids: records.map(({uuid}) => uuid),
+				unindexed,
+			};
+		};
+
+		const before = await read();
+		await getDetail(sessionId, true);
+		const after = await read();
+		const {size} = statSync(join(state.home, ".claude", "projects", projectId, `${sessionId}.jsonl`));
+		const tails = `{"tails":[{"sessionId":"${sessionId}","byteOffset":${size}}]}`;
+
+		expect(
+			{
+				before,
+				after,
+				sent,
+				// A tab whose stream opens only now missed the event above.
+				onConnect: connectEvents().filter(({type}) => type === "session:transcript-tails"),
+			},
+		).toStrictEqual(
+			{
+				before:
+				{
+					uuids: [],
+					unindexed: true,
+				},
+				after:
+				{
+					uuids: ["u1"],
+					unindexed: undefined,
+				},
+				sent: [`event: session:transcript-tails\ndata: ${tails}\n\n`],
+				onConnect: [
+					{
+						type: "session:transcript-tails",
+						data: tails,
+					},
+				],
 			},
 		);
 	});

@@ -507,10 +507,11 @@ describe("readStructuredTranscript", () =>
 		expect(transcript.precedingMessageCount).toBe(6);
 	});
 
-	it("reports an empty window for an unknown session", () =>
+	it("reports an empty, unindexed window for an unknown session", () =>
 	{
 		expect(readStructuredTranscript(db.index, "missing")).toStrictEqual(
 			{
+				unindexed: true,
 				records: [],
 				byteOffset: 0,
 				startIndex: 0,

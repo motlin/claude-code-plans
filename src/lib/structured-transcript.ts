@@ -38,6 +38,8 @@ export const TRANSCRIPT_WINDOW_MAX_RECORDS = 400;
 
 export interface StructuredTranscript
 {
+	/** The index doesn't know this id yet, so an empty window says nothing about the transcript on disk. */
+	unindexed?: true;
 	records: Record<string, unknown>[];
 	/** Where the lines read so far end: a last line still being written is left for the append that completes it. */
 	byteOffset: number;
@@ -167,7 +169,14 @@ export function readStructuredTranscript(
 	return (
 		readWindow(db, id, options, (index) =>
 			Math.max(0, Math.min(options.before ?? index.starts.length, index.starts.length)),
-		) ?? EMPTY_TRANSCRIPT
+		) ??
+		(transcriptFilePath(db, id) === undefined
+			?
+				{
+					...EMPTY_TRANSCRIPT,
+					unindexed: true,
+				}
+			: EMPTY_TRANSCRIPT)
 	);
 }
 
