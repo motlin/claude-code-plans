@@ -6,8 +6,10 @@ import
 	addFailedSend,
 	type FailedSend,
 	newFailedSend,
+	randomSendId,
 	readFailedSends,
 	removeFailedSend,
+	takeFailedSend,
 	useFailedSends,
 } from "../lib/failed-send-store";
 import type {DeliveryResult} from "../hooks/use-composer-queue";
@@ -39,17 +41,19 @@ export function useLiveHerdrPrompt(
 		{
 			sessionId,
 			state: EMPTY_LIVE_HERDR_PROMPT_STATE,
+			claim: null,
 		},
 	);
 	// The page keeps this hook as it moves between sessions, so the first render of one still has the last one's state.
 	const stored = owned.sessionId === sessionId ? owned.state : EMPTY_LIVE_HERDR_PROMPT_STATE;
 	const setState = useCallback(
-		(state: StoredLiveHerdrPromptState) =>
+		(state: StoredLiveHerdrPromptState, claim: string | null = null) =>
 		{
 			setOwned(
 				{
 					sessionId,
 					state,
+					claim,
 				},
 			);
 		},
@@ -101,11 +105,9 @@ export function useLiveHerdrPrompt(
 		);
 		return () =>
 		{
-			// A held prompt only waits while its session is open, so leaving turns it into that session's Not delivered row.
-			const active = activeSendRef.current;
+			// A held prompt only waits while its session is open; its stored row then shows as Not delivered.
 			openSessionRef.current = null;
 			activeSendRef.current = null;
-			if (active?.held === true) addFailedSend(sessionId, active.row);
 		};
 	}, [sessionId, setState]);
 
@@ -142,6 +144,7 @@ export function useLiveHerdrPrompt(
 			const active: ActiveSend =
 			{
 				row: failed ?? newFailedSend(prompt),
+				claim: randomSendId(),
 				context:
 					panesInView === undefined
 						? {}
@@ -154,9 +157,7 @@ export function useLiveHerdrPrompt(
 			};
 			if (openSessionRef.current === sessionId)
 			{
-				// Another held prompt gives up its place, as when a Not delivered row is retried over it.
-				const replaced = activeSendRef.current;
-				if (replaced?.held === true && replaced.row !== active.row) addFailedSend(sessionId, replaced.row);
+				// Another held prompt gives up its place and shows as Not delivered, as when such a row is retried over it.
 				activeSendRef.current = active;
 				sentPaneChangesRef.current = paneChangesRef.current;
 				setState(
@@ -165,6 +166,7 @@ export function useLiveHerdrPrompt(
 						prompt,
 						rejection: null,
 					},
+					active.claim,
 				);
 			}
 			/** Ends the send with the state it leaves, unless the state now shows another send or session. */
@@ -191,6 +193,13 @@ export function useLiveHerdrPrompt(
 			{
 				if (isAgentNotReady(error))
 				{
+					// A re-send has no queue to go back to, so its row returns.
+					if (failed !== undefined)
+					{
+						addFailedSend(sessionId, active.row);
+						settle(EMPTY_LIVE_HERDR_PROMPT_STATE);
+						return "not-delivered";
+					}
 					settle(EMPTY_LIVE_HERDR_PROMPT_STATE);
 					return "not-ready";
 				}
@@ -202,6 +211,14 @@ export function useLiveHerdrPrompt(
 						addFailedSend(sessionId, active.row);
 						return "not-delivered";
 					}
+					// Stored from the start, since a reload runs no cleanup.
+					addFailedSend(
+						sessionId,
+						{
+							...active.row,
+							heldBy: active.claim,
+						},
+					);
 					active.held = true;
 					setState(
 						{
@@ -209,6 +226,7 @@ export function useLiveHerdrPrompt(
 							prompt,
 							rejection: null,
 						},
+						active.claim,
 					);
 					return "held";
 				}
@@ -251,6 +269,27 @@ export function useLiveHerdrPrompt(
 		[postPrompt, sessionId, setState, transcriptRecordCount],
 	);
 
+	/** Lets go of a held prompt whose stored row another tab took. */
+	const releaseHeld = useCallback(() =>
+	{
+		activeSendRef.current = null;
+		setState(EMPTY_LIVE_HERDR_PROMPT_STATE);
+	}, [setState]);
+
+	const storedSends = useFailedSends(sessionId);
+	const claim = owned.sessionId === sessionId ? owned.claim : null;
+	const failedSends = useMemo(
+		() => (claim === null ? storedSends : storedSends.filter((row) => row.heldBy !== claim)),
+		[claim, storedSends],
+	);
+
+	useEffect(() =>
+	{
+		const active = activeSendRef.current;
+		if (active?.held === true && !readFailedSends(sessionId).some((row) => row.heldBy === active.claim))
+			releaseHeld();
+	}, [releaseHeld, sessionId, storedSends]);
+
 	/**
 	 * Only a pane change re-sends a held prompt: the server answers no-live-pane once its pane table has
 	 * dropped the pane, so the pane coming back is a change. Comparing with the count at Send also catches a
@@ -277,33 +316,39 @@ export function useLiveHerdrPrompt(
 			hasLivePane &&
 			paneChangesRef.current !== sentPaneChangesRef.current
 		)
+		{
+			const failed = takeFailedSend(sessionId, active.row.id, active.claim);
+			if (failed === null)
+			{
+				releaseHeld();
+				return;
+			}
 			void send(
-				active.row.prompt,
+				failed.prompt,
 				{
 					...active.context,
-					failed: active.row,
+					failed,
 				},
 			);
-	}, [hasLivePane, livePaneKey, send, stored.phase]);
+		}
+	}, [hasLivePane, livePaneKey, releaseHeld, send, sessionId, stored.phase]);
 
 	/** Upstream `onRecallHeld`: the held row goes and its text returns to the composer above the draft. */
 	const withdraw = useCallback(() =>
 	{
 		// A composer that refuses it (a command in bash mode) leaves the held row in place.
-		if (stored.phase !== "held" || !takeBackSend(sessionId, stored.prompt)) return;
-		activeSendRef.current = null;
-		setState(EMPTY_LIVE_HERDR_PROMPT_STATE);
-	}, [sessionId, setState, stored.phase, stored.prompt]);
-
-	const failedSends = useFailedSends(sessionId);
+		const active = activeSendRef.current;
+		if (stored.phase !== "held" || active === null || !takeBackSend(sessionId, stored.prompt)) return;
+		takeFailedSend(sessionId, active.row.id, active.claim);
+		releaseHeld();
+	}, [releaseHeld, sessionId, stored.phase, stored.prompt]);
 
 	/** Upstream `retryFailedSend`: the stored text goes again; refused again, the row comes back as it was. */
 	const retryFailedSend = useCallback(
 		async (id: string): Promise<DeliveryResult | null> =>
 		{
-			const failed = readFailedSends(sessionId).find((row) => row.id === id);
-			if (failed === undefined) return null;
-			removeFailedSend(sessionId, id);
+			const failed = takeFailedSend(sessionId, id);
+			if (failed === null) return null;
 			return send(
 				failed.prompt,
 				{
@@ -330,7 +375,7 @@ export function useLiveHerdrPrompt(
 				? current
 				:
 					{
-						sessionId,
+						...current,
 						state:
 						{
 							...current.state,
@@ -421,6 +466,8 @@ interface OwnedLiveHerdrPromptState
 {
 	sessionId: string;
 	state: StoredLiveHerdrPromptState;
+	/** The claim of the send the state shows, whose stored row is hidden so the message shows once. */
+	claim: string | null;
 }
 
 /** One send from Send to its echo, refusal or withdrawal. */
@@ -428,6 +475,8 @@ interface ActiveSend
 {
 	/** The Not delivered row it becomes if refused; a re-send keeps it, so the first send time stands. */
 	row: FailedSend;
+	/** Marks the stored row as held by this send, so no other tab's hold of the same row passes for it. */
+	claim: string;
 	/** The panes it was sent with, which every re-send of it carries. */
 	context: PromptContext;
 	/** Transcript records at Send; only a later one can echo it. */

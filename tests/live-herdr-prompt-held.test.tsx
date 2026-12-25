@@ -166,6 +166,7 @@ describe("useLiveHerdrPrompt held for the terminal", () =>
 			{
 				calls: postPrompt.mock.calls,
 				state: result.current.state,
+				stored: localStorage.getItem("ccp-failed-sends:session-alice"),
 			},
 		).toStrictEqual(
 			{
@@ -173,6 +174,7 @@ describe("useLiveHerdrPrompt held for the terminal", () =>
 					["session-alice", "Alice's prompt", {}],
 					["session-alice", "Alice's prompt", {}],
 				],
+				stored: null,
 				state:
 				{
 					phase: "sent",
@@ -218,10 +220,12 @@ describe("useLiveHerdrPrompt held for the terminal", () =>
 			{
 				takeBack: takeBack.mock.calls,
 				state: result.current.state,
+				stored: localStorage.getItem("ccp-failed-sends:session-alice"),
 			},
 		).toStrictEqual(
 			{
 				takeBack: [["Alice's prompt"]],
+				stored: null,
 				state:
 				{
 					phase: "idle",
@@ -747,25 +751,206 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 		);
 	});
 
-	it("keeps a held message as a Not delivered row when the page closes", async () =>
+	it.each(["closes", "reloads"])("keeps a held message as one Not delivered row when the page %s", async (ending) =>
 	{
-		const {hook} = renderSessions(vi.fn<PostPrompt>().mockRejectedValue(noPane()));
+		vi.useFakeTimers(
+			{
+				now: new Date("2000-01-01T00:00:00Z"),
+				toFake: ["Date"],
+			},
+		);
+		try
+		{
+			const postPrompt = vi.fn<PostPrompt>().mockRejectedValue(noPane());
+			const {hook, view} = renderSessions(postPrompt);
+			await act(async () =>
+			{
+				await hook.result.current.send("Alice's prompt");
+			});
+			const whileOpen = view();
+			vi.setSystemTime(new Date("2000-01-02T00:00:00Z"));
+			// A reload runs no cleanup, so the next page has only what storage held already.
+			if (ending === "closes") hook.unmount();
+			resetFailedSendCache();
+			const next = renderSessions(postPrompt);
+			await next.show("session-alice", "pane-1@4");
+
+			expect(
+				{
+					whileOpen,
+					state: next.view().state,
+					failed: next.hook.result.current.failedSends.map(({prompt, sentAt}) => (
+					{
+						prompt,
+						sentAt,
+					})),
+					calls: postPrompt.mock.calls,
+				},
+			).toStrictEqual(
+				{
+					whileOpen:
+					{
+						state: HELD,
+						failed: [],
+					},
+					state: IDLE,
+					failed: [
+						{
+							prompt: "Alice's prompt",
+							sentAt: "2000-01-01T00:00:00.000Z",
+						},
+					],
+					calls: [["session-alice", "Alice's prompt", {}]],
+				},
+			);
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
+	});
+
+	it.each([
+		{
+			otherTab: "sent it",
+			heardFirst: true,
+			heldThere: false,
+		},
+		{
+			otherTab: "sent it, unheard here",
+			heardFirst: false,
+			heldThere: false,
+		},
+		{
+			otherTab: "holds it now",
+			heardFirst: true,
+			heldThere: true,
+		},
+		{
+			otherTab: "holds it now, unheard here",
+			heardFirst: false,
+			heldThere: true,
+		},
+	])("does not send a held message again when another tab $otherTab", async ({heardFirst, heldThere}) =>
+	{
+		const postPrompt = vi.fn<PostPrompt>().mockRejectedValueOnce(noPane()).mockResolvedValue(undefined);
+		const {hook, show, view} = renderSessions(postPrompt);
 		await act(async () =>
 		{
 			await hook.result.current.send("Alice's prompt");
 		});
-		const whileOpen = readFailedSends("session-alice");
-		hook.unmount();
+		// A second copy of the module has its own memory and shares only localStorage, like another tab.
+		vi.resetModules();
+		const otherTab = await import("../src/lib/failed-send-store");
+		const [row] = otherTab.readFailedSends("session-alice");
+		const taken = otherTab.takeFailedSend("session-alice", row?.id ?? "");
+		if (heldThere && taken !== null)
+			otherTab.addFailedSend(
+				"session-alice",
+				{
+					...taken,
+					heldBy: "other-tab",
+				},
+			);
+		const after =
+		{
+			state: IDLE,
+			failed: heldThere ? ["Alice's prompt"] : [],
+		};
+		if (heardFirst)
+		{
+			act(() =>
+			{
+				window.dispatchEvent(
+					new StorageEvent(
+						"storage",
+						{
+							key: "ccp-failed-sends:session-alice",
+						},
+					),
+				);
+			});
+			expect(view()).toStrictEqual(after);
+		}
+		await show("session-alice", "pane-1@4");
 
 		expect(
 			{
-				whileOpen,
-				closed: readFailedSends("session-alice").map(({prompt}) => prompt),
+				view: view(),
+				calls: postPrompt.mock.calls,
 			},
 		).toStrictEqual(
 			{
-				whileOpen: [],
-				closed: ["Alice's prompt"],
+				view: after,
+				calls: [["session-alice", "Alice's prompt", {}]],
+			},
+		);
+	});
+
+	it("still re-sends a held message when the browser stores nothing", async () =>
+	{
+		const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() =>
+		{
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		try
+		{
+			const postPrompt = vi.fn<PostPrompt>().mockRejectedValueOnce(noPane()).mockResolvedValue(undefined);
+			const {hook, show, view} = renderSessions(postPrompt);
+			await act(async () =>
+			{
+				await hook.result.current.send("Alice's prompt");
+			});
+			await show("session-alice", "pane-1@4");
+
+			expect(
+				{
+					view: view(),
+					calls: postPrompt.mock.calls.length,
+				},
+			).toStrictEqual(
+				{
+					view:
+					{
+						state: SENT,
+						failed: [],
+					},
+					calls: 2,
+				},
+			);
+		}
+		finally
+		{
+			setItem.mockRestore();
+		}
+	});
+
+	it("keeps a held message as a Not delivered row when its re-send finds the agent not ready", async () =>
+	{
+		const postPrompt = vi
+			.fn<PostPrompt>()
+			.mockRejectedValueOnce(noPane())
+			.mockRejectedValue(new HerdrRequestError("busy", 409, "agent_not_ready"));
+		const {hook, show, view} = renderSessions(postPrompt);
+		await act(async () =>
+		{
+			await hook.result.current.send("Alice's prompt");
+		});
+		await show("session-alice", "pane-1@4");
+
+		expect(
+			{
+				view: view(),
+				calls: postPrompt.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				view:
+				{
+					state: IDLE,
+					failed: ["Alice's prompt"],
+				},
+				calls: 2,
 			},
 		);
 	});
