@@ -104,17 +104,8 @@ function makeStore()
 		requests: PendingPermissionRequest[];
 	}> = [];
 	const clearedSleepInterruptions: string[] = [];
-	const pendingPermissionEntry = (sessionId: string) =>
-	{
-		const requests =
-			pendingPermissionCalls.findLast((pendingCall) => pendingCall.sessionId === sessionId)?.requests ?? [];
-		return requests.length > 0
-			?
-				{
-					pendingPermissionRequests: requests,
-				}
-			: {};
-	};
+	// Like the real store, one live entry per session that every setter changes in place.
+	const entries = new Map<string, ActiveSessionEntry>();
 	return {
 		pendingPermissionCalls,
 		activeCalls,
@@ -140,6 +131,10 @@ function makeStore()
 						requests,
 					},
 				);
+				const entry = entries.get(sessionId);
+				if (!entry) return;
+				if (requests.length === 0) delete entry.pendingPermissionRequests;
+				else entry.pendingPermissionRequests = requests;
 			},
 			setSessionCrons: (sessionId: string, sessionCrons: HookSessionCronPayload[]) =>
 			{
@@ -176,10 +171,36 @@ function makeStore()
 						meta,
 					},
 				);
+				const existing = entries.get(sessionId);
+				if (existing)
+				{
+					existing.cwd = meta.cwd;
+					return;
+				}
+				entries.set(
+					sessionId,
+					{
+						sessionId,
+						state: "unknown",
+						cwd: meta.cwd,
+						model: meta.model ?? "",
+						startedAt: 946_598_400_000,
+						lastActivity: 946_598_400_000,
+						claudeEnv: meta.claudeEnv ?? {},
+						tmuxPane: meta.claudeEnv?.["TMUX_PANE"] ?? "",
+						tmuxServerSocket: meta.claudeEnv?.["TMUX"]?.split(",")[0] ?? "",
+						herdrPane: meta.claudeEnv?.["HERDR_PANE_ID"] ?? "",
+						herdrWorkspace: meta.claudeEnv?.["HERDR_WORKSPACE_ID"] ?? "",
+						herdrSocketPath: meta.claudeEnv?.["HERDR_SOCKET_PATH"] ?? "",
+						lastSubagentActivityAt: null,
+						backgroundTasks: [],
+					},
+				);
 			},
 			markSessionEnded: (sessionId: string) =>
 			{
 				endedCalls.push(sessionId);
+				entries.delete(sessionId);
 			},
 			setSessionState: (sessionId: string, state: ActivityState) =>
 			{
@@ -189,6 +210,8 @@ function makeStore()
 						state,
 					},
 				);
+				const entry = entries.get(sessionId);
+				if (entry) entry.state = state;
 			},
 			touchSession: (
 				sessionId: string,
@@ -212,28 +235,7 @@ function makeStore()
 							},
 				);
 			},
-			getActiveSessionEntry: (sessionId: string) =>
-			{
-				const call = activeCalls.find((c) => c.sessionId === sessionId);
-				if (!call) return null;
-				return {
-					sessionId,
-					state: stateCalls.findLast((stateCall) => stateCall.sessionId === sessionId)?.state ?? "unknown",
-					cwd: call.meta.cwd,
-					model: call.meta.model ?? "",
-					startedAt: 946_598_400_000,
-					lastActivity: 946_598_400_000,
-					claudeEnv: call.meta.claudeEnv ?? {},
-					tmuxPane: call.meta.claudeEnv?.["TMUX_PANE"] ?? "",
-					tmuxServerSocket: call.meta.claudeEnv?.["TMUX"]?.split(",")[0] ?? "",
-					herdrPane: call.meta.claudeEnv?.["HERDR_PANE_ID"] ?? "",
-					herdrWorkspace: call.meta.claudeEnv?.["HERDR_WORKSPACE_ID"] ?? "",
-					herdrSocketPath: call.meta.claudeEnv?.["HERDR_SOCKET_PATH"] ?? "",
-					lastSubagentActivityAt: null,
-					backgroundTasks: [],
-					...pendingPermissionEntry(sessionId),
-				};
-			},
+			getActiveSessionEntry: (sessionId: string) => entries.get(sessionId) ?? null,
 		},
 	};
 }
@@ -4885,7 +4887,7 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 			);
 		});
 
-		it("tool calls while already working send no further session:updated", async () =>
+		it("tool calls while already working send no further session:updated, and Stop sends idle once", async () =>
 		{
 			clearAllNotifications();
 			const sessionId = "entry-hop-605";
@@ -4925,9 +4927,13 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 						file_path: "/tmp/a",
 					},
 				},
+				{
+					...base,
+					hook_event_name: "Stop",
+				},
 			]);
 
-			expect(updates(timeline).map(({state}) => state)).toStrictEqual(["working"]);
+			expect(updates(timeline).map(({state}) => state)).toStrictEqual(["working", "idle"]);
 		});
 
 		it("PreToolUse(ExitPlanMode) sends waiting", async () =>

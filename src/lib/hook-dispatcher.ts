@@ -797,7 +797,9 @@ export async function dispatchHookEvent({
 	readHasSeenOutsideReadPrompt: readHasSeen = readHasSeenOutsideReadPrompt,
 }: DispatchHookEventArgs): Promise<void>
 {
+	// The store changes this entry in place, so read what it held before dispatch now, not after a setter runs.
 	const entryBeforeDispatch = store.getActiveSessionEntry(event.session_id);
+	const stateBeforeDispatch = entryBeforeDispatch?.state;
 	const permissionAsksChanged = trackPermissionAsks(event, entryBeforeDispatch, store);
 	const sleepNoticeEnds =
 		event.hook_event_name === "UserPromptSubmit" && entryBeforeDispatch?.sleepInterruption !== undefined;
@@ -830,7 +832,11 @@ export async function dispatchHookEvent({
 		if (permissionPromptGone) clearPermissionPromptsForSession(event.session_id);
 		// Only a session the store tracks records the new state, so only its change is news.
 		const stateChanged =
-			nextState !== null && entryBeforeDispatch !== null && entryBeforeDispatch.state !== nextState;
+			nextState !== null && stateBeforeDispatch !== undefined && stateBeforeDispatch !== nextState;
+		// A new prompt brings an archived session back, matching claude.ai/code. It comes back before the
+		// summary below goes out, so one broadcast carries both the new state and the unarchive.
+		const unarchives = event.hook_event_name === "UserPromptSubmit" && isSessionArchived(db, event.session_id);
+		if (unarchives) setSessionArchived(db, event.session_id, false);
 		// Entering Needs input: the row, start card and palette flip with the docked
 		// card, so the summary goes out before the question or plan does.
 		if (stateChanged && nextState === "waiting")
@@ -844,6 +850,7 @@ export async function dispatchHookEvent({
 			clearedNotificationIds.length > 0 ||
 			questionCleared ||
 			sleepNoticeEnds ||
+			unarchives ||
 			(stateChanged && nextState === "working")
 		)
 		{
@@ -1277,21 +1284,6 @@ export async function dispatchHookEvent({
 					ts: new Date().toISOString(),
 				} satisfies SessionPromptSubmittedPayload,
 			);
-			// A new prompt brings an archived session back, matching claude.ai/code.
-			if (isSessionArchived(db, event.session_id))
-			{
-				setSessionArchived(db, event.session_id, false);
-				const summary = buildSessionSummaryPayloadFromDb(db, event.session_id, (sessionId) =>
-					store.getActiveSessionEntry(sessionId),
-				);
-				if (summary)
-					broadcast(
-						DOMAIN_EVENTS.SESSION_UPDATED,
-						{
-							session: summary,
-						},
-					);
-			}
 			break;
 		}
 

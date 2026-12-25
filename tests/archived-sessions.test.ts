@@ -413,7 +413,8 @@ describe("detached flag", () =>
 
 describe("auto-unarchive", () =>
 {
-	function makeStore()
+	/** A store tracking `entry`, whose state it changes in place as the real one does. */
+	function makeStore(entry: ActiveSessionEntry | null = null)
 	{
 		return {
 			markSessionActive: () =>
@@ -422,8 +423,9 @@ describe("auto-unarchive", () =>
 			markSessionEnded: () =>
 			{
 			},
-			setSessionState: () =>
+			setSessionState: (_sessionId: string, state: ActiveSessionEntry["state"]) =>
 			{
+				if (entry) entry.state = state;
 			},
 			touchSession: () =>
 			{
@@ -443,11 +445,11 @@ describe("auto-unarchive", () =>
 			setPendingPermissionRequests: () =>
 			{
 			},
-			getActiveSessionEntry: (): ActiveSessionEntry | null => null,
+			getActiveSessionEntry: () => entry,
 		};
 	}
 
-	it("unarchives on a new UserPromptSubmit and broadcasts the unarchived summary", async () =>
+	it("unarchives on a new UserPromptSubmit and broadcasts the unarchived, working summary once", async () =>
 	{
 		setSessionArchived(db.index, BOB, true, 5_000);
 		const broadcasts: Broadcast[] = [];
@@ -463,7 +465,24 @@ describe("auto-unarchive", () =>
 					prompt: "keep going",
 				},
 				db: db.index,
-				store: makeStore(),
+				store: makeStore(
+					{
+						sessionId: BOB,
+						state: "idle",
+						cwd: "/fixtures",
+						model: "",
+						startedAt: 1_000,
+						lastActivity: 1_000,
+						claudeEnv: {},
+						tmuxPane: "",
+						tmuxServerSocket: "",
+						herdrPane: "",
+						herdrWorkspace: "",
+						herdrSocketPath: "",
+						lastSubagentActivityAt: null,
+						backgroundTasks: [],
+					},
+				),
 				broadcast: (type, data) =>
 					broadcasts.push(
 						{
@@ -485,10 +504,12 @@ describe("auto-unarchive", () =>
 				{
 					id: string;
 					archived: boolean;
+					state: string;
 				};
 				return {
 					id: session.id,
 					archived: session.archived,
+					state: session.state,
 				};
 			});
 		expect(
@@ -503,6 +524,7 @@ describe("auto-unarchive", () =>
 					{
 						id: BOB,
 						archived: false,
+						state: "working",
 					},
 				],
 			},
