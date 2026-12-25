@@ -19,7 +19,7 @@ import type {ReadFileLines} from "./tool-runs";
 import {AskUserQuestionResultSchema, ExitWorktreeActionSchema, RemoteTriggerActionSchema} from "./tool-input-schemas";
 import {workflowCallName} from "./workflow-name";
 import {toLenient} from "./lenient-schema";
-import {mcpToolLabel, toolTitleList} from "./tool-titles";
+import {mcpToolLabel, toolPhrase, toolTitleList} from "./tool-titles";
 
 /** The runtime twin: a newer CLI's extra result key must not drop the answers. */
 const LenientAskUserQuestionResultSchema = /* @__PURE__ */ toLenient(AskUserQuestionResultSchema);
@@ -1332,7 +1332,7 @@ function baseToolLabel(call: ToolLabelCall): ToolLabel
 		}
 	}
 
-	return genericToolLabel(name);
+	return genericToolLabel(name.startsWith("mcp__") ? name : toolPhrase(name));
 }
 
 /** A roster section header, "Peer sessions (150):" (upstream `Te`). */
@@ -1403,7 +1403,7 @@ function listAgentsVerb(call: ToolLabelCall): string
 	return listed.count === 1 ? "Listed 1 agent" : `Listed ${listed.count} agents`;
 }
 
-/** "Used Read", for a tool with no label of its own or a call it cannot read. */
+/** "Used set goal", for a tool with no label of its own, or "Used Read", for a call it cannot read. */
 function genericToolLabel(name: string): ToolLabel
 {
 	const label = name.startsWith("mcp__") ? mcpToolLabel(name) : name;

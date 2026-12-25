@@ -5,6 +5,7 @@ import type {SessionSummaryState} from "./session-state";
 import {cutUnterminatedPrivateKey, maskSecretsFixed} from "./secret-mask";
 import {formatElapsed} from "./elapsed-format";
 import {COMPACT_TOKEN_FORMAT} from "./composer-state";
+import {toolPhrase} from "./tool-titles";
 
 /**
  * One signal in a session's current turn, normalized from transcript records
@@ -627,7 +628,7 @@ export function toolActivityLabel(name: string, input: unknown): string
 		case "Task":
 			return fields.description ?? "Running agent";
 		default:
-			return `Using ${name}`;
+			return `Using ${name.startsWith("mcp__") ? name : toolPhrase(name)}`;
 	}
 }
 

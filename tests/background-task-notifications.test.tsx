@@ -519,7 +519,7 @@ describe("summarizeToolCallStats with background completions", () =>
 		]);
 	});
 
-	it('suffixes stopped tasks: "Used Mystery, finished a background task (1 stopped)"', () =>
+	it('suffixes stopped tasks: "Used mystery, finished a background task (1 stopped)"', () =>
 	{
 		expect(
 			summarizeToolCallStats(
@@ -538,7 +538,7 @@ describe("summarizeToolCallStats with background completions", () =>
 			).segments,
 		).toStrictEqual([
 			{
-				verb: "Used Mystery",
+				verb: "Used mystery",
 				rest: "",
 			},
 			{
@@ -590,7 +590,7 @@ describe("summarizeToolCallStats with background completions", () =>
 		);
 	});
 
-	it('leads with a failed task completion: "Finished a background task, used Mystery, 1 failed"', () =>
+	it('leads with a failed task completion: "Finished a background task, used mystery, 1 failed"', () =>
 	{
 		expect(
 			summarizeToolCallStats(
@@ -613,7 +613,7 @@ describe("summarizeToolCallStats with background completions", () =>
 				rest: "a background task",
 			},
 			{
-				verb: "used Mystery",
+				verb: "used mystery",
 				rest: "",
 			},
 		]);

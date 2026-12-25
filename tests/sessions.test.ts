@@ -583,7 +583,7 @@ describe("summarizeToolCalls", () =>
 					input: {},
 				},
 			]),
-		).toBe("used CustomTool");
+		).toBe("used custom tool");
 	});
 
 	it("counts the calls of a repeated unknown tool in its words", () =>
@@ -602,7 +602,7 @@ describe("summarizeToolCalls", () =>
 				input: {},
 			},
 		];
-		expect(summarizeToolCalls(calls)).toBe("used CustomRepeat 3 times");
+		expect(summarizeToolCalls(calls)).toBe("used custom repeat 3 times");
 	});
 
 	it("names each distinct unknown tool in its own part", () =>
@@ -617,7 +617,7 @@ describe("summarizeToolCalls", () =>
 				input: {},
 			},
 		];
-		expect(summarizeToolCalls(calls)).toBe("used CustomTool, used AnotherTool");
+		expect(summarizeToolCalls(calls)).toBe("used custom tool, used another tool");
 	});
 
 	it("names Skill calls ran skill", () =>
@@ -682,7 +682,7 @@ describe("summarizeToolCalls", () =>
 				input: {},
 			},
 		];
-		expect(summarizeToolCalls(calls)).toBe("used github 2 times, used CustomTool");
+		expect(summarizeToolCalls(calls)).toBe("used github 2 times, used custom tool");
 	});
 
 	it("Edit calls include +N -N diff stats summed across calls", () =>
@@ -1342,7 +1342,7 @@ describe("summarizeToolCallsStructured", () =>
 			{
 				repeated: [
 					{
-						verb: "Used CustomTool 2 times",
+						verb: "Used custom tool 2 times",
 						rest: "",
 					},
 				],

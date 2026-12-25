@@ -1065,7 +1065,7 @@ describe("toolLabel", () =>
 		);
 	});
 
-	it('uses "server: tool name" for MCP tools, the server lowercase as upstream keeps it, and "Used {name}" for anything unknown', () =>
+	it('uses "server: tool name" for MCP tools, the server lowercase as upstream keeps it, and "Used {humanized name}" for anything unknown', () =>
 	{
 		expect(
 			{
@@ -1081,6 +1081,18 @@ describe("toolLabel", () =>
 				pluginMcp: toolLabel(call("mcp__plugin_github_github__list_issues")),
 				camelMcp: toolLabel(call("mcp__linear__getIssue")),
 				unknown: toolLabel(call("Frobnicate")),
+				setGoal: toolLabel(
+					call(
+						"SetGoal",
+						{
+							condition: "tests pass",
+							ask_user: true,
+						},
+					),
+				),
+				setGoalRunning: runningToolLabel(call("SetGoal")),
+				pauseGoal: toolLabel(call("PauseGoal")),
+				offerChromeSetup: toolLabel(call("OfferChromeSetup")),
 			},
 		).toStrictEqual(
 			{
@@ -1102,7 +1114,23 @@ describe("toolLabel", () =>
 				},
 				unknown:
 				{
-					verb: "Used Frobnicate",
+					verb: "Used frobnicate",
+				},
+				setGoal:
+				{
+					verb: "Used set goal",
+				},
+				setGoalRunning:
+				{
+					verb: "Using set goal",
+				},
+				pauseGoal:
+				{
+					verb: "Used pause goal",
+				},
+				offerChromeSetup:
+				{
+					verb: "Used offer chrome setup",
 				},
 			},
 		);
@@ -3250,8 +3278,8 @@ describe("failed verbs", () =>
 				},
 				unknown:
 				{
-					verb: "Used Mystery",
-					failedVerb: "Failed to use Mystery",
+					verb: "Used mystery",
+					failedVerb: "Failed to use mystery",
 				},
 			},
 		);

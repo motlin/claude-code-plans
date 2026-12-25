@@ -139,7 +139,7 @@ function humanizeTitle(name: string): string
  * letter unless that word is mixed-case ("get_issue" -> "get issue", "GitHub_sync"
  * -> "GitHub sync").
  */
-function toolPhrase(name: string): string
+export function toolPhrase(name: string): string
 {
 	if (/\s/.test(name)) return name;
 	const humanized = humanizeTitle(name);

@@ -870,6 +870,7 @@ describe("toolActivityLabel", () =>
 				},
 			),
 			toolActivityLabel("mcp__github__list_issues", {}),
+			toolActivityLabel("SetGoal", {}),
 		]).toStrictEqual([
 			"Reading app.ts",
 			"Reading file",
@@ -883,6 +884,7 @@ describe("toolActivityLabel", () =>
 			"Searching the web",
 			"Explore the repo",
 			"Using mcp__github__list_issues",
+			"Using set goal",
 		]);
 	});
 });
