@@ -540,7 +540,7 @@ html[data-interface-font="dyslexic"]
 	--text-body-semibold: var(--upstream-text-body);
 	--text-body-semibold--line-height: var(--upstream-leading-body);
 	--text-body-semibold--font-weight: var(--font-weight-header, 600);
-	/* Upstream text-prose: 14px/20px compact, 16px/24px comfortable (the user paragraph). */
+	/* Upstream text-prose: 14px/20px compact, 15px/21px comfortable (the user paragraph). */
 	--text-prose: var(--upstream-text-prose);
 	--text-prose--line-height: var(--upstream-leading-prose);
 	/* Upstream text-heading: 14px/18px compact, 15px/20px comfortable (the user bubble). */
@@ -802,9 +802,10 @@ html[data-interface-font="dyslexic"]
 	--upstream-leading-body: 20px;
 	--density-text-body: 14px;
 	--density-leading-body: 20px;
-	/* Upstream text-prose (user paragraphs) and text-heading (the user bubble) at comfortable density. */
-	--upstream-text-prose: 16px;
-	--upstream-leading-prose: 24px;
+	/* Upstream text-prose (user paragraphs) and text-heading (the user bubble) at comfortable density. Upstream leaves
+	   prose out of --cds-rem-scale. */
+	--upstream-text-prose: 0.9375rem;
+	--upstream-leading-prose: 1.3125rem;
 	--upstream-text-heading: 15px;
 	--upstream-leading-heading: 20px;
 	--upstream-text-code: 13px;
@@ -5277,8 +5278,8 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--upstream-leading-body: 20px;
 	--density-text-body: 14px;
 	--density-leading-body: 20px;
-	--upstream-text-prose: 16px;
-	--upstream-leading-prose: 24px;
+	--upstream-text-prose: 0.9375rem;
+	--upstream-leading-prose: 1.3125rem;
 	--upstream-text-heading: 15px;
 	--upstream-leading-heading: 20px;
 	--upstream-text-footnote: 13px;
