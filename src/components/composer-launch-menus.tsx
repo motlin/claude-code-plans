@@ -148,7 +148,8 @@ export function ModeMenu({
 						)}
 					</MenuTrigger>
 				</Tooltip>
-				<MenuContent side="top" align="end" maxWidthClass="max-w-96" finalFocus={finalFocus}>
+				{/* Upstream opens the home bar's menu below the bar and the session chin's above the composer. */}
+				<MenuContent side={bar ? "bottom" : "top"} align="end" maxWidthClass="max-w-96" finalFocus={finalFocus}>
 					<MenuRadioGroup
 						label={bar ? "Permission mode · this session" : "Permission mode"}
 						labelClassName={bar ? BAR_MODE_HEADER_CLASS : MENU_HEADER_CLASS}

@@ -1164,6 +1164,8 @@ describe("Composer home bar permissions menu", () =>
 
 		expect(
 			{
+				// Upstream's home popup opens below the bar (`side:"bottom",align:"end"`).
+				placement: [menu.getAttribute("data-side"), menu.getAttribute("data-align")],
 				label: [label?.textContent, label?.className],
 				accelerators: modeRows(menu).accelerators,
 				rows: radioRows(menu),
@@ -1174,6 +1176,7 @@ describe("Composer home bar permissions menu", () =>
 			},
 		).toStrictEqual(
 			{
+				placement: ["bottom", "end"],
 				label: [
 					"Permission mode · this session",
 					"px-2 comfortable:px-2.5 py-1 text-body font-medium text-secondary",
@@ -1247,12 +1250,14 @@ describe("Composer home bar permissions menu", () =>
 
 		expect(
 			{
+				placement: [menu.getAttribute("data-side"), menu.getAttribute("data-align")],
 				label: menu.querySelector("[data-menu-label]")?.textContent,
 				accelerators: modeRows(menu).accelerators,
 				ariaLabel: document.querySelector("[data-chin-mode]")?.getAttribute("aria-label") ?? null,
 			},
 		).toStrictEqual(
 			{
+				placement: ["top", "end"],
 				label: "Permission mode",
 				accelerators: ["1", "2", "3", "4"],
 				ariaLabel: null,
