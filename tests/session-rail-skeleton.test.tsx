@@ -39,13 +39,13 @@ const GROUP = "flex flex-col gap-2 py-2 px-3";
 const BAR = "max-w-full rounded bg-[var(--skeleton-base)]";
 
 /**
- * jsdom has no AnimationEvent, so React listens for the prefixed `webkitAnimationEnd` and fireEvent drops
+ * jsdom has no AnimationEvent, so React listens for the prefixed `webkitAnimationStart` and fireEvent drops
  * `animationName`; build the event by hand.
  */
-function animationEnd(target: Element, animationName: string)
+function animationStart(target: Element, animationName: string)
 {
 	const event = new Event(
-		"webkitAnimationEnd",
+		"webkitAnimationStart",
 		{
 			bubbles: true,
 		},
@@ -64,7 +64,14 @@ describe("session rail skeleton", () =>
 {
 	it("renders upstream's two-card rail skeleton with one status announcement", () =>
 	{
-		const {container} = render(<SessionRailSkeleton />);
+		const {container} = render(
+			<SessionRailSkeleton
+				hold={
+				{
+					none: "handoff",
+				}}
+			/>,
+		);
 
 		expect(skeletonShape(container)).toStrictEqual(
 			{
@@ -100,7 +107,7 @@ describe("session rail skeleton", () =>
 		);
 	});
 
-	it("holds both groups back for upstream's delayed reveal, marking and labelling them as its fade-in ends", () =>
+	it("holds both groups back for upstream's delayed reveal, marking and labelling them as its fade-in starts", () =>
 	{
 		const holds = (container: HTMLElement) =>
 			[...container.querySelectorAll("[data-skeleton-group]")].map((group) => (
@@ -113,14 +120,23 @@ describe("session rail skeleton", () =>
 		const {container} = render(<SessionRailSkeleton hold="delayed" />);
 		const delayed = holds(container);
 		const groups = [...container.querySelectorAll("[data-skeleton-group]")];
-		// A bar's own animation ending, or another animation on the group, is not the reveal.
-		animationEnd(groups[0]!.querySelector("[data-skeleton]")!, "placeholder-reveal");
-		animationEnd(groups[0]!, "skeleton-breathe");
+		// A bar's own animation starting, or another animation on the group, is not the reveal.
+		animationStart(groups[0]!.querySelector("[data-skeleton]")!, "placeholder-reveal");
+		animationStart(groups[0]!, "skeleton-breathe");
 		const unrelated = holds(container);
-		for (const group of groups) animationEnd(group, "placeholder-reveal");
+		for (const group of groups) animationStart(group, "placeholder-reveal");
 		const revealed = holds(container);
 		cleanup();
-		const handoff = holds(render(<SessionRailSkeleton hold="none" holdReason="handoff" />).container);
+		const handoff = holds(
+			render(
+				<SessionRailSkeleton
+					hold={
+					{
+						none: "handoff",
+					}}
+				/>,
+			).container,
+		);
 		const hidden =
 		{
 			hold: "delayed",

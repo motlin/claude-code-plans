@@ -1,5 +1,7 @@
 import {type AnimationEvent, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useState} from "react";
 
+import type {SkeletonHold} from "./skeleton-hold";
+
 /**
  * Upstream's cds Skeleton: a tinted block with a shimmer sweep and an sr-only
  * "Loading" status. Callers pass the shape (`h-[1em] rounded w-28`, `size-9 rounded-card`).
@@ -56,29 +58,33 @@ function isReveal(event: AnimationEvent<HTMLElement>): boolean
  * assistive tech. `status` is upstream's labelled group: the group itself is the `role=status` region, its sr-only
  * `data-skeleton-label` span stays empty until the group shows, and only its bars are hidden.
  * `hold="delayed"` fades the group in after `--placeholder-reveal-delay` (0.5s) and counts as shown once that fade
- * starts; `"none"` shows it at once. `onShown` runs when the group shows, `onHidden` when a shown group unmounts.
+ * starts; `{none: reason}` shows it at once. `onShown` runs when the group shows, `onHidden` when a shown group unmounts.
  */
 export function SkeletonGroup({
 	hold,
-	holdReason,
 	status = false,
 	label = "Loading",
 	onShown,
 	onHidden,
+	className,
 	children,
+	...markers
 }: {
-	hold: "delayed" | "none";
-	holdReason?: string;
+	hold: SkeletonHold;
 	status?: boolean;
-	label?: string;
+	label?: string | undefined;
 	onShown?: () => void;
 	onHidden?: () => void;
+	className?: string;
 	children: ReactNode;
+	/** Markers the breathe rules in globals.css match a group by. */
+	"data-palette-skeleton"?: "";
+	"data-skeleton-group"?: "";
 })
 {
 	const [revealed, setRevealed] = useState(false);
 	const [settled, setSettled] = useState(false);
-	const shown = hold === "none" || revealed;
+	const shown = hold !== "delayed" || revealed;
 	const reportShown = useEffectEvent(() => onShown?.());
 	const reportHidden = useEffectEvent(() => onHidden?.());
 	useEffect(() =>
@@ -89,14 +95,16 @@ export function SkeletonGroup({
 	}, [shown]);
 	return (
 		<div
+			{...markers}
 			data-cds="SkeletonGroup"
 			data-motion="wave"
-			data-hold={hold}
-			data-hold-reason={holdReason}
+			data-hold={hold === "delayed" ? "delayed" : "none"}
+			data-hold-reason={hold === "delayed" ? undefined : hold.none}
 			data-shown={shown ? "" : undefined}
 			data-settled={settled ? "" : undefined}
 			role={status ? "status" : undefined}
 			aria-hidden={status ? undefined : "true"}
+			className={className}
 			style={
 				settled
 					?

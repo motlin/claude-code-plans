@@ -2,6 +2,7 @@ import type {ReactNode} from "react";
 
 import type {SlashMenuItem} from "../lib/slash-commands";
 import {popupClass, SLASH_CLASSES} from "./slash-command-menu-classes";
+import {SkeletonGroup} from "./ui/skeleton";
 
 // The "/" popup's frame and skeleton, kept out of the menu's lazy chunk so its loading placeholder and inline
 // ErrorView draw in the same popup the menu would.
@@ -13,29 +14,33 @@ const LOADING_BAR_CLASS = "max-w-full rounded bg-[var(--skeleton-base)]";
 export function SlashLoadingBars({rows}: {rows: number})
 {
 	return (
-		<div data-skeleton-group="" data-motion="wave" data-hold="none" data-hold-reason="overlay" role="status">
-			<span className="sr-only">Loading</span>
-			<div aria-hidden="true" className="contents">
-				{Array.from(
-					{
-						length: rows,
-					},
-					(_, row) => (
-						<div key={row} className={SLASH_CLASSES.loading}>
-							<div
-								data-skeleton=""
-								className={LOADING_BAR_CLASS}
-								style={
-								{
-									width: "120px",
-									height: "16px",
-								}}
-							/>
-						</div>
-					),
-				)}
-			</div>
-		</div>
+		<SkeletonGroup
+			data-skeleton-group=""
+			hold={
+			{
+				none: "overlay",
+			}}
+			status
+		>
+			{Array.from(
+				{
+					length: rows,
+				},
+				(_, row) => (
+					<div key={row} className={SLASH_CLASSES.loading}>
+						<div
+							data-skeleton=""
+							className={LOADING_BAR_CLASS}
+							style={
+							{
+								width: "120px",
+								height: "16px",
+							}}
+						/>
+					</div>
+				),
+			)}
+		</SkeletonGroup>
 	);
 }
 

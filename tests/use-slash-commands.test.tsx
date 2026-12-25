@@ -257,7 +257,7 @@ describe("useSlashCommands", () =>
 		expect(loading).toStrictEqual(
 			{
 				children: [
-					'<div data-testid="slash-loading-row"><div data-skeleton-group="" data-motion="wave" data-hold="none" data-hold-reason="overlay" role="status"><span class="sr-only">Loading</span><div aria-hidden="true" class="contents"><div class="flex h-7 items-center gap-2 px-2.5"><div data-skeleton="" class="max-w-full rounded bg-[var(--skeleton-base)]" style="width: 120px; height: 16px;"></div></div></div></div></div>',
+					'<div data-testid="slash-loading-row"><div data-skeleton-group="" data-cds="SkeletonGroup" data-motion="wave" data-hold="none" data-hold-reason="overlay" data-shown="" role="status"><span class="sr-only" data-skeleton-label="true">Loading</span><div aria-hidden="true" class="contents"><div class="flex h-7 items-center gap-2 px-2.5"><div data-skeleton="" class="max-w-full rounded bg-[var(--skeleton-base)]" style="width: 120px; height: 16px;"></div></div></div></div></div>',
 				],
 				menuitems: 0,
 				status: "Loading",

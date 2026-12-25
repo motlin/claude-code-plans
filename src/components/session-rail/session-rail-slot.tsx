@@ -166,7 +166,12 @@ export function SessionRailSlot({sessionId, render}: {sessionId?: string; render
 function RailFallback()
 {
 	return onHardLoadLocation() ? (
-		<SessionRailSkeleton hold="none" holdReason="handoff" />
+		<SessionRailSkeleton
+			hold={
+			{
+				none: "handoff",
+			}}
+		/>
 	) : (
 		<SessionRailSkeleton hold="delayed" />
 	);

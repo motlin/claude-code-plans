@@ -55,13 +55,14 @@ function PendingBlock({block, alone, times}: {block: MentionPendingBlock; alone:
 			)}
 			<SkeletonGroup
 				key={`pending-${block.providerId}-${times}`}
-				hold={alone ? "none" : "delayed"}
-				{...(alone
-					?
-						{
-							holdReason: "overlay",
-						}
-					: {})}
+				hold={
+					alone
+						?
+							{
+								none: "overlay",
+							}
+						: "delayed"
+				}
 			>
 				{Array.from(
 					{

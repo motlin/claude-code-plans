@@ -1,8 +1,12 @@
+import {SkeletonGroup} from "./ui/skeleton";
+import {holdForReason} from "./ui/skeleton-hold";
+
 /** Upstream's cds SkeletonGroup title-bar widths, cycled down the rows. */
 const TITLE_WIDTHS = [224, 176, 256, 200, 160, 240, 192] as const;
 const ROWS = 13;
 /** Upstream's --cds-skel-i counts 0..21 and restarts (lockstep groups of 11 rows). */
 const WAVE_PERIOD = 22;
+const GROUP_CLASS = "flex min-h-0 grow basis-0 flex-col flex-wrap content-start overflow-hidden";
 
 function bar(index: number, width: number, height: number)
 {
@@ -23,36 +27,25 @@ function bar(index: number, width: number, height: number)
 
 /**
  * Upstream's settling SkeletonGroup (data-motion=wave): 13 full-width h-9 rows that grow to fill the
- * list and wrap any overflow into a hidden column, so the block never scrolls. The data-cds/data-hold
- * attributes and the display:contents wrapper copy upstream's markup; the inline bar size beats h-[1em].
+ * list and wrap any overflow into a hidden column, so the block never scrolls. The inline bar
+ * size beats h-[1em].
  */
 export function PaletteSkeleton()
 {
 	return (
-		<div
-			data-palette-skeleton=""
-			data-cds="SkeletonGroup"
-			data-motion="wave"
-			data-hold="none"
-			data-hold-reason="predicted-slow"
-			data-shown=""
-			aria-hidden="true"
-			className="flex min-h-0 grow basis-0 flex-col flex-wrap content-start overflow-hidden"
-		>
-			<div aria-hidden="true" className="contents">
-				{Array.from(
-					{
-						length: ROWS,
-					},
-					(_, row) => (
-						<div key={row} className="flex shrink-0 items-center gap-2 px-3 py-2 box-border h-9 w-full">
-							{bar(row * 2, 20, 20)}
-							{bar(row * 2 + 1, TITLE_WIDTHS[row % TITLE_WIDTHS.length] ?? 0, 14)}
-						</div>
-					),
-				)}
-			</div>
-		</div>
+		<SkeletonGroup data-palette-skeleton="" hold={holdForReason("network")} className={GROUP_CLASS}>
+			{Array.from(
+				{
+					length: ROWS,
+				},
+				(_, row) => (
+					<div key={row} className="flex shrink-0 items-center gap-2 px-3 py-2 box-border h-9 w-full">
+						{bar(row * 2, 20, 20)}
+						{bar(row * 2 + 1, TITLE_WIDTHS[row % TITLE_WIDTHS.length] ?? 0, 14)}
+					</div>
+				),
+			)}
+		</SkeletonGroup>
 	);
 }
 
@@ -116,29 +109,20 @@ function emptyViewChildren()
 export function PaletteEmptyViewSkeleton({handoff = false}: {handoff?: boolean})
 {
 	return (
-		<div
+		<SkeletonGroup
 			data-palette-skeleton=""
-			data-cds="SkeletonGroup"
-			data-motion="wave"
-			data-hold={handoff ? "none" : "delayed"}
-			data-hold-reason={handoff ? "handoff" : undefined}
-			data-shown={handoff ? "" : undefined}
-			role="status"
-			className="flex min-h-0 grow basis-0 flex-col flex-wrap content-start overflow-hidden"
-			onAnimationStart={(event) =>
-			{
-				if (event.animationName !== "placeholder-reveal" || event.target !== event.currentTarget) return;
-				event.currentTarget.setAttribute("data-shown", "");
-				const label = event.currentTarget.querySelector("[data-skeleton-label]");
-				if (label !== null && label.textContent === "") label.textContent = "Loading";
-			}}
+			hold={
+				handoff
+					?
+						{
+							none: "handoff",
+						}
+					: "delayed"
+			}
+			status
+			className={GROUP_CLASS}
 		>
-			<span className="sr-only" data-skeleton-label="">
-				{handoff ? "Loading" : ""}
-			</span>
-			<div aria-hidden="true" className="contents">
-				{emptyViewChildren()}
-			</div>
-		</div>
+			{emptyViewChildren()}
+		</SkeletonGroup>
 	);
 }

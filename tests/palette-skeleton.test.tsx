@@ -5,6 +5,7 @@ import type {ComponentProps} from "react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {PaletteEmptyViewSkeleton} from "../src/components/palette-skeleton";
 import {Skeleton, SkeletonGroup} from "../src/components/ui/skeleton";
+import {holdForReason} from "../src/components/ui/skeleton-hold";
 
 afterEach(() =>
 {
@@ -206,6 +207,23 @@ describe("PaletteEmptyViewSkeleton", () =>
 
 describe("SkeletonGroup", () =>
 {
+	it("shows a skeleton at once for upstream's predicted-slow reasons and delays it for any other", () =>
+	{
+		const reasons = ["network", "idb", "loading", "retried", "overlay"];
+		const slow =
+		{
+			none: "predicted-slow",
+		};
+
+		expect(reasons.map((reason) => [reason, holdForReason(reason)])).toStrictEqual([
+			["network", slow],
+			["idb", slow],
+			["loading", slow],
+			["retried", slow],
+			["overlay", "delayed"],
+		]);
+	});
+
 	function renderGroup(props: Omit<ComponentProps<typeof SkeletonGroup>, "children" | "onShown" | "onHidden">)
 	{
 		const calls: string[] = [];
@@ -300,14 +318,20 @@ describe("SkeletonGroup", () =>
 	{
 		const status = renderGroup(
 			{
-				hold: "none",
+				hold:
+				{
+					none: "overlay",
+				},
 				status: true,
 				label: "Loading files",
 			},
 		);
 		const decorative = renderGroup(
 			{
-				hold: "none",
+				hold:
+				{
+					none: "overlay",
+				},
 			},
 		);
 		const held = renderGroup(
