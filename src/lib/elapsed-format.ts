@@ -22,7 +22,7 @@ const ELAPSED_UNITS = [
 type ElapsedUnit = (typeof ELAPSED_UNITS)[number]["unit"];
 
 /** One narrow unit ("5m"), two digits wide when padded ("05m"). */
-export function formatUnit(value: number, unit: ElapsedUnit, pad = false): string
+function formatUnit(value: number, unit: ElapsedUnit, pad = false): string
 {
 	try
 	{
@@ -79,4 +79,26 @@ export function formatPaddedElapsed(totalSeconds: number): string
 			return formatUnit(value, unit, i > 0 && unit !== "day");
 		})
 		.join(" ");
+}
+
+/**
+ * Upstream's countdown (`zP`): at most two units, the second two digits wide ("4m 05s", "3h 05m").
+ * Seconds show only below five minutes, and from one hour up a zero second unit is dropped.
+ */
+export function loopCountdown(ms: number): string
+{
+	if (ms <= 0) return "now";
+	const seconds = Math.round(ms / 1000);
+	if (seconds < 60) return formatUnit(seconds, "second");
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 5) return `${formatUnit(minutes, "minute")} ${formatUnit(seconds % 60, "second", true)}`;
+	if (minutes < 60) return formatUnit(minutes, "minute");
+	const hours = Math.floor(minutes / 60);
+	if (hours < 24)
+	{
+		const hourText = formatUnit(hours, "hour");
+		return minutes % 60 === 0 ? hourText : `${hourText} ${formatUnit(minutes % 60, "minute", true)}`;
+	}
+	const dayText = formatUnit(Math.floor(hours / 24), "day");
+	return hours % 24 === 0 ? dayText : `${dayText} ${formatUnit(hours % 24, "hour", true)}`;
 }

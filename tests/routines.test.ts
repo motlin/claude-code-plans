@@ -8,13 +8,13 @@ import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import {indexJsonlFile} from "../src/lib/db/indexer";
 import {getRoutines} from "../src/lib/db/routine-index";
 import * as schema from "../src/lib/db/schema";
+import {loopCountdown} from "../src/lib/elapsed-format";
 import
 {
 	DEFAULT_ROUTINE_VIEW,
 	filterRoutines,
 	formatNextRun,
 	hiddenCompletedText,
-	loopCountdown,
 	loopNextRunAt,
 	nextCronRun,
 	RoutineCollector,

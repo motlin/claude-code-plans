@@ -47,6 +47,7 @@ import
 	type TaskFamilyGroups,
 	taskFamilyGroups,
 } from "../../lib/background-task-families";
+import {loopCountdown} from "../../lib/elapsed-format";
 import {requestSubagentFocus} from "../../lib/subagent-focus-requests";
 import {BackgroundTaskStopButton, STOPPING_LABEL} from "../background-task-stop-button";
 import {CommandTokens} from "../tool-renderers/bash-renderer";
@@ -353,11 +354,12 @@ function TranscriptCaret()
 	);
 }
 
-/** Upstream `gw`: Failed, Stopped, or a duration hidden in a narrow pane; a running task's clock ticks each second. */
-function useTaskStatus(task: BackgroundTask)
+/** Upstream `hF`: how long until a Monitor times out, gone in its last second. */
+function StopsIn({stopsAt, now}: {stopsAt: number; now: number})
 {
-	const now = useNow(task.status === "running");
-	return backgroundTaskStatus(task, now);
+	const remaining = stopsAt - now;
+	if (remaining < 1000) return null;
+	return <span className="tabular-nums">{`Stops in ${loopCountdown(remaining)}`}</span>;
 }
 
 /** A caret and its text in a row of a family's piece, showing and hiding the rows after it. */
@@ -572,7 +574,8 @@ function BackgroundTaskRow({
 	const {shown, folded} = foldChildren(family);
 	const openerClass = `${OPENER} ${nested ? NESTED_TEXT : "text-body"}`;
 	const labelInk = `${inRunning || task.status === "running" ? "text-body-medium" : "text-body"} text-primary`;
-	const taskStatus = useTaskStatus(task);
+	// A running task's clock ticks each second.
+	const now = useNow(task.status === "running");
 	const stoppable = task.status === "running" && stop !== null;
 	// Upstream: a stopping row's status reads "Stopping…" in place of its elapsed time.
 	const status: BackgroundTaskStatusText | null =
@@ -583,7 +586,7 @@ function BackgroundTaskRow({
 					tone: "plain",
 					hideNarrow: false,
 				}
-			: taskStatus;
+			: backgroundTaskStatus(task, now);
 	// Upstream renders a failed or stopped task's summary inline on touch, where there is no tooltip.
 	const inlineSummary = task.status === "failed" || task.status === "stopped" ? nonEmpty(task.summary) : undefined;
 	const label = (
@@ -593,6 +596,11 @@ function BackgroundTaskRow({
 				<OverflowTooltip className="min-w-0">{title}</OverflowTooltip>
 			</span>
 			{onOpenTranscript !== null && <TranscriptCaret />}
+		</span>
+	);
+	const stopsInColumn = task.status === "running" && task.stopsAt !== null && (
+		<span className={`${STATUS} @max-[296px]:hidden`}>
+			<StopsIn stopsAt={task.stopsAt} now={now} />
 		</span>
 	);
 	const statusColumn = status !== null && (
@@ -618,6 +626,7 @@ function BackgroundTaskRow({
 				{action === null ? (
 					<div data-background-task="" className={`${openerClass}${stoppable ? " pe-9.5" : ""}`}>
 						{label}
+						{stopsInColumn}
 						{statusColumn}
 					</div>
 				) : (
@@ -630,6 +639,7 @@ function BackgroundTaskRow({
 						className={`${openerClass}${stoppable ? " pe-9.5" : ""} ${OPENER_ACTION}`}
 					>
 						{label}
+						{stopsInColumn}
 						{statusColumn}
 					</button>
 				)}

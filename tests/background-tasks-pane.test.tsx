@@ -827,11 +827,13 @@ describe("BackgroundTasksList", () =>
 		);
 	});
 
-	it("ends each row with its status: a narrow-hidden duration, Stopped, or a danger Failed, described by the opener", () =>
+	it("ends each row with its status: a narrow-hidden duration, Stopped, or a danger Failed, after a running Monitor's Stops in", () =>
 	{
+		const now = Date.parse("2026-09-28T10:01:05.000Z");
+		const stopsAt = now + 18 * 60_000;
 		vi.useFakeTimers(
 			{
-				now: Date.parse("2026-09-28T10:01:05.000Z"),
+				now,
 			},
 		);
 		const groups: BackgroundTaskGroups =
@@ -848,6 +850,15 @@ describe("BackgroundTasksList", () =>
 					{
 						id: "bfab1untimed",
 						description: "Untimed",
+					},
+				),
+				task(
+					{
+						id: "bfab1watch",
+						kind: "monitor",
+						description: "Watch",
+						startedAt: "2026-09-28T10:00:00.000Z",
+						stopsAt,
 					},
 				),
 			],
@@ -874,60 +885,99 @@ describe("BackgroundTasksList", () =>
 						durationMs: 8000,
 					},
 				),
+				task(
+					{
+						id: "bfab1watched",
+						kind: "monitor",
+						description: "Watched",
+						status: "completed",
+						stopsAt,
+						durationMs: 8000,
+					},
+				),
 			],
 		};
 		render(<BackgroundTasksList groups={groups} />);
 		fireEvent.click(finishedToggle());
-		const statusOf = (id: string) =>
-		{
-			const row = document.querySelector(`[data-task-id="${id}"] [data-task-opener]`);
-			const status = row?.querySelector(":scope > span:nth-child(2)") ?? null;
-			return status === null
-				? null
-				:
-					{
-						text: status.textContent,
-						className: status.className,
-						inner: status.firstElementChild?.className,
-					};
-		};
+		/** What follows the title in a row's opener. */
+		const columnsOf = (id: string) =>
+			[...document.querySelectorAll(`[data-task-id="${id}"] [data-task-opener] > span:not(:first-child)`)].map(
+				(column) => (
+				{
+					text: column.textContent,
+					className: column.className,
+					inner: column.firstElementChild?.className,
+				}),
+			);
 		const STATUS = "shrink-0 text-end text-footnote text-muted-as-secondary tabular-nums";
+
+		const elapsed = (text: string) => (
+		{
+			text,
+			className: STATUS,
+			inner: "@max-[296px]:hidden",
+		});
+		const columns =
+		{
+			serve: columnsOf("bfab1serve"),
+			untimed: columnsOf("bfab1untimed"),
+			watch: columnsOf("bfab1watch"),
+			lint: columnsOf("bfab1lint"),
+			tail: columnsOf("bfab1tail"),
+			test: columnsOf("bfab1test"),
+			watched: columnsOf("bfab1watched"),
+		};
+		vi.setSystemTime(stopsAt - 1500);
+		act(() =>
+		{
+			vi.advanceTimersByTime(1000);
+		});
 
 		expect(
 			{
-				serve: statusOf("bfab1serve"),
-				untimed: statusOf("bfab1untimed"),
-				lint: statusOf("bfab1lint"),
-				tail: statusOf("bfab1tail"),
-				test: statusOf("bfab1test"),
+				columns,
+				watchAtDeadline: columnsOf("bfab1watch"),
 			},
 		).toStrictEqual(
 			{
-				serve:
+				columns:
 				{
-					text: "1m 05s",
-					className: STATUS,
-					inner: "@max-[296px]:hidden",
+					serve: [elapsed("1m 05s")],
+					untimed: [],
+					watch: [
+						{
+							text: "Stops in 18m",
+							className: `${STATUS} @max-[296px]:hidden`,
+							inner: "tabular-nums",
+						},
+						elapsed("1m 05s"),
+					],
+					lint: [
+						{
+							text: "Failed",
+							className: STATUS,
+							inner: "text-danger",
+						},
+					],
+					tail: [
+						{
+							text: "Stopped",
+							className: STATUS,
+							inner: "",
+						},
+					],
+					test: [elapsed("8s")],
+					watched: [elapsed("8s")],
 				},
-				untimed: null,
-				lint:
-				{
-					text: "Failed",
-					className: STATUS,
-					inner: "text-danger",
-				},
-				tail:
-				{
-					text: "Stopped",
-					className: STATUS,
-					inner: "",
-				},
-				test:
-				{
-					text: "8s",
-					className: STATUS,
-					inner: "@max-[296px]:hidden",
-				},
+				// Upstream keeps the empty column once less than a second is left.
+				watchAtDeadline: [
+					{
+						text: "",
+						className: `${STATUS} @max-[296px]:hidden`,
+						inner: undefined,
+					},
+					elapsed("19m 05s"),
+				],
 			},
 		);
 	});
