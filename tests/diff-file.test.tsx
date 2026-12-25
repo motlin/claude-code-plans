@@ -1760,7 +1760,10 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		);
 	}
 
-	function hoverTip(element: HTMLElement):
+	function hoverTip(
+		element: HTMLElement,
+		elapsed = 1000,
+	):
 	{
 		text: string | null;
 		side: string | null;
@@ -1777,7 +1780,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 						pointerType: "mouse",
 					},
 				);
-				vi.advanceTimersByTime(1000);
+				vi.advanceTimersByTime(elapsed);
 			});
 			const tip = screen.queryByRole("tooltip");
 			return tip === null
@@ -1792,6 +1795,13 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		{
 			vi.useRealTimers();
 		}
+	}
+
+	function headerName(view: ReturnType<typeof render>): HTMLElement
+	{
+		const name = view.container.querySelector("[data-diff-file-header] > button > span.flex.min-w-0.text-body");
+		if (!(name instanceof HTMLElement)) throw new Error("no header name");
+		return name;
 	}
 
 	function glyph(button: HTMLElement): string | undefined
@@ -1987,7 +1997,8 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 				row: row?.className,
 				label: [label?.className, label?.firstElementChild?.className, label?.textContent],
 				stats: [stats?.className, stats?.textContent],
-				title: view.container.querySelector("[data-diff-file-header] [title]")?.getAttribute("title"),
+				title: view.container.querySelector("[data-diff-file-header] [title]"),
+				tip: hoverTip(headerName(view)),
 			},
 		).toStrictEqual(
 			{
@@ -1998,25 +2009,42 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 					"Changed since you viewed it",
 				],
 				stats: ["order-first ms-auto flex shrink-0 items-center gap-[4px]", "+2−12 added, 1 removed"],
-				title: "src/greet.ts (changed since you viewed it)",
+				title: null,
+				tip:
+				{
+					text: "src/greet.ts (changed since you viewed it)",
+					side: "bottom",
+				},
 			},
 		);
 	});
 
-	it("keeps the plain stats span and no title when the file isn't stale", () =>
+	it("keeps the plain stats span and shows the path below the name after 150ms when the file isn't stale", () =>
 	{
 		const {view} = renderMarked("marked");
+		const name = headerName(view);
+		const early = hoverTip(name, 149);
+		fireEvent.pointerLeave(name);
+		const tip = hoverTip(name, 150);
 		expect(
 			{
 				row: view.container.querySelector("[data-diff-file-header] span.overflow-clip"),
 				stats: view.container.querySelector("[data-diff-file-header] > button > span.ms-auto")?.textContent,
 				title: view.container.querySelector("[data-diff-file-header] [title]"),
+				early,
+				tip,
 			},
 		).toStrictEqual(
 			{
 				row: null,
 				stats: "+2−12 added, 1 removed",
 				title: null,
+				early: null,
+				tip:
+				{
+					text: "src/greet.ts",
+					side: "bottom",
+				},
 			},
 		);
 	});

@@ -38,7 +38,7 @@ import {DisabledReason} from "../ui/disabled-reason";
 import {CDS_BUTTON_DISABLED, CDS_GHOST_PAINT_DISABLED, CDS_ICON_ONLY_DISABLED} from "../ui/cds-button-disabled";
 import {IndicatorSlot, Pulse} from "../ui/pulse";
 import type {DiffFileMark} from "../../lib/diff-file-marks";
-import {type DiffFileFacts, headerNotes} from "./diff-file-notes";
+import {type DiffFileFacts, headerNotes, headerTooltip} from "./diff-file-notes";
 import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuTrigger} from "../ui/menu";
 import {createMenuHandle, type MenuHandle} from "../ui/menu-handle";
 import {Tooltip} from "../ui/tooltip";
@@ -510,16 +510,26 @@ function DiffFileHeaderRow({
 					<Chevron className="size-3.5" />
 				</span>
 				<LazyFileTypeIcon fileName={name} size="xs" className="text-ink-muted" />
-				<span className={`flex min-w-0 text-body ${nameInk(facts.status)}`}>
-					<span
-						dir="ltr"
-						title={stale ? `${path} (changed since you viewed it)` : undefined}
-						className="flex min-w-0 items-baseline gap-1 overflow-hidden whitespace-nowrap"
-					>
-						<span className="max-w-full shrink-0 truncate">{name}</span>
-						{dir && <span className="min-w-0 truncate text-footnote text-ink-muted">{dir}</span>}
+				<Tooltip
+					content={headerTooltip(
+						{
+							path,
+							prevPath,
+							facts,
+							stale,
+						},
+					)}
+					delay={150}
+					multiline
+					side="bottom"
+				>
+					<span className={`flex min-w-0 text-body ${nameInk(facts.status)}`}>
+						<span dir="ltr" className="flex min-w-0 items-baseline gap-1 overflow-hidden whitespace-nowrap">
+							<span className="max-w-full shrink-0 truncate">{name}</span>
+							{dir && <span className="min-w-0 truncate text-footnote text-ink-muted">{dir}</span>}
+						</span>
 					</span>
-				</span>
+				</Tooltip>
 				{prevPath && (
 					<span className="flex min-w-0 shrink-[9999] items-baseline gap-1 overflow-hidden whitespace-nowrap text-body text-ink-muted">
 						<span className="min-w-0 truncate">Renamed from </span>
