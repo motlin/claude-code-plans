@@ -766,17 +766,20 @@ function LazyDiffFile({
 				file.path,
 				{
 					hideWhitespace: fetchContext.hideWhitespace === true,
+					contentKey: `${file.status}:${file.additions}:${file.deletions}:${file.oldPath ?? ""}`,
 				},
 			),
 			enabled: !collapsed && seen,
 		},
 	);
 	const patch = query.data?.file.patch;
+	// Upstream `od`: a changed file's previous patch is drawn while the new one loads, but nothing is decided or read from it.
+	const stale = query.isPlaceholderData;
 	const {onPatch} = whole;
 	useEffect(() =>
 	{
-		if (patch) onPatch(patch);
-	}, [patch, onPatch]);
+		if (patch && !stale) onPatch(patch);
+	}, [patch, stale, onPatch]);
 	const menuButton = diffFileMenuButtonShown(
 		{
 			path: file.path,
@@ -810,7 +813,16 @@ function LazyDiffFile({
 			<DiffFile
 				patch={patch}
 				facts={fileFacts(file, patch)}
-				{...wholeFileDiffProps(whole, patch)}
+				{...wholeFileDiffProps(
+					stale
+						?
+							{
+								...whole,
+								loadFileSides: undefined,
+							}
+						: whole,
+					patch,
+				)}
 				{...view}
 				collapsed={collapsed}
 				onCollapsedChange={onCollapsedChange}

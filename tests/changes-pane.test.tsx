@@ -3223,7 +3223,14 @@ index 1111111..2222222 100644
 			patch: null,
 		};
 		queryClient.setQueryData(
-			sessionDiffFileQueryOptions(SESSION, "branch", "src/a.ts").queryKey,
+			sessionDiffFileQueryOptions(
+				SESSION,
+				"branch",
+				"src/a.ts",
+				{
+					contentKey: "modified:2:2:",
+				},
+			).queryKey,
 			{
 				scope: "branch",
 				root: "/repo",
@@ -3312,7 +3319,14 @@ index 1111111..2222222 100644
 			</QueryClientProvider>,
 		);
 		intersectFile("src/a.ts", true);
-		const {queryKey} = sessionDiffFileQueryOptions(SESSION, "branch", "src/a.ts");
+		const {queryKey} = sessionDiffFileQueryOptions(
+			SESSION,
+			"branch",
+			"src/a.ts",
+			{
+				contentKey: "modified:2:2:",
+			},
+		);
 		await waitFor(() =>
 		{
 			expect(queryClient.getQueryState(queryKey)?.status).toBe(status);
@@ -3332,6 +3346,148 @@ index 1111111..2222222 100644
 				disabled: false,
 				loadingText: null,
 				errorText: null,
+			},
+		);
+	});
+
+	it("keeps a changed lazy file's previous patch drawn, but neither locks comments nor loads lines from it", async () =>
+	{
+		const changed: SessionDiffFile =
+		{
+			...A,
+			additions: 3,
+			patch: patchFor("src/a.ts").replace("2222222", "3333333"),
+		};
+		let respond: (response: Response) => void = () =>
+		{
+		};
+		const pending = new Promise<Response>((resolve) =>
+		{
+			respond = resolve;
+		});
+		const fetched: string[] = [];
+		vi.stubGlobal("fetch", async (input: string) =>
+		{
+			fetched.push(input);
+			return await pending;
+		});
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(
+			sessionDiffFileQueryOptions(
+				SESSION,
+				"branch",
+				"src/a.ts",
+				{
+					contentKey: "modified:2:2:",
+				},
+			).queryKey,
+			{
+				scope: "branch",
+				root: "/repo",
+				file: A,
+			},
+		);
+		const load = loader();
+		const pane = (scope: string, file: SessionDiffFile) => (
+			<QueryClientProvider client={queryClient}>
+				{element(
+					{
+						scope,
+						load,
+						fetchContext:
+						{
+							sessionId: SESSION,
+							scope,
+						},
+					},
+					[
+						{
+							...file,
+							patch: null,
+						},
+					],
+				)}
+			</QueryClientProvider>
+		);
+		const view = render(pane("branch", A));
+		intersectFile("src/a.ts", true);
+		await waitFor(() =>
+		{
+			expect(separatorCount("src/a.ts")).toBe(3);
+		});
+
+		view.rerender(pane("uncommitted", changed));
+		await waitFor(() =>
+		{
+			expect(fetched).toHaveLength(1);
+		});
+		act(() =>
+		{
+			saveDiffComment(
+				SESSION,
+				openDiffCommentDraft(
+					SESSION,
+					{
+						path: "src/a.ts",
+						side: "additions",
+						line: 30,
+					},
+				),
+				"Fake comment on line 30",
+			);
+		});
+		const menuWhilePlaceholder = await menuItem("src/a.ts");
+		await chooseMenuItem("src/a.ts", "Show whole file");
+		const whilePlaceholder =
+		{
+			menu: menuWhilePlaceholder,
+			separators: separatorCount("src/a.ts"),
+			calls: [...load.mock.calls],
+		};
+
+		respond(
+			Response.json(
+				{
+					scope: "uncommitted",
+					root: "/repo",
+					file: changed,
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(separatorCount("src/a.ts")).toBe(0);
+		});
+
+		expect(
+			{
+				whilePlaceholder,
+				fetched,
+				calls: load.mock.calls,
+				menu: await menuItem("src/a.ts"),
+			},
+		).toStrictEqual(
+			{
+				whilePlaceholder:
+				{
+					menu:
+					{
+						label: "Show whole file",
+						disabled: false,
+						reason: null,
+					},
+					// The stale patch has no loader, so its trailing "Show more lines" separator is gone.
+					separators: 2,
+					calls: [],
+				},
+				fetched: [`/api/sessions/${SESSION}/diff?scope=uncommitted&ws=0&file=src%2Fa.ts`],
+				calls: [["src/a.ts", changed.patch]],
+				menu:
+				{
+					label: "Show changes only",
+					disabled: true,
+					reason: "This file has a review finding, or a comment on an unmodified line. Dismiss the finding or delete the comment to show changes only.",
+				},
 			},
 		);
 	});

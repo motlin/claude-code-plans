@@ -9,6 +9,7 @@ import
 	resolveAbsoluteDiffPath,
 	SessionDiffFileLinesResponseSchema,
 	SessionDiffFileResponseSchema,
+	type SessionDiffFileResponse,
 	SessionDiffResponseSchema,
 	SessionDiffScopesResponseSchema,
 	sessionDiffFileLinesQueryOptions,
@@ -1064,6 +1065,14 @@ describe("session diff query options", () =>
 {
 	it("keys on session, scope, whitespace flag, and file", () =>
 	{
+		const fileOptions = sessionDiffFileQueryOptions(
+			SESSION_ID,
+			"branch",
+			"src/a.ts",
+			{
+				contentKey: "modified:3:1:",
+			},
+		);
 		expect([
 			sessionDiffQueryOptions(SESSION_ID, "turn:prompt-1").queryKey,
 			sessionDiffQueryOptions(
@@ -1073,14 +1082,82 @@ describe("session diff query options", () =>
 					hideWhitespace: true,
 				},
 			).queryKey,
-			sessionDiffFileQueryOptions(SESSION_ID, "branch", "src/a.ts").queryKey,
+			fileOptions.queryKey,
 			sessionDiffScopesQueryOptions(SESSION_ID).queryKey,
 		]).toStrictEqual([
 			["sessions", SESSION_ID, "diff", "turn:prompt-1", false],
 			["sessions", SESSION_ID, "diff", "branch", true],
-			["sessions", SESSION_ID, "diff", "branch", false, "file", "src/a.ts"],
+			["sessions", SESSION_ID, "diff", "branch", false, "file", "src/a.ts", "modified:3:1:"],
 			["sessions", SESSION_ID, "diff", "scopes"],
 		]);
+
+		const response = (patch: string | null): SessionDiffFileResponse => (
+		{
+			scope: "branch",
+			root: "/repo",
+			file:
+			{
+				path: "src/a.ts",
+				status: "modified",
+				additions: 3,
+				deletions: 1,
+				binary: false,
+				patchLineCount: 4,
+				patch,
+			},
+		});
+		const {staleTime, placeholderData} = fileOptions;
+		if (typeof staleTime !== "function" || typeof placeholderData !== "function")
+		{
+			throw new Error("expected staleTime and placeholderData functions");
+		}
+		const staleTimeOf = (patch: string | null) =>
+			staleTime(
+				{
+					state:
+					{
+						data: response(patch),
+					},
+				} as Parameters<typeof staleTime>[0],
+			);
+		const previous = response("fake patch");
+		const placeholderFrom = (sessionId: string, path: string) =>
+			placeholderData(
+				previous,
+				{
+					queryKey: sessionDiffFileQueryOptions(
+						sessionId,
+						"uncommitted",
+						path,
+						{
+							contentKey: "modified:2:1:",
+						},
+					).queryKey,
+				} as unknown as Parameters<typeof placeholderData>[1],
+			);
+		expect(
+			{
+				staleTimes: [staleTimeOf("fake patch"), staleTimeOf(null)],
+				placeholders:
+				{
+					sameFile: placeholderFrom(SESSION_ID, "src/a.ts"),
+					otherPath: placeholderFrom(SESSION_ID, "src/b.ts"),
+					otherSession: placeholderFrom("other-session", "src/a.ts"),
+					noPrevious: placeholderData(undefined, undefined),
+				},
+			},
+		).toStrictEqual(
+			{
+				staleTimes: [30_000, 0],
+				placeholders:
+				{
+					sameFile: previous,
+					otherPath: undefined,
+					otherSession: undefined,
+					noPrevious: undefined,
+				},
+			},
+		);
 	});
 
 	it("keys a file's lines on session, scope, path and patch content, kept 5 minutes (upstream td)", () =>

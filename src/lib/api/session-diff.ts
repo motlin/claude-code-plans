@@ -69,6 +69,8 @@ export const SessionDiffFileResponseSchema = z
 	)
 	.strict();
 
+export type SessionDiffFileResponse = z.infer<typeof SessionDiffFileResponseSchema>;
+
 /** Both sides of one diff file (`&lines=1`); a side is null when it couldn't be read. */
 export const SessionDiffFileLinesResponseSchema = z
 	.object(
@@ -144,8 +146,8 @@ const sessionDiffQueryKeys =
 {
 	diff: (sessionId: string, scope: string, hideWhitespace: boolean) =>
 		["sessions", sessionId, "diff", scope, hideWhitespace] as const,
-	file: (sessionId: string, scope: string, hideWhitespace: boolean, path: string) =>
-		["sessions", sessionId, "diff", scope, hideWhitespace, "file", path] as const,
+	file: (sessionId: string, scope: string, hideWhitespace: boolean, path: string, contentKey: string) =>
+		["sessions", sessionId, "diff", scope, hideWhitespace, "file", path, contentKey] as const,
 	lines: (sessionId: string, scope: string, path: string, contentKey: string) =>
 		["sessions", sessionId, "diff", scope, "lines", path, contentKey] as const,
 	scopes: (sessionId: string) => ["sessions", sessionId, "diff", "scopes"] as const,
@@ -175,23 +177,39 @@ export const sessionDiffQueryOptions = (sessionId: string, scope: string, flags:
 	);
 };
 
-/** One file's full patch, for files whose patch was omitted from the list response. */
+/** Upstream `ld`: how long a fetched patch is reused before a remount fetches it again. */
+const FILE_PATCH_STALE_TIME = 30_000;
+
+export interface SessionDiffFileFlags extends SessionDiffQueryFlags
+{
+	/** Upstream `Ca`'s `contentHash`: identifies the file's change, so an unchanged file reuses its fetched patch. */
+	contentKey: string;
+}
+
+/**
+ * One file's full patch, for files whose patch was omitted from the list response. While a changed file's patch
+ * loads, its previous patch stands in as placeholder data (upstream `cd`).
+ */
 export const sessionDiffFileQueryOptions = (
 	sessionId: string,
 	scope: string,
 	path: string,
-	flags: SessionDiffQueryFlags = {},
+	{hideWhitespace = false, contentKey}: SessionDiffFileFlags,
 ) =>
-{
-	const hideWhitespace = flags.hideWhitespace === true;
-	return queryOptions(
+	queryOptions(
 		{
-			queryKey: sessionDiffQueryKeys.file(sessionId, scope, hideWhitespace, path),
+			queryKey: sessionDiffQueryKeys.file(sessionId, scope, hideWhitespace, path, contentKey),
 			queryFn: async () =>
 				apiFetch(diffUrl(sessionId, scope, hideWhitespace, path), SessionDiffFileResponseSchema),
+			staleTime: (query) => (query.state.data?.file.patch === null ? 0 : FILE_PATCH_STALE_TIME),
+			placeholderData: (previous, previousQuery) =>
+			{
+				if (previousQuery === undefined) return undefined;
+				const [, previousSessionId, , , , , previousPath] = previousQuery.queryKey;
+				return previousSessionId === sessionId && previousPath === path ? previous : undefined;
+			},
 		},
 	);
-};
 
 /** Upstream `td`'s line cache lifetime: five minutes after the last diff that used it. */
 const FILE_LINES_GC_TIME = 300_000;
