@@ -335,8 +335,10 @@ describe("transcript row crash boundary", () =>
 		];
 		const intactRows = show(records).container.querySelectorAll("[data-testid=transcript-row]").length;
 		cleanup();
+		const transcript = chat(records);
+		// Only the row may crash: naming the session reads the same prompt while the records are processed.
 		crash.prompt = "Explode this prompt";
-		show(records);
+		root = render(transcript).container;
 		const rows = root.querySelectorAll("[data-testid=transcript-row]");
 		const crashed = root.querySelector("[data-transcript-row-crashed]");
 		const article = crashed?.closest("[data-testid=transcript-row]");

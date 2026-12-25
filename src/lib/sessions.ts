@@ -247,8 +247,6 @@ import
 	parseBashInput,
 	parseBashOutput,
 	parseCommandBlock,
-	extractSessionTitle,
-	isInformativePrompt,
 	isRequestInterrupted,
 	summarizeToolCalls,
 	summarizeToolCallsStructured,
@@ -257,6 +255,7 @@ import
 	stripResultTags,
 	truncateResult,
 } from "./session-utils";
+import {extractSessionTitle, isInformativePrompt} from "./prompt-title";
 
 export {parseCommandBlock, extractSessionTitle, summarizeToolCalls, summarizeToolCallsStructured, formatToolName};
 

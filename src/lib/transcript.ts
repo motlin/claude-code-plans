@@ -39,10 +39,10 @@ import {isInterruptedToolResult, isNeverRanToolResult, type ToolResultInterrupti
 import {deniedReply} from "./tool-rejection";
 import {capDetails, parseHookMessage} from "./hook-prompt-block";
 import {JsonlRecordSchema} from "./runtime-schemas";
+import {extractSessionTitle} from "./prompt-title";
 import
 {
 	parseCommandBlock,
-	extractSessionTitle,
 	extractToolResultContent,
 	extractToolResultImages,
 	stripCommandTags,

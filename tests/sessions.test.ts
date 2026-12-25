@@ -18,7 +18,7 @@ import
 } from "../src/lib/sessions";
 import {secondaryAiTitle} from "../src/lib/ai-title";
 import {resetBridgePushedTitles, setBridgePushedTitle} from "../src/lib/bridge-pushed-title-store";
-import {isInformativePrompt} from "../src/lib/session-utils";
+import {isInformativePrompt} from "../src/lib/prompt-title";
 
 const testDir = join(tmpdir(), "claude-sessions-test-" + process.pid);
 
@@ -104,6 +104,39 @@ describe("extractSessionTitle", () =>
 				'\n\n<pasted_content id="5216">\nYes go ahead and commit the .gitignore change. Yes go ahead and rebase.\n</pasted_content id="5216">\n',
 			),
 		).toBe("Yes go ahead and commit the .gitignore change. Yes go ahead and rebase.");
+	});
+
+	it.each([
+		[
+			"the words after its files",
+			'@"src/lib/deep/alice.ts" @"docs/" @"README"\nHere are some files to look at',
+			"Here are some files to look at",
+		],
+		[
+			"its file names when it has no words",
+			'@"src/lib/deep/alice.ts" @"docs/" @"README"',
+			"alice.ts, docs, README",
+		],
+		[
+			"its words with an unquoted mention",
+			'@"docs/" Compare @src/alice.ts with it',
+			"Compare @src/alice.ts with it",
+		],
+		[
+			"the words around its attach and reply markers",
+			"<!-- reply -->\n> quoted reply\n\n<!-- attach: Terminal -->\n> example output\n\nExplain this output",
+			"Explain this output",
+		],
+		["an attached snippet's label", "<!-- attach: Terminal -->\n> example output\n", "Terminal"],
+		["the quote it replies to", "<!-- reply -->\n> quoted reply\n", "quoted reply"],
+		[
+			"its diff comment's body",
+			"In `src/alice.ts` at line 5:\n```ts\nconst example = 1;\n```\nRename this",
+			"Rename this",
+		],
+	])("titles a sent prompt by %s", (_source, prompt, title) =>
+	{
+		expect(extractSessionTitle(prompt)).toBe(title);
 	});
 
 	it("strips XML command tags", () =>
@@ -290,7 +323,7 @@ describe("extractSessionTitle", () =>
 
 describe("isInformativePrompt", () =>
 {
-	it.each(["yes", "Yes.", "x", "resume", "I", "ok, go ahead", "sure, do it", "keep going"])(
+	it.each(["yes", "Yes.", "x", "resume", "I", "ok, go ahead", "sure, do it", "keep going", '@"docs/" yes'])(
 		"rejects the bare continuation %j",
 		(text) =>
 		{

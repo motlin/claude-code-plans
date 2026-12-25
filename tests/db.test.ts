@@ -7,6 +7,7 @@ import {resetBridgePushedTitles, setBridgePushedTitle} from "../src/lib/bridge-p
 import
 {
 	BRIDGED_TITLE_REINDEX_KEY,
+	SENT_PROMPT_TITLE_REINDEX_KEY,
 	SKILL_LAUNCH_TITLE_REINDEX_KEY,
 	fullScan,
 	indexFile,
@@ -2003,7 +2004,7 @@ describe("indexer", () =>
 		]);
 	});
 
-	it("re-indexes once a skill-launched session whose stored title is the skill's base-directory line", async () =>
+	it("re-indexes once the sessions whose stored title is a skill's base-directory line or a sent prompt's markup", async () =>
 	{
 		const project = "-Users-alice-projects-skills";
 		const projectDir = join(testDir, project);
@@ -2044,6 +2045,19 @@ describe("indexer", () =>
 			),
 		);
 		writeFileSync(
+			join(projectDir, "session-files.jsonl"),
+			jsonl(
+				{
+					type: "user",
+					message:
+					{
+						role: "user",
+						content: '@"src/alice.ts" @"docs/"\nCompare these files',
+					},
+				},
+			),
+		);
+		writeFileSync(
 			join(projectDir, "session-plain.jsonl"),
 			jsonl(
 				{
@@ -2060,6 +2074,15 @@ describe("indexer", () =>
 
 		const staleTitles = () =>
 		{
+			db.index
+				.update(schema.sessions)
+				.set(
+					{
+						title: '@"src/alice.ts" @"docs/" Compare these files',
+					},
+				)
+				.where(eq(schema.sessions.id, "session-files"))
+				.run();
 			db.index
 				.update(schema.sessions)
 				.set(
@@ -2092,9 +2115,14 @@ describe("indexer", () =>
 				.all();
 		staleTitles();
 		db.index.delete(schema.metadata).where(eq(schema.metadata.key, SKILL_LAUNCH_TITLE_REINDEX_KEY)).run();
+		db.index.delete(schema.metadata).where(eq(schema.metadata.key, SENT_PROMPT_TITLE_REINDEX_KEY)).run();
 
 		await fullScan(db.index, db.summaries, testDir);
 		expect(titles()).toStrictEqual([
+			{
+				id: "session-files",
+				title: "Compare these files",
+			},
 			{
 				id: "session-plain",
 				title: "Stale plain",
@@ -2108,6 +2136,10 @@ describe("indexer", () =>
 		staleTitles();
 		await fullScan(db.index, db.summaries, testDir);
 		expect(titles()).toStrictEqual([
+			{
+				id: "session-files",
+				title: '@"src/alice.ts" @"docs/" Compare these files',
+			},
 			{
 				id: "session-plain",
 				title: "Stale plain",

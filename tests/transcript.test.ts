@@ -10,8 +10,8 @@ import
 	truncateResult,
 	stripCommandTags,
 	stripHarnessTags,
-	extractSessionTitle,
 } from "../src/lib/session-utils";
+import {extractSessionTitle} from "../src/lib/prompt-title";
 
 // ---------------------------------------------------------------------------
 // Helper: build a minimal JSONL record

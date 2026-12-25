@@ -3,7 +3,7 @@ import {createReadStream, existsSync, readdirSync, realpathSync, type Stats} fro
 import {join, basename, extname, isAbsolute, relative, resolve, sep} from "node:path";
 import {canonicalPath} from "../canonical-path";
 import {createLineReader} from "../line-reader";
-import {eq, ne, notInArray, sql} from "drizzle-orm";
+import {eq, ne, notInArray, type SQL, sql} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import
 {
@@ -2631,57 +2631,25 @@ function pruneDeletedSessions(
 export const BRIDGED_TITLE_REINDEX_KEY = "bridged_title_reindex";
 const BRIDGED_TITLE_REINDEX_VERSION = "1";
 
-/** Forget the indexed mtimes of bridged transcripts once, so the scan re-indexes them and recomputes their titles. */
-function invalidateBridgedTitlesOnce(db: IndexDb): void
-{
-	db.transaction(() =>
-	{
-		const marker = db
-			.select(
-				{
-					value: schema.metadata.value,
-				},
-			)
-			.from(schema.metadata)
-			.where(eq(schema.metadata.key, BRIDGED_TITLE_REINDEX_KEY))
-			.get();
-		if (marker?.value === BRIDGED_TITLE_REINDEX_VERSION) return;
-		db.delete(schema.indexedFiles)
-			.where(
-				sql`${schema.indexedFiles.path} IN (
-					SELECT ${schema.sessions.filePath} FROM ${schema.sessions} WHERE ${sessionRemoteControlColumn}
-				)`,
-			)
-			.run();
-		db.insert(schema.metadata)
-			.values(
-				{
-					key: BRIDGED_TITLE_REINDEX_KEY,
-					value: BRIDGED_TITLE_REINDEX_VERSION,
-				},
-			)
-			.onConflictDoUpdate(
-				{
-					target: schema.metadata.key,
-					set:
-					{
-						value: BRIDGED_TITLE_REINDEX_VERSION,
-					},
-				},
-			)
-			.run();
-	});
-}
-
 /**
  * Stamped once sessions titled by a skill launch body ("Base directory for this skill: ...") are re-indexed under the
- * rule that titles them by their arguments or slash command instead (session-utils.ts skillLaunchTitle).
+ * rule that titles them by their arguments or slash command instead (prompt-title.ts skillLaunchTitle).
  */
 export const SKILL_LAUNCH_TITLE_REINDEX_KEY = "skill_launch_title_reindex";
 const SKILL_LAUNCH_TITLE_REINDEX_VERSION = "1";
 
-/** Forget the indexed mtimes of skill-launched transcripts once, so the scan re-indexes them and recomputes their titles. */
-function invalidateSkillLaunchTitlesOnce(db: IndexDb): void
+/**
+ * Stamped once sessions titled by a sent prompt's raw markup (`@"path"` tokens, attach and reply markers, diff
+ * comments) are re-indexed under the rule that titles them by its words instead (prompt-title.ts typedPromptTitle).
+ */
+export const SENT_PROMPT_TITLE_REINDEX_KEY = "sent_prompt_title_reindex";
+const SENT_PROMPT_TITLE_REINDEX_VERSION = "1";
+
+/**
+ * Forget the indexed mtimes of the transcripts whose sessions match once per marker version, so the scan re-indexes
+ * them and recomputes their titles.
+ */
+function invalidateTitlesOnce(db: IndexDb, key: string, version: string, matchingSessions: SQL): void
 {
 	db.transaction(() =>
 	{
@@ -2692,22 +2660,21 @@ function invalidateSkillLaunchTitlesOnce(db: IndexDb): void
 				},
 			)
 			.from(schema.metadata)
-			.where(eq(schema.metadata.key, SKILL_LAUNCH_TITLE_REINDEX_KEY))
+			.where(eq(schema.metadata.key, key))
 			.get();
-		if (marker?.value === SKILL_LAUNCH_TITLE_REINDEX_VERSION) return;
+		if (marker?.value === version) return;
 		db.delete(schema.indexedFiles)
 			.where(
 				sql`${schema.indexedFiles.path} IN (
-					SELECT ${schema.sessions.filePath} FROM ${schema.sessions}
-					WHERE ${schema.sessions.title} LIKE 'Base directory for this skill:%'
+					SELECT ${schema.sessions.filePath} FROM ${schema.sessions} WHERE ${matchingSessions}
 				)`,
 			)
 			.run();
 		db.insert(schema.metadata)
 			.values(
 				{
-					key: SKILL_LAUNCH_TITLE_REINDEX_KEY,
-					value: SKILL_LAUNCH_TITLE_REINDEX_VERSION,
+					key,
+					value: version,
 				},
 			)
 			.onConflictDoUpdate(
@@ -2715,7 +2682,7 @@ function invalidateSkillLaunchTitlesOnce(db: IndexDb): void
 					target: schema.metadata.key,
 					set:
 					{
-						value: SKILL_LAUNCH_TITLE_REINDEX_VERSION,
+						value: version,
 					},
 				},
 			)
@@ -2883,11 +2850,33 @@ export async function fullScan(
 		});
 		await step("bridged titles", () =>
 		{
-			invalidateBridgedTitlesOnce(indexDb);
+			invalidateTitlesOnce(
+				indexDb,
+				BRIDGED_TITLE_REINDEX_KEY,
+				BRIDGED_TITLE_REINDEX_VERSION,
+				sessionRemoteControlColumn,
+			);
 		});
 		await step("skill launch titles", () =>
 		{
-			invalidateSkillLaunchTitlesOnce(indexDb);
+			invalidateTitlesOnce(
+				indexDb,
+				SKILL_LAUNCH_TITLE_REINDEX_KEY,
+				SKILL_LAUNCH_TITLE_REINDEX_VERSION,
+				sql`${schema.sessions.title} LIKE 'Base directory for this skill:%'`,
+			);
+		});
+		await step("sent prompt titles", () =>
+		{
+			invalidateTitlesOnce(
+				indexDb,
+				SENT_PROMPT_TITLE_REINDEX_KEY,
+				SENT_PROMPT_TITLE_REINDEX_VERSION,
+				sql`${schema.sessions.title} LIKE '@"%'
+					OR ${schema.sessions.title} LIKE '%<!-- attach%'
+					OR ${schema.sessions.title} LIKE '%<!-- reply%'
+					OR ${schema.sessions.title} LIKE '%In \`%\` at line%'`,
+			);
 		});
 
 		let projectDirs: string[];
