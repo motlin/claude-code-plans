@@ -4257,6 +4257,11 @@ describe("JsonlRecordSchema observed 2026-10-21 transcript fields", () =>
 							command: "ls",
 						},
 					},
+					{
+						kind: "user",
+						text: "Do the task.",
+						brief: "other",
+					},
 				],
 				earlierMessagesSawNoMemory: true,
 			},

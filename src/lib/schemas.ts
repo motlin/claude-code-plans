@@ -952,6 +952,8 @@ export const UserRecordSchema = z
 								input: z.record(z.string(), JsonValueSchema).optional(),
 								answers: z.string().optional(),
 								isCut: z.boolean().optional(),
+								// The message's own `brief`, carried over from its record.
+								brief: z.string().optional(),
 							},
 						)
 						.strict(),
