@@ -30,9 +30,11 @@ export interface SessionUndoEntry
 	restore: () => void | Promise<void>;
 	/** Replaces the kind's title while this is the only entry. */
 	label?: string;
+	/** The session whose page alone offers this entry; without one, every page does. */
+	place?: string;
 }
 
-/** Upstream's `notice`. */
+/** Upstream's `notice`: the entries this page offers. */
 export interface SessionUndoNotice
 {
 	kind: SessionUndoKind;
@@ -47,7 +49,14 @@ let entries: SessionUndoEntry[] = [];
 /** Closed side chats waiting for another kind's offer to end. */
 let setAside: SessionUndoEntry[] = [];
 let returnTimer: ReturnType<typeof setTimeout> | undefined;
+/** The sessions on screen, whose entries are offered. */
+const showing = new Set<string>();
 let notice: SessionUndoNotice | null = null;
+
+function isOffered({place}: SessionUndoEntry): boolean
+{
+	return place === undefined || showing.has(place);
+}
 
 function update(): void
 {
@@ -61,15 +70,21 @@ function update(): void
 			update();
 		}, RETURN_DELAY_MS);
 	}
-	const first = entries[0];
+	publish();
+}
+
+function publish(): void
+{
+	const offered = entries.filter(isOffered);
+	const first = offered[0];
 	notice =
 		first === undefined
 			? null
 			:
 				{
 					kind: first.kind,
-					count: new Set(entries.flatMap((entry) => entry.sessionIds)).size,
-					...(entries.length > 1 || first.label === undefined
+					count: new Set(offered.flatMap((entry) => entry.sessionIds)).size,
+					...(offered.length > 1 || first.label === undefined
 						? {}
 						:
 							{
@@ -93,13 +108,39 @@ export function offerSessionUndo(entry: SessionUndoEntry): void
 	update();
 }
 
-/** Upstream `undo()`: clears the stack, then restores each entry newest first; a throw is logged and skipped. */
+/** Offers the place's entries until the returned function takes it back. */
+export function showUndoPlace(place: string): () => void
+{
+	// Any other entry's toast stays as it is: a new notice would restart its time limit.
+	const publishPlace = () =>
+	{
+		if (entries.some((entry) => entry.place === place)) publish();
+	};
+	showing.add(place);
+	publishPlace();
+	return () =>
+	{
+		showing.delete(place);
+		publishPlace();
+	};
+}
+
+/** Takes the offered entries off the stack; those of a place out of sight stay. */
+function takeOffered(): SessionUndoEntry[]
+{
+	const offered = entries.filter(isOffered);
+	if (offered.length > 0)
+	{
+		entries = entries.filter((entry) => !isOffered(entry));
+		update();
+	}
+	return offered;
+}
+
+/** Upstream `undo()`: takes the offered entries, then restores each newest first; a throw is logged and skipped. */
 export async function undoSessions(): Promise<void>
 {
-	const stack = entries;
-	if (stack.length === 0) return;
-	entries = [];
-	update();
+	const stack = takeOffered();
 	for (const entry of stack.toReversed())
 	{
 		try
@@ -115,9 +156,7 @@ export async function undoSessions(): Promise<void>
 
 export function dismissSessionUndo(): void
 {
-	if (entries.length === 0) return;
-	entries = [];
-	update();
+	takeOffered();
 }
 
 export function sessionUndoNotice(): SessionUndoNotice | null
@@ -151,5 +190,6 @@ export function resetSessionUndo(): void
 	clearTimeout(returnTimer);
 	entries = [];
 	setAside = [];
+	showing.clear();
 	notice = null;
 }

@@ -237,7 +237,7 @@ function entryPrompt({question, excerpts = []}: SideChatEntry): string
  * Upstream's side chat is ephemeral: closing it stops any pending answer and
  * discards the thread, waiting excerpts, draft and name, so the next open starts afresh.
  * Only the mode survives. Dock/undock/popout go through `setSideChatMode`.
- * Undo is offered unless all it could bring back is a waiting excerpt.
+ * Undo is offered, on this session's page, unless all it could bring back is a waiting excerpt.
  */
 export function closeSideChat(sessionId: string): void
 {
@@ -248,6 +248,7 @@ export function closeSideChat(sessionId: string): void
 			{
 				kind: "close_side_chat",
 				sessionIds: [`side-chat-close:${nextCloseId++}`],
+				place: sessionId,
 				restore: () =>
 				{
 					restoreSideChat(sessionId, closed);

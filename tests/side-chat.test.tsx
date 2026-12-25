@@ -31,7 +31,7 @@ import
 	setSideChatDraft,
 	setSideChatMode,
 } from "../src/lib/side-chat-store";
-import {sessionUndoNotice, undoSessions} from "../src/lib/session-undo";
+import {sessionUndoNotice, showUndoPlace, undoSessions} from "../src/lib/session-undo";
 import {getContextChips, registerComposer, removeContextChip} from "../src/lib/context-attach";
 import {openTooltip} from "./helpers/tooltip-hover";
 import {installWidthObservers} from "./helpers/width-observer";
@@ -1316,6 +1316,93 @@ describe("SideChat", () =>
 			],
 		]);
 	});
+
+	it("offers Undo for a closed side chat only on its own session's page, like upstream", async () =>
+	{
+		const otherId = "session-side-chat-101";
+		const page = (sessionId: string | null) => (
+			<ToastProvider>
+				{sessionId !== null && <SideChat key={sessionId} sessionId={sessionId} messageCount={12} />}
+			</ToastProvider>
+		);
+		const state = () => (
+		{
+			toasts: screen.queryAllByText(/^Closed \d+ side chat/).map((title) => title.textContent),
+			drafts: [getSideChat(SESSION_ID).draft, getSideChat(otherId).draft],
+		});
+		const closeWithDraft = (sessionId: string, draft: string) =>
+		{
+			act(() =>
+			{
+				openSideChat(sessionId);
+				setSideChatDraft(sessionId, draft);
+			});
+			fireEvent.click(screen.getByLabelText("Close side chat"));
+		};
+		const undo = async () =>
+		{
+			await act(async () => undoSessions());
+		};
+		const {rerender} = render(page(SESSION_ID));
+
+		closeWithDraft(SESSION_ID, "first draft");
+		const closed = state();
+		rerender(page(null));
+		await undo();
+		const away = state();
+		rerender(page(otherId));
+		closeWithDraft(otherId, "second draft");
+		const other = state();
+		await undo();
+		const otherUndone = state();
+		rerender(page(SESSION_ID));
+		const back = state();
+		await undo();
+
+		expect(
+			{
+				closed,
+				away,
+				other,
+				otherUndone,
+				back,
+				undone: state(),
+			},
+		).toStrictEqual(
+			{
+				closed:
+				{
+					toasts: ["Closed 1 side chat"],
+					drafts: ["", ""],
+				},
+				away:
+				{
+					toasts: [],
+					drafts: ["", ""],
+				},
+				other:
+				{
+					toasts: ["Closed 1 side chat"],
+					drafts: ["", ""],
+				},
+				otherUndone:
+				{
+					toasts: [],
+					drafts: ["", "second draft"],
+				},
+				back:
+				{
+					toasts: ["Closed 1 side chat"],
+					drafts: ["", "second draft"],
+				},
+				undone:
+				{
+					toasts: [],
+					drafts: ["first draft", "second draft"],
+				},
+			},
+		);
+	});
 });
 
 describe("openSideChatWithContext", () =>
@@ -1666,6 +1753,9 @@ describe("openSideChatWithContext", () =>
 
 describe("closeSideChat", () =>
 {
+	// Most of these tests render no side chat, which is what shows its session's offers.
+	beforeEach(() => showUndoPlace(SESSION_ID));
+
 	it("discards the thread and pending excerpts but keeps the mode, and Undo brings them back, like upstream", async () =>
 	{
 		vi.stubGlobal(

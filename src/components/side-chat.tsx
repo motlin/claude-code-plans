@@ -1,6 +1,7 @@
 import {useContext, useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 
+import {showUndoPlace} from "../lib/session-undo";
 import {closeSideChat, setSideChatCovered, setSideChatMode, useSideChat} from "../lib/side-chat-store";
 import {deferredComponent} from "./deferred-component";
 import {PortalDocumentContext} from "./portal-document-context";
@@ -35,6 +36,7 @@ export function SideChat({sessionId, messageCount}: {sessionId: string; messageC
 	const floatingOpen = open && floating;
 	const popoutRoot = usePopoutWindow(sessionId, open && mode === "popout", canDock);
 	useDockedSideChat(sessionId, messageCount, open && mode === "docked");
+	useEffect(() => showUndoPlace(sessionId), [sessionId]);
 
 	return (
 		<>

@@ -7,6 +7,7 @@ import
 	type SessionUndoEntry,
 	sessionUndoNotice,
 	sessionUndoTitle,
+	showUndoPlace,
 	undoSessions,
 } from "../src/lib/session-undo";
 
@@ -163,6 +164,75 @@ it("sets closed side chats aside for another kind and offers them again 500ms af
 			joined: "Closed 2 side chats",
 			after: null,
 			restored: ["side-chat-close:101", "side-chat-close:100"],
+		},
+	);
+});
+
+it("counts, undoes and dismisses only the entries whose place is showing", async () =>
+{
+	const restored: string[] = [];
+	const offer = (id: string, place?: string) =>
+	{
+		offerSessionUndo(
+			{
+				kind: "close_side_chat",
+				sessionIds: [id],
+				restore: () =>
+				{
+					restored.push(id);
+				},
+				...(place === undefined
+					? {}
+					:
+						{
+							place,
+						}),
+			},
+		);
+	};
+	const count = () => sessionUndoNotice()?.count ?? 0;
+
+	offer("a", "page-100");
+	const hidden = count();
+	const hideFirst = showUndoPlace("page-100");
+	const shown = count();
+	const notice = sessionUndoNotice();
+	showUndoPlace("page-102")();
+	const keptNotice = sessionUndoNotice() === notice;
+	hideFirst();
+	const hideSecond = showUndoPlace("page-101");
+	offer("b", "page-101");
+	offer("c");
+	const second = count();
+	dismissSessionUndo();
+	const dismissed = count();
+	await undoSessions();
+	hideSecond();
+	showUndoPlace("page-100");
+	const back = count();
+	await undoSessions();
+
+	expect(
+		{
+			hidden,
+			shown,
+			keptNotice,
+			second,
+			dismissed,
+			back,
+			after: count(),
+			restored,
+		},
+	).toStrictEqual(
+		{
+			hidden: 0,
+			shown: 1,
+			keptNotice: true,
+			second: 2,
+			dismissed: 0,
+			back: 1,
+			after: 0,
+			restored: ["a"],
 		},
 	);
 });
