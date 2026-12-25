@@ -2459,9 +2459,18 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("tears a tab out into a tile with its own strip, keeps it through a hide, and joins it back when dropped on the strip", async () =>
+	it("tears a tab out into a tile with its own strip, keeps it through a hide, and joins it back when dropped on the strip, and keeps the pane left in a strip when a close renames its tile", async () =>
 	{
-		registerKinds("links", "terminal", "files");
+		registerKinds("links", "terminal");
+		unregisters.push(
+			registerPane(
+				"files",
+				{
+					title: "files",
+					render: () => <input aria-label="Draft" />,
+				},
+			),
+		);
 		showPanel(["links", "terminal", "files"], "terminal");
 		await settle();
 		Object.assign(
@@ -2648,8 +2657,42 @@ describe("SessionPaneControls", () =>
 		await settle();
 		await clickRow("Files");
 		const added = groups();
-		await clickClose("links");
-		const promoted = groups();
+		// Closing the tab the group's tile is named after, then the main strip's last tab, renames the tile twice.
+		const draft = screen.getByLabelText<HTMLInputElement>("Draft");
+		draft.value = "unsaved";
+		const draftNow = () =>
+		{
+			const input = screen.getByLabelText<HTMLInputElement>("Draft");
+			return {
+				same: input === draft,
+				value: input.value,
+				tile: input.closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
+				host: input.closest("[data-tile-host]")?.getAttribute("data-tile-host"),
+			};
+		};
+		await clickClose("terminal");
+		const renamed =
+		{
+			groups: groups(),
+			draft: draftNow(),
+		};
+		tabNamed("links").focus();
+		fireEvent.keyDown(
+			tabNamed("links"),
+			{
+				key: "Delete",
+			},
+		);
+		await settle();
+		const promoted =
+		{
+			groups: groups(),
+			draft: draftNow(),
+			focusIn: document.activeElement?.closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
+			hosts: [...document.querySelectorAll("[data-tile-host]")].map((host) =>
+				host.getAttribute("data-tile-host"),
+			),
+		};
 
 		expect(
 			{
@@ -2664,6 +2707,7 @@ describe("SessionPaneControls", () =>
 				loneFromExpanded,
 				groupClosed,
 				added,
+				renamed,
 				promoted,
 				tabs: stripTabs(),
 			},
@@ -2742,11 +2786,34 @@ describe("SessionPaneControls", () =>
 					["", ["links"], true],
 					["files", ["terminal", "files"], false],
 				],
-				promoted: [["", ["terminal", "files"], true]],
-				tabs: [
-					["terminal", false],
-					["files", true],
-				],
+				renamed:
+				{
+					groups: [
+						["", ["links"], true],
+						["files", ["files"], false],
+					],
+					draft:
+					{
+						same: true,
+						value: "unsaved",
+						tile: "files",
+						host: "files",
+					},
+				},
+				promoted:
+				{
+					groups: [["", ["files"], true]],
+					draft:
+					{
+						same: true,
+						value: "unsaved",
+						tile: "launcher",
+						host: "launcher",
+					},
+					focusIn: "launcher",
+					hosts: ["chat", "launcher"],
+				},
+				tabs: [["files", true]],
 			},
 		);
 	});

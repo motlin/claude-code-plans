@@ -171,36 +171,73 @@ function withoutTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
 	);
 }
 
-/** What taking `closing` out of their strips does to the layout's tiles, step for step with the tabs. */
+/** A tile that goes with the last tab of its strip (`to` is null), or takes another name. */
+export interface TileStep
+{
+	from: PaneKind;
+	to: PaneKind | null;
+}
+
+/** What taking `closing` out of their strips does to the panel's tiles, in order. */
+export function tileStepsWithout(side: SidePanelTabs, closing: readonly PaneKind[]): TileStep[]
+{
+	const steps: TileStep[] = [];
+	let panel = side;
+	for (const tab of closing)
+	{
+		const strip = groupOf(panel, tab);
+		const rest = withoutTab(panel, tab);
+		if (strip !== null)
+		{
+			const heir = strip.tabs.find((id) => id !== tab);
+			if (heir === undefined)
+				steps.push(
+					{
+						from: strip.tile,
+						to: null,
+					},
+				);
+			else if (strip.tile === tab)
+				steps.push(
+					{
+						from: tab,
+						to: tileOfTab(rest, heir),
+					},
+				);
+		}
+		else if (panel.tabs.every((id) => id === tab))
+		{
+			steps.push(
+				{
+					from: "launcher",
+					to: null,
+				},
+			);
+			const [first] = panel.groups;
+			if (first !== undefined)
+				steps.push(
+					{
+						from: first.tile,
+						to: "launcher",
+					},
+				);
+		}
+		panel = rest;
+	}
+	return steps;
+}
+
+/** Takes `closing` out of the layout's tiles, step for step with the tabs. */
 export function tilesWithout(
 	side: SidePanelTabs,
 	closing: readonly PaneKind[],
 ): (state: PaneLayoutState) => PaneLayoutState
 {
 	return (state) =>
-	{
-		let panel = side;
-		let next = state;
-		for (const tab of closing)
-		{
-			const strip = groupOf(panel, tab);
-			const rest = withoutTab(panel, tab);
-			if (strip !== null)
-			{
-				const heir = strip.tabs.find((id) => id !== tab);
-				if (heir === undefined) next = closePane(next, strip.tile);
-				else if (strip.tile === tab) next = renameTile(next, tab, tileOfTab(rest, heir));
-			}
-			else if (panel.tabs.every((id) => id === tab))
-			{
-				next = closePane(next, "launcher");
-				const [first] = panel.groups;
-				if (first !== undefined) next = renameTile(next, first.tile, "launcher");
-			}
-			panel = rest;
-		}
-		return next;
-	};
+		tileStepsWithout(side, closing).reduce(
+			(next, {from, to}) => (to === null ? closePane(next, from) : renameTile(next, from, to)),
+			state,
+		);
 }
 
 /** Tears `tab` out into a group of its own (upstream `tileSidePanelTab`); a strip's only tab already has its tile. */

@@ -671,7 +671,7 @@ describe("TileContentHosts focus targets, as upstream's x / S / C / T", () =>
 		);
 	});
 
-	it("retain returns the closed tile only when it held focus and focus fell to the body", () =>
+	it("retain returns the closed tile only when it held focus and focus fell to the body, also when its name went to other content", () =>
 	{
 		const hosts = new TileContentHosts(document);
 		const files = adopted(hosts, "files", "<button>Show files</button>");
@@ -687,15 +687,46 @@ describe("TileContentHosts focus targets, as upstream's x / S / C / T", () =>
 		changes.querySelector("button")?.focus();
 		hosts.adopt("changes", changes.parentElement!)();
 		other.focus();
+		const focusElsewhere = hosts.retain(new Set());
+
+		const group = adopted(hosts, "files", "<input>");
+		const main = adopted(hosts, "launcher", "<button>Links</button>");
+		main.querySelector("button")?.focus();
+		const mainCell = main.parentElement!;
+		const releaseMain = hosts.adopt("launcher", mainCell);
+		hosts.rename("files", "launcher");
+		// A new tile under the old name never shares the renamed one's key.
+		const keys = ["launcher", "files", "changes"].map((id) => hosts.keyOf(id));
+		releaseMain();
+		mainCell.remove();
+		const renamed =
+		{
+			closedFocused: hosts.retain(new Set(["launcher"])),
+			keys,
+			keptHost: hosts.host("launcher") === group,
+			attribute: group.getAttribute("data-tile-host"),
+			closedConnected: main.isConnected,
+			newKeyKept: [hosts.host("files") === group, hosts.keyOf("files")],
+		};
 		expect(
 			{
 				closedFocused,
-				focusElsewhere: hosts.retain(new Set()),
+				focusElsewhere,
+				renamed,
 			},
 		).toStrictEqual(
 			{
 				closedFocused: "files",
 				focusElsewhere: null,
+				renamed:
+				{
+					closedFocused: "launcher",
+					keys: ["files", "files:2", "changes"],
+					keptHost: true,
+					attribute: "launcher",
+					closedConnected: false,
+					newKeyKept: [false, "files:2"],
+				},
 			},
 		);
 	});

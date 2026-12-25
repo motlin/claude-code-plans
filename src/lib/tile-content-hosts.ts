@@ -62,6 +62,10 @@ interface ScrollMemory
 
 interface HostRecord
 {
+	/** The tile's current name, which `rename` changes. */
+	id: string;
+	/** Names the content for as long as it is mounted, whatever its tile is called. */
+	readonly key: string;
 	host: HTMLDivElement;
 	scrollMemory: ScrollMemory;
 	pending: PendingRestore | null;
@@ -75,6 +79,8 @@ interface HostRecord
 export class TileContentHosts
 {
 	private readonly records = new Map<string, HostRecord>();
+	/** Hosts whose tile's name went to another host, until `retain` disposes them. */
+	private readonly displaced = new Set<HostRecord>();
 	private penEl: HTMLDivElement | null = null;
 	private liveIds: ReadonlySet<string> | null = null;
 	private readonly canMove: boolean;
@@ -91,6 +97,29 @@ export class TileContentHosts
 	host(id: string): HTMLDivElement
 	{
 		return this.record(id).host;
+	}
+
+	/** The React key of the tile's content and slot: it stays through a `rename`, and no two mounted tiles share one. */
+	keyOf(id: string): string
+	{
+		return this.records.get(id)?.key ?? this.freeKey(id);
+	}
+
+	/**
+	 * Gives the tile's content another tile name, ahead of the render that renames the tile, so the content stays
+	 * mounted. Content that has the name already is closing, and its host goes at the next `retain`.
+	 */
+	rename(from: string, to: string): void
+	{
+		const record = this.records.get(from);
+		if (record === undefined) return;
+		const closing = this.records.get(to);
+		if (closing !== undefined) this.displaced.add(closing);
+		this.records.delete(from);
+		this.records.set(to, record);
+		record.id = to;
+		record.host.setAttribute(HOST_ATTRIBUTE, to);
+		if (this.lastFocusTile === from) this.lastFocusTile = to;
 	}
 
 	/** Upstream `setInteractHandler`: the active-tile setter; a first handler hears at once about the focused tile. */
@@ -115,7 +144,7 @@ export class TileContentHosts
 		{
 			if (host.parentNode !== cell) return;
 			snapshot(record);
-			this.park(id, record, box);
+			this.park(record, box);
 		};
 	}
 
@@ -139,7 +168,7 @@ export class TileContentHosts
 		const record = this.records.get(id);
 		if (record?.host.parentNode !== cell) return;
 		snapshot(record);
-		if (parkIframes && record.host.querySelector("iframe") !== null) this.park(id, record, undefined);
+		if (parkIframes && record.host.querySelector("iframe") !== null) this.park(record, undefined);
 	}
 
 	/** Restores a host after its cell moved in place, re-placing it if it was parked meanwhile. */
@@ -183,18 +212,25 @@ export class TileContentHosts
 
 	/**
 	 * Disposes the hosts of tiles no longer live and drops an empty pen. Returns the disposed tile whose last snapshot
-	 * held focus when focus has since fallen to the body (the close hand-off's source), else null.
+	 * held focus when focus has since fallen to the body (the close hand-off's source), else null. That tile is still
+	 * live when its name went to other content.
 	 */
 	retain(liveIds: ReadonlySet<string>): string | null
 	{
 		let focusedClosed: string | null = null;
+		const dispose = (record: HostRecord) =>
+		{
+			if (record.pending?.focused && focusFellToBody(this.doc)) focusedClosed = record.id;
+			record.dispose();
+		};
 		for (const [id, record] of this.records)
 		{
 			if (liveIds.has(id)) continue;
-			if (record.pending?.focused && focusFellToBody(this.doc)) focusedClosed = id;
-			record.dispose();
+			dispose(record);
 			this.records.delete(id);
 		}
+		for (const record of this.displaced) dispose(record);
+		this.displaced.clear();
 		if (this.penEl?.childElementCount === 0)
 		{
 			this.penEl.remove();
@@ -280,7 +316,7 @@ export class TileContentHosts
 		dropEmptyCell(record);
 	}
 
-	private park(id: string, record: HostRecord, box: TileBox | undefined): void
+	private park(record: HostRecord, box: TileBox | undefined): void
 	{
 		const {host} = record;
 		const pen = this.pen();
@@ -298,7 +334,7 @@ export class TileContentHosts
 		{
 			cell.style.display = "none";
 		}
-		if (this.liveIds?.has(id) === false) cell.style.setProperty("content-visibility", "hidden");
+		if (this.liveIds?.has(record.id) === false) cell.style.setProperty("content-visibility", "hidden");
 		pen.appendChild(cell);
 		record.cell = cell;
 		cell.moveBefore(host, null);
@@ -322,6 +358,14 @@ export class TileContentHosts
 		return pen;
 	}
 
+	private freeKey(id: string): string
+	{
+		const taken = new Set([...this.records.values(), ...this.displaced].map(({key}) => key));
+		let key = id;
+		for (let copy = 2; taken.has(key); copy++) key = `${id}:${copy}`;
+		return key;
+	}
+
 	private record(id: string): HostRecord
 	{
 		const existing = this.records.get(id);
@@ -332,18 +376,20 @@ export class TileContentHosts
 		const scrollMemory = rememberScrollers(host);
 		const onPointerDown = (event: Event) =>
 		{
-			if (this.tileOf(event.target) === id) this.onInteract?.(id);
+			if (this.tileOf(event.target) === record.id) this.onInteract?.(record.id);
 		};
 		const onFocusIn = (event: Event) =>
 		{
-			if (this.tileOf(event.target) !== id) return;
-			this.lastFocusTile = id;
-			this.onInteract?.(id);
+			if (this.tileOf(event.target) !== record.id) return;
+			this.lastFocusTile = record.id;
+			this.onInteract?.(record.id);
 		};
 		host.addEventListener("focusin", onFocusIn, true);
 		host.addEventListener("pointerdown", onPointerDown, true);
 		const record: HostRecord =
 		{
+			id,
+			key: this.freeKey(id),
 			host,
 			scrollMemory,
 			pending: null,

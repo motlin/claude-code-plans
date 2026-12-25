@@ -119,6 +119,7 @@ import
 	stripIn,
 	tileOfTab,
 	tilesWithout,
+	tileStepsWithout,
 	tileTab,
 	untileTab,
 } from "../../lib/side-panel-tabs";
@@ -426,9 +427,14 @@ function nodeTitle(node: LayoutNode, definitions: ReadonlyMap<PaneKind, PaneDefi
 		.join(", ");
 }
 
-function nodeKey(node: LayoutNode): string
+/** A node's React key, from its tiles' content keys, so that a renamed tile keeps its slot. */
+function nodeKey(node: LayoutNode, hosts: TileContentHosts): string
 {
-	return node.kind === "tile" ? node.tileId : `stack:${tileIdsOf(node).join(",")}`;
+	return node.kind === "tile"
+		? hosts.keyOf(node.tileId)
+		: `stack:${tileIdsOf(node)
+				.map((tileId) => hosts.keyOf(tileId))
+				.join(",")}`;
 }
 
 /** The layout's shape without its flexes: a change re-parents or reorders tiles (upstream `Ct`'s structureKey). */
@@ -1277,9 +1283,9 @@ function cornersOf(path: readonly number[], host: InternalHost): Partial<Record<
  * aheadKey its parent's plus a level listing the siblings before it (upstream `pt`, the URI-encoded node id; a local
  * stack has no id, so its React key stands in).
  */
-function childSlotKeys(stack: StackNode, orderKey: string, aheadKey: string)
+function childSlotKeys(stack: StackNode, orderKey: string, aheadKey: string, hosts: TileContentHosts)
 {
-	const ids = stack.children.map((child) => encodeURIComponent(nodeKey(child)));
+	const ids = stack.children.map((child) => encodeURIComponent(nodeKey(child, hosts)));
 	return {
 		orderKey: `${orderKey}/${ids.join(",")}`,
 		aheadKeys: ids.map((_, index) => `${aheadKey}/${ids.slice(0, index).join(",")}`),
@@ -1308,7 +1314,7 @@ function StackView({
 	const sizePx = stack.direction === "row" ? size.width : size.height;
 
 	const key = stackRectKey(path);
-	const {stackElements} = host;
+	const {stackElements, contentHosts} = host;
 	useLayoutEffect(() =>
 	{
 		const element = localRef.current;
@@ -1321,7 +1327,7 @@ function StackView({
 	}, [isRoot, key, stackElements]);
 	const feedback = stackDropFeedback(stack, path, host.dropTarget);
 
-	const childKeys = childSlotKeys(stack, orderKey, aheadKey);
+	const childKeys = childSlotKeys(stack, orderKey, aheadKey, contentHosts);
 	const items: ReactNode[] = [];
 	// Keep the expanded pane and chat on their keyed paths so their reader state survives.
 	stack.children.forEach((child, index) =>
@@ -1330,7 +1336,7 @@ function StackView({
 		{
 			items.push(
 				<Divider
-					key={`divider:${nodeKey(stack.children[index - 1] ?? child)}|${nodeKey(child)}`}
+					key={`divider:${nodeKey(stack.children[index - 1] ?? child, contentHosts)}|${nodeKey(child, contentHosts)}`}
 					stack={stack}
 					path={path}
 					index={index - 1}
@@ -1344,7 +1350,7 @@ function StackView({
 		}
 		items.push(
 			<NodeView
-				key={nodeKey(child)}
+				key={nodeKey(child, contentHosts)}
 				node={child}
 				path={[...path, index]}
 				orderKey={childKeys.orderKey}
@@ -2600,6 +2606,8 @@ export function TileHost({
 		};
 		const closed = parseTileId(contentHosts.retain(liveTileIds));
 		if (closed === null || previous.sessionId !== sessionId) return;
+		// Its name went to the group that took its place, which takes focus over too.
+		if (liveTileIds.has(closed) && contentHosts.focusTile(closed)) return;
 		const before = new Set(tileIdsOf(previous.root));
 		const after = new Set(tileIdsOf(layout.root));
 		// Still in the layout while a pane is expanded: hidden or unmounted, not closed (the hide effect owns it).
@@ -2685,15 +2693,24 @@ export function TileHost({
 		}));
 	}, []);
 	const [stackElements] = useState(() => new Map<string, HTMLElement>());
+	/** Takes `tabs` out of the side panel's tiles; the panes left in a tile that takes another name stay mounted. */
+	const removeTabTiles = useCallback(
+		(panel: SidePanelTabs, tabs: readonly PaneKind[], then: LayoutUpdate = (state) => state) =>
+		{
+			for (const {from, to} of tileStepsWithout(panel, tabs)) if (to !== null) contentHosts.rename(from, to);
+			update((state) => then(tilesWithout(panel, tabs)(state)));
+		},
+		[contentHosts, update],
+	);
 	/** Closes tabs of the side panel, and the tiles that go with the last tab of a strip. */
 	const closeSideTabs = useCallback(
 		(tabs: readonly PaneKind[], front: PaneKind, strip?: readonly string[]) =>
 		{
 			if (side === null) return;
 			setSide(closeTabs(strip === undefined ? side : orderStrip(side, strip), tabs, front));
-			update(tilesWithout(side, tabs));
+			removeTabTiles(side, tabs);
 		},
-		[side, setSide, update],
+		[side, setSide, removeTabTiles],
 	);
 	/** Closes a tile, unless one of its panes holds it: one of several side panel groups goes with its own tabs only. */
 	const closeTile = useCallback(
@@ -2718,14 +2735,10 @@ export function TileHost({
 			const joined = tabs.reduce((panel, tab) => untileTab(panel, tab, into), side);
 			const strip = ids.toSpliced(before === null ? ids.length : ids.indexOf(before), 0, ...tabs);
 			setSide(selectTab(orderStrip(joined, strip), front));
-			update((state) =>
-			{
-				const outside = tabs.filter((tab) => !holdsTab(side, tab));
-				const left = tilesWithout(
-					side,
-					tabs.filter((tab) => holdsTab(side, tab)),
-				)(state);
-				return focusPane(
+			const outside = tabs.filter((tab) => !holdsTab(side, tab));
+			const inside = tabs.filter((tab) => holdsTab(side, tab));
+			removeTabTiles(side, inside, (left) =>
+				focusPane(
 					outside.reduce(
 						(next, tab) =>
 							closePane(
@@ -2738,10 +2751,10 @@ export function TileHost({
 						left,
 					),
 					tileOfTab(joined, front),
-				);
-			});
+				),
+			);
 		},
-		[side, setSide, update],
+		[side, setSide, removeTabTiles],
 	);
 	const drag = useTileDrag(rootRef, stackElements, layout, update, (tile, drop) =>
 	{
@@ -2778,7 +2791,7 @@ export function TileHost({
 			{
 				if (side === null) return;
 				setSide(tileTab(side, tab));
-				update((state) => applyTileDrop(tilesWithout(side, [tab])(state), tab, target));
+				removeTabTiles(side, [tab], (state) => applyTileDrop(state, tab, target));
 			},
 			join: (tab, drop) =>
 			{
@@ -2935,7 +2948,7 @@ export function TileHost({
 			{
 				if (side === null || closeGuards.hold([tab], () => closesRef.current?.closeTab(tab))) return;
 				setSide(closeTab(side, tab));
-				update(tilesWithout(side, [tab]));
+				removeTabTiles(side, [tab]);
 			},
 			closeTabs: closeSideTabs,
 			orderStrip: (strip, front) =>
@@ -2975,6 +2988,7 @@ export function TileHost({
 		fitWidth,
 		closeGuards,
 		closeSideTabs,
+		removeTabTiles,
 		toggleTile,
 		layout.expanded,
 		moveTornTab,
@@ -3138,7 +3152,12 @@ export function TileHost({
 									</div>
 									<MoveStatus host={internal} />
 									{mountedTiles.map((tileId) => (
-										<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
+										<TileContent
+											key={contentHosts.keyOf(tileId)}
+											tileId={tileId}
+											host={internal}
+											chat={children}
+										/>
 									))}
 								</PaneExpandToggleContext.Provider>
 							</MessageBoxContext.Provider>
