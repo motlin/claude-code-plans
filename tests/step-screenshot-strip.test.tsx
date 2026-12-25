@@ -448,6 +448,8 @@ describe("screenshot viewer", () =>
 		const dialog = await viewer();
 
 		fireEvent.click(dialog.querySelector("[data-viewer-slide] img")!);
+		// The picture click zooms, so the first backdrop click unzooms and the second closes.
+		fireEvent.click(dialog);
 		fireEvent.click(dialog);
 
 		expect(

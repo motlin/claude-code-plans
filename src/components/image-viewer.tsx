@@ -2,6 +2,7 @@ import {Dialog} from "@base-ui/react/dialog";
 import
 {
 	useEffect,
+	useEffectEvent,
 	useId,
 	useLayoutEffect,
 	useRef,
@@ -14,15 +15,15 @@ import {flushSync} from "react-dom";
 
 import
 {
-	clampPan,
-	fitZoom,
-	measureZoom,
 	PAN_THRESHOLD,
-	pinchZoom,
+	panZoom,
+	pinchFactor,
+	scaleZoom,
+	UNZOOMED,
 	WHEEL_LINE,
-	WHEEL_RATE,
-	zoomTransform,
-	type ZoomState,
+	watchSmartZoom,
+	type Point,
+	type Zoom,
 } from "../lib/image-zoom";
 import {CdsButton} from "./ui/button";
 import {DialogPopup} from "./ui/dialog-popup";
@@ -37,14 +38,49 @@ const RENDERED_NEIGHBOURS = 2;
 
 const SLIDE = "image-viewer-slide absolute inset-0 m-auto flex flex-col items-center justify-center";
 
+/** A press on the zoomed picture: where it and the image started, and whether it has moved far enough to be a pan. */
 interface Pan
 {
-	pointerId: number;
 	startX: number;
 	startY: number;
-	tx: number;
-	ty: number;
+	zoom: Zoom;
+	dragged: boolean;
 }
+
+/** The direction each arrow key looks in: the image pans the other way. */
+const ARROWS: Partial<
+	Record<
+		string,
+		{
+			x: number;
+			y: number;
+		}
+	>
+> =
+{
+	ArrowLeft:
+	{
+		x: -1,
+		y: 0,
+	},
+	ArrowRight:
+	{
+		x: 1,
+		y: 0,
+	},
+	ArrowUp:
+	{
+		x: 0,
+		y: -1,
+	},
+	ArrowDown:
+	{
+		x: 0,
+		y: 1,
+	},
+};
+/** The share of the popup one arrow key pans by. */
+const ARROW_PAN_FRACTION = 0.1;
 
 /** Upstream's dark-mode scope around the header and the footer, whatever the page's theme. */
 const DARK_SCOPE = "dark contents text-primary";
@@ -71,10 +107,11 @@ function isSyntheticClick(event: MouseEvent): boolean
 	return event.detail === 0 && !("pointerType" in native && native.pointerType !== "");
 }
 
-/** A wheel "page" moves by the popup's size, or a line when the popup has none. */
-function pageUnit(size: number): number
+/** Pixels per unit of a plain wheel event: a pixel, a line, or the popup's height for a page. */
+function wheelUnit(event: WheelEvent, popup: HTMLElement): number
 {
-	return size === 0 ? WHEEL_LINE : size;
+	if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) return 1;
+	return event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : popup.clientHeight;
 }
 
 function slideClass(active: boolean, zoomed: boolean): string
@@ -169,21 +206,15 @@ export function ImageViewer({
 	const openedRef = useRef(false);
 	const focusedIndexRef = useRef(index);
 	const panRef = useRef<Pan | null>(null);
-	const draggedRef = useRef(false);
 	const [popup, setPopup] = useState<HTMLDivElement | null>(null);
-	const [zoom, setZoom] = useState<ZoomState | null>(null);
+	const [zoom, setZoom] = useState(UNZOOMED);
 	const [zoomIndex, setZoomIndex] = useState(index);
 	if (zoomIndex !== index)
 	{
 		setZoomIndex(index);
-		setZoom(null);
+		setZoom(UNZOOMED);
 	}
-	const zoomRef = useRef(zoom);
-	useEffect(() =>
-	{
-		zoomRef.current = zoom;
-	}, [zoom]);
-	const zoomed = zoom !== null;
+	const zoomed = zoom.scale > 1;
 	useLayoutEffect(() =>
 	{
 		if (popup === null || openedRef.current) return;
@@ -258,91 +289,71 @@ export function ImageViewer({
 			},
 		);
 	};
-	useEffect(() =>
+	const panBy = (dx: number, dy: number, from?: Zoom) =>
 	{
-		if (!zoomed) return undefined;
-		const unzoom = () =>
+		const picture = activeImgRef.current;
+		if (picture === null || popup === null) return;
+		setZoom((current) => panZoom(picture, popup, from ?? current, dx, dy));
+	};
+	const zoomBy = (factor: number, point: Point | null) =>
+	{
+		const picture = activeImgRef.current;
+		if (picture === null || popup === null) return;
+		setZoom((current) => scaleZoom(picture, popup, current, factor, point));
+	};
+	const toggleZoom = (point: Point | null) =>
+	{
+		zoomBy(zoomed ? 0 : Infinity, point);
+	};
+	const onWheel = useEffectEvent((event: WheelEvent) =>
+	{
+		if (popup === null) return;
+		if (event.ctrlKey)
 		{
-			setZoom(null);
-		};
-		window.addEventListener("resize", unzoom);
-		return () =>
-		{
-			window.removeEventListener("resize", unzoom);
-		};
-	}, [zoomed]);
+			event.preventDefault();
+			zoomBy(pinchFactor(event), event);
+			return;
+		}
+		if (!zoomed) return;
+		event.preventDefault();
+		const unit = wheelUnit(event, popup);
+		panBy(-event.deltaX * unit, -event.deltaY * unit);
+	});
+	const onSmartZoom = useEffectEvent(toggleZoom);
 	useEffect(() =>
 	{
 		if (popup === null) return undefined;
-		const onWheel = (event: WheelEvent) =>
+		const handleWheel = (event: WheelEvent) =>
 		{
-			const img = activeImgRef.current;
-			if (panRef.current !== null || img === null) return;
-			const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : WHEEL_LINE;
-			const page = event.deltaMode === WheelEvent.DOM_DELTA_PAGE;
-			const unitX = page ? pageUnit(popup.clientWidth) : unit;
-			const unitY = page ? pageUnit(popup.clientHeight) : unit;
-			if (event.ctrlKey)
-			{
-				event.preventDefault();
-				const geometry = zoomRef.current === null ? measureZoom(img, popup) : null;
-				const point =
-				{
-					clientX: event.clientX,
-					clientY: event.clientY,
-				};
-				const factor = Math.exp(-event.deltaY * unit * WHEEL_RATE);
-				setZoom((current) => pinchZoom(current, geometry, factor, point));
-				return;
-			}
-			if (zoomRef.current === null) return;
-			event.preventDefault();
-			setZoom((current) =>
-			{
-				if (current === null) return current;
-				const tx = clampPan(current.tx - event.deltaX * unitX, current.maxTx);
-				const ty = clampPan(current.ty - event.deltaY * unitY, current.maxTy);
-				return tx === current.tx && ty === current.ty
-					? current
-					:
-						{
-							...current,
-							tx,
-							ty,
-							idealTx: tx,
-							idealTy: ty,
-						};
-			});
+			onWheel(event);
 		};
 		popup.addEventListener(
 			"wheel",
-			onWheel,
+			handleWheel,
 			{
 				passive: false,
 			},
 		);
+		const unwatchSmartZoom = watchSmartZoom(
+			popup,
+			() => activeImgRef.current,
+			(point) =>
+			{
+				onSmartZoom(point);
+			},
+		);
 		return () =>
 		{
-			popup.removeEventListener("wheel", onWheel);
+			popup.removeEventListener("wheel", handleWheel);
+			unwatchSmartZoom();
 		};
 	}, [popup]);
-	const toggleZoom = (
-		point:
-		{
-			clientX: number;
-			clientY: number;
-		} | null,
-	) =>
-	{
-		const img = activeImgRef.current;
-		if (img === null) return;
-		setZoom(zoom === null ? fitZoom(img, popup, point) : null);
-	};
 	const onPictureClick = (event: MouseEvent<HTMLDivElement>) =>
 	{
 		event.stopPropagation();
-		if (panRef.current !== null || !startedInside(event)) return;
-		toggleZoom(isSyntheticClick(event) ? null : event);
+		if (!startedInside(event)) return;
+		if (isSyntheticClick(event)) toggleZoom(null);
+		else if (panRef.current?.dragged !== true) toggleZoom(event);
 	};
 	const onPictureKeyDown = (event: KeyboardEvent<HTMLDivElement>) =>
 	{
@@ -352,75 +363,50 @@ export function ImageViewer({
 	};
 	const onPanStart = (event: PointerEvent<HTMLDivElement>) =>
 	{
-		if (zoom === null || event.button !== 0 || panRef.current !== null || !startedInside(event)) return;
-		draggedRef.current = false;
+		panRef.current = null;
+		if (!zoomed || !event.isPrimary || event.button !== 0 || !startedInside(event)) return;
 		panRef.current =
 		{
-			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
-			tx: zoom.tx,
-			ty: zoom.ty,
+			zoom,
+			dragged: false,
 		};
-		event.currentTarget.setPointerCapture(event.pointerId);
+		// On the image, so the click that ends a drag off its edge still lands on the picture, not the backdrop.
+		activeImgRef.current?.setPointerCapture(event.pointerId);
 	};
 	const onPanMove = (event: PointerEvent<HTMLDivElement>) =>
 	{
 		const pan = panRef.current;
-		if (pan === null || zoom === null || pan.pointerId !== event.pointerId) return;
+		if (pan === null || !zoomed || event.buttons !== 1) return;
 		const dx = event.clientX - pan.startX;
 		const dy = event.clientY - pan.startY;
-		if (!draggedRef.current && Math.hypot(dx, dy) < PAN_THRESHOLD) return;
-		draggedRef.current = true;
-		pan.tx = clampPan(zoom.tx + dx, zoom.maxTx);
-		pan.ty = clampPan(zoom.ty + dy, zoom.maxTy);
-		event.currentTarget.style.transform = zoomTransform(
-			{
-				...zoom,
-				tx: pan.tx,
-				ty: pan.ty,
-			},
-		);
-	};
-	const onPanEnd = (event: PointerEvent<HTMLDivElement>) =>
-	{
-		const pan = panRef.current;
-		if (pan === null || pan.pointerId !== event.pointerId) return;
-		panRef.current = null;
-		if (!draggedRef.current) return;
-		setZoom(
-			(current) =>
-				current &&
-				{
-					...current,
-					tx: pan.tx,
-					ty: pan.ty,
-					idealTx: pan.tx,
-					idealTy: pan.ty,
-				},
-		);
-		setTimeout(() =>
-		{
-			draggedRef.current = false;
-		}, 0);
+		pan.dragged ||= Math.hypot(dx, dy) > PAN_THRESHOLD;
+		panBy(dx, dy, pan.zoom);
 	};
 	const captionId = useId();
 	const caption = captions?.[index];
 	const several = images.length > 1;
+	/** Unzooms even when already on that image: Home on the first, End on the last. */
+	const goTo = (target: number) =>
+	{
+		setZoom(UNZOOMED);
+		onIndexChange(Math.min(Math.max(target, 0), images.length - 1));
+	};
 	const onKeyDown = (event: KeyboardEvent) =>
 	{
-		if (event.defaultPrevented) return;
-		const targets: Partial<Record<string, number>> =
-		{
-			ArrowLeft: index - 1,
-			ArrowRight: index + 1,
-			Home: 0,
-			End: images.length - 1,
-		};
-		const target = targets[event.key];
-		if (target === undefined) return;
+		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+		const arrow = ARROWS[event.key];
+		if (arrow !== undefined && zoomed && popup !== null)
+			panBy(
+				-arrow.x * popup.offsetWidth * ARROW_PAN_FRACTION,
+				-arrow.y * popup.offsetHeight * ARROW_PAN_FRACTION,
+			);
+		else if (arrow !== undefined && arrow.x !== 0) goTo(index + arrow.x);
+		else if (event.key === "Home") goTo(0);
+		else if (event.key === "End") goTo(images.length - 1);
+		else return;
 		event.preventDefault();
-		onIndexChange(Math.min(Math.max(target, 0), images.length - 1));
 	};
 	return (
 		<Dialog.Root
@@ -438,15 +424,11 @@ export function ImageViewer({
 					ref={setPopup}
 					finalFocus={false}
 					onKeyDown={onKeyDown}
-					onClickCapture={(event) =>
-					{
-						if (draggedRef.current) event.stopPropagation();
-					}}
 					onClick={(event) =>
 					{
 						// The portal still bubbles through React: a viewer opened from inside a row never toggles it.
 						event.stopPropagation();
-						if (zoomed) setZoom(null);
+						if (zoomed) setZoom(UNZOOMED);
 						else requestClose();
 					}}
 					className={popupClass(several, captions !== undefined)}
@@ -477,7 +459,7 @@ export function ImageViewer({
 						{
 							if (Math.abs(slideIndex - index) > RENDERED_NEIGHBOURS) return null;
 							const active = slideIndex === index;
-							const slideZoom = active ? zoom : null;
+							const slideZoomed = active && zoomed;
 							return (
 								// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a neighbour is a pointer shortcut (the arrow, Home and End keys and the pager are its keyboard controls)
 								<div
@@ -496,7 +478,16 @@ export function ImageViewer({
 										translate: `calc(${slideIndex - index} * (100% + 2rem))`,
 									}}
 								>
-									<div>
+									<div
+										style={
+											slideZoomed
+												?
+													{
+														transform: `translate3d(${zoom.x}px, ${zoom.y}px, 1px)`,
+													}
+												: undefined
+										}
+									>
 										<div
 											ref={active ? activeButtonRef : undefined}
 											role="button"
@@ -506,18 +497,16 @@ export function ImageViewer({
 											tabIndex={active ? 0 : -1}
 											onClick={active ? onPictureClick : undefined}
 											onKeyDown={active ? onPictureKeyDown : undefined}
-											onPointerDown={slideZoom === null ? undefined : onPanStart}
-											onPointerMove={slideZoom === null ? undefined : onPanMove}
-											onPointerUp={active ? onPanEnd : undefined}
-											onPointerCancel={active ? onPanEnd : undefined}
+											onPointerDown={active ? onPanStart : undefined}
+											onPointerMove={active ? onPanMove : undefined}
 											style={
-												slideZoom === null
-													? undefined
-													:
+												slideZoomed
+													?
 														{
-															transform: zoomTransform(slideZoom),
+															transform: `scale(${zoom.scale})`,
 															touchAction: "none",
 														}
+													: undefined
 											}
 											className="rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-hidden"
 										>

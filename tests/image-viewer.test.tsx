@@ -159,51 +159,41 @@ function pictureButton(slide: HTMLElement)
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
-/** The active image fits at 400x300 centred on (400, 250) inside a 1000x600 popup; natural width 1600 → max 4x. */
-const IMG_RECT =
+/** The active image fits at 400x300 centred in a 1000x600 popup; natural width 1600 → max 4x. */
+const PICTURE_SIZE =
 {
-	left: 200,
-	top: 100,
 	width: 400,
 	height: 300,
 };
-const POPUP_RECT =
+const POPUP_SIZE =
 {
-	left: 0,
-	top: 0,
 	width: 1000,
 	height: 600,
 };
 
-function rect({left, top, width, height}: {left: number; top: number; width: number; height: number}): DOMRect
+function layoutSize(element: HTMLElement)
 {
-	return DOMRect.fromRect(
-		{
-			x: left,
-			y: top,
-			width,
-			height,
-		},
-	);
+	if (element.tagName === "IMG") return PICTURE_SIZE;
+	if (element.getAttribute("role") === "dialog") return POPUP_SIZE;
+	return {
+		width: 0,
+		height: 0,
+	};
 }
 
 function layOut()
 {
-	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
+	vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement)
 	{
-		if (this.tagName === "IMG") return rect(IMG_RECT);
-		if (this.getAttribute("role") === "dialog") return rect(POPUP_RECT);
-		return rect(
-			{
-				left: 0,
-				top: 0,
-				width: 0,
-				height: 0,
-			},
-		);
+		return layoutSize(this).width;
+	});
+	vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement)
+	{
+		return layoutSize(this).height;
 	});
 	vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1600);
 	HTMLElement.prototype.setPointerCapture = () => undefined;
@@ -226,6 +216,7 @@ function zoomOf(viewer: HTMLElement, index = 0)
 	return {
 		pressed: button.getAttribute("aria-pressed"),
 		slideClass: slide.getAttribute("class"),
+		pan: button.parentElement!.style.transform,
 		transform: button.style.transform,
 		touchAction: button.style.touchAction,
 	};
@@ -235,16 +226,18 @@ const UNZOOMED =
 {
 	pressed: "false",
 	slideClass: ACTIVE_SLIDE,
+	pan: "",
 	transform: "",
 	touchAction: "",
 };
 
-function zoomed(transform: string)
+function zoomed(x: string, y: string, scale: string)
 {
 	return {
 		pressed: "true",
 		slideClass: ZOOMED_SLIDE,
-		transform,
+		pan: `translate3d(${x}, ${y}, 1px)`,
+		transform: `scale(${scale})`,
 		touchAction: "none",
 	};
 }
@@ -348,8 +341,8 @@ describe("ImageViewer zoom and pan", () =>
 		fireEvent.click(
 			img,
 			{
-				clientX: 500,
-				clientY: 300,
+				clientX: 310,
+				clientY: 160,
 				detail: 1,
 			},
 		);
@@ -357,8 +350,8 @@ describe("ImageViewer zoom and pan", () =>
 		fireEvent.click(
 			img,
 			{
-				clientX: 500,
-				clientY: 300,
+				clientX: 310,
+				clientY: 160,
 				detail: 1,
 			},
 		);
@@ -372,7 +365,7 @@ describe("ImageViewer zoom and pan", () =>
 		).toStrictEqual(
 			{
 				before: UNZOOMED,
-				after: zoomed("translate(-300px, -150px) scale(4)"),
+				after: zoomed("570px", "420px", "4"),
 				restored: UNZOOMED,
 				closed: 0,
 			},
@@ -387,12 +380,12 @@ describe("ImageViewer zoom and pan", () =>
 		fireEvent.click(
 			slides(viewer)[0]!.querySelector("img")!,
 			{
-				clientX: 400,
-				clientY: 250,
+				clientX: 500,
+				clientY: 300,
 				detail: 1,
 			},
 		);
-		expect(zoomOf(viewer).transform).toBe("translate(0px) scale(2)");
+		expect(zoomOf(viewer)).toStrictEqual(zoomed("0px", "0px", "2"));
 	});
 
 	it("pans a zoomed image by a drag without unzooming", () =>
@@ -403,8 +396,8 @@ describe("ImageViewer zoom and pan", () =>
 		fireEvent.click(
 			img,
 			{
-				clientX: 400,
-				clientY: 250,
+				clientX: 500,
+				clientY: 300,
 				detail: 1,
 			},
 		);
@@ -413,6 +406,7 @@ describe("ImageViewer zoom and pan", () =>
 			{
 				pointerId: 1,
 				button: 0,
+				isPrimary: true,
 				clientX: 400,
 				clientY: 250,
 			},
@@ -421,6 +415,7 @@ describe("ImageViewer zoom and pan", () =>
 			img,
 			{
 				pointerId: 1,
+				buttons: 1,
 				clientX: 440,
 				clientY: 270,
 			},
@@ -429,6 +424,7 @@ describe("ImageViewer zoom and pan", () =>
 			img,
 			{
 				pointerId: 1,
+				buttons: 1,
 				clientX: 440,
 				clientY: 270,
 			},
@@ -441,10 +437,10 @@ describe("ImageViewer zoom and pan", () =>
 				detail: 1,
 			},
 		);
-		expect(zoomOf(viewer)).toStrictEqual(zoomed("translate(40px, 20px) scale(4)"));
+		expect(zoomOf(viewer)).toStrictEqual(zoomed("40px", "20px", "4"));
 	});
 
-	it("ignores movement under the 4px drag threshold", () =>
+	it("still unzooms on the click after a drag of under 4px", () =>
 	{
 		layOut();
 		const {viewer} = open(0);
@@ -452,8 +448,8 @@ describe("ImageViewer zoom and pan", () =>
 		fireEvent.click(
 			img,
 			{
-				clientX: 400,
-				clientY: 250,
+				clientX: 500,
+				clientY: 300,
 				detail: 1,
 			},
 		);
@@ -462,6 +458,7 @@ describe("ImageViewer zoom and pan", () =>
 			{
 				pointerId: 1,
 				button: 0,
+				isPrimary: true,
 				clientX: 400,
 				clientY: 250,
 			},
@@ -470,6 +467,7 @@ describe("ImageViewer zoom and pan", () =>
 			img,
 			{
 				pointerId: 1,
+				buttons: 1,
 				clientX: 402,
 				clientY: 252,
 			},
@@ -478,11 +476,12 @@ describe("ImageViewer zoom and pan", () =>
 			img,
 			{
 				pointerId: 1,
+				buttons: 1,
 				clientX: 402,
 				clientY: 252,
 			},
 		);
-		const afterTinyMove = zoomOf(viewer).transform;
+		const afterTinyMove = zoomOf(viewer);
 		fireEvent.click(
 			img,
 			{
@@ -498,7 +497,7 @@ describe("ImageViewer zoom and pan", () =>
 			},
 		).toStrictEqual(
 			{
-				afterTinyMove: "translate(0px) scale(4)",
+				afterTinyMove: zoomed("2px", "2px", "4"),
 				afterClick: UNZOOMED,
 			},
 		);
@@ -512,8 +511,8 @@ describe("ImageViewer zoom and pan", () =>
 		fireEvent.click(
 			img,
 			{
-				clientX: 400,
-				clientY: 250,
+				clientX: 500,
+				clientY: 300,
 				detail: 1,
 			},
 		);
@@ -522,6 +521,7 @@ describe("ImageViewer zoom and pan", () =>
 			{
 				pointerId: 1,
 				button: 0,
+				isPrimary: true,
 				clientX: 400,
 				clientY: 250,
 			},
@@ -530,6 +530,7 @@ describe("ImageViewer zoom and pan", () =>
 			img,
 			{
 				pointerId: 1,
+				buttons: 1,
 				clientX: 2400,
 				clientY: -1750,
 			},
@@ -538,11 +539,12 @@ describe("ImageViewer zoom and pan", () =>
 			img,
 			{
 				pointerId: 1,
+				buttons: 1,
 				clientX: 2400,
 				clientY: -1750,
 			},
 		);
-		expect(zoomOf(viewer).transform).toBe("translate(600px, -480px) scale(4)");
+		expect(zoomOf(viewer)).toStrictEqual(zoomed("600px", "-480px", "4"));
 	});
 
 	it("resets zoom and pan when navigating", () =>
@@ -582,30 +584,26 @@ describe("ImageViewer zoom and pan", () =>
 			},
 		).toStrictEqual(
 			{
-				next:
-				{
-					...UNZOOMED,
-					transform: "",
-				},
+				next: UNZOOMED,
 				back: UNZOOMED,
 			},
 		);
 	});
 
-	it("unzooms when the window resizes", () =>
+	it("keeps the zoom when the window resizes", () =>
 	{
 		layOut();
 		const {viewer} = open(0);
 		fireEvent.click(
 			slides(viewer)[0]!.querySelector("img")!,
 			{
-				clientX: 500,
-				clientY: 300,
+				clientX: 310,
+				clientY: 160,
 				detail: 1,
 			},
 		);
 		fireEvent(window, new Event("resize"));
-		expect(zoomOf(viewer)).toStrictEqual(UNZOOMED);
+		expect(zoomOf(viewer)).toStrictEqual(zoomed("570px", "420px", "4"));
 	});
 
 	it("closes on Escape even while zoomed", () =>
@@ -691,9 +689,9 @@ describe("ImageViewer zoom and pan", () =>
 			},
 		).toStrictEqual(
 			{
-				entered: zoomed("translate(0px) scale(4)"),
+				entered: zoomed("0px", "0px", "4"),
 				spaced: UNZOOMED,
-				again: zoomed("translate(0px) scale(4)"),
+				again: zoomed("0px", "0px", "4"),
 			},
 		);
 	});
@@ -713,61 +711,164 @@ describe("ImageViewer zoom and pan", () =>
 		expect(zoomOf(viewer)).toStrictEqual(UNZOOMED);
 	});
 
-	it("pinch-zooms with ctrl+wheel anchored at the cursor and snaps back to fit near 1x", () =>
+	it("pinch-zooms with ctrl+wheel anchored at the cursor, each step within 0.8x to 1.25x, down to fit", () =>
 	{
 		layOut();
 		const {viewer} = open(0);
 		const img = slides(viewer)[0]!.querySelector("img")!;
+		const steps = [-10, 10, -100, 1, 100].map((deltaY) =>
+		{
+			fireEvent.wheel(
+				img,
+				{
+					ctrlKey: true,
+					deltaY,
+					deltaMode: 0,
+					clientX: 500,
+					clientY: 300,
+				},
+			);
+			return zoomOf(viewer);
+		});
 		fireEvent.wheel(
 			img,
 			{
 				ctrlKey: true,
 				deltaY: -100,
 				deltaMode: 0,
-				clientX: 500,
-				clientY: 300,
-			},
-		);
-		const pinched = zoomOf(viewer);
-		fireEvent.wheel(
-			img,
-			{
-				ctrlKey: true,
-				deltaY: 100,
-				deltaMode: 0,
-				clientX: 500,
-				clientY: 300,
+				clientX: 460,
+				clientY: 320,
 			},
 		);
 		expect(
 			{
-				pinched,
-				released: zoomOf(viewer),
+				steps,
+				anchored: zoomOf(viewer),
 			},
 		).toStrictEqual(
 			{
-				// jsdom serializes the e-scaled lengths to six significant digits.
-				pinched: zoomed("translate(-171.828px, -85.9141px) scale(2.71828)"),
-				released: UNZOOMED,
+				// jsdom serializes the e-scaled values to six significant digits.
+				steps: [
+					zoomed("0px", "0px", "1.10517"),
+					UNZOOMED,
+					zoomed("0px", "0px", "1.25"),
+					zoomed("0px", "0px", "1.23756"),
+					UNZOOMED,
+				],
+				anchored: zoomed("10px", "-5px", "1.25"),
 			},
 		);
 	});
 
-	it("makes the first ctrl+wheel step at least 1.25x", () =>
+	it("toggles zoom at the pointer 120ms after a ctrl+wheel with no movement, unless a pinch just moved", () =>
+	{
+		vi.useFakeTimers();
+		layOut();
+		const {viewer} = open(0);
+		const wheel = (deltaY: number) =>
+			fireEvent.wheel(
+				slides(viewer)[0]!.querySelector("img")!,
+				{
+					ctrlKey: true,
+					deltaY,
+					deltaMode: 0,
+					clientX: 310,
+					clientY: 160,
+				},
+			);
+		const wait = (milliseconds: number) =>
+		{
+			act(() =>
+			{
+				vi.advanceTimersByTime(milliseconds);
+			});
+			return zoomOf(viewer);
+		};
+		wheel(0);
+		const early = wait(119);
+		const zoomedIn = wait(1);
+		wheel(0);
+		const zoomedOut = wait(120);
+		wheel(100);
+		wheel(0);
+		expect(
+			{
+				early,
+				zoomedIn,
+				zoomedOut,
+				afterPinch: wait(120),
+			},
+		).toStrictEqual(
+			{
+				early: UNZOOMED,
+				zoomedIn: zoomed("570px", "420px", "4"),
+				zoomedOut: UNZOOMED,
+				afterPinch: UNZOOMED,
+			},
+		);
+	});
+
+	it("pans a zoomed image a tenth of the popup per arrow key, and unzooms on Home", () =>
 	{
 		layOut();
 		const {viewer} = open(0);
-		fireEvent.wheel(
-			slides(viewer)[0]!.querySelector("img")!,
+		fireEvent.keyDown(
+			zoomTarget(),
 			{
-				ctrlKey: true,
-				deltaY: -1,
-				deltaMode: 0,
-				clientX: 400,
-				clientY: 250,
+				key: "Enter",
 			},
 		);
-		expect(zoomOf(viewer).transform).toBe("translate(0px) scale(1.25)");
+		const press = (init: {key: string; altKey?: boolean}) =>
+		{
+			fireEvent.keyDown(viewer, init);
+			return zoomOf(viewer);
+		};
+		expect(
+			{
+				right: press(
+					{
+						key: "ArrowRight",
+					},
+				),
+				down: press(
+					{
+						key: "ArrowDown",
+					},
+				),
+				altLeft: press(
+					{
+						key: "ArrowLeft",
+						altKey: true,
+					},
+				),
+				left: press(
+					{
+						key: "ArrowLeft",
+					},
+				),
+				up: press(
+					{
+						key: "ArrowUp",
+					},
+				),
+				count: count(viewer),
+				home: press(
+					{
+						key: "Home",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				right: zoomed("-100px", "0px", "4"),
+				down: zoomed("-100px", "-60px", "4"),
+				altLeft: zoomed("-100px", "-60px", "4"),
+				left: zoomed("0px", "-60px", "4"),
+				up: zoomed("0px", "0px", "4"),
+				count: "1 of 3",
+				home: UNZOOMED,
+			},
+		);
 	});
 
 	it("pans with the plain wheel only while zoomed, 16px per line", () =>
@@ -786,8 +887,8 @@ describe("ImageViewer zoom and pan", () =>
 		fireEvent.click(
 			img,
 			{
-				clientX: 400,
-				clientY: 250,
+				clientX: 500,
+				clientY: 300,
 				detail: 1,
 			},
 		);
@@ -799,7 +900,7 @@ describe("ImageViewer zoom and pan", () =>
 				deltaMode: 0,
 			},
 		);
-		const pixels = zoomOf(viewer).transform;
+		const pixels = zoomOf(viewer);
 		fireEvent.wheel(
 			img,
 			{
@@ -811,13 +912,13 @@ describe("ImageViewer zoom and pan", () =>
 			{
 				unzoomed,
 				pixels,
-				lines: zoomOf(viewer).transform,
+				lines: zoomOf(viewer),
 			},
 		).toStrictEqual(
 			{
 				unzoomed: UNZOOMED,
-				pixels: "translate(10px, -30px) scale(4)",
-				lines: "translate(10px, -62px) scale(4)",
+				pixels: zoomed("10px", "-30px", "4"),
+				lines: zoomed("10px", "-62px", "4"),
 			},
 		);
 	});
@@ -1142,7 +1243,10 @@ describe("ImageViewer", () =>
 	it("closes on a backdrop click but not on the active image, the pager or the rest of the footer band", () =>
 	{
 		const {viewer, onClose} = open(0);
-		fireEvent.click(slides(viewer)[0]!.querySelector("img")!);
+		const img = slides(viewer)[0]!.querySelector("img")!;
+		// Zooms, then fits again: while zoomed the backdrop would only unzoom.
+		fireEvent.click(img);
+		fireEvent.click(img);
 		const pager = viewer.querySelector("[aria-live]")!.parentElement!;
 		fireEvent.click(pager);
 		fireEvent.click(pager.parentElement!);
