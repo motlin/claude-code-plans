@@ -19,7 +19,7 @@ import
 	updateAutoArchiveInactiveDays,
 } from "../src/lib/config";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
-import {getArchivedSessionIds, setSessionArchived} from "../src/lib/db/queries";
+import {getArchivedSessionIds, setSessionArchived, setSessionDetached} from "../src/lib/db/queries";
 import * as schema from "../src/lib/db/schema";
 
 const NOW = 1_800_000_000_000;
@@ -33,6 +33,8 @@ function seed(
 	extra:
 	{
 		sidechain?: string[];
+		/** Fork id to the id of the session it was forked from. */
+		forkedFrom?: Record<string, string>;
 	} = {},
 ): void
 {
@@ -58,6 +60,7 @@ function seed(
 				mtimeMs: NOW - ageDays * DAY_MS,
 				filePath: `/fixtures/${id}.jsonl`,
 				isSidechain: extra.sidechain?.includes(id) === true ? 1 : 0,
+				forkedFromSessionId: extra.forkedFrom?.[id] ?? null,
 			})),
 		)
 		.run();
@@ -280,20 +283,37 @@ describe("sweepInactiveSessions", () =>
 		);
 	});
 
-	it("never archives kept (running, waiting, pinned, open or live-pane) sessions or already archived ones", () =>
+	it("never archives kept (running, waiting, pinned, open or live-pane) sessions, already archived ones or heads with nested sessions", () =>
 	{
 		seed(
 			{
 				kept: 30,
 				archivedAlready: 30,
 				sidechain: 30,
-				idle: 30,
+				idle: 34,
+				headOfActive: 30,
+				activeFork: 0,
+				headOfArchived: 33,
+				archivedFork: 0,
+				headOfDetached: 32,
+				detachedFork: 0,
+				headOfSidechain: 31,
+				sidechainFork: 0,
 			},
 			{
-				sidechain: ["sidechain"],
+				sidechain: ["sidechain", "sidechainFork"],
+				forkedFrom:
+				{
+					activeFork: "headOfActive",
+					archivedFork: "headOfArchived",
+					detachedFork: "headOfDetached",
+					sidechainFork: "headOfSidechain",
+				},
 			},
 		);
 		setSessionArchived(db.index, "archivedAlready", true, 5);
+		setSessionArchived(db.index, "archivedFork", true, 5);
+		setSessionDetached(db.index, "detachedFork", true, 5);
 		const {archived, archive} = archiver();
 
 		const result = sweepInactiveSessions(
@@ -314,8 +334,8 @@ describe("sweepInactiveSessions", () =>
 			},
 		).toStrictEqual(
 			{
-				result: ["idle"],
-				archived: ["idle"],
+				result: ["idle", "headOfArchived", "headOfDetached", "headOfSidechain"],
+				archived: ["idle", "headOfArchived", "headOfDetached", "headOfSidechain"],
 			},
 		);
 	});

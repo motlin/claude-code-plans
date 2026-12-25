@@ -1,4 +1,4 @@
-import {and, eq, isNull, lt, notInArray, or} from "drizzle-orm";
+import {and, eq, isNotNull, isNull, lt, notInArray, or} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {z} from "zod";
 import * as schema from "./db/schema";
@@ -21,8 +21,9 @@ export interface SweepOptions
 
 /**
  * Archive every main-thread session whose last activity (newest JSONL write or unarchive) is older
- * than `days` days, skipping kept and already archived sessions. Returns the archived ids, oldest
- * JSONL activity first.
+ * than `days` days, skipping kept sessions, already archived ones and those with a session still
+ * nested under them (an unarchived fork that wasn't detached). Returns the archived ids, oldest JSONL
+ * activity first.
  */
 export function sweepInactiveSessions(db: IndexDb, {now, days, keepIds, fileMtimeMs, archive}: SweepOptions): string[]
 {
@@ -35,6 +36,29 @@ export function sweepInactiveSessions(db: IndexDb, {now, days, keepIds, fileMtim
 			},
 		)
 		.from(schema.archivedSessions);
+	const detachedIds = db
+		.select(
+			{
+				sessionId: schema.detachedSessions.sessionId,
+			},
+		)
+		.from(schema.detachedSessions);
+	const idsWithNestedSessions = db
+		.select(
+			{
+				sessionId: schema.sessions.forkedFromSessionId,
+			},
+		)
+		.from(schema.sessions)
+		.where(
+			and(
+				// A NULL in the list would make NOT IN match nothing.
+				isNotNull(schema.sessions.forkedFromSessionId),
+				eq(schema.sessions.isSidechain, 0),
+				notInArray(schema.sessions.id, archivedIds),
+				notInArray(schema.sessions.id, detachedIds),
+			),
+		);
 	const candidates = db
 		.select(
 			{
@@ -50,6 +74,7 @@ export function sweepInactiveSessions(db: IndexDb, {now, days, keepIds, fileMtim
 				or(isNull(schema.unarchivedSessions.unarchivedAt), lt(schema.unarchivedSessions.unarchivedAt, cutoff)),
 				eq(schema.sessions.isSidechain, 0),
 				notInArray(schema.sessions.id, archivedIds),
+				notInArray(schema.sessions.id, idsWithNestedSessions),
 			),
 		)
 		.orderBy(schema.sessions.mtimeMs)
