@@ -5881,7 +5881,10 @@ html[data-reduce-motion="true"] [data-cds="Skeleton"]::after
 	display: none;
 }
 
-/* Upstream cds-skeleton-breathe on a data-motion=wave SkeletonGroup, staggered 90ms per bar. */
+/*
+ * Upstream cds-skeleton-breathe on a data-motion=wave SkeletonGroup, staggered 90ms per bar. A remounted group's
+ * --cds-skel-elapsed takes the time already waited off every delay, so its reveal and wave keep their phase.
+ */
 @keyframes skeleton-breathe
 {
 	0%,
@@ -5898,13 +5901,15 @@ html[data-reduce-motion="true"] [data-cds="Skeleton"]::after
 [data-palette-skeleton][data-motion="wave"] [data-skeleton],
 [data-skeleton-group][data-motion="wave"] [data-skeleton]
 {
-	animation: skeleton-breathe 2s ease-in-out calc(var(--skel-i, 0) * 90ms) infinite;
+	animation: skeleton-breathe 2s ease-in-out calc(var(--skel-i, 0) * 90ms - var(--cds-skel-elapsed, 0s)) infinite;
 }
 
 /* Upstream's --cds-skel-reveal-end: a delayed group's wave starts once its reveal has finished (0.5s + 150ms). */
 [data-palette-skeleton][data-hold="delayed"][data-motion="wave"] [data-skeleton]
 {
-	animation-delay: calc(var(--placeholder-reveal-delay, 0.5s) + 0.15s + var(--skel-i, 0) * 90ms);
+	animation-delay: calc(
+		var(--placeholder-reveal-delay, 0.5s) + 0.15s - var(--cds-skel-elapsed, 0s) + var(--skel-i, 0) * 90ms
+	);
 }
 
 /* Upstream drops the bars' breathe outright under reduced motion (animation-name: none). */
@@ -5934,7 +5939,8 @@ html[data-reduce-motion="true"] [data-skeleton-group][data-motion] [data-skeleto
 
 [data-cds="SkeletonGroup"][data-hold="delayed"]
 {
-	animation: placeholder-reveal 0.15s ease-out var(--placeholder-reveal-delay, 0.5s) backwards;
+	animation: placeholder-reveal 0.15s ease-out
+		calc(var(--placeholder-reveal-delay, 0.5s) - var(--cds-skel-elapsed, 0s)) backwards;
 }
 
 /* Under reduced motion the reveal keeps its 0.5s delay, then pops in. */

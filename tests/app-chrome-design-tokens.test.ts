@@ -298,6 +298,7 @@ describe("app chrome design tokens", () =>
 		expect(
 			{
 				keyframes: styles.match(/@keyframes placeholder-reveal \{ 0% \{[^}]*\} \}/)?.[0],
+				wave: styles.match(/animation: skeleton-breathe [^;]*;/)?.[0],
 				delayedRules,
 				reducedMotion:
 				{
@@ -310,14 +311,15 @@ describe("app chrome design tokens", () =>
 		).toStrictEqual(
 			{
 				keyframes: "@keyframes placeholder-reveal { 0% { opacity: 0; } }",
+				wave: "animation: skeleton-breathe 2s ease-in-out calc(var(--skel-i, 0) * 90ms - var(--cds-skel-elapsed, 0s)) infinite;",
 				delayedRules: [
 					[
 						'[data-palette-skeleton][data-hold="delayed"][data-motion="wave"] [data-skeleton]',
-						"animation-delay: calc(var(--placeholder-reveal-delay, 0.5s) + 0.15s + var(--skel-i, 0) * 90ms);",
+						"animation-delay: calc( var(--placeholder-reveal-delay, 0.5s) + 0.15s - var(--cds-skel-elapsed, 0s) + var(--skel-i, 0) * 90ms );",
 					],
 					[
 						'[data-cds="SkeletonGroup"][data-hold="delayed"]',
-						"animation: placeholder-reveal 0.15s ease-out var(--placeholder-reveal-delay, 0.5s) backwards;",
+						"animation: placeholder-reveal 0.15s ease-out calc(var(--placeholder-reveal-delay, 0.5s) - var(--cds-skel-elapsed, 0s)) backwards;",
 					],
 				],
 				reducedMotion:

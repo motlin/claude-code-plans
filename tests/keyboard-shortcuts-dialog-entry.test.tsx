@@ -3,6 +3,7 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {DeferredKeyboardShortcutsDialog} from "../src/components/keyboard-shortcuts-dialog-entry";
+import {KeyboardShortcutsBodySkeleton} from "../src/components/keyboard-shortcuts-dialog-frame";
 import {getKeyboardShortcutsOpen, setKeyboardShortcutsOpen} from "../src/components/keyboard-shortcuts-open";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
@@ -135,6 +136,32 @@ describe("deferred Keyboard shortcuts dialog", () =>
 			{
 				open: false,
 				dialog: null,
+			},
+		);
+	});
+
+	it("draws the body skeleton at once as a decorative SkeletonGroup of a field and three sections of six rows", () =>
+	{
+		const {container} = render(<KeyboardShortcutsBodySkeleton />);
+		const group = container.firstElementChild!;
+
+		expect(
+			{
+				group: (group.cloneNode() as Element).outerHTML,
+				bars: [...group.querySelectorAll<HTMLElement>("[data-cds='Skeleton']")].map((bar) => bar.style.width),
+			},
+		).toStrictEqual(
+			{
+				group: '<div data-cds="SkeletonGroup" data-motion="wave" data-hold="none" data-hold-reason="predicted-slow" data-shown="" aria-hidden="true" class="min-h-0 flex-1 overflow-hidden"></div>',
+				bars: [
+					"",
+					...Array.from(
+						{
+							length: 3,
+						},
+						() => ["176px", "132px", "208px", "152px", "120px", "188px"],
+					).flat(),
+				],
 			},
 		);
 	});

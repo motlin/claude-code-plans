@@ -12,7 +12,8 @@ import {DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {useDialogPad} from "./ui/dialog-pad";
 import {DialogHeader} from "./ui/dialog-header";
 import {DialogPopup} from "./ui/dialog-popup";
-import {Skeleton} from "./ui/skeleton";
+import {Skeleton, SkeletonGroup} from "./ui/skeleton";
+import {holdForReason} from "./ui/skeleton-hold";
 import {useLayerClass} from "./ui/layer-depth";
 
 /**
@@ -85,7 +86,7 @@ const ROW_WIDTHS = [176, 132, 208, 152, 120, 188];
 export function KeyboardShortcutsBodySkeleton()
 {
 	return (
-		<div data-cds="SkeletonGroup" data-motion="wave" aria-hidden="true" className="min-h-0 flex-1 overflow-hidden">
+		<SkeletonGroup hold={holdForReason("loading")} className="min-h-0 flex-1 overflow-hidden">
 			<Skeleton decorative className="my-1 h-7 w-full" />
 			{[0, 1, 2].map((section) => (
 				<div key={section} className="mt-5">
@@ -103,6 +104,6 @@ export function KeyboardShortcutsBodySkeleton()
 					))}
 				</div>
 			))}
-		</div>
+		</SkeletonGroup>
 	);
 }

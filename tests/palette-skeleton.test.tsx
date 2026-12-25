@@ -2,7 +2,7 @@
 
 import {cleanup, fireEvent, render} from "@testing-library/react";
 import type {ComponentProps} from "react";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {PaletteEmptyViewSkeleton} from "../src/components/palette-skeleton";
 import {Skeleton, SkeletonGroup} from "../src/components/ui/skeleton";
 import {holdForReason} from "../src/components/ui/skeleton-hold";
@@ -10,6 +10,7 @@ import {holdForReason} from "../src/components/ui/skeleton-hold";
 afterEach(() =>
 {
 	cleanup();
+	vi.restoreAllMocks();
 });
 
 /**
@@ -371,6 +372,126 @@ describe("SkeletonGroup", () =>
 					label: null,
 				},
 				heldCalls: [],
+			},
+		);
+	});
+
+	it("shows a nested group with the group around it, without a hold, role or reveal of its own", () =>
+	{
+		const calls: string[] = [];
+		const nested = (hold: ComponentProps<typeof SkeletonGroup>["hold"]) =>
+		{
+			const {container} = render(
+				<SkeletonGroup hold={hold}>
+					<SkeletonGroup hold="delayed" status className="inner" onShown={() => calls.push("inner shown")}>
+						<Skeleton decorative className="h-4" />
+					</SkeletonGroup>
+				</SkeletonGroup>,
+			);
+			const outer = container.firstElementChild!;
+			return {
+				outer,
+				inner: () =>
+					Object.fromEntries(
+						[...outer.querySelector(".inner")!.attributes].map(({name, value}) => [name, value]),
+					),
+			};
+		};
+		const inShown = nested(
+			{
+				none: "overlay",
+			},
+		);
+		const first =
+		{
+			inner: inShown.inner(),
+			calls: calls.splice(0),
+		};
+		const inHeld = nested("delayed");
+		const held =
+		{
+			inner: inHeld.inner(),
+			calls: calls.splice(0),
+		};
+		animationStart(inHeld.outer, "placeholder-reveal");
+
+		const waiting =
+		{
+			"data-cds": "SkeletonGroup",
+			class: "inner",
+		};
+		const shown =
+		{
+			inner:
+			{
+				...waiting,
+				"data-shown": "",
+			},
+			calls: ["inner shown"],
+		};
+		expect(
+			{
+				first,
+				held,
+				revealed:
+				{
+					inner: inHeld.inner(),
+					calls,
+				},
+			},
+		).toStrictEqual(
+			{
+				first: shown,
+				held:
+				{
+					inner: waiting,
+					calls: [],
+				},
+				revealed: shown,
+			},
+		);
+	});
+
+	it("carries the time since its start on a delayed group only, and keeps it once settled", () =>
+	{
+		vi.spyOn(performance, "now").mockReturnValue(1500);
+		const style = (props: Pick<ComponentProps<typeof SkeletonGroup>, "hold" | "startedAt">) =>
+			renderGroup(props).state().style;
+		const remounted = renderGroup(
+			{
+				hold: "delayed",
+				startedAt: 1200,
+			},
+		);
+		const mounted = remounted.state().style;
+		animationEnd(remounted.group, "placeholder-reveal");
+
+		expect(
+			{
+				mounted,
+				settled: remounted.state().style,
+				startingNow: style(
+					{
+						hold: "delayed",
+						startedAt: 1500,
+					},
+				),
+				unheld: style(
+					{
+						hold:
+						{
+							none: "overlay",
+						},
+						startedAt: 1200,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				mounted: "--cds-skel-elapsed: 300ms;",
+				settled: "--cds-skel-elapsed: 300ms; --cds-skel-settled: 100000ms;",
+				startingNow: "",
+				unheld: "",
 			},
 		);
 	});

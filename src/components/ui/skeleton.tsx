@@ -1,4 +1,16 @@
-import {type AnimationEvent, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useState} from "react";
+import
+{
+	type AnimationEvent,
+	createContext,
+	type CSSProperties,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useEffectEvent,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 
 import type {SkeletonHold} from "./skeleton-hold";
 
@@ -53,12 +65,18 @@ function isReveal(event: AnimationEvent<HTMLElement>): boolean
 	return event.animationName === "placeholder-reveal" && event.target === event.currentTarget;
 }
 
+/** Whether the SkeletonGroup around this one shows yet; null outside any group. */
+const ParentShownContext = createContext<boolean | null>(null);
+
 /**
  * Upstream's cds SkeletonGroup. The default is decorative (`$n`): no role or label, its children hidden from
  * assistive tech. `status` is upstream's labelled group: the group itself is the `role=status` region, its sr-only
  * `data-skeleton-label` span stays empty until the group shows, and only its bars are hidden.
  * `hold="delayed"` fades the group in after `--placeholder-reveal-delay` (0.5s) and counts as shown once that fade
  * starts; `{none: reason}` shows it at once. `onShown` runs when the group shows, `onHidden` when a shown group unmounts.
+ * A group inside another shows with it, as upstream's does: it is a plain box with no hold, role or reveal of its own.
+ * `startedAt` (a `performance.now()` time) is when the wait began, so a remounted delayed group picks its reveal and
+ * wave up where they were instead of starting over.
  */
 export function SkeletonGroup({
 	hold,
@@ -66,6 +84,7 @@ export function SkeletonGroup({
 	label = "Loading",
 	onShown,
 	onHidden,
+	startedAt,
 	className,
 	children,
 	...markers
@@ -75,6 +94,7 @@ export function SkeletonGroup({
 	label?: string | undefined;
 	onShown?: () => void;
 	onHidden?: () => void;
+	startedAt?: number;
 	className?: string;
 	children: ReactNode;
 	/** Markers the breathe rules in globals.css match a group by. */
@@ -84,7 +104,9 @@ export function SkeletonGroup({
 {
 	const [revealed, setRevealed] = useState(false);
 	const [settled, setSettled] = useState(false);
-	const shown = hold !== "delayed" || revealed;
+	const parentShown = useContext(ParentShownContext);
+	const nested = parentShown !== null;
+	const shown = parentShown ?? (hold !== "delayed" || revealed);
 	const reportShown = useEffectEvent(() => onShown?.());
 	const reportHidden = useEffectEvent(() => onHidden?.());
 	useEffect(() =>
@@ -93,9 +115,31 @@ export function SkeletonGroup({
 		reportShown();
 		return () => reportHidden();
 	}, [shown]);
+	const groupRef = useRef<HTMLDivElement>(null);
+	const keepsPhase = !nested && hold === "delayed";
+	// Set before paint rather than while rendering, where reading the clock would break hydration.
+	useLayoutEffect(() =>
+	{
+		const group = groupRef.current;
+		if (group === null || !keepsPhase || startedAt === undefined) return undefined;
+		const elapsed = performance.now() - startedAt;
+		if (elapsed <= 0) return undefined;
+		group.style.setProperty("--cds-skel-elapsed", `${elapsed}ms`);
+		return () =>
+		{
+			group.style.removeProperty("--cds-skel-elapsed");
+		};
+	}, [keepsPhase, startedAt]);
+	if (nested)
+		return (
+			<div {...markers} data-cds="SkeletonGroup" data-shown={shown ? "" : undefined} className={className}>
+				{children}
+			</div>
+		);
 	return (
 		<div
 			{...markers}
+			ref={groupRef}
 			data-cds="SkeletonGroup"
 			data-motion="wave"
 			data-hold={hold === "delayed" ? "delayed" : "none"}
@@ -128,7 +172,7 @@ export function SkeletonGroup({
 				</span>
 			) : null}
 			<div aria-hidden="true" className="contents">
-				{children}
+				<ParentShownContext.Provider value={shown}>{children}</ParentShownContext.Provider>
 			</div>
 		</div>
 	);
