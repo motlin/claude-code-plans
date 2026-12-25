@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ImageViewer} from "../src/components/image-viewer";
+import {ToastProvider} from "../src/components/toast";
 import {PALETTE_OVERLAY_SELECTOR} from "../src/lib/palette-close-hold";
 import type {AttachedImage} from "../src/components/user-attachments";
 import {cdsButtonRootClass} from "../src/components/ui/cds-button";
@@ -88,17 +89,19 @@ function open(initial = 0, images: readonly AttachedImage[] = IMAGES, captions?:
 {
 	const onClose = vi.fn<() => void>();
 	render(
-		<Harness
-			images={images}
-			initial={initial}
-			onClose={onClose}
-			{...(captions === undefined
-				? {}
-				:
-					{
-						captions,
-					})}
-		/>,
+		<ToastProvider>
+			<Harness
+				images={images}
+				initial={initial}
+				onClose={onClose}
+				{...(captions === undefined
+					? {}
+					:
+						{
+							captions,
+						})}
+			/>
+		</ToastProvider>,
 	);
 	const viewer = screen.getByRole(
 		"dialog",
@@ -1295,6 +1298,107 @@ function descriptions(viewer: HTMLElement)
 		return id === null ? null : document.getElementById(id)?.textContent;
 	});
 }
+
+describe("ImageViewer failed image and menu key", () =>
+{
+	function pictureOf(viewer: HTMLElement)
+	{
+		const picture = slides(viewer)[0]!.querySelector<HTMLElement>("[aria-label]")!;
+		return {
+			role: picture.getAttribute("role"),
+			name: picture.getAttribute("aria-label"),
+			pressed: picture.getAttribute("aria-pressed"),
+			tabIndex: picture.getAttribute("tabindex"),
+			image: picture.querySelector("img")?.getAttribute("src"),
+			alert: picture.querySelector("[role=alert]")?.textContent,
+		};
+	}
+
+	it("says Image unavailable in a group named by the alt when the image fails, until its src changes", () =>
+	{
+		vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+		const viewerOf = (src: string) => (
+			<ImageViewer
+				images={[
+					{
+						key: "a",
+						src,
+						label: "Alpha",
+					},
+				]}
+				index={0}
+				onIndexChange={() => undefined}
+				onClose={() => undefined}
+			/>
+		);
+		const {rerender} = render(viewerOf("/a.png"));
+		const viewer = screen.getByRole("dialog");
+		const before = pictureOf(viewer);
+		fireEvent.error(slides(viewer)[0]!.querySelector("img")!);
+		const failed = pictureOf(viewer);
+		rerender(viewerOf("/a2.png"));
+		const shown =
+		{
+			role: "button",
+			name: "Zoom image: Alpha",
+			pressed: "false",
+			tabIndex: "0",
+			image: "/a.png",
+			alert: undefined,
+		};
+		expect(
+			{
+				before,
+				failed,
+				replaced: pictureOf(viewer),
+			},
+		).toStrictEqual(
+			{
+				before: shown,
+				failed:
+				{
+					role: "group",
+					name: "Alpha",
+					pressed: null,
+					tabIndex: "-1",
+					image: undefined,
+					alert: "Image unavailable",
+				},
+				replaced:
+				{
+					...shown,
+					image: "/a2.png",
+				},
+			},
+		);
+	});
+
+	it("opens the image menu at the image's centre from the menu key on the picture button", () =>
+	{
+		const {viewer} = open(0);
+		const img = slides(viewer)[0]!.querySelector("img")!;
+		vi.spyOn(img, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 150, 400, 300));
+		const points: [number, number][] = [];
+		img.addEventListener("contextmenu", (event) =>
+		{
+			points.push([event.clientX, event.clientY]);
+		});
+		const browserMenu = fireEvent.contextMenu(zoomTarget());
+		expect(
+			{
+				browserMenu,
+				points,
+				rows: screen.getAllByRole("menuitem").map((row) => row.textContent),
+			},
+		).toStrictEqual(
+			{
+				browserMenu: false,
+				points: [[500, 300]],
+				rows: ["Copy image", "Save image"],
+			},
+		);
+	});
+});
 
 describe("ImageViewer captions", () =>
 {

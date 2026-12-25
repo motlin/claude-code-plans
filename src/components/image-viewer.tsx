@@ -7,9 +7,11 @@ import
 	useLayoutEffect,
 	useRef,
 	useState,
+	type ComponentProps,
 	type KeyboardEvent,
 	type MouseEvent,
-	type PointerEvent,
+	type PointerEvent as ReactPointerEvent,
+	type Ref,
 } from "react";
 import {flushSync} from "react-dom";
 
@@ -89,13 +91,17 @@ const FOOTER =
 /** A footer with no captions shrinks in a short window. */
 const UNCAPTIONED_FOOTER = `${FOOTER} not-touch:vh-max-420:min-h-11 not-touch:max-sm:vh-max-420:pb-1`;
 
+/** Upstream's cds Badge at its default size with `variant="danger"`. */
+const FAILED_BADGE =
+	"inline-flex h-control-nested shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-tint-red px-[var(--cds-pad-sm)] align-middle font-sans text-caption leading-[round(1.25em,1px)] font-medium text-danger";
+
 function stopPropagation(event: MouseEvent)
 {
 	event.stopPropagation();
 }
 
 /** Whether the event started inside the element, not in a menu portalled from it. */
-function startedInside(event: KeyboardEvent | MouseEvent | PointerEvent): boolean
+function startedInside(event: KeyboardEvent | MouseEvent | ReactPointerEvent): boolean
 {
 	return event.target instanceof Node && event.currentTarget.contains(event.target);
 }
@@ -168,6 +174,111 @@ function PagerButton({
 			}}
 			className="aria-disabled:pointer-events-none aria-disabled:text-alpha-4"
 		/>
+	);
+}
+
+/**
+ * The context-menu key fires on the focused picture button, outside the image's menu trigger: send it on to the image's
+ * centre. Only when the button itself is the target, so the event sent on does not come back round.
+ */
+function openImageMenuFromKey(event: MouseEvent<HTMLDivElement>)
+{
+	if (event.target !== event.currentTarget) return;
+	const picture = event.currentTarget.querySelector("img");
+	if (picture === null) return;
+	event.stopPropagation();
+	const rect = picture.getBoundingClientRect();
+	const unhandled = picture.dispatchEvent(
+		new PointerEvent(
+			"contextmenu",
+			{
+				bubbles: true,
+				cancelable: true,
+				button: event.button,
+				clientX: rect.left + rect.width / 2,
+				clientY: rect.top + rect.height / 2,
+			},
+		),
+	);
+	if (!unhandled) event.preventDefault();
+}
+
+type PictureHandlers = Pick<ComponentProps<"div">, "onClick" | "onKeyDown" | "onPointerDown" | "onPointerMove">;
+
+/** Upstream's `Tl`: a slide's image as the zoom button, or an alert in a named group once the image has failed. */
+function Picture({
+	image,
+	sessionId,
+	active,
+	zoom,
+	pressed,
+	decoding,
+	captionId,
+	buttonRef,
+	imgRef,
+	handlers,
+}: {
+	image: AttachedImage;
+	sessionId: string | undefined;
+	active: boolean;
+	/** The zoom this picture is drawn at, or null at fit. */
+	zoom: Zoom | null;
+	pressed: boolean;
+	decoding: "async" | "sync";
+	captionId: string | undefined;
+	buttonRef: Ref<HTMLDivElement> | undefined;
+	imgRef: Ref<HTMLImageElement> | undefined;
+	handlers: PictureHandlers | undefined;
+})
+{
+	const [failedSrc, setFailedSrc] = useState<string | null>(null);
+	const failed = failedSrc === image.src;
+	return (
+		<div
+			{...handlers}
+			ref={buttonRef}
+			role={failed ? "group" : "button"}
+			aria-pressed={failed ? undefined : pressed}
+			aria-label={failed ? image.label : `Zoom image: ${image.label}`}
+			aria-describedby={captionId}
+			tabIndex={active && !failed ? 0 : -1}
+			onContextMenu={openImageMenuFromKey}
+			style={
+				zoom === null
+					? undefined
+					:
+						{
+							transform: `scale(${zoom.scale})`,
+							touchAction: "none",
+						}
+			}
+			className="rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-hidden"
+		>
+			{!failed && (
+				// Upstream's gallery slide (cdc2e8a7b `g`): only the active image opens the image menu.
+				<ImageContextMenu src={image.src} path={image.path} sessionId={sessionId} disabled={!active}>
+					<img
+						ref={imgRef}
+						src={image.src}
+						alt={image.label}
+						decoding={decoding}
+						draggable={false}
+						referrerPolicy="no-referrer"
+						onError={(event) =>
+						{
+							const {complete, naturalWidth} = event.currentTarget;
+							if (complete && naturalWidth === 0) setFailedSrc(image.src);
+						}}
+						className="block max-h-[var(--slide-h)] max-w-[var(--slide-w)] rounded-md"
+					/>
+				</ImageContextMenu>
+			)}
+			{failed && active && (
+				<span data-cds="Badge" role="alert" className={FAILED_BADGE}>
+					Image unavailable
+				</span>
+			)}
+		</div>
 	);
 }
 
@@ -329,7 +440,7 @@ export function ImageViewer({
 		event.preventDefault();
 		toggleZoom(null);
 	};
-	const onPanStart = (event: PointerEvent<HTMLDivElement>) =>
+	const onPanStart = (event: ReactPointerEvent<HTMLDivElement>) =>
 	{
 		panRef.current = null;
 		if (!zoomed || !event.isPrimary || event.button !== 0 || !startedInside(event)) return;
@@ -343,7 +454,7 @@ export function ImageViewer({
 		// On the image, so the click that ends a drag off its edge still lands on the picture, not the backdrop.
 		activeImgRef.current?.setPointerCapture(event.pointerId);
 	};
-	const onPanMove = (event: PointerEvent<HTMLDivElement>) =>
+	const onPanMove = (event: ReactPointerEvent<HTMLDivElement>) =>
 	{
 		const pan = panRef.current;
 		if (pan === null || !zoomed || event.buttons !== 1) return;
@@ -351,6 +462,13 @@ export function ImageViewer({
 		const dy = event.clientY - pan.startY;
 		pan.dragged ||= Math.hypot(dx, dy) > PAN_THRESHOLD;
 		panBy(dx, dy, pan.zoom);
+	};
+	const pictureHandlers: PictureHandlers =
+	{
+		onClick: onPictureClick,
+		onKeyDown: onPictureKeyDown,
+		onPointerDown: onPanStart,
+		onPointerMove: onPanMove,
 	};
 	const captionId = useId();
 	const caption = captions?.[index];
@@ -456,50 +574,20 @@ export function ImageViewer({
 												: undefined
 										}
 									>
-										<div
-											ref={active ? activeButtonRef : undefined}
-											role="button"
-											aria-pressed={zoomed}
-											aria-label={`Zoom image: ${image.label}`}
-											aria-describedby={active && caption !== undefined ? captionId : undefined}
-											tabIndex={active ? 0 : -1}
-											onClick={active ? onPictureClick : undefined}
-											onKeyDown={active ? onPictureKeyDown : undefined}
-											onPointerDown={active ? onPanStart : undefined}
-											onPointerMove={active ? onPanMove : undefined}
-											style={
-												slideZoomed
-													?
-														{
-															transform: `scale(${zoom.scale})`,
-															touchAction: "none",
-														}
-													: undefined
+										<Picture
+											image={image}
+											sessionId={sessionId}
+											active={active}
+											zoom={slideZoomed ? zoom : null}
+											pressed={zoomed}
+											decoding={
+												Math.abs(slideIndex - openIndex) === 1 && !active ? "async" : "sync"
 											}
-											className="rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-hidden"
-										>
-											{/* Upstream's gallery slide (cdc2e8a7b `g`): only the active image opens the image menu. */}
-											<ImageContextMenu
-												src={image.src}
-												path={image.path}
-												sessionId={sessionId}
-												disabled={!active}
-											>
-												<img
-													ref={active ? activeImgRef : undefined}
-													src={image.src}
-													alt={image.label}
-													decoding={
-														Math.abs(slideIndex - openIndex) === 1 && !active
-															? "async"
-															: "sync"
-													}
-													draggable={false}
-													referrerPolicy="no-referrer"
-													className="block max-h-[var(--slide-h)] max-w-[var(--slide-w)] rounded-md"
-												/>
-											</ImageContextMenu>
-										</div>
+											captionId={active && caption !== undefined ? captionId : undefined}
+											buttonRef={active ? activeButtonRef : undefined}
+											imgRef={active ? activeImgRef : undefined}
+											handlers={active ? pictureHandlers : undefined}
+										/>
 									</div>
 								</div>
 							);
