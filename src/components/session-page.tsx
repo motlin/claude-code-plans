@@ -204,6 +204,7 @@ import {useRefusalEditRetry} from "../hooks/use-refusal-edit-retry";
 import {useRefusalFallbackDialog} from "../hooks/use-refusal-fallback-dialog";
 import {canStopResponse, useStopResponse} from "../hooks/use-stop-response";
 import {useBackgroundTaskStop} from "../hooks/use-background-task-stop";
+import {useLoopStop} from "../hooks/use-loop-stop";
 import {useNestedStop} from "../hooks/use-nested-stop";
 import {latestAgentsKilledId, nestedStopCount} from "../lib/nested-stop";
 import {SEND_NOW_FAILED_MESSAGE, useComposerQueue} from "../hooks/use-composer-queue";
@@ -1314,11 +1315,20 @@ function SessionView({
 			working: workingMarkerState.status !== "idle",
 		},
 	);
+	const canStopBackgroundWork = promptBehavior.hasLivePane && herdr.writesEnabled && !data.archived;
 	const backgroundTaskStop = useBackgroundTaskStop(
 		{
 			sessionId,
-			enabled: promptBehavior.hasLivePane && herdr.writesEnabled && !data.archived,
+			enabled: canStopBackgroundWork,
 			running: backgroundTasks.running,
+			toast,
+		},
+	);
+	const loopStop = useLoopStop(
+		{
+			sessionId,
+			enabled: canStopBackgroundWork,
+			loops: sessionLoops,
 			toast,
 		},
 	);
@@ -1329,6 +1339,7 @@ function SessionView({
 		workflowRuns,
 		backgroundTaskStop,
 		sessionLoops,
+		loopStop,
 	);
 	const agentsKilledMarker = useMemo(() => latestAgentsKilledId(transcript.records), [transcript.records]);
 	const nestedStop = useNestedStop(
@@ -3055,6 +3066,7 @@ function SessionView({
 											backgroundTasks: visibleBackgroundTasks,
 											loops: sessionLoops,
 											taskStop: backgroundTaskStop,
+											loopStop,
 											pr: data.pr ?? null,
 											prStatus: data.prStatus ?? null,
 											goal: sessionGoal,

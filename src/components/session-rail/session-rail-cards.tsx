@@ -54,12 +54,13 @@ import type {OutputFile} from "../../lib/session-outputs";
 import {loopCronChip, loopNextRunText, loopsByNextRun, loopTitle, type SessionLoop} from "../../lib/routines";
 import {goalTurnsSummary, type SessionGoal} from "../../lib/session-goal";
 import {type BackgroundTaskStop, useStoppingTaskIds} from "../../hooks/use-background-task-stop";
+import {type LoopStop, useLoopStopAnnouncement, useStoppingLoops} from "../../hooks/use-loop-stop";
 import {useNow} from "../../hooks/use-now";
 import {useEventStreamStatus} from "../../hooks/use-claude-events";
 import {sessionEnvironment, terminalHostLabel} from "../../lib/session-environment";
 import {streamDropHint} from "../../lib/stream-drop";
 import {type BackgroundTasksFocus, useBackgroundTasksOpener} from "../background-tasks-opener-context";
-import {BackgroundTaskStopButton, STOPPING_LABEL} from "../background-task-stop-button";
+import {BackgroundTaskStopButton, STOP_REQUESTED_LABEL, STOPPING_LABEL} from "../background-task-stop-button";
 import {useCopyToClipboard} from "../files/use-copy-to-clipboard";
 import {ConnectorLetterTile} from "../connector-letter-tile";
 import {FileTypeIcon} from "../file-type-icon";
@@ -134,6 +135,8 @@ export interface SessionRailInputs
 	loops: readonly SessionLoop[];
 	/** Per-row Stop through the session's live CLI; null or absent (no Stop) when it can't take writes. */
 	taskStop?: BackgroundTaskStop | null;
+	/** The same for the loops, by a message that asks Claude to cancel one. */
+	loopStop?: LoopStop | null;
 	pr: SessionDetailData["pr"] | null;
 	prStatus: PrStatus | null;
 	/** The session's active `/goal`, folded from its transcript's `goal_status` rows; null when none. */
@@ -1003,6 +1006,7 @@ function useStopAnnouncement(tasks: BackgroundTaskGroups)
 	}, [tasks]);
 	return {
 		announcement,
+		announce: setAnnouncement,
 		remember: (taskId: string) =>
 		{
 			pressed.current.add(taskId);
@@ -1021,11 +1025,13 @@ function BackgroundTasksBody({
 	loops,
 	sessionId,
 	stop,
+	loopStop,
 }: {
 	tasks: BackgroundTaskGroups;
 	loops: readonly SessionLoop[];
 	sessionId: string;
 	stop: BackgroundTaskStop | null;
+	loopStop: LoopStop | null;
 })
 {
 	const host = usePaneHost();
@@ -1034,7 +1040,8 @@ function BackgroundTasksBody({
 	const now = useMinuteClock(tasks.running.some((task) => task.startedAt !== null));
 	const stoppingIds = useStoppingTaskIds(sessionId);
 	const listRef = useRef<HTMLDivElement>(null);
-	const {announcement, remember} = useStopAnnouncement(tasks);
+	const stoppingLoops = useStoppingLoops(sessionId);
+	const {announcement, announce, remember} = useStopAnnouncement(tasks);
 	// Upstream's rail rows call openTask: an agent opens its transcript, a task is focused, "N finished" expands Finished.
 	const open = (focus?: BackgroundTasksFocus) =>
 	{
@@ -1042,7 +1049,7 @@ function BackgroundTasksBody({
 		else opener.open(focus);
 	};
 	// Upstream `MI`'s focus rescue: the row and its Stop are about to leave, so focus moves to the list first.
-	const stopTask = (task: BackgroundTask) =>
+	const rescueFocus = () =>
 	{
 		const list = listRef.current;
 		if (list?.contains(document.activeElement) === true)
@@ -1051,6 +1058,10 @@ function BackgroundTasksBody({
 					preventScroll: true,
 				},
 			);
+	};
+	const stopTask = (task: BackgroundTask) =>
+	{
+		rescueFocus();
 		remember(task.id);
 		stop?.stop(task);
 	};
@@ -1067,32 +1078,53 @@ function BackgroundTasksBody({
 					{
 						const title = loopTitle(loop);
 						const next = loopNextRunText(loop, loopNow);
+						const stopping = stoppingLoops.has(loop.id);
+						const hint = stopping ? STOP_REQUESTED_LABEL : next;
+						const stoppable = loopStop !== null && !stopping;
 						return (
-							<button
+							<div
 								key={`loop:${loop.id}`}
-								ref={firstNewRow(index)}
-								type="button"
-								title={[loop.humanSchedule ?? loop.cron, loopCronChip(loop)]
-									.filter((part) => part !== null)
-									.join(" ")}
-								aria-label={`Open ${title} in Background tasks`}
-								className={RAIL_ROW_ACTION_CLASS}
-								onClick={() =>
-								{
-									open();
-								}}
+								data-rail-loop-row=""
+								className={`flex min-w-0 items-center${stoppable ? " pe-xs" : ""}`}
 							>
-								<RailRowContent
-									icon={<Icon icon={Clock} />}
-									label={title}
-									{...(next === null
-										? {}
-										:
-											{
-												hint: next,
-											})}
-								/>
-							</button>
+								<button
+									ref={firstNewRow(index)}
+									type="button"
+									title={[loop.humanSchedule ?? loop.cron, loopCronChip(loop)]
+										.filter((part) => part !== null)
+										.join(" ")}
+									aria-label={`Open ${title} in Background tasks`}
+									className={`${RAIL_ROW_ACTION_CLASS} flex-1`}
+									onClick={() =>
+									{
+										open();
+									}}
+								>
+									<RailRowContent
+										icon={<Icon icon={Clock} />}
+										label={title}
+										{...(hint === null
+											? {}
+											:
+												{
+													hint,
+												})}
+									/>
+								</button>
+								{stoppable && (
+									<BackgroundTaskStopButton
+										variant="ghost"
+										flushEnd
+										busy={false}
+										label={`Stop this ${loop.recurring ? "loop" : "scheduled prompt"}. Claude will cancel it.`}
+										onStop={() =>
+										{
+											rescueFocus();
+											if (loopStop.stop(loop)) announce(STOP_REQUESTED_LABEL);
+										}}
+									/>
+								)}
+							</div>
 						);
 					})}
 					{shown.map((task, index) =>
@@ -1179,6 +1211,16 @@ function BackgroundTasksBody({
 	);
 }
 
+/** Upstream's `iL` region: outside the card, which leaves with its last row. */
+function LoopStopStatus({sessionId}: {sessionId: string})
+{
+	return (
+		<div role="status" aria-live="polite" className="sr-only">
+			{useLoopStopAnnouncement(sessionId)}
+		</div>
+	);
+}
+
 /** Upstream's card leaves once nothing runs, however many tasks finished. */
 function backgroundTasksCard(inputs: SessionRailInputs): RailCard | null
 {
@@ -1194,6 +1236,7 @@ function backgroundTasksCard(inputs: SessionRailInputs): RailCard | null
 				loops={inputs.loops}
 				sessionId={inputs.sessionId}
 				stop={inputs.taskStop ?? null}
+				loopStop={inputs.loopStop ?? null}
 			/>
 		),
 	};
@@ -1289,5 +1332,10 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 		serversCard(devServers ?? []),
 		backgroundTasksCard(inputs),
 	].filter((card) => card !== null);
-	return <SessionRail sessionId={inputs.sessionId} cards={cards} />;
+	return (
+		<>
+			<SessionRail sessionId={inputs.sessionId} cards={cards} />
+			<LoopStopStatus key={inputs.sessionId} sessionId={inputs.sessionId} />
+		</>
+	);
 }

@@ -14,6 +14,7 @@ import
 } from "react";
 
 import {type BackgroundTaskStop, useStoppingTaskIds} from "../../hooks/use-background-task-stop";
+import {type LoopStop, useLoopStopAnnouncement, useStoppingLoops} from "../../hooks/use-loop-stop";
 import {useNow} from "../../hooks/use-now";
 import type {SessionWorkflowRun} from "../../lib/api/session-workflow-runs";
 import {taskOutputQueryOptions} from "../../lib/api/task-output";
@@ -58,7 +59,7 @@ import
 	type SessionLoop,
 } from "../../lib/routines";
 import {requestSubagentFocus} from "../../lib/subagent-focus-requests";
-import {BackgroundTaskStopButton, STOPPING_LABEL} from "../background-task-stop-button";
+import {BackgroundTaskStopButton, STOP_REQUESTED_LABEL, STOPPING_LABEL} from "../background-task-stop-button";
 import {CommandTokens} from "../tool-renderers/bash-renderer";
 import {AnsiText} from "../tool-renderers/shared";
 import {Icon} from "../ui/icon";
@@ -130,6 +131,8 @@ const CARET_ICON_MOTION = "transition-transform duration-fast motion-reduce:tran
 const STATUS = "shrink-0 text-end text-footnote text-muted-as-secondary tabular-nums";
 /** Upstream `HC`: the Stop's slot over the row's end. */
 const STOP_SLOT = "absolute inset-y-0 end-0 flex w-10 items-center justify-end pe-3";
+/** Upstream `mx` + `Px.first`: a loop's Stop keeps to its first 44px, beside the title line. */
+const LOOP_STOP_SLOT = "absolute top-0 end-0 flex h-11 w-10 items-center justify-end pe-3";
 /** Upstream `QC`: content under the row, indented one step past the row's own. */
 const UNDER_ROW = "ps-[calc(var(--task-step,0)*1.25rem+0.75rem)]";
 /**
@@ -852,9 +855,30 @@ function TaskCards({
 	);
 }
 
-/** Upstream `SF` on its `bF` row: a loop's prompt and next run, over its schedule. */
-function LoopRow({loop, now}: {loop: SessionLoop; now: number})
+/** Upstream `SF`'s Stop label. */
+function loopStopLabel(loop: SessionLoop, stopping: boolean): string
 {
+	if (stopping) return "Stop requested. Claude will cancel it.";
+	return loop.recurring ? "Stop this loop" : "Stop this scheduled prompt";
+}
+
+/**
+ * Upstream `SF` on its `bF` row: a loop's prompt and next run, over its schedule. A press on its Stop moves focus from
+ * the button to the row.
+ */
+function LoopRow({
+	loop,
+	now,
+	stop,
+	stopping,
+}: {
+	loop: SessionLoop;
+	now: number;
+	stop: LoopStop | null;
+	stopping: boolean;
+})
+{
+	const rowRef = useRef<HTMLDivElement>(null);
 	const title = loopTitle(loop);
 	const next = loopNextRunText(loop, now);
 	const chip = loopCronChip(loop);
@@ -862,16 +886,44 @@ function LoopRow({loop, now}: {loop: SessionLoop; now: number})
 	return (
 		<div data-task-piece="" className={PIECE.only}>
 			<div
+				ref={rowRef}
+				tabIndex={-1}
 				role="group"
 				aria-label={`${loop.recurring ? "Loop" : "Once"}: ${title}`}
-				className={`flex min-w-0 flex-col py-md pe-md ${UNDER_ROW} select-text`}
+				className={`flex min-w-0 flex-col py-md pe-md ${UNDER_ROW} outline-none select-text`}
 			>
-				<span className="flex min-h-5 min-w-0 items-baseline gap-g6">
+				<span className={`flex min-h-5 min-w-0 items-baseline gap-g6${stop === null ? "" : " pe-8"}`}>
 					<span className="min-w-0 flex-1 break-words text-body-medium text-primary">{title}</span>
+					<span role="status" className="sr-only">
+						{stopping && STOP_REQUESTED_LABEL}
+					</span>
 					<span className={`${STATUS} empty:hidden`}>
-						{next !== null && <span className="tabular-nums">{next}</span>}
+						{stopping ? (
+							<span aria-hidden="true">{STOP_REQUESTED_LABEL}</span>
+						) : (
+							next !== null && <span className="tabular-nums">{next}</span>
+						)}
 					</span>
 				</span>
+				{stop !== null && (
+					<span className={LOOP_STOP_SLOT}>
+						<BackgroundTaskStopButton
+							variant="secondary"
+							busy={stopping}
+							label={loopStopLabel(loop, stopping)}
+							onStop={() =>
+							{
+								const row = rowRef.current;
+								if (stop.stop(loop) && row?.contains(document.activeElement) === true)
+									row.focus(
+										{
+											preventScroll: true,
+										},
+									);
+							}}
+						/>
+					</span>
+				)}
 				<span
 					className={`flex min-h-5 min-w-0 flex-wrap items-center gap-x-g6 gap-y-0 ${NOTE} [overflow-wrap:anywhere]`}
 				>
@@ -888,14 +940,22 @@ function LoopRow({loop, now}: {loop: SessionLoop; now: number})
 }
 
 /** The session's loops, their countdowns ticking together. */
-function LoopRows({loops}: {loops: readonly SessionLoop[]})
+function LoopRows({
+	loops,
+	stop,
+	stopping,
+}: {
+	loops: readonly SessionLoop[];
+	stop: LoopStop | null;
+	stopping: ReadonlyMap<string, SessionLoop>;
+})
 {
 	const now = useNow();
 	return (
 		<div role="list" className={`flex flex-col ${GAP_XS}`}>
 			{loopsByNextRun(loops, now).map((loop) => (
 				<div key={loop.id} role="listitem">
-					<LoopRow loop={loop} now={now} />
+					<LoopRow loop={loop} now={now} stop={stop} stopping={stopping.has(loop.id)} />
 				</div>
 			))}
 		</div>
@@ -1026,7 +1086,7 @@ function RunningHeading({count}: {count: number})
  * Upstream's pane body: a focusable group that scrolls with a gutter on one edge only, led by the polite status its
  * loop and server stops announce through.
  */
-function PaneScroller({children}: {children: ReactNode})
+function PaneScroller({announcement, children}: {announcement: string; children: ReactNode})
 {
 	return (
 		<div
@@ -1034,7 +1094,9 @@ function PaneScroller({children}: {children: ReactNode})
 			role="group"
 			className={`h-full overflow-y-auto scroll-py-2.5 outline-none [scrollbar-gutter:stable] ${BOX_ROOM_SCROLL_CLASS}`}
 		>
-			<span className="sr-only" role="status" />
+			<span className="sr-only" role="status">
+				{announcement}
+			</span>
 			{children}
 		</div>
 	);
@@ -1089,9 +1151,10 @@ export function BackgroundTasksList({
 	sessionId,
 	workflowRuns = NO_WORKFLOW_RUNS,
 	stop = null,
+	loopStop = null,
 }: {
 	groups: BackgroundTaskGroups;
-	/** The session's running loops and scheduled prompts, listed after its running tasks. */
+	/** The session's running loops and scheduled prompts, listed before its running tasks. */
 	loops?: readonly SessionLoop[];
 	/** The session's workflow runs, whose progress the workflow cards draw. */
 	workflowRuns?: readonly SessionWorkflowRun[];
@@ -1105,8 +1168,12 @@ export function BackgroundTasksList({
 	};
 	/** Per-row Stop through the session's live CLI; null (no Stop) when it can't take writes. */
 	stop?: BackgroundTaskStop | null;
+	/** The same for the loops, by a message that asks Claude to cancel one. */
+	loopStop?: LoopStop | null;
 })
 {
+	const stoppingLoops = useStoppingLoops(sessionId ?? "");
+	const announcement = useLoopStopAnnouncement(sessionId ?? "");
 	const stoppingIds = useStoppingTaskIds(sessionId ?? "");
 	const rowStop = sessionId === undefined ? null : stop;
 	const families = useMemo(() => taskFamilyGroups(groups), [groups]);
@@ -1132,16 +1199,17 @@ export function BackgroundTasksList({
 
 	if (runningCount === 0 && finished.length === 0 && subagentCount === 0)
 		return (
-			<PaneScroller>
+			<PaneScroller announcement={announcement}>
 				<EmptyPlaceholder />
 			</PaneScroller>
 		);
 	return (
-		<PaneScroller>
+		<PaneScroller announcement={announcement}>
 			<div ref={rootRef} className="flex min-w-[220px] flex-col gap-8 px-p8 py-p8">
 				{runningCount > 0 && (
 					<section className={`flex flex-col ${GAP_XS}`}>
 						<RunningHeading count={runningCount} />
+						{loops.length > 0 && <LoopRows loops={loops} stop={loopStop} stopping={stoppingLoops} />}
 						{running.length > 0 && (
 							<TaskCards
 								families={running}
@@ -1155,7 +1223,6 @@ export function BackgroundTasksList({
 								stoppingIds={stoppingIds}
 							/>
 						)}
-						{loops.length > 0 && <LoopRows loops={loops} />}
 					</section>
 				)}
 				{finished.length > 0 && (

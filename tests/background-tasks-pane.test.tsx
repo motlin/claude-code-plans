@@ -5,9 +5,11 @@ import {act, cleanup, fireEvent, render, renderHook, screen} from "@testing-libr
 import type {ReactNode} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
+import type {ToastOptions} from "../src/components/toast-context";
 import {BackgroundTasksList} from "../src/components/panes/background-tasks-pane";
 import {useSessionLoops} from "../src/components/panes/background-tasks-pane-entry";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
+import {resetStoppingLoops, useLoopStop} from "../src/hooks/use-loop-stop";
 import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
 import {sessionLoopsQueryOptions} from "../src/lib/api/routines";
 import type {BackgroundTask, BackgroundTaskGroups} from "../src/lib/background-tasks";
@@ -194,8 +196,13 @@ const TASK_PRE =
 
 describe("useSessionLoops", () =>
 {
-	it("reads the session's loops only while its process runs", () =>
+	it("reads the session's loops only while its process runs, a one-time prompt until 2 minutes after its time", () =>
 	{
+		vi.useFakeTimers(
+			{
+				now: 0,
+			},
+		);
 		const loop: SessionLoop =
 		{
 			id: "10091a5e",
@@ -206,7 +213,14 @@ describe("useSessionLoops", () =>
 			nextRunAt: 252_000,
 		};
 		const client = new QueryClient();
-		client.setQueryData(sessionLoopsQueryOptions("session-alice").queryKey, [loop]);
+		const once: SessionLoop =
+		{
+			...loop,
+			id: "10092a5e",
+			recurring: false,
+			nextRunAt: 60_000,
+		};
+		client.setQueryData(sessionLoopsQueryOptions("session-alice").queryKey, [loop, once]);
 		const {result, rerender} = renderHook(
 			({live}) => useSessionLoops("session-alice", live),
 			{
@@ -220,19 +234,29 @@ describe("useSessionLoops", () =>
 			},
 		);
 		const running = result.current;
+		act(() =>
+		{
+			vi.advanceTimersByTime(179_999);
+		});
+		const inGrace = result.current;
+		act(() =>
+		{
+			vi.advanceTimersByTime(1);
+		});
+		const afterGrace = result.current;
 		rerender(
 			{
 				live: false,
 			},
 		);
 
-		expect([running, result.current]).toStrictEqual([[loop], []]);
+		expect([running, inGrace, afterGrace, result.current]).toStrictEqual([[loop, once], [loop, once], [loop], []]);
 	});
 });
 
 describe("BackgroundTasksList", () =>
 {
-	it("groups running and finished rows under upstream's headings, loops after the running tasks, Finished collapsed while something runs", () =>
+	it("groups running and finished rows under upstream's headings, loops before the running tasks, Finished collapsed while something runs", () =>
 	{
 		const now = new Date(2026, 8, 28, 10, 0).getTime();
 		vi.useFakeTimers(
@@ -295,7 +319,11 @@ describe("BackgroundTasksList", () =>
 				)
 				.map((row) => [
 					row.getAttribute("aria-label"),
-					...[...row.children].map((line) => [...line.children].map((part) => part.textContent)),
+					...[...row.children].map((line) =>
+						[...line.children]
+							.filter((part) => part.getAttribute("role") !== "status")
+							.map((part) => part.textContent),
+					),
 				]);
 		const recurringRow = screen.getByRole(
 			"group",
@@ -312,7 +340,8 @@ describe("BackgroundTasksList", () =>
 				toggle: finishedToggle().getAttribute("aria-expanded"),
 				meta: screen.queryByText("Bash · Running"),
 				loops: loopRows(),
-				followTasks: taskList?.nextElementSibling?.contains(recurringRow),
+				precedeTasks: taskList?.previousElementSibling?.contains(recurringRow),
+				tabStop: recurringRow.getAttribute("tabindex"),
 				countdown: recurringRow.querySelector("span.tabular-nums > span.tabular-nums")?.outerHTML,
 				chip: recurringRow.querySelector("bdi")?.outerHTML,
 			},
@@ -336,7 +365,8 @@ describe("BackgroundTasksList", () =>
 					],
 					["Once: Scheduled prompt", ["Scheduled prompt", ""], ["30 14 28 9 *"]],
 				],
-				followTasks: true,
+				precedeTasks: true,
+				tabStop: "-1",
 				countdown: '<span class="tabular-nums">Next 4m 12s</span>',
 				chip: '<bdi dir="ltr" class="inline-block max-w-full text-muted-as-secondary">*/5 * * * *</bdi>',
 			},
@@ -2341,6 +2371,7 @@ describe("BackgroundTasksList per-row Stop", () =>
 	afterEach(() =>
 	{
 		resetStoppingTasks();
+		resetStoppingLoops();
 	});
 
 	function stopButtons()
@@ -2412,6 +2443,132 @@ describe("BackgroundTasksList per-row Stop", () =>
 				tip.getAttribute("data-side"),
 			]),
 		).toStrictEqual([["Stop this task", "left"]]);
+	});
+
+	it("asks Claude once to cancel a loop, holds its row at Stop requested…, and announces when it goes", async () =>
+	{
+		const loop: SessionLoop =
+		{
+			id: "abc123",
+			cron: "*/5 * * * *",
+			humanSchedule: "Every 5 minutes",
+			recurring: true,
+			prompt: "Poll the fabricated queue",
+			nextRunAt: Date.now() + 252_000,
+		};
+		const once: SessionLoop =
+		{
+			...loop,
+			id: "def456",
+			recurring: false,
+			prompt: "Check the fabricated deploy",
+			nextRunAt: Date.now() + 3_600_000,
+		};
+		const send = vi.fn<(sessionId: string, prompt: string) => Promise<void>>(async () => Promise.resolve());
+		const toast = vi.fn<(options: ToastOptions) => void>();
+		function Pane({loops}: {loops: readonly SessionLoop[]})
+		{
+			const loopStop = useLoopStop(
+				{
+					sessionId: "session-stop",
+					enabled: true,
+					loops,
+					toast,
+					send,
+				},
+			);
+			return (
+				<BackgroundTasksList
+					groups={
+					{
+						running: [],
+						finished: [],
+					}}
+					loops={loops}
+					sessionId="session-stop"
+					loopStop={loopStop}
+				/>
+			);
+		}
+		const {container, rerender} = render(<Pane loops={[loop, once]} />);
+		const announced = () => container.querySelector("[role=status]")?.textContent;
+		const row = screen.getByRole(
+			"group",
+			{
+				name: "Loop: Poll the fabricated queue",
+			},
+		);
+		const button = row.querySelector("button");
+		const labels = () => screen.getAllByRole("button").map((each) => each.getAttribute("aria-label"));
+		const idle = labels();
+		button?.focus();
+		await act(async () =>
+		{
+			button?.click();
+			await Promise.resolve();
+		});
+		button?.click();
+		const requested =
+		{
+			labels: labels(),
+			busy: button?.getAttribute("aria-busy"),
+			status: row.querySelector("[role=status]")?.textContent,
+			shown: row.querySelector("[aria-hidden=true]")?.textContent,
+			focused: document.activeElement === row,
+			announced: announced(),
+		};
+		rerender(<Pane loops={[once]} />);
+		const loopGone = announced();
+		await act(async () =>
+		{
+			screen
+				.getByRole(
+					"button",
+					{
+						name: "Stop this scheduled prompt",
+					},
+				)
+				.click();
+			await Promise.resolve();
+		});
+		rerender(<Pane loops={[]} />);
+
+		expect(
+			{
+				idle,
+				requested,
+				loopGone,
+				onceGone: announced(),
+				sent: send.mock.calls,
+				toasts: toast.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				idle: ["Stop this loop", "Stop this scheduled prompt"],
+				requested:
+				{
+					labels: ["Stop requested. Claude will cancel it.", "Stop this scheduled prompt"],
+					busy: "true",
+					status: "Stop requested…",
+					shown: "Stop requested…",
+					focused: true,
+					announced: "",
+				},
+				loopGone: "Loop stopped",
+				onceGone: "Scheduled prompt stopped",
+				sent: [
+					[
+						"session-stop",
+						"Cancel the recurring loop with job ID `abc123` by calling CronDelete, then confirm.",
+					],
+					[
+						"session-stop",
+						"Cancel the recurring loop with job ID `def456` by calling CronDelete, then confirm.",
+					],
+				],
+				toasts: [],
+			},
+		);
 	});
 
 	it("clears the Stop with pe-9.5 on a running row's opener, and not on a finished one", () =>

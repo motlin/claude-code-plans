@@ -1,12 +1,13 @@
 import {useQuery} from "@tanstack/react-query";
-import {useEffect, useMemo} from "react";
+import {useEffect, useMemo, useState} from "react";
 
 import type {BackgroundTaskStop} from "../../hooks/use-background-task-stop";
+import type {LoopStop} from "../../hooks/use-loop-stop";
 import {sessionLoopsQueryOptions} from "../../lib/api/routines";
 import type {SessionWorkflowRun} from "../../lib/api/session-workflow-runs";
 import {type BackgroundTaskGroups, runningDismissedIds, withoutDismissed} from "../../lib/background-tasks";
 import {undismissTasks, useDismissedTasks} from "../../lib/dismissed-tasks";
-import type {SessionLoop} from "../../lib/routines";
+import {loopHiddenAt, type SessionLoop} from "../../lib/routines";
 import {ClearFinishedTasksButton} from "./background-tasks-header-actions";
 import {deferredPane} from "./deferred-pane";
 import {registerPane} from "./pane-registry";
@@ -34,6 +35,32 @@ export function useVisibleBackgroundTasks(sessionId: string, groups: BackgroundT
 }
 
 const NO_LOOPS: readonly SessionLoop[] = [];
+/** The longest delay a browser timer takes. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+/** The loops without the one-time prompts whose time is over, re-read when the next one's is. */
+function useCurrentLoops(loops: readonly SessionLoop[]): readonly SessionLoop[]
+{
+	const [now, setNow] = useState(() => Date.now());
+	const current = useMemo(() => loops.filter((loop) => now < loopHiddenAt(loop)), [loops, now]);
+	const nextHiddenAt = Math.min(...current.map(loopHiddenAt));
+	useEffect(() =>
+	{
+		if (nextHiddenAt === Infinity) return undefined;
+		const timer = setTimeout(
+			() =>
+			{
+				setNow(Date.now());
+			},
+			Math.min(nextHiddenAt - Date.now(), MAX_TIMEOUT_MS),
+		);
+		return () =>
+		{
+			clearTimeout(timer);
+		};
+	}, [nextHiddenAt, now]);
+	return current;
+}
 
 /**
  * The session's running loops and scheduled prompts, which the pane and the rail list with its tasks. They end with the
@@ -47,7 +74,7 @@ export function useSessionLoops(sessionId: string, processLive: boolean): readon
 			enabled: processLive,
 		},
 	);
-	return processLive && data !== undefined ? data : NO_LOOPS;
+	return useCurrentLoops(processLive && data !== undefined ? data : NO_LOOPS);
 }
 
 /** Registers the `background-tasks` pane kind for this session while mounted. */
@@ -58,6 +85,7 @@ export function useRegisterBackgroundTasksPane(
 	workflowRuns?: readonly SessionWorkflowRun[],
 	stop: BackgroundTaskStop | null = null,
 	loops: readonly SessionLoop[] = NO_LOOPS,
+	loopStop: LoopStop | null = null,
 ): void
 {
 	useEffect(
@@ -79,6 +107,7 @@ export function useRegisterBackgroundTasksPane(
 								loops,
 								sessionId,
 								stop,
+								loopStop,
 								subagents:
 								{
 									sessionId,
@@ -95,6 +124,6 @@ export function useRegisterBackgroundTasksPane(
 					),
 				},
 			),
-		[sessionId, groups, subagentCount, workflowRuns, stop, loops],
+		[sessionId, groups, subagentCount, workflowRuns, stop, loops, loopStop],
 	);
 }

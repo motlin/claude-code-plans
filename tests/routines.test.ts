@@ -548,7 +548,7 @@ describe("routineStatus", () =>
 
 describe("sessionLoops", () =>
 {
-	it("lists the active crons that have a job id, oldest first", () =>
+	it("lists the active crons that have a job id, oldest first, a listed one-time prompt keeping its passed time", () =>
 	{
 		const now = new Date(2026, 8, 29, 10, 2).getTime();
 		const routines = [
@@ -601,7 +601,42 @@ describe("sessionLoops", () =>
 			sessionCrons: null,
 			sessionCronsAt: null,
 		};
-		expect([sessionLoops(routines, live, now), sessionLoops(routines, undefined, now)]).toStrictEqual([
+		const passed = extracted(
+			{
+				routineId: "once0002",
+				schedule: "1 10 29 9 *",
+				humanSchedule: null,
+				recurring: false,
+				prompt: "Check the build",
+			},
+		);
+		const stillListed =
+		{
+			sessionCrons: [
+				{
+					id: "once0002",
+					schedule: "1 10 29 9 *",
+					recurring: false,
+					prompt: "Check the build",
+				},
+			],
+			sessionCronsAt: now,
+		};
+		expect([
+			sessionLoops([passed], stillListed, now),
+			sessionLoops(routines, live, now),
+			sessionLoops(routines, undefined, now),
+		]).toStrictEqual([
+			[
+				{
+					id: "once0002",
+					cron: "1 10 29 9 *",
+					humanSchedule: null,
+					recurring: false,
+					prompt: "Check the build",
+					nextRunAt: new Date(2026, 8, 29, 10, 1).getTime(),
+				},
+			],
 			[
 				{
 					id: "abc12345",

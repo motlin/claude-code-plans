@@ -10,6 +10,8 @@ import {Tooltip} from "./ui/tooltip";
 const STOP_TASK_LABEL = "Stop this task";
 /** Upstream's busy label and the status text a stopping row shows in place of its elapsed time. */
 export const STOPPING_LABEL = "Stopping…";
+/** Upstream's `V02rUv`: what a loop's row reads until Claude cancels it. */
+export const STOP_REQUESTED_LABEL = "Stop requested…";
 
 /**
  * Upstream's per-task Stop: a cds Button, size xs, iconOnly with the StopFilled glyph at sm (16px), `shrink-0`, busy while
@@ -21,6 +23,7 @@ export function BackgroundTaskStopButton({
 	variant,
 	flushEnd = false,
 	busy,
+	label,
 	describedBy,
 	onStop,
 }: {
@@ -28,17 +31,19 @@ export function BackgroundTaskStopButton({
 	/** Pull the button 4px past the row's end padding, as cds `flush: "end"` does for an xs control. */
 	flushEnd?: boolean;
 	busy: boolean;
+	/** Names the button and its tooltip, busy or not, in place of the task's own labels. */
+	label?: string;
 	/** The row title's id, which upstream's button points `aria-describedby` at. */
 	describedBy?: string;
 	onStop: () => void;
 })
 {
 	return (
-		<Tooltip content={busy ? STOPPING_LABEL : STOP_TASK_LABEL} side="left">
+		<Tooltip content={label ?? (busy ? STOPPING_LABEL : STOP_TASK_LABEL)} side="left">
 			<button
 				type="button"
 				data-size="xs"
-				aria-label={STOP_TASK_LABEL}
+				aria-label={label ?? STOP_TASK_LABEL}
 				aria-describedby={describedBy}
 				{...(busy
 					?

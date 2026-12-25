@@ -15,10 +15,12 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SessionRailCards, type SessionRailInputs} from "../src/components/session-rail/session-rail-cards";
 import {ToastProvider} from "../src/components/toast";
+import type {ToastOptions} from "../src/components/toast-context";
 import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {Shortcut} from "../src/components/ui/shortcut";
 import {createStreamDropStore, EventStreamStatusContext} from "../src/hooks/use-claude-events";
 import {useShortcutKeys} from "../src/hooks/use-shortcut";
+import {resetStoppingLoops, useLoopStop} from "../src/hooks/use-loop-stop";
 import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
 import type {StreamDrop} from "../src/lib/stream-drop";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
@@ -38,6 +40,7 @@ import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
 import {toConnectorSlug} from "../src/lib/customize/mcp-tool-permissions";
 import {iconFontSize} from "../src/lib/icon-sizes";
 import {RAIL_NO_CONNECTORS_KEY} from "../src/lib/rail-no-connectors";
+import type {SessionLoop} from "../src/lib/routines";
 import {DEFAULT_RAIL_SECTIONS_STATE, RAIL_SECTIONS_STORAGE_KEY} from "../src/lib/session-rail-store";
 import {installLocalStorage} from "./fake-storage";
 import {installFrameQueue, stubReducedMotion} from "./helpers/frame-queue";
@@ -2980,6 +2983,7 @@ describe("Background tasks card", () =>
 		afterEach(() =>
 		{
 			resetStoppingTasks();
+			resetStoppingLoops();
 		});
 
 		/** The session's real stop control over a stop request that never answers, or `answer` when given. */
@@ -3093,6 +3097,122 @@ describe("Background tasks card", () =>
 					],
 					busy: "true",
 					opened: [],
+				},
+			);
+		});
+
+		it("asks Claude to cancel a loop, holds its row at Stop requested…, and announces it after the card left", async () =>
+		{
+			const loop: SessionLoop =
+			{
+				id: "abc123",
+				cron: "*/5 * * * *",
+				humanSchedule: "Every 5 minutes",
+				recurring: true,
+				prompt: "Poll the fabricated queue",
+				nextRunAt: null,
+			};
+			const once: SessionLoop =
+			{
+				...loop,
+				id: "def456",
+				recurring: false,
+				prompt: "Check the fabricated deploy",
+			};
+			const send = vi.fn<(sessionId: string, prompt: string) => Promise<void>>(async () => Promise.resolve());
+			const toast = vi.fn<(options: ToastOptions) => void>();
+			const control = renderHook(
+				(loops: readonly SessionLoop[]) =>
+					useLoopStop(
+						{
+							sessionId: SESSION_ID,
+							enabled: true,
+							loops,
+							toast,
+							send,
+						},
+					),
+				{
+					initialProps: [loop, once],
+				},
+			);
+			const inputs = (loops: readonly SessionLoop[]): SessionRailInputs => (
+			{
+				...withTasks([]),
+				loops,
+				loopStop: control.result.current,
+			});
+			const update = await renderCards(inputs([loop, once]));
+			const stops = () =>
+				screen
+					.queryAllByRole(
+						"button",
+						{
+							name: /^Stop this /,
+						},
+					)
+					.map((button) => button.getAttribute("aria-label"));
+			const announced = () =>
+				screen
+					.getAllByRole("status")
+					.map((region) => region.textContent)
+					.filter((text) => /stop/i.test(text));
+			const idle = stops();
+			await act(async () =>
+			{
+				screen
+					.getByRole(
+						"button",
+						{
+							name: "Stop this loop. Claude will cancel it.",
+						},
+					)
+					.click();
+				await Promise.resolve();
+			});
+			const requested =
+			{
+				rows: rows("Background tasks"),
+				stops: stops(),
+				announced: announced(),
+			};
+			update(inputs([]));
+			act(() =>
+			{
+				control.rerender([]);
+			});
+
+			expect(
+				{
+					idle,
+					requested,
+					sent: send.mock.calls,
+					card: cards().some(([title]) => title === "backgroundTasks"),
+					announced: announced(),
+				},
+			).toStrictEqual(
+				{
+					idle: [
+						"Stop this loop. Claude will cancel it.",
+						"Stop this scheduled prompt. Claude will cancel it.",
+					],
+					requested:
+					{
+						rows: [
+							["Poll the fabricated queue", "Stop requested…"],
+							["Check the fabricated deploy", null],
+						],
+						stops: ["Stop this scheduled prompt. Claude will cancel it."],
+						announced: ["Stop requested…"],
+					},
+					sent: [
+						[
+							SESSION_ID,
+							"Cancel the recurring loop with job ID `abc123` by calling CronDelete, then confirm.",
+						],
+					],
+					card: false,
+					announced: ["Loop stopped"],
 				},
 			);
 		});

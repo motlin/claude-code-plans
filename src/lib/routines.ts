@@ -55,7 +55,7 @@ export const SessionLoopSchema = z.strictObject(
 		humanSchedule: z.string().nullable(),
 		recurring: z.boolean(),
 		prompt: z.string(),
-		/** Null when a one-time prompt's time has passed but the session still lists it. */
+		/** A one-time prompt keeps its time once that has passed. Null when the cron never fires. */
 		nextRunAt: z.number().nullable(),
 	},
 );
@@ -413,6 +413,12 @@ export function nextCronRun(expression: string, from: number): number | null
 	return null;
 }
 
+/** When a one-time routine fires, whether or not that has passed. */
+function onceRunAt({runOnceAt, schedule, createdAt}: ExtractedRoutine): number | null
+{
+	return runOnceAt ?? (schedule === null ? null : nextCronRun(schedule, createdAt));
+}
+
 /** When the routine next fires by its schedule alone, or null when it will not fire again. */
 export function routineNextRunAt(routine: ExtractedRoutine, now: number): number | null
 {
@@ -420,8 +426,7 @@ export function routineNextRunAt(routine: ExtractedRoutine, now: number): number
 	{
 		return routine.schedule === null ? null : nextCronRun(routine.schedule, now);
 	}
-	const once =
-		routine.runOnceAt ?? (routine.schedule === null ? null : nextCronRun(routine.schedule, routine.createdAt));
+	const once = onceRunAt(routine);
 	return once !== null && once > now ? once : null;
 }
 
@@ -457,6 +462,18 @@ export function loopNextRunText(loop: SessionLoop, now: number): string | null
 {
 	const nextRunAt = sessionLoopNextRunAt(loop, now);
 	return nextRunAt === null ? null : `Next ${loopCountdown(nextRunAt - now)}`;
+}
+
+/** Upstream's `graceMs`. */
+const ONCE_GRACE_MS = 120_000;
+
+/**
+ * Upstream's `bm`: a one-time prompt leaves the lists 2 minutes after its time, even while a Stop hook still names it.
+ * Upstream also hides any loop 3 days after its creation; the CLI keeps them longer, so here its own list decides that.
+ */
+export function loopHiddenAt({recurring, nextRunAt}: SessionLoop): number
+{
+	return recurring || nextRunAt === null ? Infinity : nextRunAt + ONCE_GRACE_MS;
 }
 
 /** The loops as upstream lists them: soonest next run first, those without one last. */
@@ -547,7 +564,7 @@ export function sessionLoops(
 					humanSchedule,
 					recurring,
 					prompt,
-					nextRunAt: routineNextRunAt(routine, now),
+					nextRunAt: recurring ? routineNextRunAt(routine, now) : onceRunAt(routine),
 				},
 			];
 		});

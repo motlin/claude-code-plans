@@ -12,13 +12,16 @@ import
 	useStoppingTaskIds,
 	type BackgroundTaskStopOptions,
 } from "../src/hooks/use-background-task-stop";
+import {resetStoppingLoops, useLoopStop, useLoopStopAnnouncement, useStoppingLoops} from "../src/hooks/use-loop-stop";
 import type {BackgroundTask} from "../src/lib/background-tasks";
 import type {StoppableTask} from "../src/lib/api/herdr";
+import type {SessionLoop} from "../src/lib/routines";
 
 afterEach(() =>
 {
 	cleanup();
 	resetStoppingTasks();
+	resetStoppingLoops();
 	vi.useRealTimers();
 });
 
@@ -332,5 +335,115 @@ describe("useBackgroundTaskStop", () =>
 		});
 		const other = renderHook(() => [...useStoppingTaskIds("session-2")]);
 		expect(other.result.current).toStrictEqual([]);
+	});
+});
+
+describe("useLoopStop", () =>
+{
+	it("releases a loop whose send failed, says nothing for a prompt that ran out, and offers no stop without writes", async () =>
+	{
+		const now = Date.UTC(2000, 0, 1);
+		vi.useFakeTimers(
+			{
+				toFake: ["Date"],
+				now,
+			},
+		);
+		const once: SessionLoop =
+		{
+			id: "abc123",
+			cron: "0 0 1 1 *",
+			humanSchedule: null,
+			recurring: false,
+			prompt: "Check the fabricated deploy",
+			nextRunAt: now,
+		};
+		const toasts: ToastOptions[] = [];
+		const toast = (options: ToastOptions) =>
+		{
+			toasts.push(options);
+		};
+		const send = vi
+			.fn<(sessionId: string, prompt: string) => Promise<void>>()
+			.mockRejectedValueOnce(new Error("agent is working"))
+			.mockResolvedValue(undefined);
+		const {result, rerender} = renderHook(
+			({loops, enabled}: {loops: readonly SessionLoop[]; enabled: boolean}) => (
+			{
+				control: useLoopStop(
+					{
+						sessionId: "session-1",
+						enabled,
+						loops,
+						toast,
+						send,
+					},
+				),
+				stopping: [...useStoppingLoops("session-1").keys()],
+				announced: useLoopStopAnnouncement("session-1"),
+			}),
+			{
+				initialProps:
+				{
+					loops: [once],
+					enabled: true,
+				},
+			},
+		);
+		const accepted: Array<boolean | undefined> = [];
+		const press = () =>
+		{
+			act(() =>
+			{
+				accepted.push(result.current.control?.stop(once), result.current.control?.stop(once));
+			});
+		};
+		press();
+		const sending = result.current.stopping;
+		await settle();
+		const failed = result.current.stopping;
+		press();
+		await settle();
+		const requested = result.current.stopping;
+		vi.setSystemTime(now + 120_000);
+		rerender(
+			{
+				loops: [],
+				enabled: false,
+			},
+		);
+
+		expect(
+			{
+				accepted,
+				sending,
+				failed,
+				toasts,
+				requested,
+				sends: send.mock.calls.length,
+				ranOut: result.current,
+			},
+		).toStrictEqual(
+			{
+				accepted: [true, false, true, false],
+				sending: ["abc123"],
+				failed: [],
+				toasts: [
+					{
+						kind: "error",
+						message: "Message couldn’t be sent. Try again.",
+						description: "agent is working",
+					},
+				],
+				requested: ["abc123"],
+				sends: 2,
+				ranOut:
+				{
+					control: null,
+					stopping: [],
+					announced: "",
+				},
+			},
+		);
 	});
 });
