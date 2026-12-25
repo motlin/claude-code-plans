@@ -200,7 +200,7 @@ export function useLiveHerdrPrompt(
 					if (activeSendRef.current !== active)
 					{
 						addFailedSend(sessionId, active.row);
-						return "failed";
+						return "not-delivered";
 					}
 					active.held = true;
 					setState(
@@ -210,7 +210,7 @@ export function useLiveHerdrPrompt(
 							rejection: null,
 						},
 					);
-					return "failed";
+					return "held";
 				}
 				if (rejection === "throw")
 				{
@@ -222,7 +222,7 @@ export function useLiveHerdrPrompt(
 				{
 					addFailedSend(sessionId, active.row);
 					settle(EMPTY_LIVE_HERDR_PROMPT_STATE);
-					return "failed";
+					return "not-delivered";
 				}
 				// Upstream `local_send_rejected`: the bubble goes, the card and the refilled composer take over.
 				// A prompt whose tiles came back can't be resent as is, and its draft carries no failedSend.
@@ -245,7 +245,7 @@ export function useLiveHerdrPrompt(
 						},
 					},
 				);
-				return "failed";
+				return "refilled";
 			}
 		},
 		[postPrompt, sessionId, setState, transcriptRecordCount],

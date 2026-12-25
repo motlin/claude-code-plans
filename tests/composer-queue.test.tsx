@@ -505,7 +505,7 @@ describe("409 agent_not_ready → queued", () =>
 		]);
 	});
 
-	it("useLiveHerdrPrompt reports sent and failed deliveries", async () =>
+	it("useLiveHerdrPrompt reports sent and not-delivered prompts", async () =>
 	{
 		const postPrompt = vi
 			.fn<(sessionId: string, prompt: string) => Promise<void>>()
@@ -523,7 +523,7 @@ describe("409 agent_not_ready → queued", () =>
 			deliveries.push(await result.current.send("Bob's prompt"));
 		});
 
-		expect(deliveries).toStrictEqual(["sent", "failed"]);
+		expect(deliveries).toStrictEqual(["sent", "not-delivered"]);
 	});
 });
 

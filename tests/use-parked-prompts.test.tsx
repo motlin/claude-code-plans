@@ -3,15 +3,21 @@
 import {act, cleanup, renderHook} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {useLiveHerdrPrompt} from "../src/components/use-live-herdr-prompt";
 import type {DeliveryResult} from "../src/hooks/use-composer-queue";
 import {type ParkedPromptsOptions, resetParkedPrompts, useParkedPrompts} from "../src/hooks/use-parked-prompts";
+import {HerdrRequestError} from "../src/lib/api/herdr";
 import {clearComposerQueues, dispatchComposerQueue, newQueuedPrompt} from "../src/lib/composer-queue";
+import {resetFailedSendCache} from "../src/lib/failed-send-store";
+import type {SessionLine} from "../src/lib/transcript";
 import type {UsageSummary} from "../src/lib/usage";
 
 const T0 = Date.UTC(2026, 10, 6, 7, 0);
 const RESETS_AT = T0 / 1000 + 60;
 const DUE = 150_000;
 const SESSION = "session-parked";
+
+const NO_LINES: readonly SessionLine[] = [];
 
 function spent(resetsAt = RESETS_AT): UsageSummary
 {
@@ -50,6 +56,8 @@ afterEach(() =>
 	cleanup();
 	clearComposerQueues();
 	resetParkedPrompts();
+	localStorage.clear();
+	resetFailedSendCache();
 	vi.useRealTimers();
 });
 
@@ -308,28 +316,256 @@ describe("useParkedPrompts", () =>
 		);
 	});
 
-	it("forfeits the window when a machine send fails past the floor, as upstream's ej does", async () =>
+	it.each<DeliveryResult>(["held", "not-delivered", "refilled"])(
+		"gives up a message whose machine send ends %s, and forfeits the window for the rest, as upstream's ej does",
+		async (ending) =>
+		{
+			const {result, deliver} = setup({}, [ending]);
+			act(() =>
+			{
+				result.current.park("Alice's follow-up");
+				result.current.park("Bob's follow-up");
+			});
+			await advanceTo(DUE + 200_000);
+			expect(
+				{
+					delivered: deliver.mock.calls,
+					items: texts(result.current.items),
+					willAutoSend: result.current.willAutoSend,
+				},
+			).toStrictEqual(
+				{
+					delivered: [["Alice's follow-up"]],
+					items: ["Bob's follow-up"],
+					willAutoSend: false,
+				},
+			);
+		},
+	);
+
+	it.each([
+		{
+			code: "session-not-found",
+			phase: "held",
+			failed: [],
+			posts: 2,
+		},
+		{
+			code: "agent_prompt_stalled",
+			phase: "idle",
+			failed: ["Alice's follow-up"],
+			posts: 1,
+		},
+	])("leaves a message herdr refuses with $code to the live prompt alone", async ({code, phase, failed, posts}) =>
 	{
-		const {result, deliver} = setup({}, ["failed"]);
+		const postPrompt = vi
+			.fn<(sessionId: string, prompt: string) => Promise<void>>()
+			.mockRejectedValueOnce(new HerdrRequestError("refused", 502, code))
+			.mockResolvedValue(undefined);
+		const {result, rerender} = renderHook(
+			({hasLivePane}: {hasLivePane: boolean}) =>
+			{
+				const live = useLiveHerdrPrompt(SESSION, 0, NO_LINES, postPrompt, undefined, hasLivePane);
+				const parked = useParkedPrompts(
+					{
+						sessionId: SESSION,
+						usage: spent(),
+						busy: live.state.isPending,
+						blocked: false,
+						archived: false,
+						interruptedAt: null,
+						deliver: live.send,
+						jitter: () => 0,
+					},
+				);
+				return {
+					live,
+					parked,
+				};
+			},
+			{
+				initialProps:
+				{
+					hasLivePane: false,
+				},
+			},
+		);
 		act(() =>
 		{
-			result.current.park("Alice's follow-up");
+			result.current.parked.park("Alice's follow-up");
 		});
+		await advanceTo(DUE);
+		const refused =
+		{
+			parked: texts(result.current.parked.items),
+			phase: result.current.live.state.phase,
+			failed: result.current.live.failedSends.map(({prompt}) => prompt),
+		};
+		rerender(
+			{
+				hasLivePane: true,
+			},
+		);
 		await advanceTo(DUE + 200_000);
 		expect(
 			{
-				delivered: deliver.mock.calls.length,
-				items: texts(result.current.items),
-				willAutoSend: result.current.willAutoSend,
+				refused,
+				posts: postPrompt.mock.calls.map(([, prompt]) => prompt),
 			},
 		).toStrictEqual(
 			{
-				delivered: 1,
-				items: ["Alice's follow-up"],
-				willAutoSend: false,
+				refused:
+				{
+					parked: [],
+					phase,
+					failed,
+				},
+				posts: Array.from(
+					{
+						length: posts,
+					},
+					() => "Alice's follow-up",
+				),
 			},
 		);
 	});
+
+	it.each(["while the send is in flight", "while the sent turn runs"])(
+		"ends a session's flush when the page leaves it %s, sending nothing of the next session's early",
+		async (moment) =>
+		{
+			const delivered: string[] = [];
+			let settleFirst = () =>
+			{
+			};
+			const deliverAlice = async (text: string): Promise<DeliveryResult> =>
+			{
+				delivered.push(`alice: ${text}`);
+				if (delivered.length > 1) return "sent";
+				return new Promise((resolve) =>
+				{
+					settleFirst = () =>
+					{
+						resolve("sent");
+					};
+				});
+			};
+			const deliverBob = async (text: string): Promise<DeliveryResult> =>
+			{
+				delivered.push(`bob: ${text}`);
+				return Promise.resolve("sent");
+			};
+			const {result, rerender} = setup(
+				{
+					deliver: deliverAlice,
+				},
+			);
+			act(() =>
+			{
+				result.current.park("first");
+				result.current.park("second");
+			});
+			dispatchComposerQueue(
+				"session-bob",
+				{
+					type: "enqueue",
+					item:
+					{
+						...newQueuedPrompt("third"),
+						parked:
+						{
+							parkedAtMs: T0,
+							parkedForResetsAt: RESETS_AT,
+						},
+					},
+				},
+			);
+			rerender(
+				{
+					usage: CLEAR,
+				},
+			);
+			await act(async () =>
+			{
+				result.current.sendAnyway();
+				await Promise.resolve();
+			});
+			const settle = async () =>
+				act(async () =>
+				{
+					settleFirst();
+					await Promise.resolve();
+				});
+			const openBob = () =>
+			{
+				rerender(
+					{
+						sessionId: "session-bob",
+						deliver: deliverBob,
+						busy: false,
+					},
+				);
+			};
+			if (moment === "while the sent turn runs")
+			{
+				rerender(
+					{
+						busy: true,
+					},
+				);
+				await settle();
+				openBob();
+			}
+			else
+			{
+				openBob();
+				await settle();
+			}
+			await advanceTo(1000);
+			const onArrival =
+			{
+				delivered: [...delivered],
+				items: texts(result.current.items),
+				flushing: result.current.flushing,
+			};
+			rerender(
+				{
+					usage: spent(),
+				},
+			);
+			await advanceTo(DUE - 1);
+			const beforeReset = [...delivered];
+			await advanceTo(DUE);
+			const atReset = [...delivered];
+			rerender(
+				{
+					sessionId: SESSION,
+					deliver: deliverAlice,
+				},
+			);
+			await advanceTo(DUE + 12_000);
+			expect(
+				{
+					onArrival,
+					beforeReset,
+					atReset,
+					backOnAlice: delivered,
+				},
+			).toStrictEqual(
+				{
+					onArrival:
+					{
+						delivered: ["alice: first"],
+						items: ["third"],
+						flushing: false,
+					},
+					beforeReset: ["alice: first"],
+					atReset: ["alice: first", "bob: third"],
+					backOnAlice: ["alice: first", "bob: third", "alice: second"],
+				},
+			);
+		},
+	);
 
 	it("sends at once on Send anyway, one held message per idle", async () =>
 	{

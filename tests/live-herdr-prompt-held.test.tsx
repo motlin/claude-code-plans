@@ -83,7 +83,7 @@ describe("useLiveHerdrPrompt held for the terminal", () =>
 				},
 			).toStrictEqual(
 				{
-					delivery: "failed",
+					delivery: "held",
 					state:
 					{
 						phase: "held",
@@ -653,7 +653,7 @@ describe("useLiveHerdrPrompt held while the pane table already says live", () =>
 				},
 			).toStrictEqual(
 				{
-					delivery: "failed",
+					delivery: left === "before" ? "not-delivered" : "held",
 					bob:
 					{
 						state: IDLE,

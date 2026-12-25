@@ -6,6 +6,7 @@ import {ApiErrorCard, type ApiErrorRecovery} from "../src/components/api-error-c
 import {preloadErrorRecoveryActions} from "../src/components/error-recovery-actions-entry";
 import {type HardBlockHost, HardBlockHostContext} from "../src/components/hard-block-host";
 import {SessionChat} from "../src/components/session-chat";
+import type {DeliveryResult} from "../src/hooks/use-composer-queue";
 import {errorRecoveryHandlers, type ModelRetry} from "../src/lib/session-error-recovery";
 import {latestHardBlock} from "../src/lib/hard-block";
 import {processTranscript} from "../src/lib/transcript";
@@ -1493,9 +1494,7 @@ describe("SessionChat error recovery", () =>
 
 	it("gives the last-entry 529 card the session's Try again, which types exactly Try again", async () =>
 	{
-		const send = vi.fn<(text: string) => Promise<"sent" | "not-ready" | "failed">>(async () =>
-			Promise.resolve("sent"),
-		);
+		const send = vi.fn<(text: string) => Promise<DeliveryResult>>(async () => Promise.resolve("sent"));
 		const recovery = errorRecoveryHandlers(
 			{
 				retryable: true,
@@ -1516,9 +1515,7 @@ describe("SessionChat error recovery", () =>
 
 	it("types exactly /compact from a context-window card's Compact session", async () =>
 	{
-		const send = vi.fn<(text: string) => Promise<"sent" | "not-ready" | "failed">>(async () =>
-			Promise.resolve("sent"),
-		);
+		const send = vi.fn<(text: string) => Promise<DeliveryResult>>(async () => Promise.resolve("sent"));
 		const recovery = errorRecoveryHandlers(
 			{
 				retryable: true,

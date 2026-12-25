@@ -133,9 +133,7 @@ describe("errorRecoveryHandlers", () =>
 {
 	it("returns no recovery when the session is neither retryable nor idle", () =>
 	{
-		const send = vi.fn<(text: string) => Promise<"sent" | "not-ready" | "failed">>(async () =>
-			Promise.resolve("sent"),
-		);
+		const send = vi.fn<(text: string) => Promise<DeliveryResult>>(async () => Promise.resolve("sent"));
 		expect(
 			errorRecoveryHandlers(
 				{
@@ -150,9 +148,7 @@ describe("errorRecoveryHandlers", () =>
 
 	it("types exactly Try again and /compact into the pane", async () =>
 	{
-		const send = vi.fn<(text: string) => Promise<"sent" | "not-ready" | "failed">>(async () =>
-			Promise.resolve("sent"),
-		);
+		const send = vi.fn<(text: string) => Promise<DeliveryResult>>(async () => Promise.resolve("sent"));
 		const enqueue = vi.fn<(text: string) => void>();
 		const recovery = errorRecoveryHandlers(
 			{
@@ -180,9 +176,7 @@ describe("errorRecoveryHandlers", () =>
 
 	it("queues the prompt when the pane's agent is not ready, like the composer's send", async () =>
 	{
-		const send = vi.fn<(text: string) => Promise<"sent" | "not-ready" | "failed">>(async () =>
-			Promise.resolve("not-ready"),
-		);
+		const send = vi.fn<(text: string) => Promise<DeliveryResult>>(async () => Promise.resolve("not-ready"));
 		const enqueue = vi.fn<(text: string) => void>();
 		errorRecoveryHandlers(
 			{
@@ -418,7 +412,7 @@ describe("sendCompact", () =>
 	{
 		const sent = deps(async () => Promise.resolve("sent"));
 		const notReady = deps(async () => Promise.resolve("not-ready"));
-		const held = deps(async () => Promise.resolve("failed"));
+		const held = deps(async () => Promise.resolve("held"));
 		await sendCompact(sent);
 		await sendCompact(notReady);
 		await sendCompact(held);

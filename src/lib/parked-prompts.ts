@@ -194,8 +194,11 @@ export function beginRun(window: ParkWindow, initiator: ParkInitiator, nowMs: nu
 			};
 }
 
-/** How a flush ended (upstream `y2`/`b2`): `halted` sent something, or tried to, and stopped early. */
-export type ParkRunOutcome = "drained" | "stopped" | "untouched" | "refused" | "halted";
+/**
+ * How a flush ended (upstream `y2`/`b2`): `halted` sent something, or tried to, and stopped early; `left` stopped
+ * because the page moved off the session, so the rest may still auto-send once it is back.
+ */
+export type ParkRunOutcome = "drained" | "stopped" | "untouched" | "refused" | "left" | "halted";
 
 /** Upstream `ej`. */
 export function settleRun(
@@ -221,6 +224,7 @@ export function settleRun(
 			return settled;
 		case "untouched":
 		case "refused":
+		case "left":
 			return settled;
 		case "halted":
 			if (initiator === "user")

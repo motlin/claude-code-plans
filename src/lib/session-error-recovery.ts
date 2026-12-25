@@ -84,7 +84,7 @@ const COMPACT_FAILED_MESSAGE = "Couldn’t start compacting.";
 /** What a Compact session click needs: the throwing send, the queue, the toast and upstream's `xS` guard. */
 export interface CompactDeps
 {
-	/** The live pane send; a refused send throws (a held one resolves `"failed"`, silent like `SendStoppedByPromptError`). */
+	/** The live pane send; a refused send throws (a held one resolves `"held"`, silent like `SendStoppedByPromptError`). */
 	send: (
 		prompt: string,
 		options:

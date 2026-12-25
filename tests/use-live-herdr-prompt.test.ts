@@ -404,7 +404,7 @@ describe("useLiveHerdrPrompt records a rejected send", () =>
 			},
 		).toStrictEqual(
 			{
-				result: "failed",
+				result: "refilled",
 				state:
 				{
 					phase: "idle",
@@ -557,7 +557,7 @@ describe("useLiveHerdrPrompt records a rejected send", () =>
 			},
 		).toStrictEqual(
 			{
-				results: ["failed", "not-ready"],
+				results: ["held", "not-ready"],
 				phase: "held",
 				refills: [],
 			},
@@ -804,7 +804,7 @@ describe("useLiveHerdrPrompt keeps a refused send as a durable Not delivered row
 			},
 		).toStrictEqual(
 			{
-				result: "failed",
+				result: "not-delivered",
 				state: CLEARED,
 				failed: [
 					{

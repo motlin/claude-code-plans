@@ -38,17 +38,34 @@ const MAX_TIMER_MS = 30_000;
 let windows = new Map<string, ParkWindow>();
 /** Sessions whose verdict was ever exceeded (upstream's `sawExceeded` latch). */
 const sawExceeded = new Set<string>();
+/** The flush each session is running; a run only ever sends its own session's messages. */
+const runs = new Map<string, FlushRun>();
 /** Upstream `Dr`: the cross-session fire slot. */
 let nextFreeAt = 0;
 let ledgerVersion = 0;
 const listeners = new Set<() => void>();
 
+function notifyLedger(): void
+{
+	ledgerVersion += 1;
+	for (const listener of listeners) listener();
+}
+
 function storeWindow(sessionId: string, window: ParkWindow): void
 {
 	if (windows.get(sessionId) === window) return;
 	windows = new Map(windows).set(sessionId, window);
-	ledgerVersion += 1;
-	for (const listener of listeners) listener();
+	notifyLedger();
+}
+
+/** Ends the run and settles its window, unless the run already ended. */
+function finishRun(sessionId: string, run: FlushRun, outcome: ParkRunOutcome): void
+{
+	if (runs.get(sessionId) !== run) return;
+	runs.delete(sessionId);
+	const window = windows.get(sessionId);
+	if (window !== undefined) storeWindow(sessionId, settleRun(window, run.initiator, outcome, Date.now()));
+	notifyLedger();
 }
 
 function subscribe(listener: () => void): () => void
@@ -62,14 +79,14 @@ function getLedgerVersion(): number
 	return ledgerVersion;
 }
 
-/** Test seam: forget every window, the exceeded latches and the fire slot. */
+/** Test seam: forget every window, run, the exceeded latches and the fire slot. */
 export function resetParkedPrompts(): void
 {
 	windows = new Map();
+	runs.clear();
 	sawExceeded.clear();
 	nextFreeAt = 0;
-	ledgerVersion += 1;
-	for (const listener of listeners) listener();
+	notifyLedger();
 }
 
 function verdictOf(
@@ -136,6 +153,8 @@ interface FlushRun
 	initiator: ParkInitiator;
 	dispatched: boolean;
 	inFlight: boolean;
+	/** The page left the session with a send in flight: the run ends when that send does. */
+	left: boolean;
 }
 
 let nextParkedId = 1;
@@ -165,8 +184,7 @@ export function useParkedPrompts({
 	{
 		setTick((value) => value + 1);
 	}, []);
-	const [flushing, setFlushing] = useState(false);
-	const flushRef = useRef<FlushRun | null>(null);
+	const flushing = runs.has(sessionId);
 	const latest = useRef(
 		{
 			usage,
@@ -233,42 +251,48 @@ export function useParkedPrompts({
 		[sessionId],
 	);
 
-	const finish = useCallback(
-		(outcome: ParkRunOutcome) =>
-		{
-			const run = flushRef.current;
-			if (run === null) return;
-			flushRef.current = null;
-			setFlushing(false);
-			const window = windows.get(sessionId);
-			if (window !== undefined) storeWindow(sessionId, settleRun(window, run.initiator, outcome, Date.now()));
-		},
-		[sessionId],
-	);
-
 	const startFlush = useCallback(
 		(initiator: ParkInitiator) =>
 		{
-			if (flushRef.current !== null) return;
+			if (runs.has(sessionId)) return;
 			const nowMs = Date.now();
 			const window = liveWindow(nowMs);
 			if (window !== undefined) storeWindow(sessionId, beginRun(window, initiator, nowMs));
-			flushRef.current =
-			{
-				initiator,
-				dispatched: false,
-				inFlight: false,
-			};
-			setFlushing(true);
+			runs.set(
+				sessionId,
+				{
+					initiator,
+					dispatched: false,
+					inFlight: false,
+					left: false,
+				},
+			);
+			notifyLedger();
 		},
 		[liveWindow, sessionId],
+	);
+
+	// A flush needs its session's page to tell when the turn it started ends, so leaving the session ends it.
+	useEffect(
+		() => () =>
+		{
+			const run = runs.get(sessionId);
+			if (run === undefined) return;
+			if (run.inFlight) run.left = true;
+			else finishRun(sessionId, run, "left");
+		},
+		[sessionId],
 	);
 
 	// The flush (upstream `y2`): one held prompt per idle, head first.
 	useEffect(() =>
 	{
-		const run = flushRef.current;
-		if (!flushing || run === null || run.inFlight) return;
+		const run = runs.get(sessionId);
+		if (!flushing || run === undefined || run.inFlight) return;
+		const finish = (outcome: ParkRunOutcome) =>
+		{
+			finishRun(sessionId, run, outcome);
+		};
 		const head = items[0];
 		if (head === undefined)
 		{
@@ -306,21 +330,26 @@ export function useParkedPrompts({
 			{
 				run.dispatched = true;
 				if (parkedPrompts(getComposerQueue(sessionId)).length === 0) finish("drained");
+				else if (run.left) finish("left");
 				else bump();
 				return;
 			}
-			dispatchComposerQueue(
-				sessionId,
-				{
-					type: "enqueue",
-					item: head,
-					position: "front",
-				},
-			);
+			// Any other ending gave the message a new owner, and parking it again would send it twice.
+			if (result === "not-ready")
+			{
+				dispatchComposerQueue(
+					sessionId,
+					{
+						type: "enqueue",
+						item: head,
+						position: "front",
+					},
+				);
+			}
 			// herdr's not-ready is upstream's pending turn: nothing was sent, so the window only waits 45 s.
 			finish(result === "not-ready" && !run.dispatched ? "untouched" : "halted");
 		});
-	}, [archived, bump, busy, finish, flushing, items, sessionId, tick]);
+	}, [archived, bump, busy, flushing, items, sessionId, tick]);
 
 	// A Stop: the auto-sent turn's flush ends as stopped, else upstream `nj` may forfeit the window.
 	const seenInterrupt = useRef(interruptedAt);
@@ -329,9 +358,10 @@ export function useParkedPrompts({
 		if (interruptedAt === seenInterrupt.current) return;
 		seenInterrupt.current = interruptedAt;
 		if (interruptedAt === null) return;
-		if (flushRef.current !== null)
+		const run = runs.get(sessionId);
+		if (run !== undefined)
 		{
-			finish("stopped");
+			finishRun(sessionId, run, "stopped");
 			return;
 		}
 		const window = windows.get(sessionId);
@@ -357,7 +387,7 @@ export function useParkedPrompts({
 				},
 			);
 		}
-	}, [finish, interruptedAt, sessionId]);
+	}, [interruptedAt, sessionId]);
 
 	// The scheduler (upstream `aj`): wake every ≤30 s until due, then claim the cross-session slot and fire.
 	const due = plan?.dueAt ?? null;
@@ -404,12 +434,12 @@ export function useParkedPrompts({
 			{
 				limit: latest.current.usage === undefined ? null : limitReached(latest.current.usage, nowMs),
 				heldCount: latest.current.items.length,
-				flushing: flushRef.current !== null,
+				flushing: runs.has(sessionId),
 				archived: latest.current.archived,
 				nowMs,
 			},
 		);
-	}, []);
+	}, [sessionId]);
 
 	const park = useCallback(
 		(text: string, context: PromptContext = {}) =>

@@ -12,8 +12,12 @@ import
 } from "../lib/composer-queue";
 import {announce, markLanded} from "../lib/landed-store";
 
-/** How a prompt delivery ended; `not-ready` is herdr's 409 agent_not_ready. */
-export type DeliveryResult = "sent" | "not-ready" | "failed";
+/**
+ * Who has the prompt once its delivery ends: herdr (`sent`), the live prompt's row that waits for a pane (`held`),
+ * a durable Not delivered row (`not-delivered`), the composer (`refilled`), or still the caller, the only one that
+ * may queue it again (`not-ready`, herdr's 409 agent_not_ready).
+ */
+export type DeliveryResult = "sent" | "held" | "not-delivered" | "refilled" | "not-ready";
 
 /** Upstream's toast when a queued message's Send now (`promoteQueued`) fails. */
 export const SEND_NOW_FAILED_MESSAGE = "Couldn’t send the message now. It’s still in the queue.";
