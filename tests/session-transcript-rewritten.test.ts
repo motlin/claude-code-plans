@@ -300,6 +300,70 @@ describe("lines the server wrote but never sent", () =>
 		unsubscribe();
 	});
 
+	it("fills a gap wider than the tail window page by page, keeping what is loaded, and starts over from the tail when the file no longer holds it", async () =>
+	{
+		const requested: string[] = [];
+		let served: Record<string, TranscriptData> = {};
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+		{
+			const {search} = new URL(String(input), "http://localhost");
+			requested.push(search);
+			return Promise.resolve(jsonResponse(served[search]));
+		});
+		const {queryClient, unsubscribe} = observedClient(transcript(rows(2, 3, 4, 5), 2));
+		const cached = () => queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript(SESSION));
+
+		// Rows 6 to 9 were never sent, and the newest window holds only rows 9 and 10.
+		served =
+		{
+			"": transcript(rows(9, 10), 9),
+			"?before=9": transcript(rows(7, 8), 7),
+			"?before=7": transcript(rows(5, 6), 5),
+		};
+		applySessionLinesAppended(queryClient, SESSION, appended(1010, 10));
+		await vi.waitFor(() =>
+		{
+			expect(cached()).toStrictEqual(transcript(rows(2, 3, 4, 5, 6, 7, 8, 9, 10), 2));
+		});
+		expect(requested.splice(0)).toStrictEqual(["", "?before=9", "?before=7"]);
+
+		// Row 10 is gone from the file, so nothing says where the loaded rows join it.
+		served =
+		{
+			"": transcript(rows(23, 24), 13),
+			"?before=13": transcript(rows(12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22), 2),
+		};
+		applySessionLinesAppended(queryClient, SESSION, appended(1014, 24));
+		await vi.waitFor(() =>
+		{
+			expect(cached()).toStrictEqual(transcript(rows(23, 24), 13));
+		});
+		expect(requested).toStrictEqual(["", "?before=13"]);
+		unsubscribe();
+	});
+
+	it("drops a tail read still in flight when the file is rewritten, so its old rows cannot come back", async () =>
+	{
+		const responders = deferredFetches();
+		const {queryClient, unsubscribe} = observedClient(transcript(rows(0, 1), 0));
+
+		applySessionTranscriptTail(queryClient, SESSION, 1003);
+		await requests(responders, 1);
+		const rewritten = applySessionTranscriptRewritten(queryClient, SESSION);
+		await requests(responders, 2);
+		const fresh = transcript(rows(0, 2), 0);
+		responders[1]!(fresh);
+		await rewritten;
+		responders[0]!(transcript(rows(0, 1, 2), 0));
+		await new Promise((resolve) =>
+		{
+			setTimeout(resolve, 0);
+		});
+
+		expect(queryClient.getQueryData(sessionQueryKeys.transcript(SESSION))).toStrictEqual(fresh);
+		unsubscribe();
+	});
+
 	it("applies an append that arrives while the first transcript read is in flight", async () =>
 	{
 		const responders = deferredFetches();

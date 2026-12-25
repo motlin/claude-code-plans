@@ -540,7 +540,7 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 		expect(client.getQueryState(sessionQueryKeys.transcript(SESSION_ID))?.isInvalidated).toBe(false);
 	});
 
-	it("catches the open transcript up on lines appended while disconnected", async () =>
+	it("catches the open transcript up on lines appended while disconnected, however many, keeping the pages it holds", async () =>
 	{
 		const record = (uuid: string) => (
 		{
@@ -561,17 +561,26 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 		};
 		const tail: TranscriptData =
 		{
-			records: [record("uuid-1"), record("uuid-2")],
+			records: [record("uuid-3")],
 			byteOffset: 0,
-			startIndex: 1,
-			precedingMessageCount: 1,
+			startIndex: 3,
+			precedingMessageCount: 3,
 			hiddenUuids: [],
 			cuts: [],
 			chainVersion: "v1",
 			chapters: [],
 			goalRows: [],
 		};
-		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(Response.json(tail)));
+		const beforeTail: TranscriptData =
+		{
+			...tail,
+			records: [record("uuid-1"), record("uuid-2")],
+			startIndex: 1,
+			precedingMessageCount: 1,
+		};
+		const fetchMock = vi.fn<typeof fetch>(async (input) =>
+			Promise.resolve(Response.json(String(input).endsWith("?before=3") ? beforeTail : tail)),
+		);
 		vi.stubGlobal("fetch", fetchMock);
 
 		function TranscriptProbe(): null
@@ -610,7 +619,7 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 		{
 			expect(client.getQueryData(sessionQueryKeys.transcript(SESSION_ID))).toStrictEqual(
 				{
-					records: [record("uuid-0"), record("uuid-1"), record("uuid-2")],
+					records: [record("uuid-0"), record("uuid-1"), record("uuid-2"), record("uuid-3")],
 					byteOffset: 0,
 					startIndex: 0,
 					precedingMessageCount: 0,
@@ -623,7 +632,8 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 			);
 		});
 		expect(fetchMock.mock.calls.map(([url]) => String(url))).toStrictEqual([
-			expect.stringContaining(`/api/sessions/${SESSION_ID}/transcript`),
+			expect.stringMatching(new RegExp(`/api/sessions/${SESSION_ID}/transcript$`)),
+			expect.stringMatching(new RegExp(`/api/sessions/${SESSION_ID}/transcript\\?before=3$`)),
 		]);
 	});
 });

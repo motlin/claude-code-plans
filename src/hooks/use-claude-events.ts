@@ -1329,8 +1329,9 @@ function transcriptForEvent(queryClient: QueryClient, sessionId: string, apply: 
 }
 
 /**
- * Re-read the transcript tail because the cached window misses lines. The read starts now, so it holds everything the
- * event that revealed the gap spoke of; events that arrive meanwhile are held and applied to its result.
+ * Read the lines the cached window misses, from its end to the file's; `transcriptQueryOptions` merges them on. The read
+ * starts now, so it holds everything the event that revealed the gap spoke of; events that arrive meanwhile are held and
+ * applied to its result.
  */
 async function catchUpTranscript(queryClient: QueryClient, sessionId: string): Promise<void>
 {
@@ -1450,6 +1451,13 @@ export async function applySessionTranscriptRewritten(queryClient: QueryClient, 
 	if (queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript(sessionId)) === undefined) return;
 	// Also the token: an overlapping rewrite takes the held events over, and then only that one writes.
 	const held = holdEvents(sessionId);
+	// A refetch in flight may have read the old file, and its rows would merge back into the replacement.
+	void queryClient.cancelQueries(
+		{
+			queryKey: sessionQueryKeys.transcript(sessionId),
+			exact: true,
+		},
+	);
 	try
 	{
 		const fresh = await fetchTranscriptTail(sessionId);
@@ -1479,9 +1487,10 @@ export async function applySessionTranscriptRewritten(queryClient: QueryClient, 
  * missed live events would have refreshed are invalidated: session lists,
  * active sessions, session metadata and transcripts, approvals,
  * notifications and pending questions. Everything else stays cached rather than refetching on
- * every dropped connection. A transcript refetch serves the tail, which
- * `transcriptQueryOptions` merges onto the cached window, so lines appended
- * during the gap land without discarding pages already scrolled back through.
+ * every dropped connection. A transcript refetch serves the tail and any lines
+ * between it and the cached window, which `transcriptQueryOptions` merges, so
+ * lines appended during the gap land without discarding pages already scrolled
+ * back through.
  */
 export function applyReconnected(queryClient: QueryClient): void
 {

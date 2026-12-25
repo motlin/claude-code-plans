@@ -720,6 +720,39 @@ export async function fetchTranscriptTail(id: string): Promise<TranscriptData>
 	return apiFetch(`/api/sessions/${encodeURIComponent(id)}/transcript`, TranscriptResponse);
 }
 
+/**
+ * The transcript as a refetch should find it: the tail window, extended back by earlier pages until it joins the cached
+ * window, since `mergeTranscriptData` drops a cached window the tail doesn't reach. Just the tail when nothing is
+ * cached, when the chain moved, or when the file no longer holds the cached window's newest row where the pages pass it
+ * (it was rewritten).
+ */
+async function fetchTranscriptJoiningCache(queryClient: QueryClient, id: string): Promise<TranscriptData>
+{
+	const tail = await fetchTranscriptTail(id);
+	const cached = queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript(id));
+	if (cached === undefined || cached.chainVersion !== tail.chainVersion) return tail;
+	const cachedEnd = transcriptEndIndex(cached);
+	if (tail.startIndex <= cachedEnd) return tail;
+	const newestUuid = cached.records.map(uuidOf).findLast((uuid) => uuid !== undefined);
+	if (newestUuid === undefined) return tail;
+
+	let joined = tail;
+	let reachesNewest = false;
+	while (!reachesNewest || joined.startIndex > cachedEnd)
+	{
+		if (joined.startIndex <= cached.startIndex) return tail;
+		const page = await apiFetch(
+			`/api/sessions/${encodeURIComponent(id)}/transcript?before=${joined.startIndex}`,
+			TranscriptResponse,
+		);
+		// A page of one line that doesn't parse holds no records and moves nothing, so paging on would never end.
+		if (page.chainVersion !== tail.chainVersion || page.startIndex >= joined.startIndex) return tail;
+		reachesNewest ||= page.records.some((record) => uuidOf(record) === newestUuid);
+		joined = mergeTranscriptData(joined, page);
+	}
+	return joined;
+}
+
 /** Windows handed to `replaceTranscriptData`, which `structuralSharing` must store as they are instead of merging. */
 const transcriptReplacements = new WeakSet<object>();
 
@@ -738,7 +771,7 @@ export const transcriptQueryOptions = (id: string) =>
 	queryOptions(
 		{
 			queryKey: sessionQueryKeys.transcript(id),
-			queryFn: async () => fetchTranscriptTail(id),
+			queryFn: async ({client}) => fetchTranscriptJoiningCache(client, id),
 			structuralSharing: (oldData, newData) =>
 			{
 				const refreshed = TranscriptResponse.parse(newData);
