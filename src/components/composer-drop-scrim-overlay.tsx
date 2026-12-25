@@ -1,5 +1,6 @@
 import {createPortal} from "react-dom";
-import {DROP_SCRIM_Z_INDEX, DropIcons} from "./drop-overlay";
+import {ESCAPE_Z} from "../lib/overlay-layers";
+import {DropIcons} from "./drop-overlay";
 
 /** Upstream's `ChatComposerDropScrim` (shared-5 `gs`): a blurred full-viewport frame while files are dragged. */
 export function ComposerDropScrim()
@@ -12,7 +13,7 @@ export function ComposerDropScrim()
 				className="cds-reset fixed inset-0 pointer-events-none"
 				style={
 				{
-					zIndex: DROP_SCRIM_Z_INDEX,
+					zIndex: ESCAPE_Z,
 				}}
 			>
 				<div

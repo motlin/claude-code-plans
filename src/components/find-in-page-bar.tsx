@@ -18,6 +18,7 @@ import
 	subscribeFindProviders,
 	subscribeFindResults,
 } from "../lib/find-in-page/store";
+import {ESCAPE_Z} from "../lib/overlay-layers";
 import {matchesShortcut} from "../lib/shortcuts/match";
 import {cdsButtonClass} from "./ui/cds-button";
 import {CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
@@ -25,8 +26,6 @@ import {Icon} from "./ui/icon";
 
 /** Upstream `mk`: the search waits this long after the last keystroke. */
 const FIND_DEBOUNCE_MS = 120;
-/** Upstream `ht`. */
-const FIND_BAR_Z_INDEX = 9000;
 
 /** Upstream `RN`: a cds Surface at `elevation:"panel"`. */
 const BAR_CLASS =
@@ -376,7 +375,7 @@ function FindInPageBar({
 			style={
 			{
 				"--cds-page-bg": "var(--color-surface-2)",
-				zIndex: FIND_BAR_Z_INDEX,
+				zIndex: ESCAPE_Z,
 			}}
 		>
 			<input

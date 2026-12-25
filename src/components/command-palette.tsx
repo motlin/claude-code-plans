@@ -12,6 +12,7 @@ import {useAnsweredSessionIds, withAnsweredHolds} from "../lib/answered-sessions
 import {useFizzyLake} from "../lib/fizzy-lake";
 import {Dialog} from "@base-ui/react/dialog";
 import {Command, useCommandState} from "cmdk";
+import {ESCAPE_Z} from "../lib/overlay-layers";
 import {matchPaletteActions} from "../lib/palette-action-match";
 import {useNavigate, useRouterState} from "@tanstack/react-router";
 import
@@ -251,7 +252,7 @@ import {cardMorphOffset} from "./palette-thumb-measure";
 import {type PaletteThumb, useUsableThumb} from "../lib/palette-thumb-store";
 import {AttachedContextChips} from "./attached-context-chips";
 import {useFileDropTarget} from "./composer-drop-scrim";
-import {DROP_SCRIM_Z_INDEX, DropOverlay} from "./drop-overlay";
+import {DropOverlay} from "./drop-overlay";
 import {collectDroppedFiles, entriesFromDataTransfer} from "../lib/drop-collect";
 import {useToast} from "./toast-context";
 import {CdsButton} from "./ui/button";
@@ -1555,7 +1556,7 @@ function PaletteFileDropZone({
 				className={shown === "idle" ? "fixed inset-0 pointer-events-none" : "fixed inset-0"}
 				style={
 				{
-					zIndex: DROP_SCRIM_Z_INDEX,
+					zIndex: ESCAPE_Z,
 				}}
 				onPointerDown={dismiss}
 				onPointerMove={dismiss}

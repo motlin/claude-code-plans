@@ -6,8 +6,8 @@ import {useRef} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {type FileDropPriority, useFileDropTarget} from "../src/components/composer-drop-scrim";
 import {ComposerDropScrim} from "../src/components/composer-drop-scrim-overlay";
-import {DROP_SCRIM_Z_INDEX} from "../src/components/drop-overlay";
 import {ICON_SIZE_TABLE, iconFontSize} from "../src/lib/icon-sizes";
+import {ESCAPE_Z} from "../src/lib/overlay-layers";
 
 const onFileDrop = vi.fn<(files: readonly File[]) => void>();
 
@@ -184,15 +184,9 @@ describe("page-wide drop scrim", () =>
 
 	it("stacks above every other local overlay", () =>
 	{
-		// The scrim and the palette drop zone's shared constant; upstream's find bar (`ht`) and toast viewport (`W_`), which share the 9000 tier; and the focus-landing ring's
-		// pseudo-element, which stacks inside its own context rather than over the page.
-		const peers = new Set([
-			"src/components/drop-overlay.tsx",
-			"src/components/find-in-page-bar.tsx",
-			"src/components/toast.tsx",
-		]);
+		// Upstream's toast viewport (`W_`) shares the 9000 tier, and the focus-landing ring's pseudo-element stacks inside its own context rather than over the page.
 		const values = globSync("src/**/*.{ts,tsx,css}")
-			.filter((path) => !peers.has(path))
+			.filter((path) => path !== "src/components/toast.tsx")
 			.flatMap((path) =>
 				[...readFileSync(path, "utf8").matchAll(/(?:z-\[|zIndex:\s*|z-index:\s*|Z_INDEX = )(\d+)/g)].map(
 					([, value]) => Number(value),
@@ -202,8 +196,8 @@ describe("page-wide drop scrim", () =>
 
 		expect(
 			{
-				scrim: DROP_SCRIM_Z_INDEX,
-				above: Math.max(...values) < DROP_SCRIM_Z_INDEX,
+				scrim: ESCAPE_Z,
+				above: Math.max(...values) < ESCAPE_Z,
 			},
 		).toStrictEqual(
 			{

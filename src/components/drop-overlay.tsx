@@ -58,6 +58,3 @@ export function DropOverlay()
 		</div>
 	);
 }
-
-/** Upstream shared-frame `hZ=9e3`: the scrim escapes the cds overlay bands (all below 100) to paint above every overlay. */
-export const DROP_SCRIM_Z_INDEX = 9000;
