@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {JsonValueSchema} from "./json-value-schema";
 import
 {
 	ArtifactActionSchema,
@@ -395,6 +396,9 @@ const SubagentHandbackInputSchema = z
 	)
 	.strict();
 
+/** The input follows the output schema the caller supplied, so its keys are not Claude Code's to fix. */
+const StructuredOutputInputSchema = z.record(z.string(), JsonValueSchema);
+
 const TaskStopInputSchema = z
 	.object(
 		{
@@ -730,6 +734,7 @@ export const toolInputSchemas =
 	WebSearch: WebSearchInputSchema,
 	SendMessage: SendMessageInputSchema,
 	SubagentHandback: SubagentHandbackInputSchema,
+	StructuredOutput: StructuredOutputInputSchema,
 	TaskStop: TaskStopInputSchema,
 	TaskOutput: TaskOutputInputSchema,
 	Monitor: MonitorInputSchema,

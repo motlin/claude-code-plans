@@ -589,6 +589,16 @@ const BaseHookFields =
 	claude_env: z.record(z.string(), z.string()).optional(),
 	/** The session's scratchpad directory, sent on every event since Claude Code 2.1.3xx. */
 	scratchpad_dir: z.string().optional(),
+	/** The model ID the session runs. */
+	model: z.string().optional(),
+	/** The model's window alone; the statusline's `context_window` also carries the usage. */
+	context_window: z
+		.strictObject(
+			{
+				context_window_size: z.number(),
+			},
+		)
+		.optional(),
 } as const;
 
 /**
@@ -653,7 +663,12 @@ const BashToolResponseObjectSchema = z
 			backgroundedToDeliverMessage: z.boolean().optional(),
 			backgroundCwdHint: z.string().optional(),
 			staleReadFileStateHint: z.string().optional(),
+			backgroundOutputPath: z.string().optional(),
+			timedOutAfterMs: z.number().optional(),
+			backgroundLimitMs: z.number().optional(),
+			subagentCapApplied: z.boolean().optional(),
 			persistedOutputPath: z.string().optional(),
+			persistedOutputSize: z.number().optional(),
 			/** Files the command changed on disk. */
 			bashEditDiff: BashEditDiffSchema.optional(),
 		},
@@ -1169,6 +1184,11 @@ const TOOL_VARIANTS =
 			)
 			.strict(),
 	},
+	StructuredOutput:
+	{
+		input: toolInputSchemas.StructuredOutput,
+		response: z.string(),
+	},
 	TaskStop:
 	{
 		input: toolInputSchemas.TaskStop,
@@ -1299,7 +1319,6 @@ const SessionStartHookEvent = z.strictObject(
 		...BaseHookFields,
 		hook_event_name: z.literal("SessionStart"),
 		source: z.enum(["startup", "resume", "clear", "compact", "fork"]),
-		model: z.string().optional(),
 		session_title: z.string().optional(),
 		// Prompt-cache state sent on resume.
 		// Validated-only (decided 2026-12-01): the cold-resume notice already estimates the resume cost from the
@@ -1412,7 +1431,7 @@ const PreCompactHookEvent = z.strictObject(
 		...BaseHookFields,
 		hook_event_name: z.literal("PreCompact"),
 		trigger: z.enum(["manual", "auto"]).optional(),
-		custom_instructions: z.string().optional(),
+		custom_instructions: z.string().nullish(),
 	},
 );
 
@@ -1428,6 +1447,8 @@ const PostCompactHookEvent = z.strictObject(
 	{
 		...BaseHookFields,
 		hook_event_name: z.literal("PostCompact"),
+		trigger: z.enum(["manual", "auto"]).optional(),
+		compact_summary: z.string().optional(),
 		reason: z.enum(["manual", "auto"]).optional(),
 		tokens_removed: z.number().optional(),
 	},

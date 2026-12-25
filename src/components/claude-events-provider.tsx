@@ -1029,6 +1029,12 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				onReconnected: () =>
 				{
 					applyReconnected(queryClient);
+					// The server may have restarted on a build that accepts the payloads; the next one it rejects shows again.
+					dispatch(
+						{
+							type: "CLEAR_DRIFTS",
+						},
+					);
 				},
 				onStatus: (status) =>
 				{

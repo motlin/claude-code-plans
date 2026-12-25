@@ -116,6 +116,12 @@ describe("HookEventEnvelope", () =>
 		session_id: "abc123",
 		transcript_path: "/Users/user/.claude/projects/-Users-user-project/abc123.jsonl",
 		cwd: "/home/user/project",
+		// Sent on every event, so each event's test below covers them.
+		model: "claude-test-1",
+		context_window:
+		{
+			context_window_size: 123_000,
+		},
 	};
 
 	it("parses SessionStart event", () =>
@@ -859,6 +865,11 @@ describe("HookEventEnvelope", () =>
 					backgroundTaskId: "task-100",
 					backgroundedToDeliverMessage: true,
 					backgroundCwdHint: "/tmp/test",
+					backgroundOutputPath: "/tmp/test/task-100.output",
+					timedOutAfterMs: 1000,
+					backgroundLimitMs: 2000,
+					subagentCapApplied: true,
+					persistedOutputSize: 3000,
 				},
 			},
 		);
@@ -877,6 +888,24 @@ describe("HookEventEnvelope", () =>
 					command: "echo example",
 				},
 				tool_response: "Example command completed.",
+			},
+		);
+		expect(result.success).toBe(true);
+	});
+
+	it("parses PostToolUse for StructuredOutput, whose input follows the caller's schema", () =>
+	{
+		const result = HookEventEnvelope.safeParse(
+			{
+				...baseEnvelope,
+				hook_event_name: "PostToolUse",
+				tool_name: "StructuredOutput",
+				tool_input:
+				{
+					exampleCount: 1,
+					exampleItems: [],
+				},
+				tool_response: "Example output accepted.",
 			},
 		);
 		expect(result.success).toBe(true);
@@ -1104,6 +1133,7 @@ describe("HookEventEnvelope", () =>
 				...baseEnvelope,
 				hook_event_name: "PreCompact",
 				trigger: "auto",
+				custom_instructions: null,
 			},
 		);
 		expect(result.success).toBe(true);
@@ -1125,6 +1155,18 @@ describe("HookEventEnvelope", () =>
 			expect(result.data.reason).toBe("auto");
 			expect(result.data.tokens_removed).toBe(5000);
 		}
+	});
+
+	it("parses PostCompact event with trigger and compact_summary", () =>
+	{
+		const payload =
+		{
+			...baseEnvelope,
+			hook_event_name: "PostCompact",
+			trigger: "auto",
+			compact_summary: "Example summary.",
+		};
+		expect(HookEventEnvelope.parse(payload)).toStrictEqual(payload);
 	});
 
 	it("parses PostCompact event with no optional fields", () =>

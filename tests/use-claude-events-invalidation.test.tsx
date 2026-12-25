@@ -4,6 +4,7 @@ import {QueryClient, QueryClientProvider, useQuery} from "@tanstack/react-query"
 import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {useEffect, type ReactNode} from "react";
+import {HookSchemaDriftBanner} from "../src/components/hook-schema-drift-banner";
 import {useSubscribeSessionRemovals, useSubscribeSessionStates} from "../src/hooks/use-claude-events";
 import {browserStaleChunkDeps, reloadForStaleChunk, STALE_CHUNK_RELOAD_KEY} from "../src/lib/stale-chunk-reload";
 import {ClaudeEventsProvider} from "../src/components/claude-events-provider";
@@ -354,6 +355,35 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 		cleanup();
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+	});
+
+	it("drops the schema-drift banner, which a restarted server may no longer report", () =>
+	{
+		const {eventSource} = renderProvider(<HookSchemaDriftBanner />);
+		const reportDrift = (): void =>
+		{
+			eventSource.emit(
+				DOMAIN_EVENTS.HOOK_SCHEMA_DRIFT,
+				{
+					hookEventName: "Stop",
+					missingFields: [],
+					unknownFields: ["example_field"],
+					count: 1,
+				},
+			);
+		};
+		const bannerShown = (): boolean => screen.queryByText("Unknown: example_field") !== null;
+
+		act(reportDrift);
+		const reported = bannerShown();
+		act(() =>
+		{
+			eventSource.reconnect();
+		});
+		const reconnected = bannerShown();
+		act(reportDrift);
+
+		expect([reported, reconnected, bannerShown()]).toStrictEqual([true, false, true]);
 	});
 
 	it("invalidates only the queries an event could have changed while disconnected", async () =>

@@ -147,6 +147,10 @@ export type ClaudeEventsAction =
 	  }
 	|
 	  {
+			type: "CLEAR_DRIFTS";
+	  }
+	|
+	  {
 			type: "SWEEP_LIVE_SUBAGENTS";
 			timestamp: number;
 	  }
@@ -204,6 +208,16 @@ export function claudeEventsReducer(state: ClaudeEventsState, action: ClaudeEven
 		return {
 			...state,
 			dismissedDrifts,
+		};
+	}
+
+	if (action.type === "CLEAR_DRIFTS")
+	{
+		if (state.hookSchemaDrifts.size === 0) return state;
+		return {
+			...state,
+			hookSchemaDrifts: new Map(),
+			dismissedDrifts: new Set(),
 		};
 	}
 
