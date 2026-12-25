@@ -324,6 +324,8 @@ export const subagents = sqliteTable(
 		finishedAt: text("finished_at"),
 		/** JSON array of the agent's slow foreground and background commands, each `{finishedAt, description, status}`. */
 		slowCommandsJson: text("background_commands").notNull().default("[]"),
+		/** JSON array of the background tasks the agent launched, as its own transcript leaves them; see `SidechainTasksSchema`. */
+		backgroundTasksJson: text("background_tasks").notNull().default("[]"),
 		/** The meta.json `taskKind`, e.g. `in_process_teammate`. */
 		taskKind: text("task_kind"),
 		/** The meta.json `name` a teammate is addressed (and stopped) by. */

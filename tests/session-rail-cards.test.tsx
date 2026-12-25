@@ -136,6 +136,7 @@ const FULL: SessionRailInputs =
 		running: [
 			{
 				id: "b1",
+				parentTaskId: null,
 				toolUseId: "toolu_1",
 				kind: "bash",
 				description: "Run the dev server",
@@ -152,6 +153,7 @@ const FULL: SessionRailInputs =
 		finished: [
 			{
 				id: "b2",
+				parentTaskId: null,
 				toolUseId: "toolu_2",
 				kind: "bash",
 				description: "Build",
@@ -2601,6 +2603,7 @@ describe("Background tasks card", () =>
 	{
 		return {
 			id: `b${index}`,
+			parentTaskId: null,
 			toolUseId: `toolu_${index}`,
 			kind: "bash",
 			description: `Task ${index}`,

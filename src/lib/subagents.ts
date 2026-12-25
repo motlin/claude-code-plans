@@ -1,7 +1,9 @@
 import {z} from "zod";
 import type {DbSubagent} from "./db/queries";
+import type {BackgroundTask} from "./background-tasks";
 import {getAgentTypeOrNull} from "./tool-utils";
 import {asRecord, isRecord} from "./narrow";
+import {SidechainTasksSchema} from "./sidechain-tasks";
 import {SlowCommandSchema, type SlowCommand} from "./slow-commands";
 import type {WorkflowAgentState, WorkflowAttempt} from "./workflow-journal";
 
@@ -34,6 +36,8 @@ export interface Subagent
 	finishedAt: string | null;
 	/** The slow foreground commands the agent ran, which upstream tracks as tasks; see `SLOW_COMMAND_MS`. */
 	slowCommands?: SlowCommand[] | undefined;
+	/** The background tasks the agent launched, as its own transcript leaves them; absent when it launched none. */
+	backgroundTasks?: BackgroundTask[] | undefined;
 	/** The meta.json `taskKind`, e.g. `in_process_teammate`. */
 	taskKind?: string | null | undefined;
 	/** The name a teammate is addressed and stopped by. */
@@ -92,7 +96,14 @@ export function getSubagentLifecycleKey(sessionId: string, agentId: string, agen
 export function toClientSubagent(row: DbSubagent): Subagent
 {
 	const slowCommands = SlowCommandsSchema.safeParse(JSON.parse(row.slowCommandsJson ?? "[]"));
+	const backgroundTasks = SidechainTasksSchema.parse(JSON.parse(row.backgroundTasksJson ?? "[]"));
 	return {
+		...(backgroundTasks.length > 0
+			?
+				{
+					backgroundTasks,
+				}
+			: {}),
 		...(slowCommands.success && slowCommands.data.length > 0
 			?
 				{

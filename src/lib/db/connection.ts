@@ -190,6 +190,7 @@ CREATE TABLE IF NOT EXISTS subagents (
   started_at TEXT,
   finished_at TEXT,
   background_commands TEXT NOT NULL DEFAULT '[]',
+  background_tasks TEXT NOT NULL DEFAULT '[]',
   task_kind TEXT,
   name TEXT,
   pending_command TEXT,

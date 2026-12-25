@@ -171,7 +171,7 @@ describe("teammate indexing", () =>
 		expect(getSubagentsForSession(db.index, sessionId).length).toBe(2);
 	});
 
-	it("indexes a teammate's in-flight foreground Bash and its tool activity, telling tabs each time either changes", async () =>
+	it("indexes a teammate's in-flight foreground Bash, its tool activity and its background launches, telling tabs each time either changes", async () =>
 	{
 		const path = writeTeammate(
 			"agrammar-fix-5",
@@ -254,6 +254,18 @@ describe("teammate indexing", () =>
 		]);
 		const readAndGrep = assistantRecord("g-read", [toolUse("toolu_read", "Read"), toolUse("toolu_grep", "Grep")]);
 		const containerBash = assistantRecord("g-container", [toolUse("toolu_container", "mcp__container__Bash")]);
+		const backgroundCall = assistantRecord("g-serve", [
+			{
+				type: "tool_use",
+				id: "toolu_serve",
+				name: "Bash",
+				input:
+				{
+					command: "./serve.sh",
+					run_in_background: true,
+				},
+			},
+		]);
 		const offsets = new Map<string, number>();
 		const broadcasts: string[] = [];
 		const append = async (records: unknown[]) =>
@@ -280,6 +292,7 @@ describe("teammate indexing", () =>
 				pendingCommand: row.pendingCommand,
 				toolCallCount: row.toolCallCount,
 				latestToolName: row.latestToolName,
+				backgroundTasks: sessionSubagentsWithStops(db.index, sessionId)[0]?.backgroundTasks,
 				broadcasts: broadcasts.splice(0),
 			};
 		};
@@ -290,35 +303,64 @@ describe("teammate indexing", () =>
 			await append([textOnly, readAndGrep, containerBash]),
 			await append([textOnly, readAndGrep, containerBash, call]),
 			await append([textOnly, readAndGrep, containerBash, call, result]),
+			await append([textOnly, readAndGrep, containerBash, call, result, backgroundCall]),
 		]).toStrictEqual([
 			{
 				pendingCommand: null,
 				toolCallCount: 0,
 				latestToolName: null,
+				backgroundTasks: undefined,
 				broadcasts: [],
 			},
 			{
 				pendingCommand: null,
 				toolCallCount: 2,
 				latestToolName: "Grep",
+				backgroundTasks: undefined,
 				broadcasts: [sessionId],
 			},
 			{
 				pendingCommand: null,
 				toolCallCount: 3,
 				latestToolName: "Bash",
+				backgroundTasks: undefined,
 				broadcasts: [sessionId],
 			},
 			{
 				pendingCommand: "Run alternating corpus compile benchmarks",
 				toolCallCount: 4,
 				latestToolName: "Bash",
+				backgroundTasks: undefined,
 				broadcasts: [sessionId],
 			},
 			{
 				pendingCommand: null,
 				toolCallCount: 4,
 				latestToolName: "Bash",
+				backgroundTasks: undefined,
+				broadcasts: [sessionId],
+			},
+			{
+				pendingCommand: null,
+				toolCallCount: 5,
+				latestToolName: "Bash",
+				backgroundTasks: [
+					{
+						id: "toolu_serve",
+						parentTaskId: "agrammar-fix-5",
+						toolUseId: "toolu_serve",
+						kind: "bash",
+						description: "./serve.sh",
+						command: "./serve.sh",
+						status: "running",
+						output: null,
+						summary: null,
+						outputFile: null,
+						startedAt: "2026-10-14T00:05:00.000Z",
+						completedAt: null,
+						durationMs: null,
+					},
+				],
 				broadcasts: [sessionId],
 			},
 		]);

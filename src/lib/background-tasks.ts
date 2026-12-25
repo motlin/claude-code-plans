@@ -15,6 +15,8 @@ export interface BackgroundTask
 {
 	/** The harness task id when known, otherwise the launching tool_use id. */
 	id: string;
+	/** The task id of the agent whose transcript launched it; null for the main transcript's own launches. */
+	parentTaskId: string | null;
 	toolUseId: string | null;
 	kind: BackgroundTaskKind;
 	description: string;
@@ -53,6 +55,8 @@ export interface BackgroundTaskLiveState
 	runningSubagents?: readonly ActiveSubagent[];
 	/** When the session's current CLI process started (its registry entry); in-process teammates spawned before it are gone. */
 	processStartedAt?: number | null;
+	/** The tasks the session's subagents launched, which their own transcripts record. */
+	sidechainTasks?: readonly BackgroundTask[];
 	/** The session's indexed subagents, whose in-process teammates may have been spawned outside the loaded transcript. */
 	teammates?: readonly TeammateCandidate[];
 }
@@ -366,6 +370,16 @@ export function parseTaskNotification(text: string): TaskNotification | null
 	};
 }
 
+const NOTIFICATION_ENVELOPE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+
+/** A user turn's notification without the notice the CLI opens it with when it wakes an agent. */
+function withoutEnvelope(content: string): string
+{
+	if (!content.startsWith(NOTIFICATION_ENVELOPE)) return content;
+	const start = content.indexOf("<task-notification>");
+	return start === -1 ? content : content.slice(start);
+}
+
 const MONITOR_EXPIRED = "[Monitor expired";
 
 /** The `<task-notification>` a queued_command attachment or a queue enqueue carries, or null. */
@@ -419,7 +433,7 @@ interface Tracked
 	settledAt: number;
 }
 
-function unprefixedAgentId(id: string): string
+export function unprefixedAgentId(id: string): string
 {
 	return id.startsWith("agent-") ? id.slice("agent-".length) : id;
 }
@@ -511,6 +525,17 @@ export function extractBackgroundTasks(
 		}
 	};
 
+	// Tracked first, so the main transcript's notifications, reads and stops settle them like its own tasks.
+	for (const sidechainTask of live.sidechainTasks ?? [])
+	{
+		const tracked = track(
+			{
+				...sidechainTask,
+			},
+		);
+		byTaskId.set(sidechainTask.id, tracked);
+	}
+
 	for (const record of records)
 	{
 		// The CLI's api-request-blob records copy earlier messages without timestamps; the originals already count.
@@ -521,7 +546,7 @@ export function extractBackgroundTasks(
 
 		if (record["type"] === "user" && typeof content === "string")
 		{
-			applyNotification(content, timestamp);
+			applyNotification(withoutEnvelope(content), timestamp);
 			continue;
 		}
 		const queued = queuedNotification(record);
@@ -551,6 +576,7 @@ export function extractBackgroundTasks(
 					track(
 						{
 							id,
+							parentTaskId: null,
 							toolUseId: id,
 							kind,
 							description: label ?? "",
@@ -619,6 +645,7 @@ export function extractBackgroundTasks(
 				const tracked = track(
 					{
 						id: agentId ?? toolUseId,
+						parentTaskId: null,
 						toolUseId,
 						kind: "agent",
 						description: agent.description,
@@ -647,6 +674,7 @@ export function extractBackgroundTasks(
 					const tracked = track(
 						{
 							id: taskId ?? toolUseId,
+							parentTaskId: null,
 							toolUseId,
 							kind: "agent",
 							description: agent.description,
@@ -703,6 +731,24 @@ export function extractBackgroundTasks(
 		}
 	}
 
+	/** The nearest agent above a task that has ended. */
+	const endedAncestor = (task: BackgroundTask): BackgroundTask | null =>
+	{
+		const parent = task.parentTaskId === null ? undefined : byTaskId.get(task.parentTaskId)?.task;
+		if (parent === undefined) return null;
+		return parent.status === "running" ? endedAncestor(parent) : parent;
+	};
+	// An agent only notifies once none of its background children are live, so one it launched before then is over.
+	for (const tracked of tasks)
+	{
+		if (tracked.task.status !== "running") continue;
+		const ancestor = endedAncestor(tracked.task);
+		const started = epoch(tracked.task.startedAt);
+		const ended = epoch(ancestor?.completedAt ?? null);
+		if (ancestor !== null && started !== null && ended !== null && started <= ended)
+			settle(tracked, "stopped", ancestor.completedAt);
+	}
+
 	if (!live.sessionActive)
 	{
 		for (const tracked of tasks)
@@ -719,6 +765,7 @@ export function extractBackgroundTasks(
 		liveTasks.push(
 			{
 				id: agentId === "" ? subagent.key : agentId,
+				parentTaskId: null,
 				toolUseId: agentId === "" ? subagent.key : null,
 				kind: "agent",
 				description: subagent.description,
@@ -753,6 +800,7 @@ export function extractBackgroundTasks(
 		liveTasks.push(
 			{
 				id: agentId,
+				parentTaskId: null,
 				toolUseId: null,
 				kind: "agent",
 				description: teammate.description ?? teammate.name ?? agentId,
@@ -778,6 +826,7 @@ export function extractBackgroundTasks(
 		liveTasks.push(
 			{
 				id: `${agentId}:command`,
+				parentTaskId: null,
 				toolUseId: null,
 				kind: "bash",
 				description: teammate.pendingCommand,
@@ -800,6 +849,7 @@ export function extractBackgroundTasks(
 		liveTasks.push(
 			{
 				id,
+				parentTaskId: null,
 				toolUseId: null,
 				kind: hookKind(hookTask.type),
 				description: hookTask.description,

@@ -179,6 +179,7 @@ describe("turnPlanState and turnPlanBox (upstream Qr task path and FS)", () =>
 		{
 			return {
 				id: `task-${toolUseId}`,
+				parentTaskId: null,
 				toolUseId,
 				kind,
 				description: "Fabricated task",

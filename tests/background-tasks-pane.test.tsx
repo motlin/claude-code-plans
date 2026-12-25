@@ -45,6 +45,7 @@ function withPaneHost(host: PaneHostApi, node: ReactNode)
 function task(overrides: Partial<BackgroundTask> & Pick<BackgroundTask, "id">): BackgroundTask
 {
 	return {
+		parentTaskId: null,
 		toolUseId: null,
 		kind: "bash",
 		description: "",

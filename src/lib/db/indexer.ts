@@ -37,6 +37,8 @@ import {trackActivity, trackActivitySync} from "../perf/event-loop-stalls";
 import {announceTranscriptIndexed} from "../awaited-transcripts";
 import * as schema from "./schema";
 import {ArtifactEventCollector, deleteArtifactEventsForSessions, replaceArtifactEvents} from "./artifact-index";
+import {unprefixedAgentId} from "../background-tasks";
+import {SidechainTaskCollector} from "../sidechain-tasks";
 import {SlowCommandCollector} from "../slow-commands";
 import {readWorkflowAgentInfo} from "./workflow-agent-info";
 import {deleteRoutinesForSessions, replaceRoutines} from "./routine-index";
@@ -1571,6 +1573,7 @@ class SubagentIndexState
 	finishedAt: string | null = null;
 	readonly artifactEvents = new ArtifactEventCollector();
 	readonly slowCommands = new SlowCommandCollector();
+	readonly sidechainTasks = new SidechainTaskCollector();
 	readonly pendingCommands = new PendingCommandCollector();
 	readonly idleness = new IdleCollector();
 	readonly toolActivity = new ToolActivityCollector();
@@ -1601,6 +1604,7 @@ class SubagentIndexState
 		}
 		this.artifactEvents.add(obj);
 		this.slowCommands.add(obj);
+		this.sidechainTasks.add(obj);
 		this.pendingCommands.add(obj);
 		this.idleness.add(obj);
 		this.toolActivity.add(obj);
@@ -1622,7 +1626,7 @@ export function createSubagentIndexCache(): SubagentIndexCache
 /** The cache the watcher keeps for the subagent transcripts being written right now. */
 export const liveSubagentIndexCache = createSubagentIndexCache();
 
-/** Index one subagent transcript; true when its pending command, idleness or tool activity changed, which open tabs show. */
+/** Index one subagent transcript; true when its background tasks, pending command, idleness or tool activity changed, which open tabs show. */
 export async function indexSubagentFile(
 	db: IndexDb,
 	filePath: string,
@@ -1745,12 +1749,15 @@ async function persistSubagentIndexState(
 	const {slug, attributionAgent, resolvedModel, startedAt, finishedAt} = state;
 	const slowCommands: SlowCommandCollector = state.slowCommands;
 	const slowCommandsJson = JSON.stringify(slowCommands.commands());
+	const sidechainTasks: SidechainTaskCollector = state.sidechainTasks;
+	const backgroundTasksJson = JSON.stringify(sidechainTasks.tasks(unprefixedAgentId(agentFilename)));
 	const pendingCommand = state.pendingCommands.latest();
 	const idle = state.idleness.idle();
 	const {toolCallCount, latestToolName} = state.toolActivity;
 	const previous = db
 		.select(
 			{
+				backgroundTasksJson: schema.subagents.backgroundTasksJson,
 				pendingCommand: schema.subagents.pendingCommand,
 				idle: schema.subagents.idle,
 				toolCallCount: schema.subagents.toolCallCount,
@@ -1775,6 +1782,7 @@ async function persistSubagentIndexState(
 				startedAt,
 				finishedAt,
 				slowCommandsJson,
+				backgroundTasksJson,
 				taskKind,
 				name: teammateName,
 				pendingCommand,
@@ -1809,6 +1817,7 @@ async function persistSubagentIndexState(
 					startedAt,
 					finishedAt,
 					slowCommandsJson,
+					backgroundTasksJson,
 					workflowRunId,
 					workflowPhase,
 					workflowPhaseIndex,
@@ -1855,6 +1864,7 @@ async function persistSubagentIndexState(
 		.run();
 	announceTranscriptIndexed(agentFilename, fileStat.size);
 	return (
+		(previous?.backgroundTasksJson ?? "[]") !== backgroundTasksJson ||
 		(previous?.pendingCommand ?? null) !== pendingCommand ||
 		(previous?.idle ?? false) !== idle ||
 		(previous?.toolCallCount ?? 0) !== toolCallCount ||

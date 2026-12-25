@@ -26,6 +26,7 @@ function task(id: string, status: BackgroundTask["status"] = "running"): Backgro
 {
 	return {
 		id,
+		parentTaskId: null,
 		toolUseId: null,
 		kind: "bash",
 		description: `Task ${id}`,

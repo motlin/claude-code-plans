@@ -12,6 +12,7 @@ import
 import {apiFetch, apiFetchOptional} from "./client";
 import {cursorUuid} from "../transcript-cursor";
 import {JsonValueSchema} from "../json-value-schema";
+import {SidechainTasksSchema} from "../sidechain-tasks";
 import {SlowCommandSchema} from "../slow-commands";
 import {SessionViewedStateSchema} from "./viewed-state";
 import {RemoteControlStateSchema, SessionBucketSchema} from "../session-state";
@@ -1194,6 +1195,7 @@ const SessionSubagentSchema = z.object(
 		startedAt: z.string().nullable(),
 		finishedAt: z.string().nullable(),
 		slowCommands: z.array(SlowCommandSchema).optional(),
+		backgroundTasks: SidechainTasksSchema.optional(),
 		taskKind: z.string().nullish(),
 		name: z.string().nullish(),
 		stopped: z.literal(true).optional(),

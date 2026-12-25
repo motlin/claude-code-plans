@@ -11,6 +11,7 @@ import
 	type BackgroundTask,
 } from "../src/lib/background-tasks";
 import type {JsonValue} from "../src/lib/hook-events";
+import {mergeSidechainTasks} from "../src/lib/sidechain-tasks";
 
 type TranscriptRecord = Record<string, JsonValue>;
 
@@ -185,6 +186,7 @@ const AGENT_RECORDS: TranscriptRecord[] = [
 function task(overrides: Partial<BackgroundTask> & Pick<BackgroundTask, "id">): BackgroundTask
 {
 	return {
+		parentTaskId: null,
 		toolUseId: null,
 		kind: "bash",
 		description: "",
@@ -287,6 +289,119 @@ describe("extractBackgroundTasks", () =>
 			{
 				running: [WATCH_TASK, REVIEW_TASK],
 				finished: [BUILD_TASK],
+			},
+		);
+	});
+
+	it("lists the tasks a background agent launched under that agent, settled by either transcript or by the agent's end", () =>
+	{
+		const launch = (id: string, taskId: string, at: string): TranscriptRecord[] => [
+			toolUse(
+				id,
+				"Bash",
+				{
+					command: `./${taskId}.sh`,
+					description: `Run ${taskId}`,
+					run_in_background: true,
+				},
+				at,
+			),
+			toolResult(id, `Command running in background with ID: ${taskId}`, null, at),
+		];
+		const notice = (taskId: string, toolUseId: string): string =>
+			[
+				`<task-id>${taskId}</task-id>`,
+				`<tool-use-id>${toolUseId}</tool-use-id>`,
+				"<status>completed</status>",
+				`<summary>Background command "Run ${taskId}" completed (exit code 0)</summary>`,
+			].join("\n");
+		const child = (id: string, toolUseId: string, startedAt: string): BackgroundTask =>
+			task(
+				{
+					id,
+					parentTaskId: "afab1review",
+					toolUseId,
+					description: `Run ${id}`,
+					command: `./${id}.sh`,
+					startedAt,
+				},
+			);
+		const enveloped = notification(notice("b1", "toolu_b1"), "2026-09-28T10:03:30.000Z");
+		const sidechainTasks = mergeSidechainTasks([
+			{
+				agentTaskId: "afab1review",
+				records: [
+					...launch("toolu_b1", "b1", "2026-09-28T10:03:00.000Z"),
+					...launch("toolu_b2", "b2", "2026-09-28T10:03:01.000Z"),
+					...launch("toolu_b3", "b3", "2026-09-28T10:03:02.000Z"),
+					// The CLI wraps a notification that wakes an agent in a notice that it is not user input.
+					{
+						...enveloped,
+						message:
+						{
+							role: "user",
+							content: `[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event.\n\n<task-notification>\n${notice("b1", "toolu_b1")}\n</task-notification>`,
+						},
+					},
+				],
+			},
+		]);
+		const settledChild = (
+			id: string,
+			toolUseId: string,
+			startedAt: string,
+			completedAt: string,
+		): BackgroundTask => (
+		{
+			...child(id, toolUseId, startedAt),
+			status: "completed",
+			summary: `Background command "Run ${id}" completed (exit code 0)`,
+			completedAt,
+		});
+		const b1 = settledChild("b1", "toolu_b1", "2026-09-28T10:03:00.000Z", "2026-09-28T10:03:30.000Z");
+		const b2 = settledChild("b2", "toolu_b2", "2026-09-28T10:03:01.000Z", "2026-09-28T10:04:00.000Z");
+		const b3 = child("b3", "toolu_b3", "2026-09-28T10:03:02.000Z");
+		const records = [...AGENT_RECORDS, notification(notice("b2", "toolu_b2"), "2026-09-28T10:04:00.000Z")];
+		const live =
+		{
+			sessionActive: true,
+			sidechainTasks,
+		};
+		const agentEnd = notification(
+			"<task-id>afab1review</task-id>\n<status>completed</status>",
+			"2026-09-28T10:05:00.000Z",
+		);
+
+		expect(
+			{
+				agentRunning: extractBackgroundTasks(records, live),
+				agentEnded: extractBackgroundTasks([...records, agentEnd], live),
+			},
+		).toStrictEqual(
+			{
+				agentRunning:
+				{
+					running: [REVIEW_TASK, b3],
+					finished: [b2, b1],
+				},
+				agentEnded:
+				{
+					running: [],
+					finished: [
+						{
+							...b3,
+							status: "stopped",
+							completedAt: "2026-09-28T10:05:00.000Z",
+						},
+						{
+							...REVIEW_TASK,
+							status: "completed",
+							completedAt: "2026-09-28T10:05:00.000Z",
+						},
+						b2,
+						b1,
+					],
+				},
 			},
 		);
 	});
@@ -589,6 +704,7 @@ describe("extractBackgroundTasks", () =>
 		) => (
 		{
 			id,
+			parentTaskId: null,
 			toolUseId,
 			kind: "workflow" as const,
 			description: name,

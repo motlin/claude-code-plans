@@ -1007,6 +1007,7 @@ function SessionView({
 					),
 					processStartedAt: sessionSummary?.processStartedAt ?? null,
 					teammates: subagents,
+					sidechainTasks: subagents.flatMap((subagent) => subagent.backgroundTasks ?? []),
 					runningSubagents: activeSubagents,
 					...(hookContext?.backgroundTasks === undefined
 						? {}

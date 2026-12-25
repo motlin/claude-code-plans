@@ -981,6 +981,8 @@ export interface DbSubagent
 	finishedAt: string | null;
 	/** JSON array of the agent's slow foreground commands, each `{finishedAt, description}`. */
 	slowCommandsJson?: string;
+	/** JSON array of the background tasks the agent launched. */
+	backgroundTasksJson?: string;
 	/** The meta.json `taskKind`, e.g. `in_process_teammate`. */
 	taskKind?: string | null;
 	/** The meta.json `name` a teammate is addressed by. */
