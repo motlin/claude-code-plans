@@ -70,6 +70,7 @@ function renderSidebar(
 					groupByKind={false}
 					activePath={null}
 					commits={COMMITS}
+					totalCommits={COMMITS.length}
 					selectedCommitSha={null}
 					{...handlers}
 					{...overrides}
@@ -750,6 +751,68 @@ describe("ChangedFilesSidebar", () =>
 		);
 	});
 
+	it("counts every commit in the header and ends the list with the older commits the server left out", () =>
+	{
+		function commitSection(totalCommits: number)
+		{
+			renderSidebar(
+				{
+					commits: [
+						...COMMITS,
+						{
+							sha: "1111111222222222222222222222222222222222",
+							shortSha: "1111111",
+							subject: "Second commit",
+							author: "Alice Example",
+							date: "2026-09-13T12:00:00.000Z",
+						},
+					],
+					totalCommits,
+				},
+			);
+			const header = screen.getByRole(
+				"button",
+				{
+					name: /^Commits/,
+				},
+			);
+			const toolbar = screen.getByRole(
+				"toolbar",
+				{
+					name: "Commits",
+				},
+			);
+			const section =
+			{
+				header: [...header.querySelectorAll("span")].map((span) => span.textContent),
+				toolbarClass: toolbar.className,
+				afterCommits: [...toolbar.children].slice(3).map((element) => [element.textContent, element.className]),
+			};
+			cleanup();
+			return section;
+		}
+
+		const toolbarClass = "flex flex-col gap-0.5 pb-md pt-0.5 outline-none";
+		const lineClass = "px-xs py-[6px] text-footnote text-muted-as-secondary";
+		expect([commitSection(5), commitSection(3), commitSection(2)]).toEqual([
+			{
+				header: ["Commits", "5"],
+				toolbarClass,
+				afterCommits: [["3 older commits not shown", lineClass]],
+			},
+			{
+				header: ["Commits", "3"],
+				toolbarClass,
+				afterCommits: [["1 older commit not shown", lineClass]],
+			},
+			{
+				header: ["Commits", "2"],
+				toolbarClass,
+				afterCommits: [],
+			},
+		]);
+	});
+
 	it("presses the selected commit and hides the commit list when there are no commits", () =>
 	{
 		renderSidebar(
@@ -812,6 +875,7 @@ describe("ChangedFilesSidebar hide and edge handle", () =>
 					groupByKind={false}
 					activePath={null}
 					commits={COMMITS}
+					totalCommits={COMMITS.length}
 					selectedCommitSha={null}
 					onSelectFile={vi.fn<(path: string) => void>()}
 					onSelectCommit={vi.fn<(sha: string | null) => void>()}

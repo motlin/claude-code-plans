@@ -2,6 +2,7 @@ import {ChevronRight, Copy} from "lucide-react";
 import {type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, useRef, useState} from "react";
 
 import {clampFileColumnWidth, useFileColumnResize} from "../../hooks/use-file-column-resize";
+import {olderCommitsNote} from "../../lib/older-commits";
 import {formatRelativeTimeFromIso} from "../../lib/relative-time";
 import {changedFileKindLabels} from "../../lib/schema-choices";
 import {useFileColumnOnRight} from "../files/file-column-side";
@@ -327,11 +328,13 @@ const COMMITS_PANEL_CLASS =
 
 function CommitList({
 	commits,
+	totalCommits,
 	selectedCommitSha,
 	onSelectCommit,
 	onCopyCommitSha,
 }: {
 	commits: readonly ChangedFileCommit[];
+	totalCommits: number;
 	selectedCommitSha: string | null;
 	onSelectCommit: (sha: string | null) => void;
 	onCopyCommitSha: (sha: string) => void;
@@ -339,6 +342,7 @@ function CommitList({
 {
 	const {settings, setSetting} = useSettings();
 	const triggerRef = useRef<HTMLButtonElement>(null);
+	const olderNote = olderCommitsNote(totalCommits, commits.length);
 	const rowClass =
 		"w-full cursor-pointer rounded-r5 px-1 py-[6px] text-left text-body text-primary outline-none hover:bg-fill-ghost-hover focus-visible:bg-fill-ghost-hover aria-pressed:bg-fill-control";
 	return (
@@ -378,7 +382,7 @@ function CommitList({
 							/>
 							<span className="min-w-0 flex-1 truncate">Commits</span>
 							<span className="shrink-0 text-footnote tabular-nums text-muted">
-								{commits.length.toLocaleString()}
+								{totalCommits.toLocaleString()}
 							</span>
 						</Collapsible.Trigger>
 					</div>
@@ -394,7 +398,7 @@ function CommitList({
 							{
 								moveRowFocus(event, "[data-commit-row]");
 							}}
-							className="flex flex-col gap-[2px] py-2 outline-none"
+							className="flex flex-col gap-0.5 pb-md pt-0.5 outline-none"
 						>
 							<button
 								type="button"
@@ -448,6 +452,9 @@ function CommitList({
 									</button>
 								</div>
 							))}
+							{olderNote !== null && (
+								<div className="px-xs py-[6px] text-footnote text-muted-as-secondary">{olderNote}</div>
+							)}
 						</div>
 					</div>
 				</Collapsible.Panel>
@@ -468,6 +475,8 @@ export interface ChangedFilesSidebarProps extends ChangedFileTreeOptions
 	rowMenu?: ChangedFileRowMenu | undefined;
 	/** Branch commits, newest first; the commit list is hidden when empty. */
 	commits: readonly ChangedFileCommit[];
+	/** Every commit on the branch, including the older ones the server left out of `commits`. */
+	totalCommits: number;
 	selectedCommitSha: string | null;
 	onSelectCommit: (sha: string | null) => void;
 	onCopyCommitSha: (sha: string) => void;
@@ -490,6 +499,7 @@ export function ChangedFilesSidebar({
 	onOpenFile,
 	rowMenu,
 	commits,
+	totalCommits,
 	selectedCommitSha,
 	onSelectCommit,
 	onCopyCommitSha,
@@ -592,6 +602,7 @@ export function ChangedFilesSidebar({
 				{commits.length > 0 && (
 					<CommitList
 						commits={commits}
+						totalCommits={totalCommits}
 						selectedCommitSha={selectedCommitSha}
 						onSelectCommit={onSelectCommit}
 						onCopyCommitSha={onCopyCommitSha}

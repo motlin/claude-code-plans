@@ -68,6 +68,7 @@ import
 } from "../../lib/diff-file-marks";
 import {asRecord} from "../../lib/narrow";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
+import {olderCommitsNote} from "../../lib/older-commits";
 import {loadChangesScope, saveChangesScope} from "../../lib/pane-layout";
 import type {ReviewFindingStatus} from "../../lib/report-findings";
 import type {ReviewFinding} from "../../lib/review-diff";
@@ -277,7 +278,7 @@ function CommitsSubmenu({
 {
 	const [search, setSearch] = useState("");
 	const shown = commits.filter((commit) => commitMatchesSearch(commit, search));
-	const older = totalCommits - commits.length;
+	const olderNote = olderCommitsNote(totalCommits, commits.length);
 	const selected = commits.find((commit) => selectedSha !== null && commitMatches(commit, selectedSha));
 	return (
 		<MenuSub>
@@ -325,11 +326,7 @@ function CommitsSubmenu({
 						))}
 					</MenuRadioGroup>
 				)}
-				{older > 0 && (
-					<MenuItem disabled>
-						{older === 1 ? "1 older commit not shown" : `${older} older commits not shown`}
-					</MenuItem>
-				)}
+				{olderNote !== null && <MenuItem disabled>{olderNote}</MenuItem>}
 			</MenuSubContent>
 		</MenuSub>
 	);
@@ -1932,6 +1929,7 @@ export function ChangesPaneView({
 									}
 						}
 						commits={scopes?.kind === "git" ? scopes.commits : []}
+						totalCommits={scopes?.kind === "git" ? scopes.totalCommits : 0}
 						selectedCommitSha={selectedCommitSha}
 						onSelectCommit={(sha) =>
 						{
