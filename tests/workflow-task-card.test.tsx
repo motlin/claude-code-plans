@@ -204,7 +204,7 @@ describe("WorkflowTaskCard", () =>
 		expect(screen.queryByText("Agent")).toBeNull();
 	});
 
-	it("expands a finished phase into its agents table with Done checks, models, tokens and durations", () =>
+	it("expands a finished phase into its agents table with Done checks, tokens and durations", () =>
 	{
 		render(
 			<WorkflowTaskCard
@@ -230,10 +230,20 @@ describe("WorkflowTaskCard", () =>
 		);
 		expect(draft.parentElement?.className).toBe("flex flex-col gap-2 pb-3");
 		const rows = screen.getAllByRole("listitem").filter((row) => row.className.startsWith("contents"));
+		const table = rows[0]?.closest(".grid");
+		expect(table?.className).toBe(
+			"relative grid items-center gap-y-1 text-footnote gap-x-1 grid-cols-[1rem_minmax(0,1fr)_minmax(2.5625rem,max-content)_minmax(3.5rem,max-content)] @max-[22.5rem]/agents:grid-cols-[1rem_minmax(0,1fr)_minmax(3.5rem,max-content)]",
+		);
+		expect([...(table?.querySelectorAll(":scope > span") ?? [])].map((cell) => cell.textContent)).toStrictEqual([
+			"",
+			"Agent",
+			"Tokens",
+			"Time",
+		]);
 		expect(rows.map(rowCells)).toStrictEqual([
-			["", "poem-1", "Opus 5.5", "49.7K", "6s"],
-			["", "poem-2", "Opus 5.5", "49.7K", "6s"],
-			["", "poem-3", "Opus 5.5", "49.7K", "6s"],
+			["", "poem-1", "49.7K", "6s"],
+			["", "poem-2", "49.7K", "6s"],
+			["", "poem-3", "49.7K", "6s"],
 		]);
 		expect(rows.map((row) => row.className)).toStrictEqual([
 			"contents text-ink-muted",
@@ -294,9 +304,9 @@ describe("WorkflowTaskCard", () =>
 		);
 		const rows = screen.getAllByRole("listitem").filter((row) => row.className.startsWith("contents"));
 		expect(rows.map(rowCells)).toStrictEqual([
-			["", "poem-1worktree2 tools", "Opus 5.5", "49.7K", "6s"],
-			["", "poem-21 tool", "Opus 5.5", "49.7K", "6s"],
-			["", "poem-3", "Opus 5.5", "49.7K", "6s"],
+			["", "poem-1worktree2 tools", "49.7K", "6s"],
+			["", "poem-21 tool", "49.7K", "6s"],
+			["", "poem-3", "49.7K", "6s"],
 		]);
 		const chip = screen.getByText("2 tools");
 		expect(chip.getAttribute("title")).toBe("Bash, StructuredOutput");
@@ -344,7 +354,7 @@ describe("WorkflowTaskCard", () =>
 		expect(slow.getAttribute("aria-expanded")).toBe("true");
 		const row = screen.getAllByRole("listitem").find((item) => item.className.startsWith("contents"));
 		expect(row?.className).toBe("contents text-secondary");
-		expect(rowCells(row ?? document.body)).toStrictEqual(["", "story", "Opus 5.5", "", "7s"]);
+		expect(rowCells(row ?? document.body)).toStrictEqual(["", "story", "", "7s"]);
 		expect(
 			screen.getByRole(
 				"img",

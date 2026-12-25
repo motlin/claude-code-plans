@@ -453,7 +453,7 @@ function agentTokens(transcriptPath: string): number | undefined
  * A running run's `workflowProgress`, synthesized from its journal: agents in
  * first-started order, phases numbered in first-seen order, `started` →
  * `progress`, `result` → `done`, `failed` → `error`. The agent's meta file
- * fills in a missing label or phase and the model; its mtime is the start time,
+ * fills in a missing label or phase; its mtime is the start time,
  * its transcript's mtime the last progress and its transcript's last usage the tokens.
  *
  * Queued agents (CLI progress `state:"start"`, `queuedAt`, no `startedAt`) are streamed only to the
@@ -540,9 +540,6 @@ function journalProgress(transcriptDir: string): WorkflowProgressEntry[]
 			entry.phaseIndex = phaseIndex;
 			entry.phaseTitle = phaseTitle;
 		}
-		// A default-launched agent names only the model its effort picked.
-		const model = meta.success ? (meta.data.model ?? meta.data.pickedEffortModel) : undefined;
-		if (model !== undefined) entry.model = model;
 		const tools = toolsUsed.get(agentId);
 		if (tools !== undefined) entry.toolsUsed = tools;
 		const startedAt = mtimeMs(metaPath);

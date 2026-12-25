@@ -4,7 +4,6 @@ import {type ReactNode, useState} from "react";
 import type {SessionWorkflowRun} from "../../lib/api/session-workflow-runs";
 import type {BackgroundTask} from "../../lib/background-tasks";
 import {formatTokenCount} from "../../lib/composer-state";
-import {formatModelName} from "../../lib/model-name";
 import {nonEmpty} from "../../lib/non-empty";
 import {workflowSummary} from "../../lib/workflow-name";
 import
@@ -49,13 +48,11 @@ const EMPTY_PHASE_COPY: Record<WorkflowRunStatus, string> =
 	failed: "Failed before any agents started",
 };
 
-/** Upstream `Wme`/`Y$`/`Gme`/`Kme`/`qme`: the agents table's columns and its container-query drops. */
+/** Upstream `uT`/`dT`/`fT`: the agents table's columns and its container-query drop of Tokens. */
 const AGENT_GRID =
-	"grid-cols-[calc(0.75rem*var(--cds-rem-scale,1))_minmax(auto,1fr)_minmax(0,max-content)_minmax(2.5625rem,max-content)_minmax(3.5rem,max-content)] @max-[19.875rem]/agents:grid-cols-[calc(0.75rem*var(--cds-rem-scale,1))_minmax(auto,1fr)_minmax(0,max-content)_minmax(3.5rem,max-content)] @max-[16.8125rem]/agents:grid-cols-[calc(0.75rem*var(--cds-rem-scale,1))_minmax(0,1fr)_minmax(3.5rem,max-content)]";
-const HIDE_TOKENS = "@max-[19.875rem]/agents:hidden";
-const HIDE_AGENT = "@max-[16.8125rem]/agents:hidden";
-const SR_AGENT = "@max-[16.8125rem]/agents:sr-only";
-const ERROR_SPAN = "col-span-3 @max-[19.875rem]/agents:col-span-2";
+	"gap-x-1 grid-cols-[1rem_minmax(0,1fr)_minmax(2.5625rem,max-content)_minmax(3.5rem,max-content)] @max-[22.5rem]/agents:grid-cols-[1rem_minmax(0,1fr)_minmax(3.5rem,max-content)]";
+const HIDE_TOKENS = "@max-[22.5rem]/agents:hidden";
+const ERROR_SPAN = "col-span-2 @max-[22.5rem]/agents:col-span-1";
 
 const FOCUS = "outline-none hide-focus-ring focus-visible:ring-focus";
 
@@ -109,7 +106,6 @@ function AgentRow({
 })
 {
 	const isDone = agent.state === "done";
-	const model = formatModelName(agent.model);
 	const tools = agent.toolsUsed ?? [];
 	const hasTools = tools.length > 0;
 	let time: ReactNode = null;
@@ -127,7 +123,7 @@ function AgentRow({
 	}
 	return (
 		<li role="listitem" className={`contents ${isDone || !running ? "text-ink-muted" : "text-secondary"}`}>
-			<span className="flex items-center">
+			<span className="flex items-center justify-center">
 				{isDone && (
 					<span role="img" aria-label="Done" className="flex">
 						<Check size={12} aria-hidden="true" />
@@ -135,7 +131,7 @@ function AgentRow({
 				)}
 			</span>
 			{hasTools || agent.isolation !== undefined ? (
-				<span className={`flex min-w-0 gap-1 ${SR_AGENT}`}>
+				<span className="flex min-w-0 gap-1">
 					<span className="truncate" title={agent.label}>
 						{agent.label}
 					</span>
@@ -154,7 +150,7 @@ function AgentRow({
 					)}
 				</span>
 			) : (
-				<span className={`truncate ${SR_AGENT}`} title={agent.label}>
+				<span className="truncate" title={agent.label}>
 					{agent.label}
 				</span>
 			)}
@@ -173,9 +169,6 @@ function AgentRow({
 				</span>
 			) : (
 				<>
-					<span className="truncate" title={model ?? undefined}>
-						{model}
-					</span>
 					<span className={`whitespace-nowrap text-end tabular-nums ${HIDE_TOKENS}`}>
 						{agent.tokens ? formatTokenCount(agent.tokens) : null}
 					</span>
@@ -204,7 +197,7 @@ function AgentsTable({
 	return (
 		<div className="@container/agents px-2">
 			<div
-				className={`relative grid items-center gap-x-2 gap-y-1 text-footnote ${AGENT_GRID}`}
+				className={`relative grid items-center gap-y-1 text-footnote ${AGENT_GRID}`}
 				style={
 				{
 					gridTemplateRows: "auto",
@@ -212,8 +205,7 @@ function AgentsTable({
 				}}
 			>
 				<span />
-				<span className={`whitespace-nowrap text-ink-muted ${HIDE_AGENT}`}>Agent</span>
-				<span className="truncate text-ink-muted">Model</span>
+				<span className="whitespace-nowrap text-ink-muted">Agent</span>
 				<span className={`text-end text-ink-muted ${HIDE_TOKENS}`}>Tokens</span>
 				<span className="text-end text-ink-muted">Time</span>
 				<ul role="list" className="contents">
