@@ -60,6 +60,12 @@ export type FileTabsAction =
 	  {
 			/** Upstream's showFilesTreeOverTabs: no file is shown, and every tab stays open. */
 			type: "deactivate";
+	  }
+	|
+	  {
+			/** Undoes `deactivate`: shows `path`, the file the tree covered, or the last tab when it is not open. */
+			type: "return";
+			path: string | null;
 	  };
 
 export interface FileTabsOptions
@@ -210,6 +216,12 @@ function move(state: FileTabsState, path: string, delta: number): FileTabsState
 	};
 }
 
+/** The file that comes back when the tree over the tabs goes: the one it covered, or the last tab when that closed. */
+export function returnTarget(tabs: readonly FileTab[], covered: string | null): string | null
+{
+	return (tabs.find((tab) => tab.path === covered) ?? tabs.at(-1))?.path ?? null;
+}
+
 export function fileTabsReducer(state: FileTabsState, action: FileTabsAction, options: FileTabsOptions): FileTabsState
 {
 	switch (action.type)
@@ -254,6 +266,14 @@ export function fileTabsReducer(state: FileTabsState, action: FileTabsAction, op
 					{
 						...state,
 						active: null,
+					};
+		case "return":
+			return state.active !== null || state.tabs.length === 0
+				? state
+				:
+					{
+						...state,
+						active: returnTarget(state.tabs, action.path),
 					};
 		default:
 			return assertNever(action);

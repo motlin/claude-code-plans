@@ -197,6 +197,10 @@ describe("editGuardReducer", () =>
 				paths: [README_PATH],
 				show: null,
 			},
+			{
+				type: "return",
+				path: README_PATH,
+			},
 		] as const;
 		expect(
 			actions.map((action) =>
@@ -250,6 +254,10 @@ describe("editGuardReducer", () =>
 			{
 				held: true,
 				forwarded: false,
+			},
+			{
+				held: false,
+				forwarded: true,
 			},
 			{
 				held: false,

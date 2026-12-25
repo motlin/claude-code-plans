@@ -13,6 +13,7 @@ import
 	FILE_SOURCE_SELECTION_STORAGE_KEY,
 	sessionFileLabel,
 } from "../src/components/panes/session-file-sources";
+import {PanePagesContext, type PanePagesApi, type PublishedPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -203,13 +204,27 @@ interface OpenOptions
 	sessionId?: string;
 	/** Press ⇧⌘F after rendering; off when the stored layout already has the pane open. */
 	toggle?: boolean;
+	/** Publishes the file tabs as a pane of the side panel does, instead of drawing them. */
+	inSidePanel?: boolean;
 }
+
+/** The pages the Files pane last published to the side panel's strip. */
+let publishedPages: PublishedPages | null = null;
+const SIDE_PANEL_PAGES: PanePagesApi =
+{
+	register: (_kind, pages) =>
+	{
+		publishedPages = pages;
+	},
+	shown: true,
+};
 
 async function openPane({
 	sessionFiles = SESSION_FILES,
 	unscanned = 0,
 	sessionId = SESSION_ID,
 	toggle = true,
+	inSidePanel = false,
 }: OpenOptions = {}): Promise<HTMLElement>
 {
 	unregister = registerPane(
@@ -218,13 +233,15 @@ async function openPane({
 			title: "Files",
 			header: "custom",
 			render: (chrome) => (
-				<FilesPaneView
-					chrome={chrome}
-					sessionId={sessionId}
-					cwd={CWD}
-					sessionFiles={sessionFiles}
-					unscannedRecordCount={unscanned}
-				/>
+				<PanePagesContext value={inSidePanel ? SIDE_PANEL_PAGES : null}>
+					<FilesPaneView
+						chrome={chrome}
+						sessionId={sessionId}
+						cwd={CWD}
+						sessionFiles={sessionFiles}
+						unscannedRecordCount={unscanned}
+					/>
+				</PanePagesContext>
 			),
 		},
 	);
@@ -1380,6 +1397,81 @@ describe("Files pane narrower than 400px", () =>
 			},
 		);
 		expect(narrow.tree).toContain("@max-[400px]/files-body:hidden");
+	});
+
+	it("closing the strip's Files tab brings back the file the tree covered, not the last one", async () =>
+	{
+		const observers = installWidthObservers();
+		fileContents.set(AGENT, "export const agent = 1;\n");
+		const pane = await openPane(
+			{
+				inSidePanel: true,
+			},
+		);
+		await openAgent(pane);
+		act(() =>
+		{
+			publishedPages?.keep?.(AGENT);
+		});
+		fireEvent.click(
+			within(pane).getByRole(
+				"button",
+				{
+					name: "src/read-only.ts",
+				},
+			),
+		);
+		await flush();
+		act(() =>
+		{
+			publishedPages?.activate(AGENT);
+		});
+		resize(observers, 360);
+		const strip = () => (
+		{
+			tabs: publishedPages?.tabs.map((tab) => tab.label),
+			activeId: publishedPages?.activeId,
+		});
+		clickToggle(pane);
+		const covered = strip();
+		act(() =>
+		{
+			publishedPages?.closePaneTab?.();
+		});
+		await waitFor(() =>
+		{
+			expect(pane.querySelector(".cm-content")).not.toBeNull();
+		});
+
+		expect(
+			{
+				covered,
+				returned: strip(),
+				pane: state(pane),
+			},
+		).toStrictEqual(
+			{
+				covered:
+				{
+					tabs: ["agent.ts", "read-only.ts"],
+					activeId: null,
+				},
+				returned:
+				{
+					tabs: ["agent.ts", "read-only.ts"],
+					activeId: AGENT,
+				},
+				pane:
+				{
+					tree: ["hidden"],
+					separators: 0,
+					toggle: ["Show file tree", "false"],
+					viewer: true,
+					preview: true,
+					empty: false,
+				},
+			},
+		);
 	});
 
 	it("widening past 400px brings back the file it left, with the tree beside it", async () =>

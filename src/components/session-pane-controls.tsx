@@ -638,7 +638,7 @@ function SidePanelStrip({
 	const tabOf = (id: string) =>
 	{
 		const {pane, page} = paneOfStripId(id);
-		const paged = page === null ? undefined : pages[pane];
+		const paged = pages[pane];
 		const pageTab = paged?.tabs.find((tab) => tab.id === page);
 		if (page === null || paged === undefined || pageTab === undefined)
 		{
@@ -649,10 +649,12 @@ function SidePanelStrip({
 				{
 					side.selectTab(pane);
 				},
-				close: () =>
-				{
-					side.closeTab(pane);
-				},
+				close:
+					(paged !== undefined && paged.tabs.length > 0 ? paged.closePaneTab : undefined) ??
+					(() =>
+					{
+						side.closeTab(pane);
+					}),
 				page: null,
 				reselect: undefined,
 			};
@@ -897,6 +899,13 @@ function SidePanelStrip({
 			const paneTabGoes = targets.includes(pane);
 			const paneTabStays = !paneTabGoes && strip.includes(pane);
 			if (left.length === 0 && !paneTabStays) leaving.current.add(pane);
+			if (paneTabGoes && left.length > 0 && paged.closePaneTab !== undefined)
+			{
+				// Upstream's `kf`: the pane shows the page its own tab covered, not the one whose menu it was.
+				if (own.length > 0) paged.closeMany(own, null, () => {});
+				paged.closePaneTab();
+				continue;
+			}
 			const keptHere = kept?.pane === pane ? kept.page : null;
 			const activeGoes = shownGoes || (paged.activeId !== null && own.includes(paged.activeId));
 			paged.closeMany(

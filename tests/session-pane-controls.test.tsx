@@ -1347,13 +1347,13 @@ describe("SessionPaneControls", () =>
 				.getAttribute("aria-disabled"),
 		);
 	};
-	const showPanel = (tabs: PaneKind[], active: PaneKind) =>
+	const showPanel = (tabs: PaneKind[], active: PaneKind, order: string[] = []) =>
 	{
 		saveSidePanelTabs(
 			"side-panel",
 			{
 				tabs,
-				order: [],
+				order,
 				active,
 				hidden: true,
 				groups: [],
@@ -1511,16 +1511,23 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("moves a page past other panes by key and drag, closes a pane with the last of its pages, shows the tab its menu kept, and keeps what the pane declines to close", async () =>
+	it("moves a page past other panes by key and drag, closes a pane with the last of its pages, shows the tab its menu kept, keeps what the pane declines to close, and leaves its own tab's X to a pane that covers a page with it", async () =>
 	{
 		const kept: string[] = [];
 		let declines = false;
+		let startActive: string | null = "a";
+		let closesPaneTab = false;
+		const closeCalls: unknown[] = [];
 		function PagedPane()
 		{
-			const [state, setState] = useState(
+			const [state, setState] = useState<
+			{
+				ids: string[];
+				active: string | null;
+			}>(
 				{
 					ids: ["a", "b"],
-					active: "a",
+					active: startActive,
 				},
 			);
 			const pages = useMemo<PublishedPages>(
@@ -1547,8 +1554,23 @@ describe("SessionPaneControls", () =>
 					close: () =>
 					{
 					},
+					...(closesPaneTab
+						?
+							{
+								closePaneTab: () =>
+								{
+									closeCalls.push("closePaneTab");
+									setState((previous) => (
+									{
+										...previous,
+										active: "a",
+									}));
+								},
+							}
+						: {}),
 					closeMany: (ids, show, onDeclined) =>
 					{
+						closeCalls.push([ids, show]);
 						if (declines)
 						{
 							onDeclined();
@@ -1559,7 +1581,7 @@ describe("SessionPaneControls", () =>
 							const left = previous.ids.filter((id) => !ids.includes(id));
 							return {
 								ids: left,
-								active: show ?? left[0] ?? "",
+								active: show ?? (previous.active === null ? null : (left[0] ?? "")),
 							};
 						});
 					},
@@ -1726,6 +1748,45 @@ describe("SessionPaneControls", () =>
 		declines = false;
 		await openTabMenu("links");
 		await clickRow("Close other tabs");
+		const closed = stripTabs();
+		const keptByMenus = [...kept];
+		startActive = null;
+		/** The strip before and after `close`, with the pane's own tab over its pages, and what the pane was asked. */
+		const closeOverPages = async (order: string[], close: () => Promise<void>) =>
+		{
+			cleanup();
+			installLocalStorage();
+			showPanel(["files", "links"], "files", order);
+			await settle();
+			closeCalls.length = 0;
+			const before = stripTabs();
+			await close();
+			return {
+				before,
+				calls: [...closeCalls],
+				after: stripTabs(),
+			};
+		};
+		const clickPaneTabClose = async () =>
+		{
+			const close = document.querySelector('button[aria-label="Close Files"]');
+			if (close === null) throw new Error("no close button for Files");
+			fireEvent.click(close);
+			await settle();
+		};
+		const closeToRightOf = (name: string) => async () =>
+		{
+			await openTabMenu(name);
+			await clickRow("Close tabs to the right");
+		};
+		const withoutClosePaneTab = await closeOverPages([], clickPaneTabClose);
+		closesPaneTab = true;
+		const paneTabClosed = await closeOverPages([], clickPaneTabClose);
+		const paneTabToRight = await closeOverPages(
+			["file:a", "file:b", "files", "links"],
+			closeToRightOf("b, preview"),
+		);
+		const paneTabAndPageToRight = await closeOverPages(["file:a", "files", "file:b", "links"], closeToRightOf("a"));
 
 		expect(
 			{
@@ -1738,10 +1799,14 @@ describe("SessionPaneControls", () =>
 				previewMenu,
 				reorder,
 				moved,
-				kept,
+				kept: keptByMenus,
 				keptPage,
 				declined,
-				closed: stripTabs(),
+				closed,
+				withoutClosePaneTab,
+				paneTabClosed,
+				paneTabToRight,
+				paneTabAndPageToRight,
 			},
 		).toStrictEqual(
 			{
@@ -1827,6 +1892,57 @@ describe("SessionPaneControls", () =>
 					["links", true],
 				],
 				closed: [["links", true]],
+				withoutClosePaneTab:
+				{
+					before: [
+						["Files", true],
+						["a", false],
+						["b, preview", false],
+						["links", false],
+					],
+					calls: [],
+					after: [["links", true]],
+				},
+				paneTabClosed:
+				{
+					before: [
+						["Files", true],
+						["a", false],
+						["b, preview", false],
+						["links", false],
+					],
+					calls: ["closePaneTab"],
+					after: [
+						["a", true],
+						["b, preview", false],
+						["links", false],
+					],
+				},
+				paneTabToRight:
+				{
+					before: [
+						["a", false],
+						["b, preview", false],
+						["Files", true],
+						["links", false],
+					],
+					calls: ["closePaneTab"],
+					after: [
+						["a", true],
+						["b, preview", false],
+					],
+				},
+				paneTabAndPageToRight:
+				{
+					before: [
+						["a", false],
+						["Files", true],
+						["b, preview", false],
+						["links", false],
+					],
+					calls: [[["b"], null], "closePaneTab"],
+					after: [["a", true]],
+				},
 			},
 		);
 	});

@@ -19,7 +19,14 @@ import {useFilesTreeCanFit} from "../../hooks/use-files-tree-can-fit";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {sessionFilesQueryOptions} from "../../lib/api/session-files";
 import {sessionResourcesQueryOptions} from "../../lib/api/sessions";
-import {EMPTY_FILE_TABS, type FileTabsAction, type FileTabsState, fileTabsReducer} from "../../lib/file-tabs";
+import
+{
+	EMPTY_FILE_TABS,
+	type FileTabsAction,
+	type FileTabsState,
+	fileTabsReducer,
+	returnTarget,
+} from "../../lib/file-tabs";
 import {type AttachContextHandler, attachContext, requestComposerInsert} from "../../lib/context-attach";
 import {EMPTY_EDIT_GUARD, type EditGuardEvent, editGuardReducer} from "../../lib/file-edit";
 import
@@ -610,12 +617,15 @@ function usePublishFileTabs({
 	fileTabs,
 	dispatch,
 	cwd,
+	treeReturnPath,
 	onAttachContext,
 	onRevealInTree,
 }: {
 	fileTabs: FileTabsState;
 	dispatch: (action: FileTabsAction, onDeclined?: () => void) => void;
 	cwd: string | undefined;
+	/** The file the full-width tree covers, which closing the pane's own tab brings back. */
+	treeReturnPath: string | null;
 	onAttachContext: AttachContextHandler | undefined;
 	onRevealInTree: (path: string) => void;
 }): void
@@ -623,6 +633,7 @@ function usePublishFileTabs({
 	const iconSet = useActiveFileTypeIconSet();
 	const latest = useRef(
 		{
+			treeReturnPath,
 			onAttachContext,
 			onRevealInTree,
 		},
@@ -631,6 +642,7 @@ function usePublishFileTabs({
 	{
 		latest.current =
 		{
+			treeReturnPath,
 			onAttachContext,
 			onRevealInTree,
 		};
@@ -687,6 +699,15 @@ function usePublishFileTabs({
 									show,
 								},
 								onDeclined,
+							);
+						},
+						closePaneTab: () =>
+						{
+							dispatch(
+								{
+									type: "return",
+									path: latest.current.treeReturnPath,
+								},
 							);
 						},
 						reorder: (path, delta) =>
@@ -884,20 +905,20 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		if (via !== "coachmark") coachMark.markSeen();
 		if (!fileShown)
 		{
-			const target = fileTabs.tabs.find((tab) => tab.path === treeReturnPath) ?? fileTabs.tabs.at(-1);
-			if (target === undefined)
+			const target = returnTarget(fileTabs.tabs, treeReturnPath);
+			if (target === null)
 			{
 				setHiddenWhileEmpty((hidden) => !hidden);
 				return;
 			}
 			dispatchFileTabs(
 				{
-					type: "reveal",
-					path: target.path,
+					type: "return",
+					path: treeReturnPath,
 				},
 			);
 			// Accounted for here, so the open doesn't peek: upstream's activate peeks and the hide below clears it.
-			setShownPath(target.path);
+			setShownPath(target);
 			if (canFit) setTreeVisible(false);
 			return;
 		}
@@ -1103,6 +1124,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 			fileTabs,
 			dispatch: dispatchFileTabs,
 			cwd,
+			treeReturnPath,
 			onAttachContext: attachToChat,
 			onRevealInTree: revealInTree,
 		},

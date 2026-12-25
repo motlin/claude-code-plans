@@ -275,6 +275,51 @@ describe("fileTabsReducer", () =>
 			],
 			["a", "b*"],
 		],
+		[
+			"return shows the file the tree covered",
+			[
+				open("a", true),
+				open("b"),
+				{
+					type: "deactivate",
+				},
+				{
+					type: "return",
+					path: "a",
+				},
+			],
+			["[a]", "b*"],
+		],
+		[
+			"return shows the last file when the covered one is no longer open",
+			[
+				open("a", true),
+				open("b"),
+				{
+					type: "deactivate",
+				},
+				{
+					type: "return",
+					path: "x",
+				},
+			],
+			["a", "[b*]"],
+		],
+		[
+			"return shows the last file when the tree covered none",
+			[
+				open("a", true),
+				open("b"),
+				{
+					type: "deactivate",
+				},
+				{
+					type: "return",
+					path: null,
+				},
+			],
+			["a", "[b*]"],
+		],
 	])("%s", (_name, actions, expected) =>
 	{
 		expect(strip(run(actions))).toStrictEqual(expected);
@@ -287,13 +332,30 @@ describe("fileTabsReducer", () =>
 		).toStrictEqual(["deleted.txt", "del-in-origin.txt", "[config.toml]"]);
 	});
 
-	it("returns the same state for a no-op", () =>
+	it.each<[string, FileTabsState, FileTabsAction]>([
+		["opening the shown file", run([open("a", true)]), open("a")],
+		[
+			"return while a file is shown",
+			run([open("a", true), open("b", true)]),
+			{
+				type: "return",
+				path: "a",
+			},
+		],
+		[
+			"return with no file open",
+			EMPTY_FILE_TABS,
+			{
+				type: "return",
+				path: "a",
+			},
+		],
+	])("returns the same state for a no-op: %s", (_name, state, action) =>
 	{
-		const state = run([open("a", true)]);
 		expect(
 			fileTabsReducer(
 				state,
-				open("a"),
+				action,
 				{
 					previewTabs: true,
 				},
