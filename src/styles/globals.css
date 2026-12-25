@@ -2497,6 +2497,13 @@ input.cds-input::-webkit-search-cancel-button
 	transition-duration: var(--cds-dur-snap);
 }
 
+/* Upstream's cds `duration-sheet` (--cds-dur-sheet, 0.3s): the image viewer's slide strip. */
+@utility duration-sheet
+{
+	--tw-duration: var(--cds-dur-sheet);
+	transition-duration: var(--cds-dur-sheet);
+}
+
 /* Upstream's cds `ease-snap` (--cds-ease-snap). */
 @utility ease-snap
 {
@@ -8228,4 +8235,41 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 	{
 		transition: background-color var(--cds-dur-base) var(--cds-ease-out);
 	}
+}
+
+/*
+ * Upstream's image viewer sizes (`_viewer_9ltzk`; the desktop title bar inset is always 0 here): each slide's
+ * box, which also caps its picture. The footer and, on phones, stacked captions leave it less height.
+ */
+.image-viewer
+{
+	--slide-w: calc(100vw - 2rem);
+	--slide-h: max(70dvh, 100dvh - 7rem);
+}
+.image-viewer-with-footer
+{
+	--slide-h: max(70dvh, 100dvh - 10rem);
+}
+@media (width >= 40rem)
+{
+	.image-viewer
+	{
+		--slide-w: 90vw;
+	}
+	.image-viewer-carousel
+	{
+		--slide-w: 75vw;
+	}
+}
+@media (width < 40rem)
+{
+	.image-viewer-with-attribution
+	{
+		--slide-h: max(min(70dvh, 20rem), 100dvh - 14rem);
+	}
+}
+.image-viewer-slide
+{
+	width: var(--slide-w);
+	height: var(--slide-h);
 }

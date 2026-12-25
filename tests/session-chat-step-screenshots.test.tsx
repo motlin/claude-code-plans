@@ -489,7 +489,9 @@ describe("tool-row screenshot viewer", () =>
 		);
 		return {
 			caption: dialog.querySelector("bdi")?.textContent,
-			zoom: dialog.querySelector('[data-viewer-slide][role="button"]')?.getAttribute("aria-label"),
+			zoom: dialog
+				.querySelector('[data-viewer-slide][aria-hidden=false] [role="button"]')
+				?.getAttribute("aria-label"),
 		};
 	}
 
@@ -618,7 +620,9 @@ describe("tool-row screenshot captions match upstream (Ka raw, CP viewer title)"
 			preview: preview.textContent,
 			caption: caption?.textContent,
 			title: caption?.getAttribute("title") ?? null,
-			zoom: dialog.querySelector('[data-viewer-slide][role="button"]')?.getAttribute("aria-label"),
+			zoom: dialog
+				.querySelector('[data-viewer-slide][aria-hidden=false] [role="button"]')
+				?.getAttribute("aria-label"),
 		};
 	}
 

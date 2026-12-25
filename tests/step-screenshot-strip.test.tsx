@@ -297,7 +297,9 @@ describe("screenshot viewer", () =>
 	{
 		return {
 			slides: slideLabels(dialog),
-			active: dialog.querySelector('[data-viewer-slide][role="button"]')?.getAttribute("aria-label"),
+			active: dialog
+				.querySelector('[data-viewer-slide][aria-hidden=false] [role="button"]')
+				?.getAttribute("aria-label"),
 			caption: dialog.querySelector("bdi")?.textContent,
 			count: dialog.querySelector("[aria-live]")?.textContent,
 		};

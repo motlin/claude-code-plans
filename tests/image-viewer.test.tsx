@@ -25,13 +25,14 @@ const IMAGES: readonly AttachedImage[] = [
 	},
 ];
 
-const SLIDE_IMG =
-	"max-h-[70vh] max-w-full w-auto h-auto object-contain rounded-2xl motion-safe:transition-opacity motion-safe:duration-300";
-const FOCUS_RING = "group-focus-visible/zoomslide:ring-2 group-focus-visible/zoomslide:ring-white/70";
-const ACTIVE_IMG = `${SLIDE_IMG} opacity-100 ${FOCUS_RING} cursor-zoom-in`;
-const ZOOMED_IMG = `${SLIDE_IMG} opacity-100 ${FOCUS_RING} cursor-zoom-out touch-none translate-z-px`;
-const NEIGHBOUR_IMG = `${SLIDE_IMG} opacity-40 hover:opacity-70 cursor-pointer ${FOCUS_RING}`;
-const SLIDE = "h-full flex-shrink-0 flex items-center justify-center outline-none";
+const SLIDE = "image-viewer-slide absolute inset-0 m-auto flex flex-col items-center justify-center";
+const ACTIVE_SLIDE = `${SLIDE} [&_img]:cursor-zoom-in`;
+const ZOOMED_SLIDE = `${SLIDE} [&_img]:cursor-zoom-out`;
+const NEIGHBOUR_SLIDE = `${SLIDE} cursor-interactive opacity-40 hover:opacity-70`;
+const HIDDEN_SLIDE = `${SLIDE} invisible`;
+const PICTURE_BUTTON =
+	"rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-hidden";
+const PICTURE = "block max-h-[var(--slide-h)] max-w-[var(--slide-w)] rounded-md";
 
 function Harness({
 	images,
@@ -100,9 +101,9 @@ function count(viewer: HTMLElement)
 	return viewer.querySelector("[aria-live=polite]")?.textContent;
 }
 
-function track(viewer: HTMLElement)
+function pictureButton(slide: HTMLElement)
 {
-	return viewer.querySelector<HTMLElement>("[data-viewer-track]")!;
+	return slide.querySelector<HTMLElement>("[role=button]")!;
 }
 
 afterEach(() =>
@@ -111,7 +112,7 @@ afterEach(() =>
 	vi.restoreAllMocks();
 });
 
-/** The active image fits at 400x300 centred on (400, 250) inside a 1000x600 stage; natural width 1600 → max 4x. */
+/** The active image fits at 400x300 centred on (400, 250) inside a 1000x600 popup; natural width 1600 → max 4x. */
 const IMG_RECT =
 {
 	left: 200,
@@ -119,7 +120,7 @@ const IMG_RECT =
 	width: 400,
 	height: 300,
 };
-const STAGE_RECT =
+const POPUP_RECT =
 {
 	left: 0,
 	top: 0,
@@ -144,7 +145,7 @@ function layOut()
 	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
 	{
 		if (this.tagName === "IMG") return rect(IMG_RECT);
-		if (this.hasAttribute("data-viewer-stage")) return rect(STAGE_RECT);
+		if (this.getAttribute("role") === "dialog") return rect(POPUP_RECT);
 		return rect(
 			{
 				left: 0,
@@ -171,30 +172,30 @@ function zoomTarget()
 function zoomOf(viewer: HTMLElement, index = 0)
 {
 	const slide = slides(viewer)[index]!;
-	const img = slide.querySelector("img")!;
+	const button = pictureButton(slide);
 	return {
-		pressed: slide.getAttribute("aria-pressed"),
+		pressed: button.getAttribute("aria-pressed"),
 		slideClass: slide.getAttribute("class"),
-		imgClass: img.getAttribute("class"),
-		transform: img.style.transform,
+		transform: button.style.transform,
+		touchAction: button.style.touchAction,
 	};
 }
 
 const UNZOOMED =
 {
 	pressed: "false",
-	slideClass: `${SLIDE} group/zoomslide`,
-	imgClass: ACTIVE_IMG,
+	slideClass: ACTIVE_SLIDE,
 	transform: "",
+	touchAction: "",
 };
 
 function zoomed(transform: string)
 {
 	return {
 		pressed: "true",
-		slideClass: `${SLIDE} group/zoomslide z-10`,
-		imgClass: ZOOMED_IMG,
+		slideClass: ZOOMED_SLIDE,
 		transform,
+		touchAction: "none",
 	};
 }
 
@@ -226,7 +227,12 @@ describe("ImageViewer zoom and pan", () =>
 						tabIndex: button.getAttribute("tabindex"),
 						pressed: button.getAttribute("aria-pressed"),
 					})),
-				roles: slides(viewer).map((slide) => slide.getAttribute("role")),
+				slides: slides(viewer).map((slide) => (
+				{
+					role: slide.getAttribute("role"),
+					hidden: slide.getAttribute("aria-hidden"),
+					buttonTabIndex: pictureButton(slide).getAttribute("tabindex"),
+				})),
 				closesPalette: viewer.matches(PALETTE_OVERLAY_SELECTOR),
 			},
 		).toStrictEqual(
@@ -238,7 +244,28 @@ describe("ImageViewer zoom and pan", () =>
 						pressed: "false",
 					},
 				],
-				roles: [null, "button", null, null],
+				slides: [
+					{
+						role: null,
+						hidden: "true",
+						buttonTabIndex: "-1",
+					},
+					{
+						role: null,
+						hidden: "false",
+						buttonTabIndex: "0",
+					},
+					{
+						role: null,
+						hidden: "true",
+						buttonTabIndex: "-1",
+					},
+					{
+						role: null,
+						hidden: "true",
+						buttonTabIndex: "-1",
+					},
+				],
 				closesPalette: true,
 			},
 		);
@@ -552,7 +579,7 @@ describe("ImageViewer zoom and pan", () =>
 		expect(onClose.mock.calls.length).toBe(1);
 	});
 
-	it("unzooms instead of closing on a backdrop click, and ignores neighbour clicks while zoomed", () =>
+	it("unzooms instead of closing on a backdrop click, and hides the neighbours while zoomed", () =>
 	{
 		layOut();
 		const {viewer, onClose} = open(0);
@@ -564,40 +591,17 @@ describe("ImageViewer zoom and pan", () =>
 				detail: 1,
 			},
 		);
-		fireEvent.click(
-			slides(viewer)[1]!,
-			{
-				clientX: 900,
-				clientY: 300,
-			},
-		);
-		const afterNeighbour =
-		{
-			count: count(viewer),
-			zoom: zoomOf(viewer),
-		};
-		fireEvent.click(
-			slides(viewer)[0]!.querySelector("img")!,
-			{
-				clientX: 500,
-				clientY: 300,
-				detail: 1,
-			},
-		);
+		const whileZoomed = slides(viewer).map((slide) => slide.getAttribute("class"));
 		fireEvent.click(viewer);
 		expect(
 			{
-				afterNeighbour,
+				whileZoomed,
 				zoom: zoomOf(viewer),
 				closed: onClose.mock.calls.length,
 			},
 		).toStrictEqual(
 			{
-				afterNeighbour:
-				{
-					count: "1 of 3",
-					zoom: UNZOOMED,
-				},
+				whileZoomed: [ZOOMED_SLIDE, HIDDEN_SLIDE, HIDDEN_SLIDE],
 				zoom: UNZOOMED,
 				closed: 0,
 			},
@@ -650,7 +654,7 @@ describe("ImageViewer zoom and pan", () =>
 		const {viewer} = open(0);
 		for (const key of ["+", "=", "-", "0"])
 			fireEvent.keyDown(
-				slides(viewer)[0]!,
+				zoomTarget(),
 				{
 					key,
 				},
@@ -771,54 +775,82 @@ describe("ImageViewer zoom and pan", () =>
 
 describe("ImageViewer", () =>
 {
-	it("renders every image as a 75vw slide with only the active one at full opacity", () =>
+	it("renders the slides within two of the active one, each a picture button in upstream's nesting", () =>
 	{
-		const {viewer} = open(0);
-		expect(
-			slides(viewer).map((slide) =>
+		const {viewer} = open(0, [
+			...IMAGES,
 			{
-				const img = slide.querySelector("img")!;
-				return {
-					alt: img.getAttribute("alt"),
-					active: slide.getAttribute("aria-hidden") !== "true",
-					width: slide.style.width,
-					className: img.getAttribute("class"),
-					referrerPolicy: img.getAttribute("referrerpolicy"),
-				};
-			}),
-		).toStrictEqual([
-			{
-				alt: "Alpha",
-				active: true,
-				width: "75vw",
-				className: ACTIVE_IMG,
-				referrerPolicy: "no-referrer",
+				key: "d",
+				src: "/d.png",
+				label: "Delta",
 			},
 			{
-				alt: "Beta",
-				active: false,
-				width: "75vw",
-				className: NEIGHBOUR_IMG,
-				referrerPolicy: "no-referrer",
-			},
-			{
-				alt: "Gamma",
-				active: false,
-				width: "75vw",
-				className: NEIGHBOUR_IMG,
-				referrerPolicy: "no-referrer",
+				key: "e",
+				src: "/e.png",
+				label: "Epsilon",
 			},
 		]);
+		const strip = viewer.querySelector("[data-viewer-strip]")!;
+		expect(
+			{
+				popup: viewer.getAttribute("class"),
+				portal: viewer.closest("[data-base-ui-portal]")?.getAttribute("class"),
+				strip: strip.getAttribute("class"),
+				slides: slides(viewer).map((slide) =>
+				{
+					const img = slide.querySelector("img")!;
+					return {
+						inStrip: slide.parentElement === strip,
+						active: slide.getAttribute("aria-hidden") === "false",
+						className: slide.getAttribute("class"),
+						button: slide.querySelector(":scope > div > [role=button]")?.getAttribute("class"),
+						label: pictureButton(slide).getAttribute("aria-label"),
+						inButton: img.parentElement === pictureButton(slide),
+						img: img.getAttribute("class"),
+						alt: img.getAttribute("alt"),
+						decoding: img.getAttribute("decoding"),
+						draggable: img.getAttribute("draggable"),
+						referrerPolicy: img.getAttribute("referrerpolicy"),
+					};
+				}),
+			},
+		).toStrictEqual(
+			{
+				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer image-viewer-carousel image-viewer-with-footer",
+				portal: "relative z-[140]",
+				strip: "absolute inset-0 select-none motion-safe:transition-transform motion-safe:duration-sheet",
+				slides: [
+					["Alpha", true, ACTIVE_SLIDE, "sync"],
+					["Beta", false, NEIGHBOUR_SLIDE, "async"],
+					["Gamma", false, NEIGHBOUR_SLIDE, "sync"],
+				].map(([alt, active, className, decoding]) => (
+				{
+					inStrip: true,
+					active,
+					className,
+					button: PICTURE_BUTTON,
+					label: `Zoom image: ${alt}`,
+					inButton: true,
+					img: PICTURE,
+					alt,
+					decoding,
+					draggable: "false",
+					referrerPolicy: "no-referrer",
+				})),
+			},
+		);
 	});
 
-	it("centres the track on the active slide with upstream's transform and transition", () =>
+	it("offsets each slide from the active one by its own width plus 2rem, switching with no slide transition", () =>
 	{
 		const {viewer} = open(0);
-		const first =
-		{
-			transform: track(viewer).style.transform,
-			gap: track(viewer).style.gap,
-		};
+		const layout = () =>
+			slides(viewer).map((slide) => (
+			{
+				translate: slide.style.translate,
+				className: slide.getAttribute("class"),
+			}));
+		const first = layout();
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -827,31 +859,42 @@ describe("ImageViewer", () =>
 				},
 			),
 		);
-		const second =
-		{
-			transform: track(viewer).style.transform,
-			gap: track(viewer).style.gap,
-		};
 		expect(
 			{
 				first,
-				second,
-				className: track(viewer).getAttribute("class"),
+				second: layout(),
 			},
 		).toStrictEqual(
 			{
-				first:
-				{
-					transform: "translateX(calc(0px + 12.5vw))",
-					gap: "32px",
-				},
-				second:
-				{
-					transform: "translateX(calc(-32px - 62.5vw))",
-					gap: "32px",
-				},
-				className:
-					"flex h-full items-center motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out",
+				// jsdom, like Chrome, simplifies `calc(N * (100% + 2rem))`.
+				first: [
+					{
+						translate: "calc(0% + 0rem)",
+						className: ACTIVE_SLIDE,
+					},
+					{
+						translate: "calc(100% + 2rem)",
+						className: NEIGHBOUR_SLIDE,
+					},
+					{
+						translate: "calc(200% + 4rem)",
+						className: NEIGHBOUR_SLIDE,
+					},
+				],
+				second: [
+					{
+						translate: "calc(-100% - 2rem)",
+						className: NEIGHBOUR_SLIDE,
+					},
+					{
+						translate: "calc(0% + 0rem)",
+						className: ACTIVE_SLIDE,
+					},
+					{
+						translate: "calc(100% + 2rem)",
+						className: NEIGHBOUR_SLIDE,
+					},
+				],
 			},
 		);
 	});
@@ -1063,9 +1106,11 @@ describe("ImageViewer", () =>
 					},
 				),
 				count: viewer.querySelector("[aria-live]"),
+				popup: viewer.getAttribute("class"),
 			},
 		).toStrictEqual(
 			{
+				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer",
 				previous: null,
 				next: null,
 				count: null,
@@ -1090,9 +1135,11 @@ describe("ImageViewer captions", () =>
 				row: row?.className,
 				children: [...(row?.children ?? [])].map((child) => child.outerHTML),
 				pager: viewer.querySelector("[aria-live]"),
+				popup: viewer.getAttribute("class"),
 			},
 		).toStrictEqual(
 			{
+				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer image-viewer-with-footer",
 				row: CAPTION_ROW,
 				children: [
 					`<div class="flex-1 flex justify-start items-center"><bdi title="Read" class="${CAPTION_BDI}">Read</bdi></div>`,
@@ -1118,9 +1165,11 @@ describe("ImageViewer captions", () =>
 			{
 				caption: viewer.querySelector("bdi")?.textContent,
 				count: count(viewer),
+				popup: viewer.getAttribute("class"),
 			},
 		).toStrictEqual(
 			{
+				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer image-viewer-carousel image-viewer-with-footer image-viewer-with-attribution",
 				caption: "Read b.png",
 				count: "2 of 3",
 			},
@@ -1237,7 +1286,7 @@ describe("ImageViewer focus and morph", () =>
 		for (const origin of origins.splice(0)) origin.remove();
 	});
 
-	it("focuses the active slide after ArrowRight when focus was on body", () =>
+	it("focuses the active picture button after ArrowRight when focus was on body", () =>
 	{
 		const {viewer} = open(0);
 		(document.activeElement as HTMLElement | null)?.blur();
@@ -1247,7 +1296,7 @@ describe("ImageViewer focus and morph", () =>
 				key: "ArrowRight",
 			},
 		);
-		expect(document.activeElement).toBe(slides(viewer)[1]);
+		expect(document.activeElement).toBe(pictureButton(slides(viewer)[1]!));
 	});
 
 	it("leaves focus on the pager button that changed the index", () =>

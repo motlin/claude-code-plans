@@ -58,12 +58,15 @@ describe("hand-rolled focus rings", () =>
 		const screenshotThumb = "focus-visible:ring-2 focus-visible:ring-fill-accent";
 		// Upstream's overflowing workspace folder region (c2d1aeb56) draws an inset 2px fill-accent ring, verified live.
 		const workspaceRegion = "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fill-accent";
+		// Upstream's image viewer picture (shared-25 `Tl`) draws a 2px white 70% ring over the dark backdrop, verified live.
+		const viewerPicture = "focus-visible:ring-2 focus-visible:ring-white/70";
 		const offenders = sources("src").filter((path) =>
 			banned.test(
 				readFileSync(path, "utf8")
 					.replaceAll(approvalCardRoot, "")
 					.replaceAll(workspaceRegion, "")
-					.replaceAll(screenshotThumb, ""),
+					.replaceAll(screenshotThumb, "")
+					.replaceAll(viewerPicture, ""),
 			),
 		);
 		expect(offenders).toStrictEqual([]);

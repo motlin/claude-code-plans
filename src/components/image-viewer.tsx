@@ -6,7 +6,6 @@ import
 	useLayoutEffect,
 	useRef,
 	useState,
-	type DragEvent,
 	type KeyboardEvent,
 	type MouseEvent,
 	type PointerEvent,
@@ -31,13 +30,10 @@ import {nativeTitle} from "../lib/visible-text";
 import {ImageContextMenu} from "./image-context-menu";
 import type {AttachedImage} from "./user-attachments";
 
-/** Clicks this close to the Close button never select the neighbour slide underneath it. */
-const CLOSE_HIT_SLOP = 16;
+/** Slides further than this from the active one are not rendered. */
+const RENDERED_NEIGHBOURS = 2;
 
-const SLIDE_IMG =
-	"max-h-[70vh] max-w-full w-auto h-auto object-contain rounded-2xl motion-safe:transition-opacity motion-safe:duration-300";
-const SLIDE = "h-full flex-shrink-0 flex items-center justify-center outline-none";
-const FOCUS_RING = "group-focus-visible/zoomslide:ring-2 group-focus-visible/zoomslide:ring-white/70";
+const SLIDE = "image-viewer-slide absolute inset-0 m-auto flex flex-col items-center justify-center";
 
 interface Pan
 {
@@ -58,9 +54,10 @@ function stopPropagation(event: MouseEvent)
 	event.stopPropagation();
 }
 
-function preventDrag(event: DragEvent)
+/** Whether the event started inside the element, not in a menu portalled from it. */
+function startedInside(event: KeyboardEvent | MouseEvent | PointerEvent): boolean
 {
-	event.preventDefault();
+	return event.target instanceof Node && event.currentTarget.contains(event.target);
 }
 
 /** A click with no pointer behind it (assistive tech, element.click()). */
@@ -70,24 +67,27 @@ function isSyntheticClick(event: MouseEvent): boolean
 	return event.detail === 0 && !("pointerType" in native && native.pointerType !== "");
 }
 
-/** A wheel "page" moves by the stage's size, or a line when the stage has none. */
-function pageUnit(size: number | undefined): number
+/** A wheel "page" moves by the popup's size, or a line when the popup has none. */
+function pageUnit(size: number): number
 {
-	return size === undefined || size === 0 ? WHEEL_LINE : size;
-}
-
-function slideImgClass(active: boolean, zoomed: boolean): string
-{
-	const state = active
-		? `opacity-100 ${FOCUS_RING} ${zoomed ? "cursor-zoom-out touch-none translate-z-px" : "cursor-zoom-in"}`
-		: `opacity-40 hover:opacity-70 cursor-pointer ${FOCUS_RING}`;
-	return `${SLIDE_IMG} ${state}`;
+	return size === 0 ? WHEEL_LINE : size;
 }
 
 function slideClass(active: boolean, zoomed: boolean): string
 {
-	if (!active) return SLIDE;
-	return `${SLIDE} group/zoomslide${zoomed ? " z-10" : ""}`;
+	if (active) return `${SLIDE} ${zoomed ? "[&_img]:cursor-zoom-out" : "[&_img]:cursor-zoom-in"}`;
+	return `${SLIDE} ${zoomed ? "invisible" : "cursor-interactive opacity-40 hover:opacity-70"}`;
+}
+
+/** The size variables' modifiers (`.image-viewer*` in globals.css): several images, a footer, captions beside a pager. */
+function popupClass(several: boolean, captioned: boolean): string
+{
+	return [
+		"fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer",
+		...(several ? ["image-viewer-carousel"] : []),
+		...(several || captioned ? ["image-viewer-with-footer"] : []),
+		...(several && captioned ? ["image-viewer-with-attribution"] : []),
+	].join(" ");
 }
 
 function focusedElement(): HTMLElement | null
@@ -134,11 +134,9 @@ export function ImageViewer({
 	onClose: () => void;
 })
 {
-	const closeRef = useRef<HTMLButtonElement>(null);
-	const toolbarRef = useRef<HTMLDivElement>(null);
-	const stageRef = useRef<HTMLDivElement>(null);
+	const stripRef = useRef<HTMLDivElement>(null);
 	const activeImgRef = useRef<HTMLImageElement>(null);
-	const activeSlideRef = useRef<HTMLDivElement>(null);
+	const activeButtonRef = useRef<HTMLDivElement>(null);
 	const [returnFocus] = useState(focusedElement);
 	const [openIndex] = useState(index);
 	const openedRef = useRef(false);
@@ -193,9 +191,10 @@ export function ImageViewer({
 		if (focusedIndexRef.current === index) return;
 		focusedIndexRef.current = index;
 		const focused = document.activeElement;
-		const inStage = focused !== null && stageRef.current?.contains(focused) === true;
-		if (focused === null || focused === document.body || (inStage && focused.closest("a, button") === null))
-			activeSlideRef.current?.focus(
+		const strip = stripRef.current;
+		// Focus in the strip or on something around it (the popup, the body); a pager button keeps it.
+		if (focused === null || strip?.contains(focused) === true || focused.contains(strip))
+			activeButtonRef.current?.focus(
 				{
 					preventScroll: true,
 				},
@@ -252,19 +251,14 @@ export function ImageViewer({
 		{
 			const img = activeImgRef.current;
 			if (panRef.current !== null || img === null) return;
-			const stage = stageRef.current;
-			const target = event.target instanceof Node ? event.target : null;
-			const inside =
-				target === null || stage?.contains(target) === true || toolbarRef.current?.contains(target) === true;
 			const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : WHEEL_LINE;
 			const page = event.deltaMode === WheelEvent.DOM_DELTA_PAGE;
-			const unitX = page ? pageUnit(stage?.clientWidth) : unit;
-			const unitY = page ? pageUnit(stage?.clientHeight) : unit;
+			const unitX = page ? pageUnit(popup.clientWidth) : unit;
+			const unitY = page ? pageUnit(popup.clientHeight) : unit;
 			if (event.ctrlKey)
 			{
 				event.preventDefault();
-				if (!inside) return;
-				const geometry = zoomRef.current === null ? measureZoom(img, stage) : null;
+				const geometry = zoomRef.current === null ? measureZoom(img, popup) : null;
 				const point =
 				{
 					clientX: event.clientX,
@@ -274,7 +268,7 @@ export function ImageViewer({
 				setZoom((current) => pinchZoom(current, geometry, factor, point));
 				return;
 			}
-			if (!inside || zoomRef.current === null) return;
+			if (zoomRef.current === null) return;
 			event.preventDefault();
 			setZoom((current) =>
 			{
@@ -315,25 +309,23 @@ export function ImageViewer({
 	{
 		const img = activeImgRef.current;
 		if (img === null) return;
-		setZoom(zoom === null ? fitZoom(img, stageRef.current, point) : null);
+		setZoom(zoom === null ? fitZoom(img, popup, point) : null);
 	};
-	const onImgClick = (event: MouseEvent<HTMLImageElement>) =>
+	const onPictureClick = (event: MouseEvent<HTMLDivElement>) =>
 	{
 		event.stopPropagation();
-		if (panRef.current !== null) return;
-		toggleZoom(event);
+		if (panRef.current !== null || !startedInside(event)) return;
+		toggleZoom(isSyntheticClick(event) ? null : event);
 	};
-	const onSlideKeyDown = (event: KeyboardEvent<HTMLDivElement>) =>
+	const onPictureKeyDown = (event: KeyboardEvent<HTMLDivElement>) =>
 	{
-		if (event.key !== "Enter" && event.key !== " ") return;
-		if (!(event.target instanceof Element)) return;
-		if (event.target.closest('a, button, [role="button"]') !== event.currentTarget) return;
+		if ((event.key !== "Enter" && event.key !== " ") || !startedInside(event)) return;
 		event.preventDefault();
 		toggleZoom(null);
 	};
-	const onPanStart = (event: PointerEvent<HTMLImageElement>) =>
+	const onPanStart = (event: PointerEvent<HTMLDivElement>) =>
 	{
-		if (zoom === null || event.button !== 0 || panRef.current !== null) return;
+		if (zoom === null || event.button !== 0 || panRef.current !== null || !startedInside(event)) return;
 		draggedRef.current = false;
 		panRef.current =
 		{
@@ -345,7 +337,7 @@ export function ImageViewer({
 		};
 		event.currentTarget.setPointerCapture(event.pointerId);
 	};
-	const onPanMove = (event: PointerEvent<HTMLImageElement>) =>
+	const onPanMove = (event: PointerEvent<HTMLDivElement>) =>
 	{
 		const pan = panRef.current;
 		if (pan === null || zoom === null || pan.pointerId !== event.pointerId) return;
@@ -363,7 +355,7 @@ export function ImageViewer({
 			},
 		);
 	};
-	const onPanEnd = (event: PointerEvent<HTMLImageElement>) =>
+	const onPanEnd = (event: PointerEvent<HTMLDivElement>) =>
 	{
 		const pan = panRef.current;
 		if (pan === null || pan.pointerId !== event.pointerId) return;
@@ -386,6 +378,7 @@ export function ImageViewer({
 		}, 0);
 	};
 	const caption = captions?.[index];
+	const several = images.length > 1;
 	const isFirst = index === 0;
 	const isLast = index === images.length - 1;
 	const onKeyDown = (event: KeyboardEvent) =>
@@ -403,17 +396,6 @@ export function ImageViewer({
 		event.preventDefault();
 		onIndexChange(Math.min(Math.max(target, 0), images.length - 1));
 	};
-	const nearClose = (event: MouseEvent) =>
-	{
-		const rect = closeRef.current?.getBoundingClientRect();
-		return (
-			rect !== undefined &&
-			event.clientX >= rect.left - CLOSE_HIT_SLOP &&
-			event.clientX <= rect.right + CLOSE_HIT_SLOP &&
-			event.clientY >= rect.top - CLOSE_HIT_SLOP &&
-			event.clientY <= rect.bottom + CLOSE_HIT_SLOP
-		);
-	};
 	return (
 		<Dialog.Root
 			open
@@ -422,7 +404,8 @@ export function ImageViewer({
 				if (!open) requestClose();
 			}}
 		>
-			<Dialog.Portal>
+			{/* On the portal, not the popup: the image menu portals into it and must stack above the popup. */}
+			<Dialog.Portal className="relative z-[140]">
 				<DialogPopup
 					unstyled
 					data-cds="Dialog"
@@ -440,11 +423,10 @@ export function ImageViewer({
 						if (zoomed) setZoom(null);
 						else requestClose();
 					}}
-					className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/80 outline-none"
+					className={popupClass(several, captions !== undefined)}
 				>
 					<Dialog.Title className="sr-only">Image preview</Dialog.Title>
 					<div
-						ref={toolbarRef}
 						className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-end gap-1.5 p-4"
 						style={
 						{
@@ -452,7 +434,6 @@ export function ImageViewer({
 						}}
 					>
 						<button
-							ref={closeRef}
 							type="button"
 							aria-label="Close"
 							onClick={(event) =>
@@ -465,152 +446,149 @@ export function ImageViewer({
 							<X aria-hidden="true" className="size-4" />
 						</button>
 					</div>
-					<div ref={stageRef} data-viewer-stage="" className="relative flex-1 overflow-clip">
-						<div
-							data-viewer-track=""
-							className="flex h-full items-center motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
-							style={
-							{
-								gap: "32px",
-								transform: `translateX(calc(12.5vw - ${index * 75}vw - ${index * 32}px))`,
-							}}
-						>
-							{images.map((image, slideIndex) =>
-							{
-								const active = slideIndex === index;
-								const slideZoom = active ? zoom : null;
-								return (
-									// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a neighbour is a pointer shortcut (the arrow, Home and End keys and the pager are its keyboard controls); the active slide is a role=button with Enter/Space
-									<div
-										key={image.key}
-										ref={active ? activeSlideRef : undefined}
-										data-viewer-slide=""
-										aria-hidden={!active}
-										role={active ? "button" : undefined}
-										aria-pressed={active ? slideZoom !== null : undefined}
-										aria-label={active ? `Zoom image: ${image.label}` : undefined}
-										tabIndex={active ? 0 : undefined}
-										onKeyDown={active ? onSlideKeyDown : undefined}
-										onClick={(event) =>
-										{
-											if (!active)
-											{
-												if (zoomed || nearClose(event)) return;
-												event.stopPropagation();
-												onIndexChange(slideIndex);
-												return;
+					<div
+						ref={stripRef}
+						data-viewer-strip=""
+						className="absolute inset-0 select-none motion-safe:transition-transform motion-safe:duration-sheet"
+					>
+						{images.map((image, slideIndex) =>
+						{
+							if (Math.abs(slideIndex - index) > RENDERED_NEIGHBOURS) return null;
+							const active = slideIndex === index;
+							const slideZoom = active ? zoom : null;
+							return (
+								// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a neighbour is a pointer shortcut (the arrow, Home and End keys and the pager are its keyboard controls)
+								<div
+									key={image.key}
+									data-viewer-slide=""
+									aria-hidden={!active}
+									onClick={(event) =>
+									{
+										if (active) return;
+										event.stopPropagation();
+										onIndexChange(slideIndex);
+									}}
+									className={slideClass(active, zoomed)}
+									style={
+									{
+										translate: `calc(${slideIndex - index} * (100% + 2rem))`,
+									}}
+								>
+									<div>
+										<div
+											ref={active ? activeButtonRef : undefined}
+											role="button"
+											aria-pressed={zoomed}
+											aria-label={`Zoom image: ${image.label}`}
+											tabIndex={active ? 0 : -1}
+											onClick={active ? onPictureClick : undefined}
+											onKeyDown={active ? onPictureKeyDown : undefined}
+											onPointerDown={slideZoom === null ? undefined : onPanStart}
+											onPointerMove={slideZoom === null ? undefined : onPanMove}
+											onPointerUp={active ? onPanEnd : undefined}
+											onPointerCancel={active ? onPanEnd : undefined}
+											style={
+												slideZoom === null
+													? undefined
+													:
+														{
+															transform: zoomTransform(slideZoom),
+															touchAction: "none",
+														}
 											}
-											if (event.target !== event.currentTarget || !isSyntheticClick(event))
-												return;
-											event.stopPropagation();
-											if (panRef.current === null) toggleZoom(null);
-										}}
-										className={slideClass(active, slideZoom !== null)}
-										style={
-										{
-											width: "75vw",
-										}}
-									>
-										{/* Upstream's gallery slide (cdc2e8a7b `s`): only the active image opens the image menu. */}
-										<ImageContextMenu
-											src={image.src}
-											path={image.path}
-											sessionId={sessionId}
-											disabled={!active}
+											className="rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-hidden"
 										>
-											{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the slide around it is the keyboard zoom button */}
-											<img
-												ref={active ? activeImgRef : undefined}
+											{/* Upstream's gallery slide (cdc2e8a7b `g`): only the active image opens the image menu. */}
+											<ImageContextMenu
 												src={image.src}
-												alt={image.label}
-												decoding={active ? "sync" : "async"}
-												referrerPolicy="no-referrer"
-												onDragStart={preventDrag}
-												onClick={active ? onImgClick : undefined}
-												onPointerDown={slideZoom === null ? undefined : onPanStart}
-												onPointerMove={slideZoom === null ? undefined : onPanMove}
-												onPointerUp={onPanEnd}
-												onPointerCancel={onPanEnd}
-												style={
-													slideZoom === null
-														? undefined
-														:
-															{
-																transform: zoomTransform(slideZoom),
-															}
-												}
-												className={slideImgClass(active, slideZoom !== null)}
-											/>
-										</ImageContextMenu>
-									</div>
-								);
-							})}
-						</div>
-						<div
-							className="pointer-events-none absolute inset-x-0 bottom-0"
-							style={
-							{
-								height: "max(128px, 10vh)",
-								background: BOTTOM_GRADIENT,
-							}}
-						/>
-						{(captions !== undefined || images.length > 1) && (
-							// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only keeps pager clicks from reaching the backdrop's close
-							<div
-								onClick={stopPropagation}
-								className="absolute inset-x-0 bottom-6 z-10 flex h-14 items-center justify-center px-6"
-							>
-								{captions !== undefined && (
-									<div className="flex-1 flex justify-start items-center">
-										{caption !== undefined && (
-											<bdi
-												title={nativeTitle(caption)}
-												className="block truncate text-body text-white/80 max-sm:absolute max-sm:inset-x-6 max-sm:bottom-full max-sm:text-center sm:max-w-[calc(50vw-7rem)]"
+												path={image.path}
+												sessionId={sessionId}
+												disabled={!active}
 											>
-												{caption}
-											</bdi>
-										)}
+												<img
+													ref={active ? activeImgRef : undefined}
+													src={image.src}
+													alt={image.label}
+													decoding={
+														Math.abs(slideIndex - openIndex) === 1 && !active
+															? "async"
+															: "sync"
+													}
+													draggable={false}
+													referrerPolicy="no-referrer"
+													className="block max-h-[var(--slide-h)] max-w-[var(--slide-w)] rounded-md"
+												/>
+											</ImageContextMenu>
+										</div>
 									</div>
-								)}
-								{images.length > 1 && (
-									<div className="absolute top-1/2 left-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-										<button
-											type="button"
-											aria-label="Previous image"
-											aria-disabled={isFirst}
-											onClick={() =>
-											{
-												if (!isFirst) onIndexChange(index - 1);
-											}}
-											className={pagerButtonClass(isFirst)}
-										>
-											<ChevronLeft aria-hidden="true" className="size-5" />
-										</button>
-										<span
-											aria-live="polite"
-											aria-atomic="true"
-											className="pointer-events-none px-2 text-sm text-white/80 tabular-nums select-none"
-										>
-											{index + 1} of {images.length}
-										</span>
-										<button
-											type="button"
-											aria-label="Next image"
-											aria-disabled={isLast}
-											onClick={() =>
-											{
-												if (!isLast) onIndexChange(index + 1);
-											}}
-											className={pagerButtonClass(isLast)}
-										>
-											<ChevronRight aria-hidden="true" className="size-5" />
-										</button>
-									</div>
-								)}
-								{captions !== undefined && <div className="flex-1" />}
-							</div>
-						)}
+								</div>
+							);
+						})}
 					</div>
+					<div
+						className="pointer-events-none absolute inset-x-0 bottom-0"
+						style={
+						{
+							height: "max(128px, 10vh)",
+							background: BOTTOM_GRADIENT,
+						}}
+					/>
+					{(captions !== undefined || several) && (
+						// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only keeps pager clicks from reaching the backdrop's close
+						<div
+							onClick={stopPropagation}
+							className="absolute inset-x-0 bottom-6 z-10 flex h-14 items-center justify-center px-6"
+						>
+							{captions !== undefined && (
+								<div className="flex-1 flex justify-start items-center">
+									{caption !== undefined && (
+										<bdi
+											title={nativeTitle(caption)}
+											className="block truncate text-body text-white/80 max-sm:absolute max-sm:inset-x-6 max-sm:bottom-full max-sm:text-center sm:max-w-[calc(50vw-7rem)]"
+										>
+											{caption}
+										</bdi>
+									)}
+								</div>
+							)}
+							{several && (
+								<div className="absolute top-1/2 left-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
+									<button
+										type="button"
+										aria-label="Previous image"
+										aria-disabled={isFirst}
+										onClick={() =>
+										{
+											if (!isFirst) onIndexChange(index - 1);
+										}}
+										className={pagerButtonClass(isFirst)}
+									>
+										<ChevronLeft aria-hidden="true" className="size-5" />
+									</button>
+									<span
+										aria-live="polite"
+										aria-atomic="true"
+										className="pointer-events-none px-2 text-sm text-white/80 tabular-nums select-none"
+									>
+										{index + 1} of {images.length}
+									</span>
+									<button
+										type="button"
+										aria-label="Next image"
+										aria-disabled={isLast}
+										onClick={() =>
+										{
+											if (!isLast) onIndexChange(index + 1);
+										}}
+										className={pagerButtonClass(isLast)}
+									>
+										<ChevronRight aria-hidden="true" className="size-5" />
+									</button>
+								</div>
+							)}
+							{captions !== undefined && <div className="flex-1" />}
+						</div>
+					)}
 				</DialogPopup>
 			</Dialog.Portal>
 		</Dialog.Root>
