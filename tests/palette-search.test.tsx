@@ -21,6 +21,8 @@ import {recentSessionsQueryOptions} from "../src/lib/api/sessions";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 const YEAR_MS = 365 * 24 * 60 * 60_000;
+/** One instant for every fixture row: rows sort newest first, so a clock tick between two rows would reorder them. */
+const NOW = new Date();
 
 function recentSession(
 	id: string,
@@ -47,7 +49,7 @@ function recentSession(
 		id,
 		title,
 		summary: undefined,
-		mtime: new Date().toISOString(),
+		mtime: NOW.toISOString(),
 		created: new Date(0).toISOString(),
 		project: "/users/dev/project-a",
 		projectName: "project-a",
@@ -72,7 +74,7 @@ function serverSession(id: string, title: string, overrides: Partial<UnifiedSear
 		titleMatches: [],
 		projectId: "-users-dev-project-a",
 		projectName: "project-a",
-		mtime: new Date().toISOString(),
+		mtime: NOW.toISOString(),
 		...overrides,
 	};
 }
@@ -643,7 +645,7 @@ describe("⌘K palette live search", () =>
 				"Waiting run",
 				"working",
 				{
-					mtime: new Date(Date.now() - 1000).toISOString(),
+					mtime: new Date(NOW.getTime() - 1000).toISOString(),
 				},
 			),
 			recentSession(
