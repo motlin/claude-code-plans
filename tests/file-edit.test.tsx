@@ -1514,7 +1514,7 @@ async function idle(ms: number): Promise<void>
 
 function headerButtons(): string[]
 {
-	return [...document.querySelectorAll(".h-8 :is(button, a[href])")].map(
+	return [...document.querySelectorAll(".h-8 :is(button, a[href], [role=radio])")].map(
 		(button) => button.getAttribute("aria-label") ?? button.textContent,
 	);
 }
@@ -1642,7 +1642,8 @@ describe("FileView source editing", () =>
 		await screen.findByText("First draft.");
 		expect(headerButtons()).toStrictEqual([
 			`Copy path ${PLAN_PATH}`,
-			"View source",
+			"Preview",
+			"Code",
 			"Download file",
 			"Copy file contents",
 		]);
@@ -2112,9 +2113,9 @@ describe("Files pane editing", () =>
 		await flush();
 		fireEvent.click(
 			await within(pane).findByRole(
-				"button",
+				"radio",
 				{
-					name: "View source",
+					name: "Code",
 				},
 			),
 		);

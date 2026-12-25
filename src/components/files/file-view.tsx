@@ -29,9 +29,9 @@ import {FileViewer} from "../file-viewer";
 import {fileViewerLanguage} from "../file-viewer-utils";
 import {DocumentDiagrams} from "../diagram-lightbox";
 import {MarkdownArticle} from "../markdown-article";
+import {SegmentedControl} from "../settings/segmented-control";
 import {useSettings} from "../settings-context";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
-import {Tooltip} from "../ui/tooltip";
 import {useCopyToClipboard} from "./use-copy-to-clipboard";
 import {type SourceEditorMenuActions, ViewerMenuItems} from "./file-context-menu";
 import {PanePagesContext} from "../panes/pane-pages-context";
@@ -48,7 +48,7 @@ import type {SourceEditorHandle} from "./source-editor";
 import {useSourceFileSave} from "./use-source-file-save";
 import {cdsButtonClass} from "../ui/cds-button";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
-import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
+import {BOX_ROOM_SCROLL_CLASS} from "../panes/pane-classes";
 
 /**
  * Sibling `.md` links render under this prefix; a click handler resolves them
@@ -61,6 +61,20 @@ const VIEWER_HOST_STYLE: CSSProperties =
 {
 	contain: "size layout",
 };
+
+/** Upstream's "File view mode" segments. */
+const FILE_VIEW_MODES = [
+	{
+		value: "normal",
+		label: "Preview",
+		icon: <Eye aria-hidden="true" />,
+	},
+	{
+		value: "raw",
+		label: "Code",
+		icon: <Code aria-hidden="true" />,
+	},
+] as const;
 
 /** Where a host with its own header row draws the viewer's path and buttons; null until each element mounts. */
 export interface FileViewHeaderSlots
@@ -336,7 +350,7 @@ function errorTitle(error: unknown): string
 /**
  * The one file viewer, used by the Files pane and the full-page `/file/$`
  * route: the path and file buttons (in the host's header slots, or a subheader
- * with a Copy path breadcrumb), rendered markdown with a View source toggle,
+ * with a Copy path breadcrumb), rendered markdown with a Preview/Code switch,
  * Shiki source with wrap and tab size from the Files ⋯ menu, images, and the
  * binary / too-large states.
  */
@@ -673,23 +687,19 @@ export function FileView({
 			<>
 				{edit.editButton}
 				{canToggleSource && (
-					<Tooltip content={showSource ? "Preview" : "View source"}>
-						<button
-							type="button"
-							aria-label={showSource ? "Preview" : "View source"}
-							onClick={() =>
+					<span data-file-view-switch="" className="contents">
+						<SegmentedControl
+							aria-label="File view mode"
+							size="sm"
+							iconOnly
+							value={showSource ? "raw" : "normal"}
+							onValueChange={(mode) =>
 							{
-								setShowSource((shown) => !shown);
+								setShowSource(mode === "raw");
 							}}
-							className={PANE_HEADER_ICON_BUTTON_CLASS}
-						>
-							{showSource ? (
-								<Eye aria-hidden="true" className="size-4" />
-							) : (
-								<Code aria-hidden="true" className="size-4" />
-							)}
-						</button>
-					</Tooltip>
+							options={FILE_VIEW_MODES}
+						/>
+					</span>
 				)}
 				<FileButtons
 					path={path}

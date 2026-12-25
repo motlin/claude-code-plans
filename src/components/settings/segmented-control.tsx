@@ -14,7 +14,8 @@ import {useSettingsRowIds} from "./settings-row-context";
  * change or a group resize, and re-measures (snapping unless an animation is
  * running) as the group settles out of the dialog's open zoom. Arrow keys move both the checked radio and focus (roving
  * tabindex); Home/End jump to the ends. Icon-only radios are 30x30 and named
- * by the shared Tooltip rather than a native title.
+ * by the shared Tooltip rather than a native title. Size sm is a control-height--sm track whose icon-only radios
+ * stay square.
  */
 
 interface SegmentedOption<T extends string>
@@ -31,6 +32,8 @@ interface SegmentedControlProps<T extends string>
 	options: ReadonlyArray<SegmentedOption<T>>;
 	/** Render icons only; each radio is then named by its aria-label. */
 	iconOnly?: boolean;
+	/** Upstream's `data-size`; omitted, the control is 32px tall. */
+	size?: "sm";
 	"aria-label"?: string;
 	"aria-describedby"?: string;
 }
@@ -53,6 +56,7 @@ export function SegmentedControl<T extends string>({
 	onValueChange,
 	options,
 	iconOnly = false,
+	size,
 	"aria-label": ariaLabel,
 	"aria-describedby": ariaDescribedBy,
 }: SegmentedControlProps<T>)
@@ -195,10 +199,13 @@ export function SegmentedControl<T extends string>({
 			ref={groupRef}
 			role="radiogroup"
 			data-cds="SegmentedControl"
+			data-size={size}
 			aria-label={ariaLabel}
 			aria-labelledby={ariaLabel === undefined ? row?.titleId : undefined}
 			aria-describedby={ariaDescribedBy ?? row?.descriptionId}
-			className="relative inline-flex h-8 w-fit shrink-0 items-stretch rounded-r6 bg-[var(--settings-segmented-track)] p-px font-sans"
+			className={`relative inline-flex w-fit shrink-0 items-stretch rounded-r6 bg-[var(--settings-segmented-track)] p-px font-sans ${
+				size === "sm" ? "h-[var(--cds-h-control--sm)]" : "h-8"
+			}`}
 		>
 			<div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-clip rounded-r6">
 				<div
@@ -231,7 +238,9 @@ export function SegmentedControl<T extends string>({
 							handleKeyDown(event, index);
 						}}
 						className={`relative z-[1] inline-flex h-full cursor-pointer items-center justify-center gap-1.5 rounded-r5 text-body font-control-regular outline-none select-none transition-shadow duration-[60ms] hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus data-[checked]:text-primary text-[var(--settings-segmented-ink)] ${
-							iconOnly ? "w-[30px] [&_svg]:size-4" : "px-3"
+							iconOnly
+								? `[&_svg]:size-4 ${size === "sm" ? "w-[calc(var(--cds-h-control--sm)-2px)]" : "w-[30px]"}`
+								: "px-3"
 						}`}
 					>
 						{option.icon === undefined ? null : option.icon}

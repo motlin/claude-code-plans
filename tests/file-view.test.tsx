@@ -275,20 +275,29 @@ describe("markdown files", () =>
 				name: "Alice notes",
 			},
 		);
-		const renderedLabel = screen
-			.getByRole(
-				"button",
+		const viewModes = () =>
+		{
+			const group = screen.getByRole(
+				"radiogroup",
 				{
-					name: "View source",
+					name: "File view mode",
 				},
-			)
-			.getAttribute("aria-label");
+			);
+			return {
+				size: group.dataset["size"],
+				inSwitchSeat: group.parentElement?.matches("span.contents[data-file-view-switch]"),
+				radios: within(group)
+					.getAllByRole("radio")
+					.map((radio) => [radio.getAttribute("aria-label"), radio.getAttribute("aria-checked")]),
+			};
+		};
+		const rendered = viewModes();
 
 		fireEvent.click(
 			screen.getByRole(
-				"button",
+				"radio",
 				{
-					name: "View source",
+					name: "Code",
 				},
 			),
 		);
@@ -296,15 +305,8 @@ describe("markdown files", () =>
 
 		expect(
 			{
-				renderedLabel,
-				toggledLabel: screen
-					.getByRole(
-						"button",
-						{
-							name: "Preview",
-						},
-					)
-					.getAttribute("aria-label"),
+				rendered,
+				toggled: viewModes(),
 				heading: screen.queryByRole(
 					"heading",
 					{
@@ -317,8 +319,24 @@ describe("markdown files", () =>
 			},
 		).toStrictEqual(
 			{
-				renderedLabel: "View source",
-				toggledLabel: "Preview",
+				rendered:
+				{
+					size: "sm",
+					inSwitchSeat: true,
+					radios: [
+						["Preview", "true"],
+						["Code", "false"],
+					],
+				},
+				toggled:
+				{
+					size: "sm",
+					inSwitchSeat: true,
+					radios: [
+						["Preview", "false"],
+						["Code", "true"],
+					],
+				},
 				heading: null,
 				firstSourceLine: "# Alice notes",
 				language: "markdown",
@@ -1130,9 +1148,9 @@ describe("images", () =>
 				src: image.getAttribute("src"),
 				requests,
 				toggle: screen.queryByRole(
-					"button",
+					"radiogroup",
 					{
-						name: "View source",
+						name: "File view mode",
 					},
 				),
 				download: screen
