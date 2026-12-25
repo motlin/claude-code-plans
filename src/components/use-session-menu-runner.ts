@@ -1,7 +1,6 @@
 import {useQueryClient} from "@tanstack/react-query";
 import {useNavigate} from "@tanstack/react-router";
 import {sendHerdrPrompt} from "../lib/api/herdr";
-import {openSessionInFinder} from "../lib/api/sessions";
 import {assertNever} from "../lib/assert-never";
 import {useSessionArchive} from "../hooks/use-session-archive";
 import {useSessionFork} from "../hooks/use-session-fork";
@@ -27,6 +26,7 @@ import {assign} from "../lib/session-group-store";
 import {completedAckAt} from "../lib/failed-row";
 import {markCompleted} from "../lib/mark-completed";
 import {markSeen, markUnseen} from "../lib/unread-store";
+import {openInFinderWithToast} from "./open-in-finder-with-toast";
 import {moveToSection} from "./sidebar/move-to-section";
 import {useToast} from "./toast-context";
 import type {TranscriptViewActions} from "./session-actions-menu";
@@ -54,19 +54,6 @@ export function useSessionMenuRunner({
 	const setArchived = useSessionArchive(sessionId);
 	const navigate = useNavigate();
 	const fork = useSessionFork();
-
-	const revealInFinder = () =>
-	{
-		openSessionInFinder(sessionId).catch(() =>
-		{
-			toast(
-				{
-					kind: "error",
-					message: "Couldn’t open the folder in Finder.",
-				},
-			);
-		});
-	};
 
 	return (id, value): void =>
 	{
@@ -109,7 +96,7 @@ export function useSessionMenuRunner({
 				if (cwd !== null) window.open(vscodeFolderUrl(cwd), "_self");
 				return;
 			case "open-finder":
-				revealInFinder();
+				openInFinderWithToast(toast, sessionId);
 				return;
 			case "open-claude-ai":
 				if (bridgeSessionId !== null)

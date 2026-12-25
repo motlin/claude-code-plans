@@ -619,6 +619,10 @@ export interface MenuItemProps extends Omit<
 	 * highlighted; a disabled row shows it after its description instead (`"<description> · <tooltip>"`).
 	 */
 	tooltip?: string | undefined;
+	/** The tooltip's muted second line, e.g. the full path under the action it applies to. */
+	tooltipDetail?: string | undefined;
+	/** Muted footnote after the label, upstream's cds MenuItem `hint`. */
+	hint?: string | undefined;
 	onSelect?: () => void;
 }
 
@@ -633,10 +637,13 @@ export function MenuItem({
 	variant = "default",
 	disabledReason,
 	tooltip,
+	tooltipDetail,
+	hint,
 	onSelect,
 	...props
 }: MenuItemProps)
 {
+	const sizing = useMenuSizing();
 	const disabled = props.disabled === true;
 	const shownDescription =
 		disabled && tooltip !== undefined && description !== undefined ? (
@@ -682,6 +689,13 @@ export function MenuItem({
 		>
 			<ItemIcon icon={icon} twoLine={description !== undefined} />
 			<ItemText description={shownDescription}>{children}</ItemText>
+			{hint !== undefined && (
+				<span className={sizing.trailingGroup}>
+					<span data-menu-hint="" className="max-w-[160px] truncate text-footnote text-secondary">
+						{hint}
+					</span>
+				</span>
+			)}
 			<ItemTrailing
 				{...(accelerator === undefined
 					? {}
@@ -703,7 +717,16 @@ export function MenuItem({
 	if (!disabled && tooltip !== undefined && tooltip !== "")
 	{
 		return (
-			<Tooltip content={tooltip} side="right" multiline portal closeOnClick={false} className="flex w-full">
+			<Tooltip
+				content={tooltip}
+				detail={tooltipDetail}
+				stacked
+				side="right"
+				multiline
+				portal
+				closeOnClick={false}
+				className="flex w-full"
+			>
 				{item}
 			</Tooltip>
 		);

@@ -23,7 +23,6 @@ import type {HerdrPaneIndexData} from "../../lib/api/herdr";
 import {sessionDiffQueryOptions} from "../../lib/api/session-diff";
 import
 {
-	openSessionInFinder,
 	sessionDevServersQueryOptions,
 	sessionMcpStatusQueryOptions,
 	sessionOpenInQueryOptions,
@@ -74,6 +73,7 @@ import
 import {useToast} from "../toast-context";
 import {Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
 import {Skeleton} from "../ui/skeleton";
+import {openInFinderWithToast} from "../open-in-finder-with-toast";
 import {useMenuOpensOnContextMenu} from "../ui/use-menu-opens-on-context-menu";
 import {RailChangesPrRow, RailChangesRow} from "./rail-changes-row";
 import
@@ -257,15 +257,7 @@ function EnvironmentBody({inputs}: {inputs: SessionRailInputs})
 					<MenuItem
 						onSelect={() =>
 						{
-							openSessionInFinder(inputs.sessionId).catch(() =>
-							{
-								toast(
-									{
-										kind: "error",
-										message: "Couldn’t open the folder in Finder.",
-									},
-								);
-							});
+							openInFinderWithToast(toast, inputs.sessionId);
 						}}
 					>
 						Open in Finder

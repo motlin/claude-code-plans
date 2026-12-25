@@ -278,6 +278,9 @@ async function flush()
 	});
 }
 
+/** The path the last {@link renderTitlebar}'s router is at. */
+let currentPathname: () => string;
+
 async function renderTitlebar(
 	data: SessionDetailData,
 	slots:
@@ -288,6 +291,7 @@ async function renderTitlebar(
 		titlePending?: boolean;
 		/** The host of the session's live pane; none without it. */
 		paneHost?: "herdr" | "headless";
+		githubUrl?: string;
 	} = {},
 )
 {
@@ -354,7 +358,7 @@ async function renderTitlebar(
 			bridgeSessionId: null,
 			remoteControl: null,
 			remoteHistory: null,
-			githubUrl: null,
+			githubUrl: slots.githubUrl ?? null,
 		},
 	);
 	const content: ReactNode = (
@@ -412,6 +416,7 @@ async function renderTitlebar(
 			),
 		},
 	);
+	currentPathname = () => router.state.location.pathname;
 	await router.load();
 	render(<RouterProvider router={router} />);
 	await flush();
@@ -463,6 +468,7 @@ afterEach(() =>
 {
 	cleanup();
 	uninstallRowModel();
+	Reflect.deleteProperty(navigator, "clipboard");
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	__unreadStoreTesting.reset();
@@ -536,6 +542,7 @@ describe("SessionTitlebar layout", () =>
 		).toStrictEqual(
 			{
 				lead: [
+					"Local · avalonlogs",
 					"Parent session",
 					`${TITLE}, rename session`,
 					`More options for ${TITLE}`,
@@ -592,9 +599,9 @@ describe("SessionTitlebar layout", () =>
 		for (const [data, slots] of cases)
 		{
 			const titlebar = await renderTitlebar(data, slots);
-			const glyph = screen.getByRole("img");
+			const glyph = titlebar.querySelector("[data-origin-box]")?.firstElementChild ?? null;
 			const title = titlebar.querySelector("h2");
-			if (title === null) throw new Error("titlebar title missing");
+			if (glyph === null || title === null) throw new Error("titlebar icon or title missing");
 			read.push(
 				{
 					name: glyph.getAttribute("aria-label"),
@@ -622,6 +629,187 @@ describe("SessionTitlebar layout", () =>
 		]);
 	});
 
+	it("opens the folder, repository, branch and terminal menu from the icon by click and by right-click, one action a row", async () =>
+	{
+		const worktreeDetail: SessionDetailData =
+		{
+			...baseDetail,
+			cwd: `${PROJECT_PATH}/.claude/worktrees/topic`,
+		};
+		const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+		Object.defineProperty(
+			navigator,
+			"clipboard",
+			{
+				value:
+				{
+					writeText,
+				},
+				configurable: true,
+			},
+		);
+		const open = vi.spyOn(window, "open").mockReturnValue(null);
+		const rows = () =>
+			screen
+				.queryAllByRole("menuitem")
+				.map((row) => [
+					row.querySelector("[data-menu-item-title]")?.textContent,
+					row.querySelector("[data-menu-hint]")?.textContent,
+				]);
+		const icon = () => screen.getByTestId("session-origin-gutter");
+		const openMenu = async (how: "click" | "contextMenu") =>
+		{
+			fireEvent[how](icon());
+			await flush();
+			return rows();
+		};
+
+		await renderTitlebar(fullDetail);
+		const fromPullRequest = await openMenu("click");
+		cleanup();
+		await renderTitlebar(
+			worktreeDetail,
+			{
+				paneHost: "headless",
+			},
+		);
+		const withoutHerdr = await openMenu("click");
+		cleanup();
+
+		await renderTitlebar(
+			worktreeDetail,
+			{
+				paneHost: "herdr",
+				githubUrl: "https://github.com/alice/avalonlogs",
+			},
+		);
+		const withHerdr = await openMenu("contextMenu");
+		const picks = [];
+		for (let index = 0; index < withHerdr.length; index++)
+		{
+			if (index > 0) await openMenu("click");
+			const row = screen.getAllByRole("menuitem")[index];
+			if (row === undefined) throw new Error("menu row missing");
+			const tip = hoverTooltip(row.parentElement!);
+			const tooltip = [...(tip?.children ?? [])].map((line) => line.textContent);
+			fetchMock.mockClear();
+			writeText.mockClear();
+			open.mockClear();
+			fireEvent.click(row);
+			await flush();
+			picks.push(
+				{
+					tooltip,
+					requests: fetchMock.mock.calls.map(([url, init]) => [url, init?.body]),
+					copied: writeText.mock.calls,
+					opened: open.mock.calls,
+					pathname: currentPathname(),
+					menuOpen: screen.queryByRole("menu") !== null,
+				},
+			);
+		}
+
+		const picked =
+		{
+			requests: [],
+			copied: [],
+			opened: [],
+			pathname: `/session/${SESSION_ID}`,
+			menuOpen: false,
+		};
+		expect(
+			{
+				fromPullRequest,
+				withoutHerdr,
+				withHerdr,
+				picks,
+			},
+		).toStrictEqual(
+			{
+				fromPullRequest: [
+					["avalonlogs", "Folder"],
+					["alice/avalonlogs", "Repository"],
+					["alice/sync-upstream", "Branch"],
+				],
+				withoutHerdr: [
+					["avalonlogs", "Folder"],
+					["topic", "Worktree"],
+					["alice/sync-upstream", "Branch"],
+				],
+				withHerdr: [
+					["avalonlogs", "Folder"],
+					["topic", "Worktree"],
+					["alice/avalonlogs", "Repository"],
+					["alice/sync-upstream", "Branch"],
+					["Open in terminal pane", undefined],
+				],
+				picks: [
+					{
+						...picked,
+						tooltip: ["Copy path", PROJECT_PATH],
+						copied: [[PROJECT_PATH]],
+					},
+					{
+						...picked,
+						tooltip: ["Open in Finder", `${PROJECT_PATH}/.claude/worktrees/topic`],
+						requests: [
+							[
+								"/api/open-in-finder",
+								JSON.stringify(
+									{
+										sessionId: SESSION_ID,
+									},
+								),
+							],
+						],
+					},
+					{
+						...picked,
+						tooltip: ["Open repository on GitHub", "alice/avalonlogs"],
+						opened: [["https://github.com/alice/avalonlogs", "_blank", "noopener,noreferrer"]],
+					},
+					{
+						...picked,
+						tooltip: ["Copy branch name", "alice/sync-upstream"],
+						copied: [["alice/sync-upstream"]],
+					},
+					{
+						...picked,
+						tooltip: [],
+						pathname: `/terminals/${SESSION_ID}`,
+					},
+				],
+			},
+		);
+	});
+
+	it("keeps a plain environment icon, with no menu, when no folder, repository or branch is known", async () =>
+	{
+		const titlebar = await renderTitlebar(
+			{
+				...baseDetail,
+				projectPath: null,
+				cwd: null,
+				gitBranch: null,
+			},
+		);
+		const glyph = titlebar.querySelector("[data-origin-box]")?.firstElementChild;
+
+		expect(
+			{
+				role: glyph?.getAttribute("role"),
+				name: glyph?.getAttribute("aria-label"),
+				button: screen.queryByTestId("session-origin-gutter"),
+			},
+		).toStrictEqual(
+			{
+				role: "img",
+				name: "Local",
+				button: null,
+			},
+		);
+	});
+
 	it("leaves out the back pill and optional badges for a plain CLI session", async () =>
 	{
 		const titlebar = await renderTitlebar(
@@ -643,7 +831,7 @@ describe("SessionTitlebar layout", () =>
 			},
 		).toStrictEqual(
 			{
-				lead: [`${TITLE}, rename session`, `More options for ${TITLE}`],
+				lead: ["Local · avalonlogs", `${TITLE}, rename session`, `More options for ${TITLE}`],
 				pills: [],
 				allSessions: null,
 			},
@@ -1643,6 +1831,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 {
 	const TITLE_NAME = `${TITLE}, rename session`;
 	const CHEVRON_NAME = `More options for ${TITLE}`;
+	const ORIGIN_NAME = "Local · avalonlogs";
 
 	function trailSlots()
 	{
@@ -1686,7 +1875,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 				same: true,
 				cds: "Toolbar",
 				rootTabIndex: null,
-				controls: [TITLE_NAME, CHEVRON_NAME, "Activity panel", "Side panel"],
+				controls: [ORIGIN_NAME, TITLE_NAME, CHEVRON_NAME, "Activity panel", "Side panel"],
 				focusRing: true,
 			},
 		);
@@ -1719,7 +1908,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 		);
 	});
 
-	it("is one tab stop, the title (firstUntilFocused), with every other item at -1", async () =>
+	it("is one tab stop, the environment icon (firstUntilFocused), with every other item at -1", async () =>
 	{
 		const titlebar = await renderTitlebar(baseDetail, trailSlots());
 
@@ -1745,14 +1934,14 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 			},
 		).toStrictEqual(
 			{
-				stops: [TITLE_NAME],
+				stops: [ORIGIN_NAME],
 				chevron: "-1",
 				sidePanel: "-1",
 			},
 		);
 	});
 
-	it("leads with the Parent session link on a subagent transcript", async () =>
+	it("keeps the environment icon as the stop before the Parent session link on a subagent transcript", async () =>
 	{
 		const titlebar = await renderTitlebar(
 			{
@@ -1762,7 +1951,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 			trailSlots(),
 		);
 
-		expect(stops(titlebar)).toStrictEqual(["Parent session"]);
+		expect(stops(titlebar)).toStrictEqual([ORIGIN_NAME]);
 	});
 
 	it("marks a headless session with a Headless pill before its title", async () =>
@@ -1826,7 +2015,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 			{
 				afterRight: CHEVRON_NAME,
 				afterEnd: "Side panel",
-				afterHome: TITLE_NAME,
+				afterHome: ORIGIN_NAME,
 			},
 		);
 	});
@@ -1868,7 +2057,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 		);
 	});
 
-	it("hands the stop on when the stop's button unmounts, then the next frame re-elects the title", async () =>
+	it("hands the stop on when the stop's button unmounts, then the next frame re-elects the environment icon", async () =>
 	{
 		function VanishProbe()
 		{
@@ -1927,7 +2116,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 			{
 				handedOff: ["Side panel"],
 				// The next resize frame (watchHidden) re-elects the first item: focus left the toolbar, so firstUntilFocused holds again.
-				nextFrame: [TITLE_NAME],
+				nextFrame: [ORIGIN_NAME],
 			},
 		);
 	});

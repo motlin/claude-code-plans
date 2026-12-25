@@ -27,6 +27,7 @@ import {submenuAnchor} from "../src/components/ui/menu-anchor";
 import {DensityOverride} from "../src/components/ui/density";
 import {CompactScope, PanelsOff} from "./fizzy-lake-off";
 import {type Density} from "../src/components/ui/density-context";
+import {hoverTooltip} from "./helpers/tooltip-hover";
 
 /* The sheet presentation is a lazy chunk; load it up front so sheet tests render synchronously, as on a phone. */
 beforeAll(async () =>
@@ -1731,6 +1732,9 @@ describe("MenuItem with a tooltip", () =>
 						<MenuItem description="410" tooltip={SENTENCE} disabled={disabled}>
 							Cloudflare
 						</MenuItem>
+						<MenuItem hint="Branch" tooltip="Copy branch name" tooltipDetail="alice/topic">
+							topic
+						</MenuItem>
 					</MenuContent>
 				</Menu>
 			</CompactScope>,
@@ -1810,6 +1814,38 @@ describe("MenuItem with a tooltip", () =>
 			{
 				active: "Cloudflare",
 				tooltip: SENTENCE,
+			},
+		);
+	});
+
+	it("draws a muted hint after the label and stacks the tooltip's detail under it", async () =>
+	{
+		renderTooltipMenu();
+		await openDropdown();
+		const item = screen.getByRole(
+			"menuitem",
+			{
+				name: /^topic/,
+			},
+		);
+		const hint = item.querySelector("[data-menu-hint]");
+		const tip = hoverTooltip(item.parentElement!);
+
+		expect(
+			{
+				title: item.querySelector("[data-menu-item-title]")?.textContent,
+				hint: hint?.textContent,
+				hintClass: hint?.className,
+				side: tip?.getAttribute("data-side"),
+				lines: [...(tip?.children ?? [])].map((line) => line.textContent),
+			},
+		).toStrictEqual(
+			{
+				title: "topic",
+				hint: "Branch",
+				hintClass: "max-w-[160px] truncate text-footnote text-secondary",
+				side: "right",
+				lines: ["Copy branch name", "alice/topic"],
 			},
 		);
 	});

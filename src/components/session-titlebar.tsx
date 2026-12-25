@@ -13,11 +13,12 @@ import {sessionOutputStylesQueryOptions} from "../lib/api/output-styles";
 import {outputStyleItems} from "../lib/output-style-options";
 import {sessionOutputStyle} from "../lib/session-output-style";
 import {sessionHasLiveTerminal, sessionIsHeadless} from "../lib/terminal-host-capabilities";
-import {openSessionInFinder, sessionOpenInQueryOptions, type SessionDetailData} from "../lib/api/sessions";
+import {sessionOpenInQueryOptions, type SessionDetailData} from "../lib/api/sessions";
 import {formatModelName} from "../lib/model-name";
 import {formatUsd} from "../lib/session-cost";
 import {usePins} from "../lib/pin-store";
 import {forkDisabledReason} from "../lib/session-fork";
+import {repositoryUrl} from "../lib/session-open-in";
 import {getSessionMenuItems, type SessionMenuSession} from "../lib/session-menu-items";
 import {ArchivedBadge} from "./archived-badge";
 import {SessionCostPill} from "./session-cost-pill";
@@ -29,6 +30,7 @@ import {SessionTitleButton} from "./session-title-heading";
 import {useSessionTitleShortcuts} from "./use-session-title-shortcuts";
 import {useTitlebarPillsCompact} from "./use-titlebar-pills-compact";
 import {copyWithToast} from "./copy-with-toast";
+import {openInFinderWithToast} from "./open-in-finder-with-toast";
 import {useToast} from "./toast-context";
 import {SESSION_TRAIL_END_CLASS, TITLE_PREVIEW_CLASS} from "./titlebar-classes";
 import
@@ -90,7 +92,6 @@ const TITLE_GROUP_CLASS =
 const PILL_CLASS =
 	"inline-flex h-5 min-w-0 shrink-0 cursor-default items-center gap-[3px] rounded-r5 bg-primary/10 dark:bg-alpha-2 px-[5px] text-caption leading-[15px] text-secondary no-underline select-none transition-colors hover:bg-alpha-3 data-[popup-open]:bg-alpha-3 dark:hover:bg-alpha-3 dark:data-[popup-open]:bg-alpha-3";
 
-/** `https://github.com/owner/repo` from the session's `pr-link`, the one remote URL the index knows. */
 const MENU_TOOLTIP_MAX_GRAPHEMES = 80;
 const GRAPHEMES = new Intl.Segmenter(
 	undefined,
@@ -109,19 +110,6 @@ function menuTooltipLabel(title: string): string
 		.slice(0, MENU_TOOLTIP_MAX_GRAPHEMES - 1)
 		.join("")
 		.trimEnd()}…`;
-}
-
-function repositoryUrl(pr: SessionDetailData["pr"]): string | null
-{
-	if (pr === undefined) return null;
-	try
-	{
-		return `${new URL(pr.url).origin}/${pr.repository}`;
-	}
-	catch
-	{
-		return null;
-	}
 }
 
 function downloadUrl(href: string): void
@@ -204,15 +192,7 @@ export function ProjectMenuItems({
 				<MenuItem
 					onSelect={() =>
 					{
-						openSessionInFinder(sessionId).catch(() =>
-						{
-							toast(
-								{
-									kind: "error",
-									message: "Couldn’t open the folder in Finder.",
-								},
-							);
-						});
+						openInFinderWithToast(toast, sessionId);
 					}}
 				>
 					Open in Finder

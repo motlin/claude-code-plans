@@ -3,6 +3,7 @@ import {getCachedCanonicalSessionRouteId} from "./api/session-identity";
 import {buildClaudeCopyCommand} from "./claude-launch-command";
 import {writeClipboardText} from "./clipboard";
 import {copyLink, type Toast} from "./copy-link";
+import type {SessionPrLink} from "./sessions";
 
 /** The local stand-in for upstream's `claude --teleport <id>`: resume from the session's directory. */
 export function sessionResumeCommand(sessionId: string, cwd: string): string
@@ -30,6 +31,20 @@ export function claudeAiSessionUrl(bridgeSessionId: string): string
 export function openPullRequest(prUrl: string): void
 {
 	window.open(prUrl, "_blank", "noopener,noreferrer");
+}
+
+/** `https://github.com/owner/repo` from the session's `pr-link`, the one remote URL the index knows. */
+export function repositoryUrl(pr: SessionPrLink | undefined): string | null
+{
+	if (pr === undefined) return null;
+	try
+	{
+		return `${new URL(pr.url).origin}/${pr.repository}`;
+	}
+	catch
+	{
+		return null;
+	}
 }
 
 export function sessionUrl(sessionId: string): string

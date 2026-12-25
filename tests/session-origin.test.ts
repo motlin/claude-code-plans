@@ -1,6 +1,6 @@
 import {expect, it} from "vite-plus/test";
 
-import {sessionFolderName, sessionOriginLabel} from "../src/lib/session-origin";
+import {sessionFolderName, sessionOriginLabel, sessionOriginRows} from "../src/lib/session-origin";
 
 it("names a session's original folder, not the worktree it runs in", () =>
 {
@@ -93,6 +93,111 @@ it("joins the host, Remote Control and folder it knows", () =>
 			host: "Local",
 			hostAndFolder: "Local · example",
 			all: "herdr · Remote Control · example",
+		},
+	);
+});
+
+it("lists a row per known fact: the original folder before its worktree, then the repository and branch", () =>
+{
+	const plain =
+	{
+		cwd: "/tmp/test/example",
+		projectPath: "/tmp/test/example",
+		repositoryUrl: "https://github.com/alice/example",
+		gitBranch: "alice/topic",
+	};
+	const cases =
+	{
+		plain,
+		worktree:
+		{
+			...plain,
+			cwd: "/tmp/test/example/.claude/worktrees/topic",
+		},
+		insideWorktree:
+		{
+			...plain,
+			cwd: "/tmp/test/example/.claude/worktrees/topic/src",
+			repositoryUrl: null,
+			gitBranch: null,
+		},
+		projectPathOnly:
+		{
+			...plain,
+			cwd: null,
+		},
+		noRepository:
+		{
+			...plain,
+			repositoryUrl: null,
+		},
+		detachedHead:
+		{
+			...plain,
+			gitBranch: "HEAD",
+		},
+		nothing:
+		{
+			cwd: null,
+			projectPath: null,
+			repositoryUrl: null,
+			gitBranch: null,
+		},
+	};
+	const folder =
+	{
+		kind: "folder",
+		name: "example",
+		hint: "Folder",
+		action: "Open in Finder",
+		value: "/tmp/test/example",
+	};
+	const originalFolder =
+	{
+		...folder,
+		action: "Copy path",
+	};
+	const worktree =
+	{
+		kind: "worktree",
+		name: "topic",
+		hint: "Worktree",
+		action: "Open in Finder",
+		value: "/tmp/test/example/.claude/worktrees/topic",
+	};
+	const repository =
+	{
+		kind: "repository",
+		name: "alice/example",
+		hint: "Repository",
+		action: "Open repository on GitHub",
+		value: "https://github.com/alice/example",
+	};
+	const branch =
+	{
+		kind: "branch",
+		name: "alice/topic",
+		hint: "Branch",
+		action: "Copy branch name",
+		value: "alice/topic",
+	};
+	expect(
+		Object.fromEntries(Object.entries(cases).map(([name, input]) => [name, sessionOriginRows(input)])),
+	).toStrictEqual(
+		{
+			plain: [folder, repository, branch],
+			worktree: [originalFolder, worktree, repository, branch],
+			insideWorktree: [
+				originalFolder,
+				{
+					...worktree,
+					value: "/tmp/test/example/.claude/worktrees/topic/src",
+				},
+			],
+			projectPathOnly: [folder, repository, branch],
+			noRepository: [folder, branch],
+			detachedHead: [folder, repository],
+			nothing: [],
 		},
 	);
 });
