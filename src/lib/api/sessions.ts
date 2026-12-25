@@ -745,7 +745,7 @@ async function fetchTranscriptJoiningCache(queryClient: QueryClient, id: string)
 			`/api/sessions/${encodeURIComponent(id)}/transcript?before=${joined.startIndex}`,
 			TranscriptResponse,
 		);
-		// A page of one line that doesn't parse holds no records and moves nothing, so paging on would never end.
+		// A page that moves nothing (the file is gone or was cut short) would keep paging forever.
 		if (page.chainVersion !== tail.chainVersion || page.startIndex >= joined.startIndex) return tail;
 		reachesNewest ||= page.records.some((record) => uuidOf(record) === newestUuid);
 		joined = mergeTranscriptData(joined, page);
@@ -1069,7 +1069,7 @@ export async function fetchEarlierTranscript(
 				anchor === undefined ? 0 : current.records.findIndex((record) => uuidOf(record) === anchor);
 			if (anchorAt === -1) return "moved";
 			if (page.chainVersion !== cached.chainVersion) return "page-newer";
-			// The file is shorter than the window's index, or the line before it doesn't parse.
+			// The file is shorter than the window's index.
 			if (anchor === undefined && (page.records.length === 0 || transcriptEndIndex(page) !== cached.startIndex))
 				return markLost();
 			// The page ends just before the anchor's line as the file is now, so the

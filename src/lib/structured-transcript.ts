@@ -105,8 +105,7 @@ const EMPTY_TRANSCRIPT: StructuredTranscript =
  */
 function readByteOffset(index: TranscriptFileIndex): number
 {
-	if (!index.partialTail) return index.size;
-	return index.skeletons.at(-1) === undefined ? index.consumed : index.size + 1;
+	return index.partialTail ? index.size + 1 : index.consumed;
 }
 
 /**
@@ -216,24 +215,18 @@ function readWindow(
 		const {index} = file;
 		const end = resolveEnd(index);
 		if (end === undefined) return undefined;
-		const lineStartIndex = findWindowStart(index, end, maxBytes, maxRecords);
+		const startIndex = findWindowStart(index, end, maxBytes, maxRecords);
 
-		const records: Record<string, unknown>[] = [];
+		const records = readTranscriptLines(file, startIndex, end);
 		const hiddenUuids: string[] = [];
 		const windowUuids = new Set<string>();
-		for (const [offset, record] of readTranscriptLines(file, lineStartIndex, end).entries())
+		for (const [offset, record] of records.entries())
 		{
-			if (!record) continue;
-			records.push(record);
 			const uuid = uuidOf(record);
 			if (uuid === undefined) continue;
 			windowUuids.add(uuid);
-			if (index.hidden[lineStartIndex + offset] === true) hiddenUuids.push(uuid);
+			if (index.hidden[startIndex + offset] === true) hiddenUuids.push(uuid);
 		}
-		// A line that doesn't parse is left out, so the window's indices are
-		// counted back from `end`: the client keys every page by where it ends,
-		// and the skipped line comes out of the start instead.
-		const startIndex = end - records.length;
 		const cuts: TranscriptCut[] = index.abandoned.cuts
 			.filter((cut) => windowUuids.has(cut.replacementUuid))
 			.map(({parentUuid, replacementUuid, at, count}) => (

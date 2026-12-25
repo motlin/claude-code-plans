@@ -240,29 +240,57 @@ describe("readStructuredTranscript", () =>
 		]);
 	});
 
-	it("keeps a page ending where it was asked to when a line in it does not parse", () =>
+	it("pages past a run of lines that don't parse, longer than one window, numbering only the lines that do", () =>
 	{
-		const filePath = join(tempDir, "garbled.jsonl");
-		seedSession("garbled", [userMessage(0), userMessage(1), userMessage(2), userMessage(3)]);
-		const lines = [userMessage(0), userMessage(1), userMessage(2), userMessage(3)].map((record) =>
-			JSON.stringify(record),
+		const records = [userMessage(0), userMessage(1), userMessage(2), userMessage(3)];
+		seedSession("garbled", records);
+		const lines = records.map((record) => JSON.stringify(record));
+		const broken = Array.from(
+			{
+				length: TRANSCRIPT_WINDOW_MAX_RECORDS + 1,
+			},
+			() => `{not json${"x".repeat(2_000)}`,
 		);
-		lines.splice(1, 0, "{not json");
-		writeFileSync(filePath, lines.join("\n") + "\n");
+		lines.splice(2, 0, ...broken);
+		writeFileSync(join(tempDir, "garbled.jsonl"), lines.join("\n") + "\n");
 
-		const page = readStructuredTranscriptBefore(db.index, "garbled", "u-3");
+		const pages = [
+			readStructuredTranscript(db.index, "garbled"),
+			readStructuredTranscriptBefore(db.index, "garbled", "u-2"),
+			readStructuredTranscript(
+				db.index,
+				"garbled",
+				{
+					before: 3,
+					maxRecords: 2,
+				},
+			),
+		];
 
 		expect(
+			pages.map((page) => (
 			{
 				records: page?.records,
 				startIndex: page?.startIndex,
-			},
-		).toStrictEqual(
+				precedingMessageCount: page?.precedingMessageCount,
+			})),
+		).toStrictEqual([
 			{
-				records: [userMessage(0), userMessage(1), userMessage(2)],
-				startIndex: 1,
+				records,
+				startIndex: 0,
+				precedingMessageCount: 0,
 			},
-		);
+			{
+				records: records.slice(0, 2),
+				startIndex: 0,
+				precedingMessageCount: 0,
+			},
+			{
+				records: records.slice(1, 3),
+				startIndex: 1,
+				precedingMessageCount: 1,
+			},
+		]);
 	});
 
 	it("counts only countable records before the window", () =>

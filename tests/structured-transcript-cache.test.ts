@@ -183,10 +183,10 @@ describe("readStructuredTranscript chain cache", () =>
 		expect(offsets).toStrictEqual([start, end, end]);
 	});
 
-	it("reads only the served window's bytes once the file is cached", () =>
+	it("reads only the served window's bytes once the file is cached, skipping lines that don't parse", () =>
 	{
 		const records = linear(10);
-		writeFileSync(filePath, toJsonl(records));
+		writeFileSync(filePath, `${toJsonl(records.slice(0, 8))}{not json\n${toJsonl(records.slice(8))}`);
 		readStructuredTranscript(db.index, SESSION_ID);
 
 		const {result, bytesRead, fullScans} = jsonlCounters(() =>
@@ -208,7 +208,7 @@ describe("readStructuredTranscript chain cache", () =>
 			},
 		).toStrictEqual(
 			{
-				bytesRead: Buffer.byteLength(toJsonl(records.slice(7, 9))) - 1,
+				bytesRead: Buffer.byteLength(toJsonl(records.slice(7, 9))) - 2,
 				fullScans: 0,
 			},
 		);

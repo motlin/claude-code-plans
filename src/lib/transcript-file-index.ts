@@ -2,19 +2,21 @@ import {closeSync, fstatSync, openSync} from "node:fs";
 import {trackedReadRange} from "./perf/tracked-fs";
 import {isCountableMessageRecord} from "./message-count";
 import {asRecord} from "./narrow";
+import {defined} from "./defined";
 import {SIGNATURE_BYTES} from "./incremental-jsonl";
 import {chainSkeleton, computeAbandoned, type AbandonedBranches} from "./transcript-chain";
 import {collectClaudeChapters, type ClaudeChapterEntry} from "./session-chapters";
 import {goalStatusRow, type GoalStatusRow} from "./session-goal";
 
 /**
- * A per-file index of a transcript JSONL: where each non-blank line sits, the
+ * A per-file index of a transcript JSONL: where each record's line sits, the
  * whole file's active chain, and the countable-message prefix sums. Building it
  * parses every line once; after that a window request reads and parses only
  * the lines it serves, and an append parses only the appended lines.
  *
- * Lines are what `split("\n").filter((line) => line.trim())` would yield, so
- * record indices match the rest of the transcript API.
+ * Only lines that parse to a JSON object are indexed. Blank and broken lines
+ * have no index, so a window never spends its budget on them, and record
+ * indices match the readers and the client, which count parsed records.
  */
 export interface TranscriptFileIndex
 {
@@ -26,13 +28,13 @@ export interface TranscriptFileIndex
 	signature: Buffer;
 	/** Byte offset just after the last line break the index has consumed. */
 	consumed: number;
-	/** True when the last indexed line has no line break yet, so an append may extend it. */
+	/** True when the last indexed line has no line break yet, so an append may extend it. A broken tail isn't indexed. */
 	partialTail: boolean;
 	/** Byte range `[start, end)` of each line, line break excluded. */
 	starts: number[];
 	ends: number[];
-	/** Each line's `chainSkeleton`, or undefined when the line is not a JSON object. */
-	skeletons: (Record<string, unknown> | undefined)[];
+	/** Each line's `chainSkeleton`. */
+	skeletons: Record<string, unknown>[];
 	/** Line index of each uuid in the file; a uuid on several lines maps to its last. */
 	uuidLines: Map<string, number>;
 	/** Whether each line is a countable message (message-count.ts), on the chain or not. */
@@ -96,15 +98,14 @@ function appendLines(index: TranscriptFileIndex, buffer: Buffer, base: number): 
 	{
 		const newline = buffer.indexOf(NEWLINE, position);
 		const end = newline === -1 ? buffer.length : newline;
-		const line = buffer.toString("utf8", position, end);
-		if (line.trim())
+		const record = parseTranscriptLine(buffer.toString("utf8", position, end));
+		if (record !== undefined)
 		{
-			const record = parseTranscriptLine(line);
 			index.starts.push(base + position);
 			index.ends.push(base + end);
-			const skeleton = record === undefined ? undefined : chainSkeleton(record);
+			const skeleton = chainSkeleton(record);
 			index.skeletons.push(skeleton);
-			const uuid = skeleton?.["uuid"];
+			const uuid = skeleton["uuid"];
 			if (typeof uuid === "string") index.uuidLines.set(uuid, index.starts.length - 1);
 			index.countable.push(isCountableMessageRecord(record));
 			collectClaudeChapters(index.chapters, record, index.starts.length - 1);
@@ -126,10 +127,10 @@ function appendLines(index: TranscriptFileIndex, buffer: Buffer, base: number): 
 
 function refreshChain(index: TranscriptFileIndex): void
 {
-	index.abandoned = computeAbandoned(index.skeletons.filter((skeleton) => skeleton !== undefined));
+	index.abandoned = computeAbandoned(index.skeletons);
 	index.hidden = index.skeletons.map((skeleton) =>
 	{
-		const uuid = skeleton?.["uuid"];
+		const uuid = skeleton["uuid"];
 		return typeof uuid === "string" && index.abandoned.hidden.has(uuid);
 	});
 	// A fork can hide lines anywhere in the file, so the prefix sums restart from zero.
@@ -293,22 +294,28 @@ export function lineEnd(index: TranscriptFileIndex, i: number): number
 	return index.ends[i] ?? index.size;
 }
 
-/** Lines `[start, end)` of an open transcript file, parsed. */
-export function readTranscriptLines(
-	file: OpenTranscriptFile,
-	start: number,
-	end: number,
-): (Record<string, unknown> | undefined)[]
+/**
+ * Lines `[start, end)` of an open transcript file, parsed. Each run of adjacent
+ * lines is one read, so the bytes of a stretch the index skipped are not read.
+ */
+export function readTranscriptLines(file: OpenTranscriptFile, start: number, end: number): Record<string, unknown>[]
 {
 	const {index} = file;
-	if (start >= end) return [];
-	const from = lineStart(index, start);
-	const to = lineEnd(index, end - 1);
-	const bytes = file.buffer?.subarray(from, to) ?? trackedReadRange(file.fd, from, to, index.size);
-	const lines: (Record<string, unknown> | undefined)[] = [];
-	for (let i = start; i < end; i += 1)
+	const lines: Record<string, unknown>[] = [];
+	let runStart = start;
+	while (runStart < end)
 	{
-		lines.push(parseTranscriptLine(bytes.toString("utf8", lineStart(index, i) - from, lineEnd(index, i) - from)));
+		let runEnd = runStart + 1;
+		while (runEnd < end && lineStart(index, runEnd) === lineEnd(index, runEnd - 1) + 1) runEnd += 1;
+		const from = lineStart(index, runStart);
+		const to = lineEnd(index, runEnd - 1);
+		const bytes = file.buffer?.subarray(from, to) ?? trackedReadRange(file.fd, from, to, index.size);
+		for (let i = runStart; i < runEnd; i += 1)
+		{
+			const line = bytes.toString("utf8", lineStart(index, i) - from, lineEnd(index, i) - from);
+			lines.push(defined(parseTranscriptLine(line), "An indexed line parses"));
+		}
+		runStart = runEnd;
 	}
 	return lines;
 }
