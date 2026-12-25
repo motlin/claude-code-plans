@@ -18,6 +18,14 @@ import
 } from "react";
 
 import {useLazyShrinkwrap} from "../../hooks/use-lazy-shrinkwrap";
+import
+{
+	isHandedBackFocus,
+	isVisibleFocus,
+	lastInputSeams,
+	trackLastInput,
+	watchKeyboardModality,
+} from "../../lib/last-input";
 import {loadShrinkwrapEngine} from "../../lib/shrinkwrap-loader";
 
 import {ViewportPortal} from "../viewport-portal";
@@ -290,6 +298,14 @@ export function Tooltip({
 	const [cursorY, setCursorY] = useState<number | undefined>(undefined);
 	const [trackedTop, setTrackedTop] = useState<number | undefined>(undefined);
 	const suppressed = useRef(false);
+	/** Base UI's Mac Safari modality: the last press was a key. */
+	const keyboardModality = useRef(true);
+
+	useEffect(() =>
+	{
+		trackLastInput(document);
+		return lastInputSeams.isMacSafari() ? watchKeyboardModality(window, keyboardModality) : undefined;
+	}, []);
 
 	useEffect(
 		() => () =>
@@ -550,7 +566,10 @@ export function Tooltip({
 		onFocus: (event: FocusEvent<HTMLElement>) =>
 		{
 			// Upstream's Base UI gate: focus from a mouse click, here or moved from elsewhere, leaves the tip to the hover delay.
-			if (event.target.matches(":focus-visible")) show(0, true);
+			if (!isVisibleFocus(event.nativeEvent, keyboardModality)) return;
+			// Upstream's `openOnHandedBackFocus`: a closing menu or dialog handing focus back opens only a disabled reason.
+			if (variant !== "reason" && isHandedBackFocus(event.nativeEvent)) return;
+			show(0, true);
 		},
 		onBlur: leave,
 		onClick: closeOnClick

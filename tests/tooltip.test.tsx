@@ -11,6 +11,7 @@ import {Tooltip, TooltipGroup} from "../src/components/ui/tooltip";
 import {useInTooltipGroup} from "../src/components/ui/tooltip-group-context";
 import * as tooltipClasses from "../src/components/ui/tooltip-classes";
 import {TOOLTIP_CLASS} from "../src/components/ui/tooltip-classes";
+import {lastInputSeams} from "../src/lib/last-input";
 import {ruleStart} from "./css-rule";
 
 const globalsCss = readFileSync(resolve(__dirname, "..", "src", "styles", "globals.css"), "utf8");
@@ -366,6 +367,164 @@ describe('<Tooltip variant="reason">', () =>
 			{
 				movedByMouse: [],
 				movedByKeyboard: ["Copy"],
+			},
+		);
+	});
+
+	it("stays shut when a pointer press, Escape, Enter or Space hands focus back, except a disabled reason (upstream openOnHandedBackFocus)", () =>
+	{
+		vi.spyOn(lastInputSeams, "isTrusted").mockReturnValue(true);
+		render(
+			<>
+				<button type="button">Elsewhere</button>
+				<Tooltip content="Copy">
+					<button type="button">Copy</button>
+				</Tooltip>
+				<Tooltip content="Not now" variant="reason">
+					<button type="button">Reason</button>
+				</Tooltip>
+			</>,
+		);
+		const press = (key: string) => () =>
+		{
+			fireEvent.keyDown(
+				document.body,
+				{
+					key,
+				},
+			);
+		};
+		/** The tips open after `input` and then focus on the named button, from `from` or from nowhere. */
+		const tipsAfter = (input: () => void, name = "Copy", from?: string) =>
+		{
+			act(() =>
+			{
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+				if (from !== undefined)
+					screen
+						.getByRole(
+							"button",
+							{
+								name: from,
+							},
+						)
+						.focus();
+			});
+			input();
+			act(() =>
+			{
+				screen
+					.getByRole(
+						"button",
+						{
+							name,
+						},
+					)
+					.focus();
+			});
+			return screen.queryAllByRole("tooltip").map((tip) => tip.textContent);
+		};
+		const pointer = () =>
+		{
+			fireEvent.pointerDown(document.body);
+		};
+
+		expect(
+			{
+				pointer: tipsAfter(pointer),
+				escape: tipsAfter(press("Escape")),
+				enter: tipsAfter(press("Enter")),
+				space: tipsAfter(press(" ")),
+				tab: tipsAfter(press("Tab")),
+				escapeFromAnotherElement: tipsAfter(press("Escape"), "Copy", "Elsewhere"),
+				reason: tipsAfter(press("Escape"), "Reason"),
+				afterWindowBlur: tipsAfter(() =>
+				{
+					press("Escape")();
+					fireEvent.blur(window);
+				}),
+			},
+		).toStrictEqual(
+			{
+				pointer: [],
+				escape: [],
+				enter: [],
+				space: [],
+				tab: ["Copy"],
+				escapeFromAnotherElement: ["Copy"],
+				reason: ["Not now"],
+				afterWindowBlur: ["Copy"],
+			},
+		);
+	});
+
+	it("judges focus from outside by the last key or pointer press in Mac Safari, as Base UI does", () =>
+	{
+		vi.spyOn(lastInputSeams, "isMacSafari").mockReturnValue(true);
+		render(
+			<>
+				<button type="button">Elsewhere</button>
+				<Tooltip content="Copy">
+					<button type="button">Copy</button>
+				</Tooltip>
+				<Tooltip content="Name">
+					<input aria-label="Name" />
+				</Tooltip>
+			</>,
+		);
+		const copy = screen.getByRole(
+			"button",
+			{
+				name: "Copy",
+			},
+		);
+		/** The tips open once focus lands on `target`, from `from` or from nowhere, with `:focus-visible` as given. */
+		const tipsOnFocus = (target: HTMLElement, focusVisible: boolean, from?: HTMLElement) =>
+		{
+			act(() =>
+			{
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+				from?.focus();
+			});
+			const matches = target.matches.bind(target);
+			const spy = vi
+				.spyOn(target, "matches")
+				.mockImplementation((selector) => (selector === ":focus-visible" ? focusVisible : matches(selector)));
+			act(() =>
+			{
+				target.focus();
+			});
+			spy.mockRestore();
+			return screen.queryAllByRole("tooltip").map((tip) => tip.textContent);
+		};
+
+		const beforeAnyPress = tipsOnFocus(copy, false);
+		fireEvent.pointerDown(document.body);
+		const afterPointer = tipsOnFocus(copy, true);
+		const fieldAfterPointer = tipsOnFocus(screen.getByRole("textbox"), false);
+		const fromElementAfterPointer = tipsOnFocus(copy, true, screen.getByText("Elsewhere"));
+		fireEvent.keyDown(
+			document.body,
+			{
+				key: "Tab",
+			},
+		);
+
+		expect(
+			{
+				beforeAnyPress,
+				afterPointer,
+				fieldAfterPointer,
+				fromElementAfterPointer,
+				afterKey: tipsOnFocus(copy, false),
+			},
+		).toStrictEqual(
+			{
+				beforeAnyPress: ["Copy"],
+				afterPointer: [],
+				fieldAfterPointer: ["Name"],
+				fromElementAfterPointer: ["Copy"],
+				afterKey: ["Copy"],
 			},
 		);
 	});
