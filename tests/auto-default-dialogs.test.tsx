@@ -61,6 +61,7 @@ function setup({
 			modelManaged: false,
 			availableModels: null,
 			bypassPermissionsAllowed: false,
+			bypassUnavailable: "settings",
 			fastMode: false,
 			fastModeBlocked: null,
 			cliFallbackMode: "default",

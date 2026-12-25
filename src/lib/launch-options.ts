@@ -214,16 +214,37 @@ export function offeredModes(bypassPermissionsAllowed: boolean, autoLockNote: st
 		.map((item) => item.id);
 }
 
-/**
- * Bypass permissions launches without the CLI's own warning prompt only when
- * settings already opt into it.
- */
-export function isBypassPermissionsAllowed(settings: {
-	defaultMode?: string | undefined;
-	skipDangerousModePermissionPrompt?: boolean | undefined;
-}): boolean
+/** Why Bypass permissions isn't offered: settings haven't turned it on, or a policy turns it off. */
+export type BypassUnavailable = "settings" | "organization";
+
+interface BypassSettings
 {
-	return settings.defaultMode === "bypassPermissions" || settings.skipDangerousModePermissionPrompt === true;
+	permissions?:
+		|
+		  {
+				defaultMode?: string | undefined;
+				disableBypassPermissionsMode?: string | undefined;
+		  }
+		| undefined;
+	skipDangerousModePermissionPrompt?: boolean | undefined;
+}
+
+/**
+ * Null when a launch may use Bypass permissions. It launches without the CLI's own warning prompt only when the user's
+ * settings already opt into it, and `disableBypassPermissionsMode` in either settings file beats that.
+ */
+export function bypassUnavailable(
+	user: BypassSettings | null,
+	managed: BypassSettings | null,
+): BypassUnavailable | null
+{
+	if ([user, managed].some((settings) => settings?.permissions?.disableBypassPermissionsMode === "disable"))
+	{
+		return "organization";
+	}
+	const turnedOn =
+		user?.permissions?.defaultMode === "bypassPermissions" || user?.skipDangerousModePermissionPrompt === true;
+	return turnedOn ? null : "settings";
 }
 
 export interface ModelChoice

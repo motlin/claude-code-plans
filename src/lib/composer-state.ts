@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {type Statusline, StatuslineSchema} from "./api/statusline";
-import {defaultEffortFor, resolveLaunchModel} from "./launch-options";
+import {type BypassUnavailable, defaultEffortFor, resolveLaunchModel} from "./launch-options";
 import {formatModelName, SYNTHETIC_MODEL} from "./model-name";
 import type {AvailableModels} from "./model-restrictions";
 import {formatResetCaption, type UsageSummary} from "./usage";
@@ -651,6 +651,8 @@ const AvailableModelsSchema: z.ZodType<AvailableModels> = z.strictObject(
 	},
 );
 
+const BypassUnavailableResponse: z.ZodType<BypassUnavailable> = z.enum(["settings", "organization"]);
+
 /** The server-side half of the chin: settings defaults plus the statusline snapshot. */
 export interface ComposerServerState
 {
@@ -664,8 +666,10 @@ export interface ComposerServerState
 	/** Settings `availableModels` with its source (managed beats user), or null when unset. */
 	settingsAvailableModels: AvailableModels | null;
 	settingsEffortLevel: string | null;
-	/** Settings let a launch use Bypass permissions (see `isBypassPermissionsAllowed`). */
+	/** Settings let a launch use Bypass permissions (`settingsBypassUnavailable` is null). */
 	settingsBypassPermissionsAllowed: boolean;
+	/** Why settings don't offer Bypass permissions (`bypassUnavailable`), or null when they do. */
+	settingsBypassUnavailable: BypassUnavailable | null;
 	/** Settings start a fresh session in fast mode (`sessionFastMode` with no turns). */
 	settingsFastMode: boolean;
 	/** settings.json `advisorModel`: the session's advisor before its first turn, or null when unset. */
@@ -685,6 +689,7 @@ export const ComposerServerStateResponse: z.ZodType<ComposerServerState> = z.str
 		settingsAvailableModels: AvailableModelsSchema.nullable(),
 		settingsEffortLevel: z.string().nullable(),
 		settingsBypassPermissionsAllowed: z.boolean(),
+		settingsBypassUnavailable: BypassUnavailableResponse.nullable(),
 		settingsFastMode: z.boolean(),
 		settingsAdvisorModel: z.string().nullable(),
 		fastModeBlocked: FastModeBlockedResponse.nullable(),
@@ -711,6 +716,8 @@ export interface ComposerDefaults
 	/** The `?cwd=` project folder's `permissions.defaultMode` (settings.local.json over settings.json), or null. */
 	repoDefaultMode: string | null;
 	bypassPermissionsAllowed: boolean;
+	/** Why settings don't offer Bypass permissions (`bypassUnavailable`), or null when they do. */
+	bypassUnavailable: BypassUnavailable | null;
 	/** A fresh session starts in fast mode (`sessionFastMode` with no turns). */
 	fastMode: boolean;
 	/** Why the CLI can't use fast mode in a new session, or null. */
@@ -729,6 +736,7 @@ export const ComposerDefaultsResponse: z.ZodType<ComposerDefaults> = z.strictObj
 		defaultModeManaged: z.boolean(),
 		repoDefaultMode: z.string().nullable(),
 		bypassPermissionsAllowed: z.boolean(),
+		bypassUnavailable: BypassUnavailableResponse.nullable(),
 		fastMode: z.boolean(),
 		fastModeBlocked: FastModeBlockedResponse.nullable(),
 		cliFallbackMode: z.enum(["auto", "default"]),

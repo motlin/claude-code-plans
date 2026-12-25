@@ -878,6 +878,7 @@ describe("useHomeNextSteps", () =>
 				modelManaged: false,
 				availableModels: null,
 				bypassPermissionsAllowed: false,
+				bypassUnavailable: "settings" as const,
 				fastMode: false,
 				fastModeBlocked: null,
 				cliFallbackMode: "default" as const,

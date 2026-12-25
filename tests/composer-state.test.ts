@@ -1418,6 +1418,7 @@ describe("getComposerState", () =>
 				settingsAvailableModels: null,
 				settingsEffortLevel: "xhigh",
 				settingsBypassPermissionsAllowed: false,
+				settingsBypassUnavailable: "settings",
 				settingsFastMode: false,
 				settingsAdvisorModel: "opus",
 				fastModeBlocked: null,
@@ -1725,6 +1726,7 @@ describe("getComposerState", () =>
 				settingsAvailableModels: null,
 				settingsEffortLevel: null,
 				settingsBypassPermissionsAllowed: false,
+				settingsBypassUnavailable: "settings",
 				settingsFastMode: false,
 				settingsAdvisorModel: null,
 				fastModeBlocked: null,
@@ -1736,46 +1738,113 @@ describe("getComposerState", () =>
 
 	it("allows Bypass permissions when settings skip its warning or default to it", async () =>
 	{
-		const allowed = async (settings: unknown) =>
-			(
-				await getComposerState(
-					"carol-session",
-					{
-						readStatusline: async () => Promise.reject(new Error("ENOENT: fabricated")),
-						readSettings: async () => Promise.resolve(settings),
-					},
-				)
-			).settingsBypassPermissionsAllowed;
+		const bypass = async (readSettings: () => Promise<unknown>, managed: unknown = {}) =>
+		{
+			const readManagedSettings = async () => Promise.resolve(managed);
+			const session = await getComposerState(
+				"carol-session",
+				{
+					readStatusline: async () => Promise.reject(new Error("ENOENT: fabricated")),
+					readSettings,
+					readManagedSettings,
+				},
+			);
+			const home = await getComposerDefaults(
+				readSettings,
+				{
+					readManagedSettings,
+				},
+			);
+			return {
+				session: [session.settingsBypassPermissionsAllowed, session.settingsBypassUnavailable],
+				home: [home.bypassPermissionsAllowed, home.bypassUnavailable],
+			};
+		};
+		const unreadable = async () => Promise.reject(new Error("ENOENT: fabricated"));
+		const skip =
+		{
+			skipDangerousModePermissionPrompt: true,
+		};
+		const disabled =
+		{
+			permissions:
+			{
+				disableBypassPermissionsMode: "disable",
+			},
+		};
 
 		expect(
 			{
-				skip: await allowed(
-					{
-						skipDangerousModePermissionPrompt: true,
-					},
-				),
-				defaultMode: await allowed(
-					{
-						permissions:
+				skip: await bypass(async () => Promise.resolve(skip)),
+				defaultMode: await bypass(async () =>
+					Promise.resolve(
 						{
-							defaultMode: "bypassPermissions",
+							permissions:
+							{
+								defaultMode: "bypassPermissions",
+							},
 						},
-					},
+					),
 				),
-				neither: await allowed(
-					{
-						permissions:
+				neither: await bypass(async () =>
+					Promise.resolve(
 						{
-							defaultMode: "auto",
+							permissions:
+							{
+								defaultMode: "auto",
+							},
 						},
-					},
+					),
 				),
+				userDisabled: await bypass(async () =>
+					Promise.resolve(
+						{
+							...skip,
+							...disabled,
+						},
+					),
+				),
+				managedDisabled: await bypass(async () => Promise.resolve(skip), disabled),
+				unreadable: await bypass(unreadable),
+				unreadableManagedDisabled: await bypass(unreadable, disabled),
 			},
 		).toStrictEqual(
 			{
-				skip: true,
-				defaultMode: true,
-				neither: false,
+				skip:
+				{
+					session: [true, null],
+					home: [true, null],
+				},
+				defaultMode:
+				{
+					session: [true, null],
+					home: [true, null],
+				},
+				neither:
+				{
+					session: [false, "settings"],
+					home: [false, "settings"],
+				},
+				userDisabled:
+				{
+					session: [false, "organization"],
+					home: [false, "organization"],
+				},
+				managedDisabled:
+				{
+					session: [false, "organization"],
+					home: [false, "organization"],
+				},
+				unreadable:
+				{
+					session: [false, "settings"],
+					home: [false, "settings"],
+				},
+				unreadableManagedDisabled:
+				{
+					session: [false, "organization"],
+					home: [false, "organization"],
+				},
 			},
 		);
 	});
@@ -1946,6 +2015,7 @@ describe("getComposerState", () =>
 					settingsAvailableModels: null,
 					settingsEffortLevel: null,
 					settingsBypassPermissionsAllowed: false,
+					settingsBypassUnavailable: "settings",
 					settingsFastMode: false,
 					settingsAdvisorModel: null,
 					fastModeBlocked: null,
@@ -2305,6 +2375,7 @@ describe("composer defaults for a project folder", () =>
 				modelManaged: false,
 				availableModels: null,
 				bypassPermissionsAllowed: false,
+				bypassUnavailable: "settings",
 				fastMode: false,
 				fastModeBlocked: null,
 				cliFallbackMode: "auto",
@@ -2318,6 +2389,7 @@ describe("composer defaults for a project folder", () =>
 				modelManaged: false,
 				availableModels: null,
 				bypassPermissionsAllowed: false,
+				bypassUnavailable: "settings",
 				fastMode: false,
 				fastModeBlocked: null,
 				cliFallbackMode: "auto",
@@ -2331,6 +2403,7 @@ describe("composer defaults for a project folder", () =>
 				modelManaged: false,
 				availableModels: null,
 				bypassPermissionsAllowed: false,
+				bypassUnavailable: "settings",
 				fastMode: false,
 				fastModeBlocked: null,
 				cliFallbackMode: "auto",
@@ -2518,6 +2591,7 @@ describe("composer defaults for a project folder", () =>
 							modelManaged: false,
 							availableModels: null,
 							bypassPermissionsAllowed: false,
+							bypassUnavailable: "settings",
 							fastMode: false,
 							fastModeBlocked: null,
 							cliFallbackMode: "auto",
@@ -2549,6 +2623,7 @@ describe("composer defaults for a project folder", () =>
 							modelManaged: false,
 							availableModels: null,
 							bypassPermissionsAllowed: false,
+							bypassUnavailable: "settings",
 							fastMode: false,
 							fastModeBlocked: null,
 							cliFallbackMode: "auto",

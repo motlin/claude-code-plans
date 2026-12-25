@@ -2,7 +2,7 @@ import {StatuslineSchema, SESSION_ID_PATTERN} from "./api/statusline";
 import {defaultCliConfigDir, readCliConfig} from "./cli-global-config";
 import type {CliFallbackMode, ComposerDefaults, ComposerServerState} from "./composer-state";
 import type {AvailableModels} from "./model-restrictions";
-import {isBypassPermissionsAllowed} from "./launch-options";
+import {bypassUnavailable} from "./launch-options";
 import {isRecord} from "./narrow";
 import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {envTruthy, type FastModeBlocked, fastModeBlockedReason, sessionFastMode} from "./session-fast-mode";
@@ -157,6 +157,7 @@ async function readSettingsDefaults(
 		| "settingsAvailableModels"
 		| "settingsEffortLevel"
 		| "settingsBypassPermissionsAllowed"
+		| "settingsBypassUnavailable"
 		| "settingsFastMode"
 		| "settingsAdvisorModel"
 		| "fastModeBlocked"
@@ -176,6 +177,12 @@ async function readSettingsDefaults(
 	};
 	const blocked = fastModeBlocked(settings?.env, managed, dependencies);
 	const defaultMode = settingsDefaultMode(settings, managed);
+	const unavailable = bypassUnavailable(settings, managed);
+	const bypass =
+	{
+		settingsBypassPermissionsAllowed: unavailable === null,
+		settingsBypassUnavailable: unavailable,
+	};
 	if (settings === null)
 	{
 		return {
@@ -183,7 +190,7 @@ async function readSettingsDefaults(
 			settingsDefaultModeManaged: defaultMode.managed,
 			...models,
 			settingsEffortLevel: null,
-			settingsBypassPermissionsAllowed: false,
+			...bypass,
 			settingsFastMode: false,
 			settingsAdvisorModel: null,
 			fastModeBlocked: blocked,
@@ -194,12 +201,7 @@ async function readSettingsDefaults(
 		settingsDefaultModeManaged: defaultMode.managed,
 		...models,
 		settingsEffortLevel: settings.effortLevel ?? null,
-		settingsBypassPermissionsAllowed: isBypassPermissionsAllowed(
-			{
-				defaultMode: settings.permissions?.defaultMode,
-				skipDangerousModePermissionPrompt: settings.skipDangerousModePermissionPrompt,
-			},
-		),
+		...bypass,
 		settingsFastMode: sessionFastMode([], settings),
 		settingsAdvisorModel: settings.advisorModel ?? null,
 		fastModeBlocked: blocked,
@@ -321,6 +323,12 @@ export async function getComposerDefaults(
 	const models = modelSettings(settings, managed, blockDependencies);
 	const blocked = fastModeBlocked(settings?.env, managed, blockDependencies);
 	const defaultMode = settingsDefaultMode(settings, managed);
+	const unavailable = bypassUnavailable(settings, managed);
+	const bypass =
+	{
+		bypassPermissionsAllowed: unavailable === null,
+		bypassUnavailable: unavailable,
+	};
 	if (settings === null)
 	{
 		return {
@@ -329,7 +337,7 @@ export async function getComposerDefaults(
 			defaultMode: defaultMode.mode,
 			defaultModeManaged: defaultMode.managed,
 			repoDefaultMode,
-			bypassPermissionsAllowed: false,
+			...bypass,
 			fastMode: false,
 			fastModeBlocked: blocked,
 			cliFallbackMode: fallback,
@@ -341,12 +349,7 @@ export async function getComposerDefaults(
 		defaultMode: defaultMode.mode,
 		defaultModeManaged: defaultMode.managed,
 		repoDefaultMode,
-		bypassPermissionsAllowed: isBypassPermissionsAllowed(
-			{
-				defaultMode: settings.permissions?.defaultMode,
-				skipDangerousModePermissionPrompt: settings.skipDangerousModePermissionPrompt,
-			},
-		),
+		...bypass,
 		fastMode: sessionFastMode([], settings),
 		fastModeBlocked: blocked,
 		cliFallbackMode: fallback,
