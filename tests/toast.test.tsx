@@ -4,7 +4,15 @@ import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ToastProvider} from "../src/components/toast";
-import {useToast, type ToastKind, type ToastOptions} from "../src/components/toast-context";
+import
+{
+	usePinnedNotice,
+	useToast,
+	type PinnedNotice,
+	type ToastKind,
+	type ToastOptions,
+} from "../src/components/toast-context";
+import {useFocusRegionShortcuts} from "../src/hooks/use-focus-regions";
 import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 
 function Trigger({options}: {options: ToastOptions})
@@ -1146,8 +1154,115 @@ function rootOf(message: string): HTMLElement
 	return root;
 }
 
+const LOST_CONNECTION: PinnedNotice =
+{
+	id: "x",
+	message: "Lost connection to the local server.",
+	variant: "warning",
+	dismissible: true,
+};
+
+/** One notice source: a button per notice it can set, and one that clears it. */
+function NoticeSource({name, notices}: {name: string; notices: PinnedNotice[]})
+{
+	const setPinned = usePinnedNotice();
+	return (
+		<>
+			{notices.map((notice, index) => (
+				<button
+					key={index}
+					type="button"
+					onClick={() =>
+					{
+						setPinned(notice);
+					}}
+				>
+					{`${name} pin ${index}`}
+				</button>
+			))}
+			<button
+				type="button"
+				onClick={() =>
+				{
+					setPinned(null);
+				}}
+			>
+				{`${name} clear`}
+			</button>
+		</>
+	);
+}
+
+function press(name: string)
+{
+	fireEvent.click(
+		screen.getByRole(
+			"button",
+			{
+				name,
+			},
+		),
+	);
+}
+
+function pinnedCard(): HTMLElement | null
+{
+	return viewport().querySelector<HTMLElement>("[data-pinned]");
+}
+
+function pinnedSlot()
+{
+	const slot = viewport().querySelector('[role="status"]');
+	const card = pinnedCard();
+	const title = document.getElementById(card?.getAttribute("aria-labelledby") ?? "");
+	return {
+		className: slot?.className,
+		cards: slot?.childElementCount,
+		role: card?.getAttribute("role"),
+		tabIndex: card?.getAttribute("tabindex"),
+		title: title?.textContent,
+		titleClass: title?.className,
+		icon: card?.querySelector("[data-toast-icon]")?.getAttribute("data-toast-icon"),
+		buttons: [...(card?.querySelectorAll("button") ?? [])].map(
+			(button) => button.getAttribute("aria-label") ?? button.textContent,
+		),
+	};
+}
+
+const EMPTY_SLOT =
+{
+	className: "sr-only",
+	cards: 0,
+	role: undefined,
+	tabIndex: undefined,
+	title: undefined,
+	titleClass: undefined,
+	icon: undefined,
+	buttons: [],
+};
+
+const LOST_CONNECTION_SLOT =
+{
+	className: "w-full",
+	cards: 1,
+	role: "group",
+	tabIndex: "-1",
+	title: "Lost connection to the local server.",
+	titleClass: "font-medium",
+	icon: "warning",
+	buttons: ["Dismiss"],
+};
+
+const DISMISSED_KEY = "ccp-client-health-dismissed";
+
 describe("ToastProvider region (upstream cds Toast viewport)", () =>
 {
+	afterEach(() =>
+	{
+		vi.restoreAllMocks();
+		localStorage.removeItem(DISMISSED_KEY);
+	});
+
 	it("mounts the viewport with an empty sr-only pinned status slot and the Notifications region", () =>
 	{
 		render(<ToastProvider>{null}</ToastProvider>);
@@ -1200,6 +1315,196 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 				},
 			},
 		);
+	});
+
+	it.each([
+		{
+			how: "Escape",
+			dismiss: () =>
+			{
+				fireEvent.keyDown(
+					document.activeElement ?? document.body,
+					{
+						key: "Escape",
+					},
+				);
+			},
+		},
+		{
+			how: "Dismiss",
+			dismiss: () =>
+			{
+				press("Dismiss");
+			},
+		},
+	])("pins a notice card in the slot until $how, which remembers its id", ({dismiss}) =>
+	{
+		const tree = (
+			<ToastProvider>
+				<NoticeSource name="health" notices={[LOST_CONNECTION]} />
+			</ToastProvider>
+		);
+		const {unmount} = render(tree);
+		const opener = screen.getByRole(
+			"button",
+			{
+				name: "health pin 0",
+			},
+		);
+		press("health pin 0");
+		const pinned = pinnedSlot();
+		act(() =>
+		{
+			opener.focus();
+			pinnedCard()?.focus();
+		});
+		dismiss();
+		const dismissed = pinnedSlot();
+		const refocused = document.activeElement === opener;
+		const stored = localStorage.getItem(DISMISSED_KEY);
+		press("health pin 0");
+		const again = pinnedSlot();
+		unmount();
+		render(tree);
+		press("health pin 0");
+
+		expect(
+			{
+				pinned,
+				dismissed,
+				refocused,
+				stored,
+				again,
+				nextLoad: pinnedSlot(),
+			},
+		).toStrictEqual(
+			{
+				pinned: LOST_CONNECTION_SLOT,
+				dismissed: EMPTY_SLOT,
+				refocused: true,
+				stored: '["x"]',
+				again: EMPTY_SLOT,
+				nextLoad: EMPTY_SLOT,
+			},
+		);
+	});
+
+	it("pins and dismisses a notice while localStorage throws", () =>
+	{
+		const blocked = () =>
+		{
+			throw new Error("storage blocked");
+		};
+		vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+		render(
+			<ToastProvider>
+				<NoticeSource name="health" notices={[LOST_CONNECTION]} />
+			</ToastProvider>,
+		);
+		press("health pin 0");
+		const pinned = pinnedSlot();
+		press("Dismiss");
+
+		expect(
+			{
+				pinned,
+				dismissed: pinnedSlot(),
+			},
+		).toStrictEqual(
+			{
+				pinned: LOST_CONNECTION_SLOT,
+				dismissed: EMPTY_SLOT,
+			},
+		);
+	});
+
+	it("keeps a notice that is not dismissible through Escape, with its action and no X, until its source clears it", () =>
+	{
+		const onAction = vi.fn<() => void>();
+		render(
+			<ToastProvider>
+				<NoticeSource
+					name="health"
+					notices={[
+						{
+							...LOST_CONNECTION,
+							description: "Live updates are paused.",
+							dismissible: false,
+							action:
+							{
+								label: "Reload",
+								onAction,
+							},
+						},
+					]}
+				/>
+			</ToastProvider>,
+		);
+		press("health pin 0");
+		const card = pinnedCard();
+		act(() =>
+		{
+			card?.focus();
+		});
+		fireEvent.keyDown(
+			card ?? document.body,
+			{
+				key: "Escape",
+			},
+		);
+		press("Reload");
+		const pinned = pinnedSlot();
+		const description = card?.querySelector(".text-secondary")?.textContent;
+		press("health clear");
+
+		expect(
+			{
+				pinned,
+				description,
+				actions: onAction.mock.calls,
+				stored: localStorage.getItem(DISMISSED_KEY),
+				cleared: pinnedSlot(),
+			},
+		).toStrictEqual(
+			{
+				pinned:
+				{
+					...LOST_CONNECTION_SLOT,
+					buttons: ["Reload"],
+				},
+				description: "Live updates are paused.",
+				actions: [[]],
+				stored: null,
+				cleared: EMPTY_SLOT,
+			},
+		);
+	});
+
+	it("shows the highest variant of two sources' notices, and the other once that one clears", () =>
+	{
+		const notice = (variant: PinnedNotice["variant"]): PinnedNotice => (
+		{
+			id: variant,
+			message: variant,
+			variant,
+			dismissible: false,
+		});
+		render(
+			<ToastProvider>
+				<NoticeSource name="first" notices={[notice("warning"), notice("danger")]} />
+				<NoticeSource name="second" notices={[notice("neutral"), notice("warning")]} />
+			</ToastProvider>,
+		);
+		const shown = ["first pin 0", "second pin 0", "second pin 1", "first pin 1", "first clear", "second clear"].map(
+			(name) =>
+			{
+				press(name);
+				return pinnedCard()?.textContent;
+			},
+		);
+
+		expect(shown).toStrictEqual(["warning", "warning", "warning", "danger", "warning", undefined]);
 	});
 
 	it("puts every kind in the region newest first, with no alert or assertive region", () =>
@@ -1268,10 +1573,16 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 		);
 	});
 
-	it("is the notifications F6 stop on the region only while a toast is up", () =>
+	it("is the notifications F6 stop only while a toast or a pinned notice is up, the notice first", () =>
 	{
+		function Shortcuts()
+		{
+			useFocusRegionShortcuts();
+			return null;
+		}
 		render(
 			<ToastProvider>
+				<Shortcuts />
 				<Trigger
 					options={
 					{
@@ -1279,29 +1590,40 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 						kind: "success",
 					}}
 				/>
+				<NoticeSource name="health" notices={[LOST_CONNECTION]} />
 			</ToastProvider>,
 		);
 		const stop = () =>
 			[...document.querySelectorAll('[data-focus-region="notifications"]')].map((el) => el.getAttribute("role"));
-		const before = stop();
-		fireEvent.click(
-			screen.getByRole(
-				"button",
+		const f6 = () =>
+		{
+			fireEvent.keyDown(
+				document.activeElement ?? document.body,
 				{
-					name: "fire",
+					key: "F6",
+					code: "F6",
 				},
-			),
-		);
+			);
+			return document.activeElement?.getAttribute("role");
+		};
+		const before = stop();
+		press("fire");
+		const toastOnly = stop();
+		press("health pin 0");
 
 		expect(
 			{
 				before,
-				after: stop(),
+				toastOnly,
+				both: stop(),
+				landings: [f6(), f6()],
 			},
 		).toStrictEqual(
 			{
 				before: [],
-				after: ["region"],
+				toastOnly: ["region"],
+				both: ["group", "region"],
+				landings: ["group", "region"],
 			},
 		);
 	});

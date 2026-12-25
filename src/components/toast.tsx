@@ -11,6 +11,7 @@ import
 	useRef,
 	useState,
 } from "react";
+import {z} from "zod";
 
 import {useIsMac} from "../hooks/use-is-mac";
 import {useFizzyLake} from "../lib/fizzy-lake";
@@ -22,7 +23,15 @@ import {isEditableTarget} from "../lib/shortcuts/match";
 import {SessionUndoHost} from "./session-undo-host";
 import {ChunkFailureToast} from "./chunk-failure-toast";
 import {Shortcut} from "./ui/shortcut";
-import {ToastContext, type ToastKind, type ToastOptions} from "./toast-context";
+import
+{
+	PinnedNoticeContext,
+	ToastContext,
+	type PinnedNotice,
+	type ToastKind,
+	type ToastOptions,
+	type ToastVariant,
+} from "./toast-context";
 
 interface ToastEntry extends ToastOptions
 {
@@ -59,9 +68,6 @@ const REPEAT_MIN_MS = 6000;
 /** Upstream's deck: each older toast sits 14px higher and 4% smaller behind the front one. */
 const DECK_OFFSET_PX = 14;
 const DECK_SCALE_STEP = 0.04;
-
-/** Upstream's cds Toast variant: the bridge maps `toastType` ("info" → "neutral"). */
-type ToastVariant = "neutral" | "warning" | "danger";
 
 /** Upstream `GY`: addError, addApiError and addWarning all store `toastType: "warning"`. */
 const VARIANT_OF =
@@ -104,6 +110,51 @@ function durationFor(entry: ToastEntry): number | null
 	if (entry.durationMs !== undefined) return entry.durationMs;
 	if (entry.action !== undefined) return null;
 	return VARIANT_OF[entry.kind] === "neutral" ? NEUTRAL_DURATION_MS : ALERT_DURATION_MS;
+}
+
+/** Upstream `Vw`: the pinned slot shows the notice with the highest variant. */
+const VARIANT_RANK =
+{
+	neutral: 0,
+	warning: 1,
+	danger: 2,
+} as const satisfies Record<ToastVariant, number>;
+
+/** The JSON array of dismissed notice ids, upstream's `client_health_dismissed`. */
+const DISMISSED_NOTICES_KEY = "ccp-client-health-dismissed";
+const DismissedNoticesSchema = z.array(z.string());
+
+function readDismissedNotices(): string[]
+{
+	try
+	{
+		return DismissedNoticesSchema.parse(JSON.parse(localStorage.getItem(DISMISSED_NOTICES_KEY) ?? "[]"));
+	}
+	catch
+	{
+		// Upstream `Mr`: unreadable storage counts as nothing dismissed.
+		return [];
+	}
+}
+
+function writeDismissedNotices(ids: string[]): void
+{
+	try
+	{
+		localStorage.setItem(DISMISSED_NOTICES_KEY, JSON.stringify(ids));
+	}
+	catch
+	{
+		// Storage unavailable: the notice stays dismissed until the page reloads.
+	}
+}
+
+/** Upstream `i$`: the notice to pin. The earlier source wins a tie. */
+function topNotice(notices: Iterable<PinnedNotice>, dismissed: string[]): PinnedNotice | undefined
+{
+	return [...notices]
+		.filter((notice) => !(notice.dismissible && dismissed.includes(notice.id)))
+		.toSorted((a, b) => VARIANT_RANK[b.variant] - VARIANT_RANK[a.variant])[0];
 }
 
 /** Base UI's `visuallyHidden` style, which its Toast viewport uses for the danger announcer. */
@@ -229,8 +280,42 @@ export function ToastProvider({
 	const [hovered, setHovered] = useState(false);
 	const [regionFocused, setRegionFocused] = useState(false);
 	const windowFocused = useWindowFocused();
-	/** Base UI `prevFocusElement`: where focus came from before it entered the deck. */
+	/** Base UI `prevFocusElement`: where focus came from before it entered the pinned notice or the deck. */
 	const prevFocus = useRef<HTMLElement | null>(null);
+	const [notices, setNotices] = useState<ReadonlyMap<string, PinnedNotice>>(() => new Map());
+	const [dismissedNotices, setDismissedNotices] = useState(readDismissedNotices);
+	const pinned = topNotice(notices.values(), dismissedNotices);
+
+	const rememberFocusOrigin = useCallback((from: EventTarget | null) =>
+	{
+		if (from instanceof HTMLElement && from.closest('[data-cds="Toast"]') === null) prevFocus.current = from;
+	}, []);
+	const restoreFocus = useCallback(() =>
+	{
+		prevFocus.current?.focus();
+	}, []);
+
+	const setNotice = useCallback((source: string, notice: PinnedNotice | null) =>
+	{
+		setNotices((current) =>
+		{
+			if (notice === null && !current.has(source)) return current;
+			const next = new Map(current);
+			if (notice === null) next.delete(source);
+			else next.set(source, notice);
+			return next;
+		});
+	}, []);
+
+	const dismissNotice = useCallback(
+		(id: string) =>
+		{
+			const ids = [...dismissedNotices, id];
+			setDismissedNotices(ids);
+			writeDismissedNotices(ids);
+		},
+		[dismissedNotices],
+	);
 
 	const dismiss = useCallback((id: number) =>
 	{
@@ -350,100 +435,109 @@ export function ToastProvider({
 	const paused = expanded || !windowFocused;
 	const dangers = live.filter((t) => VARIANT_OF[t.kind] === "danger");
 	return (
-		<ToastContext.Provider value={toast}>
-			{children}
-			{SESSION_UNDO && <SessionUndoHost />}
-			<ChunkFailureToast />
-			<div
-				data-cds="Toast"
-				data-position="bottom-right"
-				style={
-				{
-					zIndex: VIEWPORT_Z_INDEX,
-				}}
-				className={VIEWPORT_CLASS}
-			>
-				{/* Upstream `KS`: the pinned client-health notice slot, kept empty locally. */}
-				<div role="status" aria-live="polite" className="sr-only" />
-				{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Base UI Toast.Viewport: hover/focus expand the deck, Shift+Tab on the region restores the pre-F6 element */}
+		<PinnedNoticeContext.Provider value={setNotice}>
+			<ToastContext.Provider value={toast}>
+				{children}
+				{SESSION_UNDO && <SessionUndoHost />}
+				<ChunkFailureToast />
 				<div
-					ref={region}
-					tabIndex={-1}
-					role="region"
-					aria-live="polite"
-					aria-atomic={false}
-					aria-relevant="additions text"
-					aria-label="Notifications"
-					{...(live.length > 0
-						?
-							{
-								"data-focus-region": "notifications",
-							}
-						: {})}
-					data-expanded={expanded ? "" : undefined}
-					className={REGION_CLASS}
+					data-cds="Toast"
+					data-position="bottom-right"
 					style={
 					{
-						height: frontHeight,
+						zIndex: VIEWPORT_Z_INDEX,
 					}}
-					onMouseEnter={() =>
-					{
-						setHovered(true);
-					}}
-					onMouseLeave={() =>
-					{
-						setHovered(false);
-					}}
-					onFocus={(event) =>
-					{
-						const from = event.relatedTarget;
-						if (from instanceof HTMLElement && !event.currentTarget.contains(from))
-						{
-							prevFocus.current = from;
-						}
-						setRegionFocused(true);
-					}}
-					onBlur={(event) =>
-					{
-						const to = event.relatedTarget;
-						if (to instanceof Node && event.currentTarget.contains(to)) return;
-						setRegionFocused(false);
-					}}
-					onKeyDown={(event) =>
-					{
-						if (event.key === "Tab" && event.shiftKey && event.target === event.currentTarget)
-						{
-							event.preventDefault();
-							prevFocus.current?.focus();
-						}
-					}}
+					className={VIEWPORT_CLASS}
 				>
-					{newestFirst.map((t) => (
-						<ToastItem
-							key={t.id}
-							entry={t}
-							depth={t.endingDepth ?? live.indexOf(t)}
-							paused={paused}
-							expanded={expanded}
-							regionFocused={regionFocused}
-							fizzyColor={fizzyColor}
-							onDismiss={dismiss}
-							onClose={close}
-						/>
-					))}
-				</div>
-				{!regionFocused && dangers.length > 0 && (
-					<div style={VISUALLY_HIDDEN}>
-						{dangers.map((t) => (
-							<div key={t.id} role="alert" aria-atomic="true">
-								<div>{t.message}</div>
-								<div>{t.description}</div>
-							</div>
+					{/* Upstream `KS`: the pinned client-health notice slot. */}
+					<div role="status" aria-live="polite" className={pinned === undefined ? "sr-only" : "w-full"}>
+						{pinned !== undefined && (
+							<PinnedNoticeCard
+								key={pinned.id}
+								notice={pinned}
+								fizzyColor={fizzyColor}
+								onFocusFrom={rememberFocusOrigin}
+								restoreFocus={restoreFocus}
+								onDismiss={dismissNotice}
+							/>
+						)}
+					</div>
+					{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Base UI Toast.Viewport: hover/focus expand the deck, Shift+Tab on the region restores the pre-F6 element */}
+					<div
+						ref={region}
+						tabIndex={-1}
+						role="region"
+						aria-live="polite"
+						aria-atomic={false}
+						aria-relevant="additions text"
+						aria-label="Notifications"
+						{...(live.length > 0
+							?
+								{
+									"data-focus-region": "notifications",
+								}
+							: {})}
+						data-expanded={expanded ? "" : undefined}
+						className={REGION_CLASS}
+						style={
+						{
+							height: frontHeight,
+						}}
+						onMouseEnter={() =>
+						{
+							setHovered(true);
+						}}
+						onMouseLeave={() =>
+						{
+							setHovered(false);
+						}}
+						onFocus={(event) =>
+						{
+							rememberFocusOrigin(event.relatedTarget);
+							setRegionFocused(true);
+						}}
+						onBlur={(event) =>
+						{
+							const to = event.relatedTarget;
+							if (to instanceof Node && event.currentTarget.contains(to)) return;
+							setRegionFocused(false);
+						}}
+						onKeyDown={(event) =>
+						{
+							if (event.key === "Tab" && event.shiftKey && event.target === event.currentTarget)
+							{
+								event.preventDefault();
+								prevFocus.current?.focus();
+							}
+						}}
+					>
+						{newestFirst.map((t) => (
+							<ToastItem
+								key={t.id}
+								entry={t}
+								depth={t.endingDepth ?? live.indexOf(t)}
+								paused={paused}
+								expanded={expanded}
+								regionFocused={regionFocused}
+								fizzyColor={fizzyColor}
+								onDismiss={dismiss}
+								onClose={close}
+							/>
 						))}
 					</div>
-				)}
-			</div>
-		</ToastContext.Provider>
+					{!regionFocused && dangers.length > 0 && (
+						<div style={VISUALLY_HIDDEN}>
+							{dangers.map((t) => (
+								<div key={t.id} role="alert" aria-atomic="true">
+									<div>{t.message}</div>
+									<div>{t.description}</div>
+								</div>
+							))}
+						</div>
+					)}
+				</div>
+			</ToastContext.Provider>
+		</PinnedNoticeContext.Provider>
 	);
 }
 
@@ -505,8 +599,132 @@ function ToastIcon({variant, fizzyColor}: {variant: ToastVariant; fizzyColor: bo
 }
 
 /** Upstream `wS("popover")`: the card outlines itself in CanvasText under forced colors. */
+const CARD_SURFACE_CLASS =
+	"flex w-full items-start gap-2 rounded-card forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] px-4 py-3 text-body";
+
 const CARD_CLASS =
-	"absolute right-0 bottom-0 flex w-full origin-bottom items-start gap-2 rounded-card forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] px-4 py-3 text-body transition-transform duration-200 ease-out motion-safe:animate-[toast-in_150ms_ease-out] data-[ending-style]:opacity-0 motion-reduce:transition-none";
+	"absolute right-0 bottom-0 origin-bottom transition-transform duration-200 ease-out motion-safe:animate-[toast-in_150ms_ease-out] data-[ending-style]:opacity-0 motion-reduce:transition-none";
+
+const ACTION_BUTTON_CLASS =
+	"inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-fill-secondary px-[9px] text-body font-normal text-primary shadow-field-drop hover:bg-fill-secondary-hover focus-visible:shadow-focus focus-visible:outline-hidden";
+
+function DismissGlyph()
+{
+	return (
+		<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none">
+			<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+		</svg>
+	);
+}
+
+/** Upstream `oG`: the pinned notice, a toast card that stays in the flow above the deck and never times out. */
+function PinnedNoticeCard({
+	notice,
+	fizzyColor,
+	onFocusFrom,
+	restoreFocus,
+	onDismiss,
+}: {
+	notice: PinnedNotice;
+	fizzyColor: boolean;
+	/** Told where focus came from each time it moves into or within the card. */
+	onFocusFrom: (from: EventTarget | null) => void;
+	/** Runs when the card unmounts with focus inside. */
+	restoreFocus: () => void;
+	onDismiss: (id: string) => void;
+})
+{
+	const {id, message, description, variant, dismissible, action} = notice;
+	const titleId = useId();
+	const descriptionId = useId();
+	const cardRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() =>
+	{
+		const card = cardRef.current;
+		if (card === null || !dismissible) return undefined;
+		const onKeyDown = (event: KeyboardEvent) =>
+		{
+			if (event.key === "Escape") onDismiss(id);
+		};
+		card.addEventListener("keydown", onKeyDown);
+		return () =>
+		{
+			card.removeEventListener("keydown", onKeyDown);
+		};
+	}, [dismissible, id, onDismiss]);
+
+	// A layout effect's cleanup runs while the card is still in the document, so it can tell whether focus is inside.
+	useLayoutEffect(() =>
+	{
+		const card = cardRef.current;
+		if (card === null) return undefined;
+		const onFocusIn = (event: FocusEvent) =>
+		{
+			onFocusFrom(event.relatedTarget);
+		};
+		card.addEventListener("focusin", onFocusIn);
+		return () =>
+		{
+			card.removeEventListener("focusin", onFocusIn);
+			if (card.contains(document.activeElement)) restoreFocus();
+		};
+	}, [onFocusFrom, restoreFocus]);
+
+	return (
+		<div
+			ref={cardRef}
+			data-pinned=""
+			data-focus-region="notifications"
+			role="group"
+			tabIndex={-1}
+			aria-labelledby={titleId}
+			aria-describedby={description === undefined ? undefined : descriptionId}
+			className={`pointer-events-auto relative outline-none ${CARD_SURFACE_CLASS} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}
+		>
+			<ToastIcon variant={variant} fizzyColor={fizzyColor} />
+			<div className="min-w-0 flex-1 text-pretty break-words">
+				<div id={titleId} className="font-medium">
+					{message}
+				</div>
+				{description !== undefined && (
+					<div id={descriptionId} className="text-secondary">
+						{description}
+					</div>
+				)}
+				{action !== undefined && (
+					<div className="mt-3">
+						<button
+							type="button"
+							data-cds="Button"
+							data-size="sm"
+							className={ACTION_BUTTON_CLASS}
+							onClick={() =>
+							{
+								action.onAction();
+							}}
+						>
+							{action.label}
+						</button>
+					</div>
+				)}
+			</div>
+			{dismissible && (
+				<button
+					type="button"
+					aria-label="Dismiss"
+					className="flex size-5 shrink-0 items-center justify-center rounded-lg p-1 text-secondary hover:bg-fill-ghost-hover hover:text-primary"
+					onClick={() =>
+					{
+						onDismiss(id);
+					}}
+				>
+					<DismissGlyph />
+				</button>
+			)}
+		</div>
+	);
+}
 
 function ToastItem({
 	entry,
@@ -619,7 +837,7 @@ function ToastItem({
 				transform: `translateY(${depth * -DECK_OFFSET_PX - (ending ? EXIT_LIFT_PX : 0)}px) scale(${1 - depth * DECK_SCALE_STEP})`,
 				zIndex: 100 - depth,
 			}}
-			className={`${CARD_CLASS} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}
+			className={`${CARD_SURFACE_CLASS} ${CARD_CLASS} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}
 			onKeyDown={(event) =>
 			{
 				if (event.key === "Escape" && event.currentTarget.contains(document.activeElement)) userClose();
@@ -652,7 +870,7 @@ function ToastItem({
 										? undefined
 										: toAriaKeyShortcuts(action.shortcut, isMac)
 								}
-								className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-fill-secondary px-[9px] text-body font-normal text-primary shadow-field-drop hover:bg-fill-secondary-hover focus-visible:shadow-focus focus-visible:outline-hidden"
+								className={ACTION_BUTTON_CLASS}
 								onClick={(event) =>
 								{
 									close();
@@ -687,9 +905,7 @@ function ToastItem({
 					}}
 					onClick={userClose}
 				>
-					<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none">
-						<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-					</svg>
+					<DismissGlyph />
 				</button>
 			</div>
 		</div>
