@@ -77,17 +77,31 @@ function promptSeparator(args: readonly string[], prompt: string): string[]
 	return prompt.startsWith("-") || args.at(-1) === "--worktree" ? ["--"] : [];
 }
 
+/**
+ * The CLI runs a prompt equal to one of its subcommands (`update`, `mcp`) as
+ * that subcommand, even after `--`. A trailing space keeps any one-word prompt
+ * from matching and reads the same to Claude.
+ */
+function promptArgument(prompt: string): string
+{
+	return /\s/.test(prompt) ? prompt : `${prompt} `;
+}
+
 /** The argv that starts `claude` with the prompt as its positional argument. */
 export function buildClaudeArgv({prompt, args = []}: Omit<ClaudeLaunchCommand, "cwd">): string[]
 {
-	return ["claude", ...args, ...(prompt === undefined ? [] : [...promptSeparator(args, prompt), prompt])];
+	return [
+		"claude",
+		...args,
+		...(prompt === undefined ? [] : [...promptSeparator(args, prompt), promptArgument(prompt)]),
+	];
 }
 
 /** POSIX shell command that starts the same session herdr would, for copy-to-clipboard fallback. */
 export function buildClaudeCopyCommand({cwd, prompt, args = []}: ClaudeLaunchCommand): string
 {
 	const words = ["claude", ...args.map(shellWord)];
-	if (prompt !== undefined) words.push(...promptSeparator(args, prompt), shellQuote(prompt));
+	if (prompt !== undefined) words.push(...promptSeparator(args, prompt), shellQuote(promptArgument(prompt)));
 	const command = words.join(" ");
 	return cwd === undefined ? command : `cd ${shellQuote(cwd)} && ${command}`;
 }

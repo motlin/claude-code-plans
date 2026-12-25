@@ -130,6 +130,7 @@ function dependencies(overrides: Partial<HerdrLaunchDependencies> = {}): HerdrLa
 		createSessionId: () => "session-test-200",
 		shell: () => "/bin/test-shell",
 		homeDir: () => "/Users/alice",
+		isDirectory: async () => Promise.resolve(true),
 		launchServer: () => (
 		{
 			session: null,
@@ -348,7 +349,15 @@ describe("herdr launch write handler", () =>
 				args: ["--model", "opus", "--worktree"],
 			},
 			sessionId: "session-test-200",
-			sent: layoutApply(["claude", "--model", "opus", "--worktree", "--session-id", "session-test-200", "hello"]),
+			sent: layoutApply([
+				"claude",
+				"--model",
+				"opus",
+				"--worktree",
+				"--session-id",
+				"session-test-200",
+				"hello ",
+			]),
 		},
 		{
 			name: "no directory, in the home directory",
@@ -471,6 +480,55 @@ describe("herdr launch write handler", () =>
 					status: 502,
 				},
 				requestCount: 1,
+			},
+		);
+	});
+
+	it.each([
+		{
+			name: "the requested folder",
+			body:
+			{
+				cwd: "/Users/alice/missing",
+			},
+			missing: "/Users/alice/missing",
+		},
+		{
+			name: "the home folder",
+			body: {},
+			missing: "/Users/alice",
+		},
+	])("returns 400 without contacting herdr when $name does not exist", async ({body, missing}) =>
+	{
+		const herdr = fakeHerdr({});
+
+		const response = await handleHerdrLaunch(
+			request(body),
+			dependencies(
+				{
+					request: herdr.requester,
+					isDirectory: async (path) => Promise.resolve(path !== missing),
+				},
+			),
+		);
+
+		expect(
+			{
+				response: await describeResponse(response),
+				requests: herdr.requests,
+			},
+		).toStrictEqual(
+			{
+				response:
+				{
+					body:
+					{
+						error: `Folder does not exist: ${missing}`,
+						code: "folder-not-found",
+					},
+					status: 400,
+				},
+				requests: [],
 			},
 		);
 	});

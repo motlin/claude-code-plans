@@ -11,6 +11,8 @@ import type {TmuxSessionPaneSources} from "../src/lib/tmux/session-panes";
 import type {TmuxWriteIo} from "../src/lib/tmux/writes";
 
 const CWD = "/tmp/test/alice-project";
+/** The host launch checks the real disk. */
+const EXISTING_FOLDER = import.meta.dirname;
 const NEW_WINDOW_OUTPUT = "@12\t%34\n";
 
 const LIST_CLIENTS = ["list-clients", "-F", "#{client_activity}\t#{client_control_mode}\t#{client_session}"];
@@ -392,7 +394,7 @@ describe("tmux host launch", () =>
 		const response = await createTmuxTerminalHost(sources, writeIo(true), io).launch(
 			launchRequest(
 				{
-					cwd: CWD,
+					cwd: EXISTING_FOLDER,
 					prompt: "hello",
 				},
 			),
@@ -414,7 +416,10 @@ describe("tmux host launch", () =>
 					paneId: "%34",
 					sessionId: null,
 				},
-				calls: [LIST_CLIENTS, ["new-window", "-d", "-t", "work:", "-c", CWD, ...PRINT_IDS, "claude 'hello'"]],
+				calls: [
+					LIST_CLIENTS,
+					["new-window", "-d", "-t", "work:", "-c", EXISTING_FOLDER, ...PRINT_IDS, "claude 'hello '"],
+				],
 			},
 		);
 	});
@@ -430,7 +435,7 @@ describe("tmux host launch", () =>
 		const response = await createTmuxTerminalHost(sources, writeIo(false), io).launch(
 			launchRequest(
 				{
-					cwd: CWD,
+					cwd: EXISTING_FOLDER,
 				},
 			),
 		);
@@ -453,6 +458,42 @@ describe("tmux host launch", () =>
 		);
 	});
 
+	it("refuses a folder that does not exist, without running tmux", async () =>
+	{
+		const {io, calls} = fakeTmux(
+			{
+				"list-clients": "1760600300\t0\twork\n",
+				"new-window": NEW_WINDOW_OUTPUT,
+			},
+		);
+		const missing = `${EXISTING_FOLDER}/missing-test-folder`;
+		const response = await createTmuxTerminalHost(sources, writeIo(true), io).launch(
+			launchRequest(
+				{
+					cwd: missing,
+				},
+			),
+		);
+
+		expect(
+			{
+				status: response.status,
+				body: await response.json(),
+				calls,
+			},
+		).toStrictEqual(
+			{
+				status: 400,
+				body:
+				{
+					error: `Folder does not exist: ${missing}`,
+					code: "folder-not-found",
+				},
+				calls: [],
+			},
+		);
+	});
+
 	it("answers 502 when tmux fails", async () =>
 	{
 		const {io} = fakeTmux(
@@ -463,7 +504,7 @@ describe("tmux host launch", () =>
 		const response = await createTmuxTerminalHost(sources, writeIo(true), io).launch(
 			launchRequest(
 				{
-					cwd: CWD,
+					cwd: EXISTING_FOLDER,
 				},
 			),
 		);

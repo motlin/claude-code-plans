@@ -10,7 +10,7 @@ describe("buildClaudeCopyCommand", () =>
 			{
 				prompt: "/skill-creator",
 			},
-			expected: "claude '/skill-creator'",
+			expected: "claude '/skill-creator '",
 		},
 		{
 			name: "bare launch",
@@ -56,7 +56,7 @@ describe("buildClaudeCopyCommand", () =>
 				prompt: "continue",
 			},
 			expected:
-				"cd '/Users/alice/project' && claude --resume 11111111-2222-3333-4444-555555555555 --fork-session --model 'opus[1m]' --effort high --permission-mode plan 'continue'",
+				"cd '/Users/alice/project' && claude --resume 11111111-2222-3333-4444-555555555555 --fork-session --model 'opus[1m]' --effort high --permission-mode plan 'continue '",
 		},
 		{
 			name: "worktree launch",
@@ -66,7 +66,7 @@ describe("buildClaudeCopyCommand", () =>
 				args: ["--worktree"],
 				prompt: "hi",
 			},
-			expected: "cd '/p' && claude --worktree -- 'hi'",
+			expected: "cd '/p' && claude --worktree -- 'hi '",
 		},
 		{
 			name: "prompt that starts with a dash",
@@ -75,6 +75,14 @@ describe("buildClaudeCopyCommand", () =>
 				prompt: "- first item",
 			},
 			expected: "claude -- '- first item'",
+		},
+		{
+			name: "one-word prompt that is also a CLI subcommand",
+			input:
+			{
+				prompt: "mcp",
+			},
+			expected: "claude 'mcp '",
 		},
 	])("builds the $name command", ({input, expected}) =>
 	{

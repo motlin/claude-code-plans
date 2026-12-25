@@ -2,6 +2,7 @@ import {homedir} from "node:os";
 import {z} from "zod";
 import {buildClaudeArgv, validateClaudeLaunchArgs} from "../claude-launch-command";
 import {terminalWritesEnabled} from "../config";
+import {isDirectory} from "../is-directory";
 import {loginShell} from "../login-shell";
 import {rejectCrossSite} from "../same-origin-guard";
 import {getActiveSessionEntries} from "../active-session-store";
@@ -72,6 +73,7 @@ export interface HerdrLaunchDependencies
 	/** The shell the new pane starts in and returns to. */
 	shell: () => string;
 	homeDir: () => string;
+	isDirectory: (path: string) => Promise<boolean>;
 	/** The herdr server the new tab opens on (see `chooseHerdrLaunchServer`). */
 	launchServer: () => HerdrServer;
 	/** Opens the new pane running `claude`; a herdr tab when absent. */
@@ -90,6 +92,7 @@ export const defaultHerdrLaunchDependencies: HerdrLaunchDependencies =
 	createSessionId: () => crypto.randomUUID(),
 	shell: loginShell,
 	homeDir: homedir,
+	isDirectory,
 	launchServer: () => chooseHerdrLaunchServer(getActiveSessionEntries(), knownHerdrServers()),
 };
 
@@ -222,11 +225,26 @@ export async function handleHerdrLaunch(
 		);
 	}
 
+	const cwd = parsed.data.cwd ?? dependencies.homeDir();
+	// Checked here because herdr opens the home folder in place of a missing one.
+	if (!(await dependencies.isDirectory(cwd)))
+	{
+		return Response.json(
+			{
+				error: `Folder does not exist: ${cwd}`,
+				code: "folder-not-found",
+			},
+			{
+				status: 400,
+			},
+		);
+	}
+
 	const launchClaude = dependencies.launchClaude ?? launchClaudeInHerdr;
 	const result = await launchClaude(
 		{
 			...parsed.data,
-			cwd: parsed.data.cwd ?? dependencies.homeDir(),
+			cwd,
 		},
 		dependencies,
 	);

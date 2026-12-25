@@ -2551,7 +2551,7 @@ describe("HomeComposer", () =>
 			).toStrictEqual(
 				{
 					card: null,
-					clipboard: [[`cd '/users/dev/it'\\''s' && claude 'hello'`]],
+					clipboard: [[`cd '/users/dev/it'\\''s' && claude 'hello '`]],
 				},
 			);
 		});

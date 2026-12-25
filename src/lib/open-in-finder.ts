@@ -29,18 +29,7 @@ const defaultDependencies: OpenInFinderDependencies =
 		const {getSessionDirectory} = await import("./db/queries");
 		return getSessionDirectory(getDb().index, sessionId);
 	},
-	isDirectory: async (path) =>
-	{
-		const {stat} = await import("node:fs/promises");
-		try
-		{
-			return (await stat(path)).isDirectory();
-		}
-		catch
-		{
-			return false;
-		}
-	},
+	isDirectory: async (path) => (await import("./is-directory")).isDirectory(path),
 	openPath: async (path) =>
 	{
 		const {execFile} = await import("node:child_process");
