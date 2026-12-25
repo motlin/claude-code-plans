@@ -3,6 +3,7 @@ import {createPortal} from "react-dom";
 
 import {closeSideChat, setSideChatCovered, setSideChatMode, useSideChat} from "../lib/side-chat-store";
 import {deferredComponent} from "./deferred-component";
+import {PortalDocumentContext} from "./portal-document-context";
 import {registerPane} from "./panes/pane-registry";
 import {SidePanelContext, useOptionalPaneHost} from "./panes/pane-host-context";
 import {sideChatPanel} from "./side-chat-panel-module";
@@ -59,13 +60,15 @@ export function SideChat({sessionId, messageCount}: {sessionId: string; messageC
 			</ViewportPortal>
 			{popoutRoot !== null &&
 				createPortal(
-					<SideChatPanel
-						sessionId={sessionId}
-						messageCount={messageCount}
-						variant="popout"
-						active
-						canDock={false}
-					/>,
+					<PortalDocumentContext.Provider value={popoutRoot.ownerDocument}>
+						<SideChatPanel
+							sessionId={sessionId}
+							messageCount={messageCount}
+							variant="popout"
+							active
+							canDock={false}
+						/>
+					</PortalDocumentContext.Provider>,
 					popoutRoot,
 				)}
 		</>

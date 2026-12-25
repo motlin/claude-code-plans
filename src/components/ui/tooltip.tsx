@@ -27,6 +27,7 @@ import
 	watchKeyboardModality,
 } from "../../lib/last-input";
 import {loadShrinkwrapEngine} from "../../lib/shrinkwrap-loader";
+import {viewOf} from "../../lib/view-of";
 
 import {ViewportPortal} from "../viewport-portal";
 import {Shortcut} from "./shortcut";
@@ -224,7 +225,7 @@ export function Tooltip({
 	 */
 	suppressAfterPopup?: boolean;
 	/**
-	 * Render the tip in `document.body` over a fixed box matching the anchor, for anchors inside a clipping
+	 * Render the tip in its window's `document.body` over a fixed box matching the anchor, for anchors inside a clipping
 	 * scroller such as a menu row (upstream's Max effort row tooltip, side right). Defaults to the nearest
 	 * TooltipPortalContext, which the transcript scroller sets.
 	 */
@@ -303,8 +304,9 @@ export function Tooltip({
 
 	useEffect(() =>
 	{
-		trackLastInput(document);
-		return lastInputSeams.isMacSafari() ? watchKeyboardModality(window, keyboardModality) : undefined;
+		const view = viewOf(anchorRef.current);
+		trackLastInput(view.document);
+		return lastInputSeams.isMacSafari() ? watchKeyboardModality(view, keyboardModality) : undefined;
 	}, []);
 
 	useEffect(
@@ -346,13 +348,14 @@ export function Tooltip({
 		};
 		// Unlaid-out tooltips (no layout engine) keep their requested side.
 		if (size.width === 0 && size.height === 0) return;
+		const viewport = anchor.ownerDocument.documentElement;
 		setPlacement(
 			placeTooltip(
 				(placeOver?.(anchor) ?? anchor).getBoundingClientRect(),
 				size,
 				{
-					width: document.documentElement.clientWidth,
-					height: document.documentElement.clientHeight,
+					width: viewport.clientWidth,
+					height: viewport.clientHeight,
 				},
 				side,
 				align,
@@ -372,7 +375,7 @@ export function Tooltip({
 		const height = tip.offsetHeight;
 		const viewportTop = Math.max(
 			TRACK_CURSOR_INSET_PX,
-			Math.min(cursorY - height / 2, window.innerHeight - height - TRACK_CURSOR_INSET_PX),
+			Math.min(cursorY - height / 2, viewOf(anchor).innerHeight - height - TRACK_CURSOR_INSET_PX),
 		);
 		setTrackedTop(viewportTop - anchor.getBoundingClientRect().top);
 	}, [open, cursorY]);

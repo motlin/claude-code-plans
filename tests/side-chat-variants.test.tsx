@@ -12,7 +12,9 @@ import {TileHost} from "../src/components/panes/tile-host";
 import {SideChat} from "../src/components/side-chat";
 import {preloadSideChatPanel} from "../src/components/side-chat-panel-module";
 import {ToastProvider} from "../src/components/toast";
+import {lastInputSeams} from "../src/lib/last-input";
 import {askSideChat, getSideChat, openSideChat, resetSideChatStore, setSideChatMode} from "../src/lib/side-chat-store";
+import {viewOf} from "../src/lib/view-of";
 import {installWidthObservers} from "./helpers/width-observer";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
@@ -221,6 +223,79 @@ function popoutKeys(doc: Document)
 	};
 }
 
+/** Gives `popup` a 420x640 viewport where every element is a 100x24 box at its right edge, so a tip has to shift left. */
+function layOutPopup(popup: Window & typeof globalThis): void
+{
+	const root = popup.document.documentElement;
+	vi.spyOn(root, "clientWidth", "get").mockReturnValue(420);
+	vi.spyOn(root, "clientHeight", "get").mockReturnValue(640);
+	vi.spyOn(popup.HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+	vi.spyOn(popup.HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(24);
+	vi.spyOn(popup.HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+		DOMRect.fromRect(
+			{
+				x: 320,
+				y: 300,
+				width: 100,
+				height: 24,
+			},
+		),
+	);
+}
+
+/** The tips open in the main window and in the pop-out as focus reaches its Copy button after each kind of press. */
+function popoutTooltips(popup: Window)
+{
+	const doc = popup.document;
+	const copy = doc.querySelector<HTMLElement>('[role="toolbar"] button[aria-label="Copy"]');
+	if (copy === null) throw new Error("The pop-out has no Copy button");
+	const tipsAfterFocus = () =>
+	{
+		act(() =>
+		{
+			copy.focus();
+		});
+		const tips = [document, doc].map((each) =>
+			[...each.querySelectorAll<HTMLElement>('[role="tooltip"]')].map((tip) => (
+			{
+				text: tip.textContent,
+				transform: tip.style.transform,
+			})),
+		);
+		act(() =>
+		{
+			copy.blur();
+		});
+		return {
+			main: tips[0],
+			popup: tips[1],
+		};
+	};
+	fireEvent.keyDown(
+		doc.body,
+		{
+			key: "Tab",
+		},
+	);
+	const keyboard = tipsAfterFocus();
+	fireEvent.keyDown(
+		doc.body,
+		{
+			key: "Escape",
+		},
+	);
+	const handedBack = tipsAfterFocus();
+	fireEvent.pointerDown(doc.body);
+	// Forgets the press as a handed-back one, which leaves only Mac Safari's keyboard modality to keep the tip shut.
+	popup.dispatchEvent(new Event("blur"));
+	const pointer = tipsAfterFocus();
+	return {
+		keyboard,
+		handedBack,
+		pointer,
+	};
+}
+
 /** The text of each question and answer row under `surface`. */
 function historyRows(surface: HTMLElement): string[]
 {
@@ -421,6 +496,8 @@ describe("SideChat variants", () =>
 		const close = vi.spyOn(popup, "close").mockImplementation(() => undefined);
 		const open = vi.fn<() => Window>(() => popup);
 		vi.stubGlobal("open", open);
+		vi.spyOn(lastInputSeams, "isTrusted").mockReturnValue(true);
+		vi.spyOn(lastInputSeams, "isMacSafari").mockReturnValue(true);
 
 		renderInHost();
 		act(() =>
@@ -438,6 +515,7 @@ describe("SideChat variants", () =>
 			),
 		);
 
+		layOutPopup(viewOf(popup.document.body));
 		const popped =
 		{
 			mode: getSideChat(SESSION_ID).mode,
@@ -449,6 +527,7 @@ describe("SideChat variants", () =>
 			arrowRightFromCopy: arrowRightFrom(popup.document, "Copy"),
 			barRevealedInside: barRevealedInside(popup.document),
 			keys: popoutKeys(popup.document),
+			tooltips: popoutTooltips(popup),
 		};
 
 		act(() =>
@@ -503,6 +582,29 @@ describe("SideChat variants", () =>
 							focused: "menu",
 							draft: "b",
 							open: true,
+						},
+					},
+					tooltips:
+					{
+						keyboard:
+						{
+							main: [],
+							popup: [
+								{
+									text: "Copy",
+									transform: "translate(-8px)",
+								},
+							],
+						},
+						handedBack:
+						{
+							main: [],
+							popup: [],
+						},
+						pointer:
+						{
+							main: [],
+							popup: [],
 						},
 					},
 				},

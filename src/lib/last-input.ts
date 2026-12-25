@@ -1,4 +1,5 @@
 import {EDITABLE_SELECTOR} from "./overlay-focus";
+import {viewOf} from "./view-of";
 
 /*
  * How focus reached an element, judged by the last key or pointer press: upstream's cds handed-back focus tracker
@@ -70,7 +71,7 @@ export function trackLastInput(doc: Document): void
 /** Upstream `wx`: focus that came from no element right after a dismissing press, e.g. from a menu that Escape closed. */
 export function isHandedBackFocus(event: FocusEvent): boolean
 {
-	if (event.relatedTarget !== null || !(event.target instanceof Element)) return false;
+	if (event.relatedTarget !== null || !(event.target instanceof viewOf(event.target).Element)) return false;
 	const last = lastInputs.get(event.target.ownerDocument);
 	return last !== undefined && last.observed && last.dismissing;
 }
@@ -82,9 +83,9 @@ export interface KeyboardModality
 }
 
 /** Base UI's per-trigger modality, which it only watches in Mac Safari. Returns what stops watching. */
-export function watchKeyboardModality(win: Window, modality: KeyboardModality): () => void
+export function watchKeyboardModality(win: Window & typeof globalThis, modality: KeyboardModality): () => void
 {
-	const controller = new AbortController();
+	const controller = new win.AbortController();
 	const options =
 	{
 		signal: controller.signal,
@@ -118,7 +119,7 @@ export function watchKeyboardModality(win: Window, modality: KeyboardModality): 
  */
 export function isVisibleFocus(event: FocusEvent, modality: KeyboardModality): boolean
 {
-	if (!(event.target instanceof Element)) return false;
+	if (!(event.target instanceof viewOf(event.target).Element)) return false;
 	if (event.relatedTarget === null && lastInputSeams.isMacSafari())
 		return modality.current || event.target.matches(EDITABLE_SELECTOR);
 	return event.target.matches(":focus-visible");
