@@ -99,14 +99,17 @@ function buildRouter(
 					<ThemeProvider>
 						<SettingsProvider>
 							<Outlet />
-							<ToolbarSearch
-								label="Search page"
-								placeholder="Search"
-								search=""
-								onSearch={() =>
-								{
-								}}
-							/>
+							{/* In a page container, since an open dialog marks its outside siblings aria-hidden, which would unname the button. */}
+							<div>
+								<ToolbarSearch
+									label="Search page"
+									placeholder="Search"
+									search=""
+									onSearch={() =>
+									{
+									}}
+								/>
+							</div>
 							<ToastProvider>
 								<SettingsDialog />
 							</ToastProvider>

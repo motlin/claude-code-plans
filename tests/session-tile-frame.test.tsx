@@ -378,8 +378,7 @@ it("portals a transcript toolbar tooltip out of the contain:strict scroller and 
 		</SessionTileFrame>,
 	);
 	const fork = container.querySelector<HTMLButtonElement>('button[aria-label="Fork from here"]')!;
-	const anchor = fork.parentElement!;
-	vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(
+	vi.spyOn(fork, "getBoundingClientRect").mockReturnValue(
 		DOMRect.fromRect(
 			{
 				x: 40,
@@ -389,7 +388,7 @@ it("portals a transcript toolbar tooltip out of the contain:strict scroller and 
 			},
 		),
 	);
-	fireEvent.pointerEnter(anchor);
+	fireEvent.pointerEnter(fork);
 	act(() =>
 	{
 		vi.advanceTimersByTime(300);

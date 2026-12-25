@@ -273,16 +273,10 @@ describe("session rail toggle", () =>
 		);
 		const trailElement = document.querySelector("[data-titlebar-trail]");
 		if (trailElement === null) throw new Error("trail missing");
-		// The shared Tooltip anchors each button in a wrapper span; name that child by its button.
-		const control = (child: Element) =>
-			child.firstElementChild?.tagName === "BUTTON" && !child.hasAttribute("role")
-				? child.firstElementChild
-				: child;
 		const children = [...trailElement.children].map((child) =>
 		{
-			const element = control(child);
-			const label = element.getAttribute("aria-label") ?? element.getAttribute("role");
-			return label === null ? element.tagName : `${element.tagName}:${label}`;
+			const label = child.getAttribute("aria-label") ?? child.getAttribute("role");
+			return label === null ? child.tagName : `${child.tagName}:${label}`;
 		});
 		const group = [...trailElement.children].find((child) => child.tagName === "DIV");
 
@@ -290,10 +284,7 @@ describe("session rail toggle", () =>
 			{
 				children,
 				groupClasses: group?.className,
-				group:
-					group === undefined
-						? []
-						: [...group.children].map((child) => control(child).getAttribute("aria-label")),
+				group: group === undefined ? [] : [...group.children].map((child) => child.getAttribute("aria-label")),
 				separator: trailElement.querySelector("[role=separator]"),
 			},
 		).toStrictEqual(

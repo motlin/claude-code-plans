@@ -266,7 +266,7 @@ describe("MermaidFence (upstream EpitaxyMermaidFence)", () =>
 			vi.advanceTimersByTime(400);
 		});
 		const button = container.querySelector<HTMLElement>("[data-testid=epitaxy-mermaid-fence-view]")!;
-		fireEvent.pointerEnter(button.parentElement!);
+		fireEvent.pointerEnter(button);
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);

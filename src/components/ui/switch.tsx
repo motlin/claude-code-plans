@@ -1,7 +1,8 @@
 import type {ComponentProps} from "react";
 
 import {DisabledReason} from "./disabled-reason";
-import type {Tooltip, TooltipTriggerProps} from "./tooltip";
+import type {Tooltip} from "./tooltip";
+import type {TooltipTriggerProps} from "./tooltip-trigger-props";
 
 /*
  * Upstream's cds `Switch size=xs` as a standalone control (the rail's Remote

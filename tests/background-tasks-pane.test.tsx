@@ -1672,7 +1672,7 @@ describe("BackgroundTasksList per-row Stop", () =>
 				glyph: iconFontSize(16),
 			},
 		]);
-		fireEvent.pointerEnter(stopButtons()[0]!.parentElement!);
+		fireEvent.pointerEnter(stopButtons()[0]!);
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);

@@ -1301,7 +1301,7 @@ describe("DiffFileHeader More actions (upstream c44d00c7f rc/ic/tc)", () =>
 			act(() =>
 			{
 				fireEvent.pointerEnter(
-					moreButton().parentElement ?? moreButton(),
+					moreButton(),
 					{
 						pointerType: "mouse",
 					},
@@ -1797,7 +1797,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		const button = viewed();
 		// Upstream `lazy`: the tip isn't mounted until it opens.
 		const beforeHover = screen.queryByRole("tooltip");
-		const tip = hoverTip(button.parentElement ?? button);
+		const tip = hoverTip(button);
 		// Upstream `hoverable={false}`: the tip takes no pointer, so leaving the button closes it.
 		const hoverable = !screen.getByRole("tooltip").classList.contains("pointer-events-none");
 		fireEvent.click(button);
@@ -1830,7 +1830,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 	{
 		const {setMarked} = renderMarked("marked");
 		const button = viewed();
-		const tip = hoverTip(button.parentElement ?? button);
+		const tip = hoverTip(button);
 		fireEvent.click(button);
 		expect(
 			{
@@ -1893,7 +1893,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		const button = viewed();
 		const described = button.getAttribute("aria-describedby");
 		const description = described === null ? null : document.getElementById(described);
-		const tip = hoverTip(button.parentElement ?? button);
+		const tip = hoverTip(button);
 		expect(
 			{
 				description: description?.textContent,

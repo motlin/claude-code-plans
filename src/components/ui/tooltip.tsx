@@ -2,18 +2,16 @@ import
 {
 	cloneElement,
 	type CSSProperties,
-	type FocusEvent,
-	type MouseEvent,
+	Fragment,
 	type PointerEvent,
 	type ReactElement,
 	type ReactNode,
-	type Ref,
-	type RefObject,
 	useCallback,
 	useEffect,
 	useId,
 	useContext,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -38,6 +36,7 @@ import
 import {placeTooltip, type TooltipAlign, type TooltipPlacement} from "./tooltip-placement";
 import {TooltipGroupContext, type TooltipGroupValue} from "./tooltip-group-context";
 import {TooltipPortalContext} from "./tooltip-portal-context";
+import {mergeRefs, mergeTriggerProps, type TooltipTriggerProps} from "./tooltip-trigger-props";
 
 /** The side classes' 4px gap widened to upstream's `sideOffset 8` (the @ mention row path tip). */
 function widenOffset(sideClass: string): string
@@ -110,13 +109,16 @@ interface TooltipRow
 }
 
 /**
- * Whether the anchored trigger's menu or popover is open (`aria-expanded="true"`). Base UI puts focus guards
- * beside an open popup's trigger, so this looks for the expanded child rather than the first one. With `triggerIsChild`
- * the anchor is the trigger itself.
+ * Whether the trigger's own menu or popover is open (`aria-expanded="true"`). A child trigger is the anchor itself, so
+ * a disclosure nested in it doesn't count. In an anchor span, Base UI puts focus guards beside an open popup's
+ * trigger, so this looks for the expanded child rather than the first one.
  */
 function popupOpen(anchor: HTMLElement): boolean
 {
-	return anchor.matches('[aria-expanded="true"]') || anchor.querySelector(':scope > [aria-expanded="true"]') !== null;
+	const expanded = '[aria-expanded="true"]';
+	return anchor.hasAttribute("data-base-ui-tooltip-trigger")
+		? anchor.matches(expanded)
+		: anchor.querySelector(`:scope > ${expanded}`) !== null;
 }
 
 /**
@@ -151,9 +153,9 @@ export function Tooltip({
 	sideOffset = 4,
 	maxWidth,
 	lineClamp = false,
-	triggerIsChild = false,
 	className,
 	children,
+	triggerIsChild = className === undefined && children.type !== Fragment,
 }: {
 	/** The tip's text; a node (memoized by the caller, since it re-places the tip) for rich text such as `<bdi>` parts. */
 	content: ReactNode;
@@ -230,11 +232,12 @@ export function Tooltip({
 	/** Overrides the box's max width, e.g. `max-w-[360px]` for a multiline @ mention path. */
 	maxWidth?: string | undefined;
 	/**
-	 * Make the child itself the trigger (Base UI's trigger with no wrapper): no anchor span, the hover and focus
-	 * handlers and `data-base-ui-tooltip-trigger` go on the child, which must forward its ref, and the tip is
-	 * portalled. For upstream rows whose cds Buttons are direct children of their container.
+	 * Make the child itself the trigger, as upstream does for any element but a Fragment: no anchor span, the hover and
+	 * focus handlers and `data-base-ui-tooltip-trigger` go on the child, which must forward its ref, and the tip is
+	 * portalled. On by default unless `className` needs an anchor span to style or the child is a Fragment.
 	 */
 	triggerIsChild?: boolean;
+	/** Layout classes for the anchor span, which setting this keeps around the child. */
 	className?: string;
 	children: ReactElement<TooltipTriggerProps>;
 })
@@ -263,6 +266,9 @@ export function Tooltip({
 	const [openedByFocus, setOpenedByFocus] = useState(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const anchorRef = useRef<HTMLElement>(null);
+	const ownRef = children.props.ref;
+	/** Stable across renders, so a Base UI trigger child doesn't detach and re-register each time the tip opens. */
+	const childRef = useMemo(() => mergeRefs(ownRef, anchorRef), [ownRef]);
 	const tipRef = useRef<HTMLSpanElement>(null);
 	/** Upstream's `an({immediate: true})`: hug the wrapped text before placement measures the tip. */
 	const fitTip = useLazyShrinkwrap(
@@ -528,9 +534,9 @@ export function Tooltip({
 		</span>
 	);
 
-	const handlers: TriggerHandlers =
+	const handlers =
 	{
-		onPointerEnter: (event) =>
+		onPointerEnter: (event: PointerEvent<HTMLElement>) =>
 		{
 			// Upstream's cds Tooltip never starts its open timer for a touch pointer.
 			if (event.pointerType === "touch") return;
@@ -602,10 +608,15 @@ export function Tooltip({
 				{cloneElement(
 					children,
 					{
-						...childProps,
-						...composeHandlers(children.props, handlers),
+						...mergeTriggerProps(
+							children.props,
+							{
+								...childProps,
+								...handlers,
+							},
+						),
 						"data-base-ui-tooltip-trigger": "",
-						ref: mergeRefs(children.props.ref, anchorRef),
+						ref: childRef,
 					},
 				)}
 				{tip}
@@ -620,70 +631,6 @@ export function Tooltip({
 			{tip}
 		</span>
 	);
-}
-
-type TriggerHandlers =
-{
-	onPointerEnter: (event: PointerEvent<HTMLElement>) => void;
-	onPointerMove: ((event: PointerEvent<HTMLElement>) => void) | undefined;
-	onPointerLeave: () => void;
-	onPointerDown: () => void;
-	onFocus: () => void;
-	onBlur: () => void;
-	onClick: (() => void) | undefined;
-};
-
-/** The props Tooltip sets on its child: always the description and open mark, and every trigger prop for `triggerIsChild`. */
-export type TooltipTriggerProps<E extends HTMLElement = HTMLElement> =
-{
-	"aria-describedby"?: string | undefined;
-	"data-popup-open"?: string | undefined;
-	"data-base-ui-tooltip-trigger"?: string;
-	ref?: Ref<E>;
-	onPointerEnter?: (event: PointerEvent<E>) => void;
-	onPointerMove?: (event: PointerEvent<E>) => void;
-	onPointerLeave?: (event: PointerEvent<E>) => void;
-	onPointerDown?: (event: PointerEvent<E>) => void;
-	onFocus?: (event: FocusEvent<E>) => void;
-	onBlur?: (event: FocusEvent<E>) => void;
-	onClick?: (event: MouseEvent<E>) => void;
-};
-
-/** One ref callback that sets both the child's own ref (a StackedMeter root's measuring ref) and the tooltip's anchor ref. */
-function mergeRefs(own: Ref<HTMLElement> | undefined, mine: RefObject<HTMLElement | null>): Ref<HTMLElement>
-{
-	if (own === undefined || own === null) return mine;
-	return (element) =>
-	{
-		mine.current = element;
-		if (typeof own === "function") return own(element);
-		own.current = element;
-		return undefined;
-	};
-}
-
-/** Runs the child's own handler, then the tooltip's. */
-function chain<E>(own: ((event: E) => void) | undefined, mine: ((event: E) => void) | undefined): (event: E) => void
-{
-	return (event) =>
-	{
-		own?.(event);
-		mine?.(event);
-	};
-}
-
-/** The child's own trigger handlers composed with the tooltip's. */
-function composeHandlers(own: TooltipTriggerProps, handlers: TriggerHandlers): TooltipTriggerProps
-{
-	return {
-		onPointerEnter: chain(own.onPointerEnter, handlers.onPointerEnter),
-		onPointerMove: chain(own.onPointerMove, handlers.onPointerMove),
-		onPointerLeave: chain(own.onPointerLeave, handlers.onPointerLeave),
-		onPointerDown: chain(own.onPointerDown, handlers.onPointerDown),
-		onFocus: chain(own.onFocus, handlers.onFocus),
-		onBlur: chain(own.onBlur, handlers.onBlur),
-		onClick: chain(own.onClick, handlers.onClick),
-	};
 }
 
 /**

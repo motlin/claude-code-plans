@@ -19,7 +19,8 @@ import {useMediaQuery} from "../lib/use-phone-sheet";
 import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
 import {PrListCard} from "./sidebar/pr-list-card";
 import {Pulse} from "./ui/pulse";
-import {Tooltip, type TooltipTriggerProps} from "./ui/tooltip";
+import {Tooltip} from "./ui/tooltip";
+import type {TooltipTriggerProps} from "./ui/tooltip-trigger-props";
 import {ROW_MARK_TOOLTIP_DELAY_MS} from "./ui/tooltip-classes";
 
 /** The box every session state glyph is centred in. */

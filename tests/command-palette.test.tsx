@@ -3807,7 +3807,7 @@ describe("CommandPalette shell", () =>
 			fireEvent.pointerLeave(button);
 			await waitFor(() =>
 			{
-				expect(within(dialog).queryByRole("tooltip")).toBeNull();
+				expect(screen.queryByRole("tooltip")).toBeNull();
 			});
 		}
 

@@ -82,6 +82,12 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 	);
 }
 
+/** The tab button inside the `contents` trigger span, which has no box of its own to place the tip against. */
+function firstChild(trigger: HTMLElement): Element | null
+{
+	return trigger.firstElementChild;
+}
+
 /** Upstream's `[data-box-tab]`: the line under the box that tucks it away and brings it back. */
 function BoxTab({
 	tucked,
@@ -111,7 +117,7 @@ function BoxTab({
 	};
 	return (
 		<span data-box-tab="">
-			<Tooltip content="Message box" describeAnchor={false} portal>
+			<Tooltip content="Message box" describeAnchor={false} placeOver={firstChild}>
 				{/* Upstream's span, which also keeps the tooltip from reading `aria-expanded` as an open menu. */}
 				<span className="contents">
 					<CdsButton

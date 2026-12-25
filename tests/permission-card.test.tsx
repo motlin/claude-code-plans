@@ -4262,7 +4262,7 @@ describe("PermissionCard", () =>
 				},
 			);
 			vi.useFakeTimers();
-			fireEvent.pointerEnter(primary.parentElement!);
+			fireEvent.pointerEnter(primary);
 			act(() =>
 			{
 				vi.advanceTimersByTime(300);

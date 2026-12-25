@@ -254,12 +254,13 @@ function assistantTimeTooltip(container: HTMLElement): string
 {
 	const bars = container.querySelectorAll("[data-message-actions]");
 	const bar = bars[bars.length - 1]!;
-	fireEvent.focus(bar.querySelector("time")!);
+	const time = bar.querySelector("time")!;
+	fireEvent.focus(time);
 	act(() =>
 	{
 		vi.advanceTimersByTime(300);
 	});
-	return bar.querySelector('[role="tooltip"]')?.textContent ?? "";
+	return document.getElementById(time.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
 }
 
 function observe(mode: TranscriptMode)

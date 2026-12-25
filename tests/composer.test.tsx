@@ -1552,15 +1552,14 @@ describe("Composer", () =>
 					chin={CHIN}
 				/>,
 			);
-			const anchor = screen.getByRole(
-				"button",
-				{
-					name: /^Usage:/,
-				},
-			).parentElement;
-			if (anchor === null) throw new Error("ring has no tooltip anchor");
-
-			fireEvent.pointerEnter(anchor);
+			fireEvent.pointerEnter(
+				screen.getByRole(
+					"button",
+					{
+						name: /^Usage:/,
+					},
+				),
+			);
 			act(() =>
 			{
 				vi.advanceTimersByTime(400);
@@ -1586,11 +1585,9 @@ describe("Composer", () =>
 					name: /^Usage:/,
 				},
 			);
-			const anchor = ring.parentElement;
-			if (anchor === null) throw new Error("ring has no tooltip anchor");
 
 			fireEvent.click(ring);
-			fireEvent.pointerEnter(anchor);
+			fireEvent.pointerEnter(ring);
 			fireEvent.focus(ring);
 			act(() =>
 			{
@@ -2365,8 +2362,9 @@ describe("Composer", () =>
 			};
 		}
 
-		it("keeps the editor focused on a mouse press of the Send, Stop and nested Stop faces, in tab order", () =>
+		it("keeps the editor focused on a mouse press of the Send, Stop and nested Stop faces, in tab order, and runs Send and Stop on click", () =>
 		{
+			const activated: string[] = [];
 			function press(testId: string)
 			{
 				textbox().focus();
@@ -2376,22 +2374,35 @@ describe("Composer", () =>
 					prevented,
 					focused: document.activeElement === textbox(),
 					tabIndex: face.tabIndex,
+					tooltipTrigger: face.hasAttribute("data-base-ui-tooltip-trigger"),
 				};
 			}
-			const {unmount} = render(ui({}));
+			const {unmount} = render(
+				ui(
+					{
+						onSend: (prompt) =>
+						{
+							activated.push(prompt);
+						},
+					},
+				),
+			);
 			type("hi");
 			const sendPress = press("code-prompt-send");
+			fireEvent.click(screen.getByTestId("code-prompt-send"));
 			unmount();
 			const running = render(
 				ui(
 					{
 						onStop: () =>
 						{
+							activated.push("stop");
 						},
 					},
 				),
 			);
 			const stopPress = press("code-prompt-stop");
+			fireEvent.click(screen.getByTestId("code-prompt-stop"));
 			running.unmount();
 			render(
 				<Composer
@@ -2417,18 +2428,21 @@ describe("Composer", () =>
 				prevented: true,
 				focused: true,
 				tabIndex: 0,
+				tooltipTrigger: true,
 			};
 			expect(
 				{
 					sendPress,
 					stopPress,
 					nestedPress,
+					activated,
 				},
 			).toStrictEqual(
 				{
 					sendPress: kept,
 					stopPress: kept,
 					nestedPress: kept,
+					activated: ["hi", "stop"],
 				},
 			);
 		});

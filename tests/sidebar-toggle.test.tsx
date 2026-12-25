@@ -113,7 +113,7 @@ describe("sidebar toggle", () =>
 					{
 						name: "Hide sidebar",
 					},
-				).parentElement!,
+				),
 			);
 			act(() =>
 			{

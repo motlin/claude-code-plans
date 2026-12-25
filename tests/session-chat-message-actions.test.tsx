@@ -90,12 +90,13 @@ function barControls(container: HTMLElement): string[][]
 function timeTooltip(container: HTMLElement, barIndex: number): string | null
 {
 	const bar = container.querySelectorAll("[data-message-actions]")[barIndex]!;
-	fireEvent.focus(bar.querySelector("time")!);
+	const time = bar.querySelector("time")!;
+	fireEvent.focus(time);
 	act(() =>
 	{
 		vi.advanceTimersByTime(300);
 	});
-	return bar.querySelector('[role="tooltip"]')?.textContent ?? null;
+	return document.getElementById(time.getAttribute("aria-describedby") ?? "")?.textContent ?? null;
 }
 
 const USER_TEXT =

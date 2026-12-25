@@ -1816,7 +1816,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 					toggle.getAttribute("aria-expanded"),
 					toggle.getAttribute("data-testid"),
 					toggle.hasAttribute("data-side-panel-toggle"),
-					toggle.parentElement?.parentElement?.className,
+					toggle.parentElement?.className,
 				],
 			};
 			fireEvent.click(toggle);

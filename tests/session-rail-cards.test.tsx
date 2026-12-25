@@ -2272,7 +2272,7 @@ describe("cards from local data", () =>
 					],
 					slots: [
 						["SPAN", "flex size-5 shrink-0 items-center justify-center text-secondary [&_svg]:size-4"],
-						["SPAN", "relative inline-flex"],
+						["BUTTON", `${cdsButtonClass("ghost", "sm")} -mx-1.5`],
 						["SPAN", "flex-1"],
 						["SPAN", "sr-only flex shrink-0 focus-within:not-sr-only has-[[data-popup-open]]:not-sr-only"],
 					],
@@ -5328,7 +5328,7 @@ describe("Connectors card", () =>
 					rows: rows("Connectors"),
 					hint: card().querySelector("[data-rail-row-hint]")?.className,
 					titles: card().querySelectorAll("[title]").length,
-					tooltips: card().querySelectorAll("[role='tooltip']").length,
+					tooltips: document.querySelectorAll("[role='tooltip']").length,
 					errorShown: card().textContent.includes("timed out"),
 				},
 			).toStrictEqual(

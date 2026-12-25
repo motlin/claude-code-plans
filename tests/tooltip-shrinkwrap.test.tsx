@@ -188,7 +188,7 @@ describe("<Tooltip> shrinkwrap (upstream Ac: an({immediate: true}) on the popup)
 			</Tooltip>,
 		);
 		hoverOpen();
-		fireEvent.pointerLeave(screen.getByRole("button").parentElement!);
+		fireEvent.pointerLeave(screen.getByRole("button"));
 		const closed = screen.queryByRole("tooltip");
 		hoverOpen();
 		expect(

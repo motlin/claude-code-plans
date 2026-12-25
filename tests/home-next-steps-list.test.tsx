@@ -202,7 +202,7 @@ describe("NextStepsList", () =>
 					name: "Dismiss “Task 1”",
 				},
 			)
-			.parentElement!.parentElement!.className.split(" ");
+			.parentElement!.className.split(" ");
 		expect(
 			["opacity-0", "pointer-coarse:opacity-100", "[@media(hover:none)]:opacity-100"].map((token) =>
 				dismissClass.includes(token),
@@ -241,7 +241,7 @@ describe("NextStepsList", () =>
 				title: title?.className,
 				detail: detail?.className,
 				spacer: button.querySelector("[data-next-step-spacer]")?.outerHTML,
-				slot: dismiss.parentElement!.parentElement!.className,
+				slot: dismiss.parentElement!.className,
 				dismiss: dismiss.className,
 			},
 		).toStrictEqual(
@@ -830,7 +830,7 @@ describe("NextStepsList", () =>
 			fireEvent.pointerLeave(rest);
 
 			const dismiss = container.querySelector("li [data-next-step-dismiss]")!;
-			fireEvent.pointerEnter(dismiss.parentElement!);
+			fireEvent.pointerEnter(dismiss);
 			act(() =>
 			{
 				vi.advanceTimersByTime(300);

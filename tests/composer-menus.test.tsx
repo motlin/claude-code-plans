@@ -877,15 +877,13 @@ describe("Composer home bar permissions menu", () =>
 {
 	function hoverTooltip(trigger: Element): string | null
 	{
-		const anchor = trigger.parentElement;
-		if (anchor === null) throw new Error("trigger has no parent");
-		fireEvent.pointerEnter(anchor);
+		fireEvent.pointerEnter(trigger);
 		act(() =>
 		{
 			vi.advanceTimersByTime(400);
 		});
 		const text = screen.queryByRole("tooltip")?.textContent ?? null;
-		fireEvent.pointerLeave(anchor);
+		fireEvent.pointerLeave(trigger);
 		return text;
 	}
 
@@ -4047,15 +4045,13 @@ describe("Composer chin tooltips and contrast", () =>
 {
 	function hoverTooltip(trigger: Element): string | null
 	{
-		const anchor = trigger.parentElement;
-		if (anchor === null) throw new Error("trigger has no parent");
-		fireEvent.pointerEnter(anchor);
+		fireEvent.pointerEnter(trigger);
 		act(() =>
 		{
 			vi.advanceTimersByTime(400);
 		});
 		const text = screen.queryByRole("tooltip")?.textContent ?? null;
-		fireEvent.pointerLeave(anchor);
+		fireEvent.pointerLeave(trigger);
 		return text;
 	}
 
@@ -4121,9 +4117,7 @@ describe("Composer chin tooltips and contrast", () =>
 	{
 		renderComposer();
 		const button = trigger();
-		const anchor = button.parentElement;
-		if (anchor === null) throw new Error("trigger has no parent");
-		fireEvent.pointerEnter(anchor);
+		fireEvent.pointerEnter(button);
 		fireEvent.click(button);
 		const menu = await screen.findByRole("menu");
 		fireEvent.keyDown(
@@ -4140,15 +4134,15 @@ describe("Composer chin tooltips and contrast", () =>
 		vi.useFakeTimers();
 		try
 		{
-			fireEvent.pointerEnter(anchor);
+			fireEvent.pointerEnter(button);
 			fireEvent.focus(button);
 			act(() =>
 			{
 				vi.advanceTimersByTime(400);
 			});
 			const afterClose = screen.queryByRole("tooltip")?.textContent ?? null;
-			fireEvent.pointerLeave(anchor);
-			fireEvent.pointerEnter(anchor);
+			fireEvent.pointerLeave(button);
+			fireEvent.pointerEnter(button);
 			act(() =>
 			{
 				vi.advanceTimersByTime(400);
@@ -4583,16 +4577,15 @@ describe("Composer model settings-baseline override cue", () =>
 		vi.useFakeTimers();
 		try
 		{
-			const anchor = screen.getByRole(
+			const trigger = screen.getByRole(
 				"button",
 				{
 					name: "Model: Sonnet 5.5 High",
 				},
-			).parentElement;
-			if (anchor === null) throw new Error("trigger has no parent");
+			);
 			// The tooltip stays shut as focus returns from the closed menu; a fresh hover opens it.
-			fireEvent.pointerLeave(anchor);
-			fireEvent.pointerEnter(anchor);
+			fireEvent.pointerLeave(trigger);
+			fireEvent.pointerEnter(trigger);
 			act(() =>
 			{
 				vi.advanceTimersByTime(400);

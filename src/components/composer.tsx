@@ -185,7 +185,8 @@ import {preloadComposerSurfaces, useComposerSurfaces} from "./composer-surfaces-
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
 import {Icon} from "./ui/icon";
 import {Spinner} from "./ui/spinner";
-import {Tooltip, type TooltipTriggerProps} from "./ui/tooltip";
+import {Tooltip} from "./ui/tooltip";
+import {mergeRefs, mergeTriggerProps, type TooltipTriggerProps} from "./ui/tooltip-trigger-props";
 import {startComposerKeystrokeJourney, startComposerSubmitJourneys} from "../lib/perf/field-journeys";
 import {SESSION_COMPOSER_PLACEHOLDER} from "../lib/composer-pending-gate";
 import
@@ -784,7 +785,7 @@ const EnvironmentBar = memo(function EnvironmentBar({
 /**
  * Upstream's send-cell face wrapper (`td`): a `display: contents` span around one face button that hands keyboard
  * focus to the prompt editor when the face stops being usable, unless `stays` says to keep it put. A Tooltip's trigger
- * props pass on to the face button.
+ * props are merged into the face button's own.
  */
 function SendFaceHandoff({
 	usable,
@@ -792,6 +793,7 @@ function SendFaceHandoff({
 	editorRef,
 	editorDisabled,
 	children,
+	ref: triggerRef,
 	...trigger
 }: TooltipTriggerProps &
 {
@@ -803,12 +805,20 @@ function SendFaceHandoff({
 })
 {
 	const ref = useRef<HTMLSpanElement>(null);
+	const ownRef = children.props.ref;
+	const faceRef = useMemo(() => mergeRefs(ownRef, triggerRef), [ownRef, triggerRef]);
 	useFaceFocusHandoff(ref, usable, (face) =>
 		stays?.() === true ? null : handoffTarget(editorRef.current, face, editorDisabled),
 	);
 	return (
 		<span ref={ref} className="contents">
-			{cloneElement(children, trigger)}
+			{cloneElement(
+				children,
+				{
+					...mergeTriggerProps(children.props, trigger),
+					ref: faceRef,
+				},
+			)}
 		</span>
 	);
 }

@@ -178,6 +178,22 @@ describe("<Tooltip> over a popup trigger", () =>
 		},
 	);
 
+	it("opens over a child trigger that holds an expanded disclosure, e.g. a session family's caret", () =>
+	{
+		vi.useFakeTimers();
+		render(
+			<Tooltip content="Hide nested sessions">
+				<span>
+					<button type="button" aria-expanded="true">
+						Caret
+					</button>
+				</span>
+			</Tooltip>,
+		);
+
+		expect(openTooltip().textContent).toBe("Hide nested sessions");
+	});
+
 	it("closes when its trigger's popup opens while it is showing", async () =>
 	{
 		vi.useFakeTimers();
@@ -590,27 +606,68 @@ describe("TOOLTIP_CLASS", () =>
 
 describe("<Tooltip> anchor display", () =>
 {
-	function anchorClasses(className?: string): string[]
+	function anchorClasses(className: string): string[]
 	{
 		const {container} = render(
-			<Tooltip
-				content="Tip"
-				{...(className === undefined
-					? {}
-					:
-						{
-							className,
-						})}
-			>
+			<Tooltip content="Tip" className={className}>
 				<button type="button">Go</button>
 			</Tooltip>,
 		);
 		return [...(container.firstElementChild?.classList ?? [])];
 	}
 
-	it("defaults the anchor to relative inline-flex", () =>
+	it("uses its only element child as the trigger by default, and wraps a Fragment (upstream Ac render={children})", () =>
 	{
-		expect(anchorClasses()).toStrictEqual(["relative", "inline-flex"]);
+		vi.useFakeTimers();
+		render(
+			<>
+				<div data-testid="element">
+					<Tooltip content="Tip">
+						<button type="button">Go</button>
+					</Tooltip>
+				</div>
+				<div data-testid="fragment">
+					<Tooltip content="Tip">
+						<>Go</>
+					</Tooltip>
+				</div>
+			</>,
+		);
+		const tip = openTooltip();
+		const element = screen.getByTestId("element");
+		const children = (host: HTMLElement) =>
+			[...host.children].map((child) => (
+			{
+				tag: child.tagName,
+				classes: [...child.classList],
+				trigger: child.hasAttribute("data-base-ui-tooltip-trigger"),
+			}));
+
+		expect(
+			{
+				element: children(element),
+				tipInHost: element.contains(tip),
+				fragment: children(screen.getByTestId("fragment")),
+			},
+		).toStrictEqual(
+			{
+				element: [
+					{
+						tag: "BUTTON",
+						classes: [],
+						trigger: true,
+					},
+				],
+				tipInHost: false,
+				fragment: [
+					{
+						tag: "SPAN",
+						classes: ["relative", "inline-flex"],
+						trigger: false,
+					},
+				],
+			},
+		);
 	});
 
 	it("keeps inline-flex beside a caller's non-display classes", () =>
@@ -747,7 +804,7 @@ describe("tooltip group", () =>
 			vi.advanceTimersByTime(300);
 		});
 		const nested = screen.getAllByRole("tooltip").map((tip) => tip.textContent);
-		fireEvent.pointerLeave(screen.getByTestId("inner").parentElement!);
+		fireEvent.pointerLeave(screen.getByTestId("inner"));
 		fireEvent.focus(screen.getByTestId("outer"));
 		expect(
 			{
@@ -773,7 +830,7 @@ describe("tooltip group", () =>
 			</TooltipGroup>,
 		);
 		openTooltip();
-		fireEvent.pointerLeave(screen.getByRole("button").parentElement!);
+		fireEvent.pointerLeave(screen.getByRole("button"));
 		const lingering = screen.queryAllByRole("tooltip").length;
 		act(() =>
 		{

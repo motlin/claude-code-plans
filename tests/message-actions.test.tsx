@@ -82,12 +82,12 @@ function showActions(container: HTMLElement): HTMLButtonElement
 
 function tooltipText(container: HTMLElement): string | null
 {
-	fireEvent.pointerEnter(container.querySelector("time")!.parentElement!);
+	fireEvent.pointerEnter(container.querySelector("time")!);
 	act(() =>
 	{
 		vi.advanceTimersByTime(300);
 	});
-	return container.querySelector('[role="tooltip"]')?.textContent ?? null;
+	return document.querySelector('[role="tooltip"]')?.textContent ?? null;
 }
 
 describe("AssistantMessageActions", () =>
@@ -247,13 +247,13 @@ describe("AssistantMessageActions", () =>
 		);
 		const pin = button(container, "Unpin chapter");
 		const classes = pin.className.split(" ");
-		fireEvent.pointerEnter(pin.parentElement!);
+		fireEvent.pointerEnter(pin);
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);
 		});
-		const tooltip = container.querySelector('[role="tooltip"]')?.textContent ?? null;
-		fireEvent.pointerLeave(pin.parentElement!);
+		const tooltip = document.querySelector('[role="tooltip"]')?.textContent ?? null;
+		fireEvent.pointerLeave(pin);
 		const pinnedPaint =
 		{
 			pressed: pin.getAttribute("aria-pressed"),
@@ -1021,14 +1021,14 @@ describe("UserMessageActions", () =>
 
 		function hoverTooltip(label: string): string[]
 		{
-			fireEvent.pointerEnter(button(container, label).parentElement!);
+			fireEvent.pointerEnter(button(container, label));
 			act(() =>
 			{
 				vi.advanceTimersByTime(300);
 			});
-			const tooltip = container.querySelector('[role="tooltip"]')!;
+			const tooltip = document.querySelector('[role="tooltip"]')!;
 			const lines = Array.from(tooltip.children).map((line) => line.textContent);
-			fireEvent.pointerLeave(button(container, label).parentElement!);
+			fireEvent.pointerLeave(button(container, label));
 			return lines;
 		}
 
@@ -1235,14 +1235,14 @@ describe("Rewind while Claude is working", () =>
 			),
 		);
 		const wrapper = button(container, "Rewind to here").closest<HTMLElement>("[data-cds-disabled-reason-wrapper]")!;
-		fireEvent.pointerEnter(wrapper.parentElement!);
-		fireEvent.pointerEnter(button(container, "Rewind to here").parentElement!);
+		fireEvent.pointerEnter(wrapper);
+		fireEvent.pointerEnter(button(container, "Rewind to here"));
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);
 		});
 
-		expect(Array.from(container.querySelectorAll('[role="tooltip"]')).map((tip) => tip.textContent)).toStrictEqual([
+		expect(Array.from(document.querySelectorAll('[role="tooltip"]')).map((tip) => tip.textContent)).toStrictEqual([
 			REASON,
 		]);
 	});
@@ -1410,12 +1410,12 @@ describe("Fork from here's disabled reason", () =>
 			),
 		);
 		const wrapper = button(container, "Fork from here").closest<HTMLElement>("[data-cds-disabled-reason-wrapper]")!;
-		fireEvent.pointerEnter(wrapper.parentElement!);
+		fireEvent.pointerEnter(wrapper);
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);
 		});
-		const tooltips = Array.from(container.querySelectorAll('[role="tooltip"]')).map((tip) => tip.textContent);
+		const tooltips = Array.from(document.querySelectorAll('[role="tooltip"]')).map((tip) => tip.textContent);
 
 		expect(
 			{
@@ -1442,7 +1442,7 @@ describe("message action toolbar sizing and reveal", () =>
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		);
 		const copy = button(container, "Copy");
-		fireEvent.pointerEnter(copy.parentElement!);
+		fireEvent.pointerEnter(copy);
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);
@@ -1451,7 +1451,7 @@ describe("message action toolbar sizing and reveal", () =>
 		expect(
 			{
 				title: copy.getAttribute("title"),
-				tooltip: copy.parentElement!.querySelector('[role="tooltip"]')?.textContent ?? null,
+				tooltip: document.querySelector('[role="tooltip"]')?.textContent ?? null,
 			},
 		).toStrictEqual(
 			{
@@ -2044,7 +2044,7 @@ describe("message actions states (upstream 2026-11-01)", () =>
 			// The bar's flex items in DOM order, each named by the control it holds.
 			children: Array.from(bar(container).children).map((child) =>
 			{
-				if (child.querySelector("time") !== null) return "time";
+				if (child.matches("time")) return "time";
 				if (child.getAttribute("role") === "status") return "status";
 				const control = child.matches("button") ? child : child.querySelector("button");
 				return control?.getAttribute("aria-label") ?? child.getAttribute("data-testid") ?? child.tagName;

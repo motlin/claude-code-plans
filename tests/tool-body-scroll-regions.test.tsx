@@ -565,7 +565,7 @@ describe("CopyButton", () =>
 			},
 		);
 
-		fireEvent.pointerEnter(button.parentElement as Element);
+		fireEvent.pointerEnter(button);
 		act(() =>
 		{
 			vi.advanceTimersByTime(300);

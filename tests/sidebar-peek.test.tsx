@@ -315,7 +315,7 @@ describe("collapsed sidebar peek", () =>
 	it("reveals the expanded Hide toggle at upstream's hover-reveal rules", async () =>
 	{
 		const toggle = await renderExpandedSidebar();
-		const reveal = toggle.parentElement?.parentElement;
+		const reveal = toggle.parentElement;
 		const classes = [...(reveal?.classList ?? [])];
 
 		expect(
