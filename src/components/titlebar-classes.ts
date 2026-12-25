@@ -29,6 +29,13 @@ export function sessionStickyHeaderClass(panels: boolean): string
 /** The environment icon's slot before the session title, 6px clear of the title's text. */
 export const ORIGIN_SLOT_CLASS = "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5";
 
+/**
+ * The start pad that lines text under the titlebar up with the title: the environment icon's slot (ORIGIN_SLOT_CLASS),
+ * plus, from sm, the px-2 of the wide title row the titlebar is lifted into.
+ */
+export const TITLE_TEXT_START_CLASS =
+	"ps-[calc(var(--cds-h-control)+0.375rem)] sm:ps-[calc(var(--cds-h-control)+0.875rem)]";
+
 /** Upstream's `span[data-slot=title-preview]`: the title's text classes without the button chrome. */
 export const TITLE_PREVIEW_CLASS = "truncate text-body font-control-regular text-primary select-none";
 

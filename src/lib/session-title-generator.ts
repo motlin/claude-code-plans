@@ -334,22 +334,35 @@ export function generatedTitleSources(
 	};
 }
 
-/**
- * The title every view names an indexed session by: for a bridged session whose custom title is only its pane name,
- * the title generated from its conversation, else the indexed `title` (which never holds the generated title).
- */
-export function displayedSessionTitle(session: {
+interface TitledSession
+{
 	id: string;
-	title: string;
 	customTitle?: string | null | undefined;
 	bridged: boolean;
-}): string
+}
+
+/** The title generated from the session's conversation when it is the one shown: bridged and named only by its pane name. */
+export function shownGeneratedTitle(session: TitledSession): string | null
 {
-	if (!session.bridged || session.customTitle == null) return session.title;
+	if (!session.bridged || session.customTitle == null) return null;
 	const sources = generatedTitleSources(session.id, session.customTitle);
 	return sources.generatedTitle !== undefined && isPaneNameTitle(session.customTitle, sources)
 		? sources.generatedTitle
-		: session.title;
+		: null;
+}
+
+/**
+ * The title every view names an indexed session by: its shown generated title, else the indexed `title` (which never
+ * holds the generated title).
+ */
+export function displayedSessionTitle(
+	session: TitledSession &
+	{
+		title: string;
+	},
+): string
+{
+	return shownGeneratedTitle(session) ?? session.title;
 }
 
 /**

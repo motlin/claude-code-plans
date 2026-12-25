@@ -33,7 +33,8 @@ export const Route = createFileRoute("/api/sessions/$id")(
 						const {sessions, metadata} = await import("../../lib/db/schema");
 						const {canonicalSessionRouteId, sessionBridgeMetadataKey, sessionRemoteControlColumn} =
 							await import("../../lib/db/bridge-session-index");
-						const {displayedSessionTitle} = await import("../../lib/session-title-generator");
+						const {displayedSessionTitle, shownGeneratedTitle} =
+							await import("../../lib/session-title-generator");
 						const {sessionDisplayTitle} = await import("../../lib/session-stand-in-title");
 						const {indexFile, isCurrentlyIndexing} = await import("../../lib/db/indexer");
 						const {eq, sql} = await import("drizzle-orm");
@@ -199,19 +200,15 @@ export const Route = createFileRoute("/api/sessions/$id")(
 
 						const summary = getSummary(summaries, id);
 
+						const titledSession =
+						{
+							id,
+							...sessionRow,
+							bridged: sessionRow.remoteControl === 1,
+						};
 						const detail: NonNullable<ReturnType<typeof SessionDetailResponse.parse>> =
 						{
-							...sessionDisplayTitle(
-								displayedSessionTitle(
-									{
-										id,
-										...sessionRow,
-										bridged: sessionRow.remoteControl === 1,
-									},
-								),
-								id,
-								sessionMeta?.cwd,
-							),
+							...sessionDisplayTitle(displayedSessionTitle(titledSession), id, sessionMeta?.cwd),
 							projectName: sessionMeta?.projectName ?? sessionRow.projectId,
 							projectId: sessionRow.projectId,
 							homeRoot,
@@ -228,7 +225,11 @@ export const Route = createFileRoute("/api/sessions/$id")(
 							viewedState: getSessionViewedState(index, id, getCurrentSessionMessageIndex(index, id)),
 						};
 
-						const aiTitle = secondaryAiTitle(detail.title, sessionRow.aiTitle);
+						// Beside a generated title the CLI's AI title is only an older name.
+						const aiTitle =
+							shownGeneratedTitle(titledSession) === null
+								? secondaryAiTitle(detail.title, sessionRow.aiTitle)
+								: null;
 						if (aiTitle !== null) detail.aiTitle = aiTitle;
 						if (sessionRow.canonicalRouteId !== null) detail.canonicalRouteId = sessionRow.canonicalRouteId;
 						if (sessionRow.canonicalRoutePending === 1) detail.canonicalRoutePending = true;

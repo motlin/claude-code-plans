@@ -7,6 +7,7 @@ import {SessionAiTitleLine} from "../src/components/session-ai-title-line";
 import {STORAGE_KEYS} from "../src/components/settings-context";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionsSettings} from "../src/components/settings/settings-sections";
+import {TITLE_TEXT_START_CLASS} from "../src/components/titlebar-classes";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {installLocalStorage} from "./fake-storage";
 
@@ -49,17 +50,23 @@ describe("session header AI title line", () =>
 	{
 		text: string | null | undefined;
 		muted: boolean;
+		surface: boolean;
+		pullsUp: boolean;
+		startsWithTitle: boolean;
 	} | null
 	{
 		const line = document.querySelector("[data-session-ai-title]");
 		if (line === null) return null;
 		return {
 			text: line.textContent,
-			muted: line.className.includes("text-ink-muted"),
+			muted: line.classList.contains("text-ink-muted"),
+			surface: line.classList.contains("bg-surface-2"),
+			pullsUp: /(^|\s)-m[ty]-/.test(line.className),
+			startsWithTitle: TITLE_TEXT_START_CLASS.split(" ").every((name) => line.classList.contains(name)),
 		};
 	}
 
-	it("shows a differing AI title as a muted line under the renamed title", async () =>
+	it("shows a differing AI title as a muted line below the titlebar, in line with the renamed title", async () =>
 	{
 		render(
 			<SettingsProvider>
@@ -71,6 +78,9 @@ describe("session header AI title line", () =>
 			{
 				text: AI_TITLE,
 				muted: true,
+				surface: true,
+				pullsUp: false,
+				startsWithTitle: true,
 			},
 		);
 	});

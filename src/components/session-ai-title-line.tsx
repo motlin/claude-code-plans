@@ -1,6 +1,7 @@
 import {useSecondaryAiTitle} from "../hooks/use-secondary-ai-title";
+import {TITLE_TEXT_START_CLASS} from "./titlebar-classes";
 
-/** A muted line under the session titlebar naming the CLI's AI title when a /rename title replaced it. */
+/** A muted line below the session titlebar's divider, in line with the title, naming the CLI's AI title when a /rename title replaced it. */
 export function SessionAiTitleLine({title, aiTitle}: {title: string; aiTitle: string | null | undefined})
 {
 	const secondary = useSecondaryAiTitle(title, aiTitle);
@@ -9,7 +10,7 @@ export function SessionAiTitleLine({title, aiTitle}: {title: string; aiTitle: st
 		<p
 			data-session-ai-title
 			title="AI-generated title"
-			className="-mt-1 truncate pb-1 pl-8 text-[12px] leading-4 text-ink-muted"
+			className={`truncate bg-surface-2 py-1 text-[12px] leading-4 text-ink-muted ${TITLE_TEXT_START_CLASS}`}
 		>
 			{secondary}
 		</p>

@@ -17,7 +17,7 @@ import {getRegistrySessionState, type RegistrySessionState} from "./session-regi
 import {sessionAwaitingPermission} from "./session-permission-wait";
 import {resolveMainState, resolveSessionBucket} from "./session-state";
 import {requestTurnVerdict, turnVerdictNeedsInput} from "./turn-verdict";
-import {displayedSessionTitle, requestSessionTitle} from "./session-title-generator";
+import {displayedSessionTitle, requestSessionTitle, shownGeneratedTitle} from "./session-title-generator";
 import {sessionDisplayTitle} from "./session-stand-in-title";
 import {ownRepositoryPr, readOriginRepoName} from "./session-own-pr";
 import type {SessionEntry} from "./sessions";
@@ -139,7 +139,14 @@ export function toSessionSummaryPayload(
 		},
 	);
 	const title = bridgedSessionTitle(entry, now);
-	const aiTitle = secondaryAiTitle(title, entry.aiTitle);
+	const generatedTitle = shownGeneratedTitle(
+		{
+			...entry,
+			bridged: entry.remoteControl === true,
+		},
+	);
+	// Beside a generated title the CLI's AI title is only an older name.
+	const aiTitle = generatedTitle === null ? secondaryAiTitle(title, entry.aiTitle) : null;
 	const remoteControl = registryRemoteControl(registrySession);
 	return {
 		id: entry.id,

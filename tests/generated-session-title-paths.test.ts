@@ -14,6 +14,7 @@ import {Route as sessionTitlesRoute} from "../src/routes/api/sessions.titles";
  * A Remote Control bridged session named only by its pane name shows the title generated from its conversation on
  * every path that names it (sidebar list, pins lookup, palette titles, project page, session header), not only the
  * session list payload. A session that is not bridged keeps its indexed title even with a stored generated title.
+ * The CLI's older AI title comes along only beside the local session's /rename title, never beside a generated one.
  * The stored titles show without the title worker, which the server starts only after its initial scan.
  */
 
@@ -62,6 +63,7 @@ const projectDir = join(projectsDir, projectId);
 const BRIDGED = "492eb514-e303-4281-a46b-f175ef23acec";
 const LOCAL = "5c7d9e1f-2a3b-4c5d-8e6f-7a8b9c0d1e2f";
 const GENERATED = "Site migration and sign-in reminder";
+const AI_TITLE = "Migrate the example site";
 
 let db: AppDb;
 
@@ -87,6 +89,12 @@ function transcript(sessionId: string, bridged: boolean): string
 			{
 				type: "agent-name",
 				agentName: "do-all",
+			},
+		),
+		record(
+			{
+				type: "ai-title",
+				aiTitle: AI_TITLE,
 			},
 		),
 		...(bridged
@@ -252,6 +260,7 @@ describe("a pane-named bridged session's generated title", () =>
 		{
 			id: string;
 			title: string;
+			aiTitle?: string;
 		}>;
 		const bridgedDetail = (await getJson(
 			sessionDetailRoute,
@@ -262,6 +271,7 @@ describe("a pane-named bridged session's generated title", () =>
 		)) as
 		{
 			title: string;
+			aiTitle?: string;
 		};
 		const localDetail = (await getJson(
 			sessionDetailRoute,
@@ -272,6 +282,7 @@ describe("a pane-named bridged session's generated title", () =>
 		)) as
 		{
 			title: string;
+			aiTitle?: string;
 		};
 
 		expect(
@@ -283,6 +294,15 @@ describe("a pane-named bridged session's generated title", () =>
 				{
 					[BRIDGED]: bridgedDetail.title,
 					[LOCAL]: localDetail.title,
+				},
+				aiTitles:
+				{
+					project: Object.fromEntries(project.map(({id, aiTitle}) => [id, aiTitle])),
+					detail:
+					{
+						[BRIDGED]: bridgedDetail.aiTitle,
+						[LOCAL]: localDetail.aiTitle,
+					},
 				},
 			},
 		).toStrictEqual(
@@ -306,6 +326,19 @@ describe("a pane-named bridged session's generated title", () =>
 				{
 					[BRIDGED]: GENERATED,
 					[LOCAL]: "do-all",
+				},
+				aiTitles:
+				{
+					project:
+					{
+						[BRIDGED]: undefined,
+						[LOCAL]: AI_TITLE,
+					},
+					detail:
+					{
+						[BRIDGED]: undefined,
+						[LOCAL]: AI_TITLE,
+					},
 				},
 			},
 		);
