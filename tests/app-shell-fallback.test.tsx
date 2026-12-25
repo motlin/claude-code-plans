@@ -18,10 +18,14 @@ import {getShellChinLabels, setShellChinLabels} from "../src/lib/shell-chin-stor
 import
 {
 	ADD_BUTTON_CLASS,
+	CHIN_LEADING_SPACER_CLASS,
+	CHIN_PICKERS_CLASS,
 	CHIN_TRIGGER_CLASS,
 	COMPOSER_CARD_CLASS,
 	COMPOSER_CHIN_FRAME_CLASS,
+	COMPOSER_CHIN_LEADING_CLASS,
 	COMPOSER_CHIN_ROW_CLASS,
+	COMPOSER_CHIN_TRAILING_CLASS,
 	COMPOSER_EDITOR_ROW_LG_CLASS,
 	COMPOSER_TALL_EDITOR_CLASS,
 	CHIN_EFFORT_LABEL_CLASS,
@@ -38,6 +42,8 @@ import
 	MODE_CHIP_LABEL_CLASS,
 	PLACE_CHIP_CLASS,
 	PROMPT_TEXT_CLASS,
+	ROW_FACT_RESERVED_CLASS,
+	ROW_FACTS_CLASS,
 	USAGE_RING_CLASS,
 } from "../src/components/composer-tokens";
 import {appearanceCssVars} from "../src/lib/appearance";
@@ -733,7 +739,7 @@ describe("AppShellFallback", () =>
 		);
 	});
 
-	it("paints the live composer's tokens so hydration does not jump: the card, a 28px line beside the 28px Add, the 13/20 chin, its 24px model trigger with the effort in a muted span, the mode chip, and the 14px ring", () =>
+	it("paints the live composer's tokens so hydration does not jump: the card, a 28px line beside the 28px Add, the 13/20 chin with an empty facts group holding its row, its 24px model trigger with the effort in a muted span, the mode chip, and the 14px ring", () =>
 	{
 		const host = document.createElement("div");
 		host.innerHTML = renderToStaticMarkup(
@@ -773,6 +779,11 @@ describe("AppShellFallback", () =>
 				],
 				chin: chin.className,
 				row: chin.querySelector("[data-chin-row]")?.className,
+				rowChildren: Array.from(chin.querySelector("[data-chin-row]")?.children ?? [], (child) => [
+					child.className,
+					child.firstElementChild?.className,
+				]),
+				facts: chin.querySelector("[data-fallback-row-facts]")?.textContent,
 				mode: [mode?.className, mode?.firstElementChild?.className, mode?.textContent],
 				model: model?.className,
 				modelLabel: model?.firstElementChild?.className,
@@ -795,6 +806,12 @@ describe("AppShellFallback", () =>
 				addIcon: ["Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
 				chin: COMPOSER_CHIN_FRAME_CLASS,
 				row: `${COMPOSER_CHIN_ROW_CLASS} justify-between`,
+				rowChildren: [
+					[COMPOSER_CHIN_LEADING_CLASS, CHIN_LEADING_SPACER_CLASS],
+					[ROW_FACTS_CLASS, ROW_FACT_RESERVED_CLASS],
+					[COMPOSER_CHIN_TRAILING_CLASS, CHIN_PICKERS_CLASS],
+				],
+				facts: "",
 				mode: [MODE_CHIP_CLASS, `${MODE_CHIP_LABEL_CLASS} text-primary pe-md`, "Plan"],
 				model: CHIN_TRIGGER_CLASS,
 				modelLabel: CHIN_MODEL_LABEL_CLASS,

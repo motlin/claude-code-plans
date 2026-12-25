@@ -76,6 +76,7 @@ import
 	CHIN_CHIP_PAIR_CLASS,
 	CHIN_CHIP_PAIR_MODEL_CLASS,
 	CHIN_ICON_INK_CLASS,
+	CHIN_LEADING_SPACER_CLASS,
 	CHIN_PICKERS_CLASS,
 	ENVIRONMENT_CHIP_CLASS,
 	ENVIRONMENT_PICKERS_CLASS,
@@ -791,8 +792,7 @@ export const ComposerChin = memo(function ComposerChin({
 		<>
 			{surface === "chin" ? (
 				<ComposerChinFrame
-					/* Upstream's leading slot, a 24px spacer while the mode menu shows; it leaves under a floated box. */
-					leading={<span aria-hidden="true" className="block h-6 in-data-box-over:hidden" />}
+					leading={<span aria-hidden="true" className={CHIN_LEADING_SPACER_CLASS} />}
 					trailing={
 						<div className={CHIN_PICKERS_CLASS}>
 							{/* The same boxes with and without a chip, so the model menu keeps its state. */}

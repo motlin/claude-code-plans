@@ -22,6 +22,7 @@ import
 	BAR_MODEL_LABEL_CLASS,
 	BAR_MODEL_NAME_CLASS,
 	CHIN_EFFORT_LABEL_CLASS,
+	CHIN_LEADING_SPACER_CLASS,
 	CHIN_MODEL_LABEL_CLASS,
 	CHIN_MODEL_NAME_CLASS,
 	CHIN_PICKERS_CLASS,
@@ -40,6 +41,8 @@ import
 	MODE_CHIP_LABEL_CLASS,
 	PLACE_CHIP_CLASS,
 	PROMPT_TEXT_CLASS,
+	ROW_FACT_RESERVED_CLASS,
+	ROW_FACTS_CLASS,
 	USAGE_RING_CLASS,
 	USAGE_RING_WRAPPER_CLASS,
 } from "./composer-tokens";
@@ -128,9 +131,14 @@ function FallbackComposer({
 			) : (
 				<ComposerChinFrame
 					data-fallback-chin={painted}
-					leading={<span aria-hidden="true" />}
+					leading={<span aria-hidden="true" className={CHIN_LEADING_SPACER_CLASS} />}
 					trailing={<FallbackChinControls chin={chin} surface="chin" />}
-				/>
+				>
+					{/* The session's folder, place and branch aren't known yet, so their group stays empty. */}
+					<div data-fallback-row-facts="" className={ROW_FACTS_CLASS}>
+						<span className={ROW_FACT_RESERVED_CLASS} />
+					</div>
+				</ComposerChinFrame>
 			)}
 		</div>
 	);

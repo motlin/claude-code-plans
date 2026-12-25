@@ -64,6 +64,9 @@ export const COMPOSER_CHIN_ROW_CLASS =
 /** The chin's leading slot wrapper. */
 export const COMPOSER_CHIN_LEADING_CLASS = "flex items-center self-start";
 
+/** Upstream's 24px spacer in the leading slot, which leaves under a floated box. */
+export const CHIN_LEADING_SPACER_CLASS = "block h-6 in-data-box-over:hidden";
+
 /** The chin's trailing slot wrapper (upstream `my`): it scales the body type to 13px/20px through the variables. */
 export const COMPOSER_CHIN_TRAILING_CLASS =
 	"ms-auto flex min-w-0 items-center gap-1 ps-2 [--upstream-text-body:calc(0.8125rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))]";
@@ -216,6 +219,9 @@ export const ROW_FACT_BUTTON_WORDS_CLASS = "ms-1.5 flex min-w-0 max-w-48 items-c
 export const ROW_FACT_PLAIN_CLASS =
 	"inline-flex h-[var(--cmp-chin-control-h,1.5rem)] shrink cursor-default items-center gap-2.5 px-[var(--cmp-chin-control-px,0.375rem)] text-body font-control-regular text-secondary";
 export const ROW_FACT_PLAIN_WORDS_CLASS = "relative flex max-w-48 overflow-hidden";
+
+/** The fallback shell's stand-in for the facts it can't know yet: a fact's height, without width. */
+export const ROW_FACT_RESERVED_CLASS = "block h-[var(--cmp-chin-control-h,1.5rem)]";
 
 /** The folder's and branch's words: at most 8rem in a chin below 32rem, icon only below 24rem (30rem beside a mode chip). */
 export const ROW_FACT_NAMED_WIDTH_CLASS =
