@@ -49,3 +49,39 @@ export function elementOffscreen(card: HTMLElement): boolean
 	if (typeof card.checkVisibility === "function" && !card.checkVisibility()) return true;
 	return !onScreen(card);
 }
+
+/** How far outside the viewport a decision row may sit and still count as fully inside it. */
+const DECISION_ROW_TOLERANCE_PX = 0.5;
+
+/**
+ * After upstream's `EF`: the card's decision row is hidden, not fully inside the viewport, or covered at its centre
+ * (upstream probes its four corners instead).
+ */
+export function decisionRowObscured(row: HTMLElement): boolean
+{
+	if (
+		typeof row.checkVisibility === "function" &&
+		!row.checkVisibility(
+			{
+				visibilityProperty: true,
+			},
+		)
+	)
+	{
+		return true;
+	}
+	const rect = row.getBoundingClientRect();
+	if (
+		rect.top < -DECISION_ROW_TOLERANCE_PX ||
+		rect.left < -DECISION_ROW_TOLERANCE_PX ||
+		rect.bottom > window.innerHeight + DECISION_ROW_TOLERANCE_PX ||
+		rect.right > window.innerWidth + DECISION_ROW_TOLERANCE_PX
+	)
+	{
+		return true;
+	}
+	return (
+		typeof document.elementFromPoint === "function" &&
+		!row.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+	);
+}

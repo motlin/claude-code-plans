@@ -37,6 +37,7 @@ import
 {
 	APPROVAL_ARM_GRACE_MS,
 	approvalHotkeyFocusAllowed,
+	decisionRowObscured,
 	elementOffscreen,
 	isIdleComposer,
 	onScreen,
@@ -499,8 +500,10 @@ export function PermissionCard({
 	};
 
 	const cardRootRef = useRef<HTMLDivElement>(null);
+	const decisionRowRef = useRef<HTMLDivElement>(null);
 	usePermissionHotkeys(
 		cardRootRef,
+		decisionRowRef,
 		{
 			enabled: enabled && !denyFirst && !clickOnly,
 			painted,
@@ -684,6 +687,7 @@ export function PermissionCard({
 			queueDepth={queueDepth}
 			enter={enter}
 			titleRef={titleRef}
+			actionsRef={decisionRowRef}
 			title={
 				<ApprovalCardHeader
 					inFlow={presentation === "card"}
@@ -881,12 +885,14 @@ export function PermissionCard({
  * with no pointerdown since, ⌘⏎ and ⇧⌘⏎ are swallowed, ahead of the arm grace and the draft yield; Esc still denies.
  * ⌘⏎ then yields to a composer draft. A repeat is swallowed with no action. Within the 400ms arm grace, counted from
  * when the card painted or was re-enabled, ⌘⏎ and ⇧⌘⏎ fall through untouched; Esc has no grace.
+ * With focus outside the card, both are swallowed while the decision row is obscured and for 400ms after it comes back.
  * An unpainted card's allow does nothing, and a chord within 400ms of its option turning live is swallowed, the
  * window sliding to the press. ⇧⌘⏎ needs a persistent option and focus in the card or the composer, and is refused
  * on a card focus landed on (upstream's landing keys, installed ahead of this listener).
  */
 function usePermissionHotkeys(
 	cardRootRef: RefObject<HTMLDivElement | null>,
+	decisionRowRef: RefObject<HTMLDivElement | null>,
 	{
 		enabled,
 		painted,
@@ -930,6 +936,31 @@ function usePermissionHotkeys(
 	{
 		if (persistentLive) persistentLiveAtRef.current = performance.now();
 	}, [persistentLive]);
+	// Upstream's `k`: when the decision row last came into view.
+	const rowShownAtRef = useRef(Number.NEGATIVE_INFINITY);
+	useEffect(() =>
+	{
+		const row = decisionRowRef.current;
+		if (!enabled || row === null || typeof IntersectionObserver === "undefined") return undefined;
+		let shown = false;
+		const observer = new IntersectionObserver(
+			() =>
+			{
+				const wasShown = shown;
+				shown = !decisionRowObscured(row);
+				if (shown && !wasShown) rowShownAtRef.current = performance.now();
+			},
+			{
+				// Any edge crossing the viewport counts: a partly clipped row is obscured.
+				threshold: [0, 1],
+			},
+		);
+		observer.observe(row);
+		return () =>
+		{
+			observer.disconnect();
+		};
+	}, [decisionRowRef, enabled]);
 	useEffect(() =>
 	{
 		if (!enabled) return undefined;
@@ -966,6 +997,14 @@ function usePermissionHotkeys(
 				decide(decision);
 				return;
 			}
+			const row = decisionRowRef.current;
+			if (
+				!card.contains(active) &&
+				((row !== null && decisionRowObscured(row)) || now - rowShownAtRef.current < APPROVAL_ARM_GRACE_MS)
+			)
+			{
+				return;
+			}
 			const liveAt = decision === "always" ? persistentLiveAtRef : onceLiveAtRef;
 			if (now - liveAt.current < APPROVAL_ARM_GRACE_MS)
 			{
@@ -986,7 +1025,7 @@ function usePermissionHotkeys(
 		{
 			window.removeEventListener("keydown", onKeyDown, true);
 		};
-	}, [cardRootRef, enabled, painted, persistent, held, onHeldAttempt, decide]);
+	}, [cardRootRef, decisionRowRef, enabled, painted, persistent, held, onHeldAttempt, decide]);
 }
 
 /** Targets that keep their digits (upstream `Fa` step 5): fields, menus, tabs, a question card, bare-digit owners. */

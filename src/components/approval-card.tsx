@@ -131,6 +131,7 @@ export function ApprovalCardShell({
 	footer,
 	titleRef,
 	bodyRef,
+	actionsRef,
 	presentation = "dock",
 	inBodyTitle = false,
 	toolCard = false,
@@ -162,6 +163,8 @@ export function ApprovalCardShell({
 	titleRef?: Ref<HTMLDivElement>;
 	/** The scrolling body, for the plan read gate. */
 	bodyRef?: Ref<HTMLDivElement>;
+	/** The action row, for the permission hotkeys' visibility guard. */
+	actionsRef?: Ref<HTMLDivElement>;
 	/** Upstream's inline "card" in the transcript, or the composer "dock". */
 	presentation?: "card" | "dock";
 	/**
@@ -327,6 +330,7 @@ export function ApprovalCardShell({
 				</ApprovalScrollRegion>
 				{note}
 				<div
+					ref={actionsRef}
 					data-approval-card-actions
 					className={`flex flex-wrap items-start justify-end gap-x-md gap-y-sm ${STACK_ACTIONS}`}
 				>

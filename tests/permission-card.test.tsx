@@ -5746,6 +5746,150 @@ describe("PermissionCard", () =>
 			);
 		});
 
+		it("consumes ⌘⏎ and ⇧⌘⏎ while the decision row is obscured or only just back in view, unless focus is in the card; Esc denies", () =>
+		{
+			const observers: Array<
+			{
+				targets: Element[];
+				notify: () => void;
+			}> = [];
+			vi.stubGlobal(
+				"IntersectionObserver",
+				class
+				{
+					targets: Element[] = [];
+					constructor(callback: IntersectionObserverCallback)
+					{
+						observers.push(
+							{
+								targets: this.targets,
+								notify: () =>
+								{
+									callback([], this as unknown as IntersectionObserver);
+								},
+							},
+						);
+					}
+					observe(target: Element)
+					{
+						this.targets.push(target);
+					}
+					unobserve()
+					{
+					}
+					disconnect()
+					{
+						this.targets.length = 0;
+					}
+				},
+			);
+			const press = (
+				row: "below the fold" | "just back" | "back for the grace",
+				focus: "composer" | "card",
+				init: KeyboardEventInit,
+			) =>
+			{
+				const {container, onDecision, unmount} = renderCard(
+					{
+						persistentAllow: "always",
+					},
+				);
+				const actions = container.querySelector("[data-approval-card-actions]")!;
+				const place = (top: number) =>
+				{
+					vi.spyOn(actions, "getBoundingClientRect").mockReturnValue(new DOMRect(0, top, 200, 40));
+					for (const {targets, notify} of observers) if (targets.includes(actions)) notify();
+				};
+				place(0);
+				arm();
+				place(window.innerHeight);
+				if (row !== "below the fold") place(0);
+				vi.advanceTimersByTime(row === "back for the grace" ? 400 : 399);
+				const target =
+					focus === "composer"
+						? screen.getByRole(
+								"textbox",
+								{
+									name: "Prompt",
+								},
+							)
+						: screen.getByRole(
+								"button",
+								{
+									name: /^Deny/,
+								},
+							);
+				target.focus();
+				const prevented = !fireEvent.keyDown(target, init);
+				const calls = onDecision.mock.calls.map(([decision]) => decision);
+				unmount();
+				return [prevented, ...calls];
+			};
+			const keys = (row: Parameters<typeof press>[0], focus: Parameters<typeof press>[1]) => (
+			{
+				allow: press(
+					row,
+					focus,
+					{
+						key: "Enter",
+						metaKey: true,
+					},
+				),
+				always: press(
+					row,
+					focus,
+					{
+						key: "Enter",
+						metaKey: true,
+						shiftKey: true,
+					},
+				),
+				deny: press(
+					row,
+					focus,
+					{
+						key: "Escape",
+					},
+				),
+			});
+			const consumed =
+			{
+				allow: [true],
+				always: [true],
+				deny: [true, "deny"],
+			};
+			const acts =
+			{
+				allow: [true, "allow"],
+				always: [true, "always"],
+				deny: [true, "deny"],
+			};
+			try
+			{
+				expect(
+					{
+						below: keys("below the fold", "composer"),
+						belowFocusInCard: keys("below the fold", "card"),
+						justBack: keys("just back", "composer"),
+						justBackFocusInCard: keys("just back", "card"),
+						backForTheGrace: keys("back for the grace", "composer"),
+					},
+				).toStrictEqual(
+					{
+						below: consumed,
+						belowFocusInCard: acts,
+						justBack: consumed,
+						justBackFocusInCard: acts,
+						backForTheGrace: acts,
+					},
+				);
+			}
+			finally
+			{
+				vi.unstubAllGlobals();
+			}
+		});
+
 		it("swallows repeated Esc and ⌘⏎", () =>
 		{
 			const {onDecision} = renderCard();
