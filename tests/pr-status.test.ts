@@ -596,7 +596,7 @@ describe("createPrStatusService", () =>
 	function setup(runGh: GhRunner, cacheText: string | null = null)
 	{
 		let now = NOW;
-		const onChange = vi.fn<(projectId: string) => void>();
+		const onChange = vi.fn<(projectIds: ReadonlySet<string>) => void>();
 		const service = createPrStatusService(
 			{
 				runGh,
@@ -667,9 +667,35 @@ describe("createPrStatusService", () =>
 						expect.any(AbortSignal),
 					],
 				],
-				changed: [["-repo"]],
+				changed: [[new Set(["-repo"])]],
 			},
 		);
+	});
+
+	it("reports the projects changed by a queue of refreshes together, at most every ten seconds", async () =>
+	{
+		const {service, onChange, advance} = setup(async () =>
+		{
+			advance(4000);
+			return Promise.resolve('[{"number":6,"state":"MERGED","isDraft":false,"additions":2,"deletions":1}]');
+		});
+
+		for (const name of ["a", "b", "c", "d", "e", "f"])
+		{
+			service.lookup(
+				{
+					...target,
+					projectId: `-repo-${name}`,
+					branch: `feature-${name}`,
+				},
+			);
+		}
+		await service.idle();
+
+		expect(onChange.mock.calls).toStrictEqual([
+			[new Set(["-repo-a", "-repo-b", "-repo-c", "-repo-d"])],
+			[new Set(["-repo-e", "-repo-f"])],
+		]);
 	});
 
 	it("stop kills the running gh and drops the refreshes queued behind it", async () =>
@@ -875,7 +901,7 @@ describe("createPrStatusService", () =>
 			);
 		let cacheText = entry(0);
 		let now = NOW;
-		const onChange = vi.fn<(projectId: string) => void>();
+		const onChange = vi.fn<(projectIds: ReadonlySet<string>) => void>();
 		const service = createPrStatusService(
 			{
 				runGh: async () => Promise.resolve("{}"),
@@ -920,9 +946,9 @@ describe("createPrStatusService", () =>
 					failed: 1,
 					pending: 0,
 				},
-				checksChanged: [["-repo"]],
+				checksChanged: [[new Set(["-repo"])]],
 				deletions: 4,
-				deletionsChanged: [["-repo"]],
+				deletionsChanged: [[new Set(["-repo"])]],
 			},
 		);
 	});

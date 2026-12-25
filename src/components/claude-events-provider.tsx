@@ -9,6 +9,7 @@ import
 	PendingApprovalPayloadSchema,
 	PlanSummaryPayloadSchema,
 	SessionSummaryPayloadSchema,
+	SessionsChangedPayloadSchema,
 	SessionTranscriptTailsPayloadSchema,
 } from "../lib/domain-event-payload-schemas";
 import {asRecord} from "../lib/narrow";
@@ -47,6 +48,7 @@ import
 	applySessionTranscriptRewritten,
 	applySessionTranscriptTail,
 	applySessionUpdated,
+	applySessionsChanged,
 	applyTaskChanged,
 	claudeEventsReducer,
 	invalidateActiveSessions,
@@ -70,6 +72,7 @@ const DOMAIN_EVENT_TYPES = [
 	DOMAIN_EVENTS.SESSION_ADDED,
 	DOMAIN_EVENTS.SESSION_REMOVED,
 	DOMAIN_EVENTS.SESSION_UPDATED,
+	DOMAIN_EVENTS.SESSIONS_CHANGED,
 	DOMAIN_EVENTS.SESSION_STARTED,
 	DOMAIN_EVENTS.SESSION_ENDED,
 	DOMAIN_EVENTS.SESSION_LINES_APPENDED,
@@ -281,6 +284,17 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 			for (const listener of sessionStateListenersRef.current) listener(observation);
 		}
 
+		function noteSummaries(sessions: readonly SessionSummaryPayload[]): void
+		{
+			// Before publishing, so display-state listeners see the server's unseen flag.
+			syncUnseenFromSummaries(sessions);
+			for (const session of sessions)
+			{
+				noteAnsweredSummary(session.id, session.state);
+				if (isLiveSessionState(session.state)) publishSessionState(session.id, session.state, session);
+			}
+		}
+
 		function handleLifecycleEvent(e: Event)
 		{
 			dispatch(
@@ -318,13 +332,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 					const session = SessionSummaryPayloadSchema.safeParse(data["session"]).data;
 					if (session)
 					{
-						// Before publishing, so display-state listeners see the server's unseen flag.
-						syncUnseenFromSummaries([session]);
-						noteAnsweredSummary(session.id, session.state);
-						if (isLiveSessionState(session.state))
-						{
-							publishSessionState(session.id, session.state, session);
-						}
+						noteSummaries([session]);
 						applySessionAdded(queryClient, session);
 					}
 					break;
@@ -348,13 +356,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 					const session = SessionSummaryPayloadSchema.safeParse(data["session"]).data;
 					if (session)
 					{
-						// Before publishing, so display-state listeners see the server's unseen flag.
-						syncUnseenFromSummaries([session]);
-						noteAnsweredSummary(session.id, session.state);
-						if (isLiveSessionState(session.state))
-						{
-							publishSessionState(session.id, session.state, session);
-						}
+						noteSummaries([session]);
 						applySessionUpdated(queryClient, session);
 					}
 					// Also mirror into the activeSessions reducer so the "active" dot
@@ -367,6 +369,32 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 							timestamp: Date.now(),
 						},
 					);
+					break;
+				}
+				case DOMAIN_EVENTS.SESSIONS_CHANGED:
+				{
+					const changes = SessionsChangedPayloadSchema.safeParse(data).data;
+					if (changes === undefined) break;
+					noteSummaries([...changes.added, ...changes.updated]);
+					applySessionsChanged(queryClient, changes);
+					for (const {sessionId} of changes.removed)
+					{
+						for (const listener of sessionRemovalListenersRef.current) listener(sessionId);
+					}
+					for (const session of changes.updated)
+					{
+						dispatch(
+							{
+								type: "SSE_EVENT",
+								eventType: DOMAIN_EVENTS.SESSION_UPDATED,
+								data:
+								{
+									session,
+								},
+								timestamp: Date.now(),
+							},
+						);
+					}
 					break;
 				}
 				case DOMAIN_EVENTS.SESSION_LINES_APPENDED:

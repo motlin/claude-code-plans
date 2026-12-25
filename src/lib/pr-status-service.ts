@@ -49,6 +49,8 @@ const DAY = 24 * HOUR;
 const OPEN_TTL_MS = 5 * MINUTE;
 const FINAL_TTL_MS = 6 * HOUR;
 const MAX_BACKOFF_MS = HOUR;
+/** How long changed answers wait for the rest of the queue: a restarted server asks `gh` about every recent branch. */
+const CHANGE_BATCH_MS = 10 * 1000;
 
 interface GhEntry<T = PrStatus | null>
 {
@@ -76,7 +78,7 @@ function sameDetails(a: PrDetails | null, b: PrDetails)
  * statusline's gh-pr-status-cache.json, then `gh` (serialized, cached with a TTL, exponential
  * backoff on failure). An open or draft PR with a GitHub url also gets its head branch, failing
  * check names and unresolved review threads from `gh api graphql`, on the same schedule. Lookups answer from memory and queue refreshes in the background;
- * `onChange` fires with the project id of every session whose answer changed.
+ * `onChange` fires with the project ids of the sessions whose answers changed, once per batch of refreshes.
  */
 export function createPrStatusService({
 	runGh,
@@ -89,7 +91,7 @@ export function createPrStatusService({
 	runGh: GhRunner;
 	readCacheFile: () => Promise<string | null>;
 	now?: () => number;
-	onChange: (projectId: string) => void;
+	onChange: (projectIds: ReadonlySet<string>) => void;
 	cacheFileTtlMs?: number;
 	lookupWindowMs?: number;
 }): PrStatusService
@@ -101,6 +103,9 @@ export function createPrStatusService({
 	const ghEntries = new Map<string, GhEntry>();
 	const detailEntries = new Map<string, GhEntry<PrDetails | null>>();
 	let queue: Promise<void> = Promise.resolve();
+	let queuedRefreshes = 0;
+	let changedProjects = new Set<string>();
+	let batchStartedAt = 0;
 	let ghMissing = false;
 	const stopping = new AbortController();
 	const {signal} = stopping;
@@ -123,7 +128,7 @@ export function createPrStatusService({
 					for (const projectId of projectsByUrl.get(url) ?? []) changed.add(projectId);
 				}
 				cacheFile = next;
-				for (const projectId of changed) onChange(projectId);
+				if (changed.size > 0) onChange(changed);
 			})
 			.catch(() => undefined)
 			.finally(() =>
@@ -132,6 +137,26 @@ export function createPrStatusService({
 				cacheFileLoad = null;
 			});
 		return cacheFileLoad;
+	}
+
+	function enqueue(run: () => Promise<void>): void
+	{
+		queuedRefreshes += 1;
+		queue = queue.then(run).then(() =>
+		{
+			queuedRefreshes -= 1;
+			if (changedProjects.size === 0) return;
+			if (queuedRefreshes > 0 && now() - batchStartedAt < CHANGE_BATCH_MS) return;
+			const changed = changedProjects;
+			changedProjects = new Set();
+			onChange(changed);
+		});
+	}
+
+	function noteChanged(projectIds: ReadonlySet<string>): void
+	{
+		if (changedProjects.size === 0) batchStartedAt = now();
+		for (const projectId of projectIds) changedProjects.add(projectId);
 	}
 
 	async function refresh(
@@ -159,7 +184,7 @@ export function createPrStatusService({
 			if (!samePrStatus(entry.value, value))
 			{
 				entry.value = value;
-				for (const projectId of entry.projects) onChange(projectId);
+				noteChanged(entry.projects);
 			}
 		}
 		catch (error)
@@ -190,7 +215,7 @@ export function createPrStatusService({
 			if (!sameDetails(entry.value, value))
 			{
 				entry.value = value;
-				for (const projectId of entry.projects) onChange(projectId);
+				noteChanged(entry.projects);
 			}
 		}
 		catch (error)
@@ -233,7 +258,7 @@ export function createPrStatusService({
 		{
 			entry.pending = true;
 			const queued = entry;
-			queue = queue.then(async () => refreshDetails(queued, request.args));
+			enqueue(async () => refreshDetails(queued, request.args));
 		}
 		return entry.value === null
 			? status
@@ -284,7 +309,7 @@ export function createPrStatusService({
 			{
 				entry.pending = true;
 				const queued = entry;
-				queue = queue.then(async () => refresh(queued, target, request.args, request.cwd, request.kind));
+				enqueue(async () => refresh(queued, target, request.args, request.cwd, request.kind));
 			}
 		}
 		return withDetails(
@@ -373,7 +398,7 @@ async function readGhPrStatusCacheFile(): Promise<string | null>
 let service: PrStatusService | null = null;
 
 /** Start answering PR lookups at server startup; tests never call this, so they never run `gh`. */
-export function initPrStatusService(onChange: (projectId: string) => void): void
+export function initPrStatusService(onChange: (projectIds: ReadonlySet<string>) => void): void
 {
 	service = createPrStatusService(
 		{

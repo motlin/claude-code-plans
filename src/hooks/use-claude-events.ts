@@ -14,6 +14,7 @@ import type
 	SessionLinesAppendedPayload,
 	SessionHookContextPayload,
 	SessionSummaryPayload,
+	SessionsChangedPayload,
 	SessionToolPendingPayload,
 	SessionToolFailedPayload,
 	SubagentStartedPayload,
@@ -913,60 +914,59 @@ function invalidateSessionLists(queryClient: QueryClient): void
 	);
 }
 
-export function applySessionAdded(queryClient: QueryClient, session: SessionSummaryPayload): void
+/** Refresh what a batch of session changes affects, invalidating the session lists once for all of them. */
+export function applySessionsChanged(queryClient: QueryClient, {added, updated, removed}: SessionsChangedPayload): void
 {
 	void invalidateSessionIdentities(queryClient);
 	invalidateSessionLists(queryClient);
-	// Project session counts changed.
-	void queryClient.invalidateQueries(
-		{
-			queryKey: ["projects"],
-		},
-	);
-	void queryClient.invalidateQueries(
-		{
-			queryKey: ["project", session.project],
-		},
-	);
-	// Plan links are derived from session JSONL content — a new session may
-	// reference a plan, so invalidate all plan link queries.
-	void queryClient.invalidateQueries(
-		{
-			predicate: (query) => query.queryKey[0] === "plans" && query.queryKey[2] === "links",
-		},
-	);
+	if (added.length > 0 || removed.length > 0)
+	{
+		// Project session counts changed.
+		void queryClient.invalidateQueries(
+			{
+				queryKey: ["projects"],
+			},
+		);
+	}
+	for (const projectId of new Set([
+		...added.map((session) => session.project),
+		...removed.map(({projectDir}) => projectDir),
+	]))
+	{
+		void queryClient.invalidateQueries(
+			{
+				queryKey: ["project", projectId],
+			},
+		);
+	}
+	if (added.length > 0)
+	{
+		// Plan links are derived from session JSONL content — a new session may
+		// reference a plan, so invalidate all plan link queries.
+		void queryClient.invalidateQueries(
+			{
+				predicate: (query) => query.queryKey[0] === "plans" && query.queryKey[2] === "links",
+			},
+		);
+	}
+	for (const {sessionId} of removed)
+	{
+		// Invalidate (don't remove) the session sub-caches so that any mounted
+		// useSuspenseQuery keeps showing cached data while refetching in the
+		// background. Removing queries would cause useSuspenseQuery to re-suspend,
+		// which triggers the route loader. If the session is transiently missing
+		// (e.g. during a DB rebuild) this can create a suspend/refetch loop.
+		void queryClient.invalidateQueries(
+			{
+				queryKey: sessionQueryKeys.detail(sessionId),
+			},
+		);
+	}
+	for (const session of updated) invalidateSessionDetail(queryClient, session);
 }
 
-export function applySessionRemoved(queryClient: QueryClient, sessionId: string, projectDir: string): void
+function invalidateSessionDetail(queryClient: QueryClient, session: SessionSummaryPayload): void
 {
-	void invalidateSessionIdentities(queryClient);
-	invalidateSessionLists(queryClient);
-	// Invalidate (don't remove) the session sub-caches so that any mounted
-	// useSuspenseQuery keeps showing cached data while refetching in the
-	// background. Removing queries would cause useSuspenseQuery to re-suspend,
-	// which triggers the route loader. If the session is transiently missing
-	// (e.g. during a DB rebuild) this can create a suspend/refetch loop.
-	void queryClient.invalidateQueries(
-		{
-			queryKey: sessionQueryKeys.detail(sessionId),
-		},
-	);
-	void queryClient.invalidateQueries(
-		{
-			queryKey: ["projects"],
-		},
-	);
-	void queryClient.invalidateQueries(
-		{
-			queryKey: ["project", projectDir],
-		},
-	);
-}
-
-export function applySessionUpdated(queryClient: QueryClient, session: SessionSummaryPayload): void
-{
-	void invalidateSessionIdentities(queryClient);
-	invalidateSessionLists(queryClient);
 	// Invalidate session detail metadata like messageCount, gitBranch, and summary.
 	// The transcript is NOT invalidated here because SESSION_LINES_APPENDED handles
 	// incremental transcript updates. Invalidating the transcript would cause a
@@ -991,6 +991,47 @@ export function applySessionUpdated(queryClient: QueryClient, session: SessionSu
 			},
 		);
 	}
+}
+
+export function applySessionAdded(queryClient: QueryClient, session: SessionSummaryPayload): void
+{
+	applySessionsChanged(
+		queryClient,
+		{
+			added: [session],
+			updated: [],
+			removed: [],
+		},
+	);
+}
+
+export function applySessionRemoved(queryClient: QueryClient, sessionId: string, projectDir: string): void
+{
+	applySessionsChanged(
+		queryClient,
+		{
+			added: [],
+			updated: [],
+			removed: [
+				{
+					sessionId,
+					projectDir,
+				},
+			],
+		},
+	);
+}
+
+export function applySessionUpdated(queryClient: QueryClient, session: SessionSummaryPayload): void
+{
+	applySessionsChanged(
+		queryClient,
+		{
+			added: [],
+			updated: [session],
+			removed: [],
+		},
+	);
 }
 
 export function applyPlanChanged(queryClient: QueryClient, plan: PlanSummaryPayload): void

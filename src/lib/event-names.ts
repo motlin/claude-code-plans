@@ -46,6 +46,8 @@ export const DOMAIN_EVENTS =
 	SESSION_ADDED: "session:added",
 	SESSION_REMOVED: "session:removed",
 	SESSION_UPDATED: "session:updated",
+	/** Several session rows changed together, sent once so a client refetches its lists once: `SessionsChangedPayload`. */
+	SESSIONS_CHANGED: "sessions:changed",
 	SESSION_STARTED: "session:started",
 	SESSION_ENDED: "session:ended",
 	SESSION_LINES_APPENDED: "session:lines-appended",

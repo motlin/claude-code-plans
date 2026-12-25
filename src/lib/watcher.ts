@@ -27,6 +27,7 @@ import
 	listSessionsForProjectFromDb,
 	getArchivedSessionIds,
 	getSessionProjectId,
+	getSessionProjectIds,
 	getTaskFilesForProject,
 	resolveTaskDirProjectId,
 } from "./db/queries";
@@ -42,6 +43,7 @@ import
 	SSE_EVENTS,
 	diffEntityMaps,
 	type SessionSummaryPayload,
+	type SessionsChangedPayload,
 	type TaskSummaryPayload,
 } from "./hook-events";
 
@@ -379,14 +381,9 @@ function tasksEqual(a: TaskSummaryPayload, b: TaskSummaryPayload): boolean
 	);
 }
 
-/**
- * Diff the current DB sessions for a project against the last-known snapshot
- * and broadcast domain-level session:added / session:removed / session:updated
- * events for each delta.
- */
-function diffAndBroadcastSessions(index: IndexDb, projectId: string, broadcast: BroadcastFn): void
+/** A project's current rows. Archived sessions stay in, so archiving never reads as a removal. */
+function readSessionSnapshot(index: IndexDb, projectId: string): Map<string, SessionSummaryPayload>
 {
-	// Archived sessions stay in the snapshot so archiving never reads as a removal.
 	const rows = listSessionsForProjectFromDb(
 		index,
 		projectId,
@@ -397,10 +394,10 @@ function diffAndBroadcastSessions(index: IndexDb, projectId: string, broadcast: 
 	const unseenIds = getUnseenSessionIds(index);
 	const archivedIds = getArchivedSessionIds(index);
 	const terminalHosts = getSessionTerminalHosts();
-	const next = new Map<string, SessionSummaryPayload>();
+	const snapshot = new Map<string, SessionSummaryPayload>();
 	for (const row of rows)
 	{
-		next.set(
+		snapshot.set(
 			row.id,
 			toSessionSummaryPayload(
 				row,
@@ -412,14 +409,61 @@ function diffAndBroadcastSessions(index: IndexDb, projectId: string, broadcast: 
 			),
 		);
 	}
+	return snapshot;
+}
 
+/**
+ * Diff a project's current rows against its last-known snapshot, adding to `changes` every delta that no
+ * broadcast has just announced.
+ */
+function collectSessionChanges(index: IndexDb, projectId: string, changes: SessionsChangedPayload): void
+{
+	const next = readSessionSnapshot(index, projectId);
 	const previous = lastSessionsByProject.get(projectId) ?? new Map<string, SessionSummaryPayload>();
 	const {added, removed, updated} = diffEntityMaps(previous, next, sessionSummariesEqual);
 
 	for (const session of added)
 	{
 		const key = `${DOMAIN_EVENTS.SESSION_ADDED}:${session.id}:${session.mtime}`;
+		if (!recentlyBroadcast(key, DEDUPE_TTL_MS)) changes.added.push(session);
+	}
+	for (const session of updated)
+	{
+		if (!recentlyBroadcast(sessionUpdatedDedupeKey(session), DEDUPE_TTL_MS)) changes.updated.push(session);
+	}
+	for (const sessionId of removed)
+	{
+		const key = `${DOMAIN_EVENTS.SESSION_REMOVED}:${sessionId}:${projectId}`;
 		if (recentlyBroadcast(key, DEDUPE_TTL_MS)) continue;
+		changes.removed.push(
+			{
+				sessionId,
+				projectDir: projectId,
+			},
+		);
+	}
+
+	lastSessionsByProject.set(projectId, next);
+}
+
+/** Send one event however many rows changed: each event makes every open page refetch its session lists. */
+function broadcastSessionChanges(changes: SessionsChangedPayload, broadcast: BroadcastFn): void
+{
+	const {added, updated, removed} = changes;
+	if (added.length + updated.length + removed.length > 1)
+	{
+		broadcast(
+			DOMAIN_EVENTS.SESSIONS_CHANGED,
+			{
+				added,
+				updated,
+				removed,
+			},
+		);
+		return;
+	}
+	for (const session of added)
+	{
 		broadcast(
 			DOMAIN_EVENTS.SESSION_ADDED,
 			{
@@ -427,22 +471,8 @@ function diffAndBroadcastSessions(index: IndexDb, projectId: string, broadcast: 
 			},
 		);
 	}
-	for (const sessionId of removed)
-	{
-		const key = `${DOMAIN_EVENTS.SESSION_REMOVED}:${sessionId}:${projectId}`;
-		if (recentlyBroadcast(key, DEDUPE_TTL_MS)) continue;
-		broadcast(
-			DOMAIN_EVENTS.SESSION_REMOVED,
-			{
-				sessionId,
-				projectDir: projectId,
-			},
-		);
-	}
 	for (const session of updated)
 	{
-		const key = sessionUpdatedDedupeKey(session);
-		if (recentlyBroadcast(key, DEDUPE_TTL_MS)) continue;
 		broadcast(
 			DOMAIN_EVENTS.SESSION_UPDATED,
 			{
@@ -450,8 +480,16 @@ function diffAndBroadcastSessions(index: IndexDb, projectId: string, broadcast: 
 			},
 		);
 	}
-
-	lastSessionsByProject.set(projectId, next);
+	for (const {sessionId, projectDir} of removed)
+	{
+		broadcast(
+			DOMAIN_EVENTS.SESSION_REMOVED,
+			{
+				sessionId,
+				projectDir,
+			},
+		);
+	}
 }
 
 function readTaskSnapshot(projectId: string): Map<string, TaskSummaryPayload>
@@ -692,27 +730,62 @@ function handleJobFileEvent(path: string, jobsRoot: string, broadcast: Broadcast
 	return true;
 }
 
-/** Safely diff and broadcast sessions for a project; swallow indexing races. */
-function safeDiffSessions(projectId: string, broadcast: BroadcastFn = broadcastTyped, db?: IndexDb): void
+/** Safely diff the projects' sessions and broadcast every change together; swallow indexing races. */
+function safeDiffSessions(projectIds: Iterable<string>, broadcast: BroadcastFn = broadcastTyped, db?: IndexDb): void
 {
-	if (!projectId) return;
-	try
+	const changes: SessionsChangedPayload =
 	{
-		trackActivitySync(`session diff ${projectId}`, () =>
+		added: [],
+		updated: [],
+		removed: [],
+	};
+	for (const projectId of projectIds)
+	{
+		if (!projectId) continue;
+		try
 		{
-			diffAndBroadcastSessions(db ?? getDb().index, projectId, broadcast);
-		});
+			trackActivitySync(`session diff ${projectId}`, () =>
+			{
+				collectSessionChanges(db ?? getDb().index, projectId, changes);
+			});
+		}
+		catch
+		{
+			// transient DB error; next file event will retry
+		}
 	}
-	catch
+	broadcastSessionChanges(changes, broadcast);
+}
+
+/** Re-broadcast the projects' session rows, e.g. after a PR status refresh. */
+export function rebroadcastProjectSessions(
+	projectIds: ReadonlySet<string>,
+	broadcast: BroadcastFn = broadcastTyped,
+	db?: IndexDb,
+): void
+{
+	safeDiffSessions(projectIds, broadcast, db);
+}
+
+/**
+ * Snapshot every indexed project as a starting server finds it. Without this the first diff of a project has nothing
+ * to compare against and announces each of its sessions as new.
+ */
+export function seedSessionSnapshots(index: IndexDb): void
+{
+	for (const projectId of getSessionProjectIds(index))
 	{
-		// transient DB error; next file event will retry
+		if (!lastSessionsByProject.has(projectId))
+		{
+			lastSessionsByProject.set(projectId, readSessionSnapshot(index, projectId));
+		}
 	}
 }
 
-/** Re-broadcast a project's session rows, e.g. after a PR status refresh. */
-export function rebroadcastProjectSessions(projectId: string): void
+/** Broadcast, as one event, every session row the initial scan changed since `seedSessionSnapshots`. */
+export function broadcastScannedSessions(index: IndexDb, broadcast: BroadcastFn = broadcastTyped): void
 {
-	safeDiffSessions(projectId);
+	safeDiffSessions(new Set([...lastSessionsByProject.keys(), ...getSessionProjectIds(index)]), broadcast, index);
 }
 
 /**
@@ -740,7 +813,7 @@ export function rebroadcastSessionsById(
 		// transient DB error; the next registry change or poll retries
 		return;
 	}
-	for (const projectId of projectIds) safeDiffSessions(projectId, broadcast, db);
+	safeDiffSessions(projectIds, broadcast, db);
 }
 
 /**
@@ -965,7 +1038,7 @@ export async function processJsonlAppend(
 			// transient error scanning JSONL; next change will retry
 		}
 	}
-	safeDiffSessions(projectId, broadcast, db);
+	safeDiffSessions([projectId], broadcast, db);
 	if (dirs.plansDir)
 	{
 		for (const planFilename of linkedPlans)
@@ -1120,7 +1193,7 @@ async function handleFileChange(path: string): Promise<void>
 		detach(async () =>
 		{
 			await indexSilently(path, projectsDir);
-			safeDiffSessions(basename(dirname(path)));
+			safeDiffSessions([basename(dirname(path))]);
 		});
 	}
 	else if (ext === ".md")
@@ -1245,12 +1318,12 @@ async function handleFileUnlink(path: string): Promise<void>
 		{
 			// transient DB error; the next full scan prunes the session
 		}
-		safeDiffSessions(projectIdFromPath(path, projectsDir));
+		safeDiffSessions([projectIdFromPath(path, projectsDir)]);
 		removePendingApprovalForSession(sessionIdFromJsonlPath(path));
 	}
 	else if (ext === ".json" && path.endsWith("sessions-index.json"))
 	{
-		safeDiffSessions(basename(dirname(path)));
+		safeDiffSessions([basename(dirname(path))]);
 	}
 	else if (ext === ".json" && path.includes("/tasks/"))
 	{
@@ -1374,6 +1447,11 @@ export const __testing =
 	setTrackedFileLister(listFiles: ((root: string) => Promise<string[]>) | undefined): void
 	{
 		trackedFileIndex = new TrackedFileIndex(undefined, listFiles);
+	},
+	/** Forget every project's last-known rows, as a restarted server has. */
+	resetSessionSnapshots(): void
+	{
+		lastSessionsByProject.clear();
 	},
 	resetJsonlThrottle(): void
 	{

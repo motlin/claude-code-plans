@@ -1566,6 +1566,20 @@ interface DbPlanProjectMapping
 	projectName: string;
 }
 
+/** Every project that holds an indexed session. */
+export function getSessionProjectIds(db: IndexDb): string[]
+{
+	return db
+		.selectDistinct(
+			{
+				projectId: schema.sessions.projectId,
+			},
+		)
+		.from(schema.sessions)
+		.all()
+		.map((row) => row.projectId);
+}
+
 export function getSessionProjectId(db: IndexDb, sessionId: string): string | null
 {
 	const row = db

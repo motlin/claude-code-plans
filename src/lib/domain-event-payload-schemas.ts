@@ -11,6 +11,7 @@ import type
 	PlanSummaryPayload,
 	SessionSummaryPayload,
 	SessionTranscriptTailsPayload,
+	SessionsChangedPayload,
 } from "./hook-events";
 import type {LiveSubagentNode} from "./live-subagent-store";
 import {JsonValueSchema} from "./json-value-schema";
@@ -72,6 +73,21 @@ export const SessionSummaryPayloadSchema: z.ZodType<SessionSummaryPayload> = z
 		summary,
 		gitBranch,
 	}));
+
+export const SessionsChangedPayloadSchema: z.ZodType<SessionsChangedPayload> = z.strictObject(
+	{
+		added: z.array(SessionSummaryPayloadSchema),
+		updated: z.array(SessionSummaryPayloadSchema),
+		removed: z.array(
+			z.strictObject(
+				{
+					sessionId: z.string(),
+					projectDir: z.string(),
+				},
+			),
+		),
+	},
+);
 
 /** The tools whose unanswered call leaves a session waiting on the user (src/lib/pending-approvals.ts). */
 export const PendingApprovalToolNameSchema = z.enum(["ExitPlanMode", "AskUserQuestion"]);

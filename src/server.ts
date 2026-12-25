@@ -7,13 +7,24 @@ import {withServerTiming} from "./lib/perf/server-timing";
 import {formatStall, startStallMonitor, trackActivity, withActivityTracking} from "./lib/perf/event-loop-stalls";
 import
 {
+	broadcastScannedSessions,
 	closeWatcher,
 	createWatcher,
 	rebroadcastProjectSessions,
 	rebroadcastSessionsById,
 	resolveIgnoredDirNames,
+	seedSessionSnapshots,
 } from "./lib/watcher";
-import {getDb, getShutdownSignal, holdDbUntilInit, initDb, runInitialScan, shutdownDb} from "./lib/db";
+import
+{
+	awaitInitialIndexScan,
+	getDb,
+	getShutdownSignal,
+	holdDbUntilInit,
+	initDb,
+	runInitialScan,
+	shutdownDb,
+} from "./lib/db";
 import {startSweep, stopSweep} from "./lib/active-session-store";
 import {startAutoArchive, stopAutoArchive} from "./lib/auto-archive-service";
 import {startTurnVerdictWorker} from "./lib/turn-verdict";
@@ -127,7 +138,12 @@ void (async () =>
 	try
 	{
 		if (stopped()) return;
-		await trackActivity("startup open database", async () => initDb());
+		await trackActivity("startup open database", async () =>
+		{
+			const {index} = await initDb();
+			// Before any request is answered, so every later change to a row a page has read is broadcast.
+			seedSessionSnapshots(index);
+		});
 	}
 	catch (err)
 	{
@@ -232,7 +248,14 @@ void (async () =>
 
 	try
 	{
-		await trackActivity("startup initial scan", async () => runInitialScan(fileContentRoots, ignoredDirNames));
+		await trackActivity("startup initial scan", async () =>
+		{
+			const scan = runInitialScan(fileContentRoots, ignoredDirNames);
+			// The file-content scan after the index scan can take minutes; open pages need the scanned rows now.
+			await awaitInitialIndexScan();
+			if (!stopped()) broadcastScannedSessions(getDb().index);
+			await scan;
+		});
 	}
 	catch (err)
 	{

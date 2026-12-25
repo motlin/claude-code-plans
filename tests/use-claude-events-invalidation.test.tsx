@@ -482,6 +482,117 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 		},
 	);
 
+	it("refetches the session lists once for a batch of changed sessions, and each changed session's detail", async () =>
+	{
+		const fetched: string[] = [];
+		const removed: string[] = [];
+		function ListProbe(): null
+		{
+			useQuery(
+				{
+					queryKey: sessionQueryKeys.recent(50),
+					queryFn: async () =>
+					{
+						fetched.push("recent");
+						return Promise.resolve(null);
+					},
+					staleTime: Infinity,
+				},
+			);
+			return null;
+		}
+		const {client, eventSource} = renderProvider(
+			<>
+				<ListProbe />
+				<RemovalProbe onRemoved={(sessionId) => removed.push(sessionId)} />
+			</>,
+		);
+		await waitFor(() =>
+		{
+			expect(fetched).toStrictEqual(["recent"]);
+		});
+		const keys =
+		{
+			added: sessionQueryKeys.detail("session-added"),
+			firstUpdated: sessionQueryKeys.detail("session-updated-1"),
+			secondUpdated: sessionQueryKeys.detail("session-updated-2"),
+			removed: sessionQueryKeys.detail("session-removed"),
+			projects: ["projects"],
+			addedProject: ["project", "project-session-added"],
+			updatedProject: ["project", "project-session-updated-1"],
+			removedProject: ["project", "project-removed"],
+			planLinks: ["plans", "example-plan", "links"],
+			identity: sessionQueryKeys.identity("session_alice_100"),
+		};
+		for (const key of Object.values(keys)) client.setQueryData(key, {});
+		const summary = (id: string): SessionSummaryPayload => (
+		{
+			id,
+			title: "Example session",
+			summary: undefined,
+			mtime: "1999-12-31T00:00:00.000Z",
+			created: "1999-12-31T00:00:00.000Z",
+			project: `project-${id}`,
+			projectName: "Example project",
+			messageCount: 0,
+			gitBranch: undefined,
+			archived: false,
+			state: "idle",
+			bucket: "done",
+			liveAgentCount: 0,
+			unseen: false,
+			blockedSince: null,
+		});
+
+		act(() =>
+		{
+			eventSource.emit(
+				DOMAIN_EVENTS.SESSIONS_CHANGED,
+				{
+					added: [summary("session-added")],
+					updated: [summary("session-updated-1"), summary("session-updated-2")],
+					removed: [
+						{
+							sessionId: "session-removed",
+							projectDir: "project-removed",
+						},
+					],
+				},
+			);
+		});
+
+		await waitFor(() =>
+		{
+			expect(
+				{
+					fetched,
+					removed,
+					invalidated: Object.fromEntries(
+						Object.entries(keys).map(([name, key]) => [name, client.getQueryState(key)?.isInvalidated]),
+					),
+				},
+			).toStrictEqual(
+				{
+					fetched: ["recent", "recent"],
+					removed: ["session-removed"],
+					invalidated:
+					{
+						added: false,
+						firstUpdated: true,
+						secondUpdated: true,
+						removed: true,
+						projects: true,
+						addedProject: true,
+						updatedProject: false,
+						removedProject: true,
+						planLinks: true,
+						identity: true,
+					},
+				},
+			);
+		});
+	});
+
 	it("does not resolve identity from transcript lines emitted before indexing commits", () =>
 	{
 		const {client, eventSource} = renderProvider();

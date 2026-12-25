@@ -216,6 +216,18 @@ export const SessionLinesAppendedPayloadSchema: z.ZodType<SessionLinesAppendedPa
 	},
 );
 
+/** Every session row one batch added, updated or removed. */
+export interface SessionsChangedPayload
+{
+	added: SessionSummaryPayload[];
+	updated: SessionSummaryPayload[];
+	removed:
+	{
+		sessionId: string;
+		projectDir: string;
+	}[];
+}
+
 /** How far one transcript reaches on disk; `sessionId` names a session or a subagent. */
 export interface TranscriptTail
 {

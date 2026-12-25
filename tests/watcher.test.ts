@@ -25,8 +25,11 @@ import
 	shouldIgnoreWatch,
 	resolveIgnoredDirNames,
 	buildIgnoredDirPattern,
+	broadcastScannedSessions,
 	processJsonlAppend,
+	rebroadcastProjectSessions,
 	rebroadcastSessionsById,
+	seedSessionSnapshots,
 } from "../src/lib/watcher";
 import
 {
@@ -1677,6 +1680,79 @@ describe("rebroadcastSessionsById", () =>
 				bucket: "working",
 			},
 		]);
+	});
+
+	it("after a restart sends one event for all the rows the scan changed, and none for the rest", async () =>
+	{
+		const projectIds = ["-Users-alice-projects-first", "-Users-alice-projects-second"];
+		const rowOf = (projectId: string, name: string) => `${projectId.split("-").at(-1)}-${name}`;
+		const index = async (projectId: string, name: string, ...contents: string[]) =>
+		{
+			const projectDir = join(testDir, projectId);
+			mkdirSync(
+				projectDir,
+				{
+					recursive: true,
+				},
+			);
+			const id = rowOf(projectId, name);
+			const path = join(projectDir, `${id}.jsonl`);
+			writeFileSync(
+				path,
+				jsonl(
+					...contents.map((content) => (
+					{
+						type: "user",
+						sessionId: id,
+						timestamp: "2000-01-01T00:00:00.000Z",
+						message:
+						{
+							role: "user",
+							content,
+						},
+					})),
+				),
+			);
+			await indexFile(db.index, path, testDir);
+		};
+		for (const projectId of projectIds)
+		{
+			await index(projectId, "changed", "Hello");
+			await index(projectId, "same", "Hello");
+		}
+		const events: unknown[] = [];
+		const record = (type: string, data: Record<string, unknown>) =>
+		{
+			const ids = (key: string) =>
+				(
+					(data[key] ?? []) as
+					{
+						id: string;
+					}[]
+				).map(({id}) => id);
+			events.push([type, ids("added"), ids("updated"), data["removed"]]);
+		};
+
+		__testing.resetSessionSnapshots();
+		seedSessionSnapshots(db.index);
+		rebroadcastProjectSessions(new Set(projectIds), record, db.index);
+		const beforeScan = [...events];
+		for (const projectId of projectIds) await index(projectId, "changed", "Hello", "Hello again");
+		await index("-Users-alice-projects-third", "new", "Hello");
+		broadcastScannedSessions(db.index, record);
+		broadcastScannedSessions(db.index, record);
+
+		expect(
+			{
+				beforeScan,
+				events,
+			},
+		).toStrictEqual(
+			{
+				beforeScan: [],
+				events: [["sessions:changed", ["third-new"], ["first-changed", "second-changed"], []]],
+			},
+		);
 	});
 });
 
