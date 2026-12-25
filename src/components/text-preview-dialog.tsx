@@ -1,8 +1,9 @@
 import {Dialog} from "@base-ui/react/dialog";
-import {useRef} from "react";
+import {useContext, useRef} from "react";
 
 import {TEXT_PREVIEW_LIMIT, textPreviewStats} from "../lib/text-preview";
 import {useFizzyLake} from "../lib/fizzy-lake";
+import {PortalDocumentContext} from "./portal-document-context";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
 import {useDialogPad} from "./ui/dialog-pad";
@@ -39,6 +40,7 @@ export function TextPreviewDialog({
 	const panels = useFizzyLake("panels");
 	const pad = useDialogPad();
 	const bandBody = useDialogBandBodyClass();
+	const ownDocument = useContext(PortalDocumentContext);
 	return (
 		<Dialog.Root
 			open={open}
@@ -47,7 +49,7 @@ export function TextPreviewDialog({
 				if (!next) onClose();
 			}}
 		>
-			<Dialog.Portal>
+			<Dialog.Portal container={ownDocument?.body}>
 				<div className="pointer-events-auto relative z-[140]">
 					<Dialog.Backdrop className="fixed inset-0 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
 					<DialogPopup

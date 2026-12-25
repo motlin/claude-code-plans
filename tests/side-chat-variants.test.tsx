@@ -181,7 +181,7 @@ function barRevealedInside(doc: Document): boolean
 function popoutKeys(doc: Document)
 {
 	const copy = doc.querySelector<HTMLElement>('[role="toolbar"] button[aria-label="Copy"]');
-	const input = doc.querySelector<HTMLTextAreaElement>('textarea[aria-label="Side chat question"]');
+	const input = doc.querySelector<HTMLTextAreaElement>('textarea[aria-label="Side chat prompt"]');
 	const messages = doc.querySelector<HTMLElement>('[role="group"][aria-label="Chat messages"]');
 	if (copy === null || input === null || messages === null) throw new Error("The pop-out is missing a control");
 	const menu = doc.createElement("div");
@@ -567,13 +567,13 @@ describe("SideChat variants", () =>
 						letterInInput:
 						{
 							allowed: true,
-							focused: "Side chat question",
+							focused: "Side chat prompt",
 							draft: "",
 						},
 						letterOnMessages:
 						{
 							allowed: false,
-							focused: "Side chat question",
+							focused: "Side chat prompt",
 							draft: "b",
 						},
 						escapeInMenu:
@@ -705,7 +705,7 @@ describe("SideChat variants", () =>
 					sidePane: "",
 					escapeOwner: "",
 					className: "epitaxy-side-chat flex h-full min-h-0 flex-col pt-md outline-none",
-					composerClassName: "relative shrink-0 px-md pb-md flex flex-col gap-2",
+					composerClassName: "relative shrink-0 px-md pb-10 flex flex-col gap-2",
 				},
 				thread: '<div class="min-h-0 flex-1"></div>',
 				note: null,
@@ -725,7 +725,7 @@ describe("SideChat variants", () =>
 		const input = within(pane).getByRole(
 			"textbox",
 			{
-				name: "Side chat question",
+				name: "Side chat prompt",
 			},
 		);
 		const copy = within(pane).getByRole(

@@ -189,6 +189,21 @@ function pressToggle(): KeyboardEvent
 	return event;
 }
 
+/** Whether the prompt's row leaves room for its buttons beside the text or under it. */
+function promptLayout(input: HTMLElement): string
+{
+	const classes = input.parentElement!.classList;
+	return classes.contains("pb-9") ? "buttons below" : classes.contains("pr-9") ? "buttons beside" : "no room";
+}
+
+/** The opener of the first excerpt waiting in the side chat's card. */
+function excerptLink(): HTMLElement
+{
+	const link = aside().querySelector<HTMLElement>("[data-composer-card] [data-cds=CardLink]");
+	if (link === null) throw new Error("No excerpt row");
+	return link;
+}
+
 beforeEach(() =>
 {
 	resetSideChatStore();
@@ -285,7 +300,7 @@ describe("SideChat", () =>
 				.getByRole(
 					"textbox",
 					{
-						name: "Side chat question",
+						name: "Side chat prompt",
 						hidden: true,
 					},
 				)
@@ -346,7 +361,7 @@ describe("SideChat", () =>
 			screen.getByRole(
 				"textbox",
 				{
-					name: "Side chat question",
+					name: "Side chat prompt",
 				},
 			),
 			{
@@ -383,7 +398,7 @@ describe("SideChat", () =>
 		const input = screen.getByRole(
 			"textbox",
 			{
-				name: "Side chat question",
+				name: "Side chat prompt",
 			},
 		);
 		let pending: Promise<void> = Promise.resolve();
@@ -478,7 +493,7 @@ describe("SideChat", () =>
 		const input = screen.getByRole(
 			"textbox",
 			{
-				name: "Side chat question",
+				name: "Side chat prompt",
 			},
 		);
 
@@ -525,7 +540,7 @@ describe("SideChat", () =>
 		const input = screen.getByRole(
 			"textbox",
 			{
-				name: "Side chat question",
+				name: "Side chat prompt",
 			},
 		);
 		fireEvent.change(
@@ -573,7 +588,7 @@ describe("SideChat", () =>
 		const input = screen.getByRole(
 			"textbox",
 			{
-				name: "Side chat question",
+				name: "Side chat prompt",
 			},
 		);
 		expect(input.getAttribute("placeholder")).toBe("Ask a quick question…");
@@ -976,7 +991,7 @@ describe("SideChat", () =>
 						details: [],
 						questions: ["One?"],
 					},
-					focused: "Side chat question",
+					focused: "Side chat prompt",
 				},
 				long:
 				{
@@ -1303,7 +1318,7 @@ describe("SideChat", () =>
 
 describe("openSideChatWithContext", () =>
 {
-	it("opens the side chat with an Excerpt tile, focuses the input, and draws the sent question as one folding bubble led by the quote", async () =>
+	it("opens the side chat with an excerpt row in the composer card, focuses the input, and draws the sent question as one folding bubble led by the quote", async () =>
 	{
 		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(ndjsonResponse([textDelta("Crabs.")])));
 		vi.stubGlobal("fetch", fetchMock);
@@ -1318,28 +1333,45 @@ describe("openSideChatWithContext", () =>
 		const input = screen.getByRole(
 			"textbox",
 			{
-				name: "Side chat question",
+				name: "Side chat prompt",
 			},
 		);
-		const tiles = within(aside()).getAllByRole(
-			"blockquote",
-			{
-				hidden: true,
-			},
-		);
+		const card = aside().querySelector("[data-cds=ChatComposer] > [data-composer-card]");
+		const sendVariant = () =>
+			within(aside())
+				.getByRole(
+					"button",
+					{
+						name: "Send",
+					},
+				)
+				.getAttribute("data-cds-variant");
 		expect(
 			{
 				open: aside().hasAttribute("data-open"),
-				tiles: tiles.map((tile) => tile.textContent),
-				badges: [...aside().querySelectorAll('[data-cds="Badge"]')].map((badge) => badge.textContent),
+				rows: [...(card?.firstElementChild?.querySelectorAll("[data-variant=row]") ?? [])].map((row) => (
+				{
+					name: row.querySelector("[data-cds=CardLink]")?.textContent,
+					quote: row.querySelector("blockquote")?.textContent,
+				})),
+				badges: aside().querySelectorAll('[data-cds="Badge"]').length,
+				layout: promptLayout(input),
+				send: sendVariant(),
 				focused: document.activeElement === input,
 				placeholder: input.getAttribute("placeholder"),
 			},
 		).toStrictEqual(
 			{
 				open: true,
-				tiles: ["Hermit crabs live in shells"],
-				badges: ["Excerpt"],
+				rows: [
+					{
+						name: "Excerpt, Hermit crabs",
+						quote: "Hermit crabs\nlive in shells",
+					},
+				],
+				badges: 0,
+				layout: "buttons below",
+				send: "ghost",
 				focused: true,
 				placeholder: "Ask a quick question…",
 			},
@@ -1354,6 +1386,7 @@ describe("openSideChatWithContext", () =>
 				},
 			},
 		);
+		expect(sendVariant()).toBe("brand");
 		fireEvent.keyDown(
 			input,
 			{
@@ -1417,7 +1450,39 @@ describe("openSideChatWithContext", () =>
 		);
 	});
 
-	it("removes a pending excerpt with its remove button", () =>
+	it.each([
+		[
+			"its remove button",
+			() =>
+			{
+				fireEvent.click(
+					within(aside()).getByRole(
+						"button",
+						{
+							name: "Remove Excerpt, Hermit crabs",
+						},
+					),
+				);
+			},
+		],
+		[
+			"Delete on its row",
+			() =>
+			{
+				const link = excerptLink();
+				act(() =>
+				{
+					link.focus();
+				});
+				fireEvent.keyDown(
+					link,
+					{
+						key: "Delete",
+					},
+				);
+			},
+		],
+	])("removes a pending excerpt with %s, and focuses the prompt", (_name, remove) =>
 	{
 		renderSideChat();
 		act(() =>
@@ -1425,16 +1490,122 @@ describe("openSideChatWithContext", () =>
 			openSideChatWithContext(SESSION_ID, "Hermit crabs");
 		});
 
-		fireEvent.click(
-			within(aside()).getByRole(
-				"button",
-				{
-					name: "Remove Hermit crabs",
-				},
-			),
-		);
+		remove();
 
-		expect(getSideChat(SESSION_ID).excerpts).toStrictEqual([]);
+		expect(
+			{
+				excerpts: getSideChat(SESSION_ID).excerpts,
+				focused: document.activeElement?.getAttribute("aria-label"),
+			},
+		).toStrictEqual(
+			{
+				excerpts: [],
+				focused: "Side chat prompt",
+			},
+		);
+	});
+
+	it("shows a pending excerpt's full text in the preview dialog, which Escape closes without closing the side chat", async () =>
+	{
+		renderSideChat();
+		act(() =>
+		{
+			openSideChatWithContext(SESSION_ID, "Hermit crabs\nlive in shells");
+		});
+
+		fireEvent.click(excerptLink());
+		const dialog = await screen.findByRole(
+			"dialog",
+			{
+				name: "Excerpt",
+			},
+		);
+		const quote = dialog.querySelector("blockquote")?.textContent;
+		fireEvent.keyDown(
+			dialog,
+			{
+				key: "Escape",
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		expect(
+			{
+				quote,
+				open: getSideChat(SESSION_ID).open,
+				excerpts: getSideChat(SESSION_ID).excerpts.length,
+			},
+		).toStrictEqual(
+			{
+				quote: "Hermit crabs\nlive in shells",
+				open: true,
+				excerpts: 1,
+			},
+		);
+	});
+
+	it("moves the buttons under text that wraps, and keeps them there until the box is empty", () =>
+	{
+		renderSideChat();
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+		const input = screen.getByRole(
+			"textbox",
+			{
+				name: "Side chat prompt",
+			},
+		);
+		// jsdom lays nothing out: a 21px line in the box's 8px of padding, on one line or two.
+		input.style.lineHeight = "21px";
+		const scrollHeight = vi.spyOn(input, "scrollHeight", "get");
+		const type = (value: string, lines: number) =>
+		{
+			scrollHeight.mockReturnValue(8 + 21 * lines);
+			fireEvent.change(
+				input,
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+			return promptLayout(input);
+		};
+
+		expect([
+			type("One line", 1),
+			type("Two lines", 2),
+			type("One again", 1),
+			type("", 1),
+			type("New", 1),
+		]).toStrictEqual(["buttons beside", "buttons below", "buttons below", "buttons beside", "buttons beside"]);
+	});
+
+	it("focuses the prompt on a click in the card outside a button", () =>
+	{
+		renderSideChat();
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+		const input = screen.getByRole(
+			"textbox",
+			{
+				name: "Side chat prompt",
+			},
+		);
+		act(() =>
+		{
+			input.blur();
+		});
+		fireEvent.click(input.closest("[data-composer-card]")!);
+		expect(document.activeElement).toBe(input);
 	});
 });
 

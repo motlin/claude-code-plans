@@ -1,4 +1,4 @@
-import {ArrowUp, ExternalLink, PanelRight, Square, Trash2, X} from "lucide-react";
+import {ExternalLink, PanelRight, Trash2, X} from "lucide-react";
 import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useRef} from "react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
@@ -8,27 +8,20 @@ import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {isButtonish, isEditableTarget, isInModalLayer} from "../lib/shortcuts/match";
 import
 {
-	askSideChat,
 	clearSideChat,
 	closeSideChat,
-	dismissSideChatError,
-	removeSideChatExcerpt,
 	renameSideChat,
-	type SideChatExcerpt,
-	setSideChatDraft,
 	setSideChatMode,
 	stopEntry,
 	useSideChat,
 } from "../lib/side-chat-store";
 import {viewOf} from "../lib/view-of";
-import {CARD_BODY_CLASS, CARD_CLASS, CARD_FILL_CLASS, TILE_CLASS, TILE_REMOVE_CLASS} from "./attachment-tile-classes";
-import {ExcerptQuote} from "./excerpt-quote";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
-import {ScrollToBottomButton} from "./scroll-to-bottom-button";
+import {SideChatComposer} from "./side-chat-composer";
 import {SIDE_CHAT_LABEL, SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
-import {SideChatRequestError, SideChatTurn, SideChatWorkingLine} from "./side-chat-turn";
+import {SideChatTurn, SideChatWorkingLine} from "./side-chat-turn";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
 
@@ -36,9 +29,6 @@ const ICON_BUTTON_CLASS =
 	"flex size-6 shrink-0 items-center justify-center rounded-r5 text-t6 transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40";
 
 export type SideChatVariant = "floating" | "docked" | "popout";
-
-/** Upstream `$M`'s reset commands: typed as the question, they clear the thread instead of asking. */
-const RESET_COMMAND = /^\/(?:clear|reset|new)(?:\s|$)/i;
 
 /** The docked side chat as upstream's one session page (`chat:side-chat:<id>`) of the side panel's strip. */
 function sideChatPages(sessionId: string, name: string | undefined, status: SideChatStatus | null): PublishedPages
@@ -106,11 +96,10 @@ export function SideChatPanel({
 	chrome?: PaneChrome;
 })
 {
-	const {entries, excerpts, draft, error, name} = useSideChat(sessionId);
+	const {entries, excerpts, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
-	const pending = pendingEntry !== undefined;
 	const workingStatus = pendingEntry === undefined ? null : pendingEntry.stopping === true ? "Stopping…" : "Working";
 	const lastEntry = entries.at(-1);
 	const sidePanel = useContext(PanePagesContext);
@@ -138,20 +127,6 @@ export function SideChatPanel({
 			shown,
 		},
 	);
-
-	function send()
-	{
-		const question = draft.trim();
-		if (RESET_COMMAND.test(question))
-		{
-			setSideChatDraft(sessionId, "");
-			clearSideChat(sessionId);
-			return;
-		}
-		if (question === "" || pending) return;
-		setSideChatDraft(sessionId, "");
-		void askSideChat(sessionId, question);
-	}
 
 	/**
 	 * Upstream `$M`'s key capture: Escape stops a reply that is still working and
@@ -200,85 +175,13 @@ export function SideChatPanel({
 		);
 
 	const composer = (
-		<div
-			className={
-				variant === "docked"
-					? "relative shrink-0 px-md pb-md flex flex-col gap-2"
-					: "relative flex flex-col gap-2 border-t-[0.5px] border-strong p-2"
-			}
-		>
-			{lastEntry !== undefined && <ScrollToBottomButton visible={awayFromEnd} onClick={scrollToBottom} />}
-			{error !== null && (
-				<SideChatRequestError
-					error={error}
-					onDismiss={() =>
-					{
-						dismissSideChatError(sessionId);
-						// The pressed button goes with the card; focus stays in the side chat.
-						inputRef.current?.focus();
-					}}
-				/>
-			)}
-			{excerpts.length > 0 && (
-				<ul aria-label="Attached excerpts" className="flex flex-wrap gap-1.5 pt-2 pe-2">
-					{excerpts.map((excerpt) => (
-						<ExcerptTile key={excerpt.id} sessionId={sessionId} excerpt={excerpt} />
-					))}
-				</ul>
-			)}
-			<div className="flex items-end gap-1">
-				<textarea
-					ref={inputRef}
-					aria-label="Side chat question"
-					value={draft}
-					rows={1}
-					placeholder={entries.length > 0 ? "Follow up…" : "Ask a quick question…"}
-					onChange={(event) =>
-					{
-						setSideChatDraft(sessionId, event.target.value);
-					}}
-					onKeyDown={(event) =>
-					{
-						if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing)
-						{
-							event.preventDefault();
-							send();
-						}
-					}}
-					className="block max-h-40 min-h-6 w-full resize-none bg-transparent px-1 py-0.5 text-body text-primary [field-sizing:content] placeholder:text-t6 focus:outline-none"
-				/>
-				{pending ? (
-					<Tooltip content="Stop">
-						<button
-							type="button"
-							aria-label="Stop"
-							className={ICON_BUTTON_CLASS}
-							onClick={() =>
-							{
-								if (lastEntry !== undefined) void stopEntry(sessionId, lastEntry.id);
-							}}
-						>
-							<Square className="size-3" fill="currentColor" aria-hidden="true" />
-						</button>
-					</Tooltip>
-				) : (
-					<Tooltip content="Send" shortcut="enter">
-						{/* Upstream's flex trigger, which still gets the pointer over the disabled button. */}
-						<div className="flex">
-							<button
-								type="button"
-								aria-label="Send"
-								className={ICON_BUTTON_CLASS}
-								disabled={draft.trim() === ""}
-								onClick={send}
-							>
-								<ArrowUp className="size-4" aria-hidden="true" />
-							</button>
-						</div>
-					</Tooltip>
-				)}
-			</div>
-		</div>
+		<SideChatComposer
+			sessionId={sessionId}
+			docked={variant === "docked"}
+			inputRef={inputRef}
+			awayFromEnd={awayFromEnd}
+			onScrollToBottom={scrollToBottom}
+		/>
 	);
 
 	if (variant === "docked")
@@ -364,36 +267,6 @@ export function SideChatPanel({
 			{thread}
 			{composer}
 		</div>
-	);
-}
-
-/** A pending excerpt as upstream's 120px Excerpt quote tile, with its hover remove button. */
-function ExcerptTile({sessionId, excerpt}: {sessionId: string; excerpt: SideChatExcerpt})
-{
-	return (
-		<li data-cds="MessageAttachmentsQuote" data-cds-attachment="" className={TILE_CLASS}>
-			<div data-cds="Card" data-size="xs" className={CARD_CLASS}>
-				<span aria-hidden="true" className={CARD_FILL_CLASS} />
-				<div data-cds-card-body="" className={CARD_BODY_CLASS}>
-					<ExcerptQuote text={excerpt.text} label="Excerpt" />
-				</div>
-			</div>
-			<button
-				type="button"
-				aria-label={`Remove ${excerpt.text}`}
-				onMouseDown={(event) =>
-				{
-					event.preventDefault();
-				}}
-				onClick={() =>
-				{
-					removeSideChatExcerpt(sessionId, excerpt.id);
-				}}
-				className={TILE_REMOVE_CLASS}
-			>
-				<X aria-hidden="true" className="size-3" />
-			</button>
-		</li>
 	);
 }
 

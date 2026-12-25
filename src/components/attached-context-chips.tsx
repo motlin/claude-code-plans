@@ -54,7 +54,9 @@ import {Skeleton} from "./ui/skeleton";
 import {clipFirstLine, excerptRowName, replyPreviewText, replyTileName} from "../lib/reply-tile-name";
 import {QuoteRow} from "./composer-quote-row";
 import {ExcerptQuote, HintBadge} from "./excerpt-quote";
+import {LazyTextPreviewDialog} from "./lazy-text-preview-dialog";
 import {isMotionReduced} from "../lib/reduced-motion";
+import {isRemoveKey} from "../lib/remove-key";
 import
 {
 	BADGE_CLASS,
@@ -70,12 +72,6 @@ const ImagePreviewModal = lazy(async () =>
 	import("./image-preview-modal").then((module) => (
 	{
 		default: module.ImagePreviewModal,
-	})),
-);
-const TextPreviewDialog = lazy(async () =>
-	import("./text-preview-dialog").then((module) => (
-	{
-		default: module.TextPreviewDialog,
 	})),
 );
 
@@ -293,9 +289,7 @@ function removeButtonProps(sessionId: string, remove: () => void)
  */
 function removeOnDeleteKey(event: KeyboardEvent<HTMLElement>, sessionId: string, remove: () => void): void
 {
-	if (event.key !== "Delete" && event.key !== "Backspace") return;
-	if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-	if (event.repeat || event.nativeEvent.isComposing) return;
+	if (!isRemoveKey(event)) return;
 	event.preventDefault();
 	handOffFocus(attachmentItemOf(event.currentTarget), sessionId, event.key);
 	remove();
@@ -1294,7 +1288,7 @@ export function AttachedContextChips({
 			) : null}
 			{textPreview !== null && textPreviewContent !== null ? (
 				<Suspense fallback={null}>
-					<TextPreviewDialog
+					<LazyTextPreviewDialog
 						key={textPreview.chipId}
 						open
 						{...textPreviewContent}

@@ -40,6 +40,7 @@ import
 	decisionRowObscured,
 	elementOffscreen,
 	isIdleComposer,
+	SESSION_COMPOSER_CARD_SELECTOR,
 	onScreen,
 } from "../lib/dock-keys";
 import {SHORT_WINDOW_QUERY, useMediaQuery} from "../lib/use-phone-sheet";
@@ -1106,7 +1107,7 @@ function popupOpenOutside(card: HTMLElement): boolean
 /** The session composer holds a draft. */
 function composerHasDraft(): boolean
 {
-	const composer = document.querySelector<HTMLTextAreaElement>("[data-composer-card] textarea");
+	const composer = document.querySelector<HTMLTextAreaElement>(`${SESSION_COMPOSER_CARD_SELECTOR} textarea`);
 	return composer !== null && composer.value !== "";
 }
 

@@ -5585,7 +5585,7 @@ describe("PermissionCard", () =>
 				);
 			});
 
-			it("lets a digit type into a composer draft, and ignores one from another field", () =>
+			it("lets a digit type into a composer draft, and ignores one from another field or an empty side chat", () =>
 			{
 				const {container, onDecision} = renderCard();
 				arm();
@@ -5605,16 +5605,34 @@ describe("PermissionCard", () =>
 				container.append(input);
 				input.focus();
 				const field = digit("2");
+				const sideChat = document.createElement("div");
+				sideChat.setAttribute("data-side-session-pane", "");
+				sideChat.innerHTML = "<div data-composer-card><textarea></textarea></div>";
+				container.append(sideChat);
+				// With the composer empty, only the side chat's own box can hold the digit back.
+				fireEvent.change(
+					textarea,
+					{
+						target:
+						{
+							value: "",
+						},
+					},
+				);
+				sideChat.querySelector("textarea")!.focus();
+				const sideChatDigit = digit("2");
 				expect(
 					{
 						draft,
 						field,
+						sideChat: sideChatDigit,
 						calls: onDecision.mock.calls,
 					},
 				).toStrictEqual(
 					{
 						draft: false,
 						field: false,
+						sideChat: false,
 						calls: [],
 					},
 				);

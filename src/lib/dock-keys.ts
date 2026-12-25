@@ -21,12 +21,15 @@ export function dockKeyAllowed(target: EventTarget | null): boolean
 /** Upstream's approval arm grace (`armGraceMs`): an approval chord this soon after the card arms (paints, is re-enabled) is left alone. */
 export const APPROVAL_ARM_GRACE_MS = 400;
 
+/** The session composer's card; the side chat draws the same card, but its box is an ordinary field to a docked card. */
+export const SESSION_COMPOSER_CARD_SELECTOR = "[data-composer-card]:not([data-side-session-pane] *)";
+
 /** The session composer's textarea, with no slash or mention popup open. */
 export function isIdleComposer(element: Element | null): element is HTMLTextAreaElement
 {
 	return (
 		element instanceof HTMLTextAreaElement &&
-		element.closest("[data-composer-card]") !== null &&
+		element.closest(SESSION_COMPOSER_CARD_SELECTOR) !== null &&
 		!element.hasAttribute("aria-controls")
 	);
 }

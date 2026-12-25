@@ -3230,7 +3230,7 @@ describe("SessionPaneControls", () =>
 			screen.getByRole<HTMLTextAreaElement>(
 				"textbox",
 				{
-					name: "Side chat question",
+					name: "Side chat prompt",
 				},
 			);
 		// The unsent question and its caret, which a remounted input keeps at the end.
@@ -3342,7 +3342,7 @@ describe("SessionPaneControls", () =>
 					regions: ["Side panel", "Notifications"],
 					tablists: ["Side panel tabs"],
 					icon: true,
-					question: "Side chat question",
+					question: "Side chat prompt",
 					menu: ["Close tab", "─", "Rename", "Undock side chat", "Open in new window"],
 				},
 				working: [[chat, "Side chat, Working", true]],
