@@ -44,6 +44,26 @@ const open = (path: string, pin = false): FileTabsAction => (
 	pin,
 });
 
+const openFromEmptyTab = (path: string): FileTabsAction => (
+{
+	type: "open",
+	path,
+	pin: false,
+	fromEmptyTab: true,
+});
+
+const MOVE_A_FIRST: FileTabsAction =
+{
+	type: "move",
+	path: "a",
+	delta: -1,
+};
+
+const DEACTIVATE: FileTabsAction =
+{
+	type: "deactivate",
+};
+
 describe("fileTabsReducer", () =>
 {
 	it.each<[string, FileTabsAction[], string[]]>([
@@ -109,6 +129,16 @@ describe("fileTabsReducer", () =>
 				open("c", true),
 			],
 			["a", "[c]", "b"],
+		],
+		[
+			"a file opened from the empty Files tab keeps the preview tab and goes last",
+			[open("b", true), open("a"), MOVE_A_FIRST, DEACTIVATE, openFromEmptyTab("c")],
+			["a", "b", "[c*]"],
+		],
+		[
+			"an open file picked from the empty Files tab is selected, and the preview tab kept",
+			[open("b", true), open("a"), MOVE_A_FIRST, DEACTIVATE, openFromEmptyTab("b")],
+			["a", "[b]"],
 		],
 		["opening a pinned file again only activates it", [open("a", true), open("b"), open("a")], ["[a]", "b*"]],
 		["double-clicking a preview tab's file pins it", [open("a"), open("a", true)], ["[a]"]],

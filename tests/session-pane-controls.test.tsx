@@ -1665,7 +1665,8 @@ describe("SessionPaneControls", () =>
 		let declines = false;
 		let startActive: string | null = "a";
 		let closesPaneTab = false;
-		const closeCalls: unknown[] = [];
+		let opensPaneTab = false;
+		const paneCalls: unknown[] = [];
 		function PagedPane()
 		{
 			const [state, setState] = useState<
@@ -1690,7 +1691,7 @@ describe("SessionPaneControls", () =>
 						preview: id === "b",
 					})),
 					activeId: state.ids.length === 0 ? null : state.active,
-					showPaneTab: false,
+					showPaneTab: opensPaneTab,
 					activate: (id) =>
 					{
 						setState((previous) => (
@@ -1702,12 +1703,26 @@ describe("SessionPaneControls", () =>
 					close: () =>
 					{
 					},
+					...(opensPaneTab
+						?
+							{
+								openPaneTab: () =>
+								{
+									paneCalls.push(["openPaneTab", loadSidePanelTabs("side-panel")?.active]);
+									setState((previous) => (
+									{
+										...previous,
+										active: null,
+									}));
+								},
+							}
+						: {}),
 					...(closesPaneTab
 						?
 							{
 								closePaneTab: () =>
 								{
-									closeCalls.push("closePaneTab");
+									paneCalls.push("closePaneTab");
 									setState((previous) => (
 									{
 										...previous,
@@ -1718,7 +1733,7 @@ describe("SessionPaneControls", () =>
 						: {}),
 					closeMany: (ids, show, onDeclined) =>
 					{
-						closeCalls.push([ids, show]);
+						paneCalls.push([ids, show]);
 						if (declines)
 						{
 							onDeclined();
@@ -1899,19 +1914,19 @@ describe("SessionPaneControls", () =>
 		const closed = stripTabs();
 		const keptByMenus = [...kept];
 		startActive = null;
-		/** The strip before and after `close`, with the pane's own tab over its pages, and what the pane was asked. */
-		const closeOverPages = async (order: string[], close: () => Promise<void>) =>
+		/** The strip before and after `run`, with the pane's own tab over its pages, and what the pane was asked. */
+		const callsOverPages = async (order: string[], run: () => Promise<void>, front: "files" | "links" = "files") =>
 		{
 			cleanup();
 			installLocalStorage();
-			showPanel(["files", "links"], "files", order);
+			showPanel(["files", "links"], front, order);
 			await settle();
-			closeCalls.length = 0;
+			paneCalls.length = 0;
 			const before = stripTabs();
-			await close();
+			await run();
 			return {
 				before,
-				calls: [...closeCalls],
+				calls: [...paneCalls],
 				after: stripTabs(),
 			};
 		};
@@ -1927,14 +1942,25 @@ describe("SessionPaneControls", () =>
 			await openTabMenu(name);
 			await clickRow("Close tabs to the right");
 		};
-		const withoutClosePaneTab = await closeOverPages([], clickPaneTabClose);
+		const withoutClosePaneTab = await callsOverPages([], clickPaneTabClose);
 		closesPaneTab = true;
-		const paneTabClosed = await closeOverPages([], clickPaneTabClose);
-		const paneTabToRight = await closeOverPages(
+		const paneTabClosed = await callsOverPages([], clickPaneTabClose);
+		const paneTabToRight = await callsOverPages(
 			["file:a", "file:b", "files", "links"],
 			closeToRightOf("b, preview"),
 		);
-		const paneTabAndPageToRight = await closeOverPages(["file:a", "files", "file:b", "links"], closeToRightOf("a"));
+		const paneTabAndPageToRight = await callsOverPages(["file:a", "files", "file:b", "links"], closeToRightOf("a"));
+		startActive = "a";
+		opensPaneTab = true;
+		const paneTabOpened = await callsOverPages(
+			[],
+			async () =>
+			{
+				fireEvent.click(tabNamed("Files"));
+				await settle();
+			},
+			"links",
+		);
 
 		expect(
 			{
@@ -1955,6 +1981,7 @@ describe("SessionPaneControls", () =>
 				paneTabClosed,
 				paneTabToRight,
 				paneTabAndPageToRight,
+				paneTabOpened,
 			},
 		).toStrictEqual(
 			{
@@ -2090,6 +2117,22 @@ describe("SessionPaneControls", () =>
 					],
 					calls: [[["b"], null], "closePaneTab"],
 					after: [["a", true]],
+				},
+				paneTabOpened:
+				{
+					before: [
+						["Files", false],
+						["a", false],
+						["b, preview", false],
+						["links", true],
+					],
+					calls: [["openPaneTab", "files"]],
+					after: [
+						["Files", true],
+						["a", false],
+						["b, preview", false],
+						["links", false],
+					],
 				},
 			},
 		);

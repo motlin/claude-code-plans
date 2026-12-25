@@ -657,6 +657,7 @@ function SidePanelStrip({
 				select: () =>
 				{
 					side.selectTab(pane);
+					paged?.openPaneTab?.();
 				},
 				close:
 					(paged !== undefined && paged.tabs.length > 0 ? paged.closePaneTab : undefined) ??

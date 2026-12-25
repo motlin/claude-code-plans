@@ -85,6 +85,7 @@ import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {PaneHeaderRow, PaneNameTitle} from "./pane-header-row";
+import {hasEmptyFilesTab, setEmptyFilesTab} from "./empty-files-tab";
 import {consumeFilesFocus, subscribeFilesFocus} from "./files-filter-focus";
 import {useFilesTreeShown} from "./files-tree-shown";
 import {usePaneFilePublisher, usePaneHost} from "./pane-host-context";
@@ -441,12 +442,22 @@ function WorkspaceOrSessionList({
 	);
 }
 
+interface FileTabsStore
+{
+	tabs: FileTabsState;
+	dispatch: (action: FileTabsAction) => void;
+	/** Whether the stored tab set has been restored yet. */
+	restored: boolean;
+	/** Upstream's emptyFilesTab: the pane's own "Files" tab stays beside the open files. */
+	emptyTab: boolean;
+	closeEmptyTab: () => void;
+}
+
 /**
  * The pane's open tabs, persisted per session in the pane layout store once
- * hydrated. The layout store drops them when the Files pane closes.
+ * hydrated. The layout store drops them when the Files pane closes, and the empty tab goes with them.
  */
-/** The pane's tabs, their dispatch, and whether the stored tab set has been restored yet. */
-function useFileTabs(sessionId: string | undefined): [FileTabsState, (action: FileTabsAction) => void, boolean]
+function useFileTabs(sessionId: string | undefined): FileTabsStore
 {
 	const {settings} = useSettings();
 	const previewTabs = settings.filesPreviewTabs;
@@ -454,10 +465,12 @@ function useFileTabs(sessionId: string | undefined): [FileTabsState, (action: Fi
 	{
 		key: string | null;
 		tabs: FileTabsState;
+		emptyTab: boolean;
 	}>(
 		{
 			key: null,
 			tabs: EMPTY_FILE_TABS,
+			emptyTab: false,
 		},
 	);
 	const loadedRef = useRef<FileTabsState | null>(null);
@@ -471,9 +484,16 @@ function useFileTabs(sessionId: string | undefined): [FileTabsState, (action: Fi
 			{
 				key: sessionId ?? "",
 				tabs,
+				// No stored files means the pane was closed since, which drops the empty tab too.
+				emptyTab: sessionId !== undefined && tabs.tabs.length > 0 && hasEmptyFilesTab(sessionId),
 			},
 		);
 	}, [sessionId]);
+
+	useEffect(() =>
+	{
+		if (sessionId !== undefined && entry.key === sessionId) setEmptyFilesTab(sessionId, entry.emptyTab);
+	}, [entry, sessionId]);
 
 	useEffect(() =>
 	{
@@ -489,9 +509,17 @@ function useFileTabs(sessionId: string | undefined): [FileTabsState, (action: Fi
 		{
 			setEntry((prev) =>
 			{
+				// The next file opened while the empty tab is selected uses it up.
+				const fromEmptyTab = action.type === "open" && prev.emptyTab && prev.tabs.active === null;
 				const tabs = fileTabsReducer(
 					prev.tabs,
-					action,
+					fromEmptyTab
+						?
+							{
+								...action,
+								fromEmptyTab,
+							}
+						: action,
 					{
 						previewTabs,
 					},
@@ -502,14 +530,33 @@ function useFileTabs(sessionId: string | undefined): [FileTabsState, (action: Fi
 						{
 							...prev,
 							tabs,
+							emptyTab: prev.emptyTab && !fromEmptyTab,
 						};
 			});
 		},
 		[previewTabs],
 	);
+	const closeEmptyTab = useCallback(() =>
+	{
+		setEntry((prev) =>
+			prev.emptyTab
+				?
+					{
+						...prev,
+						emptyTab: false,
+					}
+				: prev,
+		);
+	}, []);
 
 	const restored = entry.key === key;
-	return [restored ? entry.tabs : EMPTY_FILE_TABS, dispatch, restored];
+	return {
+		tabs: restored ? entry.tabs : EMPTY_FILE_TABS,
+		dispatch,
+		restored,
+		emptyTab: restored && entry.emptyTab,
+		closeEmptyTab,
+	};
 }
 
 /**
@@ -622,6 +669,9 @@ function usePublishFileTabs({
 	dispatch,
 	cwd,
 	treeReturnPath,
+	emptyTab,
+	closeEmptyTab,
+	showTreeOverTabs,
 	onAttachContext,
 	onRevealInTree,
 }: {
@@ -630,6 +680,10 @@ function usePublishFileTabs({
 	cwd: string | undefined;
 	/** The file the full-width tree covers, which closing the pane's own tab brings back. */
 	treeReturnPath: string | null;
+	/** The pane's own tab stays beside the open files. */
+	emptyTab: boolean;
+	closeEmptyTab: () => void;
+	showTreeOverTabs: () => void;
 	onAttachContext: AttachContextHandler | undefined;
 	onRevealInTree: (path: string) => void;
 }): void
@@ -638,6 +692,7 @@ function usePublishFileTabs({
 	const latest = useRef(
 		{
 			treeReturnPath,
+			showTreeOverTabs,
 			onAttachContext,
 			onRevealInTree,
 		},
@@ -647,6 +702,7 @@ function usePublishFileTabs({
 		latest.current =
 		{
 			treeReturnPath,
+			showTreeOverTabs,
 			onAttachContext,
 			onRevealInTree,
 		};
@@ -675,7 +731,16 @@ function usePublishFileTabs({
 							};
 						}),
 						activeId: fileTabs.active,
-						showPaneTab: false,
+						showPaneTab: emptyTab,
+						...(emptyTab && fileTabs.active !== null
+							?
+								{
+									openPaneTab: () =>
+									{
+										latest.current.showTreeOverTabs();
+									},
+								}
+							: {}),
 						activate: (path) =>
 						{
 							dispatch(
@@ -707,6 +772,7 @@ function usePublishFileTabs({
 						},
 						closePaneTab: () =>
 						{
+							closeEmptyTab();
 							dispatch(
 								{
 									type: "return",
@@ -754,7 +820,7 @@ function usePublishFileTabs({
 							/>
 						),
 					},
-		[fileTabs, dispatch, cwd, iconSet, attaches],
+		[fileTabs, dispatch, cwd, iconSet, attaches, emptyTab, closeEmptyTab],
 	);
 	usePublishPages("files", pages);
 }
@@ -828,7 +894,14 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 	const [mode, setMode] = useState<FilesListMode>("workspace");
 	const [query, setQuery] = useState("");
 	const [fileTree, setFileTree] = useState<FileTreeRegistration | null>(null);
-	const [fileTabs, dispatchTabs, tabsRestored] = useFileTabs(sessionId);
+	const
+	{
+		tabs: fileTabs,
+		dispatch: dispatchTabs,
+		restored: tabsRestored,
+		emptyTab,
+		closeEmptyTab,
+	} = useFileTabs(sessionId);
 	const editGuard = useEditGuard(fileTabs, dispatchTabs);
 	const dispatchFileTabs = editGuard.dispatch;
 	const openPath = fileTabs.active;
@@ -944,13 +1017,14 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		if (pressed !== treePressed) toggleTree();
 	}
 
-	// Upstream's `Vh`: widening a pane that swapped its file for the tree brings the file back.
+	// Upstream's `Vh`: widening a pane that swapped its file for the tree brings the file back, unless the empty tab
+	// is what shows the tree.
 	const fitRef = useRef(canFit);
 	useEffect(() =>
 	{
 		const grew = canFit && !fitRef.current;
 		fitRef.current = canFit;
-		if (!grew || openPath !== null || !fileTabs.tabs.some((tab) => tab.path === treeReturnPath)) return;
+		if (!grew || emptyTab || openPath !== null || !fileTabs.tabs.some((tab) => tab.path === treeReturnPath)) return;
 		if (treeReturnPath !== null)
 			dispatchFileTabs(
 				{
@@ -958,7 +1032,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 					path: treeReturnPath,
 				},
 			);
-	}, [canFit, openPath, treeReturnPath, fileTabs.tabs, dispatchFileTabs]);
+	}, [canFit, emptyTab, openPath, treeReturnPath, fileTabs.tabs, dispatchFileTabs]);
 	const openFile = (
 		path: string,
 		options:
@@ -1165,6 +1239,9 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 			dispatch: dispatchFileTabs,
 			cwd,
 			treeReturnPath,
+			emptyTab,
+			closeEmptyTab,
+			showTreeOverTabs,
 			onAttachContext: attachToChat,
 			onRevealInTree: revealInTree,
 		},
@@ -1344,7 +1421,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 						{openPath === null ? (
 							<FilesEmpty
 								hasTree={treeIsShown}
-								tabCount={fileTabs.tabs.length}
+								tabCount={emptyTab ? 0 : fileTabs.tabs.length}
 								inSession={sessionId !== undefined}
 							/>
 						) : (

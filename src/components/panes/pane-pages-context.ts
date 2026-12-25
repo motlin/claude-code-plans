@@ -40,6 +40,8 @@ export interface PublishedPages extends PanePages
 	closeMany: (ids: readonly string[], show: string | null, onDeclined: () => void) => void;
 	/** Closes the pane's own tab from beside its pages, which shows a page; without it, closing that tab closes the pane. */
 	closePaneTab?: () => void;
+	/** Shows the pane's own tab in place of the shown page, once the pane is in front; absent when no page is covered. */
+	openPaneTab?: () => void;
 	/** Moves the tab `delta` places along the pane's own order. */
 	reorder: (id: string, delta: number) => void;
 	/** Keeps a preview tab open. */

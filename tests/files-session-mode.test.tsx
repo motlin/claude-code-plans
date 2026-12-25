@@ -14,6 +14,7 @@ import
 	sessionFileLabel,
 } from "../src/components/panes/session-file-sources";
 import {PanePagesContext, type PanePagesApi, type PublishedPages} from "../src/components/panes/pane-pages-context";
+import {resetEmptyFilesTabs, setEmptyFilesTab} from "../src/components/panes/empty-files-tab";
 import {resetFilesTreeShown} from "../src/components/panes/files-tree-shown";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
@@ -374,6 +375,7 @@ function sourceItems(): Array<[string, string | null]>
 beforeEach(() =>
 {
 	installLocalStorage();
+	resetEmptyFilesTabs();
 	resetFilesTreeShown();
 	listing = ROOT_LISTING;
 	fileContents = new Map();
@@ -1475,6 +1477,180 @@ describe("Files pane narrower than 400px", () =>
 					viewer: true,
 					preview: true,
 					empty: false,
+				},
+			},
+		);
+	});
+
+	it("keeps the empty Files tab beside a shown file until a file opened from it, its close or the pane's takes it", async () =>
+	{
+		const observers = installWidthObservers();
+		fileContents.set(AGENT, "export const agent = 1;\n");
+		fileContents.set("/home/alice/example/src/read-only.ts", "export const readOnly = 1;\n");
+		/** Mounts the still-open pane again, as hiding and showing the side panel does. */
+		const remount = async (emptyTab?: true) =>
+		{
+			cleanup();
+			unregister();
+			if (emptyTab) setEmptyFilesTab(SESSION_ID, true);
+			const mounted = await openPane(
+				{
+					toggle: false,
+					inSidePanel: true,
+				},
+			);
+			resize(observers, 500);
+			return mounted;
+		};
+		const shown = (mounted: HTMLElement) => (
+		{
+			tabs: publishedPages?.tabs.map((tab) => [tab.label, tab.preview]),
+			activeId: publishedPages?.activeId,
+			showPaneTab: publishedPages?.showPaneTab,
+			opensPaneTab: publishedPages?.openPaneTab !== undefined,
+			treePressed: state(mounted).toggle[1],
+			// A pane this wide shows the open file whenever it shows no note.
+			note: ["No file selected", "Open files appear here"].filter(
+				(title) => within(mounted).queryByText(title) !== null,
+			),
+		});
+		const perform = async (run: () => void) =>
+		{
+			act(run);
+			await flush();
+		};
+		const openPaneTab = async () => perform(() => publishedPages?.openPaneTab?.());
+
+		await openAgent(
+			await openPane(
+				{
+					inSidePanel: true,
+				},
+			),
+		);
+		let pane = await remount(true);
+		const restored = shown(pane);
+		await openPaneTab();
+		const paneTabOpened = shown(pane);
+		await openPaneTab();
+		clickToggle(pane);
+		await flush();
+		const toggledBack = shown(pane);
+		await openPaneTab();
+		await perform(() => publishedPages?.activate(AGENT));
+		const activated = shown(pane);
+		await openPaneTab();
+		resize(observers, 360);
+		resize(observers, 500);
+		await flush();
+		const widened = shown(pane);
+		pane = await remount();
+		const remounted = shown(pane);
+		await switchMode(pane, "Session");
+		fireEvent.click(
+			within(pane).getByRole(
+				"button",
+				{
+					name: "src/read-only.ts",
+				},
+			),
+		);
+		await flush();
+		const opened = shown(pane);
+		const usedUp = shown(await remount());
+		pane = await remount(true);
+		await perform(() => publishedPages?.closePaneTab?.());
+		const paneTabClosed = shown(pane);
+		pane = await remount(true);
+		clickToggle(pane);
+		act(() =>
+		{
+			filterInput(pane).focus();
+		});
+		pressFilesShortcut();
+		await flush();
+		cleanup();
+		unregister();
+		await openAgent(
+			await openPane(
+				{
+					inSidePanel: true,
+				},
+			),
+		);
+		const reopened =
+		{
+			tabs: publishedPages?.tabs.map((tab) => tab.label),
+			showPaneTab: publishedPages?.showPaneTab,
+		};
+
+		const READ_ONLY = "/home/alice/example/src/read-only.ts";
+		const agentShown =
+		{
+			tabs: [["agent.ts", true]],
+			activeId: AGENT,
+			showPaneTab: true,
+			opensPaneTab: true,
+			treePressed: "false",
+			note: [],
+		};
+		const treeOverTabs =
+		{
+			...agentShown,
+			activeId: null,
+			opensPaneTab: false,
+			treePressed: "true",
+			note: ["Open files appear here"],
+		};
+		const readOnlyShown =
+		{
+			tabs: [
+				["agent.ts", false],
+				["read-only.ts", true],
+			],
+			activeId: READ_ONLY,
+			showPaneTab: false,
+			opensPaneTab: false,
+			treePressed: "false",
+			note: [],
+		};
+		expect(
+			{
+				restored,
+				paneTabOpened,
+				toggledBack,
+				activated,
+				widened,
+				remounted,
+				opened,
+				usedUp,
+				paneTabClosed,
+				reopened,
+			},
+		).toStrictEqual(
+			{
+				restored: agentShown,
+				paneTabOpened: treeOverTabs,
+				toggledBack: agentShown,
+				// Showing a file from the full tree peeks the tree beside it.
+				activated:
+				{
+					...agentShown,
+					treePressed: "true",
+				},
+				widened: treeOverTabs,
+				remounted: treeOverTabs,
+				opened:
+				{
+					...readOnlyShown,
+					treePressed: "true",
+				},
+				usedUp: readOnlyShown,
+				paneTabClosed: readOnlyShown,
+				reopened:
+				{
+					tabs: ["agent.ts"],
+					showPaneTab: false,
 				},
 			},
 		);

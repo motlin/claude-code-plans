@@ -27,6 +27,8 @@ export type FileTabsAction =
 			type: "open";
 			path: string;
 			pin: boolean;
+			/** The file takes the place of the pane's own empty "Files" tab, so it replaces no preview tab. */
+			fromEmptyTab?: true;
 	  }
 	|
 	  {
@@ -131,6 +133,18 @@ function indexOf(state: FileTabsState, path: string): number
 	return state.tabs.findIndex((tab) => tab.path === path);
 }
 
+function keepAll(state: FileTabsState): FileTabsState
+{
+	return {
+		...state,
+		tabs: state.tabs.map((tab) => (
+		{
+			...tab,
+			preview: false,
+		})),
+	};
+}
+
 function open(state: FileTabsState, path: string, pin: boolean): FileTabsState
 {
 	const existing = state.tabs[indexOf(state, path)];
@@ -227,7 +241,11 @@ export function fileTabsReducer(state: FileTabsState, action: FileTabsAction, op
 	switch (action.type)
 	{
 		case "open":
-			return open(state, action.path, action.pin || !options.previewTabs);
+			return open(
+				action.fromEmptyTab === true ? keepAll(state) : state,
+				action.path,
+				action.pin || !options.previewTabs,
+			);
 		case "pin":
 		{
 			const tab = state.tabs[indexOf(state, action.path)];
