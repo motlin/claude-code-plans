@@ -673,13 +673,12 @@ describe("SideChat variants", () =>
 		);
 	});
 
-	it("gives the docked body upstream's side chat root and empty-state note, without the Sees N messages strip", () =>
+	it("gives the docked body upstream's side chat root and a bare empty thread, without a note or the Sees N messages strip", () =>
 	{
 		openDocked();
 		const pane = dockedPane();
 		if (pane === null) throw new Error("No docked pane");
 		const root = pane.querySelector<HTMLElement>(".epitaxy-side-chat");
-		const note = pane.querySelector<HTMLElement>('[role="note"]');
 		expect(
 			{
 				root:
@@ -692,16 +691,8 @@ describe("SideChat variants", () =>
 					className: root?.className,
 					composerClassName: root?.children[1]?.className,
 				},
-				note:
-				{
-					text: note?.textContent,
-					className: note?.className,
-					banners: [...(note?.querySelectorAll<HTMLElement>('[data-cds="Banner"]') ?? [])].map((banner) => (
-					{
-						variant: banner.getAttribute("data-banner-variant"),
-						keyline: banner.getAttribute("data-composer-keyline"),
-					})),
-				},
+				thread: root?.children[0]?.outerHTML,
+				note: within(pane).queryByRole("note"),
 				sees: within(pane).queryByText(/Sees \d+ messages from main chat/),
 			},
 		).toStrictEqual(
@@ -716,17 +707,8 @@ describe("SideChat variants", () =>
 					className: "epitaxy-side-chat flex h-full min-h-0 flex-col pt-md outline-none",
 					composerClassName: "relative shrink-0 px-md pb-md flex flex-col gap-2",
 				},
-				note:
-				{
-					text: "Claude sees this session. Nothing here is added to it.",
-					className: "w-full band-enter mt-auto shrink-0",
-					banners: [
-						{
-							variant: "neutral",
-							keyline: "glyph",
-						},
-					],
-				},
+				thread: '<div class="min-h-0 flex-1"></div>',
+				note: null,
 				sees: null,
 			},
 		);

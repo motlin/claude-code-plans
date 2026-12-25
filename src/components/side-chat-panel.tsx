@@ -1,7 +1,6 @@
 import {ArrowUp, ExternalLink, PanelRight, Square, Trash2, X} from "lucide-react";
 import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useRef} from "react";
 
-import {useBandEnter} from "../hooks/use-band-enter";
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {useSideChatScroll} from "../hooks/use-side-chat-scroll";
 import {insertAtCaret} from "../hooks/use-type-to-focus";
@@ -24,7 +23,6 @@ import
 import {viewOf} from "../lib/view-of";
 import {CARD_BODY_CLASS, CARD_CLASS, CARD_FILL_CLASS, TILE_CLASS, TILE_REMOVE_CLASS} from "./attachment-tile-classes";
 import {ExcerptQuote} from "./excerpt-quote";
-import {NoticeBanner} from "./notice-banner";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
@@ -41,8 +39,6 @@ export type SideChatVariant = "floating" | "docked" | "popout";
 
 /** Upstream `$M`'s reset commands: typed as the question, they clear the thread instead of asking. */
 const RESET_COMMAND = /^\/(?:clear|reset|new)(?:\s|$)/i;
-
-const EMPTY_NOTE = "Claude sees this session. Nothing here is added to it.";
 
 /** The docked side chat as upstream's one session page (`chat:side-chat:<id>`) of the side panel's strip. */
 function sideChatPages(sessionId: string, name: string | undefined, status: SideChatStatus | null): PublishedPages
@@ -113,8 +109,6 @@ export function SideChatPanel({
 	const {entries, excerpts, draft, error, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
-	// The empty-state note fades in as upstream's epitaxy-band-enter when /clear brings it back.
-	const bandSlot = useBandEnter<HTMLDivElement>();
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
 	const pending = pendingEntry !== undefined;
 	const workingStatus = pendingEntry === undefined ? null : pendingEntry.stopping === true ? "Stopping…" : "Working";
@@ -188,19 +182,7 @@ export function SideChatPanel({
 
 	const thread =
 		lastEntry === undefined ? (
-			variant === "docked" ? (
-				<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-md pb-sm">
-					<div role="note" className="w-full band-enter mt-auto shrink-0">
-						<NoticeBanner>
-							<span aria-atomic="true" className="select-text">
-								{EMPTY_NOTE}
-							</span>
-						</NoticeBanner>
-					</div>
-				</div>
-			) : (
-				variant === "popout" && <div className="flex-1" />
-			)
+			variant !== "floating" && <div className="min-h-0 flex-1" />
 		) : (
 			<div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
 				<div
@@ -317,7 +299,6 @@ export function SideChatPanel({
 					aria-label="Side chat"
 					data-side-session-pane=""
 					data-escape-owner=""
-					ref={bandSlot}
 					className="epitaxy-side-chat flex h-full min-h-0 flex-col pt-md outline-none"
 					onKeyDownCapture={onKeyDownCapture}
 				>
