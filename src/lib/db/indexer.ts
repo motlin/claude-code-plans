@@ -32,7 +32,7 @@ import {currentJsonlState, foldJsonl, IncrementalJsonlCache} from "../incrementa
 import {bridgePushedTitle} from "../bridge-pushed-title-store";
 import {extractTitleFromContent} from "../markdown-utils.server";
 import {listTrackedFiles} from "../git-tracked";
-import {trackActivity} from "../perf/event-loop-stalls";
+import {trackActivity, trackActivitySync} from "../perf/event-loop-stalls";
 import {announceTranscriptIndexed} from "../awaited-transcripts";
 import * as schema from "./schema";
 import {ArtifactEventCollector, deleteArtifactEventsForSessions, replaceArtifactEvents} from "./artifact-index";
@@ -52,7 +52,15 @@ import
 	sessionBridgeMetadataKey,
 	sessionRemoteControlColumn,
 } from "./bridge-session-index";
+import
+{
+	deleteSessionMessages,
+	hasExactlyMessageRows,
+	writeSessionMessages,
+	type IndexedMessage,
+} from "./session-message-index";
 import {defined} from "../defined";
+import {KeyedMutex} from "../keyed-mutex";
 import {nonEmpty} from "../non-empty";
 import {asRecord, isRecord} from "../narrow";
 
@@ -63,8 +71,6 @@ const PLAN_PATH_RE = /\.claude\/plans\/([^/]+\.md)$/;
 const TURN_END_SUBTYPES: ReadonlySet<unknown> = new Set(["turn_duration", "stop_hook_summary", "away_summary"]);
 const FILE_CONTENT_CACHE_PREFIX = "file-content:";
 const FILE_CONTENT_CLEANUP_BATCH_SIZE = 100;
-// Four bound values per row keep each insert below SQLite's historical 999-variable limit.
-const SESSION_MESSAGE_INSERT_BATCH_SIZE = 200;
 export const FILE_CONTENT_SIZE_CAP_BYTES = 5 * 1024 * 1024;
 const resolvedProjectsDirectories = new Map<string, string>();
 
@@ -480,17 +486,19 @@ export async function scanFileContentRoots(
 		}
 	}
 
-	const indexedPaths = db.all<
-	{
-		path: string;
-	}>(sql`SELECT path FROM file_content`);
-	const stalePaths = indexedPaths
-		.map((indexedPath) => indexedPath.path)
-		.filter(
-			(indexedPath) =>
-				!isPathInsideFileContentRoots(indexedPath, roots) ||
-				(scanComplete && !discoveredPaths.has(indexedPath)),
-		);
+	const stalePaths = trackActivitySync("file-content stale paths", () =>
+		db
+			.all<
+			{
+				path: string;
+			}>(sql`SELECT path FROM file_content`)
+			.map((indexedPath) => indexedPath.path)
+			.filter(
+				(indexedPath) =>
+					!isPathInsideFileContentRoots(indexedPath, roots) ||
+					(scanComplete && !discoveredPaths.has(indexedPath)),
+			),
+	);
 	for (let offset = 0; offset < stalePaths.length; offset += FILE_CONTENT_CLEANUP_BATCH_SIZE)
 	{
 		signal?.throwIfAborted();
@@ -722,14 +730,6 @@ function applySubagentLinks(db: IndexDb, links: readonly SubagentLink[], parentA
 			sql`UPDATE subagents SET parent_agent_id = COALESCE(parent_agent_id, ${parentAgentId}), description = COALESCE(${description}, description) WHERE id = ${agentId}`,
 		);
 	}
-}
-
-interface IndexedMessage
-{
-	sessionId: string;
-	messageIndex: number;
-	role: "user" | "assistant";
-	text: string | null;
 }
 
 /** Upstream trims a described row's message to one line; this keeps the stored copy short. */
@@ -1197,7 +1197,9 @@ async function indexJsonlFileWithLinks(
 			},
 			cache,
 		);
-		const linkedPlans = await persistSessionIndexState(db, filePath, project, fileStat, state);
+		const linkedPlans = await sessionPersists.run(sessionId, async () =>
+			persistSessionIndexState(db, filePath, project, fileStat, state),
+		);
 		return {
 			linkedPlans,
 			subagentLinks: state.subagentLinks.links,
@@ -1205,6 +1207,13 @@ async function indexJsonlFileWithLinks(
 	};
 	return cache === undefined ? parseAndPersist() : cache.exclusive(filePath, parseAndPersist);
 }
+
+/**
+ * One persist per session at a time: it yields between message batches, and the scan, the watcher and the hook
+ * dispatcher can all index a session at once. Keyed by session id, not path, because a session that moved project has
+ * two paths and one set of rows.
+ */
+const sessionPersists = new KeyedMutex();
 
 async function persistSessionIndexState(
 	db: IndexDb,
@@ -1221,6 +1230,35 @@ async function persistSessionIndexState(
 	const messageCount = state.messages.count();
 	// sessions.mtime_ms is the activity time every list sorts and stamps by.
 	const activityAt = state.lastRecordAt ?? fileStat.mtimeMs;
+	// The directory encoding is lossy (dots become dashes), so a recorded cwd that
+	// encodes to this project is the exact path; probing the filesystem is a fallback.
+	const projectPath = state.anchoredSessionCwd ?? (await resolveProjectPath(project));
+
+	// Structured message rows and their per-message search rows. Role and order are retained here so
+	// consumers never need to tail the JSONL to recover the latest substantive assistant response.
+	// A resumed state starts after the rows it already wrote, as long as nothing else replaced them.
+	const {indexedMessages, persistedMessages} = state;
+	const resumed =
+		persistedMessages > 0 &&
+		hasExactlyMessageRows(
+			db,
+			sessionId,
+			{
+				messages: persistedMessages,
+				content: state.persistedContentRows,
+			},
+		);
+	const finishMessages = await writeSessionMessages(
+		db,
+		sessionId,
+		indexedMessages,
+		resumed ? persistedMessages : null,
+	);
+
+	// Nothing below awaits, so readers see the session's row, its last messages and its indexed_files row change together.
+	finishMessages();
+	state.persistedMessages = indexedMessages.length;
+	state.persistedContentRows = indexedMessages.filter((message) => message.text !== null).length;
 
 	// Upsert plan links, keeping the ones this pass added: a re-parse after an append must not re-announce old links.
 	const newlyLinkedPlans: string[] = [];
@@ -1242,10 +1280,6 @@ async function persistSessionIndexState(
 
 	const existingSession = db.select().from(schema.sessions).where(eq(schema.sessions.id, sessionId)).get();
 	const firstPrompt = state.firstPrompt.result();
-	// The directory encoding is lossy (dots become dashes), so a recorded cwd that
-	// encodes to this project is the exact path; probing the filesystem is a fallback.
-	const projectPath = state.anchoredSessionCwd ?? (await resolveProjectPath(project));
-
 	persistProject(db, project, projectPath, fileStat.mtimeMs);
 	if (existingSession)
 	{
@@ -1330,54 +1364,6 @@ async function persistSessionIndexState(
 			)
 			.run();
 	}
-
-	// Replace structured message rows and their per-message search rows. Role and order are retained here so
-	// consumers never need to tail the JSONL to recover the latest substantive assistant response.
-	// A resumed state appends the rows after the ones it already wrote, as long as nothing else replaced them, so a
-	// live append tokenizes only the new messages.
-	const {indexedMessages, persistedMessages} = state;
-	let contentRows = 0;
-	db.transaction((transaction) =>
-	{
-		const persisted =
-			persistedMessages > 0
-				? transaction.get<
-					{
-						messages: number;
-						content: number;
-					}>(
-						sql`SELECT
-							(SELECT count(*) FROM session_messages WHERE session_id = ${sessionId}) AS messages,
-							(SELECT count(*) FROM message_content WHERE session_id = ${sessionId}) AS content`,
-					)
-				: undefined;
-		const resumed = persisted?.messages === persistedMessages && persisted.content === state.persistedContentRows;
-		if (!resumed)
-		{
-			transaction.delete(schema.sessionMessages).where(eq(schema.sessionMessages.sessionId, sessionId)).run();
-			transaction.run(sql`DELETE FROM message_content WHERE session_id = ${sessionId}`);
-		}
-		const firstNew = resumed ? persistedMessages : 0;
-		for (let offset = firstNew; offset < indexedMessages.length; offset += SESSION_MESSAGE_INSERT_BATCH_SIZE)
-		{
-			transaction
-				.insert(schema.sessionMessages)
-				.values(indexedMessages.slice(offset, offset + SESSION_MESSAGE_INSERT_BATCH_SIZE))
-				.run();
-		}
-		const inserted =
-			firstNew < indexedMessages.length
-				? transaction.run(
-						sql`INSERT INTO message_content(session_id, message_index, content)
-							SELECT session_id, message_index, text FROM session_messages
-							WHERE session_id = ${sessionId} AND message_index >= ${firstNew} AND text IS NOT NULL
-							ORDER BY message_index`,
-					).changes
-				: 0;
-		contentRows = (resumed ? state.persistedContentRows : 0) + inserted;
-	});
-	state.persistedMessages = indexedMessages.length;
-	state.persistedContentRows = contentRows;
 
 	db.transaction((transaction) =>
 	{
@@ -2540,9 +2526,8 @@ function deleteSessionRows(indexDb: IndexDb, summariesDb: IndexDb, sessionId: st
 	summariesDb.delete(schema.summaries).where(eq(schema.summaries.sessionId, sessionId)).run();
 	summariesDb.delete(schema.turnVerdicts).where(eq(schema.turnVerdicts.sessionId, sessionId)).run();
 	summariesDb.delete(schema.generatedTitles).where(eq(schema.generatedTitles.sessionId, sessionId)).run();
-	indexDb.run(sql`DELETE FROM message_content WHERE session_id = ${sessionId}`);
+	deleteSessionMessages(indexDb, sessionId);
 	indexDb.delete(schema.sessions).where(eq(schema.sessions.id, sessionId)).run();
-	indexDb.delete(schema.sessionMessages).where(eq(schema.sessionMessages.sessionId, sessionId)).run();
 	indexDb.delete(schema.sessionMcpTools).where(eq(schema.sessionMcpTools.sessionId, sessionId)).run();
 	deleteArtifactEventsForSessions(indexDb, [sessionId]);
 	deleteRoutinesForSessions(indexDb, [sessionId]);

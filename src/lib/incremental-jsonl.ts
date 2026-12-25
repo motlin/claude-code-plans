@@ -1,6 +1,7 @@
 import {stat} from "node:fs/promises";
 import {destroyStream} from "./line-reader";
 import {defined} from "./defined";
+import {KeyedMutex} from "./keyed-mutex";
 import {trackedCreateReadStream} from "./perf/tracked-fs";
 
 /** Bytes re-read before a cached offset to confirm the file still holds what was parsed, not a rewrite. */
@@ -34,7 +35,7 @@ interface Entry<S>
 export class IncrementalJsonlCache<S>
 {
 	private readonly entries = new Map<string, Entry<S>>();
-	private readonly locks = new Map<string, Promise<unknown>>();
+	private readonly mutex = new KeyedMutex();
 
 	constructor(private readonly maxEntries: number)
 	{
@@ -46,18 +47,7 @@ export class IncrementalJsonlCache<S>
 	 */
 	async exclusive<T>(path: string, fn: () => Promise<T>): Promise<T>
 	{
-		const previous = this.locks.get(path) ?? Promise.resolve();
-		const run = previous.then(fn, fn);
-		const settled = run.catch(() => undefined);
-		this.locks.set(path, settled);
-		try
-		{
-			return await run;
-		}
-		finally
-		{
-			if (this.locks.get(path) === settled) this.locks.delete(path);
-		}
+		return this.mutex.run(path, fn);
 	}
 
 	get(path: string): Entry<S> | undefined

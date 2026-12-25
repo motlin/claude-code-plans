@@ -1,10 +1,11 @@
-import {eq, desc, asc, sql, and, inArray, isNotNull, like, getTableColumns, type SQL} from "drizzle-orm";
+import {eq, desc, asc, sql, and, inArray, isNotNull, like, not, getTableColumns, type SQL} from "drizzle-orm";
 import type {MentionRosterRow} from "../mention-sessions";
 import {randomUUID} from "node:crypto";
 import {basename, dirname, relative, sep} from "node:path";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
 import {sessionRemoteControlColumn} from "./bridge-session-index";
+import {hasPartialMessages} from "./session-message-index";
 import {displayedSessionTitle} from "../session-title-generator";
 import {type SessionDisplayTitle, sessionDisplayTitle} from "../session-stand-in-title";
 import type {SessionEntry, SessionPrLink} from "../sessions";
@@ -1044,6 +1045,7 @@ export interface MessageContentSearchOptions
  * Sessions whose transcript contains every term, best first. message_content holds one row per message so appends
  * stay cheap; this regroups the rows into one document per session: a session matches when each term appears in
  * some message, ranks by the summed bm25 of its matching messages, and takes its snippet from the best of them.
+ * A session whose messages are only partly written is left out until they all are.
  */
 export function searchMessageContentSessions(
 	db: IndexDb,
@@ -1076,7 +1078,7 @@ export function searchMessageContentSessions(
 					s.project_id, s.mtime_ms, s.title
 				FROM h
 				LEFT JOIN sessions s ON s.id = h.session_id
-				WHERE 1${everyTerm}${sessionFilters}
+				WHERE NOT ${hasPartialMessages(sql`h.session_id`)}${everyTerm}${sessionFilters}
 				GROUP BY h.session_id
 				ORDER BY rank, s.mtime_ms DESC, h.session_id
 				LIMIT ${limit}
@@ -1658,7 +1660,10 @@ export function getSessionDirectory(db: IndexDb, sessionId: string): string | nu
 	return getSessionMeta(db, sessionId)?.cwd ?? getSessionProjectPath(db, sessionId);
 }
 
-/** Return the latest assistant text row that contains prose, skipping tool-only turns. */
+/**
+ * Return the latest assistant text row that contains prose, skipping tool-only turns. Null while the session's messages
+ * are only partly written.
+ */
 export function getLastSubstantiveAssistantText(db: IndexDb, sessionId: string): string | null
 {
 	const row = db
@@ -1673,6 +1678,7 @@ export function getLastSubstantiveAssistantText(db: IndexDb, sessionId: string):
 				eq(schema.sessionMessages.sessionId, sessionId),
 				eq(schema.sessionMessages.role, "assistant"),
 				sql`length(trim(${schema.sessionMessages.text})) > 0`,
+				not(hasPartialMessages(sql`${sessionId}`)),
 			),
 		)
 		.orderBy(desc(schema.sessionMessages.messageIndex))

@@ -8,7 +8,8 @@ interface QueuedJob
 	reject: (error: unknown) => void;
 }
 
-async function yieldToEventLoop(): Promise<void>
+/** Resolves on the next loop turn, after waiting timers, requests and SSE streams have had theirs. */
+export async function yieldToEventLoop(): Promise<void>
 {
 	return new Promise((resolve) =>
 	{

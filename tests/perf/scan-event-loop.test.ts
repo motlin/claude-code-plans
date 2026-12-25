@@ -1,11 +1,12 @@
 import {spawn, type ChildProcess} from "node:child_process";
-import {copyFileSync, mkdirSync, mkdtempSync, rmSync} from "node:fs";
+import {appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {afterEach, describe, expect, it} from "vite-plus/test";
-import {openAppDb, type AppDb} from "../../src/lib/db/connection";
+import {openAppDb, openTestDb, type AppDb} from "../../src/lib/db/connection";
 import {fullScan} from "../../src/lib/db/indexer";
+import {getLastSubstantiveAssistantText, searchMessageContentDb} from "../../src/lib/db/queries";
 import {startStallMonitor, type EventLoopStall} from "../../src/lib/perf/event-loop-stalls";
 import {PERF_SHAPES, generateTranscript} from "./fixtures/generate-transcript";
 
@@ -180,6 +181,167 @@ describe("fullScan and the event loop", () =>
 			{
 				stalls: [],
 				code: "SQLITE_BUSY",
+			},
+		);
+	}, 60_000);
+
+	it("writes a long transcript a bounded number of messages per loop turn, only the changed ones, and hides it from readers until all are written", async () =>
+	{
+		const messageCount = 1000;
+		const maxMessagesPerTurn = 200;
+		const root = mkdtempSync(join(tmpdir(), "scan-long-transcript-"));
+		cleanups.push(() =>
+		{
+			rmSync(
+				root,
+				{
+					recursive: true,
+					force: true,
+				},
+			);
+		});
+		const projectsDir = join(root, "projects");
+		mkdirSync(
+			join(projectsDir, "-repo"),
+			{
+				recursive: true,
+			},
+		);
+		const sessionId = "00000000-0000-4000-8000-000000000001";
+		const file = join(projectsDir, "-repo", `${sessionId}.jsonl`);
+		const message = (text: string) =>
+			`${JSON.stringify(
+				{
+					type: "assistant",
+					message:
+					{
+						role: "assistant",
+						content: [
+							{
+								type: "text",
+								text,
+							},
+						],
+					},
+				},
+			)}\n`;
+		const transcript = (generation: string) =>
+			Array.from(
+				{
+					length: messageCount,
+				},
+				(_, index) => message(`findable ${generation} ${index}`),
+			).join("");
+
+		const db = openTestDb();
+		cleanups.push(() =>
+		{
+			db.close();
+		});
+		let writesInTurn = 0;
+		db.index.$client.function("note_message_write", () =>
+		{
+			writesInTurn++;
+			return null;
+		});
+		db.index.$client.exec(
+			"CREATE TEMP TRIGGER note_message_write AFTER INSERT ON main.message_content BEGIN SELECT note_message_write(); END",
+		);
+
+		/** What a reader sees on each loop turn of one scan, without repeats, and how many messages each turn wrote. */
+		const scan = async () =>
+		{
+			const seen: unknown[] = [];
+			const writes: number[] = [];
+			const observe = (): void =>
+			{
+				const state =
+				{
+					hits: searchMessageContentDb(db.index, "findable").map((hit) => hit.messageCount),
+					lastText: getLastSubstantiveAssistantText(db.index, sessionId),
+				};
+				if (JSON.stringify(state) !== JSON.stringify(seen.at(-1))) seen.push(state);
+				if (writesInTurn > 0) writes.push(writesInTurn);
+				writesInTurn = 0;
+			};
+			let nextTurn: NodeJS.Immediate | undefined;
+			const observeTurn = (): void =>
+			{
+				observe();
+				nextTurn = setImmediate(observeTurn);
+			};
+			observeTurn();
+			try
+			{
+				await fullScan(db.index, db.summaries, projectsDir);
+			}
+			finally
+			{
+				clearImmediate(nextTurn);
+			}
+			observe();
+			return {
+				seen,
+				longestTurn: Math.max(...writes),
+				written: writes.reduce((sum, count) => sum + count, 0),
+			};
+		};
+
+		writeFileSync(file, transcript("first"));
+		const firstScan = await scan();
+		appendFileSync(file, message("findable appended"));
+		const scanAfterAppend = await scan();
+		writeFileSync(file, transcript("rewritten"));
+		const scanAfterRewrite = await scan();
+
+		const hidden =
+		{
+			hits: [],
+			lastText: null,
+		};
+		const first =
+		{
+			hits: [messageCount],
+			lastText: `findable first ${messageCount - 1}`,
+		};
+		const appended =
+		{
+			hits: [messageCount + 1],
+			lastText: "findable appended",
+		};
+		expect(
+			{
+				firstScan,
+				scanAfterAppend,
+				scanAfterRewrite,
+			},
+		).toStrictEqual(
+			{
+				firstScan:
+				{
+					seen: [hidden, first],
+					longestTurn: maxMessagesPerTurn,
+					written: messageCount,
+				},
+				scanAfterAppend:
+				{
+					seen: [first, appended],
+					longestTurn: 1,
+					written: 1,
+				},
+				scanAfterRewrite:
+				{
+					seen: [
+						appended,
+						hidden,
+						{
+							hits: [messageCount],
+							lastText: `findable rewritten ${messageCount - 1}`,
+						},
+					],
+					longestTurn: maxMessagesPerTurn,
+					written: messageCount,
+				},
 			},
 		);
 	}, 60_000);

@@ -2,10 +2,11 @@ import {appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync} from "node
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {sql} from "drizzle-orm";
-import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {openTestDb, type AppDb} from "../../src/lib/db/connection";
 import {createJsonlIndexCache, createSubagentIndexCache, indexFile, indexJsonlFile} from "../../src/lib/db/indexer";
 import {searchMessageContentDb} from "../../src/lib/db/queries";
+import * as sessionMessageIndex from "../../src/lib/db/session-message-index";
 import {startStallMonitor, type EventLoopStall} from "../../src/lib/perf/event-loop-stalls";
 import {currentPerfCounters, withPerfScope} from "../../src/lib/perf/server-scope";
 import {createPendingApprovalScanCache, scanPendingApproval} from "../../src/lib/pending-approvals";
@@ -53,6 +54,7 @@ beforeEach(async () =>
 
 afterEach(() =>
 {
+	vi.restoreAllMocks();
 	for (const db of dbs.splice(0)) db.close();
 	rmSync(
 		root,
@@ -401,7 +403,7 @@ describe(`live append to a ${SHAPE.name} transcript`, () =>
 		);
 	}, 600_000);
 
-	it("applies an append once when two re-indexes of the file overlap", async () =>
+	it("applies an append once when re-indexes of the file overlap, and keeps one that overtakes a full re-index", async () =>
 	{
 		const live = openDb();
 		const cache = createJsonlIndexCache();
@@ -433,14 +435,23 @@ describe(`live append to a ${SHAPE.name} transcript`, () =>
 			),
 		]);
 		append(2);
-		await indexJsonlFile(
-			live.index,
-			file,
-			PROJECT,
-			{
-				cache,
-			},
-		);
+		let overtaking: Promise<unknown> | undefined;
+		const {writeSessionMessages} = sessionMessageIndex;
+		vi.spyOn(sessionMessageIndex, "writeSessionMessages").mockImplementationOnce(async (...args) =>
+		{
+			append(3);
+			overtaking = indexJsonlFile(
+				live.index,
+				file,
+				PROJECT,
+				{
+					cache,
+				},
+			);
+			return writeSessionMessages(...args);
+		});
+		await indexJsonlFile(live.index, file, PROJECT);
+		await overtaking;
 
 		const fresh = openDb();
 		await indexJsonlFile(fresh.index, file, PROJECT);

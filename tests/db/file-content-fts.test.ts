@@ -2,7 +2,7 @@ import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, w
 import {homedir, tmpdir} from "node:os";
 import {join, parse} from "node:path";
 import {eq, sql} from "drizzle-orm";
-import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {resolveConfiguredFileRoots, resolveFileSearchRoots} from "../../src/lib/config";
 import {openAppDb, openTestDb, type AppDb} from "../../src/lib/db/connection";
 import
@@ -13,6 +13,7 @@ import
 	scanFileContentRoots,
 } from "../../src/lib/db/indexer";
 import * as schema from "../../src/lib/db/schema";
+import * as eventLoopStalls from "../../src/lib/perf/event-loop-stalls";
 import {__testing as watcherTesting} from "../../src/lib/watcher";
 import {runGit} from "../git-fixture";
 
@@ -411,15 +412,20 @@ describe("file content FTS", () =>
 		await scanFileContentRoots(db.index, [allowedRoot], EMPTY_IGNORED_DIR_NAMES);
 		git("rm", "--force", "--quiet", "alice.txt");
 
+		const trackActivitySync = vi.spyOn(eventLoopStalls, "trackActivitySync");
 		await scanFileContentRoots(db.index, [allowedRoot], EMPTY_IGNORED_DIR_NAMES);
+		const activities = trackActivitySync.mock.calls.map(([label]) => label);
+		trackActivitySync.mockRestore();
 
 		expect(
 			{
+				activities,
 				indexedPaths: indexedPaths(),
 				rows: rows(),
 			},
 		).toStrictEqual(
 			{
+				activities: ["file-content stale paths"],
 				indexedPaths: [],
 				rows: [],
 			},
