@@ -47,10 +47,10 @@ type Item =
 			kind: "annotation";
 	  } & DiffAnnotation);
 
-/** Where the diff comments `composePrompt` puts ahead of the rest of a prompt end; 0 when it starts with none. */
-export function leadingDiffCommentsEnd(prompt: string): number
+/** Where the diff comments that begin at `start` end; `start` when none do. */
+export function leadingDiffCommentsEnd(prompt: string, start: number): number
 {
-	let end = 0;
+	let end = start;
 	for (;;)
 	{
 		COMMENT_START_RE.lastIndex = end;

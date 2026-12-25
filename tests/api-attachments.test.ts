@@ -382,7 +382,7 @@ describe("attachment chips", () =>
 		).toBe("screenshot.png");
 	});
 
-	it("serializes image and file paths ahead of the prompt, in attach order", () =>
+	it("serializes the file line, then image paths, ahead of the prompt", () =>
 	{
 		const context: ContextAttachment[] = [
 			{
@@ -398,7 +398,7 @@ describe("attachment chips", () =>
 		];
 
 		expect(composePrompt("What is wrong here?", context, [])).toBe(
-			["/cache/attachments/a.png", "@/cache/attachments/b.md", "What is wrong here?"].join("\n\n"),
+			'@"/cache/attachments/b.md"\n/cache/attachments/a.png\n\nWhat is wrong here?',
 		);
 	});
 });

@@ -311,10 +311,19 @@ describe("Composer attachments", () =>
 		);
 	});
 
-	it("attaches an uploaded text file as an @ mention of its saved path", async () =>
+	it("keeps an uploaded text file staged through a slash command, then sends its saved path ahead of a /plan description", async () =>
 	{
 		mockUploads(savedAs(`${ATTACHMENTS}/0002.md`));
-		const onSend = renderComposer();
+		const onSend = renderComposer(
+			{
+				...CHIN,
+				mode:
+				{
+					id: "plan",
+					label: "Plan",
+				},
+			},
+		);
 
 		paste(
 			{
@@ -333,14 +342,29 @@ describe("Composer attachments", () =>
 		{
 			expect(document.querySelector("[data-state=pending]")).toBeNull();
 		});
-		fireEvent.keyDown(
-			prompt(),
-			{
-				key: "Enter",
-			},
-		);
+		for (const value of ["/compact", "/plan fix it"])
+		{
+			fireEvent.change(
+				prompt(),
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+			fireEvent.keyDown(
+				prompt(),
+				{
+					key: "Enter",
+				},
+			);
+		}
 
-		expect(onSend.mock.calls).toStrictEqual([[`@${ATTACHMENTS}/0002.md`, {}]]);
+		expect(onSend.mock.calls).toStrictEqual([
+			["/compact", {}],
+			[`@"${ATTACHMENTS}/0002.md"\nfix it`, {}],
+		]);
 	});
 
 	it("uploads files dropped anywhere on the page, behind the page-wide drop scrim", async () =>

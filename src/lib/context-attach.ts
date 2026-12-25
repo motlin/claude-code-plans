@@ -13,7 +13,7 @@ import {mergeRefill} from "./send-rejection";
  * by a fenced excerpt when text was selected; terminal output is fenced alone.
  * The Files, Changes and Terminal panes attach through `attachContext`, which
  * mentions a whole file inline in the session's composer and queues a removable
- * chip for the rest; chips serialize ahead of the prompt on send.
+ * chip for the rest; chips serialize ahead of the prompt on send, whole files as one leading `@"path"` line.
  */
 
 export interface LineRange
@@ -305,12 +305,45 @@ export function contextChipLabel({kind, path, range, text, name: displayName}: C
 	return range.start === range.end ? `${name}:${range.start}` : `${name}:${range.start}-${range.end}`;
 }
 
+/** A chip for a whole file or folder, which sends as a token of the file line. */
+interface WholeFile extends ContextAttachment
+{
+	path: string;
+}
+
+function isWholeFile(chip: ContextAttachment): chip is WholeFile
+{
+	return chip.kind === "file" && chip.path !== undefined && chip.range === undefined && chip.text === undefined;
+}
+
+/** One `@"path"` token of upstream's file line (`t`): a quote or newline in the path can't end it. */
+function fileToken({path}: WholeFile): string
+{
+	return `@"${path.replace(/["\n]/g, encodeURIComponent)}"`;
+}
+
 /**
- * Queued diff comments first (upstream `dl`), then attached context in attach order, then the prompt. Reply
- * chips (upstream `Re`/`De`) lead the body after any file mentions: the first 99 as numbered reply blocks
+ * Whole files first, as upstream's one line of `@"path"` tokens (`n`), which the transcript draws as tiles. Then
+ * queued diff comments (upstream `dl`), other attached context in attach order, and the prompt. Reply chips
+ * (upstream `Re`/`De`) lead the body after any mentions of part of a file: the first 99 as numbered reply blocks
  * and `\n\n\n`, any more as plain quote text after the other attachments.
  */
 export function composePrompt(
+	prompt: string,
+	context: readonly ContextAttachment[],
+	comments: readonly ReviewComment[],
+): string
+{
+	const fileLine = context.filter(isWholeFile).map(fileToken).join(" ");
+	const rest = composeAfterFiles(
+		prompt,
+		context.filter((chip) => !isWholeFile(chip)),
+		comments,
+	);
+	return [fileLine, rest].filter((part) => part !== "").join("\n");
+}
+
+function composeAfterFiles(
 	prompt: string,
 	context: readonly ContextAttachment[],
 	comments: readonly ReviewComment[],

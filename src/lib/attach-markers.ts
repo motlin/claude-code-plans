@@ -165,13 +165,21 @@ function parseNumberedReply(text: string):
 	}
 }
 
-/** Where a numbered reply lead can start: after the diff comments, then file mentions, `composePrompt` puts first. */
-function numberedLeadStart(text: string): number
+function fileMentionsEnd(text: string, start: number): number
 {
-	let end = leadingDiffCommentsEnd(text);
+	let end = start;
 	FILE_MENTION_RE.lastIndex = end;
 	while (FILE_MENTION_RE.test(text)) end = FILE_MENTION_RE.lastIndex;
 	return end;
+}
+
+/**
+ * Where a numbered reply lead can start: after the file line, the diff comments, then the mentions of part of a
+ * file `composePrompt` puts first.
+ */
+function numberedLeadStart(text: string): number
+{
+	return fileMentionsEnd(text, leadingDiffCommentsEnd(text, fileMentionsEnd(text, 0)));
 }
 
 /**
@@ -191,6 +199,7 @@ export function parseReplyLead(text: string): ReplyLead | null
 			parts: textParts(text.slice(single[0].length)),
 		};
 	}
+	if (!text.includes("<!-- reply ")) return null;
 	const leadStart = numberedLeadStart(text);
 	const replies = text.slice(leadStart);
 	const numbered = parseNumberedReply(replies);

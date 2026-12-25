@@ -1086,7 +1086,7 @@ describe("⌘K palette: start a new session", () =>
 		{
 			expect(launchCalls.length).toBe(2);
 		});
-		const prompt = "@/cache/attachments/uuid.txt\n\nsummarize this";
+		const prompt = '@"/cache/attachments/uuid.txt"\nsummarize this';
 		expect(launchCalls.map(launchBody)).toStrictEqual([
 			{
 				cwd: "/users/dev/older",

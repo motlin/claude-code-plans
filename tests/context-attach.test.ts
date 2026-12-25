@@ -188,7 +188,7 @@ describe("diff annotations", () =>
 		).toBe("In `we'ird name.md` at line 4:\n````\n```js\nx\n```\n````\na\n\nb");
 	});
 
-	it("puts the comments ahead of context chips and the prompt, or sends them alone", () =>
+	it("puts the comments after the file line and ahead of the other chips and the prompt, or sends them alone", () =>
 	{
 		const comments = [
 			{
@@ -217,9 +217,9 @@ describe("diff annotations", () =>
 			},
 		).toStrictEqual(
 			{
-				all: "In `src/greet.ts` at line 3:\nUse a constant\n\n\n@src/alice.ts\n\n```\nbob\n```\n\nPlease look",
+				all: '@"src/alice.ts"\nIn `src/greet.ts` at line 3:\nUse a constant\n\n\n```\nbob\n```\n\nPlease look',
 				alone: "In `src/greet.ts` at line 3:\nUse a constant",
-				contextOnly: "@src/alice.ts\n\n```\nbob\n```",
+				contextOnly: '@"src/alice.ts"\n```\nbob\n```',
 				none: "Just a prompt",
 			},
 		);
@@ -279,6 +279,53 @@ describe("context attachments", () =>
 				selection: "@src/greet.ts#L2-3\n```typescript\nconst alice = 1;\nconst bob = 2;\n```",
 				unnumbered: "@README.md\n```\nHello\n```",
 				terminal: "````\n$ echo ```\n```\n````",
+			},
+		);
+	});
+
+	it("sends whole files as one leading line of quoted tokens, ahead of every other chip (upstream n)", () =>
+	{
+		const notes: ContextAttachment =
+		{
+			kind: "file",
+			path: "/cache/attachments/1.md",
+			name: "alice notes.md",
+		};
+		const folder: ContextAttachment =
+		{
+			kind: "file",
+			path: "docs/",
+			name: "docs",
+		};
+		const ranged: ContextAttachment =
+		{
+			kind: "file",
+			path: "src/greet.ts",
+			range:
+			{
+				start: 2,
+				end: 3,
+			},
+		};
+		const oddlyNamed: ContextAttachment =
+		{
+			kind: "file",
+			path: 'a "b"\nc.md',
+			name: "odd.md",
+		};
+		expect(
+			{
+				twoFiles: composePrompt("Please look", [notes, folder], []),
+				filesAlone: composePrompt("", [notes, folder], []),
+				ranged: composePrompt("Please look", [ranged, notes], []),
+				encoded: composePrompt("", [oddlyNamed], []),
+			},
+		).toStrictEqual(
+			{
+				twoFiles: '@"/cache/attachments/1.md" @"docs/"\nPlease look',
+				filesAlone: '@"/cache/attachments/1.md" @"docs/"',
+				ranged: '@"/cache/attachments/1.md"\n@src/greet.ts#L2-3\n\nPlease look',
+				encoded: '@"a %22b%22%0Ac.md"',
 			},
 		);
 	});
@@ -1944,16 +1991,30 @@ describe("reply chips on send (upstream Ie/Re/De)", () =>
 		);
 	});
 
-	it("keeps file mentions in front of the replies", () =>
+	it("keeps the file line, then the ranged mentions, in front of the replies", () =>
 	{
 		const file: ContextAttachment =
 		{
 			kind: "file",
-			path: "alice.ts",
+			path: "/cache/attachments/1.md",
+			name: "alice.md",
 		};
-		expect(composePrompt("p", [reply("q", "c"), file], [])).toBe(
-			`${formatContextAttachment(file)}\n\n<!-- reply 1 -->\n> q\n\nc\n\n\np`,
-		);
+		const ranged: ContextAttachment =
+		{
+			kind: "file",
+			path: "src/greet.ts",
+			range:
+			{
+				start: 2,
+				end: 3,
+			},
+		};
+		expect(
+			[[file], [ranged, file]].map((files) => composePrompt("p", [reply("q", "c"), ...files], [])),
+		).toStrictEqual([
+			'@"/cache/attachments/1.md"\n<!-- reply 1 -->\n> q\n\nc\n\n\np',
+			'@"/cache/attachments/1.md"\n@src/greet.ts#L2-3\n\n<!-- reply 1 -->\n> q\n\nc\n\n\np',
+		]);
 	});
 
 	it("escapes reply markers in comments and collapses runs of blank lines", () =>

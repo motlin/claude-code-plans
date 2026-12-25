@@ -671,33 +671,33 @@
 	},
 	"hot.processTranscript.large-long.calls":
 	{
-		"reason": "raised from 2345 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 15 more calls per transcript, whatever its size. Before that: Claude Code notice rows (f53828072, 2026-11-09, +6), notice subtypes (d1b09646b, 2026-11-09, +1) and the generic tool output shape (e17d7d4f2, 2026-11-10, +52): every plain system/informational record becomes a hook-notice line (stripAnsi, parseHookMessage, hookNotice, capDetails) merged through one pushHookNotice helper, and every paired tool result goes through one addOutputShape call. Those commits raised the small and typical ceilings but missed the large tier, which only runs in merge-group CI. Raised from 2286 to the measurement.",
+		"reason": "raised from 2345 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 12 more calls per transcript, whatever its size. Before that: Claude Code notice rows (f53828072, 2026-11-09, +6), notice subtypes (d1b09646b, 2026-11-09, +1) and the generic tool output shape (e17d7d4f2, 2026-11-10, +52): every plain system/informational record becomes a hook-notice line (stripAnsi, parseHookMessage, hookNotice, capDetails) merged through one pushHookNotice helper, and every paired tool result goes through one addOutputShape call. Those commits raised the small and typical ceilings but missed the large tier, which only runs in merge-group CI. Raised from 2286 to the measurement.",
 		"raisedAt": "2026-12-25",
-		"ceiling": 2360,
+		"ceiling": 2357,
 		"unit": "calls",
 		"tolerance": 0
 	},
 	"hot.processTranscript.large-wide.calls":
 	{
-		"reason": "raised from 892 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 15 more calls per transcript, whatever its size. Before that: Claude Code notice rows (f53828072, 2026-11-09, +6), notice subtypes (d1b09646b, 2026-11-09, +1) and the generic tool output shape (e17d7d4f2, 2026-11-10, +15): every plain system/informational record becomes a hook-notice line (stripAnsi, parseHookMessage, hookNotice, capDetails) merged through one pushHookNotice helper, and every paired tool result goes through one addOutputShape call. Those commits raised the small and typical ceilings but missed the large tier, which only runs in merge-group CI. Raised from 870 to the measurement.",
+		"reason": "raised from 892 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 12 more calls per transcript, whatever its size. Before that: Claude Code notice rows (f53828072, 2026-11-09, +6), notice subtypes (d1b09646b, 2026-11-09, +1) and the generic tool output shape (e17d7d4f2, 2026-11-10, +15): every plain system/informational record becomes a hook-notice line (stripAnsi, parseHookMessage, hookNotice, capDetails) merged through one pushHookNotice helper, and every paired tool result goes through one addOutputShape call. Those commits raised the small and typical ceilings but missed the large tier, which only runs in merge-group CI. Raised from 870 to the measurement.",
 		"raisedAt": "2026-12-25",
-		"ceiling": 907,
+		"ceiling": 904,
 		"unit": "calls",
 		"tolerance": 0
 	},
 	"hot.processTranscript.small.calls":
 	{
-		"reason": "raised from 3656 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 15 more calls per transcript, whatever its size. Before that: Generic tool output shape (2026-11-10, tool-output-details-for-claude-fold / tool-output-body-kinds): every paired tool result goes through one addOutputShape call that screens for note, No output and JSON results before classifying, one extra call per fixture tool result. Ceiling raised to the measurement.",
+		"reason": "raised from 3656 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 12 more calls per transcript, whatever its size. Before that: Generic tool output shape (2026-11-10, tool-output-details-for-claude-fold / tool-output-body-kinds): every paired tool result goes through one addOutputShape call that screens for note, No output and JSON results before classifying, one extra call per fixture tool result. Ceiling raised to the measurement.",
 		"raisedAt": "2026-12-25",
-		"ceiling": 3671,
+		"ceiling": 3668,
 		"unit": "calls",
 		"tolerance": 0
 	},
 	"hot.processTranscript.typical.calls":
 	{
-		"reason": "raised from 2572 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 15 more calls per transcript, whatever its size. Before that: Generic tool output shape (2026-11-10, tool-output-details-for-claude-fold / tool-output-body-kinds): every paired tool result goes through one addOutputShape call that screens for note, No output and JSON results before classifying, one extra call per fixture tool result. Ceiling raised to the measurement.",
+		"reason": "raised from 2572 (2026-12-25): the session title parses its first prompt with cleanPromptParts, so it drops the file tokens and markers in front of the words; 12 more calls per transcript, whatever its size. Before that: Generic tool output shape (2026-11-10, tool-output-details-for-claude-fold / tool-output-body-kinds): every paired tool result goes through one addOutputShape call that screens for note, No output and JSON results before classifying, one extra call per fixture tool result. Ceiling raised to the measurement.",
 		"raisedAt": "2026-12-25",
-		"ceiling": 2587,
+		"ceiling": 2584,
 		"unit": "calls",
 		"tolerance": 0
 	},

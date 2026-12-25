@@ -1324,7 +1324,7 @@ describe("composer attach requests", () =>
 				prompt: "",
 				sent: [
 					[
-						"@/uploads/fake-uuid.ts\n\n@src/agent.ts#L2-3\n```typescript\nconst bob = 2;\nconst carol = 3;\n```\n\nExplain",
+						'@"/uploads/fake-uuid.ts"\n@src/agent.ts#L2-3\n```typescript\nconst bob = 2;\nconst carol = 3;\n```\n\nExplain',
 						{},
 					],
 				],

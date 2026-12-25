@@ -191,11 +191,14 @@ describe("cleanPromptParts sent files", () =>
 				replyQuote: "q1",
 				snippets: [],
 				annotations: [],
-				files: [],
-				pieces: [
-					text("@/tmp/alice/a b.ts\n\n@b.ts#L1-3\n````\nx\n\n```\n<!-- reply 1 -->\n> y\n````"),
-					...replyParts,
+				files: [
+					{
+						path: "/tmp/alice/a b.ts",
+						fileName: "a b.ts",
+						isDirectory: false,
+					},
 				],
+				pieces: [text("@b.ts#L1-3\n````\nx\n\n```\n<!-- reply 1 -->\n> y\n````"), ...replyParts],
 			},
 			{
 				replyQuote: "q1",
@@ -257,12 +260,12 @@ describe("cleanPromptParts sent files", () =>
 				body: "<!-- reply 1 -->\n> z",
 			},
 		];
-		/** Each kind's chip, and how it draws: text ahead of the reply, text after it, or an excerpt tile. */
+		/** Each kind's chip, and how it draws: a file tile, text after the reply, or an excerpt tile. */
 		const kinds: Record<
 			ContextAttachmentKind,
 			{
 				chip: Omit<ContextAttachment, "kind">;
-				ahead?: string;
+				file?: string;
 				after?: string;
 				excerpt?: string;
 			}
@@ -274,7 +277,7 @@ describe("cleanPromptParts sent files", () =>
 				{
 					path: "b.ts",
 				},
-				ahead: "@b.ts",
+				file: "b.ts",
 			},
 			selection:
 			{
@@ -374,7 +377,7 @@ describe("cleanPromptParts sent files", () =>
 						...row.chip,
 					},
 				);
-			const ahead = [withFile ? "@a.ts" : undefined, row?.ahead].filter((part) => part !== undefined);
+			const files = [withFile ? "a.ts" : undefined, row?.file].filter((path) => path !== undefined);
 			const after = [row?.after, "p"].filter((part) => part !== undefined);
 
 			expect(cleanPromptParts(composePrompt("p", context, withComments ? comments : []))).toStrictEqual(
@@ -389,12 +392,13 @@ describe("cleanPromptParts sent files", () =>
 									},
 								],
 					annotations: withComments ? annotations : [],
-					files: [],
-					pieces: [
-						...(ahead.length === 0 ? [] : [text(ahead.join("\n\n"))]),
-						text("c1"),
-						text(after.join("\n\n")),
-					],
+					files: files.map((path) => (
+					{
+						path,
+						fileName: path,
+						isDirectory: false,
+					})),
+					pieces: [text("c1"), text(after.join("\n\n"))],
 				},
 			);
 		});
