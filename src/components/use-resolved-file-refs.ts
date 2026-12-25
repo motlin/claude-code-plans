@@ -1,7 +1,14 @@
 import {useQueries} from "@tanstack/react-query";
 import {useMemo} from "react";
 import {type FileRefStatus, FileRefStatusSchema, fileRefStatusQueryOptions} from "../lib/api/file-refs";
-import {type FileRef, fileRefStatCandidates, resolveFileRefs} from "../lib/file-refs";
+import
+{
+	type FileRef,
+	type FileRefParser,
+	fileRefStatCandidates,
+	parseFileRefText,
+	resolveFileRefs,
+} from "../lib/file-refs";
 
 interface ResolveOptions
 {
@@ -9,6 +16,8 @@ interface ResolveOptions
 	linkMissing?: boolean;
 	/** Paths whose open already found no file; their refs block as `missing`. */
 	missingFiles?: ReadonlySet<string>;
+	/** How each text is read as a path; a stable function. */
+	parse?: FileRefParser;
 }
 
 const NO_MISSING: ReadonlySet<string> = new Set();
@@ -23,7 +32,7 @@ export function useResolvedFileRefs(
 	texts: readonly string[],
 	sessionPaths: readonly string[],
 	bases: readonly (string | undefined)[],
-	{linkMissing = false, missingFiles = NO_MISSING}: ResolveOptions = {},
+	{linkMissing = false, missingFiles = NO_MISSING, parse = parseFileRefText}: ResolveOptions = {},
 ): ReadonlyMap<string, FileRef>
 {
 	const basesKey = bases.map((base) => base ?? "").join("\0");
@@ -32,11 +41,11 @@ export function useResolvedFileRefs(
 		const all = new Set<string>();
 		for (const base of basesKey.split("\0"))
 		{
-			for (const path of fileRefStatCandidates(texts, sessionPaths, base === "" ? undefined : base))
+			for (const path of fileRefStatCandidates(texts, sessionPaths, base === "" ? undefined : base, parse))
 				all.add(path);
 		}
 		return [...all];
-	}, [texts, sessionPaths, basesKey]);
+	}, [texts, sessionPaths, basesKey, parse]);
 	const statusKey = useQueries(
 		{
 			queries: candidates.map((path) => fileRefStatusQueryOptions(path)),
@@ -78,6 +87,7 @@ export function useResolvedFileRefs(
 				byStatus.outside,
 				// A file ref naming a folder can't open as a file, so it links and blocks as missing.
 				[...byStatus.missing, ...byStatus.folder],
+				parse,
 			);
 			for (const [text, found] of resolved)
 			{
@@ -94,7 +104,7 @@ export function useResolvedFileRefs(
 			}
 		}
 		return refs;
-	}, [texts, statusKey, basesKey, missingFiles]);
+	}, [texts, statusKey, basesKey, missingFiles, parse]);
 }
 
 export const EMPTY_REFS: ReadonlyMap<string, FileRef> = new Map();

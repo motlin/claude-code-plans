@@ -21,7 +21,12 @@ import {UserPlainText} from "../src/components/user-plain-text";
 import {markFileRefMissing} from "../src/lib/missing-file-refs";
 import {installLocalStorage} from "./fake-storage";
 
-const EXISTING = ["/repo/.mise/config.toml", "/repo/src/app.ts", "/repo/tool-results/mcp-search-1.txt"];
+const EXISTING = [
+	"/repo/.mise/config.toml",
+	"/repo/src/app.ts",
+	"/repo/src/my app.ts",
+	"/repo/tool-results/mcp-search-1.txt",
+];
 const OUTSIDE = new Set(["/tmp/outside/notes.txt", "/tmp/outside"]);
 const FOLDERS = new Set(["/repo/docs", "/repo/src"]);
 
@@ -1030,10 +1035,19 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 		return Object.fromEntries(Array.from(element.attributes, (attribute) => [attribute.name, attribute.value]));
 	}
 
-	it("links a mention as the accent chip button, opening it on click and Enter", async () =>
+	it.each([
+		{
+			mention: "@src/app.ts",
+			path: "/repo/src/app.ts",
+		},
+		{
+			mention: '@"src/my app.ts"',
+			path: "/repo/src/my app.ts",
+		},
+	])("links $mention as the accent chip button, opening it on click and Enter", async ({mention, path}) =>
 	{
 		const open = vi.fn<(ref: FileRef) => void>();
-		const link = await mentionLink(userRow("fix @src/app.ts now", open, "mention-refs", false, true));
+		const link = await mentionLink(userRow(`fix ${mention} now`, open, "mention-refs", false, true));
 
 		expect(
 			{
@@ -1048,10 +1062,10 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 					tabindex: "0",
 					"data-file-ref": "",
 					"data-testid": "file-ref-link",
-					"data-file-path": "/repo/src/app.ts",
+					"data-file-path": path,
 					class: MENTION_LINK_CHIP_CLASS,
 				},
-				text: "@src/app.ts",
+				text: mention,
 			},
 		);
 
@@ -1067,12 +1081,12 @@ describe("UserPlainText @path mention chips (upstream R > Fr)", () =>
 			expect(open.mock.calls).toStrictEqual([
 				[
 					{
-						path: "/repo/src/app.ts",
+						path,
 					},
 				],
 				[
 					{
-						path: "/repo/src/app.ts",
+						path,
 					},
 				],
 			]);

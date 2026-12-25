@@ -337,7 +337,10 @@ describe("user-text @path mention chips (upstream R in c8a6d9da5)", () =>
 	it("draws file and folder mentions of a fileMentions prompt as chips with the glyph over a hidden @", () =>
 	{
 		const {container} = render(
-			<UserPlainText text="fix @src/a.ts now, then @docs/ but not `@src/b.ts` or a@src/c.ts" fileMentions />,
+			<UserPlainText
+				text={'fix @src/a.ts now, then @docs/ and @"src/a b.ts", but not `@src/b.ts` or a@src/c.ts'}
+				fileMentions
+			/>,
 		);
 		expect(
 			{
@@ -365,8 +368,17 @@ describe("user-text @path mention chips (upstream R in c8a6d9da5)", () =>
 						iconSize: "16px",
 						folder: true,
 					},
+					{
+						className: MENTION_FALLBACK_CLASS,
+						role: null,
+						text: '@"src/a b.ts"',
+						hidden: "@",
+						icon: true,
+						iconSize: "16px",
+						folder: false,
+					},
 				],
-				text: "fix @src/a.ts now, then @docs/ but not @src/b.ts or a@src/c.ts",
+				text: 'fix @src/a.ts now, then @docs/ and @"src/a b.ts", but not @src/b.ts or a@src/c.ts',
 			},
 		);
 	});

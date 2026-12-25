@@ -1,6 +1,6 @@
 import {type ReactNode, useCallback, useContext, useRef} from "react";
 
-import type {FileRef} from "../lib/file-refs";
+import {type FileRef, parseMentionPath} from "../lib/file-refs";
 import {BlockedFileRef} from "./blocked-file-ref";
 import {FileRefsContext} from "./file-refs-context";
 import {LazyFileTypeIcon} from "./lazy-file-type-icon";
@@ -36,7 +36,7 @@ const ICON_STYLE =
 
 interface UserFileMentionChipProps
 {
-	/** The mention as written, `@` first. */
+	/** The mention as written, `@` first, quotes included. */
 	text: string;
 	/** The path it names, without a leading `./` or a folder's trailing `/`. */
 	target: string;
@@ -120,7 +120,7 @@ function MentionChipLink({
 /** A file mention: click and Enter/Space recheck existence (busy past 150ms); ⌘/Ctrl-click opens the default app. */
 function LinkedFileMentionChip({refText, children}: {refText: string; children: ReactNode})
 {
-	const {ref, buttonProps} = useUserCodeFileRef(refText);
+	const {ref, buttonProps} = useUserCodeFileRef(refText, parseMentionPath);
 	return (
 		<MentionChipLink fileRef={ref} buttonProps={buttonProps}>
 			{children}

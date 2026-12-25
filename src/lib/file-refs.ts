@@ -130,6 +130,24 @@ export function parseFileRefText(text: string): ParsedFileRefText | null
 	};
 }
 
+/** How a text is split into a path and line range: {@link parseFileRefText}, or {@link parseMentionPath} for a mention. */
+export type FileRefParser = (text: string) => ParsedFileRefText | null;
+
+/** The characters a quoted mention's path may hold beyond the file-ref grammar; upstream reads each as `_` to check its shape. */
+const QUOTED_PATH_CHARACTERS = /[ \u2013\u2014,'\u2019&+!]/g;
+
+/** {@link parseFileRefText} for the path of an `@"path"` mention, whose spaces and punctuation stay in the target. */
+export function parseMentionPath(path: string): ParsedFileRefText | null
+{
+	if (findSecrets(path).length > 0) return null;
+	const parsed = parseFileRefText(path.replace(QUOTED_PATH_CHARACTERS, "_"));
+	if (parsed === null) return null;
+	return {
+		...parsed,
+		target: path.replace(/^(?:\.\/)+/, "").slice(0, parsed.target.length),
+	};
+}
+
 /** Join and normalize `.`/`..` segments; null if `..` climbs above the root. */
 function joinPath(base: string, relativePath: string): string | null
 {
@@ -188,12 +206,13 @@ export function fileRefStatCandidates(
 	inlineCodes: Iterable<string>,
 	sessionPaths: readonly string[],
 	cwd: string | undefined,
+	parse: FileRefParser = parseFileRefText,
 ): string[]
 {
 	const seen = new Set<string>();
 	for (const text of inlineCodes)
 	{
-		const parsed = parseFileRefText(text);
+		const parsed = parse(text);
 		if (parsed === null) continue;
 		for (const path of candidatePaths(parsed.target, sessionPaths, cwd)) seen.add(path);
 	}
@@ -244,6 +263,7 @@ export function resolveFileRefs(
 	cwd: string | undefined,
 	outsidePaths: Iterable<string> = [],
 	missingPaths: Iterable<string> = [],
+	parse: FileRefParser = parseFileRefText,
 ): Map<string, FileRef>
 {
 	const known = [...knownPaths];
@@ -256,7 +276,7 @@ export function resolveFileRefs(
 	for (const text of inlineCodes)
 	{
 		if (refs.has(text)) continue;
-		const parsed = parseFileRefText(text);
+		const parsed = parse(text);
 		if (parsed === null) continue;
 		const path = resolveTarget(parsed.target, known, knownSet, cwd);
 		if (path !== null)
@@ -282,20 +302,20 @@ export function resolveFileRefs(
 	return refs;
 }
 
-/** An `@path` mention in a user's own text (upstream `fe` in c8a6d9da5). */
+/** An `@path` or `@"path"` mention in a user's own text (upstream `fe` in c8a6d9da5). */
 export interface UserFileMention
 {
 	/** Where the `@` sits in the text. */
 	index: number;
-	/** The mention as written, `@` included, trailing punctuation dropped. */
+	/** The mention as written, `@` and any quotes included, an unquoted one's trailing punctuation dropped. */
 	text: string;
 	/** The path it names, `/`-separated, without a leading `./` or a folder's trailing `/`. */
 	target: string;
 	folder: boolean;
 }
 
-/** Upstream `ae`: an `@` at the start or after whitespace, then a run without whitespace or backticks. */
-const USER_MENTION = /(?<=^|\s)@([^\s`]+)/g;
+/** Upstream `Ne`: an `@` at the start or after whitespace, then a quoted path or a run without whitespace or backticks. */
+const USER_MENTION = /(?<=^|\s)@(?:"([^"`\n]+)"|([^\s`]+))/g;
 /** Upstream `oe`: the punctuation a mention never ends in. */
 const MENTION_TRAILING_PUNCTUATION = /[.,;:!?'"\u3001\u3002\uFF0C\uFF1B\uFF1A\uFF01\uFF1F\u2026]+$/;
 /** Upstream `se`: a file mention's last segment must carry an extension. */
@@ -306,7 +326,10 @@ const MAX_USER_MENTIONS = 256;
 /** A stand-in file name that lets the file grammar check a folder's path. */
 const FOLDER_PROBE = "a.a";
 
-function mentionTarget(path: string):
+function mentionTarget(
+	path: string,
+	parse: FileRefParser,
+):
 {
 	target: string;
 	folder: boolean;
@@ -315,7 +338,7 @@ function mentionTarget(path: string):
 	if (path.endsWith("/"))
 	{
 		if (!/[^./]/.test(path)) return null;
-		const parsed = parseFileRefText(`${path}${FOLDER_PROBE}`);
+		const parsed = parse(`${path}${FOLDER_PROBE}`);
 		if (parsed?.line !== undefined) return null;
 		return parsed === null
 			? null
@@ -326,7 +349,7 @@ function mentionTarget(path: string):
 				};
 	}
 	const bare = !path.includes("/");
-	const parsed = parseFileRefText(bare ? `./${path}` : path);
+	const parsed = parse(bare ? `./${path}` : path);
 	if (parsed === null || !MENTION_EXTENSION.test(parsed.target)) return null;
 	if (
 		bare &&
@@ -343,7 +366,7 @@ function mentionTarget(path: string):
 /**
  * The `@path` file and folder mentions in a run of user text, as upstream's `fe`
  * finds them: whitespace-led, outside markdown links, trimmed of unbalanced `)`
- * and trailing punctuation, a bare name only with a known code extension, at most 256.
+ * and trailing punctuation unless quoted, a bare name only with a known code extension, at most 256.
  * Callers pass only text outside code spans.
  */
 export function findUserFileMentions(text: string): UserFileMention[]
@@ -358,17 +381,20 @@ export function findUserFileMentions(text: string): UserFileMention[]
 	let found = 0;
 	for (const match of text.matchAll(USER_MENTION))
 	{
-		const capture = match[1] ?? "";
-		if (capture.length > MAX_PATH_LENGTH) continue;
+		if (match[0].length > MAX_PATH_LENGTH + 1) continue;
 		if (links.some(([start, end]) => match.index >= start && match.index < end)) continue;
-		const written = splitUrlTail(capture)[0].replace(MENTION_TRAILING_PUNCTUATION, "");
-		const resolved = mentionTarget(written.replaceAll("\\", "/"));
+		const quoted = match[1];
+		const path = quoted ?? splitUrlTail(match[2] ?? "")[0].replace(MENTION_TRAILING_PUNCTUATION, "");
+		const resolved = mentionTarget(
+			path.replaceAll("\\", "/"),
+			quoted === undefined ? parseFileRefText : parseMentionPath,
+		);
 		if (resolved === null) continue;
 		if (++found > MAX_USER_MENTIONS) break;
 		mentions.push(
 			{
 				index: match.index,
-				text: `@${written}`,
+				text: quoted === undefined ? `@${path}` : match[0],
 				...resolved,
 			},
 		);

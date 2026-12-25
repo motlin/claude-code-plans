@@ -195,6 +195,64 @@ describe("findUserFileMentions (upstream fe in c8a6d9da5)", () =>
 		]);
 	});
 
+	it("takes a quoted path whole, keeping its quotes in the text and its real characters in the target", () =>
+	{
+		expect([
+			findUserFileMentions('see @"src/a b.ts", ok'),
+			findUserFileMentions('@"docs/my notes/"'),
+			findUserFileMentions('@"page(1).ts"'),
+			findUserFileMentions('@"it\'s, here.ts"'),
+			findUserFileMentions('@".\\src\\a \u2013 b\u2019s & c+d!.ts" and @src/a.ts'),
+		]).toStrictEqual([
+			[
+				{
+					index: 4,
+					text: '@"src/a b.ts"',
+					target: "src/a b.ts",
+					folder: false,
+				},
+			],
+			[
+				{
+					index: 0,
+					text: '@"docs/my notes/"',
+					target: "docs/my notes",
+					folder: true,
+				},
+			],
+			[
+				{
+					index: 0,
+					text: '@"page(1).ts"',
+					target: "page(1).ts",
+					folder: false,
+				},
+			],
+			[
+				{
+					index: 0,
+					text: '@"it\'s, here.ts"',
+					target: "it's, here.ts",
+					folder: false,
+				},
+			],
+			[
+				{
+					index: 0,
+					text: '@".\\src\\a \u2013 b\u2019s & c+d!.ts"',
+					target: "src/a \u2013 b\u2019s & c+d!.ts",
+					folder: false,
+				},
+				{
+					index: 31,
+					text: "@src/a.ts",
+					target: "src/a.ts",
+					folder: false,
+				},
+			],
+		]);
+	});
+
 	it.each([
 		"@notes.zzz",
 		"@foo",
@@ -203,6 +261,13 @@ describe("findUserFileMentions (upstream fe in c8a6d9da5)", () =>
 		"[x](@src/a.ts)",
 		"see [link @src/a.ts](https://e.com)",
 		`@src/${"a".repeat(1100)}.ts`,
+		'@"foo"',
+		'@"src/a b.ts',
+		'@"src/a\nb.ts"',
+		'@"src/a`b.ts"',
+		'[x](@"src/a b.ts")',
+		'see [link @"src/a b.ts"](https://e.com)',
+		`@"src/${"a ".repeat(550)}.ts"`,
 		"no mentions",
 	])("%s has no mention", (text) =>
 	{

@@ -2,7 +2,7 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {type KeyboardEvent, type MouseEvent, useCallback, useContext, useMemo, useSyncExternalStore} from "react";
 
 import {type FileRefStatus, fileRefStatusQueryOptions} from "../lib/api/file-refs";
-import {type FileRef, folderMentionPath} from "../lib/file-refs";
+import {type FileRef, type FileRefParser, folderMentionPath, parseFileRefText} from "../lib/file-refs";
 import {markFileRefMissing, missingFileRefs, subscribeMissingFileRefs} from "../lib/missing-file-refs";
 import {relativeToCwd} from "./files/mention-path";
 import {useOpenInDefaultApp} from "./use-open-in-default-app";
@@ -18,7 +18,11 @@ const NO_SESSION = "";
  * empty outside one. With `linkMissing`, paths not found inside the roots link
  * too, until a click finds them missing.
  */
-export function useFileRefs(texts: readonly string[], linkMissing = false): ReadonlyMap<string, FileRef>
+export function useFileRefs(
+	texts: readonly string[],
+	linkMissing = false,
+	parse: FileRefParser = parseFileRefText,
+): ReadonlyMap<string, FileRef>
 {
 	const context = useContext(FileRefsContext);
 	const sessionId = context?.sessionId ?? NO_SESSION;
@@ -34,6 +38,7 @@ export function useFileRefs(texts: readonly string[], linkMissing = false): Read
 		{
 			linkMissing,
 			missingFiles,
+			parse,
 		},
 	);
 	return context === null ? EMPTY_REFS : refs;
@@ -176,12 +181,15 @@ export function fileRefButtonProps(
 const NO_REF = undefined;
 
 /**
- * Upstream `Ir`'s state for one user-row code span, inside a {@link FileRefsProvider}:
- * its resolved ref (undefined until resolved or when it names no file), linked
+ * Upstream `Ir`'s state for one user-row code span, or an `@path` mention with `parseMentionPath` as
+ * `parse`, inside a {@link FileRefsProvider}: its resolved ref (undefined until resolved or when it names no file), linked
  * optimistically until a click finds it missing, with button props whose click
  * and Enter/Space recheck existence (busy after 150ms).
  */
-export function useUserCodeFileRef(text: string):
+export function useUserCodeFileRef(
+	text: string,
+	parse: FileRefParser = parseFileRefText,
+):
 {
 	ref: FileRef | undefined;
 	buttonProps: (element: () => HTMLElement | null) => FileRefButtonProps | null;
@@ -189,7 +197,7 @@ export function useUserCodeFileRef(text: string):
 {
 	const context = useContext(FileRefsContext);
 	const texts = useMemo(() => [text], [text]);
-	const ref = useFileRefs(texts, true).get(text) ?? NO_REF;
+	const ref = useFileRefs(texts, true, parse).get(text) ?? NO_REF;
 	const checkedOpen = useCheckedOpen(context?.sessionId ?? NO_SESSION, context?.open ?? noOpen);
 	const openDefaultApp = useDefaultAppOpen();
 	return {
