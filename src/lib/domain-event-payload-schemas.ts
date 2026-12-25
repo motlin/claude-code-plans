@@ -24,9 +24,10 @@ import {RemoteControlStateSchema, SessionBucketSchema} from "./session-state";
 /*
  * Client-side validators for the SSE domain-event payloads the server builds from the
  * `hook-events` interfaces, so the browser narrows parsed JSON instead of asserting it.
+ * Strict, for the tests; runtime code parses with `runtime-domain-event-payload-schemas.ts`.
  */
 
-export const SessionSummaryPayloadSchema: z.ZodType<SessionSummaryPayload> = z
+export const SessionSummaryPayloadSchema = z
 	.strictObject(
 		{
 			id: z.string(),
@@ -65,13 +66,16 @@ export const SessionSummaryPayloadSchema: z.ZodType<SessionSummaryPayload> = z
 			pendingPermissionAsks: z.array(PermissionAskEntrySchema).exactOptional(),
 			processStartedAt: z.number().exactOptional(),
 			bucket: SessionBucketSchema,
+			unseenError: z.literal(true).exactOptional(),
+			erroredAt: z.string().exactOptional(),
+			failedAt: z.string().exactOptional(),
 			liveAgentCount: z.number(),
 			unseen: z.boolean(),
 			blockedSince: z.string().nullable(),
 		},
 	)
 	// JSON drops the interface's explicitly-undefined `summary` and `gitBranch`; restore the keys.
-	.transform(({summary, gitBranch, ...rest}) => (
+	.transform(({summary, gitBranch, ...rest}): SessionSummaryPayload => (
 	{
 		...rest,
 		summary,

@@ -1,6 +1,7 @@
 import {readdirSync, readFileSync} from "node:fs";
 import {join, relative} from "node:path";
 import {describe, expect, it} from "vite-plus/test";
+import * as runtimeEventSchemas from "../src/lib/runtime-domain-event-payload-schemas";
 import * as runtimeSchemas from "../src/lib/runtime-schemas";
 
 const SRC = join(import.meta.dirname, "..", "src");
@@ -23,11 +24,13 @@ function sourceFiles(directory: string): string[]
 	});
 }
 
-/** Names a file imports as values (not `import type`) from the strict `schemas` module. */
+/** Names a file imports as values (not `import type`) from a strict schema module. */
 function strictValueImports(source: string): string[]
 {
 	const names: string[] = [];
-	for (const match of source.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+"(?:\.\.?\/)+(?:lib\/)?schemas"/g))
+	for (const match of source.matchAll(
+		/import\s+(type\s+)?\{([^}]*)\}\s+from\s+"(?:\.\.?\/)+(?:lib\/)?(?:domain-event-payload-)?schemas"/g,
+	))
 	{
 		if (match[1]) continue;
 		for (const specifier of (match[2] ?? "").split(","))
@@ -42,7 +45,7 @@ function strictValueImports(source: string): string[]
 
 describe("runtime parsing uses the lenient schemas", () =>
 {
-	it("no source file parses with a strict schema from schemas.ts", () =>
+	it("no source file parses with a strict schema from schemas.ts or domain-event-payload-schemas.ts", () =>
 	{
 		const offenders: string[] = [];
 		for (const file of sourceFiles(SRC))
@@ -62,7 +65,11 @@ describe("runtime parsing uses the lenient schemas", () =>
 	it("every runtime twin has a strict original of the same name", async () =>
 	{
 		const strict: Record<string, unknown> = await import("../src/lib/schemas");
-		const missing = Object.keys(runtimeSchemas).filter((name) => strict[name] === undefined);
+		const strictEvents: Record<string, unknown> = await import("../src/lib/domain-event-payload-schemas");
+		const missing = [
+			...Object.keys(runtimeSchemas).filter((name) => strict[name] === undefined),
+			...Object.keys(runtimeEventSchemas).filter((name) => strictEvents[name] === undefined),
+		];
 		expect(missing).toEqual([]);
 	});
 });

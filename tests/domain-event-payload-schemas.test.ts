@@ -1,7 +1,7 @@
 import {mkdirSync, rmSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, expectTypeOf, it, vi} from "vite-plus/test";
 import type {z} from "zod";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import {indexSessionsIndex} from "../src/lib/db/indexer";
@@ -18,7 +18,7 @@ import
 	SessionSummaryPayloadSchema,
 } from "../src/lib/domain-event-payload-schemas";
 import {dispatchHookEvent, type HookDispatchDirs} from "../src/lib/hook-dispatcher";
-import {DOMAIN_EVENTS} from "../src/lib/hook-events";
+import {DOMAIN_EVENTS, type SessionSummaryPayload} from "../src/lib/hook-events";
 import
 {
 	addLiveSubagent,
@@ -31,8 +31,8 @@ import {clearAllNotifications} from "../src/lib/notifications-store";
 import {buildSessionSummaryPayloadFromDb, toSessionSummaryPayload} from "../src/lib/session-summary";
 
 /**
- * The client validates every SSE domain-event payload with the strict schemas in
- * `domain-event-payload-schemas.ts` and silently skips any that fail. These tests
+ * The client validates every SSE domain-event payload with the lenient twins of the strict
+ * schemas in `domain-event-payload-schemas.ts`, which strip a key the schema lacks. These tests
  * build each payload with the real server code that emits it, send it through
  * the same JSON round trip as the SSE wire, and require the schema to accept it
  * unchanged — so a field added on the server cannot be dropped on the floor.
@@ -223,6 +223,11 @@ describe("domain event payload schemas accept the payloads the server emits", ()
 
 	it("SessionSummaryPayload with every optional field present", () =>
 	{
+		// Assignability alone ignores an optional field the schema lacks, so the keys are compared too.
+		type SchemaInput = z.input<typeof SessionSummaryPayloadSchema>;
+		expectTypeOf<keyof SessionSummaryPayload>().toEqualTypeOf<keyof SchemaInput>();
+		expectTypeOf<SessionSummaryPayload>().toExtend<SchemaInput>();
+
 		const payload = toSessionSummaryPayload(
 			{
 				id: SESSION_ID,
@@ -238,6 +243,8 @@ describe("domain event payload schemas accept the payloads the server emits", ()
 				isSidechain: false,
 				forkedFromSessionId: "session-test-200",
 				detachedAt: 946_598_450_000,
+				turnEndedAt: 946_598_440_000,
+				erroredAt: 946_598_440_000,
 				pr:
 				{
 					number: 100,
@@ -249,7 +256,15 @@ describe("domain event payload schemas accept the payloads the server emits", ()
 				unseen: true,
 				archived: true,
 				activeSession: null,
-				registrySession: null,
+				registrySession:
+				{
+					sessionId: SESSION_ID,
+					pid: 100,
+					cwd: "/tmp/test/alice-project",
+					startedAt: 946_598_300_000,
+					status: "idle",
+					statusUpdatedAt: 946_598_440_000,
+				},
 				prStatus:
 				{
 					number: 100,
@@ -265,6 +280,19 @@ describe("domain event payload schemas accept the payloads the server emits", ()
 					review: "APPROVED",
 				},
 				now: 946_598_500_000,
+			},
+		);
+		expect(
+			{
+				unseenError: payload.unseenError,
+				erroredAt: payload.erroredAt,
+				failedAt: payload.failedAt,
+			},
+		).toStrictEqual(
+			{
+				unseenError: true,
+				erroredAt: "1999-12-31T00:00:40.000Z",
+				failedAt: "1999-12-31T00:00:40.000Z",
 			},
 		);
 		expectAccepted(SessionSummaryPayloadSchema, payload);

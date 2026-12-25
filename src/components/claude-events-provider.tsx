@@ -11,7 +11,8 @@ import
 	SessionSummaryPayloadSchema,
 	SessionsChangedPayloadSchema,
 	SessionTranscriptTailsPayloadSchema,
-} from "../lib/domain-event-payload-schemas";
+} from "../lib/runtime-domain-event-payload-schemas";
+import {toLenient} from "../lib/lenient-schema";
 import {asRecord} from "../lib/narrow";
 import {herdrConnectionQueryOptions} from "../lib/api/herdr-connection";
 import {PendingQuestionResponse, applyPendingQuestionChanged} from "../lib/api/pending-question";
@@ -115,6 +116,11 @@ const DOMAIN_EVENT_TYPES = [
 	DOMAIN_EVENTS.REVIEW_OFFERED,
 	DOMAIN_EVENTS.JOBS_CHANGED,
 ] as const;
+
+// A live event survives a key this page's build does not know, like the ones parsed by the runtime event schemas.
+const LivePendingQuestionSchema = toLenient(PendingQuestionResponse);
+const LivePendingPlanSchema = toLenient(PendingPlanResponse);
+const LivePendingElicitationsSchema = toLenient(PendingElicitationsResponse);
 
 /** The JSON object an SSE event carries, or undefined when its data is missing, not JSON, or not an object. */
 function eventJson(e: Event): Record<string, unknown> | undefined
@@ -803,7 +809,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				case DOMAIN_EVENTS.SESSION_PENDING_QUESTION_CHANGED:
 				{
 					const sessionId = data["sessionId"];
-					const parsed = PendingQuestionResponse.safeParse(
+					const parsed = LivePendingQuestionSchema.safeParse(
 						{
 							pendingQuestion: data["pendingQuestion"],
 						},
@@ -825,7 +831,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				case DOMAIN_EVENTS.SESSION_PENDING_PLAN_CHANGED:
 				{
 					const sessionId = data["sessionId"];
-					const parsed = PendingPlanResponse.safeParse(
+					const parsed = LivePendingPlanSchema.safeParse(
 						{
 							pendingPlan: data["pendingPlan"],
 						},
@@ -847,7 +853,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				case DOMAIN_EVENTS.SESSION_ELICITATION_CHANGED:
 				{
 					const sessionId = data["sessionId"];
-					const parsed = PendingElicitationsResponse.safeParse(
+					const parsed = LivePendingElicitationsSchema.safeParse(
 						{
 							pendingElicitations: data["pendingElicitations"],
 						},

@@ -48,7 +48,7 @@ import
 	HookSessionCronPayloadSchema,
 	LiveSubagentNodeSchema,
 	ServerBuildPayloadSchema,
-} from "../lib/domain-event-payload-schemas";
+} from "../lib/runtime-domain-event-payload-schemas";
 import {toMdSlug} from "../lib/md-slug";
 import {outsideProvider} from "../lib/outside-provider";
 import {appendClaudeChapters} from "../lib/session-chapters";

@@ -479,6 +479,8 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 							{
 								session:
 								{
+									// A key this client does not know yet must not drop the event.
+									exampleNewField: "example",
 									id: "session-bob",
 									title: "Example Bob session",
 									summary: undefined,
@@ -494,7 +496,10 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 									liveAgentCount: 0,
 									unseen: false,
 									blockedSince: null,
-								} satisfies SessionSummaryPayload,
+								} satisfies SessionSummaryPayload &
+								{
+									exampleNewField: string;
+								},
 							},
 				);
 			});
