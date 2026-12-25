@@ -1,5 +1,5 @@
 /**
- * Upstream `y0` (shared-31): two IntersectionObservers on the transcript end sentinel decide whether the jump-to-latest
+ * Upstream `y0` (shared-31): IntersectionObservers on the transcript end sentinel decide whether the jump-to-latest
  * control and the bottom fade show. Each root margin is measured from the top of the overlay (the composer dock) that
  * covers the scroller's bottom, and neither shows while the transcript follows the end.
  */
@@ -11,16 +11,20 @@ export const TRANSCRIPT_END_SELECTOR = '[data-testid="transcript-end-sentinel"]'
 export const TRANSCRIPT_FOLLOWING_ATTR = "data-transcript-following";
 
 /**
- * Set beside the follow state from when the Focus view rests at an answer until it follows the end again (upstream
- * `iX`'s `F`). The jump control then shows however near the end is.
+ * Set beside the follow state when the Focus view rests at an answer, or a turn finishes while the reader is not
+ * following it (upstream `iX`'s `F`). The jump control then shows nearer the end than usual. Its value is the
+ * `scrollTop` it was set at, or empty once the reader has pressed something since.
  */
-export const FOCUS_RESTED_ATTR = "data-focus-rested";
+export const JUMP_NEAR_END_ATTR = "data-jump-near-end";
 
 /** Upstream's fade margin: the end is more than 8px below the overlay top. */
 const BOTTOM_FADE_MARGIN_PX = 8;
 
 /** Upstream's jump margin: the end is more than 200px below the overlay top. */
 export const JUMP_CONTROL_MARGIN_PX = 200;
+
+/** Upstream's jump margin while `JUMP_NEAR_END_ATTR` is set (shared-903 `rd`). */
+export const JUMP_NEAR_END_MARGIN_PX = 48;
 
 export interface TranscriptEndState
 {
@@ -29,16 +33,11 @@ export interface TranscriptEndState
 	showBottomFade: boolean;
 }
 
-function transcriptEndState(
-	following: boolean,
-	rested: boolean,
-	withinFade: boolean,
-	withinJump: boolean,
-): TranscriptEndState
+function transcriptEndState(following: boolean, withinFade: boolean, withinJump: boolean): TranscriptEndState
 {
 	return {
 		following,
-		showJumpControl: !following && (rested || !withinJump),
+		showJumpControl: !following && !withinJump,
 		showBottomFade: !following && !withinFade,
 	};
 }
@@ -48,14 +47,15 @@ export function observeTranscriptEnd({
 	sentinel,
 	overlay,
 	isFollowing,
-	isRested,
+	nearEndHost,
 	onChange,
 }: {
 	scroller: Element;
 	sentinel: Element;
 	overlay: Element | null;
 	isFollowing: () => boolean;
-	isRested: () => boolean;
+	/** The element that carries `JUMP_NEAR_END_ATTR`. */
+	nearEndHost: () => Element | null;
 	onChange: (state: TranscriptEndState) => void;
 }):
 {
@@ -65,10 +65,12 @@ export function observeTranscriptEnd({
 {
 	let withinFade = true;
 	let withinJump = true;
-	let last = transcriptEndState(isFollowing(), isRested(), withinFade, withinJump);
+	let withinNearEnd: boolean | undefined;
+	let last = transcriptEndState(isFollowing(), withinFade, withinJump);
 	const refresh = () =>
 	{
-		const next = transcriptEndState(isFollowing(), isRested(), withinFade, withinJump);
+		const nearEnd = withinNearEnd === false && nearEndHost()?.hasAttribute(JUMP_NEAR_END_ATTR) === true;
+		const next = transcriptEndState(isFollowing(), withinFade, withinJump && !nearEnd);
 		if (
 			next.following === last.following &&
 			next.showJumpControl === last.showJumpControl &&
@@ -112,6 +114,15 @@ export function observeTranscriptEnd({
 			watch(JUMP_CONTROL_MARGIN_PX, (within) =>
 			{
 				withinJump = within;
+			}),
+			watch(JUMP_NEAR_END_MARGIN_PX, (within) =>
+			{
+				const crossed = withinNearEnd !== undefined && within !== withinNearEnd;
+				withinNearEnd = within;
+				// Growth past the margin keeps the mark. Coming near the end, or leaving it by scrolling, drops it.
+				const host = nearEndHost();
+				if (crossed && (within || host?.getAttribute(JUMP_NEAR_END_ATTR) !== String(scroller.scrollTop)))
+					host?.removeAttribute(JUMP_NEAR_END_ATTR);
 			}),
 		];
 	};

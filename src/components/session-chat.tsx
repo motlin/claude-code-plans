@@ -261,7 +261,7 @@ import
 	FOCUS_FOLLOWS_END_ATTR,
 	followRunningRowPresses,
 } from "../lib/transcript-follow-pin";
-import {FOCUS_RESTED_ATTR, TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
+import {JUMP_NEAR_END_ATTR, TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import
 {
 	jumpToMessage,
@@ -1160,7 +1160,7 @@ export const SessionChat = React.memo(function SessionChat({
 			if (value)
 			{
 				restedTop = undefined;
-				container.removeAttribute(FOCUS_RESTED_ATTR);
+				container.removeAttribute(JUMP_NEAR_END_ATTR);
 			}
 			const state = String(value);
 			if (container.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) !== state)
@@ -1246,12 +1246,17 @@ export const SessionChat = React.memo(function SessionChat({
 		const holdLayoutFollow = () =>
 		{
 			lastHoldAt = performance.now();
+			if (container.hasAttribute(JUMP_NEAR_END_ATTR)) container.setAttribute(JUMP_NEAR_END_ATTR, "");
 			cancelLayoutFollow();
 		};
 		const followEnd = () =>
 		{
 			setFollowsEnd(true);
 			scrollToEnd();
+		};
+		const markJumpNearEnd = () =>
+		{
+			container.setAttribute(JUMP_NEAR_END_ATTR, String(scrollMetrics(scroller).scrollTop));
 		};
 		followPinRef.current =
 		{
@@ -1260,6 +1265,7 @@ export const SessionChat = React.memo(function SessionChat({
 			isPinned: () => followsEnd,
 			lastHoldAt: () => lastHoldAt,
 			followEnd,
+			markJumpNearEnd,
 			measure: () =>
 			{
 				const {scrollTop, scrollHeight, clientHeight} = scrollMetrics(scroller);
@@ -1275,7 +1281,7 @@ export const SessionChat = React.memo(function SessionChat({
 				cancelLayoutFollow();
 				scroller.scrollTop = scrollTop;
 				restedTop = scrollMetrics(scroller).scrollTop;
-				container.setAttribute(FOCUS_RESTED_ATTR, "");
+				markJumpNearEnd();
 			},
 		};
 		const scrollReachesOwner = (target: EventTarget | null) =>
@@ -1408,7 +1414,7 @@ export const SessionChat = React.memo(function SessionChat({
 		return () =>
 		{
 			followPinRef.current = undefined;
-			container.removeAttribute(FOCUS_RESTED_ATTR);
+			container.removeAttribute(JUMP_NEAR_END_ATTR);
 			abortRepin?.();
 			container.removeEventListener("pointerdown", onFeedPointerDown, true);
 			container.removeEventListener("keydown", onFeedKeyDown, true);
@@ -1422,6 +1428,15 @@ export const SessionChat = React.memo(function SessionChat({
 			if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
 		};
 	}, [initialScrollKey, shouldScrollToEnd, scrollContentRef, followPress]);
+
+	const respondingSessionRef = useRef<string | undefined>(undefined);
+	useEffect(() =>
+	{
+		const finished = !turnInProgress && respondingSessionRef.current === sessionId;
+		respondingSessionRef.current = turnInProgress ? sessionId : undefined;
+		const pin = followPinRef.current;
+		if (finished && pin?.isPinned() === false) pin.markJumpNearEnd();
+	}, [turnInProgress, sessionId]);
 
 	// Apart from the follow effect, so entering or leaving the Focus view never re-derives follow from a scroll position
 	// its relayout just moved.

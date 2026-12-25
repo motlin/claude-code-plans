@@ -94,7 +94,7 @@ afterEach(() =>
 
 describe("observeTranscriptEnd (upstream y0)", () =>
 {
-	it("watches the sentinel 8px and 200px below the overlay top, rebuilding when the overlay resizes", () =>
+	it("watches the sentinel 8px, 200px and 48px below the overlay top, rebuilding when the overlay resizes", () =>
 	{
 		let height = 0;
 		const scroller = document.createElement("div");
@@ -104,7 +104,7 @@ describe("observeTranscriptEnd (upstream y0)", () =>
 				sentinel: document.createElement("div"),
 				overlay: overlayOfHeight(() => height),
 				isFollowing: () => false,
-				isRested: () => false,
+				nearEndHost: () => null,
 				onChange: () =>
 				{
 				},
@@ -127,8 +127,9 @@ describe("observeTranscriptEnd (upstream y0)", () =>
 				withoutOverlay: [
 					["0px 0px 8px 0px", true],
 					["0px 0px 200px 0px", true],
+					["0px 0px 48px 0px", true],
 				],
-				withOverlay: ["0px 0px -321px 0px", "0px 0px -129px 0px"],
+				withOverlay: ["0px 0px -321px 0px", "0px 0px -129px 0px", "0px 0px -281px 0px"],
 				afterDisconnect: 0,
 			},
 		);
@@ -144,7 +145,7 @@ describe("observeTranscriptEnd (upstream y0)", () =>
 				sentinel: document.createElement("div"),
 				overlay: null,
 				isFollowing: () => following,
-				isRested: () => false,
+				nearEndHost: () => null,
 				onChange: (state) =>
 				{
 					states.push(state);
@@ -170,5 +171,120 @@ describe("observeTranscriptEnd (upstream y0)", () =>
 				showBottomFade: true,
 			},
 		]);
+	});
+
+	it("shows the jump control past 48px while the place is marked, until the reader comes near the end or leaves the place (upstream iX's F)", () =>
+	{
+		const outcome = (
+			steps: (parts: {
+				near: FakeIntersectionObserver;
+				scroller: Element;
+				host: Element;
+				refresh: () => void;
+			}) => void,
+		) =>
+		{
+			FakeIntersectionObserver.instances = [];
+			const scroller = document.createElement("div");
+			scroller.scrollTop = 1_000;
+			const host = document.createElement("div");
+			host.setAttribute("data-jump-near-end", "1000");
+			const shown: boolean[] = [];
+			const {refresh} = observeTranscriptEnd(
+				{
+					scroller,
+					sentinel: document.createElement("div"),
+					overlay: null,
+					isFollowing: () => false,
+					nearEndHost: () => host,
+					onChange: (state) =>
+					{
+						shown.push(state.showJumpControl);
+					},
+				},
+			);
+			steps(
+				{
+					near: live()[2]!,
+					scroller,
+					host,
+					refresh,
+				},
+			);
+			return {
+				shown,
+				marked: host.hasAttribute("data-jump-near-end"),
+			};
+		};
+
+		expect(
+			{
+				farEnough: outcome(({near}) =>
+				{
+					near.report(false);
+				}),
+				grows: outcome(({near}) =>
+				{
+					near.report(true);
+					near.report(false);
+				}),
+				scrollsALittle: outcome(({near, scroller, refresh}) =>
+				{
+					near.report(false);
+					scroller.scrollTop = 990;
+					refresh();
+				}),
+				comesNear: outcome(({near}) =>
+				{
+					near.report(false);
+					near.report(true);
+				}),
+				scrollsOut: outcome(({near, scroller}) =>
+				{
+					near.report(true);
+					scroller.scrollTop = 900;
+					near.report(false);
+				}),
+				pressesThenGrows: outcome(({near, host}) =>
+				{
+					near.report(true);
+					host.setAttribute("data-jump-near-end", "");
+					near.report(false);
+				}),
+			},
+		).toStrictEqual(
+			{
+				farEnough:
+				{
+					shown: [true],
+					marked: true,
+				},
+				grows:
+				{
+					shown: [true],
+					marked: true,
+				},
+				scrollsALittle:
+				{
+					shown: [true],
+					marked: true,
+				},
+				comesNear:
+				{
+					shown: [true, false],
+					marked: false,
+				},
+				scrollsOut:
+				{
+					shown: [],
+					marked: false,
+				},
+				pressesThenGrows:
+				{
+					shown: [],
+					marked: false,
+				},
+			},
+		);
 	});
 });

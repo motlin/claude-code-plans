@@ -33,6 +33,8 @@ export interface FollowPin
 	restAt: (scrollTop: number) => void;
 	/** Scrolls to the end and follows it. */
 	followEnd: () => void;
+	/** Lets the jump control show nearer the end than usual, until the reader leaves this place. */
+	markJumpNearEnd: () => void;
 }
 
 /** One item of the live turn, and the transcript entry that draws it. */

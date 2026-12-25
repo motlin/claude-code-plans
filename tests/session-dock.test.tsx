@@ -157,11 +157,15 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		);
 	});
 
-	it("waits until the end is 200px away unless the Focus view rests, and stays hidden while the transcript follows the end (upstream y0, iX)", async () =>
+	it("waits until the end is 200px away, or 48px once a rest or a finished turn marks the place, and stays hidden while the transcript follows the end (upstream y0, iX)", async () =>
 	{
-		class EndInViewIntersectionObserver
+		let endDistance = 100;
+		class EndDistanceIntersectionObserver
 		{
-			constructor(private readonly callback: IntersectionObserverCallback)
+			constructor(
+				private readonly callback: IntersectionObserverCallback,
+				private readonly options: IntersectionObserverInit,
+			)
 			{
 			}
 
@@ -170,7 +174,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 				this.callback(
 					[
 						{
-							isIntersecting: true,
+							isIntersecting: endDistance <= Number.parseInt(this.options.rootMargin!.split(" ")[2]!),
 						} as IntersectionObserverEntry,
 					],
 					this as unknown as IntersectionObserver,
@@ -191,7 +195,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 			{
 			}
 		}
-		vi.stubGlobal("IntersectionObserver", EndInViewIntersectionObserver);
+		vi.stubGlobal("IntersectionObserver", EndDistanceIntersectionObserver);
 		vi.stubGlobal("ResizeObserver", InertResizeObserver);
 		const view = render(<DockInScroller />);
 		const scroller = screen.getByTestId("scroller");
@@ -223,54 +227,64 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		transcript.innerHTML = '<div data-testid="transcript-end-sentinel"></div>';
 		scroller.prepend(transcript);
 		const following = visibleAt(250);
-		/** The dock hears of a rest from the attributes alone, without a scroll. */
-		const visibleWith = async (followsEnd: boolean, rests: boolean) =>
+		/** The dock hears of a mark from the attributes alone, without a scroll. */
+		const visibleWith = async (followsEnd: boolean, marked: boolean) =>
 		{
 			await act(async () =>
 			{
 				transcript.setAttribute("data-transcript-following", String(followsEnd));
-				transcript.toggleAttribute("data-focus-rested", rests);
+				if (marked) transcript.setAttribute("data-jump-near-end", String(scroller.scrollTop));
+				else transcript.removeAttribute("data-jump-near-end");
 				await Promise.resolve();
 			});
 			return pillState(pill).visible;
 		};
-		const resting = await visibleWith(false, true);
+		const unmarked = await visibleWith(false, false);
+		const marked = await visibleWith(false, true);
 		const followingAgain = await visibleWith(true, false);
 		await visibleWith(false, true);
 		view.unmount();
-		const remounted = render(<DockInScroller />);
-		screen.getByTestId("scroller").prepend(transcript);
-		fireEvent.scroll(screen.getByTestId("scroller"));
-		const mountedAtRest = pillState(
-			screen.getByLabelText(
-				"Scroll to bottom",
-				{
-					selector: "button",
-				},
-			),
-		).visible;
-		remounted.unmount();
+		const mountedMarkedAt = (distance: number) =>
+		{
+			endDistance = distance;
+			const remounted = render(<DockInScroller />);
+			const remountedScroller = screen.getByTestId("scroller");
+			remountedScroller.prepend(transcript);
+			fireEvent.scroll(remountedScroller);
+			const {visible} = pillState(
+				screen.getByLabelText(
+					"Scroll to bottom",
+					{
+						selector: "button",
+					},
+				),
+			);
+			remounted.unmount();
+			return visible;
+		};
 
 		expect(
 			{
 				notFollowing,
 				following,
-				resting,
+				unmarked,
+				marked,
 				followingAgain,
-				mountedAtRest,
+				mountedMarked: [mountedMarkedAt(100), mountedMarkedAt(40)],
 			},
 		).toStrictEqual(
 			{
 				notFollowing: [false, true],
 				following: false,
-				resting: true,
+				unmarked: false,
+				marked: true,
 				followingAgain: false,
-				mountedAtRest: true,
+				mountedMarked: [true, false],
 			},
 		);
 	});
 
-	it("measures both end margins from the sticky footer's top when the anchor is the footer's ancestor (as session-page passes it)", () =>
+	it("measures every end margin from the sticky footer's top when the anchor is the footer's ancestor (as session-page passes it)", () =>
 	{
 		const rootMargins: string[] = [];
 		class RecordingIntersectionObserver
@@ -332,7 +346,7 @@ describe("SessionDock scroll-to-bottom pill", () =>
 		render(<DockUnderFooter />);
 		footerHeight.mockRestore();
 
-		expect(rootMargins).toStrictEqual(["0px 0px -129px 0px", "0px 0px 63px 0px"]);
+		expect(rootMargins).toStrictEqual(["0px 0px -129px 0px", "0px 0px 63px 0px", "0px 0px -89px 0px"]);
 	});
 
 	it("positions the pill with a 20px gap above the dock, centered within its column", () =>

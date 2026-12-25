@@ -874,7 +874,7 @@ describe("SessionChat initial scrolling", () =>
 		]);
 	});
 
-	it("rests at the answer's first line in the Focus view when following would hide it under the pinned prompt (upstream ga)", async () =>
+	it("rests at the answer's first line in the Focus view when following would hide it under the pinned prompt, and marks where the view was left for the jump control (upstream ga, iX)", async () =>
 	{
 		vi.stubGlobal("matchMedia", () => (
 		{
@@ -935,6 +935,7 @@ describe("SessionChat initial scrolling", () =>
 				beforeAnswer = () => undefined,
 				watching = true,
 				afterRest,
+				transcriptMode = "focus",
 			}:
 			{
 				distanceToEnd: number;
@@ -943,6 +944,7 @@ describe("SessionChat initial scrolling", () =>
 				finishes?: boolean;
 				beforeAnswer?: (scroller: HTMLElement) => void;
 				watching?: boolean;
+				transcriptMode?: TranscriptMode;
 				afterRest?: (
 					scroller: HTMLElement,
 					update: (lines: SessionLine[], turnInProgress: boolean, growth?: number) => Promise<void>,
@@ -964,7 +966,7 @@ describe("SessionChat initial scrolling", () =>
 						initialScrollKey={`history-entry-${key}`}
 						lines={lines}
 						toolResultMap={toolResultMap}
-						transcriptMode="focus"
+						transcriptMode={transcriptMode}
 						turnInProgress={turnInProgress}
 					/>
 				</div>
@@ -1032,7 +1034,7 @@ describe("SessionChat initial scrolling", () =>
 			const outcome =
 			{
 				follows: scroller.hasAttribute("data-focus-follows-end"),
-				showsJump: scroller.querySelector("[data-focus-rested]") !== null,
+				jumpMark: scroller.querySelector("[data-jump-near-end]")?.getAttribute("data-jump-near-end"),
 				scrollTop: scroller.scrollTop,
 			};
 			view.unmount();
@@ -1042,14 +1044,29 @@ describe("SessionChat initial scrolling", () =>
 		const followed = (distanceToEnd: number) => (
 		{
 			follows: true,
-			showsJump: false,
+			jumpMark: undefined,
 			scrollTop: 1_000 + distanceToEnd,
 		});
 		const rested =
 		{
 			follows: false,
-			showsJump: true,
+			jumpMark: "1401",
 			scrollTop: 1_000 + 520 - 119,
+		};
+		const reading = (jumpMark: string | undefined) => (
+		{
+			follows: false,
+			jumpMark,
+			scrollTop: 1_000,
+		});
+		const scrollBack = (scroller: HTMLElement) =>
+		{
+			fireEvent.wheel(
+				scroller.firstElementChild!,
+				{
+					deltaY: -1,
+				},
+			);
 		};
 		const nextPrompt = messages(5).slice(4);
 		/** Rests, does `first`, then sends another prompt. */
@@ -1077,6 +1094,30 @@ describe("SessionChat initial scrolling", () =>
 					"hidden",
 					{
 						distanceToEnd: 600,
+					},
+				),
+				readingAsTurnRuns: await answerLands(
+					"reading-runs",
+					{
+						distanceToEnd: 100,
+						beforeAnswer: scrollBack,
+					},
+				),
+				readingAsTurnEnds: await answerLands(
+					"reading-ends",
+					{
+						distanceToEnd: 100,
+						finishes: true,
+						beforeAnswer: scrollBack,
+					},
+				),
+				readingAsTurnEndsNormally: await answerLands(
+					"reading-ends-normally",
+					{
+						distanceToEnd: 100,
+						finishes: true,
+						beforeAnswer: scrollBack,
+						transcriptMode: "normal",
 					},
 				),
 				hiddenAsTurnEnds: await answerLands(
@@ -1200,11 +1241,14 @@ describe("SessionChat initial scrolling", () =>
 		).toStrictEqual(
 			{
 				hidden: rested,
+				readingAsTurnRuns: reading(undefined),
+				readingAsTurnEnds: reading("1000"),
+				readingAsTurnEndsNormally: reading("1000"),
 				hiddenAsTurnEnds: rested,
 				nearPrompt:
 				{
 					follows: false,
-					showsJump: true,
+					jumpMark: "1440",
 					scrollTop: 1_000 + 520 - 80,
 				},
 				nearEnd: rested,
@@ -1219,12 +1263,16 @@ describe("SessionChat initial scrolling", () =>
 				awayFinished: rested,
 				placeKept: rested,
 				focusMoved: rested,
-				pressed: rested,
+				pressed:
+				{
+					...rested,
+					jumpMark: "",
+				},
 				selected: rested,
 				scrolledAway:
 				{
 					follows: false,
-					showsJump: true,
+					jumpMark: "1401",
 					scrollTop: 1_300,
 				},
 			},
