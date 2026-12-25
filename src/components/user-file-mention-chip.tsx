@@ -118,7 +118,13 @@ export function UserFileMentionChip({text, target, folder, nonInteractive}: User
 	// Upstream `R`'s content: the mention isolated left-to-right.
 	const content = (
 		<bdi dir="ltr">
-			<MentionGlyphText text={text} target={target} folder={folder} anchorClassName="relative ms-0.25 me-1" />
+			<MentionGlyphText
+				text={text}
+				target={target}
+				folder={folder}
+				size="sm"
+				anchorClassName="relative ms-0.25 me-1"
+			/>
 		</bdi>
 	);
 	if (nonInteractive || context === null) return <FallbackChip>{content}</FallbackChip>;

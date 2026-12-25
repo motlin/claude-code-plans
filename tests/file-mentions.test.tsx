@@ -1563,6 +1563,8 @@ function chipGlyph(chip: HTMLElement)
 		tag: glyph?.tagName,
 		hidden: glyph?.getAttribute("aria-hidden"),
 		className: glyph?.getAttribute("class"),
+		width: glyph instanceof SVGElement ? glyph.style.width : undefined,
+		height: glyph instanceof SVGElement ? glyph.style.height : undefined,
 		at:
 		{
 			text: at?.textContent,
@@ -1578,6 +1580,8 @@ function drawnGlyph(className: string)
 		tag: "svg",
 		hidden: "true",
 		className: `${className} absolute inset-y-0 start-1/2 my-auto -translate-x-1/2`,
+		width: "12px",
+		height: "12px",
 		at:
 		{
 			text: "@",

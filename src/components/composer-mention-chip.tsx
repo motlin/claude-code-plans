@@ -84,7 +84,8 @@ export function ComposerMentionChip({
 				{/* Upstream's renderedText keeps a directory's trailing slash. */}
 				<span title={isDirectory ? `${relPath}/` : relPath} className="relative [&::selection]:bg-transparent">
 					{sessionId === undefined && !bashMode ? (
-						<MentionGlyphText text={text} target={relPath} folder={isDirectory} />
+						// Upstream's 16px glyph has its own slot; here it would touch the first letter, so it's 12px.
+						<MentionGlyphText text={text} target={relPath} folder={isDirectory} size="xs" />
 					) : (
 						text
 					)}
