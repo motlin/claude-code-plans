@@ -231,9 +231,9 @@ describe("SendRejectedCard", () =>
 			},
 		).toStrictEqual(
 			{
-				card: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col overflow-clip rounded-card select-text",
-				row: "flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm px-lg pb-lg pt-md",
-				panel: "border-t px-lg py-lg",
+				card: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col py-lg vh-max-420:py-sm overflow-clip rounded-card select-text",
+				row: "flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm px-lg vh-max-420:px-sm pt-lg vh-max-420:pt-1",
+				panel: "px-lg vh-max-420:px-sm pt-md",
 				box: "relative flex flex-col gap-xs rounded-card bg-alpha-1 py-sm ps-md text-footnote text-secondary min-h-[calc(var(--cds-h-control)+--spacing(2))] pe-[calc(var(--cds-h-control)+--spacing(1)+var(--cds-pad-sm))]",
 			},
 		);
@@ -249,7 +249,7 @@ describe("SendRejectedCard", () =>
 			},
 		).parentElement;
 
-		expect(actions?.className).toEqual("ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2");
+		expect(actions?.className).toEqual("ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-sm");
 	});
 
 	it("gates the details panel's height animation and the caret's rotation under reduced motion", () =>
@@ -320,14 +320,15 @@ describe("SendRejectedCard on the shared error card shell", () =>
 		expect(shell((card): ReactNode => card)).toStrictEqual(
 			{
 				alert: "alert",
-				header: "flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
+				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
 				slots: [
 					"flex h-[1lh] shrink-0 items-center",
-					"min-w-0 grow text-primary break-words",
-					"-me-pad-xs flex h-[1lh] shrink-0 items-center",
+					"min-w-0 grow text-body-medium text-primary break-words",
+					"-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0",
 				],
 				dismiss: "Dismiss",
-				hintRow: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+				hintRow:
+					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				hint: "text-body text-secondary whitespace-pre-line break-words",
 			},
 		);
@@ -338,14 +339,15 @@ describe("SendRejectedCard on the shared error card shell", () =>
 		expect(shell((card) => <CompactScope>{card}</CompactScope>)).toStrictEqual(
 			{
 				alert: "alert",
-				header: "flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
+				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
 				slots: [
 					"flex h-[1lh] shrink-0 items-center",
-					"min-w-0 grow text-primary break-words",
-					"-me-pad-xs flex h-[1lh] shrink-0 items-center",
+					"min-w-0 grow text-body-medium text-primary break-words",
+					"-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0",
 				],
 				dismiss: "Dismiss",
-				hintRow: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+				hintRow:
+					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				hint: "text-body text-secondary whitespace-pre-line break-words",
 			},
 		);

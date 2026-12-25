@@ -2264,6 +2264,16 @@ html[data-interface-font="dyslexic"]
 			inset 0 0 0 1px var(--epitaxy-transcript-surface, var(--color-surface-1));
 		pointer-events: none;
 	}
+
+	/* Forced colors drop box-shadow, which would leave the card without a visible edge. */
+	@media (forced-colors: active)
+	{
+		.card-outline-layer::after
+		{
+			box-sizing: border-box;
+			border: 1px solid canvastext;
+		}
+	}
 	.code-card
 	{
 		background-color: var(--code-card-bg);

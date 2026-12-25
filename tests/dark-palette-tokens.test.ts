@@ -210,6 +210,12 @@ describe("dark palette", () =>
 				inset: declares(rule, "inset: 0;"),
 				radius: declares(rule, "border-radius: inherit;"),
 				passThrough: declares(rule, "pointer-events: none;"),
+				forcedColors: styles
+					.slice(afterStart)
+					.replaceAll(/\s+/g, " ")
+					.includes(
+						"@media (forced-colors: active) { .card-outline-layer::after { box-sizing: border-box; border: 1px solid canvastext; } }",
+					),
 			},
 		).toStrictEqual(
 			{
@@ -219,6 +225,7 @@ describe("dark palette", () =>
 				inset: true,
 				radius: true,
 				passThrough: true,
+				forcedColors: true,
 			},
 		);
 	});

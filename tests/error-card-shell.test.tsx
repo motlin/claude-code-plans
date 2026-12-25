@@ -81,7 +81,7 @@ describe("ErrorCardShell", () =>
 			},
 		).toStrictEqual(
 			{
-				root: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col overflow-clip rounded-card select-text",
+				root: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col py-lg vh-max-420:py-sm overflow-clip rounded-card select-text",
 				childCount: 3,
 				alert:
 				{
@@ -90,7 +90,7 @@ describe("ErrorCardShell", () =>
 					role: "alert",
 					text: `${HEADLINE} ${HINT}`,
 				},
-				header: "flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
+				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
 				iconSlot: "flex h-[1lh] shrink-0 items-center",
 				icon:
 				{
@@ -101,20 +101,21 @@ describe("ErrorCardShell", () =>
 				headline:
 				{
 					tag: "SPAN",
-					className: "min-w-0 grow text-primary break-words",
+					className: "min-w-0 grow text-body-medium text-primary break-words",
 					text: HEADLINE,
 				},
-				dismissSlot: "-me-pad-xs flex h-[1lh] shrink-0 items-center",
+				dismissSlot: "-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0",
 				dismiss:
 				{
 					tag: "BUTTON",
 					type: "button",
 					label: "Dismiss",
 					className:
-						"inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 p-0 text-ink-muted transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
+						"inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 p-0 text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
 					glyph: "lucide lucide-x size-4",
 				},
-				hintRow: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+				hintRow:
+					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				hint:
 				{
 					tag: "SPAN",
@@ -142,9 +143,13 @@ describe("ErrorCardShell", () =>
 		).toStrictEqual(
 			{
 				childCount: 2,
-				header: ["flex h-[1lh] shrink-0 items-center", "min-w-0 grow text-primary break-words"],
+				header: [
+					"flex h-[1lh] shrink-0 items-center",
+					"min-w-0 grow text-body-medium text-primary break-words",
+				],
 				headline: HEADLINE,
-				hintRow: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+				hintRow:
+					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				hintRowChildren: 0,
 			},
 		);
@@ -211,10 +216,13 @@ describe("ErrorCardShell", () =>
 		).toStrictEqual(
 			{
 				children: [
-					"flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
-					"flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+					"flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
+					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				],
-				header: ["flex h-[1lh] shrink-0 items-center", "min-w-0 grow text-primary break-words"],
+				header: [
+					"flex h-[1lh] shrink-0 items-center",
+					"min-w-0 grow text-body-medium text-primary break-words",
+				],
 				icon: "shrink-0 text-danger",
 				glyph: USAGE_GAUGE_HIGH,
 				busy: null,
@@ -265,7 +273,7 @@ describe("ErrorCardShell", () =>
 					},
 					{
 						tag: "SPAN",
-						className: "text-footnote text-secondary",
+						className: "text-footnote text-secondary empty:hidden",
 						text: "Retrying uses the same model.",
 					},
 				],
@@ -336,9 +344,9 @@ describe("ErrorCardShell density", () =>
 	};
 	const SPACING =
 	{
-		header: "flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
-		dismissSlot: "-me-pad-xs flex h-[1lh] shrink-0 items-center",
-		hintRow: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+		header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
+		dismissSlot: "-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0",
+		hintRow: "flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 	};
 
 	it("draws upstream's verbatim cds spacing in any scope, leaving the values to the nearest data-density", () =>

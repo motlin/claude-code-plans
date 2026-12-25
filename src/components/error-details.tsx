@@ -82,7 +82,7 @@ export function ErrorDetails({
 	return (
 		<Collapsible.Root open={open} onOpenChange={setOpen} className="flex flex-col self-stretch">
 			<div
-				className={`flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm${inCard ? " px-lg pb-lg pt-md" : ""}`}
+				className={`flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm${inCard ? " px-lg vh-max-420:px-sm pt-lg vh-max-420:pt-1" : ""}`}
 			>
 				{details !== undefined && (
 					<Collapsible.Trigger
@@ -95,7 +95,7 @@ export function ErrorDetails({
 				{actions !== undefined && (
 					<div
 						data-api-error-actions=""
-						className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2"
+						className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-sm"
 					>
 						{actions}
 					</div>
@@ -103,7 +103,7 @@ export function ErrorDetails({
 			</div>
 			{details !== undefined && (
 				<Collapsible.Panel className="contain-inline-size">
-					<div data-api-error-details="" className={inCard ? "border-t px-lg py-lg" : "pt-sm"}>
+					<div data-api-error-details="" className={inCard ? "px-lg vh-max-420:px-sm pt-md" : "pt-sm"}>
 						<div className="relative flex flex-col gap-xs rounded-card bg-alpha-1 py-sm ps-md text-footnote text-secondary min-h-[calc(var(--cds-h-control)+--spacing(2))] pe-[calc(var(--cds-h-control)+--spacing(1)+var(--cds-pad-sm))]">
 							{body !== undefined && (
 								<span className="whitespace-pre-wrap break-words select-text">{body}</span>

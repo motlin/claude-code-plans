@@ -183,19 +183,21 @@ describe("ApiErrorCard", () =>
 			},
 		).toStrictEqual(
 			{
-				root: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col overflow-clip rounded-card select-text",
+				root: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col py-lg vh-max-420:py-sm overflow-clip rounded-card select-text",
 				childCount: 3,
-				header: "flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
+				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
 				icon: "lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-danger",
 				headline: "Service is busy",
-				hintRow: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+				hintRow:
+					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				hint: "This is usually temporary.",
 				detailsRoot:
 				{
 					cds: "Collapsible",
 					className: "flex flex-col self-stretch",
 				},
-				detailsRow: "flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm px-lg pb-lg pt-md",
+				detailsRow:
+					"flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm px-lg vh-max-420:px-sm pt-lg vh-max-420:pt-1",
 				trigger:
 				{
 					text: "View details",
@@ -257,7 +259,7 @@ describe("ApiErrorCard", () =>
 				controlsPanel: true,
 				animated: true,
 				contained: "contain-inline-size",
-				panel: "border-t px-lg py-lg",
+				panel: "px-lg vh-max-420:px-sm pt-md",
 				box: "relative flex flex-col gap-xs rounded-card bg-alpha-1 py-sm ps-md text-footnote text-secondary min-h-[calc(var(--cds-h-control)+--spacing(2))] pe-[calc(var(--cds-h-control)+--spacing(1)+var(--cds-pad-sm))]",
 				facts:
 				{
@@ -1082,9 +1084,10 @@ describe("ApiErrorCard recovery actions", () =>
 		).toStrictEqual(
 			{
 				hint: "Try again in a moment, or switch to a different model.",
-				rowClass: "flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm px-lg pb-lg pt-md",
+				rowClass:
+					"flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm px-lg vh-max-420:px-sm pt-lg vh-max-420:pt-1",
 				rowFirst: "View details",
-				groupClass: "ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2",
+				groupClass: "ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-sm",
 				buttons: [
 					{
 						text: "Opus 5.5",
@@ -1253,8 +1256,8 @@ describe("ApiErrorCard recovery actions", () =>
 				},
 				calls: [[]],
 				after: [
-					"flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
-					"flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+					"flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
+					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				],
 			},
 		);
@@ -1342,6 +1345,8 @@ describe("ApiErrorCard recovery actions", () =>
 					"min-w-[min(480px,100%)]",
 					"max-w-full",
 					"flex-col",
+					"py-lg",
+					"vh-max-420:py-sm",
 					"overflow-clip",
 					"rounded-card",
 					"select-text",
@@ -1355,8 +1360,9 @@ describe("ApiErrorCard recovery actions", () =>
 					"gap-x-lg",
 					"gap-y-sm",
 					"px-lg",
-					"pb-lg",
-					"pt-md",
+					"vh-max-420:px-sm",
+					"pt-lg",
+					"vh-max-420:pt-1",
 				],
 				group: [
 					"ms-auto",
@@ -1366,7 +1372,7 @@ describe("ApiErrorCard recovery actions", () =>
 					"flex-wrap",
 					"items-center",
 					"justify-end",
-					"gap-2",
+					"gap-sm",
 				],
 			},
 		);

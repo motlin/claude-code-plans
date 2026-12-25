@@ -52,23 +52,17 @@ interface ErrorCardShellProps
 	children?: ReactNode;
 }
 
-/*
- * Upstream's cds density spacing, verbatim: the CSS density scope picks the values (under
- * fizzy-lake `panels` every scope is comfortable).
- */
-const HEADER_SPACING = "gap-md px-lg py-md";
-const DISMISS_SPACING = "-me-pad-xs";
-const HINT_SPACING = "gap-md px-lg pt-lg pb-md last:pb-lg";
-
-/** Upstream's ghost icon-only X (cds `tw` ghost, iconOnly): 24px, muted, lifting to primary on hover. */
+/** Upstream's ghost icon-only X (cds `tw` ghost, iconOnly): 24px, secondary, lifting to primary on hover. */
 const GHOST_DISMISS_CLASS =
-	"inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 p-0 text-ink-muted transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+	"inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 p-0 text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 /**
- * Upstream's shared session error card (cb1a6e506 `B`): a tinted header with
- * the danger icon, headline and an optional Dismiss X, each slot centred on the
- * first line (`h-[1lh]`), then the hint row with optional options and note. Both rows contain their inline size, so the card holds its 480px
- * minimum and the hint wraps inside it. The card has no tab stop; the Dismiss
+ * Upstream's shared session error card (cb1a6e506 `Qt`), drawn as one surface: the root owns the
+ * vertical padding, each block owns the gap above it, and nothing has bottom padding. The header holds
+ * the icon, the medium-weight headline and an optional Dismiss X, each slot centred on the first line
+ * (`h-[1lh]`); the hint, options and note share the column below, hidden while empty. Both contain
+ * their inline size, so the card holds its 480px minimum and the hint wraps inside it. A short window
+ * (`vh-max-420`) tightens the padding. The card has no tab stop; the Dismiss
  * press keeps focus where it was (upstream prevents the mouse-down focus steal).
  */
 export function ErrorCardShell({
@@ -95,20 +89,20 @@ export function ErrorCardShell({
 						"aria-busy": true,
 					}
 				: {})}
-			className="card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col overflow-clip rounded-card select-text"
+			className="card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col py-lg vh-max-420:py-sm overflow-clip rounded-card select-text"
 		>
 			{announce === "alert" && (
 				<span className="sr-only" role="alert">
 					{`${headline} ${typeof hint === "string" ? hint : ""}`}
 				</span>
 			)}
-			<div className={`flex items-start ${HEADER_SPACING} bg-alpha-1 text-body contain-inline-size`}>
+			<div className="flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size">
 				<span className="flex h-[1lh] shrink-0 items-center">
 					<ErrorIcon icon={icon} />
 				</span>
-				<span className="min-w-0 grow text-primary break-words">{headline}</span>
+				<span className="min-w-0 grow text-body-medium text-primary break-words">{headline}</span>
 				{onDismiss !== undefined && (
-					<span className={`${DISMISS_SPACING} flex h-[1lh] shrink-0 items-center`}>
+					<span className="-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0">
 						<button
 							type="button"
 							aria-label="Dismiss"
@@ -124,7 +118,7 @@ export function ErrorCardShell({
 					</span>
 				)}
 			</div>
-			<div className={`flex flex-col ${HINT_SPACING} empty:hidden contain-inline-size`}>
+			<div className="flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size">
 				{hint !== undefined && hint !== "" && (
 					<span className="text-body text-secondary whitespace-pre-line break-words">
 						{hint}
@@ -146,7 +140,7 @@ export function ErrorCardShell({
 				{options !== undefined && (
 					<div className="flex flex-wrap items-center gap-1 empty:hidden">{options}</div>
 				)}
-				{note !== undefined && <span className="text-footnote text-secondary">{note}</span>}
+				{note !== undefined && <span className="text-footnote text-secondary empty:hidden">{note}</span>}
 				{status !== undefined && (
 					<span role="status" className="sr-only">
 						{status}

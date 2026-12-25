@@ -4794,9 +4794,9 @@ describe("SessionChat usage-limit card", () =>
 			},
 		).toStrictEqual(
 			{
-				shell: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col overflow-clip rounded-card select-text",
-				header: "flex items-start gap-md px-lg py-md bg-alpha-1 text-body contain-inline-size",
-				body: "flex flex-col gap-md px-lg pt-lg pb-md last:pb-lg empty:hidden contain-inline-size",
+				shell: "card-outline-layer flex w-fit min-w-[min(480px,100%)] max-w-full flex-col py-lg vh-max-420:py-sm overflow-clip rounded-card select-text",
+				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
+				body: "flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 				icon: "shrink-0 text-danger",
 				glyph: [
 					"M5.94 19.66a8.86 8.86 0 1 1 12.12 0",
