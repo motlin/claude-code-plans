@@ -29,6 +29,7 @@ import
 	fetchSessionDiffFileLines,
 	formatDiffScope,
 	parseDiffScope,
+	refreshSessionDiff,
 	resolveAbsoluteDiffPath,
 	sessionDiffFileLinesQueryOptions,
 	sessionDiffFileQueryOptions,
@@ -2699,11 +2700,7 @@ export function ChangesPane({
 					})}
 			controls={chrome.controls}
 			moveHandle={chrome.moveHandle}
-			onRefresh={() =>
-			{
-				void diffQuery.refetch();
-				void scopesQuery.refetch();
-			}}
+			onRefresh={() => void refreshSessionDiff(queryClient, sessionId)}
 			fetchContext={
 			{
 				sessionId,

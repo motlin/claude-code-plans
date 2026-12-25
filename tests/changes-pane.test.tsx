@@ -3700,6 +3700,152 @@ index 1111111..2222222 100644
 		);
 	});
 
+	it("refetches the lazy patches on Refresh: visible files at once, the rest when next seen, drawing the old patch meanwhile", async () =>
+	{
+		const files = ["visible", "hidden", "collapsed"].map((name) => fileAt(`src/${name}.ts`));
+		let edited = "LINE 21";
+		let held: Promise<void> = Promise.resolve();
+		let fetched: string[] = [];
+		vi.stubGlobal("fetch", async (input: string) =>
+		{
+			const url = new URL(input, "http://localhost");
+			const path = url.searchParams.get("file");
+			fetched.push(path ?? url.pathname);
+			if (url.pathname.endsWith("/scopes")) return Response.json(SCOPES);
+			if (path === null)
+			{
+				return Response.json(
+					diffOf(
+						files.map((file) => (
+						{
+							...file,
+							patch: null,
+						})),
+					),
+				);
+			}
+			await held;
+			return Response.json(
+				{
+					scope: "branch",
+					root: "/repo",
+					file:
+					{
+						...fileAt(path),
+						patch: patchFor(path).replace("LINE 21", edited),
+					},
+				},
+			);
+		});
+		const drawn = (path: string) =>
+			document
+				.querySelector(`[data-diff-file-header="${path}"]`)
+				?.closest("diffs-container")
+				?.shadowRoot?.textContent.match(/(?:LINE|EDITED) 21/)?.[0];
+		const takeFetched = () =>
+		{
+			const taken = fetched.toSorted();
+			fetched = [];
+			return taken;
+		};
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(sessionDetailQueryOptions(SESSION).queryKey, null);
+		queryClient.setQueryDefaults(
+			sessionDetailQueryOptions(SESSION).queryKey,
+			{
+				staleTime: Infinity,
+			},
+		);
+		render(
+			<QueryClientProvider client={queryClient}>
+				<SettingsProvider>
+					<ToastProvider>
+						<ChangesPane
+							sessionId={SESSION}
+							cwd="/repo"
+							chrome={
+							{
+								moveHandle: null,
+								controls: null,
+							}}
+						/>
+					</ToastProvider>
+				</SettingsProvider>
+			</QueryClientProvider>,
+		);
+		await waitFor(() =>
+		{
+			expect(document.querySelectorAll("[data-diff-file-path]")).toHaveLength(3);
+		});
+		for (const file of files) intersectFile(file.path, true);
+		await waitFor(() =>
+		{
+			expect(files.map((file) => drawn(file.path))).toStrictEqual(["LINE 21", "LINE 21", "LINE 21"]);
+		});
+		intersectFile("src/hidden.ts", false);
+		fireEvent.click(headerButton("src/collapsed.ts"));
+		const onOpen = takeFetched();
+
+		edited = "EDITED 21";
+		let release: () => void = () =>
+		{
+		};
+		held = new Promise((resolve) =>
+		{
+			release = resolve;
+		});
+		await openSettings();
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Refresh",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(fetched).toContain("src/visible.ts");
+		});
+		const whileRefetching = drawn("src/visible.ts");
+		release();
+		await waitFor(() =>
+		{
+			expect(drawn("src/visible.ts")).toBe("EDITED 21");
+		});
+		const onRefresh = takeFetched();
+		const hiddenAfterRefresh = drawn("src/hidden.ts");
+
+		intersectFile("src/hidden.ts", true);
+		fireEvent.click(headerButton("src/collapsed.ts"));
+		await waitFor(() =>
+		{
+			expect(["src/hidden.ts", "src/collapsed.ts"].map((path) => drawn(path))).toStrictEqual([
+				"EDITED 21",
+				"EDITED 21",
+			]);
+		});
+
+		const diffPath = `/api/sessions/${SESSION}/diff`;
+		expect(
+			{
+				onOpen,
+				whileRefetching,
+				onRefresh,
+				hiddenAfterRefresh,
+				whenSeen: takeFetched(),
+			},
+		).toStrictEqual(
+			{
+				onOpen: [diffPath, `${diffPath}/scopes`, "src/collapsed.ts", "src/hidden.ts", "src/visible.ts"],
+				whileRefetching: "LINE 21",
+				onRefresh: [diffPath, `${diffPath}/scopes`, "src/visible.ts"],
+				hiddenAfterRefresh: "LINE 21",
+				whenSeen: ["src/collapsed.ts", "src/hidden.ts"],
+			},
+		);
+	});
+
 	it("reserves a known patch's estimated height until its body draws, and nothing under an unfetched file", async () =>
 	{
 		// Without a loaded highlighter, pierre's first draw is empty until the theme arrives.

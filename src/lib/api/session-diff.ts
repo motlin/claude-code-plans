@@ -1,4 +1,4 @@
-import {queryOptions} from "@tanstack/react-query";
+import {type QueryClient, queryOptions} from "@tanstack/react-query";
 import {z} from "zod";
 import {apiFetch} from "./client";
 
@@ -144,6 +144,7 @@ export interface SessionDiffQueryFlags
 
 const sessionDiffQueryKeys =
 {
+	all: (sessionId: string) => ["sessions", sessionId, "diff"] as const,
 	diff: (sessionId: string, scope: string, hideWhitespace: boolean) =>
 		["sessions", sessionId, "diff", scope, hideWhitespace] as const,
 	file: (sessionId: string, scope: string, hideWhitespace: boolean, path: string, contentKey: string) =>
@@ -263,3 +264,16 @@ export const sessionDiffScopesQueryOptions = (sessionId: string) =>
 				apiFetch(`/api/sessions/${encodeURIComponent(sessionId)}/diff/scopes`, SessionDiffScopesResponseSchema),
 		},
 	);
+
+/**
+ * Upstream c4e0cfada `Je`: rereads what is on show of the session's diffs (file lists, scopes and lazy patches), and
+ * marks the rest stale to be reread when next shown. A lazy patch's key can't tell an edit that keeps the line counts.
+ */
+export async function refreshSessionDiff(queryClient: QueryClient, sessionId: string): Promise<void>
+{
+	await queryClient.invalidateQueries(
+		{
+			queryKey: sessionDiffQueryKeys.all(sessionId),
+		},
+	);
+}
