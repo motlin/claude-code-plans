@@ -44,12 +44,13 @@ function deleteGroupBody(name: string, count: number): string
 /**
  * The header label of a manual section with claude.ai/code's hand-made `rv` header menu, opened by
  * right-clicking the label or by its hover kebab: New session | New section, Rename section
- * (inline), Icon and color ▸ (a local extra), Move up / Move down among the shown manual sections |
+ * (inline), Icon and color ▸ (a local extra), Move up / Move down among the manual sections on screen |
  * Select all, Hide section, Collapse all, Expand all | Archive all (N) | Delete section behind a confirm.
  * Alt+Shift+Up/Down on the label moves the section too.
  */
 export function CustomGroupHeader({
 	groupId,
+	manualIds,
 	group,
 	sectionKeys,
 	activeItemId,
@@ -57,6 +58,8 @@ export function CustomGroupHeader({
 	children,
 }: {
 	groupId: string;
+	/** The manual sections on screen. */
+	manualIds: readonly string[];
 	/** The section; its key's collapsed state goes with the group on delete. */
 	group: SessionGroup<SidebarSessionRow>;
 	/** Every section shown in the list, for Collapse all and Expand all. */
@@ -72,7 +75,8 @@ export function CustomGroupHeader({
 	const {groups, assignments} = useSessionGroups();
 	const sections = useSidebarSections();
 	// Moves count only the sections on screen, so one step always passes a section the user can see.
-	const manual = sections.filter((section) => section.kind === "manual" && (section.shown || section.id === groupId));
+	const manual = sections.filter((section) => manualIds.includes(section.id));
+	const shown = sections.some((section) => section.id === groupId && section.shown);
 	const toast = useToast();
 	const [renaming, setRenaming] = useState(false);
 	const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -158,6 +162,18 @@ export function CustomGroupHeader({
 							},
 						);
 					},
+					// Upstream `iU`: Undo pressed from the keyboard puts focus on the restored section's toggle.
+					onKeyboardAction: () =>
+					{
+						requestAnimationFrame(() =>
+						{
+							document
+								.querySelector<HTMLElement>(
+									`[data-group-key="${CSS.escape(groupKey)}"] [data-group-toggle]`,
+								)
+								?.focus();
+						});
+					},
 				},
 			},
 		);
@@ -189,7 +205,7 @@ export function CustomGroupHeader({
 				setDialog("new-group");
 			})}
 			onMove={move}
-			onHide={hide}
+			onHide={shown ? hide : undefined}
 			onArchiveAll={later(() =>
 			{
 				setDialog("archive-all");
@@ -284,7 +300,7 @@ function CustomGroupMenuItems({
 	onArchiveAll,
 	onDelete,
 }: {
-	/** The section's position among the shown manual sections, -1 when unknown. */
+	/** The section's position among the manual sections on screen, -1 when unknown. */
 	index: number;
 	count: number;
 	actions: GroupBulkActions;
@@ -294,7 +310,8 @@ function CustomGroupMenuItems({
 	onRename: () => void;
 	onNewGroup: () => void;
 	onMove: (delta: -1 | 1) => void;
-	onHide: () => void;
+	/** Undefined while the section is already hidden and on screen only because a session needs it. */
+	onHide: (() => void) | undefined;
 	onArchiveAll: () => void;
 	onDelete: () => void;
 })
@@ -331,7 +348,7 @@ function CustomGroupMenuItems({
 			<GroupBulkMenuItems
 				actions={actions}
 				onArchiveAll={onArchiveAll}
-				viewItems={<MenuItem onSelect={onHide}>Hide section</MenuItem>}
+				viewItems={onHide === undefined ? undefined : <MenuItem onSelect={onHide}>Hide section</MenuItem>}
 			/>
 			<MenuSeparator />
 			<MenuItem variant="danger" onSelect={onDelete}>

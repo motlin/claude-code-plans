@@ -10,6 +10,8 @@ export interface ToastAction
 {
 	label: string;
 	onAction: () => void;
+	/** Runs after `onAction` when a key pressed the button, to move focus to what the action brought back. */
+	onKeyboardAction?: () => void;
 	/** Upstream cds Button `shortcut`: keycaps after the label and `aria-keyshortcuts`, hidden while typing. */
 	shortcut?: string;
 }

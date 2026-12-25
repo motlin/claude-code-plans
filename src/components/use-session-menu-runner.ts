@@ -27,6 +27,7 @@ import {assign} from "../lib/session-group-store";
 import {completedAckAt} from "../lib/failed-row";
 import {markCompleted} from "../lib/mark-completed";
 import {markSeen, markUnseen} from "../lib/unread-store";
+import {moveToSection} from "./sidebar/move-to-section";
 import {useToast} from "./toast-context";
 import type {TranscriptViewActions} from "./session-actions-menu";
 
@@ -165,7 +166,7 @@ export function useSessionMenuRunner({
 				toggleNested?.();
 				return;
 			case "move-to-custom-group":
-				if (value !== undefined) assign(sessionId, value);
+				if (value !== undefined) moveToSection(sessionId, value);
 				return;
 			case "ungroup":
 				assign(sessionId, null);

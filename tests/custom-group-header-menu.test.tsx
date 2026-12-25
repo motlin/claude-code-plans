@@ -148,6 +148,7 @@ async function renderGroup(groupId: string, rows: SidebarSessionRow[] = [])
 							expanded
 							activeItemId={null}
 							filterSlot={null}
+							manualIds={GROUPS.map((entry) => entry.id)}
 							onReveal={() =>
 							{
 							}}
@@ -267,6 +268,14 @@ describe("custom group header menu items", () =>
 		fireEvent.click(menuItem(screen.getByRole("menu"), "Hide section"));
 		await flush();
 		const hidden = sectionsShown();
+		const hiddenItems = menuOutline(await openHeaderMenu("GTD"));
+		fireEvent.keyDown(
+			screen.getByRole("menu"),
+			{
+				key: "Escape",
+			},
+		);
+		await flush();
 		const toast = screen.getByRole(
 			"dialog",
 			{
@@ -282,10 +291,18 @@ describe("custom group header menu items", () =>
 				},
 			),
 		);
+		// fireEvent's click has detail 0, as a keyboard press does: focus goes back to the restored section.
+		await waitFor(() =>
+		{
+			expect(document.activeElement?.closest("[data-group-key]")?.getAttribute("data-group-key")).toBe(
+				"custom-cg-gtd",
+			);
+		});
 
 		expect(
 			{
 				hidden,
+				offersHide: hiddenItems.includes("Hide section"),
 				description,
 				undone: sectionsShown(),
 			},
@@ -297,6 +314,7 @@ describe("custom group header menu items", () =>
 					GTD: false,
 					Alpha: true,
 				},
+				offersHide: false,
 				description:
 					"It shows only while a session in it is open or needs you. To bring it back, check it under Group and sort → Show.",
 				undone:

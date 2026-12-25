@@ -10,7 +10,7 @@ import
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 
 import {SessionActionsMenu} from "../src/components/session-actions-menu";
@@ -20,6 +20,8 @@ import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import type {SessionListItem} from "../src/lib/api/sessions";
 import {readSessionGroupState} from "../src/lib/session-group-store";
 import {getSessionMenuItems, type SessionMenuCapability, type SessionMenuSession} from "../src/lib/session-menu-items";
+import {setSidebarSectionView} from "../src/lib/sidebar-sections";
+import {useRevealRow} from "../src/components/sidebar/reveal-row-store";
 import {installLocalStorage} from "./fake-storage";
 
 const SESSION_ID = "8f0c2c7e-1111-4222-8333-944445555666";
@@ -468,17 +470,44 @@ afterEach(() =>
 
 describe("SessionActionsMenu Move to group", () =>
 {
-	it("lists the groups as radios for an ungrouped row", async () =>
+	it("lists the groups as radios for an ungrouped row, marks a hidden one, and asks the sidebar to reveal the moved row", async () =>
 	{
 		storeGroups();
+		setSidebarSectionView(
+			"cg-gtd",
+			{
+				shown: false,
+			},
+		);
 		await renderRow();
+		const reveal = renderHook(() => useRevealRow());
 
-		expect(submenuOutline(await openMoveToGroup())).toEqual([
-			"Blog1 [1] (false)",
-			"GTD2 [2] (false)",
-			"---",
-			"New section3 [3]",
-		]);
+		const submenu = await openMoveToGroup();
+		const outline = submenuOutline(submenu);
+		fireEvent.click(
+			within(submenu).getByRole(
+				"menuitemradio",
+				{
+					name: /^GTD/,
+				},
+			),
+		);
+
+		expect(
+			{
+				outline,
+				reveal: reveal.result.current,
+			},
+		).toStrictEqual(
+			{
+				outline: ["Blog1 [1] (false)", "GTDHidden2 [2] (false)", "---", "New section3 [3]"],
+				reveal:
+				{
+					id: SESSION_ID,
+					focus: false,
+				},
+			},
+		);
 	});
 
 	it("checks the current group and offers Ungrouped for a grouped row", async () =>

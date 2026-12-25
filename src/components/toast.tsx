@@ -650,10 +650,12 @@ function ToastItem({
 										: toAriaKeyShortcuts(action.shortcut, isMac)
 								}
 								className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-fill-secondary px-[9px] text-body font-normal text-primary shadow-field-drop hover:bg-fill-secondary-hover focus-visible:shadow-focus focus-visible:outline-hidden"
-								onClick={() =>
+								onClick={(event) =>
 								{
 									close();
 									action.onAction();
+									// A click made with the keyboard has no click count.
+									if (event.detail === 0) action.onKeyboardAction?.();
 								}}
 							>
 								<span className="inline-flex min-w-0 items-center gap-1">

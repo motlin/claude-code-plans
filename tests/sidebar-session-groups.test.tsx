@@ -42,6 +42,7 @@ import {assign, createGroup} from "../src/lib/session-group-store";
 import {readProjectOrder} from "../src/lib/project-order-store";
 import {readFileSync} from "node:fs";
 import {rowTitle} from "./sidebar-row-title";
+import {requestRevealRow} from "../src/components/sidebar/reveal-row-store";
 
 const MINUTE = 60 * 1000;
 const DAY_IN_MINUTES = 24 * 60;
@@ -5433,11 +5434,12 @@ describe("SessionGroups sections layout", () =>
 		);
 	});
 
-	it("gives a manual section upstream's own Group and sort: Date, Status, None, Sort by, Show ▸ Metadata, Scheduled and the other Sections, and the footer", async () =>
+	it("gives a manual section upstream's own Group and sort: Date, Status, None, Sort by, Show ▸ Metadata, Scheduled and the other Sections (a hidden one still shows, collapsed, while a session in it is open, waiting or failed), and the footer", async () =>
 	{
 		seedSections(
 			{
 				b1: "cg-a",
+				f1: "cg-a",
 				w1: "cg-b",
 			},
 			[
@@ -5447,7 +5449,14 @@ describe("SessionGroups sections layout", () =>
 				},
 			],
 		);
-		const {container} = await renderGroups(FIXTURE);
+		const {container, setActiveItemId} = await renderGroups([
+			...FIXTURE,
+			{
+				...session("f1", "Failed one", "blocked", 4),
+				state: "idle",
+				unseenError: true,
+			},
+		]);
 
 		const menu = await openSectionMenu(container);
 		const top = menuOutline(menu);
@@ -5536,6 +5545,75 @@ describe("SessionGroups sections layout", () =>
 					recents: ["Ready for review", "Idle"],
 				},
 			},
+		);
+
+		// Hidden again, B comes back while a session in it is open or needs you, folded but never saved as folded.
+		fireEvent.click(other);
+		const toggleB = () => container.querySelector('[data-group-key="custom-cg-b"] [data-group-toggle]');
+		const whileOpen = (id: string) =>
+		{
+			setActiveItemId(id);
+			return toggleB()?.getAttribute("aria-expanded");
+		};
+		const whileHolding = (id: string) =>
+		{
+			act(() =>
+			{
+				assign(id, "cg-b");
+			});
+			const expanded = toggleB()?.getAttribute("aria-expanded");
+			act(() =>
+			{
+				assign(id, null);
+			});
+			return expanded;
+		};
+		const opened = whileOpen("w1");
+		fireEvent.click(toggleB()!);
+		const unfolded = toggleB()?.getAttribute("aria-expanded");
+		const storedFolds = readSidebarState().collapsedGroups;
+		const closed = whileOpen("d1");
+		const reopened = whileOpen("w1");
+		setActiveItemId(null);
+
+		expect(
+			{
+				opened,
+				unfolded,
+				storedFolds,
+				closed,
+				reopened,
+				idle: whileHolding("d1"),
+				waiting: whileHolding("b1"),
+				failed: whileHolding("f1"),
+			},
+		).toStrictEqual(
+			{
+				opened: "false",
+				unfolded: "true",
+				storedFolds: ["routines"],
+				closed: undefined,
+				reopened: "false",
+				idle: undefined,
+				waiting: "false",
+				failed: "false",
+			},
+		);
+
+		act(() =>
+		{
+			assign("d2", "cg-b");
+			requestRevealRow("d2");
+		});
+		const toast = screen.getByRole(
+			"dialog",
+			{
+				name: "Moved to hidden section “B”",
+				hidden: true,
+			},
+		);
+		expect(toast.querySelector("p")?.textContent).toBe(
+			"To show the section, check it under Group and sort → Show.",
 		);
 	});
 

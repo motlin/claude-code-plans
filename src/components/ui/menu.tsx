@@ -1110,6 +1110,8 @@ export interface MenuRadioItemProps extends Omit<ComponentProps<typeof BaseMenu.
 	/** Muted wrapping second line, making the item upstream's 40.5px two-line row. */
 	description?: ReactNode;
 	accelerator?: string;
+	/** Muted trailing hint text between the label and the check. */
+	hint?: string | undefined;
 	/** Upstream's model rows: the digit sits in the check slot, and a checked row's ✓ replaces it (the key still fires). */
 	acceleratorInSlot?: boolean;
 	/** Why a disabled row is unavailable: it describes the row and shows in a reason tooltip, as `MenuItem`'s. */
@@ -1120,6 +1122,7 @@ export function MenuRadioItem({
 	children,
 	description,
 	accelerator,
+	hint,
 	acceleratorInSlot = false,
 	disabledReason,
 	...props
@@ -1170,6 +1173,11 @@ export function MenuRadioItem({
 			className={`${itemClass} ${ITEM_VARIANT_CLASS.default}`}
 		>
 			<ItemText description={description}>{children}</ItemText>
+			{hint !== undefined && (
+				<span data-menu-hint="" className="ms-3 max-w-[160px] shrink-0 truncate text-footnote text-ink-muted">
+					{hint}
+				</span>
+			)}
 			{trailing}
 		</BaseMenu.RadioItem>
 	);

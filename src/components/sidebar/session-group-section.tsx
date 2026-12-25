@@ -320,6 +320,7 @@ function useHiddenRowsMark(
 }
 
 const NO_ROWS: readonly SidebarSessionRow[] = [];
+const NO_IDS: readonly string[] = [];
 
 /** A collapsed section's mark for its rows, nested family members included and the open rows it still shows left out. */
 function useCollapsedBadge(
@@ -444,6 +445,8 @@ export function GroupSection({
 	dropHot = false,
 	sectionKeys,
 	projectReorder = null,
+	manualIds = NO_IDS,
+	onToggleTemporary,
 }: {
 	group: SessionGroup<SidebarSessionRow>;
 	/** The list's grouping: grouped by status, the open session moving into a collapsed section expands it. */
@@ -479,6 +482,10 @@ export function GroupSection({
 	sectionKeys?: readonly string[];
 	/** A folder section's place in the folder order (Move up / Move down / Sort A to Z); null for Other. */
 	projectReorder?: ProjectReorder | null;
+	/** Every manual section on screen, in order, which a manual section's Move up / Move down step through. */
+	manualIds?: readonly string[];
+	/** Set for a hidden section on screen only while a session needs it: folds it without saving the fold. */
+	onToggleTemporary?: (() => void) | undefined;
 })
 {
 	const {settings} = useSettings();
@@ -554,7 +561,8 @@ export function GroupSection({
 			groupKey: group.key,
 			rowKeys,
 			openKeys,
-			collapsed: !expanded,
+			// Upstream starts a hidden section folded even for the open session that brought it back.
+			collapsed: !expanded && onToggleTemporary === undefined,
 			customGroup: customGroupId !== null,
 			sectionRef: sectionElement,
 		},
@@ -583,10 +591,13 @@ export function GroupSection({
 		<SectionToggle
 			label={group.label}
 			expanded={expanded}
-			onToggle={() =>
-			{
-				toggleSidebarGroup(group.key);
-			}}
+			onToggle={
+				onToggleTemporary ??
+				(() =>
+				{
+					toggleSidebarGroup(group.key);
+				})
+			}
 			mark={
 				appearance !== undefined &&
 				(appearance.icon !== undefined || appearance.color !== undefined) && (
@@ -667,6 +678,7 @@ export function GroupSection({
 				) : (
 					<CustomGroupHeader
 						groupId={customGroupId}
+						manualIds={manualIds}
 						group={group}
 						sectionKeys={sectionKeys ?? [group.key]}
 						activeItemId={activeItemId}

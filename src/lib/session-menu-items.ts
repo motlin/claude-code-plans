@@ -103,6 +103,15 @@ export function sessionMenuReadState(
 	return unseen ? "unread" : "read";
 }
 
+/** A manual section Move to section ▸ lists. */
+export interface MoveTargetSection
+{
+	id: string;
+	name: string;
+	/** Turned off under Group and sort → Show, which adds the "Hidden" hint. */
+	hidden?: boolean;
+}
+
 export interface SessionMenuSession
 {
 	title: string;
@@ -128,11 +137,7 @@ export interface SessionMenuSession
 	/** This browser's custom groups and the row's current one; enables Move to group. */
 	customGroup?:
 	{
-		groups: readonly
-		{
-			id: string;
-			name: string;
-		}[];
+		groups: readonly MoveTargetSection[];
 		current: string | null;
 	};
 	/** The session's transcript view; enables the header's Transcript view submenu. */
@@ -174,6 +179,8 @@ export interface SessionMenuItem
 	disabledReason?: string;
 	/** Present on radio items; true for the current choice. */
 	checked?: boolean;
+	/** Muted text after the label. */
+	hint?: string;
 	/** The custom group a Move to group radio targets. */
 	groupId?: string;
 	/** The mode a Transcript view radio selects. */
@@ -262,6 +269,12 @@ function moveToGroupItem(
 		kind: "item",
 		id: "move-to-custom-group",
 		label: group.name,
+		...(group.hidden
+			?
+				{
+					hint: "Hidden",
+				}
+			: {}),
 		groupId: group.id,
 		checked: group.id === current,
 	}));
@@ -313,11 +326,7 @@ export interface BulkSessionMenuSelection
 	 */
 	customGroup?:
 	{
-		groups: readonly
-		{
-			id: string;
-			name: string;
-		}[];
+		groups: readonly MoveTargetSection[];
 		current: string | null;
 		anyGrouped: boolean;
 	};

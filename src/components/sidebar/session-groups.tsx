@@ -86,6 +86,7 @@ import
 	type SectionFetchMore,
 	StaticGroupLabel,
 } from "./session-group-section";
+import {dropHiddenSections, useHiddenSectionLanding} from "./hidden-sections";
 import {requestRevealRow} from "./reveal-row-store";
 import {useLoadMoreFocus} from "./use-load-more-focus";
 import {useSelectedRowArchiveKey} from "./use-selected-row-archive-key";
@@ -349,10 +350,10 @@ export function SessionGroups({
 		[routinesShown, routines],
 	);
 	const projectOrder = useProjectOrder();
-	const built = useMemo(() =>
+	const allBuilt = useMemo(() =>
 	{
 		if (split === undefined) return undefined;
-		const {manual, sessions} = buildSidebarSections(
+		return buildSidebarSections(
 			split.rest,
 			prefs,
 			Date.now(),
@@ -364,13 +365,19 @@ export function SessionGroups({
 			},
 			projectOrder,
 		);
-		// Hidden sections are dropped only after the build, so their sessions don't fall back to Recents.
-		const shownIds = new Set(manualSections.filter((section) => section.shown).map((section) => section.id));
-		return {
-			manual: manual.filter((section) => shownIds.has(section.id)),
-			sessions,
-		};
 	}, [split, prefs, revealed, manualSections, assignments, order, projectOrder]);
+	// Hidden sections are dropped only after the build, so their sessions don't fall back to Recents.
+	const {built, temporaryKeys, offScreen} = useMemo(
+		() => dropHiddenSections(allBuilt, manualSections, activeItemId),
+		[allBuilt, manualSections, activeItemId],
+	);
+	useHiddenSectionLanding(offScreen);
+	// Upstream `_u`: a hidden section that comes back starts folded, and unfolding it lasts only while it stays.
+	const [unfoldedTemporary, setUnfoldedTemporary] = useState<readonly string[]>([]);
+	if (unfoldedTemporary.some((key) => !temporaryKeys.has(key)))
+	{
+		setUnfoldedTemporary(unfoldedTemporary.filter((key) => temporaryKeys.has(key)));
+	}
 	const groups = built?.sessions;
 	latestManual.current = built?.manual ?? [];
 	const latestBuilt = useRef(built);
@@ -402,7 +409,8 @@ export function SessionGroups({
 		};
 	}, []);
 	const canFetchMore = hasNextPage && nextPageCanHoldVisibleRows(loadedRows, prefs, Date.now());
-	const collapsedSet = new Set(collapsedGroups);
+	const collapsedSet = new Set([...collapsedGroups.filter((key) => !temporaryKeys.has(key)), ...temporaryKeys]);
+	for (const key of unfoldedTemporary) collapsedSet.delete(key);
 	// Upstream `recordSidebarRowCount(…, "code.recents", n)`: a settled list remembers how many Recents rows it shows.
 	const recentsRowCount =
 		groups === undefined || isPlaceholderData
@@ -506,6 +514,12 @@ export function SessionGroups({
 		);
 	}
 
+	const toggleTemporary = (key: string) =>
+	{
+		setUnfoldedTemporary((keys) =>
+			keys.includes(key) ? keys.filter((unfolded) => unfolded !== key) : [...keys, key],
+		);
+	};
 	const collapsed = collapsedSet;
 	const manual = built.manual;
 	latestSelected.current = selectedIds;
@@ -583,7 +597,8 @@ export function SessionGroups({
 	const rowDrag = drag !== null;
 	const multiDrag = rowDrag && selectedIds.length > 1 && selectedIds.includes(drag.srcId);
 	const draggedIds = rowDrag ? (multiDrag ? selectedIds : [drag.srcId]) : [];
-	const manualIds = new Set(manual.map((section) => section.id));
+	const onScreenManualIds = manual.map((section) => section.id);
+	const manualIds = new Set(onScreenManualIds);
 	const draggedSectionIds = [
 		...new Set(draggedIds.flatMap((id) => (manualIds.has(assignments[id] ?? "") ? [assignments[id] ?? ""] : []))),
 	];
@@ -611,7 +626,8 @@ export function SessionGroups({
 
 	const sectionKeys = [
 		...(activeRoutines.length > 0 ? [ROUTINES_GROUP_KEY] : []),
-		...manual.map((section) => section.group.key),
+		// Collapse all and Expand all save folds, which a hidden section never does.
+		...manual.map((section) => section.group.key).filter((key) => !temporaryKeys.has(key)),
 		...groups.map((group) => group.key),
 	];
 	const projectOrderKeys = groups.flatMap((group) => projectOrderKey(group.key) ?? []);
@@ -705,7 +721,7 @@ export function SessionGroups({
 						/>
 					)}
 					<div data-testid="sidebar-sections" className="contents">
-						<SortableSections sectionIds={manual.map((section) => section.id)} onMove={applySectionMove}>
+						<SortableSections sectionIds={onScreenManualIds} onMove={applySectionMove}>
 							{manual.map((section) =>
 							{
 								const view = sectionById.get(section.id);
@@ -737,6 +753,15 @@ export function SessionGroups({
 												onReveal={onReveal}
 												dragRowProps={rowProps}
 												sectionKeys={sectionKeys}
+												manualIds={onScreenManualIds}
+												onToggleTemporary={
+													temporaryKeys.has(section.group.key)
+														? () =>
+															{
+																toggleTemporary(section.group.key);
+															}
+														: undefined
+												}
 												headerActivator={activator}
 												headerRef={zoneRef(groupHeaderZoneId(groupId))}
 												dropHot={hotGroupId === groupId}

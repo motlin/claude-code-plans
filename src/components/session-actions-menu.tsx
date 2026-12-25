@@ -1,3 +1,4 @@
+import {moveToSection} from "./sidebar/move-to-section";
 import {requestRevealRow} from "./sidebar/reveal-row-store";
 import {useQuery} from "@tanstack/react-query";
 import {Ellipsis} from "lucide-react";
@@ -25,6 +26,7 @@ import
 {
 	getBulkSessionMenuItems,
 	getSessionMenuItems,
+	type MoveTargetSection,
 	type SessionMenuCapability,
 	type SessionMenuEntry,
 	type SessionMenuItem,
@@ -38,6 +40,7 @@ import {maybeShowDragPinHint} from "../lib/drag-pin-hint";
 import {pin, readPinState, unpin, usePins, writePinState} from "../lib/pin-store";
 import {assign, createGroup, useSessionGroups} from "../lib/session-group-store";
 import {placePin} from "../lib/pinned-sessions";
+import {useSidebarSections} from "../lib/sidebar-sections";
 import {familyKey, toggleFamilyCollapsed, useSidebarState} from "../lib/sidebar-store";
 import {hasUnseenWork, markSeen, markUnseen, subscribeUnseenWork} from "../lib/unread-store";
 import {setSidebarMenuOpen} from "../lib/sidebar-menu-open";
@@ -149,6 +152,19 @@ const CHIP_MENU_CAPABILITIES: ReadonlySet<SessionMenuCapability> = new Set(
 	[...SESSION_MENU_CAPABILITIES].filter((capability) => capability !== "customGroups" && capability !== "openFinder"),
 );
 
+/** This browser's manual sections as Move to section ▸ lists them. */
+function useMoveTargetSections(): MoveTargetSection[]
+{
+	const {groups} = useSessionGroups();
+	const sections = useSidebarSections();
+	return groups.map(({id, name}) => (
+	{
+		id,
+		name,
+		hidden: sections.some((section) => section.id === id && !section.shown),
+	}));
+}
+
 function useSessionMenu(
 	session: SessionListItem,
 	pinnedRow: PinnedRowContext | undefined,
@@ -165,6 +181,7 @@ function useSessionMenu(
 	const bridgeSessionId = openIn?.bridgeSessionId ?? null;
 	const pins = usePins();
 	const customGroups = useSessionGroups();
+	const moveTargets = useMoveTargetSections();
 	const pinIndex = pinnedRow?.pinnedIds.indexOf(session.id) ?? -1;
 	const liveApproval = useLiveApprovalIds().has(session.id);
 	useAwaitingAckVersion();
@@ -196,7 +213,7 @@ function useSessionMenu(
 		bridgeSessionId,
 		customGroup:
 		{
-			groups: customGroups.groups,
+			groups: moveTargets,
 			current: customGroups.groupOf(session.id),
 		},
 		liveApproval,
@@ -352,6 +369,7 @@ function MenuEntryList({entries, run}: {entries: SessionMenuEntry[]; run: Sessio
 					key={radioValue(entry)}
 					value={radioValue(entry)}
 					closeOnClick
+					hint={entry.hint}
 					{...(entry.accelerator === undefined
 						? {}
 						:
@@ -460,6 +478,7 @@ function BulkMenuBody({
 {
 	const allUnread = useAllUnseen(ids);
 	const customGroups = useSessionGroups();
+	const moveTargets = useMoveTargetSections();
 	const archiveSessions = useArchiveSessions();
 	const sessions = ids.flatMap((id) =>
 	{
@@ -475,7 +494,7 @@ function BulkMenuBody({
 			anyUnarchived: sessions.some((session) => !session.archived),
 			customGroup:
 			{
-				groups: customGroups.groups,
+				groups: moveTargets,
 				current: groupIds.every((id) => id === firstGroup) ? firstGroup : null,
 				anyGrouped: groupIds.some((id) => id !== null),
 			},
@@ -502,7 +521,7 @@ function BulkMenuBody({
 				break;
 			case "move-to-custom-group":
 				if (value === undefined) return;
-				for (const sessionId of ids) assign(sessionId, value);
+				for (const sessionId of ids) moveToSection(sessionId, value);
 				break;
 			case "ungroup":
 				for (const sessionId of ids) assign(sessionId, null);
