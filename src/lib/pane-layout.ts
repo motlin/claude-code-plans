@@ -199,7 +199,7 @@ function checkLayout(state: Pick<PaneLayoutState, "root" | "expanded" | "focused
 export const PaneLayoutStateSchema = z.strictObject(PaneLayoutShape).superRefine(checkLayout);
 
 /** The Changes pane scope, a formatted `SessionDiffScope` such as `branch` or `commit:<sha>`. */
-const ChangesScopeSchema = z.string().refine((value) => parseDiffScope(value) !== null);
+export const ChangesScopeSchema = z.string().refine((value) => parseDiffScope(value) !== null);
 
 /**
  * One session's stored entry: its layout plus the Changes pane scope, the
