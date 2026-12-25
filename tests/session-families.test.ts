@@ -207,6 +207,37 @@ describe("resolveFamilies", () =>
 				},
 			],
 		},
+		{
+			name: "a detached fork leaves its family and heads its own subtree",
+			rows: [
+				row("h1"),
+				row(
+					"c1",
+					{
+						forkedFromSessionId: "h1",
+						lineageDetached: true,
+					},
+				),
+				row(
+					"c2",
+					{
+						forkedFromSessionId: "c1",
+					},
+				),
+			],
+			expected: [
+				{
+					head: "h1",
+					children: [],
+					bucket: "done",
+				},
+				{
+					head: "c1",
+					children: ["c2"],
+					bucket: "done",
+				},
+			],
+		},
 	])("$name", ({rows, expected}) =>
 	{
 		expect(summarize(resolveFamilies(rows))).toStrictEqual(expected);

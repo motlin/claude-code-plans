@@ -375,6 +375,15 @@ export const unarchivedSessions = sqliteTable(
 	},
 );
 
+/** Forks moved out of their family to the top level: the session's JSONL is never touched. */
+export const detachedSessions = sqliteTable(
+	"detached_sessions",
+	{
+		sessionId: text("session_id").primaryKey(),
+		detachedAt: integer("detached_at").notNull(),
+	},
+);
+
 /** Home "Sessions" dismissals: a row stays hidden until the session has newer activity. */
 export const homeDismissals = sqliteTable(
 	"home_dismissals",

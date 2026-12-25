@@ -57,6 +57,8 @@ const SessionListItemSchema = z.object(
 		pr: SessionPrLinkSchema.optional(),
 		prStatus: PrStatusSchema.optional(),
 		forkedFromSessionId: z.string().optional(),
+		/** When the fork was moved out of its family to the top level (ISO); absent while it nests. */
+		detachedFromParentAt: z.string().optional(),
 		archived: z.boolean(),
 		/** Bridged to claude.ai/code by Remote Control. */
 		remoteControl: z.literal(true).optional(),
@@ -1199,6 +1201,12 @@ export const sessionWorkflowRunsQueryOptions = (id: string) =>
 export const ArchivedMutationResponse = z.object(
 	{
 		archived: z.boolean(),
+	},
+);
+
+export const DetachedMutationResponse = z.object(
+	{
+		detached: z.boolean(),
 	},
 );
 

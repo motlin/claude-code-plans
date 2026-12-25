@@ -61,6 +61,8 @@ export interface SessionEntry
 	sessionKind?: string | undefined;
 	teamNames?: string[] | undefined;
 	forkedFromSessionId?: string | undefined;
+	/** Epoch ms the fork was detached from its parent (`detached_sessions`). */
+	detachedAt?: number | undefined;
 	pr?: SessionPrLink | undefined;
 	/** Epoch ms of the transcript's newest turn-ending record, from the index. */
 	turnEndedAt?: number | undefined;

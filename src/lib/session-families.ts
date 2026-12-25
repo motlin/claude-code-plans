@@ -4,6 +4,8 @@ export interface FamilyRow
 {
 	sessionId: string;
 	forkedFromSessionId?: string | undefined;
+	/** Moved to the top level by hand (upstream `lineageDetached`): it no longer nests under its parent. */
+	lineageDetached?: boolean | undefined;
 	bucket: SessionBucket;
 	archived: boolean;
 }
@@ -30,7 +32,8 @@ const BUCKET_URGENCY =
 /**
  * Group the given (already filtered) rows into fork families. A parent that is
  * absent from `rows` leaves the row top-level, as does an archived parent of an
- * active row. Cycles are cut at the cycle member that comes first in `rows`.
+ * active row. A detached row leaves its parent but keeps its own forks.
+ * Cycles are cut at the cycle member that comes first in `rows`.
  * Families come out in the input order of their heads.
  */
 export function resolveFamilies<Row extends FamilyRow>(rows: readonly Row[]): SessionFamily<Row>[]
@@ -41,6 +44,7 @@ export function resolveFamilies<Row extends FamilyRow>(rows: readonly Row[]): Se
 	const parentOf = new Map<string, string>();
 	for (const row of rows)
 	{
+		if (row.lineageDetached === true) continue;
 		const parent = row.forkedFromSessionId === undefined ? undefined : byId.get(row.forkedFromSessionId);
 		if (parent === undefined || parent === row) continue;
 		if (parent.archived && !row.archived) continue;

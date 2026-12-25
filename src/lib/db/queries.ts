@@ -106,15 +106,23 @@ function getProjectNameMap(db: IndexDb): Map<string, string>
 
 type SessionRow = typeof schema.sessions.$inferSelect;
 
-/** A sessions row plus its Remote Control flag, for rows that become `SessionEntry`s. */
+/** When the session was detached from its fork parent, or null, as a column of a sessions query. */
+export const sessionDetachedAtColumn = sql<number | null>`(
+	SELECT detached.detached_at FROM ${schema.detachedSessions} AS detached
+	WHERE detached.session_id = ${schema.sessions.id}
+)`;
+
+/** A sessions row plus its Remote Control and detached flags, for rows that become `SessionEntry`s. */
 const SESSION_ENTRY_COLUMNS =
 {
 	...getTableColumns(schema.sessions),
 	remoteControl: sessionRemoteControlColumn,
+	detachedAt: sessionDetachedAtColumn,
 };
 type SessionEntryRow = SessionRow &
 {
 	remoteControl: number;
+	detachedAt: number | null;
 };
 
 function remoteControlField(remoteControl: number):
@@ -197,6 +205,7 @@ function rowToSessionEntry(row: SessionEntryRow, projectNames: Map<string, strin
 		cwd: row.cwd ?? undefined,
 		isSidechain: row.isSidechain === 1,
 		forkedFromSessionId: row.forkedFromSessionId ?? undefined,
+		detachedAt: row.detachedAt ?? undefined,
 		pr: sessionPrLink(row),
 		turnEndedAt: row.turnEndedAt ?? undefined,
 		...(row.erroredAt === null
@@ -1515,6 +1524,36 @@ export function setSessionArchived(
 		}
 	}
 	return archived;
+}
+
+/**
+ * Set the app-side flag that lifts a fork out of its family. Idempotent: detaching
+ * again keeps the original `detached_at`. Returns the resulting detached state.
+ */
+export function setSessionDetached(
+	db: IndexDb,
+	sessionId: string,
+	detached: boolean,
+	now: number = Date.now(),
+): boolean
+{
+	if (detached)
+	{
+		db.insert(schema.detachedSessions)
+			.values(
+				{
+					sessionId,
+					detachedAt: now,
+				},
+			)
+			.onConflictDoNothing()
+			.run();
+	}
+	else
+	{
+		db.delete(schema.detachedSessions).where(eq(schema.detachedSessions.sessionId, sessionId)).run();
+	}
+	return detached;
 }
 
 /** Every main session with what the `@` Sessions provider needs (as displayed; untitled ones blank), archived ones flagged. */

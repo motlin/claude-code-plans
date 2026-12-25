@@ -6,7 +6,7 @@ import {getActiveSessionEntry, type ActiveSessionEntry} from "./active-session-s
 import {getPendingApprovalsForProject} from "./db/pending-approvals-cache";
 import {sessionRemoteControlColumn} from "./db/bridge-session-index";
 import {getSessionTerminalHosts} from "./session-terminal-hosts";
-import {getSessionPrLink, isSessionArchived} from "./db/queries";
+import {getSessionPrLink, isSessionArchived, sessionDetachedAtColumn} from "./db/queries";
 import {isSessionUnseen} from "./db/viewed-state";
 import type {ActiveSessionPayload, SessionSummaryPayload} from "./hook-events";
 import {getLiveSubagentNodes} from "./live-subagent-store";
@@ -200,6 +200,12 @@ export function toSessionSummaryPayload(
 				{
 					forkedFromSessionId: entry.forkedFromSessionId,
 				}),
+		...(entry.detachedAt === undefined
+			? {}
+			:
+				{
+					detachedFromParentAt: new Date(entry.detachedAt).toISOString(),
+				}),
 		archived,
 		...(entry.remoteControl === true
 			?
@@ -343,6 +349,7 @@ export function buildSessionSummaryPayloadFromDb(
 			{
 				...getTableColumns(schema.sessions),
 				remoteControl: sessionRemoteControlColumn,
+				detachedAt: sessionDetachedAtColumn,
 			},
 		)
 		.from(schema.sessions)
@@ -372,6 +379,7 @@ export function buildSessionSummaryPayloadFromDb(
 			cwd: row.cwd ?? undefined,
 			isSidechain: row.isSidechain === 1,
 			forkedFromSessionId: row.forkedFromSessionId ?? undefined,
+			detachedAt: row.detachedAt ?? undefined,
 			pr: getSessionPrLink(db, sessionId) ?? undefined,
 			turnEndedAt: row.turnEndedAt ?? undefined,
 			...(row.erroredAt === null

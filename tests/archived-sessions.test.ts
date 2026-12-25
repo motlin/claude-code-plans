@@ -15,11 +15,12 @@ import
 	listSessionGroupsFromDb,
 	listSessionsForProjectFromDb,
 	setSessionArchived,
+	setSessionDetached,
 } from "../src/lib/db/queries";
 import * as schema from "../src/lib/db/schema";
 import {dispatchHookEvent} from "../src/lib/hook-dispatcher";
 import {DOMAIN_EVENTS} from "../src/lib/hook-events";
-import {buildSessionSummaryPayloadFromDb} from "../src/lib/session-summary";
+import {buildSessionSummaryPayloadFromDb, toSessionSummaryPayload} from "../src/lib/session-summary";
 
 // The production herdr reporter reads the real config and talks to the real
 // herdr socket on a detached promise that can log after the test ends. Tests
@@ -359,6 +360,57 @@ describe("list queries", () =>
 	});
 });
 
+describe("detached flag", () =>
+{
+	/** The detach timestamp on each path that feeds a session list: the broadcast summary and the list query. */
+	function detachedFromParentAt()
+	{
+		const listed = listRecentSessionsFromDb(
+			db.index,
+			{
+				limit: 10,
+			},
+		).sessions.find((session) => session.id === BOB);
+		if (listed === undefined) throw new Error("Expected the listed session");
+		return {
+			summary: buildSessionSummaryPayloadFromDb(db.index, BOB, () => null)?.detachedFromParentAt,
+			listed: toSessionSummaryPayload(listed).detachedFromParentAt,
+		};
+	}
+
+	it("round-trips idempotently onto session summaries, keeping the first detached_at", () =>
+	{
+		const results = [
+			setSessionDetached(db.index, BOB, true, 5_000),
+			setSessionDetached(db.index, BOB, true, 6_000),
+		];
+		const detached = detachedFromParentAt();
+		results.push(setSessionDetached(db.index, BOB, false), setSessionDetached(db.index, BOB, false));
+
+		expect(
+			{
+				results,
+				detached,
+				reattached: detachedFromParentAt(),
+			},
+		).toStrictEqual(
+			{
+				results: [true, true, false, false],
+				detached:
+				{
+					summary: "1970-01-01T00:00:05.000Z",
+					listed: "1970-01-01T00:00:05.000Z",
+				},
+				reattached:
+				{
+					summary: undefined,
+					listed: undefined,
+				},
+			},
+		);
+	});
+});
+
 describe("auto-unarchive", () =>
 {
 	function makeStore()
@@ -487,9 +539,9 @@ describe("auto-unarchive", () =>
 	});
 });
 
-describe("PUT/DELETE /api/sessions/$id/archived", () =>
+describe("PUT/DELETE /api/sessions/$id/archived and /detached", () =>
 {
-	async function loadHandlers(broadcasts: Broadcast[])
+	async function loadHandlers(broadcasts: Broadcast[], flag: "archived" | "detached" = "archived")
 	{
 		vi.doMock("../src/lib/db", () => (
 		{
@@ -505,7 +557,10 @@ describe("PUT/DELETE /api/sessions/$id/archived", () =>
 					},
 				),
 		}));
-		const {Route} = await import("../src/routes/api/sessions.$id.archived");
+		const {Route} =
+			flag === "archived"
+				? await import("../src/routes/api/sessions.$id.archived")
+				: await import("../src/routes/api/sessions.$id.detached");
 		return (
 			Route as unknown as
 			{
@@ -639,10 +694,70 @@ describe("PUT/DELETE /api/sessions/$id/archived", () =>
 		);
 	});
 
-	it("rejects cross-site requests", async () =>
+	it("detaches and re-attaches through the detached route, broadcasting each change", async () =>
 	{
 		const broadcasts: Broadcast[] = [];
-		const handlers = await loadHandlers(broadcasts);
+		const handlers = await loadHandlers(broadcasts, "detached");
+		const detachedIds = () =>
+			db.index
+				.select()
+				.from(schema.detachedSessions)
+				.all()
+				.map((r) => r.sessionId);
+
+		const responses = [await call(handlers["PUT"]!, request("PUT"))];
+		const idsAfterPut = detachedIds();
+		responses.push(await call(handlers["DELETE"]!, request("DELETE")));
+
+		expect(
+			{
+				responses,
+				idsAfterPut,
+				idsAfterDelete: detachedIds(),
+				broadcasts: broadcasts.map((b) => (
+				{
+					type: b.type,
+					detached: "detachedFromParentAt" in (b.data["session"] as object),
+				})),
+			},
+		).toStrictEqual(
+			{
+				responses: [
+					{
+						status: 200,
+						body:
+						{
+							detached: true,
+						},
+					},
+					{
+						status: 200,
+						body:
+						{
+							detached: false,
+						},
+					},
+				],
+				idsAfterPut: [BOB],
+				idsAfterDelete: [],
+				broadcasts: [
+					{
+						type: DOMAIN_EVENTS.SESSION_UPDATED,
+						detached: true,
+					},
+					{
+						type: DOMAIN_EVENTS.SESSION_UPDATED,
+						detached: false,
+					},
+				],
+			},
+		);
+	});
+
+	it.each(["archived", "detached"] as const)("rejects cross-site requests to %s", async (flag) =>
+	{
+		const broadcasts: Broadcast[] = [];
+		const handlers = await loadHandlers(broadcasts, flag);
 
 		const response = await call(
 			handlers["PUT"]!,
@@ -657,7 +772,7 @@ describe("PUT/DELETE /api/sessions/$id/archived", () =>
 		expect(
 			{
 				response,
-				rows: archivedRows(db),
+				rows: [...archivedRows(db), ...db.index.select().from(schema.detachedSessions).all()],
 				broadcasts,
 			},
 		).toStrictEqual(

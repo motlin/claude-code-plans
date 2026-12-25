@@ -6,12 +6,30 @@ import {buildSessionSummaryPayloadFromDb} from "./session-summary";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
 
+type Broadcast = (type: string, data: Record<string, unknown>) => void;
+
 interface SessionArchiveActionArgs
 {
 	db: IndexDb;
 	sessionId: string;
 	archived: boolean;
-	broadcast: (type: string, data: Record<string, unknown>) => void;
+	broadcast: Broadcast;
+}
+
+/** Broadcast the session's current summary so every open tab refetches its lists. */
+export function broadcastSessionUpdated(db: IndexDb, sessionId: string, broadcast: Broadcast): void
+{
+	const summary = buildSessionSummaryPayloadFromDb(db, sessionId);
+	if (summary === null) return;
+	broadcast(
+		DOMAIN_EVENTS.SESSION_UPDATED,
+		{
+			session: summary,
+		} satisfies
+		{
+			session: SessionSummaryPayload;
+		},
+	);
 }
 
 /**
@@ -21,18 +39,6 @@ interface SessionArchiveActionArgs
 export function applySessionArchiveAction({db, sessionId, archived, broadcast}: SessionArchiveActionArgs): boolean
 {
 	const result = setSessionArchived(db, sessionId, archived);
-	const summary = buildSessionSummaryPayloadFromDb(db, sessionId);
-	if (summary)
-	{
-		broadcast(
-			DOMAIN_EVENTS.SESSION_UPDATED,
-			{
-				session: summary,
-			} satisfies
-			{
-				session: SessionSummaryPayload;
-			},
-		);
-	}
+	broadcastSessionUpdated(db, sessionId, broadcast);
 	return result;
 }

@@ -237,6 +237,7 @@ describe("domain event payload schemas accept the payloads the server emits", ()
 				gitBranch: "feature/test-login",
 				isSidechain: false,
 				forkedFromSessionId: "session-test-200",
+				detachedAt: 946_598_450_000,
 				pr:
 				{
 					number: 100,

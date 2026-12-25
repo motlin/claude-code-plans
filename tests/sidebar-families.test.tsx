@@ -366,6 +366,33 @@ describe("sidebar session families", () =>
 		]);
 	});
 
+	it("lifts a detached fork out of its family, with its own forks nested under it", async () =>
+	{
+		const {container} = await renderGroups(
+			FAMILY.map((row) =>
+				row.id === "c1"
+					?
+						{
+							...row,
+							detachedFromParentAt: "2000-01-01T00:00:00.000Z",
+						}
+					: row,
+			),
+		);
+
+		expect(
+			{
+				done: rowTitles(container.querySelector<HTMLElement>('[data-group-key="state-done"]')!),
+				nested: rowTitles(family(container, "c1")),
+			},
+		).toStrictEqual(
+			{
+				done: ["Head one"],
+				nested: ["Grandchild one"],
+			},
+		);
+	});
+
 	it("collapses a family to a stub row from its head row's caret and persists collapsedFamilies", async () =>
 	{
 		const first = await renderGroups(FAMILY);

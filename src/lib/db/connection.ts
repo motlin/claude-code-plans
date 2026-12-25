@@ -291,6 +291,11 @@ CREATE TABLE IF NOT EXISTS unarchived_sessions (
   unarchived_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS detached_sessions (
+  session_id TEXT PRIMARY KEY,
+  detached_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS home_dismissals (
   session_id TEXT PRIMARY KEY,
   dismissed_at INTEGER NOT NULL

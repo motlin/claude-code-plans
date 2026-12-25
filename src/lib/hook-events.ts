@@ -80,6 +80,8 @@ export interface SessionSummaryPayload
 	prStatus?: PrStatus;
 	/** Parent session from the first `forkedFrom` record; absent for non-forks. */
 	forkedFromSessionId?: string;
+	/** When the fork was moved out of its family to the top level (ISO, `detached_sessions`); absent while it nests. */
+	detachedFromParentAt?: string;
 	/** App-side archive flag (`archived_sessions`); the JSONL is never touched. */
 	archived: boolean;
 	/** Bridged to claude.ai/code by Remote Control; absent otherwise. */

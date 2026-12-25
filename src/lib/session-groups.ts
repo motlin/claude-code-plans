@@ -67,6 +67,8 @@ export interface SessionGroupRow
 	lastActivityAt: number;
 	/** The session this one was forked from; forks nest under their family head. */
 	forkedFromSessionId?: string | undefined;
+	/** Moved out of its family by hand, so it no longer nests under `forkedFromSessionId`. */
+	lineageDetached?: boolean | undefined;
 	/** Its CLI process still runs, so it skips the Last activity window and leads its state group. */
 	live?: boolean | undefined;
 }

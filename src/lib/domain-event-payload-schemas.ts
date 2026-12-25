@@ -51,6 +51,7 @@ export const SessionSummaryPayloadSchema: z.ZodType<SessionSummaryPayload> = z
 				.exactOptional(),
 			prStatus: PrStatusSchema.exactOptional(),
 			forkedFromSessionId: z.string().exactOptional(),
+			detachedFromParentAt: z.string().exactOptional(),
 			archived: z.boolean(),
 			remoteControl: z.literal(true).exactOptional(),
 			remoteControlState: RemoteControlStateSchema.exactOptional(),
