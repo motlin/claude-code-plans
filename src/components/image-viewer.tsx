@@ -1,8 +1,8 @@
 import {Dialog} from "@base-ui/react/dialog";
-import {ChevronLeft, ChevronRight, X} from "lucide-react";
 import
 {
 	useEffect,
+	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -24,7 +24,9 @@ import
 	zoomTransform,
 	type ZoomState,
 } from "../lib/image-zoom";
+import {CdsButton} from "./ui/button";
 import {DialogPopup} from "./ui/dialog-popup";
+import {Icon} from "./ui/icon";
 import {morph, setMorphName} from "../lib/image-viewer-morph";
 import {nativeTitle} from "../lib/visible-text";
 import {ImageContextMenu} from "./image-context-menu";
@@ -44,10 +46,12 @@ interface Pan
 	ty: number;
 }
 
-const TOOLBAR_GRADIENT =
-	"linear-gradient(180deg, color-mix(in srgb, black 80%, transparent) 0%, color-mix(in srgb, black 80%, transparent) 75%, color-mix(in srgb, black 0%, transparent) 100%)";
-const BOTTOM_GRADIENT =
-	"linear-gradient(180deg, color-mix(in srgb, black 0%, transparent) 0%, color-mix(in srgb, black 80%, transparent) 66.41%)";
+/** Upstream's dark-mode scope around the header and the footer, whatever the page's theme. */
+const DARK_SCOPE = "dark contents text-primary";
+const FOOTER =
+	"absolute inset-x-0 bottom-0 grid min-h-20 items-center gap-x-2 px-6 max-sm:pb-2 sm:grid-cols-[1fr_auto_1fr] from-black/80 from-75% max-sm:bg-black/80 sm:bg-gradient-to-t";
+/** A footer with no captions shrinks in a short window. */
+const UNCAPTIONED_FOOTER = `${FOOTER} not-touch:vh-max-420:min-h-11 not-touch:max-sm:vh-max-420:pb-1`;
 
 function stopPropagation(event: MouseEvent)
 {
@@ -102,9 +106,32 @@ function focusLost(): boolean
 	return document.activeElement === null || document.activeElement === document.body;
 }
 
-function pagerButtonClass(disabled: boolean): string
+/** Upstream's Previous and Next: a 40px ghost button that stays focusable but inert at its end of the strip. */
+function PagerButton({
+	direction,
+	inert,
+	onPress,
+}: {
+	direction: "previous" | "next";
+	inert: boolean;
+	onPress: () => void;
+})
 {
-	return `p-2 rounded-lg ${disabled ? "text-white/30 cursor-default" : "text-white hover:bg-white/10"}`;
+	return (
+		<CdsButton
+			variant="ghost"
+			size="lg"
+			iconOnly
+			icon={<Icon name={direction === "previous" ? "CaretLeft" : "CaretRight"} />}
+			aria-label={direction === "previous" ? "Previous image" : "Next image"}
+			aria-disabled={inert}
+			onClick={() =>
+			{
+				if (!inert) onPress();
+			}}
+			className="aria-disabled:pointer-events-none aria-disabled:text-alpha-4"
+		/>
+	);
 }
 
 export function ImageViewer({
@@ -122,7 +149,7 @@ export function ImageViewer({
 	/** The thumbnail that opened the viewer: the open/close morph's other end. */
 	origin?: HTMLElement | null;
 	/**
-	 * Per-slide captions (upstream's `renderAttribution`): the bottom row then
+	 * Per-slide captions (upstream's `renderAttribution`): the footer then
 	 * always renders, the active slide's caption at its start, even for one image.
 	 */
 	captions?: readonly (string | undefined)[];
@@ -377,10 +404,9 @@ export function ImageViewer({
 			draggedRef.current = false;
 		}, 0);
 	};
+	const captionId = useId();
 	const caption = captions?.[index];
 	const several = images.length > 1;
-	const isFirst = index === 0;
-	const isLast = index === images.length - 1;
 	const onKeyDown = (event: KeyboardEvent) =>
 	{
 		if (event.defaultPrevented) return;
@@ -426,25 +452,21 @@ export function ImageViewer({
 					className={popupClass(several, captions !== undefined)}
 				>
 					<Dialog.Title className="sr-only">Image preview</Dialog.Title>
-					<div
-						className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-end gap-1.5 p-4"
-						style={
-						{
-							background: TOOLBAR_GRADIENT,
-						}}
-					>
-						<button
-							type="button"
-							aria-label="Close"
-							onClick={(event) =>
-							{
-								event.stopPropagation();
-								requestClose();
-							}}
-							className="pointer-events-auto flex size-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"
-						>
-							<X aria-hidden="true" className="size-4" />
-						</button>
+					<div data-mode="dark" className={DARK_SCOPE}>
+						<div className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center justify-end gap-xs p-3 bg-gradient-to-b from-black/80 from-75%">
+							<CdsButton
+								variant="ghost"
+								iconOnly
+								icon={<Icon name="X" />}
+								aria-label="Close"
+								onClick={(event) =>
+								{
+									event.stopPropagation();
+									requestClose();
+								}}
+								className="[--cds-h-control:1.75rem] touch:[--cds-h-control:2rem] [--upstream-radius:0.5rem] pointer-events-auto"
+							/>
+						</div>
 					</div>
 					<div
 						ref={stripRef}
@@ -480,6 +502,7 @@ export function ImageViewer({
 											role="button"
 											aria-pressed={zoomed}
 											aria-label={`Zoom image: ${image.label}`}
+											aria-describedby={active && caption !== undefined ? captionId : undefined}
 											tabIndex={active ? 0 : -1}
 											onClick={active ? onPictureClick : undefined}
 											onKeyDown={active ? onPictureKeyDown : undefined}
@@ -525,68 +548,52 @@ export function ImageViewer({
 							);
 						})}
 					</div>
-					<div
-						className="pointer-events-none absolute inset-x-0 bottom-0"
-						style={
-						{
-							height: "max(128px, 10vh)",
-							background: BOTTOM_GRADIENT,
-						}}
-					/>
 					{(captions !== undefined || several) && (
-						// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only keeps pager clicks from reaching the backdrop's close
-						<div
-							onClick={stopPropagation}
-							className="absolute inset-x-0 bottom-6 z-10 flex h-14 items-center justify-center px-6"
-						>
-							{captions !== undefined && (
-								<div className="flex-1 flex justify-start items-center">
+						<div data-mode="dark" className={DARK_SCOPE}>
+							{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only keeps footer clicks from reaching the backdrop's close */}
+							<div
+								onClick={stopPropagation}
+								className={captions === undefined ? UNCAPTIONED_FOOTER : FOOTER}
+							>
+								<div className="flex min-w-0 items-center">
 									{caption !== undefined && (
 										<bdi
+											id={captionId}
 											title={nativeTitle(caption)}
-											className="block truncate text-body text-white/80 max-sm:absolute max-sm:inset-x-6 max-sm:bottom-full max-sm:text-center sm:max-w-[calc(50vw-7rem)]"
+											className="block truncate text-body text-white/80 max-sm:mx-auto sm:max-w-[calc(50vw-7rem)]"
 										>
 											{caption}
 										</bdi>
 									)}
 								</div>
-							)}
-							{several && (
-								<div className="absolute top-1/2 left-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-									<button
-										type="button"
-										aria-label="Previous image"
-										aria-disabled={isFirst}
-										onClick={() =>
-										{
-											if (!isFirst) onIndexChange(index - 1);
-										}}
-										className={pagerButtonClass(isFirst)}
-									>
-										<ChevronLeft aria-hidden="true" className="size-5" />
-									</button>
-									<span
-										aria-live="polite"
-										aria-atomic="true"
-										className="pointer-events-none px-2 text-sm text-white/80 tabular-nums select-none"
-									>
-										{index + 1} of {images.length}
-									</span>
-									<button
-										type="button"
-										aria-label="Next image"
-										aria-disabled={isLast}
-										onClick={() =>
-										{
-											if (!isLast) onIndexChange(index + 1);
-										}}
-										className={pagerButtonClass(isLast)}
-									>
-										<ChevronRight aria-hidden="true" className="size-5" />
-									</button>
-								</div>
-							)}
-							{captions !== undefined && <div className="flex-1" />}
+								{several && (
+									<div className="flex items-center gap-1 justify-self-center">
+										<PagerButton
+											direction="previous"
+											inert={index === 0}
+											onPress={() =>
+											{
+												onIndexChange(index - 1);
+											}}
+										/>
+										<span
+											aria-live="polite"
+											aria-atomic="true"
+											className="px-2 text-body text-white/80 tabular-nums select-none"
+										>
+											{index + 1} of {images.length}
+										</span>
+										<PagerButton
+											direction="next"
+											inert={index === images.length - 1}
+											onPress={() =>
+											{
+												onIndexChange(index + 1);
+											}}
+										/>
+									</div>
+								)}
+							</div>
 						</div>
 					)}
 				</DialogPopup>

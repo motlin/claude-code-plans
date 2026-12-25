@@ -6,6 +6,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ImageViewer} from "../src/components/image-viewer";
 import {PALETTE_OVERLAY_SELECTOR} from "../src/lib/palette-close-hold";
 import type {AttachedImage} from "../src/components/user-attachments";
+import {cdsButtonRootClass} from "../src/components/ui/cds-button";
 
 const IMAGES: readonly AttachedImage[] = [
 	{
@@ -32,6 +33,26 @@ const NEIGHBOUR_SLIDE = `${SLIDE} cursor-interactive opacity-40 hover:opacity-70
 const HIDDEN_SLIDE = `${SLIDE} invisible`;
 const PICTURE_BUTTON =
 	"rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-hidden";
+/** `Icon` at its 20px default. */
+const ICON_20 = "calc(1.25rem * var(--cds-rem-scale, 1))";
+const DARK_SCOPE = "dark contents text-primary";
+const HEADER =
+	"pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center justify-end gap-xs p-3 bg-gradient-to-b from-black/80 from-75%";
+const FOOTER =
+	"absolute inset-x-0 bottom-0 grid min-h-20 items-center gap-x-2 px-6 max-sm:pb-2 sm:grid-cols-[1fr_auto_1fr] from-black/80 from-75% max-sm:bg-black/80 sm:bg-gradient-to-t";
+const UNCAPTIONED_FOOTER = `${FOOTER} not-touch:vh-max-420:min-h-11 not-touch:max-sm:vh-max-420:pb-1`;
+const CLOSE_BUTTON = cdsButtonRootClass(
+	"ghost",
+	"default",
+	true,
+	"[--cds-h-control:1.75rem] touch:[--cds-h-control:2rem] [--upstream-radius:0.5rem] pointer-events-auto",
+);
+const PAGER_BUTTON = cdsButtonRootClass(
+	"ghost",
+	"lg",
+	true,
+	"aria-disabled:pointer-events-none aria-disabled:text-alpha-4",
+);
 const PICTURE = "block max-h-[var(--slide-h)] max-w-[var(--slide-w)] rounded-md";
 
 function Harness({
@@ -100,6 +121,35 @@ function count(viewer: HTMLElement)
 {
 	return viewer.querySelector("[aria-live=polite]")?.textContent;
 }
+
+/** The dark scopes around the header and footer bands: each scope's band class and its controls. */
+function bands(viewer: HTMLElement)
+{
+	return [...viewer.querySelectorAll<HTMLElement>(":scope > [data-mode=dark]")].map((scope) => (
+	{
+		scope: scope.getAttribute("class"),
+		band: [...scope.children].map((band) => band.getAttribute("class")),
+		controls: [...scope.querySelectorAll("button, [aria-live]")].map((control) => (
+		{
+			name: control.getAttribute("aria-label") ?? control.textContent,
+			className: control.getAttribute("class"),
+			icon: control.querySelector("svg")?.style.fontSize,
+		})),
+	}));
+}
+
+const HEADER_BAND =
+{
+	scope: DARK_SCOPE,
+	band: [HEADER],
+	controls: [
+		{
+			name: "Close",
+			className: CLOSE_BUTTON,
+			icon: ICON_20,
+		},
+	],
+};
 
 function pictureButton(slide: HTMLElement)
 {
@@ -925,7 +975,7 @@ describe("ImageViewer", () =>
 		);
 	});
 
-	it("stops at the ends instead of wrapping, marking the end button aria-disabled", () =>
+	it("stops at the ends instead of wrapping, with the end button inert and both bands drawn in a dark scope", () =>
 	{
 		const {viewer} = open(0);
 		const previous = screen.getByRole(
@@ -960,8 +1010,7 @@ describe("ImageViewer", () =>
 			{
 				atStart,
 				atEnd,
-				nextClass: next.getAttribute("class"),
-				previousClass: previous.getAttribute("class"),
+				bands: bands(viewer),
 			},
 		).toStrictEqual(
 			{
@@ -977,8 +1026,30 @@ describe("ImageViewer", () =>
 					previous: "false",
 					next: "true",
 				},
-				nextClass: "p-2 rounded-lg text-white/30 cursor-default",
-				previousClass: "p-2 rounded-lg text-white hover:bg-white/10",
+				bands: [
+					HEADER_BAND,
+					{
+						scope: DARK_SCOPE,
+						band: [UNCAPTIONED_FOOTER],
+						controls: [
+							{
+								name: "Previous image",
+								className: PAGER_BUTTON,
+								icon: ICON_20,
+							},
+							{
+								name: "3 of 3",
+								className: "px-2 text-body text-white/80 tabular-nums select-none",
+								icon: undefined,
+							},
+							{
+								name: "Next image",
+								className: PAGER_BUTTON,
+								icon: ICON_20,
+							},
+						],
+					},
+				],
 			},
 		);
 	});
@@ -1068,11 +1139,13 @@ describe("ImageViewer", () =>
 		expect(onClose.mock.calls.length).toBe(1);
 	});
 
-	it("closes on a backdrop click but not on the active image or the pager", () =>
+	it("closes on a backdrop click but not on the active image, the pager or the rest of the footer band", () =>
 	{
 		const {viewer, onClose} = open(0);
 		fireEvent.click(slides(viewer)[0]!.querySelector("img")!);
-		fireEvent.click(viewer.querySelector("[aria-live]")!.parentElement!);
+		const pager = viewer.querySelector("[aria-live]")!.parentElement!;
+		fireEvent.click(pager);
+		fireEvent.click(pager.parentElement!);
 		const beforeBackdrop = onClose.mock.calls.length;
 		fireEvent.click(viewer);
 		expect(
@@ -1088,40 +1161,36 @@ describe("ImageViewer", () =>
 		);
 	});
 
-	it("shows no pager for a single image", () =>
+	it("draws no footer, pager or bottom gradient for a single uncaptioned image", () =>
 	{
 		const {viewer} = open(0, IMAGES.slice(0, 1));
 		expect(
 			{
-				previous: screen.queryByRole(
-					"button",
-					{
-						name: "Previous image",
-					},
-				),
-				next: screen.queryByRole(
-					"button",
-					{
-						name: "Next image",
-					},
-				),
-				count: viewer.querySelector("[aria-live]"),
+				children: [...viewer.children].map((child) => child.tagName),
+				bands: bands(viewer),
 				popup: viewer.getAttribute("class"),
 			},
 		).toStrictEqual(
 			{
 				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer",
-				previous: null,
-				next: null,
-				count: null,
+				children: ["H2", "DIV", "DIV"],
+				bands: [HEADER_BAND],
 			},
 		);
 	});
 });
 
-const CAPTION_ROW = "absolute inset-x-0 bottom-6 z-10 flex h-14 items-center justify-center px-6";
-const CAPTION_BDI =
-	"block truncate text-body text-white/80 max-sm:absolute max-sm:inset-x-6 max-sm:bottom-full max-sm:text-center sm:max-w-[calc(50vw-7rem)]";
+const CAPTION_BDI = "block truncate text-body text-white/80 max-sm:mx-auto sm:max-w-[calc(50vw-7rem)]";
+
+/** Each rendered picture button's accessible description: the text of the element its `aria-describedby` names. */
+function descriptions(viewer: HTMLElement)
+{
+	return slides(viewer).map((slide) =>
+	{
+		const id = pictureButton(slide).getAttribute("aria-describedby");
+		return id === null ? null : document.getElementById(id)?.textContent;
+	});
+}
 
 describe("ImageViewer captions", () =>
 {
@@ -1133,18 +1202,23 @@ describe("ImageViewer captions", () =>
 		expect(
 			{
 				row: row?.className,
-				children: [...(row?.children ?? [])].map((child) => child.outerHTML),
+				slot: bdi?.parentElement?.className,
+				slots: row?.children.length,
+				caption: bdi?.className,
+				title: bdi?.title,
+				descriptions: descriptions(viewer),
 				pager: viewer.querySelector("[aria-live]"),
 				popup: viewer.getAttribute("class"),
 			},
 		).toStrictEqual(
 			{
 				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer image-viewer-with-footer",
-				row: CAPTION_ROW,
-				children: [
-					`<div class="flex-1 flex justify-start items-center"><bdi title="Read" class="${CAPTION_BDI}">Read</bdi></div>`,
-					'<div class="flex-1"></div>',
-				],
+				row: FOOTER,
+				slot: "flex min-w-0 items-center",
+				slots: 1,
+				caption: CAPTION_BDI,
+				title: "Read",
+				descriptions: ["Read"],
 				pager: null,
 			},
 		);
@@ -1164,6 +1238,7 @@ describe("ImageViewer captions", () =>
 		expect(
 			{
 				caption: viewer.querySelector("bdi")?.textContent,
+				descriptions: descriptions(viewer),
 				count: count(viewer),
 				popup: viewer.getAttribute("class"),
 			},
@@ -1171,6 +1246,7 @@ describe("ImageViewer captions", () =>
 			{
 				popup: "fixed inset-0 overflow-clip outline-none bg-black/80 image-viewer image-viewer-carousel image-viewer-with-footer image-viewer-with-attribution",
 				caption: "Read b.png",
+				descriptions: [null, "Read b.png", null],
 				count: "2 of 3",
 			},
 		);
@@ -1185,11 +1261,13 @@ describe("ImageViewer captions", () =>
 		expect(
 			{
 				caption: viewer.querySelector("bdi"),
+				descriptions: descriptions(viewer),
 				count: count(viewer),
 			},
 		).toStrictEqual(
 			{
 				caption: null,
+				descriptions: [null, null, null],
 				count: "3 of 3",
 			},
 		);

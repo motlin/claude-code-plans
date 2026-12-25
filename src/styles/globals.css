@@ -1532,6 +1532,15 @@ html[data-interface-font="dyslexic"]
 	--panel-lg-shadow: inset 0 0 0 1px #ffffff0a, 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(0 0 0 / 0.24);
 }
 
+/* A nested dark scope on a light page (the image viewer's header and footer) inherits the light block's values for what
+   `.dark` leaves to the fizzy blocks; these are the inks and paints its ghost buttons use. */
+:root[data-cds-fizzy-lake~="color"] .dark
+{
+	--upstream-fill-button-ghost-hover: #ffffff13;
+	--upstream-fill-button-layer: #ffffff13;
+	--upstream-text-primary: #ffffffed;
+}
+
 /* Upstream `--cds-ring-hairline`: .5px at 2x, a third at 3x, a quarter at 4x (the sidebar Search ring). */
 @media (min-resolution: 2dppx)
 {

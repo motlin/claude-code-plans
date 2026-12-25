@@ -81,6 +81,10 @@ describe("fizzy-lake type tokens (upstream data-cds-fizzy-lake~=type)", () =>
 				base: token(block(":root"), "--upstream-fill-button-ghost-hover"),
 				color: token(block(':root[data-cds-fizzy-lake~="color"]'), "--upstream-fill-button-ghost-hover"),
 				dark: token(block(':root.dark[data-cds-fizzy-lake~="color"]'), "--upstream-fill-button-ghost-hover"),
+				nestedDark: token(
+					block(':root[data-cds-fizzy-lake~="color"] .dark'),
+					"--upstream-fill-button-ghost-hover",
+				),
 			},
 		).toStrictEqual(
 			{
@@ -88,6 +92,7 @@ describe("fizzy-lake type tokens (upstream data-cds-fizzy-lake~=type)", () =>
 				base: "var(--upstream-fill-ghost-hover)",
 				color: "#0000001a",
 				dark: "#ffffff13",
+				nestedDark: "#ffffff13",
 			},
 		);
 	});
