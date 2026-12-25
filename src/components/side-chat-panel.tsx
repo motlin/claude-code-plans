@@ -198,11 +198,12 @@ export function SideChatPanel({
 
 	// The input takes focus when something asked for the side chat, not when the side panel's toggle shows it again.
 	// A mounted panel coming back into sight also takes focus nothing holds, as when the tab in front of it closes.
-	const wasShown = useRef(shown);
+	const behindTab = active && sidePanel?.shown === false && !sidePanel.panelHidden;
+	const wasBehindTab = useRef(behindTab);
 	useEffect(() =>
 	{
-		const reshown = shown && !wasShown.current;
-		wasShown.current = shown;
+		const reshown = shown && wasBehindTab.current;
+		wasBehindTab.current = behindTab;
 		const input = inputRef.current;
 		if (!shown || input === null) return;
 		if (focusAsked)
@@ -211,7 +212,7 @@ export function SideChatPanel({
 			answerSideChatFocus(sessionId);
 		}
 		else if (reshown && input.ownerDocument.activeElement === input.ownerDocument.body) input.focus();
-	}, [shown, focusAsked, sessionId]);
+	}, [shown, behindTab, focusAsked, sessionId]);
 
 	const {scrollerRef, awayFromEnd, scrollToBottom} = useSideChatScroll(
 		{

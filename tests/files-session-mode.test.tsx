@@ -220,6 +220,7 @@ const SIDE_PANEL_PAGES: PanePagesApi =
 		publishedPages = pages;
 	},
 	shown: true,
+	panelHidden: false,
 };
 
 async function openPane({

@@ -258,7 +258,7 @@ interface InternalHost
 	/** The new-session home (no session): the lone chat tile keeps the home's own spacing, without the shell inset. */
 	draft: boolean;
 	definitions: ReadonlyMap<PaneKind, PaneDefinition>;
-	/** The tiles of the tabs torn out of the side panel's main strip, and the tab each shows. */
+	/** The tiles of the tabs torn out of the side panel's main strip, also of a parked panel, and the tab each shows. */
 	groupFronts: ReadonlyMap<TileId, PaneKind>;
 	closeTile: (tile: PaneKind) => void;
 	layout: PaneLayoutState;
@@ -2197,13 +2197,24 @@ function paneIn(
  * Upstream `Tt`: a tile's content, portalled into its persistent host in a display:contents wrapper. Focus and presses
  * inside the host reach the focused-tile state through the registry's host listeners.
  */
-function TileContent({tileId, host, chat}: {tileId: TileId; host: InternalHost; chat: ReactNode})
+function TileContent({
+	tileId,
+	parked,
+	host,
+	chat,
+}: {
+	tileId: TileId;
+	/** The tile is out of the layout, in a panel the toggle hid, so nothing in it can take focus. */
+	parked: boolean;
+	host: InternalHost;
+	chat: ReactNode;
+})
 {
 	const front = host.groupFronts.get(tileId);
 	const definition = isPaneKind(tileId) ? paneIn(tileId, front, host.definitions) : undefined;
 	if (isPaneKind(tileId) && definition === undefined) return null;
 	return createPortal(
-		<div style={CONTENTS_STYLE}>
+		<div style={CONTENTS_STYLE} inert={parked}>
 			{isPaneKind(tileId) && definition !== undefined ? (
 				<TileRowEndContext value={host.expanded !== tileId && host.rowEnd.has(tileId)}>
 					<SidePanelTileContext value={front === undefined ? "launcher" : tileId}>
@@ -2331,10 +2342,13 @@ export function TileHost({
 	{
 		sessionId: string | null;
 		tabs: SidePanelTabs | null;
+		/** The panel has been shown since the session opened, so hiding it leaves panes to keep mounted. */
+		mounted: boolean;
 	}>(
 		{
 			sessionId: null,
 			tabs: null,
+			mounted: false,
 		},
 	);
 	useEffect(() =>
@@ -2343,6 +2357,7 @@ export function TileHost({
 			{
 				sessionId,
 				tabs: sessionId === null ? null : loadSidePanelTabs(sessionId),
+				mounted: false,
 			},
 		);
 	}, [sessionId]);
@@ -2365,23 +2380,40 @@ export function TileHost({
 	const setSide = useCallback(
 		(tabs: SidePanelTabs | null) =>
 		{
-			setSideState(
-				{
-					sessionId,
-					tabs,
-				},
-			);
+			setSideState((previous) => (
+			{
+				sessionId,
+				tabs,
+				mounted: sideShown || (previous.sessionId === sessionId && previous.mounted),
+			}));
 			if (sessionId !== null) saveSidePanelTabs(sessionId, tabs);
 		},
-		[sessionId],
+		[sessionId, sideShown],
 	);
 	const sideTabOpen = useCallback(
 		(kind: PaneKind) => side !== null && kind !== "launcher" && holdsTab(side, kind),
 		[side],
 	);
+	// Upstream's hidden panel only stops showing: its panes stay mounted, with their open files and unsaved edits. Their
+	// tiles are out of the layout, so the shells park the hosts; a pane opened meanwhile as a tile of its own wins.
+	const parkedSide = !sideShown && sideState.mounted ? side : null;
+	const parkedTiles = useMemo(
+		() =>
+			parkedSide === null
+				? []
+				: ["launcher" as const, ...parkedSide.groups.map(({tile}) => tile)].filter(
+						(tile) => !openKinds.includes(tile),
+					),
+		[parkedSide, openKinds],
+	);
 	const groupFronts = useMemo(
-		() => new Map(sideShown ? side?.groups.map(({tile, front}) => [tile, front]) : []),
-		[side, sideShown],
+		() =>
+			new Map(
+				side?.groups
+					.filter(({tile}) => sideShown || parkedTiles.includes(tile))
+					.map(({tile, front}) => [tile, front]),
+			),
+		[side, sideShown, parkedTiles],
 	);
 
 	const [contentHosts] = useState(() => new TileContentHosts(document));
@@ -2604,7 +2636,7 @@ export function TileHost({
 			root: layout.root,
 			side,
 		};
-		const closed = parseTileId(contentHosts.retain(liveTileIds));
+		const closed = parseTileId(contentHosts.retain(liveTileIds, new Set(parkedTiles)));
 		if (closed === null || previous.sessionId !== sessionId) return;
 		// Its name went to the group that took its place, which takes focus over too.
 		if (liveTileIds.has(closed) && contentHosts.focusTile(closed)) return;
@@ -2622,7 +2654,18 @@ export function TileHost({
 			focusNeighbour(previous.root, closed, (id) => eligible(id) && contentHosts.hasFocusTarget(id)) ?? nearest;
 		if (target === null || !eligible(target) || !contentHosts.focusTile(target)) return;
 		if (nearest !== null && nearest !== target) update((state) => focusPane(state, nearest));
-	}, [contentHosts, liveTileIds, sessionId, layout.root, layout.expanded, hidden, mountedTiles, update, side]);
+	}, [
+		contentHosts,
+		liveTileIds,
+		sessionId,
+		layout.root,
+		layout.expanded,
+		hidden,
+		mountedTiles,
+		update,
+		side,
+		parkedTiles,
+	]);
 	const hiddenRef = useRef(hidden);
 	const focusReturnRef = useRef<FocusReturn | null>(null);
 	/** The tile focus sat in when ⇧⌘\ expanded a pane; read once by the hide effect. */
@@ -2899,6 +2942,7 @@ export function TileHost({
 		};
 		return {
 			panel: sideShown ? side : null,
+			parked: parkedSide,
 			loaded: sideState.sessionId === sessionId,
 			keeps: sideTabOpen,
 			toggle: () =>
@@ -2979,6 +3023,7 @@ export function TileHost({
 	}, [
 		side,
 		sideShown,
+		parkedSide,
 		sideState.sessionId,
 		sessionId,
 		sideTabOpen,
@@ -3151,10 +3196,11 @@ export function TileHost({
 										)}
 									</div>
 									<MoveStatus host={internal} />
-									{mountedTiles.map((tileId) => (
+									{[...mountedTiles, ...parkedTiles].map((tileId, index) => (
 										<TileContent
 											key={contentHosts.keyOf(tileId)}
 											tileId={tileId}
+											parked={index >= mountedTiles.length}
 											host={internal}
 											chat={children}
 										/>

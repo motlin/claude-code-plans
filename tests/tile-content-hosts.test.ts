@@ -682,6 +682,16 @@ describe("TileContentHosts focus targets, as upstream's x / S / C / T", () =>
 		const releaseFiles = hosts.adopt("files", files.parentElement!);
 		releaseFiles();
 		files.parentElement?.remove();
+		// A tile kept mounted out of sight hands its focus on once, like a closed one, and doesn't take it back.
+		const outOfSight = [1, 2].map(() => hosts.retain(new Set(["changes"]), new Set(["files"])));
+		const keptOutOfSight = hosts.host("files") === files;
+		const outOfSightCell = document.createElement("div");
+		document.body.append(outOfSightCell);
+		hosts.adopt("files", outOfSightCell);
+		const focusTakenBack = files.contains(document.activeElement);
+		files.querySelector("button")?.focus();
+		hosts.adopt("files", outOfSightCell)();
+		outOfSightCell.remove();
 		const closedFocused = hosts.retain(new Set(["changes"]));
 		const changes = hosts.host("changes");
 		changes.querySelector("button")?.focus();
@@ -710,12 +720,18 @@ describe("TileContentHosts focus targets, as upstream's x / S / C / T", () =>
 		};
 		expect(
 			{
+				outOfSight,
+				keptOutOfSight,
+				focusTakenBack,
 				closedFocused,
 				focusElsewhere,
 				renamed,
 			},
 		).toStrictEqual(
 			{
+				outOfSight: ["files", null],
+				keptOutOfSight: true,
+				focusTakenBack: false,
 				closedFocused: "files",
 				focusElsewhere: null,
 				renamed:

@@ -1449,17 +1449,21 @@ function SidePanelStrip({
 /**
  * A pane tab's body, framed the way the host frames a pane; a custom-header pane keeps its header without the
  * tile controls. It carries the pane's `data-pane-kind`, so focus inside it counts as focus in that pane (⌃` closes a
- * focused Terminal tab). A pane that publishes pages keeps its body here, not displayed, behind another tab.
+ * focused Terminal tab). A pane that publishes pages keeps its body here, not displayed, behind another tab. A hidden
+ * panel's front pane stays displayed in its parked tile, so its scrollers keep their place.
  */
 function SidePanelTabBody({
 	kind,
 	definition,
-	shown,
+	front,
+	panelHidden,
 	register,
 }: {
 	kind: PaneKind;
 	definition: PaneDefinition;
-	shown: boolean;
+	/** Whether the pane is its strip's shown tab. */
+	front: boolean;
+	panelHidden: boolean;
 	register: PanePagesApi["register"];
 })
 {
@@ -1467,9 +1471,10 @@ function SidePanelTabBody({
 		() => (
 		{
 			register,
-			shown,
+			shown: front && !panelHidden,
+			panelHidden,
 		}),
-		[register, shown],
+		[register, front, panelHidden],
 	);
 	const body = (
 		<PanePagesContext value={pagesApi}>
@@ -1487,7 +1492,7 @@ function SidePanelTabBody({
 		return (
 			<div
 				role="tabpanel"
-				hidden={!shown}
+				hidden={!front}
 				aria-label={definition.title}
 				data-pane-kind={kind}
 				className="flex min-h-0 flex-1 flex-col"
@@ -1498,7 +1503,7 @@ function SidePanelTabBody({
 	return (
 		<div
 			role="tabpanel"
-			hidden={!shown}
+			hidden={!front}
 			aria-label={definition.title}
 			data-pane-kind={kind}
 			data-pane-body
@@ -1553,33 +1558,37 @@ function SidePanelTile({
 		[panelPages],
 	);
 	const tile = useContext(SidePanelTileContext);
-	if (side.panel === null) return null;
-	const panel = stripIn(side.panel, tile);
+	const panelHidden = side.panel === null;
+	const tabs = side.panel ?? side.parked;
+	if (tabs === null) return null;
+	const panel = stripIn(tabs, tile);
 	const active = panel.active === "launcher" ? undefined : definitions.get(panel.active);
 	return (
 		<>
-			<PaneHeaderRow
-				label="Side panel"
-				title={
-					<SidePanelStrip
-						tile={tile}
-						panel={panel}
-						pages={pages}
-						panelPages={panelPages}
-						facts={facts}
-						actions={actions}
-					/>
-				}
-				actions={
-					<>
-						{active?.headerActions}
-						{pages[panel.active]?.headerActions}
-						{chrome.controls}
-						{side.toggleTile === tile && <SidePanelToggle />}
-					</>
-				}
-				moveHandle={chrome.moveHandle}
-			/>
+			{!panelHidden && (
+				<PaneHeaderRow
+					label="Side panel"
+					title={
+						<SidePanelStrip
+							tile={tile}
+							panel={panel}
+							pages={pages}
+							panelPages={panelPages}
+							facts={facts}
+							actions={actions}
+						/>
+					}
+					actions={
+						<>
+							{active?.headerActions}
+							{pages[panel.active]?.headerActions}
+							{chrome.controls}
+							{side.toggleTile === tile && <SidePanelToggle />}
+						</>
+					}
+					moveHandle={chrome.moveHandle}
+				/>
+			)}
 			{panel.active === "launcher" ? (
 				<div data-pane-body className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[inherit]">
 					<div className="flex h-full flex-col">
@@ -1591,14 +1600,15 @@ function SidePanelTile({
 					{panel.tabs.map((kind) =>
 					{
 						const definition = definitions.get(kind);
-						const shown = kind === panel.active;
-						if (definition === undefined || !(shown || definition.publishesPages === true)) return null;
+						const front = kind === panel.active;
+						if (definition === undefined || !(front || definition.publishesPages === true)) return null;
 						return (
 							<SidePanelTabBody
 								key={kind}
 								kind={kind}
 								definition={definition}
-								shown={shown}
+								front={front}
+								panelHidden={panelHidden}
 								register={register}
 							/>
 						);

@@ -213,9 +213,10 @@ export class TileContentHosts
 	/**
 	 * Disposes the hosts of tiles no longer live and drops an empty pen. Returns the disposed tile whose last snapshot
 	 * held focus when focus has since fallen to the body (the close hand-off's source), else null. That tile is still
-	 * live when its name went to other content.
+	 * live when its name went to other content. A tile in `keptIds` is out of the layout but keeps its host; it hands
+	 * focus off the same way, and doesn't take it back when it shows again.
 	 */
-	retain(liveIds: ReadonlySet<string>): string | null
+	retain(liveIds: ReadonlySet<string>, keptIds: ReadonlySet<string> = new Set()): string | null
 	{
 		let focusedClosed: string | null = null;
 		const dispose = (record: HostRecord) =>
@@ -226,6 +227,11 @@ export class TileContentHosts
 		for (const [id, record] of this.records)
 		{
 			if (liveIds.has(id)) continue;
+			if (keptIds.has(id))
+			{
+				if (leaveFocus(record)) focusedClosed = id;
+				continue;
+			}
 			dispose(record);
 			this.records.delete(id);
 		}
@@ -582,6 +588,18 @@ function snapshot(record: HostRecord): void
 		caret: caretOf(focused),
 		scrolls: frozen ?? readScrolls(scrollMemory),
 	};
+}
+
+/** Lets go of the focus a parked host's snapshot remembers; true when it held it and focus is nowhere else now. */
+function leaveFocus({host, pending}: HostRecord): boolean
+{
+	if (!pending?.focused) return false;
+	pending.focused = null;
+	pending.caret = null;
+	// `moveBefore` keeps focus inside the parked host until the browser notices that it is inert.
+	const active = host.ownerDocument.activeElement;
+	if (holdsFocusWithin(host) && isFocusable(active)) active.blur();
+	return focusFellToBody(host.ownerDocument);
 }
 
 /** Upstream `O`: the selection, when both of its ends sit inside the focused element. */

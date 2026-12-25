@@ -98,6 +98,7 @@ import {FileTypeIconSetContext, useActiveFileTypeIconSet} from "../file-type-ico
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {PANE_BUTTON_TITLE_ROW_CLASS, PaneHeaderRow} from "../panes/pane-header-row";
 import {usePaneFilePublisher} from "../panes/pane-host-context";
+import {PanePagesContext} from "../panes/pane-pages-context";
 import type {PaneChrome} from "../panes/pane-registry";
 import {type Settings, useSettings} from "../settings-context";
 import
@@ -1410,16 +1411,25 @@ export function ChangesPaneView({
 	const {settings, loaded, setSetting} = useSettings();
 	const showFiles = settings.diffShowTree;
 	const listOnRight = useFileColumnOnRight();
-	useShortcut("toggle_changes_file_list", () =>
-	{
-		setSetting("diffShowTree", !showFiles);
-	});
+	// A hidden side panel keeps the pane mounted, which then takes no keys and shows no tip.
+	const outOfSight = useContext(PanePagesContext)?.shown === false;
+	useShortcut(
+		"toggle_changes_file_list",
+		() =>
+		{
+			setSetting("diffShowTree", !showFiles);
+		},
+		{
+			disabled: outOfSight,
+		},
+	);
 	const headerRef = useRef<HTMLDivElement>(null);
 	const paneWidth = useElementWidth(headerRef);
 	const [showFilesButton, setShowFilesButton] = useState<HTMLButtonElement | null>(null);
 	const fileListTip = useCoachMarkSeen(DIFF_FILE_LIST_COACH_MARK_KEY);
 	const fileListTipOpen =
 		loaded &&
+		!outOfSight &&
 		!showFiles &&
 		paneWidth >= FILE_LIST_FIT_MIN_WIDTH &&
 		// Upstream gates on fileCount >= 2 too; its "Browse the changed file" singular is unreachable ICU boilerplate.

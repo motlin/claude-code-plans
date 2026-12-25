@@ -2,12 +2,12 @@
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useContext, useEffect, useMemo, useRef, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {consumeFilesFocus, subscribeFilesFocus} from "../src/components/panes/files-filter-focus";
 import {type PaneHostApi, usePaneCloseGuard, usePaneHost} from "../src/components/panes/pane-host-context";
-import {type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
+import {PanePagesContext, type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -116,6 +116,30 @@ function GuardStandIn({held, onHost}: {held: Array<() => void>; onHost: (host: P
 		return true;
 	});
 	return <p>files pane body</p>;
+}
+
+/** A pane with a draft of its own, which logs its mounts and whether it is in sight. */
+function DraftStandIn({kind, log}: {kind: PaneKind; log: string[]})
+{
+	const shown = useContext(PanePagesContext)?.shown;
+	useEffect(() =>
+	{
+		log.push("mount");
+		return () =>
+		{
+			log.push("unmount");
+		};
+	}, [log]);
+	useEffect(() =>
+	{
+		log.push(`shown ${shown}`);
+	}, [log, shown]);
+	return (
+		<>
+			<p>{`${kind} pane body`}</p>
+			<input aria-label="Draft" />
+		</>
+	);
 }
 
 beforeEach(() =>
@@ -1197,9 +1221,20 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("fills the empty panel with the picked pane, keeps the tabs while the toggle hides the panel, and closes it with its last tab", async () =>
+	it("fills the empty panel with the picked pane, keeps the tabs and their mounted panes while the toggle hides the panel, and closes it with its last tab", async () =>
 	{
-		registerKinds("links", "terminal");
+		registerKinds("links");
+		const log: string[] = [];
+		unregisters.push(
+			registerPane(
+				"terminal",
+				{
+					title: "terminal",
+					publishesPages: true,
+					render: () => <DraftStandIn kind="terminal" log={log} />,
+				},
+			),
+		);
 		renderControls();
 		fireEvent.click(sidePanelToggle());
 		await settle();
@@ -1253,10 +1288,46 @@ describe("SessionPaneControls", () =>
 			addReason: addReason(),
 			body: screen.queryByText("terminal pane body") !== null,
 		};
+		// The toggle keeps the panes mounted, out of sight, but a panel hidden before a reload mounts none until it shows.
+		const queryDraft = () =>
+			screen.queryByRole<HTMLInputElement>(
+				"textbox",
+				{
+					name: "Draft",
+				},
+			);
+		const draft = queryDraft();
+		if (draft === null) throw new Error("no draft");
+		draft.value = "unsaved";
+		draft.focus();
+		const toggleLogged = async () =>
+		{
+			fireEvent.click(sidePanelToggle());
+			await settle();
+			await nextFrame();
+			return {
+				log: log.splice(0),
+				regions: regions(),
+				draft: queryDraft()?.value,
+				same: queryDraft() === draft,
+			};
+		};
+		const mounted = log.splice(0);
+		const hiddenDraft = await toggleLogged();
+		const focusWhileHidden = document.activeElement?.closest("[data-tile-slot]")?.getAttribute("data-tile-slot");
+		const reshownDraft = await toggleLogged();
+		await toggleLogged();
+		cleanup();
+		log.splice(0);
+		renderControls();
+		await settle();
+		const reloadedHidden = log.splice(0);
+		const shownAfterReload = await toggleLogged();
 		// A reload restores the panel with its tabs, as upstream's `sidePanelBySession` does.
 		cleanup();
 		renderControls();
 		await settle();
+		log.splice(0);
 		const reloaded =
 		{
 			tabs: stripTabs(),
@@ -1279,6 +1350,7 @@ describe("SessionPaneControls", () =>
 		{
 			tabs: stripTabs(),
 			focused: document.activeElement?.textContent,
+			log: log.splice(0),
 		};
 		// The X stays clickable though it is out of the accessibility tree.
 		fireEvent.click(screen.getByLabelText("Close links"));
@@ -1385,6 +1457,15 @@ describe("SessionPaneControls", () =>
 				reshown,
 				menu,
 				added,
+				keptMounted:
+				{
+					mounted,
+					hiddenDraft,
+					focusWhileHidden,
+					reshownDraft,
+					reloadedHidden,
+					shownAfterReload,
+				},
 				reloaded,
 				afterClose,
 				closedLast,
@@ -1433,6 +1514,33 @@ describe("SessionPaneControls", () =>
 					addReason: "Every view is open",
 					body: true,
 				},
+				keptMounted:
+				{
+					mounted: ["mount", "shown true"],
+					hiddenDraft:
+					{
+						log: ["shown false"],
+						regions: [],
+						draft: undefined,
+						same: false,
+					},
+					focusWhileHidden: "chat",
+					reshownDraft:
+					{
+						log: ["shown true"],
+						regions: ["Side panel"],
+						draft: "unsaved",
+						same: true,
+					},
+					reloadedHidden: [],
+					shownAfterReload:
+					{
+						log: ["mount", "shown true"],
+						regions: ["Side panel"],
+						draft: "",
+						same: false,
+					},
+				},
 				reloaded:
 				{
 					tabs: [
@@ -1445,6 +1553,7 @@ describe("SessionPaneControls", () =>
 				{
 					tabs: [["links", true]],
 					focused: "links",
+					log: ["unmount"],
 				},
 				closedLast:
 				{
@@ -2461,13 +2570,23 @@ describe("SessionPaneControls", () =>
 
 	it("tears a tab out into a tile with its own strip, keeps it through a hide, and joins it back when dropped on the strip, and keeps the pane left in a strip when a close renames its tile", async () =>
 	{
-		registerKinds("links", "terminal");
+		registerKinds("links");
+		const log: string[] = [];
+		unregisters.push(
+			registerPane(
+				"terminal",
+				{
+					title: "terminal",
+					render: () => <DraftStandIn kind="terminal" log={log} />,
+				},
+			),
+		);
 		unregisters.push(
 			registerPane(
 				"files",
 				{
 					title: "files",
-					render: () => <input aria-label="Draft" />,
+					render: () => <input aria-label="File draft" />,
 				},
 			),
 		);
@@ -2559,12 +2678,14 @@ describe("SessionPaneControls", () =>
 		const cancelled = await drag("terminal", [500, 10], [800, 780], false);
 		const torn = await drag("terminal", [500, 10], [800, 780]);
 		const stored = loadSidePanelTabs("side-panel");
+		log.splice(0);
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		const hidden = groups();
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		const reshown = groups();
+		const groupLog = log.splice(0);
 		const joined = await drag("terminal", [500, 410], [800, 10]);
 		// A tab leaving the strip of an expanded pane collapses it, and has no place to go until it is 24px further on.
 		const expandedPane = () =>
@@ -2658,11 +2779,11 @@ describe("SessionPaneControls", () =>
 		await clickRow("Files");
 		const added = groups();
 		// Closing the tab the group's tile is named after, then the main strip's last tab, renames the tile twice.
-		const draft = screen.getByLabelText<HTMLInputElement>("Draft");
+		const draft = screen.getByLabelText<HTMLInputElement>("File draft");
 		draft.value = "unsaved";
 		const draftNow = () =>
 		{
-			const input = screen.getByLabelText<HTMLInputElement>("Draft");
+			const input = screen.getByLabelText<HTMLInputElement>("File draft");
 			return {
 				same: input === draft,
 				value: input.value,
@@ -2701,6 +2822,7 @@ describe("SessionPaneControls", () =>
 				stored,
 				hidden,
 				reshown,
+				groupLog,
 				joined,
 				releasedAtCollapse,
 				tornFromExpanded,
@@ -2744,6 +2866,7 @@ describe("SessionPaneControls", () =>
 				},
 				hidden: [],
 				reshown: torn.groups,
+				groupLog: ["shown false", "shown true"],
 				joined:
 				{
 					indicator: undefined,

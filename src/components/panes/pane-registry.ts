@@ -32,7 +32,7 @@ export interface PaneDefinition
 	ownsScroll?: true;
 	/**
 	 * The pane publishes its own tabs to the side panel's strip through `PanePagesContext`, so its body stays mounted,
-	 * hidden, while another side panel tab is shown.
+	 * hidden, while another side panel tab is shown. A pane without it stays mounted only while the toggle hides the panel.
 	 */
 	publishesPages?: true;
 	render: (chrome: PaneChrome) => ReactNode;

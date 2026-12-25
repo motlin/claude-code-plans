@@ -69,8 +69,13 @@ export interface PanePagesApi
 {
 	/** Puts the pane's pages in the strip in its place; null takes them out, which brings its own tab back. */
 	register: (kind: PaneKind, pages: PublishedPages | null) => void;
-	/** Whether the pane is the shown tab; one that publishes pages stays mounted, hidden, behind another tab. */
+	/**
+	 * Whether the pane is in sight: the shown tab of a panel that is not hidden. One that publishes pages stays mounted
+	 * behind another tab, and every mounted pane stays so while the Side panel toggle hides the panel.
+	 */
 	shown: boolean;
+	/** Whether the Side panel toggle hid the panel. */
+	panelHidden: boolean;
 }
 
 /** Provided by the side panel around each of its panes; null for a pane in its own tile, which draws its own tabs. */

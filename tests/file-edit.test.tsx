@@ -26,6 +26,7 @@ import {FilesPaneShortcut} from "../src/components/panes/files-pane-shortcut";
 import {PanePagesContext, type PanePagesApi, type PublishedPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
+import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "../src/components/ui/cds-button-disabled";
@@ -2373,11 +2374,15 @@ describe("Files pane editing", () =>
 		vi.restoreAllMocks();
 	});
 
-	/** `pagesApi` stands in for the side panel's strip, which takes the file tabs out of the pane. */
+	/**
+	 * `pagesApi` stands in for the side panel's strip, which takes the file tabs out of the pane; `inSidePanel` opens
+	 * the pane in the real one.
+	 */
 	async function openPane(
 		pagesApi: PanePagesApi | null = null,
 		sessionId?: string,
 		inRouter: (page: ReactElement) => ReactElement = (page) => page,
+		inSidePanel = false,
 	): Promise<HTMLElement>
 	{
 		unregister = registerPane(
@@ -2385,8 +2390,9 @@ describe("Files pane editing", () =>
 			{
 				title: "Files",
 				header: "custom",
-				render: (chrome) => (
-					<PanePagesContext value={pagesApi}>
+				render: (chrome) =>
+				{
+					const pane = (
 						<FilesPaneView
 							chrome={chrome}
 							sessionFiles={SESSION_FILES}
@@ -2398,8 +2404,9 @@ describe("Files pane editing", () =>
 										sessionId,
 									})}
 						/>
-					</PanePagesContext>
-				),
+					);
+					return inSidePanel ? pane : <PanePagesContext value={pagesApi}>{pane}</PanePagesContext>;
+				},
 			},
 		);
 		const queryClient = new QueryClient(
@@ -2425,6 +2432,7 @@ describe("Files pane editing", () =>
 								}}
 							>
 								<FilesPaneShortcut />
+								{inSidePanel && <SessionPaneControls facts={{}} />}
 							</TileHost>,
 						)}
 					</ToastProvider>
@@ -2453,7 +2461,7 @@ describe("Files pane editing", () =>
 		return screen.getByRole(
 			"region",
 			{
-				name: "Files",
+				name: inSidePanel ? "Side panel" : "Files",
 			},
 		);
 	}
@@ -2930,8 +2938,10 @@ describe("Files pane editing", () =>
 		);
 	});
 
-	it("asks before another session's page replaces a pane with unsaved edits; Discard goes there", async () =>
+	it("asks before another session's page replaces a pane with unsaved edits, also while the side panel hides it; Discard goes there", async () =>
 	{
+		const LEAVE_QUESTION =
+			"Discard unsaved changes?Your edits to alpha-plan.md have not been saved. Leaving this session discards them.Keep editingDiscard";
 		window.history.replaceState(null, "", "/session/file-edit");
 		const history = createBrowserHistory();
 		onTestFinished(() =>
@@ -2939,36 +2949,41 @@ describe("Files pane editing", () =>
 			history.destroy();
 			window.history.replaceState(null, "", "/");
 		});
-		await openPane(null, "file-edit", (page) =>
-		{
-			const rootRoute = createRootRoute(
-				{
-					component: Outlet,
-				},
-			);
-			const sessionRoute = createRoute(
-				{
-					getParentRoute: () => rootRoute,
-					path: "/session/$id",
-					component: function SessionRoute()
+		await openPane(
+			null,
+			"file-edit",
+			(page) =>
+			{
+				const rootRoute = createRootRoute(
 					{
-						return sessionRoute.useParams().id === "file-edit" ? page : <div>Another session</div>;
+						component: Outlet,
 					},
-				},
-			);
-			return (
-				<RouterProvider
-					router={
-						createRouter(
-							{
-								routeTree: rootRoute.addChildren([sessionRoute]),
-								history,
-							},
-						) as never
-					}
-				/>
-			);
-		});
+				);
+				const sessionRoute = createRoute(
+					{
+						getParentRoute: () => rootRoute,
+						path: "/session/$id",
+						component: function SessionRoute()
+						{
+							return sessionRoute.useParams().id === "file-edit" ? page : <div>Another session</div>;
+						},
+					},
+				);
+				return (
+					<RouterProvider
+						router={
+							createRouter(
+								{
+									routeTree: rootRoute.addChildren([sessionRoute]),
+									history,
+								},
+							) as never
+						}
+					/>
+				);
+			},
+			true,
+		);
 		act(() =>
 		{
 			requestFileOpen(
@@ -3024,12 +3039,44 @@ describe("Files pane editing", () =>
 			...state(),
 			editorFocused: document.activeElement === editor,
 		};
+		// The editor can't take focus while the panel is hidden, so Keep editing leaves it with the control that asked.
+		// jsdom does not track whether focus came from the pointer or the keyboard.
+		// oxlint-disable-next-line typescript/unbound-method -- called with its element below
+		const realMatches = Element.prototype.matches;
+		vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string)
+		{
+			return selector !== ":focus-visible" && realMatches.call(this, selector);
+		});
+		const panelToggle = () =>
+			screen.getByRole(
+				"button",
+				{
+					name: "Side panel",
+				},
+			);
+		fireEvent.click(panelToggle());
+		await flush();
+		panelToggle().focus();
+		await go();
+		const askedHidden = state();
+		await answer("Keep editing");
+		const keptHidden =
+		{
+			...state(),
+			toggleFocused: document.activeElement === panelToggle(),
+		};
+		fireEvent.click(panelToggle());
+		await flush();
+		const reshown = state();
 		await go();
 		await answer("Discard");
 		expect(
 			{
 				asked,
 				kept,
+				askedHidden,
+				keptHidden,
+				reshown,
 				discarded: state(),
 				puts,
 			},
@@ -3038,9 +3085,7 @@ describe("Files pane editing", () =>
 				asked:
 				{
 					path: "/session/file-edit",
-					dialogs: [
-						"Discard unsaved changes?Your edits to alpha-plan.md have not been saved. Leaving this session discards them.Keep editingDiscard",
-					],
+					dialogs: [LEAVE_QUESTION],
 					text: "unsaved",
 				},
 				kept:
@@ -3049,6 +3094,26 @@ describe("Files pane editing", () =>
 					dialogs: [],
 					text: "unsaved",
 					editorFocused: true,
+				},
+				askedHidden:
+				{
+					path: "/session/file-edit",
+					dialogs: [LEAVE_QUESTION],
+					// Out of the document, but mounted.
+					text: null,
+				},
+				keptHidden:
+				{
+					path: "/session/file-edit",
+					dialogs: [],
+					text: null,
+					toggleFocused: true,
+				},
+				reshown:
+				{
+					path: "/session/file-edit",
+					dialogs: [],
+					text: "unsaved",
 				},
 				discarded:
 				{
@@ -3076,6 +3141,7 @@ describe("Files pane editing", () =>
 					published = next;
 				},
 				shown: true,
+				panelHidden: false,
 			},
 		);
 		const perform = async (run: () => void) =>

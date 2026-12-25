@@ -36,6 +36,8 @@ export function usePaneHost(): PaneHostApi
 export interface SidePanelApi
 {
 	panel: SidePanelTabs | null;
+	/** The panel the toggle hid, while its panes stay mounted out of sight. */
+	parked: SidePanelTabs | null;
 	/** Whether the session's stored tabs have loaded; before that `keeps` knows none and a pane must not be opened. */
 	loaded: boolean;
 	/** Whether `kind` is one of the panel's tabs, which it stays while the toggle hides the panel. */

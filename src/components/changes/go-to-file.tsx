@@ -1,9 +1,10 @@
 import {Search} from "lucide-react";
-import {type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState} from "react";
+import {type KeyboardEvent, type ReactNode, useContext, useEffect, useId, useRef, useState} from "react";
 
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {type MatchRange, goToFileFooter, searchPaths} from "../../lib/fuzzy-path";
 import {FileTypeIcon} from "../file-type-icon";
+import {PanePagesContext} from "../panes/pane-pages-context";
 import {Tooltip} from "../ui/tooltip";
 import {DiffCounts} from "./changes-file-tree";
 
@@ -65,7 +66,13 @@ export function GoToFile({
 		setOpen(true);
 	};
 
-	useShortcut("go_to_file_in_changes", openPopup);
+	useShortcut(
+		"go_to_file_in_changes",
+		openPopup,
+		{
+			disabled: useContext(PanePagesContext)?.shown === false,
+		},
+	);
 
 	useEffect(() =>
 	{

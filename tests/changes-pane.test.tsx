@@ -10,6 +10,7 @@ import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
 import {GoToFile} from "../src/components/changes/go-to-file";
 import {isLargeDiff, LARGE_DIFF_MAX_FILES, LARGE_DIFF_MAX_LINES} from "../src/components/changes/large-diff";
 import {PaneFilesContext, createPaneFiles} from "../src/components/panes/pane-host-context";
+import {PanePagesContext} from "../src/components/panes/pane-pages-context";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {DEFAULTS} from "../src/components/settings-context";
 import {ToastProvider} from "../src/components/toast";
@@ -1325,27 +1326,64 @@ describe("ChangesPaneView file list", () =>
 			]);
 		});
 
-		it("opens on Ctrl+P (⌘P on mac) and prevents the print dialog", () =>
+		it("opens on Ctrl+P (⌘P on mac) and prevents the print dialog, and leaves the keys alone while its panel is hidden", () =>
 		{
-			renderPane([GREET_FILE]);
-			const event = new KeyboardEvent(
-				"keydown",
-				{
-					key: "p",
-					code: "KeyP",
-					ctrlKey: true,
-					bubbles: true,
-					cancelable: true,
-				},
-			);
-			act(() =>
+			const press = (key: string, code: string, shiftKey: boolean) =>
 			{
-				document.body.dispatchEvent(event);
-			});
+				const event = new KeyboardEvent(
+					"keydown",
+					{
+						key,
+						code,
+						ctrlKey: true,
+						shiftKey,
+						bubbles: true,
+						cancelable: true,
+					},
+				);
+				act(() =>
+				{
+					document.body.dispatchEvent(event);
+				});
+				return event.defaultPrevented;
+			};
+			render(
+				<SettingsProvider>
+					<PanePagesContext
+						value={
+						{
+							register: () =>
+							{
+							},
+							shown: false,
+							panelHidden: true,
+						}}
+					>
+						<ChangesPaneView
+							diff={diffOf([GREET_FILE])}
+							scopes={SCOPES}
+							controls={null}
+							onRefresh={() =>
+							{
+							}}
+						/>
+					</PanePagesContext>
+				</SettingsProvider>,
+			);
+			const hidden =
+			{
+				goToFile: press("p", "KeyP", false),
+				fileList: press("y", "KeyY", true),
+				open: screen.queryByRole("combobox"),
+			};
+			cleanup();
+			renderPane([GREET_FILE]);
 
 			expect(
 				{
-					prevented: event.defaultPrevented,
+					hidden,
+					fileList: press("y", "KeyY", true),
+					prevented: press("p", "KeyP", false),
 					open: screen.getByRole(
 						"combobox",
 						{
@@ -1353,8 +1391,15 @@ describe("ChangesPaneView file list", () =>
 						},
 					).tagName,
 				},
-			).toEqual(
+			).toStrictEqual(
 				{
+					hidden:
+					{
+						goToFile: false,
+						fileList: false,
+						open: null,
+					},
+					fileList: true,
 					prevented: true,
 					open: "INPUT",
 				},
