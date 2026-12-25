@@ -8,9 +8,9 @@ import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {WorkingMark} from "../working-mark";
-import {boxFaceLabel} from "./box-file-label";
+import {boxFaceLabel, useBoxFile} from "./box-file-label";
 import type {FloatingBoxPhase} from "./floating-box-state";
-import {isFilePaneKind, usePaneFile} from "./pane-host-context";
+import {isFilePaneKind} from "./pane-host-context";
 
 export interface FloatingBoxView
 {
@@ -42,7 +42,7 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 	const [view, setView] = useState<FloatingBoxView | null>(null);
 	// A layout effect, so a resting box paints as the pill from its first frame.
 	useLayoutEffect(() => dock.float(setView), [dock]);
-	const label = boxFaceLabel(usePaneFile(kind));
+	const label = boxFaceLabel(useBoxFile(kind));
 	const rests = view?.phase === "rests";
 	const note = view?.newReply === true ? NEW_REPLY_NOTE : undefined;
 	const tucked = (rests || view?.phase === "holds") && isBoxHidden(stored, kind);

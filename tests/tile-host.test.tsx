@@ -2,10 +2,11 @@
 
 import {readFileSync} from "node:fs";
 
-import {useContext, useEffect, useState} from "react";
+import {type ReactNode, useContext, useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 
-import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {act, cleanup, fireEvent, render as renderBare, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ChatFileDropZone} from "../src/components/chat-file-drop-zone";
@@ -21,6 +22,8 @@ import
 import {MovingMessageBox, TileHost} from "../src/components/panes/tile-host";
 import {useTileRowEnd} from "../src/components/panes/tile-row-end-context";
 import {LiftedHeader} from "../src/components/panes/wide-title-row";
+import {hookStatusQueryOptions} from "../src/lib/api/hooks";
+import {generateHooksConfig, hookInstallStatus} from "../src/lib/hook-config";
 import {saveChangesScope, saveSidePanelTabs} from "../src/lib/pane-layout";
 import {TileContentHosts} from "../src/lib/tile-content-hosts";
 import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
@@ -59,6 +62,32 @@ class FakeStorage implements Storage
 	{
 		this.values.set(key, value);
 	}
+}
+
+let queryClient = new QueryClient();
+
+function setHookStatus(hooks: Record<string, unknown>)
+{
+	queryClient.setQueryData(
+		hookStatusQueryOptions.queryKey,
+		{
+			...hookInstallStatus(hooks),
+			settingsPath: "/Users/test/.claude/settings.json",
+		},
+	);
+}
+
+/** Renders with every hook installed, unless the test changes `queryClient`. */
+function render(ui: ReactNode)
+{
+	return renderBare(
+		ui,
+		{
+			wrapper: ({children}: {children: ReactNode}) => (
+				<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+			),
+		},
+	);
 }
 
 function ChatContent()
@@ -309,6 +338,18 @@ const UNIMPLEMENTED_POINTER_APIS = ["setPointerCapture", "releasePointerCapture"
 
 beforeEach(() =>
 {
+	queryClient = new QueryClient(
+		{
+			defaultOptions:
+			{
+				queries:
+				{
+					retry: false,
+				},
+			},
+		},
+	);
+	setHookStatus(generateHooksConfig().hooks);
 	for (const name of UNIMPLEMENTED_POINTER_APIS)
 	{
 		Object.defineProperty(
@@ -1789,7 +1830,7 @@ describe("TileHost", () =>
 		}
 	});
 
-	it("returns focus to Expand after collapsing, or to the tile an expand took it from (upstream ca67f2c9d hide effect)", () =>
+	it("returns focus to Expand after collapsing, or to the tile an expand took it from (upstream ca67f2c9d hide effect)", async () =>
 	{
 		const toggleShortcut = () =>
 		{
@@ -2033,6 +2074,27 @@ describe("TileHost", () =>
 			});
 			return fileLabel();
 		});
+		// Only the panes-in-view hook tells Claude the file, so without it the box doesn't promise to.
+		const labelWithHooks = async (hooks: Record<string, unknown>) =>
+		{
+			// React Query notifies its observers a tick later.
+			await act(async () =>
+			{
+				publishFile("/repo/justfile");
+				setHookStatus(hooks);
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 0);
+				});
+			});
+			return fileLabel();
+		};
+		const uninstalledLabel = await labelWithHooks({});
+		const installedLabel = await labelWithHooks(generateHooksConfig().hooks);
+		act(() =>
+		{
+			publishFile(null);
+		});
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -2272,6 +2334,33 @@ describe("TileHost", () =>
 			tab: document.querySelector("[data-box-tab]"),
 		};
 		cleanup();
+		queryClient.clear();
+		let failStatusRequest: (error: Error) => void = () =>
+		{
+			throw new Error("No hook status request was made");
+		};
+		const statusResponse = new Promise<Response>((_resolve, reject) =>
+		{
+			failStatusRequest = reject;
+		});
+		const fetchStatus = vi.fn<typeof fetch>(async () => statusResponse);
+		vi.stubGlobal("fetch", fetchStatus);
+		render(filesHost(false));
+		const requestsWithoutFile = fetchStatus.mock.calls.length;
+		act(() =>
+		{
+			publishFile("/repo/justfile");
+		});
+		const loadingLabel = fileLabel();
+		const requests = fetchStatus.mock.calls.map(([url]) => url);
+		failStatusRequest(new Error("Test status failure"));
+		await waitFor(() =>
+		{
+			expect(queryClient.getQueryState(hookStatusQueryOptions.queryKey)?.status).toBe("error");
+		});
+		const failedLabel = fileLabel();
+		cleanup();
+		setHookStatus(generateHooksConfig().hooks);
 		unregisterFiles();
 		// The box follows the pane the tile shows, in a tile of its own or as the side panel's shown tab: upstream's `kt`
 		// starts a terminal's tucked, and its clip offset is the file pane's.
@@ -2338,6 +2427,15 @@ describe("TileHost", () =>
 				filesClipBottom,
 				faceMarkup,
 				fileLabels,
+				hookLabels:
+				{
+					uninstalledLabel,
+					installedLabel,
+					requestsWithoutFile,
+					loadingLabel,
+					requests,
+					failedLabel,
+				},
 				boxMorphs,
 				boxStates:
 				{
@@ -2469,6 +2567,35 @@ describe("TileHost", () =>
 						wide: "",
 					},
 				],
+				hookLabels:
+				{
+					uninstalledLabel:
+					{
+						face: "Ask Claude",
+						placeholder: null,
+						wide: "",
+					},
+					installedLabel:
+					{
+						face: "Ask Claude about justfile",
+						placeholder: "Ask Claude about justfile",
+						wide: "",
+					},
+					requestsWithoutFile: 0,
+					loadingLabel:
+					{
+						face: "Ask Claude",
+						placeholder: null,
+						wide: "",
+					},
+					requests: ["/api/hooks/status"],
+					failedLabel:
+					{
+						face: "Ask Claude",
+						placeholder: null,
+						wide: "",
+					},
+				},
 				boxMorphs:
 				{
 					firstMeasure: [],

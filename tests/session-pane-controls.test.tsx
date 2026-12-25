@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
@@ -849,14 +850,16 @@ function renderControls(
 )
 {
 	return render(
-		<SettingsProvider>
-			<TileHost sessionId="side-panel">
-				<SessionPaneControls facts={facts} {...actions} />
-				<OpenAsTile kind="links" />
-				<TogglePane kind="links" />
-				<TogglePane kind="terminal" />
-			</TileHost>
-		</SettingsProvider>,
+		<QueryClientProvider client={new QueryClient()}>
+			<SettingsProvider>
+				<TileHost sessionId="side-panel">
+					<SessionPaneControls facts={facts} {...actions} />
+					<OpenAsTile kind="links" />
+					<TogglePane kind="links" />
+					<TogglePane kind="terminal" />
+				</TileHost>
+			</SettingsProvider>
+		</QueryClientProvider>,
 	);
 }
 

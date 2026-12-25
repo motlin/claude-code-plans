@@ -125,7 +125,7 @@ import
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
 import {Tooltip} from "../ui/tooltip";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
-import {boxFileLabel} from "./box-file-label";
+import {boxFileLabel, useBoxFile} from "./box-file-label";
 import {morphBoxColumn} from "./box-morph";
 import {FloatingBoxState} from "./floating-box-state";
 import {type FloatingBoxView, MessageBoxOverlay} from "./message-box-overlay";
@@ -142,7 +142,6 @@ import
 	SidePanelTileContext,
 	createPaneFiles,
 	isFilePaneKind,
-	usePaneFile,
 	useSidePanel,
 	type ChatPanelAttributes,
 	type PaneHostApi,
@@ -2139,7 +2138,7 @@ export function MovingMessageBox({
 	const host = useContext(MessageBoxContext);
 	const dock = host?.dock ?? null;
 	const newReply = useNewReply(host, busy, reply);
-	const file = usePaneFile(host?.floatsOver ?? null);
+	const file = useBoxFile(host?.floatsOver ?? null);
 	useLayoutEffect(() =>
 	{
 		dock?.setTurn(
