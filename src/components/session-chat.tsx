@@ -132,7 +132,7 @@ import {useTurnStatusPanelLeaving} from "./use-turn-status-panel-leaving";
 import {MessageQuoteTiles} from "./message-excerpt-tiles";
 import {defined} from "../lib/defined";
 import {narrationProse} from "../lib/thinking-narration";
-import {messageHeading, messageSearchText, messageText} from "../lib/transcript-action-targets";
+import {assistantHeading, messageSearchText, messageText, userHeading} from "../lib/transcript-action-targets";
 import {rowUnderPrompt, type RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {WaitingPickupStatus, WaitingUserTurn} from "./waiting-user-turn";
 import {usePickupSettling} from "../lib/pickup-settling";
@@ -1632,17 +1632,20 @@ const USER_ROW_GAP_CLASS = "pb-[var(--chat-user-row-gap)] empty:pb-0";
  */
 function TurnHeading({speaker, text}: {speaker: "user" | "assistant"; text: string})
 {
+	const heading = speaker === "user" ? userHeading(text) : assistantHeading(text);
+	if (heading === null) return null;
 	return (
 		<h3 data-find-omitted="" className="sr-only select-none">
-			{messageHeading(speaker, text)}
+			{heading}
 		</h3>
 	);
 }
 
 /**
  * The row wrapper every user-side entry shares, heading included, so a new
- * entry variant cannot render a user turn without naming the speaker; only a
- * row upstream leaves unnamed (the peer-message row) omits `text`.
+ * entry variant cannot render a user turn without naming the speaker; only the
+ * rows upstream leaves unnamed go without: the peer-message row, which omits
+ * `text`, and a message without words.
  */
 function UserTurn({
 	text,

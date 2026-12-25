@@ -3,7 +3,7 @@ import {type MouseEvent, useCallback, useEffect, useId, useRef, useState} from "
 import type {QueuedPrompt} from "../lib/composer-queue";
 import {useFizzyLake} from "../lib/fizzy-lake";
 import {recordPickup} from "../lib/pickup-settling";
-import {messageHeading} from "../lib/transcript-action-targets";
+import {userHeading} from "../lib/transcript-action-targets";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {WaitingMessageActions} from "./message-actions";
 import {Spinner} from "./ui/spinner";
@@ -182,6 +182,7 @@ export function WaitingUserTurn({
 	"data-perf-pending-prompt"?: string;
 })
 {
+	const heading = userHeading(text);
 	const reading = useReadAnnouncement(delivered);
 	const panels = useFizzyLake("panels");
 	// Upstream `qv`: under panels a stacked row the host acknowledged reads "Delivered".
@@ -190,7 +191,7 @@ export function WaitingUserTurn({
 	if (lane === "parked") waitingStatus = "held";
 	return (
 		<div className="group/msg flex w-full justify-start items-start gap-1" data-take-back-entry={entryId} {...rest}>
-			<h2 className="sr-only select-none">{messageHeading("user", text)}</h2>
+			{heading !== null && <h2 className="sr-only select-none">{heading}</h2>}
 			<span role="status" className="sr-only">
 				{delivered ? (reading ? "read" : "") : waitingStatus}
 			</span>

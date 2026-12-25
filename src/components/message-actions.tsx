@@ -14,7 +14,7 @@ import
 import {useSessionChapters} from "../lib/chapter-store";
 import {writeClipboardText} from "../lib/clipboard";
 import {useFizzyLake} from "../lib/fizzy-lake";
-import {messageHeading} from "../lib/transcript-action-targets";
+import {assistantHeading, userHeading} from "../lib/transcript-action-targets";
 import {type ReadAloudStatus, useReadAloud} from "../hooks/use-read-aloud";
 import {TOUCH_QUERY, TOUCH_REVEAL} from "../lib/touch-reveal";
 import {useMediaQuery} from "../lib/use-phone-sheet";
@@ -609,7 +609,7 @@ export function AssistantMessageActions({
 		<ActionBar
 			// Upstream sets the toolbar its column's gap-xs (6px compact, 8px comfortable) under the last prose block, its left edge 2px left of the text.
 			className={`${BAR_CLASS} mt-xs -ms-[2px]`}
-			label={`Show message actions for ${messageHeading("assistant", text)}`}
+			label={`Show message actions for ${assistantHeading(text)}`}
 			hovered={hovered}
 			focused={focused}
 			testId="message-actions"
@@ -732,6 +732,13 @@ function ReadByClaudeReceipt()
 	);
 }
 
+/** The reveal button's name: a message without words has no heading to name, so upstream's plain label stands alone. */
+function showUserActionsLabel(text: string): string
+{
+	const heading = userHeading(text);
+	return heading === null ? "Show message actions" : `Show message actions for ${heading}`;
+}
+
 export function UserMessageActions({
 	message,
 	text,
@@ -745,7 +752,7 @@ export function UserMessageActions({
 	return (
 		<ActionBar
 			className={`${BAR_CLASS} justify-end self-end`}
-			label={`Show message actions for ${messageHeading("user", contextText)}`}
+			label={showUserActionsLabel(contextText)}
 			testId="user-message-actions"
 		>
 			<MessageTime timestamp={timestamp} details={details} inner="right" settling={settling} />
@@ -766,7 +773,7 @@ export function CopyOnlyUserMessageActions({text}: {text: string})
 	return (
 		<ActionBar
 			className={`${BAR_CLASS} justify-end self-end`}
-			label={`Show message actions for ${messageHeading("user", text)}`}
+			label={showUserActionsLabel(text)}
 			testId="user-message-actions"
 		>
 			<CopyAction text={text} first testId={USER_COPY_TEST_ID} />

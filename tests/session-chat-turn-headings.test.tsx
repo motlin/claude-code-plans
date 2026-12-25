@@ -215,6 +215,33 @@ describe("SessionChat turn headings", () =>
 			expectedHeading: `You said: ${"word ".repeat(10)}${"x".repeat(30)}`,
 			firstAction: "Read by Claude",
 		},
+		{
+			record:
+			{
+				...USER_TEXT,
+				message:
+				{
+					role: "user",
+					content: '@"src/alice.ts" @"docs/" Fabricated words about files',
+				},
+			},
+			expectedHeading: "You said: Fabricated words about files",
+			firstAction: "Read by Claude",
+		},
+		{
+			record:
+			{
+				...USER_TEXT,
+				message:
+				{
+					role: "user",
+					content:
+						"<!-- reply 1 -->\n> Fabricated quote\n\nFabricated answer\n\n<!-- attach -->\n> Fabricated excerpt",
+				},
+			},
+			expectedHeading: "You said: Fabricated answer",
+			firstAction: "Read by Claude",
+		},
 	])(
 		"names the action reveal for its heading, focusing the toolbar root with $firstAction as the stop: $expectedHeading",
 		({record, expectedHeading, firstAction}) =>
@@ -268,6 +295,31 @@ describe("SessionChat turn headings", () =>
 			heading("You said: Fabricated user message"),
 			heading("Claude responded: Fabricated assistant response"),
 		]);
+	});
+
+	it("leaves a prompt of files alone unheaded, its action reveal naming no words, as upstream does", () =>
+	{
+		const container = renderRecords([
+			{
+				...USER_TEXT,
+				message:
+				{
+					role: "user",
+					content: '@"src/alice.ts" @"docs/"',
+				},
+			},
+		]);
+		expect(
+			{
+				headings: container.querySelectorAll("h3").length,
+				reveal: container.querySelector("button.sr-only")?.getAttribute("aria-label"),
+			},
+		).toStrictEqual(
+			{
+				headings: 0,
+				reveal: "Show message actions",
+			},
+		);
 	});
 
 	it("labels a tool-only assistant turn as Claude", () =>

@@ -371,7 +371,7 @@ describe("local command", () =>
 				container.querySelectorAll("[data-testid=transcript-row] h3[data-find-omitted]"),
 				(heading) => heading.textContent,
 			),
-		).toStrictEqual(["You said: /model", "You said"]);
+		).toStrictEqual(["You said: /model"]);
 	});
 });
 

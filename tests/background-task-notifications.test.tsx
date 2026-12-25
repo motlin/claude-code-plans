@@ -313,7 +313,7 @@ function noticeChildren(container: HTMLElement):
 
 function userTurnCount(container: HTMLElement): number
 {
-	return [...container.querySelectorAll("h3")].filter((heading) => heading.textContent.startsWith("You said")).length;
+	return container.querySelectorAll("[data-transcript-row] > [data-user-scope]").length;
 }
 
 describe("parseTaskNotification", () =>

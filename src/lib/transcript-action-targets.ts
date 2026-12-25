@@ -1,5 +1,6 @@
 import {markdownToPlainText} from "./markdown-plain-text";
 import {mermaidBlockId, mermaidSourceKey} from "./mermaid-find";
+import {cleanPromptParts} from "./prompt-parts";
 import {stripCommandTags} from "./session-utils";
 import {narrationProse} from "./thinking-narration";
 import type {MessageSessionLine, SessionLine} from "./transcript";
@@ -15,12 +16,31 @@ export interface ChapterPin
 	recordIndex: number;
 }
 
-/** The existing transcript heading excerpt, shared with its action trigger. */
-export function messageHeading(speaker: "user" | "assistant", text: string): string
+/** The start of a turn's text on one line, as its heading quotes it. */
+function headingPreview(text: string): string
 {
-	const prefix = speaker === "user" ? "You said" : "Claude responded";
-	const preview = text.replace(/\s+/g, " ").trim().slice(0, 80);
-	return preview === "" ? prefix : `${prefix}: ${preview}`;
+	return text.replace(/\s+/g, " ").trim().slice(0, 80);
+}
+
+/** The screen-reader heading of a reply. */
+export function assistantHeading(text: string): string
+{
+	const preview = headingPreview(text);
+	return preview === "" ? "Claude responded" : `Claude responded: ${preview}`;
+}
+
+/**
+ * The screen-reader heading of a sent message: upstream's user entry (c01e7498d) quotes only the words, never the
+ * files, quotes, excerpts or diff comments drawn beside them, and gives a message without words no heading.
+ */
+export function userHeading(text: string): string | null
+{
+	const words = cleanPromptParts(text)
+		.pieces.filter((piece) => piece.kind === "text")
+		.map((piece) => piece.text)
+		.join(" ");
+	const preview = headingPreview(words);
+	return preview === "" ? null : `You said: ${preview}`;
 }
 
 /** A message's text and narration blocks as written, joined by blank lines; empty for tool-only turns. */
