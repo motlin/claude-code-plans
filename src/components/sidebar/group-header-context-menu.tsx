@@ -73,15 +73,15 @@ function NewSessionMenuItem({later}: {later: (action: () => void) => () => void}
 export function GroupBulkMenuItems({
 	actions,
 	onArchiveAll,
-	groupBy,
+	viewItems,
 	beforeArchive,
 	afterArchive,
 }: {
 	actions: GroupBulkActions;
 	/** Opens the Archive all confirm (after the menu closes). */
 	onArchiveAll: () => void;
-	/** The Recents Group by ▸ submenu, between Select all and Collapse all. */
-	groupBy?: ReactNode;
+	/** Upstream's `viewItems`, between Select all and Collapse all: Recents' Group by ▸, a manual section's Hide section. */
+	viewItems?: ReactNode;
 	/** Items with no upstream group, shown between the view and remove groups (the Icon and color picker). */
 	beforeArchive?: ReactNode;
 	/** Items that share Archive all's group (the folder header's Delete). */
@@ -98,7 +98,7 @@ export function GroupBulkMenuItems({
 			>
 				Select all
 			</MenuItem>
-			{groupBy ?? <MenuSeparator />}
+			{viewItems ?? <MenuSeparator />}
 			<SectionFoldMenuItems actions={actions} />
 			{beforeArchive !== undefined && (
 				<>

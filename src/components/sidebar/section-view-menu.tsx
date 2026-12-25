@@ -21,12 +21,14 @@ import
 	setSidebarSectionView,
 	type SidebarSection,
 	useRoutinesSectionShown,
+	useSidebarSections,
 } from "../../lib/sidebar-sections";
 import
 {
 	Menu,
 	MenuCheckboxItem,
 	MenuContent,
+	MenuGroup,
 	MenuItem,
 	MenuLabel,
 	MenuRadioGroup,
@@ -346,6 +348,48 @@ export function ScheduledSectionCheckbox()
 }
 
 /**
+ * Upstream `Ne`, in every section's Show submenu: a checkbox per manual section, to hide it or bring it back.
+ * A section's own menu leaves that section out, since its Hide section covers it.
+ */
+export function ManualSectionCheckboxes({own}: {own?: SidebarSection})
+{
+	// Fixed when the submenu opens, so a section listed there because it was hidden stays listed once checked.
+	const [omittedId] = useState(own?.shown === true ? own.id : undefined);
+	const listed = useSidebarSections().filter((section) => section.kind === "manual" && section.id !== omittedId);
+	if (listed.length === 0) return null;
+	return (
+		<>
+			<MenuSeparator />
+			<MenuGroup>
+				<MenuLabel>Sections</MenuLabel>
+				{listed.map((section) => (
+					<MenuCheckboxItem
+						key={section.id}
+						checked={section.shown}
+						onCheckedChange={(shown) =>
+						{
+							setSidebarSectionView(
+								section.id,
+								{
+									shown,
+								},
+							);
+						}}
+					>
+						<span
+							dir="auto"
+							className="block truncate [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]"
+						>
+							{section.name}
+						</span>
+					</MenuCheckboxItem>
+				))}
+			</MenuGroup>
+		</>
+	);
+}
+
+/**
  * Upstream `P6`/`Rf`: a manual section's own Group and sort. Group by Date or Status splits the
  * section under its own headings; Sort by orders it; Show ▸ Metadata gives it two-line rows.
  */
@@ -428,6 +472,7 @@ export function SectionViewMenu({
 							</MenuCheckboxItem>
 							<MenuSeparator />
 							<ScheduledSectionCheckbox />
+							<ManualSectionCheckboxes own={section} />
 						</MenuSubContent>
 					</MenuSub>
 					<GroupSortFooter

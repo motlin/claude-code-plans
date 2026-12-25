@@ -11,12 +11,13 @@ import
 } from "../../lib/session-group-store";
 import {ignoresSectionActivation} from "../../lib/section-sort-physics";
 import type {SessionGroup} from "../../lib/session-groups";
-import {moveSidebarSection, useSidebarSections} from "../../lib/sidebar-sections";
+import {moveSidebarSection, setSidebarSectionView, useSidebarSections} from "../../lib/sidebar-sections";
 import {readSidebarState, toggleSidebarGroup} from "../../lib/sidebar-store";
 import type {GroupAppearance, GroupAppearancePatch} from "../../lib/group-appearance";
 import {ConfirmDialog} from "../confirm-dialog";
 import {InlineRenameInput} from "../inline-rename-input";
 import {NewGroupDialog} from "../new-group-dialog";
+import {useToast} from "../toast-context";
 import {GroupAppearanceSubmenu} from "./group-appearance";
 import {type GroupBulkActions, useGroupBulkActions} from "./group-bulk-items";
 import {ArchiveAllConfirm, GroupBulkMenuItems} from "./group-header-context-menu";
@@ -43,8 +44,8 @@ function deleteGroupBody(name: string, count: number): string
 /**
  * The header label of a manual section with claude.ai/code's hand-made `rv` header menu, opened by
  * right-clicking the label or by its hover kebab: New session | New section, Rename section
- * (inline), Icon and color ▸ (a local extra), Move up / Move down among the manual sections |
- * Select all | Collapse all, Expand all | Archive all (N) | Delete section behind a confirm.
+ * (inline), Icon and color ▸ (a local extra), Move up / Move down among the shown manual sections |
+ * Select all, Hide section, Collapse all, Expand all | Archive all (N) | Delete section behind a confirm.
  * Alt+Shift+Up/Down on the label moves the section too.
  */
 export function CustomGroupHeader({
@@ -70,7 +71,9 @@ export function CustomGroupHeader({
 {
 	const {groups, assignments} = useSessionGroups();
 	const sections = useSidebarSections();
-	const manual = sections.filter((section) => section.kind === "manual");
+	// Moves count only the sections on screen, so one step always passes a section the user can see.
+	const manual = sections.filter((section) => section.kind === "manual" && (section.shown || section.id === groupId));
+	const toast = useToast();
 	const [renaming, setRenaming] = useState(false);
 	const [dialog, setDialog] = useState<Dialog | null>(null);
 	const actions = useGroupBulkActions(group, sectionKeys, activeItemId, false);
@@ -127,6 +130,39 @@ export function CustomGroupHeader({
 		if (move(event.key === "ArrowUp" ? -1 : 1)) requestAnimationFrame(focusToggle);
 	};
 
+	/** Upstream `yn`. */
+	const hide = () =>
+	{
+		setSidebarSectionView(
+			groupId,
+			{
+				shown: false,
+			},
+		);
+		toast(
+			{
+				kind: "success",
+				message: `“${label}” hidden`,
+				description:
+					"It shows only while a session in it is open or needs you. To bring it back, check it under Group and sort → Show.",
+				durationMs: 10_000,
+				action:
+				{
+					label: "Undo",
+					onAction: () =>
+					{
+						setSidebarSectionView(
+							groupId,
+							{
+								shown: true,
+							},
+						);
+					},
+				},
+			},
+		);
+	};
+
 	const endRename = () =>
 	{
 		setRenaming(false);
@@ -153,6 +189,7 @@ export function CustomGroupHeader({
 				setDialog("new-group");
 			})}
 			onMove={move}
+			onHide={hide}
 			onArchiveAll={later(() =>
 			{
 				setDialog("archive-all");
@@ -243,10 +280,11 @@ function CustomGroupMenuItems({
 	onRename,
 	onNewGroup,
 	onMove,
+	onHide,
 	onArchiveAll,
 	onDelete,
 }: {
-	/** The section's position among the manual sections, -1 when unknown. */
+	/** The section's position among the shown manual sections, -1 when unknown. */
 	index: number;
 	count: number;
 	actions: GroupBulkActions;
@@ -256,6 +294,7 @@ function CustomGroupMenuItems({
 	onRename: () => void;
 	onNewGroup: () => void;
 	onMove: (delta: -1 | 1) => void;
+	onHide: () => void;
 	onArchiveAll: () => void;
 	onDelete: () => void;
 })
@@ -289,7 +328,11 @@ function CustomGroupMenuItems({
 					Move down
 				</MenuItem>
 			)}
-			<GroupBulkMenuItems actions={actions} onArchiveAll={onArchiveAll} />
+			<GroupBulkMenuItems
+				actions={actions}
+				onArchiveAll={onArchiveAll}
+				viewItems={<MenuItem onSelect={onHide}>Hide section</MenuItem>}
+			/>
 			<MenuSeparator />
 			<MenuItem variant="danger" onSelect={onDelete}>
 				Delete section

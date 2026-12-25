@@ -2,7 +2,7 @@
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createMemoryHistory, createRootRoute, createRouter, RouterProvider} from "@tanstack/react-router";
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {GroupSection} from "../src/components/sidebar/session-group-section";
@@ -215,6 +215,14 @@ function groupNames(): string[]
 	return readSidebarSections().flatMap((section) => (section.kind === "manual" ? [section.name] : []));
 }
 
+/** Each manual section's stored `shown`, by name. */
+function sectionsShown(): Record<string, boolean>
+{
+	return Object.fromEntries(
+		readSidebarSections().flatMap((section) => (section.kind === "manual" ? [[section.name, section.shown]] : [])),
+	);
+}
+
 beforeEach(() =>
 {
 	installLocalStorage();
@@ -232,7 +240,7 @@ afterEach(() =>
 
 describe("custom group header menu items", () =>
 {
-	it("offers every section move for a middle group", async () =>
+	it("offers every section move for a middle group, and Hide section with an Undo toast", async () =>
 	{
 		storeGroups();
 		await renderGroup("cg-gtd");
@@ -247,7 +255,7 @@ describe("custom group header menu items", () =>
 			"Move down",
 			"---",
 			"Select all",
-			"---",
+			"Hide section",
 			"Collapse all",
 			"Expand all",
 			"---",
@@ -255,6 +263,50 @@ describe("custom group header menu items", () =>
 			"---",
 			"Delete section",
 		]);
+
+		fireEvent.click(menuItem(screen.getByRole("menu"), "Hide section"));
+		await flush();
+		const hidden = sectionsShown();
+		const toast = screen.getByRole(
+			"dialog",
+			{
+				name: "“GTD” hidden",
+			},
+		);
+		const description = toast.querySelector("p")?.textContent;
+		fireEvent.click(
+			within(toast).getByRole(
+				"button",
+				{
+					name: "Undo",
+				},
+			),
+		);
+
+		expect(
+			{
+				hidden,
+				description,
+				undone: sectionsShown(),
+			},
+		).toStrictEqual(
+			{
+				hidden:
+				{
+					Blog: true,
+					GTD: false,
+					Alpha: true,
+				},
+				description:
+					"It shows only while a session in it is open or needs you. To bring it back, check it under Group and sort → Show.",
+				undone:
+				{
+					Blog: true,
+					GTD: true,
+					Alpha: true,
+				},
+			},
+		);
 	});
 
 	it("hides Move up on the first group", async () =>
@@ -271,7 +323,7 @@ describe("custom group header menu items", () =>
 			"Move down",
 			"---",
 			"Select all",
-			"---",
+			"Hide section",
 			"Collapse all",
 			"Expand all",
 			"---",
@@ -295,7 +347,7 @@ describe("custom group header menu items", () =>
 			"Move up",
 			"---",
 			"Select all",
-			"---",
+			"Hide section",
 			"Collapse all",
 			"Expand all",
 			"---",
@@ -332,7 +384,7 @@ describe("custom group header menu items", () =>
 			"Icon and color",
 			"---",
 			"Select all",
-			"---",
+			"Hide section",
 			"Collapse all",
 			"Expand all",
 			"---",
@@ -371,7 +423,7 @@ describe("custom group header menu items", () =>
 			"Move down",
 			"---",
 			"Select all",
-			"---",
+			"Hide section",
 			"Collapse all",
 			"Expand all",
 			"---",
@@ -413,7 +465,7 @@ describe("custom group header menu items", () =>
 			"Move down",
 			"---",
 			"Select all",
-			"---",
+			"Hide section",
 			"Collapse all",
 			"Expand all",
 			"---",

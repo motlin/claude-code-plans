@@ -349,24 +349,28 @@ export function SessionGroups({
 		[routinesShown, routines],
 	);
 	const projectOrder = useProjectOrder();
-	const built = useMemo(
-		() =>
-			split === undefined
-				? undefined
-				: buildSidebarSections(
-						split.rest,
-						prefs,
-						Date.now(),
-						revealed,
-						{
-							sections: manualSections,
-							assignments,
-							order,
-						},
-						projectOrder,
-					),
-		[split, prefs, revealed, manualSections, assignments, order, projectOrder],
-	);
+	const built = useMemo(() =>
+	{
+		if (split === undefined) return undefined;
+		const {manual, sessions} = buildSidebarSections(
+			split.rest,
+			prefs,
+			Date.now(),
+			revealed,
+			{
+				sections: manualSections,
+				assignments,
+				order,
+			},
+			projectOrder,
+		);
+		// Hidden sections are dropped only after the build, so their sessions don't fall back to Recents.
+		const shownIds = new Set(manualSections.filter((section) => section.shown).map((section) => section.id));
+		return {
+			manual: manual.filter((section) => shownIds.has(section.id)),
+			sessions,
+		};
+	}, [split, prefs, revealed, manualSections, assignments, order, projectOrder]);
 	const groups = built?.sessions;
 	latestManual.current = built?.manual ?? [];
 	const latestBuilt = useRef(built);

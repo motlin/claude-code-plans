@@ -1269,7 +1269,7 @@ describe("sidebar Group and sort menu", () =>
 		);
 	});
 
-	it("lists this browser's custom groups as their own sections above Recents, which keeps its grouping", async () =>
+	it("lists this browser's custom groups as their own sections above Recents, which keeps its grouping and shows or hides them from Show", async () =>
 	{
 		localStorage.setItem(
 			"ccp-session-groups",
@@ -1315,6 +1315,40 @@ describe("sidebar Group and sort menu", () =>
 				order: ["Pinned", "Blog", "Someday", "Working"],
 				manual: ["Blog", "Someday"],
 				recents: ["Working"],
+			},
+		);
+
+		fireEvent.click(
+			within(screen.getByTestId("sidebar-recents")).getByRole(
+				"button",
+				{
+					name: "Group and sort",
+				},
+			),
+		);
+		await flush();
+		const show = await openSubmenu(/^Show/);
+		const outline = menuOutline(show).slice(0, 9);
+		fireEvent.click(
+			within(show).getByRole(
+				"menuitemcheckbox",
+				{
+					name: "Someday",
+				},
+			),
+		);
+
+		expect(
+			{
+				outline,
+				manual: [...container.querySelectorAll(".df-sortable-section [data-group-name]")].map(
+					(node) => node.textContent,
+				),
+			},
+		).toStrictEqual(
+			{
+				outline: ["Metadata", "---", "Scheduled", "Empty groups", "---", "Sections", "Blog", "Someday", "---"],
+				manual: ["Blog"],
 			},
 		);
 	});

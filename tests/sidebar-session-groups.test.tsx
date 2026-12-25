@@ -5173,7 +5173,14 @@ describe("SessionGroups described rows (Show ▸ Metadata)", () =>
 
 describe("SessionGroups sections layout", () =>
 {
-	function seedSections(assignments: Record<string, string>): void
+	function seedSections(
+		assignments: Record<string, string>,
+		others:
+		{
+			id: string;
+			name: string;
+		}[] = [],
+	): void
 	{
 		localStorage.setItem(
 			"ccp-session-groups",
@@ -5186,6 +5193,7 @@ describe("SessionGroups sections layout", () =>
 							icon: "star",
 							color: "red",
 						},
+						...others,
 					],
 					assignments,
 					order: {},
@@ -5198,7 +5206,7 @@ describe("SessionGroups sections layout", () =>
 	{
 		return [
 			...menu.querySelectorAll(
-				':scope [role="menuitem"], :scope [role="menuitemcheckbox"], :scope [role="menuitemradio"], :scope [role="separator"]',
+				':scope [role="menuitem"], :scope [role="menuitemcheckbox"], :scope [role="menuitemradio"], :scope [role="separator"], :scope [data-menu-label]',
 			),
 		].map((node) => (node.getAttribute("role") === "separator" ? "---" : node.textContent.trim()));
 	}
@@ -5425,12 +5433,19 @@ describe("SessionGroups sections layout", () =>
 		);
 	});
 
-	it("gives a manual section upstream's own Group and sort: Date, Status, None, Sort by, Show ▸ Metadata and the footer", async () =>
+	it("gives a manual section upstream's own Group and sort: Date, Status, None, Sort by, Show ▸ Metadata, Scheduled and the other Sections, and the footer", async () =>
 	{
 		seedSections(
 			{
 				b1: "cg-a",
+				w1: "cg-b",
 			},
+			[
+				{
+					id: "cg-b",
+					name: "B",
+				},
+			],
 		);
 		const {container} = await renderGroups(FIXTURE);
 
@@ -5444,7 +5459,8 @@ describe("SessionGroups sections layout", () =>
 		);
 		const resetReason = document.getElementById(reset.getAttribute("aria-describedby") ?? "")?.textContent;
 		const groupBy = menuOutline(await openSubmenu(/^Group by/));
-		const show = menuOutline(await openSubmenu(/^Show/));
+		const showMenu = await openSubmenu(/^Show/);
+		const show = menuOutline(showMenu);
 
 		expect(
 			{
@@ -5469,7 +5485,56 @@ describe("SessionGroups sections layout", () =>
 				resetDisabled: "true",
 				resetReason: "Grouping and sorting are already at their defaults.",
 				groupBy: ["Date", "Status", "---", "None"],
-				show: ["Metadata", "---", "Scheduled"],
+				show: ["Metadata", "---", "Scheduled", "---", "Sections", "B"],
+			},
+		);
+
+		const other = within(showMenu).getByRole(
+			"menuitemcheckbox",
+			{
+				name: "B",
+			},
+		);
+		const listed = () => (
+		{
+			checked: other.getAttribute("aria-checked"),
+			sections: [...container.querySelectorAll(".df-sortable-section [data-group-name]")].map(
+				(node) => node.textContent,
+			),
+			recents: groupNames(container),
+		});
+		const before = listed();
+		fireEvent.click(other);
+		const hidden = listed();
+		fireEvent.click(other);
+
+		// A hidden section's sessions stay its own: "Working one" does not fall back to Recents.
+		expect(
+			{
+				before,
+				hidden,
+				restored: listed(),
+			},
+		).toStrictEqual(
+			{
+				before:
+				{
+					checked: "true",
+					sections: ["A", "B"],
+					recents: ["Ready for review", "Idle"],
+				},
+				hidden:
+				{
+					checked: "false",
+					sections: ["A"],
+					recents: ["Ready for review", "Idle"],
+				},
+				restored:
+				{
+					checked: "true",
+					sections: ["A", "B"],
+					recents: ["Ready for review", "Idle"],
+				},
 			},
 		);
 	});

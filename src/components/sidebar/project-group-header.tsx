@@ -108,7 +108,7 @@ export function ProjectGroupHeader({
 				{
 					setArchiveAllOpen(true);
 				})}
-				groupBy={
+				viewItems={
 					<RecentsGroupBySubmenu
 						prefs={settings.sessionListPrefs}
 						onChange={(next) =>
