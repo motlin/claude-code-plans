@@ -1,6 +1,17 @@
 import {useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
-import {type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState} from "react";
+import
+{
+	type ReactElement,
+	type ReactNode,
+	type RefObject,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
 import {type BackgroundTaskStop, useStoppingTaskIds} from "../../hooks/use-background-task-stop";
 import {useNow} from "../../hooks/use-now";
@@ -23,6 +34,13 @@ import
 	type BackgroundTaskStatusText,
 	backgroundTaskStatus,
 } from "../../lib/background-tasks";
+import
+{
+	familyTasks,
+	type TaskFamily,
+	type TaskFamilyGroups,
+	taskFamilyGroups,
+} from "../../lib/background-task-families";
 import {requestSubagentFocus} from "../../lib/subagent-focus-requests";
 import {BackgroundTaskStopButton, STOPPING_LABEL} from "../background-task-stop-button";
 import {CommandTokens} from "../tool-renderers/bash-renderer";
@@ -42,18 +60,34 @@ const NO_WORKFLOW_RUNS: readonly SessionWorkflowRun[] = [];
 const GAP_XS = "gap-g6";
 /** Upstream `KL`'s heading. */
 const SECTION_HEADING = "flex min-h-5 min-w-0 items-center text-footnote text-muted-as-secondary";
-/** Upstream `IC`: a task's rounded fill-card piece, on the same --cds-fill-card as the workflow card (3.5% / 3% wash ink). */
-const PIECE = "relative flex min-w-0 flex-col rounded-t-[10px] rounded-b-[10px] bg-fill-card";
+/**
+ * Upstream `IC`: a task's rounded fill-card piece, on the same --cds-fill-card as the workflow card (3.5% / 3% wash
+ * ink). A family draws two, its row's and its tasks', rounded only at their outer ends.
+ */
+const PIECE =
+{
+	only: "relative flex min-w-0 flex-col rounded-t-[10px] rounded-b-[10px] bg-fill-card",
+	first: "relative flex min-w-0 flex-col rounded-t-[10px] bg-fill-card",
+	last: "relative flex min-w-0 flex-col rounded-b-[10px] bg-fill-card",
+} as const;
 /** Upstream `RC.first`: the 44px row around the 36px opener. */
 const ROW = "group/row relative flex h-11 min-w-0 items-center px-1.5 scroll-mb-24";
+/** Upstream `RC.inner`: a nested task's row, no taller than its opener. */
+const NESTED_ROW = "group/row relative flex h-9 min-w-0 items-center px-1.5 scroll-mb-24";
+/** Upstream's row around a family's toggle, which grows when its counts wrap. */
+const FAMILY_TOGGLE_ROW = "group/row relative flex h-auto min-h-9 min-w-0 items-center px-1.5";
 /** Upstream's list item around each task: the first one clears the sticky heading when scrolled to. */
 const LIST_ITEM = "first:scroll-mt-7";
-/** Upstream `zC` + `text-body`: the opener's box, at the row's `--task-step` indent. */
+/** Upstream `zC`: the opener's box, at the row's `--task-step` indent. */
 const OPENER =
-	"flex h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start text-body";
+	"flex h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start";
+/** Upstream `tw`: the ink of a nested row and of a family's toggle. */
+const NESTED_TEXT = "text-footnote text-muted-as-secondary";
 /** Upstream `VC`: the opener's hover, focus and press paint, only when it is a button. */
 const OPENER_ACTION =
 	"cursor-pointer hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden active:bg-alpha-2 not-touch:group-has-[[data-task-stop]:hover]/row:bg-fill-ghost-hover";
+/** Upstream `zC` + `tw` + `VC`: a family's toggle, an opener that grows with its text. */
+const FAMILY_TOGGLE = `flex h-auto min-h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 py-1 text-start ${NESTED_TEXT} ${OPENER_ACTION}`;
 /** Upstream `GC` + `ew`: the title line, medium weight in the Running section. */
 const LABEL = "flex min-w-0 flex-1 items-center gap-1 text-start";
 /** Upstream `WC` + `nw`: the disclosure caret's box. */
@@ -66,8 +100,12 @@ const STATUS = "shrink-0 text-end text-footnote text-muted-as-secondary tabular-
 const STOP_SLOT = "absolute inset-y-0 end-0 flex w-10 items-center justify-end pe-3";
 /** Upstream `QC`: content under the row, indented one step past the row's own. */
 const UNDER_ROW = "ps-[calc(var(--task-step,0)*1.25rem+0.75rem)]";
-/** Upstream `oL`: the open row's detail, its pieces `gap-xs` apart; `[&>div]:leading-5` sets the notes' 20px lines. */
+/**
+ * Upstream `oL`: the open row's detail, its pieces `gap-xs` apart; `[&>div]:leading-5` sets the notes' 20px lines.
+ * Within a family it ends in upstream's smaller `pb-sm`.
+ */
 const DETAIL = `flex flex-col gap-g6 pe-p8 pb-p8 ${UNDER_ROW} select-text [&>div]:leading-5`;
+const FAMILY_DETAIL = `flex flex-col gap-g6 pe-p8 pb-sm ${UNDER_ROW} select-text [&>div]:leading-5`;
 /** Upstream's cds horizontal Separator between the command and its output. */
 const SEPARATOR = "h-px w-stretch shrink-0 bg-border";
 /** Upstream `iL`: the detail's plain, height-capped pres. */
@@ -225,15 +263,27 @@ function OutputFile({
 	);
 }
 
-/** Upstream `oL`: the open row's command and output, one step in. */
-function TaskDetail({task, title, sessionId}: {task: BackgroundTask; title: string; sessionId: string | undefined})
+/** Upstream `oL`: the open row's command and output, one step in from the row. */
+function TaskDetail({
+	task,
+	title,
+	sessionId,
+	step,
+	inFamily,
+}: {
+	task: BackgroundTask;
+	title: string;
+	sessionId: string | undefined;
+	step: number;
+	inFamily: boolean;
+})
 {
 	return (
 		<div
-			className={DETAIL}
+			className={inFamily ? FAMILY_DETAIL : DETAIL}
 			style={
 			{
-				"--task-step": 1,
+				"--task-step": step,
 			}}
 		>
 			{task.command !== null && (
@@ -298,11 +348,50 @@ function useTaskStatus(task: BackgroundTask)
 }
 
 /**
- * Upstream's top-level task row `_L`: a rounded fill-card piece around a 44px row whose 36px opener holds the
- * caret, the title and the trailing status; an open row shows its detail inside the piece.
+ * Upstream's family toggle: how many tasks the agent launched, how many of them run (left out while the agent itself
+ * runs) and how many failed.
+ */
+function FamilyToggle({family, open, onToggle}: {family: TaskFamily; open: boolean; onToggle: () => void})
+{
+	const count = family.children.length;
+	const running = family.children.filter((task) => task.status === "running").length;
+	const failed = family.children.filter((task) => task.status === "failed").length;
+	return (
+		<div
+			className={FAMILY_TOGGLE_ROW}
+			style={
+			{
+				"--task-step": 0,
+			}}
+		>
+			<button type="button" data-task-opener="" aria-expanded={open} onClick={onToggle} className={FAMILY_TOGGLE}>
+				<span className="flex min-w-0 flex-1 items-start gap-1 text-start">
+					<Caret open={open} />
+					<span className="min-w-0">
+						{count === 1 ? "1 task" : `${count} tasks`}
+						{family.task.status !== "running" && running > 0 && ` · ${running} running`}
+						{failed > 0 && (
+							<>
+								{" · "}
+								<span className="text-danger">{`${failed} failed`}</span>
+							</>
+						)}
+					</span>
+				</span>
+			</button>
+		</div>
+	);
+}
+
+/**
+ * Upstream's task row `_L`: a rounded fill-card piece around a 44px row whose 36px opener holds the caret, the title
+ * and the trailing status; an open row shows its detail inside the piece. A family's head never opens itself: a second
+ * piece holds the toggle for its detail and its nested rows, which draw no piece of their own.
  */
 function BackgroundTaskRow({
-	task,
+	family,
+	nested,
+	renderNested,
 	sessionId,
 	inRunning,
 	expanded,
@@ -310,7 +399,10 @@ function BackgroundTaskRow({
 	stop,
 	stopping,
 }: {
-	task: BackgroundTask;
+	family: TaskFamily;
+	/** Whether the row is drawn inside another task's family. */
+	nested: boolean;
+	renderNested: (task: BackgroundTask) => ReactElement;
 	sessionId: string | undefined;
 	inRunning: boolean;
 	expanded: boolean;
@@ -320,9 +412,15 @@ function BackgroundTaskRow({
 	stopping: boolean;
 })
 {
+	const {task, children} = family;
 	const titleId = useId();
 	const {title, artifact} = taskTitle(task);
-	const expandable = isExpandable(task);
+	const isHead = children.length > 0;
+	const expandable = !isHead && isExpandable(task);
+	const linksTranscript = !expandable && task.kind === "agent" && sessionId !== undefined;
+	const step = nested ? 1 : 0;
+	const openerClass = `${OPENER} ${nested ? NESTED_TEXT : "text-body"}`;
+	const labelInk = `${inRunning || task.status === "running" ? "text-body-medium" : "text-body"} text-primary`;
 	const taskStatus = useTaskStatus(task);
 	const stoppable = task.status === "running" && stop !== null;
 	// Upstream: a stopping row's status reads "Stopping…" in place of its elapsed time.
@@ -338,16 +436,12 @@ function BackgroundTaskRow({
 	// Upstream renders a failed or stopped task's summary inline on touch, where there is no tooltip.
 	const inlineSummary = task.status === "failed" || task.status === "stopped" ? nonEmpty(task.summary) : undefined;
 	const label = (
-		<span
-			className={`${LABEL} ${inRunning || task.status === "running" ? "text-body-medium" : "text-body"} text-primary`}
-		>
+		<span className={nested ? LABEL : `${LABEL} ${labelInk}`}>
 			{expandable && <Caret open={expanded} />}
 			<span id={titleId} data-task-title="" className="flex min-w-0">
 				<OverflowTooltip className="min-w-0">{title}</OverflowTooltip>
 			</span>
-			{!expandable && task.kind === "agent" && sessionId !== undefined && (
-				<ViewTranscriptButton task={task} title={title} sessionId={sessionId} />
-			)}
+			{linksTranscript && <ViewTranscriptButton task={task} title={title} sessionId={sessionId} />}
 		</span>
 	);
 	const statusColumn = status !== null && (
@@ -357,81 +451,110 @@ function BackgroundTaskRow({
 			</span>
 		</span>
 	);
-	return (
-		<div className="flex min-w-0 flex-col gap-0.5">
-			<div data-task-piece="" className={PIECE}>
+	const detail = (
+		<TaskDetail task={task} title={title} sessionId={sessionId} step={step + 1} inFamily={nested || isHead} />
+	);
+	const row = (
+		<>
+			<div
+				data-task-line=""
+				className={nested ? NESTED_ROW : ROW}
+				style={
+				{
+					"--task-step": step,
+				}}
+			>
+				{expandable ? (
+					<button
+						type="button"
+						data-background-task=""
+						data-task-opener=""
+						aria-expanded={expanded}
+						onClick={onToggle}
+						className={`${openerClass}${stoppable ? " pe-9.5" : ""} ${OPENER_ACTION}`}
+					>
+						{label}
+						{statusColumn}
+					</button>
+				) : (
+					<div data-background-task="" className={`${openerClass}${stoppable ? " pe-9.5" : ""}`}>
+						{label}
+						{statusColumn}
+					</div>
+				)}
+				{stoppable && (
+					<span
+						{...(expandable
+							?
+								{
+									"data-task-stop": "",
+								}
+							: {})}
+						className={STOP_SLOT}
+					>
+						<BackgroundTaskStopButton
+							variant="secondary"
+							busy={stopping}
+							describedBy={titleId}
+							onStop={() =>
+							{
+								stop.stop(task);
+							}}
+						/>
+					</span>
+				)}
+			</div>
+			{artifact !== undefined && (
 				<div
-					data-task-line=""
-					className={ROW}
+					data-task-artifact-row=""
+					className={`${UNDER_ROW} pe-md flex min-h-5 items-center pb-sm text-footnote`}
 					style={
 					{
-						"--task-step": 0,
+						"--task-step": expandable ? step + 1 : step,
 					}}
 				>
-					{expandable ? (
-						<button
-							type="button"
-							data-background-task=""
-							data-task-opener=""
-							aria-expanded={expanded}
-							onClick={onToggle}
-							className={`${OPENER}${stoppable ? " pe-9.5" : ""} ${OPENER_ACTION}`}
-						>
-							{label}
-							{statusColumn}
-						</button>
-					) : (
-						<div data-background-task="" className={`${OPENER}${stoppable ? " pe-9.5" : ""}`}>
-							{label}
-							{statusColumn}
-						</div>
-					)}
-					{stoppable && (
-						<span
-							{...(expandable
-								?
-									{
-										"data-task-stop": "",
-									}
-								: {})}
-							className={STOP_SLOT}
-						>
-							<BackgroundTaskStopButton
-								variant="secondary"
-								busy={stopping}
-								describedBy={titleId}
-								onStop={() =>
-								{
-									stop.stop(task);
-								}}
-							/>
-						</span>
-					)}
+					<a href={artifact.href} target="_blank" rel="noreferrer" className={`shrink-0 ${TEXT_LINK}`}>
+						View artifact
+					</a>
 				</div>
-				{artifact !== undefined && (
-					<div
-						data-task-artifact-row=""
-						className={`${UNDER_ROW} pe-md flex min-h-5 items-center pb-sm text-footnote`}
-						style={
-						{
-							"--task-step": expandable ? 1 : 0,
-						}}
-					>
-						<a href={artifact.href} target="_blank" rel="noreferrer" className={`shrink-0 ${TEXT_LINK}`}>
-							View artifact
-						</a>
-					</div>
-				)}
-				{inlineSummary !== undefined && (
-					<div
-						data-background-task-summary=""
-						className={`hidden truncate pe-p6 pb-p5 ${UNDER_ROW} text-body text-secondary [@media(pointer:coarse)]:block`}
-					>
-						{inlineSummary}
-					</div>
-				)}
-				{expandable && expanded && <TaskDetail task={task} title={title} sessionId={sessionId} />}
+			)}
+			{inlineSummary !== undefined && (
+				<div
+					data-background-task-summary=""
+					style={
+					{
+						"--task-step": step,
+					}}
+					className={`hidden truncate pe-p6 pb-p5 ${UNDER_ROW} text-body text-secondary [@media(pointer:coarse)]:block`}
+				>
+					{inlineSummary}
+				</div>
+			)}
+			{expandable && expanded && detail}
+		</>
+	);
+	if (nested) return <div className="flex min-w-0 flex-col">{row}</div>;
+	return (
+		<div
+			{...(isHead
+				?
+					{
+						role: "group",
+						"aria-label": title,
+					}
+				: {})}
+			className="flex min-w-0 flex-col gap-0.5"
+		>
+			<div data-task-piece="" className={isHead ? PIECE.first : PIECE.only}>
+				{row}
 			</div>
+			{isHead && (
+				<div data-task-piece="" className={PIECE.last}>
+					<FamilyToggle family={family} open={expanded} onToggle={onToggle} />
+					{expanded && !linksTranscript && isExpandable(task) && detail}
+					{expanded && children.map(renderNested)}
+				</div>
+			)}
 		</div>
 	);
 }
@@ -446,21 +569,21 @@ function runOf(task: BackgroundTask, runs: readonly SessionWorkflowRun[]): Sessi
 }
 
 /**
- * Upstream `mv`: the first page of rows plus any later row that must stay (running, focus-requested, keyboard-focused
- * or open), in order.
+ * Upstream `mv`: the first page of families plus any later one holding a row that must stay (running, focus-requested,
+ * keyboard-focused or open), in order.
  */
-function visibleTasks(
-	tasks: readonly BackgroundTask[],
+function visibleFamilies(
+	families: readonly TaskFamily[],
 	limit: number,
 	keep: (task: BackgroundTask) => boolean,
-): readonly BackgroundTask[]
+): readonly TaskFamily[]
 {
-	return tasks.filter((task, index) => index < limit || keep(task));
+	return families.filter((family, index) => index < limit || familyTasks(family).some(keep));
 }
 
-/** Upstream's section body: each task in a `display: contents` wrapper, then the Show more / Show less toggle. */
+/** Upstream's section body: each family's tasks in `display: contents` wrappers, then the Show more / Show less toggle. */
 function TaskCards({
-	tasks,
+	families,
 	sessionId,
 	inRunning,
 	openRows,
@@ -470,7 +593,7 @@ function TaskCards({
 	stop,
 	stoppingIds,
 }: {
-	tasks: readonly BackgroundTask[];
+	families: readonly TaskFamily[];
 	sessionId: string | undefined;
 	inRunning: boolean;
 	openRows: ReadonlyMap<string, boolean>;
@@ -485,8 +608,8 @@ function TaskCards({
 	const listRef = useRef<HTMLDivElement>(null);
 	const [limit, setLimit] = useState(LIST_PAGE);
 	const [revealFrom, setRevealFrom] = useState<string | null>(null);
-	const shown = visibleTasks(
-		tasks,
+	const shown = visibleFamilies(
+		families,
 		limit,
 		(task) => task.status === "running" || openRows.get(task.id) === true || keepIds.has(task.id),
 	);
@@ -500,44 +623,53 @@ function TaskCards({
 		setRevealFrom(null);
 	}, [revealFrom]);
 
-	const allShown = shown.length === tasks.length;
+	const renderTask = (family: TaskFamily, nested: boolean): ReactElement =>
+	{
+		const {task} = family;
+		const expanded = openRows.get(task.id) === true;
+		return (
+			<div key={task.id} data-task-id={task.id} className="contents">
+				{task.kind === "workflow" ? (
+					<WorkflowTaskCard task={task} run={runOf(task, workflowRuns)} />
+				) : (
+					<BackgroundTaskRow
+						family={family}
+						nested={nested}
+						renderNested={(child) =>
+							renderTask(
+								{
+									task: child,
+									children: [],
+								},
+								true,
+							)
+						}
+						sessionId={sessionId}
+						inRunning={inRunning}
+						expanded={expanded}
+						onToggle={() =>
+						{
+							setRowOpen(task.id, !expanded);
+						}}
+						stop={stop}
+						stopping={stoppingIds.has(task.id)}
+					/>
+				)}
+			</div>
+		);
+	};
+
+	const allShown = shown.length === families.length;
 	return (
 		<div ref={listRef} data-task-list="" className={`@container flex flex-col ${GAP_XS}`}>
 			<div role="list" className={`@container flex flex-col ${GAP_XS}`}>
-				{shown.map((task) =>
-				{
-					if (task.kind === "workflow")
-					{
-						return (
-							<div key={task.id} role="listitem" className={LIST_ITEM}>
-								<div data-task-id={task.id} className="contents">
-									<WorkflowTaskCard task={task} run={runOf(task, workflowRuns)} />
-								</div>
-							</div>
-						);
-					}
-					const expanded = openRows.get(task.id) === true;
-					return (
-						<div key={task.id} role="listitem" className={LIST_ITEM}>
-							<div data-task-id={task.id} className="contents">
-								<BackgroundTaskRow
-									task={task}
-									sessionId={sessionId}
-									inRunning={inRunning}
-									expanded={expanded}
-									onToggle={() =>
-									{
-										setRowOpen(task.id, !expanded);
-									}}
-									stop={stop}
-									stopping={stoppingIds.has(task.id)}
-								/>
-							</div>
-						</div>
-					);
-				})}
+				{shown.map((family) => (
+					<div key={family.task.id} role="listitem" className={LIST_ITEM}>
+						{renderTask(family, false)}
+					</div>
+				))}
 			</div>
-			{tasks.length > LIST_PAGE && (
+			{families.length > LIST_PAGE && (
 				<button
 					// A fresh button per label, like upstream's Show more / Show less pair.
 					key={allShown ? "less" : "more"}
@@ -554,9 +686,9 @@ function TaskCards({
 							setLimit(LIST_PAGE);
 							return;
 						}
-						const firstHidden = tasks.find((task, index) => index >= limit && !shown.includes(task));
+						const firstHidden = families.find((family, index) => index >= limit && !shown.includes(family));
 						setLimit(limit + LIST_PAGE);
-						if (firstHidden !== undefined) setRevealFrom(firstHidden.id);
+						if (firstHidden !== undefined) setRevealFrom(firstHidden.task.id);
 					}}
 					className={SHOW_MORE}
 				>
@@ -605,18 +737,18 @@ function usePaneViewState(sessionId: string | undefined)
 }
 
 /**
- * Upstream's tasks-pane focus: a requested task (and, when finished, the
+ * Upstream's tasks-pane focus: a requested task (and the family it nests in, and, when finished, the
  * Finished section) opens, then after the commit, in a frame, the row scrolls
  * to the top of the pane. Keyboard focus stays where it was.
  */
 function useTaskFocusRequests(
 	sessionId: string | undefined,
-	finished: readonly BackgroundTask[],
+	families: TaskFamilyGroups,
 	rootRef: RefObject<HTMLDivElement | null>,
 )
 {
-	const finishedRef = useRef(finished);
-	finishedRef.current = finished;
+	const familiesRef = useRef(families);
+	familiesRef.current = families;
 	const [scrollTarget, setScrollTarget] = useState<
 	{
 		taskId: string;
@@ -628,8 +760,11 @@ function useTaskFocusRequests(
 		const handle = ({taskId}: BackgroundTaskFocus) =>
 		{
 			if (taskId === undefined) return;
-			setTaskRowsOpen(sessionId, [taskId], true);
-			if (finishedRef.current.some((task) => task.id === taskId)) setFinishedExpanded(sessionId, true);
+			const {running, finished} = familiesRef.current;
+			const holdsTask = (family: TaskFamily) => familyTasks(family).some((task) => task.id === taskId);
+			const head = [...running, ...finished].find(holdsTask)?.task.id ?? taskId;
+			setTaskRowsOpen(sessionId, [head, taskId], true);
+			if (finished.some(holdsTask)) setFinishedExpanded(sessionId, true);
 			setScrollTarget(
 				{
 					taskId,
@@ -763,19 +898,21 @@ export function BackgroundTasksList({
 {
 	const stoppingIds = useStoppingTaskIds(sessionId ?? "");
 	const rowStop = sessionId === undefined ? null : stop;
-	const finished = groups.finished;
-	const failedCount = finished.filter((task) => task.status === "failed").length;
+	const families = useMemo(() => taskFamilyGroups(groups), [groups]);
+	const {running, finished} = families;
+	const finishedTasks = finished.flatMap(familyTasks);
+	const failedCount = finishedTasks.filter((task) => task.status === "failed").length;
 	const subagentCount = subagents?.count ?? 0;
 	const {finishedExpanded, setFinished, openRows, setRowOpen} = usePaneViewState(sessionId);
 	// Upstream: the section's own state, else open when nothing runs or while it holds an open row.
 	const finishedOpen =
-		finishedExpanded ?? (groups.running.length === 0 || finished.some((task) => openRows.get(task.id) === true));
+		finishedExpanded ?? (running.length === 0 || finishedTasks.some((task) => openRows.get(task.id) === true));
 	const rootRef = useRef<HTMLDivElement>(null);
-	const focusTarget = useTaskFocusRequests(sessionId, finished, rootRef);
+	const focusTarget = useTaskFocusRequests(sessionId, families, rootRef);
 	const focusedId = useFocusedTaskId(rootRef);
 	const keepIds = new Set([focusTarget, focusedId].filter((id) => id !== undefined));
 
-	if (groups.running.length === 0 && finished.length === 0 && subagentCount === 0)
+	if (running.length === 0 && finished.length === 0 && subagentCount === 0)
 		return (
 			<PaneScroller>
 				<EmptyPlaceholder />
@@ -784,11 +921,11 @@ export function BackgroundTasksList({
 	return (
 		<PaneScroller>
 			<div ref={rootRef} className="flex min-w-[220px] flex-col gap-8 px-p8 py-p8">
-				{groups.running.length > 0 && (
+				{running.length > 0 && (
 					<section className={`flex flex-col ${GAP_XS}`}>
-						<RunningHeading count={groups.running.length} />
+						<RunningHeading count={running.length} />
 						<TaskCards
-							tasks={groups.running}
+							families={running}
 							sessionId={sessionId}
 							inRunning
 							openRows={openRows}
@@ -835,7 +972,7 @@ export function BackgroundTasksList({
 								}}
 							>
 								<TaskCards
-									tasks={finished}
+									families={finished}
 									sessionId={sessionId}
 									inRunning={false}
 									openRows={openRows}

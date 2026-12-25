@@ -46,6 +46,13 @@ const F2 = task(
 		id: "f2",
 	},
 );
+/** Settled, but its family is still live. */
+const CHILD_OF_R1 = task(
+	{
+		id: "child-of-r1",
+		parentTaskId: "r1",
+	},
+);
 
 function stored(): unknown
 {
@@ -172,7 +179,7 @@ describe("ClearFinishedTasksButton, as upstream's pane-header YL", () =>
 		);
 	});
 
-	it("dismisses every finished task with upstream's pane-header look", () =>
+	it("dismisses every finished task but a running agent's own, with upstream's pane-header look", () =>
 	{
 		render(
 			<ClearFinishedTasksButton
@@ -180,7 +187,7 @@ describe("ClearFinishedTasksButton, as upstream's pane-header YL", () =>
 				groups={
 				{
 					running: [R1],
-					finished: [F1, F2],
+					finished: [F1, CHILD_OF_R1, F2],
 				}}
 			/>,
 		);

@@ -134,7 +134,7 @@ export function backgroundTaskStatus(task: BackgroundTask, now: number): Backgro
 }
 
 /** A timestamp's epoch ms, or null when it is missing or unreadable. */
-function epoch(timestamp: string | null): number | null
+export function epoch(timestamp: string | null): number | null
 {
 	if (timestamp === null) return null;
 	const ms = Date.parse(timestamp);
@@ -142,12 +142,12 @@ function epoch(timestamp: string | null): number | null
 }
 
 /** Orders by `key` (ascending, or descending with `sign` -1), unknown keys last, ties kept in input order. */
-function byTime(sign: 1 | -1, key: (task: BackgroundTask) => string | null)
+export function byTime<Item>(sign: 1 | -1, key: (item: Item) => number | null)
 {
-	return (a: BackgroundTask, b: BackgroundTask): number =>
+	return (a: Item, b: Item): number =>
 	{
-		const left = epoch(key(a));
-		const right = epoch(key(b));
+		const left = key(a);
+		const right = key(b);
 		if (left === null || right === null) return (left === null ? 1 : 0) - (right === null ? 1 : 0);
 		return sign * (left - right);
 	};
@@ -160,11 +160,11 @@ function byTime(sign: 1 | -1, key: (task: BackgroundTask) => string | null)
 export function groupBackgroundTasks(tasks: readonly BackgroundTask[]): BackgroundTaskGroups
 {
 	return {
-		running: tasks.filter((task) => task.status === "running").toSorted(byTime(1, (task) => task.startedAt)),
+		running: tasks.filter((task) => task.status === "running").toSorted(byTime(1, (task) => epoch(task.startedAt))),
 		finished: tasks
 			.filter((task) => task.status !== "running")
 			.toReversed()
-			.toSorted(byTime(-1, (task) => task.completedAt)),
+			.toSorted(byTime(-1, (task) => epoch(task.completedAt))),
 	};
 }
 

@@ -25,9 +25,11 @@ import {describe, expect, it} from "vite-plus/test";
  * the ceiling from 54. The Files path popover's folder rows (breadcrumb-folder-popover.tsx) copy upstream's own compact
  * folder tree, whose rows and their children are flat siblings in one column, so they raised it from 55. The floating
  * message box's tab (message-box-overlay.tsx, upstream `yt`'s ghost cds Button with aria-expanded) slides the box off the
- * pane's foot without unmounting it, so it raised the ceiling from 56.
+ * pane's foot without unmounting it, so it raised the ceiling from 56. The Background tasks pane's family toggle
+ * (upstream `_L`'s own plain button, not the cds Collapsible) shows an agent's detail and nested rows as its flat
+ * siblings in one piece, so it raised the ceiling from 57.
  */
-const DISCLOSURE_CEILING = 57;
+const DISCLOSURE_CEILING = 58;
 
 /** The opening tag around `index`: from the nearest `<Name` before it to the next `<` after it. */
 function enclosingTag(source: string, index: number): string
