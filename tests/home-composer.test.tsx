@@ -2714,52 +2714,6 @@ describe("HomeComposer", () =>
 				},
 			);
 		});
-
-		it("shows the card without copying the command when claude started but the prompt didn't arrive", async () =>
-		{
-			launchResponse = async () =>
-				Promise.resolve(
-					Response.json(
-						{
-							error: "Fabricated pane gone",
-							code: "agent_prompt_failed",
-							sessionId: "s-started",
-						},
-						{
-							status: 502,
-						},
-					),
-				);
-			await renderApp();
-			await typePrompt("hello");
-
-			fireEvent.click(
-				screen.getByRole(
-					"button",
-					{
-						name: "Send",
-					},
-				),
-			);
-
-			await waitFor(() =>
-			{
-				expect(card()).not.toBeNull();
-			});
-			expect(
-				{
-					message: card()?.querySelector("[data-api-error-details] .whitespace-pre-wrap")?.textContent,
-					value: textarea().value,
-					clipboard: writeText.mock.calls,
-				},
-			).toStrictEqual(
-				{
-					message: "Fabricated pane gone",
-					value: "hello",
-					clipboard: [],
-				},
-			);
-		});
 	});
 
 	describe("per-folder remembered permission mode", () =>

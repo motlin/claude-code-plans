@@ -66,7 +66,15 @@ describe("buildClaudeCopyCommand", () =>
 				args: ["--worktree"],
 				prompt: "hi",
 			},
-			expected: "cd '/p' && claude --worktree 'hi'",
+			expected: "cd '/p' && claude --worktree -- 'hi'",
+		},
+		{
+			name: "prompt that starts with a dash",
+			input:
+			{
+				prompt: "- first item",
+			},
+			expected: "claude -- '- first item'",
 		},
 	])("builds the $name command", ({input, expected}) =>
 	{

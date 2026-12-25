@@ -12,7 +12,7 @@ import {useAgentMentionProvider} from "../../hooks/use-agent-mention-provider";
 import {promptHistoryQueryOptions} from "../../lib/api/prompt-history";
 import {homeFolderStatusQueryOptions} from "../../lib/api/home-folder-status";
 import {launchHeadlessSession} from "../../lib/api/headless";
-import {HerdrRequestError, isNoTerminalHost, launchHerdrSession} from "../../lib/api/herdr";
+import {isNoTerminalHost, launchHerdrSession} from "../../lib/api/herdr";
 import {getComposerText, refillRejectedSend, restoreRejectedAttachments} from "../../lib/context-attach";
 import {restoreStoredDraft} from "../../lib/composer-draft-store";
 import {startFailedOffscreenToast, type StartFailure} from "../../lib/send-rejection";
@@ -492,27 +492,7 @@ export function HomeComposer({
 				return;
 			}
 			restoreFailedStart(prompt, error);
-			// claude started before its prompt failed: open its session once it shows up, as upstream keeps a created session.
-			if (
-				mountedRef.current &&
-				error instanceof HerdrRequestError &&
-				error.code === "agent_prompt_failed" &&
-				error.sessionId !== undefined
-			)
-			{
-				markPendingLaunchStarted(key, error.sessionId);
-				setPendingLaunch(
-					{
-						cwd: request.cwd,
-						since,
-						sessionId: error.sessionId,
-						worktree: worktree.useWorktree,
-						key,
-						mode: permissionMode ?? draftMode.mode,
-					},
-				);
-			}
-			else clearPendingLaunch(key);
+			clearPendingLaunch(key);
 		}
 		finally
 		{

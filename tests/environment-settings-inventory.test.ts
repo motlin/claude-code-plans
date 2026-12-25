@@ -15,7 +15,7 @@ const EXPECTED_ENVIRONMENT_READS = [
 	"src/lib/perf/server-timing.ts:CCB_PERF_LOG",
 	"src/lib/reviews.ts:PORT",
 	"src/lib/sse-broadcast.ts:CCB_PERF_LOG",
-	"src/lib/shell-pty.ts:SHELL",
+	"src/lib/login-shell.ts:SHELL",
 	"src/routes/api/capabilities.ts:PATH",
 ];
 

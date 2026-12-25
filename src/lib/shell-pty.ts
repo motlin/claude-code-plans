@@ -23,7 +23,7 @@ import type {TerminalObserverSocket} from "./herdr/terminal-observer";
 import {decodeTerminalText, encodeTerminalText, parseShellClientFrame} from "./herdr/terminal-protocol";
 import {rejectCrossSite} from "./same-origin-guard";
 import {isLoopbackAddress} from "./loopback-guard";
-import {nonEmpty} from "./non-empty";
+import {loginShell} from "./login-shell";
 
 export interface PtyProcess
 {
@@ -549,7 +549,7 @@ export function getShellRegistry(): ShellRegistry
 	holder[REGISTRY_KEY] ??= createShellRegistry(
 		{
 			resolveCwd: (sessionId) => getSessionDirectory(getDb().index, sessionId),
-			shell: () => nonEmpty(process.env["SHELL"]) ?? "/bin/zsh",
+			shell: loginShell,
 			environment: () => process.env,
 			spawn: spawnNodePty,
 			idleTimeoutMs: SHELL_IDLE_TIMEOUT_MS,

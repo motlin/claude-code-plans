@@ -67,17 +67,13 @@ const HerdrPromptErrorResponse = z
 	)
 	.strict();
 
-/**
- * A rejected herdr write, with the HTTP status and herdr's error code when it sent one. `sessionId` names
- * the claude a launch started before its prompt failed.
- */
+/** A rejected herdr write, with the HTTP status and herdr's error code when it sent one. */
 export class HerdrRequestError extends Error
 {
 	constructor(
 		message: string,
 		readonly status: number,
 		readonly code: string | undefined,
-		readonly sessionId?: string | undefined,
 	)
 	{
 		super(message);
@@ -172,16 +168,6 @@ const HerdrLaunchSuccessResponse = z
 	)
 	.strict();
 
-const HerdrLaunchErrorResponse = z
-	.object(
-		{
-			error: z.string(),
-			code: z.string().optional(),
-			sessionId: z.string().nullable().optional(),
-		},
-	)
-	.strict();
-
 export type HerdrLaunchResponse = z.infer<typeof HerdrLaunchSuccessResponse>;
 
 /** Start `claude` (with `prompt` and/or `args`) in a new herdr tab rooted at `cwd`; throws when herdr cannot. */
@@ -211,8 +197,8 @@ export async function launchHerdrSession(
 
 	if (!response.ok)
 	{
-		const {error, code, sessionId} = HerdrLaunchErrorResponse.parse(json);
-		throw new HerdrRequestError(error, response.status, code, sessionId ?? undefined);
+		const {error, code} = HerdrPromptErrorResponse.parse(json);
+		throw new HerdrRequestError(error, response.status, code);
 	}
 
 	return HerdrLaunchSuccessResponse.parse(json);

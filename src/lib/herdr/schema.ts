@@ -241,12 +241,29 @@ export const HerdrTabCreatedResultSchema = z
 	)
 	.loose();
 
-export const HerdrAgentStartedResultSchema = z
+/** The one-pane layout a launch applies. */
+export const HerdrLayoutAppliedResultSchema = z
 	.object(
 		{
-			type: z.literal("agent_started"),
-			agent: HerdrAgentInfoSchema,
-			argv: z.array(z.string()),
+			type: z.literal("layout_apply"),
+			layout: z
+				.object(
+					{
+						workspace_id: z.string(),
+						tab_id: z.string(),
+						zoomed: z.boolean(),
+						focused_pane_id: z.string(),
+						root: z
+							.object(
+								{
+									type: z.literal("pane"),
+									pane_id: z.string(),
+								},
+							)
+							.loose(),
+					},
+				)
+				.loose(),
 		},
 	)
 	.loose();

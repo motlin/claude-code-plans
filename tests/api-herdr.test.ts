@@ -616,7 +616,6 @@ describe("launchHerdrSession", () =>
 					message: error.message,
 					status: error.status,
 					code: error.code,
-					sessionId: error.sessionId,
 					noTerminalHost: isNoTerminalHost(error),
 				}
 			: null;
@@ -639,7 +638,6 @@ describe("launchHerdrSession", () =>
 				message: "x",
 				status: 502,
 				code: "connect-failed",
-				sessionId: undefined,
 				noTerminalHost: true,
 			},
 		);
@@ -662,7 +660,6 @@ describe("launchHerdrSession", () =>
 				message: "x",
 				status: 502,
 				code: "timeout",
-				sessionId: undefined,
 				noTerminalHost: false,
 			},
 		);
@@ -684,32 +681,7 @@ describe("launchHerdrSession", () =>
 				message: "herdr writes are disabled",
 				status: 403,
 				code: undefined,
-				sessionId: undefined,
 				noTerminalHost: true,
-			},
-		);
-	});
-
-	it("carries the started session's id when only the prompt failed", async () =>
-	{
-		expect(
-			describeError(
-				await launchError(
-					502,
-					{
-						error: "x",
-						code: "agent_prompt_failed",
-						sessionId: "s1",
-					},
-				),
-			),
-		).toStrictEqual(
-			{
-				message: "x",
-				status: 502,
-				code: "agent_prompt_failed",
-				sessionId: "s1",
-				noTerminalHost: false,
 			},
 		);
 	});

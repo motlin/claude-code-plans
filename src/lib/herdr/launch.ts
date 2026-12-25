@@ -1,20 +1,22 @@
 import {homedir} from "node:os";
 import {z} from "zod";
-import {validateClaudeLaunchArgs} from "../claude-launch-command";
+import {buildClaudeArgv, validateClaudeLaunchArgs} from "../claude-launch-command";
 import {terminalWritesEnabled} from "../config";
+import {loginShell} from "../login-shell";
 import {rejectCrossSite} from "../same-origin-guard";
 import {getActiveSessionEntries} from "../active-session-store";
 import {herdrRequest, type HerdrResult} from "./client";
 import {qualifyHerdrId} from "./herdr-id";
 import type {HerdrRequester} from "./panes";
 import {chooseHerdrLaunchServer, knownHerdrServers, type HerdrServer} from "./servers";
-import {HerdrAgentStartedResultSchema, HerdrTabCreatedResultSchema} from "./schema";
+import {HerdrLayoutAppliedResultSchema} from "./schema";
 
-const AGENT_START_TIMEOUT_MS = 30_000;
-const AGENT_START_REQUEST_TIMEOUT_MS = AGENT_START_TIMEOUT_MS + 5_000;
-// agent.start can return before herdr registers the named agent, so agent.prompt briefly reports agent_not_ready.
-const PROMPT_ATTEMPTS = 20;
-const PROMPT_RETRY_DELAY_MS = 250;
+/**
+ * Runs its arguments as one command, then becomes the login shell the user is
+ * left at when claude exits. The trap keeps a Ctrl+C that kills the command
+ * from ending this shell, and the tab, with it.
+ */
+const RUN_THEN_SHELL = 'trap : INT; "$@"; exec "$0" -l';
 
 export const HerdrLaunchRequestSchema = z
 	.object(
@@ -63,29 +65,21 @@ export interface HerdrLaunchDependencies
 	rejectRequest: (request: Request) => Response | null;
 	writesEnabled: () => boolean;
 	request: HerdrRequester;
-	/** Lowercase alphanumeric id shared by the request ids and the herdr agent name. */
+	/** Names the launch in its herdr request id. */
 	createLaunchId: () => string;
-	wait: (ms: number) => Promise<void>;
+	/** The new session's id, a UUID as `claude --session-id` requires. */
+	createSessionId: () => string;
+	/** The shell the new pane starts in and returns to. */
+	shell: () => string;
 	homeDir: () => string;
 	/** The herdr server the new tab opens on (see `chooseHerdrLaunchServer`). */
 	launchServer: () => HerdrServer;
-	/** Opens the new pane running `claude`; herdr's tab and agent when absent. */
+	/** Opens the new pane running `claude`; a herdr tab when absent. */
 	launchClaude?: (
 		launch: LaunchClaudeRequest,
-		dependencies: Pick<HerdrLaunchDependencies, "request" | "createLaunchId" | "wait" | "launchServer">,
-	) => Promise<HerdrLaunchOutcome>;
+		dependencies: HerdrLaunchDependencies,
+	) => Promise<HerdrResult<HerdrLaunchResult>>;
 }
-
-/** A launch whose prompt failed after `agent.start` names the session it left running. */
-export type HerdrLaunchOutcome =
-	| HerdrResult<HerdrLaunchResult>
-	|
-	  {
-			ok: false;
-			code: "agent_prompt_failed";
-			message: string;
-			sessionId: string | null;
-	  };
 
 export const defaultHerdrLaunchDependencies: HerdrLaunchDependencies =
 {
@@ -93,11 +87,8 @@ export const defaultHerdrLaunchDependencies: HerdrLaunchDependencies =
 	writesEnabled: terminalWritesEnabled,
 	request: herdrRequest,
 	createLaunchId: () => crypto.randomUUID().replaceAll("-", "").slice(0, 12),
-	wait: async (ms) =>
-		new Promise((resolve) =>
-		{
-			setTimeout(resolve, ms);
-		}),
+	createSessionId: () => crypto.randomUUID(),
+	shell: loginShell,
 	homeDir: homedir,
 	launchServer: () => chooseHerdrLaunchServer(getActiveSessionEntries(), knownHerdrServers()),
 };
@@ -112,136 +103,89 @@ function failure(code: string, message: string): HerdrResult<never>
 }
 
 /**
- * Start `claude` in a new herdr tab. Arguments travel as an argv array so no
- * shell ever interprets them; the prompt goes through `agent.prompt` because
- * herdr refuses to encode multi-line argv for the target shell.
+ * The session a launch runs in, and the flags that make claude use it: a plain
+ * `--resume` keeps the resumed id, and the CLI refuses `--session-id` beside it.
+ */
+function launchSession(
+	args: readonly string[],
+	createSessionId: () => string,
+):
+{
+	sessionId: string;
+	args: string[];
+}
+{
+	const resumeIndex = args.indexOf("--resume");
+	const resumed = resumeIndex === -1 || args.includes("--fork-session") ? undefined : args[resumeIndex + 1];
+	if (resumed !== undefined)
+		return {
+			sessionId: resumed,
+			args: [...args],
+		};
+	const sessionId = createSessionId();
+	return {
+		sessionId,
+		args: [...args, "--session-id", sessionId],
+	};
+}
+
+/**
+ * Start `claude` as the command of a new herdr tab, so nothing waits for a
+ * shell to be ready to type into. The login shell runs it, for the user's PATH,
+ * and gets it as separate arguments that it never parses.
  */
 async function launchClaudeInHerdr(
 	{cwd, prompt, args = []}: LaunchClaudeRequest,
-	{
-		request,
-		createLaunchId,
-		wait,
-		launchServer,
-	}: Pick<HerdrLaunchDependencies, "request" | "createLaunchId" | "wait" | "launchServer">,
-): Promise<HerdrLaunchOutcome>
+	{request, createLaunchId, createSessionId, shell, launchServer}: HerdrLaunchDependencies,
+): Promise<HerdrResult<HerdrLaunchResult>>
 {
-	const launchId = createLaunchId();
-	const requestId = (method: string) => `ccp:launch:${launchId}:${method}`;
-
-	const server = launchServer();
-	// The new tab's ids come back raw from its server; qualifying them routes every later request there too.
-	const qualify = (id: string) => qualifyHerdrId(id, server.session);
-	const tabResponse = await request(
+	const session = launchSession(args, createSessionId);
+	const command = buildClaudeArgv(
 		{
-			id: requestId("tab.create"),
-			method: "tab.create",
+			args: session.args,
+			...(prompt === undefined
+				? {}
+				:
+					{
+						prompt,
+					}),
+		},
+	);
+	const shellPath = shell();
+	const server = launchServer();
+	const response = await request(
+		{
+			id: `ccp:launch:${createLaunchId()}:layout.apply`,
+			method: "layout.apply",
+			// Without a tab_id herdr opens a new tab and leaves the existing ones alone.
 			params:
 			{
-				cwd,
 				focus: false,
+				root:
+				{
+					type: "pane",
+					cwd,
+					command: [shellPath, "-lic", RUN_THEN_SHELL, shellPath, ...command],
+				},
 			},
 		},
 		undefined,
 		server.socketPath,
 	);
-	if (!tabResponse.ok) return tabResponse;
-	const tab = HerdrTabCreatedResultSchema.safeParse(tabResponse.value);
-	if (!tab.success) return failure("bad-response", "herdr returned an invalid tab.create result");
-	const tabId = qualify(tab.data.tab.tab_id);
-
-	const startResponse = await request(
-		{
-			id: requestId("agent.start"),
-			method: "agent.start",
-			params:
-			{
-				name: `ccp-${launchId}`,
-				kind: "claude",
-				pane_id: qualify(tab.data.root_pane.pane_id),
-				args,
-				timeout_ms: AGENT_START_TIMEOUT_MS,
-			},
-		},
-		AGENT_START_REQUEST_TIMEOUT_MS,
-	);
-	const started = startResponse.ok ? HerdrAgentStartedResultSchema.safeParse(startResponse.value) : undefined;
-	if (!started?.success)
-	{
-		await request(
-			{
-				id: requestId("tab.close"),
-				method: "tab.close",
-				params:
-				{
-					tab_id: tabId,
-				},
-			},
-		);
-		return startResponse.ok
-			? failure("bad-response", "herdr returned an invalid agent.start result")
-			: startResponse;
-	}
-
-	const paneId = qualify(started.data.agent.pane_id);
-	if (prompt !== undefined)
-	{
-		const promptRequest =
-		{
-			id: requestId("agent.prompt"),
-			method: "agent.prompt",
-			params:
-			{
-				target: paneId,
-				text: prompt,
-			},
-		};
-		let promptResponse = await request(promptRequest);
-		for (
-			let attempt = 1;
-			attempt < PROMPT_ATTEMPTS && !promptResponse.ok && promptResponse.code === "agent_not_ready";
-			attempt++
-		)
-		{
-			await wait(PROMPT_RETRY_DELAY_MS);
-			promptResponse = await request(promptRequest);
-		}
-		// claude is running in its tab, so the tab stays open and the client can still open the session.
-		if (!promptResponse.ok)
-		{
-			return {
-				ok: false,
-				code: "agent_prompt_failed",
-				message: promptResponse.message,
-				sessionId: started.data.agent.agent_session?.value ?? null,
-			};
-		}
-	}
-
+	if (!response.ok) return response;
+	const applied = HerdrLayoutAppliedResultSchema.safeParse(response.value);
+	if (!applied.success) return failure("bad-response", "herdr returned an invalid layout.apply result");
+	// The ids come back raw from their server; qualifying them routes every later request there too.
+	const {tab_id: tabId, root} = applied.data.layout;
 	return {
 		ok: true,
 		value:
 		{
-			tabId,
-			paneId,
-			sessionId: started.data.agent.agent_session?.value ?? null,
+			tabId: qualifyHerdrId(tabId, server.session),
+			paneId: qualifyHerdrId(root.pane_id, server.session),
+			sessionId: session.sessionId,
 		},
 	};
-}
-
-function errorStatus(code: string): number
-{
-	switch (code)
-	{
-		case "agent_not_ready":
-		case "agent_prompt_stalled":
-			return 409;
-		case "invalid_agent_argument":
-		case "empty_agent_prompt":
-			return 400;
-		default:
-			return 502;
-	}
 }
 
 export async function handleHerdrLaunch(
@@ -288,26 +232,13 @@ export async function handleHerdrLaunch(
 	);
 	if (!result.ok)
 	{
-		if ("sessionId" in result)
-		{
-			return Response.json(
-				{
-					error: result.message,
-					code: result.code,
-					sessionId: result.sessionId,
-				},
-				{
-					status: errorStatus(result.code),
-				},
-			);
-		}
 		return Response.json(
 			{
 				error: result.message,
 				code: result.code,
 			},
 			{
-				status: errorStatus(result.code),
+				status: 502,
 			},
 		);
 	}

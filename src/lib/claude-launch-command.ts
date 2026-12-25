@@ -68,11 +68,26 @@ export interface ClaudeLaunchCommand
 	args?: readonly string[];
 }
 
+/**
+ * `--` before the prompt where the CLI would misread it: a leading dash looks
+ * like a flag, and `--worktree` takes the next word as the worktree's name.
+ */
+function promptSeparator(args: readonly string[], prompt: string): string[]
+{
+	return prompt.startsWith("-") || args.at(-1) === "--worktree" ? ["--"] : [];
+}
+
+/** The argv that starts `claude` with the prompt as its positional argument. */
+export function buildClaudeArgv({prompt, args = []}: Omit<ClaudeLaunchCommand, "cwd">): string[]
+{
+	return ["claude", ...args, ...(prompt === undefined ? [] : [...promptSeparator(args, prompt), prompt])];
+}
+
 /** POSIX shell command that starts the same session herdr would, for copy-to-clipboard fallback. */
 export function buildClaudeCopyCommand({cwd, prompt, args = []}: ClaudeLaunchCommand): string
 {
 	const words = ["claude", ...args.map(shellWord)];
-	if (prompt !== undefined) words.push(shellQuote(prompt));
+	if (prompt !== undefined) words.push(...promptSeparator(args, prompt), shellQuote(prompt));
 	const command = words.join(" ");
 	return cwd === undefined ? command : `cd ${shellQuote(cwd)} && ${command}`;
 }

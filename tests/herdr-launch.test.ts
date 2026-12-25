@@ -30,56 +30,40 @@ async function describeResponse(response: Response): Promise<
 	};
 }
 
-const rootPane =
+const layoutApplied =
 {
-	pane_id: "w100:p100",
-	terminal_id: "terminal-test-100",
-	workspace_id: "w100",
-	tab_id: "w100:t100",
-	focused: false,
-	cwd: "/Users/alice/project",
-	agent_status: "unknown",
-	revision: 0,
-};
-
-const tabCreated =
-{
-	type: "tab_created",
-	tab:
+	type: "layout_apply",
+	layout:
 	{
-		tab_id: "w100:t100",
 		workspace_id: "w100",
-		number: 1,
-		label: "project",
-		focused: false,
-		pane_count: 1,
-		agent_status: "unknown",
+		tab_id: "w100:t100",
+		zoomed: false,
+		focused_pane_id: "w100:p100",
+		root:
+		{
+			type: "pane",
+			pane_id: "w100:p100",
+			cwd: "/Users/alice/project",
+		},
 	},
-	root_pane: rootPane,
 };
 
-function agentStarted(argv: string[])
+/** The login shell runs its arguments as one command, then becomes the prompt the user is left at. */
+const SHELL_WRAPPER = ["/bin/test-shell", "-lic", 'trap : INT; "$@"; exec "$0" -l', "/bin/test-shell"];
+
+function layoutApply(command: string[], cwd = "/Users/alice/project")
 {
 	return {
-		type: "agent_started",
-		argv,
-		agent:
+		id: "ccp:launch:test100:layout.apply",
+		method: "layout.apply",
+		params:
 		{
-			terminal_id: "terminal-test-100",
-			agent_status: "idle",
-			workspace_id: "w100",
-			tab_id: "w100:t100",
-			pane_id: "w100:p100",
-			focused: false,
-			revision: 3,
-			agent: "claude",
-			name: "ccp-test100",
-			agent_session:
+			focus: false,
+			root:
 			{
-				agent: "claude",
-				kind: "id",
-				source: "herdr:claude",
-				value: "session-test-200",
+				type: "pane",
+				cwd,
+				command: [...SHELL_WRAPPER, ...command],
 			},
 		},
 	};
@@ -88,7 +72,7 @@ function agentStarted(argv: string[])
 interface RecordedRequest
 {
 	request: object;
-	timeoutMs: number | undefined;
+	socketPath: string | undefined;
 }
 
 function fakeHerdr(responses: Record<string, HerdrResult<unknown>>):
@@ -98,12 +82,12 @@ function fakeHerdr(responses: Record<string, HerdrResult<unknown>>):
 }
 {
 	const requests: RecordedRequest[] = [];
-	const requester: HerdrRequester = async (requestValue, timeoutMs) =>
+	const requester: HerdrRequester = async (requestValue, _timeoutMs, socketPath) =>
 	{
 		requests.push(
 			{
 				request: requestValue,
-				timeoutMs,
+				socketPath,
 			},
 		);
 		const method = (
@@ -143,9 +127,8 @@ function dependencies(overrides: Partial<HerdrLaunchDependencies> = {}): HerdrLa
 				},
 			),
 		createLaunchId: () => "test100",
-		wait: async () =>
-		{
-		},
+		createSessionId: () => "session-test-200",
+		shell: () => "/bin/test-shell",
 		homeDir: () => "/Users/alice",
 		launchServer: () => (
 		{
@@ -314,50 +297,79 @@ describe("herdr launch write handler", () =>
 		);
 	});
 
-	it("creates a tab, starts claude with an argv array, then submits the prompt verbatim", async () =>
+	it.each([
+		{
+			name: "a fork with a multi-line prompt",
+			body:
+			{
+				cwd: "/Users/alice/project",
+				prompt: trickyPrompt,
+				args: ["--resume", "session-test-100", "--fork-session", "--model", "opus"],
+			},
+			sessionId: "session-test-200",
+			sent: layoutApply([
+				"claude",
+				"--resume",
+				"session-test-100",
+				"--fork-session",
+				"--model",
+				"opus",
+				"--session-id",
+				"session-test-200",
+				trickyPrompt,
+			]),
+		},
+		{
+			name: "a plain resume, which keeps its session id",
+			body:
+			{
+				cwd: "/Users/alice/project",
+				args: ["--resume", "session-test-100"],
+			},
+			sessionId: "session-test-100",
+			sent: layoutApply(["claude", "--resume", "session-test-100"]),
+		},
+		{
+			name: "a prompt that starts with a dash",
+			body:
+			{
+				cwd: "/Users/alice/project",
+				prompt: "- first item",
+			},
+			sessionId: "session-test-200",
+			sent: layoutApply(["claude", "--session-id", "session-test-200", "--", "- first item"]),
+		},
+		{
+			name: "a valueless --worktree",
+			body:
+			{
+				cwd: "/Users/alice/project",
+				prompt: "hello",
+				args: ["--model", "opus", "--worktree"],
+			},
+			sessionId: "session-test-200",
+			sent: layoutApply(["claude", "--model", "opus", "--worktree", "--session-id", "session-test-200", "hello"]),
+		},
+		{
+			name: "no directory, in the home directory",
+			body: {},
+			sessionId: "session-test-200",
+			sent: layoutApply(["claude", "--session-id", "session-test-200"], "/Users/alice"),
+		},
+	])("runs claude as the new tab's own command in one request: $name", async ({body, sessionId, sent}) =>
 	{
-		const args = [
-			"--resume",
-			"session-test-100",
-			"--fork-session",
-			"--model",
-			"opus",
-			"--effort",
-			"high",
-			"--permission-mode",
-			"plan",
-		];
 		const herdr = fakeHerdr(
 			{
-				"tab.create":
+				"layout.apply":
 				{
 					ok: true,
-					value: tabCreated,
-				},
-				"agent.start":
-				{
-					ok: true,
-					value: agentStarted(["claude", ...args]),
-				},
-				"agent.prompt":
-				{
-					ok: true,
-					value:
-					{
-						type: "ok",
-					},
+					value: layoutApplied,
 				},
 			},
 		);
 
 		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
-					prompt: trickyPrompt,
-					args,
-				},
-			),
+			request(body),
 			dependencies(
 				{
 					request: herdr.requester,
@@ -379,403 +391,56 @@ describe("herdr launch write handler", () =>
 						ok: true,
 						tabId: "w100:t100",
 						paneId: "w100:p100",
-						sessionId: "session-test-200",
+						sessionId,
 					},
 					status: 200,
 				},
 				requests: [
 					{
-						request:
-						{
-							id: "ccp:launch:test100:tab.create",
-							method: "tab.create",
-							params:
-							{
-								cwd: "/Users/alice/project",
-								focus: false,
-							},
-						},
-						timeoutMs: undefined,
-					},
-					{
-						request:
-						{
-							id: "ccp:launch:test100:agent.start",
-							method: "agent.start",
-							params:
-							{
-								name: "ccp-test100",
-								kind: "claude",
-								pane_id: "w100:p100",
-								args,
-								timeout_ms: 30000,
-							},
-						},
-						timeoutMs: 35000,
-					},
-					{
-						request:
-						{
-							id: "ccp:launch:test100:agent.prompt",
-							method: "agent.prompt",
-							params:
-							{
-								target: "w100:p100",
-								text: trickyPrompt,
-							},
-						},
-						timeoutMs: undefined,
+						request: sent,
+						socketPath: "/tmp/test/default/herdr.sock",
 					},
 				],
 			},
 		);
 	});
 
-	it("starts claude with a valueless --worktree", async () =>
-	{
-		const herdr = fakeHerdr(
+	it.each([
+		{
+			name: "herdr's own failure",
+			result:
 			{
-				"tab.create":
-				{
-					ok: true,
-					value: tabCreated,
-				},
-				"agent.start":
-				{
-					ok: true,
-					value: agentStarted(["claude", "--model", "opus", "--worktree"]),
-				},
+				ok: false as const,
+				code: "layout_apply_failed",
+				message: "Fabricated spawn failure",
 			},
-		);
-
-		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
-					args: ["--model", "opus", "--worktree"],
-				},
-			),
-			dependencies(
-				{
-					request: herdr.requester,
-				},
-			),
-		);
-
-		expect(
+			body:
 			{
-				status: response.status,
-				startArgs: (
-					herdr.requests[1]!.request as
-					{
-						params:
-						{
-							args: string[];
-						};
-					}
-				).params.args,
+				error: "Fabricated spawn failure",
+				code: "layout_apply_failed",
 			},
-		).toStrictEqual(
+		},
+		{
+			name: "an unrecognized layout.apply result",
+			result:
 			{
-				status: 200,
-				startArgs: ["--model", "opus", "--worktree"],
-			},
-		);
-	});
-
-	it("does not send a prompt when none was given", async () =>
-	{
-		const herdr = fakeHerdr(
-			{
-				"tab.create":
-				{
-					ok: true,
-					value: tabCreated,
-				},
-				"agent.start":
-				{
-					ok: true,
-					value: agentStarted(["claude"]),
-				},
-			},
-		);
-
-		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
-				},
-			),
-			dependencies(
-				{
-					request: herdr.requester,
-				},
-			),
-		);
-
-		expect(
-			{
-				status: response.status,
-				methods: herdr.requests.map(
-					({request: sent}) =>
-						(
-							sent as
-							{
-								method: string;
-							}
-						).method,
-				),
-				startArgs: (
-					herdr.requests[1]!.request as
-					{
-						params:
-						{
-							args: string[];
-						};
-					}
-				).params.args,
-			},
-		).toStrictEqual(
-			{
-				status: 200,
-				methods: ["tab.create", "agent.start"],
-				startArgs: [],
-			},
-		);
-	});
-
-	it("opens the tab in the home directory when no cwd is given", async () =>
-	{
-		const herdr = fakeHerdr(
-			{
-				"tab.create":
-				{
-					ok: true,
-					value: tabCreated,
-				},
-				"agent.start":
-				{
-					ok: true,
-					value: agentStarted(["claude"]),
-				},
-			},
-		);
-
-		const response = await handleHerdrLaunch(
-			request({}),
-			dependencies(
-				{
-					request: herdr.requester,
-				},
-			),
-		);
-
-		expect(
-			{
-				status: response.status,
-				tabCreate: herdr.requests[0]?.request,
-			},
-		).toStrictEqual(
-			{
-				status: 200,
-				tabCreate:
-				{
-					id: "ccp:launch:test100:tab.create",
-					method: "tab.create",
-					params:
-					{
-						cwd: "/Users/alice",
-						focus: false,
-					},
-				},
-			},
-		);
-	});
-
-	it("retries the prompt while herdr is still registering the new agent", async () =>
-	{
-		const promptResults: HerdrResult<unknown>[] = [
-			{
-				ok: false,
-				code: "agent_not_ready",
-				message: "agent w100:p100 is not an active named agent",
-			},
-			{
-				ok: false,
-				code: "agent_not_ready",
-				message: "agent w100:p100 is not an active named agent",
-			},
-			{
-				ok: true,
+				ok: true as const,
 				value:
 				{
 					type: "ok",
 				},
 			},
-		];
-		const methods: string[] = [];
-		const waits: number[] = [];
-		const sendRequest: HerdrRequester = async (requestValue) =>
-		{
-			const method = (
-				requestValue as
-				{
-					method: string;
-				}
-			).method;
-			methods.push(method);
-			if (method === "tab.create")
-				return Promise.resolve(
-					{
-						ok: true,
-						value: tabCreated,
-					},
-				);
-			if (method === "agent.start")
-				return Promise.resolve(
-					{
-						ok: true,
-						value: agentStarted(["claude"]),
-					},
-				);
-			return Promise.resolve(
-				promptResults.shift() ??
-				{
-					ok: false,
-					code: "unexpected",
-					message: method,
-				},
-			);
-		};
-
-		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
-					prompt: "hello",
-				},
-			),
-			dependencies(
-				{
-					request: sendRequest,
-					wait: async (ms) =>
-					{
-						waits.push(ms);
-						return Promise.resolve();
-					},
-				},
-			),
-		);
-
-		expect(
+			body:
 			{
-				status: response.status,
-				methods,
-				waits,
+				error: "herdr returned an invalid layout.apply result",
+				code: "bad-response",
 			},
-		).toStrictEqual(
-			{
-				status: 200,
-				methods: ["tab.create", "agent.start", "agent.prompt", "agent.prompt", "agent.prompt"],
-				waits: [250, 250],
-			},
-		);
-	});
-
-	it("gives up on the prompt after herdr stays not-ready and reports the started session", async () =>
-	{
-		const methods: string[] = [];
-		const sendRequest: HerdrRequester = async (requestValue) =>
-		{
-			const method = (
-				requestValue as
-				{
-					method: string;
-				}
-			).method;
-			methods.push(method);
-			if (method === "tab.create")
-				return Promise.resolve(
-					{
-						ok: true,
-						value: tabCreated,
-					},
-				);
-			if (method === "agent.start")
-				return Promise.resolve(
-					{
-						ok: true,
-						value: agentStarted(["claude"]),
-					},
-				);
-			return Promise.resolve(
-				{
-					ok: false,
-					code: "agent_not_ready",
-					message: "Fabricated never ready",
-				},
-			);
-		};
-
-		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
-					prompt: "hello",
-				},
-			),
-			dependencies(
-				{
-					request: sendRequest,
-				},
-			),
-		);
-
-		expect(
-			{
-				response: await describeResponse(response),
-				promptAttempts: methods.filter((method) => method === "agent.prompt").length,
-			},
-		).toStrictEqual(
-			{
-				response:
-				{
-					body:
-					{
-						error: "Fabricated never ready",
-						code: "agent_prompt_failed",
-						sessionId: "session-test-200",
-					},
-					status: 502,
-				},
-				promptAttempts: 20,
-			},
-		);
-	});
-
-	it("closes the new tab and reports the herdr reason when claude fails to start", async () =>
+		},
+	])("returns 502 with the reason and code for $name", async ({result, body}) =>
 	{
 		const herdr = fakeHerdr(
 			{
-				"tab.create":
-				{
-					ok: true,
-					value: tabCreated,
-				},
-				"agent.start":
-				{
-					ok: false,
-					code: "agent_not_ready",
-					message: "Fabricated startup stall",
-				},
-				"tab.close":
-				{
-					ok: true,
-					value:
-					{
-						type: "ok",
-					},
-				},
+				"layout.apply": result,
 			},
 		);
 
@@ -784,167 +449,6 @@ describe("herdr launch write handler", () =>
 				{
 					cwd: "/Users/alice/project",
 					prompt: "hello",
-				},
-			),
-			dependencies(
-				{
-					request: herdr.requester,
-				},
-			),
-		);
-
-		expect(
-			{
-				response: await describeResponse(response),
-				closeRequest: herdr.requests[2]?.request,
-				requestCount: herdr.requests.length,
-			},
-		).toStrictEqual(
-			{
-				response:
-				{
-					body:
-					{
-						error: "Fabricated startup stall",
-						code: "agent_not_ready",
-					},
-					status: 409,
-				},
-				closeRequest:
-				{
-					id: "ccp:launch:test100:tab.close",
-					method: "tab.close",
-					params:
-					{
-						tab_id: "w100:t100",
-					},
-				},
-				requestCount: 3,
-			},
-		);
-	});
-
-	it("reports herdr's failure code with the error", async () =>
-	{
-		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
-					prompt: "hello",
-				},
-			),
-			dependencies(
-				{
-					launchClaude: async () =>
-						Promise.resolve(
-							{
-								ok: false,
-								code: "timeout",
-								message: "x",
-							},
-						),
-				},
-			),
-		);
-
-		expect(await describeResponse(response)).toStrictEqual(
-			{
-				body:
-				{
-					error: "x",
-					code: "timeout",
-				},
-				status: 502,
-			},
-		);
-	});
-
-	it("keeps the started claude's tab open and names its session when the prompt can't be delivered", async () =>
-	{
-		const herdr = fakeHerdr(
-			{
-				"tab.create":
-				{
-					ok: true,
-					value: tabCreated,
-				},
-				"agent.start":
-				{
-					ok: true,
-					value: agentStarted(["claude"]),
-				},
-				"agent.prompt":
-				{
-					ok: false,
-					code: "pane-not-found",
-					message: "Fabricated pane gone",
-				},
-			},
-		);
-
-		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
-					prompt: "hello",
-				},
-			),
-			dependencies(
-				{
-					request: herdr.requester,
-				},
-			),
-		);
-
-		expect(
-			{
-				response: await describeResponse(response),
-				methods: herdr.requests.map(
-					({request: sent}) =>
-						(
-							sent as
-							{
-								method: string;
-							}
-						).method,
-				),
-			},
-		).toStrictEqual(
-			{
-				response:
-				{
-					body:
-					{
-						error: "Fabricated pane gone",
-						code: "agent_prompt_failed",
-						sessionId: "session-test-200",
-					},
-					status: 502,
-				},
-				methods: ["tab.create", "agent.start", "agent.prompt"],
-			},
-		);
-	});
-
-	it("returns 502 when herdr returns an unrecognized tab.create result", async () =>
-	{
-		const herdr = fakeHerdr(
-			{
-				"tab.create":
-				{
-					ok: true,
-					value:
-					{
-						type: "ok",
-					},
-				},
-			},
-		);
-
-		const response = await handleHerdrLaunch(
-			request(
-				{
-					cwd: "/Users/alice/project",
 				},
 			),
 			dependencies(
@@ -963,11 +467,7 @@ describe("herdr launch write handler", () =>
 			{
 				response:
 				{
-					body:
-					{
-						error: "herdr returned an invalid tab.create result",
-						code: "bad-response",
-					},
+					body,
 					status: 502,
 				},
 				requestCount: 1,
@@ -977,67 +477,25 @@ describe("herdr launch write handler", () =>
 
 	it("launches into the chosen named herdr server and answers with that server's qualified ids", async () =>
 	{
-		const requests:
-		{
-			method: string;
-			params: unknown;
-			socketPath: string | undefined;
-		}[] = [];
-		const responses: Record<string, HerdrResult<unknown>> =
-		{
-			"tab.create":
+		const herdr = fakeHerdr(
 			{
-				ok: true,
-				value: tabCreated,
-			},
-			"agent.start":
-			{
-				ok: true,
-				value: agentStarted(["claude"]),
-			},
-			"agent.prompt":
-			{
-				ok: true,
-				value:
+				"layout.apply":
 				{
-					type: "ok",
+					ok: true,
+					value: layoutApplied,
 				},
 			},
-		};
-		const requester: HerdrRequester = async (requestValue, _timeoutMs, socketPath) =>
-		{
-			const {method, params} = requestValue as
-			{
-				method: string;
-				params: unknown;
-			};
-			requests.push(
-				{
-					method,
-					params,
-					socketPath,
-				},
-			);
-			return Promise.resolve(
-				responses[method] ??
-				{
-					ok: false,
-					code: "unexpected",
-					message: method,
-				},
-			);
-		};
+		);
 
 		const response = await handleHerdrLaunch(
 			request(
 				{
 					cwd: "/Users/alice/project",
-					prompt: "hello",
 				},
 			),
 			dependencies(
 				{
-					request: requester,
+					request: herdr.requester,
 					launchServer: () => (
 					{
 						session: "later",
@@ -1050,7 +508,7 @@ describe("herdr launch write handler", () =>
 		expect(
 			{
 				response: await describeResponse(response),
-				requests,
+				socketPaths: herdr.requests.map(({socketPath}) => socketPath),
 			},
 		).toStrictEqual(
 			{
@@ -1065,38 +523,7 @@ describe("herdr launch write handler", () =>
 					},
 					status: 200,
 				},
-				requests: [
-					{
-						method: "tab.create",
-						params:
-						{
-							cwd: "/Users/alice/project",
-							focus: false,
-						},
-						socketPath: "/tmp/test/later/herdr.sock",
-					},
-					{
-						method: "agent.start",
-						params:
-						{
-							name: "ccp-test100",
-							kind: "claude",
-							pane_id: "w100:p100@later",
-							args: [],
-							timeout_ms: 30000,
-						},
-						socketPath: undefined,
-					},
-					{
-						method: "agent.prompt",
-						params:
-						{
-							target: "w100:p100@later",
-							text: "hello",
-						},
-						socketPath: undefined,
-					},
-				],
+				socketPaths: ["/tmp/test/later/herdr.sock"],
 			},
 		);
 	});
