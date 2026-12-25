@@ -1388,6 +1388,42 @@ describe("openSideChatWithContext", () =>
 			},
 		);
 
+		// The same text again keeps one row and asks for focus again; different text adds a row.
+		const waiting = () => (
+		{
+			texts: getSideChat(SESSION_ID).excerpts.map(({text}) => text),
+			focused: document.activeElement === input,
+		});
+		elsewhere.focus();
+		act(() =>
+		{
+			openSideChatWithContext(SESSION_ID, "Hermit crabs\nlive in shells");
+		});
+		expect(waiting()).toStrictEqual(
+			{
+				texts: ["Hermit crabs\nlive in shells"],
+				focused: true,
+			},
+		);
+		act(() =>
+		{
+			openSideChatWithContext(SESSION_ID, "Lobsters");
+		});
+		expect(waiting()).toStrictEqual(
+			{
+				texts: ["Hermit crabs\nlive in shells", "Lobsters"],
+				focused: true,
+			},
+		);
+		fireEvent.click(
+			within(aside()).getByRole(
+				"button",
+				{
+					name: "Remove Excerpt, Lobsters",
+				},
+			),
+		);
+
 		fireEvent.change(
 			input,
 			{

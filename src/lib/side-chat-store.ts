@@ -143,7 +143,8 @@ export function openSideChat(sessionId: string): void
 
 /**
  * Upstream's `openWithContext`: opens the side chat with a transcript excerpt
- * waiting above its input. Nothing is sent until the next question.
+ * waiting above its input. Nothing is sent until the next question. Text that
+ * is already waiting is kept once, as the newest excerpt.
  */
 export function openSideChatWithContext(sessionId: string, text: string): void
 {
@@ -158,7 +159,7 @@ export function openSideChatWithContext(sessionId: string, text: string): void
 		open: true,
 		covered: false,
 		focusAsked: true,
-		excerpts: [...session.excerpts, excerpt],
+		excerpts: [...session.excerpts.filter((waiting) => waiting.text !== text), excerpt],
 	}));
 }
 
