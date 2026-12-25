@@ -1,4 +1,6 @@
-/** The computer slept: the last moment it was known awake, when it was next seen awake, and who was working. */
+import {spawnSync} from "node:child_process";
+
+/** The computer slept: the last moment it was known awake, when it woke, and who was working. */
 export interface SleepEvent
 {
 	suspendedAt: number;
@@ -11,9 +13,11 @@ interface SleepDetectorOptions
 	/** Wall clock in epoch ms, which keeps counting while the computer sleeps. */
 	now: () => number;
 	tickMs: number;
-	/** Ticks further apart than this mean the computer slept in between. */
+	/** Ticks further apart than this mean the computer may have slept in between. */
 	gapMs: number;
 	workingSessionIds: () => string[];
+	/** When the computer last woke, in epoch ms, or null where that is unknown. */
+	readWakeTime: () => number | null;
 	onWake: (event: SleepEvent) => void;
 }
 
@@ -26,13 +30,15 @@ export interface SleepDetector
 
 /**
  * Notices that the computer slept by comparing the clock with the previous tick of an interval, which cannot fire
- * during sleep. A sleep that interrupted no working session is not reported.
+ * during sleep. A frozen process misses ticks too, so a long gap counts only when the computer's own wake time falls
+ * inside it. A sleep that interrupted no working session is not reported.
  */
 export function createSleepDetector({
 	now,
 	tickMs,
 	gapMs,
 	workingSessionIds,
+	readWakeTime,
 	onWake,
 }: SleepDetectorOptions): SleepDetector
 {
@@ -45,16 +51,16 @@ export function createSleepDetector({
 		const sessionIds = workingAtLastTick;
 		lastTick = now();
 		workingAtLastTick = workingSessionIds();
-		if (lastTick - suspendedAt > gapMs && sessionIds.length > 0)
-		{
-			onWake(
-				{
-					suspendedAt,
-					wakeAt: lastTick,
-					sessionIds,
-				},
-			);
-		}
+		if (lastTick - suspendedAt <= gapMs || sessionIds.length === 0) return;
+		const wakeAt = readWakeTime();
+		if (wakeAt === null || wakeAt <= suspendedAt || wakeAt > lastTick) return;
+		onWake(
+			{
+				suspendedAt,
+				wakeAt,
+				sessionIds,
+			},
+		);
 	}
 
 	const timer = setInterval(check, tickMs);
@@ -65,4 +71,25 @@ export function createSleepDetector({
 			clearInterval(timer);
 		},
 	};
+}
+
+/** The epoch ms in `sysctl -n kern.waketime` output such as `{ sec = 946684893, usec = 313911 } Sat Jan  1 …`. */
+export function parseWakeTime(output: string): number | null
+{
+	const match = /\bsec = (\d+), usec = (\d+)/.exec(output);
+	return match === null ? null : Number(match[1]) * 1000 + Math.floor(Number(match[2]) / 1000);
+}
+
+/** When this Mac last woke; null on any other system. */
+export function readMacWakeTime(): number | null
+{
+	if (process.platform !== "darwin") return null;
+	const {stdout} = spawnSync(
+		"/usr/sbin/sysctl",
+		["-n", "kern.waketime"],
+		{
+			encoding: "utf8",
+		},
+	);
+	return parseWakeTime(stdout);
 }

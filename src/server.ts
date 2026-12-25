@@ -38,6 +38,7 @@ import {startNotificationsSweep, stopNotificationsSweep} from "./lib/notificatio
 import {startLiveSubagentSweep, stopLiveSubagentSweep} from "./lib/live-subagent-store";
 import {DOMAIN_EVENTS, type SessionTranscriptTailsPayload, type SubagentStoppedPayload} from "./lib/hook-events";
 import {indexedTranscriptTails} from "./lib/jsonl-append-reader";
+import {broadcastSessionUpdated} from "./lib/session-archive";
 import {broadcastTyped} from "./lib/sse-broadcast";
 import {getCacheDir} from "./lib/db/connection";
 import {enableArtifactThumbnailWarming} from "./lib/artifact-thumbnail-warm";
@@ -277,7 +278,14 @@ void (async () =>
 			} satisfies SessionTranscriptTailsPayload,
 		);
 	}
-	startSweep();
+	startSweep(
+		{
+			onSleepInterrupted: (sessionId) =>
+			{
+				broadcastSessionUpdated(getDb().index, sessionId, broadcastTyped);
+			},
+		},
+	);
 	startNotificationsSweep();
 	// Screenshot newly published HTML artifacts for their gallery covers while their sources still exist.
 	enableArtifactThumbnailWarming(getDb().index, getCacheDir());

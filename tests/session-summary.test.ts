@@ -4,14 +4,17 @@ import {tmpdir} from "node:os";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {indexJsonlFile, indexSessionsIndex} from "../src/lib/db/indexer";
+import * as activeSessionStore from "../src/lib/active-session-store";
 import
 {
 	getActiveSessionEntries,
+	getActiveSessionEntry,
 	markSessionActive,
 	markSessionEnded,
 	setSessionState,
 	type ActiveSessionEntry,
 } from "../src/lib/active-session-store";
+import {dispatchHookEvent} from "../src/lib/hook-dispatcher";
 import {buildSessionSummaryPayloadFromDb, toActiveSessionPayload} from "../src/lib/session-summary";
 import {markSessionReviewed, markSessionUnreviewed} from "../src/lib/db/viewed-state";
 import {initPendingApprovalsCache} from "../src/lib/db/pending-approvals-cache";
@@ -167,6 +170,69 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 				liveAgentCount: 0,
 				unseen: false,
 				blockedSince: null,
+			},
+		);
+	});
+
+	it("carries the sleep that interrupted the session until its next prompt, which tells open pages it is gone", async () =>
+	{
+		await indexSession();
+		markSessionActive(
+			"session-test-100",
+			{
+				cwd: PROJECT_PATH,
+			},
+		);
+		setSessionState("session-test-100", "working");
+		const entry = getActiveSessionEntry("session-test-100");
+		if (entry === null) throw new Error("Expected the session to be active");
+		entry.sleepInterruption =
+		{
+			suspendedAt: 946_598_400_000,
+			wakeAt: 946_598_500_000,
+		};
+		const interrupted = buildSessionSummaryPayloadFromDb(db.index, "session-test-100");
+		const broadcasts: unknown[] = [];
+		await dispatchHookEvent(
+			{
+				event:
+				{
+					hook_event_name: "UserPromptSubmit",
+					session_id: "session-test-100",
+					transcript_path: join(testDir, PROJECT_ID, "session-test-100.jsonl"),
+					cwd: PROJECT_PATH,
+					prompt: "Continue the test task",
+				},
+				db: db.index,
+				store: activeSessionStore,
+				broadcast: (type, data) =>
+				{
+					if (type === "session:updated") broadcasts.push(data);
+				},
+				reportHerdrState: () =>
+				{
+				},
+			},
+		);
+		const {sleepInterruption, ...cleared} = interrupted ?? {};
+
+		expect(
+			{
+				sleepInterruption,
+				broadcasts,
+			},
+		).toStrictEqual(
+			{
+				sleepInterruption:
+				{
+					suspendedAt: 946_598_400_000,
+					wakeAt: 946_598_500_000,
+				},
+				broadcasts: [
+					{
+						session: cleared,
+					},
+				],
 			},
 		);
 	});

@@ -23,6 +23,7 @@ import {ApiRequestLogSchema} from "../api-request-log";
 import {ApiRequestMessagesSchema} from "../api-request-messages";
 import {ClaudeChapterEntrySchema} from "../session-chapters";
 import {AutoArchiveHoldSchema} from "../auto-archive-hold";
+import {SleepInterruptionSchema} from "../sleep-interruption";
 import {GoalStatusRowSchema} from "../session-goal";
 import type {SessionStatusFilter} from "../session-groups";
 
@@ -69,6 +70,8 @@ const SessionListItemSchema = z.object(
 		terminalHost: z.string().optional(),
 		/** What keeps the session although it is due for auto-archiving; absent when it isn't due or nothing does. */
 		autoArchiveHold: AutoArchiveHoldSchema.optional(),
+		/** The computer's sleep that caught the session mid-turn, until its next prompt; absent when none did. */
+		sleepInterruption: SleepInterruptionSchema.optional(),
 		state: SessionSummaryStateSchema,
 		/** Blocked on a tool permission prompt; the session page docks the permission card from it. */
 		awaitingPermission: z.literal(true).optional(),

@@ -79,9 +79,15 @@ export function sessionUpdatedDedupeKey(summary: {
 	{
 		receivedAt: number;
 	}>;
+	sleepInterruption?:
+	{
+		suspendedAt: number;
+	};
 }): string
 {
 	// An ask opening or resolving changes the session's approval queue without touching its state.
 	const asks = summary.pendingPermissionAsks?.map((ask) => ask.receivedAt).join(",");
-	return `session:updated:${summary.id}:${summary.mtime}:${summary.unseen}:${summary.state}${asks === undefined ? "" : `:${asks}`}`;
+	// A sleep recorded or cleared changes the session's notice without touching its state either.
+	const sleep = summary.sleepInterruption?.suspendedAt;
+	return `session:updated:${summary.id}:${summary.mtime}:${summary.unseen}:${summary.state}${asks === undefined ? "" : `:${asks}`}${sleep === undefined ? "" : `:slept-${sleep}`}`;
 }

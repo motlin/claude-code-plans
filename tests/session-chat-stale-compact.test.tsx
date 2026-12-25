@@ -4,6 +4,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
+import type {SessionNotice} from "../src/components/session-notice-line";
 import type {StaleCompactBandProps} from "../src/components/stale-compact-band";
 import {ToastProvider} from "../src/components/toast";
 import type {SessionTaskStop} from "../src/hooks/use-background-task-stop";
@@ -107,6 +108,7 @@ function renderChat(
 	verbose = false,
 	autoArchiveHold?: AutoArchiveHold,
 	taskStop: SessionTaskStop | null = null,
+	sessionNotice?: SessionNotice,
 )
 {
 	const {lines, toolResultMap} = processTranscript(records);
@@ -133,6 +135,7 @@ function renderChat(
 								autoArchiveHold,
 							})}
 					taskStop={taskStop}
+					sessionNotice={sessionNotice}
 				/>
 			</ToastProvider>
 		</QueryClientProvider>,
@@ -453,5 +456,82 @@ describe("SessionChat auto-archive hold line", () =>
 				inRecord: false,
 			},
 		]);
+	});
+});
+
+describe("SessionChat session notice line", () =>
+{
+	const message = "Your computer went to sleep while Claude was working. Claude couldn’t pick up where it left off.";
+	const detail =
+		"Claude was working on this when your computer went to sleep at 4:01 AM and hasn’t made progress since it woke up.";
+
+	it.each([
+		["under the last reply, over the compact line", TWO_TURNS, true],
+		[
+			"below the transcript when the user's message is the last entry",
+			[...TWO_TURNS, user("u-3", "Third fabricated prompt", "2026-11-09T08:02:00.000Z")],
+			false,
+		],
+	])("draws %s, with its detail on demand", async (_, records, inRecord) =>
+	{
+		const calls: string[] = [];
+		const container = renderChat(
+			records,
+			BAND,
+			false,
+			undefined,
+			null,
+			{
+				message,
+				detail,
+				actions: [
+					{
+						label: "Dismiss",
+						onAction: () => calls.push("dismiss"),
+					},
+				],
+				focusComposer: () => calls.push("focus composer"),
+			},
+		);
+		const sentence = container.querySelector("[role=status][aria-live=polite][aria-atomic=true]")!;
+		const line = sentence.parentElement!;
+		const dismiss = line.querySelector<HTMLButtonElement>("[data-cds=TextLink]")!;
+		const summary =
+		{
+			className: line.className,
+			sentence: sentence.textContent,
+			inRecord: line.closest("[data-record-index]") !== null,
+			compactLines: bands(container).filter((band) => band !== line).length,
+			describedBySentence: dismiss.getAttribute("aria-describedby") === sentence.id,
+		};
+		await act(async () =>
+		{
+			fireEvent.click(sentence.querySelector("button")!);
+			await Promise.resolve();
+		});
+		const popup = document.querySelector("[role=dialog]")?.textContent;
+		dismiss.focus();
+		fireEvent.click(dismiss);
+
+		expect(
+			{
+				summary,
+				popup,
+				calls,
+			},
+		).toStrictEqual(
+			{
+				summary:
+				{
+					className: "epitaxy-hint-fade-in flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-footnote",
+					sentence: message,
+					inRecord,
+					compactLines: 0,
+					describedBySentence: true,
+				},
+				popup: detail,
+				calls: ["focus composer", "dismiss"],
+			},
+		);
 	});
 });

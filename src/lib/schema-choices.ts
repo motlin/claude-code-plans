@@ -112,6 +112,7 @@ import type {SectionGroupBySchema, SidebarSectionKindSchema} from "./sidebar-sec
 import type {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-details";
 import type {GhPrReviewDecisionSchema, GhPrStateSchema, GhPrStatusCacheStateSchema} from "./pr-status";
 import type {AutoArchiveHold} from "./auto-archive-hold";
+import type {SleepResumeState} from "./sleep-resume";
 import type {SessionMenuItemIdSchema} from "./session-menu-items";
 import type {CustomizeDetailTab, CustomizeSection, CustomizeView, SettingsTab} from "./settings-hash";
 import type {MessageProcessedLine, ProcessedLine} from "./transcript";
@@ -1791,6 +1792,15 @@ const autoArchiveLosableWorkDetails =
 	true
 >;
 
+/** Whether Claude picked up after the computer slept (src/lib/sleep-resume.ts, which words each one). */
+const sleepResumeStates =
+{
+	expected: true,
+	needed: true,
+	resumed: true,
+	none: true,
+} satisfies Record<SleepResumeState, true>;
+
 /** Sidebar row drag release outcomes (src/lib/pinned-sessions.ts). */
 const pinDropOutcomeLabels =
 {
@@ -2156,6 +2166,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	PinDropOutcomeSchema: pinDropOutcomeLabels,
 	AutoArchiveHoldSchema: autoArchiveHoldReasons,
 	"AutoArchiveHoldSchema.<losable_work>": autoArchiveLosableWorkDetails,
+	SleepResumeStateSchema: sleepResumeStates,
 	ContextAttachmentKindSchema: contextAttachmentKindLabels,
 	PendingApprovalToolNameSchema: pendingApprovalToolNameLabels,
 	ArtifactActionSchema: artifactActionLabels,

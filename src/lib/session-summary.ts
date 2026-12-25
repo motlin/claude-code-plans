@@ -236,6 +236,12 @@ export function toSessionSummaryPayload(
 				{
 					autoArchiveHold: hold,
 				}),
+		...(activeSession?.sleepInterruption === undefined
+			? {}
+			:
+				{
+					sleepInterruption: activeSession.sleepInterruption,
+				}),
 		state: pendingInput || awaitingPermission ? "waiting" : main.state,
 		...(awaitingPermission
 			?

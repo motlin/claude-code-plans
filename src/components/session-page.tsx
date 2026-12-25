@@ -171,6 +171,7 @@ import
 	lastReplyId,
 	type StaleCompactAdvisory,
 } from "../lib/stale-compact";
+import {useSleepNotice} from "../hooks/use-sleep-notice";
 import {useStaleCompactIdle} from "../hooks/use-stale-compact-idle";
 import type {StaleCompactBandProps} from "./stale-compact-band";
 import {WorkingMarker} from "./working-marker";
@@ -2035,6 +2036,22 @@ function SessionView({
 	const coldResumeLastRecordMs = useMemo(() => newestRecordMs(transcript.records), [transcript.records]);
 	const coldResumeRunning =
 		paneBusy || dialogOpen || sessionSummaryState === "working" || sessionSummaryState === "waiting";
+	const sleepNotice = useSleepNotice(
+		{
+			sessionId,
+			interruption: sessionSummary?.sleepInterruption,
+			running: coldResumeRunning,
+			records: transcript.records,
+			focusComposer: focusSessionComposer,
+		},
+	);
+	const closingNotice =
+		sleepNotice === undefined
+			? undefined
+			:
+				{
+					urgent: true,
+				};
 	const coldResumeHeld = queuedPrompts.length > 0 || liveHerdrPrompt.state.phase === "held";
 	const canTypeCompact = promptBehavior.hasLivePane && herdr.writesEnabled;
 	const sendCompactPrompt = liveHerdrPrompt.send;
@@ -2072,7 +2089,7 @@ function SessionView({
 		!coldResumeHolds &&
 		closingLine(
 			{
-				sessionNotice: undefined,
+				sessionNotice: closingNotice,
 				autoArchiveHold: data.autoArchiveHold,
 				// The slot decides whether the advisory below is computed, so there is none yet.
 				staleCompact: null,
@@ -2127,7 +2144,7 @@ function SessionView({
 	);
 	const {line: closing} = closingLine(
 		{
-			sessionNotice: undefined,
+			sessionNotice: closingNotice,
 			autoArchiveHold: data.autoArchiveHold,
 			staleCompact: staleCompactShown,
 			lastEntryIsAssistant: lastEntryIsAssistantReply(processed.lines),
@@ -3250,7 +3267,8 @@ function SessionView({
 																	)}
 																	{!chromeHidden &&
 																		sessionDirectory &&
-																		!data.archived && (
+																		!data.archived &&
+																		sleepNotice === undefined && (
 																			<ColdResumeNotice
 																				sessionId={sessionId}
 																				lastRecordMs={coldResumeLastRecordMs}
@@ -3695,6 +3713,12 @@ function SessionView({
 																												closing ===
 																												"autoArchiveHold"
 																													? data.autoArchiveHold
+																													: undefined
+																											}
+																											sessionNotice={
+																												closing ===
+																												"sessionNotice"
+																													? sleepNotice
 																													: undefined
 																											}
 																											taskStop={

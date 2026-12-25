@@ -832,6 +832,24 @@ describe("sessionSummariesEqual", () =>
 		expect(sessionSummariesEqual(a, b)).toBe(false);
 	});
 
+	it("returns false when a sleep interruption is recorded or cleared", () =>
+	{
+		const a = toSessionSummaryPayload(makeSession());
+		const b =
+		{
+			...a,
+			sleepInterruption:
+			{
+				suspendedAt: 946_598_400_000,
+				wakeAt: 946_598_500_000,
+			},
+		};
+		expect([sessionSummariesEqual(a, b), sessionSummariesEqual(b, structuredClone(b))]).toStrictEqual([
+			false,
+			true,
+		]);
+	});
+
 	it("returns false when archived changes", () =>
 	{
 		const a = toSessionSummaryPayload(makeSession());

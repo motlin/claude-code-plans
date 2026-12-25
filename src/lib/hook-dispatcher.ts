@@ -799,6 +799,9 @@ export async function dispatchHookEvent({
 {
 	const entryBeforeDispatch = store.getActiveSessionEntry(event.session_id);
 	const permissionAsksChanged = trackPermissionAsks(event, entryBeforeDispatch, store);
+	const sleepNoticeEnds =
+		event.hook_event_name === "UserPromptSubmit" && entryBeforeDispatch?.sleepInterruption !== undefined;
+	if (event.hook_event_name === "UserPromptSubmit") store.clearSleepInterruption(event.session_id);
 	// Subagent hooks carry the root session_id plus agent_id. They describe the
 	// subagent, so they must not flip an idle root back to working (or to
 	// waiting on a subagent AskUserQuestion), nor clear the root's pending
@@ -837,7 +840,12 @@ export async function dispatchHookEvent({
 		// The summary no longer waits on what was cleared. Send it before
 		// notification:cleared so a client never holds "no notification, still
 		// awaiting" while the working hook's own summary is still in flight.
-		if (clearedNotificationIds.length > 0 || questionCleared || (stateChanged && nextState === "working"))
+		if (
+			clearedNotificationIds.length > 0 ||
+			questionCleared ||
+			sleepNoticeEnds ||
+			(stateChanged && nextState === "working")
+		)
 		{
 			broadcastHookSessionSummary(event.session_id, db, store, broadcast);
 		}
@@ -1253,7 +1261,6 @@ export async function dispatchHookEvent({
 							claudeEnv: event.claude_env,
 						},
 			);
-			store.clearSleepInterruption(event.session_id);
 			broadcastHookContext(
 				event,
 				broadcast,

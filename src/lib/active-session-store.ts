@@ -5,7 +5,8 @@ import type {LiveSessionRoutines} from "./routines";
 import {touchStoredLiveSubagent} from "./live-subagent-store";
 import type {PermissionAskEntry} from "./permission-ask";
 import {headPermissionAsk} from "./permission-queue";
-import {createSleepDetector, type SleepDetector, type SleepEvent} from "./sleep-detector";
+import {createSleepDetector, readMacWakeTime, type SleepDetector, type SleepEvent} from "./sleep-detector";
+import type {SleepInterruption} from "./sleep-interruption";
 
 /**
  * One open PermissionRequest hook: the tool asking and its input, the subagent that asked (null for the main thread),
@@ -79,8 +80,6 @@ export interface ActiveSessionEntry
 	/** The sleep that caught the session mid-turn, until its next prompt. Absent when none did. */
 	sleepInterruption?: SleepInterruption;
 }
-
-export type SleepInterruption = Omit<SleepEvent, "sessionIds">;
 
 /**
  * Derive the tmux pane id and server socket from a `claude_env` snapshot.
@@ -268,17 +267,21 @@ export function setPendingPermissionRequests(sessionId: string, requests: Pendin
 	else entry.pendingPermissionRequests = requests;
 }
 
-function recordSleep({suspendedAt, wakeAt, sessionIds}: SleepEvent): void
+function recordSleep(
+	{suspendedAt, wakeAt, sessionIds}: SleepEvent,
+	onSleepInterrupted: (sessionId: string) => void,
+): void
 {
 	for (const sessionId of sessionIds)
 	{
 		const entry = findSession(sessionId);
-		if (entry)
-			entry.sleepInterruption =
-			{
-				suspendedAt,
-				wakeAt,
-			};
+		if (!entry) continue;
+		entry.sleepInterruption =
+		{
+			suspendedAt,
+			wakeAt,
+		};
+		onSleepInterrupted(sessionId);
 	}
 }
 
@@ -369,7 +372,14 @@ function sweep(): void
 	sweepSessions(store);
 }
 
-export function startSweep(): void
+export function startSweep({
+	onSleepInterrupted,
+	readWakeTime = readMacWakeTime,
+}: {
+	/** Told of each session whose turn a sleep has just interrupted. */
+	onSleepInterrupted: (sessionId: string) => void;
+	readWakeTime?: () => number | null;
+}): void
 {
 	stopSweep();
 	sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS);
@@ -379,7 +389,11 @@ export function startSweep(): void
 			tickMs: SLEEP_TICK_MS,
 			gapMs: SLEEP_GAP_MS,
 			workingSessionIds,
-			onWake: recordSleep,
+			readWakeTime,
+			onWake: (event) =>
+			{
+				recordSleep(event, onSleepInterrupted);
+			},
 		},
 	);
 }

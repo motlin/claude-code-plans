@@ -274,7 +274,13 @@ describe("active-session-store", () =>
 		}
 		const interruptions = () =>
 			getActiveSessionEntries().map((entry) => [entry.sessionId, entry.sleepInterruption]);
-		startSweep();
+		const interrupted: string[] = [];
+		startSweep(
+			{
+				onSleepInterrupted: (sessionId) => interrupted.push(sessionId),
+				readWakeTime: () => Date.now() - 1000,
+			},
+		);
 		// Stop one tick short of the first sweep, so the sweep and the tick that sees the wake fall due together.
 		vi.advanceTimersByTime(SWEEP_INTERVAL_MS - 5000);
 		const suspendedAt = Date.now();
@@ -287,17 +293,19 @@ describe("active-session-store", () =>
 
 		expect(
 			{
+				interrupted,
 				afterWake,
 				cleared: Object.hasOwn(getActiveSessionEntry("session-test-100") ?? {}, "sleepInterruption"),
 			},
 		).toStrictEqual(
 			{
+				interrupted: ["session-test-100"],
 				afterWake: [
 					[
 						"session-test-100",
 						{
 							suspendedAt,
-							wakeAt,
+							wakeAt: wakeAt - 1000,
 						},
 					],
 				],

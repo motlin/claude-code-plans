@@ -144,6 +144,7 @@ import {useMarkClaim, useSayWords} from "./turn-mark-context";
 import {AutoArchiveHoldLine} from "./auto-archive-hold-line";
 import type {AutoArchiveHold} from "../lib/auto-archive-hold";
 import type {SessionTaskStop} from "../hooks/use-background-task-stop";
+import {SessionNoticeLine, type SessionNotice} from "./session-notice-line";
 import {StaleCompactBand, type StaleCompactBandProps} from "./stale-compact-band";
 import {lastAssistantReplyEntry} from "../lib/stale-compact";
 import {collectTurnChanges, lastTurnChangesAnchor, type TurnChanges} from "../lib/turn-changes";
@@ -331,6 +332,8 @@ export interface SessionChatProps
 	staleCompact?: StaleCompactBandProps | undefined;
 	/** What keeps this due session from auto-archiving, shown under the last assistant reply or, when something follows it, below the transcript. */
 	autoArchiveHold?: AutoArchiveHold | undefined;
+	/** An urgent notice about the session, drawn where `autoArchiveHold` would be and instead of any other closing line. */
+	sessionNotice?: SessionNotice | undefined;
 	/** Stops the session's background tasks from the auto-archive line; null when no live pane can. */
 	taskStop?: SessionTaskStop | null;
 	initialScrollKey?: string;
@@ -1065,6 +1068,7 @@ export const SessionChat = React.memo(function SessionChat({
 	errorRecovery,
 	staleCompact,
 	autoArchiveHold,
+	sessionNotice,
 	taskStop = null,
 	sideChatAvailable = false,
 	rewindCuts = NO_REWIND_CUTS,
@@ -1132,20 +1136,20 @@ export const SessionChat = React.memo(function SessionChat({
 		[fullErrorLine, errorRecovery, blockedLine, reloginAt],
 	);
 	const closingEntry = useMemo(() => lastAssistantReplyEntry(lines), [lines]);
+	// The closing lines that move below the transcript when its last entry isn't an assistant reply.
+	const movableClosingLine = useMemo(() =>
+	{
+		if (sessionNotice !== undefined) return <SessionNoticeLine {...sessionNotice} />;
+		if (autoArchiveHold === undefined) return null;
+		return <AutoArchiveHoldLine sessionId={sessionId} hold={autoArchiveHold} taskStop={taskStop} />;
+	}, [sessionNotice, autoArchiveHold, sessionId, taskStop]);
 	const closingTail = useMemo(
 		() => (
 		{
 			line: closingEntry,
-			content:
-				autoArchiveHold === undefined ? (
-					staleCompact === undefined ? null : (
-						<StaleCompactBand {...staleCompact} />
-					)
-				) : (
-					<AutoArchiveHoldLine sessionId={sessionId} hold={autoArchiveHold} taskStop={taskStop} />
-				),
+			content: movableClosingLine ?? (staleCompact === undefined ? null : <StaleCompactBand {...staleCompact} />),
 		}),
-		[closingEntry, autoArchiveHold, sessionId, taskStop, staleCompact],
+		[closingEntry, movableClosingLine, staleCompact],
 	);
 	const listedLines = useMemo(() => withQueuedPromptsAtTail(lines, sessionLive), [lines, sessionLive]);
 	const waitingIds = useMemo(() => queuedEntryIds(listedLines), [listedLines]);
@@ -1552,13 +1556,7 @@ export const SessionChat = React.memo(function SessionChat({
 																onLastRowUnderPrompt={onLastRowUnderPrompt}
 																followPinRef={followPinRef}
 															/>
-															{closingEntry === null && autoArchiveHold !== undefined && (
-																<AutoArchiveHoldLine
-																	sessionId={sessionId}
-																	hold={autoArchiveHold}
-																	taskStop={taskStop}
-																/>
-															)}
+															{closingEntry === null && movableClosingLine}
 															{sessionLive && (
 																<WaitingPickupStatus
 																	key={`pickup-${sessionId}`}

@@ -48,6 +48,7 @@ describe("data-cds-overlay popup sites", () =>
 				"home/project-picker.tsx:Popover": true,
 				"session-hover-card.tsx:PreviewCard": false,
 				"session-link-chip.tsx:PreviewCard": false,
+				"session-notice-line.tsx:Popover": false,
 				"settings/settings-search.tsx:Popover": true,
 				"sidebar/pr-list-card.tsx:PreviewCard": false,
 				"slash-command-chip.tsx:PreviewCard": false,

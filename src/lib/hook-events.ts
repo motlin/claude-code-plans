@@ -1,6 +1,7 @@
 import type {PersistentAllowKind, PersistentAllowSave} from "./permission-suggestions";
 import {z} from "zod";
 import type {AutoArchiveHold} from "./auto-archive-hold";
+import type {SleepInterruption} from "./sleep-interruption";
 import type {RemoteControlState, SessionBucket, SessionSummaryState} from "./session-state";
 import {toolInputSchemas} from "./tool-input-schemas";
 import {JsonValueSchema} from "./json-value-schema";
@@ -93,6 +94,8 @@ export interface SessionSummaryPayload
 	terminalHost?: string;
 	/** What keeps the session although it is due for auto-archiving; absent when it isn't due or nothing does. */
 	autoArchiveHold?: AutoArchiveHold;
+	/** The computer's sleep that caught the session mid-turn, until its next prompt; absent when none did. */
+	sleepInterruption?: SleepInterruption;
 	state: SessionSummaryState;
 	/** Blocked on a tool permission prompt (a hook notification or the registry's `waitingFor`); absent otherwise. */
 	awaitingPermission?: true;

@@ -350,6 +350,7 @@ function sessionSummariesEqual(a: SessionSummaryPayload, b: SessionSummaryPayloa
 		a.remoteControlState === b.remoteControlState &&
 		a.terminalHost === b.terminalHost &&
 		isDeepStrictEqual(a.autoArchiveHold, b.autoArchiveHold) &&
+		isDeepStrictEqual(a.sleepInterruption, b.sleepInterruption) &&
 		a.state === b.state &&
 		a.unseen === b.unseen &&
 		a.blockedSince === b.blockedSince
