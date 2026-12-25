@@ -45,21 +45,53 @@ describe("SessionSkeleton", () =>
 		);
 	});
 
-	it("shows the session's known title with the device glyph in the header slot instead of the placeholder bar", () =>
+	it("shows the session's known title with the device glyph where the loaded titlebar draws both, instead of the placeholder bar", () =>
 	{
 		const {container} = render(<SessionSkeleton title="ImmutableTreeMap entrySet contains upstream PR" />);
 		const header = container.querySelector("[data-skeleton-header]")!;
+		const slot = header.firstElementChild;
+		const icon = slot?.querySelector("svg");
+		const title = header.querySelector("[data-skeleton-title]");
 
 		expect(
 			{
-				title: header.querySelector("[data-skeleton-title]")?.textContent,
-				glyph: header.querySelector("svg") !== null,
+				headerRow: header.className,
+				slot:
+				{
+					tag: slot?.tagName,
+					className: slot?.className,
+				},
+				icon:
+				{
+					className: icon?.getAttribute("class"),
+					fontSize: icon?.style.fontSize,
+				},
+				title:
+				{
+					text: title?.textContent,
+					className: title?.className,
+				},
 				bars: header.querySelectorAll(".animate-pulse").length,
 			},
 		).toStrictEqual(
 			{
-				title: "ImmutableTreeMap entrySet contains upstream PR",
-				glyph: true,
+				headerRow:
+					"flex items-center pt-[var(--cds-toolbar-pad-block,0.25rem)] mb-[calc(1.5rem-var(--cds-h-control)-var(--cds-toolbar-pad-block,0.25rem))] ps-[var(--tile-title-start,0px)] [--session-header-end:1rem] sm:[--session-header-end:0.75rem] pe-[var(--session-header-end)]",
+				slot:
+				{
+					tag: "SPAN",
+					className: "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5",
+				},
+				icon:
+				{
+					className: "lucide lucide-laptop text-primary",
+					fontSize: "calc(1.25rem * var(--cds-rem-scale, 1))",
+				},
+				title:
+				{
+					text: "ImmutableTreeMap entrySet contains upstream PR",
+					className: "truncate text-body font-control-regular text-primary select-none min-w-0",
+				},
 				bars: 0,
 			},
 		);

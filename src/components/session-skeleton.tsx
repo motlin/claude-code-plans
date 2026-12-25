@@ -1,8 +1,16 @@
-import {Laptop} from "lucide-react";
-
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
+import {ORIGIN_SLOT_CLASS, sessionLiftedHeaderClass, TITLE_PREVIEW_CLASS} from "./titlebar-classes";
+import {Icon} from "./ui/icon";
 
 const BAR_CLASS = "animate-pulse bg-fill-ghost-hover";
+
+const PLACEHOLDER_HEADER_CLASS = "flex items-center gap-[7px] px-[7px] pt-[6px]";
+
+/**
+ * The loaded titlebar's offset and control height, so its icon and title do not move when the session loads. The
+ * negative end margin keeps the flow height at the placeholder header's 24px, so the transcript bars stay put too.
+ */
+const TITLED_HEADER_CLASS = `flex items-center pt-[var(--cds-toolbar-pad-block,0.25rem)] mb-[calc(1.5rem-var(--cds-h-control)-var(--cds-toolbar-pad-block,0.25rem))] ${sessionLiftedHeaderClass(false)}`;
 
 /** Upstream's paragraph bars, as widths of the column's 760px text area: three groups on a 20px pitch. */
 const PARAGRAPH_WIDTHS = [
@@ -17,7 +25,7 @@ const PARAGRAPH_WIDTHS = [
  * bars in the transcript list column (upstream `wD` wraps them in `jw`), inset
  * by the same scrollbar gutters and 1rem list inset as the transcript that
  * replaces it. A title the session list already knows takes
- * the bar's place, beside the device glyph, as upstream's header shows it.
+ * the bar's place, beside the device glyph, where the loaded titlebar draws both.
  * Hidden from assistive tech, as upstream's frame is.
  */
 export function SessionSkeleton({
@@ -30,7 +38,10 @@ export function SessionSkeleton({
 	return (
 		/* Upstream's whole loading frame (`Lp`) is aria-hidden, its ghost header a role-less Toolbar under it. */
 		<div data-testid="session-skeleton" aria-hidden="true">
-			<div data-skeleton-header="" className="flex items-center gap-[7px] px-[7px] pt-[6px]">
+			<div
+				data-skeleton-header=""
+				className={title === undefined ? PLACEHOLDER_HEADER_CLASS : TITLED_HEADER_CLASS}
+			>
 				{title === undefined ? (
 					<>
 						<div className={`size-[18px] shrink-0 rounded-full ${BAR_CLASS}`} />
@@ -38,8 +49,10 @@ export function SessionSkeleton({
 					</>
 				) : (
 					<>
-						<Laptop aria-hidden="true" className="size-[18px] shrink-0 text-primary" />
-						<span data-skeleton-title="" className="min-w-0 truncate text-body font-medium text-primary">
+						<span className={ORIGIN_SLOT_CLASS}>
+							<Icon name="Laptop" size="md" className="text-primary" />
+						</span>
+						<span data-skeleton-title="" className={`${TITLE_PREVIEW_CLASS} min-w-0`}>
 							{title}
 						</span>
 					</>

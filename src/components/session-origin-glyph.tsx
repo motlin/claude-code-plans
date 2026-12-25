@@ -4,6 +4,7 @@ import {herdrPanesQueryOptions} from "../lib/api/herdr";
 import type {SessionDetailData} from "../lib/api/sessions";
 import {sessionEnvironment, terminalHostLabel} from "../lib/session-environment";
 import {sessionFolderName, sessionOriginLabel} from "../lib/session-origin";
+import {ORIGIN_SLOT_CLASS} from "./titlebar-classes";
 import {Icon} from "./ui/icon";
 import {Tooltip} from "./ui/tooltip";
 
@@ -31,10 +32,7 @@ export function SessionOriginGlyph({
 		},
 	);
 	return (
-		<span
-			data-origin-box=""
-			className="flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5"
-		>
+		<span data-origin-box="" className={ORIGIN_SLOT_CLASS}>
 			<Tooltip content={label} side="bottom">
 				<span role="img" data-slot="origin-glyph" aria-label={label}>
 					<Icon name="Laptop" size="md" className="text-primary" />

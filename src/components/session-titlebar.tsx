@@ -30,7 +30,7 @@ import {useSessionTitleShortcuts} from "./use-session-title-shortcuts";
 import {useTitlebarPillsCompact} from "./use-titlebar-pills-compact";
 import {copyWithToast} from "./copy-with-toast";
 import {useToast} from "./toast-context";
-import {SESSION_TRAIL_END_CLASS} from "./titlebar-classes";
+import {SESSION_TRAIL_END_CLASS, TITLE_PREVIEW_CLASS} from "./titlebar-classes";
 import
 {
 	ContextMenu,
@@ -83,9 +83,6 @@ function chevronClass(panels: boolean): string
 /* Upstream's `cc-lined-title-group`: gap pad-md - 6px (2 / 6), min-width 32 + h-control + gap, 8 + h-control + gap while the pills are compact. */
 /** Upstream's h2 around the title, and around the preview while the title loads. */
 const TITLE_HEADING_CLASS = "flex min-w-[32px] items-center group-data-[pills-compact]/lead:min-w-[8px]";
-
-/** Upstream's `span[data-slot=title-preview]`: the title's text classes without the button chrome. */
-const TITLE_PREVIEW_CLASS = "truncate text-body font-control-regular text-primary select-none";
 
 const TITLE_GROUP_CLASS =
 	"cc-lined-title-group flex items-center gap-0.5 min-w-[58px] group-data-[pills-compact]/lead:min-w-[34px] comfortable:gap-1.5 comfortable:min-w-[66px] comfortable:group-data-[pills-compact]/lead:min-w-[42px]";

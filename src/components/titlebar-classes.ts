@@ -26,5 +26,11 @@ export function sessionStickyHeaderClass(panels: boolean): string
 	return `relative z-10 shrink-0 bg-surface-2 ${sessionLiftedHeaderClass(panels)}`;
 }
 
+/** The environment icon's slot before the session title, 6px clear of the title's text. */
+export const ORIGIN_SLOT_CLASS = "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5";
+
+/** Upstream's `span[data-slot=title-preview]`: the title's text classes without the button chrome. */
+export const TITLE_PREVIEW_CLASS = "truncate text-body font-control-regular text-primary select-none";
+
 /** The titlebar trail's end clearance under panels; 0 outside a session header. */
 export const SESSION_TRAIL_END_CLASS = "pe-[var(--session-header-end,0px)]";
