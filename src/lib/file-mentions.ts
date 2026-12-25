@@ -111,10 +111,39 @@ export function fileMentionMenuPosition({
 	};
 }
 
-/** `@path`, quoted when the path holds whitespace (the CLI reads `@"a b.ts"`). */
-function mentionToken(relPath: string): string
+/** Upstream's quoting test: whitespace, an `agent-` or `[` start, or an end that isn't a letter, digit or `_`. */
+const QUOTED_MENTION_PATH = /\s|^agent-|^\[|[^A-Za-z0-9_]$/;
+const DRIVE_LETTER = /^[A-Za-z]:(?=[\\/])/;
+
+/** `@path`, quoted as `@"path"` when upstream quotes it. A folder's trailing slash alone never forces quotes. */
+function mentionToken(path: string): string
 {
-	return /\s/.test(relPath) ? `@"${relPath}"` : `@${relPath}`;
+	const bare = path.replace(/\/$/, "");
+	const quoted = QUOTED_MENTION_PATH.test(bare) || bare.replace(DRIVE_LETTER, "").includes(":");
+	return quoted ? `@"${path}"` : `@${path}`;
+}
+
+/**
+ * Adds a mention of `path` (a folder's ends in `/`) and a trailing space at the end of a draft, as upstream's
+ * "Attach as context" does. `start` and `end` bound the token without that space.
+ */
+export function appendFileMention(
+	text: string,
+	path: string,
+):
+{
+	text: string;
+	start: number;
+	end: number;
+}
+{
+	const before = text === "" || /\s$/.test(text) ? text : `${text} `;
+	const token = mentionToken(path);
+	return {
+		text: `${before}${token} `,
+		start: before.length,
+		end: before.length + token.length,
+	};
 }
 
 /** Replaces the mention token with `@<relative path> ` and returns the caret after it. */

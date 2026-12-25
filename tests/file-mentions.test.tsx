@@ -8,6 +8,7 @@ import {ToastProvider} from "../src/components/toast";
 import type {SessionFilesResponse} from "../src/lib/api/session-files";
 import
 {
+	appendFileMention,
 	FILE_MENTION_DEBOUNCE_MS,
 	fileMentionMenuPosition,
 	fileMentionTrigger,
@@ -327,6 +328,37 @@ describe("fileMentionMenuPosition editor clamp", () =>
 					left: 100,
 					bottom: 320,
 				},
+			},
+		);
+	});
+});
+
+describe("appendFileMention", () =>
+{
+	it.each([
+		// Spacing: one space before unless the draft is empty or ends in whitespace, and always one after.
+		["", "README.md", "@README.md ", 0, 10],
+		["hello world", "docs/", "hello world @docs/ ", 12, 18],
+		["hello ", "a.ts", "hello @a.ts ", 6, 11],
+		["hello\n", "a.ts", "hello\n@a.ts ", 6, 11],
+		// Quoted paths.
+		["", "a b.ts", '@"a b.ts" ', 0, 9],
+		["", "a b/", '@"a b/" ', 0, 7],
+		["", "page(1)", '@"page(1)" ', 0, 10],
+		["", "agent-x.ts", '@"agent-x.ts" ', 0, 13],
+		["", "[id].ts", '@"[id].ts" ', 0, 10],
+		["", "a:b.ts", '@"a:b.ts" ', 0, 9],
+		// Bare paths.
+		["", "src/index.ts", "@src/index.ts ", 0, 13],
+		["", ".claude/", "@.claude/ ", 0, 9],
+		["", "C:/x.ts", "@C:/x.ts ", 0, 8],
+	])("appends to %j the path %j as %j", (draft, path, text, start, end) =>
+	{
+		expect(appendFileMention(draft, path)).toStrictEqual(
+			{
+				text,
+				start,
+				end,
 			},
 		);
 	});
