@@ -1,6 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useSyncExternalStore} from "react";
 
 import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
+import type {ShownPane} from "../../lib/panes-in-view";
 import type {SidePanelTabs} from "../../lib/side-panel-tabs";
 import type {Point, TilePress} from "./use-tile-drag";
 import type {TabTearOut} from "./use-tab-tear-out";
@@ -173,6 +174,9 @@ export function usePaneFile(kind: PaneKind | null): string | null
 		() => null,
 	);
 }
+
+/** Provided by `<TileHost>`: reads the panes on screen beside the chat at the moment of the call; none outside a host. */
+export const ShownPanesContext = createContext<() => readonly ShownPane[]>(() => []);
 
 /** Upstream `At`'s placeholder context: "Ask Claude about {file}" while the message box floats over a file. */
 export const BoxFileLabelContext = createContext<string | undefined>(undefined);

@@ -1,5 +1,6 @@
 import {useSyncExternalStore} from "react";
 import {assertNever} from "./assert-never";
+import type {PromptContext} from "./panes-in-view";
 
 /**
  * Prompts typed while the live pane is working, per session and in memory
@@ -7,7 +8,7 @@ import {assertNever} from "./assert-never";
  * like claude.ai/code's frontend queue.
  */
 
-export interface QueuedPrompt
+export interface QueuedPrompt extends PromptContext
 {
 	id: string;
 	text: string;
@@ -15,6 +16,12 @@ export interface QueuedPrompt
 	midTurn?: true;
 	/** Held while the usage limit is spent (upstream's parked lane): auto-sends after the reset, never flushed here. */
 	parked?: ParkedStamp;
+}
+
+/** What a delivery says about its prompt besides the text; `midTurn` marks one sent over a skipped question. */
+export interface DeliveryOptions extends PromptContext
+{
+	midTurn?: true;
 }
 
 export interface ParkedStamp
@@ -171,23 +178,29 @@ let queues = new Map<string, readonly QueuedPrompt[]>();
 const listeners = new Set<() => void>();
 let nextId = 1;
 
-export function newQueuedPrompt(
-	text: string,
-	{
-		midTurn = false,
-	}:
-	{
-		midTurn?: boolean;
-	} = {},
-): QueuedPrompt
+export function newQueuedPrompt(text: string, {midTurn, panesInView}: DeliveryOptions = {}): QueuedPrompt
 {
 	const item: QueuedPrompt =
 	{
 		id: `queued-${nextId++}`,
 		text,
 	};
-	if (midTurn) item.midTurn = true;
+	if (midTurn === true) item.midTurn = true;
+	if (panesInView !== undefined) item.panesInView = panesInView;
 	return item;
+}
+
+/** A queued prompt as the arguments of its delivery: the text, then the options it was queued with, if any. */
+export function deliveryArguments({
+	text,
+	midTurn,
+	panesInView,
+}: QueuedPrompt): [text: string, options?: DeliveryOptions]
+{
+	const options: DeliveryOptions = {};
+	if (midTurn === true) options.midTurn = true;
+	if (panesInView !== undefined) options.panesInView = panesInView;
+	return Object.keys(options).length === 0 ? [text] : [text, options];
 }
 
 export function getComposerQueue(sessionId: string): readonly QueuedPrompt[]

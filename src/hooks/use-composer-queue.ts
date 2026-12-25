@@ -2,6 +2,8 @@ import {useCallback, useEffect, useRef, useState} from "react";
 
 import
 {
+	deliveryArguments,
+	type DeliveryOptions,
 	dispatchComposerQueue,
 	newQueuedPrompt,
 	nextQueuedPrompt,
@@ -28,14 +30,8 @@ export interface ComposerQueueOptions
 	busy: boolean;
 	/** The pane shows a question or permission dialog, which holds even a mid-turn prompt. */
 	dialogOpen?: boolean;
-	/** Delivers a queued prompt; a mid-turn one (sent over a skipped question) says so. */
-	deliver: (
-		text: string,
-		options?:
-		{
-			midTurn: true;
-		},
-	) => Promise<DeliveryResult>;
+	/** Delivers a queued prompt with the options it was queued with. */
+	deliver: (text: string, options?: DeliveryOptions) => Promise<DeliveryResult>;
 	/** Interrupt the current response (Esc) so a "Send now" prompt goes next; settles with the request. */
 	interrupt: () => Promise<void>;
 	/** The Send now interrupt rejected; the prompt stays queued (upstream toasts {@link SEND_NOW_FAILED_MESSAGE}). */
@@ -49,13 +45,7 @@ export interface ComposerQueue
 	/** Prompts whose Send now was accepted and that are still queued: upstream's ✓ "Sent" rows. */
 	acceptedIds: ReadonlySet<string>;
 	/** Queue at the back, or a mid-turn prompt at the head to go as soon as no dialog is open. */
-	enqueue: (
-		text: string,
-		options?:
-		{
-			midTurn: true;
-		},
-	) => void;
+	enqueue: (text: string, options?: DeliveryOptions) => void;
 	remove: (id: string) => void;
 	/** Upstream's "Clear all": drop every queued prompt at once. */
 	clear: () => void;
@@ -131,16 +121,7 @@ export function useComposerQueue({
 				id: next.id,
 			},
 		);
-		const delivery =
-			next.midTurn === true
-				? deliver(
-						next.text,
-						{
-							midTurn: true,
-						},
-					)
-				: deliver(next.text);
-		void delivery.then((result) =>
+		void deliver(...deliveryArguments(next)).then((result) =>
 		{
 			setFlushing(false);
 			if (result !== "not-ready") dropAccepted(next.id);
@@ -163,33 +144,15 @@ export function useComposerQueue({
 	}, [busy, deliver, dialogOpen, dropAccepted, flushing, items, sessionId, waiting]);
 
 	const enqueue = useCallback(
-		(
-			text: string,
-			options?:
-			{
-				midTurn: true;
-			},
-		) =>
+		(text: string, options?: DeliveryOptions) =>
 		{
 			dispatchComposerQueue(
 				sessionId,
-				options?.midTurn === true
-					?
-						{
-							type: "enqueue",
-							item: newQueuedPrompt(
-								text,
-								{
-									midTurn: true,
-								},
-							),
-							position: "front",
-						}
-					:
-						{
-							type: "enqueue",
-							item: newQueuedPrompt(text),
-						},
+				{
+					type: "enqueue",
+					item: newQueuedPrompt(text, options),
+					position: options?.midTurn === true ? "front" : "back",
+				},
 			);
 		},
 		[sessionId],

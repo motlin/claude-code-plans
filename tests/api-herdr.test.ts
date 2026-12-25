@@ -127,7 +127,7 @@ describe("herdr panes API contract", () =>
 		]);
 	});
 
-	it("flags a mid-turn prompt in the request body", async () =>
+	it("flags a mid-turn prompt and names its panes in the request body", async () =>
 	{
 		const fetcher = vi.fn<typeof fetch>();
 		fetcher.mockResolvedValue(
@@ -143,6 +143,11 @@ describe("herdr panes API contract", () =>
 			"Alice's answer instead",
 			{
 				midTurn: true,
+				panesInView: [
+					{
+						kind: "plan",
+					},
+				],
 				fetcher,
 			},
 		);
@@ -162,6 +167,11 @@ describe("herdr panes API contract", () =>
 							sessionId: "session-test-100",
 							prompt: "Alice's answer instead",
 							midTurn: true,
+							panesInView: [
+								{
+									kind: "plan",
+								},
+							],
 						},
 					),
 				},

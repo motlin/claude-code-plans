@@ -9,9 +9,11 @@ import {Composer} from "../src/components/composer";
 import {COMPOSER_CHIN_FRAME_CLASS, COMPOSER_CHIN_ROW_CLASS} from "../src/components/composer-tokens";
 import {ComposerRowFacts} from "../src/components/composer-row-facts";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
+import {ShownPanesContext} from "../src/components/panes/pane-host-context";
 import {customizeMcpServersQueryOptions} from "../src/lib/api/customize";
 import {POPOVER_SCROLL_BODY_CLASS} from "../src/components/ui/popover";
 import {localAccountQueryOptions} from "../src/lib/api/local-account";
+import type {ShownPane} from "../src/lib/panes-in-view";
 import type {ComposerState} from "../src/lib/composer-state";
 import
 {
@@ -427,6 +429,124 @@ describe("Composer", () =>
 					calls: [["Continue Bob's test", {}]],
 					value: "",
 				},
+			},
+		);
+	});
+
+	it("hands on the panes shown at Send with a typed message, and none with a slash command", () =>
+	{
+		const onSend = vi.fn<(prompt: string) => void>();
+		const onQueueForLater = vi.fn<(prompt: string) => void>();
+		let shown: ShownPane[] = [
+			{
+				kind: "files",
+				path: "/Users/alice/project/src/alice.ts",
+				fullScreen: true,
+			},
+			{
+				kind: "changes",
+				path: "/Users/bob/elsewhere/bob.ts",
+				diffScope: "branch",
+			},
+			{
+				kind: "plan",
+				title: "Plan",
+			},
+		];
+		render(
+			<ShownPanesContext value={() => shown}>
+				<Composer
+					variant="session"
+					draftKey="session-alice"
+					mentionCwd="/Users/alice/project"
+					onSend={onSend}
+					onQueueForLater={onQueueForLater}
+				/>
+			</ShownPanesContext>,
+		);
+		const textarea = screen.getByRole<HTMLTextAreaElement>(
+			"textbox",
+			{
+				name: "Prompt",
+			},
+		);
+		const submit = (value: string, metaKey = false) =>
+		{
+			fireEvent.change(
+				textarea,
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+			fireEvent.keyDown(
+				textarea,
+				{
+					key: "Enter",
+					metaKey,
+				},
+			);
+		};
+		submit("Fix this file");
+		submit("  /fabricated-command now");
+		shown = [
+			{
+				kind: "plan",
+				title: "Plan",
+			},
+		];
+		submit("Then follow the plan", true);
+		shown = [];
+		submit("Nothing beside the chat");
+
+		expect(
+			{
+				sent: onSend.mock.calls,
+				queued: onQueueForLater.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				sent: [
+					[
+						"Fix this file",
+						{},
+						{
+							panesInView: [
+								{
+									kind: "files",
+									path: "src/alice.ts",
+									fullScreen: true,
+								},
+								{
+									kind: "changes",
+									path: "/Users/bob/elsewhere/bob.ts",
+									diffScope: "branch",
+								},
+								{
+									kind: "plan",
+									title: "Plan",
+								},
+							],
+						},
+					],
+					["/fabricated-command now", {}],
+					["Nothing beside the chat", {}],
+				],
+				queued: [
+					[
+						"Then follow the plan",
+						{
+							panesInView: [
+								{
+									kind: "plan",
+									title: "Plan",
+								},
+							],
+						},
+					],
+				],
 			},
 		);
 	});

@@ -47,6 +47,7 @@ import type {ComposerState} from "../lib/composer-state";
 import {type QueuedPrompt, parkedPrompts, queuedForLater, queuedStatusText} from "../lib/composer-queue";
 import {consentWorkspaceKey} from "../lib/permission-mode-consent";
 import {carryPickToFolder, folderModeKey} from "../lib/folder-permission-mode";
+import type {PromptContext} from "../lib/panes-in-view";
 import {type HistoryNavigator, historyKeyApplies, historyNavigator} from "../lib/prompt-history";
 import
 {
@@ -198,7 +199,8 @@ import
 	shellCommandUnavailableMessage,
 } from "../lib/composer-shell-command";
 import {useCoarsePointer, usePhoneSheet} from "../lib/use-phone-sheet";
-import {BoxFileLabelContext, type PaneHostApi, useOptionalPaneHost} from "./panes/pane-host-context";
+import {mentionPath} from "./files/mention-path";
+import {BoxFileLabelContext, type PaneHostApi, ShownPanesContext, useOptionalPaneHost} from "./panes/pane-host-context";
 import {focusHeldByField, focusHeldByOverlay, isCoarsePointer, refocusEmptiedEditor} from "../lib/editor-refocus-guard";
 import {handoffTarget, pickUpHandoff, useFaceFocusHandoff} from "../lib/face-focus-handoff";
 import {showsWorkingPlaceholder, workingPlaceholders} from "../lib/working-placeholder";
@@ -299,10 +301,11 @@ interface AcceptedSkillChip
 	routing: "cli" | null;
 }
 
-/** Upstream's `cliCommandForced`: the leading chip was a Custom command twin, so the CLI runs the command. */
-interface SlashRouting
+/** What a send says about its prompt besides the text; a typed message carries the panes shown at Send. */
+interface SendDetails extends PromptContext
 {
-	cliCommandForced: true;
+	/** Upstream's `cliCommandForced`: the leading chip was a Custom command twin, so the CLI runs the command. */
+	cliCommandForced?: true;
 }
 
 const ICON_BUTTON_CLASS =
@@ -387,7 +390,7 @@ interface ComposerProps
 	/** Draft storage key: the session id, or `"home"` for the new-session composer. */
 	draftKey: string;
 	/** `launchOptions` holds the chin's mode / model / effort picks for a fork or launch. */
-	onSend: (prompt: string, launchOptions: LaunchOptions, routing?: SlashRouting) => void;
+	onSend: (prompt: string, launchOptions: LaunchOptions, details?: SendDetails) => void;
 	onCancel?: () => void;
 	isStreaming?: boolean;
 	/** While a live session is working, the send slot becomes Stop response. */
@@ -467,7 +470,7 @@ interface ComposerProps
 	/** Prompts queued while the live session works, shown as chips above the card. */
 	queue?: ComposerQueueView | undefined;
 	/** ⌘⏎ "Queue for later": hold this prompt until the current turn ends instead of steering it. */
-	onQueueForLater?: ((prompt: string) => void) | undefined;
+	onQueueForLater?: ((prompt: string, context?: PromptContext) => void) | undefined;
 	/** ⌥⌘⏎ "Fork with this prompt": send it to a new forked session instead of this one. */
 	onFork?: ((prompt: string, launchOptions: LaunchOptions) => void) | undefined;
 	/** ⌘⏎ "Send and stay here" on the home composer: launch the session without opening it. */
@@ -2046,6 +2049,7 @@ export function Composer({
 	const working = workingPlaceholders(isMac);
 	// Upstream `lo`: over an expanded file the box's label stands in for the default placeholder only.
 	const boxFileLabel = useContext(BoxFileLabelContext);
+	const readShownPanes = useContext(ShownPanesContext);
 	const hint = bashMode
 		?
 			{
@@ -2549,10 +2553,10 @@ export function Composer({
 	}
 
 	function handleSubmit(
-		send: (prompt: string, routing?: SlashRouting, options?: LaunchOptions) => void = (text, routing, options) =>
+		send: (prompt: string, details?: SendDetails, options?: LaunchOptions) => void = (text, details, options) =>
 		{
-			if (routing === undefined) onSend(text, options ?? launchOptions);
-			else onSend(text, options ?? launchOptions, routing);
+			if (details === undefined) onSend(text, options ?? launchOptions);
+			else onSend(text, options ?? launchOptions, details);
 		},
 		trigger?: Event,
 	): void
@@ -2617,6 +2621,7 @@ export function Composer({
 			clearDraft();
 			return;
 		}
+		const context = shownPanesContext(body);
 		const finish = () =>
 		{
 			const sentChips = takeContextChips(draftKey);
@@ -2624,8 +2629,9 @@ export function Composer({
 			const composed = composePrompt(body, sentChips, comments);
 			recordSentAttachments(draftKey, composed, body, sentChips, comments);
 			for (const provider of mentionProviders) provider.onSent?.(body, mentions);
-			if (planSend?.options === undefined) send(composed);
-			else send(composed, undefined, planSend.options);
+			if (planSend?.options !== undefined) send(composed, context, planSend.options);
+			else if (context === undefined) send(composed);
+			else send(composed, context);
 			clearDraft();
 		};
 		if (!contextChips.some((chip) => chip.status === "pending"))
@@ -2643,6 +2649,26 @@ export function Composer({
 			if (draftKeyRef.current !== draftKey || promptRef.current !== prompt) return;
 			finish();
 		});
+	}
+	/** Upstream `En`: the panes on screen as Send is pressed, or undefined for a slash command or when none is shown. */
+	function shownPanesContext(text: string): PromptContext | undefined
+	{
+		if (text.startsWith("/")) return undefined;
+		const panesInView = readShownPanes().map((pane) =>
+			pane.path === undefined
+				? pane
+				:
+					{
+						...pane,
+						path: mentionPath(pane.path, mentionCwd),
+					},
+		);
+		return panesInView.length === 0
+			? undefined
+			:
+				{
+					panesInView,
+				};
 	}
 	/** Bash mode's send: never queued or steered; the composer clears and returns to chat, or takes a refused command back. */
 	function runShellCommand(command: string): void

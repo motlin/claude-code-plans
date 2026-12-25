@@ -336,7 +336,16 @@ describe("useParkedPrompts", () =>
 		const {result, deliver, rerender} = setup();
 		act(() =>
 		{
-			result.current.park("Alice's follow-up");
+			result.current.park(
+				"Alice's follow-up",
+				{
+					panesInView: [
+						{
+							kind: "plan",
+						},
+					],
+				},
+			);
 			result.current.park("Bob's follow-up");
 		});
 		rerender(
@@ -368,7 +377,19 @@ describe("useParkedPrompts", () =>
 		).toStrictEqual(
 			{
 				whileBusy: 1,
-				delivered: [["Alice's follow-up"], ["Bob's follow-up"]],
+				delivered: [
+					[
+						"Alice's follow-up",
+						{
+							panesInView: [
+								{
+									kind: "plan",
+								},
+							],
+						},
+					],
+					["Bob's follow-up"],
+				],
 				items: [],
 			},
 		);

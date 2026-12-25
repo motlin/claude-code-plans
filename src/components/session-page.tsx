@@ -303,6 +303,7 @@ import
 import {permissionAnnouncement} from "../lib/permission-announcement";
 import type {HerdrPaneIndexData} from "../lib/api/herdr";
 import type {PaneKind} from "../lib/pane-layout";
+import type {PromptContext} from "../lib/panes-in-view";
 import type {QuestionAnswer} from "../lib/hook-events";
 import
 {
@@ -2424,10 +2425,14 @@ function SessionView({
 		},
 	);
 	const sendLivePrompt = useCallback(
-		async (prompt: string) =>
+		async (prompt: string, context: PromptContext = {}) =>
 		{
 			// Upstream parks only a plain send with no turn running (not a steer or an answer).
-			if ((composerSend.kind === "send" || composerSend.kind === "queue") && !queueBusy && parkPrompt(prompt))
+			if (
+				(composerSend.kind === "send" || composerSend.kind === "queue") &&
+				!queueBusy &&
+				parkPrompt(prompt, context)
+			)
 				return;
 			switch (composerSend.kind)
 			{
@@ -2438,6 +2443,7 @@ function SessionView({
 						prompt,
 						{
 							midTurn: true,
+							...context,
 						},
 					);
 					try
@@ -2461,15 +2467,16 @@ function SessionView({
 						prompt,
 						{
 							midTurn: true,
+							...context,
 						},
 					);
 					return;
 				case "queue":
 					// Enter while the pane shows a dialog, or behind earlier queued prompts, waits for the next idle.
-					enqueuePrompt(prompt);
+					enqueuePrompt(prompt, context);
 					return;
 				case "send":
-					if ((await liveHerdrPrompt.send(prompt)) === "not-ready") enqueuePrompt(prompt);
+					if ((await liveHerdrPrompt.send(prompt, context)) === "not-ready") enqueuePrompt(prompt, context);
 					return;
 				default:
 					assertNever(composerSend);
@@ -2504,7 +2511,12 @@ function SessionView({
 			? "idle"
 			: "working"
 		: "none";
-	const submitComposer = (submit: ComposerSubmit, prompt: string, launchOptions: LaunchOptions) =>
+	const submitComposer = (
+		submit: ComposerSubmit,
+		prompt: string,
+		launchOptions: LaunchOptions,
+		context?: PromptContext,
+	) =>
 		dispatchComposerSubmit(
 			{
 				sessionId,
@@ -2516,7 +2528,7 @@ function SessionView({
 				launchOptions,
 			},
 			{
-				sendLive: (livePrompt) => void sendLivePrompt(livePrompt),
+				sendLive: (livePrompt) => void sendLivePrompt(livePrompt, context),
 				sendForkStream: (forkedPrompt, options) => void chatStream.send(sessionId, forkedPrompt, options),
 				launchFork: (launch) =>
 					void launchPromptFork(
@@ -3282,12 +3294,12 @@ function SessionView({
 																					onSend={(
 																						prompt,
 																						launchOptions,
-																						routing,
+																						details,
 																					) =>
 																					{
 																						// Upstream's `Me("btw")`: a CLI-routed twin pick skips the side chat.
 																						if (
-																							routing?.cliCommandForced !==
+																							details?.cliCommandForced !==
 																								true &&
 																							handleBtwPrompt(
 																								prompt,
@@ -3306,6 +3318,14 @@ function SessionView({
 																							"send",
 																							prompt,
 																							launchOptions,
+																							details?.panesInView ===
+																								undefined
+																								? undefined
+																								:
+																									{
+																										panesInView:
+																											details.panesInView,
+																									},
 																						);
 																					}}
 																					onFork={(prompt, launchOptions) =>

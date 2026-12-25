@@ -15,6 +15,8 @@ import
 {
 	clearComposerQueues,
 	composerQueueReducer,
+	type DeliveryOptions,
+	dispatchComposerQueue,
 	nextQueuedPrompt,
 	parkedPrompts,
 	type QueuedPrompt,
@@ -41,6 +43,8 @@ afterEach(() =>
 	cleanup();
 	localStorage.clear();
 	clearComposerQueues();
+	clearLanded();
+	clearAnnouncements();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -523,13 +527,7 @@ describe("409 agent_not_ready → queued", () =>
 	});
 });
 
-type Deliver = (
-	text: string,
-	options?:
-	{
-		midTurn: true;
-	},
-) => Promise<DeliveryResult>;
+type Deliver = (text: string, options?: DeliveryOptions) => Promise<DeliveryResult>;
 
 /** The session turns busy as soon as a prompt is delivered, like the live pane's pending send. */
 function renderQueue({
@@ -719,6 +717,91 @@ describe("useComposerQueue", () =>
 			result.current.clear();
 		});
 		expect(result.current.items).toStrictEqual([]);
+	});
+
+	it("delivers each prompt with the panes captured at Send, through a reorder, a Send now and a not-ready return", async () =>
+	{
+		const deliver = vi.fn<Deliver>().mockResolvedValueOnce("not-ready").mockResolvedValue("sent");
+		const {result, setBusy} = renderQueue(
+			{
+				busy: true,
+				deliver,
+			},
+		);
+		let shownPath = "src/alice.ts";
+		const enqueueTyped = (text: string) =>
+		{
+			result.current.enqueue(
+				text,
+				{
+					panesInView: [
+						{
+							kind: "files",
+							path: shownPath,
+						},
+					],
+				},
+			);
+		};
+		act(() =>
+		{
+			enqueueTyped("Alice's first follow-up");
+			shownPath = "src/bob.ts";
+			enqueueTyped("Bob's second follow-up");
+			result.current.enqueue("/compact");
+		});
+		const [alice, bob] = result.current.items;
+		if (alice === undefined || bob === undefined) throw new Error("Expected queued prompts");
+		act(() =>
+		{
+			dispatchComposerQueue(
+				"session-alice",
+				{
+					type: "edit",
+					id: bob.id,
+					text: "Bob, edited",
+				},
+			);
+			result.current.reorder(bob.id, alice.id);
+		});
+		await act(async () => result.current.sendNow(alice.id));
+
+		for (const calls of [2, 3, 4])
+		{
+			setBusy(false);
+			await waitFor(() =>
+			{
+				expect(deliver.mock.calls.length).toBe(calls);
+			});
+		}
+
+		const aliceDelivery = [
+			"Alice's first follow-up",
+			{
+				panesInView: [
+					{
+						kind: "files",
+						path: "src/alice.ts",
+					},
+				],
+			},
+		];
+		expect(deliver.mock.calls).toStrictEqual([
+			aliceDelivery,
+			aliceDelivery,
+			[
+				"Bob, edited",
+				{
+					panesInView: [
+						{
+							kind: "files",
+							path: "src/bob.ts",
+						},
+					],
+				},
+			],
+			["/compact"],
+		]);
 	});
 
 	it("puts a not-ready prompt back at the head and retries", async () =>

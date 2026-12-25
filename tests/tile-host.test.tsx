@@ -13,6 +13,7 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import
 {
 	BoxFileLabelContext,
+	ShownPanesContext,
 	useChatPanelAttributes,
 	usePaneFilePublisher,
 	usePaneHost,
@@ -20,6 +21,7 @@ import
 import {MovingMessageBox, TileHost} from "../src/components/panes/tile-host";
 import {useTileRowEnd} from "../src/components/panes/tile-row-end-context";
 import {LiftedHeader} from "../src/components/panes/wide-title-row";
+import {saveChangesScope, saveSidePanelTabs} from "../src/lib/pane-layout";
 import {TileContentHosts} from "../src/lib/tile-content-hosts";
 import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
 import {longhandStyle} from "./helpers/longhand-style";
@@ -354,6 +356,139 @@ afterEach(() =>
 
 describe("TileHost", () =>
 {
+	it("reads the shown panes: each tile's front tab with its file, and only the pane the box floats over once expanded", () =>
+	{
+		let publishFile: (path: string | null) => void = () =>
+		{
+		};
+		const keepPublisher = (publish: (path: string | null) => void) =>
+		{
+			publishFile = publish;
+		};
+		const unregisterPanes = [
+			registerPane(
+				"files",
+				{
+					title: "Files",
+					render: () => <PublishingFilesPane onPublisher={keepPublisher} />,
+				},
+			),
+			...(["changes", "terminal", "launcher"] as const).map((kind) =>
+				registerPane(
+					kind,
+					{
+						title: kind,
+						render: () => <p>{kind} body</p>,
+					},
+				),
+			),
+		];
+		saveSidePanelTabs(
+			"session-shown",
+			{
+				tabs: ["terminal", "changes"],
+				order: [],
+				active: "changes",
+				hidden: false,
+				groups: [],
+			},
+		);
+		saveChangesScope("session-shown", "uncommitted");
+		let readShownPanes: () => unknown = () => null;
+		function ShownPanesProbe()
+		{
+			const host = usePaneHost();
+			readShownPanes = useContext(ShownPanesContext);
+			return (
+				<>
+					{(["launcher", "files"] as const).map((kind) => (
+						<button
+							key={kind}
+							type="button"
+							onClick={() =>
+							{
+								host.openPane(kind);
+							}}
+						>
+							Open {kind}
+						</button>
+					))}
+				</>
+			);
+		}
+		render(
+			<TileHost sessionId="session-shown" onExpandWithoutPane={vi.fn<() => void>()}>
+				<ShownPanesProbe />
+			</TileHost>,
+		);
+		const chatAlone = readShownPanes();
+		for (const name of ["Open launcher", "Open files"])
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+		const noFileOpen = readShownPanes();
+		act(() =>
+		{
+			publishFile("/repo/src/alice.ts");
+		});
+		const beside = readShownPanes();
+		press(
+			{
+				key: "|",
+				code: "Backslash",
+				metaKey: true,
+				shiftKey: true,
+			},
+		);
+		const expanded = readShownPanes();
+		cleanup();
+		for (const unregisterPane of unregisterPanes) unregisterPane();
+
+		const changes =
+		{
+			kind: "changes",
+			title: "changes",
+			diffScope: "uncommitted",
+		};
+		const files =
+		{
+			kind: "files",
+			title: "Files",
+			path: "/repo/src/alice.ts",
+		};
+		expect(
+			{
+				chatAlone,
+				noFileOpen,
+				beside,
+				expanded,
+			},
+		).toStrictEqual(
+			{
+				chatAlone: [],
+				noFileOpen: [
+					changes,
+					{
+						kind: "files",
+						title: "Files",
+					},
+				],
+				beside: [changes, files],
+				expanded: [
+					{
+						...files,
+						fullScreen: true,
+					},
+				],
+			},
+		);
+	});
+
 	it("marks an opened pane with the upstream side_pane region and its kind as the screen", () =>
 	{
 		renderHost("session-a");

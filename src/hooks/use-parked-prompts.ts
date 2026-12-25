@@ -2,6 +2,8 @@ import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from "re
 
 import
 {
+	deliveryArguments,
+	type DeliveryOptions,
 	dispatchComposerQueue,
 	getComposerQueue,
 	parkedPrompts,
@@ -26,6 +28,7 @@ import
 	windowFor,
 } from "../lib/parked-prompts";
 import {limitReached, type UsageSummary} from "../lib/usage";
+import type {PromptContext} from "../lib/panes-in-view";
 import type {DeliveryResult} from "./use-composer-queue";
 
 /** Upstream's wake-aware timer (`xr`) never sleeps longer than this, so a sleep or suspend rechecks the deadline. */
@@ -107,7 +110,7 @@ export interface ParkedPromptsOptions
 	archived: boolean;
 	/** When the user last stopped the response; a new value is upstream's `turn === "stopping"`. */
 	interruptedAt: number | null;
-	deliver: (text: string) => Promise<DeliveryResult>;
+	deliver: (text: string, options?: DeliveryOptions) => Promise<DeliveryResult>;
 	/** Upstream's `setJitterMs` seam. */
 	jitter?: () => number;
 }
@@ -123,7 +126,7 @@ export interface ParkedPrompts
 	/** Upstream `U_`: why a send would park right now (read at call time), or false. */
 	decision: () => ParkDecision;
 	/** Parks the prompt when upstream would (`p2`); false means send it normally. */
-	park: (text: string) => boolean;
+	park: (text: string, context?: PromptContext) => boolean;
 	/** Upstream's Send anyway: flush now as the user, past the budget and the floor. */
 	sendAnyway: () => void;
 }
@@ -296,7 +299,7 @@ export function useParkedPrompts({
 				id: head.id,
 			},
 		);
-		void latest.current.deliver(head.text).then((result) =>
+		void latest.current.deliver(...deliveryArguments(head)).then((result) =>
 		{
 			run.inFlight = false;
 			if (result === "sent")
@@ -409,7 +412,7 @@ export function useParkedPrompts({
 	}, []);
 
 	const park = useCallback(
-		(text: string) =>
+		(text: string, context: PromptContext = {}) =>
 		{
 			if (decision() === false) return false;
 			const nowMs = Date.now();
@@ -427,6 +430,7 @@ export function useParkedPrompts({
 					{
 						id: `parked-${nextParkedId++}`,
 						text,
+						...context,
 						parked:
 						{
 							parkedAtMs: nowMs,

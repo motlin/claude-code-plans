@@ -46,6 +46,7 @@ import
 	hiddenWhileExpanded,
 	isNodeHidden,
 	leftEdgeTiles,
+	loadChangesScope,
 	loadLastPaneFlex,
 	loadPaneLayout,
 	loadSidePanelTabs,
@@ -82,6 +83,7 @@ import
 	type TileShellEdges,
 } from "../../lib/pane-layout";
 import {OVERLAY_SPLIT, overlayFit, overlaySpareWidth} from "../../lib/pane-overlay-fit";
+import type {ShownPane} from "../../lib/panes-in-view";
 import {siblingMovedAhead, TileContentHosts} from "../../lib/tile-content-hosts";
 import
 {
@@ -134,10 +136,12 @@ import
 	ChatPanelContext,
 	PaneExpandToggleContext,
 	PaneFilesContext,
+	ShownPanesContext,
 	PaneHostContext,
 	SidePanelContext,
 	SidePanelTileContext,
 	createPaneFiles,
+	isFilePaneKind,
 	usePaneFile,
 	useSidePanel,
 	type ChatPanelAttributes,
@@ -2374,6 +2378,33 @@ export function TileHost({
 	const chatHidden = hidden.has("chat");
 	const floatsOver =
 		chatHidden && layout.expanded !== null ? paneShownIn(sideShown ? side : null, layout.expanded) : null;
+	// Upstream cd96f2f13's reader: every pane on screen. An expanded pane covers the rest, and the box floats over it.
+	const shownPanes = (): readonly ShownPane[] =>
+	{
+		const shown =
+			floatsOver === null ? openKinds.map((tile) => paneShownIn(sideShown ? side : null, tile)) : [floatsOver];
+		return shown.map((kind) =>
+		{
+			const pane: ShownPane =
+			{
+				kind,
+			};
+			const title = definitions.get(kind)?.title;
+			if (title !== undefined) pane.title = title;
+			const path = isFilePaneKind(kind) ? paneFiles.get(kind) : null;
+			if (path !== null) pane.path = path;
+			if (kind === "changes" && sessionId !== null) pane.diffScope = loadChangesScope(sessionId);
+			if (kind === floatsOver) pane.fullScreen = true;
+			return pane;
+		});
+	};
+	const shownPanesRef = useRef(shownPanes);
+	useLayoutEffect(() =>
+	{
+		shownPanesRef.current = shownPanes;
+	});
+	// Stable, so that a pane or layout change does not re-render the composer, which reads the panes only at Send.
+	const readShownPanes = useCallback(() => shownPanesRef.current(), []);
 	const messageBoxHost = useMemo<MessageBoxHost>(
 		() => (
 		{
@@ -3030,49 +3061,51 @@ export function TileHost({
 		<PaneHostContext.Provider value={api}>
 			<SidePanelContext.Provider value={sidePanel}>
 				<PaneFilesContext value={paneFiles}>
-					<MessageBoxContext.Provider value={messageBoxHost}>
-						<PaneExpandToggleContext.Provider value={toggleExpand}>
-							<ScrollFreezer
-								contentHosts={contentHosts}
-								structureKey={structureKey(layout.root)}
-								liveTileIds={liveTileIds}
-							/>
-							{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
-							<div
-								{...(under === null
-									? {}
-									:
-										{
-											"data-under-wide-title-row": under,
-										})}
-								className="relative h-full w-full"
-							>
-								<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
-								{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
+					<ShownPanesContext value={readShownPanes}>
+						<MessageBoxContext.Provider value={messageBoxHost}>
+							<PaneExpandToggleContext.Provider value={toggleExpand}>
+								<ScrollFreezer
+									contentHosts={contentHosts}
+									structureKey={structureKey(layout.root)}
+									liveTileIds={liveTileIds}
+								/>
+								{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
+								<div
+									{...(under === null
+										? {}
+										:
+											{
+												"data-under-wide-title-row": under,
+											})}
+									className="relative h-full w-full"
+								>
+									<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
+									{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
 					    shift itself for the trail's code-clear-of-overlay rule, and is the lifted-start-row container under
 					    which the trail drops its start pad at 12rem. */}
-								{wideVariant !== null && (
-									<div
-										ref={setRowEl}
-										data-wide-title-row=""
-										{...(drawn === null
-											? {}
-											:
-												{
-													"data-pane-overlay": "",
-												})}
-										className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
-										style={wideRowStyle(hidden.has("chat"), drawn)}
-										inert={hidden.has("chat")}
-									/>
-								)}
-							</div>
-							<MoveStatus host={internal} />
-							{mountedTiles.map((tileId) => (
-								<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
-							))}
-						</PaneExpandToggleContext.Provider>
-					</MessageBoxContext.Provider>
+									{wideVariant !== null && (
+										<div
+											ref={setRowEl}
+											data-wide-title-row=""
+											{...(drawn === null
+												? {}
+												:
+													{
+														"data-pane-overlay": "",
+													})}
+											className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
+											style={wideRowStyle(hidden.has("chat"), drawn)}
+											inert={hidden.has("chat")}
+										/>
+									)}
+								</div>
+								<MoveStatus host={internal} />
+								{mountedTiles.map((tileId) => (
+									<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
+								))}
+							</PaneExpandToggleContext.Provider>
+						</MessageBoxContext.Provider>
+					</ShownPanesContext>
 				</PaneFilesContext>
 			</SidePanelContext.Provider>
 		</PaneHostContext.Provider>

@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {useLiveHerdrPrompt} from "../src/components/use-live-herdr-prompt";
 import {readFailedSends, resetFailedSendCache} from "../src/lib/failed-send-store";
 import {HerdrRequestError} from "../src/lib/api/herdr";
+import type {DeliveryOptions} from "../src/lib/composer-queue";
 import
 {
 	attachContext,
@@ -306,6 +307,62 @@ describe("useLiveHerdrPrompt tracks the send phase", () =>
 				},
 				posted: PENDING,
 				echoed: CLEARED,
+			},
+		);
+	});
+
+	it("re-sends a held prompt with the panes captured at Send", async () =>
+	{
+		const postPrompt = vi
+			.fn<(sessionId: string, prompt: string, options: DeliveryOptions) => Promise<void>>()
+			.mockRejectedValueOnce(new HerdrRequestError("no live pane", 502, "pane-not-found"))
+			.mockResolvedValue(undefined);
+		const hook = renderHook(
+			({hasLivePane}) => useLiveHerdrPrompt("session-alice", 100, [], postPrompt, undefined, hasLivePane),
+			{
+				initialProps:
+				{
+					hasLivePane: false,
+				},
+			},
+		);
+		const options: DeliveryOptions =
+		{
+			panesInView: [
+				{
+					kind: "changes",
+					path: "src/alice.ts",
+					diffScope: "branch",
+					fullScreen: true,
+				},
+			],
+		};
+		await act(async () =>
+		{
+			await hook.result.current.send("Fix Alice's test", options);
+		});
+		await act(async () =>
+		{
+			hook.rerender(
+				{
+					hasLivePane: true,
+				},
+			);
+			await Promise.resolve();
+		});
+
+		expect(
+			{
+				posted: postPrompt.mock.calls,
+				state: hook.result.current.state,
+			},
+		).toStrictEqual(
+			{
+				posted: [
+					["session-alice", "Fix Alice's test", options],
+					["session-alice", "Fix Alice's test", options],
+				],
+				state: PENDING,
 			},
 		);
 	});

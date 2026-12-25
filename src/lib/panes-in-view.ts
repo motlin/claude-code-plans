@@ -25,6 +25,12 @@ export const ShownPaneSchema = z.strictObject(
 
 export type ShownPane = z.infer<typeof ShownPaneSchema>;
 
+/** What travels beside a prompt's text: the panes shown when the person pressed Send, absent on a send they did not type. */
+export interface PromptContext
+{
+	panesInView?: readonly ShownPane[];
+}
+
 const MAX_PANES = 4;
 const MAX_PATH_WORDS = 7;
 const MAX_PATH_LETTERS = 40;

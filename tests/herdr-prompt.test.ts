@@ -298,16 +298,33 @@ describe("herdr prompt write handler", () =>
 		);
 	});
 
-	it("returns 400 without resolving for invalid input", async () =>
+	it.each([
+		{
+			name: "a missing prompt",
+			body:
+			{
+				sessionId: "session-test-100",
+			},
+		},
+		{
+			name: "an unknown pane kind",
+			body:
+			{
+				sessionId: "session-test-100",
+				prompt: "Test prompt",
+				panesInView: [
+					{
+						kind: "fabricated-pane",
+					},
+				],
+			},
+		},
+	])("returns 400 without resolving for $name", async ({body}) =>
 	{
 		const resolveTarget = vi.fn<HerdrPromptDependencies["resolveTarget"]>();
 
 		const response = await handleHerdrPrompt(
-			request(
-				{
-					sessionId: "session-test-100",
-				},
-			),
+			request(body),
 			dependencies(
 				{
 					resolveTarget,
@@ -326,7 +343,7 @@ describe("herdr prompt write handler", () =>
 				{
 					body:
 					{
-						error: "sessionId and prompt are required",
+						error: "sessionId and prompt are required, and panesInView must list known panes",
 					},
 					status: 400,
 				},
@@ -482,6 +499,13 @@ describe("herdr prompt write handler", () =>
 				{
 					sessionId: "session-test-100",
 					prompt: "Test prompt for Alice\nSecond line",
+					panesInView: [
+						{
+							kind: "files",
+							path: "src/alice.ts",
+							fullScreen: true,
+						},
+					],
 				},
 			),
 			dependencies(

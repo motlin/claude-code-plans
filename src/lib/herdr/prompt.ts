@@ -1,5 +1,6 @@
 import {getActiveSessionEntries, getActiveSessionEntry, type ActiveSessionEntry} from "../active-session-store";
 import type {PendingQuestion} from "../hook-events";
+import {ShownPaneSchema} from "../panes-in-view";
 import {getPendingQuestion} from "../pending-question-store";
 import {rejectCrossSite} from "../same-origin-guard";
 import {herdrRequest, type HerdrResult} from "./client";
@@ -17,6 +18,8 @@ const HerdrPromptSchema = z.object(
 		prompt: z.string(),
 		/** Sent right after a skipped question: may type while the turn works on, as long as no dialog is open. */
 		midTurn: z.boolean().optional(),
+		/** The panes shown at Send. Never typed into the terminal, whose text stays as the person wrote it. */
+		panesInView: z.array(ShownPaneSchema).optional(),
 	},
 );
 
@@ -245,7 +248,7 @@ export async function handleHerdrPrompt(
 	{
 		return Response.json(
 			{
-				error: "sessionId and prompt are required",
+				error: "sessionId and prompt are required, and panesInView must list known panes",
 			},
 			{
 				status: 400,

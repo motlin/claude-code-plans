@@ -10,6 +10,8 @@ import
 	useFailedSends,
 } from "../lib/failed-send-store";
 import type {DeliveryResult} from "../hooks/use-composer-queue";
+import type {DeliveryOptions} from "../lib/composer-queue";
+import type {PromptContext} from "../lib/panes-in-view";
 import {HerdrRequestError, isAgentNotReady, sendHerdrPrompt} from "../lib/api/herdr";
 import {type RejectedRefill, takeBackSend} from "../lib/context-attach";
 import type {SessionLine} from "../lib/transcript";
@@ -23,14 +25,7 @@ export function useLiveHerdrPrompt(
 	sessionId: string,
 	transcriptRecordCount: number,
 	lines: readonly SessionLine[],
-	postPrompt: (
-		sessionId: string,
-		prompt: string,
-		options:
-		{
-			midTurn?: true;
-		},
-	) => Promise<void> = sendHerdrPrompt,
+	postPrompt: (sessionId: string, prompt: string, options: DeliveryOptions) => Promise<void> = sendHerdrPrompt,
 	/** Hands a rejected prompt back to the session that sent it, as upstream's composer catch refills the composer. */
 	onRejected?: (sessionId: string, prompt: string) => RejectedRefill,
 	/** Whether the session has a live pane now; a held prompt is delivered when this turns true. */
@@ -50,6 +45,8 @@ export function useLiveHerdrPrompt(
 	);
 	/** Backoff retries since the prompt was first held; the next retry waits twice as long as the last. */
 	const [heldRetries, setHeldRetries] = useState(0);
+	/** The panes a held prompt was sent with, which every re-send of it carries. */
+	const heldContextRef = useRef<PromptContext>({});
 	const pendingRecordCountRef = useRef<number | null>(null);
 	const onRejectedRef = useRef(onRejected);
 	onRejectedRef.current = onRejected;
@@ -99,9 +96,8 @@ export function useLiveHerdrPrompt(
 				rejection,
 				failed,
 				...options
-			}:
+			}: DeliveryOptions &
 			{
-				midTurn?: true;
 				/** Upstream `sendWithOutcome`: a refused send throws to the caller and leaves the composer alone. */
 				rejection?: "throw";
 				/** A durable retry: refused again, the row keeps this id and first send time. */
@@ -144,6 +140,14 @@ export function useLiveHerdrPrompt(
 				// Upstream `heldForHost`: with no pane to type into, the row waits for one instead of failing.
 				if (isNoLivePane(error))
 				{
+					const {panesInView} = options;
+					heldContextRef.current =
+						panesInView === undefined
+							? {}
+							:
+								{
+									panesInView,
+								};
 					setState(
 						{
 							phase: "held",
@@ -211,7 +215,8 @@ export function useLiveHerdrPrompt(
 		const paneChanged = livePaneKey !== lastLivePaneKeyRef.current;
 		hadLivePaneRef.current = hasLivePane;
 		lastLivePaneKeyRef.current = livePaneKey;
-		if (hasLivePane && (gained || paneChanged) && stored.phase === "held") void sendRef.current(stored.prompt);
+		if (hasLivePane && (gained || paneChanged) && stored.phase === "held")
+			void sendRef.current(stored.prompt, heldContextRef.current);
 	}, [hasLivePane, livePaneKey, stored.phase, stored.prompt]);
 
 	// herdr can say pane-not-found while the pane table still lists one, so a held prompt also retries on a backoff.
@@ -223,7 +228,7 @@ export function useLiveHerdrPrompt(
 		const timer = setTimeout(() =>
 		{
 			setHeldRetries((count) => count + 1);
-			void sendRef.current(prompt);
+			void sendRef.current(prompt, heldContextRef.current);
 		}, delay);
 		return () =>
 		{

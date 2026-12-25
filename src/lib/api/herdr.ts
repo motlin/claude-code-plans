@@ -8,6 +8,7 @@ import {PlanDialogSchema, type PlanDecision, type PlanDialog} from "../plan-appr
 import {apiFetch} from "./client";
 import {SessionViewedStateSchema} from "./viewed-state";
 import type {BackgroundTask} from "../background-tasks";
+import type {PromptContext} from "../panes-in-view";
 
 /**
  * Response shape mirroring the `HerdrPaneLink` interface produced by
@@ -116,7 +117,7 @@ export const herdrPanesQueryOptions = queryOptions(
 	},
 );
 
-export interface SendHerdrPromptOptions
+export interface SendHerdrPromptOptions extends PromptContext
 {
 	/** Sent right after a skipped question: the server may type it while the turn works on. */
 	midTurn?: boolean;
@@ -126,7 +127,7 @@ export interface SendHerdrPromptOptions
 export async function sendHerdrPrompt(
 	sessionId: string,
 	prompt: string,
-	{midTurn = false, fetcher = fetch}: SendHerdrPromptOptions = {},
+	{midTurn = false, panesInView, fetcher = fetch}: SendHerdrPromptOptions = {},
 ): Promise<void>
 {
 	const response = await fetcher(
@@ -138,19 +139,14 @@ export async function sendHerdrPrompt(
 			{
 				"Content-Type": "application/json",
 			},
+			// JSON.stringify leaves out the fields that are undefined.
 			body: JSON.stringify(
-				midTurn
-					?
-						{
-							sessionId,
-							prompt,
-							midTurn,
-						}
-					:
-						{
-							sessionId,
-							prompt,
-						},
+				{
+					sessionId,
+					prompt,
+					midTurn: midTurn ? true : undefined,
+					panesInView,
+				},
 			),
 		},
 	);
