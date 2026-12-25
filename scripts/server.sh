@@ -235,7 +235,12 @@ remaining_pids() {
     matched=$(matched_pids) || return 1
     holders=$(port_pids) || return 1
     running=$(printf '%s\n%s\n' "$matched" "$holders" | sort -u)
-    printf '%s\n' "$@" | sort -u | comm -12 - <(printf '%s\n' "$running")
+    # Both lists are already unique, so a PID in both is the only repeat. Plain pipes, not comm with <(...): on macOS
+    # 27 comm once found the substitution's /dev/fd/63 already closed, which failed the stop.
+    {
+        printf '%s\n' "$@" | sort -u
+        printf '%s\n' "$running"
+    } | sort | uniq -d
 }
 
 dev_server() {
