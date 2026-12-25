@@ -60,6 +60,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	bodyLive = false,
 	initialFocus = "cancel",
 	finalFocus,
+	focusAfterClose,
 	confirmArmDelayMs = 0,
 	alternative,
 	onConfirm,
@@ -86,6 +87,8 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	initialFocus?: "cancel" | "confirm";
 	/** Where focus goes on close; defaults to what held it when the dialog opened. */
 	finalFocus?: ComponentProps<typeof AlertDialogPopup>["finalFocus"];
+	/** Read at close: an element to focus, `false` for none, or null for the default return. */
+	focusAfterClose?: ComponentProps<typeof AlertDialogPopup>["focusAfterClose"];
 	/**
 	 * Upstream's consent dialog: a confirm click this soon after opening does nothing and keeps the dialog open, so a
 	 * double click on the item that opened it can't confirm.
@@ -184,6 +187,7 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 				<AlertDialogPopup
 					initialFocus={initialFocus === "confirm" ? confirmRef : cancelRef}
 					finalFocus={finalFocus}
+					focusAfterClose={focusAfterClose}
 					data-cds="ConfirmationDialog"
 					data-cds-fizzy={panels ? "" : undefined}
 					className={panels ? `${popupClass} ${PANELS_PAD_XL_CLASS}` : `${popupClass} p-6`}

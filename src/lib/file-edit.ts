@@ -50,8 +50,14 @@ export interface EditGuardState
 {
 	/** The open file with unsaved edits, if any. */
 	dirtyPath: string | null;
-	/** A tab action waiting on "Discard unsaved changes?". */
-	pending: FileTabsAction | null;
+	/** The tab action or close of the pane waiting on "Discard unsaved changes?". */
+	pending: FileTabsAction | ClosePaneIntent | null;
+}
+
+/** A close of the whole pane, which the pane's host carries out. */
+interface ClosePaneIntent
+{
+	type: "close-pane";
 }
 
 export type EditGuardEvent =
@@ -66,6 +72,10 @@ export type EditGuardEvent =
 			type: "request";
 			action: FileTabsAction;
 			tabs: FileTabsState;
+	  }
+	|
+	  {
+			type: "closePane";
 	  }
 	|
 	  {
@@ -107,9 +117,27 @@ function leavesTab(tabs: FileTabsState, action: FileTabsAction, path: string): b
 }
 
 /**
- * The unsaved-changes guard over tab actions. `forward` is the tab action to
+ * Upstream `Z`: the first intent keeps the question, except that opening the same preview file again replaces it, so
+ * a double click still pins the file.
+ */
+function hold(state: EditGuardState, intent: FileTabsAction | ClosePaneIntent): EditGuardState
+{
+	const {pending} = state;
+	const reopens = pending?.type === "open" && !pending.pin && intent.type === "open" && intent.path === pending.path;
+	return pending === null || reopens
+		?
+			{
+				...state,
+				pending: intent,
+			}
+		: state;
+}
+
+/**
+ * The unsaved-changes guard over tab actions and closes of the pane. `forward` is the tab action to
  * apply now; an action that would leave or close the dirty tab is held as
- * `pending` until Discard forwards it or Keep editing drops it.
+ * `pending` until Discard forwards it or Keep editing drops it. A close of the pane is never forwarded: its host
+ * goes ahead when nothing is held, and closes after Discard.
  */
 export function editGuardReducer(
 	state: EditGuardState,
@@ -147,11 +175,7 @@ export function editGuardReducer(
 			if (state.dirtyPath !== null && leavesTab(event.tabs, event.action, state.dirtyPath))
 			{
 				return {
-					state:
-					{
-						...state,
-						pending: event.action,
-					},
+					state: hold(state, event.action),
 					forward: null,
 				};
 			}
@@ -159,10 +183,23 @@ export function editGuardReducer(
 				state,
 				forward: event.action,
 			};
+		case "closePane":
+			return {
+				state:
+					state.dirtyPath === null
+						? state
+						: hold(
+								state,
+								{
+									type: "close-pane",
+								},
+							),
+				forward: null,
+			};
 		case "discard":
 			return {
 				state: EMPTY_EDIT_GUARD,
-				forward: state.pending,
+				forward: state.pending?.type === "close-pane" ? null : state.pending,
 			};
 		case "keepEditing":
 			return {

@@ -28,7 +28,8 @@ import
 	returnTarget,
 } from "../../lib/file-tabs";
 import {type AttachContextHandler, attachContext, requestComposerInsert} from "../../lib/context-attach";
-import {EMPTY_EDIT_GUARD, type EditGuardEvent, editGuardReducer} from "../../lib/file-edit";
+import {EMPTY_EDIT_GUARD, type EditGuardEvent, type EditGuardState, editGuardReducer} from "../../lib/file-edit";
+import {askedWithFocusRing, keepEditingFocus} from "../../lib/keep-editing-focus";
 import
 {
 	onFileOpenRequest,
@@ -88,7 +89,7 @@ import {PaneHeaderRow, PaneNameTitle} from "./pane-header-row";
 import {hasEmptyFilesTab, setEmptyFilesTab} from "./empty-files-tab";
 import {consumeFilesFocus, subscribeFilesFocus} from "./files-filter-focus";
 import {useFilesTreeShown} from "./files-tree-shown";
-import {usePaneFilePublisher, usePaneHost} from "./pane-host-context";
+import {usePaneCloseGuard, usePaneFilePublisher, usePaneHost} from "./pane-host-context";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./pane-pages-context";
 import type {PaneChrome} from "./pane-registry";
 import {filesEmptyState} from "./files-empty-state";
@@ -569,27 +570,46 @@ function useFileTabs(sessionId: string | undefined): FileTabsStore
 	};
 }
 
+/** What to do once the held tab action or close of the pane is answered. */
+interface HeldIntent
+{
+	/** What held focus when it asked, before the dialog took it. */
+	asker: Element | null;
+	/** Whether `asker` had the keyboard focus ring. */
+	focusRing: boolean;
+	/** Runs if the person keeps editing instead. */
+	onDeclined?: (() => void) | undefined;
+	/** Closes the pane after Discard; absent for a tab action, which the guard forwards itself. */
+	proceed?: () => void;
+}
+
 /**
  * Wraps the tab dispatch with the unsaved-changes guard: an action that would
- * leave or close the tab being edited waits on "Discard unsaved changes?".
+ * leave or close the tab being edited waits on "Discard unsaved changes?", as does any close of the pane.
  */
 function useEditGuard(
 	tabs: FileTabsState,
 	dispatchTabs: (action: FileTabsAction) => void,
+	viewerRef: RefObject<HTMLElement | null>,
 ):
 {
 	/** `onDeclined` runs if the person keeps editing instead. */
 	dispatch: (action: FileTabsAction, onDeclined?: () => void) => void;
 	reportDirty: (path: string, dirty: boolean) => void;
-	/** The open file with unsaved edits, if any. */
-	dirtyPath: string | null;
+	guard: EditGuardState;
 	dialog: ReactNode;
 }
 {
 	const [guard, setGuard] = useState(EMPTY_EDIT_GUARD);
 	const guardRef = useRef(guard);
 	const tabsRef = useRef(tabs);
-	const declinedRef = useRef<(() => void) | undefined>(undefined);
+	const askedRef = useRef<HeldIntent>(
+		{
+			asker: null,
+			focusRing: false,
+		},
+	);
+	const focusAfterCloseRef = useRef<HTMLElement | false | null>(null);
 	useEffect(() =>
 	{
 		tabsRef.current = tabs;
@@ -602,23 +622,60 @@ function useEditGuard(
 			guardRef.current = state;
 			setGuard(state);
 			if (forward !== null) dispatchTabs(forward);
+			return forward !== null;
 		},
 		[dispatchTabs],
+	);
+	/** Applies an event that may ask, and notes what to do with the answer if it is the one that asks. */
+	const ask = useCallback(
+		(event: EditGuardEvent, answers: Pick<HeldIntent, "onDeclined" | "proceed">) =>
+		{
+			const asking = guardRef.current.pending !== null;
+			if (apply(event)) return;
+			// One question at a time: an intent that comes while it is open is dropped.
+			if (asking) answers.onDeclined?.();
+			else
+			{
+				focusAfterCloseRef.current = null;
+				askedRef.current =
+				{
+					...answers,
+					asker: document.activeElement,
+					focusRing: askedWithFocusRing(),
+				};
+			}
+		},
+		[apply],
 	);
 	const dispatch = useCallback(
 		(action: FileTabsAction, onDeclined?: () => void) =>
 		{
-			declinedRef.current = onDeclined;
-			apply(
+			ask(
 				{
 					type: "request",
 					action,
 					tabs: tabsRef.current,
 				},
+				{
+					onDeclined,
+				},
 			);
 		},
-		[apply],
+		[ask],
 	);
+	usePaneCloseGuard("files", (proceed) =>
+	{
+		if (guardRef.current.dirtyPath === null) return false;
+		ask(
+			{
+				type: "closePane",
+			},
+			{
+				proceed,
+			},
+		);
+		return true;
+	});
 	const reportDirty = useCallback(
 		(path: string, dirty: boolean) =>
 		{
@@ -645,8 +702,10 @@ function useEditGuard(
 						type: "keepEditing",
 					},
 				);
-				declinedRef.current?.();
+				focusAfterCloseRef.current = keepEditingFocus(askedRef.current.focusRing, viewerRef.current);
+				askedRef.current.onDeclined?.();
 			}}
+			focusAfterClose={() => focusAfterCloseRef.current}
 			title="Discard unsaved changes?"
 			body={`Your edits to ${dirtyName} have not been saved. Leaving this tab discards them.`}
 			cancelLabel="Keep editing"
@@ -654,18 +713,32 @@ function useEditGuard(
 			variant="danger"
 			onConfirm={() =>
 			{
+				const {asker, proceed} = askedRef.current;
+				focusAfterCloseRef.current = null;
 				apply(
 					{
 						type: "discard",
 					},
 				);
+				if (proceed === undefined) return;
+				// Focus goes back before the pane closes, so the host hands it on as for any close.
+				if (asker instanceof HTMLElement && asker.isConnected)
+				{
+					asker.focus(
+						{
+							preventScroll: true,
+						},
+					);
+					if (document.activeElement === asker) focusAfterCloseRef.current = false;
+				}
+				proceed();
 			}}
 		/>
 	);
 	return {
 		dispatch,
 		reportDirty,
-		dirtyPath: guard.dirtyPath,
+		guard,
 		dialog,
 	};
 }
@@ -918,10 +991,10 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 		openEmptyTab,
 		closeEmptyTab,
 	} = useFileTabs(sessionId);
-	const editGuard = useEditGuard(fileTabs, dispatchTabs);
+	const editGuard = useEditGuard(fileTabs, dispatchTabs, viewerRef);
 	const dispatchFileTabs = editGuard.dispatch;
 	const openPath = fileTabs.active;
-	const dirty = openPath !== null && editGuard.dirtyPath === openPath;
+	const dirty = openPath !== null && editGuard.guard.dirtyPath === openPath;
 	const publishFile = usePaneFilePublisher("files");
 	useEffect(() =>
 	{

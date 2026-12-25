@@ -6,7 +6,7 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {consumeFilesFocus, subscribeFilesFocus} from "../src/components/panes/files-filter-focus";
-import {usePaneHost} from "../src/components/panes/pane-host-context";
+import {type PaneHostApi, usePaneCloseGuard, usePaneHost} from "../src/components/panes/pane-host-context";
 import {type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
@@ -94,6 +94,28 @@ function FilterStandIn({requests}: {requests: Array<string | null>})
 		ref.current?.focus();
 	}, [requests]);
 	return <input ref={ref} aria-label="Filter files" />;
+}
+
+/** Stands in for a Files pane with unsaved edits: holds each close until its `proceed` is run. Hands out the pane host. */
+function GuardStandIn({held, onHost}: {held: Array<() => void>; onHost: (host: PaneHostApi) => void})
+{
+	const ref = useRef(true);
+	const host = usePaneHost();
+	useEffect(() =>
+	{
+		onHost(host);
+	}, [host, onHost]);
+	usePaneCloseGuard("files", (proceed) =>
+	{
+		if (!ref.current) return false;
+		held.push(() =>
+		{
+			ref.current = false;
+			proceed();
+		});
+		return true;
+	});
+	return <p>files pane body</p>;
 }
 
 beforeEach(() =>
@@ -2725,6 +2747,147 @@ describe("SessionPaneControls", () =>
 					["terminal", false],
 					["files", true],
 				],
+			},
+		);
+	});
+
+	it("lets a pane's guard hold every close that takes it along, and closes the same tabs once the guard lets go", async () =>
+	{
+		const held: Array<() => void> = [];
+		let latestHost: PaneHostApi | null = null;
+		const host = (): PaneHostApi =>
+		{
+			if (latestHost === null) throw new Error("no pane host");
+			return latestHost;
+		};
+		const onHost = (next: PaneHostApi) =>
+		{
+			latestHost = next;
+		};
+		unregisters.push(
+			registerPane(
+				"files",
+				{
+					title: "files",
+					// Mounts it behind another tab too, as the real pane is.
+					publishesPages: true,
+					render: () => <GuardStandIn held={held} onHost={onHost} />,
+				},
+			),
+		);
+		registerKinds("terminal", "links");
+		const clickNamed = (name: string) => () =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+		};
+		const group: SidePanelGroup =
+		{
+			tile: "files",
+			tabs: ["files"],
+			front: "files",
+		};
+		const closeWith = async (active: PaneKind, close: () => void, groups: SidePanelGroup[] = []) =>
+		{
+			held.length = 0;
+			localStorage.clear();
+			showPanel(groups.length === 0 ? ["files", "terminal"] : ["terminal"], active, [], groups);
+			await settle();
+			act(close);
+			await settle();
+			const asked =
+			{
+				held: held.length,
+				tabs: stripTabs(),
+			};
+			act(() =>
+			{
+				held[0]?.();
+			});
+			await settle();
+			const closed = stripTabs();
+			cleanup();
+			return {
+				asked,
+				closed,
+			};
+		};
+		const panelClose = await closeWith("terminal", clickNamed("Close"));
+		const toggled = await closeWith("files", () =>
+		{
+			host().togglePane("files");
+		});
+		// Showing the session rail closes every open pane in one call.
+		const every = await closeWith(
+			"terminal",
+			() =>
+			{
+				host().closePane(...host().openKinds);
+			},
+			[group],
+		);
+		const otherTab = await closeWith("terminal", clickNamed("Toggle terminal"));
+
+		expect(
+			{
+				panelClose,
+				toggled,
+				every,
+				otherTab,
+			},
+		).toStrictEqual(
+			{
+				panelClose:
+				{
+					asked:
+					{
+						held: 1,
+						tabs: [
+							["files", false],
+							["terminal", true],
+						],
+					},
+					closed: [],
+				},
+				toggled:
+				{
+					asked:
+					{
+						held: 1,
+						tabs: [
+							["files", true],
+							["terminal", false],
+						],
+					},
+					closed: [["terminal", true]],
+				},
+				every:
+				{
+					asked:
+					{
+						held: 1,
+						tabs: [
+							["terminal", true],
+							["files", true],
+						],
+					},
+					closed: [],
+				},
+				otherTab:
+				{
+					asked:
+					{
+						held: 0,
+						tabs: [["files", true]],
+					},
+					closed: [["files", true]],
+				},
 			},
 		);
 	});

@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useSyncExternalStore} from "react";
+import {createContext, useCallback, useContext, useEffect, useEffectEvent, useSyncExternalStore} from "react";
 
 import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
 import type {ShownPane} from "../../lib/panes-in-view";
@@ -14,7 +14,8 @@ export interface PaneHostApi
 	isOpen: (kind: PaneKind) => boolean;
 	/** `{unprompted: true}` marks an automatic open, which may draw over the lone chat (upstream `ND`). */
 	openPane: (kind: PaneKind, options?: OpenPaneOptions) => void;
-	closePane: (kind: PaneKind) => void;
+	/** Closes the panes together, so a pane that asks first holds them all with one question. */
+	closePane: (...kinds: PaneKind[]) => void;
 	togglePane: (kind: PaneKind) => void;
 }
 
@@ -95,6 +96,46 @@ export function usePaneExpandToggle(): () => boolean
 export function useOptionalPaneHost(): PaneHostApi | null
 {
 	return useContext(PaneHostContext);
+}
+
+/**
+ * Asked before a pane closes. Returns true to hold the close; the pane then runs `proceed` if the person agrees, by
+ * when it must no longer hold.
+ */
+export type PaneCloseGuard = (proceed: () => void) => boolean;
+
+export interface PaneCloseGuards
+{
+	register: (kind: PaneKind, guard: PaneCloseGuard) => () => void;
+	/** Whether the guard of one of `kinds` holds their close. */
+	hold: (kinds: readonly PaneKind[], proceed: () => void) => boolean;
+}
+
+export function createPaneCloseGuards(): PaneCloseGuards
+{
+	const guards = new Map<PaneKind, PaneCloseGuard>();
+	return {
+		register: (kind, guard) =>
+		{
+			guards.set(kind, guard);
+			return () =>
+			{
+				if (guards.get(kind) === guard) guards.delete(kind);
+			};
+		},
+		hold: (kinds, proceed) => kinds.some((kind) => guards.get(kind)?.(proceed) === true),
+	};
+}
+
+/** Provided by `<TileHost>`. */
+export const PaneCloseGuardsContext = createContext<PaneCloseGuards | null>(null);
+
+/** Lets the pane hold its own close while it is mounted; does nothing outside a `<TileHost>`. */
+export function usePaneCloseGuard(kind: PaneKind, guard: PaneCloseGuard): void
+{
+	const guards = useContext(PaneCloseGuardsContext);
+	const latest = useEffectEvent(guard);
+	useEffect(() => guards?.register(kind, (proceed) => latest(proceed)), [guards, kind]);
 }
 
 /** The panes that show a file, upstream's `file` and `diff`. */

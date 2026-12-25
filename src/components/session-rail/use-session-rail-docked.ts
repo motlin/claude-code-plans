@@ -120,7 +120,7 @@ export function useSetSessionRailShown(): (shown: boolean) => void
 	const host = useOptionalPaneHost();
 	return (shown) =>
 	{
-		if (shown && !besidePanes) for (const kind of host?.openKinds ?? []) host?.closePane(kind);
+		if (shown && !besidePanes) host?.closePane(...host.openKinds);
 		setSessionRailShown(shown);
 	};
 }

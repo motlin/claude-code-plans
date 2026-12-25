@@ -13,12 +13,14 @@ interface PopupFocusProps
 	modal?: boolean;
 	/** Upstream `DialogTriggerRefContext`: the trigger to return to when nothing held focus at open. */
 	triggerRef?: RefObject<Element | null>;
+	/** Read at close: an element to focus or `false` for none, instead of the usual return; null keeps the return. */
+	focusAfterClose?: (() => HTMLElement | false | null) | undefined;
 	/** Read at close: `false` keeps focus where the caller put it (navigation, a jump), skipping the return. */
 	restoreFocus?: () => boolean;
 }
 
 type DialogPopupProps = ComponentProps<typeof Dialog.Popup> &
-	PopupFocusProps &
+	Omit<PopupFocusProps, "focusAfterClose"> &
 	{
 		/**
 		 * Upstream `lZ` without the styled `js` markers: no `data-cds="Dialog"`/`data-cds-fizzy`. A full-screen
@@ -101,6 +103,7 @@ function prependPageBg(className: string | undefined): string
 export function AlertDialogPopup({
 	ref,
 	finalFocus,
+	focusAfterClose,
 	triggerRef,
 	...props
 }: ComponentProps<typeof AlertDialog.Popup> & Omit<PopupFocusProps, "modal" | "restoreFocus">)
@@ -122,8 +125,13 @@ export function AlertDialogPopup({
 		},
 		[popupRef, tallWindowRef, ref],
 	);
+	const usualFinalFocus = focus.finalFocus;
+	const chosenFinalFocus = useCallback<typeof usualFinalFocus>(
+		(closeType) => focusAfterClose?.() ?? usualFinalFocus(closeType),
+		[focusAfterClose, usualFinalFocus],
+	);
 	return (
-		<AlertDialog.Popup {...overlayAttrs} {...props} ref={mergedRef} finalFocus={finalFocus ?? focus.finalFocus} />
+		<AlertDialog.Popup {...overlayAttrs} {...props} ref={mergedRef} finalFocus={finalFocus ?? chosenFinalFocus} />
 	);
 }
 

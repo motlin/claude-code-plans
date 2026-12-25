@@ -134,12 +134,14 @@ import
 {
 	BoxFileLabelContext,
 	ChatPanelContext,
+	PaneCloseGuardsContext,
 	PaneExpandToggleContext,
 	PaneFilesContext,
 	ShownPanesContext,
 	PaneHostContext,
 	SidePanelContext,
 	SidePanelTileContext,
+	createPaneCloseGuards,
 	createPaneFiles,
 	isFilePaneKind,
 	useSidePanel,
@@ -309,6 +311,12 @@ interface InternalHost
 	/** The pane just collapsed, whose Expand button takes focus back. */
 	collapsedRef: RefObject<PaneKind | null>;
 	collapse: () => void;
+}
+
+/** The host's closes that a pane's guard can hold. */
+interface Closes extends Pick<PaneHostApi, "closePane">, Pick<SidePanelApi, "closeTab">
+{
+	closeTile: (tile: PaneKind) => void;
 }
 
 function tileIdsOf(node: LayoutNode): TileId[]
@@ -2373,6 +2381,9 @@ export function TileHost({
 	const [contentHosts] = useState(() => new TileContentHosts(document));
 	const [messageBox] = useState(() => new MessageBoxDock(document));
 	const [paneFiles] = useState(() => createPaneFiles());
+	const [closeGuards] = useState(() => createPaneCloseGuards());
+	/** The current closes, for one held by a guard: the layout can change before the person answers. */
+	const closesRef = useRef<Closes | null>(null);
 	const hidden = useMemo(() => hiddenWhileExpanded(layout.root, layout.expanded), [layout.root, layout.expanded]);
 	const chatHidden = hidden.has("chat");
 	const floatsOver =
@@ -2684,18 +2695,19 @@ export function TileHost({
 		},
 		[side, setSide, update],
 	);
-	/** Closes a tile: one of several side panel groups goes with its own tabs only. */
+	/** Closes a tile, unless one of its panes holds it: one of several side panel groups goes with its own tabs only. */
 	const closeTile = useCallback(
 		(tile: PaneKind) =>
 		{
-			if (sideShown && side !== null && side.groups.length > 0 && (tile === "launcher" || groupFronts.has(tile)))
-			{
-				const {tabs, active} = stripIn(side, tile);
-				closeSideTabs(tabs, active);
-			}
+			const strip =
+				sideShown && side !== null && (tile === "launcher" || groupFronts.has(tile))
+					? stripIn(side, tile)
+					: null;
+			if (closeGuards.hold(strip?.tabs ?? [tile], () => closesRef.current?.closeTile(tile))) return;
+			if (strip !== null && strip.groups.length > 0) closeSideTabs(strip.tabs, strip.active);
 			else update((state) => closePane(state, tile));
 		},
-		[side, sideShown, groupFronts, closeSideTabs, update],
+		[side, sideShown, groupFronts, closeGuards, closeSideTabs, update],
 	);
 	/** Makes `tabs` tabs of the strip a drag was dropped on, in the place it was dropped. */
 	const joinStrip = useCallback(
@@ -2921,7 +2933,7 @@ export function TileHost({
 			},
 			closeTab: (tab) =>
 			{
-				if (side === null) return;
+				if (side === null || closeGuards.hold([tab], () => closesRef.current?.closeTab(tab))) return;
 				setSide(closeTab(side, tab));
 				update(tilesWithout(side, [tab]));
 			},
@@ -2961,6 +2973,7 @@ export function TileHost({
 		setSide,
 		update,
 		fitWidth,
+		closeGuards,
 		closeSideTabs,
 		toggleTile,
 		layout.expanded,
@@ -2987,14 +3000,20 @@ export function TileHost({
 				}
 				update(openWithMemory(kind, options?.unprompted === true ? undefined : fitWidth(), options));
 			},
-			closePane: (kind) =>
+			closePane: (...kinds) =>
 			{
-				if (sideTabOpen(kind))
+				// Without the main panel tile its other groups lose their strips too, which remounts their panes.
+				const closing = kinds.flatMap((kind) =>
+					kind === "launcher" && sideShown && side !== null
+						? [...side.tabs, ...side.groups.flatMap(({tabs}) => tabs)]
+						: [kind],
+				);
+				if (closeGuards.hold(closing, () => closesRef.current?.closePane(...kinds))) return;
+				for (const kind of kinds)
 				{
-					sidePanel.closeTab(kind);
-					return;
+					if (sideTabOpen(kind)) sidePanel.closeTab(kind);
+					else update((state) => closePane(state, kind));
 				}
-				update((state) => closePane(state, kind));
 			},
 			togglePane: (kind) =>
 			{
@@ -3017,12 +3036,24 @@ export function TileHost({
 					sidePanel.addTab(kind);
 					return;
 				}
+				// While another pane is expanded, the toggle only collapses that one.
+				const closes = openKinds.includes(kind) && (layout.expanded === null || layout.expanded === kind);
+				if (closes && closeGuards.hold([kind], () => closesRef.current?.closePane(kind))) return;
 				const widthPx = fitWidth();
 				update((state) => togglePane(state, kind, openWithMemory(kind, widthPx)));
 			},
 		}),
-		[layout, openKinds, update, fitWidth, sideShown, sideTabOpen, sidePanel, side, definitions],
+		[layout, openKinds, update, fitWidth, sideShown, sideTabOpen, sidePanel, side, definitions, closeGuards],
 	);
+	useLayoutEffect(() =>
+	{
+		closesRef.current =
+		{
+			closeTile,
+			closeTab: sidePanel.closeTab,
+			closePane: api.closePane,
+		};
+	});
 
 	useShortcut("close_pane", () =>
 	{
@@ -3060,51 +3091,59 @@ export function TileHost({
 		<PaneHostContext.Provider value={api}>
 			<SidePanelContext.Provider value={sidePanel}>
 				<PaneFilesContext value={paneFiles}>
-					<ShownPanesContext value={readShownPanes}>
-						<MessageBoxContext.Provider value={messageBoxHost}>
-							<PaneExpandToggleContext.Provider value={toggleExpand}>
-								<ScrollFreezer
-									contentHosts={contentHosts}
-									structureKey={structureKey(layout.root)}
-									liveTileIds={liveTileIds}
-								/>
-								{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
-								<div
-									{...(under === null
-										? {}
-										:
-											{
-												"data-under-wide-title-row": under,
-											})}
-									className="relative h-full w-full"
-								>
-									<StackView stack={layout.root} path={[]} orderKey="" aheadKey="" host={internal} />
-									{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
+					<PaneCloseGuardsContext value={closeGuards}>
+						<ShownPanesContext value={readShownPanes}>
+							<MessageBoxContext.Provider value={messageBoxHost}>
+								<PaneExpandToggleContext.Provider value={toggleExpand}>
+									<ScrollFreezer
+										contentHosts={contentHosts}
+										structureKey={structureKey(layout.root)}
+										liveTileIds={liveTileIds}
+									/>
+									{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
+									<div
+										{...(under === null
+											? {}
+											:
+												{
+													"data-under-wide-title-row": under,
+												})}
+										className="relative h-full w-full"
+									>
+										<StackView
+											stack={layout.root}
+											path={[]}
+											orderKey=""
+											aheadKey=""
+											host={internal}
+										/>
+										{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
 					    shift itself for the trail's code-clear-of-overlay rule, and is the lifted-start-row container under
 					    which the trail drops its start pad at 12rem. */}
-									{wideVariant !== null && (
-										<div
-											ref={setRowEl}
-											data-wide-title-row=""
-											{...(drawn === null
-												? {}
-												:
-													{
-														"data-pane-overlay": "",
-													})}
-											className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
-											style={wideRowStyle(hidden.has("chat"), drawn)}
-											inert={hidden.has("chat")}
-										/>
-									)}
-								</div>
-								<MoveStatus host={internal} />
-								{mountedTiles.map((tileId) => (
-									<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
-								))}
-							</PaneExpandToggleContext.Provider>
-						</MessageBoxContext.Provider>
-					</ShownPanesContext>
+										{wideVariant !== null && (
+											<div
+												ref={setRowEl}
+												data-wide-title-row=""
+												{...(drawn === null
+													? {}
+													:
+														{
+															"data-pane-overlay": "",
+														})}
+												className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
+												style={wideRowStyle(hidden.has("chat"), drawn)}
+												inert={hidden.has("chat")}
+											/>
+										)}
+									</div>
+									<MoveStatus host={internal} />
+									{mountedTiles.map((tileId) => (
+										<TileContent key={tileId} tileId={tileId} host={internal} chat={children} />
+									))}
+								</PaneExpandToggleContext.Provider>
+							</MessageBoxContext.Provider>
+						</ShownPanesContext>
+					</PaneCloseGuardsContext>
 				</PaneFilesContext>
 			</SidePanelContext.Provider>
 		</PaneHostContext.Provider>

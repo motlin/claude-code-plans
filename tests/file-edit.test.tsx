@@ -23,6 +23,7 @@ import {decodeFilePath} from "../src/lib/api/file";
 import {SettingsResponse} from "../src/lib/api/settings";
 import {EMPTY_EDIT_GUARD, editGuardReducer, editableMarkdownTarget, mtimeEtag} from "../src/lib/file-edit";
 import {writeClipboardText} from "../src/lib/clipboard";
+import {keepEditingFocus} from "../src/lib/keep-editing-focus";
 import type {FileTabsState} from "../src/lib/file-tabs";
 import type {SessionFiles} from "../src/lib/session-files";
 import {Route as PlanDetailRoute} from "../src/routes/api/plans.$filename";
@@ -310,6 +311,95 @@ describe("editGuardReducer", () =>
 		);
 	});
 
+	it("holds a close of the pane only with unsaved edits, and keeps the first held action until it is answered", () =>
+	{
+		const closePane =
+		{
+			type: "closePane",
+		} as const;
+		const request = (path: string, pin: boolean) =>
+			(
+			{
+				type: "request",
+				action:
+				{
+					type: "open",
+					path,
+					pin,
+				},
+				tabs,
+			}) as const;
+		const closing = editGuardReducer(dirty, closePane);
+		const opening = editGuardReducer(dirty, request(README_PATH, false)).state;
+		expect(
+			{
+				clean: editGuardReducer(EMPTY_EDIT_GUARD, closePane),
+				closing,
+				openWhileClosing: editGuardReducer(closing.state, request(README_PATH, false)),
+				closeWhileOpening: editGuardReducer(opening, closePane),
+				otherWhileOpening: editGuardReducer(opening, request(SOURCE_PATH, false)),
+				pinWhileOpening: editGuardReducer(opening, request(README_PATH, true)),
+				discard: editGuardReducer(
+					closing.state,
+					{
+						type: "discard",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				clean:
+				{
+					state: EMPTY_EDIT_GUARD,
+					forward: null,
+				},
+				closing:
+				{
+					state:
+					{
+						dirtyPath: PLAN_PATH,
+						pending:
+						{
+							type: "close-pane",
+						},
+					},
+					forward: null,
+				},
+				openWhileClosing: closing,
+				closeWhileOpening:
+				{
+					state: opening,
+					forward: null,
+				},
+				otherWhileOpening:
+				{
+					state: opening,
+					forward: null,
+				},
+				// A double click's second open pins the file its first one asked for.
+				pinWhileOpening:
+				{
+					state:
+					{
+						dirtyPath: PLAN_PATH,
+						pending:
+						{
+							type: "open",
+							path: README_PATH,
+							pin: true,
+						},
+					},
+					forward: null,
+				},
+				discard:
+				{
+					state: EMPTY_EDIT_GUARD,
+					forward: null,
+				},
+			},
+		);
+	});
+
 	it("a clean report from another path leaves the dirty path alone", () =>
 	{
 		expect(
@@ -341,6 +431,27 @@ describe("editGuardReducer", () =>
 				same: EMPTY_EDIT_GUARD,
 			},
 		);
+	});
+});
+
+describe("keepEditingFocus", () =>
+{
+	it("picks the editor in the viewer unless the asker had the focus ring or the pane is out of sight", () =>
+	{
+		const pane = document.createElement("div");
+		const viewer = document.createElement("div");
+		const editor = document.createElement("textarea");
+		pane.append(viewer);
+		const withoutEditor = keepEditingFocus(false, viewer);
+		viewer.append(editor);
+		const shown = [keepEditingFocus(false, viewer), keepEditingFocus(true, viewer), keepEditingFocus(false, null)];
+		// Files behind another side panel tab.
+		pane.hidden = true;
+		const behindTab = keepEditingFocus(false, viewer);
+		pane.hidden = false;
+		pane.setAttribute("inert", "");
+		const inert = keepEditingFocus(false, viewer);
+		expect([withoutEditor, ...shown, behindTab, inert]).toStrictEqual([viewer, editor, null, null, null, null]);
 	});
 });
 
@@ -2522,6 +2633,186 @@ describe("Files pane editing", () =>
 					editor: true,
 				},
 				left: [],
+			},
+		);
+	});
+
+	it("asks before any close of the pane with unsaved edits; Keep editing keeps them and Discard closes; a clean pane closes at once", async () =>
+	{
+		const pane = await openPane();
+		const editor = await openPlanAndEdit(pane);
+		fireEvent.change(
+			editor,
+			{
+				target:
+				{
+					value: "unsaved",
+				},
+			},
+		);
+		await flush();
+		// jsdom does not track whether focus came from the pointer or the keyboard.
+		// oxlint-disable-next-line typescript/unbound-method -- called with its element below
+		const realMatches = Element.prototype.matches;
+		let ring = true;
+		vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string)
+		{
+			return selector === ":focus-visible" ? ring : realMatches.call(this, selector);
+		});
+		const press = (key: string, code: string, shiftKey: boolean) =>
+		{
+			fireEvent.keyDown(
+				document.activeElement ?? document.body,
+				{
+					key,
+					code,
+					metaKey: true,
+					shiftKey,
+				},
+			);
+		};
+		const closeButton = () =>
+			within(pane).getByRole(
+				"button",
+				{
+					name: "Close",
+				},
+			);
+		const answer = async (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+			await flush();
+		};
+		const paneOpen = () =>
+			screen.queryByRole(
+				"region",
+				{
+					name: "Files",
+					hidden: true,
+				},
+			) !== null;
+		const ask = async (from: HTMLElement, focusVisible: boolean, close: () => void) =>
+		{
+			from.focus();
+			ring = focusVisible;
+			close();
+			await flush();
+			const asked =
+			{
+				dialogs: screen.queryAllByRole("alertdialog").map((dialog) => dialog.textContent),
+				paneOpen: paneOpen(),
+			};
+			await answer("Keep editing");
+			return {
+				...asked,
+				dialogAfter: screen.queryByRole("alertdialog"),
+				text: editor.isConnected ? editor.value : null,
+				focused:
+					document.activeElement === editor
+						? "editor"
+						: (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName),
+			};
+		};
+		const pressClosePane = () =>
+		{
+			press("\\", "Backslash", false);
+		};
+		const shortcut = await ask(editor, true, () =>
+		{
+			pressClosePane();
+			// A second close while the question is open is dropped.
+			pressClosePane();
+		});
+		const toggle = await ask(editor, true, () =>
+		{
+			press("f", "KeyF", true);
+		});
+		const byKeyboard = await ask(closeButton(), true, () =>
+		{
+			fireEvent.click(closeButton());
+		});
+		const byMouse = await ask(closeButton(), false, () =>
+		{
+			fireEvent.click(closeButton());
+		});
+		editor.focus();
+		fireEvent.click(closeButton());
+		await flush();
+		await answer("Discard");
+		const discarded =
+		{
+			paneOpen: paneOpen(),
+			dialog: screen.queryByRole("alertdialog"),
+			focusIn: document.activeElement?.closest("[data-tile-slot]")?.getAttribute("data-tile-slot"),
+		};
+		press("f", "KeyF", true);
+		await flush();
+		const reopened = paneOpen();
+		screen
+			.getByRole(
+				"region",
+				{
+					name: "Files",
+				},
+			)
+			.querySelector<HTMLElement>("button")
+			?.focus();
+		pressClosePane();
+		await flush();
+
+		const asked =
+		{
+			dialogs: [
+				"Discard unsaved changes?Your edits to alpha-plan.md have not been saved. Leaving this tab discards them.Keep editingDiscard",
+			],
+			paneOpen: true,
+			dialogAfter: null,
+			text: "unsaved",
+			focused: "editor",
+		};
+		expect(
+			{
+				shortcut,
+				toggle,
+				byKeyboard,
+				byMouse,
+				discarded,
+				reopened,
+				cleanClose:
+				{
+					paneOpen: paneOpen(),
+					dialog: screen.queryByRole("alertdialog"),
+				},
+			},
+		).toStrictEqual(
+			{
+				shortcut: asked,
+				toggle: asked,
+				byKeyboard:
+				{
+					...asked,
+					focused: "Close",
+				},
+				byMouse: asked,
+				discarded:
+				{
+					paneOpen: false,
+					dialog: null,
+					focusIn: "chat",
+				},
+				reopened: true,
+				cleanClose:
+				{
+					paneOpen: false,
+					dialog: null,
+				},
 			},
 		);
 	});
