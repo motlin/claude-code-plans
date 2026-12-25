@@ -1279,7 +1279,7 @@ describe("backgroundTaskStatus", () =>
 
 describe("backgroundTasksFacts", () =>
 {
-	it("counts the pane's rows and running tasks, with subagents keeping it available", () =>
+	it("counts the pane's rows, running tasks and loops, with subagents keeping it available", () =>
 	{
 		const groups =
 		{
@@ -1287,13 +1287,14 @@ describe("backgroundTasksFacts", () =>
 			finished: [BUILD_TASK],
 		};
 		expect([
-			backgroundTasksFacts(groups, 0),
+			backgroundTasksFacts(groups, 0, 2),
 			backgroundTasksFacts(
 				{
 					running: [],
 					finished: [],
 				},
 				3,
+				0,
 			),
 			backgroundTasksFacts(
 				{
@@ -1301,11 +1302,12 @@ describe("backgroundTasksFacts", () =>
 					finished: [],
 				},
 				0,
+				0,
 			),
 		]).toStrictEqual([
 			{
-				total: 2,
-				running: 1,
+				total: 4,
+				running: 3,
 			},
 			{
 				total: 3,

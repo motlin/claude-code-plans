@@ -61,6 +61,7 @@ import
 	type ClaudeEventsContextValue,
 	type SessionStateObservation,
 	emptyClaudeEventsState,
+	invalidateSessionLoops,
 } from "../hooks/use-claude-events";
 
 // ---------------------------------------------------------------------------
@@ -520,6 +521,11 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				}
 				case DOMAIN_EVENTS.SESSION_HOOK_CONTEXT_CHANGED:
 				{
+					const sessionId = data["sessionId"];
+					if (typeof sessionId === "string" && data["sessionCrons"] !== undefined)
+					{
+						invalidateSessionLoops(queryClient, sessionId);
+					}
 					dispatch(
 						{
 							type: "SSE_EVENT",

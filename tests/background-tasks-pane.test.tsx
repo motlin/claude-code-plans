@@ -6,9 +6,12 @@ import type {ReactNode} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {BackgroundTasksList} from "../src/components/panes/background-tasks-pane";
+import {useSessionLoops} from "../src/components/panes/background-tasks-pane-entry";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
+import {sessionLoopsQueryOptions} from "../src/lib/api/routines";
 import type {BackgroundTask, BackgroundTaskGroups} from "../src/lib/background-tasks";
+import type {SessionLoop} from "../src/lib/routines";
 import {openTaskRows, requestBackgroundTaskFocus, setTaskRowsOpen} from "../src/lib/background-task-focus";
 import {iconFontSize} from "../src/lib/icon-sizes";
 import {defaultPaneLayout} from "../src/lib/pane-layout";
@@ -189,11 +192,118 @@ function regionSummary(name: string)
 const TASK_PRE =
 	"max-h-[200px] overflow-y-auto rounded-sm font-mono text-code leading-5 text-muted-as-secondary focus-visible:shadow-focus focus-visible:outline-hidden whitespace-pre-wrap break-all";
 
+describe("useSessionLoops", () =>
+{
+	it("reads the session's loops only while its process runs", () =>
+	{
+		const loop: SessionLoop =
+		{
+			id: "10091a5e",
+			cron: "*/5 * * * *",
+			humanSchedule: "Every 5 minutes",
+			recurring: true,
+			prompt: "Poll the fabricated queue",
+			nextRunAt: 252_000,
+		};
+		const client = new QueryClient();
+		client.setQueryData(sessionLoopsQueryOptions("session-alice").queryKey, [loop]);
+		const {result, rerender} = renderHook(
+			({live}) => useSessionLoops("session-alice", live),
+			{
+				initialProps:
+				{
+					live: true,
+				},
+				wrapper: ({children}: {children: ReactNode}) => (
+					<QueryClientProvider client={client}>{children}</QueryClientProvider>
+				),
+			},
+		);
+		const running = result.current;
+		rerender(
+			{
+				live: false,
+			},
+		);
+
+		expect([running, result.current]).toStrictEqual([[loop], []]);
+	});
+});
+
 describe("BackgroundTasksList", () =>
 {
-	it("groups running and finished rows under upstream's headings, Finished collapsed while something runs", () =>
+	it("groups running and finished rows under upstream's headings, loops after the running tasks, Finished collapsed while something runs", () =>
 	{
-		render(<BackgroundTasksList groups={GROUPS} />);
+		const now = new Date(2026, 8, 28, 10, 0).getTime();
+		vi.useFakeTimers(
+			{
+				now,
+			},
+		);
+		const loop = (overrides: Partial<SessionLoop> & Pick<SessionLoop, "id">): SessionLoop => (
+		{
+			cron: "*/5 * * * *",
+			humanSchedule: "Every 5 minutes",
+			recurring: true,
+			prompt: "",
+			nextRunAt: now + 252_000,
+			...overrides,
+		});
+		const loops = [
+			loop(
+				{
+					id: "10093a5e",
+					cron: "30 14 28 9 *",
+					humanSchedule: "30 14 28 9 *",
+					recurring: false,
+					nextRunAt: null,
+				},
+			),
+			loop(
+				{
+					id: "10092a5e",
+					cron: "30 14 28 9 *",
+					humanSchedule: "30 14 28 9 *",
+					recurring: false,
+					prompt: "Check the fabricated deploy",
+					nextRunAt: new Date(2026, 8, 28, 14, 30).getTime(),
+				},
+			),
+			loop(
+				{
+					id: "10091a5e",
+					prompt: "Poll the fabricated queue",
+				},
+			),
+			loop(
+				{
+					id: "10094a5e",
+					cron: "0 * * * *",
+					humanSchedule: null,
+					nextRunAt: now + 3_600_000,
+				},
+			),
+		];
+		const {rerender} = render(<BackgroundTasksList groups={GROUPS} loops={loops} />);
+		const loopRows = () =>
+			screen
+				.getAllByRole(
+					"group",
+					{
+						name: /^(Loop|Once): /,
+					},
+				)
+				.map((row) => [
+					row.getAttribute("aria-label"),
+					...[...row.children].map((line) => [...line.children].map((part) => part.textContent)),
+				]);
+		const recurringRow = screen.getByRole(
+			"group",
+			{
+				name: "Loop: Poll the fabricated queue",
+			},
+		);
+		const taskList = document.querySelector("section [data-task-list]");
 
 		expect(
 			{
@@ -201,16 +311,58 @@ describe("BackgroundTasksList", () =>
 				cards: cards(),
 				toggle: finishedToggle().getAttribute("aria-expanded"),
 				meta: screen.queryByText("Bash · Running"),
+				loops: loopRows(),
+				followTasks: taskList?.nextElementSibling?.contains(recurringRow),
+				countdown: recurringRow.querySelector("span.tabular-nums > span.tabular-nums")?.outerHTML,
+				chip: recurringRow.querySelector("bdi")?.outerHTML,
 			},
 		).toStrictEqual(
 			{
-				sections: ["Running2", "Finished1"],
+				sections: ["Running6", "Finished1"],
 				cards: ["Serve the fabricated app", "Review the fabricated diff"],
 				toggle: "false",
 				meta: null,
+				loops: [
+					[
+						"Loop: Poll the fabricated queue",
+						["Poll the fabricated queue", "Next 4m 12s"],
+						["Every 5 minutes", "*/5 * * * *"],
+					],
+					["Loop: Recurring loop", ["Recurring loop", "Next 1h"], ["0 * * * *"]],
+					[
+						"Once: Check the fabricated deploy",
+						["Check the fabricated deploy", "Next 4h 30m"],
+						["today at 2:30 PM"],
+					],
+					["Once: Scheduled prompt", ["Scheduled prompt", ""], ["30 14 28 9 *"]],
+				],
+				followTasks: true,
+				countdown: '<span class="tabular-nums">Next 4m 12s</span>',
+				chip: '<bdi dir="ltr" class="inline-block max-w-full text-muted-as-secondary">*/5 * * * *</bdi>',
 			},
 		);
 		expect(document.querySelector("h3 .text-danger")).toBeNull();
+
+		act(() =>
+		{
+			vi.advanceTimersByTime(1000);
+		});
+		const ticked = loopRows()[0]?.[1];
+		rerender(<BackgroundTasksList groups={POLL_GROUPS} loops={loops.slice(2, 3)} />);
+
+		expect(
+			{
+				ticked,
+				loopOnly: sections(),
+				finishedOpen: finishedToggle().getAttribute("aria-expanded"),
+			},
+		).toStrictEqual(
+			{
+				ticked: ["Poll the fabricated queue", "Next 4m 11s"],
+				loopOnly: ["Running1", "Finished1"],
+				finishedOpen: "false",
+			},
+		);
 	});
 
 	it("sums failed finished tasks after the Finished count, like upstream's '· 1 failed'", () =>

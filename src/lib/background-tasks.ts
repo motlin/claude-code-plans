@@ -210,11 +210,12 @@ export function runningDismissedIds(groups: BackgroundTaskGroups, dismissed: Rea
 
 /**
  * Side panel launcher facts for the pane: `total` counts what the pane lists (task
- * rows, plus the session's subagents, which the pane links to).
+ * and loop rows, plus the session's subagents, which the pane links to).
  */
 export function backgroundTasksFacts(
 	groups: BackgroundTaskGroups,
 	subagentCount: number,
+	loopCount: number,
 ):
 {
 	total: number;
@@ -222,8 +223,8 @@ export function backgroundTasksFacts(
 }
 {
 	return {
-		total: groups.running.length + groups.finished.length + subagentCount,
-		running: groups.running.length,
+		total: groups.running.length + groups.finished.length + subagentCount + loopCount,
+		running: groups.running.length + loopCount,
 	};
 }
 

@@ -100,6 +100,7 @@ const BASE: SessionRailInputs =
 		running: [],
 		finished: [],
 	},
+	loops: [],
 	pr: null,
 	prStatus: null,
 	goal: null,
@@ -2809,11 +2810,87 @@ describe("Background tasks card", () =>
 		).toStrictEqual(["Open Task 1 in background tasks"]);
 	});
 
-	it("shows how long a running task has run", async () =>
+	it("shows how long a running task has run, after the loops with their next run, which open the pane", async () =>
 	{
-		await renderCards(withTasks([runningTask(1, new Date(Date.now() - 2 * 3_600_000).toISOString())]));
+		const now = new Date(2026, 8, 28, 10, 0).getTime();
+		vi.spyOn(Date, "now").mockReturnValue(now);
+		const open = vi.fn<BackgroundTasksOpener["open"]>();
+		const inputs: SessionRailInputs =
+		{
+			...withTasks([runningTask(1, new Date(now - 2 * 3_600_000).toISOString())]),
+			loops: [
+				{
+					id: "10092a5e",
+					cron: "30 14 28 9 *",
+					humanSchedule: null,
+					recurring: false,
+					prompt: "",
+					nextRunAt: null,
+				},
+				{
+					id: "10091a5e",
+					cron: "*/5 * * * *",
+					humanSchedule: "Every 5 minutes",
+					recurring: true,
+					prompt: "Poll the fabricated queue",
+					nextRunAt: now + 252_000,
+				},
+			],
+		};
+		const rerender = await renderCards(
+			inputs,
+			undefined,
+			{
+				open,
+				running: new Map(),
+			},
+		);
+		const opener = screen.getByRole(
+			"button",
+			{
+				name: "Open Poll the fabricated queue in Background tasks",
+			},
+		);
+		fireEvent.click(opener);
+		const listed = rows("Background tasks");
+		const summary = cards().find(([title]) => title === "backgroundTasks");
+		rerender(
+			{
+				...inputs,
+				backgroundTasks:
+				{
+					running: [],
+					finished: [],
+				},
+			},
+		);
 
-		expect(rows("Background tasks")).toStrictEqual([["Task 1", "2h 0m"]]);
+		expect(
+			{
+				listed,
+				summary,
+				title: opener.title,
+				icon: opener.querySelector("svg")?.classList.contains("lucide-clock"),
+				opened: open.mock.calls,
+				loopsOnly: rows("Background tasks"),
+			},
+		).toStrictEqual(
+			{
+				listed: [
+					["Poll the fabricated queue", "Next 4m 12s"],
+					["Scheduled prompt", null],
+					["Task 1", "2h 0m"],
+				],
+				summary: ["backgroundTasks", "3 running"],
+				title: "Every 5 minutes */5 * * * *",
+				icon: true,
+				opened: [[undefined]],
+				loopsOnly: [
+					["Poll the fabricated queue", "Next 4m 12s"],
+					["Scheduled prompt", null],
+				],
+			},
+		);
 	});
 
 	it("gives the finished row the agents icon", async () =>

@@ -1,9 +1,12 @@
+import {useQuery} from "@tanstack/react-query";
 import {useEffect, useMemo} from "react";
 
 import type {BackgroundTaskStop} from "../../hooks/use-background-task-stop";
+import {sessionLoopsQueryOptions} from "../../lib/api/routines";
 import type {SessionWorkflowRun} from "../../lib/api/session-workflow-runs";
 import {type BackgroundTaskGroups, runningDismissedIds, withoutDismissed} from "../../lib/background-tasks";
 import {undismissTasks, useDismissedTasks} from "../../lib/dismissed-tasks";
+import type {SessionLoop} from "../../lib/routines";
 import {ClearFinishedTasksButton} from "./background-tasks-header-actions";
 import {deferredPane} from "./deferred-pane";
 import {registerPane} from "./pane-registry";
@@ -30,6 +33,23 @@ export function useVisibleBackgroundTasks(sessionId: string, groups: BackgroundT
 	return useMemo(() => withoutDismissed(groups, dismissed), [groups, dismissed]);
 }
 
+const NO_LOOPS: readonly SessionLoop[] = [];
+
+/**
+ * The session's running loops and scheduled prompts, which the pane and the rail list with its tasks. They end with the
+ * session's process, so nothing is fetched while it isn't running.
+ */
+export function useSessionLoops(sessionId: string, processLive: boolean): readonly SessionLoop[]
+{
+	const {data} = useQuery(
+		{
+			...sessionLoopsQueryOptions(sessionId),
+			enabled: processLive,
+		},
+	);
+	return processLive && data !== undefined ? data : NO_LOOPS;
+}
+
 /** Registers the `background-tasks` pane kind for this session while mounted. */
 export function useRegisterBackgroundTasksPane(
 	sessionId: string,
@@ -37,6 +57,7 @@ export function useRegisterBackgroundTasksPane(
 	subagentCount: number,
 	workflowRuns?: readonly SessionWorkflowRun[],
 	stop: BackgroundTaskStop | null = null,
+	loops: readonly SessionLoop[] = NO_LOOPS,
 ): void
 {
 	useEffect(
@@ -55,6 +76,7 @@ export function useRegisterBackgroundTasksPane(
 							props={
 							{
 								groups,
+								loops,
 								sessionId,
 								stop,
 								subagents:
@@ -73,6 +95,6 @@ export function useRegisterBackgroundTasksPane(
 					),
 				},
 			),
-		[sessionId, groups, subagentCount, workflowRuns, stop],
+		[sessionId, groups, subagentCount, workflowRuns, stop, loops],
 	);
 }

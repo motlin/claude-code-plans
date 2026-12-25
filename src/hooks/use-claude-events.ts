@@ -62,7 +62,7 @@ import type {StreamDrop} from "../lib/stream-drop";
 import type {ComposerServerState} from "../lib/composer-state";
 import type {Notification, NotificationsData} from "../lib/api/notifications";
 import {invalidateSessionIdentities} from "../lib/api/session-identity";
-import {routinesQueryOptions} from "../lib/api/routines";
+import {routinesQueryOptions, sessionLoopsQueryOptions} from "../lib/api/routines";
 
 // ---------------------------------------------------------------------------
 // State types
@@ -1018,6 +1018,16 @@ export function applySessionsChanged(queryClient: QueryClient, {added, updated, 
 	for (const session of updated) invalidateSessionDetail(queryClient, session);
 }
 
+/** A session's loops come from its indexed transcript and its latest Stop hook, so either changing makes them stale. */
+export function invalidateSessionLoops(queryClient: QueryClient, sessionId: string): void
+{
+	void queryClient.invalidateQueries(
+		{
+			queryKey: sessionLoopsQueryOptions(sessionId).queryKey,
+		},
+	);
+}
+
 function invalidateSessionDetail(queryClient: QueryClient, session: SessionSummaryPayload): void
 {
 	// Invalidate session detail metadata like messageCount, gitBranch, and summary.
@@ -1031,6 +1041,7 @@ function invalidateSessionDetail(queryClient: QueryClient, session: SessionSumma
 			exact: true,
 		},
 	);
+	invalidateSessionLoops(queryClient, session.id);
 	// The rail's Remote Control row reads the open-in data; refetch it only when
 	// the registry's bridge state moved (a `/remote-control` typed in the terminal).
 	const {queryKey: openInKey} = sessionOpenInQueryOptions(session.id);
@@ -1579,7 +1590,7 @@ export async function applySessionTranscriptRewritten(queryClient: QueryClient, 
 /**
  * Catch up after the SSE stream reconnects. Only the read models that the
  * missed live events would have refreshed are invalidated: session lists,
- * active sessions, session metadata and transcripts, approvals,
+ * active sessions, session metadata, transcripts and loops, approvals,
  * notifications and pending questions. Everything else stays cached rather than refetching on
  * every dropped connection. A transcript refetch serves the tail and any lines
  * between it and the cached window, which `transcriptQueryOptions` merges, so
@@ -1597,7 +1608,8 @@ export function applyReconnected(queryClient: QueryClient): void
 			predicate: ({queryKey}) =>
 				queryKey[0] === sessionRoot &&
 				typeof queryKey[1] === "string" &&
-				(queryKey.length === 2 || (queryKey.length === 3 && queryKey[2] === "transcript")),
+				(queryKey.length === 2 ||
+					(queryKey.length === 3 && (queryKey[2] === "transcript" || queryKey[2] === "loops"))),
 		},
 	);
 	void queryClient.invalidateQueries(

@@ -1,5 +1,6 @@
 import {z} from "zod";
 import {formatCount} from "./pluralize";
+import {loopCountdown} from "./elapsed-format";
 import {asRecord} from "./narrow";
 import {toolInputSchemas} from "./tool-input-schemas";
 
@@ -58,7 +59,7 @@ export const SessionLoopSchema = z.strictObject(
 		nextRunAt: z.number().nullable(),
 	},
 );
-type SessionLoop = z.infer<typeof SessionLoopSchema>;
+export type SessionLoop = z.infer<typeof SessionLoopSchema>;
 
 const CronCreateResultSchema = z.strictObject(
 	{
@@ -436,6 +437,45 @@ export function loopNextRunAt(
 ): number | null
 {
 	return loop.nextRunAt > now || !loop.recurring ? loop.nextRunAt : nextCronRun(loop.cron, now);
+}
+
+function sessionLoopNextRunAt({cron, recurring, nextRunAt}: SessionLoop, now: number): number | null
+{
+	if (nextRunAt === null) return null;
+	return loopNextRunAt(
+		{
+			cron,
+			recurring,
+			nextRunAt,
+		},
+		now,
+	);
+}
+
+/** Upstream's `xF` and `QI`: "Next 4m 12s", or null when the loop has no known next run. */
+export function loopNextRunText(loop: SessionLoop, now: number): string | null
+{
+	const nextRunAt = sessionLoopNextRunAt(loop, now);
+	return nextRunAt === null ? null : `Next ${loopCountdown(nextRunAt - now)}`;
+}
+
+/** The loops as upstream lists them: soonest next run first, those without one last. */
+export function loopsByNextRun(loops: readonly SessionLoop[], now: number): SessionLoop[]
+{
+	const nextRun = (loop: SessionLoop) => sessionLoopNextRunAt(loop, now) ?? Number.MAX_SAFE_INTEGER;
+	return loops.toSorted((a, b) => nextRun(a) - nextRun(b));
+}
+
+/** A loop's title: its prompt, else upstream's name for its kind. */
+export function loopTitle(loop: SessionLoop): string
+{
+	return nonEmpty(loop.prompt) ?? (loop.recurring ? "Recurring loop" : "Scheduled prompt");
+}
+
+/** Upstream's `BP`: the cron to show beside a human schedule that says something else. */
+export function loopCronChip({cron, humanSchedule}: SessionLoop): string | null
+{
+	return humanSchedule === null || humanSchedule === cron ? null : cron;
 }
 
 // ---------------------------------------------------------------------------

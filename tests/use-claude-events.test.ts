@@ -11,6 +11,7 @@ import
 	applySessionAdded,
 	applySessionLinesAppended,
 	applySessionRemoved,
+	applyReconnected,
 	applySessionUpdated,
 	applyTaskChanged,
 	cachedSessionSummary,
@@ -26,7 +27,7 @@ import
 	type PlanSummaryPayload,
 	type SessionSummaryPayload,
 } from "../src/lib/hook-events";
-import {routinesQueryOptions} from "../src/lib/api/routines";
+import {routinesQueryOptions, sessionLoopsQueryOptions} from "../src/lib/api/routines";
 import {sessionQueryKeys, transcriptQueryOptions, type TranscriptData} from "../src/lib/api/sessions";
 import type {LiveSubagentNode} from "../src/lib/live-subagent-store";
 
@@ -820,7 +821,7 @@ describe("applySessionRemoved", () =>
 
 describe("applySessionUpdated", () =>
 {
-	it("invalidates every registered session-list shape and the routines", () =>
+	it("invalidates every registered session-list shape, the routines and the session's loops", () =>
 	{
 		const queryClient = new QueryClient();
 		const groupedKey = sessionQueryKeys.grouped();
@@ -842,7 +843,11 @@ describe("applySessionUpdated", () =>
 			},
 		);
 
+		const loopsKey = sessionLoopsQueryOptions("a1").queryKey;
+		const otherLoopsKey = sessionLoopsQueryOptions("b2").queryKey;
 		queryClient.setQueryData(routinesQueryOptions.queryKey, []);
+		queryClient.setQueryData(loopsKey, []);
+		queryClient.setQueryData(otherLoopsKey, []);
 
 		applySessionUpdated(
 			queryClient,
@@ -860,7 +865,9 @@ describe("applySessionUpdated", () =>
 			queryClient.getQueryState(recentKey)?.isInvalidated,
 			queryClient.getQueryState(recentInfiniteKey)?.isInvalidated,
 			queryClient.getQueryState(routinesQueryOptions.queryKey)?.isInvalidated,
-		]).toStrictEqual([true, true, true, true]);
+			queryClient.getQueryState(loopsKey)?.isInvalidated,
+			queryClient.getQueryState(otherLoopsKey)?.isInvalidated,
+		]).toStrictEqual([true, true, true, true, true, false]);
 	});
 
 	it("refetches the default recent list that session pages read even while no list observes it", async () =>
@@ -1002,6 +1009,24 @@ describe("applySessionUpdated", () =>
 				stillEnded: false,
 			},
 		);
+	});
+});
+
+describe("applyReconnected", () =>
+{
+	it("invalidates a session's transcript and loops, which missed events change, but not its resources", () =>
+	{
+		const queryClient = new QueryClient();
+		const keys = [
+			sessionQueryKeys.transcript("a1"),
+			sessionLoopsQueryOptions("a1").queryKey,
+			sessionQueryKeys.resources("a1"),
+		];
+		for (const key of keys) queryClient.setQueryData(key, []);
+
+		applyReconnected(queryClient);
+
+		expect(keys.map((key) => queryClient.getQueryState(key)?.isInvalidated)).toStrictEqual([true, true, false]);
 	});
 });
 

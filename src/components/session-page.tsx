@@ -90,6 +90,7 @@ import
 {
 	preloadBackgroundTasksPane,
 	useRegisterBackgroundTasksPane,
+	useSessionLoops,
 	useVisibleBackgroundTasks,
 } from "./panes/background-tasks-pane-entry";
 import {preloadLinksPane, useRegisterLinksPane} from "./panes/links-pane-entry";
@@ -994,17 +995,18 @@ function SessionView({
 		};
 	}, [inlinePlanId, pendingCall, dockedPlan]);
 	const inFlightRow = workingMarkerState.status === "working" && pendingCall !== null;
+	const processLive = sessionProcessLive(
+		{
+			hookActive: isActive,
+			summaryState: sessionSummaryState,
+		},
+	);
 	const backgroundTasks = useMemo(
 		() =>
 			extractBackgroundTasks(
 				transcript.records,
 				{
-					sessionActive: sessionProcessLive(
-						{
-							hookActive: isActive,
-							summaryState: sessionSummaryState,
-						},
-					),
+					sessionActive: processLive,
 					processStartedAt: sessionSummary?.processStartedAt ?? null,
 					teammates: subagents,
 					sidechainTasks: subagents.flatMap((subagent) => subagent.backgroundTasks ?? []),
@@ -1019,14 +1021,14 @@ function SessionView({
 			),
 		[
 			transcript.records,
-			isActive,
-			sessionSummaryState,
+			processLive,
 			sessionSummary?.processStartedAt,
 			subagents,
 			activeSubagents,
 			hookContext?.backgroundTasks,
 		],
 	);
+	const sessionLoops = useSessionLoops(sessionId, processLive);
 	const visibleBackgroundTasks = useVisibleBackgroundTasks(sessionId, backgroundTasks);
 	const runningBackgroundLaunches = useMemo(
 		() =>
@@ -1326,6 +1328,7 @@ function SessionView({
 		subagents.length,
 		workflowRuns,
 		backgroundTaskStop,
+		sessionLoops,
 	);
 	const agentsKilledMarker = useMemo(() => latestAgentsKilledId(transcript.records), [transcript.records]);
 	const nestedStop = useNestedStop(
@@ -3035,12 +3038,7 @@ function SessionView({
 											gitBranch: data.gitBranch,
 											model: composerChin.model,
 											herdrPane: herdr.panes.find((pane) => pane.sessionId === sessionId) ?? null,
-											live: sessionProcessLive(
-												{
-													hookActive: isActive,
-													summaryState: sessionSummaryState,
-												},
-											),
+											live: processLive,
 											working: workingMarkerState.status !== "idle",
 											canToggleRemoteControl,
 											usage: composerChin.usage,
@@ -3055,6 +3053,7 @@ function SessionView({
 											artifacts: sessionArtifacts,
 											outputFiles,
 											backgroundTasks: visibleBackgroundTasks,
+											loops: sessionLoops,
 											taskStop: backgroundTaskStop,
 											pr: data.pr ?? null,
 											prStatus: data.prStatus ?? null,
@@ -3116,6 +3115,7 @@ function SessionView({
 																			backgroundTasks: backgroundTasksFacts(
 																				backgroundTasks,
 																				subagents.length,
+																				sessionLoops.length,
 																			),
 																			subagentCount: subagents.length,
 																		}}
@@ -3821,12 +3821,7 @@ function SessionView({
 														head={
 															liveHerdrPrompt.state.prompt === "" &&
 															!(
-																sessionProcessLive(
-																	{
-																		hookActive: isActive,
-																		summaryState: sessionSummaryState,
-																	},
-																) &&
+																processLive &&
 																processed.lines.some(
 																	(line) => line.type === "queued-prompt",
 																)

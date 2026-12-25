@@ -48,6 +48,15 @@ import
 	taskFamilyGroups,
 } from "../../lib/background-task-families";
 import {loopCountdown} from "../../lib/elapsed-format";
+import
+{
+	formatNextRun,
+	loopCronChip,
+	loopNextRunText,
+	loopsByNextRun,
+	loopTitle,
+	type SessionLoop,
+} from "../../lib/routines";
 import {requestSubagentFocus} from "../../lib/subagent-focus-requests";
 import {BackgroundTaskStopButton, STOPPING_LABEL} from "../background-task-stop-button";
 import {CommandTokens} from "../tool-renderers/bash-renderer";
@@ -62,6 +71,7 @@ import {WorkflowTaskCard} from "./workflow-task-card";
 import {BOX_ROOM_SCROLL_CLASS} from "./pane-classes";
 
 const NO_WORKFLOW_RUNS: readonly SessionWorkflowRun[] = [];
+const NO_LOOPS: readonly SessionLoop[] = [];
 
 /** Upstream `gap-xs` (8px): between a section's heading, rows and pieces. */
 const GAP_XS = "gap-g6";
@@ -842,6 +852,56 @@ function TaskCards({
 	);
 }
 
+/** Upstream `SF` on its `bF` row: a loop's prompt and next run, over its schedule. */
+function LoopRow({loop, now}: {loop: SessionLoop; now: number})
+{
+	const title = loopTitle(loop);
+	const next = loopNextRunText(loop, now);
+	const chip = loopCronChip(loop);
+	const onceAt = loop.recurring || chip !== null ? null : loop.nextRunAt;
+	return (
+		<div data-task-piece="" className={PIECE.only}>
+			<div
+				role="group"
+				aria-label={`${loop.recurring ? "Loop" : "Once"}: ${title}`}
+				className={`flex min-w-0 flex-col py-md pe-md ${UNDER_ROW} select-text`}
+			>
+				<span className="flex min-h-5 min-w-0 items-baseline gap-g6">
+					<span className="min-w-0 flex-1 break-words text-body-medium text-primary">{title}</span>
+					<span className={`${STATUS} empty:hidden`}>
+						{next !== null && <span className="tabular-nums">{next}</span>}
+					</span>
+				</span>
+				<span
+					className={`flex min-h-5 min-w-0 flex-wrap items-center gap-x-g6 gap-y-0 ${NOTE} [overflow-wrap:anywhere]`}
+				>
+					<span>{onceAt === null ? (loop.humanSchedule ?? loop.cron) : formatNextRun(onceAt, now)}</span>
+					{chip !== null && (
+						<bdi dir="ltr" className="inline-block max-w-full text-muted-as-secondary">
+							{chip}
+						</bdi>
+					)}
+				</span>
+			</div>
+		</div>
+	);
+}
+
+/** The session's loops, their countdowns ticking together. */
+function LoopRows({loops}: {loops: readonly SessionLoop[]})
+{
+	const now = useNow();
+	return (
+		<div role="list" className={`flex flex-col ${GAP_XS}`}>
+			{loopsByNextRun(loops, now).map((loop) => (
+				<div key={loop.id} role="listitem">
+					<LoopRow loop={loop} now={now} />
+				</div>
+			))}
+		</div>
+	);
+}
+
 /**
  * Finished-open and per-row open state: the session's in-memory store (kept
  * across pane remounts until reload, like upstream), or component state when
@@ -1024,12 +1084,15 @@ function useFocusedTaskId(rootRef: RefObject<HTMLDivElement | null>): string | u
  */
 export function BackgroundTasksList({
 	groups,
+	loops = NO_LOOPS,
 	subagents,
 	sessionId,
 	workflowRuns = NO_WORKFLOW_RUNS,
 	stop = null,
 }: {
 	groups: BackgroundTaskGroups;
+	/** The session's running loops and scheduled prompts, listed after its running tasks. */
+	loops?: readonly SessionLoop[];
 	/** The session's workflow runs, whose progress the workflow cards draw. */
 	workflowRuns?: readonly SessionWorkflowRun[];
 	/** The session whose task output files the cards may read. */
@@ -1048,6 +1111,7 @@ export function BackgroundTasksList({
 	const rowStop = sessionId === undefined ? null : stop;
 	const families = useMemo(() => taskFamilyGroups(groups), [groups]);
 	const {running, finished} = families;
+	const runningCount = running.length + loops.length;
 	const finishedTasks = finished.flatMap(familyTasks);
 	const failedCount = finishedTasks.filter((task) => task.status === "failed").length;
 	const subagentCount = subagents?.count ?? 0;
@@ -1060,13 +1124,13 @@ export function BackgroundTasksList({
 	// that folded as it ended.
 	const finishedOpen =
 		finishedExpanded ??
-		(running.length === 0 || finishedTasks.some((task) => (recordedRows.get(task.id) ?? false) !== false));
+		(runningCount === 0 || finishedTasks.some((task) => (recordedRows.get(task.id) ?? false) !== false));
 	const rootRef = useRef<HTMLDivElement>(null);
 	const focusTarget = useTaskFocusRequests(sessionId, families, rootRef);
 	const focusedId = useFocusedTaskId(rootRef);
 	const keepIds = new Set([focusTarget, focusedId].filter((id) => id !== undefined));
 
-	if (running.length === 0 && finished.length === 0 && subagentCount === 0)
+	if (runningCount === 0 && finished.length === 0 && subagentCount === 0)
 		return (
 			<PaneScroller>
 				<EmptyPlaceholder />
@@ -1075,20 +1139,23 @@ export function BackgroundTasksList({
 	return (
 		<PaneScroller>
 			<div ref={rootRef} className="flex min-w-[220px] flex-col gap-8 px-p8 py-p8">
-				{running.length > 0 && (
+				{runningCount > 0 && (
 					<section className={`flex flex-col ${GAP_XS}`}>
-						<RunningHeading count={running.length} />
-						<TaskCards
-							families={running}
-							sessionId={sessionId}
-							inRunning
-							openRows={openRows}
-							setRowOpen={setRowOpen}
-							workflowRuns={workflowRuns}
-							keepIds={keepIds}
-							stop={rowStop}
-							stoppingIds={stoppingIds}
-						/>
+						<RunningHeading count={runningCount} />
+						{running.length > 0 && (
+							<TaskCards
+								families={running}
+								sessionId={sessionId}
+								inRunning
+								openRows={openRows}
+								setRowOpen={setRowOpen}
+								workflowRuns={workflowRuns}
+								keepIds={keepIds}
+								stop={rowStop}
+								stoppingIds={stoppingIds}
+							/>
+						)}
+						{loops.length > 0 && <LoopRows loops={loops} />}
 					</section>
 				)}
 				{finished.length > 0 && (
