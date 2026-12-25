@@ -76,6 +76,7 @@ import
 } from "./pending-question-store";
 import {clearPendingPlan, getPendingPlan, pendingPlanFromToolInput, setPendingPlan} from "./pending-plan-store";
 import {forgetHookContext, recordHookContext} from "./hook-context-store";
+import {forgetSessionPanesInView} from "./panes-in-view-store";
 import
 {
 	addPendingElicitation,
@@ -930,6 +931,7 @@ export async function dispatchHookEvent({
 			expirePendingApprovalForSession(event.session_id);
 			store.markSessionEnded(event.session_id);
 			forgetHookContext(event.session_id);
+			forgetSessionPanesInView(event.session_id);
 			broadcast(
 				SSE_EVENTS.SESSION_END,
 				{

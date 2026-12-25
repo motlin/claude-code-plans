@@ -10,6 +10,8 @@ import type {HookBackgroundTaskPayload, HookEvent, HookSessionCronPayload} from 
 import {addNotification, getNotifications, clearAllNotifications} from "../src/lib/notifications-store";
 import {addClient, removeClient} from "../src/lib/sse-broadcast";
 import {clearLiveSubagents} from "../src/lib/live-subagent-store";
+import {panesInViewReminder} from "../src/lib/panes-in-view";
+import {rememberPanesInView, takePanesInViewReminder} from "../src/lib/panes-in-view-store";
 import {clearSessionRegistry, refreshSessionRegistry} from "../src/lib/session-registry-store";
 import * as schema from "../src/lib/db/schema";
 import {getSessionViewedState} from "../src/lib/db/viewed-state";
@@ -900,10 +902,17 @@ describe("dispatchHookEvent", () =>
 		]);
 	});
 
-	it("SessionEnd broadcasts both lifecycle SESSION_END and domain SESSION_ENDED", async () =>
+	it("SessionEnd broadcasts both lifecycle SESSION_END and domain SESSION_ENDED, and drops only that session's waiting panes-in-view reminders", async () =>
 	{
 		const broadcasts: Broadcast[] = [];
 		const {store, endedCalls} = makeStore();
+		const panes = [
+			{
+				kind: "plan",
+			},
+		] as const;
+		rememberPanesInView("abc-123", "Explain the plan", panes);
+		rememberPanesInView("def-456", "Explain the plan", panes);
 		await dispatchHookEvent(
 			{
 				event:
@@ -929,6 +938,9 @@ describe("dispatchHookEvent", () =>
 		);
 
 		expect(endedCalls).toStrictEqual(["abc-123"]);
+		expect(
+			["abc-123", "def-456"].map((sessionId) => takePanesInViewReminder(sessionId, "Explain the plan")),
+		).toStrictEqual([null, panesInViewReminder(panes)]);
 		expect(broadcasts.find((b) => b.type === SSE_EVENTS.SESSION_END)!.data).toStrictEqual(
 			{
 				sessionId: "abc-123",

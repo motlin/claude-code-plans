@@ -1,6 +1,7 @@
 import {getActiveSessionEntries, getActiveSessionEntry, type ActiveSessionEntry} from "../active-session-store";
 import type {PendingQuestion} from "../hook-events";
 import {ShownPaneSchema} from "../panes-in-view";
+import {forgetPanesInView, rememberPanesInView} from "../panes-in-view-store";
 import {getPendingQuestion} from "../pending-question-store";
 import {rejectCrossSite} from "../same-origin-guard";
 import {herdrRequest, type HerdrResult} from "./client";
@@ -18,7 +19,7 @@ const HerdrPromptSchema = z.object(
 		prompt: z.string(),
 		/** Sent right after a skipped question: may type while the turn works on, as long as no dialog is open. */
 		midTurn: z.boolean().optional(),
-		/** The panes shown at Send. Never typed into the terminal, whose text stays as the person wrote it. */
+		/** The panes shown at Send. Never typed into the terminal: the UserPromptSubmit hook fetches their reminder. */
 		panesInView: z.array(ShownPaneSchema).optional(),
 	},
 );
@@ -222,6 +223,46 @@ async function typeMidTurnPrompt(
 		: entered;
 }
 
+async function sendPrompt(
+	{sessionId, prompt, midTurn}: z.infer<typeof HerdrPromptSchema>,
+	dependencies: HerdrPromptDependencies,
+): Promise<Response>
+{
+	if (midTurn === true && prompt.trim() !== "" && dependencies.midTurn.ready(sessionId))
+	{
+		const typed = await typeMidTurnPrompt(sessionId, prompt, dependencies.midTurn);
+		return typed.ok
+			? Response.json(
+					{
+						ok: true,
+					},
+				)
+			: herdrFailure(typed.code, typed.message);
+	}
+
+	const target = await dependencies.resolveTarget(sessionId);
+	if (!target.ok) return herdrFailure(target.code, target.message);
+
+	const response = await dependencies.request(
+		{
+			id: dependencies.createRequestId(),
+			method: "agent.prompt",
+			params:
+			{
+				target: target.value.paneId,
+				text: prompt,
+			},
+		},
+	);
+	if (!response.ok) return herdrFailure(response.code, response.message);
+
+	return Response.json(
+		{
+			ok: true,
+		},
+	);
+}
+
 export async function handleHerdrPrompt(
 	request: Request,
 	dependencies: HerdrPromptDependencies = defaultHerdrPromptDependencies,
@@ -256,38 +297,10 @@ export async function handleHerdrPrompt(
 		);
 	}
 
-	const {sessionId, prompt, midTurn} = parsed.data;
-	if (midTurn === true && prompt.trim() !== "" && dependencies.midTurn.ready(sessionId))
-	{
-		const typed = await typeMidTurnPrompt(sessionId, prompt, dependencies.midTurn);
-		return typed.ok
-			? Response.json(
-					{
-						ok: true,
-					},
-				)
-			: herdrFailure(typed.code, typed.message);
-	}
-
-	const target = await dependencies.resolveTarget(sessionId);
-	if (!target.ok) return herdrFailure(target.code, target.message);
-
-	const response = await dependencies.request(
-		{
-			id: dependencies.createRequestId(),
-			method: "agent.prompt",
-			params:
-			{
-				target: target.value.paneId,
-				text: prompt,
-			},
-		},
-	);
-	if (!response.ok) return herdrFailure(response.code, response.message);
-
-	return Response.json(
-		{
-			ok: true,
-		},
-	);
+	const {sessionId, prompt, panesInView} = parsed.data;
+	// The hook fires as soon as Enter lands, so its reminder must be waiting before anything is typed.
+	rememberPanesInView(sessionId, prompt, panesInView ?? []);
+	const response = await sendPrompt(parsed.data, dependencies);
+	if (!response.ok) forgetPanesInView(sessionId, prompt);
+	return response;
 }

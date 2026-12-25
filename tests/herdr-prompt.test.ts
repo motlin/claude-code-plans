@@ -15,6 +15,8 @@ import
 } from "../src/lib/herdr/prompt";
 import {createHerdrPaneTable, type HerdrPaneState} from "../src/lib/herdr/pane-table";
 import type {HerdrRequester} from "../src/lib/herdr/panes";
+import {panesInViewReminder} from "../src/lib/panes-in-view";
+import {takePanesInViewReminder} from "../src/lib/panes-in-view-store";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
 
 function request(body: unknown, headers?: HeadersInit): Request
@@ -861,6 +863,125 @@ describe("herdr prompt write handler", () =>
 						},
 					},
 				],
+			},
+		);
+	});
+});
+
+describe("herdr prompt panes in view", () =>
+{
+	const PANES = [
+		{
+			kind: "files",
+			path: "src/alice.ts",
+		},
+	] as const;
+
+	const refuse: HerdrRequester = async () =>
+		Promise.resolve(
+			{
+				ok: false,
+				code: "agent_not_ready",
+				message: "Fabricated agent is working",
+			},
+		);
+	const accept: HerdrRequester = async () =>
+		Promise.resolve(
+			{
+				ok: true,
+				value: {},
+			},
+		);
+
+	async function send(overrides: Partial<HerdrPromptDependencies>, midTurn: boolean): Promise<string | null>
+	{
+		await handleHerdrPrompt(
+			request(
+				{
+					sessionId: "session-test-100",
+					prompt: "Explain this file",
+					midTurn,
+					panesInView: PANES,
+				},
+			),
+			dependencies(overrides),
+		);
+		return takePanesInViewReminder("session-test-100", "Explain this file");
+	}
+
+	it("keeps the reminder for the hook before typing, and drops it when the send fails", async () =>
+	{
+		const seenWhileTyping: Array<string | null> = [];
+		const takeWhileTyping: HerdrRequester = async (requestValue) =>
+		{
+			seenWhileTyping.push(takePanesInViewReminder("session-test-100", "Explain this file"));
+			return accept(requestValue);
+		};
+		await send(
+			{
+				request: takeWhileTyping,
+			},
+			false,
+		);
+
+		expect(
+			{
+				seenWhileTyping,
+				sent: await send(
+					{
+						request: accept,
+					},
+					false,
+				),
+				refused: await send(
+					{
+						request: refuse,
+					},
+					false,
+				),
+				noPane: await send(
+					{
+						resolveTarget: async () =>
+							Promise.resolve(
+								{
+									ok: false,
+									code: "session-not-found",
+									message: "Fabricated missing session",
+								},
+							),
+					},
+					false,
+				),
+				midTurnSent: await send(
+					{
+						midTurn: midTurnDependencies(
+							{
+								ready: () => true,
+							},
+						),
+					},
+					true,
+				),
+				midTurnRefused: await send(
+					{
+						midTurn: midTurnDependencies(
+							{
+								ready: () => true,
+								request: refuse,
+							},
+						),
+					},
+					true,
+				),
+			},
+		).toStrictEqual(
+			{
+				seenWhileTyping: [panesInViewReminder(PANES)],
+				sent: panesInViewReminder(PANES),
+				refused: null,
+				noPane: null,
+				midTurnSent: panesInViewReminder(PANES),
+				midTurnRefused: null,
 			},
 		);
 	});

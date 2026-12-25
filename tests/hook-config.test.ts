@@ -216,6 +216,27 @@ describe("generateHooksConfig", () =>
 		);
 	});
 
+	it("always adds a second UserPromptSubmit command whose output reaches stdout and never holds up a prompt", () =>
+	{
+		expect(
+			generateHooksConfig(
+				{
+					port: 9000,
+				},
+			).hooks["UserPromptSubmit"]?.slice(1),
+		).toStrictEqual([
+			{
+				hooks: [
+					{
+						type: "command",
+						command:
+							"curl -s --fail -X POST --connect-timeout 0.5 --max-time 1 http://localhost:9000/api/panes-in-view -H 'Content-Type: application/json' --data-binary @- 2>/dev/null || true",
+					},
+				],
+			},
+		]);
+	});
+
 	it("leaves the optional context hook out by default", () =>
 	{
 		expect(generateHooksConfig().hooks["SessionStart"]).toStrictEqual([
@@ -436,6 +457,46 @@ describe("hookInstallStatus", () =>
 				missingEvents: HOOK_EVENT_NAMES.filter((name) => name !== "SessionStart" && name !== "Notification"),
 				outdatedEvents: ["Notification"],
 				strayEvents: [],
+			},
+		);
+	});
+
+	it("asks to install again while UserPromptSubmit has the forwarder but not the panes-in-view command", () =>
+	{
+		const {hooks} = generateHooksConfig();
+		const status = hookInstallStatus(
+			{
+				...hooks,
+				UserPromptSubmit: hooks["UserPromptSubmit"]!.slice(0, 1),
+			},
+		);
+		expect(
+			{
+				installed: status.installed,
+				outdatedEvents: status.outdatedEvents,
+				event: status.events.find((event) => event.event === "UserPromptSubmit"),
+				featuresNotOn: status.features.filter((feature) => feature.state !== "on"),
+			},
+		).toStrictEqual(
+			{
+				installed: false,
+				outdatedEvents: ["UserPromptSubmit"],
+				event:
+				{
+					event: "UserPromptSubmit",
+					state: "outdated",
+					reasons: ["does not carry the current panes-in-view command"],
+					foreignCommands: [],
+				},
+				featuresNotOn: [
+					{
+						id: "panesInView",
+						label: "Telling Claude which panes are on screen",
+						state: "off",
+						missingRequired: ["UserPromptSubmit"],
+						missingOptional: [],
+					},
+				],
 			},
 		);
 	});
@@ -666,6 +727,12 @@ describe("hookInstallStatus per-feature state", () =>
 				missingOptional: [],
 			},
 			{
+				id: "panesInView",
+				state: "off",
+				missingRequired: ["UserPromptSubmit"],
+				missingOptional: [],
+			},
+			{
 				id: "subagents",
 				state: "off",
 				missingRequired: ["SubagentStart", "SubagentStop"],
@@ -754,6 +821,11 @@ describe("removeManagedHooks", () =>
 					],
 				},
 				commandHook("curl -s http://localhost:7526/api/context-brief || true"),
+				...generateHooksConfig(
+					{
+						port: 9000,
+					},
+				).hooks["UserPromptSubmit"]!,
 				{
 					matcher: "Bash",
 					hooks: [

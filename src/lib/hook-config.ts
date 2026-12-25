@@ -62,6 +62,8 @@ export interface HookFeature
 	required: readonly HookEventName[];
 	/** Events that make the feature more precise but that it can live without. */
 	optional: readonly HookEventName[];
+	/** The route the feature's own command posts to; the forwarder's when absent. */
+	route?: "panes-in-view";
 }
 
 /**
@@ -98,6 +100,13 @@ export const HOOK_FEATURES: readonly HookFeature[] = [
 		label: "Mapping sessions to tmux and herdr panes",
 		required: ["SessionStart", "UserPromptSubmit"],
 		optional: [],
+	},
+	{
+		id: "panesInView",
+		label: "Telling Claude which panes are on screen",
+		required: ["UserPromptSubmit"],
+		optional: [],
+		route: "panes-in-view",
 	},
 	{
 		id: "subagents",
@@ -197,6 +206,14 @@ function curlContextBrief(port: number): string
 	return `curl -s --get --connect-timeout 0.5 --data-urlencode "cwd=$(pwd)" "http://localhost:${port}/api/context-brief" 2>/dev/null || true`;
 }
 
+function curlPanesInView(port: number): string
+{
+	// This response must reach hook stdout because Claude adds it to the prompt's
+	// context. The prompt waits for it, so both timeouts are short, and --fail
+	// keeps an error page (an older server without the route) out of the context.
+	return `curl -s --fail -X POST --connect-timeout 0.5 --max-time 1 http://localhost:${port}/api/panes-in-view -H 'Content-Type: application/json' --data-binary @- 2>/dev/null || true`;
+}
+
 interface GenerateOptions
 {
 	port?: number;
@@ -222,6 +239,17 @@ export function generateHooksConfig(options?: GenerateOptions): HooksConfig
 			},
 		];
 	}
+
+	hooks["UserPromptSubmit"]?.push(
+		{
+			hooks: [
+				{
+					type: "command",
+					command: curlPanesInView(port),
+				},
+			],
+		},
+	);
 
 	if (options?.includeContextBrief === true)
 	{
@@ -266,13 +294,14 @@ function installedCommands(entries: unknown): string[]
 	});
 }
 
-/** A command this helper wrote, on any port: the forwarder or the context brief. */
+/** A command this helper wrote, on any port: the forwarder, the context brief or the panes in view. */
 function isManagedCommand(command: string): boolean
 {
-	return /http:\/\/localhost:\d+\/api\/(hook|context-brief)(?![\w/-])/.test(command);
+	return /http:\/\/localhost:\d+\/api\/(hook|context-brief|panes-in-view)(?![\w/-])/.test(command);
 }
 
 const FORWARDER_PORT = /http:\/\/localhost:(\d+)\/api\/hook(?![\w/-])/;
+const PANES_IN_VIEW_PORT = /http:\/\/localhost:(\d+)\/api\/panes-in-view(?![\w/-])/;
 
 /**
  * Remove this server's hook commands from one event's matcher list, keeping
@@ -319,9 +348,9 @@ export interface HookEventStatus
 {
 	event: HookEventName;
 	/**
-	 * `current` when a matcher carries the exact command we would generate,
-	 * `outdated` when a command still POSTs to an `/api/hook` forwarder but was
-	 * written by an older build or for another port, `missing` otherwise.
+	 * `current` when the matchers carry every command we would generate,
+	 * `outdated` when a command still POSTs to an `/api/hook` forwarder but the
+	 * event was written by an older build or for another port, `missing` otherwise.
 	 */
 	state: InstallState;
 	/** Why an outdated forwarder differs; empty unless `state` is `outdated`. */
@@ -336,11 +365,13 @@ function eventStatuses(installed: Record<string, unknown> | undefined, options?:
 	const desired = generateHooksConfig(options);
 	return HOOK_EVENT_NAMES.map((eventName) =>
 	{
-		const desiredCommand = desired.hooks[eventName]?.[0]?.hooks[0]?.command;
+		const [desiredForwarder = "", ...desiredExtras] = installedCommands(desired.hooks[eventName]);
 		const commands = installedCommands(installed?.[eventName]);
 		const foreignCommands = commands.filter((command) => !isManagedCommand(command));
 		const forwarder = commands.find((command) => FORWARDER_PORT.test(command));
-		if (commands.includes(desiredCommand ?? ""))
+		const forwarderCurrent = commands.includes(desiredForwarder);
+		const extrasCurrent = desiredExtras.every((command) => commands.includes(command));
+		if (forwarderCurrent && extrasCurrent)
 			return {
 				event: eventName,
 				state: "current",
@@ -351,7 +382,10 @@ function eventStatuses(installed: Record<string, unknown> | undefined, options?:
 			return {
 				event: eventName,
 				state: "outdated",
-				reasons: outdatedReasons(forwarder, port),
+				reasons: [
+					...(forwarderCurrent ? [] : outdatedReasons(forwarder, port)),
+					...(extrasCurrent ? [] : ["does not carry the current panes-in-view command"]),
+				],
 				foreignCommands,
 			};
 		return {
@@ -363,10 +397,10 @@ function eventStatuses(installed: Record<string, unknown> | undefined, options?:
 	});
 }
 
-/** True when one of an event's commands is a forwarder posting to `port`, current or not. */
-function forwardsTo(entries: unknown, port: number): boolean
+/** True when one of an event's commands posts to `port` on the route `portPattern` matches, current or not. */
+function postsTo(entries: unknown, portPattern: RegExp, port: number): boolean
 {
-	return installedCommands(entries).some((command) => Number(FORWARDER_PORT.exec(command)?.[1]) === port);
+	return installedCommands(entries).some((command) => Number(portPattern.exec(command)?.[1]) === port);
 }
 
 /**
@@ -432,11 +466,12 @@ export function hookInstallStatus(
 	const strayEvents = NEVER_INSTALLED_HOOK_EVENTS.filter((eventName) =>
 		installedCommands(installed?.[eventName]).some(isManagedCommand),
 	);
-	const delivering = new Set(HOOK_EVENT_NAMES.filter((eventName) => forwardsTo(installed?.[eventName], port)));
 	const features = HOOK_FEATURES.map((feature): HookFeatureStatus =>
 	{
-		const missingRequired = feature.required.filter((eventName) => !delivering.has(eventName));
-		const missingOptional = feature.optional.filter((eventName) => !delivering.has(eventName));
+		const portPattern = feature.route === "panes-in-view" ? PANES_IN_VIEW_PORT : FORWARDER_PORT;
+		const undelivered = (eventName: HookEventName) => !postsTo(installed?.[eventName], portPattern, port);
+		const missingRequired = feature.required.filter(undelivered);
+		const missingOptional = feature.optional.filter(undelivered);
 		const state = missingRequired.length > 0 ? "off" : missingOptional.length > 0 ? "partial" : "on";
 		return {
 			id: feature.id,
