@@ -3,6 +3,7 @@ import type {z} from "zod";
 import
 {
 	closePane,
+	holdsTab,
 	type PaneKind,
 	PaneKindSchema,
 	type PaneLayoutState,
@@ -40,12 +41,6 @@ export function emptySidePanel(): SidePanelTabs
 export function groupOf(side: SidePanelTabs, tab: string): SidePanelGroup | null
 {
 	return side.groups.find((group) => group.tabs.some((kind) => kind === tab)) ?? null;
-}
-
-/** Whether `tab` is in one of the panel's strips. */
-export function holdsTab(side: SidePanelTabs, tab: PaneKind): boolean
-{
-	return side.tabs.includes(tab) || groupOf(side, tab) !== null;
 }
 
 /** The tile whose strip holds `tab`. */

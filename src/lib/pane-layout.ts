@@ -248,6 +248,12 @@ const PaneLayoutEntrySchema = z
 
 type PaneLayoutEntry = z.infer<typeof PaneLayoutEntrySchema>;
 
+/** Whether `tab` is in one of the side panel's strips. */
+export function holdsTab(side: z.infer<typeof SidePanelTabsSchema>, tab: PaneKind): boolean
+{
+	return [side, ...side.groups].some(({tabs}) => tabs.includes(tab));
+}
+
 const DEFAULT_CHANGES_SCOPE = "branch";
 
 /**
@@ -1812,6 +1818,23 @@ export function loadPaneLayout(sessionId: string, storage: Storage | null = brow
 	}
 }
 
+/**
+ * Closing the Files pane discards the session's open files, as upstream does, and closing the Subagent pane its agent.
+ * Either pane is open in a tile of its own or as a side panel tab, which a hidden panel keeps.
+ */
+function withoutClosedPanes(entry: PaneLayoutEntry): PaneLayoutEntry
+{
+	const open = (kind: PaneKind) =>
+		tileIds(entry.root).includes(kind) || (entry.sidePanel !== undefined && holdsTab(entry.sidePanel, kind));
+	const kept: PaneLayoutEntry =
+	{
+		...entry,
+	};
+	if (!open("files")) delete kept.fileTabs;
+	if (!open("subagents")) delete kept.subagentId;
+	return kept;
+}
+
 export function savePaneLayout(
 	sessionId: string,
 	state: PaneLayoutState,
@@ -1828,13 +1851,12 @@ export function savePaneLayout(
 				...withoutOverlay(state),
 			};
 			if (entry?.changesScope !== undefined) next.changesScope = entry.changesScope;
-			// Closing the Files pane discards the session's tabs, as upstream does.
-			if (entry?.fileTabs !== undefined && isOpen(state, "files")) next.fileTabs = entry.fileTabs;
-			if (entry?.subagentId !== undefined && isOpen(state, "subagents")) next.subagentId = entry.subagentId;
+			if (entry?.fileTabs !== undefined) next.fileTabs = entry.fileTabs;
+			if (entry?.subagentId !== undefined) next.subagentId = entry.subagentId;
 			// The side panel keeps its tabs while it is open, or hidden by its toggle.
 			if (entry?.sidePanel !== undefined && (isOpen(state, "launcher") || entry.sidePanel.hidden))
 				next.sidePanel = entry.sidePanel;
-			return next;
+			return withoutClosedPanes(next);
 		});
 	}
 	catch
@@ -1938,7 +1960,7 @@ export function saveSidePanelTabs(
 			};
 			if (tabs === null) delete next.sidePanel;
 			else next.sidePanel = tabs;
-			return next;
+			return withoutClosedPanes(next);
 		});
 	}
 	catch

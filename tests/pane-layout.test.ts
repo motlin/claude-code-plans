@@ -43,7 +43,9 @@ import
 	resizeDivider,
 	saveLastPaneFlex,
 	saveChangesScope,
+	saveFileTabs,
 	savePaneLayout,
+	saveSidePanelTabs,
 	saveSubagentPaneAgent,
 	togglePane,
 	topCornerTile,
@@ -1895,6 +1897,119 @@ describe("persistence", () =>
 				keep: THREE_PANES,
 				old: kept,
 				s: ONE_PANE,
+			},
+		);
+	});
+
+	it("keeps the open files and the focused agent while their panes are side panel tabs, and drops them with the tabs", () =>
+	{
+		const fileTabs =
+		{
+			tabs: [
+				{
+					path: "a",
+					preview: false,
+				},
+			],
+			active: "a",
+		};
+		const panel = (tabs: PaneKind[], torn: PaneKind[] = [], hidden = false) => (
+		{
+			tabs,
+			order: [],
+			active: tabs[0] ?? "launcher",
+			hidden,
+			groups: torn.map((kind) => (
+			{
+				tile: kind,
+				front: kind,
+				tabs: [kind],
+			})),
+		});
+		const shown = layout([tile("chat", 2), tile("launcher", 1)], "chat");
+		const hidden = layout([tile("chat", 1)], "chat");
+		const both = panel(["files", "subagents"]);
+		const without = panel(["links"]);
+		/** What is left of the open files and the focused agent after `save`, from a session whose panel is `side`. */
+		const keptAfter = (side: ReturnType<typeof panel>, save: (storage: Storage) => void) =>
+		{
+			const storage = new MemoryStorage();
+			saveSidePanelTabs("s", side, storage);
+			saveFileTabs("s", fileTabs, storage);
+			saveSubagentPaneAgent("s", "agent-a1", storage);
+			save(storage);
+			return {
+				fileTabs: loadFileTabs("s", storage),
+				subagentId: loadSubagentPaneAgent("s", storage),
+			};
+		};
+		const saveLayout = (state: PaneLayoutState) => (storage: Storage) =>
+		{
+			savePaneLayout("s", state, storage);
+		};
+		const saveSide = (side: ReturnType<typeof panel> | null) => (storage: Storage) =>
+		{
+			saveSidePanelTabs("s", side, storage);
+		};
+		const kept =
+		{
+			fileTabs,
+			subagentId: "agent-a1",
+		};
+		const dropped =
+		{
+			fileTabs:
+			{
+				tabs: [],
+				active: null,
+			},
+			subagentId: null,
+		};
+
+		expect(
+			{
+				tabs: keptAfter(both, saveLayout(shown)),
+				// The tiles go by another tab's name, so only the panel says the panes are there.
+				tornOut: keptAfter(
+					{
+						...without,
+						groups: [
+							{
+								tile: "terminal",
+								front: "terminal",
+								tabs: ["terminal", "files", "subagents"],
+							},
+						],
+					},
+					saveLayout(layout([tile("chat", 2), tile("launcher", 1), tile("terminal", 1)], "chat")),
+				),
+				hiddenPanel: keptAfter(panel(["files", "subagents"], [], true), saveLayout(hidden)),
+				otherTabs: keptAfter(without, saveLayout(shown)),
+				closedPanel: keptAfter(both, saveLayout(hidden)),
+				tabMoved: keptAfter(both, saveSide(panel(["links"], ["files", "subagents"]))),
+				tabsClosed: keptAfter(both, saveSide(without)),
+				panelGone: keptAfter(both, saveSide(null)),
+				ownTiles: keptAfter(both, (storage) =>
+				{
+					savePaneLayout(
+						"s",
+						layout([tile("chat", 2), tile("files", 1), tile("subagents", 1), tile("launcher", 1)], "chat"),
+						storage,
+					);
+					saveSidePanelTabs("s", without, storage);
+				}),
+			},
+		).toStrictEqual(
+			{
+				tabs: kept,
+				tornOut: kept,
+				hiddenPanel: kept,
+				otherTabs: dropped,
+				closedPanel: dropped,
+				tabMoved: kept,
+				tabsClosed: dropped,
+				panelGone: dropped,
+				ownTiles: kept,
 			},
 		);
 	});
