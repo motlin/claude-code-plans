@@ -1074,8 +1074,8 @@ export function MenuRadioGroup({
 	);
 }
 
-/** Upstream's 500-weight section header (`compact:px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-muted`). */
-export const MENU_HEADER_CLASS = "px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-[var(--menu-muted)]";
+/** Upstream's 500-weight section header (`px-2.5 py-1 text-footnote font-medium text-muted`). */
+export const MENU_HEADER_CLASS = "px-2.5 py-1 text-footnote font-medium text-[var(--menu-muted)]";
 
 /** One menu section, `role="group"`, as upstream wraps each run between separators. */
 export function MenuGroup(props: ComponentProps<typeof BaseMenu.Group>)

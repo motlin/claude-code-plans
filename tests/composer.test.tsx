@@ -121,12 +121,9 @@ describe("Composer", () =>
 					"bottom-[30px]",
 					"left-1",
 					"right-0",
-					"left-[30px]",
-					"right-[30px]",
-					"pointer-coarse:right-[51px]",
-					"comfortable:left-[32px]",
-					"comfortable:right-[32px]",
-					"comfortable:pointer-coarse:right-[53px]",
+					"left-[32px]",
+					"right-[32px]",
+					"pointer-coarse:right-[53px]",
 					"overflow-hidden",
 					"pointer-events-none",
 					"text-entry-floored",
@@ -174,7 +171,7 @@ describe("Composer", () =>
 		);
 	});
 
-	it("flips the composer's compact literals to upstream's comfortable sizes: 8px card gap, 8px cluster gaps and 8px button radii", () =>
+	it("gives the composer upstream's sizes: 8px card gap, 8px cluster gaps and 8px button radii", () =>
 	{
 		const {container} = render(
 			<Composer
@@ -199,8 +196,10 @@ describe("Composer", () =>
 				},
 			},
 		);
-		const comfortable = (element: Element | null | undefined) =>
-			(element?.className ?? "").split(" ").filter((name) => name.startsWith("comfortable:"));
+		const sizes = (element: Element | null | undefined) =>
+			(element?.className ?? "")
+				.split(" ")
+				.filter((name) => /^(?:pointer-coarse:)?(?:gap-|p[lr]-|rounded-(?!composer))/.test(name));
 		const send = screen.getByRole(
 			"button",
 			{
@@ -210,8 +209,8 @@ describe("Composer", () =>
 
 		expect(
 			{
-				card: comfortable(container.querySelector("[data-cds=ChatComposer] .rounded-composer")),
-				editorRow: comfortable(
+				card: sizes(container.querySelector("[data-cds=ChatComposer] .rounded-composer")),
+				editorRow: sizes(
 					screen.getByRole(
 						"textbox",
 						{
@@ -219,7 +218,7 @@ describe("Composer", () =>
 						},
 					).parentElement,
 				),
-				add: comfortable(
+				add: sizes(
 					screen.getByRole(
 						"button",
 						{
@@ -227,16 +226,16 @@ describe("Composer", () =>
 						},
 					),
 				),
-				send: comfortable(send),
-				sendSlot: comfortable(send.closest(".absolute")),
+				send: sizes(send),
+				sendSlot: sizes(send.closest(".absolute")),
 			},
 		).toStrictEqual(
 			{
-				card: ["comfortable:gap-y-2"],
-				editorRow: ["comfortable:pr-[32px]", "comfortable:pl-[32px]", "comfortable:pointer-coarse:pr-[53px]"],
-				add: ["comfortable:rounded-r6"],
-				send: ["comfortable:rounded-r6"],
-				sendSlot: ["comfortable:pl-2"],
+				card: ["gap-y-2"],
+				editorRow: ["pr-[32px]", "pl-[32px]", "pointer-coarse:pr-[53px]"],
+				add: ["rounded-r6"],
+				send: ["rounded-r6"],
+				sendSlot: ["pl-2"],
 			},
 		);
 	});
@@ -1007,7 +1006,7 @@ describe("Composer", () =>
 					trailing:
 						"ms-auto flex min-w-0 items-center gap-1 ps-2 [--upstream-text-body:calc(0.8125rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))]",
 					controls: ["ModelSelector", "Button", "Button"],
-					grid: "grid min-w-0 grid-flow-col auto-cols-[minmax(0,max-content)] items-center gap-1 compact:me-1",
+					grid: "grid min-w-0 grid-flow-col auto-cols-[minmax(0,max-content)] items-center gap-1",
 					gridChildren: ["flex min-w-0 items-center gap-1", "flex shrink-0 ms-px", "sr-only"],
 					pair: [
 						[

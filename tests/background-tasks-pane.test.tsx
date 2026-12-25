@@ -369,9 +369,9 @@ describe("BackgroundTasksList", () =>
 					children: 2,
 				},
 				status: '<span class="sr-only" role="status"></span>',
-				root: "flex min-w-[220px] flex-col gap-8 px-p6 py-p6 comfortable:px-p8 comfortable:py-p8",
-				sections: ["flex flex-col gap-g5 comfortable:gap-g6", "flex flex-col gap-g5 comfortable:gap-g6"],
-				lists: ["@container flex flex-col gap-g5 comfortable:gap-g6"],
+				root: "flex min-w-[220px] flex-col gap-8 px-p8 py-p8",
+				sections: ["flex flex-col gap-g6", "flex flex-col gap-g6"],
+				lists: ["@container flex flex-col gap-g6"],
 			},
 		);
 	});
@@ -415,7 +415,7 @@ describe("BackgroundTasksList", () =>
 				piece: "relative flex min-w-0 flex-col rounded-t-[10px] rounded-b-[10px] bg-fill-card",
 				row: "group/row relative flex h-11 min-w-0 items-center px-1.5 scroll-mb-24",
 				step: "0",
-				opener: "flex h-9 w-full min-w-0 items-center gap-g5 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start text-body comfortable:gap-g6 cursor-pointer hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden active:bg-alpha-2 not-touch:group-has-[[data-task-stop]:hover]/row:bg-fill-ghost-hover",
+				opener: "flex h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start text-body cursor-pointer hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden active:bg-alpha-2 not-touch:group-has-[[data-task-stop]:hover]/row:bg-fill-ghost-hover",
 				label: "flex min-w-0 flex-1 items-center gap-1 text-start text-body-medium text-primary",
 				caretFirst: true,
 				caret: CLOSED_CARET,
@@ -668,7 +668,7 @@ describe("BackgroundTasksList", () =>
 		).toStrictEqual(
 			{
 				expanded: "true",
-				detail: "flex flex-col gap-g5 pe-p6 pb-p6 ps-[calc(var(--task-step,0)*1.25rem+0.75rem)] select-text comfortable:gap-g6 comfortable:pe-p8 comfortable:pb-p8 [&>div]:leading-5",
+				detail: "flex flex-col gap-g6 pe-p8 pb-p8 ps-[calc(var(--task-step,0)*1.25rem+0.75rem)] select-text [&>div]:leading-5",
 				step: "1",
 				inPiece: true,
 				children: [

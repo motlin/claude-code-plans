@@ -1147,7 +1147,7 @@ describe("SessionTitlebar title and chevron", () =>
 		return result;
 	}
 
-	it("sizes the title and chevron as upstream's flush 24px controls, the title padded and bled by 5px so its fill clears the environment icon", async () =>
+	it("sizes the title and chevron as upstream's flush 28px controls, the title padded and bled by 5px so its fill clears the environment icon", async () =>
 	{
 		await renderTitlebar(baseDetail);
 		const title = screen.getByRole(
@@ -1172,8 +1172,8 @@ describe("SessionTitlebar title and chevron", () =>
 			},
 		).toStrictEqual(
 			{
-				title: ["-mx-[5px]", "h-6", "rounded-r5", "px-[5px]"],
-				chevron: ["size-6", "rounded-r5", "text-primary"],
+				title: ["-mx-[5px]", "h-[var(--cds-h-control)]", "rounded-r6", "px-[5px]"],
+				chevron: ["size-7", "rounded-r6", "text-primary"],
 			},
 		);
 	});
@@ -1239,7 +1239,7 @@ describe("SessionTitlebar title and chevron", () =>
 				headingClass: "flex min-w-[32px] items-center group-data-[pills-compact]/lead:min-w-[8px]",
 				paneTitle: true,
 				groupClass:
-					"cc-lined-title-group flex items-center gap-0.5 min-w-[58px] group-data-[pills-compact]/lead:min-w-[34px] comfortable:gap-1.5 comfortable:min-w-[66px] comfortable:group-data-[pills-compact]/lead:min-w-[42px]",
+					"cc-lined-title-group flex items-center gap-1.5 min-w-[66px] group-data-[pills-compact]/lead:min-w-[42px]",
 				groupHoldsChevron: true,
 				leadIsGroup: true,
 			},
@@ -1447,39 +1447,6 @@ describe("SessionTitlebar title and chevron", () =>
 				ended: false,
 				hasMessages: false,
 				titled: false,
-			},
-		);
-	});
-
-	it("grows the title and chevron to upstream's comfortable controls under a comfortable scope", async () =>
-	{
-		await renderTitlebar(baseDetail);
-		const comfortable = (element: HTMLElement) =>
-			[...element.classList].filter((name) => name.startsWith("comfortable:"));
-
-		expect(
-			{
-				title: comfortable(
-					screen.getByRole(
-						"button",
-						{
-							name: `${TITLE}, rename session`,
-						},
-					),
-				),
-				chevron: comfortable(
-					screen.getByRole(
-						"button",
-						{
-							name: `More options for ${TITLE}`,
-						},
-					),
-				),
-			},
-		).toStrictEqual(
-			{
-				title: ["comfortable:h-[var(--cds-h-control)]", "comfortable:rounded-r6"],
-				chevron: ["comfortable:rounded-r6", "comfortable:size-7"],
 			},
 		);
 	});

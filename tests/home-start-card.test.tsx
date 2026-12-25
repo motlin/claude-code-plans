@@ -145,9 +145,9 @@ describe("home launch-folder request", () =>
 	});
 });
 
-describe("Next steps Dismiss at comfortable density", () =>
+describe("Next steps Dismiss size", () =>
 {
-	it("grows the Dismiss button to upstream's comfortable 32px square around an sm cds X Icon in both densities (coarse pointer)", () =>
+	it("gives the Dismiss button upstream's 32px square around an sm cds X Icon", () =>
 	{
 		const candidate: NextStepCandidate =
 		{
@@ -182,24 +182,24 @@ describe("Next steps Dismiss at comfortable density", () =>
 				name: "Dismiss the Worktree suggestion",
 			},
 		);
-		const comfortable = (element: Element | null) =>
-			(element?.getAttribute("class") ?? "").split(" ").filter((name) => name.startsWith("comfortable:"));
+		const sizes = (element: Element | null) =>
+			(element?.getAttribute("class") ?? "").split(" ").filter((name) => /^(?:size-|rounded-)/.test(name));
 
 		const icon = dismiss.querySelector<SVGElement>("svg");
 
 		expect(
 			{
-				button: comfortable(dismiss),
+				button: sizes(dismiss),
 				icon: [
 					icon?.getAttribute("data-cds"),
 					icon?.style.fontSize,
 					icon?.getAttribute("stroke-width"),
-					comfortable(icon),
+					sizes(icon),
 				],
 			},
 		).toStrictEqual(
 			{
-				button: ["comfortable:size-8", "comfortable:rounded-r6"],
+				button: ["size-8", "rounded-r6"],
 				icon: ["Icon", "calc(1rem * var(--cds-rem-scale, 1))", "1.875", []],
 			},
 		);

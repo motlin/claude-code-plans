@@ -367,7 +367,7 @@ export function NextStepsList({
 											if (row.type === "rest") closeRest();
 											dismiss(event.currentTarget, key, candidates);
 										}}
-										className="pointer-events-auto flex size-6 items-center justify-center rounded-r5 text-primary hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:size-8 comfortable:rounded-r6"
+										className="pointer-events-auto flex size-8 items-center justify-center rounded-r6 text-primary hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
 									>
 										<Icon name="X" size="sm" />
 									</button>

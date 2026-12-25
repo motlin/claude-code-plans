@@ -214,12 +214,12 @@ describe("SessionChat body typography", () =>
 				legacySecondaryTextColor: null,
 				sessionColumnClassName: "chat-column chat-list-column pt-4 pb-4 text-body transcript-text",
 				userBubbleClassName:
-					"user-message-bubble cds-message-bubble group/bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-prose font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next",
+					"user-message-bubble cds-message-bubble group/bubble relative flex min-w-0 flex-col gap-[8px] rounded-card px-4 py-3 text-prose font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next",
 				assistantProseClassName: "relative min-w-0 text-body text-primary",
 				streamingBubbleClassName:
-					"user-message-bubble cds-message-bubble group/bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-prose font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next",
+					"user-message-bubble cds-message-bubble group/bubble relative flex min-w-0 flex-col gap-[8px] rounded-card px-4 py-3 text-prose font-normal break-words select-text text-user-msg-text max-w-[85%] bg-user-msg-bg ground-over ground-fill-user-msg *:ground-next",
 				streamingPromptRowClassName:
-					"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end mb-6",
+					"group/message-row flex w-full min-w-0 flex-col gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end mb-6",
 				streamingProseClassName: "min-w-0 text-body text-primary",
 			},
 		);
@@ -228,7 +228,7 @@ describe("SessionChat body typography", () =>
 
 describe("SessionChat user bubble chrome", () =>
 {
-	it("paints every user bubble with the upstream neutral wash and uniform 10px corners", () =>
+	it("paints every user bubble with the upstream neutral wash and uniform 12px card corners", () =>
 	{
 		const styles = readFileSync(GLOBAL_STYLES_PATH, "utf8");
 		const streamingHtml = renderToStaticMarkup(
@@ -255,9 +255,9 @@ describe("SessionChat user bubble chrome", () =>
 				lightText: "var(--upstream-text-primary)",
 				darkBg: "var(--upstream-alpha-1)",
 				darkText: "var(--upstream-text-primary)",
-				userCorners: ["rounded-r7"],
-				automatedCorners: ["rounded-r7"],
-				streamingCorners: ["rounded-r7"],
+				userCorners: ["rounded-card"],
+				automatedCorners: ["rounded-card"],
+				streamingCorners: ["rounded-card"],
 			},
 		);
 	});
@@ -1748,7 +1748,7 @@ const ROW_CHEVRON =
 {
 	text: "",
 	className:
-		"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&_svg]:size-4",
+		"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&_svg]:size-4",
 };
 
 describe("SessionChat tool row permission decision", () =>
@@ -2604,7 +2604,7 @@ describe("SessionChat Skill row label", () =>
 				spans: [
 					"shrink-0 text-body text-secondary",
 					"truncate min-w-0 text-body text-primary",
-					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
+					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 				],
 				name: true,
 			},
@@ -2641,7 +2641,7 @@ describe("SessionChat Skill row label", () =>
 					"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 					"truncate min-w-0 text-body text-secondary",
 					"shrink-0 text-body text-danger",
-					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
+					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 				],
 				code: false,
 				oldLabel: false,
@@ -4087,7 +4087,7 @@ describe("SessionChat tool row hover treatment", () =>
 		expect(rowHeaderSpanClasses(renderTranscript(failedToolCallRecords(false)))).toStrictEqual([
 			"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 			"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
+			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 		]);
 	});
 
@@ -4097,7 +4097,7 @@ describe("SessionChat tool row hover treatment", () =>
 			"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
 			"truncate min-w-0 text-body text-primary",
 			"shrink-0 text-body text-danger",
-			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] comfortable:[&amp;_svg]:size-4",
+			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 		]);
 	});
 
@@ -4108,7 +4108,7 @@ describe("SessionChat tool row hover treatment", () =>
 			"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-body",
 			// The Phrases span leads with data-cds-phrases, so the helper reads no class; the next test covers it.
 			"",
-			"shrink-0 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary group-has-[&gt;[data-cds-row-toggle]:focus-visible]/tool:text-secondary comfortable:[&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
+			"shrink-0 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary group-has-[&gt;[data-cds-row-toggle]:focus-visible]/tool:text-secondary [&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
 		]);
 	});
 
@@ -4424,7 +4424,7 @@ describe("SessionChat standalone status row layout", () =>
 		};
 	};
 	const rowClass = (focus: string) =>
-		`relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g5 text-left cursor-pointer ${focus} comfortable:gap-g6`;
+		`relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g6 text-left cursor-pointer ${focus}`;
 
 	it("draws failed and running standalone rows in the completed row's 24px padded layout with no start-margin ease, as upstream does", () =>
 	{
@@ -4567,26 +4567,26 @@ describe("SessionChat standalone status row layout", () =>
 	});
 });
 
-describe("SessionChat TurnStatus rows at comfortable density (coarse pointer)", () =>
+describe("SessionChat TurnStatus row sizes", () =>
 {
-	const comfortable = (element: Element | null) =>
-		(element?.getAttribute("class") ?? "").split(" ").filter((name) => name.startsWith("comfortable:"));
+	const sizes = (element: Element | null) =>
+		(element?.getAttribute("class") ?? "")
+			.split(" ")
+			.filter((name) => /^(?:p[by]-|-my-|gap-|\[&_svg\]:)/.test(name));
 	const statusRow = (container: HTMLElement) =>
 	{
 		const frame = container.querySelector("[data-turn-status-frame]");
 		const wrapper = frame?.querySelector(":scope > [data-turn-status]") ?? null;
 		const control = disclosureControls(container)[0] ?? null;
 		return {
-			frame: comfortable(frame),
-			wrapper: comfortable(wrapper),
-			control: comfortable(control),
-			chevron: comfortable(control?.querySelector("svg")?.parentElement ?? null),
+			frame: sizes(frame),
+			wrapper: sizes(wrapper),
+			control: sizes(control),
+			chevron: sizes(control?.querySelector("svg")?.parentElement ?? null),
 		};
 	};
-	// The r8 comes from bare `rounded` (--upstream-radius is 8px at comfortable density), not a comfortable: token.
-	const rowTokens: string[] = [];
 
-	it("grows grouped and standalone tool rows to upstream's h32 6/6 r8 row with a 16px chevron and a 6px outset", () =>
+	it("gives grouped and standalone tool rows upstream's 6/6 row with a 16px chevron and a 6px outset", () =>
 	{
 		const bash =
 		{
@@ -4607,17 +4607,17 @@ describe("SessionChat TurnStatus rows at comfortable density (coarse pointer)", 
 			{
 				grouped:
 				{
-					frame: ["comfortable:py-1.5"],
-					wrapper: ["comfortable:-my-1.5"],
-					control: rowTokens,
-					chevron: ["comfortable:[&_svg]:size-4"],
+					frame: ["py-1.5"],
+					wrapper: ["-my-1.5"],
+					control: ["gap-g1"],
+					chevron: ["[&_svg]:size-4"],
 				},
 				standalone:
 				{
-					frame: ["comfortable:py-1.5"],
-					wrapper: ["comfortable:-my-1.5"],
-					control: [...rowTokens, "comfortable:gap-g6"],
-					chevron: ["comfortable:[&_svg]:size-4"],
+					frame: ["py-1.5"],
+					wrapper: ["-my-1.5"],
+					control: ["gap-g6"],
+					chevron: ["[&_svg]:size-4"],
 				},
 			},
 		);
@@ -4668,7 +4668,7 @@ describe("SessionChat disclosure focus treatment", () =>
 			},
 		).toStrictEqual(
 			{
-				row: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g5 text-left cursor-pointer ${ROW_FOCUS} comfortable:gap-g6`,
+				row: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g6 text-left cursor-pointer ${ROW_FOCUS}`,
 				summary: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
 			},
 		);
@@ -4767,7 +4767,7 @@ describe("SessionChat skill attribution", () =>
 		expect(renderMode("normal")).toStrictEqual(
 			{
 				pill: false,
-				frame: "flex flex-col w-full pb-p3 comfortable:pb-1.5",
+				frame: "flex flex-col w-full pb-1.5",
 			},
 		);
 	});

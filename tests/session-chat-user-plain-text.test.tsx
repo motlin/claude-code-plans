@@ -130,22 +130,22 @@ describe("SessionChat user bubbles as plain text", () =>
 		);
 	});
 
-	it("grows the bubble to upstream's comfortable 8px gap, 16/12 padding and 12px card radius (the 15/20 type is text-heading's comfortable token)", () =>
+	it("gives the bubble upstream's 8px gap, 16/12 padding and 12px card radius (the 15/20 type is text-heading's comfortable token)", () =>
 	{
 		const el = bubble(renderRecords([prompt("hello")]));
 
 		expect(
-			(el.getAttribute("class") ?? "").split(" ").filter((name) => name.startsWith("comfortable:")),
-		).toStrictEqual(["comfortable:gap-[8px]", "comfortable:rounded-card", "comfortable:px-4", "comfortable:py-3"]);
+			(el.getAttribute("class") ?? "").split(" ").filter((name) => /^(?:gap-|rounded-|p[xy]-)/.test(name)),
+		).toStrictEqual(["gap-[8px]", "rounded-card", "px-4", "py-3"]);
 	});
 
-	it("opens the user row's bubble gap from 6px to upstream's comfortable 8px (coarse pointer)", () =>
+	it("gives the user row upstream's 8px bubble gap", () =>
 	{
 		const column = bubble(renderRecords([prompt("hello")])).parentElement;
 
 		expect(
-			(column?.getAttribute("class") ?? "").split(" ").filter((name) => name.startsWith("comfortable:")),
-		).toStrictEqual(["comfortable:gap-g6"]);
+			(column?.getAttribute("class") ?? "").split(" ").filter((name) => name.startsWith("gap-")),
+		).toStrictEqual(["gap-g6"]);
 	});
 
 	it("renders a heading line as literal text", () =>
@@ -556,7 +556,7 @@ describe("SessionChat user bubbles as plain text", () =>
 				carded:
 				{
 					bubbles: 0,
-					card: "flex w-full flex-col gap-1 rounded-r6 border border-alpha-2 bg-alpha-1 p-p5 comfortable:p-p6",
+					card: "flex w-full flex-col gap-1 rounded-r6 border border-alpha-2 bg-alpha-1 p-p6",
 					header: "Message from a teammate",
 					body: ["Another Claude session sent a message:\nThis came from another Claude session."],
 				},

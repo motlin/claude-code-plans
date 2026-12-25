@@ -2,9 +2,8 @@
  * Upstream's cds `Switch` as it renders inside a compact menu row: never a tab
  * stop (the menu item is the focus target). `xs` is a 25.2x14 track with a 10px
  * knob that springs 11.2px on (mirrored under RTL); `sm` (--cds-switch-h 1.125rem)
- * is a 32.4x18 track with a 14px knob and 14.4px travel; `base` is cds step 2, a
- * 28.8x16 track with a 12px knob and 12.8px travel, and step 4 (36x20, 16px knob,
- * 16px travel) in a comfortable scope.
+ * is a 32.4x18 track with a 14px knob and 14.4px travel; `base` is cds step 4, a
+ * 36x20 track with a 16px knob and 16px travel.
  */
 
 /* Literals, so Tailwind's scanner emits every size. */
@@ -24,9 +23,9 @@ const SIZE_CLASS =
 	},
 	base:
 	{
-		track: "h-[16px] w-[28.8px] comfortable:h-[20px] comfortable:w-[36px]",
-		knob: "size-[12px] comfortable:size-[16px]",
-		travel: "data-[checked]:translate-x-[12.8px] rtl:data-[checked]:-translate-x-[12.8px] comfortable:data-[checked]:translate-x-[16px] comfortable:rtl:data-[checked]:-translate-x-[16px]",
+		track: "h-[20px] w-[36px]",
+		knob: "size-[16px]",
+		travel: "data-[checked]:translate-x-[16px] rtl:data-[checked]:-translate-x-[16px]",
 	},
 } as const;
 

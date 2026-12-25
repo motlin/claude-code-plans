@@ -208,7 +208,7 @@ describe("HookNoticeRow", () =>
 				buttonType: "button",
 				label: "min-w-0 truncate text-body text-secondary group-hover/tool:text-primary",
 				caret: "shrink-0 text-secondary group-hover/tool:text-primary",
-				inner: "flex flex-col gap-1 ps-p6 comfortable:ps-p8 pt-p3 comfortable:pt-p5",
+				inner: "flex flex-col gap-1 ps-p8 pt-p5",
 				line: "flex items-start gap-1 select-text",
 				iconSlot: "text-body flex h-[1lh] shrink-0 items-center",
 				message: "min-w-0 text-body text-secondary whitespace-pre-wrap [overflow-wrap:anywhere]",

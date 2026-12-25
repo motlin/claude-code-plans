@@ -299,6 +299,14 @@ describe("no dead utility classes", () =>
 		);
 	});
 
+	it("names no density variant in src, comments included, since Tailwind's scanner compiles those too", () =>
+	{
+		const densityUtilities = sourceFiles().flatMap(([path, text]) =>
+			[...text.matchAll(/\b(?:comfortable|compact):[^\s"'`]+/g)].map(([utility]) => `${path} ${utility}`),
+		);
+		expect(densityUtilities).toStrictEqual([]);
+	});
+
 	it("spells every class out in full, never gluing a variant or class family onto an interpolation", async () =>
 	{
 		const styled = new Set([...stylesheetClasses()].map((name) => name.replace(/[^-]*$/, "")));

@@ -38,8 +38,8 @@ import {BOX_ROOM_SCROLL_CLASS} from "./pane-classes";
 
 const NO_WORKFLOW_RUNS: readonly SessionWorkflowRun[] = [];
 
-/** Upstream `gap-xs` (6px, 8px comfortable): between a section's heading, rows and pieces. */
-const GAP_XS = "gap-g5 comfortable:gap-g6";
+/** Upstream `gap-xs` (8px): between a section's heading, rows and pieces. */
+const GAP_XS = "gap-g6";
 /** Upstream `KL`'s heading. */
 const SECTION_HEADING = "flex min-h-5 min-w-0 items-center text-footnote text-muted-as-secondary";
 /** Upstream `IC`: a task's rounded fill-card piece, on the same --cds-fill-card as the workflow card (3.5% / 3% wash ink). */
@@ -50,7 +50,7 @@ const ROW = "group/row relative flex h-11 min-w-0 items-center px-1.5 scroll-mb-
 const LIST_ITEM = "first:scroll-mt-7";
 /** Upstream `zC` + `text-body`: the opener's box, at the row's `--task-step` indent. */
 const OPENER =
-	"flex h-9 w-full min-w-0 items-center gap-g5 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start text-body comfortable:gap-g6";
+	"flex h-9 w-full min-w-0 items-center gap-g6 rounded ps-[calc(var(--task-step,0)*1.25rem+0.375rem)] pe-1.5 text-start text-body";
 /** Upstream `VC`: the opener's hover, focus and press paint, only when it is a button. */
 const OPENER_ACTION =
 	"cursor-pointer hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden active:bg-alpha-2 not-touch:group-has-[[data-task-stop]:hover]/row:bg-fill-ghost-hover";
@@ -67,7 +67,7 @@ const STOP_SLOT = "absolute inset-y-0 end-0 flex w-10 items-center justify-end p
 /** Upstream `QC`: content under the row, indented one step past the row's own. */
 const UNDER_ROW = "ps-[calc(var(--task-step,0)*1.25rem+0.75rem)]";
 /** Upstream `oL`: the open row's detail, its pieces `gap-xs` apart; `[&>div]:leading-5` sets the notes' 20px lines. */
-const DETAIL = `flex flex-col gap-g5 pe-p6 pb-p6 ${UNDER_ROW} select-text comfortable:gap-g6 comfortable:pe-p8 comfortable:pb-p8 [&>div]:leading-5`;
+const DETAIL = `flex flex-col gap-g6 pe-p8 pb-p8 ${UNDER_ROW} select-text [&>div]:leading-5`;
 /** Upstream's cds horizontal Separator between the command and its output. */
 const SEPARATOR = "h-px w-stretch shrink-0 bg-border";
 /** Upstream `iL`: the detail's plain, height-capped pres. */
@@ -783,10 +783,7 @@ export function BackgroundTasksList({
 		);
 	return (
 		<PaneScroller>
-			<div
-				ref={rootRef}
-				className="flex min-w-[220px] flex-col gap-8 px-p6 py-p6 comfortable:px-p8 comfortable:py-p8"
-			>
+			<div ref={rootRef} className="flex min-w-[220px] flex-col gap-8 px-p8 py-p8">
 				{groups.running.length > 0 && (
 					<section className={`flex flex-col ${GAP_XS}`}>
 						<RunningHeading count={groups.running.length} />

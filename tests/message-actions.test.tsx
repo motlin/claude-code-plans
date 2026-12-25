@@ -169,7 +169,7 @@ describe("AssistantMessageActions", () =>
 		const sizing = (element: Element | null | undefined) =>
 			(element?.getAttribute("class") ?? "")
 				.split(" ")
-				.filter((name) => /^(?:touch:|comfortable:|h-|w-|size-|min-h-|rounded(?:-|$))/.test(name));
+				.filter((name) => /^(?:touch:|h-|w-|size-|min-h-|rounded(?:-|$))/.test(name));
 		const assistant = render(
 			withActions(
 				{
@@ -2218,9 +2218,9 @@ describe("message actions states (upstream 2026-11-01)", () =>
 		);
 	});
 
-	it("panels: starts the assistant time 12px from the last button at both densities (flat-look ms-1 on ps-2)", () =>
+	it("panels: starts the assistant time 12px from the last button (flat-look ms-1 on ps-2)", () =>
 	{
-		const spacing = (className: string) => className.split(" ").filter((c) => /^(?:comfortable:)?[mp]s-/.test(c));
+		const spacing = (className: string) => className.split(" ").filter((c) => /^[mp]s-/.test(c));
 		const on = render(
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		).container.querySelector("time")!.className;
@@ -2239,7 +2239,7 @@ describe("message actions states (upstream 2026-11-01)", () =>
 		).toStrictEqual(
 			{
 				on: ["ps-2", "ms-1"],
-				off: ["ps-2", "comfortable:ps-3"],
+				off: ["ps-3"],
 			},
 		);
 	});

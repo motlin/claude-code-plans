@@ -876,7 +876,7 @@ describe("SessionChat turn rows", () =>
 			),
 		];
 
-		it("gives every standalone status disclosure and group summary upstream's -4px outset, padded back inside its row except where it rises into a reply boundary", () =>
+		it("gives every standalone status disclosure and group summary upstream's -6px outset, padded back inside its row except where it rises into a reply boundary", () =>
 		{
 			vi.stubGlobal("innerHeight", 4000);
 			const {lines, toolResultMap} = processTranscript(STATUS_RECORDS, 0);
@@ -896,7 +896,7 @@ describe("SessionChat turn rows", () =>
 					line: row.closest<HTMLElement>("[data-transcript-entry-index]")?.dataset["perfLine"],
 					replyBoundary: row.closest<HTMLElement>("[data-transcript-entry-index]")?.dataset["replyBoundary"],
 					turnStatus: row.dataset["turnStatus"],
-					outset: row.classList.contains("-my-p3"),
+					outset: row.classList.contains("-my-1.5"),
 					frame: row.parentElement?.closest<HTMLElement>("[data-turn-status-frame]")?.className,
 				})),
 			).toStrictEqual([
@@ -905,35 +905,35 @@ describe("SessionChat turn rows", () =>
 					replyBoundary: "",
 					turnStatus: "",
 					outset: true,
-					frame: "flex flex-col w-full pb-p3 comfortable:pb-1.5",
+					frame: "flex flex-col w-full pb-1.5",
 				},
 				{
 					line: "4",
 					replyBoundary: undefined,
 					turnStatus: "",
 					outset: true,
-					frame: "flex flex-col w-full py-p3 comfortable:py-1.5",
+					frame: "flex flex-col w-full py-1.5",
 				},
 				{
 					line: "7",
 					replyBoundary: "",
 					turnStatus: "",
 					outset: true,
-					frame: "flex flex-col w-full pb-p3 comfortable:pb-1.5",
+					frame: "flex flex-col w-full pb-1.5",
 				},
 				{
 					line: "12",
 					replyBoundary: "",
 					turnStatus: "",
 					outset: true,
-					frame: "flex flex-col w-full pb-p3 comfortable:pb-1.5",
+					frame: "flex flex-col w-full pb-1.5",
 				},
 				{
 					line: "15",
 					replyBoundary: "",
 					turnStatus: "",
 					outset: true,
-					frame: "flex flex-col w-full pb-p3 comfortable:pb-1.5",
+					frame: "flex flex-col w-full pb-1.5",
 				},
 			]);
 		});

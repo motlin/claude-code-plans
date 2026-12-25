@@ -76,7 +76,7 @@ describe("ComposerNoticeRegion", () =>
 		);
 
 		const region = container.querySelector("[data-code-column-notices]");
-		expect(region?.className).toBe("-mb-1.5 compact:-mb-1.5 comfortable:-mb-2");
+		expect(region?.className).toBe("-mb-2");
 		const list = region?.firstElementChild;
 		expect(list?.getAttribute("data-cds")).toBe("ChatComposerNotices");
 		expect(list?.getAttribute("tabindex")).toBeNull();

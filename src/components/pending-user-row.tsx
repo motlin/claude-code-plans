@@ -23,10 +23,7 @@ export function SendingUserRow({prompt}: {prompt: string})
 			deliveryStatus="sending"
 		>
 			<div className="-mt-[8px] flex items-center gap-[3px]">
-				<span
-					role="status"
-					className="flex items-center gap-[3px] text-[12px] leading-none text-secondary comfortable:text-[13px]"
-				>
+				<span role="status" className="flex items-center gap-[3px] text-[13px] leading-none text-secondary">
 					Sending…
 				</span>
 			</div>
@@ -67,7 +64,7 @@ export function HeldUserRow({
 			>
 				<span
 					data-testid="epitaxy-held-for-host"
-					className="flex min-h-[20px] items-center text-[12px] leading-[15px] text-secondary pe-[4px] comfortable:min-h-[24px] comfortable:text-[13px] comfortable:leading-[17px] comfortable:pe-[6px]"
+					className="flex min-h-[24px] items-center text-[13px] leading-[17px] text-secondary pe-[6px]"
 				>
 					<HeldShimmer key={String(reconnecting)} sweeps={reconnecting}>
 						{reconnecting
@@ -78,7 +75,7 @@ export function HeldUserRow({
 				<button
 					type="button"
 					aria-label="Withdraw message"
-					className="inline-flex size-5 comfortable:size-6 touch:size-8 shrink-0 items-center justify-center rounded-r4 comfortable:rounded-r5 text-secondary hover:text-primary"
+					className="inline-flex size-6 touch:size-8 shrink-0 items-center justify-center rounded-r5 text-secondary hover:text-primary"
 					onMouseDown={(event) =>
 					{
 						// Upstream `xi`: the click leaves focus where it was.
@@ -115,7 +112,7 @@ export function FailedUserRow({
 	return (
 		<PendingUserRowShell prompt={prompt} rowClass="" deliveryStatus="failed">
 			<div ref={ref} data-testid="epitaxy-failed-send" className="flex items-center gap-1 pt-[4px]">
-				<span className="flex items-center gap-[3px] text-[12px] leading-[15px] text-danger comfortable:text-[13px] comfortable:leading-[17px]">
+				<span className="flex items-center gap-[3px] text-[13px] leading-[17px] text-danger">
 					<Icon name="Warning" size="xs" />
 					{sentAt === undefined ? "Not delivered" : `Not delivered · ${sentAt}`}
 				</span>

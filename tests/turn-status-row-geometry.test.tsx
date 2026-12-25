@@ -174,7 +174,7 @@ describe("TurnStatus rows take upstream's .cds-row-line geometry (turn-status-ro
 			{
 				geometry: TURN_STATUS_ROW_GEOMETRY.split(" ").every((name) => classes.includes(name)),
 				fixedEnd: classes.includes("me-[52px]"),
-				fixedPad: classes.includes("px-1") || classes.includes("comfortable:px-1.5"),
+				fixedPad: classes.includes("px-1"),
 				style: row.getAttribute("style"),
 				transition: row.className.includes("transition-[margin-inline-start]"),
 				hang: row.className.includes("turn-status-hang"),

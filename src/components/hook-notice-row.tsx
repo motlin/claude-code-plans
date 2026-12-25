@@ -99,7 +99,7 @@ export function HookNoticeRow({notices, verbose}: {notices: readonly HookNotice[
 					className={expanded ? "epitaxy-expanding-body flow-root" : "epitaxy-expanding-body"}
 					hidden={!expanded}
 				>
-					<div className="flex flex-col gap-1 ps-p6 comfortable:ps-p8 pt-p3 comfortable:pt-p5">
+					<div className="flex flex-col gap-1 ps-p8 pt-p5">
 						{notices.map((notice, index) => (
 							<HookNoticeLine
 								key={notice.uuid ?? index}

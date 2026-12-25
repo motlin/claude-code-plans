@@ -5049,7 +5049,7 @@ function FocusFoldRow({
 							/>
 						</span>
 						<span
-							className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_COMFORTABLE} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
+							className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
 						>
 							<ChevronIcon expanded={expanded} size={12} />
 						</span>
@@ -6860,7 +6860,7 @@ function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][num
 				</span>
 			</Collapsible.Trigger>
 			<Collapsible.Panel>
-				<div data-hook-notice-step-body="" className="flex flex-col gap-1 ps-p6 comfortable:ps-p8">
+				<div data-hook-notice-step-body="" className="flex flex-col gap-1 ps-p8">
 					<HookNoticeLine notice={notice} markWarning />
 				</div>
 			</Collapsible.Panel>
@@ -8692,10 +8692,7 @@ function TurnStatusFrame({leading, children}: {leading: boolean; children: React
 {
 	const runs = useContext(FocusRunningRowContext);
 	return (
-		<div
-			data-turn-status-frame=""
-			className={`flex flex-col w-full ${leading ? "pb-p3 comfortable:pb-1.5" : "py-p3 comfortable:py-1.5"}`}
-		>
+		<div data-turn-status-frame="" className={`flex flex-col w-full ${leading ? "pb-1.5" : "py-1.5"}`}>
 			{children}
 			{runs && (
 				// Upstream's arrivals block marks the running row even while the turn has nothing to list.
@@ -8712,11 +8709,11 @@ const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
 const SPLIT_ROW_FOCUS =
 	"rounded has-[>[data-cds-row-toggle]:focus-visible]:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
 
-/** Upstream's status chevron grows from 12px to 16px at comfortable density. */
-const TURN_STATUS_CHEVRON_COMFORTABLE = "comfortable:[&_svg]:size-4";
+/** Upstream's status chevron is 16px. */
+const TURN_STATUS_CHEVRON_SIZE_CLASS = "[&_svg]:size-4";
 
 /** Class of the status wrapper a TurnStatusFrame pads back. */
-const TURN_STATUS_CLASS = "flex flex-col w-full -my-p3 comfortable:-my-1.5";
+const TURN_STATUS_CLASS = "flex flex-col w-full -my-1.5";
 
 /** Upstream's row media slot (`data-cds-row-media`), trailing the row's label and chevron. */
 const ROW_MEDIA_CLASS = "order-last ms-auto inline-flex h-[1lh] shrink-0 items-center overflow-visible";
@@ -9189,7 +9186,7 @@ function ToolCallRow({
 	// svg 2px from the status.
 	const chevronClass = isAgent
 		? `shrink-0 -ms-1 self-center text-t6 ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`
-		: `shrink-0 -ms-1 ${ink} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}${isTurnStatus ? ` ${TURN_STATUS_CHEVRON_COMFORTABLE}` : ""}`;
+		: `shrink-0 -ms-1 ${ink} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}${isTurnStatus ? ` ${TURN_STATUS_CHEVRON_SIZE_CLASS}` : ""}`;
 	// A failed call whose param is its own description keeps that description as
 	// written ("Rebase and push X"); upstream past-tenses it only on success.
 	// A workflow keeps its name instead.
@@ -9887,7 +9884,7 @@ function ToolCallRow({
 						toggleExpanded();
 					}
 				}}
-				className={`relative group/tool flex items-center ${disclosureLayout} gap-g5 text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}${isTurnStatus ? " comfortable:gap-g6" : ""}`}
+				className={`relative group/tool flex items-center ${disclosureLayout} ${isTurnStatus ? "gap-g6" : "gap-g5"} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
 			>
 				{rowLabel}
 				<span className={chevronClass}>
@@ -10270,7 +10267,7 @@ function ToolCallSummary({
 		>
 			{!split && labelSpan}
 			{!split && stat}
-			<span className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_COMFORTABLE} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+			<span className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 				<ChevronIcon expanded={expanded} size={12} />
 			</span>
 		</button>

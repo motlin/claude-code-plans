@@ -505,7 +505,7 @@ describe("Message from subagent rows", () =>
 			},
 		).toStrictEqual(
 			{
-				body: "pt-p3 comfortable:pt-p5 flex flex-col gap-g5 comfortable:gap-g6",
+				body: "pt-p5 flex flex-col gap-g6",
 				paragraphs: [
 					{
 						className:

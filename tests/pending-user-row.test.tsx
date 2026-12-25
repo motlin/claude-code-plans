@@ -127,8 +127,7 @@ describe("SendingUserRow", () =>
 				bubble: "Fix Alice's test",
 				statusLine: "-mt-[8px] flex items-center gap-[3px]",
 				status: "Sending…",
-				statusClass:
-					"flex items-center gap-[3px] text-[12px] leading-none text-secondary comfortable:text-[13px]",
+				statusClass: "flex items-center gap-[3px] text-[13px] leading-none text-secondary",
 			},
 		);
 	});
@@ -223,11 +222,11 @@ describe("HeldUserRow", () =>
 				withdrawLast: true,
 				// Upstream keeps the secondary shimmer mounted with active:false while not reconnecting.
 				statusHtml:
-					'<span data-testid="epitaxy-held-for-host" class="flex min-h-[20px] items-center text-[12px] leading-[15px] text-secondary pe-[4px] comfortable:min-h-[24px] comfortable:text-[13px] comfortable:leading-[17px] comfortable:pe-[6px]">' +
+					'<span data-testid="epitaxy-held-for-host" class="flex min-h-[24px] items-center text-[13px] leading-[17px] text-secondary pe-[6px]">' +
 					'<span data-cds="ShimmerText" data-shimmering="false" data-variant="secondary">Waiting to deliver to the terminal…</span>' +
 					"</span>",
 				withdrawClass:
-					"inline-flex size-5 comfortable:size-6 touch:size-8 shrink-0 items-center justify-center rounded-r4 comfortable:rounded-r5 text-secondary hover:text-primary",
+					"inline-flex size-6 touch:size-8 shrink-0 items-center justify-center rounded-r5 text-secondary hover:text-primary",
 				focusKept: true,
 				withdrawn: 1,
 			},
@@ -368,8 +367,7 @@ describe("FailedUserRow", () =>
 					keepsPin: "",
 					buttons: ["Retry", "Discard"],
 				},
-				statusClass:
-					"flex items-center gap-[3px] text-[12px] leading-[15px] text-danger comfortable:text-[13px] comfortable:leading-[17px]",
+				statusClass: "flex items-center gap-[3px] text-[13px] leading-[17px] text-danger",
 				statusText: "Not delivered · 3:42 PM",
 				icon: "Icon",
 				iconSize: "calc(0.75rem * var(--cds-rem-scale, 1))",

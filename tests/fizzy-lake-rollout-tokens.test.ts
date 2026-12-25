@@ -481,11 +481,11 @@ describe("fizzy-lake rollout: type", () =>
 		);
 	});
 
-	it("T6: the prompt and its overlays read the comfortable prompt pair inside a comfortable scope", () =>
+	it("T6: the prompt and its overlays read the comfortable prompt pair", () =>
 	{
 		const wanted = [
-			"comfortable:[--prompt-text-size:var(--prompt-comfortable-text-size,0.9375rem)]",
-			"comfortable:[--prompt-line-height:var(--prompt-comfortable-line-height,1.3125rem)]",
+			"[--prompt-text-size:var(--prompt-comfortable-text-size,0.9375rem)]",
+			"[--prompt-line-height:var(--prompt-comfortable-line-height,1.3125rem)]",
 		];
 		const has = (name: string) =>
 			constant("src/components/composer.tsx", name).split(" ").includes("${PROMPT_TEXT_CLASS}");

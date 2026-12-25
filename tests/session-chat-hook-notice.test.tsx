@@ -249,7 +249,7 @@ describe("SessionChat hook notices after a tool run", () =>
 			},
 		).toStrictEqual(
 			{
-				className: "flex flex-col gap-1 ps-p6 comfortable:ps-p8",
+				className: "flex flex-col gap-1 ps-p8",
 				text: "All background subagents stopped",
 			},
 		);

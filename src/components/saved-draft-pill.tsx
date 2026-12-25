@@ -14,9 +14,9 @@ const SavedDraftDialog = lazy(async () =>
 	})),
 );
 
-/** Upstream's flat `epitaxy-pill-body` (cc4a5adb7 `na` with `quiet`); pad-md is 8px at default density, 12px comfortable. */
+/** Upstream's flat `epitaxy-pill-body` (cc4a5adb7 `na` with `quiet`); pad-md is 12px. */
 const PILL_BODY_CLASS =
-	"epitaxy-pill-body overflow-hidden focus-visible:outline-hidden focus-visible:shadow-focus hide-focus-ring rounded-sm border-0 inline-flex items-center gap-1.25 h-10 px-2 comfortable:px-3 text-secondary-control text-body epitaxy-pill-body--flat bg-alpha-2 text-muted-control";
+	"epitaxy-pill-body overflow-hidden focus-visible:outline-hidden focus-visible:shadow-focus hide-focus-ring rounded-sm border-0 inline-flex items-center gap-1.25 h-10 px-3 text-secondary-control text-body epitaxy-pill-body--flat bg-alpha-2 text-muted-control";
 
 const PILL_REMOVE_CLASS =
 	"epitaxy-pill-remove absolute -top-1.5 -end-1.5 z-10 grid place-items-center size-4 rounded-full bg-surface-2 text-secondary ring-1 ring-alpha-2 opacity-0 pointer-events-none transition-opacity motion-reduce:transition-none group-hover/pill:opacity-100 group-hover/pill:pointer-events-auto group-focus-within/pill:opacity-100 group-focus-within/pill:pointer-events-auto hover:text-primary";

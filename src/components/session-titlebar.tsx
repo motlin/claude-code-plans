@@ -60,7 +60,7 @@ const NewOutputStyleDialog = lazy(async () =>
 );
 
 const TITLE_CLASS =
-	"-mx-[5px] h-6 min-w-0 cursor-text truncate rounded-r5 border-0 bg-transparent px-[5px] text-left text-body font-control-regular text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus comfortable:h-[var(--cds-h-control)] comfortable:rounded-r6";
+	"-mx-[5px] h-[var(--cds-h-control)] min-w-0 cursor-text truncate rounded-r6 border-0 bg-transparent px-[5px] text-left text-body font-control-regular text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 /*
  * Upstream `Y2`'s geometry (`Am`/`Qn`): under panels the root carries the cds Toolbar component classes (globals.css)
@@ -79,7 +79,7 @@ const TOOLBAR_LOOK_CLASS =
 /* Upstream `MY`'s chevron: `lu("text-secondary")`, where `lu = Hj` drops the ink under fizzy-lake panels and the ghost button's text-primary shows. */
 function chevronClass(panels: boolean): string
 {
-	return `flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 ${panels ? "text-primary" : "text-secondary"} transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus data-[popup-open]:bg-fill-ghost-hover comfortable:rounded-r6 comfortable:size-7`;
+	return `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-r6 ${panels ? "text-primary" : "text-secondary"} transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus data-[popup-open]:bg-fill-ghost-hover`;
 }
 
 /* Upstream's `cc-lined-title-group`: gap pad-md - 6px (2 / 6), min-width 32 + h-control + gap, 8 + h-control + gap while the pills are compact. */
@@ -87,7 +87,7 @@ function chevronClass(panels: boolean): string
 const TITLE_HEADING_CLASS = "flex min-w-[32px] items-center group-data-[pills-compact]/lead:min-w-[8px]";
 
 const TITLE_GROUP_CLASS =
-	"cc-lined-title-group flex items-center gap-0.5 min-w-[58px] group-data-[pills-compact]/lead:min-w-[34px] comfortable:gap-1.5 comfortable:min-w-[66px] comfortable:group-data-[pills-compact]/lead:min-w-[42px]";
+	"cc-lined-title-group flex items-center gap-1.5 min-w-[66px] group-data-[pills-compact]/lead:min-w-[42px]";
 
 const PILL_CLASS =
 	"inline-flex h-5 min-w-0 shrink-0 cursor-default items-center gap-[3px] rounded-r5 bg-primary/10 dark:bg-alpha-2 px-[5px] text-caption leading-[15px] text-secondary no-underline select-none transition-colors hover:bg-alpha-3 data-[popup-open]:bg-alpha-3 dark:hover:bg-alpha-3 dark:data-[popup-open]:bg-alpha-3";

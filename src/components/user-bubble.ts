@@ -1,14 +1,14 @@
 /**
  * Upstream's `[data-cds=UserMessage]` column (`_w`): full width and pushed to the end, so the bubble, not the
- * column, carries the 85% cap and a short prompt keeps its text width. `gap-g5 comfortable:gap-g6` is upstream's
- * `gap-xs` (6px default, 8px comfortable).
+ * column, carries the 85% cap and a short prompt keeps its text width. `gap-g6` is upstream's
+ * 8px `gap-xs`.
  */
 export const USER_MESSAGE_CLASS =
-	"group/message-row flex w-full min-w-0 flex-col gap-g5 comfortable:gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end";
+	"group/message-row flex w-full min-w-0 flex-col gap-g6 font-sans [--cds-text-wrap-style:auto] ms-auto items-end";
 
 /**
  * Upstream's UserMessage bubble: `cds-message-bubble group/bubble`, `ck` radius/padding,
- * `text-prose font-normal`, `gap-xs` (6px/8px) and the 85% `--cds-message-bubble-measure` cap, with no overflow clip
+ * `text-prose font-normal`, `gap-xs` (8px) and the 85% `--cds-message-bubble-measure` cap, with no overflow clip
  * at rest (only a collapsed body clips). `cds-message-bubble` carries upstream's forced-colors outline;
  * `user-message-bubble` is a local hook for tests and styles, not an upstream class. Upstream's bubble has no
  * `*:ground-next` (its foldable body carries `ground-next` itself); local keeps it because the Show more button and
@@ -16,7 +16,7 @@ export const USER_MESSAGE_CLASS =
  */
 function bubbleClass(ink: string, fill: string, groundFill: string): string
 {
-	return `user-message-bubble cds-message-bubble group/bubble relative flex min-w-0 flex-col gap-[6px] comfortable:gap-[8px] rounded-r7 comfortable:rounded-card px-3 py-2 comfortable:px-4 comfortable:py-3 text-prose font-normal break-words select-text ${ink} max-w-[85%] ${fill} ground-over ${groundFill} *:ground-next`;
+	return `user-message-bubble cds-message-bubble group/bubble relative flex min-w-0 flex-col gap-[8px] rounded-card px-4 py-3 text-prose font-normal break-words select-text ${ink} max-w-[85%] ${fill} ground-over ${groundFill} *:ground-next`;
 }
 
 /**

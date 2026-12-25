@@ -239,10 +239,10 @@ const LARGE_EDITOR_STYLE =
 };
 
 /** Overlays ghost text after the prompt, lined up with the textarea's text (and its coarse-pointer floor). */
-const GHOST_OVERLAY_CLASS = `pointer-events-none absolute inset-y-0 right-[30px] comfortable:right-[32px] overflow-hidden py-1 pl-1 pointer-coarse:py-[3px] ${PROMPT_TEXT_CLASS} break-words whitespace-pre-wrap text-entry-floored`;
+const GHOST_OVERLAY_CLASS = `pointer-events-none absolute inset-y-0 right-[32px] overflow-hidden py-1 pl-1 pointer-coarse:py-[3px] ${PROMPT_TEXT_CLASS} break-words whitespace-pre-wrap text-entry-floored`;
 
 /** Paints the whole prompt over a transparent textarea, so it also follows the coarse-pointer send gutter. */
-const PAINTED_OVERLAY_CLASS = `${GHOST_OVERLAY_CLASS} left-[30px] comfortable:left-[32px] pointer-coarse:right-[51px] comfortable:pointer-coarse:right-[53px]`;
+const PAINTED_OVERLAY_CLASS = `${GHOST_OVERLAY_CLASS} left-[32px] pointer-coarse:right-[53px]`;
 
 /**
  * Upstream's composer placeholder (shared-9 `absolute inset-0 pointer-events-none overflow-hidden`): an overlay,
@@ -265,9 +265,9 @@ function largeOverlay(className: string, large: boolean): string
 {
 	if (!large) return className;
 	return className
-		.replace("inset-y-0 right-[30px] comfortable:right-[32px]", "top-0 bottom-[30px] right-0")
-		.replace(" pointer-coarse:right-[51px] comfortable:pointer-coarse:right-[53px]", "")
-		.replace("left-[30px] comfortable:left-[32px]", "left-1");
+		.replace("inset-y-0 right-[32px]", "top-0 bottom-[30px] right-0")
+		.replace(" pointer-coarse:right-[53px]", "")
+		.replace("left-[32px]", "left-1");
 }
 
 /** Upstream `.epitaxy-prompt[data-bash-mode]`: the editor, placeholder, probe and painted command take the mono face. */
@@ -309,7 +309,7 @@ interface SendDetails extends PromptContext
 }
 
 const ICON_BUTTON_CLASS =
-	"flex aspect-square size-7 items-center justify-center rounded-r5 comfortable:rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40";
+	"flex aspect-square size-7 items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40";
 
 /** Prompts waiting for the live session to go idle, with their chip actions. */
 export interface ComposerQueueView
@@ -686,17 +686,14 @@ const CHAT_STATUS = "Chat mode";
 /** Upstream's Badge `variant:"pro" size:"sm"` pill in the actions' trailing slot. */
 const BASH_PILL_CLASS =
 	"inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full px-2 align-middle font-sans text-caption font-medium bg-[var(--pro-tint)] text-[var(--text-pro)]";
-/** Sits just left of the send cell (28px, or the 49px touch split, after its 6px / 8px leading gap). */
-const BASH_PILL_SLOT_CLASS =
-	"absolute bottom-0 right-[34px] comfortable:right-[36px] pointer-coarse:right-[55px] comfortable:pointer-coarse:right-[57px] flex min-h-7 items-center";
+/** Sits just left of the send cell (28px, or the 49px touch split, after its 8px leading gap). */
+const BASH_PILL_SLOT_CLASS = "absolute bottom-0 right-[36px] pointer-coarse:right-[57px] flex min-h-7 items-center";
 /** Upstream `ed`: the host card's ring while in bash mode (`inset-ring-pro` = `--cds-border-pro`). */
 const BASH_CARD_CLASS = "inset-ring-1 inset-ring-[var(--border-pro)]";
 /** Room for the pill beside the send cell, so the command never runs under it. */
-const BASH_ROW_PADDING_CLASS =
-	"pr-[78px]! comfortable:pr-[80px]! pointer-coarse:pr-[99px]! comfortable:pointer-coarse:pr-[101px]!";
+const BASH_ROW_PADDING_CLASS = "pr-[80px]! pointer-coarse:pr-[101px]!";
 /** The placeholder and painted overlays stop short of the pill too. */
-const BASH_OVERLAY_CLASS =
-	"right-[78px]! comfortable:right-[80px]! pointer-coarse:right-[99px]! comfortable:pointer-coarse:right-[101px]!";
+const BASH_OVERLAY_CLASS = "right-[80px]! pointer-coarse:right-[101px]!";
 
 /**
  * The card's trailing Send / Stop button. Memoized on stable props, so a keystroke re-renders it only when
@@ -1219,7 +1216,7 @@ const SendSlot = memo(function SendSlot({
 			<div
 				ref={cellRef}
 				data-testid="code-prompt-send-cell"
-				className="absolute right-0 bottom-0 grid min-h-7 items-center justify-items-end pl-1.5 comfortable:pl-2"
+				className="absolute right-0 bottom-0 grid min-h-7 items-center justify-items-end pl-2"
 			>
 				<div data-send-spacer aria-hidden="true" inert className="invisible col-start-1 row-start-1 flex">
 					<SplitDropdownButton
@@ -1245,7 +1242,7 @@ const SendSlot = memo(function SendSlot({
 		<div
 			ref={cellRef}
 			data-testid="code-prompt-send-cell"
-			className="absolute right-0 bottom-0 flex min-h-7 items-center pl-1.5 comfortable:pl-2"
+			className="absolute right-0 bottom-0 flex min-h-7 items-center pl-2"
 		>
 			{face ?? (
 				<div data-send-spacer aria-hidden="true" inert className="invisible flex">
@@ -4066,7 +4063,7 @@ export function Composer({
 					className={
 						large
 							? COMPOSER_EDITOR_ROW_LG_CLASS
-							: `${COMPOSER_EDITOR_ROW_CLASS} ${bashMode ? BASH_ROW_PADDING_CLASS : "pointer-coarse:pr-[51px] comfortable:pointer-coarse:pr-[53px]"}`
+							: `${COMPOSER_EDITOR_ROW_CLASS} ${bashMode ? BASH_ROW_PADDING_CLASS : "pointer-coarse:pr-[53px]"}`
 					}
 				>
 					<div data-composer-add="" className="absolute left-0 bottom-0 flex min-h-7 items-center">
@@ -4243,13 +4240,7 @@ export function Composer({
 						</div>
 					)}
 					{slashOpen && query === "" && (
-						<div
-							aria-hidden="true"
-							className={largeOverlay(
-								`${GHOST_OVERLAY_CLASS} left-[30px] comfortable:left-[32px]`,
-								large,
-							)}
-						>
+						<div aria-hidden="true" className={largeOverlay(`${GHOST_OVERLAY_CLASS} left-[32px]`, large)}>
 							<span className="invisible">{prompt}</span>
 							<span
 								data-testid="slash-filter-placeholder"

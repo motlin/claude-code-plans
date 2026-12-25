@@ -627,18 +627,18 @@ describe("transcript selection bar", () =>
 			},
 		).toStrictEqual(
 			{
-				bar: "rounded-r5 bg-surface-3 shadow-[var(--menu-shadow)] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] group/split flex comfortable:rounded-r6",
+				bar: "rounded-r6 bg-surface-3 shadow-[var(--menu-shadow)] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] group/split flex",
 				surface: "popover",
 				buttons: [
 					{
 						type: "button",
 						className:
-							"cds-reset group/btn relative isolate inline-flex h-6 shrink-0 items-center justify-center whitespace-nowrap rounded-r5 px-2 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus comfortable:h-7 comfortable:px-3 comfortable:rounded-r6",
+							"cds-reset group/btn relative isolate inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-r6 px-3 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus",
 					},
 					{
 						type: "button",
 						className:
-							"cds-reset group/btn relative isolate inline-flex h-6 shrink-0 items-center justify-center whitespace-nowrap rounded-r5 px-2 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus comfortable:h-7 comfortable:px-3 comfortable:rounded-r6",
+							"cds-reset group/btn relative isolate inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-r6 px-3 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus",
 					},
 				],
 				separator:

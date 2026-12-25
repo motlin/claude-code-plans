@@ -2124,7 +2124,7 @@ describe("Composer slash commands", () =>
 			].map((child) => child.className),
 		).toStrictEqual([
 			"px-2 py-1 text-[12px]/[15px] font-medium text-ink-muted whitespace-pre-line",
-			// Upstream's separator dropped its compact:mx-2 variant on 2026-11-01: 10px at every density.
+			// Upstream's separator dropped its compact mx-2 variant on 2026-11-01: 10px at every density.
 			"mx-2.5 my-1 h-px bg-border-line-muted",
 			"",
 		]);

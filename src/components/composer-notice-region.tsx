@@ -165,7 +165,7 @@ export function ComposerNoticeRegion()
 	if (registry === null) return null;
 
 	return (
-		<div data-cds-dock-group="" data-code-column-notices="" className="-mb-1.5 compact:-mb-1.5 comfortable:-mb-2">
+		<div data-cds-dock-group="" data-code-column-notices="" className="-mb-2">
 			<div
 				ref={listRef}
 				data-cds="ChatComposerNotices"

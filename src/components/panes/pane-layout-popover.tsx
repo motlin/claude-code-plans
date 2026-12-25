@@ -51,7 +51,7 @@ const POPUP_CLASS =
 	"draggable-none max-w-[320px] max-h-[var(--available-height)] rounded-menu-comfortable bg-surface-popover shadow-panel text-body font-normal text-primary outline-none focus-visible:outline-hidden flex min-w-44 flex-col gap-xs p-xs";
 
 /** Upstream `wt`'s row label (the cds Menu section header). */
-const SECTION_LABEL_CLASS = "px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-ink-muted";
+const SECTION_LABEL_CLASS = "px-2.5 py-1 text-footnote font-medium text-ink-muted";
 
 /** Upstream `Ct`: a ghost icon-only cds Button with `pressedVariant:"selected"` (h-control square, cds radius). */
 const LAYOUT_BUTTON_CLASS =

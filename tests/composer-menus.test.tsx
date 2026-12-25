@@ -248,7 +248,7 @@ const OPEN_BYPASS_SETTING =
 const TWO_LINE_PB =
 	"pb-[calc((var(--cds-h-control)-var(--upstream-text-body)-var(--upstream-leading-footnote)+var(--upstream-text-footnote))/2)]";
 /** Upstream's 500-weight footnote menu header. */
-const MENU_HEADER = "px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-[var(--menu-muted)]";
+const MENU_HEADER = "px-2.5 py-1 text-footnote font-medium text-[var(--menu-muted)]";
 
 beforeEach(() =>
 {
@@ -1224,10 +1224,7 @@ describe("Composer home bar permissions menu", () =>
 		).toStrictEqual(
 			{
 				placement: ["bottom", "end"],
-				label: [
-					"Permission mode · this session",
-					"px-2 comfortable:px-2.5 py-1 text-body font-medium text-secondary",
-				],
+				label: ["Permission mode · this session", "px-2.5 py-1 text-body font-medium text-secondary"],
 				accelerators: ["1", "2", "3", "4"],
 				browserMenuKept: [true, true],
 				rows: [
@@ -3376,7 +3373,7 @@ describe("Composer effort submenu", () =>
 				hint:
 				{
 					text: "Higher effort means more thorough responses, but takes longer and uses your limits faster.",
-					className: "px-2 comfortable:px-2.5 py-1 text-footnote font-normal text-[var(--menu-muted)]",
+					className: "px-2.5 py-1 text-footnote font-normal text-[var(--menu-muted)]",
 				},
 				side: "right",
 				align: "end",
@@ -4446,7 +4443,7 @@ describe("Composer chin tooltips and contrast", () =>
 		}
 	});
 
-	it("reads every chin control in control ink (secondary with fizzy color off), with r4 corners and an auto cds Icon + (16px sm in the compact column)", () =>
+	it("reads every chin control in control ink (secondary with fizzy color off), with r5 corners (r6 on Add) and an auto cds Icon + (16px sm in the compact column)", () =>
 	{
 		renderComposer();
 		const classes = (element: Element | null) => element?.getAttribute("class")?.split(" ") ?? [];
@@ -4491,20 +4488,20 @@ describe("Composer chin tooltips and contrast", () =>
 				add:
 				{
 					ink: ["text-secondary-control"],
-					radius: ["rounded-r5"],
+					radius: ["rounded-r6"],
 					type: ["text-body"],
 				},
 				plusIcon: ["Icon", "calc(1rem * var(--cds-rem-scale, 1))", "1.875"],
 				mode:
 				{
 					ink: ["text-secondary-control"],
-					radius: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r4))]"],
+					radius: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]"],
 					type: ["text-body"],
 				},
 				model:
 				{
 					ink: ["text-secondary-control"],
-					radius: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r4))]"],
+					radius: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]"],
 					type: ["text-body"],
 				},
 			},
@@ -5024,7 +5021,7 @@ describe("Composer + menu Add files keycap", () =>
 			},
 		);
 
-		expect(add.closest("[data-composer-add]")?.parentElement?.classList.contains("pl-[30px]")).toBe(true);
+		expect(add.closest("[data-composer-add]")?.parentElement?.classList.contains("pl-[32px]")).toBe(true);
 	});
 });
 
@@ -5277,7 +5274,7 @@ describe("Composer + menu Connectors submenu", () =>
 				sentrySwitch:
 				{
 					size: "base",
-					track: ["h-[16px]", "w-[28.8px]"],
+					track: ["h-[20px]", "w-[36px]"],
 				},
 				imcpTrailing: true,
 			},
@@ -5759,7 +5756,7 @@ describe("Composer + menu Connectors submenu", () =>
 		]);
 	});
 
-	it("opens the Add menu 6px above a 28px button with upstream's 6px radius", async () =>
+	it("opens the Add menu 6px above a 28px button with upstream's 8px radius", async () =>
 	{
 		const queryClient = new QueryClient(
 			{
@@ -5804,7 +5801,7 @@ describe("Composer + menu Connectors submenu", () =>
 		).toStrictEqual(
 			{
 				sideOffset: "6",
-				radius: ["rounded-r5"],
+				radius: ["rounded-r6"],
 				size: ["size-7"],
 			},
 		);

@@ -2799,7 +2799,6 @@ describe("Saved draft pill", () =>
 				body: [
 					"bg-alpha-2",
 					"border-0",
-					"comfortable:px-3",
 					"epitaxy-pill-body",
 					"epitaxy-pill-body--flat",
 					"focus-visible:outline-hidden",
@@ -2810,7 +2809,7 @@ describe("Saved draft pill", () =>
 					"inline-flex",
 					"items-center",
 					"overflow-hidden",
-					"px-2",
+					"px-3",
 					"rounded-sm",
 					"text-body",
 					"text-muted-control",

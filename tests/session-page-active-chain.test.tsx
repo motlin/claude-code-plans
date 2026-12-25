@@ -509,7 +509,7 @@ describe("session page active chain", () =>
 		).toStrictEqual(
 			{
 				count: 1,
-				html: '<div data-turn-status="" data-testid="rewind-marker" data-find-omitted="" class="flex flex-col w-full -my-p3 comfortable:-my-1.5"><div data-turn-status-marker="" data-cds-row="" class="flex min-w-0 cds-row-line w-stretch px-xs"><span class="text-body min-w-0 truncate text-ink-muted">Rewound here</span></div></div>',
+				html: '<div data-turn-status="" data-testid="rewind-marker" data-find-omitted="" class="flex flex-col w-full -my-1.5"><div data-turn-status-marker="" data-cds-row="" class="flex min-w-0 cds-row-line w-stretch px-xs"><span class="text-body min-w-0 truncate text-ink-muted">Rewound here</span></div></div>',
 				before: true,
 			},
 		);

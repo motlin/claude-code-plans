@@ -186,7 +186,6 @@ describe("ComposerChinFrame", () =>
 				rowHas: [
 					"mt-2",
 					"mt-1.5",
-					"comfortable:mt-2",
 					"@max-[25rem]:text-caption",
 					"[--cmp-chin-row-h:1.5rem]",
 					"text-footnote",
@@ -203,7 +202,7 @@ describe("ComposerChinFrame", () =>
 			},
 		).toStrictEqual(
 			{
-				rowHas: [true, false, false, true, true, true, true, false, false, false, true, false],
+				rowHas: [true, false, true, true, true, true, false, false, false, true, false],
 				trailingHas: [true, true, true],
 				buttonHas: [true],
 			},

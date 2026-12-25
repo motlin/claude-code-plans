@@ -400,11 +400,9 @@ function timeClass(inner: "left" | "right", panels: boolean): string
 {
 	if (inner === "left")
 	{
-		// Panels: upstream's flat-look ps 8 + ms-1 4 = 12px from the last button at both densities, so
-		// no comfortable ps-3 on top (panels makes every scope comfortable locally).
-		const inset = panels ? "ps-2 ms-1" : "ps-2";
-		const comfortableInset = panels ? "" : " comfortable:ps-3";
-		return `flex h-control items-center ${inset} text-body text-ink-muted tabular-nums outline-none${comfortableInset}`;
+		// Panels: upstream's flat-look ps 8 + ms-1 4 = 12px from the last button instead of ps-3.
+		const inset = panels ? "ps-2 ms-1" : "ps-3";
+		return `flex h-control items-center ${inset} text-body text-ink-muted tabular-nums outline-none`;
 	}
 	// Upstream's panels + flat-look rule: `display:block; align-content:center` and an uppercase first letter.
 	return panels

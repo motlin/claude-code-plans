@@ -1984,9 +1984,9 @@ describe("idle-period background command failures", () =>
 	{
 		const container = renderLines(doAllFailedIdleRecords(), "normal", [worker]);
 		const row = container.querySelector("[data-task-event-row]");
-		expect(
-			(row?.getAttribute("class") ?? "").split(" ").filter((name) => /^(comfortable:)?pb-/.test(name)),
-		).toStrictEqual(["pb-[var(--chat-turn-gap)]"]);
+		expect((row?.getAttribute("class") ?? "").split(" ").filter((name) => name.startsWith("pb-"))).toStrictEqual([
+			"pb-[var(--chat-turn-gap)]",
+		]);
 	});
 
 	it("labels a lone failed command as failed", () =>

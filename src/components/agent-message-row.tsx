@@ -241,10 +241,7 @@ export function PeerMessageRow({message, sentAt}: {message: PeerMessage; sentAt?
 			</div>
 			{open && (
 				<div className="flow-root">
-					<div
-						data-find-included=""
-						className="pt-p3 comfortable:pt-p5 flex flex-col gap-g5 comfortable:gap-g6"
-					>
+					<div data-find-included="" className="pt-p5 flex flex-col gap-g6">
 						{showFrom && (
 							<p data-find-omitted="" className={`${PEER_LINE_CLASS} text-secondary`}>
 								From: <bdi>{from}</bdi>
@@ -268,7 +265,7 @@ export function PeerFallbackCard({kind, content}: {kind: "peer" | "teammate"; co
 {
 	return (
 		<div className="flex flex-col gap-1 w-full" data-peer-card="">
-			<div className="flex w-full flex-col gap-1 rounded-r6 border border-alpha-2 bg-alpha-1 p-p5 comfortable:p-p6">
+			<div className="flex w-full flex-col gap-1 rounded-r6 border border-alpha-2 bg-alpha-1 p-p6">
 				<div data-find-omitted="" className="flex items-center gap-1 text-body text-secondary">
 					<Icon name="ChatSimple" size="sm" />
 					<span className="truncate">

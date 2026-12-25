@@ -536,16 +536,15 @@ describe("density variants", () =>
 	});
 });
 
-describe("main-column comfortable variants", () =>
+describe("main-column sizes", () =>
 {
-	it("opens the dock column gap to 8px at comfortable, pads the environment bar by viewport, not density, and sizes its row as upstream's lg chin", () =>
+	it("opens the dock column gap to 8px, pads the environment bar by viewport and sizes its row as upstream's lg chin", () =>
 	{
-		const comfortable = (classes: string) => classes.split(" ").filter((name) => name.startsWith("comfortable:"));
 		const variables = (classes: string) => classes.split(" ").filter((name) => name.startsWith("[--"));
 
 		expect(
 			{
-				dock: comfortable(SESSION_DOCK_COLUMN_CLASS),
+				dock: SESSION_DOCK_COLUMN_CLASS.split(" ").filter((name) => name.startsWith("gap-")),
 				bar: ENVIRONMENT_BAR_CLASS,
 				rowVariables: variables(ENVIRONMENT_BAR_ROW_CLASS),
 				rowHeight: ENVIRONMENT_BAR_ROW_CLASS.split(" ").filter((name) => name.startsWith("min-h-")),
@@ -554,7 +553,7 @@ describe("main-column comfortable variants", () =>
 			},
 		).toStrictEqual(
 			{
-				dock: ["comfortable:gap-2"],
+				dock: ["gap-2"],
 				bar: "@container flex w-full min-w-0 flex-col mt-2 pt-0.5 -mb-0.5 md:pt-0 md:mb-0",
 				rowVariables: [
 					"[--cds-h-control:var(--cds-h-control--sm)]",
@@ -568,7 +567,7 @@ describe("main-column comfortable variants", () =>
 				rowHeight: ["min-h-7"],
 				chinTrigger: [
 					"h-[var(--cmp-chin-control-h,1.5rem)]",
-					"rounded-[var(--cmp-chin-control-radius,var(--radius-r4))]",
+					"rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]",
 					"px-[var(--cmp-chin-control-px,0.375rem)]",
 				],
 				placeChip: [
@@ -582,29 +581,30 @@ describe("main-column comfortable variants", () =>
 	});
 });
 
-describe("composer comfortable variants", () =>
+describe("composer sizes", () =>
 {
-	it("flips the composer to upstream's comfortable literals: 8px card gap, 32px editor insets, 8px Add and env-pill radii, 6px chin-pill radius and an 8px place-label gap", () =>
+	it("gives the composer upstream's literals: 8px card gap, 32px editor insets, 8px Add and env-pill radii, 6px chin-pill radius and an 8px place-label gap", () =>
 	{
-		const comfortable = (classes: string) => classes.split(" ").filter((name) => name.startsWith("comfortable:"));
+		const sizes = (classes: string) =>
+			classes.split(" ").filter((name) => /^(?:gap-|p[lr]-|rounded-(?!composer)|\[&_button\]:)/.test(name));
 
 		expect(
 			{
-				card: comfortable(COMPOSER_CARD_CLASS),
-				editorRow: comfortable(COMPOSER_EDITOR_ROW_CLASS),
-				add: comfortable(ADD_BUTTON_CLASS),
-				chinTrigger: comfortable(CHIN_TRIGGER_CLASS),
-				envRow: comfortable(ENVIRONMENT_BAR_ROW_CLASS),
-				placeChip: comfortable(PLACE_CHIP_CLASS),
+				card: sizes(COMPOSER_CARD_CLASS),
+				editorRow: sizes(COMPOSER_EDITOR_ROW_CLASS),
+				add: sizes(ADD_BUTTON_CLASS),
+				chinTrigger: sizes(CHIN_TRIGGER_CLASS),
+				envRow: sizes(ENVIRONMENT_BAR_ROW_CLASS),
+				placeChip: sizes(PLACE_CHIP_CLASS),
 			},
 		).toStrictEqual(
 			{
-				card: ["comfortable:gap-y-2"],
-				editorRow: ["comfortable:pr-[32px]", "comfortable:pl-[32px]"],
-				add: ["comfortable:rounded-r6"],
-				chinTrigger: ["comfortable:rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]"],
-				envRow: ["comfortable:[&_button]:rounded-r6"],
-				placeChip: ["comfortable:gap-2"],
+				card: ["gap-y-2"],
+				editorRow: ["pr-[32px]", "pl-[32px]"],
+				add: ["rounded-r6"],
+				chinTrigger: ["rounded-[var(--cmp-chin-control-radius,var(--radius-r5))]"],
+				envRow: ["gap-x-1", "gap-y-1.5", "[&_button]:rounded-r6"],
+				placeChip: ["gap-2", "rounded-[var(--cmp-chin-control-radius,var(--radius-r6))]"],
 			},
 		);
 	});

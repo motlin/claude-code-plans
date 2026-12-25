@@ -469,7 +469,7 @@ describe("Menu", () =>
 					text: "Permission mode · this session",
 					hidden: "true",
 					inGroup: true,
-					className: "px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-[var(--menu-muted)]",
+					className: "px-2.5 py-1 text-footnote font-medium text-[var(--menu-muted)]",
 				},
 			},
 		);

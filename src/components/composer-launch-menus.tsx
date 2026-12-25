@@ -64,7 +64,7 @@ import {usePermissionModeGuard} from "./use-permission-mode-guard";
 
 const EFFORT_HELP = "Higher effort means more thorough responses, but takes longer and uses your limits faster.";
 /** Upstream's Effort hint header: the footnote type at regular weight. */
-const EFFORT_HELP_CLASS = "px-2 comfortable:px-2.5 py-1 text-footnote font-normal text-[var(--menu-muted)]";
+const EFFORT_HELP_CLASS = "px-2.5 py-1 text-footnote font-normal text-[var(--menu-muted)]";
 /** Upstream's Max warning badge message, also the trigger's aria suffix and its Warning icon's alt. */
 const MAX_WARNING_MESSAGE = "3.5× or more usage";
 
@@ -92,7 +92,7 @@ interface ModeMenuRowsProps
 }
 
 /** Upstream's home bar Mode header: body size and secondary ink, where the other menu headers are muted footnotes. */
-const BAR_MODE_HEADER_CLASS = "px-2 comfortable:px-2.5 py-1 text-body font-medium text-secondary";
+const BAR_MODE_HEADER_CLASS = "px-2.5 py-1 text-body font-medium text-secondary";
 
 export function ModeMenu({
 	open,
