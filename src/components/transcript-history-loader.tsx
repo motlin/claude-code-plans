@@ -1,7 +1,13 @@
 import {useQueryClient} from "@tanstack/react-query";
 import {Loader2} from "lucide-react";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {fetchEarlierTranscript, useHasEarlierTranscript} from "../lib/api/sessions";
+import
+{
+	fetchEarlierTranscript,
+	sessionQueryKeys,
+	useHasEarlierTranscript,
+	type TranscriptData,
+} from "../lib/api/sessions";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import {findScrollContainer, toObserverRoot} from "./scroll-container";
@@ -22,7 +28,10 @@ interface TranscriptHistoryLoaderProps
  * claude.ai/code it loads silently, showing only a spinner while a page is in
  * flight.
  */
-/** Upstream `An`'s near-top distance: within this many pixels of the top, an unpinned view loads the previous page. */
+/**
+ * Upstream `An`'s near-top distance: within this many pixels of the top, an unpinned view loads the previous page. Also
+ * its auto-drain distance: a view that scrolls by less than this loads the previous page, pinned or not.
+ */
 const NEAR_TOP_PX = 1200;
 
 export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: TranscriptHistoryLoaderProps)
@@ -84,6 +93,10 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 	 * 1200px of the top, pull the previous page. It re-checks on scroll, when follow changes and when the scrollport's
 	 * height changes, and again after every landed page -- a page too short to push the view past 1200px keeps paging.
 	 * The opening frame needs no guard: the transcript follows the newest message from mount until the reader leaves it.
+	 *
+	 * Upstream's auto-drain (`Dn`): a view that can't scroll by 1200px may never leave the newest message, so there it
+	 * loads whether or not it follows. It also re-checks when the content's height changes, and asks for the next page
+	 * only once the last one has rendered. A failed page stops it, since such a view has no top to leave.
 	 */
 	useEffect(() =>
 	{
@@ -93,10 +106,17 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 		const scroller = findScrollContainer(sentinel);
 		const following = () =>
 			region.querySelector(`[${TRANSCRIPT_FOLLOWING_ATTR}]`)?.getAttribute(TRANSCRIPT_FOLLOWING_ATTR);
+		const isShort = () => scroller.scrollHeight - scroller.clientHeight < NEAR_TOP_PX;
 		const check = () =>
 		{
 			const state = following();
 			if (scroller.clientHeight <= 0 || state === undefined || state === null) return;
+			if (isShort())
+			{
+				const held = queryClient.getQueryData<TranscriptData>(sessionQueryKeys.transcript(sessionId));
+				if (!failedRef.current && held?.startIndex === startIndex) void loadEarlier();
+				return;
+			}
 			if (scroller.scrollTop >= NEAR_TOP_PX || state === "true")
 			{
 				failedRef.current = false;
@@ -127,18 +147,19 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 				? null
 				: new ResizeObserver(() =>
 					{
-						if (scroller.clientHeight === height) return;
+						if (scroller.clientHeight === height && !isShort()) return;
 						height = scroller.clientHeight;
 						check();
 					});
 		resizes?.observe(scroller);
+		resizes?.observe(region);
 		return () =>
 		{
 			scrollTarget.removeEventListener("scroll", check);
 			followChanges.disconnect();
 			resizes?.disconnect();
 		};
-	}, [loadEarlier, startIndex, hasEarlier, landedPages]);
+	}, [loadEarlier, queryClient, sessionId, startIndex, hasEarlier, landedPages]);
 
 	// Nothing earlier: the window starts at the file's first record, or its cursor was lost (upstream stops quietly).
 	if (!hasEarlier) return null;

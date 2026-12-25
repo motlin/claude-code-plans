@@ -478,6 +478,94 @@ describe("TranscriptHistoryLoader", () =>
 		);
 	});
 
+	it("pages while a followed window overflows by less than upstream's 1200px, one page per landed one", async () =>
+	{
+		// 649px of rows in a 641px scroller can't leave the end, so following never turned false.
+		const fetchSpy = mockPagedHistory();
+		layOutScroller(
+			{
+				clientHeight: 641,
+				scrollHeight: 4000,
+			},
+		);
+		const {queryClient, rerenderWithStartIndex} = renderLoader(
+			{
+				...TAIL,
+				records: [record(6), record(7)],
+				startIndex: 6,
+			},
+			{
+				following: true,
+			},
+		);
+		await settle();
+		const tall = fetchSpy.mock.calls.length;
+
+		// Rows measured shorter than estimated leave the window short without any scroll.
+		layout.scrollHeight = 649;
+		resizeTo(641);
+		await waitFor(() =>
+		{
+			expect(cachedStartIndex(queryClient)).toBe(4);
+		});
+		await settle();
+		const beforeItRenders = fetchSpy.mock.calls.length;
+		layout.scrollHeight = 1840;
+		rerenderWithStartIndex(4);
+		await waitFor(() =>
+		{
+			expect(cachedStartIndex(queryClient)).toBe(2);
+		});
+		layout.scrollHeight = 1841;
+		rerenderWithStartIndex(2);
+		await settle();
+
+		expect(
+			{
+				tall,
+				beforeItRenders,
+				longEnough: fetchSpy.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				tall: 0,
+				beforeItRenders: 1,
+				longEnough: 2,
+			},
+		);
+	});
+
+	it("does not ask again for a page that failed in a short window", async () =>
+	{
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("fabricated network failure"));
+		layOutScroller(
+			{
+				clientHeight: 641,
+				scrollHeight: 649,
+			},
+		);
+		renderLoader(
+			TAIL,
+			{
+				following: true,
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(screen.getByText("fabricated network failure")).toBeDefined();
+		});
+
+		scrollTo(8);
+		layout.scrollHeight = 700;
+		resizeTo(600);
+		setFollowing(false);
+		await settle();
+		setFollowing(true);
+		await settle();
+
+		expect(fetchSpy.mock.calls.length).toBe(1);
+	});
+
 	it("goes away without an error once the window's cursor is lost, and comes back for a new chain", async () =>
 	{
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
