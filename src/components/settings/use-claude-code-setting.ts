@@ -2,6 +2,7 @@ import {type QueryClient, useQuery, useQueryClient} from "@tanstack/react-query"
 import {useRef, useState} from "react";
 import {claudeCodeSettingsQueryOptions, postClaudeCodeSetting} from "../../lib/api/claude-code-settings";
 import {composerDefaultsQueryOptions} from "../../lib/api/composer-defaults";
+import {COMPOSER_SERVER_STATE_KEY} from "../../lib/api/composer-server-state";
 import type {ClaudeCodeSettingKey, ClaudeCodeSettingsState} from "../../lib/claude-code-settings-schema";
 
 type SettingValue = string | boolean | undefined;
@@ -93,6 +94,11 @@ export function useClaudeCodeSetting(key: ClaudeCodeSettingKey): ClaudeCodeSetti
 				void queryClient.invalidateQueries(
 					{
 						queryKey: composerDefaultsQueryOptions.queryKey,
+					},
+				);
+				void queryClient.invalidateQueries(
+					{
+						queryKey: COMPOSER_SERVER_STATE_KEY,
 					},
 				);
 			}

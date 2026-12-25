@@ -1,5 +1,5 @@
 import {createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore} from "react";
-import {useQueryClient, type QueryClient} from "@tanstack/react-query";
+import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
 import {z} from "zod";
 import {DOMAIN_EVENTS, SSE_EVENTS} from "../lib/event-names";
 import type
@@ -53,6 +53,7 @@ import {appendGoalStatusRows} from "../lib/session-goal";
 import {isPrompt, retractedUuids} from "../lib/transcript-chain";
 import {getSubagentLifecycleKey, toSubagentSessionId} from "../lib/subagents";
 import {isLiveSessionState, type ActivityState} from "../lib/session-state";
+import {composerServerStateQueryOptions} from "../lib/api/composer-server-state";
 import type {Statusline} from "../lib/api/statusline";
 import type {StreamDrop} from "../lib/stream-drop";
 import type {ComposerServerState} from "../lib/composer-state";
@@ -1744,40 +1745,23 @@ export function useStatusline(sessionId: string): Statusline | null
 export function useComposerServerState(sessionId: string): ComposerServerState | null
 {
 	const ctx = useClaudeEventsContext();
-	const [data, setData] = useState<ComposerServerState | null>(null);
-
-	const fetchState = useCallback(async () =>
-	{
-		try
-		{
-			const {apiFetch} = await import("../lib/api/client");
-			const {ComposerServerStateResponse} = await import("../lib/composer-state");
-			setData(
-				await apiFetch(
-					`/api/sessions/${encodeURIComponent(sessionId)}/composer-state`,
-					ComposerServerStateResponse,
-				),
-			);
-		}
-		catch
-		{
-			// chin readouts fall back to transcript and hook state
-		}
-	}, [sessionId]);
-
-	useEffect(() =>
-	{
-		void fetchState();
-	}, [fetchState]);
+	const queryClient = useQueryClient();
+	// On an error, chin readouts fall back to transcript and hook state.
+	const {data} = useQuery(composerServerStateQueryOptions(sessionId));
 
 	useEffect(() =>
 	{
 		if (!ctx) return undefined;
 		return ctx.subscribeStatusline((updatedSessionId) =>
 		{
-			if (updatedSessionId === sessionId) void fetchState();
+			if (updatedSessionId !== sessionId) return;
+			void queryClient.invalidateQueries(
+				{
+					queryKey: composerServerStateQueryOptions(sessionId).queryKey,
+				},
+			);
 		});
-	}, [ctx, sessionId, fetchState]);
+	}, [ctx, sessionId, queryClient]);
 
-	return data;
+	return data ?? null;
 }

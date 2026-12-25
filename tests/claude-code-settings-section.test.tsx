@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ClaudeCodeSettings} from "../src/components/settings/settings-sections";
 import {ThemeProvider} from "../src/components/theme-provider";
+import {useComposerServerState} from "../src/hooks/use-claude-events";
 import type {ClaudeCodeSettingsState} from "../src/lib/claude-code-settings-schema";
+import type {ComposerServerState} from "../src/lib/composer-state";
 import type {OutputStyles} from "../src/lib/output-style-options";
 import {installLocalStorage} from "./fake-storage";
 
@@ -17,6 +19,23 @@ interface Posted
 	value?: unknown;
 	expectedMtimeMs: number | null;
 }
+
+const COMPOSER_STATE: ComposerServerState =
+{
+	settingsDefaultMode: null,
+	settingsDefaultModeManaged: false,
+	settingsModel: null,
+	settingsModelManaged: false,
+	settingsAvailableModels: null,
+	settingsEffortLevel: null,
+	settingsBypassPermissionsAllowed: false,
+	settingsBypassUnavailable: "settings",
+	settingsFastMode: false,
+	settingsAdvisorModel: null,
+	fastModeBlocked: null,
+	statusline: null,
+	statuslineUpdatedAt: null,
+};
 
 /** A fake /api/claude-code-settings: GET serves `state`; each POST waits for a test-controlled reply. */
 function fakeEndpoint(
@@ -32,6 +51,7 @@ function fakeEndpoint(
 	let state = initial;
 	const posts: Posted[] = [];
 	const archivePuts: unknown[] = [];
+	const composerStateFetches: string[] = [];
 	const pending: Array<(reply: "ok" | "conflict" | "fail") => void> = [];
 	const json = (body: unknown, status = 200) =>
 		new Response(
@@ -62,6 +82,18 @@ function fakeEndpoint(
 			return json(
 				{
 					days: autoArchiveDays,
+				},
+			);
+		}
+		if (input.endsWith("/composer-state"))
+		{
+			composerStateFetches.push(input);
+			const allowed = state.values.skipDangerousModePermissionPrompt === true;
+			return json(
+				{
+					...COMPOSER_STATE,
+					settingsBypassPermissionsAllowed: allowed,
+					settingsBypassUnavailable: allowed ? null : "settings",
 				},
 			);
 		}
@@ -109,6 +141,7 @@ function fakeEndpoint(
 		fetchMock,
 		posts,
 		archivePuts,
+		composerStateFetches,
 		/** Answer the index-th POST once it has been sent (writes go out on a microtask). */
 		async reply(index: number, reply: "ok" | "conflict" | "fail")
 		{
@@ -537,6 +570,16 @@ describe("Claude Code settings ▸ Sessions", () =>
 		{
 			expect(switchIn("allow-bypass-permissions-mode").disabled).toBeNull();
 		});
+		const {result: composerState} = renderHook(
+			() => useComposerServerState("test-session"),
+			{
+				wrapper: ({children}) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(composerState.current?.settingsBypassUnavailable).toBe("settings");
+		});
 		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
 		fireEvent.click(switchIn("allow-bypass-permissions-mode").element);
@@ -545,6 +588,7 @@ describe("Claude Code settings ▸ Sessions", () =>
 		await waitFor(() =>
 		{
 			expect(switchIn("allow-bypass-permissions-mode").checked).toBe("true");
+			expect(composerState.current?.settingsBypassUnavailable).toBeNull();
 		});
 
 		fireEvent.click(switchIn("allow-bypass-permissions-mode").element);
@@ -556,11 +600,20 @@ describe("Claude Code settings ▸ Sessions", () =>
 		await waitFor(() =>
 		{
 			expect(switchIn("allow-bypass-permissions-mode").checked).toBe("false");
+			expect(composerState.current?.settingsBypassUnavailable).toBe("settings");
+		});
+
+		fireEvent.click(switchIn("dynamic-workflows").element);
+		await endpoint.reply(2, "ok");
+		await waitFor(() =>
+		{
+			expect(switchIn("dynamic-workflows").checked).toBe("false");
 		});
 
 		expect(
 			{
 				posts: endpoint.posts,
+				composerStateFetches: endpoint.composerStateFetches,
 				composerInvalidated: invalidate.mock.calls.some(
 					([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(["composer-defaults"]),
 				),
@@ -577,6 +630,17 @@ describe("Claude Code settings ▸ Sessions", () =>
 						key: "skipDangerousModePermissionPrompt",
 						expectedMtimeMs: 6,
 					},
+					{
+						key: "enableWorkflows",
+						value: false,
+						expectedMtimeMs: 7,
+					},
+				],
+				composerStateFetches: [
+					// On mount, then once per bypass save; the workflows save adds none.
+					"/api/sessions/test-session/composer-state",
+					"/api/sessions/test-session/composer-state",
+					"/api/sessions/test-session/composer-state",
 				],
 				composerInvalidated: true,
 			},
