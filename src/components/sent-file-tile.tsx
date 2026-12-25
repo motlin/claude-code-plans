@@ -6,6 +6,7 @@ import type {FileRef} from "../lib/file-refs";
 import type {SentFile} from "../lib/prompt-parts";
 import {SENT_CARD_BODY_CLASS} from "./attachment-tile-classes";
 import {FileRefsContext} from "./file-refs-context";
+import {AttachmentFileContextMenu} from "./files/attachment-file-context-menu";
 import {absoluteMentionPath, mentionPath} from "./files/mention-path";
 import {Tooltip} from "./ui/tooltip";
 import {fileRefActivationProps, useCheckedOpen, useDefaultAppOpen} from "./use-file-ref-link";
@@ -200,14 +201,15 @@ function FileCardLink({
 /**
  * Upstream's sent file (`pa` over the compact cds MessageAttachments.File): a 64px tile with a page or folder drawing,
  * the name and its folder. The hidden name is the path from the session root or home, since the drawn lines shorten it.
- * Inside a {@link FileRefsContext} a file opens on click; a folder never does.
+ * Inside a {@link FileRefsContext} a file opens on click, a folder never does, and both have a file actions menu.
  */
 export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentFile})
 {
 	const context = useContext(FileRefsContext);
 	const cwd = context?.cwd;
 	const badgeId = useId();
-	const openPath = context === null || isDirectory ? null : absoluteMentionPath(path, cwd);
+	const absolutePath = context === null ? null : absoluteMentionPath(path, cwd);
+	const openPath = isDirectory ? null : absolutePath;
 	const label = shortenCwd(mentionPath(path, cwd));
 	const isUpload = UPLOADED_FILE.test(path);
 	const extension = isDirectory ? "" : extensionOf(fileName);
@@ -220,7 +222,7 @@ export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentF
 	const drawnName = (
 		<DrawnName drawn={isDirectory ? fileName : drawnFileName(fileName, extension)} fileName={fileName} />
 	);
-	return (
+	const tile = (
 		<div tabIndex={-1} data-cds="MessageAttachmentsFile" data-variant="compact" className={TILE_CLASS}>
 			<div data-cds="Card" className={CARD_CLASS}>
 				<span
@@ -279,5 +281,16 @@ export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentF
 			</div>
 			{isUpload && <span className="sr-only select-none">{label}</span>}
 		</div>
+	);
+	if (context === null || absolutePath === null) return tile;
+	return (
+		<AttachmentFileContextMenu
+			path={absolutePath}
+			isDirectory={isDirectory}
+			cwd={cwd}
+			sessionId={context.sessionId}
+		>
+			{tile}
+		</AttachmentFileContextMenu>
 	);
 }

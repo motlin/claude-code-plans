@@ -1,11 +1,11 @@
-import {cloneElement, type CSSProperties, type MouseEvent, type ReactElement, type SyntheticEvent} from "react";
+import type {ReactElement} from "react";
 
-import {usePathGoneCheck} from "../hooks/use-path-gone-check";
 import {attachContext} from "../lib/context-attach";
 import {useFileRefsCwd} from "./file-refs-context";
 import {FileActionsMenuItems} from "./files/file-actions-menu";
 import {useToast} from "./toast-context";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem} from "./ui/menu";
+import {type AttachmentTriggerProps, useAttachmentMenu} from "./use-attachment-menu";
 
 /*
  * Upstream's image ContextMenu (c81abc216 `j`): Copy image · Save image, then
@@ -188,23 +188,6 @@ export function ImageMenuItems({src, fileName}: {src: string; fileName: string |
 	);
 }
 
-function stopPropagation(event: SyntheticEvent): void
-{
-	event.stopPropagation();
-}
-
-function preventDefault(event: SyntheticEvent): void
-{
-	event.preventDefault();
-}
-
-interface ImageChildProps
-{
-	onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
-	tabIndex?: number;
-	style?: CSSProperties;
-}
-
 export interface ImageContextMenuProps
 {
 	src: string;
@@ -216,42 +199,17 @@ export interface ImageContextMenuProps
 	sessionId?: string | undefined;
 	/** A tile that can't open its menu: the right-click still stops here, so the browser menu shows. */
 	disabled?: boolean;
-	children: ReactElement<ImageChildProps>;
+	children: ReactElement<AttachmentTriggerProps>;
 }
 
 export function ImageContextMenu({src, fileName, path, sessionId, disabled = false, children}: ImageContextMenuProps)
 {
 	const cwd = useFileRefsCwd();
-	// Upstream `U` with reveal "checked": recheck the path as the menu opens.
-	const {gone, onOpenChange} = usePathGoneCheck(path);
-	const childOnContextMenu = children.props.onContextMenu;
-	const trigger = cloneElement(
-		children,
-		{
-			onContextMenu: (event: MouseEvent<HTMLElement>) =>
-			{
-				event.stopPropagation();
-				childOnContextMenu?.(event);
-			},
-			tabIndex: children.props.tabIndex ?? -1,
-			style:
-			{
-				outline: "none",
-				...children.props.style,
-			},
-		},
-	);
+	const {gone, onOpenChange, trigger, popupProps} = useAttachmentMenu(children, path);
 	return (
 		<ContextMenu disabled={disabled} onOpenChange={onOpenChange}>
 			<ContextMenuTrigger render={trigger} />
-			<MenuContent
-				popupProps={
-				{
-					onClick: stopPropagation,
-					onKeyDown: stopPropagation,
-					onContextMenu: preventDefault,
-				}}
-			>
+			<MenuContent popupProps={popupProps}>
 				<ImageMenuItems src={src} fileName={fileName ?? path?.split("/").at(-1)} />
 				{path !== undefined && (
 					<FileActionsMenuItems

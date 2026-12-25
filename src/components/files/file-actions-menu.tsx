@@ -98,6 +98,8 @@ interface FileActionsMenuItemsProps
 	openIn?: boolean;
 	/** The file is gone: hide Open in ▸ and Show in Finder. */
 	gone?: boolean;
+	/** "none" never offers Show in Finder, as on upstream's sent folders; "checked" hides it only when `gone`. */
+	reveal?: "checked" | "none";
 	onAttachContext?: AttachContextHandler | undefined;
 	/** Offers Open in ▸ Files pane (transcript html/svg/pdf/video). */
 	onOpenInFilesPane?: (() => void) | undefined;
@@ -177,6 +179,7 @@ export function FileActionsMenuItems({
 	separatorBefore = false,
 	openIn = true,
 	gone = false,
+	reveal = "checked",
 	onAttachContext,
 	onOpenInFilesPane,
 	onOpenInDefaultApp,
@@ -217,7 +220,7 @@ export function FileActionsMenuItems({
 						onOpenInFilesPane={showFilesPane ? onOpenInFilesPane : undefined}
 						onOpenInDefaultApp={showDefaultApp ? onOpenInDefaultApp : undefined}
 					/>
-					<ShowInFinderItem path={path} />
+					{reveal === "checked" && <ShowInFinderItem path={path} />}
 				</>
 			)}
 		</>

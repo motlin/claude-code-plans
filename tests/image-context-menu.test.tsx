@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, createEvent, fireEvent, render, screen} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {act, cleanup, createEvent, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import type {ReactNode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {FileRefsProvider} from "../src/components/file-refs-context";
 import {ImageContextMenu} from "../src/components/image-context-menu";
+import {PendingPromptBody} from "../src/components/message-excerpt-tiles";
 import {StepScreenshotStrip} from "../src/components/step-screenshot-strip";
 import {ToastProvider} from "../src/components/toast";
 import {TranscriptMessageMenu} from "../src/components/transcript-context-menu";
 import {type AttachedImage, UserAttachments} from "../src/components/user-attachments";
+import {type ComposerHandle, registerComposer} from "../src/lib/context-attach";
 
 const PNG = "data:image/png;base64,ZmFrZQ==";
 
@@ -397,6 +401,176 @@ describe("image viewer menus", () =>
 				afterOutsideClick: [],
 				viewerOpen: true,
 			},
+		);
+	});
+});
+
+describe("sent file tile menu (upstream `zn` with surface attachment)", () =>
+{
+	/** Draws the tiles of `prompt` in a user turn whose cwd is /tmp/alice, and lists the paths the server is asked about. */
+	function renderTiles(prompt: string, status: "exists" | "missing"): string[]
+	{
+		const checked: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (_url: string, init: RequestInit) =>
+			{
+				const {paths} = JSON.parse(String(init.body)) as
+				{
+					paths: string[];
+				};
+				checked.push(...paths);
+				return Promise.resolve(
+					Response.json(
+						{
+							statuses: Object.fromEntries(paths.map((path) => [path, status])),
+						},
+					),
+				);
+			}),
+		);
+		const refs =
+		{
+			sessionId: "test-session",
+			cwd: "/tmp/alice",
+			sessionPaths: [],
+			open: vi.fn<() => void>(),
+		};
+		inUserTurn(
+			<QueryClientProvider client={new QueryClient()}>
+				<FileRefsProvider value={refs}>
+					<PendingPromptBody prompt={prompt} pending={false} />
+				</FileRefsProvider>
+			</QueryClientProvider>,
+		);
+		return checked;
+	}
+
+	function fileTile(): Element
+	{
+		const found = document.querySelector("[data-cds=MessageAttachmentsFile]");
+		if (found === null) throw new Error("no file tile");
+		return found;
+	}
+
+	/** Lets the existence check, batched behind a zero timeout, settle. */
+	async function settle(): Promise<void>
+	{
+		await act(
+			async () =>
+				new Promise<void>((resolve) =>
+				{
+					setTimeout(resolve, 0);
+				}),
+		);
+	}
+
+	it.each([
+		{
+			name: "a file",
+			prompt: '@"src/a.ts"',
+			rows: ["Attach as context", "Copy", "---", "Open in", "Show in Finder"],
+			checked: ["/tmp/alice/src/a.ts"],
+			mention: "src/a.ts",
+			copies: ["/tmp/alice/src/a.ts", "src/a.ts", "a.ts"],
+		},
+		{
+			name: "a folder, never offering Show in Finder",
+			prompt: '@"docs/"',
+			rows: ["Attach as context", "Copy", "---", "Open in"],
+			checked: [],
+			mention: "docs/",
+			copies: ["/tmp/alice/docs", "docs", "docs"],
+		},
+	])(
+		"opens the file actions instead of the message menu on $name",
+		async ({prompt, rows, checked, mention, copies}) =>
+		{
+			const insertMention = vi.fn<NonNullable<ComposerHandle["insertMention"]>>();
+			const unregister = registerComposer(
+				"test-session",
+				{
+					insertText: vi.fn<ComposerHandle["insertText"]>(),
+					focus: vi.fn<ComposerHandle["focus"]>(),
+					insertMention,
+				},
+			);
+			const writeText = vi.fn<(text: string) => Promise<void>>(async () => Promise.resolve());
+			Object.defineProperty(
+				navigator,
+				"clipboard",
+				{
+					configurable: true,
+					value:
+					{
+						writeText,
+					},
+				},
+			);
+			const asked = renderTiles(prompt, "exists");
+			const defaultPrevented = rightClick(fileTile());
+			await settle();
+			const menus = openMenus();
+			clickRow("Attach as context");
+			unregister();
+			for (const row of ["Absolute path", "Relative path", "Filename"])
+			{
+				rightClick(fileTile());
+				await settle();
+				clickRow("Copy");
+				await waitFor(() =>
+				{
+					expect(openMenus()).toHaveLength(2);
+				});
+				clickRow(row);
+				await settle();
+			}
+
+			expect(
+				{
+					defaultPrevented,
+					menus,
+					asked: [...new Set(asked)],
+					mentions: insertMention.mock.calls,
+					copies: writeText.mock.calls.flat(),
+				},
+			).toStrictEqual(
+				{
+					defaultPrevented: true,
+					menus: [
+						{
+							cds: "ContextMenu",
+							rows,
+						},
+					],
+					asked: checked,
+					mentions: [[mention]],
+					copies,
+				},
+			);
+		},
+	);
+
+	it("drops Open in and Show in Finder once the file proves gone", async () =>
+	{
+		renderTiles('@"src/a.ts"', "missing");
+		rightClick(fileTile());
+		const before = openMenus();
+		await waitFor(() =>
+		{
+			expect(openMenus()).not.toStrictEqual(before);
+		});
+
+		expect([before, openMenus()]).toStrictEqual(
+			[
+				["Attach as context", "Copy", "---", "Open in", "Show in Finder"],
+				["Attach as context", "Copy"],
+			].map((rows) => [
+				{
+					cds: "ContextMenu",
+					rows,
+				},
+			]),
 		);
 	});
 });
