@@ -119,14 +119,12 @@ describe("radius tokens match upstream claude.ai/code", () =>
 		);
 	});
 
-	it("bare rounded reads the density-scoped cds radius, like upstream --radius: var(--cds-radius)", () =>
+	it("bare rounded reads the cds radius, like upstream --radius: var(--cds-radius)", () =>
 	{
 		expect(
 			{
 				theme: token(styles, "--radius"),
 				root: token(block(styles, ":root"), "--upstream-radius"),
-				compact: token(block(styles, '[data-density="compact"]'), "--upstream-radius"),
-				comfortable: token(block(styles, '[data-density="comfortable"]'), "--upstream-radius"),
 				upstream:
 				{
 					theme: token(upstreamTheme, "--radius"),
@@ -138,8 +136,6 @@ describe("radius tokens match upstream claude.ai/code", () =>
 			{
 				theme: "var(--upstream-radius)",
 				root: "0.5rem",
-				compact: "0.375rem",
-				comfortable: "0.5rem",
 				upstream:
 				{
 					theme: "var(--cds-radius)",
@@ -167,14 +163,12 @@ describe("radius tokens match upstream claude.ai/code", () =>
 		);
 	});
 
-	it("rounded-composer reads the density-scoped composer radius, 12px compact and 14px comfortable", () =>
+	it("rounded-composer reads the composer radius, upstream's comfortable 14px", () =>
 	{
 		expect(
 			{
 				theme: token(styles, "--radius-composer"),
 				root: token(block(styles, ":root"), "--upstream-radius-composer"),
-				compact: token(block(styles, '[data-density="compact"]'), "--upstream-radius-composer"),
-				comfortable: token(block(styles, '[data-density="comfortable"]'), "--upstream-radius-composer"),
 				upstream:
 				{
 					compact: token(upstreamCompact, "--cds-radius-composer"),
@@ -185,8 +179,6 @@ describe("radius tokens match upstream claude.ai/code", () =>
 			{
 				theme: "var(--upstream-radius-composer)",
 				root: "0.875rem",
-				compact: "0.75rem",
-				comfortable: "0.875rem",
 				upstream:
 				{
 					compact: "calc(.75rem * var(--cds-rem-scale,1))",

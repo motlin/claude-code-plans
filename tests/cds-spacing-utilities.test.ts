@@ -1,37 +1,10 @@
-// @vitest-environment jsdom
-
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
 import {compileAll} from "./helpers/tailwind-design-system";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
-/** The declarations of the first top-level block whose selector is exactly `selector`. */
-function block(selector: string): Record<string, string>
-{
-	const start = styles.indexOf(`\n${selector}\n{\n`);
-	if (start === -1) throw new Error(`no ${selector} block`);
-	const body = styles.slice(start + selector.length + 4, styles.indexOf("\n}", start));
-	return Object.fromEntries(
-		[...body.matchAll(/^\s*(--cds-(?:gap|pad)-[a-z]+):\s*([^;]+);/gm)].map(([, name, value]) => [name, value]),
-	);
-}
-
-const COMPACT_SCALE =
-{
-	"--cds-gap-xs": "0.375rem",
-	"--cds-gap-sm": "0.5rem",
-	"--cds-gap-md": "0.75rem",
-	"--cds-gap-lg": "1.25rem",
-	"--cds-gap-xl": "2rem",
-	"--cds-pad-xs": "0.25rem",
-	"--cds-pad-sm": "0.375rem",
-	"--cds-pad-md": "0.5rem",
-	"--cds-pad-lg": "0.75rem",
-	"--cds-pad-xl": "1.25rem",
-};
-
-const COMFORTABLE_SCALE =
+const SCALE =
 {
 	"--cds-gap-xs": "0.5rem",
 	"--cds-gap-sm": "0.75rem",
@@ -45,7 +18,7 @@ const COMFORTABLE_SCALE =
 	"--cds-pad-xl": "1.5rem",
 };
 
-describe("cds density spacing utilities", () =>
+describe("cds spacing utilities", () =>
 {
 	it("compiles upstream's gap/pad names onto the cds tokens and leaves the stock spacing names alone", async () =>
 	{
@@ -121,7 +94,7 @@ describe("cds density spacing utilities", () =>
 		);
 	});
 
-	it("declares upstream's scale in @theme, as the comfortable scope does", () =>
+	it("declares upstream's scale in @theme", () =>
 	{
 		const theme = styles.slice(styles.indexOf("\n@theme\n{\n"));
 		const themeScale = Object.fromEntries(
@@ -130,52 +103,10 @@ describe("cds density spacing utilities", () =>
 			),
 		);
 
-		expect(
-			{
-				theme: themeScale,
-				compact: block('[data-density="compact"]'),
-				comfortable: block('[data-density="comfortable"]'),
-			},
-		).toStrictEqual(
-			{
-				theme: COMFORTABLE_SCALE,
-				compact: COMPACT_SCALE,
-				comfortable: COMFORTABLE_SCALE,
-			},
-		);
+		expect(themeScale).toStrictEqual(SCALE);
 	});
 
-	it("puts the spacing tokens in the same density blocks as the type tokens, so they follow the nearest scope", () =>
-	{
-		const owners = (token: string) =>
-			[...styles.matchAll(new RegExp(`^(\\S[^{\\n]*)\\n\\{\\n(?:[^}]*\\n)?\\s*${token}:`, "gm"))]
-				.map(([, selector]) => selector ?? "")
-				.filter((selector) => selector.startsWith("[data-density"));
-		document.body.innerHTML =
-			'<div data-density="compact"><div data-density="comfortable"><div data-density="compact"><p id="probe"></p></div></div></div>';
-		const probe = document.querySelector("#probe");
-		const nearest = probe
-			?.closest('[data-density="compact"], [data-density="comfortable"]')
-			?.getAttribute("data-density");
-
-		expect(
-			{
-				type: owners("--upstream-text-body"),
-				gap: owners("--cds-gap-md"),
-				pad: owners("--cds-pad-md"),
-				nearest,
-			},
-		).toStrictEqual(
-			{
-				type: ['[data-density="comfortable"]', '[data-density="compact"]'],
-				gap: ['[data-density="comfortable"]', '[data-density="compact"]'],
-				pad: ['[data-density="comfortable"]', '[data-density="compact"]'],
-				nearest: "compact",
-			},
-		);
-	});
-
-	it("remaps the pad scale inside data-size xxs/xs/sm/lg/base subtrees onto upstream's per-size pads, per density", () =>
+	it("remaps the pad scale inside data-size xxs/xs/sm/lg/base subtrees onto upstream's per-size pads", () =>
 	{
 		const sizePads = (selector: string) =>
 		{
@@ -206,14 +137,7 @@ describe("cds density spacing utilities", () =>
 					["xs", "sm", "lg"].map((size) => [`--cds-pad-${step}--${size}`, values[size]?.[index] ?? ""]),
 				),
 			);
-		const compactScale = sizeScale(
-			{
-				xs: ["0.125rem", "0.25rem", "0.375rem", "0.625rem", "0.875rem"],
-				sm: ["0.125rem", "0.25rem", "0.375rem", "0.625rem", "0.875rem"],
-				lg: ["0.375rem", "0.5rem", "0.625rem", "0.875rem", "1.375rem"],
-			},
-		);
-		const comfortableScale = sizeScale(
+		const padScale = sizeScale(
 			{
 				xs: ["0.25rem", "0.375rem", "0.5rem", "0.75rem", "1.25rem"],
 				sm: ["0.375rem", "0.5rem", "0.625rem", "0.875rem", "1.375rem"],
@@ -225,8 +149,6 @@ describe("cds density spacing utilities", () =>
 		expect(
 			{
 				root: sizePads(":root"),
-				compact: sizePads('[data-density="compact"]'),
-				comfortable: sizePads('[data-density="comfortable"]'),
 				xxs: remap("xxs"),
 				xs: remap("xs"),
 				sm: remap("sm"),
@@ -237,11 +159,9 @@ describe("cds density spacing utilities", () =>
 			{
 				root:
 				{
-					...comfortableScale,
+					...padScale,
 					...Object.fromEntries(steps.map((step, index) => [`--cds-pad-${step}--xxs`, xxsScale[index]])),
 				},
-				compact: compactScale,
-				comfortable: comfortableScale,
 				base: Object.fromEntries(
 					steps.map((step, index) => [
 						`--cds-pad-${step}`,

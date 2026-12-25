@@ -79,11 +79,11 @@ describe("flat reply prose inline code and weights (cds-type-experiment-gate T6)
 
 describe("transcript text size spares controls (permission-card-variants live check, 2026-11-21)", () =>
 {
-	it("keeps text-body buttons, inputs, textareas, toolbar text and cds-reset links at the density size", () =>
+	it("keeps text-body buttons, inputs, textareas, toolbar text and cds-reset links at the control text size", () =>
 	{
 		expect(
 			missing(globals, [
-				'.transcript-text :is(.text-body, .text-body-medium, .text-body-semibold):is(button, input, textarea, [role~="toolbar"] *, a.cds-reset) { font-size: var(--density-text-body); line-height: var(--tw-leading, var(--density-leading-body)); }',
+				'.transcript-text :is(.text-body, .text-body-medium, .text-body-semibold):is(button, input, textarea, [role~="toolbar"] *, a.cds-reset) { font-size: var(--control-text-body); line-height: var(--tw-leading, var(--control-leading-body)); }',
 			]),
 		).toStrictEqual([]);
 	});

@@ -299,7 +299,7 @@ describe("no dead utility classes", () =>
 		);
 	});
 
-	it("names no density variant in src, comments included, since Tailwind's scanner compiles those too", () =>
+	it("names no density variant in src, comments included", () =>
 	{
 		const densityUtilities = sourceFiles().flatMap(([path, text]) =>
 			[...text.matchAll(/\b(?:comfortable|compact):[^\s"'`]+/g)].map(([utility]) => `${path} ${utility}`),
@@ -365,6 +365,7 @@ describe("no dead utility classes", () =>
 			"group/x",
 			"px-3",
 			"comfortable:gap-1.5",
+			"touch:gap-1.5",
 		]);
 
 		expect(rules.map((rule) => (rule === null ? null : typeof rule))).toStrictEqual([
@@ -372,6 +373,7 @@ describe("no dead utility classes", () =>
 			"string",
 			null,
 			"string",
+			null,
 			"string",
 		]);
 	});

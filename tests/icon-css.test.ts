@@ -18,21 +18,9 @@ function token(source: string, name: string): string | null
 
 describe("cds Icon CSS (c6a992d55)", () =>
 {
-	it("carries the density's icon box in --cds-icon: 1rem compact, 1.25rem comfortable and at the root", () =>
+	it("carries upstream's 1.25rem icon box in --cds-icon at the root", () =>
 	{
-		expect(
-			{
-				root: token(block(":root"), "--cds-icon"),
-				comfortable: token(block('[data-density="comfortable"]'), "--cds-icon"),
-				compact: token(block('[data-density="compact"]'), "--cds-icon"),
-			},
-		).toStrictEqual(
-			{
-				root: "calc(1.25rem * var(--cds-rem-scale, 1))",
-				comfortable: "calc(1.25rem * var(--cds-rem-scale, 1))",
-				compact: "calc(1rem * var(--cds-rem-scale, 1))",
-			},
-		);
+		expect(token(block(":root"), "--cds-icon")).toBe("calc(1.25rem * var(--cds-rem-scale, 1))");
 	});
 
 	it("copies upstream's Icon rules, size-icon/w-icon utilities and the cds-Icon variant", () =>

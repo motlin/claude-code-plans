@@ -55,7 +55,7 @@
 
 /* Upstream's Prose size sm (a generic tool body): `.cds-root [data-size=sm]` sets the prose to
    `--cds-font-size-prose--sm` .875rem on `--cds-leading-prose--sm` 1.25rem. The doubled class outranks the
-   transcript and comfortable scales above. */
+   transcript scale above. */
 .markdown.markdown[data-size="sm"]
 {
 	--md-prose-size: 0.875rem;
@@ -271,7 +271,7 @@
 	cursor: pointer;
 }
 
-/* Upstream Button size base's `auto` icon: --cds-icon, 16px at compact density and 20px at comfortable. */
+/* Upstream Button size base's `auto` icon: --cds-icon, 20px. */
 .markdown :global(.markdown-code-copy) button svg
 {
 	width: var(--cds-icon);
@@ -1150,8 +1150,8 @@
 
 /* Upstream's Prose `size="inherit"` (shared-80 `BE` wraps the thinking body's Engine in `K$ size:"inherit"`): the
    prose takes its container's size, leading and ink, so a thinking step's body reads in the step's text-body
-   secondary type. `1em` and `1lh` resolve against the container; the doubled class outranks the transcript and
-   comfortable size rules above. */
+   secondary type. `1em` and `1lh` resolve against the container; the doubled class outranks the transcript
+   size rules above. */
 :global([data-prose-size="inherit"]) > .markdown.markdown
 {
 	--md-prose-size: 1em;

@@ -29,101 +29,92 @@ function token(source: string, name: string): string | null
 	return source.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1] ?? null;
 }
 
-const TYPE_TOKENS = [
-	"--upstream-text-body",
-	"--upstream-leading-body",
-	"--density-text-body",
-	"--density-leading-body",
-	"--upstream-text-footnote",
-	"--upstream-leading-footnote",
-	"--upstream-text-code",
-	"--upstream-leading-code",
-	"--upstream-text-caption",
-	"--upstream-leading-caption",
-	"--upstream-text-prose",
-	"--upstream-leading-prose",
-	"--upstream-text-heading",
-	"--upstream-leading-heading",
-] as const;
-
-function typeTokens(source: string): Record<string, string | null>
+describe("base scale", () =>
 {
-	return Object.fromEntries(TYPE_TOKENS.map((name) => [name, token(source, name)]));
-}
-
-describe("density type tokens", () =>
-{
-	it("uses upstream's comfortable type scale on :root and [data-density=comfortable] and the compact scale under [data-density=compact]", () =>
+	it("declares upstream's one scale on the document, with no density scope in either stylesheet", () =>
 	{
+		const base = Object.fromEntries(
+			[...withoutComments(block("@theme") + block(":root")).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(
+				([, name, value]) => [name ?? "", value ?? ""],
+			),
+		);
+		const scale =
+		{
+			"--cds-h-control": "calc(2rem * var(--cds-rem-scale, 1))",
+			"--cds-h-control-nested": "calc(1.375rem * var(--cds-rem-scale, 1))",
+			"--cds-h-control--xs": "calc(1.5rem * var(--cds-rem-scale, 1))",
+			"--cds-h-control--sm": "calc(1.75rem * var(--cds-rem-scale, 1))",
+			"--cds-radius--xs": "0.375rem",
+			"--cds-h-control-nested--xs": "calc(1.125rem * var(--cds-rem-scale, 1))",
+			"--cds-icon--xs": "calc(1rem * var(--cds-rem-scale, 1))",
+			"--cds-switch-h--xs": "calc(1rem * var(--cds-rem-scale, 1))",
+			"--upstream-text-caption--xs": "calc(0.6875rem * var(--cds-rem-scale, 1))",
+			"--upstream-text-body--xs": "calc(0.8125rem * var(--cds-rem-scale, 1))",
+			"--upstream-text-prose--xs": "0.875rem",
+			"--upstream-leading-body--xs": "calc(1.1875rem * var(--cds-rem-scale, 1))",
+			"--upstream-leading-prose--xs": "1.25rem",
+			"--cds-switch-h": "calc(1.25rem * var(--cds-rem-scale, 1))",
+			"--cds-icon": "calc(1.25rem * var(--cds-rem-scale, 1))",
+			"--upstream-radius": "0.5rem",
+			"--cds-radius": "var(--upstream-radius)",
+			"--upstream-radius-composer": "0.875rem",
+			"--upstream-text-body": "14px",
+			"--upstream-leading-body": "20px",
+			"--control-text-body": "14px",
+			"--control-leading-body": "20px",
+			"--upstream-text-prose": "0.9375rem",
+			"--upstream-leading-prose": "1.3125rem",
+			"--upstream-text-heading": "15px",
+			"--upstream-leading-heading": "20px",
+			"--upstream-text-footnote": "13px",
+			"--upstream-leading-footnote": "17px",
+			"--upstream-text-code": "13px",
+			"--upstream-leading-code": "19px",
+			"--upstream-text-caption": "12px",
+			"--upstream-leading-caption": "17px",
+			"--cds-checkbox": "1.25rem",
+			"--cds-checkbox-radius": "0.3125rem",
+			"--cds-gap-xs": "0.5rem",
+			"--cds-gap-sm": "0.75rem",
+			"--cds-gap-md": "1rem",
+			"--cds-gap-lg": "1.75rem",
+			"--cds-gap-xl": "2.5rem",
+			"--cds-pad-xs": "0.375rem",
+			"--cds-pad-sm": "0.5rem",
+			"--cds-pad-md": "0.75rem",
+			"--cds-pad-lg": "1rem",
+			"--cds-pad-xl": "1.5rem",
+			"--cds-pad-xs--xs": "0.25rem",
+			"--cds-pad-xs--sm": "0.375rem",
+			"--cds-pad-xs--lg": "0.5rem",
+			"--cds-pad-sm--xs": "0.375rem",
+			"--cds-pad-sm--sm": "0.5rem",
+			"--cds-pad-sm--lg": "0.75rem",
+			"--cds-pad-md--xs": "0.5rem",
+			"--cds-pad-md--sm": "0.625rem",
+			"--cds-pad-md--lg": "1rem",
+			"--cds-pad-lg--xs": "0.75rem",
+			"--cds-pad-lg--sm": "0.875rem",
+			"--cds-pad-lg--lg": "1.25rem",
+			"--cds-pad-xl--xs": "1.25rem",
+			"--cds-pad-xl--sm": "1.375rem",
+			"--cds-pad-xl--lg": "1.75rem",
+		};
 		const theme = block("@theme inline");
-		const compact = block('[data-density="compact"]');
-		const comfortable = block('[data-density="comfortable"]');
 
 		expect(
 			{
-				root: typeTokens(block(":root")),
-				comfortable: typeTokens(comfortable),
-				comfortableDeclarations: comfortable.match(/--[\w-]+:/g)?.length ?? 0,
-				compact: typeTokens(compact),
-				compactDeclarations: compact.match(/--[\w-]+:/g)?.length ?? 0,
+				densityScopes: [styles, readFileSync("src/components/markdown-article.module.css", "utf8")].map((css) =>
+					css.includes("data-density"),
+				),
+				scale: Object.fromEntries(Object.keys(scale).map((name) => [name, base[name]])),
 				caption: token(theme, "--text-caption"),
 				captionLeading: token(theme, "--text-caption--line-height"),
 			},
 		).toStrictEqual(
 			{
-				root:
-				{
-					"--upstream-text-body": "14px",
-					"--upstream-leading-body": "20px",
-					"--density-text-body": "14px",
-					"--density-leading-body": "20px",
-					"--upstream-text-footnote": "13px",
-					"--upstream-leading-footnote": "17px",
-					"--upstream-text-code": "13px",
-					"--upstream-leading-code": "19px",
-					"--upstream-text-caption": "12px",
-					"--upstream-leading-caption": "17px",
-					"--upstream-text-prose": "0.9375rem",
-					"--upstream-leading-prose": "1.3125rem",
-					"--upstream-text-heading": "15px",
-					"--upstream-leading-heading": "20px",
-				},
-				comfortable:
-				{
-					"--upstream-text-body": "14px",
-					"--upstream-leading-body": "20px",
-					"--density-text-body": "14px",
-					"--density-leading-body": "20px",
-					"--upstream-text-footnote": "13px",
-					"--upstream-leading-footnote": "17px",
-					"--upstream-text-code": "13px",
-					"--upstream-leading-code": "19px",
-					"--upstream-text-caption": "12px",
-					"--upstream-leading-caption": "17px",
-					"--upstream-text-prose": "0.9375rem",
-					"--upstream-leading-prose": "1.3125rem",
-					"--upstream-text-heading": "15px",
-					"--upstream-leading-heading": "20px",
-				},
-				comfortableDeclarations: 59,
-				compact:
-				{
-					"--upstream-text-body": "13px",
-					"--upstream-leading-body": "19px",
-					"--density-text-body": "13px",
-					"--density-leading-body": "19px",
-					"--upstream-text-footnote": "12px",
-					"--upstream-leading-footnote": "15px",
-					"--upstream-text-code": "12px",
-					"--upstream-leading-code": "17px",
-					"--upstream-text-caption": "11px",
-					"--upstream-leading-caption": "17px",
-					"--upstream-text-prose": "14px",
-					"--upstream-leading-prose": "20px",
-					"--upstream-text-heading": "14px",
-					"--upstream-leading-heading": "18px",
-				},
-				compactDeclarations: 59,
+				densityScopes: [false, false],
+				scale,
 				caption: "var(--upstream-text-caption)",
 				captionLeading: "var(--upstream-leading-caption)",
 			},
@@ -131,33 +122,9 @@ describe("density type tokens", () =>
 	});
 });
 
-describe("base scale", () =>
-{
-	it("gives the document every token of the comfortable scope at the same value, so no element needs data-density", () =>
-	{
-		const declarations = (source: string) =>
-			Object.fromEntries(
-				[...withoutComments(source).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [
-					name ?? "",
-					value ?? "",
-				]),
-			);
-		const base =
-		{
-			...declarations(block("@theme")),
-			...declarations(block(":root")),
-		};
-		const comfortable = declarations(block('[data-density="comfortable"]'));
-
-		expect(Object.fromEntries(Object.keys(comfortable).map((name) => [name, base[name]]))).toStrictEqual(
-			comfortable,
-		);
-	});
-});
-
 describe("control height token", () =>
 {
-	it("copies upstream's --cds-h-control: 24px compact, 32px comfortable (and on :root), 28px under panels on a fine pointer, where cds Buttons cap their pad at 9px", () =>
+	it("copies upstream's --cds-h-control: 32px on :root, 28px under panels on a fine pointer, where cds Buttons cap their pad at 9px", () =>
 	{
 		const mediaStart = styles.indexOf(
 			`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t:root[data-cds-fizzy-lake~="panels"]\n\t{\n\t\t--cds-h-control`,
@@ -168,15 +135,11 @@ describe("control height token", () =>
 		expect(
 			{
 				root: token(block(":root"), "--cds-h-control"),
-				comfortable: token(block('[data-density="comfortable"]'), "--cds-h-control"),
-				compact: token(block('[data-density="compact"]'), "--cds-h-control"),
 				panelsRoot: panels.slice(panels.indexOf("{\n\t") + 3),
 			},
 		).toStrictEqual(
 			{
 				root: "calc(2rem * var(--cds-rem-scale, 1))",
-				comfortable: "calc(2rem * var(--cds-rem-scale, 1))",
-				compact: "calc(1.5rem * var(--cds-rem-scale, 1))",
 				panelsRoot:
 					':root[data-cds-fizzy-lake~="panels"]\n\t{\n\t\t--cds-h-control: calc(1.75rem * var(--cds-rem-scale, 1));\n\t\t--cds-button-pad-max: calc(0.5625rem * var(--cds-rem-scale, 1));\n\t',
 			},
@@ -186,7 +149,7 @@ describe("control height token", () =>
 
 describe("xs control tokens", () =>
 {
-	it("copies upstream's --xs control, type and pad tokens at every density and maps the whole scale in every [data-size=xs] subtree", () =>
+	it("copies upstream's --xs control, type and pad tokens and maps the whole scale in every [data-size=xs] subtree", () =>
 	{
 		const PAD_SIZES = ["xs", "sm", "md", "lg", "xl"] as const;
 		const pads = (source: string) =>
@@ -204,7 +167,7 @@ describe("xs control tokens", () =>
 			bodyLeading: token(source, "--upstream-leading-body--xs"),
 			proseLeading: token(source, "--upstream-leading-prose--xs"),
 		});
-		const comfortableScale =
+		const xsScale =
 		{
 			height: "calc(1.5rem * var(--cds-rem-scale, 1))",
 			radius: "0.375rem",
@@ -226,10 +189,7 @@ describe("xs control tokens", () =>
 		expect(
 			{
 				root: scale(block(":root")),
-				comfortable: scale(block('[data-density="comfortable"]')),
-				compact: scale(block('[data-density="compact"]')),
-				comfortablePads: pads(block('[data-density="comfortable"]')),
-				compactPads: pads(block('[data-density="compact"]')),
+				pads: pads(block(":root")),
 				xs: declarations(block('[data-size="xs"]')),
 				fineXs: declarations(fineXs),
 				scopedRules: [
@@ -240,38 +200,15 @@ describe("xs control tokens", () =>
 			},
 		).toStrictEqual(
 			{
-				root: comfortableScale,
-				comfortable: comfortableScale,
-				compact:
-				{
-					height: "calc(1.25rem * var(--cds-rem-scale, 1))",
-					radius: "0.3125rem",
-					nested: "calc(1rem * var(--cds-rem-scale, 1))",
-					icon: "calc(0.75rem * var(--cds-rem-scale, 1))",
-					switch: "calc(0.875rem * var(--cds-rem-scale, 1))",
-					caption: "calc(0.625rem * var(--cds-rem-scale, 1))",
-					body: "calc(0.75rem * var(--cds-rem-scale, 1))",
-					prose: "0.8125rem",
-					bodyLeading: "calc(1.0625rem * var(--cds-rem-scale, 1))",
-					proseLeading: "1.1875rem",
-				},
-				// Upstream .cds-root[data-density=comfortable] / .cds-root --cds-pad-*--xs: an xs Card's p-lg is 12px
-				// comfortable and 10px compact, its pt-sm 6px and 4px.
-				comfortablePads:
+				root: xsScale,
+				// Upstream .cds-root --cds-pad-*--xs: an xs Card's p-lg is 12px and its pt-sm 6px.
+				pads:
 				{
 					xs: "0.25rem",
 					sm: "0.375rem",
 					md: "0.5rem",
 					lg: "0.75rem",
 					xl: "1.25rem",
-				},
-				compactPads:
-				{
-					xs: "0.125rem",
-					sm: "0.25rem",
-					md: "0.375rem",
-					lg: "0.625rem",
-					xl: "0.875rem",
 				},
 				xs: [
 					["--upstream-radius", "var(--cds-radius--xs)"],
@@ -307,7 +244,7 @@ describe("xs control tokens", () =>
 
 describe("checkbox tokens", () =>
 {
-	it("copies upstream's --cds-checkbox and --cds-checkbox-radius: 20px / 5px on the base and comfortable, 16px / 4px compact", () =>
+	it("copies upstream's --cds-checkbox and --cds-checkbox-radius: 20px / 5px on the base, 16px / 4px under [data-size=xs]", () =>
 	{
 		const pair = (source: string) => (
 		{
@@ -322,8 +259,6 @@ describe("checkbox tokens", () =>
 		expect(
 			{
 				base: pair(block("@theme")),
-				compact: pair(block('[data-density="compact"]')),
-				comfortable: pair(block('[data-density="comfortable"]')),
 				xsScope: pair(block('[data-size="xs"]')),
 			},
 		).toStrictEqual(
@@ -333,24 +268,6 @@ describe("checkbox tokens", () =>
 					size: "1.25rem",
 					radius: "0.3125rem",
 					glyph: "1rem",
-					glyphWeight: null,
-					xs: null,
-					xsGlyph: null,
-				},
-				compact:
-				{
-					size: "1rem",
-					radius: "0.25rem",
-					glyph: null,
-					glyphWeight: null,
-					xs: null,
-					xsGlyph: null,
-				},
-				comfortable:
-				{
-					size: "1.25rem",
-					radius: "0.3125rem",
-					glyph: null,
 					glyphWeight: null,
 					xs: null,
 					xsGlyph: null,
@@ -369,7 +286,7 @@ describe("checkbox tokens", () =>
 	});
 });
 
-describe("density sidebar geometry", () =>
+describe("sidebar geometry", () =>
 {
 	// Upstream `Us()` defaults the web sidebar to comfortable; the 26px compact rows are the desktop app's default only.
 	it("locks the web sidebar geometry tokens on :root at upstream's comfortable values", () =>
@@ -533,28 +450,6 @@ describe("described session rows", () =>
 		expect(declarations("[data-described] :is([data-row-decoration], [data-row-action])")).toStrictEqual(
 			{
 				top: "calc(var(--sb-row-h) / 2 + var(--sb-described-tuck) / 2 - var(--sb-described-trim))",
-			},
-		);
-	});
-});
-
-describe("density variants", () =>
-{
-	it("defines compact: and comfortable: variants keyed on the nearest [data-density] scope", () =>
-	{
-		const variants = Object.fromEntries(
-			[...styles.matchAll(/@custom-variant (compact|comfortable) \((.+)\);/g)].map((match) => [
-				match[1],
-				match[2],
-			]),
-		);
-
-		expect(variants).toStrictEqual(
-			{
-				compact:
-					'&:where([data-density="compact"] *):not(:where([data-density="compact"] [data-density="comfortable"] *):not(:where([data-density="compact"] [data-density="comfortable"] [data-density="compact"] *):not(:where([data-density="compact"] [data-density="comfortable"] [data-density="compact"] [data-density="comfortable"] *))))',
-				comfortable:
-					'&:where([data-density="comfortable"] *):not(:where([data-density="comfortable"] [data-density="compact"] *):not(:where([data-density="comfortable"] [data-density="compact"] [data-density="comfortable"] *):not(:where([data-density="comfortable"] [data-density="compact"] [data-density="comfortable"] [data-density="compact"] *))))',
 			},
 		);
 	});
