@@ -564,6 +564,60 @@ describe("session header menu", () =>
 		);
 	});
 
+	it.each<
+	{
+		name: string;
+		data: Partial<SessionDetailData>;
+		expected: string[];
+	}>([
+		{
+			name: "no GitHub item for a malformed PR URL",
+			data:
+			{
+				pr:
+				{
+					number: 7,
+					url: "not-a-url",
+					repository: "alice/avalonlogs",
+				},
+			},
+			expected: ["Open in Finder", "Copy path", "Copy branch name"],
+		},
+		{
+			name: "only the GitHub item when just the remote repository is known",
+			data:
+			{
+				projectPath: null,
+				cwd: null,
+				gitBranch: null,
+				pr:
+				{
+					number: 7,
+					url: "https://github.com/alice/avalonlogs/pull/7",
+					repository: "alice/avalonlogs",
+				},
+			},
+			expected: ["Open repository on GitHub"],
+		},
+	])("offers in the Project submenu $name", async ({data, expected}) =>
+	{
+		await renderTitlebar(
+			localActions(),
+			{
+				data:
+				{
+					...detail,
+					...data,
+				},
+			},
+		);
+		await select("Project");
+		const submenu = screen.getAllByRole("menu").at(-1);
+		expect(
+			[...(submenu?.querySelectorAll('[role="menuitem"]') ?? [])].map((item) => item.textContent),
+		).toStrictEqual(expected);
+	});
+
 	it("shows a pending summary as a disabled item", async () =>
 	{
 		await renderTitlebar(

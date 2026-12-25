@@ -82,8 +82,6 @@ const fullDetail: SessionDetailData =
 };
 
 const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>();
-const writeText = vi.fn<(text: string) => Promise<void>>();
-const openMock = vi.fn<typeof window.open>();
 
 type ResizeCallback = () => void;
 const resizeCallbacks: ResizeCallback[] = [];
@@ -447,7 +445,6 @@ beforeEach(() =>
 		frames.delete(id);
 	});
 	vi.stubGlobal("fetch", fetchMock);
-	vi.stubGlobal("open", openMock);
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () =>
 		Promise.resolve(
@@ -457,21 +454,6 @@ beforeEach(() =>
 				},
 			),
 		),
-	);
-	writeText.mockReset();
-	writeText.mockResolvedValue(undefined);
-	openMock.mockReset();
-	openMock.mockReturnValue(null);
-	Object.defineProperty(
-		navigator,
-		"clipboard",
-		{
-			value:
-			{
-				writeText,
-			},
-			configurable: true,
-		},
 	);
 	__unreadStoreTesting.reset();
 	__unreadStoreTesting.setPersist(async () => Promise.resolve());
@@ -557,11 +539,9 @@ describe("SessionTitlebar layout", () =>
 					"Parent session",
 					`${TITLE}, rename session`,
 					`More options for ${TITLE}`,
-					"Repository alice/avalonlogs",
 					`Forked from ${FORKED_FROM_ID.slice(0, 8)}`,
 				],
 				pills: [
-					"repository:avalonlogs",
 					"model:Haiku 4.5",
 					"entrypoint:sdk-ts",
 					"kind:background",
@@ -644,9 +624,9 @@ describe("SessionTitlebar layout", () =>
 
 describe("SessionTitlebar chrome", () =>
 {
-	it("keeps the borderless sticky header and omits a repository pill without known PR metadata", async () =>
+	it("keeps the borderless sticky header", async () =>
 	{
-		const titlebar = await renderTitlebar(baseDetail);
+		await renderTitlebar(baseDetail);
 		const title = screen.getByRole(
 			"button",
 			{
@@ -663,7 +643,6 @@ describe("SessionTitlebar chrome", () =>
 				titleType: ["text-body", "font-control-regular", "font-medium"].map((name) =>
 					title.classList.contains(name),
 				),
-				repositoryPill: titlebar.querySelector("[data-origin-pill='repository']"),
 				headerBorder: headerClasses.filter((name) => /^border(-|$)/.test(name)),
 				headerBottomPadding: headerClasses.filter((name) => /^(pb|py|p)-/.test(name)),
 				headerEndPadding: endPadding(sessionStickyHeaderClass(false)),
@@ -680,7 +659,6 @@ describe("SessionTitlebar chrome", () =>
 		).toStrictEqual(
 			{
 				titleType: [true, true, false],
-				repositoryPill: null,
 				headerBorder: [],
 				headerBottomPadding: [],
 				headerEndPadding: [
@@ -1373,278 +1351,6 @@ describe("SessionTitlebar trail (nothing folds, upstream bcb2865eb1)", () =>
 				compact: true,
 				trail: ["Activity panel", "Side panel"],
 			},
-		]);
-	});
-});
-
-describe("SessionTitlebar repository pill", () =>
-{
-	const pr =
-	{
-		number: 100,
-		url: "https://example.com/alice/example-repository/pull/100",
-		repository: "alice/example-repository",
-	};
-
-	it.each(["example-repository", "example-repository-with-a-long-name-that-stays-accessible"])(
-		"keeps the full repository identity accessible at normal and compact widths: %s",
-		async (basename) =>
-		{
-			const repository = `alice/${basename}`;
-			await renderTitlebar(
-				{
-					...baseDetail,
-					pr:
-					{
-						...pr,
-						repository,
-					},
-				},
-			);
-			const trigger = screen.getByRole(
-				"button",
-				{
-					name: `Repository ${repository}`,
-				},
-			);
-			resizeTitlebar(1200);
-			const wide =
-			{
-				label: trigger.textContent,
-				title: trigger.title,
-				icons: trigger.querySelectorAll("svg").length,
-			};
-			resizeTitlebar(420);
-			expect(
-				{
-					wide,
-					compact:
-					{
-						label: trigger.textContent,
-						title: trigger.title,
-						name: accessibleName(trigger),
-						iconHidden: trigger.querySelector("svg")?.getAttribute("aria-hidden"),
-					},
-				},
-			).toStrictEqual(
-				{
-					wide:
-					{
-						label: basename,
-						title: repository,
-						icons: 0,
-					},
-					compact:
-					{
-						label: basename,
-						title: repository,
-						name: `Repository ${repository}`,
-						iconHidden: "true",
-					},
-				},
-			);
-		},
-	);
-
-	it.each(["", "   ", "alice/", "alice/   "])("omits an empty repository basename: %j", async (repository) =>
-	{
-		const titlebar = await renderTitlebar(
-			{
-				...baseDetail,
-				pr:
-				{
-					...pr,
-					repository,
-				},
-			},
-		);
-		expect(titlebar.querySelector("[data-origin-pill='repository']")).toBe(null);
-	});
-
-	it("omits a malformed PR URL instead of inferring a repository from cwd", async () =>
-	{
-		const titlebar = await renderTitlebar(
-			{
-				...baseDetail,
-				pr:
-				{
-					...pr,
-					url: "not-a-url",
-				},
-			},
-		);
-		expect(titlebar.querySelector("[data-origin-pill='repository']")).toBe(null);
-	});
-
-	it("opens by keyboard without a request and restores focus on Escape", async () =>
-	{
-		await renderTitlebar(
-			{
-				...baseDetail,
-				pr,
-			},
-		);
-		const trigger = screen.getByRole(
-			"button",
-			{
-				name: "Repository alice/example-repository",
-			},
-		);
-		act(() =>
-		{
-			trigger.focus();
-		});
-		fireEvent.keyDown(
-			trigger,
-			{
-				key: "ArrowDown",
-			},
-		);
-		await flush();
-		const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
-		fireEvent.keyDown(
-			screen.getByRole("menu"),
-			{
-				key: "Escape",
-			},
-		);
-		await flush();
-		expect(
-			{
-				items,
-				requests: fetchMock.mock.calls,
-				menu: screen.queryByRole("menu"),
-				focused: document.activeElement === trigger,
-			},
-		).toStrictEqual(
-			{
-				items: ["Open in Finder", "Copy path", "Copy branch name", "Open repository on GitHub"],
-				requests: [],
-				menu: null,
-				focused: true,
-			},
-		);
-	});
-
-	it("opens its project menu on right-click, anchored to the pill, as upstream's origin chip `Nx`", async () =>
-	{
-		await renderTitlebar(
-			{
-				...baseDetail,
-				pr,
-			},
-		);
-		const trigger = screen.getByRole(
-			"button",
-			{
-				name: "Repository alice/example-repository",
-			},
-		);
-		const prevented = !fireEvent.contextMenu(trigger);
-		await flush();
-		const menu = screen.getByRole("menu");
-		expect(
-			{
-				prevented,
-				kind: menu.getAttribute("data-cds"),
-				expanded: trigger.getAttribute("aria-expanded"),
-				items: within(menu)
-					.getAllByRole("menuitem")
-					.map((item) => item.textContent),
-			},
-		).toStrictEqual(
-			{
-				prevented: true,
-				kind: "Menu",
-				expanded: "true",
-				items: ["Open in Finder", "Copy path", "Copy branch name", "Open repository on GitHub"],
-			},
-		);
-	});
-
-	it("preserves repository, branch, path and Finder actions from the existing project menu", async () =>
-	{
-		await renderTitlebar(
-			{
-				...baseDetail,
-				pr,
-			},
-		);
-		for (const name of ["Open repository on GitHub", "Copy branch name", "Copy path", "Open in Finder"])
-		{
-			fireEvent.click(
-				screen.getByRole(
-					"button",
-					{
-						name: "Repository alice/example-repository",
-					},
-				),
-			);
-			await flush();
-			fireEvent.click(
-				screen.getByRole(
-					"menuitem",
-					{
-						name,
-					},
-				),
-			);
-			await flush();
-		}
-		expect(
-			{
-				opened: openMock.mock.calls,
-				clipboard: writeText.mock.calls,
-				requests: fetchMock.mock.calls,
-			},
-		).toStrictEqual(
-			{
-				opened: [["https://example.com/alice/example-repository", "_blank", "noopener,noreferrer"]],
-				clipboard: [["alice/sync-upstream"], [PROJECT_PATH]],
-				requests: [
-					[
-						"/api/open-in-finder",
-						{
-							body: JSON.stringify(
-								{
-									sessionId: SESSION_ID,
-								},
-							),
-							credentials: "same-origin",
-							headers:
-							{
-								"Content-Type": "application/json",
-							},
-							method: "POST",
-						},
-					],
-				],
-			},
-		);
-	});
-
-	it("omits local actions when only the remote repository is known", async () =>
-	{
-		await renderTitlebar(
-			{
-				...baseDetail,
-				projectPath: null,
-				cwd: null,
-				gitBranch: null,
-				pr,
-			},
-		);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Repository alice/example-repository",
-				},
-			),
-		);
-		await flush();
-		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toStrictEqual([
-			"Open repository on GitHub",
 		]);
 	});
 });

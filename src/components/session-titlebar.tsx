@@ -1,18 +1,6 @@
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
-import
-{
-	AppWindow,
-	ArrowLeft,
-	Bot,
-	ChevronDown,
-	CircleDollarSign,
-	Cpu,
-	FolderGit2,
-	GitFork,
-	Tag,
-	Users,
-} from "lucide-react";
+import {AppWindow, ArrowLeft, Bot, ChevronDown, CircleDollarSign, Cpu, GitFork, Tag, Users} from "lucide-react";
 import {type ComponentProps, lazy, type ReactElement, type ReactNode, Suspense, useCallback, useState} from "react";
 
 import {useFizzyLake} from "../lib/fizzy-lake";
@@ -266,9 +254,8 @@ export function ProjectMenuItems({
 }
 
 /**
- * A project menu button: the titlebar repository pill and the branch strip's project and repository buttons. Like
- * upstream's origin chip repository menu (`c73f45bc3` `Nx`), a right-click opens the same dropdown, anchored to the
- * trigger.
+ * A project menu button: the branch strip's project and repository buttons. Like upstream's origin chip repository menu
+ * (`c73f45bc3` `Nx`), a right-click opens the same dropdown, anchored to the trigger.
  */
 export function ProjectMenu({
 	sessionId,
@@ -541,7 +528,6 @@ export function SessionTitlebar({
 	const contextRename = useRenameAfterMenuClose(rename.startEditing);
 	const {ref: foldRef, pillsCompact: compact} = useTitlebarPillsCompact();
 	const modelLabel = formatModelName(data.model);
-	const repositoryName = data.pr?.repository.slice(data.pr.repository.lastIndexOf("/") + 1).trim();
 	const roving = useRovingToolbar(TOOLBAR_ROVING_OPTIONS);
 	const rovingRef = roving.ref;
 	const ref = useCallback(
@@ -686,18 +672,6 @@ export function SessionTitlebar({
 							data-origin-pills=""
 							className={`flex items-center gap-[3px] ${compact ? "shrink-0" : "min-w-0"}`}
 						>
-							{data.pr !== undefined && repositoryName && repositoryUrl(data.pr) !== null && (
-								<ProjectMenu
-									sessionId={sessionId}
-									session={data}
-									data-origin-pill="repository"
-									aria-label={`Repository ${data.pr.repository}`}
-									title={data.pr.repository}
-									className={`${PILL_CLASS} cursor-pointer hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus`}
-								>
-									<PillContent icon={FolderGit2} label={repositoryName} compact={compact} />
-								</ProjectMenu>
-							)}
 							{modelLabel !== null && (
 								<OriginPill kind="model" icon={Cpu} label={modelLabel} compact={compact} />
 							)}
