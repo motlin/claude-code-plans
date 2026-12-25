@@ -17,6 +17,7 @@ export interface DiffFileMenuItemsProps
 	path: string;
 	/** Offers Copy ▸ Absolute path. */
 	absolutePath?: string | undefined;
+	/** Undefined when the path can't be mentioned, which hides Attach as context. */
 	onAttachFile?: (() => void) | undefined;
 	/** Undefined when the file can't be opened. */
 	onOpenFile?: (() => void) | undefined;

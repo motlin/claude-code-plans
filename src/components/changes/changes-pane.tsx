@@ -54,6 +54,7 @@ import
 } from "../../lib/diff-scroll-target";
 import {writeClipboardText} from "../../lib/clipboard";
 import {attachContext, requestComposerInsert} from "../../lib/context-attach";
+import {canMentionPath} from "../../lib/file-mentions";
 import {requestFileOpen} from "../../lib/file-open-requests";
 import
 {
@@ -971,6 +972,26 @@ function ChangesFileMenu({
 {
 	const toast = useToast();
 	const mark = useDiffFileMark(isDirectory ? undefined : path);
+	const mention = `${mentionPath(absolutePath, cwd)}${isDirectory ? "/" : ""}`;
+
+	function attachFile()
+	{
+		const attached = attachContext(
+			sessionId,
+			{
+				kind: "file",
+				path: mention,
+			},
+		);
+		if (attached) return;
+		toast(
+			{
+				kind: "error",
+				message: "Open the chat input to attach context.",
+			},
+		);
+	}
+
 	return (
 		<DiffFileMenuItems
 			path={path}
@@ -985,27 +1006,7 @@ function ChangesFileMenu({
 					{
 						openFileShortcut,
 					})}
-			onAttachFile={() =>
-			{
-				const mention = `${mentionPath(absolutePath, cwd)}${isDirectory ? "/" : ""}`;
-				if (
-					!attachContext(
-						sessionId,
-						{
-							kind: "file",
-							path: mention,
-						},
-					)
-				)
-				{
-					toast(
-						{
-							kind: "error",
-							message: "Open the chat input to attach context.",
-						},
-					);
-				}
-			}}
+			onAttachFile={canMentionPath(mention) ? attachFile : undefined}
 			onOpenFile={onOpenFile}
 			renderFileMenuItems={
 				cannotOpen

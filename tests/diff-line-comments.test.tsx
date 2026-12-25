@@ -110,6 +110,7 @@ function renderPane(
 	},
 	extra: ReactNode = null,
 	host: PaneHostApi | null = null,
+	diff: SessionDiffResponse = DIFF,
 )
 {
 	return render(
@@ -117,7 +118,7 @@ function renderPane(
 			<SettingsProvider>
 				<ToastProvider>
 					<ChangesPaneView
-						diff={DIFF}
+						diff={diff}
 						scopes={undefined}
 						controls={null}
 						onRefresh={() =>
@@ -1149,9 +1150,9 @@ describe("Changes pane right-click menu", () =>
 		fireEvent.contextMenu(row);
 	}
 
-	function rightClickHeader(container: HTMLElement): void
+	function rightClickHeader(container: HTMLElement, path = "src/greet.ts"): void
 	{
-		const header = container.querySelector('[data-diff-file-header="src/greet.ts"] button[aria-expanded]');
+		const header = container.querySelector(`[data-diff-file-header="${path}"] button[aria-expanded]`);
 		if (!(header instanceof HTMLElement)) throw new Error("no header");
 		// A real right-click's pointerdown focuses the button first.
 		header.focus();
@@ -1358,6 +1359,59 @@ describe("Changes pane right-click menu", () =>
 				copyDisabled: "true",
 				prompt: "@src/greet.ts ",
 				chips: [],
+			},
+		);
+	});
+
+	it("hides the whole-file Attach as context for a path that can't be mentioned, and keeps it on a line", async () =>
+	{
+		const {container} = renderPane(
+			undefined,
+			null,
+			null,
+			{
+				...DIFF,
+				files: DIFF.files.map((file) => (
+				{
+					...file,
+					path: "src/a#b.ts",
+					patch: PATCH.replaceAll("greet.ts", "a#b.ts"),
+				})),
+			},
+		);
+		const closeMenu = async () =>
+		{
+			fireEvent.keyDown(
+				screen.getByRole("menu"),
+				{
+					key: "Escape",
+				},
+			);
+			await waitFor(() =>
+			{
+				if (screen.queryByRole("menu") !== null) throw new Error("menu still open");
+			});
+		};
+		await rightClickLine(container, 3);
+		const line = menuRows(await screen.findByRole("menu"));
+		await closeMenu();
+		fireEvent.contextMenu(container.querySelector("diffs-container")!.shadowRoot!.querySelector("pre")!);
+		const offLine = menuRows(await screen.findByRole("menu"));
+		await closeMenu();
+		rightClickHeader(container, "src/a#b.ts");
+		const header = menuRows(await screen.findByRole("menu"));
+
+		expect(
+			{
+				line,
+				offLine,
+				header,
+			},
+		).toStrictEqual(
+			{
+				line: ["Attach as context", "Add comment", "─", "Copy"],
+				offLine: ["Copy"],
+				header: ["Copy", "─", "Open in", "Show in Finder"],
 			},
 		);
 	});

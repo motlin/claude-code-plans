@@ -6,6 +6,7 @@ import {attachContext, type ContextAttachment} from "../../lib/context-attach";
 import {type DiffSide, openDiffCommentDraft} from "../../lib/diff-comments";
 import {anchorSpan} from "../../lib/diff-range-anchor";
 import {detectLanguage} from "../../lib/code-language";
+import {canMentionPath} from "../../lib/file-mentions";
 import {useToast} from "../toast-context";
 import {SELECTION_BAR_CLASS, SelectionBarButton} from "../transcript-selection-bar";
 import {findScrollContainer} from "../scroll-container";
@@ -390,7 +391,8 @@ export function DiffContextMenu({
 		);
 	}
 
-	// Upstream's body menu attaches the host file (`onAttachFile(hostFilePath)`), so off a line row it stays enabled.
+	// Upstream's body menu attaches the host file (`onAttachFile(hostFilePath)`), so off a line row the row stays
+	// unless the path can't be mentioned.
 	function attachFile()
 	{
 		attachOrToast(
@@ -433,6 +435,8 @@ export function DiffContextMenu({
 			);
 		});
 	}
+
+	const attachable = target !== null || canMentionPath(path);
 
 	return (
 		<ContextMenu>
@@ -512,15 +516,17 @@ export function DiffContextMenu({
 				)}
 			</ContextMenuTrigger>
 			<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
-				<MenuItem
-					onSelect={() =>
-					{
-						if (target) attach(target);
-						else attachFile();
-					}}
-				>
-					Attach as context
-				</MenuItem>
+				{attachable && (
+					<MenuItem
+						onSelect={() =>
+						{
+							if (target) attach(target);
+							else attachFile();
+						}}
+					>
+						Attach as context
+					</MenuItem>
+				)}
 				{target !== null && (
 					<MenuItem
 						aria-label={`Add comment on ${linesLabel(target)}`}
@@ -532,7 +538,7 @@ export function DiffContextMenu({
 						Add comment
 					</MenuItem>
 				)}
-				<MenuSeparator />
+				{attachable && <MenuSeparator />}
 				<MenuItem
 					shortcut="cmd+c"
 					disabled={target === null}
