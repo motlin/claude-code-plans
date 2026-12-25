@@ -1127,22 +1127,31 @@ describe("FilesTree content search", () =>
 				},
 			},
 		);
-		await screen.findByText(
+		// The status fills in an effect after the visible message commits, so wait for the status.
+		const status = await screen.findByText(
 			"No matches in file contents",
 			{
-				selector: "div",
+				selector: "p[role=status]",
 			},
 		);
-		const status = filterInput().closest("[data-cds=Field]")?.parentElement?.querySelector("p[role=status]");
 		expect(
 			{
-				className: status?.className,
-				text: status?.textContent,
+				besideFilter: status.parentElement?.contains(filterInput()),
+				className: status.className,
+				text: status.textContent,
+				message: screen.queryByText(
+					"No matches in file contents",
+					{
+						selector: "div",
+					},
+				)?.textContent,
 			},
 		).toStrictEqual(
 			{
+				besideFilter: true,
 				className: "sr-only",
 				text: "No matches in file contents",
+				message: "No matches in file contents",
 			},
 		);
 	});
