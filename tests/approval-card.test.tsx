@@ -3,8 +3,9 @@
 import {act, cleanup, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {ApprovalScrollRegion, UrlElicitationCard} from "../src/components/approval-card";
+import {UrlElicitationCard} from "../src/components/approval-card";
 import {ApprovalCardHeader} from "../src/components/approval-card-header";
+import {ApprovalScrollRegion} from "../src/components/approval-scroll-region";
 import {ElicitationFormCard} from "../src/components/elicitation-form-card";
 import {InlinePlanApproval} from "../src/components/inline-plan-approval";
 import {PermissionCard} from "../src/components/permission-card";

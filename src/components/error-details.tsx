@@ -2,12 +2,17 @@ import {Check, Copy} from "lucide-react";
 import {type ReactNode, use, useState} from "react";
 
 import {writeClipboardText} from "../lib/clipboard";
+import {ApprovalScrollRegion} from "./approval-scroll-region";
 import {ErrorCardHeadlineIdContext} from "./error-card-headline-context";
 import * as Collapsible from "./ui/collapsible";
 import {useTimedFlag} from "../hooks/use-timed-flag";
 
 /** How long upstream's Copy details button shows "Copied" with a check. */
 const COPIED_MS = 1200;
+
+/** Upstream's scrolling details body (cb1a6e506 `Xt`), less the `scroll-fade-y` that `ApprovalScrollRegion` adds. */
+const SCROLLING_BODY_CLASS =
+	"ms-outset flex max-h-[min(12lh,35vh)] flex-col overflow-y-auto rounded-xs ps-1 [--cds-outset-x:--spacing(1)] scroll-fade-size-4 vh-max-420:max-h-16 focus-visible:scroll-fade-hide-top focus-visible:scroll-fade-hide-bottom print:max-h-none";
 
 /** Upstream's ghost icon-only "Copy details" (cb1a6e506 `C`): Check + "Copied" for 1200ms. */
 function CopyDetailsButton({details}: {details: string})
@@ -56,6 +61,7 @@ export function ErrorDetails({
 	inCard,
 	actions,
 	defaultOpen = false,
+	scrolls = false,
 }: {
 	/** Undefined hides View details; the row still shows for the actions. */
 	details: ErrorDetailsContent | undefined;
@@ -65,6 +71,8 @@ export function ErrorDetails({
 	actions?: ReactNode;
 	/** Upstream's send-rejected card opens its details by default; the API error cards start folded. */
 	defaultOpen?: boolean;
+	/** Upstream's `detailsScroll`: a long body scrolls in place, above the id lines, instead of growing the card. */
+	scrolls?: boolean;
 })
 {
 	const {body, raw, status, errorType, errorCode, requestId, messageId} = details ?? {};
@@ -80,6 +88,7 @@ export function ErrorDetails({
 					...(requestId === undefined ? [] : [`Request ID: ${requestId}`]),
 					...(messageId === undefined ? [] : [`Message ID: ${messageId}`]),
 				];
+	const bodyText = body !== undefined && <span className="whitespace-pre-wrap break-words select-text">{body}</span>;
 	const copyText = raw ?? facts.join("\n");
 	return (
 		<Collapsible.Root open={open} onOpenChange={setOpen} className="flex flex-col self-stretch">
@@ -109,8 +118,12 @@ export function ErrorDetails({
 				<Collapsible.Panel className="contain-inline-size">
 					<div data-api-error-details="" className={inCard ? "px-lg vh-max-420:px-sm pt-md" : "pt-sm"}>
 						<div className="relative flex flex-col gap-xs rounded-card bg-alpha-1 py-sm ps-md text-footnote text-secondary min-h-[calc(var(--cds-h-control)+--spacing(2))] pe-[calc(var(--cds-h-control)+--spacing(1)+var(--cds-pad-sm))]">
-							{body !== undefined && (
-								<span className="whitespace-pre-wrap break-words select-text">{body}</span>
+							{scrolls && body !== undefined ? (
+								<ApprovalScrollRegion label="Details" className={SCROLLING_BODY_CLASS}>
+									{bodyText}
+								</ApprovalScrollRegion>
+							) : (
+								bodyText
 							)}
 							{facts.length > 0 && (
 								<div className="flex flex-col text-secondary break-all select-text">

@@ -4,10 +4,15 @@ import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import type {ReactNode} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {ErrorDetails} from "../src/components/error-details";
 import {SendRejectedCard} from "../src/components/send-rejected-card";
 import {CompactScope} from "./fizzy-lake-off";
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 function renderCard(nonResendable = false)
 {
@@ -235,6 +240,83 @@ describe("SendRejectedCard", () =>
 				row: "flex min-w-0 max-w-full flex-wrap items-center gap-x-lg gap-y-sm px-lg vh-max-420:px-sm pt-lg vh-max-420:pt-1",
 				panel: "px-lg vh-max-420:px-sm pt-md",
 				box: "relative flex flex-col gap-xs rounded-card bg-alpha-1 py-sm ps-md text-footnote text-secondary min-h-[calc(var(--cds-h-control)+--spacing(2))] pe-[calc(var(--cds-h-control)+--spacing(1)+var(--cds-pad-sm))]",
+			},
+		);
+	});
+
+	it("scrolls a long message in a focusable Details group; a short one, or an API error card's body, takes no focus", () =>
+	{
+		const details =
+		{
+			body: "send failed:\n  pane 3 is gone",
+			status: 500,
+		};
+		const region = (container: HTMLElement) =>
+		{
+			const body = container.querySelector("[data-api-error-details] .whitespace-pre-wrap");
+			const parent = body?.parentElement;
+			return {
+				text: parent?.textContent,
+				className: parent?.className,
+				tabindex: parent?.getAttribute("tabindex"),
+				role: parent?.getAttribute("role"),
+				label: parent?.getAttribute("aria-label"),
+			};
+		};
+		const className =
+			"epitaxy-scroll-clamp scroll-fade-y focus-visible:outline-hidden focus-visible:shadow-focus ms-outset flex max-h-[min(12lh,35vh)] flex-col overflow-y-auto rounded-xs ps-1 [--cds-outset-x:--spacing(1)] scroll-fade-size-4 vh-max-420:max-h-16 focus-visible:scroll-fade-hide-top focus-visible:scroll-fade-hide-bottom print:max-h-none";
+		const short = region(renderCard().container);
+		cleanup();
+		vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(200);
+		vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(100);
+		const long = region(renderCard().container);
+		cleanup();
+		const unscrolled = region(render(<ErrorDetails details={details} inCard defaultOpen />).container);
+		cleanup();
+		const withFacts = region(render(<ErrorDetails details={details} inCard defaultOpen scrolls />).container);
+
+		expect(
+			{
+				short,
+				long,
+				unscrolled,
+				withFacts,
+			},
+		).toStrictEqual(
+			{
+				short:
+				{
+					text: details.body,
+					className,
+					tabindex: null,
+					role: null,
+					label: null,
+				},
+				long:
+				{
+					text: details.body,
+					className,
+					tabindex: "0",
+					role: "group",
+					label: "Details",
+				},
+				unscrolled:
+				{
+					text: `${details.body}Status: 500`,
+					className:
+						"relative flex flex-col gap-xs rounded-card bg-alpha-1 py-sm ps-md text-footnote text-secondary min-h-[calc(var(--cds-h-control)+--spacing(2))] pe-[calc(var(--cds-h-control)+--spacing(1)+var(--cds-pad-sm))]",
+					tabindex: null,
+					role: null,
+					label: null,
+				},
+				withFacts:
+				{
+					text: details.body,
+					className,
+					tabindex: "0",
+					role: "group",
+					label: "Details",
+				},
 			},
 		);
 	});

@@ -49,6 +49,7 @@ export function SendRejectedCard({
 				}}
 				inCard
 				defaultOpen
+				scrolls
 				actions={
 					copy.retry ? (
 						<ApprovalActionButton variant="primary" onClick={onRetry}>

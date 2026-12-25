@@ -5121,6 +5121,11 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 {
 	margin-inline-start: --value(--cds-pad-*);
 }
+/* Upstream's `ms-outset`: pulls an element's start edge out by the `--cds-outset-x` it sets. */
+@utility ms-outset
+{
+	margin-inline-start: calc(var(--cds-outset-x, 0px) * -1);
+}
 @utility -ms-pad-*
 {
 	margin-inline-start: calc(--value(--cds-pad-*) * -1);

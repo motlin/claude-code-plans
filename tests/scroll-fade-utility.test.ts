@@ -74,6 +74,7 @@ describe("scroll-fade modifiers", () =>
 			"scroll-fade-hide-bottom",
 			"scroll-fade-hide-left",
 			"scroll-fade-hide-right",
+			"scroll-fade-size-4",
 			"scroll-fade-size-6",
 			"scroll-fade-size-16",
 			"scroll-fade-size-[8px]",
@@ -86,6 +87,7 @@ describe("scroll-fade modifiers", () =>
 			".scroll-fade-hide-bottom { --scroll-fade-bottom-on: 0; }",
 			".scroll-fade-hide-left { --scroll-fade-left-on: 0; }",
 			".scroll-fade-hide-right { --scroll-fade-right-on: 0; }",
+			".scroll-fade-size-4 { --scroll-fade-size: calc(var(--spacing) * 4); }",
 			".scroll-fade-size-6 { --scroll-fade-size: calc(var(--spacing) * 6); }",
 			".scroll-fade-size-16 { --scroll-fade-size: calc(var(--spacing) * 16); }",
 			".scroll-fade-size-\\[8px\\] { --scroll-fade-size: 8px; }",
@@ -128,6 +130,28 @@ describe("scroll-fade modifiers", () =>
 				padding: ".scroll-py-\\(--scroll-fade-size\\) { scroll-padding-block: var(--scroll-fade-size); }",
 			},
 		);
+	});
+});
+
+describe("the error details scroll region", () =>
+{
+	it("compiles upstream's outset, height caps and print release", async () =>
+	{
+		const candidates = [
+			"ms-outset",
+			"[--cds-outset-x:--spacing(1)]",
+			"max-h-[min(12lh,35vh)]",
+			"vh-max-420:max-h-16",
+			"print:max-h-none",
+		];
+
+		expect(await Promise.all(candidates.map(async (candidate) => normalized(candidate)))).toStrictEqual([
+			".ms-outset { margin-inline-start: calc(var(--cds-outset-x, 0px) * -1); }",
+			".\\[--cds-outset-x\\:--spacing\\(1\\)\\] { --cds-outset-x: var(--spacing); }",
+			".max-h-\\[min\\(12lh\\,35vh\\)\\] { max-height: min(12lh, 35vh); }",
+			":where(body[data-vh-max-420]) .vh-max-420\\:max-h-16 { max-height: calc(var(--spacing) * 16); }",
+			"@media print { .print\\:max-h-none { max-height: none; } }",
+		]);
 	});
 });
 
