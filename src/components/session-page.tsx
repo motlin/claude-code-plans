@@ -325,6 +325,7 @@ import {linesHaveWorkflowCall} from "../lib/workflow-name";
 import {getSubagentLifecycleKey, extractPendingSubagents, type ActiveSubagent} from "../lib/subagents";
 import {processTranscript} from "../lib/transcript";
 import {PeerSendersProvider} from "./peer-senders-provider";
+import {ReinviteTipProvider} from "./reinvite-tip-provider";
 import {backgroundTasksFacts, extractBackgroundTasks} from "../lib/background-tasks";
 import {extractOutputFiles, homeOf, mentionOutputFiles} from "../lib/session-outputs";
 import {createSessionCommands} from "../lib/session-commands";
@@ -3527,161 +3528,188 @@ function SessionView({
 																										processed.lines
 																									}
 																								>
-																									<SessionChat
+																									<ReinviteTipProvider
 																										sessionId={
 																											sessionId
 																										}
+																										cwd={
+																											sessionDirectory
+																										}
+																										paneWritable={
+																											promptBehavior.hasLivePane &&
+																											herdr.writesEnabled
+																										}
+																										effectiveMode={
+																											composerChin
+																												.mode
+																												?.id
+																										}
 																										lines={
-																											processed.lines
+																											chainProcessed.lines
 																										}
-																										measurementSource={
-																											transcript.records
-																										}
-																										measurementLayout={JSON.stringify(
-																											[
-																												settings.showDebug,
-																												settings.interfaceFont,
-																												settings.transcriptTextSize,
-																												settings.codeFont,
-																												settings.transcriptWidth,
-																											],
-																										)}
 																										toolResultMap={
-																											processed.toolResultMap
+																											chainProcessed.toolResultMap
 																										}
-																										rewindCuts={
-																											chainProcessed.cutsByReplacement
+																										sendLive={
+																											sendSetupCommand
 																										}
-																										rewoundUuids={
-																											hiddenUuids
-																										}
-																										allowedImageRoots={
-																											data.imageRoots
-																										}
-																										subagents={
-																											subagents
-																										}
-																										{...(workflowRuns ===
-																										undefined
-																											? null
-																											:
+																									>
+																										<SessionChat
+																											sessionId={
+																												sessionId
+																											}
+																											lines={
+																												processed.lines
+																											}
+																											measurementSource={
+																												transcript.records
+																											}
+																											measurementLayout={JSON.stringify(
+																												[
+																													settings.showDebug,
+																													settings.interfaceFont,
+																													settings.transcriptTextSize,
+																													settings.codeFont,
+																													settings.transcriptWidth,
+																												],
+																											)}
+																											toolResultMap={
+																												processed.toolResultMap
+																											}
+																											rewindCuts={
+																												chainProcessed.cutsByReplacement
+																											}
+																											rewoundUuids={
+																												hiddenUuids
+																											}
+																											allowedImageRoots={
+																												data.imageRoots
+																											}
+																											subagents={
+																												subagents
+																											}
+																											{...(workflowRuns ===
+																											undefined
+																												? null
+																												:
+																													{
+																														workflowRuns,
+																													})}
+																											showThinking={
+																												transcriptFlags.showThinking
+																											}
+																											showTools={
+																												transcriptFlags.showTools
+																											}
+																											showPassedHooks={
+																												transcriptFlags.showPassedHooks
+																											}
+																											showHookWarnings={
+																												transcriptFlags.showHookWarnings
+																											}
+																											showHookErrors={
+																												transcriptFlags.showHookErrors
+																											}
+																											showSystemBanners={
+																												transcriptFlags.showSystemBanners
+																											}
+																											showCompactSummaries={
+																												transcriptFlags.showCompactSummaries
+																											}
+																											showTranscriptOnly={
+																												transcriptFlags.showTranscriptOnly
+																											}
+																											transcriptMode={
+																												transcriptMode
+																											}
+																											sessionLive={sessionProcessLive(
 																												{
-																													workflowRuns,
-																												})}
-																										showThinking={
-																											transcriptFlags.showThinking
-																										}
-																										showTools={
-																											transcriptFlags.showTools
-																										}
-																										showPassedHooks={
-																											transcriptFlags.showPassedHooks
-																										}
-																										showHookWarnings={
-																											transcriptFlags.showHookWarnings
-																										}
-																										showHookErrors={
-																											transcriptFlags.showHookErrors
-																										}
-																										showSystemBanners={
-																											transcriptFlags.showSystemBanners
-																										}
-																										showCompactSummaries={
-																											transcriptFlags.showCompactSummaries
-																										}
-																										showTranscriptOnly={
-																											transcriptFlags.showTranscriptOnly
-																										}
-																										transcriptMode={
-																											transcriptMode
-																										}
-																										sessionLive={sessionProcessLive(
-																											{
-																												hookActive:
-																													isActive,
-																												summaryState:
-																													sessionSummaryState,
-																											},
-																										)}
-																										runningToolUseIds={
-																											runningToolUseIds
-																										}
-																										hasEarlier={
-																											hasUnloadedHistory
-																										}
-																										turnInProgress={
-																											workingMarkerState.status !==
-																											"idle"
-																										}
-																										archived={
-																											data.archived
-																										}
-																										permissionWaitToolUseId={
-																											permissionWaitId
-																										}
-																										queuedCallIds={
-																											queuedCallIds
-																										}
-																										onSendNow={
-																											requestSendNowInterrupt
-																										}
-																										onFocusComposer={
-																											focusSessionComposer
-																										}
-																										sideChatAvailable={
-																											true
-																										}
-																										initialScrollKey={
-																											initialScrollKey
-																										}
-																										scrollContentRef={
-																											scrollAnchorRef
-																										}
-																										shouldScrollToEnd={
-																											restoredScrollPosition ===
+																													hookActive:
+																														isActive,
+																													summaryState:
+																														sessionSummaryState,
+																												},
+																											)}
+																											runningToolUseIds={
+																												runningToolUseIds
+																											}
+																											hasEarlier={
+																												hasUnloadedHistory
+																											}
+																											turnInProgress={
+																												workingMarkerState.status !==
+																												"idle"
+																											}
+																											archived={
+																												data.archived
+																											}
+																											permissionWaitToolUseId={
+																												permissionWaitId
+																											}
+																											queuedCallIds={
+																												queuedCallIds
+																											}
+																											onSendNow={
+																												requestSendNowInterrupt
+																											}
+																											onFocusComposer={
+																												focusSessionComposer
+																											}
+																											sideChatAvailable={
+																												true
+																											}
+																											initialScrollKey={
+																												initialScrollKey
+																											}
+																											scrollContentRef={
+																												scrollAnchorRef
+																											}
+																											shouldScrollToEnd={
+																												restoredScrollPosition ===
+																													undefined &&
+																												locationHash ===
+																													""
+																											}
+																											summary={
+																												aiSummary
+																											}
+																											{...(slashCommands ===
+																											undefined
+																												? {}
+																												:
+																													{
+																														slashCommands,
+																													})}
+																											{...(errorRecovery !==
 																												undefined &&
-																											locationHash ===
-																												""
-																										}
-																										summary={
-																											aiSummary
-																										}
-																										{...(slashCommands ===
-																										undefined
-																											? {}
-																											:
-																												{
-																													slashCommands,
-																												})}
-																										{...(errorRecovery !==
-																											undefined &&
-																										{
-																											errorRecovery,
-																										})}
-																										staleCompact={
-																											closing ===
-																											"staleCompact"
-																												? staleCompact
-																												: undefined
-																										}
-																										autoArchiveHold={
-																											closing ===
-																											"autoArchiveHold"
-																												? data.autoArchiveHold
-																												: undefined
-																										}
-																										taskStop={
-																											backgroundTaskStop
-																										}
-																										renderClientRowCard={
-																											renderClientRowCard
-																										}
-																										onLastRowUnderPrompt={
-																											readsRowUnderPrompt
-																												? setLastRowUnderPrompt
-																												: undefined
-																										}
-																									/>
+																											{
+																												errorRecovery,
+																											})}
+																											staleCompact={
+																												closing ===
+																												"staleCompact"
+																													? staleCompact
+																													: undefined
+																											}
+																											autoArchiveHold={
+																												closing ===
+																												"autoArchiveHold"
+																													? data.autoArchiveHold
+																													: undefined
+																											}
+																											taskStop={
+																												backgroundTaskStop
+																											}
+																											renderClientRowCard={
+																												renderClientRowCard
+																											}
+																											onLastRowUnderPrompt={
+																												readsRowUnderPrompt
+																													? setLastRowUnderPrompt
+																													: undefined
+																											}
+																										/>
+																									</ReinviteTipProvider>
 																								</PeerSendersProvider>
 																							</TranscriptRevisionContext.Provider>
 																						</LiveStatusSourcesProvider>

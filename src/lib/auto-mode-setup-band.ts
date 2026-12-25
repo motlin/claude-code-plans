@@ -42,3 +42,38 @@ export function autoSetupBandEligible({
 	const tryPath = effectiveMode === "default" && coachSeenAt !== 0 && now < coachSeenAt + WEEK_MS;
 	return enabled && !retired && !bandSeen && (autoPath || tryPath);
 }
+
+/** The band's one-shot seen mark, kept in the server's home dismissals store so every browser sees it. */
+export const AUTO_SETUP_BAND_SEEN_KEY = "auto-setup-band:";
+
+/** The reinvite tip's one-shot seen mark, in the same store (upstream's `epitaxy-auto-reinvite-first-block-seen`). */
+export const REINVITE_TIP_SEEN_KEY = "auto-reinvite-first-block:";
+
+export interface ReinviteTipInput extends Pick<
+	AutoSetupBandInput,
+	"setup" | "autoModeIsDefault" | "paneWritable" | "effectiveMode"
+>
+{
+	/** The setup band had been seen before this session page mounted; one burned during the mount does not count. */
+	bandSeenBeforeMount: boolean;
+	/** The tip has been shown once, in any session. */
+	tipSeen: boolean;
+}
+
+/**
+ * Upstream `ka` (cf6ae6197): a user who passed on the setup band is pointed back to setup once, at their first new
+ * policy denial. Unlike the band, any snooze ever recorded retires the tip, even one that has run out.
+ */
+export function reinviteTipEligible({
+	setup,
+	autoModeIsDefault,
+	paneWritable,
+	effectiveMode,
+	bandSeenBeforeMount,
+	tipSeen,
+}: ReinviteTipInput): boolean
+{
+	const enabled = setup.offered && autoModeIsDefault && paneWritable;
+	const retired = setup.setupComplete || setup.dismissed || setup.snoozedUntil !== 0;
+	return enabled && !retired && bandSeenBeforeMount && !tipSeen && effectiveMode === "auto";
+}

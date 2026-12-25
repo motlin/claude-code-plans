@@ -296,6 +296,7 @@ import
 import {WorkingMark} from "./working-mark";
 import {DeferredApiRequestDisclosure} from "./api-request-disclosure-entry";
 import {MessageBlockedCard} from "./message-blocked-card";
+import {ReinviteTipSlot} from "./reinvite-tip-provider";
 import {StepScreenshotStrip, StepScreenshots} from "./step-screenshot-strip";
 import {StepDiffStat} from "./step-diff-stat";
 import {Tooltip} from "./ui/tooltip";
@@ -8485,6 +8486,7 @@ function ToolCallSection({
 					<ProminentCall call={call} sessionId={sessionId} />
 				</ToolCardBoundary>
 			))}
+			<ReinviteTipSlot calls={calls} />
 		</>
 	);
 }

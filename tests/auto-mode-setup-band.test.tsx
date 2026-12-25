@@ -1,9 +1,32 @@
 // @vitest-environment jsdom
 
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
-import {AutoModeSetupBand} from "../src/components/auto-mode-setup-band";
-import type {AutoSetupBandInput} from "../src/lib/auto-mode-setup-band";
+import {AutoModeSetupBand, ReinviteTip} from "../src/components/auto-mode-setup-band";
+import {ReinviteTipProvider} from "../src/components/reinvite-tip-provider";
+import {preloadSessionDockExtras} from "../src/components/session-dock-extras-entry";
+import {SessionChat} from "../src/components/session-chat";
+import type {AutoSetupBandInput, ReinviteTipInput} from "../src/lib/auto-mode-setup-band";
+import {processTranscript} from "../src/lib/transcript";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {stubSettings} from "./helpers/fake-settings";
+
+stubSettings({});
+stubClaudeEvents();
+
+class FakeResizeObserver
+{
+	observe()
+	{
+	}
+	unobserve()
+	{
+	}
+	disconnect()
+	{
+	}
+}
 
 const NOW = 1_800_000_000_000;
 const ELIGIBLE: AutoSetupBandInput =
@@ -26,7 +49,12 @@ const ELIGIBLE: AutoSetupBandInput =
 };
 const MESSAGE = "Auto mode works better when it knows your environment. Takes about a minute.";
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
 
 function childAt(parent: Element, index: number): Element
 {
@@ -167,5 +195,261 @@ describe("AutoModeSetupBand", () =>
 		complete.unmount();
 		const loading = renderBand(null);
 		expect([html, calls, loading.container.innerHTML]).toStrictEqual(["", 0, ""]);
+	});
+});
+
+const TIP_MESSAGE = "Auto mode works better when it knows your environment.";
+const TIP_ELIGIBLE: ReinviteTipInput =
+{
+	setup: ELIGIBLE.setup,
+	autoModeIsDefault: true,
+	paneWritable: true,
+	effectiveMode: "auto",
+	bandSeenBeforeMount: true,
+	tipSeen: false,
+};
+const TIP_SEEN: ReinviteTipInput =
+{
+	...TIP_ELIGIBLE,
+	tipSeen: true,
+};
+
+describe("ReinviteTip", () =>
+{
+	it("draws upstream's tip, marks it seen once, stays up, and types /auto-mode-setup on Start", () =>
+	{
+		const sendLive = vi.fn<(prompt: string) => void>();
+		const markSeen = vi.fn<() => void>();
+		const tip = (input: ReinviteTipInput, tipKey = "session-1:call-1") => (
+			<ReinviteTip input={input} tipKey={tipKey} sendLive={sendLive} markSeen={markSeen} />
+		);
+		const first = render(tip(TIP_ELIGIBLE));
+		first.rerender(tip(TIP_SEEN));
+		const root = childAt(first.container, 0);
+		const [words, start] = [childAt(root, 0), childAt(root, 1)];
+		fireEvent.click(start);
+		const drawn =
+		{
+			root: [root.tagName, root.className, root.children.length],
+			words: [words.tagName, words.className, words.textContent],
+			start: [
+				start.getAttribute("data-cds"),
+				start.getAttribute("data-size"),
+				start.getAttribute("data-approval-variant"),
+				start.textContent,
+			],
+		};
+		// The transcript is virtualized: the same tip scrolled back into view is still up.
+		first.unmount();
+		const scrolledBack = render(tip(TIP_SEEN));
+		const remounted = scrolledBack.container.textContent;
+		scrolledBack.unmount();
+		const later = render(tip(TIP_SEEN, "session-1:call-2"));
+		expect(
+			{
+				drawn,
+				remounted,
+				later: later.container.innerHTML,
+				sent: sendLive.mock.calls,
+				marked: markSeen.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				drawn:
+				{
+					root: ["DIV", "flex items-center gap-1.25 rounded-sm bg-surface-1 px-lg py-md", 2],
+					words: ["SPAN", "text-body text-secondary min-w-0 flex-1", TIP_MESSAGE],
+					start: ["Button", "sm", "secondary", "Start"],
+				},
+				remounted: `${TIP_MESSAGE}Start`,
+				later: "",
+				sent: [["/auto-mode-setup"]],
+				marked: 1,
+			},
+		);
+	});
+
+	it("waits for a visible document before it counts as seen", () =>
+	{
+		const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+		const markSeen = vi.fn<() => void>();
+		render(
+			<ReinviteTip
+				input={TIP_ELIGIBLE}
+				tipKey="session-2:call-1"
+				sendLive={vi.fn<(prompt: string) => void>()}
+				markSeen={markSeen}
+			/>,
+		);
+		const whileHidden = markSeen.mock.calls.length;
+		visibility.mockReturnValue("visible");
+		fireEvent(document, new Event("visibilitychange"));
+		expect([whileHidden, markSeen.mock.calls.length]).toStrictEqual([0, 1]);
+	});
+});
+
+function promptRecord(uuid: string): unknown
+{
+	return {
+		type: "user",
+		uuid,
+		message:
+		{
+			role: "user",
+			content: "Continue",
+		},
+	};
+}
+
+function callRecords(id: string): unknown[]
+{
+	return [
+		{
+			type: "assistant",
+			uuid: `assistant-${id}`,
+			message:
+			{
+				id: `message-${id}`,
+				role: "assistant",
+				content: [
+					{
+						type: "tool_use",
+						id,
+						name: "Bash",
+						input:
+						{
+							command: "true",
+						},
+					},
+				],
+			},
+		},
+		{
+			type: "user",
+			uuid: `result-${id}`,
+			toolDenialKind: "automode-blocked",
+			message:
+			{
+				role: "user",
+				content: [
+					{
+						type: "tool_result",
+						tool_use_id: id,
+						content: "Denied",
+						is_error: true,
+					},
+				],
+			},
+		},
+	];
+}
+
+describe("ReinviteTipProvider", () =>
+{
+	it("puts the tip after the group holding the first denial since mount, only when the band was seen by then", async () =>
+	{
+		vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+		vi.stubGlobal("innerHeight", 4000);
+		// The tip is a lazy chunk, warmed when the session page goes idle.
+		await preloadSessionDockExtras();
+		const posted: unknown[] = [];
+		const dismissals: Record<string, number> = {};
+		vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+		{
+			if (url.startsWith("/api/auto-mode-setup"))
+				return Response.json(
+					{
+						...ELIGIBLE.setup,
+						autoModeIsDefault: true,
+						sessionHistoryCount: 3,
+					},
+				);
+			if (init?.method === "POST")
+			{
+				posted.push(JSON.parse(String(init.body)));
+				dismissals["auto-reinvite-first-block:"] = 1;
+			}
+			return Response.json(
+				{
+					dismissals,
+				},
+			);
+		});
+		const history = callRecords("old");
+		const live = [
+			...history,
+			promptRecord("prompt-2"),
+			...callRecords("new"),
+			promptRecord("prompt-3"),
+			...callRecords("newer"),
+		];
+		const page = (client: QueryClient, sessionId: string, records: unknown[]) =>
+		{
+			const {lines, toolResultMap} = processTranscript(records);
+			return (
+				<QueryClientProvider client={client}>
+					<ReinviteTipProvider
+						sessionId={sessionId}
+						cwd="/tmp/test"
+						paneWritable
+						effectiveMode="auto"
+						lines={lines}
+						toolResultMap={toolResultMap}
+						sendLive={vi.fn<(prompt: string) => void>()}
+					>
+						<SessionChat sessionId={sessionId} lines={lines} toolResultMap={toolResultMap} />
+					</ReinviteTipProvider>
+				</QueryClientProvider>
+			);
+		};
+		// Each tip on the page, by the record index of the transcript row it sits in.
+		const shown = () =>
+			screen
+				.queryAllByText(TIP_MESSAGE)
+				.map((tip) => tip.closest("[data-record-index]")?.getAttribute("data-record-index"));
+		const visit = async (sessionId: string) =>
+		{
+			const client = new QueryClient();
+			const view = render(page(client, sessionId, history));
+			await waitFor(() =>
+			{
+				expect(client.getQueryData(["home-dismissals"])).toBeDefined();
+			});
+			// The band burning its one-shot during this mount does not make it seen before the mount.
+			client.setQueryData(
+				["home-dismissals"],
+				{
+					dismissals:
+					{
+						...dismissals,
+						"auto-setup-band:": 1,
+					},
+				},
+			);
+			view.rerender(page(client, sessionId, live));
+			await waitFor(() =>
+			{
+				expect(client.getQueryData(["auto-mode-setup", "/tmp/test"])).toBeDefined();
+			});
+			return view;
+		};
+		const unseen = await visit("session-3");
+		const burnedDuringMount = shown();
+		unseen.unmount();
+		dismissals["auto-setup-band:"] = 1;
+		await visit("session-4");
+		await waitFor(() =>
+		{
+			expect(posted).toHaveLength(1);
+		});
+		expect([burnedDuringMount, shown(), posted]).toStrictEqual([
+			[],
+			["3"],
+			[
+				{
+					sessionId: "auto-reinvite-first-block:",
+				},
+			],
+		]);
 	});
 });
