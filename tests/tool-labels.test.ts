@@ -4,6 +4,7 @@ import
 	groupRunningText,
 	groupWordCase,
 	groupWords,
+	heartbeatToolName,
 	runningToolLabel,
 	toolLabel,
 	toolResultMetaFrom,
@@ -28,6 +29,18 @@ const call = (
 				input,
 				resultMeta,
 			};
+
+describe("heartbeatToolName", () =>
+{
+	it("reads an MCP tool as server: tool, spells out a server:tool name, and keeps a built-in name", () =>
+	{
+		expect(
+			["mcp__example__create_issue", "mcp__plugin_sample_example__getItem", "example:create_issue", "Read"].map(
+				heartbeatToolName,
+			),
+		).toStrictEqual(["example: create issue", "example: get item", "example: create issue", "Read"]);
+	});
+});
 
 describe("toolLabel", () =>
 {

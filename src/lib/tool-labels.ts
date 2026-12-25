@@ -1453,6 +1453,17 @@ const GROUP_WORD_OVERRIDES: Readonly<Record<string, GroupWords>> =
 	},
 };
 
+/**
+ * The latest tool a running Agent row names (c52b02f3f `Du`): "server: tool" for an MCP or `server:tool` name,
+ * any other name as written.
+ */
+export function heartbeatToolName(name: string): string
+{
+	if (name.startsWith("mcp__")) return mcpToolLabel(name);
+	const colon = name.lastIndexOf(":");
+	return colon > 0 ? `${name.slice(0, colon)}: ${toolPhrase(name.slice(colon + 1))}` : name;
+}
+
 /** Tools that ask the person (upstream `askedPerson`), whose unfinished words stay the done verb (`jc`). */
 const ASKED_PERSON_TOOLS: ReadonlySet<string> = new Set(["AskUserQuestion", "ExitPlanMode"]);
 

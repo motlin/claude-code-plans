@@ -205,7 +205,7 @@ import
 	type SummarySegment,
 } from "../lib/session-utils";
 import {pastTense} from "../lib/past-tense";
-import {groupRunningText, runningToolLabel, toolLabel} from "../lib/tool-labels";
+import {groupRunningText, heartbeatToolName, runningToolLabel, toolLabel} from "../lib/tool-labels";
 import {maskSecrets, stripControlsAndMask} from "../lib/secret-mask";
 import {formatElapsed} from "../lib/elapsed-format";
 import {taskFailureReason} from "../lib/task-failure-reason";
@@ -9135,7 +9135,20 @@ function ToolCallRow({
 				? "text-secondary"
 				: (workflowInk ?? ink);
 	const isCompletedPaneAgent = paneAgentId !== undefined && !call.isError && !busy;
-	const agentModel = isAgent && !call.isError && !busy ? formatModelName(call.subagentInfo?.model) : null;
+	// Upstream names a running agent's latest tool and call count once it has called one, and its model with them.
+	const {toolCallCount = 0, latestToolName} = call.subagentInfo ?? {};
+	const heartbeat =
+		busyAgent && toolCallCount > 0 && latestToolName !== undefined
+			?
+				{
+					toolName: heartbeatToolName(latestToolName),
+					count: toolCallCount,
+				}
+			: undefined;
+	const agentModel =
+		isAgent && !call.isError && (!busy || heartbeat !== undefined)
+			? formatModelName(call.subagentInfo?.model)
+			: null;
 	// Expandable rows reach the disclosure below; Agent navigation and nested rows are not statuses.
 	// Upstream draws every standalone status row in one 24px padded layout, whether it
 	// completed, failed, or is still running.
@@ -9502,13 +9515,23 @@ function ToolCallRow({
 				/>
 			)}
 			{agentModel !== null && (
-				// Upstream trails a settled Agent step with the subagent's model.
+				// Upstream trails an Agent step with the subagent's model.
 				<span
 					className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
 				>
 					<bdi className="inline-flex max-w-[28ch] align-bottom" title={agentModel}>
 						<span className="truncate">{agentModel}</span>
 					</bdi>
+				</span>
+			)}
+			{heartbeat !== undefined && (
+				<span
+					className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
+				>
+					<span className="inline-flex min-w-0 items-baseline">
+						<span className="max-w-[24ch] truncate">{heartbeat.toolName}</span>
+						<span className="shrink-0 whitespace-pre">{` · ${heartbeat.count}`}</span>
+					</span>
 				</span>
 			)}
 			{status !== null &&

@@ -7,6 +7,7 @@ import {afterEach, beforeEach, describe, it, expect, vi} from "vite-plus/test";
 import {renderToStaticMarkup} from "react-dom/server";
 import {SessionChat} from "../src/components/session-chat";
 import {StreamingMessage} from "../src/components/streaming-message";
+import {BackgroundTasksOpenerProvider} from "../src/components/background-tasks-opener-context";
 import {SubagentOpenerProvider} from "../src/components/subagent-opener-context";
 import {TURN_STATUS_ROW_GEOMETRY} from "../src/components/turn-status-row-geometry";
 import {processTranscript} from "../src/lib/transcript";
@@ -3284,15 +3285,123 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 		);
 	});
 
-	it("shows no model badge while the agent runs or after it fails", () =>
+	it("trails a running agent with its model, latest tool and call count once it has called one", () =>
 	{
-		const pending = renderWithOpener(toolCallRecords([AGENT_CALL]).slice(0, 1), () => {});
-		const failed = renderWithOpener(toolResultRecords(AGENT_CALL, "Fabricated failure", true), () => {});
+		function trailing(
+			records: unknown[],
+			activity: Pick<Subagent, "toolCallCount" | "latestToolName">,
+			runningTasks: ReadonlyMap<string, string> = new Map(),
+		):
+		{
+			text: string;
+			spans: [string, string][];
+		}
+		{
+			const {lines, toolResultMap} = processTranscript(records);
+			const row = agentRow(
+				render(
+					<BackgroundTasksOpenerProvider
+						value={
+						{
+							open: () =>
+							{
+							},
+							running: runningTasks,
+						}}
+					>
+						<SubagentOpenerProvider
+							value={() =>
+							{
+							}}
+						>
+							<SessionChat
+								sessionId="test-session"
+								lines={lines}
+								toolResultMap={toolResultMap}
+								subagents={[
+									{
+										...SUBAGENT,
+										model: "claude-opus-4-6",
+										...activity,
+									},
+								]}
+								showCompactSummaries
+								showTranscriptOnly
+								shouldScrollToEnd={false}
+							/>
+						</SubagentOpenerProvider>
+					</BackgroundTasksOpenerProvider>,
+				).container,
+			);
+			return {
+				text: row.textContent,
+				spans: [...row.querySelectorAll(":scope > span.tabular-nums, :scope > span.tabular-nums span")].map(
+					(span) => [span.className, span.textContent],
+				),
+			};
+		}
 
-		expect([pending, failed].map((container) => agentRow(container).textContent)).toStrictEqual([
-			"Committing lazy allocation fixuprunning",
-			"Commit lazy allocation fixupFailed",
-		]);
+		const settled = toolCallRecords([AGENT_CALL]);
+		const pending = settled.slice(0, 1);
+		const failed = toolResultRecords(AGENT_CALL, "Fabricated failure", true);
+		const active =
+		{
+			toolCallCount: 3,
+			latestToolName: "Read",
+		};
+		const idle =
+		{
+			toolCallCount: 0,
+			latestToolName: null,
+		};
+		const model: [string, string][] = [
+			[MODEL_BADGE_CLASS, "Opus 4.6"],
+			["truncate", "Opus 4.6"],
+		];
+		const heartbeat: [string, string][] = [
+			[MODEL_BADGE_CLASS, "Read · 3"],
+			["inline-flex min-w-0 items-baseline", "Read · 3"],
+			["max-w-[24ch] truncate", "Read"],
+			["shrink-0 whitespace-pre", " · 3"],
+		];
+
+		expect(
+			{
+				pending: trailing(pending, active),
+				background: trailing(settled, active, new Map([["t1", "task-1"]])),
+				pendingIdle: trailing(pending, idle),
+				settled: trailing(settled, active),
+				failed: trailing(failed, active),
+			},
+		).toStrictEqual(
+			{
+				pending:
+				{
+					text: "Committing lazy allocation fixuprunningOpus 4.6Read · 3",
+					spans: [...model, ...heartbeat],
+				},
+				background:
+				{
+					text: "Committing lazy allocation fixuprunningOpus 4.6Read · 3",
+					spans: [...model, ...heartbeat],
+				},
+				pendingIdle:
+				{
+					text: "Committing lazy allocation fixuprunning",
+					spans: [],
+				},
+				settled:
+				{
+					text: "Ran agentCommit lazy allocation fixupOpus 4.6",
+					spans: model,
+				},
+				failed:
+				{
+					text: "Commit lazy allocation fixupFailed",
+					spans: [],
+				},
+			},
+		);
 	});
 
 	it.each([
