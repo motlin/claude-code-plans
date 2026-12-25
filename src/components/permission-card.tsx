@@ -146,6 +146,7 @@ interface GateRead
  * or one whose shape is still unknown (upstream's askFlagsUnknown), draws upstream's defaultToNo card
  * (Deny primary, Allow once secondary, no keys, no persistent option); a dialog with no persistent row
  * drops the hook's persistent option.
+ * A persistent option that arrives after the inline card painted without one goes in the menu, whatever the lead.
  * With `autoSwitch` offered, "More allow options" ends with upstream's "Allow and switch to Auto" row; with no
  * persistent option it makes Allow once a split button holding that row alone. The row is latched as the card
  * first paints with its dialog read, so it never appears or vanishes under the pointer.
@@ -330,7 +331,13 @@ export function PermissionCard({
 		void decideWith("allowAuto", autoSwitch.onAllowAndSwitch);
 	};
 
-	const lead = useLeadingAllow();
+	// Upstream's late-Always latch (`Di`): an inline card painted with no persistent option keeps Allow once in the lead
+	// for its ask, so a persistent option that arrives later never swaps the primary button under the pointer.
+	const askKey = answerKey ?? enterKey ?? "";
+	const [onceLedAsk, setOnceLedAsk] = useState<string | null>(null);
+	if (presentation === "card" && painted && persistentAllow === null && onceLedAsk !== askKey) setOnceLedAsk(askKey);
+	const storedLead = useLeadingAllow();
+	const lead = onceLedAsk === askKey ? "once" : storedLead;
 	// Upstream's `ui`: picking the non-leading option from the menu makes it the lead.
 	const allowOnceFromMenu = () =>
 	{

@@ -3021,16 +3021,35 @@ function renderCard({
 	persistentAllow = null,
 	saves = null,
 	dialog,
+	presentation = "card",
+	answerKey,
+	painted = true,
 }:
 {
 	canAnswer?: boolean;
 	persistentAllow?: PersistentAllowKind | null;
 	saves?: readonly PersistentAllowSave[] | null;
 	dialog?: PermissionDialogShape | "unknown";
+	presentation?: "card" | "dock";
+	answerKey?: string;
+	/** False leaves the first paint to the test. */
+	painted?: boolean;
 } = {})
 {
 	const onDecision = vi.fn<ComponentProps<typeof PermissionCard>["onDecision"]>(async () => {});
-	const card = (shape: PermissionDialogShape | "unknown" | undefined) => (
+	type Ask =
+	{
+		dialog?: PermissionDialogShape | "unknown" | undefined;
+		persistentAllow: PersistentAllowKind | null;
+		answerKey?: string | undefined;
+	};
+	const first: Ask =
+	{
+		dialog,
+		persistentAllow,
+		answerKey,
+	};
+	const card = (ask: Ask) => (
 		<div>
 			<div data-focus-region="composer">
 				<div data-composer-card>
@@ -3048,26 +3067,30 @@ function renderCard({
 				clampTitle
 				description="Remove the build output"
 				canAnswer={canAnswer}
-				persistentAllow={persistentAllow}
+				persistentAllow={ask.persistentAllow}
 				persistentAllowSaves={saves}
-				{...(shape === undefined
-					? {}
-					:
-						{
-							dialog: shape,
-						})}
+				dialog={ask.dialog}
+				answerKey={ask.answerKey}
+				presentation={presentation}
 				onDecision={onDecision}
 			/>
 		</div>
 	);
-	const utils = render(card(dialog));
-	paint();
+	const utils = render(card(first));
+	if (painted) paint();
 	return {
 		...utils,
 		onDecision,
-		rerenderDialog: (shape: PermissionDialogShape | "unknown") =>
+		rerenderAsk: (changes: Partial<Ask>) =>
 		{
-			utils.rerender(card(shape));
+			utils.rerender(
+				card(
+					{
+						...first,
+						...changes,
+					},
+				),
+			);
 		},
 	};
 }
@@ -5124,6 +5147,80 @@ describe("PermissionCard", () =>
 			).toStrictEqual(["Deny", "Always allow", "More allow options"]);
 		});
 
+		it.each([
+			{
+				name: "after a card painted, leaving Allow once in the lead",
+				presentation: "card",
+				painted: true,
+				nextKey: "ask-1",
+				primary: "Allow once",
+				menu: ["Always allowDon’t ask again for this tool"],
+			},
+			{
+				name: "before a card painted, taking the lead",
+				presentation: "card",
+				painted: false,
+				nextKey: "ask-1",
+				primary: "Always allow",
+				menu: ["Allow onceCtrl+Enter"],
+			},
+			{
+				name: "with the next ask, taking the lead",
+				presentation: "card",
+				painted: true,
+				nextKey: "ask-2",
+				primary: "Always allow",
+				menu: ["Allow onceCtrl+Enter"],
+			},
+			{
+				name: "after a docked card painted, taking the lead",
+				presentation: "dock",
+				painted: true,
+				nextKey: "ask-1",
+				primary: "Always allow",
+				menu: ["Allow onceCtrl+Enter"],
+			},
+		] as const)("offers Always allow arriving $name", async ({presentation, painted, nextKey, primary, menu}) =>
+		{
+			const {container, rerenderAsk} = renderCard(
+				{
+					presentation,
+					painted,
+					answerKey: "ask-1",
+				},
+			);
+			rerenderAsk(
+				{
+					persistentAllow: "always",
+					answerKey: nextKey,
+				},
+			);
+			if (!painted) paint();
+			const shown = container.querySelector("[data-approval-primary]")?.textContent;
+			await actAndSettle(() =>
+			{
+				fireEvent.click(
+					screen.getByRole(
+						"button",
+						{
+							name: "More allow options",
+						},
+					),
+				);
+			});
+			expect(
+				{
+					primary: shown,
+					menu: screen.getAllByRole("menuitem").map((item) => item.textContent),
+				},
+			).toStrictEqual(
+				{
+					primary,
+					menu,
+				},
+			);
+		});
+
 		describe("keys", () =>
 		{
 			beforeEach(() =>
@@ -5179,19 +5276,22 @@ describe("PermissionCard", () =>
 				expect(onDecision.mock.calls).toStrictEqual([]);
 			});
 
-			it("redraws as the shape on screen once it arrives, with the split and ⌘⏎ back", () =>
+			it("redraws as the shape on screen once it arrives, with ⌘⏎ back and the late Always allow in the menu", () =>
 			{
-				const {onDecision, rerenderDialog} = renderCard(
+				const {onDecision, rerenderAsk} = renderCard(
 					{
 						persistentAllow: "always",
 						dialog: "unknown",
 					},
 				);
-				rerenderDialog(
+				rerenderAsk(
 					{
-						denyFirst: false,
-						persistent: true,
-						auto: false,
+						dialog:
+						{
+							denyFirst: false,
+							persistent: true,
+							auto: false,
+						},
 					},
 				);
 				const buttons = screen
@@ -5212,7 +5312,7 @@ describe("PermissionCard", () =>
 					},
 				).toStrictEqual(
 					{
-						buttons: ["Deny", "Always allow", "More allow options"],
+						buttons: ["Deny", "Allow onceCtrl\u00a0⏎Enter", "More allow options"],
 						calls: [["allow"]],
 					},
 				);
