@@ -6,7 +6,7 @@ export function MessageReplyQuote({text}: {text: string})
 			data-find-omitted=""
 			data-reply-quote-block=""
 			dir="auto"
-			className="min-w-0 border-s-2 border-strong ps-sm text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere]"
+			className="cds-attachment-passage min-w-0 border-s-2 border-strong ps-sm text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere]"
 		>
 			{text}
 		</blockquote>

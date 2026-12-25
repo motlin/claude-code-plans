@@ -4,11 +4,9 @@ import {diffCommentWhere} from "../lib/diff-comments";
 import {cleanPromptParts, type SentFile} from "../lib/prompt-parts";
 import {CARD_CLASS, CARD_FILL_CLASS, SENT_CARD_BODY_CLASS} from "./attachment-tile-classes";
 import {ExcerptQuote, HintBadge} from "./excerpt-quote";
-import {MessageReplyQuote} from "./message-reply-quote";
+import {PromptBubbleBody} from "./prompt-bubble-body";
 import {SentFileTile} from "./sent-file-tile";
 import {UserBubbleBox} from "./user-bubble-box";
-import {UserPromptText} from "./slash-command-chip";
-import {TruncatedContent} from "./truncated-content";
 
 /**
  * Upstream's sent MessageAttachments.Quote tile root: not activatable (no CardLink, no remove button), yet
@@ -131,23 +129,7 @@ export function PendingPromptBody({prompt, pending}: {prompt: string; pending: b
 			<MessageQuoteTiles files={files} snippets={snippets} annotations={annotations} pending={pending} />
 			{(replyQuote !== null || pieces.length > 0) && (
 				<UserBubbleBox>
-					{replyQuote !== null && <MessageReplyQuote text={replyQuote} />}
-					{pieces.map((piece, index) =>
-						piece.kind === "quote" ? (
-							// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
-							<MessageReplyQuote key={index} text={piece.text} />
-						) : (
-							// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
-							<TruncatedContent key={index}>
-								<UserPromptText
-									text={piece.text}
-									leading={index === 0}
-									derived={false}
-									nonInteractive
-								/>
-							</TruncatedContent>
-						),
-					)}
+					<PromptBubbleBody replyQuote={replyQuote} pieces={pieces} derived={false} nonInteractive />
 				</UserBubbleBox>
 			)}
 		</>

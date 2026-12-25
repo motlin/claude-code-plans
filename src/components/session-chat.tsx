@@ -35,8 +35,8 @@ import {isWithdrawnQuestion, OUTCOME_LABEL, questionOutcomeNote, type AskedCall}
 import {PLAN_NOT_APPROVED} from "../lib/exit-plan-mode";
 import {parseToolRejection} from "../lib/tool-rejection";
 import type {AttachSnippet} from "../lib/attach-markers";
-import {cleanPromptParts, type SentFile} from "../lib/prompt-parts";
-import {MessageReplyQuote} from "./message-reply-quote";
+import {cleanPromptParts, type PromptPiece, type SentFile} from "../lib/prompt-parts";
+import {PromptBubbleBody} from "./prompt-bubble-body";
 import type {DiffAnnotation} from "../lib/diff-annotation-markers";
 import
 {
@@ -6753,11 +6753,7 @@ function UserEntry({
 		);
 	}
 
-	const {textNodes, images, files, excerpts, annotations} = renderUserContentBlocks(
-		line,
-		sessionId,
-		allowedImageRoots,
-	);
+	const {replyQuote, pieces, images, files, excerpts, annotations} = userContentParts(line, allowedImageRoots);
 
 	const turnKey = line.turnKey ?? line.uuid;
 	const row = (
@@ -6771,7 +6767,14 @@ function UserEntry({
 			>
 				<UserAttachments images={images} sessionId={sessionId} />
 				<MessageQuoteTiles files={files} snippets={excerpts} annotations={annotations} />
-				{textNodes.length > 0 && <UserBubbleBox className={USER_BUBBLE_CLASS}>{textNodes}</UserBubbleBox>}
+				<PromptBubble
+					line={line}
+					sessionId={sessionId}
+					className={USER_BUBBLE_CLASS}
+					replyQuote={replyQuote}
+					pieces={pieces}
+					derived={false}
+				/>
 				<UserTurnActions line={line} sessionId={sessionId} readByClaude />
 			</TranscriptMessageMenu>
 		</UserTurn>
@@ -7400,14 +7403,21 @@ function CompactSummaryBody({
 	allowedImageRoots: readonly string[];
 })
 {
-	const {textNodes, images, files} = renderUserContentBlocks(line, sessionId, allowedImageRoots, true);
+	const {replyQuote, pieces, images, files} = userContentParts(line, allowedImageRoots);
 
 	return (
 		<div id={id} className="flex justify-end pt-p6">
 			<div className={USER_MESSAGE_CLASS}>
 				<UserAttachments images={images} sessionId={sessionId} />
 				<MessageQuoteTiles files={files} snippets={[]} />
-				{textNodes.length > 0 && <UserBubbleBox className={AUTO_BUBBLE_CLASS}>{textNodes}</UserBubbleBox>}
+				<PromptBubble
+					line={line}
+					sessionId={sessionId}
+					className={AUTO_BUBBLE_CLASS}
+					replyQuote={replyQuote}
+					pieces={pieces}
+					derived
+				/>
 				<UserTurnActions line={line} sessionId={sessionId} contextText="Compacted conversation" />
 			</div>
 		</div>
@@ -7426,9 +7436,9 @@ function LabeledAutomatedEntry({
 	allowedImageRoots: readonly string[];
 })
 {
-	const {textNodes, images, files} = renderUserContentBlocks(line, sessionId, allowedImageRoots, true);
+	const {replyQuote, pieces, images, files} = userContentParts(line, allowedImageRoots);
 
-	if (textNodes.length === 0 && images.length === 0 && files.length === 0) return null;
+	if (replyQuote === null && pieces.length === 0 && images.length === 0 && files.length === 0) return null;
 
 	return (
 		<UserTurn text={messageText(line)}>
@@ -7440,7 +7450,14 @@ function LabeledAutomatedEntry({
 				</div>
 				<UserAttachments images={images} sessionId={sessionId} />
 				<MessageQuoteTiles files={files} snippets={[]} />
-				{textNodes.length > 0 && <UserBubbleBox className={AUTO_BUBBLE_CLASS}>{textNodes}</UserBubbleBox>}
+				<PromptBubble
+					line={line}
+					sessionId={sessionId}
+					className={AUTO_BUBBLE_CLASS}
+					replyQuote={replyQuote}
+					pieces={pieces}
+					derived
+				/>
 				<UserTurnActions line={line} sessionId={sessionId} />
 			</div>
 		</UserTurn>
@@ -7513,9 +7530,38 @@ function hasBashOutput(line: MessageSessionLine): boolean
 	return lineMatchesBash(line, parseBashOutput);
 }
 
-interface UserContentBlocks
+/** A prompt's bubble, or nothing when its attachments are all it sent. */
+function PromptBubble({
+	line,
+	sessionId,
+	className,
+	replyQuote,
+	pieces,
+	derived,
+}: {
+	line: MessageSessionLine;
+	sessionId: string;
+	className: string;
+	replyQuote: string | null;
+	pieces: readonly PromptPiece[];
+	derived: boolean;
+})
 {
-	textNodes: React.ReactNode[];
+	if (replyQuote === null && pieces.length === 0) return null;
+	return (
+		<UserBubbleBox className={className}>
+			<PromptBubbleBody replyQuote={replyQuote} pieces={pieces} derived={derived} />
+			<DebugLink sessionId={sessionId} uuid={line.uuid} className="absolute top-1 right-1" />
+		</UserBubbleBox>
+	);
+}
+
+interface UserContentParts
+{
+	/** The reply quotes that lead the prompt's text blocks, as one quote. */
+	replyQuote: string | null;
+	/** The bubble's text runs and later reply quotes, across every text block. */
+	pieces: PromptPiece[];
 	/** Pasted and path-referenced images, for the attachments strip above the bubble. */
 	images: AttachedImage[];
 	/** The files the prompt starts with that no image shows, and its PDFs, as tiles before the excerpts. */
@@ -7526,17 +7572,13 @@ interface UserContentBlocks
 	annotations: DiffAnnotation[];
 }
 
-function renderUserContentBlocks(
-	line: MessageSessionLine,
-	sessionId: string,
-	allowedImageRoots: readonly string[],
-	derived = false,
-): UserContentBlocks
+function userContentParts(line: MessageSessionLine, allowedImageRoots: readonly string[]): UserContentParts
 {
 	const content = line.message?.content;
 	if (!content)
 		return {
-			textNodes: [],
+			replyQuote: null,
+			pieces: [],
 			images: [],
 			files: [],
 			excerpts: [],
@@ -7552,12 +7594,11 @@ function renderUserContentBlocks(
 					},
 				]
 			: content;
-	const textNodes: React.ReactNode[] = [];
+	const allPieces: PromptPiece[] = [];
 	const images: AttachedImage[] = [];
 	const excerpts: AttachSnippet[] = [];
 	const annotations: DiffAnnotation[] = [];
 	const replyQuotes: string[] = [];
-	const inlineImageText: string[] = [];
 	const sentFiles: SentFile[] = [];
 	for (const [i, block] of blocks.entries())
 	{
@@ -7566,30 +7607,10 @@ function renderUserContentBlocks(
 			if (typeof content !== "string" && block.text.includes("<local-command-caveat>")) continue;
 			const {replyQuote, snippets, annotations: blockAnnotations, files, pieces} = cleanPromptParts(block.text);
 			sentFiles.push(...files);
-			inlineImageText.push(...pieces.filter(({kind}) => kind === "text").map(({text}) => text));
 			excerpts.push(...snippets);
 			annotations.push(...blockAnnotations);
 			if (replyQuote !== null) replyQuotes.push(replyQuote);
-			if (pieces.length === 0) continue;
-			const blockNodes = pieces.map((piece, p) =>
-			{
-				if (piece.kind === "quote") return <MessageReplyQuote key={`text-${i}-${p}`} text={piece.text} />;
-				return (
-					<TruncatedContent key={`text-${i}-${p}`}>
-						<UserPromptText
-							text={piece.text}
-							leading={textNodes.length === 0 && p === 0}
-							derived={derived}
-						/>
-					</TruncatedContent>
-				);
-			});
-			textNodes.push(
-				<React.Fragment key={`text-${i}`}>
-					{blockNodes}
-					<DebugLink sessionId={sessionId} uuid={line.uuid} className="absolute top-1 right-1" />
-				</React.Fragment>,
-			);
+			allPieces.push(...pieces);
 		}
 		else if (block.type === "image")
 		{
@@ -7613,12 +7634,12 @@ function renderUserContentBlocks(
 		}
 		// tool_result blocks are intentionally skipped in user rendering
 	}
-	const pathImages = inlinePathImages(inlineImageText.join("\n"), sentFiles, allowedImageRoots);
+	const words = allPieces.filter(({kind}) => kind === "text").map(({text}) => text);
+	const pathImages = inlinePathImages(words.join("\n"), sentFiles, allowedImageRoots);
 	images.push(...pathImages.images);
-	if (replyQuotes.length > 0)
-		textNodes.unshift(<MessageReplyQuote key="reply-quote" text={replyQuotes.join("\n\n")} />);
 	return {
-		textNodes,
+		replyQuote: replyQuotes.length > 0 ? replyQuotes.join("\n\n") : null,
+		pieces: allPieces,
 		images,
 		files: pathImages.undrawnFiles,
 		excerpts,

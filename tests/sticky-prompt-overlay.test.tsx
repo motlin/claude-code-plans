@@ -1058,7 +1058,7 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		} as const;
 		const secondary = "text-prose whitespace-pre-wrap [overflow-wrap:anywhere] text-pretty";
 		const quote =
-			"min-w-0 border-s-2 border-strong ps-sm text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere]";
+			"cds-attachment-passage min-w-0 border-s-2 border-strong ps-sm text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere]";
 		expect(
 			{
 				pastes: words(prose("typed words", "pasted words")).parts.at(-1),

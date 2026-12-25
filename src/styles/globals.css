@@ -7783,6 +7783,25 @@ html[data-reduce-motion="true"] [data-cds-composer-attachments] [data-cds-attach
 		overflow: visible !important;
 	}
 }
+/* While a message is folded, its quotes show two lines each on screen; a message of only quotes just clips. */
+@media not print
+{
+	[data-cds-folded] .cds-attachment-passage
+	{
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: var(--cds-quote-cut-lines, 2);
+		max-height: var(--cds-quote-cut-height, 2lh);
+		white-space: var(--cds-quote-cut-breaks, normal);
+		overflow: hidden;
+	}
+}
+.cds-message-quotes:last-child
+{
+	--cds-quote-cut-lines: none;
+	--cds-quote-cut-height: none;
+	--cds-quote-cut-breaks: pre-wrap;
+}
 /* Upstream's .cds-message-bubble: an outline so the user bubble stays visible when forced colors drop its fill. */
 @media (forced-colors: active)
 {

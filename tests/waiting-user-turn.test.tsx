@@ -368,6 +368,7 @@ describe("OptimisticWaitingTurn", () =>
 		const reply = render(<OptimisticWaitingTurn prompt={REPLY_PROMPT} onSendNow={undefined} />).container;
 		expect(replyBubble(reply)).toStrictEqual(
 			{
+				folds: 1,
 				replyQuotes: ["the quoted line"],
 				paragraphs: ["why?", "hi"],
 			},

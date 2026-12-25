@@ -1,5 +1,6 @@
 import type React from "react";
 import {useCallback, useId, useLayoutEffect, useRef, useState} from "react";
+import {defined} from "../lib/defined";
 import {CdsButton} from "./ui/button";
 
 /** Upstream folds a bubble whose content is taller than this. */
@@ -8,14 +9,35 @@ const FOLD_THRESHOLD_PX = 300;
 const FOLD_SLACK_PX = 3;
 /** The folded height: upstream's `max(threshold - 100, 60)`. */
 const FOLD_HEIGHT_PX = 200;
-/** Upstream's collapse wrapper classes at rest: the bubble's ground for its children, and the fold hook. */
-const FOLDABLE_CLASSES = "ground-next cds-message-foldable";
 /** Upstream's inline clamp; `.cds-message-folded` in globals.css reads the variable to fade the last 3rem. */
 const FOLDED_STYLE =
 {
 	maxHeight: FOLD_HEIGHT_PX,
 	"--user-message-clamp": `${FOLD_HEIGHT_PX}px`,
 } as React.CSSProperties;
+
+/** Upstream's collapse wrapper classes at rest: the bubble's ground for its children, and the fold hook. */
+const FOLDABLE_CLASS = "ground-next cds-message-foldable";
+/** The same wrapper as a column, when quotes lead the message. */
+const QUOTED_FOLDABLE_CLASS = "ground-next flex flex-col gap-1.25 cds-message-foldable";
+const BODY_CLASS = "cds-user-message-body";
+
+/**
+ * The height of `measured` with nothing cut: `[data-cds-folded]` cuts the message's quotes (globals.css), so it comes
+ * off `root` for the reading, with the box pinned at its present height meanwhile.
+ */
+function uncutHeight(root: HTMLElement, measured: HTMLElement): number
+{
+	if (!root.hasAttribute("data-cds-folded") || root.querySelector(".cds-attachment-passage") === null)
+		return measured.scrollHeight;
+	const {maxHeight} = root.style;
+	root.style.maxHeight = `${root.offsetHeight}px`;
+	root.removeAttribute("data-cds-folded");
+	const height = measured.scrollHeight;
+	root.setAttribute("data-cds-folded", "");
+	root.style.maxHeight = maxHeight;
+	return height;
+}
 
 /** What upstream takes out of the tab order inside a folded message. */
 const TABBABLE_SELECTOR =
@@ -66,11 +88,12 @@ function demoteControls(root: HTMLElement, onFocusInside: () => void): () => voi
 }
 
 /**
- * Upstream's UserMessage body: `div#id.ground-next.cds-message-foldable` (the clamp added while folded) >
- * `div.cds-user-message-body`, then a "Message collapsed" note for screen readers while folded, and the Show more
- * button, a flex item of the bubble.
+ * Upstream's UserMessage body: `div#id.ground-next.cds-message-foldable` (the clamp added while folded) > the quotes
+ * that lead the message, then `div.cds-user-message-body`; after the fold a "Message collapsed" note for screen readers
+ * while folded, and the Show more button, a flex item of the bubble. Null `children` is a message of only quotes, which
+ * folds without cutting them.
  */
-export function TruncatedContent({children}: {children: React.ReactNode})
+export function TruncatedContent({quotes = null, children}: {quotes?: React.ReactNode; children: React.ReactNode})
 {
 	const id = useId();
 	const foldRef = useRef<HTMLDivElement>(null);
@@ -81,6 +104,8 @@ export function TruncatedContent({children}: {children: React.ReactNode})
 		},
 	);
 	const folded = overflows && !expanded;
+	const hasQuotes = quotes !== null;
+	const hasBody = children !== null;
 
 	const expand = useCallback(() =>
 	{
@@ -91,31 +116,36 @@ export function TruncatedContent({children}: {children: React.ReactNode})
 		}));
 	}, []);
 
-	const bodyRef = useCallback((body: HTMLDivElement) =>
-	{
-		const measure = () =>
+	const bodyRef = useCallback(
+		(body: HTMLDivElement) =>
 		{
-			const height = body.scrollHeight;
-			// A hidden body has no height, which says nothing about its content.
-			if (height === 0) return;
-			setFold((fold) =>
+			// The fold's own ref attaches after its children's.
+			const root = defined(body.parentElement, "the message body has no fold around it");
+			const measure = () =>
 			{
-				const nextOverflows = height > FOLD_THRESHOLD_PX - (fold.overflows ? FOLD_SLACK_PX : 0);
-				if (nextOverflows === fold.overflows) return fold;
-				return {
-					overflows: nextOverflows,
-					expanded: false,
-				};
-			});
-		};
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(body);
-		return () =>
-		{
-			observer.disconnect();
-		};
-	}, []);
+				const height = uncutHeight(root, hasQuotes ? root : body);
+				// A hidden body has no height, which says nothing about its content.
+				if (height === 0) return;
+				setFold((fold) =>
+				{
+					const nextOverflows = height > FOLD_THRESHOLD_PX - (fold.overflows ? FOLD_SLACK_PX : 0);
+					if (nextOverflows === fold.overflows) return fold;
+					return {
+						overflows: nextOverflows,
+						expanded: false,
+					};
+				});
+			};
+			measure();
+			const observer = new ResizeObserver(measure);
+			for (const child of root.children) observer.observe(child);
+			return () =>
+			{
+				observer.disconnect();
+			};
+		},
+		[hasQuotes],
+	);
 
 	useLayoutEffect(() =>
 	{
@@ -129,8 +159,8 @@ export function TruncatedContent({children}: {children: React.ReactNode})
 			<div
 				id={id}
 				ref={foldRef}
-				className={folded ? `${FOLDABLE_CLASSES} cds-message-folded overflow-hidden` : FOLDABLE_CLASSES}
-				data-cds-folded={folded ? "" : undefined}
+				className={`${hasQuotes ? QUOTED_FOLDABLE_CLASS : FOLDABLE_CLASS}${folded ? " cds-message-folded overflow-hidden" : ""}`}
+				data-cds-folded={folded && hasBody ? "" : undefined}
 				style={folded ? FOLDED_STYLE : undefined}
 				onFocusCapture={
 					folded
@@ -141,7 +171,12 @@ export function TruncatedContent({children}: {children: React.ReactNode})
 						: undefined
 				}
 			>
-				<div ref={bodyRef} className="cds-user-message-body">
+				{hasQuotes && (
+					<div data-cds="UserMessageQuotes" className="flex flex-col gap-1.25 cds-message-quotes">
+						{quotes}
+					</div>
+				)}
+				<div ref={bodyRef} className={hasBody ? BODY_CLASS : `${BODY_CLASS} hidden`}>
 					{children}
 				</div>
 			</div>

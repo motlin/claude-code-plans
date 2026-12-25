@@ -46,11 +46,13 @@ export const REPLY_PROMPT = composePrompt(
 	[],
 );
 
-/** The bubble a pending row draws for {@link REPLY_PROMPT}: its reply quote, then its paragraphs. */
+/** The bubble a pending row draws for {@link REPLY_PROMPT}: its one fold, its reply quote, then its paragraphs. */
 export function replyBubble(container: Element)
 {
 	const bubble = container.querySelector(".user-message-bubble");
 	return {
+		folds: bubble?.querySelectorAll(".cds-message-foldable > [data-cds=UserMessageQuotes] + .cds-user-message-body")
+			.length,
 		replyQuotes: [...(bubble?.querySelectorAll("[data-reply-quote-block]") ?? [])].map(
 			(quote) => quote.textContent,
 		),

@@ -164,7 +164,7 @@ describe("SessionChat user bubble Excerpt tiles", () =>
 });
 
 const REPLY_QUOTE_CLASS =
-	"min-w-0 border-s-2 border-strong ps-sm text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere]";
+	"cds-attachment-passage min-w-0 border-s-2 border-strong ps-sm text-body text-muted-as-secondary whitespace-pre-wrap [overflow-wrap:anywhere]";
 
 function bubbleParts(container: HTMLElement)
 {
@@ -240,6 +240,108 @@ describe("SessionChat user bubble reply quotes", () =>
 				tiles: ["crab"],
 			},
 		);
+	});
+
+	it("folds the whole bubble once, sent or still sending, with the leading quote inside the fold", () =>
+	{
+		vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+		const folds = (container: HTMLElement) =>
+		{
+			const bubble = container.querySelector(".user-message-bubble");
+			return {
+				folds: Array.from(bubble?.querySelectorAll(".cds-message-foldable") ?? [], (fold) => (
+				{
+					className: fold.className,
+					cutsQuotes: fold.hasAttribute("data-cds-folded"),
+					children: Array.from(fold.children, (child) => (
+					{
+						cds: child.getAttribute("data-cds"),
+						className: child.className,
+						parts: Array.from(child.querySelectorAll("blockquote, p"), (part) => part.textContent),
+					})),
+				})),
+				toggles: Array.from(bubble?.querySelectorAll("button") ?? [], (button) => button.textContent),
+			};
+		};
+		const FOLDED = "cds-message-foldable cds-message-folded overflow-hidden";
+		const quotes = (text: string) => (
+		{
+			cds: "UserMessageQuotes",
+			className: "flex flex-col gap-1.25 cds-message-quotes",
+			parts: [text],
+		});
+		const body = (className: string, parts: string[]) => (
+		{
+			cds: null,
+			className,
+			parts,
+		});
+		const cases = [
+			{
+				content: "<!-- reply -->\n> q1\n\na long body",
+				fold:
+				{
+					className: `ground-next flex flex-col gap-1.25 ${FOLDED}`,
+					cutsQuotes: true,
+					children: [quotes("q1"), body("cds-user-message-body", ["a long body"])],
+				},
+			},
+			{
+				content: "<!-- reply 2 -->\n> q1\n\nc1\n\n<!-- reply -->\n> q2\n\nc2",
+				fold:
+				{
+					className: `ground-next flex flex-col gap-1.25 ${FOLDED}`,
+					cutsQuotes: true,
+					children: [quotes("q1"), body("cds-user-message-body", ["c1", "q2", "c2"])],
+				},
+			},
+			{
+				content: "<!-- reply -->\n> q1",
+				fold:
+				{
+					className: `ground-next flex flex-col gap-1.25 ${FOLDED}`,
+					cutsQuotes: false,
+					children: [quotes("q1"), body("cds-user-message-body hidden", [])],
+				},
+			},
+		];
+
+		expect(
+			cases.map(({content}) => [
+				folds(renderRecords([prompt(content)])),
+				folds(render(<PendingPromptBody prompt={content} pending />).container),
+			]),
+		).toStrictEqual(
+			cases.map(({fold}) =>
+			{
+				const row =
+				{
+					folds: [fold],
+					toggles: ["Show more"],
+				};
+				return [row, row];
+			}),
+		);
+	});
+
+	it("folds a prompt's separate text blocks together", () =>
+	{
+		vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+		const container = renderRecords([
+			prompt(
+				["first", "second"].map((text) => (
+				{
+					type: "text",
+					text,
+				})),
+			),
+		]);
+
+		expect(
+			Array.from(container.querySelectorAll(".cds-message-foldable"), (fold) =>
+				Array.from(fold.querySelectorAll("p"), (part) => part.textContent),
+			),
+		).toStrictEqual([["first", "second"]]);
 	});
 });
 

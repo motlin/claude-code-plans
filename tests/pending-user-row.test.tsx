@@ -71,6 +71,7 @@ describe("pending rows with composed attachments", () =>
 		).container;
 		const bubble =
 		{
+			folds: 1,
 			replyQuotes: ["the quoted line"],
 			paragraphs: ["why?", "hi"],
 		};

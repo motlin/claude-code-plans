@@ -273,6 +273,51 @@ describe("SessionChat long-bubble Show more toggle", () =>
 		);
 	});
 
+	it("measures a folded message with its quotes at full length", () =>
+	{
+		const cutMeasures: boolean[] = [];
+		Object.defineProperty(
+			HTMLElement.prototype,
+			"scrollHeight",
+			{
+				configurable: true,
+				get(this: HTMLElement)
+				{
+					if (!this.matches(".cds-message-foldable")) return 100;
+					const cut = this.hasAttribute("data-cds-folded");
+					cutMeasures.push(cut);
+					return cut ? 250 : 400;
+				},
+			},
+		);
+		const container = renderPrompt("<!-- reply -->\n> a long quote\n\nwhy?");
+		const landed = fold(container);
+		resizeBody(container, 0);
+
+		const folded =
+		{
+			...FOLDED,
+			body:
+			{
+				...FOLDED.body,
+				className: "ground-next flex flex-col gap-1.25 cds-message-foldable cds-message-folded overflow-hidden",
+			},
+		};
+		expect(
+			{
+				landed,
+				measuredAgain: fold(container),
+				cutMeasures: [...new Set(cutMeasures)],
+			},
+		).toStrictEqual(
+			{
+				landed: folded,
+				measuredAgain: folded,
+				cutMeasures: [false],
+			},
+		);
+	});
+
 	it("keeps controls hidden by the fold out of the tab order, and gives each its tabindex back", async () =>
 	{
 		scrollHeight = 400;
@@ -342,6 +387,20 @@ describe("SessionChat long-bubble Show more toggle", () =>
 				tabIndex: null,
 			},
 		);
+	});
+
+	it("cuts a folded message's quotes to two lines on screen, unless the message is only quotes", () =>
+	{
+		const css = withoutComments(readFileSync("src/styles/globals.css", "utf8"));
+		const cut = css.lastIndexOf("@media not print", ruleStart(css, "[data-cds-folded] .cds-attachment-passage"));
+		const only = ruleStart(css, ".cds-message-quotes:last-child");
+
+		expect(
+			[cut, only].map((start) => css.slice(start, blockEnd(css, start) + 1).replaceAll(/\s+/g, " ")),
+		).toStrictEqual([
+			"@media not print { [data-cds-folded] .cds-attachment-passage { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--cds-quote-cut-lines, 2); max-height: var(--cds-quote-cut-height, 2lh); white-space: var(--cds-quote-cut-breaks, normal); overflow: hidden; } }",
+			".cds-message-quotes:last-child { --cds-quote-cut-lines: none; --cds-quote-cut-height: none; --cds-quote-cut-breaks: pre-wrap; }",
+		]);
 	});
 
 	it("fades the fold's last 3rem, and prints the whole message", () =>
