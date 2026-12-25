@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {FileRefsProvider} from "../src/components/file-refs-context";
 import {PendingPromptBody} from "../src/components/message-excerpt-tiles";
 import {SessionChat} from "../src/components/session-chat";
+import type {FileRef} from "../src/lib/file-refs";
 import {processTranscript} from "../src/lib/transcript";
 import {LIVE_PROMPT, LONG_BODY} from "./diff-annotation-fixtures";
 import {stubSettings} from "./helpers/fake-settings";
@@ -601,9 +603,11 @@ describe("sent file tiles", () =>
 			open: vi.fn<() => void>(),
 		};
 		const {container} = render(
-			<FileRefsProvider value={refs}>
-				<PendingPromptBody prompt={paths.map((path) => `@"${path}"`).join(" ")} pending={false} />
-			</FileRefsProvider>,
+			<QueryClientProvider client={new QueryClient()}>
+				<FileRefsProvider value={refs}>
+					<PendingPromptBody prompt={paths.map((path) => `@"${path}"`).join(" ")} pending={false} />
+				</FileRefsProvider>
+			</QueryClientProvider>,
 		);
 
 		expect(
@@ -636,6 +640,151 @@ describe("sent file tiles", () =>
 			[["b.zzz"], "b", "ZZZ", false, "File", undefined],
 			[["c.unknown"], "c.unknown", "UNKNOWN", true, "File", TEXT_SKETCH],
 			[["src/lib/"], "lib", "Folder", true, "src", undefined],
+		]);
+	});
+
+	it("opens a file tile in the Files pane, or with its default app on a ⌘-click inside the cwd, but no folder", async () =>
+	{
+		const requests: unknown[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string, init: RequestInit) =>
+			{
+				const body = JSON.parse(String(init.body)) as
+				{
+					path?: string;
+					paths?: string[];
+				};
+				if (url === "/api/file-refs")
+					return Promise.resolve(
+						Response.json(
+							{
+								statuses: Object.fromEntries((body.paths ?? []).map((path) => [path, "exists"])),
+							},
+						),
+					);
+				requests.push([url, body]);
+				return Promise.resolve(
+					Response.json(
+						{
+							ok: true,
+						},
+					),
+				);
+			}),
+		);
+		const open = vi.fn<(ref: FileRef) => void>();
+		const refs =
+		{
+			sessionId: "test-session",
+			cwd: "/tmp/alice",
+			sessionPaths: [],
+			open,
+		};
+		const {container} = render(
+			<QueryClientProvider client={new QueryClient()}>
+				<FileRefsProvider value={refs}>
+					<PendingPromptBody prompt={'@"src/a.ts" @"/tmp/bob/b.ts" @"docs/"'} pending={false} />
+				</FileRefsProvider>
+			</QueryClientProvider>,
+		);
+		const links = Array.from(container.querySelectorAll<HTMLElement>("[data-cds=CardLink]"));
+		const [inside, outside] = links;
+		if (inside === undefined || outside === undefined) throw new Error("no CardLink on the file tiles");
+
+		expect(
+			{
+				links: links.map((link) => (
+				{
+					role: link.getAttribute("role"),
+					tabIndex: link.tabIndex,
+					name: link.querySelector(".sr-only")?.textContent,
+					describedBy: document.getElementById(link.getAttribute("aria-describedby") ?? "")?.textContent,
+				})),
+				hoverFills: Array.from(container.querySelectorAll(".cds-card-fill"), (fill) =>
+					fill.classList.contains("group-hover/card:bg-fill-card-hover"),
+				),
+			},
+		).toStrictEqual(
+			{
+				links: [
+					{
+						role: "button",
+						tabIndex: 0,
+						name: "src/a.ts",
+						describedBy: "TS",
+					},
+					{
+						role: "button",
+						tabIndex: 0,
+						name: "/tmp/bob/b.ts",
+						describedBy: "TS",
+					},
+				],
+				hoverFills: [true, true, false],
+			},
+		);
+
+		const metaKey =
+		{
+			metaKey: true,
+		};
+		const press = (key: string) => () =>
+			fireEvent.keyDown(
+				inside,
+				{
+					key,
+				},
+			);
+		const outcomes: unknown[] = [];
+		for (const activate of [
+			() => fireEvent.click(inside),
+			() => fireEvent.click(inside, metaKey),
+			() => fireEvent.click(outside, metaKey),
+			press("Enter"),
+			press(" "),
+		])
+		{
+			open.mockClear();
+			requests.length = 0;
+			activate();
+			await waitFor(() =>
+			{
+				expect(open.mock.calls.length + requests.length).toBe(1);
+			});
+			outcomes.push(
+				{
+					opened: open.mock.calls.flat(),
+					requests: [...requests],
+				},
+			);
+		}
+		const inPane = (path: string) => (
+		{
+			opened: [
+				{
+					path,
+				},
+			],
+			requests: [],
+		});
+
+		expect(outcomes).toStrictEqual([
+			inPane("/tmp/alice/src/a.ts"),
+			{
+				opened: [],
+				requests: [
+					[
+						"/api/open-file",
+						{
+							path: "/tmp/alice/src/a.ts",
+						},
+					],
+				],
+			},
+			inPane("/tmp/bob/b.ts"),
+			inPane("/tmp/alice/src/a.ts"),
+			inPane("/tmp/alice/src/a.ts"),
 		]);
 	});
 

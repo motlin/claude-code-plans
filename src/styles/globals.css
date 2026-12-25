@@ -2083,6 +2083,13 @@ html[data-interface-font="dyslexic"]
 		overflow-x: clip;
 	}
 
+	/* The name stays above its CardLink's hit area, so its tooltip still opens. */
+	[data-cds="CardLink"] .cds-file-name-lifted
+	{
+		position: relative;
+		z-index: 1;
+	}
+
 	.cds-file-name-text
 	{
 		overflow-x: clip;

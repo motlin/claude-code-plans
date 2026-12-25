@@ -132,16 +132,46 @@ export function useOpenFileRef(): ((ref: FileRef) => void) | null
 	return useContext(FileRefsContext)?.open ?? null;
 }
 
-export interface FileRefButtonProps
+export interface FileRefActivationProps
 {
 	role: "button";
 	tabIndex: 0;
+	onClick: (event: MouseEvent<HTMLElement>) => void;
+	onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+}
+
+/** A file ref's button behavior: click and Enter/Space open it, ⌘/Ctrl-click tries its default app first. */
+export function fileRefActivationProps(
+	ref: FileRef,
+	open: (ref: FileRef, element: HTMLElement) => void,
+	openDefaultApp: (ref: FileRef) => boolean,
+): FileRefActivationProps
+{
+	return {
+		role: "button",
+		tabIndex: 0,
+		onClick: (event) =>
+		{
+			event.stopPropagation();
+			if ((event.metaKey || event.ctrlKey) && openDefaultApp(ref)) return;
+			open(ref, event.currentTarget);
+		},
+		onKeyDown: (event) =>
+		{
+			if (event.key !== "Enter" && event.key !== " ") return;
+			event.preventDefault();
+			event.stopPropagation();
+			open(ref, event.currentTarget);
+		},
+	};
+}
+
+export interface FileRefButtonProps extends FileRefActivationProps
+{
 	"data-file-ref": "";
 	"data-testid": "file-ref-link";
 	"data-file-path": string;
 	"data-file-line"?: number;
-	onClick: (event: MouseEvent) => void;
-	onKeyDown: (event: KeyboardEvent) => void;
 }
 
 export function fileRefButtonProps(
@@ -151,8 +181,14 @@ export function fileRefButtonProps(
 ): FileRefButtonProps
 {
 	return {
-		role: "button",
-		tabIndex: 0,
+		...fileRefActivationProps(
+			ref,
+			(target) =>
+			{
+				open(target);
+			},
+			openDefaultApp,
+		),
 		"data-file-ref": "",
 		"data-testid": "file-ref-link",
 		"data-file-path": ref.path,
@@ -162,19 +198,6 @@ export function fileRefButtonProps(
 				{
 					"data-file-line": ref.line,
 				}),
-		onClick: (event) =>
-		{
-			event.stopPropagation();
-			if ((event.metaKey || event.ctrlKey) && openDefaultApp(ref)) return;
-			open(ref);
-		},
-		onKeyDown: (event) =>
-		{
-			if (event.key !== "Enter" && event.key !== " ") return;
-			event.preventDefault();
-			event.stopPropagation();
-			open(ref);
-		},
 	};
 }
 

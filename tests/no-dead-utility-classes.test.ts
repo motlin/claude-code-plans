@@ -200,6 +200,7 @@ const ALLOWLIST: Record<string, string> =
 	"cds-card-fill": HOOK,
 	"cds-file-name": HOOK,
 	"cds-file-name-drawn": HOOK,
+	"cds-file-name-lifted": HOOK,
 	"cds-file-name-text": HOOK,
 	"cds-message-foldable":
 		"upstream's fold hook; its only rule targets [data-unmeasured], which local never sets (TruncatedContent measures in JS)",

@@ -1,12 +1,14 @@
-import {useMemo, useState} from "react";
+import {type ReactNode, useContext, useId, useMemo, useState} from "react";
 
 import {useIsOverflowing} from "../hooks/use-is-overflowing";
 import {shortenCwd} from "../lib/folder-row-names";
+import type {FileRef} from "../lib/file-refs";
 import type {SentFile} from "../lib/prompt-parts";
 import {SENT_CARD_BODY_CLASS} from "./attachment-tile-classes";
-import {useFileRefsCwd} from "./file-refs-context";
-import {mentionPath} from "./files/mention-path";
+import {FileRefsContext} from "./file-refs-context";
+import {absoluteMentionPath, mentionPath} from "./files/mention-path";
 import {Tooltip} from "./ui/tooltip";
+import {fileRefActivationProps, useCheckedOpen, useDefaultAppOpen} from "./use-file-ref-link";
 
 /** Upstream's compact MessageAttachments tile root: as wide as its content, 64px high at every density. */
 const TILE_CLASS =
@@ -17,6 +19,10 @@ const CARD_CLASS =
 	"group/card relative isolate flex size-full flex-col rounded-card after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] has-[[data-cds=CardLink]:focus-visible]:after:shadow-focus";
 
 const CARD_FILL_CLASS = "cds-card-fill pointer-events-none absolute inset-0 -z-[1] m-0 rounded-[inherit] bg-fill-card";
+
+/** Upstream's CardLink in a compact tile: it holds the name, and its after-layer takes clicks over the whole card. */
+const CARD_LINK_CLASS =
+	"flex min-w-0 max-w-full cursor-interactive outline-none after:absolute after:inset-0 after:rounded-card after:contain-paint after:content-['']";
 
 const CONTENT_CLASS =
 	"-m-pad-lg flex min-w-0 max-w-[calc(15rem*var(--cds-rem-scale,1))] flex-1 items-center gap-2.5 ps-2 pe-3";
@@ -117,7 +123,7 @@ function DrawnName({drawn, fileName}: {drawn: string; fileName: string})
 				data-cds="FileName"
 				aria-hidden="true"
 				translate="no"
-				className={`${FILE_NAME_CLASS} max-w-full text-body font-normal text-primary`}
+				className={`${FILE_NAME_CLASS} cds-file-name-lifted max-w-full text-body font-normal text-primary`}
 			>
 				<bdi
 					ref={setText}
@@ -156,13 +162,52 @@ function FolderCaption({folder, label}: {folder: string; label: string})
 	);
 }
 
+/** The tile's CardLink: click opens the file in the Files pane, ⌘/Ctrl-click with its default app inside the cwd. */
+function FileCardLink({
+	path,
+	sessionId,
+	open,
+	describedBy,
+	children,
+}: {
+	path: string;
+	sessionId: string;
+	open: (ref: FileRef) => void;
+	describedBy: string | undefined;
+	children: ReactNode;
+})
+{
+	const checkedOpen = useCheckedOpen(sessionId, open);
+	const openDefaultApp = useDefaultAppOpen();
+	return (
+		<span
+			{...fileRefActivationProps(
+				{
+					path,
+				},
+				(ref, element) => void checkedOpen(ref, element),
+				openDefaultApp,
+			)}
+			data-cds="CardLink"
+			aria-describedby={describedBy}
+			className={CARD_LINK_CLASS}
+		>
+			{children}
+		</span>
+	);
+}
+
 /**
  * Upstream's sent file (`pa` over the compact cds MessageAttachments.File): a 64px tile with a page or folder drawing,
  * the name and its folder. The hidden name is the path from the session root or home, since the drawn lines shorten it.
+ * Inside a {@link FileRefsContext} a file opens on click; a folder never does.
  */
 export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentFile})
 {
-	const cwd = useFileRefsCwd();
+	const context = useContext(FileRefsContext);
+	const cwd = context?.cwd;
+	const badgeId = useId();
+	const openPath = context === null || isDirectory ? null : absoluteMentionPath(path, cwd);
 	const label = shortenCwd(mentionPath(path, cwd));
 	const isUpload = UPLOADED_FILE.test(path);
 	const extension = isDirectory ? "" : extensionOf(fileName);
@@ -171,12 +216,21 @@ export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentF
 	const fallbackSketch = extension === "" || !onPage ? TEXT_SKETCH : undefined;
 	const sketch = SKETCHES.get(extension.toLowerCase()) ?? fallbackSketch;
 	const folder = isUpload ? undefined : shortFolder(label);
+	const spokenName = <span className="sr-only select-none">{isUpload ? fileName : label}</span>;
+	const drawnName = (
+		<DrawnName drawn={isDirectory ? fileName : drawnFileName(fileName, extension)} fileName={fileName} />
+	);
 	return (
 		<div tabIndex={-1} data-cds="MessageAttachmentsFile" data-variant="compact" className={TILE_CLASS}>
 			<div data-cds="Card" className={CARD_CLASS}>
-				<span aria-hidden="true" className={CARD_FILL_CLASS} />
+				<span
+					aria-hidden="true"
+					className={
+						openPath === null ? CARD_FILL_CLASS : `${CARD_FILL_CLASS} group-hover/card:bg-fill-card-hover`
+					}
+				/>
 				<div data-cds-card-body="" className={SENT_CARD_BODY_CLASS}>
-					<span className="sr-only select-none">{isUpload ? fileName : label}</span>
+					{openPath === null && spokenName}
 					<div data-cds-tile-content="" className={CONTENT_CLASS}>
 						<span className={GLYPH_CLASS}>
 							<Glyph
@@ -185,6 +239,7 @@ export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentF
 							/>
 							{badge !== "" && (
 								<span
+									id={badgeId}
 									data-cds="Badge"
 									data-size="xs"
 									className={onPage ? PAGE_BADGE_CLASS : HIDDEN_BADGE_CLASS}
@@ -196,10 +251,19 @@ export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentF
 							)}
 						</span>
 						<div className="flex min-w-0 flex-col items-start">
-							<DrawnName
-								drawn={isDirectory ? fileName : drawnFileName(fileName, extension)}
-								fileName={fileName}
-							/>
+							{context === null || openPath === null ? (
+								drawnName
+							) : (
+								<FileCardLink
+									path={openPath}
+									sessionId={context.sessionId}
+									open={context.open}
+									describedBy={badge === "" ? undefined : badgeId}
+								>
+									{drawnName}
+									{spokenName}
+								</FileCardLink>
+							)}
 							<span className="flex min-h-[1lh] max-w-full items-center gap-1 text-caption font-normal text-secondary">
 								{folder === undefined ? (
 									<span data-file-tile-caption="" dir="auto" className="min-w-0 truncate">
