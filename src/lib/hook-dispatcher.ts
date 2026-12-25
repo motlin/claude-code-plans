@@ -804,6 +804,8 @@ export async function dispatchHookEvent({
 	const sleepNoticeEnds =
 		event.hook_event_name === "UserPromptSubmit" && entryBeforeDispatch?.sleepInterruption !== undefined;
 	if (event.hook_event_name === "UserPromptSubmit") store.clearSleepInterruption(event.session_id);
+	// These send their one summary from their own case below, once the turn's end is fully recorded.
+	const summaryComesLater = event.hook_event_name === "Stop" || event.hook_event_name === "StopFailure";
 	// Subagent hooks carry the root session_id plus agent_id. They describe the
 	// subagent, so they must not flip an idle root back to working (or to
 	// waiting on a subagent AskUserQuestion), nor clear the root's pending
@@ -848,7 +850,7 @@ export async function dispatchHookEvent({
 		// awaiting" while the working hook's own summary is still in flight.
 		if (
 			clearedNotificationIds.length > 0 ||
-			questionCleared ||
+			(questionCleared && !summaryComesLater) ||
 			sleepNoticeEnds ||
 			unarchives ||
 			(stateChanged && nextState === "working")
@@ -859,7 +861,8 @@ export async function dispatchHookEvent({
 		broadcastNotificationsCleared(clearedNotificationIds);
 	}
 	// An ask opening or resolving reshapes the session's approval queue even when its state holds.
-	if (permissionAsksChanged) broadcastHookSessionSummary(event.session_id, db, store, broadcast);
+	if (permissionAsksChanged && !summaryComesLater)
+		broadcastHookSessionSummary(event.session_id, db, store, broadcast);
 
 	// A subagent's MCP server can ask the user too, so this runs for both scopes.
 	trackPendingElicitations(event, broadcast);
@@ -1403,6 +1406,8 @@ export async function dispatchHookEvent({
 					tokensRemoved: event.tokens_removed,
 				} satisfies SessionCompactedPayload,
 			);
+			// A manual /compact ends idle with no Stop to say so.
+			if (stateForEvent(event) === "idle") broadcastHookSessionSummary(event.session_id, db, store, broadcast);
 			break;
 		}
 
@@ -1539,6 +1544,7 @@ export async function dispatchHookEvent({
 			// so a rate limit or auth failure is visible after the fact.
 			expirePendingApprovalForSession(event.session_id);
 			store.touchSession(event.session_id);
+			broadcastHookSessionSummary(event.session_id, db, store, broadcast);
 			addNotification(
 				db,
 				{

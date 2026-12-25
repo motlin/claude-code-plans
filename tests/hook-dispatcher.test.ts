@@ -4936,6 +4936,144 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 			expect(updates(timeline).map(({state}) => state)).toStrictEqual(["working", "idle"]);
 		});
 
+		it("each hook that ends the turn sends one session:updated, with the final state", async () =>
+		{
+			const sentByEnding: Record<string, unknown[]> = {};
+			async function sentAfterPrompt(ending: string, eventsAfterPrompt: Array<Record<string, unknown>>)
+			{
+				clearAllNotifications();
+				const sessionId = `turn-end-${ending}`;
+				await indexSession(sessionId);
+				const base =
+				{
+					session_id: sessionId,
+					transcript_path: `/tmp/${sessionId}.jsonl`,
+					cwd: "/Users/craig/projects/app",
+				};
+				const events = [
+					{
+						hook_event_name: "SessionStart",
+						source: "startup",
+					},
+					{
+						hook_event_name: "UserPromptSubmit",
+						prompt: "Do the thing",
+					},
+					...eventsAfterPrompt,
+				].map((event) => (
+				{
+					...base,
+					...event,
+				})) as HookEvent[];
+				const timeline = await dispatchAll(events);
+				sentByEnding[ending] = timeline
+					.filter((b) => b.type === DOMAIN_EVENTS.SESSION_UPDATED)
+					.map((b) =>
+					{
+						const session = b.data["session"] as
+						{
+							state: string;
+							unseen: boolean;
+							pendingPermissionAsks?: unknown[];
+						};
+						return {
+							state: session.state,
+							unseen: session.unseen,
+							asks: session.pendingPermissionAsks?.length ?? 0,
+						};
+					});
+			}
+			const permissionRequest =
+			{
+				hook_event_name: "PermissionRequest",
+				tool_name: "Bash",
+				tool_input:
+				{
+					command: "ls",
+				},
+			};
+			await sentAfterPrompt("stop-with-ask", [
+				permissionRequest,
+				{
+					hook_event_name: "Stop",
+				},
+			]);
+			await sentAfterPrompt("stop-with-question", [
+				{
+					hook_event_name: "PreToolUse",
+					tool_name: "AskUserQuestion",
+					tool_input: questionInput,
+					tool_use_id: "toolu_610",
+				},
+				{
+					hook_event_name: "Stop",
+				},
+			]);
+			await sentAfterPrompt("stop-failure", [
+				{
+					hook_event_name: "StopFailure",
+					error: "rate_limit",
+				},
+			]);
+			await sentAfterPrompt("stop-failure-with-ask", [
+				permissionRequest,
+				{
+					hook_event_name: "StopFailure",
+					error: "rate_limit",
+				},
+			]);
+			await sentAfterPrompt("manual-compact", [
+				{
+					hook_event_name: "PostCompact",
+					reason: "manual",
+				},
+			]);
+			await sentAfterPrompt("auto-compact", [
+				{
+					hook_event_name: "PostCompact",
+					reason: "auto",
+				},
+			]);
+
+			const working =
+			{
+				state: "working",
+				unseen: false,
+				asks: 0,
+			};
+			const workingWithAsk =
+			{
+				...working,
+				asks: 1,
+			};
+			const waiting =
+			{
+				...working,
+				state: "waiting",
+			};
+			const idle =
+			{
+				...working,
+				state: "idle",
+			};
+			const idleUnseen =
+			{
+				...idle,
+				unseen: true,
+			};
+			expect(sentByEnding).toStrictEqual(
+				{
+					"stop-with-ask": [working, workingWithAsk, idleUnseen],
+					"stop-with-question": [working, waiting, idleUnseen],
+					"stop-failure": [working, idle],
+					"stop-failure-with-ask": [working, workingWithAsk, idle],
+					"manual-compact": [working, idle],
+					"auto-compact": [working],
+				},
+			);
+			clearAllNotifications();
+		});
+
 		it("PreToolUse(ExitPlanMode) sends waiting", async () =>
 		{
 			clearAllNotifications();
