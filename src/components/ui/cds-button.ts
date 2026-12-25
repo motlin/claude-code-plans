@@ -51,8 +51,8 @@ export const CDS_BUTTON_SM_SIZE = "h-5 px-1.5 text-[12px]/[17px] [--upstream-rad
  * 5): `size="xxs"` (`data-step="1"`, 5px at every density) or `size="sm"` as compact density draws it
  * (--cds-radius--sm 5px), or its `size="xs"` button, which spells the default classes and takes its height, radius,
  * body and pad from the `[data-size="xs"]` scale in globals.css (pair it with `data-size="xs"`). `size="lg"` is its 40px button
- * (padding 9px 16px, 15/22, radius 10, 20px icon) at every density; the pad is spelled out because the local
- * `[data-size="lg"]` pad-md follows the density.
+ * (padding 9px 16px, 15/22, radius 10, 20px icon); the pad is spelled out because
+ * `[data-size="lg"]` sets pad-md to 12px.
  */
 const CDS_BUTTON_SIZES =
 {

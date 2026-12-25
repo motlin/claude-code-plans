@@ -1,5 +1,7 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {FIZZY_LAKE_PANELS_FINE_POINTER_QUERY} from "../src/lib/fizzy-lake";
+import {blockEnd, ruleStart} from "./css-rule";
 import {compileAll} from "./helpers/tailwind-design-system";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
@@ -141,7 +143,7 @@ describe("cds spacing utilities", () =>
 			{
 				xs: ["0.25rem", "0.375rem", "0.5rem", "0.75rem", "1.25rem"],
 				sm: ["0.375rem", "0.5rem", "0.625rem", "0.875rem", "1.375rem"],
-				lg: ["0.5rem", "0.75rem", "1rem", "1.25rem", "1.75rem"],
+				lg: ["0.5rem", "0.75rem", "0.75rem", "1.25rem", "1.75rem"],
 			},
 		);
 		const xxsScale = ["0.125rem", "0.25rem", "0.375rem", "0.625rem", "0.875rem"];
@@ -176,6 +178,52 @@ describe("cds spacing utilities", () =>
 						),
 					]),
 				),
+			},
+		);
+	});
+
+	it("maps the control scale inside data-size sm/lg subtrees, with lg's height and pad cap on a fine pointer only", () =>
+	{
+		const controls = (start: number) =>
+			start === -1
+				? null
+				: Object.fromEntries(
+						[
+							...styles
+								.slice(start, blockEnd(styles, start))
+								.matchAll(/^\s*(--(?!cds-pad-)[\w-]+):\s*([^;]+);/gm),
+						].map(([, name, value]) => [name, value]),
+					);
+		const rem = (size: number) => `calc(${size}rem * var(--cds-rem-scale, 1))`;
+
+		expect(
+			{
+				sm: controls(ruleStart(styles, '[data-size="sm"]')),
+				lg: controls(ruleStart(styles, '[data-size="lg"]')),
+				fineLg: controls(
+					styles.indexOf(`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-size="lg"]\n`),
+				),
+			},
+		).toStrictEqual(
+			{
+				sm:
+				{
+					"--cds-h-control-nested": rem(1.25),
+					"--cds-icon": rem(1),
+					"--cds-switch-h": rem(1.125),
+				},
+				lg:
+				{
+					"--cds-h-control-nested": rem(1.75),
+					"--cds-icon": rem(1.5),
+					"--cds-switch-h": rem(1.5),
+					"--upstream-text-caption": rem(0.8125),
+				},
+				fineLg:
+				{
+					"--cds-h-control": rem(2),
+					"--cds-button-pad-max": rem(1),
+				},
 			},
 		);
 	});

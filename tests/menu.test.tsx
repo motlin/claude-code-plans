@@ -1013,7 +1013,8 @@ describe("Menu", () =>
 				})),
 			};
 		});
-		const slot = "-mr-1 flex size-icon shrink-0 items-center justify-center";
+		const slot =
+			"-mr-1 flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)/2))]";
 		const trailing = "ms-4 flex shrink-0 items-center gap-2";
 		expect(rows).toStrictEqual([
 			{
@@ -2331,7 +2332,9 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 				)
 				.className.split(" ")
 				.filter((name) => SHEET_ITEM_TOKENS.has(name)),
-			icon: glyphSlot?.classList.contains("[&_svg]:size-icon"),
+			icon: glyphSlot?.className
+				.split(" ")
+				.filter((name) => ["size-icon", "[&_svg]:size-icon", "[&_svg]:size-5"].includes(name)),
 			hintGroup: shortcut?.className.split(" ").filter((name) => ["ms-4", "gap-2"].includes(name)),
 			separator: document
 				.querySelector("[role=separator]")
@@ -2363,7 +2366,8 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 		density: null,
 		popupText: true,
 		item: ["min-h-10", "items-center", "rounded-r7", "px-2.5", "py-[9px]", "text-[15px]/[22px]"],
-		icon: true,
+		/* Upstream keeps a 20px glyph in the lg sheet's 24px size-icon box (measured on the Back row). */
+		icon: ["size-icon", "[&_svg]:size-5"],
 		hintGroup: ["ms-4", "gap-2"],
 		separator: ["mx-2.5"],
 	};

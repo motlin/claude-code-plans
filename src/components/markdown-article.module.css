@@ -271,11 +271,11 @@
 	cursor: pointer;
 }
 
-/* Upstream Button size base's `auto` icon: --cds-icon, 20px. */
+/* Upstream Button's `auto` icon: a 20px glyph, whatever --cds-icon a [data-size] prose sets. */
 .markdown :global(.markdown-code-copy) button svg
 {
-	width: var(--cds-icon);
-	height: var(--cds-icon);
+	width: 1.25rem;
+	height: 1.25rem;
 }
 
 .markdown :global(.markdown-code-copy) button:hover

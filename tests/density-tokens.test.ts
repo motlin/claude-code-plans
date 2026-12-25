@@ -92,7 +92,7 @@ describe("base scale", () =>
 			"--cds-pad-sm--lg": "0.75rem",
 			"--cds-pad-md--xs": "0.5rem",
 			"--cds-pad-md--sm": "0.625rem",
-			"--cds-pad-md--lg": "1rem",
+			"--cds-pad-md--lg": "0.75rem",
 			"--cds-pad-lg--xs": "0.75rem",
 			"--cds-pad-lg--sm": "0.875rem",
 			"--cds-pad-lg--lg": "1.25rem",

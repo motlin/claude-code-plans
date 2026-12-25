@@ -508,8 +508,13 @@ describe("upstream cds TextInput tokens", () =>
 			},
 		).toStrictEqual(
 			{
-				// :root, then every [data-size=xs] subtree's xs nested height (18px).
-				nested: ["calc(1.375rem * var(--cds-rem-scale, 1))", "var(--cds-h-control-nested--xs)"],
+				// :root, then every [data-size] xs (18px), sm (20px) and lg (28px) subtree's nested height.
+				nested: [
+					"calc(1.375rem * var(--cds-rem-scale, 1))",
+					"var(--cds-h-control-nested--xs)",
+					"calc(1.25rem * var(--cds-rem-scale, 1))",
+					"calc(1.75rem * var(--cds-rem-scale, 1))",
+				],
 				invalid: ["inset 0 0 0 1px #dc3c3d", "inset 0 0 0 1px #dc3c3d"],
 				invalidUtility: ["var(--field-invalid-shadow)"],
 				durationFast: true,

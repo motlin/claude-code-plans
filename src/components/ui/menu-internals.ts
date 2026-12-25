@@ -8,7 +8,7 @@ export type MenuKind = "Menu" | "ContextMenu";
 
 export const MenuKindContext = createContext<MenuKind>("Menu");
 
-/* Upstream's size:"auto" icons follow --cds-icon (20px). */
+/* An anchored row's glyph fills its size-icon box (20px). */
 const ICON_GLYPH_CLASS = "[&_svg]:size-icon";
 /* Literals, so Tailwind's scanner emits both. */
 const TWO_LINE_PB_CLASS =
@@ -51,6 +51,8 @@ export const SHEET_SIZING =
 	item: "rounded-r7 px-2.5 py-[9px]",
 	singleLine: "min-h-10 items-center",
 	separator: "mx-2.5",
+	/* The lg scale's size-icon box is 24px, but upstream keeps the 20px glyph in it. */
+	icon: "[&_svg]:size-5",
 };
 
 /**

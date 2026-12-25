@@ -1001,7 +1001,7 @@ html[data-interface-font="dyslexic"]
 	--cds-pad-sm--lg: 0.75rem;
 	--cds-pad-md--xs: 0.5rem;
 	--cds-pad-md--sm: 0.625rem;
-	--cds-pad-md--lg: 1rem;
+	--cds-pad-md--lg: 0.75rem;
 	--cds-pad-lg--xs: 0.75rem;
 	--cds-pad-lg--sm: 0.875rem;
 	--cds-pad-lg--lg: 1.25rem;
@@ -5339,7 +5339,7 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--code-font-skip-dark: ;
 	--code-font-skip-light: initial;
 }
-/* Upstream .cds-root [data-size=xs|sm|lg]: a sized control's subtree pads on that size's scale. xs maps the whole
+/* Upstream .cds-root [data-size=xs|sm|lg]: a sized control's subtree draws on that size's scale. xs maps the whole
    control scale (height, corner, nested height, icon, Checkbox, Switch, caption/body/prose type) onto its --xs
    tokens. Unlayered like upstream's, so it beats any token utility on the [data-size] element itself; set those
    on a child instead (the composer chin's trailing wrapper). The checkbox corner stays 4px. */
@@ -5378,8 +5378,12 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	}
 }
 
+/* The heights sm shares with the base stay inherited: 1.75rem on a fine pointer. */
 [data-size="sm"]
 {
+	--cds-h-control-nested: calc(1.25rem * var(--cds-rem-scale, 1));
+	--cds-icon: calc(1rem * var(--cds-rem-scale, 1));
+	--cds-switch-h: calc(1.125rem * var(--cds-rem-scale, 1));
 	--cds-pad-xs: var(--cds-pad-xs--sm);
 	--cds-pad-sm: var(--cds-pad-sm--sm);
 	--cds-pad-md: var(--cds-pad-md--sm);
@@ -5389,11 +5393,25 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 
 [data-size="lg"]
 {
+	--cds-h-control-nested: calc(1.75rem * var(--cds-rem-scale, 1));
+	--cds-icon: calc(1.5rem * var(--cds-rem-scale, 1));
+	--cds-switch-h: calc(1.5rem * var(--cds-rem-scale, 1));
+	--upstream-text-caption: calc(0.8125rem * var(--cds-rem-scale, 1));
 	--cds-pad-xs: var(--cds-pad-xs--lg);
 	--cds-pad-sm: var(--cds-pad-sm--lg);
 	--cds-pad-md: var(--cds-pad-md--lg);
 	--cds-pad-lg: var(--cds-pad-lg--lg);
 	--cds-pad-xl: var(--cds-pad-xl--lg);
+}
+
+/* Only the fine-pointer values were measured upstream; on touch an lg control keeps the base 2rem and no pad cap. */
+@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
+{
+	[data-size="lg"]
+	{
+		--cds-h-control: calc(2rem * var(--cds-rem-scale, 1));
+		--cds-button-pad-max: calc(1rem * var(--cds-rem-scale, 1));
+	}
 }
 
 /* Upstream .cds-root [data-size=xxs]: the xxs Switch (the environment bar's Worktree chip) is a flat 14px track;

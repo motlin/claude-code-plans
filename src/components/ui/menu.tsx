@@ -136,8 +136,8 @@ const TRAILING_CLASS = "ml-auto flex shrink-0 items-center gap-1";
 /** Pins a two-line row's keycap and check to its first line. */
 const FIRST_LINE_TRAILING_CLASS = `${TRAILING_CLASS} h-[1lh] self-start`;
 /* Upstream's size-icon check slot, pulled out of a line shorter than the icon so the row height holds. */
-const DIGIT_CHECK_SLOT_MY_CLASS = "-my-[max(0px,calc((var(--cds-icon)_-_1lh)/2))]";
-const CHECK_SLOT_CLASS = "-mr-1 flex size-icon shrink-0 items-center justify-center";
+const CHECK_SLOT_MY_CLASS = "-my-[max(0px,calc((var(--cds-icon)_-_1lh)/2))]";
+const CHECK_SLOT_CLASS = `-mr-1 flex size-icon shrink-0 items-center justify-center ${CHECK_SLOT_MY_CLASS}`;
 /** Upstream's checked tick: a regular-weight `size-icon` Check Icon (16px compact, 20px comfortable) in fill-accent ink. */
 const CHECK_ICON = <Icon name="Check" size="auto" className="text-fill-accent" />;
 /** Hover dwell before a submenu opens. */
@@ -525,7 +525,7 @@ function BesideLabelCheckHint({hint}: {hint: ReactNode})
 		<span className="contents before:ms-[calc(var(--cds-gap-md)-var(--cds-gap-xs))] before:content-['']">
 			<BaseMenu.CheckboxItemIndicator
 				data-check-slot=""
-				className={`flex size-icon shrink-0 items-center justify-center ${BESIDE_LABEL_ALIGN}`}
+				className={`flex size-icon shrink-0 items-center justify-center ${CHECK_SLOT_MY_CLASS} ${BESIDE_LABEL_ALIGN}`}
 			>
 				{CHECK_ICON}
 			</BaseMenu.CheckboxItemIndicator>
@@ -1079,7 +1079,7 @@ function DigitTrailing({accelerator}: {accelerator: string})
 		<span data-menu-item-trailing="" className={sizing.digitTrailing}>
 			<BaseMenu.RadioItemIndicator
 				keepMounted
-				className={`flex ${sizing.iconBox} shrink-0 items-center justify-center ${DIGIT_CHECK_SLOT_MY_CLASS} pointer-coarse:-me-1`}
+				className={`flex ${sizing.iconBox} shrink-0 items-center justify-center ${CHECK_SLOT_MY_CLASS} pointer-coarse:-me-1`}
 				render={(slotProps, {checked}) => <span {...slotProps}>{checked && CHECK_ICON}</span>}
 			/>
 			<Shortcut keys={accelerator} variant="text" className={menuHintClass(accelerator)} />
