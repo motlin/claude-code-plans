@@ -1,4 +1,4 @@
-import {mkdirSync, rmSync, writeFileSync} from "node:fs";
+import {mkdirSync, rmSync, utimesSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
@@ -256,9 +256,10 @@ describe("sessionSubagentsWithStops workflow attempts", () =>
 		);
 	});
 
-	function writeAgent(agentId: string, timestamp = "2026-10-20T10:00:00.000Z"): string
+	/** An agent's transcript, whose background command never reports its end. */
+	function writeAgent(agentId: string, timestamp = "2026-10-20T10:00:00.000Z", directory = runDir): string
 	{
-		const path = join(runDir, `agent-${agentId}.jsonl`);
+		const path = join(directory, `agent-${agentId}.jsonl`);
 		writeFileSync(
 			path,
 			jsonl([
@@ -273,6 +274,30 @@ describe("sessionSubagentsWithStops workflow attempts", () =>
 					{
 						role: "user",
 						content: "Write a poem",
+					},
+				},
+				{
+					type: "assistant",
+					uuid: `${agentId}-a2`,
+					isSidechain: true,
+					agentId,
+					sessionId,
+					timestamp,
+					message:
+					{
+						role: "assistant",
+						content: [
+							{
+								type: "tool_use",
+								id: `toolu_${agentId}`,
+								name: "Bash",
+								input:
+								{
+									command: "./recite.sh",
+									run_in_background: true,
+								},
+							},
+						],
 					},
 				},
 			]),
@@ -328,40 +353,40 @@ describe("sessionSubagentsWithStops workflow attempts", () =>
 		);
 	}
 
-	it("adds each workflow agent's journal state and attempt, leaving other subagents untouched", async () =>
+	it("adds each workflow agent's journal state and attempt, and when an agent with an unsettled background task ended", async () =>
 	{
 		writeFileSync(join(runDir, "journal.jsonl"), JOURNAL);
 		writeRunFile();
 		for (const agentId of ["a1", "a2", "a3"])
 			await indexSubagentFile(db.index, writeAgent(agentId), sessionId, projectId);
-		const plainPath = join(sessionDir, "subagents", "agent-plain.jsonl");
-		writeFileSync(
-			plainPath,
-			jsonl([
+		// The CLI marks a plain agent's meta.json finished when it ends; `plain` is still running.
+		const subagentsDir = join(sessionDir, "subagents");
+		for (const [agentId, meta] of [
+			["plain", {}],
+			[
+				"plain-ended",
 				{
-					type: "user",
-					uuid: "plain-u1",
-					isSidechain: true,
-					agentId: "plain",
-					sessionId,
-					timestamp: "2026-10-20T09:00:00.000Z",
-					message:
-					{
-						role: "user",
-						content: "Explore",
-					},
+					finished: true,
 				},
-			]),
-		);
-		await indexSubagentFile(db.index, plainPath, sessionId, projectId);
+			],
+		] as const)
+		{
+			const path = writeAgent(agentId, "2026-10-20T09:00:00.000Z", subagentsDir);
+			const metaPath = join(subagentsDir, `agent-${agentId}.meta.json`);
+			writeFileSync(metaPath, JSON.stringify(meta));
+			const writtenAt = new Date("2026-10-20T09:30:00.000Z");
+			utimesSync(metaPath, writtenAt, writtenAt);
+			await indexSubagentFile(db.index, path, sessionId, projectId);
+		}
 
 		expect(
 			sessionSubagentsWithStops(db.index, sessionId)
-				.map(({id, workflowState, workflowAttempt}) => (
+				.map(({id, workflowState, workflowAttempt, endedAt}) => (
 				{
 					id,
 					workflowState,
 					workflowAttempt,
+					endedAt,
 				}))
 				.toSorted((a, b) => a.id.localeCompare(b.id)),
 		).toStrictEqual([
@@ -369,21 +394,31 @@ describe("sessionSubagentsWithStops workflow attempts", () =>
 				id: "agent-a1",
 				workflowState: "done",
 				workflowAttempt: "final",
+				endedAt: "2026-10-20T10:00:00.000Z",
 			},
 			{
 				id: "agent-a2",
 				workflowState: "failed",
 				workflowAttempt: "final",
+				endedAt: "2026-10-20T10:00:00.000Z",
 			},
 			{
 				id: "agent-a3",
 				workflowState: "ended",
 				workflowAttempt: "superseded",
+				endedAt: "2026-10-20T10:00:00.000Z",
 			},
 			{
 				id: "agent-plain",
 				workflowState: undefined,
 				workflowAttempt: undefined,
+				endedAt: undefined,
+			},
+			{
+				id: "agent-plain-ended",
+				workflowState: undefined,
+				workflowAttempt: undefined,
+				endedAt: "2026-10-20T09:30:00.000Z",
 			},
 		]);
 	});
@@ -410,11 +445,12 @@ describe("sessionSubagentsWithStops workflow attempts", () =>
 
 		expect(
 			sessionSubagentsWithStops(db.index, sessionId)
-				.map(({id, workflowState, workflowAttempt}) => (
+				.map(({id, workflowState, workflowAttempt, endedAt}) => (
 				{
 					id,
 					workflowState,
 					workflowAttempt,
+					endedAt,
 				}))
 				.toSorted((a, b) => a.id.localeCompare(b.id)),
 		).toStrictEqual([
@@ -422,21 +458,25 @@ describe("sessionSubagentsWithStops workflow attempts", () =>
 				id: "agent-a1",
 				workflowState: "done",
 				workflowAttempt: "final",
+				endedAt: "2026-10-20T10:00:00.000Z",
 			},
 			{
 				id: "agent-a2",
 				workflowState: "failed",
 				workflowAttempt: "final",
+				endedAt: "2026-10-20T10:00:00.000Z",
 			},
 			{
 				id: "agent-a3",
 				workflowState: "ended",
 				workflowAttempt: "superseded",
+				endedAt: "2026-10-20T10:00:00.000Z",
 			},
 			{
 				id: "agent-a4",
 				workflowState: "running",
 				workflowAttempt: "final",
+				endedAt: undefined,
 			},
 		]);
 	});

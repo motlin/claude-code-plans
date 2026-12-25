@@ -44,6 +44,8 @@ export interface Subagent
 	name?: string | null | undefined;
 	/** A successful TaskStop in the main transcript stopped this teammate. */
 	stopped?: true | undefined;
+	/** When the agent ended; set only when it did and one of its background tasks never reported its own end. */
+	endedAt?: string | undefined;
 	/** The description of the agent's foreground Bash call still waiting on its result. */
 	pendingCommand?: string | null | undefined;
 	/** The agent's last turn ended and nothing has woken it since; an idle teammate is not a running task upstream. */

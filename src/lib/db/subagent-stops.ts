@@ -1,3 +1,4 @@
+import {readFileSync, statSync} from "node:fs";
 import {dirname} from "node:path";
 import {eq} from "drizzle-orm";
 import {z} from "zod";
@@ -5,6 +6,7 @@ import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
 import {getSubagentsForSession} from "./queries";
 import type {DbSubagent} from "./queries";
+import {asRecord} from "../narrow";
 import {toClientSubagent, type Subagent} from "../subagents";
 import {readWorkflowAgentStatuses, type WorkflowAgentStatus} from "../workflow-journal";
 
@@ -16,12 +18,57 @@ const IN_PROCESS_TEAMMATE = "in_process_teammate";
 
 /**
  * The session's subagents as the client sees them, each teammate a successful
- * TaskStop in the main transcript named (by name or agent id) marked stopped.
+ * TaskStop in the main transcript named (by name or agent id) marked stopped,
+ * and each ended agent that left a background task unsettled given its end.
  */
 export function sessionSubagentsWithStops(db: IndexDb, sessionId: string): Subagent[]
 {
 	const agents = getSubagentsForSession(db, sessionId);
-	return withWorkflowStatuses(agents, withStops(db, sessionId, agents));
+	return withEnds(agents, withWorkflowStatuses(agents, withStops(db, sessionId, agents)));
+}
+
+function withEnds(rows: DbSubagent[], agents: Subagent[]): Subagent[]
+{
+	return agents.map((agent, index) =>
+	{
+		const row = rows[index];
+		if (row === undefined || agent.backgroundTasks?.some((task) => task.status === "running") !== true)
+			return agent;
+		const endedAt = agentEnd(agent, row.filePath);
+		return endedAt === null
+			? agent
+			:
+				{
+					...agent,
+					endedAt,
+				};
+	});
+}
+
+/** When an agent ended: by its run's journal, by the TaskStop that named it, or by its meta.json; null while it runs. */
+function agentEnd(agent: Subagent, filePath: string): string | null
+{
+	if (agent.workflowState !== undefined) return agent.workflowState === "running" ? null : agent.finishedAt;
+	if (agent.stopped === true) return agent.finishedAt;
+	return metaFinishedAt(filePath.replace(/\.jsonl$/, ".meta.json"));
+}
+
+/**
+ * When the CLI marked an agent's meta.json `finished`, which it writes as the agent ends. Read at request time: it
+ * lands after the transcript's last line, so the index can miss it.
+ */
+function metaFinishedAt(path: string): string | null
+{
+	try
+	{
+		const meta: unknown = JSON.parse(readFileSync(path, "utf8"));
+		return asRecord(meta)?.["finished"] === true ? statSync(path).mtime.toISOString() : null;
+	}
+	catch
+	{
+		// No meta file, or one caught mid-write, whose next change refetches.
+		return null;
+	}
 }
 
 function withStops(db: IndexDb, sessionId: string, agents: DbSubagent[]): Subagent[]

@@ -9,6 +9,7 @@ import
 	runningDismissedIds,
 	withoutDismissed,
 	type BackgroundTask,
+	type TeammateCandidate,
 } from "../src/lib/background-tasks";
 import type {JsonValue} from "../src/lib/hook-events";
 import {mergeSidechainTasks} from "../src/lib/sidechain-tasks";
@@ -293,7 +294,7 @@ describe("extractBackgroundTasks", () =>
 		);
 	});
 
-	it("lists the tasks a background agent launched under that agent, settled by either transcript or by the agent's end", () =>
+	it("lists the tasks a background agent launched under that agent, settled by either transcript or by the agent's end, listed or not", () =>
 	{
 		const launch = (id: string, taskId: string, at: string): TranscriptRecord[] => [
 			toolUse(
@@ -371,11 +372,53 @@ describe("extractBackgroundTasks", () =>
 			"<task-id>afab1review</task-id>\n<status>completed</status>",
 			"2026-09-28T10:05:00.000Z",
 		);
+		// An agent launched before the loaded transcript, or by a workflow, is only in the session's subagents.
+		const unlisted = (agent: Partial<TeammateCandidate>, processStartedAt: number | null = null) =>
+			extractBackgroundTasks(
+				[],
+				{
+					...live,
+					processStartedAt,
+					teammates: [
+						{
+							id: "agent-afab1review",
+							description: null,
+							startedAt: "2026-09-28T10:02:00.000Z",
+							...agent,
+						},
+					],
+				},
+			);
+		const b2Unsettled = child("b2", "toolu_b2", "2026-09-28T10:03:01.000Z");
+		const stoppedAt = (childTask: BackgroundTask, completedAt: string): BackgroundTask => (
+		{
+			...childTask,
+			status: "stopped",
+			completedAt,
+		});
 
 		expect(
 			{
 				agentRunning: extractBackgroundTasks(records, live),
 				agentEnded: extractBackgroundTasks([...records, agentEnd], live),
+				unlistedRunning: unlisted({}),
+				unlistedEnded: unlisted(
+					{
+						endedAt: "2026-09-28T10:05:00.000Z",
+					},
+				),
+				// It launched b3 after a message woke it again.
+				unlistedResumed: unlisted(
+					{
+						endedAt: "2026-09-28T10:03:01.500Z",
+					},
+				),
+				teammateOfEarlierProcess: unlisted(
+					{
+						taskKind: "in_process_teammate",
+					},
+					Date.parse("2026-09-28T11:00:00.000Z"),
+				),
 			},
 		).toStrictEqual(
 			{
@@ -399,6 +442,34 @@ describe("extractBackgroundTasks", () =>
 							completedAt: "2026-09-28T10:05:00.000Z",
 						},
 						b2,
+						b1,
+					],
+				},
+				unlistedRunning:
+				{
+					running: [b2Unsettled, b3],
+					finished: [b1],
+				},
+				unlistedEnded:
+				{
+					running: [],
+					finished: [
+						stoppedAt(b3, "2026-09-28T10:05:00.000Z"),
+						stoppedAt(b2Unsettled, "2026-09-28T10:05:00.000Z"),
+						b1,
+					],
+				},
+				unlistedResumed:
+				{
+					running: [b3],
+					finished: [b1, stoppedAt(b2Unsettled, "2026-09-28T10:03:01.500Z")],
+				},
+				teammateOfEarlierProcess:
+				{
+					running: [],
+					finished: [
+						stoppedAt(b3, "2026-09-28T11:00:00.000Z"),
+						stoppedAt(b2Unsettled, "2026-09-28T11:00:00.000Z"),
 						b1,
 					],
 				},

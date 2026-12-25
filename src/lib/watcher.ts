@@ -2,7 +2,7 @@ import {type Stats} from "node:fs";
 import {artifactsMaybePublished} from "./artifact-thumbnail-warm";
 import {canonicalPath} from "./canonical-path";
 import {stat} from "node:fs/promises";
-import {basename, dirname, join, resolve} from "node:path";
+import {basename, dirname, join, relative, resolve} from "node:path";
 import {isDeepStrictEqual} from "node:util";
 import {autoArchiveHoldLookup} from "./auto-archive-keep";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
@@ -199,6 +199,24 @@ function handleWorkflowFileEvent(path: string, projectsRoot: string, broadcast: 
 	const elapsed = Date.now() - state.lastFired;
 	if (elapsed >= WORKFLOW_THROTTLE_MS) fire();
 	else state.timer = setTimeout(fire, WORKFLOW_THROTTLE_MS - elapsed);
+	return true;
+}
+
+/** `<project>/<session>/subagents/agent-<id>.meta.json`: a workflow agent's sits deeper, and its run's events cover it. */
+const SUBAGENT_META_PATH = /^[^/]+\/([^/]+)\/subagents\/agent-[^/]+\.meta\.json$/;
+
+/** The CLI marks an agent's meta.json finished when it ends, which settles the background tasks it left. */
+function handleSubagentMetaEvent(path: string, projectsRoot: string, broadcast: BroadcastFn): boolean
+{
+	if (!projectsRoot) return false;
+	const sessionId = SUBAGENT_META_PATH.exec(relative(projectsRoot, path))?.[1];
+	if (sessionId === undefined) return false;
+	broadcast(
+		DOMAIN_EVENTS.SUBAGENTS_CHANGED,
+		{
+			sessionId,
+		},
+	);
 	return true;
 }
 
@@ -1093,6 +1111,7 @@ async function handleFileChange(path: string): Promise<void>
 	await awaitInitialIndexScan();
 	if (stopped()) return;
 	handleWorkflowFileEvent(path, projectsDir, broadcastTyped);
+	handleSubagentMetaEvent(path, projectsDir, broadcastTyped);
 	const normalizedPath = resolve(path);
 	const gitIndexRoot = fileContentRootByGitIndexPath.get(normalizedPath);
 	if (gitIndexRoot)
@@ -1419,6 +1438,7 @@ export const __testing =
 	settleDetachedWork,
 	handleJobFileEvent,
 	handleWorkflowFileEvent,
+	handleSubagentMetaEvent,
 	resetWorkflowThrottle,
 	readIgnoredDirsFromConfig,
 	DEFAULT_IGNORED_DIR_NAMES,

@@ -57,7 +57,10 @@ export interface BackgroundTaskLiveState
 	processStartedAt?: number | null;
 	/** The tasks the session's subagents launched, which their own transcripts record. */
 	sidechainTasks?: readonly BackgroundTask[];
-	/** The session's indexed subagents, whose in-process teammates may have been spawned outside the loaded transcript. */
+	/**
+	 * The session's indexed subagents, whose in-process teammates may have been spawned outside the loaded transcript,
+	 * and whose ends settle the tasks an agent the pane doesn't list left behind.
+	 */
 	teammates?: readonly TeammateCandidate[];
 }
 
@@ -70,6 +73,8 @@ export interface TeammateCandidate
 	startedAt: string | null;
 	taskKind?: string | null | undefined;
 	stopped?: true | undefined;
+	/** When the agent ended, if it left a background task that never reported its own end. */
+	endedAt?: string | undefined;
 	/** The description of the teammate's foreground Bash call still waiting on its result. */
 	pendingCommand?: string | null | undefined;
 	/** The teammate's last turn ended and nothing has woken it since, so it is not a running task. */
@@ -82,6 +87,14 @@ function spawnedSince(startedAt: string | null, processStartedAt: number | null 
 {
 	if (processStartedAt == null || startedAt === null) return false;
 	return Date.parse(startedAt) >= processStartedAt;
+}
+
+/** When an indexed subagent ended, or null while it may still run; a teammate ends with the process that spawned it. */
+function subagentEnd(agent: TeammateCandidate, processStartedAt: number | null | undefined): string | null
+{
+	if (agent.endedAt !== undefined) return agent.endedAt;
+	if (agent.taskKind !== IN_PROCESS_TEAMMATE || processStartedAt == null || agent.startedAt === null) return null;
+	return spawnedSince(agent.startedAt, processStartedAt) ? null : new Date(processStartedAt).toISOString();
 }
 
 /** A row's trailing status column: upstream's `text-danger` "Failed", "Stopped", or a duration hidden when narrow. */
@@ -731,22 +744,25 @@ export function extractBackgroundTasks(
 		}
 	}
 
-	/** The nearest agent above a task that has ended. */
-	const endedAncestor = (task: BackgroundTask): BackgroundTask | null =>
+	const subagentEnds = new Map(
+		(live.teammates ?? []).map((agent) => [unprefixedAgentId(agent.id), subagentEnd(agent, live.processStartedAt)]),
+	);
+	/** When the nearest agent above a task that has ended did so, by its listed task or else by its subagent record. */
+	const ancestorEnd = (task: BackgroundTask): string | null =>
 	{
-		const parent = task.parentTaskId === null ? undefined : byTaskId.get(task.parentTaskId)?.task;
-		if (parent === undefined) return null;
-		return parent.status === "running" ? endedAncestor(parent) : parent;
+		if (task.parentTaskId === null) return null;
+		const parent = byTaskId.get(task.parentTaskId)?.task;
+		if (parent !== undefined && parent.status !== "running") return parent.completedAt;
+		return subagentEnds.get(task.parentTaskId) ?? (parent === undefined ? null : ancestorEnd(parent));
 	};
 	// An agent only notifies once none of its background children are live, so one it launched before then is over.
 	for (const tracked of tasks)
 	{
 		if (tracked.task.status !== "running") continue;
-		const ancestor = endedAncestor(tracked.task);
+		const completedAt = ancestorEnd(tracked.task);
 		const started = epoch(tracked.task.startedAt);
-		const ended = epoch(ancestor?.completedAt ?? null);
-		if (ancestor !== null && started !== null && ended !== null && started <= ended)
-			settle(tracked, "stopped", ancestor.completedAt);
+		const ended = epoch(completedAt);
+		if (started !== null && ended !== null && started <= ended) settle(tracked, "stopped", completedAt);
 	}
 
 	if (!live.sessionActive)

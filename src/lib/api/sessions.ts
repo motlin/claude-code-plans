@@ -1199,6 +1199,7 @@ const SessionSubagentSchema = z.object(
 		taskKind: z.string().nullish(),
 		name: z.string().nullish(),
 		stopped: z.literal(true).optional(),
+		endedAt: z.string().optional(),
 		pendingCommand: z.string().nullish(),
 		idle: z.boolean().optional(),
 		toolCallCount: z.number().optional(),

@@ -3441,4 +3441,45 @@ describe("handleWorkflowFileEvent", () =>
 			},
 		);
 	});
+
+	it("broadcasts subagents:changed for a plain agent's meta.json, where the CLI records its end", () =>
+	{
+		const events: CapturedBroadcast[] = [];
+		const handled = [
+			join(session, "subagents", "agent-a1.meta.json"),
+			join(session, "subagents", "agent-a1.jsonl"),
+			join(session, "subagents", "workflows", "wf_1", "agent-a1.meta.json"),
+			"/home/alice/elsewhere/project/session/subagents/agent-a1.meta.json",
+		].map((path) =>
+			__testing.handleSubagentMetaEvent(path, projectsDir, (type, data) =>
+			{
+				events.push(
+					{
+						type,
+						data,
+					},
+				);
+			}),
+		);
+
+		expect(
+			{
+				handled,
+				events,
+			},
+		).toStrictEqual(
+			{
+				handled: [true, false, false, false],
+				events: [
+					{
+						type: DOMAIN_EVENTS.SUBAGENTS_CHANGED,
+						data:
+						{
+							sessionId: "1ff9ad30-4e13-4af4-8d20-31a37088f09f",
+						},
+					},
+				],
+			},
+		);
+	});
 });

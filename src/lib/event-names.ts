@@ -72,7 +72,7 @@ export const DOMAIN_EVENTS =
 	SUBAGENT_STARTED: "subagent:started",
 	SUBAGENT_STOPPED: "subagent:stopped",
 	SUBAGENTS_SNAPSHOT: "subagents:snapshot",
-	/** A session's indexed subagents changed in a way the running-tasks count reads (a teammate's command started or ended). */
+	/** A session's indexed subagents changed in a way the running-tasks count reads (a teammate's command started or ended, an agent ended). */
 	SUBAGENTS_CHANGED: "subagents:changed",
 	/** A session's workflow run files changed: a run file, journal, agent meta or agent transcript. */
 	WORKFLOWS_CHANGED: "workflows:changed",
