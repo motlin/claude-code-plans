@@ -201,9 +201,25 @@ function lifecycleItems(menu: HTMLElement): string[]
 		.map((node) => node.textContent);
 }
 
+/** Each toast's message, then its action's label, without the action's shortcut keycaps. */
 function toastTexts(): string[]
 {
-	return [...document.querySelectorAll("[data-toast]")].map((toast) => toast.textContent);
+	return [...document.querySelectorAll("[data-toast]")].map((toast) =>
+		Array.from(
+			toast.querySelectorAll("[data-toast-message], [data-toast-action-label]"),
+			(part) => part.textContent,
+		).join(""),
+	);
+}
+
+function undoButton(): HTMLElement
+{
+	return screen.getByRole(
+		"button",
+		{
+			name: "Undo",
+		},
+	);
 }
 
 beforeEach(() =>
@@ -255,7 +271,23 @@ describe("archive in the session row menu", () =>
 		expect(lifecycleItems(menu)).toEqual(["UnarchiveA"]);
 	});
 
-	it("archives on a, toasts with Undo, and Undo unarchives", async () =>
+	it.each([
+		{
+			way: "Undo",
+			undo: () => fireEvent.click(undoButton()),
+		},
+		{
+			way: "⌘Z",
+			undo: () =>
+				fireEvent.keyDown(
+					document.body,
+					{
+						key: "z",
+						metaKey: true,
+					},
+				),
+		},
+	])("archives on a, toasts with Undo, and $way unarchives", async ({undo}) =>
 	{
 		const menu = await openRowMenu(listItem());
 
@@ -277,14 +309,8 @@ describe("archive in the session row menu", () =>
 			},
 		]);
 
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Undo",
-				},
-			),
-		);
+		expect(undoButton().getAttribute("aria-keyshortcuts")).toBe("Meta+z");
+		undo();
 		await waitFor(() =>
 		{
 			expect(archiveCalls()).toEqual([

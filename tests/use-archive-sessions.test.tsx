@@ -7,6 +7,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {useArchiveSessions} from "../src/hooks/use-session-archive";
+import {sessionUndoNotice, undoSessions} from "../src/lib/session-undo";
 
 afterEach(() =>
 {
@@ -14,8 +15,8 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
-/** Stubs the archive endpoint, recording the most requests ever in flight at once. */
-function stubArchive()
+/** Stubs the archive endpoint, recording the most requests ever in flight at once and failing unarchives of `failing`. */
+function stubArchive(failing: readonly string[] = [])
 {
 	const seen =
 	{
@@ -23,7 +24,7 @@ function stubArchive()
 		peak: 0,
 		urls: [] as string[],
 	};
-	vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
 	{
 		seen.urls.push(String(input));
 		seen.inFlight++;
@@ -33,6 +34,13 @@ function stubArchive()
 			setTimeout(resolve, 1);
 		});
 		seen.inFlight--;
+		if (init?.method === "DELETE" && failing.some((id) => String(input) === `/api/sessions/${id}/archived`))
+			return new Response(
+				null,
+				{
+					status: 500,
+				},
+			);
 		return new Response(
 			JSON.stringify(
 				{
@@ -81,7 +89,7 @@ function renderArchive()
 
 describe("useArchiveSessions", () =>
 {
-	it("caps requests in flight at the given concurrency and toasts the caller's copy and duration", async () =>
+	it("caps requests in flight at the given concurrency and labels the undo entry with the caller's copy", async () =>
 	{
 		const seen = stubArchive();
 		const {archive, toasts} = renderArchive();
@@ -96,9 +104,7 @@ describe("useArchiveSessions", () =>
 			ids,
 			{
 				concurrency: 8,
-				message: (count) => `Archived ${count} older sessions`,
-				durationMs: 3000,
-				uniqueKey: "archive-older-bulk",
+				label: (count) => `Archived ${count} older sessions`,
 			},
 		);
 
@@ -106,46 +112,68 @@ describe("useArchiveSessions", () =>
 			{
 				peak: seen.peak,
 				requests: seen.urls.length,
+				notice: sessionUndoNotice(),
 				toasts,
 			},
 		).toStrictEqual(
 			{
 				peak: 8,
 				requests: 20,
-				toasts: [
-					{
-						kind: "success",
-						message: "Archived 20 older sessions",
-						durationMs: 3000,
-						uniqueKey: "archive-older-bulk",
-					},
-				],
+				notice:
+				{
+					kind: "archive",
+					count: 20,
+					label: "Archived 20 older sessions",
+				},
+				toasts: [],
 			},
 		);
 	});
 
-	it("keeps the plain copy and runs every request at once without options", async () =>
-	{
-		const seen = stubArchive();
-		const {archive, toasts} = renderArchive();
+	it.each([
+		{
+			failing: ["b"],
+			message: "1 session couldn’t be unarchived. Try again.",
+		},
+		{
+			failing: ["a", "c"],
+			message: "2 sessions couldn’t be unarchived. Try again.",
+		},
+	])(
+		"runs every request at once without options, and counts the failed unarchives of $failing",
+		async ({failing, message}) =>
+		{
+			const seen = stubArchive(failing);
+			const {archive, toasts} = renderArchive();
 
-		await archive(["a", "b", "c"]);
+			await archive(["a", "b", "c"]);
+			const notice = sessionUndoNotice();
+			await undoSessions();
 
-		expect(
-			{
-				peak: seen.peak,
-				toasts,
-			},
-		).toStrictEqual(
-			{
-				peak: 3,
-				toasts: [
+			expect(
+				{
+					peak: seen.peak,
+					requests: seen.urls.length,
+					notice,
+					toasts,
+				},
+			).toStrictEqual(
+				{
+					peak: 3,
+					requests: 6,
+					notice:
 					{
-						kind: "success",
-						message: "Archived 3 sessions",
+						kind: "archive",
+						count: 3,
 					},
-				],
-			},
-		);
-	});
+					toasts: [
+						{
+							kind: "error",
+							message,
+						},
+					],
+				},
+			);
+		},
+	);
 });

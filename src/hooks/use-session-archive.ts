@@ -9,6 +9,7 @@ import {detachFailedMessage} from "../lib/nested-archive-copy";
 import {askNestedArchive} from "../lib/nested-archive-prompt";
 import {resolveFamilies} from "../lib/session-families";
 import {confirmSessionName} from "../lib/session-stand-in-title";
+import {offerSessionUndo} from "../lib/session-undo";
 
 const ARCHIVE_FAILED_MESSAGE = "Couldn’t archive this session. Try again.";
 const UNARCHIVE_FAILED_MESSAGE = "Couldn’t unarchive this session. Try again.";
@@ -84,20 +85,19 @@ export function useUnarchiveSession(sessionId: string):
 	};
 }
 
-function archivedSessionsMessage(count: number): string
+/** The error toast when undoing an archive leaves `count` sessions archived. */
+function undoArchiveFailedMessage(count: number): string
 {
-	return `Archived ${count} session${count === 1 ? "" : "s"}`;
+	return `${count} ${count === 1 ? "session" : "sessions"} couldn’t be unarchived. Try again.`;
 }
 
-/** How a bulk archive runs and what its success toast says. */
+/** How a bulk archive runs and what its undo toast says. */
 export interface ArchiveSessionsOptions
 {
 	/** At most this many requests in flight at once (upstream `v3(n, 8, …)`); unset runs them all together. */
 	concurrency?: number;
-	/** The success toast's copy for the archived count; defaults to "Archived N sessions". */
-	message?: (count: number) => string;
-	durationMs?: number;
-	uniqueKey?: string;
+	/** The undo entry's label for the archived count; unset shows "Archived N sessions". */
+	label?: (count: number) => string;
 }
 
 /** One request at a time, so a family's head is archived only after its nested sessions. */
@@ -146,8 +146,8 @@ async function settlePooled<Item>(
 }
 
 /**
- * Archive several sessions at once, like a group header's "Archive all": one
- * toast "Archived N sessions" with [Undo] that unarchives them all. Resolves once every request has settled.
+ * Archive several sessions at once, like a group header's "Archive all", and offer one session-undo entry
+ * ("Archived N sessions" · Undo ⌘Z) that unarchives them all. Resolves once every request has settled.
  */
 export function useArchiveSessions(): (
 	sessionIds: readonly string[],
@@ -175,38 +175,30 @@ export function useArchiveSessions(): (
 				);
 			}
 			if (archived.length === 0) return;
-			const unarchive = () =>
+			const restore = async () =>
 			{
-				Promise.all(archived.map(async (id) => requestSessionArchived(qc, id, false))).catch(() =>
-				{
-					toast(
-						{
-							kind: "error",
-							message: UNARCHIVE_FAILED_MESSAGE,
-						},
-					);
-				});
-			};
-			toast(
-				{
-					kind: "success",
-					message: (options.message ?? archivedSessionsMessage)(archived.length),
-					action:
+				const unarchives = await Promise.allSettled(
+					archived.map(async (id) => requestSessionArchived(qc, id, false)),
+				);
+				const failedCount = unarchives.filter(({status}) => status === "rejected").length;
+				if (failedCount === 0) return;
+				toast(
 					{
-						label: "Undo",
-						onAction: unarchive,
+						kind: "error",
+						message: undoArchiveFailedMessage(failedCount),
 					},
-					...(options.durationMs === undefined
+				);
+			};
+			offerSessionUndo(
+				{
+					kind: "archive",
+					sessionIds: archived,
+					restore,
+					...(options.label === undefined
 						? {}
 						:
 							{
-								durationMs: options.durationMs,
-							}),
-					...(options.uniqueKey === undefined
-						? {}
-						:
-							{
-								uniqueKey: options.uniqueKey,
+								label: options.label(archived.length),
 							}),
 				},
 			);
@@ -265,10 +257,10 @@ export async function chooseSessionsToArchive(
 }
 
 /**
- * Archive or unarchive one session. Archiving a family head asks about its nested sessions, then toasts
- * "Archived N sessions" with [Undo]; unarchiving toasts "Session unarchived" once per in-flight request (the Undo
- * itself stays quiet). Nothing here depends on the caller staying mounted, so a row menu that closes on select can
- * still finish the job.
+ * Archive or unarchive one session. Archiving a family head asks about its nested sessions, then offers
+ * "Archived N sessions" to the session-undo stack; unarchiving toasts "Session unarchived" once per in-flight
+ * request (the Undo itself stays quiet). Nothing here depends on the caller staying mounted, so a row menu that
+ * closes on select can still finish the job.
  */
 export function useSessionArchive(sessionId: string): (archived: boolean) => void
 {
