@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 
 import {homeFolderStatusQueryOptions} from "../src/lib/api/home-folder-status";
 import {folderStatusResponse, parseFolderGitStatus, readFolderGitStatus} from "../src/lib/folder-git-status";
+import {parseSessionBranches, sessionBranchesResponse} from "../src/lib/session-branches";
 
 const NOT_A_REPO =
 {
@@ -230,6 +231,12 @@ describe("folderStatusResponse", () =>
 	it("reports a plain directory as not a git repo", async () =>
 	{
 		expect(await readFolderGitStatus(tempDir)).toStrictEqual(NOT_A_REPO);
+		expect(await (await sessionBranchesResponse(tempDir)).json()).toStrictEqual(
+			{
+				branches: [],
+				current: null,
+			},
+		);
 	});
 
 	it("reads a real temp git repo: branch, origin default and uncommitted files", async () =>
@@ -265,6 +272,160 @@ describe("folderStatusResponse", () =>
 				uncommittedFiles: 3,
 			},
 		);
+		expect(await (await sessionBranchesResponse(work)).json()).toStrictEqual(
+			{
+				branches: ["feat/x", "main"],
+				current: "feat/x",
+			},
+		);
+		git(work, "switch", "-q", "--detach");
+		expect(await (await sessionBranchesResponse(work)).json()).toStrictEqual(
+			{
+				branches: ["feat/x", "main"],
+				current: null,
+			},
+		);
+	});
+});
+
+describe("parseSessionBranches", () =>
+{
+	it("keeps git's order, and reads a detached HEAD as no current branch", () =>
+	{
+		expect([
+			parseSessionBranches("feat/x\nmain\nalpha\n", "main\n"),
+			parseSessionBranches("main\n", "\n"),
+			parseSessionBranches("", "main\n"),
+		]).toStrictEqual([
+			{
+				branches: ["feat/x", "main", "alpha"],
+				current: "main",
+			},
+			{
+				branches: ["main"],
+				current: null,
+			},
+			{
+				branches: [],
+				current: "main",
+			},
+		]);
+	});
+});
+
+describe("sessionBranchesResponse", () =>
+{
+	const folder = realpathSync(tmpdir());
+
+	async function answer(
+		directory: string | null,
+		exec: Parameters<typeof sessionBranchesResponse>[1],
+	): Promise<
+	{
+		status: number;
+		body: unknown;
+	}>
+	{
+		const response = await sessionBranchesResponse(directory, exec);
+		return {
+			status: response.status,
+			body: await response.json(),
+		};
+	}
+
+	it("lists the folder's branches with two read-only git commands", async () =>
+	{
+		const calls: unknown[] = [];
+		const result = await answer(folder, async (file, args, options) =>
+		{
+			await Promise.resolve();
+			calls.push(
+				{
+					file,
+					args,
+					cwd: options.cwd,
+					timeout: options.timeout,
+					optionalLocks: options.env?.["GIT_OPTIONAL_LOCKS"],
+				},
+			);
+			return args.includes("for-each-ref") ? "feat/x\nmain\n" : "main\n";
+		});
+		const shared =
+		{
+			file: "git",
+			cwd: folder,
+			timeout: 5000,
+			optionalLocks: "0",
+		};
+		expect(
+			{
+				result,
+				calls,
+			},
+		).toStrictEqual(
+			{
+				result:
+				{
+					status: 200,
+					body:
+					{
+						branches: ["feat/x", "main"],
+						current: "main",
+					},
+				},
+				calls: [
+					{
+						...shared,
+						args: [
+							"-c",
+							"core.fsmonitor=false",
+							"for-each-ref",
+							"--sort=-committerdate",
+							"--format=%(refname:short)",
+							"refs/heads",
+						],
+					},
+					{
+						...shared,
+						args: ["-c", "core.fsmonitor=false", "branch", "--show-current"],
+					},
+				],
+			},
+		);
+	});
+
+	it("answers an empty list without a repository or a folder, and 500 when git fails", async () =>
+	{
+		const failWith = (message: string) => async (): Promise<string> => Promise.reject(new Error(message));
+		const notARepository = failWith(
+			"Command failed: git for-each-ref\nfatal: not a git repository (or any of the parent directories): .git\n",
+		);
+		const empty =
+		{
+			status: 200,
+			body:
+			{
+				branches: [],
+				current: null,
+			},
+		};
+		expect([
+			await answer(folder, notARepository),
+			await answer(null, failWith("git must not run")),
+			await answer(join(folder, "no-such-folder"), failWith("git must not run")),
+			await answer(folder, failWith("Command failed: git for-each-ref\nfatal: bad object HEAD\n")),
+		]).toStrictEqual([
+			empty,
+			empty,
+			empty,
+			{
+				status: 500,
+				body:
+				{
+					error: "Couldn't list the folder's branches",
+				},
+			},
+		]);
 	});
 });
 

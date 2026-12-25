@@ -15,7 +15,22 @@ const GIT_TIMEOUT_MS = 5000;
  * Settings that stop git from running repo-configured programs (fsmonitor hooks) in the folder, which the client
  * chooses. `GIT_OPTIONAL_LOCKS=0` keeps `git status` from rewriting the index, so every command is read-only.
  */
-const SAFE_GIT_CONFIG = ["-c", "core.fsmonitor=false"];
+export const SAFE_GIT_CONFIG = ["-c", "core.fsmonitor=false"];
+
+/** The options every git command in a folder runs with. `LC_ALL=C` keeps git's messages in English. */
+export function folderGitOptions(folder: string): Parameters<FolderGitExec>[2]
+{
+	return {
+		cwd: folder,
+		timeout: GIT_TIMEOUT_MS,
+		env:
+		{
+			...process.env,
+			GIT_OPTIONAL_LOCKS: "0",
+			LC_ALL: "C",
+		},
+	};
+}
 
 /** Raw stdouts of the three git commands; null when that command failed. */
 export interface FolderGitOutputs
@@ -52,16 +67,7 @@ export async function readFolderGitStatus(
 	exec: FolderGitExec = trackedExecFile,
 ): Promise<FolderGitStatus>
 {
-	const options =
-	{
-		cwd: folder,
-		timeout: GIT_TIMEOUT_MS,
-		env:
-		{
-			...process.env,
-			GIT_OPTIONAL_LOCKS: "0",
-		},
-	};
+	const options = folderGitOptions(folder);
 	const run = async (args: string[]): Promise<string | null> =>
 		exec("git", [...SAFE_GIT_CONFIG, ...args], options).catch(() => null);
 	const head = await run(["rev-parse", "--abbrev-ref", "HEAD"]);
