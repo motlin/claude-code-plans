@@ -486,6 +486,11 @@ describe("SessionChat session notice line", () =>
 				detail,
 				actions: [
 					{
+						label: "Continuing…",
+						onAction: () => calls.push("continue"),
+						busy: true,
+					},
+					{
 						label: "Dismiss",
 						onAction: () => calls.push("dismiss"),
 					},
@@ -495,7 +500,8 @@ describe("SessionChat session notice line", () =>
 		);
 		const sentence = container.querySelector("[role=status][aria-live=polite][aria-atomic=true]")!;
 		const line = sentence.parentElement!;
-		const dismiss = line.querySelector<HTMLButtonElement>("[data-cds=TextLink]")!;
+		const [continuing, dismiss] = line.querySelectorAll<HTMLButtonElement>("[data-cds=TextLink]");
+		if (continuing === undefined || dismiss === undefined) throw new Error("expected two actions");
 		const summary =
 		{
 			className: line.className,
@@ -503,6 +509,11 @@ describe("SessionChat session notice line", () =>
 			inRecord: line.closest("[data-record-index]") !== null,
 			compactLines: bands(container).filter((band) => band !== line).length,
 			describedBySentence: dismiss.getAttribute("aria-describedby") === sentence.id,
+			actions: [continuing, dismiss].map((action) => [
+				action.textContent,
+				action.disabled,
+				action.getAttribute("aria-busy"),
+			]),
 		};
 		await act(async () =>
 		{
@@ -511,6 +522,7 @@ describe("SessionChat session notice line", () =>
 		});
 		const popup = document.querySelector("[role=dialog]")?.textContent;
 		dismiss.focus();
+		fireEvent.click(continuing);
 		fireEvent.click(dismiss);
 
 		expect(
@@ -528,6 +540,10 @@ describe("SessionChat session notice line", () =>
 					inRecord,
 					compactLines: 0,
 					describedBySentence: true,
+					actions: [
+						["Continuing…", true, "true"],
+						["Dismiss", false, null],
+					],
 				},
 				popup: detail,
 				calls: ["focus composer", "dismiss"],

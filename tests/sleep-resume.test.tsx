@@ -2,7 +2,7 @@
 
 import {act, cleanup, renderHook} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {useSleepNotice} from "../src/hooks/use-sleep-notice";
+import {useSleepNotice, type SleepContinue} from "../src/hooks/use-sleep-notice";
 import {sleepResumeState, turnProgressMs, type SleepResumeInput} from "../src/lib/sleep-resume";
 
 const SUSPENDED_AT = Date.UTC(2000, 0, 1, 4, 1);
@@ -164,6 +164,7 @@ describe("useSleepNotice", () =>
 			suspendedAt: SUSPENDED_AT,
 			wakeAt: WAKE_AT,
 		},
+		sleepContinue?: SleepContinue,
 	) =>
 		renderHook(() =>
 			useSleepNotice(
@@ -173,6 +174,7 @@ describe("useSleepNotice", () =>
 					running: true,
 					records: [],
 					focusComposer,
+					sleepContinue,
 				},
 			),
 		).result;
@@ -218,5 +220,122 @@ describe("useSleepNotice", () =>
 					"Your computer went to sleep while Claude was working. Claude will pick up where it left off.",
 			},
 		);
+	});
+
+	describe("Continue", () =>
+	{
+		const NUDGE = "My computer went to sleep while you were working. Please continue from where you left off.";
+		const sent = [
+			"interrupt",
+			[
+				"send",
+				NUDGE,
+				{
+					rejection: "throw",
+				},
+			],
+		];
+
+		it.each<[string, Partial<Pick<SleepContinue, "interrupt" | "send">>, unknown[]]>([
+			["interrupts, then sends the nudge", {}, sent],
+			[
+				"queues the nudge when the agent is not ready",
+				{
+					send: async () => Promise.resolve("not-ready"),
+				},
+				[...sent, ["enqueue", NUDGE]],
+			],
+			[
+				"sends nothing when the interrupt fails",
+				{
+					interrupt: async () => Promise.reject(new Error("Test interrupt failure")),
+				},
+				["interrupt"],
+			],
+			[
+				"toasts when the send fails",
+				{
+					send: async () => Promise.reject(new Error("Test send failure")),
+				},
+				[
+					...sent,
+					[
+						"toast",
+						{
+							kind: "error",
+							message: "Message couldn’t be sent. Try again.",
+						},
+					],
+				],
+			],
+		])("%s, once clicked", async (_, outcome, expected) =>
+		{
+			const calls: unknown[] = [];
+			const notice = renderNotice(
+				undefined,
+				{
+					interrupt: async () =>
+					{
+						calls.push("interrupt");
+						await outcome.interrupt?.();
+					},
+					send: async (...sending) =>
+					{
+						calls.push(["send", ...sending]);
+						return outcome.send?.(...sending) ?? "sent";
+					},
+					enqueue: (prompt) => calls.push(["enqueue", prompt]),
+					toast: (options) => calls.push(["toast", options]),
+				},
+			);
+			const actions = () => notice.current?.actions.map(({label, busy}) => [label, busy]);
+			const expectedState = actions();
+			act(() =>
+			{
+				vi.advanceTimersByTime(74_000);
+			});
+			const needed =
+			{
+				actions: actions(),
+				calls: [...calls],
+			};
+			act(() =>
+			{
+				notice.current?.actions[0]?.onAction();
+			});
+			const pending = actions();
+			await act(async () => vi.advanceTimersByTimeAsync(0));
+
+			expect(
+				{
+					expectedState,
+					needed,
+					pending,
+					settled: actions(),
+					calls,
+				},
+			).toStrictEqual(
+				{
+					expectedState: [["Dismiss", undefined]],
+					needed:
+					{
+						actions: [
+							["Continue", false],
+							["Dismiss", undefined],
+						],
+						calls: [],
+					},
+					pending: [
+						["Continuing…", true],
+						["Dismiss", undefined],
+					],
+					settled: [
+						["Continue", false],
+						["Dismiss", undefined],
+					],
+					calls: expected,
+				},
+			);
+		});
 	});
 });

@@ -1669,8 +1669,8 @@ function SessionView({
 		onInterrupt(Date.now());
 		await sendHerdrInterrupt(sessionId, false).catch(onInterruptError);
 	}, [onInterrupt, onInterruptError, sessionId]);
-	// A queued message's Send now toasts upstream's promote failure instead of the stop error.
-	const requestQueuedSendNowInterrupt = useCallback(async () =>
+	// Rejects for the caller to handle: a queued message's Send now toasts upstream's promote failure instead of the stop error.
+	const interruptOrThrow = useCallback(async () =>
 	{
 		onInterrupt(Date.now());
 		await sendHerdrInterrupt(sessionId, false);
@@ -1694,7 +1694,7 @@ function SessionView({
 			busy: queueBusy,
 			dialogOpen,
 			deliver: liveHerdrPrompt.send,
-			interrupt: requestQueuedSendNowInterrupt,
+			interrupt: interruptOrThrow,
 			onSendNowFailed: toastQueuedSendNowFailed,
 		},
 	);
@@ -2036,6 +2036,21 @@ function SessionView({
 	const coldResumeLastRecordMs = useMemo(() => newestRecordMs(transcript.records), [transcript.records]);
 	const coldResumeRunning =
 		paneBusy || dialogOpen || sessionSummaryState === "working" || sessionSummaryState === "waiting";
+	const canTypeToPane = promptBehavior.hasLivePane && herdr.writesEnabled;
+	const sendSleepNudge = liveHerdrPrompt.send;
+	const sleepContinue = useMemo(
+		() =>
+			canTypeToPane && !data.archived
+				?
+					{
+						interrupt: interruptOrThrow,
+						send: sendSleepNudge,
+						enqueue: enqueuePrompt,
+						toast,
+					}
+				: undefined,
+		[canTypeToPane, data.archived, interruptOrThrow, sendSleepNudge, enqueuePrompt, toast],
+	);
 	const sleepNotice = useSleepNotice(
 		{
 			sessionId,
@@ -2043,6 +2058,7 @@ function SessionView({
 			running: coldResumeRunning,
 			records: transcript.records,
 			focusComposer: focusSessionComposer,
+			sleepContinue,
 		},
 	);
 	const closingNotice =
@@ -2053,7 +2069,6 @@ function SessionView({
 					urgent: true,
 				};
 	const coldResumeHeld = queuedPrompts.length > 0 || liveHerdrPrompt.state.phase === "held";
-	const canTypeCompact = promptBehavior.hasLivePane && herdr.writesEnabled;
 	const sendCompactPrompt = liveHerdrPrompt.send;
 	const typeCompact = useCallback(async () =>
 	{
@@ -2062,26 +2077,26 @@ function SessionView({
 	}, [sendCompactPrompt, enqueuePrompt]);
 	const coldResumeCompact = useMemo(
 		() =>
-			canTypeCompact
+			canTypeToPane
 				? () =>
 					{
 						void typeCompact();
 					}
 				: undefined,
-		[canTypeCompact, typeCompact],
+		[canTypeToPane, typeCompact],
 	);
 	// The stale-session compact line (upstream `nke` via host `wke`): it yields to the cold-resume card (`LMe`).
 	const [coldResumeHolds, setColdResumeHolds] = useState(false);
 	// Like upstream's effect outside the experiment, the clock stays off where the line could never show.
 	const staleCompactIdle = useStaleCompactIdle(
 		{
-			anchorMs: canTypeCompact && !data.archived ? coldResumeLastRecordMs : null,
+			anchorMs: canTypeToPane && !data.archived ? coldResumeLastRecordMs : null,
 			responding: coldResumeRunning,
 			hidden: chromeHidden,
 		},
 	);
 	const staleCompactEligible =
-		canTypeCompact &&
+		canTypeToPane &&
 		!coldResumeRunning &&
 		!coldResumeHeld &&
 		!data.archived &&
@@ -2191,7 +2206,7 @@ function SessionView({
 		composerChin.usage,
 		contextBreakdown === null ? null : resolveStaleEngine(contextBreakdown, engineVersion).breakdown,
 	);
-	const compactReach = canTypeCompact ? (herdrReconnecting ? "detached" : "live") : "dormant";
+	const compactReach = canTypeToPane ? (herdrReconnecting ? "detached" : "live") : "dormant";
 	const compactResponding = workingMarkerState.status !== "idle" || compactSendPending || promptCardPending;
 	const compactInFlight = staleCompactEpisode !== null;
 	// Memoised so the composer chin's usage context keeps its identity between renders.

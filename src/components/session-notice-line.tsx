@@ -7,6 +7,8 @@ interface SessionNoticeAction
 {
 	label: string;
 	onAction: () => void;
+	/** The action is under way: its link is disabled until it settles. */
+	busy?: boolean;
 }
 
 export interface SessionNotice
@@ -60,7 +62,7 @@ export function SessionNoticeLine({message, detail, actions, focusComposer}: Ses
 					</Popover.Root>
 				)}
 			</span>
-			{actions.map(({label, onAction}, index) => (
+			{actions.map(({label, onAction, busy = false}, index) => (
 				<span key={label} className="inline-flex shrink-0 items-baseline gap-x-1.5">
 					{index > 0 && (
 						<span aria-hidden="true" className="text-secondary select-none">
@@ -70,8 +72,10 @@ export function SessionNoticeLine({message, detail, actions, focusComposer}: Ses
 					<button
 						type="button"
 						data-cds="TextLink"
+						disabled={busy}
+						aria-busy={busy ? true : undefined}
 						aria-describedby={sentenceId}
-						className="cds-reset text-link inline cursor-pointer shrink-0"
+						className={`cds-reset text-link inline ${busy ? "cursor-default opacity-disabled" : "cursor-pointer"} shrink-0`}
 						onClick={() =>
 						{
 							// Upstream moves focus first so it isn't stranded when the line unmounts.

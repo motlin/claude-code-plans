@@ -23,6 +23,9 @@ import type {DeliveryResult} from "./use-composer-queue";
 /** Upstream's after-usage-limit nudge (intl UqWMzb). */
 export const AUTO_RESUME_NUDGE =
 	"I hit my usage limit while you were working, but it has reset now. Please continue from where you left off.";
+/** Upstream's after-sleep nudge (intl 4g6ivT), sent only when the user clicks the sleep notice's Continue. */
+export const AFTER_SLEEP_NUDGE =
+	"My computer went to sleep while you were working. Please continue from where you left off.";
 /** Upstream's sr announcement when the nudge goes out (intl PZ1vuM). */
 const RESUMING_ANNOUNCEMENT = "Limits reset — resuming session";
 /** Upstream's live-region swap: the text lands this long after the region is cleared, so it is re-read. */
