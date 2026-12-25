@@ -211,7 +211,8 @@ export function PermissionModeConsentDialog({
 export interface GuardRequest
 {
 	mode: ConsentMode;
-	proceed: () => void;
+	/** Runs the pick; `asked` is whether the dialog opened for it. */
+	proceed: (asked: boolean) => void;
 	/** Cancel, Escape or the backdrop. */
 	decline?: () => void;
 }
@@ -277,7 +278,7 @@ export function PermissionModeConsentGate({
 				else
 				{
 					onSettled();
-					request.proceed();
+					request.proceed(false);
 				}
 			});
 		return () =>
@@ -325,7 +326,7 @@ export function PermissionModeConsentGate({
 			);
 		setAsking(null);
 		onSettled();
-		asking.proceed();
+		asking.proceed(true);
 	};
 
 	return (

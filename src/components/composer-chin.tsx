@@ -41,11 +41,14 @@ import
 	fastModeSupported,
 	type LaunchOptions,
 	type LaunchPermissionMode,
+	LaunchPermissionModeSchema,
+	MODE_LABELS,
 	catalogMenuValue,
 	modeTriggerLabel,
 	modelLabel,
 	modelMenuValue,
 	withModel,
+	modeChip,
 	type ModeBadgeSettings,
 	offeredModes,
 } from "../lib/launch-options";
@@ -54,29 +57,54 @@ import {settingsModelMenu} from "../lib/retry-model-items";
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {effortLevelLabels} from "../lib/schema-choices";
 import {ConnectorsLoadingItem} from "./composer-connectors-loading";
-import {type ChinMenu, type ChinSurface, ModeMenu, ModelMenu, type ModelMenuFlyout} from "./composer-launch-menus";
+import
+{
+	type ChinMenu,
+	type ChinSurface,
+	ModeMenu,
+	ModeMenuRows,
+	ModelMenu,
+	type ModelMenuFlyout,
+} from "./composer-launch-menus";
+import {ComposerModeChip} from "./composer-mode-chip";
 import {type TryAutoCoachOffer, tryAutoCoachEligible} from "../lib/try-auto-coach";
 import
 {
 	ADD_BUTTON_CLASS,
+	CHIN_CHIP_PAIR_CLASS,
+	CHIN_CHIP_PAIR_MODEL_CLASS,
 	CHIN_ICON_INK_CLASS,
 	CHIN_PICKERS_CLASS,
+	ENVIRONMENT_CHIP_CLASS,
 	ENVIRONMENT_PICKERS_CLASS,
 	ENVIRONMENT_SLOT_CLASS,
+	TUCKED_MODE_CLASS,
 	USAGE_RING_CLASS,
 	USAGE_RING_WRAPPER_CLASS,
 } from "./composer-tokens";
 import {localAccountQueryOptions} from "../lib/api/local-account";
+import {announce} from "../lib/live-announcer";
 import {settingsHash} from "../lib/settings-hash";
 import {ConfirmDialog} from "./confirm-dialog";
 import {Icon} from "./ui/icon";
 import {ComposerChinFrame} from "./composer-chin-frame";
-import {Menu, MenuContent, MenuItem, MenuTrigger} from "./ui/menu";
+import
+{
+	Menu,
+	MenuContent,
+	MenuItem,
+	MenuRadioGroup,
+	MenuSub,
+	MenuSubContent,
+	MenuSubTrigger,
+	MenuTrigger,
+} from "./ui/menu";
 import {POPOVER_SCROLL_BODY_CLASS, PopoverRoot, PopoverTitle, PopoverTrigger, PopoverContent} from "./ui/popover";
 import {Tooltip} from "./ui/tooltip";
 import {UsagePopoverLimitRow} from "./usage-limit-row";
 import type {UsageRingContext, UsagePopoverContextSection} from "./usage-popover-context";
 import {loadedUsagePopoverContext, preloadUsagePopoverContext} from "./usage-popover-context-loader";
+import {usePermissionModeGuard} from "./use-permission-mode-guard";
 import {useRenameAfterMenuClose} from "./use-rename-after-menu-close";
 import {USAGE_BARS_CROSSFADE} from "../lib/usage-bars-grow";
 import {UsageBars} from "./usage-bars";
@@ -320,8 +348,41 @@ export function UsageRing({
 }
 
 /**
- * Upstream's + menu at the composer card's left edge: Add files or photos (⌘U), Slash commands
- * and the connectors submenu.
+ * The launch options' own mode, or undefined before one is picked. Upstream's derived demotion: the stored pick keeps
+ * Auto, so a model that runs Auto brings it back.
+ */
+function pickedMode({
+	launchOptions: {permissionMode},
+	autoLockNote = null,
+	bypassPermissionsAllowed,
+}: ChinLaunchControls): LaunchPermissionMode | undefined
+{
+	return permissionMode === undefined || autoLockNote === null
+		? permissionMode
+		: clampToAvailable(permissionMode, offeredModes(bypassPermissionsAllowed, autoLockNote));
+}
+
+/** The mode the composer is in, or null while the session's isn't known. */
+function currentMode(state: ComposerState, launch: ChinLaunchControls): string | null
+{
+	return pickedMode(launch) ?? state.mode?.id ?? null;
+}
+
+/** A mode pick that passed the consent guard, from any of the composer's mode controls. */
+function applyMode(launch: ChinLaunchControls, permissionMode: LaunchPermissionMode): void
+{
+	launch.onPermissionModePick?.(permissionMode);
+	launch.onLaunchOptionsChange(
+		{
+			...launch.launchOptions,
+			permissionMode,
+		},
+	);
+}
+
+/**
+ * Upstream's + menu at the composer card's left edge: Add files or photos (⌘U), Slash commands,
+ * the connectors submenu and the Permission mode submenu.
  */
 export const ComposerAddMenu = memo(function ComposerAddMenu({
 	onInsertSlash,
@@ -329,8 +390,13 @@ export const ComposerAddMenu = memo(function ComposerAddMenu({
 	active,
 	cwd,
 	sessionId,
+	chin,
+	launch,
 }: {
 	onInsertSlash: () => void;
+	/** The composer's chin; without one there is no Permission mode row. */
+	chin: ComposerState | undefined;
+	launch: ChinLaunchControls;
 	/** The composer's folder: the Connectors submenu lists only this project's servers. */
 	cwd?: string | undefined;
 	/** A session composer's session: the Connectors submenu marks the servers that failed to connect in it. */
@@ -344,14 +410,28 @@ export const ComposerAddMenu = memo(function ComposerAddMenu({
 	const addFilesKeys = useShortcutKeys("add_files").keys;
 	// The closing menu would hand focus back to Add, so the "/" goes in once it has closed.
 	const slashAfterClose = useRenameAfterMenuClose(onInsertSlash);
-	return (
-		<Menu onOpenChangeComplete={slashAfterClose.onOpenChangeComplete}>
+	// Held here, not in the submenu, whose unmount would take the consent dialog with it.
+	const {guard, gate} = usePermissionModeGuard(launch.permissionWorkspace);
+	const modePicked = useRef(false);
+	const mode = chin === undefined ? null : currentMode(chin, launch);
+	const menu = (
+		<Menu
+			onOpenChange={(open) =>
+			{
+				if (open) modePicked.current = false;
+			}}
+			onOpenChangeComplete={slashAfterClose.onOpenChangeComplete}
+		>
 			<Tooltip content="Add" side="top" suppressAfterPopup>
 				<MenuTrigger aria-label="Add" className={ADD_BUTTON_CLASS}>
 					<Icon name="Add" size="auto" className={CHIN_ICON_INK_CLASS} />
 				</MenuTrigger>
 			</Tooltip>
-			<MenuContent side="top" sideOffset={6} finalFocus={slashAfterClose.finalFocus}>
+			<MenuContent
+				side="top"
+				sideOffset={6}
+				finalFocus={() => (modePicked.current ? launch.composerRef.current : slashAfterClose.finalFocus())}
+			>
 				<MenuItem
 					icon={<Icon name="Attachment" size="auto" />}
 					onSelect={onAddFiles}
@@ -370,8 +450,47 @@ export const ComposerAddMenu = memo(function ComposerAddMenu({
 				<Suspense fallback={<ConnectorsLoadingItem />}>
 					<ComposerConnectorsMenu cwd={cwd} sessionId={sessionId} />
 				</Suspense>
+				{chin !== undefined && (
+					<MenuSub>
+						<MenuSubTrigger
+							icon={<Icon name="LockShield" size="auto" />}
+							value={mode === null ? undefined : (MODE_LABELS[mode] ?? mode)}
+							data-testid="tucked-mode-trigger"
+						>
+							Permission mode
+						</MenuSubTrigger>
+						<MenuSubContent maxWidthClass="max-w-96" className="break-words">
+							<MenuRadioGroup
+								value={mode ?? ""}
+								onValueChange={(value: string) =>
+								{
+									const picked = LaunchPermissionModeSchema.parse(value);
+									modePicked.current = true;
+									guard(picked, () =>
+									{
+										applyMode(launch, picked);
+									});
+								}}
+							>
+								<ModeMenuRows
+									numbered={false}
+									current={mode ?? ""}
+									bypassPermissionsAllowed={launch.bypassPermissionsAllowed}
+									badges={launch.modeBadges}
+									autoLockNote={launch.autoLockNote}
+								/>
+							</MenuRadioGroup>
+						</MenuSubContent>
+					</MenuSub>
+				)}
 			</MenuContent>
 		</Menu>
+	);
+	return (
+		<>
+			{menu}
+			{gate}
+		</>
 	);
 });
 
@@ -388,6 +507,8 @@ export interface ChinLaunchControls
 	autoLockNote?: string | null | undefined;
 	/** The folder the Bypass ack is kept for (`consentWorkspaceKey`), or "" before one is known. */
 	permissionWorkspace: string;
+	/** The prompt editor, which takes focus after a mode pick. */
+	composerRef: RefObject<HTMLElement | null>;
 	/** A Mode menu pick that passed the consent guard, for the folder's remembered mode. */
 	onPermissionModePick?: ((mode: LaunchPermissionMode) => void) | undefined;
 	/** A live session is cached at its effort, so changing it asks first. */
@@ -433,9 +554,10 @@ function effortText(effort: string): string
 }
 
 /**
- * The claude.ai/code composer chin: an empty leading slot, then the trailing model + effort picker, the permission
- * mode and the 14px usage ring, in that order on both the session chin and the new-session bar. Mode, model and
- * effort open menus whose choices apply to the live pane or the next fork or launch.
+ * The claude.ai/code composer chin: an empty leading slot, then the trailing model + effort picker, a chip naming any
+ * permission mode but Auto and the 14px usage ring, in that order on both the session chin and the new-session bar.
+ * Model and effort open a menu whose choices apply to the live pane or the next fork or launch. The mode menu's trigger
+ * is always tucked out of sight: ⌥⌘M and /permissions open it, and the + menu holds the same rows.
  */
 export const ComposerChin = memo(function ComposerChin({
 	state,
@@ -444,7 +566,7 @@ export const ComposerChin = memo(function ComposerChin({
 	pickRef,
 	usageContext,
 	pickersRef,
-	modeRef,
+	modeChipRef,
 }: {
 	state: ComposerState;
 	launch: ChinLaunchControls;
@@ -452,22 +574,23 @@ export const ComposerChin = memo(function ComposerChin({
 	pickRef?: Ref<ChinPickHandle> | undefined;
 	/** The bar's pickers group, measured by the environment bar's icon-only collapse. */
 	pickersRef?: RefObject<HTMLDivElement | null> | undefined;
-	/** The bar's mode slot, whose resizes the collapse also watches. */
-	modeRef?: RefObject<HTMLDivElement | null> | undefined;
+	/** The bar's mode chip slot, whose resizes the collapse also watches. */
+	modeChipRef?: RefObject<HTMLDivElement | null> | undefined;
 	/** The session's context breakdown and compact action for the usage ring's context-mode popover. */
 	usageContext?: UsageRingContext | undefined;
 })
 {
 	const ringRef = useRef<UsageRingHandle>(null);
-	const [modeSlot, setModeSlot] = useState<HTMLDivElement | null>(null);
-	const attachModeSlot = useCallback(
+	const [chipSlot, setChipSlot] = useState<HTMLDivElement | null>(null);
+	const attachChipSlot = useCallback(
 		(el: HTMLDivElement | null) =>
 		{
-			setModeSlot(el);
-			if (modeRef !== undefined) modeRef.current = el;
+			setChipSlot(el);
+			if (modeChipRef !== undefined) modeChipRef.current = el;
 		},
-		[modeRef],
+		[modeChipRef],
 	);
+	const {guard, gate} = usePermissionModeGuard(launch.permissionWorkspace);
 	const {launchOptions, onLaunchOptionsChange, openMenu, onOpenMenuChange} = launch;
 	// Keeps the picked level while the confirm fades out, so its copy doesn't flicker.
 	const [effortConfirm, setEffortConfirm] = useState<
@@ -560,14 +683,8 @@ export const ComposerChin = memo(function ComposerChin({
 		},
 	});
 	const autoLockNote = launch.autoLockNote ?? null;
-	// Upstream's derived demotion: the stored pick keeps Auto, so a model that runs Auto brings it back.
-	const modePick =
-		launchOptions.permissionMode === undefined || autoLockNote === null
-			? launchOptions.permissionMode
-			: clampToAvailable(
-					launchOptions.permissionMode,
-					offeredModes(launch.bypassPermissionsAllowed, autoLockNote),
-				);
+	const modePick = pickedMode(launch);
+	const mode = currentMode(state, launch);
 	const modeLabel = modePick === undefined ? (state.mode?.label ?? "Manual") : modeTriggerLabel(modePick);
 	const modelText = launchOptions.model === undefined ? state.model : modelLabel(launchOptions.model);
 	// Upstream's environment baseline; locally the settings.json model is what a pick overrides.
@@ -620,7 +737,7 @@ export const ComposerChin = memo(function ComposerChin({
 		<ModeMenu
 			{...menuProps("mode")}
 			surface={surface}
-			current={modePick ?? state.mode?.id ?? "default"}
+			current={mode ?? "default"}
 			currentLabel={modeLabel}
 			bypassPermissionsAllowed={launch.bypassPermissionsAllowed}
 			badges={launch.modeBadges}
@@ -628,21 +745,37 @@ export const ComposerChin = memo(function ComposerChin({
 			workspace={launch.permissionWorkspace}
 			onSelect={(permissionMode) =>
 			{
-				launch.onPermissionModePick?.(permissionMode);
-				onLaunchOptionsChange(
-					{
-						...launchOptions,
-						permissionMode,
-					},
-				);
+				applyMode(launch, permissionMode);
+			}}
+			finalFocus={launch.composerRef}
+		/>
+	);
+	const tuckedModeMenu = <div className={TUCKED_MODE_CLASS}>{modeMenu}</div>;
+	const chip = modeChip(
+		{
+			mode,
+			bypassPermissionsAllowed: launch.bypassPermissionsAllowed,
+			badges: launch.modeBadges,
+			autoLockNote,
+		},
+	);
+	const chipShown = chip !== null;
+	const modeChipElement = chipShown && (
+		<ComposerModeChip
+			chip={chip}
+			onRest={(restingMode) =>
+			{
+				// The X goes with its chip, so focus moves first; a consent dialog then hands it back here.
+				launch.composerRef.current?.focus();
+				guard(restingMode, (asked) =>
+				{
+					applyMode(launch, restingMode);
+					if (!asked) announce(`Permission mode: ${MODE_LABELS[restingMode]}`, "code-permission-mode");
+				});
 			}}
 		/>
 	);
-	const ring = (
-		<span className={USAGE_RING_WRAPPER_CLASS}>
-			<UsageRing usage={state.usage} context={usageContext} ref={ringRef} />
-		</span>
-	);
+	const ring = <UsageRing usage={state.usage} context={usageContext} ref={ringRef} />;
 	return (
 		<>
 			{surface === "chin" ? (
@@ -651,12 +784,16 @@ export const ComposerChin = memo(function ComposerChin({
 					leading={<span aria-hidden="true" className="block h-6 in-data-box-over:hidden" />}
 					trailing={
 						<div className={CHIN_PICKERS_CLASS}>
-							{modelMenu}
-							{/* Upstream's mode-label seat: a floated box tucks it into an invisible 24px slot. */}
-							<span className="inline-flex min-w-0 in-data-box-over:pointer-events-none in-data-box-over:invisible in-data-box-over:absolute in-data-box-over:flex in-data-box-over:w-6">
-								{modeMenu}
-							</span>
-							{ring}
+							{/* The same boxes with and without a chip, so the model menu keeps its state. */}
+							<div className={chipShown ? CHIN_CHIP_PAIR_CLASS : "contents"}>
+								<div className={chipShown ? CHIN_CHIP_PAIR_MODEL_CLASS : "contents"}>{modelMenu}</div>
+								<div className="contents">{modeChipElement}</div>
+							</div>
+							{/* The tucked trigger lies over the ring, so its end-aligned menu ends with the row. */}
+							<div className={USAGE_RING_WRAPPER_CLASS}>
+								{tuckedModeMenu}
+								{ring}
+							</div>
 							{/* Upstream's session chin announces the fast state at rest on every model. */}
 							<span data-fast-mode-status="" role="status" aria-live="polite" className="sr-only">
 								{fastMode ? "Fast mode on" : "Fast mode off"}
@@ -672,22 +809,29 @@ export const ComposerChin = memo(function ComposerChin({
 						{/* Upstream's second model-group slot, empty here. */}
 						<div className="flex empty:hidden" />
 					</div>
+					{/* Always mounted: the coach mark anchors to it and the icon-only collapse watches it. */}
 					<div
-						ref={attachModeSlot}
-						data-testid="environment-bar-mode"
-						className={`${ENVIRONMENT_SLOT_CLASS} shrink-0`}
+						ref={attachChipSlot}
+						data-testid="environment-bar-mode-chip"
+						className={chipShown ? ENVIRONMENT_CHIP_CLASS : "contents"}
 					>
-						{modeMenu}
+						{modeChipElement}
 					</div>
-					<div className={ENVIRONMENT_SLOT_CLASS}>{ring}</div>
+					<div data-testid="environment-bar-mode" className={`${ENVIRONMENT_SLOT_CLASS} shrink-0`}>
+						{tuckedModeMenu}
+					</div>
+					<div className={ENVIRONMENT_SLOT_CLASS}>
+						<span className={USAGE_RING_WRAPPER_CLASS}>{ring}</span>
+					</div>
 				</div>
 			)}
 			{/* Downloaded only once a Manual pick makes the mark eligible; it unmounts when the pick moves on. */}
 			{surface === "bar" && tryAutoCoachEligible(modePick, launch.tryAutoCoach) && (
 				<Suspense fallback={null}>
-					<LazyTryAutoCoachMark eligible anchor={modeSlot} />
+					<LazyTryAutoCoachMark eligible anchor={chipSlot} />
 				</Suspense>
 			)}
+			{gate}
 			<ConfirmDialog
 				open={effortConfirm.open}
 				onOpenChange={(open) =>

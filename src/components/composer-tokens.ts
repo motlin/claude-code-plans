@@ -103,9 +103,26 @@ export const BAR_MODEL_NAME_CLASS =
 	"text-start whitespace-nowrap supports-[min-width:calc-size(auto,size)]:line-clamp-1 supports-[min-width:calc-size(auto,size)]:break-all supports-[min-width:calc-size(auto,size)]:whitespace-normal supports-[min-width:calc-size(auto,size)]:min-w-[calc-size(max-content,min(size,10ch))]";
 export const BAR_EFFORT_LABEL_CLASS = "shrink-0 whitespace-pre text-muted-as-secondary";
 
-/** Upstream's trailing chin group: the model, the mode and the ring in one max-content grid. */
+/** Upstream's trailing chin group: the model with the mode chip, then the ring, in one max-content grid. */
 export const CHIN_PICKERS_CLASS =
 	"grid min-w-0 grid-flow-col auto-cols-[minmax(0,max-content)] items-center gap-1 compact:me-1";
+
+/**
+ * The session chin's model and mode chip pair (upstream's `u` and `p`), only while a chip shows: the picker gives way
+ * first, down to 3.5rem.
+ */
+export const CHIN_CHIP_PAIR_CLASS = "flex min-w-0 items-center gap-1";
+export const CHIN_CHIP_PAIR_MODEL_CLASS =
+	"flex min-w-14 shrink-[99999] items-center justify-end gap-1 empty:hidden in-data-box-over:min-w-0";
+
+/** The home bar's wrapper around the mode chip, which keeps at least 3.5rem. */
+export const ENVIRONMENT_CHIP_CLASS = "grid grid-cols-[minmax(3.5rem,max-content)]";
+
+/** The mode chip's box (upstream `composer-mode-chip`). */
+export const MODE_CHIP_CLASS = "flex h-control min-w-0 items-center rounded bg-alpha-1";
+
+/** Upstream's tucked mode trigger: out of sight and out of the row, but laid out, so its menu has an anchor. */
+export const TUCKED_MODE_CLASS = "pointer-events-none invisible absolute flex w-6";
 
 /** The usage ring's wrapper (upstream `span.flex.shrink-0.ms-px`). */
 export const USAGE_RING_WRAPPER_CLASS = "flex shrink-0 ms-px";
@@ -123,7 +140,7 @@ export const CHIN_ICON_INK_CLASS =
 /** The home composer's environment bar, which takes the chin's place under the card. */
 export const ENVIRONMENT_BAR_CLASS = "@container flex w-full min-w-0 flex-col mt-2 pt-0.5 -mb-0.5 md:pt-0 md:mb-0";
 
-/** The bar's trailing pickers group: model, then permissions, then the ring, pushed to the end. */
+/** The bar's trailing pickers group: model, then the mode chip, then the ring, pushed to the end. */
 export const ENVIRONMENT_PICKERS_CLASS = "flex grow items-center justify-end gap-x-1";
 
 /** Each bar control's surface slot (upstream's `rounded bg-[var(--epitaxy-transcript-surface,var(--cds-surface-1))]`). */

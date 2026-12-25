@@ -120,6 +120,20 @@ const GIT_STATUS =
 	uncommittedFiles: 0,
 };
 
+/** The mode trigger is invisible, so tests open its menu the way a user does: ⌥⌘M. */
+function openModeMenu()
+{
+	fireEvent.keyDown(
+		document.activeElement ?? document.body,
+		{
+			key: "µ",
+			code: "KeyM",
+			metaKey: true,
+			altKey: true,
+		},
+	);
+}
+
 const RECENTS = [recentSession("sess-1", "-users-dev-it-s", "it's")];
 
 interface LaunchCall
@@ -571,6 +585,7 @@ describe("HomeComposer", () =>
 				rowItems: [
 					"it'sHeadlessRun without a terminal: the app owns the CLI and drives it over stream-json",
 					"Opus 4.8 Medium",
+					"PlanPermission mode: Plan",
 					"Plan",
 					"",
 				],
@@ -581,6 +596,7 @@ describe("HomeComposer", () =>
 	it("collapses the folder chip to its icon once the bar's pickers overflow the row", async () =>
 	{
 		const resizeCallbacks: ResizeObserverCallback[] = [];
+		const observed: (string | null)[] = [];
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -589,8 +605,9 @@ describe("HomeComposer", () =>
 				{
 					resizeCallbacks.push(callback);
 				}
-				observe()
+				observe(target: Element)
 				{
+					observed.push(target.getAttribute("data-testid"));
 				}
 				unobserve()
 				{
@@ -632,7 +649,17 @@ describe("HomeComposer", () =>
 				for (const callback of resizeCallbacks) callback([], {} as ResizeObserver);
 			});
 
-			expect(folder.hasAttribute("data-icon-only")).toBe(true);
+			expect(
+				{
+					iconOnly: folder.hasAttribute("data-icon-only"),
+					observed: observed.filter((testId) => testId?.startsWith("environment-bar-")),
+				},
+			).toStrictEqual(
+				{
+					iconOnly: true,
+					observed: ["environment-bar-row", "environment-bar-mode-chip"],
+				},
+			);
 		}
 		finally
 		{
@@ -1058,14 +1085,7 @@ describe("HomeComposer", () =>
 		{
 			expect(screen.queryByRole("menu")).toBeNull();
 		});
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: /^Permissions: /,
-				},
-			),
-		);
+		openModeMenu();
 		fireEvent.click(
 			within(await screen.findByRole("menu")).getByRole(
 				"menuitemradio",
@@ -2710,14 +2730,7 @@ describe("HomeComposer", () =>
 
 		async function pickMode(name: RegExp)
 		{
-			fireEvent.click(
-				screen.getByRole(
-					"button",
-					{
-						name: /^Permissions: /,
-					},
-				),
-			);
+			openModeMenu();
 			fireEvent.click(
 				within(await screen.findByRole("menu")).getByRole(
 					"menuitemradio",
@@ -3313,14 +3326,7 @@ describe("HomeComposer", () =>
 				await pickModel("Haiku 4.5", true);
 				const demotedReadout = modeReadout();
 				const toast = (await findToast()).textContent;
-				fireEvent.click(
-					screen.getByRole(
-						"button",
-						{
-							name: /^Permissions: /,
-						},
-					),
-				);
+				openModeMenu();
 				const rows = within(await screen.findByRole("menu")).getAllByRole("menuitemradio");
 				const autoRow = rows.at(-1)!;
 				const menuRows = rows.map((row) => [

@@ -25,19 +25,19 @@ export interface EnvironmentBarIconOnly
 	rowRef: (el: HTMLDivElement | null) => (() => void) | undefined;
 	chipsRef: RefObject<HTMLDivElement | null>;
 	pickersRef: RefObject<HTMLDivElement | null>;
-	modeRef: RefObject<HTMLDivElement | null>;
+	modeChipRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
  * The bar's layout identity: the chip labels stay in the DOM as `sr-only` text while collapsed, so this holds
  * steady then, and picking another folder, model or mode changes it.
  */
-function signature(chips: HTMLElement, pickers: HTMLElement, mode: HTMLElement | null, wrapped: boolean): string
+function signature(chips: HTMLElement, pickers: HTMLElement, modeChip: HTMLElement | null, wrapped: boolean): string
 {
 	return [
 		chips.textContent,
 		pickers.textContent,
-		mode === null ? 0 : Math.round(mode.getBoundingClientRect().width),
+		modeChip === null ? 0 : Math.round(modeChip.getBoundingClientRect().width),
 		wrapped,
 	].join("|");
 }
@@ -53,7 +53,7 @@ export function useEnvironmentBarIconOnly(): EnvironmentBarIconOnly
 	const [iconOnly, setIconOnly] = useState(false);
 	const chipsRef = useRef<HTMLDivElement | null>(null);
 	const pickersRef = useRef<HTMLDivElement | null>(null);
-	const modeRef = useRef<HTMLDivElement | null>(null);
+	const modeChipRef = useRef<HTMLDivElement | null>(null);
 	const collapsedRef = useRef(false);
 	const savedRef = useRef<Saved | undefined>(undefined);
 
@@ -77,7 +77,7 @@ export function useEnvironmentBarIconOnly(): EnvironmentBarIconOnly
 					if (
 						saved !== undefined &&
 						row.width < saved.need + HYSTERESIS_PX &&
-						saved.signature === signature(chips, pickers, modeRef.current, wrapped)
+						saved.signature === signature(chips, pickers, modeChipRef.current, wrapped)
 					)
 					{
 						return;
@@ -95,7 +95,7 @@ export function useEnvironmentBarIconOnly(): EnvironmentBarIconOnly
 					savedRef.current =
 					{
 						need: row.width + overflow,
-						signature: signature(chips, pickers, modeRef.current, wrapped),
+						signature: signature(chips, pickers, modeChipRef.current, wrapped),
 					};
 					next = true;
 				}
@@ -108,7 +108,7 @@ export function useEnvironmentBarIconOnly(): EnvironmentBarIconOnly
 		};
 		const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
 		resizeObserver?.observe(rowEl);
-		if (modeRef.current !== null) resizeObserver?.observe(modeRef.current);
+		if (modeChipRef.current !== null) resizeObserver?.observe(modeChipRef.current);
 		const mutationObserver = new MutationObserver(measure);
 		mutationObserver.observe(
 			rowEl,
@@ -130,6 +130,6 @@ export function useEnvironmentBarIconOnly(): EnvironmentBarIconOnly
 		rowRef,
 		chipsRef,
 		pickersRef,
-		modeRef,
+		modeChipRef,
 	};
 }

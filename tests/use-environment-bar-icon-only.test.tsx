@@ -65,7 +65,7 @@ function collapsed(): boolean
 
 function Harness({chipText = "claude-code-plans"}: {chipText?: string})
 {
-	const {iconOnly, rowRef, chipsRef, pickersRef, modeRef} = useEnvironmentBarIconOnly();
+	const {iconOnly, rowRef, chipsRef, pickersRef, modeChipRef} = useEnvironmentBarIconOnly();
 	return (
 		<div
 			data-testid="row"
@@ -82,8 +82,8 @@ function Harness({chipText = "claude-code-plans"}: {chipText?: string})
 			</div>
 			<div data-testid="pickers" ref={pickersRef}>
 				Opus
-				<div data-testid="mode" ref={modeRef}>
-					Auto
+				<div data-testid="mode-chip" ref={modeChipRef}>
+					Plan
 				</div>
 			</div>
 		</div>
@@ -139,7 +139,7 @@ beforeEach(() =>
 				return rect(geometry.chipsLeft(isCollapsed), geometry.chipsRight(isCollapsed));
 			case "pickers":
 				return rect(geometry.pickersRight(isCollapsed) - 150, geometry.pickersRight(isCollapsed));
-			case "mode":
+			case "mode-chip":
 				return rect(0, geometry.modeWidth);
 			default:
 				return rect(0, 0);
@@ -265,11 +265,11 @@ describe("useEnvironmentBarIconOnly", () =>
 		expect(collapsed()).toBe(false);
 	});
 
-	it("observes the row and the mode slot, and disconnects both observers on unmount", () =>
+	it("observes the row and the mode chip's slot, and disconnects both observers on unmount", () =>
 	{
 		const {unmount} = render(<Harness />);
 		const observer = observers.at(-1)!;
-		expect(observer.targets.map((el) => (el as HTMLElement).dataset["testid"])).toStrictEqual(["row", "mode"]);
+		expect(observer.targets.map((el) => (el as HTMLElement).dataset["testid"])).toStrictEqual(["row", "mode-chip"]);
 		unmount();
 
 		expect(

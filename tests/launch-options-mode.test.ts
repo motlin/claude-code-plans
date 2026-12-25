@@ -222,7 +222,7 @@ describe("modeMenuItems badges (upstream's ar/or over the permission rows)", () 
 
 describe("modeChip (upstream's QF)", () =>
 {
-	it("names any known mode but Auto, warns for Bypass and for Manual under a recommended Auto, and rests on Auto only when it is offered", () =>
+	it("names any known mode but Auto, warns for Bypass and for Manual under a recommended Auto, and rests on Auto only when it is offered, both only once the badge settings load", () =>
 	{
 		const badges =
 		{
@@ -276,6 +276,13 @@ describe("modeChip (upstream's QF)", () =>
 					{
 						...open,
 						mode: "default",
+					},
+				),
+				manualSettling: modeChip(
+					{
+						...open,
+						mode: "default",
+						badges: undefined,
 					},
 				),
 				manualNotRecommended: modeChip(
@@ -335,6 +342,10 @@ describe("modeChip (upstream's QF)", () =>
 					label: "Manual",
 					warning: "Claude asks before making changes. Auto is recommended.",
 					resting,
+				},
+				manualSettling:
+				{
+					label: "Manual",
 				},
 				manualNotRecommended:
 				{

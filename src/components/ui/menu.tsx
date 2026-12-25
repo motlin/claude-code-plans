@@ -1296,12 +1296,15 @@ export function MenuSubTrigger({children, icon, value, valueAccent, trailing, ..
 export function MenuSubContent({
 	children,
 	className,
+	maxWidthClass,
 	side,
 	align = "start",
 	sideOffset = 2,
 }: {
 	children: ReactNode;
 	className?: string;
+	/** Replaces the default `max-w-[320px]` cap. */
+	maxWidthClass?: string;
 	/** Defaults to inline-end; upstream's composer model submenus open to `inline-start` (left in LTR). */
 	side?: MenuContentProps["side"];
 	align?: MenuContentProps["align"];
@@ -1318,6 +1321,12 @@ export function MenuSubContent({
 			align={align}
 			sideOffset={sideOffset}
 			alignOffset={0}
+			{...(maxWidthClass === undefined
+				? {}
+				:
+					{
+						maxWidthClass,
+					})}
 			{...(anchor === undefined
 				? {}
 				:

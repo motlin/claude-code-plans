@@ -741,7 +741,7 @@ describe("Composer", () =>
 			},
 		};
 
-		it("shows the model + effort picker, then the mode and the usage ring, all in upstream's trailing grid", () =>
+		it("shows the model + effort picker, then the mode chip and the usage ring over the tucked mode trigger, all in upstream's trailing grid", () =>
 		{
 			vi.useFakeTimers(
 				{
@@ -760,9 +760,9 @@ describe("Composer", () =>
 				/>,
 			);
 			const chin = document.querySelector('[data-cds="ChatComposerChin"]');
-			const labels = Array.from(chin?.querySelectorAll("[aria-label], [data-chin-mode]") ?? []).map(
-				(element) => element.getAttribute("aria-label") ?? element.textContent,
-			);
+			const labels = Array.from(
+				chin?.querySelectorAll("[aria-label], [data-chin-mode], [data-testid=composer-mode-chip]") ?? [],
+			).map((element) => element.getAttribute("aria-label") ?? element.textContent);
 			const row = chin?.querySelector(":scope > div > div > [data-chin-row]");
 			const [leading, trailing] = Array.from(row?.children ?? []);
 			const grid = trailing?.firstElementChild;
@@ -788,16 +788,20 @@ describe("Composer", () =>
 						button.getAttribute("data-cds"),
 					),
 					grid: grid?.className,
-					gridChildren: Array.from(grid?.children ?? [], (child) =>
-						child.matches('[data-cds="ModelSelector"]') ? "model" : child.className,
-					),
-					mode: document.querySelector("[data-chin-mode]")?.closest(".inline-flex.min-w-0") !== null,
+					gridChildren: Array.from(grid?.children ?? [], (child) => child.className),
+					pair: Array.from(grid?.firstElementChild?.children ?? [], (child) => [
+						child.className,
+						child.firstElementChild?.getAttribute("data-cds") ??
+							child.firstElementChild?.getAttribute("data-testid"),
+					]),
+					mode: document.querySelector("[data-chin-mode]")?.parentElement?.className,
 					ringWrapper: ring.closest(".ms-px")?.parentElement === grid,
 				},
 			).toStrictEqual(
 				{
 					labels: [
 						"Model: Opus 5.5 Extra",
+						"Accept editsPermission mode: Accept edits",
 						"Accept edits",
 						"Usage: Weekly · all models: 65%, Resets Wed 2:31 AM",
 					],
@@ -812,19 +816,21 @@ describe("Composer", () =>
 						"ms-auto flex min-w-0 items-center gap-1 ps-2 [--upstream-text-body:calc(0.8125rem*var(--cds-rem-scale,1))] [--upstream-leading-body:calc(1.25rem*var(--cds-rem-scale,1))] [--cds-pad-md:calc(0.375rem*var(--cds-rem-scale,1))]",
 					controls: ["ModelSelector", "Button", "Button"],
 					grid: "grid min-w-0 grid-flow-col auto-cols-[minmax(0,max-content)] items-center gap-1 compact:me-1",
-					gridChildren: [
-						"model",
-						"inline-flex min-w-0 in-data-box-over:pointer-events-none in-data-box-over:invisible in-data-box-over:absolute in-data-box-over:flex in-data-box-over:w-6",
-						"flex shrink-0 ms-px",
-						"sr-only",
+					gridChildren: ["flex min-w-0 items-center gap-1", "flex shrink-0 ms-px", "sr-only"],
+					pair: [
+						[
+							"flex min-w-14 shrink-[99999] items-center justify-end gap-1 empty:hidden in-data-box-over:min-w-0",
+							"ModelSelector",
+						],
+						["contents", "composer-mode-chip"],
 					],
-					mode: true,
+					mode: "pointer-events-none invisible absolute flex w-6",
 					ringWrapper: true,
 				},
 			);
 		});
 
-		it("lays the home bar's pickers out as upstream's: model, permissions, ring, each in its surface slot", () =>
+		it("lays the home bar's pickers out as upstream's: model, mode chip, tucked permissions, ring", () =>
 		{
 			render(
 				<Composer
@@ -861,7 +867,15 @@ describe("Composer", () =>
 						(child) => child.className,
 					),
 					modelWrapper: model.parentElement?.closest(`[class="${SLOT}"]`) !== null,
-					mode: screen.getByTestId("environment-bar-mode").className,
+					chip: [
+						screen.getByTestId("environment-bar-mode-chip").className,
+						screen.getByTestId("composer-mode-chip").parentElement ===
+							screen.getByTestId("environment-bar-mode-chip"),
+					],
+					mode: [
+						screen.getByTestId("environment-bar-mode").className,
+						document.querySelector("[data-chin-mode]")?.parentElement?.className,
+					],
 					ringSlot: screen
 						.getByRole(
 							"button",
@@ -878,11 +892,12 @@ describe("Composer", () =>
 			).toStrictEqual(
 				{
 					pickers: "flex grow items-center justify-end gap-x-1",
-					order: ["environment-bar-model", "environment-bar-mode", SLOT],
+					order: ["environment-bar-model", "environment-bar-mode-chip", "environment-bar-mode", SLOT],
 					modelSlot: "flex items-center gap-1 empty:hidden",
 					modelGroup: [SLOT, "flex empty:hidden"],
 					modelWrapper: true,
-					mode: `${SLOT} shrink-0`,
+					chip: ["grid grid-cols-[minmax(3.5rem,max-content)]", true],
+					mode: [`${SLOT} shrink-0`, "pointer-events-none invisible absolute flex w-6"],
 					ringSlot: SLOT,
 					label: "flex min-w-0 items-center gap-1",
 					name: "text-start whitespace-nowrap supports-[min-width:calc-size(auto,size)]:line-clamp-1 supports-[min-width:calc-size(auto,size)]:break-all supports-[min-width:calc-size(auto,size)]:whitespace-normal supports-[min-width:calc-size(auto,size)]:min-w-[calc-size(max-content,min(size,10ch))]",

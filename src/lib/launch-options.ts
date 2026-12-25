@@ -238,6 +238,7 @@ export interface ModeChip
 /**
  * Upstream's `QF`: the chip for the session's `mode`, or null for Auto and for a mode not known yet. Upstream rests on
  * Manual where Auto has no row at all; a local menu always has one, so a locked Auto leaves the chip without an X.
+ * Until the badge settings load (upstream's `permissionModesSettled`), the chip is only the name: no warning and no X.
  */
 export function modeChip({
 	mode,
@@ -252,14 +253,17 @@ export function modeChip({
 }): ModeChip | null
 {
 	if (mode === null || mode === "auto") return null;
-	const auto = modeMenuItems(
-		bypassPermissionsAllowed,
-		{
-			...badges,
-			current: mode,
-		},
-		autoLockNote,
-	).find((item) => item.id === "auto" && item.disabled !== true);
+	const auto =
+		badges === undefined
+			? undefined
+			: modeMenuItems(
+					bypassPermissionsAllowed,
+					{
+						...badges,
+						current: mode,
+					},
+					autoLockNote,
+				).find((item) => item.id === "auto" && item.disabled !== true);
 	const chip: ModeChip =
 	{
 		label: MODE_LABELS[mode] ?? mode,

@@ -98,6 +98,7 @@ export function ModeMenu({
 	workspace,
 	onSelect,
 	surface,
+	finalFocus,
 }: ControlledMenuProps &
 	ModeMenuRowsProps &
 	{
@@ -107,6 +108,8 @@ export function ModeMenu({
 		/** The consent workspace key (`consentWorkspaceKey`), or "" before a folder is known. */
 		workspace: string;
 		onSelect: (mode: LaunchPermissionMode) => void;
+		/** The composer: the tucked trigger is invisible, so it can't take focus back when the menu closes. */
+		finalFocus: RefObject<HTMLElement | null>;
 	})
 {
 	const {guard, gate} = usePermissionModeGuard(workspace);
@@ -137,7 +140,7 @@ export function ModeMenu({
 						)}
 					</MenuTrigger>
 				</Tooltip>
-				<MenuContent side="top" maxWidthClass="max-w-96">
+				<MenuContent side="top" align="end" maxWidthClass="max-w-96" finalFocus={finalFocus}>
 					<MenuRadioGroup
 						label={bar ? "Permissions · this session" : "Mode"}
 						value={current}

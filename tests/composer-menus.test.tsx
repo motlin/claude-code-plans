@@ -112,6 +112,21 @@ const openEffort = () =>
 	);
 };
 
+/** The mode chip's name, its classes and tooltip, its hidden description and its X's label, or null with no chip. */
+function modeChipParts()
+{
+	const chip = screen.queryByTestId("composer-mode-chip");
+	if (chip === null) return null;
+	const name = chip.querySelector("[title]");
+	return {
+		text: name?.textContent,
+		name: name?.className,
+		title: name?.getAttribute("title"),
+		description: chip.querySelector(".sr-only")?.textContent,
+		button: chip.querySelector("button")?.getAttribute("aria-label") ?? null,
+	};
+}
+
 function sendPrompt(text: string)
 {
 	const textarea = screen.getByRole(
@@ -263,6 +278,10 @@ describe("Composer mode menu", () =>
 				}}
 				currentLabel="Manual"
 				workspace=""
+				finalFocus={
+				{
+					current: null,
+				}}
 				onSelect={() =>
 				{
 				}}
@@ -645,6 +664,11 @@ describe("Composer mode menu consent guard", () =>
 						onSend={onSend}
 						chin={CHIN}
 						bypassPermissionsAllowed
+						modeBadges={
+						{
+							defaultMode: null,
+							recommendAuto: true,
+						}}
 						permissionCwd={cwd}
 						{...(live === undefined
 							? {}
@@ -681,9 +705,19 @@ describe("Composer mode menu consent guard", () =>
 
 	const readout = () => document.querySelector("[data-chin-mode]")?.textContent;
 
-	it("asks before the first Bypass in a folder, stores the ack on confirm, then applies the pick", async () =>
+	it("asks before the first Bypass in a folder, stores the ack on confirm, then applies the pick, which the chip names and its X undoes", async () =>
 	{
-		const {onSend, posts} = renderGuarded();
+		const {onSend, posts} = renderGuarded(
+			{
+				consent:
+				{
+					autoModeIsDefault: false,
+					autoConsented: true,
+					acks: [],
+				},
+			},
+		);
+		const chip = modeChipParts();
 		await pickMode(/Bypass permissions/);
 		const dialog = await screen.findByRole("alertdialog");
 		const text = dialog.textContent;
@@ -706,12 +740,34 @@ describe("Composer mode menu consent guard", () =>
 			expect(posts).toHaveLength(1);
 		});
 		sendPrompt("Continue Erin's test");
+		const after = readout();
+		const bypassChip = modeChipParts();
+		const seat = document.querySelector("[data-chin-mode]")?.parentElement?.className;
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Switch to Auto",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(modeChipParts()).toBeNull();
+		});
+		const focused = document.activeElement?.getAttribute("aria-label");
+		sendPrompt("Continue Erin's test on Auto");
 
 		expect(
 			{
 				text,
 				before,
-				after: readout(),
+				chip,
+				after,
+				bypassChip,
+				seat,
+				focused,
+				announced: document.querySelector('[data-announce-key="code-permission-mode"]')?.textContent,
 				posts,
 				calls: onSend.mock.calls,
 			},
@@ -719,7 +775,26 @@ describe("Composer mode menu consent guard", () =>
 			{
 				text: BYPASS_DIALOG_TEXT,
 				before: "Manual",
+				chip:
+				{
+					text: "Manual",
+					name: "cursor-default truncate ps-md text-body font-control-regular text-warning",
+					title: "Claude asks before making changes. Auto is recommended.",
+					description: "Permission mode: Manual Claude asks before making changes. Auto is recommended.",
+					button: "Switch to Auto",
+				},
 				after: "Bypass",
+				bypassChip:
+				{
+					text: "Bypass permissions",
+					name: "cursor-default truncate ps-md text-body font-control-regular text-warning",
+					title: "Claude can modify or delete files without asking",
+					description: "Permission mode: Bypass permissions Claude can modify or delete files without asking",
+					button: "Switch to Auto",
+				},
+				seat: "pointer-events-none invisible absolute flex w-6",
+				focused: "Prompt",
+				announced: "Permission mode: Auto",
 				posts: [
 					{
 						mode: "bypassPermissions",
@@ -731,6 +806,12 @@ describe("Composer mode menu consent guard", () =>
 						"Continue Erin's test",
 						{
 							permissionMode: "bypassPermissions",
+						},
+					],
+					[
+						"Continue Erin's test on Auto",
+						{
+							permissionMode: "auto",
 						},
 					],
 				],
@@ -1046,20 +1127,17 @@ describe("Composer home bar permissions menu", () =>
 		try
 		{
 			renderHomeComposer();
-			const trigger = screen.getByRole(
-				"button",
-				{
-					name: "Permissions: Manual",
-				},
-			);
+			const trigger = document.querySelector("[data-chin-mode]") ?? document.body;
 
 			expect(
 				{
+					name: trigger.getAttribute("aria-label"),
 					text: trigger.textContent,
 					tooltip: hoverTooltip(trigger),
 				},
 			).toStrictEqual(
 				{
+					name: "Permissions: Manual",
 					text: "Manual",
 					tooltip: "Permissions⌥Option⌘CommandM",
 				},
@@ -5300,7 +5378,12 @@ describe("Composer + menu Connectors submenu", () =>
 			},
 		).toStrictEqual(
 			{
-				addMenu: ["Add files or photos", "Slash commands", "Connectors1 needs reconnection"],
+				addMenu: [
+					"Add files or photos",
+					"Slash commands",
+					"Connectors1 needs reconnection",
+					"Permission modeManual",
+				],
 				note: "1 needs reconnection",
 				submenu: [
 					{
@@ -5358,6 +5441,124 @@ describe("Composer + menu Connectors submenu", () =>
 					["Calendar enabled", "true", "base"],
 					["Docs enabled", "true", "base"],
 				],
+			},
+		);
+	});
+
+	it("ends in a Permission mode submenu of unnumbered, headless rows, whose pick closes every menu and shows in the chip", async () =>
+	{
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
+		async function openPermissionMode(chin: ComposerState)
+		{
+			render(
+				<QueryClientProvider client={queryClient}>
+					<Composer variant="session" draftKey="session-alice" onSend={vi.fn<OnSend>()} chin={chin} />
+				</QueryClientProvider>,
+			);
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Add",
+					},
+				),
+			);
+			const menu = await screen.findByRole("menu");
+			const row = within(menu).getAllByRole("menuitem").at(-1)!;
+			act(() =>
+			{
+				row.focus();
+			});
+			fireEvent.keyDown(
+				row,
+				{
+					key: "ArrowRight",
+				},
+			);
+			await waitFor(() =>
+			{
+				expect(screen.getAllByRole("menu")).toHaveLength(2);
+			});
+			const submenu = screen.getAllByRole("menu").find((candidate) => candidate !== menu)!;
+			return {
+				submenu,
+				facts:
+				{
+					title: row.querySelector("[data-menu-sub-label]")?.textContent,
+					popup: row.getAttribute("aria-haspopup"),
+					hint: row.querySelector("[data-menu-value]")?.textContent,
+					rows: within(submenu)
+						.getAllByRole("menuitemradio")
+						.map((item) => [
+							item.getAttribute("role"),
+							item.querySelector("[data-menu-item-label]")?.textContent,
+							item.getAttribute("aria-checked"),
+						]),
+					headers: submenu.querySelectorAll("[data-menu-label]").length,
+					digits: submenu.querySelectorAll("[data-accelerator]").length,
+				},
+			};
+		}
+
+		const manual = await openPermissionMode(CHIN);
+		fireEvent.click(
+			within(manual.submenu).getByRole(
+				"menuitemradio",
+				{
+					name: /^Plan/,
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryAllByRole("menu")).toStrictEqual([]);
+		});
+		const picked =
+		{
+			chip: modeChipParts()?.text,
+			focused: document.activeElement?.getAttribute("aria-label"),
+		};
+		cleanup();
+		const bypass = await openPermissionMode(
+			{
+				...CHIN,
+				mode:
+				{
+					id: "bypassPermissions",
+					label: "Bypass",
+				},
+			},
+		);
+
+		const facts = (hint: string, checked: string | null) => (
+		{
+			title: "Permission mode",
+			popup: "menu",
+			hint,
+			rows: ["Auto", "Manual", "Accept edits", "Plan"].map((label) => [
+				"menuitemradio",
+				label,
+				String(label === checked),
+			]),
+			headers: 0,
+			digits: 0,
+		});
+		expect(
+			{
+				manual: manual.facts,
+				picked,
+				bypassNotAllowed: bypass.facts,
+			},
+		).toStrictEqual(
+			{
+				manual: facts("Manual", "Manual"),
+				picked:
+				{
+					chip: "Plan",
+					focused: "Prompt",
+				},
+				bypassNotAllowed: facts("Bypass permissions", null),
 			},
 		);
 	});
@@ -5532,7 +5733,7 @@ describe("Composer + menu Connectors submenu", () =>
 			{
 				rows: within(menu)
 					.getAllByRole("menuitem")
-					.map((item) => item.querySelector("[data-menu-item-title]")?.textContent),
+					.map((item) => item.querySelector("[data-menu-item-title], [data-menu-sub-label]")?.textContent),
 				disabled: row.hasAttribute("data-disabled"),
 				popup: row.getAttribute("aria-haspopup"),
 				icon: row.querySelector("svg")?.classList[1],
@@ -5541,7 +5742,7 @@ describe("Composer + menu Connectors submenu", () =>
 			},
 		).toStrictEqual(
 			{
-				rows: ["Add files or photos", "Slash commands", "Connectors"],
+				rows: ["Add files or photos", "Slash commands", "Connectors", "Permission mode"],
 				disabled: true,
 				popup: null,
 				icon: "lucide-blocks",
@@ -5575,14 +5776,14 @@ describe("Composer + menu Connectors submenu", () =>
 			{
 				rows: within(menu)
 					.getAllByRole("menuitem")
-					.map((item) => item.querySelector("[data-menu-item-title]")?.textContent),
+					.map((item) => item.querySelector("[data-menu-item-title], [data-menu-sub-label]")?.textContent),
 				popup: row.getAttribute("aria-haspopup"),
 				disabled: row.hasAttribute("data-disabled"),
 				icon: row.querySelector("svg")?.classList[1],
 			},
 		).toStrictEqual(
 			{
-				rows: ["Add files or photos", "Slash commands", "Add connectors"],
+				rows: ["Add files or photos", "Slash commands", "Add connectors", "Permission mode"],
 				popup: null,
 				disabled: false,
 				icon: "lucide-blocks",

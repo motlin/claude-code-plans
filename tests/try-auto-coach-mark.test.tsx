@@ -3,6 +3,7 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {Composer} from "../src/components/composer";
 import {TryAutoCoachMark} from "../src/components/try-auto-coach-mark";
 import {TRY_AUTO_COACH_KEY, readTryAutoCoachSeenAt, tryAutoCoachEligible} from "../src/lib/try-auto-coach";
 import {TITLED_LAYOUT, coachMarkLayout} from "./coach-mark-layout";
@@ -91,6 +92,70 @@ describe("TryAutoCoachMark", () =>
 				actionClass: null,
 			},
 		);
+	});
+
+	it("points at the home bar's mode chip, not the tucked mode trigger", async () =>
+	{
+		render(
+			<Composer
+				variant="home"
+				draftKey="home-alice"
+				onSend={() =>
+				{
+				}}
+				chin={
+				{
+					mode: null,
+					model: "Test model",
+					modelId: "claude-opus-5-5",
+					settingsModelId: "claude-opus-5-5",
+					settingsDefault: null,
+					availableModels: null,
+					fastMode: false,
+					fastModeBlocked: null,
+					effort:
+					{
+						id: "high",
+						label: "High",
+					},
+					usage: null,
+				}}
+				environment={<span>Alice's project</span>}
+				launchOptions={
+				{
+					permissionMode: "default",
+				}}
+				onLaunchOptionsChange={() =>
+				{
+				}}
+				tryAutoCoach={
+				{
+					autoModeIsDefault: true,
+					setup:
+					{
+						offered: true,
+						setupComplete: false,
+					},
+				}}
+			/>,
+		);
+		await act(async () => import("../src/components/try-auto-coach-mark"));
+		const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+		await act(async () => vi.advanceTimersByTimeAsync(500));
+		screen.getByRole(
+			"dialog",
+			{
+				name: "Try auto mode",
+			},
+		);
+		const slots = new Set(
+			measured.mock.contexts
+				.map((element) => (element as HTMLElement).dataset["testid"])
+				.filter((testId) => testId?.startsWith("environment-bar-mode")),
+		);
+		measured.mockRestore();
+
+		expect([...slots]).toStrictEqual(["environment-bar-mode-chip"]);
 	});
 
 	it("closes when Auto is picked", () =>

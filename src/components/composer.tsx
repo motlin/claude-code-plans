@@ -751,7 +751,7 @@ const EnvironmentBar = memo(function EnvironmentBar({
 	pickRef: Ref<ChinPickHandle>;
 })
 {
-	const {iconOnly, rowRef, chipsRef, pickersRef, modeRef} = useEnvironmentBarIconOnly();
+	const {iconOnly, rowRef, chipsRef, pickersRef, modeChipRef} = useEnvironmentBarIconOnly();
 	return (
 		<div data-testid="epitaxy-environment-bar" className={ENVIRONMENT_BAR_CLASS}>
 			<div ref={rowRef} data-testid="environment-bar-row" className={ENVIRONMENT_BAR_ROW_CLASS}>
@@ -772,7 +772,7 @@ const EnvironmentBar = memo(function EnvironmentBar({
 						surface="bar"
 						pickRef={pickRef}
 						pickersRef={pickersRef}
-						modeRef={modeRef}
+						modeChipRef={modeChipRef}
 					/>
 				)}
 			</div>
@@ -3612,6 +3612,7 @@ export function Composer({
 			modeBadges,
 			autoLockNote,
 			permissionWorkspace: consentWorkspaceKey(permissionCwd),
+			composerRef: textareaRef,
 			onPermissionModePick,
 			tryAutoCoach,
 		};
@@ -4006,6 +4007,8 @@ export function Composer({
 							active={active}
 							cwd={mentionCwd}
 							sessionId={variant === "session" ? draftKey : undefined}
+							chin={chin}
+							launch={launchControls}
 						/>
 					</div>
 					{slashOpen && (
