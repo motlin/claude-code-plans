@@ -1,12 +1,13 @@
 import {drizzle, type BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
 import {createHash} from "node:crypto";
-import {mkdirSync} from "node:fs";
+import {mkdirSync, renameSync, rmSync} from "node:fs";
 import {join, resolve} from "node:path";
 import {homedir} from "node:os";
 import * as schema from "./schema";
 import {instrumentDatabase} from "../perf/server-scope";
 import {nonEmpty} from "../non-empty";
+import {startWalCheckpointer} from "./wal-checkpointer";
 import {z} from "zod";
 
 type SchemaDb = BetterSQLite3Database<typeof schema> &
@@ -465,12 +466,11 @@ CREATE TABLE IF NOT EXISTS generated_titles (
 );
 `;
 
-const SchemaObjectRowsSchema = z.array(
+const TableRowsSchema = z.array(
 	z.strictObject(
 		{
-			type: z.enum(["table", "view", "trigger", "index"]),
 			name: z.string(),
-			sql: z.string().nullable(),
+			sql: z.string(),
 		},
 	),
 );
@@ -480,45 +480,18 @@ function normalizeDdl(ddl: string): string
 	return ddl.replaceAll("IF NOT EXISTS ", "").replaceAll(/\s+/g, " ");
 }
 
-/** True for a user-state table (see INDEX_DB_TABLES) created by the same definition CREATE_TABLES_SQL has now. */
-function isCurrentUserStateTable({type, name, sql}: {type: string; name: string; sql: string | null}): boolean
+/** The user-state tables (see INDEX_DB_TABLES) created by the same definition CREATE_TABLES_SQL has now. */
+function currentUserStateTables(sqlite: Database.Database): string[]
 {
-	return (
-		type === "table" &&
-		schema.INDEX_DB_TABLES[name] === "user-state" &&
-		sql !== null &&
-		normalizeDdl(CREATE_TABLES_SQL).includes(`${normalizeDdl(sql)};`)
-	);
-}
-
-// A schema version or DDL fingerprint mismatch drops everything in the index
-// database but the user-state tables whose own definition is unchanged, and
-// recreates the rest from CREATE_TABLES_SQL + CREATE_FTS_SQL. There is no
-// migration chain: DDL edits rebuild by themselves; bump SCHEMA_VERSION for an
-// indexed-data change that leaves the DDL alone.
-function dropStaleObjects(sqlite: Database.Database): void
-{
-	// An index without SQL backs a PRIMARY KEY or UNIQUE constraint and goes with its table.
-	const rows = sqlite
-		.prepare(
-			`SELECT type, name, sql FROM sqlite_master
-       WHERE name NOT LIKE 'sqlite_%' AND (type != 'index' OR sql IS NOT NULL)`,
+	const currentDdl = normalizeDdl(CREATE_TABLES_SQL);
+	return TableRowsSchema.parse(
+		sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all(),
+	)
+		.filter(
+			({name, sql}) =>
+				schema.INDEX_DB_TABLES[name] === "user-state" && currentDdl.includes(`${normalizeDdl(sql)};`),
 		)
-		.all();
-	const objects = SchemaObjectRowsSchema.parse(rows).filter((object) => !isCurrentUserStateTable(object));
-	const isVirtual = (object: {sql: string | null}) => /^CREATE VIRTUAL TABLE/i.test(object.sql ?? "");
-	// Virtual tables first: dropping one also drops its FTS5 shadow tables.
-	const ordered = [
-		...objects.filter((object) => object.type === "trigger"),
-		...objects.filter((object) => object.type === "view"),
-		...objects.filter((object) => object.type === "index"),
-		...objects.filter((object) => object.type === "table" && isVirtual(object)),
-		...objects.filter((object) => object.type === "table" && !isVirtual(object)),
-	];
-	for (const {type, name} of ordered)
-	{
-		sqlite.exec(`DROP ${type.toUpperCase()} IF EXISTS "${name.replaceAll('"', '""')}"`);
-	}
+		.map(({name}) => name);
 }
 
 /**
@@ -553,24 +526,73 @@ function initIndexDb(sqlite: Database.Database): void
 {
 	sqlite.pragma("journal_mode = WAL");
 	sqlite.pragma("foreign_keys = ON");
-
-	if (
-		readMetadata(sqlite, "schema_version") !== schema.SCHEMA_VERSION ||
-		readMetadata(sqlite, "schema_fingerprint") !== INDEX_SCHEMA_FINGERPRINT
-	)
-	{
-		sqlite.transaction(() =>
-		{
-			dropStaleObjects(sqlite);
-		})();
-	}
-
 	sqlite.exec(CREATE_TABLES_SQL);
 	sqlite.exec(CREATE_FTS_SQL);
 	const stamp = sqlite.prepare("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)");
 	stamp.run("schema_version", schema.SCHEMA_VERSION);
 	stamp.run("schema_fingerprint", INDEX_SCHEMA_FINGERPRINT);
 }
+
+function removeDatabaseFiles(path: string, suffixes: readonly string[]): void
+{
+	for (const suffix of suffixes)
+	{
+		rmSync(
+			`${path}${suffix}`,
+			{
+				force: true,
+			},
+		);
+	}
+}
+
+/**
+ * Replaces the index database with a new file that has the current schema and the old file's user-state tables whose
+ * own definition is unchanged. Dropping the old tables in place instead reads every one of their pages to free them:
+ * 15 s of waiting for the disk on a 1.9 GB database. The old file stays complete until the rename, so a crash before
+ * it only repeats the rebuild.
+ */
+function rebuildIndexDb(path: string, userStateTables: readonly string[]): void
+{
+	const rebuildPath = `${path}.rebuild`;
+	removeDatabaseFiles(rebuildPath, ["", "-wal", "-shm"]);
+	const rebuilt = openSqlite(rebuildPath);
+	initIndexDb(rebuilt);
+	rebuilt.prepare("ATTACH DATABASE ? AS stale").run(path);
+	rebuilt.transaction(() =>
+	{
+		for (const table of userStateTables)
+		{
+			rebuilt.exec(`INSERT INTO main."${table}" SELECT * FROM stale."${table}"`);
+		}
+	})();
+	rebuilt.close();
+	// Closing removed the old WAL, unless another program has the file open. The new file must never be read with it.
+	removeDatabaseFiles(path, ["-wal", "-shm"]);
+	renameSync(rebuildPath, path);
+}
+
+// A schema version or DDL fingerprint mismatch rebuilds the index database from
+// CREATE_TABLES_SQL + CREATE_FTS_SQL, keeping only user state. There is no
+// migration chain: DDL edits rebuild by themselves; bump SCHEMA_VERSION for an
+// indexed-data change that leaves the DDL alone.
+function openIndexSqlite(path: string): Database.Database
+{
+	let sqlite = openSqlite(path);
+	if (
+		readMetadata(sqlite, "schema_version") !== schema.SCHEMA_VERSION ||
+		readMetadata(sqlite, "schema_fingerprint") !== INDEX_SCHEMA_FINGERPRINT
+	)
+	{
+		const userStateTables = currentUserStateTables(sqlite);
+		sqlite.close();
+		rebuildIndexDb(path, userStateTables);
+		sqlite = openSqlite(path);
+	}
+	initIndexDb(sqlite);
+	return sqlite;
+}
+
 function initSummariesDb(sqlite: Database.Database): void
 {
 	sqlite.pragma("journal_mode = WAL");
@@ -582,12 +604,22 @@ function initSummariesDb(sqlite: Database.Database): void
  * before failing with SQLITE_BUSY. better-sqlite3 waits by sleeping the
  * thread, so while it waits the server answers nothing: in dev, nitro's proxy
  * then fails every request with "connect ETIMEDOUT". Keep this short. Each
- * process holds one connection per database (see claimDatabaseFiles) and a
+ * process holds one writing connection per database (see claimDatabaseFiles;
+ * the checkpoint worker's never takes the write lock) and a
  * restarting server releases its connection before the next instance opens
  * one, and claimCacheDir keeps a second process (another server on another
  * port) out, so another writer is never expected.
  */
 const BUSY_TIMEOUT_MS = 250;
+
+/** How often the checkpoint worker copies new WAL content into the databases. */
+const CHECKPOINT_INTERVAL_MS = 2_000;
+
+/**
+ * The WAL size, in 4 KiB pages (256 MiB), past which a commit checkpoints by itself, blocking the server while the disk
+ * catches up. The checkpoint worker keeps the WAL far smaller, except while a long scan writes without a pause.
+ */
+const COMMIT_CHECKPOINT_PAGES = 65_536;
 
 /**
  * Wraps drizzle so every top-level transaction begins IMMEDIATE. A deferred
@@ -751,8 +783,7 @@ export function openAppDb(opts?: {cacheDir?: string | undefined}): AppDb
 	try
 	{
 		releaseCacheDir = claimCacheDir(cacheDir);
-		const indexSqlite = openSqlite(indexPath);
-		initIndexDb(indexSqlite);
+		const indexSqlite = openIndexSqlite(indexPath);
 		instrumentDatabase(indexSqlite);
 		const indexDb = openDrizzle(indexSqlite);
 
@@ -761,11 +792,18 @@ export function openAppDb(opts?: {cacheDir?: string | undefined}): AppDb
 		instrumentDatabase(summariesSqlite);
 		const summariesDb = openDrizzle(summariesSqlite);
 
+		for (const sqlite of [indexSqlite, summariesSqlite])
+		{
+			sqlite.pragma(`wal_autocheckpoint = ${COMMIT_CHECKPOINT_PAGES}`);
+		}
+		const checkpointer = startWalCheckpointer([indexPath, summariesPath], CHECKPOINT_INTERVAL_MS);
+
 		return {
 			index: indexDb,
 			summaries: summariesDb,
 			close()
 			{
+				checkpointer.close();
 				indexSqlite.close();
 				summariesSqlite.close();
 				release();

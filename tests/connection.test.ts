@@ -1,13 +1,14 @@
-import {mkdtempSync, readFileSync, rmSync} from "node:fs";
+import {copyFileSync, mkdtempSync, readFileSync, rmSync, statSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import Database from "better-sqlite3";
 import {eq, sql} from "drizzle-orm";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {z} from "zod";
 import {INDEX_SCHEMA_FINGERPRINT, openAppDb, openTestDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
+import {startWalCheckpointer} from "../src/lib/db/wal-checkpointer";
 
 describe("openAppDb", () =>
 {
@@ -32,7 +33,7 @@ describe("openAppDb", () =>
 		expect(() => openAppDb()).toThrow(/must pass an explicit cacheDir/);
 	});
 
-	it("opens the databases when given an explicit cacheDir", () =>
+	it("opens the databases so that commits neither checkpoint a small WAL nor lose the crash safety of user state", () =>
 	{
 		const cacheDir = mkdtempSync(join(tmpdir(), "open-app-db-test-"));
 		tempDirs.push(cacheDir);
@@ -41,7 +42,79 @@ describe("openAppDb", () =>
 				cacheDir,
 			},
 		);
+		const settings = [db.index, db.summaries].map(({$client}) => (
+		{
+			journalMode: $client.pragma(
+				"journal_mode",
+				{
+					simple: true,
+				},
+			),
+			synchronous: $client.pragma(
+				"synchronous",
+				{
+					simple: true,
+				},
+			),
+			checkpointPages: $client.pragma(
+				"wal_autocheckpoint",
+				{
+					simple: true,
+				},
+			),
+		}));
 		db.close();
+
+		const expected =
+		{
+			journalMode: "wal",
+			synchronous: 1,
+			checkpointPages: 65_536,
+		};
+		expect(settings).toStrictEqual([expected, expected]);
+	});
+
+	it("moves committed rows from the WAL into the database file from another thread, until closed", async () =>
+	{
+		const cacheDir = mkdtempSync(join(tmpdir(), "open-app-db-test-"));
+		tempDirs.push(cacheDir);
+		const path = join(cacheDir, "test.db");
+		const sqlite = new Database(path);
+		sqlite.pragma("journal_mode = WAL");
+		sqlite.pragma("wal_autocheckpoint = 0");
+		sqlite.exec("CREATE TABLE people (name TEXT NOT NULL); INSERT INTO people VALUES ('Alice');");
+		/** The rows in the database file alone, without its WAL. */
+		const checkpointedPeople = () =>
+		{
+			const copy = join(cacheDir, "copy.db");
+			copyFileSync(path, copy);
+			const copied = new Database(copy);
+			try
+			{
+				return copied.prepare("SELECT name FROM people").pluck().all();
+			}
+			finally
+			{
+				copied.close();
+			}
+		};
+		expect(checkpointedPeople).toThrow("no such table: people");
+
+		const checkpointer = startWalCheckpointer([path], 5);
+		await vi.waitFor(() =>
+		{
+			expect(checkpointedPeople()).toStrictEqual(["Alice"]);
+		});
+		sqlite.exec("INSERT INTO people VALUES ('Bob')");
+		await vi.waitFor(() =>
+		{
+			expect(checkpointedPeople()).toStrictEqual(["Alice", "Bob"]);
+		});
+
+		checkpointer.close();
+		sqlite.exec("INSERT INTO people VALUES ('Charlie')");
+		expect(checkpointedPeople()).toStrictEqual(["Alice", "Bob"]);
+		sqlite.close();
 	});
 
 	it("refuses a second connection to a database file this process already has open, until the first closes", () =>
@@ -252,6 +325,7 @@ describe("openAppDb", () =>
 			INSERT INTO starred_sessions VALUES ('session-test-100', 1000);`);
 		stale.prepare("UPDATE metadata SET value = ? WHERE key = ?").run(staleValue, key);
 		stale.close();
+		const staleInode = statSync(join(cacheDir, "index.db")).ino;
 
 		openAppDb(
 			{
@@ -261,6 +335,8 @@ describe("openAppDb", () =>
 		const reopened = new Database(join(cacheDir, "index.db"));
 		const state =
 		{
+			// Dropping the old tables in place reads every one of their pages, so the rebuild starts a new file.
+			sameFile: statSync(join(cacheDir, "index.db")).ino === staleInode,
 			userState: readUserState(reopened),
 			projectColumns: reopened.prepare("SELECT name FROM pragma_table_info('projects')").pluck().all(),
 			projects: reopened.prepare("SELECT * FROM projects").all(),
@@ -277,6 +353,7 @@ describe("openAppDb", () =>
 
 		expect(state).toStrictEqual(
 			{
+				sameFile: false,
 				userState,
 				projectColumns: ["id", "name", "project_path", "updated_at"],
 				projects: [],
