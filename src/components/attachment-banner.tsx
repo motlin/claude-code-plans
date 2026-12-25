@@ -28,6 +28,7 @@ import
 	Workflow,
 	Wrench,
 	Zap,
+	type LucideIcon,
 } from "lucide-react";
 import {assertNever} from "../lib/assert-never";
 import {willRetryPhrase} from "../lib/customize/session-mcp-rows";
@@ -36,6 +37,8 @@ import {PeerMessageRow} from "./agent-message-row";
 import type {z} from "zod";
 import type {AttachmentPayload, GoalStatusAttachment, RenderedRoleSchema} from "../lib/schemas";
 import {AttachmentPayloadSchema} from "../lib/runtime-schemas";
+import {formatDuration} from "../lib/format-duration";
+import {formatTokensShort} from "../lib/session-usage-stats";
 import {formatTimestamp, formatRelativeTimestamp} from "../lib/timestamp-format";
 import {DebugLink} from "./debug-link";
 import {PlanLink} from "./plan-link";
@@ -855,13 +858,25 @@ function AttachmentContent({
 
 		// Verbose only: upstream draws no goal row, the rail's Goal card carries the state.
 		case "goal_status":
+		{
+			if (attachment.sentinel === true)
+			{
+				return (
+					<Banner
+						icon={<CircleCheck className="h-3.5 w-3.5" />}
+						label={`Goal ${attachment.met ? "cleared" : "set"}: ${attachment.condition}`}
+						{...shared}
+					/>
+				);
+			}
+			const {Icon, label} = goalCheckHeading(attachment);
 			return (
-				<Banner
-					icon={<CircleCheck className="h-3.5 w-3.5" />}
-					label={`Goal ${goalStatusVerb(attachment)}: ${attachment.condition}`}
-					{...shared}
-				/>
+				<Banner icon={<Icon className="h-3.5 w-3.5" />} label={label} {...shared}>
+					<span className="text-t6">Goal: {attachment.condition}</span>
+					{attachment.reason && <span className="text-t6">Reason: {attachment.reason}</span>}
+				</Banner>
 			);
+		}
 
 		// -- Commands --
 		case "queued_command":
@@ -1053,12 +1068,37 @@ function AttachmentContent({
 	}
 }
 
-/** A goal_status row's verb: a sentinel sets or clears the goal, a check finds it met, not met, or failed. */
-function goalStatusVerb({sentinel, met, failed}: GoalStatusAttachment): string
+/** A goal check's icon and title, in the CLI's wording (2.1.353). */
+function goalCheckHeading(check: GoalStatusAttachment):
 {
-	if (sentinel === true) return met ? "cleared" : "set";
-	if (failed === true) return "failed";
-	return met ? "met" : "not met";
+	Icon: LucideIcon;
+	label: string;
+}
+{
+	if (check.failed === true)
+		return {
+			Icon: OctagonX,
+			label: `Goal couldn't be achieved${goalRunTotals(check)}`,
+		};
+	if (check.met)
+		return {
+			Icon: CircleCheck,
+			label: `Goal achieved${goalRunTotals(check)}`,
+		};
+	return {
+		Icon: Hourglass,
+		label: "Goal not yet met… continuing",
+	};
+}
+
+/** The run's totals as " (1.0s · 3 turns · 42 tokens)", or "" when the check recorded none. */
+function goalRunTotals({durationMs, iterations, tokens}: GoalStatusAttachment): string
+{
+	const totals: string[] = [];
+	if (durationMs !== undefined) totals.push(formatDuration(durationMs));
+	if (iterations !== undefined) totals.push(`${iterations} ${iterations === 1 ? "turn" : "turns"}`);
+	if (tokens !== undefined) totals.push(`${formatTokensShort(tokens)} tokens`);
+	return totals.length === 0 ? "" : ` (${totals.join(" · ")})`;
 }
 
 const CONTEXT_ATTACHMENT_LABELS =

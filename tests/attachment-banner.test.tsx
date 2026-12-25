@@ -5,7 +5,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {render} from "@testing-library/react";
 import {createMemoryHistory, createRootRoute, createRouter, RouterProvider} from "@tanstack/react-router";
 import {AttachmentBanner} from "../src/components/attachment-banner";
-import {AttachmentPayloadSchema, type AttachmentPayload} from "../src/lib/schemas";
+import {AttachmentPayloadSchema, type AttachmentPayload, type GoalStatusAttachment} from "../src/lib/schemas";
 import {formatTimestamp} from "../src/lib/timestamp-format";
 
 function renderBanner(payload: AttachmentPayload): string
@@ -566,6 +566,81 @@ describe("AttachmentBanner", () =>
 
 		expect(html.match(/<span>([^<]*)<\/span>/)?.[1]).toStrictEqual(
 			"Token usage: 120,000 / 1,000,000 (880,000 left)",
+		);
+	});
+
+	it("words goal checks as the CLI does, with run totals, the condition and the reason", () =>
+	{
+		const goalBanner = (check: Omit<GoalStatusAttachment, "type" | "condition">) =>
+		{
+			const container = document.createElement("div");
+			container.innerHTML = renderBanner(
+				{
+					type: "goal_status",
+					condition: "fake goal",
+					...check,
+				},
+			);
+			return {
+				icon: container.querySelector("svg")?.classList.item(1),
+				texts: [...container.querySelectorAll("span:not(:has(svg))")].map((span) => span.textContent),
+			};
+		};
+
+		expect(
+			{
+				met: goalBanner(
+					{
+						met: true,
+						reason: "fake reason",
+						iterations: 3,
+						durationMs: 1000,
+						tokens: 42,
+					},
+				),
+				metWithoutTotals: goalBanner(
+					{
+						met: true,
+					},
+				),
+				failed: goalBanner(
+					{
+						met: false,
+						failed: true,
+						reason: "fake reason",
+						iterations: 1,
+					},
+				),
+				notMet: goalBanner(
+					{
+						met: false,
+						reason: "fake reason",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				met:
+				{
+					icon: "lucide-circle-check",
+					texts: ["Goal achieved (1.0s · 3 turns · 42 tokens)", "Goal: fake goal", "Reason: fake reason"],
+				},
+				metWithoutTotals:
+				{
+					icon: "lucide-circle-check",
+					texts: ["Goal achieved", "Goal: fake goal"],
+				},
+				failed:
+				{
+					icon: "lucide-octagon-x",
+					texts: ["Goal couldn't be achieved (1 turn)", "Goal: fake goal", "Reason: fake reason"],
+				},
+				notMet:
+				{
+					icon: "lucide-hourglass",
+					texts: ["Goal not yet met… continuing", "Goal: fake goal", "Reason: fake reason"],
+				},
+			},
 		);
 	});
 
