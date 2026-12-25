@@ -45,6 +45,7 @@ function RowFact({
 	label,
 	widthClass,
 	menu,
+	onReach,
 }: {
 	/** The end of upstream's `composer-row-*` test id. */
 	fact: "folder" | "environment" | "branch";
@@ -54,6 +55,8 @@ function RowFact({
 	/** When the words narrow or hide. */
 	widthClass: string;
 	menu: RowFactMenu | undefined;
+	/** The pointer or focus arrived on the button, so its menu may open next. */
+	onReach?: (() => void) | undefined;
 })
 {
 	const {later, leaveFocus, menuProps, contentProps} = useAfterMenuClose();
@@ -78,6 +81,8 @@ function RowFact({
 					data-testid={testId}
 					aria-label={`${name}: ${label}`}
 					className={ROW_FACT_BUTTON_CLASS}
+					onPointerEnter={onReach}
+					onFocus={onReach}
 				>
 					<span className="-ms-1 inline-flex">
 						<Icon name={icon} size="sm" className="-me-1" />
@@ -101,6 +106,7 @@ function RowFact({
 export function ComposerRowFacts({
 	facts: {folder, place, branch},
 	menus,
+	onReachBranch,
 }: {
 	facts: Facts;
 	/** Each fact's menu rows; a fact without them is plain text. */
@@ -110,6 +116,8 @@ export function ComposerRowFacts({
 		place?: RowFactMenu | undefined;
 		branch?: RowFactMenu | undefined;
 	};
+	/** The pointer or focus arrived on the branch button. */
+	onReachBranch?: () => void;
 })
 {
 	return (
@@ -144,6 +152,7 @@ export function ComposerRowFacts({
 					label={branch.label}
 					widthClass={branch.madeUp ? ROW_FACT_MADE_UP_BRANCH_CLASS : ROW_FACT_NAMED_WIDTH_CLASS}
 					menu={menus?.branch}
+					onReach={onReachBranch}
 				/>
 			)}
 		</div>

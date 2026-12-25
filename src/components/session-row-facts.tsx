@@ -22,6 +22,12 @@ const SwitchBranchMenu = deferredComponent(
 	},
 );
 
+/** Downloads the Switch branch row's chunk before the menu opens; opening it reports a download that failed. */
+function preloadSwitchBranchMenu(): void
+{
+	switchBranchMenu.preload().catch(() => undefined);
+}
+
 /** The branch fact's rows. */
 function BranchMenuItems({
 	sessionId,
@@ -77,6 +83,7 @@ export function SessionRowFacts({
 	return (
 		<ComposerRowFacts
 			facts={facts}
+			onReachBranch={preloadSwitchBranchMenu}
 			menus={
 			{
 				folder: () => <ProjectMenuItems sessionId={sessionId} session={session} withBranch={false} />,

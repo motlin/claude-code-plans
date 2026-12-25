@@ -285,6 +285,22 @@ it("lists the folder's branches under Switch branch, searchable, with the curren
 	mountComposer();
 	const urls = stubBranches(listBranches);
 	await renderFacts(null);
+	const preload = vi.spyOn(switchBranchMenu, "preload");
+	const preloads = ["Folder: example", "Branch: user/topic a"].map((name) =>
+	{
+		const button = screen.getByRole(
+			"button",
+			{
+				name,
+			},
+		);
+		return [fireEvent.pointerEnter, fireEvent.focus].map((reach) =>
+		{
+			preload.mockClear();
+			reach(button);
+			return preload.mock.calls.length;
+		});
+	});
 	const rows = await openRows("Branch: user/topic a");
 	const urlsBeforeOpening = [...urls];
 	fireEvent.click(
@@ -325,6 +341,7 @@ it("lists the folder's branches under Switch branch, searchable, with the curren
 
 	expect(
 		{
+			preloads,
 			rows,
 			urlsBeforeOpening,
 			loading,
@@ -335,6 +352,10 @@ it("lists the folder's branches under Switch branch, searchable, with the curren
 		},
 	).toStrictEqual(
 		{
+			preloads: [
+				[0, 0],
+				[1, 1],
+			],
 			rows: ["Switch branchAsks Claude", "Copy branch name"],
 			urlsBeforeOpening: [],
 			loading: "Loading branches…",
