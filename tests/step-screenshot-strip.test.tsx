@@ -6,7 +6,11 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {StepScreenshotStrip, StepScreenshots} from "../src/components/step-screenshot-strip";
 import type {ToolResultImage} from "../src/lib/session-utils";
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 function shots(count: number): ToolResultImage[]
 {
@@ -64,11 +68,36 @@ describe("StepScreenshotStrip", () =>
 		);
 	});
 
-	it("labels two shots 'Screenshot N of 2'", () =>
+	it("labels two shots 'Screenshot N of 2', and draws a failed one as an unavailable image that is no button", () =>
 	{
-		render(<StepScreenshotStrip shots={shots(2)} captions={["Read a.png", "Read b.png"]} />);
+		const {container} = render(<StepScreenshotStrip shots={shots(2)} captions={["Read a.png", "Read b.png"]} />);
 
 		expect(thumbLabels()).toStrictEqual(["Screenshot 1 of 2", "Screenshot 2 of 2"]);
+
+		vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+		fireEvent.error(container.querySelector("img")!);
+		const failed = screen.getByRole("img");
+
+		expect(
+			{
+				buttons: thumbLabels(),
+				failed: failed.getAttribute("aria-label"),
+				describedBy: document.getElementById(failed.getAttribute("aria-describedby")!)?.textContent,
+				tabIndex: failed.getAttribute("tabindex"),
+				glyphs: failed.querySelectorAll("[data-cds=Icon]").length,
+				// Both images stay, so the viewer still finds the second one's thumbnail by position.
+				images: [...container.querySelectorAll("img")].map((image) => image.getAttribute("src")),
+			},
+		).toStrictEqual(
+			{
+				buttons: ["Screenshot 2 of 2"],
+				failed: "Screenshot 1 of 2, image unavailable",
+				describedBy: "Read a.png",
+				tabIndex: null,
+				glyphs: 1,
+				images: ["data:image/png;base64,IMG1", "data:image/png;base64,IMG2"],
+			},
+		);
 	});
 
 	it("shows only the last three of five shots behind +2 (desktop) and +4 (phone) counters", () =>

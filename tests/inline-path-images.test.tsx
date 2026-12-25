@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {inlinePathImages} from "../src/components/inline-path-images";
 import {extractInlineImagePaths, isPathInsideAllowedImageRoot} from "../src/components/inline-image-paths";
 import {SessionChat} from "../src/components/session-chat";
+import {UserAttachments} from "../src/components/user-attachments";
 import type {SentFile} from "../src/lib/prompt-parts";
 import type {SessionLine} from "../src/lib/sessions";
 import {stubSettings} from "./helpers/fake-settings";
@@ -69,6 +70,7 @@ afterEach(() =>
 {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 describe("inline path extraction", () =>
@@ -171,6 +173,25 @@ describe("client-side image root filtering", () =>
 	});
 });
 
+/** Each sent tile: a picture that opens the viewer, or upstream's failed tile. */
+function sentTiles(container: HTMLElement)
+{
+	return [...container.querySelectorAll("[data-attachment-tile]")].map((tile) =>
+	{
+		const media = tile.firstElementChild;
+		const image = tile.querySelector("img");
+		return {
+			className: tile.className,
+			control: tile.querySelector("[role=button]")?.getAttribute("aria-label"),
+			tabIndex: media?.getAttribute("tabindex"),
+			src: image?.getAttribute("src"),
+			alt: image?.getAttribute("alt"),
+			glyphs: tile.querySelectorAll("[data-cds=Icon]").length,
+			text: tile.textContent,
+		};
+	});
+}
+
 describe("SessionChat integration", () =>
 {
 	function chatWith(content: unknown[])
@@ -223,7 +244,7 @@ describe("SessionChat integration", () =>
 		},
 	};
 
-	it("draws a message's pasted and referenced images as upstream's tile strip above the bubble, ignoring assistant paths", () =>
+	it("draws a message's pasted and referenced images as upstream's tile strip above the bubble, ignoring assistant paths, and a failed one as upstream's failed tile", () =>
 	{
 		const container = chatWith([
 			{
@@ -232,6 +253,22 @@ describe("SessionChat integration", () =>
 			},
 			pasted,
 		]);
+		const pastedTile =
+		{
+			className: "attachment-tile",
+			control: "Open Attached image",
+			tabIndex: "0",
+			src: "data:image/png;base64,ZmFrZQ==",
+			alt: "",
+			glyphs: 0,
+			text: "",
+		};
+		const referencedTile =
+		{
+			...pastedTile,
+			control: `Open Referenced file ${ALLOWED_ROOT}/alice.png`,
+			src: "/api/image?path=%2Ftmp%2Ftest%2Fimages%2Falice.png",
+		};
 		const strip = container.querySelector("[data-attachments]");
 		const bubble = container.querySelector(".user-message-bubble");
 
@@ -242,36 +279,113 @@ describe("SessionChat integration", () =>
 					strip !== null &&
 					bubble !== null &&
 					Boolean(strip.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING),
-				tiles: [...(strip?.querySelectorAll("[data-attachment-tile]") ?? [])].map((tile) => (
-				{
-					className: tile.className,
-					control: tile.querySelector("[role=button]")?.getAttribute("aria-label"),
-					src: tile.querySelector("img")?.getAttribute("src"),
-					alt: tile.querySelector("img")?.getAttribute("alt"),
-				})),
+				tiles: sentTiles(container),
 				allImages: container.querySelectorAll("img").length,
 			},
 		).toStrictEqual(
 			{
 				strip: "attachment-strip",
 				aboveBubble: true,
-				tiles: [
-					{
-						className: "attachment-tile",
-						control: "Open Attached image",
-						src: "data:image/png;base64,ZmFrZQ==",
-						alt: "",
-					},
-					{
-						className: "attachment-tile",
-						control: `Open Referenced file ${ALLOWED_ROOT}/alice.png`,
-						src: "/api/image?path=%2Ftmp%2Ftest%2Fimages%2Falice.png",
-						alt: "",
-					},
-				],
+				tiles: [pastedTile, referencedTile],
 				allImages: 2,
 			},
 		);
+
+		const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
+		const image = strip!.querySelector("img")!;
+		fireEvent.error(image);
+		const incomplete = sentTiles(container);
+		complete.mockReturnValue(true);
+		fireEvent.error(image);
+		fireEvent.click(strip!.querySelector("[data-attachment-tile]")!.firstElementChild!);
+
+		expect(
+			{
+				incomplete,
+				failed: sentTiles(container),
+				viewer: screen.queryByRole("dialog"),
+			},
+		).toStrictEqual(
+			{
+				incomplete: [pastedTile, referencedTile],
+				failed: [
+					{
+						...pastedTile,
+						control: undefined,
+						tabIndex: "-1",
+						alt: "Attached image",
+						glyphs: 1,
+						text: "This image can’t be shown.",
+					},
+					referencedTile,
+				],
+				viewer: null,
+			},
+		);
+	});
+
+	it("draws the failed tile for an image that broke before React listened, until its src changes", async () =>
+	{
+		const broken = "data:image/png;base64,QlJPS0VO";
+		vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(function (this: HTMLImageElement)
+		{
+			return this.getAttribute("src") === broken;
+		});
+		HTMLImageElement.prototype.decode = async () => Promise.reject(new Error("EncodingError"));
+		const attachments = (src: string) => (
+			<UserAttachments
+				images={[
+					{
+						key: "a",
+						src,
+						label: "Alpha",
+					},
+				]}
+			/>
+		);
+		try
+		{
+			const {container, rerender} = render(attachments(broken));
+			await screen.findByText("This image can’t be shown.");
+			const failed = sentTiles(container);
+			rerender(attachments("/a2.png"));
+
+			expect(
+				{
+					failed,
+					replaced: sentTiles(container),
+				},
+			).toStrictEqual(
+				{
+					failed: [
+						{
+							className: "attachment-tile",
+							control: undefined,
+							tabIndex: "-1",
+							src: broken,
+							alt: "Alpha",
+							glyphs: 1,
+							text: "This image can’t be shown.",
+						},
+					],
+					replaced: [
+						{
+							className: "attachment-tile",
+							control: "Open Alpha",
+							tabIndex: "0",
+							src: "/a2.png",
+							alt: "",
+							glyphs: 0,
+							text: "",
+						},
+					],
+				},
+			);
+		}
+		finally
+		{
+			Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
+		}
 	});
 
 	it("draws a leading quoted image path as an image only, and the other leading files as tiles", () =>

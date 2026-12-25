@@ -27,6 +27,7 @@ import
 	type Point,
 	type Zoom,
 } from "../lib/image-zoom";
+import {useImageFailed} from "../hooks/use-image-failed";
 import {CdsButton} from "./ui/button";
 import {DialogPopup} from "./ui/dialog-popup";
 import {Icon} from "./ui/icon";
@@ -235,8 +236,7 @@ function Picture({
 	handlers: PictureHandlers | undefined;
 })
 {
-	const [failedSrc, setFailedSrc] = useState<string | null>(null);
-	const failed = failedSrc === image.src;
+	const {failed, onError} = useImageFailed(image.src);
 	return (
 		<div
 			{...handlers}
@@ -268,11 +268,7 @@ function Picture({
 						decoding={decoding}
 						draggable={false}
 						referrerPolicy="no-referrer"
-						onError={(event) =>
-						{
-							const {complete, naturalWidth} = event.currentTarget;
-							if (complete && naturalWidth === 0) setFailedSrc(image.src);
-						}}
+						onError={onError}
 						className="block max-h-[var(--slide-h)] max-w-[var(--slide-w)] rounded-md"
 					/>
 				</ImageContextMenu>

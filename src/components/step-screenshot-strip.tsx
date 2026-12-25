@@ -1,8 +1,10 @@
 import {PreviewCard} from "@base-ui/react/preview-card";
 import {lazy, type MouseEvent, type ReactNode, Suspense, useId, useRef, useState} from "react";
 
+import {useImageFailed} from "../hooks/use-image-failed";
 import type {ToolResultImage} from "../lib/session-utils";
 import {ImageContextMenu} from "./image-context-menu";
+import {Icon} from "./ui/icon";
 
 const ImageViewer = lazy(async () =>
 	import("./image-viewer").then((module) => (
@@ -214,18 +216,36 @@ interface ThumbnailProps
  * above it (side top, align end): the image over a caption and "N of M"
  * footer. The card ignores the pointer (upstream `hoverable: false`), so it
  * closes as the pointer leaves the thumbnail, and stays shut while the viewer
- * is open.
+ * is open. Upstream leaves a failed thumbnail as a collapsed button; ours is an
+ * image glyph in a 24px box that names itself unavailable and opens nothing.
  */
 function Thumbnail({shot, caption, descriptionId, groupIndex, total, lazy, viewerOpen, onOpen}: ThumbnailProps)
 {
 	const [previewOpen, setPreviewOpen] = useState(false);
 	const src = imageSrc(shot);
+	const {failed, ref, onError} = useImageFailed(src);
 	const label = total === 1 ? "Screenshot" : `Screenshot ${groupIndex + 1} of ${total}`;
+	const describedBy = caption === undefined ? undefined : descriptionId;
 	const handleClick = (event: MouseEvent<HTMLButtonElement>) =>
 	{
 		event.stopPropagation();
 		onOpen(groupIndex, event.currentTarget);
 	};
+	if (failed)
+	{
+		return (
+			<span
+				role="img"
+				aria-label={`${label}, image unavailable`}
+				aria-describedby={describedBy}
+				className="flex size-6 shrink-0 items-center justify-center rounded-sm border-[0.5px] border-strong text-ink-muted shadow-md"
+			>
+				<Icon name="Image" size="xs" />
+				{/* Keeps this shot's place among the strip's images, which the viewer finds its thumbnails by. */}
+				<img alt="" src={src} className="hidden" />
+			</span>
+		);
+	}
 	return (
 		<PreviewCard.Root open={previewOpen && !viewerOpen} onOpenChange={setPreviewOpen}>
 			{/* Upstream cb6930dae `uo`: the thumbnail opens the image menu, not the tool row's. */}
@@ -239,14 +259,16 @@ function Thumbnail({shot, caption, descriptionId, groupIndex, total, lazy, viewe
 						<button
 							type="button"
 							aria-label={label}
-							aria-describedby={caption === undefined ? undefined : descriptionId}
+							aria-describedby={describedBy}
 							className={THUMB_CLASS}
 							onClick={handleClick}
 						/>
 					}
 				>
 					<img
+						ref={ref}
 						alt=""
+						onError={onError}
 						className="h-full w-auto max-w-full object-cover object-left-top"
 						src={src}
 						{...(lazy
