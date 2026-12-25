@@ -376,6 +376,11 @@ describe("archive in the session row menu", () =>
 			await flush();
 			const dialog = screen.queryByRole("alertdialog");
 			if (dialog === null) return null;
+			// Base UI moves focus into the dialog on an animation frame, after both flushes.
+			await waitFor(() =>
+			{
+				expect(dialog.querySelector("button:focus")).not.toBe(null);
+			});
 			const describedBy = dialog.getAttribute("aria-describedby") ?? "";
 			const labelledBy = dialog.getAttribute("aria-labelledby") ?? "";
 			return {
