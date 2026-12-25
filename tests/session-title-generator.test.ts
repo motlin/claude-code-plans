@@ -17,7 +17,6 @@ import
 	startSessionTitleWorker,
 	titleNeedsGeneration,
 	TITLE_REGENERATE_MESSAGES,
-	TITLE_RETRY_MS,
 	type StoredSessionTitle,
 } from "../src/lib/session-title-generator";
 import {flushWorker, heldModel} from "./held-model";
@@ -27,6 +26,7 @@ const PROJECT_ID = "-tmp-test-alice-klass";
 const SESSION_ID = "session-test-200";
 const CWD = "/tmp/test/alice/klass";
 const NOW = 946_598_400_000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 let db: AppDb;
 
 function record(fields: Record<string, unknown>): string
@@ -237,7 +237,6 @@ describe("titleNeedsGeneration", () =>
 						customTitle: "klass",
 						messageCount: 40,
 					},
-					NOW,
 				),
 				unchanged: titleNeedsGeneration(
 					stored,
@@ -245,7 +244,6 @@ describe("titleNeedsGeneration", () =>
 						customTitle: "klass",
 						messageCount: 40,
 					},
-					NOW,
 				),
 				fewNew: titleNeedsGeneration(
 					stored,
@@ -253,7 +251,6 @@ describe("titleNeedsGeneration", () =>
 						customTitle: "klass",
 						messageCount: 40 + TITLE_REGENERATE_MESSAGES - 1,
 					},
-					NOW,
 				),
 				movedOn: titleNeedsGeneration(
 					stored,
@@ -261,7 +258,6 @@ describe("titleNeedsGeneration", () =>
 						customTitle: "klass",
 						messageCount: 40 + TITLE_REGENERATE_MESSAGES,
 					},
-					NOW,
 				),
 				renamed: titleNeedsGeneration(
 					stored,
@@ -269,7 +265,6 @@ describe("titleNeedsGeneration", () =>
 						customTitle: "Release checklist",
 						messageCount: 40,
 					},
-					NOW,
 				),
 				deliberate: titleNeedsGeneration(
 					{
@@ -282,7 +277,6 @@ describe("titleNeedsGeneration", () =>
 						customTitle: "Release checklist",
 						messageCount: 400,
 					},
-					NOW,
 				),
 			},
 		).toStrictEqual(
@@ -297,7 +291,7 @@ describe("titleNeedsGeneration", () =>
 		);
 	});
 
-	it("retries an untitled pane-named session, but not before a failed attempt's backoff ends", () =>
+	it("asks again for an untitled session, but after a failed attempt only once the message count changes", () =>
 	{
 		const untitled =
 		{
@@ -307,80 +301,46 @@ describe("titleNeedsGeneration", () =>
 		const failed =
 		{
 			...untitled,
-			retryAt: NOW + TITLE_RETRY_MS,
+			failedAtMessageCount: 40,
 		};
 		const current =
 		{
 			customTitle: "klass",
 			messageCount: 40,
 		};
+		const moreMessages =
+		{
+			customTitle: "klass",
+			messageCount: 41,
+		};
 		expect(
 			{
-				untitled: titleNeedsGeneration(untitled, current, NOW),
-				backingOff: titleNeedsGeneration(failed, current, NOW + TITLE_RETRY_MS - 1),
-				backedOff: titleNeedsGeneration(failed, current, NOW + TITLE_RETRY_MS),
-				titledBackingOff: titleNeedsGeneration(
+				untitled: titleNeedsGeneration(untitled, current),
+				failedSameCount: titleNeedsGeneration(failed, current),
+				failedMoreMessages: titleNeedsGeneration(failed, moreMessages),
+				failedRenamed: titleNeedsGeneration(
+					failed,
+					{
+						customTitle: "Release checklist",
+						messageCount: 40,
+					},
+				),
+				titledFailedSameCount: titleNeedsGeneration(
 					{
 						...stored,
-						retryAt: NOW + TITLE_RETRY_MS,
+						messageCount: 40 - TITLE_REGENERATE_MESSAGES,
+						failedAtMessageCount: 40,
 					},
-					{
-						customTitle: "klass",
-						messageCount: 40 + TITLE_REGENERATE_MESSAGES,
-					},
-					NOW,
+					current,
 				),
 			},
 		).toStrictEqual(
 			{
 				untitled: true,
-				backingOff: false,
-				backedOff: true,
-				titledBackingOff: false,
-			},
-		);
-	});
-
-	it("waits for the message count to change after finding no conversation to title, however long it has been", () =>
-	{
-		const empty =
-		{
-			...stored,
-			title: null,
-			noConversationAt: 40,
-		};
-		expect(
-			{
-				sameCount: titleNeedsGeneration(
-					empty,
-					{
-						customTitle: "klass",
-						messageCount: 40,
-					},
-					NOW + 100 * TITLE_RETRY_MS,
-				),
-				moreMessages: titleNeedsGeneration(
-					empty,
-					{
-						customTitle: "klass",
-						messageCount: 41,
-					},
-					NOW,
-				),
-				renamed: titleNeedsGeneration(
-					empty,
-					{
-						customTitle: "Release checklist",
-						messageCount: 40,
-					},
-					NOW,
-				),
-			},
-		).toStrictEqual(
-			{
-				sameCount: false,
-				moreMessages: true,
-				renamed: true,
+				failedSameCount: false,
+				failedMoreMessages: true,
+				failedRenamed: true,
+				titledFailedSameCount: false,
 			},
 		);
 	});
@@ -621,6 +581,33 @@ describe("generateSessionTitle", () =>
 
 describe("session title worker", () =>
 {
+	const REQUEST =
+	{
+		sessionId: SESSION_ID,
+		project: PROJECT_ID,
+		customTitle: "klass",
+		cwd: CWD,
+		messageCount: 2,
+		mtimeMs: NOW,
+	};
+
+	/** The queue runs in order, so once a sentinel session queued behind the test session is titled, its attempt is over. */
+	async function drained(sentinelId: string): Promise<void>
+	{
+		writeFileSync(join(testDir, PROJECT_ID, `${sentinelId}.jsonl`), `${[PANE_NAME, PROMPT, REPLY].join("\n")}\n`);
+		requestSessionTitle(
+			{
+				...REQUEST,
+				sessionId: sentinelId,
+			},
+			NOW,
+		);
+		await vi.waitFor(() =>
+		{
+			expect(generatedTitleSources(sentinelId, "klass")).not.toStrictEqual({});
+		});
+	}
+
 	it("titles a requested session, reports it, and serves the title only for that custom title", async () =>
 	{
 		writeTranscript([PANE_NAME, PROMPT, REPLY]);
@@ -779,11 +766,11 @@ describe("session title worker", () =>
 		consoleError.mockRestore();
 	});
 
-	it("retries a failed title once the backoff ends, not on every request", async () =>
+	it("asks again after a failed title only once the message count changes, however long it has been", async () =>
 	{
 		writeTranscript([PANE_NAME, PROMPT, REPLY]);
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-		const answers = ["", "Klass pull request 910"];
+		const answers = ["", "Sentinel title", "Klass pull request 910"];
 		let asked = 0;
 		const stop = startSessionTitleWorker(
 			{
@@ -801,28 +788,25 @@ describe("session title worker", () =>
 		);
 		try
 		{
-			const request =
-			{
-				sessionId: SESSION_ID,
-				project: PROJECT_ID,
-				customTitle: "klass",
-				cwd: CWD,
-				messageCount: 2,
-				mtimeMs: NOW,
-			};
-			requestSessionTitle(request, NOW);
+			requestSessionTitle(REQUEST, NOW);
 			await vi.waitFor(() =>
 			{
 				expect(consoleError).toHaveBeenCalledOnce();
 			});
-			requestSessionTitle(request, NOW + TITLE_RETRY_MS - 1);
+			requestSessionTitle(REQUEST, NOW + ONE_DAY_MS);
+			await drained("sentinel-1");
 			const afterFailure =
 			{
 				asked,
 				sources: generatedTitleSources(SESSION_ID, "klass"),
-				rows: storedRows(),
 			};
-			requestSessionTitle(request, NOW + TITLE_RETRY_MS);
+			requestSessionTitle(
+				{
+					...REQUEST,
+					messageCount: 3,
+				},
+				NOW + ONE_DAY_MS,
+			);
 			await vi.waitFor(() =>
 			{
 				expect(generatedTitleSources(SESSION_ID, "klass")).not.toStrictEqual({});
@@ -839,11 +823,10 @@ describe("session title worker", () =>
 				{
 					afterFailure:
 					{
-						asked: 1,
+						asked: 2,
 						sources: {},
-						rows: [],
 					},
-					asked: 2,
+					asked: 3,
 					sources:
 					{
 						generatedTitle: "Klass pull request 910",
@@ -875,42 +858,14 @@ describe("session title worker", () =>
 				},
 			},
 		);
-		const request =
-		{
-			sessionId: SESSION_ID,
-			project: PROJECT_ID,
-			customTitle: "klass",
-			cwd: CWD,
-			messageCount: 2,
-			mtimeMs: NOW,
-		};
-		// The queue runs in order, so once a sentinel session queued behind the test session is titled, its attempt is over.
-		const drained = async (sentinelId: string, now: number): Promise<void> =>
-		{
-			writeFileSync(
-				join(testDir, PROJECT_ID, `${sentinelId}.jsonl`),
-				`${[PANE_NAME, PROMPT, REPLY].join("\n")}\n`,
-			);
-			requestSessionTitle(
-				{
-					...request,
-					sessionId: sentinelId,
-				},
-				now,
-			);
-			await vi.waitFor(() =>
-			{
-				expect(generatedTitleSources(sentinelId, "klass")).not.toStrictEqual({});
-			});
-		};
 		try
 		{
-			requestSessionTitle(request, NOW);
-			await drained("sentinel-1", NOW);
+			requestSessionTitle(REQUEST, NOW);
+			await drained("sentinel-1");
 			// The transcript now has a conversation, but an unchanged message count must not trigger a retry.
 			writeTranscript([PANE_NAME, TOOL_RESULT, PROMPT, REPLY]);
-			requestSessionTitle(request, NOW + TITLE_RETRY_MS);
-			await drained("sentinel-2", NOW + TITLE_RETRY_MS);
+			requestSessionTitle(REQUEST, NOW + ONE_DAY_MS);
+			await drained("sentinel-2");
 			const unchanged =
 			{
 				prompts: model.prompts.length,
@@ -918,10 +873,10 @@ describe("session title worker", () =>
 			};
 			requestSessionTitle(
 				{
-					...request,
+					...REQUEST,
 					messageCount: 4,
 				},
-				NOW + TITLE_RETRY_MS,
+				NOW + ONE_DAY_MS,
 			);
 			await vi.waitFor(() =>
 			{

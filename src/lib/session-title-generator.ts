@@ -10,8 +10,6 @@ type SummariesDb = BetterSQLite3Database<typeof schema>;
 
 /** Retitle once the conversation has grown by this many messages since the stored title. */
 export const TITLE_REGENERATE_MESSAGES = 20;
-/** After a failed attempt, wait this long before asking again, whatever the conversation does meanwhile. */
-export const TITLE_RETRY_MS = 10 * 60 * 1000;
 /** The title names the current work; keep the conversation's last characters. */
 const MAX_CONVERSATION_CHARS = 6000;
 const MAX_TITLE_CHARS = 80;
@@ -42,13 +40,11 @@ export interface StoredSessionTitle
 	title: string | null;
 	/** The session's message count when the row was written. */
 	messageCount: number;
-	/** In memory only: the last attempt failed, so do not retry before this time. */
-	retryAt?: number;
-	/** In memory only: the transcript had no conversation to title at this message count, so wait for it to change. */
-	noConversationAt?: number;
+	/** In memory only: the last attempt gave no title at this message count, so wait for the count to change. */
+	failedAtMessageCount?: number;
 }
 
-/** The transcript has nothing to title yet; not a model failure, so it is neither logged nor retried on a timer. */
+/** The transcript has nothing to title yet; not a model failure, so it is not logged. */
 class NoConversationError extends Error
 {
 	constructor()
@@ -59,8 +55,7 @@ class NoConversationError extends Error
 
 /**
  * Whether the session needs a (new) title: never judged, renamed since, pane-named but still untitled, or moved on by
- * TITLE_REGENERATE_MESSAGES. After a failed attempt it waits for `retryAt` instead, and after finding no conversation
- * it waits for the message count to change.
+ * TITLE_REGENERATE_MESSAGES. After an attempt that gave no title it waits for the message count to change instead.
  */
 export function titleNeedsGeneration(
 	stored: StoredSessionTitle | undefined,
@@ -69,13 +64,11 @@ export function titleNeedsGeneration(
 		customTitle: string;
 		messageCount: number;
 	},
-	now: number,
 ): boolean
 {
 	if (stored === undefined || stored.customTitle !== current.customTitle) return true;
 	if (!stored.paneNamed) return false;
-	if (stored.noConversationAt !== undefined) return current.messageCount !== stored.noConversationAt;
-	if (stored.retryAt !== undefined) return now >= stored.retryAt;
+	if (stored.failedAtMessageCount !== undefined) return current.messageCount !== stored.failedAtMessageCount;
 	return stored.title === null || current.messageCount - stored.messageCount >= TITLE_REGENERATE_MESSAGES;
 }
 
@@ -291,14 +284,7 @@ export interface SessionTitleQueueRequest
 interface SessionTitleState
 {
 	titles: Map<string, StoredSessionTitle>;
-	/** Each queued request with the time it was requested, which a failure's backoff counts from. */
-	queue: Map<
-		string,
-		SessionTitleQueueRequest &
-		{
-			requestedAt: number;
-		}
-	>;
+	queue: Map<string, SessionTitleQueueRequest>;
 	worker: SessionTitleWorker | null;
 	running: boolean;
 }
@@ -369,15 +355,9 @@ export function displayedSessionTitle(session: {
 export function requestSessionTitle(request: SessionTitleQueueRequest, now: number): void
 {
 	if (state.worker === null || now - request.mtimeMs > MAX_SESSION_AGE_MS) return;
-	if (!titleNeedsGeneration(state.titles.get(request.sessionId), request, now)) return;
+	if (!titleNeedsGeneration(state.titles.get(request.sessionId), request)) return;
 	if (state.queue.has(request.sessionId)) return;
-	state.queue.set(
-		request.sessionId,
-		{
-			...request,
-			requestedAt: now,
-		},
-	);
+	state.queue.set(request.sessionId, request);
 	void drainQueue();
 }
 
@@ -387,7 +367,7 @@ async function drainQueue(): Promise<void>
 	state.running = true;
 	try
 	{
-		for (const [sessionId, {project, customTitle, cwd, messageCount, requestedAt}] of state.queue)
+		for (const [sessionId, {project, customTitle, cwd, messageCount}] of state.queue)
 		{
 			state.queue.delete(sessionId);
 			const worker = state.worker;
@@ -414,32 +394,26 @@ async function drainQueue(): Promise<void>
 			catch (err)
 			{
 				if (worker.stopped.aborted) continue;
-				// A failed attempt keeps the previous title and backs off, so reads do not requeue it every time.
+				// A failed attempt keeps the previous title and waits for a new message, so reads do not requeue it every time.
 				const previous = state.titles.get(sessionId);
 				const same = previous?.customTitle === customTitle;
-				const noConversation = err instanceof NoConversationError;
 				state.titles.set(
 					sessionId,
 					{
 						customTitle,
-						// Unjudged counts as pane-named so a failed first attempt retries.
+						// Unjudged counts as pane-named so a failed first attempt is asked again.
 						paneNamed: same ? previous.paneNamed : true,
 						agentName: previous?.agentName ?? null,
 						cwdBasename: previous?.cwdBasename ?? null,
 						title: same ? previous.title : null,
 						messageCount: same ? previous.messageCount : messageCount,
-						...(noConversation
-							?
-								{
-									noConversationAt: messageCount,
-								}
-							:
-								{
-									retryAt: requestedAt + TITLE_RETRY_MS,
-								}),
+						failedAtMessageCount: messageCount,
 					},
 				);
-				if (!noConversation) console.error(`Session title failed for ${sessionId}: ${errorLine(err)}`);
+				if (!(err instanceof NoConversationError))
+				{
+					console.error(`Session title failed for ${sessionId}: ${errorLine(err)}`);
+				}
 			}
 		}
 	}
