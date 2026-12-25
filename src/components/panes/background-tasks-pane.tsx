@@ -136,10 +136,10 @@ const NOTE = "text-footnote text-muted-as-secondary";
 const SUMMARY = "text-footnote text-secondary whitespace-pre-wrap break-words";
 const SHOW_MORE =
 	"flex min-h-6.5 w-full min-w-0 cursor-pointer items-center rounded px-p5 text-start text-muted-as-secondary hover:text-primary focus-visible:shadow-focus focus-visible:outline-hidden";
-/** Upstream `mv`: rows shown per page of a section's flat list. */
+/** Upstream `Zw`: rows shown before "Show more", in a section and in a family. */
+const LIST_LIMIT = 10;
+/** Upstream: rows each "Show more" adds. */
 const LIST_PAGE = 100;
-/** Upstream `Zw`: a family's rows shown before its "Show more". */
-const FAMILY_LIMIT = 10;
 /** Upstream `aL`: how far above the bottom the user must scroll before output stops following its tail. */
 const TAIL_SLACK = 16;
 /** Tasks whose output the user scrolled up from, so a re-render doesn't yank them back to the tail. */
@@ -426,11 +426,16 @@ function FamilyToggle({family, open, onToggle}: {family: TaskFamily; open: boole
 }
 
 /**
- * Upstream `xf`: the first `limit` families plus any later one that must stay, in order, and the Show more / Show less
- * toggle when that leaves some out. Showing more moves focus to the first row it adds.
+ * Upstream `tT` + `xf`: the first `limit` families plus any later one that must stay, in order, and the Show more /
+ * Show less toggle when that leaves some out. Running families, the first page of failed ones and those holding a
+ * touched row stay. Showing more moves focus to the first row it adds.
  */
-function useFamilyPages(families: readonly TaskFamily[], limit: number, keep: (family: TaskFamily) => boolean)
+function useFamilyPages(families: readonly TaskFamily[], limit: number, isTouched: (task: BackgroundTask) => boolean)
 {
+	const failed = new Set(
+		families.filter((family) => familyTasks(family).some((task) => task.status === "failed")).slice(0, LIST_PAGE),
+	);
+	const keep = (family: TaskFamily) => isLive(family) || failed.has(family) || familyTasks(family).some(isTouched);
 	const listRef = useRef<HTMLDivElement>(null);
 	const [extra, setExtra] = useState(0);
 	const [revealFrom, setRevealFrom] = useState<string | null>(null);
@@ -476,16 +481,18 @@ function useFamilyPages(families: readonly TaskFamily[], limit: number, keep: (f
 	};
 }
 
-/** Upstream `tT` nested: a family's rows at one indent, a page at a time; running, failed and touched rows always show. */
+/** Upstream `tT` nested: a family's rows at one indent, a page at a time. Under a closed fold only the kept rows show. */
 function NestedRows({
 	tasks,
 	step,
-	keepRow,
+	folded = false,
+	isTouched,
 	renderNested,
 }: {
 	tasks: readonly BackgroundTask[];
 	step: number;
-	keepRow: (task: BackgroundTask) => boolean;
+	folded?: boolean;
+	isTouched: (task: BackgroundTask) => boolean;
 	renderNested: (family: TaskFamily, step: number) => ReactElement;
 })
 {
@@ -494,16 +501,11 @@ function NestedRows({
 		task,
 		children: [],
 	}));
-	const failed = new Set(tasks.filter((task) => task.status === "failed").slice(0, LIST_PAGE));
-	const {listRef, shown, toggle} = useFamilyPages(
-		families,
-		FAMILY_LIMIT,
-		({task}) => task.status === "running" || failed.has(task) || keepRow(task),
-	);
+	const {listRef, shown, toggle} = useFamilyPages(families, folded ? 0 : LIST_LIMIT, isTouched);
 	return (
 		<div ref={listRef} className="contents">
 			{shown.map((family) => renderNested(family, step))}
-			{toggle !== null && (
+			{!folded && toggle !== null && (
 				<div
 					className={`${FAMILY_TOGGLE.line.row} ${NESTED_TEXT}`}
 					style={
@@ -528,7 +530,7 @@ function BackgroundTaskRow({
 	family,
 	step,
 	renderNested,
-	keepRow,
+	isTouched,
 	sessionId,
 	inRunning,
 	expanded,
@@ -543,8 +545,8 @@ function BackgroundTaskRow({
 	/** The row's indent; past 0, it is drawn inside another task's family. */
 	step: number;
 	renderNested: (family: TaskFamily, step: number) => ReactElement;
-	/** Whether a nested row stays shown past its family's limit. */
-	keepRow: (task: BackgroundTask) => boolean;
+	/** Whether the user toggled or focused a row, which keeps it shown past its list's limit. */
+	isTouched: (task: BackgroundTask) => boolean;
 	sessionId: string | undefined;
 	inRunning: boolean;
 	expanded: boolean;
@@ -702,7 +704,7 @@ function BackgroundTaskRow({
 					<FamilyToggle family={family} open={expanded} onToggle={onToggle} />
 					{expanded && hasDetail && detail}
 					{expanded && (
-						<NestedRows tasks={shown} step={step + 1} keepRow={keepRow} renderNested={renderNested} />
+						<NestedRows tasks={shown} step={step + 1} isTouched={isTouched} renderNested={renderNested} />
 					)}
 					{expanded && folded.length > 0 && (
 						<FamilyDisclosure
@@ -714,8 +716,16 @@ function BackgroundTaskRow({
 							{`${folded.length} finished`}
 						</FamilyDisclosure>
 					)}
-					{expanded && finishedExpanded && (
-						<NestedRows tasks={folded} step={step + 2} keepRow={keepRow} renderNested={renderNested} />
+					{expanded && (
+						<NestedRows
+							// Upstream: closing the fold forgets the pages it showed.
+							key={String(finishedExpanded)}
+							tasks={folded}
+							step={step + 2}
+							folded={!finishedExpanded}
+							isTouched={isTouched}
+							renderNested={renderNested}
+						/>
 					)}
 				</div>
 			)}
@@ -750,18 +760,15 @@ function TaskCards({
 	openRows: ReadonlyMap<string, boolean>;
 	setRowOpen: (taskId: string, open: TaskRowOpen) => void;
 	workflowRuns: readonly SessionWorkflowRun[];
-	/** Rows kept past the limit besides running and open ones: the focus target and the keyboard-focused row. */
+	/** Rows kept past the limit besides running, failed and toggled ones: the focus target and the keyboard-focused row. */
 	keepIds: ReadonlySet<string>;
 	stop: BackgroundTaskStop | null;
 	stoppingIds: ReadonlySet<string>;
 })
 {
 	const host = useOptionalPaneHost();
-	const {listRef, shown, toggle} = useFamilyPages(families, LIST_PAGE, (family) =>
-		familyTasks(family).some(
-			(task) => task.status === "running" || openRows.get(task.id) === true || keepIds.has(task.id),
-		),
-	);
+	const isTouched = (task: BackgroundTask) => openRows.has(task.id) || keepIds.has(task.id);
+	const {listRef, shown, toggle} = useFamilyPages(families, LIST_LIMIT, isTouched);
 
 	const renderTask = (family: TaskFamily, step: number, parent: TaskFamily | null): ReactElement =>
 	{
@@ -778,7 +785,7 @@ function TaskCards({
 						family={family}
 						step={step}
 						renderNested={(child, childStep) => renderTask(child, childStep, family)}
-						keepRow={(child) => openRows.has(child.id) || keepIds.has(child.id)}
+						isTouched={isTouched}
 						sessionId={sessionId}
 						inRunning={inRunning}
 						expanded={expanded}
@@ -863,7 +870,7 @@ function usePaneViewState(sessionId: string | undefined)
 }
 
 /**
- * Upstream's tasks-pane focus: a requested task (and the family and "N finished" fold it nests in, and, when
+ * Upstream's tasks-pane focus: a requested task (and the family it nests in, and, when
  * finished, the Finished section) opens, then after the commit, in a frame, the row scrolls
  * to the top of the pane. Keyboard focus stays where it was.
  */
@@ -890,8 +897,8 @@ function useTaskFocusRequests(
 			const holdsTask = (family: TaskFamily) => familyTasks(family).some((task) => task.id === taskId);
 			const family = [...running, ...finished].find(holdsTask);
 			const pinned = family !== undefined && openTaskRows(sessionId).get(family.task.id) === true;
-			const folded = family !== undefined && foldChildren(family).folded.some((task) => task.id === taskId);
-			setTaskRowsOpen(sessionId, folded ? [finishedFoldKey(family.task.id), taskId] : [taskId], true);
+			// Upstream: a closed "N finished" fold stays closed; it still shows its open rows.
+			setTaskRowsOpen(sessionId, [taskId], true);
 			// Upstream: a running family opened this way still folds when it ends, unless the user had pinned it open.
 			if (family !== undefined)
 				setTaskRowsOpen(sessionId, [family.task.id], isLive(family) && !pinned ? "whileRunning" : true);

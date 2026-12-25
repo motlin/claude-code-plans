@@ -592,7 +592,12 @@ describe("BackgroundTasksList", () =>
 				foldClosed,
 				openInStore,
 				remounted,
-				focusRequestOpens: cards(),
+				focusRequestOpens:
+				{
+					cards: cards(),
+					fold: finishedFold().getAttribute("aria-expanded"),
+					step: nestedRows().at(-1)?.step,
+				},
 			},
 		).toStrictEqual(
 			{
@@ -627,12 +632,17 @@ describe("BackgroundTasksList", () =>
 					},
 					rows: [nested("bfab1serve", "1"), nested("bfab1lint", "1"), nested("bfab1build", "2")],
 				},
-				focusRequestOpens: [
-					"Review the fabricated diff",
-					"Serve the fabricated app",
-					"Lint the fabricated app",
-					"Build the fabricated app",
-				],
+				focusRequestOpens:
+				{
+					cards: [
+						"Review the fabricated diff",
+						"Serve the fabricated app",
+						"Lint the fabricated app",
+						"Build the fabricated app",
+					],
+					fold: "false",
+					step: "2",
+				},
 			},
 		);
 	});
@@ -1298,7 +1308,7 @@ describe("BackgroundTasksList list limit", () =>
 			},
 		);
 
-	it("lists the first 100 rows, then Show more reveals the rest and focuses the first new row", () =>
+	it("lists the first 10 rows, then Show more reveals the rest and focuses the first new row", () =>
 	{
 		render(<BackgroundTasksList groups={groups} />);
 		const before = rowCount();
@@ -1323,21 +1333,21 @@ describe("BackgroundTasksList list limit", () =>
 			},
 		).toStrictEqual(
 			{
-				before: 100,
+				before: 10,
 				expanded: "false",
 				after: 105,
 				less: "true",
-				focused: "bfab1done100",
+				focused: "bfab1done010",
 			},
 		);
 	});
 
-	it("keeps an open row and a focus-requested row past the limit, in order, before Show more", () =>
+	it("keeps running, failed, toggled and focus-requested rows past the limit, in order, before Show more", () =>
 	{
 		vi.stubGlobal("requestAnimationFrame", () => 0);
 		vi.stubGlobal("cancelAnimationFrame", () => undefined);
 		const sessionId = nextSession();
-		setTaskRowsOpen(sessionId, ["bfab1done102"], true);
+		setTaskRowsOpen(sessionId, ["bfab1done102"], false);
 		requestBackgroundTaskFocus(
 			sessionId,
 			{
@@ -1346,13 +1356,41 @@ describe("BackgroundTasksList list limit", () =>
 			},
 		);
 
-		render(<BackgroundTasksList groups={groups} sessionId={sessionId} />);
+		const running = Array.from(
+			{
+				length: 12,
+			},
+			(_, index) =>
+				task(
+					{
+						id: `bfab1run${String(index).padStart(2, "0")}`,
+						description: `Run ${index}`,
+					},
+				),
+		);
+		const failedChild = task(
+			{
+				id: "bfab1failed",
+				parentTaskId: "bfab1done100",
+				description: "Failed child",
+				status: "failed",
+			},
+		);
+		render(
+			<BackgroundTasksList
+				groups={
+				{
+					running,
+					finished: [...finished, failedChild],
+				}}
+				sessionId={sessionId}
+			/>,
+		);
 		const ids = [...document.querySelectorAll("[data-task-id]")].map((row) => row.getAttribute("data-task-id"));
 
 		expect(
 			{
-				count: ids.length,
-				tail: ids.slice(-3),
+				ids,
 				lastBeforeToggle:
 					showMore()?.previousElementSibling?.lastElementChild?.firstElementChild?.getAttribute(
 						"data-task-id",
@@ -1360,8 +1398,13 @@ describe("BackgroundTasksList list limit", () =>
 			},
 		).toStrictEqual(
 			{
-				count: 102,
-				tail: ["bfab1done099", "bfab1done102", "bfab1done104"],
+				ids: [
+					...running.map((row) => row.id),
+					...finished.slice(0, 10).map((row) => row.id),
+					"bfab1done100",
+					"bfab1done102",
+					"bfab1done104",
+				],
 				lastBeforeToggle: "bfab1done104",
 			},
 		);
@@ -1449,6 +1492,11 @@ describe("BackgroundTasksList list limit", () =>
 		click("Show less");
 		const less = childIndexes();
 		rerender(family("running"));
+		const foldClosed =
+		{
+			rows: childIndexes(),
+			showMore: showMore(),
+		};
 		click("14 finished");
 
 		const firstTen = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -1464,6 +1512,7 @@ describe("BackgroundTasksList list limit", () =>
 				all,
 				focused,
 				less,
+				foldClosed,
 				folded: childIndexes(),
 				foldedToggle: toggleRow(),
 			},
@@ -1478,6 +1527,11 @@ describe("BackgroundTasksList list limit", () =>
 				all: [...firstTen, 10, 11, 12, 13],
 				focused: "bfab1child10",
 				less: [...firstTen, 10, 12],
+				foldClosed:
+				{
+					rows: [10, 12],
+					showMore: null,
+				},
 				folded: [...firstTen, 10, 12],
 				foldedToggle:
 				{
