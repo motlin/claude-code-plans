@@ -1,5 +1,6 @@
 import {z} from "zod";
 import {formatCount} from "./pluralize";
+import {formatUnit} from "./elapsed-format";
 import {asRecord} from "./narrow";
 import {toolInputSchemas} from "./tool-input-schemas";
 
@@ -407,6 +408,42 @@ export function routineNextRunAt(routine: ExtractedRoutine, now: number): number
 	const once =
 		routine.runOnceAt ?? (routine.schedule === null ? null : nextCronRun(routine.schedule, routine.createdAt));
 	return once !== null && once > now ? once : null;
+}
+
+/** Upstream's `LP`: a recurring loop's past run rolls forward to its next slot; a one-time prompt keeps its own time. */
+export function loopNextRunAt(
+	loop:
+	{
+		cron: string;
+		recurring: boolean;
+		nextRunAt: number;
+	},
+	now: number,
+): number | null
+{
+	return loop.nextRunAt > now || !loop.recurring ? loop.nextRunAt : nextCronRun(loop.cron, now);
+}
+
+/**
+ * Upstream's countdown (`zP`): at most two units, the second two digits wide ("4m 05s", "3h 05m").
+ * Seconds show only below five minutes, and from one hour up a zero second unit is dropped.
+ */
+export function loopCountdown(ms: number): string
+{
+	if (ms <= 0) return "now";
+	const seconds = Math.round(ms / 1000);
+	if (seconds < 60) return formatUnit(seconds, "second");
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 5) return `${formatUnit(minutes, "minute")} ${formatUnit(seconds % 60, "second", true)}`;
+	if (minutes < 60) return formatUnit(minutes, "minute");
+	const hours = Math.floor(minutes / 60);
+	if (hours < 24)
+	{
+		const hourText = formatUnit(hours, "hour");
+		return minutes % 60 === 0 ? hourText : `${hourText} ${formatUnit(minutes % 60, "minute", true)}`;
+	}
+	const dayText = formatUnit(Math.floor(hours / 24), "day");
+	return hours % 24 === 0 ? dayText : `${dayText} ${formatUnit(hours % 24, "hour", true)}`;
 }
 
 // ---------------------------------------------------------------------------

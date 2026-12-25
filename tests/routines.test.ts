@@ -14,6 +14,8 @@ import
 	filterRoutines,
 	formatNextRun,
 	hiddenCompletedText,
+	loopCountdown,
+	loopNextRunAt,
 	nextCronRun,
 	RoutineCollector,
 	routineHref,
@@ -578,6 +580,60 @@ describe("routineNextRunAt", () =>
 				now,
 			),
 		]).toStrictEqual([new Date(2026, 8, 29, 10, 5).getTime(), now + 5, null, now + 28 * 60_000]);
+	});
+
+	it("rolls a loop's past run forward and counts down to it in upstream's words", () =>
+	{
+		const now = new Date(2026, 8, 29, 10, 2).getTime();
+		const past = new Date(2026, 8, 29, 9, 50).getTime();
+		const loop =
+		{
+			cron: "*/5 * * * *",
+			recurring: true,
+			nextRunAt: past,
+		};
+		const second = 1000;
+		const minute = 60 * second;
+		const hour = 60 * minute;
+		const day = 24 * hour;
+		expect(
+			{
+				nextRuns: [
+					loopNextRunAt(loop, now),
+					loopNextRunAt(
+						{
+							...loop,
+							nextRunAt: now + 5,
+						},
+						now,
+					),
+					loopNextRunAt(
+						{
+							...loop,
+							recurring: false,
+						},
+						now,
+					),
+				],
+				countdowns: [
+					0,
+					45 * second,
+					4 * minute,
+					4 * minute + 5 * second,
+					4 * minute + 12 * second,
+					12 * minute + 30 * second,
+					3 * hour + 5 * minute,
+					3 * hour,
+					2 * day + 4 * hour,
+					2 * day,
+				].map(loopCountdown),
+			},
+		).toStrictEqual(
+			{
+				nextRuns: [new Date(2026, 8, 29, 10, 5).getTime(), now + 5, past],
+				countdowns: ["now", "45s", "4m 00s", "4m 05s", "4m 12s", "12m", "3h 05m", "3h", "2d 04h", "2d"],
+			},
+		);
 	});
 });
 

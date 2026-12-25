@@ -21,7 +21,8 @@ const ELAPSED_UNITS = [
 
 type ElapsedUnit = (typeof ELAPSED_UNITS)[number]["unit"];
 
-function formatUnit(value: number, unit: ElapsedUnit, pad = false): string
+/** One narrow unit ("5m"), two digits wide when padded ("05m"). */
+export function formatUnit(value: number, unit: ElapsedUnit, pad = false): string
 {
 	try
 	{
