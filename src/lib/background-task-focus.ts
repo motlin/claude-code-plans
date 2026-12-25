@@ -54,6 +54,13 @@ export function onBackgroundTaskFocusRequest(sessionId: string, listener: FocusL
 /** A row's recorded open state. "whileRunning" is a family opened while it ran, which folds again when it ends. */
 export type TaskRowOpen = boolean | "whileRunning";
 
+/** An agent whose transcript covers the pane's list, titled by its description. */
+export interface TaskAgent
+{
+	readonly id: string;
+	readonly description: string;
+}
+
 /*
  * Per-session pane view state, in memory only like upstream's
  * `finishedExpandedBySession` and `openTaskRowsBySession`: it outlives the pane
@@ -62,6 +69,7 @@ export type TaskRowOpen = boolean | "whileRunning";
 const EMPTY_ROWS: ReadonlyMap<string, TaskRowOpen> = new Map();
 const finishedBySession = new Map<string, boolean>();
 const openRowsBySession = new Map<string, ReadonlyMap<string, TaskRowOpen>>();
+const pushedAgentBySession = new Map<string, TaskAgent>();
 const viewListeners = new Set<() => void>();
 
 function notifyView(): void
@@ -102,6 +110,34 @@ export function setTaskRowsOpen(sessionId: string, taskIds: readonly string[], o
 	notifyView();
 }
 
+/** The agent whose transcript the session's pane shows in place of its list; null for the list. */
+export function pushedTaskAgent(sessionId: string): TaskAgent | null
+{
+	return pushedAgentBySession.get(sessionId) ?? null;
+}
+
+/** Upstream `pushPaneView("tasks", {kind: "subagent"}, {fromRoot: true})`: one level deep, so it replaces a pushed agent. */
+export function pushTaskAgent(sessionId: string, agent: TaskAgent): void
+{
+	pushedAgentBySession.set(sessionId, agent);
+	notifyView();
+}
+
+/** Upstream `popPaneView("tasks")`: back to the list. */
+export function popTaskAgent(sessionId: string): void
+{
+	if (pushedAgentBySession.delete(sessionId)) notifyView();
+}
+
+export function usePushedTaskAgent(sessionId: string): TaskAgent | null
+{
+	return useSyncExternalStore(
+		subscribeView,
+		() => pushedTaskAgent(sessionId),
+		() => null,
+	);
+}
+
 /** The session's Finished state; undefined when unset or with no session. */
 export function useFinishedExpanded(sessionId: string | undefined): boolean | undefined
 {
@@ -127,5 +163,6 @@ export function resetBackgroundTaskViews(): void
 	pendingBySession.clear();
 	finishedBySession.clear();
 	openRowsBySession.clear();
+	pushedAgentBySession.clear();
 	notifyView();
 }

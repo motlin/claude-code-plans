@@ -12,6 +12,7 @@ import {usePaneDefinitions} from "../src/components/panes/pane-registry";
 import type {BackgroundTaskGroups} from "../src/lib/background-tasks";
 import type {PaneKind} from "../src/lib/pane-layout";
 import type {SessionFiles} from "../src/lib/session-files";
+import type {Subagent} from "../src/lib/subagents";
 import type {SessionLine} from "../src/lib/transcript";
 import {showLazyChunks} from "./helpers/lazy-chunks";
 
@@ -79,6 +80,8 @@ const NO_BACKGROUND_TASKS: BackgroundTaskGroups =
 	running: [],
 	finished: [],
 };
+const NO_SUBAGENTS: Subagent[] = [];
+const NO_PROMPTS: ReadonlyMap<string, string> = new Map();
 const EMPTY_FILES: SessionFiles =
 {
 	files: [],
@@ -115,7 +118,7 @@ function Panes({shown}: {shown: PaneKind[]})
 			jumpTargetWindow: JUMP_TARGET_WINDOW,
 		},
 	);
-	useRegisterBackgroundTasksPane(SESSION, NO_BACKGROUND_TASKS, 0);
+	useRegisterBackgroundTasksPane(SESSION, NO_BACKGROUND_TASKS, NO_SUBAGENTS, NO_PROMPTS);
 	useRegisterTerminalPane(
 		SESSION,
 		{

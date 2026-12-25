@@ -5,12 +5,15 @@ import type {BackgroundTaskStop} from "../../hooks/use-background-task-stop";
 import type {LoopStop} from "../../hooks/use-loop-stop";
 import {sessionLoopsQueryOptions} from "../../lib/api/routines";
 import type {SessionWorkflowRun} from "../../lib/api/session-workflow-runs";
+import {popTaskAgent, usePushedTaskAgent} from "../../lib/background-task-focus";
 import {type BackgroundTaskGroups, runningDismissedIds, withoutDismissed} from "../../lib/background-tasks";
 import {undismissTasks, useDismissedTasks} from "../../lib/dismissed-tasks";
 import {loopHiddenAt, type SessionLoop} from "../../lib/routines";
+import {type Subagent, toSubagentSessionId} from "../../lib/subagents";
 import {ClearFinishedTasksButton} from "./background-tasks-header-actions";
 import {deferredPane} from "./deferred-pane";
 import {registerPane} from "./pane-registry";
+import {SubagentView} from "./subagent-pane";
 
 const DeferredBackgroundTasksList = deferredPane("Background tasks", async () =>
 	import("./background-tasks-pane").then((module) => module.BackgroundTasksList),
@@ -77,53 +80,86 @@ export function useSessionLoops(sessionId: string, processLive: boolean): readon
 	return useCurrentLoops(processLive && data !== undefined ? data : NO_LOOPS);
 }
 
-/** Registers the `background-tasks` pane kind for this session while mounted. */
+/**
+ * Registers the `background-tasks` pane kind for this session while mounted. An agent pushed over the task list names
+ * the pane and draws its own header, so the list's "Clear finished tasks" goes with the list.
+ */
 export function useRegisterBackgroundTasksPane(
 	sessionId: string,
 	groups: BackgroundTaskGroups,
-	subagentCount: number,
+	subagents: readonly Subagent[],
+	prompts: ReadonlyMap<string, string>,
 	workflowRuns?: readonly SessionWorkflowRun[],
 	stop: BackgroundTaskStop | null = null,
 	loops: readonly SessionLoop[] = NO_LOOPS,
 	loopStop: LoopStop | null = null,
 ): void
 {
-	useEffect(
-		() =>
-			registerPane(
-				"background-tasks",
-				{
-					title: "Background tasks",
-					resetKey: sessionId,
-					ownsScroll: true,
-					headerActions: <ClearFinishedTasksButton sessionId={sessionId} groups={groups} />,
-					render: () => (
-						<DeferredBackgroundTasksList
-							key={sessionId}
-							resetKey={sessionId}
-							props={
+	const agent = usePushedTaskAgent(sessionId);
+	useEffect(() =>
+	{
+		if (agent !== null) return undefined;
+		return registerPane(
+			"background-tasks",
+			{
+				title: "Background tasks",
+				resetKey: sessionId,
+				ownsScroll: true,
+				headerActions: <ClearFinishedTasksButton sessionId={sessionId} groups={groups} />,
+				render: () => (
+					<DeferredBackgroundTasksList
+						key={sessionId}
+						resetKey={sessionId}
+						props={
+						{
+							groups,
+							loops,
+							sessionId,
+							stop,
+							loopStop,
+							subagents:
 							{
-								groups,
-								loops,
 								sessionId,
-								stop,
-								loopStop,
-								subagents:
-								{
-									sessionId,
-									count: subagentCount,
-								},
-								...(workflowRuns === undefined
-									? null
-									:
-										{
-											workflowRuns,
-										}),
-							}}
-						/>
-					),
-				},
-			),
-		[sessionId, groups, subagentCount, workflowRuns, stop, loops, loopStop],
-	);
+								count: subagents.length,
+							},
+							...(workflowRuns === undefined
+								? null
+								:
+									{
+										workflowRuns,
+									}),
+						}}
+					/>
+				),
+			},
+		);
+	}, [agent, sessionId, groups, subagents, workflowRuns, stop, loops, loopStop]);
+	useEffect(() =>
+	{
+		if (agent === null) return undefined;
+		const agentId = toSubagentSessionId(agent.id);
+		return registerPane(
+			"background-tasks",
+			{
+				title: agent.description,
+				resetKey: agentId,
+				header: "custom",
+				render: (chrome) => (
+					<SubagentView
+						key={agentId}
+						label={agent.description}
+						title={agent.description}
+						agentId={agentId}
+						model={subagents.find(({id}) => id === agentId)?.model ?? null}
+						prompt={prompts.get(agentId)}
+						chrome={chrome}
+						onBack={() =>
+						{
+							popTaskAgent(sessionId);
+						}}
+					/>
+				),
+			},
+		);
+	}, [agent, sessionId, subagents, prompts]);
 }

@@ -1,6 +1,6 @@
-import {useEffect, useMemo} from "react";
+import {useEffect} from "react";
 
-import {extractAgentPrompts, type Subagent} from "../../lib/subagents";
+import type {Subagent} from "../../lib/subagents";
 import {registerPane} from "./pane-registry";
 import {SubagentPane} from "./subagent-pane";
 
@@ -8,14 +8,13 @@ interface SubagentPaneRegistration
 {
 	sessionId: string;
 	subagents: readonly Subagent[];
-	/** The parent transcript window, whose `Agent` calls carry each subagent's prompt. */
-	records: Parameters<typeof extractAgentPrompts>[0];
+	/** Each subagent's prompt, from the parent transcript window's `Agent` calls. */
+	prompts: ReadonlyMap<string, string>;
 }
 
 /** Registers the `subagents` pane kind (Side panel ▸ Subagents) while mounted. */
-export function useRegisterSubagentPane({sessionId, subagents, records}: SubagentPaneRegistration): void
+export function useRegisterSubagentPane({sessionId, subagents, prompts}: SubagentPaneRegistration): void
 {
-	const prompts = useMemo(() => extractAgentPrompts(records), [records]);
 	useEffect(
 		() =>
 			registerPane(

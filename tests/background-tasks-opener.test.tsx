@@ -7,7 +7,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {type BackgroundTasksOpener, useBackgroundTasksOpener} from "../src/components/background-tasks-opener-context";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {SessionBackgroundTasksOpener} from "../src/components/subagent-opener";
-import {finishedExpanded, takePendingBackgroundTaskFocus} from "../src/lib/background-task-focus";
+import {finishedExpanded, pushedTaskAgent, takePendingBackgroundTaskFocus} from "../src/lib/background-task-focus";
 import type {PaneKind} from "../src/lib/pane-layout";
 import {takePendingSubagentFocus} from "../src/lib/subagent-focus-requests";
 
@@ -98,27 +98,54 @@ describe("SessionBackgroundTasksOpener", () =>
 		);
 	});
 
-	it("opens an agent task in the subagents pane", () =>
+	it("pushes an agent task's transcript into the pane, replacing a pushed one, until an open without an agent", () =>
 	{
 		const {opener, openPane} = renderOpener("s-agent");
 		opener.open(
 			{
-				agentId: "a1",
+				agent:
+				{
+					id: "a1",
+					description: "First agent",
+				},
 			},
 		);
+		opener.open(
+			{
+				agent:
+				{
+					id: "a2",
+					description: "Second agent",
+				},
+			},
+		);
+		const pushed = pushedTaskAgent("s-agent");
+		const facts =
+		{
+			finished: finishedExpanded("s-agent"),
+			pending: takePendingBackgroundTaskFocus("s-agent"),
+			subagent: takePendingSubagentFocus("s-agent"),
+		};
+		opener.open();
 		expect(
 			{
 				calls: openPane.mock.calls,
-				finished: finishedExpanded("s-agent"),
-				pending: takePendingBackgroundTaskFocus("s-agent"),
-				subagent: takePendingSubagentFocus("s-agent"),
+				...facts,
+				pushed,
+				afterPlainOpen: pushedTaskAgent("s-agent"),
 			},
 		).toStrictEqual(
 			{
-				calls: [["subagents"]],
+				calls: [["background-tasks"], ["background-tasks"], ["background-tasks"]],
 				finished: undefined,
 				pending: null,
-				subagent: "a1",
+				subagent: null,
+				pushed:
+				{
+					id: "a2",
+					description: "Second agent",
+				},
+				afterPlainOpen: null,
 			},
 		);
 	});

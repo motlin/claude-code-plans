@@ -1,15 +1,17 @@
 import {createContext, useContext} from "react";
 
+import type {TaskAgent} from "../lib/background-task-focus";
+
 /**
  * What to show when opening, like the argument to claude.ai/code's `openTask`:
- * a task to focus, an agent task to open in the Subagent pane, and whether to
+ * a task to focus, an agent whose transcript to show in the pane, and whether to
  * expand the Finished section.
  */
 export interface BackgroundTasksFocus
 {
 	readonly taskId?: string;
 	readonly finished?: boolean;
-	readonly agentId?: string;
+	readonly agent?: TaskAgent;
 }
 
 export interface BackgroundTasksOpener

@@ -1151,7 +1151,11 @@ function BackgroundTasksBody({
 											task.kind === "agent"
 												?
 													{
-														agentId: task.id,
+														agent:
+														{
+															id: task.id,
+															description: task.description,
+														},
 													}
 												:
 													{

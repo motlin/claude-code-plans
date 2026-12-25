@@ -23,6 +23,7 @@ import
 	type BackgroundTaskFocus,
 	onBackgroundTaskFocusRequest,
 	openTaskRows,
+	pushTaskAgent,
 	setFinishedExpanded,
 	setTaskRowsOpen,
 	takePendingBackgroundTaskFocus,
@@ -58,7 +59,6 @@ import
 	loopTitle,
 	type SessionLoop,
 } from "../../lib/routines";
-import {requestSubagentFocus} from "../../lib/subagent-focus-requests";
 import {BackgroundTaskStopButton, STOP_REQUESTED_LABEL, STOPPING_LABEL} from "../background-task-stop-button";
 import {CommandTokens} from "../tool-renderers/bash-renderer";
 import {AnsiText} from "../tool-renderers/shared";
@@ -789,7 +789,7 @@ function TaskCards({
 	stoppingIds: ReadonlySet<string>;
 })
 {
-	const host = useOptionalPaneHost();
+	const hosted = useOptionalPaneHost() !== null;
 	const isTouched = (task: BackgroundTask) => openRows.has(task.id) || keepIds.has(task.id);
 	const {listRef, shown, toggle} = useFamilyPages(families, LIST_LIMIT, isTouched);
 
@@ -819,12 +819,17 @@ function TaskCards({
 							setRowOpen(task.id, !expanded && (isLive(family) ? "whileRunning" : true));
 						}}
 						onOpenTranscript={
-							task.kind === "agent" && sessionId !== undefined && host !== null
+							task.kind === "agent" && sessionId !== undefined && hosted
 								? () =>
 									{
 										if (parent !== null) setRowOpen(parent.task.id, true);
-										requestSubagentFocus(sessionId, task.id);
-										host.openPane("subagents");
+										pushTaskAgent(
+											sessionId,
+											{
+												id: task.id,
+												description: taskTitle(task).title,
+											},
+										);
 									}
 								: null
 						}

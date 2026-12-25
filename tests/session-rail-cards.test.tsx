@@ -2960,7 +2960,11 @@ describe("Background tasks card", () =>
 			],
 			[
 				{
-					agentId: "a2",
+					agent:
+					{
+						id: "a2",
+						description: "Review the diff",
+					},
 				},
 			],
 			[

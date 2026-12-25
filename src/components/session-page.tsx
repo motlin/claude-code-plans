@@ -325,7 +325,13 @@ import type {SessionDetailData, SessionSubagentsData, TranscriptData} from "../l
 import {FindLoadRestContext} from "../lib/find-in-page/list-provider";
 import {countMessageRecords} from "../lib/message-count";
 import {linesHaveWorkflowCall} from "../lib/workflow-name";
-import {getSubagentLifecycleKey, extractPendingSubagents, type ActiveSubagent} from "../lib/subagents";
+import
+{
+	type ActiveSubagent,
+	extractAgentPrompts,
+	extractPendingSubagents,
+	getSubagentLifecycleKey,
+} from "../lib/subagents";
 import {processTranscript} from "../lib/transcript";
 import {PeerSendersProvider} from "./peer-senders-provider";
 import {ReinviteTipProvider} from "./reinvite-tip-provider";
@@ -1041,11 +1047,12 @@ function SessionView({
 		[backgroundTasks],
 	);
 	const runningToolUseIds = useMemo(() => new Set(runningBackgroundLaunches.keys()), [runningBackgroundLaunches]);
+	const agentPrompts = useMemo(() => extractAgentPrompts(transcript.records), [transcript.records]);
 	useRegisterSubagentPane(
 		{
 			sessionId,
 			subagents,
-			records: transcript.records,
+			prompts: agentPrompts,
 		},
 	);
 	const statusline = useStatusline(sessionId);
@@ -1335,7 +1342,8 @@ function SessionView({
 	useRegisterBackgroundTasksPane(
 		sessionId,
 		visibleBackgroundTasks,
-		subagents.length,
+		subagents,
+		agentPrompts,
 		workflowRuns,
 		backgroundTaskStop,
 		sessionLoops,

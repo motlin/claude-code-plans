@@ -1,6 +1,12 @@
 import {type ReactNode, useCallback, useMemo, useRef} from "react";
 
-import {requestBackgroundTaskFocus, setFinishedExpanded} from "../lib/background-task-focus";
+import
+{
+	popTaskAgent,
+	pushTaskAgent,
+	requestBackgroundTaskFocus,
+	setFinishedExpanded,
+} from "../lib/background-task-focus";
 import {requestSubagentFocus} from "../lib/subagent-focus-requests";
 import {usePaneHost} from "./panes/pane-host-context";
 import {SubagentOpenerProvider} from "./subagent-opener-context";
@@ -23,8 +29,8 @@ export function SessionSubagentOpener({sessionId, children}: {sessionId: string;
 
 /**
  * Lets a session page's background task rows open the `background-tasks` pane,
- * in the order of upstream's `openTask`: expand Finished, then open an agent's
- * transcript, else focus the task, else just open the pane.
+ * in the order of upstream's `openTask`: expand Finished, then push an agent's
+ * transcript into the pane, else focus the task, else just open the pane.
  */
 export function SessionBackgroundTasksOpener({
 	sessionId,
@@ -48,8 +54,10 @@ export function SessionBackgroundTasksOpener({
 				const openPane = openPaneRef.current;
 				const finished = focus?.finished === true;
 				if (finished) setFinishedExpanded(sessionId, true);
-				if (focus?.agentId === undefined)
+				if (focus?.agent === undefined)
 				{
+					// Upstream `setSidePane` drops the pane's pushed view.
+					popTaskAgent(sessionId);
 					if (focus?.taskId !== undefined)
 					{
 						requestBackgroundTaskFocus(
@@ -60,13 +68,12 @@ export function SessionBackgroundTasksOpener({
 							},
 						);
 					}
-					openPane("background-tasks");
 				}
 				else
 				{
-					requestSubagentFocus(sessionId, focus.agentId);
-					openPane("subagents");
+					pushTaskAgent(sessionId, focus.agent);
 				}
+				openPane("background-tasks");
 			},
 			running,
 		}),

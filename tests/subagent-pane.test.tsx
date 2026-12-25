@@ -97,6 +97,8 @@ const PARENT_RECORDS = [
 	},
 ];
 
+const PROMPTS = extractAgentPrompts(PARENT_RECORDS);
+
 const EMPTY_TRANSCRIPT: TranscriptData =
 {
 	records: [],
@@ -133,7 +135,7 @@ function Harness()
 		{
 			sessionId: SESSION_ID,
 			subagents: SUBAGENTS,
-			records: PARENT_RECORDS,
+			prompts: PROMPTS,
 		},
 	);
 	return null;

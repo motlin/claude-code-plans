@@ -17,6 +17,11 @@ import {PANE_PLAIN_TITLE_CLASS, PaneHeaderRow} from "./pane-header-row";
 const GHOST_ICON_BUTTON =
 	"flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary";
 
+const SUBAGENT_HEADER =
+{
+	"data-subagent-header": "",
+} as const;
+
 /** Upstream clamps the prompt bubble at 16rem and fades its last 3rem. */
 const PROMPT_CLAMP_CLASSES = "max-h-[16rem] [mask-image:linear-gradient(to_bottom,#000_calc(100%-3rem),transparent)]";
 
@@ -57,9 +62,9 @@ function SubagentPrompt({prompt}: {prompt: string})
 	);
 }
 
-function SubagentActivity({agent, hasPrompt}: {agent: Subagent; hasPrompt: boolean})
+function SubagentActivity({agentId, hasPrompt}: {agentId: string; hasPrompt: boolean})
 {
-	const transcript = useQuery(transcriptQueryOptions(agent.id)).data;
+	const transcript = useQuery(transcriptQueryOptions(agentId)).data;
 	const processed = useMemo(
 		() => (transcript === undefined ? undefined : processTranscript(transcript.records, transcript.startIndex)),
 		[transcript],
@@ -78,12 +83,66 @@ function SubagentActivity({agent, hasPrompt}: {agent: Subagent; hasPrompt: boole
 	if (lines.length === 0) return <p className="text-xs text-t6">No activity yet</p>;
 	return (
 		<SessionChat
-			sessionId={agent.id}
+			sessionId={agentId}
 			lines={lines}
 			toolResultMap={processed.toolResultMap}
 			shouldScrollToEnd={false}
 			followPress="secondary"
 		/>
+	);
+}
+
+/** An agent's transcript over a pane's list: a Back button and its title, then its model, prompt and activity. */
+export function SubagentView({
+	label,
+	title,
+	agentId,
+	model,
+	prompt,
+	chrome,
+	onBack,
+}: {
+	/** The pane's name; the header toolbar is labelled "<label> controls". */
+	label: string;
+	title: string;
+	/** The agent's own session id, `agent-` prefix included. */
+	agentId: string;
+	/** Null when the agent is not indexed or names none. */
+	model: string | null;
+	prompt: string | undefined;
+	chrome: PaneChrome;
+	onBack: () => void;
+})
+{
+	const modelName = formatModelName(model);
+	return (
+		<>
+			<PaneHeaderRow
+				label={label}
+				rowAttributes={SUBAGENT_HEADER}
+				title={
+					<div className="flex min-w-0 flex-1 items-center gap-1">
+						<Tooltip content="Back">
+							<button type="button" aria-label="Back" onClick={onBack} className={GHOST_ICON_BUTTON}>
+								<ChevronLeft aria-hidden="true" className="size-4" />
+							</button>
+						</Tooltip>
+						<h2 data-pane-title className={PANE_PLAIN_TITLE_CLASS}>
+							{title}
+						</h2>
+					</div>
+				}
+				actions={chrome.controls}
+				moveHandle={chrome.moveHandle}
+			/>
+			<div data-pane-body className="min-h-0 flex-1 overflow-y-auto rounded-b-[inherit]">
+				<div className="flex flex-col gap-3 px-3 pt-1 pb-4">
+					{modelName !== null && <p className="text-xs text-t6">Model {modelName}</p>}
+					{prompt !== undefined && <SubagentPrompt key={agentId} prompt={prompt} />}
+					<SubagentActivity agentId={agentId} hasPrompt={prompt !== undefined} />
+				</div>
+			</div>
+		</>
 	);
 }
 
@@ -112,36 +171,31 @@ export function SubagentPane({sessionId, subagents, prompts, chrome}: SubagentPa
 	// A launched agent's task id lacks the `agent-` prefix its index id has; requests and saved layouts hold either.
 	const focusedId = agentId === null ? null : unprefixedAgentId(agentId);
 	const agent = subagents.find((candidate) => unprefixedAgentId(candidate.id) === focusedId);
-	const prompt = agent === undefined ? undefined : prompts.get(agent.id);
-	const model = agent === undefined ? null : formatModelName(agent.model);
+	if (agent !== undefined)
+		return (
+			<SubagentView
+				label="Subagents"
+				title={agent.description ?? agent.id}
+				agentId={agent.id}
+				model={agent.model}
+				prompt={prompts.get(agent.id)}
+				chrome={chrome}
+				onBack={() =>
+				{
+					focus(null);
+				}}
+			/>
+		);
 
 	return (
 		<>
 			<PaneHeaderRow
 				label="Subagents"
-				rowAttributes={
-				{
-					"data-subagent-header": "",
-				}}
+				rowAttributes={SUBAGENT_HEADER}
 				title={
 					<div className="flex min-w-0 flex-1 items-center gap-1">
-						{agent !== undefined && (
-							<Tooltip content="Back">
-								<button
-									type="button"
-									aria-label="Back"
-									onClick={() =>
-									{
-										focus(null);
-									}}
-									className={GHOST_ICON_BUTTON}
-								>
-									<ChevronLeft aria-hidden="true" className="size-4" />
-								</button>
-							</Tooltip>
-						)}
 						<h2 data-pane-title className={PANE_PLAIN_TITLE_CLASS}>
-							{agent === undefined ? "Subagents" : (agent.description ?? agent.id)}
+							Subagents
 						</h2>
 					</div>
 				}
@@ -149,38 +203,30 @@ export function SubagentPane({sessionId, subagents, prompts, chrome}: SubagentPa
 				moveHandle={chrome.moveHandle}
 			/>
 			<div data-pane-body className="min-h-0 flex-1 overflow-y-auto rounded-b-[inherit]">
-				{agent === undefined ? (
-					subagents.length === 0 ? (
-						<p className="px-4 py-8 text-center text-xs text-t6">No subagents in this session.</p>
-					) : (
-						<ul className="flex flex-col p-1">
-							{subagents.map((candidate) =>
-							{
-								const label = candidate.description ?? candidate.id;
-								return (
-									<li key={candidate.id}>
-										<button
-											type="button"
-											aria-label={`Open subagent ${label}`}
-											onClick={() =>
-											{
-												focus(candidate.id);
-											}}
-											className="w-full cursor-pointer truncate rounded-r5 px-2 py-1.5 text-left text-body text-primary transition-colors hover:bg-fill-ghost-hover"
-										>
-											{label}
-										</button>
-									</li>
-								);
-							})}
-						</ul>
-					)
+				{subagents.length === 0 ? (
+					<p className="px-4 py-8 text-center text-xs text-t6">No subagents in this session.</p>
 				) : (
-					<div className="flex flex-col gap-3 px-3 pt-1 pb-4">
-						{model !== null && <p className="text-xs text-t6">Model {model}</p>}
-						{prompt !== undefined && <SubagentPrompt key={agent.id} prompt={prompt} />}
-						<SubagentActivity agent={agent} hasPrompt={prompt !== undefined} />
-					</div>
+					<ul className="flex flex-col p-1">
+						{subagents.map((candidate) =>
+						{
+							const label = candidate.description ?? candidate.id;
+							return (
+								<li key={candidate.id}>
+									<button
+										type="button"
+										aria-label={`Open subagent ${label}`}
+										onClick={() =>
+										{
+											focus(candidate.id);
+										}}
+										className="w-full cursor-pointer truncate rounded-r5 px-2 py-1.5 text-left text-body text-primary transition-colors hover:bg-fill-ghost-hover"
+									>
+										{label}
+									</button>
+								</li>
+							);
+						})}
+					</ul>
 				)}
 			</div>
 		</>

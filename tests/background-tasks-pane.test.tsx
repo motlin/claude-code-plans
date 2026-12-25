@@ -7,18 +7,39 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import type {ToastOptions} from "../src/components/toast-context";
 import {BackgroundTasksList} from "../src/components/panes/background-tasks-pane";
-import {useSessionLoops} from "../src/components/panes/background-tasks-pane-entry";
+import
+{
+	preloadBackgroundTasksPane,
+	useRegisterBackgroundTasksPane,
+	useSessionLoops,
+} from "../src/components/panes/background-tasks-pane-entry";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
+import {usePaneDefinitions} from "../src/components/panes/pane-registry";
+import {SettingsProvider} from "../src/components/settings-provider";
 import {resetStoppingLoops, useLoopStop} from "../src/hooks/use-loop-stop";
-import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
+import
+{
+	type BackgroundTaskStop,
+	resetStoppingTasks,
+	useBackgroundTaskStop,
+} from "../src/hooks/use-background-task-stop";
 import type {SendHerdrPromptOptions} from "../src/lib/api/herdr";
 import {sessionLoopsQueryOptions} from "../src/lib/api/routines";
+import {sessionQueryKeys} from "../src/lib/api/sessions";
 import type {BackgroundTask, BackgroundTaskGroups} from "../src/lib/background-tasks";
 import type {SessionLoop} from "../src/lib/routines";
-import {openTaskRows, requestBackgroundTaskFocus, setTaskRowsOpen} from "../src/lib/background-task-focus";
+import
+{
+	openTaskRows,
+	pushedTaskAgent,
+	pushTaskAgent,
+	requestBackgroundTaskFocus,
+	setTaskRowsOpen,
+} from "../src/lib/background-task-focus";
 import {iconFontSize} from "../src/lib/icon-sizes";
 import {defaultPaneLayout} from "../src/lib/pane-layout";
 import {takePendingSubagentFocus} from "../src/lib/subagent-focus-requests";
+import type {Subagent} from "../src/lib/subagents";
 
 afterEach(() =>
 {
@@ -67,6 +88,8 @@ function task(overrides: Partial<BackgroundTask> & Pick<BackgroundTask, "id">): 
 		...overrides,
 	};
 }
+
+const NO_SUBAGENTS: Subagent[] = [];
 
 const GROUPS: BackgroundTaskGroups =
 {
@@ -194,6 +217,94 @@ function regionSummary(name: string)
 
 const TASK_PRE =
 	"max-h-[200px] overflow-y-auto rounded-sm font-mono text-code leading-5 text-muted-as-secondary focus-visible:shadow-focus focus-visible:outline-hidden whitespace-pre-wrap break-all";
+
+const PROMPTS: ReadonlyMap<string, string> = new Map([["agent-afab1review", "Audit the fabricated diff."]]);
+
+function RegisteredPane({
+	sessionId,
+	groups,
+	stop,
+}: {
+	sessionId: string;
+	groups: BackgroundTaskGroups;
+	stop: BackgroundTaskStop;
+})
+{
+	useRegisterBackgroundTasksPane(sessionId, groups, NO_SUBAGENTS, PROMPTS, undefined, stop);
+	const definition = usePaneDefinitions().get("background-tasks");
+	if (definition === undefined) return null;
+	return (
+		<section data-pane-root aria-label={definition.title}>
+			{definition.headerActions}
+			{definition.render(
+				{
+					moveHandle: null,
+					controls: null,
+				},
+			)}
+		</section>
+	);
+}
+
+/** The pane as the session page registers it, its agents' transcripts empty. */
+function renderRegisteredPane(sessionId: string, groups: BackgroundTaskGroups, stop: BackgroundTaskStop)
+{
+	const queryClient = new QueryClient();
+	for (const agent of [...groups.running, ...groups.finished].filter(({kind}) => kind === "agent"))
+	{
+		queryClient.setQueryData(
+			sessionQueryKeys.transcript(`agent-${agent.id}`),
+			{
+				records: [],
+				byteOffset: 0,
+				startIndex: 0,
+				precedingMessageCount: 0,
+				hiddenUuids: [],
+				cuts: [],
+				chainVersion: "v1",
+				chapters: [],
+				goalRows: [],
+			},
+		);
+	}
+	render(
+		<QueryClientProvider client={queryClient}>
+			<SettingsProvider>
+				{withPaneHost(
+					hostOpening(() =>
+					{
+						throw new Error("opened another pane");
+					}),
+					<RegisteredPane sessionId={sessionId} groups={groups} stop={stop} />,
+				)}
+			</SettingsProvider>
+		</QueryClientProvider>,
+	);
+}
+
+/** What the registered pane shows: its name, header controls, Finished section and pushed transcript. */
+function paneFacts()
+{
+	const root = document.querySelector("[data-pane-root]");
+	const names = ["Back", "Clear finished tasks"];
+	return {
+		title: root?.querySelector("[data-pane-title]")?.textContent ?? root?.getAttribute("aria-label"),
+		controls: [...(root?.querySelectorAll("button") ?? [])]
+			.map((button) => button.getAttribute("aria-label") ?? "")
+			.filter((name) => names.includes(name)),
+		finished:
+			screen
+				.queryByRole(
+					"button",
+					{
+						name: /^Finished/,
+					},
+				)
+				?.getAttribute("aria-expanded") ?? null,
+		prompt: root?.querySelector("[data-subagent-prompt]")?.textContent ?? null,
+		activity: screen.queryByText("No activity yet") !== null,
+	};
+}
 
 describe("useSessionLoops", () =>
 {
@@ -1341,9 +1452,8 @@ describe("BackgroundTasksList", () =>
 		);
 	});
 
-	it("opens an agent's transcript from its whole row, and leaves its family's toggle and its Stop their own jobs", () =>
+	it("opens an agent's transcript inside the pane from its whole row, one level deep until Back, and leaves its family's toggle and its Stop their own jobs", async () =>
 	{
-		const openPane = vi.fn<PaneHostApi["openPane"]>();
 		const sessionId = "5e5510a0-0000-4000-8000-0000000fab2a";
 		const groups: BackgroundTaskGroups =
 		{
@@ -1371,22 +1481,19 @@ describe("BackgroundTasksList", () =>
 					},
 				),
 			],
-			finished: [],
+			finished: GROUPS.finished,
 		};
 		const stop = vi.fn<(task: BackgroundTask) => void>();
-		render(
-			withPaneHost(
-				hostOpening(openPane),
-				<BackgroundTasksList
-					groups={groups}
-					sessionId={sessionId}
-					stop={
-					{
-						stop,
-					}}
-				/>,
-			),
+		await preloadBackgroundTasksPane();
+		renderRegisteredPane(
+			sessionId,
+			groups,
+			{
+				stop,
+			},
 		);
+		fireEvent.click(finishedToggle());
+		const list = paneFacts();
 		const row = opener("Review the fabricated diff");
 		const caret = row.querySelector("[data-task-title]")?.nextElementSibling;
 		const rowFacts =
@@ -1418,17 +1525,48 @@ describe("BackgroundTasksList", () =>
 				},
 			)[0]!,
 		);
-		const openedByOthers = openPane.mock.calls.length;
+		const openedByOthers = pushedTaskAgent(sessionId);
 		fireEvent.click(row);
+		const pushed = paneFacts();
+		act(() =>
+		{
+			pushTaskAgent(
+				sessionId,
+				{
+					id: "afab1summary",
+					description: "Summarise",
+				},
+			);
+		});
+		const pushedAgain = paneFacts();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Back",
+				},
+			),
+		);
 
+		const listFacts =
+		{
+			title: "Background tasks",
+			controls: ["Clear finished tasks"],
+			finished: "true",
+			prompt: null,
+			activity: false,
+		};
 		expect(
 			{
 				rowFacts,
 				serveExpanded,
 				stopped: stop.mock.calls.map(([stopped]) => stopped.id),
 				openedByOthers,
-				focus: takePendingSubagentFocus(sessionId),
-				opened: openPane.mock.calls,
+				list,
+				pushed,
+				pushedAgain,
+				back: paneFacts(),
+				subagentsPane: takePendingSubagentFocus(sessionId),
 			},
 		).toStrictEqual(
 			{
@@ -1446,9 +1584,26 @@ describe("BackgroundTasksList", () =>
 				},
 				serveExpanded: "false",
 				stopped: ["afab1review"],
-				openedByOthers: 0,
-				focus: "afab1review",
-				opened: [["subagents"]],
+				openedByOthers: null,
+				list: listFacts,
+				pushed:
+				{
+					title: "Review the fabricated diff",
+					controls: ["Back"],
+					finished: null,
+					prompt: "Audit the fabricated diff.",
+					activity: true,
+				},
+				pushedAgain:
+				{
+					title: "Summarise",
+					controls: ["Back"],
+					finished: null,
+					prompt: null,
+					activity: true,
+				},
+				back: listFacts,
+				subagentsPane: null,
 			},
 		);
 	});
