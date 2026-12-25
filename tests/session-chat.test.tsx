@@ -372,21 +372,92 @@ describe("SessionChat user-message shapes", () =>
 		expect(html).not.toContain("Compacted conversation");
 	});
 
-	it("Shape F — document attachment renders the regular user bubble path with no automated label", () =>
+	it("Shape F — a document block is a file tile above the bubble, with the message menu and no automated label", () =>
 	{
-		const html = renderShape("F");
+		const shape = SHAPES["F"] as
+		{
+			message:
+			{
+				role: string;
+				content: unknown[];
+			};
+		};
+		const withText =
+		{
+			...shape,
+			isMeta: false,
+			uuid: "test-uuid-with-text",
+			message:
+			{
+				...shape.message,
+				content: [
+					{
+						type: "text",
+						text: "Please review",
+					},
+					...shape.message.content,
+				],
+			},
+		};
+		const {lines, toolResultMap} = processTranscript([shape, withText]);
+		const {container} = render(
+			<SessionChat
+				sessionId="test-session"
+				lines={lines}
+				toolResultMap={toolResultMap}
+				showCompactSummaries
+				showTranscriptOnly
+			/>,
+		);
+		const tiles = Array.from(
+			container.querySelectorAll("[data-cds=MessageAttachments] > [data-cds=MessageAttachmentsFile]"),
+		);
+		const [, tile] = tiles;
+		if (tile === undefined) throw new Error("no file tile beside the text");
+		fireEvent.contextMenu(tile);
+		const bubbles = Array.from(container.querySelectorAll(".user-message-bubble"));
+		const pdfTile =
+		{
+			spoken: ["PDF"],
+			drawn: "PDF",
+			badge: "PDF",
+			line2: "File",
+			sketch: "M6 7h15v3H6zM6 14h26v2H6zM6 19h26v2H6zM6 24h17v2H6z",
+			buttons: 0,
+		};
 
 		// Document attachments should fall through the user-initiated path, not
 		// the labeled automated path — even though the fixture has isMeta=true.
-		expect(html).not.toContain("bg-auto-msg-bg");
-
-		for (const label of AUTOMATED_LABELS)
-		{
-			expect(html, `Shape F must not contain label "${label}"`).not.toContain(`>${label}<`);
-		}
-
-		// The PDF/document block renders its own caption.
-		expect(html).toContain("PDF attached");
+		expect(
+			{
+				tiles: tiles.map((each) => (
+				{
+					spoken: Array.from(each.querySelectorAll(".sr-only"), (name) => name.textContent),
+					drawn: each.querySelector("[data-file-tile-name]")?.textContent,
+					badge: each.querySelector("[data-cds=Badge]")?.textContent,
+					line2: each.querySelector("[data-file-tile-caption]")?.textContent,
+					sketch: each.querySelectorAll("path")[1]?.getAttribute("d"),
+					buttons: each.querySelectorAll("[role=button]").length,
+				})),
+				tileThenBubble: bubbles.map(
+					(bubble) => tile.compareDocumentPosition(bubble) === Node.DOCUMENT_POSITION_FOLLOWING,
+				),
+				hasOldChip: container.textContent.includes("PDF attached"),
+				automatedLabels: AUTOMATED_LABELS.filter((label) => container.innerHTML.includes(`>${label}<`)),
+				menuRows: Array.from(
+					document.querySelectorAll("[role=menu] [role=menuitem]"),
+					(row) => row.textContent,
+				),
+			},
+		).toStrictEqual(
+			{
+				tiles: [pdfTile, pdfTile],
+				tileThenBubble: [true],
+				hasOldChip: false,
+				automatedLabels: [],
+				menuRows: ["Copy message", "Copy message as Markdown", "Attach message as context"],
+			},
+		);
 	});
 });
 

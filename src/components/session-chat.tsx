@@ -6750,7 +6750,7 @@ function UserEntry({
 		);
 	}
 
-	const {textNodes, mediaNodes, images, files, excerpts, annotations} = renderUserContentBlocks(
+	const {textNodes, images, files, excerpts, annotations} = renderUserContentBlocks(
 		line,
 		sessionId,
 		allowedImageRoots,
@@ -6769,7 +6769,6 @@ function UserEntry({
 				<UserAttachments images={images} sessionId={sessionId} />
 				<MessageQuoteTiles files={files} snippets={excerpts} annotations={annotations} />
 				{textNodes.length > 0 && <UserBubbleBox className={USER_BUBBLE_CLASS}>{textNodes}</UserBubbleBox>}
-				{mediaNodes}
 				<UserTurnActions line={line} sessionId={sessionId} readByClaude />
 			</TranscriptMessageMenu>
 		</UserTurn>
@@ -7398,7 +7397,7 @@ function CompactSummaryBody({
 	allowedImageRoots: readonly string[];
 })
 {
-	const {textNodes, mediaNodes, images, files} = renderUserContentBlocks(line, sessionId, allowedImageRoots, true);
+	const {textNodes, images, files} = renderUserContentBlocks(line, sessionId, allowedImageRoots, true);
 
 	return (
 		<div id={id} className="flex justify-end pt-p6">
@@ -7406,7 +7405,6 @@ function CompactSummaryBody({
 				<UserAttachments images={images} sessionId={sessionId} />
 				<MessageQuoteTiles files={files} snippets={[]} />
 				{textNodes.length > 0 && <UserBubbleBox className={AUTO_BUBBLE_CLASS}>{textNodes}</UserBubbleBox>}
-				{mediaNodes}
 				<UserTurnActions line={line} sessionId={sessionId} contextText="Compacted conversation" />
 			</div>
 		</div>
@@ -7425,9 +7423,9 @@ function LabeledAutomatedEntry({
 	allowedImageRoots: readonly string[];
 })
 {
-	const {textNodes, mediaNodes, images, files} = renderUserContentBlocks(line, sessionId, allowedImageRoots, true);
+	const {textNodes, images, files} = renderUserContentBlocks(line, sessionId, allowedImageRoots, true);
 
-	if (textNodes.length === 0 && mediaNodes.length === 0 && images.length === 0 && files.length === 0) return null;
+	if (textNodes.length === 0 && images.length === 0 && files.length === 0) return null;
 
 	return (
 		<UserTurn text={messageText(line)}>
@@ -7440,7 +7438,6 @@ function LabeledAutomatedEntry({
 				<UserAttachments images={images} sessionId={sessionId} />
 				<MessageQuoteTiles files={files} snippets={[]} />
 				{textNodes.length > 0 && <UserBubbleBox className={AUTO_BUBBLE_CLASS}>{textNodes}</UserBubbleBox>}
-				{mediaNodes}
 				<UserTurnActions line={line} sessionId={sessionId} />
 			</div>
 		</UserTurn>
@@ -7516,10 +7513,9 @@ function hasBashOutput(line: MessageSessionLine): boolean
 interface UserContentBlocks
 {
 	textNodes: React.ReactNode[];
-	mediaNodes: React.ReactNode[];
 	/** Pasted and path-referenced images, for the attachments strip above the bubble. */
 	images: AttachedImage[];
-	/** The files the prompt starts with that no image shows, as tiles before the excerpts. */
+	/** The files the prompt starts with that no image shows, and its PDFs, as tiles before the excerpts. */
 	files: SentFile[];
 	/** Upstream's `<!-- attach -->` snippets, shown as Excerpt tiles above the bubble. */
 	excerpts: AttachSnippet[];
@@ -7538,7 +7534,6 @@ function renderUserContentBlocks(
 	if (!content)
 		return {
 			textNodes: [],
-			mediaNodes: [],
 			images: [],
 			files: [],
 			excerpts: [],
@@ -7555,7 +7550,6 @@ function renderUserContentBlocks(
 				]
 			: content;
 	const textNodes: React.ReactNode[] = [];
-	const mediaNodes: React.ReactNode[] = [];
 	const images: AttachedImage[] = [];
 	const excerpts: AttachSnippet[] = [];
 	const annotations: DiffAnnotation[] = [];
@@ -7606,26 +7600,12 @@ function renderUserContentBlocks(
 		}
 		else if (block.type === "document")
 		{
-			mediaNodes.push(
-				<div
-					key={`doc-${i}`}
-					className="relative rounded-lg px-3 py-2 bg-surface-1 text-primary flex items-center gap-1.5"
-				>
-					<svg
-						width="16"
-						height="16"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="2"
-						className="shrink-0"
-					>
-						<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
-						<polyline points="13 2 13 9 20 9" />
-					</svg>
-					<span className="text-sm">PDF attached</span>
-					<DebugLink sessionId={sessionId} uuid={line.uuid} className="absolute top-1 right-1" />
-				</div>,
+			sentFiles.push(
+				{
+					path: null,
+					fileName: "PDF",
+					isDirectory: false,
+				},
 			);
 		}
 		// tool_result blocks are intentionally skipped in user rendering
@@ -7636,7 +7616,6 @@ function renderUserContentBlocks(
 		textNodes.unshift(<MessageReplyQuote key="reply-quote" text={replyQuotes.join("\n\n")} />);
 	return {
 		textNodes,
-		mediaNodes,
 		images,
 		files: pathImages.undrawnFiles,
 		excerpts,

@@ -202,17 +202,19 @@ function FileCardLink({
  * Upstream's sent file (`pa` over the compact cds MessageAttachments.File): a 64px tile with a page or folder drawing,
  * the name and its folder. The hidden name is the path from the session root or home, since the drawn lines shorten it.
  * Inside a {@link FileRefsContext} a file opens on click, a folder never does, and both have a file actions menu.
+ * A PDF sent without a path has neither.
  */
 export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentFile})
 {
 	const context = useContext(FileRefsContext);
 	const cwd = context?.cwd;
 	const badgeId = useId();
-	const absolutePath = context === null ? null : absoluteMentionPath(path, cwd);
+	const absolutePath = context === null || path === null ? null : absoluteMentionPath(path, cwd);
 	const openPath = isDirectory ? null : absolutePath;
-	const label = shortenCwd(mentionPath(path, cwd));
-	const isUpload = UPLOADED_FILE.test(path);
-	const extension = isDirectory ? "" : extensionOf(fileName);
+	const label = path === null ? fileName : shortenCwd(mentionPath(path, cwd));
+	const isUpload = path !== null && UPLOADED_FILE.test(path);
+	const namedExtension = isDirectory ? "" : extensionOf(fileName);
+	const extension = path === null ? "pdf" : namedExtension;
 	const badge = isDirectory ? "Folder" : extension.toUpperCase();
 	const onPage = !isDirectory && extension.length <= MAX_PAGE_BADGE_CHARS;
 	const fallbackSketch = extension === "" || !onPage ? TEXT_SKETCH : undefined;
@@ -220,7 +222,10 @@ export function SentFileTile({file: {path, fileName, isDirectory}}: {file: SentF
 	const folder = isUpload ? undefined : shortFolder(label);
 	const spokenName = <span className="sr-only select-none">{isUpload ? fileName : label}</span>;
 	const drawnName = (
-		<DrawnName drawn={isDirectory ? fileName : drawnFileName(fileName, extension)} fileName={fileName} />
+		<DrawnName
+			drawn={isDirectory || path === null ? fileName : drawnFileName(fileName, extension)}
+			fileName={fileName}
+		/>
 	);
 	const tile = (
 		<div tabIndex={-1} data-cds="MessageAttachmentsFile" data-variant="compact" className={TILE_CLASS}>

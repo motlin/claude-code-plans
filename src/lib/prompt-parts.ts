@@ -9,10 +9,11 @@ export interface PromptPiece
 	text: string;
 }
 
-/** A file or folder a sent prompt names in its leading `@"path"` tokens. */
+/** A file or folder a sent prompt names in its leading `@"path"` tokens, or a PDF sent as a `document` block. */
 export interface SentFile
 {
-	path: string;
+	/** Null for a `document` block, which holds the bytes and not where they came from. */
+	path: string | null;
 	fileName: string;
 	isDirectory: boolean;
 }

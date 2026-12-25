@@ -19,9 +19,10 @@ export function inlinePathImages(
 }
 {
 	const isAllowed = (path: string) => isPathInsideAllowedImageRoot(path, allowedRoots);
-	const isDrawn = ({path}: SentFile) => IMAGE_FILE_NAME.test(path) && isAllowed(path);
+	const isDrawn = (path: string | null): path is string =>
+		path !== null && IMAGE_FILE_NAME.test(path) && isAllowed(path);
 	const paths = new Set([
-		...files.filter(isDrawn).map(({path}) => path),
+		...files.map(({path}) => path).filter(isDrawn),
 		...extractInlineImagePaths(text).filter(isAllowed),
 	]);
 	return {
@@ -32,6 +33,6 @@ export function inlinePathImages(
 			label: `Referenced file ${path}`,
 			path,
 		})),
-		undrawnFiles: files.filter((file) => !isDrawn(file)),
+		undrawnFiles: files.filter(({path}) => !isDrawn(path)),
 	};
 }
