@@ -1,6 +1,7 @@
 import {mkdtemp, mkdir, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {GitPrActionSchema} from "../src/lib/schemas";
 import
 {
 	collectJsonlFiles,
@@ -278,6 +279,38 @@ describe("validateJsonlFile", () =>
 		},
 	);
 
+	const pullRequestResult = (pr: Record<string, unknown>) =>
+		JSON.stringify(
+			{
+				type: "user",
+				uuid: "u",
+				parentUuid: null,
+				isSidechain: false,
+				userType: "external",
+				cwd: "/tmp/test",
+				sessionId: "s",
+				version: "0.0.0",
+				gitBranch: "main",
+				timestamp: "2000-01-01T00:00:00.000Z",
+				message:
+				{
+					role: "user",
+					content: [],
+				},
+				toolUseResult:
+				{
+					gitOperation:
+					{
+						pr:
+						{
+							number: 1,
+							...pr,
+						},
+					},
+				},
+			},
+		);
+
 	async function writeCorpusFile(contents: string): Promise<JsonlFile>
 	{
 		const directory = await mkdtemp(join(tmpdir(), "jsonl-validate-"));
@@ -313,6 +346,37 @@ describe("validateJsonlFile", () =>
 				skippedUnparseableLines: 1,
 			},
 		);
+	});
+
+	it("reports drift inside a Bash result's git operation, which the record schema leaves as plain JSON", async () =>
+	{
+		const known = [
+			{
+				action: "ready",
+				changed: false,
+			},
+			{
+				action: "draft",
+			},
+			{
+				action: "reopened",
+			},
+			{
+				action: "auto-merge-enabled",
+			},
+		].map(pullRequestResult);
+		const unknown = pullRequestResult(
+			{
+				action: "no-such-action",
+			},
+		);
+		const file = await writeCorpusFile(`${[...known, unknown].join("\n")}\n`);
+
+		const {failures} = await validateJsonlFile(file, undefined);
+
+		expect(failures).toStrictEqual([
+			`project/session.jsonl:5\n  toolUseResult.gitOperation.pr.action: Invalid option: expected one of ${GitPrActionSchema.options.map((action) => `"${action}"`).join("|")}`,
+		]);
 	});
 
 	it("validates only the tail, skipping the partial line where the tail starts", async () =>

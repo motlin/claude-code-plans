@@ -29,7 +29,7 @@ export type FocusArrival =
 	  }
 	|
 	  {
-			kind: "created" | "merged";
+			kind: "created" | "reopened" | "merged";
 			number: number;
 			href?: string;
 	  };
@@ -626,7 +626,7 @@ function arrivalsOf(calls: readonly TurnCall[]): FocusArrival[]
 		{
 			const {action, number, url} = git.pr;
 			if (action === "closed") arrivals.delete(`pr ${number}`);
-			if (action === "created" || action === "merged")
+			if (action === "created" || action === "reopened" || action === "merged")
 				arrivals.set(
 					`pr ${number}`,
 					{

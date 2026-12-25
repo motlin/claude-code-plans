@@ -251,7 +251,18 @@ export const FileEditToolUseResultSchema = z.union([
 
 export const GitCommitKindSchema = z.enum(["committed", "amended", "cherry-picked"]);
 export const GitBranchActionSchema = z.enum(["rebased", "merged"]);
-export const GitPrActionSchema = z.enum(["created", "edited", "commented", "ready", "merged", "closed"]);
+export const GitPrActionSchema = z.enum([
+	"created",
+	"edited",
+	"commented",
+	"ready",
+	"draft",
+	"merged",
+	"closed",
+	"reopened",
+	"auto-merge-enabled",
+	"auto-merge-disabled",
+]);
 
 export const GitOperationSchema = z
 	.object(
@@ -289,6 +300,9 @@ export const GitOperationSchema = z
 						number: z.number(),
 						url: z.string().optional(),
 						action: GitPrActionSchema,
+						// Observed 2026-12-24, only as false beside action "ready".
+						// Validated-only (decided 2026-12-24): upstream's saved bundles never read it.
+						changed: z.boolean().optional(),
 					},
 				)
 				.strict()

@@ -1012,6 +1012,42 @@ describe("toolLabel", () =>
 						},
 					},
 				),
+				prReopened: git(
+					{
+						pr:
+						{
+							number: 7,
+							action: "reopened",
+						},
+					},
+				),
+				prDraft: git(
+					{
+						pr:
+						{
+							number: 7,
+							action: "draft",
+						},
+					},
+				),
+				prAutoMergeEnabled: git(
+					{
+						pr:
+						{
+							number: 7,
+							action: "auto-merge-enabled",
+						},
+					},
+				),
+				prAutoMergeDisabled: git(
+					{
+						pr:
+						{
+							number: 7,
+							action: "auto-merge-disabled",
+						},
+					},
+				),
 			},
 		).toStrictEqual(
 			{
@@ -1059,6 +1095,26 @@ describe("toolLabel", () =>
 				prMerged:
 				{
 					verb: "Merged PR",
+					meta: "#7",
+				},
+				prReopened:
+				{
+					verb: "Reopened PR",
+					meta: "#7",
+				},
+				prDraft:
+				{
+					verb: "Marked PR draft",
+					meta: "#7",
+				},
+				prAutoMergeEnabled:
+				{
+					verb: "Enabled auto-merge",
+					meta: "#7",
+				},
+				prAutoMergeDisabled:
+				{
+					verb: "Disabled auto-merge",
 					meta: "#7",
 				},
 			},

@@ -491,8 +491,12 @@ export const gitPrActionLabels =
 	edited: "Edited PR",
 	commented: "Commented on PR",
 	ready: "Marked PR ready",
+	draft: "Marked PR draft",
 	merged: "Merged PR",
 	closed: "Closed PR",
+	reopened: "Reopened PR",
+	"auto-merge-enabled": "Enabled auto-merge",
+	"auto-merge-disabled": "Disabled auto-merge",
 } satisfies Record<z.infer<typeof GitPrActionSchema>, string>;
 
 /** A live CLI's Remote Control bridge state (src/lib/session-environment.ts), registered so each state has a name. */

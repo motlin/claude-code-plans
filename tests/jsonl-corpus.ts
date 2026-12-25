@@ -2,7 +2,8 @@ import {createReadStream} from "node:fs";
 import {readdir, stat} from "node:fs/promises";
 import {join} from "node:path";
 import {createInterface} from "node:readline";
-import {JsonlRecordSchema} from "../src/lib/schemas";
+import {z} from "zod";
+import {GitOperationSchema, JsonlRecordSchema} from "../src/lib/schemas";
 
 /**
  * Enumeration and selection of the on-disk JSONL corpus under `~/.claude/projects`.
@@ -88,6 +89,29 @@ export interface FileValidation
 }
 
 /**
+ * `UserRecordSchema` types `toolUseResult` as plain JSON because its shape
+ * depends on the tool, so the git operation the app reads out of a Bash result
+ * is checked here. `z.looseObject` ignores the result's other keys, and a
+ * record whose `toolUseResult` is not an object has no git operation.
+ */
+const GitOperationRecordSchema = z.looseObject(
+	{
+		toolUseResult: z.looseObject(
+			{
+				gitOperation: GitOperationSchema,
+			},
+		),
+	},
+);
+
+function hasGitOperation(record: z.infer<typeof JsonlRecordSchema>): boolean
+{
+	if (record.type !== "user") return false;
+	const {toolUseResult} = record;
+	return typeof toolUseResult === "object" && toolUseResult !== null && "gitOperation" in toolUseResult;
+}
+
+/**
  * Validates every record in `file`, or only its last `tailBytes` bytes. New
  * records are appended, so the tail of a transcript holds the newest shapes
  * Claude Code writes, which is where schema drift appears. A tail read starts
@@ -135,7 +159,9 @@ export async function validateJsonlFile(file: JsonlFile, tailBytes: number | und
 		}
 
 		parsedLines++;
-		const result = JsonlRecordSchema.safeParse(parsed);
+		const record = JsonlRecordSchema.safeParse(parsed);
+		const result =
+			record.success && hasGitOperation(record.data) ? GitOperationRecordSchema.safeParse(parsed) : record;
 		if (result.success) continue;
 
 		const {recordIssues, toolInputIssues} = partitionIssues(result.error.issues);

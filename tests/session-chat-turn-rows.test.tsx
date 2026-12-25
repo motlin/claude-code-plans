@@ -400,6 +400,33 @@ describe("SessionChat turn rows", () =>
 					},
 				),
 				assistant(
+					6,
+					{
+						type: "text",
+						text: "Fabricated second narration",
+					},
+				),
+				...bash(
+					7,
+					"gh pr reopen 124",
+					{
+						content: "fabricated reopen",
+					},
+					{
+						stdout: "",
+						stderr: "",
+						interrupted: false,
+						gitOperation:
+						{
+							pr:
+							{
+								number: 124,
+								action: "reopened",
+							},
+						},
+					},
+				),
+				assistant(
 					133,
 					{
 						type: "text",
@@ -457,7 +484,7 @@ describe("SessionChat turn rows", () =>
 			{
 				collapsed: [
 					"Fabricated focus question",
-					"Worked for 2m 13s · 1 failedCommitted a1b2c3dCreated PR #123",
+					"Worked for 2m 13s · 1 failedCommitted a1b2c3dCreated PR #123Reopened PR #124",
 					"Fabricated focus answer",
 				],
 				arrivalClass:
@@ -465,7 +492,7 @@ describe("SessionChat turn rows", () =>
 				arrivalHref: "https://example.com/pull/123",
 				expanded: [
 					"Fabricated focus question",
-					"Worked for 2m 13s · 1 failedRunningfabricated-brokenFailedFabricated narration\nCreated PR#123Committed a1b2c3dCreated PR #123",
+					"Worked for 2m 13s · 1 failedRunningfabricated-brokenFailedFabricated narration\nCreated PR#123Fabricated second narration\nReopened PR#124Committed a1b2c3dCreated PR #123Reopened PR #124",
 					"Fabricated focus answer",
 				],
 				normal: [
@@ -473,6 +500,8 @@ describe("SessionChat turn rows", () =>
 					"Runningfabricated-brokenFailed",
 					"Fabricated narration",
 					"Created PR#123",
+					"Fabricated second narration",
+					"Reopened PR#124",
 					"Fabricated focus answer",
 				],
 			},

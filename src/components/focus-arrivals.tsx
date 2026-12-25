@@ -56,6 +56,7 @@ function arrivalRow(arrival: FocusArrival):
 				subject: <Reference>{arrival.branch}</Reference>,
 			};
 		case "created":
+		case "reopened":
 		case "merged":
 			return {
 				key: `pr-${arrival.number}`,

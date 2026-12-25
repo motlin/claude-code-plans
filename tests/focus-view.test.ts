@@ -470,7 +470,7 @@ describe("focusTurns", () =>
 				branch: "main",
 			},
 		};
-		const pr = (number: number, action: "created" | "closed"): GitOperation => (
+		const pr = (number: number, action: "created" | "closed" | "draft" | "reopened"): GitOperation => (
 		{
 			pr:
 			{
@@ -491,6 +491,8 @@ describe("focusTurns", () =>
 						.git(1, "gh pr create", pr(1, "created"))
 						.git(2, "gh pr create", pr(2, "created"))
 						.git(3, "gh pr close 1", pr(1, "closed"))
+						.git(3, "gh pr ready 2 --undo", pr(2, "draft"))
+						.git(3, "gh pr reopen 3", pr(3, "reopened"))
 						.git(4, "git commit", commit("a1b2c3d4e5f6", "committed"))
 						.git(5, "git push", push),
 				),
@@ -527,6 +529,10 @@ describe("focusTurns", () =>
 						{
 							kind: "created",
 							number: 2,
+						},
+						{
+							kind: "reopened",
+							number: 3,
 						},
 					],
 				],
