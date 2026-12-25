@@ -1,3 +1,4 @@
+import type {TaskRowOpen} from "./background-task-focus";
 import {type BackgroundTask, type BackgroundTaskGroups, byTime, epoch} from "./background-tasks";
 
 /**
@@ -24,7 +25,7 @@ export function familyTasks(family: TaskFamily): readonly BackgroundTask[]
 	return [family.task, ...family.children];
 }
 
-function isLive(family: TaskFamily): boolean
+export function isLive(family: TaskFamily): boolean
 {
 	return familyTasks(family).some((task) => task.status === "running");
 }
@@ -48,6 +49,29 @@ function leads(task: BackgroundTask): boolean
 export function finishedFoldKey(taskId: string): string
 {
 	return `${taskId}/finished`;
+}
+
+/**
+ * Upstream `Hw`: which rows are open now. A family opened while it ran is closed once it has ended, unless one of its
+ * own rows is open.
+ */
+export function currentOpenRows(
+	families: readonly TaskFamily[],
+	recorded: ReadonlyMap<string, TaskRowOpen>,
+): ReadonlyMap<string, boolean>
+{
+	const open = new Map([...recorded].map(([taskId, value]) => [taskId, value !== false]));
+	for (const family of families)
+	{
+		if (
+			recorded.get(family.task.id) === "whileRunning" &&
+			family.children.length > 0 &&
+			!isLive(family) &&
+			!family.children.some((child) => open.get(child.id) === true)
+		)
+			open.set(family.task.id, false);
+	}
+	return open;
 }
 
 /** Upstream `ww`: the children a family draws directly, and those a live family folds behind "N finished". */

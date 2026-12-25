@@ -21,9 +21,11 @@ import
 {
 	type BackgroundTaskFocus,
 	onBackgroundTaskFocusRequest,
+	openTaskRows,
 	setFinishedExpanded,
 	setTaskRowsOpen,
 	takePendingBackgroundTaskFocus,
+	type TaskRowOpen,
 	useFinishedExpanded,
 	useOpenTaskRows,
 } from "../../lib/background-task-focus";
@@ -36,9 +38,11 @@ import
 } from "../../lib/background-tasks";
 import
 {
+	currentOpenRows,
 	familyTasks,
 	finishedFoldKey,
 	foldChildren,
+	isLive,
 	type TaskFamily,
 	type TaskFamilyGroups,
 	taskFamilyGroups,
@@ -130,12 +134,12 @@ const TASK_PRE =
 	"max-h-[200px] overflow-y-auto rounded-sm font-mono text-code leading-5 text-muted-as-secondary focus-visible:shadow-focus focus-visible:outline-hidden whitespace-pre-wrap break-all";
 const NOTE = "text-footnote text-muted-as-secondary";
 const SUMMARY = "text-footnote text-secondary whitespace-pre-wrap break-words";
-const VIEW_TRANSCRIPT =
-	"relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-r4 text-primary hide-focus-ring hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden";
 const SHOW_MORE =
 	"flex min-h-6.5 w-full min-w-0 cursor-pointer items-center rounded px-p5 text-start text-muted-as-secondary hover:text-primary focus-visible:shadow-focus focus-visible:outline-hidden";
 /** Upstream `mv`: rows shown per page of a section's flat list. */
 const LIST_PAGE = 100;
+/** Upstream `Zw`: a family's rows shown before its "Show more". */
+const FAMILY_LIMIT = 10;
 /** Upstream `aL`: how far above the bottom the user must scroll before output stops following its tail. */
 const TAIL_SLACK = 16;
 /** Tasks whose output the user scrolled up from, so a re-render doesn't yank them back to the tail. */
@@ -335,25 +339,17 @@ function TaskDetail({
 	);
 }
 
-/** Upstream `ie`: a plain agent row's trailing caret button, opening the agent's transcript in the Subagents pane. */
-function ViewTranscriptButton({task, title, sessionId}: {task: BackgroundTask; title: string; sessionId: string})
+/** Upstream `ym` at a row's end: the caret of an agent's row, which opens its transcript. */
+function TranscriptCaret()
 {
-	const host = useOptionalPaneHost();
-	if (host === null) return null;
 	return (
-		<button
-			type="button"
-			data-task-opener=""
-			aria-label={`View transcript for ${title}`}
-			onClick={() =>
-			{
-				requestSubagentFocus(sessionId, task.id);
-				host.openPane("subagents");
-			}}
-			className={VIEW_TRANSCRIPT}
-		>
-			<Icon name="CaretRight" size="xs" />
-		</button>
+		<span className="shrink-0 text-ink-muted flex">
+			<Icon
+				name="CaretRight"
+				customSize={14}
+				className="transition-transform duration-fast motion-reduce:transition-none"
+			/>
+		</span>
 	);
 }
 
@@ -417,10 +413,10 @@ function FamilyToggle({family, open, onToggle}: {family: TaskFamily; open: boole
 		<FamilyDisclosure layout="wrapping" step={0} open={open} onToggle={onToggle}>
 			<span className="min-w-0">
 				{count === 1 ? "1 task" : `${count} tasks`}
-				{family.task.status !== "running" && running > 0 && ` · ${running} running`}
+				{family.task.status !== "running" && running > 0 && `, ${running} running`}
 				{failed > 0 && (
 					<>
-						{" · "}
+						{", "}
 						<span className="text-danger">{`${failed} failed`}</span>
 					</>
 				)}
@@ -430,19 +426,114 @@ function FamilyToggle({family, open, onToggle}: {family: TaskFamily; open: boole
 }
 
 /**
+ * Upstream `xf`: the first `limit` families plus any later one that must stay, in order, and the Show more / Show less
+ * toggle when that leaves some out. Showing more moves focus to the first row it adds.
+ */
+function useFamilyPages(families: readonly TaskFamily[], limit: number, keep: (family: TaskFamily) => boolean)
+{
+	const listRef = useRef<HTMLDivElement>(null);
+	const [extra, setExtra] = useState(0);
+	const [revealFrom, setRevealFrom] = useState<string | null>(null);
+	const overflows = families.some((family, index) => index >= limit && !keep(family));
+	if (extra > 0 && !overflows) setExtra(0);
+	const shown = families.filter((family, index) => index < limit + extra || keep(family));
+	const allShown = shown.length === families.length;
+
+	useEffect(() =>
+	{
+		if (revealFrom === null) return;
+		listRef.current
+			?.querySelector<HTMLElement>(`[data-task-id="${CSS.escape(revealFrom)}"] [data-task-opener]`)
+			?.focus();
+		setRevealFrom(null);
+	}, [revealFrom]);
+
+	const toggle = overflows ? (
+		<button
+			// A fresh button per label, like upstream's Show more / Show less pair.
+			key={allShown ? "less" : "more"}
+			type="button"
+			aria-expanded={allShown}
+			onKeyDown={(event) =>
+			{
+				if (event.key === "Enter" && event.repeat) event.preventDefault();
+			}}
+			onClick={() =>
+			{
+				const firstHidden = families.find((family) => !shown.includes(family));
+				setExtra(firstHidden === undefined ? 0 : extra + LIST_PAGE);
+				if (firstHidden !== undefined) setRevealFrom(firstHidden.task.id);
+			}}
+			className={SHOW_MORE}
+		>
+			<span className="min-w-0 truncate">{allShown ? "Show less" : "Show more"}</span>
+		</button>
+	) : null;
+	return {
+		listRef,
+		shown,
+		toggle,
+	};
+}
+
+/** Upstream `tT` nested: a family's rows at one indent, a page at a time; running, failed and touched rows always show. */
+function NestedRows({
+	tasks,
+	step,
+	keepRow,
+	renderNested,
+}: {
+	tasks: readonly BackgroundTask[];
+	step: number;
+	keepRow: (task: BackgroundTask) => boolean;
+	renderNested: (family: TaskFamily, step: number) => ReactElement;
+})
+{
+	const families = tasks.map((task) => (
+	{
+		task,
+		children: [],
+	}));
+	const failed = new Set(tasks.filter((task) => task.status === "failed").slice(0, LIST_PAGE));
+	const {listRef, shown, toggle} = useFamilyPages(
+		families,
+		FAMILY_LIMIT,
+		({task}) => task.status === "running" || failed.has(task) || keepRow(task),
+	);
+	return (
+		<div ref={listRef} className="contents">
+			{shown.map((family) => renderNested(family, step))}
+			{toggle !== null && (
+				<div
+					className={`${FAMILY_TOGGLE.line.row} ${NESTED_TEXT}`}
+					style={
+					{
+						"--task-step": step,
+					}}
+				>
+					<div className="ps-[calc(var(--task-step,0)*1.25rem)]">{toggle}</div>
+				</div>
+			)}
+		</div>
+	);
+}
+
+/**
  * Upstream's task row `_L`: a rounded fill-card piece around a 44px row whose 36px opener holds the caret, the title
- * and the trailing status; an open row shows its detail inside the piece. A family's head never opens itself: a second
- * piece holds the toggle for its detail and its nested rows, which draw no piece of their own. While the family runs,
- * its finished rows sit one step further in, behind an "N finished" toggle.
+ * and the trailing status; an open row shows its detail inside the piece. An agent's row opens its transcript instead. A
+ * family's head never opens itself: a second piece holds the toggle for its detail and its nested rows, which draw no
+ * piece of their own. While the family runs, its finished rows sit one step further in, behind an "N finished" toggle.
  */
 function BackgroundTaskRow({
 	family,
 	step,
 	renderNested,
+	keepRow,
 	sessionId,
 	inRunning,
 	expanded,
 	onToggle,
+	onOpenTranscript,
 	finishedExpanded,
 	onToggleFinished,
 	stop,
@@ -451,11 +542,15 @@ function BackgroundTaskRow({
 	family: TaskFamily;
 	/** The row's indent; past 0, it is drawn inside another task's family. */
 	step: number;
-	renderNested: (task: BackgroundTask, step: number) => ReactElement;
+	renderNested: (family: TaskFamily, step: number) => ReactElement;
+	/** Whether a nested row stays shown past its family's limit. */
+	keepRow: (task: BackgroundTask) => boolean;
 	sessionId: string | undefined;
 	inRunning: boolean;
 	expanded: boolean;
 	onToggle: () => void;
+	/** Opens an agent's transcript; null when there is none to open. */
+	onOpenTranscript: (() => void) | null;
 	/** Whether a live family's "N finished" fold is open. */
 	finishedExpanded: boolean;
 	onToggleFinished: () => void;
@@ -468,8 +563,9 @@ function BackgroundTaskRow({
 	const titleId = useId();
 	const {title, artifact} = taskTitle(task);
 	const isHead = children.length > 0;
-	const expandable = !isHead && isExpandable(task);
-	const linksTranscript = !expandable && task.kind === "agent" && sessionId !== undefined;
+	const hasDetail = onOpenTranscript === null && isExpandable(task);
+	const expandable = !isHead && hasDetail;
+	const action = onOpenTranscript ?? (expandable ? onToggle : null);
 	const nested = step > 0;
 	const {shown, folded} = foldChildren(family);
 	const openerClass = `${OPENER} ${nested ? NESTED_TEXT : "text-body"}`;
@@ -494,7 +590,7 @@ function BackgroundTaskRow({
 			<span id={titleId} data-task-title="" className="flex min-w-0">
 				<OverflowTooltip className="min-w-0">{title}</OverflowTooltip>
 			</span>
-			{linksTranscript && <ViewTranscriptButton task={task} title={title} sessionId={sessionId} />}
+			{onOpenTranscript !== null && <TranscriptCaret />}
 		</span>
 	);
 	const statusColumn = status !== null && (
@@ -517,32 +613,32 @@ function BackgroundTaskRow({
 					"--task-step": step,
 				}}
 			>
-				{expandable ? (
+				{action === null ? (
+					<div data-background-task="" className={`${openerClass}${stoppable ? " pe-9.5" : ""}`}>
+						{label}
+						{statusColumn}
+					</div>
+				) : (
 					<button
 						type="button"
 						data-background-task=""
 						data-task-opener=""
-						aria-expanded={expanded}
-						onClick={onToggle}
+						aria-expanded={expandable ? expanded : undefined}
+						onClick={action}
 						className={`${openerClass}${stoppable ? " pe-9.5" : ""} ${OPENER_ACTION}`}
 					>
 						{label}
 						{statusColumn}
 					</button>
-				) : (
-					<div data-background-task="" className={`${openerClass}${stoppable ? " pe-9.5" : ""}`}>
-						{label}
-						{statusColumn}
-					</div>
 				)}
 				{stoppable && (
 					<span
-						{...(expandable
-							?
+						{...(action === null
+							? {}
+							:
 								{
 									"data-task-stop": "",
-								}
-							: {})}
+								})}
 						className={STOP_SLOT}
 					>
 						<BackgroundTaskStopButton
@@ -604,8 +700,10 @@ function BackgroundTaskRow({
 			{isHead && (
 				<div data-task-piece="" className={PIECE.last}>
 					<FamilyToggle family={family} open={expanded} onToggle={onToggle} />
-					{expanded && !linksTranscript && isExpandable(task) && detail}
-					{expanded && shown.map((child) => renderNested(child, step + 1))}
+					{expanded && hasDetail && detail}
+					{expanded && (
+						<NestedRows tasks={shown} step={step + 1} keepRow={keepRow} renderNested={renderNested} />
+					)}
 					{expanded && folded.length > 0 && (
 						<FamilyDisclosure
 							layout="line"
@@ -616,7 +714,9 @@ function BackgroundTaskRow({
 							{`${folded.length} finished`}
 						</FamilyDisclosure>
 					)}
-					{expanded && finishedExpanded && folded.map((child) => renderNested(child, step + 2))}
+					{expanded && finishedExpanded && (
+						<NestedRows tasks={folded} step={step + 2} keepRow={keepRow} renderNested={renderNested} />
+					)}
 				</div>
 			)}
 		</div>
@@ -630,19 +730,6 @@ function runOf(task: BackgroundTask, runs: readonly SessionWorkflowRun[]): Sessi
 		runs.find((run) => run.taskId === task.id) ??
 		(task.toolUseId === null ? undefined : runs.find((run) => run.toolUseIds.includes(task.toolUseId ?? "")))
 	);
-}
-
-/**
- * Upstream `mv`: the first page of families plus any later one holding a row that must stay (running, focus-requested,
- * keyboard-focused or open), in order.
- */
-function visibleFamilies(
-	families: readonly TaskFamily[],
-	limit: number,
-	keep: (task: BackgroundTask) => boolean,
-): readonly TaskFamily[]
-{
-	return families.filter((family, index) => index < limit || familyTasks(family).some(keep));
 }
 
 /** Upstream's section body: each family's tasks in `display: contents` wrappers, then the Show more / Show less toggle. */
@@ -661,7 +748,7 @@ function TaskCards({
 	sessionId: string | undefined;
 	inRunning: boolean;
 	openRows: ReadonlyMap<string, boolean>;
-	setRowOpen: (taskId: string, open: boolean) => void;
+	setRowOpen: (taskId: string, open: TaskRowOpen) => void;
 	workflowRuns: readonly SessionWorkflowRun[];
 	/** Rows kept past the limit besides running and open ones: the focus target and the keyboard-focused row. */
 	keepIds: ReadonlySet<string>;
@@ -669,25 +756,14 @@ function TaskCards({
 	stoppingIds: ReadonlySet<string>;
 })
 {
-	const listRef = useRef<HTMLDivElement>(null);
-	const [limit, setLimit] = useState(LIST_PAGE);
-	const [revealFrom, setRevealFrom] = useState<string | null>(null);
-	const shown = visibleFamilies(
-		families,
-		limit,
-		(task) => task.status === "running" || openRows.get(task.id) === true || keepIds.has(task.id),
+	const host = useOptionalPaneHost();
+	const {listRef, shown, toggle} = useFamilyPages(families, LIST_PAGE, (family) =>
+		familyTasks(family).some(
+			(task) => task.status === "running" || openRows.get(task.id) === true || keepIds.has(task.id),
+		),
 	);
 
-	useEffect(() =>
-	{
-		if (revealFrom === null) return;
-		listRef.current
-			?.querySelector<HTMLElement>(`[data-task-id="${CSS.escape(revealFrom)}"] [data-task-opener]`)
-			?.focus();
-		setRevealFrom(null);
-	}, [revealFrom]);
-
-	const renderTask = (family: TaskFamily, step: number): ReactElement =>
+	const renderTask = (family: TaskFamily, step: number, parent: TaskFamily | null): ReactElement =>
 	{
 		const {task} = family;
 		const expanded = openRows.get(task.id) === true;
@@ -701,22 +777,27 @@ function TaskCards({
 					<BackgroundTaskRow
 						family={family}
 						step={step}
-						renderNested={(child, childStep) =>
-							renderTask(
-								{
-									task: child,
-									children: [],
-								},
-								childStep,
-							)
-						}
+						renderNested={(child, childStep) => renderTask(child, childStep, family)}
+						keepRow={(child) => openRows.has(child.id) || keepIds.has(child.id)}
 						sessionId={sessionId}
 						inRunning={inRunning}
 						expanded={expanded}
 						onToggle={() =>
 						{
-							setRowOpen(task.id, !expanded);
+							// Upstream: a press on a row of an ended family keeps that family open.
+							if (parent !== null && !isLive(parent)) setRowOpen(parent.task.id, true);
+							setRowOpen(task.id, !expanded && (isLive(family) ? "whileRunning" : true));
 						}}
+						onOpenTranscript={
+							task.kind === "agent" && sessionId !== undefined && host !== null
+								? () =>
+									{
+										if (parent !== null) setRowOpen(parent.task.id, true);
+										requestSubagentFocus(sessionId, task.id);
+										host.openPane("subagents");
+									}
+								: null
+						}
 						finishedExpanded={finishedExpanded}
 						onToggleFinished={() =>
 						{
@@ -730,42 +811,16 @@ function TaskCards({
 		);
 	};
 
-	const allShown = shown.length === families.length;
 	return (
 		<div ref={listRef} data-task-list="" className={`@container flex flex-col ${GAP_XS}`}>
 			<div role="list" className={`@container flex flex-col ${GAP_XS}`}>
 				{shown.map((family) => (
 					<div key={family.task.id} role="listitem" className={LIST_ITEM}>
-						{renderTask(family, 0)}
+						{renderTask(family, 0, null)}
 					</div>
 				))}
 			</div>
-			{families.length > LIST_PAGE && (
-				<button
-					// A fresh button per label, like upstream's Show more / Show less pair.
-					key={allShown ? "less" : "more"}
-					type="button"
-					aria-expanded={allShown}
-					onKeyDown={(event) =>
-					{
-						if (event.key === "Enter" && event.repeat) event.preventDefault();
-					}}
-					onClick={() =>
-					{
-						if (allShown)
-						{
-							setLimit(LIST_PAGE);
-							return;
-						}
-						const firstHidden = families.find((family, index) => index >= limit && !shown.includes(family));
-						setLimit(limit + LIST_PAGE);
-						if (firstHidden !== undefined) setRevealFrom(firstHidden.task.id);
-					}}
-					className={SHOW_MORE}
-				>
-					<span className="min-w-0 truncate">{allShown ? "Show less" : "Show more"}</span>
-				</button>
-			)}
+			{toggle}
 		</div>
 	);
 }
@@ -780,14 +835,14 @@ function usePaneViewState(sessionId: string | undefined)
 	const sessionFinished = useFinishedExpanded(sessionId);
 	const sessionRows = useOpenTaskRows(sessionId);
 	const [localFinished, setLocalFinished] = useState<boolean | undefined>(undefined);
-	const [localRows, setLocalRows] = useState<ReadonlyMap<string, boolean>>(new Map());
+	const [localRows, setLocalRows] = useState<ReadonlyMap<string, TaskRowOpen>>(new Map());
 	if (sessionId === undefined)
 	{
 		return {
 			finishedExpanded: localFinished,
 			setFinished: setLocalFinished,
 			openRows: localRows,
-			setRowOpen: (taskId: string, open: boolean) =>
+			setRowOpen: (taskId: string, open: TaskRowOpen) =>
 			{
 				setLocalRows((rows) => new Map(rows).set(taskId, open));
 			},
@@ -800,7 +855,7 @@ function usePaneViewState(sessionId: string | undefined)
 			setFinishedExpanded(sessionId, open);
 		},
 		openRows: sessionRows,
-		setRowOpen: (taskId: string, open: boolean) =>
+		setRowOpen: (taskId: string, open: TaskRowOpen) =>
 		{
 			setTaskRowsOpen(sessionId, [taskId], open);
 		},
@@ -834,13 +889,12 @@ function useTaskFocusRequests(
 			const {running, finished} = familiesRef.current;
 			const holdsTask = (family: TaskFamily) => familyTasks(family).some((task) => task.id === taskId);
 			const family = [...running, ...finished].find(holdsTask);
-			const holders =
-				family === undefined
-					? []
-					: foldChildren(family).folded.some((task) => task.id === taskId)
-						? [family.task.id, finishedFoldKey(family.task.id)]
-						: [family.task.id];
-			setTaskRowsOpen(sessionId, [...holders, taskId], true);
+			const pinned = family !== undefined && openTaskRows(sessionId).get(family.task.id) === true;
+			const folded = family !== undefined && foldChildren(family).folded.some((task) => task.id === taskId);
+			setTaskRowsOpen(sessionId, folded ? [finishedFoldKey(family.task.id), taskId] : [taskId], true);
+			// Upstream: a running family opened this way still folds when it ends, unless the user had pinned it open.
+			if (family !== undefined)
+				setTaskRowsOpen(sessionId, [family.task.id], isLive(family) && !pinned ? "whileRunning" : true);
 			if (finished.some(holdsTask)) setFinishedExpanded(sessionId, true);
 			setScrollTarget(
 				{
@@ -980,10 +1034,16 @@ export function BackgroundTasksList({
 	const finishedTasks = finished.flatMap(familyTasks);
 	const failedCount = finishedTasks.filter((task) => task.status === "failed").length;
 	const subagentCount = subagents?.count ?? 0;
-	const {finishedExpanded, setFinished, openRows, setRowOpen} = usePaneViewState(sessionId);
-	// Upstream: the section's own state, else open when nothing runs or while it holds an open row.
+	const {finishedExpanded, setFinished, openRows: recordedRows, setRowOpen} = usePaneViewState(sessionId);
+	const openRows = useMemo(
+		() => currentOpenRows([...running, ...finished], recordedRows),
+		[running, finished, recordedRows],
+	);
+	// Upstream: the section's own state, else open when nothing runs or while it holds a row left open, even a family
+	// that folded as it ended.
 	const finishedOpen =
-		finishedExpanded ?? (running.length === 0 || finishedTasks.some((task) => openRows.get(task.id) === true));
+		finishedExpanded ??
+		(running.length === 0 || finishedTasks.some((task) => (recordedRows.get(task.id) ?? false) !== false));
 	const rootRef = useRef<HTMLDivElement>(null);
 	const focusTarget = useTaskFocusRequests(sessionId, families, rootRef);
 	const focusedId = useFocusedTaskId(rootRef);

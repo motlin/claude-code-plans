@@ -51,14 +51,17 @@ export function onBackgroundTaskFocusRequest(sessionId: string, listener: FocusL
 	};
 }
 
+/** A row's recorded open state. "whileRunning" is a family opened while it ran, which folds again when it ends. */
+export type TaskRowOpen = boolean | "whileRunning";
+
 /*
  * Per-session pane view state, in memory only like upstream's
  * `finishedExpandedBySession` and `openTaskRowsBySession`: it outlives the pane
  * closing, and a reload resets it.
  */
-const EMPTY_ROWS: ReadonlyMap<string, boolean> = new Map();
+const EMPTY_ROWS: ReadonlyMap<string, TaskRowOpen> = new Map();
 const finishedBySession = new Map<string, boolean>();
-const openRowsBySession = new Map<string, ReadonlyMap<string, boolean>>();
+const openRowsBySession = new Map<string, ReadonlyMap<string, TaskRowOpen>>();
 const viewListeners = new Set<() => void>();
 
 function notifyView(): void
@@ -84,12 +87,12 @@ export function setFinishedExpanded(sessionId: string, open: boolean): void
 	notifyView();
 }
 
-export function openTaskRows(sessionId: string): ReadonlyMap<string, boolean>
+export function openTaskRows(sessionId: string): ReadonlyMap<string, TaskRowOpen>
 {
 	return openRowsBySession.get(sessionId) ?? EMPTY_ROWS;
 }
 
-export function setTaskRowsOpen(sessionId: string, taskIds: readonly string[], open: boolean): void
+export function setTaskRowsOpen(sessionId: string, taskIds: readonly string[], open: TaskRowOpen): void
 {
 	const current = openTaskRows(sessionId);
 	if (taskIds.every((taskId) => current.get(taskId) === open)) return;
@@ -109,7 +112,7 @@ export function useFinishedExpanded(sessionId: string | undefined): boolean | un
 	);
 }
 
-export function useOpenTaskRows(sessionId: string | undefined): ReadonlyMap<string, boolean>
+export function useOpenTaskRows(sessionId: string | undefined): ReadonlyMap<string, TaskRowOpen>
 {
 	return useSyncExternalStore(
 		subscribeView,

@@ -493,7 +493,7 @@ describe("BackgroundTasksList", () =>
 		const toggle = screen.getByRole(
 			"button",
 			{
-				name: "3 tasks · 1 failed",
+				name: "3 tasks, 1 failed",
 			},
 		);
 		const pieces = () => [...family().querySelectorAll("[data-task-piece]")].map((piece) => piece.className);
@@ -614,7 +614,7 @@ describe("BackgroundTasksList", () =>
 					caret: CLOSED_CARET,
 				},
 				openInStore: [
-					["agent-1", true],
+					["agent-1", "whileRunning"],
 					["agent-1/finished", true],
 				],
 				remounted:
@@ -632,6 +632,108 @@ describe("BackgroundTasksList", () =>
 					"Serve the fabricated app",
 					"Lint the fabricated app",
 					"Build the fabricated app",
+				],
+			},
+		);
+	});
+
+	it("folds an opened family closed when it ends, unless a row inside it was opened, and keeps one opened after its end", () =>
+	{
+		const groupsOf = (status: "running" | "completed"): BackgroundTaskGroups =>
+		{
+			const tasks = ["agent-1", "agent-2"].flatMap((id) => [
+				task(
+					{
+						id,
+						kind: "agent",
+						description: id,
+						status,
+					},
+				),
+				task(
+					{
+						id: `${id}-child`,
+						parentTaskId: id,
+						description: `${id} child`,
+						status,
+					},
+				),
+			]);
+			return status === "running"
+				?
+					{
+						running: tasks,
+						finished: [],
+					}
+				:
+					{
+						running: [],
+						finished: tasks,
+					};
+		};
+		vi.stubGlobal("requestAnimationFrame", () => 0);
+		vi.stubGlobal("cancelAnimationFrame", () => undefined);
+		const sessionId = "5e5510a0-0000-4000-8000-0000000fab3b";
+		const toggles = () =>
+			screen.getAllByRole(
+				"button",
+				{
+					name: "1 task",
+				},
+			);
+		const state = () => (
+		{
+			expanded: toggles().map((toggle) => toggle.getAttribute("aria-expanded")),
+			cards: cards(),
+		});
+		const {rerender} = render(<BackgroundTasksList groups={groupsOf("running")} sessionId={sessionId} />);
+		act(() =>
+		{
+			requestBackgroundTaskFocus(
+				sessionId,
+				{
+					taskId: "agent-1",
+					finished: false,
+				},
+			);
+		});
+		fireEvent.click(toggles()[1]!);
+		fireEvent.click(opener("agent-2 child"));
+		const running = state();
+
+		rerender(<BackgroundTasksList groups={groupsOf("completed")} sessionId={sessionId} />);
+		const ended = state();
+		fireEvent.click(toggles()[0]!);
+		fireEvent.click(opener("agent-2 child"));
+
+		expect(
+			{
+				running,
+				ended,
+				reopened: state(),
+				store: [...openTaskRows(sessionId)],
+			},
+		).toStrictEqual(
+			{
+				running:
+				{
+					expanded: ["true", "true"],
+					cards: ["agent-1", "agent-1 child", "agent-2", "agent-2 child"],
+				},
+				ended:
+				{
+					expanded: ["false", "true"],
+					cards: ["agent-1", "agent-2", "agent-2 child"],
+				},
+				reopened:
+				{
+					expanded: ["true", "true"],
+					cards: ["agent-1", "agent-1 child", "agent-2", "agent-2 child"],
+				},
+				store: [
+					["agent-1", true],
+					["agent-2", true],
+					["agent-2-child", false],
 				],
 			},
 		);
@@ -995,7 +1097,7 @@ describe("BackgroundTasksList", () =>
 		);
 	});
 
-	it("gives a plain agent task no toggle but a View transcript button that opens its subagent", () =>
+	it("opens an agent's transcript from its whole row, and leaves its family's toggle and its Stop their own jobs", () =>
 	{
 		const openPane = vi.fn<PaneHostApi["openPane"]>();
 		const sessionId = "5e5510a0-0000-4000-8000-0000000fab2a";
@@ -1020,40 +1122,87 @@ describe("BackgroundTasksList", () =>
 				task(
 					{
 						id: "bfab1serve",
+						parentTaskId: "afab1review",
 						description: "Serve",
 					},
 				),
 			],
 			finished: [],
 		};
-		render(withPaneHost(hostOpening(openPane), <BackgroundTasksList groups={groups} sessionId={sessionId} />));
-		const opener = (id: string) => document.querySelector(`[data-task-id="${id}"] [data-background-task]`);
-		const view = screen.getByRole(
-			"button",
-			{
-				name: "View transcript for Review the fabricated diff",
-			},
+		const stop = vi.fn<(task: BackgroundTask) => void>();
+		render(
+			withPaneHost(
+				hostOpening(openPane),
+				<BackgroundTasksList
+					groups={groups}
+					sessionId={sessionId}
+					stop={
+					{
+						stop,
+					}}
+				/>,
+			),
 		);
+		const row = opener("Review the fabricated diff");
+		const caret = row.querySelector("[data-task-title]")?.nextElementSibling;
+		const rowFacts =
+		{
+			name: row.textContent,
+			label: row.getAttribute("aria-label"),
+			expanded: row.getAttribute("aria-expanded"),
+			nestedButtons: row.querySelectorAll("button").length,
+			hover: row.className.includes("hover:bg-fill-ghost-hover"),
+			caret: caret?.className,
+			caretGlyph: caret?.querySelector("[data-cds=Icon]")?.getAttribute("class"),
+			summaryExpanded: opener("Summarise").getAttribute("aria-expanded"),
+		};
 
-		fireEvent.click(view);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "1 task",
+				},
+			),
+		);
+		const serveExpanded = opener("Serve").getAttribute("aria-expanded");
+		fireEvent.click(
+			screen.getAllByRole(
+				"button",
+				{
+					name: "Stop this task",
+				},
+			)[0]!,
+		);
+		const openedByOthers = openPane.mock.calls.length;
+		fireEvent.click(row);
 
 		expect(
 			{
-				review: [opener("afab1review")?.tagName, opener("afab1review")?.getAttribute("aria-expanded")],
-				reviewCaret: opener("afab1review")?.querySelector("[data-task-caret]") ?? null,
-				summary: opener("afab1summary")?.getAttribute("aria-expanded"),
-				serve: opener("bfab1serve")?.getAttribute("aria-expanded"),
-				viewOpener: view.hasAttribute("data-task-opener"),
+				rowFacts,
+				serveExpanded,
+				stopped: stop.mock.calls.map(([stopped]) => stopped.id),
+				openedByOthers,
 				focus: takePendingSubagentFocus(sessionId),
 				opened: openPane.mock.calls,
 			},
 		).toStrictEqual(
 			{
-				review: ["DIV", null],
-				reviewCaret: null,
-				summary: "false",
-				serve: "false",
-				viewOpener: true,
+				rowFacts:
+				{
+					name: "Review the fabricated diff",
+					label: null,
+					expanded: null,
+					nestedButtons: 0,
+					hover: true,
+					caret: "shrink-0 text-ink-muted flex",
+					caretGlyph:
+						"lucide lucide-chevron-right transition-transform duration-fast motion-reduce:transition-none",
+					summaryExpanded: null,
+				},
+				serveExpanded: "false",
+				stopped: ["afab1review"],
+				openedByOthers: 0,
 				focus: "afab1review",
 				opened: [["subagents"]],
 			},
@@ -1214,6 +1363,127 @@ describe("BackgroundTasksList list limit", () =>
 				count: 102,
 				tail: ["bfab1done099", "bfab1done102", "bfab1done104"],
 				lastBeforeToggle: "bfab1done104",
+			},
+		);
+	});
+
+	it("draws a family's first 10 tasks, plus those running, failed or opened, then Show more for the rest", () =>
+	{
+		const children = Array.from(
+			{
+				length: 14,
+			},
+			(_, index) =>
+				task(
+					{
+						id: `bfab1child${String(index).padStart(2, "0")}`,
+						parentTaskId: "agent-1",
+						description: `Child ${index}`,
+						status: "completed",
+						completedAt: `2000-01-01T00:00:${String(30 - index).padStart(2, "0")}.000Z`,
+					},
+				),
+		);
+		const sessionId = nextSession();
+		setTaskRowsOpen(sessionId, ["bfab1child12"], false);
+		const family = (status: "running" | "completed") =>
+		{
+			const agent = task(
+				{
+					id: "agent-1",
+					kind: "agent",
+					description: "Review",
+					status,
+				},
+			);
+			return (
+				<BackgroundTasksList
+					groups={
+						status === "running"
+							?
+								{
+									running: [agent],
+									finished: children,
+								}
+							:
+								{
+									running: [],
+									finished: [agent, ...children],
+								}
+					}
+					sessionId={sessionId}
+				/>
+			);
+		};
+		const childIndexes = () =>
+			[...document.querySelectorAll("[data-task-id^=bfab1child]")].map((row) =>
+				Number(row.getAttribute("data-task-id")?.slice(-2)),
+			);
+		const click = (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+		};
+		const toggleRow = () =>
+		{
+			const row = showMore()?.parentElement?.parentElement;
+			return {
+				className: row?.className,
+				step: row?.style.getPropertyValue("--task-step"),
+				indent: showMore()?.parentElement?.className,
+			};
+		};
+		const {rerender} = render(family("completed"));
+		click("14 tasks");
+		const first = childIndexes();
+		const settledToggle = toggleRow();
+		click("Show more");
+		const all = childIndexes();
+		const focused = document.activeElement?.closest("[data-task-id]")?.getAttribute("data-task-id");
+		click("Show less");
+		const less = childIndexes();
+		rerender(family("running"));
+		click("14 finished");
+
+		const firstTen = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+		const toggle =
+		{
+			className: "group/row relative flex h-9 min-w-0 items-center px-1.5 text-footnote text-muted-as-secondary",
+			indent: "ps-[calc(var(--task-step,0)*1.25rem)]",
+		};
+		expect(
+			{
+				first,
+				settledToggle,
+				all,
+				focused,
+				less,
+				folded: childIndexes(),
+				foldedToggle: toggleRow(),
+			},
+		).toStrictEqual(
+			{
+				first: [...firstTen, 12],
+				settledToggle:
+				{
+					...toggle,
+					step: "1",
+				},
+				all: [...firstTen, 10, 11, 12, 13],
+				focused: "bfab1child10",
+				less: [...firstTen, 10, 12],
+				folded: [...firstTen, 10, 12],
+				foldedToggle:
+				{
+					...toggle,
+					step: "2",
+				},
 			},
 		);
 	});
