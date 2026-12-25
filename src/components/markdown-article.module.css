@@ -588,12 +588,6 @@
 	transition-delay: 300ms;
 }
 
-/* Bold prose sits at upstream's 600, not the browser's 700. */
-.markdown strong
-{
-	font-weight: 600;
-}
-
 /* Upstream sits every table in an `overflow-x-auto` div so a wide table scrolls
    on its own instead of stretching the transcript column; the same div carries
    the table's only frame, a 6px rounded 1px border the scroll clips to. */
@@ -1136,8 +1130,10 @@
 	--_prose-code-axes: initial;
 }
 
+/* Upstream's prose `strong,b,dt,summary` rule: the bold weight token with its axis. */
 .markdown :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"])), dt, summary)
 {
+	font-weight: var(--cds-font-weight-bold, 600);
 	--cds-font-axis-wght: var(--cds-font-axis-wght-bold,);
 	font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 }

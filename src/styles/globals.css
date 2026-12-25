@@ -107,6 +107,8 @@
 	/* Upstream's .font-semibold weight is `var(--cds-font-weight-header, var(--cds-font-weight-semibold))`:
 	   520 under the fizzy-lake `type` flag (resolved at :root, so it inherits as a number), 600 without it. */
 	--font-weight-semibold: var(--font-weight-header, 600);
+	/* Upstream's .font-bold weight, 600 rather than Tailwind's 700. */
+	--font-weight-bold: var(--cds-font-weight-bold);
 	/* Upstream cds spacing (.cds-root): gap-* and m*-* use the gap scale, p*-* and m*-pad-* the pad scale. */
 	--cds-gap-xs: 0.5rem;
 	--cds-gap-sm: 0.75rem;
@@ -1019,6 +1021,11 @@ html[data-interface-font="dyslexic"]
 	--cds-pad-md--xxs: 0.375rem;
 	--cds-pad-lg--xxs: 0.625rem;
 	--cds-pad-xl--xxs: 0.875rem;
+	/* Upstream cds weights (:root and .cds-root). */
+	--cds-font-weight-regular: 400;
+	--cds-font-weight-medium: 500;
+	--cds-font-weight-semibold: 580;
+	--cds-font-weight-bold: 600;
 	/* Upstream cds wght axes (.cds-root): light mode leaves the weight alone (empty axes); .dark thins it. */
 	--cds-font-wght-regular: normal;
 	--cds-font-wght-medium: normal;
@@ -1742,6 +1749,12 @@ html[data-interface-font="dyslexic"]
 	{
 		--cds-font-axis-wght: var(--cds-font-axis-wght-body, var(--cds-font-axis-wght-regular,));
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
+	}
+
+	/* Upstream `:where(.cds-root) :is(b,strong)`: bold is 600, not the browser's 700; font-* utilities still win. */
+	:is(b, strong)
+	{
+		font-weight: var(--cds-font-weight-bold);
 	}
 
 	code,

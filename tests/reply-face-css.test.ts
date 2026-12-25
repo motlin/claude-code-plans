@@ -45,13 +45,15 @@ describe("serif reply heading weight reset (upstream html[data-reply-face] rule 
 				strongRules: [...css.matchAll(/data-reply-face[^{]*\{/g)]
 					.map((match) => match[0])
 					.filter((selector) => /\.markdown strong\b/.test(selector)),
-				strongWeight: ruleBody(".markdown strong"),
+				strongWeight: ruleBody(
+					'.markdown :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"])), dt, summary)',
+				)?.split(";")[0],
 			},
 		).toStrictEqual(
 			{
 				afterHeadings: true,
 				strongRules: [],
-				strongWeight: "font-weight: 600;",
+				strongWeight: "font-weight: var(--cds-font-weight-bold, 600)",
 			},
 		);
 	});

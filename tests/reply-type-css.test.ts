@@ -71,7 +71,7 @@ describe("flat reply prose inline code and weights (cds-type-experiment-gate T6)
 		expect(
 			missing(markdown, [
 				".markdown code { font-family: var(--font-mono); font-size: 0.9em; font-weight: 400; line-height: 1; background: var(--color-alpha-1); border: none; color: var(--color-code-ink); border-radius: 0.4em; padding: 0.0625em 0.25em; }",
-				".markdown strong { font-weight: 600; }",
+				'.markdown :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"])), dt, summary) { font-weight: var(--cds-font-weight-bold, 600);',
 			]),
 		).toStrictEqual([]);
 	});

@@ -179,11 +179,19 @@ describe("transcript prose follows Transcript text size", () =>
 
 describe("prose strong", () =>
 {
-	it("sets bold text at upstream's 600 instead of the browser's 700", () =>
+	it("sets bold text, dt and summary at upstream's 600 bold token instead of the browser's weights", () =>
 	{
-		expect(ruleDeclarations(markdownCss, ".markdown strong")).toStrictEqual(
+		expect(
+			ruleDeclarations(
+				markdownCss,
+				'.markdown :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"])), dt, summary)',
+			),
+		).toStrictEqual(
 			{
-				"font-weight": "600",
+				"font-weight": "var(--cds-font-weight-bold, 600)",
+				"--cds-font-axis-wght": "var(--cds-font-axis-wght-bold,)",
+				"font-variation-settings":
+					'var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0)',
 			},
 		);
 	});

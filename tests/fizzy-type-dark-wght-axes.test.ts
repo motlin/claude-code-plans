@@ -18,6 +18,39 @@ const axis = (value: string) => (
 
 describe("dark-mode wght axis tokens (T1)", () =>
 {
+	it("gives bare b/strong and font-bold upstream's one 600 weight token, in the base layer so font-* utilities win", () =>
+	{
+		const theme = readFileSync("src/styles/globals.css", "utf8").match(/^@theme\s*\{([^}]*)\}/m)?.[1];
+		expect(
+			{
+				tokens: pickDeclarations(cssDeclarations(globals, ":root"), /^--cds-font-weight-/),
+				bold: globals.filter((rule) => rule.selector === ":is(b, strong)"),
+				utility: theme?.match(/--font-weight-bold:\s*([^;]+);/)?.[1],
+			},
+		).toStrictEqual(
+			{
+				tokens:
+				{
+					"--cds-font-weight-regular": "400",
+					"--cds-font-weight-medium": "500",
+					"--cds-font-weight-semibold": "580",
+					"--cds-font-weight-bold": "600",
+				},
+				bold: [
+					{
+						selector: ":is(b, strong)",
+						atRules: ["@layer base"],
+						declarations:
+						{
+							"font-weight": "var(--cds-font-weight-bold)",
+						},
+					},
+				],
+				utility: "var(--cds-font-weight-bold)",
+			},
+		);
+	});
+
 	it(":root declares upstream's light defaults: wght normal, empty axes, role tokens initial", () =>
 	{
 		expect(pickDeclarations(cssDeclarations(globals, ":root"), AXIS_TOKENS)).toStrictEqual(
@@ -310,7 +343,11 @@ describe("markdown prose axes (T3)", () =>
 					"--_prose-label-weight": "var(--cds-prose-quiet) var(--cds-font-weight-bold, 600)",
 					"--_prose-label-axis": "var(--cds-prose-quiet) var(--cds-font-axis-wght-bold,)",
 				},
-				bold: axis("var(--cds-font-axis-wght-bold,)"),
+				bold:
+				{
+					"font-weight": "var(--cds-font-weight-bold, 600)",
+					...axis("var(--cds-font-axis-wght-bold,)"),
+				},
 				listBold:
 				{
 					"--cds-font-axis-wght-bold": "var(--_prose-bold-axis)",
