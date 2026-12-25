@@ -1,7 +1,9 @@
-import type {ButtonHTMLAttributes, Ref} from "react";
+import {type ButtonHTMLAttributes, type Ref, useMemo, useRef} from "react";
 
+import {BusyLabelRegion} from "./ui/busy-label-region";
 import {type CdsButtonSize, type CdsButtonVariant, cdsButtonClass} from "./ui/cds-button";
 import {Spinner} from "./ui/spinner";
+import {mergeRefs} from "./ui/tooltip-trigger-props";
 
 /**
  * Upstream's cds Button shortcut: `ms-1` after the label, and as the button's last child an end margin
@@ -16,7 +18,8 @@ export type ApprovalActionSize = CdsButtonSize;
 /**
  * An approval card action. `busy` is upstream's busy cds Button: it stays focusable
  * (`aria-busy` + `aria-disabled`, not `disabled`), ignores clicks, hides its label and
- * centres a 12px spinner over it. `busyLabel` (upstream's "Sending…") names it while busy. Like upstream's cds
+ * centres a 12px spinner over it. `busyLabel` (upstream's "Sending…") is announced
+ * from a live region while busy, and the button keeps its name. Like upstream's cds
  * Button, it swallows a held (repeat) Enter or Space. `data-cds="Button"` is upstream's, so `cds-child-Button:` and
  * other `[data-cds=Button]` selectors reach it.
  */
@@ -29,6 +32,7 @@ export function ApprovalActionButton({
 	children,
 	onClick,
 	onKeyDown,
+	ref,
 	...props
 }:
 {
@@ -42,10 +46,13 @@ export function ApprovalActionButton({
 	ref?: Ref<HTMLButtonElement>;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type" | "aria-busy" | "aria-disabled">)
 {
+	const anchorRef = useRef<HTMLButtonElement>(null);
+	const buttonRef = useMemo(() => mergeRefs(ref, anchorRef), [ref]);
 	return (
 		<button
 			type="button"
 			{...props}
+			ref={buttonRef}
 			onClick={busy ? undefined : onClick}
 			onKeyDown={(event) =>
 			{
@@ -73,12 +80,6 @@ export function ApprovalActionButton({
 						"aria-disabled": true,
 					}
 				: {})}
-			{...(busy && busyLabel !== undefined
-				?
-					{
-						"aria-label": busyLabel,
-					}
-				: {})}
 			className={
 				className === undefined
 					? cdsButtonClass(variant, size)
@@ -95,6 +96,7 @@ export function ApprovalActionButton({
 			) : (
 				children
 			)}
+			{busy && busyLabel !== undefined && <BusyLabelRegion label={busyLabel} anchor={anchorRef} />}
 		</button>
 	);
 }

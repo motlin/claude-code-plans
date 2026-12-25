@@ -3,6 +3,7 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {actAndSettle} from "./act-and-settle";
 import {queueFrames} from "./frame-queue";
+import {bodyBusyLabelRegions} from "./helpers/busy-label-regions";
 import type {ComponentProps} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -4849,6 +4850,11 @@ describe("PermissionCard", () =>
 
 	it("keeps an elicitation card up after a decision, the chosen button busy, until its ElicitationResult unmounts it", async () =>
 	{
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
 		const answer = deferredAnswer();
 		const onDecision = vi.fn<ComponentProps<typeof PermissionCard>["onDecision"]>(async () => answer.promise);
 		const {container} = render(
@@ -4876,7 +4882,11 @@ describe("PermissionCard", () =>
 		{
 			shown: container.querySelector("[data-approval-card-root]") !== null,
 			buttons: heldButtons(),
+			regions: bodyBusyLabelRegions(),
 		};
+		vi.advanceTimersByTime(99);
+		const beforeAnnounce = bodyBusyLabelRegions();
+		vi.advanceTimersByTime(1);
 		await actAndSettle(() =>
 		{
 			answer.resolve();
@@ -4884,10 +4894,12 @@ describe("PermissionCard", () =>
 		expect(
 			{
 				sending,
+				beforeAnnounce,
 				answered:
 				{
 					shown: container.querySelector("[data-approval-card-root]") !== null,
 					buttons: heldButtons(),
+					regions: bodyBusyLabelRegions(),
 				},
 				calls: onDecision.mock.calls,
 			},
@@ -4899,7 +4911,7 @@ describe("PermissionCard", () =>
 					buttons: [
 						{
 							text: "Deny",
-							label: "Sending…",
+							label: null,
 							busy: "true",
 							disabled: false,
 						},
@@ -4910,14 +4922,16 @@ describe("PermissionCard", () =>
 							disabled: true,
 						},
 					],
+					regions: [""],
 				},
+				beforeAnnounce: [""],
 				answered:
 				{
 					shown: true,
 					buttons: [
 						{
 							text: "Deny",
-							label: "Sending…",
+							label: null,
 							busy: "true",
 							disabled: false,
 						},
@@ -4928,6 +4942,7 @@ describe("PermissionCard", () =>
 							disabled: true,
 						},
 					],
+					regions: ["Sending…"],
 				},
 				calls: [["deny"]],
 			},
@@ -4938,7 +4953,7 @@ describe("PermissionCard", () =>
 	{
 		vi.useFakeTimers(
 			{
-				toFake: ["performance"],
+				toFake: ["performance", "setTimeout", "clearTimeout"],
 			},
 		);
 		try
@@ -4968,13 +4983,18 @@ describe("PermissionCard", () =>
 				},
 			);
 			const sending = heldButtons();
+			const regions = [bodyBusyLabelRegions()];
+			vi.advanceTimersByTime(100);
+			regions.push(bodyBusyLabelRegions());
 			await actAndSettle(() =>
 			{
 				answer.reject(new Error("The terminal is not showing this elicitation"));
 			});
+			regions.push(bodyBusyLabelRegions());
 			expect(
 				{
 					sending,
+					regions,
 					failed: heldButtons(),
 					calls: onDecision.mock.calls,
 				},
@@ -4989,11 +5009,12 @@ describe("PermissionCard", () =>
 						},
 						{
 							text: "Allow onceCtrl\u00a0⏎Enter",
-							label: "Sending…",
+							label: null,
 							busy: "true",
 							disabled: false,
 						},
 					],
+					regions: [[""], ["Sending…"], []],
 					failed: [
 						{
 							text: "Deny",

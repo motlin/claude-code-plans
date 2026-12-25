@@ -5,6 +5,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {RefusalFallbackPromptCard} from "../src/components/approval-card";
 import type {HerdrRefusalFallbackDialog, RefusalFallbackChoice} from "../src/lib/api/herdr";
+import {bodyBusyLabelRegions} from "./helpers/busy-label-regions";
 
 afterEach(cleanup);
 
@@ -125,6 +126,7 @@ describe("RefusalFallbackPromptCard", () =>
 			{
 				calls: onChoose.mock.calls,
 				buttons: buttons(),
+				regions: bodyBusyLabelRegions(),
 				reasons: disabledReasons(),
 			},
 		).toStrictEqual(
@@ -142,11 +144,12 @@ describe("RefusalFallbackPromptCard", () =>
 						disabled: true,
 					},
 					{
-						name: "Sending…",
+						name: "Switch to Sonnet 4.6",
 						busy: true,
 						disabled: false,
 					},
 				],
+				regions: [""],
 				reasons: ["Sending response…"],
 			},
 		);

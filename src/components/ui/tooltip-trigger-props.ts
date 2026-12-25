@@ -18,8 +18,8 @@ export type TooltipTriggerProps<E extends HTMLElement = HTMLElement> =
 	onClick?: ((event: MouseEvent<E>) => void) | undefined;
 };
 
-/** One ref that sets both the child's own ref (a StackedMeter root's measuring ref) and the trigger's ref. */
-export function mergeRefs(own: Ref<HTMLElement> | undefined, trigger: Ref<HTMLElement> | undefined): Ref<HTMLElement>
+/** One ref that sets both an element's own ref and a second one: a Tooltip's trigger ref, or a button's busy-label anchor. */
+export function mergeRefs<E extends HTMLElement>(own: Ref<E> | undefined, trigger: Ref<E> | undefined): Ref<E>
 {
 	if (own === undefined || own === null) return trigger ?? null;
 	if (trigger === undefined || trigger === null) return own;
@@ -34,7 +34,7 @@ export function mergeRefs(own: Ref<HTMLElement> | undefined, trigger: Ref<HTMLEl
 }
 
 /** Sets a ref and returns what detaches it: a ref callback's own cleanup when it has one, otherwise a null set. */
-function setRef(ref: Exclude<Ref<HTMLElement>, null>, element: HTMLElement | null): () => void
+function setRef<E extends HTMLElement>(ref: Exclude<Ref<E>, null>, element: E | null): () => void
 {
 	if (typeof ref === "function")
 	{

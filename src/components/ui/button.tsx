@@ -1,7 +1,8 @@
-import type {ButtonHTMLAttributes, ReactNode, Ref} from "react";
+import {type ButtonHTMLAttributes, type ReactNode, type Ref, useMemo, useRef} from "react";
 
 import {useIsMac} from "../../hooks/use-is-mac";
 import {toAriaKeyShortcuts} from "../../lib/shortcuts/format";
+import {BusyLabelRegion} from "./busy-label-region";
 import
 {
 	CDS_BUTTON_SHORTCUT_CLASS,
@@ -13,6 +14,7 @@ import
 } from "./cds-button";
 import {Shortcut} from "./shortcut";
 import {Spinner} from "./spinner";
+import {mergeRefs} from "./tooltip-trigger-props";
 
 export interface CdsButtonProps extends Omit<
 	ButtonHTMLAttributes<HTMLButtonElement>,
@@ -29,7 +31,7 @@ export interface CdsButtonProps extends Omit<
 	shortcut?: string;
 	/** Upstream's busy button: focusable (`aria-busy` + `aria-disabled`), clicks ignored, label hidden under a spinner. */
 	busy?: boolean;
-	/** The button's name while busy (upstream's "Sending…"). */
+	/** Announced from a live region while busy (upstream's "Sending…"); the button keeps its name. */
 	busyLabel?: string;
 	/** A toggle's state, as `aria-pressed`, with upstream's accent paint. */
 	pressed?: boolean;
@@ -58,10 +60,13 @@ export function CdsButton({
 	children,
 	onClick,
 	onKeyDown,
+	ref,
 	...props
 }: CdsButtonProps)
 {
 	const isMac = useIsMac();
+	const anchorRef = useRef<HTMLButtonElement>(null);
+	const buttonRef = useMemo(() => mergeRefs(ref, anchorRef), [ref]);
 	return (
 		<button
 			type={type}
@@ -102,17 +107,12 @@ export function CdsButton({
 						"aria-keyshortcuts": toAriaKeyShortcuts(shortcut, isMac),
 					})}
 			{...props}
+			ref={buttonRef}
 			{...(busy
 				?
 					{
 						"aria-busy": true,
 						"aria-disabled": true,
-					}
-				: {})}
-			{...(busy && busyLabel !== undefined
-				?
-					{
-						"aria-label": busyLabel,
 					}
 				: {})}
 			className={cdsButtonRootClass(variant, size, iconOnly, className)}
@@ -153,6 +153,7 @@ export function CdsButton({
 					<Spinner size="sm" tone="current" />
 				</span>
 			)}
+			{busy && busyLabel !== undefined && <BusyLabelRegion label={busyLabel} anchor={anchorRef} />}
 		</button>
 	);
 }

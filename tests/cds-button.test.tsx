@@ -3,8 +3,10 @@
 import {readFileSync} from "node:fs";
 import {Scanner} from "@tailwindcss/oxide";
 import {cleanup, fireEvent, render} from "@testing-library/react";
+import {createRef} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {ApprovalActionButton} from "../src/components/approval-action-button";
 import {CdsButton} from "../src/components/ui/button";
 import
 {
@@ -236,6 +238,7 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 });
 
 type Shape =
@@ -437,7 +440,6 @@ describe("CdsButton (upstream tw)", () =>
 				"data-cds": "Button",
 				"aria-busy": "true",
 				"aria-disabled": "true",
-				"aria-label": "Sending…",
 			},
 		);
 		expect(busy.children.slice(0, 2)).toStrictEqual([paint(), label(["Send"])]);
@@ -472,6 +474,71 @@ describe("CdsButton (upstream tw)", () =>
 			},
 		);
 	});
+
+	it.each([
+		["CdsButton", CdsButton],
+		["ApprovalActionButton", ApprovalActionButton],
+	] as const)(
+		"%s announces its busy label in a live region beside it in the dialog, and keeps the caller's ref",
+		(_name, Button) =>
+		{
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			const ref = createRef<HTMLButtonElement>();
+			const ui = (busyLabel: string | null) => (
+				<dialog open lang="fr">
+					<Button
+						ref={ref}
+						variant="secondary"
+						{...(busyLabel === null
+							? {}
+							:
+								{
+									busy: true,
+									busyLabel,
+								})}
+					>
+						Send
+					</Button>
+				</dialog>
+			);
+			const {container, rerender} = render(ui("Sending…"));
+			const regions = () =>
+				[...document.querySelectorAll("[role=status]")].map((region) => (
+				{
+					parent: region.parentElement?.tagName,
+					html: region.outerHTML,
+				}));
+			const region = (text: string) => (
+			{
+				parent: "DIALOG",
+				html: `<span role="status" aria-live="polite" class="sr-only" lang="fr"><span aria-live="polite" aria-atomic="true">${text}</span></span>`,
+			});
+			const steps = [regions()];
+			rerender(ui("Still sending…"));
+			steps.push(regions());
+			vi.advanceTimersByTime(100);
+			steps.push(regions());
+			rerender(ui("Almost sent…"));
+			steps.push(regions());
+			rerender(ui(null));
+			steps.push(regions());
+			expect(
+				{
+					steps,
+					refIsButton: ref.current !== null && ref.current === container.querySelector("button"),
+				},
+			).toStrictEqual(
+				{
+					steps: [[region("")], [region("")], [region("Still sending…")], [region("Almost sent…")], []],
+					refIsButton: true,
+				},
+			);
+		},
+	);
 
 	it("paints through upstream's paint span: solid layers inset half a pixel, the label hides while busy, a pressed button drops the press-down paints", () =>
 	{

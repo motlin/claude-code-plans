@@ -11,6 +11,7 @@ import
 } from "../src/components/approval-card";
 import {parseElicitationDialog} from "../src/lib/herdr/elicitation-keys";
 import type {ElicitationDecision} from "../src/lib/herdr/elicitation-keys";
+import {bodyBusyLabelRegions} from "./helpers/busy-label-regions";
 import {URL_ACCEPT_FOCUSED, URL_DECLINE_FOCUSED} from "./fixtures/elicitation-screens";
 
 afterEach(cleanup);
@@ -206,6 +207,7 @@ describe("UrlElicitationCard", () =>
 			{
 				calls: onDecision.mock.calls,
 				buttons: heldButtons(),
+				regions: bodyBusyLabelRegions(),
 			},
 		).toStrictEqual(
 			{
@@ -219,11 +221,12 @@ describe("UrlElicitationCard", () =>
 					},
 					{
 						text: "Open link",
-						label: "Sending…",
+						label: null,
 						busy: "true",
 						disabled: false,
 					},
 				],
+				regions: [""],
 			},
 		);
 	});
@@ -251,7 +254,7 @@ describe("UrlElicitationCard", () =>
 		expect(heldButtons()).toStrictEqual([
 			{
 				text: "Decline",
-				label: "Sending…",
+				label: null,
 				busy: "true",
 				disabled: false,
 			},

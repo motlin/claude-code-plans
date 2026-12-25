@@ -1167,7 +1167,7 @@ describe("FilesTree content search", () =>
 		return screen.queryByRole(
 			"button",
 			{
-				name: /Try again|Searching files/,
+				name: "Try again",
 			},
 		);
 	}
@@ -1248,7 +1248,7 @@ describe("FilesTree content search", () =>
 				busy:
 				{
 					ariaBusy: "true",
-					label: "Searching files",
+					label: null,
 				},
 				calls: 2,
 				afterBusy: null,
