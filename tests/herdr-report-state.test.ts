@@ -86,7 +86,7 @@ function dependencies(
 		}),
 		observe: (observation) => observations.push(observation),
 		reportedStates: new Map(),
-		sentSequences: new Map(),
+		sentReports: new Map(),
 		transientFailureLoggedAt: new Map(),
 		now: () => 946_684_800_000,
 	};
@@ -882,7 +882,7 @@ describe("herdr hook-state reporting", () =>
 		);
 	});
 
-	it("clears ccp authority on SessionEnd and verifies the pane afterward", async () =>
+	it("clears ccp authority and exactly the metadata ccp set on SessionEnd, and verifies each write", async () =>
 	{
 		const requests: object[] = [];
 		const observations: HerdrReportObservation[] = [];
@@ -961,11 +961,42 @@ describe("herdr hook-state reporting", () =>
 							pane_id: "w100:p100",
 						},
 					},
+					{
+						id: "ccp:946684800000:0:metadata",
+						method: "pane.report_metadata",
+						params:
+						{
+							pane_id: "w100:p100",
+							source: "ccp",
+							clear_title: true,
+							clear_display_agent: true,
+							clear_state_labels: true,
+							tokens:
+							{
+								ccp_state: null,
+							},
+							seq: 946_684_800_000_000,
+						},
+					},
+					{
+						id: "ccp:946684800000:0:metadata:verify",
+						method: "pane.get",
+						params:
+						{
+							pane_id: "w100:p100",
+						},
+					},
 				],
 				observations: [
 					{
 						outcome: "verified",
 						method: "pane.clear_agent_authority",
+						paneId: "w100:p100",
+						message: "pane.get confirmed write",
+					},
+					{
+						outcome: "verified",
+						method: "pane.report_metadata",
 						paneId: "w100:p100",
 						message: "pane.get confirmed write",
 					},
@@ -1129,6 +1160,7 @@ describe("herdr display-metadata readback", () =>
 				params:
 				{
 					title: string;
+					clear_title?: boolean;
 					display_agent: string;
 					state_labels: Record<string, string>;
 					tokens: Record<string, string>;
@@ -1154,16 +1186,18 @@ describe("herdr display-metadata readback", () =>
 					),
 				};
 			}
-			if (acceptsMetadata && request.params.seq > settledSequence)
+			if (request.method === "pane.report_metadata" && acceptsMetadata && request.params.seq > settledSequence)
 			{
 				settledSequence = request.params.seq;
-				metadata =
-				{
-					title: request.params.title.slice(0, 80),
-					display_agent: request.params.display_agent,
-					state_labels: request.params.state_labels,
-					tokens: request.params.tokens,
-				};
+				metadata = request.params.clear_title
+					? {}
+					:
+						{
+							title: request.params.title.slice(0, 80),
+							display_agent: request.params.display_agent,
+							state_labels: request.params.state_labels,
+							tokens: request.params.tokens,
+						};
 			}
 			return {
 				ok: true,
@@ -1249,6 +1283,59 @@ describe("herdr display-metadata readback", () =>
 		]);
 	});
 
+	it("clears a pane at SessionEnd only while the labels are the ended session's own", async () =>
+	{
+		const sessionEnd: HookEvent =
+		{
+			...baseEvent,
+			hook_event_name: "SessionEnd",
+			reason: "other",
+		};
+		const takeover: HookEvent =
+		{
+			...prompt,
+			session_id: "session-test-200",
+		};
+		const observationsFor = async (events: HookEvent[]): Promise<HerdrReportObservation[]> =>
+		{
+			const observations: HerdrReportObservation[] = [];
+			const hookDependencies = dependencies(ownedPaneClient(), observations);
+			hookDependencies.nextSequence = createHerdrSequence(() => 946_684_800_000);
+			for (const event of events)
+			{
+				reportHookStateToHerdr(event, entry(), hookDependencies);
+				await settleDetachedReport();
+			}
+			return observations;
+		};
+		const authorityCleared: HerdrReportObservation =
+		{
+			...verified,
+			method: "pane.clear_agent_authority",
+		};
+		const takenOver: HerdrReportObservation =
+		{
+			outcome: "superseded",
+			method: "pane.clear_agent_authority",
+			paneId: "w100:p100",
+			message: "the pane now belongs to session session-test-200",
+		};
+
+		expect(
+			{
+				ownLabels: await observationsFor([prompt, sessionEnd]),
+				labelsOfAnotherSession: await observationsFor([prompt, takeover, sessionEnd]),
+				unknownLabelsOnAnotherSessionsPane: await observationsFor([sessionEnd]),
+			},
+		).toStrictEqual(
+			{
+				ownLabels: [fallback, verified, authorityCleared, verified],
+				labelsOfAnotherSession: [fallback, verified, fallback, verified, takenOver],
+				unknownLabelsOnAnotherSessionsPane: [takenOver],
+			},
+		);
+	});
+
 	it("confirms a title longer than the 80 characters herdr stores", async () =>
 	{
 		const observations: HerdrReportObservation[] = [];
@@ -1324,6 +1411,11 @@ describe("logHerdrReportObservation", () =>
 				...clearClosedPane,
 				method: "pane.report_agent",
 			};
+			const metadataClosedPane: HerdrReportObservation =
+			{
+				...clearClosedPane,
+				method: "pane.report_metadata",
+			};
 			const superseded: HerdrReportObservation =
 			{
 				outcome: "superseded",
@@ -1340,6 +1432,7 @@ describe("logHerdrReportObservation", () =>
 			};
 			logHerdrReportObservation(clearClosedPane);
 			logHerdrReportObservation(reportClosedPane);
+			logHerdrReportObservation(metadataClosedPane);
 			logHerdrReportObservation(superseded);
 			logHerdrReportObservation(verifyFailed);
 

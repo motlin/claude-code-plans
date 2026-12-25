@@ -31,6 +31,12 @@ interface HerdrSequence
 	value: number;
 }
 
+interface SentReport
+{
+	sessionId: string;
+	sequence: number;
+}
+
 export interface HerdrHookStateDependencies
 {
 	writesEnabled: () => boolean;
@@ -40,8 +46,8 @@ export interface HerdrHookStateDependencies
 	observe: (observation: HerdrReportObservation) => void;
 	/** The last state reported per session, in hook arrival order. */
 	reportedStates: Map<string, HerdrReportedState>;
-	/** The newest sequence sent per pane, so a readback can see that a later write overtook it. */
-	sentSequences: Map<string, number>;
+	/** The newest report sent per pane: a readback sees that a later write overtook it, and SessionEnd whose labels it shows. */
+	sentReports: Map<string, SentReport>;
 	/** When a transient failure was last observed per pane, to log at most once a minute. */
 	transientFailureLoggedAt: Map<string, number>;
 	now: () => number;
@@ -195,11 +201,7 @@ function isUnattachedSession(observation: HerdrReportObservation): boolean
 /** A pane can close between target resolution and the report; that race is expected, not a failure. */
 function isClosedPane(observation: HerdrReportObservation): boolean
 {
-	return (
-		observation.outcome === "request-error" &&
-		(observation.method === "pane.report_agent" || observation.method === "pane.clear_agent_authority") &&
-		observation.message.startsWith("pane_not_found:")
-	);
+	return observation.outcome === "request-error" && observation.message.startsWith("pane_not_found:");
 }
 
 export function logHerdrReportObservation(observation: HerdrReportObservation): void
@@ -218,7 +220,7 @@ const defaultDependencies: HerdrHookStateDependencies =
 	nextSequence: createHerdrSequence(),
 	observe: logHerdrReportObservation,
 	reportedStates: new Map(),
-	sentSequences: new Map(),
+	sentReports: new Map(),
 	transientFailureLoggedAt: new Map(),
 	now: Date.now,
 };
@@ -278,11 +280,38 @@ function metadataDifferences(pane: HerdrWirePane, report: HerdrHookState): strin
 		);
 }
 
-/** Record a write just before it goes out. Reports can leave out of order, and herdr keeps the highest sequence. */
-function recordSentSequence(paneId: string, sequence: HerdrSequence, dependencies: HerdrHookStateDependencies): void
+/** Name each field that still shows what only ccp writes. The title may be another source's, so it proves nothing. */
+function remainingMetadata(pane: HerdrWirePane): string[]
 {
-	const newest = dependencies.sentSequences.get(paneId) ?? sequence.value;
-	dependencies.sentSequences.set(paneId, Math.max(newest, sequence.value));
+	const fields: Array<[name: string, remains: boolean]> = [
+		["display_agent", pane.display_agent === DISPLAY_AGENT],
+		["state_labels", isDeepStrictEqual(pane.state_labels, STATE_LABELS)],
+		["tokens.ccp_state", pane.tokens?.["ccp_state"] != null],
+	];
+	return fields.filter(([, remains]) => remains).map(([name]) => name);
+}
+
+/**
+ * The session a pane now belongs to, when that is not the one that ended. ccp's newest report says whose labels
+ * the pane shows; before ccp has reported to the pane (after a restart), the owner of its agent session does.
+ */
+function sessionThatTookOver(
+	paneId: string,
+	pane: HerdrWirePane,
+	endedSessionId: string,
+	dependencies: HerdrHookStateDependencies,
+): string | null
+{
+	const owner = pane.agent_session?.kind === "id" ? pane.agent_session.value : null;
+	const current = dependencies.sentReports.get(paneId)?.sessionId ?? owner;
+	return current === endedSessionId ? null : current;
+}
+
+/** Record a write just before it goes out. Reports can leave out of order, and herdr keeps the highest sequence. */
+function recordSentReport(paneId: string, report: SentReport, dependencies: HerdrHookStateDependencies): void
+{
+	const newest = dependencies.sentReports.get(paneId);
+	if (newest === undefined || report.sequence > newest.sequence) dependencies.sentReports.set(paneId, report);
 }
 
 async function verifyPane(
@@ -327,7 +356,7 @@ async function verifyPane(
 	/** A mismatch means nothing once a newer write went out: that write's own readback checks the pane. */
 	const observeMismatch = (message: string): void =>
 	{
-		const superseded = (dependencies.sentSequences.get(paneId) ?? sequence.value) > sequence.value;
+		const superseded = (dependencies.sentReports.get(paneId)?.sequence ?? sequence.value) > sequence.value;
 		dependencies.observe(
 			{
 				outcome: superseded ? "superseded" : "verification-error",
@@ -354,6 +383,16 @@ async function verifyPane(
 		if (differences.length > 0)
 		{
 			observeMismatch(`readback did not confirm ccp display metadata: ${differences.join("; ")}`);
+			return;
+		}
+	}
+
+	if (method === "pane.report_metadata" && !expectedState)
+	{
+		const remaining = remainingMetadata(pane);
+		if (remaining.length > 0)
+		{
+			observeMismatch(`readback still shows ccp display metadata: ${remaining.join(", ")}`);
 			return;
 		}
 	}
@@ -434,8 +473,32 @@ async function sendHookState(
 		return;
 	}
 
+	if (event.hook_event_name === "SessionEnd")
+	{
+		const currentSessionId = sessionThatTookOver(paneId, pane.data.pane, event.session_id, dependencies);
+		if (currentSessionId !== null)
+		{
+			dependencies.observe(
+				{
+					outcome: "superseded",
+					method: "pane.clear_agent_authority",
+					paneId,
+					message: `the pane now belongs to session ${currentSessionId}`,
+				},
+			);
+			return;
+		}
+	}
+
 	const requestId = `ccp:${sequence.timestamp}:${sequence.ordinal}`;
-	recordSentSequence(paneId, sequence, dependencies);
+	recordSentReport(
+		paneId,
+		{
+			sessionId: event.session_id,
+			sequence: sequence.value,
+		},
+		dependencies,
+	);
 	if (event.hook_event_name === "SessionEnd")
 	{
 		const response = await dependencies.request(
@@ -456,6 +519,35 @@ async function sendHookState(
 			return;
 		}
 		await verifyPane(paneId, "pane.clear_agent_authority", null, dependencies, requestId, sequence);
+
+		// Clearing authority leaves display metadata alone. herdr keeps metadata per source, so this
+		// uncovers whatever another source set.
+		const metadataRequestId = `${requestId}:metadata`;
+		const metadataResponse = await dependencies.request(
+			{
+				id: metadataRequestId,
+				method: "pane.report_metadata",
+				params:
+				{
+					pane_id: paneId,
+					source: SOURCE,
+					clear_title: true,
+					clear_display_agent: true,
+					clear_state_labels: true,
+					tokens:
+					{
+						ccp_state: null,
+					},
+					seq: sequence.value,
+				},
+			},
+		);
+		if (!metadataResponse.ok)
+		{
+			observeRequestError(dependencies, "pane.report_metadata", paneId, metadataResponse);
+			return;
+		}
+		await verifyPane(paneId, "pane.report_metadata", null, dependencies, metadataRequestId, sequence);
 		return;
 	}
 
@@ -547,8 +639,8 @@ function observeRateLimited(
  *
  * Each report is sent once. The session's next hook event reports the state again, and after a lost Stop the
  * idle-prompt notification does. Nothing follows a lost SessionEnd: a pane whose agent only ccp reported keeps
- * its last state until another report for the pane or until it closes. A pane whose session another source owns
- * loses nothing, because clearing authority changes only what ccp reported as the agent, never the metadata.
+ * its last state, and any pane keeps ccp's title, name and labels, until another report for the pane or until it
+ * closes.
  */
 export function reportHookStateToHerdr(
 	event: HookEvent,
