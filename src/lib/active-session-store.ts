@@ -5,6 +5,7 @@ import type {LiveSessionRoutines} from "./routines";
 import {touchStoredLiveSubagent} from "./live-subagent-store";
 import type {PermissionAskEntry} from "./permission-ask";
 import {headPermissionAsk} from "./permission-queue";
+import {createSleepDetector, type SleepDetector, type SleepEvent} from "./sleep-detector";
 
 /**
  * One open PermissionRequest hook: the tool asking and its input, the subagent that asked (null for the main thread),
@@ -75,7 +76,11 @@ export interface ActiveSessionEntry
 		crons: HookSessionCronPayload[];
 		reportedAt: number;
 	};
+	/** The sleep that caught the session mid-turn, until its next prompt. Absent when none did. */
+	sleepInterruption?: SleepInterruption;
 }
+
+export type SleepInterruption = Omit<SleepEvent, "sessionIds">;
 
 /**
  * Derive the tmux pane id and server socket from a `claude_env` snapshot.
@@ -150,11 +155,14 @@ function findSession(sessionId: string): ActiveSessionEntry | undefined
 }
 
 let sweepTimer: ReturnType<typeof setInterval> | null = null;
+let sleepDetector: SleepDetector | null = null;
 
 hmrDispose(stopSweep);
 
 const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
 export const SWEEP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const SLEEP_TICK_MS = 5 * 1000;
+const SLEEP_GAP_MS = 30 * 1000;
 
 export function markSessionActive(
 	sessionId: string,
@@ -260,6 +268,33 @@ export function setPendingPermissionRequests(sessionId: string, requests: Pendin
 	else entry.pendingPermissionRequests = requests;
 }
 
+function recordSleep({suspendedAt, wakeAt, sessionIds}: SleepEvent): void
+{
+	for (const sessionId of sessionIds)
+	{
+		const entry = findSession(sessionId);
+		if (entry)
+			entry.sleepInterruption =
+			{
+				suspendedAt,
+				wakeAt,
+			};
+	}
+}
+
+export function clearSleepInterruption(sessionId: string): void
+{
+	const entry = findSession(sessionId);
+	if (entry) delete entry.sleepInterruption;
+}
+
+function workingSessionIds(): string[]
+{
+	return getActiveSessionEntries()
+		.filter((entry) => entry.state === "working")
+		.map((entry) => entry.sessionId);
+}
+
 /** The permission dialog the session shows: the head of its open asks, or undefined when it holds none. */
 export function headPermissionRequest(
 	entry: Pick<ActiveSessionEntry, "pendingPermissionRequests"> | null | undefined,
@@ -318,7 +353,9 @@ export function sweepSessions(target: Map<string, ActiveSessionEntry>): void
 	const now = Date.now();
 	for (const [id, entry] of target)
 	{
-		if (now - entry.lastActivity > STALE_THRESHOLD_MS)
+		// Time asleep is not inactivity: an interrupted session gets the full threshold after the wake.
+		const lastAlive = Math.max(entry.lastActivity, entry.sleepInterruption?.wakeAt ?? 0);
+		if (now - lastAlive > STALE_THRESHOLD_MS)
 		{
 			target.delete(id);
 		}
@@ -327,6 +364,8 @@ export function sweepSessions(target: Map<string, ActiveSessionEntry>): void
 
 function sweep(): void
 {
+	// Right after a wake the sweep can run before the detector ticks, and would drop the sessions the sleep interrupted.
+	sleepDetector?.check();
 	sweepSessions(store);
 }
 
@@ -334,10 +373,21 @@ export function startSweep(): void
 {
 	stopSweep();
 	sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS);
+	sleepDetector = createSleepDetector(
+		{
+			now: () => Date.now(),
+			tickMs: SLEEP_TICK_MS,
+			gapMs: SLEEP_GAP_MS,
+			workingSessionIds,
+			onWake: recordSleep,
+		},
+	);
 }
 
 export function stopSweep(): void
 {
 	if (sweepTimer) clearInterval(sweepTimer);
 	sweepTimer = null;
+	sleepDetector?.stop();
+	sleepDetector = null;
 }

@@ -103,6 +103,7 @@ function makeStore()
 		sessionId: string;
 		requests: PendingPermissionRequest[];
 	}> = [];
+	const clearedSleepInterruptions: string[] = [];
 	const pendingPermissionEntry = (sessionId: string) =>
 	{
 		const requests =
@@ -124,8 +125,13 @@ function makeStore()
 		subagentActivityCalls,
 		backgroundTaskCalls,
 		sessionCronCalls,
+		clearedSleepInterruptions,
 		store:
 		{
+			clearSleepInterruption: (sessionId: string) =>
+			{
+				clearedSleepInterruptions.push(sessionId);
+			},
 			setPendingPermissionRequests: (sessionId: string, requests: PendingPermissionRequest[]) =>
 			{
 				pendingPermissionCalls.push(
@@ -1357,6 +1363,9 @@ describe("dispatchHookEvent", () =>
 					setSessionCrons: () =>
 					{
 					},
+					clearSleepInterruption: () =>
+					{
+					},
 					setPendingPermissionRequests: () =>
 					{
 					},
@@ -1404,7 +1413,7 @@ describe("dispatchHookEvent", () =>
 	it("UserPromptSubmit broadcasts SESSION_PROMPT_SUBMITTED with the prompt body", async () =>
 	{
 		const broadcasts: Broadcast[] = [];
-		const {store, touchedCalls} = makeStore();
+		const {store, touchedCalls, clearedSleepInterruptions} = makeStore();
 		await dispatchHookEvent(
 			{
 				event:
@@ -1431,6 +1440,7 @@ describe("dispatchHookEvent", () =>
 		);
 
 		expect(touchedCalls).toStrictEqual(["abc-123"]);
+		expect(clearedSleepInterruptions).toStrictEqual(["abc-123"]);
 		const submitted = broadcasts.find((b) => b.type === DOMAIN_EVENTS.SESSION_PROMPT_SUBMITTED);
 		if (!submitted) throw new Error("Expected session:prompt-submitted broadcast");
 		expect(submitted.data["sessionId"]).toBe("abc-123");

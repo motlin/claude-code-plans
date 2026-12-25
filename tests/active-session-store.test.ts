@@ -15,6 +15,10 @@ import
 	setPendingPermissionRequests,
 	liveSessionRoutines,
 	touchSubagentActivity,
+	clearSleepInterruption,
+	startSweep,
+	stopSweep,
+	SWEEP_INTERVAL_MS,
 } from "../src/lib/active-session-store";
 import type {ActiveSessionEntry} from "../src/lib/active-session-store";
 
@@ -31,6 +35,8 @@ beforeEach(() =>
 
 afterEach(() =>
 {
+	stopSweep();
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
@@ -244,6 +250,60 @@ describe("active-session-store", () =>
 				},
 			],
 		]);
+	});
+
+	it("records a sleep on the sessions it interrupted, keeps them past the stale sweep, and clears it", () =>
+	{
+		vi.useFakeTimers(
+			{
+				now: TEST_TIMESTAMP,
+			},
+		);
+		for (const [sessionId, state] of [
+			["session-test-100", "working"],
+			["session-test-200", "idle"],
+		] as const)
+		{
+			markSessionActive(
+				sessionId,
+				{
+					cwd: "/tmp/test/project",
+				},
+			);
+			setSessionState(sessionId, state);
+		}
+		const interruptions = () =>
+			getActiveSessionEntries().map((entry) => [entry.sessionId, entry.sleepInterruption]);
+		startSweep();
+		// Stop one tick short of the first sweep, so the sweep and the tick that sees the wake fall due together.
+		vi.advanceTimersByTime(SWEEP_INTERVAL_MS - 5000);
+		const suspendedAt = Date.now();
+		const wakeAt = suspendedAt + 60 * 60 * 1000;
+		vi.setSystemTime(wakeAt - 5000);
+		vi.advanceTimersByTime(5000);
+		const afterWake = interruptions();
+		clearSleepInterruption("session-test-100");
+		clearSleepInterruption("session-test-unknown");
+
+		expect(
+			{
+				afterWake,
+				cleared: Object.hasOwn(getActiveSessionEntry("session-test-100") ?? {}, "sleepInterruption"),
+			},
+		).toStrictEqual(
+			{
+				afterWake: [
+					[
+						"session-test-100",
+						{
+							suspendedAt,
+							wakeAt,
+						},
+					],
+				],
+				cleared: false,
+			},
+		);
 	});
 
 	it("setting state on an unknown session is a no-op", () =>

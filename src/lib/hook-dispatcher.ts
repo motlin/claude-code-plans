@@ -134,6 +134,7 @@ interface ActiveSessionStore
 	setBackgroundTasks(sessionId: string, backgroundTasks: HookBackgroundTaskPayload[]): void;
 	setSessionCrons(sessionId: string, sessionCrons: HookSessionCronPayload[]): void;
 	setPendingPermissionRequests(sessionId: string, requests: PendingPermissionRequest[]): void;
+	clearSleepInterruption(sessionId: string): void;
 	getActiveSessionEntry(sessionId: string): ActiveSessionEntry | null;
 }
 
@@ -1252,6 +1253,7 @@ export async function dispatchHookEvent({
 							claudeEnv: event.claude_env,
 						},
 			);
+			store.clearSleepInterruption(event.session_id);
 			broadcastHookContext(
 				event,
 				broadcast,

@@ -104,6 +104,9 @@ function makeStore()
 		setSessionCrons: () =>
 		{
 		},
+		clearSleepInterruption: () =>
+		{
+		},
 		setPendingPermissionRequests: () =>
 		{
 		},

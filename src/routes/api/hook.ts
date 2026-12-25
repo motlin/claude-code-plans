@@ -20,6 +20,7 @@ import
 	setBackgroundTasks,
 	setSessionCrons,
 	setPendingPermissionRequests,
+	clearSleepInterruption,
 	touchSubagentActivity,
 } from "../../lib/active-session-store";
 import {getCacheDir} from "../../lib/db/connection";
@@ -278,6 +279,7 @@ async function dispatch(event: HookEvent): Promise<void>
 				setBackgroundTasks,
 				setSessionCrons,
 				setPendingPermissionRequests,
+				clearSleepInterruption,
 				getActiveSessionEntry,
 			},
 			broadcast: broadcastTyped,

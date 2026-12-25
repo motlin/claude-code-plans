@@ -52,6 +52,9 @@ const store =
 	setSessionCrons: () =>
 	{
 	},
+	clearSleepInterruption: () =>
+	{
+	},
 	setPendingPermissionRequests: () =>
 	{
 	},

@@ -437,6 +437,9 @@ describe("auto-unarchive", () =>
 			setSessionCrons: () =>
 			{
 			},
+			clearSleepInterruption: () =>
+			{
+			},
 			setPendingPermissionRequests: () =>
 			{
 			},
