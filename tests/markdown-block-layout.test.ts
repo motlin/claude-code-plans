@@ -517,16 +517,18 @@ describe("markdown block layout", () =>
 
 		expect(
 			{
-				stop: ruleDeclarations(
-					css,
-					`${prose} :is(p, h1, h2, h3, h4, h5, h6, ul:not(:global(.contains-task-list)), ol, dl)`,
-				),
+				stop: ruleDeclarations(css, `${prose} :is(p, h1, h2, h3, h4, h5, h6, ul, ol, dl)`),
+				quoteStop: ruleDeclarations(css, `${prose} blockquote > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, dl)`),
 				inset: ruleDeclarations(css, `${prose} :is(p, h1, h2, h3, h4, h5, h6)`),
 				literalStop: css.includes("clamp(0px, (100% - 384px) * 0.175, 56px)"),
 			},
 		).toStrictEqual(
 			{
 				stop:
+				{
+					"padding-inline-end": "var(--cds-assistant-message-text-stop, 0px)",
+				},
+				quoteStop:
 				{
 					"padding-inline-end": "var(--cds-assistant-message-text-stop, 0px)",
 				},

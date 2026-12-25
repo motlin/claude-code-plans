@@ -780,9 +780,13 @@
 
 /* Upstream's text stop and inset from the AssistantMessage tokens (globals.css): prose ends 17.5% of
    the column's width past 384px short of its edge, at most 56px, and starts 4px in. */
-:global([data-transcript-prose])
-	.markdown
-	> :is(p, h1, h2, h3, h4, h5, h6, ul:not(:global(.contains-task-list)), ol, dl)
+:global([data-transcript-prose]) .markdown > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, dl)
+{
+	padding-inline-end: var(--cds-assistant-message-text-stop, 0px);
+}
+
+/* A quote's text stops the same way, inside the quote's own width. */
+:global([data-transcript-prose]) .markdown > blockquote > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, dl)
 {
 	padding-inline-end: var(--cds-assistant-message-text-stop, 0px);
 }
