@@ -2326,7 +2326,7 @@ class ScrollFreezer extends Component<
  * registered side panes laid out by the pure reducers in `lib/pane-layout`.
  * ⌘\ closes one pane, even from the chat; ⇧⌘\ expands or collapses one, falling back to
  * `onExpandWithoutPane` when no pane is open. `requestedPane` (the `?pane=`
- * deep link) opens once the saved layout loads, if that kind is registered.
+ * deep link) opens as `openPane` does once the saved layout loads, if that kind is registered.
  */
 export function TileHost({
 	sessionId,
@@ -2419,16 +2419,6 @@ export function TileHost({
 		[sessionId],
 	);
 
-	useEffect(() =>
-	{
-		if (requestedPane === undefined || !loaded) return;
-		if (definitions.has(requestedPane))
-		{
-			dropPushedViews([requestedPane]);
-			update(openWithMemory(requestedPane, fitWidth()));
-		}
-		onRequestedPaneHandled?.();
-	}, [requestedPane, loaded, definitions, dropPushedViews, update, onRequestedPaneHandled, fitWidth]);
 	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPaneKind), [layout.root]);
 
 	const sideShown = openKinds.includes("launcher");
@@ -3220,6 +3210,15 @@ export function TileHost({
 			dropPushedViews,
 		],
 	);
+	const openRequestedPane = useEffectEvent((kind: PaneKind) =>
+	{
+		if (definitions.has(kind)) api.openPane(kind);
+		onRequestedPaneHandled?.();
+	});
+	useEffect(() =>
+	{
+		if (requestedPane !== undefined && loaded) openRequestedPane(requestedPane);
+	}, [requestedPane, loaded]);
 	useLayoutEffect(() =>
 	{
 		closesRef.current =

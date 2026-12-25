@@ -3520,7 +3520,7 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("drops the Background tasks pane's agent transcript on every close and plain open, and keeps it while the panel is hidden or another tab shows", async () =>
+	it("drops the Background tasks pane's agent transcript on every close and plain open, keeps it while the panel is hidden or another tab shows, and brings its tab forward for a ?pane= link", async () =>
 	{
 		registerKinds("terminal");
 		await preloadBackgroundTasksPane();
@@ -3554,7 +3554,7 @@ describe("SessionPaneControls", () =>
 				</SettingsProvider>
 			</QueryClientProvider>
 		);
-		const {rerender} = render(host());
+		const {rerender, unmount} = render(host());
 		await settle();
 		/** Where the pane shows, its header title and Back button, and the agent it holds. */
 		const facts = () =>
@@ -3589,6 +3589,11 @@ describe("SessionPaneControls", () =>
 			await settle();
 			return facts();
 		};
+		const pressThenRequest = async (name: string) =>
+		{
+			await press(name);
+			return requestPane();
+		};
 		const steps =
 		{
 			tile: await press("Open agent"),
@@ -3605,6 +3610,9 @@ describe("SessionPaneControls", () =>
 			panelShown: await press("Side panel"),
 			tabOpenedPlainly: await press("1 running task"),
 			tabAgain: await press("Open agent"),
+			tabBehindRequested: await pressThenRequest("Toggle terminal"),
+			tabHiddenRequested: await pressThenRequest("Side panel"),
+			tabOnceMore: await press("Open agent"),
 			tabToggledClosed: await press("Toggle background-tasks"),
 		};
 		const closedTab = async () =>
@@ -3619,6 +3627,17 @@ describe("SessionPaneControls", () =>
 			await press("Toggle background-tasks");
 			await press("Open agent");
 			return press("Close");
+		};
+		/** Loads the page from a link while the stored panel is hidden with the pane behind another tab. */
+		const loadedFromLink = async () =>
+		{
+			await press("Toggle background-tasks");
+			await press("Toggle terminal");
+			await press("Side panel");
+			unmount();
+			render(host("background-tasks"));
+			await settle();
+			return facts();
 		};
 		const agent = "Review the fabricated diff";
 		const terminalTab: [string, boolean] = ["terminal", true];
@@ -3653,6 +3672,15 @@ describe("SessionPaneControls", () =>
 				["terminal", false],
 			],
 		};
+		const listTab =
+		{
+			...closed,
+			regions: ["Side panel"],
+			tabs: [
+				["Background tasks", true],
+				["terminal", false],
+			],
+		};
 		const terminalLeft =
 		{
 			...closed,
@@ -3665,6 +3693,7 @@ describe("SessionPaneControls", () =>
 				...steps,
 				tabClosed: await closedTab(),
 				panelClosed: await closedPanel(),
+				loadedFromLink: await loadedFromLink(),
 			},
 		).toStrictEqual(
 			{
@@ -3700,19 +3729,15 @@ describe("SessionPaneControls", () =>
 					agent,
 				},
 				panelShown: agentTab,
-				tabOpenedPlainly:
-				{
-					...closed,
-					regions: ["Side panel"],
-					tabs: [
-						["Background tasks", true],
-						["terminal", false],
-					],
-				},
+				tabOpenedPlainly: listTab,
 				tabAgain: agentTab,
+				tabBehindRequested: listTab,
+				tabHiddenRequested: listTab,
+				tabOnceMore: agentTab,
 				tabToggledClosed: terminalLeft,
 				tabClosed: terminalLeft,
 				panelClosed: closed,
+				loadedFromLink: listTab,
 			},
 		);
 	});
