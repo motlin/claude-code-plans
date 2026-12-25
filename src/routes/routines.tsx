@@ -25,6 +25,7 @@ import
 	routineSortLabels,
 	routineStatusFilterLabels,
 } from "../lib/schema-choices";
+import {setRoutinesSectionShown, useRoutinesSectionShown} from "../lib/sidebar-sections";
 import {TOOLBAR_ICON_BUTTON, ToolbarSearch} from "../components/toolbar-search";
 import {Tooltip} from "../components/ui/tooltip";
 import
@@ -275,6 +276,7 @@ function SortMenu({
 	onChange: (update: (current: RoutineView) => RoutineView) => void;
 })
 {
+	const sectionShown = useRoutinesSectionShown();
 	return (
 		<Menu>
 			<Tooltip content="Sort scheduled tasks">
@@ -318,6 +320,9 @@ function SortMenu({
 						<span>Include completed</span>
 						<span className="text-footnote tabular-nums text-ink-muted">{completedCount}</span>
 					</span>
+				</MenuCheckboxItem>
+				<MenuCheckboxItem checked={sectionShown} onCheckedChange={setRoutinesSectionShown}>
+					Show in sidebar
 				</MenuCheckboxItem>
 			</MenuContent>
 		</Menu>

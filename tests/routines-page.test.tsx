@@ -10,10 +10,11 @@ import
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {routinesQueryOptions, type Routine} from "../src/lib/api/routines";
+import {useRoutinesSectionShown} from "../src/lib/sidebar-sections";
 import {Route as RoutinesRoute} from "../src/routes/routines";
 import {openTooltip} from "./helpers/tooltip-hover";
 
@@ -252,7 +253,7 @@ describe("routines route", () =>
 		]);
 	});
 
-	it("includes completed routines from the Sort menu", async () =>
+	it("includes completed routines and shows the sidebar section from the Sort menu", async () =>
 	{
 		await renderRoutinesPage(ROUTINES);
 
@@ -278,6 +279,44 @@ describe("routines route", () =>
 			expect(rows()).toHaveLength(4);
 		});
 		expect(screen.queryByText("1 completed scheduled task hidden")).toBeNull();
+
+		function checkboxes()
+		{
+			return screen
+				.getAllByRole("menuitemcheckbox")
+				.map((item) => [item.textContent, item.getAttribute("aria-checked")]);
+		}
+		expect(checkboxes()).toStrictEqual([
+			["Include completed1", "true"],
+			["Show in sidebar", "false"],
+		]);
+
+		const {result: sectionShown} = renderHook(() => useRoutinesSectionShown());
+		for (const shown of [true, false])
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"menuitemcheckbox",
+					{
+						name: "Show in sidebar",
+					},
+				),
+			);
+			expect(
+				{
+					checkboxes: checkboxes(),
+					sectionShown: sectionShown.current,
+				},
+			).toStrictEqual(
+				{
+					checkboxes: [
+						["Include completed1", "true"],
+						["Show in sidebar", String(shown)],
+					],
+					sectionShown: shown,
+				},
+			);
+		}
 	});
 
 	it("filters by schedule and searches routines", async () =>
