@@ -11,6 +11,7 @@ import
 	askSideChat,
 	clearSideChat,
 	closeSideChat,
+	dismissSideChatError,
 	removeSideChatExcerpt,
 	renameSideChat,
 	type SideChatExcerpt,
@@ -27,7 +28,7 @@ import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
 import {SIDE_CHAT_LABEL, SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
-import {SideChatTurn, SideChatWorkingLine} from "./side-chat-turn";
+import {SideChatRequestError, SideChatTurn, SideChatWorkingLine} from "./side-chat-turn";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
 
@@ -107,7 +108,7 @@ export function SideChatPanel({
 	chrome?: PaneChrome;
 })
 {
-	const {entries, excerpts, draft, name} = useSideChat(sessionId);
+	const {entries, excerpts, draft, error, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const scrollerRef = useRef<HTMLDivElement>(null);
@@ -221,6 +222,17 @@ export function SideChatPanel({
 					: "flex flex-col gap-2 border-t-[0.5px] border-strong p-2"
 			}
 		>
+			{error !== null && (
+				<SideChatRequestError
+					error={error}
+					onDismiss={() =>
+					{
+						dismissSideChatError(sessionId);
+						// The pressed button goes with the card; focus stays in the side chat.
+						inputRef.current?.focus();
+					}}
+				/>
+			)}
 			{excerpts.length > 0 && (
 				<ul aria-label="Attached excerpts" className="flex flex-wrap gap-1.5 pt-2 pe-2">
 					{excerpts.map((excerpt) => (

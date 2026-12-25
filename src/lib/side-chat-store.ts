@@ -4,7 +4,8 @@ import {z} from "zod";
 import {composePrompt} from "./context-attach";
 import {buildSideChatPrompt, sideChatBranchTitle, type SideChatMessage} from "./side-chat";
 
-export type SideChatEntryStatus = "pending" | "done" | "error";
+/** `stopped` ended without a settled answer, by Stop or a failed request; `error` is an API error in place of an answer. */
+export type SideChatEntryStatus = "pending" | "done" | "stopped" | "error";
 
 export interface SideChatEntry
 {
@@ -14,6 +15,7 @@ export interface SideChatEntry
 	status: SideChatEntryStatus;
 	/** When the question was asked, in epoch milliseconds; the working line's clock counts from here. */
 	startedAt: number;
+	/** The API error's text, on an `error` entry. */
 	error?: string;
 	/** Live tool label while pending, e.g. "Reading config.ts". */
 	activity?: string;
@@ -49,6 +51,8 @@ export interface SideChatSession
 	excerpts: readonly SideChatExcerpt[];
 	/** The unsent question, kept here because hiding the side panel unmounts the input. */
 	draft: string;
+	/** Why the last request failed, shown above the input until dismissed or the next question. */
+	error: string | null;
 	/** The name given by Rename; absent while the tab reads "Side chat". */
 	name?: string;
 }
@@ -63,6 +67,7 @@ const EMPTY_SESSION: SideChatSession =
 	entries: [],
 	excerpts: [],
 	draft: "",
+	error: null,
 };
 
 /**
@@ -214,6 +219,7 @@ export function closeSideChat(sessionId: string): void
 		entries: [],
 		excerpts: [],
 		draft: "",
+		error: null,
 	}));
 }
 
@@ -259,6 +265,16 @@ export function clearSideChat(sessionId: string): void
 	{
 		...session,
 		entries: [],
+		error: null,
+	}));
+}
+
+export function dismissSideChatError(sessionId: string): void
+{
+	update(sessionId, (session) => (
+	{
+		...session,
+		error: null,
 	}));
 }
 
@@ -310,6 +326,7 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 		...session,
 		entries: [...session.entries, entry],
 		excerpts: [],
+		error: null,
 	}));
 
 	const abort = new AbortController();
@@ -341,12 +358,13 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 		);
 		if (!response.ok)
 		{
-			fail(sessionId, entryId, await readResponseError(response));
+			failRequest(sessionId, entryId, await readResponseError(response));
 			return;
 		}
 		flight.processId = response.headers.get("X-Process-Id");
 		let answer = "";
-		let error: string | undefined;
+		let turnError = null as string | null;
+		let requestError = null as string | null;
 		await readStreamEvents(response, (event) =>
 		{
 			const delta = textDelta(event);
@@ -374,14 +392,19 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 				return;
 			}
 			const failure = streamError(event);
-			if (failure !== null) error = failure;
+			if (failure !== null)
+			{
+				if (event.type === "result") turnError = failure;
+				else requestError = failure;
+			}
 			else if (answer === "" && event.type === "result" && typeof event.result === "string")
 			{
 				answer = event.result;
 			}
 		});
-		if (error !== undefined) fail(sessionId, entryId, error);
-		else if (answer.trim() === "") fail(sessionId, entryId, NO_ANSWER_MESSAGE);
+		if (turnError !== null) failTurn(sessionId, entryId, turnError);
+		else if (requestError !== null) failRequest(sessionId, entryId, requestError);
+		else if (answer.trim() === "") failRequest(sessionId, entryId, NO_ANSWER_MESSAGE);
 		else
 			updateEntry(sessionId, entryId, (entry) =>
 				finish(
@@ -399,13 +422,13 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 		{
 			updateEntry(sessionId, entryId, (entry) => (
 			{
-				...(entry.answer === "" ? finish(entry, "error", "Stopped.") : finish(entry, "done")),
+				...finish(entry, entry.answer === "" ? "stopped" : "done"),
 				interrupted: true,
 			}));
 		}
 		else
 		{
-			fail(sessionId, entryId, err instanceof Error ? err.message : String(err));
+			failRequest(sessionId, entryId, err instanceof Error ? err.message : String(err));
 		}
 	}
 	finally
@@ -528,26 +551,35 @@ function withoutActivity(entry: SideChatEntry): SideChatEntry
 	return rest;
 }
 
-function finish(entry: SideChatEntry, status: SideChatEntryStatus, error?: string): SideChatEntry
+function finish(entry: SideChatEntry, status: SideChatEntryStatus): SideChatEntry
 {
-	const {activity: _activity, stopping: _stopping, error: _error, ...rest} = entry;
-	return error === undefined
-		?
-			{
-				...rest,
-				status,
-			}
-		:
-			{
-				...rest,
-				status,
-				error,
-			};
+	const {activity: _activity, stopping: _stopping, ...rest} = entry;
+	return {
+		...rest,
+		status,
+	};
 }
 
-function fail(sessionId: string, entryId: number, error: string): void
+/** The API answered with an error, which stays in the thread as that question's failed turn. */
+function failTurn(sessionId: string, entryId: number, error: string): void
 {
-	updateEntry(sessionId, entryId, (entry) => finish(entry, "error", error));
+	updateEntry(sessionId, entryId, (entry) => (
+	{
+		...finish(entry, "error"),
+		error,
+	}));
+}
+
+/** The request itself failed: the question stays, and the error belongs to the side chat unless its thread is gone. */
+function failRequest(sessionId: string, entryId: number, error: string): void
+{
+	if (!getSideChat(sessionId).entries.some((entry) => entry.id === entryId)) return;
+	updateEntry(sessionId, entryId, (entry) => finish(entry, "stopped"));
+	update(sessionId, (session) => (
+	{
+		...session,
+		error,
+	}));
 }
 
 interface StreamEvent

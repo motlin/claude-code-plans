@@ -117,6 +117,32 @@ function workingLine()
 	};
 }
 
+/** Where a failure shows: the thread's error cards and settled rows, and the request error above the composer. */
+function failures()
+{
+	const thread = within(aside()).getByRole(
+		"group",
+		{
+			name: "Chat messages",
+		},
+	);
+	return {
+		alerts: within(aside())
+			.queryAllByRole("alert")
+			.map((alert) => (
+			{
+				text: alert.textContent,
+				inThread: thread.contains(alert),
+			})),
+		threadCards: thread.querySelectorAll(".card-outline-layer").length,
+		threadMarkers: [...thread.querySelectorAll("[data-side-chat-error-marker]")].map(
+			(marker) => marker.textContent,
+		),
+		details: [...aside().querySelectorAll("[data-api-error-details]")].map((details) => details.textContent),
+		questions: [...thread.querySelectorAll('[data-cds="UserMessage"]')].map((question) => question.textContent),
+	};
+}
+
 function aside(): HTMLElement
 {
 	const element = document.querySelector<HTMLElement>('aside[aria-label="Side chat"]');
@@ -391,6 +417,7 @@ describe("SideChat", () =>
 			open: getSideChat(SESSION_ID).open,
 			aborted: signals.map((signal) => signal.aborted),
 			statuses: getSideChat(SESSION_ID).entries.map((entry) => entry.status),
+			failures: failures(),
 			line: workingLine(),
 		};
 
@@ -418,7 +445,15 @@ describe("SideChat", () =>
 				{
 					open: true,
 					aborted: [true],
-					statuses: ["error"],
+					statuses: ["stopped"],
+					failures:
+					{
+						alerts: [],
+						threadCards: 0,
+						threadMarkers: [],
+						details: [],
+						questions: ["Where is config?"],
+					},
 					line:
 					{
 						working: "false",
@@ -836,22 +871,37 @@ describe("SideChat", () =>
 		]);
 	});
 
-	it("shows server errors in an alert", async () =>
+	it("shows server errors in an alert above the composer, which Dismiss or the next question removes", async () =>
 	{
+		const longError = `Request failed\n${"x".repeat(20)}`;
+		const responses = [
+			Response.json(
+				{
+					error: "Could not determine project directory for session",
+				},
+				{
+					status: 404,
+				},
+			),
+			Response.json(
+				{
+					error: longError,
+				},
+				{
+					status: 500,
+				},
+			),
+			ndjsonResponse([]),
+			ndjsonResponse([textDelta("An answer.")]),
+		];
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async () =>
-				Promise.resolve(
-					Response.json(
-						{
-							error: "Could not determine project directory for session",
-						},
-						{
-							status: 404,
-						},
-					),
-				),
-			),
+			{
+				const response = responses.shift();
+				if (response === undefined) throw new Error("Unexpected fetch");
+				return Promise.resolve(response);
+			}),
 		);
 		renderSideChat();
 		act(() =>
@@ -859,30 +909,134 @@ describe("SideChat", () =>
 			openSideChat(SESSION_ID);
 		});
 
-		await act(async () => askSideChat(SESSION_ID, "Anything?"));
+		await act(async () => askSideChat(SESSION_ID, "One?"));
+		const notFound =
+		{
+			failures: failures(),
+			line: workingLine(),
+		};
+		fireEvent.click(
+			within(aside()).getByRole(
+				"button",
+				{
+					name: "Dismiss",
+				},
+			),
+		);
+		const dismissed =
+		{
+			failures: failures(),
+			focused: document.activeElement?.getAttribute("aria-label"),
+		};
+		await act(async () => askSideChat(SESSION_ID, "Two?"));
+		const long = failures();
+		await act(async () => askSideChat(SESSION_ID, "Three?"));
+		const noAnswer = failures();
+		await act(async () => askSideChat(SESSION_ID, "Four?"));
 
 		expect(
 			{
-				alert: within(aside()).getByRole("alert").textContent,
-				line: workingLine(),
+				notFound,
+				dismissed,
+				long,
+				noAnswer,
+				answered: failures(),
+				statuses: getSideChat(SESSION_ID).entries.map((entry) => entry.status),
 			},
 		).toStrictEqual(
 			{
-				alert: "Could not determine project directory for session",
-				line:
+				notFound:
 				{
-					working: "false",
-					status: "",
+					failures:
+					{
+						alerts: [
+							{
+								text: "Could not determine project directory for session ",
+								inThread: false,
+							},
+						],
+						threadCards: 0,
+						threadMarkers: [],
+						details: [],
+						questions: ["One?"],
+					},
+					line:
+					{
+						working: "false",
+						status: "",
+					},
 				},
+				dismissed:
+				{
+					failures:
+					{
+						alerts: [],
+						threadCards: 0,
+						threadMarkers: [],
+						details: [],
+						questions: ["One?"],
+					},
+					focused: "Side chat question",
+				},
+				long:
+				{
+					alerts: [
+						{
+							text: "Couldn’t get an answer ",
+							inThread: false,
+						},
+					],
+					threadCards: 0,
+					threadMarkers: [],
+					details: [],
+					questions: ["One?", "Two?"],
+				},
+				noAnswer:
+				{
+					alerts: [
+						{
+							text: "No answer yet. Send a message in the main chat first, then ask again. ",
+							inThread: false,
+						},
+					],
+					threadCards: 0,
+					threadMarkers: [],
+					details: [],
+					questions: ["One?", "Two?", "Three?"],
+				},
+				answered:
+				{
+					alerts: [],
+					threadCards: 0,
+					threadMarkers: [],
+					details: [],
+					questions: ["One?", "Two?", "Three?", "Four?"],
+				},
+				statuses: ["stopped", "stopped", "stopped", "done"],
 			},
 		);
 	});
 
-	it("asks the user to send a main-chat message first when no answer comes back", async () =>
+	it("draws an API error answer as a card in the thread, then as a settled row once another turn follows", async () =>
 	{
+		const responses = [
+			ndjsonResponse([
+				{
+					type: "result",
+					is_error: true,
+					result: "API Error: 529 Overloaded",
+				},
+			]),
+			ndjsonResponse([textDelta("An answer.")]),
+		];
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => Promise.resolve(ndjsonResponse([]))),
+			vi.fn(async () =>
+			{
+				const response = responses.shift();
+				if (response === undefined) throw new Error("Unexpected fetch");
+				return Promise.resolve(response);
+			}),
 		);
 		renderSideChat();
 		act(() =>
@@ -890,10 +1044,46 @@ describe("SideChat", () =>
 			openSideChat(SESSION_ID);
 		});
 
-		await act(async () => askSideChat(SESSION_ID, "Anything?"));
+		await act(async () => askSideChat(SESSION_ID, "One?"));
+		const failed =
+		{
+			failures: failures(),
+			line: workingLine(),
+		};
+		await act(async () => askSideChat(SESSION_ID, "Two?"));
 
-		expect(within(aside()).getByRole("alert").textContent).toBe(
-			"No answer yet. Send a message in the main chat first, then ask again.",
+		expect(
+			{
+				failed,
+				settled: failures(),
+			},
+		).toStrictEqual(
+			{
+				failed:
+				{
+					failures:
+					{
+						alerts: [],
+						threadCards: 1,
+						threadMarkers: [],
+						details: ["API Error: 529 Overloaded"],
+						questions: ["One?"],
+					},
+					line:
+					{
+						working: "false",
+						status: "",
+					},
+				},
+				settled:
+				{
+					alerts: [],
+					threadCards: 0,
+					threadMarkers: ["Couldn’t get an answerView details"],
+					details: [],
+					questions: ["One?", "Two?"],
+				},
+			},
 		);
 	});
 
@@ -1273,6 +1463,7 @@ describe("closeSideChat", () =>
 				entries: [],
 				excerpts: [],
 				draft: "",
+				error: null,
 			},
 		);
 	});
@@ -1318,6 +1509,7 @@ describe("closeSideChat", () =>
 					entries: [],
 					excerpts: [],
 					draft: "",
+					error: null,
 				},
 			},
 		);
@@ -1423,6 +1615,7 @@ describe("handleBtwPrompt", () =>
 				entries: [],
 				excerpts: [],
 				draft: "",
+				error: null,
 			},
 			[],
 		]);

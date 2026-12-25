@@ -6,6 +6,9 @@ import {attachContext, useHasComposer} from "../lib/context-attach";
 import {excerptName} from "../lib/excerpt-name";
 import {branchSideChatEntry, type SideChatEntry} from "../lib/side-chat-store";
 import type {WorkingMarkerState} from "../lib/working-marker";
+import {MARKER_LABEL_ROW_CLASS, MARKER_ROOT_CLASS, MarkerWarningIcon} from "./api-error-card";
+import {ErrorCardShell} from "./error-card-shell";
+import {ErrorDetails} from "./error-details";
 import {MarkdownArticle} from "./markdown-article";
 import {SideChatAnswerActions} from "./message-actions";
 import {UserPromptText} from "./slash-command-chip";
@@ -150,6 +153,59 @@ function AnswerActions({
 	);
 }
 
+const FAILED_HEADLINE = "Couldn’t get an answer";
+
+/** Upstream's failed turn (`Pp`): a card with its details open while it is the last turn, then a settled row. */
+function FailedAnswer({error, last}: {error: string; last: boolean})
+{
+	const details =
+	{
+		body: error,
+		raw: error,
+	};
+	if (last)
+		return (
+			<ErrorCardShell headline={FAILED_HEADLINE} icon="warning">
+				<ErrorDetails details={details} inCard defaultOpen />
+			</ErrorCardShell>
+		);
+	return (
+		<div data-side-chat-error-marker="" className={MARKER_ROOT_CLASS}>
+			<div className={MARKER_LABEL_ROW_CLASS}>
+				<MarkerWarningIcon />
+				<span className="min-w-0 text-body text-secondary break-words">{FAILED_HEADLINE}</span>
+			</div>
+			<ErrorDetails details={details} inCard={false} />
+		</div>
+	);
+}
+
+/** Upstream's request error (`Ip`), above the composer: a long or multi-line message moves into the details. */
+export function SideChatRequestError({error, onDismiss}: {error: string; onDismiss: () => void})
+{
+	const inDetails = error.length > 250 || error.includes("\n");
+	return (
+		<ErrorCardShell
+			headline={inDetails ? FAILED_HEADLINE : error}
+			icon="warning"
+			announce="alert"
+			onDismiss={onDismiss}
+		>
+			{inDetails && (
+				<ErrorDetails
+					details={
+					{
+						body: error,
+						raw: error,
+					}}
+					inCard
+					scrolls
+				/>
+			)}
+		</ErrorCardShell>
+	);
+}
+
 /** One question and its answer, as upstream's user and assistant turns of the side chat's message column. */
 export function SideChatTurn({
 	sessionId,
@@ -193,11 +249,7 @@ export function SideChatTurn({
 					</div>
 				</div>
 			)}
-			{entry.status === "error" && entry.error !== undefined && (
-				<p role="alert" className="text-caption text-danger-000">
-					{entry.error}
-				</p>
-			)}
+			{entry.status === "error" && entry.error !== undefined && <FailedAnswer error={entry.error} last={last} />}
 		</>
 	);
 }
