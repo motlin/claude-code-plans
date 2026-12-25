@@ -92,20 +92,35 @@
 {
 	list-style-type: disc;
 	list-style-position: outside;
-	padding-left: 28px;
+	padding-inline-start: 2em;
 }
 
 .markdown ol
 {
 	list-style-type: decimal;
 	list-style-position: outside;
-	padding-left: 28px;
+	padding-inline-start: 2em;
 }
 
-/* Upstream draws ordered markers in secondary ink (measured in dark). */
-:global(.dark) .markdown ol > li::marker
+/* Markers change with depth, counting only same-type nesting; the third style repeats below it. */
+.markdown ul > li > ul
 {
-	color: var(--color-secondary);
+	list-style-type: circle;
+}
+
+.markdown ul > li > ul > li > ul
+{
+	list-style-type: square;
+}
+
+.markdown ol > li > ol
+{
+	list-style-type: lower-alpha;
+}
+
+.markdown ol > li > ol > li > ol
+{
+	list-style-type: lower-roman;
 }
 
 .markdown ul > li,
@@ -113,7 +128,7 @@
 {
 	margin-top: 2px;
 	margin-bottom: 2px;
-	padding-left: 7px;
+	padding-inline-start: 0.5em;
 }
 
 /* Task list checkboxes */
@@ -121,7 +136,7 @@
 {
 	list-style-type: none;
 	margin-left: 0;
-	padding-left: 0;
+	padding-inline-start: 0;
 }
 
 .markdown :global(.task-list-item)

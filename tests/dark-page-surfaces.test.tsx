@@ -90,7 +90,7 @@ describe("upstream's measured dark surfaces and inks (wave 90)", () =>
 	});
 
 	// The cds tab recipe draws unselected Customize tabs in muted ink in both modes (fizzy color re-inks them).
-	it("draws unselected Customize tabs in muted ink and ordered-list markers in secondary ink in dark", () =>
+	it("draws unselected Customize tabs in muted ink and leaves ordered-list markers in the text color in dark", () =>
 	{
 		expect(
 			{
@@ -98,14 +98,12 @@ describe("upstream's measured dark surfaces and inks (wave 90)", () =>
 					source("src/components/customize/customize-header.tsx").includes("className={CDS_TAB_CLASS}") &&
 					source("src/components/ui/cds-tabs.ts").includes(" text-ink-muted ") &&
 					!source("src/components/ui/cds-tabs.ts").includes("text-t6"),
-				marker: /:global\(\.dark\) \.markdown ol > li::marker\s*\{\s*color: var\(--color-secondary\);/.test(
-					source("src/components/markdown-article.module.css"),
-				),
+				marker: source("src/components/markdown-article.module.css").includes("ol > li::marker"),
 			},
 		).toStrictEqual(
 			{
 				tabs: true,
-				marker: true,
+				marker: false,
 			},
 		);
 	});

@@ -48,13 +48,17 @@ describe("markdown block layout", () =>
 		);
 	});
 
-	it("indents lists 28px with 7px item padding like upstream prose", () =>
+	it("indents lists 2em with 0.5em item padding and changes nested markers with depth like upstream prose", () =>
 	{
 		expect(
 			{
 				ul: ruleDeclarations(markdownCss, ".markdown ul"),
 				ol: ruleDeclarations(markdownCss, ".markdown ol"),
 				li: ruleDeclarations(markdownCss, ".markdown ul > li,\n.markdown ol > li"),
+				secondUl: ruleDeclarations(markdownCss, ".markdown ul > li > ul"),
+				thirdUl: ruleDeclarations(markdownCss, ".markdown ul > li > ul > li > ul"),
+				secondOl: ruleDeclarations(markdownCss, ".markdown ol > li > ol"),
+				thirdOl: ruleDeclarations(markdownCss, ".markdown ol > li > ol > li > ol"),
 			},
 		).toStrictEqual(
 			{
@@ -62,19 +66,35 @@ describe("markdown block layout", () =>
 				{
 					"list-style-type": "disc",
 					"list-style-position": "outside",
-					"padding-left": "28px",
+					"padding-inline-start": "2em",
 				},
 				ol:
 				{
 					"list-style-type": "decimal",
 					"list-style-position": "outside",
-					"padding-left": "28px",
+					"padding-inline-start": "2em",
 				},
 				li:
 				{
 					"margin-top": "2px",
 					"margin-bottom": "2px",
-					"padding-left": "7px",
+					"padding-inline-start": "0.5em",
+				},
+				secondUl:
+				{
+					"list-style-type": "circle",
+				},
+				thirdUl:
+				{
+					"list-style-type": "square",
+				},
+				secondOl:
+				{
+					"list-style-type": "lower-alpha",
+				},
+				thirdOl:
+				{
+					"list-style-type": "lower-roman",
 				},
 			},
 		);
