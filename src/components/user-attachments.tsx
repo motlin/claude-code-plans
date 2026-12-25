@@ -1,8 +1,8 @@
 import {lazy, Suspense, useRef, useState, type KeyboardEvent} from "react";
 
 import {useImageFailed} from "../hooks/use-image-failed";
+import {FailedImageNotice} from "./failed-image-notice";
 import {ImageContextMenu} from "./image-context-menu";
-import {Icon} from "./ui/icon";
 
 // The viewer loads only when a tile opens, keeping its dialog out of the session chunk.
 const ImageViewer = lazy(async () =>
@@ -74,21 +74,7 @@ function AttachmentTile({
 						onError={onError}
 						className={failed ? "absolute inset-0 opacity-0" : undefined}
 					/>
-					{failed && (
-						<>
-							<span
-								aria-hidden
-								className="pointer-events-none absolute inset-0 flex items-center justify-center text-ink-muted opacity-50"
-							>
-								<Icon name="Image" size="lg" />
-							</span>
-							<span className="absolute inset-x-0 bottom-0 rounded-b-card-xs bg-surface-1 px-sm py-xs text-caption font-normal text-danger select-none">
-								<span className="line-clamp-2 break-words [overflow-wrap:anywhere]">
-									This image can’t be shown.
-								</span>
-							</span>
-						</>
-					)}
+					{failed && <FailedImageNotice />}
 				</span>
 			</ImageContextMenu>
 		</div>

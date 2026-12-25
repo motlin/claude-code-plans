@@ -3,6 +3,7 @@ import {lazy, type MouseEvent, type ReactNode, Suspense, useId, useRef, useState
 
 import {useImageFailed} from "../hooks/use-image-failed";
 import type {ToolResultImage} from "../lib/session-utils";
+import {FailedImageNotice} from "./failed-image-notice";
 import {ImageContextMenu} from "./image-context-menu";
 import {Icon} from "./ui/icon";
 
@@ -306,6 +307,45 @@ function Thumbnail({shot, caption, descriptionId, groupIndex, total, lazy, viewe
 	);
 }
 
+/**
+ * One full-size screenshot, opening the viewer. Upstream (`pd`) leaves a failed one as a broken image; ours takes the
+ * sent image's failed tile: 120px square, out of the tab order and opening nothing. The image stays in the tile,
+ * unseen, to name it and to keep its place among the images the viewer flies from.
+ */
+function StepScreenshot({src, label, onOpen}: {src: string; label: string; onOpen: (opener: HTMLElement) => void})
+{
+	const {failed, ref, onError} = useImageFailed(src);
+	return (
+		<ImageContextMenu src={src}>
+			{failed ? (
+				<span className="relative block size-[120px] overflow-hidden rounded-card-xs border bg-surface-3 shadow-field-drop">
+					<img alt={label} className="absolute inset-0 opacity-0" src={src} />
+					<FailedImageNotice />
+				</span>
+			) : (
+				<button
+					type="button"
+					tabIndex={0}
+					aria-label="View screenshot"
+					className="max-w-full cursor-zoom-in focus-visible:outline-hidden hide-focus-ring focus-visible:ring-focus rounded-sm"
+					onClick={(event) =>
+					{
+						onOpen(event.currentTarget);
+					}}
+				>
+					<img
+						ref={ref}
+						alt=""
+						onError={onError}
+						className="max-w-full max-h-[360px] w-auto rounded-r4 border"
+						src={src}
+					/>
+				</button>
+			)}
+		</ImageContextMenu>
+	);
+}
+
 export interface StepScreenshotsProps
 {
 	images: readonly ToolResultImage[];
@@ -335,24 +375,15 @@ export function StepScreenshots({images, padTop = true, captions}: StepScreensho
 			className={`flex flex-col items-start gap-1${padTop ? " pt-p8" : ""}`}
 		>
 			{images.map((image, index) => (
-				<ImageContextMenu key={index} src={imageSrc(image)}>
-					<button
-						type="button"
-						tabIndex={0}
-						aria-label="View screenshot"
-						className="max-w-full cursor-zoom-in focus-visible:outline-hidden hide-focus-ring focus-visible:ring-focus rounded-sm"
-						onClick={(event) =>
-						{
-							viewer.open(index, event.currentTarget);
-						}}
-					>
-						<img
-							alt=""
-							className="max-w-full max-h-[360px] w-auto rounded-r4 border"
-							src={imageSrc(image)}
-						/>
-					</button>
-				</ImageContextMenu>
+				<StepScreenshot
+					key={index}
+					src={imageSrc(image)}
+					label={captions[index] ?? "Screenshot"}
+					onOpen={(opener) =>
+					{
+						viewer.open(index, opener);
+					}}
+				/>
 			))}
 			{viewer.viewer}
 		</div>

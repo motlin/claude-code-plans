@@ -494,17 +494,50 @@ describe("screenshot viewer", () =>
 		);
 	});
 
-	it("opens a step's full-size screenshots from 'View screenshot' with their captions", async () =>
+	it("opens a step's full-size screenshots from 'View screenshot' with their captions, and draws a failed one as a tile that opens nothing", async () =>
 	{
-		render(<StepScreenshots images={shots(2)} captions={["Read a.png", "Read b.png"]} />);
+		const {container} = render(<StepScreenshots images={shots(2)} captions={["Read a.png", "Read b.png"]} />);
+		vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+		fireEvent.error(container.querySelector("img")!);
+		const tile = screen.getByRole(
+			"img",
+			{
+				name: "Read a.png",
+			},
+		).parentElement!;
+		fireEvent.click(tile);
+
+		expect(
+			{
+				tag: tile.tagName,
+				role: tile.getAttribute("role"),
+				tabIndex: tile.tabIndex,
+				glyphs: tile.querySelectorAll("[data-cds=Icon]").length,
+				text: tile.textContent,
+				srcs: [...container.querySelectorAll("img")].map((image) => image.getAttribute("src")),
+				buttons: thumbLabels(),
+				viewer: screen.queryByRole("dialog"),
+			},
+		).toStrictEqual(
+			{
+				tag: "SPAN",
+				role: null,
+				tabIndex: -1,
+				glyphs: 1,
+				text: "This image can’t be shown.",
+				srcs: ["data:image/png;base64,IMG1", "data:image/png;base64,IMG2"],
+				buttons: ["View screenshot"],
+				viewer: null,
+			},
+		);
 
 		fireEvent.click(
-			screen.getAllByRole(
+			screen.getByRole(
 				"button",
 				{
 					name: "View screenshot",
 				},
-			)[1]!,
+			),
 		);
 
 		expect(viewerState(await viewer())).toStrictEqual(
