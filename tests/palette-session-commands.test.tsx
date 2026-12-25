@@ -11,7 +11,7 @@ import
 	RouterProvider,
 	useParams,
 } from "@tanstack/react-router";
-import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {CommandPalette, PALETTE_RECENT_LIMIT} from "../src/components/command-palette";
 import {SessionTitleHeading} from "../src/components/session-title-heading";
@@ -25,6 +25,7 @@ import
 	sessionQueryKeys,
 } from "../src/lib/api/sessions";
 import {pin, readPinState} from "../src/lib/pin-store";
+import {useRevealRow} from "../src/components/sidebar/reveal-row-store";
 import
 {
 	clearPanePaletteState,
@@ -497,7 +498,7 @@ describe("palette contextual session commands", () =>
 		]);
 	});
 
-	it("offers Unpin for a session pinned in this browser", async () =>
+	it("unpins a session pinned in this browser and asks the sidebar to reveal it", async () =>
 	{
 		pin("sess-1");
 		const {dialog, input} = await openPalette("/session/sess-1");
@@ -512,7 +513,31 @@ describe("palette contextual session commands", () =>
 			},
 		);
 
-		await within(dialog).findByRole("option", byLabel(`Unpin ${QUOTED}`));
+		const reveal = renderHook(() => useRevealRow());
+		fireEvent.click(await within(dialog).findByRole("option", byLabel(`Unpin ${QUOTED}`)));
+
+		await waitFor(() =>
+		{
+			expect(
+				{
+					pins: readPinState(),
+					reveal: reveal.result.current,
+				},
+			).toStrictEqual(
+				{
+					pins:
+					{
+						pinnedIds: [],
+						pinnedOrder: [],
+					},
+					reveal:
+					{
+						id: "sess-1",
+						focus: false,
+					},
+				},
+			);
+		});
 	});
 
 	it("offers Unarchive for an archived session", async () =>

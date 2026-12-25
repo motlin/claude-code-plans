@@ -44,6 +44,13 @@ export function clearRevealRow(id: string): void
 	emit();
 }
 
+/** Drops any request, as a fresh page starts without one. */
+export function resetRevealRow(): void
+{
+	current = null;
+	emit();
+}
+
 function subscribe(listener: () => void): () => void
 {
 	listeners.add(listener);

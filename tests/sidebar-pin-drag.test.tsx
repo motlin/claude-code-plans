@@ -436,6 +436,26 @@ describe("sidebar drag to pin", () =>
 		);
 	});
 
+	it("brings a row unpinned past the first page of Recents into view", async () =>
+	{
+		seedPins(["d2"]);
+		const fillers = Array.from(
+			{
+				length: 22,
+			},
+			(_, index) => session(`f${index}`, `Filler ${index}`, "done", 5),
+		);
+		const {container} = await renderGroups([...fillers, session("d2", "Completed older", "done", 30)]);
+
+		dragTo("Completed older", RECENTS_TOP + 100);
+
+		await screen.findByText("Unpinned Completed older");
+		await waitFor(() =>
+		{
+			expect(container.querySelector('[data-testid="sidebar-recents"] [data-row-key="d2"]')).not.toBeNull();
+		});
+	});
+
 	it("shifts a pinned family with its head's slot, and its nested rows are no slots", async () =>
 	{
 		seedPins(["d1", "h1"], ["d1", "h1"]);

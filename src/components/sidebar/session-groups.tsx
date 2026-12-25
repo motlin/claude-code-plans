@@ -86,6 +86,7 @@ import
 	StaticGroupLabel,
 } from "./session-group-section";
 import {dropHiddenSections, useHiddenSectionLanding} from "./hidden-sections";
+import {unpinToSection} from "./move-to-section";
 import {requestRevealRow} from "./reveal-row-store";
 import {useLoadMoreFocus} from "./use-load-more-focus";
 import {useSelectedRowArchiveKey} from "./use-selected-row-archive-key";
@@ -1198,7 +1199,7 @@ function applyPinDrop(
 		case "unpin":
 		{
 			const title = split.pinned[srcIdx]?.title ?? srcId;
-			unpin(srcId);
+			unpinToSection(srcId);
 			toast(
 				{
 					kind: "success",

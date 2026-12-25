@@ -184,7 +184,8 @@ import
 	type PendingLaunch,
 	type StartProject,
 } from "../lib/palette-start-session";
-import {pin, unpin, usePins} from "../lib/pin-store";
+import {pin, usePins} from "../lib/pin-store";
+import {unpinToSection} from "./sidebar/move-to-section";
 import {toMdSlug} from "../lib/md-slug";
 import {loadRecents, resolveRecentSessions, routeToRecent, type RecentEntry} from "../lib/recents-history";
 import {filterRoutines, formatNextRun, routineHref, routineTitle, sortRoutines} from "../lib/routines";
@@ -2382,7 +2383,7 @@ function PalettePopup({
 			case "pin":
 			case "unpin":
 				if (id === "pin") pin(currentSessionId);
-				else unpin(currentSessionId);
+				else unpinToSection(currentSessionId);
 				return;
 			case "rename":
 				requestSessionRename(currentSessionId);

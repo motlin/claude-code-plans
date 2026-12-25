@@ -10,7 +10,8 @@ import {copyLink} from "../lib/copy-link";
 import {RENAME_FAILED_MESSAGE} from "../hooks/use-session-rename";
 import {useRenameSessionMutation} from "../lib/api/sessions";
 import {assertNever} from "../lib/assert-never";
-import {pin, unpin, usePins} from "../lib/pin-store";
+import {pin, usePins} from "../lib/pin-store";
+import {unpinToSection} from "./sidebar/move-to-section";
 import {relativeBucket} from "../lib/search-text";
 import {copySessionLink, sessionUrl} from "../lib/session-open-in";
 import
@@ -276,7 +277,7 @@ function SessionCard({
 			case "pin":
 			case "unpin":
 				if (id === "pin") pin(session.id);
-				else unpin(session.id);
+				else unpinToSection(session.id);
 				return;
 			case "mark-read":
 				markSeen(session.id);

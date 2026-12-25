@@ -13,7 +13,7 @@ import
 	useRouterState,
 } from "@tanstack/react-router";
 import {readFileSync} from "node:fs";
-import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {z} from "zod";
 import {CommandPalette, PALETTE_RECENT_LIMIT} from "../src/components/command-palette";
@@ -29,6 +29,7 @@ import {routinesQueryOptions, type Routine} from "../src/lib/api/routines";
 import {ARTIFACT_PIN_STORAGE_KEY} from "../src/lib/artifact-pins";
 import {recentSessionsQueryOptions, sessionQueryKeys, type SessionListItem} from "../src/lib/api/sessions";
 import {pin, readPinState} from "../src/lib/pin-store";
+import {useRevealRow} from "../src/components/sidebar/reveal-row-store";
 import {useSessionRenameRequest} from "../src/lib/session-rename-request";
 import {__awaitingAckTesting, ackedAt} from "../src/lib/awaiting-ack-store";
 import {clearAll, hasUnseenWork, isExplicitUnread, markUnseen} from "../src/lib/unread-store";
@@ -1540,11 +1541,12 @@ describe("palette row actions card", () =>
 		);
 	});
 
-	it("ignores digits for 300ms after the item list changes", async () =>
+	it("ignores digits for 300ms after the item list changes, then unpins and asks the sidebar to reveal the row", async () =>
 	{
 		let now = 1000;
 		vi.spyOn(performance, "now").mockImplementation(() => now);
 		const {card} = await openCard();
+		const reveal = renderHook(() => useRevealRow());
 
 		now = 2000;
 		act(() =>
@@ -1581,6 +1583,7 @@ describe("palette row actions card", () =>
 				{
 					guarded,
 					after: readPinState(),
+					reveal: reveal.result.current,
 				},
 			).toStrictEqual(
 				{
@@ -1593,6 +1596,11 @@ describe("palette row actions card", () =>
 					{
 						pinnedIds: [],
 						pinnedOrder: [],
+					},
+					reveal:
+					{
+						id: "sess-1",
+						focus: false,
 					},
 				},
 			);

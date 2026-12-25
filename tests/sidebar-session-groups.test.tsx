@@ -5621,6 +5621,49 @@ describe("SessionGroups sections layout", () =>
 		expect(toast.querySelector("p")?.textContent).toBe(
 			"To show the section, check it under Group and sort → Show.",
 		);
+
+		// Unpinning a session that lives in B sends it back there, off screen, so the same toast says so.
+		act(() =>
+		{
+			writePinState(
+				{
+					pinnedIds: ["w1"],
+					pinnedOrder: [],
+				},
+			);
+		});
+		fireEvent.contextMenu(
+			screen.getByText("Working one"),
+			{
+				clientX: 40,
+				clientY: 50,
+			},
+		);
+		fireEvent.click(
+			await screen.findByRole(
+				"menuitem",
+				{
+					name: /^Unpin/,
+				},
+			),
+		);
+		expect(
+			{
+				row: screen.queryByText("Working one"),
+				toasts: screen.getAllByRole(
+					"dialog",
+					{
+						name: "Moved to hidden section “B”",
+						hidden: true,
+					},
+				).length,
+			},
+		).toStrictEqual(
+			{
+				row: null,
+				toasts: 2,
+			},
+		);
 	});
 
 	it("caps a manual section at 20 rows with a working Show more and Show less", async () =>

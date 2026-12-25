@@ -1,4 +1,4 @@
-import {moveToSection} from "./sidebar/move-to-section";
+import {moveToSection, unpinToSection} from "./sidebar/move-to-section";
 import {requestRevealRow} from "./sidebar/reveal-row-store";
 import {useQuery} from "@tanstack/react-query";
 import {Ellipsis} from "lucide-react";
@@ -37,7 +37,7 @@ import
 import {forkDisabledReason} from "../lib/session-fork";
 import type {TranscriptMode} from "../lib/transcript-mode";
 import {maybeShowDragPinHint} from "../lib/drag-pin-hint";
-import {pin, readPinState, unpin, usePins, writePinState} from "../lib/pin-store";
+import {pin, readPinState, usePins, writePinState} from "../lib/pin-store";
 import {assign, createGroup, useSessionGroups} from "../lib/session-group-store";
 import {placePin} from "../lib/pinned-sessions";
 import {useSidebarSections} from "../lib/sidebar-sections";
@@ -252,7 +252,7 @@ function useSessionMenu(
 			{
 				if (!pinned)
 				{
-					unpin(session.id);
+					unpinToSection(session.id);
 					return;
 				}
 				pin(session.id);

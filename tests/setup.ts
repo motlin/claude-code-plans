@@ -197,6 +197,13 @@ if (typeof window !== "undefined")
 	{
 		closeDragPinHint();
 	});
+	// Moving or unpinning a session asks the sidebar to reveal its row through a module-level request, which waits for a
+	// later file's sidebar when the test renders none. Drop it, as a fresh page starts without one.
+	const {resetRevealRow} = await import("../src/components/sidebar/reveal-row-store");
+	afterEach(() =>
+	{
+		resetRevealRow();
+	});
 	// A file column's hide-on-click and the Focus view's running row arm a window capture listener that swallows
 	// multi-clicks for 500ms of performance.now(), so in a shared-dom worker the real-clock deadline one file armed
 	// outlasts a later file's fake clock and swallows its double-clicks. Drop it, as leaving the page would.

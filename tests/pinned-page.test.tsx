@@ -10,8 +10,9 @@ import
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, renderHook, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {useRevealRow} from "../src/components/sidebar/reveal-row-store";
 import {PinnedSessionsPage} from "../src/components/pinned-sessions-page";
 import {Route as PinnedRoute} from "../src/routes/pinned";
 import {Route as StarredRoute} from "../src/routes/starred";
@@ -173,8 +174,9 @@ describe("PinnedSessionsPage", () =>
 		expect(unpin.className.includes(TOUCH_REVEAL)).toBe(true);
 	});
 
-	it("unpins from the hover button and follows other tabs", async () =>
+	it("unpins from the hover button, asks the sidebar to reveal the row, and follows other tabs", async () =>
 	{
+		const reveal = renderHook(() => useRevealRow());
 		pin("session-alice");
 		pin("session-bob");
 		await renderPage();
@@ -195,7 +197,11 @@ describe("PinnedSessionsPage", () =>
 		{
 			expect(titles()).toStrictEqual(["Bob session"]);
 		});
-		const afterUnpin = readPinState();
+		const afterUnpin =
+		{
+			pins: readPinState(),
+			reveal: reveal.result.current,
+		};
 
 		const otherTab = JSON.stringify(
 			{
@@ -223,8 +229,16 @@ describe("PinnedSessionsPage", () =>
 		});
 		expect(afterUnpin).toStrictEqual(
 			{
-				pinnedIds: ["session-bob"],
-				pinnedOrder: [],
+				pins:
+				{
+					pinnedIds: ["session-bob"],
+					pinnedOrder: [],
+				},
+				reveal:
+				{
+					id: "session-alice",
+					focus: false,
+				},
 			},
 		);
 	});

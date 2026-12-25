@@ -3,7 +3,8 @@ import {Link} from "@tanstack/react-router";
 import {PinOff} from "lucide-react";
 import {useMemo} from "react";
 import {type SessionListItem, sessionsByIdsQueryOptions} from "../lib/api/sessions";
-import {orderedPins, unpin, usePins} from "../lib/pin-store";
+import {orderedPins, usePins} from "../lib/pin-store";
+import {unpinToSection} from "./sidebar/move-to-section";
 import {PINNED_SESSIONS_TITLE} from "../lib/pinned-sessions";
 import {formatCount} from "../lib/pluralize";
 import {TOUCH_REVEAL} from "../lib/touch-reveal";
@@ -104,7 +105,7 @@ export function PinnedSessionsPage()
 								onClick={(e) =>
 								{
 									e.preventDefault();
-									unpin(session.id);
+									unpinToSection(session.id);
 								}}
 								className={`absolute right-2 top-3 cursor-pointer text-secondary opacity-0 transition-opacity hover:text-primary group-hover:opacity-100 ${TOUCH_REVEAL}`}
 								title="Unpin"
