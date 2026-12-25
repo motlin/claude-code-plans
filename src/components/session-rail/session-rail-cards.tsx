@@ -38,6 +38,7 @@ import {formatContextSummary, formatTokenCount, formatUpdatedAgo, type ComposerU
 import type {PrStatus} from "../../lib/pr-status";
 import {resolveStaleEngine} from "../../lib/stale-engine";
 import {requestFileOpen} from "../../lib/file-open-requests";
+import {gitHubBranchUrl} from "../../lib/git-branch";
 import {formatCount} from "../../lib/pluralize";
 import {useConnectorsRoom, useRememberedConnectors} from "../../lib/rail-no-connectors";
 import {useHoldNonzero} from "../../lib/use-hold-nonzero";
@@ -154,12 +155,6 @@ function Rows({children}: {children: React.ReactNode})
 function Icon({icon: IconComponent}: {icon: LucideIcon})
 {
 	return <IconComponent aria-hidden />;
-}
-
-/** A branch's page in its GitHub repo, each path segment encoded so a `user/topic` branch keeps its slashes. */
-function gitHubBranchUrl(repoUrl: string, branch: string): string
-{
-	return `${repoUrl}/tree/${branch.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 /**

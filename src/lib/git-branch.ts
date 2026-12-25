@@ -8,3 +8,9 @@ export function normalizeGitBranch(branch: string | null | undefined): string | 
 	if (branch === undefined || branch === null || branch === "HEAD") return null;
 	return branch;
 }
+
+/** A branch's page in its GitHub repo, each path segment encoded so a `user/topic` branch keeps its slashes. */
+export function gitHubBranchUrl(repoUrl: string, branch: string): string
+{
+	return `${repoUrl}/tree/${branch.split("/").map(encodeURIComponent).join("/")}`;
+}

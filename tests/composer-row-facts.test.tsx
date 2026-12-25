@@ -3,7 +3,7 @@
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider} from "@tanstack/react-router";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
-import {afterEach, expect, it} from "vite-plus/test";
+import {afterEach, expect, it, vi} from "vite-plus/test";
 
 import {SessionRowFacts} from "../src/components/session-row-facts";
 import {ToastProvider} from "../src/components/toast";
@@ -14,7 +14,11 @@ const SESSION_ID = "session-test-101";
 const PROJECT_ID = "project-test-101";
 const PROJECT_PATH = "/tmp/test/example";
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 async function renderFacts(githubUrl: string | null, projectPath: string | null = PROJECT_PATH)
 {
@@ -63,7 +67,7 @@ async function renderFacts(githubUrl: string | null, projectPath: string | null 
 									projectName: "example",
 									projectPath,
 									cwd: PROJECT_PATH,
-									gitBranch: "user/topic",
+									gitBranch: "user/topic a",
 								}}
 								hostLabel="Example Terminal"
 							/>
@@ -105,23 +109,44 @@ async function openRows(name: string): Promise<(string | null)[]>
 	return screen.getAllByRole("menuitem").map((row) => row.textContent);
 }
 
-it("opens the folder's actions, leaving the branch name to the branch fact, and its repository only when known", async () =>
+it("opens the folder's and branch's actions, each with its GitHub page only when known", async () =>
 {
+	const open = vi.spyOn(window, "open").mockReturnValue(null);
 	await renderFacts("https://github.com/alice/example");
-	const withRepository = await openRows("Folder: example");
+	const folderWithRepository = await openRows("Folder: example");
+	cleanup();
+	await renderFacts("https://github.com/alice/example");
+	const branchWithRepository = await openRows("Branch: user/topic a");
+	fireEvent.click(
+		screen.getByRole(
+			"menuitem",
+			{
+				name: "Open branch on GitHub",
+			},
+		),
+	);
 	cleanup();
 	await renderFacts(null);
-	const withoutRepository = await openRows("Folder: example");
+	const folderWithoutRepository = await openRows("Folder: example");
+	cleanup();
+	await renderFacts(null);
+	const branchWithoutRepository = await openRows("Branch: user/topic a");
 
 	expect(
 		{
-			withRepository,
-			withoutRepository,
+			folderWithRepository,
+			folderWithoutRepository,
+			branchWithRepository,
+			branchWithoutRepository,
+			opened: open.mock.calls,
 		},
 	).toStrictEqual(
 		{
-			withRepository: ["Open in Finder", "Copy path", "Open repository on GitHub"],
-			withoutRepository: ["Open in Finder", "Copy path"],
+			folderWithRepository: ["Open in Finder", "Copy path", "Open repository on GitHub"],
+			folderWithoutRepository: ["Open in Finder", "Copy path"],
+			branchWithRepository: ["Copy branch name", "Open branch on GitHub"],
+			branchWithoutRepository: ["Copy branch name"],
+			opened: [["https://github.com/alice/example/tree/user/topic%20a", "_blank", "noopener,noreferrer"]],
 		},
 	);
 });
@@ -158,6 +183,6 @@ it("leaves the place as plain text when the session's project folder can't start
 	).toStrictEqual([
 		["BUTTON", "example"],
 		["SPAN", "Example Terminal"],
-		["SPAN", "user/topic"],
+		["BUTTON", "user/topic a"],
 	]);
 });

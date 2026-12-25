@@ -14,7 +14,6 @@ import {outputStyleItems} from "../lib/output-style-options";
 import {sessionOutputStyle} from "../lib/session-output-style";
 import {sessionHasLiveTerminal, sessionIsHeadless} from "../lib/terminal-host-capabilities";
 import {openSessionInFinder, sessionOpenInQueryOptions, type SessionDetailData} from "../lib/api/sessions";
-import {writeClipboardText} from "../lib/clipboard";
 import {formatModelName} from "../lib/model-name";
 import {formatUsd} from "../lib/session-cost";
 import {usePins} from "../lib/pin-store";
@@ -28,6 +27,7 @@ import {useSessionMenuRunner} from "./use-session-menu-runner";
 import {SessionTitleButton} from "./session-title-heading";
 import {useSessionTitleShortcuts} from "./use-session-title-shortcuts";
 import {useTitlebarPillsCompact} from "./use-titlebar-pills-compact";
+import {copyWithToast} from "./copy-with-toast";
 import {useToast} from "./toast-context";
 import {SESSION_TRAIL_END_CLASS} from "./titlebar-classes";
 import
@@ -124,26 +124,6 @@ function repositoryUrl(pr: SessionDetailData["pr"]): string | null
 	{
 		return null;
 	}
-}
-
-type Toast = ReturnType<typeof useToast>;
-
-async function copyWithToast(toast: Toast, text: string, what: string): Promise<void>
-{
-	const copied = await writeClipboardText(text);
-	toast(
-		copied
-			?
-				{
-					kind: "success",
-					message: `${what} copied to clipboard.`,
-				}
-			:
-				{
-					kind: "error",
-					message: `Couldn’t copy the ${what.toLowerCase()}. Try again.`,
-				},
-	);
 }
 
 function downloadUrl(href: string): void
