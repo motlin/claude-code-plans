@@ -1582,7 +1582,7 @@ describe("JsonlRecordSchema", () =>
 		expect(result.success).toBe(true);
 	});
 
-	it("parses task status attachments that can continue their agent", () =>
+	it("parses task status attachments that can continue their agent or name their workflow run", () =>
 	{
 		const record =
 		{
@@ -1600,8 +1600,32 @@ describe("JsonlRecordSchema", () =>
 				canContinueAgent: true,
 			},
 		};
+		const workflowRecord =
+		{
+			type: "attachment",
+			...baseFields,
+			attachment:
+			{
+				type: "task_status",
+				taskId: "task-101",
+				taskType: "local_workflow",
+				description: "Example workflow",
+				status: "running",
+				deltaSummary: null,
+				workflow:
+				{
+					toolUseId: "toolu_test",
+					name: "test-workflow",
+					runId: "wf_test",
+					scriptPath: "/tmp/test/workflow.js",
+				},
+			},
+		};
 
-		expect(JsonlRecordSchema.parse(record)).toStrictEqual(record);
+		expect([record, workflowRecord].map((item) => JsonlRecordSchema.parse(item))).toStrictEqual([
+			record,
+			workflowRecord,
+		]);
 	});
 
 	it("rejects a non-boolean canContinueAgent on task status attachments", () =>

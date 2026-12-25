@@ -1622,6 +1622,18 @@ const TaskStatusAttachmentPayload = z
 				)
 				.strict()
 				.optional(),
+			// The run a "local_workflow" task belongs to (CLI 2.1.358).
+			workflow: z
+				.object(
+					{
+						toolUseId: z.string().optional(),
+						name: z.string().optional(),
+						runId: z.string().optional(),
+						scriptPath: z.string().optional(),
+					},
+				)
+				.strict()
+				.optional(),
 		},
 	)
 	.strict();
