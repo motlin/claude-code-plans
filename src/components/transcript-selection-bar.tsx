@@ -15,6 +15,7 @@ import {useIsMac} from "../hooks/use-is-mac";
 import {type TranscriptSelection, useTranscriptSelection} from "../hooks/use-transcript-selection";
 import {attachContext, attachReply, focusComposer, formatReply, hasComposer} from "../lib/context-attach";
 import {INLINE_REPLY_ENABLED} from "../lib/inline-reply";
+import {findTextRange} from "../lib/find-text-range";
 import {toAriaKeyShortcuts} from "../lib/shortcuts/format";
 import {openSideChatWithContext, useSideChat} from "../lib/side-chat-store";
 import {findScrollContainer} from "./scroll-container";
@@ -73,6 +74,8 @@ interface BarAction
 interface ReplyDraft
 {
 	range: Range;
+	/** The whole selected text, which finds the range again; `quote` is cut to the excerpt cap. */
+	anchorText: string;
 	quote: string;
 	entryKey: string;
 	comment: string;
@@ -85,11 +88,20 @@ const CHORD_HINT =
 	shortcut: "cmd+enter",
 };
 
-/** The transcript entry a node sits in (upstream `Lg`, which reads `data-entry-key`). */
+/** The transcript entry a node sits in (upstream `Lg`). */
 function entryKeyOf(node: Node): string | null
 {
 	const element = node instanceof Element ? node : node.parentElement;
-	return element?.closest("[data-transcript-entry-index]")?.getAttribute("data-transcript-entry-index") ?? null;
+	return element?.closest("[data-entry-key]")?.getAttribute("data-entry-key") ?? null;
+}
+
+/** Upstream `xe`: the reply's text inside its own entry, wherever that is mounted now. */
+function findInEntry(boundary: Element, entryKey: string, text: string): Range | null
+{
+	const rows = [...boundary.querySelectorAll("[data-entry-key]")].filter(
+		(row) => row.getAttribute("data-entry-key") === entryKey,
+	);
+	return findTextRange(rows, text, "selection");
 }
 
 /** The entry both ends of the selection sit in, or null when it spans two (upstream `ie`). */
@@ -239,6 +251,7 @@ export function TranscriptSelectionBar({
 		setReply(
 			{
 				range: selection.range,
+				anchorText: selection.text,
 				quote: truncateExcerpt(selection.text),
 				entryKey,
 				comment: "",
@@ -326,7 +339,8 @@ export function TranscriptSelectionBar({
 		reply === null || !(boundary instanceof HTMLElement) ? null : (
 			<SelectionCommentCard
 				range={reply.range}
-				selectedText={reply.quote}
+				selectedText={reply.anchorText}
+				reanchor={(text) => findInEntry(boundary, reply.entryKey, text)}
 				boundary={boundary}
 				value={reply.comment}
 				onChange={(comment) =>

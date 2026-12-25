@@ -74,6 +74,7 @@ let send: ReturnType<typeof vi.fn<(text: string) => void>>;
 let unregister: () => void = () =>
 {
 };
+let highlights: Map<string, Iterable<AbstractRange>>;
 
 beforeEach(() =>
 {
@@ -91,6 +92,25 @@ beforeEach(() =>
 		return 0;
 	});
 	vi.stubGlobal("cancelAnimationFrame", vi.fn());
+	highlights = new Map();
+	vi.stubGlobal(
+		"Highlight",
+		class extends Set<AbstractRange>
+		{
+			constructor(...ranges: AbstractRange[])
+			{
+				super(ranges);
+			}
+		},
+	);
+	Object.defineProperty(
+		CSS,
+		"highlights",
+		{
+			configurable: true,
+			value: highlights,
+		},
+	);
 	Object.defineProperty(
 		Range.prototype,
 		"getClientRects",
@@ -142,6 +162,7 @@ afterEach(() =>
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
+	Reflect.deleteProperty(CSS, "highlights");
 	Reflect.deleteProperty(Range.prototype, "getClientRects");
 	Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
 });
@@ -160,8 +181,12 @@ function Harness({sideChatAvailable, inlineReply}: {sideChatAvailable: boolean; 
 					}}
 				>
 					<div ref={containerRef}>
-						<p data-transcript-entry-index="3">Hermit crabs live in tide pools.</p>
-						<p data-transcript-entry-index="4">Tide pools form in rocky hollows.</p>
+						<p data-entry-key="line-3" data-transcript-entry-index="3">
+							Hermit crabs live in tide pools.
+						</p>
+						<p data-entry-key="line-4" data-transcript-entry-index="4">
+							Tide pools form in rocky hollows.
+						</p>
 					</div>
 					<TranscriptSelectionBar
 						sessionId={SESSION}
@@ -727,7 +752,7 @@ describe("transcript selection bar", () =>
 		);
 	});
 
-	it("Quote truncates a long selection to 1500 characters", () =>
+	it("Quote truncates a long selection to 1500 characters, but the card copies and finds again all of it", () =>
 	{
 		const long = "x".repeat(1600);
 		render(<HarnessWithText text={long} />);
@@ -735,6 +760,21 @@ describe("transcript selection bar", () =>
 		advance(250);
 
 		fireEvent.click(button("Quote"));
+		const quote = card()?.querySelector("blockquote")?.textContent;
+		const setData = vi.fn<(format: string, data: string) => void>();
+		fireEvent.copy(
+			replyBox(),
+			{
+				clipboardData:
+				{
+					setData,
+				},
+			},
+		);
+		const replacement = document.createTextNode(long);
+		textNodeContaining(long).replaceWith(replacement);
+		scrollDocument();
+		const painted = paintedReply();
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -744,7 +784,26 @@ describe("transcript selection bar", () =>
 			),
 		);
 
-		expect(getContextChips(SESSION).map(({text}) => text)).toStrictEqual([`${"x".repeat(1500)}…`]);
+		expect(
+			{
+				quote,
+				copied: setData.mock.calls,
+				painted,
+				chips: getContextChips(SESSION).map(({text}) => text),
+			},
+		).toStrictEqual(
+			{
+				quote: `${"x".repeat(1500)}…`,
+				copied: [["text/plain", long]],
+				painted: [
+					{
+						text: long,
+						row: replacement.parentElement,
+					},
+				],
+				chips: [`${"x".repeat(1500)}…`],
+			},
+		);
 	});
 
 	it("Start a side chat opens the side chat and clears the selection", () =>
@@ -865,7 +924,9 @@ function HarnessWithText({text}: {text: string})
 			}}
 		>
 			<div ref={containerRef}>
-				<p data-transcript-entry-index="0">{text}</p>
+				<p data-entry-key="line-0" data-transcript-entry-index="0">
+					{text}
+				</p>
 			</div>
 			<TranscriptSelectionBar sessionId={SESSION} containerRef={containerRef} sideChatAvailable={false} />
 		</div>
@@ -901,6 +962,28 @@ function replyBox(): HTMLTextAreaElement
 			name: "Reply",
 		},
 	);
+}
+
+function scrollDocument(): void
+{
+	act(() =>
+	{
+		document.dispatchEvent(new Event("scroll"));
+	});
+}
+
+/** The text painted behind the open reply card, and the row it is in. */
+function paintedReply():
+{
+	text: string;
+	row: Element | null;
+}[]
+{
+	return Array.from(highlights.get("reply-selection") ?? [], (range) => (
+	{
+		text: range instanceof Range ? range.toString() : "",
+		row: range.startContainer.parentElement?.closest("[data-entry-key]") ?? null,
+	}));
 }
 
 function pressEnter(target: EventTarget, init: KeyboardEventInit = {}): KeyboardEvent
@@ -1000,6 +1083,72 @@ describe("transcript selection bar, inline reply (__gb__554343014)", () =>
 				save: "Enter",
 				bar: null,
 				ranges: 0,
+			},
+		);
+	});
+
+	it("keeps the card and its draft while the quoted row is unmounted, then finds the text in that row only", () =>
+	{
+		openCard();
+		fireEvent.change(
+			replyBox(),
+			{
+				target:
+				{
+					value: "Which pools?",
+				},
+			},
+		);
+		const row = textNodeContaining("Hermit crabs").parentElement!;
+		const otherRow = textNodeContaining("Tide pools form").parentElement!;
+		const state = () => (
+		{
+			opacity: card()?.style.opacity,
+			pointerEvents: card()?.style.pointerEvents,
+			draft: replyBox().value,
+			painted: paintedReply().filter(({text}) => text !== ""),
+		});
+		// Earlier history loaded above moves the other row onto the quoted row's old index.
+		otherRow.textContent = "Hermit crabs live here too.";
+		otherRow.setAttribute("data-transcript-entry-index", "3");
+		row.remove();
+		scrollDocument();
+		const unmounted = state();
+
+		const remounted = document.createElement("p");
+		remounted.setAttribute("data-entry-key", "line-3");
+		remounted.setAttribute("data-transcript-entry-index", "13");
+		remounted.textContent = "Hermit crabs live in tide pools.";
+		otherRow.after(remounted);
+		scrollDocument();
+		advance(250);
+
+		expect(
+			{
+				unmounted,
+				remounted: state(),
+			},
+		).toStrictEqual(
+			{
+				unmounted:
+				{
+					opacity: "",
+					pointerEvents: "",
+					draft: "Which pools?",
+					painted: [],
+				},
+				remounted:
+				{
+					opacity: "",
+					pointerEvents: "",
+					draft: "Which pools?",
+					painted: [
+						{
+							text: "Hermit crabs",
+							row: remounted,
+						},
+					],
+				},
 			},
 		);
 	});

@@ -331,6 +331,19 @@ describe("SessionChat column measure", () =>
 	});
 });
 
+/** A row of `messages`: each prompt shares its row with the reply after it, and the key names the prompt's line. */
+function keyedRow(index: number):
+{
+	index: string;
+	key: string;
+}
+{
+	return {
+		index: String(index),
+		key: `line-${index * 2}`,
+	};
+}
+
 describe("SessionChat initial scrolling", () =>
 {
 	it("mounts a viewport-sized turn window and reveals an unmounted jump target", () =>
@@ -427,7 +440,7 @@ describe("SessionChat initial scrolling", () =>
 		);
 	});
 
-	it("derives the mounted window from the scroll event, not again from a range commit's clamped offset", () =>
+	it("derives the mounted window from the scroll event, not again from a range commit's clamped offset, and keys its rows stably", () =>
 	{
 		const view = render(
 			<SessionChat
@@ -454,13 +467,32 @@ describe("SessionChat initial scrolling", () =>
 			);
 		};
 
+		const mountedRows = () => [...view.container.querySelectorAll<HTMLElement>("[data-transcript-entry-index]")];
+		const describeRow = (row: HTMLElement) => (
+		{
+			index: row.dataset["transcriptEntryIndex"],
+			key: row.dataset["entryKey"],
+		});
+
+		fireEvent.scroll(document.scrollingElement ?? document.documentElement);
+		const rows = mountedRows();
+		const scrolled = rows.map(describeRow);
+		feed.getBoundingClientRect = () => new DOMRect(0, -9_640, 768, 16_000);
 		fireEvent.scroll(document.scrollingElement ?? document.documentElement);
 
 		expect(
-			[...view.container.querySelectorAll<HTMLElement>("[data-transcript-entry-index]")].map(
-				(row) => row.dataset["transcriptEntryIndex"],
-			),
-		).toStrictEqual(["27", "28", "29", "30", "31", "32"]);
+			{
+				scrolled,
+				stillMounted: mountedRows()
+					.filter((row) => rows.includes(row))
+					.map(describeRow),
+			},
+		).toStrictEqual(
+			{
+				scrolled: [27, 28, 29, 30, 31, 32].map(keyedRow),
+				stillMounted: [29, 30, 31, 32].map(keyedRow),
+			},
+		);
 	});
 
 	it("scrolls a long session to its end once and does not follow an append after the user scrolls up", () =>

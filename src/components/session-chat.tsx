@@ -5197,6 +5197,7 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 			data-reply-boundary={entry.opensReply ? "" : undefined}
 			className={entry.opensReply ? "pt-[var(--cds-gap-xs)]" : undefined}
 			data-transcript-entry-index={index}
+			data-entry-key={entry.key}
 			data-testid="transcript-row"
 			data-perf-row={entry.kind}
 			data-perf-line={entry.startRecordIndex}
