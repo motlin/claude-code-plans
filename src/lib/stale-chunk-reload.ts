@@ -1,6 +1,8 @@
 // A tab left open across a redeploy still references the previous build's hashed chunks. Once the server stops
 // serving one, the next lazy import() fails; reloading picks up the new build. A sessionStorage timestamp guards the
 // reload so a chunk that is genuinely missing from the new build shows the error instead of reloading forever.
+// An import also fails while the server is down, when a reload would trade the page for the browser's error page, so
+// the page reloads only once the server answers.
 
 export const STALE_CHUNK_RELOAD_KEY = "ccb:stale-chunk-reload-at";
 export const STALE_CHUNK_GUARD_MS = 30_000;
@@ -14,6 +16,8 @@ export interface StaleChunkReloadDeps
 	storage: () => Storage;
 	reload: () => void;
 	now: () => number;
+	/** Whether the server answers one request now. */
+	serverAnswers: () => Promise<boolean>;
 }
 
 export const browserStaleChunkDeps: StaleChunkReloadDeps =
@@ -24,6 +28,17 @@ export const browserStaleChunkDeps: StaleChunkReloadDeps =
 		window.location.reload();
 	},
 	now: () => Date.now(),
+	serverAnswers: async () =>
+		fetch(
+			"/api/local-user",
+			{
+				cache: "no-store",
+			},
+		).then(
+			// A proxy in front of a stopped server answers with a 502.
+			(response) => response.ok,
+			() => false,
+		),
 };
 
 export function isStaleChunkError(error: unknown): boolean
@@ -81,15 +96,12 @@ export function staleChunkReloadRecent(deps: StaleChunkReloadDeps = browserStale
 }
 
 /** Reloads the page unless one already happened within the guard window; returns whether it reloaded. */
-export function reloadForStaleChunk(deps: StaleChunkReloadDeps = browserStaleChunkDeps): boolean
+function claimReload(deps: StaleChunkReloadDeps): boolean
 {
-	const now = deps.now();
+	if (staleChunkReloadRecent(deps)) return false;
 	try
 	{
-		const storage = deps.storage();
-		const last = Number(storage.getItem(STALE_CHUNK_RELOAD_KEY));
-		if (Number.isFinite(last) && last > 0 && now - last < STALE_CHUNK_GUARD_MS) return false;
-		storage.setItem(STALE_CHUNK_RELOAD_KEY, String(now));
+		deps.storage().setItem(STALE_CHUNK_RELOAD_KEY, String(deps.now()));
 	}
 	catch
 	{
@@ -100,20 +112,68 @@ export function reloadForStaleChunk(deps: StaleChunkReloadDeps = browserStaleChu
 	return true;
 }
 
-/** Listens for Vite's preload errors and bare dynamic-import rejections; returns the uninstaller. */
+/** `waiting`: the server is down, so the page reloads when the event stream connects. `blocked`: the guard refused. */
+export type StaleChunkOutcome = "reloading" | "waiting" | "blocked";
+
+export interface StaleChunkReloader
+{
+	/** Reloads for a failed chunk if the server answers, or else leaves the reload to `streamConnected`. */
+	chunkFailed: () => Promise<StaleChunkOutcome>;
+	/** The event stream connected, so the server is up: runs the reload that waits for it, if any. */
+	streamConnected: () => void;
+}
+
+export function createStaleChunkReloader(deps: StaleChunkReloadDeps): StaleChunkReloader
+{
+	let outcome: StaleChunkOutcome | undefined;
+	let asking: Promise<StaleChunkOutcome> | undefined;
+
+	const reloadIfWaiting = (): void =>
+	{
+		if (outcome === "waiting") outcome = claimReload(deps) ? "reloading" : "blocked";
+	};
+	const ask = async (): Promise<StaleChunkOutcome> =>
+	{
+		// Waiting from the start: the stream may connect before a request sent to the stopped server fails.
+		outcome = "waiting";
+		if (await deps.serverAnswers()) reloadIfWaiting();
+		asking = undefined;
+		return outcome;
+	};
+	return {
+		chunkFailed: async () =>
+		{
+			// The same failure arrives as a preload error, a rejection and a route error while the page unloads.
+			if (outcome === "reloading" && staleChunkReloadRecent(deps)) return outcome;
+			asking ??= ask();
+			return asking;
+		},
+		streamConnected: reloadIfWaiting,
+	};
+}
+
+const browserReloader = createStaleChunkReloader(browserStaleChunkDeps);
+
+export const reloadForStaleChunk = browserReloader.chunkFailed;
+export const reloadOnStreamConnect = browserReloader.streamConnected;
+
+/**
+ * Listens for Vite's preload errors and bare dynamic-import rejections; returns the uninstaller. The errors are still
+ * thrown, so the part that needed the chunk shows its error state for as long as the page stays.
+ */
 export function installStaleChunkReload(
 	target: EventTarget,
-	deps: StaleChunkReloadDeps = browserStaleChunkDeps,
+	reloader: StaleChunkReloader = browserReloader,
 ): () => void
 {
-	const onPreloadError = (event: Event): void =>
+	const onPreloadError = (): void =>
 	{
-		if (reloadForStaleChunk(deps)) event.preventDefault();
+		void reloader.chunkFailed();
 	};
 	const onUnhandledRejection = (event: Event): void =>
 	{
 		const reason: unknown = "reason" in event ? event.reason : undefined;
-		if (isStaleChunkError(reason) && reloadForStaleChunk(deps)) event.preventDefault();
+		if (isStaleChunkError(reason)) void reloader.chunkFailed();
 	};
 	target.addEventListener("vite:preloadError", onPreloadError);
 	target.addEventListener("unhandledrejection", onUnhandledRejection);

@@ -310,7 +310,11 @@ export function DefaultErrorComponent({error}: ErrorComponentProps)
 	{
 		if (!staleChunk || reloadAttempted.current) return;
 		reloadAttempted.current = true;
-		setReloading(reloadForStaleChunk());
+		void reloadForStaleChunk().then((outcome) =>
+		{
+			setReloading(outcome === "reloading");
+			setStuck(outcome === "waiting");
+		});
 	}, [staleChunk]);
 	useEffect(() =>
 	{

@@ -23,6 +23,7 @@ import {syncUnseenFromSummaries} from "../lib/unread-store";
 import {syncUnseenFromQueryCache} from "../lib/unseen-query-sync";
 import {isLiveSessionState, type ActivityState} from "../lib/session-state";
 import {openSharedEventSource} from "../lib/shared-event-source";
+import {reloadOnStreamConnect} from "../lib/stale-chunk-reload";
 import {nextStreamDrop} from "../lib/stream-drop";
 import {startLiveAppendJourneys} from "../lib/perf/field-journeys";
 import {isFailedMcpSnapshot} from "../lib/session-mcp-status";
@@ -1033,6 +1034,7 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 				{
 					streamDropStore.set(nextStreamDrop(streamDropStore.get(), status));
 					if (status !== "connected") return;
+					reloadOnStreamConnect();
 					refetchFailedQueries(queryClient);
 					for (const listener of streamConnectListenersRef.current) listener();
 				},

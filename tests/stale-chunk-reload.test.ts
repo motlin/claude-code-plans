@@ -3,10 +3,12 @@ import
 {
 	STALE_CHUNK_GUARD_MS,
 	STALE_CHUNK_RELOAD_KEY,
+	createStaleChunkReloader,
 	installStaleChunkReload,
 	isStaleChunkError,
 	staleChunkFile,
 	type StaleChunkReloadDeps,
+	type StaleChunkReloader,
 } from "../src/lib/stale-chunk-reload";
 
 function memoryStorage(): Storage &
@@ -47,7 +49,12 @@ interface Harness
 	{
 		now: number;
 	};
+	server:
+	{
+		up: boolean;
+	};
 	deps: StaleChunkReloadDeps;
+	reloader: StaleChunkReloader;
 }
 
 function harness(): Harness
@@ -59,6 +66,10 @@ function harness(): Harness
 	{
 		now: 1_000_000,
 	};
+	const server =
+	{
+		up: true,
+	};
 	const deps: StaleChunkReloadDeps =
 	{
 		storage: () => storage,
@@ -67,14 +78,26 @@ function harness(): Harness
 			reloads.push(clock.now);
 		},
 		now: () => clock.now,
+		serverAnswers: async () => Promise.resolve(server.up),
 	};
 	return {
 		target,
 		storage,
 		reloads,
 		clock,
+		server,
 		deps,
+		reloader: createStaleChunkReloader(deps),
 	};
+}
+
+/** Lets the request that asks whether the server answers settle. */
+async function settle(): Promise<void>
+{
+	await new Promise((resolve) =>
+	{
+		setTimeout(resolve, 0);
+	});
 }
 
 function preloadError(target: EventTarget, message: string): Event
@@ -146,12 +169,13 @@ describe("isStaleChunkError", () =>
 
 describe("installStaleChunkReload", () =>
 {
-	it("reloads exactly once on a preload error and suppresses the throw", () =>
+	it("reloads exactly once on a preload error, leaving the throw for the part to show until the page goes", async () =>
 	{
-		const {target, storage, reloads, clock, deps} = harness();
-		installStaleChunkReload(target, deps);
+		const {target, storage, reloads, clock, reloader} = harness();
+		installStaleChunkReload(target, reloader);
 
 		const event = preloadError(target, STALE);
+		await settle();
 
 		expect(
 			{
@@ -161,21 +185,23 @@ describe("installStaleChunkReload", () =>
 			},
 		).toStrictEqual(
 			{
-				prevented: true,
+				prevented: false,
 				reloads: [clock.now],
 				flag: String(clock.now),
 			},
 		);
 	});
 
-	it("does not reload again for a second error within the guard window", () =>
+	it("does not reload again for a second error within the guard window", async () =>
 	{
-		const {target, reloads, clock, deps} = harness();
-		installStaleChunkReload(target, deps);
+		const {target, reloads, clock, reloader} = harness();
+		installStaleChunkReload(target, reloader);
 		preloadError(target, STALE);
+		await settle();
 		clock.now += STALE_CHUNK_GUARD_MS - 1;
 
 		const second = preloadError(target, STALE);
+		await settle();
 
 		expect(
 			{
@@ -190,22 +216,24 @@ describe("installStaleChunkReload", () =>
 		);
 	});
 
-	it("reloads again once the guard window has passed", () =>
+	it("reloads again once the guard window has passed", async () =>
 	{
-		const {target, reloads, clock, deps} = harness();
-		installStaleChunkReload(target, deps);
+		const {target, reloads, clock, reloader} = harness();
+		installStaleChunkReload(target, reloader);
 		preloadError(target, STALE);
+		await settle();
 		clock.now += STALE_CHUNK_GUARD_MS;
 
 		preloadError(target, STALE);
+		await settle();
 
 		expect(reloads.length).toBe(2);
 	});
 
-	it("reloads on an unhandled rejection from a bare dynamic import", () =>
+	it("reloads on an unhandled rejection from a bare dynamic import", async () =>
 	{
-		const {target, reloads, deps} = harness();
-		installStaleChunkReload(target, deps);
+		const {target, reloads, reloader} = harness();
+		installStaleChunkReload(target, reloader);
 		const event = Object.assign(
 			new Event(
 				"unhandledrejection",
@@ -219,6 +247,7 @@ describe("installStaleChunkReload", () =>
 		);
 
 		target.dispatchEvent(event);
+		await settle();
 
 		expect(
 			{
@@ -227,16 +256,16 @@ describe("installStaleChunkReload", () =>
 			},
 		).toStrictEqual(
 			{
-				prevented: true,
+				prevented: false,
 				reloads: 1,
 			},
 		);
 	});
 
-	it("leaves unrelated rejections alone", () =>
+	it("leaves unrelated rejections alone", async () =>
 	{
-		const {target, reloads, deps} = harness();
-		installStaleChunkReload(target, deps);
+		const {target, reloads, reloader} = harness();
+		installStaleChunkReload(target, reloader);
 		const event = Object.assign(
 			new Event(
 				"unhandledrejection",
@@ -250,6 +279,7 @@ describe("installStaleChunkReload", () =>
 		);
 
 		target.dispatchEvent(event);
+		await settle();
 
 		expect(
 			{
@@ -264,21 +294,24 @@ describe("installStaleChunkReload", () =>
 		);
 	});
 
-	it("never reloads when the guard flag cannot be stored, so it cannot loop", () =>
+	it("never reloads when the guard flag cannot be stored, so it cannot loop", async () =>
 	{
 		const {target, reloads, deps} = harness();
 		installStaleChunkReload(
 			target,
-			{
-				...deps,
-				storage: () =>
+			createStaleChunkReloader(
 				{
-					throw new Error("SecurityError");
+					...deps,
+					storage: () =>
+					{
+						throw new Error("SecurityError");
+					},
 				},
-			},
+			),
 		);
 
 		const event = preloadError(target, STALE);
+		await settle();
 
 		expect(
 			{
@@ -293,13 +326,72 @@ describe("installStaleChunkReload", () =>
 		);
 	});
 
-	it("stops listening once uninstalled", () =>
+	it.each(["after the server is known to be down", "before the request to the server settles"])(
+		"keeps the page while the server is down, then reloads once when the event stream connects %s",
+		async (when) =>
+		{
+			const {target, storage, reloads, clock, server, reloader} = harness();
+			installStaleChunkReload(target, reloader);
+			server.up = false;
+
+			preloadError(target, STALE);
+			preloadError(target, STALE);
+			if (when === "after the server is known to be down")
+			{
+				await settle();
+				preloadError(target, STALE);
+				await settle();
+			}
+			const whileDown =
+			{
+				reloads: [...reloads],
+				flag: storage.entries.get(STALE_CHUNK_RELOAD_KEY),
+			};
+			clock.now += 1;
+			server.up = true;
+			reloader.streamConnected();
+			await settle();
+			reloader.streamConnected();
+			await settle();
+
+			expect(
+				{
+					whileDown,
+					reloads,
+					flag: storage.entries.get(STALE_CHUNK_RELOAD_KEY),
+				},
+			).toStrictEqual(
+				{
+					whileDown:
+					{
+						reloads: [],
+						flag: undefined,
+					},
+					reloads: [clock.now],
+					flag: String(clock.now),
+				},
+			);
+		},
+	);
+
+	it("does not reload when the event stream connects with no failed chunk", async () =>
 	{
-		const {target, reloads, deps} = harness();
-		const uninstall = installStaleChunkReload(target, deps);
+		const {reloads, reloader} = harness();
+
+		reloader.streamConnected();
+		await settle();
+
+		expect(reloads).toStrictEqual([]);
+	});
+
+	it("stops listening once uninstalled", async () =>
+	{
+		const {target, reloads, reloader} = harness();
+		const uninstall = installStaleChunkReload(target, reloader);
 		uninstall();
 
 		preloadError(target, STALE);
+		await settle();
 
 		expect(reloads.length).toBe(0);
 	});

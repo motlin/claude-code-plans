@@ -12,15 +12,15 @@ import {stubClaudeEvents} from "./helpers/fake-claude-events";
 const staleChunk = vi.hoisted(() => (
 {
 	reloads: 0,
-	allowed: true,
+	outcome: "reloading" as "reloading" | "waiting" | "blocked",
 }));
 vi.mock("../src/lib/stale-chunk-reload", async (importOriginal) => (
 {
 	...(await importOriginal<typeof import("../src/lib/stale-chunk-reload")>()),
-	reloadForStaleChunk: () =>
+	reloadForStaleChunk: async () =>
 	{
 		staleChunk.reloads += 1;
-		return staleChunk.allowed;
+		return Promise.resolve(staleChunk.outcome);
 	},
 }));
 
@@ -337,7 +337,7 @@ describe("DefaultErrorComponent", () =>
 	it("reloads once for a stale chunk from a previous deploy behind the spark-only frame", async () =>
 	{
 		staleChunk.reloads = 0;
-		staleChunk.allowed = true;
+		staleChunk.outcome = "reloading";
 		await renderError(STALE_CHUNK);
 
 		const status = screen.getByRole("status");
@@ -361,7 +361,7 @@ describe("DefaultErrorComponent", () =>
 	it("shows the full chunk screen with the connection hint once the reload is stuck for 10s", async () =>
 	{
 		staleChunk.reloads = 0;
-		staleChunk.allowed = true;
+		staleChunk.outcome = "reloading";
 		vi.useFakeTimers();
 		try
 		{
@@ -393,16 +393,28 @@ describe("DefaultErrorComponent", () =>
 		}
 	});
 
-	it("shows the chunk crash screen when the stale-chunk reload guard already fired", async () =>
+	it.each([
+		{
+			when: "the stale-chunk reload guard already fired",
+			outcome: "blocked",
+			body: "Reload to continue.",
+		},
+		{
+			when: "the server is down, with the connection hint",
+			outcome: "waiting",
+			body: "Check your connection, then reload.",
+		},
+	] as const)("shows the chunk crash screen when $when", async ({outcome, body}) =>
 	{
 		staleChunk.reloads = 0;
-		staleChunk.allowed = false;
+		staleChunk.outcome = outcome;
 		await renderError(STALE_CHUNK);
+		await screen.findByRole("heading");
 
 		expect(
 			{
 				heading: screen.getByRole("heading").textContent,
-				body: screen.getByText("Reload to continue.").textContent,
+				body: screen.getByText(body).textContent,
 				buttons: screen.getAllByRole("button").map((button) => button.textContent),
 				status: screen.queryByRole("status"),
 				reloads: staleChunk.reloads,
@@ -410,7 +422,7 @@ describe("DefaultErrorComponent", () =>
 		).toStrictEqual(
 			{
 				heading: "Couldn’t finish loading",
-				body: "Reload to continue.",
+				body,
 				buttons: ["Reload"],
 				status: null,
 				reloads: 1,

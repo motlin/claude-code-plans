@@ -5,6 +5,7 @@ import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {useEffect, type ReactNode} from "react";
 import {useSubscribeSessionRemovals, useSubscribeSessionStates} from "../src/hooks/use-claude-events";
+import {browserStaleChunkDeps, reloadForStaleChunk, STALE_CHUNK_RELOAD_KEY} from "../src/lib/stale-chunk-reload";
 import {ClaudeEventsProvider} from "../src/components/claude-events-provider";
 import {sessionQueryKeys, transcriptQueryOptions, type TranscriptData} from "../src/lib/api/sessions";
 import {herdrConnectionQueryOptions} from "../src/lib/api/herdr-connection";
@@ -1112,6 +1113,39 @@ describe("ClaudeEventsProvider SSE stream refused while the dev server restarts"
 				firstClosed: true,
 				caughtUp: true,
 				handledAfterReopen: true,
+			},
+		);
+	});
+
+	it("reloads the page once the stream connects when a chunk failed while the server was down", async () =>
+	{
+		vi.spyOn(browserStaleChunkDeps, "serverAnswers").mockResolvedValue(false);
+		const reload = vi.spyOn(browserStaleChunkDeps, "reload").mockReturnValue(undefined);
+		const {eventSource} = renderProvider();
+		const outcome = await reloadForStaleChunk();
+		act(() =>
+		{
+			eventSource.fail();
+			vi.advanceTimersByTime(1250);
+		});
+		const whileDown = reload.mock.calls.length;
+		act(() =>
+		{
+			TestEventSource.current!.dispatchEvent(new Event("open"));
+		});
+		window.sessionStorage.removeItem(STALE_CHUNK_RELOAD_KEY);
+
+		expect(
+			{
+				outcome,
+				whileDown,
+				reloads: reload.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				outcome: "waiting",
+				whileDown: 0,
+				reloads: 1,
 			},
 		);
 	});
