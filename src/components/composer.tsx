@@ -2265,8 +2265,8 @@ export function Composer({
 	}, [prompt]);
 
 	/**
-	 * Accept dispatches on the provider, as upstream's `onSelect`s do: a file inserts `@path `, a session `@[Title] `,
-	 * both tracked as chips; an agent leaves no chip, so its `@query` token is removed.
+	 * Accept dispatches on the provider, as upstream's `onSelect`s do: a file inserts `@path ` (a folder `@path/ `), a
+	 * session `@[Title] `, both tracked as chips; an agent leaves no chip, so its `@query` token is removed.
 	 */
 	function acceptMention(option: MentionOption)
 	{
@@ -2306,7 +2306,7 @@ export function Composer({
 		else
 		{
 			const relPath = option.relPath ?? option.id;
-			next = insertFileMention(prompt, mention, caret, relPath);
+			next = insertFileMention(prompt, mention, caret, option.renderedText);
 			// The token runs up to the trailing space.
 			accepted =
 			{

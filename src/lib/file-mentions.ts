@@ -146,19 +146,19 @@ export function appendFileMention(
 	};
 }
 
-/** Replaces the mention token with `@<relative path> ` and returns the caret after it. */
+/** Replaces the mention token with `@<path> ` (a folder's `path` ends in `/`) and returns the caret after it. */
 export function insertFileMention(
 	text: string,
 	trigger: FileMentionTrigger,
 	caret: number,
-	relPath: string,
+	path: string,
 ):
 {
 	text: string;
 	caret: number;
 }
 {
-	const inserted = `${mentionToken(relPath)} `;
+	const inserted = `${mentionToken(path)} `;
 	return {
 		text: text.slice(0, trigger.start) + inserted + text.slice(caret),
 		caret: trigger.start + inserted.length,

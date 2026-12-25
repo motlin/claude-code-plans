@@ -889,7 +889,7 @@ describe("HomeComposer", () =>
 				},
 			);
 			const accepted = (textarea as HTMLTextAreaElement).value;
-			await typePrompt("@src fix");
+			await typePrompt("@src/ fix");
 			fireEvent.click(
 				screen.getByRole(
 					"button",
@@ -910,11 +910,11 @@ describe("HomeComposer", () =>
 				},
 			).toStrictEqual(
 				{
-					accepted: "@src ",
+					accepted: "@src/ ",
 					body:
 					{
 						cwd: "/users/dev/it's",
-						prompt: "@src fix",
+						prompt: "@src/ fix",
 					},
 				},
 			);

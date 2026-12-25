@@ -16,6 +16,7 @@ import
 	insertFileMention,
 	isMentionSuppressed,
 } from "../src/lib/file-mentions";
+import {findUserFileMentions} from "../src/lib/file-refs";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 import {PanelsOff} from "./fizzy-lake-off";
 import {MentionMenu} from "../src/components/mention-menu";
@@ -1626,16 +1627,26 @@ describe("Composer accepted @ mention chips", () =>
 			{
 				value: textarea.value,
 				chips: chips(),
+				// The sent bubble reads the slash to draw a folder.
+				sent: findUserFileMentions(`${textarea.value}hi`),
 			},
 		).toStrictEqual(
 			{
-				value: "@src ",
+				value: "@src/ ",
 				chips: [
 					{
 						path: "src",
 						directory: "",
-						text: "@src",
+						text: "@src/",
 						title: "src/",
+					},
+				],
+				sent: [
+					{
+						index: 0,
+						text: "@src/",
+						target: "src",
+						folder: true,
 					},
 				],
 			},
