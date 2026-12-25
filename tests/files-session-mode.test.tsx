@@ -1507,6 +1507,7 @@ describe("Files pane narrower than 400px", () =>
 			tabs: publishedPages?.tabs.map((tab) => [tab.label, tab.preview]),
 			activeId: publishedPages?.activeId,
 			showPaneTab: publishedPages?.showPaneTab,
+			closesWithLastPage: publishedPages?.closesWithLastPage,
 			opensPaneTab: publishedPages?.openPaneTab !== undefined,
 			treePressed: state(mounted).toggle[1],
 			// A pane this wide shows the open file whenever it shows no note.
@@ -1601,6 +1602,7 @@ describe("Files pane narrower than 400px", () =>
 			tabs: [["agent.ts", true]],
 			activeId: AGENT,
 			showPaneTab: true,
+			closesWithLastPage: true,
 			opensPaneTab: true,
 			treePressed: "false",
 			note: [],
@@ -1621,6 +1623,7 @@ describe("Files pane narrower than 400px", () =>
 			],
 			activeId: READ_ONLY,
 			showPaneTab: false,
+			closesWithLastPage: true,
 			opensPaneTab: false,
 			treePressed: "false",
 			note: [],

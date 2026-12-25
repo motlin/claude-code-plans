@@ -2169,10 +2169,8 @@ describe("Files pane tabs", () =>
 					["file:/repo/src/a.ts", "true", "a.ts"],
 					["links", "false", "Links"],
 				],
-				closedLast: [
-					["files", "true", "Files"],
-					["links", "false", "Links"],
-				],
+				// The pane goes with its last file.
+				closedLast: [["links", "true", "Links"]],
 			},
 		);
 	});

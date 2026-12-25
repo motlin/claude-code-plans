@@ -746,6 +746,7 @@ function usePublishFileTabs({
 						activeId: fileTabs.active,
 						showPaneTab: emptyTab,
 						canOpenPaneTab: fileTabs.active !== null && !dirty,
+						closesWithLastPage: true,
 						...(emptyTab && fileTabs.active !== null
 							?
 								{

@@ -692,7 +692,21 @@ function SidePanelStrip({
 				? undefined
 				: () =>
 					{
-						paged.close(page);
+						const closesPane =
+							paged.closesWithLastPage === true &&
+							paged.tabs.length === 1 &&
+							paged.activeId !== null &&
+							!paged.showPaneTab;
+						if (!closesPane)
+						{
+							paged.close(page);
+							return;
+						}
+						leaving.current.add(pane);
+						paged.closeMany([page], null, () =>
+						{
+							leaving.current.delete(pane);
+						});
 					},
 			reselect:
 				reselect === undefined

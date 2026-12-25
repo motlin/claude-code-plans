@@ -1679,7 +1679,7 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("moves a page past other panes by key and drag, closes a pane with the last of its pages, shows the tab its menu kept, keeps what the pane declines to close, leaves its own tab's X to a pane that covers a page with it, and adds Files' own tab last from the + menu", async () =>
+	it("moves a page past other panes by key and drag, closes a pane with the last of its pages, shows the tab its menu kept, keeps what the pane declines to close, leaves its own tab's X to a pane that covers a page with it, closes a pane that asks for it with the X on its last page, and adds Files' own tab last from the + menu", async () =>
 	{
 		const kept: string[] = [];
 		let declines = false;
@@ -1687,6 +1687,8 @@ describe("SessionPaneControls", () =>
 		let closesPaneTab = false;
 		let opensPaneTab = false;
 		let addsPaneTab = false;
+		let startIds = ["a", "b"];
+		let closesWithLastPage: true | undefined;
 		const paneCalls: unknown[] = [];
 		function PagedPane()
 		{
@@ -1696,7 +1698,7 @@ describe("SessionPaneControls", () =>
 				active: string | null;
 			}>(
 				{
-					ids: ["a", "b"],
+					ids: startIds,
 					active: startActive,
 				},
 			);
@@ -1737,8 +1739,20 @@ describe("SessionPaneControls", () =>
 							active: id,
 						}));
 					},
-					close: () =>
+					...(closesWithLastPage === undefined
+						? {}
+						:
+							{
+								closesWithLastPage,
+							}),
+					close: (id) =>
 					{
+						paneCalls.push(["close", id]);
+						setState((previous) => (
+						{
+							...previous,
+							ids: previous.ids.filter((other) => other !== id),
+						}));
 					},
 					...(opensPaneTab
 						?
@@ -1952,11 +1966,16 @@ describe("SessionPaneControls", () =>
 		const keptByMenus = [...kept];
 		startActive = null;
 		/** The strip before and after `run`, with the pane's own tab over its pages, and what the pane was asked. */
-		const callsOverPages = async (order: string[], run: () => Promise<void>, front: "files" | "links" = "files") =>
+		const callsOverPages = async (
+			order: string[],
+			run: () => Promise<void>,
+			front: "files" | "links" = "files",
+			tabs: ("files" | "links")[] = ["files", "links"],
+		) =>
 		{
 			cleanup();
 			installLocalStorage();
-			showPanel(["files", "links"], front, order);
+			showPanel(tabs, front, order);
 			await settle();
 			paneCalls.length = 0;
 			const before = stripTabs();
@@ -1967,13 +1986,14 @@ describe("SessionPaneControls", () =>
 				after: stripTabs(),
 			};
 		};
-		const clickPaneTabClose = async () =>
+		const clickClose = async (name: string) =>
 		{
-			const close = document.querySelector('button[aria-label="Close Files"]');
-			if (close === null) throw new Error("no close button for Files");
+			const close = document.querySelector(`button[aria-label="Close ${name}"]`);
+			if (close === null) throw new Error(`no close button for ${name}`);
 			fireEvent.click(close);
 			await settle();
 		};
+		const clickPaneTabClose = async () => clickClose("Files");
 		const closeToRightOf = (name: string) => async () =>
 		{
 			await openTabMenu(name);
@@ -2053,6 +2073,29 @@ describe("SessionPaneControls", () =>
 			},
 			"links",
 		);
+		addsPaneTab = false;
+		closesPaneTab = false;
+		const closeA = async () => clickClose("a");
+		closesWithLastPage = true;
+		const oneOfTwoClosed = await callsOverPages([], closeA);
+		startIds = ["a"];
+		const lastPageClosed = await callsOverPages([], closeA);
+		const lastTabClosed =
+		{
+			...(await callsOverPages([], closeA, "files", ["files"])),
+			hidden: loadSidePanelTabs("side-panel")?.hidden,
+		};
+		declines = true;
+		const lastPageDeclined = await callsOverPages([], closeA);
+		declines = false;
+		opensPaneTab = true;
+		const lastPageBesidePaneTab = await callsOverPages([], closeA);
+		opensPaneTab = false;
+		startActive = null;
+		const lastPageCovered = await callsOverPages([], closeA);
+		startActive = "a";
+		closesWithLastPage = undefined;
+		const lastPageWithoutField = await callsOverPages([], closeA);
 
 		expect(
 			{
@@ -2077,6 +2120,13 @@ describe("SessionPaneControls", () =>
 				pickedWithEdits,
 				picks,
 				picked,
+				oneOfTwoClosed,
+				lastPageClosed,
+				lastTabClosed,
+				lastPageDeclined,
+				lastPageBesidePaneTab,
+				lastPageCovered,
+				lastPageWithoutField,
 			},
 		).toStrictEqual(
 			{
@@ -2265,6 +2315,85 @@ describe("SessionPaneControls", () =>
 						["a", false],
 						["b, preview", false],
 						["links", true],
+					],
+				},
+				oneOfTwoClosed:
+				{
+					before: [
+						["a", true],
+						["b, preview", false],
+						["links", false],
+					],
+					calls: [["close", "a"]],
+					after: [
+						["b, preview", false],
+						["links", false],
+					],
+				},
+				lastPageClosed:
+				{
+					before: [
+						["a", true],
+						["links", false],
+					],
+					calls: [[["a"], null]],
+					after: [["links", true]],
+				},
+				lastTabClosed:
+				{
+					before: [["a", true]],
+					calls: [[["a"], null]],
+					after: [],
+					hidden: undefined,
+				},
+				lastPageDeclined:
+				{
+					before: [
+						["a", true],
+						["links", false],
+					],
+					calls: [[["a"], null]],
+					after: [
+						["a", true],
+						["links", false],
+					],
+				},
+				lastPageBesidePaneTab:
+				{
+					before: [
+						["Files", false],
+						["a", true],
+						["links", false],
+					],
+					calls: [["close", "a"]],
+					after: [
+						["Files", true],
+						["links", false],
+					],
+				},
+				lastPageCovered:
+				{
+					before: [
+						["Files", true],
+						["a", false],
+						["links", false],
+					],
+					calls: [["close", "a"]],
+					after: [
+						["Files", true],
+						["links", false],
+					],
+				},
+				lastPageWithoutField:
+				{
+					before: [
+						["a", true],
+						["links", false],
+					],
+					calls: [["close", "a"]],
+					after: [
+						["Files", true],
+						["links", false],
 					],
 				},
 			},
