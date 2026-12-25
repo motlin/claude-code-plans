@@ -391,9 +391,18 @@ describe("Composer touch split Send while working", () =>
 		).toBe("SplitDropdownButton");
 	});
 
-	it("sends nothing from the split while sending is disabled, keeping Stop usable", async () =>
+	it.each([
+		{
+			pointer: "coarse",
+			coarse: true,
+		},
+		{
+			pointer: "fine",
+			coarse: false,
+		},
+	])("shows only Stop on a $pointer pointer while sending the draft is disabled", async ({coarse}) =>
 	{
-		const {handlers, view, textarea} = renderWorking(true);
+		const {handlers, view, textarea} = renderWorking(coarse);
 		view.rerender(
 			<Composer
 				variant="session"
@@ -404,29 +413,38 @@ describe("Composer touch split Send while working", () =>
 				onQueueForLater={handlers.onQueueForLater}
 			/>,
 		);
-		const primary = screen.getByRole(
-			"button",
-			{
-				name: "Send",
-			},
-		);
-		fireEvent.click(primary);
-		const menu = await openMenu();
-		const entries = menuEntries(menu);
+		const shown =
+		{
+			beside: screen.getByTestId("code-prompt-send-cell").dataset["sendBeside"],
+			group: screen.queryByRole(
+				"group",
+				{
+					name: "Send",
+				},
+			),
+			send: screen.queryByRole(
+				"button",
+				{
+					name: "Send",
+				},
+			),
+		};
 		clickStop();
 		await flush();
 
 		expect(
 			{
+				...shown,
 				sent: handlers.onSend.mock.calls,
-				entries,
 				stops: handlers.onStop.mock.calls.length,
 				draft: textarea.value,
 			},
 		).toStrictEqual(
 			{
+				beside: undefined,
+				group: null,
+				send: null,
 				sent: [],
-				entries: ["Queue for later"],
 				stops: 1,
 				draft: "Alice's note",
 			},

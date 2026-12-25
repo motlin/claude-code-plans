@@ -865,7 +865,7 @@ function SendCrossfade({
  * The card's trailing Send / Stop button. Memoized on stable props, so a keystroke re-renders it only when
  * `hasContent` or `canSend` flips. An empty idle composer keeps a grey, disabled Send, as upstream's
  * `code-prompt-send-cell` does when it has no voice button to put there.
- * While the session works, Stop holds the cell until there is a draft, then cross-fades to Send. On a coarse pointer
+ * While the session works, Stop holds the cell until a draft can be sent, then cross-fades to Send. On a coarse pointer
  * Stop stays, and Send appears to its right.
  */
 const SendSlot = memo(function SendSlot({
@@ -893,8 +893,9 @@ const SendSlot = memo(function SendSlot({
 	onCancel: (() => void) | undefined;
 	/** Receives the Send click, so the send journey is timed from it. */
 	onSubmit: (event: React.MouseEvent) => void;
-	/** Whether there is anything to send; until there is, Send is disabled and a working session shows Stop. */
+	/** Whether there is anything to send; a nested Stop shows only without it. */
 	hasContent: boolean;
+	/** Whether the draft can be sent now; until it can, Send is disabled and a working session shows Stop. */
 	canSend: boolean;
 	/** Whether Send runs a shell command instead of sending to Claude. */
 	bashMode: boolean;
@@ -1043,10 +1044,10 @@ const SendSlot = memo(function SendSlot({
 		stopAskedAtRef.current = Date.now();
 		onCancel?.();
 	};
-	/* Upstream's `B`: working with a draft on a coarse pointer, Send sits beside Stop instead of replacing it. */
-	const beside = coarse && !isStreaming && onStop !== undefined && hasContent && stopAskedOf === null;
-	/* Upstream's `U`: the own Stop face holds the cell (working with no draft, a streamed turn, or beside Send). */
-	const stopShown = nested === undefined && working && (isStreaming || !hasContent || beside);
+	/* Upstream's `B`: working with a sendable draft on a coarse pointer, Send sits beside Stop instead of replacing it. */
+	const beside = coarse && onStop !== undefined && canSend && stopAskedOf === null;
+	/* Upstream's `U`: the own Stop face holds the cell (working with nothing that can be sent, or beside Send). */
+	const stopShown = nested === undefined && working && (!canSend || beside);
 	const besideSend = queueForLater ? (
 		<SplitDropdownButton
 			variant="brand"
