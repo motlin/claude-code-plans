@@ -10,12 +10,17 @@ import
 } from "react";
 import {createPortal} from "react-dom";
 
+import {findTextRange} from "../lib/find-text-range";
 import {CommentEditor} from "./comment-editor";
 import {FORCED_COLORS_BORDER_CLASS} from "./ui/popover-surface";
 
 const CARD_WIDTH = 320;
 const GAP = 8;
 const MARGIN = 8;
+/** Upstream's wait between two searches for lost text. */
+const REANCHOR_WAIT_MS = 250;
+/** Panes that are mounted but not shown. */
+const HIDDEN_PANE_SELECTOR = "[hidden], [data-tile-slot][inert], [data-tile-host-pen]";
 
 const CARD_CLASS = `fixed left-0 top-0 isolate z-[90] w-[320px] break-words draggable-none rounded-r7 bg-surface-3 text-body text-primary outline-none shadow-[0_0_0_1px_rgb(11_11_11/0.1),0_8px_24px_rgb(0_0_0/0.12),0_2px_6px_rgb(0_0_0/0.08)] dark:shadow-[0_0_0_1px_var(--color-border),0_8px_24px_rgb(0_0_0/0.12),0_2px_6px_rgb(0_0_0/0.08)] ${FORCED_COLORS_BORDER_CLASS} [will-change:transform]`;
 
@@ -58,6 +63,12 @@ function lineRects(range: Range): DOMRect[] | null
 	return rects.length === 0 ? null : rects;
 }
 
+/** Removing a range's nodes collapses it onto the surviving parent, and it never grows back. */
+function isLost(range: Range): boolean
+{
+	return range.collapsed || !range.startContainer.isConnected;
+}
+
 function clampX(centre: number, bounds: DOMRect): number
 {
 	const half = CARD_WIDTH / 2;
@@ -69,6 +80,15 @@ function clampX(centre: number, bounds: DOMRect): number
 function clampY(y: number, height: number): number
 {
 	return Math.min(Math.max(y, MARGIN), window.innerHeight - height - MARGIN);
+}
+
+/** Without text to sit beside: centred between the pane's visible edges, at the height the card last had. */
+function placeWithoutText(bounds: DOMRect, height: number, lastY: number): Position
+{
+	return {
+		x: (Math.max(bounds.left, 0) + Math.min(bounds.right, window.innerWidth)) / 2,
+		y: clampY(lastY, height),
+	};
 }
 
 /**
@@ -134,6 +154,8 @@ export interface SelectionCommentCardProps
 	range: Range;
 	/** The text the comment is on, copied by a copy with a bare caret. */
 	selectedText: string;
+	/** Finds the text again once `range` is lost; by default the first match inside the range's common ancestor. */
+	reanchor?: ((selectedText: string) => Range | null) | undefined;
 	/** The pane root, whose rect clamps the card horizontally. */
 	boundary: HTMLElement;
 	/** The comment's text when opened; an outside press closes the card while the draft still matches it. */
@@ -178,12 +200,14 @@ export interface SelectionCommentCardProps
  * Upstream's "Comment on selection" card (`Eu`/`Rg`): a fixed 320px card portalled to the body, holding the
  * shared comment editor in its floating variant. The plan pane uses it for plan comments, the transcript for
  * the inline reply card. It clears the window selection on open but keeps a new comment's range painted,
- * follows scroll and resize, closes on an outside press only while the draft is blank or unchanged, and
+ * follows scroll and resize, looks for its text again when a re-render or an unmounted row loses the range
+ * (staying put, centred, until it is found), closes on an outside press only while the draft is blank or unchanged, and
  * keeps Tab inside itself.
  */
 export function SelectionCommentCard({
 	range,
 	selectedText,
+	reanchor,
 	boundary,
 	initialValue = "",
 	value,
@@ -209,6 +233,16 @@ export function SelectionCommentCard({
 	// Unplaced, it stays focusable but invisible (not `visibility: hidden`, which would drop the autofocus).
 	const [position, setPosition] = useState<Position | null>(null);
 	const heldSide = useRef<Side | null>(null);
+	const lastY = useRef(-Infinity);
+	const reanchorRef = useRef(reanchor);
+	reanchorRef.current = reanchor;
+	const [reanchored, setReanchored] = useState<
+	{
+		from: Range;
+		to: Range;
+	} | null>(null);
+	// Where the text is now: what a search found for this `range`, else `range` itself.
+	const current = reanchored?.from === range ? reanchored.to : range;
 	// Read during the first render, before the editor's autofocus moves focus into the card.
 	const [focusedBefore] = useState(() => (restoreFocus ? document.activeElement : null));
 	const submitted = useRef(false);
@@ -217,8 +251,12 @@ export function SelectionCommentCard({
 	useLayoutEffect(() =>
 	{
 		document.getSelection()?.removeAllRanges();
-		return editing ? undefined : paintSelection(highlightName, range);
-	}, [range, editing, highlightName]);
+	}, [range]);
+
+	useLayoutEffect(
+		() => (editing ? undefined : paintSelection(highlightName, current)),
+		[current, editing, highlightName],
+	);
 
 	useEffect(
 		() => () =>
@@ -233,25 +271,89 @@ export function SelectionCommentCard({
 	{
 		const height = dialogRef.current?.offsetHeight ?? 0;
 		const bounds = boundary.getBoundingClientRect();
-		if (side === "below")
+		let placed: Position | null = null;
+		if (!isLost(current))
 		{
-			setPosition(placeBelow(range, bounds, height));
+			if (side === "below") placed = placeBelow(current, bounds, height);
+			else
+			{
+				const above = placeAbove(current, bounds, height, heldSide.current);
+				if (above !== null) heldSide.current = above.side;
+				placed = above?.position ?? null;
+			}
+		}
+		if (placed !== null)
+		{
+			lastY.current = placed.y;
+			setPosition(placed);
 			return;
 		}
-		const placed = placeAbove(range, bounds, height, heldSide.current);
-		if (placed !== null) heldSide.current = placed.side;
-		setPosition(placed?.position ?? null);
-	}, [range, boundary, side]);
+		const paneHidden = boundary.closest(HIDDEN_PANE_SELECTOR) !== null;
+		setPosition(paneHidden ? null : placeWithoutText(bounds, height, lastY.current));
+	}, [current, boundary, side]);
 
 	useLayoutEffect(() =>
 	{
-		reposition();
 		let frame = 0;
-		const schedule = () =>
+		let failedAt = -Infinity;
+		let searchTimer: ReturnType<typeof setTimeout> | undefined;
+		let textObserver: MutationObserver | null = null;
+
+		const search = () =>
+		{
+			const ancestor = current.commonAncestorContainer;
+			const find =
+				reanchorRef.current ??
+				((text: string) => (ancestor.isConnected ? findTextRange(ancestor, text, "text") : null));
+			const found = find(selectedText);
+			if (found !== null)
+			{
+				setReanchored(
+					{
+						from: range,
+						to: found,
+					},
+				);
+				return;
+			}
+			failedAt = performance.now();
+			// A row mounted again at the same height fires no scroll or resize.
+			if (textObserver !== null) return;
+			textObserver = new MutationObserver(schedule);
+			textObserver.observe(
+				boundary,
+				{
+					childList: true,
+					characterData: true,
+					subtree: true,
+				},
+			);
+		};
+
+		const update = () =>
+		{
+			reposition();
+			if (!isLost(current) || searchTimer !== undefined) return;
+			const remaining = failedAt + REANCHOR_WAIT_MS - performance.now();
+			if (remaining <= 0)
+			{
+				search();
+				return;
+			}
+			searchTimer = setTimeout(() =>
+			{
+				searchTimer = undefined;
+				search();
+			}, remaining);
+		};
+
+		function schedule()
 		{
 			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(reposition);
-		};
+			frame = requestAnimationFrame(update);
+		}
+
+		update();
 		window.addEventListener("scroll", schedule, true);
 		window.addEventListener("resize", schedule);
 		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
@@ -260,11 +362,13 @@ export function SelectionCommentCard({
 		return () =>
 		{
 			cancelAnimationFrame(frame);
+			clearTimeout(searchTimer);
+			textObserver?.disconnect();
 			window.removeEventListener("scroll", schedule, true);
 			window.removeEventListener("resize", schedule);
 			observer?.disconnect();
 		};
-	}, [reposition, boundary]);
+	}, [reposition, boundary, range, current, selectedText]);
 
 	const unchanged = value.trim() === "" || value === initialValue;
 	useEffect(() =>

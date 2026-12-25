@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -87,6 +87,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	Reflect.deleteProperty(CSS, "highlights");
@@ -113,11 +114,73 @@ function boundary(): HTMLElement
 function replyRange(): Range
 {
 	const paragraph = document.createElement("p");
-	paragraph.textContent = "Hermit crabs live in tide pools.";
+	paragraph.textContent = QUOTED;
 	document.body.append(paragraph);
 	const range = document.createRange();
 	range.selectNodeContents(paragraph);
 	return range;
+}
+
+const QUOTED = "Hermit crabs live in tide pools.";
+
+/** One range over a paragraph inside one boundary, kept across renders, with timers and frames under the test's control. */
+function mountedRange():
+{
+	range: Range;
+	boundary: HTMLElement;
+	paragraph: HTMLElement;
+}
+{
+	vi.useFakeTimers();
+	vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+	{
+		callback(0);
+		return 0;
+	});
+	const range = replyRange();
+	const paragraph = range.startContainer;
+	if (!(paragraph instanceof HTMLElement)) throw new Error("no paragraph");
+	const element = boundary();
+	element.append(paragraph);
+	range.selectNodeContents(paragraph);
+	return {
+		range,
+		boundary: element,
+		paragraph,
+	};
+}
+
+/** Lets the mutation observer report, then moves the clock. */
+async function advance(milliseconds: number): Promise<void>
+{
+	await act(async () =>
+	{
+		await vi.advanceTimersByTimeAsync(milliseconds);
+	});
+}
+
+function placement():
+{
+	transform: string;
+	opacity: string;
+	pointerEvents: string;
+}
+{
+	const {transform, opacity, pointerEvents} = dialog().style;
+	return {
+		transform,
+		opacity,
+		pointerEvents,
+	};
+}
+
+function placedAt(x: number, y: number): ReturnType<typeof placement>
+{
+	return {
+		transform: `translate(${x}px, ${y}px) translateX(-50%)`,
+		opacity: "",
+		pointerEvents: "",
+	};
 }
 
 function ReplyCard(props: Partial<SelectionCommentCardProps>)
@@ -262,6 +325,167 @@ describe("selection comment card, reply mode", () =>
 			{
 				below: "translate(350px, 78px) translateX(-50%)",
 				held: "translate(350px, 378px) translateX(-50%)",
+			},
+		);
+	});
+
+	it("finds its text again after a re-render, repaints it there and leaves a newer window selection alone", () =>
+	{
+		const {paragraph, ...anchor} = mountedRange();
+		render(<ReplyCard {...anchor} />);
+		const opened = placement();
+		const other = document.createElement("p");
+		other.textContent = "Octopus";
+		document.body.append(other);
+		document.getSelection()?.selectAllChildren(other);
+		const replacement = document.createTextNode(QUOTED);
+		paragraph.replaceChildren(replacement);
+		fireEvent.scroll(window);
+
+		expect(
+			{
+				opened,
+				found: placement(),
+				painted: Array.from(registry.get("reply-selection") ?? [], (range) => (
+				{
+					text: range instanceof Range ? range.toString() : null,
+					inReplacement: range.startContainer === replacement,
+				})),
+				windowSelection: document.getSelection()?.toString(),
+			},
+		).toStrictEqual(
+			{
+				opened: placedAt(400, 332),
+				found: placedAt(400, 332),
+				painted: [
+					{
+						text: QUOTED,
+						inReplacement: true,
+					},
+				],
+				windowSelection: "Octopus",
+			},
+		);
+	});
+
+	it("stays centred at its last height with its draft and focus when its text is gone", () =>
+	{
+		const {paragraph, ...anchor} = mountedRange();
+		render(<ReplyCard {...anchor} />);
+		fireEvent.change(
+			textarea(),
+			{
+				target:
+				{
+					value: "Which pools?",
+				},
+			},
+		);
+		paragraph.replaceChildren("Octopus");
+		fireEvent.scroll(window);
+
+		expect(
+			{
+				lost: placement(),
+				draft: textarea().value,
+				focused: document.activeElement === textarea(),
+			},
+		).toStrictEqual(
+			{
+				lost: placedAt(600, 332),
+				draft: "Which pools?",
+				focused: true,
+			},
+		);
+	});
+
+	it("opens at the top of the pane on a range that is already lost, but stays hidden in a hidden pane", () =>
+	{
+		const {paragraph, ...anchor} = mountedRange();
+		paragraph.replaceChildren("Octopus");
+		const {unmount} = render(<ReplyCard {...anchor} />);
+		const shown = placement();
+		unmount();
+		const hiddenPane = document.createElement("div");
+		hiddenPane.hidden = true;
+		document.body.append(hiddenPane);
+		hiddenPane.append(anchor.boundary);
+		anchor.range.selectNodeContents(paragraph);
+		anchor.range.collapse();
+		render(<ReplyCard {...anchor} />);
+
+		expect(
+			{
+				shown,
+				hidden: placement(),
+			},
+		).toStrictEqual(
+			{
+				shown: placedAt(600, 8),
+				hidden:
+				{
+					transform: "",
+					opacity: "0",
+					pointerEvents: "none",
+				},
+			},
+		);
+	});
+
+	it("searches at most once per 250ms, and again by itself only when an event asked for it meanwhile", async () =>
+	{
+		const {paragraph, ...anchor} = mountedRange();
+		const reanchor = vi.fn<(selectedText: string) => Range | null>(() => null);
+		render(<ReplyCard {...anchor} reanchor={reanchor} />);
+		paragraph.replaceChildren();
+		fireEvent.scroll(window);
+		fireEvent.scroll(window);
+		const withinWait = reanchor.mock.calls.length;
+		await advance(250);
+		const afterWait = reanchor.mock.calls.length;
+		await advance(1000);
+
+		expect(
+			{
+				withinWait,
+				afterWait,
+				idle: reanchor.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				withinWait: 1,
+				afterWait: 2,
+				idle: [[QUOTED], [QUOTED]],
+			},
+		);
+	});
+
+	it("moves back to its text when the text is mounted again, without a scroll", async () =>
+	{
+		const {paragraph, ...anchor} = mountedRange();
+		const reanchor = vi.fn<(selectedText: string) => Range | null>(() => null);
+		render(<ReplyCard {...anchor} reanchor={reanchor} />);
+		paragraph.remove();
+		fireEvent.scroll(window);
+		const lost = placement();
+		reanchor.mockImplementation(() =>
+		{
+			const range = document.createRange();
+			range.selectNodeContents(paragraph);
+			return range;
+		});
+		anchor.boundary.append(paragraph);
+		await advance(250);
+
+		expect(
+			{
+				lost,
+				back: placement(),
+			},
+		).toStrictEqual(
+			{
+				lost: placedAt(600, 332),
+				back: placedAt(400, 332),
 			},
 		);
 	});
