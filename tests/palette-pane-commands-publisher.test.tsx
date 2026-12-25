@@ -144,7 +144,7 @@ describe("PalettePaneCommandsPublisher", () =>
 		);
 	});
 
-	it("opens Changes, expands and collapses it, then closes it", () =>
+	it("opens Changes, expands and collapses it, then closes it, and closes only the shown tab of the side panel", () =>
 	{
 		renderPublisher();
 		run("toggle_diff_pane");
@@ -154,13 +154,37 @@ describe("PalettePaneCommandsPublisher", () =>
 		run("collapse_side_pane");
 		const collapsed = getPanePaletteState()?.paneExpanded;
 		run("close_side_pane");
+		const closed = openPaneKinds();
+		act(() =>
+		{
+			unregisters.push(
+				registerPane(
+					"launcher",
+					{
+						title: "Side panel",
+						render: () => null,
+					},
+				),
+			);
+		});
+		const tabsShown = () =>
+		{
+			const state = getPanePaletteState();
+			return [state?.changes.shown, state?.files.shown];
+		};
+		run("toggle_diff_pane");
+		run("toggle_files_pane");
+		const tabs = [tabsShown()];
+		run("close_side_pane");
+		tabs.push(tabsShown());
 
 		expect(
 			{
 				opened,
 				expanded,
 				collapsed,
-				closed: openPaneKinds(),
+				closed,
+				tabs,
 			},
 		).toStrictEqual(
 			{
@@ -168,6 +192,10 @@ describe("PalettePaneCommandsPublisher", () =>
 				expanded: true,
 				collapsed: false,
 				closed: [],
+				tabs: [
+					[true, true],
+					[true, false],
+				],
 			},
 		);
 	});

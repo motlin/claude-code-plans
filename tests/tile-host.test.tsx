@@ -1189,28 +1189,65 @@ describe("TileHost", () =>
 		);
 	});
 
-	it("closes the focused pane with ⌘\\", () =>
+	it("closes the open pane with ⌘\\, with the pane or the chat focused, and leaves the key alone with none open", () =>
 	{
 		renderHost("session-a");
+		const pressClose = () =>
+		{
+			const unclaimed = fireEvent.keyDown(
+				document.activeElement ?? document.body,
+				{
+					key: "\\",
+					code: "Backslash",
+					metaKey: true,
+				},
+			);
+			return {
+				claimed: !unclaimed,
+				body: screen.queryByText("Test pane body"),
+				separators: screen.queryAllByRole("separator").length,
+				promptFocused: document.activeElement === prompt(),
+			};
+		};
 		openTestPane();
-
-		press(
-			{
-				key: "\\",
-				code: "Backslash",
-				metaKey: true,
-			},
-		);
+		const paneFocused = pressClose();
+		openTestPane();
+		act(() =>
+		{
+			prompt().focus();
+		});
+		const chatFocused = pressClose();
+		const noneOpen = pressClose();
 
 		expect(
 			{
-				body: screen.queryByText("Test pane body"),
-				separators: screen.queryAllByRole("separator").length,
+				paneFocused,
+				chatFocused,
+				noneOpen,
 			},
 		).toStrictEqual(
 			{
-				body: null,
-				separators: 0,
+				paneFocused:
+				{
+					claimed: true,
+					body: null,
+					separators: 0,
+					promptFocused: false,
+				},
+				chatFocused:
+				{
+					claimed: true,
+					body: null,
+					separators: 0,
+					promptFocused: true,
+				},
+				noneOpen:
+				{
+					claimed: false,
+					body: null,
+					separators: 0,
+					promptFocused: true,
+				},
 			},
 		);
 	});

@@ -140,6 +140,7 @@ import
 	BoxFileLabelContext,
 	ChatPanelContext,
 	PaneCloseGuardsContext,
+	PaneCloseShownContext,
 	PaneExpandToggleContext,
 	PaneFilesContext,
 	ShownPanesContext,
@@ -2322,7 +2323,7 @@ class ScrollFreezer extends Component<
 /**
  * Session tiling pane host modelled on claude.ai/code: the chat tile plus the
  * registered side panes laid out by the pure reducers in `lib/pane-layout`.
- * ⌘\ closes the focused pane; ⇧⌘\ expands or collapses it, falling back to
+ * ⌘\ closes one pane, even from the chat; ⇧⌘\ expands or collapses one, falling back to
  * `onExpandWithoutPane` when no pane is open. `requestedPane` (the `?pane=`
  * deep link) opens once the saved layout loads, if that kind is registered.
  */
@@ -2413,7 +2414,7 @@ export function TileHost({
 	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPaneKind), [layout.root]);
 
 	const sideShown = openKinds.includes("launcher");
-	// A panel closed other than by the toggle (its Close button, ⌘\) loses its tabs.
+	// A panel closed other than by the toggle (its Close button, its last tab) loses its tabs.
 	const side = useMemo(() =>
 	{
 		const kept =
@@ -3189,13 +3190,19 @@ export function TileHost({
 		};
 	});
 
-	useShortcut("close_pane", () =>
+	// ⌘\ and the palette's Close pane, upstream `closeLastPane({ignoreChatFocus: true})`: one pane, the shown tab of its strip.
+	const closeShownPane = useCallback((): boolean =>
 	{
-		if (!isPaneKind(layout.focused)) return false;
-		const focused = layout.focused;
-		closeTile(focused);
+		const fallback = layout.expanded ?? (sideShown ? "launcher" : openKinds.at(-1));
+		const tile = isPaneKind(layout.focused) ? layout.focused : fallback;
+		if (tile === undefined) return false;
+		const front = paneShownIn(sideShown ? side : null, tile);
+		if (sideShown && sideTabOpen(front)) sidePanel.closeTab(front);
+		else closeTile(tile);
 		return true;
-	});
+	}, [layout.expanded, layout.focused, sideShown, openKinds, side, sideTabOpen, sidePanel, closeTile]);
+
+	useShortcut("close_pane", closeShownPane);
 
 	// ⇧⌘\ and the palette's Expand/Collapse pane: collapse, else expand the focused pane, else the last open one.
 	const toggleExpand = useCallback((): boolean =>
@@ -3228,59 +3235,61 @@ export function TileHost({
 					<PaneCloseGuardsContext value={closeGuards}>
 						<ShownPanesContext value={readShownPanes}>
 							<MessageBoxContext.Provider value={messageBoxHost}>
-								<PaneExpandToggleContext.Provider value={toggleExpand}>
-									<ScrollFreezer
-										contentHosts={contentHosts}
-										structureKey={structureKey(layout.root)}
-										liveTileIds={liveTileIds}
-									/>
-									{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
-									<div
-										{...(under === null
-											? {}
-											:
-												{
-													"data-under-wide-title-row": under,
-												})}
-										className="relative h-full w-full"
-									>
-										<StackView
-											stack={layout.root}
-											path={[]}
-											orderKey=""
-											aheadKey=""
-											host={internal}
+								<PaneCloseShownContext value={closeShownPane}>
+									<PaneExpandToggleContext.Provider value={toggleExpand}>
+										<ScrollFreezer
+											contentHosts={contentHosts}
+											structureKey={structureKey(layout.root)}
+											liveTileIds={liveTileIds}
 										/>
-										{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
+										{/* Upstream `tFe`'s tiles root, marked while the header is lifted, holding the wide row (`z3`) after the tiles. */}
+										<div
+											{...(under === null
+												? {}
+												:
+													{
+														"data-under-wide-title-row": under,
+													})}
+											className="relative h-full w-full"
+										>
+											<StackView
+												stack={layout.root}
+												path={[]}
+												orderKey=""
+												aheadKey=""
+												host={internal}
+											/>
+											{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
 					    shift itself for the trail's code-clear-of-overlay rule, and is the lifted-start-row container under
 					    which the trail drops its start pad at 12rem. */}
-										{wideVariant !== null && (
-											<div
-												ref={setRowEl}
-												data-wide-title-row=""
-												{...(drawn === null
-													? {}
-													:
-														{
-															"data-pane-overlay": "",
-														})}
-												className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
-												style={wideRowStyle(hidden.has("chat"), drawn)}
-												inert={hidden.has("chat")}
+											{wideVariant !== null && (
+												<div
+													ref={setRowEl}
+													data-wide-title-row=""
+													{...(drawn === null
+														? {}
+														:
+															{
+																"data-pane-overlay": "",
+															})}
+													className="@container/lifted-start-row absolute inset-x-0 top-0 px-2"
+													style={wideRowStyle(hidden.has("chat"), drawn)}
+													inert={hidden.has("chat")}
+												/>
+											)}
+										</div>
+										<MoveStatus host={internal} />
+										{[...mountedTiles, ...parkedTiles].map((tileId, index) => (
+											<TileContent
+												key={contentHosts.keyOf(tileId)}
+												tileId={tileId}
+												parked={index >= mountedTiles.length}
+												host={internal}
+												chat={children}
 											/>
-										)}
-									</div>
-									<MoveStatus host={internal} />
-									{[...mountedTiles, ...parkedTiles].map((tileId, index) => (
-										<TileContent
-											key={contentHosts.keyOf(tileId)}
-											tileId={tileId}
-											parked={index >= mountedTiles.length}
-											host={internal}
-											chat={children}
-										/>
-									))}
-								</PaneExpandToggleContext.Provider>
+										))}
+									</PaneExpandToggleContext.Provider>
+								</PaneCloseShownContext>
 							</MessageBoxContext.Provider>
 						</ShownPanesContext>
 					</PaneCloseGuardsContext>

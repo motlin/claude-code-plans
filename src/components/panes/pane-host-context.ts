@@ -94,6 +94,17 @@ export function usePaneExpandToggle(): () => boolean
 	return useContext(PaneExpandToggleContext);
 }
 
+/**
+ * Provided by `<TileHost>`: ⌘\'s close, which closes the shown pane of the focused tile, else of the expanded one, the
+ * side panel or the last open tile. Returns false when no pane is open.
+ */
+export const PaneCloseShownContext = createContext<() => boolean>(() => false);
+
+export function usePaneCloseShown(): () => boolean
+{
+	return useContext(PaneCloseShownContext);
+}
+
 /** The pane host, or null outside a `<TileHost>` (e.g. a transcript shown on its own). */
 export function useOptionalPaneHost(): PaneHostApi | null
 {

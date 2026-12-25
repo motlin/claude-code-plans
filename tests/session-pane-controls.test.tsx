@@ -1025,6 +1025,31 @@ async function nextFrame()
 	});
 }
 
+/** Focuses a button in the chat, or the named element, and presses ⌘\ there. */
+async function pressClosePane(
+	from: HTMLElement = screen.getByRole(
+		"button",
+		{
+			name: "Toggle terminal",
+		},
+	),
+)
+{
+	act(() =>
+	{
+		from.focus();
+	});
+	fireEvent.keyDown(
+		from,
+		{
+			key: "\\",
+			code: "Backslash",
+			metaKey: true,
+		},
+	);
+	await settle();
+}
+
 function launcherRows(): Array<[string, string | null]>
 {
 	const lists = screen.queryAllByRole("list");
@@ -1383,6 +1408,31 @@ describe("SessionPaneControls", () =>
 			regions: regions(),
 		};
 
+		// ⌘\ in the chat closes the shown tab, then the panel with its last one, and a panel that is empty.
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		pick("Links");
+		await settle();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Toggle terminal",
+				},
+			),
+		);
+		await settle();
+		const byShortcut: unknown[] = [stripTabs()];
+		await pressClosePane();
+		byShortcut.push(stripTabs());
+		await pressClosePane();
+		byShortcut.push(regions());
+		fireEvent.click(sidePanelToggle());
+		await settle();
+		byShortcut.push(regions());
+		await pressClosePane();
+		byShortcut.push(regions());
+
 		// Files asks for its list and keeps the focus it takes, from the pane list and from the + menu.
 		const requests: Array<string | null> = [];
 		unregisters.push(
@@ -1488,6 +1538,7 @@ describe("SessionPaneControls", () =>
 				reloaded,
 				afterClose,
 				closedLast,
+				byShortcut,
 				files:
 				{
 					...filesAdded,
@@ -1579,6 +1630,16 @@ describe("SessionPaneControls", () =>
 					expanded: "false",
 					regions: [],
 				},
+				byShortcut: [
+					[
+						["links", false],
+						["terminal", true],
+					],
+					[["links", true]],
+					[],
+					["Side panel"],
+					[],
+				],
 				files:
 				{
 					requests: ["list", "list"],
@@ -2872,6 +2933,56 @@ describe("SessionPaneControls", () =>
 		const tornAsked = await askedToMove("files", [500, 10], [800, 780]);
 		const joinedAsked = await askedToMove("files", [500, 410], [800, 10]);
 		const otherTab = await askedToMove("terminal", [500, 10], [800, 780]);
+		// ⌘\ in the chat closes one pane at a time: the main strip's shown tab first, the torn-out tile last.
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Toggle links",
+				},
+			),
+		);
+		await settle();
+		const fromChat = [groups()];
+		for (let count = 0; count < 3; count++)
+		{
+			await pressClosePane();
+			fromChat.push(groups());
+		}
+		cleanup();
+		localStorage.clear();
+		showPanel(
+			["links"],
+			"links",
+			[],
+			[
+				{
+					tile: "terminal",
+					front: "files",
+					tabs: ["terminal", "files"],
+				},
+			],
+		);
+		await settle();
+		await pressClosePane(tabNamed("files"));
+		const fromGroup = groups();
+		cleanup();
+		localStorage.clear();
+		showPanel(["links", "files"], "files");
+		await settle();
+		fireEvent.keyDown(
+			tabNamed("files"),
+			{
+				key: "\\",
+				code: "Backslash",
+				metaKey: true,
+				shiftKey: true,
+			},
+		);
+		await settle();
+		const whileExpanded: unknown[] = [[expandedPane(), stripTabs()]];
+		await pressClosePane(tabNamed("files"));
+		whileExpanded.push([expandedPane(), stripTabs()]);
 		cleanup();
 
 		// A group's tile is named after a pane the session stops offering, with the panel shown and then hidden.
@@ -2938,6 +3049,9 @@ describe("SessionPaneControls", () =>
 				tornAsked,
 				joinedAsked,
 				otherTab,
+				fromChat,
+				fromGroup,
+				whileExpanded,
 				unoffered,
 			},
 		).toStrictEqual(
@@ -3074,6 +3188,32 @@ describe("SessionPaneControls", () =>
 						["terminal", ["terminal"], false],
 					],
 				},
+				fromChat: [
+					[
+						["", ["files", "links"], true],
+						["terminal", ["terminal"], false],
+					],
+					[
+						["", ["files"], true],
+						["terminal", ["terminal"], false],
+					],
+					[["", ["terminal"], true]],
+					[],
+				],
+				fromGroup: [
+					["", ["links"], true],
+					["terminal", ["terminal"], false],
+				],
+				whileExpanded: [
+					[
+						"launcher",
+						[
+							["links", false],
+							["files", true],
+						],
+					],
+					["launcher", [["links", true]]],
+				],
 				// Showing the hidden panel again stores it without the pane that is gone.
 				unoffered: [["terminal", "files"], ["files"]].map((tabs) => (
 				{

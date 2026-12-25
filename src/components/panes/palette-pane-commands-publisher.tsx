@@ -5,7 +5,7 @@ import type {PanePaletteCommandId} from "../../lib/palette-pane-commands";
 import {clearPanePaletteState, publishPanePaletteState} from "../../lib/palette-pane-commands-store";
 import {toggleSideChat, useSideChat} from "../../lib/side-chat-store";
 import {requestFilesFocus} from "./files-filter-focus";
-import {usePaneExpandToggle, usePaneHost} from "./pane-host-context";
+import {usePaneCloseShown, usePaneExpandToggle, usePaneHost} from "./pane-host-context";
 import {openNewTerminal, requestTerminalFocus} from "./pending-terminal-focus";
 
 /**
@@ -25,6 +25,7 @@ export function PalettePaneCommandsPublisher({
 {
 	const host = usePaneHost();
 	const toggleExpand = usePaneExpandToggle();
+	const closeShownPane = usePaneCloseShown();
 	const sideChatOpen = useSideChat(sessionId).open;
 	const terminalShown = host.isOpen("terminal");
 	const changesShown = host.isOpen("changes");
@@ -64,12 +65,8 @@ export function PalettePaneCommandsPublisher({
 					openNewTerminal(host);
 					return;
 				case "close_side_pane":
-				{
-					const focused = host.layout.focused;
-					const target = focused !== "chat" && host.isOpen(focused) ? focused : host.openKinds.at(-1);
-					if (target !== undefined) host.closePane(target);
+					closeShownPane();
 					return;
-				}
 				case "expand_side_pane":
 				case "collapse_side_pane":
 					toggleExpand();
@@ -110,6 +107,7 @@ export function PalettePaneCommandsPublisher({
 	}, [
 		host,
 		toggleExpand,
+		closeShownPane,
 		sessionId,
 		terminalAvailable,
 		shells,
