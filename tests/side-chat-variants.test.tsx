@@ -158,6 +158,69 @@ function arrowRightFrom(doc: Document, label: string): string | null | undefined
 	return doc.activeElement?.getAttribute("aria-label");
 }
 
+/** Whether the bar its hidden button revealed stays revealed as focus moves from the bar to Copy inside it. */
+function barRevealedInside(doc: Document): boolean
+{
+	const reveal = doc.querySelector<HTMLElement>('button[aria-label^="Show message actions"]');
+	const copy = doc.querySelector<HTMLElement>('[role="toolbar"] button[aria-label="Copy"]');
+	if (reveal === null || copy === null) throw new Error("No message actions");
+	act(() =>
+	{
+		reveal.focus();
+	});
+	act(() =>
+	{
+		copy.focus();
+	});
+	return doc.querySelector('[role="toolbar"]')?.hasAttribute("data-revealed") === true;
+}
+
+/** What the pop-out's key capture does with Space on a button, typed letters, and Escape in an open menu. */
+function popoutKeys(doc: Document)
+{
+	const copy = doc.querySelector<HTMLElement>('[role="toolbar"] button[aria-label="Copy"]');
+	const input = doc.querySelector<HTMLTextAreaElement>('textarea[aria-label="Side chat question"]');
+	const messages = doc.querySelector<HTMLElement>('[role="group"][aria-label="Chat messages"]');
+	if (copy === null || input === null || messages === null) throw new Error("The pop-out is missing a control");
+	const menu = doc.createElement("div");
+	menu.setAttribute("role", "menu");
+	menu.tabIndex = -1;
+	const press = (target: HTMLElement, key: string) =>
+	{
+		act(() =>
+		{
+			target.focus();
+		});
+		const allowed = fireEvent.keyDown(
+			target,
+			{
+				key,
+			},
+		);
+		return {
+			allowed,
+			focused: doc.activeElement?.getAttribute("aria-label") ?? doc.activeElement?.getAttribute("role"),
+			draft: input.value,
+		};
+	};
+	const spaceOnCopy = press(copy, " ");
+	const letterInInput = press(input, "a");
+	const letterOnMessages = press(messages, "b");
+	messages.append(menu);
+	const escapeInMenu =
+	{
+		...press(menu, "Escape"),
+		open: getSideChat(SESSION_ID).open,
+	};
+	menu.remove();
+	return {
+		spaceOnCopy,
+		letterInInput,
+		letterOnMessages,
+		escapeInMenu,
+	};
+}
+
 /** The text of each question and answer row under `surface`. */
 function historyRows(surface: HTMLElement): string[]
 {
@@ -384,6 +447,8 @@ describe("SideChat variants", () =>
 			openCalls: open.mock.calls.length,
 			marked: popup.document.body.querySelector('[data-side-session-pane=""]') !== null,
 			arrowRightFromCopy: arrowRightFrom(popup.document, "Copy"),
+			barRevealedInside: barRevealedInside(popup.document),
+			keys: popoutKeys(popup.document),
 		};
 
 		act(() =>
@@ -409,6 +474,37 @@ describe("SideChat variants", () =>
 					openCalls: 1,
 					marked: true,
 					arrowRightFromCopy: "Branch to new chat",
+					barRevealedInside: true,
+					keys:
+					{
+						// The key is left to the button, which Space presses.
+						spaceOnCopy:
+						{
+							allowed: true,
+							focused: "Copy",
+							draft: "",
+						},
+						// The key is left to the browser, which types it and keeps undo.
+						letterInInput:
+						{
+							allowed: true,
+							focused: "Side chat question",
+							draft: "",
+						},
+						letterOnMessages:
+						{
+							allowed: false,
+							focused: "Side chat question",
+							draft: "b",
+						},
+						escapeInMenu:
+						{
+							allowed: true,
+							focused: "menu",
+							draft: "b",
+							open: true,
+						},
+					},
 				},
 				returned:
 				{

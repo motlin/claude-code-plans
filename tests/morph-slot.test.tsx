@@ -525,33 +525,49 @@ describe("MorphSlot", () =>
 		});
 	});
 
-	it("keeps at most two leaving faces and collapses all but the most opaque", () =>
-	{
-		const {container, rerender} = render(<Row swapKey="busy|Reading" text="Reading" />);
-		rerender(<Row swapKey="done|Read" text="Read" />);
-		rerender(<Row swapKey="done|Read again" text="Read again" />);
-		rerender(<Row swapKey="busy|Writing" text="Writing" />);
-		expect(summary(container)).toStrictEqual([
-			{
-				key: "done|Read",
-				hidden: "true",
-				text: "Read",
-			},
-			{
-				key: "done|Read again",
-				hidden: "true",
-				text: "Read again",
-			},
-			{
-				key: "busy|Writing",
-				hidden: null,
-				text: "Writing",
-			},
-		]);
-		const [first, second] = faces(container);
-		expect(first?.style.cssText).toBe("visibility: hidden; width: 0px; height: 0px; overflow: hidden;");
-		expect(second?.style.cssText).toBe("");
-	});
+	it.each(["the page", "a pop-out window"])(
+		"keeps at most two leaving faces and collapses all but the most opaque in %s",
+		(place) =>
+		{
+			const frame = document.createElement("iframe");
+			document.body.append(frame);
+			const popup = frame.contentDocument;
+			const popupWindow = frame.contentWindow as (Window & typeof globalThis) | null;
+			if (popup === null || popupWindow === null) throw new Error("iframe has no window");
+			popupWindow.HTMLElement.prototype.animate = HTMLElement.prototype.animate;
+			const doc = place === "the page" ? document : popup;
+			const {container, rerender} = render(
+				<Row swapKey="busy|Reading" text="Reading" />,
+				{
+					container: doc.body.appendChild(doc.createElement("div")),
+				},
+			);
+			rerender(<Row swapKey="done|Read" text="Read" />);
+			rerender(<Row swapKey="done|Read again" text="Read again" />);
+			rerender(<Row swapKey="busy|Writing" text="Writing" />);
+			expect(summary(container)).toStrictEqual([
+				{
+					key: "done|Read",
+					hidden: "true",
+					text: "Read",
+				},
+				{
+					key: "done|Read again",
+					hidden: "true",
+					text: "Read again",
+				},
+				{
+					key: "busy|Writing",
+					hidden: null,
+					text: "Writing",
+				},
+			]);
+			const [first, second] = faces(container);
+			expect(first?.style.cssText).toBe("visibility: hidden; width: 0px; height: 0px; overflow: hidden;");
+			expect(second?.style.cssText).toBe("");
+			frame.remove();
+		},
+	);
 
 	it("eases a still-leaving face back when the key swaps back to it", () =>
 	{

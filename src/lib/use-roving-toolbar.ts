@@ -1,5 +1,7 @@
 import {type FocusEvent, type KeyboardEvent, useCallback, useRef} from "react";
 
+import {viewOf} from "./view-of";
+
 /**
  * The roving options upstream keeps per toolbar root (`Bj` in claude.ai/code's shared-frame chunk). Only the cds
  * `Toolbar` registers any (all of them, {@link TOOLBAR_ROVING_OPTIONS}); every other roving bar, the message actions
@@ -277,12 +279,6 @@ function unfocusedFrame(doc: Document): boolean
 function handedBack(lost: Element, heir: Element): boolean
 {
 	return heir.hasAttribute(REASON_WRAPPER) && heir.contains(lost);
-}
-
-/** The window a node lives in: a toolbar in the side chat's pop-out has that window's own DOM classes. */
-function viewOf(node: Node): Window & typeof globalThis
-{
-	return node.ownerDocument?.defaultView ?? window;
 }
 
 function asElement(root: HTMLElement, target: EventTarget | null): HTMLElement | null

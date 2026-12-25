@@ -10,6 +10,7 @@ import
 import {secretToggleLabel} from "./secret-mask";
 import {CHECK_ICON_SVG, COPY_ICON_SVG, EYE_ICON_SVG, EYE_SLASH_ICON_SVG} from "./icon-paths";
 import {writeClipboardText} from "./clipboard";
+import {viewOf} from "./view-of";
 
 /** How long the button shows the check glyph after a successful copy. */
 const COPIED_FEEDBACK_MS = 1500;
@@ -23,10 +24,10 @@ const COPIED_FEEDBACK_MS = 1500;
 export function handleCodeCopyClick(event: MouseEvent<HTMLElement>): void
 {
 	const target = event.target;
-	if (!(target instanceof Element)) return;
+	if (!(target instanceof viewOf(target).Element)) return;
 	if (handleSecretRevealClick(event)) return;
 	const button = target.closest(`[${CODEBLOCK_COPY_ATTR}]`);
-	if (!(button instanceof HTMLElement)) return;
+	if (!(button instanceof viewOf(button).HTMLElement)) return;
 
 	// Upstream's button copies the same string as the card's data-code-text, with no trailing newline.
 	const text = button.closest(`.${CODEBLOCK_CLASS}`)?.getAttribute(CODEBLOCK_TEXT_ATTR);
@@ -66,15 +67,15 @@ function swapWithTemplate(shown: readonly ChildNode[], template: HTMLTemplateEle
 function handleSecretRevealClick(event: MouseEvent<HTMLElement>): boolean
 {
 	const target = event.target;
-	if (!(target instanceof Element)) return false;
+	if (!(target instanceof viewOf(target).Element)) return false;
 
 	const blockButton = target.closest(`[${SECRET_REVEAL_ATTR}]`);
-	if (blockButton instanceof HTMLElement)
+	if (blockButton instanceof viewOf(blockButton).HTMLElement)
 	{
 		const block = blockButton.closest(`.${CODEBLOCK_CLASS}`);
 		const pre = block?.querySelector(":scope > pre");
 		const template = block?.querySelector(`:scope > template[${SECRET_RAW_ATTR}]`);
-		if (!pre || !(template instanceof HTMLTemplateElement)) return true;
+		if (!pre || !(template instanceof viewOf(template).HTMLTemplateElement)) return true;
 		swapWithTemplate([pre], template);
 		// The code text follows the shown block: masked while hidden, raw once revealed (upstream `H`).
 		const shown = block?.querySelector(":scope > pre")?.textContent ?? "";
@@ -95,7 +96,7 @@ function handleSecretRevealClick(event: MouseEvent<HTMLElement>): boolean
 	event.stopPropagation();
 	const value = cloak.querySelector(":scope > .break-all");
 	const template = value?.querySelector(`:scope > template[${SECRET_RAW_ATTR}]`);
-	if (!value || !(template instanceof HTMLTemplateElement)) return true;
+	if (!value || !(template instanceof viewOf(template).HTMLTemplateElement)) return true;
 	swapWithTemplate(
 		[...value.childNodes].filter((node) => node !== template),
 		template,

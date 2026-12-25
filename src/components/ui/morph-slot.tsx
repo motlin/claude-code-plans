@@ -12,6 +12,7 @@ import
 	useState,
 } from "react";
 import {useReducedMotion} from "../../lib/reduced-motion";
+import {viewOf} from "../../lib/view-of";
 
 /** Upstream's SW: the swap's ease-back and width-glide duration. */
 export const MORPH_MS = 180;
@@ -155,7 +156,7 @@ function followingSiblings(element: Element | null): HTMLElement[]
 {
 	const siblings: HTMLElement[] = [];
 	for (let next = element?.nextElementSibling; next; next = next.nextElementSibling)
-		if (next instanceof HTMLElement) siblings.push(next);
+		if (next instanceof viewOf(next).HTMLElement) siblings.push(next);
 	return siblings;
 }
 
@@ -209,7 +210,7 @@ function slideSiblings(siblings: readonly HTMLElement[], shifts: readonly number
 			: [sibling];
 		for (const target of targets)
 		{
-			if (!(target instanceof HTMLElement)) continue;
+			if (!(target instanceof viewOf(target).HTMLElement)) continue;
 			const animation = safeAnimate(
 				target,
 				[
@@ -706,7 +707,7 @@ export function MorphSlot({swapKey, id, className, style, hasSubject = false, ch
 		const others: HTMLElement[] = [];
 		for (const face of slot.children)
 		{
-			if (!(face instanceof HTMLElement)) continue;
+			if (!(face instanceof viewOf(face).HTMLElement)) continue;
 			if (face.dataset["morphKey"] === swapKey)
 			{
 				collapse(face, false);

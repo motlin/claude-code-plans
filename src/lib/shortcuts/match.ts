@@ -1,4 +1,5 @@
 import {objectKeys} from "../narrow";
+import {viewOf} from "../view-of";
 import {type Binding, getShortcut, type ShortcutDefinition, type ShortcutId, type ShortcutModifier} from "./registry";
 
 type ShortcutKeyEvent = Pick<
@@ -89,9 +90,10 @@ const NON_TEXT_INPUT_TYPES = new Set([
 
 export function isEditableTarget(target: EventTarget | null): boolean
 {
-	if (!(target instanceof Element)) return false;
-	if (target instanceof HTMLInputElement) return !NON_TEXT_INPUT_TYPES.has(target.type);
-	if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+	const view = viewOf(target);
+	if (!(target instanceof view.Element)) return false;
+	if (target instanceof view.HTMLInputElement) return !NON_TEXT_INPUT_TYPES.has(target.type);
+	if (target instanceof view.HTMLTextAreaElement || target instanceof view.HTMLSelectElement) return true;
 	return target.closest('[contenteditable]:not([contenteditable="false"])') !== null;
 }
 
@@ -145,7 +147,7 @@ export function isButtonish(element: Element | null): boolean
 	if (element === null) return false;
 	const tag = element.tagName;
 	if (tag === "BUTTON" || tag === "SUMMARY" || tag === "SELECT") return true;
-	if (element instanceof HTMLInputElement) return BUTTONISH_INPUT_TYPES.has(element.type);
+	if (element instanceof viewOf(element).HTMLInputElement) return BUTTONISH_INPUT_TYPES.has(element.type);
 	return BUTTONISH_ROLES.has(element.getAttribute("role") ?? "");
 }
 

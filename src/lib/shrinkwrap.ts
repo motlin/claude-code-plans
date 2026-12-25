@@ -8,6 +8,8 @@
  * line, verifying that every line keeps its width (so no line rewraps) before it keeps the value.
  */
 
+import {viewOf} from "./view-of";
+
 /** Children with this attribute set to `fill` never widen the fit; they fill the width the text sets. */
 export const SHRINKWRAP_ATTR = "data-shrinkwrap";
 export const SHRINKWRAP_FILL = "fill";
@@ -534,7 +536,7 @@ function fnv(seed: number, text: string): number
 function styleWithoutMaxWidth(el: Element): string
 {
 	const style = (el.getAttribute("style") ?? "").replace(/(^|;)\s*max-width:[^;]*;?/g, "$1");
-	return el instanceof HTMLElement ? `${style}|${authorMaxWidth(el)}` : style;
+	return el instanceof viewOf(el).HTMLElement ? `${style}|${authorMaxWidth(el)}` : style;
 }
 
 /** `Mx`: className, density, text size, lang, a hash of the descendant tags/classes/styles, and the text hash. */

@@ -305,7 +305,7 @@ describe("fenced code block secret masking", () =>
 	const FAKE_AWS = "AKIAEXAMPLEFAKE12345";
 	const SECRET_FENCE = `\`\`\`\nexport GH=${FAKE_GH}\n\`\`\``;
 
-	function renderWithClipboard(markdown: string)
+	function renderWithClipboard(markdown: string, doc: Document = document)
 	{
 		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());
 		Object.defineProperty(
@@ -321,7 +321,12 @@ describe("fenced code block secret masking", () =>
 		);
 		return {
 			writeText,
-			container: render(<MarkdownArticle markdown={markdown} />).container,
+			container: render(
+				<MarkdownArticle markdown={markdown} />,
+				{
+					container: doc.body.appendChild(doc.createElement("div")),
+				},
+			).container,
 		};
 	}
 
@@ -407,14 +412,22 @@ describe("fenced code block secret masking", () =>
 		);
 	});
 
-	it("copies masked text while masked and raw text once revealed", () =>
-	{
-		const {writeText, container} = renderWithClipboard(SECRET_FENCE);
-		fireEvent.click(container.querySelector("[data-copy-code]")!);
-		fireEvent.click(container.querySelector("[data-reveal-secrets]")!);
-		fireEvent.click(container.querySelector("[data-copy-code]")!);
-		expect(writeText.mock.calls).toStrictEqual([[`export GH=${MASKED_GH}`], [`export GH=${FAKE_GH}`]]);
-	});
+	it.each(["the page", "a pop-out window"])(
+		"copies masked text while masked and raw text once revealed in %s",
+		(place) =>
+		{
+			const frame = document.createElement("iframe");
+			document.body.append(frame);
+			const popup = frame.contentDocument;
+			if (popup === null) throw new Error("iframe has no document");
+			const {writeText, container} = renderWithClipboard(SECRET_FENCE, place === "the page" ? document : popup);
+			fireEvent.click(container.querySelector("[data-copy-code]")!);
+			fireEvent.click(container.querySelector("[data-reveal-secrets]")!);
+			fireEvent.click(container.querySelector("[data-copy-code]")!);
+			expect(writeText.mock.calls).toStrictEqual([[`export GH=${MASKED_GH}`], [`export GH=${FAKE_GH}`]]);
+			frame.remove();
+		},
+	);
 
 	it("gives the revealed toggle the pressed fill", () =>
 	{

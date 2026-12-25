@@ -19,6 +19,7 @@ import
 	stopEntry,
 	useSideChat,
 } from "../lib/side-chat-store";
+import {viewOf} from "../lib/view-of";
 import {CARD_BODY_CLASS, CARD_CLASS, CARD_FILL_CLASS, TILE_CLASS, TILE_REMOVE_CLASS} from "./attachment-tile-classes";
 import {ExcerptQuote} from "./excerpt-quote";
 import {NoticeBanner} from "./notice-banner";
@@ -161,7 +162,7 @@ export function SideChatPanel({
 	 */
 	function onKeyDownCapture(event: KeyboardEvent<HTMLDivElement>)
 	{
-		const target = event.target instanceof Element ? event.target : null;
+		const target = event.target instanceof viewOf(event.target).Element ? event.target : null;
 		if (event.nativeEvent.isComposing || isInModalLayer(target)) return;
 		if (event.key === "Escape")
 		{

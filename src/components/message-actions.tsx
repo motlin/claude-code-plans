@@ -19,6 +19,7 @@ import {type ReadAloudStatus, useReadAloud} from "../hooks/use-read-aloud";
 import {TOUCH_QUERY, TOUCH_REVEAL} from "../lib/touch-reveal";
 import {useMediaQuery} from "../lib/use-phone-sheet";
 import {useRovingToolbar} from "../lib/use-roving-toolbar";
+import {viewOf} from "../lib/view-of";
 import {formatMessageTime, formatRelativeTimestamp, formatTimestamp} from "../lib/timestamp-format";
 import {type TranscriptMessageRef, TranscriptActionsContext} from "./transcript-actions-context";
 import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
@@ -494,7 +495,7 @@ function ActionBar({
 	function hideWhenFocusLeaves(event: FocusEvent<HTMLDivElement>)
 	{
 		const next = event.relatedTarget;
-		if (next instanceof Node && event.currentTarget.contains(next)) return;
+		if (next instanceof viewOf(next).Node && event.currentTarget.contains(next)) return;
 		setRevealed(false);
 	}
 
