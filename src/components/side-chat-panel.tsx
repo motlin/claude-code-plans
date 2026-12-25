@@ -8,6 +8,8 @@ import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {isButtonish, isEditableTarget, isInModalLayer} from "../lib/shortcuts/match";
 import
 {
+	answerSideChatFocus,
+	askSideChatFocus,
 	clearSideChat,
 	closeSideChat,
 	renameSideChat,
@@ -63,7 +65,10 @@ function sideChatPages(sessionId: string, name: string | undefined, status: Side
 		activeId: id,
 		showPaneTab: false,
 		// The page is always the pane's active one, and the only one, so there is nothing to switch or reorder.
-		activate: () => undefined,
+		activate: () =>
+		{
+			askSideChatFocus(sessionId);
+		},
 		reorder: () => undefined,
 		close,
 		closeMany: (ids) =>
@@ -90,13 +95,13 @@ export function SideChatPanel({
 	sessionId: string;
 	messageCount: number;
 	variant: SideChatVariant;
-	/** Visible and interactive; the input takes focus when this turns on. */
+	/** Visible and interactive. */
 	active: boolean;
 	canDock: boolean;
 	chrome?: PaneChrome;
 })
 {
-	const {entries, excerpts, name} = useSideChat(sessionId);
+	const {entries, focusAsked, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
@@ -114,11 +119,22 @@ export function SideChatPanel({
 		if (input !== null) input.setSelectionRange(input.value.length, input.value.length);
 	}, []);
 
-	// Opening, and each excerpt the transcript selection bar sends, lands focus in the input.
+	// The input takes focus when something asked for the side chat, not when the side panel's toggle shows it again.
+	// A mounted panel coming back into sight also takes focus nothing holds, as when the tab in front of it closes.
+	const wasShown = useRef(shown);
 	useEffect(() =>
 	{
-		if (shown) inputRef.current?.focus();
-	}, [shown, excerpts.length]);
+		const reshown = shown && !wasShown.current;
+		wasShown.current = shown;
+		const input = inputRef.current;
+		if (!shown || input === null) return;
+		if (focusAsked)
+		{
+			input.focus();
+			answerSideChatFocus(sessionId);
+		}
+		else if (reshown && input.ownerDocument.activeElement === input.ownerDocument.body) input.focus();
+	}, [shown, focusAsked, sessionId]);
 
 	const {scrollerRef, awayFromEnd, scrollToBottom} = useSideChatScroll(
 		{

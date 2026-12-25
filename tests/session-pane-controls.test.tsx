@@ -3266,11 +3266,34 @@ describe("SessionPaneControls", () =>
 			open: getSideChat(id).open,
 			questions: getSideChat(id).entries.map(({question}) => question),
 		};
+		// Only a request for the side chat itself moves focus into its box; showing the panel again leaves it be.
+		const focused = () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName;
+		await change(() =>
+		{
+			sidePanelToggle().focus();
+			fireEvent.click(sidePanelToggle());
+		});
+		const focusAfterShow = [focused(), question().value];
+		await change(() =>
+		{
+			fireEvent.click(sidePanelToggle());
+		});
 		const toggled = await change(() =>
 		{
 			toggleSideChat(id);
 		});
+		const focusAfterShortcut = focused();
 		const draftAfterHide = draft();
+		await change(() =>
+		{
+			fireEvent.click(tabNamed("links"));
+			tabNamed("links").focus();
+		});
+		await change(() =>
+		{
+			fireEvent.click(tabNamed("Side chat, Working"));
+		});
+		const focusAfterTab = focused();
 		const menuBeforeRename = await openTabMenu("Side chat, Working");
 		await clickRow("Rename");
 		const renameField = await screen.findByRole<HTMLInputElement>(
@@ -3312,6 +3335,16 @@ describe("SessionPaneControls", () =>
 			openSideChat(id);
 		});
 		const draftAfterClose = draft();
+		await change(() =>
+		{
+			fireEvent.click(tabNamed("links"));
+		});
+		const uncovered = await change(() =>
+		{
+			if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+			fireEvent.click(screen.getByLabelText("Close links"));
+		});
+		const focusAfterUncovered = focused();
 		const closedFromStore = await change(() =>
 		{
 			closeSideChat(id);
@@ -3331,8 +3364,10 @@ describe("SessionPaneControls", () =>
 				closed,
 				afterClose,
 				reopened,
+				uncovered,
 				closedFromStore,
 				drafts: [draftAfterTab, draftAfterHide, draftAfterClose],
+				focus: [focusAfterShow, focusAfterShortcut, focusAfterTab, focusAfterUncovered],
 			},
 		).toStrictEqual(
 			{
@@ -3383,12 +3418,14 @@ describe("SessionPaneControls", () =>
 					["links", "links", false],
 					[chat, "Side chat", true],
 				],
-				closedFromStore: [["links", "links", true]],
+				uncovered: [[chat, "Side chat", true]],
+				closedFromStore: [],
 				drafts: [
 					["Half a thought", 14],
 					["Half a thought", 14],
 					["", 0],
 				],
+				focus: [["Side panel", "Half a thought"], "Side chat prompt", "Side chat prompt", "Side chat prompt"],
 			},
 		);
 	});

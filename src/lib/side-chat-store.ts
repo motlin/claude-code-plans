@@ -47,6 +47,8 @@ export interface SideChatSession
 	mode: SideChatMode;
 	/** Docked in the side panel but out of sight: behind another tab, or in a panel the toggle hid. */
 	covered: boolean;
+	/** Something asked for the side chat itself, so its input takes focus once in sight. */
+	focusAsked: boolean;
 	entries: readonly SideChatEntry[];
 	excerpts: readonly SideChatExcerpt[];
 	/** The unsent question, kept here because hiding the side panel unmounts the input. */
@@ -64,6 +66,7 @@ const EMPTY_SESSION: SideChatSession =
 	open: false,
 	mode: "docked",
 	covered: false,
+	focusAsked: false,
 	entries: [],
 	excerpts: [],
 	draft: "",
@@ -134,6 +137,7 @@ export function openSideChat(sessionId: string): void
 		...session,
 		open: true,
 		covered: false,
+		focusAsked: true,
 	}));
 }
 
@@ -153,7 +157,29 @@ export function openSideChatWithContext(sessionId: string, text: string): void
 		...session,
 		open: true,
 		covered: false,
+		focusAsked: true,
 		excerpts: [...session.excerpts, excerpt],
+	}));
+}
+
+/** Asks for the input to take focus once the side chat is in sight. */
+export function askSideChatFocus(sessionId: string): void
+{
+	setFocusAsked(sessionId, true);
+}
+
+/** The input took the focus that was asked for. */
+export function answerSideChatFocus(sessionId: string): void
+{
+	setFocusAsked(sessionId, false);
+}
+
+function setFocusAsked(sessionId: string, focusAsked: boolean): void
+{
+	update(sessionId, (session) => (
+	{
+		...session,
+		focusAsked,
 	}));
 }
 
@@ -216,6 +242,7 @@ export function closeSideChat(sessionId: string): void
 	{
 		...session,
 		open: false,
+		focusAsked: false,
 		entries: [],
 		excerpts: [],
 		draft: "",
@@ -226,12 +253,16 @@ export function closeSideChat(sessionId: string): void
 /** Hides the side chat in sight; a closed or covered one comes up. */
 export function toggleSideChat(sessionId: string): void
 {
-	update(sessionId, (session) => (
+	update(sessionId, (session) =>
 	{
-		...session,
-		open: !session.open || session.covered,
-		covered: false,
-	}));
+		const open = !session.open || session.covered;
+		return {
+			...session,
+			open,
+			covered: false,
+			focusAsked: open,
+		};
+	});
 }
 
 /** Set by the dock as the side chat's side panel tab goes out of sight and comes back. */
@@ -254,6 +285,7 @@ export function setSideChatMode(sessionId: string, mode: SideChatMode): void
 				{
 					...session,
 					mode,
+					focusAsked: true,
 				},
 	);
 }

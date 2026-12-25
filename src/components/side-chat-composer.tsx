@@ -89,6 +89,8 @@ export function SideChatComposer({
 		if (question === "" || pendingEntry !== undefined) return;
 		setSideChatDraft(sessionId, "");
 		void askSideChat(sessionId, question);
+		// Stop takes the pressed Send's place; focus stays in the side chat.
+		inputRef.current?.focus();
 	}
 
 	return (
@@ -129,6 +131,8 @@ export function SideChatComposer({
 								const remove = () =>
 								{
 									removeSideChatExcerpt(sessionId, excerpt.id);
+									// The pressed button or link goes with the row; focus stays in the side chat.
+									inputRef.current?.focus();
 								};
 								return (
 									<QuoteRow

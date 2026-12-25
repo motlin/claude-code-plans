@@ -2,7 +2,7 @@
 
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import type {useNavigate} from "@tanstack/react-router";
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 const navigate = vi.fn<ReturnType<typeof useNavigate>>();
 vi.mock("@tanstack/react-router", () => (
@@ -1324,6 +1324,17 @@ describe("openSideChatWithContext", () =>
 		vi.stubGlobal("fetch", fetchMock);
 		vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
 		renderSideChat();
+		const elsewhere = document.createElement("button");
+		document.body.append(elsewhere);
+		onTestFinished(() =>
+		{
+			elsewhere.remove();
+		});
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+		elsewhere.focus();
 
 		act(() =>
 		{
@@ -1387,12 +1398,18 @@ describe("openSideChatWithContext", () =>
 			},
 		);
 		expect(sendVariant()).toBe("brand");
-		fireEvent.keyDown(
-			input,
+		const send = within(aside()).getByRole(
+			"button",
 			{
-				key: "Enter",
+				name: "Send",
 			},
 		);
+		act(() =>
+		{
+			send.focus();
+		});
+		fireEvent.click(send);
+		expect(document.activeElement).toBe(input);
 		await screen.findByText("Crabs.");
 
 		const thread = within(aside()).getByRole(
@@ -1631,6 +1648,7 @@ describe("closeSideChat", () =>
 				open: false,
 				mode: "docked",
 				covered: false,
+				focusAsked: false,
 				entries: [],
 				excerpts: [],
 				draft: "",
@@ -1677,6 +1695,7 @@ describe("closeSideChat", () =>
 					open: false,
 					mode: "docked",
 					covered: false,
+					focusAsked: false,
 					entries: [],
 					excerpts: [],
 					draft: "",
@@ -1783,6 +1802,7 @@ describe("handleBtwPrompt", () =>
 				open: true,
 				mode: "docked",
 				covered: false,
+				focusAsked: true,
 				entries: [],
 				excerpts: [],
 				draft: "",
