@@ -119,7 +119,7 @@ export function trackWindowFocus(win: Window): void
 }
 
 /** Upstream's `c2`: the window has focus (never left, or a pointer came back since). */
-function windowFocused(win: Window): boolean
+export function windowFocused(win: Window): boolean
 {
 	const state = windowFocus.get(win);
 	return state === undefined || state.leftAt === -Infinity || state.pointerAt > state.leftAt;

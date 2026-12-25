@@ -10,7 +10,7 @@ import {BackgroundTasksOpenerProvider} from "../src/components/background-tasks-
 import {ApprovalCardShell, WaitingForInputNotice} from "../src/components/approval-card";
 import {PermissionCard, TITLE_READ_HINT, TITLE_UP_HINT} from "../src/components/permission-card";
 import {APPROVAL_LEADING_ALLOW_KEY} from "../src/lib/approval-leading-allow";
-import {clearLanding, recordLanding} from "../src/lib/approval-slot-landing";
+import {clearLanding, recordLanding, resetLandingWindow} from "../src/lib/approval-slot-landing";
 import {isAnsweredHeld, releaseAnswered} from "../src/lib/answered-sessions";
 import {clearApprovalAnswered, isApprovalAnswered, useApprovalAnswered} from "../src/lib/answered-approvals";
 import
@@ -5619,6 +5619,129 @@ describe("PermissionCard", () =>
 					repeatDefaultPrevented: true,
 					callsAfterRepeat: [],
 					calls: [["allow"]],
+				},
+			);
+		});
+
+		it("consumes ⌘⏎ and ⇧⌘⏎ for a second after the window regains focus and until a left window is clicked; Esc denies", () =>
+		{
+			const windowEvent = (type: "focus" | "blur" | "pointerdown") => () =>
+			{
+				(type === "pointerdown" ? document.body : window).dispatchEvent(
+					new Event(
+						type,
+						{
+							bubbles: type === "pointerdown",
+						},
+					),
+				);
+			};
+			const wait = (milliseconds: number) => () =>
+			{
+				vi.advanceTimersByTime(milliseconds);
+			};
+			const draft = () =>
+			{
+				fireEvent.change(
+					screen.getByRole(
+						"textbox",
+						{
+							name: "Prompt",
+						},
+					),
+					{
+						target:
+						{
+							value: "x",
+						},
+					},
+				);
+			};
+			const scenarios =
+			{
+				"500ms after refocus": [wait(400), windowEvent("focus"), wait(500)],
+				"1001ms after refocus": [wait(400), windowEvent("focus"), wait(1001)],
+				"refocused inside the arm grace": [windowEvent("focus"), wait(100)],
+				"refocused with a draft": [draft, wait(400), windowEvent("focus")],
+				left: [wait(400), windowEvent("blur")],
+				"left, then clicked": [wait(400), windowEvent("blur"), wait(1), windowEvent("pointerdown")],
+			};
+			const press = (steps: readonly (() => void)[], focus: "body" | "composer", init: KeyboardEventInit) =>
+			{
+				const {onDecision, unmount} = renderCard(
+					{
+						persistentAllow: "always",
+					},
+				);
+				const target =
+				{
+					body: document.body,
+					composer: screen.getByRole(
+						"textbox",
+						{
+							name: "Prompt",
+						},
+					),
+				}[focus];
+				target.focus();
+				for (const step of steps) step();
+				const prevented = !fireEvent.keyDown(target, init);
+				const calls = onDecision.mock.calls.map(([decision]) => decision);
+				unmount();
+				resetLandingWindow(window);
+				return [prevented, ...calls];
+			};
+			const outcomes = Object.fromEntries(
+				Object.entries(scenarios).map(([name, steps]) => [
+					name,
+					{
+						allow: press(
+							steps,
+							name === "refocused with a draft" ? "composer" : "body",
+							{
+								key: "Enter",
+								metaKey: true,
+							},
+						),
+						always: press(
+							steps,
+							"composer",
+							{
+								key: "Enter",
+								metaKey: true,
+								shiftKey: true,
+							},
+						),
+						deny: press(
+							steps,
+							"body",
+							{
+								key: "Escape",
+							},
+						),
+					},
+				]),
+			);
+			const consumed =
+			{
+				allow: [true],
+				always: [true],
+				deny: [true, "deny"],
+			};
+			const acts =
+			{
+				allow: [true, "allow"],
+				always: [true, "always"],
+				deny: [true, "deny"],
+			};
+			expect(outcomes).toStrictEqual(
+				{
+					"500ms after refocus": consumed,
+					"1001ms after refocus": acts,
+					"refocused inside the arm grace": consumed,
+					"refocused with a draft": consumed,
+					left: consumed,
+					"left, then clicked": acts,
 				},
 			);
 		});

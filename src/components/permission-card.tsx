@@ -23,7 +23,14 @@ import
 } from "../lib/answered-approvals";
 import {holdAnswered, releaseAnswered} from "../lib/answered-sessions";
 import {approvalEnterSeen, markApprovalEnterSeen} from "../lib/approval-enter-seen";
-import {installLandingKeys, justRefocused, landingAllowsPick, trackWindowFocus} from "../lib/approval-slot-landing";
+import
+{
+	installLandingKeys,
+	justRefocused,
+	landingAllowsPick,
+	trackWindowFocus,
+	windowFocused,
+} from "../lib/approval-slot-landing";
 import {buttonDigit, type DigitEntry, digitLayoutKey, permissionDigitEntries} from "../lib/approval-digits";
 import {ApprovalPaintSentinel} from "./approval-paint-sentinel";
 import
@@ -870,8 +877,10 @@ export function PermissionCard({
 /**
  * Upstream's approval hotkeys (`Jl`) on window in the capture phase. They act with focus in the card,
  * on the page body or in the idle composer, and yield to IME, popups and other fields, and while the card is
- * off-screen. ⌘⏎ also yields to alt and a composer draft. A repeat is swallowed with no action. Within the 400ms arm
- * grace, counted from when the card painted or was re-enabled, ⌘⏎ and ⇧⌘⏎ fall through untouched; Esc has no grace.
+ * off-screen. ⌘⏎ also yields to alt. Within a second of the window regaining focus, or while focus has left the window
+ * with no pointerdown since, ⌘⏎ and ⇧⌘⏎ are swallowed, ahead of the arm grace and the draft yield; Esc still denies.
+ * ⌘⏎ then yields to a composer draft. A repeat is swallowed with no action. Within the 400ms arm grace, counted from
+ * when the card painted or was re-enabled, ⌘⏎ and ⇧⌘⏎ fall through untouched; Esc has no grace.
  * An unpainted card's allow does nothing, and a chord within 400ms of its option turning live is swallowed, the
  * window sliding to the press. ⇧⌘⏎ needs a persistent option and focus in the card or the composer, and is refused
  * on a card focus landed on (upstream's landing keys, installed ahead of this listener).
@@ -926,6 +935,7 @@ function usePermissionHotkeys(
 		if (!enabled) return undefined;
 		// The landing keys go first, so ⇧⌘⏎ on a card focus merely landed on never reaches this listener.
 		installLandingKeys(window);
+		trackWindowFocus(window);
 		const onKeyDown = (event: KeyboardEvent) =>
 		{
 			const card = cardRootRef.current;
@@ -937,6 +947,12 @@ function usePermissionHotkeys(
 				return;
 			}
 			if (!approvalHotkeyFocusAllowed(card) || !onScreen(card)) return;
+			if (decision !== "deny" && (justRefocused(window) || !windowFocused(window)))
+			{
+				event.preventDefault();
+				event.stopPropagation();
+				return;
+			}
 			const active = document.activeElement;
 			if (decision === "allow" && isIdleComposer(active) && active.value !== "") return;
 			const now = performance.now();
