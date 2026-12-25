@@ -40,6 +40,8 @@ let windows = new Map<string, ParkWindow>();
 const sawExceeded = new Set<string>();
 /** The flush each session is running; a run only ever sends its own session's messages. */
 const runs = new Map<string, FlushRun>();
+/** Each session's last handled Stop, so coming back to a session never counts its old Stop again. */
+const handledStops = new Map<string, number>();
 /** Upstream `Dr`: the cross-session fire slot. */
 let nextFreeAt = 0;
 let ledgerVersion = 0;
@@ -79,11 +81,12 @@ function getLedgerVersion(): number
 	return ledgerVersion;
 }
 
-/** Test seam: forget every window, run, the exceeded latches and the fire slot. */
+/** Test seam: forget every window, run, handled Stop, the exceeded latches and the fire slot. */
 export function resetParkedPrompts(): void
 {
 	windows = new Map();
 	runs.clear();
+	handledStops.clear();
 	sawExceeded.clear();
 	nextFreeAt = 0;
 	notifyLedger();
@@ -352,12 +355,10 @@ export function useParkedPrompts({
 	}, [archived, bump, busy, flushing, items, sessionId, tick]);
 
 	// A Stop: the auto-sent turn's flush ends as stopped, else upstream `nj` may forfeit the window.
-	const seenInterrupt = useRef(interruptedAt);
 	useEffect(() =>
 	{
-		if (interruptedAt === seenInterrupt.current) return;
-		seenInterrupt.current = interruptedAt;
-		if (interruptedAt === null) return;
+		if (interruptedAt === null || interruptedAt === handledStops.get(sessionId)) return;
+		handledStops.set(sessionId, interruptedAt);
 		const run = runs.get(sessionId);
 		if (run !== undefined)
 		{

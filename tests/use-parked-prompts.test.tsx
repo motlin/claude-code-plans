@@ -729,6 +729,80 @@ describe("useParkedPrompts", () =>
 		expect(result.current.willAutoSend).toBe(true);
 	});
 
+	it("counts a Stop once, so coming back to its session keeps auto-send until a new Stop", async () =>
+	{
+		const {result, deliver, rerender} = setup();
+		act(() =>
+		{
+			result.current.park("Alice's follow-up");
+			result.current.park("Bob's follow-up");
+		});
+		rerender(
+			{
+				interruptedAt: T0,
+			},
+		);
+		rerender(
+			{
+				sessionId: "session-other",
+				interruptedAt: null,
+			},
+		);
+		await advanceTo(DUE);
+		rerender(
+			{
+				sessionId: SESSION,
+				interruptedAt: T0,
+			},
+		);
+		await advanceTo(DUE + 1000);
+		const back =
+		{
+			delivered: [...deliver.mock.calls],
+			items: texts(result.current.items),
+			flushing: result.current.flushing,
+		};
+		rerender(
+			{
+				interruptedAt: Date.now(),
+			},
+		);
+		rerender(
+			{
+				busy: false,
+			},
+		);
+		await advanceTo(DUE + 200_000);
+		expect(
+			{
+				back,
+				afterNewStop:
+				{
+					delivered: deliver.mock.calls,
+					items: texts(result.current.items),
+					flushing: result.current.flushing,
+					willAutoSend: result.current.willAutoSend,
+				},
+			},
+		).toStrictEqual(
+			{
+				back:
+				{
+					delivered: [["Alice's follow-up"]],
+					items: ["Bob's follow-up"],
+					flushing: true,
+				},
+				afterNewStop:
+				{
+					delivered: [["Alice's follow-up"]],
+					items: ["Bob's follow-up"],
+					flushing: false,
+					willAutoSend: false,
+				},
+			},
+		);
+	});
+
 	it("never fires for an archived session", async () =>
 	{
 		dispatchComposerQueue(
