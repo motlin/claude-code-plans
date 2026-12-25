@@ -1,7 +1,7 @@
 import {useId} from "react";
 
 import type {LaunchPermissionMode, ModeChip} from "../lib/launch-options";
-import {MODE_CHIP_CLASS} from "./composer-tokens";
+import {MODE_CHIP_CLASS, MODE_CHIP_LABEL_CLASS} from "./composer-tokens";
 import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 import {Tooltip} from "./ui/tooltip";
@@ -20,7 +20,7 @@ export function ComposerModeChip({chip, onRest}: {chip: ModeChip; onRest: (mode:
 			<span
 				aria-hidden="true"
 				title={warning ?? name}
-				className={`cursor-default truncate ps-md text-body font-control-regular ${warning === undefined ? "text-primary" : "text-warning"}${resting === undefined ? " pe-md" : ""}`}
+				className={`${MODE_CHIP_LABEL_CLASS} ${warning === undefined ? "text-primary" : "text-warning"}${resting === undefined ? " pe-md" : ""}`}
 			>
 				{label}
 			</span>

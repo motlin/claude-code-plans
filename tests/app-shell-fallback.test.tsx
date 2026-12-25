@@ -33,6 +33,9 @@ import
 	ENVIRONMENT_BAR_ROW_CLASS,
 	ENVIRONMENT_BAR_CHIPS_CLASS,
 	ENVIRONMENT_BAR_PLACE_SLOT_CLASS,
+	ENVIRONMENT_CHIP_CLASS,
+	MODE_CHIP_CLASS,
+	MODE_CHIP_LABEL_CLASS,
 	PLACE_CHIP_CLASS,
 	PROMPT_TEXT_CLASS,
 	USAGE_RING_CLASS,
@@ -417,7 +420,7 @@ describe("AppShellFallback", () =>
 		);
 	});
 
-	it("fills the loading chin with the settings defaults the live chin shows: +, the model and effort, the mode, then the usage ring", () =>
+	it("fills the loading chin with the settings defaults the live chin shows: +, the model and effort, no mode for Auto, then the usage ring", () =>
 	{
 		const host = document.createElement("div");
 		const chin = resolveShellChinLabels(
@@ -446,13 +449,13 @@ describe("AppShellFallback", () =>
 			},
 		).toStrictEqual(
 			{
-				readouts: ["+", "Opus 5.5 High", "Auto"],
+				readouts: ["+", "Opus 5.5 High"],
 				ring: 1,
 			},
 		);
 	});
 
-	it("labels the loading chin with the CLI's no-flag start mode when no settings layer sets one", () =>
+	it("leaves the mode off the loading chin when the CLI's no-flag start mode is Auto and no settings layer sets one", () =>
 	{
 		const host = document.createElement("div");
 		host.innerHTML = renderToStaticMarkup(
@@ -479,7 +482,6 @@ describe("AppShellFallback", () =>
 		expect(chinReadouts(host.querySelector('[data-cds="ChatComposerChin"]')!)).toStrictEqual([
 			"+",
 			"Opus 5.5 Medium",
-			"Auto",
 		]);
 	});
 
@@ -731,7 +733,7 @@ describe("AppShellFallback", () =>
 		);
 	});
 
-	it("paints the live composer's tokens so hydration does not jump: the card, a 28px line beside the 28px Add, the 13/20 chin, its 24px triggers with the effort in a muted span, and the 14px ring", () =>
+	it("paints the live composer's tokens so hydration does not jump: the card, a 28px line beside the 28px Add, the 13/20 chin, its 24px model trigger with the effort in a muted span, the mode chip, and the 14px ring", () =>
 	{
 		const host = document.createElement("div");
 		host.innerHTML = renderToStaticMarkup(
@@ -740,7 +742,7 @@ describe("AppShellFallback", () =>
 					{
 						model: "opus",
 						effortLevel: "high",
-						defaultMode: "auto",
+						defaultMode: "plan",
 						defaultModeManaged: false,
 						repoDefaultMode: null,
 						modelManaged: false,
@@ -771,7 +773,7 @@ describe("AppShellFallback", () =>
 				],
 				chin: chin.className,
 				row: chin.querySelector("[data-chin-row]")?.className,
-				mode: mode?.className,
+				mode: [mode?.className, mode?.firstElementChild?.className, mode?.textContent],
 				model: model?.className,
 				modelLabel: model?.firstElementChild?.className,
 				modelSpans: Array.from(model?.firstElementChild?.children ?? [], (span) => [
@@ -793,7 +795,7 @@ describe("AppShellFallback", () =>
 				addIcon: ["Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
 				chin: COMPOSER_CHIN_FRAME_CLASS,
 				row: `${COMPOSER_CHIN_ROW_CLASS} justify-between`,
-				mode: CHIN_TRIGGER_CLASS,
+				mode: [MODE_CHIP_CLASS, `${MODE_CHIP_LABEL_CLASS} text-primary pe-md`, "Plan"],
 				model: CHIN_TRIGGER_CLASS,
 				modelLabel: CHIN_MODEL_LABEL_CLASS,
 				modelSpans: [
@@ -843,7 +845,7 @@ describe("AppShellFallback dock frame", () =>
 		);
 	});
 
-	it("docks the home composer as the hydrated home does: in the quiet-start column, with the environment bar with a place chip before the model, mode and ring instead of the chin", () =>
+	it("docks the home composer as the hydrated home does: in the quiet-start column, with the environment bar with a place chip before the model, mode chip and ring instead of the chin", () =>
 	{
 		const host = document.createElement("div");
 		host.innerHTML = renderToStaticMarkup(
@@ -853,7 +855,7 @@ describe("AppShellFallback dock frame", () =>
 					{
 						model: "opus",
 						effortLevel: "high",
-						defaultMode: "auto",
+						defaultMode: "plan",
 						defaultModeManaged: false,
 						repoDefaultMode: null,
 						modelManaged: false,
@@ -882,6 +884,7 @@ describe("AppShellFallback dock frame", () =>
 				slot: place?.firstElementChild?.className,
 				chip: place?.firstElementChild?.firstElementChild?.className,
 				pickers: pickers?.className,
+				modeSlot: pickers?.children[1]?.className,
 				readouts: chinReadouts(bar!),
 			},
 		).toStrictEqual(
@@ -894,7 +897,8 @@ describe("AppShellFallback dock frame", () =>
 				slot: ENVIRONMENT_BAR_PLACE_SLOT_CLASS,
 				chip: PLACE_CHIP_CLASS,
 				pickers: ENVIRONMENT_PICKERS_CLASS,
-				readouts: ["+", "Opus 5.5 High", "Auto"],
+				modeSlot: ENVIRONMENT_CHIP_CLASS,
+				readouts: ["+", "Opus 5.5 High", "Plan"],
 			},
 		);
 	});

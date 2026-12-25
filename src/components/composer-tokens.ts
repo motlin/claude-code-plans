@@ -120,6 +120,8 @@ export const ENVIRONMENT_CHIP_CLASS = "grid grid-cols-[minmax(3.5rem,max-content
 
 /** The mode chip's box (upstream `composer-mode-chip`). */
 export const MODE_CHIP_CLASS = "flex h-control min-w-0 items-center rounded bg-alpha-1";
+/** The mode's name in the chip; its ink, and its end pad when no X follows, are the caller's. */
+export const MODE_CHIP_LABEL_CLASS = "cursor-default truncate ps-md text-body font-control-regular";
 
 /** Upstream's tucked mode trigger: out of sight and out of the row, but laid out, so its menu has an anchor. */
 export const TUCKED_MODE_CLASS = "pointer-events-none invisible absolute flex w-6";

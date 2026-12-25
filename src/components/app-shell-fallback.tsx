@@ -35,6 +35,9 @@ import
 	ENVIRONMENT_PICKERS_CLASS,
 	ENVIRONMENT_BAR_CHIPS_CLASS,
 	ENVIRONMENT_BAR_PLACE_SLOT_CLASS,
+	ENVIRONMENT_CHIP_CLASS,
+	MODE_CHIP_CLASS,
+	MODE_CHIP_LABEL_CLASS,
 	PLACE_CHIP_CLASS,
 	PROMPT_TEXT_CLASS,
 	USAGE_RING_CLASS,
@@ -69,7 +72,7 @@ const SESSION_ROW_WIDTHS = ["w-3/4", "w-2/3", "w-5/6", "w-1/2", "w-3/5", "w-4/5"
 
 /**
  * Upstream draws its composer while loading: the card with the + and the placeholder, over the
- * chin's mode, model and effort, and usage ring. It reuses the live composer's classes so
+ * chin's model and effort, mode chip, and usage ring. It reuses the live composer's classes so
  * hydration does not move anything. The server fills in the labels from settings.json and records
  * them on the chin, where the hydrating client reads them back. On home the chin's controls sit in
  * the environment bar after a placeholder for the project picker, as the live home composer's do.
@@ -133,10 +136,16 @@ function FallbackComposer({
 	);
 }
 
-/** The chin's model and effort, then its mode, then the usage ring, as the live ComposerChin lays them out. */
+/** The chin's model and effort, then a chip for any mode but Auto, then the usage ring, as the live ComposerChin lays them out. */
 function FallbackChinControls({chin, surface}: {chin: ShellChinLabels | null; surface: "bar" | "chin"})
 {
 	const bar = surface === "bar";
+	// The live chip before its badge settings load: the name alone, and nothing for Auto.
+	const modeChip = chin !== null && chin.mode !== "Auto" && (
+		<span data-fallback-chin-readout="" className={MODE_CHIP_CLASS}>
+			<span className={`${MODE_CHIP_LABEL_CLASS} text-primary pe-md`}>{chin.mode}</span>
+		</span>
+	);
 	const controls = (
 		<>
 			<span data-fallback-chin-readout="" className={CHIN_TRIGGER_CLASS}>
@@ -149,11 +158,7 @@ function FallbackChinControls({chin, surface}: {chin: ShellChinLabels | null; su
 					</span>
 				)}
 			</span>
-			<span className="inline-flex min-w-0">
-				<span data-fallback-chin-readout="" className={CHIN_TRIGGER_CLASS}>
-					{chin?.mode}
-				</span>
-			</span>
+			{modeChip && (bar ? <span className={ENVIRONMENT_CHIP_CLASS}>{modeChip}</span> : modeChip)}
 			<span className={USAGE_RING_WRAPPER_CLASS}>
 				<span className={USAGE_RING_CLASS}>
 					<svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
