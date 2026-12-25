@@ -2244,15 +2244,17 @@ describe("Terminals page: every herdr terminal", () =>
 
 	it("shows why a new terminal failed to start, and offers none while Live terminal input is off", async () =>
 	{
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(
-			Response.json(
-				{
-					error: "herdr is not running",
-					code: "herdr_unavailable",
-				},
-				{
-					status: 502,
-				},
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+			Promise.resolve(
+				Response.json(
+					{
+						error: "herdr is not running",
+						code: "herdr_unavailable",
+					},
+					{
+						status: 502,
+					},
+				),
 			),
 		);
 		const {router} = renderTerminalsAt("/terminals");

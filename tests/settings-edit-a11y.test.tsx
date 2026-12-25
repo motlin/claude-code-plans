@@ -5,7 +5,7 @@ import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {FIELD_DEFINITIONS, OBJECT_EDITORS} from "../src/lib/settings-fields";
-import {FormEditor} from "../src/components/settings/settings-editors";
+import {FormEditor, UnreadableSettingsFile} from "../src/components/settings/settings-editors";
 
 function scalarFixture(): Record<string, unknown>
 {
@@ -245,5 +245,30 @@ describe("settings form editor accessible names", () =>
 				},
 			).value,
 		).toBe("motlin/claude-code-plugins");
+	});
+});
+
+describe("UnreadableSettingsFile", () =>
+{
+	it("says what is wrong with the file and offers nothing to save", () =>
+	{
+		render(
+			<UnreadableSettingsFile
+				filename="settings.json"
+				path="/Users/test/.claude/settings.json"
+				error="settings.json is not valid JSON"
+			/>,
+		);
+		expect(
+			{
+				alert: screen.getByRole("alert").textContent,
+				buttons: screen.queryAllByRole("button").length,
+			},
+		).toStrictEqual(
+			{
+				alert: "settings.json is not valid JSON. Fix /Users/test/.claude/settings.json in a text editor, then reload.",
+				buttons: 0,
+			},
+		);
 	});
 });

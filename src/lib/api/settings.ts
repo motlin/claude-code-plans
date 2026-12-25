@@ -8,6 +8,8 @@ const SettingsFileSchema = z.object(
 		path: z.string(),
 		exists: z.boolean(),
 		content: z.string(),
+		/** Why the file on disk can't be read or saved over; `content` is then empty. */
+		error: z.string().nullable(),
 	},
 );
 export const SettingsResponse = z.array(SettingsFileSchema);

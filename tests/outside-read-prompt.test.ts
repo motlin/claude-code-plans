@@ -234,6 +234,11 @@ describe("readHasSeenOutsideReadPrompt", () =>
 			expected: true,
 		},
 		{
+			name: "the flag set after a byte order mark",
+			contents: '\uFEFF{"hasSeenAutoModeOutsideReadPrompt":true}',
+			expected: true,
+		},
+		{
 			name: "the flag false",
 			contents: '{"hasSeenAutoModeOutsideReadPrompt":false}',
 			expected: false,

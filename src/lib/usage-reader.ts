@@ -1,5 +1,6 @@
 import {readdir, readFile, stat} from "node:fs/promises";
 import {join} from "node:path";
+import {parseJsonText} from "./json-text";
 import {StatuslineSchema} from "./api/statusline";
 import {ClaudeJsonCachedUsageSchema} from "./runtime-schemas";
 import {EMPTY_USAGE, type ScopedUsage, type UsageSummary, type UsageWindow} from "./usage";
@@ -38,7 +39,7 @@ async function readScopedUsage(homeDirectory: string, nowMs: number): Promise<Sc
 	let raw: unknown;
 	try
 	{
-		raw = JSON.parse(await readFile(join(homeDirectory, ".claude.json"), "utf-8"));
+		raw = parseJsonText(await readFile(join(homeDirectory, ".claude.json"), "utf-8"));
 	}
 	catch
 	{

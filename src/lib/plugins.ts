@@ -1,6 +1,7 @@
 import {readdir, readFile, lstat, stat} from "node:fs/promises";
 import {dirname, join, resolve} from "node:path";
 import {homedir} from "node:os";
+import {parseJsonText} from "./json-text";
 import {extractTitle} from "./markdown-utils.server.js";
 import {resolveProjectName} from "./memory.js";
 import {nonEmpty} from "./non-empty";
@@ -251,7 +252,7 @@ export async function readPluginRegistry(claudeDir: string): Promise<z.infer<typ
 	try
 	{
 		const raw = await readFile(join(claudeDir, "plugins", "installed_plugins.json"), "utf-8");
-		return PluginRegistrySchema.safeParse(JSON.parse(raw)).data ?? null;
+		return PluginRegistrySchema.safeParse(parseJsonText(raw)).data ?? null;
 	}
 	catch
 	{
@@ -264,7 +265,7 @@ async function readPluginJson(installPath: string): Promise<z.infer<typeof Plugi
 	try
 	{
 		const raw = await readFile(join(installPath, ".claude-plugin", "plugin.json"), "utf-8");
-		return PluginJsonSchema.safeParse(JSON.parse(raw)).data ?? {};
+		return PluginJsonSchema.safeParse(parseJsonText(raw)).data ?? {};
 	}
 	catch
 	{

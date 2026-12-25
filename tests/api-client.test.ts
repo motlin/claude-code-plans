@@ -63,6 +63,14 @@ describe("apiFetchOptional", () =>
 
 describe("apiFetch", () =>
 {
+	it("ends the message with the error the server sent", async () =>
+	{
+		mockFetch(422, '{"error":"settings.json is not valid JSON"}');
+		await expect(apiFetch("/api/hooks", Schema)).rejects.toThrow(
+			/^\/api\/hooks -> 422 .*: settings\.json is not valid JSON$/,
+		);
+	});
+
 	it("throws a status-aware error on a 404", async () =>
 	{
 		mockFetch(404, "Not Found");

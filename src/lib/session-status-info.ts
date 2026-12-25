@@ -1,6 +1,7 @@
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {z} from "zod";
+import {parseJsonText} from "./json-text";
 import type {SessionStatusInfo} from "./api/sessions";
 import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {type McpServerStatus, type McpStatusDelta, sessionMcpStatuses} from "./session-mcp-statuses";
@@ -153,7 +154,7 @@ async function readAdditionalDirectories(path: string): Promise<string[]>
 {
 	try
 	{
-		const parsed = ClaudeSettingsSchema.safeParse(JSON.parse(await readFile(path, "utf-8")) as unknown);
+		const parsed = ClaudeSettingsSchema.safeParse(parseJsonText(await readFile(path, "utf-8")));
 		if (!parsed.success) return [];
 		return [
 			...(parsed.data.permissions?.additionalDirectories ?? []),

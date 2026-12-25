@@ -1,8 +1,8 @@
 import {chmod, mkdir, readFile, rename, rm, rmdir, stat, writeFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
-import {applyEdits, modify} from "jsonc-parser";
-import {errnoCode, isRecord} from "./narrow";
+import {editJsonText, parseJsonText} from "./json-text";
+import {asRecord, errnoCode} from "./narrow";
 
 /*
  * The CLI's global config, `<CLAUDE_CONFIG_DIR or home>/.claude.json`. The CLI saves it under a proper-lockfile
@@ -30,8 +30,7 @@ export async function readCliConfig(configDir: string): Promise<Record<string, u
 {
 	try
 	{
-		const raw: unknown = JSON.parse(await readFile(configPathIn(configDir), "utf-8"));
-		return isRecord(raw) ? raw : null;
+		return asRecord(parseJsonText(await readFile(configPathIn(configDir), "utf-8"))) ?? null;
 	}
 	catch
 	{
@@ -114,25 +113,10 @@ export async function setCliConfigFlag(configDir: string, key: string): Promise<
 	{
 		const current = await readConfigText(path);
 		const text = current?.text ?? "{}";
-		const parsed: unknown = JSON.parse(text);
-		if (!isRecord(parsed)) throw new Error(`${path} is not a JSON object`);
+		const parsed = asRecord(parseJsonText(text));
+		if (parsed === undefined) throw new Error(`${path} is not a JSON object`);
 		if (parsed[key] === true) return;
-		const edited = applyEdits(
-			text,
-			modify(
-				text,
-				[key],
-				true,
-				{
-					formattingOptions:
-					{
-						insertSpaces: true,
-						tabSize: 2,
-						eol: "\n",
-					},
-				},
-			),
-		);
+		const edited = editJsonText(text, [key], true);
 		const temporaryPath = join(configDir, `${CONFIG_FILENAME}.tmp.${process.pid}.${crypto.randomUUID()}`);
 		try
 		{

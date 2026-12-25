@@ -14,21 +14,12 @@ export const Route = createFileRoute("/api/hooks/status")(
 					{
 						const {homedir} = await import("node:os");
 						const {join} = await import("node:path");
-						const {readFile} = await import("node:fs/promises");
+						const {invalidSettingsResponse, readSettingsJson} = await import("../../lib/settings-file");
 						const settingsPath = join(homedir(), ".claude", "settings.json");
 
-						let existing: Record<string, unknown> = {};
-						try
-						{
-							const raw = await readFile(settingsPath, "utf-8");
-							existing = asRecord(JSON.parse(raw)) ?? {};
-						}
-						catch
-						{
-							// No readable settings file: nothing is installed.
-						}
-
-						const hooks = asRecord(existing["hooks"]);
+						const loaded = await readSettingsJson(settingsPath);
+						if (loaded.kind === "invalid") return invalidSettingsResponse(loaded.message);
+						const hooks = loaded.kind === "loaded" ? asRecord(loaded.json["hooks"]) : undefined;
 						return Response.json(
 							HookStatusResponse.parse(
 								{

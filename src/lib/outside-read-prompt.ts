@@ -1,6 +1,7 @@
 import {readFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
+import {parseJsonText} from "./json-text";
 import type {PendingPermissionRequest} from "./active-session-store";
 
 /** The parts of a PermissionRequest the outside-read check reads. */
@@ -50,7 +51,7 @@ export async function readHasSeenOutsideReadPrompt(configDir: string): Promise<b
 {
 	try
 	{
-		const raw: unknown = JSON.parse(await readFile(join(configDir, ".claude.json"), "utf-8"));
+		const raw = parseJsonText(await readFile(join(configDir, ".claude.json"), "utf-8"));
 		return isRecord(raw) && raw["hasSeenAutoModeOutsideReadPrompt"] === true;
 	}
 	catch

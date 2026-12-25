@@ -10,6 +10,7 @@ import {Menu, MenuContent, MenuRadioGroup, MenuTrigger} from "../src/components/
 import {OPEN_DELAY_MS} from "../src/components/ui/tooltip-classes";
 import {CompactScope} from "./fizzy-lake-off";
 import {hoverTooltip, openTooltip} from "./helpers/tooltip-hover";
+import {ToastProvider} from "../src/components/toast";
 import {MentionMenu} from "../src/components/mention-menu";
 import {fileMentionOption} from "../src/lib/mention-options";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
@@ -744,27 +745,29 @@ describe("Composer mode menu consent guard", () =>
 		);
 		render(
 			<QueryClientProvider client={queryClient}>
-				<CompactScope>
-					<Composer
-						variant="session"
-						draftKey="session-erin"
-						onSend={onSend}
-						chin={CHIN}
-						bypassPermissionsAllowed
-						modeBadges={
-						{
-							defaultMode: null,
-							recommendAuto: true,
-						}}
-						permissionCwd={cwd}
-						{...(live === undefined
-							? {}
-							:
-								{
-									live,
-								})}
-					/>
-				</CompactScope>
+				<ToastProvider>
+					<CompactScope>
+						<Composer
+							variant="session"
+							draftKey="session-erin"
+							onSend={onSend}
+							chin={CHIN}
+							bypassPermissionsAllowed
+							modeBadges={
+							{
+								defaultMode: null,
+								recommendAuto: true,
+							}}
+							permissionCwd={cwd}
+							{...(live === undefined
+								? {}
+								:
+									{
+										live,
+									})}
+						/>
+					</CompactScope>
+				</ToastProvider>
 			</QueryClientProvider>,
 		);
 		return {

@@ -3,7 +3,7 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {Code, SlidersHorizontal, X} from "lucide-react";
 import {useState} from "react";
-import {FormEditor, JsonEditor} from "../components/settings/settings-editors";
+import {FormEditor, JsonEditor, UnreadableSettingsFile} from "../components/settings/settings-editors";
 import {settingsQueryOptions} from "../lib/api/settings";
 
 export const Route = createFileRoute("/settings_/edit")(
@@ -84,19 +84,28 @@ function SettingsEditPage()
 
 			<div className="mt-6 space-y-10">
 				{files.map((file) =>
-					activeTab === "form" ? (
-						<FormEditor
-							key={`form-${file.filename}`}
-							filename={file.filename}
-							initialContent={file.content}
-							path={file.path}
-						/>
+					file.error === null ? (
+						activeTab === "form" ? (
+							<FormEditor
+								key={`form-${file.filename}`}
+								filename={file.filename}
+								initialContent={file.content}
+								path={file.path}
+							/>
+						) : (
+							<JsonEditor
+								key={`json-${file.filename}`}
+								filename={file.filename}
+								initialContent={file.content}
+								path={file.path}
+							/>
+						)
 					) : (
-						<JsonEditor
-							key={`json-${file.filename}`}
+						<UnreadableSettingsFile
+							key={`error-${file.filename}`}
 							filename={file.filename}
-							initialContent={file.content}
 							path={file.path}
+							error={file.error}
 						/>
 					),
 				)}

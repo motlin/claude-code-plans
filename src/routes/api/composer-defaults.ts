@@ -14,7 +14,8 @@ export const Route = createFileRoute("/api/composer-defaults")(
 						const {readFile} = await import("node:fs/promises");
 						const {handleComposerDefaultsRequest, nodeFastModeBlockDependencies} =
 							await import("../../lib/composer-state-server");
-						const readJson = async (path: string) => JSON.parse(await readFile(path, "utf-8")) as unknown;
+						const {parseJsonText} = await import("../../lib/json-text");
+						const readJson = async (path: string) => parseJsonText(await readFile(path, "utf-8"));
 						return handleComposerDefaultsRequest(
 							request,
 							{

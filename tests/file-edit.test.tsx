@@ -624,7 +624,7 @@ describe("save API disk-conflict check", () =>
 		);
 	});
 
-	it("keeps a settings file's byte order mark and CRLF, and leaves the file alone when nothing changed", async () =>
+	it("keeps a settings file's byte order mark and CRLF, and leaves it alone when nothing changed or it is not JSON", async () =>
 	{
 		const settingsFile = join(fixture, ".claude", "settings.json");
 		const disk = '\uFEFF{\r\n  "model": "opus"\r\n}\r\n';
@@ -669,12 +669,29 @@ describe("save API disk-conflict check", () =>
 			status: await save("settings.local.json", '\uFEFF{"model":"haiku"}'),
 			disk: readFileSync(join(fixture, ".claude", "settings.local.json"), "utf8"),
 		};
+		writeFileSync(settingsFile, "{not json");
+		const reloaded = await serverHandlers(SettingsRoute).GET(
+			{
+				params:
+				{
+					filename: "",
+				},
+				request: new Request("http://localhost/api/settings"),
+			},
+		);
+		const invalid =
+		{
+			file: SettingsResponse.parse(await reloaded.json())[0],
+			status: await save("settings.json", '{"model":"haiku"}'),
+			disk: readFileSync(settingsFile, "utf8"),
+		};
 		expect(
 			{
 				file,
 				untouched,
 				edited,
 				created,
+				invalid,
 			},
 		).toStrictEqual(
 			{
@@ -684,6 +701,7 @@ describe("save API disk-conflict check", () =>
 					path: settingsFile,
 					exists: true,
 					content: '{\n  "model": "opus"\n}',
+					error: null,
 				},
 				untouched:
 				{
@@ -700,6 +718,19 @@ describe("save API disk-conflict check", () =>
 				{
 					status: 200,
 					disk: '\uFEFF{\n  "model": "haiku"\n}\n',
+				},
+				invalid:
+				{
+					file:
+					{
+						filename: "settings.json",
+						path: settingsFile,
+						exists: true,
+						content: "",
+						error: "settings.json is not valid JSON",
+					},
+					status: 422,
+					disk: "{not json",
 				},
 			},
 		);

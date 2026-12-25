@@ -42,6 +42,7 @@ export const Route = createFileRoute("/api/sessions/$id/composer-state")(
 						const {homedir} = await import("node:os");
 						const {readFile, stat} = await import("node:fs/promises");
 						const {getCacheDir} = await import("../../lib/db/connection");
+						const {parseJsonText} = await import("../../lib/json-text");
 						return handleComposerStateRequest(
 							params.id,
 							{
@@ -59,9 +60,7 @@ export const Route = createFileRoute("/api/sessions/$id/composer-state")(
 									};
 								},
 								readSettings: async () =>
-									JSON.parse(
-										await readFile(join(homedir(), ".claude", "settings.json"), "utf-8"),
-									) as unknown,
+									parseJsonText(await readFile(join(homedir(), ".claude", "settings.json"), "utf-8")),
 							},
 						);
 					},

@@ -4,6 +4,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
+import {ToastProvider} from "../src/components/toast";
 import {type AllowAndSwitchToAutoInput, useAllowAndSwitchToAuto} from "../src/components/use-allow-and-switch-to-auto";
 import type {PermissionModeConsent} from "../src/lib/api/permission-mode-consent";
 import type {HerdrAllowAutoVia} from "../src/lib/api/herdr";
@@ -32,11 +33,14 @@ function setup({
 	mode = "default",
 	via = "row",
 	sendError = null,
+	saveError = null,
 }: {
 	consent: PermissionModeConsent;
 	mode?: string;
 	via?: HerdrAllowAutoVia;
 	sendError?: Error | null;
+	/** The server's reason for refusing to store the consent. */
+	saveError?: string | null;
 })
 {
 	const posts: unknown[] = [];
@@ -46,6 +50,17 @@ function setup({
 		if (init?.method === "POST")
 		{
 			posts.push(JSON.parse(String(init.body)));
+			if (saveError !== null)
+				return Promise.resolve(
+					Response.json(
+						{
+							error: saveError,
+						},
+						{
+							status: 409,
+						},
+					),
+				);
 			return Promise.resolve(
 				Response.json(
 					{
@@ -119,7 +134,9 @@ function setup({
 	);
 	render(
 		<QueryClientProvider client={queryClient}>
-			<Harness />
+			<ToastProvider>
+				<Harness />
+			</ToastProvider>
 		</QueryClientProvider>,
 	);
 	return {
@@ -236,7 +253,7 @@ describe("useAllowAndSwitchToAuto", () =>
 		);
 	});
 
-	it("asks for consent first, then switches on Enable auto mode", async () =>
+	it("asks for consent first, then switches on Enable auto mode, and says when the consent was not saved", async () =>
 	{
 		// Real time still runs so queries settle; the jump below clears the dialog's 600ms confirm guard.
 		vi.useFakeTimers(
@@ -252,6 +269,7 @@ describe("useAllowAndSwitchToAuto", () =>
 		const {input, outcome, posts} = setup(
 			{
 				consent: NOT_CONSENTED,
+				saveError: "settings.json is not valid JSON",
 			},
 		);
 		fireEvent.click(
@@ -287,9 +305,12 @@ describe("useAllowAndSwitchToAuto", () =>
 				before,
 				after: calls(input),
 				posts,
+				notSaved: (await screen.findByText(/Could not save your choice/)).textContent,
 			},
 		).toStrictEqual(
 			{
+				notSaved:
+					"Could not save your choice: /api/permission-mode-consent -> 409 : settings.json is not valid JSON",
 				title: "Enable auto mode?",
 				before:
 				{

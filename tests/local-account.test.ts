@@ -12,7 +12,7 @@ function fixtureHome(claudeJson: unknown): string
 	homes.push(home);
 	if (claudeJson !== undefined)
 	{
-		writeFileSync(join(home, ".claude.json"), JSON.stringify(claudeJson));
+		writeFileSync(join(home, ".claude.json"), `\uFEFF${JSON.stringify(claudeJson)}`);
 	}
 	return home;
 }

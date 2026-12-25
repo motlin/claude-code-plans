@@ -1,5 +1,6 @@
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
+import {parseJsonText} from "./json-text";
 import
 {
 	extractDevServerUrls,
@@ -47,7 +48,7 @@ async function readLaunchJson(cwd: string): Promise<DevServer[]>
 	try
 	{
 		const text = await readFile(join(cwd, ".claude", "launch.json"), "utf-8");
-		return launchJsonDevServers(JSON.parse(text));
+		return launchJsonDevServers(parseJsonText(text));
 	}
 	catch
 	{

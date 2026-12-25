@@ -45,6 +45,7 @@ import {initPendingApprovalsCache} from "./lib/db/pending-approvals-cache";
 import {startTerminalHostEvents} from "./lib/terminal-host";
 import {getHeadlessRegistry, initHeadlessRegistry} from "./lib/headless/registry";
 import {resolveFileSearchRoots} from "./lib/config";
+import {parseJsonText} from "./lib/json-text";
 import type {RecursiveWatcher} from "./lib/recursive-watch";
 import {initPrStatusService, stopPrStatusService} from "./lib/pr-status-service";
 import {holdRequestsUntil, takeOverServerShutdown} from "./lib/server-shutdown";
@@ -65,7 +66,7 @@ const SETTINGS_FILE = join(homedir(), ".claude", "settings.json");
 
 async function readClaudeSettings(): Promise<unknown>
 {
-	return JSON.parse(await readFile(SETTINGS_FILE, "utf-8")) as unknown;
+	return parseJsonText(await readFile(SETTINGS_FILE, "utf-8"));
 }
 
 let stopHerdrEventBridge: (() => void) | null = null;

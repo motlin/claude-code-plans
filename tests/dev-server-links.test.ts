@@ -353,7 +353,7 @@ describe("readSessionDevServers", () =>
 		mkdirSync(join(tempDir, ".claude"));
 		writeFileSync(
 			join(tempDir, ".claude", "launch.json"),
-			JSON.stringify(
+			`\uFEFF${JSON.stringify(
 				{
 					version: "0.0.1",
 					configurations: [
@@ -363,7 +363,7 @@ describe("readSessionDevServers", () =>
 						},
 					],
 				},
-			),
+			)}`,
 		);
 		const fetchImpl = vi.fn<typeof fetch>(async (input) =>
 		{

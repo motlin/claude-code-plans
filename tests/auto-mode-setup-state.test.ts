@@ -227,7 +227,7 @@ describe("handleAutoModeSetupGet", () =>
 
 	it("reads the CLI's own files and the session count", async () =>
 	{
-		writeFileSync(join(home, ".claude.json"), JSON.stringify(MACHINE_CLAUDE_JSON));
+		writeFileSync(join(home, ".claude.json"), `\uFEFF${JSON.stringify(MACHINE_CLAUDE_JSON)}`);
 		writeFileSync(
 			join(home, ".claude", "settings.json"),
 			JSON.stringify(
@@ -239,7 +239,7 @@ describe("handleAutoModeSetupGet", () =>
 				},
 			),
 		);
-		writeFileSync(join(project, ".claude", "settings.local.json"), JSON.stringify(WITH_ENVIRONMENT));
+		writeFileSync(join(project, ".claude", "settings.local.json"), `\uFEFF${JSON.stringify(WITH_ENVIRONMENT)}`);
 		expect([await get(), await get(`?cwd=${encodeURIComponent(project)}`)]).toStrictEqual([
 			{
 				status: 200,

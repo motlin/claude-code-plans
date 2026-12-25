@@ -11,7 +11,14 @@ import {addPermissionModeAck, getPermissionModeAcks} from "./db/permission-mode-
 import {recordAck} from "./permission-mode-consent";
 import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {rejectCrossSite} from "./same-origin-guard";
-import {editSettingsText, loadSettings, settingsPathIn, writeSettingsAtomically} from "./settings-file";
+import
+{
+	editSettingsText,
+	InvalidSettingsError,
+	loadSettings,
+	settingsPathIn,
+	writeSettingsAtomically,
+} from "./settings-file";
 
 /*
  * The permission mode guard's store. Auto consent and the Bypass opt-in live in the CLI's own files, read and written
@@ -85,14 +92,15 @@ async function acceptBypassInSettings(claudeDir: string): Promise<void>
 {
 	const path = settingsPathIn(claudeDir);
 	const loaded = await loadSettings(path);
-	if (loaded.kind === "invalid") return;
+	if (loaded.kind === "invalid") throw new InvalidSettingsError(loaded.message);
 	if (loaded.kind === "loaded" && loaded.settings.skipDangerousModePermissionPrompt === true) return;
 	const edited = editSettingsText(
 		loaded.kind === "loaded" ? loaded.text : "{}\n",
 		["skipDangerousModePermissionPrompt"],
 		true,
 	);
-	if (edited.ok) await writeSettingsAtomically(path, claudeDir, edited.text);
+	if (!edited.ok) throw new InvalidSettingsError(edited.message);
+	await writeSettingsAtomically(path, claudeDir, edited.text);
 }
 
 async function recordPermissionModeConsent(
@@ -164,7 +172,7 @@ export async function handlePermissionModeConsentPost(
 				error: error instanceof Error ? error.message : String(error),
 			},
 			{
-				status: 500,
+				status: error instanceof InvalidSettingsError ? 409 : 500,
 			},
 		);
 	}

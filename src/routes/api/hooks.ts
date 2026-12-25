@@ -3,6 +3,7 @@ import {withMethodNotAllowed} from "../../lib/api/method-not-allowed";
 import {z} from "zod";
 import {HookMutationResponse} from "../../lib/api/hooks";
 import {rejectCrossSite} from "../../lib/same-origin-guard";
+import {withFormatOf} from "../../lib/line-endings";
 import {asRecord} from "../../lib/narrow";
 import
 {
@@ -45,39 +46,18 @@ async function backupSettings(settingsPath: string, raw: string | undefined): Pr
 	return backupPath;
 }
 
-async function readSettings(settingsPath: string): Promise<
+/** Back up `original`, then replace it with `settings`, keeping its byte order mark and line endings. */
+async function saveSettings(
+	settingsPath: string,
+	original: string | undefined,
+	settings: Record<string, unknown>,
+): Promise<Response>
 {
-	raw: string | undefined;
-	parsed: Record<string, unknown> | undefined;
-}>
-{
-	const {readFile} = await import("node:fs/promises");
-	let raw: string | undefined;
-	try
-	{
-		raw = await readFile(settingsPath, "utf-8");
-	}
-	catch
-	{
-		return {
-			raw: undefined,
-			parsed: undefined,
-		};
-	}
-	try
-	{
-		return {
-			raw,
-			parsed: asRecord(JSON.parse(raw)),
-		};
-	}
-	catch
-	{
-		return {
-			raw,
-			parsed: undefined,
-		};
-	}
+	const {writeFile} = await import("node:fs/promises");
+	const text = JSON.stringify(settings, null, 2) + "\n";
+	const backupPath = await backupSettings(settingsPath, original);
+	await writeFile(settingsPath, original === undefined ? text : withFormatOf(original, text), "utf-8");
+	return mutationResponse(settingsPath, backupPath);
 }
 
 /**
@@ -134,7 +114,7 @@ export const Route = createFileRoute("/api/hooks")(
 						if (rejection) return rejection;
 
 						const {claudeHome, join} = await claudeHomeJoin();
-						const {writeFile, mkdir} = await import("node:fs/promises");
+						const {mkdir} = await import("node:fs/promises");
 						const body = HooksMutationBody.parse(await request.json().catch(() => ({})));
 						const settingsPath = join(claudeHome, "settings.json");
 						const config = generateHooksConfig(
@@ -158,9 +138,10 @@ export const Route = createFileRoute("/api/hooks")(
 							},
 						);
 
-						// An unreadable or invalid file starts fresh; the backup keeps its bytes.
-						const {raw, parsed} = await readSettings(settingsPath);
-						const existing = parsed ?? {};
+						const {invalidSettingsResponse, readSettingsJson} = await import("../../lib/settings-file");
+						const loaded = await readSettingsJson(settingsPath);
+						if (loaded.kind === "invalid") return invalidSettingsResponse(loaded.message);
+						const existing = loaded.kind === "loaded" ? loaded.json : {};
 						const existingHooks = asRecord(existing["hooks"]) ?? {};
 						for (const [eventName, matchers] of Object.entries(config.hooks))
 						{
@@ -174,9 +155,7 @@ export const Route = createFileRoute("/api/hooks")(
 						// worktree handling must go; other tools' hooks there stay.
 						existing["hooks"] = stripManagedHooks(existingHooks, new Set(NEVER_INSTALLED_HOOK_EVENTS));
 
-						const backupPath = await backupSettings(settingsPath, raw);
-						await writeFile(settingsPath, JSON.stringify(existing, null, 2) + "\n", "utf-8");
-						return mutationResponse(settingsPath, backupPath);
+						return saveSettings(settingsPath, loaded.kind === "loaded" ? loaded.text : undefined, existing);
 					},
 					DELETE: async ({request}: {request: Request}) =>
 					{
@@ -184,11 +163,13 @@ export const Route = createFileRoute("/api/hooks")(
 						if (rejection) return rejection;
 
 						const {claudeHome, join} = await claudeHomeJoin();
-						const {writeFile} = await import("node:fs/promises");
 						const settingsPath = join(claudeHome, "settings.json");
 
-						const {raw, parsed: existing} = await readSettings(settingsPath);
-						if (existing === undefined) return mutationResponse(settingsPath, undefined);
+						const {invalidSettingsResponse, readSettingsJson} = await import("../../lib/settings-file");
+						const loaded = await readSettingsJson(settingsPath);
+						if (loaded.kind === "invalid") return invalidSettingsResponse(loaded.message);
+						if (loaded.kind === "missing") return mutationResponse(settingsPath, undefined);
+						const existing = loaded.json;
 
 						const managedEvents = new Set<string>([...HOOK_EVENT_NAMES, ...NEVER_INSTALLED_HOOK_EVENTS]);
 						const existingHooks = asRecord(existing["hooks"]) ?? {};
@@ -203,9 +184,7 @@ export const Route = createFileRoute("/api/hooks")(
 										hooks: remainingHooks,
 									};
 
-						const backupPath = await backupSettings(settingsPath, raw);
-						await writeFile(settingsPath, JSON.stringify(updated, null, 2) + "\n", "utf-8");
-						return mutationResponse(settingsPath, backupPath);
+						return saveSettings(settingsPath, loaded.text, updated);
 					},
 				},
 			),

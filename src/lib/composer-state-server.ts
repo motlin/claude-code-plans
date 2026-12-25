@@ -1,3 +1,4 @@
+import {parseJsonText} from "./json-text";
 import {StatuslineSchema, SESSION_ID_PATTERN} from "./api/statusline";
 import {defaultCliConfigDir, readCliConfig} from "./cli-global-config";
 import type {CliFallbackMode, ComposerDefaults, ComposerServerState} from "./composer-state";
@@ -420,7 +421,7 @@ export async function nodeFastModeBlockDependencies(): Promise<Required<FastMode
 	const configDir = defaultCliConfigDir();
 	return {
 		env: process.env,
-		readManagedSettings: async () => JSON.parse(await readFile(path, "utf-8")) as unknown,
+		readManagedSettings: async () => parseJsonText(await readFile(path, "utf-8")),
 		managedSettingsPath: path,
 		readCliConfig: async () => readCliConfig(configDir),
 	};

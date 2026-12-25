@@ -25,7 +25,7 @@ function writeJson(path: string, value: unknown): void
 			recursive: true,
 		},
 	);
-	writeFileSync(path, JSON.stringify(value, null, 2));
+	writeFileSync(path, `\uFEFF${JSON.stringify(value, null, 2)}`);
 }
 
 beforeEach(() =>

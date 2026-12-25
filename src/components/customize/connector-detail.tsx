@@ -313,6 +313,7 @@ export function ToolPermissions({
 				},
 			);
 			const file = files.find((candidate) => candidate.filename === "settings.json");
+			if (file !== undefined && file.error !== null) throw new Error(file.error);
 			const parsed: unknown = JSON.parse(file?.content ?? "{}");
 			if (!isRecord(parsed)) throw new Error("settings.json is not a JSON object");
 			const permissions = isRecord(parsed["permissions"]) ? parsed["permissions"] : {};

@@ -54,7 +54,7 @@ function fixture():
 
 function writeJson(path: string, value: unknown): void
 {
-	writeFileSync(path, JSON.stringify(value));
+	writeFileSync(path, `\uFEFF${JSON.stringify(value)}`);
 }
 
 describe("readSessionStatusInfo", () =>

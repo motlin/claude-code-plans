@@ -2,7 +2,7 @@
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {cleanup, render, screen} from "@testing-library/react";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {HookSetup} from "../src/components/hook-setup";
 import {hookStatusQueryOptions} from "../src/lib/api/hooks";
 import {generateHooksConfig, hookInstallStatus} from "../src/lib/hook-config";
@@ -13,6 +13,7 @@ stubSettings();
 afterEach(() =>
 {
 	cleanup();
+	vi.restoreAllMocks();
 });
 
 const HERDR_SCRIPT = "bash '/Users/test/.claude/hooks/herdr-agent-state.sh' session";
@@ -70,6 +71,48 @@ function itemsOf(name: string): string[]
 
 describe("HookSetup", () =>
 {
+	it("says why the hooks can't be read when settings.json is not valid JSON", async () =>
+	{
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			Response.json(
+				{
+					error: "settings.json is not valid JSON",
+				},
+				{
+					status: 422,
+				},
+			),
+		);
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						retry: false,
+					},
+				},
+			},
+		);
+		render(
+			<QueryClientProvider client={queryClient}>
+				<HookSetup />
+			</QueryClientProvider>,
+		);
+		const alert = await screen.findByRole("alert");
+		expect(
+			{
+				alert: alert.textContent,
+				status: screen.queryByRole("status"),
+			},
+		).toStrictEqual(
+			{
+				alert: "/api/hooks/status -> 422 : settings.json is not valid JSON",
+				status: null,
+			},
+		);
+	});
+
 	it("shows a full current install as on, with no pending changes", () =>
 	{
 		renderWith(generateHooksConfig().hooks);

@@ -149,6 +149,7 @@ const SETTINGS_FILES = [
 		path: "/Users/test/.claude/settings.json",
 		exists: true,
 		content: JSON.stringify(SETTINGS_JSON, null, 2),
+		error: null,
 	},
 ];
 
@@ -482,6 +483,89 @@ describe("connector detail", () =>
 						deny: ["mcp__render__delete_service"],
 					},
 				},
+			},
+		);
+	});
+
+	it("saves nothing and says why when settings.json became invalid JSON", async () =>
+	{
+		const fetcher = vi.fn<typeof fetch>(async (input, init) =>
+			Promise.resolve(
+				init?.method === "PUT"
+					? Response.json(
+							{
+								path: "/Users/test/.claude/settings.json",
+							},
+						)
+					: String(input) === "/api/settings"
+						? Response.json(
+								SETTINGS_FILES.map((file) => (
+								{
+									...file,
+									content: "",
+									error: "settings.json is not valid JSON",
+								})),
+							)
+						: Response.json(
+								{
+									error: "unexpected",
+								},
+								{
+									status: 500,
+								},
+							),
+			),
+		);
+		vi.stubGlobal("fetch", fetcher);
+		await renderAt(`/customize/connectors/id/${RENDER_SLUG}`);
+		await screen.findByRole(
+			"heading",
+			{
+				level: 2,
+				name: "render",
+			},
+		);
+
+		await actAndSettle(() =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"switch",
+					{
+						name: "Edit tool permissions",
+					},
+				),
+			);
+		});
+		await actAndSettle(() =>
+		{
+			fireEvent.click(
+				within(
+					screen.getByRole(
+						"radiogroup",
+						{
+							name: "list_services",
+						},
+					),
+				).getByRole(
+					"radio",
+					{
+						name: "Needs approval",
+					},
+				),
+			);
+		});
+
+		const message = await screen.findByText(/^Could not save/);
+		expect(
+			{
+				message: message.textContent,
+				puts: fetcher.mock.calls.filter(([, init]) => init?.method === "PUT").length,
+			},
+		).toStrictEqual(
+			{
+				message: "Could not save: settings.json is not valid JSON",
+				puts: 0,
 			},
 		);
 	});

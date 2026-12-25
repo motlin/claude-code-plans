@@ -3,7 +3,14 @@ import {defaultCliConfigDir, readCliConfig, setCliConfigFlag} from "./cli-global
 import {isRecord} from "./narrow";
 import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {rejectCrossSite} from "./same-origin-guard";
-import {editSettingsText, loadSettings, settingsPathIn, writeSettingsAtomically} from "./settings-file";
+import
+{
+	editSettingsText,
+	InvalidSettingsError,
+	loadSettings,
+	settingsPathIn,
+	writeSettingsAtomically,
+} from "./settings-file";
 
 /*
  * Upstream's Auto default notice and nudge, keyed off the CLI's own state so neither the browser nor a terminal shows
@@ -85,10 +92,6 @@ async function readAutoDefaultOffer(dependencies: AutoDefaultOfferDependencies):
 	};
 }
 
-class SettingsConflict extends Error
-{
-}
-
 /** CLI `ALo` for an answer: returns early once answered, writes Auto on accept, then marks the nudge seen. */
 async function answerNudge(dependencies: AutoDefaultOfferDependencies, choice: "accept" | "decline"): Promise<void>
 {
@@ -97,7 +100,7 @@ async function answerNudge(dependencies: AutoDefaultOfferDependencies, choice: "
 	{
 		const path = settingsPathIn(dependencies.claudeDir);
 		const loaded = await loadSettings(path);
-		if (loaded.kind === "invalid") throw new SettingsConflict(loaded.message);
+		if (loaded.kind === "invalid") throw new InvalidSettingsError(loaded.message);
 		if (loaded.kind === "missing" || loaded.settings.permissions?.defaultMode !== "auto")
 		{
 			const edited = editSettingsText(
@@ -105,7 +108,7 @@ async function answerNudge(dependencies: AutoDefaultOfferDependencies, choice: "
 				["permissions", "defaultMode"],
 				"auto",
 			);
-			if (!edited.ok) throw new SettingsConflict(edited.message);
+			if (!edited.ok) throw new InvalidSettingsError(edited.message);
 			await writeSettingsAtomically(path, dependencies.claudeDir, edited.text);
 		}
 	}
@@ -164,7 +167,7 @@ export async function handleAutoDefaultOfferPost(
 				error: error instanceof Error ? error.message : String(error),
 			},
 			{
-				status: error instanceof SettingsConflict ? 409 : 500,
+				status: error instanceof InvalidSettingsError ? 409 : 500,
 			},
 		);
 	}

@@ -103,6 +103,25 @@ function HighlightedLine({tokens}: {tokens: ThemedToken[]})
 	);
 }
 
+/** Stands in for a file's editor while the app can't read it, so nothing can be saved over it. */
+export function UnreadableSettingsFile({filename, path, error}: {filename: string; path: string; error: string})
+{
+	return (
+		<section className="space-y-3">
+			<h2 className="text-sm font-semibold text-primary">{FILE_LABELS[filename] ?? filename}</h2>
+			<div
+				role="alert"
+				className="flex items-start gap-2 rounded-md border border-danger-000/30 bg-danger-000/5 px-3 py-2 text-sm text-danger-000"
+			>
+				<AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+				<span>
+					{error}. Fix <span className="font-mono text-xs">{path}</span> in a text editor, then reload.
+				</span>
+			</div>
+		</section>
+	);
+}
+
 export function JsonEditor({filename, initialContent, path}: {filename: string; initialContent: string; path: string})
 {
 	const draftRef = useRef(initialContent);

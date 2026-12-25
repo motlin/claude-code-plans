@@ -16,8 +16,10 @@ import
 	recordAck,
 } from "../lib/permission-mode-consent";
 import {bidiIsolatedText, bidiRuns, visibleSingleLine} from "../lib/visible-text";
+import {errorMessage} from "../lib/narrow";
 import {ConfirmDialog} from "./confirm-dialog";
 import {ExternalTextLink} from "./external-text-link";
+import {useToast} from "./toast-context";
 
 /*
  * Upstream cbf7370a7 (live 2026-11-21) after tailwind-merge. The "Workspace details" region bleeds to the dialog's
@@ -241,6 +243,7 @@ export function PermissionModeConsentGate({
 })
 {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const [asking, setAsking] = useState<GuardRequest | null>(null);
 	useEffect(() =>
 	{
@@ -317,13 +320,20 @@ export function PermissionModeConsentGate({
 			{
 				queryClient.setQueryData(key, stored);
 			})
-			.catch(async () =>
-				queryClient.invalidateQueries(
+			.catch(async (error: unknown) =>
+			{
+				toast(
+					{
+						kind: "error",
+						message: `Could not save your choice: ${errorMessage(error)}`,
+					},
+				);
+				await queryClient.invalidateQueries(
 					{
 						queryKey: key,
 					},
-				),
-			);
+				);
+			});
 		setAsking(null);
 		onSettled();
 		asking.proceed(true);

@@ -59,7 +59,7 @@ export function HookSetup()
 	} | null>(null);
 	const [showJson, setShowJson] = useState(false);
 
-	const {data: status} = useQuery(hookStatusQueryOptions);
+	const {data: status, error: statusError} = useQuery(hookStatusQueryOptions);
 	const installMutation = useInstallHooks();
 	const uninstallMutation = useUninstallHooks();
 	const installing = installMutation.isPending;
@@ -154,6 +154,15 @@ export function HookSetup()
 				WorktreeCreate and WorktreeRemove are never installed: a hook on either replaces git’s own worktree
 				handling.
 			</p>
+
+			{statusError && (
+				<div
+					role="alert"
+					className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300"
+				>
+					{errorMessage(statusError)}
+				</div>
+			)}
 
 			{status && (
 				<div

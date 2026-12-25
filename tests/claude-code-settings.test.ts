@@ -166,6 +166,40 @@ describe("patchClaudeCodeSetting", () =>
 		);
 	});
 
+	it("keeps the file's byte order mark and CRLF, on an edited key and an added one", async () =>
+	{
+		const original = `\uFEFF${ORIGINAL.replaceAll("\n", "\r\n")}`;
+		const patch = async (key: "outputStyle" | "enableWorkflows", value: unknown, expectedMtimeMs: number) =>
+			patchClaudeCodeSetting(
+				claudeDir,
+				{
+					key,
+					value,
+					expectedMtimeMs,
+				},
+			);
+		const edited = await patch("outputStyle", "Explanatory", writeSettings(original));
+		const editedText = readSettings();
+		const added = await patch("enableWorkflows", true, statSync(settingsPath).mtimeMs);
+		expect(
+			{
+				edited: edited.ok,
+				editedText,
+				added: added.ok,
+				addedText: readSettings(),
+			},
+		).toStrictEqual(
+			{
+				edited: true,
+				editedText: original.replace('"Learning"', '"Explanatory"'),
+				added: true,
+				addedText: original
+					.replace('"Learning"', '"Explanatory"')
+					.replace("    }\r\n}\r\n", '    },\r\n    "enableWorkflows": true\r\n}\r\n'),
+			},
+		);
+	});
+
 	it("removes the key when the value is undefined", async () =>
 	{
 		const mtimeMs = writeSettings(ORIGINAL);

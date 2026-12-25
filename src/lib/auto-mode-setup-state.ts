@@ -1,6 +1,7 @@
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {z} from "zod";
+import {parseJsonText} from "./json-text";
 import type {AutoModeSetup, AutoModeSetupState} from "./api/auto-mode-setup";
 import {defaultCliConfigDir, readCliConfig} from "./cli-global-config";
 import {readAutoModeIsDefault} from "./permission-mode-consent-server";
@@ -117,7 +118,7 @@ async function readJson(path: string): Promise<unknown>
 {
 	try
 	{
-		return JSON.parse(await readFile(path, "utf-8")) as unknown;
+		return parseJsonText(await readFile(path, "utf-8"));
 	}
 	catch
 	{

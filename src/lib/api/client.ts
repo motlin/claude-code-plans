@@ -1,12 +1,12 @@
-import type {z} from "zod";
+import {z} from "zod";
 
 export class ApiResponseError extends Error
 {
 	readonly status: number;
 
-	constructor(url: string, response: Response)
+	constructor(url: string, response: Response, detail: string | null = null)
 	{
-		super(`${url} -> ${response.status} ${response.statusText}`);
+		super(`${url} -> ${response.status} ${response.statusText}${detail === null ? "" : `: ${detail}`}`);
 		this.name = "ApiResponseError";
 		this.status = response.status;
 	}
@@ -26,11 +26,24 @@ export function resolveUrl(url: string): string
 	return `http://127.0.0.1:${port}${url}`;
 }
 
+const ErrorBodySchema = z.object(
+	{
+		error: z.string(),
+	},
+);
+
+/** The `{error}` message of a refused request, or null when the body is anything else. */
+async function errorDetail(response: Response): Promise<string | null>
+{
+	const body: unknown = await response.json().catch(() => null);
+	return ErrorBodySchema.safeParse(body).data?.error ?? null;
+}
+
 async function parseOk<S extends z.ZodType>(url: string, schema: S, res: Response): Promise<z.infer<S>>
 {
 	if (!res.ok)
 	{
-		throw new ApiResponseError(url, res);
+		throw new ApiResponseError(url, res, await errorDetail(res));
 	}
 	const json: unknown = await res.json();
 	return schema.parse(json);

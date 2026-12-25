@@ -1,9 +1,10 @@
 import {mkdir, readFile, rename, rm, stat, writeFile} from "node:fs/promises";
 import {homedir} from "node:os";
-import {join} from "node:path";
-import {applyEdits, type FormattingOptions, modify, type JSONPath} from "jsonc-parser";
+import {basename, join} from "node:path";
+import type {JSONPath} from "jsonc-parser";
 import {ClaudeSettingsSchema} from "./runtime-schemas";
-import {errnoCode} from "./narrow";
+import {editJsonText, parseJsonText} from "./json-text";
+import {asRecord, errnoCode} from "./narrow";
 
 /** Shared guarded read / edit / atomic write of ~/.claude/settings.json. */
 
@@ -17,16 +18,31 @@ const INVALID_SETTINGS_SCHEMA = "settings.json does not match the settings schem
 
 export type ParsedSettings = ReturnType<typeof ClaudeSettingsSchema.parse>;
 
+interface MissingSettings
+{
+	kind: "missing";
+}
+
+interface InvalidSettings
+{
+	kind: "invalid";
+	message: string;
+}
+
+export type SettingsJson =
+	| MissingSettings
+	| InvalidSettings
+	|
+	  {
+			kind: "loaded";
+			text: string;
+			mtimeMs: number;
+			json: Record<string, unknown>;
+	  };
+
 export type LoadedSettings =
-	|
-	  {
-			kind: "missing";
-	  }
-	|
-	  {
-			kind: "invalid";
-			message: string;
-	  }
+	| MissingSettings
+	| InvalidSettings
 	|
 	  {
 			kind: "loaded";
@@ -45,7 +61,8 @@ export function settingsPathIn(claudeDir: string): string
 	return join(claudeDir, SETTINGS_FILENAME);
 }
 
-export async function loadSettings(path: string): Promise<LoadedSettings>
+/** A settings file's text and JSON object, not checked against the schema. A read error other than "missing" throws. */
+export async function readSettingsJson(path: string): Promise<SettingsJson>
 {
 	let text: string;
 	let mtimeMs: number;
@@ -62,19 +79,37 @@ export async function loadSettings(path: string): Promise<LoadedSettings>
 			};
 		throw error;
 	}
-	let json: unknown;
+	let parsed: unknown;
 	try
 	{
-		json = JSON.parse(text);
+		parsed = parseJsonText(text);
 	}
 	catch
 	{
 		return {
 			kind: "invalid",
-			message: INVALID_SETTINGS_JSON,
+			message: `${basename(path)} is not valid JSON`,
 		};
 	}
-	const parsed = ClaudeSettingsSchema.safeParse(json);
+	const json = asRecord(parsed);
+	if (json === undefined)
+		return {
+			kind: "invalid",
+			message: `${basename(path)} is not a JSON object`,
+		};
+	return {
+		kind: "loaded",
+		text,
+		mtimeMs,
+		json,
+	};
+}
+
+export async function loadSettings(path: string): Promise<LoadedSettings>
+{
+	const read = await readSettingsJson(path);
+	if (read.kind !== "loaded") return read;
+	const parsed = ClaudeSettingsSchema.safeParse(read.json);
 	if (!parsed.success)
 		return {
 			kind: "invalid",
@@ -82,29 +117,35 @@ export async function loadSettings(path: string): Promise<LoadedSettings>
 		};
 	return {
 		kind: "loaded",
-		text,
-		mtimeMs,
+		text: read.text,
+		mtimeMs: read.mtimeMs,
 		settings: parsed.data,
 	};
 }
 
-/** Keep the file's own indentation and line endings for the edited region. */
-function detectFormatting(text: string): FormattingOptions
+/** The answer to a request that needs a settings file the app can't read; nothing was written. */
+export function invalidSettingsResponse(message: string): Response
 {
-	const eol = text.includes("\r\n") ? "\r\n" : "\n";
-	const indent = /\n([ \t]+)\S/.exec(text)?.[1] ?? "  ";
-	const insertSpaces = !indent.startsWith("\t");
-	return {
-		insertSpaces,
-		tabSize: insertSpaces ? indent.length : 1,
-		eol,
-	};
+	return Response.json(
+		{
+			error: message,
+		},
+		{
+			status: 422,
+			headers: SETTINGS_RESPONSE_HEADERS,
+		},
+	);
+}
+
+/** A write refused because settings.json, or the edited text, is invalid. */
+export class InvalidSettingsError extends Error
+{
 }
 
 /**
- * Edit one JSON path (undefined removes it) with jsonc-parser so every other
- * byte stays as it was, then re-validate the whole result with the settings
- * schema. Returns the new text, or an error message.
+ * Edit one JSON path (undefined removes it), keeping every other byte, then
+ * re-validate the whole result with the settings schema. Returns the new text,
+ * or an error message.
  */
 export function editSettingsText(
 	baseText: string,
@@ -122,21 +163,11 @@ export function editSettingsText(
 			message: string;
 	  }
 {
-	const text = applyEdits(
-		baseText,
-		modify(
-			baseText,
-			jsonPath,
-			value,
-			{
-				formattingOptions: detectFormatting(baseText),
-			},
-		),
-	);
+	const text = editJsonText(baseText, jsonPath, value);
 	let json: unknown;
 	try
 	{
-		json = JSON.parse(text);
+		json = parseJsonText(text);
 	}
 	catch
 	{

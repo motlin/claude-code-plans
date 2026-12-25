@@ -2,6 +2,7 @@ import {readdir, readFile, stat} from "node:fs/promises";
 import {homedir} from "node:os";
 import {basename, join} from "node:path";
 import {z} from "zod";
+import {parseJsonText} from "../json-text";
 import type {SkillDetail, SkillSource, SkillSummary} from "../api/customize";
 import {scanPluginTree} from "../plugins";
 import {ClaudeSettingsSchema} from "../runtime-schemas";
@@ -228,7 +229,7 @@ export async function readJson(path: string): Promise<unknown>
 {
 	try
 	{
-		return JSON.parse(await readFile(path, "utf-8"));
+		return parseJsonText(await readFile(path, "utf-8"));
 	}
 	catch
 	{

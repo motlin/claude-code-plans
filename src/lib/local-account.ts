@@ -3,6 +3,7 @@ import {homedir, userInfo} from "node:os";
 import {join} from "node:path";
 import {createServerFn} from "@tanstack/react-start";
 import type {z} from "zod";
+import {parseJsonText} from "./json-text";
 import {ClaudeJsonOauthAccountSchema} from "./runtime-schemas";
 import {nonEmpty} from "./non-empty";
 
@@ -63,7 +64,7 @@ async function readOauthAccount(home: string): Promise<OauthAccount>
 	let raw: unknown;
 	try
 	{
-		raw = JSON.parse(await readFile(join(home, ".claude.json"), "utf-8"));
+		raw = parseJsonText(await readFile(join(home, ".claude.json"), "utf-8"));
 	}
 	catch
 	{

@@ -289,6 +289,48 @@ describe("POST /api/permission-mode-consent", () =>
 		);
 	});
 
+	it("keeps the byte order mark and CRLF of settings.json and .claude.json", async () =>
+	{
+		const settingsFile = join(claudeDir, "settings.json");
+		const configFile = join(home, ".claude.json");
+		writeFileSync(settingsFile, '\uFEFF{\r\n  "model": "opus"\r\n}\r\n');
+		writeFileSync(configFile, '\uFEFF{\r\n  "numStartups": 3\r\n}\r\n');
+		const statuses: number[] = [];
+		for (const mode of ["bypassPermissions", "auto"])
+		{
+			const response = await handlePermissionModeConsentPost(
+				post(
+					{
+						mode,
+						workspace: "/w",
+					},
+				),
+				dependencies,
+			);
+			statuses.push(response.status);
+		}
+		expect(
+			{
+				statuses,
+				settings: readFileSync(settingsFile, "utf-8"),
+				config: readFileSync(configFile, "utf-8"),
+				state: await getState(),
+			},
+		).toStrictEqual(
+			{
+				statuses: [200, 200],
+				settings: '\uFEFF{\r\n  "model": "opus",\r\n  "skipDangerousModePermissionPrompt": true\r\n}\r\n',
+				config: '\uFEFF{\r\n  "numStartups": 3,\r\n  "hasSeenAutoModeEntryWarning": true\r\n}\r\n',
+				state:
+				{
+					autoModeIsDefault: false,
+					autoConsented: true,
+					acks: ["/w:bypassPermissions"],
+				},
+			},
+		);
+	});
+
 	it("creates .claude.json when the CLI hasn't written one", async () =>
 	{
 		await handlePermissionModeConsentPost(
@@ -345,6 +387,43 @@ describe("POST /api/permission-mode-consent", () =>
 					autoModeIsDefault: false,
 					autoConsented: false,
 					acks: [],
+				},
+			},
+		);
+	});
+
+	it("answers 409 and leaves settings.json alone when it isn't valid JSON, keeping the ack", async () =>
+	{
+		writeFileSync(join(claudeDir, "settings.json"), "{not json");
+		const response = await handlePermissionModeConsentPost(
+			post(
+				{
+					mode: "bypassPermissions",
+					workspace: "/w",
+				},
+			),
+			dependencies,
+		);
+		expect(
+			{
+				status: response.status,
+				body: await response.json(),
+				file: readFileSync(join(claudeDir, "settings.json"), "utf-8"),
+				state: await getState(),
+			},
+		).toStrictEqual(
+			{
+				status: 409,
+				body:
+				{
+					error: "settings.json is not valid JSON",
+				},
+				file: "{not json",
+				state:
+				{
+					autoModeIsDefault: false,
+					autoConsented: false,
+					acks: ["/w:bypassPermissions"],
 				},
 			},
 		);

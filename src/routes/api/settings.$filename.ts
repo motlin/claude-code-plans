@@ -2,8 +2,8 @@ import {createFileRoute} from "@tanstack/react-router";
 import {withMethodNotAllowed} from "../../lib/api/method-not-allowed";
 import {z} from "zod";
 import {SettingsSaveResponse} from "../../lib/api/settings";
-import {splitByteOrderMark, withFormatOf} from "../../lib/line-endings";
-import {errnoCode} from "../../lib/narrow";
+import {parseJsonText} from "../../lib/json-text";
+import {withFormatOf} from "../../lib/line-endings";
 import {rejectCrossSite} from "../../lib/same-origin-guard";
 
 const SETTINGS_FILENAMES = ["settings.json", "settings.local.json"] as const;
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/settings/$filename")(
 						let parsed: unknown;
 						try
 						{
-							parsed = JSON.parse(splitByteOrderMark(content).body);
+							parsed = parseJsonText(content);
 						}
 						catch
 						{
@@ -68,15 +68,14 @@ export const Route = createFileRoute("/api/settings/$filename")(
 
 						const {homedir} = await import("node:os");
 						const {join} = await import("node:path");
-						const {mkdir, readFile, writeFile} = await import("node:fs/promises");
+						const {mkdir, writeFile} = await import("node:fs/promises");
 						const claudeHome = join(homedir(), ".claude");
 
 						const filePath = join(claudeHome, filename);
-						const disk = await readFile(filePath, "utf-8").catch((error: unknown) =>
-						{
-							if (errnoCode(error) === "ENOENT") return null;
-							throw error;
-						});
+						const {invalidSettingsResponse, readSettingsJson} = await import("../../lib/settings-file");
+						const loaded = await readSettingsJson(filePath);
+						if (loaded.kind === "invalid") return invalidSettingsResponse(loaded.message);
+						const disk = loaded.kind === "loaded" ? loaded.text : null;
 						const text = withFormatOf(disk ?? content, JSON.stringify(parsed, null, 2) + "\n");
 
 						await mkdir(
