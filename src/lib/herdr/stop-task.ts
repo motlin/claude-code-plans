@@ -294,7 +294,7 @@ export async function handleHerdrStopTask(
 							}
 						:
 							{
-								target: paneId,
+								pane_id: paneId,
 								text: call.text,
 							},
 			},

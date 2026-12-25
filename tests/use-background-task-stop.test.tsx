@@ -14,7 +14,7 @@ import
 } from "../src/hooks/use-background-task-stop";
 import {resetStoppingLoops, useLoopStop, useLoopStopAnnouncement, useStoppingLoops} from "../src/hooks/use-loop-stop";
 import type {BackgroundTask} from "../src/lib/background-tasks";
-import type {StoppableTask} from "../src/lib/api/herdr";
+import type {SendHerdrPromptOptions, StoppableTask} from "../src/lib/api/herdr";
 import type {SessionLoop} from "../src/lib/routines";
 
 afterEach(() =>
@@ -364,8 +364,8 @@ describe("useLoopStop", () =>
 			toasts.push(options);
 		};
 		const send = vi
-			.fn<(sessionId: string, prompt: string) => Promise<void>>()
-			.mockRejectedValueOnce(new Error("agent is working"))
+			.fn<(sessionId: string, prompt: string, options: SendHerdrPromptOptions) => Promise<void>>()
+			.mockRejectedValueOnce(new Error("The session opened a dialog or stopped working"))
 			.mockResolvedValue(undefined);
 		const {result, rerender} = renderHook(
 			({loops, enabled}: {loops: readonly SessionLoop[]; enabled: boolean}) => (
@@ -420,7 +420,7 @@ describe("useLoopStop", () =>
 				failed,
 				toasts,
 				requested,
-				sends: send.mock.calls.length,
+				sends: send.mock.calls,
 				ranOut: result.current,
 			},
 		).toStrictEqual(
@@ -432,11 +432,22 @@ describe("useLoopStop", () =>
 					{
 						kind: "error",
 						message: "Message couldn’t be sent. Try again.",
-						description: "agent is working",
+						description: "The session opened a dialog or stopped working",
 					},
 				],
 				requested: ["abc123"],
-				sends: 2,
+				sends: Array.from(
+					{
+						length: 2,
+					},
+					() => [
+						"session-1",
+						"Cancel the recurring loop with job ID `abc123` by calling CronDelete, then confirm.",
+						{
+							midTurn: true,
+						},
+					],
+				),
 				ranOut:
 				{
 					control: null,

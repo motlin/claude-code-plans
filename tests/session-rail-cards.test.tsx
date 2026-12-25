@@ -24,7 +24,7 @@ import {resetStoppingLoops, useLoopStop} from "../src/hooks/use-loop-stop";
 import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
 import type {StreamDrop} from "../src/lib/stream-drop";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
-import type {HerdrPaneIndexData} from "../src/lib/api/herdr";
+import type {HerdrPaneIndexData, SendHerdrPromptOptions} from "../src/lib/api/herdr";
 import {sessionDiffQueryOptions} from "../src/lib/api/session-diff";
 import
 {
@@ -3119,7 +3119,9 @@ describe("Background tasks card", () =>
 				recurring: false,
 				prompt: "Check the fabricated deploy",
 			};
-			const send = vi.fn<(sessionId: string, prompt: string) => Promise<void>>(async () => Promise.resolve());
+			const send = vi.fn<(sessionId: string, prompt: string, options: SendHerdrPromptOptions) => Promise<void>>(
+				async () => Promise.resolve(),
+			);
 			const toast = vi.fn<(options: ToastOptions) => void>();
 			const control = renderHook(
 				(loops: readonly SessionLoop[]) =>
@@ -3209,6 +3211,9 @@ describe("Background tasks card", () =>
 						[
 							SESSION_ID,
 							"Cancel the recurring loop with job ID `abc123` by calling CronDelete, then confirm.",
+							{
+								midTurn: true,
+							},
 						],
 					],
 					card: false,

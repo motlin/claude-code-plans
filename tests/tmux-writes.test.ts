@@ -534,7 +534,7 @@ describe("tmux host writes", () =>
 					method: "pane.send_text",
 					params:
 					{
-						target: "%7",
+						pane_id: "%7",
 						text: "/tasks",
 					},
 				},

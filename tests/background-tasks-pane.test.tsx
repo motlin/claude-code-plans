@@ -11,6 +11,7 @@ import {useSessionLoops} from "../src/components/panes/background-tasks-pane-ent
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {resetStoppingLoops, useLoopStop} from "../src/hooks/use-loop-stop";
 import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
+import type {SendHerdrPromptOptions} from "../src/lib/api/herdr";
 import {sessionLoopsQueryOptions} from "../src/lib/api/routines";
 import type {BackgroundTask, BackgroundTaskGroups} from "../src/lib/background-tasks";
 import type {SessionLoop} from "../src/lib/routines";
@@ -2464,7 +2465,9 @@ describe("BackgroundTasksList per-row Stop", () =>
 			prompt: "Check the fabricated deploy",
 			nextRunAt: Date.now() + 3_600_000,
 		};
-		const send = vi.fn<(sessionId: string, prompt: string) => Promise<void>>(async () => Promise.resolve());
+		const send = vi.fn<(sessionId: string, prompt: string, options: SendHerdrPromptOptions) => Promise<void>>(
+			async () => Promise.resolve(),
+		);
 		const toast = vi.fn<(options: ToastOptions) => void>();
 		function Pane({loops}: {loops: readonly SessionLoop[]})
 		{
@@ -2560,10 +2563,16 @@ describe("BackgroundTasksList per-row Stop", () =>
 					[
 						"session-stop",
 						"Cancel the recurring loop with job ID `abc123` by calling CronDelete, then confirm.",
+						{
+							midTurn: true,
+						},
 					],
 					[
 						"session-stop",
 						"Cancel the recurring loop with job ID `def456` by calling CronDelete, then confirm.",
+						{
+							midTurn: true,
+						},
 					],
 				],
 				toasts: [],

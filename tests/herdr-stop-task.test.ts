@@ -91,9 +91,19 @@ function harness(start: string, transitions: Transitions, overrides: Partial<Her
 				params:
 				{
 					keys?: string[];
+					pane_id?: string;
 					text?: string;
 				};
 			};
+			// herdr's request schema requires `pane_id` here, not the `target` that agent.send_keys takes.
+			if (fields.method === "pane.send_text" && fields.params.pane_id !== "w1:p1")
+				return Promise.resolve(
+					{
+						ok: false,
+						code: "invalid_request",
+						message: "missing field `pane_id`",
+					},
+				);
 			const key =
 				fields.method === "pane.send_text"
 					? `text:${fields.params.text ?? ""}`

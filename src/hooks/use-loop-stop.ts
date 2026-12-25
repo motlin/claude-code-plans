@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
 
 import type {ToastOptions} from "../components/toast-context";
-import {sendHerdrPrompt} from "../lib/api/herdr";
+import {sendHerdrPrompt, type SendHerdrPromptOptions} from "../lib/api/herdr";
 import {loopHiddenAt, type SessionLoop} from "../lib/routines";
 
 /** Upstream's `Z/j4hc` toast for any message that fails to send. */
@@ -93,13 +93,13 @@ export interface LoopStopOptions
 	/** The session's listed loops. */
 	loops: readonly SessionLoop[];
 	toast: (options: ToastOptions) => void;
-	send?: (sessionId: string, prompt: string) => Promise<void>;
+	send?: (sessionId: string, prompt: string, options: SendHerdrPromptOptions) => Promise<void>;
 }
 
 /**
- * Upstream's `AP`: a loop's Stop sends Claude a message to cancel it, and the loop stays "Stop requested…" until it
- * leaves the list. A failed send releases it with an error toast. Null when the session can't take writes, so no Stop
- * renders.
+ * Upstream's `AP`: a loop's Stop sends Claude a message to cancel it, typed in mid-turn while Claude works like the
+ * composer's own, and the loop stays "Stop requested…" until it leaves the list. A failed send releases it with an
+ * error toast. Null when the session can't take writes, so no Stop renders.
  */
 export function useLoopStop({
 	sessionId,
@@ -141,6 +141,9 @@ export function useLoopStop({
 			send(
 				sessionId,
 				`Cancel the recurring loop with job ID \`${loop.id}\` by calling CronDelete, then confirm.`,
+				{
+					midTurn: true,
+				},
 			).catch((error: unknown) =>
 			{
 				release(sessionId, new Set([loop.id]), "");
