@@ -625,7 +625,12 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 	const prose = (text: string, pastes: string | null = null): PinnedPromptCandidate["content"] => (
 	{
 		kind: "prose",
-		text,
+		pieces: [
+			{
+				kind: "text",
+				text,
+			},
+		],
 		pastes,
 	});
 	const PROMPTS: PinnedPromptCandidate[] = [
@@ -1057,6 +1062,26 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		expect(
 			{
 				pastes: words(prose("typed words", "pasted words")).parts.at(-1),
+				laterQuote: words(
+					{
+						kind: "prose",
+						pieces: [
+							{
+								kind: "text",
+								text: "typed words",
+							},
+							{
+								kind: "quote",
+								text: "later quote",
+							},
+							{
+								kind: "text",
+								text: "/not-a-command",
+							},
+						],
+						pastes: null,
+					},
+				).parts.map(([className, text]) => [className === quote, text]),
 				quotes: words(
 					{
 						kind: "quotes",
@@ -1085,6 +1110,11 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		).toStrictEqual(
 			{
 				pastes: ["-mt-2 text-secondary", "pasted words"],
+				laterQuote: [
+					[false, "typed words"],
+					[true, "later quote"],
+					[false, "/not-a-command"],
+				],
 				quotes:
 				{
 					shell: "UserMessage",

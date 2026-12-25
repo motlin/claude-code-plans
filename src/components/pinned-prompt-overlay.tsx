@@ -473,7 +473,15 @@ function PinnedWords({content}: {content: PinnedPromptContent})
 	}
 	return (
 		<>
-			<UserPromptText text={content.text} leading derived={false} nonInteractive />
+			{content.pieces.map(({kind, text}, index) =>
+				kind === "quote" ? (
+					// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
+					<MessageReplyQuote key={index} text={text} />
+				) : (
+					// oxlint-disable-next-line react/no-array-index-key -- pieces have no identity beyond their order in the prompt
+					<UserPromptText key={index} text={text} leading={index === 0} derived={false} nonInteractive />
+				),
+			)}
 			{content.pastes !== null && (
 				<div className="-mt-2 text-secondary">
 					<UserPromptText text={content.pastes} leading={false} derived={false} nonInteractive />
@@ -517,7 +525,8 @@ function PinnedShell({kind, children}: {kind: PinnedPromptContent["kind"]; child
 function contentWords(content: PinnedPromptContent): string
 {
 	if (content.kind === "attachments") return "";
-	return content.kind === "quotes" ? content.lines.join("\n") : content.text;
+	if (content.kind === "quotes") return content.lines.join("\n");
+	return content.kind === "prose" ? content.pieces.map(({text}) => text).join("\n") : content.text;
 }
 
 /**

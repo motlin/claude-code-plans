@@ -3417,7 +3417,12 @@ function typedContent(typed: string): PinnedPromptContent | null
 		:
 			{
 				kind: "prose",
-				text,
+				pieces: [
+					{
+						kind: "text",
+						text,
+					},
+				],
 				pastes: null,
 			};
 }

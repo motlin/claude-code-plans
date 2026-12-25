@@ -1,4 +1,5 @@
-import {cleanPromptParts} from "./prompt-parts";
+import {excerptHeading} from "./excerpt-heading";
+import {cleanPromptParts, type PromptPiece} from "./prompt-parts";
 import {findSecrets} from "./secret-mask";
 import {pastedContents, stripHarnessTags} from "./session-utils";
 
@@ -16,24 +17,67 @@ const MAX_COPY_CHARS = 1200;
 const MAX_QUOTES = 3;
 const LEADING_FENCES = /^(?:```[^\n]*\n[\s\S]*?\n```[^\S\n]*(?:\n\s*|$))+/;
 
+function withoutLeadingFences(text: string): string
+{
+	return text.trim().replace(LEADING_FENCES, "");
+}
+
+function withoutBlankLines(text: string): string
+{
+	return text.replaceAll(/\n\s*\n/g, "\n");
+}
+
 /**
  * Upstream c0b85942d `Da`: a prompt as its pinned copy shows it, from its first prose on and without blank lines, or
  * null when it has no words. A prompt that is all code shows the code.
  */
 export function pinnedPromptText(text: string): string | null
 {
-	const trimmed = text.trim();
-	const prose = trimmed.replace(LEADING_FENCES, "") || trimmed;
-	return prose === "" ? null : prose.replace(/\n\s*\n/g, "\n").slice(0, MAX_COPY_CHARS);
+	const prose = withoutLeadingFences(text) || text.trim();
+	return prose === "" ? null : withoutBlankLines(prose).slice(0, MAX_COPY_CHARS);
+}
+
+/**
+ * Upstream c0b85942d `Da` + `Br`: the same for a prompt whose words have quotes among them. A quote counts as prose, is
+ * drawn whole, and leaves the character cap alone.
+ */
+function pinnedPieces(pieces: readonly PromptPiece[]): PromptPiece[]
+{
+	const opening = pieces.findIndex(({kind, text}) => kind === "quote" || withoutLeadingFences(text) !== "");
+	const shown: PromptPiece[] = [];
+	let charsLeft = MAX_COPY_CHARS;
+	for (const [index, piece] of pieces.entries())
+	{
+		if (index < opening) continue;
+		if (charsLeft <= 0) break;
+		if (piece.kind === "quote")
+		{
+			shown.push(piece);
+			continue;
+		}
+		const words = index === opening ? withoutLeadingFences(piece.text) : piece.text;
+		const text = withoutBlankLines(words).slice(0, charsLeft);
+		charsLeft -= text.length;
+		shown.push(
+			{
+				kind: "text",
+				text,
+			},
+		);
+	}
+	return shown;
 }
 
 /** What the pinned copy shows for a prompt. */
 export type PinnedPromptContent =
-	/** The prompt's words, and the pastes it opened with, which follow them in the secondary ink. */
+	/**
+	 * The prompt's words with a multi-reply prompt's later quotes among them, and the pastes it opened with, which follow
+	 * in the secondary ink.
+	 */
 	|
 	  {
 			kind: "prose";
-			text: string;
+			pieces: readonly PromptPiece[];
 			pastes: string | null;
 	  }
 	/** What a prompt without words of its own carried: the reply it answers, its excerpts and its diff comments. */
@@ -90,12 +134,15 @@ function capQuote(text: string): string
 	return `${text.slice(0, end)}…`;
 }
 
-/** Upstream c0b85942d `Da`'s fallback over c48e10e72 `y`: the reply quote, then the excerpts, then the comments. */
+/**
+ * Upstream c0b85942d `Da`'s fallback over c48e10e72 `y`: the reply quote, then the excerpts, then the comments.
+ * An excerpt the app wrote itself shows only its heading or label.
+ */
 function promptQuotes({replyQuote, snippets, annotations}: PromptParts): string[]
 {
 	return [
 		replyQuote ?? "",
-		...snippets.map(({text}) => text),
+		...snippets.map(({text}) => excerptHeading(text) ?? text),
 		...annotations.map(({body, code, filePath}) => body.trim() || code.trim() || filePath),
 	]
 		.filter((text) => text.trim() !== "")
@@ -167,11 +214,11 @@ export function pinnedPromptContent(raw: string): PinnedPromptContent | null
 		};
 	const split = splitPastes(stripHarnessTags(raw).trim());
 	const parts = cleanPromptParts(split?.typed ?? raw);
-	const text = pinnedPromptText(promptWords(parts));
-	if (text !== null)
+	const pieces = pinnedPieces(parts.pieces);
+	if (pieces.length > 0)
 		return {
 			kind: "prose",
-			text,
+			pieces,
 			pastes: split === null ? null : pinnedPromptText(split.pastes),
 		};
 	const lines = promptQuotes(parts);
