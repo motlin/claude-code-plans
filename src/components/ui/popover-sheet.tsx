@@ -3,7 +3,6 @@ import {type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from 
 
 import type {SheetDetent} from "../../lib/sheet-drag";
 import {useCloseWatcher} from "../../lib/use-close-watcher";
-import {DensityProvider} from "./density";
 import {SHEET_TALL_HEIGHT, SHEET_TEXT_ENTRY, SheetDragContext, useSheetDrag} from "./menu-sheet-drag";
 import {overlayAttrs} from "../../lib/overlay";
 import {registerPopupOpener} from "../../lib/overlay-focus";
@@ -39,7 +38,7 @@ const SHEET_COLLISION_AVOIDANCE =
 
 /**
  * Upstream's Hc + kX: the sheet surface, sliding up on enter and down on exit. Its `data-size="lg"`
- * body reads 15/22 over the forced comfortable density; under forced colors only its top edge keeps
+ * body reads 15/22; under forced colors only its top edge keeps
  * the CanvasText border (qP), and a pressed sheet drops its scroll padding.
  */
 const SHEET_POPUP_CLASS = `group/sheet relative flex w-full min-w-0 max-w-none flex-col overflow-hidden bg-[var(--menu-bg)] text-primary shadow-[var(--menu-shadow)] outline-none rounded-t-[14px] rounded-b-none pb-[max(env(safe-area-inset-bottom),0.5rem)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] transition-[translate,height,scale] ${SHEET_MOTION} [--upstream-text-body:15px] [--upstream-leading-body:22px] [&_[data-cds-sheet-scroll]]:overscroll-contain [&[data-cds-sheet-pressed]_[data-cds-sheet-scroll]]:[scroll-padding-block:0px] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] forced-colors:border-x-0 forced-colors:border-b-0 data-[starting-style]:translate-y-[calc(100%+1.5rem)] data-[ending-style]:translate-y-[calc(100%+1.5rem)]`;
@@ -435,54 +434,51 @@ export function PopoverSheetContent({
 	useCloseWatcher(popup, dismiss);
 	const pinned = useSheetHeightPin(popup, detent === "tall" || keyboard !== null);
 	const classes = sheetClasses(className);
-	/* Upstream's portal forces comfortable (`density: MG`) in sheet mode at every account density. */
 	return (
-		<DensityProvider density="comfortable">
-			<SheetDragContext.Provider value={dragFrame}>
-				<BasePopover.Portal data-density="comfortable">
-					<BasePopover.Backdrop
+		<SheetDragContext.Provider value={dragFrame}>
+			<BasePopover.Portal>
+				<BasePopover.Backdrop
+					data-presentation="sheet"
+					data-sheet-scrim={treeId}
+					className={SHEET_SCRIM_CLASS}
+				/>
+				<BasePopover.Positioner
+					className={SHEET_POSITIONER_CLASS}
+					style={sheetPositionerStyle(keyboard)}
+					collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
+					disableAnchorTracking
+				>
+					<BasePopover.Popup
+						ref={setPopup}
+						aria-label={ariaLabel}
+						data-cds="Popover"
+						{...overlayAttrs}
+						data-size="lg"
 						data-presentation="sheet"
-						data-sheet-scrim={treeId}
-						className={SHEET_SCRIM_CLASS}
-					/>
-					<BasePopover.Positioner
-						className={SHEET_POSITIONER_CLASS}
-						style={sheetPositionerStyle(keyboard)}
-						collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
-						disableAnchorTracking
+						data-sheet-tree={treeId}
+						data-cds-sheet-depth="0"
+						data-cds-sheet-detent={detent}
+						className={SHEET_POPUP_CLASS}
+						style={sheetPopupStyle(detent, floor, pinned, keyboard)}
 					>
-						<BasePopover.Popup
-							ref={setPopup}
-							aria-label={ariaLabel}
-							data-cds="Popover"
-							{...overlayAttrs}
-							data-size="lg"
-							data-presentation="sheet"
-							data-sheet-tree={treeId}
-							data-cds-sheet-depth="0"
-							data-cds-sheet-detent={detent}
-							className={SHEET_POPUP_CLASS}
-							style={sheetPopupStyle(detent, floor, pinned, keyboard)}
-						>
-							<PopoverSheetHandle />
-							<div className={classes.wrapper}>
-								<div
-									tabIndex={-1}
-									data-cds-popover-body=""
-									data-cds-sheet-scroll=""
-									className={classes.body}
-								>
-									{children}
-								</div>
-								<BasePopover.Close data-cds-sheet-control="" className={SHEET_DISMISS_CLASS}>
-									{closeLabel}
-								</BasePopover.Close>
+						<PopoverSheetHandle />
+						<div className={classes.wrapper}>
+							<div
+								tabIndex={-1}
+								data-cds-popover-body=""
+								data-cds-sheet-scroll=""
+								className={classes.body}
+							>
+								{children}
 							</div>
-						</BasePopover.Popup>
-					</BasePopover.Positioner>
-				</BasePopover.Portal>
-			</SheetDragContext.Provider>
-		</DensityProvider>
+							<BasePopover.Close data-cds-sheet-control="" className={SHEET_DISMISS_CLASS}>
+								{closeLabel}
+							</BasePopover.Close>
+						</div>
+					</BasePopover.Popup>
+				</BasePopover.Positioner>
+			</BasePopover.Portal>
+		</SheetDragContext.Provider>
 	);
 }
 

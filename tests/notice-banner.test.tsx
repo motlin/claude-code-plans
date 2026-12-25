@@ -8,9 +8,8 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ApprovalActionButton} from "../src/components/approval-action-button";
 import {NoticeBanner} from "../src/components/notice-banner";
-import {DensityOverride, DensityScope} from "../src/components/ui/density";
 import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
-import {CompactScope, PanelsOff} from "./fizzy-lake-off";
+import {PanelsOff} from "./fizzy-lake-off";
 
 afterEach(() =>
 {
@@ -51,7 +50,6 @@ function metrics(wrap: (banner: ReactNode) => ReactNode, keyline?: "glyph" | "te
 		role: banner?.getAttribute("role") ?? null,
 		dismissSlot: banner?.lastElementChild?.className,
 		dismiss: banner?.querySelector('button[aria-label="Dismiss"]')?.className,
-		scope: banner?.closest("[data-density]")?.getAttribute("data-density") ?? null,
 	};
 }
 
@@ -79,64 +77,31 @@ const CARD =
 describe("NoticeBanner composer keyline", () =>
 {
 	// Upstream's dock cards always pass composerCalibration (`rB()`), so `ah` takes its keyline branch.
-	// The current `ah` reads neither fizzy-lake panels, colour nor density: one card in every scope.
-	it("draws upstream's one keyline card whatever the panels, colour and density", () =>
+	// The current `ah` reads neither fizzy-lake panels nor colour: one card.
+	it("draws upstream's one keyline card whatever the panels and colour", () =>
 	{
 		const wraps: Record<string, (banner: ReactNode) => ReactNode> =
 		{
 			default: (banner): ReactNode => banner,
-			compactPanelsOff: (banner) => <CompactScope>{banner}</CompactScope>,
-			comfortablePanelsOff: (banner) => (
-				<PanelsOff>
-					<DensityScope density="comfortable">{banner}</DensityScope>
-				</PanelsOff>
-			),
-			compactOverride: (banner) => (
-				<DensityOverride density="compact">
-					<DensityScope>{banner}</DensityScope>
-				</DensityOverride>
-			),
+			panelsOff: (banner) => <PanelsOff>{banner}</PanelsOff>,
 			colorOff: (banner) => <FizzyLakeContext.Provider value={WITHOUT_COLOR}>{banner}</FizzyLakeContext.Provider>,
 		};
 		expect(Object.fromEntries(Object.entries(wraps).map(([name, wrap]) => [name, metrics(wrap)]))).toStrictEqual(
 			{
-				default:
-				{
-					...CARD,
-					scope: null,
-				},
-				compactPanelsOff:
-				{
-					...CARD,
-					scope: "compact",
-				},
-				comfortablePanelsOff:
-				{
-					...CARD,
-					scope: "comfortable",
-				},
-				compactOverride:
-				{
-					...CARD,
-					scope: "compact",
-				},
-				colorOff:
-				{
-					...CARD,
-					scope: null,
-				},
+				default: CARD,
+				panelsOff: CARD,
+				colorOff: CARD,
 			},
 		);
 	});
 
 	it("uses the text keyline's body offset for a composer with no leading item, panels off", () =>
 	{
-		expect(metrics((banner) => <CompactScope>{banner}</CompactScope>, "text")).toStrictEqual(
+		expect(metrics((banner) => <PanelsOff>{banner}</PanelsOff>, "text")).toStrictEqual(
 			{
 				...CARD,
 				keyline: "text",
 				body: `${BODY} ms-[2px]`,
-				scope: "compact",
 			},
 		);
 	});
@@ -187,17 +152,15 @@ describe("NoticeBanner action slot", () =>
 	{
 		expect(
 			actionMetrics(
-				<CompactScope>
-					<NoticeBanner
-						icon={<Gauge />}
-						onDismiss={() =>
-						{
-						}}
-						action={<button type="button">A</button>}
-					>
-						Notice
-					</NoticeBanner>
-				</CompactScope>,
+				<NoticeBanner
+					icon={<Gauge />}
+					onDismiss={() =>
+					{
+					}}
+					action={<button type="button">A</button>}
+				>
+					Notice
+				</NoticeBanner>,
 			),
 		).toStrictEqual(
 			{
@@ -224,7 +187,7 @@ describe("NoticeBanner action slot", () =>
 					</NoticeBanner>,
 				),
 			).bodyChildren[1];
-		expect(withoutDismiss((banner) => <CompactScope>{banner}</CompactScope>)).toBe(`span.${ACTION_BASE} -me-[2px]`);
+		expect(withoutDismiss((banner) => <PanelsOff>{banner}</PanelsOff>)).toBe(`span.${ACTION_BASE} -me-[2px]`);
 		expect(withoutDismiss((banner): ReactNode => banner)).toBe(`span.${ACTION_BASE} -me-[2px]`);
 	});
 
@@ -232,16 +195,14 @@ describe("NoticeBanner action slot", () =>
 	{
 		expect(
 			actionMetrics(
-				<CompactScope>
-					<NoticeBanner
-						icon={<Gauge />}
-						keyline={null}
-						role="status"
-						action={<button type="button">Try again</button>}
-					>
-						Couldn’t load this.
-					</NoticeBanner>
-				</CompactScope>,
+				<NoticeBanner
+					icon={<Gauge />}
+					keyline={null}
+					role="status"
+					action={<button type="button">Try again</button>}
+				>
+					Couldn’t load this.
+				</NoticeBanner>,
 			),
 		).toStrictEqual(
 			{
@@ -344,18 +305,16 @@ describe("NoticeBanner CTA wrap measurement", () =>
 		const {layout} = stubLayout();
 		layout.actionDrop = 30;
 		const metrics = actionMetrics(
-			<CompactScope>
-				<NoticeBanner
-					icon={<Gauge />}
-					keyline={null}
-					onDismiss={() =>
-					{
-					}}
-					action={<button type="button">A</button>}
-				>
-					Notice
-				</NoticeBanner>
-			</CompactScope>,
+			<NoticeBanner
+				icon={<Gauge />}
+				keyline={null}
+				onDismiss={() =>
+				{
+				}}
+				action={<button type="button">A</button>}
+			>
+				Notice
+			</NoticeBanner>,
 		);
 		expect(
 			{
@@ -390,17 +349,15 @@ describe("NoticeBanner CTA wrap measurement", () =>
 		const {layout, resize} = stubLayout();
 		layout.actionDrop = 30;
 		const banner = (
-			<CompactScope>
-				<NoticeBanner
-					icon={<Gauge />}
-					onDismiss={() =>
-					{
-					}}
-					action={<button type="button">A</button>}
-				>
-					Notice
-				</NoticeBanner>
-			</CompactScope>
+			<NoticeBanner
+				icon={<Gauge />}
+				onDismiss={() =>
+				{
+				}}
+				action={<button type="button">A</button>}
+			>
+				Notice
+			</NoticeBanner>
 		);
 		const {container} = render(banner);
 		const read = () =>

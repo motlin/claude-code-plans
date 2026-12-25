@@ -1156,7 +1156,7 @@ describe("session header menu on a coarse pointer under 640px", () =>
 			{
 				presentation: "sheet",
 				size: "lg",
-				density: "comfortable",
+				density: null,
 				row: ["min-h-10", "text-[15px]/[22px]"],
 				handle: true,
 				lastRow: "Close",

@@ -11,7 +11,6 @@ import
 } from "../lib/diagram-lightbox";
 import {ButtonGroup} from "./ui/button-group";
 import {Icon, type IconName} from "./ui/icon";
-import {DensityScope} from "./ui/density";
 import {GHOST_ICON_BUTTON, useDialogBandBodyClass} from "./ui/dialog-band";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
@@ -241,25 +240,23 @@ export function DiagramLightbox({store}: {store: DiagramLightboxStore})
 		>
 			<Dialog.Portal>
 				<div className="pointer-events-auto relative z-[140]">
-					<DensityScope density="comfortable">
-						<Dialog.Backdrop className="fixed inset-0 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-						<DialogPopup
-							onContextMenu={stopPropagation}
-							className={`fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body font-normal text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100 epitaxy-root w-max min-w-[min(720px,90vw)] max-w-[90vw] break-words`}
-						>
-							<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${bandBody}`}>
-								<DialogHeader title={<span className="sr-only">Diagram</span>} actions={actions} />
-								<DiagramStage
-									hostRef={hostRef}
-									drawing={diagram.drawing}
-									width={width}
-									height={height}
-									scale={zoom?.scale ?? null}
-									onZoomBy={zoomBy}
-								/>
-							</div>
-						</DialogPopup>
-					</DensityScope>
+					<Dialog.Backdrop className="fixed inset-0 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+					<DialogPopup
+						onContextMenu={stopPropagation}
+						className={`fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body font-normal text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100 epitaxy-root w-max min-w-[min(720px,90vw)] max-w-[90vw] break-words`}
+					>
+						<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${bandBody}`}>
+							<DialogHeader title={<span className="sr-only">Diagram</span>} actions={actions} />
+							<DiagramStage
+								hostRef={hostRef}
+								drawing={diagram.drawing}
+								width={width}
+								height={height}
+								scale={zoom?.scale ?? null}
+								onZoomBy={zoomBy}
+							/>
+						</div>
+					</DialogPopup>
 				</div>
 			</Dialog.Portal>
 		</Dialog.Root>

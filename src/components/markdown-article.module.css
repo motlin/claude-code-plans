@@ -17,34 +17,11 @@
 	white-space: normal;
 }
 
-/* Transcript prose follows Settings ▸ Transcript text size: upstream sets it in the chat body size
-   and leading the setting writes on <html>. Plan pages and other markdown keep the fixed size. */
+/* Transcript prose follows Settings ▸ Transcript text size at upstream's prose scale: 15/22, 16/24 and
+   18/27 at Small, Medium and Large, or 14/20, 15/21 and 16/22 under fizzy-lake `type`
+   (src/lib/appearance.ts). Leadings are absolute rem, as upstream's are. Plan pages and other markdown
+   keep the fixed size. */
 :global(.transcript-text) .markdown
-{
-	--md-prose-size: var(--transcript-text-size, 0.875rem);
-	--md-prose-leading: calc(var(--transcript-leading, 1.42857) * var(--transcript-text-size, 0.875rem));
-}
-
-/* Inside the transcript's nearest comfortable scope, upstream's prose steps up to its comfortable
-   scale: 15/22, 16/24 and 18/27 at Small, Medium and Large, or 14/20, 15/21 and 16/22 under
-   fizzy-lake `type` (src/lib/appearance.ts). Leadings are absolute rem, as upstream's are. The chain matches
-   globals.css's comfortable: variant, so the nearest of up to four nested scopes decides. */
-:global(.transcript-text)
-	.markdown:where(:global([data-density="comfortable"] *)):not(
-		:where(:global([data-density="comfortable"] [data-density="compact"] *)):not(
-			:where(:global([data-density="comfortable"] [data-density="compact"] [data-density="comfortable"] *)):not(
-				:where(
-					:global(
-						[data-density="comfortable"]
-							[data-density="compact"]
-							[data-density="comfortable"]
-							[data-density="compact"]
-							*
-					)
-				)
-			)
-		)
-	)
 {
 	--md-prose-size: var(--transcript-comfortable-text-size, 1rem);
 	--md-prose-leading: var(--transcript-comfortable-leading, 1.5rem);
@@ -69,7 +46,7 @@
 }
 
 /* Upstream's chat prose steps h1 and h2 up from body by 0.125rem size and 0.1875rem leading (h3–h6
-   stay at body), so transcript headings track the text size setting and density. */
+   stay at body), so transcript headings track the text size setting. */
 :global(.transcript-text) .markdown :is(h1, h2)
 {
 	font-size: calc(var(--md-prose-size) + 0.125rem);

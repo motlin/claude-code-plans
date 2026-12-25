@@ -6,7 +6,6 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ErrorDetails} from "../src/components/error-details";
 import {SendRejectedCard} from "../src/components/send-rejected-card";
-import {CompactScope} from "./fizzy-lake-off";
 
 afterEach(() =>
 {
@@ -216,7 +215,7 @@ describe("SendRejectedCard", () =>
 		);
 	});
 
-	it("uses upstream's card shell, ErrorDetails' density tokens, and lets the details row wrap on a phone", () =>
+	it("uses upstream's card shell, ErrorDetails' spacing tokens, and lets the details row wrap on a phone", () =>
 	{
 		const {container} = renderCard();
 		const card = container.querySelector("[data-testid=send-rejected-card]");
@@ -409,28 +408,9 @@ describe("SendRejectedCard on the shared error card shell", () =>
 		};
 	};
 
-	it("draws the shell's comfortable header and hint row under fizzy-lake panels", () =>
+	it("draws the shell's header and hint row", () =>
 	{
 		expect(shell((card): ReactNode => card)).toStrictEqual(
-			{
-				alert: "alert",
-				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
-				slots: [
-					"flex h-[1lh] shrink-0 items-center",
-					"min-w-0 grow text-body-medium text-primary break-words",
-					"-me-pad-xs flex h-[1lh] shrink-0 items-center vh-max-420:me-0",
-				],
-				dismiss: "Dismiss",
-				hintRow:
-					"flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
-				hint: "text-body text-secondary whitespace-pre-line break-words",
-			},
-		);
-	});
-
-	it("draws the shell's pre-panels compact header and hint row with panels off", () =>
-	{
-		expect(shell((card) => <CompactScope>{card}</CompactScope>)).toStrictEqual(
 			{
 				alert: "alert",
 				header: "flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",

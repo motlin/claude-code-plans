@@ -18,7 +18,6 @@ import
 	type SlashCommand,
 } from "../src/lib/slash-commands";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
-import {CompactScope} from "./fizzy-lake-off";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -67,8 +66,7 @@ const ALIASED_COMMANDS: SlashCommand[] = [
 	},
 ];
 
-/* `compact` renders inside upstream's pre-rollout compact main column; by default fizzy-lake panels makes it comfortable. */
-function setup(onSend = vi.fn<(prompt: string) => void>(), commands = COMMANDS, {compact = false} = {})
+function setup(onSend = vi.fn<(prompt: string) => void>(), commands = COMMANDS)
 {
 	render(
 		<Composer
@@ -78,12 +76,6 @@ function setup(onSend = vi.fn<(prompt: string) => void>(), commands = COMMANDS, 
 			onSend={onSend}
 			slashCommands={commands}
 		/>,
-		compact
-			?
-				{
-					wrapper: CompactScope,
-				}
-			: {},
 	);
 	const textarea = screen.getByRole<HTMLTextAreaElement>(
 		"textbox",
@@ -1859,15 +1851,9 @@ describe("Composer slash commands", () =>
 		}),
 	);
 
-	function virtualizedAfter(compact: boolean)
+	function virtualizedAfter()
 	{
-		const {textarea} = setup(
-			undefined,
-			MANY,
-			{
-				compact,
-			},
-		);
+		const {textarea} = setup(undefined, MANY);
 		fireEvent.change(
 			textarea,
 			{
@@ -1906,27 +1892,9 @@ describe("Composer slash commands", () =>
 		};
 	}
 
-	it("virtualizes 30+ compact rows, mounting a window and scrolling the highlighted row into view", () =>
+	it("virtualizes 30+ rows at 28px under a 6px gutter, mounting a window and scrolling the highlighted row into view", () =>
 	{
-		expect(virtualizedAfter(true)).toStrictEqual(
-			{
-				// 16 rows fill the 384px viewport, plus upstream's overscan of 8.
-				initialCount: 24,
-				initialFirst: "cmd000",
-				afterWindowed: true,
-				active: "cmd040",
-				activeIsDescendant: true,
-				topSpacer: `${18 * 24}px`,
-				firstMounted: "cmd018",
-				// Row 40 is 24px tall at 4px gutter + 960px; "auto" alignment with upstream's 28px scroll padding puts its bottom 28px above a 384px viewport.
-				scrollTop: 4 + 960 + 24 - 384 + 28,
-			},
-		);
-	});
-
-	it("virtualizes comfortable rows at 28px under a 6px gutter", () =>
-	{
-		expect(virtualizedAfter(false)).toStrictEqual(
+		expect(virtualizedAfter()).toStrictEqual(
 			{
 				// 14 rows reach the 384px viewport below the 6px gutter, plus upstream's overscan of 8.
 				initialCount: 22,
@@ -1941,15 +1909,9 @@ describe("Composer slash commands", () =>
 		);
 	});
 
-	it("uses upstream's compact popup, scroller and row metrics inside a compact scope", () =>
+	it("uses upstream's popup, scroller and row metrics", () =>
 	{
-		const {textarea} = setup(
-			undefined,
-			COMMANDS,
-			{
-				compact: true,
-			},
-		);
+		const {textarea} = setup();
 		fireEvent.change(
 			textarea,
 			{
@@ -1986,74 +1948,13 @@ describe("Composer slash commands", () =>
 					"max-w-[min(32rem,calc(100vw-16px))]",
 					"mb-2",
 					"min-w-60",
-					"rounded-r7",
+					"rounded-menu-comfortable",
 					"select-none",
 					"shadow-[var(--menu-shadow)]",
 					"text-primary",
 					"w-max",
 					"z-[130]",
 				],
-				scroller: [
-					"min-h-0",
-					"overflow-x-hidden",
-					"overflow-y-auto",
-					"p-1",
-					"relative",
-					"rounded-[inherit]",
-					"scroll-fade-y",
-				],
-				rows: Array.from(
-					{
-						length: 3,
-					},
-					() => [
-						"cursor-pointer",
-						"data-[highlighted]:bg-fill-ghost-hover",
-						"flex",
-						"gap-1.5",
-						"h-6",
-						"items-center",
-						"outline-none",
-						"px-2",
-						"py-[2.5px]",
-						"rounded-r5",
-						"text-body",
-						"w-full",
-					],
-				),
-			},
-		);
-	});
-
-	it("follows the scope density: comfortable popup, scroller and rows by default under fizzy-lake panels", () =>
-	{
-		const {textarea} = setup();
-		fireEvent.change(
-			textarea,
-			{
-				target:
-				{
-					value: "/",
-				},
-			},
-		);
-		const scroller = screen.getByRole(
-			"menu",
-			{
-				name: "Slash commands",
-			},
-		);
-		const tokens = (element: Element | null | undefined) => element?.className.split(" ").toSorted() ?? [];
-
-		expect(
-			{
-				popup: tokens(scroller.parentElement).filter((cls) => cls.startsWith("rounded")),
-				scroller: tokens(scroller),
-				rows: screen.getAllByRole("menuitem").map((row) => tokens(row)),
-			},
-		).toStrictEqual(
-			{
-				popup: ["rounded-menu-comfortable"],
 				scroller: [
 					"min-h-0",
 					"overflow-x-hidden",
@@ -2086,7 +1987,7 @@ describe("Composer slash commands", () =>
 		);
 	});
 
-	it("draws compact section headers, separators and the loading row inside a compact scope", () =>
+	it("draws section headers, separators and the loading row", () =>
 	{
 		render(
 			<SlashCommandMenu
@@ -2108,9 +2009,6 @@ describe("Composer slash commands", () =>
 				onHighlight={vi.fn<(index: number) => void>()}
 				onAccept={vi.fn<(command: SlashCommand) => void>()}
 			/>,
-			{
-				wrapper: CompactScope,
-			},
 		);
 
 		expect(
@@ -2123,13 +2021,12 @@ describe("Composer slash commands", () =>
 				).children,
 			].map((child) => child.className),
 		).toStrictEqual([
-			"px-2 py-1 text-[12px]/[15px] font-medium text-ink-muted whitespace-pre-line",
-			// Upstream's separator dropped its compact mx-2 variant on 2026-11-01: 10px at every density.
+			"px-2.5 py-1 text-[13px]/[17px] font-medium text-ink-muted whitespace-pre-line",
 			"mx-2.5 my-1 h-px bg-border-line-muted",
 			"",
 		]);
 		expect(screen.getByTestId("slash-loading-row").querySelector('[aria-hidden="true"] > div')?.className).toBe(
-			"flex h-6 items-center gap-1.5 px-2",
+			"flex h-7 items-center gap-2 px-2.5",
 		);
 	});
 
@@ -2165,9 +2062,6 @@ describe("Composer slash commands", () =>
 				onHighlight={vi.fn<(index: number) => void>()}
 				onAccept={vi.fn<(command: SlashCommand) => void>()}
 			/>,
-			{
-				wrapper: CompactScope,
-			},
 		);
 		const top = screen.getByRole(
 			"menu",
@@ -2179,7 +2073,7 @@ describe("Composer slash commands", () =>
 		return top;
 	}
 
-	it("reserves 8px plus one 15px line per header line in the virtualized offsets", () =>
+	it("reserves 8px plus one 17px line per header line in the virtualized offsets", () =>
 	{
 		expect(
 			{
@@ -2188,9 +2082,9 @@ describe("Composer slash commands", () =>
 			},
 		).toStrictEqual(
 			{
-				// Item 40 (cmd039) ends at the 4px gutter + header + 40 rows of 24px, 28px above the 384px viewport bottom.
-				twoLine: 4 + 38 + 40 * 24 - 384 + 28,
-				oneLine: 4 + 23 + 40 * 24 - 384 + 28,
+				// Item 40 (cmd039) ends at the 6px gutter + header + 40 rows of 28px, 28px above the 384px viewport bottom.
+				twoLine: 6 + 42 + 40 * 28 - 384 + 28,
+				oneLine: 6 + 25 + 40 * 28 - 384 + 28,
 			},
 		);
 	});

@@ -4,7 +4,6 @@ import {cleanup, render} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {Icon, IconSlot} from "../src/components/ui/icon";
-import {DensityProvider} from "../src/components/ui/density";
 
 afterEach(cleanup);
 
@@ -54,41 +53,19 @@ describe("Icon (upstream cds Icon contract, lucide glyphs)", () =>
 		);
 	});
 
-	it("resolves size=auto from the density: 16px compact, 20px comfortable, both at a 1.25px stroke", () =>
+	it("draws size=auto at 20px with a 1.25px stroke", () =>
 	{
-		const read = (density: "compact" | "comfortable") =>
-		{
-			const {container} = render(
-				<DensityProvider density={density}>
-					<Icon name="Search" size="auto" />
-				</DensityProvider>,
-			);
-			const svg = svgOf(container);
-			const result =
+		const {container} = render(<Icon name="Search" size="auto" />);
+		const svg = svgOf(container);
+		expect(
 			{
 				fontSize: svg.style.fontSize,
 				stroke: svg.getAttribute("stroke-width"),
-			};
-			cleanup();
-			return result;
-		};
-		expect(
-			{
-				compact: read("compact"),
-				comfortable: read("comfortable"),
 			},
 		).toStrictEqual(
 			{
-				compact:
-				{
-					fontSize: "calc(1rem * var(--cds-rem-scale, 1))",
-					stroke: "1.875",
-				},
-				comfortable:
-				{
-					fontSize: "calc(1.25rem * var(--cds-rem-scale, 1))",
-					stroke: "1.5",
-				},
+				fontSize: "calc(1.25rem * var(--cds-rem-scale, 1))",
+				stroke: "1.5",
 			},
 		);
 	});

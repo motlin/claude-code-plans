@@ -115,7 +115,6 @@ export function SessionChipIsland({
 					onOpenChangeComplete={renameAfterClose.onOpenChangeComplete}
 				>
 					<MenuContent
-						density="comfortable"
 						anchor={virtualAnchor(
 							{
 								...menuAt,

@@ -11,7 +11,6 @@ import
 	codeRowLeadingPx,
 	loadCodeTheme,
 } from "../../lib/code-themes";
-import type {Density} from "../ui/density-context";
 import {DIFF_WORD_STYLE, tokenClampHostStyle} from "./diff-rails";
 
 // Register our claude.ai code themes with the library's shared highlighter so
@@ -64,9 +63,9 @@ export const DIFFS_STYLE_OVERRIDES =
 	"--cds-text-git-removed": "var(--upstream-git-removed)",
 	// Upstream's `.cds-root` cursor token (`default` only under the desktop app's [data-platform=desktop]).
 	"--cds-cursor-interactive": "pointer",
-	// Upstream's .cds-root --cds-pad-md (.75rem, no density variants any more), so the `wa` hunk separator pads
-	// 12px and its fine-pointer multi-button column is 12px. Pinned rather than inherited because the local
-	// transcript column is still a compact (8px) density scope.
+	// Upstream's .cds-root --cds-pad-md (.75rem), so the `wa` hunk separator pads
+	// 12px and its fine-pointer multi-button column is 12px. Pinned rather than inherited, so a
+	// `data-size` ancestor can't change it.
 	"--cds-pad-md": "0.75rem",
 	// Upstream ca9e46d28 Q().style: the rails sheet's alt words for the hidden +/− glyphs.
 	...DIFF_WORD_STYLE,
@@ -178,8 +177,7 @@ export const DIFFS_WRAP_STYLE =
 
 /**
  * Upstream's transcript diffs, always wrapped, on the default surface-1 background (no backgroundColor). Upstream `_a` keeps `--diffs-line-height: var(--cds-leading-code)`
- * unless the caller passes metrics.lineHeight (ca7ba268c za), so rows follow the scope density (17/12 compact,
- * 19/13 comfortable); `--code-size` / `--code-leading` carry Settings ▸ Code font size inside the hook classes.
+ * unless the caller passes metrics.lineHeight (ca7ba268c za), so rows follow the code tokens (19/13); `--code-size` / `--code-leading` carry Settings ▸ Code font size inside the hook classes.
  */
 export const INLINE_DIFFS_STYLE_OVERRIDES =
 {
@@ -192,27 +190,21 @@ export const INLINE_DIFFS_STYLE_OVERRIDES =
 	...tokenClampHostStyle(true),
 } as CSSProperties;
 
-/** Upstream ca7ba268c `ga`: the code leading per cds density, the JS twin of `--cds-leading-code`. */
-export const DIFF_DENSITY_LINE_HEIGHT =
-{
-	compact: 17,
-	comfortable: 19,
-} as const;
+/** Upstream ca7ba268c `ga`: the code leading in px, the JS twin of `--cds-leading-code`. */
+export const DIFF_LINE_HEIGHT = 19;
 
 /** Pierre's virtual file metrics (`{hunkLineCount: 50, lineHeight: 20, diffHeaderHeight: 44, spacing: 8}`). */
 export const DEFAULT_DIFF_METRICS: Readonly<VirtualFileMetrics> = DEFAULT_VIRTUAL_FILE_METRICS;
 
 /**
- * Upstream ca7ba268c `ya`/`za`: pierre's defaults with the density's leading, the caller's metrics on top,
+ * Upstream ca7ba268c `ya`/`za`: pierre's defaults with the code leading, the caller's metrics on top,
  * and a disabled header zeroed with `spacing` as the top padding. Local has no rem scale, so `rootPx/16` is 1.
  * Pierre reads these only for a FileDiff under a `Virtualizer`.
  */
 export function diffMetrics({
-	density,
 	metrics,
 	disableFileHeader = false,
 }: {
-	density: Density;
 	metrics?: Partial<VirtualFileMetrics>;
 	disableFileHeader?: boolean;
 }): VirtualFileMetrics
@@ -220,7 +212,7 @@ export function diffMetrics({
 	const merged: VirtualFileMetrics =
 	{
 		...DEFAULT_DIFF_METRICS,
-		lineHeight: DIFF_DENSITY_LINE_HEIGHT[density],
+		lineHeight: DIFF_LINE_HEIGHT,
 		...metrics,
 	};
 	if (!disableFileHeader) return merged;
@@ -245,14 +237,13 @@ export function diffLineHeightStyle(metrics: Partial<VirtualFileMetrics> | undef
 }
 
 /**
- * Upstream c82eca2bd `c()` for the Changes pane: comfortable defaults whatever the scope density,
+ * Upstream c82eca2bd `c()` for the Changes pane: the defaults,
  * ×1.5 rows from Settings ▸ Code font size, the 32px custom header (c44d00c7f), and 8-line hunk windows.
  */
 export function changesDiffMetrics(size: CodeFontSize | null): VirtualFileMetrics
 {
 	return diffMetrics(
 		{
-			density: "comfortable",
 			// upstream c165e649d Changes CodeView: {diffHeaderHeight: 32, lineHeight, hunkLineCount: 8}
 			metrics:
 			{

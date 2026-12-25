@@ -21,7 +21,6 @@ import {findUserFileMentions} from "../src/lib/file-refs";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 import {PanelsOff} from "./fizzy-lake-off";
 import {MentionMenu} from "../src/components/mention-menu";
-import {DensityProvider} from "../src/components/ui/density";
 import
 {
 	fileMentionOption,
@@ -2175,7 +2174,7 @@ describe("Composer accepted @ mention chip context menu", () =>
 		return screen.getByRole("menu");
 	}
 
-	it("opens a menu holding only a danger Delete item at the compact metrics", async () =>
+	it("opens a menu holding only a danger Delete item", async () =>
 	{
 		const {textarea} = setup();
 		const chip = await chipMidText(textarea);
@@ -2191,9 +2190,8 @@ describe("Composer accepted @ mention chip context menu", () =>
 					text: item.textContent,
 					variant: item.dataset["variant"],
 				})),
-				density: menu.parentElement?.dataset["density"],
 				popupMinWidth: menu.classList.contains("min-w-[128px]"),
-				itemMetrics: ["h-6", "px-2", "py-[2.5px]", "rounded-r5"].map((token) =>
+				itemMetrics: ["h-8", "px-2.5", "py-1.5", "rounded-r6"].map((token) =>
 					items[0]?.classList.contains(token),
 				),
 			},
@@ -2206,7 +2204,6 @@ describe("Composer accepted @ mention chip context menu", () =>
 						variant: "danger",
 					},
 				],
-				density: "compact",
 				popupMinWidth: true,
 				itemMetrics: [true, true, true, true],
 			},
@@ -2690,7 +2687,7 @@ describe("MentionMenu providers", () =>
 		);
 	});
 
-	it("sizes an agent row's glyph auto (20px comfortable, 16px compact) and keeps session glyphs at 16px", () =>
+	it("sizes an agent row's glyph auto (20px) and keeps session glyphs at 16px", () =>
 	{
 		const agent: MentionOption =
 		{
@@ -2701,32 +2698,19 @@ describe("MentionMenu providers", () =>
 			category: "Agents",
 			kind: "agent",
 		};
-		const glyphSizes = () =>
-			screen.getAllByRole("option").map((row) => (row.firstElementChild as SVGElement | null)?.style.fontSize);
-		const menu = (
+		render(
 			<MentionMenu
 				id="mentions"
 				options={[agent, SESSION_OPTION]}
 				highlighted={0}
 				onHighlight={() => undefined}
 				onAccept={() => undefined}
-			/>
+			/>,
 		);
-		const {rerender} = render(<DensityProvider density="comfortable">{menu}</DensityProvider>);
-		const comfortable = glyphSizes();
-		rerender(<DensityProvider density="compact">{menu}</DensityProvider>);
 
 		expect(
-			{
-				comfortable,
-				compact: glyphSizes(),
-			},
-		).toStrictEqual(
-			{
-				comfortable: ["calc(1.25rem * var(--cds-rem-scale, 1))", "calc(1rem * var(--cds-rem-scale, 1))"],
-				compact: ["calc(1rem * var(--cds-rem-scale, 1))", "calc(1rem * var(--cds-rem-scale, 1))"],
-			},
-		);
+			screen.getAllByRole("option").map((row) => (row.firstElementChild as SVGElement | null)?.style.fontSize),
+		).toStrictEqual(["calc(1.25rem * var(--cds-rem-scale, 1))", "calc(1rem * var(--cds-rem-scale, 1))"]);
 	});
 
 	it("stays 420px wide for a session row with neither a cwd nor a branch", () =>

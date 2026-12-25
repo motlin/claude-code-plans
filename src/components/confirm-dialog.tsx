@@ -2,7 +2,6 @@ import {AlertDialog} from "@base-ui/react/alert-dialog";
 import {memo, type ReactNode, useEffect, useRef} from "react";
 import {AlertDialogPopup} from "./ui/dialog-popup";
 import {useFizzyLake} from "../lib/fizzy-lake";
-import {DensityScope} from "./ui/density";
 import {DIALOG_FOOTER_BETWEEN_CLASS, DIALOG_FOOTER_CLASS} from "./ui/dialog-pad";
 import {CdsButton} from "./ui/button";
 import type {CdsButtonVariant} from "./ui/cds-button";
@@ -172,45 +171,43 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 	return (
 		<AlertDialog.Root open={open} onOpenChange={onOpenChange}>
 			<AlertDialog.Portal>
-				<DensityScope density="comfortable">
-					{/* Upstream force-renders the backdrop (Base UI drops nested ones) and clears it before a nested popup, whose parent's scrim dims instead. */}
-					<AlertDialog.Backdrop
-						forceRender
-						className="fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none"
-					/>
-					<AlertDialogPopup
-						initialFocus={initialFocus === "confirm" ? confirmRef : cancelRef}
-						data-cds="ConfirmationDialog"
-						data-cds-fizzy={panels ? "" : undefined}
-						className={panels ? `${popupClass} ${PANELS_PAD_XL_CLASS}` : `${popupClass} p-6`}
-					>
-						{panels ? (
-							<div className={PANELS_BODY_CLASS}>
-								<div data-cds-part="band" data-cds-alert="" className={PANELS_BAND_CLASS}>
-									<AlertDialog.Title className={PANELS_TITLE_CLASS}>{title}</AlertDialog.Title>
-								</div>
-								{body !== undefined && (
-									<AlertDialog.Description className={PANELS_DESCRIPTION_CLASS}>
-										{description}
-									</AlertDialog.Description>
-								)}
-								{rest}
+				{/* Upstream force-renders the backdrop (Base UI drops nested ones) and clears it before a nested popup, whose parent's scrim dims instead. */}
+				<AlertDialog.Backdrop
+					forceRender
+					className="fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none"
+				/>
+				<AlertDialogPopup
+					initialFocus={initialFocus === "confirm" ? confirmRef : cancelRef}
+					data-cds="ConfirmationDialog"
+					data-cds-fizzy={panels ? "" : undefined}
+					className={panels ? `${popupClass} ${PANELS_PAD_XL_CLASS}` : `${popupClass} p-6`}
+				>
+					{panels ? (
+						<div className={PANELS_BODY_CLASS}>
+							<div data-cds-part="band" data-cds-alert="" className={PANELS_BAND_CLASS}>
+								<AlertDialog.Title className={PANELS_TITLE_CLASS}>{title}</AlertDialog.Title>
 							</div>
-						) : (
-							<>
-								<AlertDialog.Title className="text-[17px] leading-6 font-semibold break-words text-primary">
-									{title}
-								</AlertDialog.Title>
-								{body !== undefined && (
-									<AlertDialog.Description className="mt-2 text-body break-words text-secondary">
-										{description}
-									</AlertDialog.Description>
-								)}
-								{rest}
-							</>
-						)}
-					</AlertDialogPopup>
-				</DensityScope>
+							{body !== undefined && (
+								<AlertDialog.Description className={PANELS_DESCRIPTION_CLASS}>
+									{description}
+								</AlertDialog.Description>
+							)}
+							{rest}
+						</div>
+					) : (
+						<>
+							<AlertDialog.Title className="text-[17px] leading-6 font-semibold break-words text-primary">
+								{title}
+							</AlertDialog.Title>
+							{body !== undefined && (
+								<AlertDialog.Description className="mt-2 text-body break-words text-secondary">
+									{description}
+								</AlertDialog.Description>
+							)}
+							{rest}
+						</>
+					)}
+				</AlertDialogPopup>
 			</AlertDialog.Portal>
 		</AlertDialog.Root>
 	);

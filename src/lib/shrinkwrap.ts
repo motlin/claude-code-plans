@@ -539,12 +539,11 @@ function styleWithoutMaxWidth(el: Element): string
 	return el instanceof viewOf(el).HTMLElement ? `${style}|${authorMaxWidth(el)}` : style;
 }
 
-/** `Mx`: className, density, text size, lang, a hash of the descendant tags/classes/styles, and the text hash. */
+/** `Mx`: className, text size, lang, a hash of the descendant tags/classes/styles, and the text hash. */
 function memoryKey(el: HTMLElement): string | null
 {
 	const text = el.textContent;
 	if (text.length === 0 || text.length > MEMORY_TEXT_LIMIT) return null;
-	const density = el.closest("[data-density]")?.getAttribute("data-density") ?? "";
 	const textSize = el.closest("[data-text-size]")?.getAttribute("data-text-size") ?? "";
 	const lang = el.closest("[lang]")?.getAttribute("lang") ?? "";
 	const descendants = el.getElementsByTagName("*");
@@ -557,9 +556,7 @@ function memoryKey(el: HTMLElement): string | null
 		hash = fnv(hash, child.getAttribute(SHRINKWRAP_ATTR) ?? "");
 		hash = fnv(hash, "|");
 	}
-	return [el.className, density, textSize, lang, descendants.length, hash, text.length, fnv(FNV_OFFSET, text)].join(
-		"|",
-	);
+	return [el.className, textSize, lang, descendants.length, hash, text.length, fnv(FNV_OFFSET, text)].join("|");
 }
 
 function ancestorWidths(el: HTMLElement): number[]

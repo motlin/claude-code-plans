@@ -6,8 +6,6 @@ import {markdownCss, ruleDeclarations} from "./markdown-css";
 const TRANSCRIPT_PROSE = ":global(.transcript-text) .markdown";
 /** Fizzy-lake without `type`: the pre-rollout comfortable steps (tests/fizzy-lake-rollout-tokens.test.ts covers type). */
 const PRE_TYPE_PARTS = ["color", "panels"] as const;
-const COMFORTABLE_PROSE =
-	':global(.transcript-text)\n\t.markdown:where(:global([data-density="comfortable"] *)):not(\n\t\t:where(:global([data-density="comfortable"] [data-density="compact"] *)):not(\n\t\t\t:where(:global([data-density="comfortable"] [data-density="compact"] [data-density="comfortable"] *)):not(\n\t\t\t\t:where(\n\t\t\t\t\t:global(\n\t\t\t\t\t\t[data-density="comfortable"]\n\t\t\t\t\t\t\t[data-density="compact"]\n\t\t\t\t\t\t\t[data-density="comfortable"]\n\t\t\t\t\t\t\t[data-density="compact"]\n\t\t\t\t\t\t\t*\n\t\t\t\t\t)\n\t\t\t\t)\n\t\t\t)\n\t\t)\n\t)';
 
 /** Resolves `var(--name, fallback)` against `vars`, then a `calc(a * b)` of a unitless factor and a rem length, to px. */
 function resolvePx(value: string, vars: Record<string, string | null>, rootPx = 16): number
@@ -43,8 +41,7 @@ describe("transcript prose follows Transcript text size", () =>
 	{
 		expect(
 			{
-				compact: ruleDeclarations(markdownCss, TRANSCRIPT_PROSE),
-				comfortable: ruleDeclarations(markdownCss, COMFORTABLE_PROSE),
+				prose: ruleDeclarations(markdownCss, TRANSCRIPT_PROSE),
 				headings: ruleDeclarations(
 					markdownCss,
 					".markdown h1,\n.markdown h2,\n.markdown h3,\n.markdown h4,\n.markdown h5,\n.markdown h6",
@@ -52,13 +49,7 @@ describe("transcript prose follows Transcript text size", () =>
 			},
 		).toStrictEqual(
 			{
-				compact:
-				{
-					"--md-prose-size": "var(--transcript-text-size, 0.875rem)",
-					"--md-prose-leading":
-						"calc(var(--transcript-leading, 1.42857) * var(--transcript-text-size, 0.875rem))",
-				},
-				comfortable:
+				prose:
 				{
 					"--md-prose-size": "var(--transcript-comfortable-text-size, 1rem)",
 					"--md-prose-leading": "var(--transcript-comfortable-leading, 1.5rem)",
@@ -73,10 +64,9 @@ describe("transcript prose follows Transcript text size", () =>
 		);
 	});
 
-	it("sizes prose at upstream's chat body for each setting, and its pre-type comfortable steps", () =>
+	it("sizes prose at upstream's pre-type step for each setting", () =>
 	{
-		const compact = ruleDeclarations(markdownCss, TRANSCRIPT_PROSE);
-		const comfortable = ruleDeclarations(markdownCss, COMFORTABLE_PROSE);
+		const prose = ruleDeclarations(markdownCss, TRANSCRIPT_PROSE);
 		const measured = Object.fromEntries(
 			(["sm", "md", "lg"] as const).map((transcriptTextSize) =>
 			{
@@ -90,45 +80,23 @@ describe("transcript prose follows Transcript text size", () =>
 				);
 				return [
 					transcriptTextSize,
-					{
-						compact: [
-							resolvePx(compact["--md-prose-size"]!, vars),
-							resolvePx(compact["--md-prose-leading"]!, vars),
-						],
-						comfortable: [
-							resolvePx(comfortable["--md-prose-size"]!, vars),
-							resolvePx(comfortable["--md-prose-leading"]!, vars),
-						],
-					},
+					[resolvePx(prose["--md-prose-size"]!, vars), resolvePx(prose["--md-prose-leading"]!, vars)],
 				];
 			}),
 		);
 
 		expect(measured).toStrictEqual(
 			{
-				sm:
-				{
-					compact: [13, 18.57],
-					comfortable: [15, 22],
-				},
-				md:
-				{
-					compact: [14, 20],
-					comfortable: [16, 24],
-				},
-				lg:
-				{
-					compact: [15, 22],
-					comfortable: [18, 27],
-				},
+				sm: [15, 22],
+				md: [16, 24],
+				lg: [18, 27],
 			},
 		);
 	});
 
-	it("sets transcript h1 and h2 one upstream step above body (+2px size, +3px leading) for every setting and density", () =>
+	it("sets transcript h1 and h2 one upstream step above body (+2px size, +3px leading) for every setting", () =>
 	{
-		const compact = ruleDeclarations(markdownCss, TRANSCRIPT_PROSE);
-		const comfortable = ruleDeclarations(markdownCss, COMFORTABLE_PROSE);
+		const prose = ruleDeclarations(markdownCss, TRANSCRIPT_PROSE);
 		const headings = ruleDeclarations(markdownCss, `${TRANSCRIPT_PROSE} :is(h1, h2)`);
 		expect(headings).toStrictEqual(
 			{
@@ -155,20 +123,13 @@ describe("transcript prose follows Transcript text size", () =>
 					},
 					PRE_TYPE_PARTS,
 				);
-				const measure = (prose: Record<string, string | undefined>) =>
-				{
-					const body = resolvePx(prose["--md-prose-size"]!, vars);
-					const leading = resolvePx(prose["--md-prose-leading"]!, vars);
-					return {
-						body: [body, leading],
-						heading: [stepPx(headings["font-size"]!, body), stepPx(headings["line-height"]!, leading)],
-					};
-				};
+				const body = resolvePx(prose["--md-prose-size"]!, vars);
+				const leading = resolvePx(prose["--md-prose-leading"]!, vars);
 				return [
 					transcriptTextSize,
 					{
-						compact: measure(compact),
-						comfortable: measure(comfortable),
+						body: [body, leading],
+						heading: [stepPx(headings["font-size"]!, body), stepPx(headings["line-height"]!, leading)],
 					},
 				];
 			}),
@@ -178,42 +139,18 @@ describe("transcript prose follows Transcript text size", () =>
 			{
 				sm:
 				{
-					compact:
-					{
-						body: [13, 18.57],
-						heading: [15, 21.57],
-					},
-					comfortable:
-					{
-						body: [15, 22],
-						heading: [17, 25],
-					},
+					body: [15, 22],
+					heading: [17, 25],
 				},
 				md:
 				{
-					compact:
-					{
-						body: [14, 20],
-						heading: [16, 23],
-					},
-					comfortable:
-					{
-						body: [16, 24],
-						heading: [18, 27],
-					},
+					body: [16, 24],
+					heading: [18, 27],
 				},
 				lg:
 				{
-					compact:
-					{
-						body: [15, 22],
-						heading: [17, 25],
-					},
-					comfortable:
-					{
-						body: [18, 27],
-						heading: [20, 30],
-					},
+					body: [18, 27],
+					heading: [20, 30],
 				},
 			},
 		);

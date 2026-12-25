@@ -17,7 +17,6 @@ import
 import {CLOSE_DELAY_MS, COLLISION_PADDING, POPUP_CLASS, SESSION_HOVER_CARD} from "./session-hover-card-classes";
 import {PrCardContext} from "./pr-card-context";
 import {RowHoverCardContext} from "./row-hover-card-context";
-import {useDensity} from "./ui/density-context";
 import {AwaitingBodySkeleton} from "./session-awaiting-skeleton";
 
 type PositionerProps = ComponentProps<typeof PreviewCard.Positioner>;
@@ -62,7 +61,6 @@ export function SessionHoverCard({
 }: Readonly<SessionHoverCardProps>)
 {
 	const titleId = useId();
-	const density = useDensity();
 	const [open, setOpen] = useState(false);
 	const [prCardOpen, setPrCardOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -111,7 +109,6 @@ export function SessionHoverCard({
 						align={align}
 						collisionPadding={COLLISION_PADDING}
 						data-cds-portal=""
-						data-density={density}
 						className="z-[100]"
 					>
 						<BlockedPopupContext.Provider value={titleId}>

@@ -10,7 +10,6 @@ import {FileRefsProvider} from "../src/components/file-refs-context";
 import {SessionChat} from "../src/components/session-chat";
 import {ToastProvider} from "../src/components/toast";
 import {TranscriptMessageMenu} from "../src/components/transcript-context-menu";
-import {CompactScope} from "./fizzy-lake-off";
 import {type TranscriptActions, TranscriptActionsContext} from "../src/components/transcript-actions-context";
 import {toggleUserChapterAt} from "../src/lib/chapter-store";
 import {writeClipboardText} from "../src/lib/clipboard";
@@ -189,11 +188,9 @@ function renderChat(wrapper?: (children: ReactNode) => ReactNode, records: unkno
 	);
 	// The transcript sits in the compact main column, under an idle session's actions unless the wrapper overrides them.
 	return render(
-		<CompactScope>
-			<TranscriptActionsContext.Provider value={IDLE_ACTIONS}>
-				{wrapper ? wrapper(chat) : chat}
-			</TranscriptActionsContext.Provider>
-		</CompactScope>,
+		<TranscriptActionsContext.Provider value={IDLE_ACTIONS}>
+			{wrapper ? wrapper(chat) : chat}
+		</TranscriptActionsContext.Provider>,
 	).container;
 }
 

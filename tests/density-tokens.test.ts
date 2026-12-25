@@ -13,7 +13,7 @@ import
 } from "../src/components/composer-tokens";
 import {SESSION_DOCK_COLUMN_CLASS} from "../src/components/dock-tokens";
 import {FIZZY_LAKE_PANELS_FINE_POINTER_QUERY} from "../src/lib/fizzy-lake";
-import {blockEnd, ruleStart} from "./css-rule";
+import {blockEnd, ruleStart, withoutComments} from "./css-rule";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
@@ -131,12 +131,36 @@ describe("density type tokens", () =>
 	});
 });
 
+describe("base scale", () =>
+{
+	it("gives the document every token of the comfortable scope at the same value, so no element needs data-density", () =>
+	{
+		const declarations = (source: string) =>
+			Object.fromEntries(
+				[...withoutComments(source).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [
+					name ?? "",
+					value ?? "",
+				]),
+			);
+		const base =
+		{
+			...declarations(block("@theme")),
+			...declarations(block(":root")),
+		};
+		const comfortable = declarations(block('[data-density="comfortable"]'));
+
+		expect(Object.fromEntries(Object.keys(comfortable).map((name) => [name, base[name]]))).toStrictEqual(
+			comfortable,
+		);
+	});
+});
+
 describe("control height token", () =>
 {
-	it("copies upstream's --cds-h-control: 24px compact, 32px comfortable (and on :root), 28px comfortable under panels on a fine pointer, where cds Buttons cap their pad at 9px", () =>
+	it("copies upstream's --cds-h-control: 24px compact, 32px comfortable (and on :root), 28px under panels on a fine pointer, where cds Buttons cap their pad at 9px", () =>
 	{
 		const mediaStart = styles.indexOf(
-			`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-cds-fizzy-lake~="panels"][data-density="comfortable"]`,
+			`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t:root[data-cds-fizzy-lake~="panels"]\n\t{\n\t\t--cds-h-control`,
 		);
 		const panels =
 			mediaStart === -1 ? "" : styles.slice(mediaStart, blockEnd(styles, styles.indexOf("{", mediaStart) + 1));
@@ -146,15 +170,15 @@ describe("control height token", () =>
 				root: token(block(":root"), "--cds-h-control"),
 				comfortable: token(block('[data-density="comfortable"]'), "--cds-h-control"),
 				compact: token(block('[data-density="compact"]'), "--cds-h-control"),
-				panelsComfortable: panels.slice(panels.indexOf("{\n\t") + 3),
+				panelsRoot: panels.slice(panels.indexOf("{\n\t") + 3),
 			},
 		).toStrictEqual(
 			{
 				root: "calc(2rem * var(--cds-rem-scale, 1))",
 				comfortable: "calc(2rem * var(--cds-rem-scale, 1))",
 				compact: "calc(1.5rem * var(--cds-rem-scale, 1))",
-				panelsComfortable:
-					'[data-cds-fizzy-lake~="panels"][data-density="comfortable"],\n\t[data-cds-fizzy-lake~="panels"] [data-density="comfortable"]\n\t{\n\t\t--cds-h-control: calc(1.75rem * var(--cds-rem-scale, 1));\n\t\t--cds-button-pad-max: calc(0.5625rem * var(--cds-rem-scale, 1));\n\t',
+				panelsRoot:
+					':root[data-cds-fizzy-lake~="panels"]\n\t{\n\t\t--cds-h-control: calc(1.75rem * var(--cds-rem-scale, 1));\n\t\t--cds-button-pad-max: calc(0.5625rem * var(--cds-rem-scale, 1));\n\t',
 			},
 		);
 	});
@@ -283,7 +307,7 @@ describe("xs control tokens", () =>
 
 describe("checkbox tokens", () =>
 {
-	it("copies upstream's --cds-checkbox and --cds-checkbox-radius: 16px / 4px on the base and compact, 20px / 5px comfortable", () =>
+	it("copies upstream's --cds-checkbox and --cds-checkbox-radius: 20px / 5px on the base and comfortable, 16px / 4px compact", () =>
 	{
 		const pair = (source: string) => (
 		{
@@ -306,8 +330,8 @@ describe("checkbox tokens", () =>
 			{
 				base:
 				{
-					size: "1rem",
-					radius: "0.25rem",
+					size: "1.25rem",
+					radius: "0.3125rem",
 					glyph: "1rem",
 					glyphWeight: null,
 					xs: null,

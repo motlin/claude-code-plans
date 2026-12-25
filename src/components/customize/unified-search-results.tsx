@@ -150,7 +150,6 @@ function HitSection({
 				id={id}
 				title={title}
 				count={hits.length}
-				comfortable
 				counterInset={counterInset}
 				{...(collapsible
 					?

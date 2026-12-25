@@ -52,20 +52,10 @@ describe("icon sizes (upstream cds NY / b3 / Rb / uRr / pT)", () =>
 		);
 	});
 
-	it("resolves auto sizes from the density the way b3(size, XE()) does", () =>
+	it("resolves auto to md, one step down for auto-sm and one up for auto-lg", () =>
 	{
 		const props: (IconSizeProp | undefined)[] = [undefined, "auto", "auto-sm", "auto-lg", "xs", "xxl"];
-		expect(
-			{
-				compact: props.map((size) => resolveIconSize(size, "compact")),
-				comfortable: props.map((size) => resolveIconSize(size, "comfortable")),
-			},
-		).toStrictEqual(
-			{
-				compact: ["md", "sm", "xs", "md", "xs", "xxl"],
-				comfortable: ["md", "md", "sm", "lg", "xs", "xxl"],
-			},
-		);
+		expect(props.map((size) => resolveIconSize(size))).toStrictEqual(["md", "md", "sm", "lg", "xs", "xxl"]);
 	});
 
 	it("picks the nearest table size for a custom px, ties going to the larger (Rb)", () =>

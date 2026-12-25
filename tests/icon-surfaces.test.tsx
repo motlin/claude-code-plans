@@ -7,7 +7,6 @@ import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {FindBar} from "../src/components/files/find-in-file";
 import {SearchRowContents} from "../src/components/sidebar/sidebar-search-field";
-import {DensityProvider} from "../src/components/ui/density";
 import {DEFAULT_FIND_OPTIONS} from "../src/lib/find-in-file";
 
 afterEach(cleanup);
@@ -80,11 +79,7 @@ describe("surfaces drawn with the cds Icon", () =>
 
 	it("draws the sidebar Search row's glyph at the comfortable sidebar's auto size (20px)", () =>
 	{
-		const {container} = render(
-			<DensityProvider density="comfortable">
-				<SearchRowContents keys="mod+k" />
-			</DensityProvider>,
-		);
+		const {container} = render(<SearchRowContents keys="mod+k" />);
 		expect(glyph(container.querySelector(".df-leading-slot svg"))).toStrictEqual(MD);
 	});
 

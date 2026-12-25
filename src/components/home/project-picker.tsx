@@ -9,7 +9,6 @@ import type {StartProject} from "../../lib/palette-start-session";
 import {folderName, folderParent, inferHome, shortenCwd} from "../../lib/folder-row-names";
 import {PLACE_CHIP_CLASS, PLACE_CHIP_LABEL_CLASS, PLACE_CHIP_LABEL_WRAPPER_CLASS} from "../composer-tokens";
 import {overlayAttrs} from "../../lib/overlay";
-import {useDensity} from "../ui/density-context";
 import {MENU_HEADER_CLASS} from "../ui/menu";
 import {PathBreak} from "../ui/path-break";
 import {POPUP_SEARCH_CLASS} from "../ui/popup-list-classes";
@@ -96,8 +95,6 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 	const listboxId = `${baseId}-listbox`;
 	const searchRef = useRef<HTMLInputElement>(null);
 	const [open, setOpen] = useState(false);
-	/* Upstream's cds Portal copies the opener's density, so the popup's body/footnote type and control height follow it. */
-	const density = useDensity();
 	const [query, setQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(0);
 	const iconOnly = useContext(EnvironmentBarIconOnlyContext);
@@ -266,13 +263,7 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 				</Popover.Trigger>
 			</Tooltip>
 			<Popover.Portal>
-				<Popover.Positioner
-					side="top"
-					align="start"
-					sideOffset={6}
-					data-density={density}
-					className="z-[130] outline-none"
-				>
+				<Popover.Positioner side="top" align="start" sideOffset={6} className="z-[130] outline-none">
 					<Popover.Popup
 						{...overlayAttrs}
 						ref={popupRef}

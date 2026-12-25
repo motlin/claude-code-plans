@@ -14,7 +14,6 @@ import
 	sessionStatusGroups,
 	sessionStatusReport,
 } from "../lib/session-status-card";
-import {useDensity} from "./ui/density-context";
 import {Icon} from "./ui/icon";
 import {PathLabel} from "./ui/path-label";
 import {Tooltip} from "./ui/tooltip";
@@ -23,9 +22,7 @@ import {Tooltip} from "./ui/tooltip";
 const COPIED_MS = 1200;
 
 /**
- * Upstream's ghost icon-only cds Button: step 2 (24px, `size:"base"`) or step 1 (20px, `size:"sm"`) in the
- * transcript's compact scope, both 28px when comfortable (`ma()`). Its radius follows `--cds-radius`: 6px compact,
- * 8px comfortable. Mouse down keeps focus where it was (`Zd`).
+ * Upstream's ghost icon-only cds Button: a 28px box with an 8px corner; `size` picks its icon. Mouse down keeps focus where it was (`Zd`).
  */
 export function GhostCopyButton({
 	size,
@@ -39,16 +36,13 @@ export function GhostCopyButton({
 	onCopy: () => void;
 })
 {
-	const comfortable = useDensity() === "comfortable";
-	const box = comfortable ? "size-7" : size === "base" ? "size-6" : "size-5";
-	const radius = comfortable ? "rounded-r6" : "rounded-r5";
 	const shown = copied ? "Copied" : label;
 	return (
 		<Tooltip content={shown} closeOnClick={false}>
 			<button
 				type="button"
 				aria-label={shown}
-				className={`inline-flex ${box} shrink-0 cursor-pointer items-center justify-center ${radius} text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus`}
+				className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
 				onMouseDown={(event) =>
 				{
 					event.preventDefault();

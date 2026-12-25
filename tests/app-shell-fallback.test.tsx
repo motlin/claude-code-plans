@@ -147,6 +147,7 @@ describe("server shell", () =>
 				sidebar: body.includes('aria-label="Sidebar"'),
 				title: body.includes("Claude Code Browser"),
 				skeleton: body.includes("animate-pulse"),
+				density: html.includes("data-density"),
 			},
 		).toStrictEqual(
 			{
@@ -155,6 +156,7 @@ describe("server shell", () =>
 				sidebar: true,
 				title: true,
 				skeleton: true,
+				density: false,
 			},
 		);
 	});

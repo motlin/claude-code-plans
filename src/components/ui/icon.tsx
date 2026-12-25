@@ -2,7 +2,7 @@
  * Upstream's cds `Icon` (shared-frame `BO`), drawn with lucide glyphs through its customIcon svg form.
  *
  * Copied: the API (`name`, `size` xs…xxl | auto | auto-sm | auto-lg, `customSize`, `bold`, `rotate`, `alt`),
- * the size and stroke table, density-driven `auto`, the DOM hooks (`data-cds="Icon"`, `data-cds-mirror`,
+ * the size and stroke table, `auto`, the DOM hooks (`data-cds="Icon"`, `data-cds-mirror`,
  * `data-cds-rotate` + `--cds-icon-rotate`), the 1em box with a rem font-size, and the DotsVertical alias.
  * Upstream's variable `wght` encodes a stroke width in px; scaling it by the 24-unit lucide viewBox over the
  * rendered px reproduces it exactly.
@@ -25,7 +25,6 @@ import
 	nearestIconSize,
 	resolveIconSize,
 } from "../../lib/icon-sizes";
-import {useDensity} from "./density-context";
 
 type GlyphName = keyof typeof ICON_GLYPHS | keyof typeof DRAWN_GLYPHS;
 export type IconName = GlyphName | "DotsVertical";
@@ -57,9 +56,8 @@ const LUCIDE_VIEWBOX = 24;
 
 export function Icon({name, size, customSize, bold = false, rotate, alt, className, style, ...rest}: IconProps)
 {
-	const density = useDensity();
 	const glyphName: GlyphName = name === "DotsVertical" ? "DotsHorizontal" : name;
-	const tableSize = customSize === undefined ? resolveIconSize(size, density) : nearestIconSize(customSize);
+	const tableSize = customSize === undefined ? resolveIconSize(size) : nearestIconSize(customSize);
 	const spec = ICON_SIZE_TABLE[tableSize];
 	const px = customSize ?? spec.px;
 	const stroke = bold && spec.strong !== undefined ? spec.strong : spec.stroke;

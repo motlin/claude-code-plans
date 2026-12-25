@@ -2,8 +2,6 @@ import {useContext, useSyncExternalStore, type ReactNode} from "react";
 import {createPortal} from "react-dom";
 
 import {PortalDocumentContext} from "./portal-document-context";
-import {DensityScope} from "./ui/density";
-import {useDensity} from "./ui/density-context";
 
 function subscribeNever(): () => void
 {
@@ -20,8 +18,8 @@ function subscribeNever(): () => void
  * transcript instead of staying pinned to the viewport.
  *
  * Renders nothing during SSR and hydration, then portals on the client, inside
- * a `display: contents` wrapper marked `data-cds-portal` and carrying the
- * opener's density, as upstream's cds Portal wrapper copies `data-density`.
+ * a `display: contents` wrapper marked `data-cds-portal`, as upstream's cds Portal
+ * wrapper is, so outside-press checks skip portaled content.
  */
 export function ViewportPortal({children}: {children: ReactNode})
 {
@@ -30,13 +28,12 @@ export function ViewportPortal({children}: {children: ReactNode})
 		() => true,
 		() => false,
 	);
-	const density = useDensity();
 	const ownDocument = useContext(PortalDocumentContext);
 	if (!isClient) return null;
 	return createPortal(
-		<DensityScope portal density={density}>
+		<div data-cds-portal="" className="contents">
 			{children}
-		</DensityScope>,
+		</div>,
 		(ownDocument ?? document).body,
 	);
 }

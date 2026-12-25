@@ -4,7 +4,6 @@ import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ErrorCardShell} from "../src/components/error-card-shell";
-import {CompactScope} from "./fizzy-lake-off";
 
 const HEADLINE = "Couldn’t complete that";
 const HINT = "/permissions doesn’t take arguments here. Remove the text after the command, then send it again.";
@@ -349,13 +348,12 @@ describe("ErrorCardShell icon map", () =>
 	});
 });
 
-describe("ErrorCardShell density", () =>
+describe("ErrorCardShell spacing", () =>
 {
 	const metrics = (root: Element | null | undefined) =>
 	{
 		const [header, hintRow] = [...(root?.children ?? [])];
 		return {
-			scope: root?.parentElement?.closest("[data-density]")?.getAttribute("data-density") ?? null,
 			header: header?.className,
 			dismissSlot: header?.lastElementChild?.className,
 			hintRow: hintRow?.className,
@@ -368,54 +366,19 @@ describe("ErrorCardShell density", () =>
 		hintRow: "flex flex-col gap-md px-lg vh-max-420:px-sm pt-sm vh-max-420:pt-1 empty:hidden contain-inline-size",
 	};
 
-	it("draws upstream's verbatim cds spacing in any scope, leaving the values to the nearest data-density", () =>
+	it("draws upstream's verbatim cds spacing", () =>
 	{
-		const panels = metrics(
-			render(
-				<ErrorCardShell
-					headline={HEADLINE}
-					hint={HINT}
-					icon="warning"
-					onDismiss={() =>
-					{
-					}}
-				/>,
-			).container.firstElementChild,
-		);
-		cleanup();
-		const compact = metrics(
-			render(
-				<CompactScope>
-					<ErrorCardShell
-						headline={HEADLINE}
-						hint={HINT}
-						icon="warning"
-						onDismiss={() =>
-						{
-						}}
-					/>
-				</CompactScope>,
-			).container.querySelector("[data-density]")?.firstElementChild,
+		const {container} = render(
+			<ErrorCardShell
+				headline={HEADLINE}
+				hint={HINT}
+				icon="warning"
+				onDismiss={() =>
+				{
+				}}
+			/>,
 		);
 
-		expect(
-			{
-				panels,
-				compact,
-			},
-		).toStrictEqual(
-			{
-				panels:
-				{
-					scope: null,
-					...SPACING,
-				},
-				compact:
-				{
-					scope: "compact",
-					...SPACING,
-				},
-			},
-		);
+		expect(metrics(container.firstElementChild)).toStrictEqual(SPACING);
 	});
 });

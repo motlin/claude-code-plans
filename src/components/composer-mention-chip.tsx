@@ -91,7 +91,7 @@ export function ComposerMentionChip({
 					)}
 				</span>
 			</ContextMenuTrigger>
-			<MenuContent density="compact" finalFocus={editorRef}>
+			<MenuContent finalFocus={editorRef}>
 				{path !== null && (
 					<>
 						<FileActionsMenuItems

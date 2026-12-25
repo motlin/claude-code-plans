@@ -17,7 +17,7 @@ function block(selector: string): Record<string, string>
 	);
 }
 
-const BASE_SCALE =
+const COMPACT_SCALE =
 {
 	"--cds-gap-xs": "0.375rem",
 	"--cds-gap-sm": "0.5rem",
@@ -29,6 +29,20 @@ const BASE_SCALE =
 	"--cds-pad-md": "0.5rem",
 	"--cds-pad-lg": "0.75rem",
 	"--cds-pad-xl": "1.25rem",
+};
+
+const COMFORTABLE_SCALE =
+{
+	"--cds-gap-xs": "0.5rem",
+	"--cds-gap-sm": "0.75rem",
+	"--cds-gap-md": "1rem",
+	"--cds-gap-lg": "1.75rem",
+	"--cds-gap-xl": "2.5rem",
+	"--cds-pad-xs": "0.375rem",
+	"--cds-pad-sm": "0.5rem",
+	"--cds-pad-md": "0.75rem",
+	"--cds-pad-lg": "1rem",
+	"--cds-pad-xl": "1.5rem",
 };
 
 describe("cds density spacing utilities", () =>
@@ -107,7 +121,7 @@ describe("cds density spacing utilities", () =>
 		);
 	});
 
-	it("declares upstream's base scale in @theme, restates it for compact scopes and widens it for comfortable ones", () =>
+	it("declares upstream's scale in @theme, as the comfortable scope does", () =>
 	{
 		const theme = styles.slice(styles.indexOf("\n@theme\n{\n"));
 		const themeScale = Object.fromEntries(
@@ -124,21 +138,9 @@ describe("cds density spacing utilities", () =>
 			},
 		).toStrictEqual(
 			{
-				theme: BASE_SCALE,
-				compact: BASE_SCALE,
-				comfortable:
-				{
-					"--cds-gap-xs": "0.5rem",
-					"--cds-gap-sm": "0.75rem",
-					"--cds-gap-md": "1rem",
-					"--cds-gap-lg": "1.75rem",
-					"--cds-gap-xl": "2.5rem",
-					"--cds-pad-xs": "0.375rem",
-					"--cds-pad-sm": "0.5rem",
-					"--cds-pad-md": "0.75rem",
-					"--cds-pad-lg": "1rem",
-					"--cds-pad-xl": "1.5rem",
-				},
+				theme: COMFORTABLE_SCALE,
+				compact: COMPACT_SCALE,
+				comfortable: COMFORTABLE_SCALE,
 			},
 		);
 	});
@@ -211,6 +213,13 @@ describe("cds density spacing utilities", () =>
 				lg: ["0.375rem", "0.5rem", "0.625rem", "0.875rem", "1.375rem"],
 			},
 		);
+		const comfortableScale = sizeScale(
+			{
+				xs: ["0.25rem", "0.375rem", "0.5rem", "0.75rem", "1.25rem"],
+				sm: ["0.375rem", "0.5rem", "0.625rem", "0.875rem", "1.375rem"],
+				lg: ["0.5rem", "0.75rem", "1rem", "1.25rem", "1.75rem"],
+			},
+		);
 		const xxsScale = ["0.125rem", "0.25rem", "0.375rem", "0.625rem", "0.875rem"];
 
 		expect(
@@ -228,17 +237,11 @@ describe("cds density spacing utilities", () =>
 			{
 				root:
 				{
-					...compactScale,
+					...comfortableScale,
 					...Object.fromEntries(steps.map((step, index) => [`--cds-pad-${step}--xxs`, xxsScale[index]])),
 				},
 				compact: compactScale,
-				comfortable: sizeScale(
-					{
-						xs: ["0.25rem", "0.375rem", "0.5rem", "0.75rem", "1.25rem"],
-						sm: ["0.375rem", "0.5rem", "0.625rem", "0.875rem", "1.375rem"],
-						lg: ["0.5rem", "0.75rem", "1rem", "1.25rem", "1.75rem"],
-					},
-				),
+				comfortable: comfortableScale,
 				base: Object.fromEntries(
 					steps.map((step, index) => [
 						`--cds-pad-${step}`,

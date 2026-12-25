@@ -52,7 +52,6 @@ export function ArtifactsNavRow({
 						</MenuTrigger>
 					</Tooltip>
 					<MenuContent
-						density="comfortable"
 						side="right"
 						align="start"
 						sideOffset={4}

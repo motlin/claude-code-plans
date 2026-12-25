@@ -5,14 +5,6 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-p
 
 import {PopoverRoot, PopoverTrigger, PopoverContent} from "../src/components/ui/popover";
 import {preloadPopoverSheet} from "../src/components/ui/popover-sheet-loader";
-import {DensityScope} from "../src/components/ui/density";
-import {useDensity} from "../src/components/ui/density-context";
-import {PanelsOff} from "./fizzy-lake-off";
-
-function DensityProbe()
-{
-	return <span data-testid="density-probe">{useDensity()}</span>;
-}
 
 /* The sheet presentation is a lazy chunk; load it once so sheets render synchronously on open. */
 beforeAll(async () =>
@@ -119,45 +111,15 @@ describe("PopoverContent under a fine pointer", () =>
 		expect(
 			{
 				overflow: [document.body.style.overflowX, document.body.style.overflowY],
-				portalDensity: screen.getByRole("dialog").parentElement?.parentElement?.getAttribute("data-density"),
+				positionerDensity: screen.getByRole("dialog").parentElement?.getAttribute("data-density"),
 			},
 		).toStrictEqual(
 			{
 				overflow: ["", ""],
-				portalDensity: null,
+				positionerDensity: null,
 			},
 		);
 	});
-
-	it.each(["compact", "comfortable"] as const)(
-		"carries the opener's %s density onto the Positioner, as upstream's cds Portal wrapper",
-		(density) =>
-		{
-			render(
-				<PanelsOff>
-					<DensityScope density={density}>
-						<PopoverRoot defaultOpen>
-							<PopoverTrigger>Usage</PopoverTrigger>
-							<PopoverContent>
-								<DensityProbe />
-							</PopoverContent>
-						</PopoverRoot>
-					</DensityScope>
-				</PanelsOff>,
-			);
-			expect(
-				{
-					positionerDensity: screen.getByRole("dialog").parentElement?.getAttribute("data-density"),
-					contextDensity: screen.getByTestId("density-probe").textContent,
-				},
-			).toStrictEqual(
-				{
-					positionerDensity: density,
-					contextDensity: density,
-				},
-			);
-		},
-	);
 
 	it("stays anchored when structurallyAnchored", () =>
 	{
@@ -653,7 +615,7 @@ describe("PopoverContent under a coarse pointer", () =>
 		});
 	});
 
-	it("forces the sheet portal comfortable and its body text to upstream's lg 15/22", () =>
+	it("sets the sheet's body text to upstream's lg 15/22, with no density on its portal", () =>
 	{
 		stubCoarseAtWidth(420);
 		const popup = renderUsage();
@@ -666,7 +628,7 @@ describe("PopoverContent under a coarse pointer", () =>
 			},
 		).toStrictEqual(
 			{
-				portalDensity: "comfortable",
+				portalDensity: null,
 				bodyText: true,
 			},
 		);

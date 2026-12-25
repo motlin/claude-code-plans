@@ -3,7 +3,7 @@ import {describe, expect, it} from "vite-plus/test";
 import
 {
 	DEFAULT_DIFF_METRICS,
-	DIFF_DENSITY_LINE_HEIGHT,
+	DIFF_LINE_HEIGHT,
 	changesDiffMetrics,
 	diffLineHeightStyle,
 	diffMetrics,
@@ -11,23 +11,14 @@ import
 
 describe("diffMetrics (upstream ca7ba268c ga/ya/za)", () =>
 {
-	it("starts from pierre's virtual file metrics with the density's code leading", () =>
+	it("starts from pierre's virtual file metrics with the code leading", () =>
 	{
 		expect(
 			{
 				defaults: DEFAULT_DIFF_METRICS,
 				pierre: DEFAULT_VIRTUAL_FILE_METRICS,
-				density: DIFF_DENSITY_LINE_HEIGHT,
-				compact: diffMetrics(
-					{
-						density: "compact",
-					},
-				),
-				comfortable: diffMetrics(
-					{
-						density: "comfortable",
-					},
-				),
+				leading: DIFF_LINE_HEIGHT,
+				diff: diffMetrics({}),
 			},
 		).toStrictEqual(
 			{
@@ -45,19 +36,8 @@ describe("diffMetrics (upstream ca7ba268c ga/ya/za)", () =>
 					diffHeaderHeight: 44,
 					spacing: 8,
 				},
-				density:
-				{
-					compact: 17,
-					comfortable: 19,
-				},
-				compact:
-				{
-					hunkLineCount: 50,
-					lineHeight: 17,
-					diffHeaderHeight: 44,
-					spacing: 8,
-				},
-				comfortable:
+				leading: 19,
+				diff:
 				{
 					hunkLineCount: 50,
 					lineHeight: 19,
@@ -74,7 +54,6 @@ describe("diffMetrics (upstream ca7ba268c ga/ya/za)", () =>
 			{
 				caller: diffMetrics(
 					{
-						density: "compact",
 						metrics:
 						{
 							lineHeight: 20,
@@ -84,13 +63,11 @@ describe("diffMetrics (upstream ca7ba268c ga/ya/za)", () =>
 				),
 				headerless: diffMetrics(
 					{
-						density: "compact",
 						disableFileHeader: true,
 					},
 				),
 				padded: diffMetrics(
 					{
-						density: "compact",
 						disableFileHeader: true,
 						metrics:
 						{
@@ -111,7 +88,7 @@ describe("diffMetrics (upstream ca7ba268c ga/ya/za)", () =>
 				headerless:
 				{
 					hunkLineCount: 50,
-					lineHeight: 17,
+					lineHeight: 19,
 					diffHeaderHeight: 0,
 					spacing: 8,
 					paddingTop: 8,
@@ -119,7 +96,7 @@ describe("diffMetrics (upstream ca7ba268c ga/ya/za)", () =>
 				padded:
 				{
 					hunkLineCount: 50,
-					lineHeight: 17,
+					lineHeight: 19,
 					diffHeaderHeight: 0,
 					spacing: 8,
 					paddingTop: 4,
@@ -156,14 +133,13 @@ describe("diffMetrics (upstream ca7ba268c ga/ya/za)", () =>
 		);
 	});
 
-	it("builds the Changes pane metrics from comfortable defaults with a 32px header, ×1.5 rows, and 8-line hunk windows (upstream c82eca2bd c(), c165e649d)", () =>
+	it("builds the Changes pane metrics from the defaults with a 32px header, ×1.5 rows, and 8-line hunk windows (upstream c82eca2bd c(), c165e649d)", () =>
 	{
 		expect(
 			{
 				defaultSize: changesDiffMetrics(null),
 				viaDiffMetrics: diffMetrics(
 					{
-						density: "comfortable",
 						metrics:
 						{
 							lineHeight: 20,

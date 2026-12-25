@@ -100,7 +100,7 @@ const HEAD_CLASS =
 function RailHeaderMenu({sessionId, sections}: {sessionId: string; sections: RailSectionsState})
 {
 	return (
-		<MenuContent density="compact">
+		<MenuContent>
 			<MenuLabel>Show</MenuLabel>
 			{HIDEABLE_RAIL_SECTIONS.map((id) => (
 				<MenuCheckboxItem

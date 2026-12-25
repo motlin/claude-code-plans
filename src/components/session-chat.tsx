@@ -77,7 +77,6 @@ import {SlashCommandsContext} from "./slash-commands-context";
 import {AUTO_BUBBLE_CLASS, USER_BUBBLE_CLASS, USER_MESSAGE_CLASS} from "./user-bubble";
 import {UserBubbleBox} from "./user-bubble-box";
 import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
-import {useDensity} from "./ui/density-context";
 import {taskChecklist} from "../lib/task-checklist";
 import {splitLeadingSlashCommand, type SlashCommand} from "../lib/slash-commands";
 import {getCallRenderer} from "./tool-renderers";
@@ -1728,8 +1727,7 @@ const TRANSCRIPT_ROW_CLASS =
 	"mt-6 [&>[data-turn-key]]:!my-0 [&>[data-reply-scope]>[data-turn-key]]:!my-0 [&:has(>[data-reserves-actions-gap]:not(:empty)):has(>[data-reserves-actions-gap]:not(:empty),>[data-reserves-actions-gap]>*)]:pb-md [&:has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty)):has(>[data-reply-scope]>[data-reserves-actions-gap]:not(:empty),>[data-reply-scope]>[data-reserves-actions-gap]>*)]:pb-md";
 
 /**
- * Upstream's `[data-cds=UserMessage]` column, keyed like its row. Upstream sets `data-text-size="md"` only under
- * compact density (`Fi()`), its default.
+ * Upstream's `[data-cds=UserMessage]` column, keyed like its row.
  */
 function UserMessageColumn({
 	turnKey,
@@ -1739,11 +1737,8 @@ function UserMessageColumn({
 	turnKey: string | undefined;
 })
 {
-	const compact = useDensity() === "compact";
 	if (turnKey === undefined) return <div {...props} />;
-	return (
-		<div data-cds="UserMessage" data-text-size={compact ? "md" : undefined} data-turn-key={turnKey} {...props} />
-	);
+	return <div data-cds="UserMessage" data-turn-key={turnKey} {...props} />;
 }
 
 function LineEntry({

@@ -745,15 +745,13 @@ export function SessionActionsMenu({
 				{contextMenuMounted && (
 					<ContextMenu onOpenChange={setContextMenuOpen} onOpenChangeComplete={onOpenChangeComplete}>
 						<ContextMenuTrigger ref={contextTriggerRef} hidden data-row-context-trigger="" />
-						<MenuContent density="comfortable" finalFocus={finalFocus}>
-							{menuBody}
-						</MenuContent>
+						<MenuContent finalFocus={finalFocus}>{menuBody}</MenuContent>
 					</ContextMenu>
 				)}
 				{lazyKebab.mounted ? (
 					<Menu onOpenChange={setMenuOpen} onOpenChangeComplete={onOpenChangeComplete}>
 						{wrappedKebab}
-						<MenuContent density="comfortable" align="end" finalFocus={finalFocus}>
+						<MenuContent align="end" finalFocus={finalFocus}>
 							{menuBody}
 						</MenuContent>
 					</Menu>

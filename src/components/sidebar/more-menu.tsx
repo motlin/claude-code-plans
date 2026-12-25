@@ -69,7 +69,7 @@ export function MoreNavMenu({
 							<span className="truncate flex items-center whitespace-nowrap">{active.label}</span>
 						)}
 					</MenuTrigger>
-					<MenuContent density="comfortable" side="right" align="start">
+					<MenuContent side="right" align="start">
 						{overflow.map((item) =>
 						{
 							const Glyph = item.icon;

@@ -18,7 +18,7 @@ const POPUP_CLASS =
 const LIST_CLASS =
 	"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1";
 
-/** Upstream `NJ` default variant: local's menu row recipe follows the density (24px compact, 28px comfortable). */
+/** Upstream `NJ` default variant: local's menu row recipe (28px on a fine pointer). */
 const ROW_VARIANT_CLASS = "text-primary data-[highlighted]:bg-fill-ghost-hover";
 
 /**

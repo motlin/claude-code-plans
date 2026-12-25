@@ -185,7 +185,7 @@ export function AccountMenu()
 					</span>
 				</MenuTrigger>
 			</Tooltip>
-			<MenuContent density="comfortable" side="top" align="start" className="w-[17rem]">
+			<MenuContent side="top" align="start" className="w-[17rem]">
 				{data?.email !== undefined && (
 					<div role="presentation" className="truncate px-2.5 py-1 text-footnote font-medium text-ink-muted">
 						<span data-testid="user-menu-header">{data.email}</span>

@@ -1,5 +1,3 @@
-import type {Density} from "../components/ui/density-context";
-
 /* Upstream cds Icon's size table and weight math (shared-frame `Lw`, `NY`, `b3`, `Rb`, `uRr`, `qj`). */
 
 const ICON_SIZES = ["xs", "sm", "md", "lg", "xl", "xxl"] as const;
@@ -54,16 +52,13 @@ export const ICON_SIZE_TABLE: Readonly<Record<IconSize, IconSizeSpec>> =
 /** Upstream `HS`: an Icon with no `size` is md. */
 const DEFAULT_ICON_SIZE: IconSize = "md";
 
-/** Upstream `b3(size, XE())`: `auto` is md in a comfortable scope, else sm; `auto-sm`/`auto-lg` step one size, keeping the base past either end. */
-export function resolveIconSize(size: IconSizeProp | undefined, density: Density): IconSize
+/** Upstream `b3`: `auto` is md, and `auto-sm` / `auto-lg` step one size from it. */
+export function resolveIconSize(size: IconSizeProp | undefined): IconSize
 {
-	const base: IconSize = density === "comfortable" ? "md" : "sm";
 	const requested = size ?? DEFAULT_ICON_SIZE;
-	if (requested === "auto") return base;
-	if (requested === "auto-sm" || requested === "auto-lg")
-	{
-		return ICON_SIZES[ICON_SIZES.indexOf(base) + (requested === "auto-lg" ? 1 : -1)] ?? base;
-	}
+	if (requested === "auto") return "md";
+	if (requested === "auto-sm") return "sm";
+	if (requested === "auto-lg") return "lg";
 	return requested;
 }
 

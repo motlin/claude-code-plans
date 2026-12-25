@@ -20,7 +20,6 @@ import
 
 import type {SheetDetent} from "../../lib/sheet-drag";
 import {useCloseWatcher} from "../../lib/use-close-watcher";
-import {DensityProvider} from "./density";
 import {FORCED_COLORS_BORDER_CLASS} from "./popover-surface";
 import
 {
@@ -29,7 +28,7 @@ import
 	MenuKindContext,
 	MenuLgContext,
 	POSITIONER_CLASS,
-	DENSITY_CLASSES,
+	MENU_CLASSES,
 	SHEET_SIZING,
 	type SheetSize,
 	SheetSizeContext,
@@ -379,7 +378,7 @@ const SHEET_SIZE =
 	base:
 	{
 		radius: "rounded-t-card",
-		text: DENSITY_CLASSES.comfortable.text,
+		text: MENU_CLASSES.text,
 		attributes: {},
 	},
 } as const satisfies Record<
@@ -479,66 +478,63 @@ export function RootSheetContent({children, className, finalFocus, popupProps, c
 	useSheetPressMarkers(popup);
 	useCloseWatcher(popup, dismiss);
 	return (
-		<DensityProvider density="comfortable">
-			<SheetSizeContext.Provider value={size}>
-				<MenuLgContext.Provider value={size === "lg"}>
-					<SheetDragContext.Provider value={dragFrame}>
-						<SheetFrameContext.Provider value={frame}>
-							<BaseMenu.Portal>
-								<BaseMenu.Backdrop
+		<SheetSizeContext.Provider value={size}>
+			<MenuLgContext.Provider value={size === "lg"}>
+				<SheetDragContext.Provider value={dragFrame}>
+					<SheetFrameContext.Provider value={frame}>
+						<BaseMenu.Portal>
+							<BaseMenu.Backdrop
+								data-presentation="sheet"
+								data-sheet-scrim={treeId}
+								className={SHEET_SCRIM_CLASS}
+							/>
+							<BaseMenu.Positioner
+								className={SHEET_POSITIONER_CLASS}
+								style={SHEET_POSITIONER_STYLE}
+								collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
+								disableAnchorTracking
+							>
+								<BaseMenu.Popup
+									{...menuOverlayAttrs}
+									{...popupProps}
+									ref={setPopup}
+									data-cds={cds ?? kind}
 									data-presentation="sheet"
-									data-sheet-scrim={treeId}
-									className={SHEET_SCRIM_CLASS}
-								/>
-								<BaseMenu.Positioner
-									className={SHEET_POSITIONER_CLASS}
-									style={SHEET_POSITIONER_STYLE}
-									data-density="comfortable"
-									collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
-									disableAnchorTracking
+									data-sheet-tree={treeId}
+									data-cds-sheet-depth="0"
+									{...SHEET_SIZE[size].attributes}
+									{...attributes}
+									className={popupClass(SHEET_POPUP_CLASS, size)}
+									data-cds-sheet-detent={detent}
+									style={popupStyle(detent, frame.height, popupProps?.style)}
+									onKeyDown={(event) =>
+									{
+										handleSheetKey(event);
+										popupProps?.onKeyDown?.(event);
+									}}
+									{...(finalFocus === undefined
+										? {}
+										:
+											{
+												finalFocus,
+											})}
 								>
-									<BaseMenu.Popup
-										{...menuOverlayAttrs}
-										{...popupProps}
-										ref={setPopup}
-										data-cds={cds ?? kind}
-										data-presentation="sheet"
-										data-sheet-tree={treeId}
-										data-cds-sheet-depth="0"
-										{...SHEET_SIZE[size].attributes}
-										{...attributes}
-										className={popupClass(SHEET_POPUP_CLASS, size)}
-										data-cds-sheet-detent={detent}
-										style={popupStyle(detent, frame.height, popupProps?.style)}
-										onKeyDown={(event) =>
-										{
-											handleSheetKey(event);
-											popupProps?.onKeyDown?.(event);
-										}}
-										{...(finalFocus === undefined
-											? {}
-											:
-												{
-													finalFocus,
-												})}
-									>
-										<SheetHandle />
-										<div className={contentClass(className)}>
-											<div data-cds-sheet-scroll="" className={SHEET_SCROLL_CLASS}>
-												<SheetLevelContext.Provider value={level}>
-													{children}
-												</SheetLevelContext.Provider>
-												<SheetCloseRow />
-											</div>
+									<SheetHandle />
+									<div className={contentClass(className)}>
+										<div data-cds-sheet-scroll="" className={SHEET_SCROLL_CLASS}>
+											<SheetLevelContext.Provider value={level}>
+												{children}
+											</SheetLevelContext.Provider>
+											<SheetCloseRow />
 										</div>
-									</BaseMenu.Popup>
-								</BaseMenu.Positioner>
-							</BaseMenu.Portal>
-						</SheetFrameContext.Provider>
-					</SheetDragContext.Provider>
-				</MenuLgContext.Provider>
-			</SheetSizeContext.Provider>
-		</DensityProvider>
+									</div>
+								</BaseMenu.Popup>
+							</BaseMenu.Positioner>
+						</BaseMenu.Portal>
+					</SheetFrameContext.Provider>
+				</SheetDragContext.Provider>
+			</MenuLgContext.Provider>
+		</SheetSizeContext.Provider>
 	);
 }
 
@@ -569,53 +565,50 @@ export function NestedSheetContent({
 	usePinLevelHeight(popup, frame);
 	useDrilledLevelLayout(popup);
 	return (
-		<DensityProvider density="comfortable">
-			<MenuLgContext.Provider value={size === "lg"}>
-				<BaseMenu.Portal>
-					<BaseMenu.Positioner
-						className={SHEET_NESTED_POSITIONER_CLASS}
-						style={SHEET_NESTED_POSITIONER_STYLE}
-						data-density="comfortable"
-						collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
-						disableAnchorTracking
+		<MenuLgContext.Provider value={size === "lg"}>
+			<BaseMenu.Portal>
+				<BaseMenu.Positioner
+					className={SHEET_NESTED_POSITIONER_CLASS}
+					style={SHEET_NESTED_POSITIONER_STYLE}
+					collisionAvoidance={SHEET_COLLISION_AVOIDANCE}
+					disableAnchorTracking
+				>
+					<BaseMenu.Popup
+						{...menuOverlayAttrs}
+						{...popupProps}
+						ref={setPopup}
+						data-cds={cds ?? kind}
+						data-presentation="sheet"
+						data-nested=""
+						data-sheet-tree={treeId}
+						data-cds-sheet-depth="0"
+						{...SHEET_SIZE[size].attributes}
+						{...attributes}
+						className={popupClass(SHEET_NESTED_POPUP_CLASS, size)}
+						data-cds-sheet-detent={detent}
+						style={popupStyle(detent, frame?.height, popupProps?.style)}
+						onKeyDown={(event) =>
+						{
+							handleSheetKey(event);
+							popupProps?.onKeyDown?.(event);
+						}}
+						{...(finalFocus === undefined
+							? {}
+							:
+								{
+									finalFocus,
+								})}
 					>
-						<BaseMenu.Popup
-							{...menuOverlayAttrs}
-							{...popupProps}
-							ref={setPopup}
-							data-cds={cds ?? kind}
-							data-presentation="sheet"
-							data-nested=""
-							data-sheet-tree={treeId}
-							data-cds-sheet-depth="0"
-							{...SHEET_SIZE[size].attributes}
-							{...attributes}
-							className={popupClass(SHEET_NESTED_POPUP_CLASS, size)}
-							data-cds-sheet-detent={detent}
-							style={popupStyle(detent, frame?.height, popupProps?.style)}
-							onKeyDown={(event) =>
-							{
-								handleSheetKey(event);
-								popupProps?.onKeyDown?.(event);
-							}}
-							{...(finalFocus === undefined
-								? {}
-								:
-									{
-										finalFocus,
-									})}
-						>
-							<SheetHandle nested />
-							<div className={contentClass(className)}>
-								<div data-cds-sheet-scroll="" className={SHEET_SCROLL_CLASS}>
-									<SheetLevelContext.Provider value={level}>{children}</SheetLevelContext.Provider>
-								</div>
-								<SheetLevelHeader />
+						<SheetHandle nested />
+						<div className={contentClass(className)}>
+							<div data-cds-sheet-scroll="" className={SHEET_SCROLL_CLASS}>
+								<SheetLevelContext.Provider value={level}>{children}</SheetLevelContext.Provider>
 							</div>
-						</BaseMenu.Popup>
-					</BaseMenu.Positioner>
-				</BaseMenu.Portal>
-			</MenuLgContext.Provider>
-		</DensityProvider>
+							<SheetLevelHeader />
+						</div>
+					</BaseMenu.Popup>
+				</BaseMenu.Positioner>
+			</BaseMenu.Portal>
+		</MenuLgContext.Provider>
 	);
 }

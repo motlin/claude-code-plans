@@ -49,9 +49,7 @@ import
 } from "../../lib/sidebar-store";
 import {useResizableWidth} from "../../hooks/use-resizable-width";
 import {useSessionIdentity} from "../../hooks/use-session-identity";
-import {DensityProvider} from "../ui/density";
 import {Icon} from "../ui/icon";
-import {type Density, useScopeDensity} from "../ui/density-context";
 import {useSettings} from "../settings-context";
 import {isPeekMenuOpen} from "./peek-menu-open";
 import {SidebarHiddenContext} from "./sidebar-hidden";
@@ -89,12 +87,10 @@ export function Sidebar({
 	const roving = useSidebarBodyRoving();
 	// Upstream `HQ`: a collapsed or peeked sidebar never shows the jump keycaps.
 	useSidebarJumpHints(!collapsed);
-	/* Upstream pins aside.dframe-sidebar[data-density] to its own comfortable default, so a compact ancestor never pulls it along. */
 	/*
 	 * Every sidebar root also carries data-code-list="": upstream sets it only in frame mode "code" under the
 	 * claudeai_cc_epitaxy_session_presets_main gate (shared-22 R8); the local app is always the code list.
 	 */
-	const density = useScopeDensity("comfortable");
 
 	function badgeFor(section: Section): NavBadge | null
 	{
@@ -218,112 +214,100 @@ export function Sidebar({
 	if (onPhoneSheetClose)
 	{
 		return (
-			<DensityProvider density={density}>
-				<nav
-					aria-label="Sidebar"
-					data-density={density}
-					data-code-list=""
-					data-hub-rail=""
-					data-focus-region="navigation"
-					className="dframe-sidebar group/sidebar flex h-full min-h-0 flex-col"
-				>
-					<div data-testid="phone-sheet-header" className="flex shrink-0 flex-col gap-2 px-2">
-						<div className="flex h-11 items-center gap-2">
-							<button
-								type="button"
-								aria-label="Close sidebar"
-								data-phone-sheet-close=""
-								onClick={onPhoneSheetClose}
-								className="flex h-8 w-8 items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover"
-							>
-								<Icon name="X" />
-							</button>
-							<SidebarWordmark className="ml-2" />
-						</div>
-						{/* Upstream's CDS lg button: the ⌘K default entry opens forced to Search over the open sheet. */}
+			<nav
+				aria-label="Sidebar"
+				data-code-list=""
+				data-hub-rail=""
+				data-focus-region="navigation"
+				className="dframe-sidebar group/sidebar flex h-full min-h-0 flex-col"
+			>
+				<div data-testid="phone-sheet-header" className="flex shrink-0 flex-col gap-2 px-2">
+					<div className="flex h-11 items-center gap-2">
 						<button
 							type="button"
-							data-prefetch="palette"
-							onClick={() =>
-							{
-								openCommandPalette(
-									"default",
-									{
-										source: "mobile",
-									},
-								);
-							}}
-							className="flex h-10 w-full items-center gap-1 rounded-r7 bg-fill-control px-4 text-[15px]/[22px] text-primary transition-colors"
+							aria-label="Close sidebar"
+							data-phone-sheet-close=""
+							onClick={onPhoneSheetClose}
+							className="flex h-8 w-8 items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover"
 						>
-							<Icon name="Search" className="-ms-1" />
-							Search
+							<Icon name="X" />
 						</button>
+						<SidebarWordmark className="ml-2" />
 					</div>
-					{body}
-				</nav>
-			</DensityProvider>
+					{/* Upstream's CDS lg button: the ⌘K default entry opens forced to Search over the open sheet. */}
+					<button
+						type="button"
+						data-prefetch="palette"
+						onClick={() =>
+						{
+							openCommandPalette(
+								"default",
+								{
+									source: "mobile",
+								},
+							);
+						}}
+						className="flex h-10 w-full items-center gap-1 rounded-r7 bg-fill-control px-4 text-[15px]/[22px] text-primary transition-colors"
+					>
+						<Icon name="Search" className="-ms-1" />
+						Search
+					</button>
+				</div>
+				{body}
+			</nav>
 		);
 	}
 
 	if (collapsed)
 	{
-		return (
-			<DensityProvider density={density}>
-				<CollapsedSidebar narrowViewport={narrowViewport} density={density}>
-					{body}
-				</CollapsedSidebar>
-			</DensityProvider>
-		);
+		return <CollapsedSidebar narrowViewport={narrowViewport}>{body}</CollapsedSidebar>;
 	}
 
 	// `min-[701px]:flex` only matters before hydration: afterwards AppFrame renders this docked nav solely
 	// above the width-aware narrow threshold (always > 700px), so CSS never hides it there.
 	return (
-		<DensityProvider density={density}>
-			<nav
-				aria-label="Sidebar"
-				data-density={density}
-				data-code-list=""
-				data-hub-rail=""
-				data-focus-region="navigation"
-				style={
-				{
-					"--sidebar-width": `${width}px`,
-				}}
-				className="dframe-sidebar group/sidebar relative hidden [--sb-rail-shift:2px] h-full w-[var(--sidebar-width)] shrink-0 flex-col border-r-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-[color:var(--sidebar-seam)] bg-[var(--sb-bg)] min-[701px]:flex"
+		<nav
+			aria-label="Sidebar"
+			data-code-list=""
+			data-hub-rail=""
+			data-focus-region="navigation"
+			style={
+			{
+				"--sidebar-width": `${width}px`,
+			}}
+			className="dframe-sidebar group/sidebar relative hidden [--sb-rail-shift:2px] h-full w-[var(--sidebar-width)] shrink-0 flex-col border-r-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-[color:var(--sidebar-seam)] bg-[var(--sb-bg)] min-[701px]:flex"
+		>
+			<div
+				data-testid="sidebar-titlebar"
+				className="relative z-[1] -mb-1 flex h-[45px] touch:h-12 shrink-0 items-center px-2 before:block before:w-[var(--sb-rail-shift)] before:flex-none before:content-['']"
 			>
-				<div
-					data-testid="sidebar-titlebar"
-					className="relative z-[1] -mb-1 flex h-[45px] touch:h-12 shrink-0 items-center px-2 before:block before:w-[var(--sb-rail-shift)] before:flex-none before:content-['']"
-				>
-					{/* Upstream `$3`/`oF`: docked → cds ghost Button `sm` (comfortable 28px, r7 + 1px panels radius-add) centred
+				{/* Upstream `$3`/`oF`: docked → cds ghost Button `sm` (comfortable 28px, r7 + 1px panels radius-add) centred
 					    in the `w-[32px]` slot, which the 2px rail-shift `::before` pushes to x=10 → button at 12,8. */}
-					<div data-testid="sidebar-toggle-slot" className="flex w-8 shrink-0 justify-center">
-						<div className="flex opacity-70 transition-opacity duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] group-hover/sidebar:opacity-100 has-[:focus-visible]:opacity-100 touch:opacity-100 motion-reduce:transition-none">
-							<SidebarToggleButton
-								{...(onToggle
-									?
-										{
-											onClick: onToggle,
-											collapsed: false,
-										}
-									: {})}
-								size="sm"
-								className="df-chrome-btn flex size-7 items-center justify-center rounded-[calc(var(--radius-control-sm)+1px)] touch:rounded-[var(--radius-control-sm)] text-secondary transition-colors hover:bg-fill-ghost-hover [&_svg]:size-5 hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
-							/>
-						</div>
-					</div>
-					<div className="ml-0.5 flex min-w-0 flex-col items-start">
-						<SidebarWordmark />
+				<div data-testid="sidebar-toggle-slot" className="flex w-8 shrink-0 justify-center">
+					<div className="flex opacity-70 transition-opacity duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] group-hover/sidebar:opacity-100 has-[:focus-visible]:opacity-100 touch:opacity-100 motion-reduce:transition-none">
+						<SidebarToggleButton
+							{...(onToggle
+								?
+									{
+										onClick: onToggle,
+										collapsed: false,
+									}
+								: {})}
+							size="sm"
+							className="df-chrome-btn flex size-7 items-center justify-center rounded-[calc(var(--radius-control-sm)+1px)] touch:rounded-[var(--radius-control-sm)] text-secondary transition-colors hover:bg-fill-ghost-hover [&_svg]:size-5 hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
+						/>
 					</div>
 				</div>
+				<div className="ml-0.5 flex min-w-0 flex-col items-start">
+					<SidebarWordmark />
+				</div>
+			</div>
 
-				{/* Upstream's 45px titlebar overlaps the body by 4px and the body pads 4px back: New's mt-1 lands it at y 49. */}
-				<div aria-hidden="true" className="h-1 shrink-0" />
-				{body}
-				<SidebarResizeHandle width={width} onHide={onToggle ?? toggleSidebarCollapsed} />
-			</nav>
-		</DensityProvider>
+			{/* Upstream's 45px titlebar overlaps the body by 4px and the body pads 4px back: New's mt-1 lands it at y 49. */}
+			<div aria-hidden="true" className="h-1 shrink-0" />
+			{body}
+			<SidebarResizeHandle width={width} onHide={onToggle ?? toggleSidebarCollapsed} />
+		</nav>
 	);
 }
 
@@ -557,15 +541,7 @@ function isPeekInUse(peek: HTMLElement | null): boolean
 	return active instanceof HTMLInputElement && (active.type === "text" || active.type === "search");
 }
 
-function CollapsedSidebar({
-	narrowViewport,
-	density,
-	children,
-}: {
-	narrowViewport: boolean;
-	density: Density;
-	children: ReactNode;
-})
+function CollapsedSidebar({narrowViewport, children}: {narrowViewport: boolean; children: ReactNode})
 {
 	// The peek's top padding follows upstream's `--frame-row-h`, which is still panels-gated in upstream CSS.
 	const panels = useFizzyLake("panels");
@@ -805,7 +781,6 @@ function CollapsedSidebar({
 				id={PEEK_ID}
 				data-testid="sidebar-peek"
 				aria-label="Sidebar"
-				data-density={density}
 				data-code-list=""
 				data-hub-rail=""
 				data-focus-region="navigation"

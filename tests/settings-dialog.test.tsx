@@ -18,7 +18,6 @@ import {loadSettingsDialog} from "../src/components/settings/settings-dialog-loa
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ThemeProvider} from "../src/components/theme-provider";
 import {ToastProvider} from "../src/components/toast";
-import {DensityScope} from "../src/components/ui/density";
 import
 {
 	customizeClaudeAiConnectorsQueryOptions,
@@ -182,15 +181,11 @@ describe("SettingsDialog", () =>
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
-	it("forces comfortable density on the modal even when opened from a compact scope, as upstream's shared-19", async () =>
+	it("opens the modal with no density scope, closing the palette", async () =>
 	{
 		const router = buildRouter("/#settings/general");
 		await router.load();
-		render(
-			<DensityScope density="compact">
-				<RouterProvider router={router} />
-			</DensityScope>,
-		);
+		render(<RouterProvider router={router} />);
 
 		const dialog = await screen.findByRole(
 			"dialog",
@@ -200,12 +195,12 @@ describe("SettingsDialog", () =>
 		);
 		expect(
 			{
-				density: dialog.parentElement?.closest("[data-density]")?.getAttribute("data-density"),
+				density: dialog.closest("[data-density]"),
 				closesPalette: dialog.matches(PALETTE_OVERLAY_SELECTOR),
 			},
 		).toStrictEqual(
 			{
-				density: "comfortable",
+				density: null,
 				closesPalette: true,
 			},
 		);
@@ -221,7 +216,7 @@ describe("SettingsDialog", () =>
 				name: "Settings",
 			},
 		);
-		const backdrop = dialog.parentElement?.querySelector(":scope > [role='presentation']");
+		const backdrop = dialog.parentElement?.querySelector(":scope > [role='presentation'][class]");
 		const popupClasses = dialog.className.split(" ");
 		const backdropClasses = backdrop?.className.split(" ") ?? [];
 		const popupExpected = [

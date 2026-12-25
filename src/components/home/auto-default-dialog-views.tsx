@@ -4,7 +4,6 @@ import {type ReactNode, type RefObject, useEffect, useRef, useState} from "react
 import {MODE_LABELS} from "../../lib/launch-options";
 import {ExternalTextLink} from "../external-text-link";
 import {cdsButtonClass} from "../ui/cds-button";
-import {DensityScope} from "../ui/density";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "../ui/dialog-classes";
 import {useDialogPad} from "../ui/dialog-pad";
 import {DialogPopup} from "../ui/dialog-popup";
@@ -47,29 +46,27 @@ function AutoDefaultDialogShell({
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
-				<DensityScope density="comfortable">
-					<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-					<DialogPopup role="alertdialog" initialFocus={initialFocus} className={POPUP_CLASS}>
-						<div className={`${DIALOG_BODY_CLASS} ${pad.p}`}>
-							<div className="flex flex-col gap-3">
-								<Dialog.Title className="text-[15px] leading-5 font-[520] break-words text-primary">
-									{title}
-								</Dialog.Title>
-								<Dialog.Description className="mt-0 text-body font-normal break-words text-secondary">
-									{AUTO_MODE_BODY}
-								</Dialog.Description>
-								<p className="text-footnote text-muted-as-secondary">
-									{"Learn more about "}
-									<ExternalTextLink href={PERMISSION_MODES_URL} rel="noopener">
-										permission modes
-									</ExternalTextLink>
-									.
-								</p>
-							</div>
-							<div className={FOOTER_CLASS[align]}>{children}</div>
+				<Dialog.Backdrop className="fixed inset-0 z-50 bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+				<DialogPopup role="alertdialog" initialFocus={initialFocus} className={POPUP_CLASS}>
+					<div className={`${DIALOG_BODY_CLASS} ${pad.p}`}>
+						<div className="flex flex-col gap-3">
+							<Dialog.Title className="text-[15px] leading-5 font-[520] break-words text-primary">
+								{title}
+							</Dialog.Title>
+							<Dialog.Description className="mt-0 text-body font-normal break-words text-secondary">
+								{AUTO_MODE_BODY}
+							</Dialog.Description>
+							<p className="text-footnote text-muted-as-secondary">
+								{"Learn more about "}
+								<ExternalTextLink href={PERMISSION_MODES_URL} rel="noopener">
+									permission modes
+								</ExternalTextLink>
+								.
+							</p>
 						</div>
-					</DialogPopup>
-				</DensityScope>
+						<div className={FOOTER_CLASS[align]}>{children}</div>
+					</div>
+				</DialogPopup>
 			</Dialog.Portal>
 		</Dialog.Root>
 	);

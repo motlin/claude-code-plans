@@ -24,9 +24,7 @@ import
 import {useMenuOpensOnContextMenu} from "../src/components/ui/use-menu-opens-on-context-menu";
 import {preloadMenuSheet} from "../src/components/ui/menu-sheet-loader";
 import {submenuAnchor} from "../src/components/ui/menu-anchor";
-import {DensityOverride} from "../src/components/ui/density";
-import {CompactScope, PanelsOff} from "./fizzy-lake-off";
-import {type Density} from "../src/components/ui/density-context";
+import {PanelsOff} from "./fizzy-lake-off";
 import {hoverTooltip} from "./helpers/tooltip-hover";
 import {hoverSubmenu} from "./helpers/submenu-hover";
 
@@ -101,14 +99,12 @@ function renderDropdown(
 )
 {
 	render(
-		<CompactScope>
-			<Menu>
-				<MenuTrigger aria-label="More options">...</MenuTrigger>
-				<MenuContent>
-					<RowMenuBody {...handlers} />
-				</MenuContent>
-			</Menu>
-		</CompactScope>,
+		<Menu>
+			<MenuTrigger aria-label="More options">...</MenuTrigger>
+			<MenuContent>
+				<RowMenuBody {...handlers} />
+			</MenuContent>
+		</Menu>,
 	);
 	return handlers;
 }
@@ -159,7 +155,7 @@ describe("Menu", () =>
 		]);
 	});
 
-	it("matches upstream's compact density on the container, items and shortcut hint", async () =>
+	it("matches upstream's row scale on the container, items and shortcut hint", async () =>
 	{
 		renderDropdown();
 		const menu = await openDropdown();
@@ -173,43 +169,43 @@ describe("Menu", () =>
 
 		expect(
 			{
-				container: menu.className.split(" ").filter((c) => ["rounded-r7", "p-1"].includes(c)),
+				container: menu.className.split(" ").filter((c) => ["rounded-card", "p-1"].includes(c)),
 				item: item.className
 					.split(" ")
 					.filter((c) =>
 						[
-							"h-6",
-							"rounded-r5",
-							"px-2",
-							"py-[2.5px]",
-							"text-body",
+							"h-8",
+							"rounded-r6",
+							"px-2.5",
+							"py-1.5",
+							"text-[14px]/[20px]",
 							"[--shortcut-cap-ink:var(--menu-muted)]",
 						].includes(c),
 					),
-				hint: hint?.className.split(" ").filter((c) => ["ms-3", "gap-1.5"].includes(c)),
+				hint: hint?.className.split(" ").filter((c) => ["ms-4", "gap-2"].includes(c)),
 			},
 		).toEqual(
 			{
-				container: ["rounded-r7"],
+				container: ["rounded-card"],
 				item: [
-					"h-6",
-					"rounded-r5",
-					"px-2",
-					"py-[2.5px]",
-					"text-body",
+					"h-8",
+					"rounded-r6",
+					"px-2.5",
+					"py-1.5",
+					"text-[14px]/[20px]",
 					"[--shortcut-cap-ink:var(--menu-muted)]",
 				],
-				hint: ["ms-3", "gap-1.5"],
+				hint: ["ms-4", "gap-2"],
 			},
 		);
 	});
 
-	it("inherits comfortable density through a portaled submenu while preserving keyboard navigation", async () =>
+	it("keeps the row scale through a portaled submenu while preserving keyboard navigation", async () =>
 	{
 		render(
 			<Menu>
 				<MenuTrigger aria-label="More options">...</MenuTrigger>
-				<MenuContent density="comfortable">
+				<MenuContent>
 					<RowMenuBody onCopy={vi.fn<() => void>()} onDelete={vi.fn<() => void>()} />
 				</MenuContent>
 			</Menu>,
@@ -233,7 +229,7 @@ describe("Menu", () =>
 		);
 		await flush();
 
-		const densityClasses = ["h-8", "rounded-r6", "px-2.5", "py-1.5", "text-[14px]/[20px]"];
+		const rowClasses = ["h-8", "rounded-r6", "px-2.5", "py-1.5", "text-[14px]/[20px]"];
 		const items = [
 			trigger,
 			screen.getByRole(
@@ -264,7 +260,7 @@ describe("Menu", () =>
 							.split(" ")
 							.filter((value) => ["rounded-card", "p-1", "text-[14px]/[20px]"].includes(value)),
 					),
-				items: items.map((item) => item.className.split(" ").filter((value) => densityClasses.includes(value))),
+				items: items.map((item) => item.className.split(" ").filter((value) => rowClasses.includes(value))),
 				separator: screen.getByRole("separator").className,
 				expanded: trigger.getAttribute("aria-expanded"),
 			},
@@ -280,7 +276,7 @@ describe("Menu", () =>
 					{
 						length: 4,
 					},
-					() => densityClasses,
+					() => rowClasses,
 				),
 				separator: "mx-2.5 my-1 h-px bg-border-line-muted",
 				expanded: "true",
@@ -288,108 +284,69 @@ describe("Menu", () =>
 		);
 	});
 
-	it("sizes leading icons like upstream's size:auto glyphs: 20px in comfortable menus, 16px in compact", async () =>
+	it("sizes leading icons like upstream's size:auto glyphs", async () =>
 	{
-		const glyphSize = async (density: "compact" | "comfortable") =>
-		{
-			render(
-				<PanelsOff>
-					<Menu>
-						<MenuTrigger aria-label="More options">...</MenuTrigger>
-						<MenuContent density={density}>
-							<MenuItem icon={<svg data-testid="glyph" />}>Routines</MenuItem>
-						</MenuContent>
-					</Menu>
-				</PanelsOff>,
-			);
-			await openDropdown();
-			const slot = screen.getByTestId("glyph").parentElement;
-			const sizes = slot?.className.split(" ").filter((value) => value.startsWith("[&_svg]:size-"));
-			cleanup();
-			return sizes;
-		};
-		expect(
-			{
-				compact: await glyphSize("compact"),
-				comfortable: await glyphSize("comfortable"),
-			},
-		).toStrictEqual(
-			{
-				compact: ["[&_svg]:size-icon"],
-				comfortable: ["[&_svg]:size-icon"],
-			},
+		render(
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuItem icon={<svg data-testid="glyph" />}>Routines</MenuItem>
+				</MenuContent>
+			</Menu>,
 		);
+		await openDropdown();
+		const slot = screen.getByTestId("glyph").parentElement;
+
+		expect(slot?.className.split(" ").filter((value) => value.startsWith("[&_svg]:size-"))).toStrictEqual([
+			"[&_svg]:size-icon",
+		]);
 	});
 
-	it("lays icon rows out like cds: a size-icon slot with no margin and the row's gap-xs, so the label starts 30px in", async () =>
+	it("lays icon rows out like cds: a size-icon slot with no margin and the row's gap-xs, so the label starts 38px in", async () =>
 	{
-		const layout = async (density: "compact" | "comfortable") =>
-		{
-			render(
-				<PanelsOff>
-					<Menu>
-						<MenuTrigger aria-label="More options">...</MenuTrigger>
-						<MenuContent density={density}>
-							<MenuItem icon={<svg data-testid="glyph" />}>Add files</MenuItem>
-							<MenuItem icon={<svg data-testid="glyph-2" />} description="Reconnect">
-								Sentry
-							</MenuItem>
-						</MenuContent>
-					</Menu>
-				</PanelsOff>,
-			);
-			await openDropdown();
-			const [row, twoLine] = screen.getAllByRole("menuitem");
-			const gaps = (el: Element | undefined) =>
-				[...(el?.classList ?? [])].filter((value) => value.startsWith("gap-") || value === "mr-1");
-			const result =
+		render(
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuItem icon={<svg data-testid="glyph" />}>Add files</MenuItem>
+					<MenuItem icon={<svg data-testid="glyph-2" />} description="Reconnect">
+						Sentry
+					</MenuItem>
+				</MenuContent>
+			</Menu>,
+		);
+		await openDropdown();
+		const [row, twoLine] = screen.getAllByRole("menuitem");
+		const gaps = (el: Element | undefined) =>
+			[...(el?.classList ?? [])].filter((value) => value.startsWith("gap-") || value === "mr-1");
+
+		expect(
 			{
 				rowGap: gaps(row),
 				slot: screen.getByTestId("glyph").parentElement?.className,
 				twoLineGap: gaps(twoLine),
 				twoLineSlot: screen.getByTestId("glyph-2").parentElement?.className,
-			};
-			cleanup();
-			return result;
-		};
-		expect(
-			{
-				compact: await layout("compact"),
-				comfortable: await layout("comfortable"),
 			},
 		).toStrictEqual(
 			{
-				compact:
-				{
-					rowGap: ["gap-1.5"],
-					slot: "flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)_/_2))] [&_svg]:shrink-0 [&_svg]:size-icon",
-					twoLineGap: ["gap-1.5"],
-					twoLineSlot:
-						"flex h-[1lh] w-icon shrink-0 items-center justify-center self-start [&_svg]:shrink-0 [&_svg]:size-icon",
-				},
-				comfortable:
-				{
-					rowGap: ["gap-2"],
-					slot: "flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)_/_2))] [&_svg]:shrink-0 [&_svg]:size-icon",
-					twoLineGap: ["gap-2"],
-					twoLineSlot:
-						"flex h-[1lh] w-icon shrink-0 items-center justify-center self-start [&_svg]:shrink-0 [&_svg]:size-icon",
-				},
+				rowGap: ["gap-2"],
+				slot: "flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)_/_2))] [&_svg]:shrink-0 [&_svg]:size-icon",
+				twoLineGap: ["gap-2"],
+				twoLineSlot:
+					"flex h-[1lh] w-icon shrink-0 items-center justify-center self-start [&_svg]:shrink-0 [&_svg]:size-icon",
 			},
 		);
 	});
 
-	it("sizes a compact two-line row at upstream's 40.5px: no min-height, 2.5px top, 4px bottom, a wrapping description", async () =>
+	it("gives a two-line row a wrapping description in footnote type", async () =>
 	{
 		render(
-			<CompactScope>
-				<Menu>
-					<MenuTrigger aria-label="More options">...</MenuTrigger>
-					<MenuContent>
-						<MenuItem description="Reconnect">Sentry</MenuItem>
-					</MenuContent>
-				</Menu>
-			</CompactScope>,
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuItem description="Reconnect">Sentry</MenuItem>
+				</MenuContent>
+			</Menu>,
 		);
 		await openDropdown();
 		const row = screen.getByRole(
@@ -408,22 +365,23 @@ describe("Menu", () =>
 		).toStrictEqual(
 			{
 				rowHeight: [
+					"min-h-8",
 					"items-start",
 					"pb-[calc((var(--cds-h-control)-var(--upstream-text-body)-var(--upstream-leading-footnote)+var(--upstream-text-footnote))/2)]",
-					"py-[2.5px]",
+					"py-1.5",
 				],
 				description: "break-words text-footnote text-[var(--menu-muted)]",
 			},
 		);
 	});
 
-	it("pads a comfortable two-line row's bottom by upstream's formula (also under panels) and sizes its check to the 20px comfortable size-icon", () =>
+	it("pads a two-line row's bottom by upstream's formula (also under panels) and sizes its check to the 20px size-icon", () =>
 	{
 		render(
 			<PanelsOff>
 				<Menu defaultOpen>
 					<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
-					<MenuContent density="comfortable">
+					<MenuContent>
 						<MenuRadioGroup value="auto" label="Permission mode · this session">
 							<MenuRadioItem value="auto" description="Claude handles permission decisions">
 								Auto
@@ -505,76 +463,37 @@ describe("Menu", () =>
 
 	it("draws text hints at upstream's eJ size in the ms-md gap-xs group, tabular digits only", () =>
 	{
-		function hints(density: Density)
-		{
-			render(
-				<PanelsOff>
-					<Menu defaultOpen>
-						<MenuTrigger aria-label={density}>{density}</MenuTrigger>
-						<MenuContent density={density}>
-							<MenuItem accelerator="c">Copy</MenuItem>
-							<MenuItem accelerator="1">First</MenuItem>
-							<MenuItem shortcut="alt+cmd+r">Rename</MenuItem>
-						</MenuContent>
-					</Menu>
-				</PanelsOff>,
-			);
-			return screen.getAllByRole("menuitem").map((item) =>
+		render(
+			<Menu defaultOpen>
+				<MenuTrigger aria-label="Rows">Rows</MenuTrigger>
+				<MenuContent>
+					<MenuItem accelerator="c">Copy</MenuItem>
+					<MenuItem accelerator="1">First</MenuItem>
+					<MenuItem shortcut="alt+cmd+r">Rename</MenuItem>
+				</MenuContent>
+			</Menu>,
+		);
+		const base =
+			"inline-flex shrink-0 items-baseline gap-[0.15em] [&:where(:root[dir=rtl]_:dir(rtl))]:flex-row-reverse";
+		const letter = `${base} pointer-coarse:hidden text-footnote`;
+		const digit = `${base} pointer-coarse:hidden text-footnote tabular-nums`;
+		const group = "ms-4 flex shrink-0 items-center gap-2 pointer-coarse:hidden";
+
+		expect(
+			screen.getAllByRole("menuitem").map((item) =>
 			{
 				const shortcut = item.querySelector('[data-cds="Shortcut"]');
 				return {
 					group: shortcut?.parentElement?.className,
 					hint: shortcut?.getAttribute("class"),
 				};
-			});
-		}
-		const base =
-			"inline-flex shrink-0 items-baseline gap-[0.15em] [&:where(:root[dir=rtl]_:dir(rtl))]:flex-row-reverse";
-		const letter = `${base} pointer-coarse:hidden text-footnote`;
-		const digit = `${base} pointer-coarse:hidden text-footnote tabular-nums`;
-		const compactGroup = "ms-3 flex shrink-0 items-center gap-1.5 pointer-coarse:hidden";
-		const comfortableGroup = "ms-4 flex shrink-0 items-center gap-2 pointer-coarse:hidden";
-
-		const compact = hints("compact");
-		cleanup();
-		const comfortable = hints("comfortable");
-
-		expect(
-			{
-				compact,
-				comfortable,
-			},
+			}),
 		).toStrictEqual(
+			[letter, digit, letter].map((hint) => (
 			{
-				compact: [
-					{
-						group: compactGroup,
-						hint: letter,
-					},
-					{
-						group: compactGroup,
-						hint: digit,
-					},
-					{
-						group: compactGroup,
-						hint: letter,
-					},
-				],
-				comfortable: [
-					{
-						group: comfortableGroup,
-						hint: letter,
-					},
-					{
-						group: comfortableGroup,
-						hint: digit,
-					},
-					{
-						group: comfortableGroup,
-						hint: letter,
-					},
-				],
-			},
+				group,
+				hint,
+			})),
 		);
 	});
 
@@ -640,14 +559,14 @@ describe("Menu", () =>
 		expect(menu.className.split(" ").filter((c) => c.startsWith("min-w-"))).toEqual(["min-w-[128px]"]);
 	});
 
-	it("lets the scroller own upstream's gutter, edge fade and 1px transparent bottom border, so a two-row popup is 81px", async () =>
+	it("lets the scroller own upstream's gutter, edge fade and 1px transparent bottom border, both reset under panels on a fine pointer", async () =>
 	{
 		renderDropdown();
 		const menu = await openDropdown();
 		const scroller = menu.querySelector("[data-menu-scroller]");
 
 		expect(scroller?.className).toBe(
-			"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1",
+			"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1 panels-fine:p-1.5 panels-fine:border-b-0",
 		);
 	});
 
@@ -673,14 +592,12 @@ describe("Menu", () =>
 	it("marks the anchored scroller under a header data-cds-sheet-scroll, as upstream's f9 body", async () =>
 	{
 		render(
-			<CompactScope>
-				<Menu>
-					<MenuTrigger aria-label="More options">...</MenuTrigger>
-					<MenuContent header={<span>Heading</span>}>
-						<RowMenuBody onCopy={vi.fn<() => void>()} onDelete={vi.fn<() => void>()} />
-					</MenuContent>
-				</Menu>
-			</CompactScope>,
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent header={<span>Heading</span>}>
+					<RowMenuBody onCopy={vi.fn<() => void>()} onDelete={vi.fn<() => void>()} />
+				</MenuContent>
+			</Menu>,
 		);
 		const menu = await openDropdown();
 		const scroller = menu.querySelector("[data-menu-scroller]");
@@ -892,7 +809,7 @@ describe("Menu", () =>
 		);
 	});
 
-	it("draws radio and checkbox checks as upstream's regular-weight sm Check Icon in fill-accent ink, and the submenu caret as a mirrored sm CaretRight Icon", async () =>
+	it("draws radio and checkbox checks as upstream's regular-weight auto Check Icon in fill-accent ink, and the submenu caret as a mirrored sm CaretRight Icon", async () =>
 	{
 		renderDropdown();
 		await openDropdown();
@@ -938,7 +855,7 @@ describe("Menu", () =>
 			];
 		});
 
-		const check = [true, "Icon", "1.875", "calc(1rem * var(--cds-rem-scale, 1))"];
+		const check = [true, "Icon", "1.5", "calc(1.25rem * var(--cds-rem-scale, 1))"];
 		const caretSvgs = [...trigger.querySelectorAll("svg")];
 		const caret = caretSvgs.map((svg) => [
 			svg.getAttribute("data-cds"),
@@ -965,7 +882,7 @@ describe("Menu", () =>
 			<PanelsOff>
 				<Menu defaultOpen>
 					<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
-					<MenuContent density="compact">
+					<MenuContent>
 						<MenuRadioGroup value="auto">
 							<MenuRadioItem value="auto" accelerator="1">
 								Auto
@@ -995,9 +912,9 @@ describe("Menu", () =>
 			};
 		});
 
-		const trailing = "flex shrink-0 items-center gap-1.5 ms-3 h-[1lh] self-start";
+		const trailing = "flex shrink-0 items-center gap-2 ms-4 h-[1lh] self-start";
 		const checkSlot =
-			"flex size-4 shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)/2))] pointer-coarse:-me-1";
+			"flex size-5 shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)/2))] pointer-coarse:-me-1";
 		const digit = (text: string) => (
 		{
 			cds: "Shortcut",
@@ -1040,7 +957,7 @@ describe("Menu", () =>
 			<PanelsOff>
 				<Menu defaultOpen>
 					<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
-					<MenuContent density="comfortable">
+					<MenuContent>
 						<MenuRadioGroup value="auto">
 							<MenuRadioItem value="auto" accelerator="1">
 								Auto
@@ -1073,7 +990,7 @@ describe("Menu", () =>
 			<PanelsOff>
 				<Menu defaultOpen>
 					<MenuTrigger aria-label="Style">Style</MenuTrigger>
-					<MenuContent density="comfortable">
+					<MenuContent>
 						<MenuRadioGroup value="a">
 							<MenuRadioItem value="a">Normal</MenuRadioItem>
 							<MenuRadioItem value="b">Verbose</MenuRadioItem>
@@ -1127,7 +1044,7 @@ describe("Menu", () =>
 			<PanelsOff>
 				<Menu defaultOpen>
 					<MenuTrigger aria-label="Model">Model</MenuTrigger>
-					<MenuContent density="compact">
+					<MenuContent>
 						<MenuRadioGroup value="opus" onValueChange={onValueChange}>
 							<MenuRadioItem value="opus" accelerator="1" acceleratorInSlot>
 								Opus
@@ -1166,8 +1083,8 @@ describe("Menu", () =>
 			},
 		);
 
-		const slot = "-me-1 flex size-4 shrink-0 items-center justify-center";
-		const trailing = "ms-3 flex shrink-0 items-center gap-1.5";
+		const slot = "-me-1 flex size-5 shrink-0 items-center justify-center";
+		const trailing = "ms-4 flex shrink-0 items-center gap-2";
 		expect(
 			{
 				rows,
@@ -1505,30 +1422,28 @@ describe("MenuItem with a disabled reason", () =>
 	function renderReasonMenu()
 	{
 		render(
-			<CompactScope>
-				<Menu>
-					<MenuTrigger aria-label="More options">...</MenuTrigger>
-					<MenuContent>
-						<MenuItem
-							onSelect={() =>
-							{
-							}}
-						>
-							Copy link
-						</MenuItem>
-						<MenuItem disabled disabledReason={REASON}>
-							Fork
-						</MenuItem>
-						<MenuItem
-							onSelect={() =>
-							{
-							}}
-						>
-							Archive
-						</MenuItem>
-					</MenuContent>
-				</Menu>
-			</CompactScope>,
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuItem
+						onSelect={() =>
+						{
+						}}
+					>
+						Copy link
+					</MenuItem>
+					<MenuItem disabled disabledReason={REASON}>
+						Fork
+					</MenuItem>
+					<MenuItem
+						onSelect={() =>
+						{
+						}}
+					>
+						Archive
+					</MenuItem>
+				</MenuContent>
+			</Menu>,
 		);
 	}
 
@@ -1699,26 +1614,24 @@ describe("MenuItem with a tooltip", () =>
 	function renderTooltipMenu(disabled = false)
 	{
 		render(
-			<CompactScope>
-				<Menu>
-					<MenuTrigger aria-label="More options">...</MenuTrigger>
-					<MenuContent>
-						<MenuItem
-							onSelect={() =>
-							{
-							}}
-						>
-							Copy link
-						</MenuItem>
-						<MenuItem description="410" tooltip={SENTENCE} disabled={disabled}>
-							Cloudflare
-						</MenuItem>
-						<MenuItem hint="Branch" tooltip="Copy branch name" tooltipDetail="alice/topic">
-							topic
-						</MenuItem>
-					</MenuContent>
-				</Menu>
-			</CompactScope>,
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuItem
+						onSelect={() =>
+						{
+						}}
+					>
+						Copy link
+					</MenuItem>
+					<MenuItem description="410" tooltip={SENTENCE} disabled={disabled}>
+						Cloudflare
+					</MenuItem>
+					<MenuItem hint="Branch" tooltip="Copy branch name" tooltipDetail="alice/topic">
+						topic
+					</MenuItem>
+				</MenuContent>
+			</Menu>,
 		);
 	}
 
@@ -1916,32 +1829,9 @@ describe("ContextMenu", () =>
 	});
 });
 
-describe("MenuContent on a coarse pointer", () =>
+describe("Menu row scale", () =>
 {
-	afterEach(() =>
-	{
-		vi.unstubAllGlobals();
-	});
-
-	function stubPointer(coarse: boolean)
-	{
-		vi.stubGlobal(
-			"matchMedia",
-			vi.fn((query: string) => (
-			{
-				matches: query === "(pointer: coarse)" ? coarse : false,
-				media: query,
-				onchange: null,
-				addEventListener: () => undefined,
-				removeEventListener: () => undefined,
-				addListener: () => undefined,
-				removeListener: () => undefined,
-				dispatchEvent: () => false,
-			})),
-		);
-	}
-
-	const DENSITY_TOKENS = new Set([
+	const SCALE_TOKENS = new Set([
 		"h-6",
 		"h-8",
 		"items-center",
@@ -1960,26 +1850,24 @@ describe("MenuContent on a coarse pointer", () =>
 
 	function tokens(element: Element | null | undefined): string[]
 	{
-		return (element?.getAttribute("class") ?? "").split(" ").filter((value) => DENSITY_TOKENS.has(value));
+		return (element?.getAttribute("class") ?? "").split(" ").filter((value) => SCALE_TOKENS.has(value));
 	}
 
-	async function openCompactMenu()
+	async function openNestedMenu()
 	{
 		render(
-			<PanelsOff>
-				<Menu>
-					<MenuTrigger aria-label="More options">...</MenuTrigger>
-					<MenuContent density="compact">
-						<MenuItem icon={<svg data-testid="glyph" />}>Routines</MenuItem>
-						<MenuSub>
-							<MenuSubTrigger>Status</MenuSubTrigger>
-							<MenuSubContent>
-								<MenuItem>Active</MenuItem>
-							</MenuSubContent>
-						</MenuSub>
-					</MenuContent>
-				</Menu>
-			</PanelsOff>,
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuItem icon={<svg data-testid="glyph" />}>Routines</MenuItem>
+					<MenuSub>
+						<MenuSubTrigger>Status</MenuSubTrigger>
+						<MenuSubContent>
+							<MenuItem>Active</MenuItem>
+						</MenuSubContent>
+					</MenuSub>
+				</MenuContent>
+			</Menu>,
 		);
 		await openDropdown();
 		const trigger = screen.getByRole(
@@ -2025,36 +1913,18 @@ describe("MenuContent on a coarse pointer", () =>
 		};
 	}
 
-	it("forces an explicitly compact menu and its submenu comfortable, as upstream's si does under (pointer: coarse)", async () =>
+	it("draws a menu and its submenu at the one row scale, with no density on either portal", async () =>
 	{
-		stubPointer(true);
-		const comfortableItem = ["h-8", "items-center", "rounded-r6", "px-2.5", "py-1.5", "text-[14px]/[20px]"];
-		expect(await openCompactMenu()).toStrictEqual(
+		const item = ["h-8", "items-center", "rounded-r6", "px-2.5", "py-1.5", "text-[14px]/[20px]"];
+		expect(await openNestedMenu()).toStrictEqual(
 			{
 				popup: ["rounded-card", "text-[14px]/[20px]"],
-				popupDensity: "comfortable",
-				item: comfortableItem,
+				popupDensity: null,
+				item,
 				icon: ["items-center", "[&_svg]:size-icon"],
 				subPopup: ["rounded-card", "text-[14px]/[20px]"],
-				subPopupDensity: "comfortable",
-				subItem: comfortableItem,
-			},
-		);
-	});
-
-	it("keeps the compact menu on a fine pointer", async () =>
-	{
-		stubPointer(false);
-		const compactItem = ["h-6", "items-center", "rounded-r5", "px-2", "py-[2.5px]", "text-body"];
-		expect(await openCompactMenu()).toStrictEqual(
-			{
-				popup: ["rounded-r7", "text-body"],
-				popupDensity: "compact",
-				item: compactItem,
-				icon: ["items-center", "[&_svg]:size-icon"],
-				subPopup: ["rounded-r7", "text-body"],
-				subPopupDensity: "compact",
-				subItem: compactItem,
+				subPopupDensity: null,
+				subItem: item,
 			},
 		);
 	});
@@ -2427,24 +2297,19 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 		);
 	});
 
-	async function openCompactSheet(override?: Density)
+	async function openSheetMenu()
 	{
-		const menu = (
+		render(
 			<Menu>
 				<MenuTrigger aria-label="More options">...</MenuTrigger>
-				<MenuContent density="compact">
+				<MenuContent>
 					<MenuItem icon={<svg data-testid="glyph" />} shortcut="⌘C">
 						Copy link
 					</MenuItem>
 					<MenuSeparator />
 					<MenuItem>Delete</MenuItem>
 				</MenuContent>
-			</Menu>
-		);
-		render(
-			<PanelsOff>
-				{override === undefined ? menu : <DensityOverride density={override}>{menu}</DensityOverride>}
-			</PanelsOff>,
+			</Menu>,
 		);
 		const popup = await openDropdown();
 		const glyphSlot = screen.getByTestId("glyph").parentElement;
@@ -2495,7 +2360,7 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 
 	const LG_SHEET =
 	{
-		density: "comfortable",
+		density: null,
 		popupText: true,
 		item: ["min-h-10", "items-center", "rounded-r7", "px-2.5", "py-[9px]", "text-[15px]/[22px]"],
 		icon: true,
@@ -2503,16 +2368,10 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 		separator: ["mx-2.5"],
 	};
 
-	it("renders a compact menu's sheet with lg rows at forced comfortable density, as upstream's ta(\"lg\")", async () =>
+	it("renders a menu's sheet with lg rows, as upstream's ta(\"lg\")", async () =>
 	{
 		stubCoarseAtWidth(639);
-		expect(await openCompactSheet()).toStrictEqual(LG_SHEET);
-	});
-
-	it("lets the sheet's lg comfortable sizing win over a compact density override", async () =>
-	{
-		stubCoarseAtWidth(639);
-		expect(await openCompactSheet("compact")).toStrictEqual(LG_SHEET);
+		expect(await openSheetMenu()).toStrictEqual(LG_SHEET);
 	});
 
 	it("keeps a controlled menu without onOpenChange anchored at 639px", async () =>
@@ -3564,20 +3423,6 @@ describe("Menu under fizzy-lake panels on a fine pointer", () =>
 			{
 				trailing: "ms-4 flex shrink-0 items-center gap-2",
 				value: "max-w-[160px] shrink-0 truncate text-footnote text-[var(--menu-muted)]",
-			},
-		);
-	});
-
-	it("leaves compact menus on their classic metrics", async () =>
-	{
-		renderDropdown();
-		await openDropdown();
-
-		expect(anatomy()).toStrictEqual(
-			{
-				popup: [],
-				scroller: [],
-				rows: [[], [], []],
 			},
 		);
 	});

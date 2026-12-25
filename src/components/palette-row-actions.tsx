@@ -686,7 +686,6 @@ function RowActionsCardShell<Id extends string>({
 			}}
 		>
 			<MenuContent
-				density="compact"
 				side={inlineEndSide()}
 				align="start"
 				sideOffset={-CARD_OVERLAP_PX}

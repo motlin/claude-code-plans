@@ -1,8 +1,7 @@
 import type {ReactNode} from "react";
 
 import type {SlashMenuItem} from "../lib/slash-commands";
-import {popupClass, SLASH_DENSITY, type SlashSizing} from "./slash-command-menu-classes";
-import {useScopeDensity} from "./ui/density-context";
+import {popupClass, SLASH_CLASSES} from "./slash-command-menu-classes";
 
 // The "/" popup's frame and skeleton, kept out of the menu's lazy chunk so its loading placeholder and inline
 // ErrorView draw in the same popup the menu would.
@@ -11,7 +10,7 @@ import {useScopeDensity} from "./ui/density-context";
 const LOADING_BAR_CLASS = "max-w-full rounded bg-[var(--skeleton-base)]";
 
 /** Upstream's `Skeleton.Rows` inside the popup: `rows` iconless 120×16 bars in an overlay-hold SkeletonGroup. */
-export function SlashLoadingBars({sizing, rows}: {sizing: SlashSizing; rows: number})
+export function SlashLoadingBars({rows}: {rows: number})
 {
 	return (
 		<div data-skeleton-group="" data-motion="wave" data-hold="none" data-hold-reason="overlay" role="status">
@@ -22,7 +21,7 @@ export function SlashLoadingBars({sizing, rows}: {sizing: SlashSizing; rows: num
 						length: rows,
 					},
 					(_, row) => (
-						<div key={row} className={sizing.loading}>
+						<div key={row} className={SLASH_CLASSES.loading}>
 							<div
 								data-skeleton=""
 								className={LOADING_BAR_CLASS}
@@ -60,18 +59,19 @@ export function SlashMenuFrame({
 	children: ReactNode;
 })
 {
-	const sizing = SLASH_DENSITY[useScopeDensity()];
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- cancels mousedown so the composer textarea keeps focus
 		<div
 			data-slash-menu-frame=""
-			className={`${popupClass(compactHost, grouped)} ${sizing.popup}`}
+			className={`${popupClass(compactHost, grouped)} ${SLASH_CLASSES.popup}`}
 			onMouseDown={(e) =>
 			{
 				e.preventDefault();
 			}}
 		>
-			<div className={`relative min-h-0 overflow-hidden rounded-[inherit] ${sizing.scroller}`}>{children}</div>
+			<div className={`relative min-h-0 overflow-hidden rounded-[inherit] ${SLASH_CLASSES.scroller}`}>
+				{children}
+			</div>
 		</div>
 	);
 }
@@ -79,7 +79,6 @@ export function SlashMenuFrame({
 /** Upstream `Mh`: one skeleton row per real item the popup already knows, between 1 and 11. */
 export function SlashMenuSkeleton({items}: SlashMenuFrameProps)
 {
-	const sizing = SLASH_DENSITY[useScopeDensity()];
 	const known = items.filter((item) => item.type !== "separator" && item.type !== "loading").length;
-	return <SlashLoadingBars sizing={sizing} rows={Math.max(1, Math.min(known, SKELETON_ROW_CAP))} />;
+	return <SlashLoadingBars rows={Math.max(1, Math.min(known, SKELETON_ROW_CAP))} />;
 }

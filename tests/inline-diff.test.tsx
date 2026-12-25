@@ -157,7 +157,7 @@ function pureSideMarkup(container: HTMLElement): PureSideMarkup
 describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 {
 	// Upstream _a keeps --diffs-line-height: var(--cds-leading-code) unless a caller passes metrics.lineHeight (ca7ba268c za).
-	it("reads the scope's density code tokens on the host rather than a fixed 12/17", async () =>
+	it("reads the code tokens on the host rather than a fixed 12/17", async () =>
 	{
 		const hostVars = (container: HTMLElement) =>
 			[...container.querySelectorAll<HTMLElement>("[data-cds=FileDiff]")].map((host) => (
@@ -166,14 +166,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 				leading: host.style.getPropertyValue("--diffs-line-height"),
 			}));
 		const {container} = render(
-			<>
-				<div data-density="comfortable">
-					<InlineDiff filePath="/test/alice.ts" oldStr="const alice = 1;" newStr="const alice = 2;" />
-				</div>
-				<div data-density="compact">
-					<InlineDiff filePath="/test/alice.ts" oldStr="const bob = 1;" newStr="const bob = 2;" />
-				</div>
-			</>,
+			<InlineDiff filePath="/test/alice.ts" oldStr="const alice = 1;" newStr="const alice = 2;" />,
 		);
 		const tokens =
 		{
@@ -182,7 +175,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 		};
 		await waitFor(() =>
 		{
-			expect(hostVars(container)).toStrictEqual([tokens, tokens]);
+			expect(hostVars(container)).toStrictEqual([tokens]);
 		});
 	});
 

@@ -408,7 +408,7 @@ function RoutineRow({row, now, selected}: {row: ScheduledRow; now: number; selec
 						<SidebarRowDecoration session={session} envGlyph={false} paneSelected={selected} />
 					)}
 				</ContextMenuTrigger>
-				<MenuContent density="comfortable">{readItem}</MenuContent>
+				<MenuContent>{readItem}</MenuContent>
 			</ContextMenu>
 			{readState !== null && (
 				<Menu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -420,9 +420,7 @@ function RoutineRow({row, now, selected}: {row: ScheduledRow; now: number; selec
 					>
 						<Icon name="DotsHorizontal" size="sm" />
 					</MenuTrigger>
-					<MenuContent density="comfortable" align="end">
-						{readItem}
-					</MenuContent>
+					<MenuContent align="end">{readItem}</MenuContent>
 				</Menu>
 			)}
 		</div>

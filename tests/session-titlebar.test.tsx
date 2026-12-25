@@ -19,7 +19,6 @@ import
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
-import {DensityProvider} from "../src/components/ui/density";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {topLeftClearance} from "../src/lib/top-left-clearance";
@@ -1903,11 +1902,9 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 			render(
 				<SettingsProvider>
 					<TileHost sessionId="titlebar-icons">
-						<DensityProvider density="comfortable">
-							<div data-testid="trail">
-								<SessionPaneControls facts={{}} railAvailable />
-							</div>
-						</DensityProvider>
+						<div data-testid="trail">
+							<SessionPaneControls facts={{}} railAvailable />
+						</div>
 					</TileHost>
 				</SettingsProvider>,
 			);

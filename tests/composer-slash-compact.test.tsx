@@ -8,7 +8,6 @@ import type {ComposerState} from "../src/lib/composer-state";
 import type {SlashCommand} from "../src/lib/slash-commands";
 import type {SlashRemoteControl} from "../src/lib/slash-compact-menu";
 import {resetSlashUsageThrottle} from "../src/lib/slash-usage";
-import {CompactScope} from "./fizzy-lake-off";
 
 beforeAll(async () =>
 {
@@ -77,17 +76,15 @@ function setup({
 {
 	const onSend = vi.fn<(prompt: string) => void>();
 	render(
-		<CompactScope>
-			<Composer
-				variant={variant}
-				draftKey={variant === "home" ? "home" : "session-alice"}
-				onSend={onSend}
-				chin={CHIN}
-				slashCommands={COMMANDS}
-				compactSlashMenu={compact}
-				slashRemoteControl={remoteControl}
-			/>
-		</CompactScope>,
+		<Composer
+			variant={variant}
+			draftKey={variant === "home" ? "home" : "session-alice"}
+			onSend={onSend}
+			chin={CHIN}
+			slashCommands={COMMANDS}
+			compactSlashMenu={compact}
+			slashRemoteControl={remoteControl}
+		/>,
 	);
 	const textarea = screen.getByRole<HTMLTextAreaElement>(
 		"textbox",

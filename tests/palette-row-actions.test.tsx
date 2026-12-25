@@ -360,7 +360,7 @@ describe("palette row actions card", () =>
 			},
 		).toStrictEqual(
 			{
-				trailing: "ms-3 flex shrink-0 items-center gap-1.5",
+				trailing: "ms-4 flex shrink-0 items-center gap-2",
 				trailingHidden: "true",
 				kbd:
 				{
@@ -1620,14 +1620,14 @@ describe("palette row actions card", () =>
 				density: positioner.getAttribute("data-density"),
 				itemClasses: within(card)
 					.getAllByRole("menuitem")
-					.map((item) => item.classList.contains("h-6") && item.classList.contains("text-body")),
+					.map((item) => item.classList.contains("h-8") && item.classList.contains("text-[14px]/[20px]")),
 			},
 		).toStrictEqual(
 			{
 				width: true,
 				side: "right",
 				sideOffset: "-44",
-				density: "compact",
+				density: null,
 				itemClasses: [true, true, true, true, true, true, true],
 			},
 		);

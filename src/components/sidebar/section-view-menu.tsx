@@ -434,7 +434,7 @@ export function SectionViewMenu({
 		<>
 			<Menu>
 				<GroupSortTrigger />
-				<MenuContent align="end" density="comfortable" className="!min-w-[200px]">
+				<MenuContent align="end" className="!min-w-[200px]">
 					<GroupBySubmenu
 						value={groupBy}
 						accent={groupBy !== "none"}

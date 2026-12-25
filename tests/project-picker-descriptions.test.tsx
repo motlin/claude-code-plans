@@ -4,7 +4,6 @@ import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {ProjectPicker} from "../src/components/home/project-picker";
-import {DensityProvider} from "../src/components/ui/density";
 import type {StartProject} from "../src/lib/palette-start-session";
 
 const COLLIDING: StartProject[] = [
@@ -47,15 +46,13 @@ afterEach(() =>
 function openPicker(projects: readonly StartProject[], selected?: StartProject)
 {
 	render(
-		<DensityProvider density="compact">
-			<ProjectPicker
-				projects={projects}
-				selected={selected}
-				onSelect={() =>
-				{
-				}}
-			/>
-		</DensityProvider>,
+		<ProjectPicker
+			projects={projects}
+			selected={selected}
+			onSelect={() =>
+			{
+			}}
+		/>,
 	);
 	fireEvent.click(screen.getByRole("combobox"));
 	return screen.getByRole(
@@ -156,7 +153,6 @@ describe("ProjectPicker folder rows", () =>
 
 		expect(
 			{
-				density: described!.closest("[data-density]")?.getAttribute("data-density"),
 				description: described!.querySelector("[data-folder-description]")?.getAttribute("class"),
 				described: described!.className.split(" ").filter((token) => /^(?:min-)?h-|^p[btxy]?-/.test(token)),
 				plain: screen
@@ -167,7 +163,6 @@ describe("ProjectPicker folder rows", () =>
 			},
 		).toStrictEqual(
 			{
-				density: "compact",
 				description: FOLDER_DESCRIPTION_CLASS,
 				described: [
 					"min-h-6",

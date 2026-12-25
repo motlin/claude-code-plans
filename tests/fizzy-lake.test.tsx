@@ -5,7 +5,6 @@ import {readFileSync} from "node:fs";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ruleStart} from "./css-rule";
 
-import {DensityOverride, DensityScope} from "../src/components/ui/density";
 import
 {
 	FIZZY_LAKE_ATTRIBUTE,
@@ -27,46 +26,6 @@ afterEach(() =>
 	cleanup();
 	vi.unstubAllGlobals();
 });
-
-function stubPointer(coarse: boolean)
-{
-	vi.stubGlobal(
-		"matchMedia",
-		vi.fn((query: string) => (
-		{
-			matches: query === "(pointer: coarse)" ? coarse : false,
-			media: query,
-			onchange: null,
-			addEventListener: () => undefined,
-			removeEventListener: () => undefined,
-			addListener: () => undefined,
-			removeListener: () => undefined,
-			dispatchEvent: () => false,
-		})),
-	);
-}
-
-function scopeDensity(
-	parts: readonly FizzyLakePart[] | undefined,
-	inner: "compact" | "comfortable",
-	override?: "compact",
-)
-{
-	const scope = (
-		<DensityScope density={inner}>
-			<span data-testid="probe" />
-		</DensityScope>
-	);
-	const withOverride = override === undefined ? scope : <DensityOverride density={override}>{scope}</DensityOverride>;
-	render(
-		parts === undefined ? (
-			withOverride
-		) : (
-			<FizzyLakeContext.Provider value={parts}>{withOverride}</FizzyLakeContext.Provider>
-		),
-	);
-	return screen.getByTestId("probe").parentElement?.getAttribute("data-density");
-}
 
 describe("fizzy-lake switch", () =>
 {
@@ -131,44 +90,6 @@ describe("fizzy-lake switch", () =>
 			"true true true",
 			"false false true",
 		]);
-	});
-});
-
-describe("fizzy-lake panels step in density resolution (upstream si)", () =>
-{
-	it("makes a compact scope comfortable on a fine pointer when panels is on, and keeps it compact when off", () =>
-	{
-		stubPointer(false);
-		const on = scopeDensity(["color", "panels", "type"], "compact");
-		cleanup();
-		const off = scopeDensity(["color", "type"], "compact");
-		cleanup();
-		const byDefault = scopeDensity(undefined, "compact");
-		expect(
-			{
-				on,
-				off,
-				byDefault,
-			},
-		).toStrictEqual(
-			{
-				on: "comfortable",
-				off: "compact",
-				byDefault: "comfortable",
-			},
-		);
-	});
-
-	it("lets a density override win over panels, as upstream's densityOverride ?? He ?? panels order", () =>
-	{
-		stubPointer(false);
-		expect(scopeDensity(["panels"], "comfortable", "compact")).toBe("compact");
-	});
-
-	it("still swaps to comfortable on a coarse pointer with panels off", () =>
-	{
-		stubPointer(true);
-		expect(scopeDensity([], "compact")).toBe("comfortable");
 	});
 });
 

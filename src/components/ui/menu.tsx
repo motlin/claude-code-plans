@@ -22,12 +22,10 @@ import
 
 import {useIsMac} from "../../hooks/use-is-mac";
 import {toAriaKeyShortcuts} from "../../lib/shortcuts/format";
-import {DensityProvider} from "./density";
 import {useOpenMenuCount} from "./menu-open-count";
-import {type Density, useScopeDensity} from "./density-context";
 import
 {
-	DENSITY_CLASSES,
+	MENU_CLASSES,
 	handleAcceleratorKey,
 	LABEL_CLASS,
 	menuHintClass,
@@ -130,8 +128,8 @@ const ITEM_VARIANT_CLASS =
 } as const;
 
 /**
- * Upstream's description wraps rather than truncates and has no top padding, in the density's footnote type (12/15
- * compact, 13/17 comfortable), so a two-line row is 40.5px compact and 46px comfortable.
+ * Upstream's description wraps rather than truncates and has no top padding, in footnote type (13/17), so a two-line
+ * row is 46px.
  */
 const DESCRIPTION_CLASS = "break-words text-footnote text-[var(--menu-muted)]";
 const TRAILING_CLASS = "ml-auto flex shrink-0 items-center gap-1";
@@ -347,8 +345,6 @@ const INLINE_SIDES: ReadonlySet<MenuSide> = new Set(["left", "right", "inline-st
 
 export interface MenuContentProps
 {
-	/** Overrides the opener's density; nested popups inherit their parent's. */
-	density?: Density;
 	children: ReactNode;
 	side?: ComponentProps<typeof BaseMenu.Positioner>["side"];
 	align?: ComponentProps<typeof BaseMenu.Positioner>["align"];
@@ -392,7 +388,6 @@ interface MenuContentInternalProps extends MenuContentProps
 /** The popup surface. Inside a ContextMenu it opens at the pointer; in a root sheet it pins to the bottom edge. */
 export function MenuContent({
 	children,
-	density,
 	side = "bottom",
 	align = "start",
 	sideOffset: sideOffsetProp,
@@ -423,8 +418,6 @@ export function MenuContent({
 	const alignOffset = alignOffsetProp ?? (atPointer ? CONTEXT_MENU_POINTER_OFFSET : 0);
 	const sheet = useContext(MenuSheetContext) && !structurallyAnchored;
 	const parentLevel = useContext(SheetLevelContext);
-	/* Upstream's si order: an override, then comfortable on (pointer: coarse), then the prop or opener's density. */
-	const scopeDensity = useScopeDensity(density);
 	const sheetProps =
 	{
 		children: (
@@ -441,81 +434,76 @@ export function MenuContent({
 	if (sheet && !nested) return <RootSheet {...sheetProps} size={sheetSize} />;
 	/* A submenu drills in only inside a sheet tree; an anchored parent keeps its fly-out. */
 	if (sheet && parentLevel !== null) return <NestedSheet {...sheetProps} treeId={parentLevel.treeId} />;
-	/* A sheet's portal forces comfortable (`density: MG`) at every account density. */
-	const resolvedDensity = sheet ? "comfortable" : scopeDensity;
-	const sizing = sheet ? SHEET_SIZING : DENSITY_CLASSES[resolvedDensity];
+	const sizing = sheet ? SHEET_SIZING : MENU_CLASSES;
 	const popupClass = `${POPUP_CLASS} ${maxWidthClass} ${sizing.popup} ${sizing.text}`;
 	return (
-		<DensityProvider density={resolvedDensity}>
-			<MenuLgContext.Provider value={sheet}>
-				<BaseMenu.Portal className={PORTAL_CLASS}>
-					<BaseMenu.Positioner
-						className={POSITIONER_CLASS}
-						data-density={resolvedDensity}
-						side={side}
-						align={align}
-						sideOffset={sideOffset}
-						alignOffset={alignOffset}
-						data-side-offset={sideOffset}
-						data-align-offset={alignOffset}
-						{...(anchor === undefined
+		<MenuLgContext.Provider value={sheet}>
+			<BaseMenu.Portal className={PORTAL_CLASS}>
+				<BaseMenu.Positioner
+					className={POSITIONER_CLASS}
+					side={side}
+					align={align}
+					sideOffset={sideOffset}
+					alignOffset={alignOffset}
+					data-side-offset={sideOffset}
+					data-align-offset={alignOffset}
+					{...(anchor === undefined
+						? {}
+						:
+							{
+								anchor,
+							})}
+					{...(resolvedCollisionAvoidance === undefined
+						? {}
+						:
+							{
+								collisionAvoidance: resolvedCollisionAvoidance,
+							})}
+					{...(collisionFallback === undefined
+						? {}
+						:
+							{
+								"data-collision-fallback": collisionFallback,
+							})}
+				>
+					<BaseMenu.Popup
+						{...(kind === "ContextMenu" ? {} : menuOverlayAttrs)}
+						{...popupProps}
+						ref={registerPopupOpener}
+						data-cds={cds ?? kind}
+						{...(kind === "ContextMenu" ? menuOverlayAttrs : {})}
+						{...(sheet
+							?
+								{
+									"data-presentation": "sheet",
+								}
+							: {})}
+						className={className ? `${popupClass} ${className}` : popupClass}
+						onKeyDown={(event) =>
+						{
+							handleAcceleratorKey(event);
+							popupProps?.onKeyDown?.(event);
+						}}
+						{...(finalFocus === undefined
 							? {}
 							:
 								{
-									anchor,
-								})}
-						{...(resolvedCollisionAvoidance === undefined
-							? {}
-							:
-								{
-									collisionAvoidance: resolvedCollisionAvoidance,
-								})}
-						{...(collisionFallback === undefined
-							? {}
-							:
-								{
-									"data-collision-fallback": collisionFallback,
+									finalFocus,
 								})}
 					>
-						<BaseMenu.Popup
-							{...(kind === "ContextMenu" ? {} : menuOverlayAttrs)}
-							{...popupProps}
-							ref={registerPopupOpener}
-							data-cds={cds ?? kind}
-							{...(kind === "ContextMenu" ? menuOverlayAttrs : {})}
-							{...(sheet
-								?
-									{
-										"data-presentation": "sheet",
-									}
-								: {})}
-							className={className ? `${popupClass} ${className}` : popupClass}
-							onKeyDown={(event) =>
-							{
-								handleAcceleratorKey(event);
-								popupProps?.onKeyDown?.(event);
-							}}
-							{...(finalFocus === undefined
-								? {}
-								:
-									{
-										finalFocus,
-									})}
+						{header !== undefined && <div className="shrink-0 px-1 pt-1">{header}</div>}
+						<div
+							data-menu-scroller=""
+							data-cds-sheet-scroll=""
+							/* Under a pinned header the gutter drops its top, as upstream's `p-gutter pt-0`. */
+							className={`${SCROLLER_CLASS}${sizing.scroller === "" ? "" : ` ${sizing.scroller}`}${header === undefined ? "" : " pt-0"}`}
 						>
-							{header !== undefined && <div className="shrink-0 px-1 pt-1">{header}</div>}
-							<div
-								data-menu-scroller=""
-								data-cds-sheet-scroll=""
-								/* Under a pinned header the gutter drops its top, as upstream's `p-gutter pt-0`. */
-								className={`${SCROLLER_CLASS}${sizing.scroller === "" ? "" : ` ${sizing.scroller}`}${header === undefined ? "" : " pt-0"}`}
-							>
-								{children}
-							</div>
-						</BaseMenu.Popup>
-					</BaseMenu.Positioner>
-				</BaseMenu.Portal>
-			</MenuLgContext.Provider>
-		</DensityProvider>
+							{children}
+						</div>
+					</BaseMenu.Popup>
+				</BaseMenu.Positioner>
+			</BaseMenu.Portal>
+		</MenuLgContext.Provider>
 	);
 }
 

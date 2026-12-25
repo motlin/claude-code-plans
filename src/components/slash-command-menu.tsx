@@ -11,9 +11,8 @@ import
 } from "../lib/slash-commands";
 import {useLazyShrinkwrap} from "../hooks/use-lazy-shrinkwrap";
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
-import {popupClass, POPUP_SURFACE_CLASS, SLASH_DENSITY, type SlashSizing} from "./slash-command-menu-classes";
+import {popupClass, POPUP_SURFACE_CLASS, SLASH_CLASSES} from "./slash-command-menu-classes";
 import {SlashLoadingBars} from "./slash-command-menu-frame";
-import {useScopeDensity} from "./ui/density-context";
 import {TOOLTIP_CLASS} from "./ui/tooltip-classes";
 import {placeRowTooltip} from "./ui/tooltip-placement";
 import {Icon} from "./ui/icon";
@@ -45,11 +44,11 @@ const OVERSCAN = 8;
 const SCROLL_PADDING = 28;
 const SEPARATOR_HEIGHT = 9;
 
-function itemHeight(item: SlashMenuItem, sizing: SlashSizing): number
+function itemHeight(item: SlashMenuItem): number
 {
-	if (item.type === "section-header") return 8 + sizing.headerLineHeight * item.label.split("\n").length;
+	if (item.type === "section-header") return 8 + SLASH_CLASSES.headerLineHeight * item.label.split("\n").length;
 	if (item.type === "separator") return SEPARATOR_HEIGHT;
-	return sizing.rowHeight;
+	return SLASH_CLASSES.rowHeight;
 }
 
 /* The popup's `max-h-96`, used until the scroller has a measured height. */
@@ -62,10 +61,10 @@ interface RowWindow
 }
 
 /* Each item's top offset below the gutter, plus the total height as the last entry. */
-function itemOffsets(items: readonly SlashMenuItem[], sizing: SlashSizing): number[]
+function itemOffsets(items: readonly SlashMenuItem[]): number[]
 {
 	const offsets = [0];
-	for (const item of items) offsets.push((offsets.at(-1) ?? 0) + itemHeight(item, sizing));
+	for (const item of items) offsets.push((offsets.at(-1) ?? 0) + itemHeight(item));
 	return offsets;
 }
 
@@ -227,7 +226,7 @@ export interface SlashSubmenuState
 }
 
 /**
- * The claude.ai/code "/" popup: a menu in the scope's density (240px to 32rem wide, or upstream's fixed 260px under
+ * The claude.ai/code "/" popup: a menu (240px to 32rem wide, or upstream's fixed 260px under
  * the grouped menu's gate) above the composer with the highlighted row's description as a dark tooltip 8px past that
  * row. An open submenu row draws its nested list beside it. Keyboard focus stays in the editor, which drives
  * `highlighted`, `submenu` and `onAccept`.
@@ -284,16 +283,15 @@ export function SlashCommandMenu({
 	const [scrollTop, setScrollTop] = useState(0);
 	/* Upstream scrolls the active row into view only on keyboard navigation, never under a hovering pointer. */
 	const hoverHighlightRef = useRef(false);
-	const sizing = SLASH_DENSITY[useScopeDensity()];
 	const virtualized = items.length >= VIRTUALIZE_AT;
-	const offsets = useMemo(() => itemOffsets(items, sizing), [items, sizing]);
+	const offsets = useMemo(() => itemOffsets(items), [items]);
 	const viewportHeight = () =>
 	{
 		const height = scrollerRef.current?.clientHeight ?? 0;
 		return height > 0 ? height : FALLBACK_VIEWPORT_HEIGHT;
 	};
 	const range = virtualized
-		? rowWindow(offsets, sizing.gutter, scrollTop, viewportHeight())
+		? rowWindow(offsets, SLASH_CLASSES.gutter, scrollTop, viewportHeight())
 		:
 			{
 				start: 0,
@@ -330,7 +328,7 @@ export function SlashCommandMenu({
 		hoverHighlightRef.current = false;
 		if (!hovered && virtualized && scroller && highlighted >= 0)
 		{
-			const next = scrollTopFor(offsets, sizing.gutter, highlighted, scroller.scrollTop, viewportHeight());
+			const next = scrollTopFor(offsets, SLASH_CLASSES.gutter, highlighted, scroller.scrollTop, viewportHeight());
 			if (next !== scroller.scrollTop) scroller.scrollTop = next;
 			setScrollTop(scroller.scrollTop);
 		}
@@ -343,7 +341,7 @@ export function SlashCommandMenu({
 			);
 		}
 		placeTooltip();
-	}, [highlighted, items, offsets, sizing.gutter, virtualized]);
+	}, [highlighted, items, offsets, virtualized]);
 
 	/* A row mounted by a scroll may be the highlighted one, so the tip follows each window change. */
 	useLayoutEffect(placeTooltip, [range.start, range.end]);
@@ -396,16 +394,16 @@ export function SlashCommandMenu({
 			/* Upstream draws headers and separators as plain divs: no role, not focusable. */
 			case "section-header":
 				return (
-					<div key={`header:${index}`} className={sizing.header}>
+					<div key={`header:${index}`} className={SLASH_CLASSES.header}>
 						{item.label}
 					</div>
 				);
 			case "separator":
-				return <div key={`separator:${index}`} className={sizing.separator} />;
+				return <div key={`separator:${index}`} className={SLASH_CLASSES.separator} />;
 			case "loading":
 				return (
 					<div key={`loading:${index}`} data-testid="slash-loading-row">
-						<SlashLoadingBars sizing={sizing} rows={1} />
+						<SlashLoadingBars rows={1} />
 					</div>
 				);
 			case "submenu":
@@ -418,7 +416,7 @@ export function SlashCommandMenu({
 						aria-haspopup="menu"
 						aria-expanded={openSubmenu === item}
 						data-submenu-trigger=""
-						className={`${ROW_CLASS} ${sizing.row}`}
+						className={`${ROW_CLASS} ${SLASH_CLASSES.row}`}
 						onMouseDown={(e) =>
 						{
 							e.preventDefault();
@@ -444,7 +442,7 @@ export function SlashCommandMenu({
 						role="menuitemcheckbox"
 						aria-checked={item.checked}
 						aria-disabled={item.disabled || undefined}
-						className={`${ROW_CLASS} ${sizing.row}${item.disabled ? " opacity-disabled" : ""}`}
+						className={`${ROW_CLASS} ${SLASH_CLASSES.row}${item.disabled ? " opacity-disabled" : ""}`}
 						onMouseDown={(e) =>
 						{
 							e.preventDefault();
@@ -466,7 +464,7 @@ export function SlashCommandMenu({
 						tabIndex={-1}
 						role="menuitem"
 						aria-disabled={item.disabled || undefined}
-						className={`${ROW_CLASS} ${sizing.row}${item.disabled && !item.undimmed ? " opacity-disabled" : ""}`}
+						className={`${ROW_CLASS} ${SLASH_CLASSES.row}${item.disabled && !item.undimmed ? " opacity-disabled" : ""}`}
 						onMouseDown={(e) =>
 						{
 							e.preventDefault();
@@ -486,7 +484,7 @@ export function SlashCommandMenu({
 						{...common}
 						tabIndex={-1}
 						role="menuitem"
-						className={`${ROW_CLASS} ${sizing.row}`}
+						className={`${ROW_CLASS} ${SLASH_CLASSES.row}`}
 						onMouseDown={(e) =>
 						{
 							e.preventDefault();
@@ -503,7 +501,7 @@ export function SlashCommandMenu({
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- cancels mousedown so the composer textarea keeps focus
 		<div
 			ref={popupRef}
-			className={`${popupClass(compactHost, grouped)} ${sizing.popup}`}
+			className={`${popupClass(compactHost, grouped)} ${SLASH_CLASSES.popup}`}
 			onMouseDown={(e) =>
 			{
 				e.preventDefault();
@@ -514,7 +512,7 @@ export function SlashCommandMenu({
 				id={id}
 				role="menu"
 				aria-label="Slash commands"
-				className={`relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] ${sizing.scroller}`}
+				className={`relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] ${SLASH_CLASSES.scroller}`}
 				onScroll={(e) =>
 				{
 					if (virtualized) setScrollTop(e.currentTarget.scrollTop);
@@ -544,12 +542,12 @@ export function SlashCommandMenu({
 				)}
 			</div>
 			{openSubmenu !== undefined && (
-				<div ref={nestedRef} className={`${NESTED_POPUP_CLASS} ${sizing.popup}`} data-slash-submenu="">
+				<div ref={nestedRef} className={`${NESTED_POPUP_CLASS} ${SLASH_CLASSES.popup}`} data-slash-submenu="">
 					<div
 						id={`${id}-submenu`}
 						role="menu"
 						aria-label={openSubmenu.label}
-						className={`relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] ${sizing.scroller}`}
+						className={`relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] ${SLASH_CLASSES.scroller}`}
 					>
 						{openSubmenu.items.map((item, index) =>
 							item.type === "command" ? (
@@ -559,7 +557,7 @@ export function SlashCommandMenu({
 									role="menuitem"
 									tabIndex={-1}
 									data-highlighted={index === nestedHighlighted ? "" : undefined}
-									className={`${ROW_CLASS} ${sizing.row}`}
+									className={`${ROW_CLASS} ${SLASH_CLASSES.row}`}
 									onMouseMove={() =>
 									{
 										if (index !== nestedHighlighted) onSubmenuHighlight?.(index);

@@ -49,7 +49,6 @@ import {CUSTOMIZE_SECTION_ICONS, SETTINGS_TAB_ICONS} from "./settings-tab-icons"
 import {UsageSettings} from "./usage-settings";
 import {SETTINGS_PHONE_QUERY, useMediaQuery} from "../../lib/use-phone-sheet";
 import {CDS_TAB_CLASS, CDS_TAB_LIST_CLASS} from "../ui/cds-tabs";
-import {DensityScope} from "../ui/density";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_CLASS} from "../ui/dialog-classes";
 import
 {
@@ -556,151 +555,137 @@ export function SettingsDialog()
 			}}
 		>
 			<Dialog.Portal>
-				<DensityScope density="comfortable">
-					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 dark:bg-black/50 transition-opacity duration-200 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none" />
-					<DialogPopup
-						unstyled
-						data-cds="Dialog"
-						aria-labelledby={titleId}
-						initialFocus={initialFocus}
-						finalFocus={finalFocus}
-						data-perf-overlay="settings_modal"
-						data-perf-screen={customize === null ? tab : `customize-${customize.section}`}
-						className={`${DIALOG_NESTED_SCRIM_CLASS} fixed inset-4 z-50 m-auto ${phone ? "flex flex-col" : "grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"} max-h-[50rem] max-w-[1024px] overflow-hidden dark:border dark:border-white/5 rounded-card bg-[var(--menu-bg)] dark:bg-surface-2 text-body text-primary dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgba(0,0,0,0.24)] not-dark:shadow-[0_0_0_1px_rgb(11_11_11/0.1),0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] outline-none transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98]`}
-					>
-						{phone ? (
-							// Upstream at phone width: one scroll container (p-24) holding the header, the tab strip and a single column; no search.
-							<div className={`${DIALOG_BODY_CLASS} p-6`}>
-								<div className="flex shrink-0 items-center justify-between gap-3 pb-3">
-									<h2
-										id={titleId}
-										className="min-w-0 flex-1 text-[15px]/[20px] font-[520] text-primary"
-									>
-										Settings
-									</h2>
-									{closeButton}
-								</div>
-								<PhoneTabStrip isSelected={isRowSelected} onSelect={selectRow} />
-								<div
-									aria-busy={switching || undefined}
-									className={`min-w-0 space-y-6 pt-2${pendingClass}`}
-								>
-									{content}
-								</div>
+				<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 dark:bg-black/50 transition-opacity duration-200 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none" />
+				<DialogPopup
+					unstyled
+					data-cds="Dialog"
+					aria-labelledby={titleId}
+					initialFocus={initialFocus}
+					finalFocus={finalFocus}
+					data-perf-overlay="settings_modal"
+					data-perf-screen={customize === null ? tab : `customize-${customize.section}`}
+					className={`${DIALOG_NESTED_SCRIM_CLASS} fixed inset-4 z-50 m-auto ${phone ? "flex flex-col" : "grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"} max-h-[50rem] max-w-[1024px] overflow-hidden dark:border dark:border-white/5 rounded-card bg-[var(--menu-bg)] dark:bg-surface-2 text-body text-primary dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgba(0,0,0,0.24)] not-dark:shadow-[0_0_0_1px_rgb(11_11_11/0.1),0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] outline-none transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98]`}
+				>
+					{phone ? (
+						// Upstream at phone width: one scroll container (p-24) holding the header, the tab strip and a single column; no search.
+						<div className={`${DIALOG_BODY_CLASS} p-6`}>
+							<div className="flex shrink-0 items-center justify-between gap-3 pb-3">
+								<h2 id={titleId} className="min-w-0 flex-1 text-[15px]/[20px] font-[520] text-primary">
+									Settings
+								</h2>
+								{closeButton}
 							</div>
-						) : (
-							// Upstream's grid shell: nav (row 2), the full-width top row band (row 1), then the panel.
-							<div className="contents">
-								<nav
-									data-perf-region="settings_nav"
-									aria-label="Settings"
-									className="row-start-2 flex w-53 min-h-0 shrink-0 flex-col border-e border-seam bg-surface-1"
-								>
-									<h2 id={titleId} className="sr-only">
-										Settings
-									</h2>
-									<div className="shrink-0 px-4 pt-4">
-										<SettingsSearch inputRef={searchInputRef} onSelect={selectSearchResult} />
-									</div>
-									<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto scroll-fade-y scroll-fade-hide-top scroll-fade-size-6 scroll-pt-2 px-4 pt-3 pb-4">
-										{NAV_ROW_GROUPS.map((group, index) => (
-											<Fragment key={group.group}>
-												{index > 0 && (
-													<div aria-hidden="true" className="mx-3 border-t border-alpha-2" />
-												)}
-												<ul className="flex flex-col hit-gap-y-px">
-													{group.rows.map((row) =>
-													{
-														const selected = isRowSelected(row);
-														const [first] = row.members;
-														const Icon =
-															first.kind === "settings"
-																? SETTINGS_TAB_ICONS[first.tab]
-																: CUSTOMIZE_SECTION_ICONS[first.section];
-														return (
-															<li key={row.testId} data-testid={row.testId}>
-																<button
-																	type="button"
-																	aria-current={selected ? "page" : undefined}
-																	{...navRowWarmers(row)}
-																	onClick={() =>
-																	{
-																		selectRow(row);
-																	}}
-																	className={navRowClass(row, selected)}
-																>
-																	<Icon
-																		aria-hidden="true"
-																		className="size-5 shrink-0 text-secondary-control"
-																	/>
-																	<span className="min-w-0 flex-1 truncate">
-																		{navRowLabel(row)}
-																	</span>
-																</button>
-															</li>
-														);
-													})}
-												</ul>
-											</Fragment>
-										))}
-									</div>
-								</nav>
-								<div
-									data-testid="settings-top-row"
-									className="col-span-full row-start-1 flex shrink-0 items-center justify-between gap-3 border-b border-[rgb(0_0_0/0.12)] dark:border-white/10 ps-4 pe-2 min-h-11"
-								>
-									<div
-										aria-hidden="true"
-										className="min-w-0 [overflow-wrap:anywhere] text-[15px]/[20px] font-[520] text-primary"
-									>
-										Settings
-									</div>
-									{closeButton}
+							<PhoneTabStrip isSelected={isRowSelected} onSelect={selectRow} />
+							<div aria-busy={switching || undefined} className={`min-w-0 space-y-6 pt-2${pendingClass}`}>
+								{content}
+							</div>
+						</div>
+					) : (
+						// Upstream's grid shell: nav (row 2), the full-width top row band (row 1), then the panel.
+						<div className="contents">
+							<nav
+								data-perf-region="settings_nav"
+								aria-label="Settings"
+								className="row-start-2 flex w-53 min-h-0 shrink-0 flex-col border-e border-seam bg-surface-1"
+							>
+								<h2 id={titleId} className="sr-only">
+									Settings
+								</h2>
+								<div className="shrink-0 px-4 pt-4">
+									<SettingsSearch inputRef={searchInputRef} onSelect={selectSearchResult} />
 								</div>
-								{shownCustomize === null ? (
+								<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto scroll-fade-y scroll-fade-hide-top scroll-fade-size-6 scroll-pt-2 px-4 pt-3 pb-4">
+									{NAV_ROW_GROUPS.map((group, index) => (
+										<Fragment key={group.group}>
+											{index > 0 && (
+												<div aria-hidden="true" className="mx-3 border-t border-alpha-2" />
+											)}
+											<ul className="flex flex-col hit-gap-y-px">
+												{group.rows.map((row) =>
+												{
+													const selected = isRowSelected(row);
+													const [first] = row.members;
+													const Icon =
+														first.kind === "settings"
+															? SETTINGS_TAB_ICONS[first.tab]
+															: CUSTOMIZE_SECTION_ICONS[first.section];
+													return (
+														<li key={row.testId} data-testid={row.testId}>
+															<button
+																type="button"
+																aria-current={selected ? "page" : undefined}
+																{...navRowWarmers(row)}
+																onClick={() =>
+																{
+																	selectRow(row);
+																}}
+																className={navRowClass(row, selected)}
+															>
+																<Icon
+																	aria-hidden="true"
+																	className="size-5 shrink-0 text-secondary-control"
+																/>
+																<span className="min-w-0 flex-1 truncate">
+																	{navRowLabel(row)}
+																</span>
+															</button>
+														</li>
+													);
+												})}
+											</ul>
+										</Fragment>
+									))}
+								</div>
+							</nav>
+							<div
+								data-testid="settings-top-row"
+								className="col-span-full row-start-1 flex shrink-0 items-center justify-between gap-3 border-b border-[rgb(0_0_0/0.12)] dark:border-white/10 ps-4 pe-2 min-h-11"
+							>
+								<div
+									aria-hidden="true"
+									className="min-w-0 [overflow-wrap:anywhere] text-[15px]/[20px] font-[520] text-primary"
+								>
+									Settings
+								</div>
+								{closeButton}
+							</div>
+							{shownCustomize === null ? (
+								<div data-perf-region="settings_panel" className="flex min-h-0 min-w-0 flex-1 flex-col">
 									<div
-										data-perf-region="settings_panel"
-										className="flex min-h-0 min-w-0 flex-1 flex-col"
+										aria-busy={switching || undefined}
+										className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 [scrollbar-gutter:stable]${pendingClass}`}
 									>
-										<div
-											aria-busy={switching || undefined}
-											className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 [scrollbar-gutter:stable]${pendingClass}`}
-										>
-											{content}
-										</div>
+										{content}
 									</div>
-								) : (
+								</div>
+							) : (
+								<div data-perf-region="settings_panel" className="flex min-h-0 min-w-0 flex-1 flex-col">
+									{/* Upstream's Customize pane: an empty chrome slot (Close lives in the top row), the crumb bar, then the panel. */}
 									<div
-										data-perf-region="settings_panel"
-										className="flex min-h-0 min-w-0 flex-1 flex-col"
+										data-customize-dialog-pane=""
+										className="relative flex min-h-0 flex-1 flex-col"
 									>
-										{/* Upstream's Customize pane: an empty chrome slot (Close lives in the top row), the crumb bar, then the panel. */}
+										<div data-customize-dialog-chrome="" className="contents" />
 										<div
-											data-customize-dialog-pane=""
-											className="relative flex min-h-0 flex-1 flex-col"
+											data-testid="customize-dialog-crumb-bar"
+											className="flex shrink-0 items-center pt-3 pb-2 ps-5 pe-4 has-[>:empty]:pb-0 max-md:has-[>:empty]:hidden [&>:empty]:hidden"
 										>
-											<div data-customize-dialog-chrome="" className="contents" />
+											<div className="min-h-8 relative flex min-w-0 flex-1 items-center gap-6" />
+										</div>
+										<div className="relative flex min-h-0 flex-1 flex-col">
 											<div
-												data-testid="customize-dialog-crumb-bar"
-												className="flex shrink-0 items-center pt-3 pb-2 ps-5 pe-4 has-[>:empty]:pb-0 max-md:has-[>:empty]:hidden [&>:empty]:hidden"
+												aria-busy={switching || undefined}
+												className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-hidden${pendingClass}`}
 											>
-												<div className="min-h-8 relative flex min-w-0 flex-1 items-center gap-6" />
-											</div>
-											<div className="relative flex min-h-0 flex-1 flex-col">
-												<div
-													aria-busy={switching || undefined}
-													className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-hidden${pendingClass}`}
-												>
-													{content}
-												</div>
+												{content}
 											</div>
 										</div>
 									</div>
-								)}
-							</div>
-						)}
-					</DialogPopup>
-				</DensityScope>
+								</div>
+							)}
+						</div>
+					)}
+				</DialogPopup>
 			</Dialog.Portal>
 		</Dialog.Root>
 	);

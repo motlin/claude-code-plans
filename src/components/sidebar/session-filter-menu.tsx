@@ -70,7 +70,6 @@ function SessionFilterMenuContent({
 			align="start"
 			sideOffset={4}
 			collisionAvoidance={GROUP_SORT_COLLISION_AVOIDANCE}
-			density="comfortable"
 			className="!min-w-[200px]"
 			{...(anchor === undefined
 				? {}

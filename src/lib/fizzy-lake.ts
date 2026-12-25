@@ -4,8 +4,7 @@ import {createContext, useContext} from "react";
  * Upstream's fizzy-lake rollout (GrowthBook `fizzy_lake_rollout`), which renders
  * `html[data-cds-fizzy-lake="color panels type"]` on the live account:
  * - `color`: the rollout colour tokens.
- * - `panels`: every density scope is comfortable (upstream `si()` in shared-frame) and
- *   the flat panel look (unconditional now: upstream retired `data-flat-look`, 2026-11-21).
+ * - `panels`: the flat panel look (unconditional now: upstream retired `data-flat-look`, 2026-11-21).
  *   Its smaller control sizes apply on a fine pointer only.
  * - `type`: the type-led Settings rows (upstream `B("type")` in c0db37792 `on()`). Upstream
  *   retired its transcript uses (cds-type-experiment-gate live check, 2026-11-21): row cuts and

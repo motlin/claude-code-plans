@@ -6,7 +6,6 @@ import {flushSync} from "react-dom";
 import {DialogPopup} from "./ui/dialog-popup";
 import {morph, setMorphName} from "../lib/image-viewer-morph";
 import {PHONE_SHEET_QUERY, useMediaQuery} from "../lib/use-phone-sheet";
-import {DensityScope} from "./ui/density";
 
 const MORPH_NAME = "chat-image-preview";
 const ACTIVE_CLASS = "vt-image-preview-active";
@@ -220,64 +219,62 @@ export function ImagePreviewModal({
 		>
 			<Dialog.Portal>
 				<div className="pointer-events-auto relative z-[140]">
-					<DensityScope density="comfortable">
-						<Dialog.Backdrop
-							data-image-preview-backdrop=""
-							className="fixed inset-0 bg-transparent backdrop-blur-none"
-						/>
-						<DialogPopup
-							unstyled
-							data-cds="Dialog"
-							ref={setPopup}
-							initialFocus={closeRef}
-							finalFocus={false}
-							onClick={requestClose}
-							className="fixed inset-0 grid place-items-center p-4 sm:p-10 bg-black/62.5 outline-none"
-						>
-							<Dialog.Title className="sr-only">{alt}</Dialog.Title>
-							<div className="max-w-[40rem] w-full">
-								{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only keeps toolbar-gap clicks from reaching the popup's close; Escape and Close are the keyboard path */}
-								<div className="relative w-fit mx-auto" onClick={stopPropagation}>
-									<div data-mode="dark" className="dark contents text-primary">
-										<div
-											role="group"
-											aria-label="Image preview actions"
-											className={`${GROUP_CLASS} ${narrow ? NARROW_GROUP_POSITION : WIDE_GROUP_POSITION}`}
-										>
-											<Dialog.Close
-												ref={closeRef}
-												aria-label="Close image preview"
-												data-testid="close-file-preview"
-												className={narrow ? ON_CONTENT_BUTTON_CLASS : GHOST_BUTTON_CLASS}
-											>
-												<X aria-hidden="true" className="h-5 w-5" />
-											</Dialog.Close>
-										</div>
-									</div>
-									{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut for Close, which holds initial focus */}
+					<Dialog.Backdrop
+						data-image-preview-backdrop=""
+						className="fixed inset-0 bg-transparent backdrop-blur-none"
+					/>
+					<DialogPopup
+						unstyled
+						data-cds="Dialog"
+						ref={setPopup}
+						initialFocus={closeRef}
+						finalFocus={false}
+						onClick={requestClose}
+						className="fixed inset-0 grid place-items-center p-4 sm:p-10 bg-black/62.5 outline-none"
+					>
+						<Dialog.Title className="sr-only">{alt}</Dialog.Title>
+						<div className="max-w-[40rem] w-full">
+							{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only keeps toolbar-gap clicks from reaching the popup's close; Escape and Close are the keyboard path */}
+							<div className="relative w-fit mx-auto" onClick={stopPropagation}>
+								<div data-mode="dark" className="dark contents text-primary">
 									<div
-										ref={wrapperRef}
-										className="w-fit rounded-md overflow-hidden"
-										style={
-										{
-											boxShadow: IMAGE_SHADOW,
-										}}
-										onClick={closeFromImage}
+										role="group"
+										aria-label="Image preview actions"
+										className={`${GROUP_CLASS} ${narrow ? NARROW_GROUP_POSITION : WIDE_GROUP_POSITION}`}
 									>
-										{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only cancels native image dragging */}
-										<img
-											ref={imgRef}
-											src={src}
-											alt={alt}
-											decoding="sync"
-											onDragStart={preventDrag}
-											className="block max-w-full max-h-[calc(100vh-4rem)] w-auto h-auto"
-										/>
+										<Dialog.Close
+											ref={closeRef}
+											aria-label="Close image preview"
+											data-testid="close-file-preview"
+											className={narrow ? ON_CONTENT_BUTTON_CLASS : GHOST_BUTTON_CLASS}
+										>
+											<X aria-hidden="true" className="h-5 w-5" />
+										</Dialog.Close>
 									</div>
 								</div>
+								{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut for Close, which holds initial focus */}
+								<div
+									ref={wrapperRef}
+									className="w-fit rounded-md overflow-hidden"
+									style={
+									{
+										boxShadow: IMAGE_SHADOW,
+									}}
+									onClick={closeFromImage}
+								>
+									{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only cancels native image dragging */}
+									<img
+										ref={imgRef}
+										src={src}
+										alt={alt}
+										decoding="sync"
+										onDragStart={preventDrag}
+										className="block max-w-full max-h-[calc(100vh-4rem)] w-auto h-auto"
+									/>
+								</div>
 							</div>
-						</DialogPopup>
-					</DensityScope>
+						</div>
+					</DialogPopup>
 				</div>
 			</Dialog.Portal>
 		</Dialog.Root>

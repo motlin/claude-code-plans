@@ -14,7 +14,6 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {AppFrame} from "../src/components/app-frame";
-import {useDensity} from "../src/components/ui/density-context";
 import {useCommandPalette} from "../src/hooks/use-command-palette";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {DEFAULTS} from "../src/components/settings-context";
@@ -140,11 +139,6 @@ function PaletteProbe()
 	);
 }
 
-function DensityProbe()
-{
-	return <span data-testid="density-probe">{useDensity()}</span>;
-}
-
 function PersistedFrame()
 {
 	const {collapsed} = useSidebarState();
@@ -179,12 +173,7 @@ async function renderFrame(fizzyLakeParts: readonly FizzyLakePart[] = FIZZY_LAKE
 		{
 			getParentRoute: () => rootRoute,
 			path: "/",
-			component: () => (
-				<>
-					<p>Home page</p>
-					<DensityProbe />
-				</>
-			),
+			component: () => <p>Home page</p>,
 		},
 	);
 	const otherRoute = createRoute(
@@ -281,9 +270,9 @@ beforeEach(() =>
 	);
 });
 
-describe("density scopes", () =>
+describe("main column", () =>
 {
-	it("marks <main> comfortable under fizzy-lake panels, upstream's live look, with the epitaxy-root base text classes", async () =>
+	it("sets no density on the frame or <main>, which carries the epitaxy-root base text classes", async () =>
 	{
 		mockViewport(1440);
 		const {container} = await renderFrame();
@@ -293,7 +282,6 @@ describe("density scopes", () =>
 			{
 				frame: frameRoot(container).getAttribute("data-density"),
 				main: main.getAttribute("data-density"),
-				children: screen.getByTestId("density-probe").textContent,
 				text: main.className
 					.split(" ")
 					.filter((name) => ["text-body", "text-primary", "break-words", "select-none"].includes(name)),
@@ -301,58 +289,8 @@ describe("density scopes", () =>
 		).toStrictEqual(
 			{
 				frame: null,
-				main: "comfortable",
-				children: "comfortable",
+				main: null,
 				text: ["text-body", "text-primary", "break-words"],
-			},
-		);
-	});
-
-	it("marks <main> compact without panels and leaves the frame to inherit <html>", async () =>
-	{
-		mockViewport(1440);
-		const {container} = await renderFrame(["color", "type"]);
-
-		expect(
-			{
-				frame: frameRoot(container).getAttribute("data-density"),
-				main: mainElement(container).getAttribute("data-density"),
-			},
-		).toStrictEqual(
-			{
-				frame: null,
-				main: "compact",
-			},
-		);
-	});
-
-	it("provides the compact density to <main>'s children without panels, so their menus and portals open compact", async () =>
-	{
-		mockViewport(1440);
-		await renderFrame(["color", "type"]);
-
-		expect(screen.getByTestId("density-probe").textContent).toBe("compact");
-	});
-
-	it("turns <main> comfortable on a coarse pointer at desktop width, as upstream's si overrides fv's compact prop", async () =>
-	{
-		mockViewport(
-			900,
-			{
-				coarse: true,
-			},
-		);
-		const {container} = await renderFrame();
-
-		expect(
-			{
-				main: mainElement(container).getAttribute("data-density"),
-				children: screen.getByTestId("density-probe").textContent,
-			},
-		).toStrictEqual(
-			{
-				main: "comfortable",
-				children: "comfortable",
 			},
 		);
 	});

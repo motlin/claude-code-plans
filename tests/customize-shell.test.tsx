@@ -16,12 +16,10 @@ import {actAndSettle} from "./act-and-settle";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import CustomizeDialogPanel from "../src/components/customize/customize-dialog-panel";
 import {PluginRowActions} from "../src/components/customize/plugin-row-actions";
-import {SectionHeader} from "../src/components/customize/section-header";
 import {SkillDetailHeader} from "../src/components/customize/skill-detail";
 import type {UnifiedHit} from "../src/components/customize/unified-search";
 import {UnifiedSearchResults} from "../src/components/customize/unified-search-results";
 import {ToastProvider} from "../src/components/toast";
-import {DensityProvider} from "../src/components/ui/density";
 import
 {
 	customizeClaudeAiConnectorsQueryOptions,
@@ -1726,7 +1724,7 @@ describe("UnifiedSearchResults", () =>
 				{
 					tag: "SECTION",
 					classes: ["flex", "flex-col", "gap-3", ...REVEAL_CLASSES],
-					headerClasses: ["flex", "min-h-7", "items-center", "gap-2"],
+					headerClasses: ["flex", "min-h-7", "items-center", "gap-xs"],
 					heading: "Yours",
 					counter: "1",
 					counterPadding: ["px-0"],
@@ -1736,7 +1734,7 @@ describe("UnifiedSearchResults", () =>
 				{
 					tag: "SECTION",
 					classes: ["flex", "flex-col", "gap-3", ...REVEAL_CLASSES],
-					headerClasses: ["flex", "min-h-7", "items-center", "gap-2"],
+					headerClasses: ["flex", "min-h-7", "items-center", "gap-xs"],
 					heading: "More you can add",
 					counter: "20",
 					counterPadding: ["px-[5.4px]"],
@@ -1776,7 +1774,7 @@ describe("UnifiedSearchResults", () =>
 		);
 		const dialog = layout();
 
-		const header = ["flex", "min-h-7", "items-center", "gap-2"];
+		const header = ["flex", "min-h-7", "items-center", "gap-xs"];
 		const root = ["flex", "flex-col", "gap-7"];
 		expect(
 			{
@@ -3361,52 +3359,6 @@ describe("returning to the unified search from an opened hit", () =>
 			{
 				yourSkills: "#settings/plugins/yours",
 				search: null,
-			},
-		);
-	});
-});
-
-describe("SectionHeader density", () =>
-{
-	afterEach(cleanup);
-
-	it("leaves gap-xs to its density scope (8px comfortable, 6px compact) unless forced comfortable", () =>
-	{
-		const header = () =>
-			screen.getByRole(
-				"heading",
-				{
-					name: "Yours",
-				},
-			).parentElement?.className;
-		render(<SectionHeader id="h" title="Yours" count={1} />);
-		const comfortable = header();
-		cleanup();
-		render(
-			<DensityProvider density="compact">
-				<SectionHeader id="h" title="Yours" count={1} />
-			</DensityProvider>,
-		);
-		const compact = header();
-		cleanup();
-		render(
-			<DensityProvider density="compact">
-				<SectionHeader id="h" title="Yours" count={1} comfortable />
-			</DensityProvider>,
-		);
-		const forced = header();
-
-		expect(
-			{
-				comfortable,
-				compact,
-				forced,
-			},
-		).toStrictEqual(
-			{
-				comfortable: "flex min-h-7 items-center gap-xs",
-				compact: "flex min-h-7 items-center gap-xs",
-				forced: "flex min-h-7 items-center gap-2",
 			},
 		);
 	});

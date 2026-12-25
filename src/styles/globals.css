@@ -113,21 +113,20 @@
 	/* Upstream's .font-semibold weight is `var(--cds-font-weight-header, var(--cds-font-weight-semibold))`:
 	   520 under the fizzy-lake `type` flag (resolved at :root, so it inherits as a number), 600 without it. */
 	--font-weight-semibold: var(--font-weight-header, 600);
-	/* Upstream cds density spacing (.cds-root, the compact base): gap-* and m*-* use the gap scale,
-	   p*-* and m*-pad-* the pad scale. The [data-density] blocks below restate or widen it. */
-	--cds-gap-xs: 0.375rem;
-	--cds-gap-sm: 0.5rem;
-	--cds-gap-md: 0.75rem;
-	--cds-gap-lg: 1.25rem;
-	--cds-gap-xl: 2rem;
-	--cds-pad-xs: 0.25rem;
-	--cds-pad-sm: 0.375rem;
-	--cds-pad-md: 0.5rem;
-	--cds-pad-lg: 0.75rem;
-	--cds-pad-xl: 1.25rem;
-	/* Upstream .cds-root cds Checkbox / Radio box and checkbox corner (the compact base). */
-	--cds-checkbox: 1rem;
-	--cds-checkbox-radius: 0.25rem;
+	/* Upstream cds spacing (.cds-root): gap-* and m*-* use the gap scale, p*-* and m*-pad-* the pad scale. */
+	--cds-gap-xs: 0.5rem;
+	--cds-gap-sm: 0.75rem;
+	--cds-gap-md: 1rem;
+	--cds-gap-lg: 1.75rem;
+	--cds-gap-xl: 2.5rem;
+	--cds-pad-xs: 0.375rem;
+	--cds-pad-sm: 0.5rem;
+	--cds-pad-md: 0.75rem;
+	--cds-pad-lg: 1rem;
+	--cds-pad-xl: 1.5rem;
+	/* Upstream .cds-root cds Checkbox / Radio box and checkbox corner. */
+	--cds-checkbox: 1.25rem;
+	--cds-checkbox-radius: 0.3125rem;
 	--cds-checkbox-glyph: 1rem;
 	--animate-notify-tip-in: notify-tip-in 150ms ease-out;
 	--animate-approval-inline-enter: approval-inline-enter 160ms ease-out;
@@ -195,12 +194,9 @@
 }
 
 /* Upstream's cds Toolbar tokens (.cds-root base, then the shared-styles panels rules, read 2026-11-03):
-   the panels comfortable pads apply on every pointer; the strip and the 28px icon box are fine-pointer only.
+   the panels pads apply on every pointer; the strip and the 28px icon box are fine-pointer only.
    The base values sit in the :root block below. */
-:is(
-	[data-cds-fizzy-lake~="panels"][data-density="comfortable"],
-	[data-cds-fizzy-lake~="panels"] [data-density="comfortable"]
-)
+:root[data-cds-fizzy-lake~="panels"]
 {
 	--cds-toolbar-pad-block: calc(0.5rem * var(--cds-rem-scale, 1));
 	--cds-toolbar-pad-inline: calc(0.5rem * var(--cds-rem-scale, 1));
@@ -211,12 +207,6 @@
 	:root[data-cds-fizzy-lake~="panels"]
 	{
 		--cds-toolbar-strip: 1px;
-	}
-	:is(
-		[data-cds-fizzy-lake~="panels"][data-density="comfortable"],
-		[data-cds-fizzy-lake~="panels"] [data-density="comfortable"]
-	)
-	{
 		--cds-toolbar-icon-box: calc(1.75rem * var(--cds-rem-scale, 1));
 	}
 }
@@ -1008,21 +998,21 @@ html[data-interface-font="dyslexic"]
 	--upstream-shadow-popover: 0 8px 24px #0000001f, 0 2px 6px #00000014;
 	--upstream-neutral-900: #0b0b0b;
 	/* Upstream .cds-root per-size pads (base scale); [data-size] subtrees remap --cds-pad-* onto them. */
-	--cds-pad-xs--xs: 0.125rem;
-	--cds-pad-xs--sm: 0.125rem;
-	--cds-pad-xs--lg: 0.375rem;
-	--cds-pad-sm--xs: 0.25rem;
-	--cds-pad-sm--sm: 0.25rem;
-	--cds-pad-sm--lg: 0.5rem;
-	--cds-pad-md--xs: 0.375rem;
-	--cds-pad-md--sm: 0.375rem;
-	--cds-pad-md--lg: 0.625rem;
-	--cds-pad-lg--xs: 0.625rem;
-	--cds-pad-lg--sm: 0.625rem;
-	--cds-pad-lg--lg: 0.875rem;
-	--cds-pad-xl--xs: 0.875rem;
-	--cds-pad-xl--sm: 0.875rem;
-	--cds-pad-xl--lg: 1.375rem;
+	--cds-pad-xs--xs: 0.25rem;
+	--cds-pad-xs--sm: 0.375rem;
+	--cds-pad-xs--lg: 0.5rem;
+	--cds-pad-sm--xs: 0.375rem;
+	--cds-pad-sm--sm: 0.5rem;
+	--cds-pad-sm--lg: 0.75rem;
+	--cds-pad-md--xs: 0.5rem;
+	--cds-pad-md--sm: 0.625rem;
+	--cds-pad-md--lg: 1rem;
+	--cds-pad-lg--xs: 0.75rem;
+	--cds-pad-lg--sm: 0.875rem;
+	--cds-pad-lg--lg: 1.25rem;
+	--cds-pad-xl--xs: 1.25rem;
+	--cds-pad-xl--sm: 1.375rem;
+	--cds-pad-xl--lg: 1.75rem;
 	/* Upstream .cds-root xxs pads: the same at every density. */
 	--cds-pad-xs--xxs: 0.125rem;
 	--cds-pad-sm--xxs: 0.25rem;
@@ -5380,14 +5370,13 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--cds-pad-xl--lg: 1.375rem;
 }
 
-/* Upstream --cds-h-control under fizzy-lake panels: comfortable controls are 28px on a fine (or no) pointer;
-   compact stays 24px and a coarse pointer keeps 32px. The query equals FIZZY_LAKE_PANELS_FINE_POINTER_QUERY.
+/* Upstream --cds-h-control under fizzy-lake panels: controls are 28px on a fine (or no) pointer;
+   a coarse pointer keeps 32px. The query equals FIZZY_LAKE_PANELS_FINE_POINTER_QUERY.
    --cds-button-pad-max caps a cds Button's inline pad (pad-md 12px) at 9px there and an xs one's at 8px (below);
    it is unset elsewhere. */
 @media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
 {
-	[data-cds-fizzy-lake~="panels"][data-density="comfortable"],
-	[data-cds-fizzy-lake~="panels"] [data-density="comfortable"]
+	:root[data-cds-fizzy-lake~="panels"]
 	{
 		--cds-h-control: calc(1.75rem * var(--cds-rem-scale, 1));
 		--cds-button-pad-max: calc(0.5625rem * var(--cds-rem-scale, 1));
@@ -5708,28 +5697,9 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 {
 	--upstream-text-body: var(--transcript-text-size, 0.875rem);
 	--upstream-leading-body: calc(var(--transcript-leading, 1.42857) * var(--transcript-text-size, 0.875rem));
-	/* A user paragraph's text-prose follows the same setting: the default-density size, then upstream's
-	   comfortable prose size (the chain matches markdown-article.module.css's transcript prose). */
-	--upstream-text-prose: var(--transcript-text-size, 0.875rem);
-	--upstream-leading-prose: calc(var(--transcript-leading, 1.42857) * var(--transcript-text-size, 0.875rem));
-
-	&:where([data-density="comfortable"] *):not(
-			:where([data-density="comfortable"] [data-density="compact"] *):not(
-				:where([data-density="comfortable"] [data-density="compact"] [data-density="comfortable"] *):not(
-					:where(
-						[data-density="comfortable"]
-							[data-density="compact"]
-							[data-density="comfortable"]
-							[data-density="compact"]
-							*
-					)
-				)
-			)
-		)
-	{
-		--upstream-text-prose: var(--transcript-comfortable-text-size, 1rem);
-		--upstream-leading-prose: var(--transcript-comfortable-leading, 1.5rem);
-	}
+	/* A user paragraph's text-prose follows the same setting, at upstream's prose size. */
+	--upstream-text-prose: var(--transcript-comfortable-text-size, 1rem);
+	--upstream-leading-prose: var(--transcript-comfortable-leading, 1.5rem);
 }
 
 /* Upstream `.epitaxy-transcript-typography :where(.text-body):not(button, input, textarea):not(:where([role~="toolbar"]

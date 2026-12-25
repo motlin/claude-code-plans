@@ -117,7 +117,7 @@ describe("ConfirmDialog", () =>
 		);
 	});
 
-	it("draws Cancel and confirm as upstream's cds Buttons in the dialog-footer part of a comfortable scope (28px, 9px pad on a fine pointer under panels), the danger confirm on the same geometry", async () =>
+	it("draws Cancel and confirm as upstream's cds Buttons in the dialog-footer part (28px, 9px pad on a fine pointer under panels), the danger confirm on the same geometry", async () =>
 	{
 		const {unmount} = render(dialog());
 		const footer = (
@@ -131,8 +131,6 @@ describe("ConfirmDialog", () =>
 		const primary =
 		{
 			footer: footer?.getAttribute("data-cds-part") ?? null,
-			// The comfortable scope is what turns h-control into 28px (pad capped at 9px) under panels on a fine pointer.
-			density: footer?.closest("[data-density]")?.getAttribute("data-density") ?? null,
 			cancel: cdsButtonAnatomy(footerButton("Cancel")),
 			confirm: cdsButtonAnatomy(footerButton("Delete")),
 		};
@@ -164,7 +162,6 @@ describe("ConfirmDialog", () =>
 				primary:
 				{
 					footer: "dialog-footer",
-					density: "comfortable",
 					cancel: restingCdsButton("secondary", "Cancel"),
 					confirm: restingCdsButton("primary", "Delete"),
 				},
@@ -268,7 +265,7 @@ describe("ConfirmDialog", () =>
 		render(<Nested />);
 		const confirm = await screen.findByRole("alertdialog");
 		const parent = screen.getByTestId("parent");
-		const backdrop = confirm.parentElement?.querySelector(":scope > [role='presentation']") ?? null;
+		const backdrop = confirm.parentElement?.querySelector(":scope > [role='presentation'][class]") ?? null;
 		const confirmClasses = confirm.className.split(" ");
 		const scrim = [
 			"after:pointer-events-none",
@@ -338,7 +335,7 @@ describe("ConfirmDialog", () =>
 	{
 		render(dialog());
 		const confirm = await screen.findByRole("alertdialog");
-		const backdrop = confirm.parentElement?.querySelector(":scope > [role='presentation']") ?? null;
+		const backdrop = confirm.parentElement?.querySelector(":scope > [role='presentation'][class]") ?? null;
 
 		expect(
 			["bg-backdrop", "backdrop-blur-[2px]"].filter((name) => backdrop?.classList.contains(name) === true),

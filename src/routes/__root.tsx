@@ -362,7 +362,7 @@ function RootDocument({
 		// before React loads, which is by definition an attribute the server markup
 		// did not carry; suppressHydrationWarning keeps that expected difference from
 		// logging a hydration error.
-		<html lang="en" data-density="comfortable" data-cds-fizzy-lake={FIZZY_LAKE_ATTRIBUTE} suppressHydrationWarning>
+		<html lang="en" data-cds-fizzy-lake={FIZZY_LAKE_ATTRIBUTE} suppressHydrationWarning>
 			<head>
 				<HeadContent />
 				{/* Static constant, no interpolation: this is the only way to run the

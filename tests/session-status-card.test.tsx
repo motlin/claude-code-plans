@@ -3,7 +3,6 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionStatusCard} from "../src/components/session-status-card";
-import {DensityContext} from "../src/components/ui/density-context";
 import type {StatusGroup, StatusRow} from "../src/lib/session-status-card";
 
 const SESSION_ID = "8f1c2d3e-4b5a-4c6d-8e7f-001122334455";
@@ -444,7 +443,7 @@ describe("SessionStatusCard", () =>
 		);
 	});
 
-	it("sizes the ghost buttons 24px and 20px with a 6px radius when compact and 28px with 8px when comfortable, both in primary ink", () =>
+	it("sizes the ghost buttons 28px with an 8px radius in primary ink", () =>
 	{
 		const sizes = () =>
 			[...card().querySelectorAll("button")].map((button) =>
@@ -458,34 +457,11 @@ describe("SessionStatusCard", () =>
 							c.includes("text-ink"),
 					),
 			);
-		const {rerender} = render(
-			<DensityContext.Provider value="compact">
-				<SessionStatusCard groups={GROUPS} />
-			</DensityContext.Provider>,
-		);
-		const compact = sizes();
-		rerender(
-			<DensityContext.Provider value="comfortable">
-				<SessionStatusCard groups={GROUPS} />
-			</DensityContext.Provider>,
-		);
+		render(<SessionStatusCard groups={GROUPS} />);
 
-		expect(
-			{
-				compact,
-				comfortable: sizes(),
-			},
-		).toStrictEqual(
-			{
-				compact: [
-					["size-6", "rounded-r5", "text-primary"],
-					["size-5", "rounded-r5", "text-primary"],
-				],
-				comfortable: [
-					["size-7", "rounded-r6", "text-primary"],
-					["size-7", "rounded-r6", "text-primary"],
-				],
-			},
-		);
+		expect(sizes()).toStrictEqual([
+			["size-7", "rounded-r6", "text-primary"],
+			["size-7", "rounded-r6", "text-primary"],
+		]);
 	});
 });

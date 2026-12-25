@@ -16,7 +16,7 @@ import {activeSessionsQueryOptions, recentSessionsQueryOptions} from "../src/lib
 import {installLocalStorage} from "./fake-storage";
 import {NAV_SECTIONS} from "../src/lib/nav-sections";
 import {ToastProvider} from "../src/components/toast";
-import {CompactScope, PanelsOff} from "./fizzy-lake-off";
+import {PanelsOff} from "./fizzy-lake-off";
 
 function seedQueryClient(): QueryClient
 {
@@ -78,7 +78,6 @@ async function renderSidebar(
 		collapsed?: boolean;
 		phoneSheet?: boolean;
 		palette?: boolean;
-		compactAncestor?: boolean;
 		panelsOff?: boolean;
 	} = {},
 )
@@ -104,7 +103,7 @@ async function renderSidebar(
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						<SettingsProvider>
-							{props.compactAncestor === true ? <CompactScope>{sidebar}</CompactScope> : sidebar}
+							{sidebar}
 							{props.palette === true && <Palette />}
 						</SettingsProvider>
 					</ToastProvider>
@@ -437,16 +436,11 @@ describe("sidebar root attributes with fizzy-lake panels off", () =>
 	});
 });
 
-describe("sidebar density scope", () =>
+describe("sidebar code list and density", () =>
 {
 	async function densities(props: {collapsed?: boolean; phoneSheet?: boolean})
 	{
-		await renderSidebar(
-			{
-				...props,
-				compactAncestor: true,
-			},
-		);
+		await renderSidebar(props);
 		const nav = sidebarNav();
 		fireEvent.click(
 			within(nav).getByRole(
@@ -467,23 +461,22 @@ describe("sidebar density scope", () =>
 			nav: nav.getAttribute("data-density"),
 			// Upstream's code-frame aside also carries data-code-list="" (shared-22 R8); local is always the code list.
 			codeList: nav.getAttribute("data-code-list"),
-			menu: menu.closest("[data-density]")?.getAttribute("data-density"),
+			menu: menu.closest("[data-density]"),
 		};
 	}
 
-	/* Upstream pins aside.dframe-sidebar[data-density=comfortable] (web default), so a compact ancestor never pulls it along. */
-	it("pins the docked sidebar comfortable and code-list under a compact ancestor, and its menus portal comfortable", async () =>
+	it("marks the docked sidebar as the code list, with no density on it or its menus", async () =>
 	{
 		expect(await densities({})).toStrictEqual(
 			{
-				nav: "comfortable",
+				nav: null,
 				codeList: "",
-				menu: "comfortable",
+				menu: null,
 			},
 		);
 	});
 
-	it("pins the collapsed peek sidebar comfortable and code-list under a compact ancestor", async () =>
+	it("marks the collapsed peek sidebar as the code list, with no density", async () =>
 	{
 		expect(
 			await densities(
@@ -493,14 +486,14 @@ describe("sidebar density scope", () =>
 			),
 		).toStrictEqual(
 			{
-				nav: "comfortable",
+				nav: null,
 				codeList: "",
-				menu: "comfortable",
+				menu: null,
 			},
 		);
 	});
 
-	it("pins the phone sheet sidebar comfortable and code-list under a compact ancestor", async () =>
+	it("marks the phone sheet sidebar as the code list, with no density", async () =>
 	{
 		expect(
 			await densities(
@@ -510,9 +503,9 @@ describe("sidebar density scope", () =>
 			),
 		).toStrictEqual(
 			{
-				nav: "comfortable",
+				nav: null,
 				codeList: "",
-				menu: "comfortable",
+				menu: null,
 			},
 		);
 	});

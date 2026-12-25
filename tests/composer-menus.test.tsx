@@ -8,7 +8,6 @@ import {Composer} from "../src/components/composer";
 import {ModeMenu, ModeMenuRows} from "../src/components/composer-launch-menus";
 import {Menu, MenuContent, MenuRadioGroup, MenuTrigger} from "../src/components/ui/menu";
 import {OPEN_DELAY_MS} from "../src/components/ui/tooltip-classes";
-import {CompactScope} from "./fizzy-lake-off";
 import {hoverTooltip, openTooltip} from "./helpers/tooltip-hover";
 import {ToastProvider} from "../src/components/toast";
 import {MentionMenu} from "../src/components/mention-menu";
@@ -70,11 +69,7 @@ function renderComposer(
 {
 	const onSend = vi.fn<OnSend>();
 	// The composer sits in the compact main column.
-	render(
-		<CompactScope>
-			<Composer variant="session" draftKey="session-alice" onSend={onSend} chin={CHIN} {...extra} />
-		</CompactScope>,
-	);
+	render(<Composer variant="session" draftKey="session-alice" onSend={onSend} chin={CHIN} {...extra} />);
 	return onSend;
 }
 
@@ -400,7 +395,7 @@ describe("Composer mode menu", () =>
 			singleLine: false,
 			paddedBottom: true,
 			description: "break-words text-footnote text-[var(--menu-muted)]",
-			trailing: "flex shrink-0 items-center gap-1.5 ms-3 h-[1lh] self-start",
+			trailing: "flex shrink-0 items-center gap-2 ms-4 h-[1lh] self-start",
 		};
 		expect(
 			{
@@ -746,27 +741,25 @@ describe("Composer mode menu consent guard", () =>
 		render(
 			<QueryClientProvider client={queryClient}>
 				<ToastProvider>
-					<CompactScope>
-						<Composer
-							variant="session"
-							draftKey="session-erin"
-							onSend={onSend}
-							chin={CHIN}
-							bypassPermissionsAllowed
-							modeBadges={
-							{
-								defaultMode: null,
-								recommendAuto: true,
-							}}
-							permissionCwd={cwd}
-							{...(live === undefined
-								? {}
-								:
-									{
-										live,
-									})}
-						/>
-					</CompactScope>
+					<Composer
+						variant="session"
+						draftKey="session-erin"
+						onSend={onSend}
+						chin={CHIN}
+						bypassPermissionsAllowed
+						modeBadges={
+						{
+							defaultMode: null,
+							recommendAuto: true,
+						}}
+						permissionCwd={cwd}
+						{...(live === undefined
+							? {}
+							:
+								{
+									live,
+								})}
+					/>
 				</ToastProvider>
 			</QueryClientProvider>,
 		);
@@ -1175,15 +1168,13 @@ describe("Composer mode menu consent guard", () =>
 function renderHomeComposer()
 {
 	render(
-		<CompactScope>
-			<Composer
-				variant="home"
-				draftKey="home-dana"
-				onSend={vi.fn<OnSend>()}
-				chin={CHIN}
-				environment={<span>Dana's project</span>}
-			/>
-		</CompactScope>,
+		<Composer
+			variant="home"
+			draftKey="home-dana"
+			onSend={vi.fn<OnSend>()}
+			chin={CHIN}
+			environment={<span>Dana's project</span>}
+		/>,
 	);
 }
 
@@ -1501,7 +1492,7 @@ describe("Composer model menu", () =>
 				};
 			});
 
-		const slot = "-me-1 flex size-4 shrink-0 items-center justify-center";
+		const slot = "-me-1 flex size-5 shrink-0 items-center justify-center";
 		expect(slots).toStrictEqual([
 			{
 				count: 1,
@@ -2686,7 +2677,7 @@ describe("Composer model menu Fast mode section", () =>
 					describedBy: null,
 					label: "Enable fast mode",
 					labelNest: FAST_LABEL_NEST([]),
-					trailingClass: "ms-3 flex shrink-0 items-center gap-1.5",
+					trailingClass: "ms-4 flex shrink-0 items-center gap-2",
 				},
 				wrapper:
 				{
@@ -3174,19 +3165,17 @@ describe("Composer model trigger Fast word and live status", () =>
 		};
 		cleanup();
 		render(
-			<CompactScope>
-				<Composer
-					variant="home"
-					draftKey="home-erin"
-					onSend={vi.fn<OnSend>()}
-					chin={
-					{
-						...CHIN,
-						fastMode: true,
-					}}
-					environment={<span>Erin's project</span>}
-				/>
-			</CompactScope>,
+			<Composer
+				variant="home"
+				draftKey="home-erin"
+				onSend={vi.fn<OnSend>()}
+				chin={
+				{
+					...CHIN,
+					fastMode: true,
+				}}
+				environment={<span>Erin's project</span>}
+			/>,
 		);
 
 		expect(
@@ -4443,7 +4432,7 @@ describe("Composer chin tooltips and contrast", () =>
 		}
 	});
 
-	it("reads every chin control in control ink (secondary with fizzy color off), with r5 corners (r6 on Add) and an auto cds Icon + (16px sm in the compact column)", () =>
+	it("reads every chin control in control ink (secondary with fizzy color off), with r5 corners (r6 on Add) and an auto cds Icon + (20px)", () =>
 	{
 		renderComposer();
 		const classes = (element: Element | null) => element?.getAttribute("class")?.split(" ") ?? [];
@@ -4491,7 +4480,7 @@ describe("Composer chin tooltips and contrast", () =>
 					radius: ["rounded-r6"],
 					type: ["text-body"],
 				},
-				plusIcon: ["Icon", "calc(1rem * var(--cds-rem-scale, 1))", "1.875"],
+				plusIcon: ["Icon", "calc(1.25rem * var(--cds-rem-scale, 1))", "1.5"],
 				mode:
 				{
 					ink: ["text-secondary-control"],

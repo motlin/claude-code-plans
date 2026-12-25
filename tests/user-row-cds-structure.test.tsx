@@ -7,7 +7,6 @@ import {join} from "node:path";
 import {SendingUserRow} from "../src/components/pending-user-row";
 import {SessionChat} from "../src/components/session-chat";
 import {StreamingMessage} from "../src/components/streaming-message";
-import {DensityProvider} from "../src/components/ui/density";
 import {AUTO_BUBBLE_CLASS, USER_BUBBLE_CLASS, USER_MESSAGE_CLASS} from "../src/components/user-bubble";
 import {WaitingUserTurn} from "../src/components/waiting-user-turn";
 import {processTranscript} from "../src/lib/transcript";
@@ -315,9 +314,9 @@ describe("user row scope and heading", () =>
 	});
 });
 
-describe("user row density type", () =>
+describe("user row type", () =>
 {
-	it("drops data-text-size in comfortable and sets it to md in compact", () =>
+	it("sets no data-text-size, as upstream", () =>
 	{
 		const record =
 		{
@@ -329,37 +328,12 @@ describe("user row density type", () =>
 				content: "ok",
 			},
 		};
-		const comfortable = renderRecords([record]);
-		const comfortableSize = comfortable.querySelector('[data-cds="UserMessage"]')?.getAttribute("data-text-size");
-		cleanup();
-		const {lines, toolResultMap} = processTranscript([record]);
-		const compact = render(
-			<DensityProvider density="compact">
-				<SessionChat
-					sessionId="test-session"
-					lines={lines}
-					toolResultMap={toolResultMap}
-					showCompactSummaries={true}
-					showTranscriptOnly={true}
-					shouldScrollToEnd={false}
-					transcriptMode="normal"
-				/>
-			</DensityProvider>,
-		).container;
 		expect(
-			{
-				comfortable: comfortableSize ?? null,
-				compact: compact.querySelector('[data-cds="UserMessage"]')?.getAttribute("data-text-size") ?? null,
-			},
-		).toEqual(
-			{
-				comfortable: null,
-				compact: "md",
-			},
-		);
+			renderRecords([record]).querySelector('[data-cds="UserMessage"]')?.getAttribute("data-text-size"),
+		).toBeNull();
 	});
 
-	it("defines text-prose and text-heading per density, prose following the transcript size settings", () =>
+	it("defines text-prose and text-heading, prose following the transcript size settings", () =>
 	{
 		const css = readFileSync(join(process.cwd(), "src", "styles", "globals.css"), "utf8");
 		expect(
@@ -368,10 +342,7 @@ describe("user row density type", () =>
 				proseLeading: css.includes("--text-prose--line-height: var(--upstream-leading-prose);"),
 				heading: css.includes("--text-heading: var(--upstream-text-heading);"),
 				headingLeading: css.includes("--text-heading--line-height: var(--upstream-leading-heading);"),
-				transcriptProse: css.includes("--upstream-text-prose: var(--transcript-text-size, 0.875rem);"),
-				transcriptComfortableProse: css.includes(
-					"--upstream-text-prose: var(--transcript-comfortable-text-size, 1rem);",
-				),
+				transcriptProse: css.includes("--upstream-text-prose: var(--transcript-comfortable-text-size, 1rem);"),
 			},
 		).toEqual(
 			{
@@ -380,7 +351,6 @@ describe("user row density type", () =>
 				heading: true,
 				headingLeading: true,
 				transcriptProse: true,
-				transcriptComfortableProse: true,
 			},
 		);
 	});

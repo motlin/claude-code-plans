@@ -4,7 +4,6 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {CompactScope} from "./fizzy-lake-off";
 import {Menu, MenuContent, MenuItem, MenuSwitchItem, MenuTrigger} from "../src/components/ui/menu";
 import {MenuSwitch} from "../src/components/ui/menu-switch";
 
@@ -200,25 +199,23 @@ function SwitchMenu({onChange, disabled = false}: {onChange: (checked: boolean) 
 {
 	const [on, setOn] = useState(false);
 	return (
-		<CompactScope>
-			<Menu>
-				<MenuTrigger aria-label="Folder">...</MenuTrigger>
-				<MenuContent>
-					<MenuItem>eclipse-collections</MenuItem>
-					<MenuSwitchItem
-						checked={on}
-						disabled={disabled}
-						onCheckedChange={(next) =>
-						{
-							setOn(next);
-							onChange(next);
-						}}
-					>
-						Worktree
-					</MenuSwitchItem>
-				</MenuContent>
-			</Menu>
-		</CompactScope>
+		<Menu>
+			<MenuTrigger aria-label="Folder">...</MenuTrigger>
+			<MenuContent>
+				<MenuItem>eclipse-collections</MenuItem>
+				<MenuSwitchItem
+					checked={on}
+					disabled={disabled}
+					onCheckedChange={(next) =>
+					{
+						setOn(next);
+						onChange(next);
+					}}
+				>
+					Worktree
+				</MenuSwitchItem>
+			</MenuContent>
+		</Menu>
 	);
 }
 
@@ -262,7 +259,7 @@ describe("MenuSwitchItem", () =>
 				ariaChecked: item.getAttribute("aria-checked"),
 				itemClasses: item.className
 					.split(" ")
-					.filter((c) => ["h-6", "px-2", "py-[2.5px]", "text-body", "gap-1.5"].includes(c)),
+					.filter((c) => ["h-8", "px-2.5", "py-1.5", "text-[14px]/[20px]", "gap-2"].includes(c)),
 				label: [label?.className, label?.textContent],
 				trailing: trailing?.className,
 				switch: attributes(trailing?.querySelector('[role="switch"]') ?? null),
@@ -270,9 +267,9 @@ describe("MenuSwitchItem", () =>
 		).toStrictEqual(
 			{
 				ariaChecked: null,
-				itemClasses: ["h-6", "gap-1.5", "px-2", "py-[2.5px]", "text-body"],
+				itemClasses: ["h-8", "gap-2", "px-2.5", "py-1.5", "text-[14px]/[20px]"],
 				label: ["min-w-0 flex-1 truncate", "Worktree"],
-				trailing: "ms-3 flex shrink-0 items-center gap-1.5",
+				trailing: "ms-4 flex shrink-0 items-center gap-2",
 				switch:
 				{
 					role: "switch",

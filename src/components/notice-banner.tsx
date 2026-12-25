@@ -5,7 +5,7 @@ import {CDS_GHOST_HOVER} from "./ui/cds-button";
 import {Icon} from "./ui/icon";
 import {NOTICE_SURFACE_CLASS} from "./notice-banner-classes";
 
-/* Upstream's cds spacing, verbatim; the CSS density scope picks the values. */
+/* Upstream's cds spacing, verbatim. */
 const BODY_GAP_X = "gap-x-md";
 
 /** Upstream Banner's variants this app renders. */
@@ -180,7 +180,7 @@ function defaultGlyph(variant: BannerVariant, stacked: boolean): ReactNode
  * body on the first line, an optional action after the body text, then an optional ghost Dismiss X.
  * Dock cards always pass the composer's calibration (`rB()`), so the default is `ah`'s keyline branch:
  * pad-md+2px block padding, `px-md`, `rounded-composer`, the icon's `ms-[4px] -me-[4px]`, the keyline
- * body offset and a `-me-[2px]` Dismiss margin. The current `ah` reads no fizzy-lake part or density.
+ * body offset and a `-me-[2px]` Dismiss margin. The current `ah` reads no fizzy-lake part.
  * `keyline` defaults to `glyph`, the local composer having a leading "+" button; `keyline={null}` is
  * the uncalibrated Banner outside the composer (`px-lg`, `rounded-card`, `!py-lg`, the `b9` end margin). The region's list is the live region, so the card's role defaults to `none`,
  * which (like `ah`) renders no role attribute.

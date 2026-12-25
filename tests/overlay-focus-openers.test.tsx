@@ -6,7 +6,6 @@ import {afterEach, describe, expect, it} from "vite-plus/test";
 import {Menu, MenuContent, MenuItem, MenuTrigger} from "../src/components/ui/menu";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
 import {walkOpenerChain} from "../src/lib/overlay-focus";
-import {CompactScope} from "./fizzy-lake-off";
 
 afterEach(() =>
 {
@@ -29,14 +28,12 @@ describe("Menu and Popover popups register their opener (upstream iR's Sh)", () 
 	it("walks from a menu item to the menu trigger", async () =>
 	{
 		render(
-			<CompactScope>
-				<Menu>
-					<MenuTrigger aria-label="More options">...</MenuTrigger>
-					<MenuContent>
-						<MenuItem>Delete</MenuItem>
-					</MenuContent>
-				</Menu>
-			</CompactScope>,
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuItem>Delete</MenuItem>
+				</MenuContent>
+			</Menu>,
 		);
 		const trigger = screen.getByRole(
 			"button",
