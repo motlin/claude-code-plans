@@ -231,6 +231,8 @@ export interface AutoSave
 {
 	/** Restart the idle timer. */
 	change(): void;
+	/** Start the idle timer unless it is already running. */
+	resume(): void;
 	/** Cancel the idle timer and save now. */
 	flush(reason: SaveReason): void;
 	/** Cancel the timer; `flush` saves with `"unmount"`. */
@@ -254,6 +256,14 @@ export function createAutoSave({
 			timer = null;
 		}
 	};
+	const start = () =>
+	{
+		timer = setTimeout(() =>
+		{
+			timer = null;
+			save("idle");
+		}, delayMs);
+	};
 	const flush = (reason: SaveReason) =>
 	{
 		cancel();
@@ -263,11 +273,11 @@ export function createAutoSave({
 		change()
 		{
 			cancel();
-			timer = setTimeout(() =>
-			{
-				timer = null;
-				save("idle");
-			}, delayMs);
+			start();
+		},
+		resume()
+		{
+			if (timer === null) start();
 		},
 		flush,
 		dispose(flushUnmount)

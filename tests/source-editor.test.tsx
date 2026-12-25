@@ -389,6 +389,60 @@ describe("SourceEditor editing", () =>
 		]);
 	});
 
+	it("never takes its own save for a disk change, but takes a later return to that text as one", () =>
+	{
+		const ref = createRef<SourceEditorHandle>();
+		const {view, calls, rerender, handlers} = renderEditor(
+			{
+				ref,
+				autoSave: true,
+			},
+		);
+		const texts: string[] = [];
+		const show = (value: string) =>
+		{
+			rerender(<SourceEditor ref={ref} value={value} autoSave ariaLabel="notes.md" {...handlers} />);
+			texts.push(view.state.doc.toString());
+		};
+		type(view, "!");
+		vi.advanceTimersByTime(1000);
+		ref.current!.saveStart();
+		ref.current!.reset("disk");
+		// The file watcher can bring the saved text back before the save itself answers.
+		show("disk!");
+		ref.current!.saveEnd("disk!");
+		vi.advanceTimersByTime(1000);
+		ref.current!.saveStart();
+		ref.current!.saveEnd(null);
+		vi.advanceTimersByTime(1000);
+		ref.current!.saveStart();
+		ref.current!.saveEnd("disk");
+		show("disk");
+		show("disk!");
+		vi.advanceTimersByTime(1000);
+		expect(
+			{
+				texts,
+				calls,
+			},
+		).toStrictEqual(
+			{
+				texts: ["disk", "disk", "disk!"],
+				calls: [
+					["change", true],
+					["save", "disk!", "idle"],
+					["change", false],
+					["change", true],
+					["save", "disk", "idle"],
+					["change", true],
+					["save", "disk", "idle"],
+					["change", false],
+					["change", false],
+				],
+			},
+		);
+	});
+
 	it("keeps the file's line endings: untouched text is never saved and an edit saves in the main line break", () =>
 	{
 		const saved = ["a\r\nb\r\n", "a\r\nb\r\nc\nd", "a\nb\nc\r\nd", "a\rb\r"].map((value) =>

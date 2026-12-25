@@ -29,7 +29,7 @@ import
 import {type HashLineRange, useLineHash} from "../../hooks/use-line-hash";
 import type {LineSelection} from "../../lib/find-in-file";
 import {lineBreakOf, sameExceptLineBreaks, splitByteOrderMark, withLineBreak} from "../../lib/line-endings";
-import {createAutoSave, type SaveReason} from "../../lib/source-save";
+import {type AutoSave, createAutoSave, type SaveReason} from "../../lib/source-save";
 import
 {
 	bracketPairColors,
@@ -54,6 +54,10 @@ export interface SourceEditorHandle
 {
 	/** Replace the document with `text` (the disk contents) and report it clean. */
 	reset(text: string): void;
+	/** A write of this editor's text began: the document counts as dirty until {@link saveEnd}, whatever it holds. */
+	saveStart(): void;
+	/** The write settled; `saved` is the text now on disk, or null when it failed. The document is left alone. */
+	saveEnd(saved: string | null): void;
 	/** The document as it would be saved, with the file's byte order mark. */
 	getValue(): string | undefined;
 	focus(): void;
@@ -255,6 +259,9 @@ export function SourceEditor(props: SourceEditorProps)
 	).current;
 	const latest = useRef(props);
 	const disk = useRef(value);
+	/** Upstream `Lp`: a write of this editor's text is running. */
+	const saveUnsettled = useRef(false);
+	const autoRef = useRef<AutoSave | null>(null);
 	useLayoutEffect(() =>
 	{
 		latest.current = props;
@@ -264,6 +271,12 @@ export function SourceEditor(props: SourceEditorProps)
 	const textOf = useCallback(
 		(state: EditorState) => splitByteOrderMark(disk.current).byteOrderMark + state.sliceDoc(),
 		[],
+	);
+
+	/** Upstream `Kp`. */
+	const isDirty = useCallback(
+		(view: EditorView) => saveUnsettled.current || !sameExceptLineBreaks(textOf(view.state), disk.current),
+		[textOf],
 	);
 
 	const replaceFromDisk = useCallback(
@@ -300,7 +313,6 @@ export function SourceEditor(props: SourceEditorProps)
 	{
 		const parent = hostRef.current;
 		if (!parent) return undefined;
-		const isDirty = (view: EditorView) => !sameExceptLineBreaks(textOf(view.state), disk.current);
 		const auto = createAutoSave(
 			{
 				save: (reason) =>
@@ -312,6 +324,7 @@ export function SourceEditor(props: SourceEditorProps)
 				},
 			},
 		);
+		autoRef.current = auto;
 		const {body} = splitByteOrderMark(initial.value);
 		const lineBreak = lineBreakOf(body);
 		const view = new EditorView(
@@ -443,9 +456,10 @@ export function SourceEditor(props: SourceEditorProps)
 			auto.dispose(true);
 			view.destroy();
 			viewRef.current = null;
+			autoRef.current = null;
 			latest.current.onChange?.(false);
 		};
-	}, [compartments, initial, textOf]);
+	}, [compartments, initial, isDirty, textOf]);
 
 	useImperativeHandle(
 		ref,
@@ -455,6 +469,20 @@ export function SourceEditor(props: SourceEditorProps)
 			{
 				const view = viewRef.current;
 				if (view) replaceFromDisk(view, text);
+			},
+			saveStart: () =>
+			{
+				saveUnsettled.current = true;
+			},
+			saveEnd: (saved) =>
+			{
+				saveUnsettled.current = false;
+				if (saved !== null) disk.current = saved;
+				const view = viewRef.current;
+				if (!view) return;
+				const dirty = isDirty(view);
+				latest.current.onChange?.(dirty);
+				if (dirty) autoRef.current?.resume();
 			},
 			getValue: () => (viewRef.current ? textOf(viewRef.current.state) : undefined),
 			focus: () => viewRef.current?.focus(),
@@ -521,16 +549,17 @@ export function SourceEditor(props: SourceEditorProps)
 				};
 			},
 		}),
-		[replaceFromDisk, textOf],
+		[isDirty, replaceFromDisk, textOf],
 	);
 
-	// Upstream `Zr`: new disk contents replace a clean document and leave a dirty draft alone.
+	// Upstream `Zr`: new disk contents replace a clean document and leave a dirty draft alone. The editor's own
+	// saves are on `disk` already by `saveEnd`, or arrive while the save still counts as dirty.
 	useEffect(() =>
 	{
 		const previous = disk.current;
 		disk.current = value;
 		const view = viewRef.current;
-		if (!view || value === previous) return;
+		if (!view || value === previous || saveUnsettled.current) return;
 		if (sameExceptLineBreaks(view.state.sliceDoc(), splitByteOrderMark(previous).body))
 			replaceFromDisk(view, value);
 	}, [value, replaceFromDisk]);

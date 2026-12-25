@@ -89,6 +89,8 @@ export function useSourceFileSave({
 	{
 		etag: string | null;
 	} | null>(null);
+	/** The editor whose text was last handed to the queue; null for an unmount flush, whose editor is gone. */
+	const savedFrom = useRef<SourceEditorHandle | null>(null);
 	const mounted = useRef(true);
 	useEffect(() =>
 	{
@@ -133,6 +135,9 @@ export function useSourceFileSave({
 						const ifMatch =
 							retryIfMatch.current === null ? (disk.current?.etag ?? null) : retryIfMatch.current.etag;
 						retryIfMatch.current = null;
+						// The queue keeps only the latest text, so what it writes now came from this editor.
+						const editor = savedFrom.current;
+						editor?.saveStart();
 						setSaving(true);
 						try
 						{
@@ -142,6 +147,10 @@ export function useSourceFileSave({
 								content: text,
 								etag,
 							};
+							errorRef.current = null;
+							setError(null);
+							// Before the query changes, so the editor doesn't take its own save for a disk change.
+							editor?.saveEnd(text);
 							queryClient.setQueryData(key, (old: unknown) =>
 								typeof old === "object" && old !== null && "content" in old
 									?
@@ -157,11 +166,6 @@ export function useSourceFileSave({
 										}
 									: old,
 							);
-							errorRef.current = null;
-							setError(null);
-							const current = editorRef.current?.getValue();
-							dirtyRef.current = current !== undefined && current !== text;
-							setDirty(dirtyRef.current);
 						}
 						catch (failure)
 						{
@@ -188,6 +192,7 @@ export function useSourceFileSave({
 									},
 								);
 							}
+							editor?.saveEnd(null);
 							throw failure;
 						}
 						finally
@@ -197,7 +202,15 @@ export function useSourceFileSave({
 					},
 				},
 			),
-		[queryClient, toast, editorRef],
+		[queryClient, toast],
+	);
+	const enqueue = useCallback(
+		(text: string, reason: SaveReason) =>
+		{
+			savedFrom.current = editorRef.current;
+			queue.save(text, reason);
+		},
+		[editorRef, queue],
 	);
 
 	const onChange = useCallback((nowDirty: boolean) =>
@@ -212,9 +225,9 @@ export function useSourceFileSave({
 		{
 			// Upstream `gS` stops saving (⌘S included) while a save error shows, until Discard or a retry.
 			if (!editable || errorRef.current !== null) return;
-			queue.save(text, reason);
+			enqueue(text, reason);
 		},
-		[editable, queue],
+		[editable, enqueue],
 	);
 
 	const save = useCallback(() =>
@@ -233,8 +246,8 @@ export function useSourceFileSave({
 		{
 			etag: retryEtag(failed),
 		};
-		queue.save(text, "explicit");
-	}, [editable, editorRef, queue]);
+		enqueue(text, "explicit");
+	}, [editable, editorRef, enqueue]);
 
 	// Upstream's missing → conflict flip: once the deleted file is back on disk, Override guards its new version.
 	const fileEtag = file?.etag ?? null;

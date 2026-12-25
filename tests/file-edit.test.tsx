@@ -2248,6 +2248,115 @@ describe("FileView source editing", () =>
 		);
 	});
 
+	it.each([
+		{
+			save: "an autosave",
+			refused: [],
+			button: null,
+			queued: [],
+			written: ["// one\n"],
+		},
+		{
+			save: "Try again",
+			refused: [WRITE_FAILED],
+			button: "Try again",
+			queued: [],
+			written: ["// one\n", "// one\n"],
+		},
+		{
+			save: "Override",
+			refused: [CONFLICT],
+			button: "Override",
+			queued: [],
+			written: ["// one\n", "// one\n"],
+		},
+		{
+			save: "an autosave with a second save queued behind it",
+			refused: [],
+			button: null,
+			queued: ["// two\n"],
+			written: ["// one\n", "// one\n// two\n"],
+		},
+	])(
+		"keeps and then saves a return to the disk text made while $save is running",
+		async ({refused, button, queued, written}) =>
+		{
+			const original = "export const a = 1;\n";
+			let land = (_response: Response): void =>
+			{
+				throw new Error("no save is running");
+			};
+			const running = new Promise<Response>((resolve) =>
+			{
+				land = resolve;
+			});
+			putReplies = [...refused, async () => running];
+			renderView(
+				{
+					path: SOURCE_PATH,
+				},
+			);
+			const view = await sourceView();
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			const advance = async (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+			typeInSource(view, "// one\n");
+			await advance(1000);
+			if (button !== null) clickBannerButton(button);
+			for (const text of queued)
+			{
+				typeInSource(view, text);
+				fireEvent.blur(view.contentDOM);
+			}
+			act(() =>
+			{
+				view.dispatch(
+					{
+						changes:
+						{
+							from: original.length,
+							to: view.state.doc.length,
+						},
+						userEvent: "delete",
+					},
+				);
+			});
+			land(
+				new Response(
+					null,
+					{
+						status: 204,
+						headers:
+						{
+							ETag: SOURCE_SAVED_ETAG,
+						},
+					},
+				),
+			);
+			await advance(10);
+			const landed = view.state.doc.toString();
+			await advance(1000);
+			expect(
+				{
+					landed,
+					text: view.state.doc.toString(),
+					puts: puts.map((put) => put.body),
+					banner: banner(),
+				},
+			).toStrictEqual(
+				{
+					landed: original,
+					text: original,
+					puts: [...written.map((text) => original + text), original],
+					banner: null,
+				},
+			);
+		},
+	);
+
 	it("a lossy file's failed Save swaps the notice for the banner; Discard restores the disk text", async () =>
 	{
 		putReplies = [MISSING];
