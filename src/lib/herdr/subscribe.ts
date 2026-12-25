@@ -272,13 +272,16 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 	let probeRetryTimer: Timer | null = null;
 	let reconnectTimer: Timer | null = null;
 	let resyncTimer: Timer | null = null;
-	let snapshotRetryTimer: Timer | null = null;
 	let probeRetryDelayMs = INITIAL_RETRY_DELAY_MS;
 	let reconnectDelayMs = INITIAL_RETRY_DELAY_MS;
-	let snapshotRetryDelayMs = INITIAL_RETRY_DELAY_MS;
 	let reconnectPending = false;
 	let resyncRunning = false;
 	let resyncAgain = false;
+	// Set while the subscription was opened without a snapshot, so it carries no pane-scoped status streams.
+	// A snapshot fails while herdr is up only by timing out, mostly when this process stalled, or by not
+	// matching the schema. No timer asks again: herdr's answer to the subscribe asks once, and every later pane
+	// change pushes an event that asks through a hint resync. Even a status change does, as a pane.updated.
+	let subscriptionLacksPanes = false;
 	// Set from losing herdr until a resubscribe starts; a deliberate resubscribe never sets it.
 	let lostHerdr = false;
 	let socketPath = "";
@@ -337,6 +340,29 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 		return snapshot;
 	};
 
+	const announcePanes = async (): Promise<void> =>
+	{
+		const panes = await dependencies.getPanes();
+		if (isStopped()) return;
+		try
+		{
+			await dependencies.viewedStateTracker.syncPanes(panes);
+		}
+		catch (error)
+		{
+			console.error(`herdr resync failed to sync viewed state for ${panes.length} panes`, error);
+		}
+		if (!isStopped() && paneDiffer.shouldBroadcastSnapshot(panes))
+		{
+			dependencies.broadcast(
+				HERDR_EVENTS.PANES_SNAPSHOT,
+				{
+					panes,
+				},
+			);
+		}
+	};
+
 	// A hint resync also reconciles the table with a fresh snapshot: herdr
 	// replays old status and move events on resubscribe, which carry no
 	// revision to reject them by, so pushed state alone can drift.
@@ -349,31 +375,19 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 		}
 
 		resyncRunning = true;
+		let missingSnapshot: HerdrPaneState | null = null;
 		try
 		{
-			if (reconcile) await reseedPaneTable();
-			if (isStopped()) return;
-			const panes = await dependencies.getPanes();
-			if (!isStopped())
+			if (reconcile)
 			{
-				try
-				{
-					await dependencies.viewedStateTracker.syncPanes(panes);
-				}
-				catch (error)
-				{
-					console.error(`herdr resync failed to sync viewed state for ${panes.length} panes`, error);
-				}
-				if (!isStopped() && paneDiffer.shouldBroadcastSnapshot(panes))
-				{
-					dependencies.broadcast(
-						HERDR_EVENTS.PANES_SNAPSHOT,
-						{
-							panes,
-						},
-					);
-				}
+				const subscribedSocket = socket;
+				const snapshot = await reseedPaneTable();
+				// A reconnect started meanwhile drops this socket and takes its own snapshot.
+				if (subscriptionLacksPanes && subscribedSocket !== null && socket === subscribedSocket)
+					missingSnapshot = snapshot;
 			}
+			if (isStopped()) return;
+			if (missingSnapshot === null) await announcePanes();
 		}
 		catch (error)
 		{
@@ -382,6 +396,13 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 		finally
 		{
 			resyncRunning = false;
+		}
+
+		// Only a snapshot that succeeded resubscribes: herdr replays its history on every subscribe.
+		if (missingSnapshot !== null && !isStopped())
+		{
+			await resubscribe(missingSnapshot);
+			return;
 		}
 
 		if (resyncAgain && !isStopped())
@@ -490,6 +511,7 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 					lostHerdr = false;
 					dependencies.setReconnecting(false);
 				}
+				if (subscriptionLacksPanes) void runResync(true);
 				return;
 			}
 
@@ -533,8 +555,10 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 					}
 					paneTable.apply(pushedEvent, data);
 					dependencies.broadcast(sseEvent, data);
-					// Reconnect to rebuild the pane-scoped agent-status subscriptions.
-					scheduleReconnect();
+					// Reconnect to rebuild the pane-scoped agent-status subscriptions. Without a snapshot this may be
+					// a replay of a pane the differ never saw, so only the next snapshot may resubscribe.
+					if (subscriptionLacksPanes) scheduleHintResync();
+					else scheduleReconnect();
 					return;
 				}
 				// Without a pane id the subscription list cannot change; a resync is
@@ -568,6 +592,7 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 			paneId: pane.pane_id,
 			revision: pane.revision,
 		}));
+		subscriptionLacksPanes = snapshot === null;
 		paneDiffer.seedKnownPanes(panes);
 		// Seed terminalId-keyed transition state before subscribing. Otherwise a
 		// fast done→idle push could arrive before its paneId→terminalId mapping.
@@ -575,57 +600,22 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 		if (isStopped()) return;
 		// herdr subscribes by its own pane ids, not ccp's qualified ones.
 		connect(panes.map((pane) => splitHerdrId(pane.paneId).id));
-		// Without a snapshot the subscription carries no pane-scoped status streams,
-		// so keep retrying the snapshot rather than waiting for a pane create or close.
-		if (snapshot === null) scheduleSnapshotRetry();
-		else snapshotRetryDelayMs = INITIAL_RETRY_DELAY_MS;
 	};
 
-	const cancelSnapshotRetry = (): void =>
-	{
-		if (!snapshotRetryTimer) return;
-		dependencies.cancel(snapshotRetryTimer);
-		snapshotRetryTimer = null;
-	};
-
-	const scheduleSnapshotRetry = (): void =>
-	{
-		if (stopped) return;
-		cancelSnapshotRetry();
-		snapshotRetryTimer = dependencies.schedule(() =>
-		{
-			snapshotRetryTimer = null;
-			void retrySnapshot();
-		}, snapshotRetryDelayMs);
-		snapshotRetryDelayMs = Math.min(snapshotRetryDelayMs * 2, MAXIMUM_RETRY_DELAY_MS);
-	};
-
-	// Retry only the snapshot, and resubscribe only once it succeeds: a resubscribe
-	// makes herdr replay its history, so it must never run on a failed attempt.
-	const retrySnapshot = async (): Promise<void> =>
+	// A deliberate resubscribe: drop the socket first so its close is not a disconnect.
+	const resubscribe = async (snapshot: HerdrPaneState): Promise<void> =>
 	{
 		const subscribedSocket = socket;
-		if (stopped || reconnectPending || subscribedSocket === null) return;
-		const snapshot = await reseedPaneTable();
-		// A reconnect started meanwhile drops this socket and takes its own snapshot.
-		if (isStopped() || socket !== subscribedSocket) return;
-		if (snapshot === null)
-		{
-			scheduleSnapshotRetry();
-			return;
-		}
-		// A deliberate resubscribe: drop the socket first so its close is not a disconnect.
 		socket = null;
 		lineReader?.close();
 		lineReader = null;
-		subscribedSocket.destroy();
+		subscribedSocket?.destroy();
 		await subscribeFromSnapshot(snapshot);
 	};
 
 	const openSubscription = async (): Promise<void> =>
 	{
 		if (stopped) return;
-		cancelSnapshotRetry();
 		// One snapshot per (re)subscribe seeds the pane table, the replay
 		// differ, and the pane-scoped status subscriptions.
 		const snapshot = await reseedPaneTable();
@@ -661,7 +651,6 @@ function createBridge(dependencies: BridgeDependencies): HerdrBridge
 		if (probeRetryTimer) dependencies.cancel(probeRetryTimer);
 		if (reconnectTimer) dependencies.cancel(reconnectTimer);
 		if (resyncTimer) dependencies.cancel(resyncTimer);
-		cancelSnapshotRetry();
 		lineReader?.close();
 		socket?.destroy();
 		paneTable.invalidate();

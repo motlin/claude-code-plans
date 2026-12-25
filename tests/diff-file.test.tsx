@@ -856,12 +856,12 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 	it("draws expandable separators without loading, with the tail relabelled Show more lines", async () =>
 	{
 		const load = vi.fn<
-			(fresh: boolean) => Promise<
+			() => Promise<
 			{
 				oldText: string;
 				newText: string;
 			}>
-		>(async (_fresh: boolean) => Promise.resolve(TWO_HUNK_SIDES));
+		>(async () => Promise.resolve(TWO_HUNK_SIDES));
 		const view = render(<DiffFile patch={TWO_HUNK_PATCH} loadFileSides={load} />);
 
 		await waitFor(() =>
@@ -896,12 +896,12 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 	it("loads once on an expand click, then shows a gap of 3 inline and counts the 18-line tail", async () =>
 	{
 		const load = vi.fn<
-			(fresh: boolean) => Promise<
+			() => Promise<
 			{
 				oldText: string;
 				newText: string;
 			}>
-		>(async (_fresh: boolean) => Promise.resolve(TWO_HUNK_SIDES));
+		>(async () => Promise.resolve(TWO_HUNK_SIDES));
 		const view = render(<DiffFile patch={TWO_HUNK_PATCH} loadFileSides={load} />);
 		await waitFor(() =>
 		{
@@ -929,7 +929,7 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 			},
 		).toStrictEqual(
 			{
-				calls: [[false]],
+				calls: [[]],
 				rows: 13 + 4 + 3 + 4,
 			},
 		);
@@ -962,12 +962,12 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 	it("inlines hydrated gaps of up to 3 lines and a 1-line tail (collapsedContextThreshold 3)", async () =>
 	{
 		const load = vi.fn<
-			(fresh: boolean) => Promise<
+			() => Promise<
 			{
 				oldText: string;
 				newText: string;
 			}>
-		>(async (_fresh: boolean) => Promise.resolve(GAPS_SIDES));
+		>(async () => Promise.resolve(GAPS_SIDES));
 		const view = render(<DiffFile patch={GAPS_PATCH} loadFileSides={load} />);
 		await waitFor(() =>
 		{
@@ -994,12 +994,12 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 	{
 		const onGiveUp = vi.fn<() => void>();
 		const load = vi.fn<
-			(fresh: boolean) => Promise<
+			() => Promise<
 			{
 				oldText: string;
 				newText: string;
 			}>
-		>(async (_fresh: boolean) =>
+		>(async () =>
 			Promise.resolve(
 				{
 					oldText: numberedFile(41),
@@ -1026,7 +1026,7 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 			},
 		).toStrictEqual(
 			{
-				calls: [[false]],
+				calls: [[]],
 				separators: 3,
 			},
 		);
@@ -1035,12 +1035,12 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 	it("expands a gap when its label, not a button, is clicked (upstream c91a5e4a6 i)", async () =>
 	{
 		const load = vi.fn<
-			(fresh: boolean) => Promise<
+			() => Promise<
 			{
 				oldText: string;
 				newText: string;
 			}>
-		>(async (_fresh: boolean) => Promise.resolve(TWO_HUNK_SIDES));
+		>(async () => Promise.resolve(TWO_HUNK_SIDES));
 		const view = render(<DiffFile patch={TWO_HUNK_PATCH} loadFileSides={load} />);
 		await waitFor(() =>
 		{
@@ -1066,12 +1066,12 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 	it("loads without a click and draws no separators when expandUnchanged is on, but only with a loader", async () =>
 	{
 		const load = vi.fn<
-			(fresh: boolean) => Promise<
+			() => Promise<
 			{
 				oldText: string;
 				newText: string;
 			}>
-		>(async (_fresh: boolean) => Promise.resolve(TWO_HUNK_SIDES));
+		>(async () => Promise.resolve(TWO_HUNK_SIDES));
 		const view = render(<DiffFile patch={TWO_HUNK_PATCH} loadFileSides={load} expandUnchanged />);
 		await waitFor(() =>
 		{
@@ -1084,7 +1084,7 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 			},
 		).toStrictEqual(
 			{
-				calls: [[false]],
+				calls: [[]],
 				separators: [],
 			},
 		);
@@ -1097,38 +1097,46 @@ describe("DiffFile lazy full-file context (upstream c44d00c7f qt/Kt, Cn, bd, xn,
 		});
 	});
 
-	// A retry that outlived its file read into whatever fetch the next test file had stubbed.
-	it("stops retrying an unreadable file once it unmounts", async () =>
+	it("reads an unreadable file once, says why, and reads again when its diff changes", async () =>
 	{
-		vi.useFakeTimers(
+		const load = vi
+			.fn<() => Promise<FileSides>>(async () => Promise.resolve(TWO_HUNK_SIDES))
+			.mockResolvedValueOnce(
+				{
+					oldText: null,
+					newText: null,
+				},
+			);
+		const onGiveUp = vi.fn<(reason: string) => void>();
+		const element = (patch: string) => (
+			<DiffFile patch={patch} loadFileSides={load} onLoaderGaveUp={onGiveUp} expandUnchanged />
+		);
+		const view = render(element(TWO_HUNK_PATCH));
+		await waitFor(() =>
+		{
+			expect(onGiveUp.mock.calls).toStrictEqual([["This file’s unmodified lines couldn’t be read."]]);
+		});
+		view.rerender(element(TWO_HUNK_PATCH));
+		const callsForOnePatch = load.mock.calls.length;
+
+		view.rerender(element(TWO_HUNK_PATCH.replace("+20,3 @@", "+20,3 @@ fakeHeading")));
+		await waitFor(() =>
+		{
+			expect(contentRowTypes(shadowRootOf(view.container))).toHaveLength(40 + 2);
+		});
+		expect(
 			{
-				toFake: ["setTimeout", "clearTimeout"],
+				callsForOnePatch,
+				calls: load.mock.calls,
+				gaveUp: onGiveUp.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				callsForOnePatch: 1,
+				calls: [[], []],
+				gaveUp: 1,
 			},
 		);
-		try
-		{
-			const load = vi.fn<(fresh: boolean) => Promise<FileSides>>(async (_fresh: boolean) =>
-				Promise.resolve(
-					{
-						oldText: null,
-						newText: null,
-					},
-				),
-			);
-			const view = render(<DiffFile patch={TWO_HUNK_PATCH} loadFileSides={load} expandUnchanged />);
-			await vi.waitFor(() =>
-			{
-				expect(load).toHaveBeenCalledTimes(1);
-			});
-			view.unmount();
-			await vi.advanceTimersByTimeAsync(130_000);
-
-			expect(load.mock.calls).toStrictEqual([[false]]);
-		}
-		finally
-		{
-			vi.useRealTimers();
-		}
 	});
 });
 

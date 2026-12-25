@@ -646,8 +646,8 @@ export interface DiffFetchContext
 interface WholeFileProps
 {
 	/** Reads both sides of the file for this patch; undefined when the diff has no checkout to read. */
-	loadFileSides: ((patch: string, fresh: boolean) => Promise<FileSides>) | undefined;
-	onLoaderGaveUp: () => void;
+	loadFileSides: ((patch: string) => Promise<FileSides>) | undefined;
+	onLoaderGaveUp: (reason: string) => void;
 	expandUnchanged: boolean;
 	onRendered: () => void;
 	/** Whether the file menu offers Show whole file, which also shows the header's More button. */
@@ -690,7 +690,7 @@ function wholeFileDiffProps(whole: WholeFileProps, patch: string)
 {
 	const load = whole.loadFileSides;
 	return {
-		loadFileSides: load === undefined ? undefined : async (fresh: boolean) => load(patch, fresh),
+		loadFileSides: load === undefined ? undefined : async () => load(patch),
 		onLoaderGaveUp: whole.onLoaderGaveUp,
 		expandUnchanged: whole.expandUnchanged,
 		onRendered: whole.onRendered,
@@ -957,6 +957,7 @@ function ChangesFileMenu({
 	openFileShortcut,
 	isDirectory = false,
 	wholeFile,
+	unreadReason,
 	onShowWholeFile,
 }: {
 	sessionId: string;
@@ -968,6 +969,7 @@ function ChangesFileMenu({
 	openFileShortcut?: string;
 	isDirectory?: boolean;
 	wholeFile?: WholeFileState | undefined;
+	unreadReason?: string | undefined;
 	onShowWholeFile?: ((path: string, show: boolean) => void) | undefined;
 })
 {
@@ -1000,6 +1002,7 @@ function ChangesFileMenu({
 			isDirectory={isDirectory}
 			mark={mark}
 			wholeFile={wholeFile}
+			unreadReason={unreadReason}
 			onShowWholeFile={onShowWholeFile}
 			{...(openFileShortcut === undefined
 				? {}
@@ -1205,7 +1208,13 @@ function sameMarkScope(a: DiffMarkScope, b: DiffMarkScope): boolean
 /** Upstream `hs`: each file's patch by path, first file wins. */
 const NO_PATHS: ReadonlySet<string> = new Set();
 const NO_LAZY_PATCHES: ReadonlyMap<string, string> = new Map();
-const NO_PATCHES: ReadonlyMap<string, string | null> = new Map();
+interface UnreadFile
+{
+	patch: string | null;
+	reason: string;
+}
+
+const NO_UNREAD_FILES: ReadonlyMap<string, UnreadFile> = new Map();
 
 function patchMap(files: readonly SessionDiffFile[]): ReadonlyMap<string, string | null>
 {
@@ -1346,10 +1355,10 @@ export interface ChangesPaneViewProps
 	/** The session's working directory: attached files are mentioned relative to it. */
 	cwd?: string | undefined;
 	/**
-	 * Reads both sides of a file of a git diff for `patch` (upstream `fetchFileLines`), `fresh` on a retry. It makes
+	 * Reads both sides of a file of a git diff for `patch` (upstream `fetchFileLines`). It makes
 	 * the hunk separators expandable and enables Show whole file; session edits never get it.
 	 */
-	loadFileSides?: (file: SessionDiffFile, patch: string, fresh: boolean) => Promise<FileSides>;
+	loadFileSides?: (file: SessionDiffFile, patch: string) => Promise<FileSides>;
 	/** The session's PR, for the header chip after the scope label. */
 	pullRequest?: PullRequestSummary | null;
 }
@@ -1578,7 +1587,7 @@ export function ChangesPaneView({
 	}, [markKey, markScope, patches]);
 
 	// Upstream `Ke` and `Xe`, reset when the comparison changes (`Ge`): the files shown whole from the menu, and the
-	// files whose loader gave up, at the patch it gave up on (a new patch gets a fresh attempt).
+	// files whose loader gave up, with why and the patch it gave up on (a new patch is loaded anew).
 	const [wholeFileToggles, setWholeFileToggles] = useState<
 	{
 		scope: string | undefined;
@@ -1591,14 +1600,14 @@ export function ChangesPaneView({
 	const [unreadFiles, setUnreadFiles] = useState<
 	{
 		scope: string | undefined;
-		patches: ReadonlyMap<string, string | null>;
+		patches: ReadonlyMap<string, UnreadFile>;
 	}>(() => (
 	{
 		scope: undefined,
 		patches: new Map(),
 	}));
 	const wholeFilePaths = wholeFileToggles.scope === servedScope ? wholeFileToggles.paths : NO_PATHS;
-	const unreadPatches = unreadFiles.scope === servedScope ? unreadFiles.patches : NO_PATCHES;
+	const unreadPatches = unreadFiles.scope === servedScope ? unreadFiles.patches : NO_UNREAD_FILES;
 	const fileLoader = diff?.source === "git" ? loadFileSides : undefined;
 	const canLoadFiles = fileLoader !== undefined;
 	// The patches of files fetched lazily (too large to inline): upstream decides `Id` and hidden-line jumps on the
@@ -1977,14 +1986,14 @@ export function ChangesPaneView({
 									const locked = findingCount > 0 || commentLocked;
 									const shown = locked || wholeFilePaths.has(file.path);
 									const expandUnchanged = fileCanLoad && shown;
+									const lastUnread = unreadPatches.get(file.path);
+									const unread = lastUnread?.patch === file.patch ? lastUnread : undefined;
 									const wholeFile = wholeFileState(
 										{
 											offered: fileCanLoad,
 											hasHunks: file.additions + file.deletions > 0,
 											status: file.status,
-											loaderGaveUp:
-												unreadPatches.has(file.path) &&
-												unreadPatches.get(file.path) === file.patch,
+											loaderGaveUp: unread !== undefined,
 											shown,
 											locked,
 										},
@@ -1992,17 +2001,21 @@ export function ChangesPaneView({
 									const whole: WholeFileProps =
 									{
 										loadFileSides:
-											load === undefined
-												? undefined
-												: async (patch, fresh) => load(file, patch, fresh),
-										onLoaderGaveUp: () =>
+											load === undefined ? undefined : async (patch) => load(file, patch),
+										onLoaderGaveUp: (reason) =>
 										{
 											setUnreadFiles((previous) =>
 											{
 												const patches = new Map(
-													previous.scope === servedScope ? previous.patches : NO_PATCHES,
+													previous.scope === servedScope ? previous.patches : NO_UNREAD_FILES,
 												);
-												patches.set(file.path, file.patch);
+												patches.set(
+													file.path,
+													{
+														patch: file.patch,
+														reason,
+													},
+												);
 												return {
 													scope: servedScope,
 													patches,
@@ -2066,6 +2079,7 @@ export function ChangesPaneView({
 												cannotOpen={cannotOpen}
 												onOpenFile={fileOpener}
 												wholeFile={wholeFile}
+												unreadReason={unread?.reason}
 												onShowWholeFile={showWholeFile}
 											/>
 										);
@@ -2603,9 +2617,9 @@ export function ChangesPane({
 				scope: diffQuery.data?.scope ?? scope,
 				hideWhitespace,
 			}}
-			loadFileSides={async (file, patch, fresh) =>
+			loadFileSides={async (file, patch) =>
 			{
-				// Upstream `td`: one cached read per file and patch (`ed`), refetched on every retry.
+				// Upstream `td`: one cached read per file and patch (`ed`).
 				const servedScope = diffQuery.data?.scope ?? scope;
 				return queryClient.query(
 					sessionDiffFileLinesQueryOptions(
@@ -2615,7 +2629,6 @@ export function ChangesPane({
 						{
 							contentKey: patchFingerprint(patch) ?? patch,
 							status: file.status,
-							fresh,
 						},
 					),
 				);

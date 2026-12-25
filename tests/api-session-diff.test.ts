@@ -1106,7 +1106,7 @@ describe("session diff query options", () =>
 		);
 	});
 
-	it("keeps both sides forever, rechecks a missing expected side after 30s, and refetches when fresh (upstream id)", () =>
+	it("keeps both sides forever and rechecks a missing expected side after 30s (upstream id)", () =>
 	{
 		const staleTime = (
 			data:
@@ -1115,7 +1115,6 @@ describe("session diff query options", () =>
 				newText: string | null;
 			},
 			status: string,
-			fresh = false,
 		) =>
 		{
 			const options = sessionDiffFileLinesQueryOptions(
@@ -1125,7 +1124,6 @@ describe("session diff query options", () =>
 				{
 					contentKey: "k",
 					status: status as "modified",
-					fresh,
 				},
 			);
 			const value = options.staleTime;
@@ -1179,14 +1177,6 @@ describe("session diff query options", () =>
 				},
 				"deleted",
 			),
-			staleTime(
-				{
-					oldText: "a",
-					newText: "b",
-				},
-				"modified",
-				true,
-			),
-		]).toStrictEqual([Infinity, 30_000, 30_000, Infinity, Infinity, 0]);
+		]).toStrictEqual([Infinity, 30_000, 30_000, Infinity, Infinity]);
 	});
 });

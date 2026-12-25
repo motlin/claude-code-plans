@@ -1,9 +1,10 @@
 import type {FileDiffLoadedFiles, FileDiffMetadata} from "@pierre/diffs";
+import {errorMessage} from "../../lib/narrow";
 import type {WholeFileState} from "./diff-file-menu";
 
 /*
  * The Changes pane's lazy full-file loader, ported from claude.ai/code's c44d00c7f: line counting `pa`, side
- * validation `ma`, the retry loop `bd`, the comment rule `Id`/`Nd` and the whole-file menu state.
+ * validation `ma`, the loader `bd`, the comment rule `Id`/`Nd` and the whole-file menu state.
  */
 
 /** Both sides of a diff file as the server read them; a side is null when it couldn't be read. */
@@ -72,43 +73,41 @@ export function toLoadedFiles(
 	};
 }
 
-/** Upstream `yd`: how long `bd` waits before each retry of an unreadable file. */
-export const RETRY_DELAYS: readonly number[] = [2000, 4000, 30_000, 30_000, 60_000];
+/** Why a file's unmodified lines can't show, as the disabled Show whole file row says it (upstream's copy). */
+export const UNREADABLE_REASON = "This file’s unmodified lines couldn’t be read.";
 
-/** One load attempt: the files, or why not (`again` = rerun now, `retry` = back off, `park` = stop). */
-export type LoadAttemptResult = FileDiffLoadedFiles | "unavailable" | "drifted" | "again" | "retry" | "park";
+const GIVE_UP_REASONS =
+{
+	unavailable: UNREADABLE_REASON,
+	drifted: "This file changed after its diff was loaded.",
+};
 
 /**
- * Upstream `bd`: runs `attempt` until it yields files, passing `fresh` on every retry. `again` reruns at once,
- * `unavailable`/`retry` (or a throw) back off through {@link RETRY_DELAYS}, and `drifted`/`park` or running out of
- * delays calls `onGiveUp` and returns a promise that never settles, so pierre neither hydrates nor logs an error.
+ * Upstream `bd` without its retries: upstream reads from a remote host, but here the file is on this computer, so the
+ * same read fails the same way. When `load` yields no files it calls `onGiveUp` with the reason and returns a promise
+ * that never settles, so pierre neither hydrates nor logs an error. A changed diff is a new fileDiff, which loads anew.
  */
-export async function loadWithRetry(
-	attempt: (fresh: boolean) => Promise<LoadAttemptResult>,
-	onGiveUp: () => void,
+export async function loadOrGiveUp(
+	load: () => Promise<FileDiffLoadedFiles | "unavailable" | "drifted">,
+	onGiveUp: (reason: string) => void,
 ): Promise<FileDiffLoadedFiles>
 {
-	let retries = 0;
-	for (;;)
+	let reason: string;
+	try
 	{
-		const result = await attempt(retries > 0).catch((): LoadAttemptResult => "retry");
-		if (result === "again") continue;
+		const result = await load();
 		if (typeof result !== "string") return result;
-		const parked = result === "drifted" || result === "park";
-		const delay = parked ? undefined : RETRY_DELAYS[retries++];
-		if (delay === undefined)
-		{
-			onGiveUp();
-			return new Promise<never>(() =>
-			{
-				// Never settles: pierre keeps the diff partial and logs nothing.
-			});
-		}
-		await new Promise((resolve) =>
-		{
-			setTimeout(resolve, delay);
-		});
+		reason = GIVE_UP_REASONS[result];
 	}
+	catch (error)
+	{
+		reason = `This file’s unmodified lines couldn’t be read: ${errorMessage(error)}.`;
+	}
+	onGiveUp(reason);
+	return new Promise<never>(() =>
+	{
+		// Never settles: pierre keeps the diff partial and logs nothing.
+	});
 }
 
 /** A comment's place in the diff: its side and the line its card sits under. */

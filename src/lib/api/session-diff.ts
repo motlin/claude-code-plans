@@ -204,8 +204,6 @@ export interface SessionDiffFileLinesFlags
 	contentKey: string;
 	/** The file's status: an added file has no old side and a deleted one no new side. */
 	status?: SessionDiffFile["status"];
-	/** Upstream `bd` passes `fresh` on every retry so a cached unreadable side is read again. */
-	fresh?: boolean;
 }
 
 /** Upstream `id`: keep readable sides forever, recheck a missing expected side after 30s, never trust a null. */
@@ -223,7 +221,7 @@ export const sessionDiffFileLinesQueryOptions = (
 	sessionId: string,
 	scope: string,
 	path: string,
-	{contentKey, status = "modified", fresh = false}: SessionDiffFileLinesFlags,
+	{contentKey, status = "modified"}: SessionDiffFileLinesFlags,
 ) =>
 	queryOptions(
 		{
@@ -231,7 +229,7 @@ export const sessionDiffFileLinesQueryOptions = (
 			queryFn: async () =>
 				apiFetch(diffUrl(sessionId, scope, false, path, true), SessionDiffFileLinesResponseSchema),
 			gcTime: FILE_LINES_GC_TIME,
-			staleTime: fresh ? 0 : (query) => fileLinesStaleTime(query.state.data, status),
+			staleTime: (query) => fileLinesStaleTime(query.state.data, status),
 		},
 	);
 

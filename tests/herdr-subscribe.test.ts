@@ -1635,9 +1635,10 @@ describe("herdr event bridge", () =>
 		);
 	});
 
-	it("retries a failed snapshot with backoff and resubscribes to every pane once one succeeds", async () =>
+	it("takes a failed snapshot again only when herdr answers or pushes, and resubscribes to every pane once one succeeds", async () =>
 	{
 		const sockets: FakeSocket[] = [];
+		const lineReaders: FakeLineReader[] = [];
 		const scheduledDelays: number[] = [];
 		const reconnecting: boolean[] = [];
 		let snapshotCalls = 0;
@@ -1650,12 +1651,17 @@ describe("herdr event bridge", () =>
 					sockets.push(socket);
 					return socket as unknown as Socket;
 				},
-				createLineReader: () => new FakeLineReader() as unknown as ReadlineInterface,
+				createLineReader: () =>
+				{
+					const lineReader = new FakeLineReader();
+					lineReaders.push(lineReader);
+					return lineReader as unknown as ReadlineInterface;
+				},
 				getSnapshot: async () =>
 				{
 					snapshotCalls += 1;
 					return Promise.resolve(
-						snapshotCalls <= 2
+						snapshotCalls <= 3
 							? null
 							: paneState([
 									{
@@ -1687,14 +1693,54 @@ describe("herdr event bridge", () =>
 		await flushPromises();
 		sockets[0]!.emit("connect");
 		await flushPromises();
+		await vi.advanceTimersByTimeAsync(20_000);
+		const callsWhileQuiet = snapshotCalls;
+		const subscriptionStarted =
+		{
+			id: "ccp:sub",
+			result:
+			{
+				type: "subscription_started",
+			},
+		};
+		lineReaders[0]!.send(subscriptionStarted);
+		await vi.advanceTimersByTimeAsync(20_000);
+		const callsAfterAnswer = snapshotCalls;
+		// A create normally resubscribes, but here herdr may be replaying it, so only a snapshot may.
+		lineReaders[0]!.send(
+			{
+				event: "pane_created",
+				data:
+				{
+					pane: wirePane("w1:p1", 0),
+				},
+			},
+		);
+		await vi.advanceTimersByTimeAsync(20_000);
+		const afterCreate =
+		{
+			snapshotCalls,
+			socketCount: sockets.length,
+		};
+		lineReaders[0]!.send(
+			{
+				event: "pane_updated",
+				data:
+				{
+					pane: wirePane("w1:p1", 1, "working"),
+				},
+			},
+		);
 		await vi.advanceTimersByTimeAsync(250);
-		await vi.advanceTimersByTimeAsync(500);
 		sockets[1]!.emit("connect");
-		await flushPromises();
+		lineReaders[1]!.send(subscriptionStarted);
 		await vi.advanceTimersByTimeAsync(20_000);
 
 		expect(
 			{
+				callsWhileQuiet,
+				callsAfterAnswer,
+				afterCreate,
 				snapshotCalls,
 				scheduledDelays,
 				socketCount: sockets.length,
@@ -1710,8 +1756,15 @@ describe("herdr event bridge", () =>
 			},
 		).toStrictEqual(
 			{
-				snapshotCalls: 3,
-				scheduledDelays: [250, 500],
+				callsWhileQuiet: 1,
+				callsAfterAnswer: 2,
+				afterCreate:
+				{
+					snapshotCalls: 3,
+					socketCount: 1,
+				},
+				snapshotCalls: 4,
+				scheduledDelays: [250, 250],
 				socketCount: 2,
 				firstSocketDestroyed: true,
 				subscriptions: [

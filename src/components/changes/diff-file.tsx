@@ -31,7 +31,7 @@ import
 import {adoptHunkHeadingCss, decorateHunkHeadings} from "./diff-hunk-heading";
 import {requestOccurrenceRepaint} from "./diff-occurrence-highlight";
 import {railsPostRender, tokenClampHostStyle} from "./diff-rails";
-import {type FileSides, loadWithRetry, toLoadedFiles} from "./diff-file-lines";
+import {type FileSides, loadOrGiveUp, toLoadedFiles} from "./diff-file-lines";
 import {SHOW_MORE_LINES, expandSeparatorFromClick, relabelTrailingSeparator} from "./diff-separators";
 import {Icon} from "../ui/icon";
 import {DisabledReason} from "../ui/disabled-reason";
@@ -96,12 +96,12 @@ export interface DiffFileProps
 	/** The active comment's range to highlight while no drag is under way (upstream `Et`); single lines aren't drawn. */
 	selectedLines?: SelectedLineRange | null | undefined;
 	/**
-	 * Reads both sides of the file (upstream `td`), `fresh` on a retry. With it the hunk separators expand, loading
+	 * Reads both sides of the file (upstream `td`). With it the hunk separators expand, loading
 	 * the file once on the first expansion; without it (session edits: no checkout) they stay plain.
 	 */
-	loadFileSides?: ((fresh: boolean) => Promise<FileSides>) | undefined;
-	/** Called once when the loader gives up (unreadable after every retry, or drifted since the patch). */
-	onLoaderGaveUp?: (() => void) | undefined;
+	loadFileSides?: (() => Promise<FileSides>) | undefined;
+	/** Called once with the reason when the file can't be loaded (unreadable, or drifted since the patch). */
+	onLoaderGaveUp?: ((reason: string) => void) | undefined;
 	/** Shows every unchanged line, loading the file first; ignored for a patch without `loadFileSides`. */
 	expandUnchanged?: boolean | undefined;
 	/** Called after each render of the diff, as upstream's CodeView rechecks a pending scroll anchor (`xn`). */
@@ -687,17 +687,6 @@ export function DiffFile({
 			document.removeEventListener("pointerup", clear);
 		};
 	}, [dragging]);
-	// A retry still waiting when the file unmounts parks instead of reading a file nothing will show. It starts true
-	// because pierre, a child, loads from its own effects before this one runs; the effect re-arms it on a remount.
-	const mounted = useRef(true);
-	useEffect(() =>
-	{
-		mounted.current = true;
-		return () =>
-		{
-			mounted.current = false;
-		};
-	}, []);
 	const canLoad = loadFileSides !== undefined;
 	// Upstream `Cn`/`Tn`: one load per fileDiff, so a remount (new metrics) doesn't read the file again.
 	const loadDiffFiles = useMemo(() =>
@@ -707,15 +696,15 @@ export function DiffFile({
 		{
 			const cached = loadedFiles.get(target);
 			if (cached !== undefined) return cached;
-			const loading = loadWithRetry(
-				async (fresh) =>
+			const loading = loadOrGiveUp(
+				async () =>
 				{
 					const current = loader.current;
-					if (!mounted.current || current.fileDiff !== target || current.loadFileSides === undefined)
-						return "park";
-					const sides = await current.loadFileSides(fresh);
-					if (loader.current.fileDiff !== target) return "park";
-					const files = toLoadedFiles(
+					// A target this file no longer shows is stale, and the guard below keeps it from being reported.
+					if (current.fileDiff !== target || current.loadFileSides === undefined) return "drifted";
+					const sides = await current.loadFileSides();
+					if (loader.current.fileDiff !== target) return "drifted";
+					return toLoadedFiles(
 						target,
 						{
 							path: target.name,
@@ -723,11 +712,10 @@ export function DiffFile({
 						},
 						sides,
 					);
-					return files === "unavailable" ? "retry" : files === "drifted" ? "park" : files;
 				},
-				() =>
+				(reason) =>
 				{
-					if (mounted.current && loader.current.fileDiff === target) loader.current.onLoaderGaveUp?.();
+					if (loader.current.fileDiff === target) loader.current.onLoaderGaveUp?.(reason);
 				},
 			);
 			loadedFiles.set(target, loading);

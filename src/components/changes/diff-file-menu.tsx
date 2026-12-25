@@ -1,6 +1,7 @@
 import type {ReactNode} from "react";
 import {CopySubmenu} from "../files/file-actions-menu";
 import {MenuGroup, MenuItem, MenuSeparator} from "../ui/menu";
+import {UNREADABLE_REASON} from "./diff-file-lines";
 import type {DiffFileMark} from "./diff-file-menu-gate";
 
 /*
@@ -24,6 +25,8 @@ export interface DiffFileMenuItemsProps
 	openFileShortcut?: string | undefined;
 	isDirectory?: boolean | undefined;
 	wholeFile?: WholeFileState | undefined;
+	/** Why an `unread` file couldn't be loaded. */
+	unreadReason?: string | undefined;
 	onShowWholeFile?: ((path: string, show: boolean) => void) | undefined;
 	mark?: DiffFileMark | undefined;
 	/** Upstream `renderFileMenuItems`: Open in ▸ and Show in Finder, behind a separator when there's no Open file row. */
@@ -35,11 +38,11 @@ function baseName(path: string): string
 	return path.slice(path.lastIndexOf("/") + 1) || path;
 }
 
-function wholeFileReason(state: WholeFileState, canOpen: boolean): string | undefined
+function wholeFileReason(state: WholeFileState, unreadReason: string, canOpen: boolean): string | undefined
 {
 	if (state === "unread")
 	{
-		return `This file’s unmodified lines couldn’t be read.${canOpen ? " Open the file to see all of it." : ""}`;
+		return `${unreadReason}${canOpen ? " Open the file to see all of it." : ""}`;
 	}
 	if (state === "locked")
 	{
@@ -56,6 +59,7 @@ export function DiffFileMenuItems({
 	openFileShortcut,
 	isDirectory = false,
 	wholeFile,
+	unreadReason = UNREADABLE_REASON,
 	onShowWholeFile,
 	mark,
 	renderFileMenuItems,
@@ -79,7 +83,7 @@ export function DiffFileMenuItems({
 						{showWholeFile && (
 							<MenuItem
 								disabled={wholeFile === "unread" || wholeFile === "locked"}
-								disabledReason={wholeFileReason(wholeFile, onOpenFile !== undefined)}
+								disabledReason={wholeFileReason(wholeFile, unreadReason, onOpenFile !== undefined)}
 								onSelect={() =>
 								{
 									onShowWholeFile(path, folded);

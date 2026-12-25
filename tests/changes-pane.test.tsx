@@ -2416,7 +2416,6 @@ index 1111111..2222222 100644
 		load?: (
 			path: string,
 			patch: string,
-			fresh: boolean,
 		) => Promise<
 		{
 			oldText: string | null;
@@ -2457,8 +2456,8 @@ index 1111111..2222222 100644
 							? {}
 							:
 								{
-									loadFileSides: async (file: SessionDiffFile, patch: string, fresh: boolean) =>
-										load(file.path, patch, fresh),
+									loadFileSides: async (file: SessionDiffFile, patch: string) =>
+										load(file.path, patch),
 								})}
 					/>
 				</ToastProvider>
@@ -2474,8 +2473,8 @@ index 1111111..2222222 100644
 		} = SIDES,
 	)
 	{
-		return vi.fn<(path: string, patch: string, fresh: boolean) => Promise<typeof sides>>(
-			async (_path: string, _patch: string, _fresh: boolean) => Promise.resolve(sides),
+		return vi.fn<(path: string, patch: string) => Promise<typeof sides>>(async (_path: string, _patch: string) =>
+			Promise.resolve(sides),
 		);
 	}
 
@@ -2489,6 +2488,7 @@ index 1111111..2222222 100644
 	{
 		label: string;
 		disabled: boolean;
+		reason: string | null;
 	} | null>
 	{
 		fireEvent.contextMenu(
@@ -2509,6 +2509,8 @@ index 1111111..2222222 100644
 					{
 						label: item.firstElementChild?.textContent ?? item.textContent,
 						disabled: item.getAttribute("aria-disabled") === "true" || item.hasAttribute("data-disabled"),
+						reason:
+							document.getElementById(item.getAttribute("aria-describedby") ?? "")?.textContent ?? null,
 					};
 		fireEvent.keyDown(
 			menu,
@@ -2561,12 +2563,12 @@ index 1111111..2222222 100644
 		});
 		expect(
 			{
-				calls: load.mock.calls.map(([path, , fresh]) => [path, fresh]),
+				calls: load.mock.calls.map(([path]) => path),
 				b: separatorCount("src/b.ts"),
 			},
 		).toStrictEqual(
 			{
-				calls: [["src/a.ts", false]],
+				calls: ["src/a.ts"],
 				b: 3,
 			},
 		);
@@ -2711,11 +2713,13 @@ index 1111111..2222222 100644
 				{
 					label: "Show whole file",
 					disabled: false,
+					reason: null,
 				},
 				shown:
 				{
 					label: "Show changes only",
 					disabled: false,
+					reason: null,
 				},
 				calls: 1,
 			},
@@ -2765,6 +2769,7 @@ index 1111111..2222222 100644
 				{
 					label: "Show changes only",
 					disabled: true,
+					reason: "This file has a review finding, or a comment on an unmodified line. Dismiss the finding or delete the comment to show changes only.",
 				},
 				forAdded: null,
 				sessionEdits: null,
@@ -2800,6 +2805,7 @@ index 1111111..2222222 100644
 				{
 					label: "Show whole file",
 					disabled: true,
+					reason: "This file changed after its diff was loaded.",
 				},
 			);
 		});
@@ -3159,6 +3165,7 @@ index 1111111..2222222 100644
 				{
 					label: "Show changes only",
 					disabled: true,
+					reason: "This file has a review finding, or a comment on an unmodified line. Dismiss the finding or delete the comment to show changes only.",
 				},
 			},
 		);
@@ -3208,6 +3215,7 @@ index 1111111..2222222 100644
 				{
 					label: "Show whole file",
 					disabled: false,
+					reason: null,
 				},
 			},
 		);
