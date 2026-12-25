@@ -100,6 +100,78 @@ describe("markdown block layout", () =>
 		);
 	});
 
+	it("floats task checkboxes into the list indent and strikes checked items like upstream prose", () =>
+	{
+		const css = markdownCss.replace(/\s+/g, " ").replaceAll("( ", "(").replaceAll(" )", ")");
+		const item = ".markdown li:global(.task-list-item)";
+		const struck =
+			".markdown :is(s, del, li:global(.task-list-item):has(> input:first-child:checked, > p:first-child > input:first-child:checked))";
+		const screenSubList = `@media screen { ${item} > :is(ul, ol) {`;
+
+		expect(
+			{
+				listRule: css.includes(".markdown :global(.contains-task-list) {"),
+				flexItemRule: css.includes(".markdown :global(.task-list-item) {"),
+				item: ruleDeclarations(css, item),
+				itemLayout: ruleDeclarations(css, ".markdown.markdown li:global(.task-list-item)"),
+				checkbox: ruleDeclarations(css, ".markdown li :global(.task-list-item-checkbox)"),
+				struck: ruleDeclarations(css, struck),
+				struckAfterItem: ruleStart(css, struck) > ruleStart(css, item),
+				struckInk: ruleDeclarations(
+					css,
+					`${struck} :is(a:not(:global(.epitaxy-link-chip)), code:not(pre code))`,
+				),
+				subListScreenOnly: css.includes(screenSubList),
+				subList: ruleDeclarations(css, `${item} > :is(ul, ol)`),
+			},
+		).toStrictEqual(
+			{
+				listRule: false,
+				flexItemRule: false,
+				item:
+				{
+					"--md-sub-list": "block",
+				},
+				itemLayout:
+				{
+					"min-block-size": "1lh",
+					"padding-inline-start": "0",
+					"list-style-type": "none",
+				},
+				checkbox:
+				{
+					float: "inline-start",
+					"line-height": "inherit",
+					"accent-color": "var(--cds-fill-accent)",
+					"pointer-events": "none",
+					"margin-block": "0",
+					"margin-inline": "-1.375em 0.5em",
+					translate: "0 calc(0.5lh - 50%)",
+				},
+				struck:
+				{
+					color: "var(--color-secondary)",
+					"text-decoration-line": "line-through",
+					"text-decoration-color": "var(--cds-solid-muted)",
+					"--md-sub-list": "inline-block",
+				},
+				struckAfterItem: true,
+				struckInk:
+				{
+					color: "currentColor",
+				},
+				subListScreenOnly: true,
+				subList:
+				{
+					display: "var(--md-sub-list)",
+					"box-sizing": "border-box",
+					"vertical-align": "top",
+					"inline-size": "100%",
+				},
+			},
+		);
+	});
+
 	it("zeroes the block margins of every top-level block except hr, and of a failed diagram's nested note like upstream", () =>
 	{
 		expect(

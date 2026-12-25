@@ -131,25 +131,67 @@
 	padding-inline-start: 0.5em;
 }
 
-/* Task list checkboxes */
-.markdown :global(.contains-task-list)
+/* Upstream's task lists: the item stays normal text flow and its checkbox floats back into the list's indent.
+   --md-sub-list is how a nested list displays; an unchecked item inside a checked one resets it. */
+.markdown li:global(.task-list-item)
 {
-	list-style-type: none;
-	margin-left: 0;
+	--md-sub-list: block;
+}
+
+/* The doubled class beats the transcript `li` padding below. */
+.markdown.markdown li:global(.task-list-item)
+{
+	min-block-size: 1lh;
 	padding-inline-start: 0;
+	list-style-type: none;
 }
 
-.markdown :global(.task-list-item)
+.markdown li :global(.task-list-item-checkbox)
 {
-	display: flex;
-	align-items: baseline;
-	gap: 0.5rem;
+	float: inline-start;
+	line-height: inherit;
+	accent-color: var(--cds-fill-accent);
+	pointer-events: none;
+	margin-block: 0;
+	margin-inline: -1.375em 0.5em;
+	translate: 0 calc(0.5lh - 50%);
 }
 
-.markdown :global(.task-list-item-checkbox)
+/* Strikethrough text and checked task items share one look: secondary ink under a muted line. The line doesn't
+   reach into an inline-block, so a checked item's nested list takes the ink alone. */
+.markdown
+	:is(
+		s,
+		del,
+		li:global(.task-list-item):has(> input:first-child:checked, > p:first-child > input:first-child:checked)
+	)
 {
-	margin: 0;
-	accent-color: var(--accent-100);
+	color: var(--color-secondary);
+	text-decoration-line: line-through;
+	text-decoration-color: var(--cds-solid-muted);
+	--md-sub-list: inline-block;
+}
+
+.markdown
+	:is(
+		s,
+		del,
+		li:global(.task-list-item):has(> input:first-child:checked, > p:first-child > input:first-child:checked)
+	)
+	:is(a:not(:global(.epitaxy-link-chip)), code:not(pre code))
+{
+	color: currentColor;
+}
+
+@media screen
+{
+	.markdown li:global(.task-list-item) > :is(ul, ol)
+	{
+		display: var(--md-sub-list);
+		box-sizing: border-box;
+		vertical-align: top;
+		inline-size: 100%;
+	}
 }
 
 /* Upstream's quote: upright secondary ink, inset 7px, 14px inside its rule. */

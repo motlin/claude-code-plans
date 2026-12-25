@@ -767,10 +767,34 @@ function headingsUnder(state: StateCore): void
 	}
 }
 
+/**
+ * Upstream's task list markup on top of the plugin's: the list keeps its role without markers, the checkbox is named
+ * "done", and no space follows it (a loose item's `p` is `pre-wrap`, so the space would show).
+ */
+function taskListMarkup(state: StateCore): void
+{
+	for (const token of state.tokens)
+	{
+		if (
+			(token.type === "bullet_list_open" || token.type === "ordered_list_open") &&
+			token.attrGet("class") === "contains-task-list"
+		)
+			token.attrSet("role", "list");
+		if (token.type !== "inline") continue;
+		const [checkbox, text] = token.children ?? [];
+		// Raw HTML is off, so an html_inline token at this point is always the plugin's checkbox.
+		if (checkbox?.type !== "html_inline") continue;
+		checkbox.content = checkbox.content.replace("<input ", '<input aria-label="done" ');
+		const label = defined(text, "task item text after its checkbox");
+		label.content = label.content.replace(/^ /, "");
+	}
+}
+
 /** The plugins and renderer overrides every cached instance shares. */
 function applyPlugins(instance: MarkdownIt): void
 {
 	instance.use(taskLists);
+	instance.core.ruler.after("github-task-lists", "task_list_markup", taskListMarkup);
 	instance.use(footnote);
 	instance.inline.ruler.before("link", "wikilink", wikiLink);
 	instance.core.ruler.push(ARTIFACT_LINK_TOKEN, artifactLinks);

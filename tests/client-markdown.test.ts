@@ -108,11 +108,30 @@ describe("renderMarkdownToHtml", () =>
 		);
 	});
 
-	it("renders task lists via markdown-it-task-lists plugin", () =>
+	it("renders task lists with upstream's list role and checkbox name, and no space between checkbox and text", () =>
 	{
-		const result = renderMarkdownToHtml("- [ ] unchecked\n- [x] checked");
-		expect(result).toContain('type="checkbox"');
-		expect(result).toContain("checked");
+		const checkbox = '<input aria-label="done" class="task-list-item-checkbox" disabled="" type="checkbox">';
+		const ticked =
+			'<input aria-label="done" class="task-list-item-checkbox" checked="" disabled="" type="checkbox">';
+
+		expect(
+			{
+				nested: renderMarkdownToHtml("- [ ] open\n- [x] done\n  1. [ ] `cup`"),
+				loose: renderMarkdownToHtml("- [ ] open\n\n- [x] done"),
+				plain: renderMarkdownToHtml("- item"),
+			},
+		).toStrictEqual(
+			{
+				nested:
+					`<ul class="contains-task-list" role="list">\n<li class="task-list-item">${checkbox}open</li>\n` +
+					`<li class="task-list-item">${ticked}done\n<ol class="contains-task-list" role="list">\n` +
+					`<li class="task-list-item">${checkbox}<code>cup</code></li>\n</ol>\n</li>\n</ul>\n`,
+				loose:
+					`<ul class="contains-task-list" role="list">\n<li class="task-list-item">\n<p>${checkbox}open</p>\n</li>\n` +
+					`<li class="task-list-item">\n<p>${ticked}done</p>\n</li>\n</ul>\n`,
+				plain: "<ul>\n<li>item</li>\n</ul>\n",
+			},
+		);
 	});
 
 	it("renders footnotes via markdown-it-footnote plugin", () =>
