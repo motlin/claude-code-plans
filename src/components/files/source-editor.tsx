@@ -28,7 +28,7 @@ import
 
 import {type HashLineRange, useLineHash} from "../../hooks/use-line-hash";
 import type {LineSelection} from "../../lib/find-in-file";
-import {lineBreakOf, sameExceptLineBreaks, withLineBreak} from "../../lib/line-endings";
+import {lineBreakOf, sameExceptLineBreaks, splitByteOrderMark, withLineBreak} from "../../lib/line-endings";
 import {createAutoSave, type SaveReason} from "../../lib/source-save";
 import
 {
@@ -54,6 +54,7 @@ export interface SourceEditorHandle
 {
 	/** Replace the document with `text` (the disk contents) and report it clean. */
 	reset(text: string): void;
+	/** The document as it would be saved, with the file's byte order mark. */
 	getValue(): string | undefined;
 	focus(): void;
 	hasFocus(): boolean;
@@ -150,6 +151,25 @@ function lineSeparatorExtension(lineBreak: string): Extension
 /** Marks document changes made from the disk contents, which are not edits. */
 const fromDisk = Annotation.define<boolean>();
 
+/** Upstream `jp`: an edit that leaves a byte order mark first in the document, such as a paste, also deletes it. */
+const dropByteOrderMark = EditorState.transactionFilter.of((transaction) =>
+	transaction.docChanged &&
+	transaction.annotation(fromDisk) !== true &&
+	transaction.newDoc.sliceString(0, 1) === "\uFEFF"
+		? [
+				transaction,
+				{
+					changes:
+					{
+						from: 0,
+						to: 1,
+					},
+					sequential: true,
+				},
+			]
+		: transaction,
+);
+
 function wrapExtension(wordWrap: boolean): Extension
 {
 	return wordWrap ? [EditorView.lineWrapping, hangingIndent()] : [];
@@ -240,10 +260,17 @@ export function SourceEditor(props: SourceEditorProps)
 		latest.current = props;
 	});
 
+	/** Upstream `qp`: the document never holds the file's byte order mark. */
+	const textOf = useCallback(
+		(state: EditorState) => splitByteOrderMark(disk.current).byteOrderMark + state.sliceDoc(),
+		[],
+	);
+
 	const replaceFromDisk = useCallback(
 		(view: EditorView, text: string) =>
 		{
-			const lineBreak = lineBreakOf(text);
+			const {body} = splitByteOrderMark(text);
+			const lineBreak = lineBreakOf(body);
 			// A dispatch of its own: CodeMirror splits inserted text with the separator from before the transaction.
 			if (lineBreak !== view.state.lineBreak)
 			{
@@ -259,7 +286,7 @@ export function SourceEditor(props: SourceEditorProps)
 					{
 						from: 0,
 						to: view.state.doc.length,
-						insert: withLineBreak(text, lineBreak),
+						insert: withLineBreak(body, lineBreak),
 					},
 					annotations: fromDisk.of(true),
 				},
@@ -273,7 +300,7 @@ export function SourceEditor(props: SourceEditorProps)
 	{
 		const parent = hostRef.current;
 		if (!parent) return undefined;
-		const isDirty = (view: EditorView) => !sameExceptLineBreaks(view.state.sliceDoc(), disk.current);
+		const isDirty = (view: EditorView) => !sameExceptLineBreaks(textOf(view.state), disk.current);
 		const auto = createAutoSave(
 			{
 				save: (reason) =>
@@ -281,20 +308,22 @@ export function SourceEditor(props: SourceEditorProps)
 					const view = viewRef.current;
 					if (!view) return;
 					const {autoSave = false, onSave} = latest.current;
-					if (reason === "explicit" || (autoSave && isDirty(view))) onSave?.(view.state.sliceDoc(), reason);
+					if (reason === "explicit" || (autoSave && isDirty(view))) onSave?.(textOf(view.state), reason);
 				},
 			},
 		);
-		const lineBreak = lineBreakOf(initial.value);
+		const {body} = splitByteOrderMark(initial.value);
+		const lineBreak = lineBreakOf(body);
 		const view = new EditorView(
 			{
 				parent,
 				state: EditorState.create(
 					{
-						doc: withLineBreak(initial.value, lineBreak),
+						doc: withLineBreak(body, lineBreak),
 						extensions: [
 							compartments.lineSeparator.of(lineSeparatorExtension(lineBreak)),
 							EditorView.clipboardInputFilter.of((text, state) => withLineBreak(text, state.lineBreak)),
+							dropByteOrderMark,
 							Prec.high(
 								keymap.of([
 									{
@@ -416,7 +445,7 @@ export function SourceEditor(props: SourceEditorProps)
 			viewRef.current = null;
 			latest.current.onChange?.(false);
 		};
-	}, [compartments, initial]);
+	}, [compartments, initial, textOf]);
 
 	useImperativeHandle(
 		ref,
@@ -427,7 +456,7 @@ export function SourceEditor(props: SourceEditorProps)
 				const view = viewRef.current;
 				if (view) replaceFromDisk(view, text);
 			},
-			getValue: () => viewRef.current?.state.sliceDoc(),
+			getValue: () => (viewRef.current ? textOf(viewRef.current.state) : undefined),
 			focus: () => viewRef.current?.focus(),
 			hasFocus: () => viewRef.current?.hasFocus ?? false,
 			goTo: (target, column = 1) =>
@@ -492,7 +521,7 @@ export function SourceEditor(props: SourceEditorProps)
 				};
 			},
 		}),
-		[replaceFromDisk],
+		[replaceFromDisk, textOf],
 	);
 
 	// Upstream `Zr`: new disk contents replace a clean document and leave a dirty draft alone.
@@ -502,7 +531,8 @@ export function SourceEditor(props: SourceEditorProps)
 		disk.current = value;
 		const view = viewRef.current;
 		if (!view || value === previous) return;
-		if (sameExceptLineBreaks(view.state.sliceDoc(), previous)) replaceFromDisk(view, value);
+		if (sameExceptLineBreaks(view.state.sliceDoc(), splitByteOrderMark(previous).body))
+			replaceFromDisk(view, value);
 	}, [value, replaceFromDisk]);
 
 	useEffect(() =>

@@ -189,7 +189,8 @@ export async function handleFileWrite(
 	if (stale !== null) return stale;
 	try
 	{
-		await writeFileAtomically(target, await request.text());
+		// `request.text()` would drop a leading byte order mark.
+		await writeFileAtomically(target, Buffer.from(await request.arrayBuffer()).toString("utf8"));
 	}
 	catch
 	{

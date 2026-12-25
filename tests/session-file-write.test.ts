@@ -240,6 +240,13 @@ describe("PUT /api/file/$", () =>
 		);
 	});
 
+	it("writes a leading byte order mark and CRLF byte for byte", async () =>
+	{
+		const target = join(root, "inside.ts");
+		const response = await handleFileWrite(put(target, "\uFEFFb\r\n"), encodeFilePath(target), configPath);
+		expect([response.status, [...readFileSync(target)]]).toStrictEqual([204, [0xef, 0xbb, 0xbf, 98, 13, 10]]);
+	});
+
 	it("refuses a cross-site write", async () =>
 	{
 		const target = join(root, "inside.ts");

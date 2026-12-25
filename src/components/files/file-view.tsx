@@ -23,6 +23,7 @@ import type {AttachContextHandler, ContextAttachment} from "../../lib/context-at
 import {formatFileSize, imageContentType, isMarkdownPath, normalizeFileTabSize} from "../../lib/file-preview";
 import {editableMarkdownTarget} from "../../lib/file-edit";
 import {fileRefTexts} from "../../lib/client-markdown";
+import {splitByteOrderMark} from "../../lib/line-endings";
 import {fromMdSlug} from "../../lib/md-slug";
 import {useResolvedFileRefs} from "../use-resolved-file-refs";
 import {FileTypeIcon} from "../file-type-icon";
@@ -437,13 +438,15 @@ export function FileView({
 	const sourceMode = edit.editor === null && content !== undefined && content !== "" && (!markdown || showSource);
 	// detectLanguage leaves markdown out for diffs; source mode still highlights it like upstream.
 	const language = fileViewerLanguage(path) ?? (markdown ? "markdown" : null);
-	const tokens = useHighlightedLines(sourceMode ? content : "", language);
+	// Colours and matches are placed by column in the editor, whose document has no byte order mark.
+	const sourceText = content === undefined ? undefined : splitByteOrderMark(content).body;
+	const tokens = useHighlightedLines(sourceMode && sourceText !== undefined ? sourceText : "", language);
 	const find = useFindInFile(
 		{
 			path,
 			viewerRef,
 			editorRef,
-			content,
+			content: sourceText,
 			sourceMode,
 			caretLine: caret.line,
 			line,

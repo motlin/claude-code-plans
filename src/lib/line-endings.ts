@@ -1,6 +1,7 @@
 /**
- * Line endings of an edited file, as upstream's File editor (`cbd02b8f2`) handles them: a document
- * has one line break, and texts that differ only in their line breaks count as the same.
+ * Line endings and byte order mark of an edited file, as upstream's File editor (`cbd02b8f2`)
+ * handles them: a document has one line break and no mark, and texts that differ only in their
+ * line breaks count as the same.
  */
 
 const LINE_BREAK = /\r\n|\r|\n/g;
@@ -17,6 +18,20 @@ export function lineBreakOf(text: string): "\n" | "\r\n"
 	const breaks = text.match(LINE_BREAK) ?? [];
 	const withCarriageReturn = breaks.filter((lineBreak) => lineBreak !== "\n");
 	return withCarriageReturn.length > breaks.length / 2 ? "\r\n" : "\n";
+}
+
+/** Upstream `Ua` and `Wa`: a leading U+FEFF, or "", and the text after it. */
+export function splitByteOrderMark(text: string):
+{
+	byteOrderMark: string;
+	body: string;
+}
+{
+	const byteOrderMark = text.startsWith("\uFEFF") ? "\uFEFF" : "";
+	return {
+		byteOrderMark,
+		body: text.slice(byteOrderMark.length),
+	};
 }
 
 /** Upstream `Gp` and `dD`. */

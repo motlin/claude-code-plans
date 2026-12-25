@@ -159,7 +159,7 @@ describe("memory-file route", () =>
 		const stale = await handleMemoryFilePut(put(file, "x", '"stale"'), "abc", deps);
 		const staleSummary = await summary(stale);
 		const etag = mtimeEtag(statSync(file).mtime);
-		const saved = await handleMemoryFilePut(put(file, "two\n", etag), "abc", deps);
+		const saved = await handleMemoryFilePut(put(file, "\uFEFFtwo\r\n", etag), "abc", deps);
 		const contents = readFileSync(file, "utf-8");
 		const newEtag = saved.headers.get("ETag");
 		const diskEtag = mtimeEtag(statSync(file).mtime);
@@ -203,7 +203,7 @@ describe("memory-file route", () =>
 					},
 				},
 				saved: 204,
-				contents: "two\n",
+				contents: "\uFEFFtwo\r\n",
 				newEtag: diskEtag,
 				missing:
 				{

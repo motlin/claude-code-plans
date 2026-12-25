@@ -2088,6 +2088,40 @@ describe("find in file", () =>
 		);
 	});
 
+	it("colours and searches a file as if its byte order mark were not there", async () =>
+	{
+		textFile(README, "\uFEFF# bob");
+		renderView(
+			{
+				path: README,
+			},
+		);
+		fireEvent.click(
+			await screen.findByRole(
+				"radio",
+				{
+					name: "Code",
+				},
+			),
+		);
+		await sourceLoaded();
+		const coloured = document.querySelector(".cm-line [class*=cm-shiki]")?.textContent;
+		act(() =>
+		{
+			editorView().dispatch(
+				{
+					selection:
+					{
+						anchor: 2,
+						head: 5,
+					},
+				},
+			);
+		});
+		openFind();
+		expect([coloured, findInput().value, counter()]).toStrictEqual(["# bob", "bob", "1 of 1"]);
+	});
+
 	it("pauses a slow regexp scan and continues it from Next match", async () =>
 	{
 		textFile(SOURCE, "hay\nhay\nhay\nneedle");

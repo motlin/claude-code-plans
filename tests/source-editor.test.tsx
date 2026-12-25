@@ -449,6 +449,60 @@ describe("SourceEditor editing", () =>
 		]);
 	});
 
+	it("hides a byte order mark, keeps it in saves, and drops one an edit would leave first", () =>
+	{
+		const ref = createRef<SourceEditorHandle>();
+		const value = "\uFEFFa\nb";
+		const {view, calls, rerender, handlers} = renderEditor(
+			{
+				ref,
+				value,
+				autoSave: true,
+			},
+		);
+		const current = () => [view.state.doc.toString(), ref.current!.getValue()];
+		const opened = current();
+		fireEvent.blur(view.contentDOM);
+		type(view, "!");
+		fireEvent.blur(view.contentDOM);
+		view.dispatch(
+			{
+				changes:
+				{
+					from: 0,
+					insert: "\uFEFFz",
+				},
+			},
+		);
+		const inserted = current();
+		ref.current!.reset(value);
+		const reset = current();
+		rerender(<SourceEditor ref={ref} value={"\uFEFFc"} autoSave ariaLabel="notes.md" {...handlers} />);
+		expect(
+			{
+				opened,
+				inserted,
+				reset,
+				reloaded: current(),
+				calls,
+			},
+		).toStrictEqual(
+			{
+				opened: ["a\nb", value],
+				inserted: ["za\nb!", "\uFEFFza\nb!"],
+				reset: ["a\nb", value],
+				reloaded: ["c", "\uFEFFc"],
+				calls: [
+					["change", true],
+					["save", "\uFEFFa\nb!", "blur"],
+					["change", true],
+					["change", false],
+					["change", false],
+				],
+			},
+		);
+	});
+
 	it("pastes LF text into a CRLF file as real lines", () =>
 	{
 		const ref = createRef<SourceEditorHandle>();

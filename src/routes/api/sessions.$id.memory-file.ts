@@ -100,7 +100,8 @@ export async function handleMemoryFilePut(
 	const {writeFileAtomically} = await import("../../lib/session-file-write");
 	try
 	{
-		await writeFileAtomically(path, await request.text());
+		// `request.text()` would drop a leading byte order mark.
+		await writeFileAtomically(path, Buffer.from(await request.arrayBuffer()).toString("utf8"));
 	}
 	catch
 	{
