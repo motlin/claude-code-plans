@@ -1351,7 +1351,65 @@ describe("Shell tabs", () =>
 			});
 			const activated = stripTabs();
 
-			const menu = await openTabMenu("Shell");
+			const pressShown = async (press: (shown: HTMLElement) => void) =>
+			{
+				const shown = tab("term:shell-1");
+				act(() =>
+				{
+					shown.focus();
+				});
+				press(shown);
+				await flush();
+				await waitFor(() =>
+				{
+					expect(focusedPanel()).toBe("Shell terminal");
+				});
+				return screen.queryAllByRole("menu").length;
+			};
+			const pressedShown =
+			{
+				hasPopup: tab("term:shell-1").getAttribute("aria-haspopup"),
+				expanded: tab("term:shell-1").getAttribute("aria-expanded"),
+				enter: await pressShown((shown) =>
+					fireEvent.keyDown(
+						shown,
+						{
+							key: "Enter",
+						},
+					),
+				),
+				space: await pressShown((shown) =>
+					fireEvent.keyDown(
+						shown,
+						{
+							key: " ",
+						},
+					),
+				),
+				tap: await pressShown((shown) =>
+					fireEvent(
+						shown,
+						new PointerEvent(
+							"click",
+							{
+								bubbles: true,
+								cancelable: true,
+								pointerType: "touch",
+							},
+						),
+					),
+				),
+			};
+
+			// The menu key still opens the tab's menu, as a right-click does.
+			fireEvent.keyDown(
+				tab("term:shell-1"),
+				{
+					key: "ContextMenu",
+				},
+			);
+			await flush();
+			const menu = await screen.findByRole("menu");
 			const menuItems = within(menu)
 				.getAllByRole("menuitem")
 				.map((item) => item.textContent);
@@ -1618,6 +1676,7 @@ describe("Shell tabs", () =>
 					headerMenu,
 					claudeStays,
 					activated,
+					pressedShown,
 					menuItems,
 					unnamedValue,
 					unnamedSaves,
@@ -1653,6 +1712,14 @@ describe("Shell tabs", () =>
 						["term:shell-1", "true", "Shell", "Close Shell"],
 						["term:shell-2", "false", "Shell 2", "Close Shell 2"],
 					],
+					pressedShown:
+					{
+						hasPopup: null,
+						expanded: null,
+						enter: 0,
+						space: 0,
+						tap: 0,
+					},
 					menuItems: [
 						"Close tab",
 						"Close other tabs",

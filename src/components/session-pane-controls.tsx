@@ -1019,8 +1019,8 @@ function SidePanelStrip({
 		focusShownTab(tabOf(shownId).reselect);
 	};
 	// Upstream's vertical tab bar keys: arrows, Home and End walk the tabs; Delete or Backspace closes the focused one.
-	// ⌃⇧←/→ moves it one place, and Enter or Space on the shown tab opens its menu. macOS sends no `contextmenu` for the
-	// menu keys, so they open it here.
+	// ⌃⇧←/→ moves it one place, and Enter or Space on the shown tab goes to its page if that takes focus, else opens its
+	// menu. macOS sends no `contextmenu` for the menu keys, so they open it here.
 	const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number, menu: TabMenu) =>
 	{
 		const id = strip[index];
@@ -1037,6 +1037,12 @@ function SidePanelStrip({
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const menuKey = event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
 		const pressesShown = (event.key === "Enter" || event.key === " ") && id === shownId;
+		if (pressesShown && tab.reselect !== undefined)
+		{
+			event.preventDefault();
+			if (!event.repeat) tab.reselect();
+			return;
+		}
 		if (hasMenu(menu) && ((isMac && menuKey) || pressesShown))
 		{
 			event.preventDefault();
@@ -1093,8 +1099,8 @@ function SidePanelStrip({
 							...(menu.stepRows.length === 0 ? [] : [`${hintId}-move`]),
 						];
 						const selected = shownId === id;
-						// Pressing the shown tab opens its menu, so only that tab says it has one.
-						const opensMenu = selected && hasMenu(menu);
+						// Pressing the shown tab opens its menu, unless the press goes to its page, so only that tab says it has one.
+						const opensMenu = selected && tab.reselect === undefined && hasMenu(menu);
 						const tabHidden = hidden.includes(id);
 						const share = stretch.get(id);
 						const minWidth = editing ? renaming.width + (share?.px ?? 0) : share?.minWidth;
