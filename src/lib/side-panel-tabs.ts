@@ -289,7 +289,8 @@ export function focusHeirOf(
 /**
  * The tabs whose panes are registered, as upstream's `Xn` keeps only tabs with a tile: a stored tab whose pane
  * the session no longer offers drops out, and the shown tab falls back to the last tab. A group whose tile is not
- * `placed` gives its tabs back to the main strip. With no tab left, a shown panel is empty and a hidden one is gone.
+ * `placed` gives its tabs back to the main strip; one that only lost the pane its tile is named after stays. With no
+ * tab left, a shown panel is empty and a hidden one is gone.
  */
 export function registeredTabs(
 	side: SidePanelTabs,
@@ -298,7 +299,7 @@ export function registeredTabs(
 ): SidePanelTabs | null
 {
 	const isTab = (kind: PaneKind) => kind !== "launcher" && has(kind);
-	const isPlaced = (group: SidePanelGroup) => isTab(group.tile) && placed(group.tile);
+	const isPlaced = (group: SidePanelGroup) => group.tabs.some(isTab) && placed(group.tile);
 	if (side.tabs.every(isTab) && side.groups.every((group) => isPlaced(group) && group.tabs.every(isTab))) return side;
 	const groups = side.groups.filter(isPlaced).map((group) =>
 	{
@@ -321,6 +322,48 @@ export function registeredTabs(
 			groups,
 		},
 	);
+}
+
+/** The groups whose tile is named after a pane no longer registered, each with a tab of its own to be named after. */
+export function staleGroupNames(
+	side: SidePanelTabs,
+	has: (kind: PaneKind) => boolean,
+	taken: readonly PaneKind[],
+): Array<
+{
+	from: PaneKind;
+	to: PaneKind;
+}>
+{
+	return side.groups.flatMap(({tile, tabs}) =>
+	{
+		const heir = has(tile) ? undefined : tabs.find((tab) => has(tab) && !taken.includes(tab));
+		return heir === undefined
+			? []
+			: [
+					{
+						from: tile,
+						to: heir,
+					},
+				];
+	});
+}
+
+/** Names the group in the tile `from` after `to`, keeping its tabs. */
+export function renameGroup(side: SidePanelTabs, from: PaneKind, to: PaneKind): SidePanelTabs
+{
+	return {
+		...side,
+		groups: side.groups.map((group) =>
+			group.tile === from
+				?
+					{
+						...group,
+						tile: to,
+					}
+				: group,
+		),
+	};
 }
 
 /** Shows `tab` in the strip that holds it. */

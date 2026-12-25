@@ -78,6 +78,7 @@ import
 	type OpenPaneOptions,
 	type PaneKind,
 	type PaneLayoutState,
+	renameTile,
 	type ResolvedNode,
 	type StackNode,
 	type TileId,
@@ -113,9 +114,12 @@ import
 	paneShownIn,
 	pickTab,
 	registeredTabs,
+	renameGroup,
 	selectTab,
 	showSidePanel,
+	type SidePanelGroup,
 	type SidePanelTabs,
+	staleGroupNames,
 	stripIn,
 	tileOfTab,
 	tilesWithout,
@@ -314,10 +318,12 @@ interface InternalHost
 	collapse: () => void;
 }
 
-/** The host's closes that a pane's guard can hold. */
+/** The host's closes, and moves that remount a pane, which its guard can hold. */
 interface Closes extends Pick<PaneHostApi, "closePane">, Pick<SidePanelApi, "closeTab">
 {
 	closeTile: (tile: PaneKind) => void;
+	placeTab: (tab: PaneKind, target: TileDropTarget) => void;
+	joinStrip: (tabs: readonly PaneKind[], front: PaneKind, drop: StripDrop) => void;
 }
 
 function tileIdsOf(node: LayoutNode): TileId[]
@@ -330,12 +336,24 @@ function isPaneKind(tileId: TileId): tileId is PaneKind
 	return tileId !== "chat";
 }
 
-/** Drops panes whose kind has no registered renderer, e.g. a persisted pane not ported yet. */
-function pruneUnregistered(state: PaneLayoutState, definitions: ReadonlyMap<PaneKind, PaneDefinition>): PaneLayoutState
+const NO_GROUPS: readonly SidePanelGroup[] = [];
+
+/**
+ * Drops panes whose kind has no registered renderer, e.g. a persisted pane not ported yet. The tile of a side panel
+ * group stays for its other tabs.
+ */
+function pruneUnregistered(
+	state: PaneLayoutState,
+	definitions: ReadonlyMap<PaneKind, PaneDefinition>,
+	groups: readonly SidePanelGroup[],
+): PaneLayoutState
 {
-	return tileIdsOf(state.root)
-		.filter(isPaneKind)
-		.filter((kind) => !definitions.has(kind))
+	const tiles = tileIdsOf(state.root).filter(isPaneKind);
+	const groupTiles = tiles.includes("launcher")
+		? groups.filter(({tabs}) => tabs.some((tab) => definitions.has(tab))).map(({tile}) => tile)
+		: [];
+	return tiles
+		.filter((kind) => !definitions.has(kind) && !groupTiles.includes(kind))
 		.reduce(
 			(acc, kind) =>
 				closePane(
@@ -447,7 +465,15 @@ function structureKey(node: LayoutNode): string
 function usePersistedLayout(
 	sessionId: string | null,
 	definitions: ReadonlyMap<PaneKind, PaneDefinition>,
-): [PaneLayoutState, (fn: LayoutUpdate) => void, boolean]
+	groups: readonly SidePanelGroup[],
+):
+{
+	savedLayout: PaneLayoutState;
+	saveUpdate: (fn: LayoutUpdate) => void;
+	/** Renames a tile, keeping the saved panes that are not registered. */
+	renameSaved: (from: PaneKind, to: PaneKind) => void;
+	loaded: boolean;
+}
 {
 	const [entry, setEntry] = useState<
 	{
@@ -484,7 +510,7 @@ function usePersistedLayout(
 			setEntry((prev) =>
 			{
 				if (prev.sessionId !== sessionId) return prev;
-				const shown = pruneUnregistered(prev.layout, definitions);
+				const shown = pruneUnregistered(prev.layout, definitions, groups);
 				const next = fn(shown);
 				// A no-op on the shown layout (a focus-in before the session page registers its panes) keeps the saved panes.
 				return next === shown
@@ -496,13 +522,33 @@ function usePersistedLayout(
 						};
 			});
 		},
-		[sessionId, definitions],
+		[sessionId, definitions, groups],
+	);
+	const renameSaved = useCallback(
+		(from: PaneKind, to: PaneKind) =>
+		{
+			setEntry((prev) =>
+				prev.sessionId === sessionId && tileIdsOf(prev.layout.root).includes(from)
+					?
+						{
+							sessionId,
+							layout: renameTile(prev.layout, from, to),
+						}
+					: prev,
+			);
+		},
+		[sessionId],
 	);
 
 	const loaded = entry.sessionId === sessionId;
 	const current = loaded ? entry.layout : defaultPaneLayout();
-	const layout = useMemo(() => pruneUnregistered(current, definitions), [current, definitions]);
-	return [layout, update, loaded];
+	const layout = useMemo(() => pruneUnregistered(current, definitions, groups), [current, definitions, groups]);
+	return {
+		savedLayout: layout,
+		saveUpdate: update,
+		renameSaved,
+		loaded,
+	};
 }
 
 function useElementSize(ref: RefObject<HTMLElement | null>):
@@ -1552,7 +1598,7 @@ function NodeView({
 	const hidden = host.hidden.has(node.tileId);
 	// Upstream's solo layout drops every tile that is neither expanded nor kept (`q9`), so it unmounts.
 	if (host.expanded !== null && !expanded && !hidden) return null;
-	const definition = host.definitions.get(node.tileId);
+	const definition = paneIn(node.tileId, host.groupFronts.get(node.tileId), host.definitions);
 	if (definition === undefined) return null;
 	const overlay = host.overlay?.tileId === node.tileId ? host.overlay : null;
 	// Upstream shared-20 `it`'s `top`: while the header is lifted, a pane on the top edge starts below the wide row.
@@ -2299,7 +2345,37 @@ export function TileHost({
 })
 {
 	const definitions = usePaneDefinitions();
-	const [savedLayout, saveUpdate, loaded] = usePersistedLayout(sessionId, definitions);
+	// Upstream bcb2865eb1's side panel group: the `launcher` tile's tabs, kept per session while the toggle hides it
+	// and stored beside the session's tile layout, so a reload brings the panel back with its tabs.
+	const [sideState, setSideState] = useState<
+	{
+		sessionId: string | null;
+		tabs: SidePanelTabs | null;
+		/** The panel has been shown since the session opened, so hiding it leaves panes to keep mounted. */
+		mounted: boolean;
+	}>(
+		{
+			sessionId: null,
+			tabs: null,
+			mounted: false,
+		},
+	);
+	useEffect(() =>
+	{
+		setSideState(
+			{
+				sessionId,
+				tabs: sessionId === null ? null : loadSidePanelTabs(sessionId),
+				mounted: false,
+			},
+		);
+	}, [sessionId]);
+	const storedSide = sideState.sessionId === sessionId ? sideState.tabs : null;
+	const {savedLayout, saveUpdate, renameSaved, loaded} = usePersistedLayout(
+		sessionId,
+		definitions,
+		storedSide?.groups ?? NO_GROUPS,
+	);
 	const phone = usePhoneSheet();
 	// A phone shows saved desktop columns stacked in one side column, and edits made there keep the saved columns.
 	const layout = useMemo(() => (phone ? fitPhoneLayout(savedLayout) : savedLayout), [phone, savedLayout]);
@@ -2336,33 +2412,7 @@ export function TileHost({
 	}, [requestedPane, loaded, definitions, update, onRequestedPaneHandled, fitWidth]);
 	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPaneKind), [layout.root]);
 
-	// Upstream bcb2865eb1's side panel group: the `launcher` tile's tabs, kept per session while the toggle hides it
-	// and stored beside the session's tile layout, so a reload brings the panel back with its tabs.
-	const [sideState, setSideState] = useState<
-	{
-		sessionId: string | null;
-		tabs: SidePanelTabs | null;
-		/** The panel has been shown since the session opened, so hiding it leaves panes to keep mounted. */
-		mounted: boolean;
-	}>(
-		{
-			sessionId: null,
-			tabs: null,
-			mounted: false,
-		},
-	);
-	useEffect(() =>
-	{
-		setSideState(
-			{
-				sessionId,
-				tabs: sessionId === null ? null : loadSidePanelTabs(sessionId),
-				mounted: false,
-			},
-		);
-	}, [sessionId]);
 	const sideShown = openKinds.includes("launcher");
-	const storedSide = sideState.sessionId === sessionId ? sideState.tabs : null;
 	// A panel closed other than by the toggle (its Close button, ⌘\) loses its tabs.
 	const side = useMemo(() =>
 	{
@@ -2666,6 +2716,20 @@ export function TileHost({
 		side,
 		parkedTiles,
 	]);
+	// A group whose tile is named after a pane the session stops offering takes another tab's name before that pane can
+	// come back as a tile of its own. After the retain effect, which knows the hosts by the names just rendered.
+	useLayoutEffect(() =>
+	{
+		if (side === null || storedSide === null) return;
+		const steps = staleGroupNames(side, (kind) => definitions.has(kind), openKinds);
+		if (steps.length === 0) return;
+		for (const {from, to} of steps)
+		{
+			contentHosts.rename(from, to);
+			renameSaved(from, to);
+		}
+		setSide(steps.reduce((panel, {from, to}) => renameGroup(panel, from, to), storedSide));
+	}, [side, storedSide, definitions, openKinds, contentHosts, renameSaved, setSide]);
 	const hiddenRef = useRef(hidden);
 	const focusReturnRef = useRef<FocusReturn | null>(null);
 	/** The tile focus sat in when ⇧⌘\ expanded a pane; read once by the hide effect. */
@@ -2769,12 +2833,26 @@ export function TileHost({
 		},
 		[side, sideShown, groupFronts, closeGuards, closeSideTabs, update],
 	);
-	/** Makes `tabs` tabs of the strip a drag was dropped on, in the place it was dropped. */
-	const joinStrip = useCallback(
-		(tabs: readonly PaneKind[], front: PaneKind, {at, before, ids}: StripDrop) =>
+	/** Gives `tab` a tile of its own at `target`, unless its pane holds the move, which remounts it. */
+	const placeTab = useCallback(
+		(tab: PaneKind, target: TileDropTarget) =>
 		{
+			if (side === null || closeGuards.hold([tab], () => closesRef.current?.placeTab(tab, target))) return;
+			setSide(tileTab(side, tab));
+			removeTabTiles(side, [tab], (state) => applyTileDrop(state, tab, target));
+		},
+		[side, closeGuards, setSide, removeTabTiles],
+	);
+	/** Makes `tabs` tabs of the strip a drag was dropped on, in the place it was dropped, unless a pane holds the move. */
+	const joinStrip = useCallback(
+		(tabs: readonly PaneKind[], front: PaneKind, drop: StripDrop) =>
+		{
+			const {at, before, ids} = drop;
 			if (side === null) return;
 			const into = at === "" ? undefined : PaneKindSchema.parse(at);
+			// The strip can go while a guard holds the move.
+			if (into !== undefined && !holdsTab(side, into)) return;
+			if (closeGuards.hold(tabs, () => closesRef.current?.joinStrip(tabs, front, drop))) return;
 			const joined = tabs.reduce((panel, tab) => untileTab(panel, tab, into), side);
 			const strip = ids.toSpliced(before === null ? ids.length : ids.indexOf(before), 0, ...tabs);
 			setSide(selectTab(orderStrip(joined, strip), front));
@@ -2797,7 +2875,7 @@ export function TileHost({
 				),
 			);
 		},
-		[side, setSide, removeTabTiles],
+		[side, closeGuards, setSide, removeTabTiles],
 	);
 	const drag = useTileDrag(rootRef, stackElements, layout, update, (tile, drop) =>
 	{
@@ -2830,12 +2908,7 @@ export function TileHost({
 				};
 			},
 			stripOf: (tab) => (side === null ? "" : (groupOf(side, tab)?.front ?? "")),
-			place: (tab, target) =>
-			{
-				if (side === null) return;
-				setSide(tileTab(side, tab));
-				removeTabTiles(side, [tab], (state) => applyTileDrop(state, tab, target));
-			},
+			place: placeTab,
 			join: (tab, drop) =>
 			{
 				joinStrip([tab], tab, drop);
@@ -3109,6 +3182,8 @@ export function TileHost({
 		closesRef.current =
 		{
 			closeTile,
+			placeTab,
+			joinStrip,
 			closeTab: sidePanel.closeTab,
 			closePane: api.closePane,
 		};

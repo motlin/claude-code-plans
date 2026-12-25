@@ -118,6 +118,25 @@ function GuardStandIn({held, onHost}: {held: Array<() => void>; onHost: (host: P
 	return <p>files pane body</p>;
 }
 
+/** A Files stand-in whose draft is unsaved while `edits.unsaved`; `edits.held` collects what waits for Discard. */
+function FileDraftStandIn({
+	edits,
+}: {
+	edits:
+	{
+		unsaved: boolean;
+		held: Array<() => void>;
+	};
+})
+{
+	usePaneCloseGuard("files", (proceed) =>
+	{
+		if (edits.unsaved) edits.held.push(proceed);
+		return edits.unsaved;
+	});
+	return <input aria-label="File draft" />;
+}
+
 /** A pane with a draft of its own, which logs its mounts and whether it is in sight. */
 function DraftStandIn({kind, log}: {kind: PaneKind; log: string[]})
 {
@@ -2568,25 +2587,31 @@ describe("SessionPaneControls", () =>
 		);
 	});
 
-	it("tears a tab out into a tile with its own strip, keeps it through a hide, and joins it back when dropped on the strip, and keeps the pane left in a strip when a close renames its tile", async () =>
+	it("tears a tab out into a tile with its own strip, keeps it through a hide, and joins it back when dropped on the strip, keeps the pane left in a strip when a close or a pane that is no longer offered renames its tile, and asks before a move drops unsaved edits", async () =>
 	{
 		registerKinds("links");
 		const log: string[] = [];
-		unregisters.push(
+		const registerTerminal = () =>
 			registerPane(
 				"terminal",
 				{
 					title: "terminal",
 					render: () => <DraftStandIn kind="terminal" log={log} />,
 				},
-			),
-		);
+			);
+		const unregisterTerminal = registerTerminal();
+		unregisters.push(unregisterTerminal);
+		const edits =
+		{
+			unsaved: false,
+			held: new Array<() => void>(),
+		};
 		unregisters.push(
 			registerPane(
 				"files",
 				{
 					title: "files",
-					render: () => <input aria-label="File draft" />,
+					render: () => <FileDraftStandIn edits={edits} />,
 				},
 			),
 		);
@@ -2607,8 +2632,8 @@ describe("SessionPaneControls", () =>
 		vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement)
 		{
 			const slot = this.closest<HTMLElement>("[data-tile-slot]");
-			const below = slot?.dataset["tileSlot"] === "terminal";
-			const split = document.querySelector('[data-tile-slot="terminal"]') !== null;
+			const below = slot !== null && !["chat", "launcher"].includes(slot.dataset["tileSlot"] ?? "");
+			const split = document.querySelectorAll("[data-tile-slot]").length > 2;
 			const top = below ? 400 : 0;
 			if (this.hasAttribute("data-vtb-id") || this.hasAttribute("data-side-panel-strip"))
 				return new DOMRect(480, top, 100, 28);
@@ -2814,6 +2839,84 @@ describe("SessionPaneControls", () =>
 				host.getAttribute("data-tile-host"),
 			),
 		};
+		// Moving the edited file's tab to another tile or strip remounts its pane, so its guard holds the move.
+		const tabs = stripTabs();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Toggle terminal",
+				},
+			),
+		);
+		await settle();
+		fireEvent.click(tabNamed("files"));
+		await settle();
+		const askedToMove = async (name: string, from: [number, number], to: [number, number]) =>
+		{
+			edits.unsaved = true;
+			const {groups: whileAsked} = await drag(name, from, to);
+			const held = edits.held.splice(0);
+			edits.unsaved = false;
+			act(() =>
+			{
+				for (const proceed of held) proceed();
+			});
+			await settle();
+			return {
+				held: held.length,
+				whileAsked,
+				discarded: groups(),
+			};
+		};
+		const tornAsked = await askedToMove("files", [500, 10], [800, 780]);
+		const joinedAsked = await askedToMove("files", [500, 410], [800, 10]);
+		const otherTab = await askedToMove("terminal", [500, 10], [800, 780]);
+		cleanup();
+
+		// A group's tile is named after a pane the session stops offering, with the panel shown and then hidden.
+		const unoffered: unknown[] = [];
+		let unregister = unregisterTerminal;
+		for (const hide of [false, true])
+		{
+			localStorage.clear();
+			showPanel(
+				["links"],
+				"links",
+				[],
+				[
+					{
+						tile: "terminal",
+						front: "files",
+						tabs: ["terminal", "files"],
+					},
+				],
+			);
+			await settle();
+			const input = screen.getByLabelText<HTMLInputElement>("File draft");
+			const kept = () => [groups(), screen.queryByLabelText("File draft") === input];
+			if (hide) fireEvent.click(sidePanelToggle());
+			await settle();
+			act(unregister);
+			await settle();
+			if (hide) fireEvent.click(sidePanelToggle());
+			await settle();
+			const gone = kept();
+			act(() =>
+			{
+				unregister = registerTerminal();
+			});
+			unregisters.push(unregister);
+			await settle();
+			unoffered.push(
+				{
+					gone,
+					back: kept(),
+					stored: loadSidePanelTabs("side-panel")?.groups,
+				},
+			);
+			cleanup();
+		}
 
 		expect(
 			{
@@ -2831,7 +2934,11 @@ describe("SessionPaneControls", () =>
 				added,
 				renamed,
 				promoted,
-				tabs: stripTabs(),
+				tabs,
+				tornAsked,
+				joinedAsked,
+				otherTab,
+				unoffered,
 			},
 		).toStrictEqual(
 			{
@@ -2937,6 +3044,61 @@ describe("SessionPaneControls", () =>
 					hosts: ["chat", "launcher"],
 				},
 				tabs: [["files", true]],
+				tornAsked:
+				{
+					held: 1,
+					whileAsked: [["", ["files", "terminal"], true]],
+					discarded: [
+						["", ["terminal"], true],
+						["files", ["files"], false],
+					],
+				},
+				joinedAsked:
+				{
+					held: 1,
+					whileAsked: [
+						["", ["terminal"], true],
+						["files", ["files"], false],
+					],
+					discarded: [["", ["terminal", "files"], true]],
+				},
+				otherTab:
+				{
+					held: 0,
+					whileAsked: [
+						["", ["files"], true],
+						["terminal", ["terminal"], false],
+					],
+					discarded: [
+						["", ["files"], true],
+						["terminal", ["terminal"], false],
+					],
+				},
+				// Showing the hidden panel again stores it without the pane that is gone.
+				unoffered: [["terminal", "files"], ["files"]].map((tabs) => (
+				{
+					gone: [
+						[
+							["", ["links"], true],
+							["files", ["files"], false],
+						],
+						true,
+					],
+					back: [
+						[
+							["", ["links"], true],
+							["files", tabs, false],
+						],
+						true,
+					],
+					stored: [
+						{
+							tile: "files",
+							front: "files",
+							tabs,
+						},
+					],
+				})),
 			},
 		);
 	});
