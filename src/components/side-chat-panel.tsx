@@ -3,6 +3,7 @@ import {type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useR
 
 import {useBandEnter} from "../hooks/use-band-enter";
 import {useShortcutKeys} from "../hooks/use-shortcut";
+import {useSideChatScroll} from "../hooks/use-side-chat-scroll";
 import {insertAtCaret} from "../hooks/use-type-to-focus";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {isButtonish, isEditableTarget, isInModalLayer} from "../lib/shortcuts/match";
@@ -27,6 +28,7 @@ import {NoticeBanner} from "./notice-banner";
 import {PaneHeaderRow} from "./panes/pane-header-row";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "./panes/pane-pages-context";
 import type {PaneChrome} from "./panes/pane-registry";
+import {ScrollToBottomButton} from "./scroll-to-bottom-button";
 import {SIDE_CHAT_LABEL, SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
 import {SideChatRequestError, SideChatTurn, SideChatWorkingLine} from "./side-chat-turn";
 import {Shortcut} from "./ui/shortcut";
@@ -111,7 +113,6 @@ export function SideChatPanel({
 	const {entries, excerpts, draft, error, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
-	const scrollerRef = useRef<HTMLDivElement>(null);
 	// The empty-state note fades in as upstream's epitaxy-band-enter when /clear brings it back.
 	const bandSlot = useBandEnter<HTMLDivElement>();
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
@@ -136,11 +137,13 @@ export function SideChatPanel({
 		if (shown) inputRef.current?.focus();
 	}, [shown, excerpts.length]);
 
-	useEffect(() =>
-	{
-		const scroller = scrollerRef.current;
-		if (scroller !== null) scroller.scrollTop = scroller.scrollHeight;
-	}, [lastEntry?.answer, entries.length, shown]);
+	const {scrollerRef, awayFromEnd, scrollToBottom} = useSideChatScroll(
+		{
+			sessionId,
+			entries,
+			shown,
+		},
+	);
 
 	function send()
 	{
@@ -218,10 +221,11 @@ export function SideChatPanel({
 		<div
 			className={
 				variant === "docked"
-					? "shrink-0 px-md pb-md flex flex-col gap-2"
-					: "flex flex-col gap-2 border-t-[0.5px] border-strong p-2"
+					? "relative shrink-0 px-md pb-md flex flex-col gap-2"
+					: "relative flex flex-col gap-2 border-t-[0.5px] border-strong p-2"
 			}
 		>
+			{lastEntry !== undefined && <ScrollToBottomButton visible={awayFromEnd} onClick={scrollToBottom} />}
 			{error !== null && (
 				<SideChatRequestError
 					error={error}

@@ -1,6 +1,7 @@
-import {ArrowDown, ChevronDown} from "lucide-react";
+import {ChevronDown} from "lucide-react";
 import {useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject} from "react";
 import {findScrollContainer} from "./scroll-container";
+import {ScrollToBottomButton} from "./scroll-to-bottom-button";
 import {SESSION_DOCK_COLUMN_CLASS, SESSION_DOCK_OVERFLOW_CLASS} from "./dock-tokens";
 import {pinPromptInView} from "../lib/column-overflow";
 import
@@ -199,19 +200,7 @@ export function SessionDock({
 			<ChevronDown aria-hidden="true" className="size-3" />
 		</button>
 	) : (
-		<button
-			type="button"
-			aria-label="Scroll to bottom"
-			aria-hidden={awayFromBottom ? undefined : true}
-			inert={!awayFromBottom}
-			tabIndex={awayFromBottom ? 0 : -1}
-			onClick={scrollToBottom}
-			className={`absolute bottom-full mb-5 left-1/2 -translate-x-1/2 z-[1] inline-flex size-9 in-data-box-over:hidden items-center justify-center rounded-full border-[0.5px] border-white/10 bg-[oklab(0.243_0_0/0.8)] p-1 text-secondary backdrop-blur-[8px] not-dark:border-primary/10 not-dark:bg-white/80 not-dark:shadow-[0_2px_4px_rgb(11_11_11/0.07),0_6px_16px_rgb(11_11_11/0.08)] cursor-pointer transition-opacity duration-150 ${
-				awayFromBottom ? "opacity-100" : "opacity-0 pointer-events-none"
-			}`}
-		>
-			<ArrowDown className="size-5 mix-blend-luminosity" aria-hidden="true" />
-		</button>
+		<ScrollToBottomButton visible={awayFromBottom} onClick={scrollToBottom} />
 	);
 
 	// Upstream's chat column wraps the dock so a dock taller than its room scrolls instead of hiding the prompt.

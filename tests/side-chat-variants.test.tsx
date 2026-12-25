@@ -714,7 +714,7 @@ describe("SideChat variants", () =>
 					sidePane: "",
 					escapeOwner: "",
 					className: "epitaxy-side-chat flex h-full min-h-0 flex-col pt-md outline-none",
-					composerClassName: "shrink-0 px-md pb-md flex flex-col gap-2",
+					composerClassName: "relative shrink-0 px-md pb-md flex flex-col gap-2",
 				},
 				note:
 				{
