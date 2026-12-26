@@ -3,13 +3,13 @@ import {type KeyboardEvent, type ReactNode, useId} from "react";
 
 import {useShortcutKeys} from "../../hooks/use-shortcut";
 import {writeClipboardText} from "../../lib/clipboard";
-import {gitPrState, type GitPrState} from "../../lib/pr-status";
-import type {PullRequestState} from "../../lib/session-state";
+import type {GitPrState} from "../../lib/pr-status";
 import {AnimatedDiffStat} from "../diff-stat";
+import {GIT_PR_STATE_ICON_NAMES} from "../git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "../git-pr-state-labels";
 import {useToast} from "../toast-context";
 import {cdsButtonClass} from "../ui/cds-button";
-import {Icon, type IconName} from "../ui/icon";
+import {Icon} from "../ui/icon";
 import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger} from "../ui/menu";
 import {Tooltip} from "../ui/tooltip";
 import {RailGlyph} from "./rail-row";
@@ -173,46 +173,16 @@ export function RailChangesRow({
 	);
 }
 
-/** Upstream `Xs`: each PR state's glyph and its `--cds-text-git-*` tint (`r.glyph`, `r.tint.text`). */
-const PR_GLYPHS =
+/** Upstream `Xs`: each PR state's `--cds-text-git-*` tint (`r.tint.text`). */
+const PR_TINTS =
 {
-	opened:
-	{
-		icon: "GitPullRequest",
-		tint: "text-git-opened",
-	},
-	draft:
-	{
-		icon: "GitPullRequestDraft",
-		tint: "text-git-draft",
-	},
-	merged:
-	{
-		icon: "GitMergedSimple",
-		tint: "text-git-merged",
-	},
-	closed:
-	{
-		icon: "GitPullRequestClosed",
-		tint: "text-git-closed",
-	},
-	conflicting:
-	{
-		icon: "GitMergeConflict",
-		tint: "text-git-conflicting",
-	},
-	queued:
-	{
-		icon: "GitMergeQueue",
-		tint: "text-git-queued",
-	},
-} satisfies Record<
-	GitPrState,
-	{
-		icon: IconName;
-		tint: string;
-	}
->;
+	opened: "text-git-opened",
+	draft: "text-git-draft",
+	merged: "text-git-merged",
+	closed: "text-git-closed",
+	conflicting: "text-git-conflicting",
+	queued: "text-git-queued",
+} satisfies Record<GitPrState, string>;
 
 /** Upstream `gr`'s stacked form: the row footnote's "{repo} #N" wrap box. */
 const WRAP_BOX_CLASS =
@@ -283,7 +253,7 @@ export function RailChangesPrRow({
 	number: number;
 	/** The PR title, else the branch (upstream `prTitle ?? branchTitle`). */
 	title: string;
-	prState: PullRequestState;
+	prState: GitPrState;
 	diff:
 	{
 		added: number;
@@ -296,8 +266,6 @@ export function RailChangesPrRow({
 	const titleId = useId();
 	const repoId = useId();
 	const grouped = repoName !== undefined;
-	const state = gitPrState(prState);
-	const glyph = PR_GLYPHS[state];
 	const menuLabel = `More options for ${title}`;
 	const items = <PrMenuItems url={url} onOpenChanges={diff === null ? undefined : onOpen} />;
 	return (
@@ -316,10 +284,10 @@ export function RailChangesPrRow({
 				<span className="flex size-5 shrink-0 items-center justify-center">
 					<span
 						role="img"
-						aria-label={GIT_PR_STATE_LABELS[state]}
-						className={`inline-flex shrink-0 ${glyph.tint}`}
+						aria-label={GIT_PR_STATE_LABELS[prState]}
+						className={`inline-flex shrink-0 ${PR_TINTS[prState]}`}
 					>
-						<Icon name={glyph.icon} size="sm" />
+						<Icon name={GIT_PR_STATE_ICON_NAMES[prState]} size="sm" />
 					</span>
 				</span>
 				<div className="flex min-w-0 flex-1 flex-col gap-sm">

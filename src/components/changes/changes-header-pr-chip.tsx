@@ -1,24 +1,17 @@
 import {useRef} from "react";
 
 import {prGlyph, type PrStatus} from "../../lib/pr-status";
-import {PR_STATE_LABELS, type PullRequestSummary} from "../branch-strip-model";
+import type {PullRequestSummary} from "../branch-strip-model";
+import {GIT_PR_STATE_ICON_NAMES} from "../git-pr-state-icons";
+import {GIT_PR_STATE_LABELS} from "../git-pr-state-labels";
 import {openablePrUrl} from "../../lib/pr-url";
 import {PrLinkContextMenu} from "../pr-link-context-menu";
 import {cdsButtonClass} from "../ui/cds-button";
-import {Icon, type IconName} from "../ui/icon";
+import {Icon} from "../ui/icon";
 import {Pulse} from "../ui/pulse";
 import {CHIP_ROOM_CLASS, usePrChipRoom} from "./pr-chip-room";
 
 type PrChecks = NonNullable<PrStatus["checks"]>;
-
-/** Upstream `MY`: the PR state glyph. */
-const PR_STATE_ICON_NAMES: Record<PrStatus["state"], IconName> =
-{
-	open: "GitPullRequest",
-	draft: "GitPullRequestDraft",
-	merged: "GitMergedSimple",
-	closed: "GitPullRequestClosed",
-};
 
 /** Upstream `wr`'s CI labels and the Pulse colour for each. */
 function ciStatus(checks: PrChecks):
@@ -71,7 +64,8 @@ function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; 
 		},
 	);
 	const status = pr.status;
-	const label = status === undefined ? `#${pr.number}` : `#${pr.number} · ${PR_STATE_LABELS[status.state]}`;
+	const state = status === undefined ? undefined : prGlyph(status).state;
+	const label = state === undefined ? `#${pr.number}` : `#${pr.number} · ${GIT_PR_STATE_LABELS[state]}`;
 	const iconOnly = room !== "number";
 	return (
 		<span
@@ -94,15 +88,12 @@ function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; 
 						<span className="inline-flex min-w-0 items-center gap-1">
 							<span className="-ms-1 inline-flex">
 								<Icon
-									name={status === undefined ? "GitPullRequest" : PR_STATE_ICON_NAMES[status.state]}
+									name={state === undefined ? "GitPullRequest" : GIT_PR_STATE_ICON_NAMES[state]}
 									customSize={14}
 									bold
 									style={
 									{
-										color:
-											status === undefined
-												? undefined
-												: `var(--color-git-${prGlyph(status).state})`,
+										color: state === undefined ? undefined : `var(--color-git-${state})`,
 									}}
 								/>
 							</span>

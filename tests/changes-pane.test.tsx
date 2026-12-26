@@ -4813,7 +4813,7 @@ describe("ChangesPane PR chip", () =>
 		);
 	});
 
-	it("labels failing and in-progress checks, and hides CI on a merged PR", () =>
+	it("labels failing and in-progress checks, hides CI on a merged PR, and draws a conflicting PR as one", () =>
 	{
 		const labels = [
 			{
@@ -4838,6 +4838,11 @@ describe("ChangesPane PR chip", () =>
 				...DRAFT_56,
 				state: "merged" as const,
 			},
+			{
+				...DRAFT_56,
+				state: "open" as const,
+				conflicting: true,
+			},
 		].map((pr) =>
 		{
 			const view = renderWithPr(pr);
@@ -4845,11 +4850,24 @@ describe("ChangesPane PR chip", () =>
 				.queryAllByRole("img")
 				.map((img) => img.getAttribute("aria-label"))
 				.filter((label) => label?.startsWith("CI:"));
+			const link = view.container.querySelector("[data-chip-room] a");
+			const icon = link?.querySelector("svg");
+			const result = [link?.getAttribute("aria-label"), icon?.classList[1], icon?.style.color, found];
 			view.unmount();
-			return found;
+			return result;
 		});
 
-		expect(labels).toStrictEqual([["CI: checks failing"], ["CI: checks in progress"], []]);
+		expect(labels).toStrictEqual([
+			["#56 · Draft", "lucide-git-pull-request-draft", "var(--color-git-draft)", ["CI: checks failing"]],
+			["#56 · Draft", "lucide-git-pull-request-draft", "var(--color-git-draft)", ["CI: checks in progress"]],
+			["#56 · Merged", "lucide-git-merge", "var(--color-git-merged)", []],
+			[
+				"#56 · Merge conflicts",
+				"lucide-git-merge-conflict",
+				"var(--color-git-conflicting)",
+				["CI: all checks passed"],
+			],
+		]);
 	});
 
 	it("renders no chip without an http(s) PR url", () =>

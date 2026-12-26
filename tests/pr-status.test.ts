@@ -1314,7 +1314,7 @@ describe("PR state in the session summary", () =>
 
 describe("PR row glyph", () =>
 {
-	it("maps each PR state to its upstream git colour state", () =>
+	it("maps each PR state to its upstream git colour state, an open PR's conflict after requested changes (upstream A_)", () =>
 	{
 		expect(
 			(
@@ -1335,6 +1335,28 @@ describe("PR row glyph", () =>
 						number: 9,
 						state: "closed",
 					},
+					{
+						number: 10,
+						state: "open",
+						review: "APPROVED",
+						conflicting: true,
+					},
+					{
+						number: 11,
+						state: "open",
+						review: "CHANGES_REQUESTED",
+						conflicting: true,
+					},
+					{
+						number: 12,
+						state: "open",
+						conflicting: false,
+					},
+					{
+						number: 13,
+						state: "draft",
+						conflicting: true,
+					},
 				] as const
 			).map(prGlyph),
 		).toStrictEqual([
@@ -1353,6 +1375,22 @@ describe("PR row glyph", () =>
 			{
 				number: 9,
 				state: "closed",
+			},
+			{
+				number: 10,
+				state: "conflicting",
+			},
+			{
+				number: 11,
+				state: "opened",
+			},
+			{
+				number: 12,
+				state: "opened",
+			},
+			{
+				number: 13,
+				state: "draft",
 			},
 		]);
 	});

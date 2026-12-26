@@ -51,13 +51,4 @@ export function pullRequestSummary(session: BranchStripSession)
 	};
 }
 
-/** A PR state's name, as upstream's `M1` labels it ("#56 · Draft"). */
-export const PR_STATE_LABELS =
-{
-	open: "Open",
-	draft: "Draft",
-	merged: "Merged",
-	closed: "Closed",
-} as const;
-
 export type PullRequestSummary = NonNullable<ReturnType<typeof pullRequestSummary>>;

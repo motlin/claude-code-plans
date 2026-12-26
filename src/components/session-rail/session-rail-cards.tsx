@@ -36,7 +36,7 @@ import {autoCompactHint, type CompactActionState} from "../../lib/compact-action
 import {buildContextLegend, contextRefreshHint, type ContextBreakdown} from "../../lib/context-breakdown";
 import {formatContextSummary, formatTokenCount, formatUpdatedAgo, type ComposerUsage} from "../../lib/composer-state";
 import {changesTileId} from "../../lib/pane-layout";
-import type {PrStatus} from "../../lib/pr-status";
+import {prGlyph, type PrStatus} from "../../lib/pr-status";
 import {resolveStaleEngine} from "../../lib/stale-engine";
 import {requestFileOpen} from "../../lib/file-open-requests";
 import {gitHubBranchUrl} from "../../lib/git-branch";
@@ -878,7 +878,7 @@ function ChangesBody({
 					url={prUrl}
 					number={prNumber}
 					title={prStatus?.title ?? branch ?? `#${prNumber}`}
-					prState={prStatus?.state ?? "open"}
+					prState={prStatus === null ? "opened" : prGlyph(prStatus).state}
 					diff={
 						diff === null
 							? null

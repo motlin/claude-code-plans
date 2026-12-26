@@ -1,13 +1,4 @@
-import
-{
-	FolderGit2,
-	GitBranch,
-	GitMerge,
-	GitPullRequest,
-	GitPullRequestClosed,
-	GitPullRequestDraft,
-	X,
-} from "lucide-react";
+import {FolderGit2, GitBranch, GitPullRequest, X} from "lucide-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 
 import {requestChangesScope} from "../lib/changes-scope-request";
@@ -16,13 +7,15 @@ import
 	type BranchStripSession,
 	type LineCounts,
 	type PullRequestSummary,
-	PR_STATE_LABELS,
 	branchStripVisible,
 	middleTruncate,
 	pullRequestSummary,
 } from "./branch-strip-model";
 import {AnimatedDiffStat} from "./diff-stat";
+import {GIT_PR_STATE_ICON_NAMES} from "./git-pr-state-icons";
+import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
 import {type BranchStripTerminal, GithubCliStatus} from "./github-cli-status";
+import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {isRecord} from "../lib/narrow";
 import {prGlyph} from "../lib/pr-status";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
@@ -151,14 +144,6 @@ function DiffStatButton({sessionId, additions, deletions}: {sessionId: string; a
 const PR_REPOSITORY_BUTTON =
 	"inline-flex h-6 min-w-0 max-w-[160px] shrink cursor-pointer items-center rounded-r5 px-[5px] text-body opacity-60 transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus data-[popup-open]:bg-fill-ghost-hover";
 
-const PR_STATE_ICONS =
-{
-	open: GitPullRequest,
-	draft: GitPullRequestDraft,
-	merged: GitMerge,
-	closed: GitPullRequestClosed,
-};
-
 function PullRequestStripContent({
 	sessionId,
 	session,
@@ -169,8 +154,9 @@ function PullRequestStripContent({
 	pr: PullRequestSummary;
 })
 {
-	const color = pr.status === undefined ? undefined : `var(--color-git-${prGlyph(pr.status).state})`;
-	const Icon = pr.status === undefined ? GitPullRequest : PR_STATE_ICONS[pr.status.state];
+	const state = pr.status === undefined ? undefined : prGlyph(pr.status).state;
+	const color = state === undefined ? undefined : `var(--color-git-${state})`;
+	const Icon = state === undefined ? GitPullRequest : ICON_GLYPHS[GIT_PR_STATE_ICON_NAMES[state]];
 	const label = `#${pr.number}`;
 	const repositoryName = pr.repository?.slice(pr.repository.lastIndexOf("/") + 1).trim();
 	return (
@@ -234,7 +220,7 @@ function PullRequestStripContent({
 					color,
 				}}
 			>
-				{pr.status === undefined ? "Status unknown" : PR_STATE_LABELS[pr.status.state]}
+				{state === undefined ? "Status unknown" : GIT_PR_STATE_LABELS[state]}
 			</span>
 		</>
 	);

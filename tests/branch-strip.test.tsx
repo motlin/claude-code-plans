@@ -391,72 +391,94 @@ describe("BranchStrip", () =>
 		{
 			state: "open" as const,
 			label: "Open",
+			icon: "lucide-git-pull-request",
+			color: "var(--color-git-opened)",
 		},
 		{
 			state: "draft" as const,
 			label: "Draft",
+			icon: "lucide-git-pull-request-draft",
+			color: "var(--color-git-draft)",
 		},
 		{
 			state: "merged" as const,
 			label: "Merged",
+			icon: "lucide-git-merge",
+			color: "var(--color-git-merged)",
 		},
 		{
 			state: "closed" as const,
 			label: "Closed",
+			icon: "lucide-git-pull-request-closed",
+			color: "var(--color-git-closed)",
 		},
-	])("shows the known $state PR without misrepresenting session branch or edit totals", ({state, label}) =>
-	{
-		const view = renderStrip(
-			{
-				...SESSION,
-				gitBranch: "main",
-				pr: EXAMPLE_PR,
-				prStatus:
+		{
+			state: "open" as const,
+			conflicting: true,
+			label: "Merge conflicts",
+			icon: "lucide-git-merge-conflict",
+			color: "var(--color-git-conflicting)",
+		},
+	])(
+		"shows the known $label PR without misrepresenting session branch or edit totals",
+		({label, icon, color, ...status}) =>
+		{
+			const view = renderStrip(
 				{
-					number: EXAMPLE_PR.number,
-					url: EXAMPLE_PR.url,
-					state,
+					...SESSION,
+					gitBranch: "main",
+					pr: EXAMPLE_PR,
+					prStatus:
+					{
+						number: EXAMPLE_PR.number,
+						url: EXAMPLE_PR.url,
+						...status,
+					},
 				},
-			},
-			"session-alice",
-			STATUSLINE,
-		);
-		const link = view.getByRole(
-			"link",
-			{
-				name: "#100",
-			},
-		);
-		expect(
-			{
-				href: link.getAttribute("href"),
-				repo: view
-					.getByRole(
+				"session-alice",
+				STATUSLINE,
+			);
+			const link = view.getByRole(
+				"link",
+				{
+					name: "#100",
+				},
+			);
+			expect(
+				{
+					href: link.getAttribute("href"),
+					repo: view
+						.getByRole(
+							"button",
+							{
+								name: "Repository alice/example-repo",
+							},
+						)
+						.getAttribute("title"),
+					state: view.getByText(label).textContent,
+					stateColor: view.getByText(label).style.color,
+					icon: [...(strip(view)?.querySelector("svg")?.classList ?? [])].includes(icon),
+					branch: view.container.querySelector("[data-branch-name]"),
+					changes: view.queryByRole(
 						"button",
 						{
-							name: "Repository alice/example-repo",
+							name: "3,093 additions, 1 deletion",
 						},
-					)
-					.getAttribute("title"),
-				state: view.getByText(label).textContent,
-				branch: view.container.querySelector("[data-branch-name]"),
-				changes: view.queryByRole(
-					"button",
-					{
-						name: "3,093 additions, 1 deletion",
-					},
-				),
-			},
-		).toStrictEqual(
-			{
-				href: EXAMPLE_PR.url,
-				repo: EXAMPLE_PR.repository,
-				state: label,
-				branch: null,
-				changes: null,
-			},
-		);
-	});
+					),
+				},
+			).toStrictEqual(
+				{
+					href: EXAMPLE_PR.url,
+					repo: EXAMPLE_PR.repository,
+					state: label,
+					stateColor: color,
+					icon: true,
+					branch: null,
+					changes: null,
+				},
+			);
+		},
+	);
 
 	it.each([
 		undefined,

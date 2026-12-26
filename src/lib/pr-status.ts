@@ -345,21 +345,19 @@ const GIT_PR_STATES =
 	closed: "closed",
 } as const satisfies Record<PullRequestState, GitPrState>;
 
-/** A raw PR state's upstream git colour state. */
-export function gitPrState(state: PullRequestState): GitPrState
-{
-	return GIT_PR_STATES[state];
-}
-
-/** A PR status's number and upstream git colour state, for `PrTailGlyph`. */
+/**
+ * A PR status's number and the git state every PR glyph draws. Upstream's `A_`: an open PR's merge conflict shows
+ * unless changes were requested. Upstream also has glyphs for reviews, which `GitPrState` doesn't.
+ */
 export function prGlyph(pr: PrStatus):
 {
 	number: number;
 	state: GitPrState;
 }
 {
+	const conflicting = pr.state === "open" && pr.review !== "CHANGES_REQUESTED" && pr.conflicting === true;
 	return {
 		number: pr.number,
-		state: gitPrState(pr.state),
+		state: conflicting ? "conflicting" : GIT_PR_STATES[pr.state],
 	};
 }

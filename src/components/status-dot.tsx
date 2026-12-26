@@ -1,21 +1,13 @@
-import
-{
-	GitMerge,
-	GitMergeConflict,
-	GitPullRequest,
-	GitPullRequestArrow,
-	GitPullRequestClosed,
-	GitPullRequestDraft,
-	type LucideIcon,
-	TriangleAlert,
-} from "lucide-react";
+import {TriangleAlert} from "lucide-react";
 import type {CSSProperties} from "react";
+import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {sessionStateKindLabels} from "../lib/schema-choices";
 import type {PrEntry} from "../lib/pr-entries";
 import type {GitPrState} from "../lib/pr-status";
 import type {SessionStateKind} from "../lib/session-state";
 import {TOUCH_QUERY} from "../lib/touch-reveal";
 import {useMediaQuery} from "../lib/use-phone-sheet";
+import {GIT_PR_STATE_ICON_NAMES} from "./git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
 import {PrListCard} from "./sidebar/pr-list-card";
 import {Pulse} from "./ui/pulse";
@@ -25,17 +17,6 @@ import {ROW_MARK_TOOLTIP_DELAY_MS} from "./ui/tooltip-classes";
 
 /** The box every session state glyph is centred in. */
 export const STATE_ICON_CLASS = "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center";
-
-/** Upstream `Xs` PR glyphs, with the nearest lucide icon where upstream's has none (queued). */
-const PR_GLYPH_ICONS =
-{
-	opened: GitPullRequest,
-	draft: GitPullRequestDraft,
-	merged: GitMerge,
-	closed: GitPullRequestClosed,
-	conflicting: GitMergeConflict,
-	queued: GitPullRequestArrow,
-} satisfies Record<GitPrState, LucideIcon>;
 
 /** Upstream `tT place:"title"`: the row's 16px title tail, just left of the trailing status slot. */
 const PR_GLYPH_CLASS =
@@ -54,7 +35,7 @@ const PR_GLYPH_STYLE =
 export function PrTailGlyph({state, entries}: {state: GitPrState; entries: readonly PrEntry[]})
 {
 	const touch = useMediaQuery(TOUCH_QUERY);
-	const Icon = PR_GLYPH_ICONS[state];
+	const Icon = ICON_GLYPHS[GIT_PR_STATE_ICON_NAMES[state]];
 	const glyph = (
 		<span aria-hidden="true" data-pr-glyph={state} className={PR_GLYPH_CLASS} style={PR_GLYPH_STYLE}>
 			<Icon

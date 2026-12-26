@@ -2575,10 +2575,21 @@ describe("cards from local data", () =>
 			return row;
 		}
 
-		it("draws upstream's stacked form for a linked PR: one row with the PR glyph, title link, menu and a #N footnote with the stat", async () =>
+		it("draws upstream's stacked form for a conflicting linked PR: one row with the PR glyph, title link, menu and a #N footnote with the stat", async () =>
 		{
 			stubReducedMotion(true);
-			await renderChanges(FULL);
+			await renderChanges(
+				{
+					...FULL,
+					prStatus:
+					{
+						number: 42,
+						state: "open",
+						...FULL.prStatus,
+						conflicting: true,
+					},
+				},
+			);
 			const row = stackedRow();
 			const link = screen.getByRole(
 				"link",
@@ -2634,7 +2645,7 @@ describe("cards from local data", () =>
 					rowCount: 1,
 					row: ["DIV", null, null, "flex min-w-0 gap-sm gap-x-2.5 px-2 py-1"],
 					glyphSlot: "flex size-5 shrink-0 items-center justify-center",
-					glyph: ["img", "Open", "inline-flex shrink-0 text-git-opened"],
+					glyph: ["img", "Merge conflicts", "inline-flex shrink-0 text-git-conflicting"],
 					column: "flex min-w-0 flex-1 flex-col gap-sm",
 					titleBlock: "flex min-w-0 flex-col gap-0.5",
 					titleLine: "flex h-5 min-w-0 items-center gap-sm",
