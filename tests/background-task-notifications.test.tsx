@@ -502,7 +502,7 @@ describe("summarizeToolCallStats with background completions", () =>
 				],
 				[
 					{
-						command: true,
+						kind: "shell",
 						status: "completed",
 					},
 				],
@@ -531,7 +531,7 @@ describe("summarizeToolCallStats with background completions", () =>
 				],
 				[
 					{
-						command: false,
+						kind: "task",
 						status: "stopped",
 					},
 				],
@@ -562,7 +562,7 @@ describe("summarizeToolCallStats with background completions", () =>
 			],
 			[
 				{
-					command: true,
+					kind: "shell",
 					status: "failed",
 				},
 			],
@@ -602,7 +602,7 @@ describe("summarizeToolCallStats with background completions", () =>
 				],
 				[
 					{
-						command: false,
+						kind: "task",
 						status: "failed",
 					},
 				],
@@ -643,7 +643,7 @@ describe("summarizeToolCallStats with background completions", () =>
 			],
 			[
 				{
-					command: true,
+					kind: "shell",
 					status: "failed",
 					toolUseId: "toolu_launch",
 				},
@@ -730,12 +730,12 @@ describe("summarizeToolCallStats with background completions", () =>
 				],
 				[
 					{
-						command: true,
+						kind: "shell",
 						status: "failed",
 						toolUseId: "toolu_elsewhere",
 					},
 					{
-						command: true,
+						kind: "shell",
 						status: "failed",
 						toolUseId: "toolu_other",
 					},
@@ -769,15 +769,15 @@ describe("summarizeToolCallStats with background completions", () =>
 				],
 				[
 					{
-						command: true,
+						kind: "shell",
 						status: "stopped",
 					},
 					{
-						command: true,
+						kind: "shell",
 						status: "completed",
 					},
 					{
-						command: true,
+						kind: "shell",
 						status: "stopped",
 					},
 				],
@@ -838,7 +838,7 @@ describe("task notifications in the transcript", () =>
 			"toolu_agent_elsewhere",
 		);
 		const container = renderLines(laterRecords(agentNotice));
-		fireEvent.click(summaryButton(container, "Finished a background task, ran a command, 1 failed"));
+		fireEvent.click(summaryButton(container, "Finished a background agent, ran a command, 1 failed"));
 		const notice = container.querySelector("[data-background-notice]");
 		expect(
 			{
@@ -886,7 +886,7 @@ describe("task notifications in the transcript", () =>
 			"toolu_agent_elsewhere",
 		);
 		const container = renderLines(laterRecords(agentNotice));
-		fireEvent.click(summaryButton(container, "Finished a background task, ran a command, 1 failed"));
+		fireEvent.click(summaryButton(container, "Finished a background agent, ran a command, 1 failed"));
 		const notice = container.querySelector("[data-background-notice]");
 		expect(
 			{
@@ -906,7 +906,7 @@ describe("task notifications in the transcript", () =>
 		const container = renderLines(
 			records(COMPLETED.replace("<status>", "<task-type>local_workflow</task-type>\n<status>")),
 		);
-		fireEvent.click(summaryButton(container, "Ran a command, finished a background command"));
+		fireEvent.click(summaryButton(container, "Ran a command, finished a background workflow"));
 		expect(noticeChildren(container)[0]?.text).toBe("Background workflow completed");
 	});
 
@@ -1127,7 +1127,7 @@ describe("task notifications in the transcript", () =>
 					),
 			),
 		);
-		fireEvent.click(summaryButton(container, "Ran a command, finished a background task"));
+		fireEvent.click(summaryButton(container, "Ran a command, finished a background agent"));
 		expect(noticeChildren(container)).toStrictEqual([
 			{
 				text: "Background agent completed",
@@ -1239,7 +1239,7 @@ describe("task notifications in the transcript", () =>
 				running: new Map(),
 			},
 		);
-		fireEvent.click(summaryButton(container, "Finished a background task, ran a command, 1 failed"));
+		fireEvent.click(summaryButton(container, "Finished a background agent, ran a command, 1 failed"));
 		expect(
 			{
 				div: container.querySelectorAll("div[data-background-notice]").length,

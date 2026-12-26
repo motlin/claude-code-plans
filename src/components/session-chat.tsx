@@ -2489,7 +2489,10 @@ function failedLaunchIds({byLaunch}: BackgroundOutcomes): ReadonlySet<string>
 	return ids;
 }
 
-/** The stopped background tasks the group's TaskStop calls ended, as upstream folds them in. */
+/**
+ * The stopped background tasks the group's TaskStop calls ended, as upstream folds them in: with no
+ * task type, so even a stopped Bash launch reads "finished a background task (1 stopped)".
+ */
 function stopCompletions(calls: readonly ClientToolCall[], {stoppedBy}: BackgroundOutcomes): BackgroundCompletionLike[]
 {
 	return calls.flatMap((call) =>
@@ -2499,7 +2502,7 @@ function stopCompletions(calls: readonly ClientToolCall[], {stoppedBy}: Backgrou
 			? []
 			: [
 					{
-						command: false,
+						kind: "task",
 						status: "stopped",
 						toolUseId: launch.launchId,
 					},
@@ -10217,7 +10220,15 @@ function ToolCallSummary({
 							}
 						: call,
 				),
-				[...taskNotices.map((notice) => notice.notification), ...stopCompletions(calls, backgroundOutcomes)],
+				[
+					...taskNotices.map(({notification}) => (
+					{
+						kind: noticeKind(notification),
+						status: notification.status,
+						toolUseId: notification.toolUseId,
+					})),
+					...stopCompletions(calls, backgroundOutcomes),
+				],
 				failedLaunchIds(backgroundOutcomes),
 				{
 					leading: leadingPeers.length,

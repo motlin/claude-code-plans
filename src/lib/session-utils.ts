@@ -1,3 +1,4 @@
+import {sharedNoticeNouns, type NoticeKind} from "./background-notice-summary";
 import {isKeyOf, isRecord} from "./narrow";
 import {maskSecrets} from "./secret-mask";
 import {groupWordCase, groupWords, isBenignToolError, peerSendKey} from "./tool-labels";
@@ -814,8 +815,8 @@ export function splitTrailingFile(segments: readonly SummarySegment[]):
 /** A background task whose completion notification folded into a tool group. */
 export interface BackgroundCompletionLike
 {
-	/** A `run_in_background` Bash command rather than an agent or monitor. */
-	command: boolean;
+	/** The task's kind, which names it in the label. */
+	kind: NoticeKind;
 	status: "completed" | "failed" | "stopped";
 	/** The tool_use id of the call that launched the task. */
 	toolUseId?: string | null | undefined;
@@ -1505,9 +1506,9 @@ function buildSummarySegments(
 	}
 	if (completions.length > 0)
 	{
-		const noun = completions.every((completion) => completion.command) ? "command" : "task";
+		const [singular, plural] = sharedNoticeNouns(completions);
 		const stopped = completions.filter((completion) => completion.status === "stopped").length;
-		const rest = pluralize(completions.length, `a background ${noun}`, `{n} background ${noun}s`);
+		const rest = pluralize(completions.length, `a background ${singular}`, `{n} background ${plural}`);
 		const count = completions.length;
 		if (failedCompletions > 0)
 		{

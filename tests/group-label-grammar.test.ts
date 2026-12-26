@@ -1532,11 +1532,11 @@ describe("group label: cap", () =>
 			[bash(), tool("Grep"), tool("Glob"), tool("WebSearch")],
 			[
 				{
-					command: true,
+					kind: "shell",
 					status: "completed",
 				},
 				{
-					command: true,
+					kind: "shell",
 					status: "completed",
 				},
 			],
@@ -1570,6 +1570,37 @@ describe("group label: cap", () =>
 				},
 			},
 		);
+	});
+
+	it.each<
+	{
+		kinds: BackgroundCompletionLike["kind"][];
+		expected: string;
+	}>([
+		{
+			kinds: ["workflow"],
+			expected: "Finished a background workflow",
+		},
+		{
+			kinds: ["monitor", "monitor"],
+			expected: "Finished 2 background monitors",
+		},
+		{
+			kinds: ["shell", "workflow"],
+			expected: "Finished 2 background tasks",
+		},
+		{
+			kinds: ["agent"],
+			expected: "Finished a background agent",
+		},
+	])("names $kinds completions by their shared kind: $expected", ({kinds, expected}) =>
+	{
+		const completions = kinds.map((kind): BackgroundCompletionLike => (
+		{
+			kind,
+			status: "completed",
+		}));
+		expect(countedLabelText(summarizeToolCallStats([], completions))).toBe(expected);
 	});
 
 	it("totals failures and blocks over every segment, folded ones too, after the fold", () =>
@@ -1610,13 +1641,13 @@ describe("group label: received messages", () =>
 	const failedTask: BackgroundCompletionLike =
 	{
 		status: "failed",
-		command: false,
+		kind: "task",
 		toolUseId: null,
 	};
 	const finishedCommand: BackgroundCompletionLike =
 	{
 		status: "completed",
-		command: true,
+		kind: "shell",
 		toolUseId: null,
 	};
 
@@ -1790,7 +1821,7 @@ describe("group label: the fold keeps every leading part", () =>
 					[
 						{
 							status: "failed",
-							command: true,
+							kind: "shell",
 							toolUseId: null,
 						},
 					],
@@ -1815,7 +1846,7 @@ describe("group label: the fold keeps every leading part", () =>
 						? [
 								{
 									status: "failed",
-									command: true,
+									kind: "shell",
 									toolUseId: null,
 								},
 							]

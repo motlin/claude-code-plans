@@ -29,6 +29,19 @@ export const NOTICE_NOUNS =
 
 const PART_ORDER = ["completed", "failed", "stopped", "running"] as const satisfies readonly BackgroundTaskStatus[];
 
+/** The singular and plural noun for a set of notices: their shared kind's, or "task" for a mix. */
+export function sharedNoticeNouns(
+	notices: readonly
+	{
+		kind: NoticeKind;
+	}[],
+): readonly [string, string]
+{
+	const kinds = new Set(notices.map((notice) => notice.kind));
+	const [kind] = kinds.size === 1 ? [...kinds] : ["task" as const];
+	return NOTICE_NOUNS[kind ?? "task"];
+}
+
 /**
  * claude.ai/code's one row for two or more notifications in a slot: "23 background commands
  * completed, 1 stopped". Parts run completed, failed, stopped, running, each only when present;
@@ -36,9 +49,7 @@ const PART_ORDER = ["completed", "failed", "stopped", "running"] as const satisf
  */
 export function backgroundNoticeSummary(entries: readonly NoticeEntry[]): NoticePart[]
 {
-	const kinds = new Set(entries.map((entry) => entry.kind));
-	const [kind] = kinds.size === 1 ? [...kinds] : ["task" as const];
-	const [singular, plural] = NOTICE_NOUNS[kind ?? "task"];
+	const [singular, plural] = sharedNoticeNouns(entries);
 	const parts: NoticePart[] = [];
 	for (const key of PART_ORDER)
 	{

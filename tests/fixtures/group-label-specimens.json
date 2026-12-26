@@ -381,7 +381,7 @@
 		],
 		"completions": [
 			{
-				"command": false,
+				"kind": "task",
 				"status": "failed"
 			}
 		]
@@ -1196,11 +1196,11 @@
 		],
 		"completions": [
 			{
-				"command": true,
+				"kind": "shell",
 				"status": "completed"
 			},
 			{
-				"command": true,
+				"kind": "shell",
 				"status": "completed"
 			}
 		]
