@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {NewOutputStyleDialog} from "../src/components/new-output-style-dialog";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const STYLE_PATH = "/Users/alice/.claude/output-styles/terse.md";
 
@@ -129,6 +130,8 @@ describe("NewOutputStyleDialog", () =>
 				placeholder: describeField().getAttribute("placeholder"),
 				before,
 				after: (button("Create style") as HTMLButtonElement).disabled,
+				cancel: cdsButtonAnatomy(button("Cancel")),
+				create: cdsButtonAnatomy(button("Create style")),
 			},
 		).toStrictEqual(
 			{
@@ -138,6 +141,12 @@ describe("NewOutputStyleDialog", () =>
 				placeholder: "Short answers first, then detail. No filler words.",
 				before: true,
 				after: false,
+				cancel: restingCdsButton("secondary", "Cancel"),
+				create:
+				{
+					...restingCdsButton("primary", "Create style"),
+					type: "submit",
+				},
 			},
 		);
 	});
@@ -162,7 +171,10 @@ describe("NewOutputStyleDialog", () =>
 		await flush();
 		const drafting =
 		{
-			busy: button("Drafting…").getAttribute("aria-busy"),
+			busy: button("Create style").getAttribute("aria-busy"),
+			ariaDisabled: button("Create style").getAttribute("aria-disabled"),
+			create: cdsButtonAnatomy(button("Create style")),
+			announced: (await screen.findByText("Drafting…")).closest("[role=status]")?.parentElement?.tagName,
 			description: (describeField() as HTMLTextAreaElement).disabled,
 			name: (nameField() as HTMLInputElement).disabled,
 		};
@@ -178,6 +190,9 @@ describe("NewOutputStyleDialog", () =>
 				buttons: screen
 					.getAllByRole("button")
 					.map((element) => element.getAttribute("aria-label") ?? element.textContent),
+				reveal: cdsButtonAnatomy(button("Show in Finder")),
+				finish: cdsButtonAnatomy(button("Done")),
+				status: screen.queryByRole("status"),
 				created: onCreated.mock.calls,
 			},
 		).toStrictEqual(
@@ -185,6 +200,15 @@ describe("NewOutputStyleDialog", () =>
 				drafting:
 				{
 					busy: "true",
+					ariaDisabled: "true",
+					create:
+					{
+						...restingCdsButton("primary", "Create style"),
+						type: "submit",
+						// The spinner overlay.
+						others: 1,
+					},
+					announced: "BODY",
 					description: true,
 					name: true,
 				},
@@ -194,6 +218,9 @@ describe("NewOutputStyleDialog", () =>
 				},
 				done: "Created Terse. It appears in the menu after the next style refresh — pick it there.",
 				buttons: ["Close", "Show in Finder", "Done"],
+				reveal: restingCdsButton("secondary", "Show in Finder"),
+				finish: restingCdsButton("primary", "Done"),
+				status: null,
 				created: [["Terse"]],
 			},
 		);

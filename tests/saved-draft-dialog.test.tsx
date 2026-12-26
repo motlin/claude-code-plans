@@ -13,6 +13,7 @@ import
 	takeContextChips,
 	useContextChips,
 } from "../src/lib/context-attach";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const SESSION = "session-frank";
 const TEXT = "Frank's very long draft";
@@ -148,7 +149,7 @@ describe("Saved draft dialog", () =>
 				textarea: textarea.className.split(" ").includes("text-code"),
 				value: initial,
 				footer: footer?.className,
-				buttons: [...(footer?.querySelectorAll("button") ?? [])].map((button) => button.textContent),
+				buttons: [...(footer?.querySelectorAll("button") ?? [])].map(cdsButtonAnatomy),
 				before,
 				after: save.disabled,
 			},
@@ -162,7 +163,7 @@ describe("Saved draft dialog", () =>
 				textarea: true,
 				value: TEXT,
 				footer: "mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-				buttons: ["Cancel", "Save"],
+				buttons: [restingCdsButton("secondary", "Cancel"), restingCdsButton("primary", "Save")],
 				before: true,
 				after: false,
 			},

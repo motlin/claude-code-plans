@@ -3,7 +3,7 @@ import {useEffect, useRef, useState} from "react";
 
 import {ConfirmDialog} from "./confirm-dialog";
 import {RemoveSavedDraftConfirm} from "./remove-saved-draft-confirm";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
@@ -126,17 +126,10 @@ export function SavedDraftDialog({
 								/>
 							</div>
 							<div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-								<button type="button" onClick={requestClose} className={cdsButtonClass("secondary")}>
-									Cancel
-								</button>
-								<button
-									type="button"
-									disabled={readOnly || !dirty}
-									onClick={submit}
-									className={cdsButtonClass("primary")}
-								>
+								<CdsButton onClick={requestClose}>Cancel</CdsButton>
+								<CdsButton variant="primary" disabled={readOnly || !dirty} onClick={submit}>
 									Save
-								</button>
+								</CdsButton>
 							</div>
 						</div>
 						<ConfirmDialog

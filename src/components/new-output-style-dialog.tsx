@@ -4,7 +4,7 @@ import {type SubmitEvent, useEffect, useId, useRef, useState} from "react";
 import {createOutputStyle, validateNewOutputStyleName} from "../lib/api/output-styles";
 import {revealFileInFinder} from "../lib/api/file";
 import {ConfirmDialog} from "./confirm-dialog";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import {DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
@@ -232,22 +232,16 @@ export function NewOutputStyleDialog({
 									</div>
 								)}
 								<div className={DIALOG_FOOTER_CLASS}>
-									<button
-										type="button"
-										className={cdsButtonClass("secondary")}
-										onClick={requestClose}
-									>
-										Cancel
-									</button>
-									<button
+									<CdsButton onClick={requestClose}>Cancel</CdsButton>
+									<CdsButton
+										variant="primary"
 										type="submit"
 										disabled={!hasText}
-										aria-busy={drafting ? true : undefined}
-										aria-disabled={drafting ? true : undefined}
-										className={cdsButtonClass("primary")}
+										busy={drafting}
+										busyLabel="Drafting…"
 									>
-										{drafting ? "Drafting…" : "Create style"}
-									</button>
+										Create style
+									</CdsButton>
 								</div>
 							</form>
 						) : (
@@ -256,17 +250,12 @@ export function NewOutputStyleDialog({
 									{`Created ${done.name}. It appears in the menu after the next style refresh — pick it there.`}
 								</Dialog.Description>
 								<div className={DIALOG_FOOTER_CLASS}>
-									<button
-										type="button"
-										className={cdsButtonClass("secondary")}
-										disabled={notFound}
-										onClick={reveal}
-									>
+									<CdsButton disabled={notFound} onClick={reveal}>
 										{notFound ? "File not found" : "Show in Finder"}
-									</button>
-									<button type="button" className={cdsButtonClass("primary")} onClick={onClose}>
+									</CdsButton>
+									<CdsButton variant="primary" onClick={onClose}>
 										Done
-									</button>
+									</CdsButton>
 								</div>
 							</>
 						)}
