@@ -191,6 +191,7 @@ export function HomeComposer({
 		projects: startProjects,
 		selected: project,
 		select: setChosenProjectId,
+		dismiss: dismissProject,
 		launching,
 		setLaunching,
 	} = useHomeLaunchFolder();
@@ -576,6 +577,7 @@ export function HomeComposer({
 						projects={startProjects}
 						selected={project}
 						onSelect={setChosenProjectId}
+						onDismiss={dismissProject}
 						triggerRef={projectPickerRef}
 					/>
 				}

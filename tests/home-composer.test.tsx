@@ -35,6 +35,7 @@ import {projectsQueryOptions} from "../src/lib/api/projects";
 import {recentSessionsQueryOptions} from "../src/lib/api/sessions";
 import {getComposerDefaults} from "../src/lib/composer-state-server";
 import type {ComposerDefaults} from "../src/lib/composer-state";
+import {readDismissedRecentFolders} from "../src/lib/dismissed-recent-folders-store";
 import {FOLDER_PERMISSION_MODE_STORAGE_KEY} from "../src/lib/folder-permission-mode";
 import {requestHomeComposerPrefill} from "../src/lib/home-composer-focus";
 import {HomeDock} from "../src/components/home/home-dock";
@@ -2084,6 +2085,32 @@ describe("HomeComposer", () =>
 			expect(screen.queryByRole("listbox")).toBeNull();
 		});
 		expect(chip.textContent).toBe("newest");
+
+		// Dismissing the other folder hides it in this browser and leaves the picker open.
+		fireEvent.click(chip);
+		fireEvent.click(
+			(
+				await screen.findByRole(
+					"option",
+					{
+						name: "it's",
+					},
+				)
+			).querySelector("[data-dismiss-recent]")!,
+		);
+		expect(
+			{
+				options: screen.getAllByRole("option").map((option) => option.textContent),
+				dismissed: Object.keys(readDismissedRecentFolders()),
+				chip: chip.textContent,
+			},
+		).toStrictEqual(
+			{
+				options: ["newest"],
+				dismissed: ["/users/dev/it's"],
+				chip: "newest",
+			},
+		);
 	});
 
 	it("navigates to the new session when its SessionStart arrives over SSE, in the Focus view /focus picked for the draft", async () =>

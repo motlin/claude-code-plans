@@ -16,6 +16,7 @@ import {recentSessionsQueryOptions} from "../../lib/api/sessions";
 import
 {
 	clearRecentFolders,
+	dismissRecentFolder,
 	useDismissedRecentFolders,
 	visibleRecentProjects,
 } from "../../lib/dismissed-recent-folders-store";
@@ -129,6 +130,11 @@ export function useWorktreeState(): WorktreeState
 	}, [pref, draft, taken, used, opening]);
 }
 
+function dismissFolder({projectPath}: StartProject): void
+{
+	dismissRecentFolder(projectPath);
+}
+
 export const LaunchFolderContext = createContext<SharedLaunchFolder | null>(null);
 
 export interface HomeLaunchFolder
@@ -137,6 +143,8 @@ export interface HomeLaunchFolder
 	projects: StartProject[];
 	selected: StartProject | undefined;
 	select: (projectId: string) => void;
+	/** Hides a folder from `projects` in this browser until a new session is created in it. */
+	dismiss: (project: StartProject) => void;
 	/** True while the composer is starting a session (upstream's `starting`); folder rows drop out. */
 	launching: boolean;
 	setLaunching: (launching: boolean) => void;
@@ -173,6 +181,7 @@ export function useHomeLaunchFolder(): HomeLaunchFolder
 		projects: startProjects,
 		selected: startProjects.find((p) => p.id === chosenId) ?? startProjects[0],
 		select: setChosenId,
+		dismiss: dismissFolder,
 		launching,
 		setLaunching,
 	};

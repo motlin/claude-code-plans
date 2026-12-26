@@ -1,6 +1,6 @@
 // Base UI Popover, not ui/popover: combobox picker, anchored like Add repository.
 import {Popover} from "@base-ui/react/popover";
-import {Check, Folder} from "lucide-react";
+import {Check, Folder, X} from "lucide-react";
 import {type KeyboardEvent, type Ref, useContext, useId, useMemo, useRef, useState} from "react";
 
 import {useShortcut} from "../../hooks/use-shortcut";
@@ -23,7 +23,8 @@ import {useLayerClass} from "../ui/layer-depth";
  * "Choose a folder" menu (cc43287c9 `c8`): the eight most recent folders under "Recent" (the selected
  * one pinned in), each titled by its basename with the parent folder below it on a basename collision.
  * Typing filters every folder by absolute or `~/…` path, arrows move the active option, Enter or a
- * click selects it. Upstream shows its search only past eight recents; local keeps it always, since
+ * click selects it. A Recent row other than the selected one can be dismissed with its X, or with Delete or
+ * Backspace while the query is empty. Upstream shows its search only past eight recents; local keeps it always, since
  * it has no "Open folder…" escape hatch. The cloud-only "Troubleshoot GitHub connection" and
  * "Refresh list" rows have no local equivalent and are omitted.
  */
@@ -35,7 +36,7 @@ const POPUP_CLASS =
 const FOLDER_MENU_RECENT_LIMIT = 8;
 
 const OPTION_CLASS =
-	"flex min-h-6 shrink-0 cursor-default items-center gap-1 rounded-r5 px-2 select-none data-[highlighted]:bg-fill-ghost-hover";
+	"group/recent flex min-h-6 shrink-0 cursor-default items-center gap-1 rounded-r5 px-2 select-none data-[highlighted]:bg-fill-ghost-hover";
 
 /**
  * Upstream's described Menu.Item (`ot`): the body line centred in a control-height row on top, and the
@@ -48,6 +49,10 @@ const DESCRIBED_OPTION_CLASS = `${OPTION_CLASS} py-[calc((var(--cds-h-control)-v
  * the fizzy secondary (local `--menu-muted`, `rgba(255,255,255,0.57)` dark).
  */
 const FOLDER_DESCRIPTION_CLASS = "break-words text-footnote text-[var(--menu-muted)]";
+
+/** Upstream's "Remove from recent" X, shown on the highlighted row, or always on touch. */
+const DISMISS_CLASS =
+	"relative ms-xs grid size-icon shrink-0 place-items-center text-muted-as-secondary opacity-0 hover:bg-fill-ghost-hover hover:text-primary group-data-[highlighted]/recent:opacity-100 pointer-coarse:opacity-100";
 
 /** Upstream's eight most recent folders, the selection pinned in after them when it falls outside (`Bx`). */
 function recentFolders(projects: readonly StartProject[], selected: StartProject | undefined): readonly StartProject[]
@@ -78,6 +83,8 @@ interface ProjectPickerProps
 	projects: readonly StartProject[];
 	selected: StartProject | undefined;
 	onSelect: (projectId: string) => void;
+	/** Hides a folder from the list; without it, no row can be dismissed. */
+	onDismiss?: ((project: StartProject) => void) | undefined;
 	/** The trigger button, for callers that move focus to it. */
 	triggerRef?: Ref<HTMLButtonElement> | undefined;
 }
@@ -89,7 +96,7 @@ function keepFocusInPopup(popup: HTMLElement | null): boolean
 	return active === null || active === document.body || popup?.contains(active) === true;
 }
 
-export function ProjectPicker({projects, selected, onSelect, triggerRef}: ProjectPickerProps)
+export function ProjectPicker({projects, selected, onSelect, onDismiss, triggerRef}: ProjectPickerProps)
 {
 	const layer = useLayerClass("popover");
 	const baseId = useId();
@@ -122,7 +129,9 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 	const home = inferHome(projects.map((p) => p.projectPath));
 	const recentLabelId = `${baseId}-recent`;
 	const lastIndex = filtered.length - 1;
-	const active = filtered[activeIndex];
+	// Dismissing the last row shortens the list under the active index.
+	const highlightedIndex = Math.min(activeIndex, lastIndex);
+	const active = filtered[highlightedIndex];
 	const activeDescendant = active === undefined ? undefined : `${baseId}-${active.id}`;
 
 	const handleOpenChange = (next: boolean) =>
@@ -161,22 +170,40 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 		setOpen(false);
 	};
 
+	/** Dismisses `project`, or undefined where upstream has no X: the selected row and search results. */
+	const dismissal = (project: StartProject | undefined) =>
+		onDismiss === undefined || needle !== "" || project === undefined || project.id === selected?.id
+			? undefined
+			: () =>
+				{
+					onDismiss(project);
+				};
+
 	const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) =>
 	{
 		switch (event.key)
 		{
 			case "ArrowDown":
 				event.preventDefault();
-				setActiveIndex((index) => Math.min(lastIndex, index + 1));
+				setActiveIndex(Math.min(lastIndex, highlightedIndex + 1));
 				break;
 			case "ArrowUp":
 				event.preventDefault();
-				setActiveIndex((index) => Math.max(0, index - 1));
+				setActiveIndex(Math.max(0, highlightedIndex - 1));
 				break;
 			case "Enter":
 				event.preventDefault();
 				choose(active);
 				break;
+			case "Delete":
+			case "Backspace":
+			{
+				const dismiss = dismissal(active);
+				if (query !== "" || dismiss === undefined) return;
+				event.preventDefault();
+				dismiss();
+				break;
+			}
 			default:
 				break;
 		}
@@ -185,6 +212,7 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 	const options = filtered.map((p, index) =>
 	{
 		const isSelected = p.id === selected?.id;
+		const dismiss = dismissal(p);
 		const name = folderName(p.projectPath);
 		const parent = folderParent(p.projectPath, shownPaths, home);
 		return (
@@ -194,8 +222,9 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 				id={`${baseId}-${p.id}`}
 				role="option"
 				aria-selected={isSelected}
+				aria-keyshortcuts={dismiss === undefined ? undefined : "Delete"}
 				title={p.projectPath}
-				data-highlighted={index === activeIndex ? "" : undefined}
+				data-highlighted={index === highlightedIndex ? "" : undefined}
 				onMouseEnter={() =>
 				{
 					setActiveIndex(index);
@@ -204,8 +233,17 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 				{
 					event.preventDefault();
 				}}
-				onClick={() =>
+				onClick={(event) =>
 				{
+					if (
+						dismiss !== undefined &&
+						event.target instanceof Element &&
+						event.target.closest("[data-dismiss-recent]") !== null
+					)
+					{
+						dismiss();
+						return;
+					}
 					choose(p);
 				}}
 				className={parent === undefined ? OPTION_CLASS : DESCRIBED_OPTION_CLASS}
@@ -230,6 +268,22 @@ export function ProjectPicker({projects, selected, onSelect, triggerRef}: Projec
 						className={`size-3.5 shrink-0 text-accent-100${parent === undefined ? "" : " mt-[2.5px] self-start"}`}
 					/>
 				) : null}
+				{dismiss === undefined ? null : (
+					<>
+						<span className="flex w-0">
+							<span
+								data-dismiss-recent
+								aria-hidden="true"
+								title="Remove from recent"
+								className={DISMISS_CLASS}
+							>
+								<X className="size-3" />
+							</span>
+						</span>
+						{/* Upstream's empty check slot, which the zero-width X overflows into. */}
+						<span aria-hidden="true" className="size-icon shrink-0" />
+					</>
+				)}
 			</div>
 		);
 	});
