@@ -5,8 +5,10 @@ import {join} from "node:path";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat, type SessionChatProps} from "../src/components/session-chat";
+import {TailActionsOutletContext} from "../src/components/tail-actions-context";
 import {TranscriptActionsContext, type TranscriptActions} from "../src/components/transcript-actions-context";
 import {writeClipboardText} from "../src/lib/clipboard";
+import {createTailActionsOutlet} from "../src/lib/tail-actions-outlet";
 import {messageText} from "../src/lib/transcript-action-targets";
 import {processTranscript} from "../src/lib/transcript";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
@@ -854,6 +856,90 @@ describe("assistant display-span actions", () =>
 			},
 		);
 	});
+
+	it.each<
+	{
+		mode: TranscriptMode;
+		control: "toolbar" | "Copy";
+		barsWhileFocused: string[];
+	}>([
+		{
+			mode: "normal",
+			control: "toolbar",
+			barsWhileFocused: ["same bar in the outlet"],
+		},
+		{
+			mode: "normal",
+			control: "Copy",
+			barsWhileFocused: ["same bar in the outlet"],
+		},
+		// Verbose gives every record its own bar, so the appended one joins the held one.
+		{
+			mode: "verbose",
+			control: "Copy",
+			barsWhileFocused: ["same bar in the outlet", "new bar in the outlet"],
+		},
+	])(
+		"keeps focus on the $control of the last $mode reply's bar in the tail outlet through an append",
+		({mode, control, barsWhileFocused}) =>
+		{
+			const outlet = createTailActionsOutlet();
+			const conversation = (records: unknown[]) => (
+				<>
+					<TailActionsOutletContext.Provider value={outlet}>
+						{chat(
+							records,
+							{
+								transcriptMode: mode,
+							},
+						)}
+					</TailActionsOutletContext.Provider>
+					<div ref={outlet.set} data-testid="example-outlet" />
+				</>
+			);
+			const initial = [text("example-first", "Example first.")];
+			const appended = [...initial, text("example-last", "Example last.")];
+			const view = render(conversation(initial));
+			const bar = screen.getByRole("toolbar");
+			const focused = control === "toolbar" ? bar : button(bar, control);
+			const bars = () =>
+				screen
+					.getAllByRole("toolbar")
+					.map(
+						(element) =>
+							`${element === bar ? "same" : "new"} bar in the ${
+								screen.getByTestId("example-outlet").contains(element) ? "outlet" : "row"
+							}`,
+					);
+			focus(focused);
+			view.rerender(conversation(appended));
+			const held =
+			{
+				focused: document.activeElement === focused,
+				bars: bars(),
+			};
+			blur();
+			expect(
+				{
+					held,
+					afterBlur: bars(),
+				},
+			).toStrictEqual(
+				{
+					held:
+					{
+						focused: true,
+						bars: barsWhileFocused,
+					},
+					// Once focus leaves, the outlet goes back to the last row's bar alone.
+					afterBlur:
+						mode === "verbose"
+							? ["new bar in the row", "new bar in the outlet"]
+							: ["new bar in the outlet"],
+				},
+			);
+		},
+	);
 
 	it.each(["single tool", "grouped tools", "notice", "grouped notice"])(
 		"holds a focused %s entry through append and rejoins ordinary grouping on blur",
