@@ -25,31 +25,21 @@ export function MDXEditor({
 	);
 }
 
-const plugin = () => ({});
+export const codeBlockPlugin = () => ({});
+export const codeMirrorPlugin = () => ({});
+export const headingsPlugin = () => ({});
+export const linkPlugin = () => ({});
+export const listsPlugin = () => ({});
+export const markdownShortcutPlugin = () => ({});
+export const quotePlugin = () => ({});
+export const tablePlugin = () => ({});
+export const thematicBreakPlugin = () => ({});
+export const toolbarPlugin = () => ({});
 
-export
-{
-	plugin as codeBlockPlugin,
-	plugin as codeMirrorPlugin,
-	plugin as headingsPlugin,
-	plugin as linkPlugin,
-	plugin as listsPlugin,
-	plugin as markdownShortcutPlugin,
-	plugin as quotePlugin,
-	plugin as tablePlugin,
-	plugin as thematicBreakPlugin,
-	plugin as toolbarPlugin,
-};
-
-const Control = () => null;
-
-export
-{
-	Control as BlockTypeSelect,
-	Control as BoldItalicUnderlineToggles,
-	Control as CodeToggle,
-	Control as CreateLink,
-	Control as InsertTable,
-	Control as InsertThematicBreak,
-	Control as ListsToggle,
-};
+export const BlockTypeSelect = () => null;
+export const BoldItalicUnderlineToggles = () => null;
+export const CodeToggle = () => null;
+export const CreateLink = () => null;
+export const InsertTable = () => null;
+export const InsertThematicBreak = () => null;
+export const ListsToggle = () => null;

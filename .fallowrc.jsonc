@@ -24,6 +24,8 @@
 		// Loaded by name from the vite.config.ts lint jsPlugins, which fallow does not trace.
 		"eslint-plugin-storybook",
 	],
+	// Programs installed outside node_modules: the Claude CLI, tmux, and the mise tools in .mise/config.toml.
+	"ignoreBinaries": ["claude", "just", "oxfmt-next-line", "tmux"],
 	"ignoreExports": [
 		// Named by the gitignored src/routeTree.gen.ts, which fallow skips; tsc's declaration check (TS4023) needs it exported.
 		{
