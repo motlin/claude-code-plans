@@ -1,6 +1,7 @@
 import {type ComponentProps, type RefObject, Suspense, useLayoutEffect, useState} from "react";
 
 import type {SideChatHistory} from "../hooks/use-side-chat-history";
+import {useTapGuard} from "../hooks/use-tap-guard";
 import {isRemoveKey} from "../lib/remove-key";
 import {excerptRowName} from "../lib/reply-tile-name";
 import {isButtonish} from "../lib/shortcuts/match";
@@ -68,6 +69,8 @@ export function SideChatComposer({
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
 	const canSend = draft.trim() !== "";
 	const sendVariant = canSend ? "brand" : "ghost";
+	// Stop takes a clicked Send's place at once, so a double-click's second click lands on it.
+	const stopGuard = useTapGuard();
 
 	// Once the buttons sit under the text they stay there until the box is empty, so typing never flips them back.
 	const [stacked, setStacked] = useState(false);
@@ -252,7 +255,7 @@ export function SideChatComposer({
 											aria-label="Stop"
 											onClick={() =>
 											{
-												if (pendingEntry !== undefined)
+												if (pendingEntry !== undefined && !stopGuard.blocks())
 													void stopEntry(sessionId, pendingEntry.id);
 												// Send takes the pressed Stop's place; focus stays in the side chat.
 												inputRef.current?.focus();
@@ -272,7 +275,11 @@ export function SideChatComposer({
 												icon={<Icon name="ArrowUp" size="auto" />}
 												aria-label="Send"
 												disabled={!canSend}
-												onClick={send}
+												onClick={() =>
+												{
+													stopGuard.arm();
+													send();
+												}}
 												className={CONTROL_CLASS}
 											/>
 										</div>

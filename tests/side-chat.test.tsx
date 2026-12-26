@@ -552,8 +552,18 @@ describe("SideChat", () =>
 		);
 	});
 
-	it("queues what is sent while Claude answers in a band above the card, and offers Send now once the answer fails", async () =>
+	it("queues what is sent while Claude answers in a band above the card, offers Send now once the answer fails, and ignores Stop for 500ms after a click on Send", async () =>
 	{
+		vi.useFakeTimers(
+			{
+				toFake: ["Date"],
+			},
+		);
+		vi.setSystemTime(10_000);
+		onTestFinished(() =>
+		{
+			vi.useRealTimers();
+		});
 		const requests = holdAnswers();
 		renderSideChat();
 		act(() =>
@@ -699,6 +709,24 @@ describe("SideChat", () =>
 				0,
 		};
 		press("Send now");
+		const sent = state();
+
+		const stopping = () => (
+		{
+			...state(),
+			aborted: requests.map(({signal}) => signal.aborted),
+		});
+		type("four");
+		press("Send");
+		vi.setSystemTime(10_499);
+		press("Stop");
+		const doubleClicked = stopping();
+		vi.setSystemTime(10_500);
+		press("Stop");
+		await waitFor(() =>
+		{
+			expect(requests).toHaveLength(3);
+		});
 
 		const band = ["Edit in composer", "Remove from queue"];
 		const idle =
@@ -723,7 +751,9 @@ describe("SideChat", () =>
 				takenBack,
 				cleared,
 				failed,
-				sent: state(),
+				sent,
+				doubleClicked,
+				stopped: stopping(),
 				requests: requests.map(({question}) => question),
 			},
 		).toStrictEqual(
@@ -792,7 +822,19 @@ describe("SideChat", () =>
 					alertThenBand: true,
 				},
 				sent: idle,
-				requests: ["Where is config?", "three"],
+				doubleClicked:
+				{
+					...idle,
+					announced: "1 message queued",
+					buttons: band,
+					aborted: [false, false],
+				},
+				stopped:
+				{
+					...idle,
+					aborted: [false, true, false],
+				},
+				requests: ["Where is config?", "three", "four"],
 			},
 		);
 	});

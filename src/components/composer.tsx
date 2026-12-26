@@ -39,6 +39,7 @@ import
 import type {LiveLaunchControls} from "../hooks/use-live-launch-options";
 import {useIsMac, useIsWindows} from "../hooks/use-is-mac";
 import {useShortcut, useShortcutKeys} from "../hooks/use-shortcut";
+import {TAP_GUARD_MS, useTapGuard} from "../hooks/use-tap-guard";
 import {useTypeToFocus} from "../hooks/use-type-to-focus";
 import {isBareAdvisorCommand} from "../lib/advisor";
 import type {OutputStyleItem} from "../lib/output-style-options";
@@ -704,8 +705,6 @@ const BASH_OVERLAY_CLASS = "right-[calc(80px+var(--send-beside,0px))]!";
 const SEND_BESIDE_ROOM_CLASS =
 	"has-[[data-send-beside=split]]:[--send-beside:65px] has-[[data-send-beside=plain]]:[--send-beside:36px]";
 
-/** Upstream's `od`: a plain Send tap this soon after a Stop click is the same finger landing twice. */
-const STOP_TAP_GUARD_MS = 500;
 /** Upstream's face `onMouseDown` (`Sl`): a mouse press on Send or Stop leaves focus in the editor. */
 const keepEditorFocus = (event: ReactMouseEvent) =>
 {
@@ -853,7 +852,8 @@ const SendSlot = memo(function SendSlot({
 })
 {
 	const coarse = useCoarsePointer();
-	const stopClickAtRef = useRef(Number.NEGATIVE_INFINITY);
+	/* A plain Send tap right after a Stop click is the same finger landing twice. */
+	const sendGuard = useTapGuard();
 	/* Upstream's `stopAskedAtRef`: any Stop ask from this cell; the host reports the rest through `stopAskedAt`. */
 	const stopAskedAtRef = useRef(Number.NEGATIVE_INFINITY);
 	/* Read through a ref: an unmounting Stop face runs the `stays` of its last render, not this one's. */
@@ -862,7 +862,7 @@ const SendSlot = memo(function SendSlot({
 	/* Upstream's own-Stop `stays`: a Stop that goes without a recent ask (the turn ended on its own) keeps focus put. */
 	const stopStays = () =>
 		Date.now() - Math.max(stopAskedAtRef.current, hostStopAskedAtRef.current ?? Number.NEGATIVE_INFINITY) >=
-		STOP_TAP_GUARD_MS;
+		TAP_GUARD_MS;
 	const forkKeys = useShortcutKeys("fork_with_prompt").keys;
 	const cmdEnterKeys = useIsMac() ? "cmd+enter" : "ctrl+enter";
 	const working = isStreaming || onStop !== undefined;
@@ -874,14 +874,14 @@ const SendSlot = memo(function SendSlot({
 	 * Upstream's `R`: a click this soon after the nested face appears, or after it hands over to the own Stop,
 	 * is the same press landing on a face it wasn't meant for (a double-click on Stop as the turn ends).
 	 */
-	const faceGuardAtRef = useRef(Number.NEGATIVE_INFINITY);
+	const stopGuard = useTapGuard();
 	const wasNestedRef = useRef<boolean | null>(null);
 	useEffect(() =>
 	{
 		const was = wasNestedRef.current;
 		wasNestedRef.current = nestedShown;
 		if (was === nestedShown || (was === null && !nestedShown)) return;
-		faceGuardAtRef.current = Date.now();
+		stopGuard.arm();
 		if (nestedShown) return;
 		/* Upstream's `fe`: when the nested face goes while it (or nothing) holds focus, the prompt takes it. */
 		const active = document.activeElement;
@@ -891,7 +891,7 @@ const SendSlot = memo(function SendSlot({
 				preventScroll: true,
 			},
 		);
-	}, [nestedShown, editorRef]);
+	}, [nestedShown, editorRef, stopGuard]);
 	const forkRow =
 		forkLabel === undefined
 			? undefined
@@ -940,7 +940,7 @@ const SendSlot = memo(function SendSlot({
 						onMouseDown={keepEditorFocus}
 						onClick={(event) =>
 						{
-							if (Date.now() - stopClickAtRef.current < STOP_TAP_GUARD_MS) return;
+							if (sendGuard.blocks()) return;
 							onSubmit(event);
 						}}
 						disabled={!canSend}
@@ -962,8 +962,8 @@ const SendSlot = memo(function SendSlot({
 	if (stopAskedOf !== null && stopAskedOf.stop !== onStop) setStopAskedOf(null);
 	const stop = () =>
 	{
-		if (Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS) return;
-		stopClickAtRef.current = Date.now();
+		if (stopGuard.blocks()) return;
+		sendGuard.arm();
 		stopAskedAtRef.current = Date.now();
 		if (onStop === undefined) return;
 		if (hasContent)
@@ -1027,11 +1027,7 @@ const SendSlot = memo(function SendSlot({
 									onMouseDown={keepEditorFocus}
 									onClick={() =>
 									{
-										if (
-											nestedStop.stopping ||
-											Date.now() - faceGuardAtRef.current < STOP_TAP_GUARD_MS
-										)
-											return;
+										if (nestedStop.stopping || stopGuard.blocks()) return;
 										nestedStop.onStop();
 									}}
 									className={`relative ${ICON_BUTTON_CLASS}`}
