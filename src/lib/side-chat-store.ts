@@ -36,6 +36,14 @@ export interface SideChatExcerpt
 	text: string;
 }
 
+/** A question sent while Claude was answering, waiting for its turn with the excerpts it was sent with. */
+export interface QueuedSideChatQuestion
+{
+	id: string;
+	text: string;
+	excerpts: readonly string[];
+}
+
 /**
  * Where an open side chat shows, like upstream: the floating card, a docked
  * `side-chat` tile in the pane host, or its own browser window.
@@ -52,6 +60,8 @@ export interface SideChatSession
 	focusAsked: boolean;
 	entries: readonly SideChatEntry[];
 	excerpts: readonly SideChatExcerpt[];
+	/** Oldest first; they go out together as one question when the answer ends. */
+	queue: readonly QueuedSideChatQuestion[];
 	/** The unsent question, kept here because hiding the side panel unmounts the input. */
 	draft: string;
 	/** Why the last request failed, shown above the input until dismissed or the next question. */
@@ -70,6 +80,7 @@ const EMPTY_SESSION: SideChatSession =
 	focusAsked: false,
 	entries: [],
 	excerpts: [],
+	queue: [],
 	draft: "",
 	error: null,
 };
@@ -89,6 +100,7 @@ const inFlight = new Map<
 >();
 let nextEntryId = 1;
 let nextExcerptId = 1;
+let nextQueuedId = 1;
 let nextCloseId = 1;
 
 function emit(): void
@@ -256,7 +268,7 @@ export function closeSideChat(sessionId: string): void
 			},
 		);
 	}
-	for (const entry of closed.entries) void stopEntry(sessionId, entry.id);
+	// The queue goes first, so that the stopped answer doesn't send it.
 	update(sessionId, ({name: _name, ...session}) => (
 	{
 		...session,
@@ -264,12 +276,37 @@ export function closeSideChat(sessionId: string): void
 		focusAsked: false,
 		entries: [],
 		excerpts: [],
+		queue: [],
 		draft: "",
 		error: null,
 	}));
+	for (const entry of closed.entries) void stopEntry(sessionId, entry.id);
 }
 
-/** Reopens a closed side chat, ahead of whatever was started in its place; its stopped answer stays stopped. */
+/** The texts as waiting excerpts in front of `waiting`, leaving out those that already wait. */
+function excerptsAhead(texts: readonly string[], waiting: readonly SideChatExcerpt[]): readonly SideChatExcerpt[]
+{
+	const waitingTexts = new Set(waiting.map(({text}) => text));
+	const added = [...new Set(texts)].filter((text) => !waitingTexts.has(text));
+	return [
+		...added.map((text) => (
+		{
+			id: nextExcerptId++,
+			text,
+		})),
+		...waiting,
+	];
+}
+
+function joinTexts(texts: readonly string[]): string
+{
+	return texts.filter((text) => text.trim() !== "").join("\n\n");
+}
+
+/**
+ * Reopens a closed side chat, ahead of whatever was started in its place. Its stopped answer stays stopped, and its
+ * queued questions come back above the draft, unsent.
+ */
 function restoreSideChat(sessionId: string, closed: SideChatSession): void
 {
 	const entries = closed.entries.map(({branching: _branching, ...entry}) =>
@@ -285,8 +322,11 @@ function restoreSideChat(sessionId: string, closed: SideChatSession): void
 			covered: false,
 			focusAsked: true,
 			entries: [...entries, ...session.entries],
-			excerpts: [...closed.excerpts.filter(({text}) => !waiting.has(text)), ...session.excerpts],
-			draft: [closed.draft, session.draft].filter((draft) => draft.trim() !== "").join("\n\n"),
+			excerpts: excerptsAhead(
+				closed.queue.flatMap(({excerpts}) => excerpts),
+				[...closed.excerpts.filter(({text}) => !waiting.has(text)), ...session.excerpts],
+			),
+			draft: joinTexts([...closed.queue.map(({text}) => text), closed.draft, session.draft]),
 			...(name === undefined
 				? {}
 				:
@@ -339,13 +379,16 @@ export function setSideChatMode(sessionId: string, mode: SideChatMode): void
 
 export function clearSideChat(sessionId: string): void
 {
-	for (const entry of getSideChat(sessionId).entries) void stopEntry(sessionId, entry.id);
+	const {entries} = getSideChat(sessionId);
+	// The queue goes first, so that the stopped answer doesn't send it.
 	update(sessionId, (session) => (
 	{
 		...session,
 		entries: [],
+		queue: [],
 		error: null,
 	}));
+	for (const entry of entries) void stopEntry(sessionId, entry.id);
 }
 
 export function dismissSideChatError(sessionId: string): void
@@ -384,13 +427,81 @@ export function resetSideChatStore(): void
 	emit();
 }
 
-export async function askSideChat(sessionId: string, question: string): Promise<void>
+/** Sends a question with the waiting excerpts: at once, or after the answer still being written. */
+export function sendSideChat(sessionId: string, question: string): void
+{
+	const text = question.trim();
+	if (text === "") return;
+	const id = `side-chat-queued:${nextQueuedId++}`;
+	update(sessionId, (session) => (
+	{
+		...session,
+		queue: [
+			...session.queue,
+			{
+				id,
+				text,
+				excerpts: session.excerpts.map((excerpt) => excerpt.text),
+			},
+		],
+		excerpts: [],
+		error: null,
+	}));
+	flushSideChatQueue(sessionId);
+}
+
+/** Asks the whole queue as one question, led by all its excerpts, unless Claude is still answering. */
+export function flushSideChatQueue(sessionId: string): void
+{
+	const {entries, queue} = getSideChat(sessionId);
+	if (queue.length === 0 || entries.some((entry) => entry.status === "pending")) return;
+	clearQueue(sessionId);
+	void askSideChat(
+		sessionId,
+		joinTexts(queue.map(({text}) => text)),
+		queue.flatMap(({excerpts}) => excerpts),
+	);
+}
+
+export function removeQueued(sessionId: string, id: string): void
+{
+	update(sessionId, (session) => (
+	{
+		...session,
+		queue: session.queue.filter((queued) => queued.id !== id),
+	}));
+}
+
+export function clearQueue(sessionId: string): void
+{
+	update(sessionId, (session) => (
+	{
+		...session,
+		queue: [],
+	}));
+}
+
+/** Takes a queued question back into the input, above the draft, and its excerpts back among the waiting ones. */
+export function editQueued(sessionId: string, id: string): void
+{
+	const edited = getSideChat(sessionId).queue.find((queued) => queued.id === id);
+	if (edited === undefined) return;
+	update(sessionId, (session) => (
+	{
+		...session,
+		queue: session.queue.filter((queued) => queued !== edited),
+		excerpts: excerptsAhead(edited.excerpts, session.excerpts),
+		draft: joinTexts([edited.text, session.draft]),
+	}));
+}
+
+/** Asks at once, then sends what was queued meanwhile, unless the question failed. */
+export async function askSideChat(sessionId: string, question: string, excerpts: readonly string[] = []): Promise<void>
 {
 	const trimmed = question.trim();
 	if (trimmed === "") return;
 	const messages = priorSideChatMessages(sessionId);
 	const entryId = nextEntryId++;
-	const excerpts = getSideChat(sessionId).excerpts.map(({text}) => text);
 	const entry: SideChatEntry =
 	{
 		id: entryId,
@@ -404,7 +515,6 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 	{
 		...session,
 		entries: [...session.entries, entry],
-		excerpts: [],
 		error: null,
 	}));
 
@@ -510,6 +620,8 @@ export async function askSideChat(sessionId: string, question: string): Promise<
 	{
 		inFlight.delete(entryId);
 	}
+	const ended = getSideChat(sessionId).entries.find(({id}) => id === entryId);
+	if (ended?.status === "done" || ended?.interrupted === true) flushSideChatQueue(sessionId);
 }
 
 /** Stop a pending answer: abort the request and kill its CLI process. */

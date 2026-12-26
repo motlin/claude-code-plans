@@ -5,10 +5,10 @@ import {excerptRowName} from "../lib/reply-tile-name";
 import {isButtonish} from "../lib/shortcuts/match";
 import
 {
-	askSideChat,
 	clearSideChat,
 	dismissSideChatError,
 	removeSideChatExcerpt,
+	sendSideChat,
 	setSideChatDraft,
 	stopEntry,
 	useSideChat,
@@ -88,7 +88,7 @@ export function SideChatComposer({
 		}
 		if (question === "" || pendingEntry !== undefined) return;
 		setSideChatDraft(sessionId, "");
-		void askSideChat(sessionId, question);
+		sendSideChat(sessionId, question);
 		// Stop takes the pressed Send's place; focus stays in the side chat.
 		inputRef.current?.focus();
 	}

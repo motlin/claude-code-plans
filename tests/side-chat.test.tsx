@@ -22,14 +22,20 @@ import
 	askSideChat,
 	branchSideChatEntry,
 	clearSideChat,
+	clearQueue,
 	closeSideChat,
+	editQueued,
+	flushSideChatQueue,
 	getSideChat,
 	openSideChat,
 	openSideChatWithContext,
+	removeQueued,
 	renameSideChat,
 	resetSideChatStore,
+	sendSideChat,
 	setSideChatDraft,
 	setSideChatMode,
+	stopEntry,
 } from "../src/lib/side-chat-store";
 import {sessionUndoNotice, showUndoPlace, undoSessions} from "../src/lib/session-undo";
 import {getContextChips, registerComposer, removeContextChip} from "../src/lib/context-attach";
@@ -59,6 +65,44 @@ function ndjsonResponse(events: unknown[], headers: Record<string, string> = {})
 			},
 		},
 	);
+}
+
+/** Holds every side chat answer until the test responds to it or it is aborted; cancel requests settle at once. */
+function holdAnswers()
+{
+	const requests:
+	{
+		question: string;
+		signal: AbortSignal;
+		respond: (response: Response) => void;
+	}[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (_url: string, init: RequestInit) =>
+		{
+			const {signal} = init;
+			if (signal === null || signal === undefined) return new Response(null);
+			const {question} = JSON.parse(init.body as string) as
+			{
+				question: string;
+			};
+			return new Promise<Response>((resolve, reject) =>
+			{
+				requests.push(
+					{
+						question,
+						signal,
+						respond: resolve,
+					},
+				);
+				signal.addEventListener("abort", () =>
+				{
+					reject(new DOMException("Aborted", "AbortError"));
+				});
+			});
+		}),
+	);
+	return requests;
 }
 
 function textDelta(text: string)
@@ -1806,6 +1850,7 @@ describe("closeSideChat", () =>
 				focusAsked: false,
 				entries: [],
 				excerpts: [],
+				queue: [],
 				draft: "",
 				error: null,
 			},
@@ -1976,39 +2021,28 @@ describe("closeSideChat", () =>
 		);
 	});
 
-	it("aborts an in-flight answer, which Undo brings back as stopped", async () =>
+	it("aborts an in-flight answer and sends none of its queue, which Undo brings back as stopped and as the draft", async () =>
 	{
-		const signals: AbortSignal[] = [];
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async (_url: string, init: RequestInit) =>
-			{
-				const signal = init.signal;
-				if (signal === null || signal === undefined) throw new Error("fetch called without a signal");
-				signals.push(signal);
-				return new Promise<Response>((_resolve, reject) =>
-				{
-					signal.addEventListener("abort", () =>
-					{
-						reject(new DOMException("Aborted", "AbortError"));
-					});
-				});
-			}),
-		);
+		const requests = holdAnswers();
 		openSideChat(SESSION_ID);
 		const pending = askSideChat(SESSION_ID, "Where is config?");
+		openSideChatWithContext(SESSION_ID, "queued excerpt");
+		sendSideChat(SESSION_ID, "one");
+		sendSideChat(SESSION_ID, "two");
+		openSideChatWithContext(SESSION_ID, "waiting excerpt");
+		setSideChatDraft(SESSION_ID, "my draft");
 
 		closeSideChat(SESSION_ID);
 		await pending;
 
 		expect(
 			{
-				aborted: signals.map((signal) => signal.aborted),
+				requests: requests.map(({question, signal}) => [question, signal.aborted]),
 				session: getSideChat(SESSION_ID),
 			},
-		).toEqual(
+		).toStrictEqual(
 			{
-				aborted: [true],
+				requests: [["Where is config?", true]],
 				session:
 				{
 					open: false,
@@ -2017,6 +2051,7 @@ describe("closeSideChat", () =>
 					focusAsked: false,
 					entries: [],
 					excerpts: [],
+					queue: [],
 					draft: "",
 					error: null,
 				},
@@ -2024,10 +2059,14 @@ describe("closeSideChat", () =>
 		);
 
 		await undoSessions();
+		const {entries, excerpts, queue, draft} = getSideChat(SESSION_ID);
 		expect(
 			{
-				entries: getSideChat(SESSION_ID).entries,
-				requests: signals.length,
+				entries,
+				excerpts: excerpts.map(({text}) => text),
+				queue,
+				draft,
+				requests: requests.length,
 			},
 		).toStrictEqual(
 			{
@@ -2041,7 +2080,219 @@ describe("closeSideChat", () =>
 						interrupted: true,
 					},
 				],
+				excerpts: ["queued excerpt", "waiting excerpt"],
+				queue: [],
+				draft: "one\n\ntwo\n\nmy draft",
 				requests: 1,
+			},
+		);
+	});
+});
+
+describe("sendSideChat", () =>
+{
+	const questions = () => getSideChat(SESSION_ID).entries.map(({question, status}) => [question, status]);
+	const queued = () => getSideChat(SESSION_ID).queue.map(({text, excerpts}) => [text, excerpts]);
+
+	it("queues questions while Claude answers and sends them as one when the answer ends or is stopped, but not when it fails", async () =>
+	{
+		const requests = holdAnswers();
+		sendSideChat(SESSION_ID, "Where is config?");
+		openSideChatWithContext(SESSION_ID, "first excerpt");
+		sendSideChat(SESSION_ID, " one ");
+		openSideChatWithContext(SESSION_ID, "second excerpt");
+		sendSideChat(SESSION_ID, "two");
+		sendSideChat(SESSION_ID, "  ");
+		setSideChatDraft(SESSION_ID, "my draft");
+		const held =
+		{
+			questions: questions(),
+			queued: queued(),
+			waiting: getSideChat(SESSION_ID).excerpts,
+		};
+
+		requests[0]!.respond(ndjsonResponse([textDelta("In config.ts.")]));
+		await vi.waitFor(() =>
+		{
+			expect(requests).toHaveLength(2);
+		});
+		const answered =
+		{
+			questions: questions(),
+			excerpts: getSideChat(SESSION_ID).entries[1]!.excerpts,
+			queued: queued(),
+			draft: getSideChat(SESSION_ID).draft,
+		};
+
+		sendSideChat(SESSION_ID, "three");
+		await stopEntry(SESSION_ID, getSideChat(SESSION_ID).entries[1]!.id);
+		await vi.waitFor(() =>
+		{
+			expect(requests).toHaveLength(3);
+		});
+		const stopped =
+		{
+			questions: questions(),
+			queued: queued(),
+		};
+
+		sendSideChat(SESSION_ID, "four");
+		requests[2]!.respond(
+			Response.json(
+				{
+					error: "Session not found",
+				},
+				{
+					status: 404,
+				},
+			),
+		);
+		await vi.waitFor(() =>
+		{
+			expect(getSideChat(SESSION_ID).error).toBe("Session not found");
+		});
+		const failed =
+		{
+			requests: requests.length,
+			queued: queued(),
+		};
+
+		sendSideChat(SESSION_ID, "five");
+		const resent =
+		{
+			question: requests[3]!.question,
+			queued: queued(),
+			error: getSideChat(SESSION_ID).error,
+		};
+
+		sendSideChat(SESSION_ID, "six");
+		requests[3]!.respond(
+			ndjsonResponse([
+				{
+					type: "result",
+					is_error: true,
+					result: "API Error: Overloaded",
+				},
+			]),
+		);
+		await vi.waitFor(() =>
+		{
+			expect(getSideChat(SESSION_ID).entries.at(-1)!.status).toBe("error");
+		});
+		const apiError =
+		{
+			requests: requests.length,
+			queued: queued(),
+		};
+		flushSideChatQueue(SESSION_ID);
+
+		expect(
+			{
+				held,
+				answered,
+				stopped,
+				failed,
+				resent,
+				apiError,
+				flushed: requests[4]!.question,
+			},
+		).toStrictEqual(
+			{
+				held:
+				{
+					questions: [["Where is config?", "pending"]],
+					queued: [
+						["one", ["first excerpt"]],
+						["two", ["second excerpt"]],
+					],
+					waiting: [],
+				},
+				answered:
+				{
+					questions: [
+						["Where is config?", "done"],
+						["one\n\ntwo", "pending"],
+					],
+					excerpts: ["first excerpt", "second excerpt"],
+					queued: [],
+					draft: "my draft",
+				},
+				stopped:
+				{
+					questions: [
+						["Where is config?", "done"],
+						["one\n\ntwo", "stopped"],
+						["three", "pending"],
+					],
+					queued: [],
+				},
+				failed:
+				{
+					requests: 3,
+					queued: [["four", []]],
+				},
+				resent:
+				{
+					question: "four\n\nfive",
+					queued: [],
+					error: null,
+				},
+				apiError:
+				{
+					requests: 4,
+					queued: [["six", []]],
+				},
+				flushed: "six",
+			},
+		);
+	});
+
+	it("edits a queued question above the draft, removes one, and drops them all on Clear", async () =>
+	{
+		const requests = holdAnswers();
+		const pending = askSideChat(SESSION_ID, "Where is config?");
+		openSideChatWithContext(SESSION_ID, "shared excerpt");
+		openSideChatWithContext(SESSION_ID, "queued excerpt");
+		for (const question of ["one", "two", "three", "four"]) sendSideChat(SESSION_ID, question);
+		openSideChatWithContext(SESSION_ID, "shared excerpt");
+		setSideChatDraft(SESSION_ID, "my draft");
+		const [one, two, three] = getSideChat(SESSION_ID).queue;
+
+		editQueued(SESSION_ID, one!.id);
+		const {draft, excerpts} = getSideChat(SESSION_ID);
+		removeQueued(SESSION_ID, two!.id);
+		const removed = queued();
+		setSideChatDraft(SESSION_ID, "  ");
+		editQueued(SESSION_ID, three!.id);
+		const overBlank = getSideChat(SESSION_ID).draft;
+		clearQueue(SESSION_ID);
+		const cleared = queued();
+		sendSideChat(SESSION_ID, "five");
+		clearSideChat(SESSION_ID);
+		await pending;
+
+		expect(
+			{
+				draft,
+				excerpts: excerpts.map(({text}) => text),
+				removed,
+				overBlank,
+				cleared,
+				afterClear: [questions(), queued()],
+				requests: requests.map(({question, signal}) => [question, signal.aborted]),
+			},
+		).toStrictEqual(
+			{
+				draft: "one\n\nmy draft",
+				excerpts: ["queued excerpt", "shared excerpt"],
+				removed: [
+					["three", []],
+					["four", []],
+				],
+				overBlank: "three",
+				cleared: [],
+				afterClear: [[], []],
+				requests: [["Where is config?", true]],
 			},
 		);
 	});
@@ -2146,6 +2397,7 @@ describe("handleBtwPrompt", () =>
 				focusAsked: true,
 				entries: [],
 				excerpts: [],
+				queue: [],
 				draft: "",
 				error: null,
 			},
@@ -2153,24 +2405,27 @@ describe("handleBtwPrompt", () =>
 		]);
 	});
 
-	it("opens the side chat and asks the question", async () =>
+	it("opens the side chat and asks the question, or queues it while Claude answers", async () =>
 	{
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async () => Promise.resolve(ndjsonResponse([textDelta("Yes.")]))),
 		);
-		handleBtwPrompt(
-			"/btw is it cached?",
-			{
-				sessionId: SESSION_ID,
-				messageCount: 3,
-				toast: vi.fn<(options: ToastOptions) => void>(),
-			},
-		);
+		for (const prompt of ["/btw is it cached?", "/btw where?"])
+			handleBtwPrompt(
+				prompt,
+				{
+					sessionId: SESSION_ID,
+					messageCount: 3,
+					toast: vi.fn<(options: ToastOptions) => void>(),
+				},
+			);
+		const asked = getSideChat(SESSION_ID).entries.length;
 		await waitFor(() =>
 		{
-			expect(getSideChat(SESSION_ID).entries[0]?.status).toBe("done");
+			expect(getSideChat(SESSION_ID).entries[1]?.status).toBe("done");
 		});
+		expect(asked).toBe(1);
 		expect(
 			getSideChat(SESSION_ID).entries.map(({question, answer}) => (
 			{
@@ -2180,6 +2435,10 @@ describe("handleBtwPrompt", () =>
 		).toEqual([
 			{
 				question: "is it cached?",
+				answer: "Yes.",
+			},
+			{
+				question: "where?",
 				answer: "Yes.",
 			},
 		]);

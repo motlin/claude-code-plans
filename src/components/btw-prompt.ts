@@ -1,5 +1,5 @@
 import {parseBtwCommand} from "../lib/side-chat";
-import {askSideChat, openSideChat} from "../lib/side-chat-store";
+import {openSideChat, sendSideChat} from "../lib/side-chat-store";
 import type {ToastOptions} from "./toast-context";
 
 /**
@@ -33,7 +33,7 @@ export function handleBtwPrompt(
 		return true;
 	}
 	openSideChat(sessionId);
-	if (command.question !== "") void askSideChat(sessionId, command.question);
+	sendSideChat(sessionId, command.question);
 	return true;
 }
 
