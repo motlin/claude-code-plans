@@ -36,3 +36,14 @@ export const Described: Story =
 		described: true,
 	},
 };
+
+export const ShowMoreSeat: Story =
+{
+	args:
+	{
+		rows: 3,
+		described: true,
+		showMoreSeat: true,
+		testId: "sidebar-bucket-rows-skeleton",
+	},
+};

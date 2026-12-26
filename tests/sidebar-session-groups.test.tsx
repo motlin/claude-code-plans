@@ -15,6 +15,7 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import {useState, type ReactNode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {PlaceholderRows} from "../src/components/sidebar/primitives/PlaceholderRows";
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {ProjectListResponse, projectsQueryOptions} from "../src/lib/api/projects";
 import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions} from "../src/lib/api/sessions";
@@ -6068,6 +6069,18 @@ describe("sidebar Recents placeholder rows", () =>
 				pulse: 0,
 			},
 		);
+	});
+
+	it("keeps the last described placeholder row plain as the Show more seat", () =>
+	{
+		const {container} = render(
+			<PlaceholderRows rows={3} described showMoreSeat testId="sidebar-bucket-rows-skeleton" />,
+		);
+		expect(
+			[...container.querySelectorAll('[data-testid="sidebar-bucket-rows-skeleton"] > [data-row]')].map((row) =>
+				row.hasAttribute("data-described"),
+			),
+		).toStrictEqual([true, true, false]);
 	});
 
 	it("clamps a remembered count to upstream's 21 rows", async () =>

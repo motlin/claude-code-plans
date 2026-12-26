@@ -12,8 +12,9 @@ function barWidth(index: number): string
  * Upstream's placeholder rows (`bp`), held in a list slot while its rows load. The block fades in
  * after `--placeholder-reveal-delay` (`.df-placeholder-rows`), so a fast load never flashes it.
  * `labelSpace` reserves a group label band above the rows. Each row is an iconless one-line row
- * (`eV`), or a two-line described row (`y4`) with Show ▸ Metadata on. Rows from `silentFrom` on
- * are aria-hidden; by default every row announces, as upstream's do.
+ * (`eV`), or a two-line described row (`y4`) with Show ▸ Metadata on. `showMoreSeat`
+ * keeps the last row one-line even then, since it holds the Show more row's slot. Rows from
+ * `silentFrom` on are aria-hidden; by default every row announces, as upstream's do.
  */
 export function PlaceholderRows({
 	rows,
@@ -21,6 +22,7 @@ export function PlaceholderRows({
 	labelSpace = false,
 	className,
 	described = false,
+	showMoreSeat = false,
 	silentFrom = rows,
 }: {
 	rows: number;
@@ -28,6 +30,7 @@ export function PlaceholderRows({
 	labelSpace?: boolean;
 	className?: string;
 	described?: boolean;
+	showMoreSeat?: boolean;
 	silentFrom?: number;
 })
 {
@@ -51,7 +54,7 @@ export function PlaceholderRows({
 					length: rows,
 				},
 				(_, index) =>
-					described ? (
+					described && !(showMoreSeat && index === rows - 1) ? (
 						<DescribedPlaceholderRow key={index} index={index} silent={index >= silentFrom} />
 					) : (
 						<PlaceholderRow key={index} index={index} silent={index >= silentFrom} />
