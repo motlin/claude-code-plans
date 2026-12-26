@@ -1449,3 +1449,49 @@ describe("SourceEditor comments", () =>
 		);
 	});
 });
+
+describe("SourceEditor code links", () =>
+{
+	function links(container: HTMLElement): (string | null)[]
+	{
+		return [...container.querySelectorAll("[data-code-link]")].map((link) => link.getAttribute("data-code-link"));
+	}
+
+	it("marks URLs and quoted paths only with a linkOpener, leaving out misleading ones", () =>
+	{
+		const linkOpener =
+		{
+			open: vi.fn<(link: string) => boolean>(),
+			opensPaths: true,
+		};
+		const value = 'see https://example.com/a.\nimport x from "./foo";\n"//cdn"';
+		const {container, rerender} = render(<SourceEditor value={value} readOnly />);
+		const off = links(container);
+		rerender(<SourceEditor value={value} readOnly linkOpener={linkOpener} />);
+		const on = links(container);
+		const misleading = [
+			"https://user:secret@example.com/",
+			"https://example\u3002com/",
+			"https://example.com/before \u202e https://example.com/after './after'",
+			"'../next-line'",
+		].join("\n");
+		rerender(<SourceEditor value={misleading} readOnly linkOpener={linkOpener} />);
+		const kept = links(container);
+		rerender(<SourceEditor value={misleading} readOnly />);
+		expect(
+			{
+				off,
+				on,
+				kept,
+				removed: links(container),
+			},
+		).toStrictEqual(
+			{
+				off: [],
+				on: ["https://example.com/a", "./foo"],
+				kept: ["https://example.com/before", "../next-line"],
+				removed: [],
+			},
+		);
+	});
+});

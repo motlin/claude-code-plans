@@ -16,12 +16,14 @@ import
 	Decoration,
 	type DecorationSet,
 	EditorView,
+	MatchDecorator,
 	ViewPlugin,
 	type ViewUpdate,
 	WidgetType,
 } from "@codemirror/view";
 import type {ThemedToken} from "@shikijs/core";
 
+import {CODE_LINK, HIDDEN_CONTROL, isCodeLink} from "../../lib/code-links";
 import {type CssColorHit, scanCssColors} from "../../lib/css-color-chips";
 import type {FindMatcher} from "../../lib/find-in-file";
 import {shikiMarks} from "../../lib/shiki-cm-marks";
@@ -1279,6 +1281,67 @@ const colorChipsTheme = EditorView.baseTheme(
 export function colorChips(): Extension
 {
 	return [colorChipsPlugin, colorChipsTheme];
+}
+
+/* ---------- Code links ---------- */
+
+/** Where each line's first hidden control character is, or -1, by the line's start. */
+const hiddenControls = new WeakMap<Text, Map<number, number>>();
+
+/** Whether a hidden control character comes before `end` on its line. */
+function followsHiddenControl(doc: Text, end: number): boolean
+{
+	const line = doc.lineAt(end);
+	const offsets = hiddenControls.get(doc) ?? new Map<number, number>();
+	hiddenControls.set(doc, offsets);
+	const offset = offsets.get(line.from) ?? line.text.search(HIDDEN_CONTROL);
+	offsets.set(line.from, offset);
+	return offset >= 0 && line.from + offset < end;
+}
+
+const codeLinkDecorator = new MatchDecorator(
+	{
+		regexp: CODE_LINK,
+		decoration: ([link], {state}, position) =>
+			isCodeLink(link) && !followsHiddenControl(state.doc, position + link.length)
+				? Decoration.mark(
+						{
+							attributes:
+							{
+								"data-code-link": link,
+							},
+						},
+					)
+				: null,
+	},
+);
+
+const codeLinksPlugin = ViewPlugin.fromClass(
+	class
+	{
+		decorations: DecorationSet;
+
+		constructor(view: EditorView)
+		{
+			this.decorations = codeLinkDecorator.createDeco(view);
+		}
+
+		update({docChanged, viewportChanged, view}: ViewUpdate)
+		{
+			if (docChanged || viewportChanged) this.decorations = codeLinkDecorator.createDeco(view);
+		}
+	},
+	{
+		// Outer, so that one link wraps all of its syntax color marks.
+		provide: (plugin) =>
+			EditorView.outerDecorations.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
+	},
+);
+
+/** Upstream's `data-code-link` marks (`Us`, chunk cbd02b8f2) on URLs and quoted paths. */
+export function codeLinks(): Extension
+{
+	return codeLinksPlugin;
 }
 
 /* ---------- Line comments ---------- */

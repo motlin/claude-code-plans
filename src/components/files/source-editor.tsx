@@ -41,6 +41,7 @@ import {AddCommentButton} from "../add-comment-button";
 import
 {
 	bracketPairColors,
+	codeLinks,
 	colorChips as colorChipsExtension,
 	type CommentCard,
 	commentCards,
@@ -103,6 +104,17 @@ export interface SourceEditorHandle
 	addComment(): void;
 }
 
+/** Opens the URLs and quoted paths that the editor marks as links. */
+export interface CodeLinkOpener
+{
+	/** Returns false when nothing opened. */
+	open(link: string): boolean | Promise<boolean>;
+	/** Whether a path leads to a file. */
+	findsPath?: (path: string) => Promise<boolean>;
+	/** False when only URLs open. */
+	opensPaths: boolean;
+}
+
 export interface SourceEditorProps
 {
 	/** The disk contents; the editor is dirty while its document differs from this by more than line breaks. */
@@ -132,6 +144,8 @@ export interface SourceEditorProps
 	indentGuides?: boolean;
 	/** Draw a swatch before each CSS color literal; only for CSS-family files. */
 	colorChips?: boolean;
+	/** Marks URLs and quoted paths as links when given. */
+	linkOpener?: CodeLinkOpener | undefined;
 	/** Shiki tokens for the document's lines, drawn as `cm-shikiColorN` marks. */
 	tokens?: ThemedToken[][] | null | undefined;
 	/** The `data-language` on `.cm-content`; "markdown" also folds by heading. */
@@ -312,6 +326,7 @@ export function SourceEditor(props: SourceEditorProps)
 		scrollPastEnd: pastEnd = false,
 		indentGuides = false,
 		colorChips = false,
+		linkOpener,
 		tokens,
 		language,
 		line,
@@ -328,6 +343,7 @@ export function SourceEditor(props: SourceEditorProps)
 		hostProps,
 		ref,
 	} = props;
+	const linksCode = linkOpener !== undefined;
 	const hostRef = useRef<HTMLDivElement>(null);
 	const viewRef = useRef<EditorView | null>(null);
 	const [cards, setCards] = useState<readonly CommentCard[]>([]);
@@ -347,6 +363,7 @@ export function SourceEditor(props: SourceEditorProps)
 			palette: new Compartment(),
 			indentGuides: new Compartment(),
 			colorChips: new Compartment(),
+			codeLinks: new Compartment(),
 		},
 	).current;
 	// The mount effect reads the first render's props; later changes go through the effects below.
@@ -362,6 +379,7 @@ export function SourceEditor(props: SourceEditorProps)
 			pastEnd,
 			indentGuides,
 			colorChips,
+			linksCode,
 		},
 	).current;
 	const latest = useRef(props);
@@ -518,6 +536,7 @@ export function SourceEditor(props: SourceEditorProps)
 							sourceEditorTheme,
 							// Before Shiki, so that its marks nest inside the chips like upstream's.
 							compartments.colorChips.of(initial.colorChips ? colorChipsExtension() : []),
+							compartments.codeLinks.of(initial.linksCode ? codeLinks() : []),
 							shikiExtension,
 							compartments.palette.of([]),
 							jumpRangeExtension,
@@ -915,6 +934,15 @@ export function SourceEditor(props: SourceEditorProps)
 			},
 		);
 	}, [compartments, colorChips]);
+
+	useEffect(() =>
+	{
+		viewRef.current?.dispatch(
+			{
+				effects: compartments.codeLinks.reconfigure(linksCode ? codeLinks() : []),
+			},
+		);
+	}, [compartments, linksCode]);
 
 	useEffect(() =>
 	{
