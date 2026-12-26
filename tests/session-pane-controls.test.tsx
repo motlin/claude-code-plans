@@ -204,6 +204,7 @@ afterEach(() =>
 {
 	for (const unregister of unregisters.splice(0)) unregister();
 	cleanup();
+	document.getElementById("live-announcer")?.remove();
 	// Not in jsdom; the drag case adds them.
 	for (const api of ["animate", "setPointerCapture"]) Reflect.deleteProperty(HTMLElement.prototype, api);
 	vi.unstubAllGlobals();
@@ -1478,9 +1479,9 @@ describe("SessionPaneControls", () =>
 		await settle();
 		const byShortcut: unknown[] = [stripTabs()];
 		await pressClosePane();
-		byShortcut.push(stripTabs());
+		byShortcut.push([stripTabs(), announced()]);
 		await pressClosePane();
-		byShortcut.push(regions());
+		byShortcut.push([regions(), announced()]);
 		fireEvent.click(sidePanelToggle());
 		await settle();
 		byShortcut.push(regions());
@@ -1689,8 +1690,9 @@ describe("SessionPaneControls", () =>
 						["links", false],
 						["terminal", true],
 					],
-					[["links", true]],
-					[],
+					[[["links", true]], "Side panel shownClosed terminal"],
+					// The panel goes with its last tab, which is not announced.
+					[[], "Side panel shownClosed terminal"],
 					["Side panel"],
 					[],
 				],
@@ -3339,6 +3341,7 @@ describe("SessionPaneControls", () =>
 			tabs: ["files"],
 			front: "files",
 		};
+		const said: string[] = [];
 		const closeWith = async (active: PaneKind, close: () => void, groups: SidePanelGroup[] = []) =>
 		{
 			held.length = 0;
@@ -3352,12 +3355,14 @@ describe("SessionPaneControls", () =>
 				held: held.length,
 				tabs: stripTabs(),
 			};
+			said.push(announced());
 			act(() =>
 			{
 				held[0]?.();
 			});
 			await settle();
 			const closed = stripTabs();
+			said.push(announced());
 			cleanup();
 			return {
 				asked,
@@ -3379,9 +3384,26 @@ describe("SessionPaneControls", () =>
 			[group],
 		);
 		const otherTab = await closeWith("terminal", clickNamed("Toggle terminal"));
+		said.length = 0;
+		const byShortcut = await closeWith("files", () =>
+		{
+			fireEvent.keyDown(
+				document.body,
+				{
+					key: "\\",
+					code: "Backslash",
+					metaKey: true,
+				},
+			);
+		});
 
 		expect(
 			{
+				byShortcut:
+				{
+					...byShortcut,
+					said,
+				},
 				panelClose,
 				toggled,
 				every,
@@ -3389,6 +3411,19 @@ describe("SessionPaneControls", () =>
 			},
 		).toStrictEqual(
 			{
+				byShortcut:
+				{
+					asked:
+					{
+						held: 1,
+						tabs: [
+							["files", true],
+							["terminal", false],
+						],
+					},
+					closed: [["terminal", true]],
+					said: ["Side panel shown", "Side panel shownClosed files"],
+				},
 				panelClose:
 				{
 					asked:

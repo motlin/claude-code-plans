@@ -328,6 +328,7 @@ interface InternalHost
 interface Closes extends Pick<PaneHostApi, "closePane">, Pick<SidePanelApi, "closeTab">
 {
 	closeTile: (tile: PaneId) => void;
+	closeAnnounced: (pane: PaneId, asTab: boolean) => void;
 	placeTab: (tab: PaneId, target: TileDropTarget) => void;
 	joinStrip: (tabs: readonly PaneId[], front: PaneId, drop: StripDrop) => void;
 }
@@ -3245,11 +3246,24 @@ export function TileHost({
 	{
 		if (requestedPane !== undefined && loaded) openRequestedPane(requestedPane);
 	}, [requestedPane, loaded]);
+	/** Closes one pane and says so once it has gone, as upstream does unless the whole side panel closes with it. */
+	const closeAnnounced = useCallback(
+		(pane: PaneId, asTab: boolean) =>
+		{
+			if (closeGuards.hold([pane], () => closesRef.current?.closeAnnounced(pane, asTab))) return;
+			if (asTab) sidePanel.closeTab(pane);
+			else closeTile(pane);
+			const panelCloses = asTab ? side !== null && closeTab(side, pane) === null : pane === "launcher";
+			if (!panelCloses) announce(`Closed ${definitions.get(pane)?.title ?? pane}`, "pane");
+		},
+		[closeGuards, sidePanel, closeTile, side, definitions],
+	);
 	useLayoutEffect(() =>
 	{
 		closesRef.current =
 		{
 			closeTile,
+			closeAnnounced,
 			placeTab,
 			joinStrip,
 			closeTab: sidePanel.closeTab,
@@ -3264,10 +3278,9 @@ export function TileHost({
 		const tile = isPane(layout.focused) ? layout.focused : fallback;
 		if (tile === undefined) return false;
 		const front = paneShownIn(sideShown ? side : null, tile);
-		if (sideShown && sideTabOpen(front)) sidePanel.closeTab(front);
-		else closeTile(tile);
+		closeAnnounced(front, sideShown && sideTabOpen(front));
 		return true;
-	}, [layout.expanded, layout.focused, sideShown, openKinds, side, sideTabOpen, sidePanel, closeTile]);
+	}, [layout.expanded, layout.focused, sideShown, openKinds, side, sideTabOpen, closeAnnounced]);
 
 	useShortcut("close_pane", closeShownPane);
 
