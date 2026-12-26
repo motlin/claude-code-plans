@@ -362,12 +362,53 @@ describe("worktree, scheduling, notification and workflow labels", () =>
 						character: 2,
 					},
 				),
-				listResources: label("ListMcpResourcesTool", {}),
+				listResources: label(
+					"ListMcpResourcesTool",
+					{
+						server: "github",
+					},
+				),
 				readResource: label(
 					"ReadMcpResourceTool",
 					{
 						server: "s",
 						uri: "u",
+					},
+				),
+				readResourceUrl: label(
+					"ReadMcpResourceTool",
+					{
+						uri: "https://h.example/a/b?token=x#f",
+					},
+				),
+				readResourceRoot: label(
+					"ReadMcpResourceTool",
+					{
+						uri: "https://h.example/",
+					},
+				),
+				readResourceCustomScheme: label(
+					"ReadMcpResourceTool",
+					{
+						uri: "docs://guides/intro?draft=1",
+					},
+				),
+				readResourceUnparsable: label(
+					"ReadMcpResourceTool",
+					{
+						uri: "https://",
+					},
+				),
+				readResourceSecret: label(
+					"ReadMcpResourceTool",
+					{
+						uri: `ghp_${"a1B2".repeat(9)}`,
+					},
+				),
+				readResourceLong: label(
+					"ReadMcpResourceTool",
+					{
+						uri: "a".repeat(201),
 					},
 				),
 				readResourceDir: label("ReadMcpResourceDirTool", {}),
@@ -435,8 +476,42 @@ describe("worktree, scheduling, notification and workflow labels", () =>
 				listResources:
 				{
 					verb: "Listed resources",
+					meta: "github",
+					metaIsCode: true,
 				},
 				readResource:
+				{
+					verb: "Read resource",
+					meta: "u",
+					metaIsCode: true,
+				},
+				readResourceUrl:
+				{
+					verb: "Read resource",
+					meta: "https://h.example/a/b",
+					metaIsCode: true,
+				},
+				readResourceRoot:
+				{
+					verb: "Read resource",
+					meta: "https://h.example",
+					metaIsCode: true,
+				},
+				readResourceCustomScheme:
+				{
+					verb: "Read resource",
+					meta: "docs://guides/intro",
+					metaIsCode: true,
+				},
+				readResourceUnparsable:
+				{
+					verb: "Read resource",
+				},
+				readResourceSecret:
+				{
+					verb: "Read resource",
+				},
+				readResourceLong:
 				{
 					verb: "Read resource",
 				},
@@ -449,24 +524,62 @@ describe("worktree, scheduling, notification and workflow labels", () =>
 	});
 });
 
-describe("running Workflow label", () =>
+describe("running workflow and MCP resource labels", () =>
 {
-	it("reads Running workflow and the name", () =>
+	it("reads the progressive verb and the done row's meta", () =>
 	{
-		expect(
+		const running = (name: string, input: Record<string, unknown>) =>
 			runningToolLabel(
 				{
-					name: "Workflow",
-					input:
+					name,
+					input,
+				},
+			);
+		expect(
+			{
+				workflow: running(
+					"Workflow",
 					{
 						scriptPath: "/x/wf.js",
 					},
-				},
-			),
+				),
+				listResources: running(
+					"ListMcpResourcesTool",
+					{
+						server: "github",
+					},
+				),
+				readResource: running(
+					"ReadMcpResourceTool",
+					{
+						uri: "u",
+					},
+				),
+				readResourceDir: running("ReadMcpResourceDirTool", {}),
+			},
 		).toStrictEqual(
 			{
-				verb: "Running workflow",
-				meta: "wf",
+				workflow:
+				{
+					verb: "Running workflow",
+					meta: "wf",
+				},
+				listResources:
+				{
+					verb: "Listing resources",
+					meta: "github",
+					metaIsCode: true,
+				},
+				readResource:
+				{
+					verb: "Reading resource",
+					meta: "u",
+					metaIsCode: true,
+				},
+				readResourceDir:
+				{
+					verb: "Listing resource folder",
+				},
 			},
 		);
 	});
