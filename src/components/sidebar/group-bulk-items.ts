@@ -90,7 +90,7 @@ export function useGroupBulkActions(
 		canSelectAll: selection !== null && visibleIds.length >= 2,
 		selectAll: () =>
 		{
-			selection?.selectAll(visibleIds);
+			selection?.selectOnly(visibleIds);
 		},
 		archivableIds,
 		archiveAllReason: unarchived.length === 0 ? BULK_REASONS.archiveAllEmpty : BULK_REASONS.archiveAllNone,

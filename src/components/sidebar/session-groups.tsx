@@ -568,16 +568,6 @@ export function SessionGroups({
 			);
 			return true;
 		},
-		selectAll: (ids) =>
-		{
-			dispatchSelection(
-				{
-					type: "add",
-					ids,
-					order: displayOrder,
-				},
-			);
-		},
 		selectOnly: (ids) =>
 		{
 			dispatchSelection(

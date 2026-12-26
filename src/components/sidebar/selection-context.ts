@@ -22,9 +22,7 @@ export interface SidebarSelectionApi
 			shiftKey: boolean;
 		},
 	) => boolean;
-	/** Adds rows to the selection, as a group header's Select all does. */
-	readonly selectAll: (ids: readonly string[]) => void;
-	/** Replaces the selection with these rows, as the list's whitespace Select all does. */
+	/** Replaces the selection with these rows, as a group header's and the list's whitespace Select all do. */
 	readonly selectOnly: (ids: readonly string[]) => void;
 	readonly clear: () => void;
 }

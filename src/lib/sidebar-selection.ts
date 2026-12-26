@@ -29,14 +29,7 @@ export type SidebarSelectionAction =
 			/** The open session, where a range starts when nothing is anchored yet. */
 			readonly focusedId: string | null;
 	  }
-	/** Select all on a group header: adds the group's shown rows to the selection. */
-	|
-	  {
-			readonly type: "add";
-			readonly ids: readonly string[];
-			readonly order: readonly string[];
-	  }
-	/** Select all on the list's empty space: replaces the selection with these rows. */
+	/** Select all on a group header or the list's empty space: replaces the selection with these rows. */
 	|
 	  {
 			readonly type: "set";
@@ -111,15 +104,6 @@ export function sidebarSelectionReducer(state: SidebarSelection, action: Sidebar
 			return {
 				ids: inOrder(ids, action.order),
 				anchor: action.id,
-			};
-		}
-		case "add":
-		{
-			const last = action.ids.at(-1);
-			if (last === undefined) return state;
-			return {
-				ids: inOrder(new Set([...state.ids, ...action.ids]), action.order),
-				anchor: last,
 			};
 		}
 		case "set":

@@ -1054,13 +1054,16 @@ describe("sidebar group header context menu", () =>
 		]);
 	});
 
-	it("selects every row in a state group from the header's context menu", async () =>
+	it("replaces the selection with a state group's rows from the header's context menu", async () =>
 	{
 		const {container} = await renderGroups(
 			{
 				groupBy: "state",
 			},
 		);
+
+		cmdClick("Alpha one");
+		expect(selectedTitles(container)).toStrictEqual(["Alpha one"]);
 
 		await openIdleHeaderMenu();
 		fireEvent.click(
