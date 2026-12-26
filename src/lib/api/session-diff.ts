@@ -161,6 +161,8 @@ const sessionDiffQueryKeys =
 		["sessions", sessionId, "diff", scope, hideWhitespace, "file", path, contentKey] as const,
 	lines: (sessionId: string, scope: string, path: string, contentKey: string) =>
 		["sessions", sessionId, "diff", scope, "lines", path, contentKey] as const,
+	images: (sessionId: string, scope: string, path: string) =>
+		["sessions", sessionId, "diff", scope, "images", path] as const,
 	scopes: (sessionId: string) => ["sessions", sessionId, "diff", "scopes"] as const,
 };
 
@@ -263,6 +265,28 @@ export const sessionDiffFileLinesQueryOptions = (
 			queryFn: async () => fetchSessionDiffFileLines(sessionId, scope, path),
 			gcTime: FILE_LINES_GC_TIME,
 			staleTime: (query) => fileLinesStaleTime(query.state.data, status),
+		},
+	);
+
+/** An image file's bytes on both sides of a git scope, dropped once no dialog shows them: they can be large. */
+export const sessionDiffFileImagesQueryOptions = (sessionId: string, scope: string, path: string) =>
+	queryOptions(
+		{
+			queryKey: sessionDiffQueryKeys.images(sessionId, scope, path),
+			queryFn: async () =>
+			{
+				const parameters = new URLSearchParams(
+					{
+						path,
+						scope,
+					},
+				);
+				return apiFetch(
+					`/api/sessions/${encodeURIComponent(sessionId)}/diff/images?${parameters.toString()}`,
+					SessionDiffFileImagesResponseSchema,
+				);
+			},
+			gcTime: 0,
 		},
 	);
 

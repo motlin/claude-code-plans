@@ -20,3 +20,6 @@ export const DIALOG_NESTED_SCRIM_BLUR_CLASS = `${DIALOG_NESTED_SCRIM_CLASS} data
  * `rounded-dialog` radius (`calc(var(--cds-radius) + .5rem)`, 16px comfortable) and the panel-lg shadow.
  */
 export const DIALOG_SURFACE_CLASS = "rounded-dialog bg-surface-popover shadow-panel-lg";
+
+/** Upstream cds `kV` 2xl: a centred popup up to 1024px wide. */
+export const DIALOG_2XL_POPUP_CLASS = `fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[1024px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body font-normal text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100`;

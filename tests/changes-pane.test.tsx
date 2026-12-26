@@ -17,6 +17,7 @@ import {DEFAULTS} from "../src/components/settings-context";
 import {ToastProvider} from "../src/components/toast";
 import
 {
+	refreshSessionDiff,
 	sessionDiffFileQueryOptions,
 	sessionDiffQueryOptions,
 	sessionDiffScopesQueryOptions,
@@ -1483,7 +1484,7 @@ index 3333333..0000000
 `,
 	};
 
-	function renderChangesPane(files: SessionDiffFile[])
+	function renderChangesPane(files: SessionDiffFile[], staleTime = 0)
 	{
 		const queryClient = new QueryClient(
 			{
@@ -1492,6 +1493,7 @@ index 3333333..0000000
 					queries:
 					{
 						retry: false,
+						staleTime,
 					},
 				},
 			},
@@ -1507,7 +1509,7 @@ index 3333333..0000000
 			diffOf(files),
 		);
 		queryClient.setQueryData(sessionDiffScopesQueryOptions(SESSION).queryKey, SCOPES);
-		return render(
+		render(
 			<QueryClientProvider client={queryClient}>
 				<SettingsProvider>
 					<ToastProvider>
@@ -1524,6 +1526,9 @@ index 3333333..0000000
 				</SettingsProvider>
 			</QueryClientProvider>,
 		);
+		return {
+			queryClient,
+		};
 	}
 
 	function openButton(path: string): HTMLElement | null
@@ -1545,6 +1550,92 @@ index 3333333..0000000
 			row.getAttribute("role") === "separator" ? "─" : (row.firstElementChild?.textContent ?? row.textContent),
 		);
 	}
+
+	it("offers View image on a git diff's bodyless images alone, disabled while the diff refetches", async () =>
+	{
+		const requests: string[] = [];
+		vi.stubGlobal("fetch", async (url: string) =>
+		{
+			requests.push(url);
+			// Never answers, so the pane stays refetching.
+			return new Promise<Response>(() => {});
+		});
+		const files: SessionDiffFile[] = [
+			GREET_FILE,
+			LOGO_FILE,
+			{
+				...LOGO_FILE,
+				path: "assets/data.bin",
+			},
+		];
+		const imageButtons = () =>
+			screen
+				.queryAllByRole<HTMLButtonElement>(
+					"button",
+					{
+						name: "View image",
+					},
+				)
+				.map((button) => (
+				{
+					path: button.closest("[data-diff-file-header]")?.getAttribute("data-diff-file-header"),
+					disabled: button.disabled,
+				}));
+		const {queryClient} = renderChangesPane(files, Infinity);
+		const settled = imageButtons();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "View image",
+				},
+			),
+		);
+		const title = (await screen.findByRole("dialog")).querySelector("h2")?.textContent;
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Close",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+		act(() =>
+		{
+			void refreshSessionDiff(queryClient, SESSION);
+		});
+		await waitFor(() =>
+		{
+			expect(imageButtons()).toStrictEqual([
+				{
+					path: "assets/logo.png",
+					disabled: true,
+				},
+			]);
+		});
+		expect(
+			{
+				settled,
+				title,
+				imageRequests: requests.filter((url) => url.includes("/diff/images")),
+			},
+		).toStrictEqual(
+			{
+				settled: [
+					{
+						path: "assets/logo.png",
+						disabled: false,
+					},
+				],
+				title: "logo.png",
+				imageRequests: [`/api/sessions/${SESSION}/diff/images?path=assets%2Flogo.png&scope=branch`],
+			},
+		);
+	});
 
 	it("opens the file's absolute path in the Files pane from the header button and the menu", async () =>
 	{

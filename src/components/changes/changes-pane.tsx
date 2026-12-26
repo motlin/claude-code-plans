@@ -62,6 +62,7 @@ import {writeClipboardText} from "../../lib/clipboard";
 import {attachContext, requestComposerInsert} from "../../lib/context-attach";
 import {canMentionPath} from "../../lib/file-mentions";
 import {requestFileOpen} from "../../lib/file-open-requests";
+import {imageContentType} from "../../lib/file-preview";
 import
 {
 	type DiffFileMark,
@@ -126,6 +127,7 @@ import {useToast} from "../toast-context";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {ChangedFilesSidebar} from "./changes-file-tree";
+import {useChangesImageDialog} from "./use-changes-image-dialog";
 import {SessionRespondingContext} from "../session-responding-context";
 import {TurnUndoSendContext} from "../turn-undo-send-context";
 import {ChangesFindingsBar} from "./changes-findings-bar";
@@ -704,6 +706,27 @@ function isBodyless(file: SessionDiffFile, patch: string | null): boolean
 	return file.binary || file.whitespaceOnly === true || (patch !== null && !HUNK_LINE.test(patch));
 }
 
+/** Opens changed images in the Before/After dialog. */
+interface ImageViewer
+{
+	viewImage: (file: SessionDiffFile) => void;
+	/** The diff is refetching, so an image opened now could be out of date. */
+	stale: boolean;
+}
+
+/** Upstream `nl`: only an image file with no diff body offers View image. */
+function viewImageProps(file: SessionDiffFile, patch: string | null, images: ImageViewer | undefined)
+{
+	if (images === undefined || !isBodyless(file, patch) || imageContentType(file.path) === null) return {};
+	return {
+		onViewImage: () =>
+		{
+			images.viewImage(file);
+		},
+		imageStale: images.stale,
+	};
+}
+
 function wholeFileDiffProps(whole: WholeFileProps, patch: string)
 {
 	const load = whole.loadFileSides;
@@ -773,6 +796,7 @@ function LazyDiffFile({
 	onRequestChanges,
 	selectedLines,
 	whole,
+	images,
 }: {
 	file: SessionDiffFile;
 	fetchContext: DiffFetchContext;
@@ -787,6 +811,7 @@ function LazyDiffFile({
 	onRequestChanges: ((target: DiffLineRange) => void) | undefined;
 	selectedLines: SelectedLineRange | null;
 	whole: WholeFileProps;
+	images: ImageViewer | undefined;
 })
 {
 	const {sessionId, scope, hideWhitespace = false, scheduler} = fetchContext;
@@ -846,6 +871,7 @@ function LazyDiffFile({
 				showMenuButton={menuButton}
 				mark={mark}
 				{...fileFacts(file, fetched)}
+				{...viewImageProps(file, fetched, images)}
 			/>
 		);
 	}
@@ -929,6 +955,7 @@ function ChangesFile({
 	onRequestChanges,
 	selectedLines,
 	whole,
+	images,
 }: {
 	file: SessionDiffFile;
 	view: DiffViewOptions;
@@ -942,6 +969,7 @@ function ChangesFile({
 	onRequestChanges: ((target: DiffLineRange) => void) | undefined;
 	selectedLines: SelectedLineRange | null;
 	whole: WholeFileProps;
+	images: ImageViewer | undefined;
 })
 {
 	const mark = useDiffFileMark(file.path);
@@ -1005,6 +1033,7 @@ function ChangesFile({
 				onRequestChanges={onRequestChanges}
 				selectedLines={selectedLines}
 				whole={whole}
+				images={images}
 			/>
 		);
 	}
@@ -1022,6 +1051,7 @@ function ChangesFile({
 			showMenuButton={menuButton}
 			mark={mark}
 			{...fileFacts(file, file.patch)}
+			{...viewImageProps(file, file.patch, images)}
 		/>
 	);
 }
@@ -1398,6 +1428,8 @@ export interface ChangesPaneViewProps
 	/** Undefined while loading or after an error; `failure` says which. */
 	diff: SessionDiffResponse | undefined;
 	scopes: SessionDiffScopesResponse | undefined;
+	/** The diff is being fetched again, so the one shown may be out of date. */
+	refetching?: boolean;
 	/** Set once a load has failed: `retrying` while the server is away, since its return refetches; else Try again. */
 	failure?:
 	{
@@ -1452,6 +1484,7 @@ export interface ChangesPaneViewProps
 export function ChangesPaneView({
 	diff,
 	scopes,
+	refetching = false,
 	failure,
 	controls,
 	moveHandle,
@@ -1699,6 +1732,19 @@ export function ChangesPaneView({
 	const unreadPatches = unreadFiles.scope === servedScope ? unreadFiles.patches : NO_UNREAD_FILES;
 	const fileLoader = diff?.source === "git" ? loadFileSides : undefined;
 	const canLoadFiles = fileLoader !== undefined;
+	const {viewImage, dialog: imageDialog} = useChangesImageDialog(
+		fetchContext?.sessionId,
+		fetchContext?.scope ?? scope,
+	);
+	// Session edits have no checkout to read an image's sides from.
+	const images: ImageViewer | undefined =
+		viewImage !== undefined && diff?.source === "git"
+			?
+				{
+					viewImage,
+					stale: refetching,
+				}
+			: undefined;
 	// The patches of files fetched lazily (too large to inline): upstream decides `Id` and hidden-line jumps on the
 	// rendered fileDiff, which for such a file is the fetched patch.
 	const [lazyPatches, setLazyPatches] = useState<
@@ -2202,6 +2248,7 @@ export function ChangesPaneView({
 											headerMenu={headerMenu}
 											fetchContext={fetchContext}
 											whole={whole}
+											images={images}
 											annotations={annotations.length === 0 ? undefined : annotations}
 											selectedLines={activeDiffCommentRange(comments, activeCommentId, file.path)}
 											onRequestChanges={
@@ -2364,6 +2411,7 @@ export function ChangesPaneView({
 			<div data-pane-body className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[inherit]">
 				{body}
 			</div>
+			{imageDialog}
 		</FileTypeIconSetContext>
 	);
 }
@@ -2692,6 +2740,7 @@ export function ChangesPane({
 		<ChangesPaneView
 			diff={diffQuery.data}
 			scopes={scopes}
+			refetching={diffQuery.isFetching}
 			{...(failure === undefined
 				? {}
 				:
