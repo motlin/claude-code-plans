@@ -70,3 +70,46 @@ export function nearestCommand(query: string, candidates: Iterable<string>): str
 	}
 	return tied ? null : best;
 }
+
+/** Upstream's `dg`: commands that drop the conversation, so a one-press correction never runs them. */
+const NEVER_CORRECTED_TO: ReadonlySet<string> = new Set(["clear", "reset", "new"]);
+
+/**
+ * Upstream's `hg` (c73f45bc3): the command a one-press "Run /name" chip runs for a typo, stricter than the "Use /x"
+ * footnote's `nearestCommand`. Only a `runnable` (built-in) command qualifies, strictly closer than every other
+ * command `listed`, within 2 edits and under half the typed name.
+ */
+export function correctedCommand(
+	typed: string,
+	listed: Iterable<string>,
+	runnable: ReadonlySet<string>,
+): string | undefined
+{
+	const needle = typed.toLowerCase();
+	let best: string | undefined;
+	let bestDistance = 3;
+	let tied = false;
+	let otherDistance = 3;
+	for (const command of new Set(listed))
+	{
+		if (command === typed) return undefined;
+		const distance = osaDistance(needle, command.toLowerCase());
+		if (!runnable.has(command))
+		{
+			otherDistance = Math.min(otherDistance, distance);
+		}
+		else if (distance < bestDistance)
+		{
+			best = command;
+			bestDistance = distance;
+			tied = false;
+		}
+		else if (distance === bestDistance)
+		{
+			tied = true;
+		}
+	}
+	if (best === undefined || tied || bestDistance >= otherDistance || bestDistance * 2 >= needle.length)
+		return undefined;
+	return NEVER_CORRECTED_TO.has(best.toLowerCase()) ? undefined : best;
+}

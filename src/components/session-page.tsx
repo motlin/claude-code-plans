@@ -55,6 +55,8 @@ import {ArchivedComposerNote} from "./archived-composer-note";
 import {Composer, type ComposerRewindState} from "./composer";
 import {SessionRowFacts} from "./session-row-facts";
 import {useNewSessionInProject} from "../hooks/use-new-session-in-project";
+import {useSessionArchive} from "../hooks/use-session-archive";
+import {usePins} from "../lib/pin-store";
 import {terminalHostLabel} from "../lib/session-environment";
 import type {UsageRingContext} from "./usage-popover-context";
 import {formatSendTime} from "../lib/timestamp-format";
@@ -2420,6 +2422,15 @@ function SessionView({
 	{
 		newSessionInProject(sessionProjectId);
 	}, [newSessionInProject, sessionProjectId]);
+	const setArchived = useSessionArchive(sessionId);
+	const {isPinned} = usePins();
+	// Upstream's `f_`: the chips that wrap up a shipped session wait while archiving it would lose work or a pin.
+	const archiveHeldBack =
+		data.archived ||
+		isPinned(sessionId) ||
+		sessionSummaryState === "waiting" ||
+		backgroundTasks.running.length > 0 ||
+		sessionLoops.length > 0;
 	// The usage card's Compact this session: the rail's send and gate, without the rail's context-percent floor.
 	const usageCardCompact = compactActionState(
 		{
@@ -4132,6 +4143,14 @@ function SessionView({
 																	lines={processed.lines}
 																	toolResultMap={processed.toolResultMap}
 																	isResponding={turnResponding || promptSending}
+																	slashCommands={slashCommands}
+																	lastActivityMs={coldResumeLastRecordMs}
+																	archiveHeldBack={archiveHeldBack}
+																	onArchive={() =>
+																	{
+																		setArchived(true);
+																	}}
+																	onNewSession={coldResumeNewSession}
 																	onSend={turnUndoSend}
 																/>
 															}

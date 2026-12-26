@@ -6,10 +6,12 @@ import {type ComponentProps} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {NextActionChips} from "../src/components/next-action-chips";
+import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {SessionNextActions} from "../src/components/session-next-actions";
 import {TurnPlanBoxCard} from "../src/components/turn-plan-box";
 import {sessionFolderStatusQueryOptions} from "../src/lib/api/home-folder-status";
+import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
 import {clearStreakMemory, type FlintChip} from "../src/lib/flint-rules";
 import {PLAN_EXIT_HOLD_MS, usePlanExitHold} from "../src/lib/plan-exit-hold";
 import type {PlanTodo} from "../src/lib/session-plan-model";
@@ -316,51 +318,122 @@ const NO_PR: NextActionsProps["session"] =
 function renderNextActions({
 	command,
 	uncommittedFiles = 1,
+	notices = [],
+	toast = vi.fn<(options: ToastOptions) => void>(),
 	...props
 }: Partial<Omit<NextActionsProps, "lines" | "toolResultMap">> &
 {
 	command?: string;
+	/** What the CLI answered to a command typed after the turn. */
+	notices?: string[];
+	toast?: (options: ToastOptions) => void;
 	uncommittedFiles?: number;
 })
 {
-	const {lines, toolResultMap} = processTranscript(turnRecords(command), 0);
+	const {lines, toolResultMap} = processTranscript(
+		[
+			...turnRecords(command),
+			...notices.map((content, index) => (
+			{
+				type: "system",
+				subtype: "informational",
+				level: "warning",
+				uuid: `notice-${index}`,
+				content,
+			})),
+		],
+		0,
+	);
 	const client = new QueryClient();
 	client.setQueryData(
-		sessionFolderStatusQueryOptions(FOLDER, lines.at(-1)?.lineIndex).queryKey,
+		sessionFolderStatusQueryOptions(FOLDER, turnRecords(command).length - 1).queryKey,
 		{
 			exists: true,
 			isGitRepo: true,
-			headBranch: "feat/fabricated",
+			headBranch: "main",
 			defaultBranch: "main",
 			uncommittedFiles,
 			hasRemote: true,
-			pushed: true,
 		},
 	);
 	const isResponding = props.isResponding ?? false;
 	return render(
 		<QueryClientProvider client={client}>
-			<TurnPlanBoxCard
-				{...BASE}
-				todos={null}
-				isResponding={isResponding}
-				nextStep={
-					<SessionNextActions
-						sessionId="s1"
-						session={FAILING_PR}
-						lines={lines}
-						toolResultMap={toolResultMap}
-						onSend={vi.fn<(text: string) => void>()}
-						{...props}
-						isResponding={isResponding}
-					/>
-				}
-			/>
+			<ToastContext.Provider value={toast}>
+				<TurnPlanBoxCard
+					{...BASE}
+					todos={null}
+					isResponding={isResponding}
+					nextStep={
+						<SessionNextActions
+							sessionId="s1"
+							session={FAILING_PR}
+							lines={lines}
+							toolResultMap={toolResultMap}
+							slashCommands={[]}
+							lastActivityMs={null}
+							archiveHeldBack={false}
+							onArchive={vi.fn<() => void>()}
+							onNewSession={vi.fn<() => void>()}
+							onSend={vi.fn<(text: string) => void>()}
+							{...props}
+							isResponding={isResponding}
+						/>
+					}
+				/>
+			</ToastContext.Provider>
 		</QueryClientProvider>,
 	);
 }
 
 const GROUP = "[role=group][aria-label='Suggested next actions']";
+
+/** A message box registered as the session's composer; a submit empties it. */
+function fakeComposer()
+{
+	const box = document.body.appendChild(document.createElement("textarea"));
+	const submitted: string[] = [];
+	const unregister = registerComposer(
+		"s1",
+		{
+			insertText: vi.fn<(text: string) => void>(),
+			focus: () =>
+			{
+				box.focus();
+			},
+			submit: () =>
+			{
+				submitted.push(box.value);
+				box.value = "";
+			},
+			prefillEmpty: (text) =>
+			{
+				const verdict = prefillEmptyVerdict(
+					box.value,
+					text,
+					undefined,
+					{
+						bashMode: false,
+						sending: false,
+					},
+				);
+				if (verdict === "has_draft") return "has_draft";
+				box.value = text;
+				box.focus();
+				return "inserted";
+			},
+		},
+	);
+	return {
+		box,
+		submitted,
+		unregister: () =>
+		{
+			unregister();
+			box.remove();
+		},
+	};
+}
 
 function drawnButtons(container: HTMLElement): HTMLButtonElement[]
 {
@@ -374,7 +447,7 @@ function drawnLabels(container: HTMLElement): (string | null | undefined)[]
 
 describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next])", () =>
 {
-	it("draws the fired rules in rule order under the closing message, the first primary with the \u2318\u21a9 hint", () =>
+	it("draws the fired rules in rule order under the closing message, all secondary with no \u2318\u21a9 hint", () =>
 	{
 		const onSend = vi.fn<(text: string) => void>();
 		const {container} = renderNextActions(
@@ -416,7 +489,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				row: "-mx-1.5 flex min-w-0 flex-1 items-center overflow-x-clip px-1.5 flex-nowrap gap-sm",
 				copy: ["pointer-events-none invisible absolute inset-0 overflow-clip", "true", true],
 				chips: [
-					["Fix CI", "Control+Enter", true],
+					["Fix CI", null, false],
 					["Commit changes", null, false],
 				],
 				sent: [["Commit the working tree changes with a sensible message."]],
@@ -460,6 +533,220 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 			},
 		);
 	});
+	it("loads a \u2318-clicked chip's prompt into an empty box and refuses over a draft, which a plain click ignores", () =>
+	{
+		const onSend = vi.fn<(text: string) => void>();
+		const toast = vi.fn<(options: ToastOptions) => void>();
+		const {box, unregister} = fakeComposer();
+		const {container} = renderNextActions(
+			{
+				onSend,
+				toast,
+			},
+		);
+		const press = (init?: MouseEventInit) =>
+		{
+			box.blur();
+			const commit = drawnButtons(container).find((button) => button.textContent === "Commit changes");
+			if (commit !== undefined) fireEvent.click(commit, init);
+			return {
+				draft: box.value,
+				focused: document.activeElement === box,
+				sent: onSend.mock.calls.length,
+			};
+		};
+		const loaded = press(
+			{
+				metaKey: true,
+			},
+		);
+		box.value = "Fabricated draft";
+		const refused = press(
+			{
+				ctrlKey: true,
+			},
+		);
+		const sent = press();
+		unregister();
+		const PROMPT = "Commit the working tree changes with a sensible message.";
+		expect(
+			{
+				loaded,
+				refused,
+				sent,
+				prompts: onSend.mock.calls,
+				toasts: toast.mock.calls.map(([{signal, ...options}]) => [options, signal?.aborted]),
+			},
+		).toStrictEqual(
+			{
+				loaded:
+				{
+					draft: PROMPT,
+					focused: true,
+					sent: 0,
+				},
+				refused:
+				{
+					draft: "Fabricated draft",
+					focused: false,
+					sent: 0,
+				},
+				sent:
+				{
+					draft: "Fabricated draft",
+					focused: true,
+					sent: 1,
+				},
+				prompts: [[PROMPT]],
+				toasts: [
+					[
+						{
+							kind: "warning",
+							uniqueKey: "flint-prefill-blocked",
+							durationMs: null,
+							message:
+								"Send or clear your draft first, then hold \u2318 or Ctrl and click the chip to load its prompt.",
+						},
+						true,
+					],
+				],
+			},
+		);
+	});
+	it("runs a mistyped command's correction once, unless the box holds a draft or the command had arguments", async () =>
+	{
+		const toast = vi.fn<(options: ToastOptions) => void>();
+		const {box, submitted, unregister} = fakeComposer();
+		box.value = "Fabricated draft";
+		const slashCommands: NextActionsProps["slashCommands"] = [
+			{
+				name: "compact",
+				description: "Fabricated",
+				source: "builtin",
+			},
+		];
+		const {container, unmount} = renderNextActions(
+			{
+				notices: ["Unknown command: /compcat"],
+				slashCommands,
+				toast,
+			},
+		);
+		const before = drawnLabels(container);
+		const run = () =>
+		{
+			const chip = drawnButtons(container).at(0);
+			if (chip !== undefined) fireEvent.click(chip);
+			return submitted.length;
+		};
+		const refused = run();
+		box.value = "";
+		const sent = run();
+		const pressed = drawnLabels(container);
+		await act(async () =>
+		{
+			await new Promise(requestAnimationFrame);
+		});
+		const after = drawnLabels(container);
+		unmount();
+		unregister();
+		const withArguments = renderNextActions(
+			{
+				notices: ["Unknown command: /compcat", "Args from unknown skill: now"],
+				slashCommands,
+			},
+		).container;
+		expect(
+			{
+				before,
+				refused,
+				sent,
+				submitted,
+				toasts: toast.mock.calls.map(([{message}]) => message),
+				pressed,
+				after,
+				withArguments: drawnLabels(withArguments),
+			},
+		).toStrictEqual(
+			{
+				before: ["Run /compact", "Fix CI", "Commit changes"],
+				refused: 0,
+				sent: 1,
+				submitted: ["/compact "],
+				toasts: [
+					"The chip won\u2019t replace what\u2019s in the message box. Clear it, then click the chip again.",
+				],
+				pressed: ["Run /compact", "Fix CI", "Commit changes"],
+				after: ["Fix CI", "Commit changes"],
+				withArguments: ["Fix CI", "Commit changes"],
+			},
+		);
+	});
+	it("offers Archive session and New session when the person comes back to a shipped session after an hour", () =>
+	{
+		vi.useFakeTimers();
+		const MINUTE = 60_000;
+		const onArchive = vi.fn<() => void>();
+		const onNewSession = vi.fn<() => void>();
+		const shipped: Parameters<typeof renderNextActions>[0] =
+		{
+			session:
+			{
+				...NO_PR,
+				prStatus:
+				{
+					number: 7,
+					state: "merged",
+					url: "https://github.com/fabricated/repo/pull/7",
+				},
+			},
+			uncommittedFiles: 0,
+			lastActivityMs: Date.now(),
+			onArchive,
+			onNewSession,
+		};
+		const comeBackAfter = (minutes: number) =>
+		{
+			act(() =>
+			{
+				window.dispatchEvent(new Event("blur"));
+				vi.advanceTimersByTime(minutes * MINUTE);
+				window.dispatchEvent(new Event("focus"));
+			});
+		};
+		const {container, unmount} = renderNextActions(shipped);
+		comeBackAfter(58);
+		const early = drawnLabels(container);
+		comeBackAfter(4);
+		const glancedAway = drawnLabels(container);
+		comeBackAfter(5);
+		const back = drawnLabels(container);
+		for (const button of drawnButtons(container)) fireEvent.click(button);
+		unmount();
+		const held = renderNextActions(
+			{
+				...shipped,
+				archiveHeldBack: true,
+			},
+		).container;
+		expect(
+			{
+				early,
+				glancedAway,
+				back,
+				runs: [onArchive.mock.calls, onNewSession.mock.calls],
+				held: drawnLabels(held),
+			},
+		).toStrictEqual(
+			{
+				early: [],
+				glancedAway: [],
+				back: ["Archive session", "New session"],
+				runs: [[[]], [[]]],
+				held: [],
+			},
+		);
+	});
 	it("draws no group while responding or without a live pane", () =>
 	{
 		const responding = renderNextActions(
@@ -489,7 +776,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 			kind: "send",
 		}));
 		const onShown = vi.fn<(shown: readonly FlintChip[]) => void>();
-		const onPress = vi.fn<(chip: FlintChip) => void>();
+		const onPress = vi.fn<(chip: FlintChip, event: unknown) => void>();
 		const {container} = render(<NextActionChips chips={chips} onShown={onShown} onPress={onPress} />);
 		const more = drawnButtons(container).at(-1);
 		if (more !== undefined) fireEvent.click(more);
@@ -504,7 +791,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				side,
 				items: items.map((item) => item.textContent),
 				shown: onShown.mock.lastCall,
-				pressed: onPress.mock.calls,
+				pressed: onPress.mock.calls.map(([chip]) => chip),
 			},
 		).toStrictEqual(
 			{
@@ -513,7 +800,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				side: "top",
 				items: ["Commit changes", "Verify the changes"],
 				shown: [chips.slice(0, 3)],
-				pressed: [[chips[4]]],
+				pressed: [chips[4]],
 			},
 		);
 	});

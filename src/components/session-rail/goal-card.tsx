@@ -1,6 +1,7 @@
 import {useCallback, useLayoutEffect, useRef, useState, type MouseEvent} from "react";
 
 import {prefillEmptyComposer, useHasComposer} from "../../lib/context-attach";
+import {isKeyboardClick} from "../../lib/keyboard-click";
 import {formatCount} from "../../lib/pluralize";
 import {goalTurnsSummary, type SessionGoal} from "../../lib/session-goal";
 import {useToast} from "../toast-context";
@@ -40,16 +41,6 @@ const GOAL_ACTIONS_CLASS =
 /** Upstream's ghost xs icon-only Button. */
 const GOAL_ACTION_CLASS = `${cdsButtonClass("ghost", "xs")} aspect-square shrink-0 !px-0`;
 
-/** Upstream `ME`: a click the keyboard raised (no pointer and no click count). */
-function fromKeyboard(event: MouseEvent): boolean
-{
-	const native = event.nativeEvent;
-	return (
-		event.detail === 0 &&
-		!("pointerType" in native && typeof native.pointerType === "string" && native.pointerType !== "")
-	);
-}
-
 /** Upstream `NF`: Edit goal and Clear goal prefill the composer with `/goal …`, never sending. */
 function GoalActions({sessionId, goal}: {sessionId: string; goal: SessionGoal})
 {
@@ -65,7 +56,7 @@ function GoalActions({sessionId, goal}: {sessionId: string; goal: SessionGoal})
 						edit ?? "",
 						{
 							replaceable: "/goal clear",
-							ignoreStrayEnter: fromKeyboard(event),
+							ignoreStrayEnter: isKeyboardClick(event.nativeEvent),
 						},
 					)
 				: prefillEmptyComposer(
@@ -73,7 +64,7 @@ function GoalActions({sessionId, goal}: {sessionId: string; goal: SessionGoal})
 						"/goal clear",
 						{
 							replaceable: edit,
-							ignoreStrayEnter: fromKeyboard(event),
+							ignoreStrayEnter: isKeyboardClick(event.nativeEvent),
 						},
 					);
 		openToast.current?.abort();

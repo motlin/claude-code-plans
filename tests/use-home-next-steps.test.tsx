@@ -367,7 +367,6 @@ describe("useHomeNextSteps", () =>
 					defaultBranch: "main",
 					uncommittedFiles: 0,
 					hasRemote: true,
-					pushed: true,
 				},
 			);
 			return queryClient;
@@ -469,7 +468,6 @@ describe("useHomeNextSteps", () =>
 					defaultBranch: "main",
 					uncommittedFiles: 0,
 					hasRemote: true,
-					pushed: true,
 				},
 			);
 			return queryClient;
@@ -670,7 +668,6 @@ describe("useHomeNextSteps", () =>
 					defaultBranch: "main",
 					uncommittedFiles: 0,
 					hasRemote: true,
-					pushed: true,
 				},
 			);
 			return queryClient;
@@ -761,7 +758,6 @@ describe("useHomeNextSteps", () =>
 					defaultBranch: "main",
 					uncommittedFiles: 0,
 					hasRemote: true,
-					pushed: true,
 				},
 			);
 			let launchFolder: HomeLaunchFolder | undefined;
@@ -875,7 +871,6 @@ describe("useHomeNextSteps", () =>
 					defaultBranch: "main",
 					uncommittedFiles: 0,
 					hasRemote: true,
-					pushed: true,
 				},
 			);
 			const defaults =
@@ -1064,7 +1059,6 @@ describe("useHomeNextSteps", () =>
 					defaultBranch: "main",
 					uncommittedFiles: 2,
 					hasRemote: true,
-					pushed: true,
 				},
 			);
 			queryClient.setQueryData(
@@ -1076,7 +1070,6 @@ describe("useHomeNextSteps", () =>
 					defaultBranch: "main",
 					uncommittedFiles: 0,
 					hasRemote: true,
-					pushed: true,
 				},
 			);
 			return queryClient;

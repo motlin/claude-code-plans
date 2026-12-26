@@ -17,8 +17,6 @@ export const FolderGitStatusSchema = z.strictObject(
 		defaultBranch: z.string().nullable(),
 		uncommittedFiles: z.number().int().nonnegative(),
 		hasRemote: z.boolean(),
-		/** Some remote has a branch of `headBranch`'s name; commits made since the push don't change that. */
-		pushed: z.boolean(),
 	},
 );
 export type FolderGitStatus = z.infer<typeof FolderGitStatusSchema>;

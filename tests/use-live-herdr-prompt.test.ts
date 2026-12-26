@@ -139,7 +139,7 @@ const absorbedRecords = (prompt: string) => [
 /** Lines a transcript window starting at record `startIndex` produces. */
 const linesOf = (records: unknown[], startIndex: number) => processTranscript(records, startIndex).lines;
 
-async function sentAt(recordCount: number, lines: SessionLine[] = [])
+async function sentAt(recordCount: number, prompt = "Fix Alice's test", lines: SessionLine[] = [])
 {
 	const postPrompt = vi.fn<(sessionId: string, prompt: string) => Promise<void>>().mockResolvedValue(undefined);
 	const hook = renderHook(
@@ -154,7 +154,7 @@ async function sentAt(recordCount: number, lines: SessionLine[] = [])
 	);
 	await act(async () =>
 	{
-		await hook.result.current.send("Fix Alice's test");
+		await hook.result.current.send(prompt);
 	});
 	return hook;
 }
@@ -203,6 +203,33 @@ describe("useLiveHerdrPrompt clears only on its own echo", () =>
 		expect(result.current.state).toStrictEqual(CLEARED);
 	});
 
+	it("clears when the CLI answers the prompt as an unknown command", async () =>
+	{
+		const {result, rerender} = await sentAt(100, "/statuss now");
+		const notice = (uuid: string, content: string) => (
+		{
+			type: "system",
+			subtype: "informational",
+			level: "warning",
+			uuid,
+			timestamp: "1999-12-31T00:00:06Z",
+			sessionId: "s-1",
+			content,
+		});
+
+		rerender(
+			{
+				count: 102,
+				current: linesOf(
+					[notice("n-1", "Unknown command: /statuss"), notice("n-2", "Args from unknown skill: now")],
+					100,
+				),
+			},
+		);
+
+		expect(result.current.state).toStrictEqual(CLEARED);
+	});
+
 	it("clears when the prompt is absorbed mid-turn as a human queued command", async () =>
 	{
 		const {result, rerender} = await sentAt(100);
@@ -220,7 +247,7 @@ describe("useLiveHerdrPrompt clears only on its own echo", () =>
 	it("ignores a matching user record from before the send", async () =>
 	{
 		const earlier = linesOf([userRecord("Fix Alice's test")], 99);
-		const {result, rerender} = await sentAt(100, earlier);
+		const {result, rerender} = await sentAt(100, undefined, earlier);
 
 		rerender(
 			{

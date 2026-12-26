@@ -129,7 +129,6 @@ const GIT_STATUS =
 	defaultBranch: "main",
 	uncommittedFiles: 0,
 	hasRemote: true,
-	pushed: true,
 };
 
 /** The mode trigger is invisible, so tests open its menu the way a user does: ⌥⌘M. */
@@ -1765,7 +1764,6 @@ describe("HomeComposer", () =>
 						defaultBranch: null,
 						uncommittedFiles: 0,
 						hasRemote: true,
-						pushed: true,
 					},
 				);
 			await renderApp();

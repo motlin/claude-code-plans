@@ -1623,7 +1623,12 @@ export function Composer({
 						setPrompt(next);
 						textareaRef.current?.focus();
 					},
-					focus: () => textareaRef.current?.focus(),
+					focus: (options) =>
+					{
+						textareaRef.current?.focus();
+						if (options?.ignoreStrayEnter === true)
+							ignoreEnterUntilRef.current = Date.now() + STRAY_ENTER_MS;
+					},
 					// Upstream's `av` takes a mention in bash mode too; Enter then refuses to run it.
 					insertMention: (path) =>
 					{

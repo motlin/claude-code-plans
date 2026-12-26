@@ -2,7 +2,7 @@
  * Upstream's "Suggested next actions" chip row (ccc416cfd `Fe`): the chips that fit on one line, and the rest in a
  * "+N" menu that opens upward. An invisible, inert copy of the whole row is what gets measured.
  */
-import {type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import {type MouseEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {flushSync} from "react-dom";
 
 import {chipLabel, type FlintChip} from "../lib/flint-rules";
@@ -91,18 +91,17 @@ function useFittingCount(
 	return fit?.identity === identity ? fit.count : null;
 }
 
-/** One chip; the first is the primary, with upstream's ⌘↩ hint. */
-function Chip({chip, primary, onPress}: {chip: FlintChip; primary: boolean; onPress?: (chip: FlintChip) => void})
+type PressChip = (chip: FlintChip, event: MouseEvent) => void;
+
+/**
+ * One chip. Always secondary: upstream's primary look, ⌘↩ hint and ⌘↩ press belong to a wrap-up's own suggestion, which
+ * local sessions never have.
+ */
+function Chip({chip, label, onPress}: {chip: FlintChip; label: string; onPress?: PressChip})
 {
 	return (
 		<CdsButton
-			variant={primary ? "primary" : "secondary"}
-			{...(primary
-				?
-					{
-						shortcut: "cmd+enter",
-					}
-				: {})}
+			variant="secondary"
 			{...(onPress === undefined
 				?
 					{
@@ -112,13 +111,13 @@ function Chip({chip, primary, onPress}: {chip: FlintChip; primary: boolean; onPr
 				:
 					{
 						className: "min-w-0 !shrink",
-						onClick: () =>
+						onClick: (event: MouseEvent) =>
 						{
-							onPress(chip);
+							onPress(chip, event);
 						},
 					})}
 		>
-			<span className="truncate">{chipLabel(chip.ruleId, undefined)}</span>
+			<span className="truncate">{label}</span>
 		</CdsButton>
 	);
 }
@@ -127,18 +126,22 @@ const MORE_CLASS = `${cdsButtonClass("secondary")} shrink-0 tabular-nums`;
 
 export function NextActionChips({
 	chips,
+	slashCorrection,
 	onShown,
 	onPress,
 }: {
 	chips: readonly FlintChip[];
+	/** The command a correct_slash_command chip runs. */
+	slashCorrection?: string | undefined;
 	/** Upstream's `onPainted`: the chips outside the "+N" menu, once they are on screen. */
 	onShown: (shown: readonly FlintChip[]) => void;
-	onPress: (chip: FlintChip) => void;
+	onPress: PressChip;
 })
 {
+	const label = ({ruleId}: FlintChip) => chipLabel(ruleId, slashCorrection);
 	const boxRef = useRef<HTMLDivElement>(null);
 	const sizerRef = useRef<HTMLDivElement>(null);
-	const count = useFittingCount(boxRef, sizerRef, chips.map((chip) => chip.key).join("|"));
+	const count = useFittingCount(boxRef, sizerRef, chips.map(label).join("|"));
 	const shown = useMemo(() => (count === null ? chips : chips.slice(0, count)), [chips, count]);
 	const folded = chips.slice(shown.length);
 	useEffect(() =>
@@ -148,8 +151,8 @@ export function NextActionChips({
 	return (
 		<div ref={boxRef} role="group" aria-label="Suggested next actions" className="flex min-w-0 relative w-full">
 			<div className="-mx-1.5 flex min-w-0 flex-1 items-center overflow-x-clip px-1.5 flex-nowrap gap-sm">
-				{shown.map((chip, index) => (
-					<Chip key={chip.key} chip={chip} primary={index === 0} onPress={onPress} />
+				{shown.map((chip) => (
+					<Chip key={chip.key} chip={chip} label={label(chip)} onPress={onPress} />
 				))}
 				{folded.length > 0 && (
 					<Menu>
@@ -160,12 +163,12 @@ export function NextActionChips({
 							{folded.map((chip) => (
 								<MenuItem
 									key={chip.key}
-									onSelect={() =>
+									onSelect={(event) =>
 									{
-										onPress(chip);
+										onPress(chip, event);
 									}}
 								>
-									{chipLabel(chip.ruleId, undefined)}
+									{label(chip)}
 								</MenuItem>
 							))}
 						</MenuContent>
@@ -177,8 +180,8 @@ export function NextActionChips({
 					<button type="button" tabIndex={-1} className={MORE_CLASS}>
 						+1
 					</button>
-					{chips.map((chip, index) => (
-						<Chip key={chip.key} chip={chip} primary={index === 0} />
+					{chips.map((chip) => (
+						<Chip key={chip.key} chip={chip} label={label(chip)} />
 					))}
 				</div>
 			</div>

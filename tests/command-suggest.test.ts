@@ -1,4 +1,4 @@
-import {nearestCommand, osaDistance} from "../src/lib/command-suggest";
+import {correctedCommand, nearestCommand, osaDistance} from "../src/lib/command-suggest";
 
 describe("osaDistance", () =>
 {
@@ -14,6 +14,38 @@ describe("osaDistance", () =>
 			osaDistance("ca", "abc"),
 			osaDistance("same", "same"),
 		]).toStrictEqual([1, 1, 1, 3, 3, 3, 3, 0]);
+	});
+});
+
+describe("correctedCommand", () =>
+{
+	it("names the one runnable command a typo is close to, and nothing a press shouldn't run", () =>
+	{
+		const runnable = new Set(["status", "stats", "compact", "clear", "cost"]);
+		const correct = (typed: string, ...listed: string[]) => correctedCommand(typed, listed, runnable);
+		expect(
+			{
+				typo: correct("Statuss", "status", "stats"),
+				listed: correct("status", "status", "stats"),
+				tied: correct("statu", "status", "stats"),
+				tooFar: correct("compxyzt", "compact"),
+				tooShort: correct("cst", "cost"),
+				destructive: correct("claer", "clear"),
+				customAsClose: correct("compactt", "compact", "compacts"),
+				customFurther: correct("compactt", "compact", "compaxyt"),
+			},
+		).toStrictEqual(
+			{
+				typo: "status",
+				listed: undefined,
+				tied: undefined,
+				tooFar: undefined,
+				tooShort: "cost",
+				destructive: undefined,
+				customAsClose: undefined,
+				customFurther: "compact",
+			},
+		);
 	});
 });
 

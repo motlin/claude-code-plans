@@ -57,8 +57,6 @@ const QUIET: FlintSignals =
 	treeDirty: false,
 	treeIsWrittenRepo: false,
 	hasRemote: false,
-	onBaseBranch: false,
-	branchNotPushed: false,
 	shipsElsewhere: false,
 	lastTurnWroteFiles: false,
 	lastTurnCommitted: false,
@@ -281,18 +279,6 @@ describe("firedRules", () =>
 				"create_pr",
 				{
 					hasRemote: false,
-				},
-			],
-			[
-				"create_pr",
-				{
-					onBaseBranch: true,
-				},
-			],
-			[
-				"create_pr",
-				{
-					branchNotPushed: true,
 				},
 			],
 			[

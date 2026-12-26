@@ -18,6 +18,7 @@ import
 	requestComposerTakeBack,
 	takeContextChips,
 } from "../src/lib/context-attach";
+import {runComposerCommand} from "../src/lib/run-composer-command";
 import {clearDiffComments, openDiffCommentDraft, saveDiffComment} from "../src/lib/diff-comments";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {HerdrRequestError} from "../src/lib/api/herdr";
@@ -2667,9 +2668,19 @@ describe("Composer empty-box prefill (upstream prefillEmptyComposer)", () =>
 		);
 	});
 
-	it("leaves another draft alone with has_draft and no toast", () =>
+	it("runs a command from the empty box, then leaves another draft alone with has_draft and no toast", () =>
 	{
 		const {handlers, textarea} = renderComposer();
+		const run = () =>
+		{
+			let result = "";
+			act(() =>
+			{
+				result = runComposerCommand(SESSION, "fake-command", false);
+			});
+			return result;
+		};
+		const ranEmpty = run();
 		fireEvent.change(
 			textarea,
 			{
@@ -2681,12 +2692,18 @@ describe("Composer empty-box prefill (upstream prefillEmptyComposer)", () =>
 		);
 		expect(
 			{
+				ranEmpty,
+				ranOverDraft: run(),
+				sent: handlers.onSend.mock.calls,
 				result: prefill("/goal clear", "/goal fake goal"),
 				value: textarea.value,
 				toasts: handlers.toast.mock.calls,
 			},
 		).toStrictEqual(
 			{
+				ranEmpty: "inserted",
+				ranOverDraft: "has_draft",
+				sent: [["/fake-command"]],
 				result: "has_draft",
 				value: "other fake draft",
 				toasts: [],

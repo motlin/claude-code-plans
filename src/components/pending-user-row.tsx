@@ -1,6 +1,7 @@
 import {X} from "lucide-react";
 import {useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from "react";
 import {isCoarsePointer} from "../lib/editor-refocus-guard";
+import {isKeyboardClick} from "../lib/keyboard-click";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {useRovingToolbar} from "../lib/use-roving-toolbar";
 import {shimmerPhaseDelay} from "../lib/shimmer";
@@ -191,13 +192,6 @@ function useKeyboardRemovalFocusReturn(focusComposer: (() => void) | undefined)
 		onKeyDownCapture,
 		onClickCapture,
 	};
-}
-
-/** Upstream's keyboard click: no press count and no pointer behind it. */
-function isKeyboardClick(event: globalThis.MouseEvent): boolean
-{
-	const {pointerType} = event as Partial<PointerEvent>;
-	return event.detail === 0 && (pointerType === undefined || pointerType === "");
 }
 
 /** Upstream's screen-reader click: a synthetic primary mouse click with no input device behind it. */

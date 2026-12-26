@@ -5,7 +5,8 @@ import {stripHiddenChars} from "./hidden-chars";
  * Upstream's "flint" next-action rules (cd4f82e77): which chips the "Suggested next actions" row offers once a turn
  * settles, when an ignored chip retires, and each chip's copy.
  *
- * Left out because their inputs are cloud-only: `abundant_waffle`, auto-fix watching and an armed auto-merge.
+ * Left out because their inputs are cloud-only: `abundant_waffle`, auto-fix watching, an armed auto-merge, and
+ * create_pr's base-branch and pushed checks, which upstream skips for a local session.
  */
 
 /** Upstream's `Ne`: the order fired rules are offered in. */
@@ -76,8 +77,6 @@ export interface FlintSignals
 	treeDirty: boolean | undefined;
 	treeIsWrittenRepo: boolean;
 	hasRemote: boolean;
-	onBaseBranch: boolean;
-	branchNotPushed: boolean;
 	shipsElsewhere: boolean;
 	lastTurnWroteFiles: boolean | undefined;
 	lastTurnCommitted: boolean | undefined;
@@ -156,8 +155,6 @@ const RULES: Record<FlintRuleId, FlintRule> =
 			signals.prState === "none" &&
 			signals.hasChanges === true &&
 			signals.hasRemote &&
-			!signals.onBaseBranch &&
-			!signals.branchNotPushed &&
 			!signals.shipsElsewhere &&
 			lastTurnReadyToShip(signals),
 	},
@@ -681,6 +678,11 @@ export function chipLabel(ruleId: FlintRuleId, slashCorrection: string | undefin
 {
 	return ruleId === "correct_slash_command" ? `Run /${slashCorrection ?? ""}` : LABELS[ruleId];
 }
+
+/** Upstream's `Ct` and `wt`: why a chip left the message box alone. */
+export const PREFILL_REFUSAL =
+	"Send or clear your draft first, then hold ⌘ or Ctrl and click the chip to load its prompt.";
+export const COMMAND_REFUSAL = "The chip won’t replace what’s in the message box. Clear it, then click the chip again.";
 
 /** Upstream's `V`: text the composer would read as a mention, a command or a shell line, or that hides characters. */
 function isUnsafeToSend(text: string): boolean

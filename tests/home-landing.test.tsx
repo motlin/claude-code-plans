@@ -388,7 +388,6 @@ describe("HomeLanding", () =>
 				defaultBranch: "main",
 				uncommittedFiles: 0,
 				hasRemote: true,
-				pushed: true,
 			},
 		);
 		await renderLanding(queryClient);
@@ -497,7 +496,6 @@ describe("HomeLanding", () =>
 				defaultBranch: null,
 				uncommittedFiles: 0,
 				hasRemote: true,
-				pushed: true,
 			},
 		);
 		const defaults =
@@ -647,7 +645,6 @@ describe("HomeLanding", () =>
 				defaultBranch: "main",
 				uncommittedFiles: 3,
 				hasRemote: true,
-				pushed: true,
 			},
 		);
 		const prefills: string[] = [];
@@ -804,7 +801,6 @@ describe("HomeLanding", () =>
 				defaultBranch: "main",
 				uncommittedFiles: 0,
 				hasRemote: true,
-				pushed: true,
 			},
 		);
 		const pr: NonNullable<FolderPr["pr"]> =

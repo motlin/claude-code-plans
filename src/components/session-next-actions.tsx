@@ -4,13 +4,17 @@
  * a prompt gets any.
  */
 import {useQuery} from "@tanstack/react-query";
-import {useCallback, useEffect, useMemo, useState} from "react";
+import {type MouseEvent, useCallback, useEffect, useMemo, useRef, useState} from "react";
 
+import {useIdleOnReturn} from "../hooks/use-idle-on-return";
 import {type FolderGitStatus, sessionFolderStatusQueryOptions} from "../lib/api/home-folder-status";
+import {correctedCommand} from "../lib/command-suggest";
+import {focusComposer, prefillEmptyComposer} from "../lib/context-attach";
 import
 {
 	advanceStreaks,
 	chipPrompt,
+	COMMAND_REFUSAL,
 	firedRules,
 	type FlintChip,
 	type FlintRuleId,
@@ -20,22 +24,29 @@ import
 	ignoredTurns,
 	isRetiring,
 	markShown,
+	markSlashCorrectionUsed,
 	markUsed,
 	markVerifySent,
 	NO_CHIP_MEMORY,
+	PREFILL_REFUSAL,
 	recallStreaks,
 	rememberStreaks,
 	settleRetiredChips,
 	type StreakState,
 } from "../lib/flint-rules";
 import {type FlintTurnFacts, flintTurnFacts} from "../lib/flint-turn-facts";
+import {isKeyboardClick} from "../lib/keyboard-click";
+import {runComposerCommand} from "../lib/run-composer-command";
 import type {ToolResultInfo} from "../lib/sessions";
+import {CLI_COMMAND_NAMES, isKnownSlashCommand, type SlashCommand} from "../lib/slash-commands";
 import type {SessionLine} from "../lib/transcript";
+import type {UnknownCommand} from "../lib/unknown-command";
 import {type BranchStripSession, pullRequestSummary} from "./branch-strip-model";
 import {NextActionChips} from "./next-action-chips";
+import {useToast} from "./toast-context";
 
-/** No command chip has a runner here yet, so Create PR sends its prompt and the command-only rules draw nothing. */
-const NO_COMMANDS: ReadonlySet<FlintRuleId> = new Set();
+/** Upstream also runs create_pr as a command; there is no runner for it here, so Create PR sends its prompt. */
+const COMMANDS: ReadonlySet<FlintRuleId> = new Set(["correct_slash_command", "archive", "new_session"]);
 
 type PrSignals = Pick<
 	FlintSignals,
@@ -62,16 +73,7 @@ function prSignals(session: BranchStripSession): PrSignals
 	};
 }
 
-type TreeSignals = Pick<
-	FlintSignals,
-	"hasChanges" | "changesConfirmed" | "treeDirty" | "hasRemote" | "onBaseBranch" | "branchNotPushed"
->;
-
-/** Without an `origin/HEAD` to name the base branch, `main` and `master` count as one. */
-function isBaseBranch({headBranch, defaultBranch}: FolderGitStatus): boolean
-{
-	return defaultBranch === null ? headBranch === "main" || headBranch === "master" : headBranch === defaultBranch;
-}
+type TreeSignals = Pick<FlintSignals, "hasChanges" | "changesConfirmed" | "treeDirty" | "hasRemote">;
 
 function treeSignals(git: FolderGitStatus | undefined, facts: FlintTurnFacts): TreeSignals
 {
@@ -85,8 +87,6 @@ function treeSignals(git: FolderGitStatus | undefined, facts: FlintTurnFacts): T
 				: treeDirty || facts.lastWriteKey !== null || facts.lastCommitKey !== null,
 		changesConfirmed: facts.lastCommitKey !== null,
 		hasRemote: known?.hasRemote === true,
-		onBaseBranch: known !== undefined && isBaseBranch(known),
-		branchNotPushed: known?.pushed !== true,
 	};
 }
 
@@ -112,10 +112,79 @@ interface NextActionsProps
 	lines: readonly SessionLine[];
 	toolResultMap: ReadonlyMap<string, ToolResultInfo>;
 	isResponding: boolean;
+	/** The composer's commands, which a mistyped one is matched against; undefined until loaded. */
+	slashCommands: readonly SlashCommand[] | undefined;
+	/** When the transcript last grew. */
+	lastActivityMs: number | null;
+	/** Archiving now would lose or interrupt something. */
+	archiveHeldBack: boolean;
+	onArchive: () => void;
+	onNewSession: () => void;
 	onSend: (text: string) => void;
 }
 
-function LiveNextActions({sessionId, session, lines, toolResultMap, isResponding, onSend}: NextActionsProps)
+/** Upstream's `flint-prefill-blocked` warning, up until the next press or the row leaves. */
+function useRefusalToast():
+{
+	refuse: (message: string) => void;
+	clear: () => void;
+}
+{
+	const toast = useToast();
+	const open = useRef<AbortController | null>(null);
+	const clear = useCallback(() =>
+	{
+		open.current?.abort();
+		open.current = null;
+	}, []);
+	useEffect(() => clear, [clear]);
+	return {
+		clear,
+		refuse: (message) =>
+		{
+			clear();
+			open.current = new AbortController();
+			toast(
+				{
+					kind: "warning",
+					uniqueKey: "flint-prefill-blocked",
+					durationMs: null,
+					signal: open.current.signal,
+					message,
+				},
+			);
+		},
+	};
+}
+
+/** The command to offer for `unknown`; one typed with arguments gets none, since the chip would drop them. */
+function slashCorrectionFor(
+	unknown: UnknownCommand | null,
+	slashCommands: readonly SlashCommand[] | undefined,
+): string | undefined
+{
+	if (unknown?.args !== "" || slashCommands === undefined) return undefined;
+	if (isKnownSlashCommand(unknown.name, slashCommands)) return undefined;
+	return correctedCommand(
+		unknown.name,
+		slashCommands.flatMap(({name, aliases}) => [name, ...(aliases ?? [])]),
+		CLI_COMMAND_NAMES,
+	);
+}
+
+function LiveNextActions({
+	sessionId,
+	session,
+	lines,
+	toolResultMap,
+	isResponding,
+	slashCommands,
+	lastActivityMs,
+	archiveHeldBack,
+	onArchive,
+	onNewSession,
+	onSend,
+}: NextActionsProps)
 {
 	const facts = useMemo(() => flintTurnFacts(lines, toolResultMap), [lines, toolResultMap]);
 	// Every rule that reads the folder needs the last turn to have done one of these.
@@ -155,6 +224,17 @@ function LiveNextActions({sessionId, session, lines, toolResultMap, isResponding
 		rememberStreaks(streaks);
 	}, [streaks]);
 
+	const {unknownCommand} = facts;
+	const correction = useMemo(
+		() => slashCorrectionFor(unknownCommand, slashCommands),
+		[unknownCommand, slashCommands],
+	);
+	const slashCorrection = unknownCommand?.key === streaks.slashCorrectionUsedAt ? undefined : correction;
+	// A pressed chip stays one more frame, so it keeps the name it had.
+	const [shownCorrection, setShownCorrection] = useState(slashCorrection);
+	if (slashCorrection !== undefined && slashCorrection !== shownCorrection) setShownCorrection(slashCorrection);
+	const idleOnReturn = useIdleOnReturn(lastActivityMs, isResponding);
+
 	const [chipMemory, setChipMemory] = useState(NO_CHIP_MEMORY);
 	const {chips, memory} = holdChips(
 		chipMemory,
@@ -162,16 +242,16 @@ function LiveNextActions({sessionId, session, lines, toolResultMap, isResponding
 		firedRules(
 			{
 				isResponding,
-				commands: NO_COMMANDS,
+				commands: COMMANDS,
 				ignoredTurns: ignoredTurns(streaks),
-				slashCorrection: undefined,
+				slashCorrection,
 				...pr,
 				...tree,
 				treeIsWrittenRepo: false,
 				shipsElsewhere: false,
 				...turnSignals(facts, streaks),
-				idleOnReturn: false,
-				archiveHeldBack: false,
+				idleOnReturn,
+				archiveHeldBack,
 			},
 		),
 	);
@@ -197,8 +277,58 @@ function LiveNextActions({sessionId, session, lines, toolResultMap, isResponding
 		);
 	}, []);
 	const {lastWriteKey} = facts;
-	const press = ({ruleId}: FlintChip) =>
+	const {refuse, clear} = useRefusalToast();
+	const send = (text: string, event: MouseEvent) =>
 	{
+		onSend(text);
+		const {pointerType} = event.nativeEvent as Partial<PointerEvent>;
+		// The pressed chip leaves with the row; a touch press doesn't raise the keyboard.
+		if (pointerType === "touch" || pointerType === "pen") return;
+		focusComposer(
+			sessionId,
+			{
+				ignoreStrayEnter: isKeyboardClick(event.nativeEvent),
+			},
+		);
+	};
+	const runCorrection = (event: MouseEvent) =>
+	{
+		if (slashCorrection === undefined || unknownCommand === null) return;
+		const result = runComposerCommand(sessionId, slashCorrection, isKeyboardClick(event.nativeEvent));
+		if (result === "has_draft") refuse(COMMAND_REFUSAL);
+		if (result === "inserted") setStreaks((state) => markSlashCorrectionUsed(state, unknownCommand.key));
+	};
+	const press = ({ruleId}: FlintChip, event: MouseEvent) =>
+	{
+		clear();
+		if (ruleId === "correct_slash_command")
+		{
+			runCorrection(event);
+			return;
+		}
+		if (ruleId === "archive")
+		{
+			onArchive();
+			return;
+		}
+		if (ruleId === "new_session")
+		{
+			onNewSession();
+			return;
+		}
+		const prompt = chipPrompt(ruleId, undefined);
+		if (event.metaKey || event.ctrlKey)
+		{
+			const result = prefillEmptyComposer(
+				sessionId,
+				prompt,
+				{
+					ignoreStrayEnter: isKeyboardClick(event.nativeEvent),
+				},
+			);
+			if (result === "has_draft") refuse(PREFILL_REFUSAL);
+			return;
+		}
 		if (isRetiring(ruleId))
 		{
 			setStreaks((state) =>
@@ -208,9 +338,11 @@ function LiveNextActions({sessionId, session, lines, toolResultMap, isResponding
 				),
 			);
 		}
-		onSend(chipPrompt(ruleId, undefined));
+		send(prompt, event);
 	};
-	return chips.length === 0 ? null : <NextActionChips chips={chips} onShown={noteShown} onPress={press} />;
+	return chips.length === 0 ? null : (
+		<NextActionChips chips={chips} slashCorrection={shownCorrection} onShown={noteShown} onPress={press} />
+	);
 }
 
 export function SessionNextActions({

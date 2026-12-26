@@ -7,6 +7,7 @@ import
 	type CSSProperties,
 	createContext,
 	lazy,
+	type MouseEvent,
 	type ReactElement,
 	type ReactNode,
 	type RefObject,
@@ -611,7 +612,7 @@ export interface MenuItemProps extends Omit<
 	tooltipDetail?: string | undefined;
 	/** Muted footnote after the label, upstream's cds MenuItem `hint`. */
 	hint?: string | undefined;
-	onSelect?: () => void;
+	onSelect?: (event: MouseEvent) => void;
 }
 
 export function MenuItem({

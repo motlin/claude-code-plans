@@ -18,6 +18,7 @@ import type {PromptContext} from "../lib/panes-in-view";
 import {HerdrRequestError, isAgentNotReady, sendHerdrPrompt} from "../lib/api/herdr";
 import {type RejectedRefill, takeBackSend} from "../lib/context-attach";
 import type {SessionLine} from "../lib/transcript";
+import {unknownCommandIn} from "../lib/unknown-command";
 
 /**
  * Keeps the optimistic bubble for a prompt sent to the live pane until the
@@ -415,6 +416,11 @@ function echoedPromptText(line: SessionLine): string | null
 			return line.message?.content === undefined ? null : promptText(line.message.content);
 		case "attachment":
 			return line.humanPrompt === undefined ? null : promptText(line.humanPrompt.content);
+		case "hook-notice":
+		{
+			const command = unknownCommandIn(line);
+			return command === null ? null : `/${command.name} ${command.args}`;
+		}
 		default:
 			return null;
 	}

@@ -400,7 +400,8 @@ export function prefillEmptyVerdict(
 export interface ComposerHandle
 {
 	insertText: (text: string) => void;
-	focus: () => void;
+	/** `ignoreStrayEnter` swallows a stray ⌘⏎ or held Enter for 500 ms after. */
+	focus: (options?: {ignoreStrayEnter: boolean}) => void;
 	/**
 	 * Adds a whole file, or a folder ending in "/", as an inline mention at the end of the draft and focuses.
 	 * Absent where the composer has no inline mentions, so the file becomes a chip.
@@ -1130,10 +1131,20 @@ export function submitComposer(sessionId: string): boolean
 }
 
 /** Focuses the session's composer; false when no composer is mounted. */
-export function focusComposer(sessionId: string): boolean
+export function focusComposer(
+	sessionId: string,
+	options?:
+	{
+		ignoreStrayEnter: boolean;
+	},
+): boolean
 {
 	const handles = mounted(sessionId);
-	for (const handle of handles) handle.focus();
+	for (const handle of handles)
+	{
+		if (options === undefined) handle.focus();
+		else handle.focus(options);
+	}
 	return handles.length > 0;
 }
 

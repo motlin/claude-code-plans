@@ -39,17 +39,9 @@ export interface FolderGitOutputs
 	originHead: string | null;
 	porcelain: string | null;
 	remotes: string | null;
-	/** The remote-tracking ref of `head`'s name, empty when no remote has one. */
-	remoteBranch: string | null;
 }
 
-export function parseFolderGitStatus({
-	head,
-	originHead,
-	porcelain,
-	remotes,
-	remoteBranch,
-}: FolderGitOutputs): FolderGitStatus
+export function parseFolderGitStatus({head, originHead, porcelain, remotes}: FolderGitOutputs): FolderGitStatus
 {
 	if (head === null)
 		return {
@@ -59,7 +51,6 @@ export function parseFolderGitStatus({
 			defaultBranch: null,
 			uncommittedFiles: 0,
 			hasRemote: false,
-			pushed: false,
 		};
 	const branch = head.trim();
 	const defaultBranch = originHead?.trim().replace(/^origin\//, "") ?? "";
@@ -70,7 +61,6 @@ export function parseFolderGitStatus({
 		defaultBranch: defaultBranch === "" ? null : defaultBranch,
 		uncommittedFiles: (porcelain ?? "").split("\n").filter((line) => line.trim() !== "").length,
 		hasRemote: (remotes ?? "").trim() !== "",
-		pushed: (remoteBranch ?? "").trim() !== "",
 	};
 }
 
@@ -91,16 +81,12 @@ export async function readFolderGitStatus(
 				originHead: null,
 				porcelain: null,
 				remotes: null,
-				remoteBranch: null,
 			},
 		);
-	const branch = head.trim();
-	const [originHead, porcelain, remotes, remoteBranch] = await Promise.all([
+	const [originHead, porcelain, remotes] = await Promise.all([
 		run(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]),
 		run(["status", "--porcelain=v1", "--untracked-files=normal"]),
 		run(["remote"]),
-		// A detached HEAD's name is "HEAD", which every clone's refs/remotes/origin/HEAD would match.
-		branch === "HEAD" ? null : run(["for-each-ref", "--count=1", `refs/remotes/*/${branch}`]),
 	]);
 	return parseFolderGitStatus(
 		{
@@ -108,7 +94,6 @@ export async function readFolderGitStatus(
 			originHead,
 			porcelain,
 			remotes,
-			remoteBranch,
 		},
 	);
 }
@@ -134,7 +119,6 @@ const GONE: FolderGitStatus =
 	defaultBranch: null,
 	uncommittedFiles: 0,
 	hasRemote: false,
-	pushed: false,
 };
 
 /**

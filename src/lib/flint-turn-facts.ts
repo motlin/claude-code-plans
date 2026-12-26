@@ -2,6 +2,7 @@ import {shellCommandKinds} from "./shell-command-kinds";
 import type {ToolResultInfo} from "./sessions";
 import type {SessionLine} from "./transcript";
 import {countedEditPath, isTurnStartLine} from "./turn-changes";
+import {type UnknownCommand, unknownCommandIn} from "./unknown-command";
 
 /** What the transcript says about the session's last turn (upstream's flint transcript facts `B_`, c73f45bc3). */
 export interface FlintTurnFacts
@@ -18,6 +19,8 @@ export interface FlintTurnFacts
 	lastWriteKey: string | null;
 	lastCommitKey: string | null;
 	verifiedSinceLastWrite: boolean;
+	/** The mistyped command sent since the last turn, or null. */
+	unknownCommand: UnknownCommand | null;
 }
 
 /** Only calls whose result is in count, and a failed call counts only as a failed check. */
@@ -40,9 +43,11 @@ export function flintTurnFacts(
 		lastWriteKey: null,
 		lastCommitKey: null,
 		verifiedSinceLastWrite: false,
+		unknownCommand: null,
 	};
 	for (const line of lines)
 	{
+		facts.unknownCommand = unknownCommandIn(line) ?? facts.unknownCommand;
 		if (line.type !== "user" && line.type !== "assistant") continue;
 		facts.lastMessageIndex = line.lineIndex;
 		if (isTurnStartLine(line))
@@ -53,6 +58,7 @@ export function flintTurnFacts(
 			facts.committed = false;
 			facts.verified = false;
 			facts.checkFailed = false;
+			facts.unknownCommand = null;
 		}
 		const content = line.message?.content;
 		if (line.type !== "assistant" || !Array.isArray(content)) continue;
