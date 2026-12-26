@@ -40,7 +40,7 @@ export interface SessionEntry
 	/** `title` only stands in for a missing one (the folder, else "Untitled"); renaming starts empty. */
 	titleIsStandIn?: true | undefined;
 	firstPrompt?: string | undefined;
-	/** The first line of the newest prompt the user typed, from the index. */
+	/** The newest prompt the user typed, on one line and capped at 500 characters plus an ellipsis (`recapText`), from the index. */
 	lastUserMessage?: string | undefined;
 	/** The newest away summary after the last typed prompt, from the index. */
 	recap?: string | undefined;

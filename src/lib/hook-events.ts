@@ -66,7 +66,7 @@ export interface SessionSummaryPayload
 	summary: string | undefined;
 	/** The CLI's latest ai-title; absent when the session has none or it is the title. */
 	aiTitle?: string;
-	/** The first line of the newest prompt the user typed; absent when there is none. */
+	/** The newest prompt the user typed, on one line and capped at 500 characters plus an ellipsis (`recapText`); absent when there is none. */
 	lastUserMessage?: string;
 	/** The newest away summary after the last typed prompt; absent when there is none. */
 	recap?: string;

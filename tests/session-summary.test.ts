@@ -421,7 +421,7 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 		);
 	});
 
-	it("carries the first line of the last prompt the user typed, skipping tool results and meta records", async () =>
+	it("carries the last prompt the user typed on one line, skipping tool results and meta records", async () =>
 	{
 		const user = (content: unknown, extra: Record<string, unknown> = {}) => (
 		{
@@ -437,7 +437,7 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 		await indexSession(
 			[
 				user("Fix the test login bug"),
-				user(`Run the tests\nand report back ${"x".repeat(300)}`),
+				user("Fix the\n\n  flaky\ttest"),
 				user([
 					{
 						type: "tool_result",
@@ -457,10 +457,12 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 		);
 		await indexJsonlFile(db.index, join(testDir, PROJECT_ID, "session-test-100.jsonl"), PROJECT_ID);
 
-		expect(buildSessionSummaryPayloadFromDb(db.index, "session-test-100")?.lastUserMessage).toBe("Run the tests");
+		expect(buildSessionSummaryPayloadFromDb(db.index, "session-test-100")?.lastUserMessage).toBe(
+			"Fix the flaky test",
+		);
 	});
 
-	it("trims a long last prompt to 200 characters", async () =>
+	it("trims a long last prompt to 500 characters plus an ellipsis, like upstream", async () =>
 	{
 		await indexSession(
 			JSON.stringify(
@@ -470,14 +472,16 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 					message:
 					{
 						role: "user",
-						content: "y".repeat(300),
+						content: "y".repeat(600),
 					},
 				},
 			) + "\n",
 		);
 		await indexJsonlFile(db.index, join(testDir, PROJECT_ID, "session-test-100.jsonl"), PROJECT_ID);
 
-		expect(buildSessionSummaryPayloadFromDb(db.index, "session-test-100")?.lastUserMessage).toBe("y".repeat(200));
+		expect(buildSessionSummaryPayloadFromDb(db.index, "session-test-100")?.lastUserMessage).toBe(
+			`${"y".repeat(500)}…`,
+		);
 	});
 
 	it("carries the newest away summary after the last typed prompt as the recap, normalised and capped", async () =>

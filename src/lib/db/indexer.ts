@@ -4,7 +4,7 @@ import {join, basename, dirname, extname, isAbsolute, relative, resolve, sep} fr
 import {canonicalPath} from "../canonical-path";
 import {yieldToEventLoop} from "../cooperative-queue";
 import {createLineReader} from "../line-reader";
-import {eq, ne, notInArray, type SQL, sql} from "drizzle-orm";
+import {eq, isNotNull, ne, notInArray, type SQL, sql} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import
 {
@@ -67,6 +67,7 @@ import {defined} from "../defined";
 import {KeyedMutex} from "../keyed-mutex";
 import {nonEmpty} from "../non-empty";
 import {asRecord, isRecord} from "../narrow";
+import {recapText} from "../recap-text";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
 
@@ -776,14 +777,6 @@ function applySubagentLinks(db: IndexDb, links: readonly SubagentLink[], parentA
 	}
 }
 
-/** Upstream trims a described row's message to one line; this keeps the stored copy short. */
-const LAST_USER_MESSAGE_MAX = 200;
-
-function firstLine(text: string): string
-{
-	return text.trim().split(/\r?\n/, 1)[0]?.trim() ?? "";
-}
-
 /** Upstream `dT`'s cap on a described row's message, in UTF-16 units. */
 const RECAP_MAX = 500;
 
@@ -835,7 +828,7 @@ class SessionIndexState
 	readonly routines = new RoutineCollector();
 	readonly usage = new UsageCollector();
 	readonly firstPrompt = new FirstUserMessageCollector();
-	/** The first line of the newest prompt the user typed, capped at LAST_USER_MESSAGE_MAX characters. */
+	/** The newest prompt the user typed, on one line and capped at 500 characters plus an ellipsis (`recapText`). */
 	lastUserMessage: string | null = null;
 	/** The CLI's newest away summary written after the last typed prompt (upstream's postTurnSummary stand-in), normalised; null once a newer prompt arrives. */
 	recap: string | null = null;
@@ -1067,7 +1060,7 @@ class SessionIndexState
 				const prompt = typedRecordPromptText(obj);
 				if (prompt !== null)
 				{
-					this.lastUserMessage = firstLine(prompt).slice(0, LAST_USER_MESSAGE_MAX);
+					this.lastUserMessage = recapText(prompt) ?? null;
 					this.recap = null;
 				}
 			}
@@ -2708,10 +2701,18 @@ export const SENT_PROMPT_TITLE_REINDEX_KEY = "sent_prompt_title_reindex";
 const SENT_PROMPT_TITLE_REINDEX_VERSION = "1";
 
 /**
- * Forget the indexed mtimes of the transcripts whose sessions match once per marker version, so the scan re-indexes
- * them and recomputes their titles.
+ * Stamped once sessions with a last user message are re-indexed under the rule that keeps the whole prompt on one line
+ * (recap-text.ts recapText) instead of its first line. A stored first line doesn't tell whether more followed, so every
+ * such session is re-read.
  */
-function invalidateTitlesOnce(db: IndexDb, key: string, version: string, matchingSessions: SQL): void
+export const LAST_USER_MESSAGE_REINDEX_KEY = "last_user_message_reindex";
+const LAST_USER_MESSAGE_REINDEX_VERSION = "1";
+
+/**
+ * Forget the indexed mtimes of the transcripts whose sessions match once per marker version, so the scan re-indexes
+ * them and recomputes their rows.
+ */
+function invalidateSessionsOnce(db: IndexDb, key: string, version: string, matchingSessions: SQL): void
 {
 	db.transaction(() =>
 	{
@@ -2912,7 +2913,7 @@ export async function fullScan(
 		});
 		await step("bridged titles", () =>
 		{
-			invalidateTitlesOnce(
+			invalidateSessionsOnce(
 				indexDb,
 				BRIDGED_TITLE_REINDEX_KEY,
 				BRIDGED_TITLE_REINDEX_VERSION,
@@ -2921,7 +2922,7 @@ export async function fullScan(
 		});
 		await step("skill launch titles", () =>
 		{
-			invalidateTitlesOnce(
+			invalidateSessionsOnce(
 				indexDb,
 				SKILL_LAUNCH_TITLE_REINDEX_KEY,
 				SKILL_LAUNCH_TITLE_REINDEX_VERSION,
@@ -2930,7 +2931,7 @@ export async function fullScan(
 		});
 		await step("sent prompt titles", () =>
 		{
-			invalidateTitlesOnce(
+			invalidateSessionsOnce(
 				indexDb,
 				SENT_PROMPT_TITLE_REINDEX_KEY,
 				SENT_PROMPT_TITLE_REINDEX_VERSION,
@@ -2938,6 +2939,15 @@ export async function fullScan(
 					OR ${schema.sessions.title} LIKE '%<!-- attach%'
 					OR ${schema.sessions.title} LIKE '%<!-- reply%'
 					OR ${schema.sessions.title} LIKE '%In \`%\` at line%'`,
+			);
+		});
+		await step("last user messages", () =>
+		{
+			invalidateSessionsOnce(
+				indexDb,
+				LAST_USER_MESSAGE_REINDEX_KEY,
+				LAST_USER_MESSAGE_REINDEX_VERSION,
+				isNotNull(schema.sessions.lastUserMessage),
 			);
 		});
 

@@ -7,6 +7,7 @@ import {resetBridgePushedTitles, setBridgePushedTitle} from "../src/lib/bridge-p
 import
 {
 	BRIDGED_TITLE_REINDEX_KEY,
+	LAST_USER_MESSAGE_REINDEX_KEY,
 	SENT_PROMPT_TITLE_REINDEX_KEY,
 	SKILL_LAUNCH_TITLE_REINDEX_KEY,
 	fullScan,
@@ -47,7 +48,7 @@ import
 } from "../src/lib/db/queries";
 import {ORPHANED_TASKS_PROJECT_ID} from "../src/lib/task-groups";
 import * as schema from "../src/lib/db/schema";
-import {eq, sql} from "drizzle-orm";
+import {eq, isNotNull, sql} from "drizzle-orm";
 import {encodeProjectPath} from "../src/lib/memory";
 
 const testDir = join(realpathSync(tmpdir()), "claude-db-test-" + process.pid);
@@ -2004,7 +2005,7 @@ describe("indexer", () =>
 		]);
 	});
 
-	it("re-indexes once the sessions whose stored title is a skill's base-directory line or a sent prompt's markup", async () =>
+	it("re-indexes once the sessions whose stored title is a skill's base-directory line or a sent prompt's markup, and those with a last message", async () =>
 	{
 		const project = "-Users-alice-projects-skills";
 		const projectDir = join(testDir, project);
@@ -2148,6 +2149,71 @@ describe("indexer", () =>
 				id: "session-skill",
 				title: "Base directory for this skill: /Users/alice/.claude/plugins/cache/example-...",
 			},
+		]);
+
+		// An index written before last messages kept the whole prompt: every session with one is re-read once.
+		const staleMessages = () =>
+		{
+			db.index
+				.update(schema.sessions)
+				.set(
+					{
+						lastUserMessage: "Stale message",
+					},
+				)
+				.where(isNotNull(schema.sessions.lastUserMessage))
+				.run();
+		};
+		const messages = () =>
+			db.index
+				.select(
+					{
+						id: schema.sessions.id,
+						title: schema.sessions.title,
+						lastUserMessage: schema.sessions.lastUserMessage,
+					},
+				)
+				.from(schema.sessions)
+				.orderBy(schema.sessions.id)
+				.all();
+		const skillRow =
+		{
+			id: "session-skill",
+			title: "Base directory for this skill: /Users/alice/.claude/plugins/cache/example-...",
+			lastUserMessage: null,
+		};
+		staleMessages();
+		db.index.delete(schema.metadata).where(eq(schema.metadata.key, LAST_USER_MESSAGE_REINDEX_KEY)).run();
+
+		await fullScan(db.index, db.summaries, testDir);
+		expect(messages()).toStrictEqual([
+			{
+				id: "session-files",
+				title: "Compare these files",
+				lastUserMessage: '@"src/alice.ts" @"docs/" Compare these files',
+			},
+			{
+				id: "session-plain",
+				title: "Fix the logout bug",
+				lastUserMessage: "Fix the logout bug",
+			},
+			skillRow,
+		]);
+
+		staleMessages();
+		await fullScan(db.index, db.summaries, testDir);
+		expect(messages()).toStrictEqual([
+			{
+				id: "session-files",
+				title: "Compare these files",
+				lastUserMessage: "Stale message",
+			},
+			{
+				id: "session-plain",
+				title: "Fix the logout bug",
+				lastUserMessage: "Stale message",
+			},
+			skillRow,
 		]);
 	});
 

@@ -47,7 +47,7 @@ const SessionListItemSchema = z.object(
 		/** The CLI's latest ai-title, shown beside a differing /rename title. */
 		aiTitle: z.string().optional(),
 		summary: z.string().optional(),
-		/** The first line of the newest prompt the user typed, the described row's fallback message. */
+		/** The newest prompt the user typed, on one line and capped at 500 characters plus an ellipsis (`recapText`), the described row's fallback message. */
 		lastUserMessage: z.string().optional(),
 		/** The newest away summary after the last typed prompt, a settled described row's message. */
 		recap: z.string().optional(),
