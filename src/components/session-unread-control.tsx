@@ -7,8 +7,9 @@ import {sessionStateKindLabels} from "../lib/schema-choices";
 import {announce, clearAnnouncement} from "../lib/live-announcer";
 import {HEADLESS_HOST_LABEL} from "../lib/session-environment";
 import {isLiveSessionState, sessionRowIconKind} from "../lib/session-state";
-import {TOUCH_HIT} from "../lib/touch-reveal";
+import {TOUCH_HIT, TOUCH_QUERY} from "../lib/touch-reveal";
 import {markSeen} from "../lib/unread-store";
+import {useMediaQuery} from "../lib/use-phone-sheet";
 import {useSettings} from "./settings-context";
 import {SessionStateIcon} from "./status-dot";
 import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
@@ -20,10 +21,11 @@ import {useRowAttention, useRowIconKind} from "./use-row-icon-kind";
 /**
  * Upstream session row status dot. Awaiting and running glyphs carry a top tooltip, a read finished
  * row's glyph is a plain icon, and only the unread dot is a button that marks the row read
- * (the row menu's "Mark as unread" handles the other direction).
+ * (the row menu's "Mark as unread" handles the other direction). Touch devices get no tooltips.
  */
 export function SessionRowStatusDot({session, tabIndex}: {session: SessionListItem; tabIndex?: number})
 {
+	const touch = useMediaQuery(TOUCH_QUERY);
 	const unseen = useHasUnseenWork(session.id);
 	const {settings} = useSettings();
 	// The server bucket lags a manual toggle until the next summary arrives, so a finished
@@ -42,6 +44,7 @@ export function SessionRowStatusDot({session, tabIndex}: {session: SessionListIt
 	const icon = <SessionStateIcon kind={kind} />;
 	if (readState === "working" || readState === "awaiting")
 	{
+		if (touch) return icon;
 		return (
 			<Tooltip
 				content={readState === "awaiting" ? "Awaiting input" : "Running"}
@@ -53,27 +56,31 @@ export function SessionRowStatusDot({session, tabIndex}: {session: SessionListIt
 	}
 	if (readState === "read") return icon;
 
+	const button = (
+		<button
+			type="button"
+			{...(tabIndex === undefined
+				? {}
+				:
+					{
+						tabIndex,
+					})}
+			aria-label="Mark as read"
+			className={`flex cursor-pointer items-center justify-center rounded-full hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${TOUCH_HIT}`}
+			onClick={(event) =>
+			{
+				event.preventDefault();
+				event.stopPropagation();
+				markSeen(session.id);
+			}}
+		>
+			{icon}
+		</button>
+	);
+	if (touch) return button;
 	return (
 		<Tooltip content="Unread response" detail="Click to mark as read" delay={ROW_MARK_TOOLTIP_DELAY_MS}>
-			<button
-				type="button"
-				{...(tabIndex === undefined
-					? {}
-					:
-						{
-							tabIndex,
-						})}
-				aria-label="Mark as read"
-				className={`flex cursor-pointer items-center justify-center rounded-full hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${TOUCH_HIT}`}
-				onClick={(event) =>
-				{
-					event.preventDefault();
-					event.stopPropagation();
-					markSeen(session.id);
-				}}
-			>
-				{icon}
-			</button>
+			{button}
 		</Tooltip>
 	);
 }

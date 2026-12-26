@@ -6,7 +6,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionRowStatusDot} from "../src/components/session-unread-control";
 import type {SessionListItem} from "../src/lib/api/sessions";
 import type {SessionBucket} from "../src/lib/session-state";
-import {__unreadStoreTesting, syncUnseenFromSummaries} from "../src/lib/unread-store";
+import {TOUCH_QUERY} from "../src/lib/touch-reveal";
+import {__unreadStoreTesting, hasUnseenWork, syncUnseenFromSummaries} from "../src/lib/unread-store";
 
 function listItem(bucket: SessionBucket): SessionListItem
 {
@@ -70,6 +71,7 @@ describe("SessionRowStatusDot glyph", () =>
 	{
 		cleanup();
 		vi.useRealTimers();
+		vi.unstubAllGlobals();
 	});
 
 	it.each([
@@ -176,6 +178,94 @@ describe("SessionRowStatusDot glyph", () =>
 					detailClass: "text-[var(--tooltip-description-ink)]",
 					describedBy: true,
 				},
+			},
+		);
+	});
+
+	it("renders the bare glyph or button with no tooltip trigger on touch, where the unread button still marks the row read", () =>
+	{
+		vi.stubGlobal("matchMedia", (query: string) => (
+		{
+			matches: query === TOUCH_QUERY,
+			media: query,
+			addEventListener: () =>
+			{
+			},
+			removeEventListener: () =>
+			{
+			},
+		}));
+		const shown = (role: "button" | "status", name: string) =>
+		{
+			const mark = screen.getByRole(
+				role,
+				{
+					name,
+				},
+			);
+			fireEvent.focus(mark);
+			return {
+				hover: hoverTooltip(mark),
+				describedBy: mark.getAttribute("aria-describedby"),
+				triggers: document.querySelectorAll("[data-base-ui-tooltip-trigger]").length,
+			};
+		};
+		const bare =
+		{
+			hover:
+			{
+				textAt300ms: null,
+				text: null,
+				detail: null,
+				detailClass: null,
+				describedBy: false,
+			},
+			describedBy: null,
+			triggers: 0,
+		};
+
+		const {rerender} = render(<SessionRowStatusDot session={listItem("blocked")} />);
+		const awaiting = shown("status", "Awaiting input");
+		rerender(<SessionRowStatusDot session={listItem("working")} />);
+		const running = shown("status", "Running");
+		rerender(<SessionRowStatusDot session={listItem("done")} />);
+		act(() =>
+		{
+			syncUnseenFromSummaries([
+				{
+					id: "session-status-dot-1",
+					unseen: true,
+				},
+			]);
+		});
+		const unread = shown("button", "Mark as read");
+		const unseenBefore = hasUnseenWork("session-status-dot-1");
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Mark as read",
+				},
+			),
+		);
+
+		expect(
+			{
+				awaiting,
+				running,
+				unread,
+				unseenBefore,
+				unseenAfter: hasUnseenWork("session-status-dot-1"),
+				buttonAfter: screen.queryByRole("button"),
+			},
+		).toStrictEqual(
+			{
+				awaiting: bare,
+				running: bare,
+				unread: bare,
+				unseenBefore: true,
+				unseenAfter: false,
+				buttonAfter: null,
 			},
 		);
 	});
