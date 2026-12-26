@@ -1,7 +1,8 @@
-import {type ReactNode, useState} from "react";
+import {type MouseEvent, type ReactNode, useState} from "react";
 
 import {assertNever} from "../lib/assert-never";
 import type {RecoveryAction} from "../lib/api-error-recovery";
+import {snapToEnd} from "../lib/jump-to-message";
 import type {RetryModelItem, RetryModelItems} from "../lib/retry-model-items";
 import {ApprovalActionButton} from "./approval-action-button";
 import {MENU_BADGE_CLASS, MENU_BADGE_TEXT_CLASS} from "./ui/badge-classes";
@@ -206,10 +207,18 @@ export function ErrorRecoveryActions({
 		handler?.();
 		onActed();
 	};
-	// Upstream `Ce`: a refused retry (false) leaves the card unlatched, so Try again stays.
-	const retry = () =>
+	// Upstream snaps the transcript to its end, then sends `/compact`.
+	const compact = (event: MouseEvent<HTMLButtonElement>) =>
 	{
-		if (handlers.onRetry?.() !== false) onActed();
+		snapToEnd(event.currentTarget);
+		act(handlers.onCompact)();
+	};
+	// Upstream `Ce`: a refused retry (false) leaves the card unlatched, so Try again stays, and never snaps.
+	const retry = (event: MouseEvent<HTMLButtonElement>) =>
+	{
+		if (handlers.onRetry?.() === false) return;
+		snapToEnd(event.currentTarget);
+		onActed();
 	};
 	// Upstream latches only when the model switch went through (`onSelect()!==false`).
 	const retryWithModel = (model: string) =>
@@ -232,7 +241,7 @@ export function ErrorRecoveryActions({
 				);
 			case "compact":
 				return (
-					<ApprovalActionButton key={action.key} variant={variant} onClick={act(handlers.onCompact)}>
+					<ApprovalActionButton key={action.key} variant={variant} onClick={compact}>
 						{action.label}
 					</ApprovalActionButton>
 				);
@@ -243,7 +252,7 @@ export function ErrorRecoveryActions({
 						variant={variant}
 						label={action.label}
 						menuLabel="More recovery options"
-						onPrimaryClick={act(handlers.onCompact)}
+						onPrimaryClick={compact}
 						items={[
 							{
 								label: "Rewind",

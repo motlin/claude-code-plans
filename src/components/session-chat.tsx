@@ -274,6 +274,7 @@ import
 	releaseEndFollow,
 	TRANSCRIPT_JUMP_REQUEST_EVENT,
 	TRANSCRIPT_RELEASE_END_FOLLOW_EVENT,
+	TRANSCRIPT_SNAP_TO_END_EVENT,
 } from "../lib/jump-to-message";
 import {useFindListProvider} from "../lib/find-in-page/list-provider";
 import
@@ -1429,6 +1430,7 @@ export const SessionChat = React.memo(function SessionChat({
 			},
 		);
 		scrollEventTarget.addEventListener(TRANSCRIPT_RELEASE_END_FOLLOW_EVENT, cancelLayoutFollow);
+		scrollEventTarget.addEventListener(TRANSCRIPT_SNAP_TO_END_EVENT, followEnd);
 		// Upstream's transcript registers its gT setter, so a tile move's scroll restore updates follow at once.
 		const unregisterScrollSetter = registerScrollSetter(scroller, (top) =>
 		{
@@ -1474,6 +1476,7 @@ export const SessionChat = React.memo(function SessionChat({
 			unregisterScrollSetter();
 			scrollEventTarget.removeEventListener("scroll", updateFollowsEnd);
 			scrollEventTarget.removeEventListener(TRANSCRIPT_RELEASE_END_FOLLOW_EVENT, cancelLayoutFollow);
+			scrollEventTarget.removeEventListener(TRANSCRIPT_SNAP_TO_END_EVENT, followEnd);
 			for (const [type, handler] of inputs) scrollEventTarget.removeEventListener(type, handler, true);
 			if (initialFrame !== undefined) cancelAnimationFrame(initialFrame);
 			if (paintedFrame !== undefined) cancelAnimationFrame(paintedFrame);

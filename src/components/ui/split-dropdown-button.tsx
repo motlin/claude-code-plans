@@ -1,5 +1,14 @@
 import {ChevronDown, Loader2} from "lucide-react";
-import {type CSSProperties, Fragment, type ReactElement, type ReactNode, useRef, useState} from "react";
+import
+{
+	type CSSProperties,
+	Fragment,
+	type MouseEvent,
+	type ReactElement,
+	type ReactNode,
+	useRef,
+	useState,
+} from "react";
 
 import {CDS_BUTTON_PAD} from "./cds-button";
 import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL, CDS_GHOST_PAINT_DISABLED} from "./cds-button-disabled";
@@ -39,7 +48,7 @@ export interface SplitDropdownButtonProps
 	groupLabel?: string;
 	menuLabel?: string;
 	items: SplitItem[];
-	onPrimaryClick: () => void;
+	onPrimaryClick: (event: MouseEvent<HTMLButtonElement>) => void;
 	shortcut?: string;
 	"aria-keyshortcuts"?: string;
 	/** Sets the attribute only; the click still fires, so callers guard it (upstream's held Send). */
@@ -358,7 +367,7 @@ export function SplitDropdownButton({
 		onOpenChange?.(next);
 	};
 
-	const handlePrimaryClick = () =>
+	const handlePrimaryClick = (event: MouseEvent<HTMLButtonElement>) =>
 	{
 		const wasOpen = open || openAtPointerDown.current;
 		openAtPointerDown.current = false;
@@ -368,7 +377,7 @@ export function SplitDropdownButton({
 			return;
 		}
 		if (busy) return;
-		onPrimaryClick();
+		onPrimaryClick(event);
 	};
 
 	const name = groupLabel ?? (typeof label === "string" ? label : (ariaLabel ?? menuLabel));

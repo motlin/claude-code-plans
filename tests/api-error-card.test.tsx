@@ -9,6 +9,7 @@ import {SessionChat} from "../src/components/session-chat";
 import type {DeliveryResult} from "../src/hooks/use-composer-queue";
 import {errorRecoveryHandlers, type ModelRetry} from "../src/lib/session-error-recovery";
 import {latestHardBlock} from "../src/lib/hard-block";
+import {TRANSCRIPT_SNAP_TO_END_EVENT} from "../src/lib/jump-to-message";
 import {processTranscript} from "../src/lib/transcript";
 import
 {
@@ -1035,6 +1036,12 @@ describe("ApiErrorCard recovery actions", () =>
 		stopReason: "stop_sequence",
 	} as const;
 
+	/** Logs "snap" for each snap request that bubbles out of the card. */
+	function logSnaps(container: Element, log: string[]): void
+	{
+		container.addEventListener(TRANSCRIPT_SNAP_TO_END_EVENT, () => log.push("snap"));
+	}
+
 	function actionGroup(card: Element | null): Element | null | undefined
 	{
 		return card?.querySelector("[data-api-error-actions]");
@@ -1106,9 +1113,14 @@ describe("ApiErrorCard recovery actions", () =>
 		);
 	});
 
-	it("calls onRetry once on Try again, then hides every action and swaps the hint to the without-retry copy", () =>
+	it("calls onRetry once on Try again and snaps the transcript to its end, then hides every action and swaps the hint to the without-retry copy", () =>
 	{
-		const onRetry = vi.fn<() => boolean>(() => true);
+		const log: string[] = [];
+		const onRetry = vi.fn<() => boolean>(() =>
+		{
+			log.push("retry");
+			return true;
+		});
 		const {container, getByRole} = render(
 			<ApiErrorCard
 				{...OVERLOADED_PROPS}
@@ -1120,6 +1132,7 @@ describe("ApiErrorCard recovery actions", () =>
 				}}
 			/>,
 		);
+		logSnaps(container, log);
 		fireEvent.click(
 			getByRole(
 				"button",
@@ -1133,6 +1146,7 @@ describe("ApiErrorCard recovery actions", () =>
 		expect(
 			{
 				calls: onRetry.mock.calls,
+				log,
 				group: actionGroup(card) ?? null,
 				hint: card?.children[2]?.textContent,
 				status: card?.querySelector("[role=status].sr-only")?.textContent,
@@ -1140,6 +1154,7 @@ describe("ApiErrorCard recovery actions", () =>
 		).toStrictEqual(
 			{
 				calls: [[]],
+				log: ["retry", "snap"],
 				group: null,
 				hint: "You can send a message to try again in a moment, or switch to a different model.",
 				status: "You can send a message to try again in a moment, or switch to a different model.",
@@ -1147,8 +1162,9 @@ describe("ApiErrorCard recovery actions", () =>
 		);
 	});
 
-	it("keeps Try again and the hint when onRetry refuses, like upstream's latch on onRetry() !== false", () =>
+	it("keeps Try again and the hint, without snapping, when onRetry refuses, like upstream's latch on onRetry() !== false", () =>
 	{
+		const snaps: string[] = [];
 		const onRetry = vi.fn<() => boolean>(() => false);
 		const {container, getByRole} = render(
 			<ApiErrorCard
@@ -1167,6 +1183,7 @@ describe("ApiErrorCard recovery actions", () =>
 					name: "Try again",
 				},
 			);
+		logSnaps(container, snaps);
 		fireEvent.click(button());
 		fireEvent.click(button());
 		const card = container.querySelector("[data-api-error-card]");
@@ -1174,12 +1191,14 @@ describe("ApiErrorCard recovery actions", () =>
 		expect(
 			{
 				calls: onRetry.mock.calls,
+				snaps,
 				retry: button().isConnected,
 				hint: card?.children[2]?.textContent,
 			},
 		).toStrictEqual(
 			{
 				calls: [[], []],
+				snaps: [],
 				retry: true,
 				hint: "Try again in a moment, or switch to a different model.",
 			},
@@ -1210,7 +1229,11 @@ describe("ApiErrorCard recovery actions", () =>
 
 	it("keeps the details row for the actions alone when there are no details, with a primary Compact session", () =>
 	{
-		const onCompact = vi.fn<() => void>();
+		const log: string[] = [];
+		const onCompact = vi.fn<() => void>(() =>
+		{
+			log.push("compact");
+		});
 		const {container, getByRole} = render(
 			<ApiErrorCard
 				text="Prompt is too long"
@@ -1235,6 +1258,7 @@ describe("ApiErrorCard recovery actions", () =>
 			rowChildren: group?.parentElement?.children.length,
 			buttons: buttons(group),
 		};
+		logSnaps(container, log);
 		fireEvent.click(
 			getByRole(
 				"button",
@@ -1248,6 +1272,7 @@ describe("ApiErrorCard recovery actions", () =>
 			{
 				before,
 				calls: onCompact.mock.calls,
+				log,
 				after: [...(card?.children ?? [])].map((child) => child.className),
 			},
 		).toStrictEqual(
@@ -1265,6 +1290,7 @@ describe("ApiErrorCard recovery actions", () =>
 					],
 				},
 				calls: [[]],
+				log: ["snap", "compact"],
 				after: [
 					"sr-only",
 					"flex items-start gap-xs px-lg vh-max-420:px-sm text-body contain-inline-size",
@@ -1274,10 +1300,10 @@ describe("ApiErrorCard recovery actions", () =>
 		);
 	});
 
-	it("says automatic compaction didn’t help when the CLI record carries the compaction-failed suffix, keeping Compact session while it is offered", () =>
+	it("says automatic compaction didn’t help when the CLI record carries the compaction-failed suffix, keeping Compact session while it is offered and snapping for it but not for Rewind", () =>
 	{
 		const text = "Prompt is too long · automatic compaction failed: x";
-		const view = (recovery: ApiErrorRecovery) =>
+		const view = (recovery: ApiErrorRecovery, log: string[]) =>
 		{
 			const {container, unmount} = render(<ApiErrorCard text={text} recovery={recovery} />);
 			const card = container.querySelector("[data-api-error-card]");
@@ -1287,33 +1313,43 @@ describe("ApiErrorCard recovery actions", () =>
 				labels: [...(actionGroup(card)?.querySelectorAll("button") ?? [])].map(
 					(button) => button.getAttribute("aria-label") ?? button.textContent,
 				),
+				log,
 			};
+			logSnaps(container, log);
+			fireEvent.click(actionGroup(card)!.querySelector("button")!);
 			unmount();
 			return result;
 		};
+
+		const compactLog: string[] = [];
+		const rewindLog: string[] = [];
 
 		expect([
 			view(
 				{
 					onRetry: vi.fn<() => boolean>(() => true),
-					onCompact: vi.fn<() => void>(),
-					onRewind: vi.fn<() => void>(),
+					onCompact: () => void compactLog.push("compact"),
+					onRewind: () => void compactLog.push("rewind"),
 				},
+				compactLog,
 			),
 			view(
 				{
 					onRetry: vi.fn<() => boolean>(() => true),
-					onRewind: vi.fn<() => void>(),
+					onRewind: () => void rewindLog.push("rewind"),
 				},
+				rewindLog,
 			),
 		]).toStrictEqual([
 			{
 				hint: "Compacting automatically didn’t help. Compact again, rewind, or start a new session.",
 				labels: ["Compact session", "More recovery options"],
+				log: ["snap", "compact"],
 			},
 			{
 				hint: "Compacting automatically didn’t help. Rewind, or start a new session.",
 				labels: ["Rewind"],
+				log: ["rewind"],
 			},
 		]);
 	});

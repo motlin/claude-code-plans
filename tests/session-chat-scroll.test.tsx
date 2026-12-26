@@ -6,7 +6,7 @@ import {createRef} from "react";
 import {SessionChat} from "../src/components/session-chat";
 import {FOCUS_PLACE_KEPT_EVENT} from "../src/hooks/use-focus-answer-rest";
 import {TranscriptAfterRows} from "../src/components/transcript-after-rows";
-import {jumpToMessage, releaseEndFollow} from "../src/lib/jump-to-message";
+import {jumpToMessage, releaseEndFollow, snapToEnd} from "../src/lib/jump-to-message";
 import {setScrollTop} from "../src/lib/scroll-setter";
 import type {SessionLine} from "../src/lib/sessions";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
@@ -562,7 +562,7 @@ describe("SessionChat initial scrolling", () =>
 		);
 	});
 
-	it("stops following the end once a jump releases it", () =>
+	it("stops following the end once a jump releases it, and snaps back and follows again on a snap request", () =>
 	{
 		const view = render(
 			<SessionChat
@@ -589,16 +589,41 @@ describe("SessionChat initial scrolling", () =>
 			releaseEndFollow(document.documentElement);
 		});
 		resize();
+		const afterRelease = scrollTo.mock.calls.length - initial - followed;
+		scrollTo.mockClear();
+		act(() =>
+		{
+			snapToEnd(view.container.querySelector("[role=article]")!);
+		});
+		const snapped = [...scrollTo.mock.calls];
+		scrollTo.mockClear();
+		resize();
 
 		expect(
 			{
 				followed,
-				afterRelease: scrollTo.mock.calls.length - initial - followed,
+				afterRelease,
+				snapped,
+				afterSnap: scrollTo.mock.calls,
 			},
 		).toStrictEqual(
 			{
 				followed: 1,
 				afterRelease: 0,
+				snapped: [
+					[
+						{
+							top: 10_000,
+						},
+					],
+				],
+				afterSnap: [
+					[
+						{
+							top: 10_000,
+						},
+					],
+				],
 			},
 		);
 	});

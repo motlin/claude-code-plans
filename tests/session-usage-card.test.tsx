@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionUsageCard, type SessionUsageCardProps} from "../src/components/session-usage-card";
 import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {formatResetLabel} from "../src/lib/composer-state";
+import {TRANSCRIPT_SNAP_TO_END_EVENT} from "../src/lib/jump-to-message";
 import
 {
 	EMPTY_SESSION_USAGE_STATS,
@@ -1269,10 +1270,13 @@ describe("SessionUsageCard attribution", () =>
 		);
 	});
 
-	it("shows recommendations in place of the heads and Tip, and wires the Tip's compact and new-session actions", async () =>
+	it("shows recommendations in place of the heads and Tip, and wires the Tip's compact (after a transcript snap) and new-session actions", async () =>
 	{
-		const onCompact = vi.fn<() => void>();
-		const onNewSession = vi.fn<() => void>();
+		const log: string[] = [];
+		const onCompact = () => void log.push("compact");
+		const onNewSession = () => void log.push("new session");
+		const onSnap = () => void log.push("snap");
+		document.body.addEventListener(TRANSCRIPT_SNAP_TO_END_EVENT, onSnap);
 		renderCard(
 			{
 				usage: NO_PLAN,
@@ -1361,14 +1365,14 @@ describe("SessionUsageCard attribution", () =>
 		const week = section();
 		const buttons = screen.getAllByRole("button").filter((button) => button.textContent.endsWith("session"));
 		for (const button of buttons) fireEvent.click(button);
+		document.body.removeEventListener(TRANSCRIPT_SNAP_TO_END_EVENT, onSnap);
 
 		expect(
 			{
 				day,
 				week,
 				buttons: buttons.map((button) => [button.textContent, button.className]),
-				compacts: onCompact.mock.calls.length,
-				newSessions: onNewSession.mock.calls.length,
+				log,
 			},
 		).toStrictEqual(
 			{
@@ -1397,8 +1401,7 @@ describe("SessionUsageCard attribution", () =>
 					["Compact this session", cdsButtonClass("secondary", "sm")],
 					["New session", cdsButtonClass("secondary", "sm")],
 				],
-				compacts: 2,
-				newSessions: 1,
+				log: ["snap", "compact", "snap", "compact", "new session"],
 			},
 		);
 	});

@@ -6,6 +6,7 @@ import {useIsOverflowing} from "../hooks/use-is-overflowing";
 import {sessionQueryKeys, sessionUsageStatsQueryOptions} from "../lib/api/sessions";
 import {usagePeriodQueryOptions, usageQueryOptions} from "../lib/api/usage";
 import {formatResetLabel, WEEKLY_LABEL} from "../lib/composer-state";
+import {snapToEnd} from "../lib/jump-to-message";
 import {formatModelName} from "../lib/model-name";
 import
 {
@@ -613,7 +614,7 @@ function tipHandler(action: TipAction, handlers: TipHandlers): (() => void) | un
 	return byAction[action];
 }
 
-/** Upstream's `mh`: a small button per action that has a handler. */
+/** Upstream's `mh`: a small button per action that has a handler. Compact snaps the transcript to its end first. */
 function TipActionButtons({actions, handlers}: {actions: readonly TipAction[]; handlers: TipHandlers})
 {
 	return actions.map((action) =>
@@ -627,7 +628,11 @@ function TipActionButtons({actions, handlers}: {actions: readonly TipAction[]; h
 					type="button"
 					disabled={reason !== undefined}
 					className={cdsButtonClass("secondary", "sm")}
-					onClick={onClick}
+					onClick={(event) =>
+					{
+						if (action === "compact") snapToEnd(event.currentTarget);
+						onClick();
+					}}
 				>
 					{TIP_ACTION_LABEL[action]}
 				</button>

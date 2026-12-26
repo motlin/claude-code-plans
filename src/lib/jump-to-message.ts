@@ -22,6 +22,21 @@ export function releaseEndFollow(scroller: Element): void
 	);
 }
 
+export const TRANSCRIPT_SNAP_TO_END_EVENT = "transcript-snap-to-end";
+
+/** Ask the transcript holding `from` to jump to its end at once and follow it again (upstream's `snapToBottom`). */
+export function snapToEnd(from: Element): void
+{
+	from.dispatchEvent(
+		new Event(
+			TRANSCRIPT_SNAP_TO_END_EVENT,
+			{
+				bubbles: true,
+			},
+		),
+	);
+}
+
 const HIGHLIGHT_CLASS = "message-highlight";
 
 function flash(element: Element): true
