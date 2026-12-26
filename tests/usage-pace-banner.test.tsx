@@ -953,7 +953,7 @@ describe("usage band as a notice card", () =>
 				text: banner?.textContent,
 				lastChild: banner?.lastElementChild === dismiss.parentElement,
 				slot: dismiss.parentElement?.className,
-				dismiss: dismiss.className,
+				dismiss: cdsButtonAnatomy(dismiss),
 				glyph: dismiss.querySelector("svg")?.getAttribute("class"),
 				calls: onDismiss.mock.calls.length,
 			},
@@ -965,8 +965,7 @@ describe("usage band as a notice card", () =>
 				text: "On pace to hit your weekly limit early29% used · Resets Tue, Oct 6, 4:00 AM",
 				lastChild: true,
 				slot: "-me-[2px] flex h-[1lh] shrink-0 items-center",
-				dismiss:
-					"inline-flex h-control w-control aspect-square shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] px-0 text-secondary transition-colors hover:bg-fill-ghost-hover stacks:hover:bg-fill-button-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
+				dismiss: restingCdsButton("ghost", "", "default", "text-secondary", true),
 				glyph: "lucide lucide-x size-4",
 				calls: 1,
 			},

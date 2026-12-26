@@ -14,6 +14,7 @@ import
 } from "../src/components/toast-context";
 import {useFocusRegionShortcuts} from "../src/hooks/use-focus-regions";
 import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 function Trigger({options}: {options: ToastOptions})
 {
@@ -406,6 +407,7 @@ describe("ToastProvider", () =>
 
 	it("renders the action as upstream's cds sm secondary Button in a row under the title", () =>
 	{
+		render(<input />);
 		renderWithToast(
 			{
 				message: "Couldn’t start compacting.",
@@ -413,6 +415,7 @@ describe("ToastProvider", () =>
 				action:
 				{
 					label: "Try again",
+					shortcut: "cmd+z",
 					onAction: vi.fn<() => void>(),
 				},
 			},
@@ -426,39 +429,39 @@ describe("ToastProvider", () =>
 		);
 		const row = button.parentElement;
 		const title = notifications().querySelector("[data-toast-message]");
+		const atRest = cdsButtonAnatomy(button);
+		const shortcutAtRest = button.getAttribute("aria-keyshortcuts");
+		act(() =>
+		{
+			screen.getByRole("textbox").focus();
+		});
 		expect(
 			{
-				cds: button.dataset["cds"],
+				button: atRest,
 				size: button.dataset["size"],
-				classes: [...button.classList].filter((c) =>
-					[
-						"h-7",
-						"rounded-lg",
-						"bg-fill-secondary",
-						"px-[9px]",
-						"shadow-field-drop",
-						"hover:bg-fill-secondary-hover",
-						"focus-visible:shadow-focus",
-						"border",
-					].includes(c),
-				),
+				label: button.querySelector("[data-toast-action-label]")?.textContent,
+				shortcut: shortcutAtRest,
+				typing:
+				{
+					button: cdsButtonAnatomy(button),
+					shortcut: button.getAttribute("aria-keyshortcuts"),
+				},
 				row: row?.className,
 				rowFollowsTitle: title?.nextElementSibling === row,
 				inTextColumn: title?.parentElement === row?.parentElement,
 			},
 		).toStrictEqual(
 			{
-				cds: "Button",
+				button: restingCdsButton("secondary", "Try againCtrl\u00a0Z"),
 				size: "sm",
-				classes: [
-					"h-7",
-					"rounded-lg",
-					"bg-fill-secondary",
-					"px-[9px]",
-					"shadow-field-drop",
-					"hover:bg-fill-secondary-hover",
-					"focus-visible:shadow-focus",
-				],
+				label: "Try again",
+				shortcut: "Control+z",
+				// The shortcut goes away while focus is in an editable, where the key does not reach the toast.
+				typing:
+				{
+					button: restingCdsButton("secondary", "Try again"),
+					shortcut: null,
+				},
 				row: "mt-3 empty:hidden",
 				rowFollowsTitle: true,
 				inTextColumn: true,
@@ -1992,6 +1995,17 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 				key: "Escape",
 			},
 		);
+		const reload = screen.getByRole(
+			"button",
+			{
+				name: "Reload",
+			},
+		);
+		const action =
+		{
+			button: cdsButtonAnatomy(reload),
+			size: reload.dataset["size"],
+		};
 		press("Reload");
 		const pinned = pinnedSlot();
 		const description = card?.querySelector(".text-secondary")?.textContent;
@@ -2000,6 +2014,7 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 		expect(
 			{
 				pinned,
+				action,
 				description,
 				actions: onAction.mock.calls,
 				stored: localStorage.getItem(DISMISSED_KEY),
@@ -2011,6 +2026,11 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 				{
 					...LOST_CONNECTION_SLOT,
 					buttons: ["Reload"],
+				},
+				action:
+				{
+					button: restingCdsButton("secondary", "Reload"),
+					size: "sm",
 				},
 				description: "Live updates are paused.",
 				actions: [[]],

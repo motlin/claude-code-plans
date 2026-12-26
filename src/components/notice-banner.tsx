@@ -1,7 +1,7 @@
 import {X} from "lucide-react";
 import {type ReactNode, useLayoutEffect, useRef, useState} from "react";
 
-import {CDS_GHOST_HOVER} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 import {NOTICE_SURFACE_CLASS} from "./notice-banner-classes";
 
@@ -39,12 +39,6 @@ export const ACTION_CHILD_BUTTONS =
 /* Upstream `ah`'s text column: an action caps it at 37.5rem; `[text-wrap:pretty]` is unconditional. */
 const TEXT_WITH_ACTION = "min-w-0 flex-auto max-w-[min(100%,calc(37.5rem*var(--cds-rem-scale,1)))] [text-wrap:pretty]";
 const TEXT_ALONE = "max-w-full min-w-0 flex-auto [text-wrap:pretty]";
-
-/*
- * Upstream Banner's Dismiss: a cds ghost iconOnly Button (`h-control aspect-square w-control px-0`, the cds
- * radius, `text-secondary`), 28px square with an 8px radius in the dock's comfortable scope.
- */
-const DISMISS_CLASS = `inline-flex h-control w-control aspect-square shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] px-0 text-secondary transition-colors ${CDS_GHOST_HOVER} hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus`;
 
 type CtaLayout = "inline" | "wrapped" | "stacked";
 
@@ -256,9 +250,14 @@ export function NoticeBanner({
 			</div>
 			{dismissible && (
 				<span data-cds-part="dismiss" className={`${dismiss} flex h-[1lh] shrink-0 items-center`}>
-					<button type="button" aria-label="Dismiss" className={DISMISS_CLASS} onClick={onDismiss}>
-						<X aria-hidden="true" className="size-4" />
-					</button>
+					<CdsButton
+						variant="ghost"
+						iconOnly
+						icon={<X aria-hidden="true" className="size-4" />}
+						aria-label="Dismiss"
+						className="text-secondary"
+						onClick={onDismiss}
+					/>
 				</span>
 			)}
 		</div>

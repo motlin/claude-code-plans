@@ -9,6 +9,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ApprovalActionButton} from "../src/components/approval-action-button";
 import {NoticeBanner} from "../src/components/notice-banner";
 import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {PanelsOff} from "./fizzy-lake-off";
 
 afterEach(() =>
@@ -41,6 +42,7 @@ function metrics(wrap: (banner: ReactNode) => ReactNode, keyline?: "glyph" | "te
 		),
 	);
 	const banner = container.querySelector('[data-cds="Banner"]');
+	const dismiss = banner?.querySelector('button[aria-label="Dismiss"]');
 	return {
 		keyline: banner?.getAttribute("data-composer-keyline"),
 		root: banner?.className,
@@ -49,7 +51,7 @@ function metrics(wrap: (banner: ReactNode) => ReactNode, keyline?: "glyph" | "te
 		text: banner?.children[1]?.children[0]?.className,
 		role: banner?.getAttribute("role") ?? null,
 		dismissSlot: banner?.lastElementChild?.className,
-		dismiss: banner?.querySelector('button[aria-label="Dismiss"]')?.className,
+		dismiss: dismiss ? cdsButtonAnatomy(dismiss) : null,
 	};
 }
 
@@ -70,8 +72,7 @@ const CARD =
 	role: null,
 	dismissSlot: "-me-[2px] flex h-[1lh] shrink-0 items-center",
 	// Upstream's cds ghost iconOnly Button: control-high square, the cds radius, text-secondary ink.
-	dismiss:
-		"inline-flex h-control w-control aspect-square shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] px-0 text-secondary transition-colors hover:bg-fill-ghost-hover stacks:hover:bg-fill-button-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
+	dismiss: restingCdsButton("ghost", "", "default", "text-secondary", true),
 };
 
 describe("NoticeBanner composer keyline", () =>
@@ -166,7 +167,7 @@ describe("NoticeBanner action slot", () =>
 			{
 				role: null,
 				variant: "neutral",
-				parts: ["action", "dismiss"],
+				parts: ["action", "dismiss", "paint"],
 				keyline: "glyph",
 				ctaLayout: "inline",
 				root: CARD.root,

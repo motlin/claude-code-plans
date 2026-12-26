@@ -13,16 +13,14 @@ import
 } from "react";
 import {z} from "zod";
 
-import {useIsMac} from "../hooks/use-is-mac";
 import {useFizzyLake} from "../lib/fizzy-lake";
 import {WARNING_FILLED_PATH} from "../lib/icon-glyphs";
 import {isMotionReduced} from "../lib/reduced-motion";
 import {SESSION_UNDO} from "../lib/session-undo";
-import {toAriaKeyShortcuts} from "../lib/shortcuts/format";
 import {isEditableTarget} from "../lib/shortcuts/match";
 import {SessionUndoHost} from "./session-undo-host";
 import {ChunkFailureToast} from "./chunk-failure-toast";
-import {Shortcut} from "./ui/shortcut";
+import {CdsButton, type CdsButtonProps} from "./ui/button";
 import
 {
 	PinnedNoticeContext,
@@ -698,8 +696,14 @@ const CARD_CLASS =
 
 const ENTRANCE_CLASS = "motion-safe:animate-[toast-in_150ms_ease-out]";
 
-const ACTION_BUTTON_CLASS =
-	"inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-fill-secondary px-[9px] text-body font-normal text-primary shadow-field-drop hover:bg-fill-secondary-hover focus-visible:shadow-focus focus-visible:outline-hidden";
+/**
+ * A toast's action: upstream's secondary `size="sm"` cds Button at comfortable density, which is the control height and
+ * body text on the sm pad scale. `CdsButton`'s own `sm` is the 20px compact one.
+ */
+function ToastActionButton(props: Pick<CdsButtonProps, "shortcut" | "onClick" | "children">)
+{
+	return <CdsButton data-size="sm" {...props} />;
+}
 
 function DismissGlyph()
 {
@@ -787,18 +791,14 @@ function PinnedNoticeCard({
 				)}
 				{action !== undefined && (
 					<div className="mt-3">
-						<button
-							type="button"
-							data-cds="Button"
-							data-size="sm"
-							className={ACTION_BUTTON_CLASS}
+						<ToastActionButton
 							onClick={() =>
 							{
 								action.onAction();
 							}}
 						>
 							{action.label}
-						</button>
+						</ToastActionButton>
 					</div>
 				)}
 			</div>
@@ -850,7 +850,6 @@ function ToastItem({
 })
 {
 	const {id, message, description, kind, action, count, repeat, resetTo, onClose: onCloseOption} = entry;
-	const isMac = useIsMac();
 	const typing = useFocusInEditable();
 	const titleId = useId();
 	const descriptionId = useId();
@@ -970,16 +969,13 @@ function ToastItem({
 					)}
 					<div className="mt-3 empty:hidden">
 						{action && (
-							<button
-								type="button"
-								data-cds="Button"
-								data-size="sm"
-								aria-keyshortcuts={
-									action.shortcut === undefined
-										? undefined
-										: toAriaKeyShortcuts(action.shortcut, isMac)
-								}
-								className={ACTION_BUTTON_CLASS}
+							<ToastActionButton
+								{...(action.shortcut === undefined || typing
+									? {}
+									:
+										{
+											shortcut: action.shortcut,
+										})}
 								onClick={(event) =>
 								{
 									close();
@@ -988,13 +984,8 @@ function ToastItem({
 									if (event.detail === 0) action.onKeyboardAction?.();
 								}}
 							>
-								<span className="inline-flex min-w-0 items-center gap-1">
-									<span data-toast-action-label="">{action.label}</span>
-									{action.shortcut !== undefined && !typing && (
-										<Shortcut keys={action.shortcut} hidden />
-									)}
-								</span>
-							</button>
+								<span data-toast-action-label="">{action.label}</span>
+							</ToastActionButton>
 						)}
 					</div>
 				</div>
