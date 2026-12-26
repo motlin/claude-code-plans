@@ -48,6 +48,7 @@ import
 	CirclePlus,
 	Keyboard,
 	CornerDownLeft,
+	CornerLeftUp,
 	X,
 	PanelLeft,
 	ListChecks,
@@ -93,6 +94,7 @@ import {useDebouncedValue} from "../hooks/use-debounced-value";
 import {sessionIdentityQueryOptions} from "../lib/api/session-identity";
 import {useSessionIdentity} from "../hooks/use-session-identity";
 import {useSessionArchive} from "../hooks/use-session-archive";
+import {useSessionDetach} from "../hooks/use-session-detach";
 import {artifactsQueryOptions, type ArtifactSummary} from "../lib/api/artifacts";
 import {isTypeMediaIconWord, resolveArtifactMark, TYPE_MEDIA_ICONS} from "../lib/artifact-mark";
 import {ArtifactGlyph, ArtifactMark} from "./artifact-mark";
@@ -108,6 +110,7 @@ import
 import {projectMemoriesQueryOptions} from "../lib/api/memories";
 import {plansQueryOptions, type PlanListItem} from "../lib/api/plans";
 import {assertNever} from "../lib/assert-never";
+import {isNestedSession} from "../lib/cached-session-families";
 import {projectsQueryOptions} from "../lib/api/projects";
 import {routinesQueryOptions, type Routine} from "../lib/api/routines";
 import {artifactTimestamp} from "../lib/artifact-gallery";
@@ -1058,6 +1061,7 @@ type SessionCommandId =
 	| "copy-link"
 	| "archive"
 	| "unarchive"
+	| "detach"
 	| "hide-nested"
 	| "show-nested"
 	| "copy-resume"
@@ -1077,6 +1081,7 @@ const SESSION_COMMAND_ICONS =
 	"copy-link": <Link />,
 	archive: <Archive />,
 	unarchive: <ArchiveRestore />,
+	detach: <CornerLeftUp />,
 	"hide-nested": <Minimize2 />,
 	"show-nested": <Maximize2 />,
 	"copy-resume": <Terminal />,
@@ -1092,6 +1097,7 @@ const SESSION_COMMAND_KEYWORDS =
 	"copy-link": ["session", "copy", "link", "url"],
 	archive: ["session", "archive", "hide"],
 	unarchive: ["session", "unarchive", "archive", "restore"],
+	detach: ["session", "Move to top level", "Unnest session"],
 	"hide-nested": ["session", ...NESTED_SESSION_COMMANDS.hide_nested_sessions.keywords],
 	"show-nested": ["session", ...NESTED_SESSION_COMMANDS.show_nested_sessions.keywords],
 	"copy-resume": ["session", "copy", "resume", "command"],
@@ -1112,6 +1118,7 @@ const SESSION_COMMAND_CAPABILITIES: ReadonlySet<SessionMenuCapability> = new Set
 function currentSessionCommands(
 	detail: SessionDetailData,
 	pinned: boolean,
+	detachable: boolean,
 	nested?:
 	{
 		hidden: boolean;
@@ -1129,6 +1136,7 @@ function currentSessionCommands(
 			forkDisabledReason: null,
 			cwd: null,
 			bridgeSessionId: null,
+			detachable,
 		},
 		SESSION_COMMAND_CAPABILITIES,
 		{
@@ -1144,6 +1152,7 @@ function currentSessionCommands(
 			case "unpin":
 			case "rename":
 			case "copy-link":
+			case "detach":
 			case "archive":
 			case "unarchive":
 				return [
@@ -1712,6 +1721,7 @@ function PalettePopup({
 				}
 			: undefined;
 	const setArchived = useSessionArchive(currentSessionId ?? "");
+	const detach = useSessionDetach(currentSessionId ?? "");
 	const toast = useToast();
 	const activeSessions = useActiveSessionsIfAvailable();
 	const [startStep, setStartStep] = useState<StartStep>("idle");
@@ -2423,6 +2433,9 @@ function PalettePopup({
 			case "archive":
 			case "unarchive":
 				setArchived(id === "archive");
+				return;
+			case "detach":
+				detach();
 				return;
 			case "hide-nested":
 			case "show-nested":
@@ -3230,19 +3243,22 @@ function PalettePopup({
 	// actions and nav commands are matched as one list.
 	const matchedTyped = matchPaletteActions(
 		[
-			...(matchesCommands && currentDetail !== null
-				? currentSessionCommands(currentDetail, pins.isPinned(currentSessionId ?? ""), currentNested).map(
-						(command) => (
+			...(matchesCommands && currentSessionId !== undefined && currentDetail !== null
+				? currentSessionCommands(
+						currentDetail,
+						pins.isPinned(currentSessionId),
+						isNestedSession(queryClient, currentSessionId),
+						currentNested,
+					).map((command) => (
+					{
+						label: command.label,
+						keywords: SESSION_COMMAND_KEYWORDS[command.id],
+						typed:
 						{
-							label: command.label,
-							keywords: SESSION_COMMAND_KEYWORDS[command.id],
-							typed:
-							{
-								kind: "session-command" as const,
-								command,
-							},
-						}),
-					)
+							kind: "session-command" as const,
+							command,
+						},
+					}))
 				: []),
 			...(!longPrompt && (matchesCommands || actionsOnly || bangQuery)
 				? actions.map((action) => (

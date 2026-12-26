@@ -23,6 +23,7 @@ import
 	recentSessionsQueryOptions,
 	sessionDetailQueryOptions,
 	type SessionDetailData,
+	type SessionListItem,
 	sessionQueryKeys,
 } from "../src/lib/api/sessions";
 import {pin, readPinState} from "../src/lib/pin-store";
@@ -94,9 +95,12 @@ async function openPalette(
 	sessionDetail: SessionDetailData = detail(),
 	{
 		sidebar = false,
+		listed = [],
 	}:
 	{
 		sidebar?: boolean;
+		/** The cached recent sessions. */
+		listed?: SessionListItem[];
 	} = {},
 )
 {
@@ -114,7 +118,7 @@ async function openPalette(
 	queryClient.setQueryData(
 		recentSessionsQueryOptions(PALETTE_RECENT_LIMIT).queryKey,
 		{
-			sessions: [],
+			sessions: listed,
 			nextCursor: null,
 		},
 	);
@@ -1021,6 +1025,93 @@ describe("palette contextual session commands", () =>
 		});
 
 		expect(document.activeElement).toBe(rename);
+	});
+
+	describe("Detach to top level", () =>
+	{
+		const listItem = (id: string, forkedFromSessionId?: string): SessionListItem => (
+		{
+			id,
+			title: id,
+			mtime: "2000-01-01T00:00:00.000Z",
+			created: "2000-01-01T00:00:00.000Z",
+			project: "-projects-alpha",
+			projectName: "alpha",
+			messageCount: 1,
+			archived: false,
+			state: "ended",
+			bucket: "done",
+			liveAgentCount: 0,
+			unseen: false,
+			blockedSince: null,
+			...(forkedFromSessionId === undefined
+				? {}
+				:
+					{
+						forkedFromSessionId,
+					}),
+		});
+		const nested = [listItem("parent"), listItem("sess-1", "parent")];
+		const head = [listItem("sess-1"), listItem("child", "sess-1")];
+		const DETACH = `Detach ${QUOTED} to top level`;
+
+		it.each([
+			{
+				place: "a nested session",
+				listed: nested,
+				offered: [DETACH],
+			},
+			{
+				place: "a family head",
+				listed: head,
+				offered: [],
+			},
+		])("lists $offered on $place's page for its label and both hints", async ({listed, offered}) =>
+		{
+			const {dialog, input} = await openPalette(
+				"/session/sess-1",
+				detail(),
+				{
+					listed,
+				},
+			);
+			const found: Record<string, string[]> = {};
+			for (const query of ["detach", "unnest", "move to top level"])
+			{
+				await typeQuery(dialog, input, query);
+				found[query] = optionLabels(dialog).filter((label) => label.startsWith("Detach "));
+			}
+
+			expect(found).toStrictEqual(
+				{
+					detach: offered,
+					unnest: offered,
+					"move to top level": offered,
+				},
+			);
+		});
+
+		it("detaches the open session without a shortcut", async () =>
+		{
+			const {dialog, input} = await openPalette(
+				"/session/sess-1",
+				detail(),
+				{
+					listed: nested,
+				},
+			);
+			await typeQuery(dialog, input, "unnest");
+			const option = within(dialog).getByRole("option", byLabel(DETACH));
+			expect(option.getAttribute("aria-keyshortcuts")).toBeNull();
+			fireEvent.click(option);
+
+			await waitFor(() =>
+			{
+				expect(
+					fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT").map(([url]) => url),
+				).toStrictEqual(["/api/sessions/sess-1/detached"]);
+			});
+		});
 	});
 
 	describe("Hide/Show (all) nested sessions", () =>

@@ -225,6 +225,7 @@ const PALETTE_LABELS =
 	rename: (name) => `Rename “${name}”`,
 	"copy-link": (name) => `Copy link to “${name}”`,
 	fork: (name) => `Fork “${name}”`,
+	detach: (name) => `Detach “${name}” to top level`,
 	archive: (name) => `Archive “${name}”`,
 	unarchive: (name) => `Unarchive “${name}”`,
 } as const satisfies Partial<Record<SessionMenuItemId, (name: string) => string>>;
@@ -684,7 +685,7 @@ export function getSessionMenuItems(
 	if (surface === "palette")
 	{
 		const name = paletteName(session.title);
-		return [...actions, ...lifecycle].flatMap((entry) =>
+		return [...actions, ...grouping, ...lifecycle].flatMap((entry) =>
 		{
 			if (!isKeyOf(PALETTE_LABELS, entry.id)) return [];
 			const label = PALETTE_LABELS[entry.id](name);

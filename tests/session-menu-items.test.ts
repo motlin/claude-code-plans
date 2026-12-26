@@ -1376,6 +1376,7 @@ describe("getSessionMenuItems", () =>
 						title,
 						hasLiveTerminal: true,
 						pinned: true,
+						detachable: true,
 					},
 				),
 				ALL,
@@ -1403,6 +1404,11 @@ describe("getSessionMenuItems", () =>
 				kind: "item",
 				id: "fork",
 				label: "Fork “A very long session title that keeps go…”",
+			},
+			{
+				kind: "item",
+				id: "detach",
+				label: "Detach “A very long session title that keeps go…” to top level",
 			},
 			{
 				kind: "item",
