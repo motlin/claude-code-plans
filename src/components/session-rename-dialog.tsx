@@ -1,5 +1,7 @@
 import {Dialog} from "@base-ui/react/dialog";
-import {type FocusEvent, type RefObject, type SubmitEvent, useRef, useState} from "react";
+import {type RefObject, type SubmitEvent, useRef, useState} from "react";
+
+import {useEmojiShortcodeField} from "../hooks/use-emoji-shortcode-field";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
 import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
@@ -9,6 +11,48 @@ import {useLayerClass} from "./ui/layer-depth";
 
 const BUTTON_BASE_CLASS =
 	"h-8 rounded-r6 px-3 text-body font-medium transition-colors hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
+
+/** The name field, a component of its own so its emoji shortcodes start when the dialog mounts it. */
+function NameField({
+	inputRef,
+	label,
+	name,
+	onNameChange,
+}: {
+	inputRef: RefObject<HTMLInputElement | null>;
+	label: string;
+	name: string;
+	onNameChange: (name: string) => void;
+})
+{
+	const selectedRef = useRef(false);
+	const emojiPopup = useEmojiShortcodeField(inputRef, onNameChange);
+	return (
+		<>
+			<input
+				ref={inputRef}
+				type="text"
+				data-testid="name-session"
+				dir="auto"
+				value={name}
+				onChange={(event) =>
+				{
+					onNameChange(event.target.value);
+				}}
+				onFocus={(event) =>
+				{
+					if (selectedRef.current) return;
+					selectedRef.current = true;
+					event.currentTarget.select();
+				}}
+				aria-label={label}
+				autoComplete="off"
+				className="h-8 w-full rounded-r6 border border-strong bg-surface-1 px-2.5 text-body text-primary outline-none placeholder:text-t6 focus:border-accent-100/60"
+			/>
+			{emojiPopup}
+		</>
+	);
+}
 
 /**
  * claude.ai/code's small "Rename session" dialog (`vo`, opened from the ⌘K row card as
@@ -47,7 +91,6 @@ export function SessionRenameDialog({
 	const layer = useLayerClass("modal");
 	const [name, setName] = useState(initialName);
 	const inputRef = useRef<HTMLInputElement>(null);
-	const selectedRef = useRef(false);
 	const trimmed = name.trim();
 	const pad = useDialogPad();
 	const bandBody = useDialogBandBodyClass();
@@ -60,13 +103,6 @@ export function SessionRenameDialog({
 		if (trimmed === "") return;
 		if (trimmed !== initialName) onRename(trimmed);
 		onClose();
-	};
-
-	const selectOnFirstFocus = (event: FocusEvent<HTMLInputElement>) =>
-	{
-		if (selectedRef.current) return;
-		selectedRef.current = true;
-		event.currentTarget.select();
 	};
 
 	return (
@@ -107,21 +143,7 @@ export function SessionRenameDialog({
 							offTitleClassName="text-[17px] leading-6 font-semibold break-words text-primary"
 						/>
 						<div className="grid gap-2">
-							<input
-								ref={inputRef}
-								type="text"
-								data-testid="name-session"
-								dir="auto"
-								value={name}
-								onChange={(event) =>
-								{
-									setName(event.target.value);
-								}}
-								onFocus={selectOnFirstFocus}
-								aria-label={fieldLabel}
-								autoComplete="off"
-								className="h-8 w-full rounded-r6 border border-strong bg-surface-1 px-2.5 text-body text-primary outline-none placeholder:text-t6 focus:border-accent-100/60"
-							/>
+							<NameField inputRef={inputRef} label={fieldLabel} name={name} onNameChange={setName} />
 						</div>
 						<div className={DIALOG_FOOTER_CLASS}>
 							<button

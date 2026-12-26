@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {emojiMenuPosition, emojiTrigger, shortcodeBeforeCaret} from "../src/lib/emoji-trigger";
+import {emojiMenuPosition, emojiTrigger, openShortcode, shortcodeBeforeCaret} from "../src/lib/emoji-trigger";
 
 describe("emojiTrigger", () =>
 {
@@ -43,6 +43,46 @@ describe("emojiTrigger", () =>
 			emojiTrigger(":sm:x", 5),
 			emojiTrigger("hello", 5),
 		]).toEqual([null, null, null, null]);
+	});
+});
+
+describe("openShortcode (upstream pc)", () =>
+{
+	it("finds an open token of two or more shortcode characters, by the closed tokens' boundary rules", () =>
+	{
+		expect([
+			openShortcode("hello :sm", 9),
+			openShortcode("(:sm", 4),
+			openShortcode(":tada::sm", 9),
+			openShortcode(":sm rest", 3),
+			openShortcode(":s", 2),
+			openShortcode("a:sm", 4),
+			openShortcode("::sm", 4),
+			openShortcode(":smX", 3),
+			openShortcode(":s.m", 4),
+		]).toEqual([
+			{
+				start: 6,
+				query: "sm",
+			},
+			{
+				start: 1,
+				query: "sm",
+			},
+			{
+				start: 6,
+				query: "sm",
+			},
+			{
+				start: 0,
+				query: "sm",
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+		]);
 	});
 });
 

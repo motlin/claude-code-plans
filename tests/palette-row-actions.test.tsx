@@ -883,7 +883,7 @@ describe("palette row actions card", () =>
 			},
 		);
 		const field = within(rename).getByRole(
-			"textbox",
+			"combobox",
 			{
 				name: "Rename session",
 			},
@@ -967,7 +967,7 @@ describe("palette row actions card", () =>
 
 		fireEvent.change(
 			within(rename).getByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename session",
 				},
@@ -1008,20 +1008,44 @@ describe("palette row actions card", () =>
 			},
 		);
 
-		fireEvent.change(
-			within(rename).getByRole(
-				"textbox",
-				{
-					name: "Rename session",
-				},
-			),
+		const field = within(rename).getByRole<HTMLInputElement>(
+			"combobox",
+			{
+				name: "Rename session",
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(document.activeElement).toBe(field);
+		});
+		fireEvent.input(
+			field,
 			{
 				target:
 				{
-					value: "  Auth rewrite  ",
+					value: "  Auth rewrite :ro",
 				},
 			},
 		);
+		const popup = await screen.findByRole(
+			"listbox",
+			{
+				name: "Emoji suggestions",
+			},
+		);
+		// Above the dialog, which is on layer 240 over the palette.
+		expect(popup.style.zIndex).toBe("320");
+		// Enter that is not prevented would submit the form.
+		const enterSubmits = fireEvent.keyDown(
+			field,
+			{
+				key: "Enter",
+			},
+		);
+		await waitFor(() =>
+		{
+			expect([enterSubmits, field.value]).toEqual([false, "  Auth rewrite 🤣"]);
+		});
 		fireEvent.click(
 			within(rename).getByRole(
 				"button",
@@ -1060,7 +1084,7 @@ describe("palette row actions card", () =>
 						},
 						body: JSON.stringify(
 							{
-								title: "Auth rewrite",
+								title: "Auth rewrite 🤣",
 							},
 						),
 						credentials: "same-origin",
@@ -1184,7 +1208,7 @@ describe("palette row actions card", () =>
 
 		fireEvent.keyDown(
 			within(rename).getByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename session",
 				},

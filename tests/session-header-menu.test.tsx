@@ -760,7 +760,7 @@ describe("session header menu", () =>
 		expect(
 			{
 				menus: screen.queryAllByRole("menu").length,
-				input: screen.getByRole<HTMLInputElement>("textbox").value,
+				input: screen.getByRole<HTMLInputElement>("combobox").value,
 			},
 		).toStrictEqual(
 			{

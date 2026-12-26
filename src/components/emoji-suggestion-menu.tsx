@@ -1,9 +1,9 @@
-import {useEffect, useLayoutEffect, useRef} from "react";
+import {useContext, useEffect, useLayoutEffect, useRef} from "react";
 
 import type {EmojiItem} from "../lib/emoji-search";
-import {EMOJI_MENU_WIDTH, emojiMenuPosition} from "../lib/emoji-trigger";
-import {textareaCaretRect} from "../lib/textarea-caret";
+import {EMOJI_MENU_WIDTH, type EmojiMenuAnchor, emojiMenuPosition} from "../lib/emoji-trigger";
 import {emojiOptionId} from "./emoji-option-id";
+import {LayerDepthContext} from "./ui/layer-depth";
 import {useItemClass} from "./ui/menu-internals";
 import {ViewportPortal} from "./viewport-portal";
 import {layerZ} from "../lib/overlay-layers";
@@ -22,12 +22,9 @@ const LIST_CLASS =
 /** Upstream `NJ` default variant: local's menu row recipe (28px on a fine pointer). */
 const ROW_VARIANT_CLASS = "text-primary data-[highlighted]:bg-fill-ghost-hover";
 
-/** The composer's `/` and `@` popups' layer, which clears its stacked chrome; upstream's base-layer 60 would sit under it. */
-const POPUP_Z_INDEX = layerZ("menu");
-
 /**
  * The claude.ai/code `:shortcode` emoji popup (emoji-suggestion `G`): up to eight `:name:` rows, fixed to the viewport
- * above the `:` token (below when there is more room there). The textarea keeps focus and drives `highlighted`;
+ * above the `:` token (below when there is more room there). The field keeps focus and drives `highlighted`;
  * real pointer movement over a row commits it, leaving keeps it, and a click accepts.
  */
 export function EmojiSuggestionMenu({
@@ -36,21 +33,23 @@ export function EmojiSuggestionMenu({
 	highlighted,
 	onHighlight,
 	onAccept,
-	textarea,
-	start,
+	field,
+	anchor,
 }: {
 	id: string;
 	items: readonly EmojiItem[];
 	highlighted: number;
 	onHighlight: (index: number) => void;
 	onAccept: (item: EmojiItem) => void;
-	textarea: HTMLTextAreaElement | null;
-	/** Index of the `:` in the textarea. */
-	start: number;
+	field: HTMLElement | null;
+	/** Measures where the popup points; a new function places it again. */
+	anchor: () => EmojiMenuAnchor;
 })
 {
 	const popupRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
+	// The composer's `/` and `@` popups' layer, which clears its stacked chrome (upstream's base-layer 60 would sit under it) and any dialog around the field.
+	const zIndex = layerZ("menu", useContext(LayerDepthContext));
 	const rowClass = `${useItemClass()} ${ROW_VARIANT_CLASS}`;
 
 	useEffect(() =>
@@ -68,22 +67,14 @@ export function EmojiSuggestionMenu({
 		{
 			const popup = popupRef.current;
 			if (popup === null) return;
-			if (textarea === null)
+			if (field === null)
 			{
 				popup.style.visibility = "hidden";
 				return;
 			}
-			const box = textarea.getBoundingClientRect();
-			const from = textareaCaretRect(textarea, start);
-			const to = textareaCaretRect(textarea, textarea.selectionStart);
 			const position = emojiMenuPosition(
 				{
-					caret:
-					{
-						top: box.top + from.top,
-						left: box.left + from.left,
-						right: box.left + to.left,
-					},
+					caret: anchor(),
 					viewport:
 					{
 						width: window.innerWidth,
@@ -100,17 +91,17 @@ export function EmojiSuggestionMenu({
 		};
 		place();
 		window.addEventListener("resize", place);
-		textarea?.addEventListener("scroll", place);
+		field?.addEventListener("scroll", place);
 		return () =>
 		{
 			window.removeEventListener("resize", place);
-			textarea?.removeEventListener("scroll", place);
+			field?.removeEventListener("scroll", place);
 		};
-	}, [textarea, start, items.length]);
+	}, [field, anchor, items.length]);
 
 	return (
 		<ViewportPortal>
-			{/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the composer textarea keeps focus and drives the list through aria-activedescendant */}
+			{/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus, jsx-a11y/click-events-have-key-events -- the text field keeps focus and drives the list through aria-activedescendant; the click handler only stops bubbling */}
 			<div
 				ref={popupRef}
 				id={id}
@@ -122,11 +113,21 @@ export function EmojiSuggestionMenu({
 				style={
 				{
 					width: EMOJI_MENU_WIDTH,
-					zIndex: POPUP_Z_INDEX,
+					zIndex,
+				}}
+				// Events also bubble through the portal to a rename field's row, which would open or drag it.
+				onPointerDown={(e) =>
+				{
+					e.stopPropagation();
 				}}
 				onMouseDown={(e) =>
 				{
 					e.preventDefault();
+					e.stopPropagation();
+				}}
+				onClick={(e) =>
+				{
+					e.stopPropagation();
 				}}
 			>
 				<div ref={listRef} className={LIST_CLASS}>

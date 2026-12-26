@@ -4285,7 +4285,7 @@ describe("SessionPaneControls", () =>
 		const menuBeforeRename = await openTabMenu("Side chat, Working");
 		await clickRow("Rename");
 		const renameField = await screen.findByRole<HTMLInputElement>(
-			"textbox",
+			"combobox",
 			{
 				name: "Rename tab",
 			},

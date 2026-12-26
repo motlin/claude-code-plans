@@ -218,7 +218,7 @@ async function chooseRename(): Promise<HTMLInputElement>
 	await flush();
 	return await waitFor(() =>
 		screen.getByRole(
-			"textbox",
+			"combobox",
 			{
 				name: "Rename",
 			},
@@ -412,7 +412,7 @@ describe("sidebar row rename", () =>
 				calls: renameCalls(),
 				row: rowTitle(rowLink()),
 				input: screen.queryByRole(
-					"textbox",
+					"combobox",
 					{
 						name: "Rename",
 					},
@@ -450,7 +450,7 @@ describe("sidebar row rename", () =>
 				calls: renameCalls(),
 				row: rowTitle(rowLink()),
 				input: screen.queryByRole(
-					"textbox",
+					"combobox",
 					{
 						name: "Rename",
 					},

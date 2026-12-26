@@ -3413,6 +3413,20 @@ export function Composer({
 		};
 	}, [emojiOpen, emojiMenuId]);
 
+	const emojiStart = emojiTriggerAt?.start ?? 0;
+	const emojiAnchor = useCallback(() =>
+	{
+		const textarea = textareaRef.current;
+		if (textarea === null) throw new Error("The emoji popup is open without its textarea");
+		const box = textarea.getBoundingClientRect();
+		const from = textareaCaretRect(textarea, emojiStart);
+		return {
+			top: box.top + from.top,
+			left: box.left + from.left,
+			right: box.left + textareaCaretRect(textarea, textarea.selectionStart).left,
+		};
+	}, [emojiStart]);
+
 	/** Upstream's emoji `command`: the emoji replaces the `:query` token, with no trailing space. */
 	function acceptEmoji(item: EmojiItem)
 	{
@@ -4121,8 +4135,8 @@ export function Composer({
 								);
 							}}
 							onAccept={acceptEmoji}
-							textarea={textareaRef.current}
-							start={emojiTriggerAt.start}
+							field={textareaRef.current}
+							anchor={emojiAnchor}
 						/>
 					)}
 					{painted && (

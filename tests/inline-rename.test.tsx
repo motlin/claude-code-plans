@@ -4,13 +4,15 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createMemoryHistory, createRootRoute, createRouter, RouterProvider} from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import type {ReactNode} from "react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {preloadEmojiSuggestionMenu} from "../src/components/emoji-suggestion-menu-entry";
 import {SessionActionsMenu, SessionRowTitle} from "../src/components/session-actions-menu";
 import {SessionTitleHeading} from "../src/components/session-title-heading";
 import {ToastProvider} from "../src/components/toast";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import {sessionOpenInQueryOptions, type SessionListItem} from "../src/lib/api/sessions";
+import {loadEmoji} from "../src/lib/emoji-search";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 
 const SESSION_ID = "8f0c2c7e-1111-4222-8333-944445555666";
@@ -132,12 +134,66 @@ function openHeadingRename(): HTMLInputElement
 		),
 	);
 	return screen.getByRole<HTMLInputElement>(
-		"textbox",
+		"combobox",
 		{
 			name: "Rename",
 		},
 	);
 }
+
+/** Types `text` at the end of the field a character at a time, as the browser reports it. */
+async function typeText(input: HTMLInputElement, text: string)
+{
+	for (const character of text)
+	{
+		fireEvent.input(
+			input,
+			{
+				target:
+				{
+					value: input.value + character,
+				},
+				inputType: "insertText",
+				data: character,
+			},
+		);
+	}
+	await act(async () =>
+	{
+		await loadEmoji();
+	});
+	await flush();
+}
+
+function emojiField(input: HTMLInputElement)
+{
+	const listbox = screen.queryByRole(
+		"listbox",
+		{
+			name: "Emoji suggestions",
+		},
+	);
+	const options = screen.queryAllByRole("option");
+	return {
+		value: input.value,
+		role: input.getAttribute("role"),
+		autocomplete: input.getAttribute("aria-autocomplete"),
+		expanded: input.getAttribute("aria-expanded"),
+		controlsListbox: listbox !== null && input.getAttribute("aria-controls") === listbox.id,
+		activeOption: options.findIndex((option) => option.id === input.getAttribute("aria-activedescendant")),
+		options: options.slice(0, 2).map((option) => option.textContent),
+	};
+}
+
+const CLOSED_FIELD =
+{
+	role: "combobox",
+	autocomplete: "list",
+	expanded: "false",
+	controlsListbox: false,
+	activeOption: -1,
+	options: [],
+};
 
 function toastText(): string | null | undefined
 {
@@ -220,7 +276,7 @@ describe("session title inline rename", () =>
 		]);
 		expect(
 			screen.queryByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename",
 				},
@@ -261,7 +317,7 @@ describe("session title inline rename", () =>
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(
 			screen.queryByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename",
 				},
@@ -417,12 +473,220 @@ describe("session title inline rename", () =>
 		await flush();
 
 		const input = screen.getByRole(
-			"textbox",
+			"combobox",
 			{
 				name: "Rename",
 			},
 		);
 		expect(document.activeElement).toBe(input);
+	});
+});
+
+describe("emoji shortcodes in a rename field", () =>
+{
+	beforeAll(async () =>
+	{
+		await preloadEmojiSuggestionMenu();
+	});
+
+	async function openEmptyField(maxLength?: number): Promise<HTMLInputElement>
+	{
+		await renderHeading();
+		const input = openHeadingRename();
+		if (maxLength !== undefined) input.maxLength = maxLength;
+		fireEvent.input(
+			input,
+			{
+				target:
+				{
+					value: "",
+				},
+			},
+		);
+		return input;
+	}
+
+	it("converts a closed shortcode, loading the table for a name the extras lack", async () =>
+	{
+		const input = await openEmptyField();
+
+		await typeText(input, ":rocket:");
+		const extra = emojiField(input);
+		await typeText(input, " :rofl:");
+
+		expect(
+			{
+				extra,
+				table: emojiField(input),
+				caret: input.selectionStart,
+			},
+		).toEqual(
+			{
+				extra:
+				{
+					...CLOSED_FIELD,
+					value: "🚀",
+				},
+				table:
+				{
+					...CLOSED_FIELD,
+					value: "🚀 🤣",
+				},
+				caret: 5,
+			},
+		);
+	});
+
+	it("lists matches from two characters, and Enter inserts the highlighted one without renaming", async () =>
+	{
+		const input = await openEmptyField();
+
+		await typeText(input, "a :r");
+		const oneCharacter = emojiField(input);
+		await typeText(input, "o");
+		const open = emojiField(input);
+		fireEvent.keyDown(
+			input,
+			{
+				key: "ArrowDown",
+			},
+		);
+		const second = emojiField(input).activeOption;
+		fireEvent.keyDown(
+			input,
+			{
+				key: "ArrowUp",
+			},
+		);
+		// Pressing on a row must not blur the field, which would commit the rename.
+		const pressBlurs = fireEvent.mouseDown(screen.getAllByRole("option")[0]!);
+		fireEvent.keyDown(
+			input,
+			{
+				key: "Enter",
+			},
+		);
+
+		expect(
+			{
+				oneCharacter,
+				open,
+				second,
+				pressBlurs,
+				inserted: emojiField(input),
+				caret: input.selectionStart,
+				connected: input.isConnected,
+				renames: renameCalls(),
+			},
+		).toEqual(
+			{
+				oneCharacter:
+				{
+					...CLOSED_FIELD,
+					value: "a :r",
+				},
+				open:
+				{
+					value: "a :ro",
+					role: "combobox",
+					autocomplete: "list",
+					expanded: "true",
+					controlsListbox: true,
+					activeOption: 0,
+					options: ["🤣:rofl:", "🙄:roll_eyes:"],
+				},
+				second: 1,
+				pressBlurs: false,
+				inserted:
+				{
+					...CLOSED_FIELD,
+					value: "a 🤣",
+				},
+				caret: 4,
+				connected: true,
+				renames: [],
+			},
+		);
+	});
+
+	it("Escape closes the popup for that token only, and a second Escape cancels the rename", async () =>
+	{
+		const input = await openEmptyField();
+		const escape = () =>
+			fireEvent.keyDown(
+				input,
+				{
+					key: "Escape",
+				},
+			);
+
+		await typeText(input, ":ro");
+		escape();
+		const dismissed = emojiField(input);
+		await typeText(input, "c");
+		const sameToken = emojiField(input);
+		await typeText(input, " :ro");
+		const nextToken = emojiField(input).expanded;
+		escape();
+		const stillEditing = input.isConnected;
+		escape();
+		await flush();
+
+		expect(
+			{
+				dismissed,
+				sameToken,
+				nextToken,
+				stillEditing,
+				afterSecondEscape: input.isConnected,
+				renames: renameCalls(),
+			},
+		).toEqual(
+			{
+				dismissed:
+				{
+					...CLOSED_FIELD,
+					value: ":ro",
+				},
+				sameToken:
+				{
+					...CLOSED_FIELD,
+					value: ":roc",
+				},
+				nextToken: "true",
+				stillEditing: true,
+				afterSecondEscape: false,
+				renames: [],
+			},
+		);
+	});
+
+	it("stays closed during IME composition, and drops emoji that would overflow maxLength", async () =>
+	{
+		const input = await openEmptyField(3);
+
+		fireEvent.compositionStart(input);
+		await typeText(input, ":ro");
+		const composing = emojiField(input).expanded;
+		fireEvent.compositionEnd(input);
+		await flush();
+		const composed = emojiField(input).expanded;
+		input.maxLength = 1;
+		await typeText(input, "c");
+
+		expect(
+			{
+				composing,
+				composed,
+				overflowing: emojiField(input).expanded,
+			},
+		).toEqual(
+			{
+				composing: "false",
+				composed: "true",
+				overflowing: "false",
+			},
+		);
 	});
 });
 
@@ -478,7 +742,7 @@ describe("sidebar row inline rename", () =>
 		await flush();
 
 		const input = screen.getByRole<HTMLInputElement>(
-			"textbox",
+			"combobox",
 			{
 				name: "Rename",
 			},

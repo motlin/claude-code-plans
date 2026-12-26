@@ -1,5 +1,7 @@
 import {useLayoutEffect, useRef} from "react";
 
+import {useEmojiShortcodeField} from "../hooks/use-emoji-shortcode-field";
+
 const INPUT_CLASS =
 	"hide-focus-ring min-w-0 w-full flex-1 border-none bg-transparent p-0 text-primary outline-none [font:inherit]";
 
@@ -49,6 +51,9 @@ export function InlineRenameInput({
 		ref.current?.select();
 	}, []);
 
+	// The field is uncontrolled: settling reads its value.
+	const emojiPopup = useEmojiShortcodeField(ref, () => undefined);
+
 	const baseClass = bare ? BARE_INPUT_CLASS : INPUT_CLASS;
 
 	const settle = (commit: boolean, settledBy: RenameSettledBy) =>
@@ -74,38 +79,41 @@ export function InlineRenameInput({
 	);
 
 	return (
-		<input
-			ref={ref}
-			type="text"
-			aria-label={ariaLabel}
-			defaultValue={value}
-			dir={bare && STARTS_RIGHT_TO_LEFT.test(value) ? "rtl" : undefined}
-			className={className ? `${baseClass} ${className}` : baseClass}
-			onClick={(event) =>
-			{
-				event.preventDefault();
-				event.stopPropagation();
-			}}
-			onKeyDown={(event) =>
-			{
-				event.stopPropagation();
-				// Enter and Escape settle the IME's candidate, not the rename.
-				if (event.nativeEvent.isComposing) return;
-				if (event.key === "Enter")
+		<>
+			<input
+				ref={ref}
+				type="text"
+				aria-label={ariaLabel}
+				defaultValue={value}
+				dir={bare && STARTS_RIGHT_TO_LEFT.test(value) ? "rtl" : undefined}
+				className={className ? `${baseClass} ${className}` : baseClass}
+				onClick={(event) =>
 				{
 					event.preventDefault();
-					settle(true, "key");
-				}
-				else if (event.key === "Escape")
+					event.stopPropagation();
+				}}
+				onKeyDown={(event) =>
 				{
-					event.preventDefault();
-					settle(false, "key");
-				}
-			}}
-			onBlur={() =>
-			{
-				settle(!blurCancels, "blur");
-			}}
-		/>
+					event.stopPropagation();
+					// Enter and Escape settle the IME's candidate, not the rename.
+					if (event.nativeEvent.isComposing) return;
+					if (event.key === "Enter")
+					{
+						event.preventDefault();
+						settle(true, "key");
+					}
+					else if (event.key === "Escape")
+					{
+						event.preventDefault();
+						settle(false, "key");
+					}
+				}}
+				onBlur={() =>
+				{
+					settle(!blurCancels, "blur");
+				}}
+			/>
+			{emojiPopup}
+		</>
 	);
 }

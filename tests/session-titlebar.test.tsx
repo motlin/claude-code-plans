@@ -1304,7 +1304,7 @@ describe("SessionTitlebar title and chevron", () =>
 						level: 2,
 					},
 				),
-				input: screen.getByRole("textbox").closest(".cc-lined-title-group") !== null,
+				input: screen.getByRole("combobox").closest(".cc-lined-title-group") !== null,
 				menuTrigger: document.querySelector("[data-title-menu-trigger]"),
 			},
 		).toStrictEqual(
@@ -1335,7 +1335,7 @@ describe("SessionTitlebar title and chevron", () =>
 		);
 		await flush();
 
-		expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("");
+		expect(screen.getByRole<HTMLInputElement>("combobox").value).toBe("");
 	});
 
 	it("shows upstream's non-interactive title-preview while the first title is pending: no rename, chevron or h2 name", async () =>
@@ -2202,7 +2202,7 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 			),
 		);
 		await flush();
-		const input = screen.getByRole("textbox");
+		const input = screen.getByRole("combobox");
 		act(() =>
 		{
 			input.focus();

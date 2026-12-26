@@ -2687,7 +2687,7 @@ describe("Terminals page: managing herdr tabs and panes", () =>
 			},
 		);
 		const field = within(dialog).getByRole(
-			"textbox",
+			"combobox",
 			{
 				name: "Tab name",
 			},
@@ -3062,7 +3062,7 @@ describe("Herdr pane terminal page: managing its tab", () =>
 		);
 		fireEvent.change(
 			within(dialog).getByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Tab name",
 				},

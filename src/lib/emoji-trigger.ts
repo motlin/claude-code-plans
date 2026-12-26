@@ -28,6 +28,23 @@ export function emojiTrigger(text: string, caret: number): EmojiTrigger | null
 	};
 }
 
+/** An open token of two or more characters; before its `:` may come whole `:name:` tokens, but no word or colon. */
+const OPEN_SHORTCODE = /(?<![\w:])(?::[\w+-]+:(?!\w))*:([\w+-]{2,})$/;
+
+/** Upstream `pc` as the name fields call it: the open `:query` that ends at `caret`, at the end of a word. */
+export function openShortcode(text: string, caret: number): EmojiTrigger | null
+{
+	if (/\S/.test(text.charAt(caret))) return null;
+	const query = OPEN_SHORTCODE.exec(text.slice(0, caret))?.[1];
+	return query === undefined
+		? null
+		:
+			{
+				start: caret - query.length - 1,
+				query,
+			};
+}
+
 export interface ShortcodeConversion
 {
 	value: string;
@@ -59,6 +76,14 @@ const EMOJI_MENU_PADDING = 16;
 /** Upstream `z`: the vertical offset from the caret's top. */
 const EMOJI_MENU_OFFSET = 24;
 
+/** What the popup points at, in viewport coordinates. */
+export interface EmojiMenuAnchor
+{
+	top: number;
+	left: number;
+	right: number;
+}
+
 export interface EmojiMenuPosition
 {
 	top: number;
@@ -77,12 +102,7 @@ export function emojiMenuPosition({
 	viewport,
 	rtl,
 }: {
-	caret:
-	{
-		top: number;
-		left: number;
-		right: number;
-	};
+	caret: EmojiMenuAnchor;
 	viewport:
 	{
 		width: number;

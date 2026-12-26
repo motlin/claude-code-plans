@@ -524,7 +524,7 @@ describe("Rename section", () =>
 		await choose("GTD", "Rename section");
 		const input = await waitFor(() =>
 			screen.getByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename section",
 				},
@@ -565,7 +565,7 @@ describe("Rename section", () =>
 		expect(groupNames()).toEqual(["Blog", "Getting things done", "Alpha"]);
 		expect(
 			screen.queryByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename section",
 				},
@@ -596,7 +596,7 @@ describe("Rename section", () =>
 		expect(groupNames()).toEqual(["Blog", "GTD", "Alpha"]);
 		expect(
 			screen.queryByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename section",
 				},
@@ -630,7 +630,7 @@ describe("Rename section", () =>
 		expect(groupNames()).toEqual(["Blog", "Chores", "Alpha"]);
 		expect(
 			screen.queryByRole(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename section",
 				},

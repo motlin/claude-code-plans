@@ -1427,7 +1427,7 @@ describe("Shell tabs", () =>
 					),
 				);
 				return await screen.findByRole<HTMLInputElement>(
-					"textbox",
+					"combobox",
 					{
 						name: "Rename tab",
 					},
@@ -1541,7 +1541,7 @@ describe("Shell tabs", () =>
 			};
 			const renameField = () =>
 				screen.getByRole<HTMLInputElement>(
-					"textbox",
+					"combobox",
 					{
 						name: "Rename tab",
 					},
@@ -2062,7 +2062,7 @@ describe("Shell tabs", () =>
 		{
 			await chooseFromTabMenu(name, "Rename terminal");
 			return await screen.findByRole<HTMLInputElement>(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename terminal",
 				},
@@ -2253,7 +2253,7 @@ describe("Shell tabs", () =>
 		// Closing the pane removes the field without a blur.
 		type(
 			screen.getByRole<HTMLInputElement>(
-				"textbox",
+				"combobox",
 				{
 					name: "Rename terminal",
 				},

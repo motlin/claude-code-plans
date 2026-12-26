@@ -970,7 +970,7 @@ describe("palette contextual session commands", () =>
 		fireEvent.click(await within(dialog).findByRole("option", byLabel(`Rename ${QUOTED}`)));
 
 		const rename = await screen.findByRole(
-			"textbox",
+			"combobox",
 			{
 				name: "Rename",
 			},
@@ -993,7 +993,7 @@ describe("palette contextual session commands", () =>
 		);
 		fireEvent.click(await within(dialog).findByRole("option", byLabel(`Rename ${QUOTED}`)));
 		const rename = await screen.findByRole(
-			"textbox",
+			"combobox",
 			{
 				name: "Rename",
 			},
