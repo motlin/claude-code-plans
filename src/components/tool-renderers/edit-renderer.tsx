@@ -12,6 +12,7 @@ import
 	TOOL_OUTPUT_MASK,
 	TOOL_OUTPUT_REGION,
 } from "./tool-output-region";
+import {useToolOutputScroll} from "./tool-output-scroll";
 
 export function EditRenderer({toolCall}: ToolRendererProps)
 {
@@ -27,6 +28,8 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 		}),
 		[entries],
 	);
+	const codeScroll = useToolOutputScroll("code");
+	const errorScroll = useToolOutputScroll("error-details");
 
 	if (toolCall.blocked === true && entries.length === 0)
 	{
@@ -42,6 +45,7 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 			<div className="px-p6 py-p5">
 				<pre
 					{...TOOL_OUTPUT_REGION}
+					{...errorScroll}
 					className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
 					style={TOOL_OUTPUT_MASK}
 				>
@@ -60,6 +64,7 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 
 			<div
 				{...TOOL_CODE_REGION}
+				{...codeScroll}
 				className={`${TOOL_OUTPUT_CLAMP} ${TOOL_CODE_REGION_CLASSES} text-code`}
 				style={TOOL_OUTPUT_MASK}
 			>
@@ -81,6 +86,7 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 				<div className="px-p6 pb-p8">
 					<pre
 						{...TOOL_OUTPUT_REGION}
+						{...errorScroll}
 						className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`}
 						style={TOOL_OUTPUT_MASK}
 					>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, fireEvent, render} from "@testing-library/react";
+import {cleanup, fireEvent, render, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {processTranscript} from "../src/lib/transcript";
@@ -91,6 +91,49 @@ function toolCallRecords(count: number): unknown[]
 	];
 }
 
+/** One Bash call with its output. */
+function bashCallRecords(): unknown[]
+{
+	return [
+		{
+			type: "assistant",
+			uuid: "a1",
+			parentUuid: "u0",
+			message:
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "tool_use",
+						id: "t1",
+						name: "Bash",
+						input:
+						{
+							command: "example-command",
+						},
+					},
+				],
+			},
+		},
+		{
+			type: "user",
+			uuid: "r-t1",
+			parentUuid: "a1",
+			message:
+			{
+				role: "user",
+				content: [
+					{
+						type: "tool_result",
+						tool_use_id: "t1",
+						content: "example output",
+					},
+				],
+			},
+		},
+	];
+}
+
 function chat(sessionId: string, records: unknown[])
 {
 	const {lines, toolResultMap} = processTranscript(records);
@@ -160,5 +203,48 @@ describe("SessionChat tool row expansion across remounts", () =>
 		fireEvent.click(container.querySelector('[role="button"][aria-expanded]')!);
 		rerender(chat("s2", tools));
 		expect(container.querySelector('[role="button"][aria-expanded]')?.getAttribute("aria-expanded")).toBe("false");
+	});
+
+	it("keeps a Bash output's scroll position after its row unmounts and remounts, within its session", async () =>
+	{
+		const tools = [USER_PROMPT, ...bashCallRecords()];
+		const {container, rerender} = render(chat("s1", tools));
+		const toggle = () => container.querySelector('[role="button"][aria-expanded]')!;
+		const output = () => container.querySelector("[data-bash-output]");
+		fireEvent.click(toggle());
+		// The Bash renderer is a lazy chunk.
+		await waitFor(() =>
+		{
+			expect(output()).not.toBeNull();
+		});
+		output()!.scrollTop = 120;
+		fireEvent.scroll(output()!);
+		rerender(chat("s1", [USER_PROMPT]));
+		const unmounted = output();
+		rerender(chat("s1", tools));
+		const remounted = output()!.scrollTop;
+		fireEvent.click(toggle());
+		const collapsed = output();
+		fireEvent.click(toggle());
+		const reopened = output()!.scrollTop;
+		rerender(chat("s2", tools));
+		fireEvent.click(toggle());
+		expect(
+			{
+				unmounted,
+				remounted,
+				collapsed,
+				reopened,
+				otherSession: output()!.scrollTop,
+			},
+		).toStrictEqual(
+			{
+				unmounted: null,
+				remounted: 120,
+				collapsed: null,
+				reopened: 120,
+				otherSession: 0,
+			},
+		);
 	});
 });

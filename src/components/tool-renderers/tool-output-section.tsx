@@ -10,6 +10,7 @@ import {Separator} from "../ui/separator";
 import {PlainText} from "./plain-text";
 import {ToolOutputBody} from "./tool-output-body";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {useToolOutputScroll} from "./tool-output-scroll";
 
 /** Upstream `un`'s trigger: a full-width, control-tall footnote row merged over the cds Collapsible trigger. */
 const FOLD_TRIGGER_CLASS = "flex min-h-control w-full text-footnote text-secondary";
@@ -101,8 +102,19 @@ function OutputNote({note}: {note: ToolOutputNote})
 }
 
 /** Upstream `un` with `printed`: the closed fold of text Claude saw, under its footnote trigger. */
-function DetailsFold({label, printed = false, children}: {label: string; printed?: boolean; children: string})
+function DetailsFold({
+	label,
+	slot,
+	printed = false,
+	children,
+}: {
+	label: string;
+	slot: string;
+	printed?: boolean;
+	children: string;
+})
 {
+	const scroll = useToolOutputScroll(slot);
 	return (
 		<Collapsible.Root data-find-omitted="">
 			<Collapsible.Trigger className={FOLD_TRIGGER_CLASS}>{label}</Collapsible.Trigger>
@@ -110,6 +122,7 @@ function DetailsFold({label, printed = false, children}: {label: string; printed
 				{printed ? (
 					<div
 						{...TOOL_OUTPUT_REGION}
+						{...scroll}
 						aria-label={label}
 						dir="ltr"
 						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] epitaxy-code-size text-code`}
@@ -118,7 +131,7 @@ function DetailsFold({label, printed = false, children}: {label: string; printed
 						{children}
 					</div>
 				) : (
-					<div {...TOOL_OUTPUT_REGION} className={TOOL_OUTPUT_CLAMP} style={TOOL_OUTPUT_MASK}>
+					<div {...TOOL_OUTPUT_REGION} {...scroll} className={TOOL_OUTPUT_CLAMP} style={TOOL_OUTPUT_MASK}>
 						<PlainText>{children}</PlainText>
 					</div>
 				)}
@@ -152,10 +165,12 @@ export function ToolOutputSection({output, label}: {output: ResolvedToolOutput; 
 	const fold =
 		raw === undefined ? (
 			toldClaude === undefined ? null : (
-				<DetailsFold label="Details for Claude">{toldClaude}</DetailsFold>
+				<DetailsFold label="Details for Claude" slot="told-claude">
+					{toldClaude}
+				</DetailsFold>
 			)
 		) : (
-			<DetailsFold label="Raw data" printed>
+			<DetailsFold label="Raw data" slot="raw-data" printed>
 				{[raw, toldClaude].filter(Boolean).join("\n\n")}
 			</DetailsFold>
 		);

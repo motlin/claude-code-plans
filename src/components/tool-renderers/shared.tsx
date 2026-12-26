@@ -18,6 +18,7 @@ import * as Collapsible from "../ui/collapsible";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {TOOL_CALL_INPUT_CLAMP, TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {useToolOutputScroll} from "./tool-output-scroll";
 import {BlockedCallContext, type PolicyDenial} from "./blocked-call-context";
 import {ToolAwaitingResultContext} from "./tool-awaiting-result-context";
 import {InlineMarkdown} from "./inline-markdown";
@@ -276,6 +277,7 @@ export function TerminalOutput({content}: {content: string})
 	const contentWithoutExitCode = exitCodeMatch ? content.replace(/^Exit code \d+\n?/, "") : content;
 	const inkClass = exitCode !== null && exitCode !== 0 ? "text-danger-ink" : "text-secondary";
 	const secrets = useSecretReveal([contentWithoutExitCode]);
+	const scroll = useToolOutputScroll("details");
 	const exitLine = exitCode !== null && <div className={inkClass}>Exit code {exitCode}</div>;
 
 	return (
@@ -290,6 +292,7 @@ export function TerminalOutput({content}: {content: string})
 			)}
 			<pre
 				{...TOOL_OUTPUT_REGION}
+				{...scroll}
 				className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-all ${inkClass}`}
 				style={TOOL_OUTPUT_MASK}
 			>
@@ -803,6 +806,8 @@ export function KeyValueCard({
 	const splitRaw = call !== undefined && splitsRawData(call.name);
 	const awaitingResult = useContext(ToolAwaitingResultContext);
 	const hasParams = params.length > 0;
+	const detailsScroll = useToolOutputScroll("details");
+	const inputScroll = useToolOutputScroll("details-input");
 	const output = useMemo(() =>
 	{
 		if (failed) return {};
@@ -843,6 +848,7 @@ export function KeyValueCard({
 				>
 					<div
 						{...TOOL_CALL_DETAILS_REGION}
+						{...detailsScroll}
 						className={`${TOOL_OUTPUT_CLAMP} flex flex-col gap-g4`}
 						style={TOOL_OUTPUT_MASK}
 					>
@@ -875,7 +881,12 @@ export function KeyValueCard({
 				<div className="flex flex-col gap-md">
 					{hasParams && (
 						<LabelledSection label="Input">
-							<div {...TOOL_CALL_INPUT_REGION} className={TOOL_CALL_INPUT_CLAMP} style={TOOL_OUTPUT_MASK}>
+							<div
+								{...TOOL_CALL_INPUT_REGION}
+								{...inputScroll}
+								className={TOOL_CALL_INPUT_CLAMP}
+								style={TOOL_OUTPUT_MASK}
+							>
 								<ParamRows params={params} />
 							</div>
 						</LabelledSection>

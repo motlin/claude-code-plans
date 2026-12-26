@@ -103,6 +103,7 @@ import {useClaudeEvents} from "../hooks/use-claude-events";
 import {BlockedCallContext} from "./tool-renderers/blocked-call-context";
 import {TASK_CARD_ICON_CLASS, TaskCardShell} from "./tool-renderers/task-card-shell";
 import {ToolAwaitingResultContext} from "./tool-renderers/tool-awaiting-result-context";
+import {ToolCallIdContext, ToolOutputScrollStoreContext} from "./tool-renderers/tool-output-scroll";
 import {ChevronIcon, TerminalOutput} from "./tool-renderers/shared";
 import {SystemBanner, type CompactMetadata} from "./system-banner";
 import {compactBoundaryLabel, localCommandOutput} from "./system-banner-text";
@@ -6319,35 +6320,38 @@ function SessionLineList({
 	const heldImagesCall = heldImagesCallId(lines, renderProps, verbose, turnInProgress);
 	const liveThinking = liveThinkingKey(lines, renderProps, verbose, turnInProgress);
 	const [expansionStore] = useState(() => new Map<string, ExpansionToggle>());
+	const [toolOutputScrollStore] = useState(() => new Map<string, number>());
 	return (
 		<ExpansionStoreContext.Provider value={expansionStore}>
-			<MessageFoldSessionContext value={renderProps.sessionId}>
-				<LiveThinkingContext.Provider value={liveThinking}>
-					<HeldImagesCallContext.Provider value={heldImagesCall}>
-						{/* Upstream c1c1ec7b9 provides `findEnabled` to the transcript, which registers the find provider. */}
-						<FindEnabledContext value>
-							<MermaidSourceStoreContext value={mermaidSources}>
-								<AssistantSpanInteractions held={held} setHeld={setHeld}>
-									<VirtualizedSessionEntries
-										key={measurementSource === undefined ? undefined : measurementKey}
-										entries={entries}
-										searchTextFor={searchTextFor}
-										shouldScrollToEnd={shouldScrollToEnd}
-										measurementKey={measurementKey}
-										measurementSource={measurementSource}
-										scrollKey={renderProps.sessionId}
-										sessionId={renderProps.sessionId}
-										focusView={mode === "focus"}
-										turnInProgress={turnInProgress}
-										followPinRef={followPinRef}
-										hasEarlier={hasEarlier}
-									/>
-								</AssistantSpanInteractions>
-							</MermaidSourceStoreContext>
-						</FindEnabledContext>
-					</HeldImagesCallContext.Provider>
-				</LiveThinkingContext.Provider>
-			</MessageFoldSessionContext>
+			<ToolOutputScrollStoreContext value={toolOutputScrollStore}>
+				<MessageFoldSessionContext value={renderProps.sessionId}>
+					<LiveThinkingContext.Provider value={liveThinking}>
+						<HeldImagesCallContext.Provider value={heldImagesCall}>
+							{/* Upstream c1c1ec7b9 provides `findEnabled` to the transcript, which registers the find provider. */}
+							<FindEnabledContext value>
+								<MermaidSourceStoreContext value={mermaidSources}>
+									<AssistantSpanInteractions held={held} setHeld={setHeld}>
+										<VirtualizedSessionEntries
+											key={measurementSource === undefined ? undefined : measurementKey}
+											entries={entries}
+											searchTextFor={searchTextFor}
+											shouldScrollToEnd={shouldScrollToEnd}
+											measurementKey={measurementKey}
+											measurementSource={measurementSource}
+											scrollKey={renderProps.sessionId}
+											sessionId={renderProps.sessionId}
+											focusView={mode === "focus"}
+											turnInProgress={turnInProgress}
+											followPinRef={followPinRef}
+											hasEarlier={hasEarlier}
+										/>
+									</AssistantSpanInteractions>
+								</MermaidSourceStoreContext>
+							</FindEnabledContext>
+						</HeldImagesCallContext.Provider>
+					</LiveThinkingContext.Provider>
+				</MessageFoldSessionContext>
+			</ToolOutputScrollStoreContext>
 		</ExpansionStoreContext.Provider>
 	);
 }
@@ -8662,7 +8666,9 @@ function ProminentCall({call, sessionId}: {call: ClientToolCall; sessionId: stri
 	return (
 		<div className="relative">
 			<Suspense fallback={null}>
-				<Renderer toolCall={call} />
+				<ToolCallIdContext value={call.id}>
+					<Renderer toolCall={call} />
+				</ToolCallIdContext>
 			</Suspense>
 			<DebugLink sessionId={sessionId} uuid={call.sourceUuid} className="absolute top-1 right-1" />
 		</div>
@@ -9846,7 +9852,9 @@ function ToolCallRow({
 						<div className="contents" {...findIncluded}>
 							<BlockedCallContext value={blockedCall}>
 								<ToolAwaitingResultContext value={awaitingResult}>
-									<MemberRenderer toolCall={rendererCall} verbose={verbose} />
+									<ToolCallIdContext value={member.id}>
+										<MemberRenderer toolCall={rendererCall} verbose={verbose} />
+									</ToolCallIdContext>
 								</ToolAwaitingResultContext>
 							</BlockedCallContext>
 						</div>
@@ -9860,7 +9868,9 @@ function ToolCallRow({
 					<div className="contents" {...findIncluded}>
 						<BlockedCallContext value={blockedCall}>
 							<ToolAwaitingResultContext value={awaitingResult}>
-								<MemberRenderer toolCall={rendererCall} nested={nested} verbose={verbose} />
+								<ToolCallIdContext value={member.id}>
+									<MemberRenderer toolCall={rendererCall} nested={nested} verbose={verbose} />
+								</ToolCallIdContext>
 							</ToolAwaitingResultContext>
 						</BlockedCallContext>
 					</div>
@@ -9980,7 +9990,9 @@ function ToolCallRow({
 				className="contents"
 			>
 				<Suspense fallback={null}>
-					<Renderer toolCall={call} nested={nested} />
+					<ToolCallIdContext value={call.id}>
+						<Renderer toolCall={call} nested={nested} />
+					</ToolCallIdContext>
 				</Suspense>
 			</div>,
 		);

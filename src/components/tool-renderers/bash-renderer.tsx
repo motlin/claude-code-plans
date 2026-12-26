@@ -24,6 +24,7 @@ import {nonEmpty} from "../../lib/non-empty";
 import {maskSecrets} from "../../lib/secret-mask";
 import {useSecretReveal} from "./use-secret-reveal";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {useToolOutputScroll} from "./tool-output-scroll";
 import {getMcpRenderer} from "./mcp-registry";
 import {FallbackRenderer} from "./fallback-renderer";
 
@@ -220,6 +221,7 @@ function MonitorBody({
 {
 	const command = "command" in source ? source.command : undefined;
 	const secrets = useSecretReveal(command === undefined ? [] : [command]);
+	const outputScroll = useToolOutputScroll("bash");
 	const blocked = toolCall.blocked === true;
 	const outcome = toolOutcome(toolCall);
 	// Upstream `Kc`: the reply the user typed when they denied the call.
@@ -262,6 +264,7 @@ function MonitorBody({
 					<div
 						dir="ltr"
 						{...TOOL_OUTPUT_REGION}
+						{...outputScroll}
 						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-all text-danger`}
 						style={TOOL_OUTPUT_MASK}
 					>
@@ -271,6 +274,7 @@ function MonitorBody({
 				{reply !== undefined && (
 					<div
 						{...TOOL_OUTPUT_REGION}
+						{...outputScroll}
 						aria-label="Tool call details"
 						className={TOOL_OUTPUT_CLAMP}
 						style={TOOL_OUTPUT_MASK}
@@ -379,6 +383,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	// Upstream's command strip masks the command's secrets until its Reveal toggle is pressed, and Copy command
 	// copies what shows; the output cloaks each of its secrets on its own.
 	const secrets = useSecretReveal([command]);
+	const outputScroll = useToolOutputScroll("bash");
 
 	// Upstream `Cm`: a policy-blocked command shows its invisible and control characters (`SO`).
 	const maskedCommand = secrets.show(command);
@@ -419,6 +424,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 					<div
 						data-bash-output=""
 						{...TOOL_OUTPUT_REGION}
+						{...outputScroll}
 						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words ${isError ? "text-danger-ink" : "text-secondary"}`}
 						style={TOOL_OUTPUT_MASK}
 					>

@@ -14,6 +14,7 @@ import
 	TOOL_OUTPUT_MASK,
 	TOOL_OUTPUT_REGION,
 } from "./tool-output-region";
+import {useToolOutputScroll} from "./tool-output-scroll";
 
 interface ParsedLine
 {
@@ -84,6 +85,8 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 			};
 	const language = detectLanguage(filePath);
 	const tokens = useHighlightedLines(cleanCode, language);
+	const codeScroll = useToolOutputScroll("code");
+	const errorScroll = useToolOutputScroll("error-details");
 
 	// A failed read has no file content to highlight -- upstream just prints the
 	// failure message in the error color.
@@ -101,6 +104,7 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 			<div className="px-p6 py-p5">
 				<pre
 					{...TOOL_OUTPUT_REGION}
+					{...errorScroll}
 					className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`}
 					style={TOOL_OUTPUT_MASK}
 				>
@@ -123,6 +127,7 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 			{result && (
 				<pre
 					{...TOOL_CODE_REGION}
+					{...codeScroll}
 					className={`m-0 ${TOOL_OUTPUT_CLAMP} ${TOOL_CODE_REGION_CLASSES} font-mono text-code text-primary`}
 					style={TOOL_OUTPUT_MASK}
 				>
