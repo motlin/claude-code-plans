@@ -19,6 +19,24 @@ function firstBodyLine(content: string): string
 	return line.replace(/^#+\s*/, "").trim();
 }
 
+/** What the CLI appends to a custom entry's description to say where it came from. */
+const CLI_SOURCE_SUFFIX =
+{
+	builtin: "",
+	"personal-skill": " (user)",
+	"project-skill": " (project)",
+	"personal-command": " (user)",
+	"project-command": " (project)",
+	"plugin-skill": "",
+	"plugin-command": "",
+} satisfies Record<SlashCommandSource, string>;
+
+/** The description as the CLI's own command list words it. */
+function cliDescription(description: string, source: SlashCommandSource): string
+{
+	return `${description}${CLI_SOURCE_SUFFIX[source]}`;
+}
+
 /** `<dir>/*.md` command files, invoked as `/<basename>`, or `/<pluginName>:<basename>` for a plugin. */
 async function readCommandsDir(dir: string, source: SlashCommandSource, pluginName?: string): Promise<SlashCommand[]>
 {
@@ -49,7 +67,10 @@ async function readCommandsDir(dir: string, source: SlashCommandSource, pluginNa
 		commands.push(
 			{
 				name: `${prefix}${entry.slice(0, -".md".length)}`,
-				description: frontmatterString(frontmatter, "description") ?? firstBodyLine(content),
+				description: cliDescription(
+					frontmatterString(frontmatter, "description") ?? firstBodyLine(content),
+					source,
+				),
 				source,
 				...(argumentHint === undefined
 					? {}
@@ -113,11 +134,12 @@ export async function listSlashCommands({
 		if (!skill.enabled) continue;
 		const {userInvocable, argumentHint} = await readSkillInvocation(skill.dir);
 		if (!userInvocable) continue;
+		const source: SlashCommandSource = `${skill.source}-skill`;
 		skillCommands[skill.source].push(
 			{
 				name: skill.source === "plugin" ? `${skill.sourceLabel}:${skill.name}` : skill.name,
-				description: skill.description,
-				source: `${skill.source}-skill`,
+				description: cliDescription(skill.description, source),
+				source,
 				...(argumentHint === undefined
 					? {}
 					:

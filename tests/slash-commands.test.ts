@@ -747,24 +747,24 @@ describe("listSlashCommands", () =>
 			...BUILTIN_SLASH_COMMANDS,
 			{
 				name: "deploy",
-				description: "Personal deploy skill",
+				description: "Personal deploy skill (user)",
 				source: "personal-skill",
 				argumentHint: "[env]",
 			},
 			{
 				name: "release",
-				description: "Cut a release",
+				description: "Cut a release (project)",
 				source: "project-skill",
 			},
 			{
 				name: "standup",
-				description: "Write my standup",
+				description: "Write my standup (user)",
 				source: "personal-command",
 				argumentHint: "[date]",
 			},
 			{
 				name: "triage",
-				description: "Triage the open issues",
+				description: "Triage the open issues (project)",
 				source: "project-command",
 			},
 			{
@@ -798,7 +798,7 @@ describe("listSlashCommands", () =>
 			...BUILTIN_SLASH_COMMANDS,
 			{
 				name: "standup",
-				description: "Write my standup",
+				description: "Write my standup (user)",
 				source: "personal-command",
 			},
 		]);
