@@ -67,3 +67,23 @@ export function dropTrailingFullStop(text: string): string
 	const trimmed = text.replace(TRAILING_INVISIBLE, "");
 	return FULL_STOP_AFTER_TEXT.test(trimmed) ? text.slice(0, trimmed.length - 1) : text;
 }
+
+/**
+ * Upstream's `Gh`: how long a thought took, rounded to whole seconds, leaving out a zero second unit. Undefined
+ * when it rounds to 0s.
+ */
+export function thoughtDuration(milliseconds: number): string | undefined
+{
+	const totalSeconds = Math.round(milliseconds / 1000);
+	if (totalSeconds <= 0) return undefined;
+	if (totalSeconds < 60) return `Thought for ${totalSeconds}s`;
+	const totalMinutes = Math.floor(totalSeconds / 60);
+	if (totalMinutes < 60)
+	{
+		const seconds = totalSeconds % 60;
+		return seconds === 0 ? `Thought for ${totalMinutes}m` : `Thought for ${totalMinutes}m ${seconds}s`;
+	}
+	const hours = Math.floor(totalMinutes / 60);
+	const minutes = totalMinutes % 60;
+	return minutes === 0 ? `Thought for ${hours}h` : `Thought for ${hours}h ${minutes}m`;
+}

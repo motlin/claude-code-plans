@@ -401,12 +401,12 @@ describe("thinking step, closed", () =>
 			},
 		);
 
-		expect(row().getAttribute("title")).toBe("Thought for 2.6s");
+		expect(row().getAttribute("title")).toBe("Thought for 3s");
 	});
 
 	it.each([
-		[400, "Thought for 0.4s"],
-		[59_940, "Thought for 59.9s"],
+		[400, null],
+		[59_940, "Thought for 1m"],
 		[65_000, "Thought for 1m 5s"],
 	])("formats a %i ms thinking duration as the title %s", (thinkingDurationMs, expected) =>
 	{

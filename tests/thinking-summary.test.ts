@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {dropTrailingFullStop, thinkingStepLabel, thinkingSummary} from "../src/lib/thinking-summary";
+import {dropTrailingFullStop, thinkingStepLabel, thinkingSummary, thoughtDuration} from "../src/lib/thinking-summary";
 
 describe("thinkingSummary", () =>
 {
@@ -70,6 +70,24 @@ describe("dropTrailingFullStop", () =>
 			"Tail",
 			"。",
 			"これです",
+		]);
+	});
+});
+
+describe("thoughtDuration", () =>
+{
+	it("rounds to whole seconds and names only the units it needs, like upstream's Gh", () =>
+	{
+		const durations = [0, 400, 1499, 59_600, 61_000, 3_600_000, 3_660_000];
+
+		expect(durations.map(thoughtDuration)).toStrictEqual([
+			undefined,
+			undefined,
+			"Thought for 1s",
+			"Thought for 1m",
+			"Thought for 1m 1s",
+			"Thought for 1h",
+			"Thought for 1h 1m",
 		]);
 	});
 });

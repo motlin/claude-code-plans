@@ -133,6 +133,7 @@ import {useTurnStatusPanelLeaving} from "./use-turn-status-panel-leaving";
 import {MessageQuoteTiles} from "./message-excerpt-tiles";
 import {defined} from "../lib/defined";
 import {narrationProse} from "../lib/thinking-narration";
+import {thoughtDuration} from "../lib/thinking-summary";
 import {messageSearchText, messageText} from "../lib/transcript-action-targets";
 import {rowUnderPrompt, type RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {WaitingPickupStatus, WaitingUserTurn} from "./waiting-user-turn";
@@ -8008,11 +8009,7 @@ function ThinkingBlock({
 /** A thinking step row's tooltip: how long the model thought, when the turn recorded it. */
 function thinkingDurationTitle(ms: number | undefined): string | undefined
 {
-	if (ms === undefined) return undefined;
-	if (ms < 60_000) return `Thought for ${(ms / 1000).toFixed(1)}s`;
-	const mins = Math.floor(ms / 60_000);
-	const secs = Math.round((ms % 60_000) / 1000);
-	return `Thought for ${mins}m ${secs}s`;
+	return ms === undefined ? undefined : thoughtDuration(ms);
 }
 
 /**
