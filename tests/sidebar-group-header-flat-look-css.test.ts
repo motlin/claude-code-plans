@@ -172,6 +172,20 @@ describe("sidebar group header flat-look CSS", () =>
 		);
 	});
 
+	it("tightens the label of a section below a rowless one to upstream's 2px band, not its subgroups' or rows'", () =>
+	{
+		const rowless =
+			":is(.group\\/section, .df-sortable-section):not(.df-pin-section-reveal):has(> [data-no-row]:first-child, > :first-child > [data-no-row]:first-child)";
+		const sections = '[data-testid="sidebar-sections"]';
+		const lastRowless = `${sections}:not(:has(> [data-ungroup-drop-row])):has(> :nth-last-child(1 of .df-sortable-section) > .group\\/section > [data-no-row]:first-child)`;
+		expect(
+			missing([
+				".group\\/section .group\\/section, .group\\/section [data-row] { --sb-own-mt: initial; }",
+				`${rowless} + :is(.group\\/section, .df-sortable-section), ${rowless} + ${sections} > .df-sortable-section:first-child, :is(${rowless} + ${sections}:empty, ${lastRowless}) + [data-recents-list] > :is(.group\\/section, .df-sortable-section):first-child { --sb-own-mt: calc(4px - var(--sb-row-stack-gap)); }`,
+			]),
+		).toStrictEqual([]);
+	});
+
 	it("inks the toggle fizzy secondary at rest and the label's ink on hover, focus or an open menu", () =>
 	{
 		const toggle = "h3 > [data-group-toggle]";

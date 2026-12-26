@@ -46,7 +46,7 @@ export function PlaceholderRows({
 			{labelSpace && (
 				<div
 					data-placeholder-label=""
-					className="min-h-[calc(var(--sb-group-band-mt)+var(--sb-group-band-h))]"
+					className="min-h-[calc(var(--sb-own-mt,var(--sb-group-band-mt))+var(--sb-group-band-h))]"
 				/>
 			)}
 			{Array.from(

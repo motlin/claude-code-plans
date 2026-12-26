@@ -1055,7 +1055,8 @@ describe("phone sheet CSS", () =>
 		expect(
 			{
 				stackGaps: source.split("gap-[var(--sb-row-stack-gap)]").length - 1,
-				bandMargins: source.split("mt-[var(--sb-group-band-mt)] h-[var(--sb-group-band-h)]").length - 1,
+				bandMargins:
+					source.split("mt-[var(--sb-own-mt,var(--sb-group-band-mt))] h-[var(--sb-group-band-h)]").length - 1,
 				labelPadding:
 					source.split("pt-[var(--sb-group-pt)] pr-[var(--sb-row-ctl-inset)] pb-[var(--sb-group-label-pb)]")
 						.length - 1,

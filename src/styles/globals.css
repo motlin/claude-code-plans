@@ -6051,6 +6051,44 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	margin-bottom: var(--sb-row-stack-gap);
 }
 
+/*
+ * Upstream .dframe-sidebar .group/section:has([data-no-row]) + …: the label below a section showing no rows sits 2px under it,
+ * not 18px. The manual sections' wrapper is local, so its first section, and Recents' first one past it, are matched through it;
+ * the Ungroup drop row, shown last in it during a drag, keeps the full band below it.
+ */
+.group\/section .group\/section,
+.group\/section [data-row]
+{
+	--sb-own-mt: initial;
+}
+
+:is(.group\/section, .df-sortable-section):not(.df-pin-section-reveal):has(
+		> [data-no-row]:first-child,
+		> :first-child > [data-no-row]:first-child
+	)
+	+ :is(.group\/section, .df-sortable-section),
+:is(.group\/section, .df-sortable-section):not(.df-pin-section-reveal):has(
+		> [data-no-row]:first-child,
+		> :first-child > [data-no-row]:first-child
+	)
+	+ [data-testid="sidebar-sections"]
+	> .df-sortable-section:first-child,
+:is(
+		:is(.group\/section, .df-sortable-section):not(.df-pin-section-reveal):has(
+				> [data-no-row]:first-child,
+				> :first-child > [data-no-row]:first-child
+			)
+			+ [data-testid="sidebar-sections"]:empty,
+		[data-testid="sidebar-sections"]:not(:has(> [data-ungroup-drop-row])):has(
+				> :nth-last-child(1 of .df-sortable-section) > .group\/section > [data-no-row]:first-child
+			)
+	)
+	+ [data-recents-list]
+	> :is(.group\/section, .df-sortable-section):first-child
+{
+	--sb-own-mt: calc(4px - var(--sb-row-stack-gap));
+}
+
 /* Upstream .dframe-sidebar[data-code-list] .df-session-list .flex-col.gap-px: placeholder rows stack by each row's 2px margin, as session rows do. */
 .df-session-list .flex-col.gap-px
 {

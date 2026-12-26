@@ -26,6 +26,7 @@ import {DEFAULT_SIDEBAR_STATE, readSidebarState, SIDEBAR_STORAGE_KEY} from "../s
 import {__unreadStoreTesting, hasUnseenWork, syncUnseenFromSummaries} from "../src/lib/unread-store";
 import {installLocalStorage} from "./fake-storage";
 import {rowTitle} from "./sidebar-row-title";
+import {tightenedSectionKeys} from "./helpers/tightened-sections";
 
 const MINUTE = 60 * 1000;
 
@@ -431,6 +432,7 @@ describe("sidebar Pinned section", () =>
 		const toggle = section.querySelector("[data-group-toggle]");
 		if (!(toggle instanceof HTMLElement)) throw new Error("no Pinned toggle");
 		const whileExpanded = noRowMarks(section);
+		const tightened = tightenedSectionKeys(container);
 		fireEvent.click(toggle);
 
 		await waitFor(() =>
@@ -443,6 +445,11 @@ describe("sidebar Pinned section", () =>
 				expanded: toggle.getAttribute("aria-expanded"),
 				whileExpanded,
 				whileCollapsed: noRowMarks(section),
+				tightened,
+				tightenedOnCollapse: tightenedSectionKeys(container),
+				firstRecents: container
+					.querySelector("[data-recents-list] [data-group-key]")
+					?.getAttribute("data-group-key"),
 			},
 		).toStrictEqual(
 			{
@@ -450,6 +457,9 @@ describe("sidebar Pinned section", () =>
 				expanded: "false",
 				whileExpanded: [null],
 				whileCollapsed: [""],
+				tightened: [],
+				tightenedOnCollapse: ["state-blocked"],
+				firstRecents: "state-blocked",
 			},
 		);
 	});

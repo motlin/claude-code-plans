@@ -46,6 +46,7 @@ import {TOUCH_QUERY} from "../src/lib/touch-reveal";
 import {readFileSync} from "node:fs";
 import {rowTitle} from "./sidebar-row-title";
 import {requestRevealRow, useRevealRow} from "../src/components/sidebar/reveal-row-store";
+import {tightenedSectionKeys} from "./helpers/tightened-sections";
 
 const MINUTE = 60 * 1000;
 const DAY_IN_MINUTES = 24 * 60;
@@ -863,6 +864,7 @@ describe("sidebar SessionGroups", () =>
 				noRow: label.getAttribute("data-no-row"),
 				// Upstream always keeps one stack gap under the label, rowless or not.
 				rowlessGap: label.classList.contains("mb-[var(--sb-row-stack-gap)]"),
+				bandMargin: [...label.classList].filter((name) => name.startsWith("mt-")),
 				badgeClass: badge?.getAttribute("class") ?? null,
 				badge: [...(badge?.querySelectorAll("[role=img]") ?? [])].map((mark) =>
 					mark.getAttribute("aria-label"),
@@ -875,6 +877,7 @@ describe("sidebar SessionGroups", () =>
 				rowless: null,
 				noRow: null,
 				rowlessGap: true,
+				bandMargin: ["mt-[var(--sb-own-mt,var(--sb-group-band-mt))]"],
 				badgeClass: null,
 				badge: [],
 			},
@@ -890,6 +893,7 @@ describe("sidebar SessionGroups", () =>
 			rowless: "",
 			noRow: "",
 			rowlessGap: true,
+			bandMargin: ["mt-[var(--sb-own-mt,var(--sb-group-band-mt))]"],
 			badgeClass: null,
 			badge: [],
 		};
@@ -5513,6 +5517,34 @@ describe("SessionGroups sections layout", () =>
 				labels: [label],
 			})),
 		);
+
+		// Two sections load dnd-kit, whose live region follows the last one inside the sections wrapper.
+		await waitFor(() =>
+		{
+			expect(container.querySelector('[data-testid="sidebar-sections"] > [aria-live]')).not.toBeNull();
+		});
+		const tightenedAfterToggling = (key: string) =>
+		{
+			fireEvent.click(toggleOf(container, key));
+			return tightenedSectionKeys(container);
+		};
+		expect(
+			{
+				open: tightenedSectionKeys(container),
+				firstCollapsed: tightenedAfterToggling("custom-cg-a"),
+				bothCollapsed: tightenedAfterToggling("custom-cg-b"),
+				recentsCollapsed: tightenedAfterToggling("state-review"),
+				firstReopened: tightenedAfterToggling("custom-cg-a"),
+			},
+		).toStrictEqual(
+			{
+				open: [],
+				firstCollapsed: ["custom-cg-b"],
+				bothCollapsed: ["custom-cg-b", "state-review"],
+				recentsCollapsed: ["custom-cg-b", "state-review", "state-working"],
+				firstReopened: ["state-review", "state-working"],
+			},
+		);
 	});
 
 	it("wraps each header toggle in an h3, with a 5px gap, no hover ink of its own and the mark after the name", async () =>
@@ -6177,7 +6209,7 @@ function describePlaceholder(block: Element | null)
 const PLACEHOLDER_ROW_CLASS =
 	"flex h-[var(--sb-row-h)] items-center gap-[var(--sb-row-gap)] pe-[var(--sb-row-px)] ps-[var(--sb-row-px)]";
 const PLACEHOLDER_SPAN_CLASS = "flex min-w-0 flex-1 items-center ps-[var(--sb-iconless-pad)]";
-const PLACEHOLDER_LABEL_CLASS = "min-h-[calc(var(--sb-group-band-mt)+var(--sb-group-band-h))]";
+const PLACEHOLDER_LABEL_CLASS = "min-h-[calc(var(--sb-own-mt,var(--sb-group-band-mt))+var(--sb-group-band-h))]";
 
 function placeholderRows(widths: readonly string[])
 {
