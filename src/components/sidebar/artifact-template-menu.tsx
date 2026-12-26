@@ -60,6 +60,11 @@ export function ArtifactsNavRow({
 						{
 							"aria-label": LABEL,
 						}}
+						footer={
+							<p className="px-2 pt-1.5 pb-1 text-footnote text-balance text-ink-muted">
+								Opens a new session ready to make what you pick. Nothing is created until you send.
+							</p>
+						}
 					>
 						{ARTIFACT_TEMPLATES.map((template) => (
 							<Fragment key={template.slug}>
@@ -89,10 +94,6 @@ export function ArtifactsNavRow({
 								</MenuItem>
 							</Fragment>
 						))}
-						<MenuSeparator />
-						<p className="px-2 pt-1.5 pb-1 text-footnote text-balance text-ink-muted">
-							Opens a new session ready to make what you pick. Nothing is created until you send.
-						</p>
 					</MenuContent>
 				</Menu>
 			</div>

@@ -302,23 +302,27 @@ describe("sidebar Artifacts template launcher", () =>
 		).toBeNull();
 	});
 
-	it("opens upstream's template menu: Docs, Slides, Design, a separator, Data, then the footer", async () =>
+	it("opens upstream's template menu: Docs, Slides, Design, a separator, Data, then the pinned footer", async () =>
 	{
 		await renderSidebar();
 		const menu = await openTemplateMenu();
+		const scroller = menu.querySelector("[data-cds-sheet-scroll]");
+		const note = within(menu).getByText(/^Opens a new session/);
 		expect(
 			{
 				expanded: plusButton().getAttribute("aria-expanded"),
 				rows: [...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map((element) =>
 					element.getAttribute("role") === "separator" ? "---" : element.textContent,
 				),
-				footer: within(menu).getByText(/^Opens a new session/).textContent,
+				footer: scroller?.parentElement?.lastElementChild?.textContent,
+				noteScrolls: scroller?.contains(note),
 			},
 		).toStrictEqual(
 			{
 				expanded: "true",
-				rows: ["Docs", "Slides", "Design", "---", "DataBeta", "---"],
+				rows: ["Docs", "Slides", "Design", "---", "DataBeta"],
 				footer: "Opens a new session ready to make what you pick. Nothing is created until you send.",
+				noteScrolls: false,
 			},
 		);
 	});
