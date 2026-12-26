@@ -6,7 +6,10 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {MemoryDialog, type MemoryDialogLoad} from "../src/components/memory-dialog";
+import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {ToastProvider} from "../src/components/toast";
+import type {FileRef} from "../src/lib/file-refs";
+import {onFileOpenRequest} from "../src/lib/file-open-requests";
 import {pressEditorKey} from "./helpers/editor-key";
 
 const HOME = "/Users/alice";
@@ -161,6 +164,7 @@ function renderDialog(
 			  }[]
 			| undefined;
 		load: MemoryDialogLoad;
+		paneHost?: PaneHostApi;
 	} =
 	{
 		memoryFiles: MEMORY_FILES,
@@ -168,7 +172,7 @@ function renderDialog(
 	},
 )
 {
-	const {memoryFiles, load} = options;
+	const {memoryFiles, load, paneHost = null} = options;
 	const onClose = vi.fn<() => void>();
 	const queryClient = new QueryClient(
 		{
@@ -184,14 +188,16 @@ function renderDialog(
 	render(
 		<QueryClientProvider client={queryClient}>
 			<ToastProvider>
-				<MemoryDialog
-					sessionId="abc"
-					cwd={CWD}
-					home={HOME}
-					memoryFiles={memoryFiles}
-					load={load}
-					onClose={onClose}
-				/>
+				<PaneHostContext.Provider value={paneHost}>
+					<MemoryDialog
+						sessionId="abc"
+						cwd={CWD}
+						home={HOME}
+						memoryFiles={memoryFiles}
+						load={load}
+						onClose={onClose}
+					/>
+				</PaneHostContext.Provider>
 			</ToastProvider>
 		</QueryClientProvider>,
 	);
@@ -495,6 +501,84 @@ describe("MemoryDialog list", () =>
 			{
 				detail: null,
 				opened: [LOCAL_FILE],
+				closed: 1,
+			},
+		);
+	});
+
+	it.each([
+		{
+			gesture: "Open",
+			isWide: true,
+		},
+		{
+			gesture: "Enter",
+			isWide: true,
+		},
+		{
+			gesture: "a narrow tap",
+			isWide: false,
+		},
+	])("opens the selected file in the Files pane and closes on $gesture", async ({gesture, isWide}) =>
+	{
+		wide = isWide;
+		const openPane = vi.fn<PaneHostApi["openPane"]>();
+		const requested = vi.fn<(request: FileRef) => void>();
+		const unsubscribe = onFileOpenRequest("abc", requested);
+		const {onClose} = renderDialog(
+			{
+				memoryFiles: MEMORY_FILES,
+				load: "ready",
+				paneHost:
+				{
+					openPane,
+				} as unknown as PaneHostApi,
+			},
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"option",
+				{
+					name: "CLAUDE.local.md",
+				},
+			),
+		);
+		if (gesture === "Open")
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Open",
+					},
+				),
+			);
+		else if (gesture === "Enter")
+			fireEvent.keyDown(
+				listbox(),
+				{
+					key: "Enter",
+				},
+			);
+		await flush();
+		unsubscribe();
+		expect(
+			{
+				requests: requested.mock.calls,
+				openPane: openPane.mock.calls,
+				opened,
+				closed: onClose.mock.calls.length,
+			},
+		).toStrictEqual(
+			{
+				requests: [
+					[
+						{
+							path: LOCAL_FILE,
+						},
+					],
+				],
+				openPane: [["files"]],
+				opened: [],
 				closed: 1,
 			},
 		);
