@@ -20,6 +20,7 @@ export function BlockedFileRef({
 	block,
 	focusSlot,
 	className = BLOCKED_WRAPPER_CLASS,
+	onReach,
 	children,
 }: {
 	path: string;
@@ -27,6 +28,8 @@ export function BlockedFileRef({
 	focusSlot?: RefCallback<HTMLElement> | undefined;
 	/** The wrapper's class, merged with the caller's `blockedClassName` (upstream `Fr`). */
 	className?: string;
+	/** Runs when the pointer or focus reaches the wrapper. */
+	onReach?: (() => void) | undefined;
 	children: ReactNode;
 })
 {
@@ -44,6 +47,12 @@ export function BlockedFileRef({
 				aria-describedby={id}
 				className={className}
 				{...reasonTooltip.handlers}
+				onPointerEnter={onReach}
+				onFocus={(event) =>
+				{
+					reasonTooltip.handlers.onFocus(event);
+					onReach?.();
+				}}
 			>
 				{children}
 				{block === "missing" && <span ref={focusSlot} hidden />}

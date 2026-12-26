@@ -1,14 +1,17 @@
-import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {type KeyboardEvent, type MouseEvent, useCallback, useContext, useMemo, useSyncExternalStore} from "react";
-
-import {type FileRefStatus, fileRefStatusQueryOptions} from "../lib/api/file-refs";
+import {noop, type QueryClient, useQuery, useQueryClient} from "@tanstack/react-query";
 import
 {
-	type SessionDiffResponse,
-	sessionDiffQueryOptions,
-	sessionDiffScopesQueryOptions,
-	type SessionRepo,
-} from "../lib/api/session-diff";
+	type KeyboardEvent,
+	type MouseEvent,
+	type RefCallback,
+	useCallback,
+	useContext,
+	useMemo,
+	useSyncExternalStore,
+} from "react";
+
+import {type FileRefStatus, fileRefStatusQueryOptions} from "../lib/api/file-refs";
+import {sessionDiffQueryOptions, sessionDiffScopesQueryOptions, type SessionRepo} from "../lib/api/session-diff";
 import {changesFileFor, scrollToDiffLine} from "../lib/diff-scroll-target";
 import {type FileRef, type FileRefParser, folderMentionPath, parseFileRefText} from "../lib/file-refs";
 import {markFileRefMissing, missingFileRefs, subscribeMissingFileRefs} from "../lib/missing-file-refs";
@@ -145,50 +148,99 @@ function repoHolding(path: string, repos: readonly SessionRepo[]): SessionRepo |
 		.toSorted((left, right) => right.root.length - left.root.length)[0];
 }
 
-interface ChangesPlace
-{
-	/** Undefined for the cwd's repository. */
-	repo: string | undefined;
-	tileId: DiffTileId;
-	scope: string;
-}
-
-/** The Changes pane of the repository that holds `path`, the cwd's when none does, and the scope it shows. */
-function changesPlaceFor(sessionId: string, path: string, repos: readonly SessionRepo[]): ChangesPlace
-{
-	const holder = repoHolding(path, repos);
-	const repo = holder?.primary === false ? holder.root : undefined;
-	const tileId = repo === undefined ? "changes" : changesTileId(repo);
-	return {
-		repo,
-		tileId,
-		scope: loadChangesScope(sessionId, tileId),
-	};
-}
-
 /** Whether a Changes scope lists files by their exact path; the others match a unique path ending in it. */
 function isExactScope(scope: string): boolean
 {
 	return scope === "uncommitted";
 }
 
-/** The file of `diff` that `path` names, or null when it lists none. */
-function listedFile(path: string, scope: string, diff: SessionDiffResponse): string | null
+interface ChangesFile
 {
-	// The diff's paths are relative to its own root, which is above the cwd of a session in a subfolder.
-	return changesFileFor(
-		path,
-		diff.root,
-		diff.files.map((candidate) => candidate.path),
-		{
-			exact: isExactScope(scope),
-		},
-	);
+	tileId: DiffTileId;
+	/** Relative to its repository's root. */
+	file: string;
+	fuzzy: boolean;
 }
 
 /**
- * Upstream `Oq`: opens the Changes pane of the file's repository scrolled to the file, when its diff lists it. Returns
- * false, for the caller to open the file itself, when the diff doesn't list it or isn't cached: this never fetches one.
+ * Upstream `Oq`'s lookup: the Changes pane and file that show `path`, or null when none does. It reads the cached diff
+ * of the pane's scope and never fetches one. As upstream, a scope other than Uncommitted counts a diff that isn't
+ * loaded, or is out of date, as listing the file; the pane loads it once open.
+ */
+function cachedChangesFile(
+	queryClient: QueryClient,
+	sessionId: string,
+	path: string,
+	hideWhitespace: boolean,
+): ChangesFile | null
+{
+	const repos = queryClient.getQueryData(sessionDiffScopesQueryOptions(sessionId).queryKey)?.repos ?? [];
+	const holder = repoHolding(path, repos);
+	const repo = holder?.primary === false ? holder.root : undefined;
+	const tileId = repo === undefined ? "changes" : changesTileId(repo);
+	const scope = loadChangesScope(sessionId, tileId);
+	const exact = isExactScope(scope);
+	const diff = queryClient.getQueryState(
+		sessionDiffQueryOptions(
+			sessionId,
+			scope,
+			{
+				hideWhitespace,
+				repo,
+			},
+		).queryKey,
+	);
+	// The diff's paths are relative to its own root, which is above the cwd of a session in a subfolder.
+	const listed =
+		diff?.data === undefined
+			? null
+			: changesFileFor(
+					path,
+					diff.data.root,
+					diff.data.files.map((candidate) => candidate.path),
+					{
+						exact,
+					},
+				);
+	const unknown = diff?.data === undefined || diff.isInvalidated;
+	const assumed = !exact && unknown && holder !== undefined ? relativeToCwd(path, holder.root) : null;
+	const file = listed ?? assumed;
+	return file === null
+		? null
+		:
+			{
+				tileId,
+				file,
+				fuzzy: !exact,
+			};
+}
+
+/**
+ * Loads the session's repositories, which place a file in its Changes pane, unless the rail or the pane already has.
+ * For reaching a link (hover or focus) rather than drawing it: the request reads the transcript and git.
+ */
+export function useLoadSessionRepos(): () => void
+{
+	const sessionId = useContext(FileRefsContext)?.sessionId;
+	const canOpenPane = useOptionalPaneHost() !== null;
+	const queryClient = useQueryClient();
+	return useCallback(() =>
+	{
+		if (sessionId === undefined || !canOpenPane) return;
+		void queryClient
+			.query(
+				{
+					...sessionDiffScopesQueryOptions(sessionId),
+					staleTime: Infinity,
+				},
+			)
+			.catch(noop);
+	}, [sessionId, canOpenPane, queryClient]);
+}
+
+/**
+ * Upstream `Oq`: opens the Changes pane of the file's repository scrolled to the file. Returns false, for the caller to
+ * open the file itself, when {@link cachedChangesFile} finds no pane for it.
  */
 export function useChangesFileOpener(): (path: string) => boolean
 {
@@ -200,25 +252,15 @@ export function useChangesFileOpener(): (path: string) => boolean
 		(path) =>
 		{
 			if (sessionId === undefined || openPane === undefined) return false;
-			const repos = queryClient.getQueryData(sessionDiffScopesQueryOptions(sessionId).queryKey)?.repos ?? [];
-			const {repo, tileId, scope} = changesPlaceFor(sessionId, path, repos);
-			const {queryKey} = sessionDiffQueryOptions(
-				sessionId,
-				scope,
-				{
-					hideWhitespace,
-					repo,
-				},
-			);
-			const diff = queryClient.getQueryData(queryKey);
-			const file = diff === undefined ? null : listedFile(path, scope, diff);
-			if (file === null) return false;
+			const target = cachedChangesFile(queryClient, sessionId, path, hideWhitespace);
+			if (target === null) return false;
+			const {tileId, file, fuzzy} = target;
 			scrollToDiffLine(
 				sessionId,
 				file,
 				{
-					tileId: repo === undefined ? undefined : tileId,
-					fuzzy: !isExactScope(scope),
+					tileId: tileId === "changes" ? undefined : tileId,
+					fuzzy,
 				},
 			);
 			openPane(tileId);
@@ -230,35 +272,23 @@ export function useChangesFileOpener(): (path: string) => boolean
 
 /**
  * Whether {@link useChangesFileOpener} would open `path` (upstream `Oq`'s `probe`), kept current as the session's
- * repositories and diffs load. It only watches the cache: it never fetches them.
+ * repositories and diffs load.
  */
 export function useOpensInChanges(path: string): boolean
 {
 	const sessionId = useContext(FileRefsContext)?.sessionId ?? NO_SESSION;
 	const canOpenPane = useOptionalPaneHost() !== null;
 	const hideWhitespace = useSettings().settings.diffHideWhitespace;
-	const {data: scopes} = useQuery(
-		{
-			...sessionDiffScopesQueryOptions(sessionId),
-			enabled: false,
-		},
+	const queryClient = useQueryClient();
+	const subscribe = useCallback(
+		(listener: () => void) => queryClient.getQueryCache().subscribe(listener),
+		[queryClient],
 	);
-	const {repo, scope} = changesPlaceFor(sessionId, path, scopes?.repos ?? []);
-	const {data: listed = false} = useQuery(
-		{
-			...sessionDiffQueryOptions(
-				sessionId,
-				scope,
-				{
-					hideWhitespace,
-					repo,
-				},
-			),
-			enabled: false,
-			select: (diff) => listedFile(path, scope, diff) !== null,
-		},
+	return useSyncExternalStore(
+		subscribe,
+		() => canOpenPane && cachedChangesFile(queryClient, sessionId, path, hideWhitespace) !== null,
+		() => false,
 	);
-	return canOpenPane && listed;
 }
 
 /** The open handler of the surrounding {@link FileRefsProvider}, if any. */
@@ -307,6 +337,9 @@ export interface FileRefButtonProps extends FileRefActivationProps
 	"data-testid": "file-ref-link";
 	"data-file-path": string;
 	"data-file-line"?: number;
+	ref?: RefCallback<HTMLElement>;
+	onPointerEnter?: () => void;
+	onFocus?: () => void;
 }
 
 export function fileRefButtonProps(

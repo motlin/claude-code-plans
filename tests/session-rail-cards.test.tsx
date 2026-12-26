@@ -39,11 +39,13 @@ import type {ContextBreakdown} from "../src/lib/context-breakdown";
 import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
 import {toConnectorSlug} from "../src/lib/customize/mcp-tool-permissions";
 import {iconFontSize} from "../src/lib/icon-sizes";
+import {outsideProvider} from "../src/lib/outside-provider";
 import {changesTileId} from "../src/lib/pane-layout";
 import {RAIL_NO_CONNECTORS_KEY} from "../src/lib/rail-no-connectors";
 import type {SessionLoop} from "../src/lib/routines";
 import {DEFAULT_RAIL_SECTIONS_STATE, RAIL_SECTIONS_STORAGE_KEY} from "../src/lib/session-rail-store";
 import {installLocalStorage} from "./fake-storage";
+import {stubSettings} from "./helpers/fake-settings";
 import {installFrameQueue, stubReducedMotion} from "./helpers/frame-queue";
 import {longhandStyle} from "./helpers/longhand-style";
 
@@ -2325,9 +2327,18 @@ describe("cards from local data", () =>
 			expect(screen.queryAllByText("changes pane body").map((body) => body.tagName)).toStrictEqual(["P"]);
 		});
 
-		it("draws a row per repository, with the PR on the cwd's only, and toggles another repository's own pane", async () =>
+		it("draws a row per repository from the diffs the Changes panes read, with the PR on the cwd's only, and toggles another repository's own pane", async () =>
 		{
 			stubReducedMotion(true);
+			stubSettings(
+				{
+					diffHideWhitespace: true,
+				},
+			);
+			onTestFinished(() =>
+			{
+				outsideProvider.settings = null;
+			});
 			const definition = (title: string) => (
 			{
 				title,
@@ -2342,7 +2353,7 @@ describe("cards from local data", () =>
 					},
 				),
 			);
-			const peerDiff = (root: string, files: number) => (
+			const repoDiff = (root: string, files: number) => (
 			{
 				scope: "uncommitted",
 				source: "git" as const,
@@ -2378,7 +2389,8 @@ describe("cards from local data", () =>
 						],
 					},
 				);
-				for (const [root, files] of [
+				for (const [repo, files] of [
+					[undefined, 2],
 					["/w/peer", 1],
 					["/w/clean", 0],
 				] as const)
@@ -2387,10 +2399,11 @@ describe("cards from local data", () =>
 							SESSION_ID,
 							"uncommitted",
 							{
-								repo: root,
+								hideWhitespace: true,
+								repo,
 							},
 						).queryKey,
-						peerDiff(root, files),
+						repoDiff(repo ?? "/w/main", files),
 					);
 			});
 			const changesRows = () =>
@@ -2418,7 +2431,7 @@ describe("cards from local data", () =>
 				[...document.querySelectorAll("[data-pane-kind]")].map((pane) => pane.getAttribute("data-pane-kind"));
 			const drawn = changesRows();
 			const seen: Array<Array<string | null>> = [];
-			for (const name of [/^Open changes, 5 added/, /^Open changes, 120 added/, /^Open changes, 5 added/])
+			for (const name of [/^Open changes, 5 added/, /^Open changes, 10 added/, /^Open changes, 5 added/])
 			{
 				fireEvent.click(
 					screen.getByRole(
@@ -2442,7 +2455,7 @@ describe("cards from local data", () =>
 					drawn: [
 						{
 							name: "Sync fork with upstream main #42",
-							stat: "Open changes, 120 added, 8 removed",
+							stat: "Open changes, 10 added, 2 removed",
 							links: ["https://github.com/alice/avalonlogs/pull/42"],
 						},
 						{

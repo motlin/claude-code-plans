@@ -77,6 +77,7 @@ import
 	STALE_ENGINE_LIMITED_LABEL,
 	StaleEngineNotice,
 } from "./context-breakdown";
+import {useSettings} from "../settings-context";
 import {useToast} from "../toast-context";
 import {Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
 import {Skeleton} from "../ui/skeleton";
@@ -1348,6 +1349,7 @@ function useLeavingValue<T>(value: T | null):
 function useRepoChanges(
 	sessionId: string,
 	enabled: boolean,
+	hideWhitespace: boolean,
 ):
 {
 	repoName: string | undefined;
@@ -1369,6 +1371,7 @@ function useRepoChanges(
 					sessionId,
 					"uncommitted",
 					{
+						hideWhitespace,
 						repo: root,
 					},
 				),
@@ -1417,13 +1420,21 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 	const connectorsRoom = useConnectorsRoom(connectorCount, rememberedConnectors?.count ?? 0);
 	const shownConnectorRows = useHoldNonzero(loadedConnectorRows, connectorCount, true);
 	const devServers = useQuery(sessionDevServersQueryOptions(inputs.sessionId, inputs.cwd !== null)).data?.servers;
+	// The Changes panes' own setting, so the rail and the panes share one cached diff.
+	const hideWhitespace = useSettings().settings.diffHideWhitespace;
 	const diff = useQuery(
 		{
-			...sessionDiffQueryOptions(inputs.sessionId, "uncommitted"),
+			...sessionDiffQueryOptions(
+				inputs.sessionId,
+				"uncommitted",
+				{
+					hideWhitespace,
+				},
+			),
 			enabled: inputs.cwd !== null,
 		},
 	).data?.stats;
-	const {repoName, peers} = useRepoChanges(inputs.sessionId, inputs.cwd !== null);
+	const {repoName, peers} = useRepoChanges(inputs.sessionId, inputs.cwd !== null, hideWhitespace);
 	const connectors = sessionConnectors(mcpServers ?? [], inputs.cwd);
 	const goal = useLeavingValue(inputs.goal);
 	const cards = [

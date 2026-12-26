@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {type ReactNode, useCallback, useContext, useMemo} from "react";
+import {type ReactNode, type RefCallback, useCallback, useContext, useMemo} from "react";
 
 import {type ArtifactSummary, artifactsQueryOptions} from "../lib/api/artifacts";
 import {fileRefTexts, mentionsArtifactUrl} from "../lib/client-markdown";
@@ -21,6 +21,7 @@ import
 	useCheckedOpen,
 	useDefaultAppOpen,
 	useFileRefs,
+	useLoadSessionRepos,
 	useOpenFileRef,
 	useOpensInChanges,
 } from "./use-file-ref-link";
@@ -78,17 +79,19 @@ export function SessionFileRefs({
 type RenderFileRef = (props: FileRefButtonProps | null) => ReactNode;
 
 /**
- * A tool path outside the file roots, which only the Changes pane can show: a link there once the diff of the
- * session's repository that holds it lists it, else `blocked`.
+ * A tool path outside the file roots, which only the Changes pane can show: a link there when the session's
+ * repository that holds it has a pane for it, else `blocked`.
  */
 function OutsideFileRefTarget({
 	fileRef,
 	render,
 	blocked,
+	focusSlot,
 }: {
 	fileRef: FileRef;
 	render: RenderFileRef;
 	blocked: ReactNode;
+	focusSlot: RefCallback<HTMLElement>;
 }): ReactNode
 {
 	const opensInChanges = useOpensInChanges(fileRef.path);
@@ -96,14 +99,17 @@ function OutsideFileRefTarget({
 	const openDefaultApp = useDefaultAppOpen();
 	if (!opensInChanges) return blocked;
 	return render(
-		fileRefButtonProps(
-			fileRef,
-			(target) =>
-			{
-				openInChanges(target.path);
-			},
-			openDefaultApp,
-		),
+		{
+			...fileRefButtonProps(
+				fileRef,
+				(target) =>
+				{
+					openInChanges(target.path);
+				},
+				openDefaultApp,
+			),
+			ref: focusSlot,
+		},
 	);
 }
 
@@ -126,32 +132,48 @@ function ResolvedFileRefTarget({
 	const openDefaultApp = useDefaultAppOpen();
 	const openInChanges = useChangesFileOpener();
 	const focusSlot = useFocusSlot();
+	const loadRepos = useLoadSessionRepos();
 	if (ref === undefined) return render(null);
 	if (ref.block !== undefined)
 	{
+		const mayUnblock = preferDiff && ref.block === "outside_roots";
 		const blocked = wrapBlocked ? (
-			<BlockedFileRef path={ref.path} block={ref.block} focusSlot={focusSlot}>
+			<BlockedFileRef
+				path={ref.path}
+				block={ref.block}
+				focusSlot={focusSlot}
+				onReach={mayUnblock ? loadRepos : undefined}
+			>
 				{render(null)}
+				{/* Focus loads the repositories, which can swap this wrapper for a link: the link then takes the focus. */}
+				{mayUnblock && <span ref={focusSlot} hidden />}
 			</BlockedFileRef>
 		) : (
 			render(null)
 		);
-		return preferDiff && ref.block === "outside_roots" ? (
-			<OutsideFileRefTarget fileRef={ref} render={render} blocked={blocked} />
+		return mayUnblock ? (
+			<OutsideFileRefTarget fileRef={ref} render={render} blocked={blocked} focusSlot={focusSlot} />
 		) : (
 			blocked
 		);
 	}
 	return render(
-		fileRefButtonProps(
-			ref,
-			(target) =>
+		{
+			...fileRefButtonProps(
+				ref,
+				(target) =>
+				{
+					if (preferDiff && openInChanges(target.path)) return;
+					open(target);
+				},
+				openDefaultApp,
+			),
+			...(preferDiff &&
 			{
-				if (preferDiff && openInChanges(target.path)) return;
-				open(target);
-			},
-			openDefaultApp,
-		),
+				onPointerEnter: loadRepos,
+				onFocus: loadRepos,
+			}),
+		},
 	);
 }
 
