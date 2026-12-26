@@ -186,6 +186,33 @@ describe("toolLabel", () =>
 						},
 					),
 				),
+				notebookReplace: toolLabel(
+					call(
+						"NotebookEdit",
+						{
+							notebook_path: "/a/x.ipynb",
+							edit_mode: "replace",
+						},
+					),
+				),
+				notebookInsert: toolLabel(
+					call(
+						"NotebookEdit",
+						{
+							notebook_path: "/a/x.ipynb",
+							edit_mode: "insert",
+						},
+					),
+				),
+				notebookDelete: toolLabel(
+					call(
+						"NotebookEdit",
+						{
+							notebook_path: "/a/x.ipynb",
+							edit_mode: "delete",
+						},
+					),
+				),
 				grep: toolLabel(
 					call(
 						"Grep",
@@ -352,6 +379,18 @@ describe("toolLabel", () =>
 				notebookEdit:
 				{
 					verb: "Edited",
+				},
+				notebookReplace:
+				{
+					verb: "Edited",
+				},
+				notebookInsert:
+				{
+					verb: "Added a cell to",
+				},
+				notebookDelete:
+				{
+					verb: "Deleted a cell from",
 				},
 				grep:
 				{
@@ -1905,6 +1944,33 @@ describe("runningToolLabel", () =>
 						},
 					),
 				),
+				notebookReplace: runningToolLabel(
+					call(
+						"NotebookEdit",
+						{
+							notebook_path: "/a/x.ipynb",
+							edit_mode: "replace",
+						},
+					),
+				),
+				notebookInsert: runningToolLabel(
+					call(
+						"NotebookEdit",
+						{
+							notebook_path: "/a/x.ipynb",
+							edit_mode: "insert",
+						},
+					),
+				),
+				notebookDelete: runningToolLabel(
+					call(
+						"NotebookEdit",
+						{
+							notebook_path: "/a/x.ipynb",
+							edit_mode: "delete",
+						},
+					),
+				),
 				grep: runningToolLabel(
 					call(
 						"Grep",
@@ -2031,6 +2097,18 @@ describe("runningToolLabel", () =>
 				edit:
 				{
 					verb: "Editing",
+				},
+				notebookReplace:
+				{
+					verb: "Editing",
+				},
+				notebookInsert:
+				{
+					verb: "Adding a cell to",
+				},
+				notebookDelete:
+				{
+					verb: "Deleting a cell from",
 				},
 				grep:
 				{

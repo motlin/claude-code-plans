@@ -459,10 +459,6 @@ const FIXED_LABELS: Record<
 	{
 		verb: "Edited",
 	},
-	NotebookEdit:
-	{
-		verb: "Edited",
-	},
 	Grep:
 	{
 		verb: "Searched",
@@ -757,6 +753,26 @@ function sendMessageLabel(call: ToolLabelCall): ToolLabel
 function basename(path: string): string
 {
 	return path.replace(/\/+$/, "").split("/").pop() ?? path;
+}
+
+/** Upstream's NotebookEdit verb, by what the call does to its cell; the row shows the notebook after it. */
+function notebookEditLabel(input: Record<string, unknown>): ToolLabel
+{
+	switch (input["edit_mode"])
+	{
+		case "insert":
+			return {
+				verb: "Added a cell to",
+			};
+		case "delete":
+			return {
+				verb: "Deleted a cell from",
+			};
+		default:
+			return {
+				verb: "Edited",
+			};
+	}
 }
 
 function enterWorktreeLabel(input: Record<string, unknown>): ToolLabel
@@ -1286,6 +1302,8 @@ function baseToolLabel(call: ToolLabelCall): ToolLabel
 			return {
 				verb: call.resultMeta?.writeType === "update" ? "Updated" : "Created",
 			};
+		case "NotebookEdit":
+			return notebookEditLabel(input);
 		case "Agent":
 		case "Task":
 		{
