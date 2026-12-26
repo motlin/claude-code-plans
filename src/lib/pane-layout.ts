@@ -289,6 +289,30 @@ const PaneLayoutEntrySchema = z
 
 type PaneLayoutEntry = z.infer<typeof PaneLayoutEntrySchema>;
 
+/** An entry saved before 2026-12-25, when a session had one Changes tile and stored its scope as `changesScope`. */
+const SingleScopeEntrySchema = z.looseObject(
+	{
+		changesScope: z.string(),
+		changesScopes: z.record(z.string(), z.unknown()).optional(),
+	},
+);
+
+/** `value` with an old `changesScope` moved to the cwd's Changes tile, unless that tile has a scope already. */
+function withScopePerTile(value: unknown): unknown
+{
+	const old = SingleScopeEntrySchema.safeParse(value);
+	if (!old.success) return value;
+	const {changesScope, changesScopes, ...entry} = old.data;
+	return {
+		...entry,
+		changesScopes:
+		{
+			changes: changesScope,
+			...changesScopes,
+		},
+	};
+}
+
 /** Whether `tab` is in one of the side panel's strips. */
 export function holdsTab(side: z.infer<typeof SidePanelTabsSchema>, tab: PaneId): boolean
 {
@@ -1831,7 +1855,7 @@ function readStore(storage: Storage): Record<string, PaneLayoutEntry>
 	const store: Record<string, PaneLayoutEntry> = {};
 	for (const [sessionId, value] of Object.entries(json))
 	{
-		const entry = PaneLayoutEntrySchema.safeParse(value);
+		const entry = PaneLayoutEntrySchema.safeParse(withScopePerTile(value));
 		if (entry.success) store[sessionId] = entry.data;
 	}
 	return store;

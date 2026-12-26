@@ -1921,7 +1921,7 @@ describe("persistence", () =>
 		);
 	});
 
-	it("drops only an invalid entry, keeping every other session's layout and one saved with the old side panel tabs", () =>
+	it("drops only an invalid entry, keeping every other session's layout and those saved with the old side panel tabs or changesScope", () =>
 	{
 		const storage = new MemoryStorage();
 		const withSidePanel = layout([tile("chat", 2), tile("files", 1), tile("launcher", 1)], "chat");
@@ -1956,11 +1956,35 @@ describe("persistence", () =>
 				hidden: false,
 			},
 		};
+		// Entries saved before 2026-12-25 hold the one Changes tile's scope as `changesScope`.
+		const scoped =
+		{
+			...withSidePanel,
+			fileTabs,
+			sidePanel:
+			{
+				tabs: ["links", "terminal"],
+				order: [],
+				active: "links",
+				hidden: false,
+				groups: [],
+			},
+		};
 		storage.setItem(
 			PANE_LAYOUT_STORAGE_KEY,
 			JSON.stringify(
 				{
 					keep: THREE_PANES,
+					scoped:
+					{
+						...scoped,
+						changesScope: "commit:07bc05d",
+					},
+					bothScopes:
+					{
+						...kept,
+						changesScope: "commit:07bc05d",
+					},
 					stale:
 					{
 						...ONE_PANE,
@@ -1991,9 +2015,18 @@ describe("persistence", () =>
 		);
 
 		savePaneLayout("s", ONE_PANE, storage);
-		expect(JSON.parse(storage.getItem(PANE_LAYOUT_STORAGE_KEY) ?? "null")).toEqual(
+		expect(JSON.parse(storage.getItem(PANE_LAYOUT_STORAGE_KEY) ?? "null")).toStrictEqual(
 			{
 				keep: THREE_PANES,
+				scoped:
+				{
+					...scoped,
+					changesScopes:
+					{
+						changes: "commit:07bc05d",
+					},
+				},
+				bothScopes: kept,
 				old: kept,
 				s: ONE_PANE,
 			},
