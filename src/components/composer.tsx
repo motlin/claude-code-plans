@@ -185,6 +185,7 @@ import {ToastContext} from "./toast-context";
 import {fileMentionOptionId, mentionPopupId} from "./file-mention-option-id";
 import {emojiOptionId} from "./emoji-option-id";
 import {preloadComposerSurfaces, useComposerSurfaces} from "./composer-surfaces-entry";
+import {SendCrossfade} from "./send-crossfade";
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
 import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
@@ -703,16 +704,6 @@ const BASH_OVERLAY_CLASS = "right-[calc(80px+var(--send-beside,0px))]!";
 const SEND_BESIDE_ROOM_CLASS =
 	"has-[[data-send-beside=split]]:[--send-beside:65px] has-[[data-send-beside=plain]]:[--send-beside:36px]";
 
-const SEND_FACE_CLASS = "col-start-1 row-start-1 flex cursor-default items-center justify-end";
-/** Upstream's incoming send-cell face (`Kd`): fades in after the outgoing one has started to leave. */
-const SEND_FACE_ENTER_CLASS = "motion-safe:animate-[cds-fade-in_0.12s_ease-out_0.08s_backwards]";
-/** Upstream's outgoing send-cell face (`qd`): fades out over 80ms, then turns invisible and unmounts. */
-const SEND_FACE_EXIT_CLASS =
-	"pointer-events-none invisible opacity-0 [transition:visibility_0s_linear_80ms] motion-safe:[transition:opacity_80ms_ease-out,visibility_0s_linear_80ms]";
-
-/** `nested` is upstream's nested-session Stop, keyed apart from the own Stop so a swap between them crossfades. */
-type SendFace = "stop" | "nested" | "send";
-
 /** Upstream's `od`: a plain Send tap this soon after a Stop click is the same finger landing twice. */
 const STOP_TAP_GUARD_MS = 500;
 /** Upstream's face `onMouseDown` (`Sl`): a mouse press on Send or Stop leaves focus in the editor. */
@@ -802,67 +793,6 @@ function SendFaceHandoff({
 		<span ref={ref} className="contents">
 			{children}
 		</span>
-	);
-}
-
-function SendCrossfade({
-	face,
-	stop,
-	nested,
-	send,
-}: {
-	face: SendFace;
-	stop: ReactNode;
-	nested?: ReactNode;
-	send: ReactNode;
-})
-{
-	const [current, setCurrent] = useState<SendFace>(face);
-	const [leaving, setLeaving] = useState<SendFace | null>(null);
-	const [flipped, setFlipped] = useState(false);
-	if (current !== face)
-	{
-		setCurrent(face);
-		setLeaving(current);
-		setFlipped(true);
-	}
-	function renderFace(name: SendFace, children: ReactNode)
-	{
-		if (name === face)
-		{
-			return (
-				<div
-					key={name}
-					data-send-face
-					className={flipped ? `${SEND_FACE_CLASS} ${SEND_FACE_ENTER_CLASS}` : SEND_FACE_CLASS}
-				>
-					{children}
-				</div>
-			);
-		}
-		if (name !== leaving) return null;
-		return (
-			<div
-				key={name}
-				data-send-face
-				inert
-				aria-hidden="true"
-				className={`${SEND_FACE_CLASS} ${SEND_FACE_EXIT_CLASS}`}
-				onTransitionEnd={(event) =>
-				{
-					if (event.target === event.currentTarget && event.propertyName === "visibility") setLeaving(null);
-				}}
-			>
-				{children}
-			</div>
-		);
-	}
-	return (
-		<div className="grid items-center justify-items-end">
-			{renderFace("stop", stop)}
-			{renderFace("nested", nested)}
-			{renderFace("send", send)}
-		</div>
 	);
 }
 

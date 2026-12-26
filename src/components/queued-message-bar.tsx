@@ -37,7 +37,8 @@ import {Icon} from "./ui/icon";
 import {Spinner} from "./ui/spinner";
 import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger} from "./ui/menu";
 
-const SEND_NOW_DESCRIPTION = "Stops Claude’s current response.";
+const SEND_NOW_STOPS = "Stops Claude’s current response.";
+const SEND_NOW_STARTS = "Claude starts a new response with this message.";
 
 /** Upstream's ghost icon buttons (size base): they never take focus from the composer on press. */
 const BAND_BUTTON_CLASS =
@@ -97,6 +98,8 @@ export interface QueuedMessageBarProps
 	onEdit: (item: QueuedPrompt) => void;
 	/** Settles when the interrupt request does; Send now stays busy until then. Absent: no Send now (upstream `onSteer`). */
 	onSendNow?: ((id: string) => Promise<void>) | undefined;
+	/** Nothing is running and Send now sends the whole queue, so only the first row offers it (upstream `steerStartsTurn`). */
+	sendNowStartsTurn?: boolean;
 	onRemove: (id: string) => void;
 	/** Absent: no Clear all footer, as upstream gates it on `onClearAll`. */
 	onClearAll?: (() => void) | undefined;
@@ -120,6 +123,7 @@ export function QueuedMessageBar({
 	acceptedIds = NO_IDS,
 	onEdit,
 	onSendNow,
+	sendNowStartsTurn = false,
 	onRemove,
 	onClearAll,
 	onReorder,
@@ -210,7 +214,7 @@ export function QueuedMessageBar({
 				)}
 				{onSendNow !== undefined && (
 					<span id={sendNowDescriptionId} hidden>
-						{SEND_NOW_DESCRIPTION}
+						{sendNowStartsTurn ? SEND_NOW_STARTS : SEND_NOW_STOPS}
 					</span>
 				)}
 				<button
@@ -294,7 +298,7 @@ export function QueuedMessageBar({
 							sortable={onReorder !== undefined && item.midTurn !== true}
 							accepted={acceptedIds.has(item.id) && !exiting}
 							onEdit={onEdit}
-							onSendNow={onSendNow}
+							onSendNow={sendNowStartsTurn && index > 0 ? undefined : onSendNow}
 							onRemove={onRemove}
 						/>
 					))}

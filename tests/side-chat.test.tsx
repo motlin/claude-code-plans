@@ -552,6 +552,233 @@ describe("SideChat", () =>
 		);
 	});
 
+	it("queues what is sent while Claude answers in a band above the card, and offers Send now once the answer fails", async () =>
+	{
+		const requests = holdAnswers();
+		renderSideChat();
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+		const input = screen.getByRole<HTMLTextAreaElement>(
+			"textbox",
+			{
+				name: "Side chat prompt",
+			},
+		);
+		const type = (value: string) =>
+		{
+			fireEvent.change(
+				input,
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+		};
+		const enter = (value: string) =>
+		{
+			type(value);
+			fireEvent.keyDown(
+				input,
+				{
+					key: "Enter",
+				},
+			);
+		};
+		const press = (name: string | RegExp) =>
+		{
+			const button = within(aside()).getByRole(
+				"button",
+				{
+					name,
+				},
+			);
+			button.focus();
+			fireEvent.click(button);
+		};
+		const chooseFromRow = async (row: number, name: string) =>
+		{
+			fireEvent.click(
+				within(aside()).getAllByRole(
+					"button",
+					{
+						name: "Queued message actions",
+					},
+				)[row]!,
+			);
+			fireEvent.click(
+				await screen.findByRole(
+					"menuitem",
+					{
+						name,
+					},
+				),
+			);
+			await waitFor(() =>
+			{
+				expect(document.activeElement).toBe(input);
+			});
+		};
+		const face = () =>
+			aside()
+				.querySelector("[data-composer-card] [data-send-face]:not([inert]) button")
+				?.getAttribute("aria-label");
+		const state = () =>
+		{
+			const band = aside().querySelector<HTMLElement>(".band-enter:not([inert])");
+			return {
+				draft: input.value,
+				caret: input.selectionStart,
+				focused: document.activeElement === input,
+				face: face(),
+				announced: within(aside()).getByTestId("side-chat-queued-status").textContent,
+				buttons:
+					band === null
+						? []
+						: within(band)
+								.getAllByRole("button")
+								.map((button) => button.getAttribute("aria-label") ?? button.textContent),
+			};
+		};
+
+		enter("Where is config?");
+		const working = state();
+		enter("one");
+		const queued = state();
+		type("my draft");
+		const drafting = state();
+		press("Edit in composer");
+		const edited = state();
+		press("Send");
+		const requeued = state();
+		press("Remove from queue");
+		const removed = state();
+
+		enter("one");
+		enter("two");
+		const collapsed = state();
+		press(/2 messages queued/);
+		await chooseFromRow(1, "Edit in composer");
+		const rowEdited = state();
+		enter("two");
+		press("Clear all");
+		const cleared = state();
+
+		enter("three");
+		act(() =>
+		{
+			requests[0]!.respond(
+				Response.json(
+					{
+						error: "Session not found",
+					},
+					{
+						status: 404,
+					},
+				),
+			);
+		});
+		await within(aside()).findByRole("alert");
+		const failed =
+		{
+			...state(),
+			alertThenBand:
+				(within(aside()).getByRole("alert").compareDocumentPosition(aside().querySelector(".band-enter")!) &
+					Node.DOCUMENT_POSITION_FOLLOWING) !==
+				0,
+		};
+		press("Send now");
+
+		const band = ["Edit in composer", "Remove from queue"];
+		const idle =
+		{
+			draft: "",
+			caret: 0,
+			focused: true,
+			face: "Stop",
+			announced: "",
+			buttons: [],
+		};
+		expect(
+			{
+				working,
+				queued,
+				drafting,
+				edited,
+				requeued,
+				removed,
+				collapsed,
+				rowEdited,
+				cleared,
+				failed,
+				sent: state(),
+				requests: requests.map(({question}) => question),
+			},
+		).toStrictEqual(
+			{
+				working: idle,
+				queued:
+				{
+					...idle,
+					announced: "1 message queued",
+					buttons: band,
+				},
+				drafting:
+				{
+					...idle,
+					draft: "my draft",
+					caret: 8,
+					face: "Send",
+					announced: "1 message queued",
+					buttons: band,
+				},
+				edited:
+				{
+					...idle,
+					draft: "one\n\nmy draft",
+					caret: 13,
+					face: "Send",
+				},
+				requeued:
+				{
+					...idle,
+					announced: "1 message queued",
+					buttons: band,
+				},
+				removed: idle,
+				collapsed:
+				{
+					...idle,
+					announced: "2 messages queued",
+					buttons: ["2 messages queuedNext: one"],
+				},
+				rowEdited:
+				{
+					...idle,
+					draft: "two",
+					caret: 3,
+					face: "Send",
+					announced: "1 message queued",
+					buttons: band,
+				},
+				cleared: idle,
+				failed:
+				{
+					...idle,
+					face: "Send",
+					announced: "1 message queued",
+					buttons: ["Send now", ...band],
+					alertThenBand: true,
+				},
+				sent: idle,
+				requests: ["Where is config?", "three"],
+			},
+		);
+	});
+
 	it.each(["/clear", "/RESET now", "/new"])("clears the thread instead of asking when %s is sent", async (command) =>
 	{
 		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(ndjsonResponse([textDelta("An answer.")])));

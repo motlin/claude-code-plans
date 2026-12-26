@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {QueuedMessageBar} from "../src/components/queued-message-bar";
 import {queuedDragEnd, queuedRowMask} from "../src/lib/queued-reorder";
@@ -24,7 +24,12 @@ const BOB: QueuedPrompt =
 	text: "Bob's second follow-up",
 };
 
-function renderBar(items: readonly QueuedPrompt[], sessionId = "session-alice", acceptedIds?: ReadonlySet<string>)
+function renderBar(
+	items: readonly QueuedPrompt[],
+	sessionId = "session-alice",
+	acceptedIds?: ReadonlySet<string>,
+	sendNowStartsTurn = false,
+)
 {
 	const handlers =
 	{
@@ -37,6 +42,7 @@ function renderBar(items: readonly QueuedPrompt[], sessionId = "session-alice", 
 		<QueuedMessageBar
 			sessionId={sessionId}
 			items={items}
+			sendNowStartsTurn={sendNowStartsTurn}
 			{...(acceptedIds === undefined
 				? {}
 				:
@@ -164,9 +170,12 @@ describe("QueuedMessageBar", () =>
 		);
 	});
 
-	it("describes Send now as stopping Claude's current response", () =>
+	it.each([
+		[false, "Stops Claude’s current response."],
+		[true, "Claude starts a new response with this message."],
+	])("describes Send now, with sendNowStartsTurn %s, as: %s", (sendNowStartsTurn, description) =>
 	{
-		renderBar([ALICE]);
+		renderBar([ALICE], "session-alice", undefined, sendNowStartsTurn);
 		const sendNow = screen.getByRole(
 			"button",
 			{
@@ -174,9 +183,45 @@ describe("QueuedMessageBar", () =>
 			},
 		);
 		const describedBy = sendNow.getAttribute("aria-describedby");
-		expect(describedBy === null ? null : document.getElementById(describedBy)?.textContent).toBe(
-			"Stops Claude’s current response.",
+		expect(describedBy === null ? null : document.getElementById(describedBy)?.textContent).toBe(description);
+	});
+
+	it("offers Send now on the first row only when it starts a turn with the whole queue", async () =>
+	{
+		renderBar([ALICE, BOB], "session-alice", undefined, true);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: /2 messages queued/,
+				},
+			),
 		);
+		const menus: (string | null)[][] = [];
+		for (const row of screen.getAllByRole("listitem"))
+		{
+			fireEvent.contextMenu(row);
+			const menu = await screen.findByRole("menu");
+			menus.push(
+				within(menu)
+					.getAllByRole("menuitem")
+					.map((item) => item.textContent),
+			);
+			fireEvent.keyDown(
+				menu,
+				{
+					key: "Escape",
+				},
+			);
+			await waitFor(() =>
+			{
+				expect(screen.queryByRole("menu")).toBeNull();
+			});
+		}
+		expect(menus).toStrictEqual([
+			["Edit in composer", "Send now", "Remove from queue"],
+			["Edit in composer", "Remove from queue"],
+		]);
 	});
 
 	it("wires the single entry's buttons to the entry", () =>

@@ -1,12 +1,17 @@
 import {type ComponentProps, type RefObject, Suspense, useLayoutEffect, useState} from "react";
+import {flushSync} from "react-dom";
 
 import {isRemoveKey} from "../lib/remove-key";
 import {excerptRowName} from "../lib/reply-tile-name";
 import {isButtonish} from "../lib/shortcuts/match";
 import
 {
+	clearQueue,
 	clearSideChat,
 	dismissSideChatError,
+	editQueued,
+	flushSideChatQueue,
+	removeQueued,
 	removeSideChatExcerpt,
 	sendSideChat,
 	setSideChatDraft,
@@ -17,7 +22,9 @@ import {viewOf} from "../lib/view-of";
 import {QuoteRow} from "./composer-quote-row";
 import {COMPOSER_CARD_CLASS, PROMPT_TEXT_CLASS} from "./composer-tokens";
 import {LazyTextPreviewDialog} from "./lazy-text-preview-dialog";
+import {QueuedMessageBar} from "./queued-message-bar";
 import {ScrollToBottomButton} from "./scroll-to-bottom-button";
+import {SendCrossfade} from "./send-crossfade";
 import {SideChatRequestError} from "./side-chat-turn";
 import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
@@ -37,7 +44,7 @@ function wraps(input: HTMLTextAreaElement): boolean
 
 /**
  * The side chat's input as upstream's composer card: the waiting excerpts as quote rows, the prompt, and Send or Stop
- * at its bottom right. It isn't the main `Composer`, which registers itself as the session's one composer.
+ * at its bottom right, under the questions queued while Claude answers. It isn't the main `Composer`, which registers itself as the session's one composer.
  */
 export function SideChatComposer({
 	sessionId,
@@ -55,7 +62,7 @@ export function SideChatComposer({
 	onScrollToBottom: ComponentProps<typeof ScrollToBottomButton>["onClick"];
 })
 {
-	const {entries, excerpts, draft, error} = useSideChat(sessionId);
+	const {entries, excerpts, queue, draft, error} = useSideChat(sessionId);
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
 	const canSend = draft.trim() !== "";
 	const sendVariant = canSend ? "brand" : "ghost";
@@ -86,11 +93,24 @@ export function SideChatComposer({
 			clearSideChat(sessionId);
 			return;
 		}
-		if (question === "" || pendingEntry !== undefined) return;
+		if (question === "") return;
 		setSideChatDraft(sessionId, "");
 		sendSideChat(sessionId, question);
 		// Stop takes the pressed Send's place; focus stays in the side chat.
 		inputRef.current?.focus();
+	}
+
+	function edit(id: string)
+	{
+		// The input has to hold the new text before the caret can go to its end.
+		flushSync(() =>
+		{
+			editQueued(sessionId, id);
+		});
+		const input = inputRef.current;
+		if (input === null) return;
+		input.focus();
+		input.setSelectionRange(input.value.length, input.value.length);
 	}
 
 	return (
@@ -111,6 +131,40 @@ export function SideChatComposer({
 					}}
 				/>
 			)}
+			<p aria-live="polite" aria-atomic="true" data-testid="side-chat-queued-status" className="sr-only">
+				{queue.length > 0 ? `${queue.length} ${queue.length === 1 ? "message" : "messages"} queued` : ""}
+			</p>
+			<QueuedMessageBar
+				sessionId={`side-chat:${sessionId}`}
+				items={queue}
+				onEdit={({id}) =>
+				{
+					edit(id);
+				}}
+				// A queue is left with nothing pending only after a failure.
+				{...(pendingEntry === undefined
+					?
+						{
+							onSendNow: async () =>
+							{
+								flushSideChatQueue(sessionId);
+								inputRef.current?.focus();
+								return Promise.resolve();
+							},
+						}
+					: {})}
+				sendNowStartsTurn
+				onRemove={(id) =>
+				{
+					removeQueued(sessionId, id);
+					inputRef.current?.focus();
+				}}
+				onClearAll={() =>
+				{
+					clearQueue(sessionId);
+					inputRef.current?.focus();
+				}}
+			/>
 			<div data-cds="ChatComposer">
 				{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut that focuses the textarea, which is keyboard-reachable itself */}
 				<div
@@ -191,37 +245,44 @@ export function SideChatComposer({
 							className={`block max-h-[183px] min-h-7 w-full resize-none overflow-y-auto bg-transparent py-1 pl-[6px] text-primary ${PROMPT_TEXT_CLASS} [field-sizing:content] placeholder:text-placeholder focus:outline-none`}
 						/>
 						<div className="absolute right-0 bottom-0 flex">
-							{pendingEntry === undefined ? (
-								<Tooltip content="Send" shortcut="enter">
-									{/* Upstream's flex trigger, which still gets the pointer over the disabled button. */}
-									<div className="flex">
+							<SendCrossfade
+								face={pendingEntry !== undefined && !canSend ? "stop" : "send"}
+								stop={
+									<Tooltip content="Stop">
 										<CdsButton
-											variant={sendVariant}
-											data-cds-variant={sendVariant}
+											variant="ghost"
 											iconOnly
-											icon={<Icon name="ArrowUp" size="auto" />}
-											aria-label="Send"
-											disabled={!canSend}
-											onClick={send}
+											icon={<Icon name="StopFilled" size="auto" />}
+											aria-label="Stop"
+											onClick={() =>
+											{
+												if (pendingEntry !== undefined)
+													void stopEntry(sessionId, pendingEntry.id);
+												// Send takes the pressed Stop's place; focus stays in the side chat.
+												inputRef.current?.focus();
+											}}
 											className={CONTROL_CLASS}
 										/>
-									</div>
-								</Tooltip>
-							) : (
-								<Tooltip content="Stop">
-									<CdsButton
-										variant="ghost"
-										iconOnly
-										icon={<Icon name="StopFilled" size="auto" />}
-										aria-label="Stop"
-										onClick={() =>
-										{
-											void stopEntry(sessionId, pendingEntry.id);
-										}}
-										className={CONTROL_CLASS}
-									/>
-								</Tooltip>
-							)}
+									</Tooltip>
+								}
+								send={
+									<Tooltip content="Send" shortcut="enter">
+										{/* Upstream's flex trigger, which still gets the pointer over the disabled button. */}
+										<div className="flex">
+											<CdsButton
+												variant={sendVariant}
+												data-cds-variant={sendVariant}
+												iconOnly
+												icon={<Icon name="ArrowUp" size="auto" />}
+												aria-label="Send"
+												disabled={!canSend}
+												onClick={send}
+												className={CONTROL_CLASS}
+											/>
+										</div>
+									</Tooltip>
+								}
+							/>
 						</div>
 					</div>
 				</div>
