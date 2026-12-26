@@ -267,7 +267,12 @@ import {useOpenPluginsPage} from "./customize/open-customize";
 import {useOpenSettings} from "./settings/open-settings";
 import {loadSettingsDialog} from "./settings/settings-dialog-loader";
 import {preloadCustomizeDialogPanel} from "./settings/customize-dialog-panel-loader";
-import {type SettingsPaletteCommand, settingsPaletteCommands} from "../lib/palette-settings-commands";
+import
+{
+	settingRowPaletteCommands,
+	type SettingsPaletteCommand,
+	settingsPaletteCommands,
+} from "../lib/palette-settings-commands";
 import {setKeyboardShortcutsOpen} from "./keyboard-shortcuts-open";
 import {makePaletteExitCopy, type PaletteExitCopy} from "../lib/palette-exit-copy";
 import {runAfterOverlayDelay} from "../lib/overlay-open-note";
@@ -479,6 +484,12 @@ function instantRows(sessions: readonly SessionListItem[], query: string, markOf
 		}
 	}
 	return rows;
+}
+
+/** Upstream's organic counts skip `queryOnly` actions, so they take no slot from session rows. */
+function isQueryOnlyAction(item: TypedPaletteItem): boolean
+{
+	return item.kind === "action" && item.action.queryOnly === true;
 }
 
 function isFuzzyRow(item: TypedPaletteItem): boolean
@@ -1211,6 +1222,10 @@ interface PaletteAction
 	value?: string;
 	/** Upstream's `descriptionMuted`: secondary text after the label. */
 	descriptionMuted?: string;
+	/** Upstream's `secondaryText`: trailing text, e.g. a settings row's section. */
+	secondaryText?: string;
+	/** Upstream's `queryOnly`: listed only for a typed query, outside the organic cap. */
+	queryOnly?: true;
 	/** Upstream's `onIntent`/`onDwell`: warms what the action opens, on hover or keyboard selection. */
 	warm?: () => void;
 }
@@ -1244,6 +1259,9 @@ type TypedPaletteItem =
 
 /** Upstream's `Ss()` commands: one per Settings tab plus one Plugins command, built once. */
 const SETTINGS_COMMANDS = settingsPaletteCommands();
+
+/** Upstream's `js()` part `A`: one query-only command per Settings row, built once. */
+const SETTING_ROW_COMMANDS = settingRowPaletteCommands();
 
 const SETTINGS_COMMAND_ICONS =
 {
@@ -2970,6 +2988,22 @@ function PalettePopup({
 					warmSettingsCommand(command);
 				},
 			})),
+			...(tokens.text === "" ? [] : SETTING_ROW_COMMANDS).map((command): PaletteAction => (
+			{
+				label: command.description,
+				icon: SETTINGS_COMMAND_ICONS.settings,
+				keywords: command.searchHints,
+				secondaryText: command.secondaryText,
+				queryOnly: true,
+				value: command.key,
+				run: () =>
+				{
+					runAfterOverlayDelay(() =>
+					{
+						openSettings(command.tab);
+					}, "dialog");
+				},
+			})),
 		] satisfies PaletteAction[]
 	).filter((action: PaletteAction) => action.shortcut === undefined || SHORTCUTS[action.shortcut].enabled);
 
@@ -3266,7 +3300,7 @@ function PalettePopup({
 	// Upstream's `Zn = K==="search" ? 25 : 7` organic cap and `Ne = xe.slice(0, max(0, m − Ae − Te))`: fetched rows
 	// fill only what typed actions and title rows leave. Local-only: fuzzy-only rows fill what fetched rows leave, since
 	// upstream's content hits sit outside the cap and local ones do not. A filter predicate uses `$d=25` for local and fetched alike.
-	// When the queryOnly "Show archived" row lands, it passes as uncounted here yet still counts in resultCount.
+	// Query-only actions pass as uncounted here yet still count in resultCount.
 	const capFiltered = filtered || chips.length > 0 || actionsOnly || bangQuery;
 	const capped =
 		tokens.text === ""
@@ -3281,7 +3315,7 @@ function PalettePopup({
 						kept: typedOrder.slice(0, PALETTE_FILTERED_MAX_ITEMS),
 						fetched: serverRows.slice(0, PALETTE_FILTERED_MAX_ITEMS),
 					}
-				: capOrganic(typedOrder, serverRows, PALETTE_MAX_ORGANIC_ITEMS, () => false, isFuzzyRow);
+				: capOrganic(typedOrder, serverRows, PALETTE_MAX_ORGANIC_ITEMS, isQueryOnlyAction, isFuzzyRow);
 	const {kept: typedItems, fetched: fetchedRows} = capped;
 	const resultCount =
 		(listing?.length ?? 0) + typedItems.length + fetchedRows.length + inlineHints.length + inlineSuggestions.length;
@@ -3833,7 +3867,7 @@ function PalettePopup({
 													const {action} = item;
 													return action.shortcut === undefined ? (
 														<CommandItem
-															key={action.label}
+															key={action.value ?? action.label}
 															value={action.value ?? `action:${action.label}`}
 															icon={action.icon}
 															lowerQuery={lowerQuery}
@@ -3842,6 +3876,17 @@ function PalettePopup({
 																:
 																	{
 																		descriptionMuted: action.descriptionMuted,
+																	})}
+															{...(action.secondaryText === undefined
+																? {}
+																:
+																	{
+																		secondary: (
+																			<PaletteSecondary
+																				text={action.secondaryText}
+																				archived={false}
+																			/>
+																		),
 																	})}
 															{...(action.warm === undefined
 																? {}

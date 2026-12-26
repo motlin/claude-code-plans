@@ -468,7 +468,7 @@ describe("palette contextual session commands", () =>
 		expect(
 			{
 				actions: optionLabels(dialog).filter((label) =>
-					/^(Pin |Rename |Archive |Copy |Show side chat)/.test(label),
+					/^(Pin |Rename |Archive “|Copy |Show side chat)/.test(label),
 				),
 				aliasRequests: fetchMock.mock.calls
 					.filter(([url]) => url.includes("session_alice_100"))
@@ -500,13 +500,18 @@ describe("palette contextual session commands", () =>
 
 		await within(dialog).findByRole("option", byLabel(`Pin ${QUOTED}`));
 		// The session commands match by keyword only (rank 2), so the rank-0/1 labels lead and upstream's cap of 7 ends the
-		// list before Copy link.
+		// list before Copy link. Settings rows sit outside that cap.
 		expect(optionLabels(dialog)).toStrictEqual([
 			"Sessions",
+			"Sessions page grouping",
+			"Session context brief",
 			"New session",
 			"Search sessions",
 			"Settings → Sessions",
+			"Archive inactive sessions",
+			"Active session order",
 			"Mark all sessions seen",
+			"Connect new sessions to Remote Control",
 			`Pin ${QUOTED}`,
 			`Rename ${QUOTED}`,
 		]);

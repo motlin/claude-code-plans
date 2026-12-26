@@ -8100,13 +8100,13 @@ describe("CommandPalette filter values", () =>
 				// actions:true lifts the cap of 7, which "e"'s best-scoring actions fill before these two; it stays
 				// applied as a filter, so these run last.
 				everyOccurrence: labelHtml("actions:true e", "Search sessions"),
-				adjacentHits: labelHtml("actions:true e", "Mark all sessions seen"),
+				adjacentHits: labelHtml("actions:true g", "Toggle sidebar"),
 			},
 		).toStrictEqual(
 			{
 				prefix: `${hit("Sett")}<span>ings → Usage</span>`,
 				everyOccurrence: `<span>S</span>${hit("e")}<span>arch s</span>${hit("e")}<span>ssions</span>`,
-				adjacentHits: `<span>Mark all s</span>${hit("e")}<span>ssions s</span>${hit("e")}${hit("e")}<span>n</span>`,
+				adjacentHits: `<span>To</span>${hit("g")}${hit("g")}<span>le sidebar</span>`,
 				originalCase: `${hit("Tog")}<span>gle sidebar</span>`,
 				trimmed: `${hit("Tog")}<span>gle sidebar</span>`,
 				phrase: `${hit("Toggle side")}<span>bar</span>`,
@@ -8744,16 +8744,27 @@ describe("CommandPalette filter values", () =>
 
 		typeQuery(dialog, "actions:true sett");
 		const narrowed = resultLabels(dialog);
-		// Upstream (live 2026-11-28) lists New session first among the actions a typed "session" matches.
+		// Upstream (live 2026-11-28, settings rows gated off) lists New session first among the actions a typed "session"
+		// matches; settings rows whose label starts with it rank above.
 		typeQuery(dialog, "session");
-		const typedSession = resultLabels(dialog).slice(0, 4);
+		const typedSession = resultLabels(dialog).slice(0, 6);
+		// A settings row is listed only for a typed query, with its section as the trailing secondary text.
+		typeQuery(dialog, "actions:true theme");
+		const themeRows = [...dialog.querySelectorAll('[cmdk-item][data-value="setting:general:theme"]')].map(
+			(item) => (
+			{
+				label: item.querySelector("[data-palette-label]")?.textContent,
+				secondary: item.querySelector("[data-palette-meta]")?.textContent,
+			}),
+		);
 		typeQuery(dialog, "actions:true");
 
-		// Upstream's strict Fuse matcher reaches "sett" only through the Settings rows' own label and hint.
+		// Upstream's strict Fuse matcher reaches "sett" only through the settings commands' own labels and hints.
 		expect(
 			{
 				narrowed,
 				typedSession,
+				themeRows,
 				all: resultLabels(dialog),
 			},
 		).toStrictEqual(
@@ -8770,8 +8781,23 @@ describe("CommandPalette filter values", () =>
 					"Settings → Application",
 					"Settings → Setup",
 					"Settings → AI features",
+					"Reset settings",
+					"Claude Code settings files",
 				],
-				typedSession: ["New session", "Search sessions", "Settings → Sessions", "Mark all sessions seen"],
+				typedSession: [
+					"Sessions page grouping",
+					"Session context brief",
+					"New session",
+					"Search sessions",
+					"Settings → Sessions",
+					"Archive inactive sessions",
+				],
+				themeRows: [
+					{
+						label: "Theme",
+						secondary: "Settings → Appearance",
+					},
+				],
 				all: [
 					"New session",
 					"Search sessions",
@@ -8785,6 +8811,35 @@ describe("CommandPalette filter values", () =>
 				],
 			},
 		);
+	});
+
+	it("lists settings rows outside the 7-row organic cap, which session rows still fill", async () =>
+	{
+		const dialog = await openPalette(
+			Array.from(
+				{
+					length: 8,
+				},
+				(_, index) => recentSession(`sess-${index}`, `Font session ${index}`),
+			),
+		);
+
+		typeQuery(dialog, "font");
+
+		expect(resultLabels(dialog)).toStrictEqual([
+			"Font session 0",
+			"Font session 1",
+			"Font session 2",
+			"Font session 3",
+			"Font session 4",
+			"Font session 5",
+			"Font session 6",
+			"Code font size",
+			"Interface font",
+			"Response font",
+			"Code font",
+			"Transcript text size",
+		]);
 	});
 
 	it("lists the pane commands in Actions mode after the session commands and before the jumps", async () =>

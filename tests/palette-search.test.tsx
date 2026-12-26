@@ -1156,6 +1156,8 @@ describe("⌘K palette live search", () =>
 					"Settings → Code",
 					"Settings → Transcript",
 					"Settings → Sessions",
+					"Reset settings",
+					"Claude Code settings files",
 				],
 				lead: "flex shrink-0 items-center gap-2 px-3 py-2 box-border h-9 w-full",
 				rows: 13,
