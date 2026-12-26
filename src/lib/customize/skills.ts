@@ -160,6 +160,27 @@ export function parseSkillFrontmatter(content: string): Record<string, Frontmatt
 	return result;
 }
 
+export function frontmatterString(frontmatter: Record<string, unknown> | null, key: string): string | undefined
+{
+	const value = frontmatter?.[key];
+	return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+/** The description line the CLI falls back to: the first non-blank body line. */
+function firstBodyLine(content: string): string
+{
+	const end = content.startsWith("---") ? content.indexOf("\n---", 3) : -1;
+	const body = end === -1 ? content : content.slice(end + 4);
+	const line = body.split("\n").find((l) => l.trim() !== "") ?? "";
+	return line.replace(/^#+\s*/, "").trim();
+}
+
+/** The description the CLI's command list uses for a skill or command file. */
+export function descriptionOrFirstBodyLine(content: string): string
+{
+	return frontmatterString(parseSkillFrontmatter(content), "description") ?? firstBodyLine(content);
+}
+
 interface ParsedSkill
 {
 	name: string;
@@ -345,33 +366,40 @@ export async function listSkills({
 	return result;
 }
 
-async function readSkillFrontmatter(dir: string): Promise<SkillFrontmatter>
+async function readSkillContent(dir: string): Promise<string>
 {
-	let content = "";
 	try
 	{
-		content = await readFile(join(dir, "SKILL.md"), "utf-8");
+		return await readFile(join(dir, "SKILL.md"), "utf-8");
 	}
 	catch
 	{
-		// Listed a moment ago; treat a vanished SKILL.md as empty frontmatter.
+		// Listed a moment ago; treat a vanished SKILL.md as empty.
+		return "";
 	}
+}
+
+function skillFrontmatter(content: string): SkillFrontmatter
+{
 	const raw = parseSkillFrontmatter(content);
 	const parsed = raw === null ? undefined : SkillFrontmatterSchema.safeParse(raw);
 	return parsed?.success === true ? parsed.data : {};
 }
 
-/** Whether a user can `/invoke` the skill, and its `argument-hint` if any. */
+/** Whether a user can `/invoke` the skill, its description in the "/" menu, and its `argument-hint` if any. */
 export async function readSkillInvocation(dir: string): Promise<
 {
 	userInvocable: boolean;
+	description: string;
 	argumentHint?: string;
 }>
 {
-	const frontmatter = await readSkillFrontmatter(dir);
+	const content = await readSkillContent(dir);
+	const frontmatter = skillFrontmatter(content);
 	const argumentHint = frontmatter["argument-hint"];
 	return {
 		userInvocable: frontmatter["user-invocable"] !== "false",
+		description: descriptionOrFirstBodyLine(content),
 		...(argumentHint === undefined
 			? {}
 			:
@@ -416,7 +444,7 @@ export function splitAllowedTools(value: string | readonly string[] | undefined)
  */
 export async function readSkillDetail(skill: SkillSummary): Promise<SkillDetail>
 {
-	const frontmatter = await readSkillFrontmatter(skill.dir);
+	const frontmatter = skillFrontmatter(await readSkillContent(skill.dir));
 	const tree = await scanPluginTree(skill.dir);
 
 	const pluginPrefix = "plugin:";

@@ -702,6 +702,15 @@ describe("listSlashCommands", () =>
 			"---\nname: release\ndescription: Cut a release\n---\n",
 		);
 		write(
+			join(claudeDir, "skills", "headed", "SKILL.md"),
+			"---\nname: headed\n---\n\n# Heading fallback line\n\nMore\n",
+		);
+		write(join(claudeDir, "skills", "silent", "SKILL.md"), "---\nname: silent\n---\n");
+		write(
+			join(claudeDir, "skills", "unlisted-key", "SKILL.md"),
+			"---\nname: unlisted-key\ndescription: Has an unlisted key\nexample-key: example\n---\nBody line\n",
+		);
+		write(
 			join(claudeDir, "commands", "standup.md"),
 			"---\ndescription: Write my standup\nargument-hint: [date]\n---\nBody",
 		);
@@ -750,6 +759,21 @@ describe("listSlashCommands", () =>
 				description: "Personal deploy skill (user)",
 				source: "personal-skill",
 				argumentHint: "[env]",
+			},
+			{
+				name: "headed",
+				description: "Heading fallback line (user)",
+				source: "personal-skill",
+			},
+			{
+				name: "silent",
+				description: "",
+				source: "personal-skill",
+			},
+			{
+				name: "unlisted-key",
+				description: "Has an unlisted key (user)",
+				source: "personal-skill",
 			},
 			{
 				name: "release",

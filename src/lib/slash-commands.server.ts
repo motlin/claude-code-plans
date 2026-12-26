@@ -1,23 +1,16 @@
 import {readdir, readFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
-import {listSkills, parseSkillFrontmatter, readInstalledPlugins, readSkillInvocation} from "./customize/skills";
+import
+{
+	descriptionOrFirstBodyLine,
+	frontmatterString,
+	listSkills,
+	parseSkillFrontmatter,
+	readInstalledPlugins,
+	readSkillInvocation,
+} from "./customize/skills";
 import {BUILTIN_SLASH_COMMANDS, mergeSlashCommands, type SlashCommand, type SlashCommandSource} from "./slash-commands";
-
-function frontmatterString(frontmatter: Record<string, unknown> | null, key: string): string | undefined
-{
-	const value = frontmatter?.[key];
-	return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-/** The description line the CLI falls back to: the first non-blank body line. */
-function firstBodyLine(content: string): string
-{
-	const end = content.startsWith("---") ? content.indexOf("\n---", 3) : -1;
-	const body = end === -1 ? content : content.slice(end + 4);
-	const line = body.split("\n").find((l) => l.trim() !== "") ?? "";
-	return line.replace(/^#+\s*/, "").trim();
-}
 
 /** What the CLI appends to a custom entry's description to say where it came from. */
 const CLI_SOURCE_SUFFIX =
@@ -31,9 +24,10 @@ const CLI_SOURCE_SUFFIX =
 	"plugin-command": "",
 } satisfies Record<SlashCommandSource, string>;
 
-/** The description as the CLI's own command list words it: a plugin entry starts with its plugin's name. */
+/** The description as the CLI's own command list words it: a plugin entry starts with its plugin's name, and an empty one stays empty. */
 function cliDescription(description: string, source: SlashCommandSource, pluginName: string | undefined): string
 {
+	if (description === "") return "";
 	const prefix = pluginName === undefined ? "" : `(${pluginName}) `;
 	return `${prefix}${description}${CLI_SOURCE_SUFFIX[source]}`;
 }
@@ -68,11 +62,7 @@ async function readCommandsDir(dir: string, source: SlashCommandSource, pluginNa
 		commands.push(
 			{
 				name: `${prefix}${entry.slice(0, -".md".length)}`,
-				description: cliDescription(
-					frontmatterString(frontmatter, "description") ?? firstBodyLine(content),
-					source,
-					pluginName,
-				),
+				description: cliDescription(descriptionOrFirstBodyLine(content), source, pluginName),
 				source,
 				...(argumentHint === undefined
 					? {}
@@ -134,14 +124,14 @@ export async function listSlashCommands({
 	for (const skill of skills)
 	{
 		if (!skill.enabled) continue;
-		const {userInvocable, argumentHint} = await readSkillInvocation(skill.dir);
+		const {userInvocable, description, argumentHint} = await readSkillInvocation(skill.dir);
 		if (!userInvocable) continue;
 		const source: SlashCommandSource = `${skill.source}-skill`;
 		const pluginName = skill.source === "plugin" ? skill.sourceLabel : undefined;
 		skillCommands[skill.source].push(
 			{
 				name: pluginName === undefined ? skill.name : `${pluginName}:${skill.name}`,
-				description: cliDescription(skill.description, source, pluginName),
+				description: cliDescription(description, source, pluginName),
 				source,
 				...(argumentHint === undefined
 					? {}
