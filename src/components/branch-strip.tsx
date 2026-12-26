@@ -22,7 +22,7 @@ import
 	pullRequestSummary,
 } from "./branch-strip-model";
 import {AnimatedDiffStat} from "./diff-stat";
-import {GithubCliStatus} from "./github-cli-status";
+import {type BranchStripTerminal, GithubCliStatus} from "./github-cli-status";
 import {isRecord} from "../lib/narrow";
 import {prGlyph} from "../lib/pr-status";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
@@ -248,10 +248,13 @@ export function BranchStrip({
 	sessionId,
 	session,
 	statusline,
+	terminal,
 }: {
 	sessionId: string;
 	session: BranchStripSession;
 	statusline: Record<string, unknown> | null;
+	/** Omitted without a live pane, which leaves the sign-in command copy-only. */
+	terminal?: BranchStripTerminal | undefined;
 })
 {
 	const [dismissed, dismiss] = useDismissed(sessionId);
@@ -313,7 +316,12 @@ export function BranchStrip({
 							{session.githubRemote === true &&
 								session.ghStatus !== undefined &&
 								session.ghStatus !== "ok" && (
-									<GithubCliStatus sessionId={sessionId} status={session.ghStatus} />
+									<GithubCliStatus
+										key={sessionId}
+										sessionId={sessionId}
+										status={session.ghStatus}
+										terminal={terminal}
+									/>
 								)}
 						</>
 					) : (

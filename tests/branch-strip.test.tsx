@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {BranchStrip} from "../src/components/branch-strip";
 import {type BranchStripSession, branchStripVisible, middleTruncate} from "../src/components/branch-strip-model";
+import type {BranchStripTerminal} from "../src/components/github-cli-status";
 import {ToastProvider} from "../src/components/toast";
 import {sessionDetailQueryOptions, sessionOpenInQueryOptions} from "../src/lib/api/sessions";
 import {installFrameQueue, stubReducedMotion} from "./helpers/frame-queue";
@@ -73,9 +74,11 @@ function renderStrip(
 	session: BranchStripSession = SESSION,
 	sessionId = "session-1",
 	statusline: Record<string, unknown> | null = STATUSLINE,
+	terminal?: BranchStripTerminal,
 ): RenderResult &
 {
 	queryClient: QueryClient;
+	setTerminal: (next: BranchStripTerminal) => void;
 	setStatusline: (next: Record<string, unknown>) => void;
 }
 {
@@ -103,10 +106,10 @@ function renderStrip(
 			githubUrl: null,
 		},
 	);
-	const tree = (line: Record<string, unknown> | null) => (
+	const tree = (line: Record<string, unknown> | null, pane = terminal) => (
 		<QueryClientProvider client={queryClient}>
 			<ToastProvider>
-				<BranchStrip sessionId={sessionId} session={session} statusline={line} />
+				<BranchStrip sessionId={sessionId} session={session} statusline={line} terminal={pane} />
 			</ToastProvider>
 		</QueryClientProvider>
 	);
@@ -114,6 +117,10 @@ function renderStrip(
 	return {
 		...view,
 		queryClient,
+		setTerminal: (next) =>
+		{
+			view.rerender(tree(statusline, next));
+		},
 		setStatusline: (next) =>
 		{
 			view.rerender(tree(next));
@@ -561,6 +568,88 @@ describe("BranchStrip", () =>
 			cleanup();
 			return found.map((button) => button.textContent);
 		};
+		const nextFrame = async () =>
+			act(async () =>
+			{
+				await new Promise((resolve) =>
+				{
+					requestAnimationFrame(resolve);
+				});
+			});
+		const run = vi.fn<BranchStripTerminal["run"]>();
+		const runInTerminal = async () =>
+		{
+			fetchMock.mockClear();
+			const view = renderStrip(
+				{
+					...SESSION,
+					githubRemote: true,
+					ghStatus: "auth",
+				},
+				"session-1",
+				STATUSLINE,
+				{
+					busy: false,
+					run,
+				},
+			);
+			const setBusy = async (busy: boolean) =>
+			{
+				view.setTerminal(
+					{
+						busy,
+						run,
+					},
+				);
+				await nextFrame();
+				return fetchMock.mock.calls.length;
+			};
+			fireEvent.click(
+				view.getByRole(
+					"button",
+					{
+						name: /GitHub CLI/,
+					},
+				),
+			);
+			await nextFrame();
+			const buttons = () =>
+				[...screen.getByRole("dialog").querySelectorAll("button")].map((button) =>
+					button.getAttribute("aria-label"),
+				);
+			const idleButtons = buttons();
+			// A turn that ends before anything was run is not the sign-in ending.
+			await setBusy(true);
+			const busyButtons = buttons();
+			const beforeRun = await setBusy(false);
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Run in terminal",
+					},
+				),
+			);
+			await nextFrame();
+			const shape =
+			{
+				idleButtons,
+				busyButtons,
+				ran: run.mock.calls,
+				open: screen.queryByRole("dialog") !== null,
+				checks:
+				{
+					beforeRun,
+					afterRun: fetchMock.mock.calls.length,
+					running: await setBusy(true),
+					finished: await setBusy(false),
+					stillIdle: await setBusy(false),
+				},
+				lastRequest: fetchMock.mock.lastCall?.[0],
+			};
+			cleanup();
+			return shape;
+		};
 		const open = async (ghStatus: "missing" | "auth") =>
 		{
 			fetchMock.mockClear();
@@ -650,6 +739,7 @@ describe("BranchStrip", () =>
 				),
 				auth: await open("auth"),
 				missing: await open("missing"),
+				runInTerminal: await runInTerminal(),
 			},
 		).toStrictEqual(
 			{
@@ -674,6 +764,23 @@ describe("BranchStrip", () =>
 					command: undefined,
 					buttons: [],
 					link: ["Install GitHub CLI", "https://cli.github.com/", "_blank"],
+				},
+				runInTerminal:
+				{
+					idleButtons: ["Run in terminal", "Copy command"],
+					busyButtons: ["Copy command"],
+					ran: [["gh auth login"]],
+					open: false,
+					// The first check is the popover opening.
+					checks:
+					{
+						beforeRun: 1,
+						afterRun: 1,
+						running: 1,
+						finished: 2,
+						stillIdle: 2,
+					},
+					lastRequest: "/api/sessions/session-1?refreshGh=1",
 				},
 			},
 		);

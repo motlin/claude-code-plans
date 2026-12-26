@@ -1,5 +1,5 @@
 import {noop, useQueryClient} from "@tanstack/react-query";
-import {useRef} from "react";
+import {type ComponentProps, useEffect, useRef} from "react";
 
 import {refreshGhStatus} from "../lib/api/sessions";
 import type {GhStatus} from "../lib/pr-status";
@@ -24,16 +24,56 @@ const TITLES =
 	auth: "Sign in to the GitHub CLI to see existing pull requests, CI status, and auto-fix for this branch.",
 };
 
+/** The session's live pane, as somewhere to run a command. */
+export interface BranchStripTerminal
+{
+	/** Working on a turn or showing a dialog, so nothing may be typed into it. */
+	busy: boolean;
+	run: (command: string) => void;
+}
+
+type PopoverActions = NonNullable<ComponentProps<typeof PopoverRoot>["actionsRef"]>["current"];
+
 /**
  * Upstream's branch-row status trigger (ca90db1b7 `J`): why `gh` can't report this branch's pull request, with the way
- * to fix it. Opening it checks `gh` again, so the trigger goes away once `gh` works.
+ * to fix it. Opening it checks `gh` again, so the trigger goes away once `gh` works. So does the terminal finishing
+ * after the sign-in was run there (upstream `ae`), each time until `gh` works: the CLI moves a sign-in that outlasts
+ * its command time limit to the background, and works again when that ends.
  */
-export function GithubCliStatus({sessionId, status}: {sessionId: string; status: Exclude<GhStatus, "ok">})
+export function GithubCliStatus({
+	sessionId,
+	status,
+	terminal,
+}: {
+	sessionId: string;
+	status: Exclude<GhStatus, "ok">;
+	terminal?: BranchStripTerminal | undefined;
+})
 {
 	const queryClient = useQueryClient();
 	const popupRef = useRef<HTMLDivElement>(null);
+	const actionsRef = useRef<PopoverActions>(null);
+	const signInRan = useRef(false);
+	const busy = terminal?.busy ?? false;
+	const wasBusy = useRef(busy);
+	useEffect(() =>
+	{
+		const finished = wasBusy.current && !busy;
+		wasBusy.current = busy;
+		if (finished && signInRan.current) void refreshGhStatus(queryClient, sessionId).catch(noop);
+	}, [busy, queryClient, sessionId]);
+	const runSignIn =
+		terminal === undefined || terminal.busy
+			? undefined
+			: (command: string) =>
+				{
+					signInRan.current = true;
+					terminal.run(command);
+					actionsRef.current?.close();
+				};
 	return (
 		<PopoverRoot
+			actionsRef={actionsRef}
 			onOpenChange={(open) =>
 			{
 				// A failed check leaves the last known status showing; the next open asks again.
@@ -59,7 +99,15 @@ export function GithubCliStatus({sessionId, status}: {sessionId: string; status:
 				<div className="flex flex-col gap-md">
 					<PopoverTitle className="text-body text-primary">{TITLES[status]}</PopoverTitle>
 					{status === "auth" ? (
-						<CommandCopyRunRow command="gh auth login" />
+						<CommandCopyRunRow
+							command="gh auth login"
+							{...(runSignIn === undefined
+								? {}
+								:
+									{
+										onRun: runSignIn,
+									})}
+						/>
 					) : (
 						<div className="flex justify-end">
 							<a

@@ -109,6 +109,7 @@ import {TerminalPaneShortcut} from "./panes/terminal-pane-shortcut";
 import {preloadTerminalPane, useRegisterTerminalPane} from "./panes/terminal-pane-entry";
 import {useStartHerdrTerminal} from "../hooks/use-herdr-terminal";
 import {BranchStrip} from "./branch-strip";
+import type {BranchStripTerminal} from "./github-cli-status";
 import {TranscriptHistoryLoader} from "./transcript-history-loader";
 import {Tooltip} from "./ui/tooltip";
 import {SessionPaneControls} from "./session-pane-controls";
@@ -2616,6 +2617,15 @@ function SessionView({
 			? "idle"
 			: "working"
 		: "none";
+	// The marker reads idle under a question dialog, where typed keys would answer it, so waiting counts as busy.
+	const branchStripTerminal: BranchStripTerminal | undefined =
+		runShellCommand === undefined
+			? undefined
+			:
+				{
+					busy: paneState !== "idle" || sessionSummaryState === "waiting",
+					run: (command) => void runShellCommand(command),
+				};
 	const submitComposer = (
 		submit: ComposerSubmit,
 		prompt: string,
@@ -3254,6 +3264,7 @@ function SessionView({
 																				sessionId={sessionId}
 																				session={data}
 																				statusline={statusline}
+																				terminal={branchStripTerminal}
 																			/>
 																		)}
 																	{!chromeHidden &&
@@ -3265,6 +3276,7 @@ function SessionView({
 																				sessionId={sessionId}
 																				session={data}
 																				statusline={statusline}
+																				terminal={branchStripTerminal}
 																			/>
 																		)}
 																	{/* With no question to draw inline, a waiting session says it needs input above the composer */}
