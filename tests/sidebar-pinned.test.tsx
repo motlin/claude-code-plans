@@ -406,7 +406,7 @@ describe("sidebar Pinned section", () =>
 		).toStrictEqual(
 			{
 				pinned: [],
-				recents: ["opened"],
+				recents: ["open"],
 			},
 		);
 	});

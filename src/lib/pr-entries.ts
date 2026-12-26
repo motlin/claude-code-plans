@@ -1,23 +1,12 @@
-import type {PrStatus} from "./pr-status";
+import {prGlyph, type GitPrState, type PrStatus} from "./pr-status";
 import type {SessionPrLink} from "./sessions";
-
-/** Upstream's PR entry states (shared-18 `me`), most urgent first in `PR_ENTRY_ORDER`. */
-export type PrEntryState =
-	| "open"
-	| "approved"
-	| "changesRequested"
-	| "conflicting"
-	| "draft"
-	| "queued"
-	| "merged"
-	| "closed";
 
 export type PrCiState = "passed" | "pending" | "failed";
 
 /** One row of upstream's "Pull requests" card (shared-18 `$i`). */
 export interface PrEntry
 {
-	state: PrEntryState;
+	state: GitPrState;
 	repo?: string;
 	number: number;
 	url?: string;
@@ -38,7 +27,7 @@ export const PR_ENTRY_ORDER =
 	queued: 5,
 	merged: 6,
 	closed: 7,
-} as const satisfies Record<PrEntryState, number>;
+} as const satisfies Record<GitPrState, number>;
 
 /** Upstream's `pB` state words at count 1. */
 const STATE_WORDS =
@@ -51,26 +40,13 @@ const STATE_WORDS =
 	queued: "Queued",
 	merged: "Merged",
 	closed: "Closed",
-} as const satisfies Record<PrEntryState, string>;
+} as const satisfies Record<GitPrState, string>;
 
 const CI_WORDS =
 {
 	pending: "Checks running",
 	failed: "Checks failed",
 } as const;
-
-/**
- * Upstream's `me`: an open PR takes its review decision, with conflicts ahead of an approval. `queued` needs a
- * merge-queue source that `PrStatus` doesn't have yet, so nothing local produces it.
- */
-function entryState(pr: PrStatus): PrEntryState
-{
-	if (pr.state !== "open") return pr.state;
-	if (pr.review === "CHANGES_REQUESTED") return "changesRequested";
-	if (pr.conflicting === true) return "conflicting";
-	if (pr.review === "APPROVED") return "approved";
-	return "open";
-}
 
 function ciState(checks: PrStatus["checks"]): PrCiState | undefined
 {
@@ -86,8 +62,7 @@ export function prEntries(pr: PrStatus | undefined, link: SessionPrLink | undefi
 	if (pr === undefined) return [];
 	const entry: PrEntry =
 	{
-		state: entryState(pr),
-		number: pr.number,
+		...prGlyph(pr),
 	};
 	if (link !== undefined) entry.repo = link.repository;
 	const url = pr.url ?? link?.url;

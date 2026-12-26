@@ -108,7 +108,9 @@ describe("PrTailGlyph", () =>
 {
 	it("renders upstream's aria-hidden title tail: a 16px git-coloured glyph per PR state", () =>
 	{
-		const glyphs = (["opened", "draft", "merged", "closed", "conflicting", "queued"] as const).map((state) =>
+		const glyphs = (
+			["open", "approved", "changesRequested", "draft", "merged", "closed", "conflicting", "queued"] as const
+		).map((state) =>
 		{
 			const {container} = render(<PrTailGlyph state={state} entries={[]} />);
 			const tail = container.querySelector("[data-pr-glyph]");
@@ -130,7 +132,7 @@ describe("PrTailGlyph", () =>
 			cleanup();
 			return result;
 		});
-		const expected = (state: string, icon: string) => (
+		const expected = (state: string, icon: string, color = state) => (
 		{
 			children: 1,
 			hidden: "true",
@@ -139,10 +141,12 @@ describe("PrTailGlyph", () =>
 			glyphSize: "16px",
 			icon,
 			size: ["16", "16"],
-			style: `color: var(--color-git-${state});`,
+			style: `color: var(--color-git-${color});`,
 		});
 		expect(glyphs).toStrictEqual([
-			expected("opened", "lucide-git-pull-request"),
+			expected("open", "lucide-git-pull-request", "opened"),
+			expected("approved", "lucide-circle-check", "opened"),
+			expected("changesRequested", "lucide-circle-x", "closed"),
 			expected("draft", "lucide-git-pull-request-draft"),
 			expected("merged", "lucide-git-merge"),
 			expected("closed", "lucide-git-pull-request-closed"),
@@ -198,7 +202,9 @@ describe("PrTailGlyph", () =>
 		vi.useFakeTimers();
 		try
 		{
-			const texts = (["opened", "draft", "merged", "closed", "conflicting", "queued"] as const).map((state) =>
+			const texts = (
+				["open", "approved", "changesRequested", "draft", "merged", "closed", "conflicting", "queued"] as const
+			).map((state) =>
 			{
 				const {container} = render(<PrTailGlyph state={state} entries={[]} />);
 				const tail = container.querySelector("[data-pr-glyph]");
@@ -214,6 +220,8 @@ describe("PrTailGlyph", () =>
 			});
 			expect(texts).toStrictEqual([
 				"Pull request · Open",
+				"Pull request · Approved",
+				"Pull request · Changes requested",
 				"Pull request · Draft",
 				"Pull request · Merged",
 				"Pull request · Closed",
@@ -239,7 +247,7 @@ describe("PrTailGlyph", () =>
 		}));
 		try
 		{
-			const {container} = render(<PrTailGlyph state="opened" entries={[]} />);
+			const {container} = render(<PrTailGlyph state="open" entries={[]} />);
 			const tail = container.querySelector("[data-pr-glyph]");
 			if (tail === null) throw new Error("no tail");
 			fireEvent.pointerEnter(tail);
@@ -274,7 +282,7 @@ describe("PrTailGlyph", () =>
 			const url = "https://github.com/o/r/pull/12";
 			const {container} = render(
 				<PrTailGlyph
-					state="opened"
+					state="open"
 					entries={[
 						{
 							state: "open",
@@ -336,7 +344,7 @@ describe("PrTailGlyph", () =>
 			state: "open" as const,
 			number,
 		});
-		const {container} = render(<PrTailGlyph state="opened" entries={[entry(1), entry(2)]} />);
+		const {container} = render(<PrTailGlyph state="open" entries={[entry(1), entry(2)]} />);
 		const tail = container.querySelector("[data-pr-glyph]");
 		expect(
 			[...(tail?.children ?? [])].map((child) => [

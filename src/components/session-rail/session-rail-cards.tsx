@@ -878,7 +878,7 @@ function ChangesBody({
 					url={prUrl}
 					number={prNumber}
 					title={prStatus?.title ?? branch ?? `#${prNumber}`}
-					prState={prStatus === null ? "opened" : prGlyph(prStatus).state}
+					prState={prStatus === null ? "open" : prGlyph(prStatus).state}
 					diff={
 						diff === null
 							? null

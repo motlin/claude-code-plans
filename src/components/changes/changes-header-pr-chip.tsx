@@ -2,7 +2,7 @@ import {useRef} from "react";
 
 import {prGlyph, type PrStatus} from "../../lib/pr-status";
 import type {PullRequestSummary} from "../branch-strip-model";
-import {GIT_PR_STATE_ICON_NAMES} from "../git-pr-state-icons";
+import {GIT_PR_STATE_ICONS} from "../git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "../git-pr-state-labels";
 import {openablePrUrl} from "../../lib/pr-url";
 import {PrLinkContextMenu} from "../pr-link-context-menu";
@@ -88,12 +88,12 @@ function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; 
 						<span className="inline-flex min-w-0 items-center gap-1">
 							<span className="-ms-1 inline-flex">
 								<Icon
-									name={state === undefined ? "GitPullRequest" : GIT_PR_STATE_ICON_NAMES[state]}
+									name={state === undefined ? "GitPullRequest" : GIT_PR_STATE_ICONS[state].icon}
 									customSize={14}
 									bold
 									style={
 									{
-										color: state === undefined ? undefined : `var(--color-git-${state})`,
+										color: state === undefined ? undefined : GIT_PR_STATE_ICONS[state].color,
 									}}
 								/>
 							</span>

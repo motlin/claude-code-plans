@@ -4813,7 +4813,7 @@ describe("ChangesPane PR chip", () =>
 		);
 	});
 
-	it("labels failing and in-progress checks, hides CI on a merged PR, and draws a conflicting PR as one", () =>
+	it("labels failing and in-progress checks, hides CI on a merged PR, and draws a conflicting or reviewed PR as one", () =>
 	{
 		const labels = [
 			{
@@ -4843,6 +4843,16 @@ describe("ChangesPane PR chip", () =>
 				state: "open" as const,
 				conflicting: true,
 			},
+			{
+				...DRAFT_56,
+				state: "open" as const,
+				review: "APPROVED" as const,
+			},
+			{
+				...DRAFT_56,
+				state: "open" as const,
+				review: "CHANGES_REQUESTED" as const,
+			},
 		].map((pr) =>
 		{
 			const view = renderWithPr(pr);
@@ -4867,6 +4877,8 @@ describe("ChangesPane PR chip", () =>
 				"var(--color-git-conflicting)",
 				["CI: all checks passed"],
 			],
+			["#56 · Approved", "lucide-circle-check", "var(--color-git-opened)", ["CI: all checks passed"]],
+			["#56 · Changes requested", "lucide-circle-x", "var(--color-git-closed)", ["CI: all checks passed"]],
 		]);
 	});
 

@@ -12,7 +12,7 @@ import
 	pullRequestSummary,
 } from "./branch-strip-model";
 import {AnimatedDiffStat} from "./diff-stat";
-import {GIT_PR_STATE_ICON_NAMES} from "./git-pr-state-icons";
+import {GIT_PR_STATE_ICONS} from "./git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
 import {type BranchStripTerminal, GithubCliStatus} from "./github-cli-status";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
@@ -155,8 +155,8 @@ function PullRequestStripContent({
 })
 {
 	const state = pr.status === undefined ? undefined : prGlyph(pr.status).state;
-	const color = state === undefined ? undefined : `var(--color-git-${state})`;
-	const Icon = state === undefined ? GitPullRequest : ICON_GLYPHS[GIT_PR_STATE_ICON_NAMES[state]];
+	const color = state === undefined ? undefined : GIT_PR_STATE_ICONS[state].color;
+	const Icon = state === undefined ? GitPullRequest : ICON_GLYPHS[GIT_PR_STATE_ICONS[state].icon];
 	const label = `#${pr.number}`;
 	const repositoryName = pr.repository?.slice(pr.repository.lastIndexOf("/") + 1).trim();
 	return (
@@ -248,7 +248,7 @@ export function BranchStrip({
 	const counts = lineCounts(statusline);
 	const branch = session.gitBranch;
 	const pr = pullRequestSummary(session);
-	const prColor = pr?.status === undefined ? undefined : `var(--color-git-${prGlyph(pr.status).state})`;
+	const prColor = pr?.status === undefined ? undefined : GIT_PR_STATE_ICONS[prGlyph(pr.status).state].color;
 
 	if (dismissed || !branchStripVisible(session, counts)) return null;
 	const narrow = width !== null && width <= HIDDEN_AT_OR_BELOW_PX;

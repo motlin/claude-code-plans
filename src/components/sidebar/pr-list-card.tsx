@@ -2,63 +2,13 @@ import {useDirection} from "@base-ui/react/direction-provider";
 import {PreviewCard} from "@base-ui/react/preview-card";
 import {useEffect, useRef, useState, type ReactElement, type SyntheticEvent} from "react";
 
-import {prEntryStateLine, type PrEntry, type PrEntryState} from "../../lib/pr-entries";
+import {prEntryStateLine, type PrEntry} from "../../lib/pr-entries";
 import {PrDiffStat} from "../diff-stat";
+import {GIT_PR_STATE_ICONS} from "../git-pr-state-icons";
 import {usePrCardContext} from "../pr-card-context";
 import {COLLISION_PADDING, POPUP_CLASS} from "../session-hover-card-classes";
-import {Icon, type IconName} from "../ui/icon";
+import {Icon} from "../ui/icon";
 import {useLayerClass} from "../ui/layer-depth";
-
-/** Upstream `Xs`: each entry state's icon and git colour (approved reads as opened, changes requested as closed). */
-const STATE_LOOKS =
-{
-	open:
-	{
-		icon: "GitPullRequest",
-		textClass: "text-git-opened",
-	},
-	approved:
-	{
-		icon: "CheckCircle",
-		textClass: "text-git-opened",
-	},
-	changesRequested:
-	{
-		icon: "XCircle",
-		textClass: "text-git-closed",
-	},
-	conflicting:
-	{
-		icon: "GitMergeConflict",
-		textClass: "text-git-conflicting",
-	},
-	draft:
-	{
-		icon: "GitPullRequestDraft",
-		textClass: "text-git-draft",
-	},
-	queued:
-	{
-		icon: "GitMergeQueue",
-		textClass: "text-git-queued",
-	},
-	merged:
-	{
-		icon: "GitMergedSimple",
-		textClass: "text-git-merged",
-	},
-	closed:
-	{
-		icon: "GitPullRequestClosed",
-		textClass: "text-git-closed",
-	},
-} as const satisfies Record<
-	PrEntryState,
-	{
-		icon: IconName;
-		textClass: string;
-	}
->;
 
 /** Upstream `hX` merged with `b1`'s py-1.5 (tailwind-merge keeps the later py). */
 const ENTRY_CLASS =
@@ -82,7 +32,7 @@ function stop(event: SyntheticEvent)
 /** Upstream `Lz` → `xo` → `lO twoLine`: one PR, as a new-tab link when it has an http(s) url. */
 function PrEntryRow({entry, rtl}: {entry: PrEntry; rtl: boolean})
 {
-	const look = STATE_LOOKS[entry.state];
+	const look = GIT_PR_STATE_ICONS[entry.state];
 	const stateLine = prEntryStateLine(entry);
 	const hasTitle = entry.title !== undefined;
 	const repoOrNumber = entry.repo !== undefined || hasTitle;

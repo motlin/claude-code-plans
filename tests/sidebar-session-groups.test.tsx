@@ -3162,7 +3162,7 @@ describe("sidebar SessionGroups", () =>
 				shown: [
 					{
 						title: "Completed newest",
-						tail: "opened",
+						tail: "open",
 						tailSlot: slot,
 						tailInSlot: true,
 						label,
@@ -5124,7 +5124,7 @@ describe("SessionGroups described rows (Show ▸ Metadata)", () =>
 			{
 				glyphs: [
 					{
-						state: "opened",
+						state: "open",
 						onLine: false,
 					},
 				],

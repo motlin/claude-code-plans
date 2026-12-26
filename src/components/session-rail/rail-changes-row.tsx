@@ -5,7 +5,7 @@ import {useShortcutKeys} from "../../hooks/use-shortcut";
 import {writeClipboardText} from "../../lib/clipboard";
 import type {GitPrState} from "../../lib/pr-status";
 import {AnimatedDiffStat} from "../diff-stat";
-import {GIT_PR_STATE_ICON_NAMES} from "../git-pr-state-icons";
+import {GIT_PR_STATE_ICONS} from "../git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "../git-pr-state-labels";
 import {useToast} from "../toast-context";
 import {cdsButtonClass} from "../ui/cds-button";
@@ -173,17 +173,6 @@ export function RailChangesRow({
 	);
 }
 
-/** Upstream `Xs`: each PR state's `--cds-text-git-*` tint (`r.tint.text`). */
-const PR_TINTS =
-{
-	opened: "text-git-opened",
-	draft: "text-git-draft",
-	merged: "text-git-merged",
-	closed: "text-git-closed",
-	conflicting: "text-git-conflicting",
-	queued: "text-git-queued",
-} satisfies Record<GitPrState, string>;
-
 /** Upstream `gr`'s stacked form: the row footnote's "{repo} #N" wrap box. */
 const WRAP_BOX_CLASS =
 	"-my-0.5 flex h-5 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-1 overflow-y-clip focus-within:flex-nowrap focus-within:overflow-y-visible";
@@ -285,9 +274,9 @@ export function RailChangesPrRow({
 					<span
 						role="img"
 						aria-label={GIT_PR_STATE_LABELS[prState]}
-						className={`inline-flex shrink-0 ${PR_TINTS[prState]}`}
+						className={`inline-flex shrink-0 ${GIT_PR_STATE_ICONS[prState].textClass}`}
 					>
-						<Icon name={GIT_PR_STATE_ICON_NAMES[prState]} size="sm" />
+						<Icon name={GIT_PR_STATE_ICONS[prState].icon} size="sm" />
 					</span>
 				</span>
 				<div className="flex min-w-0 flex-1 flex-col gap-sm">

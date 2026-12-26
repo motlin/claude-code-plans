@@ -334,30 +334,31 @@ export function ghPrLookup({
 	};
 }
 
-/** Upstream `--cds-text-git-*` states; each has a `--color-git-<state>` token in globals.css. */
-export type GitPrState = "opened" | "draft" | "merged" | "closed" | "conflicting" | "queued";
-
-const GIT_PR_STATES =
-{
-	open: "opened",
-	draft: "draft",
-	merged: "merged",
-	closed: "closed",
-} as const satisfies Record<PullRequestState, GitPrState>;
+/** Upstream's PR states (shared-18 `Xs`), which every PR icon and card entry draws. */
+export type GitPrState = PullRequestState | "approved" | "changesRequested" | "conflicting" | "queued";
 
 /**
- * A PR status's number and the git state every PR glyph draws. Upstream's `A_`: an open PR's merge conflict shows
- * unless changes were requested. Upstream also has glyphs for reviews, which `GitPrState` doesn't.
+ * Upstream's `A_`: an open PR shows requested changes, then a merge conflict, then an approval. `queued` needs a
+ * merge-queue source that `PrStatus` doesn't have yet, so nothing local produces it.
  */
+function gitPrState(pr: PrStatus): GitPrState
+{
+	if (pr.state !== "open") return pr.state;
+	if (pr.review === "CHANGES_REQUESTED") return "changesRequested";
+	if (pr.conflicting === true) return "conflicting";
+	if (pr.review === "APPROVED") return "approved";
+	return "open";
+}
+
+/** A PR status's number and the state every PR icon draws. */
 export function prGlyph(pr: PrStatus):
 {
 	number: number;
 	state: GitPrState;
 }
 {
-	const conflicting = pr.state === "open" && pr.review !== "CHANGES_REQUESTED" && pr.conflicting === true;
 	return {
 		number: pr.number,
-		state: conflicting ? "conflicting" : GIT_PR_STATES[pr.state],
+		state: gitPrState(pr),
 	};
 }

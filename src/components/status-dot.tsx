@@ -7,7 +7,7 @@ import type {GitPrState} from "../lib/pr-status";
 import type {SessionStateKind} from "../lib/session-state";
 import {TOUCH_QUERY} from "../lib/touch-reveal";
 import {useMediaQuery} from "../lib/use-phone-sheet";
-import {GIT_PR_STATE_ICON_NAMES} from "./git-pr-state-icons";
+import {GIT_PR_STATE_ICONS} from "./git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
 import {PrListCard} from "./sidebar/pr-list-card";
 import {Pulse} from "./ui/pulse";
@@ -35,14 +35,15 @@ const PR_GLYPH_STYLE =
 export function PrTailGlyph({state, entries}: {state: GitPrState; entries: readonly PrEntry[]})
 {
 	const touch = useMediaQuery(TOUCH_QUERY);
-	const Icon = ICON_GLYPHS[GIT_PR_STATE_ICON_NAMES[state]];
+	const {icon, color} = GIT_PR_STATE_ICONS[state];
+	const Icon = ICON_GLYPHS[icon];
 	const glyph = (
 		<span aria-hidden="true" data-pr-glyph={state} className={PR_GLYPH_CLASS} style={PR_GLYPH_STYLE}>
 			<Icon
 				size={16}
 				style={
 				{
-					color: `var(--color-git-${state})`,
+					color,
 				}}
 			/>
 			{entries.length > 1 && <span className="tabular-nums">{entries.length}</span>}

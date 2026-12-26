@@ -419,6 +419,21 @@ describe("BranchStrip", () =>
 			icon: "lucide-git-merge-conflict",
 			color: "var(--color-git-conflicting)",
 		},
+		{
+			state: "open" as const,
+			review: "APPROVED" as const,
+			label: "Approved",
+			icon: "lucide-circle-check",
+			color: "var(--color-git-opened)",
+		},
+		{
+			state: "open" as const,
+			review: "CHANGES_REQUESTED" as const,
+			conflicting: true,
+			label: "Changes requested",
+			icon: "lucide-circle-x",
+			color: "var(--color-git-closed)",
+		},
 	])(
 		"shows the known $label PR without misrepresenting session branch or edit totals",
 		({label, icon, color, ...status}) =>
