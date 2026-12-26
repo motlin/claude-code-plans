@@ -28,6 +28,7 @@ const state = vi.hoisted(() => (
 	home: "",
 	db: undefined as AppDb | undefined,
 	indexing: false,
+	ghStatus: null as "ok" | "missing" | "auth" | null,
 }));
 
 vi.mock("node:os", async () =>
@@ -53,6 +54,17 @@ vi.mock("../src/lib/db/indexer", async () => (
 {
 	...(await vi.importActual<typeof import("../src/lib/db/indexer")>("../src/lib/db/indexer")),
 	isCurrentlyIndexing: () => state.indexing,
+}));
+
+vi.mock("../src/lib/pr-status-service", async () => (
+{
+	...(await vi.importActual<typeof import("../src/lib/pr-status-service")>("../src/lib/pr-status-service")),
+	ghStatus: () => state.ghStatus,
+	recheckGh: async () =>
+	{
+		state.ghStatus = "ok";
+		return Promise.resolve();
+	},
 }));
 
 const projectId = "-Users-alice-projects-workflowy";
@@ -110,7 +122,7 @@ async function getDetail(id: string, indexing: boolean): Promise<unknown>
 	return get(Route, id);
 }
 
-async function get(route: unknown, id: string): Promise<unknown>
+async function get(route: unknown, id: string, query = ""): Promise<unknown>
 {
 	const handlers = (
 		route as
@@ -130,7 +142,7 @@ async function get(route: unknown, id: string): Promise<unknown>
 			{
 				id,
 			},
-			request: new Request(`http://localhost/api/sessions/${id}`),
+			request: new Request(`http://localhost/api/sessions/${id}${query}`),
 		},
 	);
 	return response.json();
@@ -140,11 +152,19 @@ describe("GET /api/sessions/$id during the first index build", () =>
 {
 	it("finds a session whose transcript is on disk but not indexed yet", async () =>
 	{
-		const body = (await getDetail(sessionId, true)) as
+		state.ghStatus = "auth";
+		onTestFinished(() =>
+		{
+			state.ghStatus = null;
+		});
+		interface Detail
 		{
 			title: string;
 			projectId: string;
-		} | null;
+			ghStatus: string;
+		}
+		const body = (await getDetail(sessionId, true)) as Detail | null;
+		const rechecked = (await get(Route, sessionId, "?refreshGh=1")) as Detail | null;
 
 		expect(
 			body === null
@@ -153,11 +173,15 @@ describe("GET /api/sessions/$id during the first index build", () =>
 					{
 						title: body.title,
 						projectId: body.projectId,
+						ghStatus: body.ghStatus,
+						recheckedGhStatus: rechecked?.ghStatus,
 					},
 		).toStrictEqual(
 			{
 				title: "Fix the flaky sync test",
 				projectId,
+				ghStatus: "auth",
+				recheckedGhStatus: "ok",
 			},
 		);
 	});

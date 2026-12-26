@@ -1,4 +1,5 @@
 import {execFile} from "node:child_process";
+import {existsSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
@@ -12,6 +13,7 @@ import
 	parseGhPrView,
 	resolvePrStatus,
 	samePrStatus,
+	type GhStatus,
 	type PrStatus,
 } from "./pr-status";
 import type {SessionEntry, SessionPrLink} from "./sessions";
@@ -34,6 +36,10 @@ export interface PrStatusService
 {
 	/** The best known PR status right now; never waits on `gh` or the disk. */
 	lookup(target: PrStatusTarget): PrStatus | null;
+	/** What the last telling `gh` call showed; null until one has. */
+	ghStatus(): GhStatus | null;
+	/** Runs `gh` once, now, to update `ghStatus()`; lookups resume when it is no longer missing. */
+	recheckGh(): Promise<void>;
 	/** Resolves once every queued refresh has settled (for tests). */
 	idle(): Promise<void>;
 	/**
@@ -42,6 +48,9 @@ export interface PrStatusService
 	 */
 	stop(): void;
 }
+
+/** Needs a token but no scope, and does not count against the rate limit it reports. */
+const GH_CHECK_ARGS = ["api", "rate_limit", "--silent"];
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -71,6 +80,15 @@ function sameDetails(a: PrDetails | null, b: PrDetails)
 		a.unresolvedReviewThreads === b.unresolvedReviewThreads &&
 		a.failingChecks.join("\u0000") === b.failingChecks.join("\u0000")
 	);
+}
+
+/** What a failed `gh` call says about `gh` itself; null for any other failure (offline, rate limited, no repository). */
+function ghStatusOfFailure(error: unknown): GhStatus | null
+{
+	if (errnoCode(error) === "ENOENT") return "missing";
+	// Exit code 4 is gh's "authentication required"; a revoked token exits 1. Both messages say to run `gh auth login`.
+	if (error instanceof Error && error.message.includes("gh auth login")) return "auth";
+	return null;
 }
 
 /**
@@ -106,7 +124,7 @@ export function createPrStatusService({
 	let queuedRefreshes = 0;
 	let changedProjects = new Set<string>();
 	let batchStartedAt = 0;
-	let ghMissing = false;
+	let ghStatus: GhStatus | null = null;
 	const stopping = new AbortController();
 	const {signal} = stopping;
 
@@ -177,6 +195,7 @@ export function createPrStatusService({
 				return;
 			}
 			const stdout = await runGh(args, cwd, signal);
+			noteGhWorks();
 			const value = kind === "view" ? parseGhPrView(stdout) : parseGhPrList(stdout);
 			entry.failures = 0;
 			entry.retryAt =
@@ -197,9 +216,34 @@ export function createPrStatusService({
 		}
 	}
 
+	function noteGhWorks()
+	{
+		if (ghStatus === "ok") return;
+		ghStatus = "ok";
+		// Lookups that failed while gh was missing or signed out would otherwise wait out up to an hour.
+		for (const entry of [...ghEntries.values(), ...detailEntries.values()])
+		{
+			if (entry.failures > 0) entry.retryAt = 0;
+		}
+	}
+
+	async function recheckGh(): Promise<void>
+	{
+		try
+		{
+			await runGh(GH_CHECK_ARGS, undefined, signal);
+			noteGhWorks();
+		}
+		catch (error)
+		{
+			// A gh that ran is installed, whatever it answered.
+			ghStatus = ghStatusOfFailure(error) ?? (ghStatus === "missing" ? null : ghStatus);
+		}
+	}
+
 	function backOff(entry: GhEntry<unknown>, error: unknown)
 	{
-		if (errnoCode(error) === "ENOENT") ghMissing = true;
+		ghStatus = ghStatusOfFailure(error) ?? ghStatus;
 		entry.failures += 1;
 		entry.retryAt = now() + Math.min(MINUTE * 2 ** (entry.failures - 1), MAX_BACKOFF_MS);
 	}
@@ -209,7 +253,9 @@ export function createPrStatusService({
 		try
 		{
 			if (signal.aborted) return;
-			const value = parseGhPrDetails(await runGh(args, undefined, signal));
+			const stdout = await runGh(args, undefined, signal);
+			noteGhWorks();
+			const value = parseGhPrDetails(stdout);
 			entry.failures = 0;
 			entry.retryAt = now() + OPEN_TTL_MS;
 			if (!sameDetails(entry.value, value))
@@ -250,7 +296,7 @@ export function createPrStatusService({
 		entry.projects.add(target.projectId);
 		if (
 			!signal.aborted &&
-			!ghMissing &&
+			ghStatus !== "missing" &&
 			!entry.pending &&
 			now() >= entry.retryAt &&
 			now() - target.mtimeMs < lookupWindowMs
@@ -300,7 +346,7 @@ export function createPrStatusService({
 			entry.projects.add(target.projectId);
 			const eligible =
 				!signal.aborted &&
-				!ghMissing &&
+				ghStatus !== "missing" &&
 				!entry.pending &&
 				now() >= entry.retryAt &&
 				now() - target.mtimeMs < lookupWindowMs &&
@@ -336,6 +382,8 @@ export function createPrStatusService({
 
 	return {
 		lookup,
+		ghStatus: () => ghStatus,
+		recheckGh,
 		idle,
 		stop: () =>
 		{
@@ -374,6 +422,12 @@ export async function runGhCommand(args: string[], cwd: string | undefined, sign
 			{
 				if (error)
 				{
+					// Node reports a deleted working directory as ENOENT too, as if `gh` itself were missing.
+					if (errnoCode(error) === "ENOENT" && cwd !== undefined && !existsSync(cwd))
+					{
+						reject(new Error(`gh cannot run in ${cwd}: no such directory`));
+						return;
+					}
 					reject(error);
 					return;
 				}
@@ -420,6 +474,18 @@ export function stopPrStatusService(): void
 export function lookupPrStatus(target: PrStatusTarget): PrStatus | null
 {
 	return service?.lookup(target) ?? null;
+}
+
+/** Whether the server's `gh` works, or null before a `gh` call has shown it (and in tests). */
+export function ghStatus(): GhStatus | null
+{
+	return service?.ghStatus() ?? null;
+}
+
+/** Runs `gh` once to update `ghStatus()`; nothing before `initPrStatusService` (tests). */
+export async function recheckGh(): Promise<void>
+{
+	await service?.recheckGh();
 }
 
 /** A session row's PR status, or null before `initPrStatusService` (tests) or without data. */

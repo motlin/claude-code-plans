@@ -40,6 +40,7 @@ type ApiHandler = (context: {
 	{
 		id: string;
 	};
+	request: Request;
 }) => Response | Promise<Response>;
 
 async function get(route: unknown, id: string): Promise<Response>
@@ -63,6 +64,7 @@ async function get(route: unknown, id: string): Promise<Response>
 				{
 					id,
 				},
+				request: new Request(`http://localhost/api/sessions/${id}`),
 			},
 		),
 	);

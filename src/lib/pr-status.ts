@@ -44,6 +44,10 @@ export const PrStatusSchema = z
 	.strict();
 export type PrStatus = z.infer<typeof PrStatusSchema>;
 
+/** Whether the server's `gh` works: installed and signed in, not on its PATH, or signed out (upstream `ghLookup`). */
+export const GhStatusSchema = z.enum(["ok", "missing", "auth"]);
+export type GhStatus = z.infer<typeof GhStatusSchema>;
+
 /** Field-by-field equality, so a checks or review change counts as a change. */
 export function samePrStatus(a: PrStatus | null | undefined, b: PrStatus | null | undefined)
 {

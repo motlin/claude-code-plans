@@ -12,11 +12,13 @@ export const Route = createFileRoute("/api/sessions/$id")(
 				{
 					GET: async ({
 						params,
+						request,
 					}: {
 						params:
 						{
 							id: string;
 						};
+						request: Request;
 					}) =>
 					{
 						const {getDb} = await import("../../lib/db");
@@ -245,7 +247,9 @@ export const Route = createFileRoute("/api/sessions/$id")(
 								: ownRepositoryPr(linkedPr, projectPath ? readOriginRepoName(projectPath) : null);
 						if (pr !== null) detail.pr = pr;
 
-						const {lookupPrStatus} = await import("../../lib/pr-status-service");
+						const {ghStatus, lookupPrStatus, recheckGh} = await import("../../lib/pr-status-service");
+						// Opening the GitHub CLI popover asks again, so signing in or installing `gh` shows without a restart.
+						if (new URL(request.url).searchParams.get("refreshGh") === "1") await recheckGh();
 						const prStatus = lookupPrStatus(
 							{
 								projectId: sessionRow.projectId,
@@ -256,6 +260,8 @@ export const Route = createFileRoute("/api/sessions/$id")(
 							},
 						);
 						if (prStatus !== null) detail.prStatus = prStatus;
+						const currentGhStatus = ghStatus();
+						if (currentGhStatus !== null) detail.ghStatus = currentGhStatus;
 
 						const planFilename = getPlanFilenameForSession(index, id);
 						if (planFilename !== null) detail.planFilename = planFilename;

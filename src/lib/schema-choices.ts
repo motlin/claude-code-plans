@@ -110,7 +110,7 @@ import type
 } from "./session-groups";
 import type {SectionGroupBySchema, SidebarSectionKindSchema} from "./sidebar-sections";
 import type {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-details";
-import type {GhPrReviewDecisionSchema, GhPrStateSchema, GhPrStatusCacheStateSchema} from "./pr-status";
+import type {GhPrReviewDecisionSchema, GhPrStateSchema, GhPrStatusCacheStateSchema, GhStatusSchema} from "./pr-status";
 import type {AutoArchiveHold} from "./auto-archive-hold";
 import type {SleepResumeState} from "./sleep-resume";
 import type {SessionMenuItemIdSchema} from "./session-menu-items";
@@ -773,6 +773,14 @@ const ghPrReviewDecisionChoices =
 	CHANGES_REQUESTED: true,
 	REVIEW_REQUIRED: true,
 } satisfies Record<z.infer<typeof GhPrReviewDecisionSchema>, true>;
+
+/** `ghStatus` in the session payload: whether the server's `gh` can answer PR lookups. */
+const ghStatusChoices =
+{
+	ok: true,
+	missing: true,
+	auth: true,
+} satisfies Record<z.infer<typeof GhStatusSchema>, true>;
 
 /** `conclusion` of a CheckRun in the `gh api graphql` PR details reply. */
 const ghCheckRunConclusionChoices =
@@ -2039,6 +2047,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	GhPrStateSchema: ghPrStateChoices,
 	GhPrStatusCacheStateSchema: ghPrStatusCacheStateChoices,
 	GhPrReviewDecisionSchema: ghPrReviewDecisionChoices,
+	GhStatusSchema: ghStatusChoices,
 	GhCheckRunConclusionSchema: ghCheckRunConclusionChoices,
 	GhStatusContextStateSchema: ghStatusContextStateChoices,
 	"SessionListPrefsSchema.groupBy": sessionGroupByLabels,

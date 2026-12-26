@@ -12,7 +12,7 @@ import
 	resolvePrStatus,
 	type PrStatus,
 } from "../src/lib/pr-status";
-import {createPrStatusService, type GhRunner} from "../src/lib/pr-status-service";
+import {createPrStatusService, runGhCommand, type GhRunner} from "../src/lib/pr-status-service";
 import {sessionRowIconKind} from "../src/lib/session-state";
 import {toSessionSummaryPayload} from "../src/lib/session-summary";
 import type {SessionEntry} from "../src/lib/sessions";
@@ -669,6 +669,77 @@ describe("createPrStatusService", () =>
 				],
 				changed: [[new Set(["-repo"])]],
 			},
+		);
+	});
+
+	it("says whether gh is missing or signed out, and a re-check runs gh once and resumes lookups", async () =>
+	{
+		const missing = Object.assign(
+			new Error("spawn gh ENOENT"),
+			{
+				code: "ENOENT",
+			},
+		);
+		const signedOut = Object.assign(
+			new Error("Command failed: gh pr list\nTo get started with GitHub CLI, please run:  gh auth login"),
+			{
+				code: 4,
+			},
+		);
+		let answer: () => string = () => "[]";
+		const fail = (error: Error) => () =>
+		{
+			throw error;
+		};
+		const runGh = vi.fn<GhRunner>(async () => Promise.resolve().then(() => answer()));
+		const {service, advance} = setup(runGh);
+		const statuses: unknown[] = [service.ghStatus()];
+		const step = async (next: () => string, run: () => unknown) =>
+		{
+			answer = next;
+			const callsBefore = runGh.mock.calls.length;
+			await run();
+			await service.idle();
+			statuses.push([service.ghStatus(), runGh.mock.calls.slice(callsBefore).map(([args]) => args.slice(0, 2))]);
+		};
+		const lookUp = () => service.lookup(target);
+		const recheck = async () => service.recheckGh();
+
+		await step(fail(new Error("rate limited")), lookUp);
+		advance(60 * MINUTE);
+		await step(fail(signedOut), lookUp);
+		await step(fail(new Error("rate limited")), recheck);
+		await step(() => "", recheck);
+		await step(() => "[]", lookUp);
+		advance(60 * MINUTE);
+		await step(fail(missing), lookUp);
+		advance(60 * MINUTE);
+		await step(() => "[]", lookUp);
+		await step(fail(missing), recheck);
+		await step(fail(new Error("offline")), recheck);
+		await step(() => "[]", lookUp);
+
+		expect(statuses).toStrictEqual([
+			null,
+			[null, [["pr", "list"]]],
+			["auth", [["pr", "list"]]],
+			["auth", [["api", "rate_limit"]]],
+			["ok", [["api", "rate_limit"]]],
+			// The failures above left the branch backing off; signing in ends that wait.
+			["ok", [["pr", "list"]]],
+			["missing", [["pr", "list"]]],
+			["missing", []],
+			["missing", [["api", "rate_limit"]]],
+			// gh ran but could not answer: it is installed, and whether it is signed in is unknown.
+			[null, [["api", "rate_limit"]]],
+			["ok", [["pr", "list"]]],
+		]);
+	});
+
+	it("does not take a deleted working directory for a missing gh", async () =>
+	{
+		await expect(runGhCommand(["--version"], "/nonexistent/worktree")).rejects.toStrictEqual(
+			new Error("gh cannot run in /nonexistent/worktree: no such directory"),
 		);
 	});
 

@@ -17,7 +17,7 @@ import {SlowCommandSchema} from "../slow-commands";
 import {SessionViewedStateSchema} from "./viewed-state";
 import {RemoteControlStateSchema, SessionBucketSchema} from "../session-state";
 import {PermissionAskEntrySchema} from "../permission-ask";
-import {PrStatusSchema} from "../pr-status";
+import {GhStatusSchema, PrStatusSchema} from "../pr-status";
 import {SessionCostStateSchema} from "../session-cost";
 import {SessionUsageStatsSchema} from "../session-usage-stats";
 import {ApiRequestLogSchema} from "../api-request-log";
@@ -179,6 +179,8 @@ export const SessionDetailResponse = z
 			pr: SessionPrLinkSchema.optional(),
 			/** The PR status service's best answer for this session, when it knows one. */
 			prStatus: PrStatusSchema.optional(),
+			/** Whether `gh` is missing or signed out on the server; absent until a `gh` call has shown which. */
+			ghStatus: GhStatusSchema.optional(),
 			/** The plan file linked to this session through `plan_sessions`. */
 			planFilename: z.string().optional(),
 			costState: SessionCostStateSchema.optional(),

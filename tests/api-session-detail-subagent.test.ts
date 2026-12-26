@@ -13,6 +13,7 @@ type ApiHandler = (context: {
 	{
 		id: string;
 	};
+	request: Request;
 }) => Response | Promise<Response>;
 
 const HOME_ROOT = "/home/testuser";
@@ -64,6 +65,7 @@ async function getDetail(id: string): Promise<Response>
 			{
 				id,
 			},
+			request: new Request(`http://localhost/api/sessions/${id}`),
 		},
 	);
 }
