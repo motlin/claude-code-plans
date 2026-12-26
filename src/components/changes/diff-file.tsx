@@ -2,7 +2,7 @@ import {VirtualizedFileDiff, getSingularPatch} from "@pierre/diffs";
 import type {FileDiffLoadedFiles, FileDiffMetadata, GetHoveredLineResult, SelectedLineRange} from "@pierre/diffs";
 import {FileDiff, GutterUtilitySlotStyles} from "@pierre/diffs/react";
 import type {FileDiffOptions} from "@pierre/diffs/react";
-import {ArrowUpRight, ChevronDown, ChevronRight} from "lucide-react";
+import {ChevronDown, ChevronRight} from "lucide-react";
 import
 {
 	type CSSProperties,
@@ -37,7 +37,6 @@ import {SHOW_MORE_LINES, expandSeparatorFromClick, relabelTrailingSeparator} fro
 import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {DisabledReason} from "../ui/disabled-reason";
-import {CDS_BUTTON_DISABLED, CDS_GHOST_PAINT_DISABLED, CDS_ICON_ONLY_DISABLED} from "../ui/cds-button-disabled";
 import {IndicatorSlot, Pulse} from "../ui/pulse";
 import type {DiffFileMark} from "../../lib/diff-file-marks";
 import {type DiffFileFacts, headerNotes, headerTooltip} from "./diff-file-notes";
@@ -235,9 +234,8 @@ export interface DiffFileHeaderProps extends DiffFileFacts
 	disabled?: boolean | undefined;
 }
 
-/** Upstream shared-944 `f4`: cds Button xs ghost iconOnly (24px, radius 6px), the same size as More and Viewed. */
-const OPEN_FILE_BUTTON_CLASS =
-	"flex size-6 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary focus-visible:text-primary aria-expanded:text-primary";
+/** Upstream shared-944 `f4`'s own ink on the Open file button: secondary at rest, primary on hover and focus. */
+const OPEN_FILE_INK_CLASS = "text-secondary hover:text-primary focus-visible:text-primary aria-expanded:text-primary";
 const HOVER_REVEAL_CLASS =
 	"opacity-0 transition-opacity group-hover/diff-file:opacity-100 group-focus-within/diff-file:opacity-100 pointer-coarse:opacity-100";
 
@@ -345,12 +343,11 @@ const VIEWED_UNAVAILABLE = "This file can’t be marked as viewed. Later changes
 const VIEWED_STALE = "Changed since you viewed it";
 
 /**
- * Upstream cds Button xs ghost iconOnly, whose paint sits on a `[data-cds-part=paint]` layer, plus `Fs` (was `lo`)
- * verbatim: a pressed check draws no selected paint, only the filled glyph, and keeps the ghost hover.
+ * Upstream's `pressedVariant="selected"` ink (`Y7`, fizzy colour only), then `Fs` (was `lo`) verbatim: a pressed check
+ * draws no selected paint, only the filled glyph, and keeps the ghost hover.
  */
-const VIEWED_BUTTON_CLASS = `cds-reset group/btn relative isolate flex size-6 cursor-pointer items-center justify-center rounded-r5 text-primary hide-focus-ring focus-visible:shadow-focus ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED} aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none`;
-const PAINT_LAYER_CLASS = "absolute -z-[1] rounded-[inherit] inset-0";
-const VIEWED_PAINT_CLASS = `absolute inset-0 rounded-[inherit] bg-transparent group-hover/btn:bg-fill-ghost-hover ${CDS_GHOST_PAINT_DISABLED}`;
+const VIEWED_PRESSED_CLASS =
+	"stacks:aria-pressed:text-primary aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none";
 
 /** Upstream `Mo`: the header's Viewed check, with the Pulse indicator and a hidden description when stale. */
 function ViewedButton({mark}: {mark: DiffFileMark})
@@ -367,30 +364,26 @@ function ViewedButton({mark}: {mark: DiffFileMark})
 					side="bottom"
 					openWhen={() => mark.canMark}
 				>
-					<button
-						type="button"
+					<CdsButton
+						size="xs"
+						variant="ghost"
+						iconOnly
+						icon={
+							<IndicatorSlot
+								icon={<Icon name={marked ? "CheckCircleFilled" : "CheckCircle"} size="sm" />}
+								indicator={stale ? <Pulse animate={false} /> : undefined}
+							/>
+						}
 						aria-label="Viewed"
-						aria-pressed={marked}
 						aria-describedby={stale ? staleId : undefined}
+						pressed={marked}
 						disabled={!mark.canMark}
-						data-cds="Button"
-						data-cds-ghost=""
-						data-cds-icon-only=""
-						data-size="xs"
 						onClick={() =>
 						{
 							mark.setMarked(!marked);
 						}}
-						className={VIEWED_BUTTON_CLASS}
-					>
-						<span aria-hidden="true" className={PAINT_LAYER_CLASS}>
-							<span data-cds-part="paint" className={VIEWED_PAINT_CLASS} />
-						</span>
-						<IndicatorSlot
-							icon={<Icon name={marked ? "CheckCircleFilled" : "CheckCircle"} size="sm" />}
-							indicator={stale ? <Pulse animate={false} /> : undefined}
-						/>
-					</button>
+						className={VIEWED_PRESSED_CLASS}
+					/>
 				</Tooltip>
 			</DisabledReason>
 			{stale && (
@@ -430,18 +423,15 @@ function ViewImageButton({onViewImage, stale}: {onViewImage: () => void; stale: 
 function OpenFileButton({onOpenFile}: {onOpenFile: () => void})
 {
 	return (
-		<button
-			type="button"
+		<CdsButton
+			size="xs"
+			variant="ghost"
+			iconOnly
+			icon={<Icon name="ArrowUpRight" size="sm" />}
 			aria-label="Open file"
-			data-cds="Button"
-			data-cds-ghost=""
-			data-cds-icon-only=""
-			data-size="xs"
 			onClick={onOpenFile}
-			className={OPEN_FILE_BUTTON_CLASS}
-		>
-			<ArrowUpRight aria-hidden="true" className="size-3" />
-		</button>
+			className={OPEN_FILE_INK_CLASS}
+		/>
 	);
 }
 

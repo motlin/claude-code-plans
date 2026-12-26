@@ -13,6 +13,8 @@ import {DIFF_RAILS_CSS} from "../src/components/changes/diff-rails";
 import {OCCURRENCE_HIGHLIGHT, useDiffOccurrenceHighlight} from "../src/components/changes/diff-occurrence-highlight";
 import {DEFAULTS, SettingsContext} from "../src/components/settings-context";
 import {preloadFileTypeIcons} from "../src/components/file-type-icons-loader";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
+import {compileAll, loadDesignSystem} from "./helpers/tailwind-design-system";
 
 /** Counts `Menu` root renders: Base UI renders nothing for a closed root, so the DOM can't show the lazy mount. */
 const menuRoots = vi.hoisted(() => (
@@ -1703,11 +1705,10 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 {
 	const FILE = "src/greet.ts";
 	const UNAVAILABLE = "This file can’t be marked as viewed. Later changes to it wouldn’t be detected.";
-	// Upstream's cds ghost Button paints on a [data-cds-part=paint] layer, which `Fs` keeps clear when pressed.
+	// Upstream's selected ghost ink (`Y7`, fizzy colour only), then `Fs`, which keeps the paint span clear when pressed.
 	const VIEWED_CLASS =
-		"cds-reset group/btn relative isolate flex size-6 cursor-pointer items-center justify-center rounded-r5 text-primary hide-focus-ring focus-visible:shadow-focus [&:disabled:not([aria-busy])]:opacity-disabled disabled:pointer-events-none stacks:[&:disabled:not([aria-busy])]:opacity-100 stacks:[&:disabled:not([aria-busy])]:text-button-disabled stacks:[&:disabled:not([aria-busy])]:[--shortcut-cap-ink:currentColor] stacks:[&:disabled:not([aria-busy])]:not-in-data-[cds=SplitDropdownButton]:[--upstream-text-button-disabled:var(--upstream-icon-only-disabled)] aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none";
-	const PAINT_CLASS =
-		"absolute inset-0 rounded-[inherit] bg-transparent group-hover/btn:bg-fill-ghost-hover stacks:group-[:disabled:not([aria-busy])]/btn:bg-transparent";
+		"stacks:aria-pressed:text-primary aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none";
+	const OPEN_FILE_CLASS = "text-secondary hover:text-primary focus-visible:text-primary aria-expanded:text-primary";
 
 	function renderMarked(
 		status: "marked" | "stale" | "none",
@@ -1857,8 +1858,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 			{
 				pressed: button.getAttribute("aria-pressed"),
 				glyph: glyph(button),
-				className: button.className,
-				paint: button.querySelector('[data-cds-part="paint"]')?.className,
+				anatomy: cdsButtonAnatomy(button),
 				tip,
 				calls: setMarked.mock.calls,
 			},
@@ -1866,14 +1866,39 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 			{
 				pressed: "true",
 				glyph: "filled",
-				className: VIEWED_CLASS,
-				paint: PAINT_CLASS,
+				anatomy: restingCdsButton("ghost", "", "xs", VIEWED_CLASS, true, true),
 				tip:
 				{
 					text: "Mark as not viewed",
 					side: "bottom",
 				},
 				calls: [[false]],
+			},
+		);
+	});
+
+	it("beats the pressed ghost's accent ink and paint in the compiled CSS", async () =>
+	{
+		const order = (await loadDesignSystem()).getClassOrder([
+			"stacks:aria-pressed:text-primary",
+			"aria-pressed:text-upstream-accent",
+		]);
+		const [selectedInk, accentInk] = order.map(([, position]) => position);
+		expect(selectedInk! > accentInk!).toBe(true);
+		// The caller's selectors carry one more attribute than the paint span's own, so they win at any rule order.
+		expect(
+			await compileAll([
+				"aria-pressed:[&_[data-cds-part=paint]]:bg-transparent",
+				"group-aria-pressed/btn:bg-upstream-accent-pressed",
+				"aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none",
+				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer",
+			]),
+		).toStrictEqual(
+			{
+				"aria-pressed:[&_[data-cds-part=paint]]:bg-transparent": String.raw`.aria-pressed\:\[\&_\[data-cds-part\=paint\]\]\:bg-transparent[aria-pressed="true"] [data-cds-part=paint] { background-color: transparent; }`,
+				"group-aria-pressed/btn:bg-upstream-accent-pressed": String.raw`:is(:where(.group\/btn)[aria-pressed="true"] .group-aria-pressed\/btn\:bg-upstream-accent-pressed) { background-color: var(--upstream-accent-pressed); }`,
+				"aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none": String.raw`@media (hover: hover) { .aria-pressed\:hover\:\[\&_\[data-cds-part\=paint\]\]\:bg-none[aria-pressed="true"]:hover [data-cds-part=paint] { background-image: none; } }`,
+				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer": String.raw`@media (forced-colors: none) { @media (hover: hover) { :is(:where(.group\/btn)[aria-pressed="true"] :is(:where(.group\/btn):hover .stacks\:group-hover\/btn\:group-aria-pressed\/btn\:layers-1-upstream-accent-layer:where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *)))) { background-image: linear-gradient(var(--color-upstream-accent-layer) 0 0); } } }`,
 			},
 		);
 	});
@@ -1956,7 +1981,12 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		const spacers = [
 			...view.container.querySelectorAll("[data-diff-file-header] > button > span[aria-hidden][data-size]"),
 		];
-		const openFile = cluster?.querySelector("button[aria-label='Open file']");
+		const openFile = screen.getByRole(
+			"button",
+			{
+				name: "Open file",
+			},
+		);
 		const viewImage = screen.getByRole(
 			"button",
 			{
@@ -1975,7 +2005,13 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 				viewImage: [viewImage.getAttribute("data-size"), viewImage.hasAttribute("data-cds-ghost")],
 				viewImageTip,
 				viewImageCalls: onViewImage.mock.calls,
-				openFile: [...(openFile?.attributes ?? [])].map((attribute) => [attribute.name, attribute.value]),
+				openFile: [
+					openFile.getAttribute("data-size"),
+					openFile.hasAttribute("data-cds-ghost"),
+					openFile.hasAttribute("data-cds-icon-only"),
+					openFile.querySelector("svg.lucide-arrow-up-right")?.getAttribute("data-cds"),
+				],
+				openFileAnatomy: cdsButtonAnatomy(openFile),
 			},
 		).toStrictEqual(
 			{
@@ -1994,18 +2030,8 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 					side: "bottom",
 				},
 				viewImageCalls: [[]],
-				openFile: [
-					["type", "button"],
-					["aria-label", "Open file"],
-					["data-cds", "Button"],
-					["data-cds-ghost", ""],
-					["data-cds-icon-only", ""],
-					["data-size", "xs"],
-					[
-						"class",
-						"flex size-6 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary focus-visible:text-primary aria-expanded:text-primary",
-					],
-				],
+				openFile: ["xs", true, true, "Icon"],
+				openFileAnatomy: restingCdsButton("ghost", "", "xs", OPEN_FILE_CLASS, true),
 			},
 		);
 	});
