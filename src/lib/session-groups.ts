@@ -443,11 +443,25 @@ function dateGroupFor(
 	};
 }
 
+/** When the session was created, or its last activity when that time is missing or later (upstream `Ro`). */
+function createdTime({createdAt, lastActivityAt}: SessionGroupRow): number
+{
+	return createdAt > 0 && createdAt <= lastActivityAt ? createdAt : lastActivityAt;
+}
+
+/** The latest activity of a family's head and nested sessions (upstream `H9`). */
+function familyActivityTime<Row extends SessionGroupRow>(head: Row, nested: ReadonlyMap<string, Row[]>): number
+{
+	return Math.max(head.lastActivityAt, ...(nested.get(head.sessionId) ?? []).map((row) => row.lastActivityAt));
+}
+
 function buildDateGroups<Row extends SessionGroupRow>(
 	rows: Row[],
 	now: number,
 	revealed: RevealedRows,
 	nested: ReadonlyMap<string, Row[]>,
+	/** The time whose local day buckets a family head. */
+	timeOf: (head: Row) => number,
 	/** A manual section's own date headings (upstream `v8`): keys prefixed with the section's. */
 	inSection = "",
 ): SessionGroup<Row>[]
@@ -463,8 +477,9 @@ function buildDateGroups<Row extends SessionGroupRow>(
 	>();
 	for (const row of rows)
 	{
-		const {key, label} = dateGroupFor(row.lastActivityAt, todayStart);
-		const dayStart = key === OLDER_GROUP_KEY ? -Infinity : startOfLocalDay(row.lastActivityAt);
+		const time = timeOf(row);
+		const {key, label} = dateGroupFor(time, todayStart);
+		const dayStart = key === OLDER_GROUP_KEY ? -Infinity : startOfLocalDay(time);
 		const existing = byDay.get(key);
 		if (existing === undefined)
 			byDay.set(
@@ -599,7 +614,13 @@ function groupResolved<Row extends SessionGroupRow>(
 		case "state":
 			return stateGroups(resolved, revealed);
 		case "date":
-			return buildDateGroups(visible, now, revealed, nested);
+			return buildDateGroups(
+				visible,
+				now,
+				revealed,
+				nested,
+				prefs.sortBy === "created" ? createdTime : (head) => familyActivityTime(head, nested),
+			);
 		case "project":
 			return buildProjectGroups(rows, visible, prefs.showEmptyGroups, nested, revealed, projectOrder);
 		case "none":
@@ -640,7 +661,7 @@ function sectionHeadings<Row extends SessionGroupRow>(
 	const prefix = `section:${section.id}:`;
 	if (section.groupBy === "date")
 	{
-		return buildDateGroups(resolved.visible, now, revealed, resolved.nested, prefix);
+		return buildDateGroups(resolved.visible, now, revealed, resolved.nested, (head) => head.lastActivityAt, prefix);
 	}
 	return section.groupBy === "status" ? stateGroups(resolved, revealed, prefix) : null;
 }

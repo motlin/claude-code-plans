@@ -938,6 +938,88 @@ describe("buildGroups date mode", () =>
 		]);
 	});
 
+	it("buckets by the family's latest activity, or by the head's created day when sorting by Created", () =>
+	{
+		const rows = [
+			row(
+				"old-but-active",
+				{
+					createdAt: NOW - 10 * DAY,
+					lastActivityAt: NOW - 60_000,
+				},
+			),
+			row(
+				"new",
+				{
+					createdAt: NOW - 120_000,
+					lastActivityAt: NOW - 120_000,
+				},
+			),
+			row(
+				"never-created",
+				{
+					createdAt: 0,
+					lastActivityAt: NOW - 2 * DAY,
+				},
+			),
+			row(
+				"created-after-active",
+				{
+					createdAt: NOW,
+					lastActivityAt: NOW - 3 * DAY,
+				},
+			),
+			row(
+				"quiet-head",
+				{
+					createdAt: NOW - 12 * DAY,
+					lastActivityAt: NOW - 10 * DAY,
+				},
+			),
+			row(
+				"active-fork",
+				{
+					createdAt: NOW - 180_000,
+					lastActivityAt: NOW - 180_000,
+					forkedFromSessionId: "quiet-head",
+				},
+			),
+		];
+		const buckets = (sortBy: SessionListPrefs["sortBy"]) =>
+			buildGroups(
+				rows,
+				prefs(
+					{
+						groupBy: "date",
+						sortBy,
+						activityDays: "all",
+					},
+				),
+				NOW,
+			).map((dateGroup) => [dateGroup.key, dateGroup.rows.map((r) => r.sessionId)]);
+
+		expect(
+			{
+				activity: buckets("activity"),
+				created: buckets("created"),
+			},
+		).toStrictEqual(
+			{
+				activity: [
+					["date-today", ["old-but-active", "new", "quiet-head"]],
+					["date-2026-09-27", ["never-created"]],
+					["date-2026-09-26", ["created-after-active"]],
+				],
+				created: [
+					["date-today", ["new"]],
+					["date-2026-09-27", ["never-created"]],
+					["date-2026-09-26", ["created-after-active"]],
+					["date-older", ["old-but-active", "quiet-head"]],
+				],
+			},
+		);
+	});
+
 	it("caps Older at 20 rows", () =>
 	{
 		const rows = Array.from(
