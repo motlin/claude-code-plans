@@ -141,8 +141,10 @@ describe("ChapterHeading", () =>
 		const editing =
 		{
 			heading: input.parentElement?.className,
+			headingId: input.parentElement?.id,
 			headingTag: input.parentElement?.tagName,
 			className: input.className,
+			dir: input.getAttribute("dir"),
 			size: input.getAttribute("size"),
 			value: input.value,
 			selection: [input.selectionStart, input.selectionEnd],
@@ -157,6 +159,22 @@ describe("ChapterHeading", () =>
 				},
 			},
 		);
+		// Enter and Escape settle the IME's candidate, not the rename.
+		for (const key of ["Enter", "Escape"])
+		{
+			fireEvent.keyDown(
+				input,
+				{
+					key,
+					isComposing: true,
+				},
+			);
+		}
+		const composing =
+		{
+			calls: [...onRename.mock.calls],
+			open: container.querySelector("input") === input,
+		};
 		fireEvent.keyDown(
 			input,
 			{
@@ -168,6 +186,7 @@ describe("ChapterHeading", () =>
 		expect(
 			{
 				editing,
+				composing,
 				calls: onRename.mock.calls,
 				after: container.querySelector("input"),
 			},
@@ -176,13 +195,20 @@ describe("ChapterHeading", () =>
 				editing:
 				{
 					heading: "text-body-semibold text-primary select-text scroll-mt-[56px]",
+					headingId: "epitaxy-ch-toolu_ch1",
 					headingTag: "H3",
 					className:
 						"min-w-0 max-w-full rounded-r2 border-0 bg-transparent p-0 outline outline-[1.5px] outline-fill-accent outline-offset-[1px] [field-sizing:content]",
+					dir: "auto",
 					size: "24",
 					value: "Staging refinement nodes",
 					selection: [0, 24],
 					focused: true,
+				},
+				composing:
+				{
+					calls: [],
+					open: true,
 				},
 				calls: [["Review the queue"]],
 				after: null,

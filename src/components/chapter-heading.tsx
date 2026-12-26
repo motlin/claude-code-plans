@@ -31,7 +31,7 @@ export function ChapterHeading({id, title, onRename}: ChapterHeadingProps)
 	return (
 		<div className={CHAPTER_WRAPPER_CLASS_NAME}>
 			{editing && canRename ? (
-				<h3 className={HEADING_CLASS_NAME}>
+				<h3 id={chapterAnchorId(id)} className={HEADING_CLASS_NAME}>
 					<ChapterTitleInput
 						title={title}
 						onDone={(next) =>
@@ -111,6 +111,7 @@ function ChapterTitleInput({title, onDone}: {title: string; onDone: (next: strin
 			aria-label="Chapter title"
 			size={Math.min(Math.max(title.length, 10), 40)}
 			className={INPUT_CLASS_NAME}
+			dir="auto"
 			value={value}
 			onChange={(event) =>
 			{
@@ -122,6 +123,12 @@ function ChapterTitleInput({title, onDone}: {title: string; onDone: (next: strin
 			}}
 			onKeyDown={(event) =>
 			{
+				// Enter and Escape settle the IME's candidate, not the rename.
+				if (event.nativeEvent.isComposing)
+				{
+					event.stopPropagation();
+					return;
+				}
 				if (event.key === "Enter")
 				{
 					event.preventDefault();
