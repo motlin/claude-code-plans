@@ -71,6 +71,13 @@ const RUNNING_ROW_TRIGGER =
 const AGENT_LIMIT = 10;
 /** Upstream `bT`: the most failed or stalled agents that move up, and the agents each "Show more" adds. */
 const AGENT_PAGE = 20;
+/** Upstream `xT`: the failed agents a collapsed phase names before it counts the rest. */
+const FAILED_LIMIT = 3;
+/** Upstream `yw` at `h-6`: a failed agent's row under its collapsed phase. */
+const FAILED_ROW = "flex h-6 w-full min-w-0 items-center gap-xs rounded px-2 text-start";
+/** Upstream `xw`: the hover, focus and open paint of a failed agent's row that opens its error. */
+const FAILED_ROW_TRIGGER =
+	"hover:bg-fill-ghost-hover focus-visible:shadow-focus focus-visible:outline-hidden active:bg-alpha-2 [&[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-selected";
 const ERROR_POPUP =
 	"epitaxy-root w-72 max-w-[calc(100vw-16px)] break-words rounded-r7 bg-[var(--menu-bg)] p-md text-body text-primary shadow-[var(--menu-shadow)] outline-none";
 
@@ -178,7 +185,80 @@ function RunningAgentStatus({agent, state, now}: {agent: WorkflowAgentEntry; sta
 	}
 }
 
-/** Upstream `wT`: one agent's row while its workflow runs. A failed agent's row opens its error (`ST`). */
+/** Upstream `ST`: a failed agent's row as the trigger of a popover with its error. */
+function AgentErrorPopover({
+	label,
+	error,
+	name,
+	className,
+	children,
+}: {
+	label: string;
+	error: string;
+	name?: string;
+	className: string;
+	children: ReactNode;
+})
+{
+	return (
+		<PopoverRoot>
+			<PopoverTrigger aria-label={name} className={className}>
+				{children}
+			</PopoverTrigger>
+			<PopoverContent side="top" align="end" sideOffset={8} className={ERROR_POPUP}>
+				<div className="flex flex-col gap-sm">
+					<PopoverTitle className="text-body text-primary">{label}</PopoverTitle>
+					<span className="block whitespace-pre-wrap break-words text-footnote text-secondary select-text">
+						{error}
+					</span>
+				</div>
+			</PopoverContent>
+		</PopoverRoot>
+	);
+}
+
+/** Upstream `kT`: the first failed agents of a running run's collapsed phase, and how many more failed. */
+function FailedAgentsList({agents}: {agents: readonly WorkflowAgentEntry[]})
+{
+	return (
+		<ul
+			role="list"
+			aria-label="Failed agents"
+			className="flex flex-col pb-1.5 text-footnote text-muted-as-secondary"
+		>
+			{agents.slice(0, FAILED_LIMIT).map((agent) => (
+				<li key={agent.index} className="flex h-6 min-w-0 items-center">
+					{agent.error ? (
+						<AgentErrorPopover
+							label={agent.label}
+							error={agent.error}
+							name={`${agent.label}: failed`}
+							className={`${FAILED_ROW} ${FAILED_ROW_TRIGGER}`}
+						>
+							<span className="flex min-w-0 flex-1 text-start whitespace-pre">
+								<span className="flex max-w-1/2 shrink-0">
+									<span className="min-w-0 truncate">{agent.label}</span>
+								</span>
+								{": "}
+								<span className="min-w-0 flex-1 truncate">{agent.error}</span>
+							</span>
+						</AgentErrorPopover>
+					) : (
+						<div className={FAILED_ROW}>
+							<span className="min-w-0 truncate">{agent.label}</span>
+							<span className="text-danger">Failed</span>
+						</div>
+					)}
+				</li>
+			))}
+			{agents.length > FAILED_LIMIT && (
+				<li className="flex h-6 items-center px-2">{`and ${agents.length - FAILED_LIMIT} more failed`}</li>
+			)}
+		</ul>
+	);
+}
+
+/** Upstream `wT`: one agent's row while its workflow runs. A failed agent's row opens its error. */
 function RunningAgentRow({agent, state, now}: {agent: WorkflowAgentEntry; state: AgentState; now: number})
 {
 	const cells = (
@@ -197,17 +277,13 @@ function RunningAgentRow({agent, state, now}: {agent: WorkflowAgentEntry; state:
 	return (
 		<div role="listitem" className="col-span-full grid grid-cols-subgrid">
 			{state === "error" && agent.error ? (
-				<PopoverRoot>
-					<PopoverTrigger className={`${RUNNING_ROW} ${RUNNING_ROW_TRIGGER}`}>{cells}</PopoverTrigger>
-					<PopoverContent side="top" align="end" sideOffset={8} className={ERROR_POPUP}>
-						<div className="flex flex-col gap-sm">
-							<PopoverTitle className="text-body text-primary">{agent.label}</PopoverTitle>
-							<span className="block whitespace-pre-wrap break-words text-footnote text-secondary select-text">
-								{agent.error}
-							</span>
-						</div>
-					</PopoverContent>
-				</PopoverRoot>
+				<AgentErrorPopover
+					label={agent.label}
+					error={agent.error}
+					className={`${RUNNING_ROW} ${RUNNING_ROW_TRIGGER}`}
+				>
+					{cells}
+				</AgentErrorPopover>
 			) : (
 				<div className={RUNNING_ROW}>{cells}</div>
 			)}
@@ -374,6 +450,7 @@ function PhaseRow({
 			taskStopped: status === "stopped",
 		},
 	);
+	const failedAgents = phase.agents.filter((_, index) => cells[index]?.state === "error");
 	const hasAgents = phase.counts.total > 0;
 	let ink = "text-ink-muted";
 	if (running)
@@ -431,6 +508,7 @@ function PhaseRow({
 					)}
 				</span>
 			</button>
+			{running && !open && failedAgents.length > 0 && <FailedAgentsList agents={failedAgents} />}
 			{open && <AgentsTable agents={phase.agents} cells={cells} status={status} now={now} />}
 		</li>
 	);

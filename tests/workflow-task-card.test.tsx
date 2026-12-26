@@ -146,6 +146,12 @@ const RUNNING_RUN = run(
 	},
 );
 
+/** The failed agents under a running run's collapsed phase. */
+const FAILED_LIST =
+{
+	name: "Failed agents",
+};
+
 function phaseLabels(): (string | null)[]
 {
 	return screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
@@ -400,7 +406,7 @@ describe("WorkflowTaskCard", () =>
 		).toBeTruthy();
 	});
 
-	it("words each state of a running run's agents, and opens a failed agent's error in a popover", () =>
+	it("words each state of a running run's agents, and opens a failed agent's error, from its row or its collapsed phase", () =>
 	{
 		const {container} = render(
 			<WorkflowTaskCard
@@ -452,6 +458,16 @@ describe("WorkflowTaskCard", () =>
 							state: "start",
 							phaseIndex: 0,
 						},
+						...[7, 8, 9].map((index) =>
+							slow(
+								index,
+								`broken-${index}`,
+								{
+									state: "error",
+									error: `Fab agent error ${index}`,
+								},
+							),
+						),
 					],
 				}}
 			/>,
@@ -464,8 +480,21 @@ describe("WorkflowTaskCard", () =>
 			["", "silent", "Failed"],
 			["", "finished", "6s"],
 			["", "waiting", "Queued"],
+			["", "broken-7", "Failed"],
+			["", "broken-8", "Failed"],
+			["", "broken-9", "Failed"],
 		]);
-		expect(rows.map((row) => row.tagName)).toStrictEqual(["DIV", "DIV", "BUTTON", "DIV", "DIV", "DIV"]);
+		expect(rows.map((row) => row.tagName)).toStrictEqual([
+			"DIV",
+			"DIV",
+			"BUTTON",
+			"DIV",
+			"DIV",
+			"DIV",
+			"BUTTON",
+			"BUTTON",
+			"BUTTON",
+		]);
 		expect(rows.map((row) => row.querySelector("[role=img]")?.getAttribute("aria-label") ?? null)).toStrictEqual([
 			null,
 			null,
@@ -473,13 +502,20 @@ describe("WorkflowTaskCard", () =>
 			null,
 			"Done",
 			null,
+			null,
+			null,
+			null,
 		]);
 		expect(container.querySelector(".sr-only")?.textContent).toBe("49.7K tokens");
 		expect(screen.getByText("Stalled 3m").className).toBe("text-warning");
-		expect(screen.getAllByText("Failed").map((word) => word.className)).toStrictEqual([
-			"text-danger",
-			"text-danger",
-		]);
+		expect(screen.getAllByText("Failed").map((word) => word.className)).toStrictEqual(
+			Array.from(
+				{
+					length: 5,
+				},
+				() => "text-danger",
+			),
+		);
 
 		fireEvent.click(rows[2] ?? document.body);
 		const popup = screen.getByRole(
@@ -492,6 +528,47 @@ describe("WorkflowTaskCard", () =>
 			"broken",
 			"Fab agent error",
 		]);
+		expect(screen.queryByRole("list", FAILED_LIST)).toBeNull();
+
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: /^Phase: Slow/u,
+				},
+			),
+		);
+		const failedList = screen.getByRole("list", FAILED_LIST);
+		expect(failedList.className).toBe("flex flex-col pb-1.5 text-footnote text-muted-as-secondary");
+		expect([...failedList.children].map((item) => item.textContent)).toStrictEqual([
+			"broken: Fab agent error",
+			"silentFailed",
+			"broken-7: Fab agent error 7",
+			"and 2 more failed",
+		]);
+		expect(
+			within(failedList)
+				.getAllByRole("button")
+				.map((button) => button.getAttribute("aria-label")),
+		).toStrictEqual(["broken: failed", "broken-7: failed"]);
+
+		fireEvent.click(
+			within(failedList).getByRole(
+				"button",
+				{
+					name: "broken-7: failed",
+				},
+			),
+		);
+		const listPopup = screen.getByRole(
+			"dialog",
+			{
+				name: "broken-7",
+			},
+		);
+		expect(
+			[...(listPopup.querySelector(".gap-sm")?.children ?? [])].map((child) => child.textContent),
+		).toStrictEqual(["broken-7", "Fab agent error 7"]);
 	});
 
 	it("lists a running phase's first 10 agents, then failed and stalled ones, and pages the rest by 20", () =>
