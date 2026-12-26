@@ -447,7 +447,11 @@ describe("ViewerMenuItems", () =>
 						<ViewerMenuItems
 							path={`${CWD}/a#b.ts`}
 							cwd={CWD}
-							content="const alice = 1;"
+							readLoaded={() => (
+							{
+								text: "const alice = 1;",
+								lossy: false,
+							})}
 							line={1}
 							attachment={attachment}
 							onAttachContext={vi.fn<AttachContextHandler>()}

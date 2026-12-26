@@ -32,9 +32,11 @@ function errorResponse(error: string, status: number, preview?: FilePreviewUnava
 
 /**
  * Raw bytes for images and downloads. Neither is size-capped, and both are
- * sandboxed so an SVG opened directly can't run script on this origin.
+ * sandboxed so an SVG opened directly can't run script on this origin. HEAD, which Download asks before it
+ * starts, opens no file.
  */
 async function streamFile(
+	method: string,
 	path: string,
 	sizeBytes: number,
 	contentType: string,
@@ -45,7 +47,7 @@ async function streamFile(
 	const {fileBodyStream} = await import("../../lib/file-stream");
 	const name = path.slice(path.lastIndexOf("/") + 1);
 	return new Response(
-		fileBodyStream(path, sizeBytes),
+		method === "HEAD" ? null : fileBodyStream(path, sizeBytes),
 		{
 			headers:
 			{
@@ -100,7 +102,7 @@ export async function handleFileRequest(
 				);
 			}
 			const contentType = download ? "application/octet-stream" : (imageType ?? "");
-			return await streamFile(file.path, file.sizeBytes, contentType, download, headers);
+			return await streamFile(request.method, file.path, file.sizeBytes, contentType, download, headers);
 		}
 
 		const {resolveConfiguredFileRoots} = await import("../../lib/config");

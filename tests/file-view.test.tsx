@@ -9,11 +9,11 @@ import {FileTypeIconSetContext} from "../src/components/file-type-icon-set-conte
 import {cutBreadcrumb} from "../src/components/files/breadcrumb-cut";
 import {FileView} from "../src/components/files/file-view";
 import {ToastProvider} from "../src/components/toast";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {decodeFilePath, encodeFilePath} from "../src/lib/api/file";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {formatFileSize} from "../src/lib/file-preview";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
+import {recordDownloads} from "./helpers/record-downloads";
 import {installWidthObservers} from "./helpers/width-observer";
 
 vi.mock("../src/lib/clipboard", () => (
@@ -1237,14 +1237,14 @@ describe("images", () =>
 						name: "File view mode",
 					},
 				),
-				download: screen
-					.getByRole(
-						"link",
+				download: cdsButtonAnatomy(
+					screen.getByRole(
+						"button",
 						{
 							name: "Download file",
 						},
-					)
-					.getAttribute("href"),
+					),
+				),
 				copy: screen.queryByRole(
 					"button",
 					{
@@ -1257,7 +1257,7 @@ describe("images", () =>
 				src: `/api/file/${encodeFilePath("/home/alice/pictures/bg.png")}`,
 				requests: [],
 				toggle: null,
-				download: `/api/file/${encodeFilePath("/home/alice/pictures/bg.png")}?download=1`,
+				download: restingCdsButton("ghost", "", "default", undefined, true),
 				copy: null,
 			},
 		);
@@ -1343,22 +1343,128 @@ describe("non-previewable files", () =>
 
 		const summary = await screen.findByText("TXT file · 6.0 MB");
 		const download = screen.getByRole(
-			"link",
+			"button",
 			{
 				name: "Download",
 			},
 		);
+		const downloads = recordDownloads();
+		fireEvent.click(download);
+		const missing = (await screen.findByText("Couldn’t download huge.txt")).closest("[data-toast]")?.textContent;
+		const downloadsWhenMissing = await downloads();
+		responses.set(
+			`${path}?download=1`,
+			{
+				status: 200,
+				body: {},
+			},
+		);
+		fireEvent.click(download);
+		await waitFor(async () =>
+		{
+			expect(await downloads()).toHaveLength(1);
+		});
 		expect(
 			{
 				summary: summary.textContent,
 				detail: screen.getByText("It’s too large to preview here.").textContent,
-				download: [download.getAttribute("href"), download.className],
+				anatomy: cdsButtonAnatomy(download),
+				missing,
+				downloadsWhenMissing,
+				downloads: await downloads(),
 			},
 		).toStrictEqual(
 			{
 				summary: "TXT file · 6.0 MB",
 				detail: "It’s too large to preview here.",
-				download: [`/api/file/${encodeFilePath(path)}?download=1`, cdsButtonClass("secondary")],
+				anatomy: restingCdsButton("secondary", "Download"),
+				missing: "Couldn’t download huge.txtThis file is no longer available.",
+				downloadsWhenMissing: [],
+				downloads: [
+					{
+						name: "",
+						url: `/api/file/${encodeFilePath(path)}?download=1`,
+					},
+				],
+			},
+		);
+	});
+
+	it("downloads a lossy file's exact bytes, or its loaded text with a warning once the file is gone", async () =>
+	{
+		const path = "/home/alice/notes/latin1.txt";
+		responses.set(
+			path,
+			{
+				status: 200,
+				body:
+				{
+					content: "caf\uFFFD\n",
+					path,
+					lossy: true,
+				},
+			},
+		);
+		responses.set(
+			`${path}?download=1`,
+			{
+				status: 200,
+				body: {},
+			},
+		);
+		const downloads = recordDownloads();
+		renderView(
+			{
+				path,
+			},
+		);
+		const download = await screen.findByRole(
+			"button",
+			{
+				name: "Download file",
+			},
+		);
+		const toasts = () => [...document.querySelectorAll("[data-toast]")].map((toast) => toast.textContent);
+
+		fireEvent.click(download);
+		await waitFor(async () =>
+		{
+			expect(await downloads()).toHaveLength(1);
+		});
+		const toastsWhenPresent = toasts();
+		responses.delete(`${path}?download=1`);
+		fireEvent.click(download);
+		await waitFor(async () =>
+		{
+			expect(await downloads()).toHaveLength(2);
+		});
+
+		expect(
+			{
+				downloads: await downloads(),
+				toastsWhenPresent,
+				toastsWhenGone: toasts(),
+			},
+		).toStrictEqual(
+			{
+				downloads: [
+					{
+						name: "",
+						url: `/api/file/${encodeFilePath(path)}?download=1`,
+					},
+					{
+						name: "latin1.txt",
+						blob:
+						{
+							type: "application/octet-stream",
+							text: "caf\uFFFD\n",
+						},
+					},
+				],
+				toastsWhenPresent: [],
+				toastsWhenGone: [
+					"Some characters in this file couldn’t be read, so the download has \uFFFD in their place.",
+				],
 			},
 		);
 	});

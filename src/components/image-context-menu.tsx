@@ -1,6 +1,7 @@
 import type {ReactElement} from "react";
 
 import {attachContext} from "../lib/context-attach";
+import {saveBlob} from "../lib/save-download";
 import {useFileRefsCwd} from "./file-refs-context";
 import {FileActionsMenuItems} from "./files/file-actions-menu";
 import {useToast} from "./toast-context";
@@ -108,23 +109,7 @@ async function saveImage(src: string, fileName: string | undefined): Promise<voi
 	const extension = extensionOf(blob.type);
 	const name =
 		fileName !== undefined && IMAGE_FILE_NAME.test(fileName) ? fileName : `image-${Date.now()}.${extension}`;
-	const url = URL.createObjectURL(blob);
-	try
-	{
-		const link = document.createElement("a");
-		link.href = url;
-		link.download = name;
-		document.body.append(link);
-		link.click();
-		link.remove();
-	}
-	finally
-	{
-		setTimeout(() =>
-		{
-			URL.revokeObjectURL(url);
-		}, 1000);
-	}
+	saveBlob(blob, name);
 }
 
 /** Upstream `A` (`$f` in the transcript menu): the Copy image and Save image rows. */

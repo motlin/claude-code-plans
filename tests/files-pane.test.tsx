@@ -713,7 +713,7 @@ describe("Files pane header", () =>
 		);
 		press(CMD_SHIFT_F);
 		await within(filesPane()).findByRole(
-			"link",
+			"button",
 			{
 				name: "Download file",
 			},
@@ -755,7 +755,7 @@ describe("Files pane header", () =>
 				// The rest of the pane keeps no second path or buttons of its own.
 				copyPath: filesPane().querySelector('button[aria-label^="Copy path"]'),
 				downloads: within(filesPane()).getAllByRole(
-					"link",
+					"button",
 					{
 						name: "Download file",
 					},

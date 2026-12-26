@@ -52,6 +52,7 @@ import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {pressEditorKey} from "./helpers/editor-key";
 import {showLazyChunks} from "./helpers/lazy-chunks";
+import {recordDownloads} from "./helpers/record-downloads";
 
 const mockedHome = vi.hoisted(() => (
 {
@@ -1949,6 +1950,7 @@ describe("FileView source editing", () =>
 
 	it("edits a writable file in place and autosaves 1000 ms after the last change, never arming the guard", async () =>
 	{
+		const downloads = recordDownloads();
 		const onDirtyChange = vi.fn<(dirty: boolean) => void>();
 		const onEditStart = vi.fn<() => void>();
 		renderView(
@@ -1992,6 +1994,24 @@ describe("FileView source editing", () =>
 			check: copy.querySelector(".lucide-check") !== null,
 			anatomy: cdsButtonAnatomy(copy),
 		};
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Download file",
+				},
+			),
+		);
+		fireEvent.contextMenu(content);
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Download file",
+				},
+			),
+		);
+		const putsWhileDownloading = puts.length;
 		act(() =>
 		{
 			vi.advanceTimersByTime(999);
@@ -2005,6 +2025,8 @@ describe("FileView source editing", () =>
 				readOnly: content.getAttribute("aria-readonly"),
 				whileTyping,
 				copiedDraft,
+				downloads: await downloads(),
+				putsWhileDownloading,
 				putsBeforeIdle,
 				puts,
 				editStarts: onEditStart.mock.calls.length,
@@ -2021,6 +2043,21 @@ describe("FileView source editing", () =>
 					check: true,
 					anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 				},
+				downloads: Array.from(
+					{
+						length: 2,
+					},
+					() => (
+					{
+						name: SOURCE_PATH.slice(SOURCE_PATH.lastIndexOf("/") + 1),
+						blob:
+						{
+							type: "application/octet-stream",
+							text: "export const a = 1;\n// one\n// two\n",
+						},
+					}),
+				),
+				putsWhileDownloading: 0,
 				putsBeforeIdle: 0,
 				puts: [
 					{

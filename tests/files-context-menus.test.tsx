@@ -43,6 +43,7 @@ import {handleRevealInFinder} from "../src/lib/open-in-finder";
 import {installLocalStorage} from "./fake-storage";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 import {showLazyChunks} from "./helpers/lazy-chunks";
+import {recordDownloads} from "./helpers/record-downloads";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -717,8 +718,9 @@ describe("tab context menu", () =>
 		);
 	});
 
-	it("Copy file contents copies the loaded text", async () =>
+	it("Copy file contents copies and Download file saves the loaded text, without asking the server again", async () =>
 	{
+		const downloads = recordDownloads();
 		await renderLoaded();
 		await openTabMenu(/agent\.ts/);
 		clickItem("Copy file contents");
@@ -726,8 +728,32 @@ describe("tab context menu", () =>
 		{
 			expect(writeClipboardText).toHaveBeenCalled();
 		});
+		await openTabMenu(/agent\.ts/);
+		const fetchesBefore = fetchCalls.length;
+		clickItem("Download file");
 
-		expect(vi.mocked(writeClipboardText).mock.calls).toStrictEqual([[AGENT_SOURCE]]);
+		expect(
+			{
+				copied: vi.mocked(writeClipboardText).mock.calls,
+				downloads: await downloads(),
+				newFetches: fetchCalls.slice(fetchesBefore),
+			},
+		).toStrictEqual(
+			{
+				copied: [[AGENT_SOURCE]],
+				downloads: [
+					{
+						name: "agent.ts",
+						blob:
+						{
+							type: "application/octet-stream",
+							text: AGENT_SOURCE,
+						},
+					},
+				],
+				newFetches: [],
+			},
+		);
 	});
 
 	it("Reload file refetches the file", async () =>

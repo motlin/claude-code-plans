@@ -19,6 +19,7 @@ import {formatUsd} from "../lib/session-cost";
 import {usePins} from "../lib/pin-store";
 import {isNestedSession} from "../lib/cached-session-families";
 import {forkDisabledReason} from "../lib/session-fork";
+import {saveUrl} from "../lib/save-download";
 import {repositoryUrl} from "../lib/session-open-in";
 import {getSessionMenuItems, type SessionMenuSession} from "../lib/session-menu-items";
 import {ArchivedBadge} from "./archived-badge";
@@ -111,14 +112,6 @@ function menuTooltipLabel(title: string): string
 		.slice(0, MENU_TOOLTIP_MAX_GRAPHEMES - 1)
 		.join("")
 		.trimEnd()}…`;
-}
-
-function downloadUrl(href: string): void
-{
-	const anchor = document.createElement("a");
-	anchor.href = href;
-	anchor.download = "";
-	anchor.click();
 }
 
 type PillIcon = React.ComponentType<
@@ -281,7 +274,7 @@ function HeaderLocalSection({
 				<MenuItem
 					onSelect={() =>
 					{
-						downloadUrl(`/api/raw?sessionId=${sessionId}`);
+						saveUrl(`/api/raw?sessionId=${sessionId}`);
 					}}
 				>
 					Download raw JSONL

@@ -408,12 +408,24 @@ describe("file viewer API", () =>
 		);
 	});
 
-	it("downloads oversized files as attachments", async () =>
+	it("downloads oversized files as attachments, and answers HEAD without opening them", async () =>
 	{
 		const oversizedPath = join(allowedRoot, "alice large.txt");
 		writeFileSync(oversizedPath, "");
 		truncateSync(oversizedPath, FILE_CONTENT_SIZE_CAP_BYTES + 1);
 		const token = encodeFilePath(oversizedPath);
+
+		const headDownload = async (path: string) =>
+			handleFileRequest(
+				new Request(
+					`http://127.0.0.1:7526/api/file/${encodeFilePath(path)}?download=1`,
+					{
+						method: "HEAD",
+					},
+				),
+				encodeFilePath(path),
+				configPath,
+			);
 
 		const response = await handleFileRequest(
 			new Request(`http://127.0.0.1:7526/api/file/${token}?download=1`),
@@ -421,12 +433,25 @@ describe("file viewer API", () =>
 			configPath,
 		);
 
+		const [head, missing] = await Promise.all([
+			headDownload(oversizedPath),
+			headDownload(join(allowedRoot, "missing.txt")),
+		]);
+
 		expect(
 			{
 				disposition: response.headers.get("Content-Disposition"),
 				contentType: response.headers.get("Content-Type"),
 				length: (await response.arrayBuffer()).byteLength,
 				status: response.status,
+				head:
+				{
+					status: head.status,
+					disposition: head.headers.get("Content-Disposition"),
+					contentLength: head.headers.get("Content-Length"),
+					body: head.body,
+				},
+				missingStatus: missing.status,
 			},
 		).toStrictEqual(
 			{
@@ -434,6 +459,14 @@ describe("file viewer API", () =>
 				contentType: "application/octet-stream",
 				length: FILE_CONTENT_SIZE_CAP_BYTES + 1,
 				status: 200,
+				head:
+				{
+					status: 200,
+					disposition: "attachment; filename*=UTF-8''alice%20large.txt",
+					contentLength: String(FILE_CONTENT_SIZE_CAP_BYTES + 1),
+					body: null,
+				},
+				missingStatus: 404,
 			},
 		);
 	});

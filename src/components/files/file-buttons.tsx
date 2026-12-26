@@ -1,15 +1,14 @@
 import {useTimedFlag} from "../../hooks/use-timed-flag";
-import {fileContentUrl} from "../../lib/api/file";
 import {writeClipboardText} from "../../lib/clipboard";
-import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {useToast} from "../toast-context";
 import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
+import {type LoadedText, useDownloadFile} from "./use-download-file";
 
 const COPIED_MS = 1500;
 
-function CopyContentsButton({copyText}: {copyText: () => string})
+function CopyContentsButton({readLoaded}: {readLoaded: () => LoadedText})
 {
 	const [copied, showCopied] = useTimedFlag(COPIED_MS);
 	const toast = useToast();
@@ -22,7 +21,7 @@ function CopyContentsButton({copyText}: {copyText: () => string})
 				aria-label="Copy file contents"
 				onClick={() =>
 				{
-					void writeClipboardText(copyText()).then((ok) =>
+					void writeClipboardText(readLoaded().text).then((ok) =>
 					{
 						if (ok) showCopied();
 						else
@@ -39,27 +38,28 @@ function CopyContentsButton({copyText}: {copyText: () => string})
 	);
 }
 
-/** The viewer's Download file and Copy file contents icon buttons. Copy is absent without `copyText`, as for an image. */
-export function FileButtons({path, copyText}: {path: string; copyText: (() => string) | undefined})
+/**
+ * The viewer's Download file and Copy file contents icon buttons. `readLoaded` reads the shown text at the click; Copy
+ * is absent without it, as for an image.
+ */
+export function FileButtons({path, readLoaded}: {path: string; readLoaded: (() => LoadedText) | undefined})
 {
+	const download = useDownloadFile();
 	return (
 		<>
 			<Tooltip content="Download file">
-				<a
-					href={fileContentUrl(
-						path,
-						{
-							download: true,
-						},
-					)}
-					download
+				<CdsButton
+					variant="ghost"
+					iconOnly
+					icon={<Icon name="Download" size="sm" />}
 					aria-label="Download file"
-					className={PANE_HEADER_ICON_BUTTON_CLASS}
-				>
-					<Icon name="Download" size="sm" />
-				</a>
+					onClick={() =>
+					{
+						download(path, readLoaded?.());
+					}}
+				/>
 			</Tooltip>
-			{copyText !== undefined && <CopyContentsButton copyText={copyText} />}
+			{readLoaded !== undefined && <CopyContentsButton readLoaded={readLoaded} />}
 		</>
 	);
 }

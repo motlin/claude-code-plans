@@ -1,13 +1,14 @@
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import type {ReactNode} from "react";
 
-import {fileContentUrl, fileViewQueryOptions} from "../../lib/api/file";
+import {fileViewQueryOptions} from "../../lib/api/file";
 import type {AttachContextHandler, ContextAttachment} from "../../lib/context-attach";
 import {canMentionPath} from "../../lib/file-mentions";
 import type {FileTabsAction} from "../../lib/file-tabs";
 import {requestFindInFile} from "../../lib/find-in-file-request";
 import {CopySubmenu, FileActionsMenuItems, OpenInSubmenu, ShowInFinderItem} from "./file-actions-menu";
 import {useCopyToClipboard} from "./use-copy-to-clipboard";
+import {type LoadedText, useDownloadFile} from "./use-download-file";
 import {MenuItem, MenuSeparator} from "../ui/menu";
 import {mentionPath, relativeToCwd} from "./mention-path";
 
@@ -94,15 +95,15 @@ export function TreeRowMenuItems({path, cwd, isDirectory, onAttachContext}: Tree
 	);
 }
 
-function CopyContentsItem({content}: {content: string | undefined})
+function CopyContentsItem({readLoaded}: {readLoaded: (() => LoadedText) | undefined})
 {
 	const copy = useCopyToClipboard();
 	return (
 		<MenuItem
-			disabled={content === undefined}
+			disabled={readLoaded === undefined}
 			onSelect={() =>
 			{
-				if (content !== undefined) copy(content);
+				if (readLoaded !== undefined) copy(readLoaded().text);
 			}}
 		>
 			Copy file contents
@@ -110,21 +111,15 @@ function CopyContentsItem({content}: {content: string | undefined})
 	);
 }
 
-function DownloadItem({path}: {path: string})
+function DownloadItem({path, readLoaded}: {path: string; readLoaded: (() => LoadedText) | undefined})
 {
+	const download = useDownloadFile();
 	return (
 		<MenuItem
-			render={
-				<a
-					href={fileContentUrl(
-						path,
-						{
-							download: true,
-						},
-					)}
-					download
-				/>
-			}
+			onSelect={() =>
+			{
+				download(path, readLoaded?.());
+			}}
 		>
 			Download file
 		</MenuItem>
@@ -154,6 +149,15 @@ export function TabMenuItems({path, cwd, onAttachContext, onRevealInTree, dispat
 		},
 	);
 	const data = file.data;
+	// The last loaded or saved text: with autosave off, an open editor's unsaved edits are not in it.
+	const readLoaded =
+		data?.kind === "text"
+			? () => (
+				{
+					text: data.content,
+					lossy: data.lossy === true,
+				})
+			: undefined;
 	return (
 		<>
 			<SharedItems
@@ -191,8 +195,8 @@ export function TabMenuItems({path, cwd, onAttachContext, onRevealInTree, dispat
 					>
 						Find in file
 					</MenuItem>
-					<CopyContentsItem content={data.kind === "text" ? data.content : undefined} />
-					<DownloadItem path={path} />
+					<CopyContentsItem readLoaded={readLoaded} />
+					<DownloadItem path={path} readLoaded={readLoaded} />
 					<MenuItem
 						onSelect={() =>
 							void queryClient.invalidateQueries(
@@ -306,8 +310,8 @@ interface ViewerMenuItemsProps
 {
 	path: string;
 	cwd: string | undefined;
-	/** The loaded text, when the viewer shows the file as text. */
-	content: string | undefined;
+	/** Reads the shown text at the click; present when the viewer shows the file as text. */
+	readLoaded: (() => LoadedText) | undefined;
 	/** The line VS Code opens at. */
 	line: number;
 	attachment: ContextAttachment;
@@ -320,7 +324,7 @@ interface ViewerMenuItemsProps
 export function ViewerMenuItems({
 	path,
 	cwd,
-	content,
+	readLoaded,
 	line,
 	attachment,
 	onAttachContext,
@@ -344,8 +348,8 @@ export function ViewerMenuItems({
 				)}
 			</SharedItems>
 			{editor !== undefined && <SourceEditorItems {...editor} />}
-			<CopyContentsItem content={content} />
-			<DownloadItem path={path} />
+			<CopyContentsItem readLoaded={readLoaded} />
+			<DownloadItem path={path} readLoaded={readLoaded} />
 			<MenuSeparator />
 			<OpenInSubmenu path={path} line={line} />
 			<ShowInFinderItem path={path} />

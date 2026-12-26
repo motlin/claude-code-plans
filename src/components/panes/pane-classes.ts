@@ -1,5 +1,5 @@
 /**
- * Upstream pane header icon buttons, for the menu and popover triggers and links that can't be a ghost icon-only
+ * Upstream pane header icon buttons, for the menu and popover triggers that can't be a ghost icon-only
  * `CdsButton`: control-height ghost squares (28px) with the 8px cds radius, in primary ink with the 5% ghost hover fill.
  */
 export const PANE_HEADER_ICON_BUTTON_CLASS =

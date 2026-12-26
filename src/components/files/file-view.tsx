@@ -45,13 +45,13 @@ import {useMarkdownEdit} from "./markdown-edit";
 import {SaveErrorBanner} from "./save-error-banner";
 import {GoToLineBar} from "./go-to-line-bar";
 import {LazySourceEditor} from "./lazy-source-editor";
+import {useDownloadFile} from "./use-download-file";
 import {useCodeLinkOpener} from "./use-code-link-opener";
 import {useFileComments} from "./use-file-comments";
 import {useFindInFile} from "./use-find-in-file";
 import type {LineSpan, SourceEditorHandle} from "./source-editor";
 import {useSourceFileSave} from "./use-source-file-save";
 import {CdsButton} from "../ui/button";
-import {cdsButtonClass} from "../ui/cds-button";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 import {BOX_ROOM_SCROLL_CLASS} from "../panes/pane-classes";
 
@@ -421,6 +421,15 @@ export function FileView({
 	const attachKeys = useShortcutKeys("attach_selection");
 	const textData = file.data?.kind === "text" ? file.data : undefined;
 	const content = textData?.content;
+	const download = useDownloadFile();
+	const readLoaded =
+		textData === undefined
+			? undefined
+			: () => (
+				{
+					text: editorRef.current?.getValue() ?? textData.content,
+					lossy: textData.lossy === true,
+				});
 	// Upstream's desktop local session: a writable text file edits in place, with no Edit button.
 	const editable = textData?.writable === true;
 	const lossy = editable && textData.lossy === true;
@@ -583,18 +592,14 @@ export function FileView({
 					detail="It’s too large to preview here."
 					fileName={path}
 				>
-					<a
-						href={fileContentUrl(
-							path,
-							{
-								download: true,
-							},
-						)}
-						download
-						className={cdsButtonClass("secondary")}
+					<CdsButton
+						onClick={() =>
+						{
+							download(path);
+						}}
 					>
 						Download
-					</a>
+					</CdsButton>
 				</ViewerMessage>
 			);
 		}
@@ -748,10 +753,7 @@ export function FileView({
 						/>
 					</span>
 				)}
-				<FileButtons
-					path={path}
-					copyText={content === undefined ? undefined : () => editorRef.current?.getValue() ?? content}
-				/>
+				<FileButtons path={path} readLoaded={readLoaded} />
 			</>
 		);
 	};
@@ -875,7 +877,7 @@ export function FileView({
 						<ViewerMenuItems
 							path={path}
 							cwd={cwd}
-							content={content}
+							readLoaded={readLoaded}
 							line={line ?? 1}
 							attachment={
 								menuSelection ??
