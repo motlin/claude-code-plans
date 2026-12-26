@@ -84,6 +84,16 @@ export const SessionDiffFileLinesResponseSchema = z
 
 type SessionDiffFileLinesResponse = z.infer<typeof SessionDiffFileLinesResponseSchema>;
 
+/** An image file's bytes on both sides of its diff, as `data:` URLs; a side is null when it has none to show. */
+export const SessionDiffFileImagesResponseSchema = z
+	.object(
+		{
+			before: z.string().nullable(),
+			after: z.string().nullable(),
+		},
+	)
+	.strict();
+
 /** A diff path made absolute against the response's `root`; absolute paths (outside-cwd session edits) pass through. */
 export function resolveAbsoluteDiffPath(root: string, path: string): string
 {

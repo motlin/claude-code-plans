@@ -7,6 +7,7 @@ import
 	formatDiffScope,
 	parseDiffScope,
 	resolveAbsoluteDiffPath,
+	SessionDiffFileImagesResponseSchema,
 	SessionDiffFileLinesResponseSchema,
 	SessionDiffFileResponseSchema,
 	type SessionDiffFileResponse,
@@ -20,9 +21,10 @@ import
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {parseJsonlRecord, type JsonlRecord} from "../src/lib/schemas";
-import {buildScopeDiff, listScopes, readDiffFileSides} from "../src/lib/session-diff";
+import {buildScopeDiff, listScopes, readDiffFileImages, readDiffFileSides} from "../src/lib/session-diff";
 import
 {
+	handleSessionDiffImagesRequest,
 	handleSessionDiffRequest,
 	handleSessionDiffScopesRequest,
 	resolveRepoRoot,
@@ -32,6 +34,8 @@ import {runGit} from "./git-fixture";
 
 const SESSION_ID = "session-diff-100";
 const LARGE_LINE_COUNT = 2100;
+const PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP4DwABAQEAsTj2FAAAAABJRU5ErkJggg==";
+const PNG_2X1 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAAC0lEQVR4nGP4/x8AAwAB//wl3FEAAAAASUVORK5CYII=";
 
 let db: AppDb;
 let repository: string;
@@ -172,6 +176,7 @@ function dependencies(overrides: Partial<SessionDiffHandlerDependencies> = {}): 
 		readRecords: async () => Promise.resolve(sessionRecords(repository)),
 		resolveRepoRoot: async (directory) => Promise.resolve(directory),
 		readDiffFileSides: async (root, scope, file) => readDiffFileSides(root, scope, file),
+		readDiffFileImages: async (root, scope, file) => readDiffFileImages(root, scope, file),
 		...overrides,
 	};
 }
@@ -947,6 +952,160 @@ describe("handleSessionDiffRequest &lines=1 (upstream getDiffFileContent)", () =
 				},
 			},
 		]);
+	});
+});
+
+describe("handleSessionDiffImagesRequest (upstream fetchFileImages)", () =>
+{
+	function writeImage(path: string, base64: string): void
+	{
+		writeFileSync(join(repository, path), Buffer.from(base64, "base64"));
+	}
+
+	async function requestImages(
+		parameters: Record<string, string>,
+		overrides: Partial<SessionDiffHandlerDependencies> = {},
+	)
+	{
+		const response = await handleSessionDiffImagesRequest(SESSION_ID, query(parameters), dependencies(overrides));
+		const body: unknown = await response.json();
+		return {
+			status: response.status,
+			body: response.status === 200 ? SessionDiffFileImagesResponseSchema.parse(body) : body,
+		};
+	}
+
+	it("serves an image's bytes before and after the change, null for a side that doesn't exist", async () =>
+	{
+		insertSession(repository);
+		writeImage("a.png", PNG_1X1);
+		writeImage("deleted.png", PNG_1X1);
+		writeImage("old.png", PNG_2X1);
+		git("add", "a.png", "deleted.png", "old.png");
+		git("commit", "--quiet", "--message", "Add images.");
+		const sha = git("rev-parse", "HEAD");
+		writeImage("a.png", PNG_2X1);
+		git("rm", "--quiet", "deleted.png");
+		git("mv", "old.png", "renamed.png");
+		writeImage("added.png", PNG_2X1);
+
+		const requests = [
+			["uncommitted", "a.png"],
+			["uncommitted", "added.png"],
+			["uncommitted", "deleted.png"],
+			["uncommitted", "renamed.png"],
+			// The commit's own bytes, not the working tree's.
+			[`commit:${sha}`, "a.png"],
+		] as const;
+		const results = [];
+		for (const [scope, path] of requests)
+			results.push(
+				await requestImages(
+					{
+						scope,
+						path,
+					},
+				),
+			);
+
+		const small = `data:image/png;base64,${PNG_1X1}`;
+		const wide = `data:image/png;base64,${PNG_2X1}`;
+		expect(results).toStrictEqual(
+			[
+				[small, wide],
+				[null, wide],
+				[small, null],
+				[wide, wide],
+				[null, small],
+			].map(([before, after]) => (
+			{
+				status: 200,
+				body:
+				{
+					before,
+					after,
+				},
+			})),
+		);
+	});
+
+	it("refuses a path that isn't an image, and answers other refusals as &lines=1 does", async () =>
+	{
+		insertSession(repository);
+		writeImage("a.png", PNG_1X1);
+		const requests: [Record<string, string>, Partial<SessionDiffHandlerDependencies>][] = [
+			[
+				{
+					scope: "uncommitted",
+				},
+				{},
+			],
+			[
+				{
+					scope: "branch",
+					path: "keep.txt",
+				},
+				{},
+			],
+			[
+				{
+					scope: "everything",
+					path: "a.png",
+				},
+				{},
+			],
+			[
+				{
+					scope: "uncommitted",
+					path: "../outside.png",
+				},
+				{},
+			],
+			[
+				{
+					scope: "uncommitted",
+					path: "a.png",
+				},
+				{
+					readDiffFileImages: async () => Promise.resolve(null),
+				},
+			],
+			[
+				{
+					scope: "session",
+					path: "chart.png",
+				},
+				{
+					readRecords: async () =>
+						Promise.resolve([
+							userPrompt("prompt-1", "Add chart"),
+							writeResult("result-1", join(repository, "chart.png"), "fake\n"),
+						]),
+				},
+			],
+		];
+		const results = [];
+		for (const [parameters, overrides] of requests) results.push(await requestImages(parameters, overrides));
+
+		expect(results).toStrictEqual(
+			(
+				[
+					[400, "Not an image path"],
+					[400, "Not an image path"],
+					[400, "Invalid diff scope"],
+					[404, "File not in diff"],
+					[404, "File not in diff"],
+					[404, "No checkout"],
+				] as const
+			).map(([status, error]) => (
+			{
+				status,
+				body:
+				{
+					error,
+				},
+			})),
+		);
 	});
 });
 

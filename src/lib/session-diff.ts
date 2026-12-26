@@ -25,7 +25,7 @@ export interface RunGitOptions
 /** Runs git with an argv array (never a shell) and resolves to stdout. */
 export type RunGit = (cwd: string, arguments_: string[], options?: RunGitOptions) => Promise<string>;
 
-const execRunGit: RunGit = async (cwd, arguments_, options = {}) =>
+const execGitBytes = async (cwd: string, arguments_: string[], options: RunGitOptions = {}): Promise<Buffer> =>
 	new Promise((resolve, reject) =>
 	{
 		execFile(
@@ -33,7 +33,7 @@ const execRunGit: RunGit = async (cwd, arguments_, options = {}) =>
 			arguments_,
 			{
 				cwd,
-				encoding: "utf8",
+				encoding: "buffer",
 				maxBuffer: MAX_GIT_OUTPUT_BYTES,
 			},
 			(
@@ -43,7 +43,7 @@ const execRunGit: RunGit = async (cwd, arguments_, options = {}) =>
 							code?: number | string;
 					  })
 					| null,
-				stdout: string,
+				stdout: Buffer,
 			) =>
 			{
 				if (error && !(options.allowDifferences === true && error.code === 1))
@@ -55,6 +55,9 @@ const execRunGit: RunGit = async (cwd, arguments_, options = {}) =>
 			},
 		);
 	});
+
+const execRunGit: RunGit = async (cwd, arguments_, options) =>
+	(await execGitBytes(cwd, arguments_, options)).toString("utf8");
 
 export interface NoGit
 {
@@ -450,7 +453,7 @@ function isInside(root: string, target: string): boolean
 	return relativePath !== "" && !relativePath.startsWith("..") && !isAbsolute(relativePath);
 }
 
-const readWorkingTreeFile: ReadWorkingFile = async (root, path) =>
+async function readWorkingTreeBytes(root: string, path: string, maxBytes: number): Promise<Buffer | null>
 {
 	try
 	{
@@ -458,14 +461,17 @@ const readWorkingTreeFile: ReadWorkingFile = async (root, path) =>
 		const target = await realpath(join(realRoot, path));
 		if (!isInside(realRoot, target)) return null;
 		const info = await stat(target);
-		if (!info.isFile() || info.size > MAX_FILE_SIDE_BYTES) return null;
-		return await readFile(target, "utf8");
+		if (!info.isFile() || info.size > maxBytes) return null;
+		return await readFile(target);
 	}
 	catch
 	{
 		return null;
 	}
-};
+}
+
+const readWorkingTreeFile: ReadWorkingFile = async (root, path) =>
+	(await readWorkingTreeBytes(root, path, MAX_FILE_SIDE_BYTES))?.toString("utf8") ?? null;
 
 /** A checkout-relative path that stays inside the checkout (no absolute path, no climbing out with `..`). */
 function isCheckoutPath(path: string): boolean
@@ -488,23 +494,38 @@ async function showBlob(runGit: RunGit, root: string, revision: string, path: st
 	}
 }
 
+interface DiffFileLocation
+{
+	path: string;
+	oldPath?: string | undefined;
+	status: DiffFileStatus;
+}
+
+/** How to read one side of a diff file; each reader gives null for a side it can't read. */
+interface SideReaders<Side>
+{
+	readBlob: (revision: string, path: string) => Promise<Side | null>;
+	readWorking: (path: string) => Promise<Side | null>;
+}
+
+interface Sides<Side>
+{
+	before: Side | null;
+	after: Side | null;
+}
+
 /**
  * Both sides of one file of a scope's diff, read from the checkout at `root` (the repository toplevel, which git diff
  * paths are relative to): `<base>:<oldPath>` through git for the old side, and the working tree (or `<sha>:<path>` for
  * a commit) for the new side. Null when a path would leave the checkout.
  */
-export async function readDiffFileSides(
+async function readSides<Side>(
 	root: string,
 	scope: DiffScope,
-	file:
-	{
-		path: string;
-		oldPath?: string | undefined;
-		status: DiffFileStatus;
-	},
-	runGit: RunGit = execRunGit,
-	readWorkingFile: ReadWorkingFile = readWorkingTreeFile,
-): Promise<DiffFileSides | null>
+	file: DiffFileLocation,
+	runGit: RunGit,
+	{readBlob, readWorking}: SideReaders<Side>,
+): Promise<Sides<Side> | null>
 {
 	const oldPath = file.oldPath ?? file.path;
 	if (!isCheckoutPath(file.path) || !isCheckoutPath(oldPath)) return null;
@@ -522,19 +543,76 @@ export async function readDiffFileSides(
 			oldRevision = `${scope.sha}^`;
 			break;
 	}
-	const oldText = file.status === "added" ? null : await showBlob(runGit, root, oldRevision, oldPath);
-	let newText: string | null = null;
+	const before = file.status === "added" ? null : await readBlob(oldRevision, oldPath);
+	let after: Side | null = null;
 	if (file.status !== "deleted")
 	{
-		newText =
-			scope.kind === "commit"
-				? await showBlob(runGit, root, scope.sha, file.path)
-				: await readWorkingFile(root, file.path);
+		after = scope.kind === "commit" ? await readBlob(scope.sha, file.path) : await readWorking(file.path);
 	}
 	return {
-		oldText,
-		newText,
+		before,
+		after,
 	};
+}
+
+/** Both sides of one diff file as text (see `readSides`). */
+export async function readDiffFileSides(
+	root: string,
+	scope: DiffScope,
+	file: DiffFileLocation,
+	runGit: RunGit = execRunGit,
+	readWorkingFile: ReadWorkingFile = readWorkingTreeFile,
+): Promise<DiffFileSides | null>
+{
+	const sides = await readSides(
+		root,
+		scope,
+		file,
+		runGit,
+		{
+			readBlob: async (revision, path) => showBlob(runGit, root, revision, path),
+			readWorking: async (path) => readWorkingFile(root, path),
+		},
+	);
+	return sides === null
+		? null
+		:
+			{
+				oldText: sides.before,
+				newText: sides.after,
+			};
+}
+
+/** Both sides of one image file's diff as raw bytes; null = no such side, or unreadable. */
+export type DiffFileImages = Sides<Buffer>;
+
+/** Both sides of one diff file as bytes (see `readSides`), as large as git output may be. */
+export async function readDiffFileImages(
+	root: string,
+	scope: DiffScope,
+	file: DiffFileLocation,
+): Promise<DiffFileImages | null>
+{
+	return readSides(
+		root,
+		scope,
+		file,
+		execRunGit,
+		{
+			readBlob: async (revision, path) =>
+			{
+				try
+				{
+					return await execGitBytes(root, ["show", `${revision}:${path}`]);
+				}
+				catch
+				{
+					return null;
+				}
+			},
+			readWorking: async (path) => readWorkingTreeBytes(root, path, MAX_GIT_OUTPUT_BYTES),
+		},
+	);
 }
 
 const C_ESCAPES: Record<string, number> =

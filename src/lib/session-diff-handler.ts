@@ -8,6 +8,7 @@ import
 	formatDiffScope,
 	parseDiffScope,
 	SessionDiffErrorResponseSchema,
+	SessionDiffFileImagesResponseSchema,
 	SessionDiffFileLinesResponseSchema,
 	SessionDiffFileResponseSchema,
 	SessionDiffResponseSchema,
@@ -18,13 +19,16 @@ import
 } from "./api/session-diff";
 import {getDb} from "./db";
 import * as schema from "./db/schema";
+import {imageContentType} from "./file-preview";
 import {parseJsonlRecord, type JsonlRecord} from "./schemas";
 import
 {
 	buildScopeDiff,
 	listScopes,
+	readDiffFileImages,
 	readDiffFileSides,
 	type DiffFile,
+	type DiffFileImages,
 	type DiffFileSides,
 	type DiffScope,
 	type DiffScopes,
@@ -57,6 +61,12 @@ export interface SessionDiffHandlerDependencies
 		scope: DiffScope,
 		file: Pick<DiffFile, "path" | "oldPath" | "status">,
 	): Promise<DiffFileSides | null>;
+	/** Both sides of one image file as bytes; null when its path would leave the checkout. */
+	readDiffFileImages(
+		root: string,
+		scope: DiffScope,
+		file: Pick<DiffFile, "path" | "oldPath" | "status">,
+	): Promise<DiffFileImages | null>;
 }
 
 function defaultDependencies(): SessionDiffHandlerDependencies
@@ -69,6 +79,7 @@ function defaultDependencies(): SessionDiffHandlerDependencies
 		readRecords,
 		resolveRepoRoot,
 		readDiffFileSides: async (root, scope, file) => readDiffFileSides(root, scope, file),
+		readDiffFileImages: async (root, scope, file) => readDiffFileImages(root, scope, file),
 	};
 }
 
@@ -369,6 +380,22 @@ async function resolveDiff(
 	};
 }
 
+function fileLocation({path, oldPath, status}: DiffFile): Pick<DiffFile, "path" | "oldPath" | "status">
+{
+	return oldPath === undefined
+		?
+			{
+				path,
+				status,
+			}
+		:
+			{
+				path,
+				oldPath,
+				status,
+			};
+}
+
 /** `GET /api/sessions/$id/diff?scope=…&ws=0|1[&file=<path>[&lines=1]]` */
 export async function handleSessionDiffRequest(
 	sessionId: string,
@@ -398,23 +425,7 @@ export async function handleSessionDiffRequest(
 		{
 			// Upstream desktop `getDiffFileContent(cwd, mergeBase, path, prevPath)`: session edits have no checkout to read.
 			if (diff.gitScope === undefined) return errorResponse("No checkout", 404);
-			const {path, oldPath, status} = file;
-			const sides = await resolvedDependencies.readDiffFileSides(
-				diff.root,
-				diff.gitScope,
-				oldPath === undefined
-					?
-						{
-							path,
-							status,
-						}
-					:
-						{
-							path,
-							oldPath,
-							status,
-						},
-			);
+			const sides = await resolvedDependencies.readDiffFileSides(diff.root, diff.gitScope, fileLocation(file));
 			if (sides === null) return errorResponse("File not in diff", 404);
 			return jsonResponse(
 				SessionDiffFileLinesResponseSchema.parse(
@@ -453,6 +464,49 @@ export async function handleSessionDiffRequest(
 			},
 		),
 	);
+}
+
+/** `GET /api/sessions/$id/diff/images?path=<path>&scope=…`: a changed image's bytes before and after, as data URLs. */
+export async function handleSessionDiffImagesRequest(
+	sessionId: string,
+	parameters: URLSearchParams,
+	dependencies?: SessionDiffHandlerDependencies,
+): Promise<Response>
+{
+	if (!sessionId) return errorResponse("A session id is required", 400);
+	const scope = parseDiffScope(parameters.get("scope") ?? "branch");
+	if (scope === null) return errorResponse("Invalid diff scope", 400);
+	const path = parameters.get("path") ?? "";
+	const contentType = imageContentType(path);
+	if (contentType === null) return errorResponse("Not an image path", 400);
+
+	const resolvedDependencies = dependencies ?? defaultDependencies();
+	const session = findSession(resolvedDependencies.index, sessionId);
+	if ("error" in session) return session.error;
+
+	const diff = await resolveDiff(resolvedDependencies, session.location, scope, false);
+	if (diff.kind === "error") return diff.response;
+	const file = diff.files.find((candidate) => candidate.path === path);
+	if (file === undefined) return errorResponse("File not in diff", 404);
+	if (diff.gitScope === undefined) return errorResponse("No checkout", 404);
+	const images = await resolvedDependencies.readDiffFileImages(diff.root, diff.gitScope, fileLocation(file));
+	if (images === null) return errorResponse("File not in diff", 404);
+
+	// A rename can change the extension, so each side is typed by its own path.
+	const beforeType = imageContentType(file.oldPath ?? path);
+	return jsonResponse(
+		SessionDiffFileImagesResponseSchema.parse(
+			{
+				before: beforeType === null ? null : dataUrl(beforeType, images.before),
+				after: dataUrl(contentType, images.after),
+			},
+		),
+	);
+}
+
+function dataUrl(contentType: string, bytes: Buffer | null): string | null
+{
+	return bytes === null ? null : `data:${contentType};base64,${bytes.toString("base64")}`;
 }
 
 /** `GET /api/sessions/$id/diff/scopes` */
