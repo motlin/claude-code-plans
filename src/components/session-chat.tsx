@@ -173,7 +173,7 @@ import type {MessageSessionLine, SessionLine, SessionContentBlock, ToolResultInf
 import type {SessionWorkflowRun, TranscriptCut} from "../lib/api/sessions";
 import {workflowCallName, workflowSummary} from "../lib/workflow-name";
 import {rewindLayout, type RewindMarkerPlacement} from "../lib/rewind-layout";
-import type {ToolUseBlock} from "../lib/schemas";
+import type {ContextUsageTwin, ToolUseBlock} from "../lib/schemas";
 import
 {
 	coalesceSameTarget,
@@ -285,6 +285,8 @@ import
 	MermaidSourceStoreContext,
 } from "../lib/mermaid-find";
 import {asRecord, isKeyOf} from "../lib/narrow";
+import {breakdownFromTwin} from "../lib/context-breakdown";
+import type {McpServerSummary} from "../lib/api/customize";
 import {toolMarkActivity} from "../lib/working-mark-activity";
 import
 {
@@ -315,6 +317,8 @@ export interface SessionChatProps
 	lines: SessionLine[];
 	toolResultMap: Map<string, ToolResultInfo>;
 	allowedImageRoots?: readonly string[];
+	/** The home directory memory paths are read under; without it a context card's memory files are not links. */
+	homeRoot?: string;
 	subagents?: Subagent[];
 	showThinking?: boolean;
 	showTools?: boolean;
@@ -391,6 +395,7 @@ export interface SessionChatProps
 const NO_REWIND_CUTS: ReadonlyMap<string, readonly TranscriptCut[]> = new Map();
 const NO_REWOUND_UUIDS: ReadonlySet<string> = new Set();
 const NO_RUNNING_CALLS: ReadonlySet<string> = new Set();
+const NO_MCP_SERVERS: readonly McpServerSummary[] = [];
 const NO_WORKFLOW_RUNS: readonly SessionWorkflowRun[] = [];
 
 /** Workflow runs are rare, so the card and its progress model load only when a transcript draws one. */
@@ -406,6 +411,15 @@ const WorkflowCard = React.lazy(async () =>
 const ReportFindingsCard = React.lazy(async () =>
 {
 	const {ReportFindingsCard: Card} = await import("./report-findings-card");
+	return {
+		default: Card,
+	};
+});
+
+/** `/context` results are rare too, so the breakdown card loads when a transcript has one. */
+const ContextWindowCard = React.lazy(async () =>
+{
+	const {ContextWindowCard: Card} = await import("./session-rail/context-breakdown");
 	return {
 		default: Card,
 	};
@@ -765,7 +779,13 @@ function collectAssistantDisplaySpans(
 		// Upstream sends a hook's message as a synthetic assistant text between a call and its result,
 		// and draws a compaction's status row inside the span it follows, the span's actions after it.
 		// A hook_notice is an item pushed into the open assistant entry, so the actions follow it too.
-		if (isHookSystemMessageLine(line) || line.type === "hook-notice" || compactionStatuses.has(line.lineIndex))
+		// So is a `/context` card.
+		if (
+			isHookSystemMessageLine(line) ||
+			line.type === "hook-notice" ||
+			contextUsageOf(line) !== null ||
+			compactionStatuses.has(line.lineIndex)
+		)
 		{
 			if (current !== undefined)
 			{
@@ -1038,6 +1058,7 @@ export const SessionChat = React.memo(function SessionChat({
 	lines,
 	toolResultMap: recordedResults,
 	allowedImageRoots = EMPTY_IMAGE_ROOTS,
+	homeRoot = "",
 	subagents = NO_SUBAGENTS,
 	showThinking = false,
 	showTools = true,
@@ -1532,6 +1553,7 @@ export const SessionChat = React.memo(function SessionChat({
 																sessionId={sessionId}
 																toolResultMap={toolResultMap}
 																allowedImageRoots={allowedImageRoots}
+																homeRoot={homeRoot}
 																subagentLookup={subagentLookup}
 																isSubagentSession={isSubagentSession}
 																showThinking={showThinking}
@@ -1629,6 +1651,7 @@ interface LineRenderProps
 	sessionId: string;
 	toolResultMap: Map<string, ToolResultInfo>;
 	allowedImageRoots: readonly string[];
+	homeRoot: string;
 	subagentLookup: SubagentLookup;
 	isSubagentSession: boolean;
 	showThinking: boolean;
@@ -3721,18 +3744,55 @@ function withQueuedPrompts(lines: SessionLine[]): SessionLine[]
 	return result ?? lines;
 }
 
+/** What a `/context` run measured, when its record carries it: outside Verbose the row draws as a card. */
+function contextUsageOf(line: SessionLine): ContextUsageTwin | null
+{
+	return line.type === "system" && line.subtype === "local_command" ? (line.contextUsage ?? null) : null;
+}
+
+/** A `/context` result (upstream's `kind: "context"` item): the Context window card in place of the printed table. */
+function ContextUsageRow({
+	usage,
+	homeRoot,
+	footer,
+	recordIndex,
+}: {
+	usage: ContextUsageTwin;
+	homeRoot: string;
+	footer: React.ReactNode;
+	recordIndex: number;
+})
+{
+	return (
+		<div data-record-index={recordIndex} className={`group/msg flex flex-col w-full ${TURN_GAP_CLASS}`}>
+			{/* In-app Find passes over the card, as over any tool body. */}
+			<div data-find-omitted="">
+				<Suspense fallback={null}>
+					<ContextWindowCard
+						breakdown={breakdownFromTwin(usage, "")}
+						homeRoot={homeRoot}
+						mcpServers={NO_MCP_SERVERS}
+					/>
+				</Suspense>
+			</div>
+			{footer}
+		</div>
+	);
+}
+
 /**
  * Upstream draws a local command's output that the CLI logged as a system
  * record ("Kept model as `Fable 5.1`", "Diff panel shown") as assistant prose
  * in the reply it follows, so outside Verbose each non-empty one reads as an
- * assistant text line; the user-record stdout stays hidden.
+ * assistant text line; the user-record stdout stays hidden. A `/context`
+ * result with its measurements stays as it is, for ContextUsageRow.
  */
 function withLocalCommandProse(lines: SessionLine[]): SessionLine[]
 {
 	let result: SessionLine[] | null = null;
 	for (const [index, line] of lines.entries())
 	{
-		if (line.type !== "system" || line.subtype !== "local_command") continue;
+		if (line.type !== "system" || line.subtype !== "local_command" || contextUsageOf(line) !== null) continue;
 		const output = localCommandOutput(line.content);
 		if (output === "") continue;
 		result ??= [...lines];
@@ -4681,6 +4741,32 @@ function buildSessionListEntries(
 					element: (
 						<ContextRefreshRow
 							refresh={contextRefresh}
+							footer={footerFor(line)}
+							recordIndex={line.lineIndex}
+						/>
+					),
+				},
+			);
+			i++;
+			continue;
+		}
+
+		const contextUsage = verbose ? null : contextUsageOf(line);
+		if (contextUsage !== null)
+		{
+			prevVisibleType = "assistant";
+			entries.push(
+				{
+					key: `line-${line.lineIndex}`,
+					startRecordIndex: line.lineIndex,
+					isPrompt: false,
+					kind: "assistant_other",
+					assistantSpan: displaySpans?.get(line.lineIndex),
+					replyHead: line,
+					element: (
+						<ContextUsageRow
+							usage={contextUsage}
+							homeRoot={renderProps.homeRoot}
 							footer={footerFor(line)}
 							recordIndex={line.lineIndex}
 						/>
@@ -6381,6 +6467,7 @@ function isLineVisible(
 	if (line.type === "system")
 	{
 		if (line.subtype === "stop_hook_summary") return verbose;
+		if (!verbose && contextUsageOf(line) !== null) return true;
 		return showSystemBanners;
 	}
 	if (line.type === "attachment")

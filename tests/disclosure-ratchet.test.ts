@@ -27,9 +27,11 @@ import {describe, expect, it} from "vite-plus/test";
  * message box's tab (message-box-overlay.tsx, upstream `yt`'s ghost cds Button with aria-expanded) slides the box off the
  * pane's foot without unmounting it, so it raised the ceiling from 56. The Background tasks pane's family toggle
  * (upstream `_L`'s own plain button, not the cds Collapsible) shows an agent's detail and nested rows as its flat
- * siblings in one piece, so it raised the ceiling from 57.
+ * siblings in one piece, so it raised the ceiling from 57. The transcript's Context window card (ContextWindowCard)
+ * copies upstream's own plain header button (ce96f5751 `B`), whose meter stays between it and the legend it opens, so
+ * it raised the ceiling from 58.
  */
-const DISCLOSURE_CEILING = 58;
+const DISCLOSURE_CEILING = 59;
 
 /** The opening tag around `index`: from the nearest `<Name` before it to the next `<` after it. */
 function enclosingTag(source: string, index: number): string

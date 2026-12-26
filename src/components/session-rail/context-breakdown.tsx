@@ -14,7 +14,13 @@ import
 import {flushSync} from "react-dom";
 
 import {formatTokenCount} from "../../lib/composer-state";
-import {buildContextLegend, type ContextBreakdown, type ContextLegendRow} from "../../lib/context-breakdown";
+import
+{
+	buildContextLegend,
+	type ContextBreakdown,
+	type ContextLegend,
+	type ContextLegendRow,
+} from "../../lib/context-breakdown";
 import type {McpServerSummary} from "../../lib/api/customize";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
 import {toMdSlug} from "../../lib/md-slug";
@@ -803,63 +809,121 @@ function CardSwatch({row}: {row: ContextLegendRow})
 	);
 }
 
-/**
- * The usage ring popover's breakdown (upstream ce96f5751 `V` with `layout: "card"` and `compact`): the stacked meter
- * with its readout, then, while the section is expanded, the legend rows and the popover-style deferred groups. The
- * section's own toggle carries the summary, so there is no headline or inner toggle.
- */
-export function ContextBreakdownCard({
+interface ContextCardProps
+{
+	breakdown: ContextBreakdown;
+	homeRoot: string;
+	mcpServers: readonly McpServerSummary[];
+}
+
+/** The card layout's meter with its readout, then, once expanded, the legend rows and the popover-style groups. */
+function ContextCardMeter({
 	breakdown,
-	liveTokens,
+	contextLegend: {legend, meterCategories, meterValues, barTotal},
+	size,
 	expanded,
 	homeRoot,
 	mcpServers,
-}: {
-	breakdown: ContextBreakdown;
-	liveTokens: number | null;
+}: ContextCardProps &
+{
+	contextLegend: ContextLegend;
+	size: "sm" | "md";
 	expanded: boolean;
-	homeRoot: string;
-	mcpServers: readonly McpServerSummary[];
 })
 {
-	const {legend, meterCategories, meterValues, barTotal} = buildContextLegend(breakdown, liveTokens);
 	const lists = expanders(breakdown, homeRoot, mcpServers);
 	return (
+		<StackedMeterGroup categories={meterCategories} size={size} formatValue={formatTokenCount}>
+			<StackedMeter className="shrink-0" values={meterValues} total={barTotal} readout label="Context window" />
+			<Collapse expanded={expanded}>
+				<div className="flex flex-col">
+					{keyed(legend).map(({key, row}, index) => (
+						<div
+							key={key}
+							data-context-card-row=""
+							className={`flex items-center gap-1 text-footnote ${index > 0 ? "mt-pad-xs" : ""}`}
+						>
+							<CardSwatch row={row} />
+							<span className="text-primary flex-1 truncate">{row.name}</span>
+							<span className="text-secondary shrink-0 tabular-nums">{formatTokenCount(row.tokens)}</span>
+							<span className="text-primary shrink-0 tabular-nums min-w-[44px] text-end whitespace-nowrap">
+								{row.kind === "deferred" || breakdown.rawMaxTokens <= 0
+									? "—"
+									: `${((row.tokens / breakdown.rawMaxTokens) * 100).toFixed(1)}%`}
+							</span>
+						</div>
+					))}
+					{lists.map((list) => (
+						<PopoverGroup key={list.key} label={list.label} rows={list.rows} />
+					))}
+				</div>
+			</Collapse>
+		</StackedMeterGroup>
+	);
+}
+
+/**
+ * The usage ring popover's breakdown (upstream ce96f5751 `V` with `layout: "card"` and `compact`). The section's own
+ * toggle carries the summary and the open state, so there is no headline or inner toggle.
+ */
+export function ContextBreakdownCard({
+	liveTokens,
+	expanded,
+	...card
+}: ContextCardProps &
+{
+	liveTokens: number | null;
+	expanded: boolean;
+})
+{
+	return (
 		<div className="flex flex-col gap-xs">
-			<StackedMeterGroup categories={meterCategories} size="sm" formatValue={formatTokenCount}>
-				<StackedMeter
-					className="shrink-0"
-					values={meterValues}
-					total={barTotal}
-					readout
-					label="Context window"
+			<ContextCardMeter
+				{...card}
+				contextLegend={buildContextLegend(card.breakdown, liveTokens)}
+				size="sm"
+				expanded={expanded}
+			/>
+		</div>
+	);
+}
+
+/**
+ * A `/context` result in the transcript (upstream c7b80eb8e `v`: the same card without `compact`): bordered, with a
+ * header that names the window's use and toggles the legend. It starts closed and keeps its own state.
+ */
+export function ContextWindowCard(card: ContextCardProps)
+{
+	const [open, setOpen] = useState(false);
+	const contextLegend = buildContextLegend(card.breakdown, null);
+	const pct = Math.min(100, Math.round(contextLegend.usedPct));
+	return (
+		<div
+			data-context-card=""
+			className="flex flex-col gap-xs p-[12px] rounded-lg shadow-[0_0_0_1px_var(--cds-border)] max-w-[520px]"
+		>
+			<button
+				type="button"
+				aria-expanded={open}
+				onClick={() =>
+				{
+					setOpen((value) => !value);
+				}}
+				className="flex items-center gap-xs min-w-0 text-start outline-none focus-visible:shadow-focus rounded"
+			>
+				<Icon name="ProgressQuarter" size="sm" className="text-secondary shrink-0" />
+				<span className="text-body text-primary shrink-0">Context window</span>
+				<span className="text-footnote text-muted-as-secondary tabular-nums truncate flex-1 text-end">
+					{`${formatTokenCount(contextLegend.usedTokens)} / ${formatTokenCount(card.breakdown.rawMaxTokens)} (${pct}%)`}
+				</span>
+				<Icon
+					name="CaretRight"
+					customSize={14}
+					rotate={open ? 90 : 0}
+					className="text-secondary transition-transform duration-fast motion-reduce:transition-none"
 				/>
-				<Collapse expanded={expanded}>
-					<div className="flex flex-col">
-						{keyed(legend).map(({key, row}, index) => (
-							<div
-								key={key}
-								data-context-card-row=""
-								className={`flex items-center gap-1 text-footnote ${index > 0 ? "mt-pad-xs" : ""}`}
-							>
-								<CardSwatch row={row} />
-								<span className="text-primary flex-1 truncate">{row.name}</span>
-								<span className="text-secondary shrink-0 tabular-nums">
-									{formatTokenCount(row.tokens)}
-								</span>
-								<span className="text-primary shrink-0 tabular-nums min-w-[44px] text-end whitespace-nowrap">
-									{row.kind === "deferred" || breakdown.rawMaxTokens <= 0
-										? "—"
-										: `${((row.tokens / breakdown.rawMaxTokens) * 100).toFixed(1)}%`}
-								</span>
-							</div>
-						))}
-						{lists.map((list) => (
-							<PopoverGroup key={list.key} label={list.label} rows={list.rows} />
-						))}
-					</div>
-				</Collapse>
-			</StackedMeterGroup>
+			</button>
+			<ContextCardMeter {...card} contextLegend={contextLegend} size="md" expanded={open} />
 		</div>
 	);
 }

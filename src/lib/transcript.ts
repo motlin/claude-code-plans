@@ -38,7 +38,7 @@ import {recapText} from "./recap-text";
 import {isInterruptedToolResult, isNeverRanToolResult, type ToolResultInterruptionInput} from "./tool-interruption";
 import {deniedReply} from "./tool-rejection";
 import {capDetails, parseHookMessage} from "./hook-prompt-block";
-import {JsonlRecordSchema} from "./runtime-schemas";
+import {ContextUsageTwinSchema, JsonlRecordSchema} from "./runtime-schemas";
 import {extractSessionTitle} from "./prompt-title";
 import
 {
@@ -403,6 +403,8 @@ const SystemLineSchema = z.object(
 				},
 			)
 			.optional(),
+		/** What a `/context` run measured, which its card draws in place of the printed table. */
+		contextUsage: ContextUsageTwinSchema.optional(),
 		url: z.string().optional(),
 		originalModel: z.string().optional(),
 		fallbackModel: z.string().optional(),
@@ -940,6 +942,18 @@ function parseWithInvalidToolInputs(
 		record: reparsed.data,
 		invalidToolInputIds: [...invalid.values()].map(({id}) => id),
 	};
+}
+
+/**
+ * A `/context` record whose usage the schema rejects, reparsed without it: upstream then draws the
+ * record's printed table, so the bad usage must not cost the whole line.
+ */
+function parseWithoutContextUsage(obj: unknown, error: z.ZodError): JsonlRecord | undefined
+{
+	if (!isRecord(obj) || obj["type"] !== "system") return undefined;
+	if (!error.issues.every((issue) => issue.path[0] === "contextUsage")) return undefined;
+	const {contextUsage: _contextUsage, ...rest} = obj;
+	return JsonlRecordSchema.safeParse(rest).data;
 }
 
 /** Keys a queued command and its queue-operation share: the command uuid, the delivery id, or both. */
@@ -1629,7 +1643,15 @@ function* processRecordBatchSteps(
 		}
 		else
 		{
-			const salvaged = parseWithInvalidToolInputs(obj, parsed.error);
+			const withoutUsage = parseWithoutContextUsage(obj, parsed.error);
+			const salvaged =
+				withoutUsage === undefined
+					? parseWithInvalidToolInputs(obj, parsed.error)
+					:
+						{
+							record: withoutUsage,
+							invalidToolInputIds: undefined,
+						};
 			if (salvaged === undefined)
 			{
 				sessionLines.push(buildUnparsedLine(obj, lineIndex, parsed.error));
@@ -2163,6 +2185,9 @@ function* processRecordBatchSteps(
 			if (record.cronKind !== undefined) systemLine.cronKind = record.cronKind;
 			if (record.noOpStreak !== undefined) systemLine.noOpStreak = record.noOpStreak;
 			if (commandRun !== undefined) systemLine.commandRun = commandRun;
+			// Upstream's `Th` reads a usage without a window as none, so its record keeps the printed table.
+			if (record.contextUsage !== undefined && record.contextUsage.raw_max_tokens > 0)
+				systemLine.contextUsage = record.contextUsage;
 			if (record.url !== undefined) systemLine.url = record.url;
 			if (record.originalModel !== undefined) systemLine.originalModel = record.originalModel;
 			if (record.fallbackModel !== undefined) systemLine.fallbackModel = record.fallbackModel;

@@ -393,6 +393,154 @@ describe("local command output", () =>
 		);
 		expect(prose.slice(-texts.length)).toStrictEqual(texts);
 	});
+
+	const contextUsage =
+	{
+		model: "claude-test-model",
+		total_tokens: 41_200,
+		raw_max_tokens: 200_000,
+		percentage: 21,
+		categories: [
+			{
+				name: "System prompt",
+				tokens: 3_200,
+				kind: "used",
+			},
+			{
+				name: "Messages",
+				tokens: 38_000,
+				kind: "used",
+			},
+			{
+				name: "Skills",
+				tokens: 0,
+				kind: "used",
+			},
+			{
+				name: "Free space",
+				tokens: 158_800,
+				kind: "free",
+			},
+		],
+		mcp_tools: [],
+		memory_files: [
+			{
+				path: "/Users/test/.claude/projects/-Users-test-app/memory/notes.md",
+				type: "Project",
+				tokens: 1_200,
+			},
+		],
+		agents: [],
+	};
+	const contextRecord = (usage: unknown) => (
+	{
+		type: "system",
+		subtype: "local_command",
+		uuid: "00000000-0000-4000-8000-000000000001",
+		timestamp: "2000-01-01T00:00:00.000Z",
+		content: "<local-command-stdout>Test context table</local-command-stdout>",
+		commandRun:
+		{
+			command: "context",
+			args: "",
+		},
+		contextUsage: usage,
+	});
+	const proseOf = (container: HTMLElement) =>
+		Array.from(
+			container.querySelectorAll("[data-testid=transcript-row][data-perf-row=assistant_text] p"),
+			(paragraph) => paragraph.textContent,
+		);
+
+	it("draws a /context result as upstream's collapsed Context window card, whose header opens the legend", async () =>
+	{
+		const {lines, toolResultMap} = processTranscript([contextRecord(contextUsage)]);
+		const {container, findByRole} = render(
+			<SessionChat
+				sessionId="test-session"
+				lines={lines}
+				toolResultMap={toolResultMap}
+				homeRoot="/Users/test"
+				shouldScrollToEnd={false}
+				transcriptMode="normal"
+			/>,
+		);
+		const header = await findByRole(
+			"button",
+			{
+				name: /^Context window/,
+			},
+		);
+		const state = () => (
+		{
+			cards: Array.from(container.querySelectorAll("[data-context-card]"), (card) => card.className),
+			expanded: header.getAttribute("aria-expanded"),
+			header: Array.from(header.querySelectorAll("span"), (span) => span.textContent),
+			caret: header.querySelector<SVGElement>("svg:last-child")?.style.getPropertyValue("--cds-icon-rotate"),
+			rows: Array.from(container.querySelectorAll("[data-context-card-row]"), (row) => row.textContent),
+			prose: proseOf(container),
+		});
+		const collapsed =
+		{
+			cards: ["flex flex-col gap-xs p-[12px] rounded-lg shadow-[0_0_0_1px_var(--cds-border)] max-w-[520px]"],
+			expanded: "false",
+			header: ["Context window", "41.2K / 200K (21%)"],
+			caret: "",
+			rows: [],
+			prose: [],
+		};
+		expect(state()).toStrictEqual(collapsed);
+		fireEvent.click(header);
+		expect(state()).toStrictEqual(
+			{
+				...collapsed,
+				expanded: "true",
+				caret: "90deg",
+				rows: ["Messages38K19.0%", "System prompt3.2K1.6%", "Free space158.8K79.4%"],
+			},
+		);
+		fireEvent.click(
+			await findByRole(
+				"button",
+				{
+					name: /^Memory files/,
+				},
+			),
+		);
+		expect(
+			Array.from(container.querySelectorAll("[data-context-card] a"), (link) => link.getAttribute("href")),
+		).toStrictEqual(["/memory/-Users-test-app/notes"]);
+	});
+
+	it.each([
+		[
+			"malformed",
+			{
+				model: 1,
+			},
+		],
+		[
+			"windowless",
+			{
+				...contextUsage,
+				raw_max_tokens: 0,
+			},
+		],
+	])("keeps a /context result with %s usage as prose", (_name, usage) =>
+	{
+		const container = renderRecords([contextRecord(usage)]);
+		expect(
+			{
+				cards: container.querySelectorAll("[data-context-card]").length,
+				prose: proseOf(container),
+			},
+		).toStrictEqual(
+			{
+				cards: 0,
+				prose: ["Test context table"],
+			},
+		);
+	});
 });
 
 describe("agent completion row placement", () =>

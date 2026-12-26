@@ -3704,6 +3704,9 @@ function SessionView({
 																											allowedImageRoots={
 																												data.imageRoots
 																											}
+																											homeRoot={
+																												data.homeRoot
+																											}
 																											subagents={
 																												subagents
 																											}

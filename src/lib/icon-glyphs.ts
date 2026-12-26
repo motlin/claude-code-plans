@@ -385,6 +385,35 @@ function usageGauge(needle: string)
 	};
 }
 
+/** Upstream's `ProgressQuarter`: a ring with its first quarter filled. */
+function ProgressQuarter({strokeWidth, ...props}: GlyphProps)
+{
+	return createElement(
+		"svg",
+		{
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth,
+			...svgAttributes(props),
+		},
+		createElement(
+			"path",
+			{
+				d: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+			},
+		),
+		createElement(
+			"path",
+			{
+				d: "M12 6a6 6 0 0 1 6 6h-6Z",
+				fill: "currentColor",
+				stroke: "none",
+			},
+		),
+	);
+}
+
 /** Upstream's `UsageGaugeMiddle` (approaching a limit): the needle straight up. */
 const UsageGaugeMiddle = usageGauge("M12 13.2V8.86");
 
@@ -397,6 +426,7 @@ export const DRAWN_GLYPHS =
 	CaretDownSmall,
 	CaretRightFilled,
 	CheckCircleFilled,
+	ProgressQuarter,
 	Reorder,
 	StopFilled,
 	UsageGaugeHigh,

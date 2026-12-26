@@ -60,12 +60,15 @@ export function autocompactBufferTokens(
 export function breakdownFromTwin(twin: ContextUsageTwin, fetchedAt: string): ContextBreakdown
 {
 	return {
-		categories: twin.categories.map(({name, tokens, kind}) => (
-		{
-			name,
-			tokens,
-			kind,
-		})),
+		// Upstream's `Th` leaves out categories that hold nothing.
+		categories: twin.categories
+			.filter(({tokens}) => tokens > 0)
+			.map(({name, tokens, kind}) => (
+			{
+				name,
+				tokens,
+				kind,
+			})),
 		totalTokens: twin.total_tokens,
 		rawMaxTokens: twin.raw_max_tokens,
 		percentage: twin.percentage,
