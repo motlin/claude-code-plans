@@ -60,6 +60,7 @@ import {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "../src/lib
 import
 {
 	GhPrMergeableSchema,
+	GhPrMergeStateStatusSchema,
 	GhPrReviewDecisionSchema,
 	GhPrStateSchema,
 	GhPrStatusCacheStateSchema,
@@ -162,6 +163,7 @@ const ROOTS: ReadonlyArray<readonly [string, unknown]> = [
 	["PullRequestStateSchema", PullRequestStateSchema],
 	["GhPrStateSchema", GhPrStateSchema],
 	["GhPrMergeableSchema", GhPrMergeableSchema],
+	["GhPrMergeStateStatusSchema", GhPrMergeStateStatusSchema],
 	["GhPrStatusCacheStateSchema", GhPrStatusCacheStateSchema],
 	["GhPrReviewDecisionSchema", GhPrReviewDecisionSchema],
 	["GhStatusSchema", GhStatusSchema],

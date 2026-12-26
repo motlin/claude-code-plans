@@ -8,12 +8,16 @@ import {ghPrDetailsLookup, parseGhPrDetails, type PrDetails} from "./pr-details"
 import
 {
 	ghPrLookup,
+	keepKnownConflict,
+	mergeConflicts,
 	parseGhPrList,
 	parseGhPrStatusCache,
 	parseGhPrView,
 	resolvePrStatus,
 	samePrStatus,
+	type GhPrAnswer,
 	type GhStatus,
+	type MergeVerdict,
 	type PrStatus,
 } from "./pr-status";
 import type {SessionEntry, SessionPrLink} from "./sessions";
@@ -64,6 +68,8 @@ const CHANGE_BATCH_MS = 10 * 1000;
 interface GhEntry<T = PrStatus | null>
 {
 	value: T;
+	/** What `value.conflicting` came from, so a known conflict can outlast GitHub's UNKNOWN. */
+	verdict: MergeVerdict | null;
 	retryAt: number;
 	failures: number;
 	pending: boolean;
@@ -81,6 +87,17 @@ function sameDetails(a: PrDetails | null, b: PrDetails)
 		a.conflicting === b.conflicting &&
 		a.failingChecks.join("\u0000") === b.failingChecks.join("\u0000")
 	);
+}
+
+/** The answer's PR status with its `conflicting` flag, keeping a conflict already known for the same open PR. */
+function withConflicts(entry: GhEntry, {status, verdict}: GhPrAnswer): PrStatus
+{
+	const samePr = entry.value?.number === status.number && (status.state === "open" || status.state === "draft");
+	entry.verdict = keepKnownConflict(samePr ? entry.verdict : null, verdict);
+	return {
+		...status,
+		...mergeConflicts(entry.verdict),
+	};
 }
 
 /** What a failed `gh` call says about `gh` itself; null for any other failure (offline, rate limited, no repository). */
@@ -197,7 +214,8 @@ export function createPrStatusService({
 			}
 			const stdout = await runGh(args, cwd, signal);
 			noteGhWorks();
-			const value = kind === "view" ? parseGhPrView(stdout) : parseGhPrList(stdout);
+			const answer = kind === "view" ? parseGhPrView(stdout) : parseGhPrList(stdout);
+			const value = answer === null ? null : withConflicts(entry, answer);
 			entry.failures = 0;
 			entry.retryAt =
 				now() + (value?.state === "merged" || value?.state === "closed" ? FINAL_TTL_MS : OPEN_TTL_MS);
@@ -256,7 +274,13 @@ export function createPrStatusService({
 			if (signal.aborted) return;
 			const stdout = await runGh(args, undefined, signal);
 			noteGhWorks();
-			const value = parseGhPrDetails(stdout);
+			const {details, verdict} = parseGhPrDetails(stdout);
+			entry.verdict = keepKnownConflict(entry.verdict, verdict);
+			const value =
+			{
+				...details,
+				...mergeConflicts(entry.verdict),
+			};
 			entry.failures = 0;
 			entry.retryAt = now() + OPEN_TTL_MS;
 			if (!sameDetails(entry.value, value))
@@ -287,6 +311,7 @@ export function createPrStatusService({
 			entry =
 			{
 				value: null,
+				verdict: null,
 				retryAt: 0,
 				failures: 0,
 				pending: false,
@@ -337,6 +362,7 @@ export function createPrStatusService({
 				entry =
 				{
 					value: null,
+					verdict: null,
 					retryAt: 0,
 					failures: 0,
 					pending: false,

@@ -30,42 +30,76 @@ const PR_LINK =
 
 describe("parseGhPrList", () =>
 {
-	it("maps `gh pr list --json number,state,isDraft,additions,deletions,mergeable` rows to a PR status", () =>
+	it("maps `gh pr list --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus` rows to a PR status", () =>
 	{
 		expect(
 			[
-				'[{"number":6,"state":"OPEN","isDraft":true,"additions":12345,"deletions":678,"mergeable":"CONFLICTING"}]',
-				'[{"number":7,"state":"OPEN","isDraft":false,"additions":10,"deletions":2,"mergeable":"MERGEABLE"}]',
-				'[{"number":8,"state":"MERGED","isDraft":false,"additions":0,"deletions":0,"mergeable":"UNKNOWN"}]',
-				'[{"number":9,"state":"CLOSED","isDraft":false,"additions":1,"deletions":1,"mergeable":"UNKNOWN"}]',
+				'[{"number":6,"state":"OPEN","isDraft":true,"additions":12345,"deletions":678,"headRefOid":"head-1","mergeable":"CONFLICTING","mergeStateStatus":"DIRTY"}]',
+				'[{"number":7,"state":"OPEN","isDraft":false,"additions":10,"deletions":2,"headRefOid":"head-1","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}]',
+				'[{"number":8,"state":"MERGED","isDraft":false,"additions":0,"deletions":0,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
+				'[{"number":9,"state":"CLOSED","isDraft":false,"additions":1,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
 				"[]",
 			].map(parseGhPrList),
 		).toStrictEqual([
 			{
-				number: 6,
-				state: "draft",
-				additions: 12345,
-				deletions: 678,
-				conflicting: true,
+				status:
+				{
+					number: 6,
+					state: "draft",
+					additions: 12345,
+					deletions: 678,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "CONFLICTING",
+					mergeStateStatus: "DIRTY",
+				},
 			},
 			{
-				number: 7,
-				state: "open",
-				additions: 10,
-				deletions: 2,
-				conflicting: false,
+				status:
+				{
+					number: 7,
+					state: "open",
+					additions: 10,
+					deletions: 2,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "MERGEABLE",
+					mergeStateStatus: "CLEAN",
+				},
 			},
 			{
-				number: 8,
-				state: "merged",
-				additions: 0,
-				deletions: 0,
+				status:
+				{
+					number: 8,
+					state: "merged",
+					additions: 0,
+					deletions: 0,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "UNKNOWN",
+					mergeStateStatus: "UNKNOWN",
+				},
 			},
 			{
-				number: 9,
-				state: "closed",
-				additions: 1,
-				deletions: 1,
+				status:
+				{
+					number: 9,
+					state: "closed",
+					additions: 1,
+					deletions: 1,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "UNKNOWN",
+					mergeStateStatus: "UNKNOWN",
+				},
 			},
 			null,
 		]);
@@ -75,14 +109,23 @@ describe("parseGhPrList", () =>
 	{
 		expect(
 			parseGhPrList(
-				'[{"number":12,"state":"CLOSED","isDraft":false,"additions":1,"deletions":0,"mergeable":"UNKNOWN"},{"number":11,"state":"OPEN","isDraft":false,"additions":4,"deletions":5,"mergeable":"UNKNOWN"}]',
+				'[{"number":12,"state":"CLOSED","isDraft":false,"additions":1,"deletions":0,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"},{"number":11,"state":"OPEN","isDraft":false,"additions":4,"deletions":5,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
 			),
 		).toStrictEqual(
 			{
-				number: 11,
-				state: "open",
-				additions: 4,
-				deletions: 5,
+				status:
+				{
+					number: 11,
+					state: "open",
+					additions: 4,
+					deletions: 5,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "UNKNOWN",
+					mergeStateStatus: "UNKNOWN",
+				},
 			},
 		);
 	});
@@ -97,7 +140,7 @@ describe("parseGhPrList", () =>
 		);
 		expect(() =>
 			parseGhPrList(
-				'[{"number":6,"state":"OPEN","isDraft":false,"additions":1,"deletions":1,"mergeable":"UNKNOWN","x":1}]',
+				'[{"number":6,"state":"OPEN","isDraft":false,"additions":1,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","x":1}]',
 			),
 		).toThrow(/Unrecognized key: \\"x\\"/);
 		expect(() => parseGhPrList("not json")).toThrow("is not valid JSON");
@@ -106,18 +149,27 @@ describe("parseGhPrList", () =>
 
 describe("parseGhPrView", () =>
 {
-	it("maps `gh pr view --json number,state,isDraft,additions,deletions,mergeable` to a PR status", () =>
+	it("maps `gh pr view --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus` to a PR status", () =>
 	{
 		expect(
 			parseGhPrView(
-				'{"number":42,"state":"OPEN","isDraft":true,"additions":5,"deletions":1,"mergeable":"UNKNOWN"}',
+				'{"number":42,"state":"OPEN","isDraft":true,"additions":5,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}',
 			),
 		).toStrictEqual(
 			{
-				number: 42,
-				state: "draft",
-				additions: 5,
-				deletions: 1,
+				status:
+				{
+					number: 42,
+					state: "draft",
+					additions: 5,
+					deletions: 1,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "UNKNOWN",
+					mergeStateStatus: "UNKNOWN",
+				},
 			},
 		);
 	});
@@ -225,7 +277,9 @@ describe("parseGhPrDetails", () =>
 					pullRequest:
 					{
 						headRefName: "feature",
+						headRefOid: "head-1",
 						mergeable: "UNKNOWN",
+						mergeStateStatus: "UNKNOWN",
 						additions: 12,
 						deletions: 3,
 						reviewThreads:
@@ -296,11 +350,20 @@ describe("parseGhPrDetails", () =>
 		};
 		expect(parseGhPrDetails(JSON.stringify(reply))).toStrictEqual(
 			{
-				headBranch: "feature",
-				additions: 12,
-				deletions: 3,
-				failingChecks: ["test", "e2e", "ci/legacy"],
-				unresolvedReviewThreads: 2,
+				details:
+				{
+					headBranch: "feature",
+					additions: 12,
+					deletions: 3,
+					failingChecks: ["test", "e2e", "ci/legacy"],
+					unresolvedReviewThreads: 2,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "UNKNOWN",
+					mergeStateStatus: "UNKNOWN",
+				},
 			},
 		);
 	});
@@ -316,7 +379,9 @@ describe("parseGhPrDetails", () =>
 					pullRequest:
 					{
 						headRefName: "feature",
+						headRefOid: "head-1",
 						mergeable: "UNKNOWN",
+						mergeStateStatus: "UNKNOWN",
 						additions: 0,
 						deletions: 0,
 						reviewThreads:
@@ -340,11 +405,20 @@ describe("parseGhPrDetails", () =>
 		};
 		expect(parseGhPrDetails(JSON.stringify(reply))).toStrictEqual(
 			{
-				headBranch: "feature",
-				additions: 0,
-				deletions: 0,
-				failingChecks: [],
-				unresolvedReviewThreads: 0,
+				details:
+				{
+					headBranch: "feature",
+					additions: 0,
+					deletions: 0,
+					failingChecks: [],
+					unresolvedReviewThreads: 0,
+				},
+				verdict:
+				{
+					headSha: "head-1",
+					mergeable: "UNKNOWN",
+					mergeStateStatus: "UNKNOWN",
+				},
 			},
 		);
 	});
@@ -575,7 +649,13 @@ describe("ghPrLookup", () =>
 		]).toStrictEqual([
 			{
 				key: `url:${PR_LINK.url}`,
-				args: ["pr", "view", PR_LINK.url, "--json", "number,state,isDraft,additions,deletions,mergeable"],
+				args: [
+					"pr",
+					"view",
+					PR_LINK.url,
+					"--json",
+					"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus",
+				],
 				cwd: undefined,
 				kind: "view",
 			},
@@ -591,7 +671,7 @@ describe("ghPrLookup", () =>
 					"--limit",
 					"10",
 					"--json",
-					"number,state,isDraft,additions,deletions,mergeable",
+					"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus",
 				],
 				cwd: "/repo",
 				kind: "list",
@@ -640,7 +720,7 @@ describe("createPrStatusService", () =>
 	{
 		const runGh = vi.fn<GhRunner>(async () =>
 			Promise.resolve(
-				'[{"number":6,"state":"OPEN","isDraft":true,"additions":2,"deletions":1,"mergeable":"UNKNOWN"}]',
+				'[{"number":6,"state":"OPEN","isDraft":true,"additions":2,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
 			),
 		);
 		const {service, onChange} = setup(runGh);
@@ -675,7 +755,7 @@ describe("createPrStatusService", () =>
 							"--limit",
 							"10",
 							"--json",
-							"number,state,isDraft,additions,deletions,mergeable",
+							"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus",
 						],
 						"/repo",
 						expect.any(AbortSignal),
@@ -684,6 +764,42 @@ describe("createPrStatusService", () =>
 				changed: [[new Set(["-repo"])]],
 			},
 		);
+	});
+
+	it("counts a DIRTY branch PR as conflicting, and keeps that only for the same open PR and head commit", async () =>
+	{
+		let answer = "[]";
+		const {service, advance} = setup(async () => Promise.resolve(answer));
+		const conflicting: unknown[] = [];
+		for (const [number, state, headRefOid, mergeStateStatus] of [
+			[6, "OPEN", "head-1", "DIRTY"],
+			[6, "OPEN", "head-1", "UNKNOWN"],
+			[7, "OPEN", "head-1", "UNKNOWN"],
+			[7, "OPEN", "head-1", "DIRTY"],
+			[7, "OPEN", "head-2", "UNKNOWN"],
+			[7, "OPEN", "head-2", "DIRTY"],
+			[7, "MERGED", "head-2", "UNKNOWN"],
+		])
+		{
+			answer = JSON.stringify([
+				{
+					number,
+					state,
+					isDraft: false,
+					additions: 2,
+					deletions: 1,
+					headRefOid,
+					mergeable: "UNKNOWN",
+					mergeStateStatus,
+				},
+			]);
+			advance(5 * MINUTE);
+			service.lookup(target);
+			await service.idle();
+			conflicting.push(service.lookup(target)?.conflicting);
+		}
+
+		expect(conflicting).toStrictEqual([true, true, undefined, true, undefined, true, undefined]);
 	});
 
 	it("says whether gh is missing or signed out, and a re-check runs gh once and resumes lookups", async () =>
@@ -763,7 +879,7 @@ describe("createPrStatusService", () =>
 		{
 			advance(4000);
 			return Promise.resolve(
-				'[{"number":6,"state":"MERGED","isDraft":false,"additions":2,"deletions":1,"mergeable":"UNKNOWN"}]',
+				'[{"number":6,"state":"MERGED","isDraft":false,"additions":2,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
 			);
 		});
 
@@ -848,7 +964,7 @@ describe("createPrStatusService", () =>
 
 	it("prefers the cache file for pr-link sessions and asks gh only for review details, conflicts included", async () =>
 	{
-		let mergeable = "CONFLICTING";
+		let verdict = ["head-1", "CONFLICTING", "DIRTY"];
 		const runGh = vi.fn<GhRunner>(async () =>
 			Promise.resolve(
 				JSON.stringify(
@@ -860,7 +976,9 @@ describe("createPrStatusService", () =>
 								pullRequest:
 								{
 									headRefName: "widgets",
-									mergeable,
+									headRefOid: verdict[0],
+									mergeable: verdict[1],
+									mergeStateStatus: verdict[2],
 									additions: 12,
 									deletions: 3,
 									reviewThreads:
@@ -937,9 +1055,17 @@ describe("createPrStatusService", () =>
 		const status = service.lookup(linked);
 		const calls = runGh.mock.calls.map(([args]) => args.slice(0, 2));
 		const laterAnswers: unknown[] = [];
-		for (const answer of ["MERGEABLE", "UNKNOWN"])
+		for (const answer of [
+			["head-1", "UNKNOWN", "UNKNOWN"],
+			["head-1", "UNKNOWN", "UNKNOWN"],
+			["head-2", "UNKNOWN", "UNKNOWN"],
+			["head-2", "UNKNOWN", "DIRTY"],
+			["head-2", "UNKNOWN", "BLOCKED"],
+			["head-2", "MERGEABLE", "CLEAN"],
+			["head-2", "UNKNOWN", "UNKNOWN"],
+		])
 		{
-			mergeable = answer;
+			verdict = answer;
 			onChange.mockClear();
 			advance(5 * MINUTE);
 			service.lookup(linked);
@@ -977,6 +1103,13 @@ describe("createPrStatusService", () =>
 				},
 				calls: [["api", "graphql"]],
 				laterAnswers: [
+					// GitHub is working it out again: the conflict stands while the head commit does.
+					[true, []],
+					[true, []],
+					[undefined, [[new Set(["-repo"])]]],
+					[true, [[new Set(["-repo"])]]],
+					// Upstream only keeps a conflict while both fields are unknown.
+					[undefined, [[new Set(["-repo"])]]],
 					[false, [[new Set(["-repo"])]]],
 					[undefined, [[new Set(["-repo"])]]],
 				],

@@ -113,6 +113,7 @@ import type {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-
 import type
 {
 	GhPrMergeableSchema,
+	GhPrMergeStateStatusSchema,
 	GhPrReviewDecisionSchema,
 	GhPrStateSchema,
 	GhPrStatusCacheStateSchema,
@@ -771,6 +772,19 @@ const ghPrMergeableChoices =
 	MERGEABLE: true,
 	UNKNOWN: true,
 } satisfies Record<z.infer<typeof GhPrMergeableSchema>, true>;
+
+/** GraphQL and `gh pr list|view --json mergeStateStatus` values, consumed by `mergeConflicts` in src/lib/pr-status.ts. */
+const ghPrMergeStateStatusChoices =
+{
+	BEHIND: true,
+	BLOCKED: true,
+	CLEAN: true,
+	DIRTY: true,
+	DRAFT: true,
+	HAS_HOOKS: true,
+	UNKNOWN: true,
+	UNSTABLE: true,
+} satisfies Record<z.infer<typeof GhPrMergeStateStatusSchema>, true>;
 
 /** `state` in ~/.claude/gh-pr-status-cache.json. */
 const ghPrStatusCacheStateChoices =
@@ -2061,6 +2075,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	PullRequestStateSchema: pullRequestStateLabels,
 	GhPrStateSchema: ghPrStateChoices,
 	GhPrMergeableSchema: ghPrMergeableChoices,
+	GhPrMergeStateStatusSchema: ghPrMergeStateStatusChoices,
 	GhPrStatusCacheStateSchema: ghPrStatusCacheStateChoices,
 	GhPrReviewDecisionSchema: ghPrReviewDecisionChoices,
 	GhStatusSchema: ghStatusChoices,

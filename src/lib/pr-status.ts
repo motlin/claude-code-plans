@@ -75,21 +75,60 @@ export function samePrStatus(a: PrStatus | null | undefined, b: PrStatus | null 
 /** GraphQL `MergeableState`, also `gh pr list|view --json mergeable`; UNKNOWN while GitHub works it out. */
 export const GhPrMergeableSchema = z.enum(["CONFLICTING", "MERGEABLE", "UNKNOWN"]);
 
+/** GraphQL `MergeStateStatus`, also `gh pr list|view --json mergeStateStatus`; DIRTY means conflicts. */
+export const GhPrMergeStateStatusSchema = z.enum([
+	"BEHIND",
+	"BLOCKED",
+	"CLEAN",
+	"DIRTY",
+	"DRAFT",
+	"HAS_HOOKS",
+	"UNKNOWN",
+	"UNSTABLE",
+]);
+
+/** What GitHub says about merging one head commit. */
+export interface MergeVerdict
+{
+	headSha: string;
+	mergeable: z.infer<typeof GhPrMergeableSchema>;
+	mergeStateStatus: z.infer<typeof GhPrMergeStateStatusSchema>;
+}
+
+/** Upstream's `gS`. */
+function verdictConflicts(verdict: MergeVerdict): boolean
+{
+	return verdict.mergeable === "CONFLICTING" || verdict.mergeStateStatus === "DIRTY";
+}
+
 /** Upstream's `gS`/`RX`: the PR's `conflicting` flag, left out while GitHub doesn't know. */
-export function mergeConflicts(mergeable: z.infer<typeof GhPrMergeableSchema>):
+export function mergeConflicts(verdict: MergeVerdict):
 {
 	conflicting?: boolean;
 }
 {
-	return mergeable === "UNKNOWN"
+	const conflicting = verdictConflicts(verdict);
+	return !conflicting && verdict.mergeable === "UNKNOWN"
 		? {}
 		:
 			{
-				conflicting: mergeable === "CONFLICTING",
+				conflicting,
 			};
 }
 
-/** One row of `gh pr list|view --json number,state,isDraft,additions,deletions,mergeable`. */
+/** Upstream's `Mm`: a known conflict stands while GitHub works out the same head commit again. */
+export function keepKnownConflict(previous: MergeVerdict | null, next: MergeVerdict): MergeVerdict
+{
+	return previous !== null &&
+		previous.headSha === next.headSha &&
+		verdictConflicts(previous) &&
+		next.mergeable === "UNKNOWN" &&
+		next.mergeStateStatus === "UNKNOWN"
+		? previous
+		: next;
+}
+
+/** One row of `gh pr list|view --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus`. */
 export const GhPrStateSchema = z.enum(["OPEN", "CLOSED", "MERGED"]);
 const GhPrItemSchema = z
 	.object(
@@ -99,38 +138,55 @@ const GhPrItemSchema = z
 			isDraft: z.boolean(),
 			additions: z.number().int().nonnegative(),
 			deletions: z.number().int().nonnegative(),
+			headRefOid: z.string(),
 			mergeable: GhPrMergeableSchema,
+			mergeStateStatus: GhPrMergeStateStatusSchema,
 		},
 	)
 	.strict();
 type GhPrItem = z.infer<typeof GhPrItemSchema>;
 
-const GH_PR_FIELDS = "number,state,isDraft,additions,deletions,mergeable";
+const GH_PR_FIELDS = "number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus";
 
-function fromGhItem(item: GhPrItem): PrStatus
+/** A PR from `gh pr list|view`, with the merge verdict its `conflicting` flag comes from. */
+export interface GhPrAnswer
+{
+	status: PrStatus;
+	verdict: MergeVerdict;
+}
+
+function fromGhItem(item: GhPrItem): GhPrAnswer
 {
 	const state: PullRequestState =
 		item.state === "OPEN" ? (item.isDraft ? "draft" : "open") : item.state === "MERGED" ? "merged" : "closed";
 	return {
-		number: item.number,
-		state,
-		additions: item.additions,
-		deletions: item.deletions,
-		...mergeConflicts(item.mergeable),
+		status:
+		{
+			number: item.number,
+			state,
+			additions: item.additions,
+			deletions: item.deletions,
+		},
+		verdict:
+		{
+			headSha: item.headRefOid,
+			mergeable: item.mergeable,
+			mergeStateStatus: item.mergeStateStatus,
+		},
 	};
 }
 
-/** Parse `gh pr view --json number,state,isDraft,additions,deletions,mergeable`; throws on anything off-schema. */
-export function parseGhPrView(stdout: string): PrStatus
+/** Parse `gh pr view --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus`; throws on anything off-schema. */
+export function parseGhPrView(stdout: string): GhPrAnswer
 {
 	return fromGhItem(GhPrItemSchema.parse(JSON.parse(stdout)));
 }
 
 /**
- * Parse `gh pr list --head <branch> --json number,state,isDraft,additions,deletions,mergeable` (newest first). An
+ * Parse `gh pr list --head <branch> --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus` (newest first). An
  * open PR wins over newer closed ones; otherwise the newest PR. Throws on anything off-schema.
  */
-export function parseGhPrList(stdout: string): PrStatus | null
+export function parseGhPrList(stdout: string): GhPrAnswer | null
 {
 	const items = z.array(GhPrItemSchema).parse(JSON.parse(stdout));
 	const chosen = items.find((item) => item.state === "OPEN") ?? items[0];

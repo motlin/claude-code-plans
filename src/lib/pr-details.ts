@@ -1,6 +1,6 @@
 import {z} from "zod";
 
-import {GhPrMergeableSchema, mergeConflicts} from "./pr-status";
+import {GhPrMergeableSchema, GhPrMergeStateStatusSchema, type MergeVerdict} from "./pr-status";
 
 /**
  * Server-only: the `gh api graphql` PR review details fetch (head branch, failing check names,
@@ -93,7 +93,9 @@ const GhPrDetailsReplySchema = z
 										.object(
 											{
 												headRefName: z.string(),
+												headRefOid: z.string(),
 												mergeable: GhPrMergeableSchema,
+												mergeStateStatus: GhPrMergeStateStatusSchema,
 												additions: z.number().int().nonnegative(),
 												deletions: z.number().int().nonnegative(),
 												reviewThreads: z
@@ -160,7 +162,7 @@ const GhPrDetailsReplySchema = z
 	)
 	.strict();
 
-const GH_PR_DETAILS_QUERY = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){headRefName mergeable additions deletions reviewThreads(first:100){nodes{isResolved}} commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
+const GH_PR_DETAILS_QUERY = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){headRefName headRefOid mergeable mergeStateStatus additions deletions reviewThreads(first:100){nodes{isResolved}} commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
 
 /** The failing check names of a status rollup, in rollup order. */
 function failingCheckNames(contexts: readonly z.infer<typeof GhCheckContextSchema>[]): string[]
@@ -175,18 +177,30 @@ function failingCheckNames(contexts: readonly z.infer<typeof GhCheckContextSchem
 	});
 }
 
-/** Parse the `gh api graphql` details reply; throws on anything off-schema. */
-export function parseGhPrDetails(stdout: string): PrDetails
+/** Parse the `gh api graphql` details reply, with the merge verdict its `conflicting` flag comes from; throws on anything off-schema. */
+export function parseGhPrDetails(stdout: string):
+{
+	details: PrDetails;
+	verdict: MergeVerdict;
+}
 {
 	const pr = GhPrDetailsReplySchema.parse(JSON.parse(stdout)).data.repository.pullRequest;
 	const contexts = pr.commits.nodes.flatMap((node) => node.commit.statusCheckRollup?.contexts.nodes ?? []);
 	return {
-		headBranch: pr.headRefName,
-		additions: pr.additions,
-		deletions: pr.deletions,
-		failingChecks: failingCheckNames(contexts),
-		unresolvedReviewThreads: pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length,
-		...mergeConflicts(pr.mergeable),
+		details:
+		{
+			headBranch: pr.headRefName,
+			additions: pr.additions,
+			deletions: pr.deletions,
+			failingChecks: failingCheckNames(contexts),
+			unresolvedReviewThreads: pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length,
+		},
+		verdict:
+		{
+			headSha: pr.headRefOid,
+			mergeable: pr.mergeable,
+			mergeStateStatus: pr.mergeStateStatus,
+		},
 	};
 }
 
