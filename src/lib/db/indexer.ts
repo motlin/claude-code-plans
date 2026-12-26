@@ -461,13 +461,18 @@ export async function findStaleFileContentPaths(
 	return stalePaths;
 }
 
-/** Discover configured roots once at startup and reconcile their FTS rows. */
-export async function scanFileContentRoots(
+/** Index the tracked files under `roots`, leaving every other row alone, and report which files were found. */
+export async function indexFileContentRoots(
 	db: IndexDb,
 	roots: readonly string[],
 	ignoredDirNames: ReadonlySet<string>,
 	signal?: AbortSignal,
-): Promise<void>
+): Promise<
+{
+	discoveredPaths: Set<string>;
+	/** False when a root's tracked files could not be listed. */
+	scanComplete: boolean;
+}>
 {
 	const discoveredPaths = new Set<string>();
 	let scanComplete = true;
@@ -534,6 +539,21 @@ export async function scanFileContentRoots(
 		}
 	}
 
+	return {
+		discoveredPaths,
+		scanComplete,
+	};
+}
+
+/** Discover configured roots once at startup and reconcile their FTS rows. */
+export async function scanFileContentRoots(
+	db: IndexDb,
+	roots: readonly string[],
+	ignoredDirNames: ReadonlySet<string>,
+	signal?: AbortSignal,
+): Promise<void>
+{
+	const {discoveredPaths, scanComplete} = await indexFileContentRoots(db, roots, ignoredDirNames, signal);
 	const indexedPaths = trackActivitySync("file-content indexed paths", () =>
 		db
 			.all<

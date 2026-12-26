@@ -4,13 +4,14 @@ import {dirname, join} from "node:path";
 import {sql} from "drizzle-orm";
 import {describe, expect, it, vi, beforeEach, type Mock} from "vite-plus/test";
 import {openTestDb, type AppDb, type openAppDb as realOpenAppDb} from "../src/lib/db/connection";
-import type {fullScan, scanFileContentRoots} from "../src/lib/db/indexer";
+import type {fullScan, indexFileContentRoots, scanFileContentRoots} from "../src/lib/db/indexer";
 import {encodeProjectPath} from "../src/lib/memory";
 import type {RecursiveWatcher} from "../src/lib/recursive-watch";
 import {initEmptyRepository, runGit} from "./git-fixture";
 
 type FullScan = typeof fullScan;
 type ScanFileContentRoots = typeof scanFileContentRoots;
+type IndexFileContentRoots = typeof indexFileContentRoots;
 
 /**
  * Tests for the post-watcher-ready boot ordering implemented in
@@ -44,7 +45,11 @@ describe("db boot ordering", () =>
 		testDb = openTestDb();
 	});
 
-	function mockDbModule(opts: {fullScan?: Mock<FullScan>; scanFileContentRoots?: Mock<ScanFileContentRoots>}): void
+	function mockDbModule(opts: {
+		fullScan?: Mock<FullScan>;
+		scanFileContentRoots?: Mock<ScanFileContentRoots>;
+		indexFileContentRoots?: Mock<IndexFileContentRoots>;
+	}): void
 	{
 		const fullScan = opts.fullScan ?? vi.fn<FullScan>(async () => {});
 		const scanFileContentRoots = opts.scanFileContentRoots ?? vi.fn<ScanFileContentRoots>(async () => {});
@@ -65,6 +70,7 @@ describe("db boot ordering", () =>
 				...actual,
 				fullScan,
 				scanFileContentRoots,
+				indexFileContentRoots: opts.indexFileContentRoots ?? actual.indexFileContentRoots,
 			};
 		});
 	}
@@ -269,7 +275,7 @@ describe("db boot ordering", () =>
 		expect(order).toStrictEqual(["index-scan:done", "index-waiter", "file-content-scan:done"]);
 	});
 
-	it("finds the projects' folders after the index scan, so a rebuilt index searches and watches them at once", async () =>
+	it("finds the projects' folders after the index scan and as new projects appear, so their files are searched and watched at once", async () =>
 	{
 		const fixture = realpathSync(mkdtempSync(join(tmpdir(), "initial-scan-roots-test-")));
 		vi.stubEnv("HOME", fixture);
@@ -279,44 +285,73 @@ describe("db boot ordering", () =>
 		initEmptyRepository(repository);
 		writeFileSync(trackedFile, "first tracked text\n");
 		runGit(repository, ["add", "notes.txt"]);
-		const sessionFile = join(fixture, ".claude", "projects", encodeProjectPath(repository), "session-1.jsonl");
-		mkdirSync(
-			dirname(sessionFile),
-			{
-				recursive: true,
-			},
-		);
-		writeFileSync(
-			sessionFile,
-			`${JSON.stringify(
-				{
-					type: "user",
-					uuid: "message-1",
-					parentUuid: null,
-					sessionId: "session-1",
-					cwd: repository,
-					timestamp: "1999-12-31T00:00:00.000Z",
-					message:
-					{
-						role: "user",
-						content: "Hello",
-					},
-				},
-			)}\n`,
-		);
+		const projectsDirectory = join(fixture, ".claude", "projects");
 
-		/** Boots as src/server.ts does, in a fresh process's module state, and reports what got scanned and watched. */
-		async function start(): Promise<unknown>
+		function writeSession(cwd: string, sessionId: string): string
+		{
+			const sessionFile = join(projectsDirectory, encodeProjectPath(cwd), `${sessionId}.jsonl`);
+			mkdirSync(
+				dirname(sessionFile),
+				{
+					recursive: true,
+				},
+			);
+			writeFileSync(
+				sessionFile,
+				`${JSON.stringify(
+					{
+						type: "user",
+						uuid: `message-${sessionId}`,
+						parentUuid: null,
+						sessionId,
+						cwd,
+						timestamp: "1999-12-31T00:00:00.000Z",
+						message:
+						{
+							role: "user",
+							content: "Hello",
+						},
+					},
+				)}\n`,
+			);
+			return sessionFile;
+		}
+
+		/** A repository no session has run in yet, with one tracked file. */
+		function createLaterRepository(name: string): string
+		{
+			const laterRepository = join(fixture, name);
+			initEmptyRepository(laterRepository);
+			writeFileSync(join(laterRepository, "later.txt"), `${name} text\n`);
+			runGit(laterRepository, ["add", "later.txt"]);
+			return laterRepository;
+		}
+
+		writeSession(repository, "session-1");
+
+		/**
+		 * Boots as src/server.ts does, in a fresh process's module state, and reports what got scanned and watched, then
+		 * what each of `laterSessions`, first written while the server runs, added to that.
+		 */
+		async function start(
+			laterSessions: readonly
+			{
+				cwd: string;
+				sessionId: string;
+			}[],
+		): Promise<unknown>
 		{
 			vi.resetModules();
 			Reflect.deleteProperty(globalThis, Symbol.for("claude-code-browser.db-state"));
 			const indexer = await vi.importActual<typeof import("../src/lib/db/indexer")>("../src/lib/db/indexer");
 			const fullScan = vi.fn<FullScan>(indexer.fullScan);
 			const scanFileContentRoots = vi.fn<ScanFileContentRoots>(indexer.scanFileContentRoots);
+			const indexFileContentRoots = vi.fn<IndexFileContentRoots>(indexer.indexFileContentRoots);
 			mockDbModule(
 				{
 					fullScan,
 					scanFileContentRoots,
+					indexFileContentRoots,
 				},
 			);
 			const {getDb, runInitialScan} = await import("../src/lib/db");
@@ -344,18 +379,36 @@ describe("db boot ordering", () =>
 			try
 			{
 				const rootsBeforeScan = await resolveFileSearchRoots(getDb().index);
-				await createWatcher([], undefined, undefined, undefined, rootsBeforeScan);
+				await createWatcher([], projectsDirectory, undefined, undefined, rootsBeforeScan);
 				await runInitialScan(async () => refreshFileContentRoots(getDb().index), new Set());
 				const scanned = content();
 				writeFileSync(trackedFile, "text edited while the server runs\n");
 				await __testing.handleFileChange(trackedFile);
+				const afterEdit = content();
+				const watchedAfterIndexScan = [...addRoots.mock.calls];
+				const later: unknown[] = [];
+				for (const {cwd, sessionId} of laterSessions)
+				{
+					addRoots.mockClear();
+					indexFileContentRoots.mockClear();
+					await __testing.handleFileChange(writeSession(cwd, sessionId));
+					await __testing.settleDetachedWork();
+					later.push(
+						{
+							watched: [...addRoots.mock.calls],
+							fileContentScans: indexFileContentRoots.mock.calls.map(([, roots]) => roots),
+							content: content(),
+						},
+					);
+				}
 				return {
 					watchedAtStart: createRecursiveWatcher.mock.calls.map(([roots]) => roots),
-					watchedAfterIndexScan: addRoots.mock.calls,
+					watchedAfterIndexScan,
 					indexScans: fullScan.mock.calls.length,
 					fileContentScans: scanFileContentRoots.mock.calls.map(([, roots]) => roots),
 					scanned,
-					afterEdit: content(),
+					afterEdit,
+					later,
 				};
 			}
 			finally
@@ -367,19 +420,52 @@ describe("db boot ordering", () =>
 
 		try
 		{
-			const emptyIndex = await start();
+			const emptyIndex = await start([]);
 			writeFileSync(trackedFile, "edited while stopped\n");
-			const filledIndex = await start();
+			const laterRepository = createLaterRepository("later-repository");
+			const filledIndex = await start([
+				{
+					cwd: laterRepository,
+					sessionId: "session-2",
+				},
+				{
+					cwd: laterRepository,
+					sessionId: "session-3",
+				},
+			]);
+			mkdirSync(
+				join(fixture, "config", "claude-code-plans"),
+				{
+					recursive: true,
+				},
+			);
+			writeFileSync(
+				join(fixture, "config", "claude-code-plans", "config.json"),
+				JSON.stringify(
+					{
+						file_roots: [repository],
+					},
+				),
+			);
+			const configuredRoots = await start([
+				{
+					cwd: createLaterRepository("unlisted-repository"),
+					sessionId: "session-4",
+				},
+			]);
 
-			const row = (content: string): unknown => (
+			const row = (content: string, path = trackedFile): unknown => (
 			{
-				path: trackedFile,
+				path,
 				content,
 			});
+			const editedRow = row("text edited while the server runs\n");
+			const laterRow = row("later-repository text\n", join(laterRepository, "later.txt"));
 			expect(
 				{
 					emptyIndex,
 					filledIndex,
+					configuredRoots,
 				},
 			).toStrictEqual(
 				{
@@ -390,7 +476,8 @@ describe("db boot ordering", () =>
 						indexScans: 1,
 						fileContentScans: [[repository]],
 						scanned: [row("first tracked text\n")],
-						afterEdit: [row("text edited while the server runs\n")],
+						afterEdit: [editedRow],
+						later: [],
 					},
 					filledIndex:
 					{
@@ -399,7 +486,35 @@ describe("db boot ordering", () =>
 						indexScans: 1,
 						fileContentScans: [[repository]],
 						scanned: [row("edited while stopped\n")],
-						afterEdit: [row("text edited while the server runs\n")],
+						afterEdit: [editedRow],
+						later: [
+							{
+								watched: [[[repository, laterRepository].toSorted()]],
+								fileContentScans: [[laterRepository]],
+								content: [editedRow, laterRow],
+							},
+							{
+								watched: [],
+								fileContentScans: [],
+								content: [editedRow, laterRow],
+							},
+						],
+					},
+					configuredRoots:
+					{
+						watchedAtStart: [[repository]],
+						watchedAfterIndexScan: [],
+						indexScans: 1,
+						fileContentScans: [[repository]],
+						scanned: [editedRow],
+						afterEdit: [editedRow],
+						later: [
+							{
+								watched: [],
+								fileContentScans: [],
+								content: [editedRow],
+							},
+						],
 					},
 				},
 			);

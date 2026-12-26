@@ -6,7 +6,7 @@ import {basename, dirname, join, relative, resolve} from "node:path";
 import {isDeepStrictEqual} from "node:util";
 import {autoArchiveHoldLookup} from "./auto-archive-keep";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
-import {awaitInitialIndexScan, awaitInitialScan, getDb} from "./db";
+import {awaitInitialIndexScan, awaitInitialScan, getDb, isFileContentScanDone} from "./db";
 import {trackActivity, trackActivitySync} from "./perf/event-loop-stalls";
 import {broadcastAppendedJsonl, readAppendedJsonlLines, sharedJsonlOffsets} from "./jsonl-append-reader";
 import
@@ -19,6 +19,7 @@ import
 	deletePlan,
 	indexFile,
 	indexFileContent,
+	indexFileContentRoots,
 	isFileContentIndexable,
 	isPathInsideFileContentRoots,
 	resolveProjectsDirectory,
@@ -29,9 +30,11 @@ import
 {
 	listSessionsForProjectFromDb,
 	getArchivedSessionIds,
+	getProjectPath,
 	getSessionProjectId,
 	getSessionProjectIds,
 	getTaskFilesForProject,
+	listFileSearchProjectPathsFromDb,
 	resolveTaskDirProjectId,
 } from "./db/queries";
 import type {TaskRow} from "./db/queries";
@@ -110,6 +113,11 @@ let fileContentRootByGitIndexPath = new Map<string, string>();
  */
 let gitIndexWatchPaths = new Set<string>();
 let trackedFileIndex = new TrackedFileIndex();
+/**
+ * Every project path the file-content roots have been resolved from: any other indexed path is a new project. It only
+ * grows, because directories that encode to one project id take turns as its path, append by append.
+ */
+const fileContentProjectPaths = new Set<string>();
 // One queue per database, so a burst of change events indexes file by file instead of all at once.
 const fileContentQueues = new WeakMap<IndexDb, CooperativeQueue>();
 interface JsonlThrottleState
@@ -162,6 +170,7 @@ async function fireJsonlAppend(path: string, state: JsonlThrottleState, stopped:
 	await trackActivity(`jsonl append ${path}`, async () =>
 		processJsonlAppend(getDb().index, path, sharedJsonlOffsets, broadcastTyped),
 	);
+	searchNewProjectFiles(projectIdFromPath(path, projectsDir), stopped);
 }
 
 /** Leading-plus-trailing throttle per session: a run's agents append to their transcripts many times a second. */
@@ -970,11 +979,11 @@ function setFileContentRoots(roots: readonly string[]): void
 	}
 }
 
-/** List each file-content root's tracked files, which the change handler checks events against. */
-async function refreshTrackedFiles(): Promise<void>
+/** List each root's tracked files, which the change handler checks events against. */
+async function refreshTrackedFiles(roots: readonly string[]): Promise<void>
 {
 	await Promise.all(
-		fileContentRoots.map(async (root) =>
+		roots.map(async (root) =>
 		{
 			try
 			{
@@ -1001,19 +1010,71 @@ function withFileContentDirectories(dirs: readonly string[]): string[]
 }
 
 /**
- * Resolve the file-search roots again now that the index scan has filled in the projects, and watch any the watcher
- * started without: a new or rebuilt index names no projects when the watcher is created. Returns the roots to scan;
- * they are watched before this settles, so an edit made during that scan is not missed.
+ * Resolve the file-search roots again now that the index scan has filled in the projects, or a new project was indexed,
+ * and watch any the watcher lacks: a new or rebuilt index names no projects when the watcher is created. Returns every
+ * root; they are watched before this settles, so an edit made while the caller scans them is not missed.
  */
 export async function refreshFileContentRoots(index: IndexDb): Promise<string[]>
 {
+	for (const projectPath of listFileSearchProjectPathsFromDb(index)) fileContentProjectPaths.add(projectPath);
 	const roots = await resolveFileSearchRoots(index);
 	const unchanged = roots.length === fileContentRootSet.size && roots.every((root) => fileContentRootSet.has(root));
 	if (unchanged) return roots;
+	// Only the added roots: a covered root's pending Git index event indexes what changed since its last listing.
+	const addedRoots = roots.filter((root) => !fileContentRootSet.has(root));
 	setFileContentRoots(roots);
-	await refreshTrackedFiles();
+	await refreshTrackedFiles(addedRoots);
 	await watcher?.addRoots(withFileContentDirectories([]));
 	return roots;
+}
+
+/** Not a path, so it never collides with the file paths that key the other jobs in a file-content queue. */
+const NEW_PROJECTS_JOB = "new projects";
+
+/**
+ * Watch and index the files of a project first indexed while the server runs. A project path the roots were already
+ * resolved from does nothing, so a transcript append costs one row lookup.
+ */
+function searchNewProjectFiles(projectId: string, stopped: AbortSignal): void
+{
+	if (stopped.aborted) return;
+	const db = getDb().index;
+	const projectPath = getProjectPath(db, projectId);
+	if (projectPath === null || fileContentProjectPaths.has(projectPath)) return;
+
+	const start = (): void =>
+	{
+		// The initial scan may have resolved the roots, this project's among them, since the check above.
+		if (stopped.aborted || fileContentProjectPaths.has(projectPath)) return;
+		detach(async () =>
+		{
+			try
+			{
+				await fileContentQueue(db).enqueue(NEW_PROJECTS_JOB, async () =>
+					indexAddedFileContentRoots(db, stopped),
+				);
+			}
+			catch (error)
+			{
+				if (!stopped.aborted) console.error("Indexing a new project's files failed:", error);
+			}
+		});
+	};
+	// The initial scan removes rows outside its own roots, so a new root waits for it. The wait is not detached work:
+	// closeWatcher() would wait for a scan that only ends after it.
+	if (isFileContentScanDone()) start();
+	else void awaitInitialScan().then(start);
+}
+
+/** One queued job at a time, so concurrent refreshes cannot overwrite each other's roots. */
+async function indexAddedFileContentRoots(db: IndexDb, stopped: AbortSignal): Promise<void>
+{
+	stopped.throwIfAborted();
+	const coveredRoots = fileContentRootSet;
+	const roots = await refreshFileContentRoots(db);
+	stopped.throwIfAborted();
+	const addedRoots = roots.filter((root) => !coveredRoots.has(root));
+	if (addedRoots.length > 0) await indexFileContentRoots(db, addedRoots, resolveIgnoredDirNames(), stopped);
 }
 
 async function refreshTrackedFileRoot(db: IndexDb, root: string): Promise<void>
@@ -1255,7 +1316,9 @@ async function handleFileChange(path: string): Promise<void>
 		detach(async () =>
 		{
 			await indexSilently(path, projectsDir);
-			safeDiffSessions([basename(dirname(path))]);
+			const projectId = basename(dirname(path));
+			safeDiffSessions([projectId]);
+			searchNewProjectFiles(projectId, signal);
 		});
 	}
 	else if (ext === ".md")
@@ -1428,7 +1491,7 @@ export async function createWatcher(
 	if (mirrorDir) contextMirrorDir = canonicalPath(mirrorDir);
 	setFileContentRoots(configuredFileContentRoots);
 
-	await refreshTrackedFiles();
+	await refreshTrackedFiles(fileContentRoots);
 
 	// Re-resolve ignored directories at boot so config edits take effect on restart.
 	ignoredDirPattern = buildIgnoredDirPattern(resolveIgnoredDirNames());

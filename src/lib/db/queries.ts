@@ -1647,6 +1647,21 @@ export function getSessionProjectId(db: IndexDb, sessionId: string): string | nu
 	return row?.projectId ?? null;
 }
 
+/** The working directory of an indexed project, or null when the project or its directory is unknown. */
+export function getProjectPath(db: IndexDb, projectId: string): string | null
+{
+	const row = db
+		.select(
+			{
+				projectPath: schema.projects.projectPath,
+			},
+		)
+		.from(schema.projects)
+		.where(eq(schema.projects.id, projectId))
+		.get();
+	return row?.projectPath ?? null;
+}
+
 export function getSessionProjectPath(db: IndexDb, sessionId: string): string | null
 {
 	const row = db
