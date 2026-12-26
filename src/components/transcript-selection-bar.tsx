@@ -1,15 +1,4 @@
-import
-{
-	type ComponentProps,
-	Fragment,
-	type RefObject,
-	useCallback,
-	useContext,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import {Fragment, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState} from "react";
 
 import {useIsMac} from "../hooks/use-is-mac";
 import {type TranscriptSelection, useTranscriptSelection} from "../hooks/use-transcript-selection";
@@ -22,6 +11,7 @@ import {findScrollContainer} from "./scroll-container";
 import {SelectionCommentCard} from "./selection-comment-card";
 import {ToastContext, type ToastOptions} from "./toast-context";
 import {TurnUndoSendContext} from "./turn-undo-send-context";
+import {CdsButton} from "./ui/button";
 import {FORCED_COLORS_BORDER_CLASS} from "./ui/popover-surface";
 import {ViewportPortal} from "./viewport-portal";
 
@@ -38,27 +28,6 @@ const HOST_CLASS =
 	"text-body text-primary break-words pointer-events-auto fixed left-0 top-0 will-change-transform isolate draggable-none";
 /** The floating selection action bar shared with the diff selection chip (upstream `Ml`/`sn`): 8px radius. */
 export const SELECTION_BAR_CLASS = `rounded-r6 bg-surface-3 shadow-[var(--menu-shadow)] ${FORCED_COLORS_BORDER_CLASS} group/split flex`;
-/** Upstream's cds ghost Button: 28px tall, 12px pad, 8px radius; the hover lives on the paint layer. */
-const SELECTION_BAR_BUTTON_CLASS =
-	"cds-reset group/btn relative isolate inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-r6 px-3 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus";
-const PAINT_LAYER_CLASS = "absolute -z-[1] rounded-[inherit] inset-0";
-/** Upstream's ghost paint under fizzy-lake `color` (`stacks:`): a 60ms box-shadow/color transition and the button ghost hover. */
-const PAINT_CLASS =
-	"absolute inset-0 rounded-[inherit] bg-transparent transition-[box-shadow,color] duration-[60ms] ease-[cubic-bezier(.165,.84,.44,1)] group-hover/btn:bg-fill-button-ghost-hover group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]";
-const LABEL_CLASS = "inline-flex min-w-0 items-center gap-1";
-
-/** One action of the selection bar or diff chip: upstream's cds ghost `Button` with its paint layer and label. */
-export function SelectionBarButton({children, ...props}: Omit<ComponentProps<"button">, "type" | "className">)
-{
-	return (
-		<button type="button" data-cds="Button" data-cds-ghost="" className={SELECTION_BAR_BUTTON_CLASS} {...props}>
-			<span aria-hidden="true" className={PAINT_LAYER_CLASS}>
-				<span data-cds-part="paint" className={PAINT_CLASS} />
-			</span>
-			<span className={LABEL_CLASS}>{children}</span>
-		</button>
-	);
-}
 const SEPARATOR_CLASS =
 	"w-px my-[7px] bg-alpha-2 shrink-0 transition-opacity motion-reduce:transition-none group-hover/split:opacity-0 group-focus-within/split:opacity-0";
 
@@ -517,7 +486,8 @@ function SelectionBarHost({
 				{actions.map((action, index) => (
 					<Fragment key={action.label}>
 						{index > 0 && <span aria-hidden="true" className={SEPARATOR_CLASS} />}
-						<SelectionBarButton
+						<CdsButton
+							variant="ghost"
 							aria-keyshortcuts={
 								action.shortcut === undefined ? undefined : toAriaKeyShortcuts(action.shortcut, isMac)
 							}
@@ -531,7 +501,7 @@ function SelectionBarHost({
 							}}
 						>
 							{action.label}
-						</SelectionBarButton>
+						</CdsButton>
 					</Fragment>
 				))}
 			</div>

@@ -48,7 +48,7 @@ describe("fizzy-lake type tokens (upstream data-cds-fizzy-lake~=type)", () =>
 		);
 	});
 
-	it("gives the regular-weight cds Button and Combobox copies upstream's `font-normal font-control` weight", () =>
+	it("gives the regular-weight Combobox copy upstream's `font-normal font-control` weight", () =>
 	{
 		const constant = (file: string, name: string) =>
 			readFileSync(file, "utf8")
@@ -58,14 +58,10 @@ describe("fizzy-lake type tokens (upstream data-cds-fizzy-lake~=type)", () =>
 			classes.filter((name) => /^font-(normal|medium|control|control-regular)$/.test(name));
 		expect(
 			{
-				selectionBar: weights(
-					constant("src/components/transcript-selection-bar.tsx", "SELECTION_BAR_BUTTON_CLASS"),
-				),
 				combobox: weights(constant("src/components/ui/select.tsx", "CONTROL_CLASS")),
 			},
 		).toStrictEqual(
 			{
-				selectionBar: ["font-control-regular"],
 				combobox: ["font-control-regular"],
 			},
 		);

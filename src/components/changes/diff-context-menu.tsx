@@ -8,8 +8,9 @@ import {anchorSpan} from "../../lib/diff-range-anchor";
 import {detectLanguage} from "../../lib/code-language";
 import {canMentionPath} from "../../lib/file-mentions";
 import {useToast} from "../toast-context";
-import {SELECTION_BAR_CLASS, SelectionBarButton} from "../transcript-selection-bar";
+import {SELECTION_BAR_CLASS} from "../transcript-selection-bar";
 import {findScrollContainer} from "../scroll-container";
+import {CdsButton} from "../ui/button";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} from "../ui/menu";
 import {useAnyMenuOpen} from "../ui/menu-open-count";
 import {RepoTileContext} from "./repo-tile-context";
@@ -499,7 +500,8 @@ export function DiffContextMenu({
 									: undefined
 							}
 						>
-							<SelectionBarButton
+							<CdsButton
+								variant="ghost"
 								aria-label={`Add comment on ${linesLabel(chip.lines)}`}
 								onMouseDown={(event) =>
 								{
@@ -513,7 +515,7 @@ export function DiffContextMenu({
 								}}
 							>
 								Add comment
-							</SelectionBarButton>
+							</CdsButton>
 						</div>
 					</div>
 				)}

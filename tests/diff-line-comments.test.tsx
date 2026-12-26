@@ -27,6 +27,7 @@ import
 } from "../src/lib/diff-comments";
 import {clearDiffScrollTarget, diffScrollTarget} from "../src/lib/diff-scroll-target";
 import {changesTileId, type PaneId} from "../src/lib/pane-layout";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 
@@ -2325,33 +2326,19 @@ describe("Changes pane selection Add comment chip", () =>
 		const {row} = await selectLines(container);
 		fireEvent.mouseUp(row);
 		const chip = await screen.findByRole("button", CHIP);
-		const paintLayer = chip.firstElementChild;
-		const paint = paintLayer?.firstElementChild;
-		const label = chip.lastElementChild;
 
 		expect(
 			{
-				cds: chip.getAttribute("data-cds"),
 				ghost: chip.hasAttribute("data-cds-ghost"),
-				button: chip.className,
+				button: cdsButtonAnatomy(chip),
 				surface: chip.closest('[data-surface="popover"]')?.className,
-				paintLayer: [paintLayer?.getAttribute("aria-hidden"), paintLayer?.className],
-				paint: [paint?.getAttribute("data-cds-part"), paint?.className],
-				label: [label?.tagName, label?.className, label?.textContent],
 			},
 		).toStrictEqual(
 			{
-				cds: "Button",
 				ghost: true,
-				button: "cds-reset group/btn relative isolate inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-r6 px-3 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus",
+				button: restingCdsButton("ghost", "Add comment"),
 				surface:
 					"rounded-r6 bg-surface-3 shadow-[var(--menu-shadow)] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] group/split flex",
-				paintLayer: ["true", "absolute -z-[1] rounded-[inherit] inset-0"],
-				paint: [
-					"paint",
-					"absolute inset-0 rounded-[inherit] bg-transparent transition-[box-shadow,color] duration-[60ms] ease-[cubic-bezier(.165,.84,.44,1)] group-hover/btn:bg-fill-button-ghost-hover group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]",
-				],
-				label: ["SPAN", "inline-flex min-w-0 items-center gap-1", "Add comment"],
 			},
 		);
 	});

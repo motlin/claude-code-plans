@@ -20,6 +20,7 @@ import
 } from "../src/lib/context-attach";
 import {INLINE_REPLY_ENABLED} from "../src/lib/inline-reply";
 import {getSideChat, openSideChat, resetSideChatStore} from "../src/lib/side-chat-store";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const SESSION = "bar-session";
 
@@ -643,29 +644,14 @@ describe("transcript selection bar", () =>
 			{
 				bar: bar()?.className,
 				surface: bar()?.getAttribute("data-surface"),
-				buttons: [...(bar()?.querySelectorAll("button") ?? [])].map((each) => (
-				{
-					type: each.type,
-					className: each.className,
-				})),
+				buttons: [...(bar()?.querySelectorAll("button") ?? [])].map(cdsButtonAnatomy),
 				separator: separator?.className,
 			},
 		).toStrictEqual(
 			{
 				bar: "rounded-r6 bg-surface-3 shadow-[var(--menu-shadow)] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] group/split flex",
 				surface: "popover",
-				buttons: [
-					{
-						type: "button",
-						className:
-							"cds-reset group/btn relative isolate inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-r6 px-3 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus",
-					},
-					{
-						type: "button",
-						className:
-							"cds-reset group/btn relative isolate inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-r6 px-3 text-body font-control-regular text-primary select-none outline-none focus-visible:shadow-focus",
-					},
-				],
+				buttons: [restingCdsButton("ghost", "Start a side chat"), restingCdsButton("ghost", "Quote")],
 				separator:
 					"w-px my-[7px] bg-alpha-2 shrink-0 transition-opacity motion-reduce:transition-none group-hover/split:opacity-0 group-focus-within/split:opacity-0",
 			},
