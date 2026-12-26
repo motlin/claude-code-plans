@@ -1199,18 +1199,18 @@ function LoadFailure({
 }
 
 /**
- * The file whose header is pinned at (or last scrolled past) the top of the diff scroller —
- * sticky headers of earlier files have scrolled away with their file.
+ * The last file that starts at or above the top of the diff scroller, whose header is pinned there. It measures file
+ * roots because a header has no box while its file is out of view (see {@link scrollToFile}).
  */
 function fileInView(scroller: EventTarget): string | null
 {
 	if (!(scroller instanceof HTMLElement)) return null;
 	const top = scroller.getBoundingClientRect().top;
 	let inView: string | null = null;
-	for (const header of scroller.querySelectorAll<HTMLElement>("[data-diff-file-header]"))
+	for (const root of scroller.querySelectorAll<HTMLElement>("[data-diff-file-path]"))
 	{
-		if (header.getBoundingClientRect().top > top + 1) break;
-		inView = header.dataset["diffFileHeader"] ?? inView;
+		if (root.getBoundingClientRect().top > top + 1) break;
+		inView = root.dataset["diffFilePath"] ?? inView;
 	}
 	return inView;
 }
@@ -1411,6 +1411,21 @@ function fileRoot(header: HTMLElement): HTMLElement
 {
 	const root = header.closest('[data-cds="FileDiff"]');
 	return root instanceof HTMLElement ? root : header;
+}
+
+/**
+ * Scrolls a file to the top. Pierre leaves the header's slot undrawn while the file is out of view, so the header has
+ * no box and only its root can be scrolled to.
+ */
+function scrollToFile(body: HTMLElement | null, path: string): void
+{
+	const header = fileHeader(body, path);
+	if (header === null) return;
+	fileRoot(header).scrollIntoView(
+		{
+			block: "start",
+		},
+	);
 }
 
 type LargeDiffNote = "collapsed" | "collapsed-no-marks" | "no-marks" | null;
@@ -1971,11 +1986,7 @@ export function ChangesPaneView({
 		const {anchor} = scrollTarget;
 		if (anchor === undefined)
 		{
-			fileHeader(body, file.path)?.scrollIntoView(
-				{
-					block: "start",
-				},
-			);
+			scrollToFile(body, file.path);
 			return;
 		}
 		const patch = file.patch ?? fetchedPatches.get(file.path);
@@ -2021,12 +2032,7 @@ export function ChangesPaneView({
 			...previous,
 			[path]: false,
 		}));
-		const header = bodyRef.current?.querySelector(`[data-diff-file-header="${CSS.escape(path)}"]`);
-		header?.scrollIntoView(
-			{
-				block: "start",
-			},
-		);
+		scrollToFile(bodyRef.current, path);
 	}
 
 	let body: ReactNode;

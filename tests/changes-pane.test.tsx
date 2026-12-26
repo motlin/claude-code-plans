@@ -239,6 +239,19 @@ afterEach(() =>
 	vi.useRealTimers();
 });
 
+/** The kind of element a jump scrolled, and the file it holds. */
+function scrolledFile(element: Element):
+{
+	cds: string | null;
+	path: string | null | undefined;
+}
+{
+	return {
+		cds: element.getAttribute("data-cds"),
+		path: element.querySelector("[data-diff-file-header]")?.getAttribute("data-diff-file-header"),
+	};
+}
+
 describe("ChangesPaneView occurrence highlight", () =>
 {
 	// Upstream c6e73333a `A`: `--code-theme-selection-match-bg` from the loaded code theme pair (c5d464fa3 `B`).
@@ -1337,11 +1350,7 @@ describe("ChangesPaneView file list", () =>
 
 			expect(
 				{
-					scrolled: scrollIntoView.mock.contexts.map((element) =>
-						(element as HTMLElement)
-							.closest("[data-diff-file-header]")
-							?.getAttribute("data-diff-file-header"),
-					),
+					scrolled: scrollIntoView.mock.contexts.map((element) => scrolledFile(element as Element)),
 					active: screen
 						.getAllByRole("treeitem")
 						.filter((row) => row.getAttribute("aria-current") === "true")
@@ -1355,7 +1364,12 @@ describe("ChangesPaneView file list", () =>
 				},
 			).toEqual(
 				{
-					scrolled: ["src/greet.ts"],
+					scrolled: [
+						{
+							cds: "FileDiff",
+							path: "src/greet.ts",
+						},
+					],
 					active: ["greet.ts+2−1"],
 					open: null,
 				},
@@ -2413,6 +2427,14 @@ describe("ChangesPaneView viewed marks (upstream mm/gs/Ms/Is/vp)", () =>
 		{
 			expect(expanded("src/other.ts")).toBe("true");
 		});
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Show files",
+				},
+			),
+		);
 		const scroller = document.querySelector("[data-diff-file-path]")?.closest(".overflow-y-auto");
 		if (!(scroller instanceof HTMLElement)) throw new Error("No diff scroller");
 		scroller.style.overflowY = "auto";
@@ -2426,6 +2448,8 @@ describe("ChangesPaneView viewed marks (upstream mm/gs/Ms/Is/vp)", () =>
 			const [top, bottom] = spans[this.getAttribute("data-diff-file-path") ?? ""] ?? [0, 0];
 			return new DOMRect(0, 100 + top, 300, bottom - top);
 		});
+		/** The file list's current row after each scroll; the headers have no box here, as when pierre leaves them undrawn. */
+		const listed: string[][] = [];
 		const inViewAt = (greet: readonly [number, number], other: readonly [number, number]) =>
 		{
 			spans =
@@ -2434,6 +2458,12 @@ describe("ChangesPaneView viewed marks (upstream mm/gs/Ms/Is/vp)", () =>
 				"src/other.ts": other,
 			};
 			fireEvent.scroll(scroller);
+			listed.push(
+				screen
+					.getAllByRole("treeitem")
+					.filter((row) => row.getAttribute("aria-current") === "true")
+					.map((row) => row.textContent),
+			);
 			return paneFiles.get("changes");
 		};
 		const seen: Record<string, string | null> = {};
@@ -2492,6 +2522,14 @@ describe("ChangesPaneView viewed marks (upstream mm/gs/Ms/Is/vp)", () =>
 				unmounted: null,
 			},
 		);
+		expect(listed).toStrictEqual([
+			["greet.ts+2−1"],
+			["greet.ts+2−1"],
+			["greet.ts+2−1"],
+			["other.ts+2−1"],
+			["greet.ts+2−1"],
+			["greet.ts+2−1"],
+		]);
 	});
 
 	it("holds only the first on-screen header when a patch change expands several marked files at once", async () =>
@@ -3270,8 +3308,10 @@ index 1111111..2222222 100644
 			);
 		});
 
-		it("scrolls an anchorless target's header to the top", async () =>
+		it("scrolls an anchorless target's file root to the top, since its header is undrawn while out of view", async () =>
 		{
+			const scrollIntoView = vi.fn<Element["scrollIntoView"]>();
+			Element.prototype.scrollIntoView = scrollIntoView;
 			render(
 				element(
 					{
@@ -3286,13 +3326,21 @@ index 1111111..2222222 100644
 			});
 			await waitFor(() =>
 			{
-				expect(scrolled).toStrictEqual([
+				expect(
+					scrollIntoView.mock.contexts.map((element, index) => (
 					{
-						line: null,
-						options:
-						{
-							block: "start",
-						},
+						...scrolledFile(element as Element),
+						options: scrollIntoView.mock.calls[index],
+					})),
+				).toStrictEqual([
+					{
+						cds: "FileDiff",
+						path: "src/b.ts",
+						options: [
+							{
+								block: "start",
+							},
+						],
 					},
 				]);
 			});
