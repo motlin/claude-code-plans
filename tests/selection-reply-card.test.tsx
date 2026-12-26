@@ -220,6 +220,66 @@ function insideSessionScroller(
 	};
 }
 
+/** Puts the boundary in a session scroller that can hold a band layer, which jsdom lays out from (100, 50). */
+function insideContainedScroller({range, boundary: content, paragraph}: ReturnType<typeof mountedRange>): HTMLElement
+{
+	const scroller = document.createElement("div");
+	scroller.setAttribute("data-session-scrollport", "");
+	document.body.append(scroller);
+	scroller.append(content);
+	// Moving the boundary collapsed the range.
+	range.selectNodeContents(paragraph);
+	const computedStyle = window.getComputedStyle.bind(window);
+	vi.spyOn(window, "getComputedStyle").mockImplementation((element) =>
+	{
+		const style = computedStyle(element);
+		if (element === scroller)
+			Object.defineProperty(
+				style,
+				"contain",
+				{
+					configurable: true,
+					value: "strict",
+				},
+			);
+		return style;
+	});
+	const boxOf = Element.prototype.getBoundingClientRect;
+	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
+	{
+		return this.classList.contains("epitaxy-selection-band-layer")
+			? domRect(
+					{
+						left: 100,
+						top: 50,
+						width: 0,
+						height: 0,
+					},
+				)
+			: boxOf.call(this);
+	});
+	return scroller;
+}
+
+/** The band layers in the scroller, their strips, and the names of the registered highlights. */
+function painted(scroller: HTMLElement):
+{
+	layers: string[];
+	highlights: string[];
+}
+{
+	return {
+		layers: Array.from(scroller.querySelectorAll(".epitaxy-selection-band-layer"), (layer) => layer.outerHTML),
+		highlights: [...registry.keys()],
+	};
+}
+
+function bandLayer(...strips: string[]): string
+{
+	const children = strips.map((style) => `<div style="${style}"></div>`).join("");
+	return `<div class="epitaxy-selection-band-layer" aria-hidden="true" style="contain: layout;">${children}</div>`;
+}
+
 function lineAt(top: number): Rect[]
 {
 	return [
@@ -359,6 +419,156 @@ describe("selection comment card, reply mode", () =>
 		unmount();
 
 		expect(registry.has("reply-selection")).toBe(false);
+	});
+
+	it("paints one strip per line behind the text, follows the text, and cleans up on close", () =>
+	{
+		const anchor = mountedRange();
+		const scroller = insideContainedScroller(anchor);
+		const {unmount} = render(<ReplyCard range={anchor.range} boundary={anchor.boundary} />);
+		const layer = scroller.lastElementChild;
+		const strips = [...(layer?.children ?? [])];
+		const opened = painted(scroller);
+		lineRects = lineRects.map((rect) => (
+		{
+			...rect,
+			top: rect.top - 30.126,
+		}));
+		fireEvent.scroll(window);
+		const scrolled = painted(scroller);
+		const reused = strips.map((strip, index) => strip === scroller.lastElementChild?.children[index]);
+		anchor.paragraph.replaceChildren("Octopus");
+		fireEvent.scroll(window);
+		const lost = painted(scroller);
+		anchor.paragraph.replaceChildren(QUOTED);
+		vi.advanceTimersByTime(250);
+		fireEvent.scroll(window);
+		const found = painted(scroller);
+		unmount();
+
+		expect(
+			{
+				opened,
+				scrolled,
+				reused,
+				lost,
+				found,
+				closed: painted(scroller),
+			},
+		).toStrictEqual(
+			{
+				opened:
+				{
+					layers: [
+						bandLayer(
+							"left:200.00px;top:350.00px;width:200.00px;height:20.00px",
+							"left:200.00px;top:370.00px;width:100.00px;height:20.00px",
+						),
+					],
+					highlights: ["reply-selection-text"],
+				},
+				scrolled:
+				{
+					layers: [
+						bandLayer(
+							"left:200.00px;top:319.87px;width:200.00px;height:20.00px",
+							"left:200.00px;top:339.87px;width:100.00px;height:20.00px",
+						),
+					],
+					highlights: ["reply-selection-text"],
+				},
+				reused: [true, true],
+				lost:
+				{
+					layers: [bandLayer()],
+					highlights: ["reply-selection-text"],
+				},
+				found: scrolled,
+				closed:
+				{
+					layers: [],
+					highlights: [],
+				},
+			},
+		);
+	});
+
+	it("falls back to the plain highlight for good over a solid background, but not because its pane was hidden", () =>
+	{
+		const anchor = mountedRange();
+		const scroller = insideContainedScroller(anchor);
+		render(<ReplyCard range={anchor.range} boundary={anchor.boundary} />);
+		const opened = painted(scroller);
+		const banded: typeof opened =
+		{
+			layers: [
+				bandLayer(
+					"left:200.00px;top:350.00px;width:200.00px;height:20.00px",
+					"left:200.00px;top:370.00px;width:100.00px;height:20.00px",
+				),
+			],
+			highlights: ["reply-selection-text"],
+		};
+		const paintAfter = (change: () => void) =>
+		{
+			change();
+			fireEvent.scroll(window);
+			return painted(scroller);
+		};
+
+		expect(
+			{
+				opened,
+				paneHidden: paintAfter(() =>
+				{
+					scroller.hidden = true;
+					scroller.style.visibility = "hidden";
+				}),
+				paneShown: paintAfter(() =>
+				{
+					scroller.hidden = false;
+					scroller.style.visibility = "";
+				}),
+				solid: paintAfter(() =>
+				{
+					anchor.paragraph.style.backgroundColor = "rgb(255, 255, 255)";
+				}),
+				clearAgain: paintAfter(() =>
+				{
+					anchor.paragraph.style.backgroundColor = "";
+				}),
+			},
+		).toStrictEqual(
+			{
+				opened: banded,
+				paneHidden: banded,
+				paneShown: banded,
+				solid:
+				{
+					layers: [],
+					highlights: ["reply-selection"],
+				},
+				clearAgain:
+				{
+					layers: [],
+					highlights: ["reply-selection"],
+				},
+			},
+		);
+	});
+
+	it("paints nothing while editing an existing comment", () =>
+	{
+		const anchor = mountedRange();
+		const scroller = insideContainedScroller(anchor);
+		render(<ReplyCard range={anchor.range} boundary={anchor.boundary} onDelete={() => undefined} />);
+
+		expect(painted(scroller)).toStrictEqual(
+			{
+				layers: [],
+				highlights: [],
+			},
+		);
 	});
 
 	it("sits 8px above the first line when there is room", () =>

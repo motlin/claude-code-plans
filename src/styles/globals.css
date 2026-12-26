@@ -7328,6 +7328,33 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	color: highlighttext;
 }
 
+/* The same selections where a band layer paints the background: one strip per line, unbroken beside inline code
+   (upstream's epitaxy-plan-selection-text, c033d1cca). */
+::highlight(plan-selection-text)
+{
+	color: highlighttext;
+}
+
+::highlight(reply-selection-text)
+{
+	color: highlighttext;
+}
+
+.epitaxy-selection-band-layer
+{
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: -1;
+	pointer-events: none;
+}
+
+.epitaxy-selection-band-layer > div
+{
+	position: absolute;
+	background-color: highlight;
+}
+
 /* Composer image preview morph (cb1b78cfa ImagePreviewModal, shared-10 `Uy`):
    the tile image grows into the preview over .35s and shrinks back over .25s,
    its radius and shadow easing from the tile's to the preview's. With no tile

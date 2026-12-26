@@ -5,6 +5,7 @@ import
 	useCallback,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -12,6 +13,7 @@ import {createPortal} from "react-dom";
 
 import {px, stickyFooterOf} from "../lib/approval-conversation-cap";
 import {findTextRange} from "../lib/find-text-range";
+import {bandRects, mergeBandRects} from "../lib/selection-band";
 import {CommentEditor} from "./comment-editor";
 import {findScrollContainer} from "./scroll-container";
 import {FORCED_COLORS_BORDER_CLASS} from "./ui/popover-surface";
@@ -45,19 +47,125 @@ function highlightRegistry(): HighlightRegistry | undefined
 	return typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights : undefined;
 }
 
-/** Keeps the commented range painted after the window selection is cleared, as upstream's selection highlight does. */
-function paintSelection(name: string, range: Range): () => void
+/** The scroller whose content the band is painted behind. */
+function bandHostOf(boundary: HTMLElement): HTMLElement
 {
-	const registry = highlightRegistry();
-	if (registry === undefined || typeof Highlight === "undefined")
-		return () =>
-		{
-		};
-	registry.set(name, new Highlight(range));
-	return () =>
+	return boundary.closest<HTMLElement>("[data-session-scrollport], [data-plan-scroll]") ?? boundary;
+}
+
+/** Draws one strip per line behind a range, in a layer below the host's content. */
+class SelectionBand
+{
+	readonly #host: HTMLElement;
+	#layer: HTMLElement | null = null;
+	#drawn: string[] = [];
+	#failed = false;
+
+	constructor(host: HTMLElement)
 	{
-		registry.delete(name);
-	};
+		this.#host = host;
+	}
+
+	/** False when a band can't show behind this text, which turns it off for good. A null range has no strips. */
+	paint(range: Range | null): boolean
+	{
+		if (this.#failed) return false;
+		// Containment makes the host a stacking context, so the layer lands above its background and below its content.
+		const contained =
+			this.#layer !== null || /strict|content|layout|paint/.test(getComputedStyle(this.#host).contain);
+		const rects = contained ? (range === null ? [] : bandRects(range, this.#host)) : null;
+		if (rects === null)
+		{
+			this.#failed = true;
+			this.remove();
+			return false;
+		}
+		this.#layer ??= this.#createLayer();
+		const origin = this.#layer.getBoundingClientRect();
+		const strips = mergeBandRects(rects).map(
+			({left, top, width, height}) =>
+				`left:${(left - origin.left).toFixed(2)}px;top:${(top - origin.top).toFixed(2)}px;width:${width.toFixed(2)}px;height:${height.toFixed(2)}px`,
+		);
+		if (strips.join() === this.#drawn.join()) return true;
+		this.#drawn = strips;
+		while (this.#layer.children.length > strips.length) this.#layer.lastElementChild?.remove();
+		for (const [index, style] of strips.entries())
+		{
+			const strip = this.#layer.children[index] ?? this.#layer.appendChild(document.createElement("div"));
+			strip.setAttribute("style", style);
+		}
+		return true;
+	}
+
+	remove(): void
+	{
+		this.#layer?.remove();
+		this.#layer = null;
+		this.#drawn = [];
+	}
+
+	#createLayer(): HTMLElement
+	{
+		const layer = document.createElement("div");
+		layer.className = "epitaxy-selection-band-layer";
+		layer.setAttribute("aria-hidden", "true");
+		layer.setAttribute("style", "contain: layout;");
+		this.#host.append(layer);
+		return layer;
+	}
+}
+
+/**
+ * Keeps the commented range painted after the window selection is cleared, as upstream does: a band behind the text
+ * with a highlight for the text colour alone, or a highlight with its own background where no band can show.
+ */
+class SelectionPainter
+{
+	readonly #boundary: HTMLElement;
+	readonly #highlightName: string;
+	readonly #band: SelectionBand;
+	#highlighted:
+	{
+		name: string;
+		range: Range;
+	} | null = null;
+
+	constructor(boundary: HTMLElement, highlightName: string)
+	{
+		this.#boundary = boundary;
+		this.#highlightName = highlightName;
+		this.#band = new SelectionBand(bandHostOf(boundary));
+	}
+
+	paint(range: Range): void
+	{
+		const registry = highlightRegistry();
+		if (registry === undefined || typeof Highlight === "undefined") return;
+		// A hidden pane's text computes to `visibility: hidden`, which would turn the band off for good.
+		if (this.#boundary.closest(HIDDEN_PANE_SELECTOR) !== null) return;
+		const banded = this.#band.paint(isLost(range) ? null : range);
+		const name = banded ? `${this.#highlightName}-text` : this.#highlightName;
+		if (this.#highlighted?.name === name && this.#highlighted.range === range) return;
+		this.#removeHighlight();
+		registry.set(name, new Highlight(range));
+		this.#highlighted =
+		{
+			name,
+			range,
+		};
+	}
+
+	remove(): void
+	{
+		this.#band.remove();
+		this.#removeHighlight();
+	}
+
+	#removeHighlight(): void
+	{
+		if (this.#highlighted !== null) highlightRegistry()?.delete(this.#highlighted.name);
+		this.#highlighted = null;
+	}
 }
 
 function lineRects(range: Range): DOMRect[] | null
@@ -294,9 +402,16 @@ export function SelectionCommentCard({
 		document.getSelection()?.removeAllRanges();
 	}, [range]);
 
+	const painter = useMemo(
+		() => (editing ? null : new SelectionPainter(boundary, highlightName)),
+		[boundary, editing, highlightName],
+	);
 	useLayoutEffect(
-		() => (editing ? undefined : paintSelection(highlightName, current)),
-		[current, editing, highlightName],
+		() => () =>
+		{
+			painter?.remove();
+		},
+		[painter],
 	);
 
 	useEffect(
@@ -375,6 +490,7 @@ export function SelectionCommentCard({
 		const update = () =>
 		{
 			reposition();
+			painter?.paint(current);
 			if (!isLost(current) || searchTimer !== undefined) return;
 			const remaining = failedAt + REANCHOR_WAIT_MS - performance.now();
 			if (remaining <= 0)
@@ -400,7 +516,16 @@ export function SelectionCommentCard({
 		window.addEventListener("resize", schedule);
 		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
 		const scroller = paneScroller(boundary);
-		for (const element of [boundary, scroller, stickyFooterOf(scroller, window), dialogRef.current])
+		const host = bandHostOf(boundary);
+		// The host's own size stays the same when content above the text reflows, so its children are observed too.
+		for (const element of [
+			boundary,
+			scroller,
+			stickyFooterOf(scroller, window),
+			dialogRef.current,
+			host,
+			...host.children,
+		])
 			if (element !== null) observer?.observe(element);
 		return () =>
 		{
@@ -411,7 +536,7 @@ export function SelectionCommentCard({
 			window.removeEventListener("resize", schedule);
 			observer?.disconnect();
 		};
-	}, [reposition, boundary, range, current, selectedText]);
+	}, [reposition, painter, boundary, range, current, selectedText]);
 
 	const unchanged = value.trim() === "" || value === initialValue;
 	useEffect(() =>
