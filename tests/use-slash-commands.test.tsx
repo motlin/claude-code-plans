@@ -468,6 +468,7 @@ describe("useSlashCommands", () =>
 						"advisor",
 						"output-style",
 						"memory",
+						"stats",
 						"standup",
 						"advisor",
 						"autocompact",

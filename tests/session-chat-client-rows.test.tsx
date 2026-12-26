@@ -5,6 +5,7 @@ import {act, cleanup, fireEvent, render, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {preloadSessionDockExtras} from "../src/components/session-dock-extras-entry";
+import {LiveStatsCard} from "../src/components/stats-card";
 import {autoDefaultOfferQueryOptions} from "../src/lib/api/auto-default-offer";
 import {clearAutoModeSpawnNotices, rememberAutoModeSpawnNotice} from "../src/lib/auto-mode-spawn-notice";
 import {appendClientRow, clearClientRows, type ClientRow} from "../src/lib/client-rows-store";
@@ -121,6 +122,7 @@ function cardRenderer(model: string, stats = "no stats")
 {
 	return function renderCard(row: ClientRow)
 	{
+		if (row.kind === "stats") return <LiveStatsCard />;
 		return row.kind === "status" ? (
 			<div data-testid="epitaxy-status-card">{`Session info ${model}`}</div>
 		) : (
@@ -363,6 +365,60 @@ describe("SessionChat client rows (/status and /usage)", () =>
 		if (copy === null || copy === undefined) throw new Error("no Copy button");
 		fireEvent.click(copy);
 		expect(writeClipboardText.mock.calls).toStrictEqual([["/status"]]);
+	});
+
+	it("draws each /stats as its command and the Stats card, fetching the stats once for all of them", async () =>
+	{
+		const fetchStats = vi.fn<(url: string) => Promise<Response>>(async () =>
+			Promise.resolve(
+				Response.json(
+					{
+						totalSessions: 0,
+						totalMessages: 0,
+						activeDays: 0,
+						firstSessionDate: null,
+						lastSessionDate: null,
+						peakActivityHour: null,
+						streaks:
+						{
+							currentStreak: 0,
+							longestStreak: 0,
+						},
+						dailyActivity: [],
+						dailyModelTokens: [],
+						modelUsage: {},
+					},
+				),
+			),
+		);
+		vi.stubGlobal("fetch", fetchStats);
+		const {container} = render(
+			<QueryClientProvider client={new QueryClient()}>{chat(THREE_LINES)}</QueryClientProvider>,
+		);
+		append("stats", "/stats", "u-2");
+		await waitFor(() =>
+		{
+			expect(container.querySelector('[data-testid="epitaxy-stats-card"] [role="img"]')).not.toBeNull();
+		});
+		append("stats", "/stats", "u-2");
+
+		expect(
+			{
+				rows: [...container.querySelectorAll('[data-testid="transcript-row"]')]
+					.slice(3)
+					.map(
+						(row) =>
+							row.querySelector(".user-message-bubble")?.textContent ??
+							row.querySelector('[data-testid="epitaxy-stats-card"]')?.getAttribute("aria-label"),
+					),
+				fetched: fetchStats.mock.calls.map(([url]) => url),
+			},
+		).toStrictEqual(
+			{
+				rows: ["/stats", "Stats", "/stats", "Stats"],
+				fetched: ["/api/code-stats"],
+			},
+		);
 	});
 
 	it("draws another session's rows nowhere but in that session", () =>

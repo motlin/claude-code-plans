@@ -13,6 +13,7 @@ import
 	parseOutputStyleCommand,
 	parseHostCommand,
 	routeStatusCommand,
+	routeStatsCommand,
 	routeUsageCommand,
 } from "../src/lib/composer-host-commands";
 import {focusCommandArg} from "../src/lib/focus-command";
@@ -101,6 +102,12 @@ describe("SESSION_SLASH_COMMANDS", () =>
 						source: "builtin",
 						hostHandled: true,
 					},
+					{
+						name: "stats",
+						description: "Show your activity heatmap and usage stats",
+						source: "builtin",
+						hostHandled: true,
+					},
 				],
 				inBuiltins: false,
 				knowsAutocompact: true,
@@ -164,7 +171,7 @@ describe("BUILTIN_SLASH_COMMANDS", () =>
 				name: "usage",
 				description: "Show plan usage and rate limits",
 				source: "builtin",
-				aliases: ["stats", "cost"],
+				aliases: ["cost"],
 				hostHandled: true,
 			},
 			{
@@ -270,6 +277,7 @@ describe("hostHandled built-ins", () =>
 					turnActive: false,
 				},
 			) !== null ||
+			routeStatsCommand(text) !== null ||
 			routeUsageCommand(
 				text,
 				{
@@ -304,8 +312,7 @@ describe("hostHandled built-ins", () =>
 			},
 		).toStrictEqual(
 			{
-				// Upstream's /usage alias; the local /usage route answers only usage and cost, so /stats reaches the CLI.
-				hostHandledNotIntercepted: ["stats"],
+				hostHandledNotIntercepted: [],
 				interceptedNotHostHandled: [],
 			},
 		);
@@ -1606,7 +1613,7 @@ describe("cliTwinCommands", () =>
 			name: "usage",
 			description: "Show plan usage and rate limits",
 			source: "builtin",
-			aliases: ["stats", "cost"],
+			aliases: ["cost"],
 		};
 
 		expect(

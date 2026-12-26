@@ -76,8 +76,8 @@ describe("CommandMatcher (upstream qn on fuse.js 7.0.0)", () =>
 				// The 2026-11-05 simulation listed status second; it has since moved to SESSION_SLASH_COMMANDS.
 				s: [
 					"skills",
-					"usage",
 					"config",
+					"usage",
 					"fast",
 					"permissions",
 					"focus",

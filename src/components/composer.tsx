@@ -105,6 +105,7 @@ import
 	routePlanCommand,
 	routeSkillsCommand,
 	routeStatusCommand,
+	routeStatsCommand,
 	routeUsageCommand,
 	SIGN_IN_COMMAND_KEY,
 	trailingArgsBody,
@@ -550,6 +551,8 @@ interface ComposerProps
 	 * either way. Without it they reach the CLI.
 	 */
 	usageCommand?: ComposerUsageCommand | undefined;
+	/** A session's `/stats` host command: appends the Stats card. Without it `/stats` reaches the CLI. */
+	onShowStats?: ((text: string) => void) | undefined;
 	/**
 	 * Whether a sent `/login` (`/logout`) reaches a live CLI's TUI. False on a session whose sends would fork
 	 * headlessly, where upstream's bridged sign-in toast replaces the send; undefined passes it through.
@@ -1266,6 +1269,7 @@ export function Composer({
 	onOpenContext,
 	statusCommand,
 	usageCommand,
+	onShowStats,
 	signInRunsInTerminal,
 	onShellCommand,
 }: ComposerProps)
@@ -2676,11 +2680,11 @@ export function Composer({
 	}
 	/**
 	 * Upstream's host interception (`Me`): true when the composer handled it. A CLI-routed twin pick skips every
-	 * intercept except `/usage`, which upstream keeps for local-ish sessions.
+	 * intercept except `/usage` and `/stats`, which upstream keeps for local-ish sessions.
 	 */
 	function runHostCommand(text: string, cliCommandForced: boolean, send: (prompt: string) => void): boolean
 	{
-		if (cliCommandForced) return runUsageCommand(text);
+		if (cliCommandForced) return runUsageCommand(text) || runStatsCommand(text);
 		if (
 			runSkillsCommand(text) ||
 			runFastCommand(text) ||
@@ -2694,6 +2698,7 @@ export function Composer({
 			runAutocompactCommand(text) ||
 			runStatusCommand(text) ||
 			runUsageCommand(text) ||
+			runStatsCommand(text) ||
 			runSignInCommand(text)
 		)
 			return true;
@@ -2825,6 +2830,31 @@ export function Composer({
 			case "settings":
 				clearDraft();
 				usageCommand.openSettings();
+				break;
+			case "band":
+				setCommandError(
+					{
+						draftKey,
+						body: route.text,
+					},
+				);
+				break;
+			default:
+				assertNever(route);
+		}
+		return true;
+	}
+	/** Upstream's `/stats` (`noArgs`): the Stats card, or a band that keeps the text. */
+	function runStatsCommand(text: string): boolean
+	{
+		if (onShowStats === undefined) return false;
+		const route = routeStatsCommand(text);
+		if (route === null) return false;
+		switch (route.kind)
+		{
+			case "card":
+				clearDraft();
+				onShowStats(route.text);
 				break;
 			case "band":
 				setCommandError(

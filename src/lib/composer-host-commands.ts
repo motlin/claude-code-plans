@@ -1,3 +1,4 @@
+import {assertNever} from "./assert-never";
 import type {EffortLevel} from "./launch-options";
 import type {OutputStyleItem} from "./output-style-options";
 
@@ -566,7 +567,7 @@ export type UsageCommandRoute =
 /**
  * Upstream's `/usage` dispatch (`W3(["usage","cost"])` then `py`): the shape bands first; then a session with no
  * running turn gets the card for the command as typed, and the home draft or a running turn opens Settings › Usage.
- * Null when `text` isn't `/usage` or `/cost` (`/stats` goes to the CLI).
+ * Null when `text` isn't `/usage` or `/cost` ({@link routeStatsCommand} answers `/stats`).
  */
 export function routeUsageCommand(
 	text: string,
@@ -600,6 +601,49 @@ export function routeUsageCommand(
 		kind: "card",
 		text: text.trim(),
 	};
+}
+
+/** What a sent `/stats` does: draw the Stats card, or band the extra text. */
+export type StatsCommandRoute =
+	|
+	  {
+			kind: "card";
+			text: string;
+	  }
+	|
+	  {
+			kind: "band";
+			text: string;
+	  };
+
+/**
+ * Upstream's `/stats` in a session: the composer's shape bands, then the desktop host's `handleStatsCommand`, which
+ * answers a running turn too and always writes the command as `/stats`. Null when `text` isn't `/stats`.
+ */
+export function routeStatsCommand(text: string): StatsCommandRoute | null
+{
+	const shape = parseCommandShape(["stats"], text);
+	if (shape === null) return null;
+	switch (shape.kind)
+	{
+		case "extra_lines":
+			return {
+				kind: "band",
+				text: extraLinesBody(shape.name),
+			};
+		case "trailing_args":
+			return {
+				kind: "band",
+				text: trailingArgsBody(shape.name),
+			};
+		case "run":
+			return {
+				kind: "card",
+				text: "/stats",
+			};
+		default:
+			return assertNever(shape.kind);
+	}
 }
 
 /**

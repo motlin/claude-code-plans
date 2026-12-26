@@ -260,6 +260,12 @@ export const SESSION_SLASH_COMMANDS: readonly SlashCommand[] = [
 		source: "builtin",
 		hostHandled: true,
 	},
+	{
+		name: "stats",
+		description: "Show your activity heatmap and usage stats",
+		source: "builtin",
+		hostHandled: true,
+	},
 ];
 
 /**
@@ -317,7 +323,7 @@ export const BUILTIN_SLASH_COMMANDS: readonly SlashCommand[] = [
 		name: "usage",
 		description: "Show plan usage and rate limits",
 		source: "builtin",
-		aliases: ["stats", "cost"],
+		aliases: ["cost"],
 		hostHandled: true,
 	},
 	/* Upstream gates `mcp` on the session only for its dialog; its Connectors branch works from home too. */

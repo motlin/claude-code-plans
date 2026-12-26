@@ -1,7 +1,7 @@
 import {useCallback, useSyncExternalStore} from "react";
 
 /**
- * Upstream's client-only transcript rows: a host-intercepted `/status` or `/usage` (`injectClientRows`)
+ * Upstream's client-only transcript rows: a host-intercepted `/status`, `/usage` or `/stats` (`injectClientRows`)
  * appends a user row with the command as sent plus its card. They live only in the in-memory bucket, so
  * they survive navigating within the app and are gone after a reload; each send adds another pair.
  * Locally they sit after the transcript line that was last when they were sent (`afterUuid`), so later

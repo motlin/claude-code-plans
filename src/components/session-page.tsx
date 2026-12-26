@@ -1168,6 +1168,21 @@ function SessionView({
 		}),
 		[turnActive, sessionId, transcript.records, openSettings],
 	);
+	// Upstream's `/stats`: the same client-only rows with a Stats card, mid-turn too.
+	const showStats = useCallback(
+		(text: string) =>
+		{
+			appendClientRow(
+				sessionId,
+				{
+					kind: "stats",
+					text,
+					afterUuid: lastRecordUuid(transcript.records),
+				},
+			);
+		},
+		[sessionId, transcript.records],
+	);
 	// The CLI writes ExitPlanMode to the JSONL only once it is answered, so the hook's docked plan counts too.
 	const planApprovalPending = dockedPlan !== null || pendingCall?.name === "ExitPlanMode";
 	// Upstream lets the user comment on the plan in plan mode or while a plan waits for approval.
@@ -3429,6 +3444,7 @@ function SessionView({
 																					}
 																					statusCommand={statusCommand}
 																					usageCommand={usageCommand}
+																					onShowStats={showStats}
 																					signInRunsInTerminal={signInRunsInTerminal(
 																						{
 																							pane: paneState,

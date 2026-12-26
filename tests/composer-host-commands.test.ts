@@ -13,6 +13,7 @@ import
 	routePlanCommand,
 	routeSkillsCommand,
 	routeStatusCommand,
+	routeStatsCommand,
 	routeUsageCommand,
 	skillsCommandAction,
 	SIGN_IN_COMMAND_KEY,
@@ -758,6 +759,35 @@ describe("routeStatusCommand", () =>
 				kind: "band",
 				text: extraLinesBody("status"),
 			},
+			null,
+		]);
+	});
+});
+
+describe("routeStatsCommand", () =>
+{
+	it("shows the card for a bare /stats, bands extra text, and leaves other commands alone", () =>
+	{
+		const inputs = ["/stats", " /STATS ", "/stats now", "/stats\nnow", "/usage", "/statsy"];
+
+		expect(inputs.map((text) => routeStatsCommand(text))).toStrictEqual([
+			{
+				kind: "card",
+				text: "/stats",
+			},
+			{
+				kind: "card",
+				text: "/stats",
+			},
+			{
+				kind: "band",
+				text: trailingArgsBody("stats"),
+			},
+			{
+				kind: "band",
+				text: extraLinesBody("stats"),
+			},
+			null,
 			null,
 		]);
 	});

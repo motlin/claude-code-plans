@@ -25,6 +25,7 @@ function setup(variant: "session" | "home", turnActive = false)
 		onSend: vi.fn<(prompt: string) => void>(),
 		show: vi.fn<(text: string) => void>(),
 		openSettings: vi.fn<() => void>(),
+		showStats: vi.fn<(text: string) => void>(),
 		toast: vi.fn<(options: ToastOptions) => void>(),
 	};
 	render(
@@ -42,6 +43,7 @@ function setup(variant: "session" | "home", turnActive = false)
 					show: variant === "session" ? handlers.show : null,
 					openSettings: handlers.openSettings,
 				}}
+				onShowStats={variant === "session" ? handlers.showStats : undefined}
 			/>
 		</ToastContext.Provider>,
 	);
@@ -138,21 +140,18 @@ describe("/usage and /cost", () =>
 		);
 	});
 
-	it("band trailing arguments, keeping the text, and leave /stats to the CLI", () =>
+	it("band trailing arguments, keeping the text", () =>
 	{
 		const composer = setup("session");
 		composer.submit("/usage foo");
 		const band = screen.getByText(
 			"/usage doesn’t take arguments here. Remove the text after the command, then send it again.",
 		);
-		const banded = outcome(composer);
-		composer.submit("/stats");
 
 		expect(
 			{
 				band: band.textContent,
-				banded,
-				after: outcome(composer),
+				banded: outcome(composer),
 			},
 		).toStrictEqual(
 			{
@@ -165,15 +164,51 @@ describe("/usage and /cost", () =>
 					toast: [],
 					text: "/usage foo",
 				},
-				after:
-				{
-					onSend: [["/stats"]],
-					show: [],
-					openSettings: 0,
-					toast: [],
-					text: "",
-				},
 			},
 		);
+	});
+});
+
+describe("/stats", () =>
+{
+	it("shows the Stats card on a session, mid-turn too, bands extra text, and reaches the CLI from home", () =>
+	{
+		const results = (["session", "mid-turn", "home"] as const).map((where) =>
+		{
+			const composer = setup(where === "home" ? "home" : "session", where === "mid-turn");
+			composer.submit(" /stats ");
+			composer.submit("/stats now");
+			const {onSend, text} = outcome(composer);
+			const showStats = [...composer.handlers.showStats.mock.calls];
+			cleanup();
+			localStorage.clear();
+			return {
+				where,
+				onSend,
+				showStats,
+				text,
+			};
+		});
+
+		expect(results).toStrictEqual([
+			{
+				where: "session",
+				onSend: [],
+				showStats: [["/stats"]],
+				text: "/stats now",
+			},
+			{
+				where: "mid-turn",
+				onSend: [],
+				showStats: [["/stats"]],
+				text: "/stats now",
+			},
+			{
+				where: "home",
+				onSend: [["/stats"], ["/stats now"]],
+				showStats: [],
+				text: "",
+			},
+		]);
 	});
 });

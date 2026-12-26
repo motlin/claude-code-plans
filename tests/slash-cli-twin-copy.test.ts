@@ -10,7 +10,7 @@ import
 
 describe("CLI_TWIN_COPY", () =>
 {
-	it("names only commands the CLI lists, and covers every intercepted built-in that has a CLI twin", () =>
+	it("names only commands the CLI lists, and covers every intercepted built-in but /stats, which the CLI lists as an alias of /usage", () =>
 	{
 		const twinable = [...SESSION_SLASH_COMMANDS, ...BUILTIN_SLASH_COMMANDS]
 			.filter((command) => command.hostHandled === true && !HIDES_CLI_ROW.has(command.name))
@@ -24,7 +24,7 @@ describe("CLI_TWIN_COPY", () =>
 		).toStrictEqual(
 			{
 				notCliCommands: [],
-				interceptedWithoutCopy: [],
+				interceptedWithoutCopy: ["stats"],
 			},
 		);
 	});
