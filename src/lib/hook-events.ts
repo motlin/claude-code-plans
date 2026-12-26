@@ -82,6 +82,8 @@ export interface SessionSummaryPayload
 	prStatus?: PrStatus;
 	/** Parent session from the first `forkedFrom` record; absent for non-forks. */
 	forkedFromSessionId?: string;
+	/** The parent's message the fork was made at; absent when the transcript names only the parent session. */
+	forkedFromMessageUuid?: string;
 	/** When the fork was moved out of its family to the top level (ISO, `detached_sessions`); absent while it nests. */
 	detachedFromParentAt?: string;
 	/** App-side archive flag (`archived_sessions`); the JSONL is never touched. */

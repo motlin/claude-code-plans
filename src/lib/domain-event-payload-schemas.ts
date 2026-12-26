@@ -55,6 +55,7 @@ export const SessionSummaryPayloadSchema = z
 				.exactOptional(),
 			prStatus: PrStatusSchema.exactOptional(),
 			forkedFromSessionId: z.string().exactOptional(),
+			forkedFromMessageUuid: z.string().exactOptional(),
 			detachedFromParentAt: z.string().exactOptional(),
 			archived: z.boolean(),
 			remoteControl: z.literal(true).exactOptional(),

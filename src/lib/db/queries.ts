@@ -206,6 +206,7 @@ function rowToSessionEntry(row: SessionEntryRow, projectNames: Map<string, strin
 		cwd: row.cwd ?? undefined,
 		isSidechain: row.isSidechain === 1,
 		forkedFromSessionId: row.forkedFromSessionId ?? undefined,
+		forkedFromMessageUuid: row.forkedFromMessageUuid ?? undefined,
 		detachedAt: row.detachedAt ?? undefined,
 		pr: sessionPrLink(row),
 		turnEndedAt: row.turnEndedAt ?? undefined,

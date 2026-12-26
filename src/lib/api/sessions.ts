@@ -60,6 +60,8 @@ const SessionListItemSchema = z.object(
 		pr: SessionPrLinkSchema.optional(),
 		prStatus: PrStatusSchema.optional(),
 		forkedFromSessionId: z.string().optional(),
+		/** The parent's message the fork was made at; absent when the transcript names only the parent session. */
+		forkedFromMessageUuid: z.string().optional(),
 		/** When the fork was moved out of its family to the top level (ISO); absent while it nests. */
 		detachedFromParentAt: z.string().optional(),
 		archived: z.boolean(),

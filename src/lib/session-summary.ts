@@ -205,6 +205,12 @@ export function toSessionSummaryPayload(
 				{
 					forkedFromSessionId: entry.forkedFromSessionId,
 				}),
+		...(entry.forkedFromMessageUuid === undefined
+			? {}
+			:
+				{
+					forkedFromMessageUuid: entry.forkedFromMessageUuid,
+				}),
 		...(entry.detachedAt === undefined
 			? {}
 			:
@@ -396,6 +402,7 @@ export function buildSessionSummaryPayloadFromDb(
 			cwd: row.cwd ?? undefined,
 			isSidechain: row.isSidechain === 1,
 			forkedFromSessionId: row.forkedFromSessionId ?? undefined,
+			forkedFromMessageUuid: row.forkedFromMessageUuid ?? undefined,
 			detachedAt: row.detachedAt ?? undefined,
 			pr: getSessionPrLink(db, sessionId) ?? undefined,
 			turnEndedAt: row.turnEndedAt ?? undefined,

@@ -811,6 +811,8 @@ class SessionIndexState
 		prRepository: string;
 	} | null = null;
 	forkedFromSessionId: string | null = null;
+	/** The parent's message the fork was made at: the last one copied from it. */
+	forkedFromMessageUuid: string | null = null;
 	lastSessionCwd: string | undefined;
 	anchoredSessionCwd: string | undefined;
 	sessionGitBranch: string | null = null;
@@ -976,15 +978,25 @@ class SessionIndexState
 			}
 		}
 
-		// First wins: every record of a branched session carries the same lineage.
-		if (this.forkedFromSessionId === null && line.includes('"forkedFrom"'))
+		// Every record copied from the parent names it and its own uuid there, so the first record gives the parent
+		// and the parent's last one gives the fork point.
+		if (line.includes('"forkedFrom"'))
 		{
 			try
 			{
 				const result = ForkedFromSchema.safeParse(asRecord(JSON.parse(line))?.["forkedFrom"]);
 				if (result.success)
 				{
-					this.forkedFromSessionId = typeof result.data === "string" ? result.data : result.data.sessionId;
+					const parentId = typeof result.data === "string" ? result.data : result.data.sessionId;
+					this.forkedFromSessionId ??= parentId;
+					if (
+						parentId === this.forkedFromSessionId &&
+						typeof result.data !== "string" &&
+						result.data.messageUuid !== undefined
+					)
+					{
+						this.forkedFromMessageUuid = result.data.messageUuid;
+					}
 				}
 			}
 			catch
@@ -1271,7 +1283,7 @@ async function persistSessionIndexState(
 	const {sessionId} = state;
 	const {customTitle, aiTitle, bridged} = await state.titleRecords.finish(filePath);
 	const sessionCwd = state.anchoredSessionCwd ?? state.lastSessionCwd;
-	const {latestPrLink, forkedFromSessionId, sessionGitBranch} = state;
+	const {latestPrLink, forkedFromSessionId, forkedFromMessageUuid, sessionGitBranch} = state;
 	const messageCount = state.messages.count();
 	// sessions.mtime_ms is the activity time every list sorts and stamps by.
 	const activityAt = state.lastRecordAt ?? fileStat.mtimeMs;
@@ -1347,6 +1359,7 @@ async function persistSessionIndexState(
 		updates["prUrl"] = latestPrLink?.prUrl ?? null;
 		updates["prRepository"] = latestPrLink?.prRepository ?? null;
 		updates["forkedFromSessionId"] = forkedFromSessionId;
+		updates["forkedFromMessageUuid"] = forkedFromMessageUuid;
 		updates["title"] = resolveSessionTitle(
 			{
 				customTitle,
@@ -1395,6 +1408,7 @@ async function persistSessionIndexState(
 					prUrl: latestPrLink?.prUrl ?? null,
 					prRepository: latestPrLink?.prRepository ?? null,
 					forkedFromSessionId,
+					forkedFromMessageUuid,
 					messageCount,
 					gitBranch: sessionGitBranch,
 					cwd: sessionCwd ?? null,

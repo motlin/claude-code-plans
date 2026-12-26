@@ -99,6 +99,7 @@ export const sessions = sqliteTable(
 		prUrl: text("pr_url"),
 		prRepository: text("pr_repository"),
 		forkedFromSessionId: text("forked_from_session_id"),
+		forkedFromMessageUuid: text("forked_from_message_uuid"),
 		messageCount: integer("message_count").notNull().default(0),
 		gitBranch: text("git_branch"),
 		cwd: text("cwd"),
