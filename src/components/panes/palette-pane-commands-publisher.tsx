@@ -5,7 +5,7 @@ import type {PanePaletteCommandId} from "../../lib/palette-pane-commands";
 import {clearPanePaletteState, publishPanePaletteState} from "../../lib/palette-pane-commands-store";
 import {toggleSideChat, useSideChat} from "../../lib/side-chat-store";
 import {requestFilesFocus} from "./files-filter-focus";
-import {usePaneCloseShown, usePaneExpandToggle, usePaneHost} from "./pane-host-context";
+import {usePaneCloseShown, usePaneExpandToggle, usePaneHost, useSidePanel} from "./pane-host-context";
 import {openNewTerminal, requestTerminalFocus} from "./pending-terminal-focus";
 
 /**
@@ -24,14 +24,17 @@ export function PalettePaneCommandsPublisher({
 })
 {
 	const host = usePaneHost();
+	const {panel} = useSidePanel();
 	const toggleExpand = usePaneExpandToggle();
 	const closeShownPane = usePaneCloseShown();
 	const sideChatOpen = useSideChat(sessionId).open;
 	const terminalShown = host.isOpen("terminal");
 	const changesShown = host.isOpen("changes");
 	const filesShown = host.isOpen("files");
-	const closePaneEnabled = host.openKinds.length > 0;
 	const paneExpanded = host.layout.expanded !== null;
+	// An empty side panel is no pane to close or expand (upstream `F5`), but an expanded one still needs its Collapse row.
+	const closePaneEnabled =
+		paneExpanded || host.openKinds.some((kind) => kind !== "launcher") || (panel !== null && panel.tabs.length > 0);
 
 	useEffect(() =>
 	{

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {act, cleanup, render} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {PalettePaneCommandsPublisher} from "../src/components/panes/palette-pane-commands-publisher";
+import {useSidePanel} from "../src/components/panes/pane-host-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {getPanePaletteState} from "../src/lib/palette-pane-commands-store";
@@ -75,12 +76,22 @@ afterEach(() =>
 	vi.restoreAllMocks();
 });
 
+function SidePanelToggle()
+{
+	return (
+		<button type="button" onClick={useSidePanel().toggle}>
+			Toggle side panel
+		</button>
+	);
+}
+
 function renderPublisher()
 {
 	return render(
 		<QueryClientProvider client={new QueryClient()}>
 			<TileHost sessionId="sess-1">
 				<PalettePaneCommandsPublisher sessionId="sess-1" terminalAvailable shells />
+				<SidePanelToggle />
 			</TileHost>
 		</QueryClientProvider>,
 	);
@@ -144,7 +155,7 @@ describe("PalettePaneCommandsPublisher", () =>
 		);
 	});
 
-	it("opens Changes, expands and collapses it, then closes it, and closes only the shown tab of the side panel", () =>
+	it("opens Changes, expands and collapses it, then closes it, closes only the shown tab of the side panel, and offers Close pane only while a pane is open", () =>
 	{
 		renderPublisher();
 		run("toggle_diff_pane");
@@ -178,6 +189,33 @@ describe("PalettePaneCommandsPublisher", () =>
 		run("close_side_pane");
 		tabs.push(tabsShown());
 
+		const paneRows = () =>
+		{
+			const state = getPanePaletteState();
+			return [state?.closePaneEnabled, state?.paneExpanded];
+		};
+		const toggleSidePanel = () =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Toggle side panel",
+					},
+				),
+			);
+		};
+		const oneTab = paneRows();
+		toggleSidePanel();
+		const hiddenPanel = paneRows();
+		toggleSidePanel();
+		run("close_side_pane");
+		const closedPanel = paneRows();
+		toggleSidePanel();
+		const emptyPanel = paneRows();
+		run("expand_side_pane");
+		const expandedEmptyPanel = paneRows();
+
 		expect(
 			{
 				opened,
@@ -185,6 +223,11 @@ describe("PalettePaneCommandsPublisher", () =>
 				collapsed,
 				closed,
 				tabs,
+				oneTab,
+				hiddenPanel,
+				closedPanel,
+				emptyPanel,
+				expandedEmptyPanel,
 			},
 		).toStrictEqual(
 			{
@@ -196,6 +239,12 @@ describe("PalettePaneCommandsPublisher", () =>
 					[true, true],
 					[true, false],
 				],
+				oneTab: [true, false],
+				hiddenPanel: [false, false],
+				closedPanel: [false, false],
+				emptyPanel: [false, false],
+				// Collapse pane stays listed, or nothing in the palette would restore the panel.
+				expandedEmptyPanel: [true, true],
 			},
 		);
 	});
