@@ -1,6 +1,6 @@
 import type {ToastOptions} from "../components/toast-context";
 import {buildLaunchFlags, type LaunchOptions} from "./launch-options";
-import {type PendingFork, sessionForkArgs} from "./session-fork";
+import {FORK_FAILED_MESSAGE, type PendingFork, sessionForkArgs} from "./session-fork";
 
 /** The session's herdr pane: working on a turn, idle at its prompt, or absent. */
 export type ComposerPaneState = "working" | "idle" | "none";
@@ -138,11 +138,11 @@ export async function launchPromptFork(
 	}
 	catch (error)
 	{
+		console.error("fork launch failed", error);
 		toast(
 			{
 				kind: "error",
-				message: "Couldn’t fork the session. Try again.",
-				description: error instanceof Error ? error.message : String(error),
+				message: FORK_FAILED_MESSAGE,
 			},
 		);
 		return false;

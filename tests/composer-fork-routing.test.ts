@@ -323,8 +323,10 @@ describe("launchPromptFork", () =>
 		);
 	});
 
-	it("toasts the herdr error when the launch fails", async () =>
+	it("toasts the fork failure and logs the herdr error when the launch fails", async () =>
 	{
+		const launchError = new Error("herdr is not running");
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const onLaunched = vi.fn<LaunchPromptForkDependencies["onLaunched"]>();
 		const toast = vi.fn<LaunchPromptForkDependencies["toast"]>();
 
@@ -332,9 +334,7 @@ describe("launchPromptFork", () =>
 			launch,
 			"session-alice",
 			{
-				launch: vi
-					.fn<LaunchPromptForkDependencies["launch"]>()
-					.mockRejectedValue(new Error("herdr is not running")),
+				launch: vi.fn<LaunchPromptForkDependencies["launch"]>().mockRejectedValue(launchError),
 				onLaunched,
 				toast,
 				now: () => 1_000,
@@ -346,6 +346,7 @@ describe("launchPromptFork", () =>
 				ok,
 				pending: onLaunched.mock.calls,
 				toasts: toast.mock.calls,
+				logged: consoleError.mock.calls,
 			},
 		).toStrictEqual(
 			{
@@ -355,12 +356,13 @@ describe("launchPromptFork", () =>
 					[
 						{
 							kind: "error",
-							message: "Couldn’t fork the session. Try again.",
-							description: "herdr is not running",
+							message: "Couldn’t fork this session.",
 						},
 					],
 				],
+				logged: [["fork launch failed", launchError]],
 			},
 		);
+		consoleError.mockRestore();
 	});
 });

@@ -310,11 +310,11 @@ describe("forkSession", () =>
 		);
 
 		expect(outcome).toBe("failed");
-		expect(toast.mock.calls).toEqual([
+		expect(toast.mock.calls).toStrictEqual([
 			[
 				{
 					kind: "error",
-					message: "Couldn’t fork the session. Try again.",
+					message: "Couldn’t fork this session.",
 				},
 			],
 		]);

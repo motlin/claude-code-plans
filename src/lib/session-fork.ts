@@ -26,6 +26,9 @@ export function sessionForkCommand(sessionId: string, cwd: string, atMessage?: s
 /** Fork's reason when the session has no directory to resume a fork in. */
 export const FORK_NO_DIRECTORY_REASON = "Session directory is unknown";
 
+/** claude.ai/code's generic fork failure toast (bundle chunk ca1e72a5e, `nGtjMs`). */
+export const FORK_FAILED_MESSAGE = "Couldn’t fork this session.";
+
 /** Why Fork is unavailable, shown as the disabled item's tooltip; null when it can run. */
 export function forkDisabledReason({working, cwd}: {working: boolean; cwd: string | null}): string | null
 {
@@ -114,7 +117,7 @@ export async function forkSession(
 	toast(
 		{
 			kind: "error",
-			message: "Couldn’t fork the session. Try again.",
+			message: FORK_FAILED_MESSAGE,
 		},
 	);
 	return "failed";
