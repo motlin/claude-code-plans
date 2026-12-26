@@ -98,6 +98,11 @@ export interface SessionGroup<Row extends SessionGroupRow>
 	sorted: Row[];
 	/** Nested sessionId → its family head's sessionId, over `sorted` (upstream `heldBy: headKeyOf`). */
 	headOf: ReadonlyMap<string, string>;
+	/**
+	 * The heads Archive all covers, when that is not every shown row: under Sort by Created, Older's
+	 * families whose latest activity is also 7+ days old (upstream `bulkScope`).
+	 */
+	bulkScope?: string[];
 }
 
 /** The manual sections (custom groups, src/lib/session-group-store.ts) above Recents, in section order. */
@@ -455,6 +460,18 @@ function familyActivityTime<Row extends SessionGroupRow>(head: Row, nested: Read
 	return Math.max(head.lastActivityAt, ...(nested.get(head.sessionId) ?? []).map((row) => row.lastActivityAt));
 }
 
+/** Older under Sort by Created also holds recently active families, which its bulk actions leave alone. */
+function withIdleBulkScope<Row extends SessionGroupRow>(older: SessionGroup<Row>, now: number): SessionGroup<Row>
+{
+	const todayStart = startOfLocalDay(now);
+	return {
+		...older,
+		bulkScope: older.sorted
+			.filter((head) => isOlderBucket(dateGroupFor(familyActivityTime(head, older.allNested), todayStart)))
+			.map((head) => head.sessionId),
+	};
+}
+
 function buildDateGroups<Row extends SessionGroupRow>(
 	rows: Row[],
 	now: number,
@@ -614,13 +631,11 @@ function groupResolved<Row extends SessionGroupRow>(
 		case "state":
 			return stateGroups(resolved, revealed);
 		case "date":
-			return buildDateGroups(
-				visible,
-				now,
-				revealed,
-				nested,
-				prefs.sortBy === "created" ? createdTime : (head) => familyActivityTime(head, nested),
-			);
+			return prefs.sortBy === "created"
+				? buildDateGroups(visible, now, revealed, nested, createdTime).map((dateGroup) =>
+						isOlderBucket(dateGroup) ? withIdleBulkScope(dateGroup, now) : dateGroup,
+					)
+				: buildDateGroups(visible, now, revealed, nested, (head) => familyActivityTime(head, nested));
 		case "project":
 			return buildProjectGroups(rows, visible, prefs.showEmptyGroups, nested, revealed, projectOrder);
 		case "none":

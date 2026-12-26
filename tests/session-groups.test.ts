@@ -938,7 +938,7 @@ describe("buildGroups date mode", () =>
 		]);
 	});
 
-	it("buckets by the family's latest activity, or by the head's created day when sorting by Created", () =>
+	it("buckets by the family's latest activity, or by the head's created day when sorting by Created, scoping Older's bulk actions to idle families", () =>
 	{
 		const rows = [
 			row(
@@ -984,6 +984,20 @@ describe("buildGroups date mode", () =>
 					forkedFromSessionId: "quiet-head",
 				},
 			),
+			row(
+				"active-2-days-ago",
+				{
+					createdAt: NOW - 10 * DAY,
+					lastActivityAt: NOW - 2 * DAY,
+				},
+			),
+			row(
+				"idle",
+				{
+					createdAt: NOW - 12 * DAY,
+					lastActivityAt: NOW - 9 * DAY,
+				},
+			),
 		];
 		const buckets = (sortBy: SessionListPrefs["sortBy"]) =>
 			buildGroups(
@@ -996,7 +1010,12 @@ describe("buildGroups date mode", () =>
 					},
 				),
 				NOW,
-			).map((dateGroup) => [dateGroup.key, dateGroup.rows.map((r) => r.sessionId)]);
+			).map(({key, rows: shown, bulkScope}) => (
+			{
+				key,
+				rows: shown.map((r) => r.sessionId),
+				bulkScope,
+			}));
 
 		expect(
 			{
@@ -1006,15 +1025,48 @@ describe("buildGroups date mode", () =>
 		).toStrictEqual(
 			{
 				activity: [
-					["date-today", ["old-but-active", "new", "quiet-head"]],
-					["date-2026-09-27", ["never-created"]],
-					["date-2026-09-26", ["created-after-active"]],
+					{
+						key: "date-today",
+						rows: ["old-but-active", "new", "quiet-head"],
+						bulkScope: undefined,
+					},
+					{
+						key: "date-2026-09-27",
+						rows: ["active-2-days-ago", "never-created"],
+						bulkScope: undefined,
+					},
+					{
+						key: "date-2026-09-26",
+						rows: ["created-after-active"],
+						bulkScope: undefined,
+					},
+					{
+						key: "date-older",
+						rows: ["idle"],
+						bulkScope: undefined,
+					},
 				],
 				created: [
-					["date-today", ["new"]],
-					["date-2026-09-27", ["never-created"]],
-					["date-2026-09-26", ["created-after-active"]],
-					["date-older", ["old-but-active", "quiet-head"]],
+					{
+						key: "date-today",
+						rows: ["new"],
+						bulkScope: undefined,
+					},
+					{
+						key: "date-2026-09-27",
+						rows: ["never-created"],
+						bulkScope: undefined,
+					},
+					{
+						key: "date-2026-09-26",
+						rows: ["created-after-active"],
+						bulkScope: undefined,
+					},
+					{
+						key: "date-older",
+						rows: ["active-2-days-ago", "old-but-active", "idle", "quiet-head"],
+						bulkScope: ["idle"],
+					},
 				],
 			},
 		);

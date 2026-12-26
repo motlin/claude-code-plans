@@ -79,8 +79,10 @@ export function useGroupBulkActions(
 			? []
 			: (group.nested.get(row.sessionId) ?? []).map((child) => child.sessionId)),
 	]);
-	const unarchived = group.rows
-		.flatMap((row) => [row, ...(group.nested.get(row.sessionId) ?? [])])
+	const bulkScope = group.bulkScope === undefined ? null : new Set(group.bulkScope);
+	const bulkHeads = bulkScope === null ? group.rows : group.sorted.filter((row) => bulkScope.has(row.sessionId));
+	const unarchived = bulkHeads
+		.flatMap((row) => [row, ...(group.allNested.get(row.sessionId) ?? [])])
 		.filter((row) => !row.archived);
 	const archivableIds = pinned
 		? []

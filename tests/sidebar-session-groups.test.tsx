@@ -3978,6 +3978,47 @@ describe("sidebar SessionGroups", () =>
 				},
 			);
 		});
+
+		it("counts only the Older sessions idle for 7+ days in Archive all when sorting by Created", async () =>
+		{
+			const createdDaysAgo = (id: string, created: number, active: number) => (
+			{
+				...session(id, `Session ${id}`, "done", active * DAY_MINUTES),
+				created: new Date(Date.now() - created * DAY_MINUTES * MINUTE).toISOString(),
+			});
+			const {container} = await renderGroups(
+				[createdDaysAgo("a", 10, 2), createdDaysAgo("b", 12, 9)],
+				{
+					prefs:
+					{
+						...datePrefs,
+						sortBy: "created",
+					},
+				},
+			);
+			fireEvent.contextMenu(
+				toggleOf(container, "date-older"),
+				{
+					clientX: 40,
+					clientY: 50,
+				},
+			);
+			const menu = await waitFor(() => screen.getByRole("menu"));
+
+			expect(
+				{
+					rows: [...container.querySelectorAll<HTMLElement>("a[data-row-main-button]")].map(rowTitle),
+					archiveAll: [...menu.querySelectorAll("[role=menuitem]")]
+						.map((item) => item.textContent)
+						.filter((label) => label.startsWith("Archive all")),
+				},
+			).toStrictEqual(
+				{
+					rows: ["Session a", "Session b"],
+					archiveAll: ["Archive all (1)"],
+				},
+			);
+		});
 	});
 
 	it("keeps the row background on upstream's wrapper while the kebab or context menu is open, hiding the mark only for the kebab", async () =>
