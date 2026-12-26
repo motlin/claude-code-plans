@@ -22,6 +22,7 @@ import {installLocalStorage} from "./fake-storage";
 import {rowTitle} from "./sidebar-row-title";
 
 const MINUTE = 60 * 1000;
+const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
 function session(id: string, title: string, bucket: SessionBucket, minutesAgo: number)
 {
@@ -288,6 +289,7 @@ afterEach(() =>
 beforeEach(() =>
 {
 	installLocalStorage();
+	vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
 	{
 		return layout(this);
@@ -395,7 +397,31 @@ describe("sidebar drag to pin", () =>
 		);
 	});
 
-	it("unpins a pinned row dragged below the list, and Undo re-pins it at its old index", async () =>
+	it.each([
+		{
+			way: "Undo",
+			undo: () =>
+				fireEvent.click(
+					screen.getByRole(
+						"button",
+						{
+							name: "Undo",
+						},
+					),
+				),
+		},
+		{
+			way: "⌘Z",
+			undo: () =>
+				fireEvent.keyDown(
+					document.body,
+					{
+						key: "z",
+						metaKey: true,
+					},
+				),
+		},
+	])("unpins a pinned row dragged below the list, and $way re-pins it at its old index", async ({undo}) =>
 	{
 		seedPins(["w1", "d2", "r1"], ["w1", "d2", "r1"]);
 		const {container} = await renderGroups(FIXTURE);
@@ -412,8 +438,33 @@ describe("sidebar drag to pin", () =>
 				pinnedOrder: ["w1", "r1"],
 			},
 		);
-		const toast = await screen.findByText("Unpinned Completed older");
+		const toast = await screen.findByText("Unpinned 1 session");
 		expect(toast.closest("[data-toast]")?.getAttribute("data-kind")).toBe("success");
+
+		undo();
+
+		await waitFor(() =>
+		{
+			expect(pinnedTitles(container)).toStrictEqual(["Working one", "Completed older", "Review one"]);
+		});
+		expect(readPinState()).toStrictEqual(
+			{
+				pinnedIds: ["w1", "r1", "d2"],
+				pinnedOrder: ["w1", "d2", "r1"],
+			},
+		);
+	});
+
+	it("merges two unpins into one toast whose Undo puts both rows back in their old places", async () =>
+	{
+		seedPins(["w1", "d2", "r1"], ["w1", "d2", "r1"]);
+		const {container} = await renderGroups(FIXTURE);
+
+		dragTo("Working one", RECENTS_TOP + 100);
+		await screen.findByText("Unpinned 1 session");
+		dragTo("Completed older", RECENTS_TOP + 100);
+		await screen.findByText("Unpinned 2 sessions");
+		expect(pinnedTitles(container)).toStrictEqual(["Review one"]);
 
 		fireEvent.click(
 			screen.getByRole(
@@ -428,12 +479,6 @@ describe("sidebar drag to pin", () =>
 		{
 			expect(pinnedTitles(container)).toStrictEqual(["Working one", "Completed older", "Review one"]);
 		});
-		expect(readPinState()).toStrictEqual(
-			{
-				pinnedIds: ["w1", "r1", "d2"],
-				pinnedOrder: ["w1", "d2", "r1"],
-			},
-		);
 	});
 
 	it("brings a row unpinned past the first page of Recents into view", async () =>
@@ -449,7 +494,7 @@ describe("sidebar drag to pin", () =>
 
 		dragTo("Completed older", RECENTS_TOP + 100);
 
-		await screen.findByText("Unpinned Completed older");
+		await screen.findByText("Unpinned 1 session");
 		await waitFor(() =>
 		{
 			expect(container.querySelector('[data-testid="sidebar-recents"] [data-row-key="d2"]')).not.toBeNull();

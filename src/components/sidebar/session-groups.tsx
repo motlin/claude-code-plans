@@ -43,6 +43,7 @@ import
 	type SessionListPrefs,
 } from "../../lib/session-groups";
 import {swallowGuardedClick} from "../../lib/sidebar-click-guard";
+import {offerSessionUndo} from "../../lib/session-undo";
 import {revealThrough} from "../../lib/sidebar-section-reveal";
 import {assign, readSessionGroupState, setGroupOrder, useSessionGroups} from "../../lib/session-group-store";
 import
@@ -73,7 +74,6 @@ import
 } from "../../lib/family-fold";
 import {assertNever} from "../../lib/assert-never";
 import {useSettings} from "../settings-context";
-import {useToast} from "../toast-context";
 import {PlaceholderRows} from "./primitives/PlaceholderRows";
 import
 {
@@ -291,7 +291,6 @@ export function SessionGroups({
 		pinnedOrder,
 	]);
 
-	const toast = useToast();
 	const {settings, setSetting} = useSettings();
 	// The first successful drag pin retires the one-time "drag to pin" tip.
 	const markDragPinHintSeen = () =>
@@ -329,7 +328,7 @@ export function SessionGroups({
 					return;
 				}
 				if (applyGroupDrop(drop, latestManual.current, latestFamilyFold.current, latestSplit.current)) return;
-				applyPinDrop(drop, () => latestSplit.current, toast, markDragPinHintSeen);
+				applyPinDrop(drop, () => latestSplit.current, markDragPinHintSeen);
 			},
 			getScrollContainer: () => recentsRef.current?.closest("[data-testid=nav-scroll]") ?? null,
 		},
@@ -1160,7 +1159,6 @@ function applyGroupDrop(
 function applyPinDrop(
 	{srcId, target}: SidebarDrop,
 	getSplit: () => SplitPinned<SidebarSessionRow> | undefined,
-	toast: ReturnType<typeof useToast>,
 	onPin: () => void,
 ): void
 {
@@ -1198,24 +1196,19 @@ function applyPinDrop(
 		}
 		case "unpin":
 		{
-			const title = split.pinned[srcIdx]?.title ?? srcId;
 			unpinToSection(srcId);
-			toast(
+			offerSessionUndo(
 				{
-					kind: "success",
-					message: `Unpinned ${title}`,
-					action:
+					kind: "unpin",
+					sessionIds: [srcId],
+					restore: () =>
 					{
-						label: "Undo",
-						onAction: () =>
-						{
-							const pins = readPinState();
-							const now = getSplit();
-							if (pins.pinnedIds.includes(srcId) || now === undefined) return;
-							if (!now.rest.some((row) => row.id === srcId)) return;
-							const pinnedNow = now.pinned.map((row) => row.id);
-							writePinState(placePin(pins, pinnedNow, srcId, srcIdx));
-						},
+						const pins = readPinState();
+						const now = getSplit();
+						if (pins.pinnedIds.includes(srcId) || now === undefined) return;
+						if (!now.rest.some((row) => row.id === srcId)) return;
+						const pinnedNow = now.pinned.map((row) => row.id);
+						writePinState(placePin(pins, pinnedNow, srcId, srcIdx));
 					},
 				},
 			);
