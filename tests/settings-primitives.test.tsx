@@ -361,7 +361,7 @@ describe("SettingsSection and SettingsRow", () =>
 				{
 					text: "flex min-w-0 flex-1 flex-col justify-center gap-1",
 					tag: "DIV",
-					className: "text-body text-[var(--settings-muted)]",
+					className: "text-body text-muted-as-secondary",
 					marker: "",
 					describedBy: true,
 				},

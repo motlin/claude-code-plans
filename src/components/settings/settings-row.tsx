@@ -166,11 +166,12 @@ export function SettingsRow({
 						{labelAdornment}
 					</span>
 				)}
+				{/* Upstream shared-1 `cR`: the description reads in text-muted-as-secondary. */}
 				{description === undefined ? null : (
 					<div
 						id={descriptionId}
 						data-settings-desc={descriptionHidden ? "hidden" : ""}
-						className={descriptionHidden ? "sr-only" : "text-body text-[var(--settings-muted)]"}
+						className={descriptionHidden ? "sr-only" : "text-body text-muted-as-secondary"}
 					>
 						{description}
 					</div>

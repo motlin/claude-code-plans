@@ -705,7 +705,7 @@ describe("Appearance settings", () =>
 				radios: ["Small", "Medium", "Large"],
 				desc:
 				{
-					className: "text-body text-[var(--settings-muted)]",
+					className: "text-body text-muted-as-secondary",
 					text: "Size of the conversation transcript text.",
 				},
 			},
@@ -714,7 +714,7 @@ describe("Appearance settings", () =>
 				radios: ["Narrow", "Medium", "Wide"],
 				desc:
 				{
-					className: "text-body text-[var(--settings-muted)]",
+					className: "text-body text-muted-as-secondary",
 					text: "How wide the conversation and message box can get.",
 				},
 			},
@@ -723,7 +723,7 @@ describe("Appearance settings", () =>
 				radios: ["System", "Reduced"],
 				desc:
 				{
-					className: "text-body text-[var(--settings-muted)]",
+					className: "text-body text-muted-as-secondary",
 					text: "Reduce animation in streaming responses and other interface elements.",
 				},
 			},
@@ -883,7 +883,7 @@ describe("Appearance settings", () =>
 				},
 				desc:
 				{
-					className: "text-body text-[var(--settings-muted)]",
+					className: "text-body text-muted-as-secondary",
 					text: "Font for the whole interface — menus, sidebars, and panels. Font licenses(opens in new tab)",
 				},
 			},
