@@ -598,9 +598,9 @@ export function FileView({
 					"--diffs-tab-size": tabSize,
 				}}
 			>
-				<div className="relative h-full min-h-0 flex-1">
-					<Suspense
-						fallback={
+				<Suspense
+					fallback={
+						<div className="relative h-full min-h-0 flex-1">
 							<div {...viewerHostProps} className={VIEWER_HOST_CLASS}>
 								<FileViewer
 									file={data}
@@ -611,44 +611,44 @@ export function FileView({
 									hashNavigation={hashNavigation}
 								/>
 							</div>
-						}
-					>
-						{/* Upstream mounts .cm-editor directly in [data-file-viewer], which contains its size and layout. */}
-						<LazySourceEditor
-							ref={editorRef}
-							className={VIEWER_HOST_CLASS}
-							hostProps={viewerHostProps}
-							value={data.content}
-							readOnly={!editable}
-							autoSave={editable && sourceSave.autoSave}
-							onChange={sourceSave.onChange}
-							onSave={sourceSave.onSave}
-							onDiscard={sourceSave.discard}
-							wordWrap={settings.filesWordWrap}
-							indentGuides={settings.filesIndentGuides}
-							colorChips={/\.(css|pcss|postcss|scss|less)$/i.test(path)}
-							tabSize={tabSize}
-							showWhitespace={settings.filesShowWhitespace}
-							scrollPastEnd={settings.filesScrollPastEnd}
-							tokens={tokens}
-							language={language}
-							line={line}
-							endLine={endLine}
-							hashNavigation={hashNavigation}
-							findHighlight={find.findHighlight}
-							onGoToLine={openGoToLine}
-							onCaretChange={(caretLine, lines) =>
-							{
-								setCaret(
-									{
-										line: caretLine,
-										lines,
-									},
-								);
-							}}
-						/>
-					</Suspense>
-				</div>
+						</div>
+					}
+				>
+					{/* Upstream mounts .cm-editor directly in [data-file-viewer], which contains its size and layout. */}
+					<LazySourceEditor
+						ref={editorRef}
+						className={VIEWER_HOST_CLASS}
+						hostProps={viewerHostProps}
+						value={data.content}
+						readOnly={!editable}
+						autoSave={editable && sourceSave.autoSave}
+						onChange={sourceSave.onChange}
+						onSave={sourceSave.onSave}
+						onDiscard={sourceSave.discard}
+						wordWrap={settings.filesWordWrap}
+						indentGuides={settings.filesIndentGuides}
+						colorChips={/\.(css|pcss|postcss|scss|less)$/i.test(path)}
+						tabSize={tabSize}
+						showWhitespace={settings.filesShowWhitespace}
+						scrollPastEnd={settings.filesScrollPastEnd}
+						tokens={tokens}
+						language={language}
+						line={line}
+						endLine={endLine}
+						hashNavigation={hashNavigation}
+						findHighlight={find.findHighlight}
+						onGoToLine={openGoToLine}
+						onCaretChange={(caretLine, lines) =>
+						{
+							setCaret(
+								{
+									line: caretLine,
+									lines,
+								},
+							);
+						}}
+					/>
+				</Suspense>
 			</div>
 		);
 	};

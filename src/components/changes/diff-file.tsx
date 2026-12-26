@@ -2,7 +2,7 @@ import {VirtualizedFileDiff, getSingularPatch} from "@pierre/diffs";
 import type {FileDiffLoadedFiles, FileDiffMetadata, GetHoveredLineResult, SelectedLineRange} from "@pierre/diffs";
 import {FileDiff, GutterUtilitySlotStyles} from "@pierre/diffs/react";
 import type {FileDiffOptions} from "@pierre/diffs/react";
-import {ArrowUpRight, ChevronDown, ChevronRight, Plus} from "lucide-react";
+import {ArrowUpRight, ChevronDown, ChevronRight} from "lucide-react";
 import
 {
 	type CSSProperties,
@@ -16,6 +16,7 @@ import
 	useRef,
 	useState,
 } from "react";
+import {AddCommentButton} from "../add-comment-button";
 import {useCodeThemeBackground} from "../../hooks/use-code-theme-background";
 import {useCodeThemes} from "../../hooks/use-code-themes";
 import {LazyFileTypeIcon} from "../lazy-file-type-icon";
@@ -139,8 +140,7 @@ export function AddCommentGutterButton({
 })
 {
 	return (
-		<button
-			type="button"
+		<AddCommentButton
 			aria-label="Add comment on this line"
 			onClick={() =>
 			{
@@ -155,11 +155,8 @@ export function AddCommentGutterButton({
 					);
 				}
 			}}
-			className="flex size-4 cursor-pointer items-center justify-center rounded bg-fill-accent text-on-accent hover:bg-fill-accent-hover"
 			style={GUTTER_BUTTON_STYLE}
-		>
-			<Plus aria-hidden="true" className="size-3" strokeWidth={2.5} />
-		</button>
+		/>
 	);
 }
 

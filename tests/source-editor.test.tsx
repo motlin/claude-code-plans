@@ -1246,3 +1246,139 @@ describe("SourceEditor brackets and whitespace", () =>
 		);
 	});
 });
+
+describe("SourceEditor comments", () =>
+{
+	const value = "one\ntwo\nthree";
+
+	function blocks(container: HTMLElement): [string, string | null][]
+	{
+		return [...container.querySelector(".cm-content")!.children].map((block) => [
+			block.classList.contains("cm-line") ? "line" : block.className,
+			block.textContent,
+		]);
+	}
+
+	it("draws each comment's card under its line, following edits and removals", () =>
+	{
+		const renderComment = (id: string) => <p>card {id}</p>;
+		const comments = [
+			{
+				id: "c1",
+				line: 2,
+			},
+		];
+		const {container, rerender} = render(
+			<SourceEditor value={value} comments={comments} renderComment={renderComment} />,
+		);
+		const first = blocks(container);
+		const slot = container.querySelector(".cm-epitaxyCommentCard > [data-file-comment-card]");
+		act(() =>
+		{
+			type(viewOf(container), "\nfour");
+		});
+		const typed = blocks(container);
+		const kept = container.querySelector("[data-file-comment-card]") === slot;
+		rerender(<SourceEditor value={value} comments={[]} renderComment={renderComment} />);
+		expect(
+			{
+				first,
+				slotText: slot?.textContent,
+				typed,
+				kept,
+				removed: blocks(container),
+			},
+		).toStrictEqual(
+			{
+				first: [
+					["line", "one"],
+					["line", "two"],
+					["cm-epitaxyCommentCard", "card c1"],
+					["line", "three"],
+				],
+				slotText: "card c1",
+				typed: [
+					["line", "one"],
+					["line", "two"],
+					["cm-epitaxyCommentCard", "card c1"],
+					["line", "three"],
+					["line", "four"],
+				],
+				kept: true,
+				removed: [
+					["line", "one"],
+					["line", "two"],
+					["line", "three"],
+					["line", "four"],
+				],
+			},
+		);
+	});
+
+	it("shows a gutter + on the hovered line that comments on it, only with onAddComment", () =>
+	{
+		const onAddComment = vi.fn<(startLine: number, endLine: number, text: string) => void>();
+		const {container, rerender, queryByRole, getByRole} = render(<SourceEditor value={value} readOnly />);
+		const hoverLine3 = () =>
+		{
+			const view = viewOf(container);
+			const block = view.lineBlockAt(view.state.doc.line(3).from);
+			fireEvent.mouseMove(
+				view.contentDOM,
+				{
+					clientY: view.documentTop + block.top + block.height / 2,
+				},
+			);
+		};
+		const buttonName = () => queryByRole("button")?.getAttribute("aria-label") ?? null;
+		hoverLine3();
+		const withoutHandler = buttonName();
+		rerender(<SourceEditor value={value} readOnly onAddComment={onAddComment} />);
+		hoverLine3();
+		const hovered = buttonName();
+		fireEvent.scroll(container.querySelector(".cm-scroller")!);
+		const scrolled = buttonName();
+		hoverLine3();
+		const view = viewOf(container);
+		act(() =>
+		{
+			view.dispatch(
+				{
+					selection:
+					{
+						anchor: 0,
+						head: 5,
+					},
+				},
+			);
+		});
+		const button = getByRole(
+			"button",
+			{
+				name: "Add comment on line 3",
+			},
+		);
+		const mouseDownNotPrevented = fireEvent.mouseDown(button);
+		fireEvent.click(button);
+		const {anchor, head} = view.state.selection.main;
+		expect(
+			{
+				withoutHandler,
+				hovered,
+				scrolled,
+				mouseDownNotPrevented,
+				calls: onAddComment.mock.calls,
+				selection: [anchor, head],
+			},
+		).toStrictEqual(
+			{
+				withoutHandler: null,
+				hovered: "Add comment on line 3",
+				scrolled: null,
+				mouseDownNotPrevented: false,
+				calls: [[3, 3, "three"]],
+				selection: [5, 5],
+			},
+		);
+	});
+});

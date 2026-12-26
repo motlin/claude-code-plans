@@ -17,31 +17,44 @@ import
 import type {ThemedToken} from "@shikijs/core";
 import
 {
+	Fragment,
 	type HTMLAttributes,
+	type MouseEvent,
+	type ReactNode,
 	type Ref,
+	type SyntheticEvent,
 	useCallback,
 	useEffect,
 	useImperativeHandle,
 	useLayoutEffect,
 	useRef,
+	useState,
 } from "react";
+import {createPortal} from "react-dom";
 
 import {type HashLineRange, useLineHash} from "../../hooks/use-line-hash";
 import type {LineSelection} from "../../lib/find-in-file";
 import {lineBreakOf, sameExceptLineBreaks, splitByteOrderMark, withLineBreak} from "../../lib/line-endings";
 import {isEditableTarget, isUnderModal} from "../../lib/shortcuts/match";
 import {type AutoSave, createAutoSave, type SaveReason} from "../../lib/source-save";
+import {AddCommentButton} from "../add-comment-button";
 import
 {
 	bracketPairColors,
 	colorChips as colorChipsExtension,
+	type CommentCard,
+	commentCards,
+	type CommentSlot,
 	findExtension,
 	type FindHighlight,
 	findRanges,
 	foldingExtension,
 	hangingIndent,
+	type HoveredLine,
+	hoveredLineAt,
 	indentGuides as indentGuidesExtension,
 	jumpRangeExtension,
+	setCommentSlots,
 	setFindHighlight,
 	setJumpRange,
 	shikiExtension,
@@ -124,6 +137,11 @@ export interface SourceEditorProps
 	onCaretChange?: ((line: number, lines: number) => void) | undefined;
 	/** Find in file matches; the active one scrolls into view whenever `nonce` changes. */
 	findHighlight?: FindHighlight | null | undefined;
+	/** Line comments, each drawn by `renderComment` in a card under its line. */
+	comments?: readonly CommentSlot[] | undefined;
+	renderComment?: ((id: string) => ReactNode) | undefined;
+	/** Comment on lines `startLine..endLine`, holding `text`. Enables the hovered line's gutter "+". */
+	onAddComment?: ((startLine: number, endLine: number, text: string) => void) | undefined;
 	className?: string;
 	/** Extra attributes for the host div that CodeMirror mounts `.cm-editor` into. */
 	hostProps?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | undefined>;
@@ -243,6 +261,14 @@ function caretOf(state: EditorState): [number, number]
 	return [state.doc.lineAt(state.selection.main.head).number, state.doc.lines];
 }
 
+const NO_COMMENTS: readonly CommentSlot[] = [];
+
+/** Keeps the editor's own context menu and touch handling out of the comment cards. */
+function stopPropagation(event: SyntheticEvent): void
+{
+	event.stopPropagation();
+}
+
 /**
  * CodeMirror source view shared by the Files viewer and the editable source editors. The save
  * wiring is upstream's `EpitaxyCodeMirrorFile` (`cbd02b8f2`): every flush reason except
@@ -266,6 +292,9 @@ export function SourceEditor(props: SourceEditorProps)
 		endLine,
 		hashNavigation = false,
 		findHighlight,
+		comments = NO_COMMENTS,
+		renderComment,
+		onAddComment,
 		ariaLabel = "File contents",
 		className,
 		hostProps,
@@ -273,6 +302,8 @@ export function SourceEditor(props: SourceEditorProps)
 	} = props;
 	const hostRef = useRef<HTMLDivElement>(null);
 	const viewRef = useRef<EditorView | null>(null);
+	const [cards, setCards] = useState<readonly CommentCard[]>([]);
+	const [hoveredLine, setHoveredLine] = useState<HoveredLine | null>(null);
 	const compartments = useRef(
 		{
 			history: new Compartment(),
@@ -463,6 +494,12 @@ export function SourceEditor(props: SourceEditorProps)
 							compartments.palette.of([]),
 							jumpRangeExtension,
 							findExtension,
+							commentCards((event, card) =>
+							{
+								setCards((current) =>
+									event === "mount" ? [...current, card] : current.filter((other) => other !== card),
+								);
+							}),
 							compartments.whitespace.of(initial.showWhitespace ? highlightWhitespace() : []),
 							compartments.pastEnd.of(initial.pastEnd ? scrollPastEnd() : []),
 							compartments.indentGuides.of(initial.indentGuides ? indentGuidesExtension() : []),
@@ -737,6 +774,15 @@ export function SourceEditor(props: SourceEditorProps)
 			);
 	}, [jumpTo, line, endLine]);
 
+	useEffect(() =>
+	{
+		viewRef.current?.dispatch(
+			{
+				effects: setCommentSlots.of(comments),
+			},
+		);
+	}, [comments]);
+
 	const findMatcher = findHighlight?.matcher;
 	const findActive = findHighlight?.active;
 	const findNonce = findHighlight?.nonce;
@@ -815,5 +861,91 @@ export function SourceEditor(props: SourceEditorProps)
 		);
 	}, [compartments, tabSize]);
 
-	return <div {...hostProps} ref={hostRef} className={className} />;
+	const trackHoveredLine = ({currentTarget, clientY}: MouseEvent<HTMLDivElement>) =>
+	{
+		const view = viewRef.current;
+		if (!view) return;
+		const next = hoveredLineAt(view, currentTarget.getBoundingClientRect().top, clientY);
+		setHoveredLine((current) =>
+			current?.line === next?.line && current?.top === next?.top && current?.rowHeight === next?.rowHeight
+				? current
+				: next,
+		);
+	};
+	const clearHoveredLine = () =>
+	{
+		setHoveredLine(null);
+	};
+
+	const addCommentOn = (hovered: number) =>
+	{
+		const view = viewRef.current;
+		if (!view) return;
+		const {doc, selection} = view.state;
+		// The document may have shrunk under a resting pointer.
+		const {number, text} = doc.line(Math.min(hovered, doc.lines));
+		onAddComment?.(number, number, text);
+		if (selection.ranges.some((range) => !range.empty))
+		{
+			view.dispatch(
+				{
+					selection:
+					{
+						anchor: selection.main.head,
+					},
+				},
+			);
+		}
+	};
+
+	return (
+		<>
+			<div
+				className="relative h-full min-h-0 flex-1"
+				onMouseMove={onAddComment && trackHoveredLine}
+				onMouseLeave={onAddComment && clearHoveredLine}
+				onScrollCapture={onAddComment && clearHoveredLine}
+			>
+				<div {...hostProps} ref={hostRef} className={className} />
+				{onAddComment && hoveredLine !== null && (
+					<div
+						className="absolute left-px"
+						style={
+						{
+							top: hoveredLine.top + (hoveredLine.rowHeight - 16) / 2,
+						}}
+					>
+						<AddCommentButton
+							aria-label={`Add comment on line ${hoveredLine.line}`}
+							// Keeps the focus where it is.
+							onMouseDown={(event) =>
+							{
+								event.preventDefault();
+							}}
+							onClick={() =>
+							{
+								addCommentOn(hoveredLine.line);
+							}}
+						/>
+					</div>
+				)}
+			</div>
+			{renderComment &&
+				cards.map(({id, dom}) => (
+					<Fragment key={id}>
+						{createPortal(
+							<div
+								className="font-sans whitespace-normal"
+								data-file-comment-card=""
+								onContextMenu={stopPropagation}
+								onTouchStart={stopPropagation}
+							>
+								{renderComment(id)}
+							</div>,
+							dom,
+						)}
+					</Fragment>
+				))}
+		</>
+	);
 }

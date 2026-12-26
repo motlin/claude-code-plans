@@ -1,4 +1,4 @@
-import {codeFolding, foldGutter, foldService, getIndentUnit} from "@codemirror/language";
+import {codeFolding, foldedRanges, foldGutter, foldService, getIndentUnit} from "@codemirror/language";
 import
 {
 	countColumn,
@@ -8,9 +8,18 @@ import
 	StateEffect,
 	StateField,
 	type Text,
-	type Transaction,
+	Transaction,
 } from "@codemirror/state";
-import {Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate} from "@codemirror/view";
+import
+{
+	BlockType,
+	Decoration,
+	type DecorationSet,
+	EditorView,
+	ViewPlugin,
+	type ViewUpdate,
+	WidgetType,
+} from "@codemirror/view";
 import type {ThemedToken} from "@shikijs/core";
 
 import {type CssColorHit, scanCssColors} from "../../lib/css-color-chips";
@@ -1255,4 +1264,283 @@ const colorChipsTheme = EditorView.baseTheme(
 export function colorChips(): Extension
 {
 	return [colorChipsPlugin, colorChipsTheme];
+}
+
+/* ---------- Line comments ---------- */
+
+/** A comment whose card sits under `line` (one-based). */
+export interface CommentSlot
+{
+	id: string;
+	line: number;
+}
+
+/** A mounted card element for the editor's owner to render the comment into. */
+export interface CommentCard
+{
+	id: string;
+	dom: HTMLElement;
+}
+
+export type CommentCardLifecycle = (event: "mount" | "unmount", card: CommentCard) => void;
+
+export const setCommentSlots = StateEffect.define<readonly CommentSlot[]>();
+
+const setCommentHeight = StateEffect.define<
+{
+	id: string;
+	height: number;
+}>();
+
+const DEFAULT_COMMENT_HEIGHT = 64;
+
+const mountedCards = new WeakMap<
+	HTMLElement,
+	{
+		card: CommentCard;
+		observer: ResizeObserver | undefined;
+	}
+>();
+
+/** Upstream `cd`: a card's place in the document, which feeds its measured height back as the height estimate. */
+class CommentWidget extends WidgetType
+{
+	constructor(
+		readonly id: string,
+		readonly height: number | undefined,
+		readonly lifecycle: CommentCardLifecycle,
+	)
+	{
+		super();
+	}
+
+	override eq(other: CommentWidget): boolean
+	{
+		return other.id === this.id && other.height === this.height;
+	}
+
+	/** A new height keeps the element, and with it the comment's React tree. */
+	override updateDOM(_dom: HTMLElement, _view: EditorView, from: this): boolean
+	{
+		return from.id === this.id;
+	}
+
+	override get estimatedHeight(): number
+	{
+		return this.height ?? DEFAULT_COMMENT_HEIGHT;
+	}
+
+	override toDOM(view: EditorView): HTMLElement
+	{
+		const {id} = this;
+		const {ownerDocument} = view.dom;
+		const dom = ownerDocument.createElement("div");
+		dom.className = "cm-epitaxyCommentCard";
+		const card =
+		{
+			id,
+			dom,
+		};
+		// jsdom lacks ResizeObserver.
+		const Observer = ownerDocument.defaultView?.ResizeObserver;
+		let reported: number | undefined;
+		const observer =
+			Observer &&
+			new Observer(() =>
+			{
+				const {height} = dom.getBoundingClientRect();
+				if (height === reported) return;
+				reported = height;
+				view.dispatch(
+					{
+						effects: setCommentHeight.of(
+							{
+								id,
+								height,
+							},
+						),
+						annotations: Transaction.addToHistory.of(false),
+					},
+				);
+			});
+		observer?.observe(dom);
+		mountedCards.set(
+			dom,
+			{
+				card,
+				observer,
+			},
+		);
+		this.lifecycle("mount", card);
+		return dom;
+	}
+
+	override destroy(dom: HTMLElement): void
+	{
+		const mounted = mountedCards.get(dom);
+		if (mounted === undefined) return;
+		mounted.observer?.disconnect();
+		this.lifecycle("unmount", mounted.card);
+	}
+}
+
+/** The end of the visible line holding `position`, past any folds that start on it (upstream `Di`). */
+function visibleLineEnd(state: EditorState, position: number): number
+{
+	let end = position;
+	const folds = foldedRanges(state).iter(position);
+	while (folds.value !== null && folds.from <= end)
+	{
+		end = Math.max(end, state.doc.lineAt(folds.to).to);
+		folds.next();
+	}
+	return end;
+}
+
+function commentDecorations(
+	state: EditorState,
+	slots: readonly CommentSlot[],
+	heights: ReadonlyMap<string, number>,
+	lifecycle: CommentCardLifecycle,
+): DecorationSet
+{
+	const {doc} = state;
+	return Decoration.set(
+		slots.map(({id, line}) =>
+			Decoration.widget(
+				{
+					widget: new CommentWidget(id, heights.get(id), lifecycle),
+					block: true,
+					side: 1,
+				},
+			).range(visibleLineEnd(state, doc.line(Math.max(1, Math.min(line, doc.lines))).to)),
+		),
+		true,
+	);
+}
+
+/** The cards stay on the text column while the code scrolls sideways. */
+const commentTheme = EditorView.theme(
+	{
+		".cm-epitaxyCommentCard":
+		{
+			cursor: "default",
+			position: "sticky",
+			left: "var(--epitaxy-cm-text-left, 0px)",
+			maxWidth: "var(--epitaxy-cm-text-width, 100%)",
+		},
+	},
+);
+
+/** Upstream `ud`: publishes the text column's left edge and visible width for {@link commentTheme}. */
+const textColumnPlugin = ViewPlugin.fromClass(
+	class
+	{
+		constructor(view: EditorView)
+		{
+			this.measure(view);
+		}
+
+		update(update: ViewUpdate)
+		{
+			if (update.geometryChanged) this.measure(update.view);
+		}
+
+		measure(view: EditorView)
+		{
+			view.requestMeasure(
+				{
+					key: this,
+					read: ({contentDOM, scrollDOM}) => (
+					{
+						left: contentDOM.offsetLeft,
+						width: scrollDOM.clientWidth - contentDOM.offsetLeft,
+					}),
+					write: ({left, width}, {dom}) =>
+					{
+						dom.style.setProperty("--epitaxy-cm-text-left", `${left}px`);
+						dom.style.setProperty("--epitaxy-cm-text-width", `${width}px`);
+					},
+				},
+			);
+		}
+	},
+);
+
+/** Upstream `dd`: a block widget under each {@link setCommentSlots} line; `lifecycle` hears its elements come and go. */
+export function commentCards(lifecycle: CommentCardLifecycle): Extension
+{
+	const field = StateField.define<
+	{
+		slots: readonly CommentSlot[];
+		heights: ReadonlyMap<string, number>;
+		decorations: DecorationSet;
+	}>(
+		{
+			create: () => (
+			{
+				slots: [],
+				heights: new Map(),
+				decorations: Decoration.none,
+			}),
+			update(value, transaction)
+			{
+				let {slots, heights} = value;
+				for (const effect of transaction.effects)
+				{
+					if (effect.is(setCommentSlots))
+					{
+						slots = effect.value;
+						const ids = new Set(slots.map(({id}) => id));
+						heights = new Map([...heights].filter(([id]) => ids.has(id)));
+					}
+					else if (effect.is(setCommentHeight))
+					{
+						heights = new Map(heights).set(effect.value.id, effect.value.height);
+					}
+				}
+				const {state, startState} = transaction;
+				if (
+					slots === value.slots &&
+					heights === value.heights &&
+					!transaction.docChanged &&
+					foldedRanges(state) === foldedRanges(startState)
+				)
+				{
+					return value;
+				}
+				return {
+					slots,
+					heights,
+					decorations: commentDecorations(state, slots, heights, lifecycle),
+				};
+			},
+			provide: (self) => EditorView.decorations.from(self, ({decorations}) => decorations),
+		},
+	);
+	return [field, commentTheme, textColumnPlugin];
+}
+
+export interface HoveredLine
+{
+	line: number;
+	/** The row's top, relative to the `top` given to {@link hoveredLineAt}. */
+	top: number;
+	/** The first visual row's height, for a wrapped line. */
+	rowHeight: number;
+}
+
+/** Upstream `fd`: the text line at `clientY`, or null over a comment card or past the document. */
+export function hoveredLineAt(view: EditorView, top: number, clientY: number): HoveredLine | null
+{
+	const height = clientY - view.documentTop;
+	if (height < 0 || height > view.lineBlockAt(view.state.doc.length).bottom) return null;
+	const block = view.lineBlockAtHeight(height);
+	const text = typeof block.type === "object" ? block.type.find(({type}) => type === BlockType.Text) : block;
+	if (text === undefined || height < text.top || height > text.bottom) return null;
+	return {
+		line: view.state.doc.lineAt(block.from).number,
+		top: text.top + view.documentTop - top,
+		rowHeight: Math.min(text.height, view.defaultLineHeight),
+	};
 }
