@@ -349,6 +349,29 @@ function headerButton(path: string): HTMLElement
 	return header;
 }
 
+/** The header's title row buttons in order, how the scope label shrinks, and the note's copy in the body. */
+function largeDiffHeader()
+{
+	const scopeLabel = document.querySelector("[data-diff-scope-label]");
+	return {
+		titleRow: [...(scopeLabel?.parentElement?.querySelectorAll("button") ?? [])].map(
+			(button) => button.getAttribute("aria-label") ?? button.querySelector(".max-sm\\:sr-only")?.textContent,
+		),
+		scopeFit: scopeLabel?.className.split(" ").filter((name) => /shrink|min-w-/.test(name)),
+		bodyCopy: [
+			...document.querySelectorAll(
+				"[data-diff-pane-body] [data-visually-hidden], [data-diff-pane-body] p.border-b",
+			),
+		].map((element) => (
+		{
+			tag: element.tagName,
+			className: element.className,
+			hidden: element.getAttribute("data-visually-hidden"),
+			text: element.textContent,
+		})),
+	};
+}
+
 async function openSettings()
 {
 	fireEvent.click(
@@ -1008,8 +1031,18 @@ describe("ChangesPaneView", () =>
 		expect(screen.getByText("Diff content unavailable for 1 file.").tagName).toBe("P");
 	});
 
-	it("collapses every file, shows the banner and disables Expand all with a tooltip when large", async () =>
+	it("collapses every file, shows the Large diff badge and disables Expand all with a tooltip when large", async () =>
 	{
+		renderPane([GREET_FILE]);
+		expect(largeDiffHeader()).toStrictEqual(
+			{
+				titleRow: ["Show files", "Diff scope: main → working tree"],
+				scopeFit: ["shrink", "min-w-0"],
+				bodyCopy: [],
+			},
+		);
+		cleanup();
+
 		renderPane([
 			{
 				...GREET_FILE,
@@ -1021,9 +1054,45 @@ describe("ChangesPaneView", () =>
 		{
 			expect(headerButton("src/greet.ts").getAttribute("aria-expanded")).toBe("false");
 		});
-		expect(
-			screen.getByText("Files are collapsed for large diffs. Select a file to expand it.").parentElement?.tagName,
-		).toBe("P");
+		expect(largeDiffHeader()).toStrictEqual(
+			{
+				titleRow: ["Show files", "Diff scope: main → working tree", "Large diff"],
+				scopeFit: ["shrink-[99999]", "min-w-[min(8rem,40%)]", "max-sm:shrink", "max-sm:min-w-0"],
+				bodyCopy: [
+					{
+						tag: "DIV",
+						className: "sr-only",
+						hidden: "true",
+						text: "Files are collapsed for large diffs. Select a file to expand it.",
+					},
+				],
+			},
+		);
+		const badge = screen.getByRole(
+			"button",
+			{
+				name: "Large diff",
+			},
+		);
+		expect(badge.className.split(" ").slice(-4)).toStrictEqual([
+			"min-w-10",
+			"max-sm:min-w-0",
+			"max-sm:shrink-0",
+			"shrink-[99999]",
+		]);
+		fireEvent.click(badge);
+		const dialog = await screen.findByRole(
+			"dialog",
+			{
+				name: "Large diff",
+			},
+		);
+		expect(dialog.textContent).toBe("Files are collapsed for large diffs. Select a file to expand it.");
+		fireEvent.click(badge);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("dialog")).toBe(null);
+		});
 
 		await openSettings();
 		const expandAll = screen.getByRole(
@@ -2252,10 +2321,10 @@ describe("ChangesPaneView viewed marks (upstream mm/gs/Ms/Is/vp)", () =>
 	{
 		const note = () =>
 		{
-			const paragraph = screen
-				.getByText("Files are collapsed for large diffs. Select a file to expand it.")
-				.closest("p");
-			return [...(paragraph?.childNodes ?? [])].map((node) =>
+			const copy = screen.getByText(
+				"Files are collapsed for large diffs. Select a file to expand it.",
+			).parentElement;
+			return [...(copy?.childNodes ?? [])].map((node) =>
 				node.nodeType === Node.TEXT_NODE ? `text:${node.textContent ?? ""}` : node.textContent,
 			);
 		};
@@ -4696,7 +4765,7 @@ describe("ChangesPane PR chip", () =>
 		};
 	}
 
-	function renderWithPr(prStatus: PrStatus | undefined)
+	function renderWithPr(prStatus: PrStatus | undefined, file: SessionDiffFile = GREET_FILE)
 	{
 		const queryClient = new QueryClient(
 			{
@@ -4717,7 +4786,7 @@ describe("ChangesPane PR chip", () =>
 					hideWhitespace: DEFAULTS.diffHideWhitespace,
 				},
 			).queryKey,
-			diffOf([GREET_FILE]),
+			diffOf([file]),
 		);
 		queryClient.setQueryData(sessionDiffScopesQueryOptions(SESSION).queryKey, SCOPES);
 		queryClient.setQueryData(sessionDetailQueryOptions(SESSION).queryKey, detailWith(prStatus));
@@ -4812,6 +4881,38 @@ describe("ChangesPane PR chip", () =>
 				ci: "inline-flex size-5 shrink-0 items-center justify-center",
 			},
 		);
+	});
+
+	it("insets the chip further after the Large diff badge", () =>
+	{
+		const chips = [
+			GREET_FILE,
+			{
+				...GREET_FILE,
+				additions: 20_001,
+			},
+		].map((file) =>
+		{
+			const view = renderWithPr(DRAFT_56, file);
+			const room = view.container.querySelector("[data-chip-room]");
+			const chip =
+			{
+				before: room?.previousElementSibling?.textContent,
+				parts: room?.lastElementChild?.className,
+			};
+			view.unmount();
+			return chip;
+		});
+		expect(chips).toStrictEqual([
+			{
+				before: "mainworking tree",
+				parts: "ps-1 flex h-full shrink-0 items-center",
+			},
+			{
+				before: "Large diff",
+				parts: "ps-3 flex h-full shrink-0 items-center",
+			},
+		]);
 	});
 
 	it("labels failing and in-progress checks, hides CI on a merged PR, and draws a conflicting or reviewed PR as one", () =>

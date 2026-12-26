@@ -1,5 +1,5 @@
 import {Popover} from "@base-ui/react/popover";
-import type {ReactNode} from "react";
+import {type ReactNode, useId, useRef} from "react";
 import {useLayerClass} from "./layer-depth";
 
 const DEFAULT_DELAY_MS = 300;
@@ -56,6 +56,63 @@ export function InfoTip({
 				<Popover.Positioner side={side} align="center" sideOffset={6} className={layer}>
 					<Popover.Popup aria-label={ariaLabel} className={INFO_TIP_POPUP_CLASS}>
 						<span className="block px-2 py-1.5 min-w-0 break-words">{content}</span>
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
+	);
+}
+
+const TEXT_TRIGGER_CLASS =
+	"cds-reset -mb-1 rounded pb-1 text-start outline-none focus-visible:outline-hidden focus-visible:shadow-focus underline decoration-dotted decoration-1 underline-offset-4 [text-decoration-color:color-mix(in_srgb,currentColor,transparent_55%)]";
+
+/** Upstream's cds InfoTipText: an InfoTip opened from text, which also names its dialog. */
+export function InfoTipText({
+	content,
+	children,
+	side = "top",
+	align = "start",
+	className,
+	popupClassName = "max-w-[240px]",
+}: {
+	content: ReactNode;
+	children: ReactNode;
+	side?: "top" | "bottom" | "left" | "right";
+	align?: "start" | "center" | "end";
+	className?: string;
+	/** Takes the place of the popup's default width. */
+	popupClassName?: string;
+})
+{
+	const layer = useLayerClass("popover");
+	const triggerId = useId();
+	const contentRef = useRef<HTMLSpanElement>(null);
+	return (
+		<Popover.Root>
+			<Popover.Trigger
+				type="button"
+				id={triggerId}
+				data-cds="InfoTipText"
+				openOnHover
+				delay={DEFAULT_DELAY_MS}
+				className={className === undefined ? TEXT_TRIGGER_CLASS : `${TEXT_TRIGGER_CLASS} ${className}`}
+			>
+				{children}
+			</Popover.Trigger>
+			<Popover.Portal>
+				<Popover.Positioner side={side} align={align} sideOffset={6} className={layer}>
+					<Popover.Popup
+						aria-labelledby={triggerId}
+						initialFocus={contentRef}
+						className={INFO_TIP_POPUP_CLASS.replace("max-w-[240px]", popupClassName)}
+					>
+						<span
+							ref={contentRef}
+							tabIndex={-1}
+							className="block text-pretty outline-none focus-visible:outline-hidden forced-colors:focus-visible:-outline-offset-2 px-2 py-1.5 min-w-0 break-words"
+						>
+							{content}
+						</span>
 					</Popover.Popup>
 				</Popover.Positioner>
 			</Popover.Portal>

@@ -160,6 +160,7 @@ import {GoToFile} from "./go-to-file";
 import {commentAnnotations, diffLineRanges, diffSideSnippet, findingAnnotations} from "./diff-annotations";
 import {isLargeDiff} from "./large-diff";
 import {ChangesHeaderPrChip} from "./changes-header-pr-chip";
+import {type LargeDiffNote, LargeDiffNoteText, ListNoteBadges} from "./list-note-badges";
 import {type PullRequestSummary, pullRequestSummary} from "../branch-strip-model";
 import {sessionDetailQueryOptions} from "../../lib/api/sessions";
 import {isTextCut} from "../../lib/text-cut";
@@ -365,7 +366,7 @@ function ScopeButton({
 	afterBadge?: boolean;
 })
 {
-	const fit = afterBadge ? "shrink-[99999] min-w-[min(8rem,40%)]" : "shrink min-w-0";
+	const fit = afterBadge ? "shrink-[99999] min-w-[min(8rem,40%)] max-sm:shrink max-sm:min-w-0" : "shrink min-w-0";
 	const [menuOpen, setMenuOpen] = useState(false);
 	const git = scopes?.kind === "git" ? scopes : null;
 	const commitSha = commitShaOf(scope);
@@ -1429,20 +1430,6 @@ function scrollToFile(body: HTMLElement | null, path: string): void
 	);
 }
 
-type LargeDiffNote = "collapsed" | "collapsed-no-marks" | "no-marks" | null;
-
-/** Upstream `vp` (2026-11-05 `mp`). */
-function LargeDiffNoteText({note}: {note: Exclude<LargeDiffNote, null>})
-{
-	return (
-		<>
-			{note !== "no-marks" && <span>Files are collapsed for large diffs. Select a file to expand it.</span>}
-			{note === "collapsed-no-marks" && " "}
-			{note !== "collapsed" && <span>Files in a diff this large can’t be marked as viewed.</span>}
-		</>
-	);
-}
-
 export interface ChangesPaneViewProps
 {
 	/** Undefined while loading or after an error; `failure` says which. */
@@ -1605,7 +1592,7 @@ export function ChangesPaneView({
 	const markScope = marks?.scope;
 	// Upstream `On`: a large diff whose patches can't be marked says so after the collapsed note.
 	const noMarks = large && files.length > 0 && baseMarkScope !== undefined && !someMarkable;
-	const largeNote: LargeDiffNote = large
+	const largeNote: LargeDiffNote | null = large
 		? noMarks
 			? "collapsed-no-marks"
 			: "collapsed"
@@ -2123,11 +2110,6 @@ export function ChangesPaneView({
 						}}
 						className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
 					>
-						{largeNote !== null && (
-							<p className="shrink-0 border-b border-border px-3 py-1.5 text-footnote text-ink-muted">
-								<LargeDiffNoteText note={largeNote} />
-							</p>
-						)}
 						{/* The headers' "…" dropdown root sits outside every file's context menu (see DiffFileMenuHost). The
 					    button shows once diffFileMenuButtonShown's gate passes: a viewed mark here, or the whole-file
 					    toggle (changes-pane-collapsed-context-threshold). */}
@@ -2136,6 +2118,12 @@ export function ChangesPaneView({
 								className="min-h-0 flex-1 overflow-y-auto text-primary [overflow-anchor:none]"
 								contentClassName="flex flex-col pb-2"
 							>
+								{/* The header's badge shows the note; this copy is for screen readers. */}
+								{largeNote !== null && (
+									<div className="sr-only" data-visually-hidden="true">
+										<LargeDiffNoteText note={largeNote} />
+									</div>
+								)}
 								{files.map((file) =>
 								{
 									const load = file.binary ? undefined : fileLoader;
@@ -2419,9 +2407,17 @@ export function ChangesPaneView({
 									scope={scope}
 									scopes={scopes}
 									onSelectScope={onSelectScope}
+									afterBadge={largeNote !== null}
 								/>
 							)}
-							{sessionId !== undefined && <ChangesHeaderPrChip sessionId={sessionId} pr={pullRequest} />}
+							{largeNote !== null && <ListNoteBadges large={largeNote} />}
+							{sessionId !== undefined && (
+								<ChangesHeaderPrChip
+									sessionId={sessionId}
+									pr={pullRequest}
+									afterBadge={largeNote !== null}
+								/>
+							)}
 						</div>
 					}
 					actions={

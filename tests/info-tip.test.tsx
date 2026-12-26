@@ -3,7 +3,7 @@
 import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {InfoTip} from "../src/components/ui/info-tip";
+import {InfoTip, InfoTipText} from "../src/components/ui/info-tip";
 
 afterEach(() =>
 {
@@ -193,5 +193,106 @@ describe("InfoTip", () =>
 			await vi.advanceTimersByTimeAsync(100);
 		});
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("InfoTipText", () =>
+{
+	function renderText()
+	{
+		render(
+			<InfoTipText content="Some files are missing." className="min-w-10" popupClassName="max-w-[320px]">
+				Partial list
+			</InfoTipText>,
+		);
+		return screen.getByRole(
+			"button",
+			{
+				name: "Partial list",
+			},
+		);
+	}
+
+	it("opens a dialog named by its text on click, sized by the caller, and focuses the content", async () =>
+	{
+		const button = renderText();
+		expect(
+			{
+				type: button.getAttribute("type"),
+				cds: button.getAttribute("data-cds"),
+				className: button.className,
+			},
+		).toStrictEqual(
+			{
+				type: "button",
+				cds: "InfoTipText",
+				className:
+					"cds-reset -mb-1 rounded pb-1 text-start outline-none focus-visible:outline-hidden focus-visible:shadow-focus underline decoration-dotted decoration-1 underline-offset-4 [text-decoration-color:color-mix(in_srgb,currentColor,transparent_55%)] min-w-10",
+			},
+		);
+
+		fireEvent.click(button);
+		const dialog = await screen.findByRole(
+			"dialog",
+			{
+				name: "Partial list",
+			},
+		);
+		await waitFor(() =>
+		{
+			expect(document.activeElement).toBe(dialog.querySelector("span[tabindex='-1']"));
+		});
+		expect(
+			{
+				widths: dialog.className.split(" ").filter((name) => name.startsWith("max-w-")),
+				focusedText: document.activeElement?.textContent,
+				focusedClass: document.activeElement?.className,
+			},
+		).toStrictEqual(
+			{
+				widths: ["max-w-[320px]"],
+				focusedText: "Some files are missing.",
+				focusedClass:
+					"block text-pretty outline-none focus-visible:outline-hidden forced-colors:focus-visible:-outline-offset-2 px-2 py-1.5 min-w-0 break-words",
+			},
+		);
+	});
+
+	it("opens 300ms after hover and leaves focus where it was", async () =>
+	{
+		vi.useFakeTimers();
+		const button = renderText();
+		const openAfter = async (ms: number) =>
+		{
+			await act(async () =>
+			{
+				await vi.advanceTimersByTimeAsync(ms);
+			});
+			return screen.queryByRole("dialog") !== null;
+		};
+		act(() =>
+		{
+			fireEvent.pointerEnter(
+				button,
+				{
+					pointerType: "mouse",
+				},
+			);
+			fireEvent.mouseEnter(button);
+			fireEvent.mouseMove(button);
+		});
+		expect(
+			{
+				early: await openAfter(250),
+				late: await openAfter(100),
+				focused: document.activeElement,
+			},
+		).toStrictEqual(
+			{
+				early: false,
+				late: true,
+				focused: document.body,
+			},
+		);
 	});
 });
