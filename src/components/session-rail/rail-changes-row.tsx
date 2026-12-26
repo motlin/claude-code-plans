@@ -8,7 +8,7 @@ import {AnimatedDiffStat} from "../diff-stat";
 import {GIT_PR_STATE_ICONS} from "../git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "../git-pr-state-labels";
 import {useToast} from "../toast-context";
-import {cdsButtonClass} from "../ui/cds-button";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger} from "../ui/menu";
 import {Tooltip} from "../ui/tooltip";
@@ -27,8 +27,6 @@ import {RailGlyph} from "./rail-row";
  * (32px), the `--rail-word-gap` column gap (10px) and the `--rail-row-pad` inline pad (8px).
  */
 const ROW_CLASS = "flex min-h-8 w-full min-w-0 items-center gap-sm gap-x-2.5 px-2 text-body";
-/** Upstream's ghost xxs flush-both stat button; `-mx-1.5` is `mx-outset` at the 6px xxs pad. */
-const STAT_BUTTON_CLASS = `${cdsButtonClass("ghost", "sm")} -mx-1.5`;
 /** Upstream: hidden until something inside has focus or its popup is open; never on hover. */
 const MENU_WRAPPER_CLASS = "sr-only flex shrink-0 focus-within:not-sr-only has-[[data-popup-open]]:not-sr-only";
 const MENU_TRIGGER_CLASS =
@@ -60,7 +58,10 @@ function roveFocus(event: KeyboardEvent<HTMLElement>): void
 	controls[next]?.focus();
 }
 
-/** Upstream's ghost xxs flush-both stat button: "Open changes" with the toggle-changes keys; keeps focus on click. */
+/**
+ * Upstream's ghost xxs flush-both stat button: "Open changes" with the toggle-changes keys; keeps focus on click.
+ * `-mx-1.5` is `mx-outset` at the 6px xxs pad.
+ */
 function ChangesStatButton({
 	added,
 	removed,
@@ -76,9 +77,10 @@ function ChangesStatButton({
 	const {keys, ariaKeyShortcuts} = useShortcutKeys("toggle_changes");
 	return (
 		<Tooltip content="Open changes" shortcut={keys}>
-			<button
-				type="button"
-				className={STAT_BUTTON_CLASS}
+			<CdsButton
+				variant="ghost"
+				size="xxs"
+				className="-mx-1.5"
 				aria-label={`Open changes, ${count.format(added)} added, ${count.format(removed)} removed`}
 				aria-keyshortcuts={ariaKeyShortcuts}
 				onMouseDown={(event) =>
@@ -89,7 +91,7 @@ function ChangesStatButton({
 				onClick={onOpen}
 			>
 				<AnimatedDiffStat added={added} removed={removed} className={statClassName} />
-			</button>
+			</CdsButton>
 		</Tooltip>
 	);
 }

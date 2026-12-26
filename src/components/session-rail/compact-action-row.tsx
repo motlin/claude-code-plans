@@ -1,11 +1,9 @@
 import {useId} from "react";
 
 import {COMPACT_DISABLED_REASON, type CompactActionState} from "../../lib/compact-action";
-import {cdsButtonClass} from "../ui/cds-button";
+import {CdsButton} from "../ui/button";
 import {DisabledReason} from "../ui/disabled-reason";
 import {OverflowTooltip} from "../ui/overflow-tooltip";
-
-const COMPACT_BUTTON_CLASS = `${cdsButtonClass("secondary", "xs")} min-w-0`;
 
 /** Upstream's compact action `H`: the auto-compact hint and an xs "Compact session" button behind its disabled reason. */
 export function CompactActionRow({
@@ -42,20 +40,18 @@ export function CompactActionRow({
 				// Without the flex-1 hint, the button still sits at the trailing edge.
 				wrapperClassName={hint === null ? "min-w-0 shrink-0 ms-auto" : "min-w-0 shrink-0"}
 			>
-				<button
-					type="button"
-					data-cds="Button"
-					data-size="xs"
+				<CdsButton
+					size="xs"
 					disabled={state.kind === "disabled"}
 					aria-describedby={hint === null ? undefined : hintId}
 					onClick={() =>
 					{
 						onCompact();
 					}}
-					className={COMPACT_BUTTON_CLASS}
+					className="min-w-0"
 				>
 					<span className="truncate">Compact session</span>
-				</button>
+				</CdsButton>
 			</DisabledReason>
 		</div>
 	);

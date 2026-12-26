@@ -17,7 +17,6 @@ import {TileHost} from "../src/components/panes/tile-host";
 import {SessionRailCards, type SessionRailInputs} from "../src/components/session-rail/session-rail-cards";
 import {ToastProvider} from "../src/components/toast";
 import type {ToastOptions} from "../src/components/toast-context";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {Shortcut} from "../src/components/ui/shortcut";
 import {createStreamDropStore, EventStreamStatusContext} from "../src/hooks/use-claude-events";
 import {useShortcutKeys} from "../src/hooks/use-shortcut";
@@ -1731,6 +1730,21 @@ describe("Goal card", () =>
 				style: icon?.getAttribute("style"),
 			};
 		});
+		const anatomy = ["Edit goal", "Clear goal"].map((name) =>
+		{
+			const button = within(goalSection()).getByRole(
+				"button",
+				{
+					name,
+				},
+			);
+			return [
+				cdsButtonAnatomy(button),
+				button.getAttribute("data-size"),
+				button.getAttribute("data-cds-ghost"),
+				button.getAttribute("data-cds-icon-only"),
+			];
+		});
 		const wrapper = goalSection().querySelector("[aria-label='Edit goal']")?.closest("div")?.className;
 		const row = goalSection().querySelector("[aria-label='Edit goal']")?.closest("div")?.parentElement?.className;
 		const {editText: _, ...noEditText} = GOAL;
@@ -1746,6 +1760,7 @@ describe("Goal card", () =>
 				none,
 				both,
 				icons,
+				anatomy,
 				wrapper,
 				row,
 				clearOnly: buttons(),
@@ -1765,6 +1780,10 @@ describe("Goal card", () =>
 						glyph: "lucide lucide-trash lucide-trash-2",
 						style: "flex-shrink: 0; font-size: calc(1rem * var(--cds-rem-scale, 1));",
 					},
+				],
+				anatomy: [
+					[restingCdsButton("ghost", "", "xs", undefined, true), "xs", "", ""],
+					[restingCdsButton("ghost", "", "xs", "-me-1", true), "xs", "", ""],
 				],
 				wrapper:
 					"flex shrink-0 opacity-0 empty:hidden group-hover/railcard:opacity-100 group-has-[:focus-visible]/railcard:opacity-100 touch:opacity-100",
@@ -2331,7 +2350,7 @@ describe("cards from local data", () =>
 			expect(
 				{
 					label: row.getAttribute("aria-label"),
-					stat: row.innerHTML,
+					stat: row.lastElementChild?.innerHTML,
 				},
 			).toStrictEqual(
 				{
@@ -2450,6 +2469,7 @@ describe("cards from local data", () =>
 			const row = changesRowDiv();
 			const button = changesRow();
 			const {result} = renderHook(() => useShortcutKeys("toggle_changes"));
+			const statButton = restingCdsButton("ghost", "120 additions, 8 deletions+120−8", "xxs", "-mx-1.5");
 			expect(
 				{
 					outer: [
@@ -2461,7 +2481,8 @@ describe("cards from local data", () =>
 					slots: [...row.children].map((child) => [child.tagName, child.className]),
 					uncommitted: screen.queryByText("Uncommitted changes"),
 					keyShortcuts: button.getAttribute("aria-keyshortcuts"),
-					buttonClass: button.className,
+					buttonAnatomy: cdsButtonAnatomy(button),
+					buttonStep: [button.getAttribute("data-step"), button.getAttribute("data-size")],
 					mouseDownAllowed: fireEvent.mouseDown(button),
 				},
 			).toStrictEqual(
@@ -2475,13 +2496,14 @@ describe("cards from local data", () =>
 					],
 					slots: [
 						["SPAN", "flex size-5 shrink-0 items-center justify-center text-secondary [&_svg]:size-4"],
-						["BUTTON", `${cdsButtonClass("ghost", "sm")} -mx-1.5`],
+						["BUTTON", statButton.root],
 						["SPAN", "flex-1"],
 						["SPAN", "sr-only flex shrink-0 focus-within:not-sr-only has-[[data-popup-open]]:not-sr-only"],
 					],
 					uncommitted: null,
 					keyShortcuts: result.current.ariaKeyShortcuts,
-					buttonClass: `${cdsButtonClass("ghost", "sm")} -mx-1.5`,
+					buttonAnatomy: statButton,
+					buttonStep: ["1", null],
 					mouseDownAllowed: false,
 				},
 			);
@@ -5193,7 +5215,8 @@ describe("Context card breakdown", () =>
 					hintClip: hint?.firstElementChild?.firstElementChild?.className,
 					describedBy: compactButton().getAttribute("aria-describedby") === hint?.id,
 					disabled: compactButton().disabled,
-					buttonClass: compactButton().className,
+					buttonAnatomy: cdsButtonAnatomy(compactButton()),
+					buttonSize: compactButton().getAttribute("data-size"),
 					tabIndex: wrapper().getAttribute("tabindex"),
 				},
 			).toStrictEqual(
@@ -5207,7 +5230,8 @@ describe("Context card breakdown", () =>
 					hintClip: "block overflow-x-clip text-ellipsis whitespace-nowrap min-w-0",
 					describedBy: true,
 					disabled: false,
-					buttonClass: `${cdsButtonClass("secondary", "xs")} min-w-0`,
+					buttonAnatomy: restingCdsButton("secondary", "Compact session", "xs", "min-w-0"),
+					buttonSize: "xs",
 					tabIndex: "-1",
 				},
 			);

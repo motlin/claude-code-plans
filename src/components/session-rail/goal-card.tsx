@@ -5,7 +5,7 @@ import {isKeyboardClick} from "../../lib/keyboard-click";
 import {formatCount} from "../../lib/pluralize";
 import {goalTurnsSummary, type SessionGoal} from "../../lib/session-goal";
 import {useToast} from "../toast-context";
-import {cdsButtonClass} from "../ui/cds-button";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {ShowMoreButton} from "./rail-row";
@@ -37,9 +37,6 @@ const GOAL_PREFILL_REFUSALS =
 /** Upstream's actions wrapper: hidden until the card is hovered, holds keyboard focus, or on touch. */
 const GOAL_ACTIONS_CLASS =
 	"flex shrink-0 opacity-0 empty:hidden group-hover/railcard:opacity-100 group-has-[:focus-visible]/railcard:opacity-100 touch:opacity-100";
-
-/** Upstream's ghost xs icon-only Button. */
-const GOAL_ACTION_CLASS = `${cdsButtonClass("ghost", "xs")} aspect-square shrink-0 !px-0`;
 
 /** Upstream `NF`: Edit goal and Clear goal prefill the composer with `/goal …`, never sending. */
 function GoalActions({sessionId, goal}: {sessionId: string; goal: SessionGoal})
@@ -85,33 +82,32 @@ function GoalActions({sessionId, goal}: {sessionId: string; goal: SessionGoal})
 		<div className={GOAL_ACTIONS_CLASS}>
 			{edit !== undefined && (
 				<Tooltip content="Edit goal">
-					<button
-						type="button"
-						data-size="xs"
+					<CdsButton
+						variant="ghost"
+						size="xs"
+						iconOnly
+						icon={<Icon name="Edit" size="sm" />}
 						aria-label="Edit goal"
-						className={GOAL_ACTION_CLASS}
 						onClick={(event) =>
 						{
 							prefill("edit", event);
 						}}
-					>
-						<Icon name="Edit" size="sm" />
-					</button>
+					/>
 				</Tooltip>
 			)}
 			<Tooltip content="Clear goal">
-				<button
-					type="button"
-					data-size="xs"
+				<CdsButton
+					variant="ghost"
+					size="xs"
+					iconOnly
+					icon={<Icon name="Trash" size="sm" />}
 					aria-label="Clear goal"
-					className={`${GOAL_ACTION_CLASS} -me-1`}
+					className="-me-1"
 					onClick={(event) =>
 					{
 						prefill("clear", event);
 					}}
-				>
-					<Icon name="Trash" size="sm" />
-				</button>
+				/>
 			</Tooltip>
 		</div>
 	);
