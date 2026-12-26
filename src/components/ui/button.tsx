@@ -35,7 +35,7 @@ export interface CdsButtonProps extends Omit<
 	busyLabel?: string;
 	/** A toggle's state, as `aria-pressed`, with upstream's accent paint. */
 	pressed?: boolean;
-	/** `selected` draws a pressed ghost grey in primary ink instead of the accent, under fizzy colour. Other variants ignore it. */
+	/** `selected` draws a pressed ghost grey in primary ink instead of the accent, under `stacks:`. Other variants ignore it. */
 	pressedVariant?: "accent" | "selected";
 	type?: "button" | "submit" | "reset";
 	/** Classes after the cds Button's own, like upstream Button's `className`. */

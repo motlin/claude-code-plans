@@ -12,7 +12,6 @@ import
 } from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {AppFrame} from "../src/components/app-frame";
 import {useCommandPalette} from "../src/hooks/use-command-palette";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -150,22 +149,20 @@ function PersistedFrame()
 	);
 }
 
-async function renderFrame(fizzyLakeParts: readonly FizzyLakePart[] = FIZZY_LAKE_PARTS)
+async function renderFrame()
 {
 	const queryClient = seedQueryClient();
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
-				<FizzyLakeContext.Provider value={fizzyLakeParts}>
-					<QueryClientProvider client={queryClient}>
-						<ToastProvider>
-							<SettingsProvider>
-								<PersistedFrame />
-								<PaletteProbe />
-							</SettingsProvider>
-						</ToastProvider>
-					</QueryClientProvider>
-				</FizzyLakeContext.Provider>
+				<QueryClientProvider client={queryClient}>
+					<ToastProvider>
+						<SettingsProvider>
+							<PersistedFrame />
+							<PaletteProbe />
+						</SettingsProvider>
+					</ToastProvider>
+				</QueryClientProvider>
 			),
 		},
 	);

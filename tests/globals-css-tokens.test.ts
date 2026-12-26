@@ -61,11 +61,11 @@ describe("split-button colour tokens (upstream cds SplitDropdownButton)", () =>
 	{
 		expect(tokens(block(":root"), UPSTREAM_TOKENS)).toStrictEqual(
 			{
-				"--upstream-fill-secondary": "#ffffff1a",
-				"--upstream-fill-secondary-hover": "rgb(11 11 11 / 0.05)",
-				"--upstream-fill-secondary-ring": "rgb(11 11 11 / 0.1)",
-				"--upstream-fill-danger": "#d03b3b",
-				"--upstream-fill-danger-hover": "#e34948",
+				"--upstream-fill-secondary": "#0000000d",
+				"--upstream-fill-secondary-hover": "#00000013",
+				"--upstream-fill-secondary-ring": "var(--upstream-alpha-2)",
+				"--upstream-fill-danger": "#c83839",
+				"--upstream-fill-danger-hover": "#b62e30",
 				"--upstream-border-strong": "rgb(11 11 11 / 0.2)",
 			},
 		);
@@ -75,11 +75,11 @@ describe("split-button colour tokens (upstream cds SplitDropdownButton)", () =>
 	{
 		expect(tokens(block(".dark"), UPSTREAM_TOKENS)).toStrictEqual(
 			{
-				"--upstream-fill-secondary": "hsl(0 0% 100% / 0.1)",
-				"--upstream-fill-secondary-hover": "hsl(0 0% 100% / 0.14)",
+				"--upstream-fill-secondary": "#ffffff26",
+				"--upstream-fill-secondary-hover": "#ffffff37",
 				"--upstream-fill-secondary-ring": "transparent",
-				"--upstream-fill-danger": "#d03b3b",
-				"--upstream-fill-danger-hover": "#e34948",
+				"--upstream-fill-danger": "#dc3c3d",
+				"--upstream-fill-danger-hover": "#c83839",
 				"--upstream-border-strong": "hsl(0 0% 100% / 0.2)",
 			},
 		);
@@ -136,7 +136,7 @@ describe("alpha-1 and alpha-2 tokens (upstream --cds-alpha-1/2, neutral-900 at 5
 	});
 });
 
-describe("fill-primary tokens (upstream --cds-fill-primary neutral-900, -hover neutral-750)", () =>
+describe("fill-primary tokens (upstream --cds-fill-primary, -hover)", () =>
 {
 	it("defines the light and dark values", () =>
 	{
@@ -150,13 +150,13 @@ describe("fill-primary tokens (upstream --cds-fill-primary neutral-900, -hover n
 			{
 				light:
 				{
-					"--upstream-fill-primary": "#0b0b0b",
-					"--upstream-fill-primary-hover": "#2c2c2c",
+					"--upstream-fill-primary": "#191919",
+					"--upstream-fill-primary-hover": "#3c3c3c",
 				},
 				dark:
 				{
-					"--upstream-fill-primary": "#fff",
-					"--upstream-fill-primary-hover": "#e0e0e0",
+					"--upstream-fill-primary": "#efefef",
+					"--upstream-fill-primary-hover": "#d7d7d7",
 				},
 			},
 		);
@@ -218,7 +218,7 @@ describe("compose field paint tokens (upstream --cds-fill-field / shadow-panel-s
 			{
 				"--upstream-fill-field": "rgb(255 255 255 / 0.5)",
 				"--upstream-shadow-panel-sm":
-					"inset 0 0 0 0 rgb(11 11 11 / 0.1), 0 0 0 1px rgb(11 11 11 / 0.1), 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(11 11 11 / 0.08)",
+					"inset 0 0 0 0 #00000014, 0 0 0 1px #00000014, 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(11 11 11 / 0.08)",
 			},
 		);
 	});
@@ -229,7 +229,7 @@ describe("compose field paint tokens (upstream --cds-fill-field / shadow-panel-s
 			{
 				"--upstream-fill-field": "var(--upstream-alpha-1)",
 				"--upstream-shadow-panel-sm":
-					"inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(0 0 0 / 0.24)",
+					"inset 0 0 0 1px #ffffff0a, 0 0 0 0 #ffffff0a, 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(0 0 0 / 0.24)",
 			},
 		);
 	});
@@ -583,18 +583,18 @@ describe("transcript typography tokens (upstream .epitaxy-root .epitaxy-transcri
 
 describe("font-semibold weight (upstream .font-semibold → --cds-font-weight-header)", () =>
 {
-	it("resolves the semibold theme weight through the fizzy type header weight, 600 without the flag", () =>
+	it("resolves the semibold theme weight through the header weight", () =>
 	{
 		expect(
 			{
 				theme: tokens(block("@theme"), ["--font-weight-semibold"]),
-				type: tokens(block(':root[data-cds-fizzy-lake~="type"]'), ["--font-weight-header"]),
+				type: tokens(block(":root"), ["--font-weight-header"]),
 			},
 		).toStrictEqual(
 			{
 				theme:
 				{
-					"--font-weight-semibold": "var(--font-weight-header, 600)",
+					"--font-weight-semibold": "var(--font-weight-header)",
 				},
 				type:
 				{

@@ -1,6 +1,6 @@
 /*
  * Upstream's cds Button disabled look (`kl` + `aD`, `b2`), shared by the hand-copied local cds Buttons.
- * By default a disabled, non-busy button dims to opacity .4; under fizzy colour (`stacks:`) it keeps opacity 1
+ * By default a disabled, non-busy button dims to opacity .4; under `stacks:` it keeps opacity 1
  * and takes the disabled ink, with the shortcut caps following it. Pointer events are off either way.
  */
 export const CDS_BUTTON_DISABLED =

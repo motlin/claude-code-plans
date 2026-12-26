@@ -35,18 +35,16 @@ describe("transcript link styles", () =>
 		);
 	});
 
-	it("defines upstream's pressed-toggle paint per theme", () =>
+	it("defines upstream's pressed-toggle paint, the same in both themes", () =>
 	{
 		expect(
 			{
-				light: tokenIn(":root", "--upstream-accent-pressed"),
-				dark: tokenIn(".dark", "--upstream-accent-pressed"),
+				value: tokenIn(":root", "--upstream-accent-pressed"),
 				themeColor: tokenIn("@theme inline", "--color-upstream-accent-pressed"),
 			},
 		).toStrictEqual(
 			{
-				light: "rgb(205 226 251)",
-				dark: "#032042",
+				value: "color-mix(in srgb, #257de0 12%, transparent)",
 				themeColor: "var(--upstream-accent-pressed)",
 			},
 		);

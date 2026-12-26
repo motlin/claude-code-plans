@@ -8,7 +8,6 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ApprovalActionButton} from "../src/components/approval-action-button";
 import {NoticeBanner} from "../src/components/notice-banner";
-import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(() =>
@@ -17,8 +16,6 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
-
-const WITHOUT_COLOR: readonly FizzyLakePart[] = ["type"];
 
 function metrics(wrap: (banner: ReactNode) => ReactNode, keyline?: "glyph" | "text")
 {
@@ -56,14 +53,14 @@ function metrics(wrap: (banner: ReactNode) => ReactNode, keyline?: "glyph" | "te
 
 const LEAD = "flex items-start gap-xs";
 const TYPE = "font-sans text-body font-normal break-words px-md rounded-composer";
-const FIZZY_SURFACE = "bg-page shadow-[inset_0_0_0_1px_var(--banner-line)] text-primary @container";
+const SURFACE = "bg-page shadow-[inset_0_0_0_1px_var(--banner-line)] text-primary @container";
 const ICON_SLOT = "flex min-h-[1lh] shrink-0 items-center ms-[4px] -me-[4px] text-secondary";
 const BODY = "flex min-w-0 flex-wrap items-start gap-y-sm gap-x-md flex-1";
 const GLYPH_BODY = `${BODY} ms-[4px]`;
 const CARD =
 {
 	keyline: "glyph",
-	root: `${LEAD} py-[calc(var(--cds-pad-md)+2px)] ${TYPE} ${FIZZY_SURFACE}`,
+	root: `${LEAD} py-[calc(var(--cds-pad-md)+2px)] ${TYPE} ${SURFACE}`,
 	iconSlot: ICON_SLOT,
 	body: GLYPH_BODY,
 	// Upstream `ah`'s text column without an action; `role="none"` renders no role attribute.
@@ -77,20 +74,9 @@ const CARD =
 describe("NoticeBanner composer keyline", () =>
 {
 	// Upstream's dock cards always pass composerCalibration (`rB()`), so `ah` takes its keyline branch.
-	// The current `ah` reads no fizzy-lake colour: one card.
-	it("draws upstream's one keyline card whatever the colour", () =>
+	it("draws upstream's one keyline card", () =>
 	{
-		const wraps: Record<string, (banner: ReactNode) => ReactNode> =
-		{
-			default: (banner): ReactNode => banner,
-			colorOff: (banner) => <FizzyLakeContext.Provider value={WITHOUT_COLOR}>{banner}</FizzyLakeContext.Provider>,
-		};
-		expect(Object.fromEntries(Object.entries(wraps).map(([name, wrap]) => [name, metrics(wrap)]))).toStrictEqual(
-			{
-				default: CARD,
-				colorOff: CARD,
-			},
-		);
+		expect(metrics((banner): ReactNode => banner)).toStrictEqual(CARD);
 	});
 
 	it("uses the text keyline's body offset for a composer with no leading item", () =>
@@ -206,7 +192,7 @@ describe("NoticeBanner action slot", () =>
 				parts: ["action"],
 				keyline: null,
 				ctaLayout: "inline",
-				root: `${LEAD} !py-lg font-sans text-body font-normal break-words px-lg rounded-card ${FIZZY_SURFACE}`,
+				root: `${LEAD} !py-lg font-sans text-body font-normal break-words px-lg rounded-card ${SURFACE}`,
 				iconSlot: "flex min-h-[1lh] shrink-0 items-center text-secondary",
 				body: "flex min-w-0 flex-wrap items-start gap-y-[calc(var(--cds-gap-sm)+var(--cds-h-control--sm)-1lh)] gap-x-md flex-1",
 				bodyChildren: [textDiv, `span.${ACTION_BASE} -me-[calc(var(--cds-pad-md)-6px)]`],
@@ -320,7 +306,7 @@ describe("NoticeBanner CTA wrap measurement", () =>
 		).toStrictEqual(
 			{
 				ctaLayout: "wrapped",
-				root: `${LEAD} !py-lg font-sans text-body font-normal break-words px-lg pb-lg rounded-card ${FIZZY_SURFACE}`,
+				root: `${LEAD} !py-lg font-sans text-body font-normal break-words px-lg pb-lg rounded-card ${SURFACE}`,
 				action: `span.${WRAPPED_DISMISSIBLE_ACTION}`,
 			},
 		);
@@ -432,7 +418,7 @@ describe("NoticeBanner CTA wrap measurement", () =>
 		).toStrictEqual(
 			{
 				iconSlot: null,
-				root: `${LEAD} py-[calc(var(--cds-pad-md)+2px)] font-sans text-body font-normal break-words px-md pt-[calc(var(--cds-pad-md)-2px)] rounded-composer ${FIZZY_SURFACE}`,
+				root: `${LEAD} py-[calc(var(--cds-pad-md)+2px)] font-sans text-body font-normal break-words px-md pt-[calc(var(--cds-pad-md)-2px)] rounded-composer ${SURFACE}`,
 				body: "flex min-w-0 flex-wrap items-start gap-y-xs gap-x-md flex-1 me-[2px] ms-[4px]",
 				action: `span.flex shrink-0 items-center gap-xs flex-wrap max-w-full ${ACTION_CHILD_BUTTONS} basis-full -me-[2px]`,
 			},

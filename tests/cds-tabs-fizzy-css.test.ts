@@ -9,11 +9,11 @@ const styles = readFileSync("src/styles/globals.css", "utf8")
 
 /* `@theme inline` compiles `text-ink-muted` / `text-secondary` to the --upstream-text-* values, so both layers move. */
 const TAB_INK =
-	':root[data-cds-fizzy-lake~="color"] [data-cds="Tabs"] [role="tab"] { --color-ink-muted: var(--upstream-text-primary); --color-secondary: var(--upstream-text-primary); --upstream-text-muted: var(--upstream-text-primary); --upstream-text-secondary: var(--upstream-text-primary); }';
+	'[data-cds="Tabs"] [role="tab"] { --color-ink-muted: var(--upstream-text-primary); --color-secondary: var(--upstream-text-primary); --upstream-text-muted: var(--upstream-text-primary); --upstream-text-secondary: var(--upstream-text-primary); }';
 const TAB_PILL =
-	':root[data-cds-fizzy-lake~="color"] [data-cds="Tabs"] [role="tab"][data-active]::before { background-color: var(--upstream-fill-ghost-selected); }';
+	'[data-cds="Tabs"] [role="tab"][data-active]::before { background-color: var(--upstream-fill-ghost-selected); }';
 const RADIO_INK =
-	':root[data-cds-fizzy-lake~="color"] [data-cds="SegmentedControl"] [role="radio"] { --settings-segmented-ink: var(--upstream-text-primary); --color-ink-muted: var(--upstream-text-primary); --color-secondary: var(--upstream-text-primary); --upstream-text-muted: var(--upstream-text-primary); --upstream-text-secondary: var(--upstream-text-primary); }';
+	'[data-cds="SegmentedControl"] [role="radio"] { --settings-segmented-ink: var(--upstream-text-primary); --color-ink-muted: var(--upstream-text-primary); --color-secondary: var(--upstream-text-primary); --upstream-text-muted: var(--upstream-text-primary); --upstream-text-secondary: var(--upstream-text-primary); }';
 
 /** The at-rule preludes enclosing the first occurrence of `rule`, outermost first. */
 function enclosingAtRules(rule: string): string[]

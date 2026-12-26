@@ -81,13 +81,13 @@
 /* Upstream cds `cds-child-Button:*` variants: style an element's direct cds Button children. */
 @custom-variant cds-child-Button (& > [data-cds=Button]);
 
-/* Upstream `stacks:`: fizzy colour on (outside a `data-cds-theme` scope), never under forced colours. */
+/* Upstream `stacks:`: the base colour look, outside a `data-cds-theme` scope and never under forced colours. */
 @custom-variant stacks
 {
 	@media (forced-colors: none)
 	{
 		/* prettier-ignore */
-		&:where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *)) {
+		&:not(:where([data-cds-theme], [data-cds-theme] *)) {
 			@slot;
 		}
 	}
@@ -101,8 +101,8 @@
 @theme
 {
 	/* Upstream's .font-semibold weight is `var(--cds-font-weight-header, var(--cds-font-weight-semibold))`:
-	   520 under the fizzy-lake `type` flag (resolved at :root, so it inherits as a number), 600 without it. */
-	--font-weight-semibold: var(--font-weight-header, 600);
+	   520, resolved at :root, so it inherits as a number. */
+	--font-weight-semibold: var(--font-weight-header);
 	/* Upstream's .font-bold weight, 600 rather than Tailwind's 700. */
 	--font-weight-bold: var(--cds-font-weight-bold);
 	/* Upstream cds spacing (.cds-root): gap-* and m*-* use the gap scale, p*-* and m*-pad-* the pad scale. */
@@ -148,10 +148,10 @@
 	--font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 	/* Upstream's anthropic-sans has no contextual arrows; Inter's calt would draw "->" as "→". */
 	--font-sans--font-feature-settings: "calt" 0;
-	/* Upstream `font-control` on font-medium cds Buttons and `font-base-bold` on the slash-chip "/": 500 until fizzy-lake `type`. */
-	--font-weight-control: 500;
-	/* Upstream `font-control` on font-normal cds Buttons and Comboboxes: 400 until fizzy-lake `type`. */
-	--font-weight-control-regular: 400;
+	/* Upstream `font-control` on font-medium cds Buttons and `font-base-bold` on the slash-chip "/". */
+	--font-weight-control: 435;
+	/* Upstream `font-control` on font-normal cds Buttons and Comboboxes. */
+	--font-weight-control-regular: 435;
 	/*
 	 * Upstream cds palette steps (`--cds-<hue>-<step>`, unconditional on `:root` in the 2026-11-21 build,
 	 * dumps/composer-bash-mode-live-2026-11-21/c6a992d55-QHlUcGc7.css): the Artifacts gallery covers and
@@ -180,30 +180,9 @@
 	--color-cds-red-700: #761a1c;
 }
 
-/* Fizzy-lake `type` rollout: upstream `.cds-root:is([data-cds-fizzy-lake~=type], …)`
-   (dumps/upstream-survey-root-vars.css). */
-:root[data-cds-fizzy-lake~="type"]
-{
-	--font-weight-control: 435;
-	--font-weight-control-regular: 435;
-	/* Upstream `--cds-font-weight-header`: dialog headings, settings group titles, sidebar group labels. */
-	--font-weight-header: 520;
-	/* Upstream's type role axes (`--cds-font-wght-body/control/header/badge`); they apply in dark only. */
-	--cds-font-wght-body: "wght" 360;
-	--cds-font-wght-control: "wght" 395;
-	--cds-font-wght-header: "wght" 480;
-	--cds-font-wght-badge: "wght" 480;
-}
-
-/* Upstream's fizzy-lake type `--cds-prose-quiet: ` (empty): turns on the prose held weights in markdown-article. */
-/* prettier-ignore */
-:root[data-cds-fizzy-lake~="type"] {
-	--cds-prose-quiet: ;
-}
-
 /* Upstream's `[data-font=system]` type axes, for Settings ▸ Interface font ▸ System. Keyed on `[data-system-font]`
-   because OpenDyslexic also carries `data-font="system"`, and this selector would outrank its reset below. */
-:root[data-cds-fizzy-lake~="type"][data-system-font]
+   because OpenDyslexic also carries `data-font="system"` but takes no type role axes (reset below). */
+:root[data-system-font]
 {
 	--cds-font-wght-body: "wght" 380;
 	--cds-font-wght-control: "wght" 420;
@@ -218,7 +197,7 @@ html[data-dyslexic-font]
 }
 
 /* Upstream `:root[data-dyslexic-font]`: no type role axes, so dark text falls back to the regular axis
-   (OpenDyslexic is static, so the axis draws nothing anyway). After the type blocks so it wins. */
+   (OpenDyslexic is static, so the axis draws nothing anyway). It outranks the plain `:root` axes. */
 :root[data-dyslexic-font]
 {
 	--cds-font-wght-body: initial;
@@ -269,14 +248,14 @@ html[data-dyslexic-font]
 	--color-fill-card-hover: var(--upstream-fill-card-hover);
 	/* Upstream --cds-fill-button-ghost-hover: a cds ghost Button's hover paint (the `stacks:` variant). */
 	--color-fill-button-ghost-hover: var(--upstream-fill-button-ghost-hover);
-	/* Upstream --cds-fill-button-layer: the hovered segment's extra layer over a fizzy ghost split's group hover. */
+	/* Upstream --cds-fill-button-layer: the hovered segment's extra layer over a ghost split's group hover. */
 	--color-fill-button-layer: var(--upstream-fill-button-layer);
-	/* Upstream --cds-fill-primary-layer: a fizzy primary cds Button's press layer. */
+	/* Upstream --cds-fill-primary-layer: a primary cds Button's press layer. */
 	--color-fill-primary-layer: var(--upstream-fill-primary-layer);
 	--color-fill-ghost-selected: var(--upstream-fill-ghost-selected);
-	/* The ⌘K palette's selected row: ghost hover until fizzy-lake color, then upstream's measured ghost-selected. */
+	/* The ⌘K palette's selected row: upstream's measured ghost-selected. */
 	--color-palette-selected: var(--palette-selected);
-	/* Upstream's placeholder ink: --cds-text-muted (the base and fizzy blocks set --upstream-placeholder). */
+	/* Upstream's placeholder ink: --cds-text-muted (--upstream-placeholder). */
 	--color-placeholder: var(--upstream-placeholder);
 	/* Upstream --cds-fill-field (bg-fill-field): the ⌘K Compose field and question-card input. */
 	--color-fill-field: var(--upstream-fill-field);
@@ -427,7 +406,7 @@ html[data-dyslexic-font]
 	--radius-chip: 4.5px;
 	/* Upstream cds xs Card (composer and sent attachment tiles): rounded-card under [data-size=xs], .375rem + .25rem = 10px */
 	--radius-card-xs: 10px;
-	/* Upstream stacks (fizzy colour) outline Badge, e.g. the composer Quote row's xs With reply badge: 9px */
+	/* Upstream `stacks:` outline Badge, e.g. the composer Quote row's xs With reply badge: 9px */
 	--radius-badge-outline: 9px;
 	/* Upstream claude.ai/code — size sm Button (hover card option chips) */
 	--radius-control-sm: 7px;
@@ -501,7 +480,7 @@ html[data-dyslexic-font]
 	/* Upstream text-body-semibold: text-body at the header weight (520 under the type flag, else 600; the transcript's chapter headings). */
 	--text-body-semibold: var(--upstream-text-body);
 	--text-body-semibold--line-height: var(--upstream-leading-body);
-	--text-body-semibold--font-weight: var(--font-weight-header, 600);
+	--text-body-semibold--font-weight: var(--font-weight-header);
 	/* Upstream text-prose: 15px/21px (the user paragraph). */
 	--text-prose: var(--upstream-text-prose);
 	--text-prose--line-height: var(--upstream-leading-prose);
@@ -565,21 +544,23 @@ html[data-dyslexic-font]
 	--cds-dur-sheet: 0.3s;
 	--cds-ease-out: cubic-bezier(0.165, 0.84, 0.44, 1);
 	--cds-ease-snap: cubic-bezier(0.32, 0.72, 0, 1);
-	/* Upstream semantic palette */
-	--upstream-page: #fcfcfb;
-	--upstream-surface-0: hsl(60 14% 97%);
-	--upstream-surface-1: #fcfcfb;
-	--upstream-surface-2: hsl(0 0% 100%);
+	/* Upstream `data-page-bg=surface-1`: the page is surface-1 (#fff / #191919). */
+	--upstream-page: var(--upstream-surface-1);
+	/* Upstream `--cds-surface-0` (read live from :root 2026-11-03; dark keeps #0b0b0b). */
+	--upstream-surface-0: #f9f9f9;
+	/* Upstream `--cds-surface-1/2/3` and `--cds-surface-popover` (menus paint the popover surface). */
+	--upstream-surface-1: #fff;
+	--upstream-surface-2: #fff;
 	--upstream-surface-3: #fff;
 	--upstream-surface-popover: #fff;
 	--pop-shadow: 0 0 0 0.5px #0000000f, 0 4px 12px #0000000f, 0 16px 40px #00000014;
 	/* Upstream claude.ai/code — ChatComposer card: faint ring while idle, stronger only on focus-within */
-	--composer-shadow-idle: 0 4px 20px rgb(0 0 0 / 0.035), 0 0 0 1px rgb(11 11 11 / 0.1);
-	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.075), 0 0 0 1px rgb(11 11 11 / 0.2);
+	--composer-shadow-idle: 0 4px 20px rgb(0 0 0 / 0.035), 0 0 0 1px var(--composer-ring);
+	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.075), 0 0 0 1px var(--composer-ring);
 	--upstream-alpha-1: rgb(11 11 11 / 0.05);
-	/* Upstream `--cds-fill-disabled: var(--cds-alpha-1)` and `--cds-opacity-disabled: .4`: the disabled cds Button
-	   paint and pre-fizzy dimming. `.dark` restates alpha-1, so the dark paint follows without a restatement. */
-	--upstream-fill-disabled: var(--upstream-alpha-1);
+	/* Upstream `--cds-fill-disabled`, `--cds-text-button-disabled` and
+	   `--cds-fizzy-lake-color-icon-only-disabled`: a disabled cds Button keeps opacity 1 with this paint and ink. */
+	--upstream-fill-disabled: #00000006;
 	/* Upstream `--cds-fill-card`: every .cds-root mixes its wash ink (#000 light, #fff dark) at 3.5% / 3%
 	   (live task piece, 2026-11-22). */
 	--upstream-fill-card: color-mix(in srgb, #000 3.5%, transparent);
@@ -604,13 +585,15 @@ html[data-dyslexic-font]
 	--transcript-measure: 768px;
 	/* Upstream --cds-fill-warning / --cds-fill-danger(-hover) (usage ring arc at ≥75% / ≥90%; danger split button). */
 	--upstream-fill-warning: #fbb315;
-	--upstream-fill-danger: #d03b3b;
-	--upstream-fill-danger-hover: #e34948;
-	/* Upstream --cds-role-warning-100 (--cds-yellow-100) / --cds-role-danger-100 (--cds-red-100). */
-	--upstream-bg-warning: #f9dca4;
-	/* Upstream `--cds-border-warning`; no local yellow ramp, so the fizzy-lake value. */
+	/* Upstream `--cds-fill-danger` (= --cds-role-danger-fill = --cds-red-500) / `--cds-fill-danger-hover` in light (live bcb2865eb1, 2026-12-19);
+	   dark overrides below. --menu-danger-fill stays #dc3c3d unverified: upstream menu danger rows highlight with bg-danger, not fill-danger. */
+	--upstream-fill-danger: #c83839;
+	--upstream-fill-danger-hover: #b62e30;
+	/* Upstream `--cds-bg-warning` / `--cds-bg-danger` (usage meter tracks) and `--cds-bg-tint-yellow`. */
+	--upstream-bg-warning: #fbb31529;
+	/* Upstream `--cds-border-warning` (the warning Notice ring, shadow-ring-warning). */
 	--upstream-border-warning: #fbb3154a;
-	--upstream-bg-danger: #fad6d6;
+	--upstream-bg-danger: #dc3c3d1f;
 	/* Upstream's share overlay on a warning meter: palette yellow-150 (dark: yellow-100). */
 	--upstream-usage-share-warning: rgb(249 201 103);
 	/* Upstream --brand-100 (hsl 15 54.2% 51.2%) / --oncolor-100, [data-theme=claude][data-mode=light]. */
@@ -619,41 +602,42 @@ html[data-dyslexic-font]
 	/* Upstream --cds-fill-field #ffffff80; shadow-panel-sm = inset ring-inner 0, ring-outer 1px of --cds-border, --cds-shadow-sm. */
 	--upstream-fill-field: rgb(255 255 255 / 0.5);
 	--upstream-shadow-panel-sm:
-		inset 0 0 0 0 rgb(11 11 11 / 0.1), 0 0 0 1px rgb(11 11 11 / 0.1), 0 1px 2px rgb(11 11 11 / 0.06),
-		0 2px 8px rgb(11 11 11 / 0.08);
+		inset 0 0 0 0 #00000014, 0 0 0 1px #00000014, 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(11 11 11 / 0.08);
 	/* Upstream shadow-panel = the same rings plus --cds-shadow-popover. */
-	--upstream-shadow-panel:
-		inset 0 0 0 0 rgb(11 11 11 / 0.1), 0 0 0 1px rgb(11 11 11 / 0.1), 0 8px 24px #0000001f, 0 2px 6px #00000014;
+	--upstream-shadow-panel: inset 0 0 0 0 #00000014, 0 0 0 1px #00000014, 0 8px 24px #0000001f, 0 2px 6px #00000014;
 	--upstream-backdrop: rgb(0 0 0 / 0.4);
-	--panel-lg-shadow:
-		0 0 0 1px rgb(11 11 11 / 0.1), 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(11 11 11 / 0.08);
+	--panel-lg-shadow: 0 0 0 1px #00000014, 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(11 11 11 / 0.08);
 	--upstream-fill-control: rgb(11 11 11 / 0.1);
-	--upstream-fill-ghost-hover: rgb(11 11 11 / 0.05);
+	/* Upstream `--cds-fill-ghost-hover`: every ghost hover. */
+	--upstream-fill-ghost-hover: #0000000d;
 	/* Upstream .cds-root --cds-bg-neutral / --cds-bg-neutral-hover: alpha-1 / alpha-2 (a row Badge, a row Card's hover). */
 	--upstream-bg-neutral: var(--upstream-alpha-1);
-	--upstream-bg-neutral-hover: var(--upstream-alpha-2);
-	/* Pre-rollout a cds ghost Button hovers like every other ghost. */
-	--upstream-fill-button-ghost-hover: var(--upstream-fill-ghost-hover);
-	/* Upstream leaves --cds-fill-button-layer unset before the fizzy colour rollout. */
-	--upstream-fill-button-layer: initial;
-	/* Likewise --cds-fill-primary-layer. */
-	--upstream-fill-primary-layer: initial;
-	/* Upstream's pressed rail toggle (session-presets gate): 10% ink. */
-	--upstream-fill-ghost-selected: rgb(11 11 11 / 0.1);
-	--palette-selected: var(--upstream-fill-ghost-hover);
+	--upstream-bg-neutral-hover: #00000013;
+	/* Upstream `--cds-fill-button-ghost-hover`: the cds ghost Button's `stacks:` hover paint. */
+	--upstream-fill-button-ghost-hover: #0000001a;
+	/* Upstream `--cds-fill-button-layer`: the `layers-*-fill-button-layer` gradient over a button paint. */
+	--upstream-fill-button-layer: #0000000e;
+	/* Upstream `--cds-fill-primary-layer`: the `layers-1-fill-primary-layer` press gradient, a white 15% layer that lightens the #3c3c3c primary. */
+	--upstream-fill-primary-layer: #ffffff26;
+	/* Upstream `--cds-fill-ghost-selected`; the ⌘K selected row reads it (measured rgba(0,0,0,0.1)). */
+	--upstream-fill-ghost-selected: #0000001a;
+	--palette-selected: var(--upstream-fill-ghost-selected);
 	/* Upstream pane move/resize grips: 20% ink. */
 	--upstream-fill-grip: rgb(11 11 11 / 0.2);
-	/* Upstream light --cds-fill-primary: neutral-900 = gray-900 #0b0b0b; -hover: neutral-750 = gray-750 #2c2c2c (the 2026-11-21 build's pure-gray ramp, not the older warm #2c2c2a). */
-	--upstream-fill-primary: #0b0b0b;
-	--upstream-fill-primary-hover: #2c2c2c;
-	--upstream-fill-secondary: #ffffff1a;
-	--upstream-fill-secondary-hover: rgb(11 11 11 / 0.05);
-	--upstream-fill-secondary-ring: rgb(11 11 11 / 0.1);
-	--upstream-text-primary: rgb(11 11 11);
-	--upstream-text-secondary: rgb(82 81 78);
-	--upstream-on-primary: hsl(0 0% 100%);
+	/* Upstream `--cds-fill-primary(-hover)` and `--cds-on-primary`. */
+	--upstream-fill-primary: #191919;
+	--upstream-fill-primary-hover: #3c3c3c;
+	/* Upstream `--cds-fill-secondary(-hover/-ring)`. */
+	--upstream-fill-secondary: #0000000d;
+	--upstream-fill-secondary-hover: #00000013;
+	--upstream-fill-secondary-ring: var(--upstream-alpha-2);
+	/* Upstream `--cds-text-primary` / `-secondary` / `-muted`. */
+	--upstream-text-primary: #000000e6;
+	--upstream-text-secondary: #0009;
+	--upstream-on-primary: #fff;
 	--upstream-border-subtle: rgb(11 11 11 / 0.06);
-	--upstream-border: rgb(11 11 11 / 0.1);
+	/* Upstream `--cds-border` (= --cds-ring-color), also the light menu ring. */
+	--upstream-border: #00000014;
 	--upstream-border-strong: rgb(11 11 11 / 0.2);
 	/* Upstream's line-mode tile dividers: --cds-fizzy-lake-color-seam (vertical) and --cds-border-line (horizontal), read live 2026-10-30. */
 	--upstream-seam: #0000001a;
@@ -674,7 +658,7 @@ html[data-dyslexic-font]
 	/* Upstream --cds-bg-tint-yellow (warning Badge chip) and --cds-text-pro (Ultracode). */
 	--warning-tint: #fbb31529;
 	--text-pro: #5437b8;
-	/* Upstream --cds-bg-tint-violet (the pro Badge, e.g. the composer's bash-mode pill). */
+	/* Upstream `--cds-bg-tint-violet` / `--cds-bg-pro`, the same in both modes. */
 	--pro-tint: #785ee81f;
 	/* Upstream --cds-border-pro (bash-mode card ring), the same in both modes. */
 	--border-pro: #785ee839;
@@ -696,7 +680,7 @@ html[data-dyslexic-font]
 	/* Upstream `--cds-fill-success` (read live 2026-11-06): the usage ring's reset Pulse and connector dots. */
 	--upstream-fill-success: #10a122;
 	/* Upstream `--cds-*` names the cds Pulse reads (src/components/ui/pulse.tsx), aliased onto the local
-	   upstream tokens so the dark and fizzy-lake blocks carry through. */
+	   upstream tokens so the dark block carries through. */
 	--cds-page-bg: var(--upstream-page);
 	--cds-fill-accent: var(--upstream-fill-accent);
 	--cds-fill-warning: var(--upstream-fill-warning);
@@ -708,16 +692,16 @@ html[data-dyslexic-font]
 	--cds-text-muted: var(--upstream-text-muted);
 	/* Upstream's --cds-text-secondary: the fallback of a `[--cds-text-muted:var(--cds-text-stays-secondary,…)]` override. */
 	--cds-text-secondary: var(--upstream-text-secondary);
-	/* Upstream claude.ai/code text-warning: the Needs input pill label. */
-	--upstream-warning: rgb(115 69 0);
-	/* Upstream pre-rollout `--cds-bg-accent` (role-accent-100): pressed toggles and selected chips. */
-	--upstream-accent-pressed: rgb(205 226 251);
+	/* Upstream `--cds-text-warning`: `var(--cds-yellow-550)`. */
+	--upstream-warning: #895902;
+	/* Upstream `--cds-bg-accent`, the same in both modes: selected mention and skill chips, pressed titlebar toggles. */
+	--upstream-accent-pressed: color-mix(in srgb, #257de0 12%, transparent);
 	/* Upstream bg-accent-muted: the slash-command chip's hover highlight. */
 	--upstream-accent-muted: rgb(37 125 224 / 0.1);
-	/* Upstream bg-tint-blue: the ⌘K palette's committed filter chips. */
-	--upstream-tint-blue: rgb(118 178 251 / 0.35);
+	/* Upstream `--cds-bg-tint-blue`, the same in both modes: the ⌘K palette's committed filter chips. */
+	--upstream-tint-blue: #257de01f;
 	/* Upstream --cds-text-tint-blue (blue-600) and --cds-button-on-content(-hover/-ring), light. */
-	--upstream-text-tint-blue: #184f95;
+	--upstream-text-tint-blue: #1757ac;
 	--upstream-button-on-content: #fff9;
 	--upstream-button-on-content-hover: #ffffffb3;
 	--upstream-button-on-content-ring: #ffffff59;
@@ -793,10 +777,11 @@ html[data-dyslexic-font]
 	/* Upstream's row margin between consecutive user rows (queued prompts). */
 	--chat-user-row-gap: 20px;
 
-	/* Upstream claude.ai/code — card surfaces. Tool cards are drawn as a
-     hairline outline over the page rather than a filled wash; the code cards
-     (Read/Edit/Write) additionally sit on the page color. */
-	--card-outline: rgb(11 11 11 / 0.1);
+	/* Tool cards are drawn as a hairline outline over the page rather than a filled wash; the code cards
+	   (Read/Edit/Write) additionally sit on the page color.
+	   Upstream `--cds-border` (= `--cds-ring-color`, `--cds-fill-field-ring`): card outlines and dividers,
+	   text-field rings, the sidebar Search ring, and the ring of every shadow-panel-* and the approval dock. */
+	--card-outline: #00000014;
 	/* Upstream untinted .cds-banner ring: inset 1px `--cds-border` = alpha-2 (neutral-900 at 10%). */
 	--banner-line: var(--upstream-alpha-2);
 	/* Upstream `.cds-root` sets `--cds-ring-inner: 0px; --cds-ring-outer: 1px`: light rings sit outside the edge. */
@@ -805,7 +790,7 @@ html[data-dyslexic-font]
 	--code-card-bg: hsl(60 14% 99%);
 
 	/* Upstream claude.ai/code — cds-input field ring (10% ink, 20% on hover) and focus ring */
-	--field-ring-shadow: inset 0 0 0 1px rgb(11 11 11 / 0.1);
+	--field-ring-shadow: inset 0 0 0 1px #00000014;
 	--field-hover-shadow: inset 0 0 0 1px rgb(11 11 11 / 0.2);
 	/* Upstream data-[invalid]:shadow-field-invalid, measured inset 0 0 0 1px rgb(220,60,61). */
 	--field-invalid-shadow: inset 0 0 0 1px #dc3c3d;
@@ -843,23 +828,27 @@ html[data-dyslexic-font]
 	/* Upstream --accent-100 = --_blue-500 (light). */
 	--focus-outline-color: hsl(212.824 70.8333% 47.0588%);
 
-	/* Upstream claude.ai/code — <Shortcut> keycaps and the always-dark <Tooltip> */
-	--shortcut-cap-ink: #6d6b67;
+	/* Upstream `--cds-shortcut-cap-ink` at the root. */
+	--shortcut-cap-ink: #6b6b6b;
 	--shortcut-cap-line: color-mix(in srgb, currentColor 18%, transparent);
 	--tooltip-bg: rgb(11 11 11);
 	--tooltip-fg: #fff;
-	--tooltip-shortcut-ink: #898781;
-	--tooltip-description-ink: rgb(195 194 183);
+	/* The always-dark tooltip (upstream `.cds-dark-scope[data-mode=dark]`) inks its keycaps text-muted (gray-400)
+	   and its description text-secondary (gray-200); both come from the neutral ramp, the same in both modes. */
+	--tooltip-shortcut-ink: #878787;
+	--tooltip-description-ink: #c2c2c2;
 
 	/* Upstream claude.ai/code — Menu / ContextMenu popups (bg-surface-3, shadow-panel) */
 	--menu-bg: #fff;
-	--menu-shadow: 0 0 0 1px rgb(11 11 11 / 0.1), 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
-	--menu-muted: #898781;
+	--menu-shadow: 0 0 0 1px #00000014, 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
+	/* Upstream `[data-cds-popup]:is(FZC) { --cds-text-muted: var(--cds-fizzy-lake-color-secondary) }`: muted ink
+	   inside menus and the settings dialog (#0009 / #ffffff91). The dark-scoped tooltip keeps its own ink. */
+	--menu-muted: var(--upstream-text-secondary);
 
 	/* Upstream claude.ai/code — row status dots (--cds-text-muted / fill-warning|accent|danger) */
-	--upstream-text-muted: #898781;
-	/* Upstream message-toolbar button ink: --cds-text-muted until fizzy-lake color swaps in plain-secondary. */
-	--upstream-plain-secondary: var(--upstream-text-muted);
+	--upstream-text-muted: #0007;
+	/* Upstream `--cds-fizzy-lake-color-plain-secondary`: the message toolbar's button ink. */
+	--upstream-plain-secondary: #0009;
 	--upstream-code-ink: rgb(142 38 38);
 	/* Upstream --cds-text-danger / --cds-text-success (light). */
 	--upstream-text-danger: #a42528;
@@ -873,7 +862,7 @@ html[data-dyslexic-font]
 	--git-queued: #98801f;
 
 	/* Upstream claude.ai/code — Settings controls (Switch, SegmentedControl, text field) */
-	--settings-muted: #898781;
+	--settings-muted: var(--upstream-text-secondary);
 	--settings-switch-track: rgb(11 11 11 / 0.2);
 	--settings-switch-track-hover: rgb(11 11 11 / 0.35);
 	/* Upstream cds Switch size=xs in menus: the same --cds-switch-track (alpha-3 / alpha-4) as the settings Switch. */
@@ -887,8 +876,7 @@ html[data-dyslexic-font]
 	/* Upstream claude.ai/code — side pane surface (light: shadow-panel-sm) */
 	--pane-shadow: 0 0 0 1px rgb(11 11 11 / 0.06), 0 1px 3px rgba(0, 0, 0, 0.06);
 	/* Upstream claude.ai/code — floating phone session rail (light: shadow-panel-md = ring + --cds-shadow-md) */
-	--panel-md-shadow:
-		0 0 0 1px rgb(11 11 11 / 0.1), 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(11 11 11 / 0.08);
+	--panel-md-shadow: 0 0 0 1px #00000014, 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(11 11 11 / 0.08);
 	/* Upstream's only definition, c6a992d55 `.cds-root` sets --cds-black to #000 with no dark override, so the ⌘K list's
 	   scroll shadow is 6% black in both themes. */
 	--cds-black: #000;
@@ -898,9 +886,9 @@ html[data-dyslexic-font]
 	--cds-shadow-lg: 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(11 11 11 / 0.08);
 	/* Upstream --cds-shadow-sm (light): the ⌘K Compose field's shadow-panel-sm. */
 	--cds-shadow-sm: 0 1px 2px 0 rgb(11 11 11 / 0.06), 0 2px 8px 0 rgb(11 11 11 / 0.08);
-	/* Upstream claude.ai/code — approval card (.epitaxy-approval-card surface) */
-	--approval-card-shadow: 0 0 0 1px rgb(11 11 11 / 0.1), 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.08);
-	--menu-danger-fill: #d03b3b;
+	/* Upstream approval dock backdrop `bg-surface-panel shadow-panel-sm` (c2d1aeb56 `y()`). */
+	--approval-card-shadow: 0 0 0 1px #00000014, 0 1px 2px #0b0b0b0f, 0 2px 8px #0b0b0b14;
+	--menu-danger-fill: #dc3c3d;
 	--menu-on-danger: #fff;
 
 	/* Sidebar rows: upstream .dframe-sidebar (web variant) */
@@ -941,17 +929,18 @@ html[data-dyslexic-font]
 	/* Unselected New circle: upstream's web --cds-neutral-70 */
 	/* Session rows: upstream selects them lighter than nav rows in dark. */
 	--sb-session-selected: var(--sb-selected);
-	--sb-bg: color-mix(in srgb, var(--upstream-surface-0) 50%, var(--upstream-surface-1));
+	/* Upstream `--cds-fizzy-lake-color-sidebar` and the sidebar's `--cds-fizzy-lake-color-seam` end border. */
+	--sb-bg: #fafafa;
 	/* Upstream .dframe-root --df-shadow-lifted: the dragged section's pill (.df-section-lifted). */
 	--df-shadow-lifted: 0 0 0 0.5px #00000017, 0 1px 3px #0000000d, 0 8px 20px #0000000f;
-	/* The sidebar's end border: the border ink until fizzy-lake color swaps in upstream's seam. */
-	--sidebar-seam: var(--upstream-border);
-	/* Upstream's pre-rollout placeholder ink (--cds-text-muted). */
-	--upstream-placeholder: #898781;
+	--sidebar-seam: var(--upstream-seam);
+	/* Upstream removed `--cds-fizzy-lake-color-placeholder` (2026-11-21): placeholders read text-muted
+	   (#0007 / #fff6), resolved here so dark inherits its own muted ink. */
+	--upstream-placeholder: var(--upstream-text-muted);
 	/* Sidebar Search field: upstream --cds-fill-field, --cds-ring-color, --cds-fill-secondary-hover/-ring (light) */
 	--sb-field-bg: #ffffff80;
-	--sb-field-ring: rgb(11 11 11 / 0.1);
-	--sb-field-hover: rgb(11 11 11 / 0.05);
+	--sb-field-ring: #00000014;
+	--sb-field-hover: #00000013;
 	--sb-field-hover-ring: rgb(11 11 11 / 0.1);
 	/* Upstream --cds-ring-hairline: one device pixel (DPR media blocks below). */
 	--sb-field-hairline: 1px;
@@ -959,7 +948,7 @@ html[data-dyslexic-font]
 	--chart-reference: #878787;
 	--chart-muted: #c2c2c2;
 	--chart-reference-tint: hsl(from var(--chart-reference) h s l / 15%);
-	/* categorical read live from a light .cds-root 2026-11-23 (fizzy-lake ramp): blue-450, orange-350, aqua-350,
+	/* categorical read live from a light .cds-root 2026-11-23 (rollout ramp): blue-450, orange-350, aqua-350,
 	   yellow-250, magenta-300, green-500, violet-500, red-400; status green-400, yellow-200, orange-300, red-450
 	   (same in both themes). Upstream defines no status-success/danger/info/neutral. */
 	--chart-categorical-1: #257de0;
@@ -1014,10 +1003,10 @@ html[data-dyslexic-font]
 	--cds-font-wght-medium: normal;
 	--cds-font-wght-semibold: normal;
 	--cds-font-wght-bold: normal;
-	--cds-font-wght-body: initial;
-	--cds-font-wght-control: initial;
-	--cds-font-wght-header: initial;
-	--cds-font-wght-badge: initial;
+	--cds-font-wght-body: "wght" 360;
+	--cds-font-wght-control: "wght" 395;
+	--cds-font-wght-header: "wght" 480;
+	--cds-font-wght-badge: "wght" 480;
 	--cds-font-axis-wght-regular: ;
 	--cds-font-axis-wght-medium: ;
 	--cds-font-axis-wght-semibold: ;
@@ -1026,8 +1015,48 @@ html[data-dyslexic-font]
 	--cds-font-axis-wght-control: initial;
 	--cds-font-axis-wght-header: initial;
 	--cds-font-axis-wght-badge: initial;
-	/* Upstream `.cds-root{--cds-prose-quiet:initial}`: invalidates the prose held weights until fizzy-lake type. */
-	--cds-prose-quiet: initial;
+	/* Upstream `--cds-prose-quiet: ` (empty): turns on the prose held weights in markdown-article. */
+	--cds-prose-quiet: ;
+	/* Upstream `--cds-font-weight-header`: dialog headings, settings group titles, sidebar group labels. */
+	--font-weight-header: 520;
+	--upstream-text-button-disabled: #0007;
+	--upstream-icon-only-disabled: #0006;
+	/* Upstream `--control-ink: var(--cds-fizzy-lake-color-control-ink, var(--cds-text-primary))`
+	   (.9 light / .93 dark): the `text-*-control` utilities' ink. The dark value follows from
+	   `--upstream-text-primary`, so the dark block needs no restatement. */
+	--control-ink: var(--color-primary);
+	/* Upstream `--cds-bg-accent-layer`, the same in both modes: the skill chip's hover layer. */
+	--upstream-accent-layer: #257de00f;
+	/* Upstream `--cds-bg-tint-<hue>` / `--cds-text-tint-<hue>`: the ArtifactMark tiles (`vL`) and bare glyph inks (`NH`)
+	   (dumps/artifact-mark-primitive-tint-tokens-2026-11-04.txt). */
+	--upstream-bg-tint-blue: #257de01f;
+	--upstream-bg-tint-orange: #d25f2524;
+	--upstream-text-tint-orange: #90370f;
+	--upstream-bg-tint-violet: #785ee81f;
+	--upstream-text-tint-violet: #5437b8;
+	--upstream-bg-tint-red: #dc3c3d1f;
+	--upstream-text-tint-red: #a42528;
+	--upstream-bg-tint-aqua: #019c7f24;
+	--upstream-text-tint-aqua: #006458;
+	--upstream-bg-tint-yellow: #fbb3151f;
+	--upstream-text-tint-yellow: #895902;
+	--upstream-bg-tint-magenta: #ce447d1f;
+	--upstream-text-tint-magenta: #902552;
+	--upstream-bg-tint-green: #10a12224;
+	--upstream-text-tint-green: #006c10;
+	/* Upstream `[data-cds=ChatComposer] { --cds-ring-color: var(--cds-fizzy-lake-color-composer-ring) }`: the
+	   composer's idle and focus rings. */
+	--composer-ring: #0000001f;
+	/* Upstream `--cds-fizzy-lake-color-message-line`: prose table cell borders. */
+	--message-line: #0000001a;
+	/* Upstream `--cds-fizzy-lake-color-badge-line`: the stacks outline badge's 1px border. */
+	--badge-line: #00000029;
+	/* Upstream `--cds-fizzy-lake-color-selected-hover`: a selected row under the pointer. */
+	--selected-hover: #00000025;
+	/* Upstream `--muted-as-secondary`: --cds-fizzy-lake-color-secondary (#0009 / #ffffff91). */
+	--muted-as-secondary: var(--upstream-text-secondary);
+	/* Upstream `--cds-fizzy-lake-color-secondary` (#0009 / #ffffff91): the flat-look group toggle's resting ink. */
+	--fizzy-lake-color-secondary: var(--upstream-text-secondary);
 }
 
 /* Upstream's iOS Dynamic Type root: -apple-system-body makes the root font the user's iOS text size, 17px by default.
@@ -1054,24 +1083,25 @@ html[data-dyslexic-font]
 	--sb-selected: hsl(0 0% 100% / 0.15);
 	/* Upstream's web dark --cds-neutral-150 (--cds-gray-750) */
 	--sb-session-selected: hsl(0 0% 100% / 0.075);
-	--sb-bg: #111;
+	--sb-bg: #1f1f1f;
 	--df-shadow-lifted: 0 0 0 1px #ffffff1a, 0 1px 3px #0000004d, 0 8px 20px #0000004d;
 	/* Sidebar Search field: upstream dark --cds-fill-field, --cds-ring-color, --cds-fill-secondary-hover/-ring */
 	--sb-field-bg: hsl(0 0% 100% / 0.05);
-	--sb-field-ring: hsl(0 0% 100% / 0.1);
-	--sb-field-hover: hsl(0 0% 100% / 0.14);
+	--sb-field-ring: #ffffff0a;
+	--sb-field-hover: #ffffff37;
 	--sb-field-hover-ring: transparent;
 
 	/* Upstream semantic palette */
-	--upstream-page: #151515;
+	--upstream-page: var(--upstream-surface-1);
 	--upstream-surface-0: #0b0b0b;
-	--upstream-surface-1: #151515;
-	--upstream-surface-2: #1a1a19;
-	--upstream-surface-3: #20201f;
-	--upstream-surface-popover: #20201f;
+	--upstream-surface-1: #191919;
+	--upstream-surface-2: #1f1f1f;
+	--upstream-surface-3: #1f1f1f;
+	--upstream-surface-popover: #303030;
 	--pop-shadow: 0 0 0 0.5px hsl(0 0% 100% / 0.12), 0 4px 12px rgb(0 0 0 / 0.3), 0 16px 40px rgb(0 0 0 / 0.4);
-	--composer-shadow-idle: 0 4px 20px rgb(0 0 0 / 0.035), inset 0 0 0 1px rgb(255 255 255 / 0.1);
-	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.2);
+	--composer-shadow-idle: 0 4px 20px rgb(0 0 0 / 0.035), inset 0 0 0 1px var(--composer-ring);
+	/* Upstream `shadow-composer-focus` is mode-agnostic: `0 .25rem 1.25rem color-mix(in srgb, var(--cds-black) 7.5%, transparent), inset 0 0 0 var(--cds-ring-inner) var(--cds-composer-ring), 0 0 0 var(--cds-ring-outer) var(--cds-composer-ring)`; dark ring-inner is 1px and ring-outer 0, so the ring is inset only. */
+	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.075), inset 0 0 0 1px var(--composer-ring);
 	--upstream-alpha-1: rgb(255 255 255 / 0.05);
 	--upstream-fill-card: color-mix(in srgb, #fff 3%, transparent);
 	--upstream-fill-card-hover: var(--upstream-bg-neutral);
@@ -1084,32 +1114,31 @@ html[data-dyslexic-font]
 	--upstream-alpha-8: rgb(255 255 255 / 0.85);
 	--upstream-backdrop: rgb(0 0 0 / 0.5);
 	--upstream-fill-control: hsl(0 0% 100% / 0.1);
-	--upstream-fill-ghost-hover: hsl(0 0% 100% / 0.075);
-	--upstream-fill-ghost-selected: rgb(255 255 255 / 0.15);
-	--upstream-fill-secondary: hsl(0 0% 100% / 0.1);
-	--upstream-fill-secondary-hover: hsl(0 0% 100% / 0.14);
+	--upstream-fill-ghost-hover: #ffffff13;
+	--upstream-fill-ghost-selected: #ffffff26;
+	--upstream-fill-secondary: #ffffff26;
+	--upstream-fill-secondary-hover: #ffffff37;
 	--upstream-fill-secondary-ring: transparent;
-	--upstream-fill-danger: #d03b3b;
-	--upstream-fill-danger-hover: #e34948;
+	/* Upstream dark `--cds-fill-danger` (= --cds-role-danger-450 / --cds-red-450) / `--cds-fill-danger-hover` (live bcb2865eb1, 2026-12-19). */
+	--upstream-fill-danger: #dc3c3d;
+	--upstream-fill-danger-hover: #c83839;
 	/* Upstream --brand-100 (hsl 15 63.1% 59.6%, measured rgb(217,119,87)) / --oncolor-100, [data-mode=dark]. */
 	--upstream-brand-100: rgb(217 119 87);
 	--upstream-oncolor-100: rgb(255 255 255);
 	/* Upstream dark --cds-fill-field = --cds-alpha-1; shadow-panel-sm = inset ring-inner 1px of --cds-alpha-2, ring-outer 0, --cds-shadow-sm with --cds-shadow-color #0000003d. */
 	--upstream-fill-field: var(--upstream-alpha-1);
 	--upstream-shadow-panel-sm:
-		inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(11 11 11 / 0.06),
-		0 2px 8px rgb(0 0 0 / 0.24);
-	--upstream-shadow-panel:
-		inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 0 rgb(255 255 255 / 0.1), 0 8px 24px #00000052, 0 2px 6px #0003;
+		inset 0 0 0 1px #ffffff0a, 0 0 0 0 #ffffff0a, 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(0 0 0 / 0.24);
+	--upstream-shadow-panel: inset 0 0 0 1px #ffffff0a, 0 0 0 0 #ffffff0a, 0 8px 24px #00000052, 0 2px 6px #0003;
 	--upstream-fill-grip: hsl(0 0% 100% / 0.2);
 	/* Upstream dark --cds-fill-primary: neutral-900 = gray-0 #fff; -hover: gray-100 #e0e0e0 (the 2026-11-21 build's pure-gray ramp, not the older warm #e1e0d9). */
-	--upstream-fill-primary: #fff;
-	--upstream-fill-primary-hover: #e0e0e0;
-	--upstream-text-primary: #f0efec;
-	--upstream-text-secondary: #c3c2b7;
-	--upstream-on-primary: #0b0b0b;
+	--upstream-fill-primary: #efefef;
+	--upstream-fill-primary-hover: #d7d7d7;
+	--upstream-text-primary: #ffffffed;
+	--upstream-text-secondary: #ffffff91;
+	--upstream-on-primary: #191919;
 	--upstream-border-subtle: hsl(0 0% 100% / 0.08);
-	--upstream-border: hsl(0 0% 100% / 0.1);
+	--upstream-border: #ffffff0a;
 	--upstream-border-strong: hsl(0 0% 100% / 0.2);
 	--upstream-seam: #ffffff1a;
 	--upstream-border-line: #ffffff1f;
@@ -1126,7 +1155,6 @@ html[data-dyslexic-font]
 	--warning-100: hsl(39 93.4% 35.9%);
 	--warning-tint: #fbb31514;
 	--text-pro: #a89af0;
-	--pro-tint: #785ee833;
 	/* Upstream --cds-border-pro (bash-mode card ring), the same in both modes. */
 	--border-pro: #785ee839;
 	--accent-000: hsl(210 65.5% 67.1%);
@@ -1142,22 +1170,19 @@ html[data-dyslexic-font]
 	/* Upstream `--cds-fill-brand-icon-only` (an icon-only brand cds Button's fill, the composer's Send) and `--cds-on-brand` (its ink), the same in both modes. */
 	--upstream-fill-brand-icon-only: #c6613f;
 	--upstream-on-brand: #fff;
-	--upstream-warning: rgb(219 147 0);
-	--upstream-accent-pressed: #032042;
+	--upstream-warning: #e49c06;
 	/* Upstream `.cds-root` `--cds-bg-accent-muted` is `--cds-fill-accent` at 10% in both modes (read live 2026-11-05: 0.10 on the @path chip). */
 	--upstream-accent-muted: rgb(37 125 224 / 0.1);
-	--upstream-tint-blue: rgb(0 36 81 / 0.75);
 	/* Upstream dark --cds-text-tint-blue (blue-300) and --cds-button-on-content(-hover/-ring). */
-	--upstream-text-tint-blue: #6da7ec;
+	--upstream-text-tint-blue: #6aabf1;
 	--upstream-button-on-content: #0000008c;
 	--upstream-button-on-content-hover: #000000a6;
 	--upstream-button-on-content-ring: transparent;
 	--accent-100: hsl(210 70.9% 51.6%);
 	--accent-900: hsl(210 55.9% 24.6%);
 	/* Upstream dark --cds-role-warning-800 (--cds-yellow-800) / --cds-role-danger-800 (--cds-red-800). */
-	--upstream-bg-warning: #311a00;
+	--upstream-bg-warning: #fbb31514;
 	--upstream-border-warning: #fbb31527;
-	--upstream-bg-danger: #3c0e0e;
 	--upstream-usage-share-warning: rgb(249 220 164);
 
 	/* User message bubble — matches claude.ai/code: --cds-bg-user-message, the 5% alpha wash + body ink */
@@ -1192,8 +1217,8 @@ html[data-dyslexic-font]
 	--upstream-t8: hsl(0 0% 100% / 0.8);
 	--upstream-t9: hsl(0 0% 100% / 1);
 
-	/* Upstream claude.ai/code — card surfaces (light-alpha ring, page color) */
-	--card-outline: hsl(0 0% 100% / 0.1);
+	/* Upstream dark `--cds-border`, inset (ring-inner 1px), on the rings the light block lists. */
+	--card-outline: #ffffff0a;
 	/* Upstream dark untinted .cds-banner ring: `--cds-ring-color`, probed live as 12% white (2026-12-19). */
 	--banner-line: #ffffff1f;
 	/* Upstream dark `--cds-ring-inner: 1px; --cds-ring-outer: 0px`: dark rings sit inside the edge. */
@@ -1202,7 +1227,7 @@ html[data-dyslexic-font]
 	--code-card-bg: #151515;
 
 	/* Upstream claude.ai/code — cds-input field ring and focus ring (dark) */
-	--field-ring-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.1);
+	--field-ring-shadow: inset 0 0 0 1px #ffffff0a;
 	--field-hover-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.2);
 	/* Dark unmeasured: the same #dc3c3d ring as the dark --focus-shadow-danger. */
 	--field-invalid-shadow: inset 0 0 0 1px #dc3c3d;
@@ -1219,15 +1244,16 @@ html[data-dyslexic-font]
 	--focus-outline-color: hsl(211.154 81.25% 62.3529%);
 
 	/* Upstream claude.ai/code — <Shortcut> keycaps */
-	--shortcut-cap-ink: #a5a49a;
+	--shortcut-cap-ink: #a4a4a4;
 	--shortcut-cap-line: color-mix(in srgb, currentColor 22%, transparent);
 
 	/* Upstream claude.ai/code — Menu / ContextMenu popups */
-	--menu-bg: #20201f;
-	--menu-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.1), 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2);
-	--menu-muted: #898781;
+	--menu-bg: #303030;
+	/* Upstream dark shadow-panel: its inset ring is --cds-ring-color = --cds-border. */
+	--menu-shadow: inset 0 0 0 1px #ffffff0a, 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2);
+	--menu-muted: var(--upstream-text-secondary);
 
-	--upstream-text-muted: #898781;
+	--upstream-text-muted: #fff6;
 	--upstream-code-ink: #ec7e7e;
 	/* Upstream --cds-text-danger (dark, --cds-role-danger-250, read live 2026-12-19) / --cds-text-success (dark). */
 	--upstream-text-danger: #f49090;
@@ -1240,7 +1266,7 @@ html[data-dyslexic-font]
 	--git-queued: #ffd014;
 
 	/* Upstream claude.ai/code — Settings controls */
-	--settings-muted: #898781;
+	--settings-muted: var(--upstream-text-secondary);
 	/* Upstream dark --cds-switch-track / -hover: alpha-2 / alpha-3 (white at 10% / 20%). */
 	--settings-switch-track: hsl(0 0% 100% / 0.1);
 	--settings-switch-track-hover: hsl(0 0% 100% / 0.2);
@@ -1255,8 +1281,7 @@ html[data-dyslexic-font]
 	/* Upstream claude.ai/code — chat card and side pane surface (dark: shadow-panel-sm) */
 	--pane-shadow: 0 1px 2px rgba(11, 11, 11, 0.06), 0 2px 8px rgba(0, 0, 0, 0.24);
 	/* Upstream claude.ai/code — floating phone session rail (dark: shadow-panel-md = inset ring + --cds-shadow-md) */
-	--panel-md-shadow:
-		inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(0 0 0 / 0.24);
+	--panel-md-shadow: inset 0 0 0 1px #ffffff0a, 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(0 0 0 / 0.24);
 	/* Upstream --cds-shadow-md (dark) */
 	--cds-shadow-md: 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(0 0 0 / 0.24);
 	/* Upstream --cds-shadow-lg (dark) */
@@ -1264,15 +1289,14 @@ html[data-dyslexic-font]
 	/* Upstream --cds-shadow-sm (dark) */
 	--cds-shadow-sm: 0 1px 2px 0 rgb(11 11 11 / 0.06), 0 2px 8px 0 rgb(0 0 0 / 0.24);
 	/* Upstream dark shadow-panel-lg: inset ring-inner of --cds-alpha-2, then the dark --cds-shadow-lg (every dialog). */
-	--panel-lg-shadow:
-		inset 0 0 0 1px hsl(0 0% 100% / 0.1), 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(0 0 0 / 0.24);
+	--panel-lg-shadow: inset 0 0 0 1px #ffffff0a, 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(0 0 0 / 0.24);
 	/* Upstream claude.ai/code — approval card (dark) */
-	--approval-card-shadow: 0 0 0 1px hsl(0 0% 100% / 0.1), 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.3);
+	--approval-card-shadow: inset 0 0 0 1px #ffffff0a, 0 1px 2px #0b0b0b0f, 0 2px 8px #0000003d;
 	/* Upstream --cds-chart-* (dark: reference gray-350, muted gray-550) */
 	--chart-reference: #959595;
 	--chart-muted: #5e5e5e;
 	--chart-reference-tint: hsl(from var(--chart-reference) h s l / 15%);
-	/* Dark fizzy ramp: blue-400, orange-400, aqua-400, yellow-350, magenta-400, green-400, violet-350, red-350;
+	/* Dark ramp: blue-400, orange-400, aqua-400, yellow-350, magenta-400, green-400, violet-350, red-350;
 	   status green-400 .. red-450 as in light. */
 	--chart-categorical-1: #338ced;
 	--chart-categorical-2: #e76624;
@@ -1293,11 +1317,39 @@ html[data-dyslexic-font]
 	--chart-status-critical: #dc3c3d;
 	--upstream-shadow-popover: 0 8px 24px #00000052, 0 2px 6px #0003;
 	--upstream-neutral-900: #fff;
+	--upstream-fill-disabled: #ffffff0d;
+	--upstream-text-button-disabled: #fff6;
+	--upstream-icon-only-disabled: #fff6;
+	--upstream-bg-tint-blue: #257de01f;
+	--upstream-bg-tint-orange: #d25f251f;
+	--upstream-text-tint-orange: #f18a59;
+	--upstream-bg-tint-violet: #785ee81f;
+	--upstream-text-tint-violet: #a89af0;
+	--upstream-bg-tint-red: #dc3c3d1f;
+	--upstream-text-tint-red: #f17778;
+	--upstream-bg-tint-aqua: #019c7f1f;
+	--upstream-text-tint-aqua: #2bc6a5;
+	--upstream-bg-tint-yellow: #fbb31514;
+	--upstream-text-tint-yellow: #e49c06;
+	--upstream-bg-tint-magenta: #ce447d1f;
+	--upstream-text-tint-magenta: #ee7fac;
+	--upstream-bg-tint-green: #10a1221f;
+	--upstream-text-tint-green: #53c556;
+	--upstream-bg-neutral-hover: #ffffff13;
+	--upstream-fill-button-ghost-hover: #ffffff13;
+	--upstream-fill-button-layer: #ffffff13;
+	--upstream-fill-primary-layer: #0000001a;
+	--upstream-plain-secondary: #ffffff91;
+	/* Upstream `--cds-tooltip-bg` in dark; light keeps #0b0b0b. */
+	--tooltip-bg: #303030;
+	--composer-ring: #ffffff14;
+	--message-line: #ffffff1a;
+	--badge-line: #ffffff40;
+	--selected-hover: #ffffff37;
 }
 
 /* Upstream cds dark-mode wght axes ([data-mode=dark] .cds-root): text thins in dark. The axis tokens end in a
-   comma so they can open a font-variation-settings list (the formatter would drop it, hence the ignore); the
-   role axes only resolve under fizzy-lake type. */
+   comma so they can open a font-variation-settings list (the formatter would drop it, hence the ignore). */
 /* prettier-ignore */
 .dark {
 	--cds-font-wght-regular: "wght" 360;
@@ -1335,235 +1387,6 @@ html[data-dyslexic-font]
 	--cds-prose-axis-wght-heading-serif: "wght" 480,;
 }
 
-/* Fizzy-lake `color` rollout (src/lib/fizzy-lake.ts puts data-cds-fizzy-lake on <html>): upstream's
-   `.cds-root:is([data-cds-fizzy-lake~=color], …)` light block and its `[data-mode=dark]` twin
-   (dumps/upstream-survey-root-vars.css). The base blocks above keep the pre-rollout values, so
-   dropping `color` from FIZZY_LAKE_PARTS falls back to them. The light block outranks `.dark`, so
-   a value that differs in dark is restated in the dark block. */
-:root[data-cds-fizzy-lake~="color"]
-{
-	/* Upstream fizzy `--cds-fill-disabled`, `--cds-text-button-disabled` and
-	   `--cds-fizzy-lake-color-icon-only-disabled`: a disabled cds Button keeps opacity 1 with this paint and ink. */
-	--upstream-fill-disabled: #00000006;
-	--upstream-text-button-disabled: #0007;
-	--upstream-icon-only-disabled: #0006;
-	/* Upstream `--control-ink: var(--cds-fizzy-lake-color-control-ink, var(--cds-text-primary))`
-	   (.9 light / .93 dark): the `text-*-control` utilities' ink. The dark value follows from
-	   `--upstream-text-primary`, so the dark block needs no restatement. */
-	--control-ink: var(--color-primary);
-	/* Upstream `--cds-bg-accent`, the same in both modes: selected mention and skill chips, pressed titlebar toggles. */
-	--upstream-accent-pressed: color-mix(in srgb, #257de0 12%, transparent);
-	/* Upstream `--cds-bg-accent-layer`, the same in both modes: the skill chip's hover layer. */
-	--upstream-accent-layer: #257de00f;
-	/* Upstream `--cds-fill-ghost-hover`: every ghost hover (pre-rollout 4% ink). */
-	--upstream-fill-ghost-hover: #0000000d;
-	--upstream-bg-neutral-hover: #00000013;
-	/* Upstream `--cds-fill-button-ghost-hover`: the cds ghost Button's `stacks:` hover paint. */
-	--upstream-fill-button-ghost-hover: #0000001a;
-	/* Upstream `--cds-fill-button-layer`: the `layers-*-fill-button-layer` gradient over a button paint. */
-	--upstream-fill-button-layer: #0000000e;
-	/* Upstream `--cds-fill-primary-layer`: the `layers-1-fill-primary-layer` press gradient, a white 15% layer that lightens the #3c3c3c primary. */
-	--upstream-fill-primary-layer: #ffffff26;
-	/* Upstream `--cds-fizzy-lake-color-plain-secondary`: the message toolbar's button ink. */
-	--upstream-plain-secondary: #0009;
-	/* Upstream fizzy `--cds-text-warning`: `var(--cds-yellow-550)` (pre-rollout role-warning-600 #794c02). */
-	--upstream-warning: #895902;
-	/* Upstream `--cds-bg-tint-blue`, the same in both modes: the ⌘K palette's committed filter chips. */
-	--upstream-tint-blue: #257de01f;
-	/* Upstream fizzy `--cds-bg-tint-<hue>` / `--cds-text-tint-<hue>`: the ArtifactMark tiles (`vL`) and bare glyph inks (`NH`)
-	   (dumps/artifact-mark-primitive-tint-tokens-2026-11-04.txt). */
-	--upstream-bg-tint-blue: #257de01f;
-	--upstream-text-tint-blue: #1757ac;
-	--upstream-bg-tint-orange: #d25f2524;
-	--upstream-text-tint-orange: #90370f;
-	--upstream-bg-tint-violet: #785ee81f;
-	--upstream-text-tint-violet: #5437b8;
-	--upstream-bg-tint-red: #dc3c3d1f;
-	--upstream-text-tint-red: #a42528;
-	--upstream-bg-tint-aqua: #019c7f24;
-	--upstream-text-tint-aqua: #006458;
-	--upstream-bg-tint-yellow: #fbb3151f;
-	--upstream-text-tint-yellow: #895902;
-	--upstream-bg-tint-magenta: #ce447d1f;
-	--upstream-text-tint-magenta: #902552;
-	--upstream-bg-tint-green: #10a12224;
-	--upstream-text-tint-green: #006c10;
-	/* Upstream `--cds-text-primary` / `-secondary` / `-muted`. */
-	--upstream-text-primary: #000000e6;
-	--upstream-text-secondary: #0009;
-	--upstream-text-muted: #0007;
-	/* Upstream `--cds-surface-0` (read live from :root 2026-11-03; dark keeps #0b0b0b). */
-	--upstream-surface-0: #f9f9f9;
-	/* Upstream `--cds-shortcut-cap-ink` at the root. */
-	--shortcut-cap-ink: #6b6b6b;
-	/* Upstream `[data-cds-popup]:is(FZC) { --cds-text-muted: var(--cds-fizzy-lake-color-secondary) }`: muted ink
-	   inside menus and the settings dialog (#0009 / #ffffff91). The dark-scoped tooltip keeps its own ink. */
-	--menu-muted: var(--upstream-text-secondary);
-	--settings-muted: var(--upstream-text-secondary);
-	/* The always-dark tooltip (upstream `.cds-dark-scope[data-mode=dark]`) inks its keycaps text-muted (gray-400)
-	   and its description text-secondary (gray-200); fizzy color swaps in the neutral ramp, the same in both modes. */
-	--tooltip-shortcut-ink: #878787;
-	--tooltip-description-ink: #c2c2c2;
-	/* Upstream removed `--cds-fizzy-lake-color-placeholder` (2026-11-21): placeholders read text-muted
-	   (#0007 / #fff6), resolved here so dark inherits its own muted ink. */
-	--upstream-placeholder: var(--upstream-text-muted);
-	/* Upstream `data-page-bg=surface-1`: the page is surface-1 (#fff / #191919). */
-	--upstream-page: var(--upstream-surface-1);
-	/* Upstream `--cds-fizzy-lake-color-sidebar` and the sidebar's `--cds-fizzy-lake-color-seam` end border. */
-	--sb-bg: #fafafa;
-	--sidebar-seam: var(--upstream-seam);
-	/* Upstream `[data-cds=ChatComposer] { --cds-ring-color: var(--cds-fizzy-lake-color-composer-ring) }`: the
-	   composer's idle and focus rings. */
-	--composer-ring: #0000001f;
-	--composer-shadow-idle: 0 4px 20px rgb(0 0 0 / 0.035), 0 0 0 1px var(--composer-ring);
-	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.075), 0 0 0 1px var(--composer-ring);
-	/* Upstream `--cds-fizzy-lake-color-message-line`: prose table cell borders. */
-	--message-line: #0000001a;
-	/* Upstream `--cds-fizzy-lake-color-badge-line`: the stacks outline badge's 1px border. */
-	--badge-line: #00000029;
-	/* Upstream `--cds-fizzy-lake-color-selected-hover`: a selected row under the pointer. */
-	--selected-hover: #00000025;
-	/* Upstream `--muted-as-secondary` under fizzy color: --cds-fizzy-lake-color-secondary (#0009 / #ffffff91). */
-	--muted-as-secondary: var(--upstream-text-secondary);
-	/* Upstream `--cds-fizzy-lake-color-secondary` (#0009 / #ffffff91): the flat-look group toggle's resting ink. */
-	--fizzy-lake-color-secondary: var(--upstream-text-secondary);
-	/* Upstream `--cds-fill-ghost-selected`; the ⌘K selected row reads it (measured rgba(0,0,0,0.1)). */
-	--upstream-fill-ghost-selected: #0000001a;
-	--palette-selected: var(--upstream-fill-ghost-selected);
-	/* Upstream `--cds-border` (= --cds-ring-color), also the light menu ring. */
-	--upstream-border: #00000014;
-	--menu-shadow: 0 0 0 1px #00000014, 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
-	/* Upstream fizzy `--cds-border` (= `--cds-ring-color`, `--cds-fill-field-ring`): card outlines and dividers,
-	   text-field rings, the sidebar Search ring, and the ring of every shadow-panel-* and the approval dock. */
-	--card-outline: #00000014;
-	--field-ring-shadow: inset 0 0 0 1px #00000014;
-	--sb-field-ring: #00000014;
-	/* Upstream approval dock backdrop `bg-surface-panel shadow-panel-sm` (c2d1aeb56 `y()`). */
-	--approval-card-shadow: 0 0 0 1px #00000014, 0 1px 2px #0b0b0b0f, 0 2px 8px #0b0b0b14;
-	--upstream-shadow-panel-sm:
-		inset 0 0 0 0 #00000014, 0 0 0 1px #00000014, 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(11 11 11 / 0.08);
-	--upstream-shadow-panel: inset 0 0 0 0 #00000014, 0 0 0 1px #00000014, 0 8px 24px #0000001f, 0 2px 6px #00000014;
-	--panel-md-shadow: 0 0 0 1px #00000014, 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(11 11 11 / 0.08);
-	--panel-lg-shadow: 0 0 0 1px #00000014, 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(11 11 11 / 0.08);
-	/* Upstream `--cds-surface-1/2/3` and `--cds-surface-popover` (menus paint the popover surface). */
-	--upstream-surface-1: #fff;
-	--upstream-surface-2: #fff;
-	--upstream-surface-3: #fff;
-	--upstream-surface-popover: #fff;
-	--menu-bg: #fff;
-	/* Upstream `--cds-fill-primary(-hover)` and `--cds-on-primary`. */
-	--upstream-fill-primary: #191919;
-	--upstream-fill-primary-hover: #3c3c3c;
-	--upstream-on-primary: #fff;
-	/* Upstream `--cds-fill-secondary(-hover/-ring)`. */
-	--upstream-fill-secondary: #0000000d;
-	--upstream-fill-secondary-hover: #00000013;
-	--upstream-fill-secondary-ring: var(--upstream-alpha-2);
-	/* The sidebar Search hover is upstream's `--cds-fill-secondary-hover`. */
-	--sb-field-hover: #00000013;
-	/* Upstream `--cds-fill-danger` (= --cds-role-danger-fill = --cds-red-500) / `--cds-fill-danger-hover` in light (live bcb2865eb1, 2026-12-19);
-	   dark overrides below. --menu-danger-fill stays #dc3c3d unverified: upstream menu danger rows highlight with bg-danger, not fill-danger. */
-	--upstream-fill-danger: #c83839;
-	--upstream-fill-danger-hover: #b62e30;
-	--menu-danger-fill: #dc3c3d;
-	/* Upstream `--cds-bg-warning` / `--cds-bg-danger` (usage meter tracks) and `--cds-bg-tint-yellow`. */
-	--upstream-bg-warning: #fbb31529;
-	/* Upstream `--cds-border-warning` (the warning Notice ring, shadow-ring-warning). */
-	--upstream-border-warning: #fbb3154a;
-	--upstream-bg-danger: #dc3c3d1f;
-	--warning-tint: #fbb31529;
-	/* Upstream `--cds-bg-tint-violet` / `--cds-bg-pro`, the same in both modes. */
-	--pro-tint: #785ee81f;
-	/* Upstream --cds-border-pro (bash-mode card ring), the same in both modes. */
-	--border-pro: #785ee839;
-}
-
-:root.dark[data-cds-fizzy-lake~="color"]
-{
-	/* Upstream dark `--cds-fill-danger` (= --cds-role-danger-450 / --cds-red-450) / `--cds-fill-danger-hover` (live bcb2865eb1, 2026-12-19). */
-	--upstream-fill-danger: #dc3c3d;
-	--upstream-fill-danger-hover: #c83839;
-	--upstream-fill-disabled: #ffffff0d;
-	--upstream-text-button-disabled: #fff6;
-	--upstream-icon-only-disabled: #fff6;
-	--upstream-bg-tint-blue: #257de01f;
-	--upstream-text-tint-blue: #6aabf1;
-	--upstream-bg-tint-orange: #d25f251f;
-	--upstream-text-tint-orange: #f18a59;
-	--upstream-bg-tint-violet: #785ee81f;
-	--upstream-text-tint-violet: #a89af0;
-	--upstream-bg-tint-red: #dc3c3d1f;
-	--upstream-text-tint-red: #f17778;
-	--upstream-bg-tint-aqua: #019c7f1f;
-	--upstream-text-tint-aqua: #2bc6a5;
-	--upstream-bg-tint-yellow: #fbb31514;
-	--upstream-text-tint-yellow: #e49c06;
-	--upstream-bg-tint-magenta: #ce447d1f;
-	--upstream-text-tint-magenta: #ee7fac;
-	--upstream-bg-tint-green: #10a1221f;
-	--upstream-text-tint-green: #53c556;
-	--upstream-fill-ghost-hover: #ffffff13;
-	--upstream-bg-neutral-hover: #ffffff13;
-	--upstream-fill-button-ghost-hover: #ffffff13;
-	--upstream-fill-button-layer: #ffffff13;
-	--upstream-fill-primary-layer: #0000001a;
-	--upstream-plain-secondary: #ffffff91;
-	--upstream-warning: #e49c06;
-	--upstream-text-primary: #ffffffed;
-	--upstream-text-secondary: #ffffff91;
-	--upstream-text-muted: #fff6;
-	--upstream-surface-0: #0b0b0b;
-	--shortcut-cap-ink: #a4a4a4;
-	/* Upstream fizzy `--cds-tooltip-bg` in dark (pre-rollout #20201f); light keeps #0b0b0b. */
-	--tooltip-bg: #303030;
-	--sb-bg: #1f1f1f;
-	--composer-ring: #ffffff14;
-	--composer-shadow-idle: 0 4px 20px rgb(0 0 0 / 0.035), inset 0 0 0 1px var(--composer-ring);
-	/* Upstream `shadow-composer-focus` is mode-agnostic: `0 .25rem 1.25rem color-mix(in srgb, var(--cds-black) 7.5%, transparent), inset 0 0 0 var(--cds-ring-inner) var(--cds-composer-ring), 0 0 0 var(--cds-ring-outer) var(--cds-composer-ring)`; dark ring-inner is 1px and ring-outer 0, so the ring is inset only. */
-	--composer-shadow-focus: 0 4px 20px rgb(0 0 0 / 0.075), inset 0 0 0 1px var(--composer-ring);
-	--message-line: #ffffff1a;
-	--badge-line: #ffffff40;
-	--selected-hover: #ffffff37;
-	--upstream-fill-ghost-selected: #ffffff26;
-	--upstream-border: #ffffff0a;
-	--upstream-surface-1: #191919;
-	--upstream-surface-2: #1f1f1f;
-	--upstream-surface-3: #1f1f1f;
-	--upstream-surface-popover: #303030;
-	--menu-bg: #303030;
-	--upstream-fill-primary: #efefef;
-	--upstream-fill-primary-hover: #d7d7d7;
-	--upstream-on-primary: #191919;
-	--upstream-fill-secondary: #ffffff26;
-	--upstream-fill-secondary-hover: #ffffff37;
-	--upstream-fill-secondary-ring: transparent;
-	--upstream-bg-warning: #fbb31514;
-	--upstream-border-warning: #fbb31527;
-	--warning-tint: #fbb31514;
-	/* Upstream dark shadow-panel: its inset ring is --cds-ring-color = --cds-border. */
-	--menu-shadow: inset 0 0 0 1px #ffffff0a, 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2);
-	/* Upstream fizzy dark `--cds-border`, inset (ring-inner 1px), on the rings the light block lists. */
-	--card-outline: #ffffff0a;
-	--field-ring-shadow: inset 0 0 0 1px #ffffff0a;
-	--sb-field-ring: #ffffff0a;
-	--sb-field-hover: #ffffff37;
-	--approval-card-shadow: inset 0 0 0 1px #ffffff0a, 0 1px 2px #0b0b0b0f, 0 2px 8px #0000003d;
-	--upstream-shadow-panel-sm:
-		inset 0 0 0 1px #ffffff0a, 0 0 0 0 #ffffff0a, 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(0 0 0 / 0.24);
-	--upstream-shadow-panel: inset 0 0 0 1px #ffffff0a, 0 0 0 0 #ffffff0a, 0 8px 24px #00000052, 0 2px 6px #0003;
-	--panel-md-shadow: inset 0 0 0 1px #ffffff0a, 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(0 0 0 / 0.24);
-	--panel-lg-shadow: inset 0 0 0 1px #ffffff0a, 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(0 0 0 / 0.24);
-}
-
-/* A nested dark scope on a light page (the image viewer's header and footer) inherits the light block's values for what
-   `.dark` leaves to the fizzy blocks; these are the inks and paints its ghost buttons use. */
-:root[data-cds-fizzy-lake~="color"] .dark
-{
-	--upstream-fill-button-ghost-hover: #ffffff13;
-	--upstream-fill-button-layer: #ffffff13;
-	--upstream-text-primary: #ffffffed;
-}
-
 /* Upstream `--cds-ring-hairline`: .5px at 2x, a third at 3x, a quarter at 4x (the sidebar Search ring). */
 @media (min-resolution: 2dppx)
 {
@@ -1590,7 +1413,7 @@ html[data-dyslexic-font]
 }
 
 /*
- * Upstream `@media (prefers-contrast:more){.cds-root:is([data-cds-fizzy-lake~=color],…){--cds-fill-field-ring:
+ * Upstream `@media (prefers-contrast:more){.cds-root:is(…){--cds-fill-field-ring:
  * var(--cds-alpha-5);--cds-fill-field-hover-ring:var(--cds-alpha-6);--cds-text-primary:#000;--cds-text-secondary:
  * #000000bf;--cds-text-muted:#0009;--cds-checkbox-edge:var(--cds-alpha-5);--cds-checkbox-edge-hover:var(--cds-alpha-6);
  * --cds-switch-track:var(--cds-alpha-5);--cds-switch-track-hover:var(--cds-alpha-6);--cds-fizzy-lake-color-composer-ring:
@@ -1598,13 +1421,13 @@ html[data-dyslexic-font]
  * (dumps/fizzy-contrast-more-tokens-upstream-rules-2026-11-06.css.txt). The text inks now live in upstream
  * c6a992d55's base `.cds-root` contrast blocks, whose dark twin sets --cds-text-secondary #ffffffe6 and
  * --cds-text-muted #ffffffad (dumps/fizzy-contrast-more-tokens-live-2026-11-21.txt). alpha-N is neutral-900 at N%:
- * #0b0b0b light, #fff dark under fizzy. --fizzy-lake-color-secondary and --muted-as-secondary follow
+ * #0b0b0b light, #fff dark. --fizzy-lake-color-secondary and --muted-as-secondary follow
  * --upstream-text-secondary; the placeholder follows --upstream-text-muted. The dark rule restates every value
- * because `.dark`/`:root.dark[…]` would otherwise win.
+ * because the light `:root` rule would otherwise win over `.dark`.
  */
 @media (prefers-contrast: more)
 {
-	:root[data-cds-fizzy-lake~="color"]
+	:root
 	{
 		--upstream-plain-secondary: #000000bf;
 		--upstream-text-primary: #000;
@@ -1621,7 +1444,7 @@ html[data-dyslexic-font]
 		--composer-ring: #00000080;
 	}
 
-	:root.dark[data-cds-fizzy-lake~="color"]
+	:root.dark
 	{
 		--upstream-plain-secondary: #ffffffe6;
 		--upstream-text-primary: #fff;
@@ -1661,7 +1484,7 @@ html[data-dyslexic-font]
 }
 
 /*
- * Fizzy-lake `color` component remaps (upstream shared-styles rules 14-15, 23-24, 11-12/51, 55;
+ * Upstream component colour remaps (shared-styles rules 14-15, 23-24, 11-12/51, 55;
  * dumps/fizzy-lake-rollout-tokens-shared-styles-rules-2026-11-03.css.txt). Unlayered like upstream's, so
  * they beat the layered utilities they remap.
  *
@@ -1669,37 +1492,33 @@ html[data-dyslexic-font]
  * var(--cds-fill-ghost-selected) }` and its siblings: highlighted, focus-visible, popup-open and expanded ghost
  * rows (every Menu, Select, sheet row and chin trigger) paint ghost-selected, not ghost-hover.
  */
-:root[data-cds-fizzy-lake~="color"] [class*="data-[highlighted]:bg-fill-ghost-hover"][data-highlighted],
-:root[data-cds-fizzy-lake~="color"]
-	[data-highlighted]
-	[class*="group-data-[highlighted]/sheet-close:bg-fill-ghost-hover"],
-:root[data-cds-fizzy-lake~="color"] [class*="focus-visible:bg-fill-ghost-hover"]:focus-visible,
-:root[data-cds-fizzy-lake~="color"]
-	[class*="data-[popup-open]:bg-fill-ghost-hover"][data-popup-open]:not(
+[class*="data-[highlighted]:bg-fill-ghost-hover"][data-highlighted],
+[data-highlighted] [class*="group-data-[highlighted]/sheet-close:bg-fill-ghost-hover"],
+[class*="focus-visible:bg-fill-ghost-hover"]:focus-visible,
+[class*="data-[popup-open]:bg-fill-ghost-hover"][data-popup-open]:not(
 		[class*="data-[highlighted]:bg-fill-ghost-hover"]
 	),
-:root[data-cds-fizzy-lake~="color"] [class*="aria-expanded:bg-fill-ghost-hover"][aria-expanded="true"]
+[class*="aria-expanded:bg-fill-ghost-hover"][aria-expanded="true"]
 {
 	background-color: var(--color-fill-ghost-selected);
 }
 
 @media (hover: hover)
 {
-	:root[data-cds-fizzy-lake~="color"]
-		[class*="data-[highlighted]:bg-fill-ghost-hover"][class*="focus-visible:bg-fill-ghost-hover"]:hover
+	[class*="data-[highlighted]:bg-fill-ghost-hover"][class*="focus-visible:bg-fill-ghost-hover"]:hover
 	{
 		background-color: var(--color-fill-ghost-selected);
 	}
 }
 
-/* Upstream `.placeholder\:text-muted` placeholders, which read --cds-text-muted under fizzy color. */
-:root[data-cds-fizzy-lake~="color"] .placeholder\:text-ink-muted::placeholder
+/* Upstream `.placeholder\:text-muted` placeholders, which read --cds-text-muted. */
+.placeholder\:text-ink-muted::placeholder
 {
 	color: var(--upstream-placeholder);
 }
 
 /*
- * Upstream shared-styles (CPcGcRau, 2026-11-06) fizzy color surface remaps;
+ * Upstream shared-styles (CPcGcRau, 2026-11-06) surface remaps;
  * dumps/fizzy-surface-hover-gradient-layers-rules-CPcGcRau-2026-11-06.css.txt. The 11-03
  * `[&>button]:bg-fill-secondary>button` exclusion and the `.bg-surface-3.hover:bg-surface-1` gradient layer were
  * removed upstream on 11-04/05, and the focus-visible/focus-within ghost-selected and surface-hover ghost-hover remaps by
@@ -1710,46 +1529,42 @@ html[data-dyslexic-font]
  * #303030; light is #fff either way). Upstream's `:not(#_)` bump and its legacy bg-000 twin are not needed here. Both
  * properties are set because `@theme inline` resolves the `--color-*` alias at `:root`.
  */
-:root[data-cds-fizzy-lake~="color"]
-	.bg-surface-3:is(
-		.fixed,
-		.shadow-lg,
-		.shadow-xl,
-		.shadow-2xl,
-		.shadow-panel,
-		.shadow-panel-sm,
-		.shadow-panel-lg,
-		.shadow-popover,
-		.shadow-composer,
-		.shadow-composer-hover,
-		.shadow-composer-focus,
-		.rounded-composer,
-		.rounded-\[20px\]
-	)
+.bg-surface-3:is(
+	.fixed,
+	.shadow-lg,
+	.shadow-xl,
+	.shadow-2xl,
+	.shadow-panel,
+	.shadow-panel-sm,
+	.shadow-panel-lg,
+	.shadow-popover,
+	.shadow-composer,
+	.shadow-composer-hover,
+	.shadow-composer-focus,
+	.rounded-composer,
+	.rounded-\[20px\]
+)
 {
 	--upstream-surface-3: var(--upstream-surface-popover);
 	--color-surface-3: var(--upstream-surface-popover);
 }
 
-/* Fizzy-lake `type`: upstream's `font-weight: var(--cds-font-weight-header)` on dialog headings and settings
+/* Upstream's `font-weight: var(--cds-font-weight-header)` on dialog headings and settings
    group titles (rule 211), the sidebar group labels (measured 520 live 2026-11-03) and the code review card's
    file headers (measured 520 live 2026-11-21). OpenDyslexic opts out. */
-:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font])
+:root:not([data-atkinson-font], [data-dyslexic-font])
 	:is([role="dialog"], [role="alertdialog"])
 	:is(h1, h2).break-words.font-semibold,
-:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-settings-group-title],
-:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-sidebar-group-label],
-:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-review-file-header]
+:root:not([data-atkinson-font], [data-dyslexic-font]) [data-settings-group-title],
+:root:not([data-atkinson-font], [data-dyslexic-font]) [data-sidebar-group-label],
+:root:not([data-atkinson-font], [data-dyslexic-font]) [data-review-file-header]
 {
 	font-weight: var(--font-weight-header);
 }
 
-/* Fizzy-lake `type`: upstream's dialog nav rows (`[role=dialog] nav :is(a,button).text-body.h-list-row.px-sm`) take
+/* Upstream's dialog nav rows (`[role=dialog] nav :is(a,button).text-body.h-list-row.px-sm`) take
    the control weight, so rest and selected settings nav rows both render at 435. */
-:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font])
-	[role="dialog"]
-	nav
-	:is(a, button).text-body.h-8.px-2
+:root:not([data-atkinson-font], [data-dyslexic-font]) [role="dialog"] nav :is(a, button).text-body.h-8.px-2
 {
 	font-weight: var(--font-weight-control);
 	--cds-font-axis-wght: var(--cds-font-axis-wght-control, var(--cds-font-axis-wght-regular));
@@ -2330,8 +2145,8 @@ html[data-dyslexic-font]
    it only opts an element out of the base `:focus-visible` outline below, and the
    element draws its own ring, usually `focus-visible:ring-focus` / `shadow-focus`
    (`.epitaxy-diff.hide-focus-ring` has a rule for its own). */
-/* Upstream `.text-{secondary,muted,current}-control`: control ink (text-primary under fizzy-lake
-   color), falling back to secondary / muted / currentColor with color off. Upstream resets
+/* Upstream `.text-{secondary,muted,current}-control`: control ink (text-primary), falling
+   back to secondary / muted / currentColor where --control-ink is unset. Upstream resets
    `[data-cds-theme] { --control-ink: initial }`; when local gains a `[data-cds-theme]` scope
    (see tooltip-content-dark-scope-wrapper), add that reset too. */
 /* Upstream `bg-tint-<hue>` / `text-tint-<hue>` (the ArtifactMark `vL` tiles and `NH` inks); separate utilities because each reads its own variable. */
@@ -4864,8 +4679,7 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 		translate: -12.5%;
 	}
 
-	/* Upstream QU: a strong label without emoji paints its clone in primary ink. The component
-	   sets the attribute only under fizzy-lake type. */
+	/* Upstream QU: a strong label without emoji paints its clone in primary ink. */
 	@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none)
 	{
 		[data-cds-shimmer-copy-inks]:not([data-reduce-motion="true"] *)
@@ -5685,8 +5499,8 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--upstream-text-body: var(--transcript-text-size, 0.875rem);
 	--upstream-leading-body: calc(var(--transcript-leading, 1.42857) * var(--transcript-text-size, 0.875rem));
 	/* A user paragraph's text-prose follows the same setting, at upstream's prose size. */
-	--upstream-text-prose: var(--transcript-comfortable-text-size, 1rem);
-	--upstream-leading-prose: var(--transcript-comfortable-leading, 1.5rem);
+	--upstream-text-prose: var(--transcript-comfortable-text-size, 0.9375rem);
+	--upstream-leading-prose: var(--transcript-comfortable-leading, 1.3125rem);
 }
 
 /* Upstream `.epitaxy-transcript-typography :where(.text-body):not(button, input, textarea):not(:where([role~="toolbar"]
@@ -6691,7 +6505,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 		color: var(--upstream-text-primary);
 	}
 
-	/* Upstream `.dframe-sidebar [data-row][data-selected]:hover`: the fizzy selected-hover, unset with color off. */
+	/* Upstream `.dframe-sidebar [data-row][data-selected]:hover`: the selected-hover fill. */
 	@media (hover: hover)
 	{
 		.df-nav-row[data-selected="focused"]:hover
@@ -7006,10 +6820,9 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 }
 
 /*
- * Upstream's web sidebar headings (c6a992d55; the fizzy-lake `color` gate dropped between
- * shared-styles-BM0lMNTW and -B2jCwgFx): a group label's muted and secondary inks read as primary,
+ * Upstream's web sidebar headings (c6a992d55, shared-styles-B2jCwgFx): a group label's muted and secondary inks read as primary,
  * which is the .9 ink measured live on header hover, while its custom group mark keeps the sidebar's
- * own muted and fizzy secondary inks.
+ * own muted and secondary inks.
  */
 [data-hub-rail] [data-sidebar-group-label]
 {
@@ -7021,19 +6834,19 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 [data-hub-rail] [data-sidebar-group-label] [data-group-mark]
 {
 	--color-ink-muted: var(--upstream-text-muted);
-	--muted-as-secondary: var(--fizzy-lake-color-secondary, var(--upstream-text-muted));
-	--color-secondary: var(--fizzy-lake-color-secondary, var(--upstream-text-muted));
+	--muted-as-secondary: var(--fizzy-lake-color-secondary);
+	--color-secondary: var(--fizzy-lake-color-secondary);
 }
 
 /*
- * Upstream's fizzy-lake `color` cds Tabs and SegmentedControl ink (`[data-cds=Tabs] [role=tab]`,
+ * Upstream's cds Tabs and SegmentedControl ink (`[data-cds=Tabs] [role=tab]`,
  * `[data-cds=SegmentedControl] [role=radio]`): --cds-text-secondary / --cds-text-muted become
  * `--cds-fizzy-lake-color-control-ink` (= text-primary, #000000e6 / #ffffffed), so every tab and radio reads
  * .9 ink at rest, on hover and selected, and only the pill tells them apart. The active tab's `::before` pill
  * is `--cds-fill-ghost-selected` (#0000001a / #ffffff26). `@theme inline` compiles `text-ink-muted` and
  * `text-secondary` to the --upstream-text-* values, so both layers are remapped.
  */
-:root[data-cds-fizzy-lake~="color"] [data-cds="Tabs"] [role="tab"]
+[data-cds="Tabs"] [role="tab"]
 {
 	--color-ink-muted: var(--upstream-text-primary);
 	--color-secondary: var(--upstream-text-primary);
@@ -7041,12 +6854,12 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	--upstream-text-secondary: var(--upstream-text-primary);
 }
 
-:root[data-cds-fizzy-lake~="color"] [data-cds="Tabs"] [role="tab"][data-active]::before
+[data-cds="Tabs"] [role="tab"][data-active]::before
 {
 	background-color: var(--upstream-fill-ghost-selected);
 }
 
-:root[data-cds-fizzy-lake~="color"] [data-cds="SegmentedControl"] [role="radio"]
+[data-cds="SegmentedControl"] [role="radio"]
 {
 	--settings-segmented-ink: var(--upstream-text-primary);
 	--color-ink-muted: var(--upstream-text-primary);
@@ -7056,12 +6869,12 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 }
 
 /*
- * Upstream's fizzy-lake `color` sidebar inks (`html[data-cds-fizzy-lake~=color] .dframe-sidebar`): every
- * secondary ink in the sidebar reads primary, and every muted ink reads the fizzy secondary (#0009 /
+ * Upstream's sidebar inks (`.dframe-sidebar`): every
+ * secondary ink in the sidebar reads primary, and every muted ink reads the root secondary (#0009 /
  * #ffffff91, the inherited root value, so this scope must not redefine --fizzy-lake-color-secondary).
  * `text-*` utilities inline the --upstream-text-* values, so both layers are remapped.
  */
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar
+.dframe-sidebar
 {
 	--color-secondary: var(--color-primary);
 	--upstream-text-secondary: var(--upstream-text-primary);
@@ -7071,27 +6884,27 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	--sb-icon-rest: var(--fizzy-lake-color-secondary);
 }
 
-/* Upstream `.dframe-sidebar [data-cds=Badge]`: badges keep the fizzy secondary ink. */
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar [data-cds="Badge"]
+/* Upstream `.dframe-sidebar [data-cds=Badge]`: badges keep the root secondary ink. */
+.dframe-sidebar [data-cds="Badge"]
 {
 	--color-secondary: var(--fizzy-lake-color-secondary);
 	--upstream-text-secondary: var(--fizzy-lake-color-secondary);
 }
 
-/* Upstream `.dframe-sidebar .df-leading-slot`: leading icons rest at the fizzy secondary... */
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar .df-leading-slot
+/* Upstream `.dframe-sidebar .df-leading-slot`: leading icons rest at the root secondary... */
+.dframe-sidebar .df-leading-slot
 {
 	color: var(--sb-icon-rest);
 }
 
 /* ...and take the row's own ink while it is focused, menu-open, selected or being renamed... */
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar :is(.group, [data-row]):focus-visible .df-leading-slot,
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar :is(.group, [data-row]):has(:focus-visible) .df-leading-slot,
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar [data-menu-open="true"] .df-leading-slot,
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar [data-context-menu-open="true"] .df-leading-slot,
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar [data-selected] .df-leading-slot,
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar [data-editing] .df-leading-slot,
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar [data-edit-box] .df-leading-slot
+.dframe-sidebar :is(.group, [data-row]):focus-visible .df-leading-slot,
+.dframe-sidebar :is(.group, [data-row]):has(:focus-visible) .df-leading-slot,
+.dframe-sidebar [data-menu-open="true"] .df-leading-slot,
+.dframe-sidebar [data-context-menu-open="true"] .df-leading-slot,
+.dframe-sidebar [data-selected] .df-leading-slot,
+.dframe-sidebar [data-editing] .df-leading-slot,
+.dframe-sidebar [data-edit-box] .df-leading-slot
 {
 	color: inherit;
 }
@@ -7099,21 +6912,21 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 /* ...or hovered. */
 @media (hover: hover)
 {
-	:root[data-cds-fizzy-lake~="color"] .dframe-sidebar :is(.group, [data-row]):hover .df-leading-slot
+	.dframe-sidebar :is(.group, [data-row]):hover .df-leading-slot
 	{
 		color: inherit;
 	}
 }
 
 /* Upstream `.dframe-sidebar [data-row-nav] .df-leading-slot`: nav-variant rows always paint their icon primary. */
-:root[data-cds-fizzy-lake~="color"] .dframe-sidebar [data-row-nav] .df-leading-slot
+.dframe-sidebar [data-row-nav] .df-leading-slot
 {
 	color: var(--upstream-text-primary);
 }
 
 /*
- * Upstream's hub-rail group headers (`.dframe-sidebar.df-hub-rail`, shared-styles-DOn1fsYM.css; the
- * `html[data-cds-fizzy-lake~=panels] … [data-flat-look]` scope dropped in index-BDcv5SmC, 2026-11-04,
+ * Upstream's hub-rail group headers (`.dframe-sidebar.df-hub-rail`, shared-styles-DOn1fsYM.css;
+ * ungated since index-BDcv5SmC, 2026-11-04,
  * dumps/sidebar-header-flat-look-ungated-css-hub-rail-old-new.css.txt): a 12px/20px label with no gaps and 4px before its
  * glyphs, Group and sort faded by opacity (not width) on a fine pointer, a pill behind a hovered or
  * menu-open header, the collapsed badge at the row end where Group and sort appears (fine pointer only), and secondary
@@ -7259,7 +7072,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 [data-hub-rail] [data-sidebar-group-label] h3 > [data-group-toggle]
 {
-	color: var(--fizzy-lake-color-secondary, inherit);
+	color: var(--fizzy-lake-color-secondary);
 }
 
 [data-hub-rail] [data-sidebar-group-label] h3 > [data-group-toggle]:focus-visible

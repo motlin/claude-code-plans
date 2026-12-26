@@ -1898,7 +1898,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 				"aria-pressed:[&_[data-cds-part=paint]]:bg-transparent": String.raw`.aria-pressed\:\[\&_\[data-cds-part\=paint\]\]\:bg-transparent[aria-pressed="true"] [data-cds-part=paint] { background-color: transparent; }`,
 				"group-aria-pressed/btn:bg-upstream-accent-pressed": String.raw`:is(:where(.group\/btn)[aria-pressed="true"] .group-aria-pressed\/btn\:bg-upstream-accent-pressed) { background-color: var(--upstream-accent-pressed); }`,
 				"aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none": String.raw`@media (hover: hover) { .aria-pressed\:hover\:\[\&_\[data-cds-part\=paint\]\]\:bg-none[aria-pressed="true"]:hover [data-cds-part=paint] { background-image: none; } }`,
-				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer": String.raw`@media (forced-colors: none) { @media (hover: hover) { :is(:where(.group\/btn)[aria-pressed="true"] :is(:where(.group\/btn):hover .stacks\:group-hover\/btn\:group-aria-pressed\/btn\:layers-1-upstream-accent-layer:where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *)))) { background-image: linear-gradient(var(--color-upstream-accent-layer) 0 0); } } }`,
+				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer": String.raw`@media (forced-colors: none) { @media (hover: hover) { :is(:where(.group\/btn)[aria-pressed="true"] :is(:where(.group\/btn):hover .stacks\:group-hover\/btn\:group-aria-pressed\/btn\:layers-1-upstream-accent-layer:not(:where([data-cds-theme], [data-cds-theme] *)))) { background-image: linear-gradient(var(--color-upstream-accent-layer) 0 0); } } }`,
 			},
 		);
 	});

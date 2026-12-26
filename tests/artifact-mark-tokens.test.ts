@@ -31,8 +31,8 @@ describe("artifact mark tint tokens", () =>
 	{
 		expect(
 			{
-				light: tints(block(':root[data-cds-fizzy-lake~="color"]')),
-				dark: tints(block(':root.dark[data-cds-fizzy-lake~="color"]')),
+				light: tints(block(":root")),
+				dark: tints(block(".dark")),
 			},
 		).toStrictEqual(
 			{

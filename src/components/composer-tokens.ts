@@ -78,8 +78,8 @@ export const CHIN_LEADING_LESS_TRAILING_CLASS =
 	"@max-[24rem]:ps-0 @max-[24rem]:[&_:is([data-cds=Button],[data-cds=ModelSelector])]:px-1";
 
 /**
- * Upstream re-inks the chin buttons' `--cds-text-secondary` to `--cds-fizzy-lake-color-control-ink` under fizzy color
- * (`text-secondary-control`: secondary with color off) at the control weight.
+ * Upstream re-inks the chin buttons' `--cds-text-secondary` to `--cds-fizzy-lake-color-control-ink`
+ * (`text-secondary-control`) at the control weight.
  */
 export const CHIN_BUTTON_CLASS =
 	"flex h-[var(--cmp-chin-control-h,1.5rem)] min-w-0 items-center justify-center rounded-[var(--cmp-chin-control-radius,var(--radius-r5))] text-body text-secondary-control font-control-regular transition-colors hover:bg-fill-ghost-hover hover:text-primary aria-expanded:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
@@ -100,7 +100,7 @@ export const CHIN_EFFORT_LABEL_CLASS = "shrink-0 whitespace-pre text-ink-muted m
 
 /**
  * The new-session bar's model trigger (upstream `renderTrigger`): a one-line name that keeps at least 10ch, and the
- * effort tail in `text-muted-as-secondary` (the muted ink, secondary under fizzy color).
+ * effort tail in `text-muted-as-secondary` (the secondary ink).
  */
 export const BAR_MODEL_LABEL_CLASS = "flex min-w-0 items-center gap-1";
 export const BAR_MODEL_NAME_CLASS =

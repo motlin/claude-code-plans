@@ -225,8 +225,7 @@ const PLACEHOLDER: Record<ComposerVariant, string> =
 };
 
 /**
- * The prompt's type is PROMPT_TEXT_CLASS; fizzy-lake `type` drops its comfortable pair to the comfortable prose
- * scale (15/21 at Medium). The coarse-pointer floor's 22px line takes 3px padding on coarse pointers so the editor
+ * The prompt's type is PROMPT_TEXT_CLASS, on the prose scale (15/21 at Medium). The coarse-pointer floor's 22px line takes 3px padding on coarse pointers so the editor
  * box stays upstream's h28, as 20px + py-1 does on fine.
  */
 const EDITOR_CLASS = `block w-full resize-none overflow-y-auto bg-transparent py-1 pl-1 pointer-coarse:py-[3px] ${PROMPT_TEXT_CLASS} [field-sizing:content] focus:outline-none disabled:opacity-50`;

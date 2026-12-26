@@ -65,7 +65,7 @@ function ReceiptAnswer({text}: {text: string})
 }
 
 /**
- * One row of upstream's question receipt: the question in primary at the control weight (435 under fizzy type), its code
+ * One row of upstream's question receipt: the question in primary at the control weight (435), its code
  * spans drawn as the question chip and its URLs left plain, over the
  * chosen answer (or the Other text, or the unanswered outcome's word) in secondary,
  * its newlines kept and capped at 250px with its own scroll. Unchosen options are omitted.

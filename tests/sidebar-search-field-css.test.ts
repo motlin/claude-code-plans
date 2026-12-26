@@ -81,8 +81,8 @@ describe("sidebar search field CSS", () =>
 	{
 		expect(
 			missing([
-				"--sb-field-bg: #ffffff80; --sb-field-ring: rgb(11 11 11 / 0.1); --sb-field-hover: rgb(11 11 11 / 0.05); --sb-field-hover-ring: rgb(11 11 11 / 0.1);",
-				"--sb-field-bg: hsl(0 0% 100% / 0.05); --sb-field-ring: hsl(0 0% 100% / 0.1); --sb-field-hover: hsl(0 0% 100% / 0.14); --sb-field-hover-ring: transparent;",
+				"--sb-field-bg: #ffffff80; --sb-field-ring: #00000014; --sb-field-hover: #00000013; --sb-field-hover-ring: rgb(11 11 11 / 0.1);",
+				"--sb-field-bg: hsl(0 0% 100% / 0.05); --sb-field-ring: #ffffff0a; --sb-field-hover: #ffffff37; --sb-field-hover-ring: transparent;",
 			]),
 		).toStrictEqual([]);
 	});

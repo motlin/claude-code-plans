@@ -1,7 +1,6 @@
 import {PreviewCard} from "@base-ui/react/preview-card";
 import {useContext} from "react";
 
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {splitLeadingSlashCommand} from "../lib/slash-commands";
 import {SLASH_COMMAND_CARD_CLASS, SlashCommandCardBody} from "./slash-command-card";
 import {SlashCommandsContext} from "./slash-commands-context";
@@ -14,15 +13,11 @@ const CHIP_CLASS =
 const HIGHLIGHT_BASE_CLASS = "pointer-events-none absolute -inset-y-0.5 -start-0.5 -end-1 rounded-r5";
 
 /*
- * Upstream `dn`'s highlight. Under fizzy-lake `color` (its `stacks:` variants) the hover is the
+ * Upstream `dn`'s highlight. Upstream's `stacks:` variants: the hover is the
  * translucent 6% `bg-accent-layer`, the open card's 12% `bg-accent`, and both stacked (as a
  * gradient) while the open chip is still hovered.
  */
-const HIGHLIGHT_CLASS =
-{
-	fizzy: `${HIGHLIGHT_BASE_CLASS} [@media(hover:hover)]:group-hover:bg-upstream-accent-layer group-data-[popup-open]:bg-upstream-accent-pressed [@media(hover:hover)]:group-data-[popup-open]:group-hover:bg-[linear-gradient(var(--upstream-accent-layer),var(--upstream-accent-layer))]`,
-	base: `${HIGHLIGHT_BASE_CLASS} opacity-0 [@media(hover:hover)]:group-hover:opacity-100 group-data-[popup-open]:opacity-100 bg-upstream-accent-pressed`,
-};
+const HIGHLIGHT_CLASS = `${HIGHLIGHT_BASE_CLASS} [@media(hover:hover)]:group-hover:bg-upstream-accent-layer group-data-[popup-open]:bg-upstream-accent-pressed [@media(hover:hover)]:group-data-[popup-open]:group-hover:bg-[linear-gradient(var(--upstream-accent-layer),var(--upstream-accent-layer))]`;
 
 /**
  * Upstream's accent `/name` button: a 50% "/" glyph in a fixed slot, then the name. Hovering or
@@ -33,7 +28,6 @@ function SlashCommandChip({name}: {name: string})
 	const layer = useLayerClass("popover");
 	const commands = useContext(SlashCommandsContext);
 	const description = commands.find((command) => command.name === name)?.description;
-	const look = useFizzyLake("color") ? "fizzy" : "base";
 
 	return (
 		<PreviewCard.Root>
@@ -43,7 +37,7 @@ function SlashCommandChip({name}: {name: string})
 				data-slash-command-chip=""
 				className={CHIP_CLASS}
 			>
-				<span aria-hidden="true" data-slash-command-highlight="" className={HIGHLIGHT_CLASS[look]} />
+				<span aria-hidden="true" data-slash-command-highlight="" className={HIGHLIGHT_CLASS} />
 				<span
 					aria-hidden="true"
 					data-slash-command-slash=""

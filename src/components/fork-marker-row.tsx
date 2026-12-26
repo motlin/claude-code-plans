@@ -3,7 +3,6 @@ import {useNavigate} from "@tanstack/react-router";
 import {type ReactNode, useState} from "react";
 
 import {type SessionListItem, sessionsByIdsQueryOptions} from "../lib/api/sessions";
-import {useRestInk} from "../lib/fizzy-lake";
 import {formatNarrowRelativeTime} from "../lib/relative-time";
 import {sessionLinkTarget} from "../lib/session-link-href";
 import {SessionLinkChip} from "./session-link-chip";
@@ -33,15 +32,13 @@ function LineageRow({testId, children}: {testId: string; children: ReactNode})
 
 function RowLabel({children}: {children: ReactNode})
 {
-	return <span className={`shrink-0 text-body ${useRestInk()}`}>{children}</span>;
+	return <span className="shrink-0 text-body text-secondary">{children}</span>;
 }
 
 function RowTrailing({children}: {children: ReactNode})
 {
 	return (
-		<span
-			className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-body ${useRestInk()}`}
-		>
+		<span className="inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-body text-secondary">
 			{children}
 		</span>
 	);

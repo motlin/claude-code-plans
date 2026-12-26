@@ -1,4 +1,4 @@
-import {CircleAlert, Info, TriangleAlert} from "lucide-react";
+import {Info} from "lucide-react";
 import
 {
 	type CSSProperties,
@@ -13,7 +13,6 @@ import
 } from "react";
 import {z} from "zod";
 
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {WARNING_FILLED_PATH} from "../lib/icon-glyphs";
 import {isMotionReduced} from "../lib/reduced-motion";
 import {SESSION_UNDO} from "../lib/session-undo";
@@ -91,23 +90,13 @@ const VARIANT_OF =
 	danger: "danger",
 } as const satisfies Record<ToastKind, ToastVariant>;
 
-/** Upstream's `stacks:shadow-panel-md stacks:bg-none stacks:text-primary`: fizzy color drops the tint. */
+/** Upstream's `stacks:shadow-panel-md stacks:bg-none stacks:text-primary`: an untinted card. */
 const STACKS_CARD = "bg-surface-popover text-primary shadow-panel-md";
 
-/** Upstream `Zq` + `V9` without fizzy color: the card is tinted, ringed and inked by its variant. */
-const PRE_FIZZY_CARD =
-{
-	neutral: STACKS_CARD,
-	warning:
-		"bg-[color-mix(in_srgb,var(--color-warning-100)_10%,var(--color-surface-popover))] text-warning-000 shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-warning-100)_35%,transparent),var(--shadow-panel-md)]",
-	danger: "bg-[color-mix(in_srgb,var(--color-danger-100)_10%,var(--color-surface-popover))] text-danger-000 shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-danger-100)_35%,transparent),var(--shadow-panel-md)]",
-} as const satisfies Record<ToastVariant, string>;
-
-/** Upstream `TQ`: the icon wrap's ink; without fizzy color warning/danger inherit the card ink. */
-function iconInk(variant: ToastVariant, fizzyColor: boolean): string
+/** Upstream `TQ`: the icon wrap's ink. */
+function iconInk(variant: ToastVariant): string
 {
 	if (variant === "neutral") return "text-secondary";
-	if (!fizzyColor) return "";
 	return variant === "warning" ? "text-fill-warning" : "text-fill-danger";
 }
 
@@ -353,7 +342,6 @@ export function ToastProvider({
 	const nextId = useRef(0);
 	/** Content identity to the time its repeats may show again. */
 	const quietUntil = useRef(new Map<string, number>());
-	const fizzyColor = useFizzyLake("color");
 	const region = useRef<HTMLDivElement>(null);
 	const [hovered, setHovered] = useState(false);
 	const [regionFocused, setRegionFocused] = useState(false);
@@ -543,7 +531,6 @@ export function ToastProvider({
 							<PinnedNoticeCard
 								key={pinned.id}
 								notice={pinned}
-								fizzyColor={fizzyColor}
 								onFocusFrom={rememberFocusOrigin}
 								restoreFocus={restoreFocus}
 								onDismiss={dismissNotice}
@@ -607,7 +594,6 @@ export function ToastProvider({
 								paused={paused}
 								expanded={expanded}
 								regionFocused={regionFocused}
-								fizzyColor={fizzyColor}
 								onDismiss={dismiss}
 								onClose={close}
 								onQuiet={quietRepeats}
@@ -656,33 +642,24 @@ function WarningCircleFilledIcon()
 	);
 }
 
-function ToastGlyph({variant, fizzyColor}: {variant: ToastVariant; fizzyColor: boolean})
+function ToastGlyph({variant}: {variant: ToastVariant})
 {
 	switch (variant)
 	{
 		case "danger":
-			return fizzyColor ? (
-				<WarningCircleFilledIcon />
-			) : (
-				<CircleAlert data-toast-icon="danger" aria-hidden="true" size={20} />
-			);
+			return <WarningCircleFilledIcon />;
 		case "warning":
-			return fizzyColor ? (
-				<WarningFilledIcon />
-			) : (
-				<TriangleAlert data-toast-icon="warning" aria-hidden="true" size={20} />
-			);
+			return <WarningFilledIcon />;
 		default:
 			return <Info data-toast-icon="info" aria-hidden="true" size={20} />;
 	}
 }
 
-function ToastIcon({variant, fizzyColor}: {variant: ToastVariant; fizzyColor: boolean})
+function ToastIcon({variant}: {variant: ToastVariant})
 {
-	const ink = iconInk(variant, fizzyColor);
 	return (
-		<span className={ink === "" ? "shrink-0" : `shrink-0 ${ink}`}>
-			<ToastGlyph variant={variant} fizzyColor={fizzyColor} />
+		<span className={`shrink-0 ${iconInk(variant)}`}>
+			<ToastGlyph variant={variant} />
 		</span>
 	);
 }
@@ -717,13 +694,11 @@ function DismissGlyph()
 /** Upstream `oG`: the pinned notice, a toast card that stays in the flow above the deck and never times out. */
 function PinnedNoticeCard({
 	notice,
-	fizzyColor,
 	onFocusFrom,
 	restoreFocus,
 	onDismiss,
 }: {
 	notice: PinnedNotice;
-	fizzyColor: boolean;
 	/** Told where focus came from each time it moves into or within the card. */
 	onFocusFrom: (from: EventTarget | null) => void;
 	/** Runs when the card unmounts with focus inside. */
@@ -777,9 +752,9 @@ function PinnedNoticeCard({
 			tabIndex={-1}
 			aria-labelledby={titleId}
 			aria-describedby={description === undefined ? undefined : descriptionId}
-			className={`pointer-events-auto relative outline-none ${CARD_SURFACE_CLASS} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}
+			className={`pointer-events-auto relative outline-none ${CARD_SURFACE_CLASS} ${STACKS_CARD}`}
 		>
-			<ToastIcon variant={variant} fizzyColor={fizzyColor} />
+			<ToastIcon variant={variant} />
 			<div className="min-w-0 flex-1 text-pretty break-words">
 				<div id={titleId} className="font-medium">
 					{message}
@@ -825,7 +800,6 @@ function ToastItem({
 	paused,
 	expanded,
 	regionFocused,
-	fizzyColor,
 	onDismiss,
 	onClose,
 	onQuiet,
@@ -839,8 +813,6 @@ function ToastItem({
 	expanded: boolean;
 	/** Focus is inside the Notifications region. */
 	regionFocused: boolean;
-	/** Upstream `KH()`: fizzy-lake color on, so the card drops its tint and the glyphs fill. */
-	fizzyColor: boolean;
 	/** Timer expiry: drop the toast without touching focus. */
 	onDismiss: (id: number) => void;
 	/** A user close (Escape, Dismiss, action): hand focus off, then drop the toast. */
@@ -941,7 +913,7 @@ function ToastItem({
 				transform: `translateY(${depth * -DECK_OFFSET_PX - (ending ? EXIT_LIFT_PX : 0)}px) scale(${1 - depth * DECK_SCALE_STEP})`,
 				zIndex: 100 - depth,
 			}}
-			className={`${CARD_SURFACE_CLASS} ${CARD_CLASS} ${entering ? ENTRANCE_CLASS : ""} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}
+			className={`${CARD_SURFACE_CLASS} ${CARD_CLASS} ${entering ? ENTRANCE_CLASS : ""} ${STACKS_CARD}`}
 			onAnimationEnd={() =>
 			{
 				setEntering(false);
@@ -952,7 +924,7 @@ function ToastItem({
 			}}
 		>
 			<div className={`flex min-w-0 flex-1 items-start gap-2 ${behind ? "invisible opacity-0" : ""}`}>
-				<ToastIcon variant={variant} fizzyColor={fizzyColor} />
+				<ToastIcon variant={variant} />
 				<div className="min-w-0 flex-1 text-pretty break-words">
 					<h2 id={titleId} data-toast-message="" aria-atomic="true" className="font-medium">
 						<span>{message}</span>

@@ -46,7 +46,7 @@ describe("Response font setting", () =>
 	});
 });
 
-describe("replyFaceFor (upstream dH under fizzy type)", () =>
+describe("replyFaceFor (upstream dH)", () =>
 {
 	it("maps sans to interface and serif to serif", () =>
 	{
@@ -61,33 +61,14 @@ describe("replyFaceFor (upstream dH under fizzy type)", () =>
 
 describe("applyReplyFace (upstream GK)", () =>
 {
-	it("writes the face once, skips an unchanged value, and leaves it alone with type off", () =>
+	it("writes the face once, skips an unchanged value", () =>
 	{
 		const root = document.createElement("html");
 		const setAttribute = vi.spyOn(root, "setAttribute");
 		const removeAttribute = vi.spyOn(root, "removeAttribute");
-		applyReplyFace(
-			root,
-			"serif",
-			{
-				type: true,
-			},
-		);
+		applyReplyFace(root, "serif");
 		const first = root.getAttribute("data-reply-face");
-		applyReplyFace(
-			root,
-			"serif",
-			{
-				type: true,
-			},
-		);
-		applyReplyFace(
-			root,
-			"sans",
-			{
-				type: false,
-			},
-		);
+		applyReplyFace(root, "serif");
 		expect(
 			{
 				first,

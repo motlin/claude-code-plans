@@ -20,7 +20,6 @@ import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {ProjectListResponse, projectsQueryOptions} from "../src/lib/api/projects";
 import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions} from "../src/lib/api/sessions";
 import {takePendingHomeLaunchFolder} from "../src/lib/home-composer-focus";
-import {FizzyLakeContext, FIZZY_LAKE_PARTS, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {DEFAULT_SESSION_LIST_PREFS, type SessionListPrefs} from "../src/lib/session-groups";
 import type {SessionBucket} from "../src/lib/session-state";
 import {readSidebarState, toggleSidebarGroup} from "../src/lib/sidebar-store";
@@ -198,8 +197,6 @@ async function renderGroups(
 		initialPath?: string;
 		/** Return while the list still loads instead of waiting for a group or alert. */
 		loading?: boolean;
-		/** The fizzy-lake parts in effect; defaults to the app's (panels on). */
-		fizzyLake?: readonly FizzyLakePart[];
 	} = {},
 )
 {
@@ -244,16 +241,14 @@ async function renderGroups(
 		activeItem.set = setActiveItemId;
 		activeItem.setPrefs = setPrefs;
 		return (
-			<FizzyLakeContext.Provider value={options.fizzyLake ?? FIZZY_LAKE_PARTS}>
-				<SettingsProvider>
-					<QueryClientProvider client={queryClient}>
-						<ToastProvider>
-							<SessionGroups activeItemId={activeItemId} filterSlot={options.filterSlot} prefs={prefs} />
-							<Outlet />
-						</ToastProvider>
-					</QueryClientProvider>
-				</SettingsProvider>
-			</FizzyLakeContext.Provider>
+			<SettingsProvider>
+				<QueryClientProvider client={queryClient}>
+					<ToastProvider>
+						<SessionGroups activeItemId={activeItemId} filterSlot={options.filterSlot} prefs={prefs} />
+						<Outlet />
+					</ToastProvider>
+				</QueryClientProvider>
+			</SettingsProvider>
 		);
 	}
 	const rootRoute = createRootRoute(
@@ -1050,14 +1045,9 @@ describe("sidebar SessionGroups", () =>
 		expect(collapse("recents")).toStrictEqual(badged("“Fix build” failed"));
 	});
 
-	it("marks a section data-hover-within while any of its rows is hovered, one section at a time, even with fizzy-lake parts off", async () =>
+	it("marks a section data-hover-within while any of its rows is hovered, one section at a time", async () =>
 	{
-		const {container} = await renderGroups(
-			FIXTURE,
-			{
-				fizzyLake: [],
-			},
-		);
+		const {container} = await renderGroups(FIXTURE);
 		const hovered = () =>
 			[...container.querySelectorAll("[data-group-key][data-hover-within]")].map((section) =>
 				section.getAttribute("data-group-key"),
@@ -1106,20 +1096,18 @@ describe("sidebar SessionGroups", () =>
 
 	// Upstream `SH` (shared-18) and `Cs` (shared-21) graduated: the caret always stays (`data-group-caret="stays"`,
 	// opacity 1) and Group and sort keeps its width in the hub sidebar, fading by opacity in the header CSS.
-	it("keeps the expanded caret visible and Group and sort at full width whatever fizzy-lake parts are on", async () =>
+	it("keeps the expanded caret visible and Group and sort at full width", async () =>
 	{
-		const render = async (fizzyLake: readonly FizzyLakePart[]) =>
-		{
-			const {container, unmount} = await renderGroups(
-				FIXTURE,
-				{
-					fizzyLake,
-					filterSlot: <button type="button">Group and sort</button>,
-				},
-			);
-			const header = container.querySelector('[data-group-key="state-done"] [data-sidebar-group-label]');
-			const caret = header?.querySelector("[data-group-caret]");
-			const result =
+		const {container} = await renderGroups(
+			FIXTURE,
+			{
+				filterSlot: <button type="button">Group and sort</button>,
+			},
+		);
+		const header = container.querySelector('[data-group-key="state-done"] [data-sidebar-group-label]');
+		const caret = header?.querySelector("[data-group-caret]");
+
+		expect(
 			{
 				caret: caret?.getAttribute("data-group-caret"),
 				caretOpacity: caret
@@ -1135,32 +1123,18 @@ describe("sidebar SessionGroups", () =>
 				toggleHoverInk: (
 					header?.querySelector("[data-group-toggle]")?.getAttribute("class")?.split(" ") ?? []
 				).filter((name) => name.startsWith("hover:text-")),
-			};
-			unmount();
-			return result;
-		};
-		const expected =
-		{
-			caret: "stays",
-			caretOpacity: [
-				"group-data-[hover-within]/section:opacity-100",
-				"group-focus-visible/label:opacity-100",
-				"opacity-100",
-			],
-			reveal: [],
-			controls: true,
-			toggleHoverInk: [],
-		};
-
-		expect(
-			{
-				panels: await render(FIZZY_LAKE_PARTS),
-				off: await render([]),
 			},
 		).toStrictEqual(
 			{
-				panels: expected,
-				off: expected,
+				caret: "stays",
+				caretOpacity: [
+					"group-data-[hover-within]/section:opacity-100",
+					"group-focus-visible/label:opacity-100",
+					"opacity-100",
+				],
+				reveal: [],
+				controls: true,
+				toggleHoverInk: [],
 			},
 		);
 	});

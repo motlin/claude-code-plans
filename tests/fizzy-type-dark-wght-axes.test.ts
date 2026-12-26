@@ -51,7 +51,7 @@ describe("dark-mode wght axis tokens (T1)", () =>
 		);
 	});
 
-	it(":root declares upstream's light defaults: wght normal, empty axes, role tokens initial", () =>
+	it(":root declares upstream's light axes: wght normal, empty axes, role wghts 360/395/480/480 that only .dark turns into axes", () =>
 	{
 		expect(pickDeclarations(cssDeclarations(globals, ":root"), AXIS_TOKENS)).toStrictEqual(
 			{
@@ -59,10 +59,10 @@ describe("dark-mode wght axis tokens (T1)", () =>
 				"--cds-font-wght-medium": "normal",
 				"--cds-font-wght-semibold": "normal",
 				"--cds-font-wght-bold": "normal",
-				"--cds-font-wght-body": "initial",
-				"--cds-font-wght-control": "initial",
-				"--cds-font-wght-header": "initial",
-				"--cds-font-wght-badge": "initial",
+				"--cds-font-wght-body": '"wght" 360',
+				"--cds-font-wght-control": '"wght" 395',
+				"--cds-font-wght-header": '"wght" 480',
+				"--cds-font-wght-badge": '"wght" 480',
 				"--cds-font-axis-wght-regular": "",
 				"--cds-font-axis-wght-medium": "",
 				"--cds-font-axis-wght-semibold": "",
@@ -110,45 +110,24 @@ describe("dark-mode wght axis tokens (T1)", () =>
 		);
 	});
 
-	it("fizzy-lake type sets the role axes 360/395/480/480, and 380/420/500/480 with the system interface font", () =>
+	it("the system interface font sets the role axes 380/420/500/480", () =>
 	{
-		expect(
+		expect(pickDeclarations(cssDeclarations(globals, ":root[data-system-font]"), AXIS_TOKENS)).toStrictEqual(
 			{
-				type: pickDeclarations(cssDeclarations(globals, ':root[data-cds-fizzy-lake~="type"]'), AXIS_TOKENS),
-				system: pickDeclarations(
-					cssDeclarations(globals, ':root[data-cds-fizzy-lake~="type"][data-system-font]'),
-					AXIS_TOKENS,
-				),
-			},
-		).toStrictEqual(
-			{
-				type:
-				{
-					"--cds-font-wght-body": '"wght" 360',
-					"--cds-font-wght-control": '"wght" 395',
-					"--cds-font-wght-header": '"wght" 480',
-					"--cds-font-wght-badge": '"wght" 480',
-				},
-				system:
-				{
-					"--cds-font-wght-body": '"wght" 380',
-					"--cds-font-wght-control": '"wght" 420',
-					"--cds-font-wght-header": '"wght" 500',
-					"--cds-font-wght-badge": '"wght" 480',
-				},
+				"--cds-font-wght-body": '"wght" 380',
+				"--cds-font-wght-control": '"wght" 420',
+				"--cds-font-wght-header": '"wght" 500',
+				"--cds-font-wght-badge": '"wght" 480',
 			},
 		);
 	});
 
-	it("OpenDyslexic resets the role axes like upstream's [data-dyslexic-font], after the type block so it wins", () =>
+	it("OpenDyslexic resets the role axes like upstream's [data-dyslexic-font]", () =>
 	{
 		const selector = ":root[data-dyslexic-font]";
-		const typeIndex = globals.findIndex((rule) => rule.selector === ':root[data-cds-fizzy-lake~="type"]');
-		const dyslexicIndex = globals.findIndex((rule) => rule.selector === selector);
 		expect(
 			{
 				declarations: pickDeclarations(cssDeclarations(globals, selector), AXIS_TOKENS),
-				afterType: dyslexicIndex > typeIndex,
 			},
 		).toStrictEqual(
 			{
@@ -159,7 +138,6 @@ describe("dark-mode wght axis tokens (T1)", () =>
 					"--cds-font-wght-header": "initial",
 					"--cds-font-wght-badge": "initial",
 				},
-				afterType: true,
 			},
 		);
 	});
@@ -413,18 +391,8 @@ describe("markdown prose axes (T3)", () =>
 		);
 	});
 
-	it("quiets the prose held weights until fizzy-lake type empties --cds-prose-quiet", () =>
+	it("turns on the prose held weights with an empty --cds-prose-quiet", () =>
 	{
-		expect(
-			{
-				root: cssDeclarations(globals, ":root")?.["--cds-prose-quiet"],
-				type: cssDeclarations(globals, ':root[data-cds-fizzy-lake~="type"]')?.["--cds-prose-quiet"],
-			},
-		).toStrictEqual(
-			{
-				root: "initial",
-				type: "",
-			},
-		);
+		expect(cssDeclarations(globals, ":root")?.["--cds-prose-quiet"]).toBe("");
 	});
 });

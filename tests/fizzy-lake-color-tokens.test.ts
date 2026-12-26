@@ -24,10 +24,10 @@ function tokens(source: string, names: readonly string[]): Record<string, string
 	);
 }
 
-/* Upstream `.cds-root:is([data-cds-fizzy-lake~=color], …)` (light) and its `[data-mode=dark]` twin,
-   from dumps/upstream-survey-root-vars.css. */
-const FIZZY_LIGHT = ':root[data-cds-fizzy-lake~="color"]';
-const FIZZY_DARK = ':root.dark[data-cds-fizzy-lake~="color"]';
+/* Upstream's rollout colour block (light) and its `[data-mode=dark]` twin, from dumps/upstream-survey-root-vars.css,
+   now the base look: the light values sit on `:root` and the dark ones on `.dark`. */
+const LIGHT = ":root";
+const DARK = ".dark";
 
 /* The local twin of upstream's four `@media (prefers-contrast:more)` fizzy token blocks. */
 const CONTRAST_START = styles.indexOf("@media (prefers-contrast: more)");
@@ -43,20 +43,20 @@ function contrastBlock(selector: string): string
 function contrastTokens(names: readonly string[])
 {
 	return {
-		light: tokens(contrastBlock(FIZZY_LIGHT), names),
-		dark: tokens(contrastBlock(FIZZY_DARK), names),
+		light: tokens(contrastBlock(LIGHT), names),
+		dark: tokens(contrastBlock(":root.dark"), names),
 	};
 }
 
-describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
+describe("fizzy-lake color tokens", () =>
 {
 	it("--upstream-accent-pressed is upstream's fizzy --cds-bg-accent, #257de0 at 12% in both modes", () =>
 	{
 		const names = ["--upstream-accent-pressed"] as const;
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
@@ -72,35 +72,13 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		);
 	});
 
-	it("keeps the pre-rollout --cds-bg-accent in the base blocks", () =>
-	{
-		const names = ["--upstream-accent-pressed"] as const;
-		expect(
-			{
-				light: tokens(block(":root"), names),
-				dark: tokens(block(".dark"), names),
-			},
-		).toStrictEqual(
-			{
-				light:
-				{
-					"--upstream-accent-pressed": "rgb(205 226 251)",
-				},
-				dark:
-				{
-					"--upstream-accent-pressed": "#032042",
-				},
-			},
-		);
-	});
-
 	it("--upstream-fill-ghost-hover is upstream's fizzy --cds-fill-ghost-hover, #0000000d light and #ffffff13 dark", () =>
 	{
 		const names = ["--upstream-fill-ghost-hover"] as const;
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
@@ -143,8 +121,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		expect(
 			{
 				utility: tokens(block("@theme inline"), ["--color-upstream-accent-layer"]),
-				light: tokens(block(FIZZY_LIGHT), ["--upstream-accent-layer"]),
-				dark: tokens(block(FIZZY_DARK), ["--upstream-accent-layer"]),
+				light: tokens(block(LIGHT), ["--upstream-accent-layer"]),
+				dark: tokens(block(DARK), ["--upstream-accent-layer"]),
 			},
 		).toStrictEqual(
 			{
@@ -164,27 +142,22 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		);
 	});
 
-	it("--upstream-plain-secondary is the pre-rollout muted ink, and upstream's --cds-fizzy-lake-color-plain-secondary under fizzy-lake color", () =>
+	it("--upstream-plain-secondary is upstream's --cds-fizzy-lake-color-plain-secondary", () =>
 	{
 		const names = ["--upstream-plain-secondary"] as const;
 		expect(
 			{
 				utility: tokens(block("@theme inline"), ["--color-plain-secondary"]),
-				base: tokens(block(":root"), names),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
-				contrastLight: tokens(contrastBlock(FIZZY_LIGHT), names),
-				contrastDark: tokens(contrastBlock(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
+				contrastLight: tokens(contrastBlock(LIGHT), names),
+				contrastDark: tokens(contrastBlock(":root.dark"), names),
 			},
 		).toStrictEqual(
 			{
 				utility:
 				{
 					"--color-plain-secondary": "var(--upstream-plain-secondary)",
-				},
-				base:
-				{
-					"--upstream-plain-secondary": "var(--upstream-text-muted)",
 				},
 				light:
 				{
@@ -211,21 +184,11 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		const names = ["--upstream-warning"] as const;
 		expect(
 			{
-				base: tokens(block(":root"), names),
-				baseDark: tokens(block(".dark"), names),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
-				base:
-				{
-					"--upstream-warning": "rgb(115 69 0)",
-				},
-				baseDark:
-				{
-					"--upstream-warning": "rgb(219 147 0)",
-				},
 				light:
 				{
 					"--upstream-warning": "#895902",
@@ -238,21 +201,15 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		);
 	});
 
-	it("--menu-shadow's dark ring is upstream's fizzy --cds-border, #ffffff0a, under fizzy-lake color", () =>
+	it("--menu-shadow's dark ring is upstream's fizzy --cds-border, #ffffff0a", () =>
 	{
 		const names = ["--menu-shadow"] as const;
 		expect(
 			{
-				baseDark: tokens(block(".dark"), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
-				baseDark:
-				{
-					"--menu-shadow":
-						"inset 0 0 0 1px hsl(0 0% 100% / 0.1), 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2)",
-				},
 				dark:
 				{
 					"--menu-shadow":
@@ -267,8 +224,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		const names = ["--upstream-tint-blue"] as const;
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
@@ -319,8 +276,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		] as const;
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
@@ -382,7 +339,7 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 					"--upstream-bg-danger": null,
 					"--warning-tint": "#fbb31514",
 					"--pro-tint": null,
-					"--border-pro": null,
+					"--border-pro": "#785ee839",
 					"--muted-as-secondary": null,
 					"--palette-selected": null,
 					"--tooltip-shortcut-ink": null,
@@ -392,60 +349,9 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		);
 	});
 
-	it("keeps the pre-rollout values in the base blocks for the newly mapped tokens", () =>
+	it("--menu-shadow's light ring is upstream's fizzy --cds-border, #00000014,", () =>
 	{
-		const names = [
-			"--upstream-text-primary",
-			"--upstream-text-secondary",
-			"--upstream-text-muted",
-			"--upstream-fill-ghost-selected",
-			"--upstream-border",
-			"--upstream-surface-popover",
-			"--upstream-fill-danger",
-			"--pro-tint",
-			"--border-pro",
-			"--palette-selected",
-		] as const;
-		expect(
-			{
-				light: tokens(block(":root"), names),
-				dark: tokens(block(".dark"), names),
-			},
-		).toStrictEqual(
-			{
-				light:
-				{
-					"--upstream-text-primary": "rgb(11 11 11)",
-					"--upstream-text-secondary": "rgb(82 81 78)",
-					"--upstream-text-muted": "#898781",
-					"--upstream-fill-ghost-selected": "rgb(11 11 11 / 0.1)",
-					"--upstream-border": "rgb(11 11 11 / 0.1)",
-					"--upstream-surface-popover": "#fff",
-					"--upstream-fill-danger": "#d03b3b",
-					"--pro-tint": "#785ee81f",
-					"--border-pro": "#785ee839",
-					"--palette-selected": "var(--upstream-fill-ghost-hover)",
-				},
-				dark:
-				{
-					"--upstream-text-primary": "#f0efec",
-					"--upstream-text-secondary": "#c3c2b7",
-					"--upstream-text-muted": "#898781",
-					"--upstream-fill-ghost-selected": "rgb(255 255 255 / 0.15)",
-					"--upstream-border": "hsl(0 0% 100% / 0.1)",
-					"--upstream-surface-popover": "#20201f",
-					"--upstream-fill-danger": "#d03b3b",
-					"--pro-tint": "#785ee833",
-					"--border-pro": "#785ee839",
-					"--palette-selected": null,
-				},
-			},
-		);
-	});
-
-	it("--menu-shadow's light ring is upstream's fizzy --cds-border, #00000014, under fizzy-lake color", () =>
-	{
-		expect(tokens(block(FIZZY_LIGHT), ["--menu-shadow"])).toStrictEqual(
+		expect(tokens(block(LIGHT), ["--menu-shadow"])).toStrictEqual(
 			{
 				"--menu-shadow": "0 0 0 1px #00000014, 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08)",
 			},
@@ -460,7 +366,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 			},
 		);
 	});
-	it("sets the Artifacts covers' cds palette steps to upstream's unconditional 2026-11-21 ramp (pure-gray cds-gray), with no fizzy-lake restatement", () =>
+
+	it("sets the Artifacts covers' cds palette steps to upstream's unconditional 2026-11-21 ramp (pure-gray cds-gray)", () =>
 	{
 		const names = ["gray", "blue", "orange", "violet", "red"].flatMap((hue) =>
 			[100, 200, 600, 700].map((step) => `--color-cds-${hue}-${step}`),
@@ -468,8 +375,8 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		expect(
 			{
 				base: tokens(block("@theme"), names),
-				fizzyLight: tokens(block(FIZZY_LIGHT), names),
-				fizzyDark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
@@ -496,11 +403,12 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 					"--color-cds-red-600": "#a42528",
 					"--color-cds-red-700": "#761a1c",
 				},
-				fizzyLight: Object.fromEntries(names.map((name) => [name, null])),
-				fizzyDark: Object.fromEntries(names.map((name) => [name, null])),
+				light: Object.fromEntries(names.map((name) => [name, null])),
+				dark: Object.fromEntries(names.map((name) => [name, null])),
 			},
 		);
 	});
+
 	it("shadow-lg is upstream's cds --cds-shadow-lg: the Artifacts cover's front sheet (read live 2026-11-01/03)", () =>
 	{
 		expect(
@@ -553,21 +461,16 @@ describe("fizzy-lake color tokens (upstream data-cds-fizzy-lake~=color)", () =>
 		);
 	});
 
-	it("--control-ink is upstream's fizzy --cds-fizzy-lake-color-control-ink (text-primary), unset with color off", () =>
+	it("--control-ink is upstream's fizzy --cds-fizzy-lake-color-control-ink (text-primary)", () =>
 	{
 		const names = ["--control-ink"] as const;
 		expect(
 			{
-				base: tokens(block(":root"), names),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
-				base:
-				{
-					"--control-ink": null,
-				},
 				light:
 				{
 					"--control-ink": "var(--color-primary)",
@@ -679,7 +582,7 @@ describe("fizzy-lake color tokens under prefers-contrast: more", () =>
 		);
 	});
 
-	it("raises the field ring and hover ring to alpha-5 / alpha-6, leaving the base rings alone", () =>
+	it("raises the field ring and hover ring to alpha-5 / alpha-6", () =>
 	{
 		const names = ["--field-ring-shadow", "--field-hover-shadow"] as const;
 		expect(
@@ -702,12 +605,12 @@ describe("fizzy-lake color tokens under prefers-contrast: more", () =>
 				},
 				base:
 				{
-					"--field-ring-shadow": "inset 0 0 0 1px rgb(11 11 11 / 0.1)",
+					"--field-ring-shadow": "inset 0 0 0 1px #00000014",
 					"--field-hover-shadow": "inset 0 0 0 1px rgb(11 11 11 / 0.2)",
 				},
 				baseDark:
 				{
-					"--field-ring-shadow": "inset 0 0 0 1px hsl(0 0% 100% / 0.1)",
+					"--field-ring-shadow": "inset 0 0 0 1px #ffffff0a",
 					"--field-hover-shadow": "inset 0 0 0 1px hsl(0 0% 100% / 0.2)",
 				},
 			},
@@ -751,8 +654,6 @@ describe("fizzy-lake color tokens under prefers-contrast: more", () =>
 				utility: tokens(block("@theme inline"), ["--color-checkbox-edge", "--color-checkbox-edge-hover"]),
 				base: tokens(block(":root"), names),
 				baseDark: tokens(block(".dark"), names),
-				fizzy: tokens(block(FIZZY_LIGHT), names),
-				fizzyDark: tokens(block(FIZZY_DARK), names),
 				...contrastTokens(names),
 			},
 		).toStrictEqual(
@@ -768,16 +669,6 @@ describe("fizzy-lake color tokens under prefers-contrast: more", () =>
 					"--checkbox-edge-hover": null,
 				},
 				baseDark:
-				{
-					"--checkbox-edge": null,
-					"--checkbox-edge-hover": null,
-				},
-				fizzy:
-				{
-					"--checkbox-edge": null,
-					"--checkbox-edge-hover": null,
-				},
-				fizzyDark:
 				{
 					"--checkbox-edge": null,
 					"--checkbox-edge-hover": null,
@@ -821,26 +712,14 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 {
 	const both = (names: readonly string[]) => (
 	{
-		base: tokens(block(":root"), names),
-		baseDark: tokens(block(".dark"), names),
-		light: tokens(block(FIZZY_LIGHT), names),
-		dark: tokens(block(FIZZY_DARK), names),
+		light: tokens(block(LIGHT), names),
+		dark: tokens(block(DARK), names),
 	});
 
-	it("the card outline and field ring are the fizzy border, keeping the pre-rollout 10% rings", () =>
+	it("the card outline and field ring are the fizzy border", () =>
 	{
 		expect(both(["--card-outline", "--field-ring-shadow"])).toStrictEqual(
 			{
-				base:
-				{
-					"--card-outline": "rgb(11 11 11 / 0.1)",
-					"--field-ring-shadow": "inset 0 0 0 1px rgb(11 11 11 / 0.1)",
-				},
-				baseDark:
-				{
-					"--card-outline": "hsl(0 0% 100% / 0.1)",
-					"--field-ring-shadow": "inset 0 0 0 1px hsl(0 0% 100% / 0.1)",
-				},
 				light:
 				{
 					"--card-outline": "#00000014",
@@ -861,27 +740,19 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 	{
 		expect(both(["--banner-line"])).toStrictEqual(
 			{
-				base:
+				light:
 				{
 					"--banner-line": "var(--upstream-alpha-2)",
 				},
-				baseDark:
-				{
-					"--banner-line": "#ffffff1f",
-				},
-				light:
-				{
-					"--banner-line": null,
-				},
 				dark:
 				{
-					"--banner-line": null,
+					"--banner-line": "#ffffff1f",
 				},
 			},
 		);
 	});
 
-	it("the contrast:more field ring still comes after the fizzy blocks, so it wins", () =>
+	it("the contrast:more field ring still comes after the base blocks, so it wins", () =>
 	{
 		const beforeContrast = (selector: string) =>
 		{
@@ -890,13 +761,13 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 		};
 		expect(
 			{
-				fizzyLightBeforeContrast: beforeContrast(FIZZY_LIGHT),
-				fizzyDarkBeforeContrast: beforeContrast(FIZZY_DARK),
+				lightBeforeContrast: beforeContrast(LIGHT),
+				darkBeforeContrast: beforeContrast(DARK),
 			},
 		).toStrictEqual(
 			{
-				fizzyLightBeforeContrast: true,
-				fizzyDarkBeforeContrast: true,
+				lightBeforeContrast: true,
+				darkBeforeContrast: true,
 			},
 		);
 	});
@@ -905,16 +776,6 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 	{
 		expect(both(["--approval-card-shadow"])).toStrictEqual(
 			{
-				base:
-				{
-					"--approval-card-shadow":
-						"0 0 0 1px rgb(11 11 11 / 0.1), 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.08)",
-				},
-				baseDark:
-				{
-					"--approval-card-shadow":
-						"0 0 0 1px hsl(0 0% 100% / 0.1), 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.3)",
-				},
 				light:
 				{
 					"--approval-card-shadow": "0 0 0 1px #00000014, 0 1px 2px #0b0b0b0f, 0 2px 8px #0b0b0b14",
@@ -931,24 +792,6 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 	{
 		expect(both(["--upstream-shadow-panel-sm", "--panel-md-shadow", "--panel-lg-shadow"])).toStrictEqual(
 			{
-				base:
-				{
-					"--upstream-shadow-panel-sm":
-						"inset 0 0 0 0 rgb(11 11 11 / 0.1), 0 0 0 1px rgb(11 11 11 / 0.1), 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(11 11 11 / 0.08)",
-					"--panel-md-shadow":
-						"0 0 0 1px rgb(11 11 11 / 0.1), 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(11 11 11 / 0.08)",
-					"--panel-lg-shadow":
-						"0 0 0 1px rgb(11 11 11 / 0.1), 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(11 11 11 / 0.08)",
-				},
-				baseDark:
-				{
-					"--upstream-shadow-panel-sm":
-						"inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(11 11 11 / 0.06), 0 2px 8px rgb(0 0 0 / 0.24)",
-					"--panel-md-shadow":
-						"inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(0 0 0 / 0.24)",
-					"--panel-lg-shadow":
-						"inset 0 0 0 1px hsl(0 0% 100% / 0.1), 0 4px 8px 0 rgb(11 11 11 / 0.08), 0 12px 28px -2px rgb(0 0 0 / 0.24)",
-				},
 				light:
 				{
 					"--upstream-shadow-panel-sm":
@@ -975,29 +818,17 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 	{
 		expect(both(["--sb-field-ring", "--sb-field-hover", "--sb-field-hover-ring"])).toStrictEqual(
 			{
-				base:
-				{
-					"--sb-field-ring": "rgb(11 11 11 / 0.1)",
-					"--sb-field-hover": "rgb(11 11 11 / 0.05)",
-					"--sb-field-hover-ring": "rgb(11 11 11 / 0.1)",
-				},
-				baseDark:
-				{
-					"--sb-field-ring": "hsl(0 0% 100% / 0.1)",
-					"--sb-field-hover": "hsl(0 0% 100% / 0.14)",
-					"--sb-field-hover-ring": "transparent",
-				},
 				light:
 				{
 					"--sb-field-ring": "#00000014",
 					"--sb-field-hover": "#00000013",
-					"--sb-field-hover-ring": null,
+					"--sb-field-hover-ring": "rgb(11 11 11 / 0.1)",
 				},
 				dark:
 				{
 					"--sb-field-ring": "#ffffff0a",
 					"--sb-field-hover": "#ffffff37",
-					"--sb-field-hover-ring": null,
+					"--sb-field-hover-ring": "transparent",
 				},
 			},
 		);
@@ -1101,25 +932,17 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 		] as const;
 		expect(
 			{
-				base: tokens(block(":root"), names),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
-				base:
-				{
-					"--upstream-fill-disabled": "var(--upstream-alpha-1)",
-					"--upstream-text-button-disabled": null,
-					"--upstream-icon-only-disabled": null,
-					"--upstream-opacity-disabled": "0.4",
-				},
 				light:
 				{
 					"--upstream-fill-disabled": "#00000006",
 					"--upstream-text-button-disabled": "#0007",
 					"--upstream-icon-only-disabled": "#0006",
-					"--upstream-opacity-disabled": null,
+					"--upstream-opacity-disabled": "0.4",
 				},
 				dark:
 				{
@@ -1132,38 +955,26 @@ describe("fizzy-lake color rings (upstream --cds-border = --cds-ring-color)", ()
 		);
 	});
 
-	it("bg-fill-card is upstream's --cds-fill-card on every .cds-root (wash ink 3.5% light / 3% dark); bg-fill-card-hover is wash ink 6% in light and bg-neutral in dark, with or without fizzy color", async () =>
+	it("bg-fill-card is upstream's --cds-fill-card on every .cds-root (wash ink 3.5% light / 3% dark); bg-fill-card-hover is wash ink 6% in light and bg-neutral in dark", async () =>
 	{
 		const names = ["--upstream-fill-card", "--upstream-fill-card-hover"] as const;
 		expect(
 			{
-				base: tokens(block(":root"), names),
-				baseDark: tokens(block(".dark"), names),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 				utilities: await compileAll(["bg-fill-card", "not-touch:bg-fill-card", "bg-fill-card-hover"]),
 			},
 		).toStrictEqual(
 			{
-				base:
+				light:
 				{
 					"--upstream-fill-card": "color-mix(in srgb, #000 3.5%, transparent)",
 					"--upstream-fill-card-hover": "color-mix(in srgb, #000 6%, transparent)",
 				},
-				baseDark:
+				dark:
 				{
 					"--upstream-fill-card": "color-mix(in srgb, #fff 3%, transparent)",
 					"--upstream-fill-card-hover": "var(--upstream-bg-neutral)",
-				},
-				light:
-				{
-					"--upstream-fill-card": null,
-					"--upstream-fill-card-hover": null,
-				},
-				dark:
-				{
-					"--upstream-fill-card": null,
-					"--upstream-fill-card-hover": null,
 				},
 				utilities:
 				{

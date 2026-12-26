@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import {describe, expect, it} from "vite-plus/test";
-import {readFileSync} from "node:fs";
+import {readdirSync, readFileSync} from "node:fs";
+import {join} from "node:path";
 import {Route} from "../src/routes/__root";
 
 describe("root route head", () =>
@@ -33,11 +34,24 @@ describe("root route head", () =>
 		expect(svg).not.toContain("width='32' height='32'");
 	});
 
-	it("marks the document with the fizzy-lake parts, and no data-density or data-flat-look (upstream retired both)", () =>
+	it("puts no data-cds-fizzy-lake, data-density or data-flat-look on the document (upstream retired all three), and names none in src", () =>
 	{
 		const source = readFileSync("src/routes/__root.tsx", "utf8");
 		expect(source.match(/<html\s[^>]*>/g)?.map((tag) => tag.replace(/\s+/g, " ").replace(" >", ">"))).toStrictEqual(
-			['<html lang="en" data-cds-fizzy-lake={FIZZY_LAKE_ATTRIBUTE} suppressHydrationWarning>'],
+			['<html lang="en" suppressHydrationWarning>'],
 		);
+		expect(
+			readdirSync(
+				"src",
+				{
+					recursive: true,
+					encoding: "utf8",
+				},
+			).filter(
+				(file) =>
+					/\.(tsx?|css)$/.test(file) &&
+					/data-cds-fizzy-lake|\[data-flat-look|data-density/.test(readFileSync(join("src", file), "utf8")),
+			),
+		).toStrictEqual([]);
 	});
 });

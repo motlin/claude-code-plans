@@ -3,7 +3,6 @@
 import {cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
-import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
@@ -67,7 +66,7 @@ const RECORDS = [
 	},
 ];
 
-function rowMarkers(parts?: readonly FizzyLakePart[]):
+function rowMarkers():
 {
 	kind: string | undefined;
 	replyType: string | null;
@@ -75,17 +74,14 @@ function rowMarkers(parts?: readonly FizzyLakePart[]):
 }[]
 {
 	const {lines, toolResultMap} = processTranscript(RECORDS);
-	const chat = (
+	const {container} = render(
 		<SessionChat
 			sessionId="test-session"
 			lines={lines}
 			toolResultMap={toolResultMap}
 			showCompactSummaries
 			showTranscriptOnly
-		/>
-	);
-	const {container} = render(
-		parts === undefined ? chat : <FizzyLakeContext.Provider value={parts}>{chat}</FizzyLakeContext.Provider>,
+		/>,
 	);
 	return [...container.querySelectorAll<HTMLElement>("[data-testid=transcript-row]")].map((row) =>
 	{
@@ -113,22 +109,6 @@ describe("assistant reply prose carries upstream's flat Prose attributes (cds-ty
 	it("marks the assistant reply's markdown root, never the row or the user prompt", () =>
 	{
 		expect(rowMarkers()).toStrictEqual([
-			{
-				kind: "human",
-				replyType: null,
-				prose: null,
-			},
-			{
-				kind: "assistant_text",
-				replyType: null,
-				prose: REPLY_PROSE,
-			},
-		]);
-	});
-
-	it("marks the reply prose the same with type off (upstream retired the gate)", () =>
-	{
-		expect(rowMarkers(["color"])).toStrictEqual([
 			{
 				kind: "human",
 				replyType: null,

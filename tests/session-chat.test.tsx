@@ -875,8 +875,8 @@ describe("SessionChat tool card chrome", () =>
 			},
 		).toStrictEqual(
 			{
-				lightOutline: "rgb(11 11 11 / 0.1)",
-				darkOutline: "hsl(0 0% 100% / 0.1)",
+				lightOutline: "#00000014",
+				darkOutline: "#ffffff0a",
 				lightCodeCardBg: "hsl(60 14% 99%)",
 				darkCodeCardBg: "#151515",
 				outlineRing: true,
@@ -1754,7 +1754,7 @@ function rowHeaderChildren(
 	}));
 }
 
-const MUTED_LABEL = "text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
+const MUTED_LABEL = "text-body text-secondary";
 const FAILED_SUFFIX =
 {
 	text: "Failed",
@@ -1768,8 +1768,7 @@ const STOPPED_SUFFIX =
 const ROW_CHEVRON =
 {
 	text: "",
-	className:
-		"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&_svg]:size-4",
+	className: "shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&_svg]:size-4",
 };
 
 describe("SessionChat tool row permission decision", () =>
@@ -2634,7 +2633,7 @@ describe("SessionChat Skill row label", () =>
 				spans: [
 					"shrink-0 text-body text-secondary",
 					"truncate min-w-0 text-body text-primary",
-					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+					"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 				],
 				name: true,
 			},
@@ -2668,10 +2667,10 @@ describe("SessionChat Skill row label", () =>
 			{
 				text: ["Running skill", "/nextdns:report", "Failed", ""],
 				spans: [
-					"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
+					"shrink-0 text-body text-secondary",
 					"truncate min-w-0 text-body text-secondary",
 					"shrink-0 text-body text-danger",
-					"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+					"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 				],
 				code: false,
 				oldLabel: false,
@@ -2738,37 +2737,22 @@ describe("SessionChat failed tool row label text", () =>
 		).toStrictEqual(
 			{
 				failedEdit: [
-					[
-						"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"Editing",
-					],
+					["shrink-0 text-body text-secondary", "Editing"],
 					[ARGUMENT, "cache.ts"],
 					["shrink-0 text-body text-danger", "Failed"],
 				],
 				okEdit: [
-					[
-						"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"Edited",
-					],
+					["shrink-0 text-body text-secondary", "Edited"],
 					[ARGUMENT, "cache.ts"],
 				],
 				failedGrep: [
-					[
-						"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"Searching",
-					],
+					["shrink-0 text-body text-secondary", "Searching"],
 					["truncate min-w-0 text-body text-primary", "alice"],
 					["shrink-0 text-body text-danger", "Failed"],
 				],
 				okGrep: [
-					[
-						"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"Searched",
-					],
-					[
-						"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"alice",
-					],
+					["shrink-0 text-body text-secondary", "Searched"],
+					["truncate min-w-0 text-body text-secondary", "alice"],
 				],
 			},
 		);
@@ -2810,18 +2794,10 @@ describe("SessionChat failed tool row label text", () =>
 		).toStrictEqual(
 			{
 				failed: [
-					[
-						"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"Install dependencies and build",
-					],
+					["truncate min-w-0 text-body text-secondary", "Install dependencies and build"],
 					["shrink-0 text-body text-danger", "Failed"],
 				],
-				ok: [
-					[
-						"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"Installed dependencies and built",
-					],
-				],
+				ok: [["truncate min-w-0 text-body text-secondary", "Installed dependencies and built"]],
 			},
 		);
 	});
@@ -2842,10 +2818,7 @@ describe("SessionChat failed tool row label text", () =>
 		);
 
 		expect(toolRowLabelSpans(html)).toStrictEqual([
-			[
-				"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-				"Using sentry: search issues",
-			],
+			["shrink-0 text-body text-secondary", "Using sentry: search issues"],
 			["truncate min-w-0 text-body text-primary", "unhandled"],
 			["shrink-0 text-body text-danger", "Failed"],
 		]);
@@ -2854,8 +2827,7 @@ describe("SessionChat failed tool row label text", () =>
 
 describe("SessionChat file-param tool row argument", () =>
 {
-	const VERB =
-		"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
+	const VERB = "shrink-0 text-body text-secondary";
 
 	it("sets a file argument in the sans body face, matching upstream Read/Edit rows", () =>
 	{
@@ -3052,10 +3024,8 @@ describe("SessionChat file-param tool row argument", () =>
 
 describe("SessionChat Agent row label", () =>
 {
-	const VERB =
-		"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
-	const DESCRIPTION =
-		"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
+	const VERB = "shrink-0 text-body text-secondary";
+	const DESCRIPTION = "truncate min-w-0 text-body text-secondary";
 
 	const agentRecords = toolCallRecords([
 		{
@@ -3266,10 +3236,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 				tabIndex: "0",
 				ariaExpanded: null,
 				spans: [
-					[
-						"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-						"Ran agent",
-					],
+					["shrink-0 text-body text-secondary", "Ran agent"],
 					[`truncate min-w-0 text-body ${AGENT_META_UNDERLINE} text-primary`, "Commit lazy allocation fixup"],
 					[MODEL_BADGE_CLASS, "Haiku 4.5"],
 				],
@@ -3651,10 +3618,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 		{
 			state: "failed",
 			records: toolResultRecords(AGENT_CALL, "Fabricated failure", true),
-			expectedClasses: [
-				"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-				"shrink-0 text-body text-danger",
-			],
+			expectedClasses: ["truncate min-w-0 text-body text-secondary", "shrink-0 text-body text-danger"],
 		},
 	])("preserves the $state resolved agent label treatment", ({records, expectedClasses}) =>
 	{
@@ -3736,8 +3700,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 
 describe("SessionChat Bash row label", () =>
 {
-	const PHRASE =
-		"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
+	const PHRASE = "truncate min-w-0 text-body text-secondary";
 
 	const bashLabel = (input: Record<string, unknown>) =>
 		toolRowLabelSpans(
@@ -3855,10 +3818,7 @@ describe("SessionChat Bash row label", () =>
 				),
 			),
 		).toStrictEqual([
-			[
-				"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-				"Running",
-			],
+			["shrink-0 text-body text-secondary", "Running"],
 			["truncate min-w-0 text-body text-primary", "pnpm run build"],
 			["shrink-0 text-body text-danger", "Failed"],
 		]);
@@ -3867,10 +3827,8 @@ describe("SessionChat Bash row label", () =>
 
 describe("SessionChat tool row verbs", () =>
 {
-	const SECONDARY =
-		"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
-	const SECONDARY_PARAM =
-		"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
+	const SECONDARY = "shrink-0 text-body text-secondary";
+	const SECONDARY_PARAM = "truncate min-w-0 text-body text-secondary";
 
 	it("labels every row with an upstream verb phrase instead of the raw tool name", () =>
 	{
@@ -4038,10 +3996,8 @@ describe("SessionChat tool row verbs", () =>
 
 describe("SessionChat tool rows labelled from the tool result", () =>
 {
-	const SECONDARY =
-		"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
-	const SECONDARY_PARAM =
-		"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary";
+	const SECONDARY = "shrink-0 text-body text-secondary";
+	const SECONDARY_PARAM = "truncate min-w-0 text-body text-secondary";
 
 	const withToolUseResult = (
 		call:
@@ -4331,30 +4287,30 @@ describe("SessionChat tool row hover treatment", () =>
 	it("mutes a collapsed successful row and lifts its verb, param and chevron to secondary on group hover", () =>
 	{
 		expect(rowHeaderSpanClasses(renderTranscript(failedToolCallRecords(false)))).toStrictEqual([
-			"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-			"truncate min-w-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+			"shrink-0 text-body text-secondary",
+			"truncate min-w-0 text-body text-secondary",
+			"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 		]);
 	});
 
 	it('lifts a failed row\'s label on hover like any row while its "Failed" stays danger red', () =>
 	{
 		expect(rowHeaderSpanClasses(renderTranscript(failedToolCallRecords(true)))).toStrictEqual([
-			"shrink-0 text-body text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
+			"shrink-0 text-body text-secondary",
 			"truncate min-w-0 text-body text-primary",
 			"shrink-0 text-body text-danger",
-			"shrink-0 -ms-1 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+			"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
 		]);
 	});
 
 	it("colors the collapsed group summary muted from its wrapper so the whole label lifts on hover", () =>
 	{
 		expect(rowHeaderSpanClasses(renderTranscript(groupedToolCallRecords()))).toStrictEqual([
-			"inline-flex items-center gap-g3 min-w-0 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary group-has-[&gt;[data-cds-row-toggle]:focus-visible]/tool:text-secondary",
+			"inline-flex items-center gap-g3 min-w-0 text-secondary",
 			"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-body",
 			// The Phrases span leads with data-cds-phrases, so the helper reads no class; the next test covers it.
 			"",
-			"shrink-0 text-secondary group-hover/tool:text-secondary group-focus-visible/tool:text-secondary group-has-[&gt;[data-cds-row-toggle]:focus-visible]/tool:text-secondary [&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
+			"shrink-0 text-secondary [&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
 		]);
 	});
 
@@ -5237,13 +5193,7 @@ describe("SessionChat auto-mode blocked specimens (live upstream, 2026-11-05)", 
 						className: "truncate min-w-0 text-body text-secondary",
 					},
 					BLOCKED,
-					{
-						...ROW_CHEVRON,
-						className: ROW_CHEVRON.className.replace(
-							" group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-							"",
-						),
-					},
+					ROW_CHEVRON,
 				],
 				reason: "Blocked by auto mode: [Credential Materialization]",
 				rawOutput: false,
@@ -5263,13 +5213,7 @@ describe("SessionChat auto-mode blocked specimens (live upstream, 2026-11-05)", 
 						className: "truncate min-w-0 text-body text-secondary",
 					},
 					BLOCKED,
-					{
-						...ROW_CHEVRON,
-						className: ROW_CHEVRON.className.replace(
-							" group-hover/tool:text-secondary group-focus-visible/tool:text-secondary",
-							"",
-						),
-					},
+					ROW_CHEVRON,
 				],
 				reason: "This did not run because auto mode’s check had no usable answer.",
 				rawOutput: false,

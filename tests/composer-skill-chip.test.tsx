@@ -6,7 +6,6 @@ import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
 import type {SlashCommand} from "../src/lib/slash-commands";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
-import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
 beforeAll(async () =>
@@ -34,22 +33,15 @@ const COMMANDS: SlashCommand[] = [
 	},
 ];
 
-function setup(parts?: readonly FizzyLakePart[])
+function setup()
 {
-	const composer = (
+	render(
 		<Composer
 			variant="session"
 			draftKey="session-alice"
 			onSend={vi.fn<(prompt: string) => void>()}
 			slashCommands={COMMANDS}
-		/>
-	);
-	render(
-		parts === undefined ? (
-			composer
-		) : (
-			<FizzyLakeContext.Provider value={parts}>{composer}</FizzyLakeContext.Provider>
-		),
+		/>,
 	);
 	return screen.getByRole<HTMLTextAreaElement>(
 		"textbox",
@@ -472,45 +464,6 @@ describe("Composer skill chip", () =>
 			fireEvent.select(textarea);
 			return textarea;
 		}
-
-		it("keeps the pre-rollout opaque bg-accent highlight without fizzy-lake color", () =>
-		{
-			const textarea = setup(["type"]);
-			accept(textarea, "/mo");
-			fireEvent.change(
-				textarea,
-				{
-					target:
-					{
-						value: "/model",
-					},
-				},
-			);
-			textarea.focus();
-			textarea.setSelectionRange(6, 6);
-			fireEvent.select(textarea);
-			const before = highlightClass();
-
-			fireEvent.keyDown(
-				textarea,
-				{
-					key: "Backspace",
-				},
-			);
-
-			expect(
-				{
-					before,
-					highlight: highlightClass(),
-				},
-			).toStrictEqual(
-				{
-					before: "absolute -inset-y-0.5 -start-0.5 -end-1 rounded-r5 pointer-events-none group-hover/chip:[@media(hover:hover)]:bg-upstream-accent-pressed group-data-[card-open]/chip:bg-upstream-accent-pressed",
-					highlight:
-						"absolute -inset-y-0.5 -start-0.5 -end-1 rounded-r5 pointer-events-none bg-upstream-accent-pressed",
-				},
-			);
-		});
 
 		it("selects the chip on the first Backspace instead of deleting a character", () =>
 		{

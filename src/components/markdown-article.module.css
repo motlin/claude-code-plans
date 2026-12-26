@@ -17,14 +17,13 @@
 	white-space: normal;
 }
 
-/* Transcript prose follows Settings ▸ Transcript text size at upstream's prose scale: 15/22, 16/24 and
-   18/27 at Small, Medium and Large, or 14/20, 15/21 and 16/22 under fizzy-lake `type`
-   (src/lib/appearance.ts). Leadings are absolute rem, as upstream's are. Plan pages and other markdown
+/* Transcript prose follows Settings ▸ Transcript text size at upstream's prose scale: 14/20, 15/21 and
+   16/22 at Small, Medium and Large (src/lib/appearance.ts). Leadings are absolute rem, as upstream's are. Plan pages and other markdown
    keep the fixed size. */
 :global(.transcript-text) .markdown
 {
-	--md-prose-size: var(--transcript-comfortable-text-size, 1rem);
-	--md-prose-leading: var(--transcript-comfortable-leading, 1.5rem);
+	--md-prose-size: var(--transcript-comfortable-text-size, 0.9375rem);
+	--md-prose-leading: var(--transcript-comfortable-leading, 1.3125rem);
 }
 
 .markdown h1,
@@ -613,8 +612,8 @@
 	text-align: left;
 }
 
-/* Upstream fizzy-lake color: prose th/td borders read --cds-fizzy-lake-color-message-line. The weight is
-   upstream's prose label weight: bold 600 under fizzy-lake type (see the axis block below), else medium. */
+/* Upstream: prose th/td borders read --cds-fizzy-lake-color-message-line. The weight is
+   upstream's prose label weight: bold 600 (see the axis block below). */
 .markdown th
 {
 	font-size: var(--md-prose-size);
@@ -1089,7 +1088,7 @@
 
 /* Upstream's prose wght axes (`.prose` + `@scope(.prose)` in the c6a992d55 sheet): body, semibold headings,
    bold strong and medium table headers. They only bite in dark, where the axis tokens are set. Prose drops the
-   fizzy-lake type header axis, so headings use the semibold axis in both type modes. */
+   type header axis, so headings use the semibold axis. */
 .markdown
 {
 	--cds-font-axis-wght: var(--cds-font-axis-wght-body, var(--cds-font-axis-wght-regular,));
@@ -1103,7 +1102,7 @@
 	font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 }
 
-/* Upstream's held bold (c6a992d55 @scope(.prose)): under fizzy-lake type (`--cds-prose-quiet` empty, see
+/* Upstream's held bold (c6a992d55 @scope(.prose)): while `--cds-prose-quiet` is empty (see
    globals.css) th and bare strong/b swap the bold axis for "wght" 580 then the semibold axis, so the list ends on
    the dark semibold 540 and light draws 580. Elsewhere the held value is invalid and the plain bold axis stays.
    Inline code inside them carries the same axes. */
@@ -1115,7 +1114,7 @@
 	--_prose-code-axes: var(--_prose-bold-held) "GRAD" 0;
 }
 
-/* Upstream's label weight and axis for th and a table's first-column strong: bold under fizzy-lake type. */
+/* Upstream's label weight and axis for th and a table's first-column strong: bold. */
 .markdown :is(th, tbody > tr > td:first-child > strong)
 {
 	--_prose-label-weight: var(--cds-prose-quiet) var(--cds-font-weight-bold, 600);
@@ -1193,17 +1192,13 @@
 }
 
 /* Upstream's serif reply heading reset (shared-styles BM0lMNTW, c6a992d55):
-   `html[data-cds-fizzy-lake~=type]:not([data-atkinson-font],[data-dyslexic-font]):not([data-reply-face=interface])
+   `html:not([data-atkinson-font],[data-dyslexic-font]):not([data-reply-face=interface])
    .prose:not([data-prose-font]) { --cds-font-weight-header: initial; --cds-font-axis-wght-header: initial }`.
    Live prose (2026-11-21) no longer reads that token, so the reset only lands headings on the same semibold 580;
    th and body strong stay at bold 600 above. Deliberately left out:
    the Windows/Linux `--cds-reply-weight-floor` rules (no local OS meaning) and the System-font role weight and
    axis reset (rule 3), since local prose has no role weights to reset. */
-:global(
-		html[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]):not(
-				[data-reply-face="interface"]
-			)
-	)
+:global(html:not([data-atkinson-font], [data-dyslexic-font]):not([data-reply-face="interface"]))
 	:global([data-transcript-prose])
 	.markdown
 	:is(h1, h2, h3, h4, h5, h6)

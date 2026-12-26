@@ -8,7 +8,7 @@ const css = readFileSync("src/components/markdown-article.module.css", "utf8")
 	.replace(/(?<=\() | (?=\))/g, "");
 
 const GATE =
-	':global(html[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]):not([data-reply-face="interface"])) :global([data-transcript-prose]) .markdown :is(h1, h2, h3, h4, h5, h6)';
+	':global(html:not([data-atkinson-font], [data-dyslexic-font]):not([data-reply-face="interface"])) :global([data-transcript-prose]) .markdown :is(h1, h2, h3, h4, h5, h6)';
 const SELECTOR = GATE;
 
 function ruleBody(selector: string): string | null

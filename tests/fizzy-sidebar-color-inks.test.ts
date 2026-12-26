@@ -61,7 +61,7 @@ function topLevel(selector: string): boolean
 	return styles.includes(`\n${selector.split(",")[0]!.trim()}`);
 }
 
-const FZ = ':root[data-cds-fizzy-lake~="color"] .dframe-sidebar';
+const FZ = ".dframe-sidebar";
 const SLOT = `${FZ} .df-leading-slot`;
 const INHERIT = [
 	`${FZ} :is(.group, [data-row]):focus-visible .df-leading-slot`,
@@ -115,8 +115,8 @@ describe("fizzy sidebar color inks", () =>
 		expect(rule("[data-hub-rail] [data-sidebar-group-label] [data-group-mark]")).toStrictEqual(
 			{
 				"--color-ink-muted": "var(--upstream-text-muted)",
-				"--muted-as-secondary": "var(--fizzy-lake-color-secondary, var(--upstream-text-muted))",
-				"--color-secondary": "var(--fizzy-lake-color-secondary, var(--upstream-text-muted))",
+				"--muted-as-secondary": "var(--fizzy-lake-color-secondary)",
+				"--color-secondary": "var(--fizzy-lake-color-secondary)",
 			},
 		);
 	});

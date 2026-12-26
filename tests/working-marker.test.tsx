@@ -6,7 +6,6 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {WorkingMarker} from "../src/components/working-marker";
 import {LABEL_HOLD_DEFAULT_MS} from "../src/hooks/use-held-label";
 import {TURN_STATUS_SETTLE_MS} from "../src/lib/turn-status-hold";
-import {FizzyLakeContext} from "../src/lib/fizzy-lake";
 import {createStreamDropStore, EventStreamStatusContext} from "../src/hooks/use-claude-events";
 import {type WorkingMarkerSignals} from "../src/components/use-working-marker-state";
 import {useWorkingMarkerState} from "../src/components/use-working-marker-state";
@@ -1544,19 +1543,10 @@ describe("WorkingMarker", () =>
 		expect(visibleLineText(container)).toStrictEqual("7s·49.7K tokens");
 	});
 
-	it.each([
-		{
-			parts: undefined,
-			ink: "text-secondary",
-		},
-		{
-			parts: ["type"] as const,
-			ink: "text-ink-muted",
-		},
-	])("inks the stats and separator $ink at rest (fizzy-lake parts $parts), as upstream's KH()", ({parts, ink}) =>
+	it("inks the stats and separator text-secondary at rest, as upstream's KH()", () =>
 	{
 		stubReducedMotion(false);
-		const marker = (
+		const {container} = render(
 			<WorkingMarker
 				state={
 				{
@@ -1568,21 +1558,14 @@ describe("WorkingMarker", () =>
 					elapsedSeconds: 12,
 				}}
 				tokens={52_500}
-			/>
-		);
-		const {container} = render(
-			parts === undefined ? (
-				marker
-			) : (
-				<FizzyLakeContext.Provider value={parts}>{marker}</FizzyLakeContext.Provider>
-			),
+			/>,
 		);
 		const status = container.querySelector('[data-cds="TurnStatus"]');
 		expect(
 			[...(status?.querySelectorAll(".tabular-nums") ?? [])].map((el) => [
 				el.textContent,
-				el.classList.contains(ink),
-				el.classList.contains(ink === "text-secondary" ? "text-ink-muted" : "text-secondary"),
+				el.classList.contains("text-secondary"),
+				el.classList.contains("text-ink-muted"),
 			]),
 		).toStrictEqual([
 			["12s", true, false],

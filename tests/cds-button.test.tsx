@@ -17,8 +17,7 @@ import
 } from "../src/components/ui/cds-button";
 import {compileAll, loadDesignSystem} from "./helpers/tailwind-design-system";
 
-const STACKS =
-	':where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *))';
+const STACKS = ":not(:where([data-cds-theme], [data-cds-theme] *))";
 
 /** The candidates sorted into Tailwind's emitted rule order. */
 async function ruleOrder(candidates: readonly string[]): Promise<string[]>

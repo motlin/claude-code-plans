@@ -1,7 +1,7 @@
 /**
  * Upstream's titlebar trail controls, ghost icon-only cds Buttons: the control-token square (28px on a fine
  * pointer, 32px otherwise) at the density radius, primary ink,
- * ghost-selected with primary ink when pressed, and a squish on press. Under fizzy-lake `color` the paint is the
+ * ghost-selected with primary ink when pressed, and a squish on press. Under `stacks:` the paint is the
  * ghost-button hover for hover and press alike, and only box-shadow transitions (upstream bcb2865eb1).
  */
 export const TITLEBAR_ICON_BUTTON_CLASS =

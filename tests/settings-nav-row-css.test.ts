@@ -15,14 +15,12 @@ function rule(selector: string): string | null
 
 describe("settings nav row CSS (upstream S6 / Mc)", () =>
 {
-	it("re-points the text-*-control ink at text-primary under fizzy-lake color", () =>
+	it("re-points the text-*-control ink at text-primary", () =>
 	{
 		expect(
 			{
 				utility: rule("@utility text-secondary-control"),
-				ink: /:root\[data-cds-fizzy-lake~="color"\]\s*\{[^}]*--control-ink: var\(--color-primary\);/.test(
-					styles,
-				),
+				ink: /\n:root\s*\{(?:(?!\n\})[^])*--control-ink: var\(--color-primary\);/.test(styles),
 			},
 		).toStrictEqual(
 			{
@@ -48,11 +46,11 @@ describe("settings nav row CSS (upstream S6 / Mc)", () =>
 		);
 	});
 
-	it("gives dialog nav rows the control weight under fizzy-lake type, rest and selected alike", () =>
+	it("gives dialog nav rows the control weight, rest and selected alike", () =>
 	{
 		expect(
 			rule(
-				':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [role="dialog"] nav :is(a, button).text-body.h-8.px-2',
+				':root:not([data-atkinson-font], [data-dyslexic-font]) [role="dialog"] nav :is(a, button).text-body.h-8.px-2',
 			),
 		).toBe(
 			'font-weight: var(--font-weight-control); --cds-font-axis-wght: var(--cds-font-axis-wght-control, var(--cds-font-axis-wght-regular)); font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);',

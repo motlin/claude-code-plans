@@ -10,7 +10,7 @@ import
 const CDS_BUTTON_BASE = `relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--upstream-radius)] whitespace-nowrap select-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${CDS_BUTTON_DISABLED}`;
 
 /**
- * A cds ghost Button's hover: the 5% ghost hover, or under fizzy colour (upstream `CL`) the stronger button ghost
+ * A cds ghost Button's hover: the 5% ghost hover, or under `stacks:` (upstream `CL`) the stronger button ghost
  * hover. For hand-copied ghost buttons that paint themselves.
  */
 export const CDS_GHOST_HOVER = "hover:bg-fill-ghost-hover stacks:hover:bg-fill-button-ghost-hover";
@@ -18,22 +18,20 @@ export const CDS_GHOST_HOVER = "hover:bg-fill-ghost-hover stacks:hover:bg-fill-b
 /*
  * The primary paints like upstream `d9`: fill-primary at rest, fill-primary-hover on hover and while its menu is open,
  * in upstream `kl`'s on-primary ink.
- * Each variant keeps its pre-fizzy hover and adds upstream's fizzy-colour paints (`sT` hover/open, `Ct` press), moved
+ * Each variant keeps its plain hover and adds upstream's `stacks:` paints (`sT` hover/open, `Ct` press), moved
  * from the paint span's `group-…/btn:` onto the self-painted button.
  *
  * Selectors are spelled literally (never interpolated) so Tailwind's source scanner sees every class:
- * - `[:root:not([data-cds-fizzy-lake~=color])_&]` is upstream's `stacks:shadow-none`: the secondary's drop shadow and
- *   inset ring only paint outside fizzy colour.
  * - `[&[aria-haspopup][aria-expanded=true]]` is upstream's open-menu state, on the button itself.
  * - `[&:disabled:not([aria-busy])]` is upstream's non-busy disabled state.
  *
  * A pressed (`aria-pressed`) secondary or ghost takes upstream's accent paint in every colour mode and, on hover under
- * fizzy colour only, one accent-layer gradient; the disabled fills still win. Like upstream, its open-menu paints (`d9`'s and `sT`'s) beat the
- * pressed accent, and a pressed button drops the fizzy press-down paints (`Ct` is only added when not pressed).
+ * `stacks:` only, one accent-layer gradient; the disabled fills still win. Like upstream, its open-menu paints (`d9`'s and `sT`'s) beat the
+ * pressed accent, and a pressed button drops the `stacks:` press-down paints (`Ct` is only added when not pressed).
  */
 const CDS_BUTTON_VARIANTS =
 {
-	secondary: `bg-fill-secondary font-control-regular [:root:not([data-cds-fizzy-lake~=color])_&]:shadow-field-drop after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] [:root:not([data-cds-fizzy-lake~=color])_&]:after:shadow-[inset_0_0_0_1px_var(--color-fill-secondary-ring)] text-primary aria-pressed:text-upstream-accent hover:bg-fill-secondary-hover [&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary-hover stacks:hover:bg-fill-secondary stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary stacks:hover:layers-1-fill-button-layer stacks:[&[aria-haspopup][aria-expanded=true]]:layers-2-fill-button-layer stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-3-fill-button-layer stacks:active:not-aria-pressed:layers-2-fill-button-layer aria-pressed:bg-upstream-accent-pressed hover:aria-pressed:bg-upstream-accent-pressed stacks:hover:aria-pressed:layers-1-upstream-accent-layer ${CDS_BUTTON_DISABLED_FILL} ${CDS_BUTTON_DISABLED_OPEN_FILL}`,
+	secondary: `bg-fill-secondary font-control-regular after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] text-primary aria-pressed:text-upstream-accent hover:bg-fill-secondary-hover [&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary-hover stacks:hover:bg-fill-secondary stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary stacks:hover:layers-1-fill-button-layer stacks:[&[aria-haspopup][aria-expanded=true]]:layers-2-fill-button-layer stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-3-fill-button-layer stacks:active:not-aria-pressed:layers-2-fill-button-layer aria-pressed:bg-upstream-accent-pressed hover:aria-pressed:bg-upstream-accent-pressed stacks:hover:aria-pressed:layers-1-upstream-accent-layer ${CDS_BUTTON_DISABLED_FILL} ${CDS_BUTTON_DISABLED_OPEN_FILL}`,
 	ghost: `font-control-regular text-primary aria-pressed:text-upstream-accent ${CDS_GHOST_HOVER} [&[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-hover stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-button-ghost-hover stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-1-fill-button-layer stacks:active:not-aria-pressed:bg-fill-button-ghost-hover stacks:active:not-aria-pressed:layers-1-fill-button-layer aria-pressed:bg-upstream-accent-pressed hover:aria-pressed:bg-upstream-accent-pressed stacks:hover:aria-pressed:layers-1-upstream-accent-layer stacks:[&:disabled:not([aria-busy])]:bg-transparent stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-transparent`,
 	/** The local destructive confirm: the danger menu fill on the primary's geometry and weight. */
 	danger: `bg-[var(--menu-danger-fill)] font-control text-[var(--menu-on-danger)] [--shortcut-cap-ink:currentColor] hover:opacity-90 ${CDS_BUTTON_DISABLED_FILL}`,
@@ -83,11 +81,11 @@ export function cdsButtonClass(variant: CdsButtonVariant, size: CdsButtonSize = 
 /** Upstream `kl` root: the `group/btn` the paint span's `group-…/btn:` selectors read, with no fill of its own. */
 const CDS_BUTTON_ROOT = `cds-reset group/btn relative isolate inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--upstream-radius)] whitespace-nowrap select-none aria-disabled:cursor-default outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${CDS_BUTTON_DISABLED}`;
 
-/** Upstream `kl` variant ink; the secondary also draws its inset 1px ring outside fizzy colour. */
+/** Upstream `kl` variant ink. */
 const CDS_BUTTON_INK =
 {
 	secondary:
-		"font-control-regular text-primary aria-pressed:text-upstream-accent after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] [:root:not([data-cds-fizzy-lake~=color])_&]:after:shadow-[inset_0_0_0_1px_var(--color-fill-secondary-ring)]",
+		"font-control-regular text-primary aria-pressed:text-upstream-accent after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit]",
 	ghost: "font-control-regular text-primary aria-pressed:text-upstream-accent",
 	danger: "font-control text-[var(--menu-on-danger)] [--shortcut-cap-ink:currentColor] hover:opacity-90",
 	primary: "font-control text-on-primary [--shortcut-cap-ink:currentColor]",
@@ -97,7 +95,7 @@ const CDS_BUTTON_INK =
 /** Upstream `iconOnly`: a square at the control height with no inline pad. */
 const CDS_BUTTON_ICON_ONLY = `aspect-square !px-0 ${CDS_ICON_ONLY_DISABLED}`;
 
-/** Upstream `Yg`: the paint span's box, its 60ms paint transition (no background fade under fizzy colour) and focus inset. */
+/** Upstream `Yg`: the paint span's box, its 60ms paint transition (no background fade under `stacks:`) and focus inset. */
 const CDS_PAINT_BASE =
 	"absolute inset-0 rounded-[inherit] transition-[background-color,box-shadow,color] stacks:transition-[box-shadow,color] duration-[60ms] ease-[cubic-bezier(.165,.84,.44,1)] group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]";
 
@@ -106,7 +104,7 @@ const CDS_PAINT_PRESSED =
 	"group-aria-pressed/btn:bg-upstream-accent-pressed group-hover/btn:group-aria-pressed/btn:bg-upstream-accent-pressed";
 
 /**
- * Upstream `wy`: a pressed `pressedVariant="selected"` ghost's grey paint, under fizzy colour only. Outside it upstream
+ * Upstream `wy`: a pressed `pressedVariant="selected"` ghost's grey paint, under `stacks:` only. Outside it upstream
  * keeps the accent paint, which these outrank.
  */
 const CDS_PAINT_SELECTED =
@@ -116,8 +114,8 @@ const CDS_PAINT_SELECTED =
 const CDS_INK_SELECTED = "stacks:aria-pressed:text-primary";
 
 /**
- * Per variant: upstream `d9` (rest, hover and open fills), `VZ` (the secondary's drop shadow), `sT` (fizzy hover,
- * open and disabled paints), `BN` (the fizzy pressed hover layer) and `pH` (no secondary shadow under fizzy colour),
+ * Per variant: upstream `d9` (rest, hover and open fills), `VZ` (the secondary's drop shadow), `sT` (`stacks:` hover,
+ * open and disabled paints), `BN` (the `stacks:` pressed hover layer) and `pH` (no secondary shadow under `stacks:`),
  * in upstream's order around the pressed paint.
  */
 const CDS_PAINT_VARIANTS =
@@ -191,7 +189,7 @@ export function cdsButtonPaintClass(variant: CdsButtonVariant, pressed: boolean,
 		.join(" ");
 }
 
-/** Upstream `VX`: the aria-hidden paint layer; a solid fill sits half a pixel in, except under fizzy colour (`CI`). */
+/** Upstream `VX`: the aria-hidden paint layer; a solid fill sits half a pixel in, except under `stacks:` (`CI`). */
 export function cdsButtonPaintLayerClass(variant: CdsButtonVariant): string
 {
 	return variant === "primary" || variant === "danger" || variant === "brand"

@@ -51,32 +51,32 @@ describe("dark palette", () =>
 			]),
 		).toStrictEqual(
 			{
-				"--upstream-page": "#151515",
+				"--upstream-page": "var(--upstream-surface-1)",
 				"--upstream-surface-0": "#0b0b0b",
-				"--upstream-surface-1": "#151515",
-				"--upstream-surface-2": "#1a1a19",
-				"--upstream-surface-3": "#20201f",
-				"--upstream-surface-popover": "#20201f",
-				"--menu-bg": "#20201f",
-				"--sb-bg": "#111",
+				"--upstream-surface-1": "#191919",
+				"--upstream-surface-2": "#1f1f1f",
+				"--upstream-surface-3": "#1f1f1f",
+				"--upstream-surface-popover": "#303030",
+				"--menu-bg": "#303030",
+				"--sb-bg": "#1f1f1f",
 				"--sb-hover": "hsl(0 0% 100% / 0.075)",
 				"--sb-selected": "hsl(0 0% 100% / 0.15)",
-				"--upstream-text-primary": "#f0efec",
-				"--upstream-text-muted": "#898781",
-				"--menu-muted": "#898781",
-				"--settings-muted": "#898781",
+				"--upstream-text-primary": "#ffffffed",
+				"--upstream-text-muted": "#fff6",
+				"--menu-muted": "var(--upstream-text-secondary)",
+				"--settings-muted": "var(--upstream-text-secondary)",
 				"--upstream-code-ink": "#ec7e7e",
 				"--upstream-accent": "#6aabf1",
-				"--upstream-border": "hsl(0 0% 100% / 0.1)",
+				"--upstream-border": "#ffffff0a",
 				"--upstream-border-strong": "hsl(0 0% 100% / 0.2)",
-				"--upstream-fill-primary": "#fff",
-				"--upstream-fill-primary-hover": "#e0e0e0",
-				"--upstream-fill-ghost-hover": "hsl(0 0% 100% / 0.075)",
+				"--upstream-fill-primary": "#efefef",
+				"--upstream-fill-primary-hover": "#d7d7d7",
+				"--upstream-fill-ghost-hover": "#ffffff13",
 			},
 		);
 	});
 
-	it("matches upstream's measured dark shadows, outlines, selection and ink (wave 90), leaving light alone", () =>
+	it("matches upstream's measured dark shadows, outlines, selection and ink (wave 90)", () =>
 	{
 		const names = [
 			"--composer-shadow-idle",
@@ -97,25 +97,25 @@ describe("dark palette", () =>
 			{
 				light:
 				{
-					"--composer-shadow-idle": "0 4px 20px rgb(0 0 0 / 0.035), 0 0 0 1px rgb(11 11 11 / 0.1)",
-					"--card-outline": "rgb(11 11 11 / 0.1)",
+					"--composer-shadow-idle": "0 4px 20px rgb(0 0 0 / 0.035), 0 0 0 1px var(--composer-ring)",
+					"--card-outline": "#00000014",
 					"--menu-shadow":
-						"0 0 0 1px rgb(11 11 11 / 0.1), 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08)",
+						"0 0 0 1px #00000014, 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08)",
 					"--sb-selected": "var(--upstream-fill-ghost-selected)",
 					"--sb-session-selected": "var(--sb-selected)",
-					"--upstream-on-primary": "hsl(0 0% 100%)",
-					"--upstream-text-secondary": "rgb(82 81 78)",
+					"--upstream-on-primary": "#fff",
+					"--upstream-text-secondary": "#0009",
 				},
 				dark:
 				{
-					"--composer-shadow-idle": "0 4px 20px rgb(0 0 0 / 0.035), inset 0 0 0 1px rgb(255 255 255 / 0.1)",
-					"--card-outline": "hsl(0 0% 100% / 0.1)",
+					"--composer-shadow-idle": "0 4px 20px rgb(0 0 0 / 0.035), inset 0 0 0 1px var(--composer-ring)",
+					"--card-outline": "#ffffff0a",
 					"--menu-shadow":
-						"inset 0 0 0 1px hsl(0 0% 100% / 0.1), 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2)",
+						"inset 0 0 0 1px #ffffff0a, 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2)",
 					"--sb-selected": "hsl(0 0% 100% / 0.15)",
 					"--sb-session-selected": "hsl(0 0% 100% / 0.075)",
-					"--upstream-on-primary": "#0b0b0b",
-					"--upstream-text-secondary": "#c3c2b7",
+					"--upstream-on-primary": "#191919",
+					"--upstream-text-secondary": "#ffffff91",
 				},
 			},
 		);

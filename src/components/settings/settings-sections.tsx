@@ -30,7 +30,6 @@ import
 	ResponseFontSchema,
 	type TranscriptTextSize,
 } from "../../lib/appearance";
-import {useFizzyLake} from "../../lib/fizzy-lake";
 import type {CapabilityId} from "../../lib/capabilities";
 import
 {
@@ -411,12 +410,6 @@ const TRANSCRIPT_VIEW_OPTIONS = TRANSCRIPT_MODES.map((value) => (
 	label: transcriptModeLabels[value],
 }));
 
-const INTERFACE_FONT_OPTIONS = InterfaceFontSchema.options.map((value) => (
-{
-	value,
-	label: interfaceFontLabels[value],
-}));
-
 const TRANSCRIPT_TEXT_SIZE_OPTIONS: Array<
 {
 	value: TranscriptTextSize;
@@ -456,7 +449,7 @@ const TRANSCRIPT_WIDTH_OPTIONS: Array<
 ];
 
 /*
- * Upstream's fizzy `type` Interface font options (c0db37792 `dn`): "Default · {font}" and then each font, every
+ * Upstream's Interface font options (c0db37792 `dn`): "Default · {font}" and then each font, every
  * label set in its own family. Upstream stores Default apart from its named font; locally Sans is the
  * default, so both write `sans` and the trigger reads "Default · Sans" for it.
  */
@@ -489,68 +482,36 @@ const INTERFACE_FONT_COMBOBOX_OPTIONS: Array<
 	})),
 ];
 
-const INTERFACE_FONT_DESCRIPTION = "Font for the whole interface — menus, sidebars, and panels.";
-
 /** General ▸ Appearance ▸ Interface font, after Theme (moved from Claude Code in upstream's 2026-11 build). */
 function InterfaceFontRow()
 {
 	const {settings, setSetting} = useSettings();
-	const typeLed = useFizzyLake("type");
 
-	// Upstream's fizzy `type` registry hides this description (sr-only, plain text, no Font licenses link);
-	// the link stays on the pre-rollout visible description. Type-led, upstream c0db37792 `ln` → `Ht` also lets
-	// the control give way: `controlGivesWay` with a shrinkable ghost Combobox and its wide popup.
+	// Upstream's registry hides this description (sr-only, plain text, no Font licenses link) and, as in c0db37792
+	// `ln` → `Ht`, lets the control give way: `controlGivesWay` with a shrinkable ghost Combobox and its wide popup.
 	return (
 		<SettingsRow
 			slug="interface-font"
 			title="Interface font"
-			{...(typeLed
-				?
-					{
-						description: INTERFACE_FONT_DESCRIPTION,
-						descriptionHidden: true,
-						controlGivesWay: true,
-					}
-				:
-					{
-						description: (
-							<>
-								{INTERFACE_FONT_DESCRIPTION}{" "}
-								<ExternalTextLink href="/third-party-notices.txt" rel="noopener">
-									Font licenses
-								</ExternalTextLink>
-							</>
-						),
-					})}
+			description="Font for the whole interface — menus, sidebars, and panels."
+			descriptionHidden
+			controlGivesWay
 		>
-			{typeLed ? (
-				<ThemedCombobox
-					aria-label="Interface font"
-					variant="ghost"
-					filterable={false}
-					className="min-w-0 shrink"
-					popupClassName="w-max max-w-[min(32rem,calc(100vw-2rem))] min-w-56"
-					value={
-						settings.interfaceFont === DEFAULTS.interfaceFont
-							? INTERFACE_FONT_DEFAULT
-							: settings.interfaceFont
-					}
-					options={INTERFACE_FONT_COMBOBOX_OPTIONS}
-					onValueChange={(next) =>
-					{
-						setSetting("interfaceFont", next === INTERFACE_FONT_DEFAULT ? DEFAULTS.interfaceFont : next);
-					}}
-				/>
-			) : (
-				<SegmentedControl
-					value={settings.interfaceFont}
-					options={INTERFACE_FONT_OPTIONS}
-					onValueChange={(next) =>
-					{
-						setSetting("interfaceFont", next);
-					}}
-				/>
-			)}
+			<ThemedCombobox
+				aria-label="Interface font"
+				variant="ghost"
+				filterable={false}
+				className="min-w-0 shrink"
+				popupClassName="w-max max-w-[min(32rem,calc(100vw-2rem))] min-w-56"
+				value={
+					settings.interfaceFont === DEFAULTS.interfaceFont ? INTERFACE_FONT_DEFAULT : settings.interfaceFont
+				}
+				options={INTERFACE_FONT_COMBOBOX_OPTIONS}
+				onValueChange={(next) =>
+				{
+					setSetting("interfaceFont", next === INTERFACE_FONT_DEFAULT ? DEFAULTS.interfaceFont : next);
+				}}
+			/>
 		</SettingsRow>
 	);
 }
@@ -684,15 +645,13 @@ const MOTION_OPTIONS: Array<
 ];
 
 /*
- * Upstream's fizzy `type` rows (c0db37792 `on()` picks the registry rows en/tn/an over the segmented
- * $t/wt/Ct): a ghost Combobox reading the plain option label, with the description kept for screen
- * readers only. Without `type` the segmented control and visible description stay.
+ * Upstream's registry rows (c0db37792 `on()`, en/tn/an): a ghost Combobox reading the plain option label, with
+ * the description kept for screen readers only.
  */
 function AppearanceChoiceRow<T extends string>({
 	slug,
 	title,
 	description,
-	typeLedDescription,
 	value,
 	options,
 	onValueChange,
@@ -700,9 +659,8 @@ function AppearanceChoiceRow<T extends string>({
 }: {
 	slug: string;
 	title: string;
-	description: string;
-	/** Upstream's registry drops some descriptions under `type` (Transcript text size has none). */
-	typeLedDescription: boolean;
+	/** Upstream's registry drops some descriptions (Transcript text size has none). */
+	description?: string;
 	value: T;
 	options: Array<
 	{
@@ -714,7 +672,6 @@ function AppearanceChoiceRow<T extends string>({
 	defaultValue?: T;
 })
 {
-	const typeLed = useFizzyLake("type");
 	const labelAdornment =
 		defaultValue === undefined
 			? undefined
@@ -731,27 +688,18 @@ function AppearanceChoiceRow<T extends string>({
 					},
 				);
 
-	if (!typeLed)
-	{
-		return (
-			<SettingsRow slug={slug} title={title} description={description} labelAdornment={labelAdornment}>
-				<SegmentedControl value={value} options={options} onValueChange={onValueChange} />
-			</SettingsRow>
-		);
-	}
-
 	return (
 		<SettingsRow
 			slug={slug}
 			title={title}
 			labelAdornment={labelAdornment}
-			{...(typeLedDescription
-				?
+			{...(description === undefined
+				? {}
+				:
 					{
 						description,
 						descriptionHidden: true,
-					}
-				: {})}
+					})}
 		>
 			<ThemedCombobox
 				aria-label={title}
@@ -773,8 +721,6 @@ function TranscriptTextSizeRow()
 		<AppearanceChoiceRow
 			slug="transcript-text-size"
 			title="Transcript text size"
-			description="Size of the conversation transcript text."
-			typeLedDescription={false}
 			value={settings.transcriptTextSize}
 			options={TRANSCRIPT_TEXT_SIZE_OPTIONS}
 			defaultValue={DEFAULTS.transcriptTextSize}
@@ -795,7 +741,6 @@ function TranscriptWidthRow()
 			slug="transcript-width"
 			title="Transcript width"
 			description="How wide the conversation and message box can get."
-			typeLedDescription
 			value={settings.transcriptWidth}
 			options={TRANSCRIPT_WIDTH_OPTIONS}
 			defaultValue={DEFAULTS.transcriptWidth}
@@ -816,7 +761,6 @@ function MotionRow()
 			slug="motion"
 			title="Motion"
 			description="Reduce animation in streaming responses and other interface elements."
-			typeLedDescription
 			value={settings.motion}
 			options={MOTION_OPTIONS}
 			onValueChange={(next) =>

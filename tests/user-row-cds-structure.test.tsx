@@ -342,7 +342,9 @@ describe("user row type", () =>
 				proseLeading: css.includes("--text-prose--line-height: var(--upstream-leading-prose);"),
 				heading: css.includes("--text-heading: var(--upstream-text-heading);"),
 				headingLeading: css.includes("--text-heading--line-height: var(--upstream-leading-heading);"),
-				transcriptProse: css.includes("--upstream-text-prose: var(--transcript-comfortable-text-size, 1rem);"),
+				transcriptProse: css.includes(
+					"--upstream-text-prose: var(--transcript-comfortable-text-size, 0.9375rem);",
+				),
 			},
 		).toEqual(
 			{

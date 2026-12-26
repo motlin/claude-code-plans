@@ -4,7 +4,6 @@ import {act, cleanup, render} from "@testing-library/react";
 import {renderToString} from "react-dom/server";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import {Phrases} from "../src/components/ui/phrases";
-import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 
 class StubObserver
 {
@@ -55,17 +54,12 @@ describe("Phrases (upstream shared-9 MG, live 2026-11-21: no measuring path, no 
 		globalThis.ResizeObserver = original;
 	});
 
-	it("renders one ellipsis bdi in a bare data-cds-phrases span under any fizzy-lake parts", () =>
+	it("renders one ellipsis bdi in a bare data-cds-phrases span", () =>
 	{
-		const markup = (parts: readonly FizzyLakePart[]) =>
-			renderToString(
-				<FizzyLakeContext.Provider value={parts}>
-					<Phrases>{["Ran 2 commands", ", read a file"]}</Phrases>
-				</FizzyLakeContext.Provider>,
-			).replaceAll("<!-- -->", "");
-		const expected =
-			'<span data-cds-phrases="" class="block min-w-0 max-w-full"><bdi class="block overflow-x-clip text-ellipsis whitespace-nowrap">Ran 2 commands, read a file</bdi></span>';
-		expect([markup(["color", "type"]), markup(["color"])]).toStrictEqual([expected, expected]);
+		const markup = renderToString(<Phrases>{["Ran 2 commands", ", read a file"]}</Phrases>);
+		expect(markup.replaceAll("<!-- -->", "")).toBe(
+			'<span data-cds-phrases="" class="block min-w-0 max-w-full"><bdi class="block overflow-x-clip text-ellipsis whitespace-nowrap">Ran 2 commands, read a file</bdi></span>',
+		);
 	});
 
 	it("keeps one text node per phrase and drops empty phrases", () =>

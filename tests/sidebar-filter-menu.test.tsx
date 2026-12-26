@@ -22,7 +22,6 @@ import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions} from "../src
 import {DEFAULT_SESSION_LIST_PREFS, type SessionListPrefs} from "../src/lib/session-groups";
 import type {SessionBucket} from "../src/lib/session-state";
 import {readSidebarSections} from "../src/lib/sidebar-sections";
-import {FizzyLakeContext, FIZZY_LAKE_PARTS, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {findTruncatingLabel, shiftLabelForActiveMatch} from "../src/lib/find-in-page/label-shift";
 import {installLocalStorage} from "./fake-storage";
 import {readFileSync} from "node:fs";
@@ -117,7 +116,6 @@ function storedPrefs(): unknown
 async function renderSidebarGroups(
 	fixture: readonly object[] = FIXTURE,
 	fixtureByStatus: Partial<Record<SessionListPrefs["statusFilter"], readonly object[]>> = {},
-	fizzyLake: readonly FizzyLakePart[] = FIZZY_LAKE_PARTS,
 )
 {
 	const queryClient = new QueryClient(
@@ -155,18 +153,16 @@ async function renderSidebarGroups(
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
-				<FizzyLakeContext.Provider value={fizzyLake}>
-					<SettingsProvider>
-						<QueryClientProvider client={queryClient}>
-							<ToastProvider>
-								<SidebarHiddenHarness>
-									<SidebarSessionGroups activeItemId={null} />
-								</SidebarHiddenHarness>
-								<Outlet />
-							</ToastProvider>
-						</QueryClientProvider>
-					</SettingsProvider>
-				</FizzyLakeContext.Provider>
+				<SettingsProvider>
+					<QueryClientProvider client={queryClient}>
+						<ToastProvider>
+							<SidebarHiddenHarness>
+								<SidebarSessionGroups activeItemId={null} />
+							</SidebarHiddenHarness>
+							<Outlet />
+						</ToastProvider>
+					</QueryClientProvider>
+				</SettingsProvider>
 			),
 		},
 	);
@@ -284,14 +280,14 @@ beforeEach(() =>
 
 describe("sidebar Group and sort menu", () =>
 {
-	it("puts Group and sort on every section header at full width even with fizzy-lake parts off, and no New session + on any (the New nav row has it)", async () =>
+	it("puts Group and sort on every section header at full width, and no New session + on any (the New nav row has it)", async () =>
 	{
 		storePrefs(
 			{
 				groupBy: "state",
 			},
 		);
-		const {container} = await renderSidebarGroups(FIXTURE, {}, []);
+		const {container} = await renderSidebarGroups();
 
 		const headers = [...container.querySelectorAll('[data-testid="sidebar-recents"] [data-sidebar-group-label]')];
 		expect(
@@ -1075,7 +1071,7 @@ describe("sidebar Group and sort menu", () =>
 	// Upstream: the caret rotates in 60ms (duration-fast); the hub sidebar's reveal span is plain `flex` (shared-21 `Cs`).
 	it("rotates the header caret in 60ms and leaves the reveal span free of touch-only width classes, like upstream", async () =>
 	{
-		const {container} = await renderSidebarGroups(FIXTURE, {}, []);
+		const {container} = await renderSidebarGroups();
 		const header = container.querySelector('[data-testid="sidebar-recents"] [data-sidebar-group-label]');
 		const classes = (selector: string) => header?.querySelector(selector)?.getAttribute("class")?.split(" ") ?? [];
 

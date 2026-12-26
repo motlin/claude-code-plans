@@ -146,7 +146,7 @@ export function RewindPicker({open, turns, onClose, onSelect}: RewindPickerProps
 										role="option"
 										aria-selected={index === current}
 										ref={reveal && index === current ? scrollSelectedIntoView : undefined}
-										// upstream S7 unselected ink: --control-ink under fizzy-lake color
+										// upstream S7 unselected ink: --control-ink
 										className={`${optionClass(DIALOG_PAD.scrollMb)} ${index === current ? "bg-fill-ghost-selected text-primary" : "text-secondary-control"}`}
 										onMouseMove={(event) =>
 										{

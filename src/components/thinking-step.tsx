@@ -3,7 +3,6 @@ import {type ReactNode, useId} from "react";
 
 import {useOpenTextRow} from "../hooks/use-open-text-row";
 import {useStepCollapseFocusReturn} from "../hooks/use-step-collapse-focus-return";
-import {useRestInk} from "../lib/fizzy-lake";
 import {dropTrailingFullStop, thinkingStepLabel, thinkingSummary} from "../lib/thinking-summary";
 import {turnStatusSwapKey} from "../lib/working-marker";
 import {ProseMarkdown} from "./file-refs";
@@ -23,13 +22,8 @@ export const ROW_CLASS = `group/step flex min-w-0 gap-xs text-start font-sans te
 
 export const LABEL_CLIP = "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em]";
 
-const LABEL_HOVER_INK =
-	"group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary group-focus-visible/step:text-secondary";
-
 /** Upstream's label alignment: inherit the row's alignment rather than the default `start`. */
 const LABEL_ALIGN = "[text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]";
-
-const CARET_HOVER_INK = "group-hover/step:text-secondary group-has-[:focus-visible]/step:text-secondary";
 
 const TOGGLE_BASE =
 	"cds-reset -ms-1 inline-flex h-[1lh] shrink-0 items-center self-start border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
@@ -70,7 +64,6 @@ export interface ThinkingStepProps
 export function ThinkingStep({text, open, onOpenChange, live = false, title, actions}: ThinkingStepProps)
 {
 	const id = useId();
-	const restInk = useRestInk();
 	const {rootRef} = useStepCollapseFocusReturn(open);
 	const label = thinkingStepLabel(text);
 	const inPlace = !live && thinkingSummary(text) !== undefined;
@@ -81,8 +74,6 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 	const busyId = `${id}-busy`;
 	const labelledBy = live ? `${labelId} ${busyId}` : labelId;
 	const stretched = !openInPlace;
-	// Upstream `KH()`: hover/focus ink only when the rest ink is muted; under fizzy color it is already secondary.
-	const mutedRest = restInk !== "text-secondary";
 	const {rowProps} = useOpenTextRow(
 		{
 			active: openInPlace,
@@ -98,7 +89,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 			{label}
 		</ShimmerText>
 	) : (
-		<span dir="auto" className={`${LABEL_CLIP} ${restInk}${mutedRest ? ` ${LABEL_HOVER_INK}` : ""} ${LABEL_ALIGN}`}>
+		<span dir="auto" className={`${LABEL_CLIP} text-secondary ${LABEL_ALIGN}`}>
 			{shownLabel}
 		</span>
 	);
@@ -185,10 +176,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 					aria-labelledby={labelledBy}
 					className={`${stretched ? TOGGLE_STRETCHED : TOGGLE_UNSTRETCHED}${inPlace ? " order-last" : ""}`}
 				>
-					<span
-						aria-hidden="true"
-						className={`inline-flex h-[1lh] items-center justify-center ${open || !mutedRest ? "text-secondary" : `${restInk} ${CARET_HOVER_INK}`}`}
-					>
+					<span aria-hidden="true" className="inline-flex h-[1lh] items-center justify-center text-secondary">
 						<DisclosureCaret open={open} customSize={12} />
 					</span>
 				</BaseCollapsible.Trigger>

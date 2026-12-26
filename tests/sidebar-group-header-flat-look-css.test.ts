@@ -57,29 +57,11 @@ describe("sidebar group header flat-look CSS", () =>
 	it("remaps the label's muted and secondary inks to primary in the hub-rail sidebar, keeping the mark's own inks", () =>
 	{
 		expect(
-			{
-				colorGated: styles.includes(':root[data-cds-fizzy-lake~="color"] [data-sidebar-group-label]'),
-				missing: missing([
-					"--fizzy-lake-color-secondary: var(--upstream-text-secondary);",
-					"[data-hub-rail] [data-sidebar-group-label] { --color-ink-muted: var(--color-primary); --muted-as-secondary: var(--color-primary); --color-secondary: var(--color-primary); }",
-					"[data-hub-rail] [data-sidebar-group-label] [data-group-mark] { --color-ink-muted: var(--upstream-text-muted); --muted-as-secondary: var(--fizzy-lake-color-secondary, var(--upstream-text-muted)); --color-secondary: var(--fizzy-lake-color-secondary, var(--upstream-text-muted)); }",
-				]),
-			},
-		).toStrictEqual(
-			{
-				colorGated: false,
-				missing: [],
-			},
-		);
-	});
-
-	it("no group-header rule depends on the panels or color fizzy-lake part or on data-flat-look", () =>
-	{
-		const selectors = [
-			...styles.replaceAll(/\/\*.*?\*\//g, "").matchAll(/(?<=^|[{}])[^{}]*\[data-sidebar-group-label\][^{}]*\{/g),
-		].map((match) => match[0].trim());
-		expect(
-			selectors.filter((selector) => /data-cds-fizzy-lake~="(panels|color)"|data-flat-look/.test(selector)),
+			missing([
+				"--fizzy-lake-color-secondary: var(--upstream-text-secondary);",
+				"[data-hub-rail] [data-sidebar-group-label] { --color-ink-muted: var(--color-primary); --muted-as-secondary: var(--color-primary); --color-secondary: var(--color-primary); }",
+				"[data-hub-rail] [data-sidebar-group-label] [data-group-mark] { --color-ink-muted: var(--upstream-text-muted); --muted-as-secondary: var(--fizzy-lake-color-secondary); --color-secondary: var(--fizzy-lake-color-secondary); }",
+			]),
 		).toStrictEqual([]);
 	});
 
@@ -186,12 +168,12 @@ describe("sidebar group header flat-look CSS", () =>
 		).toStrictEqual([]);
 	});
 
-	it("inks the toggle fizzy secondary at rest and the label's ink on hover, focus or an open menu", () =>
+	it("inks the toggle secondary at rest and the label's ink on hover, focus or an open menu", () =>
 	{
 		const toggle = "h3 > [data-group-toggle]";
 		expect(
 			missing([
-				`${LABEL} ${toggle} { color: var(--fizzy-lake-color-secondary, inherit); }`,
+				`${LABEL} ${toggle} { color: var(--fizzy-lake-color-secondary); }`,
 				`${LABEL} ${toggle}:focus-visible { color: inherit; }`,
 				`${LABEL}:hover ${toggle}, ${LABEL}:has([data-popup-open]:not([data-held])) ${toggle} { color: inherit; }`,
 			]),

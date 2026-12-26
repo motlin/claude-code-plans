@@ -10,8 +10,6 @@ const styles = readFileSync("src/styles/globals.css", "utf8")
 /* Comments quote upstream CSS with unbalanced braces, so the at-rule scan runs on a comment-free copy. */
 const code = styles.replaceAll(/\/\*.*?\*\//g, "");
 
-const FZ = ':root[data-cds-fizzy-lake~="color"]';
-
 /** The at-rule preludes enclosing the first occurrence of `selector {`, outermost first. */
 function enclosingAtRules(selector: string): string[]
 {
@@ -44,7 +42,7 @@ function missing(rules: readonly string[]): string[]
 	return rules.filter((rule) => !styles.includes(rule));
 }
 
-const FLOATING_SELECTOR = `${FZ} .bg-surface-3:is(.fixed, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-panel, .shadow-panel-sm, .shadow-panel-lg, .shadow-popover, .shadow-composer, .shadow-composer-hover, .shadow-composer-focus, .rounded-composer, .rounded-\\[20px\\])`;
+const FLOATING_SELECTOR = `.bg-surface-3:is(.fixed, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-panel, .shadow-panel-sm, .shadow-panel-lg, .shadow-popover, .shadow-composer, .shadow-composer-hover, .shadow-composer-focus, .rounded-composer, .rounded-\\[20px\\])`;
 
 describe("fizzy surface hover remaps (upstream shared-styles CPcGcRau)", () =>
 {

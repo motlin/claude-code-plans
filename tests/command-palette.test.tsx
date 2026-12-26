@@ -33,7 +33,6 @@ import {recentSessionsQueryOptions, sessionQueryKeys} from "../src/lib/api/sessi
 import {saveRecents, type RecentEntry} from "../src/lib/recents-history";
 import {getContextChips, removeContextChip} from "../src/lib/context-attach";
 import {holdAnswered, releaseAnswered} from "../src/lib/answered-sessions";
-import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {ICON_SIZE_TABLE, iconFontSize} from "../src/lib/icon-sizes";
 import {installPaletteFocusOrigin} from "../src/lib/palette-focus-origin";
 import {appendPaletteKey, readPaletteKeys} from "../src/lib/palette-keystroke-buffer";
@@ -149,7 +148,6 @@ async function renderPalette(
 	seed: (queryClient: QueryClient) => void = () =>
 	{
 	},
-	fizzyLake: readonly FizzyLakePart[] = FIZZY_LAKE_PARTS,
 )
 {
 	const queryClient = new QueryClient(
@@ -174,14 +172,12 @@ async function renderPalette(
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
-				<FizzyLakeContext.Provider value={fizzyLake}>
-					<QueryClientProvider client={queryClient}>
-						<ToastProvider>
-							<Harness />
-							<Outlet />
-						</ToastProvider>
-					</QueryClientProvider>
-				</FizzyLakeContext.Provider>
+				<QueryClientProvider client={queryClient}>
+					<ToastProvider>
+						<Harness />
+						<Outlet />
+					</ToastProvider>
+				</QueryClientProvider>
 			),
 		},
 	);
@@ -4244,7 +4240,7 @@ describe("CommandPalette shell", () =>
 		);
 	});
 
-	it("inks group headings text-muted-as-secondary and fills the selected row with the palette-selected token, like upstream under fizzy-lake color", async () =>
+	it("inks group headings text-muted-as-secondary and fills the selected row with the palette-selected token, like upstream", async () =>
 	{
 		const dialog = await openPalette([recentSession("s-1", "Recent one")]);
 		const option = await within(dialog).findByRole(
@@ -8979,29 +8975,6 @@ describe("CommandPalette filter values", () =>
 		);
 	});
 
-	it("keeps the pre-rollout filled hint badge without fizzy-lake color", async () =>
-	{
-		const dialog = await openPalette(undefined, undefined, undefined, ["type"]);
-
-		typeQuery(dialog, "/");
-
-		const badge = dialog.querySelector(
-			'[cmdk-item][data-value="filter:date"] [data-palette-label]',
-		)?.nextElementSibling;
-		expect(
-			{
-				classes: badge?.className,
-				label: badge?.firstElementChild?.className,
-			},
-		).toStrictEqual(
-			{
-				classes:
-					"inline-flex items-center gap-1 h-[22px] rounded-[5.5px] px-2 text-xs leading-[15px] font-medium bg-fill-ghost-hover text-secondary shrink-0 -my-px relative top-px",
-				label: "pb-[0.05em]",
-			},
-		);
-	});
-
 	function resultRows(dialog: HTMLElement): Array<
 	{
 		value: string | null;
@@ -9191,23 +9164,14 @@ describe("CommandPalette committed filter chips", () =>
 		}));
 	}
 
-	it.each([
-		{
-			parts: FIZZY_LAKE_PARTS,
-			label: "min-w-0 overflow-x-clip pb-0 text-ellipsis whitespace-nowrap",
-		},
-		{
-			parts: ["type"] as const,
-			label: "min-w-0 overflow-x-clip pb-[0.05em] text-ellipsis whitespace-nowrap",
-		},
-	])("drops the chip label's 0.05em bottom pad under fizzy-lake color (parts $parts)", async ({parts, label}) =>
+	it("drops the chip label's 0.05em bottom pad", async () =>
 	{
-		const dialog = await openPalette(undefined, undefined, undefined, parts);
+		const dialog = await openPalette();
 
 		typeQuery(dialog, "date:today ");
 
 		expect(dialog.querySelector('[role=group][data-filter="active"]')?.firstElementChild?.className).toStrictEqual(
-			label,
+			"min-w-0 overflow-x-clip pb-0 text-ellipsis whitespace-nowrap",
 		);
 	});
 

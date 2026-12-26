@@ -4,8 +4,6 @@ import {renderMarkdownToHtml} from "../src/lib/client-markdown";
 import {markdownCss, ruleDeclarations} from "./markdown-css";
 
 const TRANSCRIPT_PROSE = ":global(.transcript-text) .markdown";
-/** Fizzy-lake without `type`: the pre-rollout comfortable steps (tests/fizzy-lake-rollout-tokens.test.ts covers type). */
-const PRE_TYPE_PARTS = ["color"] as const;
 
 /** Resolves `var(--name, fallback)` against `vars`, then a `calc(a * b)` of a unitless factor and a rem length, to px. */
 function resolvePx(value: string, vars: Record<string, string | null>, rootPx = 16): number
@@ -51,8 +49,8 @@ describe("transcript prose follows Transcript text size", () =>
 			{
 				prose:
 				{
-					"--md-prose-size": "var(--transcript-comfortable-text-size, 1rem)",
-					"--md-prose-leading": "var(--transcript-comfortable-leading, 1.5rem)",
+					"--md-prose-size": "var(--transcript-comfortable-text-size, 0.9375rem)",
+					"--md-prose-leading": "var(--transcript-comfortable-leading, 1.3125rem)",
 				},
 				headings:
 				{
@@ -64,7 +62,7 @@ describe("transcript prose follows Transcript text size", () =>
 		);
 	});
 
-	it("sizes prose at upstream's pre-type step for each setting", () =>
+	it("sizes prose at upstream's step for each setting", () =>
 	{
 		const prose = ruleDeclarations(markdownCss, TRANSCRIPT_PROSE);
 		const measured = Object.fromEntries(
@@ -76,7 +74,6 @@ describe("transcript prose follows Transcript text size", () =>
 						transcriptTextSize,
 						transcriptWidth: "narrow",
 					},
-					PRE_TYPE_PARTS,
 				);
 				return [
 					transcriptTextSize,
@@ -87,9 +84,9 @@ describe("transcript prose follows Transcript text size", () =>
 
 		expect(measured).toStrictEqual(
 			{
-				sm: [15, 22],
-				md: [16, 24],
-				lg: [18, 27],
+				sm: [14, 20],
+				md: [15, 21],
+				lg: [16, 22],
 			},
 		);
 	});
@@ -121,7 +118,6 @@ describe("transcript prose follows Transcript text size", () =>
 						transcriptTextSize,
 						transcriptWidth: "narrow",
 					},
-					PRE_TYPE_PARTS,
 				);
 				const body = resolvePx(prose["--md-prose-size"]!, vars);
 				const leading = resolvePx(prose["--md-prose-leading"]!, vars);
@@ -139,18 +135,18 @@ describe("transcript prose follows Transcript text size", () =>
 			{
 				sm:
 				{
-					body: [15, 22],
-					heading: [17, 25],
+					body: [14, 20],
+					heading: [16, 23],
 				},
 				md:
 				{
-					body: [16, 24],
-					heading: [18, 27],
+					body: [15, 21],
+					heading: [17, 24],
 				},
 				lg:
 				{
-					body: [18, 27],
-					heading: [20, 30],
+					body: [16, 22],
+					heading: [18, 25],
 				},
 			},
 		);
@@ -233,7 +229,7 @@ describe("prose tables", () =>
 		);
 	});
 
-	it("sets headers at 14px/20px, label weight (500 outside fizzy-lake type) on the 5% wash over a single bottom rule", () =>
+	it("sets headers at 14px/20px, label weight (600) on the 5% wash over a single bottom rule", () =>
 	{
 		expect(ruleDeclarations(markdownCss, ".markdown th")).toStrictEqual(
 			{

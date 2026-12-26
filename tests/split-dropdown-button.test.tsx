@@ -1367,8 +1367,7 @@ describe("SplitDropdownButton disabled look, as upstream's rM / NM / CY / CL", (
 
 	it("compiles the ghost group's fizzy look (upstream cn, eF): no ring, flush paints, and segment paints on group hover or open", async () =>
 	{
-		const stacks =
-			':where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *))';
+		const stacks = ":not(:where([data-cds-theme], [data-cds-theme] *))";
 		const compiled = await compileAll([
 			"stacks:[&_[data-cds-part=paint]]:p-0",
 			"stacks:group-[:not([data-disabled])]/split:group-hover/split:not-aria-pressed:[&_[data-cds-part=paint]]:bg-fill-button-ghost-hover",
@@ -1385,8 +1384,7 @@ describe("SplitDropdownButton disabled look, as upstream's rM / NM / CY / CL", (
 
 	it("compiles the disabled slot, solid seam and ghost paint selectors, skipping busy segments, with the fizzy parts under stacks:", async () =>
 	{
-		const stacks =
-			':where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *))';
+		const stacks = ":not(:where([data-cds-theme], [data-cds-theme] *))";
 		const seam =
 			"[[data-cds-segment]:has(:disabled:not([aria-busy]))+&:has(+[data-cds-segment]_:disabled:not([aria-busy]))]";
 		const compiled = await compileAll([

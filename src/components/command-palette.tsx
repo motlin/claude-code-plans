@@ -10,7 +10,6 @@ import
 } from "./palette-shell-classes";
 import {isSessionRouteAlias} from "../lib/session-route-alias";
 import {useAnsweredSessionIds, withAnsweredHolds} from "../lib/answered-sessions";
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {Dialog} from "@base-ui/react/dialog";
 import {Command, useCommandState} from "cmdk";
 import {ESCAPE_Z} from "../lib/overlay-layers";
@@ -345,21 +344,10 @@ const PALETTE_FILTER_ICONS =
 } as const satisfies Record<PaletteFilter, ReactNode>;
 
 /**
- * Upstream's neutral Badge in a "Filter by" hint row: filled, or (fizzy-lake color, upstream's
- * `stacks:` variants) an outlined pill on the border-line ink.
+ * Upstream's neutral Badge in a "Filter by" hint row (its `stacks:` variants): an outlined pill on the border-line ink.
  */
 const FILTER_BADGE_CLASS =
-{
-	fizzy: "inline-flex items-center gap-1 h-[22px] rounded-full border-[1.5px] border-solid border-[color:var(--upstream-border-line)] dark:border-strong bg-transparent px-[7px] text-xs leading-[15px] font-[540] text-secondary shrink-0 -my-px relative top-px",
-	base: "inline-flex items-center gap-1 h-[22px] rounded-[5.5px] px-2 text-xs leading-[15px] font-medium bg-fill-ghost-hover text-secondary shrink-0 -my-px relative top-px",
-};
-
-/** A Badge label's descender pad, which upstream's `stacks:pb-0` drops. */
-const BADGE_LABEL_PAD =
-{
-	fizzy: "pb-0",
-	base: "pb-[0.05em]",
-};
+	"inline-flex items-center gap-1 h-[22px] rounded-full border-[1.5px] border-solid border-[color:var(--upstream-border-line)] dark:border-strong bg-transparent px-[7px] text-xs leading-[15px] font-[540] text-secondary shrink-0 -my-px relative top-px";
 
 /** Server hit kinds that keep the server's title matches instead of upstream's phrase runs. */
 const KEEPS_SERVER_MATCHES =
@@ -1634,7 +1622,6 @@ function PalettePopup({
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const openPluginsPage = useOpenPluginsPage();
-	const look = useFizzyLake("color") ? "fizzy" : "base";
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const cardRef = useRef<HTMLDivElement>(null);
 	const [rowActions, setRowActions] = useState<
@@ -2687,8 +2674,8 @@ function PalettePopup({
 				value={`filter:${filter}`}
 				icon={PALETTE_FILTER_ICONS[filter]}
 				badge={
-					<span className={FILTER_BADGE_CLASS[look]}>
-						<span className={BADGE_LABEL_PAD[look]}>{paletteFilterLabels[filter]}</span>
+					<span className={FILTER_BADGE_CLASS}>
+						<span className="pb-0">{paletteFilterLabels[filter]}</span>
 					</span>
 				}
 				onSelect={() =>
@@ -4034,10 +4021,8 @@ function PalettePopup({
 												value={`filter-value:${suggestion.filter}:${suggestion.value}`}
 												icon={PALETTE_FILTER_ICONS[suggestion.filter]}
 												badge={
-													<span className={FILTER_BADGE_CLASS[look]}>
-														<span className={BADGE_LABEL_PAD[look]}>
-															{suggestion.label}
-														</span>
+													<span className={FILTER_BADGE_CLASS}>
+														<span className="pb-0">{suggestion.label}</span>
 													</span>
 												}
 												onSelect={() =>
@@ -4462,7 +4447,6 @@ function FilterChips({
 {
 	const stripRef = useRef<HTMLDivElement>(null);
 	const shownRef = useRef<ReadonlySet<PaletteChipFilter>>(new Set());
-	const look = useFizzyLake("color") ? "fizzy" : "base";
 	// Upstream's `$t`: scroll a newly set chip into view.
 	useLayoutEffect(() =>
 	{
@@ -4503,7 +4487,7 @@ function FilterChips({
 					).format(chips.map((chip) => chip.label))}`}
 					className={`${CHIP_BADGE_CLASSES} sm:hidden`}
 				>
-					<span className={BADGE_LABEL_PAD[look]}>{foldText}</span>
+					<span className="pb-0">{foldText}</span>
 					<ChipClearButton label="Clear filters" onClear={onClearAll} />
 				</span>
 			)}
@@ -4516,11 +4500,7 @@ function FilterChips({
 					data-filter={CHIP_DATA_FILTER[chip.filter]}
 					className={`${CHIP_BADGE_CLASSES} min-w-0 max-w-[10rem] shrink-0${folded ? " max-sm:hidden" : ""}`}
 				>
-					<span
-						className={`min-w-0 overflow-x-clip ${BADGE_LABEL_PAD[look]} text-ellipsis whitespace-nowrap`}
-					>
-						{chip.text}
-					</span>
+					<span className={"min-w-0 overflow-x-clip pb-0 text-ellipsis whitespace-nowrap"}>{chip.text}</span>
 					<ChipClearButton
 						label="Clear filter"
 						onClear={() =>

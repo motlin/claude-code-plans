@@ -600,7 +600,7 @@ describe("QuestionCard pager arrows, as upstream's ghost icon-only cds Buttons",
 		const candidate =
 			"stacks:[&:disabled:not([aria-busy])]:not-in-data-[cds=SplitDropdownButton]:[--upstream-text-button-disabled:var(--upstream-icon-only-disabled)]";
 		expect((await compileAll([candidate]))[candidate]).toStrictEqual(
-			String.raw`@media (forced-colors: none) { .stacks\:\[\&\:disabled\:not\(\[aria-busy\]\)\]\:not-in-data-\[cds\=SplitDropdownButton\]\:\[--upstream-text-button-disabled\:var\(--upstream-icon-only-disabled\)\]:where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *)):disabled:not([aria-busy]):not(:where([data-cds="SplitDropdownButton"]) *) { --upstream-text-button-disabled: var(--upstream-icon-only-disabled); } }`,
+			String.raw`@media (forced-colors: none) { .stacks\:\[\&\:disabled\:not\(\[aria-busy\]\)\]\:not-in-data-\[cds\=SplitDropdownButton\]\:\[--upstream-text-button-disabled\:var\(--upstream-icon-only-disabled\)\]:not(:where([data-cds-theme], [data-cds-theme] *)):disabled:not([aria-busy]):not(:where([data-cds="SplitDropdownButton"]) *) { --upstream-text-button-disabled: var(--upstream-icon-only-disabled); } }`,
 		);
 	});
 });

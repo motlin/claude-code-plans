@@ -19,7 +19,6 @@ import {applicationSettingsQueryOptions} from "../src/lib/api/application-settin
 import {approvalsQueryOptions} from "../src/lib/api/approvals";
 import {notificationsQueryOptions} from "../src/lib/api/notifications";
 import {activeSessionsQueryOptions} from "../src/lib/api/sessions";
-import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import type {NavSection} from "../src/lib/nav-sections";
 import {ToastProvider} from "../src/components/toast";
 import {installLocalStorage} from "./fake-storage";
@@ -106,7 +105,6 @@ function stubFetch()
 async function renderSidebar(
 	visibleNavSections: NavSection[] = ["artifacts", "plans", "memories", "customize"],
 	initialPath = "/plans",
-	fizzyLakeParts?: readonly FizzyLakePart[],
 )
 {
 	const queryClient = seedQueryClient(visibleNavSections);
@@ -116,13 +114,7 @@ async function renderSidebar(
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						<SettingsProvider>
-							{fizzyLakeParts === undefined ? (
-								<Sidebar collapsed={false} />
-							) : (
-								<FizzyLakeContext.Provider value={fizzyLakeParts}>
-									<Sidebar collapsed={false} />
-								</FizzyLakeContext.Provider>
-							)}
+							<Sidebar collapsed={false} />
 							<Outlet />
 						</SettingsProvider>
 					</ToastProvider>
@@ -451,51 +443,25 @@ describe("sidebar Artifacts template launcher", () =>
 		);
 	});
 
-	// Upstream removed the fizzy-lake color fork (and its solid `pK` tile) in shared-9-7C8cOdSN.
-	it("draws the same marks when the fizzy-lake color part is off", async () =>
-	{
-		await renderSidebar(undefined, undefined, ["type"]);
-		const menu = await openTemplateMenu();
-		expect(readMarks(menu)).toStrictEqual(MARKS);
-	});
-
 	// Upstream's aside (2026-11-21) carries no data-flat-look; the nav keeps data-hub-rail for its .df-hub-rail class.
-	it("marks the sidebar nav data-hub-rail but no data-flat-look whatever fizzy-lake parts are on", async () =>
+	it("marks the sidebar nav data-hub-rail but no data-flat-look", async () =>
 	{
-		const attributes = async (parts: readonly FizzyLakePart[]) =>
-		{
-			await renderSidebar(undefined, undefined, parts);
-			const nav = screen.getByRole(
-				"navigation",
-				{
-					name: "Sidebar",
-				},
-			);
-			const value =
+		await renderSidebar();
+		const nav = screen.getByRole(
+			"navigation",
+			{
+				name: "Sidebar",
+			},
+		);
+		expect(
 			{
 				flatLook: nav.getAttribute("data-flat-look"),
 				hubRail: nav.getAttribute("data-hub-rail"),
-			};
-			cleanup();
-			return value;
-		};
-		expect(
-			{
-				panels: await attributes(["color", "type"]),
-				off: await attributes([]),
 			},
 		).toStrictEqual(
 			{
-				panels:
-				{
-					flatLook: null,
-					hubRail: "",
-				},
-				off:
-				{
-					flatLook: null,
-					hubRail: "",
-				},
+				flatLook: null,
+				hubRail: "",
 			},
 		);
 	});

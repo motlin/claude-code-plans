@@ -22,7 +22,6 @@ import React,
 import {createPortal, flushSync} from "react-dom";
 import {Bot, FileWarning, GitBranch, Lock, Palette, Plug, Zap} from "lucide-react";
 import {assertNever} from "../lib/assert-never";
-import {useRestInk} from "../lib/fizzy-lake";
 import {useRowCut} from "../lib/use-row-cut";
 import {Phrases} from "./ui/phrases";
 import {firstStrongDir} from "../lib/text-direction";
@@ -2666,7 +2665,6 @@ function BackgroundNoticeRow({
 	const {notification} = notice;
 	const {status, description, summary, taskType, taskId, durationMs} = notification;
 	const opener = useBackgroundTasksOpener();
-	const restInk = useRestInk();
 	const segments = taskDescriptionSegments(description, taskType);
 	const clause = backgroundTaskClause(noticeKind(notification), status);
 	const summaryOnly = description === summary;
@@ -2728,9 +2726,7 @@ function BackgroundNoticeRow({
 				</>
 			)}
 			{durationMs !== null && (
-				<span
-					className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
-				>
+				<span className="inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-secondary tabular-nums">
 					took {formatElapsed(Math.round(durationMs / 1000))}
 				</span>
 			)}
@@ -5316,10 +5312,7 @@ function FocusFoldRow({
 {
 	const [expanded, toggleExpanded] = useModeExpansion(foldKey);
 	const {rootRef} = useStepCollapseFocusReturn(expanded);
-	const restInk = useRestInk();
-	const ink = expanded
-		? "text-secondary"
-		: `${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary`;
+	const ink = "text-secondary";
 	return (
 		<div
 			data-record-index={recordIndex}
@@ -7211,7 +7204,6 @@ const CLAUDE_CODE_NOTICE_LABEL = "Claude Code notice";
 function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][number]})
 {
 	const [expanded, setExpanded] = useState(false);
-	const restInk = useRestInk();
 	const rowCut = useRowCut(true, CLAUDE_CODE_NOTICE_LABEL);
 	return (
 		<Collapsible.Root
@@ -7225,10 +7217,7 @@ function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][num
 				data-cds-row=""
 				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 			>
-				<span
-					ref={rowCut}
-					className={`text-body min-w-0 truncate ${restInk} group-hover/step:text-secondary group-focus-visible/step:text-secondary`}
-				>
+				<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 					{CLAUDE_CODE_NOTICE_LABEL}
 				</span>
 				<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
@@ -7247,7 +7236,6 @@ function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][num
 function StopHookMarker({line}: {line: MessageSessionLine})
 {
 	const [expanded, setExpanded] = useState(false);
-	const restInk = useRestInk();
 	const bodyId = useId();
 	const rowCut = useRowCut(true, STOP_HOOK_LABEL);
 	const feedback = getUserContentText(line).replace(STOP_HOOK_PREFIX_RE, "");
@@ -7265,10 +7253,7 @@ function StopHookMarker({line}: {line: MessageSessionLine})
 				data-cds-row=""
 				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 			>
-				<span
-					ref={rowCut}
-					className={`text-body min-w-0 truncate ${restInk} group-hover/step:text-secondary group-focus-visible/step:text-secondary`}
-				>
+				<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 					{STOP_HOOK_LABEL}
 				</span>
 				<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
@@ -7443,7 +7428,6 @@ function CompactedSessionStatus({
 	const [expanded, setExpanded] = useState(false);
 	const bodyId = useId();
 	const verbose = useContext(TranscriptModeContext) === "verbose";
-	const restInk = useRestInk();
 	const rowCut = useRowCut(true, label);
 	if (!verbose)
 	{
@@ -7473,15 +7457,10 @@ function CompactedSessionStatus({
 					data-cds-row=""
 					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				>
-					<span
-						ref={rowCut}
-						className={`text-body min-w-0 truncate ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary`}
-					>
+					<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 						{label}
 					</span>
-					<span
-						className={`shrink-0 ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
-					>
+					<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
 				</button>
@@ -7515,7 +7494,6 @@ function RewindMarker({
 	onToggle: (replacementUuid: string) => void;
 })
 {
-	const restInk = useRestInk();
 	const rowCut = useRowCut(true, placement.label);
 	if (!verbose || !placement.hasRows)
 	{
@@ -7544,15 +7522,10 @@ function RewindMarker({
 					data-cds-row=""
 					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				>
-					<span
-						ref={rowCut}
-						className={`text-body min-w-0 truncate ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary`}
-					>
+					<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 						{placement.label}
 					</span>
-					<span
-						className={`shrink-0 ${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
-					>
+					<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
 				</button>
@@ -9028,10 +9001,9 @@ function RunningElapsed({startedAt, marked}: {startedAt: string | undefined; mar
 	const seconds = useElapsedSeconds(
 		marked && turnStartedAt !== null ? new Date(turnStartedAt).toISOString() : startedAt,
 	);
-	const restInk = useRestInk();
 	if (seconds === null || seconds < ELAPSED_MIN_SECONDS) return null;
 	return (
-		<span data-running-elapsed="" className={`shrink-0 text-body ${restInk} tabular-nums`}>
+		<span data-running-elapsed="" className="shrink-0 text-body text-secondary tabular-nums">
 			{formatElapsed(seconds)}
 		</span>
 	);
@@ -9409,7 +9381,6 @@ function ToolCallRow({
 	// Upstream keys a run's open state by its first call (`setOpen(first.key)`).
 	const [expanded, toggleExpanded] = useModeExpansion(`row:${firstMember.id}`);
 	const focusReturn = useStepCollapseFocusReturn(expanded);
-	const restInk = useRestInk();
 	const bodyId = useId();
 	const statusId = useId();
 	const verbose = useContext(TranscriptModeContext) === "verbose";
@@ -9482,11 +9453,8 @@ function ToolCallRow({
 			? "epitaxy-code-size group/body relative flex w-full pt-2.5"
 			: `epitaxy-code-size group/body relative flex w-full flex-col ${nested ? "pt-2.5" : "pt-p3"}`) +
 		" empty:hidden";
-	// Collapsed rows rest in upstream's KH() ink (secondary under fizzy-lake color, else muted and lifting to secondary on hover); an open
-	// row stays secondary, as upstream does.
-	const ink = expanded
-		? "text-secondary"
-		: `${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary`;
+	// Upstream draws the row secondary, collapsed or open.
+	const ink = "text-secondary";
 	// A settled Skill row reads "Ran skill" in secondary ink beside a primary
 	// skill name, as upstream draws it.
 	const isSkill = call.name === "Skill" && !call.isError && !pending;
@@ -9934,18 +9902,14 @@ function ToolCallRow({
 			)}
 			{agentModel !== null && (
 				// Upstream trails an Agent step with the subagent's model.
-				<span
-					className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
-				>
+				<span className="inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-secondary tabular-nums">
 					<bdi className="inline-flex max-w-[28ch] align-bottom" title={agentModel}>
 						<span className="truncate">{agentModel}</span>
 					</bdi>
 				</span>
 			)}
 			{heartbeat !== undefined && (
-				<span
-					className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
-				>
+				<span className="inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-secondary tabular-nums">
 					<span className="inline-flex min-w-0 items-baseline">
 						<span className="max-w-[24ch] truncate">{heartbeat.toolName}</span>
 						<span className="shrink-0 whitespace-pre">{` · ${heartbeat.count}`}</span>
@@ -10464,7 +10428,6 @@ function ToolCallSummary({
 {
 	const [expanded, toggleExpanded] = useModeExpansion(`group:${calls[0]?.id ?? `notice-${notices[0]?.lineIndex}`}`);
 	const {rootRef, panelMounted} = useStepCollapseFocusReturn(expanded);
-	const restInk = useRestInk();
 	const bodyId = useId();
 	const statusId = useId();
 	const backgroundOutcomes = useContext(BackgroundOutcomeContext);
@@ -10523,11 +10486,8 @@ function ToolCallSummary({
 	);
 	// Upstream draws the grouped header in one 24px padded row whether it completed, failed, or is still running.
 	const summaryLayout = TURN_STATUS_ROW_LAYOUT;
-	// Collapsed rows rest in upstream's KH() ink (secondary under fizzy-lake color, else muted and lifting to secondary on hover); an open
-	// row stays secondary, as upstream does.
-	const ink = expanded
-		? "text-secondary"
-		: `${restInk} group-hover/tool:text-secondary group-focus-visible/tool:text-secondary group-has-[>[data-cds-row-toggle]:focus-visible]/tool:text-secondary`;
+	// Upstream draws the row secondary, collapsed or open.
+	const ink = "text-secondary";
 	const live: GroupHeaderLabel =
 		handedOff === undefined
 			? pendingCall !== undefined && runningText !== null

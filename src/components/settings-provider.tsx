@@ -2,7 +2,6 @@ import {useCallback, useEffect, useLayoutEffect, useMemo, useState} from "react"
 
 import {appearanceCssVars, applyReplyFace, interfaceFontHtmlAttrs} from "../lib/appearance";
 import {codeFontFamily, codeFontSizeCssVars} from "../lib/code-themes";
-import {FIZZY_LAKE_TYPE} from "../lib/fizzy-lake";
 import {objectKeys} from "../lib/narrow";
 import {usePrefersReducedMotion} from "../lib/reduced-motion";
 import
@@ -92,13 +91,7 @@ export function SettingsProvider({children}: {children: React.ReactNode})
 
 	useEffect(() =>
 	{
-		applyReplyFace(
-			document.documentElement,
-			settings.responseFont,
-			{
-				type: FIZZY_LAKE_TYPE,
-			},
-		);
+		applyReplyFace(document.documentElement, settings.responseFont);
 	}, [settings.responseFont]);
 
 	useEffect(() =>

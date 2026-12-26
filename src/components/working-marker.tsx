@@ -1,7 +1,6 @@
 import {Fragment, type ReactNode, useEffect, useId, useMemo, useState} from "react";
 import {useSmoothedTokens} from "../hooks/use-smoothed-tokens";
 import {useEventStreamConnecting} from "../hooks/use-claude-events";
-import {useRestInk} from "../lib/fizzy-lake";
 import {useReducedMotion} from "../lib/reduced-motion";
 import {useRowCut} from "../lib/use-row-cut";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
@@ -215,7 +214,7 @@ function BusyWord({
 function StatDot()
 {
 	return (
-		<span aria-hidden className={`shrink-0 select-none ${useRestInk()} tabular-nums`}>
+		<span aria-hidden className="shrink-0 select-none text-secondary tabular-nums">
 			·
 		</span>
 	);
@@ -273,7 +272,7 @@ export function WorkingMarker({
 }>)
 {
 	const reduceMotion = useReducedMotion();
-	const statClass = `inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${useRestInk()} tabular-nums`;
+	const statClass = "inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-secondary tabular-nums";
 	const linePhase = useLinePhase(state, sending, waitingOnUser);
 	// Upstream draws no mark while the turn waits on the user.
 	const turnWorking =

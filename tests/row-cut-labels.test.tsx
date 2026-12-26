@@ -4,7 +4,6 @@ import {act, cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {WorkingMarker} from "../src/components/working-marker";
-import {FizzyLakeContext} from "../src/lib/fizzy-lake";
 import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
@@ -147,20 +146,17 @@ function bashRun(ids: string[]): unknown[]
 	]);
 }
 
-function renderChat(records: unknown[], parts?: readonly ("color" | "type")[])
+function renderChat(records: unknown[])
 {
 	const {lines, toolResultMap} = processTranscript(records);
-	const chat = (
+	return render(
 		<SessionChat
 			sessionId="test-session"
 			lines={lines}
 			toolResultMap={toolResultMap}
 			showCompactSummaries
 			showTranscriptOnly
-		/>
-	);
-	return render(
-		parts === undefined ? chat : <FizzyLakeContext.Provider value={parts}>{chat}</FizzyLakeContext.Provider>,
+		/>,
 	);
 }
 
@@ -221,14 +217,6 @@ describe("transcript status labels fade when cut (cds-type-experiment-gate T2)",
 				hasCommand: true,
 			},
 		);
-	});
-
-	// Upstream retired the type gate (live 2026-11-21): every row cut is unconditional.
-	it("fades a standalone tool row's labels with type off too", () =>
-	{
-		const {container} = renderChat(bashRun(["t1"]), ["color"]);
-		overflowEverything();
-		expect(cutLabels(container).some((cut) => cut.text.includes("echo long"))).toBe(true);
 	});
 
 	it("fades the working line's phase word", () =>

@@ -13,7 +13,6 @@ import
 	type ToastOptions,
 } from "../src/components/toast-context";
 import {useFocusRegionShortcuts} from "../src/hooks/use-focus-regions";
-import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 function Trigger({options}: {options: ToastOptions})
@@ -1005,7 +1004,7 @@ describe("ToastProvider deck", () =>
 		);
 	});
 
-	it("gives error and warning toasts upstream's warning icon on an untinted fizzy card", () =>
+	it("gives error and warning toasts upstream's warning icon on an untinted card", () =>
 	{
 		const fire = renderTriggers([
 			{
@@ -1444,9 +1443,7 @@ describe("ToastProvider deck", () =>
 	});
 });
 
-const NO_FIZZY_PARTS: readonly FizzyLakePart[] = [];
-
-function renderKinds(kinds: readonly ToastKind[], fizzyColor = true)
+function renderKinds(kinds: readonly ToastKind[])
 {
 	const batches = kinds.map((kind) => (
 	{
@@ -1454,11 +1451,9 @@ function renderKinds(kinds: readonly ToastKind[], fizzyColor = true)
 		kind,
 	}));
 	render(
-		<FizzyLakeContext.Provider value={fizzyColor ? FIZZY_LAKE_PARTS : NO_FIZZY_PARTS}>
-			<ToastProvider>
-				<MultiTrigger batches={batches} />
-			</ToastProvider>
-		</FizzyLakeContext.Provider>,
+		<ToastProvider>
+			<MultiTrigger batches={batches} />
+		</ToastProvider>,
 	);
 	for (const [index] of batches.entries())
 	{
@@ -1489,7 +1484,7 @@ const ALL_KINDS: readonly ToastKind[] = ["success", "warning", "error", "danger"
 
 describe("ToastProvider variants", () =>
 {
-	it("draws every fizzy-color card untinted with shadow-panel-md and primary ink, as upstream's stacks: classes", () =>
+	it("draws every card untinted with shadow-panel-md and primary ink, as upstream's stacks: classes", () =>
 	{
 		const of = renderKinds(ALL_KINDS);
 		const card = (kind: ToastKind) =>
@@ -1540,50 +1535,7 @@ describe("ToastProvider variants", () =>
 		);
 	});
 
-	it("keeps the pre-fizzy warning and danger tints when color is off", () =>
-	{
-		const of = renderKinds(["error", "danger"], false);
-		const tint = (kind: ToastKind) =>
-		{
-			const {classes} = of(kind);
-			return {
-				tint: classes.some((c) => c.includes("color-mix(in_srgb,var(--color-warning-100)_10%")),
-				dangerTint: classes.some((c) => c.includes("color-mix(in_srgb,var(--color-danger-100)_10%")),
-				ink: classes.filter((c) => /^text-(warning|danger)-000$/.test(c)),
-				shadow: classes.filter((c) => c.includes("shadow-panel")),
-			};
-		};
-
-		expect(
-			{
-				error: tint("error"),
-				danger: tint("danger"),
-			},
-		).toStrictEqual(
-			{
-				error:
-				{
-					tint: true,
-					dangerTint: false,
-					ink: ["text-warning-000"],
-					shadow: [
-						"shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-warning-100)_35%,transparent),var(--shadow-panel-md)]",
-					],
-				},
-				danger:
-				{
-					tint: false,
-					dangerTint: true,
-					ink: ["text-danger-000"],
-					shadow: [
-						"shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-danger-100)_35%,transparent),var(--shadow-panel-md)]",
-					],
-				},
-			},
-		);
-	});
-
-	it("swaps in upstream's filled WarningFilled / WarningCircleFilled glyphs at 20px under fizzy color", () =>
+	it("swaps in upstream's filled WarningFilled / WarningCircleFilled glyphs at 20px", () =>
 	{
 		const of = renderKinds(ALL_KINDS);
 		const glyph = (kind: ToastKind) =>
@@ -1640,42 +1592,6 @@ describe("ToastProvider variants", () =>
 					height: "20",
 					fill: "currentColor",
 					stroke: null,
-				},
-			},
-		);
-	});
-
-	it("keeps the outline Warning / WarningCircle glyphs when color is off", () =>
-	{
-		const of = renderKinds(["warning", "danger"], false);
-		const glyph = (kind: ToastKind) =>
-		{
-			const {icon} = of(kind);
-			return {
-				icon: icon.getAttribute("data-toast-icon"),
-				filled: icon.hasAttribute("data-filled"),
-				width: icon.getAttribute("width"),
-			};
-		};
-
-		expect(
-			{
-				warning: glyph("warning"),
-				danger: glyph("danger"),
-			},
-		).toStrictEqual(
-			{
-				warning:
-				{
-					icon: "warning",
-					filled: false,
-					width: "20",
-				},
-				danger:
-				{
-					icon: "danger",
-					filled: false,
-					width: "20",
 				},
 			},
 		);

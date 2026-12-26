@@ -37,7 +37,7 @@ describe("settings dialog in dark (wave 90, W90-13)", () =>
 		);
 	});
 
-	it("divides rows at white/0.05 and draws the segmented control on a white/0.05 track with secondary ink in both themes (upstream text-secondary, light rgb(82,81,78))", () =>
+	it("divides rows at white/0.05 and draws the segmented control on a white/0.05 track with secondary ink in both themes (upstream text-secondary, light #0009)", () =>
 	{
 		expect(
 			{
@@ -67,7 +67,7 @@ describe("settings dialog in dark (wave 90, W90-13)", () =>
 				{
 					track: "rgb(11 11 11 / 0.05)",
 					ink: "var(--upstream-text-secondary)",
-					textSecondary: "rgb(82 81 78)",
+					textSecondary: "#0009",
 				},
 				dark:
 				{

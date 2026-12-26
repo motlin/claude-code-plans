@@ -20,7 +20,6 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
-import {FIZZY_LAKE_PARTS, FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {topLeftClearance} from "../src/lib/top-left-clearance";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import {sessionOpenInQueryOptions, type SessionDetailData} from "../src/lib/api/sessions";
@@ -290,7 +289,6 @@ async function renderTitlebar(
 	{
 		withSlots?: boolean;
 		paneToggles?: ReactNode;
-		fizzyLake?: readonly FizzyLakePart[];
 		titlePending?: boolean;
 		/** The host of the session's live pane; none without it. */
 		paneHost?: "herdr" | "headless";
@@ -417,9 +415,7 @@ async function renderTitlebar(
 		{
 			component: () => (
 				<QueryClientProvider client={queryClient}>
-					<FizzyLakeContext.Provider value={slots.fizzyLake ?? FIZZY_LAKE_PARTS}>
-						<ToastProvider>{content}</ToastProvider>
-					</FizzyLakeContext.Provider>
+					<ToastProvider>{content}</ToastProvider>
 				</QueryClientProvider>
 			),
 		},

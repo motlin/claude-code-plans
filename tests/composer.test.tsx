@@ -278,10 +278,10 @@ describe("Composer", () =>
 					"shadow-[var(--composer-shadow-idle)]",
 					"focus-within:shadow-[var(--composer-shadow-focus)]",
 				],
-				lightIdle: "0 4px 20px rgb(0 0 0 / 0.035), 0 0 0 1px rgb(11 11 11 / 0.1)",
-				lightFocus: "0 4px 20px rgb(0 0 0 / 0.075), 0 0 0 1px rgb(11 11 11 / 0.2)",
-				darkIdle: "0 4px 20px rgb(0 0 0 / 0.035), inset 0 0 0 1px rgb(255 255 255 / 0.1)",
-				darkFocus: "0 4px 20px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.2)",
+				lightIdle: "0 4px 20px rgb(0 0 0 / 0.035), 0 0 0 1px var(--composer-ring)",
+				lightFocus: "0 4px 20px rgb(0 0 0 / 0.075), 0 0 0 1px var(--composer-ring)",
+				darkIdle: "0 4px 20px rgb(0 0 0 / 0.035), inset 0 0 0 1px var(--composer-ring)",
+				darkFocus: "0 4px 20px rgb(0 0 0 / 0.075), inset 0 0 0 1px var(--composer-ring)",
 			},
 		);
 	});

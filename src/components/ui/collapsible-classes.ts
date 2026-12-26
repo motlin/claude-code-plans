@@ -4,7 +4,7 @@
  * `font-normal font-control`, `duration-[60ms]` its `duration-fast`, `opacity-40` its `opacity-disabled`,
  * `duration-200` + the cubic-bezier its `duration-base ease-out`.
  * The caret's `motion-reduce:transition-none` is local: every transform transition here is gated (reduced-motion-setting).
- * The row-end caret's `stacks:` (fizzy-lake color) ink is unconditional because local fizzy-lake color is always on.
+ * The row-end caret's `stacks:` ink is unconditional here.
  */
 
 export const COLLAPSIBLE_TRIGGER_CLASS =

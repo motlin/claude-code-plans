@@ -10,8 +10,6 @@ import
 	useSyncExternalStore,
 } from "react";
 
-import {FIZZY_LAKE_TYPE} from "../lib/fizzy-lake";
-
 export type ShimmerVariant = "default" | "secondary" | "muted" | "strong";
 
 /** Upstream `rg`: the clone needs glyph-clipped masks, which the CSS gates with the same `@supports`. */
@@ -195,7 +193,7 @@ export function ShimmerText({
 
 	const composited = active && supported && fits;
 	const mode = active ? (composited ? "composited" : "fallback") : "inactive";
-	const copiesInks = composited && variant === "strong" && FIZZY_LAKE_TYPE;
+	const copiesInks = composited && variant === "strong";
 	const [hasEmoji, setHasEmoji] = useState(false);
 	useEffect(() =>
 	{

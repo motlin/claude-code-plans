@@ -17,7 +17,6 @@ import
 } from "../src/lib/appearance";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {DEFAULTS} from "../src/components/settings-context";
-import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {TRANSCRIPT_WIDTH_PX} from "../src/lib/transcript-width";
 import {ClaudeCodeSettings, GeneralSettings, TranscriptSettings} from "../src/components/settings/settings-sections";
 import {ThemeProvider} from "../src/components/theme-provider";
@@ -76,10 +75,7 @@ function pick(group: string, option: string)
 	);
 }
 
-/** The fizzy-lake rollout without its `type` part. */
-const PRE_TYPE_PARTS: readonly FizzyLakePart[] = ["color"];
-
-/** Picks an option from a settings ThemedCombobox (the fizzy `type` Interface font control). */
+/** Picks an option from a settings ThemedCombobox (such as the Interface font control). */
 function choose(name: string, option: string)
 {
 	fireEvent.click(
@@ -208,8 +204,6 @@ describe("appearance setting schemas", () =>
 					{
 						fontSize: "0.8125rem",
 						lineHeight: "1.42857",
-						comfortableFontSize: "0.9375rem",
-						comfortableLineHeight: "1.375rem",
 						promptFontSize: "13px",
 						promptLineHeight: "18px",
 					},
@@ -217,8 +211,6 @@ describe("appearance setting schemas", () =>
 					{
 						fontSize: "0.875rem",
 						lineHeight: "1.42857",
-						comfortableFontSize: "1rem",
-						comfortableLineHeight: "1.5rem",
 						promptFontSize: "14px",
 						promptLineHeight: "20px",
 					},
@@ -226,8 +218,6 @@ describe("appearance setting schemas", () =>
 					{
 						fontSize: "0.9375rem",
 						lineHeight: "1.46667",
-						comfortableFontSize: "1.125rem",
-						comfortableLineHeight: "1.6875rem",
 						promptFontSize: "15px",
 						promptLineHeight: "21px",
 					},
@@ -246,7 +236,7 @@ describe("appearance setting schemas", () =>
 
 describe("Appearance settings", () =>
 {
-	// Upstream fizzy `type`: --fizzy-lake-column:768, [data-transcript-width=m] 960px, =l 1280px.
+	// Upstream: --fizzy-lake-column:768, [data-transcript-width=m] 960px, =l 1280px.
 	it("measures the transcript column at upstream's 768 / 960 / 1280px", () =>
 	{
 		expect(TRANSCRIPT_WIDTH_PX).toStrictEqual(
@@ -335,7 +325,7 @@ describe("Appearance settings", () =>
 		);
 	});
 
-	// Upstream's fizzy `type` General row: a ghost Combobox reading "Default · {font}" whose options are each
+	// Upstream's General row: a ghost Combobox reading "Default · {font}" whose options are each
 	// set in their own family (upstream dn: [default, anthropic, system, dyslexic]); local's default is Sans.
 	it("offers the interface fonts in a ghost combobox, each option in its own family", async () =>
 	{
@@ -415,41 +405,6 @@ describe("Appearance settings", () =>
 		);
 	});
 
-	it("keeps the pre-rollout segmented Interface font control when fizzy-lake type is off", async () =>
-	{
-		await renderTab(
-			<FizzyLakeContext.Provider value={PRE_TYPE_PARTS}>
-				<GeneralSettings />
-			</FizzyLakeContext.Provider>,
-		);
-
-		expect(
-			{
-				combobox: screen.queryByRole(
-					"combobox",
-					{
-						name: "Interface font",
-					},
-				),
-				radios: within(
-					screen.getByRole(
-						"radiogroup",
-						{
-							name: "Interface font",
-						},
-					),
-				)
-					.getAllByRole("radio")
-					.map((radio) => radio.textContent),
-			},
-		).toStrictEqual(
-			{
-				combobox: null,
-				radios: ["Sans", "System", "OpenDyslexic"],
-			},
-		);
-	});
-
 	// Upstream c0db37792 `ln` passes `controlGivesWay` with the `Ht` ghost Combobox (`min-w-0 shrink`, wide popup);
 	// segmented rows only get the flag in non-en locales, and no other local row's upstream twin passes it.
 	it("lets the type-led Interface font control give way, and no other General or Claude Code row", async () =>
@@ -507,27 +462,12 @@ describe("Appearance settings", () =>
 		cleanup();
 		await renderTab(<ClaudeCodeSettings />);
 		const claudeCodeOthers = othersGiveWay();
-		cleanup();
-		await renderTab(
-			<FizzyLakeContext.Provider value={PRE_TYPE_PARTS}>
-				<GeneralSettings />
-			</FizzyLakeContext.Provider>,
-		);
-		const segmented = columns(
-			screen.getByRole(
-				"group",
-				{
-					name: "Interface font",
-				},
-			),
-		);
 
 		expect(
 			{
 				typeLed,
 				generalOthers,
 				claudeCodeOthers,
-				segmented,
 			},
 		).toStrictEqual(
 			{
@@ -543,17 +483,11 @@ describe("Appearance settings", () =>
 				},
 				generalOthers: [],
 				claudeCodeOthers: [],
-				segmented:
-				{
-					text: "flex min-w-0 flex-1 flex-col justify-center gap-1",
-					title: "text-body text-primary",
-					control: "flex shrink-0 items-center",
-				},
 			},
 		);
 	});
 
-	// Upstream fizzy `type` (c0db37792 on() picks en/tn/an): ghost Comboboxes reading the plain option label,
+	// Upstream (c0db37792 on() picks en/tn/an): ghost Comboboxes reading the plain option label,
 	// text size with no description, width and motion with `descriptionHidden` (div[data-settings-desc].sr-only).
 	it("renders Transcript text size, width and Motion as ghost comboboxes with hidden descriptions", async () =>
 	{
@@ -659,77 +593,6 @@ describe("Appearance settings", () =>
 		);
 	});
 
-	it("keeps the segmented Transcript text size, width and Motion rows with visible descriptions when type is off", async () =>
-	{
-		await renderTab(
-			<FizzyLakeContext.Provider value={PRE_TYPE_PARTS}>
-				<GeneralSettings />
-			</FizzyLakeContext.Provider>,
-		);
-
-		expect(
-			["Transcript text size", "Transcript width", "Motion"].map((name) =>
-			{
-				const row = screen.getByRole(
-					"group",
-					{
-						name,
-					},
-				);
-				const desc = row.querySelector("[data-settings-desc]");
-				return {
-					combobox: row.querySelector("[role=combobox]") !== null,
-					radios: within(
-						within(row).getByRole(
-							"radiogroup",
-							{
-								name,
-							},
-						),
-					)
-						.getAllByRole("radio")
-						.map((radio) => radio.textContent),
-					desc:
-						desc === null
-							? null
-							:
-								{
-									className: desc.className,
-									text: desc.textContent,
-								},
-				};
-			}),
-		).toStrictEqual([
-			{
-				combobox: false,
-				radios: ["Small", "Medium", "Large"],
-				desc:
-				{
-					className: "text-body text-muted-as-secondary",
-					text: "Size of the conversation transcript text.",
-				},
-			},
-			{
-				combobox: false,
-				radios: ["Narrow", "Medium", "Wide"],
-				desc:
-				{
-					className: "text-body text-muted-as-secondary",
-					text: "How wide the conversation and message box can get.",
-				},
-			},
-			{
-				combobox: false,
-				radios: ["System", "Reduced"],
-				desc:
-				{
-					className: "text-body text-muted-as-secondary",
-					text: "Reduce animation in streaming responses and other interface elements.",
-				},
-			},
-		]);
-	});
-
 	it("moves Interface font out of Claude Code, whose Appearance keeps only Default transcript view", async () =>
 	{
 		await renderTab(<ClaudeCodeSettings />);
@@ -822,70 +685,6 @@ describe("Appearance settings", () =>
 					text: "Font for the whole interface — menus, sidebars, and panels.",
 				},
 				describedBy: true,
-			},
-		);
-	});
-
-	it("keeps the visible description and Font licenses link when fizzy-lake type is off", async () =>
-	{
-		await renderTab(
-			<FizzyLakeContext.Provider value={PRE_TYPE_PARTS}>
-				<GeneralSettings />
-			</FizzyLakeContext.Provider>,
-		);
-
-		const link = screen.getByRole(
-			"link",
-			{
-				name: "Font licenses",
-				description: "(opens in new tab)",
-			},
-		);
-		const desc = screen
-			.getByRole(
-				"group",
-				{
-					name: "Interface font",
-				},
-			)
-			.querySelector("[data-settings-desc]");
-		const span = link.querySelector(".sr-only[hidden]");
-		expect(
-			{
-				link:
-				{
-					href: link.getAttribute("href"),
-					target: link.getAttribute("target"),
-					rel: link.getAttribute("rel"),
-					text: link.textContent,
-					srOnly: span?.textContent ?? null,
-					describedBy: span !== null && link.getAttribute("aria-describedby") === span.id,
-				},
-				desc:
-					desc === null
-						? null
-						:
-							{
-								className: desc.className,
-								text: desc.textContent,
-							},
-			},
-		).toStrictEqual(
-			{
-				link:
-				{
-					href: "/third-party-notices.txt",
-					target: "_blank",
-					rel: "noopener",
-					text: "Font licenses(opens in new tab)",
-					srOnly: "(opens in new tab)",
-					describedBy: true,
-				},
-				desc:
-				{
-					className: "text-body text-muted-as-secondary",
-					text: "Font for the whole interface — menus, sidebars, and panels. Font licenses(opens in new tab)",
-				},
 			},
 		);
 	});
@@ -1010,10 +809,10 @@ describe("Appearance settings", () =>
 	it("draws no dot or Reset on rows changed from their default", async () =>
 	{
 		await renderTab(
-			<FizzyLakeContext.Provider value={PRE_TYPE_PARTS}>
+			<>
 				<GeneralSettings />
 				<ClaudeCodeSettings />
-			</FizzyLakeContext.Provider>,
+			</>,
 		);
 		const chrome = (name: string) =>
 		{
@@ -1038,14 +837,23 @@ describe("Appearance settings", () =>
 		};
 		const rows = ["Transcript text size", "Transcript width", "Default transcript view"];
 
-		pick("Transcript text size", "Large");
-		pick("Transcript width", "Wide");
+		choose("Transcript text size", "Large");
+		choose("Transcript width", "Wide");
 		pick("Default transcript view", "Verbose");
 
 		expect(
 			{
 				chrome: rows.map(chrome),
-				checked: rows.map(checked),
+				chosen: rows.slice(0, 2).map(
+					(name) =>
+						screen.getByRole(
+							"combobox",
+							{
+								name,
+							},
+						).textContent,
+				),
+				checked: checked("Default transcript view"),
 			},
 		).toStrictEqual(
 			{
@@ -1054,7 +862,8 @@ describe("Appearance settings", () =>
 					dot: null,
 					reset: null,
 				})),
-				checked: ["Large", "Wide", "Verbose"],
+				chosen: ["Large", "Wide"],
+				checked: "Verbose",
 			},
 		);
 	});

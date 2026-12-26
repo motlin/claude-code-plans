@@ -1,8 +1,8 @@
 /**
  * Upstream's cds `Tabs` tab recipe at comfortable density (`h-control` 28, `px-md` 12, r8 pill on `::before`,
  * inset-x 1px), shared by the Customize section tabs, the Artifacts view tabs and the Settings phone strip.
- * Local `font-control` is upstream's `font-medium font-control` (500, 435 under fizzy-lake `type`). Under
- * fizzy-lake `color`, globals.css re-points the muted/secondary ink at control-ink (text-primary) and paints the
+ * Local `font-control` is upstream's `font-medium font-control` (435).
+ * globals.css re-points the muted/secondary ink at control-ink (text-primary) and paints the
  * `[data-active]` pill ghost-selected; the wrapping element must carry `data-cds="Tabs"`.
  */
 export const CDS_TAB_CLASS =

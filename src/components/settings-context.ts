@@ -87,7 +87,7 @@ export interface Settings
 	transcriptWidth: TranscriptWidth;
 	/** Interface font: the bundled sans, or the OS UI font via `--font-sans` on <html>. */
 	interfaceFont: InterfaceFont;
-	/** Response font: the transcript prose face, mirrored as `html[data-reply-face]` under fizzy `type`. */
+	/** Response font: the transcript prose face, mirrored as `html[data-reply-face]`. */
 	responseFont: ResponseFont;
 	/** Transcript body text size, set as `--transcript-text-size` on <html>. */
 	transcriptTextSize: TranscriptTextSize;

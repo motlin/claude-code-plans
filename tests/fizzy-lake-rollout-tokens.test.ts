@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
 import {blockEnd, ruleStart} from "./css-rule";
 
-import {appearanceCssVars, TYPE_COMFORTABLE_TEXT_SIZES} from "../src/lib/appearance";
+import {appearanceCssVars, PROSE_TEXT_SIZES} from "../src/lib/appearance";
 import {PROMPT_TEXT_CLASS} from "../src/components/composer-tokens";
 import {markdownCss, ruleDeclarations} from "./markdown-css";
 
@@ -72,13 +72,10 @@ function constant(file: string, name: string): string
 	return match[1];
 }
 
-const BASE = ":root";
-const BASE_DARK = ".dark";
-const FIZZY_LIGHT = ':root[data-cds-fizzy-lake~="color"]';
-const FIZZY_DARK = ':root.dark[data-cds-fizzy-lake~="color"]';
-const FIZZY_TYPE = ':root[data-cds-fizzy-lake~="type"]';
+const LIGHT = ":root";
+const DARK = ".dark";
 
-describe("fizzy-lake rollout: component remaps under color", () =>
+describe("fizzy-lake rollout: colour", () =>
 {
 	it("T1: highlighted, focus-visible, popup-open and expanded ghost rows paint ghost-selected (upstream rule 14/15)", () =>
 	{
@@ -86,15 +83,15 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 			{
 				rows: rule(
 					[
-						':root[data-cds-fizzy-lake~="color"] [class*="data-[highlighted]:bg-fill-ghost-hover"][data-highlighted]',
-						':root[data-cds-fizzy-lake~="color"] [data-highlighted] [class*="group-data-[highlighted]/sheet-close:bg-fill-ghost-hover"]',
-						':root[data-cds-fizzy-lake~="color"] [class*="focus-visible:bg-fill-ghost-hover"]:focus-visible',
-						':root[data-cds-fizzy-lake~="color"] [class*="data-[popup-open]:bg-fill-ghost-hover"][data-popup-open]:not([class*="data-[highlighted]:bg-fill-ghost-hover"])',
-						':root[data-cds-fizzy-lake~="color"] [class*="aria-expanded:bg-fill-ghost-hover"][aria-expanded="true"]',
+						'[class*="data-[highlighted]:bg-fill-ghost-hover"][data-highlighted]',
+						'[data-highlighted] [class*="group-data-[highlighted]/sheet-close:bg-fill-ghost-hover"]',
+						'[class*="focus-visible:bg-fill-ghost-hover"]:focus-visible',
+						'[class*="data-[popup-open]:bg-fill-ghost-hover"][data-popup-open]:not([class*="data-[highlighted]:bg-fill-ghost-hover"])',
+						'[class*="aria-expanded:bg-fill-ghost-hover"][aria-expanded="true"]',
 					].join(",\n"),
 				),
 				hover: rule(
-					'\t:root[data-cds-fizzy-lake~="color"]\n\t\t[class*="data-[highlighted]:bg-fill-ghost-hover"][class*="focus-visible:bg-fill-ghost-hover"]:hover',
+					'\t[class*="data-[highlighted]:bg-fill-ghost-hover"][class*="focus-visible:bg-fill-ghost-hover"]:hover',
 				),
 			},
 		).toStrictEqual(
@@ -111,22 +108,16 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 		);
 	});
 
-	it("T2: popup muted ink (menu labels, shortcut caps, settings muted) is the fizzy secondary; base keeps #898781", () =>
+	it("T2: popup muted ink (menu labels, shortcut caps, settings muted) is the secondary ink", () =>
 	{
 		const names = ["--menu-muted", "--settings-muted"] as const;
 		expect(
 			{
-				base: tokens(block(BASE), names),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
-				base:
-				{
-					"--menu-muted": "#898781",
-					"--settings-muted": "#898781",
-				},
 				light:
 				{
 					"--menu-muted": "var(--upstream-text-secondary)",
@@ -134,8 +125,8 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 				},
 				dark:
 				{
-					"--menu-muted": null,
-					"--settings-muted": null,
+					"--menu-muted": "var(--upstream-text-secondary)",
+					"--settings-muted": "var(--upstream-text-secondary)",
 				},
 			},
 		);
@@ -157,15 +148,14 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 		);
 	});
 
-	it("T4: placeholders read text-muted under fizzy color", () =>
+	it("T4: placeholders read text-muted", () =>
 	{
 		expect(
 			{
 				utility: tokens(block("@theme inline"), ["--color-placeholder"]),
-				base: tokens(block(BASE), ["--upstream-placeholder"]),
-				light: tokens(block(FIZZY_LIGHT), ["--upstream-placeholder"]),
-				dark: tokens(block(FIZZY_DARK), ["--upstream-placeholder"]),
-				inputs: rule(':root[data-cds-fizzy-lake~="color"] .placeholder\\:text-ink-muted::placeholder'),
+				light: tokens(block(LIGHT), ["--upstream-placeholder"]),
+				dark: tokens(block(DARK), ["--upstream-placeholder"]),
+				inputs: rule(".placeholder\\:text-ink-muted::placeholder"),
 				overlay: constant("src/components/composer.tsx", "PLACEHOLDER_OVERLAY_CLASS").includes(
 					"text-placeholder",
 				),
@@ -175,10 +165,6 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 				utility:
 				{
 					"--color-placeholder": "var(--upstream-placeholder)",
-				},
-				base:
-				{
-					"--upstream-placeholder": "#898781",
 				},
 				light:
 				{
@@ -202,33 +188,17 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 		const names = ["--upstream-text-muted", "--upstream-surface-0", "--shortcut-cap-ink", "--tooltip-bg"] as const;
 		expect(
 			{
-				base: tokens(block(BASE), names),
-				baseDark: tokens(block(BASE_DARK), names),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
-				base:
-				{
-					"--upstream-text-muted": "#898781",
-					"--upstream-surface-0": "hsl(60 14% 97%)",
-					"--shortcut-cap-ink": "#6d6b67",
-					"--tooltip-bg": "rgb(11 11 11)",
-				},
-				baseDark:
-				{
-					"--upstream-text-muted": "#898781",
-					"--upstream-surface-0": "#0b0b0b",
-					"--shortcut-cap-ink": "#a5a49a",
-					"--tooltip-bg": null,
-				},
 				light:
 				{
 					"--upstream-text-muted": "#0007",
 					"--upstream-surface-0": "#f9f9f9",
 					"--shortcut-cap-ink": "#6b6b6b",
-					"--tooltip-bg": null,
+					"--tooltip-bg": "rgb(11 11 11)",
 				},
 				dark:
 				{
@@ -247,19 +217,14 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 		const sidebar = readFileSync("src/components/sidebar/Sidebar.tsx", "utf8");
 		expect(
 			{
-				base: tokens(block(BASE), ["--sidebar-seam"]),
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 				border: sidebar.includes(
 					"border-r-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-[color:var(--sidebar-seam)] bg-[var(--sb-bg)]",
 				),
 			},
 		).toStrictEqual(
 			{
-				base:
-				{
-					"--sidebar-seam": "var(--upstream-border)",
-				},
 				light:
 				{
 					"--upstream-page": "var(--upstream-surface-1)",
@@ -268,7 +233,7 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 				},
 				dark:
 				{
-					"--upstream-page": null,
+					"--upstream-page": "var(--upstream-surface-1)",
 					"--sb-bg": "#1f1f1f",
 					"--sidebar-seam": null,
 				},
@@ -282,8 +247,8 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 		const names = ["--composer-ring", "--composer-shadow-idle", "--composer-shadow-focus"] as const;
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), names),
-				dark: tokens(block(FIZZY_DARK), names),
+				light: tokens(block(LIGHT), names),
+				dark: tokens(block(DARK), names),
 			},
 		).toStrictEqual(
 			{
@@ -307,9 +272,9 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 	{
 		expect(
 			{
-				pane: rule(':root[data-cds-fizzy-lake~="color"] [data-session-tile]'),
+				pane: rule("[data-session-tile]"),
 				composer: rule(
-					':root[data-cds-fizzy-lake~="color"] .bg-surface-3:is(.fixed, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-panel, .shadow-panel-sm, .shadow-panel-lg, .shadow-popover, .shadow-composer, .shadow-composer-hover, .shadow-composer-focus, .rounded-composer, .rounded-\\[20px\\])',
+					".bg-surface-3:is(.fixed, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-panel, .shadow-panel-sm, .shadow-panel-lg, .shadow-popover, .shadow-composer, .shadow-composer-hover, .shadow-composer-focus, .rounded-composer, .rounded-\\[20px\\])",
 				),
 			},
 		).toStrictEqual(
@@ -328,8 +293,8 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 	{
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), ["--message-line"]),
-				dark: tokens(block(FIZZY_DARK), ["--message-line"]),
+				light: tokens(block(LIGHT), ["--message-line"]),
+				dark: tokens(block(DARK), ["--message-line"]),
 				th: ruleDeclarations(markdownCss, ".markdown th")["border-bottom"],
 			},
 		).toStrictEqual(
@@ -352,8 +317,8 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 		const row = readFileSync("src/components/sidebar/session-group-section.tsx", "utf8");
 		expect(
 			{
-				light: tokens(block(FIZZY_LIGHT), ["--selected-hover"]),
-				dark: tokens(block(FIZZY_DARK), ["--selected-hover"]),
+				light: tokens(block(LIGHT), ["--selected-hover"]),
+				dark: tokens(block(DARK), ["--selected-hover"]),
 				navRow: rule('\t\t.df-nav-row[data-selected="focused"]:hover'),
 				sessionRow: row.includes(
 					"hover:has-[[data-row-main-button][data-selected=focused]]:bg-[var(--selected-hover,var(--sb-session-selected))]",
@@ -385,41 +350,37 @@ describe("fizzy-lake rollout: component remaps under color", () =>
 
 describe("fizzy-lake rollout: type", () =>
 {
-	it("T6: under type, comfortable prose and the comfortable prompt drop one step to 14/20, 15/21 and 16/22", () =>
+	it("T6: prose and the prompt are 14/20, 15/21 and 16/22", () =>
 	{
 		const px = (rem: string) => Number.parseFloat(rem) * 16;
-		const measure = (parts: readonly ("color" | "type")[]) =>
-			Object.fromEntries(
-				(["sm", "md", "lg"] as const).map((transcriptTextSize) =>
-				{
-					const vars = appearanceCssVars(
-						{
-							interfaceFont: "sans",
-							transcriptTextSize,
-							transcriptWidth: "narrow",
-						},
-						parts,
-					);
-					return [
+		const measured = Object.fromEntries(
+			(["sm", "md", "lg"] as const).map((transcriptTextSize) =>
+			{
+				const vars = appearanceCssVars(
+					{
+						interfaceFont: "sans",
 						transcriptTextSize,
-						{
-							prose: [
-								vars["--transcript-comfortable-text-size"],
-								vars["--transcript-comfortable-leading"],
-							].map((value) => px(value!)),
-							prompt: [
-								vars["--prompt-comfortable-text-size"],
-								vars["--prompt-comfortable-line-height"],
-							].map((value) => (value!.endsWith("rem") ? px(value!) : Number.parseFloat(value!))),
-						},
-					];
-				}),
-			);
+						transcriptWidth: "narrow",
+					},
+				);
+				return [
+					transcriptTextSize,
+					{
+						prose: [
+							vars["--transcript-comfortable-text-size"],
+							vars["--transcript-comfortable-leading"],
+						].map((value) => px(value!)),
+						prompt: [vars["--prompt-comfortable-text-size"], vars["--prompt-comfortable-line-height"]].map(
+							(value) => (value!.endsWith("rem") ? px(value!) : Number.parseFloat(value!)),
+						),
+					},
+				];
+			}),
+		);
 		expect(
 			{
-				table: TYPE_COMFORTABLE_TEXT_SIZES,
-				type: measure(["color", "type"]),
-				preType: measure(["color"]),
+				table: PROSE_TEXT_SIZES,
+				measured,
 			},
 		).toStrictEqual(
 			{
@@ -441,7 +402,7 @@ describe("fizzy-lake rollout: type", () =>
 						lineHeight: "1.375rem",
 					},
 				},
-				type:
+				measured:
 				{
 					sm:
 					{
@@ -457,24 +418,6 @@ describe("fizzy-lake rollout: type", () =>
 					{
 						prose: [16, 22],
 						prompt: [16, 22],
-					},
-				},
-				preType:
-				{
-					sm:
-					{
-						prose: [15, 22],
-						prompt: [13, 18],
-					},
-					md:
-					{
-						prose: [16, 24],
-						prompt: [14, 20],
-					},
-					lg:
-					{
-						prose: [18, 27],
-						prompt: [15, 21],
 					},
 				},
 			},
@@ -508,14 +451,14 @@ describe("fizzy-lake rollout: type", () =>
 	{
 		expect(
 			{
-				type: tokens(block(FIZZY_TYPE), ["--font-weight-header"]),
+				type: tokens(block(LIGHT), ["--font-weight-header"]),
 				headings: rule(
 					[
-						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font])',
+						":root:not([data-atkinson-font], [data-dyslexic-font])",
 						'\t:is([role="dialog"], [role="alertdialog"])\n\t:is(h1, h2).break-words.font-semibold,',
-						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-settings-group-title],',
-						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-sidebar-group-label],',
-						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-review-file-header]',
+						":root:not([data-atkinson-font], [data-dyslexic-font]) [data-settings-group-title],",
+						":root:not([data-atkinson-font], [data-dyslexic-font]) [data-sidebar-group-label],",
+						":root:not([data-atkinson-font], [data-dyslexic-font]) [data-review-file-header]",
 					].join("\n"),
 				),
 			},

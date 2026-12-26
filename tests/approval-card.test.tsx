@@ -296,18 +296,6 @@ describe("approval card chrome", () =>
 			},
 		);
 	});
-
-	it("compiles the pre-fizzy secondary depth only outside fizzy colour, like upstream's stacks:shadow-none", async () =>
-	{
-		const compiled = await compileAll([
-			"[:root:not([data-cds-fizzy-lake~=color])_&]:shadow-field-drop",
-			"[:root:not([data-cds-fizzy-lake~=color])_&]:after:shadow-[inset_0_0_0_1px_var(--color-fill-secondary-ring)]",
-		]);
-		expect(Object.values(compiled).map((css) => css?.slice(0, css.indexOf(" {")).split(" .")[0])).toStrictEqual([
-			":root:not([data-cds-fizzy-lake~=color])",
-			":root:not([data-cds-fizzy-lake~=color])",
-		]);
-	});
 });
 
 describe("approval card disabled actions, as upstream's cds Button", () =>
@@ -335,8 +323,7 @@ describe("approval card disabled actions, as upstream's cds Button", () =>
 	it("compiles the disabled look: opacity .4 by default; under fizzy colour (outside forced colours and data-cds-theme) opacity 1 with the disabled ink, fill and cap ink; busy buttons excluded", async () =>
 	{
 		const disabled = ":disabled:not([aria-busy])";
-		const stacks =
-			':where([data-cds-fizzy-lake~="color"], [data-cds-fizzy-lake~="color"] *):not(:where([data-cds-theme], [data-cds-theme] *))';
+		const stacks = ":not(:where([data-cds-theme], [data-cds-theme] *))";
 		const compiled = await compileAll([
 			"[&:disabled:not([aria-busy])]:opacity-disabled",
 			"disabled:pointer-events-none",

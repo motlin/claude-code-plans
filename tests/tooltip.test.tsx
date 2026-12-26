@@ -76,7 +76,7 @@ describe("tooltip colours", () =>
 			{
 				bg: "rgb(11 11 11)",
 				fg: "#fff",
-				shortcutInk: "#898781",
+				shortcutInk: "#878787",
 			},
 		);
 	});

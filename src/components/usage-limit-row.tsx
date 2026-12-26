@@ -2,7 +2,7 @@ import {type ReactNode, useId} from "react";
 
 import {usageVariant, type UsageVariant} from "../lib/usage";
 
-/** cds Meter's track, `bg-<variant>` (`--cds-bg-accent` is the accent at 12% under fizzy color). */
+/** cds Meter's track, `bg-<variant>` (`--cds-bg-accent` is the accent at 12%). */
 const TRACK_CLASS =
 {
 	accent: "bg-upstream-accent-pressed",

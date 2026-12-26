@@ -343,7 +343,7 @@ const VIEWED_UNAVAILABLE = "This file can’t be marked as viewed. Later changes
 const VIEWED_STALE = "Changed since you viewed it";
 
 /**
- * Upstream's `pressedVariant="selected"` ink (`Y7`, fizzy colour only), then `Fs` (was `lo`) verbatim: a pressed check
+ * Upstream's `pressedVariant="selected"` ink (`Y7`, `stacks:` only), then `Fs` (was `lo`) verbatim: a pressed check
  * draws no selected paint, only the filled glyph, and keeps the ghost hover.
  */
 const VIEWED_PRESSED_CLASS =

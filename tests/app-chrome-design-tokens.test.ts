@@ -106,10 +106,6 @@ describe("app chrome design tokens", () =>
 		const designSystem = await loadDesignSystem();
 		const light = styles.slice(ruleStart(styles, ":root"), ruleStart(styles, ".dark"));
 		const dark = styles.slice(ruleStart(styles, ".dark"));
-		const fizzyLightStart = ruleStart(styles, ':root[data-cds-fizzy-lake~="color"]');
-		const fizzyDarkStart = ruleStart(styles, ':root.dark[data-cds-fizzy-lake~="color"]');
-		const fizzyLight = styles.slice(fizzyLightStart, styles.indexOf("\n}", fizzyLightStart));
-		const fizzyDark = styles.slice(fizzyDarkStart, styles.indexOf("\n}", fizzyDarkStart));
 		const token = (block: string, name: string) =>
 			block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.replaceAll(/\s+/g, " ") ?? null;
 		const [rule] = designSystem.candidatesToCss(["shadow-panel"]);
@@ -120,17 +116,13 @@ describe("app chrome design tokens", () =>
 				utility: token(styles, "--shadow-panel"),
 				light: token(light, "--upstream-shadow-panel"),
 				dark: token(dark, "--upstream-shadow-panel"),
-				fizzyLight: token(fizzyLight, "--upstream-shadow-panel"),
-				fizzyDark: token(fizzyDark, "--upstream-shadow-panel"),
 			},
 		).toStrictEqual(
 			{
 				rule: ".shadow-panel { --tw-shadow: var(--upstream-shadow-panel); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }",
 				utility: "var(--upstream-shadow-panel)",
-				light: "inset 0 0 0 0 rgb(11 11 11 / 0.1), 0 0 0 1px rgb(11 11 11 / 0.1), 0 8px 24px #0000001f, 0 2px 6px #00000014",
-				dark: "inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 0 rgb(255 255 255 / 0.1), 0 8px 24px #00000052, 0 2px 6px #0003",
-				fizzyLight: "inset 0 0 0 0 #00000014, 0 0 0 1px #00000014, 0 8px 24px #0000001f, 0 2px 6px #00000014",
-				fizzyDark: "inset 0 0 0 1px #ffffff0a, 0 0 0 0 #ffffff0a, 0 8px 24px #00000052, 0 2px 6px #0003",
+				light: "inset 0 0 0 0 #00000014, 0 0 0 1px #00000014, 0 8px 24px #0000001f, 0 2px 6px #00000014",
+				dark: "inset 0 0 0 1px #ffffff0a, 0 0 0 0 #ffffff0a, 0 8px 24px #00000052, 0 2px 6px #0003",
 			},
 		);
 	});
@@ -151,8 +143,8 @@ describe("app chrome design tokens", () =>
 		).toStrictEqual(
 			{
 				utility: "var(--panel-md-shadow)",
-				light: "0 0 0 1px rgb(11 11 11 / 0.1), 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(11 11 11 / 0.08)",
-				dark: "inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(0 0 0 / 0.24)",
+				light: "0 0 0 1px #00000014, 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(11 11 11 / 0.08)",
+				dark: "inset 0 0 0 1px #ffffff0a, 0 2px 4px 0 rgb(11 11 11 / 0.07), 0 6px 16px 0 rgb(0 0 0 / 0.24)",
 			},
 		);
 	});
@@ -173,9 +165,9 @@ describe("app chrome design tokens", () =>
 		).toStrictEqual(
 			{
 				utility: "var(--upstream-warning)",
-				light: "rgb(115 69 0)",
+				light: "#895902",
 				// Measured on claude.ai/code: dark text-warning computes to rgb(219, 147, 0).
-				dark: "rgb(219 147 0)",
+				dark: "#e49c06",
 			},
 		);
 	});
@@ -202,7 +194,7 @@ describe("app chrome design tokens", () =>
 		const leadingSlotColors = [
 			...styles.matchAll(/(?<=^|[{}])([^{}]*\.df-leading-slot)\s*\{\s*color:\s*([^;]+);/g),
 		].map(([, selector, color]) => [selector?.trim().replace(/\s+/g, " "), color]);
-		const fizzy = ':root[data-cds-fizzy-lake~="color"] .dframe-sidebar';
+		const fizzy = ".dframe-sidebar";
 		const newRow = readFileSync("src/components/sidebar/new-session-row.tsx", "utf8");
 
 		expect(
@@ -215,7 +207,7 @@ describe("app chrome design tokens", () =>
 				leadingSlotColors: [
 					[".df-nav-row .df-leading-slot", "var(--upstream-text-secondary)"],
 					['.df-nav-row[data-selected="focused"] .df-leading-slot', "var(--upstream-text-primary)"],
-					/* fizzy-sidebar-color-inks T2: icons rest at the fizzy secondary, inherit on interaction, nav rows primary. */
+					/* fizzy-sidebar-color-inks T2: icons rest at the root secondary, inherit on interaction, nav rows primary. */
 					[`${fizzy} .df-leading-slot`, "var(--sb-icon-rest)"],
 					[
 						[
