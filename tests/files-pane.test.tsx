@@ -16,7 +16,7 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {PopoverContent, PopoverRoot, PopoverTrigger} from "../src/components/ui/popover";
-import {fileContentUrl} from "../src/lib/api/file";
+import {decodeFilePath, fileContentUrl} from "../src/lib/api/file";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {collapseFoldersState} from "../src/lib/files-collapse-folders";
 import {requestFileOpen} from "../src/lib/file-open-requests";
@@ -2171,6 +2171,195 @@ describe("Files pane tabs", () =>
 				],
 				// The pane goes with its last file.
 				closedLast: [["links", "true", "Links"]],
+			},
+		);
+	});
+
+	it("⌘-click on a code link opens a quoted path in the pane and a URL in a new browser tab, unless the file changed meanwhile", async () =>
+	{
+		const contents: Record<string, string> =
+		{
+			"/repo/src/a.ts": 'import "./b";\nimport "./missing";\n// https://example.com/docs',
+			"/repo/src/b.ts": "export {};",
+			"/repo/src/c.ts": "export {};",
+		};
+		let answerFileRefs = Promise.resolve();
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: string, init?: RequestInit) =>
+			{
+				if (input === "/api/file-refs")
+				{
+					const {paths} = JSON.parse(String(init?.body)) as
+					{
+						paths: string[];
+					};
+					await answerFileRefs;
+					return Response.json(
+						{
+							statuses: Object.fromEntries(
+								paths.map((path) => [path, path in contents ? "exists" : "missing"]),
+							),
+						},
+					);
+				}
+				const {pathname} = new URL(input, "http://localhost");
+				const path = pathname.startsWith("/api/file/")
+					? decodeFilePath(pathname.slice("/api/file/".length))
+					: null;
+				const content = path === null ? undefined : contents[path];
+				return content === undefined
+					? Response.json(
+							{},
+							{
+								status: 404,
+							},
+						)
+					: Response.json(
+							{
+								content,
+								path,
+							},
+						);
+			}),
+		);
+		const openWindow = vi.fn<typeof window.open>(() => null);
+		vi.stubGlobal("open", openWindow);
+		saveFileTabs(
+			"files-code-links",
+			{
+				tabs: ["a", "c"].map((name) => (
+				{
+					path: `/repo/src/${name}.ts`,
+					preview: false,
+				})),
+				active: "/repo/src/a.ts",
+			},
+		);
+		unregister = registerPane(
+			"files",
+			{
+				title: "Files",
+				header: "custom",
+				render: (chrome) => (
+					<FilesPaneView
+						chrome={chrome}
+						sessionId="files-code-links"
+						cwd="/repo"
+						sessionFiles={SESSION_FILES}
+						unscannedRecordCount={0}
+					/>
+				),
+			},
+		);
+		render(
+			<QueryClientProvider
+				client={
+					new QueryClient(
+						{
+							defaultOptions:
+							{
+								queries:
+								{
+									retry: false,
+								},
+							},
+						},
+					)
+				}
+			>
+				<ToastProvider>
+					<SettingsProvider>
+						<TileHost
+							sessionId="files-code-links"
+							onExpandWithoutPane={() =>
+							{
+							}}
+						>
+							<FilesPaneShortcut />
+						</TileHost>
+					</SettingsProvider>
+				</ToastProvider>
+			</QueryClientProvider>,
+		);
+		press(CMD_SHIFT_F);
+		const activeTab = () =>
+			within(filesPane())
+				.getAllByRole("tab")
+				.find((tab) => tab.getAttribute("aria-selected") === "true")?.textContent;
+		const selectTab = (name: string) =>
+		{
+			const tab = within(filesPane())
+				.getAllByRole("tab")
+				.find((candidate) => candidate.textContent.includes(name));
+			if (tab === undefined) throw new Error(`no tab ${name}`);
+			fireEvent.click(tab);
+		};
+		const commandClick = async (link: string) =>
+		{
+			const element = await waitFor(() =>
+			{
+				const found = filesPane().querySelector(`[data-code-link="${link}"]`);
+				if (found === null) throw new Error(`no code link ${link}`);
+				return found;
+			});
+			const init =
+			{
+				button: 0,
+				detail: 1,
+				metaKey: true,
+			};
+			fireEvent.mouseDown(element, init);
+			fireEvent.mouseUp(element, init);
+		};
+		const settle = async () =>
+			act(async () =>
+			{
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 0);
+				});
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 0);
+				});
+			});
+
+		await commandClick("https://example.com/docs");
+		await commandClick("./missing");
+		await settle();
+		const afterMissing = activeTab();
+
+		let answer = (): void =>
+		{
+		};
+		answerFileRefs = new Promise((resolve) =>
+		{
+			answer = resolve;
+		});
+		await commandClick("./b");
+		selectTab("c.ts");
+		answer();
+		await settle();
+		const afterLateAnswer = activeTab();
+
+		selectTab("a.ts");
+		await commandClick("./b");
+		await settle();
+
+		expect(
+			{
+				windows: openWindow.mock.calls,
+				afterMissing,
+				afterLateAnswer,
+				afterPath: activeTab(),
+			},
+		).toStrictEqual(
+			{
+				windows: [["https://example.com/docs", "_blank", "noopener,noreferrer"]],
+				afterMissing: "a.ts",
+				afterLateAnswer: "c.ts",
+				afterPath: "b.ts, preview",
 			},
 		);
 	});

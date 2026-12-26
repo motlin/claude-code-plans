@@ -45,6 +45,7 @@ import {useMarkdownEdit} from "./markdown-edit";
 import {SaveErrorBanner} from "./save-error-banner";
 import {GoToLineBar} from "./go-to-line-bar";
 import {LazySourceEditor} from "./lazy-source-editor";
+import {useCodeLinkOpener} from "./use-code-link-opener";
 import {useFileComments} from "./use-file-comments";
 import {useFindInFile} from "./use-find-in-file";
 import type {LineSpan, SourceEditorHandle} from "./source-editor";
@@ -457,6 +458,7 @@ export function FileView({
 	// detectLanguage leaves markdown out for diffs; source mode still highlights it like upstream.
 	const language = fileViewerLanguage(path) ?? (markdown ? "markdown" : null);
 	const comments = useFileComments(sessionId, mentionPath(path, cwd), language);
+	const linkOpener = useCodeLinkOpener(path, directoryOf(path), sessionId, onOpenFile);
 	// A comment tile reveals its card, which only the source view shows.
 	const [wasRevealed, setWasRevealed] = useState(false);
 	if (comments.revealed !== wasRevealed)
@@ -677,6 +679,7 @@ export function FileView({
 						renderComment={comments.renderComment}
 						commentRange={comments.activeRange}
 						onAddComment={comments.addComment}
+						linkOpener={linkOpener}
 						hashNavigation={hashNavigation}
 						findHighlight={find.findHighlight}
 						onGoToLine={openGoToLine}

@@ -149,7 +149,7 @@ export function parseMentionPath(path: string): ParsedFileRefText | null
 }
 
 /** Join and normalize `.`/`..` segments; null if `..` climbs above the root. */
-function joinPath(base: string, relativePath: string): string | null
+export function joinPath(base: string, relativePath: string): string | null
 {
 	const segments: string[] = [];
 	for (const segment of `${base}/${relativePath}`.split("/"))
