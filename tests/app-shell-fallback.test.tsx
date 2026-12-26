@@ -388,7 +388,7 @@ describe("AppShellFallback", () =>
 		expect(
 			{
 				skeleton: skeleton !== null,
-				header: skeleton?.querySelectorAll("[data-skeleton-header] .animate-pulse").length,
+				header: skeleton?.querySelectorAll("[data-skeleton-header] .motion-safe\\:animate-pulse").length,
 				bubbles: skeleton?.querySelectorAll("[data-skeleton-bubble]").length,
 				lines: skeleton?.querySelectorAll("[data-skeleton-paragraph] > div").length,
 				ownTranscriptBars: host.querySelectorAll(".chat-column.space-y-4").length,

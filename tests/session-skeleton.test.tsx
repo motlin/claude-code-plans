@@ -60,10 +60,10 @@ describe("SessionSkeleton", () =>
 			{
 				bordered: 0,
 				headerRow: HEADER_ROW_CLASS,
-				header: [HEADER_SLOT_CLASS, "h-[18px] w-[190px] animate-pulse rounded bg-fill-ghost-hover"],
+				header: [HEADER_SLOT_CLASS, "h-[18px] w-[190px] motion-safe:animate-pulse rounded bg-fill-ghost-hover"],
 				scroller: "overflow-y-auto [scrollbar-gutter:stable_both-edges]",
 				columnClassName: "chat-column chat-list-column mt-[65px] flex flex-col",
-				bubble: ["h-8 w-[288px] max-w-full self-end rounded-r7 animate-pulse bg-fill-ghost-hover"],
+				bubble: ["h-8 w-[288px] max-w-full self-end rounded-r7 motion-safe:animate-pulse bg-fill-ghost-hover"],
 				groups: [
 					["w-[95%]", "w-[99%]", "w-[91%]", "w-[57%]"],
 					["w-[99%]", "w-[93%]", "w-[41%]"],
@@ -99,7 +99,7 @@ describe("SessionSkeleton", () =>
 					text: title?.textContent,
 					className: title?.className,
 				},
-				bars: header.querySelectorAll(".animate-pulse").length,
+				bars: header.querySelectorAll(".motion-safe\\:animate-pulse").length,
 			},
 		).toStrictEqual(
 			{
@@ -124,14 +124,29 @@ describe("SessionSkeleton", () =>
 		);
 	});
 
-	it("hides the whole frame from assistive tech with a role-less ghost header, as upstream's loading frame Lp", () =>
+	it("announces Loading once and hides the whole frame from assistive tech with a role-less ghost header, as upstream's loading frame Lp", () =>
 	{
 		const title = "ImmutableTreeMap entrySet contains upstream PR";
-		render(<SessionSkeleton title={title} />);
+		const {container} = render(<SessionSkeleton title={title} />);
+		const frame = screen.getByTestId("session-skeleton");
+		const root = container.querySelector("[data-route-skeleton]");
 
 		expect(
 			{
-				hidden: screen.getByTestId("session-skeleton").getAttribute("aria-hidden"),
+				root:
+				{
+					outermost: root === container.firstElementChild,
+					pageLoading: root?.getAttribute("data-page-loading"),
+					routeSkeleton: root?.getAttribute("data-route-skeleton"),
+					variant: root?.getAttribute("data-variant"),
+				},
+				statuses: screen.queryAllByRole("status").map((status) => (
+				{
+					text: status.textContent,
+					className: status.className,
+					beforeFrame: status.nextElementSibling === frame,
+				})),
+				hidden: frame.getAttribute("aria-hidden"),
 				toolbar: screen.queryByRole(
 					"toolbar",
 					{
@@ -142,6 +157,20 @@ describe("SessionSkeleton", () =>
 			},
 		).toStrictEqual(
 			{
+				root:
+				{
+					outermost: true,
+					pageLoading: "",
+					routeSkeleton: "",
+					variant: "session",
+				},
+				statuses: [
+					{
+						text: "Loading",
+						className: "sr-only",
+						beforeFrame: true,
+					},
+				],
 				hidden: "true",
 				toolbar: null,
 				titleHidden: true,

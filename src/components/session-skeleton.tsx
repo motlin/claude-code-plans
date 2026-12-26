@@ -5,7 +5,7 @@ import {SESSION_TILE_CLASS} from "./dock-tokens";
 import {ORIGIN_SLOT_CLASS, sessionLiftedHeaderClass, TITLE_PREVIEW_CLASS} from "./titlebar-classes";
 import {Icon} from "./ui/icon";
 
-const BAR_CLASS = "animate-pulse bg-fill-ghost-hover";
+const BAR_CLASS = "motion-safe:animate-pulse bg-fill-ghost-hover";
 
 /**
  * The loaded titlebar's insets and control height, so its icon and title do not move when the session loads. From sm
@@ -32,7 +32,7 @@ const PARAGRAPH_WIDTHS = [
  * replaces it. A title the session list already knows takes the bar's place, and
  * the device glyph the dot's, where the loaded titlebar draws both.
  * `rail` docks over the transcript's end below the title row, where the loaded rail does, and the bars re-centre beside it.
- * The skeleton, not the footer, is hidden from assistive tech, as upstream's frame is.
+ * The skeleton, not the footer, is hidden from assistive tech, as upstream's frame is; a status before it says "Loading".
  */
 export function SessionSkeleton({
 	title,
@@ -49,7 +49,13 @@ export function SessionSkeleton({
 })
 {
 	return (
-		<div data-tiles-viewport="" className="h-full">
+		<div
+			data-tiles-viewport=""
+			data-page-loading=""
+			data-route-skeleton=""
+			data-variant="session"
+			className="h-full"
+		>
 			<div data-tile-slot="chat" className="@container/tile-slot h-full sm:bg-page sm:pb-2">
 				<div
 					ref={tileRef}
@@ -63,6 +69,9 @@ export function SessionSkeleton({
 							})}
 				>
 					<div className="min-h-0 flex-1 overflow-hidden">
+						<span role="status" className="sr-only">
+							Loading
+						</span>
 						{/* Upstream's whole loading frame (`Lp`) is aria-hidden, its ghost header a role-less Toolbar under it. */}
 						<div data-testid="session-skeleton" aria-hidden="true">
 							<div data-skeleton-header="" className={HEADER_CLASS}>
@@ -74,7 +83,7 @@ export function SessionSkeleton({
 									)}
 								</span>
 								{title === undefined ? (
-									<div className="h-[18px] w-[190px] animate-pulse rounded bg-fill-ghost-hover" />
+									<div className="h-[18px] w-[190px] motion-safe:animate-pulse rounded bg-fill-ghost-hover" />
 								) : (
 									<span data-skeleton-title="" className={`${TITLE_PREVIEW_CLASS} min-w-0`}>
 										{title}
