@@ -18,6 +18,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {LeaveSessionGuard} from "../src/components/leave-session-guard";
 import {askedWithFocusRing} from "../src/lib/keep-editing-focus";
 import {withUnsavedWorkConfirmed} from "../src/lib/unsaved-session-work";
+import {traverseHistory} from "./helpers/traverse-history";
 
 // jsdom does not track whether focus came from the pointer or the keyboard.
 vi.mock("../src/lib/keep-editing-focus", async (importOriginal) => (
@@ -170,11 +171,15 @@ describe("LeaveSessionGuard", () =>
 		const pushed = state();
 		await answer("Keep editing");
 		const pushKept = state();
-		history.back();
+		await traverseHistory(() =>
+		{
+			history.back();
+		});
 		await settle();
 		// The address bar shows the page behind until the answer.
 		const back = state();
-		await answer("Keep editing");
+		await traverseHistory(async () => answer("Keep editing"));
+		await settle();
 		const backKept = state();
 		history.push("/");
 		await settle();

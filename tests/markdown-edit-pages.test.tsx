@@ -22,6 +22,7 @@ import {Route as FileRoute} from "../src/routes/file.$";
 import {Route as MemoryEditRoute} from "../src/routes/memory.$project.$filename_.edit";
 import {Route as PlanEditRoute} from "../src/routes/plan.$filename_.edit";
 import {showLazyChunks} from "./helpers/lazy-chunks";
+import {traverseHistory} from "./helpers/traverse-history";
 
 vi.mock("@mdxeditor/editor", async () => import("./helpers/fake-mdx-editor"));
 
@@ -397,17 +398,24 @@ describe("markdown edit pages", () =>
 			history.push(`${path}#L2`);
 			await settle();
 			const samePage = state();
-			history.back();
+			await traverseHistory(() =>
+			{
+				history.back();
+			});
 			await settle();
 			history.push("/");
 			await settle();
 			const pushed = state();
 			await click("Keep editing");
 			const pushKept = state();
-			history.back();
+			await traverseHistory(() =>
+			{
+				history.back();
+			});
 			await settle();
 			const back = state();
-			await click("Keep editing");
+			await traverseHistory(async () => click("Keep editing"));
+			await settle();
 			const backKept = state();
 			history.push("/");
 			await settle();
