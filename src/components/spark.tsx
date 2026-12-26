@@ -30,7 +30,7 @@ export function Spark({
 			viewBox="0 0 100 100"
 			width={size}
 			height={size}
-			fill="var(--color-clay, #d97757)"
+			fill="var(--cds-clay)"
 			aria-hidden="true"
 			className={className === undefined ? SPARK_CLASS : `${SPARK_CLASS} ${className}`}
 		>

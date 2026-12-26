@@ -731,6 +731,8 @@ html[data-interface-font="dyslexic"]
 	--cds-fill-success: var(--upstream-fill-success);
 	--cds-fill-danger: var(--upstream-fill-danger);
 	--cds-fill-brand: var(--upstream-fill-brand);
+	/* Upstream `--cds-clay` (the WorkingMark and Spark), the same in both modes. */
+	--cds-clay: #d97757;
 	--cds-text-muted: var(--upstream-text-muted);
 	/* Upstream's --cds-text-secondary: the fallback of a `[--cds-text-muted:var(--cds-text-stays-secondary,…)]` override. */
 	--cds-text-secondary: var(--upstream-text-secondary);
@@ -3884,8 +3886,8 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 .epitaxy-markdown-first-line
 {
 	height: 1lh;
-	font-size: var(--chat-body, var(--cds-font-size-body));
-	line-height: var(--chat-leading, var(--cds-leading-body));
+	font-size: var(--chat-body, var(--upstream-text-body));
+	line-height: var(--chat-leading, var(--upstream-leading-body));
 }
 
 /* Upstream's epitaxy-hint-fade-in: a waiting row's at-rest receipt rises into place. */

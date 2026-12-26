@@ -288,11 +288,7 @@ function Thumbnail({shot, caption, descriptionId, groupIndex, total, lazy, viewe
 				<PreviewCard.Positioner side="top" align="end" className={`pointer-events-none ${layer}`}>
 					<PreviewCard.Popup data-screenshot-preview="" className={PREVIEW_POPUP_CLASS}>
 						<div className="overflow-hidden rounded-[inherit]">
-							<img
-								alt=""
-								className="max-h-60 w-full bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)] object-contain"
-								src={src}
-							/>
+							<img alt="" className="max-h-60 w-full bg-neutral object-contain" src={src} />
 						</div>
 						<div className="flex items-baseline gap-2 px-3 py-2 text-footnote">
 							<bdi className="min-w-0 flex-1 truncate text-primary">{caption ?? "Screenshot"}</bdi>

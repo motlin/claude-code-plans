@@ -671,7 +671,7 @@ export function ChunkErrorView({
 				<span
 					id={id}
 					role={status}
-					className={`min-w-0 flex-auto py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] text-start text-body break-words ${MUTED}`}
+					className={`min-w-0 flex-auto py-[calc((var(--cds-h-control)-var(--upstream-leading-body))/2)] text-start text-body break-words ${MUTED}`}
 				>
 					<bdi key={count}>{copy}</bdi>
 				</span>

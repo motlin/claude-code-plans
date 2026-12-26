@@ -189,6 +189,36 @@ function exportedStrings(value: unknown, seen = new Set<unknown>()): string[]
 	return Object.values(value).flatMap((item) => exportedStrings(item, seen));
 }
 
+/**
+ * Every `--name` that code gives a value: a declaration, an object key, an arbitrary property, a `setProperty` call, or
+ * a constant holding the name for one.
+ */
+function definedVariables(code: string): string[]
+{
+	return [
+		...code.matchAll(/(?<![\w-])(--[\w-]+)["'\x60]?(?: as string)?\]?\s*:/g),
+		...code.matchAll(/(?:setProperty\(|const \w+ =)\s*["'\x60](--[\w-]+)["'\x60]/g),
+	].map(([, name]) => name ?? "");
+}
+
+const BASE_UI = "Base UI sets it on the popup, positioner or panel at runtime";
+
+/** A read with no fallback: `var(--name)`, or Tailwind's `utility-(--name)` shorthand for it. */
+const VARIABLE_READ = /(?:var\(\s*|-\((?:[a-z-]+:)?)(--[\w-]+)\s*\)/g;
+
+/** Custom properties that something outside src and the dependency stylesheets sets, each with its reason. */
+const VARIABLE_ALLOWLIST: Record<string, string> =
+{
+	"--anchor-width": BASE_UI,
+	"--available-width": BASE_UI,
+	"--collapsible-panel-height": BASE_UI,
+	"--transform-origin": BASE_UI,
+	"--diffs-dark": "@pierre/diffs writes the dark theme's text color inline on its host",
+	"--diffs-light": "@pierre/diffs writes the light theme's text color inline on its host",
+	"--shiki-dark": "Shiki writes it inline on each token of a two-theme code block",
+	"--tw-border-style": "Tailwind registers it with @property when a border utility compiles",
+};
+
 const HOOK = "test or JS hook mirroring upstream's class name";
 
 /** Tokens that compile to nothing on purpose, each with its reason. */
@@ -294,6 +324,41 @@ describe("no dead utility classes", () =>
 			{
 				dead: {},
 				pendingStillDead: Object.fromEntries(Object.keys(PENDING).map((name) => [name, true])),
+				staleAllowlist: [],
+			},
+		);
+	});
+
+	it("defines every CSS variable that src reads without a fallback, or knows what sets it", () =>
+	{
+		const sheets = globSync("src/**/*.css").map((path): [string, string] => [path, readFileSync(path, "utf8")]);
+		const src = [...sourceFiles(), ...sheets].map(([path, text]): [string, string] => [path, stripComments(text)]);
+		const dependencies = [
+			"node_modules/tailwindcss/theme.css",
+			"node_modules/tw-animate-css/dist/tw-animate.css",
+			"node_modules/@pierre/diffs/dist/style.js",
+		].map((path) => readFileSync(path, "utf8"));
+		const defined = new Set([...src.map(([, code]) => code), ...dependencies].flatMap(definedVariables));
+		const undefinedReads: Record<string, string[]> = {};
+		for (const [path, code] of src)
+		{
+			for (const [, name = ""] of code.matchAll(VARIABLE_READ))
+			{
+				if (defined.has(name)) continue;
+				const paths = (undefinedReads[name] ??= []);
+				if (!paths.includes(path)) paths.push(path);
+			}
+		}
+		expect(
+			{
+				undefinedReads: Object.fromEntries(
+					Object.entries(undefinedReads).filter(([name]) => !(name in VARIABLE_ALLOWLIST)),
+				),
+				staleAllowlist: Object.keys(VARIABLE_ALLOWLIST).filter((name) => !(name in undefinedReads)),
+			},
+		).toStrictEqual(
+			{
+				undefinedReads: {},
 				staleAllowlist: [],
 			},
 		);

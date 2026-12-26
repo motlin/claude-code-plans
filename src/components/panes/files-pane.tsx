@@ -1404,7 +1404,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 						<div
 							aria-hidden="true"
 							data-toolbar-separator=""
-							className="shrink-0 forced-colors:bg-[color:CanvasText] w-px bg-[color:var(--cds-border-line-muted,var(--cds-border))] h-4 self-auto mx-1 peer-empty/file-buttons:hidden"
+							className="shrink-0 forced-colors:bg-[color:CanvasText] w-px bg-[color:var(--color-border-line-muted)] h-4 self-auto mx-1 peer-empty/file-buttons:hidden"
 						/>
 						<Tooltip content="Go to file or search" shortcut={goToFileKeys.keys}>
 							<button

@@ -482,7 +482,7 @@ describe("local command output", () =>
 		});
 		const collapsed =
 		{
-			cards: ["flex flex-col gap-xs p-[12px] rounded-lg shadow-[0_0_0_1px_var(--cds-border)] max-w-[520px]"],
+			cards: ["flex flex-col gap-xs p-[12px] rounded-lg shadow-[0_0_0_1px_var(--color-border)] max-w-[520px]"],
 			expanded: "false",
 			header: ["Context window", "41.2K / 200K (21%)"],
 			caret: "",

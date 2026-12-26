@@ -38,7 +38,7 @@ export function WorkingMark({
 			{
 				width: MARK_SIZE,
 				height: MARK_SIZE,
-				color: "var(--color-clay)",
+				color: "var(--cds-clay)",
 			}}
 		>
 			{!decoded && (

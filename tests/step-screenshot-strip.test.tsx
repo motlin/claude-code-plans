@@ -257,7 +257,7 @@ describe("StepScreenshotStrip preview card", () =>
 		expect(card?.parentElement?.getAttribute("data-side")).toBe("top");
 		expect(card?.parentElement?.getAttribute("data-align")).toBe("end");
 		expect(card?.innerHTML).toBe(
-			'<div class="overflow-hidden rounded-[inherit]"><img alt="" class="max-h-60 w-full bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)] object-contain" src="data:image/png;base64,IMG1"></div>' +
+			'<div class="overflow-hidden rounded-[inherit]"><img alt="" class="max-h-60 w-full bg-neutral object-contain" src="data:image/png;base64,IMG1"></div>' +
 				'<div class="flex items-baseline gap-2 px-3 py-2 text-footnote"><bdi class="min-w-0 flex-1 truncate text-primary">Read input-debug.png</bdi></div>',
 		);
 	});

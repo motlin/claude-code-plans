@@ -270,7 +270,7 @@ describe("WorkingMark", () =>
 				animated: "true",
 				hidden: "true",
 				className: "relative block shrink-0 select-none",
-				style: "width: 20px; height: 20px; color: var(--color-clay);",
+				style: "width: 20px; height: 20px; color: var(--cds-clay);",
 				layerClass: "absolute inset-0 overflow-clip",
 				width: "20px",
 				height: "1200px",

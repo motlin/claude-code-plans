@@ -1,5 +1,5 @@
 const SEPARATOR_CLASS =
-	"shrink-0 bg-border forced-colors:bg-[color:CanvasText] h-px w-stretch in-data-[cds-popup]:bg-[color:var(--cds-border-line-muted,var(--cds-border))]";
+	"shrink-0 bg-border forced-colors:bg-[color:CanvasText] h-px w-stretch in-data-[cds-popup]:bg-[color:var(--color-border-line-muted)]";
 
 /** Upstream's horizontal cds Separator: a 1px rule, decorative to assistive tech. */
 export function Separator()

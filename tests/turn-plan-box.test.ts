@@ -307,7 +307,7 @@ describe("the plan box's globals.css rules (upstream shared CSS)", () =>
 				fadeKeyframes: "from { opacity: 0; } to { opacity: 1; }",
 				fade: "fade-in 0.3s cubic-bezier(0.25, 0.1, 0.35, 1)",
 				firstLine:
-					"height: 1lh; font-size: var(--chat-body, var(--cds-font-size-body)); line-height: var(--chat-leading, var(--cds-leading-body));",
+					"height: 1lh; font-size: var(--chat-body, var(--upstream-text-body)); line-height: var(--chat-leading, var(--upstream-leading-body));",
 				easeOut: "cubic-bezier(0.165, 0.84, 0.44, 1)",
 				easeOutUtility: "var(--cds-ease-out)",
 			},

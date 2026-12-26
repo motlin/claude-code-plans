@@ -305,7 +305,7 @@ describe("ToolOutputSection (upstream tS / Xx / iS)", () =>
 		).toStrictEqual(
 			{
 				rule: [
-					"shrink-0 bg-border forced-colors:bg-[color:CanvasText] h-px w-stretch in-data-[cds-popup]:bg-[color:var(--cds-border-line-muted,var(--cds-border))]",
+					"shrink-0 bg-border forced-colors:bg-[color:CanvasText] h-px w-stretch in-data-[cds-popup]:bg-[color:var(--color-border-line-muted)]",
 					"separator",
 					"horizontal",
 					"true",

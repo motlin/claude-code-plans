@@ -900,7 +900,7 @@ export function ContextWindowCard(card: ContextCardProps)
 	return (
 		<div
 			data-context-card=""
-			className="flex flex-col gap-xs p-[12px] rounded-lg shadow-[0_0_0_1px_var(--cds-border)] max-w-[520px]"
+			className="flex flex-col gap-xs p-[12px] rounded-lg shadow-[0_0_0_1px_var(--color-border)] max-w-[520px]"
 		>
 			<button
 				type="button"

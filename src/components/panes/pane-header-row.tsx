@@ -16,7 +16,7 @@ const PANE_HEADER_TOOLBAR_CLASS =
  * `data-second-header-line`.
  */
 const PANE_SECOND_ROW_CLASS =
-	"relative shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:content-[''] after:border-transparent forced-colors:after:border-[color:CanvasText] data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))] has-data-[second-header-line]:after:border-[color:var(--cds-border-line-muted,var(--cds-border))]";
+	"relative shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:content-[''] after:border-transparent forced-colors:after:border-[color:CanvasText] data-[second-header-line]:after:border-[color:var(--color-border-line-muted)] has-data-[second-header-line]:after:border-[color:var(--color-border-line-muted)]";
 
 /** Upstream's pane Close control hook class (`epitaxy-pane-close-control`), which other upstream rules key off. */
 export const PANE_CLOSE_CONTROL_CLASS = "epitaxy-pane-close-control";
