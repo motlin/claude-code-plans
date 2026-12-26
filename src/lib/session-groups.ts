@@ -631,11 +631,16 @@ function groupResolved<Row extends SessionGroupRow>(
 		case "state":
 			return stateGroups(resolved, revealed);
 		case "date":
-			return prefs.sortBy === "created"
-				? buildDateGroups(visible, now, revealed, nested, createdTime).map((dateGroup) =>
-						isOlderBucket(dateGroup) ? withIdleBulkScope(dateGroup, now) : dateGroup,
-					)
-				: buildDateGroups(visible, now, revealed, nested, (head) => familyActivityTime(head, nested));
+		{
+			const newestFirst =
+				prefs.sortBy === "created"
+					? buildDateGroups(visible, now, revealed, nested, createdTime).map((dateGroup) =>
+							isOlderBucket(dateGroup) ? withIdleBulkScope(dateGroup, now) : dateGroup,
+						)
+					: buildDateGroups(visible, now, revealed, nested, (head) => familyActivityTime(head, nested));
+			// Upstream `oldestFirst`: Ascending puts Older first, except by Name, where it only orders the rows.
+			return prefs.sortDirection === "asc" && prefs.sortBy !== "name" ? newestFirst.toReversed() : newestFirst;
+		}
 		case "project":
 			return buildProjectGroups(rows, visible, prefs.showEmptyGroups, nested, revealed, projectOrder);
 		case "none":

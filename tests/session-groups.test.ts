@@ -851,7 +851,7 @@ describe("buildGroups sort", () =>
 
 describe("buildGroups date mode", () =>
 {
-	it("labels Today, Yesterday, day labels and Older across midnight", () =>
+	it("labels Today, Yesterday, day labels and Older across midnight, Older first under Oldest first unless sorting by Name", () =>
 	{
 		const rows = [
 			row(
@@ -936,6 +936,32 @@ describe("buildGroups date mode", () =>
 				hiddenCount: 0,
 			},
 		]);
+
+		const ascendingKeys = (sortBy: SessionListPrefs["sortBy"]) =>
+			buildGroups(
+				rows,
+				prefs(
+					{
+						groupBy: "date",
+						sortBy,
+						sortDirection: "asc",
+					},
+				),
+				NOW,
+			).map(({key}) => key);
+		expect(
+			{
+				activity: ascendingKeys("activity"),
+				created: ascendingKeys("created"),
+				name: ascendingKeys("name"),
+			},
+		).toStrictEqual(
+			{
+				activity: ["date-older", "date-2026-09-23", "date-2026-09-26", "date-yesterday", "date-today"],
+				created: ["date-older", "date-2026-09-23", "date-2026-09-26", "date-yesterday"],
+				name: ["date-today", "date-yesterday", "date-2026-09-26", "date-2026-09-23", "date-older"],
+			},
+		);
 	});
 
 	it("buckets by the family's latest activity, or by the head's created day when sorting by Created, scoping Older's bulk actions to idle families", () =>
