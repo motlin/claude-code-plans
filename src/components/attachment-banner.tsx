@@ -852,11 +852,6 @@ function AttachmentContent({
 					{...shared}
 				>
 					<span className="text-t6">#{attachment.taskId}</span>
-					{attachment.workflow?.name && (
-						<span className="text-t6" title={attachment.workflow.runId}>
-							{`Workflow: ${attachment.workflow.name}`}
-						</span>
-					)}
 				</Banner>
 			);
 		}

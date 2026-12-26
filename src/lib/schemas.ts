@@ -1626,7 +1626,9 @@ const TaskStatusAttachmentPayload = z
 				)
 				.strict()
 				.optional(),
-			// The run a "local_workflow" task belongs to (CLI 2.1.358).
+			// Validated-only (decided 2026-12-26): the run a "local_workflow" task belongs to (CLI 2.1.358). None of the
+			// 7,809 files in the claude.ai crawl saved 2026-12-25 names `task_status`, though `queued_command`, another
+			// attachment type, is there, so upstream draws nothing for it.
 			workflow: z
 				.object(
 					{
