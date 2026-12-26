@@ -14,6 +14,7 @@ import
 import {planHeadingMeta, planText} from "./exit-plan-mode";
 import type {PatchHunk} from "./diff-utils";
 import {isRecord} from "./narrow";
+import {hasPrivatePath} from "./private-path";
 import {maskSecrets} from "./secret-mask";
 import {describeVerbForms, infinitive, pastTense} from "./past-tense";
 import type {ReadFileLines} from "./tool-runs";
@@ -588,16 +589,18 @@ function withMeta(label: ToolLabel, meta: string | null): ToolLabel
 
 /**
  * Upstream's meta for an MCP server name or resource URI: nothing for a long or
- * secret-looking value, and a URL without its credentials, query and hash.
+ * secret-looking value or a private path, and a URL without its credentials, query and hash.
  */
 function resourceMeta(value: string | null): string | null
 {
-	if (value === null || value.length > 200 || maskSecrets(value) !== value) return null;
+	if (value === null || value.length > 200 || maskSecrets(value) !== value || hasPrivatePath(value)) return null;
 	if (!/^[a-z][a-z\d+.-]*:\/\//i.test(value)) return value;
 	const url = URL.parse(value);
 	if (url === null) return null;
 	// Not `url.origin`, which is "null" for the custom schemes MCP servers use.
-	return `${url.protocol}//${url.host}${url.pathname === "/" ? "" : url.pathname}`;
+	const reduced = `${url.protocol}//${url.host}${url.pathname === "/" ? "" : url.pathname}`;
+	// Parsing resolves `..` segments, which can uncover a private path.
+	return hasPrivatePath(reduced) ? null : reduced;
 }
 
 function resourceLabel(verb: string, value: string | null): ToolLabel

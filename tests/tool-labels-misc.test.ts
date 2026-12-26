@@ -405,6 +405,30 @@ describe("worktree, scheduling, notification and workflow labels", () =>
 						uri: `ghp_${"a1B2".repeat(9)}`,
 					},
 				),
+				readResourcePrivatePath: [
+					"file:///home/alice/.claude/projects/example/session.jsonl",
+					String.raw`C:\Users\alice\.CLAUDE\projects\example`,
+					"~/.claude/agent-memory/notes.md",
+					"file:///home/alice/.claude/skills/../projects/example",
+					"docs://guides/intro?from=/home/alice/.claude/agent-memory",
+					"/mnt/memory/notes.md",
+					"/mnt/skills/../memory/notes.md",
+					"file:///mnt/.auto-memory/notes.md",
+					"C:/Users/ALICE~1/notes.md",
+				].map((uri) =>
+					label(
+						"ReadMcpResourceTool",
+						{
+							uri,
+						},
+					),
+				),
+				readResourcePublicPath: label(
+					"ReadMcpResourceTool",
+					{
+						uri: "file:///home/alice/.claude/skills/example.md",
+					},
+				),
 				readResourceLong: label(
 					"ReadMcpResourceTool",
 					{
@@ -523,6 +547,21 @@ describe("worktree, scheduling, notification and workflow labels", () =>
 				readResourceSecret:
 				{
 					verb: "Read resource",
+				},
+				readResourcePrivatePath: Array.from(
+					{
+						length: 9,
+					},
+					() => (
+					{
+						verb: "Read resource",
+					}),
+				),
+				readResourcePublicPath:
+				{
+					verb: "Read resource",
+					meta: "file:///home/alice/.claude/skills/example.md",
+					metaIsCode: true,
 				},
 				readResourceLong:
 				{
