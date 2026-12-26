@@ -1264,7 +1264,7 @@ describe("toolResultMetaFrom", () =>
 		},
 	};
 
-	it("reads the Write type and the Bash git operation and edit diff through strict schemas, and a notebook edit's old source when it reports its call's change", () =>
+	it("reads the Write type and the Bash git operation and edit diff through strict schemas, a notebook edit's language, and its old source when it reports its call's change", () =>
 	{
 		expect(
 			{
@@ -1400,10 +1400,12 @@ describe("toolResultMetaFrom", () =>
 					},
 					notebookCall,
 				),
-				notebookOtherCell: toolResultMetaFrom(
+				notebookInsertedCell: toolResultMetaFrom(
 					{
 						...notebookResult,
 						cell_id: "c2",
+						language: "r",
+						edit_mode: "insert",
 					},
 					notebookCall,
 				),
@@ -1411,6 +1413,14 @@ describe("toolResultMetaFrom", () =>
 					{
 						...notebookResult,
 						old_source: undefined,
+					},
+					notebookCall,
+				),
+				notebookNoOldSourceOrLanguage: toolResultMetaFrom(
+					{
+						...notebookResult,
+						old_source: undefined,
+						language: undefined,
 					},
 					notebookCall,
 				),
@@ -1488,13 +1498,23 @@ describe("toolResultMetaFrom", () =>
 					notebookOldSource: "a",
 					notebookLanguage: "python",
 				},
-				notebookOtherPath: undefined,
-				notebookOtherSource: undefined,
-				notebookOtherCell: undefined,
+				notebookOtherPath:
+				{
+					notebookLanguage: "python",
+				},
+				notebookOtherSource:
+				{
+					notebookLanguage: "python",
+				},
+				notebookInsertedCell:
+				{
+					notebookLanguage: "r",
+				},
 				notebookNoOldSource:
 				{
 					notebookLanguage: "python",
 				},
+				notebookNoOldSourceOrLanguage: undefined,
 				notebookNoCall: undefined,
 				text: undefined,
 				missing: undefined,

@@ -8875,7 +8875,7 @@ const META_ONLY_TOOLS = new Set(["ToolSearch"]);
  * A row nested inside a grouped tool card never gets a card either: upstream
  * draws the card once, around the group.
  */
-const CARD_STYLE_TOOLS = new Set(["Bash", "Read", "Edit", "MultiEdit", "Write"]);
+const CARD_STYLE_TOOLS = new Set(["Bash", "Read", "Edit", "MultiEdit", "NotebookEdit", "Write"]);
 
 /**
  * Nested bodies whose renderer emits its copy button as a row sibling of the
@@ -8889,7 +8889,7 @@ const ROW_BODY_TOOLS = new Set(["Bash"]);
  * color (`epitaxy-code-card`) instead of leaving them transparent; Bash, whose
  * body is terminal output, keeps the transparent card.
  */
-const CODE_CARD_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write"]);
+const CODE_CARD_TOOLS = new Set(["Read", "Edit", "MultiEdit", "NotebookEdit", "Write"]);
 
 /**
  * Tools upstream claude.ai/code draws as a bare label row: no chevron, no

@@ -51,7 +51,7 @@ export interface ToolResultMeta
 	patch?: readonly PatchHunk[];
 	/** The cell's source before a NotebookEdit, when the result reports the call's own change. */
 	notebookOldSource?: string;
-	/** The notebook's language, when a NotebookEdit result reports the call's own change. */
+	/** The notebook's language, when a NotebookEdit result names it. */
 	notebookLanguage?: string;
 	gitOperation?: GitOperation;
 	/** The files a Bash command changed on disk, when its result reports any. */
@@ -277,15 +277,14 @@ function fileEditMeta(result: FileEditToolUseResult, call: ToolResultCall | unde
 }
 
 /**
- * A NotebookEdit result's old cell source and language, trusted as upstream does
- * only when the result names the notebook, cell and new source its call asked for.
+ * A NotebookEdit result's language and old cell source. As upstream, only the old source needs the result to name
+ * the notebook, cell and new source its call asked for: an insert's result can name the new cell instead.
  */
 function notebookEditMeta(result: Record<string, unknown>, call: ToolResultCall): ToolResultMeta | undefined
 {
 	const reported = ["notebook_path", "new_source", "cell_id"].every((key) => result[key] === call.input[key]);
-	if (!reported) return undefined;
 	const meta: ToolResultMeta = {};
-	if (typeof result["old_source"] === "string") meta.notebookOldSource = result["old_source"];
+	if (reported && typeof result["old_source"] === "string") meta.notebookOldSource = result["old_source"];
 	if (typeof result["language"] === "string") meta.notebookLanguage = result["language"];
 	return Object.keys(meta).length > 0 ? meta : undefined;
 }

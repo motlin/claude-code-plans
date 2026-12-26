@@ -834,14 +834,28 @@ describe("SessionChat tool card chrome", () =>
 				},
 			]),
 		);
+		const notebook = renderTranscriptElement(
+			toolCallRecords([
+				{
+					id: "t4",
+					name: "NotebookEdit",
+					input:
+					{
+						notebook_path: "/repo/src/a.ipynb",
+						new_source: "b",
+					},
+				},
+			]),
+		);
 		const collapsedCards =
 		{
 			bash: toolCardClassNames(bash),
 			edit: toolCardClassNames(edit),
+			notebook: toolCardClassNames(notebook),
 			read: toolCardClassNames(read),
 		};
 
-		await Promise.all([expandSingleToolRow(bash), expandSingleToolRow(edit), expandSingleToolRow(read)]);
+		await Promise.all([bash, edit, notebook, read].map(expandSingleToolRow));
 
 		expect(
 			{
@@ -854,6 +868,7 @@ describe("SessionChat tool card chrome", () =>
 				collapsedCards,
 				bashCard: toolCardClassNames(bash),
 				editCard: toolCardClassNames(edit),
+				notebookCard: toolCardClassNames(notebook),
 				readCard: toolCardClassNames(read),
 				fillsAnyCardWithT1: bash.querySelector(".bg-t1") !== null || edit.querySelector(".bg-t1") !== null,
 			},
@@ -869,10 +884,12 @@ describe("SessionChat tool card chrome", () =>
 				{
 					bash: [],
 					edit: [],
+					notebook: [],
 					read: [],
 				},
 				bashCard: [TURN_STATUS_CARD_CLASS],
 				editCard: [`${TURN_STATUS_CARD_CLASS} code-card`],
+				notebookCard: [`${TURN_STATUS_CARD_CLASS} code-card`],
 				readCard: [`${TURN_STATUS_CARD_CLASS} code-card`],
 				fillsAnyCardWithT1: false,
 			},

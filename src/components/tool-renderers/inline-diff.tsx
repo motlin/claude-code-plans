@@ -1,4 +1,4 @@
-import {type FileDiffMetadata, getSingularPatch} from "@pierre/diffs";
+import {type FileDiffMetadata, getSingularPatch, setLanguageOverride} from "@pierre/diffs";
 import {FileDiff} from "@pierre/diffs/react";
 import type {FileDiffOptions} from "@pierre/diffs/react";
 import {type CSSProperties, useMemo} from "react";
@@ -122,6 +122,8 @@ function inlineDiffView(
  * shows a lone side as upstream's pure-side view (`excerpt` hides its numbers),
  * or both sides apart when the edit is too large to diff.
  *
+ * `language` highlights the code in that language instead of the one the file name implies.
+ *
  * Its rows' height is reserved up front, so the transcript doesn't jump when
  * pierre draws them after the row has been measured.
  */
@@ -131,22 +133,42 @@ export function InlineDiff({
 	newStr,
 	patch,
 	excerpt = true,
+	language,
 }: {
 	filePath: string;
 	oldStr: string;
 	newStr: string;
 	patch?: readonly PatchHunk[] | undefined;
 	excerpt?: boolean;
+	language?: string | undefined;
 })
 {
-	const view = useMemo(() => inlineDiffView(filePath, oldStr, newStr, patch), [filePath, oldStr, newStr, patch]);
+	const view = useMemo(() =>
+	{
+		const drawn = inlineDiffView(filePath, oldStr, newStr, patch);
+		return drawn.kind === "diff" && language !== undefined
+			?
+				{
+					...drawn,
+					fileDiff: setLanguageOverride(drawn.fileDiff, language),
+				}
+			: drawn;
+	}, [filePath, oldStr, newStr, patch, language]);
 	if (view.kind === "tooLarge")
 	{
-		return <TooLargeDiff path={filePath} removed={view.removed} added={view.added} />;
+		return <TooLargeDiff path={filePath} removed={view.removed} added={view.added} language={language} />;
 	}
 	if (view.kind === "pure")
 	{
-		return <ReservedPureSideFile path={filePath} content={view.content} side={view.side} excerpt={excerpt} />;
+		return (
+			<ReservedPureSideFile
+				path={filePath}
+				content={view.content}
+				side={view.side}
+				excerpt={excerpt}
+				language={language}
+			/>
+		);
 	}
 	return <ReservedFileDiff fileDiff={view.fileDiff} disableLineNumbers={!view.numbered} />;
 }
@@ -180,11 +202,13 @@ function ReservedPureSideFile({
 	content,
 	side,
 	excerpt,
+	language,
 }: {
 	path: string;
 	content: string;
 	side: PureSide;
 	excerpt: boolean;
+	language: string | undefined;
 })
 {
 	const linePx = useCodeLinePx();
@@ -195,19 +219,52 @@ function ReservedPureSideFile({
 		}),
 		[content, linePx],
 	);
-	return <PureSideFile path={path} content={content} side={side} excerpt={excerpt} hostStyle={reserveStyle} />;
+	return (
+		<PureSideFile
+			path={path}
+			content={content}
+			side={side}
+			excerpt={excerpt}
+			language={language}
+			hostStyle={reserveStyle}
+		/>
+	);
 }
 
 /** Upstream's `oy`: an edit past the diff limit, as a note over its removed and its added text. */
-function TooLargeDiff({path, removed, added}: {path: string; removed: string; added: string})
+function TooLargeDiff({
+	path,
+	removed,
+	added,
+	language,
+}: {
+	path: string;
+	removed: string;
+	added: string;
+	language: string | undefined;
+})
 {
 	return (
 		<>
 			<p data-find-omitted="" className="px-md py-xs font-sans text-caption text-secondary">
 				Too many changes to show as a diff. Showing the removed and added text separately.
 			</p>
-			<TooLargeSide label="Removed text" slot="removed" path={path} content={removed} side="deletions" />
-			<TooLargeSide label="Added text" slot="added" path={path} content={added} side="additions" />
+			<TooLargeSide
+				label="Removed text"
+				slot="removed"
+				path={path}
+				content={removed}
+				side="deletions"
+				language={language}
+			/>
+			<TooLargeSide
+				label="Added text"
+				slot="added"
+				path={path}
+				content={added}
+				side="additions"
+				language={language}
+			/>
 		</>
 	);
 }
@@ -219,18 +276,20 @@ function TooLargeSide({
 	path,
 	content,
 	side,
+	language,
 }: {
 	label: string;
 	slot: string;
 	path: string;
 	content: string;
 	side: PureSide;
+	language: string | undefined;
 })
 {
 	const scroll = useToolOutputScroll(slot);
 	return (
 		<div {...TOOL_OUTPUT_REGION} {...scroll} aria-label={label} className="max-h-[200px] overflow-y-auto">
-			<ReservedPureSideFile path={path} content={content} side={side} excerpt={false} />
+			<ReservedPureSideFile path={path} content={content} side={side} excerpt={false} language={language} />
 		</div>
 	);
 }

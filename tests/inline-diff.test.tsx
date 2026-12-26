@@ -4,11 +4,13 @@ import {cleanup, render, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {InlineDiff} from "../src/components/tool-renderers/inline-diff";
 import {EditRenderer} from "../src/components/tool-renderers/edit-renderer";
+import {NotebookEditRenderer} from "../src/components/tool-renderers/notebook-edit-renderer";
 import {WriteRenderer} from "../src/components/tool-renderers/write-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import {OA, SA, WA} from "../src/components/changes/diffs-config";
 import {TOKEN_FONT_CSS} from "../src/lib/code-tile";
 import type {PatchHunk} from "../src/lib/diff-utils";
+import type {ToolResultMeta} from "../src/lib/tool-labels";
 
 class FakeResizeObserver
 {
@@ -626,6 +628,199 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 					].join(""),
 				},
 			);
+		});
+	});
+
+	// Upstream c254f7f8c `b` and `y`: a notebook cell's sides and language, never a sidecar patch.
+	it("renders a NotebookEdit as its cell's unnumbered diff or lone side, in the cell's language", async () =>
+	{
+		const highlighted = (container: HTMLElement) =>
+			shadowRoots(container).flatMap((root) =>
+				[...root.querySelectorAll("[data-content] > [data-line]")].map((line) => line.innerHTML),
+			);
+		const notebookEdit = (input: Record<string, string>, resultMeta?: ToolResultMeta) =>
+			render(
+				<NotebookEditRenderer
+					toolCall={
+					{
+						...toolCall(
+							"NotebookEdit",
+							{
+								notebook_path: "/test/alice.ipynb",
+								...input,
+							},
+						),
+						resultMeta,
+					}}
+				/>,
+			).container;
+		const oldCell: ToolResultMeta =
+		{
+			notebookOldSource: "x = 1",
+			notebookLanguage: "python",
+		};
+
+		const replace = notebookEdit(
+			{
+				new_source: "x = 2",
+			},
+			oldCell,
+		);
+		const insert = notebookEdit(
+			{
+				new_source: "x = 2",
+				edit_mode: "insert",
+			},
+			{
+				notebookLanguage: "python",
+			},
+		);
+		const remove = notebookEdit(
+			{
+				new_source: "ignored",
+				edit_mode: "delete",
+			},
+			oldCell,
+		);
+		await waitFor(() =>
+		{
+			const side = (container: HTMLElement) =>
+			{
+				const {lines, sign, excerpt} = pureSideMarkup(container);
+				return {
+					lines,
+					sign,
+					excerpt,
+				};
+			};
+			expect(
+				{
+					replace: shadowRoots(replace).map(inlineDiffMarkup),
+					insert: side(insert),
+					remove: side(remove),
+				},
+			).toStrictEqual(
+				{
+					replace: [
+						{
+							rows: ["change-deletion:x = 1", "change-addition:x = 2"],
+							numbers: ["1", "1"],
+							pre:
+							{
+								diffType: "single",
+								overflow: "wrap",
+								indicators: "classic",
+								disableLineNumbers: true,
+							},
+							hasLibraryHeader: false,
+						},
+					],
+					insert:
+					{
+						lines: ["x = 2"],
+						sign: "+ ",
+						excerpt: true,
+					},
+					remove:
+					{
+						lines: ["x = 1"],
+						sign: "− ",
+						excerpt: true,
+					},
+				},
+			);
+		});
+		cleanup();
+
+		// `# *x*` is a comment in Python and R, a heading in markdown and plain text in an unknown language;
+		// `function` is a keyword in R but not in Python.
+		const source = "# *x*\nfunction";
+		const cells =
+		{
+			fallback: notebookEdit(
+				{
+					new_source: source,
+				},
+			),
+			r: notebookEdit(
+				{
+					new_source: source,
+				},
+				{
+					notebookLanguage: "R",
+				},
+			),
+			unknown: notebookEdit(
+				{
+					new_source: source,
+				},
+				{
+					notebookLanguage: "alice-lang",
+				},
+			),
+			markdown: notebookEdit(
+				{
+					new_source: source,
+					cell_type: "markdown",
+				},
+				{
+					notebookLanguage: "python",
+				},
+			),
+		};
+		const asFile = (extension: string) =>
+			render(<InlineDiff filePath={`/test/alice.${extension}`} oldStr="" newStr={source} />).container;
+		const files =
+		{
+			fallback: asFile("py"),
+			r: asFile("r"),
+			unknown: asFile("txt"),
+			markdown: asFile("md"),
+		};
+		await waitFor(() =>
+		{
+			const drawn = Object.fromEntries(
+				Object.entries(files).map(([language, container]) => [language, highlighted(container)]),
+			);
+			// Every language draws the cell its own way, so equal markup means the same language.
+			expect(new Set(Object.values(drawn).map((lines) => lines.join("\n"))).size).toBe(4);
+			expect(
+				Object.fromEntries(
+					Object.entries(cells).map(([language, container]) => [language, highlighted(container)]),
+				),
+			).toStrictEqual(drawn);
+		});
+		cleanup();
+
+		const diffOf = (language: string, input: Record<string, string> = {}) =>
+			notebookEdit(
+				{
+					new_source: source,
+					...input,
+				},
+				{
+					notebookOldSource: "# *y*",
+					notebookLanguage: language,
+				},
+			);
+		const diffs = [
+			diffOf("R"),
+			diffOf(
+				"python",
+				{
+					cell_type: "markdown",
+				},
+			),
+		];
+		const fileDiffs = ["r", "md"].map(
+			(extension) =>
+				render(<InlineDiff filePath={`/test/alice.${extension}`} oldStr="# *y*" newStr={source} />).container,
+		);
+		await waitFor(() =>
+		{
+			const drawn = fileDiffs.map(highlighted);
+			expect(new Set(drawn.map((lines) => lines.join("\n"))).size).toBe(2);
+			expect(diffs.map(highlighted)).toStrictEqual(drawn);
 		});
 	});
 

@@ -15,6 +15,12 @@ const EditRenderer = lazy(async () =>
 		default: m.EditRenderer,
 	})),
 );
+const NotebookEditRenderer = lazy(async () =>
+	import("./notebook-edit-renderer").then((m) => (
+	{
+		default: m.NotebookEditRenderer,
+	})),
+);
 const BashRenderer = lazy(async () =>
 	import("./bash-renderer").then((m) => (
 	{
@@ -123,6 +129,7 @@ const registry: Record<string, ComponentType<ToolRendererProps>> =
 {
 	Edit: EditRenderer,
 	MultiEdit: EditRenderer,
+	NotebookEdit: NotebookEditRenderer,
 	Bash: BashRenderer,
 	Monitor: MonitorRenderer,
 	Read: ReadRenderer,

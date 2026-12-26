@@ -1,3 +1,4 @@
+import {setLanguageOverride} from "@pierre/diffs";
 import type {FileOptions} from "@pierre/diffs/react";
 import {File} from "@pierre/diffs/react";
 import {type CSSProperties, useMemo} from "react";
@@ -54,19 +55,21 @@ function drawnLines(text: string): string
 
 /**
  * Upstream's pure-side view: one side of a change (a new file's lines, or an edit's removed text) drawn as a
- * headerless, wrapped `File` rather than a diff.
+ * headerless, wrapped `File` rather than a diff, highlighted as `language` or else as the file name implies.
  */
 export function PureSideFile({
 	path,
 	content,
 	side,
 	excerpt = false,
+	language,
 	hostStyle,
 }: {
 	path: string;
 	content: string;
 	side: PureSide;
 	excerpt?: boolean;
+	language?: string | undefined;
 	hostStyle?: CSSProperties;
 })
 {
@@ -75,12 +78,14 @@ export function PureSideFile({
 	const file = useMemo(() =>
 	{
 		const contents = drawnLines(content);
-		return {
+		const drawn =
+		{
 			name: path.replace(/^.*[\\/]/, ""),
 			contents,
-			cacheKey: `pure-side:${side}:${path}:${contents}`,
+			cacheKey: `pure-side:${side}:${language ?? ""}:${path}:${contents}`,
 		};
-	}, [path, content, side]);
+		return language === undefined ? drawn : setLanguageOverride(drawn, language);
+	}, [path, content, side, language]);
 	const options = useMemo<FileOptions<undefined, undefined>>(
 		() => (
 		{
