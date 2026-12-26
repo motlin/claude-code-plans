@@ -4,6 +4,7 @@ import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {RunningTasksControl} from "../src/components/running-tasks-control";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(cleanup);
 
@@ -24,21 +25,29 @@ function control(count: number)
 		? null
 		:
 			{
-				text: button.textContent,
 				wrapper: button.parentElement?.className,
-				button: button.className,
+				size: button.getAttribute("data-size"),
+				primaryInk: button.classList.contains("text-primary"),
+				button: cdsButtonAnatomy(button),
 			};
 }
 
 describe("RunningTasksControl", () =>
 {
-	it("draws upstream's muted 'N running tasks' ghost button, and nothing with none running", () =>
+	it("draws upstream's flush xs ghost 'N running tasks' button in its line's ink, and nothing with none running", () =>
 	{
-		const shape =
+		const shape = (label: string) => (
 		{
 			wrapper: "epitaxy-status-control inline-flex items-center",
-			button: "inline-flex h-5 items-center gap-1 rounded-r4 px-1.5 text-body text-ink-muted",
-		};
+			size: "xs",
+			primaryInk: false,
+			button: restingCdsButton(
+				"ghost",
+				label,
+				"xs",
+				"mx-outset [--cds-outset-x:min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] text-inherit hover:text-upstream-accent before:content-[''] before:absolute before:inset-x-0 before:-inset-y-[10px]",
+			),
+		});
 
 		expect(
 			{
@@ -48,16 +57,8 @@ describe("RunningTasksControl", () =>
 			},
 		).toStrictEqual(
 			{
-				two:
-				{
-					text: "2 running tasks",
-					...shape,
-				},
-				one:
-				{
-					text: "1 running task",
-					...shape,
-				},
+				two: shape("2 running tasks"),
+				one: shape("1 running task"),
 				none: null,
 			},
 		);

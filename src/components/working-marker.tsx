@@ -273,7 +273,7 @@ export function WorkingMarker({
 }>)
 {
 	const reduceMotion = useReducedMotion();
-	const restInk = useRestInk();
+	const statClass = `inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${useRestInk()} tabular-nums`;
 	const linePhase = useLinePhase(state, sending, waitingOnUser);
 	// Upstream draws no mark while the turn waits on the user.
 	const turnWorking =
@@ -418,9 +418,7 @@ export function WorkingMarker({
 								return (
 									<Fragment key={key}>
 										{(index > 0 || held.label !== "") && <StatDot />}
-										<span
-											className={`inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible ${restInk} tabular-nums`}
-										>
+										<span className={statClass}>
 											{key === "tokens" ? (
 												<span className="epitaxy-status-control inline-flex min-w-0 items-center gap-xs">
 													{stat}
@@ -433,7 +431,11 @@ export function WorkingMarker({
 								);
 							})}
 							{tasks && (held.label !== "" || held.stats.length > 0) && <StatDot />}
-							<RunningTasksControl count={runningTasks} />
+							{tasks && (
+								<span className={statClass}>
+									<RunningTasksControl count={runningTasks} />
+								</span>
+							)}
 							<span className="sr-only">running</span>
 						</div>
 					</div>

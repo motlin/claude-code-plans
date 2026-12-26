@@ -1420,11 +1420,14 @@ describe("WorkingMarker", () =>
 			{
 				text: visibleLineText(container),
 				button: container.querySelector('[data-cds="TurnStatus"] button')?.textContent,
+				// The button inherits its ink from this slot, the same one the elapsed time sits in.
+				slot: container.querySelector(".epitaxy-status-control")?.parentElement?.className,
 			},
 		).toStrictEqual(
 			{
 				text: "3s·4 running tasks",
 				button: "4 running tasks",
+				slot: "inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-secondary tabular-nums",
 			},
 		);
 	});

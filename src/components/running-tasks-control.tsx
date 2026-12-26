@@ -1,8 +1,12 @@
 import {useOptionalPaneHost} from "./panes/pane-host-context";
+import {CdsButton} from "./ui/button";
+
+/** Upstream's `flush="both"`: the label sits on the line's edges, its pad hanging outside. */
+const FLUSH_BOTH = "mx-outset [--cds-outset-x:min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))]";
 
 /**
- * Upstream's "N running tasks" ghost button in muted 14/20 ink, drawn inside
- * the working line while a turn runs; it opens the Background tasks pane.
+ * Upstream's "N running tasks" ghost button (`RCe`), in the ink and type size of the working line it is drawn in
+ * while a turn runs, with a taller hit area; it opens the Background tasks pane.
  */
 export function RunningTasksControl({count}: {count: number})
 {
@@ -10,13 +14,14 @@ export function RunningTasksControl({count}: {count: number})
 	if (count === 0) return null;
 	return (
 		<span className="epitaxy-status-control inline-flex items-center">
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				size="xs"
 				onClick={() => host?.openPane("background-tasks")}
-				className="inline-flex h-5 items-center gap-1 rounded-r4 px-1.5 text-body text-ink-muted"
+				className={`${FLUSH_BOTH} text-inherit hover:text-upstream-accent before:content-[''] before:absolute before:inset-x-0 before:-inset-y-[10px]`}
 			>
 				{count === 1 ? "1 running task" : `${count} running tasks`}
-			</button>
+			</CdsButton>
 		</span>
 	);
 }

@@ -5236,6 +5236,11 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 {
 	margin-inline-start: calc(var(--cds-outset-x, 0px) * -1);
 }
+/* Upstream's `mx-outset`: the same pull on both edges (a cds Button's `flush="both"`). */
+@utility mx-outset
+{
+	margin-inline: calc(var(--cds-outset-x, 0px) * -1);
+}
 @utility -ms-pad-*
 {
 	margin-inline-start: calc(--value(--cds-pad-*) * -1);
@@ -5416,6 +5421,12 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	outline: 2px solid #0000;
 	outline-offset: 2px;
 	box-shadow: var(--focus-shadow);
+}
+/* Upstream: a control in the working line takes the line's type size instead of its own text-body. */
+.epitaxy-status-control :where(.text-body)
+{
+	font-size: inherit;
+	line-height: inherit;
 }
 
 /* Upstream c3fde7009 document figure: a mermaid diagram (`useFigureWidth` sets `--figure-width`) grows past the

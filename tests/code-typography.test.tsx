@@ -123,6 +123,8 @@ describe("code typography", () =>
 				// Upstream rings every diff box that is neither a markdown fence nor bordered.
 				diffOutline: ruleDeclarations(styles, ".epitaxy-diff:not(.epitaxy-fence, .border)"),
 				diffFocus: ruleDeclarations(styles, ".epitaxy-diff.hide-focus-ring:focus-visible"),
+				// Upstream's working-line controls take the line's type size, not the cds Button's own.
+				statusControl: ruleDeclarations(styles, ".epitaxy-status-control :where(.text-body)"),
 			},
 		).toStrictEqual(
 			{
@@ -146,6 +148,11 @@ describe("code typography", () =>
 					outline: "2px solid #0000",
 					"outline-offset": "2px",
 					"box-shadow": "var(--focus-shadow)",
+				},
+				statusControl:
+				{
+					"font-size": "inherit",
+					"line-height": "inherit",
 				},
 			},
 		);

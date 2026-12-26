@@ -185,7 +185,7 @@ export const CDS_BUTTON_SHORTCUT_CLASS =
 
 /**
  * The `CdsButton` root: upstream `kl` at a size, in the variant's ink, square when icon-only, then the caller's classes.
- * A caller's `text-muted` replaces the variant's `text-primary`, as upstream's tailwind-merged className does.
+ * A caller's `text-muted` or `text-inherit` replaces the variant's `text-primary`, as upstream's tailwind-merged className does.
  */
 export function cdsButtonRootClass(
 	variant: CdsButtonVariant,
@@ -195,11 +195,11 @@ export function cdsButtonRootClass(
 ): string
 {
 	const ink = CDS_BUTTON_INK[variant];
-	const muted = className?.split(" ").includes("text-muted") === true;
+	const ownInk = className?.split(" ").some((name) => name === "text-muted" || name === "text-inherit") === true;
 	return [
 		CDS_BUTTON_ROOT,
 		CDS_BUTTON_SIZES[size],
-		muted ? ink.replace("text-primary ", "") : ink,
+		ownInk ? ink.replace("text-primary ", "") : ink,
 		iconOnly ? CDS_BUTTON_ICON_ONLY : "",
 		className ?? "",
 	]
