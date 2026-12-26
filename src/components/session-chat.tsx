@@ -19,6 +19,7 @@ import React,
 	type RefCallback,
 	type RefObject,
 } from "react";
+import {useQuery} from "@tanstack/react-query";
 import {createPortal, flushSync} from "react-dom";
 import {Bot, FileWarning, GitBranch, Lock, Palette, Plug, Zap} from "lucide-react";
 import {assertNever} from "../lib/assert-never";
@@ -176,7 +177,10 @@ import {TurnHeading} from "./turn-heading";
 import {hmrPersist} from "../lib/hmr-persist";
 import {foldsIntoToolRun} from "../lib/hook-notice-copy";
 import type {MessageSessionLine, SessionLine, SessionContentBlock, ToolResultInfo} from "../lib/sessions";
-import type {SessionWorkflowRun, TranscriptCut} from "../lib/api/sessions";
+import {sessionsByIdsQueryOptions, type SessionWorkflowRun, type TranscriptCut} from "../lib/api/sessions";
+import {formatNarrowRelativeTime} from "../lib/relative-time";
+import {sessionLinkTarget} from "../lib/session-link-href";
+import {SessionLinkChip} from "./session-link-chip";
 import {workflowCallName, workflowSummary} from "../lib/workflow-name";
 import {rewindLayout, type RewindMarkerPlacement} from "../lib/rewind-layout";
 import type {ContextUsageTwin, ToolUseBlock} from "../lib/schemas";
@@ -380,6 +384,8 @@ export interface SessionChatProps
 	runningToolUseIds?: ReadonlySet<string>;
 	/** Records before `lines` are still on the server. */
 	hasEarlier?: boolean;
+	/** The session this one was forked from, named in the transcript's first row. */
+	forkedFromSessionId?: string | undefined;
 	/** An archived session, whose end-of-turn cards offer no Undo, as upstream. */
 	archived?: boolean;
 	/** Interrupts Claude so it reads the head waiting prompt next: the head row's Send now, busy until it settles. */
@@ -1099,6 +1105,7 @@ export const SessionChat = React.memo(function SessionChat({
 	turnInProgress = false,
 	runningToolUseIds = NO_RUNNING_CALLS,
 	hasEarlier = false,
+	forkedFromSessionId,
 	archived = false,
 	onSendNow,
 	onFocusComposer,
@@ -1621,6 +1628,7 @@ export const SessionChat = React.memo(function SessionChat({
 																turnInProgress={turnInProgress}
 																runningToolUseIds={runningToolUseIds}
 																hasEarlier={hasEarlier}
+																forkedFromSessionId={forkedFromSessionId}
 																archived={archived}
 																rewindCuts={rewindCuts}
 																rewoundUuids={rewoundUuids}
@@ -3139,6 +3147,55 @@ function isResumedTranscript(lines: SessionLine[], renderProps: LineRenderProps)
 	return first !== undefined && "sessionId" in first && first.sessionId !== renderProps.sessionId;
 }
 
+/**
+ * Upstream's `forkedFrom` row (c01e7498d `$T`), the first of a forked session's transcript: the parent's chip, when
+ * this session was created, and whether the parent is archived. A parent the index doesn't hold goes unnamed.
+ */
+function ForkedFromRow({sessionId, parentSessionId}: {sessionId: string; parentSessionId: string})
+{
+	const {data: rows} = useQuery(sessionsByIdsQueryOptions([parentSessionId, sessionId]));
+	const [now] = useState(() => Date.now());
+	const restInk = useRestInk();
+	const parent = rows?.find((row) => row.id === parentSessionId);
+	const created = rows?.find((row) => row.id === sessionId)?.created;
+	const trailingClass = `inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-body ${restInk}`;
+	return (
+		<div className={`flex flex-col w-full ${TURN_GAP_CLASS}`}>
+			<TurnStatusFrame leading={false}>
+				<div data-turn-status="" data-testid="forked-from" data-find-omitted="" className={TURN_STATUS_CLASS}>
+					<div
+						data-turn-status-marker=""
+						data-cds-row=""
+						className={`flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs`}
+					>
+						<span className={`shrink-0 text-body ${restInk}`}>
+							{rows !== undefined && parent === undefined ? "Forked from another session" : "Forked from"}
+						</span>
+						{parent !== undefined && (
+							<span className="min-w-0 truncate text-body">
+								<SessionLinkChip
+									sessionId={parent.id}
+									title={parent.title}
+									internalTo={`/session/${parent.id}`}
+									card={sessionLinkTarget(parent)}
+								/>
+							</span>
+						)}
+						{created !== undefined && (
+							<span className={trailingClass}>
+								<time data-cds="RelativeTime" dateTime={created}>
+									{formatNarrowRelativeTime(Date.parse(created), now)}
+								</time>
+							</span>
+						)}
+						{parent?.archived === true && <span className={trailingClass}>Archived</span>}
+					</div>
+				</div>
+			</TurnStatusFrame>
+		</div>
+	);
+}
+
 /** Upstream's session head marker, holding the individual metadata banners as its body. */
 function SessionInitEntry({
 	lines,
@@ -4161,6 +4218,8 @@ function buildSessionListEntries(
 	/** In the Focus view, the launching calls of background tasks still running; null in every other view. */
 	focusRunning: ReadonlySet<string> | null,
 	archived: boolean,
+	/** The session this one was forked from; undefined for any other session, and until its first record is loaded. */
+	forkedFromSessionId: string | undefined,
 	rewindMarkers:
 	{
 		anchors: readonly number[];
@@ -4296,6 +4355,20 @@ function buildSessionListEntries(
 	const entries: PendingSessionListEntry[] = [];
 	let prevVisibleType: string | null = null;
 	let i = 0;
+
+	if (forkedFromSessionId !== undefined)
+	{
+		entries.push(
+			{
+				key: "forked-from",
+				// Ahead of every record, so no record's row or Focus fold claims it.
+				startRecordIndex: -1,
+				isPrompt: false,
+				kind: "marker",
+				element: <ForkedFromRow sessionId={renderProps.sessionId} parentSessionId={forkedFromSessionId} />,
+			},
+		);
+	}
 
 	const initIndices: number[] = [];
 	while (i < lines.length)
@@ -6304,6 +6377,7 @@ function SessionLineList({
 	turnInProgress,
 	runningToolUseIds,
 	hasEarlier,
+	forkedFromSessionId,
 	archived,
 	rewindCuts,
 	rewoundUuids,
@@ -6321,6 +6395,7 @@ function SessionLineList({
 	turnInProgress: boolean;
 	runningToolUseIds: ReadonlySet<string>;
 	hasEarlier: boolean;
+	forkedFromSessionId: string | undefined;
 	archived: boolean;
 	rewindCuts: ReadonlyMap<string, readonly TranscriptCut[]>;
 	rewoundUuids: ReadonlySet<string>;
@@ -6374,6 +6449,7 @@ function SessionLineList({
 					turnInProgress,
 					mode === "focus" ? runningToolUseIds : null,
 					archived,
+					hasEarlier ? undefined : forkedFromSessionId,
 					{
 						anchors: [...rewind.markersBefore.keys()].toSorted((a, b) => a - b),
 						render: renderRewindMarkers,

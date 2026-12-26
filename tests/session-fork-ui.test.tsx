@@ -15,10 +15,18 @@ import type {ReactNode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {PendingForkNavigator} from "../src/components/fork-navigator";
+import {SessionChat} from "../src/components/session-chat";
 import {SessionTitleHeading} from "../src/components/session-title-heading";
 import {ToastProvider} from "../src/components/toast";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
+import {type SessionListItem, sessionsByIdsQueryOptions} from "../src/lib/api/sessions";
 import {getPendingFork, setPendingFork} from "../src/lib/session-fork";
+import {processTranscript} from "../src/lib/transcript";
+import {stubClaudeEvents} from "./helpers/fake-claude-events";
+import {stubSettings} from "./helpers/fake-settings";
+
+stubSettings();
+stubClaudeEvents();
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 const SESSION_ID = "8f0c2c7e-1111-4222-8333-944445555666";
@@ -36,7 +44,37 @@ async function flush()
 	});
 }
 
-async function renderWithRouter(content: ReactNode, {writesEnabled = false} = {})
+function sessionRow(id: string, title: string, overrides: Partial<SessionListItem> = {}): SessionListItem
+{
+	return {
+		id,
+		title,
+		mtime: "2026-01-02T00:00:00.000Z",
+		created: "2026-01-01T00:00:00.000Z",
+		project: "-Users-alice-alpha",
+		projectName: "alpha",
+		messageCount: 2,
+		archived: false,
+		state: "idle",
+		bucket: "done",
+		liveAgentCount: 0,
+		unseen: false,
+		blockedSince: null,
+		...overrides,
+	};
+}
+
+async function renderWithRouter(
+	content: ReactNode,
+	{
+		writesEnabled = false,
+		rows = [],
+	}:
+	{
+		writesEnabled?: boolean;
+		rows?: SessionListItem[];
+	} = {},
+)
 {
 	const queryClient = new QueryClient(
 		{
@@ -59,6 +97,7 @@ async function renderWithRouter(content: ReactNode, {writesEnabled = false} = {}
 			writesEnabled,
 		},
 	);
+	queryClient.setQueryData(sessionsByIdsQueryOptions([SESSION_ID, FORK_ID]).queryKey, rows);
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
@@ -265,5 +304,164 @@ describe("PendingForkNavigator", () =>
 			expect(next.state.location.pathname).toBe(`/session/${FORK_ID}`);
 		});
 		expect(getPendingFork()).toBeNull();
+	});
+});
+
+describe("the forked-from transcript row", () =>
+{
+	class FakeResizeObserver
+	{
+		observe()
+		{
+		}
+		unobserve()
+		{
+		}
+		disconnect()
+		{
+		}
+	}
+
+	beforeEach(() =>
+	{
+		vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+	});
+
+	const records = [
+		{
+			type: "permission-mode",
+			permissionMode: "plan",
+			sessionId: FORK_ID,
+		},
+		{
+			type: "user",
+			uuid: "user-test-100",
+			parentUuid: null,
+			sessionId: FORK_ID,
+			timestamp: "2026-01-01T00:00:00.000Z",
+			message:
+			{
+				role: "user",
+				content: "Try another way",
+			},
+		},
+	];
+
+	/** The first transcript row's marker, part by part, and how many lineage rows the transcript draws. */
+	async function firstRow(
+		rows: SessionListItem[],
+		{
+			forked = true,
+			hasEarlier = false,
+		}:
+		{
+			forked?: boolean;
+			hasEarlier?: boolean;
+		} = {},
+	)
+	{
+		cleanup();
+		const {lines, toolResultMap} = processTranscript(records);
+		await renderWithRouter(
+			<SessionChat
+				sessionId={FORK_ID}
+				lines={lines}
+				toolResultMap={toolResultMap}
+				hasEarlier={hasEarlier}
+				showSystemBanners
+				shouldScrollToEnd={false}
+				{...(forked &&
+				{
+					forkedFromSessionId: SESSION_ID,
+				})}
+			/>,
+			{
+				rows,
+			},
+		);
+		const first = document.querySelector("[data-perf-row]");
+		const row = first?.querySelector("[data-testid='forked-from']");
+		return {
+			text: first?.textContent,
+			count: document.querySelectorAll("[data-testid='forked-from']").length,
+			findOmitted: row?.getAttribute("data-find-omitted"),
+			parts: Array.from(row?.querySelector("[data-cds-row]")?.children ?? [], (part) => part.textContent),
+			href: row?.querySelector("a")?.getAttribute("href"),
+		};
+	}
+
+	it("opens a fork's transcript with its parent, created date and the parent's archived state", async () =>
+	{
+		const fork = sessionRow(
+			FORK_ID,
+			"Try another way",
+			{
+				created: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+			},
+		);
+		const parent = sessionRow(SESSION_ID, "Fix the build");
+		const absent =
+		{
+			text: "Initialized session",
+			count: 0,
+			findOmitted: undefined,
+			parts: [],
+			href: undefined,
+		};
+
+		expect(
+			{
+				listed: await firstRow([parent, fork]),
+				archived: await firstRow([
+					{
+						...parent,
+						archived: true,
+					},
+					fork,
+				]),
+				unlisted: await firstRow([fork]),
+				olderRecordsUnloaded: await firstRow(
+					[parent, fork],
+					{
+						hasEarlier: true,
+					},
+				),
+				notAFork: await firstRow(
+					[parent, fork],
+					{
+						forked: false,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				listed:
+				{
+					text: "Forked fromFix the build3h ago",
+					count: 1,
+					findOmitted: "",
+					parts: ["Forked from", "Fix the build", "3h ago"],
+					href: `/session/${SESSION_ID}`,
+				},
+				archived:
+				{
+					text: "Forked fromFix the build3h agoArchived",
+					count: 1,
+					findOmitted: "",
+					parts: ["Forked from", "Fix the build", "3h ago", "Archived"],
+					href: `/session/${SESSION_ID}`,
+				},
+				unlisted:
+				{
+					text: "Forked from another session3h ago",
+					count: 1,
+					findOmitted: "",
+					parts: ["Forked from another session", "3h ago"],
+					href: undefined,
+				},
+				olderRecordsUnloaded: absent,
+				notAFork: absent,
+			},
+		);
 	});
 });

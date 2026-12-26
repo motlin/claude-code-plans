@@ -3847,6 +3847,9 @@ function SessionView({
 																											hasEarlier={
 																												hasUnloadedHistory
 																											}
+																											forkedFromSessionId={
+																												data.forkedFromSessionId
+																											}
 																											turnInProgress={
 																												workingMarkerState.status !==
 																												"idle"
