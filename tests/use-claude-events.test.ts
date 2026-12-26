@@ -952,6 +952,60 @@ describe("applySessionUpdated", () =>
 		);
 	});
 
+	it("invalidates the parent's detail only when it doesn't list the fork at its fork point yet", () =>
+	{
+		const parentInvalidated = (
+			forks?:
+			{
+				sessionId: string;
+				messageUuid: string;
+			}[],
+		) =>
+		{
+			const queryClient = new QueryClient();
+			const parentKey = sessionQueryKeys.detail("parent");
+			queryClient.setQueryData(
+				parentKey,
+				{
+					title: "Parent",
+					forks,
+				},
+			);
+			applySessionUpdated(
+				queryClient,
+				makeSession(
+					{
+						id: "a1",
+						project: "proj-a",
+						forkedFromSessionId: "parent",
+						forkedFromMessageUuid: "m2",
+					},
+				),
+			);
+			return queryClient.getQueryState(parentKey)?.isInvalidated;
+		};
+		const at = (messageUuid: string) => [
+			{
+				sessionId: "a1",
+				messageUuid,
+			},
+		];
+
+		expect(
+			{
+				unlisted: parentInvalidated(),
+				movedPoint: parentInvalidated(at("m1")),
+				listed: parentInvalidated(at("m2")),
+			},
+		).toStrictEqual(
+			{
+				unlisted: true,
+				movedPoint: true,
+				listed: false,
+			},
+		);
+	});
+
 	it("refetches the open-in data only when the summary's Remote Control state disagrees with it", () =>
 	{
 		const queryClient = new QueryClient();

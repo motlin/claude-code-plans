@@ -3,6 +3,7 @@ import {useOpenPluginsPage} from "./customize/open-customize";
 import {SessionSkeleton} from "./session-skeleton";
 import {SessionNotFound} from "./session-unavailable";
 import {sessionScrollKey} from "../lib/session-route-location";
+import {forkPointsByRecord} from "../lib/fork-points";
 import {useLocation, useNavigate} from "@tanstack/react-router";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import
@@ -871,6 +872,10 @@ function SessionView({
 	).data;
 	// Records before the window that paging can still reach; false at the file's start or once the cursor is lost.
 	const hasUnloadedHistory = useHasEarlierTranscript(sessionId, transcript);
+	const forkPoints = useMemo(
+		() => forkPointsByRecord(data.forks ?? [], processed.uuidToLine),
+		[data.forks, processed.uuidToLine],
+	);
 	const requestMessageJump = usePendingMessageJump(sessionId, hasUnloadedHistory, processed.uuidToLine);
 	const chapterEdits = useSessionChapters(sessionId);
 	const firstEntryUuid = firstRecordKey(transcript);
@@ -3849,6 +3854,9 @@ function SessionView({
 																											}
 																											forkedFromSessionId={
 																												data.forkedFromSessionId
+																											}
+																											forkPoints={
+																												forkPoints
 																											}
 																											turnInProgress={
 																												workingMarkerState.status !==

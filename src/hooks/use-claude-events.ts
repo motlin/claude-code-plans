@@ -37,6 +37,7 @@ import
 	cachedRecentSessions,
 	recentSessionsInfiniteQueryOptions,
 	replaceTranscriptData,
+	sessionDetailQueryOptions,
 	sessionOpenInQueryOptions,
 	sessionQueryKeys,
 	transcriptEndIndex,
@@ -1016,6 +1017,25 @@ export function applySessionsChanged(queryClient: QueryClient, {added, updated, 
 		);
 	}
 	for (const session of updated) invalidateSessionDetail(queryClient, session);
+	for (const session of [...added, ...updated]) invalidateForkParent(queryClient, session);
+}
+
+/** The parent's transcript marks its forks from its detail, which is stale until it lists this one at its fork point. */
+function invalidateForkParent(
+	queryClient: QueryClient,
+	{id, forkedFromSessionId, forkedFromMessageUuid}: SessionSummaryPayload,
+): void
+{
+	if (forkedFromSessionId === undefined || forkedFromMessageUuid === undefined) return;
+	const {queryKey} = sessionDetailQueryOptions(forkedFromSessionId);
+	const forks = queryClient.getQueryData(queryKey)?.forks ?? [];
+	if (forks.some((fork) => fork.sessionId === id && fork.messageUuid === forkedFromMessageUuid)) return;
+	void queryClient.invalidateQueries(
+		{
+			queryKey,
+			exact: true,
+		},
+	);
 }
 
 /** A session's loops come from its indexed transcript and its latest Stop hook, so either changing makes them stale. */

@@ -142,6 +142,15 @@ const ActiveSessionSchema = z.object(
 export const ActiveSessionListResponse = z.array(ActiveSessionSchema);
 export type ActiveSessionListItem = z.infer<typeof ActiveSessionSchema>;
 
+/** A session forked from another, and the parent's message it was forked at. */
+const SessionForkSchema = z.strictObject(
+	{
+		sessionId: z.string(),
+		messageUuid: z.string(),
+	},
+);
+export type SessionFork = z.infer<typeof SessionForkSchema>;
+
 export const SessionDetailResponse = z
 	.object(
 		{
@@ -178,6 +187,8 @@ export const SessionDetailResponse = z
 			sessionKind: z.string().optional(),
 			teamNames: z.array(z.string()).optional(),
 			forkedFromSessionId: z.string().optional(),
+			/** The sessions forked from this one, oldest first; absent when there are none. */
+			forks: z.array(SessionForkSchema).optional(),
 			pr: SessionPrLinkSchema.optional(),
 			/** The PR status service's best answer for this session, when it knows one. */
 			prStatus: PrStatusSchema.optional(),
@@ -525,7 +536,10 @@ export const sessionQueryKeys =
 	groupedLists: () => GROUPED_SESSIONS_QUERY_ROOT,
 	grouped: (perProject: number = SESSION_GROUP_PAGE_SIZE) => [...GROUPED_SESSIONS_QUERY_ROOT, perProject] as const,
 	byIdLists: () => [...SESSION_QUERY_ROOT, "by-ids"] as const,
-	byIds: (ids: readonly string[]) => [...SESSION_QUERY_ROOT, "by-ids", ids.toSorted()] as const,
+	byIds: (ids: readonly string[], status: SessionStatusFilter = "active") =>
+		status === "active"
+			? ([...SESSION_QUERY_ROOT, "by-ids", ids.toSorted()] as const)
+			: ([...SESSION_QUERY_ROOT, "by-ids", ids.toSorted(), status] as const),
 	titles: (ids: string[]) => [...SESSION_QUERY_ROOT, "titles", ids.toSorted()] as const,
 	activeLists: () => ACTIVE_SESSIONS_QUERY_ROOT,
 	active: (activeTimeoutMs?: number) => [...ACTIVE_SESSIONS_QUERY_ROOT, activeTimeoutMs] as const,
@@ -679,15 +693,15 @@ export const groupedSessionsQueryOptions = (perProject: number = SESSION_GROUP_P
 		},
 	);
 
-export const sessionsByIdsQueryOptions = (ids: readonly string[]) =>
+export const sessionsByIdsQueryOptions = (ids: readonly string[], status: SessionStatusFilter = "active") =>
 	queryOptions(
 		{
-			queryKey: sessionQueryKeys.byIds(ids),
+			queryKey: sessionQueryKeys.byIds(ids, status),
 			queryFn: async () =>
 				ids.length === 0
 					? Promise.resolve([])
 					: apiFetch(
-							`/api/sessions/lookup?ids=${encodeURIComponent(ids.toSorted().join(","))}`,
+							`/api/sessions/lookup?ids=${encodeURIComponent(ids.toSorted().join(","))}${status === "active" ? "" : `&status=${status}`}`,
 							SessionsByIdsResponse,
 						),
 			staleTime: Infinity,

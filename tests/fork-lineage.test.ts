@@ -6,7 +6,7 @@ import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import {indexJsonlFile} from "../src/lib/db/indexer";
-import {listRecentSessionsFromDb} from "../src/lib/db/queries";
+import {getSessionForks, listRecentSessionsFromDb} from "../src/lib/db/queries";
 import * as schema from "../src/lib/db/schema";
 import {ForkedFromSchema} from "../src/lib/schemas";
 import {buildSessionSummaryPayloadFromDb} from "../src/lib/session-summary";
@@ -247,6 +247,22 @@ describe("fork lineage indexing", () =>
 			{
 				list: lineage,
 				summary: lineage,
+			},
+		);
+		expect(
+			{
+				ofParent: getSessionForks(db.index, "parent-object"),
+				ofFork: getSessionForks(db.index, sessionId),
+			},
+		).toStrictEqual(
+			{
+				ofParent: [
+					{
+						sessionId,
+						messageUuid: "p2",
+					},
+				],
+				ofFork: [],
 			},
 		);
 	});

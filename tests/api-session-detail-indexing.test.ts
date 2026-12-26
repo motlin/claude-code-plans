@@ -171,8 +171,32 @@ describe("GET /api/sessions/$id during the first index build", () =>
 			projectId: string;
 			ghStatus: string;
 			githubRemote: boolean;
+			forks?: unknown;
 		}
 		const body = (await getDetail(sessionId, true)) as Detail | null;
+		const forkId = "1a2b3c4d-0000-4000-8000-000000000003";
+		writeFileSync(
+			join(state.home, ".claude", "projects", projectId, `${forkId}.jsonl`),
+			JSON.stringify(
+				{
+					type: "user",
+					uuid: "u1",
+					sessionId: forkId,
+					timestamp: "2026-10-31T12:00:00.000Z",
+					forkedFrom:
+					{
+						sessionId,
+						messageUuid: "u1",
+					},
+					message:
+					{
+						role: "user",
+						content: "Fix the flaky sync test",
+					},
+				},
+			) + "\n",
+		);
+		await getDetail(forkId, true);
 		const rechecked = (await get(Route, sessionId, "?refreshGh=1")) as Detail | null;
 
 		expect(
@@ -185,6 +209,7 @@ describe("GET /api/sessions/$id during the first index build", () =>
 						ghStatus: body.ghStatus,
 						githubRemote: body.githubRemote,
 						recheckedGhStatus: rechecked?.ghStatus,
+						forks: [body.forks, rechecked?.forks],
 					},
 		).toStrictEqual(
 			{
@@ -193,6 +218,15 @@ describe("GET /api/sessions/$id during the first index build", () =>
 				ghStatus: "auth",
 				githubRemote: true,
 				recheckedGhStatus: "ok",
+				forks: [
+					undefined,
+					[
+						{
+							sessionId: forkId,
+							messageUuid: "u1",
+						},
+					],
+				],
 			},
 		);
 	});

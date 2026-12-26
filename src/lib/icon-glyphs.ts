@@ -22,6 +22,7 @@ import
 	CodeXml,
 	Copy,
 	CornerDownLeft,
+	createLucideIcon,
 	Database,
 	Download,
 	Ellipsis,
@@ -420,8 +421,41 @@ const UsageGaugeMiddle = usageGauge("M12 13.2V8.86");
 /** Upstream's `UsageGaugeHigh` (limit reached): the needle 30° below horizontal, toward the dial's high end. */
 const UsageGaugeHigh = usageGauge("m12 13.2 3.76 2.17");
 
+/** Upstream's `ArrowSplitRight`: lucide's Split, whose branches point up, redrawn pointing right. */
+const ArrowSplitRight = createLucideIcon("arrow-split-right", [
+	[
+		"path",
+		{
+			d: "M21 16v5h-5",
+			key: "lower-head",
+		},
+	],
+	[
+		"path",
+		{
+			d: "M21 8V3h-5",
+			key: "upper-head",
+		},
+	],
+	[
+		"path",
+		{
+			d: "M2 12h8.3a4 4 0 0 0 2.872-1.172L21 3",
+			key: "upper-branch",
+		},
+	],
+	[
+		"path",
+		{
+			d: "m15 15 6 6",
+			key: "lower-branch",
+		},
+	],
+]);
+
 export const DRAWN_GLYPHS =
 {
+	ArrowSplitRight,
 	CaretDownFilled,
 	CaretDownSmall,
 	CaretRightFilled,

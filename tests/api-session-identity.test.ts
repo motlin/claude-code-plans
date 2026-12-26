@@ -654,9 +654,9 @@ describe("indexed session identity API", () =>
 				plain:
 				{
 					body: expectedDetail(),
-					sql: 12,
+					sql: 13,
 				},
-				bridgedSql: 12,
+				bridgedSql: 13,
 				canonicalRouteId: "session_alice_100",
 				remaining: expectedDetail(),
 			},
@@ -804,7 +804,7 @@ describe("detail alias backfill snapshot", () =>
 					...expectedDetail(),
 					canonicalRoutePending: true,
 				},
-				sql: 12,
+				sql: 13,
 			},
 		);
 	});

@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/sessions/$id")(
 						const
 						{
 							getPlanFilenameForSession,
+							getSessionForks,
 							getSessionPrLink,
 							getSessionProjectPath,
 							getSessionMeta,
@@ -264,6 +265,9 @@ export const Route = createFileRoute("/api/sessions/$id")(
 						if (currentGhStatus !== null) detail.ghStatus = currentGhStatus;
 						const directory = sessionMeta?.cwd ?? projectPath;
 						if (directory !== null && readOriginGitHubUrl(directory) !== null) detail.githubRemote = true;
+
+						const forks = getSessionForks(index, id);
+						if (forks.length > 0) detail.forks = forks;
 
 						const planFilename = getPlanFilenameForSession(index, id);
 						if (planFilename !== null) detail.planFilename = planFilename;

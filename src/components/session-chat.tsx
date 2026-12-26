@@ -19,7 +19,6 @@ import React,
 	type RefCallback,
 	type RefObject,
 } from "react";
-import {useQuery} from "@tanstack/react-query";
 import {createPortal, flushSync} from "react-dom";
 import {Bot, FileWarning, GitBranch, Lock, Palette, Plug, Zap} from "lucide-react";
 import {assertNever} from "../lib/assert-never";
@@ -128,11 +127,15 @@ import
 import
 {
 	TURN_STATUS_CELLS_CLASS,
+	TURN_STATUS_CLASS,
 	TURN_STATUS_ROW_CHEVRON_ANCHOR,
 	TURN_STATUS_ROW_FOCUS_RING,
 	TURN_STATUS_ROW_GEOMETRY,
+	TURN_STATUS_ROW_LAYOUT,
 	TURN_STATUS_STEP_ROW_FOCUS,
 } from "./turn-status-row-geometry";
+import {FocusRunningRowContext} from "./focus-running-row-context";
+import {TurnStatusFrame} from "./turn-status-frame";
 import {TurnStatusBodyPanel} from "./turn-status-body-panel";
 import {TurnStatusMarkSlot} from "./turn-status-mark-slot";
 import {useTurnStatusPanelLeaving} from "./use-turn-status-panel-leaving";
@@ -177,10 +180,8 @@ import {TurnHeading} from "./turn-heading";
 import {hmrPersist} from "../lib/hmr-persist";
 import {foldsIntoToolRun} from "../lib/hook-notice-copy";
 import type {MessageSessionLine, SessionLine, SessionContentBlock, ToolResultInfo} from "../lib/sessions";
-import {sessionsByIdsQueryOptions, type SessionWorkflowRun, type TranscriptCut} from "../lib/api/sessions";
-import {formatNarrowRelativeTime} from "../lib/relative-time";
-import {sessionLinkTarget} from "../lib/session-link-href";
-import {SessionLinkChip} from "./session-link-chip";
+import type {SessionWorkflowRun, TranscriptCut} from "../lib/api/sessions";
+import {ForkedFromRow, ForkMarkerRow} from "./fork-marker-row";
 import {workflowCallName, workflowSummary} from "../lib/workflow-name";
 import {rewindLayout, type RewindMarkerPlacement} from "../lib/rewind-layout";
 import type {ContextUsageTwin, ToolUseBlock} from "../lib/schemas";
@@ -386,6 +387,8 @@ export interface SessionChatProps
 	hasEarlier?: boolean;
 	/** The session this one was forked from, named in the transcript's first row. */
 	forkedFromSessionId?: string | undefined;
+	/** The sessions forked from this one, by the index of the record each was forked at. */
+	forkPoints?: ReadonlyMap<number, readonly string[]>;
 	/** An archived session, whose end-of-turn cards offer no Undo, as upstream. */
 	archived?: boolean;
 	/** Interrupts Claude so it reads the head waiting prompt next: the head row's Send now, busy until it settles. */
@@ -409,6 +412,7 @@ export interface SessionChatProps
 	onLastRowUnderPrompt?: ((under: RowUnderPrompt | undefined) => void) | undefined;
 }
 
+const NO_FORK_POINTS: ReadonlyMap<number, readonly string[]> = new Map();
 const NO_REWIND_CUTS: ReadonlyMap<string, readonly TranscriptCut[]> = new Map();
 const NO_REWOUND_UUIDS: ReadonlySet<string> = new Set();
 const NO_RUNNING_CALLS: ReadonlySet<string> = new Set();
@@ -887,9 +891,6 @@ interface AssistantSpanInteraction extends AssistantFooterFocus
 const AssistantSpanInteractionContext = createContext<AssistantSpanInteraction | null>(null);
 const AssistantSpanEntryContext = createContext<SessionListEntry | null>(null);
 
-/** Whether the row is the one the live turn is running, in the Focus view. */
-const FocusRunningRowContext = createContext(false);
-
 /** The display span whose row or footer holds the target; the last footer is drawn outside its row. */
 function assistantSpanAt(target: EventTarget | null): string | null
 {
@@ -1109,6 +1110,7 @@ export const SessionChat = React.memo(function SessionChat({
 	runningToolUseIds = NO_RUNNING_CALLS,
 	hasEarlier = false,
 	forkedFromSessionId,
+	forkPoints = NO_FORK_POINTS,
 	archived = false,
 	onSendNow,
 	onFocusComposer,
@@ -1632,6 +1634,7 @@ export const SessionChat = React.memo(function SessionChat({
 																runningToolUseIds={runningToolUseIds}
 																hasEarlier={hasEarlier}
 																forkedFromSessionId={forkedFromSessionId}
+																forkPoints={forkPoints}
 																archived={archived}
 																rewindCuts={rewindCuts}
 																rewoundUuids={rewoundUuids}
@@ -3150,55 +3153,6 @@ function isResumedTranscript(lines: SessionLine[], renderProps: LineRenderProps)
 	return first !== undefined && "sessionId" in first && first.sessionId !== renderProps.sessionId;
 }
 
-/**
- * Upstream's `forkedFrom` row (c01e7498d `$T`), the first of a forked session's transcript: the parent's chip, when
- * this session was created, and whether the parent is archived. A parent the index doesn't hold goes unnamed.
- */
-function ForkedFromRow({sessionId, parentSessionId}: {sessionId: string; parentSessionId: string})
-{
-	const {data: rows} = useQuery(sessionsByIdsQueryOptions([parentSessionId, sessionId]));
-	const [now] = useState(() => Date.now());
-	const restInk = useRestInk();
-	const parent = rows?.find((row) => row.id === parentSessionId);
-	const created = rows?.find((row) => row.id === sessionId)?.created;
-	const trailingClass = `inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-body ${restInk}`;
-	return (
-		<div className={`flex flex-col w-full ${TURN_GAP_CLASS}`}>
-			<TurnStatusFrame leading={false}>
-				<div data-turn-status="" data-testid="forked-from" data-find-omitted="" className={TURN_STATUS_CLASS}>
-					<div
-						data-turn-status-marker=""
-						data-cds-row=""
-						className={`flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs`}
-					>
-						<span className={`shrink-0 text-body ${restInk}`}>
-							{rows !== undefined && parent === undefined ? "Forked from another session" : "Forked from"}
-						</span>
-						{parent !== undefined && (
-							<span className="min-w-0 truncate text-body">
-								<SessionLinkChip
-									sessionId={parent.id}
-									title={parent.title}
-									internalTo={`/session/${parent.id}`}
-									card={sessionLinkTarget(parent)}
-								/>
-							</span>
-						)}
-						{created !== undefined && (
-							<span className={trailingClass}>
-								<time data-cds="RelativeTime" dateTime={created}>
-									{formatNarrowRelativeTime(Date.parse(created), now)}
-								</time>
-							</span>
-						)}
-						{parent?.archived === true && <span className={trailingClass}>Archived</span>}
-					</div>
-				</div>
-			</TurnStatusFrame>
-		</div>
-	);
-}
-
 /** Upstream's session head marker, holding the individual metadata banners as its body. */
 function SessionInitEntry({
 	lines,
@@ -4223,6 +4177,7 @@ function buildSessionListEntries(
 	archived: boolean,
 	/** The session this one was forked from; undefined for any other session, and until its first record is loaded. */
 	forkedFromSessionId: string | undefined,
+	forkPoints: ReadonlyMap<number, readonly string[]>,
 	rewindMarkers:
 	{
 		anchors: readonly number[];
@@ -4368,7 +4323,11 @@ function buildSessionListEntries(
 				startRecordIndex: -1,
 				isPrompt: false,
 				kind: "marker",
-				element: <ForkedFromRow sessionId={renderProps.sessionId} parentSessionId={forkedFromSessionId} />,
+				element: (
+					<div className={`flex flex-col w-full ${TURN_GAP_CLASS}`}>
+						<ForkedFromRow sessionId={renderProps.sessionId} parentSessionId={forkedFromSessionId} />
+					</div>
+				),
 			},
 		);
 	}
@@ -4481,6 +4440,37 @@ function buildSessionListEntries(
 		const at = lineTimestamp(line);
 		if (verbose || !opensTurn(line) || at === undefined) return;
 		pushIdleRow(slowCommands.take(lastParentRecordAt(lines, index), Date.parse(at)), line.lineIndex - 0.75);
+	};
+
+	const forkRecords = [...forkPoints.keys()].toSorted((a, b) => a - b);
+	let nextForkRecord = 0;
+	/** Draws one marker for the forks made at records before `recordIndex` that no earlier marker holds. */
+	const pushForkMarker = (recordIndex: number, startRecordIndex: number, key: string) =>
+	{
+		const childIds: string[] = [];
+		for (
+			let record = forkRecords[nextForkRecord];
+			record !== undefined && record < recordIndex;
+			record = forkRecords[++nextForkRecord]
+		)
+		{
+			childIds.push(...(forkPoints.get(record) ?? []));
+		}
+		if (childIds.length === 0) return;
+		entries.push(
+			{
+				key,
+				startRecordIndex,
+				isPrompt: false,
+				kind: "marker",
+				opensWithStatus: "marker",
+				element: (
+					<div className={`flex flex-col w-full ${TURN_GAP_CLASS}`}>
+						<ForkMarkerRow childIds={childIds} />
+					</div>
+				),
+			},
+		);
 	};
 
 	let nextRewindMarker = 0;
@@ -4603,6 +4593,8 @@ function buildSessionListEntries(
 		}
 
 		pushIdleCommands(i);
+		// A fork branches off at the prompt after its fork point, which may be a record that draws no row.
+		if (isPromptLine(line)) pushForkMarker(line.lineIndex, line.lineIndex - 0.125, `fork-${line.lineIndex}`);
 
 		// Group consecutive tool-only assistant lines
 		if (isGroupableToolOnlyAssistantLine(line, renderProps.toolResultMap) && renderProps.showTools)
@@ -5067,8 +5059,10 @@ function buildSessionListEntries(
 		pushIdleRow(slowCommands.take(Date.parse(lastSpokenAt), Number.POSITIVE_INFINITY), lastSpoken.lineIndex + 0.5);
 	}
 
-	// Prompts still waiting in the CLI's queue close the transcript, after every written record.
 	const lastRecordIndex = lines.at(-1)?.lineIndex ?? 0;
+	pushForkMarker(Number.POSITIVE_INFINITY, lastRecordIndex + 0.5, "fork-end");
+
+	// Prompts still waiting in the CLI's queue close the transcript, after every written record.
 	for (const [position, line] of waitingPrompts.entries())
 	{
 		entries.push(
@@ -6381,6 +6375,7 @@ function SessionLineList({
 	runningToolUseIds,
 	hasEarlier,
 	forkedFromSessionId,
+	forkPoints,
 	archived,
 	rewindCuts,
 	rewoundUuids,
@@ -6399,6 +6394,7 @@ function SessionLineList({
 	runningToolUseIds: ReadonlySet<string>;
 	hasEarlier: boolean;
 	forkedFromSessionId: string | undefined;
+	forkPoints: ReadonlyMap<number, readonly string[]>;
 	archived: boolean;
 	rewindCuts: ReadonlyMap<string, readonly TranscriptCut[]>;
 	rewoundUuids: ReadonlySet<string>;
@@ -6453,6 +6449,7 @@ function SessionLineList({
 					mode === "focus" ? runningToolUseIds : null,
 					archived,
 					hasEarlier ? undefined : forkedFromSessionId,
+					forkPoints,
 					{
 						anchors: [...rewind.markersBefore.keys()].toSorted((a, b) => a - b),
 						render: renderRewindMarkers,
@@ -9047,39 +9044,12 @@ function InkedLabel({
 	);
 }
 
-/**
- * Upstream wraps each status disclosure in a TurnStatus with a static -4px
- * vertical outset (-my-pad-xs) in every state. The frame pads that outset back
- * so it stays inside the transcript row's measured box. A status that opens a
- * reply keeps its top outset, rising into the reply boundary to sit 2px under
- * the prompt as upstream's does.
- */
-function TurnStatusFrame({leading, children}: {leading: boolean; children: React.ReactNode})
-{
-	const runs = useContext(FocusRunningRowContext);
-	return (
-		<div data-turn-status-frame="" className={`flex flex-col w-full ${leading ? "pb-1.5" : "py-1.5"}`}>
-			{children}
-			{runs && (
-				// Upstream's arrivals block marks the running row even while the turn has nothing to list.
-				<div data-focus-after-running-row="" className="hidden" />
-			)}
-		</div>
-	);
-}
-
-/** Upstream's TurnStatus row on the `qe` geometry, its height from --cds-h-control (24 / 28 / 32). */
-const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
-
 /** A meta-split group header: the row rings while its toggle (a direct child) has keyboard focus. */
 const SPLIT_ROW_FOCUS =
 	"rounded has-[>[data-cds-row-toggle]:focus-visible]:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
 
 /** Upstream's status chevron is 16px. */
 const TURN_STATUS_CHEVRON_SIZE_CLASS = "[&_svg]:size-4";
-
-/** Class of the status wrapper a TurnStatusFrame pads back. */
-const TURN_STATUS_CLASS = "flex flex-col w-full -my-1.5";
 
 /** Upstream's row media slot (`data-cds-row-media`), trailing the row's label and chevron. */
 const ROW_MEDIA_CLASS = "order-last ms-auto inline-flex h-[1lh] shrink-0 items-center overflow-visible";

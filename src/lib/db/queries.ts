@@ -8,6 +8,7 @@ import {sessionRemoteControlColumn} from "./bridge-session-index";
 import {hasPartialMessages} from "./session-message-index";
 import {displayedSessionTitle} from "../session-title-generator";
 import {type SessionDisplayTitle, sessionDisplayTitle} from "../session-stand-in-title";
+import type {SessionFork} from "../api/sessions";
 import type {SessionEntry, SessionPrLink} from "../sessions";
 import type {SessionStatusFilter} from "../session-groups";
 import {ORPHANED_TASKS_PROJECT_ID, ORPHANED_TASKS_PROJECT_NAME} from "../task-groups";
@@ -1427,6 +1428,22 @@ export function getSubagentsForSession(db: IndexDb, sessionId: string): DbSubage
 export function getSubagentsForProject(db: IndexDb, projectId: string): DbSubagent[]
 {
 	return db.select().from(schema.subagents).where(eq(schema.subagents.projectId, projectId)).all();
+}
+
+/** The sessions forked from `parentId` whose transcripts name the message they were forked at, oldest first. */
+export function getSessionForks(db: IndexDb, parentId: string): SessionFork[]
+{
+	return db
+		.select(
+			{
+				sessionId: schema.sessions.id,
+				messageUuid: sql<string>`${schema.sessions.forkedFromMessageUuid}`,
+			},
+		)
+		.from(schema.sessions)
+		.where(and(eq(schema.sessions.forkedFromSessionId, parentId), isNotNull(schema.sessions.forkedFromMessageUuid)))
+		.orderBy(asc(schema.sessions.createdAt), asc(schema.sessions.id))
+		.all();
 }
 
 /** Full entries for `ids` (e.g. this browser's pins), newest first; unknown ids are skipped. */

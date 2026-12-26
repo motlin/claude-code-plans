@@ -20,6 +20,7 @@ import {SessionTitleHeading} from "../src/components/session-title-heading";
 import {ToastProvider} from "../src/components/toast";
 import {herdrPanesQueryOptions} from "../src/lib/api/herdr";
 import {type SessionListItem, sessionsByIdsQueryOptions} from "../src/lib/api/sessions";
+import {forkPointsByRecord} from "../src/lib/fork-points";
 import {getPendingFork, setPendingFork} from "../src/lib/session-fork";
 import {processTranscript} from "../src/lib/transcript";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
@@ -69,10 +70,13 @@ async function renderWithRouter(
 	{
 		writesEnabled = false,
 		rows = [],
+		lookedUp = [SESSION_ID, FORK_ID],
 	}:
 	{
 		writesEnabled?: boolean;
 		rows?: SessionListItem[];
+		/** The ids whose lookup answers with `rows`. */
+		lookedUp?: string[];
 	} = {},
 )
 {
@@ -97,7 +101,7 @@ async function renderWithRouter(
 			writesEnabled,
 		},
 	);
-	queryClient.setQueryData(sessionsByIdsQueryOptions([SESSION_ID, FORK_ID]).queryKey, rows);
+	queryClient.setQueryData(sessionsByIdsQueryOptions(lookedUp, "all").queryKey, rows);
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
@@ -307,21 +311,21 @@ describe("PendingForkNavigator", () =>
 	});
 });
 
+class FakeResizeObserver
+{
+	observe()
+	{
+	}
+	unobserve()
+	{
+	}
+	disconnect()
+	{
+	}
+}
+
 describe("the forked-from transcript row", () =>
 {
-	class FakeResizeObserver
-	{
-		observe()
-		{
-		}
-		unobserve()
-		{
-		}
-		disconnect()
-		{
-		}
-	}
-
 	beforeEach(() =>
 	{
 		vi.stubGlobal("ResizeObserver", FakeResizeObserver);
@@ -463,5 +467,260 @@ describe("the forked-from transcript row", () =>
 				notAFork: absent,
 			},
 		);
+	});
+});
+
+describe("the fork marker row", () =>
+{
+	beforeEach(() =>
+	{
+		vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+	});
+
+	const SECOND_FORK_ID = "2e3f4051-6666-4777-8888-999900001111";
+
+	function message(type: "user" | "assistant", uuid: string, parentUuid: string | null, text: string)
+	{
+		return {
+			type,
+			uuid,
+			parentUuid,
+			sessionId: SESSION_ID,
+			timestamp: "2026-01-01T00:00:00.000Z",
+			message:
+			{
+				role: type,
+				content: [
+					{
+						type: "text",
+						text,
+					},
+				],
+			},
+		};
+	}
+
+	const records = [
+		message("user", "p1", null, "First prompt"),
+		message("assistant", "a1", "p1", "First reply"),
+		// Draws no row of its own.
+		{
+			type: "system",
+			subtype: "turn_duration",
+			uuid: "s1",
+			parentUuid: "a1",
+			sessionId: SESSION_ID,
+			timestamp: "2026-01-01T00:00:01.000Z",
+			durationMs: 1000,
+		},
+		message("user", "p2", "s1", "Second prompt"),
+		message("assistant", "a2", "p2", "Second reply"),
+	];
+
+	function fork(id: string, title: string, overrides: Partial<SessionListItem> = {}): SessionListItem
+	{
+		return sessionRow(
+			id,
+			title,
+			{
+				created: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+				...overrides,
+			},
+		);
+	}
+
+	const ROWS = ["First prompt", "First reply", "Second prompt", "Second reply"];
+
+	/** The transcript's rows in order, each named by its message, and the markers' markup and parts. */
+	async function transcript(
+		forks:
+		{
+			sessionId: string;
+			messageUuid: string;
+		}[],
+		rows: SessionListItem[],
+	)
+	{
+		cleanup();
+		const {lines, toolResultMap, uuidToLine} = processTranscript(records);
+		const router = await renderWithRouter(
+			<SessionChat
+				sessionId={SESSION_ID}
+				lines={lines}
+				toolResultMap={toolResultMap}
+				shouldScrollToEnd={false}
+				forkPoints={forkPointsByRecord(forks, uuidToLine)}
+			/>,
+			{
+				rows,
+				lookedUp: forks.map(({sessionId}) => sessionId),
+			},
+		);
+		const markers = Array.from(document.querySelectorAll("[data-testid='fork-marker']"));
+		return {
+			router,
+			order: Array.from(document.querySelectorAll("[data-perf-row]"), (row) =>
+				row.querySelector("[data-testid='fork-marker']") === null
+					? ROWS.find((text) => row.textContent.includes(text))
+					: "fork marker",
+			),
+			markers: markers.map((marker) => (
+			{
+				findOmitted: marker.getAttribute("data-find-omitted"),
+				parts: Array.from(marker.querySelector("[data-cds-row]")?.children ?? [], (part) => part.textContent),
+				href: marker.querySelector("a")?.getAttribute("href"),
+			})),
+		};
+	}
+
+	it("marks where one session was forked, before the next prompt or at the end", async () =>
+	{
+		const child = fork(FORK_ID, "Try B");
+		const read = async (messageUuid: string, row: SessionListItem) =>
+		{
+			const {order, markers} = await transcript(
+				[
+					{
+						sessionId: FORK_ID,
+						messageUuid,
+					},
+				],
+				[row],
+			);
+			return {
+				order,
+				markers,
+			};
+		};
+		const linked =
+		{
+			findOmitted: "",
+			parts: ["Forked here", "Try B"],
+			href: `/session/${FORK_ID}`,
+		};
+		const beforeSecondPrompt = ["First prompt", "First reply", "fork marker", "Second prompt", "Second reply"];
+
+		expect(
+			{
+				atReply: await read("a1", child),
+				atUndrawnRecord: await read("s1", child),
+				atLastReply: await read("a2", child),
+				archived: await read(
+					"a1",
+					{
+						...child,
+						archived: true,
+					},
+				),
+				outsideTheWindow: await read("unloaded", child),
+			},
+		).toStrictEqual(
+			{
+				atReply:
+				{
+					order: beforeSecondPrompt,
+					markers: [linked],
+				},
+				atUndrawnRecord:
+				{
+					order: beforeSecondPrompt,
+					markers: [linked],
+				},
+				atLastReply:
+				{
+					order: [...ROWS, "fork marker"],
+					markers: [linked],
+				},
+				archived:
+				{
+					order: beforeSecondPrompt,
+					markers: [
+						{
+							findOmitted: "",
+							parts: ["Forked here", "Try B", "Archived"],
+							href: undefined,
+						},
+					],
+				},
+				outsideTheWindow:
+				{
+					order: ROWS,
+					markers: [],
+				},
+			},
+		);
+	});
+
+	it("lists several forks before one prompt in a menu that opens each, with the archived ones disabled", async () =>
+	{
+		const {order, markers, router} = await transcript(
+			[
+				{
+					sessionId: FORK_ID,
+					messageUuid: "a1",
+				},
+				{
+					sessionId: SECOND_FORK_ID,
+					messageUuid: "s1",
+				},
+			],
+			[
+				fork(
+					SECOND_FORK_ID,
+					"Try C",
+					{
+						archived: true,
+					},
+				),
+				fork(FORK_ID, "Try B"),
+			],
+		);
+		const trigger = document.querySelector<HTMLElement>("[data-testid='fork-marker'] button");
+		fireEvent.click(trigger!);
+		await flush();
+		const items = Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']"));
+
+		expect(
+			{
+				order,
+				markers,
+				popup: document
+					.querySelector("[role='menu']")
+					?.className.includes("max-w-[min(24rem,var(--available-width))]"),
+				items: items.map((item) => (
+				{
+					text: item.textContent,
+					disabled: item.getAttribute("aria-disabled"),
+				})),
+			},
+		).toStrictEqual(
+			{
+				order: ["First prompt", "First reply", "fork marker", "Second prompt", "Second reply"],
+				markers: [
+					{
+						findOmitted: "",
+						parts: ["2 forks from here"],
+						href: undefined,
+					},
+				],
+				popup: true,
+				items: [
+					{
+						text: "Try B3h ago",
+						disabled: null,
+					},
+					{
+						text: "Try CArchived",
+						disabled: "true",
+					},
+				],
+			},
+		);
+
+		fireEvent.click(items[0]!);
+		await waitFor(() =>
+		{
+			expect(router.state.location.pathname).toBe(`/session/${FORK_ID}`);
+		});
 	});
 });

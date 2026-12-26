@@ -7,6 +7,12 @@ import type React from "react";
  */
 export const TURN_STATUS_ROW_GEOMETRY = "cds-row-line w-stretch px-xs";
 
+/** Upstream's TurnStatus row on the `qe` geometry, its height from --cds-h-control (24 / 28 / 32). */
+export const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
+
+/** Class of the status wrapper a TurnStatusFrame pads back. */
+export const TURN_STATUS_CLASS = "flex flex-col w-full -my-1.5";
+
 const ROW_RING =
 	"relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]";
 
