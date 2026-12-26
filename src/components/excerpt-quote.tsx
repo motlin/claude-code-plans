@@ -74,7 +74,7 @@ const ROW_BADGE_CLASS =
 /**
  * Upstream `Ig`: a badge whose hint shows in a top tooltip on hover or keyboard focus, and describes it.
  * `id` and `hintId` let a tile's CardLink point at the badge and its hint too. `row` draws a Quote row's xs
- * Badge, capped at 40% of the row, with the hint wrapped to break inside the tooltip.
+ * Badge, capped at 40% of the row.
  */
 export function HintBadge({
 	badge,
@@ -92,17 +92,7 @@ export function HintBadge({
 {
 	const ownHintId = useId();
 	const describedBy = hintId ?? ownHintId;
-	const content = useMemo(
-		() =>
-			row ? (
-				<span className="min-w-0 break-words">
-					<bdi>{hint}</bdi>
-				</span>
-			) : (
-				<bdi>{hint}</bdi>
-			),
-		[hint, row],
-	);
+	const content = useMemo(() => <bdi>{hint}</bdi>, [hint]);
 	return (
 		<>
 			<Tooltip

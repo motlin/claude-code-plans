@@ -481,20 +481,6 @@ export function Tooltip({
 		timer.current = setTimeout(hide, closeDelay);
 	}
 
-	const label = (
-		<>
-			{lineClamp ? <span className="line-clamp-3 whitespace-pre-wrap">{content}</span> : content}
-			{detail !== undefined && (
-				<>
-					{" "}
-					<span data-tooltip-detail className="text-[var(--tooltip-description-ink)]">
-						{detail}
-					</span>
-				</>
-			)}
-			{shortcut !== undefined && <TooltipShortcut keys={shortcut} />}
-		</>
-	);
 	const stackedDetail = stacked && detail !== undefined;
 	const variantClass =
 		variant === "reason"
@@ -508,6 +494,30 @@ export function Tooltip({
 							: TOOLTIP_CLASS
 						: ACTION_ROWS_TOOLTIP_CLASS
 					: STACKED_TOOLTIP_CLASS;
+	/** Upstream's one-line box: its label breaks long words, and its shortcut stays on a wrapped label's first line. */
+	const singleLine = variantClass === TOOLTIP_CLASS;
+	const label = (
+		<>
+			{singleLine && content !== null ? (
+				<span className="min-w-0 break-words">{content}</span>
+			) : lineClamp ? (
+				<span className="line-clamp-3 whitespace-pre-wrap">{content}</span>
+			) : (
+				content
+			)}
+			{detail !== undefined && (
+				<>
+					{" "}
+					<span data-tooltip-detail className="text-[var(--tooltip-description-ink)]">
+						{detail}
+					</span>
+				</>
+			)}
+			{shortcut !== undefined && (
+				<TooltipShortcut keys={shortcut} className={singleLine ? "self-start" : undefined} />
+			)}
+		</>
+	);
 	const tooltipClass = maxWidth === undefined ? variantClass : variantClass.replace(/max-w-\[[^\]]+\]/, maxWidth);
 	/** Upstream balances every tip without a primary shortcut (`!a && gp`); the shrinkwrap then hugs the shorter lines. */
 	const balanceClass = shortcut === undefined ? " text-balance" : "";
@@ -523,31 +533,36 @@ export function Tooltip({
 			className={`${tooltipClass}${balanceClass} ${sideClass}`}
 			style={trackedTop === undefined ? shiftStyle(placement) : trackedStyle(trackedTop, placement)}
 		>
-			{stackedDetail ? (
-				<>
-					<span className="inline-flex min-w-0 items-center gap-2">
-						<span className="min-w-0 break-words">{content}</span>
-					</span>
-					<span className="break-words text-[11px]/[14px] text-[var(--tooltip-description-ink)]">
-						{detail}
-					</span>
-				</>
-			) : description === undefined && secondaryRows.length === 0 ? (
-				label
-			) : (
-				<>
-					<span className={TOOLTIP_ROW_CLASS}>{label}</span>
-					{secondaryRows.map((row) => (
-						<span key={row.content} className={TOOLTIP_ROW_CLASS}>
-							{row.content}
-							<TooltipShortcut keys={row.shortcut} />
+			{/* Upstream's `div.cds-dark-scope.contents`; a span here because the tip can sit inside a paragraph. */}
+			<span className="contents" data-dark-scope="">
+				{stackedDetail ? (
+					<>
+						<span className="inline-flex min-w-0 items-center gap-2">
+							<span className="min-w-0 break-words">{content}</span>
 						</span>
-					))}
-					{description !== undefined && (
-						<span className="text-[11px]/[14px] text-[var(--tooltip-description-ink)]">{description}</span>
-					)}
-				</>
-			)}
+						<span className="break-words text-[11px]/[14px] text-[var(--tooltip-description-ink)]">
+							{detail}
+						</span>
+					</>
+				) : description === undefined && secondaryRows.length === 0 ? (
+					label
+				) : (
+					<>
+						<span className={TOOLTIP_ROW_CLASS}>{label}</span>
+						{secondaryRows.map((row) => (
+							<span key={row.content} className={TOOLTIP_ROW_CLASS}>
+								{row.content}
+								<TooltipShortcut keys={row.shortcut} />
+							</span>
+						))}
+						{description !== undefined && (
+							<span className="text-[11px]/[14px] text-[var(--tooltip-description-ink)]">
+								{description}
+							</span>
+						)}
+					</>
+				)}
+			</span>
 		</span>
 	);
 
@@ -674,13 +689,13 @@ function trackedStyle(top: number, placement: TooltipPlacement | undefined): CSS
 			};
 }
 
-function TooltipShortcut({keys}: {keys: string})
+function TooltipShortcut({keys, className}: {keys: string; className?: string | undefined})
 {
 	return (
 		<Shortcut
 			keys={keys}
 			variant="text"
-			className="text-[12px] whitespace-nowrap [--shortcut-cap-ink:var(--tooltip-shortcut-ink)]"
+			className={`text-[12px] whitespace-nowrap [--shortcut-cap-ink:var(--tooltip-shortcut-ink)]${className === undefined ? "" : ` ${className}`}`}
 		/>
 	);
 }

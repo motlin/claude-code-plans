@@ -361,7 +361,7 @@ describe("SideChat", () =>
 			{
 				disabled: send.hasAttribute("disabled"),
 				trigger: `${trigger.tagName}.${trigger.className}`,
-				tooltip: openTooltip(trigger).firstChild?.textContent,
+				tooltip: openTooltip(trigger).querySelector("[data-dark-scope]")?.firstChild?.textContent,
 			},
 		).toStrictEqual(
 			{

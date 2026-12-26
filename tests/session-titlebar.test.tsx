@@ -709,7 +709,7 @@ describe("SessionTitlebar layout", () =>
 			const row = screen.getAllByRole("menuitem")[index];
 			if (row === undefined) throw new Error("menu row missing");
 			const tip = hoverTooltip(row.parentElement!);
-			const tooltip = [...(tip?.children ?? [])].map((line) => line.textContent);
+			const tooltip = [...(tip?.firstElementChild?.children ?? [])].map((line) => line.textContent);
 			fetchMock.mockClear();
 			writeText.mockClear();
 			open.mockClear();

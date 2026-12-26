@@ -81,10 +81,8 @@ export function MetaLine({line}: {line: SessionMetaLine})
 			openWhen={slotsOverflow}
 			className="flex min-w-0 flex-1"
 			content={
-				<span className="min-w-0 break-words">
-					<span dir="auto" className="block">
-						{title}
-					</span>
+				<span dir="auto" className="block">
+					{title}
 				</span>
 			}
 		>

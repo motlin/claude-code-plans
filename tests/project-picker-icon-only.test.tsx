@@ -84,7 +84,7 @@ describe("ProjectPicker in a collapsed environment bar", () =>
 	{
 		hover(renderPicker(true));
 		const tooltip = screen.getByRole("tooltip");
-		const content = tooltip.firstElementChild!;
+		const content = tooltip.querySelector("[data-dark-scope] > span > *")!;
 
 		expect(
 			{

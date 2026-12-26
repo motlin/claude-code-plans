@@ -1912,7 +1912,7 @@ describe("MenuItem with a tooltip", () =>
 				hint: hint?.textContent,
 				hintClass: hint?.className,
 				side: tip?.getAttribute("data-side"),
-				lines: [...(tip?.children ?? [])].map((line) => line.textContent),
+				lines: [...(tip?.firstElementChild?.children ?? [])].map((line) => line.textContent),
 			},
 		).toStrictEqual(
 			{

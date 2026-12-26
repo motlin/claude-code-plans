@@ -475,7 +475,7 @@ describe("Composer send slot while working", () =>
 			),
 		);
 
-		expect([...tooltip.children].map((row) => row.textContent)).toStrictEqual([
+		expect([...tooltip.firstElementChild!.children].map((row) => row.textContent)).toStrictEqual([
 			"SendEnter",
 			"Queue for laterCtrl+Enter",
 		]);

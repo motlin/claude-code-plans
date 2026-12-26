@@ -2465,7 +2465,7 @@ describe("HomeComposer", () =>
 			),
 		);
 
-		expect([...tooltip.children].map((row) => row.textContent)).toStrictEqual([
+		expect([...tooltip.firstElementChild!.children].map((row) => row.textContent)).toStrictEqual([
 			"Send⏎Enter",
 			"Send and stay here⌘Command⏎Enter",
 		]);

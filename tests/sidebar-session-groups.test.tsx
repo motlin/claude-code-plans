@@ -4289,7 +4289,7 @@ describe("SessionGroups hover cards", () =>
 					? null
 					:
 						{
-							html: tip.innerHTML,
+							html: tip.firstElementChild!.innerHTML,
 							side: tip.getAttribute("data-side"),
 							box: [box?.left, box?.top, box?.width, box?.height],
 						};
@@ -4338,7 +4338,7 @@ describe("SessionGroups hover cards", () =>
 					{
 						shown:
 						{
-							html: '<span dir="auto" class="block">Completed plain</span>',
+							html: '<span class="min-w-0 break-words"><span dir="auto" class="block">Completed plain</span></span>',
 							side: "right",
 							// Placed against the row, not the text.
 							box: ["10px", "20px", "270px", "30px"],
@@ -4354,7 +4354,7 @@ describe("SessionGroups hover cards", () =>
 					{
 						shown:
 						{
-							html: '<span dir="auto" class="block">Pinned</span>',
+							html: '<span class="min-w-0 break-words"><span dir="auto" class="block">Pinned</span></span>',
 							side: "right",
 							box: ["18px", "25px", "100px", "20px"],
 						},
@@ -5205,7 +5205,7 @@ describe("SessionGroups described rows (Show ▸ Metadata)", () =>
 			},
 		);
 		fireEvent.pointerEnter(idleSlots?.parentElement ?? byStateContainer);
-		const idleTooltip = (await screen.findByRole("tooltip")).innerHTML;
+		const idleTooltip = (await screen.findByRole("tooltip")).firstElementChild!.innerHTML;
 		cleanup();
 		const byProject = describeRows(
 			(

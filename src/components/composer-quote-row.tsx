@@ -60,14 +60,7 @@ export function QuoteRow({
 	const hintId = useId();
 	const badged = badge !== undefined && hint !== undefined;
 	const [quoteSpan, setQuoteSpan] = useState<HTMLSpanElement | null>(null);
-	const content = useMemo(
-		() => (
-			<span className="min-w-0 break-words">
-				<bdi>{text}</bdi>
-			</span>
-		),
-		[text],
-	);
+	const content = useMemo(() => <bdi>{text}</bdi>, [text]);
 	return (
 		<div
 			tabIndex={-1}

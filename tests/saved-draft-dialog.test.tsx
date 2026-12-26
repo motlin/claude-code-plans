@@ -375,7 +375,7 @@ describe("Saved draft dialog", () =>
 		{
 			pillBody(container).focus();
 		});
-		const detail = screen.getByRole("tooltip").lastElementChild?.textContent;
+		const detail = screen.getByRole("tooltip").firstElementChild!.lastElementChild?.textContent;
 		const remove = container.querySelector("button.epitaxy-pill-remove");
 		const {textarea, save} = await openDialog(container);
 		edit(textarea, "changed");

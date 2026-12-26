@@ -419,7 +419,7 @@ describe("routines route", () =>
 			const tooltip = openTooltip(button);
 			const summary =
 			{
-				text: tooltip.firstChild?.textContent,
+				text: tooltip.querySelector("[data-dark-scope]")?.firstChild?.textContent,
 				keys: tooltip.querySelector("[data-cds='Shortcut']")?.textContent ?? null,
 			};
 			fireEvent.pointerLeave(button);

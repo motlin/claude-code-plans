@@ -36,6 +36,25 @@ function openTooltip(): HTMLElement
 	return screen.getByRole("tooltip");
 }
 
+/** The tip's children, which upstream's dark scope wraps in one `display: contents` element. */
+function scopes(tooltip: HTMLElement)
+{
+	return [...tooltip.children].map((child) => (
+	{
+		tag: child.tagName,
+		className: child.className,
+		darkScope: child.getAttribute("data-dark-scope"),
+	}));
+}
+
+const DARK_SCOPE = [
+	{
+		tag: "SPAN",
+		className: "contents",
+		darkScope: "",
+	},
+];
+
 afterEach(() =>
 {
 	cleanup();
@@ -65,7 +84,7 @@ describe("tooltip colours", () =>
 
 describe("<Tooltip> box", () =>
 {
-	it("wraps within 240px, draws upstream's hairline shadow, and keeps the keycaps on one line", () =>
+	it("wraps within 240px, breaking long words, draws upstream's hairline shadow, and keeps the keycaps on the first line", () =>
 	{
 		vi.useFakeTimers();
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
@@ -82,14 +101,29 @@ describe("<Tooltip> box", () =>
 		expect(
 			{
 				className: tooltip.className,
-				shortcut: tooltip.querySelector("[data-cds=Shortcut]")?.className,
+				scopes: scopes(tooltip),
+				content: [...tooltip.firstElementChild!.children].map((child) => (
+				{
+					className: child.className,
+					text: child.textContent,
+				})),
 			},
 		).toStrictEqual(
 			{
 				className:
 					"pointer-events-none absolute z-50 inline-flex min-h-6 w-max max-w-[240px] items-center gap-2 rounded-r5 bg-[var(--tooltip-bg)] px-2 py-[3px] text-[13px]/[18px] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds whitespace-normal bottom-full left-1/2 mb-1 -translate-x-1/2",
-				shortcut:
-					"inline-flex shrink-0 items-baseline gap-[0.15em] text-caption [&:where(:root[dir=rtl]_:dir(rtl))]:flex-row-reverse text-[12px] whitespace-nowrap [--shortcut-cap-ink:var(--tooltip-shortcut-ink)]",
+				scopes: DARK_SCOPE,
+				content: [
+					{
+						className: "min-w-0 break-words",
+						text: "More options for Sync fork with upstream and a long title",
+					},
+					{
+						className:
+							"inline-flex shrink-0 items-baseline gap-[0.15em] text-caption [&:where(:root[dir=rtl]_:dir(rtl))]:flex-row-reverse text-[12px] whitespace-nowrap [--shortcut-cap-ink:var(--tooltip-shortcut-ink)] self-start",
+						text: "⌃Control⇧ShiftD",
+					},
+				],
 			},
 		);
 	});
@@ -119,7 +153,8 @@ describe("<Tooltip> box", () =>
 		expect(
 			{
 				className: tooltip.className,
-				rows: [...tooltip.children].map((row) => (
+				scopes: scopes(tooltip),
+				rows: [...tooltip.firstElementChild!.children].map((row) => (
 				{
 					className: row.className,
 					text: row.textContent,
@@ -129,6 +164,7 @@ describe("<Tooltip> box", () =>
 			{
 				className:
 					"pointer-events-none absolute z-50 flex w-max flex-col items-start gap-0.5 rounded-r5 bg-[var(--tooltip-bg)] px-2 py-1.5 text-[13px]/[18px] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds whitespace-normal bottom-full left-1/2 mb-1 -translate-x-1/2",
+				scopes: DARK_SCOPE,
 				rows: [
 					{
 						className: "inline-flex items-center gap-2",
@@ -264,8 +300,21 @@ describe('<Tooltip variant="reason">', () =>
 			</Tooltip>,
 		);
 
-		expect(openTooltip().className).toBe(
-			"pointer-events-none absolute z-50 flex w-max max-w-[240px] flex-col gap-0.5 rounded-r5 bg-[var(--tooltip-bg)] px-2 py-1.5 text-[13px]/[18px] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds whitespace-normal text-balance bottom-full left-1/2 mb-1 -translate-x-1/2",
+		const tooltip = openTooltip();
+
+		expect(
+			{
+				className: tooltip.className,
+				scopes: scopes(tooltip),
+				text: tooltip.textContent,
+			},
+		).toStrictEqual(
+			{
+				className:
+					"pointer-events-none absolute z-50 flex w-max max-w-[240px] flex-col gap-0.5 rounded-r5 bg-[var(--tooltip-bg)] px-2 py-1.5 text-[13px]/[18px] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds whitespace-normal text-balance bottom-full left-1/2 mb-1 -translate-x-1/2",
+				scopes: DARK_SCOPE,
+				text: "Choose an option or skip this question",
+			},
 		);
 	});
 
@@ -583,18 +632,20 @@ describe('<Tooltip align="start" stacked>', () =>
 			{
 				align: tooltip.dataset["align"],
 				className: tooltip.className,
-				children: [...tooltip.children].map((child) => (
+				scopes: scopes(tooltip),
+				children: [...tooltip.firstElementChild!.children].map((child) => (
 				{
 					className: child.className,
 					text: child.textContent,
 				})),
-				title: tooltip.firstElementChild?.innerHTML,
+				title: tooltip.firstElementChild!.firstElementChild?.innerHTML,
 			},
 		).toStrictEqual(
 			{
 				align: "start",
 				className:
 					"pointer-events-none absolute z-50 flex w-max max-w-[min(480px,calc(100vw-16px))] flex-col gap-0.5 rounded-r5 bg-[var(--tooltip-bg)] px-2 py-1.5 text-[13px]/[18px] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds whitespace-normal text-balance bottom-full left-0 mb-1",
+				scopes: DARK_SCOPE,
 				children: [
 					{
 						className: "inline-flex min-w-0 items-center gap-2",

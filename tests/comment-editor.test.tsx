@@ -509,7 +509,7 @@ describe("CommentEditor", () =>
 		{
 			vi.advanceTimersByTime(300);
 		});
-		const rows = [...screen.getByRole("tooltip").children].map((row) => row.textContent);
+		const rows = [...screen.getByRole("tooltip").firstElementChild!.children].map((row) => row.textContent);
 		vi.useRealTimers();
 
 		expect(rows).toStrictEqual(["Add to promptEnter", "Send replyCtrl+Enter"]);

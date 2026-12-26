@@ -244,7 +244,7 @@ describe("<Tooltip>", () =>
 		expect(
 			{
 				className: tooltip.className,
-				lines: [...tooltip.children].map((line) => (
+				lines: [...tooltip.firstElementChild!.children].map((line) => (
 				{
 					className: line.className,
 					text: line.textContent,

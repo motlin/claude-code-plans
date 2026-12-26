@@ -712,7 +712,7 @@ describe("NextStepsList", () =>
 					target: target?.outerHTML.replace(/id="[^"]+"/, 'id=""'),
 					side: tooltip.dataset["side"],
 					align: tooltip.dataset["align"],
-					parts: [...tooltip.children].map((child) => child.textContent),
+					parts: [...tooltip.firstElementChild!.children].map((child) => child.textContent),
 					stacked: tooltip.className.includes("max-w-[min(480px,calc(100vw-16px))]"),
 					startEdge: tooltip.className.split(" ").includes("left-0"),
 				},

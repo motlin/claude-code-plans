@@ -215,7 +215,7 @@ describe("Fork with this prompt", () =>
 		const tooltip = screen.getByRole("tooltip");
 		expect(
 			{
-				rows: [...tooltip.children].map((row) => row.textContent),
+				rows: [...tooltip.firstElementChild!.children].map((row) => row.textContent),
 				separators: [...tooltip.querySelectorAll("span")].filter((span) => span.textContent === "·").length,
 			},
 		).toStrictEqual(
@@ -263,7 +263,7 @@ describe("Fork with this prompt", () =>
 		const tooltip = screen.getByRole("tooltip");
 		expect(
 			{
-				rows: [...tooltip.children].map((row) => row.textContent),
+				rows: [...tooltip.firstElementChild!.children].map((row) => row.textContent),
 				separators: [...tooltip.querySelectorAll("span")].filter((span) => span.textContent === "·").length,
 			},
 		).toStrictEqual(

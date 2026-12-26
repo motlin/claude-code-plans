@@ -2713,7 +2713,7 @@ describe("AttachedContextChips quote rows", () =>
 			{
 				side: tip.getAttribute("data-side"),
 				box: box === null ? null : [classes(box), box.style.cssText],
-				content: tip.querySelector(":scope > span.min-w-0.break-words > bdi")?.textContent,
+				content: tip.querySelector(":scope > [data-dark-scope] > span.min-w-0.break-words > bdi")?.textContent,
 			},
 		).toStrictEqual(
 			{
@@ -2965,7 +2965,7 @@ describe("Saved draft pill", () =>
 		expect(
 			{
 				text: tip.textContent,
-				detail: tip.lastElementChild?.textContent,
+				detail: tip.firstElementChild!.lastElementChild?.textContent,
 			},
 		).toStrictEqual(
 			{

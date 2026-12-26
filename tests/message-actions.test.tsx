@@ -1157,7 +1157,7 @@ describe("UserMessageActions", () =>
 				vi.advanceTimersByTime(300);
 			});
 			const tooltip = document.querySelector('[role="tooltip"]')!;
-			const lines = Array.from(tooltip.children).map((line) => line.textContent);
+			const lines = Array.from(tooltip.firstElementChild!.children).map((line) => line.textContent);
 			fireEvent.pointerLeave(button(container, label));
 			return lines;
 		}
