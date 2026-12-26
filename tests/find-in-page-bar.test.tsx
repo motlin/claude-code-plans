@@ -6,11 +6,10 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {FindInPage} from "../src/components/find-in-page-bar";
 import {type FindableTerminal, TerminalFindBar} from "../src/components/terminal-find-bar";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
-import {CDS_ICON_ONLY_DISABLED} from "../src/components/ui/cds-button-disabled";
 import {registerTruncatingLabel} from "../src/lib/find-in-page/label-shift";
 import {endFind, registerFindProvider} from "../src/lib/find-in-page/store";
 import type {TerminalFindStep} from "../src/lib/terminal-find";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {fakeTerminal} from "./helpers/fake-terminal";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
@@ -20,7 +19,6 @@ const BAR_CLASS =
 const INPUT_CLASS =
 	"w-48 min-w-0 border-0 bg-transparent outline-none text-body text-primary placeholder:text-ink-muted hide-focus-ring";
 const STATUS_CLASS = "whitespace-nowrap text-footnote text-muted-as-secondary tabular-nums";
-const BUTTON_CLASS = `${cdsButtonClass("ghost")} aspect-square w-control !px-0 ${CDS_ICON_ONLY_DISABLED}`;
 
 /** A page with three "e"s outside the bar, and a provider so the bar is on offer. */
 function setup():
@@ -186,7 +184,7 @@ describe("FindInPage", () =>
 					className: document.querySelector('[role="status"]')?.className,
 					atomic: document.querySelector('[role="status"]')?.getAttribute("aria-atomic"),
 				},
-				buttonClasses: [...document.querySelectorAll("[data-find-in-page-bar] button")].map((b) => b.className),
+				buttonAnatomy: [...document.querySelectorAll("[data-find-in-page-bar] button")].map(cdsButtonAnatomy),
 				buttonCds: [...document.querySelectorAll("[data-find-in-page-bar] button")].map((b) => [
 					b.getAttribute("data-cds"),
 					b.getAttribute("data-cds-icon-only"),
@@ -225,7 +223,11 @@ describe("FindInPage", () =>
 					className: STATUS_CLASS,
 					atomic: "true",
 				},
-				buttonClasses: [BUTTON_CLASS, BUTTON_CLASS, BUTTON_CLASS],
+				buttonAnatomy: [
+					restingCdsButton("ghost", "", "default", undefined, true),
+					restingCdsButton("ghost", "", "default", undefined, true),
+					restingCdsButton("ghost", "", "default", undefined, true),
+				],
 				buttonCds: [
 					["Button", "", "", "calc(1.25rem * var(--cds-rem-scale, 1))"],
 					["Button", "", "", "calc(1.25rem * var(--cds-rem-scale, 1))"],

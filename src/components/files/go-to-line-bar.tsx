@@ -1,14 +1,11 @@
 import {type KeyboardEvent, useEffect, useRef, useState} from "react";
 
 import {parseGoToLine} from "../../lib/go-to-line";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Field, TextInput} from "../ui/text-input";
 import {Tooltip} from "../ui/tooltip";
 import {PANE_SUBHEADER_CLASS, PANE_TOOLBAR_CLASS} from "./pane-subheader";
-
-/* Upstream's ghost icon-only close button at the control height. */
-const CLOSE_BUTTON =
-	"flex size-[var(--cds-h-control)] shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] text-primary hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 export interface GoToLineBarProps
 {
@@ -105,21 +102,17 @@ export function GoToLineBar({caret, onGo, onClose, focusRequest = 0}: GoToLineBa
 					</div>
 				</div>
 				<Tooltip content="Close" shortcut="esc">
-					<button
-						type="button"
-						data-cds="Button"
-						data-cds-ghost=""
-						data-cds-icon-only=""
+					<CdsButton
+						variant="ghost"
+						iconOnly
+						icon={<Icon name="X" size="sm" />}
 						aria-label="Close go to line bar"
 						aria-keyshortcuts="Escape"
 						onClick={() =>
 						{
 							onClose(true);
 						}}
-						className={CLOSE_BUTTON}
-					>
-						<Icon name="X" size="sm" />
-					</button>
+					/>
 				</Tooltip>
 			</div>
 		</div>

@@ -20,8 +20,7 @@ import
 } from "../lib/find-in-page/store";
 import {ESCAPE_Z} from "../lib/overlay-layers";
 import {matchesShortcut} from "../lib/shortcuts/match";
-import {cdsButtonClass} from "./ui/cds-button";
-import {CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 
 /** Upstream `mk`: the search waits this long after the last keystroke. */
@@ -33,8 +32,6 @@ const BAR_CLASS =
 const INPUT_CLASS =
 	"w-48 min-w-0 border-0 bg-transparent outline-none text-body text-primary placeholder:text-ink-muted hide-focus-ring";
 const STATUS_CLASS = "whitespace-nowrap text-footnote text-muted-as-secondary tabular-nums";
-/** Upstream `tw({variant:"ghost",iconOnly:!0})`: a control-height square cds ghost Button. */
-const BUTTON_CLASS = `${cdsButtonClass("ghost")} aspect-square w-control !px-0 ${CDS_ICON_ONLY_DISABLED}`;
 
 /** Upstream `Qt`: the element sits under a modal's `aria-hidden` or `inert` blanket. */
 function isBlanketed(element: Element | null): boolean
@@ -411,64 +408,38 @@ function FindInPageBar({
 			<span role="status" aria-atomic="true" className={STATUS_CLASS}>
 				{statusText}
 			</span>
-			<FindBarButton
-				label="Go to previous match"
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon name="CaretUp" />}
+				aria-label="Go to previous match"
 				disabled={!canStep}
 				onClick={() =>
 				{
 					if (!composingRef.current) step(false);
 				}}
-			>
-				<Icon name="CaretUp" />
-			</FindBarButton>
-			<FindBarButton
-				label="Go to next match"
+			/>
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon name="CaretDown" />}
+				aria-label="Go to next match"
 				disabled={!canStep}
 				onClick={() =>
 				{
 					if (!composingRef.current) step(true);
 				}}
-			>
-				<Icon name="CaretDown" />
-			</FindBarButton>
-			<FindBarButton
-				label="Close find bar"
+			/>
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon name="X" />}
+				aria-label="Close find bar"
 				onClick={() =>
 				{
 					close("button");
 				}}
-			>
-				<Icon name="X" />
-			</FindBarButton>
+			/>
 		</div>
-	);
-}
-
-/** Upstream `vD`. */
-function FindBarButton({
-	label,
-	disabled = false,
-	onClick,
-	children,
-}: {
-	label: string;
-	disabled?: boolean;
-	onClick: () => void;
-	children: ReactNode;
-})
-{
-	return (
-		<button
-			type="button"
-			data-cds="Button"
-			data-cds-icon-only=""
-			data-cds-ghost=""
-			aria-label={label}
-			onClick={onClick}
-			disabled={disabled}
-			className={BUTTON_CLASS}
-		>
-			{children}
-		</button>
 	);
 }

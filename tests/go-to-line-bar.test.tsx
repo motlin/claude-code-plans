@@ -4,6 +4,7 @@ import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {GoToLineBar} from "../src/components/files/go-to-line-bar";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(() =>
 {
@@ -96,7 +97,8 @@ describe("GoToLineBar", () =>
 					inPaneEditor: true,
 					cds: "Toolbar",
 					closeIsDirectChild: true,
-					closeCds: ["Button", "", ""],
+					closeAnatomy: restingCdsButton("ghost", "", "default", undefined, true),
+					closeCds: ["", ""],
 				},
 			},
 		);
@@ -206,11 +208,8 @@ function toolbarShape()
 		inPaneEditor: toolbar.parentElement?.hasAttribute("data-pane-editor"),
 		cds: toolbar.dataset["cds"],
 		closeIsDirectChild: close.parentElement === toolbar,
-		closeCds: [
-			close.dataset["cds"],
-			close.getAttribute("data-cds-ghost"),
-			close.getAttribute("data-cds-icon-only"),
-		],
+		closeAnatomy: cdsButtonAnatomy(close),
+		closeCds: [close.getAttribute("data-cds-ghost"), close.getAttribute("data-cds-icon-only")],
 	};
 }
 
