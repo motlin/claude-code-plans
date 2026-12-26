@@ -136,73 +136,10 @@ describe("WaitingUserTurn", () =>
 		]);
 	});
 
-	it("panels off: leads a stacked row's toolbar with an at-rest Unread receipt, and gives the head row none", () =>
+	it("a stacked row the CLI holds has no at-rest receipt, a hover-only toolbar, and leads its reveal group with Delivered", () =>
 	{
 		const {container} = render(
 			<PanelsOff>
-				<WaitingUserTurn entryId="queued-1" text="one" head />
-				<WaitingUserTurn entryId="queued-2" text="two" head={false} />
-			</PanelsOff>,
-		);
-		expect(
-			[...container.querySelectorAll("[data-take-back-entry]")].map((row) =>
-			{
-				const receipt = row.querySelector("[data-testid=epitaxy-receipt-at-rest]");
-				const tip = receipt?.querySelector("button");
-				return receipt === null
-					?
-						{
-							entry: row.getAttribute("data-take-back-entry"),
-							receipt: null,
-						}
-					:
-						{
-							entry: row.getAttribute("data-take-back-entry"),
-							receipt:
-							{
-								leading: row.querySelector("[role=toolbar]")?.firstElementChild === receipt,
-								className: receipt.className,
-								label: tip?.getAttribute("aria-label"),
-								tabIndex: tip?.tabIndex,
-								icon: tip
-									?.querySelector("svg")
-									?.getAttribute("class")
-									?.split(" ")
-									.includes("lucide-check"),
-								dim: [
-									"opacity-50",
-									"hover:opacity-100",
-									"focus-visible:opacity-100",
-									"data-[popup-open]:opacity-100",
-								].every((c) => tip?.className.split(" ").includes(c)),
-							},
-						};
-			}),
-		).toStrictEqual([
-			{
-				entry: "queued-1",
-				receipt: null,
-			},
-			{
-				entry: "queued-2",
-				receipt:
-				{
-					leading: true,
-					className:
-						"text-body text-ink-muted tabular-nums flex min-h-control items-center self-center ps-[5px] epitaxy-hint-fade-in",
-					label: "Unread",
-					tabIndex: 0,
-					icon: true,
-					dim: true,
-				},
-			},
-		]);
-	});
-
-	it("panels: a stacked row the CLI holds has no at-rest receipt, a hover-only toolbar, and leads its reveal group with Delivered", () =>
-	{
-		const {container} = render(
-			<>
 				<WaitingUserTurn
 					entryId="queued-1"
 					text="one"
@@ -213,7 +150,7 @@ describe("WaitingUserTurn", () =>
 					}}
 				/>
 				<WaitingUserTurn entryId="queued-2" text="two" head={false} hostHasIt />
-			</>,
+			</PanelsOff>,
 		);
 		expect(
 			[...container.querySelectorAll("[data-take-back-entry]")].map((row) =>
@@ -283,7 +220,7 @@ describe("WaitingUserTurn", () =>
 		]);
 	});
 
-	it("panels: a stacked row the browser still holds shows no Delivered and reads unread", () =>
+	it("a stacked row the browser still holds shows no Delivered and reads unread", () =>
 	{
 		const {container} = render(
 			<WaitingUserTurn

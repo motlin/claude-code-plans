@@ -924,7 +924,7 @@ describe("UserMessageActions", () =>
 		]);
 	});
 
-	it("without panels: dates a week-old message as upstream's user <time> does: 11px caption ink in an xs-control slot, relative before", () =>
+	it("dates a week-old message as upstream's user <time> does: 11px caption ink in an xs-control slot, relative before", () =>
 	{
 		const time = (timestamp: string) =>
 		{
@@ -942,7 +942,8 @@ describe("UserMessageActions", () =>
 			unmount();
 			return result;
 		};
-		const slot = "flex h-control items-center pe-[6px] text-[11px]/[17px] text-ink-muted tabular-nums outline-none";
+		const slot =
+			"block h-control content-center pe-[6px] text-[11px]/[17px] text-ink-muted tabular-nums outline-none first-letter:uppercase";
 
 		expect([
 			time("2026-09-26T10:00:00.000Z"),
@@ -1033,7 +1034,7 @@ describe("UserMessageActions", () =>
 		);
 	});
 
-	it("without panels: spaces the receipt as a plain xs-control toolbar button in a gapless bar, overlapping nothing", () =>
+	it("spaces the receipt as a plain xs-control toolbar button in a gapless bar, overlapping nothing", () =>
 	{
 		const {container} = render(
 			<PanelsOff>
@@ -2248,10 +2249,12 @@ describe("message actions states (upstream 2026-11-01)", () =>
 		};
 	}
 
-	it("panels: leads the user toolbar with the receipt (order-first me-0) and a · separator shown when something follows the time", () =>
+	it("leads the user toolbar with the receipt (order-first me-0) and a · separator shown when something follows the time", () =>
 	{
 		const {container} = render(
-			<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />,
+			<PanelsOff>
+				<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />
+			</PanelsOff>,
 		);
 
 		expect(receiptLayout(container)).toStrictEqual(
@@ -2276,7 +2279,7 @@ describe("message actions states (upstream 2026-11-01)", () =>
 		);
 	});
 
-	it("panels: draws no separator without the receipt", () =>
+	it("draws no separator without the receipt", () =>
 	{
 		const {container} = render(
 			<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} />,
@@ -2284,24 +2287,7 @@ describe("message actions states (upstream 2026-11-01)", () =>
 		expect(bar(container).querySelector("[data-testid=epitaxy-row-words-end]")).toBeNull();
 	});
 
-	it("without panels: keeps the receipt after the time with no separator", () =>
-	{
-		const {container} = render(
-			<PanelsOff>
-				<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />
-			</PanelsOff>,
-		);
-
-		expect(receiptLayout(container)).toStrictEqual(
-			{
-				children: ["time", "Read by Claude", "Copy", "status", "Rewind to here", "Fork from here"],
-				receipt: [],
-				separator: null,
-			},
-		);
-	});
-
-	it("panels: sentence-cases the user time as a block box, leaving the assistant time alone", () =>
+	it("sentence-cases the user time as a block box, leaving the assistant time alone", () =>
 	{
 		const user = render(
 			<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} />,
@@ -2310,53 +2296,26 @@ describe("message actions states (upstream 2026-11-01)", () =>
 		const assistant = render(
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		).container.querySelector("time")!.className;
-		cleanup();
-		const userOff = render(
-			<PanelsOff>
-				<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} />
-			</PanelsOff>,
-		).container.querySelector("time")!.className;
 
 		expect(
 			{
 				user,
 				assistantCased: assistant.split(" ").includes("first-letter:uppercase"),
-				userOff,
 			},
 		).toStrictEqual(
 			{
 				user: "block h-control content-center pe-[6px] text-[11px]/[17px] text-ink-muted tabular-nums outline-none first-letter:uppercase",
 				assistantCased: false,
-				userOff:
-					"flex h-control items-center pe-[6px] text-[11px]/[17px] text-ink-muted tabular-nums outline-none",
 			},
 		);
 	});
 
-	it("panels: starts the assistant time 12px from the last button (flat-look ms-1 on ps-2)", () =>
+	it("starts the assistant time 12px from the last button (flat-look ms-1 on ps-2)", () =>
 	{
-		const spacing = (className: string) => className.split(" ").filter((c) => /^[mp]s-/.test(c));
-		const on = render(
+		const time = render(
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
-		).container.querySelector("time")!.className;
-		cleanup();
-		const off = render(
-			<PanelsOff>
-				<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />
-			</PanelsOff>,
-		).container.querySelector("time")!.className;
-
-		expect(
-			{
-				on: spacing(on),
-				off: spacing(off),
-			},
-		).toStrictEqual(
-			{
-				on: ["ps-2", "ms-1"],
-				off: ["ps-3"],
-			},
-		);
+		).container.querySelector("time")!;
+		expect(time.className.split(" ").filter((c) => /^[mp]s-/.test(c))).toStrictEqual(["ps-2", "ms-1"]);
 	});
 
 	it("fades the waiting row's reveal-on-hover group with the bar's timing: out 60ms at once, hover in after 100ms, focus anywhere in the row in at once", () =>
@@ -2439,12 +2398,14 @@ describe("pointer-forked receipt mark (user-row-read-receipt T1)", () =>
 				tooltips: tooltips(),
 				dialogs: document.querySelectorAll('[role="dialog"]').length,
 				focused: document.activeElement === receipt,
+				popupOpen: receipt.hasAttribute("data-popup-open"),
 			},
 		).toStrictEqual(
 			{
 				tooltips: ["Read by Claude"],
 				dialogs: 0,
 				focused: true,
+				popupOpen: true,
 			},
 		);
 	});
@@ -2534,43 +2495,6 @@ describe("pointer-forked receipt mark (user-row-read-receipt T1)", () =>
 		);
 	});
 
-	it("fine pointer: a stacked waiting row's Unread is a dimmed xs-control button whose click shows its tooltip and marks it popup-open", () =>
-	{
-		stubPointer(false);
-		const {container} = render(
-			<PanelsOff>
-				<WaitingMessageActions text="two" stacked />
-			</PanelsOff>,
-		);
-		const unread = button(container, "Unread");
-		const classes = unread.className.split(" ");
-		const at =
-		{
-			infoTip: unread.hasAttribute("data-info-tip"),
-			button: ["h-control", "w-control", "opacity-50", "data-[popup-open]:opacity-100"].every((c) =>
-				classes.includes(c),
-			),
-		};
-		fireEvent.click(unread);
-		expect(
-			{
-				at,
-				tooltips: tooltips(),
-				popupOpen: unread.hasAttribute("data-popup-open"),
-			},
-		).toStrictEqual(
-			{
-				at:
-				{
-					infoTip: false,
-					button: true,
-				},
-				tooltips: ["Unread"],
-				popupOpen: true,
-			},
-		);
-	});
-
 	it("server render draws the button form, as upstream's false server snapshot does", () =>
 	{
 		const html = renderToString(
@@ -2604,24 +2528,22 @@ describe("waiting row toolbar roving (upstream n0 MessageActions with RC default
 		return document.activeElement?.getAttribute("aria-label") ?? null;
 	}
 
-	it("makes a stacked non-panels waiting bar one roving stop, the Unread receipt, through Copy to Send now", () =>
+	it("makes Copy the single stop on the head waiting row, through Cancel and edit to Send now", () =>
 	{
 		const {container} = render(
-			<PanelsOff>
-				<WaitingMessageActions text="two" stacked onCancel={() => undefined}>
-					<button type="button" aria-label="Send now" />
-				</WaitingMessageActions>
-			</PanelsOff>,
+			<WaitingMessageActions text="one" onCancel={() => undefined}>
+				<button type="button" aria-label="Send now" />
+			</WaitingMessageActions>,
 		);
 		const toolbar = container.querySelector<HTMLElement>("[role=toolbar]")!;
-		const unread = button(container, "Unread");
 		const stops = stopsIn(toolbar);
+		const copy = button(container, "Copy");
 		act(() =>
 		{
-			unread.focus();
+			copy.focus();
 		});
 		fireEvent.keyDown(
-			unread,
+			copy,
 			{
 				key: "ArrowRight",
 			},
@@ -2633,37 +2555,25 @@ describe("waiting row toolbar roving (upstream n0 MessageActions with RC default
 				key: "End",
 			},
 		);
-		const afterEnd = activeLabel();
 
 		expect(
 			{
 				stops,
 				afterRight,
-				afterEnd,
+				afterEnd: activeLabel(),
 				cds: toolbar.getAttribute("data-cds"),
 				reveal: toolbar.getAttribute("data-reveal"),
 				tabIndex: toolbar.getAttribute("tabindex"),
 			},
 		).toStrictEqual(
 			{
-				stops: ["Unread"],
-				afterRight: "Copy",
+				stops: ["Copy"],
+				afterRight: "Cancel and edit message",
 				afterEnd: "Send now",
 				cds: "MessageActions",
 				reveal: "fade",
 				tabIndex: "-1",
 			},
 		);
-	});
-
-	it("makes Copy the single stop on the head waiting row", () =>
-	{
-		const {container} = render(
-			<WaitingMessageActions text="one">
-				<button type="button" aria-label="Send now" />
-			</WaitingMessageActions>,
-		);
-
-		expect(stopsIn(container.querySelector("[role=toolbar]")!)).toStrictEqual(["Copy"]);
 	});
 });

@@ -3,7 +3,6 @@ import {createContext, type FocusEvent, type MouseEvent, type ReactNode, useCont
 
 import {useSessionChapters} from "../lib/chapter-store";
 import {writeClipboardText} from "../lib/clipboard";
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {assistantHeading, userHeading} from "../lib/transcript-action-targets";
 import {type ReadAloudStatus, useReadAloud} from "../hooks/use-read-aloud";
 import {TOUCH_QUERY, TOUCH_REVEAL} from "../lib/touch-reveal";
@@ -389,18 +388,13 @@ function ReadAloudAction({text}: {text: string})
 	);
 }
 
-function timeClass(inner: "left" | "right", panels: boolean): string
+function timeClass(inner: "left" | "right"): string
 {
+	// Upstream's flat look: ps 8 + ms-1 4 = 12px from the last button.
 	if (inner === "left")
-	{
-		// Panels: upstream's flat-look ps 8 + ms-1 4 = 12px from the last button instead of ps-3.
-		const inset = panels ? "ps-2 ms-1" : "ps-3";
-		return `flex h-control items-center ${inset} text-body text-ink-muted tabular-nums outline-none`;
-	}
-	// Upstream's panels + flat-look rule: `display:block; align-content:center` and an uppercase first letter.
-	return panels
-		? "block h-control content-center pe-[6px] text-[11px]/[17px] text-ink-muted tabular-nums outline-none first-letter:uppercase"
-		: "flex h-control items-center pe-[6px] text-[11px]/[17px] text-ink-muted tabular-nums outline-none";
+		return "flex h-control items-center ps-2 ms-1 text-body text-ink-muted tabular-nums outline-none";
+	// Upstream's flat-look rule: `display:block; align-content:center` and an uppercase first letter.
+	return "block h-control content-center pe-[6px] text-[11px]/[17px] text-ink-muted tabular-nums outline-none first-letter:uppercase";
 }
 
 /** The relative time, with the absolute time and the turn's details in its tooltip. */
@@ -418,9 +412,6 @@ function MessageTime({
 	settling?: boolean;
 })
 {
-	// Fizzy-lake panels brings upstream's flat look: the user time sentence-cased in a block box, the
-	// assistant time 4px further (`ms-1`) from the last button.
-	const panels = useFizzyLake("panels");
 	// Upstream's user <time> turns absolute after a week; the assistant's stays relative.
 	const relative = inner === "right" ? formatMessageTime(timestamp) : formatRelativeTimestamp(timestamp);
 	if (timestamp === undefined || relative === null) return null;
@@ -432,7 +423,7 @@ function MessageTime({
 				// Keyed so the fade replays when the row starts settling.
 				key={settling ? "settling" : "rest"}
 				dateTime={timestamp}
-				className={`${timeClass(inner, panels)}${settling ? " epitaxy-hint-fade-in" : ""}`}
+				className={`${timeClass(inner)}${settling ? " epitaxy-hint-fade-in" : ""}`}
 			>
 				{relative}
 			</time>
@@ -700,35 +691,26 @@ export function SideChatAnswerActions({
 function ReceiptMark({
 	label,
 	icon,
-	className,
 	anchorClassName,
 	tabIndex,
 }: {
 	label: string;
 	icon: ReactNode;
-	/** Classes on the control itself. */
-	className?: string;
 	/** Classes on the bar's flex item: the InfoTip trigger, or the tooltip anchor around the button. */
-	anchorClassName?: string;
+	anchorClassName: string;
 	tabIndex: number | undefined;
 })
 {
 	const touch = useMediaQuery(TOUCH_QUERY);
 	if (touch)
 	{
-		const triggerClass = [className, anchorClassName].filter(Boolean).join(" ");
 		return (
 			<InfoTip
 				aria-label={label}
 				content={label}
 				delay={0}
 				icon={icon}
-				{...(triggerClass === ""
-					? {}
-					:
-						{
-							className: triggerClass,
-						})}
+				className={anchorClassName}
 				{...(tabIndex === undefined
 					? {}
 					:
@@ -739,18 +721,7 @@ function ReceiptMark({
 		);
 	}
 	return (
-		<Tooltip
-			content={label}
-			closeOnClick={false}
-			openOnClick
-			markOpen
-			{...(anchorClassName === undefined
-				? {}
-				:
-					{
-						className: anchorClassName,
-					})}
-		>
+		<Tooltip content={label} closeOnClick={false} openOnClick markOpen className={anchorClassName}>
 			<button
 				type="button"
 				aria-label={label}
@@ -762,7 +733,7 @@ function ReceiptMark({
 						})}
 				onMouseDown={preventFocusSteal}
 				// `hover:bg-transparent` stands in for upstream's `[&_[data-cds-part=paint]]:invisible`.
-				className={`${BUTTON_CLASS} hover:bg-transparent${className === undefined ? "" : ` ${className}`}`}
+				className={`${BUTTON_CLASS} hover:bg-transparent`}
 			>
 				{icon}
 			</button>
@@ -774,29 +745,21 @@ function ReceiptMark({
 function ReadByClaudeReceipt()
 {
 	const tabIndex = useRovingTabIndex(true);
-	const panels = useFizzyLake("panels");
 	return (
 		<>
 			<ReceiptMark
 				label="Read by Claude"
 				icon={<CheckCheck aria-hidden className={ICON_CLASS} />}
-				// Under panels upstream draws the receipt first, though it stays after the time in the DOM.
-				{...(panels
-					?
-						{
-							anchorClassName: "order-first me-0",
-						}
-					: {})}
+				// Upstream draws the receipt first, though it stays after the time in the DOM.
+				anchorClassName="order-first me-0"
 				tabIndex={tabIndex}
 			/>
-			{panels && (
-				<span
-					aria-hidden="true"
-					data-testid="epitaxy-row-words-end"
-					// Upstream's `[time~&:not(:last-child)]:flex`; the local <time> sits inside its tooltip anchor.
-					className="hidden min-h-control items-center self-center pe-0.5 text-caption text-muted-as-secondary before:content-['·'] [:has(>time)~&:not(:last-child)]:flex"
-				/>
-			)}
+			<span
+				aria-hidden="true"
+				data-testid="epitaxy-row-words-end"
+				// Upstream's `[time~&:not(:last-child)]:flex`; the local <time> sits inside its tooltip anchor.
+				className="hidden min-h-control items-center self-center pe-0.5 text-caption text-muted-as-secondary before:content-['·'] [:has(>time)~&:not(:last-child)]:flex"
+			/>
 		</>
 	);
 }
@@ -934,9 +897,8 @@ function DeliveredReceipt()
 
 /**
  * The toolbar under a waiting user row. Copy and a disabled Rewind fade in on hover; `children`
- * (Send now on the head row) sit outside that group, so they show at rest. Under fizzy-lake
- * panels a stacked row's toolbar is hover-only and leads with "Delivered"; without panels it
- * stays visible behind upstream's at-rest "Unread" receipt.
+ * (Send now on the head row) sit outside that group, so they show at rest. A stacked row's
+ * toolbar is hover-only and leads with "Delivered" once the host has the message.
  */
 export function WaitingMessageActions({
 	text,
@@ -955,9 +917,6 @@ export function WaitingMessageActions({
 	children?: ReactNode;
 })
 {
-	const panels = useFizzyLake("panels");
-	const hoverOnly = stacked && panels;
-	const unreadAtRest = stacked && !panels;
 	// Upstream's waiting bar is a roving `n0` MessageActions toolbar too, with `RC`'s empty default options.
 	const {ref, onFocus, onKeyDown} = useRovingToolbar();
 	return (
@@ -966,7 +925,7 @@ export function WaitingMessageActions({
 			data-message-actions
 			data-cds="MessageActions"
 			data-reveal="fade"
-			{...(hoverOnly
+			{...(stacked
 				? {}
 				:
 					{
@@ -982,34 +941,14 @@ export function WaitingMessageActions({
 			onKeyDown={onKeyDown}
 		>
 			<RovingBarContext.Provider value>
-				{unreadAtRest && <UnreadReceipt />}
 				<div data-cds-reveal-on-hover className={REVEAL_ON_HOVER_CLASS}>
-					{hoverOnly && hostHasIt && <DeliveredReceipt />}
-					<CopyAction text={text} first={!unreadAtRest} testId={USER_COPY_TEST_ID} />
+					{stacked && hostHasIt && <DeliveredReceipt />}
+					<CopyAction text={text} first testId={USER_COPY_TEST_ID} />
 					<RewindAction message={undefined} />
 					{onCancel !== undefined && <CancelEditAction onCancel={onCancel} />}
 				</div>
 			</RovingBarContext.Provider>
 			{children}
 		</div>
-	);
-}
-
-/** Upstream's at-rest "Unread" receipt on a stacked waiting row without panels: the bar's first item. */
-function UnreadReceipt()
-{
-	const tabIndex = useRovingTabIndex(true);
-	return (
-		<span
-			data-testid="epitaxy-receipt-at-rest"
-			className="text-body text-ink-muted tabular-nums flex min-h-control items-center self-center ps-[5px] epitaxy-hint-fade-in"
-		>
-			<ReceiptMark
-				label="Unread"
-				icon={<Check aria-hidden className={ICON_CLASS} />}
-				className="opacity-50 hover:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100"
-				tabIndex={tabIndex}
-			/>
-		</span>
 	);
 }

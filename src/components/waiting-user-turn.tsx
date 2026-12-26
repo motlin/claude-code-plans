@@ -1,7 +1,6 @@
 import {type MouseEvent, useCallback, useEffect, useId, useRef, useState} from "react";
 
 import type {QueuedPrompt} from "../lib/composer-queue";
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {recordPickup} from "../lib/pickup-settling";
 import {userHeading} from "../lib/transcript-action-targets";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
@@ -184,9 +183,8 @@ export function WaitingUserTurn({
 {
 	const heading = userHeading(text);
 	const reading = useReadAnnouncement(delivered);
-	const panels = useFizzyLake("panels");
-	// Upstream `qv`: under panels a stacked row the host acknowledged reads "Delivered".
-	let waitingStatus = panels && !head && hostHasIt ? "Delivered" : "unread";
+	// Upstream `qv`: a stacked row the host acknowledged reads "Delivered".
+	let waitingStatus = !head && hostHasIt ? "Delivered" : "unread";
 	// Upstream c59c32499 `us`: a parked row is held, not unread.
 	if (lane === "parked") waitingStatus = "held";
 	return (
