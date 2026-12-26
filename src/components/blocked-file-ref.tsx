@@ -1,4 +1,4 @@
-import type {ReactNode, RefCallback} from "react";
+import type {MouseEventHandler, ReactNode, RefCallback} from "react";
 
 import
 {
@@ -21,6 +21,7 @@ export function BlockedFileRef({
 	focusSlot,
 	className = BLOCKED_WRAPPER_CLASS,
 	onReach,
+	onClick,
 	children,
 }: {
 	path: string;
@@ -30,6 +31,7 @@ export function BlockedFileRef({
 	className?: string;
 	/** Runs when the pointer or focus reaches the wrapper. */
 	onReach?: (() => void) | undefined;
+	onClick?: MouseEventHandler<HTMLElement> | undefined;
 	children: ReactNode;
 })
 {
@@ -37,6 +39,7 @@ export function BlockedFileRef({
 	const id = fileRefReasonId(path, block);
 	return (
 		<>
+			{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard focus runs onReach, which a tap can beat */}
 			<span
 				// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- upstream's disabled-reason wrapper is a tab stop that reaches its reason tooltip
 				tabIndex={0}
@@ -48,6 +51,7 @@ export function BlockedFileRef({
 				className={className}
 				{...reasonTooltip.handlers}
 				onPointerEnter={onReach}
+				onClick={onClick}
 				onFocus={(event) =>
 				{
 					reasonTooltip.handlers.onFocus(event);

@@ -87,11 +87,14 @@ const SCOPES_URL = `/api/sessions/${SESSION_ID}/diff/scopes`;
 
 let servedScopes: SessionDiffScopesResponse;
 
+/** Holds the scopes request until the test answers it; null answers at once. */
+let heldScopes: Promise<Response> | null = null;
+
 async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
 {
 	const url = String(input);
 	fetched.push(url);
-	if (url === SCOPES_URL) return Response.json(servedScopes);
+	if (url === SCOPES_URL) return heldScopes ?? Response.json(servedScopes);
 	if (url !== "/api/file-refs") throw new Error(`unexpected fetch of ${url}`);
 	return handleFileRefsRequest(
 		new Request(
@@ -118,6 +121,8 @@ afterEach(() =>
 	cleanup();
 	clearDiffScrollTarget(SESSION_ID);
 	takePendingFileOpen(SESSION_ID);
+	heldScopes = null;
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
@@ -412,11 +417,94 @@ async function blocked(cached: CachedDiff)
 	return outcome;
 }
 
+/** Presses the file name and answers the request for the session's repositories only once the press is over. */
+async function pressFirst(cached: CachedDiff, press: (name: HTMLElement) => void, answer: () => Response)
+{
+	let resolve: (response: Response) => void = () =>
+	{
+	};
+	heldScopes = new Promise((settle) =>
+	{
+		resolve = settle;
+	});
+	const {container} = draw(
+		{
+			...cached,
+			unloaded: true,
+		},
+	);
+	const name = await findInHeader(container, `:is([data-file-ref], ${BLOCKED_NAME})`);
+	vi.useFakeTimers(
+		{
+			toFake: ["setTimeout", "clearTimeout"],
+		},
+	);
+	press(name);
+	const openedUnanswered = [...openPane.mock.calls];
+	const busy: (string | null)[] = [];
+	act(() =>
+	{
+		vi.advanceTimersByTime(149);
+	});
+	busy.push(name.getAttribute("aria-busy"));
+	act(() =>
+	{
+		vi.advanceTimersByTime(1);
+	});
+	busy.push(name.getAttribute("aria-busy"));
+	await act(async () =>
+	{
+		resolve(answer());
+		await vi.waitFor(() =>
+		{
+			if (name.hasAttribute("aria-busy")) throw new Error("the name is still busy");
+		});
+		await vi.advanceTimersByTimeAsync(0);
+	});
+	busy.push(name.getAttribute("aria-busy"));
+	vi.useRealTimers();
+	heldScopes = null;
+	const outcome =
+	{
+		openedUnanswered,
+		busy,
+		opened: [...openPane.mock.calls],
+		target: diffScrollTarget(SESSION_ID),
+		file: takePendingFileOpen(SESSION_ID),
+		links: container.querySelectorAll("[id$=-meta] [data-file-ref]").length,
+		rowExpanded: container.querySelector("[data-cds-row-toggle]")?.getAttribute("aria-expanded"),
+		diffFetches: fetched.filter((url) => url.includes("/diff")),
+	};
+	cleanup();
+	clearDiffScrollTarget(SESSION_ID);
+	return outcome;
+}
+
 describe("a group header's edited file name", () =>
 {
 	it("opens the Changes of the file's repository at the file unless its diff is known not to list it, else the Files pane", async () =>
 	{
 		const click = (link: HTMLElement) => fireEvent.click(link);
+		/** A touch pointer enters the name as it lands, just before the click. */
+		const tap = (name: HTMLElement) =>
+		{
+			const touch =
+			{
+				pointerType: "touch",
+			};
+			fireEvent.pointerEnter(name, touch);
+			fireEvent.pointerDown(name, touch);
+			fireEvent.pointerUp(name, touch);
+			fireEvent.click(name);
+		};
+		const served = () => Response.json(servedScopes);
+		const failed = () =>
+			new Response(
+				"",
+				{
+					status: 500,
+				},
+			);
 		const pressEnter = (link: HTMLElement) =>
 			fireEvent.keyDown(
 				link,
@@ -476,6 +564,46 @@ describe("a group header's edited file name", () =>
 			},
 			file: null,
 			diffFetches: [],
+		};
+		const waited =
+		{
+			openedUnanswered: [],
+			busy: [null, "true", null],
+			links: 1,
+			rowExpanded: "false",
+			diffFetches: [SCOPES_URL],
+		};
+		const waitedForChanges =
+		{
+			...waited,
+			opened: [["changes"]],
+			target:
+			{
+				filePath: "src/cache.ts",
+				nonce: 1,
+				fuzzy: true,
+			},
+			file: null,
+		};
+		const waitedInVain =
+		{
+			...waited,
+			opened: [],
+			target: undefined,
+			file: null,
+			links: 0,
+		};
+		const inBranch =
+		{
+			path: "src/cache.ts",
+			scope: "branch",
+		};
+		const inPeerBranch =
+		{
+			path: "cache.ts",
+			scope: "branch",
+			repo: PEER,
+			editedFile: PEER_FILE_PATH,
 		};
 		expect(
 			{
@@ -604,6 +732,20 @@ describe("a group header's edited file name", () =>
 					},
 					click,
 				),
+				clickedFirst: await pressFirst(inBranch, click, served),
+				enteredFirst: await pressFirst(inBranch, pressEnter, served),
+				tappedFirst: await pressFirst(inBranch, tap, served),
+				clickedFirstUnanswered: await pressFirst(inBranch, click, failed),
+				tappedFirstOutsideFileRoots: await pressFirst(inPeerBranch, tap, served),
+				tappedFirstOutsideFileRootsUnanswered: await pressFirst(inPeerBranch, tap, failed),
+				tappedFirstOutsideRepos: await pressFirst(
+					{
+						...inBranch,
+						editedFile: LOOSE_FILE_PATH,
+					},
+					tap,
+					served,
+				),
 			},
 		).toStrictEqual(
 			{
@@ -695,6 +837,34 @@ describe("a group header's edited file name", () =>
 						fuzzy: true,
 					},
 				},
+				clickedFirst: waitedForChanges,
+				enteredFirst: waitedForChanges,
+				tappedFirst: waitedForChanges,
+				clickedFirstUnanswered:
+				{
+					...waited,
+					opened: [["files"]],
+					target: undefined,
+					file:
+					{
+						path: FILE_PATH,
+					},
+				},
+				tappedFirstOutsideFileRoots:
+				{
+					...waited,
+					opened: [[changesTileId(PEER)]],
+					target:
+					{
+						filePath: "cache.ts",
+						nonce: 1,
+						tileId: changesTileId(PEER),
+						fuzzy: true,
+					},
+					file: null,
+				},
+				tappedFirstOutsideFileRootsUnanswered: waitedInVain,
+				tappedFirstOutsideRepos: waitedInVain,
 			},
 		);
 	});

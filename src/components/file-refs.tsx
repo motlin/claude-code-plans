@@ -1,5 +1,5 @@
-import {useQuery} from "@tanstack/react-query";
-import {type ReactNode, type RefCallback, useCallback, useContext, useMemo} from "react";
+import {noop, useQuery} from "@tanstack/react-query";
+import {type MouseEvent, type ReactNode, type RefCallback, useCallback, useContext, useMemo} from "react";
 
 import {type ArtifactSummary, artifactsQueryOptions} from "../lib/api/artifacts";
 import {fileRefTexts, mentionsArtifactUrl} from "../lib/client-markdown";
@@ -21,9 +21,9 @@ import
 	useCheckedOpen,
 	useDefaultAppOpen,
 	useFileRefs,
-	useLoadSessionRepos,
 	useOpenFileRef,
 	useOpensInChanges,
+	useSessionReposLoader,
 } from "./use-file-ref-link";
 
 /**
@@ -102,9 +102,9 @@ function OutsideFileRefTarget({
 		{
 			...fileRefButtonProps(
 				fileRef,
-				(target) =>
+				(target, element) =>
 				{
-					openInChanges(target.path);
+					openInChanges(target.path, element, noop);
 				},
 				openDefaultApp,
 			),
@@ -132,17 +132,29 @@ function ResolvedFileRefTarget({
 	const openDefaultApp = useDefaultAppOpen();
 	const openInChanges = useChangesFileOpener();
 	const focusSlot = useFocusSlot();
-	const loadRepos = useLoadSessionRepos();
+	const repos = useSessionReposLoader();
+	const loadRepos = () =>
+	{
+		void repos.load();
+	};
 	if (ref === undefined) return render(null);
 	if (ref.block !== undefined)
 	{
 		const mayUnblock = preferDiff && ref.block === "outside_roots";
+		// A tap can beat the request its touch started: it then opens the link that the repositories turn this into.
+		const openOnceLoaded = (event: MouseEvent<HTMLElement>) =>
+		{
+			if (!repos.pending()) return;
+			event.stopPropagation();
+			openInChanges(ref.path, event.currentTarget, noop);
+		};
 		const blocked = wrapBlocked ? (
 			<BlockedFileRef
 				path={ref.path}
 				block={ref.block}
 				focusSlot={focusSlot}
 				onReach={mayUnblock ? loadRepos : undefined}
+				onClick={mayUnblock ? openOnceLoaded : undefined}
 			>
 				{render(null)}
 				{/* Focus loads the repositories, which can swap this wrapper for a link: the link then takes the focus. */}
@@ -161,10 +173,14 @@ function ResolvedFileRefTarget({
 		{
 			...fileRefButtonProps(
 				ref,
-				(target) =>
+				(target, element) =>
 				{
-					if (preferDiff && openInChanges(target.path)) return;
-					open(target);
+					const openFile = () =>
+					{
+						open(target);
+					};
+					if (preferDiff) openInChanges(target.path, element, openFile);
+					else openFile();
 				},
 				openDefaultApp,
 			),

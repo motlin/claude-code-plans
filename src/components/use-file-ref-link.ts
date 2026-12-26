@@ -61,6 +61,24 @@ export function useFileRefs(
 /** Upstream's 150ms before a slow existence check marks the clicked ref busy. */
 const BUSY_DELAY_MS = 150;
 
+/** Settles as `work` does, marking `element` `aria-busy` if that takes over {@link BUSY_DELAY_MS}. */
+async function whileBusy<T>(element: HTMLElement, work: Promise<T>): Promise<T>
+{
+	const busy = setTimeout(() =>
+	{
+		element.setAttribute("aria-busy", "true");
+	}, BUSY_DELAY_MS);
+	try
+	{
+		return await work;
+	}
+	finally
+	{
+		clearTimeout(busy);
+		element.removeAttribute("aria-busy");
+	}
+}
+
 export type CheckedOpenResult = "opened" | "missing" | "outside";
 
 /**
@@ -84,29 +102,23 @@ export function useCheckedOpen(
 				open(ref);
 				return "opened";
 			}
-			const busy = setTimeout(() =>
-			{
-				element.setAttribute("aria-busy", "true");
-			}, BUSY_DELAY_MS);
 			let status: FileRefStatus;
 			try
 			{
-				status = await queryClient.query(
-					{
-						...options,
-						staleTime: 0,
-					},
+				status = await whileBusy(
+					element,
+					queryClient.query(
+						{
+							...options,
+							staleTime: 0,
+						},
+					),
 				);
 			}
 			catch
 			{
 				// A failed check opens anyway; the Files pane reports what went wrong.
 				status = "exists";
-			}
-			finally
-			{
-				clearTimeout(busy);
-				element.removeAttribute("aria-busy");
 			}
 			if (status === "exists")
 			{
@@ -215,58 +227,91 @@ function cachedChangesFile(
 			};
 }
 
+interface SessionReposLoader
+{
+	/** Whether the repositories are still to load, so a file can't be placed yet; never outside a pane host. */
+	pending: () => boolean;
+	/** Loads them unless the rail or the pane already has, sharing a request under way; settles even when it fails. */
+	load: () => Promise<void>;
+}
+
 /**
- * Loads the session's repositories, which place a file in its Changes pane, unless the rail or the pane already has.
- * For reaching a link (hover or focus) rather than drawing it: the request reads the transcript and git.
+ * The session's repositories, which place a file in its Changes pane. For reaching a link (pointer or focus) or
+ * clicking it rather than drawing it: the request reads the transcript and git.
  */
-export function useLoadSessionRepos(): () => void
+export function useSessionReposLoader(): SessionReposLoader
 {
 	const sessionId = useContext(FileRefsContext)?.sessionId;
 	const canOpenPane = useOptionalPaneHost() !== null;
 	const queryClient = useQueryClient();
-	return useCallback(() =>
+	return useMemo(() =>
 	{
-		if (sessionId === undefined || !canOpenPane) return;
-		void queryClient
-			.query(
+		if (sessionId === undefined || !canOpenPane)
+			return {
+				pending: () => false,
+				load: async () =>
 				{
-					...sessionDiffScopesQueryOptions(sessionId),
-					staleTime: Infinity,
 				},
-			)
-			.catch(noop);
+			};
+		const options = sessionDiffScopesQueryOptions(sessionId);
+		return {
+			pending: () => queryClient.getQueryData(options.queryKey) === undefined,
+			load: async () =>
+				queryClient
+					.query(
+						{
+							...options,
+							staleTime: Infinity,
+						},
+					)
+					.then(noop, noop),
+		};
 	}, [sessionId, canOpenPane, queryClient]);
 }
 
 /**
- * Upstream `Oq`: opens the Changes pane of the file's repository scrolled to the file. Returns false, for the caller to
- * open the file itself, when {@link cachedChangesFile} finds no pane for it.
+ * Upstream `Oq`: opens the Changes pane of the file's repository scrolled to the file, or runs `otherwise` when
+ * {@link cachedChangesFile} finds no pane for it. A click that beats the session's repositories waits for them first,
+ * with `element` busy as in {@link useCheckedOpen}.
  */
-export function useChangesFileOpener(): (path: string) => boolean
+export function useChangesFileOpener(): (path: string, element: HTMLElement, otherwise: () => void) => void
 {
 	const sessionId = useContext(FileRefsContext)?.sessionId;
 	const openPane = useOptionalPaneHost()?.openPane;
 	const hideWhitespace = useSettings().settings.diffHideWhitespace;
 	const queryClient = useQueryClient();
+	const repos = useSessionReposLoader();
 	return useCallback(
-		(path) =>
+		(path, element, otherwise) =>
 		{
-			if (sessionId === undefined || openPane === undefined) return false;
-			const target = cachedChangesFile(queryClient, sessionId, path, hideWhitespace);
-			if (target === null) return false;
-			const {tileId, file, fuzzy} = target;
-			scrollToDiffLine(
-				sessionId,
-				file,
+			if (sessionId === undefined || openPane === undefined)
+			{
+				otherwise();
+				return;
+			}
+			const open = () =>
+			{
+				const target = cachedChangesFile(queryClient, sessionId, path, hideWhitespace);
+				if (target === null)
 				{
-					tileId: tileId === "changes" ? undefined : tileId,
-					fuzzy,
-				},
-			);
-			openPane(tileId);
-			return true;
+					otherwise();
+					return;
+				}
+				const {tileId, file, fuzzy} = target;
+				scrollToDiffLine(
+					sessionId,
+					file,
+					{
+						tileId: tileId === "changes" ? undefined : tileId,
+						fuzzy,
+					},
+				);
+				openPane(tileId);
+			};
+			if (repos.pending()) void whileBusy(element, repos.load()).then(open);
+			else open();
 		},
-		[sessionId, openPane, hideWhitespace, queryClient],
+		[sessionId, openPane, hideWhitespace, queryClient, repos],
 	);
 }
 
@@ -344,19 +389,12 @@ export interface FileRefButtonProps extends FileRefActivationProps
 
 export function fileRefButtonProps(
 	ref: FileRef,
-	open: (ref: FileRef) => void,
+	open: (ref: FileRef, element: HTMLElement) => void,
 	openDefaultApp: (ref: FileRef) => boolean,
 ): FileRefButtonProps
 {
 	return {
-		...fileRefActivationProps(
-			ref,
-			(target) =>
-			{
-				open(target);
-			},
-			openDefaultApp,
-		),
+		...fileRefActivationProps(ref, open, openDefaultApp),
 		"data-file-ref": "",
 		"data-testid": "file-ref-link",
 		"data-file-path": ref.path,
