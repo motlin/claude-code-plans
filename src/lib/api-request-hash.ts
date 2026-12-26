@@ -28,10 +28,16 @@ function canonicalJson(value: unknown): string
 	return `{${fields.join(",")}}`;
 }
 
-export type TranscriptMessage =
+/** A user/assistant record as part of the API message its run makes up. */
+export type HashedRecord =
 {
+	/** The hash of the message the record's run holds so far. */
+	hash: string;
 	role: string;
+	/** The blocks this record adds to its run. */
 	blocks: readonly unknown[];
+	/** Whether the record begins a run instead of continuing the one before it. */
+	startsRun: boolean;
 };
 
 type Run =
@@ -39,7 +45,7 @@ type Run =
 	role: string;
 	messageId: string | undefined;
 	hash: Hash;
-	blocks: unknown[];
+	isEmpty: boolean;
 };
 
 function continuesRun(run: Run, role: string, messageId: string | undefined): boolean
@@ -61,8 +67,8 @@ export class TranscriptMessageHasher
 {
 	private run: Run | undefined;
 
-	/** The hash of the message the record's run holds so far, or null when it isn't a user/assistant message. */
-	note(record: Record<string, unknown>): string | null
+	/** The record as part of its run, or null when it isn't a user/assistant message. */
+	note(record: Record<string, unknown>): HashedRecord | null
 	{
 		if (record["type"] === "system" && record["subtype"] === "compact_boundary")
 		{
@@ -90,38 +96,29 @@ export class TranscriptMessageHasher
 				: Array.isArray(content)
 					? content
 					: [content];
-		if (this.run === undefined || !continuesRun(this.run, role, messageId))
+		const continued = this.run !== undefined && continuesRun(this.run, role, messageId) ? this.run : undefined;
+		const run = continued ??
 		{
-			this.run =
-			{
-				role,
-				messageId,
-				hash: createHash("sha256").update('{"content":['),
-				blocks: [],
-			};
-		}
-		const run = this.run;
+			role,
+			messageId,
+			hash: createHash("sha256").update('{"content":['),
+			isEmpty: true,
+		};
+		this.run = run;
 		for (const block of blocks)
 		{
-			if (run.blocks.length > 0) run.hash.update(",");
+			if (!run.isEmpty) run.hash.update(",");
 			run.hash.update(canonicalJson(block));
-			run.blocks.push(block);
+			run.isEmpty = false;
 		}
-		return run.hash
-			.copy()
-			.update(`],"role":${JSON.stringify(role)}}`)
-			.digest("hex");
-	}
-
-	/** The message the last noted record's run holds so far. */
-	currentMessage(): TranscriptMessage | null
-	{
-		return this.run === undefined
-			? null
-			:
-				{
-					role: this.run.role,
-					blocks: [...this.run.blocks],
-				};
+		return {
+			hash: run.hash
+				.copy()
+				.update(`],"role":${JSON.stringify(role)}}`)
+				.digest("hex"),
+			role,
+			blocks,
+			startsRun: continued === undefined,
+		};
 	}
 }

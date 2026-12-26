@@ -9,12 +9,19 @@ export const SIGNATURE_BYTES = 64;
 const NEWLINE = 0x0a;
 const EMPTY = Buffer.alloc(0);
 
+/** The bytes `[start, end)` one line takes up in its file, line break excluded. */
+export interface LineRange
+{
+	start: number;
+	end: number;
+}
+
 /** How a caller folds one transcript's lines into its own state. */
 export interface JsonlFold<S>
 {
 	create(): S;
 	/** Called once per non-blank line, oldest first. */
-	add(state: S, line: string): void;
+	add(state: S, line: string, range: LineRange): void;
 	/**
 	 * Leaves a trailing line without its newline unread until a later write completes it, so catching a live
 	 * transcript mid-write keeps the cached state instead of costing the next read the whole file.
@@ -112,9 +119,9 @@ export async function foldJsonl<S>(path: string, fold: JsonlFold<S>, cache?: Inc
 	{
 		try
 		{
-			read = await readLines(path, entry.offset, entry.signature, foldTail, (line) =>
+			read = await readLines(path, entry.offset, entry.signature, foldTail, (line, range) =>
 			{
-				fold.add(entry.state, line);
+				fold.add(entry.state, line, range);
 			});
 		}
 		catch (error)
@@ -129,9 +136,9 @@ export async function foldJsonl<S>(path: string, fold: JsonlFold<S>, cache?: Inc
 	{
 		const fresh = fold.create();
 		read = defined(
-			await readLines(path, 0, EMPTY, foldTail, (line) =>
+			await readLines(path, 0, EMPTY, foldTail, (line, range) =>
 			{
-				fold.add(fresh, line);
+				fold.add(fresh, line, range);
 			}),
 			"A read with an empty signature always verifies",
 		);
@@ -152,6 +159,8 @@ export async function foldJsonl<S>(path: string, fold: JsonlFold<S>, cache?: Inc
 	return state;
 }
 
+type OnLine = (line: string, range: LineRange) => void;
+
 interface ReadResult
 {
 	offset: number;
@@ -170,7 +179,7 @@ async function readLines(
 	offset: number,
 	signature: Buffer,
 	foldTail: boolean,
-	onLine: (line: string) => void,
+	onLine: OnLine,
 ): Promise<ReadResult | null>
 {
 	const stream = trackedCreateReadStream(
@@ -202,7 +211,7 @@ async function readLines(
 			let start = 0;
 			for (let newline = buffer.indexOf(NEWLINE); newline !== -1; newline = buffer.indexOf(NEWLINE, start))
 			{
-				emit(buffer.subarray(start, newline), onLine);
+				emit(buffer.subarray(start, newline), consumed + start, onLine);
 				start = newline + 1;
 			}
 			if (start > 0)
@@ -223,7 +232,7 @@ async function readLines(
 	}
 	if (unverified > 0) return null;
 	const foldedTail = foldTail && carry.toString("utf-8").trim() !== "";
-	if (foldedTail) emit(carry, onLine);
+	if (foldedTail) emit(carry, consumed, onLine);
 	return {
 		offset: consumed,
 		signature: Buffer.from(lastBytes),
@@ -236,9 +245,16 @@ function tail(buffer: Buffer): Buffer
 	return buffer.length > SIGNATURE_BYTES ? buffer.subarray(buffer.length - SIGNATURE_BYTES) : buffer;
 }
 
-function emit(bytes: Buffer, onLine: (line: string) => void): void
+function emit(bytes: Buffer, start: number, onLine: OnLine): void
 {
 	let line = bytes.toString("utf-8");
 	if (line.endsWith("\r")) line = line.slice(0, -1);
-	if (line.trim()) onLine(line);
+	if (line.trim())
+		onLine(
+			line,
+			{
+				start,
+				end: start + bytes.length,
+			},
+		);
 }

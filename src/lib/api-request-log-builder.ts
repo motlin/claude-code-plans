@@ -119,8 +119,11 @@ function summarizeRequest(record: RequestRecord): ApiRequestSummary
 	return summary;
 }
 
-/** Adds one transcript record to `state`. Records the schemas reject are skipped. */
-export function addApiRequestLogRecord({requests, shapes}: ApiRequestLogState, record: unknown): void
+/**
+ * Adds one transcript record to `state`. Records the schemas reject are skipped. Returns the id of the request the
+ * record logs, or null when it logs none.
+ */
+export function addApiRequestLogRecord({requests, shapes}: ApiRequestLogState, record: unknown): string | null
 {
 	const shape = ApiRequestShapeRecordSchema.safeParse(record);
 	if (shape.success)
@@ -131,10 +134,12 @@ export function addApiRequestLogRecord({requests, shapes}: ApiRequestLogState, r
 			system: shape.data.shape.system.map((block) => block.text),
 			tools: shape.data.shape.tools.map((tool) => tool.name),
 		};
-		return;
+		return null;
 	}
 	const parsed = ApiRequestRecordSchema.safeParse(record);
-	if (parsed.success) requests.push(summarizeRequest(parsed.data));
+	if (!parsed.success) return null;
+	requests.push(summarizeRequest(parsed.data));
+	return parsed.data.id;
 }
 
 /** The request log of the records added so far. It stays as it is when more are added. */

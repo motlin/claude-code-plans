@@ -4,6 +4,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
+import {SIGNATURE_BYTES} from "../src/lib/incremental-jsonl";
 import {jsonlRecordFixtures} from "./fixtures/jsonl-records";
 
 /**
@@ -75,14 +76,50 @@ async function getMessages(sessionId: string, requestId: string): Promise<unknow
 	).json();
 }
 
+/** Reads the session's request log, as the Request disclosure does before its Messages section can open. */
+async function readRequestLog(sessionId: string): Promise<void>
+{
+	const {readSessionApiRequestLog} = await import("../src/lib/session-api-requests");
+	await readSessionApiRequestLog(db.index, sessionId);
+}
+
+/** The served messages and the transcript bytes read from disk to find them. */
+async function readingMessages(sessionId: string, requestId: string)
+{
+	// Imported here because each test resets the module registry, and the route must report into this same scope.
+	const {currentPerfCounters, withPerfScope} = await import("../src/lib/perf/server-scope");
+	return withPerfScope("api-request-messages", async () =>
+	{
+		const messages = await getMessages(sessionId, requestId);
+		return {
+			messages,
+			bytesRead: currentPerfCounters()!.jsonl.bytesRead,
+		};
+	});
+}
+
+/** The bytes read to open a request once the log is cached: the cache's signature check, then only these records. */
+function bytesOf(...records: unknown[]): number
+{
+	return records.reduce<number>(
+		(total, record) => total + Buffer.byteLength(JSON.stringify(record)),
+		SIGNATURE_BYTES,
+	);
+}
+
 function transcriptPath(sessionId: string): string
 {
 	return join(tempDir, `${sessionId}.jsonl`);
 }
 
-function seedSession(sessionId: string, records: unknown[]): void
+function writeTranscript(sessionId: string, records: unknown[]): void
 {
 	writeFileSync(transcriptPath(sessionId), records.map((record) => JSON.stringify(record)).join("\n") + "\n");
+}
+
+function seedSession(sessionId: string, records: unknown[]): void
+{
+	writeTranscript(sessionId, records);
 	indexSession(sessionId);
 }
 
@@ -333,38 +370,73 @@ describe("GET /api/sessions/$id/api-requests/$requestId", () =>
 		);
 	});
 
-	it("turns string message content into one text block", async () =>
+	it("reads only the records a request needs, and finds them again once the transcript is rewritten", async () =>
 	{
-		seedSession("s", [
-			blob(
-				"h1",
-				{
-					role: "system",
-					content: "Reminder.",
-				},
-			),
+		const wanted = blob(
+			"h1",
 			{
-				...request,
-				id: "r1",
-				tail: ["h1"],
+				role: "system",
+				content: "Reminder: naïve 🔔.",
 			},
-		]);
-		expect(await getMessages("s", "r1")).toStrictEqual(
+		);
+		const other = blob(
+			"h2",
 			{
-				found: true,
-				messages: [
-					{
-						hash: "h1",
-						role: "system",
-						blocks: [
-							{
-								type: "text",
-								text: "Reminder.",
-							},
-						],
-					},
-				],
-				missing: [],
+				role: "system",
+				content: "Another, longer reminder that the request does not name.",
+			},
+		);
+		const logged =
+		{
+			...request,
+			id: "r1",
+			tail: ["h1"],
+		};
+		const found =
+		{
+			found: true,
+			messages: [
+				{
+					hash: "h1",
+					role: "system",
+					blocks: [
+						{
+							type: "text",
+							text: "Reminder: naïve 🔔.",
+						},
+					],
+				},
+			],
+			missing: [],
+		};
+		seedSession("s", [other, wanted, logged]);
+		await readRequestLog("s");
+		const opened = await readingMessages("s", "r1");
+		// The same size and the same last bytes, so only the records themselves show that they moved.
+		writeTranscript("s", [wanted, other, logged]);
+		const moved = await getMessages("s", "r1");
+		writeTranscript("s", [other, logged]);
+		const truncated = await getMessages("s", "r1");
+		expect(
+			{
+				opened,
+				moved,
+				truncated,
+			},
+		).toStrictEqual(
+			{
+				opened:
+				{
+					messages: found,
+					bytesRead: bytesOf(logged, wanted),
+				},
+				moved: found,
+				truncated:
+				{
+					found: true,
+					messages: [],
+					missing: ["h1"],
+				},
 			},
 		);
 	});
@@ -449,79 +521,95 @@ describe("GET /api/sessions/$id/api-requests/$requestId", () =>
 		const assistantHash = "af26fd184cf244206280c2d8e9da8a8319011a3769afa9022fd9f7afe48603fa";
 		const userHash = "d9515b0c43cf054dba4438f6dc222b88010a9af1ac91c58777a6e7eec455095f";
 		const unlogged = "14be5fd51e3175088905193456cb0e56a7a5c4fed2cb55069984c1a5dca7f112";
-		seedSession("s", [
-			assistantText,
+		const first =
+		{
+			...request,
+			id: "r1",
+			tail: [assistantHash, unlogged],
+		};
+		const second =
+		{
+			...request,
+			id: "r2",
+			tail: [userHash],
+		};
+		const attachment =
+		{
+			type: "attachment",
+			attachment:
 			{
-				type: "attachment",
-				attachment:
+				type: "todo_reminder",
+			},
+		};
+		seedSession("s", [assistantText, attachment, assistantToolUse, monitorResult, curlResult, first, second]);
+		await readRequestLog("s");
+		expect(await readingMessages("s", "r1")).toStrictEqual(
+			{
+				messages:
 				{
-					type: "todo_reminder",
+					found: true,
+					messages: [
+						{
+							hash: assistantHash,
+							role: "assistant",
+							blocks: [
+								{
+									type: "text",
+									text: assistantText.message.content[0]!.text,
+								},
+								{
+									type: "tool_use",
+									id: "toolu_01FWkWZnm4ojFjQ8V2LSJY4M",
+									name: "Agent",
+									input: JSON.stringify(assistantToolUse.message.content[0]!.input, null, 2),
+								},
+							],
+						},
+					],
+					missing: [unlogged],
 				},
-			},
-			assistantToolUse,
-			monitorResult,
-			curlResult,
-			{
-				...request,
-				id: "r1",
-				tail: [assistantHash, unlogged],
-			},
-			{
-				...request,
-				id: "r2",
-				tail: [userHash],
-			},
-		]);
-		expect(await getMessages("s", "r1")).toStrictEqual(
-			{
-				found: true,
-				messages: [
-					{
-						hash: assistantHash,
-						role: "assistant",
-						blocks: [
-							{
-								type: "text",
-								text: assistantText.message.content[0]!.text,
-							},
-							{
-								type: "tool_use",
-								id: "toolu_01FWkWZnm4ojFjQ8V2LSJY4M",
-								name: "Agent",
-								input: JSON.stringify(assistantToolUse.message.content[0]!.input, null, 2),
-							},
-						],
-					},
-				],
-				missing: [unlogged],
+				bytesRead: bytesOf(first, assistantText, assistantToolUse),
 			},
 		);
+		expect(await readingMessages("s", "r2")).toStrictEqual(
+			{
+				messages:
+				{
+					found: true,
+					messages: [
+						{
+							hash: userHash,
+							role: "user",
+							blocks: [
+								{
+									type: "tool_result",
+									toolUseId: "toolu_01828Eas8TULx3v5xB4JhvHD",
+									isError: false,
+									text: monitorResult.message.content[0]!.content,
+									images: [],
+								},
+								{
+									type: "tool_result",
+									toolUseId: "toolu_01PJEAMo71V6ddTwDEKPAcHN",
+									isError: false,
+									text: "200",
+									images: [],
+								},
+							],
+						},
+					],
+					missing: [],
+				},
+				bytesRead: bytesOf(second, monitorResult, curlResult),
+			},
+		);
+		// Swapping the user records keeps the size and the last bytes, but their run no longer has the hash.
+		writeTranscript("s", [assistantText, attachment, assistantToolUse, curlResult, monitorResult, first, second]);
 		expect(await getMessages("s", "r2")).toStrictEqual(
 			{
 				found: true,
-				messages: [
-					{
-						hash: userHash,
-						role: "user",
-						blocks: [
-							{
-								type: "tool_result",
-								toolUseId: "toolu_01828Eas8TULx3v5xB4JhvHD",
-								isError: false,
-								text: monitorResult.message.content[0]!.content,
-								images: [],
-							},
-							{
-								type: "tool_result",
-								toolUseId: "toolu_01PJEAMo71V6ddTwDEKPAcHN",
-								isError: false,
-								text: "200",
-								images: [],
-							},
-						],
-					},
-				],
-				missing: [],
+				messages: [],
+				missing: [userHash],
 			},
 		);
 	});

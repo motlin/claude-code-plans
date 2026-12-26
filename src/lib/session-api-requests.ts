@@ -9,8 +9,18 @@ import
 	type ApiRequestLogState,
 } from "./api-request-log-builder";
 import type {ApiRequestMessages} from "./api-request-messages";
-import {collectApiRequestMessages, NOT_FOUND} from "./api-request-messages-builder";
+import
+{
+	addApiRequestLocation,
+	addApiRequestMessageLocation,
+	createApiRequestLocations,
+	mightHoldApiRequestMessage,
+	NOT_FOUND,
+	readApiRequestMessages,
+	type ApiRequestLocations,
+} from "./api-request-messages-builder";
 import type * as schema from "./db/schema";
+import {defined} from "./defined";
 import {foldJsonl, IncrementalJsonlCache, type JsonlFold} from "./incremental-jsonl";
 import {errnoCode} from "./narrow";
 import {parseTranscriptLine, transcriptFilePath} from "./structured-transcript";
@@ -23,20 +33,37 @@ const EMPTY_LOG: ApiRequestLog =
 	shapes: {},
 };
 
-const API_REQUEST_LOG_FOLD: JsonlFold<ApiRequestLogState> =
+/** A session's request log, and where its transcript holds the messages those requests sent. */
+interface ApiRequestState
 {
-	create: createApiRequestLogState,
-	terminatedLinesOnly: true,
-	add(state, line)
+	log: ApiRequestLogState;
+	locations: ApiRequestLocations;
+}
+
+const API_REQUEST_FOLD: JsonlFold<ApiRequestState> =
+{
+	create: () => (
 	{
-		if (mightBeApiRequestLogLine(line)) addApiRequestLogRecord(state, parseTranscriptLine(line));
+		log: createApiRequestLogState(),
+		locations: createApiRequestLocations(),
+	}),
+	terminatedLinesOnly: true,
+	add({log, locations}, line, range)
+	{
+		const mightBeLog = mightBeApiRequestLogLine(line);
+		if (!mightBeLog && !mightHoldApiRequestMessage(line)) return;
+		const record = parseTranscriptLine(line);
+		if (record === undefined) return;
+		const requestId = mightBeLog ? addApiRequestLogRecord(log, record) : null;
+		if (requestId === null) addApiRequestMessageLocation(locations, record, range);
+		else addApiRequestLocation(locations, requestId, range);
 	},
 };
 
-/** Each entry holds only a session's request summaries and shapes, not its transcript or message bodies. */
-const API_REQUEST_LOG_CACHE_ENTRIES = 64;
+/** Each entry holds only a session's request summaries, shapes and byte ranges, not its transcript or message bodies. */
+const API_REQUEST_CACHE_ENTRIES = 64;
 
-const apiRequestLogCache = new IncrementalJsonlCache<ApiRequestLogState>(API_REQUEST_LOG_CACHE_ENTRIES);
+const apiRequestCache = new IncrementalJsonlCache<ApiRequestState>(API_REQUEST_CACHE_ENTRIES);
 
 /** What `read` resolves to, or `missing` when the transcript it reads doesn't exist. */
 async function unlessMissing<T>(missing: T, read: () => Promise<T>): Promise<T>
@@ -62,14 +89,18 @@ export async function readSessionApiRequestLog(db: IndexDb, id: string): Promise
 {
 	const filePath = transcriptFilePath(db, id);
 	if (!filePath) return EMPTY_LOG;
-	return apiRequestLogCache.exclusive(filePath, async () =>
+	return apiRequestCache.exclusive(filePath, async () =>
 		unlessMissing(EMPTY_LOG, async () =>
-			apiRequestLogOf(await foldJsonl(filePath, API_REQUEST_LOG_FOLD, apiRequestLogCache)),
+			apiRequestLogOf((await foldJsonl(filePath, API_REQUEST_FOLD, apiRequestCache)).log),
 		),
 	);
 }
 
-/** The messages one request appended after its kept prefix, read by hash from the session's blobs. */
+/**
+ * The messages one request appended after its kept prefix. Once the session's request log has been read, this reads
+ * only what was appended since and the records that hold those messages. When a rewrite moved one of them, the
+ * locations are rebuilt from the whole file.
+ */
 export async function readSessionApiRequestMessages(
 	db: IndexDb,
 	id: string,
@@ -78,5 +109,18 @@ export async function readSessionApiRequestMessages(
 {
 	const filePath = transcriptFilePath(db, id);
 	if (!filePath) return NOT_FOUND;
-	return unlessMissing(NOT_FOUND, async () => collectApiRequestMessages(filePath, requestId));
+	const read = async () =>
+	{
+		const {locations} = await foldJsonl(filePath, API_REQUEST_FOLD, apiRequestCache);
+		return readApiRequestMessages(filePath, locations, requestId);
+	};
+	return apiRequestCache.exclusive(filePath, async () =>
+		unlessMissing(NOT_FOUND, async () =>
+		{
+			const messages = await read();
+			if (messages !== null) return messages;
+			apiRequestCache.delete(filePath);
+			return defined(await read(), "Locations just built from the transcript hold its records");
+		}),
+	);
 }

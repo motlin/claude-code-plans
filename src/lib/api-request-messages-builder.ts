@@ -1,12 +1,14 @@
+import {closeSync, fstatSync, openSync} from "node:fs";
 import type {z} from "zod";
 import type {ApiRequestMessage, ApiRequestMessageBlock, ApiRequestMessages} from "./api-request-messages";
-import {TranscriptMessageHasher, type TranscriptMessage} from "./api-request-hash";
+import {TranscriptMessageHasher, type HashedRecord} from "./api-request-hash";
 import {assertNever} from "./assert-never";
-import {foldJsonl} from "./incremental-jsonl";
+import type {LineRange} from "./incremental-jsonl";
+import {trackedReadRange} from "./perf/tracked-fs";
 import {ApiRequestBlobRecordSchema, ApiRequestRecordSchema} from "./runtime-schemas";
 import {parseTranscriptLine} from "./structured-transcript";
 
-// Server-side: resolves one request's tail to its blobs, or to the transcript records a blob-less hash names. Kept apart from `api-request-messages.ts` so the client,
+// Server-side: notes where a transcript holds its requests' messages, and reads one request's tail from there. Kept apart from `api-request-messages.ts` so the client,
 // which only parses the summary, doesn't download the transcript schemas.
 
 type BlobMessage = z.infer<typeof ApiRequestBlobRecordSchema>["message"];
@@ -139,34 +141,8 @@ function summarizeBlocks(content: BlobMessage["content"]): ApiRequestMessageBloc
 	});
 }
 
-/** The tail of the request whose `id` is `requestId`, or null when no line logs it. */
-async function findTail(path: string, requestId: string): Promise<readonly string[] | null>
-{
-	const idNeedle = `"id":${JSON.stringify(requestId)}`;
-	const {tail} = await foldJsonl<
-	{
-		tail: readonly string[] | null;
-	}>(
-		path,
-		{
-			create: () => (
-			{
-				tail: null,
-			}),
-			add(state, line)
-			{
-				if (state.tail !== null) return;
-				if (!line.includes('"type":"api-request"') || !line.includes(idNeedle)) return;
-				const parsed = ApiRequestRecordSchema.safeParse(parseTranscriptLine(line));
-				if (parsed.success && parsed.data.id === requestId) state.tail = parsed.data.tail;
-			},
-		},
-	);
-	return tail;
-}
-
 /** A transcript message's blocks, through the blob schema so they summarize alike; unrecognized blocks are left out. */
-function summarizeTranscriptMessage(hash: string, {role, blocks}: TranscriptMessage): ApiRequestMessage
+function summarizeTranscriptMessage(hash: string, role: string, blocks: readonly unknown[]): ApiRequestMessage
 {
 	const parsed = blocks.flatMap((block) =>
 	{
@@ -191,86 +167,170 @@ function summarizeTranscriptMessage(hash: string, {role, blocks}: TranscriptMess
 	};
 }
 
-type MessagesByHash = Map<string, ApiRequestMessage>;
-
-/** The messages that blob records hold for `hashes`. Only blob lines naming a hash still to be found are parsed. */
-async function findBlobMessages(path: string, hashes: readonly string[]): Promise<MessagesByHash>
+/** The first `count` records of a run: a longer run holds an earlier message in each of its prefixes. */
+interface RunPrefix
 {
-	const needles = new Map(hashes.map((hash) => [hash, `"hash":${JSON.stringify(hash)}`]));
-	return foldJsonl<MessagesByHash>(
-		path,
-		{
-			create: () => new Map(),
-			add(byHash, line)
-			{
-				if (needles.size === 0 || !line.includes('"type":"api-request-blob"')) return;
-				if (![...needles.values()].some((needle) => line.includes(needle))) return;
-				const parsed = ApiRequestBlobRecordSchema.safeParse(parseTranscriptLine(line));
-				if (!parsed.success || !needles.delete(parsed.data.hash)) return;
-				const {hash, message} = parsed.data;
-				byHash.set(
-					hash,
-					{
-						hash,
-						role: message.role,
-						blocks: summarizeBlocks(message.content),
-					},
-				);
-			},
-		},
-	);
-}
-
-/** The messages that `hashes` name among the user/assistant records the CLI hashed instead of writing them as blobs. */
-async function findTranscriptMessages(path: string, hashes: readonly string[]): Promise<MessagesByHash>
-{
-	const pending = new Set(hashes);
-	const hasher = new TranscriptMessageHasher();
-	return foldJsonl<MessagesByHash>(
-		path,
-		{
-			create: () => new Map(),
-			add(byHash, line)
-			{
-				if (pending.size === 0) return;
-				if (
-					!line.includes('"type":"user"') &&
-					!line.includes('"type":"assistant"') &&
-					!line.includes("compact_boundary")
-				)
-				{
-					return;
-				}
-				const record = parseTranscriptLine(line);
-				const hash = record === undefined ? null : hasher.note(record);
-				if (hash === null || !pending.has(hash)) return;
-				const message = hasher.currentMessage();
-				if (message === null) return;
-				pending.delete(hash);
-				byHash.set(hash, summarizeTranscriptMessage(hash, message));
-			},
-		},
-	);
+	/** Every record of the run read so far, shared by its prefixes. */
+	run: LineRange[];
+	count: number;
 }
 
 /**
- * The messages the request appended after its kept prefix, from the transcript at `path`. Each step streams the file
- * and keeps only what it matches, so nothing holds the whole transcript. The CLI writes a blob only for a message its
- * transcript doesn't already hold, so hashes left over are resolved by hashing the transcript's own messages.
+ * Where a transcript holds each request and each message a request's tail can name, so opening one request reads only
+ * its own records. Holds byte ranges, never message bodies. The first record of an id or hash wins.
  */
-export async function collectApiRequestMessages(path: string, requestId: string): Promise<ApiRequestMessages>
+export interface ApiRequestLocations
 {
-	const tail = await findTail(path, requestId);
-	if (tail === null) return NOT_FOUND;
-	const byHash = await findBlobMessages(path, tail);
-	const withoutBlob = tail.filter((hash) => !byHash.has(hash));
-	if (withoutBlob.length > 0)
-	{
-		for (const [hash, message] of await findTranscriptMessages(path, withoutBlob)) byHash.set(hash, message);
-	}
+	requests: Map<string, LineRange>;
+	blobs: Map<string, LineRange>;
+	/** The user/assistant records the CLI hashed instead of writing them as blobs, by the hash of their message. */
+	transcriptMessages: Map<string, RunPrefix>;
+	hasher: TranscriptMessageHasher;
+	/** The run the last user/assistant record belongs to. */
+	run: LineRange[];
+}
+
+export function createApiRequestLocations(): ApiRequestLocations
+{
 	return {
-		found: true,
-		messages: tail.flatMap((hash) => byHash.get(hash) ?? []),
-		missing: tail.filter((hash) => !byHash.has(hash)),
+		requests: new Map(),
+		blobs: new Map(),
+		transcriptMessages: new Map(),
+		hasher: new TranscriptMessageHasher(),
+		run: [],
 	};
+}
+
+/** Cheap pre-filter for the JSONL lines `addApiRequestMessageLocation` takes. */
+export function mightHoldApiRequestMessage(line: string): boolean
+{
+	return (
+		line.includes('"type":"api-request-blob"') ||
+		line.includes('"type":"user"') ||
+		line.includes('"type":"assistant"') ||
+		line.includes("compact_boundary")
+	);
+}
+
+function setFirst<T>(map: Map<string, T>, key: string, value: T): void
+{
+	if (!map.has(key)) map.set(key, value);
+}
+
+export function addApiRequestLocation({requests}: ApiRequestLocations, requestId: string, range: LineRange): void
+{
+	setFirst(requests, requestId, range);
+}
+
+/** Notes where a blob, user or assistant record is. Other records, and blobs the schema rejects, are skipped. */
+export function addApiRequestMessageLocation(
+	locations: ApiRequestLocations,
+	record: Record<string, unknown>,
+	range: LineRange,
+): void
+{
+	const {blobs, transcriptMessages, hasher} = locations;
+	if (record["type"] === "api-request-blob")
+	{
+		const blob = ApiRequestBlobRecordSchema.safeParse(record);
+		if (blob.success) setFirst(blobs, blob.data.hash, range);
+		return;
+	}
+	const hashed = hasher.note(record);
+	if (hashed === null) return;
+	if (hashed.startsRun) locations.run = [];
+	const {run} = locations;
+	run.push(range);
+	setFirst(
+		transcriptMessages,
+		hashed.hash,
+		{
+			run,
+			count: run.length,
+		},
+	);
+}
+
+type ReadRecord = (range: LineRange) => Record<string, unknown> | undefined;
+
+/** The message of the blob at `range`, or null when the blob for `hash` is no longer there. */
+function readBlobMessage(read: ReadRecord, hash: string, range: LineRange): ApiRequestMessage | null
+{
+	const parsed = ApiRequestBlobRecordSchema.safeParse(read(range));
+	if (!parsed.success || parsed.data.hash !== hash) return null;
+	const {message} = parsed.data;
+	return {
+		hash,
+		role: message.role,
+		blocks: summarizeBlocks(message.content),
+	};
+}
+
+/** The message the records of a run prefix make up, or null when they no longer hash to `hash`. */
+function readTranscriptMessage(read: ReadRecord, hash: string, {run, count}: RunPrefix): ApiRequestMessage | null
+{
+	const hasher = new TranscriptMessageHasher();
+	const blocks: unknown[] = [];
+	let last: HashedRecord | null = null;
+	for (const range of run.slice(0, count))
+	{
+		const record = read(range);
+		last = record === undefined ? null : hasher.note(record);
+		if (last === null) return null;
+		blocks.push(...last.blocks);
+	}
+	return last?.hash === hash ? summarizeTranscriptMessage(hash, last.role, blocks) : null;
+}
+
+/**
+ * The messages the request appended after its kept prefix, read from where `locations` says the transcript at `path`
+ * holds them, or null when one of those places holds something else now. The CLI writes a blob only for a message its
+ * transcript doesn't already hold, so a hash without one names some of the transcript's own records.
+ */
+export function readApiRequestMessages(
+	path: string,
+	{requests, blobs, transcriptMessages}: ApiRequestLocations,
+	requestId: string,
+): ApiRequestMessages | null
+{
+	const requestRange = requests.get(requestId);
+	if (requestRange === undefined) return NOT_FOUND;
+	const fd = openSync(path, "r");
+	try
+	{
+		const {size} = fstatSync(fd);
+		const read: ReadRecord = ({start, end}) =>
+			parseTranscriptLine(trackedReadRange(fd, start, end, size).toString("utf-8"));
+		const request = ApiRequestRecordSchema.safeParse(read(requestRange));
+		if (!request.success || request.data.id !== requestId) return null;
+		const messages: ApiRequestMessage[] = [];
+		const missing: string[] = [];
+		for (const hash of request.data.tail)
+		{
+			const blob = blobs.get(hash);
+			const prefix = transcriptMessages.get(hash);
+			let message: ApiRequestMessage | null;
+			if (blob !== undefined) message = readBlobMessage(read, hash, blob);
+			else if (prefix === undefined)
+			{
+				missing.push(hash);
+				continue;
+			}
+			else
+			{
+				message = readTranscriptMessage(read, hash, prefix);
+			}
+			if (message === null) return null;
+			messages.push(message);
+		}
+		return {
+			found: true,
+			messages,
+			missing,
+		};
+	}
+	finally
+	{
+		closeSync(fd);
+	}
 }
