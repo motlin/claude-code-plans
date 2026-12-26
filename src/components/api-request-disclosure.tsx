@@ -261,7 +261,7 @@ export function ApiRequestDisclosure({sessionId, requestRef}: {sessionId: string
 			<button
 				type="button"
 				aria-expanded={open}
-				aria-controls={bodyId}
+				aria-controls={open ? bodyId : undefined}
 				onClick={() =>
 				{
 					setOpen(!open);

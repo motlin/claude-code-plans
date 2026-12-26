@@ -1234,7 +1234,7 @@ function summaryLabels(html: string): string[]
 	const root = document.createElement("div");
 	root.innerHTML = html;
 	return Array.from(
-		root.querySelectorAll("[data-turn-status] button[aria-controls] [id$=-label]"),
+		root.querySelectorAll("[data-turn-status] button[aria-expanded] [id$=-label]"),
 		(label) => label.textContent,
 	);
 }

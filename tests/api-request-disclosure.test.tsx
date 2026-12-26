@@ -213,8 +213,19 @@ describe("ApiRequestDisclosure", () =>
 				name: "Request",
 			},
 		);
-		expect(button.getAttribute("aria-expanded")).toBe("false");
-		expect(screen.queryByText("Opus 5.5 · medium effort · adaptive thinking (updates)")).toBeNull();
+		expect(
+			{
+				ariaExpanded: button.getAttribute("aria-expanded"),
+				controls: button.getAttribute("aria-controls"),
+				body: screen.queryByTestId("api-request-body"),
+			},
+		).toStrictEqual(
+			{
+				ariaExpanded: "false",
+				controls: null,
+				body: null,
+			},
+		);
 	});
 
 	it("shows the request's params, tools, tool changes and system prompt once opened", () =>

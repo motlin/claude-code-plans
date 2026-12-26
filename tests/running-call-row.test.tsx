@@ -317,7 +317,7 @@ describe("an in-flight call's row", () =>
 				},
 			},
 		]);
-		const header = container.querySelector("button[aria-controls].group\\/tool");
+		const header = container.querySelector("button[aria-expanded].group\\/tool");
 		expect(
 			{
 				children: [...(header?.firstElementChild?.children ?? [])].map(
@@ -1093,7 +1093,7 @@ describe("a status row's morph slot", () =>
 			},
 		);
 		const view = render(chat([prompt, readA, readResult, bash]));
-		const header = () => view.container.querySelector("button[aria-controls].group\\/tool");
+		const header = () => view.container.querySelector("button[aria-expanded].group\\/tool");
 		const busySlot = header()?.querySelector(".group\\/morph");
 		const busy =
 		{

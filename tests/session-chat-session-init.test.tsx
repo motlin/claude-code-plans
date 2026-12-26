@@ -113,6 +113,7 @@ function initRow(container: HTMLElement)
 	return {
 		labelClassName: button.querySelector("span")?.className ?? null,
 		ariaExpanded: button.getAttribute("aria-expanded"),
+		hasControls: bodyId !== null,
 		hasChevron: button.querySelector("svg") !== null,
 		bodyText: body?.textContent ?? null,
 	};
@@ -162,6 +163,7 @@ describe("session init disclosure", () =>
 				{
 					labelClassName: "text-body min-w-0 truncate text-primary",
 					ariaExpanded: "false",
+					hasControls: false,
 					hasChevron: true,
 					bodyText: null,
 				},
@@ -169,6 +171,7 @@ describe("session init disclosure", () =>
 				{
 					labelClassName: "text-body min-w-0 truncate text-primary",
 					ariaExpanded: "true",
+					hasControls: true,
 					hasChevron: true,
 					bodyText: "Alice",
 				},

@@ -3130,7 +3130,7 @@ function MarkerDisclosureButton({
 		<button
 			type="button"
 			aria-expanded={expanded}
-			aria-controls={bodyId}
+			aria-controls={expanded ? bodyId : undefined}
 			onClick={onToggle}
 			className="flex self-start max-w-full items-center gap-g2 text-left outline-none hide-focus-ring focus-visible:ring-focus rounded-r3"
 		>
@@ -7207,7 +7207,7 @@ function StopHookMarker({line}: {line: MessageSessionLine})
 			<button
 				type="button"
 				aria-expanded={expanded}
-				aria-controls={bodyId}
+				aria-controls={expanded ? bodyId : undefined}
 				onClick={() =>
 				{
 					setExpanded(!expanded);
@@ -7415,7 +7415,7 @@ function CompactedSessionStatus({
 				<button
 					type="button"
 					aria-expanded={expanded}
-					aria-controls={bodyId}
+					aria-controls={expanded ? bodyId : undefined}
 					onClick={() =>
 					{
 						setExpanded(!expanded);
@@ -10234,7 +10234,7 @@ function ToolCallRow({
 				role="button"
 				tabIndex={0}
 				aria-expanded={expanded}
-				aria-controls={bodyId}
+				aria-controls={expanded ? bodyId : undefined}
 				aria-labelledby={labelledBy}
 				data-state={busyAgent ? "busy" : undefined}
 				data-cds-row=""
@@ -10626,7 +10626,7 @@ function ToolCallSummary({
 		<button
 			type="button"
 			aria-expanded={expanded}
-			aria-controls={bodyId}
+			aria-controls={expanded ? bodyId : undefined}
 			aria-labelledby={labelledBy}
 			// In a split row the row's own click toggles, so the button's bubbles up to it.
 			onClick={split ? undefined : toggleExpanded}

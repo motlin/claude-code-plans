@@ -98,6 +98,7 @@ function renderTranscript(records: unknown[]): HTMLElement
 interface DisclosureState
 {
 	ariaExpanded: string | null;
+	controls: string | null;
 	controlsBody: boolean;
 	bodyClassName: string | null;
 	bodyText: string | null;
@@ -106,14 +107,23 @@ interface DisclosureState
 /** The disclosure state a screen reader would read off `element`. */
 function disclosureState(element: Element | null): DisclosureState
 {
-	const controlled = element?.getAttribute("aria-controls") ?? "";
-	const body = controlled === "" ? null : document.getElementById(controlled);
+	const controls = element?.getAttribute("aria-controls") ?? null;
+	const body = controls === null ? null : document.getElementById(controls);
 	return {
 		ariaExpanded: element?.getAttribute("aria-expanded") ?? null,
+		controls,
 		controlsBody: body !== null,
 		bodyClassName: body?.className ?? null,
 		bodyText: body?.textContent ?? null,
 	};
+}
+
+/** The id of the panel mounted right after `toggle`, found without reading aria-controls. */
+function panelId(toggle: Element | null): string
+{
+	const panel = toggle?.nextElementSibling;
+	if (!panel?.id) throw new Error("Expected a panel with an id after the toggle");
+	return panel.id;
 }
 
 describe("SessionChat disclosure accessibility", () =>
@@ -131,6 +141,7 @@ describe("SessionChat disclosure accessibility", () =>
 			expect(disclosureState(control)).toStrictEqual(
 				{
 					ariaExpanded: "true",
+					controls: panelId(control),
 					controlsBody: true,
 					bodyClassName: "flow-root",
 					bodyText: "Inputpattern: pattern-t1Output1 match",
@@ -139,6 +150,7 @@ describe("SessionChat disclosure accessibility", () =>
 		});
 
 		const expanded = disclosureState(control);
+		const expandedPanelId = panelId(control);
 		fireEvent.click(control!);
 
 		expect(
@@ -152,6 +164,7 @@ describe("SessionChat disclosure accessibility", () =>
 				collapsed:
 				{
 					ariaExpanded: "false",
+					controls: null,
 					controlsBody: false,
 					bodyClassName: null,
 					bodyText: null,
@@ -159,6 +172,7 @@ describe("SessionChat disclosure accessibility", () =>
 				expanded:
 				{
 					ariaExpanded: "true",
+					controls: expandedPanelId,
 					controlsBody: true,
 					bodyClassName: "flow-root",
 					bodyText: "Inputpattern: pattern-t1Output1 match",
@@ -166,6 +180,7 @@ describe("SessionChat disclosure accessibility", () =>
 				collapsedAgain:
 				{
 					ariaExpanded: "false",
+					controls: null,
 					controlsBody: false,
 					bodyClassName: null,
 					bodyText: null,
@@ -192,6 +207,7 @@ describe("SessionChat disclosure accessibility", () =>
 				collapsed:
 				{
 					ariaExpanded: "false",
+					controls: null,
 					controlsBody: false,
 					bodyClassName: null,
 					bodyText: null,
@@ -199,6 +215,7 @@ describe("SessionChat disclosure accessibility", () =>
 				expanded:
 				{
 					ariaExpanded: "true",
+					controls: panelId(control),
 					controlsBody: true,
 					bodyClassName: "flow-root",
 					bodyText: "Searched pattern-t1Searched pattern-t2",
