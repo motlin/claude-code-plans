@@ -41,6 +41,14 @@ interface ToastEntry extends ToastOptions
 	count: number;
 	/** Bumped on each repeat so the open toast restarts its timer. */
 	repeat: number;
+	/** When the toast first showed, which starts its fold window. */
+	createdAt: number;
+	/** Set once a fold found less than a full timer left in the window. */
+	capped: boolean;
+	/** Repeats folded silently in the window's last seconds, which the visible count leaves out. */
+	folds: number;
+	/** The timer the latest repeat starts; null keeps the toast up at least REPEAT_MIN_MS instead. */
+	resetTo: number | null;
 	/** Set once a same-key toast replaced this one: its deck depth, frozen for the exit transition. */
 	endingDepth?: number;
 }
@@ -66,6 +74,8 @@ const NEUTRAL_DURATION_MS = 6500;
 const ALERT_DURATION_MS = 10_000;
 /** A re-shown toast stays up at least this long. */
 const REPEAT_MIN_MS = 6000;
+/** Upstream `ej`: repeats keep a toast up for at most this long after it first showed. */
+const FOLD_WINDOW_MS = 30_000;
 /** Upstream's deck: each older toast sits 14px higher and 4% smaller behind the front one. */
 const DECK_OFFSET_PX = 14;
 const DECK_SCALE_STEP = 0.04;
@@ -106,11 +116,47 @@ function sameToast(a: ToastOptions, b: ToastOptions): boolean
 	return VARIANT_OF[a.kind] === VARIANT_OF[b.kind] && a.message === b.message && a.description === b.description;
 }
 
-function durationFor(entry: ToastEntry): number | null
+function durationFor(entry: ToastOptions): number | null
 {
 	if (entry.durationMs !== undefined) return entry.durationMs;
 	if (entry.action !== undefined) return null;
 	return VARIANT_OF[entry.kind] === "neutral" ? NEUTRAL_DURATION_MS : ALERT_DURATION_MS;
+}
+
+/** The open toast after an identical one folds into it, as upstream's bridge `ta`. */
+function foldInto(open: ToastEntry, options: ToastOptions, now: number): ToastEntry
+{
+	const counted: ToastEntry =
+	{
+		...open,
+		...(options.action !== undefined &&
+		{
+			action: options.action,
+		}),
+		count: open.count + 1,
+		repeat: open.repeat + 1,
+		resetTo: null,
+	};
+	const duration = durationFor(options);
+	const sticky = counted.action !== undefined || duration === null || durationFor(open) === null;
+	if (sticky) return counted;
+
+	const left = open.createdAt + FOLD_WINDOW_MS - now;
+	const full = Math.max(duration, REPEAT_MIN_MS);
+	const capped = open.capped || left < full;
+	if (left >= 0 && left < REPEAT_MIN_MS)
+	{
+		return {
+			...open,
+			capped,
+			folds: open.folds + 1,
+		};
+	}
+	return {
+		...counted,
+		capped,
+		resetTo: left < 0 ? full : Math.min(left, full),
+	};
 }
 
 /** Upstream `Vw`: the pinned slot shows the notice with the highest variant. */
@@ -346,6 +392,7 @@ export function ToastProvider({
 	{
 		const {signal} = options;
 		if (signal?.aborted === true) return;
+		const now = Date.now();
 		setToasts((current) =>
 		{
 			if (options.uniqueKey !== undefined)
@@ -373,26 +420,17 @@ export function ToastProvider({
 						id: nextId.current,
 						count: 1,
 						repeat: 0,
+						createdAt: now,
+						capped: false,
+						folds: 0,
+						resetTo: null,
 					},
 				];
 			}
 			const open = current.find((entry) => isLive(entry) && sameToast(entry, options));
 			if (open !== undefined)
 			{
-				return current.map((entry) =>
-					entry === open
-						?
-							{
-								...entry,
-								...(options.action !== undefined &&
-								{
-									action: options.action,
-								}),
-								count: entry.count + 1,
-								repeat: entry.repeat + 1,
-							}
-						: entry,
-				);
+				return current.map((entry) => (entry === open ? foldInto(open, options, now) : entry));
 			}
 			nextId.current += 1;
 			return [
@@ -402,6 +440,10 @@ export function ToastProvider({
 					id: nextId.current,
 					count: 1,
 					repeat: 0,
+					createdAt: now,
+					capped: false,
+					folds: 0,
+					resetTo: null,
 				},
 			];
 		});
@@ -753,7 +795,7 @@ function ToastItem({
 	onClose: (id: number, root: HTMLElement) => void;
 })
 {
-	const {id, message, description, kind, action, count, repeat, onClose: onCloseOption} = entry;
+	const {id, message, description, kind, action, count, repeat, resetTo, onClose: onCloseOption} = entry;
 	const isMac = useIsMac();
 	const typing = useFocusInEditable();
 	const titleId = useId();
@@ -781,11 +823,14 @@ function ToastItem({
 	useEffect(() =>
 	{
 		if (ending) return undefined;
-		// A repeat keeps the toast up at least REPEAT_MIN_MS from now; the cleanup already took off the elapsed time.
+		// A repeat restarts the timer; the cleanup already took off the elapsed time.
 		if (repeat !== appliedRepeat.current)
 		{
 			appliedRepeat.current = repeat;
-			if (remaining.current !== null) remaining.current = Math.max(remaining.current, REPEAT_MIN_MS);
+			if (remaining.current !== null)
+			{
+				remaining.current = resetTo ?? Math.max(remaining.current, REPEAT_MIN_MS);
+			}
 		}
 		if (paused || remaining.current === null) return undefined;
 		const startedAt = Date.now();
@@ -799,7 +844,7 @@ function ToastItem({
 			clearTimeout(timer);
 			if (remaining.current !== null) remaining.current -= Date.now() - startedAt;
 		};
-	}, [ending, paused, id, onDismiss, repeat, onCloseOption]);
+	}, [ending, paused, id, onDismiss, repeat, resetTo, onCloseOption]);
 
 	const close = () =>
 	{

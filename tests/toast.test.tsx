@@ -873,7 +873,7 @@ describe("ToastProvider deck", () =>
 		expect(toastTexts()).toEqual(["Archived 1 session"]);
 	});
 
-	it("folds a repeat into the open toast as (×2), keeping it at least 6 more seconds", () =>
+	it("folds a repeat into the open toast as (×2), restarting its timer", () =>
 	{
 		const fire = renderTriggers([
 			{
@@ -891,7 +891,7 @@ describe("ToastProvider deck", () =>
 		expect(toastTexts()).toEqual(["Link copied (×2)"]);
 		act(() =>
 		{
-			vi.advanceTimersByTime(5999);
+			vi.advanceTimersByTime(6499);
 		});
 		expect(toastTexts()).toEqual(["Link copied (×2)"]);
 		act(() =>
@@ -899,6 +899,66 @@ describe("ToastProvider deck", () =>
 			vi.advanceTimersByTime(1);
 		});
 		expect(toastTexts()).toEqual([]);
+	});
+
+	it.each([
+		{
+			name: "caps the timer at 30s from the first toast",
+			repeatAt: 20_000,
+			text: "Couldn’t load (×2)",
+			closesAt: 30_000,
+		},
+		{
+			name: "folds silently in the window's last 6s, leaving the timer alone",
+			repeatAt: 25_000,
+			text: "Couldn’t load",
+			closesAt: 26_000,
+		},
+		{
+			name: "restarts the full timer once the window is over",
+			repeatAt: 31_000,
+			text: "Couldn’t load (×2)",
+			closesAt: 41_000,
+		},
+	])("folds a repeat at $repeatAt ms: $name", ({repeatAt, text, closesAt}) =>
+	{
+		const fire = renderTriggers([
+			{
+				message: "Couldn’t load",
+				kind: "error",
+			},
+		]);
+		const advance = (ms: number) =>
+		{
+			act(() =>
+			{
+				vi.advanceTimersByTime(ms);
+			});
+		};
+		fire(0);
+		advance(9000);
+		fireEvent.mouseEnter(notifications());
+		advance(repeatAt - 9000);
+		fire(0);
+		fireEvent.mouseLeave(notifications());
+
+		const atRepeat = toastTexts();
+		advance(closesAt - repeatAt - 1);
+		const beforeClose = toastTexts();
+		advance(1);
+		expect(
+			{
+				atRepeat,
+				beforeClose,
+				atClose: toastTexts(),
+			},
+		).toStrictEqual(
+			{
+				atRepeat: [text],
+				beforeClose: [text],
+				atClose: [],
+			},
+		);
 	});
 });
 
