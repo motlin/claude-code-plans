@@ -81,6 +81,8 @@ const QUIET_MS = 30_000;
 /** Upstream's deck: each older toast sits 14px higher and 4% smaller behind the front one. */
 const DECK_OFFSET_PX = 14;
 const DECK_SCALE_STEP = 0.04;
+/** Base UI's default `limit`, which upstream's `O6` leaves alone: older toasts turn transparent and inert. */
+const TOAST_LIMIT = 3;
 
 /** Upstream `GY`: addError, addApiError and addWarning all store `toastType: "warning"`. */
 const VARIANT_OF =
@@ -335,7 +337,7 @@ function useWindowFocused(): boolean
 
 /**
  * Upstream's toasts: the cds Toast viewport (Base UI Toast) stacked bottom-right, newest first in
- * the DOM and in front, with older ones peeking 14px above it. Toasts auto-dismiss (paused while
+ * the DOM and in front, with two older ones peeking 14px above it. Toasts auto-dismiss (paused while
  * the deck is hovered or focused, or the window is blurred) unless they carry an action such as
  * [Undo]. A repeat folds into the open toast as "(×2)" and brings it to the front, and an alert that
  * folded stays quiet for 30s after it closes; a toast with the same uniqueKey replaces it instead.
@@ -407,7 +409,7 @@ export function ToastProvider({
 		quietUntil.current.set(identity, Date.now() + QUIET_MS);
 	}, []);
 
-	/** Base UI `handleFocusManagement`: focus the next older toast, else the newer one, else the pre-deck element. */
+	/** Base UI `handleFocusManagement`: focus the next older unlimited toast, else the newer one, else the pre-deck element. */
 	const close = useCallback(
 		(id: number, root: HTMLElement) =>
 		{
@@ -415,7 +417,7 @@ export function ToastProvider({
 			if (viewportRegion?.contains(document.activeElement) === true)
 			{
 				const roots = [...viewportRegion.children].filter(
-					(el) => el.hasAttribute("data-toast") && !el.hasAttribute("data-ending-style"),
+					(el) => el.hasAttribute("data-toast") && !el.hasAttribute("inert"),
 				);
 				const index = roots.indexOf(root);
 				const next = roots[index + 1] ?? roots[index - 1];
@@ -505,14 +507,14 @@ export function ToastProvider({
 		);
 	}, []);
 
-	// A focused toast that a same-key replacement ended (made inert) or an abort removed drops focus
-	// without a region blur, leaving the deck stuck expanded and paused; upstream refocuses the region.
+	// A focused toast that turned inert (replaced by its key or pushed past the limit) or that an abort removed
+	// drops focus without a region blur, leaving the deck stuck expanded and paused; upstream refocuses the region.
 	useLayoutEffect(() =>
 	{
 		const element = region.current;
 		if (element === null || !regionFocused) return;
 		const active = document.activeElement;
-		const lost = active === null || active === document.body || active.closest("[data-ending-style]") !== null;
+		const lost = active === null || active === document.body || active.closest("[data-toast][inert]") !== null;
 		if (lost) element.focus();
 	}, [toasts, regionFocused]);
 
@@ -692,7 +694,7 @@ const CARD_SURFACE_CLASS =
 	"flex w-full items-start gap-2 rounded-card forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] px-4 py-3 text-body";
 
 const CARD_CLASS =
-	"absolute right-0 bottom-0 origin-bottom transition-transform duration-200 ease-out data-[ending-style]:opacity-0 motion-reduce:transition-none";
+	"absolute right-0 bottom-0 origin-bottom transition-[transform,opacity] duration-200 ease-out data-[limited]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none";
 
 const ENTRANCE_CLASS = "motion-safe:animate-[toast-in_150ms_ease-out]";
 
@@ -913,6 +915,7 @@ function ToastItem({
 		onCloseOption?.();
 	};
 	const behind = depth > 0;
+	const limited = !ending && depth >= TOAST_LIMIT;
 	const variant = VARIANT_OF[kind];
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- role is dialog or alertdialog (Base UI Toast.Root); Escape closes the toast
@@ -924,7 +927,8 @@ function ToastItem({
 			data-behind={behind ? "" : undefined}
 			data-front={depth === 0 && !ending ? "" : undefined}
 			data-ending-style={ending ? "" : undefined}
-			inert={ending}
+			data-limited={limited ? "" : undefined}
+			inert={ending || limited}
 			data-expanded={expanded ? "" : undefined}
 			role={variant === "danger" ? "alertdialog" : "dialog"}
 			tabIndex={0}

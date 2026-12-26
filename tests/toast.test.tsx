@@ -891,39 +891,115 @@ function deck()
 			message: element.querySelector("[data-toast-message]")?.textContent,
 			transform: element.style.transform,
 			behind: element.hasAttribute("data-behind"),
+			limited: element.hasAttribute("data-limited"),
+			inert: element.hasAttribute("inert"),
+			fadesWhenLimited: element.classList.contains("data-[limited]:opacity-0"),
 		}))
 		.toSorted((a, b) => Number(a.behind) - Number(b.behind));
 }
 
 describe("ToastProvider deck", () =>
 {
-	it("stacks toasts as upstream's deck: each older one 14px up and 4% smaller, its content hidden behind the front", () =>
+	it("stacks toasts as upstream's deck, each older one 14px up and 4% smaller, and limits it to the newest three", () =>
 	{
-		const fire = renderTriggers([
+		const fire = renderTriggers(
+			["A", "B", "C", "D"].map((message) => (
 			{
-				message: "First",
+				message,
 				kind: "success",
-			},
+			})),
+		);
+		const advance = (ms: number) =>
+		{
+			act(() =>
 			{
-				message: "Second",
-				kind: "error",
-			},
-		]);
+				vi.advanceTimersByTime(ms);
+			});
+		};
+		const cards = () =>
+			deck().map(({message, limited, inert}) => (
+			{
+				message,
+				limited,
+				inert,
+			}));
+		const shown = (message: string) => (
+		{
+			message,
+			limited: false,
+			inert: false,
+		});
+		const hidden = (message: string) => (
+		{
+			message,
+			limited: true,
+			inert: true,
+		});
 		fire(0);
+		advance(1000);
 		fire(1);
+		advance(1000);
+		fire(2);
+		fire(3);
 
 		expect(deck()).toStrictEqual([
 			{
-				message: "Second",
+				message: "D",
 				transform: "translateY(0px) scale(1)",
 				behind: false,
+				limited: false,
+				inert: false,
+				fadesWhenLimited: true,
 			},
 			{
-				message: "First",
+				message: "C",
 				transform: "translateY(-14px) scale(0.96)",
 				behind: true,
+				limited: false,
+				inert: false,
+				fadesWhenLimited: true,
+			},
+			{
+				message: "B",
+				transform: "translateY(-28px) scale(0.92)",
+				behind: true,
+				limited: false,
+				inert: false,
+				fadesWhenLimited: true,
+			},
+			{
+				message: "A",
+				transform: "translateY(-42px) scale(0.88)",
+				behind: true,
+				limited: true,
+				inert: true,
+				fadesWhenLimited: true,
 			},
 		]);
+
+		fireEvent.click(dismissButton());
+		const dismissed = cards();
+		fire(3);
+		fire(0);
+		const repeated = cards();
+		advance(5499);
+		const beforeTimeout = cards();
+		advance(1);
+		expect(
+			{
+				dismissed,
+				repeated,
+				beforeTimeout,
+				atTimeout: cards(),
+			},
+		).toStrictEqual(
+			{
+				dismissed: [shown("C"), shown("B"), shown("A")],
+				repeated: [shown("A (×2)"), shown("D"), shown("C"), hidden("B")],
+				beforeTimeout: [shown("A (×2)"), shown("D"), shown("C"), hidden("B")],
+				atTimeout: [shown("A (×2)"), shown("D"), shown("C")],
+			},
+		);
 	});
 
 	it("gives error and warning toasts upstream's warning icon on an untinted fizzy card", () =>
@@ -2406,6 +2482,10 @@ function renderDeckWithOutsideButton()
 			message: "Third",
 			kind: "success",
 		},
+		{
+			message: "Oldest",
+			kind: "success",
+		},
 	]);
 	const outside = screen.getByRole(
 		"button",
@@ -2413,6 +2493,7 @@ function renderDeckWithOutsideButton()
 			name: "fire 0",
 		},
 	);
+	fire(3);
 	fire(0);
 	fire(1);
 	fire(2);
@@ -2440,7 +2521,7 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 		expect(tabOrder().slice(0, 3)).toStrictEqual(["root Third", "dismiss Third", "root Second"]);
 	});
 
-	it("closes the focused toast on Escape and hands focus to the next older, then newer, then the pre-F6 element", () =>
+	it("closes the focused toast on Escape and hands focus to the next older unlimited toast, then newer, then the pre-F6 element", () =>
 	{
 		const outside = renderDeckWithOutsideButton();
 		act(() =>
@@ -2449,7 +2530,7 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 		});
 		act(() =>
 		{
-			rootOf("Second").focus();
+			rootOf("First").focus();
 		});
 		const escape = () =>
 		{
@@ -2465,7 +2546,7 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 			texts: string[];
 			focused: string;
 		}[] = [];
-		for (let i = 0; i < 3; i++)
+		for (let i = 0; i < 4; i++)
 		{
 			escape();
 			steps.push(
@@ -2485,8 +2566,12 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 			{
 				steps: [
 					{
-						texts: ["Third", "First"],
-						focused: "root First",
+						texts: ["Third", "Second", "Oldest"],
+						focused: "root Second",
+					},
+					{
+						texts: ["Third", "Oldest"],
+						focused: "root Oldest",
 					},
 					{
 						texts: ["Third"],
@@ -2524,7 +2609,7 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 			},
 		).toStrictEqual(
 			{
-				texts: ["Second", "First"],
+				texts: ["Second", "First", "Oldest"],
 				focused: "root Second",
 			},
 		);
@@ -2580,18 +2665,18 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 			{
 				rest:
 				{
-					dismissHidden: ["true", "true", "true"],
-					expanded: [false, false, false, false],
+					dismissHidden: ["true", "true", "true", "true"],
+					expanded: [false, false, false, false, false],
 				},
 				hovered:
 				{
-					dismissHidden: [null, null, null],
-					expanded: [true, true, true, true],
+					dismissHidden: [null, null, null, null],
+					expanded: [true, true, true, true, true],
 				},
 				focused:
 				{
-					dismissHidden: [null, null, null],
-					expanded: [true, true, true, true],
+					dismissHidden: [null, null, null, null],
+					expanded: [true, true, true, true, true],
 				},
 			},
 		);
@@ -2842,46 +2927,62 @@ describe("ToastProvider uniqueKey", () =>
 		expect(toastTexts()).toStrictEqual([]);
 	});
 
-	it("moves focus to the Notifications region when the focused toast is replaced, so the deck times out after blur", () =>
-	{
-		const options: ToastOptions =
+	it.each([
 		{
-			kind: "success",
-			message: "Fast mode is already on.",
-			uniqueKey: "epitaxy-fast-command-notice",
-			durationMs: 4000,
-		};
-		const fire = renderTriggers([options, options]);
-		fire(0);
-		act(() =>
+			name: "replaced",
+			keys: ["fake-key", "fake-key"],
+		},
 		{
-			document.querySelector<HTMLElement>("[data-toast]")?.focus();
-		});
-		fire(1);
-		const focusedRegion = document.activeElement === notifications();
-		act(() =>
+			name: "pushed past the deck limit",
+			keys: ["fake-key-1", "fake-key-2", "fake-key-3", "fake-key-4"],
+		},
+	])(
+		"moves focus to the Notifications region when the focused toast is $name, so the deck times out after blur",
+		({keys}) =>
 		{
-			notifications().blur();
-		});
-		act(() =>
-		{
-			vi.advanceTimersByTime(4000);
-		});
+			const fire = renderTriggers(
+				keys.map((uniqueKey) => (
+				{
+					kind: "success",
+					message: "Fast mode is already on.",
+					uniqueKey,
+					durationMs: 4000,
+				})),
+			);
+			fire(0);
+			act(() =>
+			{
+				document.querySelector<HTMLElement>("[data-toast]")?.focus();
+			});
+			for (const index of keys.keys())
+			{
+				if (index > 0) fire(index);
+			}
+			const focusedRegion = document.activeElement === notifications();
+			act(() =>
+			{
+				notifications().blur();
+			});
+			act(() =>
+			{
+				vi.advanceTimersByTime(4000);
+			});
 
-		expect(
-			{
-				focusedRegion,
-				toasts: document.querySelectorAll("[data-toast]").length,
-				expanded: notifications().hasAttribute("data-expanded"),
-			},
-		).toStrictEqual(
-			{
-				focusedRegion: true,
-				toasts: 0,
-				expanded: false,
-			},
-		);
-	});
+			expect(
+				{
+					focusedRegion,
+					toasts: document.querySelectorAll("[data-toast]").length,
+					expanded: notifications().hasAttribute("data-expanded"),
+				},
+			).toStrictEqual(
+				{
+					focusedRegion: true,
+					toasts: 0,
+					expanded: false,
+				},
+			);
+		},
+	);
 
 	it("replaces across kinds, taking the new toast's variant", () =>
 	{
